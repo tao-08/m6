@@ -152,11 +152,15 @@ function audio_player_html(string $src, string $title, ?int $size, ?array $chapt
     $html .= '</figcaption>'
         . ($yt === null ? '<audio class="band-audio" preload="none" src="' . h($src) . '"></audio>' : '')
         . '<div class="audio-player__bar">'
+        // 5 秒送り・戻し: チャプターを編集できるプレーヤーだけ。編集モードのときだけ、再生ボタンの両隣に出る（CSS の .is-editing）
+        . ($chapterCtx !== null ? '<button type="button" class="audio-player__skip audio-player__skip--back" data-ap-skip="-5" aria-label="5秒戻る" title="5秒戻る">' . icon('replay_5') . '</button>' : '')
         . '<button type="button" class="audio-player__play" data-ap-play aria-label="再生" title="再生">' . icon('play_arrow', 'icon--fill') . '</button>'
+        . ($chapterCtx !== null ? '<button type="button" class="audio-player__skip audio-player__skip--fwd" data-ap-skip="5" aria-label="5秒進む" title="5秒進む">' . icon('forward_5') . '</button>' : '')
         . '<div class="audio-player__seek' . ($chapterCtx !== null ? ' has-bubbles' : '') . '">'
         . ($chapterCtx !== null ? '<div class="audio-player__bubbles" data-ap-bubbles></div>' : '')
         . '<input type="range" class="audio-player__range" data-ap-seek min="0" max="0" step="1" value="0" disabled aria-label="再生位置"></div>'
-        . '<span class="audio-player__time" data-ap-time>0:00 / 0:00</span></div>';
+        // 時間: 現在・全体を別の要素にして、編集モードでは左右の端へ分けて置く（通常は「0:00 / 0:00」と並ぶ）
+        . '<span class="audio-player__time" data-ap-time><span data-ap-cur>0:00</span><span class="audio-player__sep"> / </span><span data-ap-dur>0:00</span></span></div>';
     if ($chapterCtx !== null) {
         // 時間の直し（チップを選んだときだけ開く）と、足す・自動の操作部（編集モードのときだけ開く）。開け閉めの動きは CSS の .audio-player__fold
         $html .= '<div class="chip-list chip-list--sm audio-player__list" data-ap-list></div>'

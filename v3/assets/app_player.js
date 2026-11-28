@@ -235,6 +235,8 @@ function setupAudioPlayers(root = document) {
     playBtn.replaceChildren(playIcon);
     const range = fig.querySelector('[data-ap-seek]');
     const timeEl = fig.querySelector('[data-ap-time]');
+    const curEl = timeEl.querySelector('[data-ap-cur]'); // 現在の時間と全体の時間は別の要素（編集モードで左右の端に分かれる）
+    const durEl = timeEl.querySelector('[data-ap-dur]');
     const bubbles = fig.querySelector('[data-ap-bubbles]');
     const src = audio.getAttribute('src');
     const size = Number(fig.dataset.size) || 0;
@@ -269,7 +271,8 @@ function setupAudioPlayers(root = document) {
     const seekBox = range.parentElement;
     const update = () => {
       const t = dragging ? Number(range.value) : now();
-      timeEl.textContent = `${fmtTime(t * 1000)} / ${fmtTime(total * 1000)}`;
+      curEl.textContent = fmtTime(t * 1000);
+      durEl.textContent = fmtTime(total * 1000);
       if (!dragging) range.value = t;
       seekBox.style.setProperty('--q', total ? Math.min(1, t / total) : 0);
       mark();
@@ -497,14 +500,35 @@ function setupAudioPlayers(root = document) {
       stackBubbles();
     };
 
+    // 通常 ↔ 編集モードで、操作部の並びが変わる。変える前と後の位置の差から、各部品を元の位置から滑らせる（FLIP: First / Last / Invert / Play）
+    // ・transform だけ動かすので、レイアウトの再計算が走らず滑らか  ・棒だけは幅が変わるので scaleX も使う
+    const bar = fig.querySelector('.audio-player__bar');
+    const flipBar = (change) => {
+      if (reduced.matches) { change(); return; } // 動きを減らす設定のときは、そのまま切り替える
+      const parts = [playBtn, seekBox, curEl, durEl];
+      const first = parts.map((el) => el.getBoundingClientRect()); // First: 変える前の位置
+      const h0 = bar.getBoundingClientRect().height;
+      change();
+      const h1 = bar.getBoundingClientRect().height; // Last: 変えた後
+      const opt = { duration: dur('--t-slow'), easing: tok('--ease-out') };
+      parts.forEach((el, i) => {
+        const last = el.getBoundingClientRect();
+        if (!last.width || !first[i].width) return;
+        const from = `translate(${first[i].left - last.left}px, ${first[i].top - last.top}px) scaleX(${first[i].width / last.width})`; // Invert: 前の位置に見せかける
+        el.animate([{ transformOrigin: 'top left', transform: from }, { transformOrigin: 'top left', transform: 'none' }], opt); // Play: 本来の位置へ滑らせる
+      });
+      if (h0 !== h1) bar.animate([{ height: `${h0}px` }, { height: `${h1}px` }], opt); // 下の部品が一気に動かないよう、高さも滑らせる
+    };
+
     // 時間の表示の幅を「全体 / 全体」を表示したときの幅で固定する（再生位置が 9:59 → 10:00 になっても幅が変わらない）
     const fitTime = () => {
-      const was = timeEl.textContent;
+      const was = curEl.textContent;
+      const prev = timeEl.style.minWidth;
       timeEl.style.minWidth = '';
-      timeEl.textContent = `${fmtTime(total * 1000)} / ${fmtTime(total * 1000)}`; // 数字は等幅なので、これがいちばん広い
-      const w = timeEl.getBoundingClientRect().width;
-      timeEl.textContent = was;
-      if (w) timeEl.style.minWidth = `${Math.ceil(w)}px`;
+      curEl.textContent = fmtTime(total * 1000); // 数字は等幅なので、「全体 / 全体」がいちばん広い
+      const w = timeEl.getBoundingClientRect().width; // 編集モードは display: contents で 0 になる → 前の幅のまま
+      curEl.textContent = was;
+      timeEl.style.minWidth = w ? `${Math.ceil(w)}px` : prev;
     };
     const setTotal = (d) => {
       total = d;
@@ -607,9 +631,16 @@ function setupAudioPlayers(root = document) {
       } else if (e.target.closest('[data-ap-stop]')) {
         ctrl?.abort();
         jobPost('discard').catch(() => {}); // 裏の解析も止める（結果を書かない）
+      } else if (e.target.closest('[data-ap-skip]')) {
+        if (!total) return; // 長さがわかるまでは動かさない
+        jump();
+        seekTo(now() + Number(e.target.closest('[data-ap-skip]').dataset.apSkip)); // 5 秒送り・戻し（範囲は seekTo が 0〜全体に収める）
       } else if (e.target.closest('[data-ap-edit]')) {
         const on = !fig.classList.contains('is-editing');
-        fig.classList.toggle('is-editing', on);
+        flipBar(() => {
+          fig.classList.toggle('is-editing', on);
+          if (!on) fitTime(); // 通常の並びに戻ったので、時間の幅を測り直す
+        });
         fig.querySelector('[data-ap-edit]').setAttribute('aria-pressed', String(on));
         stackBubbles(); // 「終わり」が出る・消えるので並べ直す
         if (!on) { // 編集を閉じたら、保存待ちの直しは保存する（自動で付けている最中なら、閉じても待ち続ける）
