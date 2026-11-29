@@ -620,7 +620,7 @@ function setupDetectRetry() {
       let s = row.querySelector('[data-chapter-state]');
       if (!s) {
         s = document.createElement('span');
-        s.className = 'job-state';
+        s.className = 'job-state chapter-years__act'; // 行の列は app.css の .chapter-years li
         btn.before(s);
       }
       s.dataset.chapterState = 'queued';

@@ -896,12 +896,17 @@ button.slot__yt { padding: 0; border: 0; background: none; cursor: pointer; } /*
 .yt-drive__miss ul { margin: 4px 0 0; padding-left: 16px; display: grid; gap: 4px; }
 .chapter-years details details { margin-left: 24px; } /* 年度の名前の下にそろえる（左に開閉の印） */
 .chapter-years details details + details { border-top: 1px solid var(--border); }
-.chapter-years ul { list-style: none; margin: 4px 0 8px; padding: 0 0 0 14px; } /* バンド名（li の左 10px と合わせて）をライブの名前の下に */
-/* 1行 = 名前と状態。区切り線、乗せたら面を沈める */
-.chapter-years li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 4px 10px; border-radius: var(--r-sm); }
+.chapter-years ul { list-style: none; margin: 4px 0 8px; padding: 0 0 0 14px; display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, auto); column-gap: 8px; } /* バンド名（li の左 10px と合わせて）をライブの名前の下に */
+/* 1行 = 名前・旗・解析・数か状態・セトリ。subgrid で列を縦にそろえる（無いものは空き）。区切り線、乗せたら面を沈める */
+.chapter-years li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; min-height: 36px; padding: 4px 10px; border-radius: var(--r-sm); }
+.chapter-years li > * { grid-row: 1; }
+.chapter-years li > [role="img"] { grid-column: 2; }
+.chapter-years li > :is(.btn, .chapter-years__act) { grid-column: 3; margin: 0; }
+.chapter-years li > :is(.job-state:not(.chapter-years__act), .muted, .check-badge--chapter) { grid-column: 4; justify-self: end; }
+.chapter-years li > .check-badge:not(.check-badge--chapter) { grid-column: 5; }
 .chapter-years li + li { box-shadow: 0 -1px 0 var(--border); }
 .chapter-years li:hover { background: var(--surface-2); }
-.chapter-years li > a { margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chapter-years li > a { grid-column: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chapter-years li.is-dim > a { color: var(--muted); } /* MP3 が無い: 解析できない */
 .chapter-years .btn { margin: 4px 0 4px 24px; }
 /* 解析の状態（setlist_jobs.php。data-chapter-state は app_admin.js の未解析を解析でも書き換える） */

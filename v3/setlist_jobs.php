@@ -209,13 +209,13 @@ if ($tab === 'chapter') {
                         <li<?= $state === 'nomp3' ? ' class="is-dim"' : '' ?>>
                             <a href="<?= h($href) ?>"><?= h((string)$b['name'] . $suffix) ?><?= $isMix ? ' ' . mix_tag('label-inline') : '' ?></a>
                             <?= $isUnconf ? $unconfMark() : '' ?>
+                            <?php if (in_array($state, ['none', 'error'], true)): ?>
+                                <button type="button" class="btn btn--sm btn--ghost" data-chapter-one="<?= h($key) ?>" data-band="<?= (int)$b['band_id'] ?>">解析</button>
+                            <?php endif; ?>
                             <?php if ($state === 'edited'): ?><?= check_badge('編集済み', '編集済み', false, 'check-badge--chapter') ?><?php else: ?>
                             <span class="job-state" data-chapter-state="<?= $state ?>"<?= $error !== '' ? ' ' . tip_attr($error) . ' style="cursor: help"' : '' ?>><?= $label[$state] ?? '' ?></span>
                             <?php endif; ?>
                             <?= setlist_badge((int)$b['setlist_count'], (int)$b['song_count'], (int)$b['linked_count']) ?>
-                            <?php if (in_array($state, ['none', 'error'], true)): ?>
-                                <button type="button" class="btn btn--sm btn--ghost" data-chapter-one="<?= h($key) ?>" data-band="<?= (int)$b['band_id'] ?>">解析</button>
-                            <?php endif; ?>
                         </li>
                     <?php endforeach; ?>
                     </ul>
@@ -361,13 +361,13 @@ render_header('解析の状況', 'tools');
                         <li>
                             <a href="songs_edit?band=<?= (int)$b['band_id'] ?>"><?= h((string)$b['name']) ?></a>
                             <?= $b['setlist_unconfirmed'] && $b['setlist_count'] ? $unconfMark() : '' ?>
-                            <span class="muted small"><?= (int)$b['setlist_count'] ?><?= (int)$b['song_count'] > 0 ? '/' . (int)$b['song_count'] : '' ?></span>
-                            <?= setlist_badge((int)$b['setlist_count'], (int)$b['song_count'], (int)$b['linked_count']) ?>
                             <?php if (isset($detectLabel[$b['job']])): ?>
-                                <span class="job-state" data-chapter-state="<?= $b['job'] === 'done' ? 'review' : h($b['job']) ?>"><?= $detectLabel[$b['job']] ?></span>
+                                <span class="job-state chapter-years__act" data-chapter-state="<?= $b['job'] === 'done' ? 'review' : h($b['job']) ?>"><?= $detectLabel[$b['job']] ?></span>
                             <?php elseif ($b['detect'] !== null): ?>
                                 <button type="button" class="btn btn--sm btn--ghost" data-detect-retry="<?= (int)$b['band_id'] ?>" data-src="<?= h($b['detect']) ?>">解析</button>
                             <?php endif; ?>
+                            <span class="muted small"><?= (int)$b['setlist_count'] ?><?= (int)$b['song_count'] > 0 ? '/' . (int)$b['song_count'] : '' ?></span>
+                            <?= setlist_badge((int)$b['setlist_count'], (int)$b['song_count'], (int)$b['linked_count']) ?>
                         </li>
                     <?php endforeach; ?>
                     </ul>
