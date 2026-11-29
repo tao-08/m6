@@ -108,6 +108,8 @@ $nav = [
             }
             document.documentElement.dataset.theme = theme;
             document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#0d0d11' : '#f6f5f1';
+            // シャッフル再生（player.php）の中か（app.css の .in-shell）。描く前に付けないと、ページを移るたびに下のナビが一瞬高く出る
+            try { if (window.frameElement && window.frameElement.matches('[data-shell-frame]')) document.documentElement.classList.add('in-shell'); } catch (e) { /* 別のサイトの中 */ }
         })();
     </script>
     <!--
