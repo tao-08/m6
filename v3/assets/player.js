@@ -224,6 +224,8 @@
   const segStart = (it) => { const r = bandRange(); return r ? queue[r.a].intro_ms ?? queue[r.a].start_ms : // バンド全体のバーは冒頭の MC・SE から（飛ばすときは灰色）
      inMc(it) ? it.mc_ms : startOf(it); };
   const segEnd = (it) => { const r = bandRange(); return r ? endOf(queue[r.b]) : inMc(it) ? endOf(it) : hasMc(it) ? it.mc_ms : endOf(it); };
+  // YouTube へのリンク: バンド単位は最初から、曲単位はその曲から（切り替えでも付け直す）
+  const setYtHref = (it) => { $('[data-shell-yt]').href = `https://www.youtube.com/watch?v=${encodeURIComponent(it.yt)}${!byBand && it.start_ms ? `&t=${Math.floor(it.start_ms / 1000)}s` : ''}`; };
   const render = () => {
     const it = cur();
     const mc = !!(mcShown = it ? gapKind(it) : ''); // MC・SE の間は曲名を「MC」「SE」に（セトリに SE の曲名があればその曲名・ジャケット）
@@ -246,7 +248,7 @@
     $('.shell-panel__liveline > .tag--mix').hidden = !!it.yt;
     const yt = $('[data-shell-yt]'); // YouTube の区分の音源: 動画へのリンク（前に保存したキューの yt: true は refresh で動画ID になる）
     yt.hidden = typeof it.yt !== 'string';
-    if (!yt.hidden) yt.href = `https://www.youtube.com/watch?v=${encodeURIComponent(it.yt)}`;
+    if (!yt.hidden) setYtHref(it);
     if (show.art) artImg.src = show.art;
     const artBtn = $('[data-shell-artbtn]'); // ジャケットを押すとアルバムのモーダル（app_album.js の setupAlbumModal）
     artBtn.disabled = !(show.art && show.alb);
@@ -1120,6 +1122,7 @@
     byBand = !byBand;
     reorder();
     showUnit();
+    if (typeof cur()?.yt === 'string') setYtHref(cur());
     if (cur()) showPos(nowSec()); // シークバーの範囲・吹き出し
     toast(byBand ? 'バンド単位で再生します' : '曲単位で再生します');
     if (!was && needMore()) playAt(nowSec(), !audio.paused); // 通しが効き始めたら MC まで受け取れるよう読み直す

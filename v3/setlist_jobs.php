@@ -299,7 +299,7 @@ render_header('解析の状況', 'tools');
     </table></div>
 <?php endif; ?>
 <h2 class="section-title">セットリストの登録状況</h2>
-<p class="muted small">セットリストとチャプターの両方に ✓ が付いたバンドは、プレイヤーで再生できます。</p>
+<p class="muted small"><?= check_badge('セットリスト登録済', 'セットリスト', false, 'label-inline') ?> と <?= check_badge('チャプター登録済', 'チャプター', false, 'check-badge--chapter label-inline') ?> の両方が付いたバンドは、プレイヤーで再生できます。</p>
 <form method="get">
     <input type="hidden" name="yt" value="all">
     <label class="check"><input type="checkbox" name="yt" value=""<?= $ytOnly ? ' checked' : '' ?> data-autosubmit> YouTube なしを非表示</label>
