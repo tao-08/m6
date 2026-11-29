@@ -231,7 +231,6 @@ uasort($jobs, static fn($a, $b) => ((int)($b['at'] ?? 0)) <=> ((int)($a['at'] ??
 // セットリストの登録状況: YouTube かミックスのあるバンドを 年度 => ライブID => [name, bands, done]。登録済み = setlist_badge が出る（登録曲数 >= 曲数 > 0）
 $bands = $liveBands(db());
 $urls = band_video_urls(db(), $bands);
-$mixIds = band_mix_ids(db(), array_column($bands, 'band_id'));
 $setYears = [];
 // チャプター登録済み: 確認済みで編集が終わったチャプターが1本でもある（動画は人が直したもの、ミックスは保存されていれば。チャプタータブと同じ）
 chapter_unconfirmed_migrate();
@@ -243,7 +242,7 @@ foreach (db()->query('SELECT DISTINCT c.band_id, c.audio_key FROM band_audio_cha
 }
 $ytOnly = ($_GET['yt'] ?? '') !== 'all'; // 「YouTube なしを非表示」: 既定でオン。外すと yt=all（下のチェックの隠し値）
 foreach ($bands as $b) {
-    if (empty($urls[(int)$b['band_id']]) && ($ytOnly || !isset($mixIds[(int)$b['band_id']]))) {
+    if ($ytOnly && empty($urls[(int)$b['band_id']])) { // 外すと音源の無いバンドも出す
         continue;
     }
     // 曲が無く、検出していない（失敗を含む）バンドは行の「解析」で検出する。YouTube の MP3 が全部あればそれ、無ければ最初のミックス（api_setlist_detect.php の src）
