@@ -1,7 +1,7 @@
 <?php
 /**
  * =====================================================================
- *  api_setlist_bulk.php — ライブのセトリの無いバンドの曲を、裏でまとめて検出する API（JSON）。管理者だけ
+ *  api_setlist_bulk.php — ライブのセトリの無いバンドの曲を、裏でまとめて検出する API（JSON）。ログインしていれば誰でも
  * =====================================================================
  *  setlist_jobs.php の「チャプター」タブの「未解析を解析」が、api_chapter_bulk.php と一緒に fetch() で呼ぶ（チャプターとは別の裏の処理で並んで進む）
  *  リクエスト（POST, JSON）: {"live_id": 3}
@@ -19,7 +19,7 @@ require_once __DIR__ . '/lib/gemini_setlist.php';
 require_once __DIR__ . '/lib/chapter_job.php'; // band_video_mp3
 
 header('Content-Type: application/json; charset=utf-8');
-$user = api_user('is_admin', '管理者のみ使えます');
+$user = api_user();
 
 $body = api_body();
 $liveId = is_array($body) && is_int($body['live_id'] ?? null) ? $body['live_id'] : 0;
@@ -48,7 +48,7 @@ foreach (band_video_urls($pdo, $bands) as $bandId => $urls) {
 if (!$todo) {
     api_ok(['count' => 0]);
 }
-gemini_setlist_config() ?? fail(503, '曲の検出は使えません');
+gemini_setlist_config() ?? fail(503, '曲の解析は使えません');
 foreach ($todo as [$band]) { // cron の lib/cron_worker.php が出演順に動かし、全部終わったら通知する（setlist_job_run）
     setlist_job_put((int)$band['band_id'], ['state' => 'queued', 'at' => time(), 'q' => microtime(true), 'flex' => true,
         'user' => (int)$user['user_id'], 'batch' => $liveId, 'batch_name' => (string)$liveName]);

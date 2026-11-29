@@ -612,7 +612,7 @@ function setupDetectRetry() {
       const res = await fetch('api_setlist_detect', { method: 'POST', headers: { 'X-CSRF-Token': csrfToken() }, body }).catch(() => null);
       const json = res ? await res.json().catch(() => ({})) : {};
       if (!res?.ok) {
-        flashToast(json.error || '検出を始められませんでした', 'error');
+        flashToast(json.error || '解析を始められませんでした', 'error');
         btn.disabled = false;
         return;
       }
@@ -668,7 +668,7 @@ function setupChapterBulk() {
       // チャプターと、セトリの無いバンドの曲の検出（api_setlist_bulk.php）は別の裏の処理で並んで進む
       const [chap, det] = await Promise.allSettled([
         apiPost('api_chapter_bulk', body, '解析を始められませんでした'),
-        apiPost('api_setlist_bulk', body, '曲の検出を始められませんでした'),
+        apiPost('api_setlist_bulk', body, '曲の解析を始められませんでした'),
       ]);
       if (chap.status === 'fulfilled' && chap.value.count) {
         live.querySelectorAll('[data-chapter-state="none"], [data-chapter-state="error"]').forEach((s) => {
@@ -680,7 +680,7 @@ function setupChapterBulk() {
       }
       const msg = [
         chap.status === 'fulfilled' ? (chap.value.count ? `${chap.value.count}本を解析します` : '') : chap.reason.message,
-        det.status === 'fulfilled' ? (det.value.count ? `${det.value.count}バンドの曲を検出します` : '') : det.reason.message,
+        det.status === 'fulfilled' ? (det.value.count ? `${det.value.count}バンドの曲を解析します` : '') : det.reason.message,
       ].filter(Boolean);
       const failed = chap.status === 'rejected' || det.status === 'rejected';
       flashToast(msg.join('・') || '未解析の動画はありません', failed ? 'error' : undefined);

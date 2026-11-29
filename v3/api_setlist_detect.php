@@ -1,7 +1,7 @@
 <?php
 /**
  * =====================================================================
- *  api_setlist_detect.php — バンドの YouTube から曲を検出する API（JSON を返す）。管理者だけ
+ *  api_setlist_detect.php — バンドの YouTube から曲を検出する API（JSON を返す）。ログインしていれば誰でも
  * =====================================================================
  *  songs_edit.php の「YouTube から曲を検出」（assets/setlist_detect.js）が fetch() で呼ぶ。
  *  リクエスト（POST）: band_id
@@ -29,9 +29,9 @@ require_once __DIR__ . '/lib/chapter_job.php'; // band_mix_file・band_video_mp3
 
 header('Content-Type: application/json; charset=utf-8');
 
-$user = api_user('is_admin', '管理者のみ使えます'); // 送るたびに Gemini の料金がかかるので管理者だけ
+$user = api_user(); // 送るたびに Gemini の料金がかかる。setlist_jobs.php の行の「解析」からログインしていれば誰でも
 
-$cfg = gemini_setlist_config() ?? fail(503, '曲の検出は使えません');
+$cfg = gemini_setlist_config() ?? fail(503, '曲の解析は使えません');
 $bandId = (int)($_POST['band_id'] ?? 0);
 // コピー元のアーティスト（オムニバスのバンドは持たないので NULL）。iTunes の曲名一覧を Gemini に渡して選ばせる（lib/gemini_setlist.php）
 $st = db()->prepare('SELECT b.band_id, b.name, b.youtube_url, b.song_count, IF(b.is_omnibus = 1, NULL, a.name) AS artist FROM band b LEFT JOIN artist a ON a.artist_id = b.artist_id WHERE b.band_id = ?');

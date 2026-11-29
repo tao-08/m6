@@ -1,7 +1,7 @@
 <?php
 /**
  * =====================================================================
- *  api_yt_drive.php — ドライブのフォルダの「動画ID.mp3」を、その動画を貼っているバンドに YouTube の区分でまとめて紐付ける API（JSON）。管理者だけ
+ *  api_yt_drive.php — ドライブのフォルダの「動画ID.mp3」を、その動画を貼っているバンドに YouTube の区分でまとめて紐付ける API（JSON）。ログインしていれば誰でも
  * =====================================================================
  *  setlist_jobs.php の「チャプター」タブのフォームが fetch() で呼ぶ（assets/app_admin.js の setupYtDrive）
  *  MP3 は scripts/takeout_to_mp3.ps1 で作り、「リンクを知っている全員」に共有したフォルダに置く
@@ -22,7 +22,7 @@ require_once __DIR__ . '/lib/api.php';
 require_once __DIR__ . '/lib/drive.php';
 
 header('Content-Type: application/json; charset=utf-8');
-api_user('is_admin', '管理者のみ使えます');
+api_user();
 
 $body = api_body();
 $body = is_array($body) ? $body : [];

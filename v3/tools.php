@@ -56,8 +56,9 @@ if (band_survey_ready() && (band_survey_can_create() || band_survey_list(db())))
 if (is_admin()) {
     $tools[] = ['intro_previews', 'headphones', '試聴の一括調査',
         '試聴を調べていない曲を探して、イントロクイズで出せる曲を増やします。', '管理者'];
-    $tools[] = ['setlist_jobs', 'timer', '解析の状況', 'YouTube の曲の検出・チャプターの解析の状況です。', '管理者'];
 }
+// 曲とチャプターの解析（ログインしていれば誰でも）
+$tools[] = ['setlist_jobs', 'timer', '解析の状況', 'YouTube の曲とチャプターの解析の状況です。'];
 // スタ連（スタジオ練習）の日程調整（sched.php）。ログインしていれば誰でも
 $tools[] = ['sched', 'event_available', 'スタジオ練習の日程調整',
     '時間割・カレンダーからメンバー全員の空きを出し、スタジオの料金と一緒に候補を並べます。'];
@@ -73,15 +74,15 @@ foreach (!empty(current_user()['member_id']) ? sched_todo_polls(db(), (int)curre
 // タブ: 行き先 => タブ。ここに無いツールは「便利ツール」に入る
 $tabs = ['data' => 'データ', 'useful' => '便利ツール', 'admin' => '運営ツール', 'game' => 'ゲーム'];
 $tabOf = [
-    'songs' => 'data', 'setlist_jobs' => 'data', 'venue_list' => 'data', 'studio_list' => 'data', 'special' => 'data',
-    'tt_builder' => 'admin', 'studio' => 'admin', 'sheet_templates' => 'admin', 'intro_previews' => 'admin', 'band_survey' => 'admin',
+    'songs' => 'data', 'venue_list' => 'data', 'studio_list' => 'data', 'special' => 'data',
+    'tt_builder' => 'admin', 'studio' => 'admin', 'sheet_templates' => 'admin', 'intro_previews' => 'admin', 'band_survey' => 'admin', 'setlist_jobs' => 'admin',
     'block' => 'game', 'intro' => 'game',
 ];
 $grouped = array_fill_keys(array_keys($tabs), []);
 foreach ($tools as $t) {
     $grouped[$tabOf[$t[0]] ?? 'useful'][] = $t;
 }
-$grouped = array_filter($grouped); // 中身が無いタブ（幹部でないときの運営ツール）は出さない
+$grouped = array_filter($grouped); // 中身が無いタブは出さない
 $tab = (string)($_GET['tab'] ?? '');
 if (!isset($grouped[$tab])) {
     $tab = (string)array_key_first($grouped);

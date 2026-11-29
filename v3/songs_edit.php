@@ -440,9 +440,9 @@ if (!$fromSheet && is_admin() && gemini_setlist_config() !== null) {
     <!-- data-pending: 裏で解析中（または終わったが、まだ見ていない）。開いたらすぐ途中経過を見に行く -->
     <div data-setlist-detect data-band="<?= $bandId ?>" data-done-url="songs_edit?band=<?= $bandId ?>&amp;from_detect=1"<?= setlist_job_get($bandId) !== null ? ' data-pending' : '' ?>>
         <!-- 通常 = Gemini の Flex（半額。返事まで最大15分）。高速 = 通常の料金 -->
-        <p class="row-form setlist-detect"><?php if ($detectMixes): ?><?= icon('graphic_eq') ?> 曲を検出
+        <p class="row-form setlist-detect"><?php if ($detectMixes): ?><?= icon('graphic_eq') ?> 曲を解析
             <select data-setlist-src aria-label="音源"><?php if ($detectYt): ?><option value="">YouTube</option><?php endif; ?><?php foreach ($detectMixes as $k => $name): ?><option value="<?= h($k) ?>">MIX: <?= h($name) ?></option><?php endforeach; ?></select>
-            <?php else: ?><?= icon('smart_display') ?> YouTube から曲を検出<?php endif; ?>
+            <?php else: ?><?= icon('smart_display') ?> YouTube から曲を解析<?php endif; ?>
             <span class="setlist-detect__btns"><button type="button" class="btn btn--ghost btn--sm" data-flex="1"><?= icon('troubleshoot') ?> 通常</button>
             <button type="button" class="btn btn--ghost btn--sm" data-flex="0"><?= icon('bolt') ?> 高速</button></span></p>
         <p class="muted small" data-setlist-status role="status" hidden></p>
@@ -452,7 +452,7 @@ if (!$fromSheet && is_admin() && gemini_setlist_config() !== null) {
 <?php if ($fromSheet): ?>
     <div class="flash flash--info"><?= icon('description') ?> データベースにはまだ保存されていません。<br><?= icon('search') ?> を押して楽曲情報を登録し、演奏者と担当楽器を確認したら保存してください。</div>
     <?php if ($detectShort): ?>
-        <div class="flash flash--warn">曲数は<?= (int)$band['song_count'] ?>曲ですが、検出できたのは<?= count($sheetTitles) ?>曲です</div>
+        <div class="flash flash--warn">曲数は<?= (int)$band['song_count'] ?>曲ですが、解析できたのは<?= count($sheetTitles) ?>曲です</div>
     <?php endif; ?>
     <?php if ($droppedTitles): ?>
         <div class="flash flash--warn">シートに無い登録済みの曲は、保存すると消えます: <?= h(implode('、', $droppedTitles)) ?></div>
@@ -517,7 +517,7 @@ if (!$fromSheet && is_admin() && gemini_setlist_config() !== null) {
                     <?php $seekVideo = $detectVideos[(int)($song['video_no'] ?? 0)] ?? null; ?>
                     <?php if ($seekVideo !== null && $song['video_start'] !== null): $vs = (int)$song['video_start']; ?><button type="button" class="btn btn--ghost btn--sm song-seek-btn" data-seek="<?= $vs ?>" data-video="<?= h($seekVideo) ?>" aria-label="動画のこの曲の場面を再生" title="動画のこの曲の場面を再生"><?= icon('smart_display') ?><?= sprintf('%d:%02d', intdiv($vs, 60), $vs % 60) ?></button><?php endif; ?>
                     <?php if ($detectMixUrl !== null && is_int($song['mix_start'] ?? null)): $ms = $song['mix_start']; ?><button type="button" class="btn btn--ghost btn--sm song-seek-btn" data-seek="<?= $ms ?>" aria-label="MIX のこの曲を再生" title="MIX のこの曲を再生"><?= icon('graphic_eq') ?><?= sprintf('%d:%02d', intdiv($ms, 60), $ms % 60) ?></button><?php endif; ?>
-                    <?php if ($canRetry): ?><button type="button" class="btn btn--ghost btn--sm" data-detect-retry hidden aria-label="まだ候補に出ていない曲から検出" title="まだ候補に出ていない曲から検出"><?= icon('refresh') ?></button><?php endif; ?>
+                    <?php if ($canRetry): ?><button type="button" class="btn btn--ghost btn--sm" data-detect-retry hidden aria-label="まだ候補に出ていない曲から解析し直す" title="まだ候補に出ていない曲から解析し直す"><?= icon('refresh') ?></button><?php endif; ?>
                     <button type="button" class="btn btn--ghost btn--sm song-search-btn" data-track-search aria-label="曲を探す" title="曲を探す"><?= icon('search') ?></button>
                     <input type="hidden" name="<?= $base ?>[id]" value="<?= $isNew ? '' : (int)$song['song_id'] ?>">
                     <!-- 🗑 保存済みの曲: 押すと「削除する」印（隠し項目を 1）が付いてカードが薄くなる。もう一度押すと取り消し。消えるのは保存したとき

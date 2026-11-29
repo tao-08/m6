@@ -1,7 +1,7 @@
 <?php
 /**
  * =====================================================================
- *  setlist_jobs.php — 「YouTube から曲を検出」の途中経過の一覧（管理者のみ。tools.php のデータタブから入る）
+ *  setlist_jobs.php — 「YouTube から曲を検出」の途中経過の一覧（ログインしていれば誰でも。tools.php の運営ツールタブから入る）
  * =====================================================================
  *  api_setlist_detect.php が置く途中経過（lib/gemini_setlist.php の setlist_job_*）を全部並べる。
  *  順番待ち（cron の lib/cron_worker.php が動かす）・解析中・終わって確認待ち・失敗。確認待ちはバンドの曲編集を開くと確認画面へ進み、ここから消える。
@@ -23,7 +23,7 @@ require_once __DIR__ . '/lib/repository.php';
 require_once __DIR__ . '/lib/youtube.php';
 require_once __DIR__ . '/lib/chapter_job.php';
 require_once __DIR__ . '/lib/drive.php';
-require_admin();
+require_login();
 
 // 年度→ライブの一覧に使うバンド（曲の検出タブのセットリスト・チャプタータブ）。新しい年度・ライブから、ライブの中は出演順
 $liveBands = static fn(PDO $pdo): array => $pdo->query('SELECT b.band_id, b.name, b.youtube_url, b.song_count, b.setlist_unconfirmed, l.live_id,
@@ -36,56 +36,13 @@ $liveBands = static fn(PDO $pdo): array => $pdo->query('SELECT b.band_id, b.name
 $unconfMark = static fn(bool $on, string $n = ''): string => $on ? ' <span class="unconf-mark" role="img" aria-label="未確認" ' . tip_attr('未確認') . '>'
     . icon('flag', 'icon--fill flag-icon') . $n . '</span>' : '';
 
-$tab = in_array($_GET['tab'] ?? '', ['chapter', 'usage'], true) ? (string)$_GET['tab'] : 'detect';
+$tab = in_array($_GET['tab'] ?? '', ['chapter'], true) ? (string)$_GET['tab'] : 'detect';
 $tabNav = static function () use ($tab): void { ?>
     <nav class="tabs">
-        <a class="tab<?= $tab === 'detect' ? ' is-active' : '' ?>" href="setlist_jobs">曲の検出</a>
+        <a class="tab<?= $tab === 'detect' ? ' is-active' : '' ?>" href="setlist_jobs">曲の解析</a>
         <a class="tab<?= $tab === 'chapter' ? ' is-active' : '' ?>" href="setlist_jobs?tab=chapter">チャプター</a>
-        <a class="tab<?= $tab === 'usage' ? ' is-active' : '' ?>" href="setlist_jobs?tab=usage">使用量</a>
     </nav>
 <?php };
-
-// 「使用量」タブ: Gemini に送った回数とトークン数（lib/gemini_chapters.php の gemini_usage_log）。30日分を処理ごとに
-if ($tab === 'usage') {
-    $names = ['gemini_setlist' => '曲の検出', 'gemini_setlist_one' => '1曲の検出し直し', 'gemini_setlist_compare' => '聴き比べ',
-        'gemini_setlist_check' => '歌詞で確認', 'gemini_setlist_lyrics' => '歌詞で確認', 'gemini_audio_chapters' => 'チャプター検出', 'api_lyrics_search' => '歌詞検索'];
-    $sum = [];
-    $since = time() - 30 * 86400;
-    foreach (is_file($path = gemini_usage_path()) ? file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) : [] as $line) {
-        $r = json_decode($line, true);
-        if (!is_array($r) || (int)($r['t'] ?? 0) < $since) {
-            continue;
-        }
-        $k = ($names[$r['f'] ?? ''] ?? (string)($r['f'] ?? '')) . "	" . ($r['m'] ?? '') . "	" . (int)($r['x'] ?? 0);
-        $sum[$k] ??= ['n' => 0, 'a' => 0, 'p' => 0, 'o' => 0, 'th' => 0];
-        $sum[$k]['n']++;
-        foreach (['a', 'p', 'o', 'th'] as $c) $sum[$k][$c] += (int)($r[$c] ?? 0);
-    }
-    ksort($sum);
-    render_header('解析の状況', 'tools');
-    ?>
-    <h1 class="display display--sm">解析の状況</h1>
-    <?php $tabNav(); ?>
-    <?php if (!$sum): ?>
-        <div class="empty card"><p class="empty__title">30日以内の記録はありません</p></div>
-    <?php else: ?>
-        <p class="muted small">30日分。トークン数は1回あたりの平均</p>
-        <div class="table-scroll table-scroll--flush"><table class="table">
-            <thead><tr><th>処理</th><th>モデル</th><th>速度</th><th>回数</th><th>音声</th><th>文</th><th>出力</th><th>思考</th></tr></thead>
-            <tbody>
-            <?php foreach ($sum as $k => $s): [$label, $model, $flex] = explode("	", $k); ?>
-                <tr>
-                    <td><?= h($label) ?></td><td><?= h($model) ?></td><td><?= $flex ? '通常' : '高速' ?></td><td><?= $s['n'] ?></td>
-                    <?php foreach (['a', 'p', 'o', 'th'] as $c): ?><td><?= number_format(intdiv($s[$c], $s['n'])) ?></td><?php endforeach; ?>
-                </tr>
-            <?php endforeach; ?>
-            </tbody>
-        </table></div>
-    <?php endif; ?>
-    <?php
-    render_footer();
-    exit;
-}
 
 if ($tab === 'chapter') {
     chapter_unconfirmed_migrate();
@@ -275,6 +232,14 @@ $bands = $liveBands(db());
 $urls = band_video_urls(db(), $bands);
 $mixIds = band_mix_ids(db(), array_column($bands, 'band_id'));
 $setYears = [];
+// チャプター登録済み: 確認済みで編集が終わったチャプターが1本でもある（動画は人が直したもの、ミックスは保存されていれば。チャプタータブと同じ）
+chapter_unconfirmed_migrate();
+$chapterDone = []; // band_id => true
+foreach (db()->query('SELECT DISTINCT c.band_id, c.audio_key FROM band_audio_chapter c LEFT JOIN band_audio_unconfirmed u ON u.band_id = c.band_id AND u.audio_key = c.audio_key WHERE u.band_id IS NULL') as $r) {
+    if (!str_starts_with($r['audio_key'], 'y:') || (chapter_job_get(chapter_job_id($r['audio_key']))['state'] ?? '') === 'edited') {
+        $chapterDone[(int)$r['band_id']] = true;
+    }
+}
 $ytOnly = ($_GET['yt'] ?? '') !== 'all'; // 「YouTube なしを非表示」: 既定でオン。外すと yt=all（下のチェックの隠し値）
 foreach ($bands as $b) {
     if (empty($urls[(int)$b['band_id']]) && ($ytOnly || !isset($mixIds[(int)$b['band_id']]))) {
@@ -307,7 +272,7 @@ render_header('解析の状況', 'tools');
 <h1 class="display display--sm">解析の状況</h1>
 <?php $tabNav(); ?>
 <?php if (!$jobs): ?>
-    <div class="empty card"><p class="empty__title">検出中のバンドはありません</p></div>
+    <div class="empty card"><p class="empty__title">解析中のバンドはありません</p></div>
 <?php else: ?>
     <div class="table-scroll table-scroll--flush"><table class="table">
         <thead><tr><th>バンド</th><th>ステータス</th><th>速度</th><th>開始</th></tr></thead>
@@ -333,7 +298,8 @@ render_header('解析の状況', 'tools');
         </tbody>
     </table></div>
 <?php endif; ?>
-<h2 class="section-title">セットリスト</h2>
+<h2 class="section-title">セットリストの登録状況</h2>
+<p class="muted small">セットリストとチャプターの両方に ✓ が付いたバンドは、プレイヤーで再生できます。</p>
 <form method="get">
     <input type="hidden" name="yt" value="all">
     <label class="check"><input type="checkbox" name="yt" value=""<?= $ytOnly ? ' checked' : '' ?> data-autosubmit> YouTube なしを非表示</label>
@@ -361,6 +327,7 @@ render_header('解析の状況', 'tools');
                             </span>
                             <span class="muted small"><?= (int)$b['setlist_count'] ?><?= (int)$b['song_count'] > 0 ? '/' . (int)$b['song_count'] : '' ?></span>
                             <?= setlist_badge((int)$b['setlist_count'], (int)$b['song_count'], (int)$b['linked_count']) ?>
+                            <?= isset($chapterDone[(int)$b['band_id']]) ? check_badge('チャプター登録済', 'チャプター', false, 'check-badge--chapter') : '' ?>
                         </li>
                     <?php endforeach; ?>
                     </ul>

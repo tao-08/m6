@@ -36,7 +36,7 @@ const post = async (extra = {}) => {
 const watch = async () => {
   lock(true);
   say('解析中… ');
-  status.append(Object.assign(document.createElement('a'), { href: 'setlist_jobs', textContent: '曲の検出の状況' }), 'で進捗を確認できます');
+  status.append(Object.assign(document.createElement('a'), { href: 'setlist_jobs', textContent: '解析の状況' }), 'で進捗を確認できます');
   try {
     for (;;) {
       const res = await post({ status: 1 });

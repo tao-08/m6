@@ -547,7 +547,7 @@ function setlist_job_run(int $bandId, array $job): void
     try {
         $cfg = gemini_setlist_config();
         if (!$cfg || !$band) {
-            $res = ['state' => 'error', 'error' => $band ? '曲の検出は使えません' : 'バンドが見つかりません'];
+            $res = ['state' => 'error', 'error' => $band ? '曲の解析は使えません' : 'バンドが見つかりません'];
         } elseif ($src !== '') { // MIX: 1本だけ聴かせる。曲の終わりと MC も聞く（チャプター用）
             $mcs = [];
             $file = band_mix_file($bandId, $src);
@@ -581,10 +581,10 @@ function setlist_job_run(int $bandId, array $job): void
                 $done++;
             }
         }
-        $payload = ['title' => $job['batch_name'] . 'の曲の検出が終わりました', 'body' => $done . 'バンド', 'url' => 'setlist_jobs', 'tag' => 'setlist-bulk-' . $job['batch']];
+        $payload = ['title' => $job['batch_name'] . 'の曲の解析が終わりました', 'body' => $done . 'バンド', 'url' => 'setlist_jobs', 'tag' => 'setlist-bulk-' . $job['batch']];
     } else {
         $payload = [
-            'title' => $res['state'] === 'done' ? '曲の検出が終わりました' : '曲の検出に失敗しました',
+            'title' => $res['state'] === 'done' ? '曲の解析が終わりました' : '曲の解析に失敗しました',
             'body' => $band['name'],
             'url' => 'songs_edit?band=' . $bandId, // 開くと途中経過を見に行き、確認画面へ進む（data-pending）
             'tag' => 'setlist-detect-' . $bandId,

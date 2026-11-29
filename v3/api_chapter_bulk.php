@@ -1,7 +1,7 @@
 <?php
 /**
  * =====================================================================
- *  api_chapter_bulk.php — ライブの未解析の YouTube に、裏でまとめてチャプターを付ける API（JSON）。管理者だけ
+ *  api_chapter_bulk.php — ライブの未解析の YouTube に、裏でまとめてチャプターを付ける API（JSON）。ログインしていれば誰でも
  * =====================================================================
  *  setlist_jobs.php の「チャプター」タブの「未解析を解析」が fetch() で呼ぶ。
  *  リクエスト（POST, JSON）: {"live_id": 3}
@@ -19,7 +19,7 @@ require_once __DIR__ . '/lib/youtube.php';
 require_once __DIR__ . '/lib/chapter_job.php';
 
 header('Content-Type: application/json; charset=utf-8');
-api_user('is_admin', '管理者のみ使えます');
+api_user();
 
 $body = api_body();
 $liveId = is_array($body) && is_int($body['live_id'] ?? null) ? $body['live_id'] : 0;
