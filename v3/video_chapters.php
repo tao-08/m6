@@ -7,7 +7,7 @@
  *  上に動画、下に MIX と同じシークバー・「MC」「曲」「終わり」「自動で付ける」（lib/audio_player.php・assets/app_player.js）。
  *  保存は MIX と同じ band_audio_chapter（audio_key = 'y:動画ID'。api_audio_chapter.php）。シャッフル再生の区切りにも使う（api_shuffle.php）
  *  曲の番号に当てる曲は video_chapter_songs（動画が2本以上なら、その動画に割り当てた曲だけ）
- *  入口はバンド詳細の「チャプター編集」と解析の状況。開けるのはセットリストを編集できる人（songs_edit.php と同じ）
+ *  入口はバンド詳細の「チャプター編集」とライブ音源の編集状況。開けるのはセットリストを編集できる人（songs_edit.php と同じ）
  * =====================================================================
  */
 declare(strict_types=1);

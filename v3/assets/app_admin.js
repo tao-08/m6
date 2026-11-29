@@ -536,7 +536,7 @@ function setupAliasField() {
    以前ここにあった専用のポップアップ（.part-tip）は二重に出るので削除 */
 
 /**
- * 解析の状況（setlist_jobs.php?tab=chapter）の「MP3 を紐付け」。ドライブのフォルダの「動画ID.mp3」をバンドに紐付け（api_yt_drive.php）、
+ * ライブ音源の編集状況（setlist_jobs.php?tab=chapter）の「MP3 を紐付け」。ドライブのフォルダの「動画ID.mp3」をバンドに紐付け（api_yt_drive.php）、
  * バンドにもスペシャルコンテンツにも無い動画を、開け閉めできる欄に動画のタイトルで並べる（タイトルが無ければファイル名）
  * 紐付けたフォルダは下の一覧（[data-yt-drive-folders]）に並ぶ。一覧のフォームは data-yt-drive にフォルダ ID を持ち、
  * 「紐付け直す」で古いフォルダを解除して URL のフォルダを紐付け、「紐付けを解除」でそのフォルダの MP3 をバンドから外す
@@ -598,7 +598,7 @@ function setupYtDrive() {
 }
 
 /**
- * 解析の状況（setlist_jobs.php）の失敗の再試行。通常の速度（flex=1）で曲の検出をやり直し、状態を「順番待ち」にする
+ * ライブ音源の編集状況（setlist_jobs.php）の失敗の再試行。通常の速度（flex=1）で曲の検出をやり直し、状態を「順番待ち」にする
  * api_setlist_detect.php は $_POST を読むので FormData で送る（setlist_detect.js と同じ）
  */
 function setupDetectRetry() {
@@ -634,7 +634,7 @@ function setupDetectRetry() {
 }
 
 /**
- * 解析の状況（setlist_jobs.php?tab=chapter）の「未解析を解析」。api_chapter_bulk.php に頼んで、画面は移らずに状態だけ「順番待ち」にする
+ * ライブ音源の編集状況（setlist_jobs.php?tab=chapter）の「未解析を解析」。api_chapter_bulk.php に頼んで、画面は移らずに状態だけ「順番待ち」にする
  * セトリの無いバンドの曲の検出（api_setlist_bulk.php）も一緒に頼む
  */
 function setupChapterBulk() {

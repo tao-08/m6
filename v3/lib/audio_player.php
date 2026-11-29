@@ -104,7 +104,7 @@ function confirm_button_html(string $action, string $key = ''): string
  *   $chapterCtx … チャプターを出すとき: ['band_id' => int, 'key' => 'a:N' | 'd:ID' | 'y:動画ID', 'chapters' => 行の配列, 'songs' => [曲名（SE 以外・セトリ順）], 'ses' => [SE 名（セトリ順。無ければ省略可）]]
  *     'se_before' => chapter_se_before()（省略可）
  *     'embed' => true … <audio> の代わりに YouTube の埋め込み（app_player.js の apYouTube）を上に置き、最初から編集モード（video_chapters.php。MP3 の無い動画だけ）
- *     'editing' => true … 最初から編集モード（band.php?chap=キー。解析の状況から開く）
+ *     'editing' => true … 最初から編集モード（band.php?chap=キー。ライブ音源の編集状況から開く）
  *     'video' => 動画ID … YouTube の区分の音源: アイコンを YouTube にして、名前をその動画へのリンクにする
  *     'mix' => true … ミックスの区分の音源: アイコンを MIX の印にする
  *     'unconfirmed' => true … 自動で付けて未確認: 名前の右に「確認済みにする」

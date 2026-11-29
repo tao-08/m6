@@ -471,7 +471,7 @@ render_header($band['name'], 'lives');
             $ctx = ['key' => $key = 'y:' . $vid, 'chapters' => $audioChapters[$key] ?? [], 'songs' => array_column(video_chapter_songs($mine, $no, count($ytUrls)), 'title'),
                 'ses' => array_column(array_filter($mine, static fn($s) => $s['is_se']), 'title'), 'se_before' => chapter_se_before($mine), 'video' => $vid] + $ctx;
         }
-        return $ctx + ['unconfirmed' => isset($unconfirmed[$ctx['key']]) && $ctx['chapters'], 'job' => chapter_job_get(chapter_job_id($ctx['key'])), 'editing' => ($_GET['chap'] ?? '') === $ctx['key']]; // 解析の状況から開くと編集モード
+        return $ctx + ['unconfirmed' => isset($unconfirmed[$ctx['key']]) && $ctx['chapters'], 'job' => chapter_job_get(chapter_job_id($ctx['key'])), 'editing' => ($_GET['chap'] ?? '') === $ctx['key']]; // ライブ音源の編集状況から開くと編集モード
     };
     ?>
     <!-- ファイル（セットリストの下）: 直接置いた MP3 → ドライブの音源 → そのほか。音源はチャプターを付けられるプレーヤー。バンドのページは1組だけなので最初から並べる（iframe・画像は loading="lazy" で画面に近づいてから読み込む） -->

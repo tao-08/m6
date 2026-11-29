@@ -121,9 +121,9 @@ if ($tab === 'chapter') {
         . '<span ' . tip_attr('MP3 がある動画') . '><span class="tag label-inline">MP3</span>' . $mp3 . '</span></span>';
     $label = ['saved' => '解析済み', 'running' => '解析中', 'queued' => '順番待ち', 'error' => '失敗', 'none' => '未解析', 'nomp3' => 'MP3 なし'];
 
-    render_header('解析の状況', 'tools');
+    render_header('ライブ音源の編集状況', 'tools');
     ?>
-    <h1 class="display display--sm">解析の状況</h1>
+    <h1 class="display display--sm">ライブ音源の編集状況</h1>
     <?php $tabNav(); ?>
     <?php // 「MP3 を紐付け」のフォーム。$folder = 紐付けたフォルダの ID（下の一覧で URL の編集・解除）。'' = 新しく紐付ける
     $ytDriveForm = static function (string $folder, string $name = ''): void { ?>
@@ -267,9 +267,9 @@ $detectLabel = ['queued' => '順番待ち', 'running' => '解析中', 'done' => 
 $setCounts = static fn(int $all, int $done): string => '<span class="chapter-counts muted small"><span ' . tip_attr('登録済み') . '>'
     . '<span class="job-progress"><span style="width: ' . ($all ? round($done / $all * 100) : 0) . '%"></span></span>' . $done . '/' . $all . '</span></span>';
 
-render_header('解析の状況', 'tools');
+render_header('ライブ音源の編集状況', 'tools');
 ?>
-<h1 class="display display--sm">解析の状況</h1>
+<h1 class="display display--sm">ライブ音源の編集状況</h1>
 <?php $tabNav(); ?>
 <?php if (!$jobs): ?>
     <div class="empty card"><p class="empty__title">解析中のバンドはありません</p></div>
