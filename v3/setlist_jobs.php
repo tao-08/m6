@@ -9,7 +9,7 @@
  *  「チャプター」タブ（?tab=chapter）: 年度→ライブ→動画・ミックスの音源（band_mix_audio）で、チャプターの状態（lib/chapter_job.php）を並べる。
  *    上に順番待ち・解析中・失敗の表。行と見出しに未確認（band_audio_unconfirmed）の旗。セットリストも同じく band.setlist_unconfirmed の旗
  *    ライブの「未解析を解析」は api_chapter_bulk.php を fetch で呼ぶ（assets/app_admin.js の setupChapterBulk）。画面は移らない
- *    解析のあと人がチャプターを直した動画は「解析済み」の代わりに緑の ✓「編集済み」（check_badge）
+ *    確認済み（「確認済みにする」を押した・未確認の印が無い）の動画は青の ✓「確認済み」（check_badge）
  *    動画ごとに、YouTube の区分の MP3 があれば「MP3」の印（見出しは 全部の本数・解析済み・MP3 のある本数）
  *    上の「MP3 を紐付け」はドライブのフォルダの「動画ID.mp3」をバンドに紐付ける（api_yt_drive.php。setupYtDrive）
  *    紐付けたフォルダ（yt_drive_folder）は下に並べ、URL を直して「紐付け直す」・「紐付けを解除」ができる（migrations/158）
@@ -73,8 +73,10 @@ if ($tab === 'chapter') {
     $active = []; // 上の表: 順番待ち・解析中・失敗 [[band, リンク, 名前の後ろ, state, error, MIX か, 開始]]
     $addRow = static function (array $b, string $href, string $suffix, string $state, ?array $job, bool $isMix, string $key, bool $hasMp3) use (&$years, &$active, $saved, $unconf): void {
         $isUnconf = isset($unconf[$b['band_id'] . '|' . $key], $saved[$b['band_id'] . '|' . $key]); // band.php と同じく、チャプターがあるものだけ
-        if ($isUnconf && $state === 'edited') {
-            $state = 'saved'; // 編集済みは未確認を消してから（直しても未確認のうちは解析済み）
+        if ($isUnconf && in_array($state, ['saved', 'edited'], true)) {
+            $state = $state === 'edited' ? 'editing' : 'review'; // 未確認: 未編集は確認待ち、編集したら編集中
+        } elseif ($state === 'saved') {
+            $state = 'edited'; // 確認済み: 編集しなかったものも ✓ にまとめて数える
         }
         $live = &$years[(int)$b['fiscal_year']][(int)$b['live_id']];
         $live['name'] = (string)$b['live_name'];
@@ -111,16 +113,15 @@ if ($tab === 'chapter') {
         foreach ($mixList as $a) {
             $job = chapter_job_get(chapter_job_id($a['key']));
             $state = $stateOf((int)$b['band_id'], $a['key'], $job);
-            $state = $state === 'saved' ? 'edited' : $state; // ミックスはチャプターがあれば編集済み（動画の編集画面が無い）
             $addRow($b, 'band?id=' . (int)$b['band_id'], count($mixList) > 1 ? ' ' . $a['title'] : '', $state, $job, true, $a['key'], false);
         }
     }
-    // 見出しの数: 編集済み / 全部の本数（人が直した本数。進み具合のバー）・MP3 のある本数
+    // 見出しの数: 確認済み / 全部の本数（進み具合のバー）・MP3 のある本数
     usort($active, static fn($x, $y) => $y[6] <=> $x[6]);
     $counts = static fn(int $all, int $done, int $mp3): string => '<span class="chapter-counts muted small">'
-        . '<span ' . tip_attr('編集済み') . '><span class="job-progress"><span style="width: ' . ($all ? round($done / $all * 100) : 0) . '%"></span></span>' . $done . '/' . $all . '</span>'
+        . '<span ' . tip_attr('確認済み') . '><span class="job-progress"><span style="width: ' . ($all ? round($done / $all * 100) : 0) . '%"></span></span>' . $done . '/' . $all . '</span>'
         . '<span ' . tip_attr('MP3 がある動画') . '><span class="tag label-inline">MP3</span>' . $mp3 . '</span></span>';
-    $label = ['saved' => '解析済み', 'running' => '解析中', 'queued' => '待機中', 'error' => '失敗', 'none' => '未解析', 'nomp3' => 'MP3 なし'];
+    $label = ['review' => '確認待ち', 'editing' => '編集中', 'running' => '解析中', 'queued' => '待機中', 'error' => '失敗', 'none' => '未解析', 'nomp3' => 'MP3 なし'];
 
     render_header('ライブ音源の編集状況', 'tools');
     ?>
@@ -140,7 +141,9 @@ if ($tab === 'chapter') {
     <?php if (!$years): ?>
         <div class="empty card"><p class="empty__title">YouTube かミックスのあるバンドはありません</p></div>
     <?php endif; ?>
-    <?php if ($active): ?>
+    <?php if (!$active): // 曲の解析タブと同じく、空でも欄を出す ?>
+        <div class="empty card"><p class="empty__title">解析中のバンドはありません</p></div>
+    <?php else: ?>
         <div class="table-scroll table-scroll--flush"><table class="table">
             <thead><tr><th>バンド</th><th>ステータス</th><th>開始</th></tr></thead>
             <tbody>
@@ -154,6 +157,7 @@ if ($tab === 'chapter') {
             </tbody>
         </table></div>
     <?php endif; ?>
+    <h2 class="section-title">チャプターの登録状況</h2>
     <div class="chapter-years">
     <?php $first = true; foreach ($years as $fy => $lives): ?>
         <details<?= $first ? ' open' : '' ?>>
@@ -168,16 +172,16 @@ if ($tab === 'chapter') {
                     <ul>
                     <?php foreach ($l['videos'] as [$b, $href, $suffix, $state, $error, $isMix, $key, $isUnconf]): ?>
                         <li<?= $state === 'nomp3' ? ' class="is-dim"' : '' ?>>
-                            <span class="chapter-years__name"><a href="<?= h($href) ?>"><?= h((string)$b['name'] . $suffix) ?><?= $isMix ? ' ' . mix_tag('label-inline') : '' ?></a></span>
-                            <span class="chapter-years__act"><?php // 旗は編集済み・状態のすぐ左 ?>
+                            <span class="chapter-years__name"><a href="<?= h($href) ?>"><span class="chapter-years__text"><?= h((string)$b['name'] . $suffix) ?></span><?= $isMix ? ' ' . mix_tag('label-inline') : '' ?></a></span>
+                            <span class="chapter-years__state"><?php // 旗・解析は、確認済み・状態のすぐ左 ?>
+                            <?= $unconfMark($isUnconf) ?>
+                            <?php if ($state === 'edited'): ?><?= check_badge('確認済み', '確認済み', false, 'check-badge--chapter') ?><?php else: ?>
                             <?php if (in_array($state, ['none', 'error'], true)): ?>
                                 <button type="button" class="btn btn--sm btn--ghost" data-chapter-one="<?= h($key) ?>" data-band="<?= (int)$b['band_id'] ?>">解析</button>
                             <?php endif; ?>
-                            <?= $unconfMark($isUnconf) ?>
-                            </span>
-                            <?php if ($state === 'edited'): ?><?= check_badge('編集済み', '編集済み', false, 'check-badge--chapter') ?><?php else: ?>
-                            <span class="job-state" data-chapter-state="<?= $state ?>"<?= $error !== '' ? ' ' . tip_attr($error) . ' style="cursor: help"' : '' ?>><?= $label[$state] ?? '' ?></span>
+                            <?php if ($state !== 'none'): // 未解析は「解析」ボタンだけ ?><span class="job-state" data-chapter-state="<?= $state ?>"<?= $error !== '' ? ' ' . tip_attr($error) . ' style="cursor: help"' : '' ?>><?= $label[$state] ?? '' ?></span><?php endif; ?>
                             <?php endif; ?>
+                            </span>
                             <?= setlist_badge((int)$b['setlist_count'], (int)$b['song_count'], (int)$b['linked_count']) ?>
                         </li>
                     <?php endforeach; ?>
@@ -247,7 +251,9 @@ foreach ($bands as $b) {
     }
     // 曲が無く、検出していない（失敗を含む）バンドは行の「解析」で検出する。YouTube の MP3 が全部あればそれ、無ければ最初のミックス（api_setlist_detect.php の src）
     $b['detect'] = null;
-    $b['job'] = setlist_job_get((int)$b['band_id'])['state'] ?? null;
+    $sj = setlist_job_get((int)$b['band_id']);
+    $b['job'] = $sj['state'] ?? null;
+    $b['jobError'] = trim(($sj['error'] ?? '') . ' / ' . ($sj['detail'] ?? ''), ' /'); // 失敗の理由（上の表と同じ）
     if ((int)$b['setlist_count'] === 0 && in_array($b['job'], [null, 'error'], true)) {
         $ids = array_filter(array_map('youtube_video_id', $urls[(int)$b['band_id']] ?? []));
         if ($ids && !array_filter($ids, static fn($v) => band_video_mp3((int)$b['band_id'], $v) === null)) {
@@ -315,13 +321,17 @@ render_header('ライブ音源の編集状況', 'tools');
                     <ul>
                     <?php foreach ($l['bands'] as $b): ?>
                         <li>
-                            <span class="chapter-years__name"><a href="songs_edit?band=<?= (int)$b['band_id'] ?>"><?= h((string)$b['name']) ?></a></span>
+                            <span class="chapter-years__name"><a href="songs_edit?band=<?= (int)$b['band_id'] ?>"><span class="chapter-years__text"><?= h((string)$b['name']) ?></span></a></span>
                             <span class="chapter-years__act"><?php // 曲の検出は旗も解析の列に ?>
                             <?= $unconfMark($b['setlist_unconfirmed'] && $b['setlist_count']) ?>
+                            <?php // チャプタータブと同じ: 解析が終わって見ていない＝確認待ち、保存したが確認済みにしていない＝編集中、確認済みは ✓ だけ ?>
                             <?php if (isset($detectLabel[$b['job']])): ?>
                                 <span class="job-state" data-chapter-state="<?= $b['job'] === 'done' ? 'review' : h($b['job']) ?>"><?= $detectLabel[$b['job']] ?></span>
-                            <?php elseif ($b['detect'] !== null): ?>
+                            <?php elseif ($b['setlist_unconfirmed'] && $b['setlist_count']): ?>
+                                <span class="job-state" data-chapter-state="editing">編集中</span>
+                            <?php elseif ($b['detect'] !== null): $err = $b['job'] === 'error'; ?>
                                 <button type="button" class="btn btn--sm btn--ghost" data-detect-retry="<?= (int)$b['band_id'] ?>" data-src="<?= h($b['detect']) ?>">解析</button>
+                                <?php if ($err): ?><span class="job-state" data-chapter-state="error"<?= $b['jobError'] !== '' ? ' ' . tip_attr($b['jobError']) . ' style="cursor: help"' : '' ?>>失敗</span><?php endif; ?>
                             <?php endif; ?>
                             </span>
                             <span class="muted small"><?= (int)$b['setlist_count'] ?><?= (int)$b['song_count'] > 0 ? '/' . (int)$b['song_count'] : '' ?></span>

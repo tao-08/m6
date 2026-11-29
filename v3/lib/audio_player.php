@@ -89,13 +89,16 @@ function audio_chapter_list(array $rows): array
 /**
  * 解析で入れたセトリ・チャプターの「確認済みにする」（小見出しの右。band.php が受ける。migrations/160）
  *   $action … confirm_setlist | confirm_chapters。$key … チャプターの音源キー
+ *   $unconfirmed = false … 確認済み: 枠だけの旗で「未確認に戻す」（間違えて押したとき用。action は un〜）
  */
-function confirm_button_html(string $action, string $key = ''): string
+function confirm_button_html(string $action, string $key = '', bool $unconfirmed = true): string
 {
+    $label = $unconfirmed ? '確認済みにする' : '未確認に戻す';
     return '<form method="post" class="confirm-form no-print">' . csrf_field()
-        . '<input type="hidden" name="action" value="' . h($action) . '">'
+        . '<input type="hidden" name="action" value="' . h($unconfirmed ? $action : 'un' . $action) . '">'
         . ($key !== '' ? '<input type="hidden" name="key" value="' . h($key) . '">' : '')
-        . '<button type="submit" class="btn btn--sm btn--ghost" aria-label="確認済みにする" title="確認済みにする">' . icon('flag', 'icon--fill flag-icon') . '未確認</button></form>';
+        . '<button type="submit" class="btn btn--sm btn--ghost" aria-label="' . $label . '" title="' . $label . '">'
+        . ($unconfirmed ? icon('flag', 'icon--fill flag-icon') . '未確認' : icon('flag', 'flag-icon')) . '</button></form>';
 }
 
 /**
@@ -107,7 +110,7 @@ function confirm_button_html(string $action, string $key = ''): string
  *     'editing' => true … 最初から編集モード（band.php?chap=キー。ライブ音源の編集状況から開く）
  *     'video' => 動画ID … YouTube の区分の音源: アイコンを YouTube にして、名前をその動画へのリンクにする
  *     'mix' => true … ミックスの区分の音源: アイコンを MIX の印にする
- *     'unconfirmed' => true … 自動で付けて未確認: 名前の右に「確認済みにする」
+ *     'unconfirmed' => true … 自動で付けて未確認: 名前の右に「確認済みにする」。false … 確認済み: 「未確認に戻す」（null・省略で出さない）
  *   figure の id は ch-キー（: は -）。band.php?chap=キー#ch-… で飛んでくる
  */
 function audio_player_html(string $src, string $title, ?int $size, ?array $chapterCtx = null): string
@@ -144,8 +147,8 @@ function audio_player_html(string $src, string $title, ?int $size, ?array $chapt
         if ($chapterCtx !== null) {
             $html .= '<button type="button" class="audio-player__edit no-print" data-ap-edit aria-pressed="' . ($editing ? 'true' : 'false') . '">' . icon('edit') . 'チャプターを編集</button>';
         }
-        if (!empty($chapterCtx['unconfirmed'])) {
-            $html .= confirm_button_html('confirm_chapters', (string)$chapterCtx['key']);
+        if (isset($chapterCtx['unconfirmed'])) {
+            $html .= confirm_button_html('confirm_chapters', (string)$chapterCtx['key'], $chapterCtx['unconfirmed']);
         }
     }
     // 自前の操作部（ブラウザ標準のコントロールは Range が使えない環境でシークできないため）。吹き出し（チャプター）は再生位置の棒の上に並べる

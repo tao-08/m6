@@ -84,6 +84,18 @@ $errors = [];
 // セッティングシート（setting_sheet.php）の「DB に登録する」から来たとき: まだ保存しない。
 //   送られてきた曲名を、いつものカードに並べて表示するだけ（曲の紐付け・演奏者を確認してから「保存」してもらう）
 $fromSheet = is_post() && ($_POST['from_sheet'] ?? '') === '1';
+// 解析の結果（api_setlist_detect が途中経過に残す）。確認画面から保存か破棄するまで残る
+$detectJob = setlist_job_get($bandId);
+$detectJob = ($detectJob['state'] ?? '') === 'done' ? $detectJob : null;
+$saveDetect = $detectJob !== null && ($_POST['from_detect'] ?? '') === '1'; // 確認画面からの保存
+if (is_post() && !empty($_POST['discard_detect']) && is_admin()) {
+    verify_csrf();
+    if ($detectJob !== null) {
+        setlist_job_put($bandId, null);
+    }
+    flash('解析の結果を破棄しました');
+    redirect('band?id=' . $bandId); // キャンセルの戻り先（$backUrl）と同じ
+}
 $sheetTitles = [];
 $detectCandidates = []; // 動画から曲を検出したとき、自信が低い曲の候補（from_detect）
 $detectShort = false; // 検出した曲がタイムテーブルの曲数より少ない（from_detect）
@@ -216,7 +228,7 @@ if (is_post() && !$fromSheet) {
             $artistId = $omnibus ? null : ($band['artist_id'] ?? find_or_create_artist($pdo, $band['name']));
             // 曲の検出の結果から保存したら未確認（シャッフル再生に流さない。band.php の「確認済みにする」で外す）
             $pdo->prepare('UPDATE band SET is_omnibus = ?, artist_id = ?, setlist_private = ?, song_count = ?, setlist_unconfirmed = setlist_unconfirmed OR ? WHERE band_id = ?')
-                ->execute([(int)$omnibus, $artistId, (int)$private, $songCount !== '' ? (int)$songCount : null, (int)isset($_SESSION['setlist_detect'][$bandId]), $bandId]);
+                ->execute([(int)$omnibus, $artistId, (int)$private, $songCount !== '' ? (int)$songCount : null, (int)$saveDetect, $bandId]);
             save_songs($pdo, $bandId, $songs);
             // オムニバスにしたら、外したコピー元アーティストが他で使われていなければ消す
             //   同じ名前の非オムニバスのバンド（band.artist_id）や、曲のアーティストに使っていれば残す。
@@ -239,7 +251,9 @@ if (is_post() && !$fromSheet) {
         } catch (Throwable $e) {
             // 下調べは任せきりでよいので何もしない
         }
-        unset($_SESSION['setlist_detect'][$bandId]); // 検出の結果は保存するまで残す（確認画面を読み込み直しても消えないように）
+        if ($saveDetect) {
+            setlist_job_put($bandId, null); // 解析の結果は保存するまで残す（確認画面をキャンセルしても開き直せるように）
+        }
         flash('「' . $band['name'] . '」の曲を保存しました（' . count($songs) . '曲）');
         redirect($backUrl);
     }
@@ -270,9 +284,10 @@ if (!is_post() && ($_GET['from_yt'] ?? '') === '1') {
     $fromYt = true; // 画面を開いたら、曲ごとに候補を自動で探す（data-auto-search）
 }
 
-// 「YouTube から曲を検出」（このページの上）が終わったあと: api_setlist_detect がセッションに置いた曲名を、同じようにカードに並べる（保存はまだしない）
-if (!is_post() && ($_GET['from_detect'] ?? '') === '1' && is_admin()) {
-    $detected = $_SESSION['setlist_detect'][$bandId] ?? [];
+// 「YouTube から曲を検出」（このページの上）が終わったあと: 途中経過に残った曲名を、同じようにカードに並べる（保存はまだしない）
+$fromDetect = !is_post() && ($_GET['from_detect'] ?? '') === '1' && is_admin();
+if ($fromDetect) {
+    $detected = $detectJob['songs'] ?? [];
     $sheetTitles = array_column($detected, 'title');
     // 自信が低い曲の候補（曲の順）。自信ありの曲も、念のため試聴できるよう、その曲だけを候補にする
     $detectCandidates = array_map(static fn($s) => gemini_setlist_with_previews($s['candidates'] ?: ($s['title'] !== '' ? [['title' => $s['title'], 'artist' => $s['artist'] ?? '']] : [])), $detected);
@@ -280,7 +295,7 @@ if (!is_post() && ($_GET['from_detect'] ?? '') === '1' && is_admin()) {
     $detectNos = array_map(static fn($s) => (int)($s['video'] ?? 0), $detected); // 何本目の動画か
     $detectShort = (int)($band['song_count'] ?? 0) > count($detected); // タイムテーブルの曲数より少ない = 聴き落としかも
     // MIX（a:N = アップロードした MP3 / d:ファイルID = ドライブ。band.php のプレーヤーと同じ URL）
-    $mixSrc = (string)($_SESSION['setlist_detect_src'][$bandId] ?? '');
+    $mixSrc = (string)($detectJob['src'] ?? '');
     $detectMixUrl = match (true) {
         str_starts_with($mixSrc, 'a:') => 'attach_image?k=band_audio&id=' . (int)substr($mixSrc, 2),
         str_starts_with($mixSrc, 'd:') => 'drive_audio?band=' . $bandId . '&f=' . rawurlencode(substr($mixSrc, 2)),
@@ -462,6 +477,7 @@ if (!$fromSheet && is_admin() && gemini_setlist_config() !== null) {
 <form method="post" class="songs-form" data-tip-lazy<?= unsaved_attr() ?>><?php // data-tip-lazy: AI のエラーの ⓘ をあとから足すので、ポップアップを準備しておく ?>
     <?= csrf_field() ?>
     <input type="hidden" name="band_id" value="<?= $bandId ?>">
+    <?php if ($fromDetect): ?><input type="hidden" name="from_detect" value="1"><?php endif; ?>
     <!-- チェックなし: アーティスト欄はバンドのアーティストで固定（薄く表示）。チェックあり: 曲ごとに書ける（assets/app_songs.js の setupSongs） -->
     <label class="check song-omnibus"><input type="checkbox" name="omnibus" value="1"<?= $omnibus ? ' checked' : '' ?> data-omnibus> オムニバス （複数アーティストを演奏）</label>
     <!-- 出演まで非公開: 終演30分後まで、メンバーと管理者以外には曲名を見せない（lib/repository.php の setlist_hidden_sql） -->
@@ -571,8 +587,13 @@ if (!$fromSheet && is_admin() && gemini_setlist_config() !== null) {
     </div>
 
     <div class="sticky-actions">
-        <a class="btn btn--ghost" href="<?= h($backUrl) ?>">キャンセル</a>
+        <a class="btn btn--ghost" href="<?= h($backUrl) ?>"<?= $fromDetect ? ' data-detect-cancel' : '' ?>>キャンセル</a>
         <button class="btn btn--primary" type="submit">保存する</button>
     </div>
 </form>
+<?php if ($fromDetect): ?>
+<?php // キャンセルで「一時保存しますか？」→ いいえならこれを送る（assets/setlist_detect.js） ?>
+<form method="post" id="discard-detect" hidden><?= csrf_field() ?><input type="hidden" name="discard_detect" value="1"></form>
+<script type="module" src="<?= asset_url('assets/setlist_detect.js') ?>"></script>
+<?php endif; ?>
 <?php render_footer();

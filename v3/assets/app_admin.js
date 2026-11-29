@@ -638,6 +638,20 @@ function setupDetectRetry() {
  * セトリの無いバンドの曲の検出（api_setlist_bulk.php）も一緒に頼む
  */
 function setupChapterBulk() {
+  // 行の「解析」ボタンを「待機中」に替える（未解析の行は状態のラベルが無いので作る）
+  const markQueued = (btn) => {
+    let s = btn.closest('li').querySelector('[data-chapter-state]');
+    if (!s) {
+      s = document.createElement('span');
+      s.className = 'job-state';
+      btn.before(s);
+    }
+    s.dataset.chapterState = 'queued';
+    s.textContent = '待機中';
+    s.removeAttribute('data-tip');
+    s.style.cursor = '';
+    btn.remove();
+  };
   // 行の「解析」: その1本だけ（api_chapter_bulk.php に band_id と key を足す）
   document.querySelectorAll('[data-chapter-one]').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -650,14 +664,7 @@ function setupChapterBulk() {
         btn.disabled = false;
         return;
       }
-      const s = btn.closest('li').querySelector('[data-chapter-state]');
-      if (s) {
-        s.dataset.chapterState = 'queued';
-        s.textContent = '待機中';
-        s.removeAttribute('data-tip');
-        s.style.cursor = '';
-      }
-      btn.remove();
+      markQueued(btn);
     });
   });
   document.querySelectorAll('[data-chapter-bulk]').forEach((btn) => {
@@ -671,12 +678,7 @@ function setupChapterBulk() {
         apiPost('api_setlist_bulk', body, '曲の解析を始められませんでした'),
       ]);
       if (chap.status === 'fulfilled' && chap.value.count) {
-        live.querySelectorAll('[data-chapter-state="none"], [data-chapter-state="error"]').forEach((s) => {
-          s.dataset.chapterState = 'queued';
-          s.textContent = '待機中';
-          s.removeAttribute('data-tip');
-          s.style.cursor = '';
-        });
+        live.querySelectorAll('[data-chapter-one]').forEach(markQueued); // 未解析・失敗の行（ボタンがあるのはその行だけ）
       }
       const msg = [
         chap.status === 'fulfilled' ? (chap.value.count ? `${chap.value.count}本を解析します` : '') : chap.reason.message,

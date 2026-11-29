@@ -7,7 +7,7 @@
  *  リクエスト（POST）: band_id
  *  順番待ちに積んで {"state": "running"} を返す。cron の lib/cron_worker.php が動画ごとの MP3（YouTube の区分。lib/chapter_job.php の band_video_mp3）を聴かせ、
  *  Gemini が聴き終わるまで待つ（setlist_job_run）。MP3 の無い動画が1本でもあれば検出しない（YouTube からは落とさない）。flex=0 なら Standard（速い）、それ以外は Flex（半額。数分〜15分）。途中経過は setlist_job_*（lib/gemini_setlist.php）
- *  status=1: 途中経過を見る。{"state": "running"} / 終わっていれば曲名・候補・始まる時刻をセッションに置いて {"state": "done"}
+ *  status=1: 途中経過を見る。{"state": "running"} / 終わっていれば {"state": "done"}（曲名・候補・始まる時刻は、保存か破棄まで途中経過に残る）
  *    → 画面が songs_edit?from_detect=1 で確認画面を開く
  *  終わったら、押した人の端末すべてにプッシュ通知を送る（setlist_job_run。画面を閉じていても気づけるように）
  *  src=a:N / d:ファイルID: YouTube の代わりにバンドの MIX（アップロードした MP3 / ドライブ）を聴かせる。始まりの秒は YouTube の秒ではないので、セトリには入れない（確認画面の ▶ だけに使う）
@@ -49,19 +49,21 @@ if (isset($_POST['from'])) {
     $section = [$from, $to > $from ? min($to, $from + 900) : $from + 420]; // 最後の曲は次の曲が無いので7分。長すぎる区間は15分で切る
 }
 
-// 途中経過を見る（終わっていればセッションに置いて、途中経過は消す）
+// 途中経過を見る（失敗なら途中経過は消す）
 if (!empty($_POST['status'])) {
     $job = setlist_job_get($bandId) ?? fail(404, '解析していません');
     if (in_array($job['state'], ['queued', 'running'], true)) {
         api_ok(['state' => 'running']);
     }
-    setlist_job_put($bandId, null);
     if ($job['state'] !== 'done') {
+        setlist_job_put($bandId, null);
         fail(502, (string)($job['error'] ?? '解析に失敗しました'), ['detail' => (string)($job['detail'] ?? '')]);
     }
-    // mix_start と src: 確認画面で MIX を鳴らし、曲ごとの ▶ でその秒へ飛ぶ（songs_edit.php）
-    $_SESSION['setlist_detect'][$bandId] = array_map(static fn($s) => array_diff_key($s, ['end' => 0]), $job['songs']);
-    $_SESSION['setlist_detect_src'][$bandId] = $job['src'] ?? null;
+    // 結果は保存か破棄まで途中経過に残す（確認画面をキャンセルしても開き直せる。songs_edit.php）。チャプターは最初の1回だけ
+    if (!empty($job['seen'])) {
+        api_ok(['state' => 'done']);
+    }
+    setlist_job_put($bandId, $job + ['seen' => true]);
     // MIX: 曲の始まり・終わりと MC の秒を、その MIX のチャプターにする（セトリには入れない）。同じ秒は1つ（曲の始まり > MC > 終わり）
     $chapters = [];
     $marks = isset($job['src']) ? [['song', array_column($job['songs'], 'mix_start')], ['mc', $job['mcs'] ?? []], ['end', array_column($job['songs'], 'end')]] : [];

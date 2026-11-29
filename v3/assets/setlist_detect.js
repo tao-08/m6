@@ -66,3 +66,22 @@ btns.filter((b) => b.dataset.flex).forEach((btn) => btn.addEventListener('click'
 }));
 
 if (box?.hasAttribute('data-pending')) watch();
+
+// 確認画面（from_detect）のキャンセル: 結果を残すか聞く。はい = 残して戻る / いいえ = 破棄（#discard-detect）/ Esc・外側 = 画面に残る
+document.querySelector('[data-detect-cancel]')?.addEventListener('click', (e) => {
+  e.preventDefault();
+  const { href } = e.currentTarget;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'modal';
+  dialog.innerHTML = '<form method="dialog" class="modal__body"><p>解析結果を一時保存しますか？</p><div class="form-actions">'
+    + '<button type="submit" class="btn btn--ghost" value="no">いいえ</button>'
+    + '<button type="submit" class="btn btn--primary" value="yes">はい</button></div></form>';
+  dialog.addEventListener('click', (ev) => { if (ev.target === dialog) dialog.close(); });
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    if (dialog.returnValue === 'yes') location.href = href;
+    else if (dialog.returnValue === 'no') document.getElementById('discard-detect').submit();
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+});
