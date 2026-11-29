@@ -789,7 +789,12 @@
       return n >= 0 && n <= 99 && save(n);
     }, { type: 'number', min: 0, max: 99, inputmode: 'numeric', class: 'ttb-pv__in ttb-pv__num', 'aria-label': label });
     const top = el('tr', { class: 'ttb-pv__top' },
-      td({ colspan: 2 }, field(day.date, (x) => commit({ op: 'date', day: d, x }), { type: 'date', 'aria-label': '開催日', disabled: !!state.live })),
+      td({ colspan: 2 }, field(day.date, (x) => commit({ op: 'date', day: d, x }), {
+        // type="date" は placeholder を出せないので、空の間だけ文字の欄にして、押したら日付の欄に変える
+        type: day.date ? 'date' : 'text', placeholder: '日付を選択', 'aria-label': '開催日', disabled: !!state.live,
+        onfocus: (e) => { if (e.target.type !== 'date') { e.target.type = 'date'; try { e.target.showPicker(); } catch (_) { /* 未対応のブラウザは欄を押せば開く */ } } },
+        onblur: (e) => { if (e.target.value === '') e.target.type = 'text'; },
+      })),
       td({}),
       td({ class: 'ttb-pv__title' }, field(state.title, (x) => x !== '' && commit({ op: 'title', x: x.slice(0, 100) }), { maxlength: 100, 'aria-label': 'ライブ名' }), el('span', { text: daySuffix(d) })),
       td({ class: 'ttb-pv__b', text: '会場' }),
@@ -797,6 +802,10 @@
     const headCls = { 2: 'ttb-pv__c-name', 5: 'ttb-pv__c-key' }; // 列の幅を CSS で決める（バンド名・key）
     const head = el('tr', { class: 'ttb-pv__head' }, ['時間', '持ち時間', 'バンド名', '曲数', '人数', 'key'].map((t, i) => el('th', { colspan: i === 0 ? 2 : null, class: headCls[i], text: t })));
 
+    // 1行目の開始 = 集合時間。ここで直せるように入力欄にする（並び順の画面の「時刻」→「集合」と同じ op）
+    const startCell = (i, start, attrs) => (i === 0
+      ? td(attrs, field(day.call, (t) => (t === '' || TIME_RE.test(t)) && commit({ op: 'call', day: d, t }), { type: 'time', class: 'ttb-pv__in mono', 'aria-label': '集合' }))
+      : td({ ...attrs, class: 'mono', text: start || '' }));
     let cur = day.call || null;
     const rows = day.rows.map((r, i) => {
       const b = state.bands[r.id];
@@ -806,7 +815,7 @@
       if (!b && edge) {
         // 先頭（集合など）と末尾（撤収など）の休憩・テキストは開始時刻だけ。途中のものはバンドと同じく終了時刻も出す
         return el('tr', { class: 'ttb-pv__extra' },
-          td({ colspan: 2, class: 'mono', text: start || '' }),
+          startCell(i, start, { colspan: 2 }),
           td({}, minField(r.min, (n) => commit({ op: 'min', id: r.id, min: n }))),
           td({ class: 'ttb-pv__b' }, field(r.x, (x) => commit({ op: 'text', id: r.id, x: x.slice(0, 50) }), { class: 'ttb-pv__in ttb-pv__fit', maxlength: 50, 'aria-label': '内容' })),
           td({}), td({}), td({}));
@@ -819,7 +828,7 @@
           td({}), td({}), td({}));
       }
       return el('tr', {},
-        td({ class: 'mono', text: start || '' }), td({ class: 'mono', text: start && r.min != null ? cur : '' }),
+        startCell(i, start, {}), td({ class: 'mono', text: start && r.min != null ? cur : '' }),
         td({}, bulk === null
           ? minField(r.min, (n) => commit({ op: 'min', id: r.id, min: n }))
           : minField(b.dur ?? bulk, (n) => commit({ op: 'bdur', b: r.id, v: n === bulk ? null : n }))),
