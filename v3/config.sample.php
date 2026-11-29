@@ -22,6 +22,16 @@ return [
         // サークルの LINE などで共有しておくと、外部の人がメンバーの実名を見られなくなる
         'invite_code' => '',
         'backup_token' => '', // DB バックアップの合言葉（32文字以上の乱数。GitHub の Secrets「BACKUP_TOKEN」と同じ値。空ならバックアップは使えない）
+        // ライブ動画のフォーム（バンドページの「動画を送る」）。送られた動画は GitHub Actions が YouTube に上げて MP3 にする（scripts/yt_pipeline.py・手順は README の「ライブ動画の自動アップロード」）
+        //   form_url   … フォームの「事前入力したリンクを取得」で出る URL の ? より前（https://docs.google.com/forms/d/e/…/viewform）
+        //   band_entry … 同じリンクにある、バンドの質問の entry.数字
+        //   token      … api_yt_upload.php の合言葉（32文字以上の乱数。GitHub の Secrets「YT_UPLOAD_TOKEN」と同じ値。空なら API は使えない）
+        //   form_url か band_entry が空ならリンクを出さない
+        'yt_upload' => [
+            'form_url'   => '',
+            'band_entry' => '',
+            'token'      => '',
+        ],
         // true: 管理者が1人もいないとき、新規登録した人を管理者にする
         'first_user_is_admin' => true,
         // 好きなアルバムの検索に使う Spotify のキー（https://developer.spotify.com/dashboard でアプリを作ると出る）

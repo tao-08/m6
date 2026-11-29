@@ -1,0 +1,89 @@
+<?php
+/**
+ * =====================================================================
+ *  api_yt_upload.php — フォームで送られたライブ動画を YouTube に上げる処理（scripts/yt_pipeline.py）が呼ぶ API（JSON）
+ * =====================================================================
+ *  人が開くページではない。GitHub Actions（.github/workflows/yt_pipeline.yml）が1時間ごとに呼ぶ。
+ *  入口は backup_dump.php と同じ: POST だけ・合言葉（config.php の yt_upload.token）をヘッダー X-Upload-Token で受け取る。
+ *    合言葉が無い・短い・違うときは 404。間違いが続いたら受け付けない
+ *  リクエスト（POST, JSON）:
+ *    {"band": id}                                     → {"band_name", "live_id", "live_name", "playlist": 再生リスト ID か null}
+ *    {"live": id, "playlist": "再生リスト ID"}          → live.yt_playlist_id に入れる（もう入っていれば変えない）→ {"playlist": 入っている ID}
+ *    {"band": id, "video_id": "動画 ID", "title": "動画のタイトル",
+ *     "mp3": {"file_id", "name", "size"}, "folder": "MP3 を置いたフォルダ ID"}
+ *      → 動画をバンドの YouTube の後ろに足し（同じ動画が貼ってあれば足さない）、MP3 を YouTube の区分で紐付ける（api_yt_drive.php と同じ）→ {"ok": true}
+ *  エラー: {"error": "..."}（400）
+ * =====================================================================
+ */
+declare(strict_types=1);
+require __DIR__ . '/lib/bootstrap.php';
+require_once __DIR__ . '/lib/api.php';
+require_once __DIR__ . '/lib/drive.php';
+require_once __DIR__ . '/lib/youtube.php';
+
+const YT_UPLOAD_MAX_FAILURES = 10;
+const YT_UPLOAD_TOKEN_MIN = 32;
+
+$expected = (string)(config('yt_upload')['token'] ?? '');
+if (!is_post() || strlen($expected) < YT_UPLOAD_TOKEN_MIN || too_many_failures('#yt_upload', YT_UPLOAD_MAX_FAILURES)) {
+    error_page(404);
+}
+if (!hash_equals($expected, (string)($_SERVER['HTTP_X_UPLOAD_TOKEN'] ?? ''))) {
+    record_failure('#yt_upload');
+    error_page(404);
+}
+session_write_close();
+header('Content-Type: application/json; charset=utf-8');
+
+$body = api_body();
+$body = is_array($body) ? $body : [];
+$pdo = db();
+
+if (isset($body['live'])) {
+    $pid = (string)($body['playlist'] ?? '');
+    preg_match('/^[A-Za-z0-9_-]{10,64}$/', $pid) || fail(400, '再生リストが正しくありません');
+    $pdo->prepare('UPDATE live SET yt_playlist_id = ? WHERE live_id = ? AND yt_playlist_id IS NULL')->execute([$pid, (int)$body['live']]);
+    $st = $pdo->prepare('SELECT yt_playlist_id FROM live WHERE live_id = ?');
+    $st->execute([(int)$body['live']]);
+    api_ok(['playlist' => $st->fetchColumn() ?: fail(400, 'ライブがありません')]);
+}
+
+$st = $pdo->prepare('SELECT b.band_id, b.name, b.youtube_url, l.live_id, l.name AS live_name, l.yt_playlist_id
+    FROM band b JOIN live_day d ON d.live_day_id = b.live_day_id JOIN live l ON l.live_id = d.live_id WHERE b.band_id = ?');
+$st->execute([(int)($body['band'] ?? 0)]);
+$band = $st->fetch() ?: fail(400, 'バンドがありません');
+$bandId = (int)$band['band_id'];
+
+if (!isset($body['video_id'])) {
+    api_ok(['band_name' => $band['name'], 'live_id' => (int)$band['live_id'], 'live_name' => $band['live_name'], 'playlist' => $band['yt_playlist_id']]);
+}
+
+$videoId = (string)$body['video_id'];
+youtube_video_id_valid($videoId) || fail(400, '動画が正しくありません');
+$folder = (string)($body['folder'] ?? '');
+drive_id_valid($folder) || fail(400, 'フォルダが正しくありません');
+$mp3 = is_array($body['mp3'] ?? null) ? $body['mp3'] : [];
+drive_id_valid((string)($mp3['file_id'] ?? '')) || fail(400, 'MP3 が正しくありません');
+
+$pdo->beginTransaction();
+$urls = band_video_urls($pdo, [$band])[$bandId] ?? [];
+if (!in_array($videoId, array_map('youtube_video_id', $urls), true)) { // 途中で止まってやり直したときに二重に貼らない
+    $url = youtube_watch_url($videoId);
+    if ($band['youtube_url'] === null) {
+        $pdo->prepare('UPDATE band SET youtube_url = ? WHERE band_id = ?')->execute([$url, $bandId]);
+    } else {
+        $pdo->prepare('INSERT INTO band_video (band_id, sort_order, url)
+            SELECT ?, COALESCE(MAX(sort_order), 0) + 1, ? FROM band_video WHERE band_id = ?')->execute([$bandId, $url, $bandId]);
+    }
+}
+$title = trim((string)($body['title'] ?? ''));
+if ($title !== '') {
+    $pdo->prepare('INSERT IGNORE INTO youtube_title (video_id, title) VALUES (?, ?)')->execute([$videoId, mb_substr($title, 0, 200)]);
+}
+$pdo->prepare('INSERT IGNORE INTO yt_drive_folder (folder_id) VALUES (?)')->execute([$folder]); // 名前は解析の状況を開いたときに入る（migrations/161）
+drive_add_yt($pdo, $bandId, [[
+    'file_id' => (string)$mp3['file_id'], 'name' => $videoId . '.mp3', 'mime_type' => 'audio/mpeg',
+    'size' => isset($mp3['size']) ? (int)$mp3['size'] : null, 'video_id' => $videoId,
+]], $folder);
+$pdo->commit();
+api_ok(['ok' => true]);

@@ -1,0 +1,51 @@
+name: YouTube upload
+
+# ライブ動画のフォームで送られた動画を YouTube に上げ、MP3 にしてサイトに紐付ける（scripts/yt_pipeline.py）。1時間ごと
+# 手動実行: Actionsタブ → YouTube upload → Run workflow
+#
+# ⚠ このリポジトリは公開なので、ログは誰でも読める。スクリプトは動画 ID・バンド名をログに出さない
+# 必要な Secrets（Settings → Secrets and variables → Actions）。値は Claude に見せない・入力させない。手順は v3/README.md の「ライブ動画の自動アップロード」
+#   GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / GOOGLE_REFRESH_TOKEN … フォームの持ち主・YouTube チャンネルのアカウントの OAuth
+#   YT_UPLOAD_TOKEN … 本番の config.php の yt_upload.token と同じ値（32文字以上の乱数）
+#   SHEET_ID        … フォームの回答シートの ID
+#   MP3_FOLDER_ID   … MP3 を置くフォルダの ID（「リンクを知っている全員」に共有したフォルダ）
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: # 前の回が長引いても重ねて動かさない（同じ動画を二重に上げない）
+  group: yt-pipeline
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 準備
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q google-api-python-client google-auth
+          python scripts/yt_pipeline.py --selftest
+      - name: アップロード
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          YT_UPLOAD_TOKEN: ${{ secrets.YT_UPLOAD_TOKEN }}
+          SHEET_ID: ${{ secrets.SHEET_ID }}
+          MP3_FOLDER_ID: ${{ secrets.MP3_FOLDER_ID }}
+          SITE_API_URL: https://abbeyroad.online/api_yt_upload
+        run: |
+          test -n "$GOOGLE_REFRESH_TOKEN" || { echo "Secrets が未設定なので何もしない"; exit 0; }
+          python scripts/yt_pipeline.py

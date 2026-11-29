@@ -329,6 +329,14 @@ render_header($band['name'], 'lives');
         <?php endif; ?>
         <?php $ytUrls = band_video_urls($pdo, [$band])[$bandId] ?? []; // 表示の前にもう一度チェック（DB を直接いじられても変なリンクを出さない） ?>
         <?= band_youtube_html($ytUrls, count($ytUrls) > 1 ? youtube_titles($pdo, $ytUrls) : [], 'band', 'btn btn--sm btn--youtube', 'YouTube で見る') ?>
+        <?php
+        // ライブ動画のフォーム（Google フォーム）をバンド ID 入りで開く。送った動画は scripts/yt_pipeline.py が YouTube に上げてここに貼る
+        //   値は「ID バンド名」（名前は送る人の確認用。読むのは先頭の数字だけ）。出すのは本番の日から
+        $ytForm = config('yt_upload') ?? [];
+        ?>
+        <?php if (($ytForm['form_url'] ?? '') !== '' && ($ytForm['band_entry'] ?? '') !== '' && ($band['held_on'] === null || $band['held_on'] <= date('Y-m-d'))): ?>
+            <a class="btn btn--sm" href="<?= h($ytForm['form_url'] . '?' . http_build_query(['usp' => 'pp_url', $ytForm['band_entry'] => $bandId . ' ' . $band['name']])) ?>" target="_blank" rel="noopener"><?= icon('upload') ?> 動画を送る</a>
+        <?php endif; ?>
         <a class="btn btn--sm" href="band_edit?id=<?= $bandId ?>"><?= icon('edit') ?> バンドを編集</a>
         <a class="btn btn--sm" href="songs_edit?band=<?= $bandId ?>"><?= icon('queue_music') ?> セットリストを<?= $songs ? '編集' : '登録' ?></a>
         <?php

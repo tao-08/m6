@@ -127,4 +127,37 @@ Windows の PowerShell には `gpg` が入っていない。Git for Windows に�
 
 phpMyAdmin から戻すときは、`gunzip` した `.sql` をインポートする。
 
+## ライブ動画の自動アップロード
+
+バンドページの「動画を送る」→ Google フォームで動画を受け取る → GitHub Actions（`.github/workflows/yt_pipeline.yml`・`scripts/yt_pipeline.py`）が1時間ごとに:
+
+- YouTube に限定公開で上げる（名前はバンド名）。ライブごとの再生リスト（名前はライブ名・限定公開）に足す
+- `動画ID.mp3` にして MP3 のフォルダへ置き、バンドに YouTube と MP3 を貼る（`api_yt_upload.php`）
+- ドライブの空きが 5GB を切ったら、処理が済んだ動画を古い順に完全に消す。済んでいない動画は消さない
+
+進み具合は回答シートの右端の「YouTube」「処理」「削除」列に書かれる。失敗した行は次の回にやり直す（「処理」を空にすれば最初から）。
+
+**制限**: YouTube への動画のアップロードは1日100本まで。API で上げた動画は、YouTube の [API の審査](https://support.google.com/youtube/contact/yt_api_form) が通るまで**非公開**になる（通るまでは YouTube Studio で限定公開に直す）。15分を超える動画はチャンネルの電話番号確認が要る。
+
+### 初回の設定（1回だけ）
+
+すべて**フォームの持ち主・YouTube チャンネルと同じ Google アカウント**で行う（違うと動画を消せない）。
+
+1. YouTube … https://www.youtube.com/verify で電話番号確認
+2. MP3 のフォルダ … 今の「MP3 を紐付け」のフォルダを使う（「リンクを知っている全員」に共有済み）。URL の `folders/` の後ろが `MP3_FOLDER_ID`
+3. Google フォーム … 質問は2つ
+   - 記述式「バンド」（必須）
+   - ファイルのアップロード「ライブ動画」（必須・動画のみ・ファイル数 1・最大 10GB）
+   - 「回答」タブ → スプレッドシートにリンク。シートの URL の `/d/` と `/edit` の間が `SHEET_ID`
+   - ⋮ →「事前入力したリンクを取得」→ バンドに適当に入れて「リンクを取得」。`?` より前が `form_url`、`entry.数字` が `band_entry`
+4. Google Cloud（予定の「Google で連携」と同じプロジェクトでよい）
+   - 「ライブラリ」で YouTube Data API v3・Google Drive API・Google Sheets API を有効にする
+   - OAuth 同意画面の公開ステータスを「本番環境」にする（「テスト」のままだと7日で止まる）
+   - 認証情報 → OAuth クライアント ID（ウェブ アプリケーション）。承認済みのリダイレクト URI に `https://developers.google.com/oauthplayground`
+5. リフレッシュトークン … https://developers.google.com/oauthplayground → ⚙ で「Use your own OAuth credentials」に4のクライアントを入れる → スコープ欄に
+   `https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/youtube https://www.googleapis.com/auth/spreadsheets` を入れて Authorize（YouTube のチャンネルを選ぶ）→ 「Exchange authorization code for tokens」→ Refresh token
+6. 合言葉 … バックアップと同じやり方で乱数を作り、本番の `config.php` の `yt_upload.token` と Secrets の `YT_UPLOAD_TOKEN` に同じ値。`config.php` に `form_url`・`band_entry` も入れる（`config.sample.php`）
+7. Secrets … `gh secret set` で `GOOGLE_CLIENT_ID`・`GOOGLE_CLIENT_SECRET`・`GOOGLE_REFRESH_TOKEN`・`YT_UPLOAD_TOKEN`・`SHEET_ID`・`MP3_FOLDER_ID`
+8. `migrations/162_live_yt_playlist.sql` を本番 DB で流す → デプロイ → 試しに1本送って、Actions タブ → YouTube upload → Run workflow
+
 機能の一覧・PDF 対応・コードを読む順番は v2 の README と同じ。v3 だけの追加は `artist.php`（アーティスト別の歴代コピー一覧・表記ゆれの統合）。

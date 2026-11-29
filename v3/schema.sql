@@ -146,6 +146,7 @@ CREATE TABLE live (
     name        VARCHAR(50)       NOT NULL,
     youtube_url VARCHAR(500)      NULL,                -- ライブ映像などの YouTube のリンク。無ければ NULL（migrations/008）
     drive_url   VARCHAR(500)      NULL,                -- Google ドライブのフォルダのリンク（中のサブフォルダをバンドに割り当てる）。無ければ NULL（migrations/101）
+    yt_playlist_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL, -- フォームで送られた動画を入れる再生リスト（migrations/162。scripts/yt_pipeline.py）
     PRIMARY KEY (live_id),
     UNIQUE KEY uq_live (fiscal_year, name),
     CONSTRAINT ck_live_year CHECK (fiscal_year BETWEEN 1990 AND 2100)
