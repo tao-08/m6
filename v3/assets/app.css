@@ -926,6 +926,7 @@ span:is(.chapter-years__act, .chapter-years__state) { display: inline-flex; alig
 .chapter-years__name .tag--mix svg { height: var(--label-h-sm); position: relative; top: -1px; } /* 一覧の MIX は名前の脇なので小さめ。-1px: 名前の字面より下に見える分を上げる */
 .chapter-years li:has(> .chapter-years__state > .check-badge--chapter:only-child) > .chapter-years__name { grid-column: 1 / 4; padding-right: calc(var(--label-h) + 8px); } /* 状態のラベルが無い（✓ だけ）行は、名前を ✓ の手前まで広げる */
 .unconf-mark { flex: none; cursor: help; }
+.unconf-mark__n { font-weight: 400; font-size: var(--fs-sm); color: var(--muted); } /* 旗の数（未確認の数）: 右の確認済みの数（.chapter-counts）と同じ見た目 */
 .chapter-years li.is-dim .chapter-years__name > a { color: var(--muted); } /* MP3 が無い: 解析できない */
 .chapter-years .btn { margin: 4px 0 4px 24px; }
 /* 解析の状態（setlist_jobs.php。data-chapter-state は app_admin.js の未解析を解析でも書き換える） */
@@ -1549,6 +1550,7 @@ body.is-row-dragging, body.is-row-dragging * { cursor: grabbing !important; user
 .flag-toggle { position: relative; display: inline-flex; cursor: pointer; padding: 4px; border-radius: var(--r-sm); color: var(--muted);
   transition: color var(--t-fast) ease; }
 .flag-toggle .icon { font-size: 20px; vertical-align: 0; }
+button.flag-toggle { border: 0; background: none; font: inherit; } /* 確認済みの「未確認に戻す」（lib/audio_player.php の confirm_button_html）: 灰色の枠だけの旗 */
 .flag-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .flag-toggle:hover { color: var(--text); }
 .flag-toggle:has(input:checked) { color: var(--warn); }

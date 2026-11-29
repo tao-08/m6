@@ -97,8 +97,8 @@ function confirm_button_html(string $action, string $key = '', bool $unconfirmed
     return '<form method="post" class="confirm-form no-print">' . csrf_field()
         . '<input type="hidden" name="action" value="' . h($unconfirmed ? $action : 'un' . $action) . '">'
         . ($key !== '' ? '<input type="hidden" name="key" value="' . h($key) . '">' : '')
-        . '<button type="submit" class="btn btn--sm btn--ghost" aria-label="' . $label . '" title="' . $label . '">'
-        . ($unconfirmed ? icon('flag', 'icon--fill flag-icon') . '未確認' : icon('flag', 'flag-icon')) . '</button></form>';
+        . '<button type="submit" class="' . ($unconfirmed ? 'btn btn--sm btn--ghost' : 'flag-toggle') . '" aria-label="' . $label . '" title="' . $label . '">'
+        . ($unconfirmed ? icon('flag', 'icon--fill flag-icon') . '未確認' : icon('flag')) . '</button></form>';
 }
 
 /**

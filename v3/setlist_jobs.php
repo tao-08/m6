@@ -34,7 +34,7 @@ $liveBands = static fn(PDO $pdo): array => $pdo->query('SELECT b.band_id, b.name
 
 // 解析で入れて未確認のセトリ・チャプター（band.php の「確認済みにする」で外れる。migrations/160）の旗。見出しは名前の後ろ、バンドの行は解析の列に付ける。$n で数（曲の検出の見出し）
 $unconfMark = static fn(bool $on, string $n = ''): string => $on ? ' <span class="unconf-mark" role="img" aria-label="未確認" ' . tip_attr('未確認') . '>'
-    . icon('flag', 'icon--fill flag-icon') . $n . '</span>' : '';
+    . icon('flag', 'icon--fill flag-icon') . ($n !== '' ? '<span class="unconf-mark__n">' . $n . '</span>' : '') . '</span>' : '';
 
 $tab = in_array($_GET['tab'] ?? '', ['chapter'], true) ? (string)$_GET['tab'] : 'detect';
 $tabNav = static function () use ($tab): void { // 見出しの直下: 説明とタブ ?>
@@ -163,10 +163,10 @@ if ($tab === 'chapter') {
     <?php $first = true; foreach ($years as $fy => $lives): ?>
         <details<?= $first ? ' open' : '' ?>>
             <?php $first = false; $all = array_sum(array_map(static fn($l) => count($l['videos']), $lives)); ?>
-            <summary><?= h(fmt_year($fy)) ?><?= $unconfMark(array_sum(array_column($lives, 'unconf')) > 0) ?> <?= $counts($all, array_sum(array_column($lives, 'done')), array_sum(array_column($lives, 'mp3'))) ?><?= icon('expand_more') ?></summary>
+            <summary><?= h(fmt_year($fy)) ?><?= $unconfMark(($n = array_sum(array_column($lives, 'unconf'))) > 0, (string)$n) ?> <?= $counts($all, array_sum(array_column($lives, 'done')), array_sum(array_column($lives, 'mp3'))) ?><?= icon('expand_more') ?></summary>
             <?php foreach ($lives as $liveId => $l): ?>
                 <details class="chapter-live" data-chapter-live="<?= $liveId ?>">
-                    <summary><?= h($l['name']) ?><?= $unconfMark($l['unconf'] > 0) ?> <?= $counts(count($l['videos']), $l['done'], $l['mp3']) ?><?= icon('expand_more') ?></summary>
+                    <summary><?= h($l['name']) ?><?= $unconfMark($l['unconf'] > 0, (string)$l['unconf']) ?> <?= $counts(count($l['videos']), $l['done'], $l['mp3']) ?><?= icon('expand_more') ?></summary>
                     <?php if (!empty($l['detect']) || array_filter($l['videos'], static fn($v) => in_array($v[3], ['none', 'error'], true))): ?>
                         <button type="button" class="btn btn--sm" data-chapter-bulk>未解析を解析</button>
                     <?php endif; ?>
