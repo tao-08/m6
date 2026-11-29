@@ -5,8 +5,7 @@
  * =====================================================================
  *  api_setlist_detect.php が置く途中経過（lib/gemini_setlist.php の setlist_job_*）を全部並べる。
  *  順番待ち（cron の lib/cron_worker.php が動かす）・解析中・終わって確認待ち・失敗。確認待ちはバンドの曲編集を開くと確認画面へ進み、ここから消える。
- *  下に、曲の場面（song.video_start）が入ったバンドを並べる。開くとセットリスト編集の ▶ で秒が合っているか確かめられる
- *  その下に、YouTube かミックスのあるバンドのセットリストの登録状況（登録曲数/曲数・セットリストのバッジ）を 年度→ライブ で並べる
+ *  下に、YouTube かミックスのあるバンドのセットリストの登録状況（登録曲数/曲数・セットリストのバッジ）を 年度→ライブ で並べる
  *  「チャプター」タブ（?tab=chapter）: 年度→ライブ→動画・ミックスの音源（band_mix_audio）で、チャプターの状態（lib/chapter_job.php）を並べる。
  *    上に順番待ち・解析中・失敗の表。行と見出しに未確認（band_audio_unconfirmed）の旗。セットリストも同じく band.setlist_unconfirmed の旗
  *    ライブの「未解析を解析」は api_chapter_bulk.php を fetch で呼ぶ（assets/app_admin.js の setupChapterBulk）。画面は移らない
@@ -151,6 +150,7 @@ if ($tab === 'chapter') {
         foreach ($mixList as $a) {
             $job = chapter_job_get(chapter_job_id($a['key']));
             $state = $stateOf((int)$b['band_id'], $a['key'], $job);
+            $state = $state === 'saved' ? 'edited' : $state; // ミックスはチャプターがあれば編集済み（動画の編集画面が無い）
             $addRow($b, 'band?id=' . (int)$b['band_id'], count($mixList) > 1 ? ' ' . $a['title'] : '', $state, $job, true, $a['key'], false);
         }
     }
@@ -264,17 +264,15 @@ if ($jobs) {
     $st->execute(array_keys($jobs));
     $names = $st->fetchAll(PDO::FETCH_KEY_PAIR);
 }
-// 曲の場面が入ったバンド（場面のある曲数 / SE を除く曲数）
-$seeks = db()->query('SELECT b.band_id, b.name, SUM(s.video_start IS NOT NULL) AS seek, SUM(s.is_se = 0) AS songs
-    FROM song s JOIN band b ON b.band_id = s.band_id GROUP BY b.band_id, b.name HAVING seek > 0 ORDER BY b.name')->fetchAll();
 uasort($jobs, static fn($a, $b) => ((int)($b['at'] ?? 0)) <=> ((int)($a['at'] ?? 0)));
 // セットリストの登録状況: YouTube かミックスのあるバンドを 年度 => ライブID => [name, bands, done]。登録済み = setlist_badge が出る（登録曲数 >= 曲数 > 0）
 $bands = $liveBands(db());
 $urls = band_video_urls(db(), $bands);
 $mixIds = band_mix_ids(db(), array_column($bands, 'band_id'));
 $setYears = [];
+$ytOnly = ($_GET['yt'] ?? '') !== 'all'; // 「YouTube なしを非表示」: 既定でオン。外すと yt=all（下のチェックの隠し値）
 foreach ($bands as $b) {
-    if (empty($urls[(int)$b['band_id']]) && !isset($mixIds[(int)$b['band_id']])) {
+    if (empty($urls[(int)$b['band_id']]) && ($ytOnly || !isset($mixIds[(int)$b['band_id']]))) {
         continue;
     }
     // 曲が無く、検出していない（失敗を含む）バンドは行の「解析」で検出する。YouTube の MP3 が全部あればそれ、無ければ最初のミックス（api_setlist_detect.php の src）
@@ -330,24 +328,12 @@ render_header('解析の状況', 'tools');
         </tbody>
     </table></div>
 <?php endif; ?>
-<?php if ($seeks): ?>
-    <details class="job-fold">
-    <summary>曲の場面があるバンド <span class="muted small"><?= count($seeks) ?>組</span><?= icon('expand_more') ?></summary>
-    <div class="table-scroll table-scroll--flush"><table class="table">
-        <thead><tr><th>バンド</th><th>曲</th></tr></thead>
-        <tbody>
-        <?php foreach ($seeks as $b): ?>
-            <tr>
-                <td><a href="songs_edit?band=<?= (int)$b['band_id'] ?>"><?= h((string)$b['name']) ?></a></td>
-                <td><?= (int)$b['seek'] ?> / <?= (int)$b['songs'] ?></td>
-            </tr>
-        <?php endforeach; ?>
-        </tbody>
-    </table></div>
-    </details>
-<?php endif; ?>
+<h2>セットリスト</h2>
+<form method="get">
+    <input type="hidden" name="yt" value="all">
+    <label class="check"><input type="checkbox" name="yt" value=""<?= $ytOnly ? ' checked' : '' ?> data-autosubmit> YouTube なしを非表示</label>
+</form>
 <?php if ($setYears): ?>
-    <h2>セットリスト</h2>
     <div class="chapter-years">
     <?php $first = true; foreach ($setYears as $fy => $lives): ?>
         <details<?= $first ? ' open' : '' ?>>
@@ -360,12 +346,14 @@ render_header('解析の状況', 'tools');
                     <?php foreach ($l['bands'] as $b): ?>
                         <li>
                             <a href="songs_edit?band=<?= (int)$b['band_id'] ?>"><?= h((string)$b['name']) ?></a>
+                            <span class="chapter-years__act"><?php // 曲の検出は旗も解析の列に ?>
                             <?= $b['setlist_unconfirmed'] && $b['setlist_count'] ? $unconfMark() : '' ?>
                             <?php if (isset($detectLabel[$b['job']])): ?>
-                                <span class="job-state chapter-years__act" data-chapter-state="<?= $b['job'] === 'done' ? 'review' : h($b['job']) ?>"><?= $detectLabel[$b['job']] ?></span>
+                                <span class="job-state" data-chapter-state="<?= $b['job'] === 'done' ? 'review' : h($b['job']) ?>"><?= $detectLabel[$b['job']] ?></span>
                             <?php elseif ($b['detect'] !== null): ?>
                                 <button type="button" class="btn btn--sm btn--ghost" data-detect-retry="<?= (int)$b['band_id'] ?>" data-src="<?= h($b['detect']) ?>">解析</button>
                             <?php endif; ?>
+                            </span>
                             <span class="muted small"><?= (int)$b['setlist_count'] ?><?= (int)$b['song_count'] > 0 ? '/' . (int)$b['song_count'] : '' ?></span>
                             <?= setlist_badge((int)$b['setlist_count'], (int)$b['song_count'], (int)$b['linked_count']) ?>
                         </li>

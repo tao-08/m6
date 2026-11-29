@@ -902,6 +902,8 @@ button.slot__yt { padding: 0; border: 0; background: none; cursor: pointer; } /*
 .chapter-years li > * { grid-row: 1; }
 .chapter-years li > [role="img"] { grid-column: 2; }
 .chapter-years li > :is(.btn, .chapter-years__act) { grid-column: 3; margin: 0; }
+span.chapter-years__act { display: inline-flex; align-items: center; gap: 4px; }
+.chapter-years li .btn { margin: 0; padding: 3px 8px; font-size: var(--fs-2xs); border-radius: var(--r-full); } /* 解析: 状態のラベル（.job-state）と同じ大きさ */
 .chapter-years li > :is(.job-state:not(.chapter-years__act), .muted, .check-badge--chapter) { grid-column: 4; justify-self: end; }
 .chapter-years li > .check-badge:not(.check-badge--chapter) { grid-column: 5; }
 .chapter-years li + li { box-shadow: 0 -1px 0 var(--border); }
