@@ -184,9 +184,14 @@ try {
     sessionStorage.removeItem('shell_bar');
     document.body.insertAdjacentHTML('beforeend', html);
     const ghost = document.body.lastElementChild;
-    ghost.classList.add('shell-bar--ghost', 'is-closing'); // app.css の shell-bar-out
-    ghost.addEventListener('animationend', (e) => { if (e.target === ghost) ghost.remove(); });
-    setTimeout(() => ghost.remove(), 1000); // animationend が来なくても消す
+    ghost.classList.add('shell-bar--ghost');
+    const h = ghost.offsetHeight;
+    const css = getComputedStyle(document.documentElement);
+    const opt = { duration: (parseFloat(css.getPropertyValue('--t-base')) || .2) * 1000, easing: 'ease-in' };
+    ghost.animate([{ transform: 'none' }, { transform: `translateY(${h}px)` }], opt).finished.then(() => ghost.remove(), () => ghost.remove());
+    // スマホは下のナビがバーの上に乗っていたので、バーと一緒に下へ滑らせる
+    const nav = document.querySelector('.nav');
+    if (nav && getComputedStyle(nav).position === 'fixed') nav.animate([{ transform: `translateY(${-h}px)` }, { transform: 'none' }], opt);
   }
 } catch (e) { /* 保存できない設定 */ }
 
