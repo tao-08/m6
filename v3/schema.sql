@@ -98,6 +98,7 @@ CREATE TABLE user_account (
     user_id       INT UNSIGNED NOT NULL AUTO_INCREMENT,
     login_id      VARCHAR(25)  NOT NULL,
     name          VARCHAR(50)  NOT NULL,
+    game_name     VARCHAR(30)  NULL,                    -- ゲームのランキングに出す名義。NULL = 本名（api_game_name.php。migrations/163）
     password_hash VARCHAR(255) NOT NULL,               -- password_hash() の結果だけ
     password_changed_at DATETIME NULL,                 -- パスワードを変えた日時。セッションの写しと違う端末はログアウト（require_login。migrations/065）
     is_admin      BOOLEAN      NOT NULL DEFAULT FALSE, -- NULL を許さない（「NULL=管理者じゃない？」の曖昧さを消す）

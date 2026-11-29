@@ -12,7 +12,7 @@
  */
 $rankingPanels = ['month' => ['月間', $rankingData['month_ranking']], 'best' => ['ベストスコア', $rankingData['ranking']]];
 ?>
-<section class="game-ranking card" id="<?= h($rankingId) ?>" aria-label="ランキング" data-ranking>
+<section class="game-ranking card" id="<?= h($rankingId) ?>" aria-label="ランキング" data-ranking data-real-name="<?= h(current_user()['name'] ?? '') ?>">
     <div class="tabs tabs--static game-ranking__tabs" role="tablist">
         <?php foreach ($rankingPanels as $key => [$label]): ?>
             <button type="button" class="tab<?= $key === 'month' ? ' is-active' : '' ?>" role="tab" aria-selected="<?= $key === 'month' ? 'true' : 'false' ?>" data-rank-tab="<?= h($key) ?>"><?= h($label) ?></button>
@@ -25,7 +25,12 @@ $rankingPanels = ['month' => ['月間', $rankingData['month_ranking']], 'best' =
                 <?php foreach ($list as $r): ?>
                     <li class="game-ranking__row<?= $r['me'] ? ' is-me' : '' ?><?= $r['fold'] ? ' is-fold' : '' ?>">
                         <span class="game-ranking__rank"><?= (int)$r['rank'] ?></span>
-                        <span class="game-ranking__name"><?= h($r['name']) ?></span>
+                        <?php if ($r['me']): ?>
+                            <!-- 押すと名義の入力欄になる（assets/ranking.js）。空欄で本名に戻る -->
+                            <button type="button" class="game-ranking__name game-ranking__edit" data-rank-edit aria-label="名義を変更" title="名義を変更"><?= h($r['name']) ?></button>
+                        <?php else: ?>
+                            <span class="game-ranking__name"><?= h($r['name']) ?><?php if ($r['real'] !== null): ?> <span class="muted">（<?= h($r['real']) ?>）</span><?php endif; ?></span>
+                        <?php endif; ?>
                         <span class="game-ranking__score"><?= number_format($r['score']) ?></span>
                     </li>
                 <?php endforeach; ?>

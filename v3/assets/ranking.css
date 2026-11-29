@@ -15,6 +15,10 @@
 .game-ranking__rank { text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
 .game-ranking__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .game-ranking__score { font-variant-numeric: tabular-nums; }
+/* 自分の名前（押すと名義の入力欄になる）。ボタンの見た目を消して、名前と同じに見せる */
+.game-ranking__edit { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
+  text-decoration: underline dotted; text-underline-offset: 3px; }
+.game-ranking__name-edit input { width: 100%; }
 .game-ranking__empty { margin: 0; padding: 6px 8px; }
 /* 畳んでいる間は、10 人目より後ろで自分ではない行（.is-fold）を隠す */
 .game-ranking__list.is-collapsed .game-ranking__row.is-fold { display: none; }

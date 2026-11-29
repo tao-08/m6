@@ -13,7 +13,59 @@
   /** 先月の1位の文。lib/ranking.php の ranking_last_text と同じ形 */
   const lastText = (top) => (top ? `先月の1位: ${top.names.join('、')} ${fmt(top.score)}` : '');
 
+  /** 自分の名前のボタン（partials/ranking_card.php と同じ形） */
+  function editButton(name) {
+    const b = el('button', 'game-ranking__name game-ranking__edit', name);
+    b.type = 'button';
+    b.dataset.rankEdit = '';
+    b.setAttribute('aria-label', '名義を変更');
+    b.title = '名義を変更';
+    return b;
+  }
+
+  /** 自分の名前を押すと入力欄に変わる。Enter・外を押すと保存（api_game_name.php）、Esc でやめる。空欄で本名に戻る */
+  function setupEdit(root) {
+    root.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-rank-edit]');
+      if (!btn) return;
+      const old = btn.textContent;
+      const real = root.dataset.realName || '';
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.maxLength = 30;
+      input.value = old === real ? '' : old;
+      input.placeholder = real;
+      input.setAttribute('aria-label', '名義');
+      const wrap = el('span', 'game-ranking__name game-ranking__name-edit', '');
+      wrap.append(input);
+      btn.replaceWith(wrap);
+      input.focus();
+      let done = false;
+      const finish = async (save) => {
+        if (done) return;
+        done = true;
+        let name = old;
+        if (save && input.value.trim() !== (old === real ? '' : old)) {
+          try {
+            name = (await apiPost('api_game_name.php', { name: input.value }, '保存できませんでした')).name;
+          } catch (err) {
+            alert(err.message);
+          }
+        }
+        wrap.replaceWith(editButton(name));
+        root.querySelectorAll('[data-rank-edit]').forEach((b) => { b.textContent = name; }); // もう片方のタブの自分の行もそろえる
+      };
+      input.addEventListener('keydown', (ev) => {
+        if (ev.isComposing) return;
+        if (ev.key === 'Enter') { ev.preventDefault(); finish(true); }
+        if (ev.key === 'Escape') finish(false);
+      });
+      input.addEventListener('blur', () => finish(true));
+    });
+  }
+
   function setup(root) {
+    setupEdit(root);
     const tabs = root.querySelectorAll('[data-rank-tab]');
     const panels = root.querySelectorAll('[data-rank-panel]');
     tabs.forEach((tab) => {
@@ -50,7 +102,9 @@
       p.querySelector('[data-rank-list]').replaceChildren(...rows.map((x) => {
         const li = document.createElement('li');
         li.className = 'game-ranking__row' + (x.me ? ' is-me' : '') + (x.fold ? ' is-fold' : '');
-        li.append(el('span', 'game-ranking__rank', String(x.rank)), el('span', 'game-ranking__name', x.name), el('span', 'game-ranking__score', fmt(x.score)));
+        const name = x.me ? editButton(x.name) : el('span', 'game-ranking__name', x.name);
+        if (!x.me && x.real) name.append(' ', el('span', 'muted', `（${x.real}）`));
+        li.append(el('span', 'game-ranking__rank', String(x.rank)), name, el('span', 'game-ranking__score', fmt(x.score)));
         return li;
       }));
       p.querySelector('[data-rank-empty]').hidden = rows.length > 0;

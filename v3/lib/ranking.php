@@ -30,8 +30,8 @@ function ranking_prev_month_start(): string
 
 /**
  * 点数の高い順に並んだ行から、順位つきの一覧を作る。
- *   $rows = [['user_id'=>…, 'name'=>…, 'score'=>…, ほかの列…], …]（呼び出し側が ORDER BY 済み）
- *   戻り値 = 行に 'rank', 'me', 'fold' を足したもの。ほかの列は整数に直して残す（lines・level・correct など）
+ *   $rows = [['user_id'=>…, 'name'=>…, 'score'=>…, 'real'=>本名|null, ほかの列…], …]（呼び出し側が ORDER BY 済み）
+ *   戻り値 = 行に 'rank', 'me', 'fold' を足したもの。real（名義のときの本名。見せない人には null）はそのまま残す。ほかの列は整数に直して残す（lines・level・correct など）
  *   fold = 畳んだとき隠す行（RANKING_SHOW 人目より後ろで、自分ではない人）。user_id は返さない
  *   名前は生のまま（画面は h()、JSON は textContent で入れる）
  */
@@ -44,14 +44,24 @@ function ranking_rank_rows(array $rows, int $userId): array
         $score = (int)$r['score'];
         $isMe = (int)$r['user_id'] === $userId;
         $rank = $score === $prevScore ? $prevRank : $i + 1; // 同点は前の人と同じ順位
-        $extra = array_map('intval', array_diff_key($r, ['user_id' => 1, 'name' => 1, 'score' => 1]));
-        $ranking[] = ['rank' => $rank, 'name' => (string)$r['name'], 'score' => $score, 'me' => $isMe,
+        $extra = array_map('intval', array_diff_key($r, ['user_id' => 1, 'name' => 1, 'score' => 1, 'real' => 1]));
+        $ranking[] = ['rank' => $rank, 'name' => (string)$r['name'], 'score' => $score, 'real' => $r['real'] ?? null, 'me' => $isMe,
             // 10 人目までと自分は常に見せる。それ以外は畳む（判定をここ 1 か所にして、PHP の表示と JSON で食い違わないようにする）
             'fold' => $i >= RANKING_SHOW && !$isMe] + $extra;
         $prevScore = $score;
         $prevRank = $rank;
     }
     return $ranking;
+}
+
+/**
+ * ランキングに出す名前の SQL。名義（game_name）があれば名義、無ければ本名。
+ * 名義の人の本名は、管理者が本名を見る設定のときだけ real に入れる（掲示板の名義と同じ sees_real_names）
+ */
+function ranking_name_cols(): string
+{
+    $seeReal = sees_real_names(current_user() ?? []);
+    return 'COALESCE(u.game_name, u.name) AS name, ' . ($seeReal ? 'IF(u.game_name IS NULL, NULL, u.name)' : 'NULL') . ' AS `real`';
 }
 
 /**
@@ -64,7 +74,7 @@ function ranking_rank_rows(array $rows, int $userId): array
  */
 function ranking_fetch(PDO $pdo, string $table, string $cols, ?string $monthStart, int $userId): array
 {
-    $st = $pdo->prepare("SELECT b.user_id, u.name, b.score, $cols
+    $st = $pdo->prepare('SELECT b.user_id, ' . ranking_name_cols() . ", b.score, $cols
         FROM $table b JOIN user_account u ON u.user_id = b.user_id
         WHERE b.score > 0" . ($monthStart !== null ? ' AND b.month_start = ?' : '') . '
         ORDER BY b.score DESC, b.updated_at ASC, b.user_id ASC');
@@ -81,7 +91,7 @@ function ranking_fetch(PDO $pdo, string $table, string $cols, ?string $monthStar
     $mine = null;
     foreach ($ranking as $r) {
         if ($r['me']) {
-            $mine = array_diff_key($r, ['name' => 1, 'me' => 1, 'fold' => 1]);
+            $mine = array_diff_key($r, ['name' => 1, 'real' => 1, 'me' => 1, 'fold' => 1]);
         }
     }
     return [$ranking, $mine];
@@ -89,12 +99,12 @@ function ranking_fetch(PDO $pdo, string $table, string $cols, ?string $monthStar
 
 /**
  * 先月の1位。同点なら全員。記録が無ければ null
- *   戻り値 = ['score' => 点数, 'names' => ['名前', …]]
+ *   戻り値 = ['score' => 点数, 'names' => ['名前', …]]（名義の人で本名を見せるときは「名義（本名）」）
  */
 function ranking_last_top(PDO $pdo, string $table): ?array
 {
     $prev = ranking_prev_month_start();
-    $st = $pdo->prepare("SELECT u.name, b.score FROM $table b JOIN user_account u ON u.user_id = b.user_id
+    $st = $pdo->prepare('SELECT ' . ranking_name_cols() . ", b.score FROM $table b JOIN user_account u ON u.user_id = b.user_id
         WHERE b.month_start = ? AND b.score > 0
           AND b.score = (SELECT MAX(m.score) FROM $table m WHERE m.month_start = ?)
         ORDER BY b.updated_at ASC, b.user_id ASC");
@@ -103,7 +113,7 @@ function ranking_last_top(PDO $pdo, string $table): ?array
     if (!$rows) {
         return null;
     }
-    return ['score' => (int)$rows[0]['score'], 'names' => array_map(static fn($r) => (string)$r['name'], $rows)];
+    return ['score' => (int)$rows[0]['score'], 'names' => array_map(static fn($r) => $r['name'] . ($r['real'] !== null ? '（' . $r['real'] . '）' : ''), $rows)];
 }
 
 /**
