@@ -191,7 +191,17 @@ try {
     ghost.animate([{ transform: 'none' }, { transform: `translateY(${h}px)` }], opt).finished.then(() => ghost.remove(), () => ghost.remove());
     // スマホは下のナビがバーの上に乗っていたので、バーと一緒に下へ滑らせる
     const nav = document.querySelector('.nav');
-    if (nav && getComputedStyle(nav).position === 'fixed') nav.animate([{ transform: `translateY(${-h}px)` }, { transform: 'none' }], opt);
+    // 外枠の中では細かったので（app.css の .in-shell .nav）、その太さから戻す
+    if (nav && getComputedStyle(nav).position === 'fixed') {
+      const links = [...nav.querySelectorAll('.nav__link')];
+      const pad = (el) => { const c = getComputedStyle(el); return { paddingTop: c.paddingTop, paddingBottom: c.paddingBottom }; };
+      const to = [pad(nav), ...links.map(pad)];
+      document.documentElement.classList.add('in-shell');
+      const from = [pad(nav), ...links.map(pad)];
+      document.documentElement.classList.remove('in-shell');
+      nav.animate([{ ...from[0], transform: `translateY(${-h}px)` }, { ...to[0], transform: 'none' }], opt);
+      links.forEach((a, i) => a.animate([from[i + 1], to[i + 1]], opt));
+    }
   }
 } catch (e) { /* 保存できない設定 */ }
 
