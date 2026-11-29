@@ -77,7 +77,7 @@ if (!preg_match('/^[A-Za-z0-9_-]*(\.php)?(\?[^#\s]*)?$/', $u) || preg_match('/^p
             <button type="button" class="icon-btn" data-shell-next aria-label="次の曲" title="次の曲"><?= icon('skip_next', 'icon--fill') ?></button>
             <span class="shell-panel__right">
                 <button type="button" class="icon-btn shell-panel__cont" data-shell-cont aria-pressed="true" aria-label="曲間をスキップ" title="曲間をスキップ"><?= icon('start') ?></button>
-                <button type="button" class="icon-btn shell-panel__unit" data-shell-unit aria-label="曲単位" title="曲単位"><?= icon('music_note') ?><?= icon('library_music') ?></button>
+                <button type="button" class="icon-btn shell-panel__unit" data-shell-unit aria-label="曲単位" title="曲単位"><?= icon('music_note') ?><?= icon('groups') ?></button>
             </span>
         </div>
         <div class="shell-panel__subhead">再生範囲を変更
