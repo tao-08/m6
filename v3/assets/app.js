@@ -177,34 +177,6 @@ try {
   }
 } catch (e) { /* 保存できない設定 */ }
 
-/** シャッフル再生を × で閉じたら、移った先で読み込んでから下のバーを下へ沈めて消す（player.js が shell_bar にバーの写しを置く） */
-try {
-  const html = sessionStorage.getItem('shell_bar');
-  if (html) {
-    sessionStorage.removeItem('shell_bar');
-    document.body.insertAdjacentHTML('beforeend', html);
-    const ghost = document.body.lastElementChild;
-    ghost.classList.add('shell-bar--ghost');
-    const h = ghost.offsetHeight;
-    const css = getComputedStyle(document.documentElement);
-    const opt = { duration: (parseFloat(css.getPropertyValue('--t-base')) || .2) * 1000, easing: 'ease-in' };
-    ghost.animate([{ transform: 'none' }, { transform: `translateY(${h}px)` }], opt).finished.then(() => ghost.remove(), () => ghost.remove());
-    // スマホは下のナビがバーの上に乗っていたので、バーと一緒に下へ滑らせる
-    const nav = document.querySelector('.nav');
-    // 外枠の中では細かったので（app.css の .in-shell .nav）、その太さから戻す
-    if (nav && getComputedStyle(nav).position === 'fixed') {
-      const links = [...nav.querySelectorAll('.nav__link')];
-      const pad = (el) => { const c = getComputedStyle(el); return { paddingTop: c.paddingTop, paddingBottom: c.paddingBottom }; };
-      const to = [pad(nav), ...links.map(pad)];
-      document.documentElement.classList.add('in-shell');
-      const from = [pad(nav), ...links.map(pad)];
-      document.documentElement.classList.remove('in-shell');
-      nav.animate([{ ...from[0], transform: `translateY(${-h}px)` }, { ...to[0], transform: 'none' }], opt);
-      links.forEach((a, i) => a.animate([from[i + 1], to[i + 1]], opt));
-    }
-  }
-} catch (e) { /* 保存できない設定 */ }
-
 /** CSRF トークン（<meta name="csrf-token">） */
 /** 「動きを減らす」設定の人か（animateIn・タブの滑りなど、アニメーションの前に見る） */
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

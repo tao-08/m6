@@ -305,6 +305,40 @@ $nav = [
     </div>
 </header>
 <?php endif; ?>
+<!-- シャッフル再生を × で閉じたら、下のバーを下へ沈めて消す（assets/player.js が shell_bar にバーの写しを置く）。
+     描く前に写しと沈める前のナビを置かないと、スマホで戻ったナビが一瞬出てからバーが出て沈むので、ここに直接書く。
+     動き自体は DOMContentLoaded から（読み込み中に始めた動きは進まないことがある） -->
+<script>
+try {
+  const html = sessionStorage.getItem('shell_bar');
+  if (html) {
+    sessionStorage.removeItem('shell_bar');
+    document.body.insertAdjacentHTML('beforeend', html);
+    const ghost = document.body.lastElementChild;
+    ghost.classList.add('shell-bar--ghost');
+    const h = ghost.offsetHeight;
+    const css = getComputedStyle(document.documentElement);
+    const opt = { duration: (parseFloat(css.getPropertyValue('--t-base')) || .2) * 1000, easing: 'ease-in' };
+    const run = [() => ghost.animate([{ transform: 'none' }, { transform: `translateY(${h}px)` }], opt).finished.then(() => ghost.remove(), () => ghost.remove())];
+    // スマホは下のナビがバーの上に乗っていたので、バーと一緒に下へ滑らせる
+    const nav = document.querySelector('.nav');
+    // 外枠の中では細かったので（app.css の .in-shell .nav）、その太さから戻す
+    if (nav && getComputedStyle(nav).position === 'fixed') {
+      const els = [nav, ...nav.querySelectorAll('.nav__link')];
+      const pad = (el) => { const c = getComputedStyle(el); return { paddingTop: c.paddingTop, paddingBottom: c.paddingBottom }; };
+      const to = els.map(pad);
+      document.documentElement.classList.add('in-shell');
+      const from = els.map(pad);
+      document.documentElement.classList.remove('in-shell');
+      from[0].transform = `translateY(${-h}px)`;
+      to[0].transform = 'none';
+      els.forEach((el, i) => Object.assign(el.style, from[i])); // 動き出すまでの形
+      run.push(() => els.forEach((el, i) => { el.style.cssText = ''; el.animate([from[i], to[i]], opt); }));
+    }
+    addEventListener('DOMContentLoaded', () => run.forEach((f) => f()), { once: true });
+  }
+} catch (e) { /* 保存できない設定 */ }
+</script>
 <!-- お知らせ（「更新しました」など）はヘッダーの下に固定で出し、4秒で消す（assets/app_ui.js の setupToasts） -->
 <div class="toasts" data-toasts aria-live="polite">
 <?php foreach (take_flashes() as $f): ?>
