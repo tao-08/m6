@@ -7,7 +7,7 @@
  *  MP3 は scripts/takeout_to_mp3.ps1 で作り、「リンクを知っている全員」に共有したフォルダに置く
  *  リクエスト（POST, JSON）: {"url": "フォルダのリンク", "old": "編集前のフォルダ ID（編集のときだけ）"}
  *    old があれば、古いフォルダを解除してから新しいフォルダを紐付ける（URL の編集）
- *  返す: {"count": 紐付けた数, "folder": フォルダ ID, "unmatched": [{"name": ファイル名, "video_id": 動画 ID か null, "title": 動画のタイトルか null}, ...]}
+ *  返す: {"count": 紐付けた数, "folder": フォルダ ID, "name": フォルダ名か null, "unmatched": [{"name": ファイル名, "video_id": 動画 ID か null, "title": 動画のタイトルか null}, ...]}
  *    unmatched はバンドにもスペシャルコンテンツにも無い動画だけ。タイトルは youtube_title（無ければ oEmbed で取って保存）
  *  紐付けの解除: {"remove": "フォルダ ID"} → {"count": 外したファイルの数}（drive_remove_yt_folder）
  *  紐付けたフォルダは yt_drive_folder に残り、setlist_jobs.php のチャプタータブの下に並ぶ（migrations/158）
@@ -55,7 +55,12 @@ $pdo->beginTransaction();
 if ($old !== '' && $old !== $folderId) { // 新しいフォルダを読めてから外す（読めなければ古いまま残る）
     drive_remove_yt_folder($pdo, $old);
 }
-$pdo->prepare('INSERT IGNORE INTO yt_drive_folder (folder_id) VALUES (?)')->execute([$folderId]);
+try {
+    $folderName = drive_folder_name($folderId);
+} catch (RuntimeException) {
+    $folderName = null; // 名前が取れなくても紐付けは続ける（一覧を開いたときに取り直す）
+}
+$pdo->prepare('INSERT INTO yt_drive_folder (folder_id, name) VALUES (?, ?) ON DUPLICATE KEY UPDATE name = COALESCE(VALUES(name), name)')->execute([$folderId, $folderName]);
 foreach ($match['bands'] as $bandId => $list) {
     drive_add_yt($pdo, $bandId, $list, $folderId);
     audio_chapters_to_video($pdo, $bandId);
@@ -90,4 +95,4 @@ $urls = array_map(static fn($m) => youtube_watch_url($m['video_id']), array_filt
 youtube_titles_fetch($pdo, $urls);
 $titles = youtube_titles($pdo, $urls);
 $miss = array_map(static fn($m) => $m + ['title' => $titles[$m['video_id']] ?? null], $miss);
-api_ok(['count' => array_sum(array_map('count', $match['bands'])), 'folder' => $folderId, 'unmatched' => $miss]);
+api_ok(['count' => array_sum(array_map('count', $match['bands'])), 'folder' => $folderId, 'name' => $folderName, 'unmatched' => $miss]);

@@ -150,6 +150,29 @@ function band_mix_file(int $bandId, string $key): array|string
 }
 
 /**
+ * バンドのミックスの音源（アップロードした MIX の MP3・ミックスの印のドライブの音源）。setlist_jobs.php のチャプタータブ・api_chapter_bulk.php
+ * @param int[] $bandIds
+ * @return array<int, list<array{key: string, title: string}>> band_id => [['key' => 'a:N' / 'd:ファイルID', 'title' => 名前], ...]
+ */
+function band_mix_audio(PDO $pdo, array $bandIds): array
+{
+    $bandIds = array_values(array_unique(array_map('intval', $bandIds)));
+    if (!$bandIds) {
+        return [];
+    }
+    $marks = implode(',', array_fill(0, count($bandIds), '?'));
+    $st = $pdo->prepare("SELECT band_id, CONCAT('a:', image_id) AS k, IF(title = '', file_name, title) AS t, sort_order FROM band_audio WHERE video_id IS NULL AND band_id IN ($marks)
+        UNION ALL SELECT band_id, CONCAT('d:', file_id), COALESCE(NULLIF(title, ''), name), sort_order FROM band_drive_file
+        WHERE is_mix = 1 AND video_id IS NULL AND mime_type LIKE 'audio/%' AND band_id IN ($marks) ORDER BY band_id, sort_order");
+    $st->execute([...$bandIds, ...$bandIds]);
+    $out = [];
+    foreach ($st as $r) {
+        $out[(int)$r['band_id']][] = ['key' => (string)$r['k'], 'title' => (string)$r['t']];
+    }
+    return $out;
+}
+
+/**
  * バンドの YouTube の動画の音声（区分が YouTube の MP3。migrations/153）の音源キー（a:N / d:ファイルID）。無ければ null
  *   動画と同じ長さの前提（始まりの秒をそのまま動画の秒として使う）
  */

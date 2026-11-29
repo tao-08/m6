@@ -1081,9 +1081,9 @@ function sort_tally_by_count(array $tally): array
  *   $text … ✓ の右の文字（スマホでは隠して ✓ だけ）。'' なら ✓ だけの丸
  *   $dim … くすんだ色（済んだが足りないものがある）
  */
-function check_badge(string $tip, string $text = '', bool $dim = false): string
+function check_badge(string $tip, string $text = '', bool $dim = false, string $class = ''): string
 {
-    return '<button type="button" class="check-badge' . ($dim ? ' is-dim' : '') . ($text === '' ? ' check-badge--icon' : '') . '" ' . tip_attr($tip) . ' aria-label="' . h($tip) . '">'
+    return '<button type="button" class="check-badge' . ($dim ? ' is-dim' : '') . ($class !== '' ? ' ' . $class : '') . ($text === '' ? ' check-badge--icon' : '') . '" ' . tip_attr($tip) . ' aria-label="' . h($tip) . '">'
         . icon('check') . ($text !== '' ? '<span class="check-badge__text">' . h($text) . '</span>' : '') . '</button>';
 }
 

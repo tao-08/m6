@@ -569,14 +569,16 @@ function setupYtDrive() {
     const btn = form.querySelector('button[type="submit"]');
     btn.disabled = true;
     try {
-      const { count, folder, unmatched } = await apiPost('api_yt_drive', { url: form.url.value, old: form.dataset.ytDrive }, '紐付けられませんでした');
+      const { count, folder, name, unmatched } = await apiPost('api_yt_drive', { url: form.url.value, old: form.dataset.ytDrive }, '紐付けられませんでした');
       flashToast(`${count}本を紐付けました`);
       if (form.dataset.ytDrive) {
         form.dataset.ytDrive = folder;
+        form.querySelector('[data-yt-drive-name]').textContent = name || '';
       } else if (!rowOf(folder)) { // 新しいフォルダは一覧に足す
         const row = box.querySelector('[data-yt-drive-row]').content.firstElementChild.cloneNode(true);
         row.dataset.ytDrive = folder;
         row.url.value = form.url.value;
+        row.querySelector('[data-yt-drive-name]').textContent = name || '';
         list.append(row);
         box.hidden = false;
         form.url.value = '';
@@ -614,8 +616,13 @@ function setupDetectRetry() {
         btn.disabled = false;
         return;
       }
-      const row = btn.closest('tr');
-      const s = row.querySelector('[data-chapter-state]');
+      const row = btn.closest('tr, li'); // tr: 上の表の再試行、li: 下のセットリストの行の「解析」
+      let s = row.querySelector('[data-chapter-state]');
+      if (!s) {
+        s = document.createElement('span');
+        s.className = 'job-state';
+        btn.before(s);
+      }
       s.dataset.chapterState = 'queued';
       s.textContent = '順番待ち';
       s.removeAttribute('data-tip');
@@ -631,6 +638,28 @@ function setupDetectRetry() {
  * セトリの無いバンドの曲の検出（api_setlist_bulk.php）も一緒に頼む
  */
 function setupChapterBulk() {
+  // 行の「解析」: その1本だけ（api_chapter_bulk.php に band_id と key を足す）
+  document.querySelectorAll('[data-chapter-one]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      const body = { live_id: Number(btn.closest('[data-chapter-live]').dataset.chapterLive), band_id: Number(btn.dataset.band), key: btn.dataset.chapterOne };
+      try {
+        if (!(await apiPost('api_chapter_bulk', body, '解析を始められませんでした')).count) throw new Error('解析できません');
+      } catch (e) {
+        flashToast(e.message, 'error');
+        btn.disabled = false;
+        return;
+      }
+      const s = btn.closest('li').querySelector('[data-chapter-state]');
+      if (s) {
+        s.dataset.chapterState = 'queued';
+        s.textContent = '順番待ち';
+        s.removeAttribute('data-tip');
+        s.style.cursor = '';
+      }
+      btn.remove();
+    });
+  });
   document.querySelectorAll('[data-chapter-bulk]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const live = btn.closest('[data-chapter-live]');

@@ -643,6 +643,7 @@ CREATE TABLE band_drive_file (
 -- 「MP3 を紐付け」で紐付けたドライブのフォルダ（migrations/158。api_yt_drive.php）
 CREATE TABLE yt_drive_folder (
     folder_id  VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    name       VARCHAR(255) NULL, -- ドライブのフォルダ名（migrations/161）
     created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (folder_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

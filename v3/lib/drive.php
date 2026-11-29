@@ -250,6 +250,18 @@ function drive_file_meta(string $fileId): array
         'size' => isset($res['json']['size']) ? (int)$res['json']['size'] : null];
 }
 
+/**
+ * フォルダの名前を取る（紐付けたフォルダの一覧に出す。api_yt_drive.php / setlist_jobs.php）
+ * @throws RuntimeException 読めない（共有されていない・存在しない）
+ */
+function drive_folder_name(string $folderId): string
+{
+    $res = album_http('https://www.googleapis.com/drive/v3/files/' . rawurlencode($folderId) . '?'
+        . http_build_query(['fields' => 'name', 'supportsAllDrives' => 'true']), ['X-Goog-Api-Key: ' . drive_api_key()]);
+    drive_check_response($res, 'フォルダ');
+    return mb_substr((string)($res['json']['name'] ?? ''), 0, 255);
+}
+
 /** API の返事を確かめる。だめなら理由つきで例外（2つの関数で同じことを書かないようにまとめた） */
 function drive_check_response(?array $res, string $what): void
 {

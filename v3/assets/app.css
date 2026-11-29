@@ -877,7 +877,7 @@ button.slot__yt { padding: 0; border: 0; background: none; cursor: pointer; } /*
 :is(.shell-filter__years, .chapter-years, .job-fold) summary::-webkit-details-marker { display: none; }
 :is(.shell-filter__years, .chapter-years, .job-fold) summary > .icon { color: var(--muted); transition: transform var(--t-base) var(--ease-out); } /* 開閉の印は名前の左（絞り込みはチェックの右。player.js） */
 :is(.chapter-years, .job-fold) summary > .icon { order: -1; }
-:is(.shell-filter__years, .chapter-years, .job-fold) details[open] > summary > .icon { transform: rotate(180deg); }
+:is(.shell-filter__years, .chapter-years, .job-fold) details[open] > summary > .icon, .job-fold[open] > summary > .icon { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { :is(.shell-filter__years, .chapter-years, .job-fold) summary > .icon { transition: none; } }
 /* そのライブにある音源: 右に YouTube の列・MIX の列を作り、種類ごとに縦にそろえる（無い印の所は空ける。MIX の幅 = 高さ 18px × 25/14） */
 .shell-filter__marks { flex: none; margin-left: auto; display: grid; grid-template-columns: 25px 33px; align-items: center; gap: 6px; }
@@ -889,7 +889,8 @@ button.slot__yt { padding: 0; border: 0; background: none; cursor: pointer; } /*
 .chapter-years { margin-top: 12px; }
 .yt-drive { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
 .yt-drive input { flex: 1 1 240px; }
-.yt-drive__miss { flex-basis: 100%; }
+.yt-drive__miss, .yt-drive__name { flex-basis: 100%; }
+.yt-drive__name { font-weight: 700; }
 .yt-drive-folders { margin-top: 24px; }
 .yt-drive__miss summary { cursor: pointer; }
 .yt-drive__miss ul { margin: 4px 0 0; padding-left: 16px; display: grid; gap: 4px; }
@@ -900,7 +901,7 @@ button.slot__yt { padding: 0; border: 0; background: none; cursor: pointer; } /*
 .chapter-years li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 4px 10px; border-radius: var(--r-sm); }
 .chapter-years li + li { box-shadow: 0 -1px 0 var(--border); }
 .chapter-years li:hover { background: var(--surface-2); }
-.chapter-years li > a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chapter-years li > a { margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chapter-years li.is-dim > a { color: var(--muted); } /* MP3 が無い: 解析できない */
 .chapter-years .btn { margin: 4px 0 4px 24px; }
 /* 解析の状態（setlist_jobs.php。data-chapter-state は app_admin.js の未解析を解析でも書き換える） */
@@ -1251,6 +1252,8 @@ td .tag--plan { margin-top: 4px; } /* アーティストの演奏履歴: 日付�
 /* くすんだ色（緑と補足の灰色の中間。ライト/ダーク両対応） */
 .check-badge.is-dim { color: color-mix(in srgb, var(--ok) 20%, var(--muted)); background: color-mix(in srgb, var(--ok-bg) 15%, var(--surface-2)); }
 .check-badge:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
+.check-badge--chapter { color: var(--accent); background: var(--accent-soft); } /* チャプター編集済み（setlist_jobs.php）はセットリストの緑と見分ける */
+.check-badge--chapter:focus-visible { outline-color: var(--accent); }
 /* スマホでは文字を隠して緑の丸に ✓ だけ（名前の幅を取らないように）。
  *  文字は display: none ではなく画面の外に逃がして、読み上げでは読まれるようにする */
 @media (max-width: 600px) {
