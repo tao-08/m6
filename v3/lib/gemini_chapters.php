@@ -178,6 +178,27 @@ function gemini_audio_chapters(string $path, string $mime, string $key, string $
     return is_array($json['events'] ?? null) ? gemini_chapters_from_events($json['events']) : 'Gemini API で解析できませんでした';
 }
 
+/** 失敗の HTTP ステータスから画面に出す理由。402 は管理者にメールで知らせる（1日1回まで） */
+function gemini_fail_text(?array $res, string $fail): string
+{
+    $code = (int)($res[0] ?? 0);
+    if ($code === 402) {
+        require_once __DIR__ . '/ytdlp.php';
+        require_once __DIR__ . '/inquiry.php';
+        $mark = ytdlp_dir() . '/gemini-402.mail';
+        if ((int)@filemtime($mark) < time() - 86400 && @touch($mark)) {
+            send_admin_mail(db(), '【AbbeyRoad.online】Gemini API のクレジットが不足しています',
+                "Gemini API が 402 を返しました。クレジットを確認してください。\n日時: " . date('Y-m-d H:i') . "\n");
+        }
+        return 'エラー：402 APIクレジットが不足しています。管理者にお問い合わせください。';
+    }
+    return match ($code) {
+        503 => 'エラー：503 AIモデルが混雑中です。時間を置いて再試行してください。',
+        429 => 'Gemini API の利用上限に達しました。時間をおいて再試行してください',
+        default => $fail,
+    };
+}
+
 /** Google が返したエラー文（短く） */
 function gemini_error_text(?array $res): string
 {
@@ -225,7 +246,7 @@ function gemini_upload(string $path, string $mime, string $key): array|string
     $uploadUrl = $start[1]['x-goog-upload-url'] ?? '';
     if (!$start || $start[0] !== 200 || !str_starts_with($uploadUrl, GEMINI_API . '/')) {
         gemini_why('upload start HTTP ' . ($start[0] ?? 0) . ' ' . gemini_error_text($start));
-        return ($start[0] ?? 0) === 429 ? 'Gemini API の利用上限に達しました。時間をおいて再試行してください' : $fail;
+        return gemini_fail_text($start, $fail);
     }
     $fp = fopen($path, 'rb');
     $up = gemini_call($uploadUrl, $key, [
@@ -239,7 +260,7 @@ function gemini_upload(string $path, string $mime, string $key): array|string
     $file = json_decode($up[2] ?? '', true)['file'] ?? null;
     if (!$up || $up[0] !== 200 || !is_array($file) || !isset($file['name'], $file['uri'])) {
         gemini_why('upload HTTP ' . ($up[0] ?? 0) . ' ' . gemini_error_text($up));
-        return $fail;
+        return gemini_fail_text($up, $fail);
     }
     // 3. 使える状態（ACTIVE）になるまで待つ
     for ($i = 0; $i < 30 && ($file['state'] ?? '') !== 'ACTIVE'; $i++) {
@@ -290,7 +311,7 @@ function gemini_json(array $parts, string $key, string $model, array $schema, ?i
     }
     if (!$res || $res[0] !== 200) {
         gemini_why('generate HTTP ' . ($res[0] ?? 0) . ' ' . gemini_error_text($res));
-        return ($res[0] ?? 0) === 429 ? 'Gemini API の利用上限に達しました。時間をおいて再試行してください' : $fail;
+        return gemini_fail_text($res, $fail);
     }
     $text = '';
     $body = json_decode($res[2], true);

@@ -830,9 +830,15 @@ function setupShuffleLinks() {
       const s = e.target.closest('[data-shuffle-menu] > summary');
       let has = false;
       try { has = !!localStorage.getItem('shuffle_state'); } catch (err) { /* 無ければメニュー */ }
-      if (s && has && !s.parentElement.open) {
-        e.preventDefault();
-        location.href = `player?resume=1&u=${encodeURIComponent(location.pathname.split('/').pop() + location.search)}`;
+      if (s && !s.parentElement.open) {
+        const only = s.parentElement.querySelectorAll('a[data-shuffle]');
+        if (has) {
+          e.preventDefault();
+          location.href = `player?resume=1&u=${encodeURIComponent(location.pathname.split('/').pop() + location.search)}`;
+        } else if (only.length === 1) { // 選べるのがサイト全体だけならメニューを出さずに鳴らす
+          e.preventDefault();
+          location.href = only[0].href;
+        }
       }
       return;
     }

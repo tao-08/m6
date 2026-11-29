@@ -11,6 +11,15 @@
  */
 function send_inquiry_mail(PDO $pdo, string $sender, string $category, string $body): bool
 {
+    return send_admin_mail($pdo, '【AbbeyRoad.online】問い合わせ・要望が届きました', "種類: {$category}\n"
+        . "送信元: {$sender}\n"
+        . '日時: ' . date('Y-m-d H:i') . "\n\n"
+        . $body . "\n");
+}
+
+/** 通知先を登録している管理者全員に送る。$subject は固定の文字だけにする（上のヘッダーインジェクション）。1人以上に送れたら true */
+function send_admin_mail(PDO $pdo, string $subject, string $text): bool
+{
     $from = (string)(config('mail_from') ?? '');
     if ($from === '' || filter_var($from, FILTER_VALIDATE_EMAIL) === false) {
         return false;
@@ -20,11 +29,6 @@ function send_inquiry_mail(PDO $pdo, string $sender, string $category, string $b
         return false;
     }
 
-    $subject = '【AbbeyRoad.online】問い合わせ・要望が届きました';
-    $text = "種類: {$category}\n"
-        . "送信元: {$sender}\n"
-        . '日時: ' . date('Y-m-d H:i') . "\n\n"
-        . $body . "\n";
     mb_language('uni'); // UTF-8 で送る
     $sent = false;
     foreach ($to as $addr) {

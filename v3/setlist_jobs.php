@@ -120,7 +120,7 @@ if ($tab === 'chapter') {
     $counts = static fn(int $all, int $done, int $mp3): string => '<span class="chapter-counts muted small">'
         . '<span ' . tip_attr('編集済み') . '><span class="job-progress"><span style="width: ' . ($all ? round($done / $all * 100) : 0) . '%"></span></span>' . $done . '/' . $all . '</span>'
         . '<span ' . tip_attr('MP3 がある動画') . '><span class="tag label-inline">MP3</span>' . $mp3 . '</span></span>';
-    $label = ['saved' => '解析済み', 'running' => '解析中', 'queued' => '順番待ち', 'error' => '失敗', 'none' => '未解析', 'nomp3' => 'MP3 なし'];
+    $label = ['saved' => '解析済み', 'running' => '解析中', 'queued' => '待機中', 'error' => '失敗', 'none' => '未解析', 'nomp3' => 'MP3 なし'];
 
     render_header('ライブ音源の編集状況', 'tools');
     ?>
@@ -263,7 +263,7 @@ foreach ($bands as $b) {
     $live['unconf'] = ($live['unconf'] ?? 0) + ($b['setlist_unconfirmed'] && $b['setlist_count'] ? 1 : 0); // band.php と同じく、曲があるものだけ
     unset($live);
 }
-$detectLabel = ['queued' => '順番待ち', 'running' => '解析中', 'done' => '確認待ち'];
+$detectLabel = ['queued' => '待機中', 'running' => '解析中', 'done' => '確認待ち'];
 $setCounts = static fn(int $all, int $done): string => '<span class="chapter-counts muted small"><span ' . tip_attr('登録済み') . '>'
     . '<span class="job-progress"><span style="width: ' . ($all ? round($done / $all * 100) : 0) . '%"></span></span>' . $done . '/' . $all . '</span></span>';
 
@@ -283,7 +283,7 @@ render_header('ライブ音源の編集状況', 'tools');
                 <td><?php if ($job['state'] === 'running'): ?>
                     <span class="job-state" data-chapter-state="running">解析中 <?= (int)floor((time() - (int)$job['at']) / 60) ?>分</span>
                 <?php elseif ($job['state'] === 'queued'): ?>
-                    <span class="job-state" data-chapter-state="queued">順番待ち</span>
+                    <span class="job-state" data-chapter-state="queued">待機中</span>
                 <?php elseif ($job['state'] === 'done'): ?>
                     <span class="job-state" data-chapter-state="review">確認待ち</span>
                 <?php else: ?>

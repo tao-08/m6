@@ -598,7 +598,7 @@ function setupYtDrive() {
 }
 
 /**
- * ライブ音源の編集状況（setlist_jobs.php）の失敗の再試行。通常の速度（flex=1）で曲の検出をやり直し、状態を「順番待ち」にする
+ * ライブ音源の編集状況（setlist_jobs.php）の失敗の再試行。通常の速度（flex=1）で曲の検出をやり直し、状態を「待機中」にする
  * api_setlist_detect.php は $_POST を読むので FormData で送る（setlist_detect.js と同じ）
  */
 function setupDetectRetry() {
@@ -624,7 +624,7 @@ function setupDetectRetry() {
         btn.before(s);
       }
       s.dataset.chapterState = 'queued';
-      s.textContent = '順番待ち';
+      s.textContent = '待機中';
       s.removeAttribute('data-tip');
       const speed = row.querySelector('[data-detect-flex]');
       if (speed) speed.textContent = '通常';
@@ -634,7 +634,7 @@ function setupDetectRetry() {
 }
 
 /**
- * ライブ音源の編集状況（setlist_jobs.php?tab=chapter）の「未解析を解析」。api_chapter_bulk.php に頼んで、画面は移らずに状態だけ「順番待ち」にする
+ * ライブ音源の編集状況（setlist_jobs.php?tab=chapter）の「未解析を解析」。api_chapter_bulk.php に頼んで、画面は移らずに状態だけ「待機中」にする
  * セトリの無いバンドの曲の検出（api_setlist_bulk.php）も一緒に頼む
  */
 function setupChapterBulk() {
@@ -653,7 +653,7 @@ function setupChapterBulk() {
       const s = btn.closest('li').querySelector('[data-chapter-state]');
       if (s) {
         s.dataset.chapterState = 'queued';
-        s.textContent = '順番待ち';
+        s.textContent = '待機中';
         s.removeAttribute('data-tip');
         s.style.cursor = '';
       }
@@ -673,7 +673,7 @@ function setupChapterBulk() {
       if (chap.status === 'fulfilled' && chap.value.count) {
         live.querySelectorAll('[data-chapter-state="none"], [data-chapter-state="error"]').forEach((s) => {
           s.dataset.chapterState = 'queued';
-          s.textContent = '順番待ち';
+          s.textContent = '待機中';
           s.removeAttribute('data-tip');
           s.style.cursor = '';
         });

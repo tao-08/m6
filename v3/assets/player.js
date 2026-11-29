@@ -1160,6 +1160,7 @@
     history.replaceState(null, '', `player?${q}`);
   };
   frame.addEventListener('load', () => {
+    document.body.classList.add('is-ready'); // バーを出す（ふつうは中のページの header.php が先に付ける）
     const doc = innerDoc();
     if (!doc) return;
     document.title = doc.title;

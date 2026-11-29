@@ -338,6 +338,27 @@ try {
     addEventListener('DOMContentLoaded', () => run.forEach((f) => f()), { once: true });
   }
 } catch (e) { /* 保存できない設定 */ }
+// シャッフル再生を開いたとき: 外枠のバーが出るのに合わせて、スマホの下のナビを太いまま押し上げながら細くする
+try {
+  const shell = window.frameElement && window.frameElement.matches('[data-shell-frame]') ? parent.document.body : null;
+  if (shell && !shell.classList.contains('is-ready')) {
+    const nav = document.querySelector('.nav');
+    const run = [() => shell.classList.add('is-ready')];
+    if (nav && getComputedStyle(nav).position === 'fixed') {
+      const els = [nav, ...nav.querySelectorAll('.nav__link')];
+      const pad = (el) => { const c = getComputedStyle(el); return { paddingTop: c.paddingTop, paddingBottom: c.paddingBottom }; };
+      const to = els.map(pad);
+      document.documentElement.classList.remove('in-shell');
+      const from = els.map(pad);
+      document.documentElement.classList.add('in-shell');
+      els.forEach((el, i) => Object.assign(el.style, from[i]));
+      const css = getComputedStyle(document.documentElement);
+      const opt = { duration: (parseFloat(css.getPropertyValue('--t-base')) || .2) * 1000, easing: css.getPropertyValue('--ease-out').trim() || 'ease-out' };
+      run.push(() => els.forEach((el, i) => { el.style.cssText = ''; el.animate([from[i], to[i]], opt); }));
+    }
+    addEventListener('DOMContentLoaded', () => run.forEach((f) => f()), { once: true });
+  }
+} catch (e) { /* 別のサイトの中 */ }
 </script>
 <!-- お知らせ（「更新しました」など）はヘッダーの下に固定で出し、4秒で消す（assets/app_ui.js の setupToasts） -->
 <div class="toasts" data-toasts aria-live="polite">
