@@ -759,8 +759,12 @@ button.slot__yt { padding: 0; border: 0; background: none; cursor: pointer; } /*
 /* シャッフル再生の外枠（player.php・assets/player.js）: サイトを全面の iframe に入れ、下にバー。iPhone のホームバーの分は下に空ける */
 .shell { height: 100dvh; min-height: 0; /* body の min-height: 100vh を外す（Android では 100vh が画面より大きく、下が隠れていた） */ margin: 0; display: flex; /* 高さは player.js が innerHeight で上書き: Android では 100dvh が実際の画面より大きいまま残ることがある */ flex-direction: column; overflow: hidden; background: var(--bg); }
 .shell__frame { flex: 1; width: 100%; min-height: 0; border: 0; display: block; }
+/* ポップアップを開いている間だけ中のページの上にかぶせる（スクロール・リンクを止め、押すと閉じる）。下のバーは上に出して押せるまま */
+.shell-backdrop { position: fixed; inset: 0; z-index: 40; }
+.shell-backdrop[hidden] { display: none; }
+.shell-bar { z-index: 45; }
 .shell-bar { --shell-side: max(8px, calc((100% - 640px) / 2)); /* 中身は中央の 640px 幅に寄せる（進み具合の線も） */
-  position: relative; display: flex; align-items: center; gap: 4px; padding: 3px var(--shell-side) calc(3px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); color: var(--text); font-family: var(--font);
+  position: relative; display: flex; align-items: center; gap: 4px; padding: 7px var(--shell-side) calc(7px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); color: var(--text); font-family: var(--font);
   animation: shell-bar-in var(--t-base) var(--ease-out); }
 /* 出る: 下からせり上がる / × で消える: 下へ沈んでからページを移る（player.js が .is-closing）。
    transform でなく margin: バーの中のポップアップ（position: fixed）の位置がずれないように。中のページも一緒に押し上がる */
@@ -780,7 +784,7 @@ button.slot__yt { padding: 0; border: 0; background: none; cursor: pointer; } /*
 .shell-bar__progress { position: absolute; left: var(--shell-side); right: var(--shell-side); top: -1px; height: 2px; background: var(--surface-2); overflow: hidden; }
 .shell-bar__progress span { display: block; width: 0; height: 100%; background: var(--accent); }
 @media (max-width: 600px) { /* スマホは縦をさらに詰める。ホームバーの分（safe-area）も半分だけ空ける（ボタンは押せる 28px を残す） */
-  .shell-bar { padding-top: 3px; padding-bottom: calc(3px + env(safe-area-inset-bottom) * .5); }
+  .shell-bar { padding-top: 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom) * .5); }
   .shell-bar > .icon-btn { width: 28px; height: 28px; }
 }
 /* 再生中の曲のポップアップ（player.php）。中のヘッダーのアイコンの下あたりに出す。シークバー・再生ボタンはバンドページのプレーヤーの部品 */
@@ -919,8 +923,9 @@ button.slot__yt { padding: 0; border: 0; background: none; cursor: pointer; } /*
   transition: max-width var(--t-base) var(--ease-out), margin-left var(--t-base) var(--ease-out), margin-right var(--t-base) var(--ease-out), opacity var(--t-base) ease; } /* シャッフルで流れる範囲の印。シャッフル中だけ幅を広げる */
 .shell-panel__scopes.is-shuffled .chip .icon { max-width: 16px; margin-left: 2px; margin-right: -3px; opacity: 1; } /* 字形の右の余白の分を詰める */
 /* 絞り込みを外して流すチップの印（player.js の showCounts が .is-unfilter）。シャッフルの印と同じ出し方 */
-.shell-panel__scopes .chip:not(.is-unfilter) > .chip__unfilter { max-width: 0; margin-left: 0; margin-right: 0; opacity: 0; }
-.shell-panel__scopes .chip > .chip__restart, .shell-panel__scopes .chip.is-unfilter > .chip__unfilter { max-width: 16px; margin-left: 2px; margin-right: -3px; opacity: 1; }
+/* 1曲めから流す印（再生中のバンド）。すぐ再生のときだけ（player.js の showLater が .is-now） */
+.shell-panel__scopes .chip:not(.is-unfilter) > .chip__unfilter, .shell-panel__scopes:not(.is-now) .chip > .chip__restart { max-width: 0; margin-left: 0; margin-right: 0; opacity: 0; }
+.shell-panel__scopes.is-now .chip > .chip__restart, .shell-panel__scopes .chip.is-unfilter > .chip__unfilter { max-width: 16px; margin-left: 2px; margin-right: -3px; opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .shell-panel__scopes .chip .icon { transition: none; } }
 .shell-panel__scopes .chip__count { margin-left: 4px; color: var(--muted); }
 .shell-panel__scopes .chip__count:empty { display: none; }
@@ -2549,8 +2554,8 @@ body.is-album-dragging, body.is-album-dragging * { cursor: grabbing !important; 
   /* タブは5つ。「アーティスト」が入りきるよう、左右の余白を小さめにする */
   .nav__link { flex: 1; text-align: center; padding: 10px 2px; font-size: var(--fs-sm); border-radius: var(--r-md); }
   .footer { padding-bottom: 84px; }
-  .in-shell .nav { padding-bottom: 6px; } /* シャッフル再生の中: ホームバーの分は外枠の下のバーが空ける */
-  .in-shell .nav__link { padding-block: 8px; } /* 少し低くして、その分を外枠の下のバーに回す */
+  .in-shell .nav { padding-block: 3px; } /* シャッフル再生の中: ホームバーの分は外枠の下のバーが空ける */
+  .in-shell .nav__link { padding-block: 5px; } /* 低くして、その分を外枠の下のバーに回す */
   /* iOS は 16px 未満の入力欄を押すと画面を拡大し、戻らないまま（フッターなどが大きく見える）。各入力欄の指定より強くするため !important */
   input, select, textarea { font-size: var(--fs-lg) !important; }
   .sticky-actions { bottom: 76px; } /* 下に固定の保存ボタンは、タブバーの上に出す */

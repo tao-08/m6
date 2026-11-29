@@ -54,6 +54,7 @@ if (!preg_match('/^[A-Za-z0-9_-]*(\.php)?(\?[^#\s]*)?$/', $u) || preg_match('/^p
 </head>
 <body class="shell">
 <iframe class="shell__frame" data-shell-frame name="site" src="<?= h($u !== '' ? $u : './') ?>" title="AbbeyRoad.online"></iframe>
+<div class="shell-backdrop" data-shell-backdrop hidden></div><!-- ポップアップを開いている間、中のページを押せなくする。押すと閉じる（player.js の closeOutside） -->
 <div class="shell-bar" data-shell>
     <!-- 再生中の曲のポップアップ（下のバーの曲名か、中のヘッダーの丸に再生のアイコンで開く） -->
     <div class="shell-panel" data-shell-panel role="dialog" aria-label="再生中の曲" hidden>

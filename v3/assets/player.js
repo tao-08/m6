@@ -185,6 +185,7 @@
   const isOpen = () => !panel.hidden;
   const setPanel = (open) => {
     panel.hidden = !open;
+    document.querySelector('[data-shell-backdrop]').hidden = !open;
     const sum = innerDoc()?.querySelector('[data-shuffle-menu] > summary');
     sum?.classList.toggle('is-active', open);
     if (!open) return; // 閉じるときは位置を変えない（消える動きの途中で CSS の位置へ飛ぶため）
@@ -762,13 +763,14 @@
     setTimeout(close, 2000);
     t.addEventListener('click', close);
   };
-  const showLater = () => laterBtn.setAttribute('aria-pressed', String(later));
+  const showLater = () => { laterBtn.setAttribute('aria-pressed', String(later)); scopesEl.classList.toggle('is-now', !later); };
   laterBtn.addEventListener('click', () => {
     later = !later;
     try { localStorage.setItem('shuffle_when', later ? 'next' : 'now'); } catch (e) { /* 覚えなくても使える */ }
     if (!later) pending = null;
-    showLater();
     buildScopes();
+    void scopesEl.offsetWidth; // 作り直したチップでも 1曲めの印が滑って出入りするように、描いてから .is-now を替える
+    showLater();
     toast(later ? '次の曲から範囲を変えます' : 'すぐに再生されます');
   });
   showLater();
@@ -821,12 +823,12 @@
     // 絞り込みを外して流すチップ: always = いつも、out = 絞り込みで全部外れているとき（表示中のバンド）。外すときは印（.is-unfilter。showCounts）
     if ((label.startsWith('表示中の') && scope !== 'band') || label === '再生中のアーティスト') b.dataset.clear = 'always';
     else if (label.startsWith('表示中の')) b.dataset.clear = 'out';
-    const restart = !later && scope === 'band' && Number(cur()?.band_id) === Number(id); // すぐ再生で再生中のバンド = 1曲めから
+    const restart = scope === 'band' && Number(cur()?.band_id) === Number(id); // 再生中のバンド: すぐ再生なら 1曲めから
     b.addEventListener('click', () => {
       if (b.dataset.clear === 'always' || b.classList.contains('is-unfilter')) clearFilter(); else leaveScope();
-      if (restart) switchTo(scope, id, true, true); else pick(scope, id);
+      if (restart && !later) switchTo(scope, id, true, true); else pick(scope, id);
     });
-    if (restart) { // 1曲めから流す印（シャッフルの印の位置）
+    if (restart) { // 1曲めから流す印（シャッフルの印の位置）。すぐ再生のときだけ CSS で出す
       const ic = document.createElement('span');
       ic.className = 'icon icon--fill chip__restart';
       ic.setAttribute('aria-hidden', 'true');
