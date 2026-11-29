@@ -15,7 +15,12 @@
 
   /** 自分の名前のボタン（partials/ranking_card.php と同じ形） */
   function editButton(name) {
-    const b = el('button', 'game-ranking__name game-ranking__edit', name);
+    const b = el('button', 'game-ranking__name game-ranking__edit', '');
+    const text = el('span', '', name);
+    text.dataset.rankMyName = '';
+    const pen = el('span', 'icon', 'edit');
+    pen.setAttribute('aria-hidden', 'true');
+    b.append(text, pen);
     b.type = 'button';
     b.dataset.rankEdit = '';
     b.setAttribute('aria-label', '名義を変更');
@@ -28,7 +33,7 @@
     root.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-rank-edit]');
       if (!btn) return;
-      const old = btn.textContent;
+      const old = btn.querySelector('[data-rank-my-name]').textContent;
       const real = root.dataset.realName || '';
       const input = document.createElement('input');
       input.type = 'text';
@@ -53,7 +58,7 @@
           }
         }
         wrap.replaceWith(editButton(name));
-        root.querySelectorAll('[data-rank-edit]').forEach((b) => { b.textContent = name; }); // もう片方のタブの自分の行もそろえる
+        root.querySelectorAll('[data-rank-my-name]').forEach((s) => { s.textContent = name; }); // もう片方のタブの自分の行もそろえる
       };
       input.addEventListener('keydown', (ev) => {
         if (ev.isComposing) return;
