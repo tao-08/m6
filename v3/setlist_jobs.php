@@ -32,7 +32,7 @@ $liveBands = static fn(PDO $pdo): array => $pdo->query('SELECT b.band_id, b.name
     FROM band b JOIN live_day d ON d.live_day_id = b.live_day_id JOIN live l ON l.live_id = d.live_id
     ORDER BY l.fiscal_year DESC, (SELECT MIN(x.held_on) FROM live_day x WHERE x.live_id = l.live_id) IS NULL, (SELECT MIN(x.held_on) FROM live_day x WHERE x.live_id = l.live_id) DESC, l.live_id DESC, d.held_on IS NULL, d.held_on, d.live_day_id, b.play_order, b.band_id')->fetchAll();
 
-// 解析で入れて未確認のセトリ・チャプター（band.php の「確認済みにする」で外れる。migrations/160）の旗。名前の後ろ（バンドの行は前）に付ける。$n で数（曲の検出の見出し）
+// 解析で入れて未確認のセトリ・チャプター（band.php の「確認済みにする」で外れる。migrations/160）の旗。見出しは名前の後ろ、バンドの行は解析の列に付ける。$n で数（曲の検出の見出し）
 $unconfMark = static fn(bool $on, string $n = ''): string => $on ? ' <span class="unconf-mark" role="img" aria-label="未確認" ' . tip_attr('未確認') . '>'
     . icon('flag', 'icon--fill flag-icon') . $n . '</span>' : '';
 
@@ -210,10 +210,13 @@ if ($tab === 'chapter') {
                     <ul>
                     <?php foreach ($l['videos'] as [$b, $href, $suffix, $state, $error, $isMix, $key, $isUnconf]): ?>
                         <li<?= $state === 'nomp3' ? ' class="is-dim"' : '' ?>>
-                            <span class="chapter-years__name"><?= $unconfMark($isUnconf) ?><a href="<?= h($href) ?>"><?= h((string)$b['name'] . $suffix) ?><?= $isMix ? ' ' . mix_tag('label-inline') : '' ?></a></span>
+                            <span class="chapter-years__name"><a href="<?= h($href) ?>"><?= h((string)$b['name'] . $suffix) ?><?= $isMix ? ' ' . mix_tag('label-inline') : '' ?></a></span>
+                            <span class="chapter-years__act"><?php // 旗は編集済み・状態のすぐ左 ?>
                             <?php if (in_array($state, ['none', 'error'], true)): ?>
                                 <button type="button" class="btn btn--sm btn--ghost" data-chapter-one="<?= h($key) ?>" data-band="<?= (int)$b['band_id'] ?>">解析</button>
                             <?php endif; ?>
+                            <?= $unconfMark($isUnconf) ?>
+                            </span>
                             <?php if ($state === 'edited'): ?><?= check_badge('編集済み', '編集済み', false, 'check-badge--chapter') ?><?php else: ?>
                             <span class="job-state" data-chapter-state="<?= $state ?>"<?= $error !== '' ? ' ' . tip_attr($error) . ' style="cursor: help"' : '' ?>><?= $label[$state] ?? '' ?></span>
                             <?php endif; ?>
@@ -347,8 +350,9 @@ render_header('解析の状況', 'tools');
                     <ul>
                     <?php foreach ($l['bands'] as $b): ?>
                         <li>
-                            <span class="chapter-years__name"><?= $unconfMark($b['setlist_unconfirmed'] && $b['setlist_count']) ?><a href="songs_edit?band=<?= (int)$b['band_id'] ?>"><?= h((string)$b['name']) ?></a></span>
-                            <span class="chapter-years__act">
+                            <span class="chapter-years__name"><a href="songs_edit?band=<?= (int)$b['band_id'] ?>"><?= h((string)$b['name']) ?></a></span>
+                            <span class="chapter-years__act"><?php // 曲の検出は旗も解析の列に ?>
+                            <?= $unconfMark($b['setlist_unconfirmed'] && $b['setlist_count']) ?>
                             <?php if (isset($detectLabel[$b['job']])): ?>
                                 <span class="job-state" data-chapter-state="<?= $b['job'] === 'done' ? 'review' : h($b['job']) ?>"><?= $detectLabel[$b['job']] ?></span>
                             <?php elseif ($b['detect'] !== null): ?>
