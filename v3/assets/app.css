@@ -769,6 +769,8 @@ button.slot__yt { padding: 0; border: 0; background: none; cursor: pointer; } /*
 /* 出る: 下からせり上がる / × で消える: 下へ沈んでからページを移る（player.js が .is-closing）。
    transform でなく margin: バーの中のポップアップ（position: fixed）の位置がずれないように。中のページも一緒に押し上がる */
 .shell-bar.is-closing { animation: shell-bar-out var(--t-base) ease-in forwards; }
+/* × で閉じたあと、移った先のページで沈めるバーの写し（app.js） */
+.shell-bar--ghost { position: fixed; left: 0; right: 0; bottom: 0; pointer-events: none; }
 @keyframes shell-bar-in { from { margin-bottom: -64px; } }
 @keyframes shell-bar-out { to { margin-bottom: -64px; } }
 @media (prefers-reduced-motion: reduce) { .shell-bar, .shell-bar.is-closing { animation: none; } }

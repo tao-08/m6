@@ -1132,11 +1132,14 @@
     const leave = () => { if (!left) { left = true; location.href = innerPage() || './'; } };
     try { sessionStorage.setItem('shell_closed', '1'); } catch (e) { } // 移った先の次の切り替えの動きを省く（app.js）
     addEventListener('pageswap', (e) => e.viewTransition?.skipTransition(), { once: true }); // 外枠から中のページへの切り替えも動かさない（バーは沈めたあと）
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { leave(); return; }
     audio.pause();
-    bar.classList.add('is-closing'); // 下へ沈んでから移る（app.css の shell-bar-out）
-    bar.addEventListener('animationend', (e) => { if (e.target === bar) leave(); }); // 中の要素の動きの終わりは数えない
-    setTimeout(leave, 600); // animationend が来なくても移る
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // 移った先で読み込んでから下へ沈める（app.js の shell_bar）。ポップアップ・音は写さない
+      const ghost = bar.cloneNode(true);
+      ghost.querySelectorAll('[data-shell-panel], audio, [data-shell-toasts]').forEach((el) => el.remove());
+      try { sessionStorage.setItem('shell_bar', ghost.outerHTML); } catch (e) { }
+    }
+    leave();
   });
 
   // 中のページ名（band?id=3 など）。読めなければ ''

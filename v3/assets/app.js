@@ -177,6 +177,19 @@ try {
   }
 } catch (e) { /* 保存できない設定 */ }
 
+/** シャッフル再生を × で閉じたら、移った先で読み込んでから下のバーを下へ沈めて消す（player.js が shell_bar にバーの写しを置く） */
+try {
+  const html = sessionStorage.getItem('shell_bar');
+  if (html) {
+    sessionStorage.removeItem('shell_bar');
+    document.body.insertAdjacentHTML('beforeend', html);
+    const ghost = document.body.lastElementChild;
+    ghost.classList.add('shell-bar--ghost', 'is-closing'); // app.css の shell-bar-out
+    ghost.addEventListener('animationend', (e) => { if (e.target === ghost) ghost.remove(); });
+    setTimeout(() => ghost.remove(), 1000); // animationend が来なくても消す
+  }
+} catch (e) { /* 保存できない設定 */ }
+
 /** CSRF トークン（<meta name="csrf-token">） */
 /** 「動きを減らす」設定の人か（animateIn・タブの滑りなど、アニメーションの前に見る） */
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
