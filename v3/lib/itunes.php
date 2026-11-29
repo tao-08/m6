@@ -35,12 +35,16 @@ function itunes_valid_id(string $id): bool
  *
  * @param string $endpoint 'search' か 'lookup'
  * @param array  $params   URL の ? 以降に付ける値（['term' => 'abbey road', ...]）
+ * @param bool   $patient  1分の上限なら空くまで（最大約60秒）待つ。裏で動く曲の検出用。10分の休止中は待たない
  */
-function itunes_request(string $endpoint, array $params): ?array
+function itunes_request(string $endpoint, array $params, bool $patient = false): ?array
 {
     // http_build_query: 配列 → "term=abbey+road&entity=album" 形式の文字列。
     //   日本語や記号も自動でエンコード（URL で使える文字に変換）してくれる。
-    $wait = itunes_gate();
+    $giveUp = time() + 61;
+    while (($wait = itunes_gate()) === ITUNES_FULL && $patient && time() < $giveUp) {
+        sleep(3);
+    }
     if ($wait !== null) {
         itunes_why($wait);
         return null;
@@ -57,8 +61,9 @@ function itunes_request(string $endpoint, array $params): ?array
     return $results;
 }
 
-const ITUNES_PER_MINUTE = 15;      // Apple の上限は IP ごとに1分約20回。サーバー全体（全員の閲覧・一括調査・歌詞検索）で数える
+const ITUNES_PER_MINUTE = 17;      // Apple の上限は IP ごとに1分約20回。サーバー全体（全員の閲覧・一括調査・歌詞検索）で数える
 const ITUNES_PAUSE_MINUTES = 10;   // 403・429 が来たら叩くのをやめる。叩き続けると制限が解けない
+const ITUNES_FULL = '1分あたりの回数の上限';
 
 /**
  * サーバー全体で、いま iTunes を叩いてよいか。よければ回数に数えて null、だめなら理由。
@@ -82,7 +87,7 @@ function itunes_gate(bool $limited = false): ?string
     } elseif ($until > $now) {
         $why = '回数制限のため休止中。あと' . (int)ceil(($until - $now) / 60) . '分';
     } elseif (count($times) >= ITUNES_PER_MINUTE) {
-        $why = '1分あたりの回数の上限';
+        $why = ITUNES_FULL;
     } else {
         $times[] = $now;
     }
@@ -239,7 +244,7 @@ function itunes_artist_tracks(string $artistName): array
     $titles = [];
     // 日本のストアに無い洋楽がある（Pavement など）。1曲も無ければアメリカのストアで探す
     foreach (['jp' => ['lang' => 'ja_jp'], 'us' => []] as $country => $opt) {
-        $results = array_filter(itunes_request('search', ['term' => $artistName, 'attribute' => 'artistTerm', 'entity' => 'song', 'country' => $country, 'limit' => 200] + $opt) ?? [], 'is_array');
+        $results = array_filter(itunes_request('search', ['term' => $artistName, 'attribute' => 'artistTerm', 'entity' => 'song', 'country' => $country, 'limit' => 200] + $opt, true) ?? [], 'is_array');
         $names = array_map(static fn($r) => (string)($r['artistName'] ?? ''), $results);
         $want = in_array($key, array_map('album_match_key', $names), true) ? $key : '';
         if ($want === '' && $names) {
