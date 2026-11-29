@@ -915,8 +915,9 @@ span:is(.chapter-years__act, .chapter-years__state) { display: inline-flex; alig
   .chapter-years details details { margin-left: 8px; }
   .chapter-years ul { padding-left: 0; }
 }
-.chapter-years ul:has(.check-badge + .check-badge--chapter) { grid-template-columns: minmax(0, 1fr) repeat(4, auto); } /* セットリストの登録状況: セットリストの右にチャプター */
-.chapter-years li > .check-badge + .check-badge--chapter { grid-column: 5; }
+.chapter-years ul:has(.chapter-years__act) { grid-template-columns: minmax(0, 1fr) auto auto calc(var(--fs-2xs) * 6 + 30px) calc(var(--fs-2xs) * 5 + 30px); } /* セットリストの登録状況: セットリスト・チャプターの幅を固定して（数と解析・状態は ✓ に寄せる）、ライブをまたいで縦にそろえる（チャプターが無いライブも列を空ける）。30px = ✓ と余白 */
+@media (max-width: 600px) { .chapter-years ul:has(.chapter-years__act) { grid-template-columns: minmax(0, 1fr) auto auto var(--label-h) var(--label-h); } } /* スマホの ✓ は文字なし */
+.chapter-years ul:has(.chapter-years__act) > li > .check-badge--chapter { grid-column: 5; }
 .chapter-years li + li { box-shadow: 0 -1px 0 var(--border); }
 .chapter-years li:hover { background: var(--surface-2); }
 .chapter-years__name { grid-column: 1; display: flex; align-items: center; gap: 4px; min-width: 0; }

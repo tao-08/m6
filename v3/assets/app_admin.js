@@ -640,7 +640,7 @@ function setupDetectRetry() {
 function setupChapterBulk() {
   // 行の「解析」ボタンを「待機中」に替える（未解析の行は状態のラベルが無いので作る）
   const markQueued = (btn) => {
-    let s = btn.closest('li').querySelector('[data-chapter-state]');
+    let s = btn.closest('tr, li').querySelector('[data-chapter-state]'); // tr: 上の表の再試行、li: 下の行の「解析」
     if (!s) {
       s = document.createElement('span');
       s.className = 'job-state';

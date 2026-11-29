@@ -70,7 +70,7 @@ if ($tab === 'chapter') {
         return in_array($state, ['none', 'error'], true) && isset($saved[$bandId . '|' . $key]) ? 'saved' : $state;
     };
     $years = []; // 年度 => ライブID => [name, videos => [[band, リンク, 名前の後ろ, state, error, MIX か, 音源キー, 未確認か]], done, mp3, unconf]
-    $active = []; // 上の表: 順番待ち・解析中・失敗 [[band, リンク, 名前の後ろ, state, error, MIX か, 開始]]
+    $active = []; // 上の表: 順番待ち・解析中・失敗 [[band, リンク, 名前の後ろ, state, error, MIX か, 開始, 音源キー]]
     $addRow = static function (array $b, string $href, string $suffix, string $state, ?array $job, bool $isMix, string $key, bool $hasMp3) use (&$years, &$active, $saved, $unconf): void {
         $isUnconf = isset($unconf[$b['band_id'] . '|' . $key], $saved[$b['band_id'] . '|' . $key]); // band.php と同じく、チャプターがあるものだけ
         if ($isUnconf && in_array($state, ['saved', 'edited'], true)) {
@@ -85,7 +85,7 @@ if ($tab === 'chapter') {
         $live['mp3'] = ($live['mp3'] ?? 0) + ($hasMp3 ? 1 : 0);
         $live['unconf'] = ($live['unconf'] ?? 0) + ($isUnconf ? 1 : 0);
         if (in_array($state, ['queued', 'running', 'error'], true)) {
-            $active[] = [$b, $href, $suffix, $state, (string)($job['error'] ?? ''), $isMix, (int)($job['at'] ?? 0)];
+            $active[] = [$b, $href, $suffix, $state, (string)($job['error'] ?? ''), $isMix, (int)($job['at'] ?? 0), $key];
         }
     };
     foreach ($bands as $b) {
@@ -147,10 +147,11 @@ if ($tab === 'chapter') {
         <div class="table-scroll table-scroll--flush"><table class="table">
             <thead><tr><th>バンド</th><th>ステータス</th><th>開始</th></tr></thead>
             <tbody>
-            <?php foreach ($active as [$b, $href, $suffix, $state, $error, $isMix, $at]): ?>
-                <tr>
+            <?php foreach ($active as [$b, $href, $suffix, $state, $error, $isMix, $at, $key]): ?>
+                <tr data-chapter-live="<?= (int)$b['live_id'] ?>">
                     <td><a href="<?= h($href) ?>"><?= h((string)$b['name'] . $suffix) ?><?= $isMix ? ' ' . mix_tag('label-inline') : '' ?></a></td>
-                    <td><span class="job-state" data-chapter-state="<?= $state ?>"<?= $error !== '' ? ' ' . tip_attr($error) : '' ?>><?= $label[$state] ?><?= $state === 'running' && $at ? ' ' . (int)floor((time() - $at) / 60) . '分' : '' ?></span></td>
+                    <td><span class="job-state" data-chapter-state="<?= $state ?>"<?= $error !== '' ? ' ' . tip_attr($error) : '' ?>><?= $label[$state] ?><?= $state === 'running' && $at ? ' ' . (int)floor((time() - $at) / 60) . '分' : '' ?></span>
+                        <?php if ($state === 'error'): // 再試行: 下の行の「解析」と同じ（assets/app_admin.js の setupChapterBulk） ?><button type="button" class="btn btn--sm btn--ghost" data-chapter-one="<?= h($key) ?>" data-band="<?= (int)$b['band_id'] ?>" aria-label="再試行" title="再試行"><?= icon('refresh') ?></button><?php endif; ?></td>
                     <td><?= $at ? date('n/j H:i', $at) : '' ?></td>
                 </tr>
             <?php endforeach; ?>
@@ -332,6 +333,8 @@ render_header('ライブ音源の編集状況', 'tools');
                             <?php elseif ($b['detect'] !== null): $err = $b['job'] === 'error'; ?>
                                 <button type="button" class="btn btn--sm btn--ghost" data-detect-retry="<?= (int)$b['band_id'] ?>" data-src="<?= h($b['detect']) ?>">解析</button>
                                 <?php if ($err): ?><span class="job-state" data-chapter-state="error"<?= $b['jobError'] !== '' ? ' ' . tip_attr($b['jobError']) . ' style="cursor: help"' : '' ?>>失敗</span><?php endif; ?>
+                            <?php elseif ((int)$b['setlist_count'] === 0 && !empty($urls[(int)$b['band_id']]) && in_array($b['job'], [null, 'error'], true)): // YouTube はあるが MP3 が無い（チャプタータブと同じ） ?>
+                                <span class="job-state" data-chapter-state="nomp3">MP3 なし</span>
                             <?php endif; ?>
                             </span>
                             <span class="muted small"><?= (int)$b['setlist_count'] ?><?= (int)$b['song_count'] > 0 ? '/' . (int)$b['song_count'] : '' ?></span>
