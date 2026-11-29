@@ -32,9 +32,9 @@ $liveBands = static fn(PDO $pdo): array => $pdo->query('SELECT b.band_id, b.name
     FROM band b JOIN live_day d ON d.live_day_id = b.live_day_id JOIN live l ON l.live_id = d.live_id
     ORDER BY l.fiscal_year DESC, (SELECT MIN(x.held_on) FROM live_day x WHERE x.live_id = l.live_id) IS NULL, (SELECT MIN(x.held_on) FROM live_day x WHERE x.live_id = l.live_id) DESC, l.live_id DESC, d.held_on IS NULL, d.held_on, d.live_day_id, b.play_order, b.band_id')->fetchAll();
 
-// 解析で入れて未確認のセトリ・チャプター（band.php の「確認済みにする」で外れる。migrations/160）の旗。$n を渡すと見出しの数
-$unconfMark = static fn(?int $n = null): string => $n === 0 ? '' : '<span role="img" aria-label="未確認" ' . tip_attr('未確認') . ' style="cursor: help">'
-    . icon('flag', 'icon--fill flag-icon') . ($n ?? '') . '</span>';
+// 解析で入れて未確認のセトリ・チャプター（band.php の「確認済みにする」で外れる。migrations/160）の旗。名前の後ろに付ける。$n で数（曲の検出の見出し）
+$unconfMark = static fn(bool $on, string $n = ''): string => $on ? ' <span class="unconf-mark" role="img" aria-label="未確認" ' . tip_attr('未確認') . '>'
+    . icon('flag', 'icon--fill flag-icon') . $n . '</span>' : '';
 
 $tab = in_array($_GET['tab'] ?? '', ['chapter', 'usage'], true) ? (string)$_GET['tab'] : 'detect';
 $tabNav = static function () use ($tab): void { ?>
@@ -115,6 +115,9 @@ if ($tab === 'chapter') {
     $active = []; // 上の表: 順番待ち・解析中・失敗 [[band, リンク, 名前の後ろ, state, error, MIX か, 開始]]
     $addRow = static function (array $b, string $href, string $suffix, string $state, ?array $job, bool $isMix, string $key, bool $hasMp3) use (&$years, &$active, $saved, $unconf): void {
         $isUnconf = isset($unconf[$b['band_id'] . '|' . $key], $saved[$b['band_id'] . '|' . $key]); // band.php と同じく、チャプターがあるものだけ
+        if ($isUnconf && $state === 'edited') {
+            $state = 'saved'; // 編集済みは未確認を消してから（直しても未確認のうちは解析済み）
+        }
         $live = &$years[(int)$b['fiscal_year']][(int)$b['live_id']];
         $live['name'] = (string)$b['live_name'];
         $live['videos'][] = [$b, $href, $suffix, $state, (string)($job['error'] ?? ''), $isMix, $key, $isUnconf];
@@ -156,9 +159,9 @@ if ($tab === 'chapter') {
     }
     // 見出しの数: 編集済み / 全部の本数（人が直した本数。進み具合のバー）・MP3 のある本数
     usort($active, static fn($x, $y) => $y[6] <=> $x[6]);
-    $counts = static fn(int $all, int $done, int $mp3, int $unconfN): string => '<span class="chapter-counts muted small">'
+    $counts = static fn(int $all, int $done, int $mp3): string => '<span class="chapter-counts muted small">'
         . '<span ' . tip_attr('編集済み') . '><span class="job-progress"><span style="width: ' . ($all ? round($done / $all * 100) : 0) . '%"></span></span>' . $done . '/' . $all . '</span>'
-        . '<span ' . tip_attr('MP3 がある動画') . '><span class="tag label-inline">MP3</span>' . $mp3 . '</span>' . $unconfMark($unconfN) . '</span>';
+        . '<span ' . tip_attr('MP3 がある動画') . '><span class="tag label-inline">MP3</span>' . $mp3 . '</span></span>';
     $label = ['saved' => '解析済み', 'running' => '解析中', 'queued' => '順番待ち', 'error' => '失敗', 'none' => '未解析', 'nomp3' => 'MP3 なし'];
 
     render_header('解析の状況', 'tools');
@@ -197,18 +200,17 @@ if ($tab === 'chapter') {
     <?php $first = true; foreach ($years as $fy => $lives): ?>
         <details<?= $first ? ' open' : '' ?>>
             <?php $first = false; $all = array_sum(array_map(static fn($l) => count($l['videos']), $lives)); ?>
-            <summary><?= h(fmt_year($fy)) ?> <?= $counts($all, array_sum(array_column($lives, 'done')), array_sum(array_column($lives, 'mp3')), array_sum(array_column($lives, 'unconf'))) ?><?= icon('expand_more') ?></summary>
+            <summary><?= h(fmt_year($fy)) ?><?= $unconfMark(array_sum(array_column($lives, 'unconf')) > 0) ?> <?= $counts($all, array_sum(array_column($lives, 'done')), array_sum(array_column($lives, 'mp3'))) ?><?= icon('expand_more') ?></summary>
             <?php foreach ($lives as $liveId => $l): ?>
                 <details class="chapter-live" data-chapter-live="<?= $liveId ?>">
-                    <summary><?= h($l['name']) ?> <?= $counts(count($l['videos']), $l['done'], $l['mp3'], $l['unconf']) ?><?= icon('expand_more') ?></summary>
+                    <summary><?= h($l['name']) ?><?= $unconfMark($l['unconf'] > 0) ?> <?= $counts(count($l['videos']), $l['done'], $l['mp3']) ?><?= icon('expand_more') ?></summary>
                     <?php if (!empty($l['detect']) || array_filter($l['videos'], static fn($v) => in_array($v[3], ['none', 'error'], true))): ?>
                         <button type="button" class="btn btn--sm" data-chapter-bulk>未解析を解析</button>
                     <?php endif; ?>
                     <ul>
                     <?php foreach ($l['videos'] as [$b, $href, $suffix, $state, $error, $isMix, $key, $isUnconf]): ?>
                         <li<?= $state === 'nomp3' ? ' class="is-dim"' : '' ?>>
-                            <a href="<?= h($href) ?>"><?= h((string)$b['name'] . $suffix) ?><?= $isMix ? ' ' . mix_tag('label-inline') : '' ?></a>
-                            <?= $isUnconf ? $unconfMark() : '' ?>
+                            <span class="chapter-years__name"><a href="<?= h($href) ?>"><?= h((string)$b['name'] . $suffix) ?><?= $isMix ? ' ' . mix_tag('label-inline') : '' ?></a><?= $unconfMark($isUnconf) ?></span>
                             <?php if (in_array($state, ['none', 'error'], true)): ?>
                                 <button type="button" class="btn btn--sm btn--ghost" data-chapter-one="<?= h($key) ?>" data-band="<?= (int)$b['band_id'] ?>">解析</button>
                             <?php endif; ?>
@@ -294,8 +296,8 @@ foreach ($bands as $b) {
     unset($live);
 }
 $detectLabel = ['queued' => '順番待ち', 'running' => '解析中', 'done' => '確認待ち'];
-$setCounts = static fn(int $all, int $done, int $unconfN): string => '<span class="chapter-counts muted small"><span ' . tip_attr('登録済み') . '>'
-    . '<span class="job-progress"><span style="width: ' . ($all ? round($done / $all * 100) : 0) . '%"></span></span>' . $done . '/' . $all . '</span>' . $unconfMark($unconfN) . '</span>';
+$setCounts = static fn(int $all, int $done): string => '<span class="chapter-counts muted small"><span ' . tip_attr('登録済み') . '>'
+    . '<span class="job-progress"><span style="width: ' . ($all ? round($done / $all * 100) : 0) . '%"></span></span>' . $done . '/' . $all . '</span></span>';
 
 render_header('解析の状況', 'tools');
 ?>
@@ -328,7 +330,7 @@ render_header('解析の状況', 'tools');
         </tbody>
     </table></div>
 <?php endif; ?>
-<h2>セットリスト</h2>
+<h2 class="section-title">セットリスト</h2>
 <form method="get">
     <input type="hidden" name="yt" value="all">
     <label class="check"><input type="checkbox" name="yt" value=""<?= $ytOnly ? ' checked' : '' ?> data-autosubmit> YouTube なしを非表示</label>
@@ -338,16 +340,15 @@ render_header('解析の状況', 'tools');
     <?php $first = true; foreach ($setYears as $fy => $lives): ?>
         <details<?= $first ? ' open' : '' ?>>
             <?php $first = false; ?>
-            <summary><?= h(fmt_year($fy)) ?> <?= $setCounts(array_sum(array_map(static fn($l) => count($l['bands']), $lives)), array_sum(array_column($lives, 'done')), array_sum(array_column($lives, 'unconf'))) ?><?= icon('expand_more') ?></summary>
+            <summary><?= h(fmt_year($fy)) ?><?= $unconfMark(($n = array_sum(array_column($lives, 'unconf'))) > 0, (string)$n) ?> <?= $setCounts(array_sum(array_map(static fn($l) => count($l['bands']), $lives)), array_sum(array_column($lives, 'done'))) ?><?= icon('expand_more') ?></summary>
             <?php foreach ($lives as $l): ?>
                 <details class="chapter-live">
-                    <summary><?= h($l['name']) ?> <?= $setCounts(count($l['bands']), $l['done'], $l['unconf']) ?><?= icon('expand_more') ?></summary>
+                    <summary><?= h($l['name']) ?><?= $unconfMark($l['unconf'] > 0, (string)$l['unconf']) ?> <?= $setCounts(count($l['bands']), $l['done']) ?><?= icon('expand_more') ?></summary>
                     <ul>
                     <?php foreach ($l['bands'] as $b): ?>
                         <li>
-                            <a href="songs_edit?band=<?= (int)$b['band_id'] ?>"><?= h((string)$b['name']) ?></a>
-                            <span class="chapter-years__act"><?php // 曲の検出は旗も解析の列に ?>
-                            <?= $b['setlist_unconfirmed'] && $b['setlist_count'] ? $unconfMark() : '' ?>
+                            <span class="chapter-years__name"><a href="songs_edit?band=<?= (int)$b['band_id'] ?>"><?= h((string)$b['name']) ?></a><?= $unconfMark($b['setlist_unconfirmed'] && $b['setlist_count']) ?></span>
+                            <span class="chapter-years__act">
                             <?php if (isset($detectLabel[$b['job']])): ?>
                                 <span class="job-state" data-chapter-state="<?= $b['job'] === 'done' ? 'review' : h($b['job']) ?>"><?= $detectLabel[$b['job']] ?></span>
                             <?php elseif ($b['detect'] !== null): ?>

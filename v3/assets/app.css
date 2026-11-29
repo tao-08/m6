@@ -896,20 +896,21 @@ button.slot__yt { padding: 0; border: 0; background: none; cursor: pointer; } /*
 .yt-drive__miss ul { margin: 4px 0 0; padding-left: 16px; display: grid; gap: 4px; }
 .chapter-years details details { margin-left: 24px; } /* 年度の名前の下にそろえる（左に開閉の印） */
 .chapter-years details details + details { border-top: 1px solid var(--border); }
-.chapter-years ul { list-style: none; margin: 4px 0 8px; padding: 0 0 0 14px; display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, auto); column-gap: 8px; } /* バンド名（li の左 10px と合わせて）をライブの名前の下に */
-/* 1行 = 名前・旗・解析・数か状態・セトリ。subgrid で列を縦にそろえる（無いものは空き）。区切り線、乗せたら面を沈める */
+.chapter-years ul { list-style: none; margin: 4px 0 8px; padding: 0 0 0 14px; display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, auto); column-gap: 8px; } /* バンド名（li の左 10px と合わせて）をライブの名前の下に */
+/* 1行 = 名前（旗）・解析・数か状態・セトリ。subgrid で列を縦にそろえる（無いものは空き）。区切り線、乗せたら面を沈める */
 .chapter-years li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; min-height: 36px; padding: 4px 10px; border-radius: var(--r-sm); }
 .chapter-years li > * { grid-row: 1; }
-.chapter-years li > [role="img"] { grid-column: 2; }
-.chapter-years li > :is(.btn, .chapter-years__act) { grid-column: 3; margin: 0; }
+.chapter-years li > :is(.btn, .chapter-years__act) { grid-column: 2; margin: 0; }
 span.chapter-years__act { display: inline-flex; align-items: center; gap: 4px; }
 .chapter-years li .btn { margin: 0; padding: 3px 8px; font-size: var(--fs-2xs); border-radius: var(--r-full); } /* 解析: 状態のラベル（.job-state）と同じ大きさ */
-.chapter-years li > :is(.job-state:not(.chapter-years__act), .muted, .check-badge--chapter) { grid-column: 4; justify-self: end; }
-.chapter-years li > .check-badge:not(.check-badge--chapter) { grid-column: 5; }
+.chapter-years li > :is(.job-state:not(.chapter-years__act), .muted, .check-badge--chapter) { grid-column: 3; justify-self: end; }
+.chapter-years li > .check-badge:not(.check-badge--chapter) { grid-column: 4; }
 .chapter-years li + li { box-shadow: 0 -1px 0 var(--border); }
 .chapter-years li:hover { background: var(--surface-2); }
-.chapter-years li > a { grid-column: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chapter-years li.is-dim > a { color: var(--muted); } /* MP3 が無い: 解析できない */
+.chapter-years__name { grid-column: 1; display: flex; align-items: center; gap: 4px; min-width: 0; }
+.chapter-years__name > a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.unconf-mark { flex: none; cursor: help; }
+.chapter-years li.is-dim .chapter-years__name > a { color: var(--muted); } /* MP3 が無い: 解析できない */
 .chapter-years .btn { margin: 4px 0 4px 24px; }
 /* 解析の状態（setlist_jobs.php。data-chapter-state は app_admin.js の未解析を解析でも書き換える） */
 .job-state { display: inline-flex; align-items: center; flex-shrink: 0; padding: 3px 8px; border-radius: var(--r-full); font-size: var(--fs-2xs); font-weight: 700; white-space: nowrap; color: var(--muted); background: var(--surface-2); }
@@ -924,6 +925,15 @@ span.chapter-years__act { display: inline-flex; align-items: center; gap: 4px; }
 .job-fold { margin-top: 24px; }
 .chapter-counts { display: inline-flex; align-items: center; gap: 14px; margin-left: 8px; font-weight: 400; }
 .chapter-counts > span { display: inline-flex; align-items: center; gap: 4px; }
+/* 年度・ライブの進み具合のバーを縦にそろえる: 右端から同じ幅の箱に入れ、数の幅が違っても次の印の位置を変えない */
+.chapter-years { container-type: inline-size; } /* 入れ子のライブも年度と同じ幅（cqw）で測る */
+.chapter-years summary > .chapter-counts { flex: 0 0 auto; width: max(40cqw, 200px); margin-left: auto; }
+.chapter-years .chapter-counts > span:first-child { min-width: 108px; }
+@media (max-width: 600px) { /* 名前が折り返さないよう、箱を半分に縮める */
+    .chapter-years summary > .chapter-counts { width: 42cqw; gap: 8px; }
+    .chapter-years .chapter-counts > span:first-child { min-width: 80px; }
+    .chapter-years .chapter-counts .job-progress { width: 28px; }
+}
 .chapter-counts > [data-tip] { cursor: help; }
 .shell-panel__later[aria-pressed="false"] { color: var(--muted); }
 .shell-panel__later[aria-pressed="true"] { color: var(--accent); }
