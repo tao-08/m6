@@ -1130,6 +1130,8 @@
     if (cur() && audio.getAttribute('src')) savePos(nowSec());
     let left = false;
     const leave = () => { if (!left) { left = true; location.href = innerPage() || './'; } };
+    try { sessionStorage.setItem('shell_closed', '1'); } catch (e) { } // 移った先の次の切り替えの動きを省く（app.js）
+    addEventListener('pageswap', (e) => e.viewTransition?.skipTransition(), { once: true }); // 外枠から中のページへの切り替えも動かさない（バーは沈めたあと）
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { leave(); return; }
     audio.pause();
     bar.classList.add('is-closing'); // 下へ沈んでから移る（app.css の shell-bar-out）

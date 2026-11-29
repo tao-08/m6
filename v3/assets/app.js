@@ -169,6 +169,14 @@ document.addEventListener('DOMContentLoaded', () => {
  *   studio.js / tt_builder.js からもそのまま呼べる）
  * ------------------------------------------------------------------- */
 
+/** シャッフル再生を × で閉じた直後のページは、画面の高さが外枠のまま大きく残ることがあり（ホーム画面のアプリ）、
+ *  次に移るときの切り替えの動きで下のナビが画面の下まで伸びて見える。その1回だけ動きを省く（player.js が shell_closed を置く） */
+try {
+  if (sessionStorage.getItem('shell_closed')) {
+    addEventListener('pageswap', (e) => { e.viewTransition?.skipTransition(); try { sessionStorage.removeItem('shell_closed'); } catch (err) { } }, { once: true });
+  }
+} catch (e) { /* 保存できない設定 */ }
+
 /** CSRF トークン（<meta name="csrf-token">） */
 /** 「動きを減らす」設定の人か（animateIn・タブの滑りなど、アニメーションの前に見る） */
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
