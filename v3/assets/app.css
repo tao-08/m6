@@ -907,7 +907,7 @@ button.slot__yt { padding: 0; border: 0; background: none; cursor: pointer; } /*
 .chapter-years li > :is(.btn, .chapter-years__act) { grid-column: 2; justify-self: end; margin: 0; }
 span:is(.chapter-years__act, .chapter-years__state) { display: inline-flex; align-items: center; gap: 4px; }
 .chapter-years li > .chapter-years__state { grid-column: 3; justify-self: end; }
-:is(.chapter-years__state, .chapter-years__act) > .job-state:not([data-chapter-state="none"]) { min-width: 5.5em; justify-content: center; } /* 状態の文字数が違っても左端（旗）をそろえる */
+.chapter-years__state > .job-state:not([data-chapter-state="none"]) { min-width: 5.5em; justify-content: center; } /* チャプター: 状態の文字数が違っても左端（旗）をそろえる。曲の解析（__act）は詰める */
 .chapter-years li .btn { margin: 0; padding: 3px 8px; font-size: var(--fs-2xs); border-radius: var(--r-full); } /* 解析: 状態のラベル（.job-state）と同じ大きさ */
 .chapter-years li > :is(.job-state:not(.chapter-years__act), .muted, .check-badge--chapter) { grid-column: 3; justify-self: end; }
 .chapter-years li > .check-badge:not(.check-badge--chapter) { grid-column: 4; }
@@ -935,6 +935,9 @@ span:is(.chapter-years__act, .chapter-years__state) { display: inline-flex; alig
 .job-state[data-chapter-state="editing"] { box-shadow: inset 0 0 0 1px var(--warn); } /* 編集中: 確認待ちと同じ黄に枠で見分ける */
 .job-state[data-chapter-state="queued"] { background: none; box-shadow: inset 0 0 0 1px var(--border); }
 .job-state[data-chapter-state="nomp3"] { background: none; }
+.btn.job-retry { width: var(--label-h); height: var(--label-h); padding: 0; margin-left: 4px; display: inline-grid; place-items: center; vertical-align: middle; border-radius: var(--r-full); } /* 失敗の右の再試行（setlist_jobs.php の上の表）: 状態のラベルと同じ高さの白い丸 */
+.job-retry .icon { font-size: 14px; vertical-align: 0; }
+.table.table--jobs :is(th, td) { padding-block: 4px; } /* 解析中の表（setlist_jobs.php の上）: 行を低く */
 /* 見出しの進み具合（解析済み / 全本数） */
 .job-progress { display: inline-block; width: 48px; height: 4px; border-radius: var(--r-full); background: var(--surface-2); overflow: hidden; }
 .job-progress > span { display: block; height: 100%; background: var(--ok); }

@@ -144,14 +144,14 @@ if ($tab === 'chapter') {
     <?php if (!$active): // 曲の解析タブと同じく、空でも欄を出す ?>
         <div class="empty card"><p class="empty__title">解析中のバンドはありません</p></div>
     <?php else: ?>
-        <div class="table-scroll table-scroll--flush"><table class="table">
+        <div class="table-scroll table-scroll--flush"><table class="table table--jobs">
             <thead><tr><th>バンド</th><th>ステータス</th><th>開始</th></tr></thead>
             <tbody>
             <?php foreach ($active as [$b, $href, $suffix, $state, $error, $isMix, $at, $key]): ?>
                 <tr data-chapter-live="<?= (int)$b['live_id'] ?>">
                     <td><a href="<?= h($href) ?>"><?= h((string)$b['name'] . $suffix) ?><?= $isMix ? ' ' . mix_tag('label-inline') : '' ?></a></td>
                     <td><span class="job-state" data-chapter-state="<?= $state ?>"<?= $error !== '' ? ' ' . tip_attr($error) : '' ?>><?= $label[$state] ?><?= $state === 'running' && $at ? ' ' . (int)floor((time() - $at) / 60) . '分' : '' ?></span>
-                        <?php if ($state === 'error'): // 再試行: 下の行の「解析」と同じ（assets/app_admin.js の setupChapterBulk） ?><button type="button" class="btn btn--sm btn--ghost" data-chapter-one="<?= h($key) ?>" data-band="<?= (int)$b['band_id'] ?>" aria-label="再試行" title="再試行"><?= icon('refresh') ?></button><?php endif; ?></td>
+                        <?php if ($state === 'error'): // 再試行: 下の行の「解析」と同じ（assets/app_admin.js の setupChapterBulk） ?><button type="button" class="btn job-retry" data-chapter-one="<?= h($key) ?>" data-band="<?= (int)$b['band_id'] ?>" aria-label="再試行" title="再試行"><?= icon('refresh') ?></button><?php endif; ?></td>
                     <td><?= $at ? date('n/j H:i', $at) : '' ?></td>
                 </tr>
             <?php endforeach; ?>
@@ -281,7 +281,7 @@ render_header('ライブ音源の編集状況', 'tools');
 <?php if (!$jobs): ?>
     <div class="empty card"><p class="empty__title">解析中のバンドはありません</p></div>
 <?php else: ?>
-    <div class="table-scroll table-scroll--flush"><table class="table">
+    <div class="table-scroll table-scroll--flush"><table class="table table--jobs">
         <thead><tr><th>バンド</th><th>ステータス</th><th>速度</th><th>開始</th></tr></thead>
         <tbody>
         <?php foreach ($jobs as $id => $job): ?>
@@ -296,7 +296,7 @@ render_header('ライブ音源の編集状況', 'tools');
                 <?php else: ?>
                     <span class="job-state" data-chapter-state="error" <?= tip_attr(trim(($job['error'] ?? '') . ' / ' . ($job['detail'] ?? ''), ' /')) ?>>失敗</span>
                     <?php // 再試行: 通常の速度で検出し直す（assets/app_admin.js の setupDetectRetry） ?>
-                    <button type="button" class="btn btn--sm btn--ghost" data-detect-retry="<?= $id ?>" data-src="<?= h((string)($job['src'] ?? '')) ?>" aria-label="再試行" title="再試行"><?= icon('refresh') ?></button>
+                    <button type="button" class="btn job-retry" data-detect-retry="<?= $id ?>" data-src="<?= h((string)($job['src'] ?? '')) ?>" aria-label="再試行" title="再試行"><?= icon('refresh') ?></button>
                 <?php endif; ?></td>
                 <td data-detect-flex><?= isset($job['flex']) ? ($job['flex'] ? '通常' : '高速') : '' ?></td>
                 <td><?= isset($job['at']) ? date('n/j H:i', (int)$job['at']) : '' ?></td>
