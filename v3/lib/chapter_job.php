@@ -142,7 +142,13 @@ function band_mix_file(int $bandId, string $key): array|string
     $st->execute([$bandId, substr($key, 2)]);
     $row = $st->fetch();
     $size = (int)($row['size'] ?? 0);
-    if (!$row || !drive_id_valid(substr($key, 2)) || drive_cache_ensure(substr($key, 2), $size)) {
+    if (!$row || !drive_id_valid(substr($key, 2))) {
+        return '音源を読み込めませんでした';
+    }
+    // 一括解析はチャプターと曲の検出が同じ音源を同時に読む。ほかが落としている途中（busy: 90 秒で戻る）なら、cron（lib/cron_worker.php）だけ最大 15 分待つ。画面の ↻ は EP をふさがないよう 90 秒のまま
+    for ($i = 0; ($err = drive_cache_ensure(substr($key, 2), $size)) && $err[0] === 'busy' && PHP_SAPI === 'cli' && $i < 10; $i++);
+    if ($err) {
+        error_log("band_mix_file $key: {$err[0]} {$err[1]}");
         return '音源を読み込めませんでした';
     }
     $path = drive_cache_path(substr($key, 2));

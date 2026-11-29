@@ -712,7 +712,6 @@ button.slot__yt { padding: 0; border: 0; background: none; cursor: pointer; } /*
   grid-template-areas: 'seek seek seek seek seek' 'cur back play fwd dur'; }
 .audio-player.is-editing .audio-player__seek { grid-area: seek; }
 /* 編集中に下の段にも吹き出しがあるときは、下の余白でなく段の間をあけて、操作部を吹き出しの下へずらす */
-.audio-player.is-editing .audio-player__bar { transition: padding-bottom var(--t-slow) var(--ease-out), row-gap var(--t-slow) var(--ease-out); }
 .audio-player.is-editing.has-below .audio-player__bar:has(.has-bubbles) { padding-bottom: 0; row-gap: 26px; }
 .audio-player.is-editing .audio-player__play { grid-area: play; }
 .audio-player.is-editing .audio-player__skip { position: static; opacity: 1; visibility: visible; pointer-events: auto; transition: opacity var(--t-slow) var(--ease-out), visibility 0s; }
