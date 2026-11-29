@@ -773,11 +773,12 @@
   });
   showLater();
   // 範囲を変える。順番どおり（シャッフルしない）で、いまの曲が新しい範囲にあれば、すぐ = その位置から続ける・次の曲から = その次から
-  const switchTo = async (scope, id, now) => {
+  const switchTo = async (scope, id, now, top = false) => { // top = 1曲めから
     const it = cur();
     const t = it ? nowSec() : 0;
     if (now) audio.pause();
     await load(scope, id);
+    if (top) { go(0, true); return; }
     const i = it && !shuffled ? queue.findIndex((q) => q.song_id === it.song_id) : -1;
     if (i >= 0) { if (now) go(i, true, t); else go(i + 1, true); return; }
     if (it && queue.length > 1 && queue[0].song_id === it.song_id) { go(1, true); return; } // 混ぜた先頭がいまの曲
@@ -820,10 +821,18 @@
     // 絞り込みを外して流すチップ: always = いつも、out = 絞り込みで全部外れているとき（表示中のバンド）。外すときは印（.is-unfilter。showCounts）
     if ((label.startsWith('表示中の') && scope !== 'band') || label === '再生中のアーティスト') b.dataset.clear = 'always';
     else if (label.startsWith('表示中の')) b.dataset.clear = 'out';
+    const restart = !later && scope === 'band' && Number(cur()?.band_id) === Number(id); // すぐ再生で再生中のバンド = 1曲めから
     b.addEventListener('click', () => {
       if (b.dataset.clear === 'always' || b.classList.contains('is-unfilter')) clearFilter(); else leaveScope();
-      pick(scope, id);
+      if (restart) switchTo(scope, id, true, true); else pick(scope, id);
     });
+    if (restart) { // 1曲めから流す印（シャッフルの印の位置）
+      const ic = document.createElement('span');
+      ic.className = 'icon icon--fill chip__restart';
+      ic.setAttribute('aria-hidden', 'true');
+      ic.textContent = 'skip_previous';
+      b.append(ic);
+    }
     if (scope !== 'band') { // シャッフルの印。シャッフル中だけ CSS で幅を広げて見せる（バンドは選ぶとシャッフルを外すので付けない）
       const ic = document.createElement('span');
       ic.className = 'icon';
