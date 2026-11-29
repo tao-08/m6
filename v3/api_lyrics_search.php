@@ -82,7 +82,7 @@ $status = (int)($response['status'] ?? 0);
 if ($status !== 200 || !is_array($response['json'] ?? null)) {
     error_log('Gemini lyrics search failed: HTTP ' . $status);
     $detail = ['detail' => trim('HTTP ' . $status . ' ' . gemini_error_text($res))];
-    if ($status === 429) fail(503, 'Gemini APIの利用上限に達しました。時間をおいて再試行してください', $detail);
+    if (in_array($status, [402, 429, 503], true)) fail(503, gemini_fail_text($res, ''), $detail); // 文言は解析と同じ。402 は管理者にメール
     if ($status === 400 || $status === 404) fail(502, 'GeminiのモデルまたはAPI設定を確認してください', $detail);
     fail(502, 'Gemini APIで検索できませんでした', $detail);
 }

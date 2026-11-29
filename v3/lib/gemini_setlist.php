@@ -323,6 +323,9 @@ function gemini_setlist_lyrics(array $phrases, string $artist, string $key): arr
     if (($res[0] ?? 0) !== 200) {
         $res = gemini_call($url, $key, $opts, 60); // 1回だけやり直す
     }
+    if ($res && $res[0] !== 200) {
+        gemini_fail_text($res, ''); // 402 なら管理者にメール（ここは失敗しても候補なしで続ける）
+    }
     $text = '';
     foreach (json_decode($res[2] ?? '', true)['candidates'][0]['content']['parts'] ?? [] as $p) {
         $text .= is_array($p) ? (string)($p['text'] ?? '') : '';

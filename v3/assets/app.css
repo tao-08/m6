@@ -711,6 +711,9 @@ button.slot__yt { padding: 0; border: 0; background: none; cursor: pointer; } /*
 .audio-player.is-editing .audio-player__bar { display: grid; grid-template-columns: 1fr auto auto auto 1fr; column-gap: 8px; row-gap: 4px;
   grid-template-areas: 'seek seek seek seek seek' 'cur back play fwd dur'; }
 .audio-player.is-editing .audio-player__seek { grid-area: seek; }
+/* 編集中に下の段にも吹き出しがあるときは、下の余白でなく段の間をあけて、操作部を吹き出しの下へずらす */
+.audio-player.is-editing .audio-player__bar { transition: padding-bottom var(--t-slow) var(--ease-out), row-gap var(--t-slow) var(--ease-out); }
+.audio-player.is-editing.has-below .audio-player__bar:has(.has-bubbles) { padding-bottom: 0; row-gap: 26px; }
 .audio-player.is-editing .audio-player__play { grid-area: play; }
 .audio-player.is-editing .audio-player__skip { position: static; opacity: 1; visibility: visible; pointer-events: auto; transition: opacity var(--t-slow) var(--ease-out), visibility 0s; }
 .audio-player.is-editing .audio-player__skip--back { grid-area: back; }
@@ -907,6 +910,13 @@ span.chapter-years__act { display: inline-flex; align-items: center; gap: 4px; }
 .chapter-years li .btn { margin: 0; padding: 3px 8px; font-size: var(--fs-2xs); border-radius: var(--r-full); } /* 解析: 状態のラベル（.job-state）と同じ大きさ */
 .chapter-years li > :is(.job-state:not(.chapter-years__act), .muted, .check-badge--chapter) { grid-column: 3; justify-self: end; }
 .chapter-years li > .check-badge:not(.check-badge--chapter) { grid-column: 4; }
+/* 失敗: 解析を「未解析」のラベルの位置に、失敗はその左に */
+.chapter-years li:has(> [data-chapter-state="error"]) > .chapter-years__act { grid-column: 3; }
+.chapter-years li > .job-state[data-chapter-state="error"] { grid-column: 2; } /* .job-state も付けて、上の列 3 の指定に勝たせる */
+@media (max-width: 600px) { /* スマホはライブの段を浅くして、バンド名の幅を広げる */
+  .chapter-years details details { margin-left: 8px; }
+  .chapter-years ul { padding-left: 0; }
+}
 .chapter-years ul:has(.check-badge + .check-badge--chapter) { grid-template-columns: minmax(0, 1fr) repeat(4, auto); } /* セットリストの登録状況: セットリストの右にチャプター */
 .chapter-years li > .check-badge + .check-badge--chapter { grid-column: 5; }
 .chapter-years li + li { box-shadow: 0 -1px 0 var(--border); }

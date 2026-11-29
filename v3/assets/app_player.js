@@ -316,7 +316,9 @@ function setupAudioPlayers(root = document) {
     const seekTo = (t, play) => {
       failed = false;
       if (!total) { // まだ長さがわからない: 読み込みを始めて、わかったら動かす
-        if (audio.readyState > 0) { audio.currentTime = Math.max(0, t - base); } else { pending = t; loadWatch(); }
+        // 頭は読めても長さの計算中（本番の MP3）のことがある。そのときの currentTime は効かないので、長さがわかったら必ずもう一度動かす
+        pending = t;
+        if (audio.readyState > 0) { audio.currentTime = Math.max(0, t - base); } else { loadWatch(); }
         if (play !== false) audio.play().catch(() => {});
         return;
       }
