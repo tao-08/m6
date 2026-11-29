@@ -510,6 +510,7 @@ function setupAudioPlayers(root = document) {
       const parts = [playBtn, seekBox, curEl, durEl];
       const first = parts.map((el) => el.getBoundingClientRect()); // First: 変える前の位置
       const h0 = bar.getBoundingClientRect().height;
+      bar.style.transition = 'none'; // 段の間・下の余白が CSS で滑ると、測った後に位置が変わってかくっとずれる
       change();
       const h1 = bar.getBoundingClientRect().height; // Last: 変えた後
       const opt = { duration: dur('--t-slow'), easing: tok('--ease-out') };
@@ -519,6 +520,7 @@ function setupAudioPlayers(root = document) {
         const from = `translate(${first[i].left - last.left}px, ${first[i].top - last.top}px) scaleX(${first[i].width / last.width})`; // Invert: 前の位置に見せかける
         el.animate([{ transformOrigin: 'top left', transform: from }, { transformOrigin: 'top left', transform: 'none' }], opt); // Play: 本来の位置へ滑らせる
       });
+      bar.style.transition = '';
       if (h0 !== h1) bar.animate([{ height: `${h0}px` }, { height: `${h1}px` }], opt); // 下の部品が一気に動かないよう、高さも滑らせる
     };
 
@@ -642,9 +644,9 @@ function setupAudioPlayers(root = document) {
         flipBar(() => {
           fig.classList.toggle('is-editing', on);
           if (!on) fitTime(); // 通常の並びに戻ったので、時間の幅を測り直す
+          stackBubbles(); // 「終わり」が出る・消えるので並べ直す。下の段の有無で操作部の位置が変わるので、測る前に
         });
         fig.querySelector('[data-ap-edit]').setAttribute('aria-pressed', String(on));
-        stackBubbles(); // 「終わり」が出る・消えるので並べ直す
         if (!on) { // 編集を閉じたら、保存待ちの直しは保存する（自動で付けている最中なら、閉じても待ち続ける）
           flushMove(false);
           selId = null;
