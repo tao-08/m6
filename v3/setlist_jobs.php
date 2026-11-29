@@ -37,7 +37,8 @@ $unconfMark = static fn(bool $on, string $n = ''): string => $on ? ' <span class
     . icon('flag', 'icon--fill flag-icon') . $n . '</span>' : '';
 
 $tab = in_array($_GET['tab'] ?? '', ['chapter'], true) ? (string)$_GET['tab'] : 'detect';
-$tabNav = static function () use ($tab): void { ?>
+$tabNav = static function () use ($tab): void { // 見出しの直下: 説明とタブ ?>
+    <p class="muted small"><?= check_badge('セットリスト登録済', 'セットリスト', false, 'label-inline') ?> と <?= check_badge('チャプター登録済', 'チャプター', false, 'check-badge--chapter label-inline') ?> の両方が付いたバンドは、プレイヤーで再生できます。</p>
     <nav class="tabs">
         <a class="tab<?= $tab === 'detect' ? ' is-active' : '' ?>" href="setlist_jobs">曲の解析</a>
         <a class="tab<?= $tab === 'chapter' ? ' is-active' : '' ?>" href="setlist_jobs?tab=chapter">チャプター</a>
@@ -299,7 +300,6 @@ render_header('ライブ音源の編集状況', 'tools');
     </table></div>
 <?php endif; ?>
 <h2 class="section-title">セットリストの登録状況</h2>
-<p class="muted small"><?= check_badge('セットリスト登録済', 'セットリスト', false, 'label-inline') ?> と <?= check_badge('チャプター登録済', 'チャプター', false, 'check-badge--chapter label-inline') ?> の両方が付いたバンドは、プレイヤーで再生できます。</p>
 <form method="get">
     <input type="hidden" name="yt" value="all">
     <label class="check"><input type="checkbox" name="yt" value=""<?= $ytOnly ? ' checked' : '' ?> data-autosubmit> YouTube なしを非表示</label>
