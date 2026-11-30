@@ -1277,7 +1277,7 @@
       // Key（機材メモ）の手直し。名簿から取り込んだ値が入っている。画像・CSV の key 列に出る（例: 私物(シンセ), 貸出(エレピ)）
       el('label', { class: 'check', style: 'display:flex;gap:6px;align-items:center' }, icon('piano'),
         el('input', {
-          type: 'text', value: b.key || '', maxlength: 60, placeholder: 'key（例: 貸出(シンセ)）', 'aria-label': 'Key',
+          type: 'text', value: b.key || '', maxlength: 60, placeholder: 'Key（例: 貸出(シンセ)）', 'aria-label': 'Key',
           style: 'flex:1;min-width:0',
           onchange: (e) => commit({ op: 'key', b: id, x: e.target.value.slice(0, 60) }),
         })),
