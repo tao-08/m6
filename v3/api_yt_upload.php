@@ -8,7 +8,7 @@
  *    合言葉が無い・短い・違うときは 404。間違いが続いたら受け付けない
  *  リクエスト（POST, JSON）:
  *    {"band": id}                                     → {"band_name", "live_id", "live_name", "title": 動画タイトルの初期値（「9月 バンド名」）,
- *                                                       "playlist": 再生リスト ID か null, "setlist": [曲名…]（SE は除く）,
+ *                                                       "playlist": 再生リスト ID か null（ライブの編集で貼った再生リストを先に。無ければ yt_playlist_id）, "setlist": [曲名…]（SE は除く）,
  *                                                       "edited": [サイトで直した動画 ID…]（セトリで概要欄を上書きしない）}
  *    {"live": id, "playlist": "再生リスト ID"}          → live.yt_playlist_id に入れる（もう入っていれば変えない）→ {"playlist": 入っている ID}
  *    {"band": id, "video_id": "動画 ID", "title": "動画のタイトル", "description": "概要欄",
@@ -78,7 +78,7 @@ if (isset($body['live'])) {
     api_ok(['playlist' => $st->fetchColumn() ?: fail(400, 'ライブがありません')]);
 }
 
-$st = $pdo->prepare('SELECT b.band_id, b.name, b.youtube_url, l.live_id, l.name AS live_name, l.yt_playlist_id, l.yt_title
+$st = $pdo->prepare('SELECT b.band_id, b.name, b.youtube_url, l.live_id, l.name AS live_name, l.yt_playlist_id, l.yt_title, l.youtube_url AS live_url
     FROM band b JOIN live_day d ON d.live_day_id = b.live_day_id JOIN live l ON l.live_id = d.live_id WHERE b.band_id = ?');
 $st->execute([(int)($body['band'] ?? 0)]);
 $band = $st->fetch() ?: fail(400, 'バンドがありません');
@@ -91,7 +91,7 @@ if (!isset($body['video_id'])) {
     $st = $pdo->prepare('SELECT video_id FROM yt_upload_video WHERE band_id = ? AND edited_at IS NOT NULL');
     $st->execute([$bandId]);
     api_ok(['band_name' => $band['name'], 'live_id' => (int)$band['live_id'], 'live_name' => $band['live_name'],
-        'title' => live_yt_title($band['yt_title'], $band['live_name']) . ' ' . $band['name'], 'playlist' => $band['yt_playlist_id'],
+        'title' => live_yt_title($band['yt_title'], $band['live_name']) . ' ' . $band['name'], 'playlist' => youtube_playlist_id((string)$band['live_url']) ?? $band['yt_playlist_id'],
         'setlist' => $setlist, 'edited' => $st->fetchAll(PDO::FETCH_COLUMN)]);
 }
 
