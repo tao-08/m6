@@ -10,7 +10,7 @@
  *    {"band": id}                                     → {"band_name", "live_id", "live_name", "title": 動画タイトルの初期値（「9月 バンド名」）,
  *                                                       "playlist": 再生リスト ID か null（ライブの編集で貼った再生リストを先に。無ければ yt_playlist_id）, "setlist": [曲名…]（SE は除く）,
  *                                                       "edited": [サイトで直した動画 ID…]（セトリで概要欄を上書きしない）}
- *    {"live": id, "playlist": "再生リスト ID"}          → live.yt_playlist_id に入れる（もう入っていれば変えない）→ {"playlist": 入っている ID}
+ *    {"live": id, "playlist": "再生リスト ID"}          → live.yt_playlist_id に入れる（もう入っていれば変えない）。ライブのプレイリストのリンクが空なら、そこにも入れる→ {"playlist": 入っている ID}
  *    {"band": id, "video_id": "動画 ID", "title": "動画のタイトル", "description": "概要欄",
  *     "mp3": {"file_id", "name", "size"}, "folder": "MP3 を置いたフォルダ ID"}
  *      → 動画をバンドの YouTube の後ろに足し（同じ動画が貼ってあれば足さない）、MP3 を YouTube の区分で紐付ける（api_yt_drive.php と同じ）→ {"ok": true}
@@ -75,7 +75,11 @@ if (isset($body['live'])) {
     $pdo->prepare('UPDATE live SET yt_playlist_id = ? WHERE live_id = ? AND yt_playlist_id IS NULL')->execute([$pid, (int)$body['live']]);
     $st = $pdo->prepare('SELECT yt_playlist_id FROM live WHERE live_id = ?');
     $st->execute([(int)$body['live']]);
-    api_ok(['playlist' => $st->fetchColumn() ?: fail(400, 'ライブがありません')]);
+    $pid = $st->fetchColumn() ?: fail(400, 'ライブがありません');
+    // ライブの「YouTubeプレイリストのリンク」が空なら入れる（ライブのページに出て、動画をバンドに割り当てる画面も使える）
+    $pdo->prepare("UPDATE live SET youtube_url = ? WHERE live_id = ? AND (youtube_url IS NULL OR youtube_url = '')")
+        ->execute(['https://www.youtube.com/playlist?list=' . $pid, (int)$body['live']]);
+    api_ok(['playlist' => $pid]);
 }
 
 $st = $pdo->prepare('SELECT b.band_id, b.name, b.youtube_url, l.live_id, l.name AS live_name, l.yt_playlist_id, l.yt_title, l.youtube_url AS live_url

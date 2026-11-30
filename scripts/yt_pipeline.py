@@ -21,6 +21,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from datetime import date
@@ -186,22 +187,29 @@ def main():
             print(f'{where}: サムネイルを付けられない（Google {e.status_code} {reason_of(e)}）')  # 電話番号を確認していないチャンネルは 403
 
     def add_to_playlist(n, info, vid):
-        playlist = info['playlist']
+        playlist, created = info['playlist'], False
         if not playlist:
-            created = yt.playlists().insert(part='snippet,status', body={
+            new_id = yt.playlists().insert(part='snippet,status', body={
                 'snippet': {'title': info['live_name'][:150]}, 'status': {'privacyStatus': 'unlisted'},
             }).execute()['id']
-            playlist = info['playlist'] = site.call({'live': info['live_id'], 'playlist': created})['playlist']
-        try:
-            if yt.playlistItems().list(part='id', playlistId=playlist, videoId=vid).execute()['items']:
-                return  # 前の回で足したところで止まった
-            yt.playlistItems().insert(part='snippet', body={
-                'snippet': {'playlistId': playlist, 'resourceId': {'kind': 'youtube#video', 'videoId': vid}},
-            }).execute()
-        except HttpError as e:
-            if e.status_code not in (403, 404) or reason_of(e) in QUOTA_REASONS:
-                raise
-            print(f'{n}行目: 再生リストが別のチャンネルにあるので足さない')  # 年をまたいで YouTube のアカウントを替えたあと、前のライブの動画が送られた
+            playlist = info['playlist'] = site.call({'live': info['live_id'], 'playlist': new_id})['playlist']
+            created = playlist == new_id
+        for attempt in range(4):
+            try:
+                if not yt.playlistItems().list(part='id', playlistId=playlist, videoId=vid).execute()['items']:  # あれば前の回で足したところで止まった
+                    yt.playlistItems().insert(part='snippet', body={
+                        'snippet': {'playlistId': playlist, 'resourceId': {'kind': 'youtube#video', 'videoId': vid}},
+                    }).execute()
+                return
+            except HttpError as e:
+                if e.status_code not in (403, 404) or reason_of(e) in QUOTA_REASONS:
+                    raise
+                if created and e.status_code == 404 and attempt < 3:
+                    time.sleep(10)  # 作ったばかりの再生リストは、しばらく見つからないことがある
+                    continue
+                # 年をまたいで YouTube のアカウントを替えたあと、前のライブの動画が送られた
+                print(f'{n}行目: 再生リストが別のチャンネルにあるので足さない（Google {e.status_code} {reason_of(e)}）')
+                return
 
     failed = 0
     quota_out = False
