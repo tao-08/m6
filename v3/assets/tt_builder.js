@@ -791,7 +791,7 @@
     const top = el('tr', { class: 'ttb-pv__top' },
       td({ colspan: 2 }, field(day.date, (x) => commit({ op: 'date', day: d, x }), {
         // type="date" は placeholder を出せないので、空の間だけ文字の欄にして、押したら日付の欄に変える
-        type: day.date ? 'date' : 'text', placeholder: '日付を選択', 'aria-label': '開催日', disabled: !!state.live,
+        type: day.date ? 'date' : 'text', class: 'ttb-pv__in ttb-pv__date', placeholder: '日付を選択', 'aria-label': '開催日', disabled: !!state.live,
         onfocus: (e) => { if (e.target.type !== 'date') { e.target.type = 'date'; try { e.target.showPicker(); } catch (_) { /* 未対応のブラウザは欄を押せば開く */ } } },
         onblur: (e) => { if (e.target.value === '') e.target.type = 'text'; },
       })),
