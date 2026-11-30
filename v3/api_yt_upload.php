@@ -3,7 +3,7 @@
  * =====================================================================
  *  api_yt_upload.php — フォームで送られたライブ動画を YouTube に上げる処理（scripts/yt_pipeline.py）が呼ぶ API（JSON）
  * =====================================================================
- *  人が開くページではない。GitHub Actions（.github/workflows/yt_pipeline.yml）が1時間ごとに呼ぶ。
+ *  人が開くページではない。GitHub Actions（.github/workflows/yt_pipeline.yml）が15分ごとに呼ぶ。
  *  入口は backup_dump.php と同じ: POST だけ・合言葉（config.php の yt_upload.token）をヘッダー X-Upload-Token で受け取る。
  *    合言葉が無い・短い・違うときは 404。間違いが続いたら受け付けない
  *  リクエスト（POST, JSON）:

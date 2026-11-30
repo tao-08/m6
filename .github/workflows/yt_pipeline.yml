@@ -1,6 +1,6 @@
 name: YouTube upload
 
-# ライブ動画のフォームで送られた動画を YouTube に上げ、MP3 にしてサイトに紐付ける（scripts/yt_pipeline.py）。1時間ごと
+# ライブ動画のフォームで送られた動画を YouTube に上げ、MP3 にしてサイトに紐付ける（scripts/yt_pipeline.py）。15分ごと
 # 手動実行: Actionsタブ → YouTube upload → Run workflow
 #
 # ⚠ このリポジトリは公開なので、ログは誰でも読める。スクリプトは動画 ID・バンド名をログに出さない
@@ -13,7 +13,7 @@ name: YouTube upload
 #   MP3_FOLDER_ID   … MP3 を置くフォルダの ID（「リンクを知っている全員」に共有したフォルダ）
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '2,17,32,47 * * * *'
   workflow_dispatch:
 
 permissions:
