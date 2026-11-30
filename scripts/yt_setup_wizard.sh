@@ -237,12 +237,12 @@ unset GOOGLE_YT_REFRESH_TOKEN
 trigger_stages() {
 stage "GitHub のトークン"
 say "フォームから GitHub Actions を動かすためのトークンを作ります。このリポジトリの Actions しか触れないものにします。"
-open_url "https://github.com/settings/personal-access-tokens/new?name=yt-form-trigger&description=live+video+form+trigger&target_name=tao-08&expires_in=365&actions=write"
-step "Token name: yt-form-trigger / Expiration: 1年（最大）"
+open_url "https://github.com/settings/personal-access-tokens/new?name=yt-form-trigger&description=live+video+form+trigger&target_name=tao-08&actions=write"
+step "Token name: yt-form-trigger / Expiration: No expiration"
 step "Repository access:「Only select repositories」→ tao-08/m6"
 step "Permissions → Repositories →「Actions」を「Read and write」（ほかは触らない）"
+warn "期限なしにするので、Actions 以外の権限は付けない。漏れたら GitHub でトークンを消し、この --trigger をやり直す"
 step "「Generate token」→ 出たトークン（github_pat_…）をコピーする。この画面を閉じると二度と見られない"
-warn "期限が来ると止まる（Apps Script からメールが届く）。そのときはこの --trigger をやり直す"
 pause "コピーしたら Enter"
 
 stage "フォームに Apps Script を付ける"
