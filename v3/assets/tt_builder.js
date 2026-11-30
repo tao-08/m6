@@ -864,7 +864,7 @@
     const HEAD_H = 28;                     // 見出し行の高さ
     const ROW_H = 29;                      // 1行の高さ
     const SIZE = 21;                       // 文字の大きさ（見出し・本文共通。タイトルだけ下で +2）
-    const HEAD_BG = '#808080';             // 見出し行の灰色
+    const HEAD_BG = '#999999';             // 見出し行の灰色
     const LINE = '#4d4d4d';                // 罫線の色
     // フォントの優先順: ① サイトが読み込んでいる Noto Sans JP（太字もある）→ ② assets/fonts の同じフォント（下で登録）→ ③ 端末のフォント
     // 先に書いたものが使われ、その中に無い文字だけ次のフォントで描かれる（CSS の font-family と同じ考え方）
@@ -965,14 +965,15 @@
       text(HEADS[i], xs[a], xs[b], top + HEAD_H / 2, { bold: HEADS[i] !== 'Key' }));
 
     // 本文の行
+    const B = { bold: true }; // 時間・持ち時間・曲数・人数もバンド名と同じ太さ
     rows.forEach((r, i) => {
       const mid = top + HEAD_H + ROW_H * i + ROW_H / 2;
       // バンドの行は 開始 | 終了 に分ける。休憩などは終了があるときだけ分け、無いとき（集合・撤収）は1つのセルに結合して真ん中に出す
-      if (r.band || r.end) { text(r.start, xs[0], xs[1], mid); text(r.end, xs[1], xs[2], mid); } else { text(r.start, xs[0], xs[2], mid); }
-      text(r.min, xs[2], xs[3], mid);
+      if (r.band || r.end) { text(r.start, xs[0], xs[1], mid, B); text(r.end, xs[1], xs[2], mid, B); } else { text(r.start, xs[0], xs[2], mid, B); }
+      text(r.min, xs[2], xs[3], mid, B);
       text(r.name, xs[3], xs[4], mid, { bold: true });
-      text(r.songs, xs[4], xs[5], mid);
-      text(r.cnt, xs[5], xs[6], mid);
+      text(r.songs, xs[4], xs[5], mid, B);
+      text(r.cnt, xs[5], xs[6], mid, B);
       text(r.key, xs[6], xs[7], mid, { bold: true });
     });
 
