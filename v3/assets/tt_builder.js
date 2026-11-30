@@ -800,7 +800,7 @@
       td({ class: 'ttb-pv__b', text: '会場' }),
       td({ colspan: 2 }, venueSelect(day.venue || '', (x) => commit({ op: 'venue', day: d, x }))));
     const headCls = { 2: 'ttb-pv__c-name', 5: 'ttb-pv__c-key' }; // 列の幅を CSS で決める（バンド名・key）
-    const head = el('tr', { class: 'ttb-pv__head' }, ['時間', '持ち時間', 'バンド名', '曲数', '人数', 'key'].map((t, i) => el('th', { colspan: i === 0 ? 2 : null, class: headCls[i], text: t })));
+    const head = el('tr', { class: 'ttb-pv__head' }, ['時間', '持ち時間', 'バンド名', '曲数', '人数', 'Key'].map((t, i) => el('th', { colspan: i === 0 ? 2 : null, class: headCls[i], text: t })));
 
     // 1行目の開始 = 集合時間。ここで直せるように入力欄にする（並び順の画面の「時刻」→「集合」と同じ op）
     const startCell = (i, start, attrs) => (i === 0
@@ -835,7 +835,7 @@
         td({ class: 'ttb-pv__b ttb-pv__c-name' }, field(b.name, (x) => x !== '' && commit({ op: 'name', b: r.id, x: x.slice(0, 100) }), { class: 'ttb-pv__in ttb-pv__fit', maxlength: 100, 'aria-label': 'バンド名' })),
         td({}, countField(b.songs, (n) => commit({ op: 'songs', b: r.id, v: n }), '曲数')),
         td({}, countField(b.cnt, (n) => commit({ op: 'cnt', b: r.id, v: n }), '人数')),
-        td({ class: 'ttb-pv__c-key' }, field(b.key, (x) => commit({ op: 'key', b: r.id, x: x.slice(0, 60) }), { maxlength: 60, 'aria-label': 'key' })));
+        td({ class: 'ttb-pv__c-key' }, field(b.key, (x) => commit({ op: 'key', b: r.id, x: x.slice(0, 60) }), { maxlength: 60, 'aria-label': 'Key' })));
     });
     return el('div', { class: 'ttb-pv' }, tabs, bar,
       el('div', { class: 'ttb-pv__scroll card' }, el('table', { class: 'ttb-pv__table' }, el('tbody', {}, top, head, rows))));
@@ -898,7 +898,7 @@
     const meta = pub || { date: m ? `${m[0]}/${m[1]}/${m[2]}` : '', venue: day.venue || '' };
     const hasMeta = !!(meta.date || meta.venue);
     const title = `${state.title}${daySuffix(d)}`;
-    const HEADS = ['時間', '持ち時間', 'バンド名', '曲数', '人数', 'key'];
+    const HEADS = ['時間', '持ち時間', 'バンド名', '曲数', '人数', 'Key'];
 
     // --- 3. フォントを読み込んでから描く（読み込み前に描くと、別のフォントで描かれてしまう） ---
     // 1) assets/fonts のフォントを「ttb-noto」という名前で登録する（FontFace = JS からフォントを追加する部品）。1回だけ
@@ -962,7 +962,7 @@
     g.fillStyle = HEAD_BG;
     g.fillRect(PAD, top, TW, HEAD_H);
     [[0, 0, 2], [1, 2, 3], [2, 3, 4], [3, 4, 5], [4, 5, 6], [5, 6, 7]].forEach(([i, a, b]) =>
-      text(HEADS[i], xs[a], xs[b], top + HEAD_H / 2, { bold: HEADS[i] !== 'key' }));
+      text(HEADS[i], xs[a], xs[b], top + HEAD_H / 2, { bold: HEADS[i] !== 'Key' }));
 
     // 本文の行
     rows.forEach((r, i) => {

@@ -3365,6 +3365,11 @@ button.ttb-m { cursor: pointer; text-decoration: underline dotted; }
 .ttb-pv__num::-webkit-inner-spin-button, .ttb-pv__num::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .ttb-pv__table input[type=date] { min-width: 130px; }
 .ttb-pv__in::placeholder { font-weight: 500; }
+/* 集合時間: ほかの時刻（ただの文字）と同じ見た目で枠の中央に。タイムテーブル編集の時刻欄（.table--tt）と同じ外し方 */
+.ttb-pv__table input[type=time] { -webkit-appearance: none; appearance: none; min-width: 0; padding-inline: 2px; font-variant-numeric: tabular-nums; }
+.ttb-pv__table input[type=time]::-webkit-date-and-time-value { text-align: center; margin: 0; }
+.ttb-pv__table input[type=time]::-webkit-datetime-edit { justify-content: center; }
+.ttb-pv__table input[type=time]::-webkit-calendar-picker-indicator { display: none; }
 .ttb-hidden { padding: 8px; }
 .ttb-hidden p { margin: 0 0 4px; }
 .ttb-hidden__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0; font-size: var(--fs-md); color: var(--muted); }

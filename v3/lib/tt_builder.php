@@ -653,7 +653,7 @@ function tt_key_short(string $key): string
 }
 
 /**
- * 書き出し用の CSV（取り込みのタイムテーブルの形。見出しは取り込みが読む「時間,,持ち時間,バンド名,曲数,人数,key」）。1日分
+ * 書き出し用の CSV（取り込みのタイムテーブルの形。見出しは取り込みが読む「時間,,持ち時間,バンド名,曲数,人数,Key」）。1日分
  *   1行目: 日付（時間の上）・ライブ名+◯日目（バンド名の上）・会場（曲数の上）と会場名
  *   休憩・テキストの行は、先頭と末尾だけ開始時刻のみ（完成形の表と同じ）。途中の休憩などは終了時刻も出す
  */
@@ -663,7 +663,7 @@ function tt_csv(array $state, int $d): string
     $date = tt_valid_date((string)($day['date'] ?? '')) ? date('Y/n/d', strtotime($day['date'])) : '';
     $venue = (string)($day['venue'] ?? '');
     $lines = [[$date, '', '', $state['title'] . tt_day_suffix($state, $d), $venue !== '' ? '会場' : '', $venue, ''],
-        ['時間', '', '持ち時間', 'バンド名', '曲数', '人数', 'key']];
+        ['時間', '', '持ち時間', 'バンド名', '曲数', '人数', 'Key']];
     $all = tt_day_rows($state, $d);
     foreach ($all as $i => $x) {
         $b = $x['band'];
