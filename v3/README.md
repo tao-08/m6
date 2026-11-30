@@ -174,6 +174,7 @@ tar -xzf files.tar.gz -C v3
 6. 合言葉 … バックアップと同じやり方で乱数を作り、本番の `config.php` の `yt_upload.token` と Secrets の `YT_UPLOAD_TOKEN` に同じ値。`config.php` に `form_url`・`band_entry`・`title_entry`・`desc_entry` も入れる（`config.sample.php`）
 7. Secrets … `gh secret set` で `GOOGLE_CLIENT_ID`・`GOOGLE_CLIENT_SECRET`・`GOOGLE_REFRESH_TOKEN`・`GOOGLE_YT_REFRESH_TOKEN`・`YT_UPLOAD_TOKEN`・`SHEET_ID`・`MP3_FOLDER_ID`
 8. `migrations/162_live_yt_playlist.sql`・`migrations/164_yt_video_edit.sql` を本番 DB で流す → デプロイ → 試しに1本送って、Actions タブ → YouTube upload → Run workflow
+9. 送信ですぐ動かす … `bash scripts/yt_setup_wizard.sh --trigger`。フォームに Apps Script（`scripts/yt_form_trigger.gs`）を付け、送信されたらワークフローを起動する。トークンは GitHub の細かい権限のトークン（tao-08/m6 の Actions の読み書きだけ・期限1年）を、Apps Script のスクリプト プロパティ `GITHUB_TOKEN` に入れる。GitHub の定期実行は数十分遅れたり飛ばされたりするので、15分ごとの実行は取りこぼしの保険として残す
 
 ### 引き継ぎ（代替わり・YouTube のチャンネルを替えるとき）
 
@@ -192,6 +193,8 @@ PowerShell には `bash` が無いので、Git の bash を場所を書いて呼
 | トークンを作った人が、チャンネルのオーナー・管理者から外れる | **必要**。外す**前に**新しい代の人が実行する。外したあとは止まる |
 | 同じチャンネルのまま、管理する人を足す | 不要 |
 | サークルのアカウントのパスワードを変える | 不要 |
+| GitHub のトークンの期限が切れた（1年ごと。Apps Script からフォームの持ち主にエラーのメールが届く） | `--youtube` ではなく `--trigger` をやり直す。切れているあいだも15分ごとの実行で遅れて上がる |
+| GitHub のトークンを作った人が、リポジトリを触れなくなる | `--trigger` をやり直す（新しい代の人のトークンにする） |
 | サークルのアカウントそのものを替える | `--youtube` では済まない。フォーム・ドライブ・シートがそのアカウントのものなので、初回の設定からやり直す |
 
 - フォーム・ドライブ・シート・MP3 のフォルダは、チャンネルを替えてもそのまま使う

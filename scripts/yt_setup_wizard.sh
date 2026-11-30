@@ -233,7 +233,48 @@ set_secret GOOGLE_YT_REFRESH_TOKEN "$GOOGLE_YT_REFRESH_TOKEN"
 unset GOOGLE_YT_REFRESH_TOKEN
 }
 
+# フォームが送られたらすぐ動かすとき（GitHub のトークンが切れたときも）:  bash scripts/yt_setup_wizard.sh --trigger
+trigger_stages() {
+stage "GitHub のトークン"
+say "フォームから GitHub Actions を動かすためのトークンを作ります。このリポジトリの Actions しか触れないものにします。"
+open_url "https://github.com/settings/personal-access-tokens/new?name=yt-form-trigger&description=live+video+form+trigger&target_name=tao-08&expires_in=365&actions=write"
+step "Token name: yt-form-trigger / Expiration: 1年（最大）"
+step "Repository access:「Only select repositories」→ tao-08/m6"
+step "Permissions → Repositories →「Actions」を「Read and write」（ほかは触らない）"
+step "「Generate token」→ 出たトークン（github_pat_…）をコピーする。この画面を閉じると二度と見られない"
+warn "期限が来ると止まる（Apps Script からメールが届く）。そのときはこの --trigger をやり直す"
+pause "コピーしたら Enter"
+
+stage "フォームに Apps Script を付ける"
+say "ここからはサークルのアカウント（フォームの持ち主）で操作します。"
+gs=$(cygpath -w "$(dirname "$0")/yt_form_trigger.gs" 2>/dev/null || true)
+if [[ -n "$gs" ]] && powershell.exe -NoProfile -Command "Get-Content -Raw -Encoding UTF8 '$gs' | Set-Clipboard" 2>/dev/null; then
+  note "   scripts/yt_form_trigger.gs の中身をクリップボードに入れました"
+else
+  note "   scripts/yt_form_trigger.gs を開いて、中身をすべてコピーしておく"
+fi
+open_url "https://docs.google.com/forms"
+step "ライブ動画のフォームを開く → 右上の ⋮ →「スクリプト エディタ」"
+step "コード.gs の中身をすべて消して貼り付け →「保存」（💾）"
+step "左の ⚙「プロジェクトの設定」→ 一番下の「スクリプト プロパティを追加」"
+note "   プロパティ: GITHUB_TOKEN / 値: さっきのトークン →「スクリプト プロパティを保存」"
+step "左の「<>」エディタに戻る → 上の関数の選択を「setup」→「実行」"
+note "   「承認が必要です」→ サークルのアカウント →「詳細」→「（安全ではないページ）に移動」→「許可」"
+step "実行ログに「設定できました」と出ればよい。GitHub の Actions タブで YouTube upload が動いているか確かめる"
+note "   2回目からはトリガーを付け直すだけなので、何回 setup を実行してもよい"
+pause "済んだら Enter"
+}
+
 run_wizard() {
+
+if [[ "${1:-}" == --trigger ]]; then
+  TOTAL_STAGES=2
+  banner "ライブ動画の自動アップロード 送信ですぐ動かす"
+  trigger_stages
+  finish
+  say "次からはフォームが送られると数分で YouTube に上がります。"
+  return
+fi
 
 if [[ "${1:-}" == --youtube ]]; then
   TOTAL_STAGES=2
@@ -244,7 +285,7 @@ if [[ "${1:-}" == --youtube ]]; then
   return
 fi
 
-TOTAL_STAGES=10
+TOTAL_STAGES=12
 
 banner "ライブ動画の自動アップロード 初回設定"
 
@@ -358,6 +399,7 @@ pause "両方済んだら Enter（画面が消えます）"
 unset YT_UPLOAD_TOKEN
 
 youtube_stages
+trigger_stages
 
 finish
 say "最後に Claude に「設定できた」と伝えてください。push・デプロイ・試しの実行を進めます。"
