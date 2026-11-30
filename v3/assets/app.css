@@ -3333,13 +3333,17 @@ button.ttb-m { cursor: pointer; text-decoration: underline dotted; }
 .ttb.is-enter .ttb-list > .ttb-row:nth-child(7) { animation-delay: .18s; }
 .ttb.is-enter .ttb-list > .ttb-row:nth-child(8) { animation-delay: .21s; }
 .ttb.is-enter .ttb-list > .ttb-row:nth-child(n+9) { animation-delay: .24s; }
+/* タブの切り替え: タブより下の中身だけを、選んだタブの方向（--ttb-dir: 右 1 / 左 -1）からスライドさせる */
+@keyframes ttb-slide { from { opacity: 0; transform: translateX(calc(var(--ttb-dir, 0) * 32px)); } to { opacity: 1; transform: none; } }
+.ttb[data-slide] > :last-child > :not(.ttb-tabs, .ttb-float) { animation: ttb-slide var(--t-base) ease-out backwards; }
+.ttb[data-slide="day"] > :last-child > .ttb-bar:not(.ttb-timebar) { animation: none; }
 .ttb-pop { animation: ttb-pop-in var(--t-fast) ease-out; transform-origin: top left; }
 .ttb-row, .ttb-tab, .ttb-day, .ttb-m, .ttb-score { transition: background-color var(--t-fast) ease, border-color var(--t-fast) ease, color var(--t-fast) ease, opacity var(--t-fast) ease; }
 .ttb-list > .ttb-row:not(.is-dragging) { transition: transform var(--t-fast) ease, background-color var(--t-base) ease, border-color var(--t-base) ease, box-shadow var(--t-base) ease; }
 .ttb-tab:active, .ttb-day:active, .ttb-float .btn:active { transform: scale(.96); }
 .ttb-float .btn { transition: transform var(--t-fast) ease, opacity var(--t-base) ease; }
 @media (prefers-reduced-motion: reduce) {
-  .ttb.is-enter .ttb-avail__title, .ttb.is-enter .ttb-list > .ttb-row, .ttb-pop { animation: none; }
+  .ttb.is-enter .ttb-avail__title, .ttb.is-enter .ttb-list > .ttb-row, .ttb-pop, .ttb[data-slide] > :last-child > * { animation: none; }
   .ttb-row, .ttb-tab, .ttb-day, .ttb-m, .ttb-score, .ttb-float .btn { transition: none; }
 }
 .ttb-row.is-dragging { transform-origin: center; transition: box-shadow var(--t-fast) ease, opacity var(--t-fast) ease; }

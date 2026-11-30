@@ -47,7 +47,8 @@
   let needRender = false;
   let view = location.hash === '#days' ? 'days' : location.hash === '#preview' ? 'preview' : 'order';
   let curDay = 1;
-  let enter = true; // 画面・日の切り替え直後だけ登場アニメーション（編集のたびの再描画では動かさない）
+  let enter = true; // 開いた直後だけ登場アニメーション（編集のたびの再描画では動かさない）
+  let slide = ''; // タブを切り替えた直後だけ、中身を選んだ方向からスライド（'view' / 'day'）
   let timeMode = false;
   const HISTORY_OPS = ['move', 'arrange', 'add', 'del', 'text', 'min', 'call', 'restore'];
   let undoStack = [];            // 元に戻す用: 操作の直前の「全日程の集合時間 + 行」
@@ -474,6 +475,11 @@
     const dc = state.dayCount;
     const score = {};
     Object.keys(state.bands).forEach((id) => { score[id] = scoreOf(state.bands[id]).total; });
+    // 複数バンドに出る人。その人の最後の出番を、なるべく最終日の後半に集める
+    const bandCount = new Map();
+    Object.entries(state.bands).forEach(([id, b]) => { if (!b.off) keysOf(id).forEach((k) => bandCount.set(k, (bandCount.get(k) || 0) + 1)); });
+    const multi = new Set([...bandCount].filter(([, n]) => n >= 2).map(([k]) => k));
+    const lastW = (k) => (gradeOf(k) >= 3 ? 4 : 1); // 3・4年・OB を強く寄せる（学年不明は 1年扱い）
 
     // ---- 1. 日程の割り当て（ピン留めは今の日のまま。出られる日が1つならその日） ----
     const dayOfBand = {};
@@ -501,7 +507,10 @@
         const d = day - 1;
         let shared = 0;
         keysOf(id).forEach((k) => { shared += onDay[d].get(k) || 0; });
-        const cost = load[d] + shared * 1.5 - (current[id] === d ? 0.3 : 0);
+        // 最終日にまだ出番が無い、複数バンドに出る人がいれば最終日に寄せる（人数に関係なく、いちばん上の学年で）
+        let toLast = 0;
+        if (dc > 1 && d === dc - 1) keysOf(id).forEach((k) => { if (multi.has(k) && !onDay[d].get(k)) toLast = Math.max(toLast, lastW(k) / 4); });
+        const cost = load[d] + shared * 1.5 - toLast - (current[id] === d ? 0.3 : 0);
         if (cost < bestCost) { bestCost = cost; best = d; }
       });
       addTo(id, best);
@@ -546,7 +555,19 @@
       // 入れ替えで仕上げ（連続の数 + おすすめ度の順からのずれ を小さく）
       const movable = slots.map((id, i) => (state.bands[id].pin ? -1 : i)).filter((i) => i >= 0);
       const ideal = [...slots].sort((a, c) => score[a] - score[c]);
-      const cost = (seq) => pairCost(seq.map(keysOf)) + seq.reduce((sum, id, i) => sum + Math.abs(i - ideal.indexOf(id)) * 0.6, 0);
+      // 最後の出番が前半なら減点（隣の連続 100・1つ挟み 10 より下）
+      //   複数バンドに出る人: 最終日だけ lastW（1 / 4）/ 1バンドだけの人: どの日も lastW の半分
+      //   人数に関係なく、バンドごとに最後の出番の人のいちばん大きい値だけ数える
+      const lastCost = (seq) => {
+        const lastAt = new Map(); // 人 => 最後の出番の位置
+        seq.forEach((id, i) => keysOf(id).forEach((k) => { if (multi.has(k) ? d === dc - 1 : bandCount.has(k)) lastAt.set(k, i); }));
+        const worst = new Map(); // 位置 => そこが最後の出番の人の最大の重み
+        lastAt.forEach((i, k) => worst.set(i, Math.max(worst.get(i) || 0, multi.has(k) ? lastW(k) : lastW(k) / 2)));
+        let c = 0;
+        worst.forEach((w, i) => { if (i < (seq.length - 1) / 2) c += w; });
+        return c;
+      };
+      const cost = (seq) => pairCost(seq.map(keysOf)) + lastCost(seq) + seq.reduce((sum, id, i) => sum + Math.abs(i - ideal.indexOf(id)) * 0.6, 0);
       let cur = cost(slots);
       for (let pass = 0; pass < 30; pass++) {
         let improved = false;
@@ -651,7 +672,9 @@
     gradeColor = gradeColorMap();
     document.title = `${state.title} — タイムテーブル作成`;
     root.classList.toggle('is-enter', enter);
+    if (slide) root.dataset.slide = slide; else delete root.dataset.slide;
     enter = false;
+    slide = '';
     root.replaceChildren(renderHead(), viewSwitch(), view === 'days' ? renderDays() : view === 'preview' ? renderPreview() : renderOrder());
     if (view === 'preview') fitPreview();
   }
@@ -722,8 +745,9 @@
   }
 
   function goView(v) {
-    enter = true;
-    root.style.setProperty('--ttb-dir', 0);
+    const order = ['days', 'order', 'preview'];
+    root.style.setProperty('--ttb-dir', order.indexOf(v) > order.indexOf(view) ? 1 : -1);
+    slide = 'view';
     view = v;
     history.replaceState(null, '', v === 'order' ? location.pathname + location.search : `#${v}`);
     render();
@@ -737,7 +761,7 @@
     const day = state.days[d - 1];
     const tabs = dc > 1 ? el('div', { class: 'ttb-tabs', role: 'tablist' }, range(dc).map((x) => el('button', {
       type: 'button', role: 'tab', class: 'ttb-tab' + (x === d ? ' is-on' : ''), 'aria-selected': String(x === d),
-      onclick: () => { if (x === d) return; root.style.setProperty('--ttb-dir', x > d ? 1 : -1); curDay = x; enter = true; render(); },
+      onclick: () => { if (x === d) return; root.style.setProperty('--ttb-dir', x > d ? 1 : -1); curDay = x; slide = 'day'; render(); },
     }, LABELS[x - 1]))) : null;
 
     // 持ち時間の出し方: 1枠の時間そのまま / バンドだけ表記上の値を一括（休憩・テキストは1枠の時間のまま）
@@ -1106,7 +1130,7 @@
       const n = state.days[d - 1].rows.filter((r) => state.bands[r.id]).length;
       return el('button', {
         type: 'button', role: 'tab', class: 'ttb-tab' + (d === curDay ? ' is-on' : ''), 'aria-selected': String(d === curDay), 'data-day-tab': d,
-        onclick: () => { if (d === curDay) return; root.style.setProperty('--ttb-dir', d > curDay ? 1 : -1); curDay = d; enter = true; render(); },
+        onclick: () => { if (d === curDay) return; root.style.setProperty('--ttb-dir', d > curDay ? 1 : -1); curDay = d; slide = 'day'; render(); },
       }, LABELS[d - 1], el('span', { class: 'ttb-tab__n', text: n }),
       w.red ? el('span', { class: 'ttb-dot is-red', title: `隣で連続 ${w.red}` }) : null,
       !w.red && w.yellow ? el('span', { class: 'ttb-dot is-yellow', title: `1つ挟み ${w.yellow}` }) : null);
