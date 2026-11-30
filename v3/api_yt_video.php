@@ -25,7 +25,7 @@ $user = api_user();
 $pdo = db();
 $videoId = (string)($_POST['video_id'] ?? '');
 youtube_video_id_valid($videoId) || fail(400, '動画が正しくありません');
-$st = $pdo->prepare('SELECT band_id, thumb_file FROM yt_upload_video WHERE video_id = ?');
+$st = $pdo->prepare('SELECT band_id, title, thumb_file FROM yt_upload_video WHERE video_id = ?');
 $st->execute([$videoId]);
 $row = $st->fetch() ?: fail(404, '動画がありません');
 yt_video_can_edit($pdo, $user, (int)$row['band_id']) || fail(403, 'このバンドのメンバーと幹部だけが編集できます');
@@ -49,6 +49,8 @@ if (($_FILES['thumb']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
 $pdo->beginTransaction();
 $pdo->prepare('UPDATE yt_upload_video SET title = ?, description = ?, thumb_file = COALESCE(?, thumb_file), pending = 1, edited_at = NOW() WHERE video_id = ?')
     ->execute([$title, $desc, $thumb, $videoId]);
+$pdo->prepare('UPDATE band_drive_file SET title = ? WHERE video_id = ? AND (title IS NULL OR title = ?)') // 音源の名前も（バンド編集で別の名前にしていなければ）
+    ->execute([$title, $videoId, $row['title']]);
 $pdo->prepare('INSERT INTO youtube_title (video_id, title) VALUES (?, ?) ON DUPLICATE KEY UPDATE title = VALUES(title)')->execute([$videoId, $title]);
 $pdo->commit();
 if ($thumb !== null && $row['thumb_file'] !== null) { // まだ反映していない前のサムネイルは要らない

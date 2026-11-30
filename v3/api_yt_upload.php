@@ -124,5 +124,9 @@ drive_add_yt($pdo, $bandId, [[
     'file_id' => (string)$mp3['file_id'], 'name' => $videoId . '.mp3', 'mime_type' => 'audio/mpeg',
     'size' => isset($mp3['size']) ? (int)$mp3['size'] : null, 'video_id' => $videoId,
 ]], $folder);
+if ($title !== '') { // 音源の名前も動画のタイトルにする（ファイル名は「動画ID.mp3」）。バンド編集で付けた名前は変えない
+    $pdo->prepare('UPDATE band_drive_file SET title = ? WHERE band_id = ? AND file_id = ? AND title IS NULL')
+        ->execute([mb_substr($title, 0, 100), $bandId, (string)$mp3['file_id']]);
+}
 $pdo->commit();
 api_ok(['ok' => true]);
