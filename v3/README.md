@@ -175,4 +175,27 @@ tar -xzf files.tar.gz -C v3
 7. Secrets … `gh secret set` で `GOOGLE_CLIENT_ID`・`GOOGLE_CLIENT_SECRET`・`GOOGLE_REFRESH_TOKEN`・`GOOGLE_YT_REFRESH_TOKEN`・`YT_UPLOAD_TOKEN`・`SHEET_ID`・`MP3_FOLDER_ID`
 8. `migrations/162_live_yt_playlist.sql`・`migrations/164_yt_video_edit.sql` を本番 DB で流す → デプロイ → 試しに1本送って、Actions タブ → YouTube upload → Run workflow
 
+### 引き継ぎ（代替わり・YouTube のチャンネルを替えるとき）
+
+YouTube のトークンは、作るときに選んだ**チャンネル**と**作った人**に結び付いている。次のときは、新しい代の人が `--youtube` を実行してトークンを作り直す（2ステップ・5分ほど）。
+
+```powershell
+cd abbey.online
+& "C:\Program Files\Git\bin\bash.exe" scripts/yt_setup_wizard.sh --youtube
+```
+
+PowerShell には `bash` が無いので、Git の bash を場所を書いて呼ぶ（Git の入れ場所に合わせる）。`v3` の中で実行するときは `../scripts/yt_setup_wizard.sh`。
+
+| 変わること | `--youtube` |
+|---|---|
+| 別のチャンネルに替える（同じ Google アカウントの別のブランドチャンネルも） | **必要**。新しいチャンネルを選ぶ。しないと古いチャンネルに上がり続ける |
+| トークンを作った人が、チャンネルのオーナー・管理者から外れる | **必要**。外す**前に**新しい代の人が実行する。外したあとは止まる |
+| 同じチャンネルのまま、管理する人を足す | 不要 |
+| サークルのアカウントのパスワードを変える | 不要 |
+| サークルのアカウントそのものを替える | `--youtube` では済まない。フォーム・ドライブ・シートがそのアカウントのものなので、初回の設定からやり直す |
+
+- フォーム・ドライブ・シート・MP3 のフォルダは、チャンネルを替えてもそのまま使う
+- 再生リストは、新しいライブから新しいチャンネルに自動で作られる。チャンネルを替えたあとに前のライブの動画が送られたら、再生リストには足さずに進む
+- 止まったかどうかは、Actions タブ → YouTube upload が赤くなっているかで見る。替えたあとは試しに1本送って確かめる
+
 機能の一覧・PDF 対応・コードを読む順番は v2 の README と同じ。v3 だけの追加は `artist.php`（アーティスト別の歴代コピー一覧・表記ゆれの統合）。
