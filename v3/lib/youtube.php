@@ -399,3 +399,30 @@ function band_youtube_html(array $urls, array $titles, string $key, string $clas
     return '<button type="button" class="' . h($class) . '" data-tip data-tip-from="#' . h($id) . '" aria-label="' . h($label) . '">' . youtube_icon() . '</button>'
         . '<span id="' . h($id) . '" class="special-list" hidden>' . $links . '</span>';
 }
+
+/**
+ * フォームで送られた動画のタイトルの先頭（「9月」→「9月 バンド名」。scripts/yt_pipeline.py・バンドページの「動画を送る」）
+ *   live.yt_title があればそれ。無ければライブ名から「ライブ」を除いたもの（「9月ライブ」→「9月」）。除いて空ならライブ名
+ */
+function live_yt_title(?string $ytTitle, string $liveName): string
+{
+    if ($ytTitle !== null && trim($ytTitle) !== '') {
+        return trim($ytTitle);
+    }
+    $s = trim(str_replace(['卒業ライブ', 'ライブ'], ['卒ラ', ''], $liveName));
+    return $s !== '' ? $s : $liveName;
+}
+
+/** フォームから上げた動画（yt_upload_video）のタイトル・概要欄・サムネイルを直せるか: そのバンドのメンバーか幹部 */
+function yt_video_can_edit(PDO $pdo, array $user, int $bandId): bool
+{
+    if (is_executive()) {
+        return true;
+    }
+    if (($user['member_id'] ?? null) === null) {
+        return false;
+    }
+    $st = $pdo->prepare('SELECT 1 FROM band_member WHERE band_id = ? AND member_id = ? LIMIT 1');
+    $st->execute([$bandId, (int)$user['member_id']]);
+    return (bool)$st->fetchColumn();
+}

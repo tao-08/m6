@@ -7,11 +7,17 @@
  *  入口は backup_dump.php と同じ: POST だけ・合言葉（config.php の yt_upload.token）をヘッダー X-Upload-Token で受け取る。
  *    合言葉が無い・短い・違うときは 404。間違いが続いたら受け付けない
  *  リクエスト（POST, JSON）:
- *    {"band": id}                                     → {"band_name", "live_id", "live_name", "playlist": 再生リスト ID か null}
+ *    {"band": id}                                     → {"band_name", "live_id", "live_name", "title": 動画タイトルの初期値（「9月 バンド名」）,
+ *                                                       "playlist": 再生リスト ID か null, "setlist": [曲名…]（SE は除く）,
+ *                                                       "edited": [サイトで直した動画 ID…]（セトリで概要欄を上書きしない）}
  *    {"live": id, "playlist": "再生リスト ID"}          → live.yt_playlist_id に入れる（もう入っていれば変えない）→ {"playlist": 入っている ID}
- *    {"band": id, "video_id": "動画 ID", "title": "動画のタイトル",
+ *    {"band": id, "video_id": "動画 ID", "title": "動画のタイトル", "description": "概要欄",
  *     "mp3": {"file_id", "name", "size"}, "folder": "MP3 を置いたフォルダ ID"}
  *      → 動画をバンドの YouTube の後ろに足し（同じ動画が貼ってあれば足さない）、MP3 を YouTube の区分で紐付ける（api_yt_drive.php と同じ）→ {"ok": true}
+ *      yt_upload_video にも入れる（バンド編集のモーダルで直せるようになる）
+ *    {"edits": true}                                 → サイトで直して YouTube に反映待ちの動画 {"edits": [{"video_id", "title", "description", "thumb": bool, "edited_at"}…]}
+ *    {"thumb": "動画 ID"}                             → 反映待ちのサムネイル {"jpeg": base64}
+ *    {"applied": "動画 ID", "edited_at": "…"}          → 反映した。その後にまた直されていなければ反映待ちを外し、サムネイルのファイルを消す → {"ok": true}
  *  エラー: {"error": "..."}（400）
  * =====================================================================
  */
@@ -20,6 +26,7 @@ require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/api.php';
 require_once __DIR__ . '/lib/drive.php';
 require_once __DIR__ . '/lib/youtube.php';
+require_once __DIR__ . '/lib/live_image.php'; // サイトで直したサムネイルの置き場所
 
 const YT_UPLOAD_MAX_FAILURES = 10;
 const YT_UPLOAD_TOKEN_MIN = 32;
@@ -39,6 +46,29 @@ $body = api_body();
 $body = is_array($body) ? $body : [];
 $pdo = db();
 
+if (isset($body['edits'])) {
+    $rows = $pdo->query('SELECT video_id, title, description, thumb_file IS NOT NULL AS thumb, edited_at FROM yt_upload_video WHERE pending = 1 ORDER BY edited_at')->fetchAll();
+    api_ok(['edits' => array_map(static fn($r) => ['thumb' => (bool)$r['thumb']] + $r, $rows)]);
+}
+if (isset($body['thumb']) || isset($body['applied'])) {
+    $vid = (string)($body['thumb'] ?? $body['applied']);
+    youtube_video_id_valid($vid) || fail(400, '動画が正しくありません');
+    $st = $pdo->prepare('SELECT thumb_file, edited_at FROM yt_upload_video WHERE video_id = ?');
+    $st->execute([$vid]);
+    $row = $st->fetch() ?: fail(400, '動画がありません');
+    if (isset($body['thumb'])) {
+        $path = LIVE_IMAGE_DIR . '/' . $row['thumb_file'];
+        ($row['thumb_file'] !== null && is_file($path)) || fail(400, 'サムネイルがありません');
+        api_ok(['jpeg' => base64_encode((string)file_get_contents($path))]);
+    }
+    $st = $pdo->prepare('UPDATE yt_upload_video SET pending = 0, thumb_file = NULL WHERE video_id = ? AND edited_at = ?');
+    $st->execute([$vid, (string)($body['edited_at'] ?? '')]);
+    if ($st->rowCount() > 0 && $row['thumb_file'] !== null) { // 反映のあいだに直されたときは、新しいほうを次の回に反映する
+        live_image_unlink($row['thumb_file']);
+    }
+    api_ok(['ok' => true]);
+}
+
 if (isset($body['live'])) {
     $pid = (string)($body['playlist'] ?? '');
     preg_match('/^[A-Za-z0-9_-]{10,64}$/', $pid) || fail(400, '再生リストが正しくありません');
@@ -48,14 +78,21 @@ if (isset($body['live'])) {
     api_ok(['playlist' => $st->fetchColumn() ?: fail(400, 'ライブがありません')]);
 }
 
-$st = $pdo->prepare('SELECT b.band_id, b.name, b.youtube_url, l.live_id, l.name AS live_name, l.yt_playlist_id
+$st = $pdo->prepare('SELECT b.band_id, b.name, b.youtube_url, l.live_id, l.name AS live_name, l.yt_playlist_id, l.yt_title
     FROM band b JOIN live_day d ON d.live_day_id = b.live_day_id JOIN live l ON l.live_id = d.live_id WHERE b.band_id = ?');
 $st->execute([(int)($body['band'] ?? 0)]);
 $band = $st->fetch() ?: fail(400, 'バンドがありません');
 $bandId = (int)$band['band_id'];
 
 if (!isset($body['video_id'])) {
-    api_ok(['band_name' => $band['name'], 'live_id' => (int)$band['live_id'], 'live_name' => $band['live_name'], 'playlist' => $band['yt_playlist_id']]);
+    $st = $pdo->prepare('SELECT title FROM song WHERE band_id = ? AND is_se = 0 ORDER BY track_no');
+    $st->execute([$bandId]);
+    $setlist = $st->fetchAll(PDO::FETCH_COLUMN);
+    $st = $pdo->prepare('SELECT video_id FROM yt_upload_video WHERE band_id = ? AND edited_at IS NOT NULL');
+    $st->execute([$bandId]);
+    api_ok(['band_name' => $band['name'], 'live_id' => (int)$band['live_id'], 'live_name' => $band['live_name'],
+        'title' => live_yt_title($band['yt_title'], $band['live_name']) . ' ' . $band['name'], 'playlist' => $band['yt_playlist_id'],
+        'setlist' => $setlist, 'edited' => $st->fetchAll(PDO::FETCH_COLUMN)]);
 }
 
 $videoId = (string)$body['video_id'];
@@ -80,6 +117,8 @@ $title = trim((string)($body['title'] ?? ''));
 if ($title !== '') {
     $pdo->prepare('INSERT IGNORE INTO youtube_title (video_id, title) VALUES (?, ?)')->execute([$videoId, mb_substr($title, 0, 200)]);
 }
+$pdo->prepare('INSERT IGNORE INTO yt_upload_video (video_id, band_id, title, description) VALUES (?, ?, ?, ?)')
+    ->execute([$videoId, $bandId, mb_substr($title, 0, 100), (string)($body['description'] ?? '')]);
 $pdo->prepare('INSERT IGNORE INTO yt_drive_folder (folder_id) VALUES (?)')->execute([$folder]); // 名前は解析の状況を開いたときに入る（migrations/161）
 drive_add_yt($pdo, $bandId, [[
     'file_id' => (string)$mp3['file_id'], 'name' => $videoId . '.mp3', 'mime_type' => 'audio/mpeg',

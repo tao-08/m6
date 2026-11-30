@@ -56,6 +56,13 @@ $liveUrl = 'live?id=' . (int)$band['live_id'] . '#day-' . $dayId;
 $backUrl = $isNew ? $liveUrl : 'band?id=' . $bandId;
 // 紐付け済みのドライブのファイル（新規バンドは無し）
 $driveFiles = $isNew ? [] : (drive_load_files($pdo, [$bandId])[$bandId] ?? []);
+// フォームから YouTube に上げた動画（scripts/yt_pipeline.py）。そのバンドのメンバーと幹部だけ、モーダルでタイトル・概要欄・サムネイルを直せる（api_yt_video.php）
+$ytUploads = [];
+if (!$isNew && yt_video_can_edit($pdo, current_user(), $bandId)) {
+    $st = $pdo->prepare('SELECT video_id, title, description, pending FROM yt_upload_video WHERE band_id = ? ORDER BY title');
+    $st->execute([$bandId]);
+    $ytUploads = $st->fetchAll();
+}
 // 2本目以降の YouTube（band_video。1本目は band.youtube_url）
 $st = $pdo->prepare('SELECT url FROM band_video WHERE band_id = ? ORDER BY sort_order');
 $st->execute([$bandId]);
@@ -516,6 +523,19 @@ render_header($isNew ? 'バンドを追加' : 'バンドを編集', 'lives');
                 <?php foreach ($ytExtras as $u): ?><input autocomplete="off" type="url" name="youtube_extra[]" value="<?= h($u) ?>" maxlength="500" inputmode="url" aria-label="YouTube のリンク"><?php endforeach; ?>
             </div>
         </div>
+        <?php if ($ytUploads): ?>
+            <div class="field field--wide"><span>フォームから送った動画</span>
+                <ul class="yt-uploads">
+                    <?php foreach ($ytUploads as $v): ?>
+                        <li data-yt-upload="<?= h($v['video_id']) ?>">
+                            <span class="yt-uploads__title" data-yt-upload-title><?= h($v['title']) ?></span>
+                            <span class="tag" data-yt-upload-pending<?= $v['pending'] ? '' : ' hidden' ?>>反映待ち</span>
+                            <button type="button" class="btn btn--ghost btn--sm" data-yt-edit="<?= h($v['video_id']) ?>" data-title="<?= h($v['title']) ?>" data-desc="<?= h($v['description']) ?>" aria-label="動画を編集" title="動画を編集"><?= icon('edit') ?></button>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+        <?php endif; ?>
         <?php if ($ytVideos): ?>
             <!-- name を付けない（送信しない）。選ぶと JS が上の URL 欄の同じ順番の欄に入れる。＋ で選択欄を下に足す（app_ui.js の data-yt-pick-add） -->
             <div class="field field--wide"><span>ライブのプレイリストから選択</span>
@@ -629,6 +649,59 @@ render_header($isNew ? 'バンドを追加' : 'バンドを編集', 'lives');
         <input type="hidden" name="action" value="delete">
         <button class="btn btn--ghost btn--danger btn--sm" type="submit">このバンドを削除</button>
     </form>
+<?php endif; ?>
+<?php if ($ytUploads): ?>
+<!-- 動画のタイトル・概要欄・サムネイル。バンドの保存とは別に、ここだけで保存する（api_yt_video.php）。YouTube には1時間以内に反映 -->
+<dialog class="modal" data-yt-edit-dialog aria-labelledby="yt-edit-title">
+    <form class="modal__body" data-yt-edit-form>
+        <h3 id="yt-edit-title" class="modal__title">動画を編集</h3>
+        <input type="hidden" name="video_id">
+        <label class="field"><span>タイトル</span><input name="title" maxlength="100" required autocomplete="off"></label>
+        <label class="field"><span>概要欄</span><textarea name="description" rows="6"></textarea></label>
+        <label class="field"><span>サムネイル（任意）</span><input type="file" name="thumb" accept="image/*"></label>
+        <div class="flash flash--error" data-yt-edit-error hidden></div>
+        <div class="form-actions">
+            <button type="button" class="btn btn--ghost" data-yt-edit-cancel>キャンセル</button>
+            <button type="submit" class="btn btn--primary">保存する</button>
+        </div>
+    </form>
+</dialog>
+<script>
+(() => {
+  const dialog = document.querySelector('[data-yt-edit-dialog]');
+  const form = dialog.querySelector('form');
+  const error = dialog.querySelector('[data-yt-edit-error]');
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-yt-edit]');
+    if (!btn) return;
+    form.reset();
+    form.elements.video_id.value = btn.dataset.ytEdit;
+    form.elements.title.value = btn.dataset.title;
+    form.elements.description.value = btn.dataset.desc;
+    error.hidden = true;
+    dialog.showModal();
+  });
+  dialog.querySelector('[data-yt-edit-cancel]').addEventListener('click', () => dialog.close());
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const submit = form.querySelector('[type="submit"]');
+    submit.disabled = true;
+    const res = await fetch('api_yt_video', { method: 'POST', headers: { 'X-CSRF-Token': csrfToken() }, body: new FormData(form) }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+    submit.disabled = false;
+    if (!res?.ok || !data?.ok) {
+      error.textContent = data?.error || '保存できませんでした';
+      error.hidden = false;
+      return;
+    }
+    const row = document.querySelector(`[data-yt-upload="${form.elements.video_id.value}"]`);
+    row.querySelector('[data-yt-upload-title]').textContent = data.title;
+    row.querySelector('[data-yt-upload-pending]').hidden = false;
+    Object.assign(row.querySelector('[data-yt-edit]').dataset, { title: data.title, desc: form.elements.description.value });
+    dialog.close();
+  });
+})();
+</script>
 <?php endif; ?>
 <!-- 未保存の変更があるままページを移動しようとしたときの確認（JS の setupLeaveCheck が開く） -->
 <dialog class="modal" data-leave-dialog aria-labelledby="leave-title">

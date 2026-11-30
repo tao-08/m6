@@ -31,7 +31,7 @@ $bandId = (int)($_GET['id'] ?? 0);
 $pdo = db();
 
 // ---- 1. バンド本体 ----
-$st = $pdo->prepare('SELECT b.*, a.name AS artist_name, d.live_id, d.label, d.held_on, d.total_bands, d.order_unset, l.name AS live_name, l.fiscal_year,
+$st = $pdo->prepare('SELECT b.*, a.name AS artist_name, d.live_id, d.label, d.held_on, d.total_bands, d.order_unset, l.name AS live_name, l.fiscal_year, l.yt_title,
         v.name AS venue_name, d.venue_id
     FROM band b
     JOIN live_day d ON d.live_day_id = b.live_day_id
@@ -335,10 +335,19 @@ render_header($band['name'], 'lives');
         <?php
         // ライブ動画のフォーム（Google フォーム）をバンド ID 入りで開く。送った動画は scripts/yt_pipeline.py が YouTube に上げてここに貼る
         //   値は「ID バンド名」（名前は送る人の確認用。読むのは先頭の数字だけ）。出すのは本番の日から
+        //   title_entry・desc_entry があれば、動画タイトルに「9月 バンド名」、概要欄にセトリ（「1. 曲名」。SE は除く）を入れておく（送る人が直せる）
         $ytForm = config('yt_upload') ?? [];
+        $ytPrefill = ['usp' => 'pp_url', ($ytForm['band_entry'] ?? '') => $bandId . ' ' . $band['name']];
+        if (($ytForm['title_entry'] ?? '') !== '') {
+            $ytPrefill[$ytForm['title_entry']] = live_yt_title($band['yt_title'], $band['live_name']) . ' ' . $band['name'];
+        }
+        $ytSetlist = array_column(array_filter($songs, static fn($s) => !$s['is_se']), 'title');
+        if (($ytForm['desc_entry'] ?? '') !== '' && $ytSetlist) {
+            $ytPrefill[$ytForm['desc_entry']] = implode("\n", array_map(static fn($i, $t) => ($i + 1) . '. ' . $t, array_keys($ytSetlist), $ytSetlist));
+        }
         ?>
         <?php if (($ytForm['form_url'] ?? '') !== '' && ($ytForm['band_entry'] ?? '') !== '' && ($band['held_on'] === null || $band['held_on'] <= date('Y-m-d'))): ?>
-            <a class="btn btn--sm" href="<?= h($ytForm['form_url'] . '?' . http_build_query(['usp' => 'pp_url', $ytForm['band_entry'] => $bandId . ' ' . $band['name']])) ?>" target="_blank" rel="noopener"><?= icon('upload') ?> 動画を送る</a>
+            <a class="btn btn--sm" href="<?= h($ytForm['form_url'] . '?' . http_build_query($ytPrefill)) ?>" target="_blank" rel="noopener"><?= icon('upload') ?> 動画を送る</a>
         <?php endif; ?>
         <a class="btn btn--sm" href="band_edit?id=<?= $bandId ?>"><?= icon('edit') ?> バンドを編集</a>
         <a class="btn btn--sm" href="songs_edit?band=<?= $bandId ?>"><?= icon('queue_music') ?> セットリストを<?= $songs ? '編集' : '登録' ?></a>

@@ -94,11 +94,11 @@ live ──< live_day ──< band >── band_member ──< member ── use
 - 判定に `Host` ヘッダー（`$_SERVER['HTTP_HOST']`）は使わない。外から書き換えられるので、本番が local 設定（debug ON）で動いてしまう
 - DB の中身はアップロードでは移らない。phpMyAdmin でローカルの `abbey_v3` をエクスポート → 本番でインポートする
 
-## バックアップ（DB・3日おき・30日分）
+## バックアップ（DB とファイル・1日おき・30日分）
 
-GitHub Actions（`.github/workflows/backup.yml`）が3日おきに本番の `backup_dump.php` を呼び、DB 全体のダンプを**暗号化して**アーティファクトに30日間残す。
+GitHub Actions（`.github/workflows/backup.yml`）が1日おきに本番の `backup_dump.php` を呼び、DB 全体のダンプと、DB の外にあるファイル（`storage/live_images/` の添付画像・`assets/sheets/uploads/` の型紙）を**暗号化して**アーティファクトに30日間残す。
 このリポジトリは公開なので、アーティファクトは誰でも落とせる。ダンプにはパスワードのハッシュ・メールアドレスが入るため、暗号化は必須。
-DB の外にあるファイル（掲示板などの添付画像・型紙の PDF）はこのバックアップに入らない。
+`storage/drive_cache/`（Google ドライブの音源のキャッシュ）は取り直せるので入れない。
 
 ### 初回の設定（1回だけ）
 
@@ -127,12 +127,20 @@ Windows の PowerShell には `gpg` が入っていない。Git for Windows に�
 
 phpMyAdmin から戻すときは、`gunzip` した `.sql` をインポートする。
 
+ファイルは同じアーティファクトの `abbey-日付.tar.gz.gpg`。復号して `v3/` で展開する（同じ名前のファイルは上書きされる）。
+
+```bash
+gpg --pinentry-mode loopback -d -o files.tar.gz abbey-20261024-1800.tar.gz.gpg
+tar -xzf files.tar.gz -C v3
+```
+
 ## ライブ動画の自動アップロード
 
 バンドページの「動画を送る」→ Google フォームで動画を受け取る → GitHub Actions（`.github/workflows/yt_pipeline.yml`・`scripts/yt_pipeline.py`）が1時間ごとに:
 
-- YouTube に限定公開で上げる（名前はバンド名）。ライブごとの再生リスト（名前はライブ名・限定公開）に足す
-- `動画ID.mp3` にして MP3 のフォルダへ置き、バンドに YouTube と MP3 を貼る（`api_yt_upload.php`）
+- 送られた動画（1回答に1本）を YouTube に限定公開で上げる。フォームの「サムネイル」があれば付ける（チャンネルの電話番号確認が要る。付けられなければ付けずに進む）。タイトルはフォームの「動画タイトル」（「動画を送る」で「9月 バンド名」が入っている。先頭の「9月」はライブの編集画面で変えられる。初期値はライブ名から「ライブ」を除いたもの）、概要欄はフォームの「概要欄」（「動画を送る」でセトリが入っている）。空ならサイトのセトリ（「1. 曲名」。SE は除く。上げたときに無ければ「処理」を「セトリ待ち」にして、入ったら書く）。ライブごとの再生リスト（名前はライブ名・限定公開）に足す
+- どの動画も `動画ID.mp3` にして MP3 のフォルダへ置き、バンドに YouTube と MP3 を貼る（`api_yt_upload.php`）。要らない音源はバンドの編集で外す
+- フォームから上げた動画は、バンド編集の「フォームから送った動画」でタイトル・概要欄・サムネイルを直せる（そのバンドのメンバーと幹部だけ。`api_yt_video.php`）。サイトのタイトルはすぐ変わり、YouTube には次の回（1時間以内）に反映する。それまで「反映待ち」が付く。サイトで直した動画は、あとでセトリが入っても概要欄を上書きしない
 - ドライブの空きが 5GB を切ったら、処理が済んだ動画を古い順に完全に消す。済んでいない動画は消さない
 
 進み具合は回答シートの右端の「YouTube」「処理」「削除」列に書かれる。失敗した行は次の回にやり直す（「処理」を空にすれば最初から）。
@@ -141,23 +149,30 @@ phpMyAdmin から戻すときは、`gunzip` した `.sql` をインポートす�
 
 ### 初回の設定（1回だけ）
 
-すべて**フォームの持ち主・YouTube チャンネルと同じ Google アカウント**で行う（違うと動画を消せない）。
+`bash scripts/yt_setup_wizard.sh`（Git Bash）が順に案内する。アカウントは2つ使う。
+
+- **サークルのアカウント**（毎年変わらないもの）… フォーム・ドライブ・MP3 のフォルダ・Google Cloud。違うアカウントでフォームを作ると動画を消せない
+- **その年の YouTube チャンネルのアカウント** … 1 と 5 の YouTube のトークンだけ。毎年替えるときは `bash scripts/yt_setup_wizard.sh --youtube`
 
 1. YouTube … https://www.youtube.com/verify で電話番号確認
-2. MP3 のフォルダ … 今の「MP3 を紐付け」のフォルダを使う（「リンクを知っている全員」に共有済み）。URL の `folders/` の後ろが `MP3_FOLDER_ID`
-3. Google フォーム … 質問は2つ
+2. MP3 のフォルダ … 今の「MP3 を紐付け」のフォルダを使う（「リンクを知っている全員」に共有済み）。持ち主が別ならサークルのアカウントを編集者で共有に足す。URL の `folders/` の後ろが `MP3_FOLDER_ID`
+3. Google フォーム … 質問は5つ（質問文の「バンド」「タイトル」「概要」「動画」「サムネ」で列を見分ける。動画が2本以上なら1本ずつ送る）
    - 記述式「バンド」（必須）
-   - ファイルのアップロード「ライブ動画」（必須・動画のみ・ファイル数 1・最大 10GB）
+   - 記述式「動画タイトル」（任意。空ならサイトの初期値）
+   - 段落「概要欄」（任意。空ならサイトのセトリ）
+   - ファイルのアップロード「動画」（必須・動画のみ・ファイル数 1・最大 10GB）
+   - ファイルのアップロード「サムネイル」（任意・画像のみ・ファイル数 1・最大 10MB）
    - 「回答」タブ → スプレッドシートにリンク。シートの URL の `/d/` と `/edit` の間が `SHEET_ID`
-   - ⋮ →「事前入力したリンクを取得」→ バンドに適当に入れて「リンクを取得」。`?` より前が `form_url`、`entry.数字` が `band_entry`
-4. Google Cloud（予定の「Google で連携」と同じプロジェクトでよい）
+   - ⋮ →「事前入力したリンクを取得」→ バンドに test、動画タイトルに title、概要欄に desc と入れて「リンクを取得」。`?` より前が `form_url`、`entry.数字=test` が `band_entry`、`entry.数字=title` が `title_entry`、`entry.数字=desc` が `desc_entry`
+4. Google Cloud（サークルのアカウントのプロジェクト）
    - 「ライブラリ」で YouTube Data API v3・Google Drive API・Google Sheets API を有効にする
    - OAuth 同意画面の公開ステータスを「本番環境」にする（「テスト」のままだと7日で止まる）
    - 認証情報 → OAuth クライアント ID（ウェブ アプリケーション）。承認済みのリダイレクト URI に `https://developers.google.com/oauthplayground`
-5. リフレッシュトークン … https://developers.google.com/oauthplayground → ⚙ で「Use your own OAuth credentials」に4のクライアントを入れる → スコープ欄に
-   `https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/youtube https://www.googleapis.com/auth/spreadsheets` を入れて Authorize（YouTube のチャンネルを選ぶ）→ 「Exchange authorization code for tokens」→ Refresh token
-6. 合言葉 … バックアップと同じやり方で乱数を作り、本番の `config.php` の `yt_upload.token` と Secrets の `YT_UPLOAD_TOKEN` に同じ値。`config.php` に `form_url`・`band_entry` も入れる（`config.sample.php`）
-7. Secrets … `gh secret set` で `GOOGLE_CLIENT_ID`・`GOOGLE_CLIENT_SECRET`・`GOOGLE_REFRESH_TOKEN`・`YT_UPLOAD_TOKEN`・`SHEET_ID`・`MP3_FOLDER_ID`
-8. `migrations/162_live_yt_playlist.sql` を本番 DB で流す → デプロイ → 試しに1本送って、Actions タブ → YouTube upload → Run workflow
+5. リフレッシュトークンを2つ … https://developers.google.com/oauthplayground → ⚙ で「Use your own OAuth credentials」に4のクライアントを入れる → スコープ欄に入れて Authorize →「Exchange authorization code for tokens」→ Refresh token
+   - `GOOGLE_REFRESH_TOKEN` … サークルのアカウントで `https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/spreadsheets`
+   - `GOOGLE_YT_REFRESH_TOKEN` … YouTube のアカウントで `https://www.googleapis.com/auth/youtube`（出たらチャンネルを選ぶ）
+6. 合言葉 … バックアップと同じやり方で乱数を作り、本番の `config.php` の `yt_upload.token` と Secrets の `YT_UPLOAD_TOKEN` に同じ値。`config.php` に `form_url`・`band_entry`・`title_entry`・`desc_entry` も入れる（`config.sample.php`）
+7. Secrets … `gh secret set` で `GOOGLE_CLIENT_ID`・`GOOGLE_CLIENT_SECRET`・`GOOGLE_REFRESH_TOKEN`・`GOOGLE_YT_REFRESH_TOKEN`・`YT_UPLOAD_TOKEN`・`SHEET_ID`・`MP3_FOLDER_ID`
+8. `migrations/162_live_yt_playlist.sql`・`migrations/164_yt_video_edit.sql` を本番 DB で流す → デプロイ → 試しに1本送って、Actions タブ → YouTube upload → Run workflow
 
 機能の一覧・PDF 対応・コードを読む順番は v2 の README と同じ。v3 だけの追加は `artist.php`（アーティスト別の歴代コピー一覧・表記ゆれの統合）。

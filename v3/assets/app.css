@@ -601,6 +601,9 @@ button.tab { border: 0; background: none; font: inherit; font-weight: 800; font-
 button.slot__yt { padding: 0; border: 0; background: none; cursor: pointer; } /* YouTube が2本以上: 押すと一覧（band_youtube_html） */
 .yt-urls { display: grid; grid-template-columns: 1fr auto; gap: 6px; } /* バンド編集の YouTube: 1行目の右に ＋、足した欄は下に並ぶ */
 .yt-urls > :is(input, select, .live-pick) { grid-column: 1; } /* select は setupSelectPick が .live-pick に包む */
+.yt-uploads { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } /* バンド編集の「フォームから送った動画」: タイトル・反映待ち・鉛筆 */
+.yt-uploads li { display: flex; align-items: center; gap: 8px; }
+.yt-uploads__title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 :is(optgroup.is-muted option, option.is-muted, .live-pop__item.is-muted) { color: var(--muted); } /* ほかのバンドに入っている動画などは薄く（ポップアップは app_form.js が写す） */
 .yt-urls > button { grid-row: 1; grid-column: 2; align-self: center; width: 36px; height: 36px; padding: 0; border-radius: var(--r-full); } /* ＋ は1行目の右に丸で固定 */
 /* ドライブのファイルの 📂 ボタン（band_drive_file があるときだけ。live.php）。枠・背景は付けずアイコン＋件数

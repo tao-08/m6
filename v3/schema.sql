@@ -148,6 +148,7 @@ CREATE TABLE live (
     youtube_url VARCHAR(500)      NULL,                -- ライブ映像などの YouTube のリンク。無ければ NULL（migrations/008）
     drive_url   VARCHAR(500)      NULL,                -- Google ドライブのフォルダのリンク（中のサブフォルダをバンドに割り当てる）。無ければ NULL（migrations/101）
     yt_playlist_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL, -- フォームで送られた動画を入れる再生リスト（migrations/162。scripts/yt_pipeline.py）
+    yt_title VARCHAR(50) NULL, -- 動画タイトルの先頭。NULL ならライブ名から「ライブ」を除いたもの（migrations/164）
     PRIMARY KEY (live_id),
     UNIQUE KEY uq_live (fiscal_year, name),
     CONSTRAINT ck_live_year CHECK (fiscal_year BETWEEN 1990 AND 2100)
@@ -640,6 +641,21 @@ CREATE TABLE band_drive_file (
     KEY idx_bdf_yt_folder (yt_folder),
     CONSTRAINT fk_bdf_band FOREIGN KEY (band_id) REFERENCES band (band_id)
         ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- フォームから YouTube に上げた動画。サイトで直すと pending = 1、次の回に YouTube に反映（migrations/164。api_yt_upload.php・api_yt_video.php）
+CREATE TABLE yt_upload_video (
+    video_id    CHAR(11) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    band_id     INT UNSIGNED NOT NULL,
+    title       VARCHAR(100) NOT NULL,
+    description TEXT         NOT NULL,
+    thumb_file  VARCHAR(40)  NULL, -- 反映待ちのサムネイル（storage/live_images/）。反映したら消して NULL
+    pending     BOOLEAN      NOT NULL DEFAULT FALSE,
+    edited_at   DATETIME     NULL, -- サイトで最後に直した日時。NULL = 直していない
+    PRIMARY KEY (video_id),
+    KEY idx_yuv_band (band_id),
+    KEY idx_yuv_pending (pending),
+    CONSTRAINT fk_yuv_band FOREIGN KEY (band_id) REFERENCES band (band_id) ON UPDATE CASCADE ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- 「MP3 を紐付け」で紐付けたドライブのフォルダ（migrations/158。api_yt_drive.php）

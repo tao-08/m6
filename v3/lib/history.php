@@ -724,6 +724,7 @@ function change_diff(PDO $pdo, string $type, ?array $now, array $before, bool $a
         $add('ライブ名', $val($n, 'name'), $val($b, 'name'));
         $add('YouTube', $val($n, 'youtube_url'), $val($b, 'youtube_url'));
         $add('ドライブ', $val($n, 'drive_url'), $val($b, 'drive_url'));
+        $add('動画タイトルの先頭', $val($n, 'yt_title'), $val($b, 'yt_title'));
         return $rows;
     }
 
