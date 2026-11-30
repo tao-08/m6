@@ -9,8 +9,9 @@
  *  リクエスト（POST, JSON）:
  *    {"band": id}                                     → {"band_name", "live_id", "live_name", "title": 動画タイトルの初期値（「9月 バンド名」）,
  *                                                       "playlist": 再生リスト ID か null（ライブの編集で貼った再生リストを先に。無ければ yt_playlist_id）, "setlist": [曲名…]（SE は除く）,
- *                                                       "edited": [サイトで直した動画 ID…]（セトリで概要欄を上書きしない）}
+ *                                                       "edited": [サイトで直した動画 ID…]（セトリで概要欄を上書きしない）, "yt_playlist": live.yt_playlist_id}
  *    {"live": id, "playlist": "再生リスト ID"}          → live.yt_playlist_id に入れる（もう入っていれば変えない）。ライブのプレイリストのリンクが空なら、そこにも入れる→ {"playlist": 入っている ID}
+ *      "replace": "前の ID" があれば、YouTube で消された前の ID と差し替える（リンクが前の ID ならそれも）
  *    {"band": id, "video_id": "動画 ID", "title": "動画のタイトル", "description": "概要欄",
  *     "mp3": {"file_id", "name", "size"}, "folder": "MP3 を置いたフォルダ ID"}
  *      → 動画をバンドの YouTube の後ろに足し（同じ動画が貼ってあれば足さない）、MP3 を YouTube の区分で紐付ける（api_yt_drive.php と同じ）→ {"ok": true}
@@ -72,6 +73,12 @@ if (isset($body['thumb']) || isset($body['applied'])) {
 if (isset($body['live'])) {
     $pid = (string)($body['playlist'] ?? '');
     preg_match('/^[A-Za-z0-9_-]{10,64}$/', $pid) || fail(400, '再生リストが正しくありません');
+    $old = (string)($body['replace'] ?? '');
+    if ($old !== '') {
+        $pdo->prepare('UPDATE live SET yt_playlist_id = ? WHERE live_id = ? AND yt_playlist_id = ?')->execute([$pid, (int)$body['live'], $old]);
+        $pdo->prepare('UPDATE live SET youtube_url = NULL WHERE live_id = ? AND youtube_url = ?')
+            ->execute([(int)$body['live'], 'https://www.youtube.com/playlist?list=' . $old]);
+    }
     $pdo->prepare('UPDATE live SET yt_playlist_id = ? WHERE live_id = ? AND yt_playlist_id IS NULL')->execute([$pid, (int)$body['live']]);
     $st = $pdo->prepare('SELECT yt_playlist_id FROM live WHERE live_id = ?');
     $st->execute([(int)$body['live']]);
@@ -96,7 +103,7 @@ if (!isset($body['video_id'])) {
     $st->execute([$bandId]);
     api_ok(['band_name' => $band['name'], 'live_id' => (int)$band['live_id'], 'live_name' => $band['live_name'],
         'title' => live_yt_title($band['yt_title'], $band['live_name']) . ' ' . $band['name'], 'playlist' => youtube_playlist_id((string)$band['live_url']) ?? $band['yt_playlist_id'],
-        'setlist' => $setlist, 'edited' => $st->fetchAll(PDO::FETCH_COLUMN)]);
+        'setlist' => $setlist, 'edited' => $st->fetchAll(PDO::FETCH_COLUMN), 'yt_playlist' => $band['yt_playlist_id']]);
 }
 
 $videoId = (string)$body['video_id'];

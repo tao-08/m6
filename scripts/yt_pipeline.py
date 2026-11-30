@@ -186,14 +186,18 @@ def main():
                 raise
             print(f'{where}: サムネイルを付けられない（Google {e.status_code} {reason_of(e)}）')  # 電話番号を確認していないチャンネルは 403
 
+    def create_playlist(info, replace=None):
+        new_id = yt.playlists().insert(part='snippet,status', body={
+            'snippet': {'title': info['live_name'][:150]}, 'status': {'privacyStatus': 'unlisted'},
+        }).execute()['id']
+        body = {'live': info['live_id'], 'playlist': new_id} | ({'replace': replace} if replace else {})
+        playlist = info['playlist'] = info['yt_playlist'] = site.call(body)['playlist']
+        return playlist, playlist == new_id
+
     def add_to_playlist(n, info, vid):
         playlist, created = info['playlist'], False
         if not playlist:
-            new_id = yt.playlists().insert(part='snippet,status', body={
-                'snippet': {'title': info['live_name'][:150]}, 'status': {'privacyStatus': 'unlisted'},
-            }).execute()['id']
-            playlist = info['playlist'] = site.call({'live': info['live_id'], 'playlist': new_id})['playlist']
-            created = playlist == new_id
+            playlist, created = create_playlist(info)
         for attempt in range(4):
             try:
                 if not yt.playlistItems().list(part='id', playlistId=playlist, videoId=vid).execute()['items']:  # あれば前の回で足したところで止まった
@@ -206,6 +210,11 @@ def main():
                     raise
                 if created and e.status_code == 404 and attempt < 3:
                     time.sleep(10)  # 作ったばかりの再生リストは、しばらく見つからないことがある
+                    continue
+                if (not created and e.status_code == 404 and playlist == info.get('yt_playlist')
+                        and not yt.playlists().list(part='id', id=playlist).execute()['items']):
+                    print(f'{n}行目: 前に作った再生リストが無いので作り直す')  # YouTube で消された
+                    playlist, created = create_playlist(info, replace=playlist)
                     continue
                 # 年をまたいで YouTube のアカウントを替えたあと、前のライブの動画が送られた
                 print(f'{n}行目: 再生リストが別のチャンネルにあるので足さない（Google {e.status_code} {reason_of(e)}）')
