@@ -235,7 +235,12 @@ def main():
                     for vid in vids:
                         if vid in info['edited']:
                             continue  # サイトで直した動画はそちらを優先する
-                        yt.videos().update(part='snippet', body={'id': vid, 'snippet': snippet(row, info)}).execute()
+                        try:
+                            yt.videos().update(part='snippet', body={'id': vid, 'snippet': snippet(row, info)}).execute()
+                        except HttpError as e:
+                            if reason_of(e) != 'videoNotFound':
+                                raise
+                            print(f'{n}行目: {vid} は YouTube で消されたので飛ばす')
                     put(n, c_done, '済')
                     row[c_done] = '済'
                     print(f'{n}行目: 概要欄にセトリを書いた')
