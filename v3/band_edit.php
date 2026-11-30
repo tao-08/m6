@@ -651,7 +651,7 @@ render_header($isNew ? 'バンドを追加' : 'バンドを編集', 'lives');
     </form>
 <?php endif; ?>
 <?php if ($ytUploads): ?>
-<!-- 動画のタイトル・概要欄・サムネイル。バンドの保存とは別に、ここだけで保存する（api_yt_video.php）。YouTube には15分以内に反映 -->
+<!-- 動画のタイトル・概要欄・サムネイル。バンドの保存とは別に、ここだけで保存する（api_yt_video.php）。YouTube には30分以内に反映 -->
 <dialog class="modal" data-yt-edit-dialog aria-labelledby="yt-edit-title">
     <form class="modal__body" data-yt-edit-form>
         <h3 id="yt-edit-title" class="modal__title">動画を編集</h3>

@@ -5,7 +5,7 @@
  * =====================================================================
  *  バンド編集のモーダル（band_edit.php・assets/app_ui.js の setupYtVideoEdit）から fetch() で呼ぶ。
  *  サイトは YouTube を操作できないので、yt_upload_video に入れて pending = 1 にするだけ。
- *  scripts/yt_pipeline.py が次の回（15分ごと）に api_yt_upload.php で受け取って YouTube に反映する。
+ *  scripts/yt_pipeline.py が次の回（30分ごと）に api_yt_upload.php で受け取って YouTube に反映する。
  *  直せるのはそのバンドのメンバーと幹部（lib/youtube.php の yt_video_can_edit）
  *
  *  リクエスト（POST, multipart/form-data。CSRF は X-CSRF-Token ヘッダー）:

@@ -136,11 +136,11 @@ tar -xzf files.tar.gz -C v3
 
 ## ライブ動画の自動アップロード
 
-バンドページの「動画を送る」→ Google フォームで動画を受け取る → GitHub Actions（`.github/workflows/yt_pipeline.yml`・`scripts/yt_pipeline.py`）が15分ごとに:
+バンドページの「動画を送る」→ Google フォームで動画を受け取る → GitHub Actions（`.github/workflows/yt_pipeline.yml`・`scripts/yt_pipeline.py`）が30分ごとに:
 
 - 送られた動画（1回答に1本）を YouTube に限定公開で上げる。フォームの「サムネイル」があれば付ける（チャンネルの電話番号確認が要る。付けられなければ付けずに進む）。タイトルはフォームの「動画タイトル」（「動画を送る」で「9月 バンド名」が入っている。先頭の「9月」はライブの編集画面で変えられる。初期値はライブ名から「ライブ」を除いたもの）、概要欄はフォームの「概要欄」（「動画を送る」でセトリが入っている）。空ならサイトのセトリ（「1. 曲名」。SE は除く。上げたときに無ければ「処理」を「セトリ待ち」にして、入ったら書く）。ライブの編集で貼った再生リストに足す（貼っていなければ、ライブ名の再生リストを限定公開で作る）
 - どの動画も `動画ID.mp3` にして MP3 のフォルダへ置き、バンドに YouTube と MP3 を貼る（`api_yt_upload.php`）。要らない音源はバンドの編集で外す
-- フォームから上げた動画は、バンド編集の「フォームから送った動画」でタイトル・概要欄・サムネイルを直せる（そのバンドのメンバーと幹部だけ。`api_yt_video.php`）。サイトのタイトルはすぐ変わり、YouTube には次の回（15分以内）に反映する。それまで「反映待ち」が付く。サイトで直した動画は、あとでセトリが入っても概要欄を上書きしない
+- フォームから上げた動画は、バンド編集の「フォームから送った動画」でタイトル・概要欄・サムネイルを直せる（そのバンドのメンバーと幹部だけ。`api_yt_video.php`）。サイトのタイトルはすぐ変わり、YouTube には次の回（30分以内）に反映する。それまで「反映待ち」が付く。サイトで直した動画は、あとでセトリが入っても概要欄を上書きしない
 - ドライブの空きが 5GB を切ったら、処理が済んだ動画を古い順に完全に消す。済んでいない動画は消さない
 
 進み具合は回答シートの右端の「YouTube」「処理」「削除」列に書かれる。失敗した行は次の回にやり直す（「処理」を空にすれば最初から）。
@@ -174,7 +174,7 @@ tar -xzf files.tar.gz -C v3
 6. 合言葉 … バックアップと同じやり方で乱数を作り、本番の `config.php` の `yt_upload.token` と Secrets の `YT_UPLOAD_TOKEN` に同じ値。`config.php` に `form_url`・`band_entry`・`title_entry`・`desc_entry` も入れる（`config.sample.php`）
 7. Secrets … `gh secret set` で `GOOGLE_CLIENT_ID`・`GOOGLE_CLIENT_SECRET`・`GOOGLE_REFRESH_TOKEN`・`GOOGLE_YT_REFRESH_TOKEN`・`YT_UPLOAD_TOKEN`・`SHEET_ID`・`MP3_FOLDER_ID`
 8. `migrations/162_live_yt_playlist.sql`・`migrations/164_yt_video_edit.sql` を本番 DB で流す → デプロイ → 試しに1本送って、Actions タブ → YouTube upload → Run workflow
-9. 送信ですぐ動かす … `bash scripts/yt_setup_wizard.sh --trigger`。フォームに Apps Script（`scripts/yt_form_trigger.gs`）を付け、送信されたらワークフローを起動する。トークンは GitHub の細かい権限のトークン（tao-08/m6 の Actions の読み書きだけ・期限なし。期限なしなので Actions 以外の権限は付けない）を、Apps Script のスクリプト プロパティ `GITHUB_TOKEN` に入れる。GitHub の定期実行は数十分遅れたり飛ばされたりするので、15分ごとの実行は取りこぼしの保険として残す
+9. 送信ですぐ動かす … `bash scripts/yt_setup_wizard.sh --trigger`。フォームに Apps Script（`scripts/yt_form_trigger.gs`）を付け、送信されたらワークフローを起動する。トークンは GitHub の細かい権限のトークン（tao-08/m6 の Actions の読み書きだけ・期限なし。期限なしなので Actions 以外の権限は付けない）を、Apps Script のスクリプト プロパティ `GITHUB_TOKEN` に入れる。GitHub の定期実行は数十分遅れたり飛ばされたりするので、30分ごとの実行は取りこぼしの保険として残す
 
 ### 引き継ぎ（代替わり・YouTube のチャンネルを替えるとき）
 
@@ -193,7 +193,7 @@ PowerShell には `bash` が無いので、Git の bash を場所を書いて呼
 | トークンを作った人が、チャンネルのオーナー・管理者から外れる | **必要**。外す**前に**新しい代の人が実行する。外したあとは止まる |
 | 同じチャンネルのまま、管理する人を足す | 不要 |
 | サークルのアカウントのパスワードを変える | 不要 |
-| GitHub のトークンが漏れた・消した（止まると Apps Script からフォームの持ち主にエラーのメールが届く） | `--youtube` ではなく `--trigger` をやり直す。漏れたら先に GitHub でトークンを消す。止まっているあいだも15分ごとの実行で遅れて上がる |
+| GitHub のトークンが漏れた・消した（止まると Apps Script からフォームの持ち主にエラーのメールが届く） | `--youtube` ではなく `--trigger` をやり直す。漏れたら先に GitHub でトークンを消す。止まっているあいだも30分ごとの実行で遅れて上がる |
 | リポジトリ（tao-08/m6）を別のアカウントに移す | `--trigger` をやり直す。Apps Script の `WORKFLOW_URL` のリポジトリ名も直す |
 | GitHub のトークンを作った人が、リポジトリを触れなくなる | `--trigger` をやり直す（新しい代の人のトークンにする） |
 | サークルのアカウントそのものを替える | `--youtube` では済まない。フォーム・ドライブ・シートがそのアカウントのものなので、初回の設定からやり直す |

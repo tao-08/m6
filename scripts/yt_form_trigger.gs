@@ -2,7 +2,7 @@
  * ライブ動画のフォームが送られたら、GitHub Actions の YouTube upload（.github/workflows/yt_pipeline.yml）をすぐ動かす
  * 置き場所: フォームの編集画面 ⋮ →「スクリプト エディタ」。手順は bash scripts/yt_setup_wizard.sh --trigger
  * トークンはスクリプト プロパティ GITHUB_TOKEN（このリポジトリの Actions の読み書きだけの、細かい権限のトークン）
- * 失敗すると Apps Script からフォームの持ち主にメールが届く（トークンを消した・作った人がリポジトリを触れなくなったなど）。15分ごとの定期実行は残るので、動画は遅れて上がる
+ * 失敗すると Apps Script からフォームの持ち主にメールが届く（トークンを消した・作った人がリポジトリを触れなくなったなど）。30分ごとの定期実行は残るので、動画は遅れて上がる
  */
 const WORKFLOW_URL = 'https://api.github.com/repos/tao-08/m6/actions/workflows/yt_pipeline.yml/dispatches';
 
