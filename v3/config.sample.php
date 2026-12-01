@@ -59,6 +59,12 @@ return [
         'youtube' => [
             'api_key' => '',
         ],
+        // スタジオ一覧の地図（studio_list.php）に使う Maps JavaScript API のキー。ブラウザに見えるので、ほかのキーとは分ける
+        //   キーの制限: 「ウェブサイト」に本番のドメイン（例 https://abbey.online/*）、「APIの制限」は Maps JavaScript API だけ
+        //   空なら一覧に地図を出さない
+        'maps' => [
+            'api_key' => '',
+        ],
         // YouTube のライブ動画から演奏曲を自動検出する ACRCloud（File Scanning）の設定
         //   ACRCloud のコンソールで、スコープ filescanning（と read-metadata）のトークンを作ると出る
         //   container_id は scripts/acr_poc.php が最初に作って表示する。そのあとここに入れる

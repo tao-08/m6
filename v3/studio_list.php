@@ -3,14 +3,12 @@
  * =====================================================================
  *  studio_list.php — スタジオ情報の一覧＋スタジオマップ（tools.php から入る）
  * =====================================================================
- *  表示: 全スタジオのピンを1枚の地図（Leaflet + OpenStreetMap）に出し、その下にカードの一覧
+ *  表示: 全スタジオのピンを1枚の地図（Google マップ）に出し、その下にカードの一覧
  *        カードには 最寄り駅・最大の部屋の広さ（MAXバッジ）・バンドと個人（1人）のいちばん安い1時間の料金・割引区分（学割など）・パックの有無 を出す
  *  追加: ログインしている人なら誰でも（名前だけ入れて作り、詳しい情報は studio_info.php で編集）。削除したスタジオは「削除済み」から復元できる
  *
- *  ■ Leaflet（リーフレット）とは
- *    地図を表示する JavaScript ライブラリ。地図の「絵」（タイル画像）は別の所から借りてくる。
- *    今回は OpenStreetMap（みんなで作る無料の地図）のタイルを使う → API キー・課金設定が要らない。
- *    ライブラリ本体は CDN ではなく assets/vendor/leaflet に置いた（外部サービスが止まっても動くように）
+ *  ■ 地図（Google Maps JavaScript API）
+ *    API キーは config.php の maps.api_key（地図専用。ブラウザに見えるのでリファラー制限を付ける）。空なら地図を出さない
  *
  *  セキュリティ:
  *    ・POST（追加・復元）は can_edit_studio()（ログイン済みか）で権限を確認 → verify_csrf() で CSRF を確認
@@ -107,14 +105,15 @@ foreach ($studios as $s) {
     $simAll[(int)$s['studio_id']] = studio_sim_load($pdo, (int)$s['studio_id']);
 }
 
+$gkey = (string)(config('maps')['api_key'] ?? ''); // ブラウザに出すキーなので、サーバーで使うキー（youtube / drive）には落とさない
+
 render_header('スタジオ情報', 'tools');
 ?>
-<link rel="stylesheet" href="<?= asset_url('assets/vendor/leaflet/leaflet.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/studio_info.css') ?>">
 <nav class="crumbs"><a href="tools">ツール</a></nav>
 <h1 class="display display--sm">スタジオ情報</h1>
 
-<?php if ($pins): ?>
+<?php if ($pins && $gkey !== ''): ?>
     <!-- スタジオマップ。data-pins の中身は JS（assets/studio_info.js）が読んでピンを立てる -->
     <div class="card sinfo-mapcard">
         <div class="sinfo-map sinfo-map--list" id="studio-map" role="region" aria-label="スタジオマップ"></div>
@@ -283,7 +282,9 @@ render_header('スタジオ情報', 'tools');
     <?php endif; ?>
 <?php endif; ?>
 
-<script src="<?= asset_url('assets/vendor/leaflet/leaflet.js') ?>"></script>
 <script src="<?= asset_url('assets/studio_sim.js') ?>"></script><!-- 料金の計算（studio_info.js より先に読む） -->
 <script src="<?= asset_url('assets/studio_info.js') ?>"></script>
+<?php if ($pins && $gkey !== ''): ?>
+<script async src="https://maps.googleapis.com/maps/api/js?key=<?= h(rawurlencode($gkey)) ?>&amp;loading=async&amp;language=ja&amp;region=JP&amp;callback=studioMapReady"></script>
+<?php endif; ?>
 <?php render_footer();

@@ -1,7 +1,7 @@
 /* =====================================================================
  *  assets/studio_info.js — スタジオ情報（studio_list.php / studio_info.php）の動き
  * =====================================================================
- *  1. 地図（#studio-map）… Leaflet で OpenStreetMap を出し、#studio-pins の JSON からピンを立てる
+ *  1. 地図（#studio-map）… Google マップ（Maps JavaScript API）を出し、#studio-pins の JSON からピンを立てる
  *  2. 座標の取得（[data-geo-lookup]）… 住所 → 緯度・経度（国土地理院の住所検索 API）
  *  3. 料金シミュレーション（#studio-sim）… 入力が変わるたびに合計・1人あたり・内訳・パック・+1時間延長を計算して表示
  *  4. ✨AI（#studio-ai）… タブ「AIで検索」（ウェブ検索・画像で調べる）／「AIで編集」（今のデータを指示どおりに書き換える）。
@@ -64,78 +64,79 @@
   const setupMap = () => {
     const box = document.getElementById('studio-map');
     const pins = readJson('studio-pins');
-    // window.L = Leaflet 本体。読み込みに失敗していたら何もしない（ページの他の部分は動くように）
-    if (!box || !pins || !pins.length || !window.L) return null;
-    const L = window.L;
+    if (!box || !pins || !pins.length) return null;
 
-    // scrollWheelZoom: false → ページをスクロールしているだけで地図が拡大縮小してしまうのを防ぐ
-    const map = L.map(box, { scrollWheelZoom: false });
+    // Google マップの読み込み（非同期）が終わる前に絞り込み（setVisible）が呼ばれることがあるので、最後の条件を覚えておいて読み込み後に当てる
+    let pending = null;
+    let setVisible = (ids) => { pending = ids; };
 
-    // タイル（地図の絵）は OpenStreetMap から借りる。attribution（出典の表示）は OSM の利用条件で必須
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
-    }).addTo(map);
+    // Google の <script ... &callback=studioMapReady> が読み終わったら呼ぶ（studio_list.php の最後で読む）
+    window.studioMapReady = async () => {
+      const { Map, InfoWindow } = await google.maps.importLibrary('maps');
+      const { AdvancedMarkerElement } = await google.maps.importLibrary('marker');
+      const dark = document.documentElement.dataset.theme === 'dark';
+      // mapId = カスタムのピン（AdvancedMarker）に必須。DEMO_MAP_ID は Google が用意した既定の地図スタイル
+      //   gestureHandling: 'cooperative' = ページのスクロール中に地図が拡大縮小しない（2本指 / Ctrl+ホイールで操作）
+      const map = new Map(box, {
+        mapId: 'DEMO_MAP_ID', colorScheme: dark ? 'DARK' : 'LIGHT', gestureHandling: 'cooperative',
+        mapTypeControl: false, streetViewControl: false,
+      });
+      const info = new InfoWindow();
 
-    // ピンは画像ではなく divIcon（CSS で描いた丸）にする → サイトの赤色にそろい、画像のパス問題も起きない
-    const icon = L.divIcon({ className: 'sinfo-pin', html: '<span></span>', iconSize: [26, 26], iconAnchor: [13, 26], popupAnchor: [0, -24] });
-    const single = pins.length === 1 && document.querySelector('.sinfo-map--one');
+      /** CSS で描いたピン（Leaflet の divIcon と同じ見た目）。HTML は固定の文字だけ */
+      const pinEl = (cls, html) => { const d = el('div', cls); d.innerHTML = html; return d; };
 
-    const markers = pins.map((p) => {
-      // ポップアップの中身も DOM で作る（名前は textContent）
-      const pop = el('div', 'sinfo-pop');
-      if (single) {
-        pop.append(el('strong', '', p.name));
-      } else {
+      const markers = pins.map((p) => {
+        // ポップアップの中身も DOM で作る（名前は textContent）
+        const pop = el('div', 'sinfo-pop');
         const a = el('a', '', p.name);
         a.href = 'studio_info?id=' + encodeURIComponent(p.id);
         pop.append(a);
-      }
-      if (p.sub) pop.append(el('div', 'muted small', p.sub));
-      return L.marker([p.lat, p.lng], { icon, title: p.name }).bindPopup(pop).addTo(map);
-    });
-
-    // 大学の吹き出し（一覧の地図だけ）。ロゴ画像の吹き出し = divIcon。fit: false（生田）は最初の表示範囲に入れない
-    const campusEl = document.getElementById('studio-campuses');
-    const campuses = readJson('studio-campuses') || [];
-    const fitMarkers = [];
-    campuses.forEach((c) => {
-      const html = '<span class="sinfo-campus__bubble"><img src="' + encodeURI(campusEl.dataset.logo) + '" alt=""></span>';
-      const cIcon = L.divIcon({ className: 'sinfo-campus', html, iconSize: [44, 50], iconAnchor: [22, 50] });
-      const m = L.marker([c.lat, c.lng], { icon: cIcon, title: '明治大学 ' + c.name, keyboard: false }).addTo(map);
-      if (c.fit) fitMarkers.push(m);
-    });
-
-    if (single || (pins.length === 1 && !campuses.length)) { // 詳細ページ（single）は、キャンパスが遠くても表示範囲はスタジオだけ
-      map.setView([pins[0].lat, pins[0].lng], 15); // 1本だけ → 周辺も見える拡大率（16 から1段階縮小）
-    } else {
-      // fitBounds = 全部のピンが入るように拡大率と中心を自動で決める。padding = 端に余白
-      map.fitBounds(L.featureGroup([...markers, ...fitMarkers]).getBounds(), { padding: [30, 30], maxZoom: 16 });
-    }
-
-    // 一覧のカードにマウスを乗せたら、そのピンのポップアップを開く（どのカードがどこか分かるように）
-    document.querySelectorAll('[data-studio-id]').forEach((card) => {
-      const i = pins.findIndex((p) => String(p.id) === card.dataset.studioId);
-      if (i < 0) return;
-      card.addEventListener('mouseenter', () => markers[i].openPopup());
-    });
-
-    // 絞り込み（setupFilter）から呼ばれる: visibleIds（Set）に入っているスタジオのピンだけを地図に残す
-    //   removeLayer / addTo = 地図からピンを外す / 戻す。残ったピンが全部入るように表示範囲も取り直す
-    const setVisible = (visibleIds) => {
-      const shown = [];
-      markers.forEach((m, i) => {
-        if (visibleIds.has(String(pins[i].id))) {
-          if (!map.hasLayer(m)) m.addTo(map);
-          shown.push(m);
-        } else if (map.hasLayer(m)) {
-          map.removeLayer(m);
-        }
+        if (p.sub) pop.append(el('div', 'muted small', p.sub));
+        const m = new AdvancedMarkerElement({ map, position: { lat: p.lat, lng: p.lng }, title: p.name, content: pinEl('sinfo-pin', '<span></span>') });
+        m.open = () => { info.setContent(pop); info.open({ map, anchor: m }); };
+        m.addListener('click', m.open);
+        return m;
       });
-      if (shown.length > 1) map.fitBounds(L.featureGroup(shown).getBounds(), { padding: [30, 30], maxZoom: 16 });
-      else if (shown.length === 1) map.setView(shown[0].getLatLng(), 15);
+
+      // 大学の吹き出し。fit: false（生田）は最初の表示範囲に入れない。zIndex を低くしてスタジオのピンより下に重ねる
+      const campusEl = document.getElementById('studio-campuses');
+      const fitPos = [];
+      (readJson('studio-campuses') || []).forEach((c) => {
+        const html = '<span class="sinfo-campus__bubble"><img src="' + encodeURI(campusEl.dataset.logo) + '" alt=""></span>';
+        new AdvancedMarkerElement({ map, position: { lat: c.lat, lng: c.lng }, title: '明治大学 ' + c.name, content: pinEl('sinfo-campus', html), zIndex: -1 });
+        if (c.fit) fitPos.push({ lat: c.lat, lng: c.lng });
+      });
+
+      // 全部の地点が入るように表示範囲を決める。1本だけなら周辺も見える拡大率。寄りすぎないよう 16 まで
+      const fit = (list) => {
+        if (list.length === 1) { map.setCenter(list[0]); map.setZoom(15); return; }
+        const b = new google.maps.LatLngBounds(); // core（読み込み時に入っている）。importLibrary('maps') には無い
+        list.forEach((p) => b.extend(p));
+        map.fitBounds(b, 30);
+        google.maps.event.addListenerOnce(map, 'idle', () => { if (map.getZoom() > 16) map.setZoom(16); });
+      };
+      fit([...markers.map((m) => m.position), ...fitPos]);
+
+      // 一覧のカードにマウスを乗せたら、そのピンのポップアップを開く（どのカードがどこか分かるように）
+      document.querySelectorAll('[data-studio-id]').forEach((card) => {
+        const i = pins.findIndex((p) => String(p.id) === card.dataset.studioId);
+        if (i >= 0) card.addEventListener('mouseenter', () => markers[i].open());
+      });
+
+      // 絞り込み（setupFilter）から呼ばれる: visibleIds（Set）に入っているスタジオのピンだけを地図に残し、表示範囲も取り直す
+      setVisible = (visibleIds) => {
+        const shown = [];
+        markers.forEach((m, i) => {
+          const on = visibleIds.has(String(pins[i].id));
+          m.map = on ? map : null; // null = 地図から外す
+          if (on) shown.push(m.position);
+        });
+        if (shown.length) fit(shown);
+      };
+      if (pending) setVisible(pending);
     };
-    return { setVisible };
+    return { setVisible: (ids) => setVisible(ids) };
   };
 
   // ===================================================================
