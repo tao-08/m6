@@ -391,17 +391,36 @@ function track_preview_find(array $track): string|false|null
         return false;
     }
     // 同じ曲らしいものの中で試聴があるものを選ぶ（いちばん合う版に試聴が無いこともあるので、無いものを外してから選ぶ）
-    $withPreview = static fn(array $rs) => array_values(array_filter($rs, static fn($r) => $r['preview_url'] !== null));
-    // 検索で出ない曲は、アーティストの曲一覧から探す（itunes_artist_songs の説明）
-    $found = track_pick_in_results($track, $withPreview($results))
-        ?? track_pick_in_results($track, $withPreview(itunes_artist_songs(explode(', ', $track['artist_name'])[0])));
-    // Spotify が日本語で返した名前（マイ・ブラッディ・ヴァレンタイン、クリープハイプ → iTunes は CreepHyp）は、英語の名前で曲一覧から探し直す。
+    //   ライブ版は後回し（RADWIMPS はスタジオ版が iTunes に無くライブ版だけある曲がある。曲名の注記が違っても同じ曲とみなすので拾ってしまう）。
+    //   どこにもライブ版以外が無ければライブ版。登録した曲がライブ版なら区別しない
+    $isLive = static fn(array $t) => (bool)preg_match('/(?<![a-z])(?:live|tour|concert)(?![a-z])|ライブ|ツアー/iu', $t['title'] . ' ' . ($t['album_title'] ?? '')); // 呼び出し元によってはアルバム名が無い
+    $liveOk = $isLive($track);
+    $withPreview = static fn(array $rs, bool $live) => array_values(array_filter($rs, static fn($r) => $r['preview_url'] !== null && ($live || $liveOk || !$isLive($r))));
+    // 探す場所を順に: 検索結果 → アーティストの曲一覧（検索で出ない曲。itunes_artist_songs の説明）→ 英語の名前で曲一覧
+    //   Spotify が日本語で返した名前（マイ・ブラッディ・ヴァレンタイン、クリープハイプ → iTunes は CreepHyp）は、英語の名前で探し直す。
     //   iTunes 側も日本語のバンド（スピッツ）があるので、最初からは英語にしない
-    if ($found === null && preg_match('/[^\x00-\x7F]/', $track['artist_name'])
-        && ($en = spotify_track_artist_en((string)$track['track_id'])) !== null && album_match_key($en) !== album_match_key($track['artist_name'])) {
-        $found = track_pick_in_results(['artist_name' => $en] + $track, $withPreview(itunes_artist_songs($en)));
+    $sources = [
+        static fn() => [$track, $results],
+        static fn() => [$track, itunes_artist_songs(explode(', ', $track['artist_name'])[0])],
+        static function () use ($track): ?array {
+            if (!preg_match('/[^\x00-\x7F]/', $track['artist_name'])
+                || ($en = spotify_track_artist_en((string)$track['track_id'])) === null || album_match_key($en) === album_match_key($track['artist_name'])) {
+                return null;
+            }
+            return [['artist_name' => $en] + $track, itunes_artist_songs($en)];
+        },
+    ];
+    $lists = []; // 1回目に取った一覧を2回目（ライブ版も入れる）で使い回す（iTunes を叩き直さない）
+    foreach ([false, true] as $live) {
+        foreach ($sources as $i => $get) {
+            $lists[$i] ??= $get() ?? [$track, []];
+            $found = track_pick_in_results($lists[$i][0], $withPreview($lists[$i][1], $live));
+            if ($found !== null) {
+                return $found['preview_url'];
+            }
+        }
     }
-    return $found['preview_url'] ?? null;
+    return null;
 }
 
 /**
