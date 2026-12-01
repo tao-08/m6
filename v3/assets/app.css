@@ -312,6 +312,11 @@ form.row-form input, form.row-form select { flex: 1; min-width: 10em; }
 .tag--mix { padding-inline: 0; border: 0; background: none; color: var(--ok); }
 .tag--mix svg { display: block; height: calc((var(--label-h-sm) + var(--label-h)) / 2); width: auto; } /* 規格の sm と標準の間（18px） */
 .tag--mix path { fill: none; stroke: var(--surface); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+[data-theme="dark"] .tag--mix path { stroke: color-mix(in srgb, var(--surface) 93%, var(--text)); } /* ダークは黒にうっすら灰色 */
+/* ライブ一覧の ▶（play_tag()）。大きさは MIX にそろえる */
+.tag--play { padding-inline: 0; border: 0; background: none; color: color-mix(in srgb, var(--text) 75%, color-mix(in srgb, var(--info) 50%, var(--ok))); cursor: default; } /* 右上のシャッフル（--text）に青緑を少しだけ */
+.tag--play .icon { display: block; font-size: calc((var(--label-h) + var(--label-h-lg)) / 2); vertical-align: 0; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, currentColor 10%, transparent) 62%, transparent 63%); }
 .tag--flag { padding: 0 2px; background: none; border: 0; color: var(--warn); text-decoration: none; } /* 楽器の確認待ちの旗（live.php） */
 .tag--flag .icon { font-size: 18px; vertical-align: 0; }
 
@@ -459,6 +464,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .live-card__yt svg { width: 26px; height: 18px; }
 .live-card__yt:hover svg { opacity: .8; }
 .live-card__mix { margin-left: 2px; }
+.live-card__play { position: relative; z-index: 1; margin-left: 2px; cursor: pointer; } /* カード全体のリンクより上に出して押せるようにする */
+.live-card__play:hover { opacity: .8; }
 /* スペシャルコンテンツ（lib/special.php）: 🎁 を押す・乗せると .album-tip にリンクの一覧が出る */
 .special-btn { position: relative; z-index: 1; display: inline-flex; align-items: center; padding: 0 2px; border: 0; background: none; cursor: pointer; line-height: 0; vertical-align: middle; }
 .special-btn:hover .special-icon { opacity: .8; }
@@ -3528,7 +3535,7 @@ button.ttb-m { cursor: pointer; text-decoration: underline dotted; }
   padding-top: max(1px, .1em) !important; padding-bottom: 0 !important;
 }
 .pill { min-height: var(--label-h-lg); }
-.tag.tag--mix { padding-top: 0 !important; } /* MIX の印は SVG で字面の偏りが無いので、日本語用の下げを打ち消す */
+.tag:is(.tag--mix, .tag--play) { padding-top: 0 !important; } /* MIX の印は SVG で字面の偏りが無いので、日本語用の下げを打ち消す */
 /* 名前などのボタン状の .chip: 余白（padding・line-height）は自前のまま、中央揃えと最小高さだけ規格に合わせる。
    inline-flex は文字と子要素の間の空白を消すので、gap で補う */
 .chip:not(.chip--xs) {

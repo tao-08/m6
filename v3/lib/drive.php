@@ -514,6 +514,19 @@ function band_mix_ids(PDO $pdo, array $bandIds): array
 }
 
 /**
+ * ライブ一覧の ▶。押すとそのライブに絞ってプレイヤーで流す（app_player.js の setupShuffleLinks）。色は CSS の .tag--play
+ */
+function play_tag(int $liveId, string $extraClass = ''): string
+{
+    $svg = icon('play_circle');
+    $class = 'tag tag--play' . ($extraClass !== '' ? ' ' . h($extraClass) : '');
+    $uri = (string)($_SERVER['REQUEST_URI'] ?? '');
+    $u = preg_replace('~^.*/~', '', (string)parse_url($uri, PHP_URL_PATH)) . (($q = parse_url($uri, PHP_URL_QUERY)) ? '?' . $q : ''); // 外枠に入れる今のページ（partials/header.php と同じ）
+    return '<a class="' . $class . '" href="player?' . h(http_build_query(['scope' => 'live', 'id' => $liveId, 'u' => $u])) . '" target="_top"'
+        . ' data-shuffle="live" data-shuffle-id="' . $liveId . '" aria-label="プレイヤーで再生" title="プレイヤーで再生">' . $svg . '</a>';
+}
+
+/**
  * MIX の印（ミックスのあるバンドに付ける）。緑の角丸に白抜きの M・I・X（色と線は CSS の .tag--mix）
  */
 function mix_tag(string $extraClass = ''): string

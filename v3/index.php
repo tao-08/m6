@@ -91,7 +91,9 @@ $rows = $pdo->query('SELECT l.live_id, l.fiscal_year AS year, l.name AS live_nam
         GROUP_CONCAT(b.note SEPARATOR \' \') AS band_notes,
         SUM(EXISTS (SELECT 1 FROM band_drive_file f WHERE f.band_id = b.band_id AND f.is_mix = 1)
             OR EXISTS (SELECT 1 FROM band_audio a WHERE a.band_id = b.band_id AND a.video_id IS NULL)) AS mix_bands,
-        SUM(b.youtube_url IS NOT NULL AND b.youtube_url <> \'\') AS yt_bands
+        SUM(b.youtube_url IS NOT NULL AND b.youtube_url <> \'\') AS yt_bands,
+        SUM(b.setlist_unconfirmed = 0 AND EXISTS (SELECT 1 FROM band_audio_chapter c WHERE c.band_id = b.band_id AND c.kind = \'song\'
+            AND NOT EXISTS (SELECT 1 FROM band_audio_unconfirmed u WHERE u.band_id = c.band_id AND u.audio_key = c.audio_key))) AS play_bands
     FROM live l
     JOIN live_day d ON d.live_id = l.live_id
     LEFT JOIN venue v ON v.venue_id = d.venue_id
@@ -110,6 +112,7 @@ foreach ($rows as $r) {
     $live['bands'] = ($live['bands'] ?? 0) + (int)$r['band_count'];
     $live['mix'] = ($live['mix'] ?? false) || (int)$r['mix_bands'] > 0; // MIX のあるバンドが1組でもいる（判定は band_mix_ids と同じ）
     $live['yt'] = ($live['yt'] ?? false) || (int)$r['yt_bands'] > 0; // YouTube のリンクがあるバンドが1組でもいる
+    $live['play'] = ($live['play'] ?? false) || (int)$r['play_bands'] > 0; // プレイヤーで流れるバンドが1組でもいる（api_shuffle.php と同じ条件）
     // 一番早い開催日（並べ替え用）。NULL は日付なし
     if ($r['date'] !== null && (!isset($live['first_date']) || $r['date'] < $live['first_date'])) {
         $live['first_date'] = $r['date'];
@@ -335,8 +338,9 @@ render_header('ライブ一覧', 'lives');
                                     <a class="live-card__yt" href="live?id=<?= (int)$liveId ?>" aria-label="「<?= h($live['name']) ?>」のライブ詳細を開く" title="ライブ詳細へ"><?= youtube_icon() ?></a>
                                 <?php endif; ?>
                             <?php endif; ?>
-                            <?php if ($live['mix']): // YouTube の右 ?><?= mix_tag('live-card__mix') ?><?php endif; ?>
-                            <?= special_button_html('live-' . (int)$liveId, $special['live'][(int)$liveId] ?? [], 'live-card__special') // MIX の右 ?>
+                            <?php if ($live['mix']): ?><?= mix_tag('live-card__mix') ?><?php endif; ?>
+                            <?php if ($live['play']): // MIX の右。押すとこのライブに絞ってプレイヤーで流す ?><?= play_tag((int)$liveId, 'live-card__play') ?><?php endif; ?>
+                            <?= special_button_html('live-' . (int)$liveId, $special['live'][(int)$liveId] ?? [], 'live-card__special') // ▶ の右 ?>
                             <span class="arrow"><?= icon('arrow_forward') ?></span></p>
                     </div>
                 <?php endforeach; ?>
