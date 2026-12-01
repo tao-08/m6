@@ -508,7 +508,7 @@ function setupToasts() {
  * 左下の「← ページ名」ボタン（2つまで。上下に並べる）
  *   上: 前に見ていたページ（ブラウザの戻ると同じ。ホーム画面に追加したアプリには戻るボタンが無いので）
  *   下: パンくず（nav.crumbs）の最後のリンク = 1つ上の階層のページ
- *   2つが同じページなら、下の1つだけ出す
+ *   2つが同じページなら、前のページの方だけ出す
  *
  *   ブラウザは前のページの URL（document.referrer）は教えてくれるが、タイトルは教えてくれない。
  *   そこで開いたページの「URL → ページ名」を sessionStorage（このタブの間だけ残る）に覚えておき、referrer から引く。
@@ -556,13 +556,14 @@ function setupBackButton() {
 
   // 前のページ（戻り先）。back = true なら history.back() で戻れる
   //   戻る・進む・再読み込みで来たときは、referrer が最初に来たときのまま（編集画面のことがある）なので、
-  //   最初に来たときに覚えた戻り先を使う
+  //   最初に来たときに覚えた戻り先を使う。history.back() で戻れるかも覚えておく（履歴の並びは戻る・進むでも変わらない）
   const nav = performance.getEntriesByType?.('navigation')[0]?.type;
   const remembered = pages[here]?.prev ?? null;
   let prev = null;
   let back = false;
   if (pages[here] && (nav === 'back_forward' || nav === 'reload' || !ref)) {
     prev = remembered;
+    back = nav !== 'navigate' && !!pages[here].back;
   } else if (ref && pages[ref]) {
     if (ref === submitted) {
       // 送信元（編集画面など）を飛ばして、その前のページへ。それが今のページなら（バンド → 編集 → 保存 → バンド）前に覚えた戻り先
@@ -576,7 +577,7 @@ function setupBackButton() {
 
   // 今のページを覚える（古いものから捨てる。オブジェクトのキーは入れた順に並ぶ）
   delete pages[here];
-  pages[here] = { title, prev };
+  pages[here] = { title, prev, back };
   const keys = Object.keys(pages);
   keys.slice(0, Math.max(0, keys.length - MAX)).forEach((k) => delete pages[k]);
   save(KEY, pages);
@@ -584,7 +585,8 @@ function setupBackButton() {
   // パンくずの1つ上
   const crumb = [...document.querySelectorAll('nav.crumbs a[href]')].pop();
   const up = crumb ? { url: crumb.href, title: crumb.textContent.trim() } : null;
-  if (prev && up && keyOf(prev.url) === keyOf(up.url)) prev = null; // 同じページなら下の1つだけ
+  // 同じページなら前のページの方だけ（history.back() で戻るので、戻った先でさらに前へ戻れる）
+  const upItem = prev && up && keyOf(prev.url) === keyOf(up.url) ? null : up;
 
   const make = (target, label, useBack) => {
     const a = document.createElement('a');
@@ -615,7 +617,7 @@ function setupBackButton() {
   //   前と同じボタンが同じ位置にあるときは、どちらも動かさない（そのまま見えている）
   const SHOWN = 'back-shown';
   const before = load(SHOWN, []);
-  let items = [prev && { ...prev, label: '前のページに戻る', useBack: back }, up && { ...up, label: '1つ上のページに戻る', useBack: false }]
+  let items = [prev && { ...prev, label: '前のページに戻る', useBack: back }, upItem && { ...upItem, label: '1つ上のページに戻る', useBack: false }]
     .filter(Boolean);
   // スマホ: 2つ出るとき、片方が下のメニューの項目（ライブ・メンバー・アーティスト・集計）と同じページなら、そちらは出さない（1つだけ）
   //   メニューから1回で行けるページなので、ボタンにしなくても困らない。両方ともメニューと同じなら、前のページの方を残す
