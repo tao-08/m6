@@ -1,0 +1,56 @@
+/* =====================================================================
+ *  assets/eat.css — おすすめ飲食店（eat.php）
+ * =====================================================================
+ *  地図・ピン・大学の吹き出しは studio_info.css のものを使う（.sinfo-map / .sinfo-pin / .sinfo-campus）
+ *  角丸・文字サイズ・時間・影は app.css の :root のトークンだけを使う（tests/css_tokens.php が直書きを検出する）
+ * ===================================================================== */
+
+/* ---- 絞り込み: キーワードは伸び、プルダウンは中身の幅。スマホでは2段に折り返す ---- */
+.eat-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; margin-block: 16px; }
+.eat-filter .search { flex: 1 1 220px; }
+.eat-filter select { flex: 0 1 auto; width: auto; }
+
+/* ---- お店のカード ---- */
+.eat-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.eat-card { padding: 14px 16px; cursor: pointer; scroll-margin-top: 80px;
+  transition: border-color var(--t-base) ease, box-shadow var(--t-base) ease; }
+.eat-card:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+.eat-card.is-focus { border-color: var(--accent); box-shadow: var(--ring); }
+.eat-card__head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.eat-card__name { margin: 0; font-size: var(--fs-xl); font-weight: 800; }
+.eat-card__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 4px; }
+.eat-card__meta a { color: var(--muted); display: inline-flex; }
+.eat-card__meta a:hover { color: var(--accent); }
+.eat-stars { color: var(--accent); letter-spacing: .05em; white-space: nowrap; }
+.eat-card__foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+[data-more-toggle].is-open .icon { transform: rotate(180deg); }
+
+/* ---- 口コミ ---- */
+.eat-reviews { list-style: none; margin: 8px 0 0; padding: 0; }
+.eat-review { padding-block: 8px; border-top: 1px dashed var(--border); }
+.eat-review__head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
+.eat-review__del { margin-left: auto; }
+.eat-review__body { margin: 4px 0 0; font-size: var(--fs-md); overflow-wrap: anywhere; }
+
+/* ---- 投稿 ---- */
+.eat-post { margin-top: 20px; }
+.eat-post__search { display: flex; gap: 8px; }
+.eat-post__search .search { flex: 1; }
+.eat-results { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.eat-result { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; cursor: pointer;
+  border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface);
+  transition: border-color var(--t-fast) ease, background-color var(--t-fast) ease; }
+.eat-result:hover, .eat-result:focus-visible { border-color: var(--accent); background: var(--accent-soft); }
+.eat-result__text { display: grid; flex: 1; min-width: 0; }
+.eat-result__km { white-space: nowrap; }
+.eat-post__form { display: grid; gap: 14px; }
+.eat-picked { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r-md); background: var(--accent-soft); }
+.eat-picked > div { flex: 1; min-width: 0; }
+.eat-post__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.eat-rate { margin-bottom: 0; }
+.eat-post__actions { display: flex; justify-content: flex-end; }
+
+@media (max-width: 600px) {
+  .eat-post__grid { grid-template-columns: 1fr; }
+  .eat-filter select { flex: 1 1 30%; }
+}
