@@ -82,6 +82,7 @@ function setupAlbumTip() {
  *   iPhone は googlechrome(s):// で Chrome を開く（Chrome が無ければ今までどおりアプリ内で開く）
  *   何もしないと、アプリの中の小さなブラウザ（Chrome Custom Tab）で開いてしまう。
  *   → Android の intent:// の URL にして、OS に開く先（標準のブラウザ。YouTube などはそのアプリ）を選ばせる。
+ *   プレイヤーの外枠（iframe）の中からでも、外枠ごと移す（iframe の中で開くと灰色の画面になる）。Spotify も同じ
  *   アプリとして開いている時（display-mode: standalone）の Android だけ。PC・iPhone・ふつうのブラウザは今までどおり。
  * ------------------------------------------------------------------- */
 function setupExternalLinksToBrowser() {
@@ -103,17 +104,17 @@ function setupExternalLinksToBrowser() {
       const onLeave = () => { left = true; };
       document.addEventListener('visibilitychange', onLeave, { once: true });
       window.addEventListener('pagehide', onLeave, { once: true });
-      window.location.href = `googlechrome${u.protocol === 'https:' ? 's' : ''}://${u.href.slice(u.protocol.length + 2)}`;
+      window.top.location.href = `googlechrome${u.protocol === 'https:' ? 's' : ''}://${u.href.slice(u.protocol.length + 2)}`;
       setTimeout(() => {
         document.removeEventListener('visibilitychange', onLeave);
         window.removeEventListener('pagehide', onLeave);
-        if (!left && document.visibilityState === 'visible') window.location.href = u.href;
+        if (!left && document.visibilityState === 'visible') window.top.location.href = u.href;
       }, 1500);
       return;
     }
     // intent://ホスト/パス#Intent;scheme=https;…;end（S.browser_fallback_url = 開けなかったときの飛び先）
     const rest = u.href.replace(/#.*$/, '').slice(u.protocol.length + 2); // 「//」より後ろ（# 以降は intent の区切りとぶつかるので落とす）
-    window.location.href = `intent://${rest}#Intent;scheme=${u.protocol.slice(0, -1)};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(u.href)};end`;
+    window.top.location.href = `intent://${rest}#Intent;scheme=${u.protocol.slice(0, -1)};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(u.href)};end`;
   });
 }
 
@@ -141,12 +142,12 @@ function setupSpotifyAppLinks() {
     document.addEventListener('visibilitychange', onLeave, { once: true });
     window.addEventListener('pagehide', onLeave, { once: true });
     window.addEventListener('blur', onLeave, { once: true }); // PC: デスクトップアプリが前に出る
-    window.location.href = uri;
+    window.top.location.href = uri;
     setTimeout(() => {
       document.removeEventListener('visibilitychange', onLeave);
       window.removeEventListener('pagehide', onLeave);
       window.removeEventListener('blur', onLeave);
-      if (!left && document.visibilityState === 'visible') window.location.href = webUrl;
+      if (!left && document.visibilityState === 'visible') window.top.location.href = webUrl;
     }, 1500);
   };
 
@@ -167,9 +168,9 @@ function setupSpotifyAppLinks() {
       const res = await fetch(`${a.getAttribute('href')}&json=1`, { credentials: 'same-origin' });
       const { url } = await res.json();
       const goUri = appUri(url);
-      if (goUri) openInApp(goUri, url); else window.location.href = url;
+      if (goUri) openInApp(goUri, url); else window.top.location.href = url;
     } catch {
-      window.location.href = a.href; // 聞けなかったら、今までどおりリダイレクトで飛ぶ
+      window.top.location.href = a.href; // 聞けなかったら、今までどおりリダイレクトで飛ぶ
     }
   });
 }
