@@ -150,6 +150,10 @@ function audio_player_html(string $src, string $title, ?int $size, ?array $chapt
         if (isset($chapterCtx['unconfirmed'])) {
             $html .= confirm_button_html('confirm_chapters', (string)$chapterCtx['key'], $chapterCtx['unconfirmed']);
         }
+        // 自動で付け終わったら app_player.js が出す（ページを移らなくても「未確認」が出るように）
+        if (array_key_exists('unconfirmed', $chapterCtx ?? []) && $chapterCtx['unconfirmed'] !== true) {
+            $html .= str_replace('<form ', '<form hidden data-ap-unconf ', confirm_button_html('confirm_chapters', (string)$chapterCtx['key']));
+        }
     }
     // 自前の操作部（ブラウザ標準のコントロールは Range が使えない環境でシークできないため）。吹き出し（チャプター）は再生位置の棒の上に並べる
     $html .= '</figcaption>'

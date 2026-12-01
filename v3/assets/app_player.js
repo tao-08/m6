@@ -762,6 +762,12 @@ function setupAudioPlayers(root = document) {
         chap.list = list;
         render();
         syncSel();
+        // 自動で付けたものは未確認になる（lib/chapter_job.php）: 「未確認に戻す」の旗を「未確認」ボタンに替える
+        const unconf = fig.querySelector('[data-ap-unconf]');
+        if (unconf) {
+          fig.querySelector('.confirm-form:not([data-ap-unconf])')?.remove();
+          unconf.hidden = false;
+        }
       } catch (e) {
         if (e.name !== 'AbortError') flashToast(e.message, 'error');
       }
