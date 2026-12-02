@@ -17,7 +17,14 @@ gh run download $id --dir $tmp --pattern 'abbey-*'
 $gpgFile = Get-ChildItem $tmp -Recurse -Filter '*.sql.gz.gpg' | Select-Object -First 1
 Write-Host "バックアップ: $($gpgFile.Name)"
 
-$pass = Read-Host 'BACKUP_PASSPHRASE' -AsSecureString
+# 合言葉は初回だけ聞いて、この PC のこのユーザーだけが読める形（DPAPI）で保存する。リセットは保存ファイルを消す
+$keyFile = Join-Path $env:LOCALAPPDATA 'abbey_pull_db.key'
+if (Test-Path $keyFile) {
+    $pass = Get-Content $keyFile | ConvertTo-SecureString
+} else {
+    $pass = Read-Host 'BACKUP_PASSPHRASE' -AsSecureString
+    $pass | ConvertFrom-SecureString | Set-Content $keyFile
+}
 $plain = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($pass))
 $gitBin = Join-Path (Split-Path (Split-Path (Get-Command git).Source)) 'usr\bin' # Git 付属の gpg / gzip
 $gpg = Join-Path $gitBin 'gpg.exe'
@@ -38,7 +45,7 @@ function Unlock($src, $dst) {
     if (-not $done) { $p.Kill() }
     Remove-Item $pf -Force
     if (-not $done) { Write-Host 'gpg が終わりません'; exit 1 }
-    if ($p.ExitCode -ne 0) { Write-Host '復号に失敗（合言葉が違う？）'; exit 1 }
+    if ($p.ExitCode -ne 0) { Remove-Item $keyFile -Force; Write-Host '復号に失敗。合言葉を消したので、もう一度実行して入れ直してください'; exit 1 }
 }
 $gz = Join-Path $tmp 'dump.sql.gz'
 Unlock $gpgFile.FullName $gz
@@ -57,7 +64,7 @@ $env:MYSQL_PWD = $cfg.pass
 $mysql = 'C:\xampp\mysql\bin\mysql.exe'
 $sql = Join-Path $tmp 'dump.sql'
 cmd /c "`"$gitBin\gzip.exe`" -dc `"$gz`" > `"$sql`"" # PowerShell の > は文字コードを変えるので cmd で書き出す
-& $mysql -u $cfg.user --default-character-set=utf8mb4 $cfg.name -e "source $($sql -replace '\\','/')"
+& $mysql -u $cfg.user --default-character-set=utf8mb4 $cfg.name -e "SET autocommit=0; SET unique_checks=0; SET foreign_key_checks=0; source $($sql -replace '\\','/'); COMMIT" # 1行ずつ保存すると遅いので、まとめて1回で保存する
 if ($LASTEXITCODE -ne 0) { Write-Host '取り込みに失敗'; exit 1 }
 Remove-Item $tmp -Recurse -Force
 $what = if ($tarGpg) { 'と添付画像・型紙' } else { '' }
