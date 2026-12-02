@@ -540,18 +540,14 @@ if (!$fromSheet && is_admin() && gemini_setlist_config() !== null) {
                          追加したばかりの曲: まだ保存していないので、押すとカードごとその場で消える -->
                     <?php if (!$isNew): ?><input type="hidden" name="<?= $base ?>[delete]" value="" data-song-delete><?php endif; ?>
                     <button type="button" class="song-card__delete" data-song-delete-btn aria-label="この曲を削除" title="この曲を削除"><?= icon(ICON_TRASH) ?></button>
-                    <?php if (is_admin()): ?>
                     <div class="song-lyrics-search">
                         <input type="search" maxlength="100" autocomplete="off" placeholder="歌詞の一部を入力" aria-label="歌詞の一部" data-lyrics-query>
                         <button type="button" class="btn btn--ghost btn--sm" data-lyrics-search>歌詞で検索</button>
                     </div>
-                    <?php endif; ?>
                 </div>
                 <!-- 🔍 の検索結果（assets/app_songs.js の setupTrackSearch が中身を入れる） -->
                 <div class="track-results" data-track-results hidden></div>
-                <?php if (is_admin()): ?>
                 <div class="track-results lyrics-results" data-lyrics-results hidden></div>
-                <?php endif; ?>
                 <div class="performers"<?= $isSe ? ' hidden' : '' ?>>
                     <?php foreach ($isSe ? [] : $members as $memberId => $m):
                         // 既存の曲: 記録どおり / 新しい曲: バンドの担当を初期値にして全員ON

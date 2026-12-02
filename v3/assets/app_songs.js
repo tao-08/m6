@@ -746,6 +746,20 @@ function setupLyricsSearch() {
   const list = document.querySelector('[data-song-list]');
   if (!list) return;
 
+  // 開いている間は cron が1秒ごとに歌詞検索の順番待ちを見る（cron は1分ごとにしか動けないため）。サーバー側の印は5分で切れるので4分ごとに更新する
+  const ping = () => {
+    if (document.hidden) return;
+    fetch('api_lyrics_search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken() },
+      credentials: 'same-origin',
+      body: JSON.stringify({ action: 'ping' }),
+    }).catch(() => {});
+  };
+  ping();
+  setInterval(ping, 240000);
+  document.addEventListener('visibilitychange', ping);
+
   const showMessage = (results, text, detail) => {
     const p = document.createElement('p');
     p.className = 'track-results__msg';
@@ -786,17 +800,25 @@ function setupLyricsSearch() {
       const artistInput = card.querySelector('[data-song-artist]');
       const artist = !omnibus ? (artistInput?.value.trim() || '') : '';
       const started = Date.now();
-      const res = await fetch('api_lyrics_search', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken() },
-        credentials: 'same-origin',
-        body: JSON.stringify({ q, artist }),
-      });
-      // 空の応答（サーバーが途中で切った）でも JSON の読み取りエラーをそのまま出さない
-      const raw = await res.text();
+      // サーバーは検索を裏で続けて id だけ先に返すので、終わるまで2秒ごとに結果を取りにいく（約15秒で応答を切られるため）
+      let payload = { q, artist };
+      let res;
       let data;
-      try { data = JSON.parse(raw); } catch { // ⓘ に応答の頭を出す（空なら時間切れなどでサーバーが途中で切れた）
-        data = { error: '歌詞検索に失敗しました。もう一度検索してください', detail: `HTTP ${res.status} ${raw.trim() ? raw.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) : '（空の応答）'} ${Math.round((Date.now() - started) / 1000)}秒` }; // 秒数で、サーバーに何秒で切られたかがわかる
+      for (;;) {
+        res = await fetch('api_lyrics_search', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken() },
+          credentials: 'same-origin',
+          body: JSON.stringify(payload),
+        });
+        // 空の応答（サーバーが途中で切った）でも JSON の読み取りエラーをそのまま出さない
+        const raw = await res.text();
+        try { data = JSON.parse(raw); } catch { // ⓘ に応答の頭を出す（空なら時間切れなどでサーバーが途中で切れた）
+          data = { error: '歌詞検索に失敗しました。もう一度検索してください', detail: `HTTP ${res.status} ${raw.trim() ? raw.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) : '（空の応答）'} ${Math.round((Date.now() - started) / 1000)}秒` }; // 秒数で、サーバーに何秒で切られたかがわかる
+        }
+        if (!res.ok || data.state !== 'running') break;
+        if (data.id) payload = { action: 'poll', id: data.id };
+        await new Promise((r) => setTimeout(r, 2000));
       }
       if (!res.ok || data.error) throw Object.assign(new Error(data.error || '歌詞検索に失敗しました'), { detail: data.detail });
       if (!Array.isArray(data.tracks) || data.tracks.length === 0) {

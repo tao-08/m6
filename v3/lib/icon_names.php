@@ -165,6 +165,7 @@ return [
     'mic',
     'military_tech',
     'mode',
+    'monitoring',
     'more_horiz',
     'more_time',
     'more_vert',

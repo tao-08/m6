@@ -7,6 +7,7 @@
  *     曲の検出: api_setlist_detect.php・api_setlist_bulk.php → setlist_job_run（lib/gemini_setlist.php）
  *     チャプター: api_audio_chapter.php・api_chapter_bulk.php → chapter_job_run（lib/chapter_job.php）
  *   同時に動くのは BG_WORKERS 本まで（worker-1〜N.lock の flock。空きが無ければすぐ終わる）。1本は順番待ちが無くなるまで古い順に続ける
+ *   歌詞検索の順番待ち（lyrics-*.json）も先にここで動かす（lyrics_worker。解析の枠とは別）。編集ページが開いている間だけ最大55秒居座って1秒ごとに見る
  *   お知らせのプッシュ通知（push_dispatch_due）も、解析の枠が空いていなくても毎回ここで送る
  *   lib/ は .htaccess で外から開けない。念のため、コマンドライン以外では何もしない
  */
@@ -20,6 +21,7 @@ require __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/chapter_job.php';
 require_once __DIR__ . '/gemini_setlist.php';
 require_once __DIR__ . '/push.php';
+require_once __DIR__ . '/lyrics_search.php';
 @set_time_limit(0);
 try {
     push_dispatch_due();
@@ -28,6 +30,13 @@ try {
 }
 if (!is_dir(ytdlp_dir())) {
     @mkdir(ytdlp_dir(), 0700, true);
+}
+
+// 歌詞検索（画面は順番待ちに積むだけ。lib/lyrics_search.php）。セットリスト編集ページが開いている間は1秒ごとに見て、最大55秒でここを抜ける
+try {
+    lyrics_worker();
+} catch (Throwable $e) {
+    error_log('cron lyrics: ' . $e->getMessage()); // 歌詞検索が失敗しても解析は止めない
 }
 
 $slot = null; // 開いたままにしておく（このプロセスが終わるまで、その枠を持つ）
