@@ -260,7 +260,7 @@
     const title = it && mc ? se?.title || gapLabel(it) : it?.title;
     const show = mc ? se || {} : it || {}; // ジャケット・アーティスト・アルバムを出す元
     titleEl.textContent = it ? title : '再生できる曲がありません';
-    bandEl.textContent = it ? `${it.band} ・ ${it.year ? `${String(it.year % 100).padStart(2, '0')}’ ` : ''}${it.live}` : ''; // 年度は下2桁（26’ 文化祭ライブ）
+    bandEl.textContent = it ? `${it.band} ・ ${it.year ? `’${String(it.year % 100).padStart(2, '0')} ` : ''}${it.live}` : ''; // 年度は下2桁（’26 文化祭ライブ）
     titleEl.disabled = !it;
     playBtns.forEach((b) => { b.disabled = !it; });
     nextBtns.forEach((b) => { b.disabled = queue.length < 2 && !hasMc(it); });
@@ -342,7 +342,7 @@
     }
     if ('mediaSession' in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({
-        title, artist: !mc && it.artist ? `${it.band}（${it.artist}）` : it.band, album: it.live,
+        title, artist: `${it.year ? `’${String(it.year % 100).padStart(2, '0')} ` : ''}${it.live}・${it.band}`, album: 'Abbey Road', // 通知に出るのは title と artist だけ
         artwork: !mc && it.art ? [{ src: it.art, sizes: '300x300' }] : [],
       });
     }
@@ -904,7 +904,7 @@
     const it = cur();
     const list = [['サイト全体', 'all', 0]];
     if (it) {
-      list.push(['再生中のライブ', 'live', it.live_id, `${it.year ? `${String(it.year % 100).padStart(2, '0')}’ ` : ''}${it.live}`], ['再生中のバンド', 'band', it.band_id, it.band]);
+      list.push(['再生中のライブ', 'live', it.live_id, `${it.year ? `’${String(it.year % 100).padStart(2, '0')} ` : ''}${it.live}`], ['再生中のバンド', 'band', it.band_id, it.band]);
       if (it.artist_id) list.push(['再生中のアーティスト', 'artist', it.artist_id, it.artist]);
     }
     innerDoc()?.querySelectorAll('[data-shuffle-menu] a[data-shuffle]').forEach((a) => {
