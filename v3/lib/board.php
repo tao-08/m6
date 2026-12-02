@@ -403,13 +403,13 @@ function board_signal_html(int $postId, array $report, bool $own): string
 }
 
 /** 通報のモーダル（理由のプルダウンと送信が同じ画面。開閉と送信は assets/app_board.js の setupBoardReport） */
-function board_report_modal_html(): string
+function board_report_modal_html(string $api = ''): string
 {
     $opts = '';
     foreach (BOARD_REPORT_REASONS as $k => $label) {
         $opts .= '<option value="' . $k . '">' . h($label) . '</option>';
     }
-    return '<dialog class="modal" data-board-report-dialog aria-labelledby="board-report-title"><form method="dialog" class="modal__body">'
+    return '<dialog class="modal" data-board-report-dialog' . ($api !== '' ? ' data-api="' . h($api) . '"' : '') . ' aria-labelledby="board-report-title"><form method="dialog" class="modal__body">'
         . '<h3 id="board-report-title" class="modal__title">' . icon('flag') . ' 通報</h3>'
         . '<label class="field"><span>理由</span><select data-board-report-reason>' . $opts . '</select></label>'
         . '<div class="form-actions"><button type="submit" class="btn btn--ghost">キャンセル</button>'

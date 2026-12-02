@@ -333,7 +333,7 @@ function setupBoardReport() {
     if (pending) return;
     pending = true;
     try {
-      const data = await apiPost('api_board_report', { post_id: id, ...body }, '通報できませんでした');
+      const data = await apiPost(dialog.dataset.api || 'api_board_report', { post_id: id, ...body }, '通報できませんでした');
       paint(id, data.count, data.mine);
     } catch (err) {
       toastText(err.message, 'flash flash--error', 'status');

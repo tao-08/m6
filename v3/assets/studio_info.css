@@ -54,7 +54,11 @@
 /* ピン: 赤い涙形（四角を45度回して角を1つだけ尖らせる） */
 .sinfo-pin span { display: block; width: 26px; height: 26px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
   background: var(--accent); border: 3px solid #fff; box-shadow: var(--shadow-sm); }
+/* 地図の吹き出し: Google 標準の閉じるボタンの行（高さ48px）が空白になるので、右上に重ねて本文を上から詰める */
+.gm-style-iw-chr { position: absolute; top: 0; right: 0; z-index: 1; }
+.sinfo-pop { font-size: var(--fs-sm); line-height: 1.5; padding: 10px 40px 10px 0; }
 .sinfo-pop a { font-weight: 800; }
+.sinfo-pop .small { font-size: var(--fs-xs); }
 /* 大学の吹き出し: 白い角丸の箱にロゴ＋下向きのしっぽ。スタジオのピンより下に重ねる（JS で zIndex: -1） */
 /* しっぽ = 三角形2枚（::before = 枠の色 / ::after = 白で少し小さく重ねて、枠線だけが残る）。先端が地点の真上に来る */
 .sinfo-campus__bubble { position: relative; box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 44px; height: 40px;

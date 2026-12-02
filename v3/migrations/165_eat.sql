@@ -20,6 +20,8 @@ CREATE TABLE eat_place (
     lat             DECIMAL(9,6)  NOT NULL,
     lng             DECIMAL(9,6)  NOT NULL,
     maps_url        VARCHAR(500)  NOT NULL DEFAULT '',
+    hours           TEXT          NULL,          -- 曜日ごとの営業時間（月→日の7件の JSON 配列）。投稿で初めて保存するときに Google から取る
+    hours_updated_at DATETIME     NULL,          -- hours を Google から取った日時。lib/eat_hours_cron.php が古い順に取り直す
     campus          VARCHAR(10)   NOT NULL,
     created_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (eat_place_id),
@@ -43,4 +45,18 @@ CREATE TABLE eat_review (
     KEY idx_eat_review_user (user_id),
     CONSTRAINT fk_eat_review_place FOREIGN KEY (eat_place_id) REFERENCES eat_place (eat_place_id) ON UPDATE CASCADE ON DELETE CASCADE,
     CONSTRAINT fk_eat_review_user FOREIGN KEY (user_id) REFERENCES user_account (user_id) ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ---------------------------------------------------------------------
+--  eat_report … 口コミの通報。1人1口コミ1件（掲示板の board_report と同じ作り）
+-- ---------------------------------------------------------------------
+CREATE TABLE eat_report (
+    eat_review_id INT UNSIGNED     NOT NULL,
+    user_id       INT UNSIGNED     NOT NULL,
+    reason        TINYINT UNSIGNED NOT NULL,  -- BOARD_REPORT_REASONS のキー
+    created_at    DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (eat_review_id, user_id),
+    KEY idx_eat_report_user (user_id),
+    CONSTRAINT fk_eat_report_review FOREIGN KEY (eat_review_id) REFERENCES eat_review (eat_review_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_eat_report_user FOREIGN KEY (user_id) REFERENCES user_account (user_id) ON UPDATE CASCADE ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

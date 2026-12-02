@@ -1,7 +1,7 @@
 /* =====================================================================
  *  assets/eat.js — おすすめ飲食店（eat.php）の動き
  * =====================================================================
- *  1. 地図（#eat-map）… Leaflet で OpenStreetMap を出し、#eat-pins のお店と、今のキャンパス（#eat-campus）の吹き出しを立てる
+ *  1. 地図（#eat-map）… Google マップを出し、#eat-pins のお店と、今のキャンパス（#eat-campus）の吹き出しを立てる
  *  2. 絞り込み・並び替え（#eat-filter）… キーワード・ジャンル・予算でカードとピンを隠し、新着・評価・近い順に並べ替える
  *  3. 口コミの開閉（[data-more-toggle]）… 2件目以降の口コミを出す / 隠す
  *  4. 投稿（#eat-post）… 「探す」で api_eat_search に聞いて候補を出し、選んだお店でフォームを開く。
@@ -28,6 +28,15 @@
     if (text !== undefined) n.textContent = text;
     return n;
   };
+  // ピンの中の柄（Material Symbols に無いもの。色は白、大きさは CSS の .sinfo-pin svg）
+  const svg = (body) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + body + '</svg>';
+  const PIN_SVG = {
+    matsu: '<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="#fff" stroke="none" d="M492.722,241.72c0,0,0-0.052-0.064-0.122c-8.134-12.015-18.527-22.346-30.544-30.48c0,0,0-0.058-0.065-0.058c-18.024-12.207-39.864-19.342-63.277-19.342c-8.262,0-16.274,0.941-24.034,2.565c-9.452-57.015-59.026-100.456-118.736-100.456c-59.712,0-109.284,43.441-118.738,100.456c-7.76-1.624-15.772-2.565-24.035-2.565C50.702,191.717,0,242.416,0,304.949c0,24.093,7.512,46.374,20.341,64.718c7.574,10.892,17.09,20.399,27.98,27.979c18.398,12.955,40.812,20.529,64.908,20.529c53.828,0,89.254-22.41,142.773-22.41c53.516,0,88.942,22.41,142.77,22.41c62.532,0,113.228-50.7,113.228-113.225C512,281.533,504.926,259.818,492.722,241.72z M181.704,337.15c-5.382,7.934-30.641-1.985-63.368-22.037c-30.518-18.698-41.018-37.222-35.632-45.149c5.378-7.928,25.5-3.661,55.12,16.435C167.434,306.502,187.082,329.222,181.704,337.15z M271.554,242.648c-2.994,41.418-9.088,67.451-15.553,67.451c-6.468,0-12.568-26.033-15.556-67.451c-2.688-37.176,3.577-71.349,15.556-71.349C267.977,171.299,274.239,205.472,271.554,242.648z M390.268,315.113c-32.726,20.052-57.989,29.97-63.367,22.037c-5.385-7.928,14.263-30.648,43.879-50.751c29.62-20.096,49.736-24.363,55.121-16.435C431.279,277.891,420.786,296.415,390.268,315.113z"/></svg>', // 松の葉（ユーザー提供のアイコン）
+    raimon: svg('<path transform="translate(12 12) scale(1) translate(-12 -12)" d="M20 20H4V4H20V16H8V8H16V12H12" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"/>'), // 雷文
+    fish: svg('<path d="M2 12C5 7 12 6 17.5 9.5L21.5 7.5V16.5L17.5 14.5C12 18 5 17 2 12Z" fill="#fff" stroke="#fff" stroke-width="1.5"/><circle cx="7" cy="11" r="1.3" fill="var(--c)" stroke="none"/>'), // 魚
+    beer: '<svg viewBox="170 175 1150 1150" aria-hidden="true"><g fill="#fff" stroke="#fff" stroke-width="56"><path d="M380 545C330 500 325 440 350 400C380 350 440 350 482 362C510 310 560 290 605 292C650 292 690 310 712 335C760 315 820 325 850 370C890 365 930 380 960 420C990 470 975 520 935 548H845C840 560 850 600 840 620C820 650 755 650 745 620C740 590 750 545 735 545H380Z"/><path d="M380 545V1150C380 1190 420 1205 460 1205H860C905 1205 935 1180 935 1135V545Z"/><path d="M935 650H1040C1085 650 1110 690 1110 735V960C1110 1010 1080 1040 1040 1040H935" fill="none" stroke-width="100"/><path d="M520 700V1030M657 700V1030M795 750V1030M380 1110H935" stroke="var(--c)"/></g></svg>', // ビールジョッキ（ユーザー提供の画像をなぞり、塗りつぶし）
+    gravy: '<svg viewBox="-150 -540 2300 1700" preserveAspectRatio="none" aria-hidden="true"><g fill="#fff" stroke="#fff" stroke-width="70" stroke-linejoin="round"><path d="M0 90C60 25 140 0 250 0C650 0 850 250 1100 252C1250 253 1400 235 1507 205L1578 258C1450 500 1300 610 1137 662L1192 805C1205 835 1195 872 1145 872H670C625 872 615 835 628 805L692 637C470 550 400 350 270 220C190 140 100 110 0 90Z"/><rect x="592" y="905" width="622" height="115" rx="30"/></g><path d="M1540 235A230 230 0 1 1 1625 545" stroke-width="90"/></svg>', // グレービーボート（ユーザー提供の画像をなぞったもの）
+  };
   const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
 
   // ===================================================================
@@ -37,68 +46,75 @@
     const box = document.getElementById('eat-map');
     const pins = readJson('eat-pins') || [];
     const campus = readJson('eat-campus');
-    if (!box || !campus || !window.L) return null;
-    const L = window.L;
+    if (!box || !campus) return null;
 
-    const map = L.map(box, { scrollWheelZoom: false }); // ページのスクロールで地図が拡大縮小しないように（スタジオマップと同じ）
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
-    }).addTo(map);
+    // Google マップの読み込み（非同期）が終わる前に絞り込み・カード操作が来ることがあるので、最後の条件を覚えておいて読み込み後に当てる
+    let pending = null;
+    let setVisible = (ids) => { pending = ids; };
+    let openPin = () => {};
 
-    // キャンパスの吹き出し（スタジオマップと同じ見た目。CSS は studio_info.css の .sinfo-campus）
-    const logo = document.getElementById('eat-campus').dataset.logo;
-    const cIcon = L.divIcon({
-      className: 'sinfo-campus',
-      html: '<span class="sinfo-campus__bubble"><img src="' + encodeURI(logo) + '" alt=""></span>',
-      iconSize: [44, 50], iconAnchor: [22, 50],
-    });
-    const campusMarker = L.marker([campus.lat, campus.lng], { icon: cIcon, title: '明治大学 ' + campus.name, keyboard: false }).addTo(map);
-
-    const icon = L.divIcon({ className: 'sinfo-pin', html: '<span></span>', iconSize: [26, 26], iconAnchor: [13, 26], popupAnchor: [0, -24] });
-    const markers = new Map(); // お店の id → マーカー
-    pins.forEach((p) => {
-      const pop = el('div', 'sinfo-pop');
-      const a = el('a', '', p.name);
-      a.href = '#eat-' + p.id;
-      pop.append(a, el('div', 'muted small', p.sub));
-      const m = L.marker([p.lat, p.lng], { icon, title: p.name }).bindPopup(pop).addTo(map);
-      // ピンを押したら、そのカードまでスクロールして目立たせる
-      m.on('click', () => focusCard(p.id, false));
-      markers.set(String(p.id), m);
-    });
-
-    // 表示範囲: キャンパスとピン全部が入るように。ピンが無ければキャンパスの周り
-    const fit = (shownMarkers) => {
-      if (shownMarkers.length) {
-        map.fitBounds(L.featureGroup([campusMarker, ...shownMarkers]).getBounds(), { padding: [30, 30], maxZoom: 17 });
-      } else {
-        map.setView([campus.lat, campus.lng], 16);
-      }
-    };
-    fit([...markers.values()]);
-
-    // 絞り込み（setupFilter）から呼ばれる: ids（Set）のピンだけ残す
-    const setVisible = (ids) => {
-      const shown = [];
-      markers.forEach((m, id) => {
-        if (ids.has(id)) {
-          if (!map.hasLayer(m)) m.addTo(map);
-          shown.push(m);
-        } else if (map.hasLayer(m)) {
-          map.removeLayer(m);
-        }
+    // Google の <script ... &callback=eatMapReady> が読み終わったら呼ぶ（eat.php の最後で読む）
+    window.eatMapReady = async () => {
+      const { Map, InfoWindow } = await google.maps.importLibrary('maps');
+      const { AdvancedMarkerElement } = await google.maps.importLibrary('marker');
+      const dark = document.documentElement.dataset.theme === 'dark';
+      const map = new Map(box, {
+        mapId: 'DEMO_MAP_ID', colorScheme: dark ? 'DARK' : 'LIGHT', gestureHandling: 'cooperative',
+        mapTypeControl: false, streetViewControl: false, center: { lat: campus.lat, lng: campus.lng }, zoom: 16,
       });
-      fit(shown);
-    };
-    const openPin = (id) => {
-      const m = markers.get(String(id));
-      if (m) {
-        map.panTo(m.getLatLng());
-        m.openPopup();
+      const info = new InfoWindow();
+      const pinEl = (cls, html) => { const d = el('div', cls); d.innerHTML = html; return d; }; // HTML は固定の文字だけ
+
+      // キャンパスの吹き出し（CSS は studio_info.css の .sinfo-campus）
+      const logo = document.getElementById('eat-campus').dataset.logo;
+      if (campus.univ !== false) { // 新宿など、キャンパスでないエリアには出さない
+        new AdvancedMarkerElement({
+          map, position: { lat: campus.lat, lng: campus.lng }, title: '明治大学 ' + campus.name, zIndex: -1,
+          content: pinEl('sinfo-campus', '<span class="sinfo-campus__bubble"><img src="' + encodeURI(logo) + '" alt=""></span>'),
+        });
       }
+
+      const markers = new window.Map(); // お店の id → マーカー（Map は Google の Map に隠れるので window.Map）
+      pins.forEach((p) => {
+        const pop = el('div', 'sinfo-pop');
+        const a = el('a', '', p.name);
+        a.href = '#eat-' + p.id;
+        a.addEventListener('click', (e) => { e.preventDefault(); focusCard(p.id, false); }); // 名前を押したときだけ、そのカードへスクロール
+        pop.append(a, el('div', 'muted small', p.sub));
+        const m = new AdvancedMarkerElement({ map, position: { lat: p.lat, lng: p.lng }, title: p.name, content: pinEl('sinfo-pin tag--c-' + p.color, '<span>' + (PIN_SVG[p.icon] || '<i class="icon icon--fill" aria-hidden="true">' + p.icon + '</i>') + '</span>') });
+        m.open = () => { info.setContent(pop); info.open({ map, anchor: m }); };
+        m.addListener('click', m.open); // ピンは吹き出しを開くだけ。スクロールしない
+        markers.set(String(p.id), m);
+      });
+
+      // 表示範囲: キャンパスとピン全部が入るように。ピンが無ければキャンパスの周り。寄りすぎないよう 16 まで
+      const fit = (list) => {
+        const all = [{ lat: campus.lat, lng: campus.lng }, ...list.map((m) => m.position)];
+        if (all.length === 1) { map.setCenter(all[0]); map.setZoom(16); return; }
+        const b = new google.maps.LatLngBounds();
+        all.forEach((q) => b.extend(q));
+        map.fitBounds(b, 30);
+        google.maps.event.addListenerOnce(map, 'idle', () => { if (map.getZoom() > 17) map.setZoom(17); });
+      };
+      fit([...markers.values()]);
+
+      // 絞り込み（setupFilter）から呼ばれる: ids（Set）のピンだけ残す
+      setVisible = (ids) => {
+        const shown = [];
+        markers.forEach((m, id) => {
+          const on = ids.has(id);
+          m.map = on ? map : null; // null = 地図から外す
+          if (on) shown.push(m);
+        });
+        fit(shown);
+      };
+      openPin = (id) => {
+        const m = markers.get(String(id));
+        if (m) { map.panTo(m.position); m.open(); }
+      };
+      if (pending) setVisible(pending);
     };
-    return { setVisible, openPin };
+    return { setVisible: (ids) => setVisible(ids), openPin: (id) => openPin(id) };
   };
 
   // カードを目立たせる（ピンから来たときはスクロール、カードから来たときは地図のポップアップを開く）
@@ -131,6 +147,7 @@
       // 空白で区切った語が「すべて」含まれるカードだけ残す（AND 検索）
       const words = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
       const shown = new Set();
+      const before = new Map(cards.map((c) => [c, c.getBoundingClientRect().top])); // 動く前の位置（FLIP）
       cards.forEach((c) => {
         const ok = (!genre.value || c.dataset.genre === genre.value)
           && (!price.value || c.dataset.price === price.value)
@@ -145,6 +162,14 @@
         near: (c) => Number(c.dataset.walk),
       }[sort.value] || ((c) => Number(c.dataset.order));
       [...cards].sort((a, b) => key(a) - key(b)).forEach((c) => list.appendChild(c));
+      // 並び替えのアニメーション: 前の位置から今の位置へすべらせる
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        cards.forEach((c) => {
+          if (c.hidden || !before.get(c)) return; // 隠れていたカード（top = 0）は動かさない
+          const dy = before.get(c) - c.getBoundingClientRect().top;
+          if (dy) c.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 300, easing: 'ease' });
+        });
+      }
 
       count.textContent = shown.size < cards.length ? shown.size + ' / ' + cards.length : '';
       if (empty) empty.hidden = shown.size > 0;
@@ -165,6 +190,14 @@
         const open = [...more].some((m) => m.hidden);
         more.forEach((m) => { m.hidden = !open; });
         btn.classList.toggle('is-open', open);
+      });
+    });
+    // 地図に戻る: 地図までスクロールして、そのお店のピンの吹き出しを開く
+    document.querySelectorAll('[data-to-map]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.closest('.eat-card').dataset.eatId;
+        focusCard(id, true);
+        document.getElementById('eat-map')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       });
     });
     document.querySelectorAll('.eat-card').forEach((card) => {
@@ -269,6 +302,15 @@
       });
     });
   };
+
+  // 「マップで見る」: Android は標準のマップアプリで開く。iPhone・PC は Google マップのリンクのまま（iPhone は Google マップのアプリがあればアプリで開く）
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-geo]');
+    if (!a || !/Android/.test(navigator.userAgent)) return;
+    e.preventDefault();
+    const ll = a.dataset.geo;
+    location.href = 'geo:' + ll + '?q=' + ll + '(' + encodeURIComponent(a.dataset.geoName) + ')';
+  });
 
   mapApi = setupMap();
   setupFilter();

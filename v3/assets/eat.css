@@ -17,19 +17,34 @@
 .eat-card:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
 .eat-card.is-focus { border-color: var(--accent); box-shadow: var(--ring); }
 .eat-card__head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.eat-card__top { margin-left: auto; }
 .eat-card__name { margin: 0; font-size: var(--fs-xl); font-weight: 800; }
 .eat-card__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 4px; }
 .eat-card__meta a { color: var(--muted); display: inline-flex; }
 .eat-card__meta a:hover { color: var(--accent); }
+.eat-closed { color: var(--danger); font-weight: 800; } /* 営業時間外 */
 .eat-stars { color: var(--accent); letter-spacing: .05em; white-space: nowrap; }
 .eat-card__foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+/* 口コミの開閉: ボタンの枠なしで、文字と矢印だけ */
+.eat-more { all: unset; display: flex; width: fit-content; margin-top: 8px; align-items: center; gap: 2px; padding: 4px 2px; cursor: pointer; color: var(--muted); font-size: var(--fs-md); font-weight: 500; }
+.eat-more:hover, .eat-more:focus-visible { color: var(--accent); }
 [data-more-toggle].is-open .icon { transform: rotate(180deg); }
 
 /* ---- 口コミ ---- */
 .eat-reviews { list-style: none; margin: 8px 0 0; padding: 0; }
 .eat-review { padding-block: 8px; border-top: 1px dashed var(--border); }
+/* 2件目以降の開閉: ふわっと出る・消える（hidden のまま display も遅らせる） */
+.eat-review[data-more] { opacity: 1; transition: opacity var(--t-base) ease, transform var(--t-base) ease, display var(--t-base) allow-discrete; }
+.eat-review[data-more][hidden] { opacity: 0; transform: translateY(-6px); }
+@starting-style { .eat-review[data-more]:not([hidden]) { opacity: 0; transform: translateY(-6px); } }
 .eat-review__head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
+.eat-review__menu { margin-top: 4px; }
 .eat-review__del { margin-left: auto; }
+.eat-review__edit { margin-left: auto; }
+.eat-review__edit + .eat-review__del { margin-left: 0; }
+/* 編集・削除は、枠なしの灰色。触れたときだけ色がつく */
+.eat-review__edit, .eat-review__del .icon-btn { border-color: transparent; background: none; color: var(--muted); }
+.eat-review__edit:hover, .eat-review__del .icon-btn:hover { color: var(--accent); }
 .eat-review__body { margin: 4px 0 0; font-size: var(--fs-md); overflow-wrap: anywhere; }
 
 /* ---- 投稿 ---- */
@@ -43,11 +58,28 @@
 .eat-result:hover, .eat-result:focus-visible { border-color: var(--accent); background: var(--accent-soft); }
 .eat-result__text { display: grid; flex: 1; min-width: 0; }
 .eat-result__km { white-space: nowrap; }
-.eat-post__form { display: grid; gap: 14px; }
+.eat-post__form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .eat-picked { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r-md); background: var(--accent-soft); }
 .eat-picked > div { flex: 1; min-width: 0; }
 .eat-post__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+/* ジャンルの色（app.css の tag--c-◯◯ にない2色。ピンも同じ色） */
+.tag--c-orange { --c: #e8890c; }
+.tag--c-brown  { --c: #8b5e34; }
+/* ピンはダークモードでも色を変えない（ライトの色で固定） */
+.sinfo-pin.tag--c-red    { --c: #c62f3e; }
+.sinfo-pin.tag--c-green  { --c: #148a55; }
+.sinfo-pin.tag--c-yellow { --c: #9a6a00; }
+.sinfo-pin.tag--c-blue   { --c: #2563eb; }
+.sinfo-pin.tag--c-purple { --c: #7653d6; }
+.sinfo-pin.tag--c-pink   { --c: #d6338a; }
+.sinfo-pin.tag--c-gray   { --c: #6c6a75; }
+.sinfo-pin[class*="tag--c-"] { background: none; width: 36px; height: 36px; }
+.sinfo-pin[class*="tag--c-"] span { background: var(--c); display: grid; place-items: center; color: #fff; width: 36px; height: 36px; }
+.sinfo-pin span > * { transform: rotate(45deg); } /* 涙形の回転を打ち消してアイコンを正立に */
+.sinfo-pin .icon { font-size: 22px; }
+.sinfo-pin svg { width: 24px; height: 24px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .eat-rate { margin-bottom: 0; }
+.eat-rate .tab { flex: 1 1 auto; justify-content: center; min-width: 0; padding-inline: 6px; }
 .eat-post__actions { display: flex; justify-content: flex-end; }
 
 @media (max-width: 600px) {
