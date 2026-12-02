@@ -1,6 +1,6 @@
 name: Backup
 
-# 3日おきに本番 DB のダンプを取り、暗号化して GitHub に30日間保存する。
+# 1日おきに本番 DB のダンプと添付画像・型紙のファイルを取り、暗号化して GitHub に30日間保存する。
 # 手動実行: Actionsタブ → Backup → Run workflow
 #
 # ⚠ このリポジトリは公開（PUBLIC）なので、アーティファクトは GitHub のアカウントがあれば誰でも落とせる。
@@ -12,8 +12,8 @@ name: Backup
 # 手順と復元のやり方は v3/README.md の「バックアップ」
 on:
   schedule:
-    # cron は UTC。18:00 UTC = 日本時間 3:00。日付の */3 は 1・4・7…日（月が変わると1日に戻るので、月末は間隔が短くなる）
-    - cron: '0 18 */3 * *'
+    # cron は UTC。18:00 UTC = 日本時間 3:00。日付の */2 は 1・3・5…日（31日のある月は31日と1日が続けて動く）
+    - cron: '0 18 */2 * *'
   workflow_dispatch:
 
 permissions:
@@ -44,6 +44,12 @@ jobs:
           test "$(zcat dump.sql.gz | tail -n 1)" = "-- backup complete" || { echo "::error::ダンプが最後まで書かれていません"; exit 1; }
           zcat dump.sql.gz | grep -q '^CREATE TABLE `user_account`' || { echo "::error::ダンプに user_account がありません"; exit 1; }
           echo "ダンプ: $(stat -c %s dump.sql.gz) バイト・$(zcat dump.sql.gz | grep -c '^CREATE TABLE') テーブル"
+          # 添付画像・型紙の PDF（DB の外にあるファイル）
+          curl --fail --silent --show-error --max-time 300 --retry 2 --retry-delay 10 \
+            -X POST -H "X-Backup-Token: ${BACKUP_TOKEN}" -d what=files -o files.tar.gz "$BACKUP_URL"
+          gzip -t files.tar.gz
+          tar -tzf files.tar.gz > files.txt # 壊れた tar ならここで失敗する
+          echo "ファイル: $(stat -c %s files.tar.gz) バイト・$(wc -l < files.txt) 個"
 
       - name: 暗号化
         env:
@@ -53,15 +59,21 @@ jobs:
           test -n "$BACKUP_PASSPHRASE" || { echo "::error::Secrets の BACKUP_PASSPHRASE が未設定です"; exit 1; }
           name="abbey-$(date -u +%Y%m%d-%H%M)"
           # 合言葉は標準入力で渡す（コマンドラインに出さない）。gpg の対称暗号は改ざんの検出もしてくれる
-          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
-            --symmetric --cipher-algo AES256 -o "${name}.sql.gz.gpg" dump.sql.gz
-          rm -f dump.sql.gz # 平文は残さない
+          enc() {
+            printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+              --symmetric --cipher-algo AES256 -o "$2" "$1"
+          }
+          enc dump.sql.gz "${name}.sql.gz.gpg"
+          enc files.tar.gz "${name}.tar.gz.gpg"
+          rm -f dump.sql.gz files.tar.gz files.txt # 平文は残さない
           echo "BACKUP_NAME=${name}" >> "$GITHUB_ENV"
 
       - name: 保存（30日）
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.BACKUP_NAME }}
-          path: ${{ env.BACKUP_NAME }}.sql.gz.gpg
+          path: |
+            ${{ env.BACKUP_NAME }}.sql.gz.gpg
+            ${{ env.BACKUP_NAME }}.tar.gz.gpg
           retention-days: 30
           if-no-files-found: error

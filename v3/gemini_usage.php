@@ -18,6 +18,7 @@ const USAGE_DAYS = 30;
 // shortcut: 単価は手で書いている。モデルや値段が変わったらここを直す
 const USAGE_PRICES = [
     'gemini-3.8-flash' => [['2000-01-01', 0.75, 3.75], ['2027-01-01', 1.50, 7.50]],
+    'gemini-4-hydrogen' => [['2000-01-01', 1.50, 7.50]], // 音声の単価は見つからなかったので、文と同じで計算している
 ];
 const USAGE_SEARCH_FREE = 5000;   // Google 検索つきは月5,000回まで無料（3.x のモデル全部で）
 const USAGE_SEARCH_PRICE = 0.014; // それを超えた1回あたりのドル

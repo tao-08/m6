@@ -6,7 +6,7 @@
  *  mysqldump はレンタルサーバーで使えるか分からないので、PHP だけで同じことをする。
  *  出す中身: 各テーブルの DROP / CREATE と INSERT。そのまま mysql に流せば元に戻る:
  *      gunzip -c backup.sql.gz | mysql -u ユーザー -p データベース名
- *  呼び出し元は backup_dump.php（GitHub Actions が3日おきに呼ぶ）
+ *  呼び出し元は backup_dump.php（GitHub Actions が1日おきに呼ぶ）
  *
  *  ・外部キーがあるので、先頭で FOREIGN_KEY_CHECKS を切る（テーブルの順番を気にしなくてよい）
  *  ・START TRANSACTION WITH CONSISTENT SNAPSHOT: 書き出している間に誰かが保存しても、
@@ -14,7 +14,7 @@
  *  ・BLOB 列（change_unit.snapshot）は文字として入れると壊れるので 0x…（16進）で出す
  *  ・login_attempt（ログイン失敗の記録）は入れない: 個人情報に近く、元に戻す価値もない
  *  ・最終行の「-- backup complete」は、途中で切れていないかを GitHub Actions が確かめる目印
- *  ・ファイル（掲示板などの添付画像・型紙の PDF）は DB の外にあるので、これには入らない
+ *  ・ファイル（添付画像・型紙の PDF）は下の backup_files で別に出す
  * =====================================================================
  */
 declare(strict_types=1);
@@ -93,4 +93,41 @@ function backup_dump(PDO $pdo, callable $out): void
         $pdo->exec('ROLLBACK'); // 読むだけ。スナップショットを手放す
         $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, $buffered);
     }
+}
+
+/** ファイルのバックアップに入れるフォルダ（v3/ からの相対パス）。storage/drive_cache はドライブから取り直せるので入れない */
+const BACKUP_FILE_DIRS = ['storage/live_images', 'assets/sheets/uploads'];
+
+/**
+ * BACKUP_FILE_DIRS の中身を tar（ustar）にして $out(文字列) に少しずつ渡す。展開は v3/ で tar -xzf
+ * PharData や ZipArchive はレンタルサーバーで使えるか分からないので、形式を直接書く
+ */
+function backup_files(string $root, callable $out, array $dirs = BACKUP_FILE_DIRS): void
+{
+    foreach ($dirs as $dir) {
+        foreach (glob("{$root}/{$dir}/*") ?: [] as $path) {
+            if (!is_file($path)) {
+                continue;
+            }
+            $size = (int)filesize($path);
+            // 名前は 100 バイトまでなので、フォルダは prefix 欄（155 バイト）に分けて入れる
+            $h = pack('a100a8a8a8a12a12a8a1a100a6a2a32a32a8a8a155a12',
+                basename($path), "0000644\0", "0000000\0", "0000000\0",
+                sprintf("%011o\0", $size), sprintf("%011o\0", (int)filemtime($path)), str_repeat(' ', 8),
+                '0', '', "ustar\0", '00', '', '', '', '', $dir, '');
+            $h = substr_replace($h, sprintf("%06o\0 ", array_sum(array_map('ord', str_split($h)))), 148, 8);
+            $out($h);
+            $left = $size;
+            if ($fp = @fopen($path, 'rb')) {
+                while ($left > 0 && !feof($fp) && ($chunk = fread($fp, min(65536, $left))) !== false && $chunk !== '') {
+                    $out($chunk);
+                    $left -= strlen($chunk);
+                }
+                fclose($fp);
+            }
+            // 読んでいる間に縮んだ・読めなかった分は 0 で埋める（ヘッダーの大きさとずれると以降が全部壊れる）
+            $out(str_repeat("\0", $left + (512 - $size % 512) % 512));
+        }
+    }
+    $out(str_repeat("\0", 1024)); // tar の終わりの印
 }

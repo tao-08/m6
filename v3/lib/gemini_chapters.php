@@ -9,6 +9,10 @@ declare(strict_types=1);
 
 const GEMINI_API = 'https://generativelanguage.googleapis.com';
 
+// 考える量の上限（トークン。出力と同じ単価で請求される）。曲の解析（GEMINI_SETLIST_THINKING）と同じ
+// shortcut: 1024 でチャプターの位置がずれないかは試していない。ずれるなら上げる
+const GEMINI_CHAPTER_THINKING = 1024;
+
 const GEMINI_CHAPTER_PROMPT = <<<'TXT'
 添付されたライブ音源を最初から最後まで聴き取り、「曲の開始（SONG_START）」「曲の終わり（SONG_END）」「MCの開始（MC_START）」のタイムスタンプ（MM:SS形式）を時系列順に抽出してください。
 
@@ -173,7 +177,7 @@ function gemini_audio_chapters(string $path, string $mime, string $key, string $
             'trigger_clue' => ['type' => 'STRING'],
         ],
         'required' => ['type', 'timestamp', 'trigger_clue'],
-    ]]], 'required' => ['events']]);
+    ]]], 'required' => ['events']], GEMINI_CHAPTER_THINKING);
     if (is_string($json)) {
         return $json;
     }

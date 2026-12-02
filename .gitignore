@@ -9,3 +9,6 @@
 
 # 手元で「YouTube から曲を検出」を動かしたときの途中経過（lib/ytdlp.php の ytdlp_dir）
 .abbey-ytdlp/
+
+# 手元の秘密情報
+.env

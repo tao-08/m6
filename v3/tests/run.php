@@ -1476,5 +1476,29 @@ foreach (glob(__DIR__ . '/../migrations/*.sql') as $f) {
 $migDup = array_filter($migDup, fn($v, $n) => count($v) > 1 && !in_array($n, [3, 114], true), ARRAY_FILTER_USE_BOTH);
 check('番号の重複なし（003・114は許可）', array_map(fn($v) => implode(', ', $v), $migDup), []);
 
+echo "backup files (tar)\n";
+require_once __DIR__ . '/../lib/backup.php';
+$tmp = sys_get_temp_dir() . '/abbey_tar_' . bin2hex(random_bytes(4));
+mkdir("$tmp/src/a/b", 0777, true);
+mkdir("$tmp/src/c", 0777, true);
+$want = ['a/b/x.jpg' => random_bytes(1000), 'a/b/y.pdf' => str_repeat('z', 512), 'c/e.png' => ''];
+foreach ($want as $k => $v) {
+    file_put_contents("$tmp/src/$k", $v);
+}
+$tar = '';
+backup_files("$tmp/src", function (string $s) use (&$tar): void { $tar .= $s; }, ['a/b', 'c']);
+check('512 の倍数', strlen($tar) % 512, 0);
+file_put_contents("$tmp/t.tar", $tar);
+(new PharData("$tmp/t.tar"))->extractTo("$tmp/out");
+$got = [];
+foreach ($want as $k => $_) {
+    $got[$k] = @file_get_contents("$tmp/out/$k");
+}
+check('展開すると元と同じ', $got, $want);
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($tmp, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $f) {
+    $f->isDir() ? rmdir((string)$f) : unlink((string)$f);
+}
+rmdir($tmp);
+
 echo $failed ?"\n{$failed} 件失敗\n" : "\nすべて成功\n";
 exit($failed ? 1 : 0);

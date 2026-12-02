@@ -1,9 +1,9 @@
 <?php
 /**
  * =====================================================================
- *  backup_dump.php — DB のバックアップ（SQL を gzip して返す）
+ *  backup_dump.php — バックアップ（DB の SQL、または POST what=files で添付画像・型紙の tar を gzip して返す）
  * =====================================================================
- *  人が開くページではない。GitHub Actions（.github/workflows/backup.yml）が3日おきに呼ぶ。
+ *  人が開くページではない。GitHub Actions（.github/workflows/backup.yml）が1日おきに呼ぶ。
  *  ダンプにはパスワードのハッシュ・メールアドレス・通知の購読情報まで入るので、入口は厳しくしてある:
  *    ・POST だけ。合言葉（config.php の backup_token）をヘッダー X-Backup-Token で受け取る
  *        - URL に載せない（URL はアクセスログに残る）
@@ -35,7 +35,8 @@ session_write_close(); // セッションのロックを手放す（時間がか
 set_time_limit(300);
 
 header('Content-Type: application/gzip');
-header('Content-Disposition: attachment; filename="abbey-' . date('Ymd-His') . '.sql.gz"');
+$files = ($_POST['what'] ?? '') === 'files';
+header('Content-Disposition: attachment; filename="abbey-' . date('Ymd-His') . ($files ? '.tar.gz"' : '.sql.gz"'));
 header('Cache-Control: no-store');
 while (ob_get_level() > 0) {
     ob_end_clean(); // 出力のバッファを切って、できた分から送る
@@ -43,7 +44,8 @@ while (ob_get_level() > 0) {
 
 // gzip しながら少しずつ送る（deflate_add は渡した分を圧縮して、できた分の文字列を返す）
 $gz = deflate_init(ZLIB_ENCODING_GZIP, ['level' => 6]);
-backup_dump(db(), static function (string $sql) use ($gz): void {
-    echo deflate_add($gz, $sql, ZLIB_NO_FLUSH);
-});
+$send = static function (string $s) use ($gz): void {
+    echo deflate_add($gz, $s, ZLIB_NO_FLUSH);
+};
+$files ? backup_files(__DIR__, $send) : backup_dump(db(), $send);
 echo deflate_add($gz, '', ZLIB_FINISH);
