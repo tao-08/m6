@@ -232,8 +232,11 @@
     // お店を選ぶ → フォームを出す。v = {placeId, name, address, genre, price, rating, menu, comment}（無い項目は初期値のまま）
     const pick = (v) => {
       form.elements.place_id.value = v.placeId;
-      form.querySelector('[data-picked-name]').textContent = v.name;
-      form.querySelector('[data-picked-address]').textContent = v.address || '';
+      // すでに登録済みのお店（カードから開いたとき）は DB の値が使われるので、直せない
+      for (const [k, val] of [['name', v.name], ['address', v.address || '']]) {
+        form.elements[k].value = val;
+        form.elements[k].readOnly = !!v.gid;
+      }
       if (v.genre && genreNames[v.genre]) form.elements.genre.value = v.genre;
       if (v.price) form.elements.price.value = String(v.price);
       if (v.rating) form.querySelector('[name="rating"][value="' + Number(v.rating) + '"]').checked = true;

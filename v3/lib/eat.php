@@ -51,6 +51,7 @@ const EAT_RADIUS_KM = 2.0;
 
 /** 営業時間の自動更新（lib/eat_hours_cron.php）。Google の料金（Place Details Enterprise: 月1,000回まで無料）に収まるよう、間隔と1回の件数を決める */
 const EAT_HOURS_REFRESH_DAYS = 30; // 取ってからこの日数がたったお店を取り直す
+const EAT_HOURS_MONTHLY_LIMIT = 1000; // 営業時間つきで Google を呼ぶ月の上限（Place Details Enterprise の無料枠）。超えたら営業時間なしで呼ぶ
 const EAT_HOURS_BATCH = 100;       // 1回の実行で取り直す最大件数（暴走しても課金が膨らまないように）
 const EAT_HOURS_ACTIVE_DAYS = 365; // 口コミがこの日数以内にあるお店だけ取り直す
 
@@ -217,11 +218,11 @@ function eat_search(string $q, array $campus): array
  * Place ID からお店の情報を取り直す（投稿のとき）。['name', 'address', 'lat', 'lng', 'maps_url', 'hours']
  *   見つからない・形がおかしければ RuntimeException
  */
-function eat_place_details(string $placeId): array
+function eat_place_details(string $placeId, bool $withHours = true): array
 {
     $p = eat_places_request(
         'https://places.googleapis.com/v1/places/' . rawurlencode($placeId) . '?languageCode=ja&regionCode=JP',
-        'id,displayName,formattedAddress,location,googleMapsUri,regularOpeningHours.weekdayDescriptions'
+        'id,displayName,formattedAddress,location,googleMapsUri' . ($withHours ? ',regularOpeningHours.weekdayDescriptions' : '') // 営業時間を足すと料金の区分が上がる
     );
     $lat = $p['location']['latitude'] ?? null;
     $lng = $p['location']['longitude'] ?? null;
@@ -248,6 +249,20 @@ function eat_hours_json(array $p): ?string
         return null;
     }
     return json_encode(array_map(fn($d) => mb_substr($d, 0, 80), array_values($days)), JSON_UNESCAPED_UNICODE);
+}
+
+/**
+ * 営業時間つきで Google を呼ぶ1回分を、今月の上限の中で確保する。確保できたら true（呼んでよい）、上限なら false
+ *   UPDATE の WHERE で「上限未満のときだけ +1」にしているので、同時に呼ばれても上限を超えない。呼びに行って失敗した分も数える（多めに数える側）
+ *   月は日本時間のカレンダー月。Google の請求の月とは数時間ずれる
+ */
+function eat_hours_reserve(PDO $pdo): bool
+{
+    $month = date('Y-m');
+    $pdo->prepare('INSERT IGNORE INTO eat_hours_usage (month, calls) VALUES (?, 0)')->execute([$month]);
+    $st = $pdo->prepare('UPDATE eat_hours_usage SET calls = calls + 1 WHERE month = ? AND calls < ?');
+    $st->execute([$month, EAT_HOURS_MONTHLY_LIMIT]);
+    return $st->rowCount() === 1;
 }
 
 /** 営業時間だけを取り直す（Place Details Enterprise の1回分）。お店が無ければ RuntimeException（code 404） */

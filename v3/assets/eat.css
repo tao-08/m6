@@ -61,6 +61,8 @@
 .eat-post__form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .eat-picked { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r-md); background: var(--accent-soft); }
 .eat-picked > div { flex: 1; min-width: 0; }
+.eat-picked__fields { display: grid; gap: 6px; }
+.eat-picked input[readonly] { color: var(--muted); }
 .eat-post__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 /* ジャンルの色（app.css の tag--c-◯◯ にない2色。ピンも同じ色） */
 .tag--c-orange { --c: #e8890c; }

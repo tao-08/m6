@@ -82,11 +82,14 @@ if (is_post()) {
         $savedCampus = (string)$place['campus'];
     } else {
         try {
-            $d = eat_place_details($placeId);
+            $d = eat_place_details($placeId, eat_hours_reserve($pdo)); // 上限なら営業時間なし（hours = null）。あとで cron が取る
         } catch (RuntimeException $e) {
             flash($e->getMessage(), 'error');
             redirect($back);
         }
+        // 店名・住所は投稿者が確認・修正した文字を保存する（空なら Google の値）
+        $d['name'] = mb_substr(trim((string)($_POST['name'] ?? '')), 0, 120) ?: $d['name'];
+        $d['address'] = mb_substr(trim((string)($_POST['address'] ?? '')), 0, 255) ?: $d['address'];
         $savedCampus = eat_nearest_campus($d['lat'], $d['lng']);
         if ($savedCampus === null) {
             flash('キャンパスから遠いお店は投稿できません', 'error');
@@ -245,7 +248,10 @@ render_header('おすすめ飲食店', 'tools');
             <input type="hidden" name="place_id" value="">
             <div class="eat-picked">
                 <?= icon('restaurant') ?>
-                <div><strong data-picked-name></strong><div class="muted small" data-picked-address></div></div>
+                <div class="eat-picked__fields">
+                    <input type="text" name="name" maxlength="120" required autocomplete="off" aria-label="店名" data-picked-name>
+                    <input type="text" name="address" maxlength="255" autocomplete="off" aria-label="住所" data-picked-address>
+                </div>
                 <button type="button" class="icon-btn icon-btn--sm" data-unpick aria-label="選び直す" title="選び直す"><?= icon('close') ?></button>
             </div>
             <div class="eat-post__grid">

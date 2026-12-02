@@ -2089,3 +2089,12 @@ CREATE TABLE eat_report (
     CONSTRAINT fk_eat_report_review FOREIGN KEY (eat_review_id) REFERENCES eat_review (eat_review_id) ON UPDATE CASCADE ON DELETE CASCADE,
     CONSTRAINT fk_eat_report_user FOREIGN KEY (user_id) REFERENCES user_account (user_id) ON UPDATE CASCADE ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ---------------------------------------------------------------------
+--  eat_hours_usage … 営業時間を Google から取った回数（月ごと。migrations/166）
+-- ---------------------------------------------------------------------
+CREATE TABLE eat_hours_usage (
+    month CHAR(7)      CHARACTER SET ascii NOT NULL,  -- 'YYYY-MM'
+    calls SMALLINT UNSIGNED NOT NULL DEFAULT 0,       -- その月に営業時間つきで Google を呼んだ回数（Place Details Enterprise）
+    PRIMARY KEY (month)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

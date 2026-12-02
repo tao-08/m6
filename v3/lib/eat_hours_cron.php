@@ -38,6 +38,10 @@ foreach ($targets as $t) {
         echo '  ', $t['name'], "\n";
         continue;
     }
+    if (!eat_hours_reserve($pdo)) {
+        echo "今月の上限（" . EAT_HOURS_MONTHLY_LIMIT . "回）に達したので止めました\n";
+        break;
+    }
     try {
         $upd->execute([eat_place_hours((string)$t['google_place_id']), $t['eat_place_id']]); // 営業時間が無いお店は null（= 消す）
         $fails = 0;
