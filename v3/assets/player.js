@@ -38,6 +38,33 @@
   const durEl = $('[data-shell-dur]');
   const audio = el; // YouTube も MP3 の音だけ流す（api_shuffle.php）
   const on = (name, fn) => el.addEventListener(name, fn);
+  // TEMP 原因調査: 裏で曲送りしたときの出来事を端末に残し、開き直したとき画面の上に出す（タップで消す）。調べ終わったら消す
+  const DBG = 'dbg_log';
+  const DEBUG = bar.hasAttribute('data-debug'); // 管理者だけ
+  const dbg = (m) => {
+    if (!DEBUG) return;
+    try {
+      const a = JSON.parse(localStorage.getItem(DBG) || '[]');
+      a.push(`${new Date().toTimeString().slice(0, 8)} ${document.visibilityState[0]} ${m}`);
+      localStorage.setItem(DBG, JSON.stringify(a.slice(-120)));
+    } catch (e) { /* 残せなくても動かす */ }
+  };
+  if (DEBUG) {
+    const old = JSON.parse(localStorage.getItem(DBG) || '[]');
+    if (old.length) {
+      const pre = document.createElement('pre');
+      pre.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:8px;overflow:auto;background:#000d;color:#fff;font:11px/1.4 monospace;white-space:pre-wrap';
+      pre.textContent = `${old.join('\n')}\n\n(タップで消す)`;
+      pre.addEventListener('click', () => { localStorage.removeItem(DBG); pre.remove(); });
+      document.body.append(pre);
+    }
+    dbg('--- 起動');
+    document.addEventListener('visibilitychange', () => dbg(`vis ${document.visibilityState}`));
+    document.addEventListener('freeze', () => dbg('FREEZE'));
+    document.addEventListener('resume', () => dbg('resume'));
+    addEventListener('pagehide', () => dbg('pagehide'));
+    ['play', 'pause', 'ended', 'error', 'emptied', 'abort', 'stalled', 'waiting', 'loadstart', 'playing'].forEach((n) => el.addEventListener(n, () => dbg(`audio ${n}${n === 'error' ? ` ${el.error?.code}` : ''}`)));
+  }
   const filterDlg = $('[data-shell-filter-dialog]');
   const KEY = 'shuffle_state'; // app_player.js の setupShuffleLinks も見る
   const POS = 'shuffle_pos';   // 止めた位置（音源の秒）。並びより頻繁に書くので分ける
@@ -347,9 +374,13 @@
     busy = true;
     if (play) loading(true); // 長さを調べている間も輪を回す（止めた pause では消さない）
     prepWait(it.src, 'サーバーが用意中'); // 長さを調べる要求は、サーバーがドライブから落とす・変換するのを待つ
-    if (!el.paused) el.pause();
+    // 鳴らすときは止めずに無音で待つ（裏で止めると、Android がメディア通知ごと落とす）。busy の間は timeupdate を見ない
+    // iOS は音量を変えられず前の曲が鳴ってしまうので、Android だけ
+    if (play && !el.paused && /Android/i.test(navigator.userAgent)) { ramp += 1; audio.volume = 0; } else if (!el.paused) el.pause();
     if (t > 0 || endOf(it) !== null) {
+      dbg('probe待ち');
       const total = await probe(it);
+      dbg(`probe済 ${total}`);
       if (my !== loadSeq || it !== cur()) return; // 待っている間に次へ進んだ
       if (total) {
         off = Math.round(t * it.size / total);
@@ -370,7 +401,8 @@
     elSrc = it.src;
     elEnd = capSec;
     srcSeq = my;
-    if (play) audio.play().catch(() => setIcon(false));
+    dbg(`src差替 play=${play}`);
+    if (play) audio.play().catch((e) => { dbg(`play失敗 ${e.name}`); setIcon(false); });
   };
   // i 曲目を用意する。play: true で鳴らす（false は止めておく）。at: 音源の秒（省略 = 曲の頭）
   let jumpNext = false; // 次に位置を出すとき、シークバーのつまみを滑らせる
@@ -708,8 +740,8 @@
   if ('mediaSession' in navigator) {
     navigator.mediaSession.setActionHandler('play', () => byHand(true));
     navigator.mediaSession.setActionHandler('pause', () => byHand(false));
-    navigator.mediaSession.setActionHandler('previoustrack', prev);
-    navigator.mediaSession.setActionHandler('nexttrack', next);
+    navigator.mediaSession.setActionHandler('previoustrack', () => { dbg('通知 前へ'); prev(); });
+    navigator.mediaSession.setActionHandler('nexttrack', () => { dbg('通知 次へ'); next(); });
   }
 
   // ポップアップ: 下のバー（ボタン以外のどこでも）・中のアイコンで開け閉め。外を押す・Esc で閉じる
