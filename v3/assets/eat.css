@@ -13,9 +13,10 @@
 /* ---- 地図の現在地ボタンと青い点 ---- */
 .eat-locate { all: unset; box-sizing: border-box; display: grid; place-items: center; width: 40px; height: 40px; margin: 0 10px 10px 0; cursor: pointer;
   border-radius: var(--r-sm); background: #fff; color: #666; box-shadow: var(--shadow-sm); }
+.eat-locate .icon { font-size: var(--fs-2xl); }
 .eat-locate:hover, .eat-locate:focus-visible { color: var(--accent); }
 .eat-locate:disabled { opacity: .5; cursor: wait; }
-.eat-here { width: 16px; height: 16px; border-radius: 50%; background: #1a73e8; border: 3px solid #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / .2), 0 1px 4px rgb(0 0 0 / .4); }
+.eat-here { width: 16px; height: 16px; border-radius: 50%; background: #1a73e8; border: 3px solid #fff; box-shadow: var(--shadow-sm); }
 
 /* ---- お店のカード ---- */
 .eat-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }

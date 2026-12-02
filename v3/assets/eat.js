@@ -128,7 +128,8 @@
           if (here) here.position = at;
           else here = new AdvancedMarkerElement({ map, position: at, title: '現在地', zIndex: 1000, content: el('div', 'eat-here') });
           map.panTo(at);
-        }, () => { locate.disabled = false; }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+          document.dispatchEvent(new CustomEvent('eat:here', { detail: at })); // 徒歩の分数を現在地から数え直す（setupFilter）
+        },() => { locate.disabled = false; }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
       });
       map.controls[google.maps.ControlPosition.RIGHT_BOTTOM].push(locate);
 
@@ -197,6 +198,19 @@
     };
     box.addEventListener('input', apply);
     box.addEventListener('change', apply);
+    // 現在地ボタンのあと: 徒歩の分数を現在地から数え直す（直線距離 × 1.25 ÷ 分速 80m。PHP の eat_walk_min と同じ）
+    document.addEventListener('eat:here', (e) => {
+      const rad = (d) => d * Math.PI / 180;
+      cards.forEach((c) => {
+        const lat = Number(c.dataset.lat), lng = Number(c.dataset.lng);
+        const dLat = rad(lat - e.detail.lat), dLng = rad(lng - e.detail.lng);
+        const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(e.detail.lat)) * Math.cos(rad(lat)) * Math.sin(dLng / 2) ** 2;
+        const min = Math.max(1, Math.round(2 * 6371 * Math.asin(Math.sqrt(h)) * 1000 * 1.25 / 80));
+        c.dataset.walk = min;
+        c.querySelector('[data-walk-min]').textContent = min;
+      });
+      if (sort.value === 'near') apply();
+    });
   };
 
   // ===================================================================

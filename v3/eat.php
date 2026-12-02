@@ -178,7 +178,7 @@ render_header('おすすめ飲食店', 'tools');
                 'price' => $mine['price'] ?? $p['price'], 'rating' => $mine['rating'] ?? 0, 'menu' => $mine['menu'] ?? '', 'comment' => $mine['comment'] ?? ''], $jsonFlags));
             ?>
             <li class="card eat-card" id="eat-<?= $p['id'] ?>" data-eat-id="<?= $p['id'] ?>" data-genre="<?= h($p['genre']) ?>" data-price="<?= $p['price'] ?>"
-                data-rating="<?= h((string)$p['avg']) ?>" data-count="<?= $p['count'] ?>" data-walk="<?= $p['walk'] ?>" data-order="<?= (int)$i ?>" data-hay="<?= h($hay) ?>">
+                data-rating="<?= h((string)$p['avg']) ?>" data-count="<?= $p['count'] ?>" data-walk="<?= $p['walk'] ?>" data-lat="<?= h((string)$p['lat']) ?>" data-lng="<?= h((string)$p['lng']) ?>" data-order="<?= (int)$i ?>" data-hay="<?= h($hay) ?>">
                 <div class="eat-card__head">
                     <h2 class="eat-card__name"><?= h($p['name']) ?></h2>
                     <span class="tag tag--c-<?= h(EAT_GENRE_COLORS[$p['genre']]) ?>"><?= h(EAT_GENRES[$p['genre']]) ?></span>
@@ -188,7 +188,7 @@ render_header('おすすめ飲食店', 'tools');
                     <span class="eat-stars" aria-label="評価 <?= h((string)$p['avg']) ?>"><?= h(eat_stars($p['avg'])) ?></span>
                     <span><?= h(number_format($p['avg'], 1)) ?> ・ <?= $p['count'] ?>件</span>
                     <span><?= icon('payments') ?> <?= h(EAT_PRICES[$p['price']]) ?></span>
-                    <span><?= icon('directions_walk') ?> <?= $p['walk'] ?>分</span>
+                    <span><?= icon('directions_walk') ?> <span data-walk-min><?= $p['walk'] ?></span>分</span>
                     <?php if ($p['today'] !== ''): ?><span<?= $p['open'] ? '' : ' class="eat-closed"' ?>><?= icon('schedule') ?> <?= h($p['today']) ?></span><?php endif; ?>
                 </div>
                 <ul class="eat-reviews">
