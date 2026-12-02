@@ -37,6 +37,14 @@ function lyrics_is_active(): bool
     return time() - (int)@filemtime(lyrics_active_path()) < LYRICS_ACTIVE_SEC;
 }
 
+/** 票を丸ごと書き換える。tmp に書いて rename するので、poll が空・途中の票を読むことがない */
+function lyrics_job_write(string $path, array $job): void
+{
+    $tmp = $path . '.tmp';
+    file_put_contents($tmp, json_encode($job, JSON_UNESCAPED_UNICODE));
+    rename($tmp, $path);
+}
+
 /** 順番待ちに積む。返り値は id */
 function lyrics_job_queue(string $q, string $artist): string
 {
@@ -64,14 +72,14 @@ function lyrics_job_run_next(): bool
     }
     if ($best === null) return false;
     [$file, $job] = $best;
-    file_put_contents($file, json_encode(['state' => 'running', 'at' => time()]), LOCK_EX);
+    lyrics_job_write($file, ['state' => 'running', 'at' => time()]);
     try {
         [$status, $body] = lyrics_search((string)$job['q'], (string)$job['artist']);
     } catch (Throwable $e) {
         error_log('lyrics search: ' . $e->getMessage());
         [$status, $body] = [502, ['error' => '歌詞検索に失敗しました。もう一度検索してください']];
     }
-    file_put_contents($file, json_encode(['state' => 'done', 'status' => $status, 'body' => $body, 'at' => time()], JSON_UNESCAPED_UNICODE), LOCK_EX);
+    lyrics_job_write($file, ['state' => 'done', 'status' => $status, 'body' => $body, 'at' => time()]);
     return true;
 }
 
@@ -98,8 +106,9 @@ function lyrics_worker(int $maxSec = 55): void
 function lyrics_job_poll(string $id): array
 {
     $path = lyrics_job_path($id);
+    if (!is_file($path)) return [404, ['error' => '検索が中断されました。もう一度検索してください']];
     $job = json_decode((string)@file_get_contents($path), true);
-    if (!is_array($job)) return [404, ['error' => '検索結果が見つかりません。もう一度検索してください']];
+    if (!is_array($job)) return [200, ['state' => 'running']]; // cron の書き込み中（空・途中）を読んだだけ。次の poll で読める
     if (($job['state'] ?? '') === 'done') {
         @unlink($path);
         return [(int)$job['status'], $job['body']];
