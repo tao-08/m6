@@ -317,6 +317,8 @@ form.row-form input, form.row-form select { flex: 1; min-width: 10em; }
 .tag--play { padding-inline: 0; border: 0; background: none; color: color-mix(in srgb, var(--text) 75%, color-mix(in srgb, var(--info) 50%, var(--ok))); cursor: default; } /* 右上のシャッフル（--text）に青緑を少しだけ */
 .tag--play .icon { display: block; font-size: calc((var(--label-h) + var(--label-h-lg)) / 2); vertical-align: 0; border-radius: 50%;
   background: radial-gradient(circle, color-mix(in srgb, currentColor 10%, transparent) 62%, transparent 63%); }
+html:not([data-theme="dark"]) .tag--play { color: #151a30; } /* ライトは黒にごく少しだけ紺。灰色の丸は無し */
+html:not([data-theme="dark"]) .tag--play .icon { background: none; }
 .tag--flag { padding: 0 2px; background: none; border: 0; color: var(--warn); text-decoration: none; } /* 楽器の確認待ちの旗（live.php） */
 .tag--flag .icon { font-size: 18px; vertical-align: 0; }
 
