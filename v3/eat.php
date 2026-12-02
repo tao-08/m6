@@ -81,6 +81,10 @@ if (is_post()) {
         $eatPlaceId = (int)$place['eat_place_id'];
         $savedCampus = (string)$place['campus'];
     } else {
+        if (!user_take('#u_eat', $userId, 10, 'HOUR')) { // Google の有料の問い合わせを使う前に、1人あたりの回数を絞る
+            flash('1時間に投稿できる店は10件までです', 'error');
+            redirect($back);
+        }
         try {
             $d = eat_place_details($placeId, eat_hours_reserve($pdo)); // 上限なら営業時間なし（hours = null）。あとで cron が取る
         } catch (RuntimeException $e) {
