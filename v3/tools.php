@@ -34,6 +34,8 @@ $tools = [
     ['special', 'redeem', 'スペシャルコンテンツ', 'みんなが作ったライブごとや年度ごとの動画・ファイルなどが閲覧できます。'],
     // 練習スタジオの情報・料金シミュレーション・地図（見るのも編集もログインしていれば誰でも。変更は編集履歴から復元できる = studio_info.php）
     ['studio_list', 'piano', 'スタジオ情報', '練習スタジオの料金・学割・機材・予約ページ。料金シミュレーションとスタジオマップ付き。'],
+    // キャンパス周辺の飲食店の口コミ（投稿はログインしていれば誰でも。削除は投稿した人と管理者 = eat.php）
+    ['eat', 'restaurant', 'おすすめ飲食店', 'キャンパス周辺の飲食店の口コミを投稿・検索できます。'],
     // 落ちものパズル（ログインしていれば誰でも。点数は自己ベストだけ block_best に残り、ランキングに出る）
     ['block', 'grid_view', 'ブロックパズル', 'テ◯リスができます。月間ランキング付き。'],
     // イントロクイズ（ログインしていれば誰でも。点数は自己ベストだけ intro_best に残り、ランキングに出る）
@@ -75,7 +77,7 @@ foreach (!empty(current_user()['member_id']) ? sched_todo_polls(db(), (int)curre
 // タブ: 行き先 => タブ。ここに無いツールは「便利ツール」に入る
 $tabs = ['data' => 'データ', 'useful' => '便利ツール', 'admin' => '運営ツール', 'game' => 'ゲーム'];
 $tabOf = [
-    'songs' => 'data', 'venue_list' => 'data', 'studio_list' => 'data', 'special' => 'data',
+    'songs' => 'data', 'venue_list' => 'data', 'studio_list' => 'data', 'eat' => 'data', 'special' => 'data',
     'tt_builder' => 'admin', 'studio' => 'admin', 'sheet_templates' => 'admin', 'intro_previews' => 'admin', 'gemini_usage' => 'admin', 'band_survey' => 'admin', 'setlist_jobs' => 'admin',
     'block' => 'game', 'intro' => 'game',
 ];

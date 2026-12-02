@@ -49,6 +49,7 @@ if (!$todo) {
     api_ok(['count' => 0]);
 }
 gemini_setlist_config() ?? fail(503, '曲の解析は使えません');
+api_ai_take($user);
 foreach ($todo as [$band]) { // cron の lib/cron_worker.php が出演順に動かし、全部終わったら通知する（setlist_job_run）
     setlist_job_put((int)$band['band_id'], ['state' => 'queued', 'at' => time(), 'q' => microtime(true), 'flex' => true,
         'user' => (int)$user['user_id'], 'batch' => $liveId, 'batch_name' => (string)$liveName]);

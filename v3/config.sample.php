@@ -81,6 +81,14 @@ return [
         'navitime' => [
             'api_key' => '',
         ],
+        // おすすめ飲食店（eat.php）の「お店を探す」に使う Google の Places API (New) のキー
+        //   上の YouTube と同じプロジェクトで「Places API (New)」も有効にし、キーの「APIの制限」に足せば、
+        //   ここは空のままで drive.api_key → youtube.api_key の順に使われる。別のキーにしたいときだけ入れる
+        //   ※ サーバーから呼ぶので、キーの「アプリケーションの制限」に「ウェブサイト（HTTP リファラー）」は付けない
+        //   ※ パスワードと同じ。人に見せない・git に入れない
+        'places' => [
+            'api_key' => '',
+        ],
         // ドライブのフォルダのファイルをバンドに割り当てる（live_drive.php）のに使う Google Drive API のキー
         //   上の YouTube と同じプロジェクトで「Google Drive API」も有効にし、キーの「APIの制限」に Drive API を足せば、
         //   ここは空のままで youtube.api_key が使われる。別のキーにしたいときだけ入れる

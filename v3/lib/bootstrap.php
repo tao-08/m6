@@ -572,6 +572,27 @@ function clear_failures(string $loginId): void
 }
 
 /**
+ * ログイン中の人の回数制限（料金のかかる外部 API 用）。同じ人が $window（'HOUR' か 'DAY'）の間に $max 回まで。
+ *   回数は login_attempt に記録して数える（guest_take と同じ借り方）。ip に 'u'＋user_id を入れるので、
+ *   ログイン失敗の IP 制限（too_many_failures）には数えられない
+ *   戻り値: 続けてよければ true（その場で1回分を記録する）
+ */
+function user_take(string $bucket, int $userId, int $max, string $window): bool
+{
+    $interval = $window === 'DAY' ? '1 DAY' : '1 HOUR';
+    $pdo = db();
+    $ip = 'u' . $userId;
+    $st = $pdo->prepare("SELECT COUNT(*) FROM login_attempt WHERE login_id = ? AND ip = ? AND attempted_at > NOW() - INTERVAL $interval");
+    $st->execute([$bucket, $ip]);
+    if ((int)$st->fetchColumn() >= $max) {
+        return false;
+    }
+    $pdo->prepare('INSERT INTO login_attempt (ip, login_id, attempted_at) VALUES (?, ?, NOW())')->execute([$ip, $bucket]);
+    $pdo->exec('DELETE FROM login_attempt WHERE attempted_at < NOW() - INTERVAL 1 DAY');
+    return true;
+}
+
+/**
  * パスワードを変える（account.php の変更・password_reset.php の再設定で共通）。
  * password_changed_at も新しくするので、ほかの端末は次のページ表示で require_login() にログアウトさせられる。
  * 戻り値は新しい password_changed_at。変えた本人の端末を残すときは $_SESSION['user']['pw_at'] に入れる
@@ -677,7 +698,7 @@ function notice_recent(int $userId, bool $system): array
  *  ログイン関係
  * ---------------------------------------------------------------------
  *  ログインに成功すると $_SESSION['user'] に次の配列が入る（login.php 参照）
- *    ['user_id' => 13, 'login_id' => 'tao_08', 'name' => '垰田圭吾',
+ *    ['user_id' => 13, 'login_id' => 'taro_01', 'name' => '山田太郎',
  *     'admin' => true/false, 'member_id' => 1 または null]
  * ===================================================================== */
 

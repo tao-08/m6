@@ -907,9 +907,22 @@ function setupLyricsSearch() {
         const root = suggest.attachShadow({ mode: 'open' });
         // 部品は OS の明るさで色が変わるので、サイトの明るさ（data-theme）に合わせる
         const dark = document.documentElement.dataset.theme === 'dark';
-        root.innerHTML = data.search_suggest
+        const html = data.search_suggest
           .replaceAll('(prefers-color-scheme: dark)', dark ? 'all' : 'not all')
           .replaceAll('(prefers-color-scheme: light)', dark ? 'not all' : 'all');
+        // HTML は外から来るので、script や on* などを取り除いてから入れる
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        doc.querySelectorAll('script, iframe, object, embed, link, meta, base, form').forEach((el) => el.remove());
+        doc.querySelectorAll('*').forEach((el) => {
+          for (const attr of [...el.attributes]) {
+            if (attr.name.toLowerCase().startsWith('on')) {
+              el.removeAttribute(attr.name);
+            } else if (['href', 'src', 'xlink:href'].includes(attr.name.toLowerCase()) && /^[\s]*javascript:/i.test(attr.value.replace(/[\u0000-\u0020]/g, ''))) {
+              el.removeAttribute(attr.name);
+            }
+          }
+        });
+        root.innerHTML = doc.head.innerHTML + doc.body.innerHTML; // <style> は head に入るので両方
         // そのままだと編集中のページが Google に移ってしまうので、別タブで開く
         root.querySelectorAll('a').forEach((a) => { a.target = '_blank'; a.rel = 'noopener'; });
         rows.push(suggest);

@@ -69,6 +69,21 @@ function api_user(?callable $allow = null, string $denied = ''): array
     return $user;
 }
 
+/**
+ * 料金のかかる AI（Claude・Gemini）を呼ぶ前に入れる。1人1日 AI_PER_DAY 回まで。管理者と幹部は数えない。
+ *   超えたら 429 の JSON を返して終わる。$user は api_user() の戻り値
+ */
+const AI_PER_DAY = 30;
+function api_ai_take(array $user): void
+{
+    if (is_admin() || is_executive()) {
+        return;
+    }
+    if (!user_take('#u_ai', (int)$user['user_id'], AI_PER_DAY, 'DAY')) {
+        fail(429, '今日の AI の利用は上限に達しました');
+    }
+}
+
 /** リクエスト本文の JSON を読む。php://input = 本文そのもの（JSON は $_POST に入らない）。読めなければ null */
 function api_body(): mixed
 {
