@@ -1,0 +1,103 @@
+<?php
+/**
+ * =====================================================================
+ *  gemini_usage.php — Gemini の使用量と概算の料金（管理者のみ。tools.php の運営ツールから入る）
+ * =====================================================================
+ *  lib/gemini_chapters.php の gemini_usage_log が残すログ（1行1回の JSON）を、直近30日の 日×処理 でまとめる。
+ *  料金は下の単価表から出す概算（ドル）。正しい額は Google AI Studio の請求で確認する。
+ *  表示するだけ（POST を受けない）。
+ * =====================================================================
+ */
+declare(strict_types=1);
+require __DIR__ . '/lib/bootstrap.php';
+require_once __DIR__ . '/lib/gemini_chapters.php';
+require_admin();
+
+const USAGE_DAYS = 30;
+// 100万トークンあたりのドル [この日から, 入力, 出力（考えた分も）]。2026-12 に ai.google.dev/gemini-api/docs/pricing で確認
+// shortcut: 単価は手で書いている。モデルや値段が変わったらここを直す
+const USAGE_PRICES = [
+    'gemini-3.8-flash' => [['2000-01-01', 0.75, 3.75], ['2027-01-01', 1.50, 7.50]],
+];
+const USAGE_SEARCH_FREE = 5000;   // Google 検索つきは月5,000回まで無料（3.x のモデル全部で）
+const USAGE_SEARCH_PRICE = 0.014; // それを超えた1回あたりのドル
+
+/** 1回分の概算（ドル）。単価が無いモデルは null */
+function usage_cost(array $r): ?float
+{
+    $rate = null;
+    foreach (USAGE_PRICES[$r['m'] ?? ''] ?? [] as [$from, $in, $out]) {
+        if ((int)$r['t'] >= strtotime($from)) $rate = [$in, $out];
+    }
+    if ($rate === null) return null;
+    $usd = (($r['a'] + $r['p']) * $rate[0] + ($r['o'] + $r['th']) * $rate[1]) / 1e6;
+    return !empty($r['x']) ? $usd / 2 : $usd; // Flex は半額
+}
+
+/** 処理の名前（ログには関数名・ファイル名が入っている） */
+function usage_label(string $f): string
+{
+    return match (true) {
+        $f === 'api_lyrics_search' => '歌詞検索',
+        str_starts_with($f, 'gemini_setlist') => '曲の解析',
+        str_contains($f, 'chapter') => 'チャプター',
+        default => $f,
+    };
+}
+
+$since = strtotime('-' . (USAGE_DAYS - 1) . ' days 00:00');
+$rows = [];         // "日付\0処理" => 合計
+$searchMonth = [];  // "Y-m" => Google 検索つきの回数（無料枠は月ごと）
+$fh = @fopen(gemini_usage_path(), 'r');
+while ($fh && ($line = fgets($fh)) !== false) {
+    $r = json_decode($line, true);
+    if (!is_array($r) || (int)($r['t'] ?? 0) < $since) continue;
+    $r += ['a' => 0, 'p' => 0, 'o' => 0, 'th' => 0];
+    $key = date('Y-m-d', (int)$r['t']) . "\0" . usage_label((string)($r['f'] ?? ''));
+    $row = &$rows[$key];
+    $row ??= ['n' => 0, 'in' => 0, 'out' => 0, 'usd' => 0.0, 'unknown' => false, 'g' => 0];
+    $row['n']++;
+    $row['in'] += $r['a'] + $r['p'];
+    $row['out'] += $r['o'] + $r['th'];
+    $cost = usage_cost($r);
+    $cost === null ? $row['unknown'] = true : $row['usd'] += $cost;
+    if (!empty($r['g'])) {
+        $row['g']++;
+        $searchMonth[date('Y-m', (int)$r['t'])] = ($searchMonth[date('Y-m', (int)$r['t'])] ?? 0) + 1;
+    }
+    unset($row);
+}
+if ($fh) fclose($fh);
+krsort($rows);
+
+$total = array_sum(array_column($rows, 'usd'));
+$thisMonth = $searchMonth[date('Y-m')] ?? 0;
+$searchUsd = max(0, $thisMonth - USAGE_SEARCH_FREE) * USAGE_SEARCH_PRICE;
+
+render_header('Gemini の使用量', 'tools');
+?>
+<h1>Gemini の使用量</h1>
+<div class="card">
+    <p>直近<?= USAGE_DAYS ?>日 約 <b>$<?= number_format($total, 2) ?></b>
+        <span class="muted small">・今月の Google 検索 <?= number_format($thisMonth) ?> / <?= number_format(USAGE_SEARCH_FREE) ?>回<?= $searchUsd > 0 ? '・超過分 約 $' . number_format($searchUsd, 2) : '' ?></span></p>
+    <?php if (!$rows): ?>
+        <p class="muted">直近<?= USAGE_DAYS ?>日の使用はありません。</p>
+    <?php else: ?>
+    <div class="table-scroll table-scroll--flush"><table class="table table--jobs">
+        <thead><tr><th>日付</th><th>処理</th><th>回数</th><th>入力</th><th>出力</th><th>料金</th></tr></thead>
+        <tbody>
+        <?php foreach ($rows as $key => $row): [$day, $label] = explode("\0", $key); ?>
+            <tr>
+                <td><?= h(date('n/j', strtotime($day))) ?></td>
+                <td><?= h($label) ?></td>
+                <td><?= number_format($row['n']) ?></td>
+                <td><?= number_format($row['in']) ?></td>
+                <td><?= number_format($row['out']) ?></td>
+                <td><?= $row['unknown'] ? '—' : '$' . number_format($row['usd'], 3) ?></td><?php // 単価表に無いモデルが混ざった日は出さない ?>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table></div>
+    <?php endif; ?>
+</div>
+<?php render_footer();

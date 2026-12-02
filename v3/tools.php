@@ -56,6 +56,7 @@ if (band_survey_ready() && (band_survey_can_create() || band_survey_list(db())))
 if (is_admin()) {
     $tools[] = ['intro_previews', 'headphones', '試聴の一括調査',
         '試聴を調べていない曲を探して、イントロクイズで出せる曲を増やします。', '管理者'];
+    $tools[] = ['gemini_usage', 'monitoring', 'Gemini の使用量', '日ごとの使用回数と概算の料金です。', '管理者'];
 }
 // 曲とチャプターの解析（ログインしていれば誰でも）。運営ツールの一番上
 array_unshift($tools, ['setlist_jobs', 'timer', 'ライブ音源の編集状況', 'セットリストとチャプターの登録状況です。']);
@@ -75,7 +76,7 @@ foreach (!empty(current_user()['member_id']) ? sched_todo_polls(db(), (int)curre
 $tabs = ['data' => 'データ', 'useful' => '便利ツール', 'admin' => '運営ツール', 'game' => 'ゲーム'];
 $tabOf = [
     'songs' => 'data', 'venue_list' => 'data', 'studio_list' => 'data', 'special' => 'data',
-    'tt_builder' => 'admin', 'studio' => 'admin', 'sheet_templates' => 'admin', 'intro_previews' => 'admin', 'band_survey' => 'admin', 'setlist_jobs' => 'admin',
+    'tt_builder' => 'admin', 'studio' => 'admin', 'sheet_templates' => 'admin', 'intro_previews' => 'admin', 'gemini_usage' => 'admin', 'band_survey' => 'admin', 'setlist_jobs' => 'admin',
     'block' => 'game', 'intro' => 'game',
 ];
 $grouped = array_fill_keys(array_keys($tabs), []);

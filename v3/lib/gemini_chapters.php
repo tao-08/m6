@@ -89,7 +89,7 @@ function gemini_call(string $url, string $key, array $opts, int $timeout): ?arra
     return $res;
 }
 
-/** 使ったトークン数を残すファイル（1行1回の JSON。setlist_jobs.php の「使用量」タブが読む） */
+/** 使ったトークン数を残すファイル（1行1回の JSON。gemini_usage.php が読む） */
 function gemini_usage_path(): string
 {
     require_once __DIR__ . '/ytdlp.php';
@@ -111,6 +111,7 @@ function gemini_usage_log(string $url, string $req, string $body): void
         if (str_starts_with($f['function'], 'gemini_') && !in_array($f['function'], ['gemini_call', 'gemini_usage_log', 'gemini_json', 'gemini_audio_json'], true)) {
             $func = $f['function'];
         }
+        if ($f['function'] === 'lyrics_search') $func = 'api_lyrics_search'; // 歌詞検索は cron で動くので、ファイル名では分からない
     }
     $audio = 0;
     foreach ($u['promptTokensDetails'] ?? [] as $d) {
@@ -119,6 +120,7 @@ function gemini_usage_log(string $url, string $req, string $body): void
     $line = json_encode([
         't' => time(), 'f' => $func, 'm' => preg_match('#/models/([^:]+):#', $url, $m) ? rawurldecode($m[1]) : '',
         'x' => str_contains($req, '"service_tier":"flex"') ? 1 : 0, // Flex（半額）
+        'g' => str_contains($req, '"google_search"') ? 1 : 0, // Google 検索つき（回数で別料金。gemini_usage.php）
         'a' => $audio, 'p' => (int)($u['promptTokenCount'] ?? 0) - $audio, // 入力: 音声 / 音声以外（文）
         'o' => (int)($u['candidatesTokenCount'] ?? 0), 'th' => (int)($u['thoughtsTokenCount'] ?? 0), // 出力 / 考えた分（出力と同じ単価）
     ]);
