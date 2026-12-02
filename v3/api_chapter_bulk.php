@@ -19,7 +19,7 @@ require_once __DIR__ . '/lib/youtube.php';
 require_once __DIR__ . '/lib/chapter_job.php';
 
 header('Content-Type: application/json; charset=utf-8');
-api_user();
+$user = api_user();
 
 $body = api_body();
 $liveId = is_array($body) && is_int($body['live_id'] ?? null) ? $body['live_id'] : 0;
@@ -65,6 +65,7 @@ if (!$todo) {
     api_ok(['count' => 0]);
 }
 chapter_job_config() ?? fail(503, '自動チャプターは未設定です');
+api_ai_take($user);
 foreach ($todo as [$id, $bandId]) {
     chapter_job_put($id, ['state' => 'queued', 'band_id' => $bandId, 'at' => time(), 'q' => microtime(true)]); // q: 出演順に動かす
 }

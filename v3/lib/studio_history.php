@@ -238,7 +238,8 @@ function studio_history_restore(PDO $pdo, int $historyId, ?int $userId, ?int $on
         $row['updated_by'] = $userId;
         unset($row['updated_at']);
         if ($now !== null) {
-            $set = array_diff(array_keys($row), ['studio_id']);
+            $columns = $pdo->query('SHOW COLUMNS FROM `studio`')->fetchAll(PDO::FETCH_COLUMN); // 今の studio の列だけ使う（古い履歴の列名を弾く）
+            $set = array_values(array_diff(array_intersect(array_keys($row), $columns), ['studio_id']));
             $pdo->prepare('UPDATE studio SET ' . implode(', ', array_map(static fn($c) => "`$c` = ?", $set)) . ' WHERE studio_id = ?')
                 ->execute([...array_map(static fn($c) => $row[$c], $set), $studioId]);
         } else {

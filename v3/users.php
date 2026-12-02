@@ -23,12 +23,12 @@ if (is_post()) {
     // 招待コードの変更は「どのユーザーか」が無いので、先に処理して終わる
     if (($_POST['action'] ?? '') === 'invite_code') {
         $code = trim((string)($_POST['invite_code'] ?? ''));
-        if (mb_strlen($code) > 50) {
-            flash('招待コードは50文字以内にしてください', 'error');
+        if ($code === '' || mb_strlen($code) > 50) {
+            flash('招待コードは1〜50文字で入力してください', 'error'); // 空だと誰でも登録できてしまう
         } else {
             set_invite_code($code, $me['user_id']);
             clear_failures('#invite'); // 古いコードでの失敗の記録で、新しいコードまで止まらないように
-            flash($code === '' ? '招待コードを無しにしました（誰でも新規登録できます）' : '招待コードを変更しました');
+            flash('招待コードを変更しました');
         }
         redirect(users_url($_GET)); // フォームは今の URL（並び順付き）に送られる
     }
@@ -173,9 +173,9 @@ render_header('ユーザー管理');
 <!-- 招待コード: 管理者はサークルの LINE などで共有するので、そのまま見えてよい（ログインのパスワードとは別物） -->
 <form method="post" class="card form-card" style="margin-bottom:18px">
     <h2 class="section-title section-title--card">招待コード</h2>
-    <p class="muted small">新規登録とパスワード再設定に必要な合言葉です。空にすると誰でも登録でき、パスワード再設定は使えなくなります。変えても、登録済みの人はそのままログインできます。</p>
+    <p class="muted small">新規登録とパスワード再設定に必要な合言葉です。変えても、登録済みの人はそのままログインできます。</p>
     <?= csrf_field() ?><input type="hidden" name="action" value="invite_code">
-    <label class="field"><span>招待コード（50文字以内）</span><input name="invite_code" value="<?= h($invite) ?>" maxlength="50" autocomplete="off"></label>
+    <label class="field"><span>招待コード（50文字以内）</span><input name="invite_code" value="<?= h($invite) ?>" maxlength="50" required autocomplete="off"></label>
     <div class="form-actions"><button class="btn btn--primary btn--sm" type="submit">保存</button></div>
 </form>
 

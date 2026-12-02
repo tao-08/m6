@@ -52,7 +52,10 @@ function album_http(string $url, array $headers = [], ?string $postBody = null, 
             CURLOPT_RETURNTRANSFER => true,                   // 結果を画面に出さず、戻り値として受け取る
             CURLOPT_TIMEOUT        => $timeoutSec,                 // 全体の待ち時間の上限
             CURLOPT_CONNECTTIMEOUT => 3,                      // 接続するまでの待ち時間の上限
-            CURLOPT_FOLLOWLOCATION => true,                   // リダイレクトされたら付いていく
+            CURLOPT_FOLLOWLOCATION => true,                   // リダイレクトされたら付いていく（HTTPS のみ・最大3回）
+            CURLOPT_PROTOCOLS      => CURLPROTO_HTTPS,        // 最初から HTTPS 以外は開かない
+            CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,       // リダイレクト先も HTTPS 以外は開かない
+            CURLOPT_MAXREDIRS      => 3,
             CURLOPT_HTTPHEADER     => $headers,
         ];
         if ($postBody !== null) {
@@ -73,6 +76,7 @@ function album_http(string $url, array $headers = [], ?string $postBody = null, 
         $http = [
             'timeout'       => $timeoutSec,
             'ignore_errors' => true, // 404 などでも警告を出さずに中身を返させる
+            'follow_location' => 0,  // リダイレクトは追わない（別のホストへ飛ばされるのを防ぐ）
             'header'        => implode("\r\n", $headers) . "\r\n",
         ];
         if ($postBody !== null) {

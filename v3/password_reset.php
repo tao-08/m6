@@ -5,7 +5,8 @@
  * =====================================================================
  *  ログインID と 招待コード（新規登録の合言葉。users.php で管理者が決める）を入力して、新しいパスワードを決める。
  *  招待コードを知っている = サークルの人、という前提で本人確認の代わりにしている。
- *    ⚠ つまり招待コードを知っている人なら、誰のアカウント（管理者も）でも再設定できる。
+ *    ⚠ つまり招待コードを知っている人なら、管理者以外の誰のアカウントでも再設定できる。
+ *      管理者のアカウントはここでは再設定できない（乗っ取り対策）。忘れたときは DB で password_hash を直接書き換える。
  *      招待コードが空のときは「ログインIDだけで誰でも再設定できる」ことになるので、この画面ごと止める。
  *  招待コードの総当たりは register.php と同じ仕組みで止める（失敗は '#invite' に数える）。
  *  再設定すると password_changed_at が変わるので、ログインしたままの他の端末もすべてログアウトになる（require_login）。
@@ -34,13 +35,16 @@ if ($invite !== '' && is_post()) {
     } elseif (too_many_failures('#invite', INVITE_MAX)) {
         $error = '失敗が続いたので、しばらく受け付けません。' . LOGIN_WINDOW_MINUTES . '分ほどたってからもう一度試してください';
     } else {
-        $st = db()->prepare('SELECT user_id, login_id FROM user_account WHERE login_id = ?');
+        $st = db()->prepare('SELECT user_id, login_id, is_admin FROM user_account WHERE login_id = ?');
         $st->execute([$loginId]);
         $account = $st->fetch();
         // 招待コードが違うのか ID が無いのかは教えない（ID を探られないように）。どちらも同じ失敗として数える
         if (!hash_equals($invite, (string)($_POST['invite_code'] ?? '')) || !$account) {
             record_failure('#invite');
             $error = 'ログインIDまたは招待コードが違います';
+        } elseif ($account['is_admin']) {
+            record_failure('#invite'); // 管理者のIDを探られても、総当たりと同じ回数で止まるように
+            $error = 'このアカウントは再設定できません。別の管理者に依頼してください';
         } else {
             set_password((int)$account['user_id'], $new);
             clear_failures($account['login_id']); // 忘れて何度も間違えた記録で、新しいパスワードまで止まらないように

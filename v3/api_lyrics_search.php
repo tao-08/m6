@@ -17,7 +17,7 @@ require_once __DIR__ . '/lib/api.php';
 require_once __DIR__ . '/lib/lyrics_search.php';
 
 header('Content-Type: application/json; charset=utf-8');
-api_user();
+$user = api_user();
 
 $body = api_body();
 $action = is_array($body) && is_string($body['action'] ?? null) ? $body['action'] : '';
@@ -49,6 +49,7 @@ if ($action === 'poll') {
 if (mb_strlen($q, 'UTF-8') < 3 || mb_strlen($q, 'UTF-8') > 100) {
     fail(400, '検索語は3〜100文字で入力してください');
 }
+api_ai_take($user);
 api_ok(['state' => 'running', 'id' => lyrics_job_queue($q, $requestedArtist)]);
 
 /**

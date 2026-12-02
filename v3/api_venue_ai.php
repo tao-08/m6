@@ -23,7 +23,7 @@ require_once __DIR__ . '/lib/venue_ai.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
-api_user(); // 未ログイン・POST 以外・CSRF 不一致はここで JSON のエラーを返して終わる
+$user = api_user(); // 未ログイン・POST 以外・CSRF 不一致はここで JSON のエラーを返して終わる
 if (!claude_enabled()) {
     fail(503, 'AI は設定されていません');
 }
@@ -45,6 +45,7 @@ $venue['extra'] = ai_extra_clean($_POST['extra'] ?? ''); // 追加指示（任�
 
 $images = api_ai_images(); // 1枚10MB・AI_MAX_IMAGES 枚まで（lib/api.php）
 
+api_ai_take($user);
 // AI の返事は数十秒かかるので、いったんセッションのロックを外す（同じ人の別タブが待たされないように）
 session_write_close();
 try {

@@ -104,6 +104,7 @@ if ($section !== null) { // ↻ はその場で待つ（1曲なので約20秒）
     // exclude[]: もう候補に出た曲名。押すたびに、まだ出ていない曲から探す
     $exclude = array_slice(array_map(static fn($t) => mb_substr(trim((string)$t), 0, 100), array_filter((array)($_POST['exclude'] ?? []), 'is_string')), 0, 60);
     $se = !empty($_POST['se']);
+    api_ai_take($user);
     try {
         // compare=1: ↻ の1回目（と「出た候補を戻す」の後）だけ、候補を試聴と聴き比べる。se=1: SE はコピー元の曲とは限らない
         $cands = gemini_setlist_one($audio, 'audio/mpeg', $cfg, !empty($_POST['tail']), $se ? null : $band['artist'], $exclude, !empty($_POST['compare']) && empty($_POST['tail']) && !$se, $se);
@@ -124,6 +125,7 @@ if (in_array(setlist_job_get($bandId)['state'] ?? '', ['queued', 'running'], tru
 $src !== '' || ($videoIds[0] ?? null) !== null || fail(400, 'YouTube のリンクがありません');
 $mp3s = $src !== '' ? [] : array_map(static fn($v) => band_video_mp3($bandId, $v), array_filter($videoIds));
 in_array(null, $mp3s, true) && fail(400, 'MP3 がない動画があります'); // 全部そろうまで検出しない
+api_ai_take($user);
 // 順番待ちに積むだけ。cron の lib/cron_worker.php が setlist_job_run で検出し、終わったら押した人に通知する
 setlist_job_put($bandId, ['state' => 'queued', 'at' => time(), 'q' => microtime(true), 'flex' => ($_POST['flex'] ?? '1') !== '0', 'user' => (int)$user['user_id']]
     + ($src !== '' ? ['src' => $src] : []));

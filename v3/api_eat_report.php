@@ -19,6 +19,9 @@ require_once __DIR__ . '/lib/eat.php';
 header('Content-Type: application/json; charset=utf-8');
 
 $user = api_user();
+if (!user_take('#u_eatrep', (int)$user['user_id'], 20, 'HOUR')) { // 通報と取り消しを繰り返して、口コミの投稿者に何度も通知を送らせない
+    fail(429, '操作が多すぎます。しばらくしてからやり直してください');
+}
 $body = api_body();
 $reviewId = is_int($body['post_id'] ?? null) ? $body['post_id'] : 0;
 $cancel = ($body['cancel'] ?? false) === true;

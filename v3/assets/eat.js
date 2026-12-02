@@ -112,6 +112,26 @@
         const m = markers.get(String(id));
         if (m) { map.panTo(m.position); m.open(); }
       };
+      // 現在地ボタン: 押したときだけ位置を取り、青い点を置いて地図を寄せる（位置はブラウザの中だけで使い、送らない）
+      let here = null;
+      const locate = el('button', 'eat-locate');
+      locate.type = 'button';
+      locate.setAttribute('aria-label', '現在地');
+      locate.title = '現在地';
+      locate.innerHTML = '<i class="icon" aria-hidden="true">my_location</i>';
+      locate.addEventListener('click', () => {
+        if (!navigator.geolocation) return;
+        locate.disabled = true;
+        navigator.geolocation.getCurrentPosition((pos) => {
+          locate.disabled = false;
+          const at = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          if (here) here.position = at;
+          else here = new AdvancedMarkerElement({ map, position: at, title: '現在地', zIndex: 1000, content: el('div', 'eat-here') });
+          map.panTo(at);
+        }, () => { locate.disabled = false; }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+      });
+      map.controls[google.maps.ControlPosition.RIGHT_BOTTOM].push(locate);
+
       if (pending) setVisible(pending);
     };
     return { setVisible: (ids) => setVisible(ids), openPin: (id) => openPin(id) };

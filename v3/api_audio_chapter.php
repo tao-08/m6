@@ -29,7 +29,7 @@ require_once __DIR__ . '/lib/chapter_job.php'; // chapter_job_edited
 
 header('Content-Type: application/json; charset=utf-8');
 
-api_user(); // 未ログイン・POST 以外・CSRF 不一致はここで JSON のエラーを返して終わる
+$user = api_user(); // 未ログイン・POST 以外・CSRF 不一致はここで JSON のエラーを返して終わる
 
 const AUDIO_CHAPTER_MAX = 200; // 1つの音源に付けられる数（際限なく増やされないように）
 const AUDIO_CHAPTER_MAX_MS = 86400000; // 24 時間
@@ -104,6 +104,7 @@ if (in_array($action, ['add', 'replace', 'auto', 'status', 'discard', 'numbers']
             api_ok($out + ['chapters' => audio_chapter_list(audio_chapters($pdo, $bandId)[$key] ?? [])]);
         }
         chapter_job_config() ?? fail(503, '自動チャプターは未設定です');
+        api_ai_take($user);
         chapter_job_put($id, ['state' => 'queued', 'band_id' => $bandId, 'at' => time(), 'q' => microtime(true)]); // cron の lib/cron_worker.php が動かす
         api_ok(['state' => 'queued']);
     }

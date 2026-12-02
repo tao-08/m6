@@ -21,7 +21,7 @@ require_once __DIR__ . '/lib/eat.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
-api_user(); // 401（未ログイン）→ 405（POST 以外）→ CSRF の順に確かめる
+$user = api_user(); // 401（未ログイン）→ 405（POST 以外）→ CSRF の順に確かめる
 
 $body = api_body();
 $q = is_array($body) ? mb_substr(trim((string)($body['q'] ?? '')), 0, 60) : '';
@@ -34,6 +34,9 @@ if ($q === '') {
 }
 if (!eat_search_allowed()) {
     fail(429, '検索が多すぎます。しばらくたってからもう一度お試しください');
+}
+if (!user_take('#u_eats', (int)$user['user_id'], 60, 'HOUR')) {
+    fail(429, '検索の回数が上限に達しました');
 }
 session_write_close(); // Google の応答を待つ間、同じ人のほかの画面を待たせない（回数の記録は上で済んでいる）
 

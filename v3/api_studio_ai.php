@@ -38,7 +38,7 @@ require_once __DIR__ . '/lib/studio_ai.php';
 header('Content-Type: application/json; charset=utf-8');
 
 // AI はお金がかかるので、スタジオを編集できる人だけ（今はログインしていれば誰でも）
-api_user(can_edit_studio(...), '利用できません');
+$user = api_user(can_edit_studio(...), '利用できません');
 if (!claude_enabled()) {
     fail(503, 'AI は設定されていません');
 }
@@ -61,6 +61,7 @@ if (($_POST['mode'] ?? '') === 'edit') {
     if ($instruction === '') {
         fail(400, '編集の指示を入力してください');
     }
+    api_ai_take($user);
     session_write_close(); // 検索のときと同じ。AI の返事を待つ間、セッションのロックを外す
     try {
         $proposal = studio_ai_edit(db(), $studioId, $instruction, $model);
@@ -103,6 +104,7 @@ $images = api_ai_images(); // 1枚10MB・AI_MAX_IMAGES 枚まで（lib/api.php�
 
 // セッションはこの処理の間ロックされる（同じ人の別タブの読み込みが待たされる）。
 // AI の返事は数十秒かかるので、いったん書き込みを終えてロックを外し、終わってから開き直す
+api_ai_take($user);
 session_write_close();
 try {
     $proposal = studio_ai_suggest($studio, $images, $model, $sections, $officialOnly);

@@ -18,6 +18,9 @@ require_once __DIR__ . '/audio_stream.php'; // 音源は 160 に置き換える�
 /** キャッシュの合計の上限（3GB） */
 const DRIVE_CACHE_MAX_BYTES = 3 * 1024 ** 3;
 
+/** 1ファイルの落とす大きさの上限（1GB）。超えたら途中で止める */
+const DRIVE_DOWNLOAD_MAX_BYTES = 1024 ** 3;
+
 function drive_cache_dir(): string
 {
     $dir = __DIR__ . '/../storage/drive_cache';
@@ -110,12 +113,16 @@ function drive_download(string $fileId, string $dest, int $dbSize, ?AudioLiveStr
     } catch (RuntimeException) {
         return ['nokey', 'no api key'];
     }
+    if ($dbSize > DRIVE_DOWNLOAD_MAX_BYTES) {
+        return ['toobig', 'file too large'];
+    }
     if (!($fp = @fopen($dest, 'wb'))) {
         return ['fs', 'cannot write cache'];
     }
     $status = 0;
     $len = -1;
     $errBody = '';
+    $total = 0;
     $ch = curl_init('https://www.googleapis.com/drive/v3/files/' . rawurlencode($fileId) . '?alt=media&supportsAllDrives=true');
     curl_setopt_array($ch, [
         CURLOPT_HTTPHEADER      => ['X-Goog-Api-Key: ' . $key, 'User-Agent: AbbeyRoad.online'], // キーは URL ではなくヘッダーで渡す
@@ -132,8 +139,12 @@ function drive_download(string $fileId, string $dest, int $dbSize, ?AudioLiveStr
             }
             return strlen($line);
         },
-        CURLOPT_WRITEFUNCTION   => static function ($c, string $chunk) use (&$status, &$errBody, $fp, $live): int {
+        CURLOPT_WRITEFUNCTION   => static function ($c, string $chunk) use (&$status, &$errBody, &$total, $fp, $live): int {
             if ($status === 200) {
+                $total += strlen($chunk);
+                if ($total > DRIVE_DOWNLOAD_MAX_BYTES) {
+                    return 0; // 上限を超えたら止める（呼び出し側が .part を消す）
+                }
                 $w = (int)fwrite($fp, $chunk); // 書けなかったら 0 を返して止める（ディスクが一杯など）
                 fflush($fp); // 待っているほかの要求が、書いた分から流す（drive_cache_follow）
                 $live?->feed($chunk);

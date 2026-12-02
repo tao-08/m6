@@ -20,17 +20,20 @@ if ($bandId > 0 && drive_id_valid($fileId)) {
     $st = db()->prepare('SELECT mime_type, size, name, title FROM band_drive_file WHERE band_id = ? AND file_id = ?');
     $st->execute([$bandId, $fileId]);
     $row = $st->fetch();
-    $mime = (string)($row['mime_type'] ?? '');
+    $mime = strtolower(trim(explode(';', (string)($row['mime_type'] ?? ''))[0])); // 「image/png; charset=…」のような付き方も揃える
     $size = (int)($row['size'] ?? 0);
     $dlName = $row ? drive_file_title($row) . '.' . (preg_match('/\.([A-Za-z0-9]{1,5})$/', (string)$row['name'], $m) ? $m[1] : 'bin') : '';
 }
-if (!(str_starts_with($mime, 'image/') && $mime !== 'image/svg+xml') && $mime !== 'application/pdf') {
+if (!(str_starts_with($mime, 'image/') && !str_contains($mime, 'svg')) && $mime !== 'application/pdf') {
     http_response_code(404);
     exit;
 }
 if ($mime === 'application/pdf') { // モーダルの iframe に入れるので、このサイト内の枠だけ許す
     header('X-Frame-Options: SAMEORIGIN');
     header("Content-Security-Policy: frame-ancestors 'self'");
+}
+if ($mime !== 'application/pdf') {
+    header('Content-Security-Policy: sandbox'); // 画像として開かれても script を動かさない
 }
 session_write_close(); // 落としている間、ほかの画面が待たされないように
 
