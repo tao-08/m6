@@ -11,7 +11,25 @@ New-Item -ItemType Directory $tmp | Out-Null
 # ローカル DB の接続情報は config.php から読む（画面に出さない）
 $cfg = php -r '$c = require $argv[1]; $d = $c[''local''][''db'']; preg_match(''~dbname=([^;]+)~'', $d[''dsn''], $m); echo json_encode([''name''=>$m[1],''user''=>$d[''user''],''pass''=>$d[''pass'']]);' "$root\v3\config.php" | ConvertFrom-Json
 
-$id = gh run list --workflow=backup.yml --status=success --limit 1 --json databaseId --jq '.[0].databaseId'
+# 先に Backup を手動で起動して、終わるまで待つ（スケジュール実行は遅れたり飛ばされたりするので）
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+$before = [long](gh run list --workflow=backup.yml --limit 1 --json databaseId --jq '.[0].databaseId')
+gh workflow run backup.yml --ref main
+$id = $null
+for ($i = 0; $i -lt 30 -and -not $id; $i++) {
+    Start-Sleep 2
+    $runs = gh run list --workflow=backup.yml --event=workflow_dispatch --limit 5 --json databaseId | ConvertFrom-Json
+    $id = ($runs | Where-Object { $_.databaseId -gt $before } | Select-Object -First 1).databaseId
+}
+if ($id) {
+    Write-Host 'バックアップを作成中...'
+    gh run watch $id --interval 5 --exit-status | Out-Null
+    if ($LASTEXITCODE -ne 0) { $id = $null }
+}
+if (-not $id) {
+    Write-Host 'バックアップの作成に失敗したので、前回のものを使います'
+    $id = gh run list --workflow=backup.yml --status=success --limit 1 --json databaseId --jq '.[0].databaseId'
+}
 if (-not $id) { Write-Host '成功したバックアップがありません'; exit 1 }
 gh run download $id --dir $tmp --pattern 'abbey-*'
 $gpgFile = Get-ChildItem $tmp -Recurse -Filter '*.sql.gz.gpg' | Select-Object -First 1
