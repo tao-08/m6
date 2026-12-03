@@ -197,6 +197,7 @@ render_header('おすすめ飲食店', 'tools');
                             <div class="eat-review__head">
                                 <span class="eat-stars"><?= h(eat_stars($r['rating'])) ?></span>
                                 <span class="muted small"><?= h(date('Y/n/j', strtotime((string)$r['date']))) ?></span>
+                                <?php if (sees_real_names($user)): ?><span class="muted small"><?= h($r['author']) ?></span><?php endif; ?>
                                 <?= board_signal_html($r['id'], $r['report'], $r['mine']) ?>
                                 <?php if ($r['mine']): ?>
                                     <button type="button" class="icon-btn icon-btn--sm eat-review__edit" data-write data-place="<?= $placeJson ?>" aria-label="編集" title="編集"><?= icon('edit') ?></button>

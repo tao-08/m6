@@ -304,8 +304,9 @@ function eat_search_allowed(): bool
 function eat_places(PDO $pdo, string $campus, int $userId): array
 {
     $st = $pdo->prepare('SELECT p.eat_place_id, p.google_place_id, p.name, p.address, p.lat, p.lng, p.maps_url, p.hours,
-            r.eat_review_id, r.user_id, r.genre, r.price, r.rating, r.menu, r.comment, r.updated_at
+            r.eat_review_id, r.user_id, r.genre, r.price, r.rating, r.menu, r.comment, r.updated_at, u.name AS author
         FROM eat_place p JOIN eat_review r ON r.eat_place_id = p.eat_place_id
+        LEFT JOIN user_account u ON u.user_id = r.user_id
         WHERE p.campus = ?
         ORDER BY r.updated_at DESC, r.eat_review_id DESC');
     $st->execute([$campus]);
@@ -324,7 +325,7 @@ function eat_places(PDO $pdo, string $campus, int $userId): array
         $places[$id]['reviews'][] = [
             'id' => (int)$r['eat_review_id'], 'mine' => (int)$r['user_id'] === $userId,
             'genre' => $r['genre'], 'price' => (int)$r['price'], 'rating' => (int)$r['rating'],
-            'menu' => $r['menu'], 'comment' => $r['comment'], 'date' => $r['updated_at'],
+            'menu' => $r['menu'], 'comment' => $r['comment'], 'date' => $r['updated_at'], 'author' => $r['author'] ?? '退会ユーザー', // 画面に出すのは「匿名を表示」の管理者だけ（eat.php）
         ];
     }
     $ids = [];
