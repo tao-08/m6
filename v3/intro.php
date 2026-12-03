@@ -63,7 +63,7 @@ render_header('イントロクイズ', 'tools');
             <div class="modal__body">
                 <div class="intro-modal__head">
                     <h2 class="modal__title" id="intro-scope-title">範囲</h2>
-                    <button type="button" class="icon-btn" data-act="scope-close" aria-label="閉じる" title="閉じる"><?= icon('close') ?></button>
+                    <button type="button" class="icon-btn icon-btn--plain icon-btn--lg" data-act="scope-close" aria-label="閉じる" title="閉じる"><?= icon('close') ?></button>
                 </div>
             <div class="intro-filters">
                 <label class="field"><span>年度</span>

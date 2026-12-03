@@ -835,7 +835,7 @@ if (!empty($poll['live_id'])) {
     $rsCommonArea = count($rsAreas) === 1 ? $rsAreas[0] : ''; // 部屋の広さが全部同じなら、スタジオ名の横に（1回分のときは今まで通り）。違うなら、部屋ごとに付ける
     ?>
     <dialog class="modal sch-reserve" data-auto-open aria-labelledby="sch-reserve-title">
-        <form method="dialog"><button class="icon-btn sch-reserve__close" aria-label="閉じる" title="閉じる"><?= icon('close') ?></button></form>
+        <form method="dialog"><button class="icon-btn icon-btn--plain icon-btn--lg sch-reserve__close" aria-label="閉じる" title="閉じる"><?= icon('close') ?></button></form>
         <div class="sch-reserve__body">
             <div class="sch-reserve__studio"><?= h(trim($rsStudio['name'] . ' ' . $rsCommonArea)) ?></div>
             <?php foreach ($reserveGroup as $i => $c): ?>

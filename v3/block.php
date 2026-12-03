@@ -94,7 +94,7 @@ $gestureRows = ['tapL' => '左半分タップ', 'tapR' => '右半分タップ', 
     <div class="modal__body">
         <div class="block-set__head">
             <h2 class="modal__title" id="block-set-title">操作設定</h2>
-            <button type="button" class="icon-btn" data-set="close" aria-label="閉じる" title="閉じる"><?= icon('close') ?></button>
+            <button type="button" class="icon-btn icon-btn--plain icon-btn--lg" data-set="close" aria-label="閉じる" title="閉じる"><?= icon('close') ?></button>
         </div>
 
         <h3 class="block-set__title">ジェスチャー</h3>

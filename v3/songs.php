@@ -695,7 +695,7 @@ render_header('楽曲データベース', 'tools');
             <h2 class="songs-add__title"><?= icon('library_music') ?> 楽曲情報を検索</h2>
             <div class="songs-add__search">
                 <input type="search" autocomplete="off" class="search" maxlength="100" placeholder="曲名 アーティスト名" data-song-q aria-label="曲を検索">
-                <button type="button" class="icon-btn" data-song-search aria-label="検索" title="検索"><?= icon('search') ?></button>
+                <button type="button" class="btn btn--primary" data-song-search aria-label="検索" title="検索"><?= icon('search') ?></button>
             </div>
             <ul class="songs-add__results" data-song-results></ul>
             <p class="songs-add__chosen small" data-song-chosen hidden></p>
