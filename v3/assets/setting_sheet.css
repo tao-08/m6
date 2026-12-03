@@ -123,12 +123,8 @@
   .sheet-card--stage { margin-inline: -16px; border-radius: 0; border-left: 0; border-right: 0; padding-inline: 33px; }
 }
 .stage-history { display: flex; gap: 4px; margin-top: -4px; }
-/* 1つ戻す・やり直す: うっすら青。押せないときは薄く */
-.stage-history .btn:not(.btn--danger) { background: rgb(59 130 246 / .12); color: rgb(37 99 235); border-color: rgb(59 130 246 / .25); }
 .stage-acts { display: flex; gap: 4px; margin-left: 8px; }
 .stage-acts[hidden] { display: none; }
-.stage-history .btn:disabled { opacity: .4; }
-[data-theme="dark"] .stage-history .btn:not(.btn--danger) { background: rgb(96 165 250 / .14); color: rgb(147 197 253); border-color: rgb(96 165 250 / .3); }
 
 .st-item {
   position: absolute;
@@ -207,7 +203,7 @@ html.is-typing .sheet-preview { top: 8px; bottom: calc(var(--kb, 0px) + 64px); }
 
 /* PDF の表示: 画面いっぱいの枠（上はヘッダーの下、下はボタンの上まで）。中はスクロールできる */
 .sheet-preview {
-  position: fixed; z-index: 25; left: 8px; right: 8px; top: 72px; bottom: calc(150px + env(safe-area-inset-bottom));
+  position: fixed; z-index: 25; left: 8px; right: 8px; top: 72px; bottom: calc(var(--fab-nav) + var(--fab-lift) + env(safe-area-inset-bottom));
   overflow: auto; padding: 8px; border-radius: var(--r-lg); border: 1px solid var(--border);
   background: var(--surface-2); box-shadow: var(--shadow); overscroll-behavior: contain; /* 中のスクロールを後ろの画面に伝えない */
   /* 1本指のスクロールはブラウザに任せ、2本指のピンチは JS で受け取る（ページ全体ではなくプレビューだけを拡大するため） */
@@ -215,7 +211,7 @@ html.is-typing .sheet-preview { top: 8px; bottom: calc(var(--kb, 0px) + 64px); }
 }
 /* 下の端は、下に貼り付く出力ボタンの上まで（ボタンを隠すと「閉じる」が押せなくなる） */
 @media (max-width: 760px) {
-  .sheet-preview { bottom: calc(150px + env(safe-area-inset-bottom)); }
+  .sheet-preview { bottom: calc(var(--fab-nav) + var(--fab-lift) + env(safe-area-inset-bottom)); }
 }
 @media (min-width: 761px) {
   .sheet-preview { left: auto; right: 24px; width: min(640px, calc(100vw - 48px)); bottom: 150px; }
@@ -287,4 +283,4 @@ html.is-typing .sheet-preview { top: 8px; bottom: calc(var(--kb, 0px) + 64px); }
 }
 
 /* シート内のボタンは白（元に戻す・やり直す・削除・PDF などの主ボタンは除く） */
-.sheet-card .btn:not(.btn--primary, .btn--danger, [data-undo], [data-redo], [aria-pressed="true"]) { background: #fff; color: #1a1a1a; border-color: var(--border); }
+.sheet-card .btn:not(.btn--primary, .btn--danger, .undo-float .btn, [aria-pressed="true"]) { background: #fff; color: #1a1a1a; border-color: var(--border); }

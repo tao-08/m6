@@ -443,14 +443,10 @@ render_header('セッティングシート編集', 'tools');
                 </div>
             </div>
             <input type="hidden" name="stage_png" value="">
-            <!-- 枠の下の行: 左に 1つ戻す・やり直す、右にプレビューのボタン。
-                 PC はここに並べ、プレビューを開いている間だけ「閉じる」を右下に浮かせる。スマホはどちらも浮かせる（app.css の .tpl-under） -->
+            <?= undo_redo_html() ?>
+            <!-- 枠の下の行: 右にプレビューのボタン。
+                 PC はここに並べ、プレビューを開いている間だけ「閉じる」を右下に浮かせる。スマホは浮かせる（app.css の .tpl-under） -->
             <div class="tpl-under">
-                <!-- 1つ戻す・やり直す（アイコンだけなので aria-label で読み上げ用の名前を付ける） -->
-                <div class="tpl-history">
-                    <button type="button" class="btn btn--sm" data-ed-undo aria-label="1つ戻す" title="1つ戻す（Ctrl+Z）" disabled><?= icon('undo') ?></button>
-                    <button type="button" class="btn btn--sm" data-ed-redo aria-label="やり直す" title="やり直す（Ctrl+Y）" disabled><?= icon('redo') ?></button>
-                </div>
                 <!-- 浮いたプレビュー。中身は setting_sheet?tpl_preview=1 の <iframe>（初めて開いたときに JS が作る）。
                      保存前の型紙を postMessage で渡し、仮の値で書いた PDF を出す -->
                 <button type="button" class="btn tpl-preview-btn" data-ed-preview aria-expanded="false"><?= icon('visibility') ?><span data-ed-preview-text>プレビュー</span></button>

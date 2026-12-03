@@ -1692,8 +1692,8 @@
      *  変わるたびに JSON の文字をまるごと履歴に積み、何番目を出しているか（histPos）を前後に動かす。
      *  戻した所から新しく変えたら、それより先（やり直せた分）は捨てる
      * ----------------------------------------------------------------- */
-    const undoBtn = root.querySelector('[data-ed-undo]');
-    const redoBtn = root.querySelector('[data-ed-redo]');
+    const undoBtn = root.querySelector('[data-undo]');
+    const redoBtn = root.querySelector('[data-redo]');
     let hist = [];
     let histPos = -1;
     function record() {

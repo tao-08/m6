@@ -2488,9 +2488,19 @@ body.is-album-dragging, body.is-album-dragging * { cursor: grabbing !important; 
      新しいボタン .is-entering = 今の位置でふわっと出る / 前のページのボタン .back-fabs--ghost の .is-leaving = 前の位置でふわっと消える
    マウスが使える端末では、乗っていないときは半透明（本文に重なっても読める）、乗ったら不透明
    スクロール中は透明度 70%（うっすら見える。.is-scrolling。JS が付け外し）。ただし PC で左の余白に入っているときは読む邪魔にならないので消さない */
-.back-fabs { position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 25; /* ヘッダー(20)より手前、スマホの下ナビ(30)より奥 */
+/* 画面の下に浮く部品は、下から ↶↷（.undo-float）→「← 前のページ」（.back-fabs）→ 選択中バー（.std-float）の順に、変数の足し算で積む
+   --fab-base = 一番下の高さ / --fab-undo・--fab-back = 出ている部品の高さ（無ければ 0）。部品を足すときはここに変数を足す */
+body { --fab-nav: 76px; --fab-lift: 74px; --fab-step: 52px; --fab-base: calc(16px + env(safe-area-inset-bottom)); --fab-undo: 0px; --fab-back: 0px; }
+body:has(.undo-float:not([hidden])) { --fab-undo: var(--fab-step); }
+body:has(.back-fabs:not(.back-fabs--ghost) .back-fab) { --fab-back: var(--fab-step); }
+body:has(.back-fabs:not(.back-fabs--ghost) .back-fab ~ .back-fab) { --fab-back: calc(var(--fab-step) * 2); }
+@media (max-width: 760px) {
+  body { --fab-base: calc(var(--fab-nav) + env(safe-area-inset-bottom)); } /* 画面下のタブバーの上 */
+  body:has(.songs-form, .back-fabs--lift) { --fab-base: calc(var(--fab-nav) + var(--fab-lift) + env(safe-area-inset-bottom)); } /* 保存ボタン（.sticky-actions）のさらに上 */
+}
+.back-fabs { position: fixed; left: 16px; bottom: calc(var(--fab-base) + var(--fab-undo)); z-index: 25; /* ヘッダー(20)より手前、スマホの下ナビ(30)より奥 */
   display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
-  transition: opacity var(--t-base) ease; } /* スクロールで消える・戻る、ボタンが出る・消えるは全部同じ 0.25 秒の ease */
+  transition: opacity var(--t-base) ease, bottom var(--t-base) ease; } /* スクロールで消える・戻る、ボタンが出る・消えるは全部同じ 0.25 秒の ease。↶↷ が出る・消えるときは上下に滑る */
 .back-fab { display: inline-flex; align-items: center; gap: 4px; max-width: min(50vw, 260px); padding: 8px 14px 8px 10px; border-radius: var(--r-full);
   background: #dfe9fb; color: #1d3766; border: 1px solid #c3d4f2; box-shadow: var(--shadow); font-size: var(--fs-sm); font-weight: 600; text-decoration: none;
   transition: transform var(--t-fast) ease, opacity var(--t-base) ease; }
@@ -2515,8 +2525,7 @@ body.is-album-dragging, body.is-album-dragging * { cursor: grabbing !important; 
 .back-fab .icon { flex: none; font-size: 18px; }
 .back-fab__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 長いページ名は「…」 */
 @media (max-width: 760px) {
-  .back-fabs { left: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); } /* 画面下のタブバーの上 */
-  .back-fabs--lift { bottom: calc(150px + env(safe-area-inset-bottom)); }      /* 下に固定の保存ボタン（.sticky-actions）のさらに上 */
+  .back-fabs { left: 12px; }
 }
 /* スクロール中は透明度 70%（opacity .3）にする: スマホと、左の余白にボタンが入らない幅の PC（本文に重なるので）。余白に入る幅（下の 1560px 以上）では消さない
    消すときも戻すときも同じ 0.25 秒の ease */
@@ -2532,8 +2541,8 @@ body.is-album-dragging, body.is-album-dragging * { cursor: grabbing !important; 
 /* 曲の編集: 左の余白にボタンが入らない幅（1560px 未満）の PC は、スマホと同じく左下に積む
    PC の保存ボタン（.sticky-actions）は右に寄った小さい枠で、左下は空いている → 左下の端に詰めて、下から 元に戻す / やり直す → 「← 前のページ」 */
 @media (min-width: 761px) and (max-width: 1559px) {
-  body:has(.undo-float:not([hidden])) .undo-float { left: 20px; top: auto; bottom: calc(16px + env(safe-area-inset-bottom)); }
-  body:has(.undo-float:not([hidden])) .back-fabs { top: auto; bottom: calc(64px + env(safe-area-inset-bottom)); }
+  body:has(.undo-float:not([hidden])) .undo-float { left: 20px; }
+  body:has(.undo-float:not([hidden])) .back-fabs { top: auto; bottom: calc(var(--fab-base) + var(--fab-undo)); }
 }
 /* 左の余白にボタンが入る幅では、余白の右端（本文のすぐ左）に寄せる
    本文は幅 1120px の中央寄せ（.container）で、中に 16px の余白がある → 本文の左端は 50% - 560px + 16px。
@@ -2616,7 +2625,7 @@ body.is-album-dragging, body.is-album-dragging * { cursor: grabbing !important; 
   .in-shell .nav__link { padding-block: 5px; } /* 低くして、その分を外枠の下のバーに回す */
   /* iOS は 16px 未満の入力欄を押すと画面を拡大し、戻らないまま（フッターなどが大きく見える）。各入力欄の指定より強くするため !important */
   input, select, textarea { font-size: var(--fs-lg) !important; }
-  .sticky-actions { bottom: 76px; } /* 下に固定の保存ボタンは、タブバーの上に出す */
+  .sticky-actions { bottom: var(--fab-nav); } /* 下に固定の保存ボタンは、タブバーの上に出す */
 }
 @media (max-width: 600px) {
   body { font-size: var(--fs-md); }
@@ -2844,7 +2853,7 @@ body.is-album-dragging, body.is-album-dragging * { cursor: grabbing !important; 
 .ed-k-stage_auto .ed-body { stroke-dasharray: 4 3; } /* 自動配置の範囲は点線（セット図の枠と見分ける） */
 /* 型紙のプレビュー: ボタンは枠の下の行（.tpl-under）の右。開いている間は「閉じる」が右下に浮き、その上に枠が浮く（中は setting_sheet?tpl_preview=1 の iframe）。
  * 見た目はセッティングシート作成の画面のプレビュー（setting_sheet.css の .sheet-preview）に合わせる */
-.tpl-under { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.tpl-under { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .tpl-preview-btn { gap: 4px; box-shadow: var(--shadow); }
 .tpl-preview-btn[aria-expanded="true"] { position: fixed; right: 24px; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 26;
   background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
@@ -2862,16 +2871,9 @@ body.is-album-dragging, body.is-album-dragging * { cursor: grabbing !important; 
   .float-win.is-moving iframe { pointer-events: none; }
   .tpl-preview iframe { height: calc(100% - 22px); }
 }
-/* 1つ戻す・やり直す: PC は枠のすぐ下。スマホは左下に浮かせる（「← 前のページ」（.back-fabs）が出ているときはその上に積む） */
-.tpl-history { display: flex; gap: 6px; }
-.tpl-history .btn { background: color-mix(in srgb, rgb(59 130 246) 14%, var(--surface)); color: rgb(37 99 235); border-color: rgb(59 130 246 / .3); box-shadow: var(--shadow); }
-.tpl-history .btn:disabled { opacity: .4; }
-[data-theme="dark"] .tpl-history .btn { background: color-mix(in srgb, rgb(96 165 250) 16%, var(--surface)); color: rgb(147 197 253); border-color: rgb(96 165 250 / .3); }
 @media (max-width: 760px) {
-  .tpl-preview-btn, .tpl-preview-btn[aria-expanded="true"] { position: fixed; z-index: 26; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); } /* 画面下のタブバーの上 */
-  .tpl-preview { left: 8px; right: 8px; width: auto; bottom: calc(136px + env(safe-area-inset-bottom)); }
-  .tpl-history { position: fixed; z-index: 26; margin: 0; left: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); }
-  body:has(.back-fabs:not(.back-fabs--ghost) .back-fab) .tpl-history { bottom: calc(128px + env(safe-area-inset-bottom)); }
+  .tpl-preview-btn, .tpl-preview-btn[aria-expanded="true"] { position: fixed; z-index: 26; right: 12px; bottom: var(--fab-base); } /* 画面下のタブバーの上 */
+  .tpl-preview { left: 8px; right: 8px; width: auto; bottom: calc(var(--fab-base) + 60px); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .tpl-preview:not([hidden]) { animation: tpl-preview-in var(--t-base) var(--ease-out); transform-origin: right bottom; }
@@ -2911,10 +2913,10 @@ body.is-album-dragging, body.is-album-dragging * { cursor: grabbing !important; 
 .icon-btn--plain .icon { font-size: 18px; translate: 0 -1px; } /* 日本語は字が行の上寄りに見えるので、横に並ぶ文字の見た目の中心に合わせる */
 .icon-btn--plain:is(:hover, .is-active) { border-color: transparent; }
 .icon-btn--plain:hover { color: var(--accent); }
-.notifmenu__panel { width: 300px; max-width: calc(100vw - 24px); grid-template-columns: minmax(0, 1fr); } /* 列を幅いっぱいに（auto だとタブの max-content に縮んで、右の文字や区切り線が欠けた） */
-@media (max-width: 760px) { .notifmenu__panel { position: fixed; right: 12px; top: 56px; } } /* スマホ: ベルの真下だと左にはみ出すので、画面の右端に出す。PCはベルの真下 */
 .icon-btn--plain.icon-btn--lg { width: 36px; } /* 一回り大きい丸なし（モーダルの閉じるなど）。icon-btn--plain と一緒に使う */
 .icon-btn--plain.icon-btn--lg .icon { font-size: 24px; }
+.notifmenu__panel { width: 300px; max-width: calc(100vw - 24px); grid-template-columns: minmax(0, 1fr); } /* 列を幅いっぱいに（auto だとタブの max-content に縮んで、右の文字や区切り線が欠けた） */
+@media (max-width: 760px) { .notifmenu__panel { position: fixed; right: 12px; top: 56px; } } /* スマホ: ベルの真下だと左にはみ出すので、画面の右端に出す。PCはベルの真下 */
 .notifmenu__item { display: grid; gap: 2px; }
 .notifmenu__title { font-weight: 600; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; } /* 最大2段、超過は… */
 .notifmenu__empty { padding: 8px 10px; margin: 0; }
@@ -3141,19 +3143,14 @@ html:has(.board-posts) { scroll-behavior: smooth; }
 .ttb-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
 .ttb-bar .btn .icon { font-size: 18px; }
 /* 元に戻す / やり直す: 画面の下に浮かせる */
-/* セッティングシート編集の 1つ戻す・やり直す（.tpl-history）と同じ青系。スマホでは「← 前のページ」の上に積む */
-.undo-float { position: fixed; z-index: 26; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); display: flex; gap: 6px; }
+/* 部品は lib/bootstrap.php の undo_redo_html()。どの幅でも「← 前のページ」の下に積む */
+.undo-float { position: fixed; z-index: 26; left: 16px; bottom: var(--fab-base); display: flex; gap: 6px; }
 .undo-float .btn { background: color-mix(in srgb, rgb(59 130 246) 14%, var(--surface)); color: rgb(37 99 235); border-color: rgb(59 130 246 / .3); box-shadow: var(--shadow); }
 .undo-float .btn .icon { font-size: 18px; }
 .undo-float .btn:disabled { opacity: .4; }
 [data-theme="dark"] .undo-float .btn { background: var(--text); color: var(--bg); border-color: transparent; } /* 「← 前のページ」と同じ白 */
 @media (max-width: 760px) {
-  .undo-float { left: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); }
-  /* 「← 前のページ」は2つ重なると上に伸びるので、元に戻す / やり直す を下にして、戻るボタンをその上に積む */
-  body:has(.undo-float:not([hidden])) .back-fabs { bottom: calc(128px + env(safe-area-inset-bottom)); }
-  /* 保存ボタン（.sticky-actions）があるページ: そのすぐ上に 元に戻す / やり直す、その上に「← 前のページ」 */
-  body:has(.songs-form, .back-fabs--lift) .undo-float { bottom: calc(150px + env(safe-area-inset-bottom)); }
-  body:has(.undo-float:not([hidden])):has(.songs-form, .back-fabs--lift) .back-fabs { bottom: calc(200px + env(safe-area-inset-bottom)); }
+  .undo-float { left: 12px; }
 }
 .ttb-avail__title { margin: 0 0 8px; font-size: var(--fs-lg); font-weight: 800; }
 .ttb-suggest { margin: 0 0 6px; }
