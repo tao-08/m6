@@ -13,8 +13,8 @@ require_once __DIR__ . '/../lib/albums.php';
     <span class="album-modal__year" data-album-year></span>
     <div class="album-modal__bar">
         <a class="album-modal__app" data-album-listen href="#" target="_blank" rel="noopener noreferrer"></a>
-        <a class="icon-btn album-modal__btn" data-album-search href="search" aria-label="検索" title="検索"><?= icon('search') ?></a>
-        <button type="button" class="icon-btn album-modal__btn" data-album-close aria-label="閉じる" title="閉じる"><?= icon('close') ?></button>
+        <a class="icon-btn icon-btn--plain icon-btn--lg album-modal__btn" data-album-search href="search" aria-label="検索" title="検索"><?= icon('search') ?></a>
+        <button type="button" class="icon-btn icon-btn--plain icon-btn--lg album-modal__btn" data-album-close aria-label="閉じる" title="閉じる"><?= icon('close') ?></button>
     </div>
     <template data-album-icons>
         <?php foreach (MUSIC_APP_ICONS as $app => $svg): ?>

@@ -2462,8 +2462,8 @@ a.album__title:hover { text-decoration: underline; }
 .album-modal__app.setlist__listen--spotify svg { background: radial-gradient(circle closest-side, #000 90%, transparent 91%); }
 .album-modal__app.setlist__listen--youtube_music svg { background: radial-gradient(circle closest-side, #fff 90%, transparent 91%); }
 .album-modal__app.setlist__listen--apple_music svg, .album-modal__app.setlist__listen--line_music svg { border-radius: 22%; background: none; }
-.album-modal__btn { color: #fff; width: 48px; height: 48px; border-radius: 50%; background: rgba(255, 255, 255, .15); }
-.album-modal__btn:hover { color: #fff; background: rgba(255, 255, 255, .28); }
+.album-modal .album-modal__bar .album-modal__btn { color: #fff; width: 48px; height: 48px; } /* 丸なし。songs-zoom__close と同じ */
+.album-modal .album-modal__bar .album-modal__btn .icon { font-size: 28px; translate: none; text-shadow: 0 0 8px rgb(0 0 0 / .6); }
 
 .album__art-link:hover + .album__meta .album__title { text-decoration: underline; }
 .albums[data-album-sort] .album:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--r-md); }
