@@ -460,8 +460,8 @@ function songs_mv_item(string $videoId, string $label, string $linkId): string
         . '<button type="button" class="yts__thumb songs-mv__thumb" data-mv-play="' . $id . '" aria-label="再生" title="' . h($label !== '' ? $label : '再生') . '">'
         . '<img src="https://i.ytimg.com/vi/' . $id . '/mqdefault.jpg" alt="" loading="lazy">' . icon('play_circle') . '</button>'
         . '<span class="songs-mv__title muted small">' . h($label) . '</span>'
-        . '<button type="button" class="icon-btn icon-btn--sm songs-mv__edit" data-mv-open aria-label="動画を選択" title="動画を選択">' . icon('edit') . '</button>'
-        . '<button type="button" class="icon-btn icon-btn--sm" data-mv-del aria-label="削除" title="削除">' . icon('delete') . '</button>'
+        . '<button type="button" class="icon-btn icon-btn--sm icon-btn--plain" data-mv-open aria-label="動画を選択" title="動画を選択">' . icon('edit') . '</button>'
+        . '<button type="button" class="icon-btn icon-btn--sm icon-btn--plain" data-mv-del aria-label="削除" title="削除">' . icon('delete') . '</button>'
         . '</li>';
 }
 
@@ -524,7 +524,7 @@ $deleteForm = static fn(array $v, string $open = ''): string => '<form method="p
     . csrf_field() . '<input type="hidden" name="action" value="delete"><input type="hidden" name="catalog_id" value="' . (int)$v['catalog_id'] . '">'
     . ($open !== '' ? '<input type="hidden" name="open" value="' . h($open) . '">' : '')
     . '<input type="hidden" name="back" value="' . h($back) . '">'
-    . '<button type="submit" class="icon-btn icon-btn--sm" aria-label="削除" title="削除">' . icon('delete') . '</button></form>';
+    . '<button type="submit" class="icon-btn icon-btn--sm icon-btn--plain" aria-label="削除" title="削除">' . icon('delete') . '</button></form>';
 
 /** 1曲ぶんのモーダル（<dialog>）の HTML を返す。fans / MV は呼び出し側が先に用意しておく */
 $renderModal = static function (array $g) use ($musicApp, $mvByWork, $ytEnabled, $deleteForm, $bandsHtml): string {
@@ -534,7 +534,7 @@ $renderModal = static function (array $g) use ($musicApp, $mvByWork, $ytEnabled,
 ?>
             <dialog class="songs-modal" data-song-modal aria-label="<?= h($g['title']) ?>">
                 <div class="songs-modal__head">
-                    <button type="button" class="icon-btn icon-btn--sm songs-modal__close" data-song-close aria-label="閉じる" title="閉じる"><?= icon('close') ?></button>
+                    <button type="button" class="icon-btn icon-btn--plain icon-btn--lg songs-modal__close" data-song-close aria-label="閉じる" title="閉じる"><?= icon('close') ?></button>
                     <?php // ジャケット → その曲（サブスク）。アルバム名 → アルバムの検索（曲にはアルバムの ID が無いので検索ページ）
                     $trackUrl = $rep['src'] !== null ? track_listen_url($musicApp, ['source' => $rep['src'], 'track_id' => $rep['tid'], 'title' => $rep['title'], 'artist_name' => (string)$rep['artist']]) : null;
                     $albumUrl = $rep['album'] ? album_search_url(listen_app($musicApp, (string)$rep['src']), ['title' => $rep['album'], 'artist_name' => (string)$rep['artist']]) : null; ?>

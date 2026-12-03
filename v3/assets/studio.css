@@ -9,6 +9,8 @@
 form.tool-card { align-items: center; }
 form.tool-card .tool-card__body { flex: 1; }
 
+.std { overflow-x: clip; } /* タブ切り替えで中身を横から滑り込ませる間、ページが横にはみ出さないように */
+
 /* ---- 見出し ---- */
 .std-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .std-head__title { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -103,9 +105,9 @@ form.tool-card .tool-card__body { flex: 1; }
 /* ---- 時間 ---- */
 .std-set { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 10px; align-items: end; padding: 12px; margin-bottom: 10px; }
 .std-set__rooms { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
-/* 全消去ボタン: カードの右上に重ねる（1行ぶんの空きを作らない）。正方形にしてアイコンを中央に置く */
+/* 全消去ボタン: カードの右上に重ねる（1行ぶんの空きを作らない） */
 .std-set { position: relative; }
-.std-set__clear { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; padding: 0; justify-content: center; }
+.std-set__clear { position: absolute; top: 12px; right: 12px; gap: 4px; }
 .std-in { min-width: 0; height: var(--ctl-h); box-sizing: border-box; padding: 0 9px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-md); }
 .std-in[type="number"] { width: 72px; }
 .std-in--time { width: 104px; font-variant-numeric: tabular-nums; } /* タイムピッカーは時計マークの分だけ広め */
@@ -129,10 +131,12 @@ form.tool-card .tool-card__body { flex: 1; }
 .std-row__unit { display: inline-flex; align-items: center; gap: 3px; font-size: var(--fs-sm); color: var(--muted); }
 .std-row__range { font-variant-numeric: tabular-nums; }
 .std-row__ops { gap: 2px; }
-/* 削除ボタン: 他の削除と同じ赤（枠・アイコンが赤、押す直前に塗る） */
+/* 削除ボタン: 見出しの削除は赤い丸（押す直前に塗る）、行の削除は丸なし */
 .std-row__ops .icon-btn { width: 32px; height: 32px; }
-:is(.std-row__ops, .std-head) .icon-btn { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
-:is(.std-row__ops, .std-head) .icon-btn:hover { color: #fff; background: var(--danger); border-color: var(--danger); }
+.std-head .icon-btn { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
+.std-head .icon-btn:hover { color: #fff; background: var(--danger); border-color: var(--danger); }
+.std-row__ops .icon-btn--plain:hover { color: var(--danger); } /* 行の削除は丸なし（掲示板の削除と同じ） */
+.std-row__ops .icon-btn--plain .icon { translate: none; } /* 並ぶのは文字でなく入力欄とアイコンなので、日本語向けの 1px 上げはしない */
 /* ---------- ドラッグ移動（studio.js の「ドラッグ移動」の節と対） ---------- */
 /* 掴める要素: 文字選択と、タッチ長押しのメニューを出さない（出ると長押しドラッグが途中で切れる） */
 .std-cell[data-drag], .std-band, .std-row__grip { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

@@ -91,11 +91,13 @@ a.tab-parts__item:hover { border-color: var(--accent); }
 .ytp__mark .icon-btn.is-armed { color: #fff; background: var(--danger, #d33); }
 .ytp__time { text-align: center; font-variant-numeric: tabular-nums; color: var(--muted); font-size: var(--fs-sm); }
 .ytp__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
+.ytp__row .icon-btn--plain { width: 36px; } /* 丸なしでも丸ありと同じ幅で並べる（間隔をそろえる） */
+.ytp__row [data-ytp-back] { margin-right: 6px; } .ytp__row [data-ytp-fwd] { margin-left: 6px; } /* 戻す・進めるは中央（秒数・再生）から少し離す */
 .ytp__label { color: var(--muted); }
 .ytp__play { min-width: 64px; min-height: 48px; border-radius: var(--r-full); }
 .ytp__play .icon { font-size: 28px; }
-.ytp__sec { display: inline-flex; align-items: center; gap: 2px; font-size: var(--fs-sm); color: var(--muted); }
 .ytp__row :is([data-ytp-start], [data-ytp-back], [data-ytp-play], [data-ytp-fwd]) .icon { font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 24; } /* 再生・早送りなどは塗りつぶし（.icon--fill と同じ。再生⇄停止は JS が差し替えるので CSS で付ける） */
+.ytp__sec { display: inline-flex; align-items: center; gap: 2px; font-size: var(--fs-sm); color: var(--muted); }
 .ytp__sec input { width: 3.4em; padding: 5px 4px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--surface); color: var(--text); text-align: center; font: inherit; }
 .ytp__rate { min-width: 3.5em; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; }
 .ytp__marks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }

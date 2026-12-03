@@ -51,7 +51,7 @@
 /* 練習中の行: 右端に外す×（カードの上に重ねる） */
 .prac-row { position: relative; }
 .prac-row > .prac-item { padding-right: 52px; }
-.prac-row__x { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); }
+.prac-row__x { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); }
 
 /* 展開: 一覧が上からふわっと、曲が1件ずつ少しずらして出る（--i は practice.php が付ける順番） */
 .prac-live[open] > .prac-list { animation: prac-live-open var(--t-base) ease-out; transform-origin: top; }

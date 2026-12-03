@@ -259,7 +259,7 @@ render_header('おすすめ飲食店', 'tools');
                     <input type="text" name="name" maxlength="120" required autocomplete="off" aria-label="店名" data-picked-name>
                     <input type="text" name="address" maxlength="255" autocomplete="off" aria-label="住所" data-picked-address>
                 </div>
-                <button type="button" class="icon-btn icon-btn--sm" data-unpick aria-label="選び直す" title="選び直す"><?= icon('close') ?></button>
+                <button type="button" class="icon-btn icon-btn--sm icon-btn--plain" data-unpick aria-label="選び直す" title="選び直す"><?= icon('close') ?></button>
             </div>
             <div class="eat-post__grid">
                 <label class="field"><span>ジャンル</span>

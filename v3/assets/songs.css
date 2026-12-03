@@ -135,8 +135,6 @@
 @keyframes songs-mv-in { from { opacity: 0; transform: scale(.92) translateY(6px); } }
 .songs-mv__item.is-new { animation: songs-mv-in var(--t-slow) ease-out; }
 @media (prefers-reduced-motion: reduce) { .songs-mv__item.is-new { animation: none; } }
-.songs-mv__edit { opacity: .4; }
-.songs-mv__edit:hover, .songs-mv__edit:focus-visible { opacity: 1; }
 .songs-mv__thumb { width: 144px; flex: none; }
 .songs-mv__thumb.is-playing { width: min(100%, 360px); }
 .songs-mv__item:has(.is-playing) { flex-basis: 100%; }

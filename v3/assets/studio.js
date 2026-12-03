@@ -487,6 +487,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = StudioCore
       el('button', { type: 'button', class: 'btn btn--sm', 'aria-label': 'やり直す', title: 'やり直す', disabled: !redoStack.length, onclick: redo }, icon('redo')));
     const oldFloat = root.querySelector('.std-float:not(.is-leaving)'); // 描き直す前の「選択中バー」
     const before = view === 'grid' && lastView === 'grid' ? measureGrid() : null; // 描き直す前の表の寸法（変わったら滑らせる）
+    const rowsBefore = view === 'rows' && lastView === 'rows' ? measureRows() : null; // 描き直す前の行（消えた・増えた行を動かす）
+    const prevView = lastView;
     lastView = view;
     root.replaceChildren(head, tabs, body, floating);
     // 選択中バーの出入り: 出るときは CSS のアニメーション。別のバンドへ選択を移すだけのときは出し直さない。
@@ -505,6 +507,47 @@ if (typeof module !== 'undefined' && module.exports) module.exports = StudioCore
     const sc = root.querySelector('.std-grid__scroll');
     if (sc) sc.scrollLeft = scrollX;
     if (before) animateGrid(before);
+    if (rowsBefore) animateRows(rowsBefore);
+    // タブを切り替えたら、中身を切り替えた向き（右のタブ → 右から、左のタブ → 左から）から滑り込ませる
+    if (prevView && prevView !== view && !reduceMotion) {
+      const order = ['need', 'rows', 'grid'];
+      const dx = order.indexOf(view) > order.indexOf(prevView) ? 24 : -24;
+      body.animate([{ opacity: 0, transform: `translateX(${dx}px)` }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+    }
+  }
+
+  /* 時間タブの行の出入り（削除・全消去・元に戻す・やり直す・追加で共通）
+   *   消えた行: 描き直しで外れた前の要素を、元の場所に重ねてフェードアウトさせてから捨てる
+   *   増えた行: 上から少し下りながらフェードイン。残った行と「追加」ボタンは、前の位置から滑らせる
+   *   位置は offsetTop で比べる（ドラッグ中の transform を含めない。並べ替えの着地は settle が動かす） */
+  function measureRows() {
+    const rows = new Map();
+    root.querySelectorAll('.std-row[data-row-id]').forEach((r) => rows.set(r.dataset.rowId, { el: r, top: r.offsetTop, rect: r.getBoundingClientRect() }));
+    return { rows, add: root.querySelector('.std-add')?.offsetTop ?? null };
+  }
+  function animateRows(b) {
+    if (reduceMotion) return;
+    const opt = { duration: 200, easing: 'cubic-bezier(.2, .8, .2, 1)' };
+    const slide = (node, dy) => { if (Math.abs(dy) >= 1) node.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], opt); };
+    const now = new Set();
+    root.querySelectorAll('.std-row[data-row-id]').forEach((r) => {
+      const id = r.dataset.rowId;
+      now.add(id);
+      const old = b.rows.get(id);
+      if (old) slide(r, old.top - r.offsetTop);
+      else r.animate([{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], opt);
+    });
+    const add = root.querySelector('.std-add');
+    if (add && b.add !== null) slide(add, b.add - add.offsetTop);
+    b.rows.forEach(({ el: ghost, rect }, id) => {
+      if (now.has(id)) return;
+      Object.assign(ghost.style, { position: 'fixed', left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px`,
+        margin: '0', pointerEvents: 'none', zIndex: '5' });
+      ghost.querySelectorAll('input, select, button').forEach((c) => { c.disabled = true; c.tabIndex = -1; });
+      root.append(ghost);
+      const done = () => ghost.remove();
+      ghost.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96)' }], opt).finished.then(done, done);
+    });
   }
 
   /* 表の寸法の変化をアニメーションにする（FLIP: 変わる前の寸法を測る → 描き直す → 前の寸法から今の寸法へ滑らせる）
@@ -1056,8 +1099,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = StudioCore
     const R = state.rooms.length;
     const settings = el('div', { class: 'card std-set' },
       // 全消去: 設定カードの右上。枠だけ赤（btn--danger）。行が無いときは押せない（disabled）
-      btn('', 'delete_sweep', clearRows, 'btn btn--sm btn--danger std-set__clear',
-        { title: '全消去', 'aria-label': '全消去', disabled: !state.rows.length }),
+      btn('全消去', 'delete_forever', clearRows, 'btn btn--sm btn--danger std-set__clear',
+        { disabled: !state.rows.length }),
       el('label', { class: 'field' }, el('span', { text: '部屋' }),
         el('select', { class: 'std-in', onchange: (e) => setRooms(Number(e.target.value)) },
           range(10).map((i) => el('option', { value: i + 1, selected: i + 1 === R, text: `${i + 1}部屋` })))),
@@ -1103,7 +1146,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = StudioCore
         el('span', { class: 'std-row__type', 'data-tip': TYPES[r.t][2] || TYPES[r.t][1], 'aria-label': TYPES[r.t][2] || TYPES[r.t][1] }, icon(TYPES[r.t][0])),
         el('div', { class: 'std-row__fields' }, fields, note),
         el('div', { class: 'std-row__ops' },
-          btn('', 'delete', () => delRow(r.id), 'icon-btn', { 'aria-label': '削除' }))));
+          btn('', 'delete', () => delRow(r.id), 'icon-btn icon-btn--plain', { 'aria-label': '削除' }))));
     });
     const add = el('div', { class: 'std-add' }, Object.entries(TYPES).map(([t, [ic, label]]) => btn(label, ic, () => addRow(t))));
     // 枠の過不足: 入れられる数（枠 × 部屋）と、練習が必要なバンド数（不要と答えた以外）を比べる。足りなければ赤

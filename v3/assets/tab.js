@@ -225,7 +225,7 @@
             count.className = 'muted tab-links__count';
             const del = document.createElement('button');
             del.type = 'button';
-            del.className = 'icon-btn';
+            del.className = 'icon-btn icon-btn--plain';
             del.title = '削除';
             del.setAttribute('aria-label', '削除');
             del.appendChild(mIcon('delete'));

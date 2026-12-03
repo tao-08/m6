@@ -250,7 +250,7 @@ $renderCard = static function (string $part, ?array $info) use ($partKey, $links
             <?= part_badge(['segments' => [['short' => $isLive ? 'Live' : $info['short_name'], 'class' => instrument_class($isLive ? '' : $info['short_name'])]], 'title' => $instName]) ?>
             <h3 class="tab-card__title"><?= h($part) ?></h3>
             <?php if (!$info['has_tab']): // 自作 TAB があるパートは、ここからは消せない（TAB の削除は TAB の画面から） ?>
-                <button type="button" class="icon-btn" data-part-del title="パートを削除" aria-label="パートを削除"><?= icon('delete') ?></button>
+                <button type="button" class="icon-btn icon-btn--plain" data-part-del title="パートを削除" aria-label="パートを削除"><?= icon('delete') ?></button>
             <?php endif; ?>
         </header>
     <?php endif; ?>
@@ -269,11 +269,11 @@ $renderCard = static function (string $part, ?array $info) use ($partKey, $links
                 <?php else: ?>
                     <a class="tab-links__name" href="<?= h($l['url']) ?>" target="_blank" rel="noopener noreferrer"><?= h($l['label'] ?: $site['label']) ?></a>
                 <?php endif; ?>
-                <button type="button" class="icon-btn" data-link-move title="楽器を変更" aria-label="楽器を変更"><?= icon('swap_horiz') ?></button>
-                <button type="button" class="icon-btn" data-link-del title="削除" aria-label="削除"><?= icon('delete') ?></button>
+                <button type="button" class="icon-btn icon-btn--plain" data-link-move title="楽器を変更" aria-label="楽器を変更"><?= icon('swap_horiz') ?></button>
+                <button type="button" class="icon-btn icon-btn--plain" data-link-del title="削除" aria-label="削除"><?= icon('delete') ?></button>
                 <?php if ($l['site'] === 'youtube'): // 2段目: 練習プレイヤーと、その画面のホーム画面ショートカット（?a2hs=1 で開くと追加の案内が出る） ?>
                     <div class="tab-links__row2">
-                        <a class="btn btn--sm tab-links__btn" href="tab?link=<?= (int)$l['link_id'] ?>" title="練習プレイヤー"><?= icon('slow_motion_video') ?> 練習</a>
+                        <a class="btn btn--sm tab-links__btn" href="tab?link=<?= (int)$l['link_id'] ?>"><?= icon('slow_motion_video') ?> 練習プレイヤー</a>
                         <a class="btn btn--sm tab-links__btn touch-only" href="tab?link=<?= (int)$l['link_id'] ?>&amp;a2hs=1" title="ホーム画面に追加" aria-label="ホーム画面に追加"><?= icon('add_to_home_screen') ?></a>
                     </div>
                 <?php endif; ?>
@@ -349,7 +349,7 @@ foreach ($partCards as $pc) {
         <form class="yts__bar" data-yts-form>
             <input type="search" name="q" maxlength="100" aria-label="検索語" autocomplete="off">
             <button type="submit" class="btn btn--primary btn--sm" title="検索" aria-label="検索"><?= icon('search') ?></button>
-            <button type="button" class="icon-btn" data-yts-close title="閉じる" aria-label="閉じる"><?= icon('close') ?></button>
+            <button type="button" class="icon-btn icon-btn--plain icon-btn--lg" data-yts-close title="閉じる" aria-label="閉じる"><?= icon('close') ?></button>
         </form>
         <div class="yts__chips">
             <?php foreach (['ギター', 'ベース', 'ドラム', '弾いてみた', 'TAB', 'コード', 'ライブ'] as $w): ?>
@@ -544,11 +544,11 @@ if (isset($_GET['link']) || $freeVideo !== null) {
     <div class="ytp__time"><span data-ytp-cur>0:00</span> / <span data-ytp-dur>0:00</span></div>
 
     <div class="ytp__row">
-        <button type="button" class="icon-btn" data-ytp-start title="先頭（Home）" aria-label="先頭"><?= icon('skip_previous') ?></button>
-        <button type="button" class="icon-btn" data-ytp-back title="戻す（←）" aria-label="戻す"><?= icon('fast_rewind') ?></button>
+        <button type="button" class="icon-btn icon-btn--plain" data-ytp-start title="先頭（Home）" aria-label="先頭"><?= icon('skip_previous') ?></button>
+        <button type="button" class="icon-btn icon-btn--plain" data-ytp-back title="戻す（←）" aria-label="戻す"><?= icon('fast_rewind') ?></button>
         <label class="ytp__sec ytp__sec--back" title="戻す・進める秒数"><input type="number" min="1" max="60" inputmode="numeric" data-ytp-backsec aria-label="秒数">秒</label>
         <button type="button" class="btn btn--primary ytp__play" data-ytp-play title="再生・停止（Space）" aria-label="再生・停止"><?= icon('play_arrow') ?></button>
-        <button type="button" class="icon-btn" data-ytp-fwd title="進める（→）" aria-label="進める"><?= icon('fast_forward') ?></button>
+        <button type="button" class="icon-btn icon-btn--plain" data-ytp-fwd title="進める（→）" aria-label="進める"><?= icon('fast_forward') ?></button>
         <button type="button" class="icon-btn ytp__fsonly" data-ytp-zoom title="拡大（全体・上半分・下半分）" aria-label="拡大"><?= icon('fit_screen') ?></button>
         <button type="button" class="icon-btn" data-ytp-fs title="全画面" aria-label="全画面"><?= icon('fullscreen') ?></button>
     </div>
@@ -565,7 +565,7 @@ if (isset($_GET['link']) || $freeVideo !== null) {
         <button type="button" class="tab-chip" data-ytp-a title="現在位置を A に">A <span data-ytp-at></span></button>
         <button type="button" class="tab-chip" data-ytp-b title="現在位置を B に">B <span data-ytp-bt></span></button>
         <button type="button" class="tab-chip" data-ytp-loop aria-pressed="false" title="AB リピート"><?= icon('repeat') ?></button>
-        <button type="button" class="icon-btn" data-ytp-abclear title="AB を解除" aria-label="AB を解除"><?= icon('close') ?></button>
+        <button type="button" class="icon-btn icon-btn--plain" data-ytp-abclear title="AB を解除" aria-label="AB を解除"><?= icon('close') ?></button>
     </div>
     <div class="ytp__row">
         <?= icon('bookmark', 'ytp__label') ?>
@@ -578,7 +578,7 @@ if (isset($_GET['link']) || $freeVideo !== null) {
     <div class="ytp__row">
         <button type="button" class="tab-chip" data-ytp-edit aria-pressed="false" title="マーク編集" aria-label="マーク編集"><?= icon('edit') ?></button>
         <?php // ？ = 使い方のモーダル（下の <dialog data-ytp-guide>）。開閉は assets/ytplayer.js の「使い方」 ?>
-        <button type="button" class="icon-btn" data-ytp-help title="使い方" aria-label="使い方"><?= icon('help') ?></button>
+        <button type="button" class="icon-btn icon-btn--plain" data-ytp-help title="使い方" aria-label="使い方"><?= icon('help') ?></button>
     </div>
     <div class="ytp__secs is-closed" data-ytp-secs inert>
     <div class="ytp__row">

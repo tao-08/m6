@@ -66,6 +66,7 @@ return [
     'csv',
     'dark_mode',
     'delete',
+    'delete_forever',
     'delete_sweep',
     'description',
     'details',

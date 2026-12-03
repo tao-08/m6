@@ -2911,6 +2911,8 @@ body.is-album-dragging, body.is-album-dragging * { cursor: grabbing !important; 
 .icon-btn--plain:hover { color: var(--accent); }
 .notifmenu__panel { width: 300px; max-width: calc(100vw - 24px); grid-template-columns: minmax(0, 1fr); } /* 列を幅いっぱいに（auto だとタブの max-content に縮んで、右の文字や区切り線が欠けた） */
 @media (max-width: 760px) { .notifmenu__panel { position: fixed; right: 12px; top: 56px; } } /* スマホ: ベルの真下だと左にはみ出すので、画面の右端に出す。PCはベルの真下 */
+.icon-btn--plain.icon-btn--lg { width: 36px; } /* 一回り大きい丸なし（モーダルの閉じるなど）。icon-btn--plain と一緒に使う */
+.icon-btn--plain.icon-btn--lg .icon { font-size: 24px; }
 .notifmenu__item { display: grid; gap: 2px; }
 .notifmenu__title { font-weight: 600; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; } /* 最大2段、超過は… */
 .notifmenu__empty { padding: 8px 10px; margin: 0; }

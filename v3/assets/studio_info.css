@@ -132,6 +132,7 @@
 .sinfo-edit .sinfo-edit__row > * { width: auto; }
 .sinfo-edit__row .grow { flex: 1 1 140px; }
 .sinfo-edit__row input[type=number] { width: 90px; }
+.sinfo-edit__row .live-pick:has(select[name="per_hour[]"]) .live-pick__btn { min-width: 0; gap: 2px; padding-inline: 10px 6px; } /* 単位（/h・/回）は短いので詰める */
 /* 編集フォームの自動保存（JS: studio_info.js の「自動保存」。PHP: studio_save_button）
    ・ふだんは「保存」ボタン。JS が動くとフォームに .is-autosave が付き、ボタンを隠して状態のアイコンを出す（JS が動かない環境でも保存できるように）
    ・状態は data-state（saved 保存済み / saving 保存中 / dirty 未保存 / held 空欄で保留 / error 失敗）。説明は data-tip（共通のポップアップ）
