@@ -837,6 +837,16 @@
   //     ・行のキー: 雛形の中の '__K__' を、ページ内で重複しない 'j1', 'j2' … に置き換える。
   //       サーバーは key[] と rooms[キー][] で「どの行のチェックか」を結ぶ（位置で結ぶと、途中に行を足したときにずれるため）
   // ===================================================================
+  // 行の出し入れの動き: 高さを 0 ⇄ 本来の高さにしながらフェード。「動きを減らす」設定のときは動かさない
+  const rowMotion = (el, show, done) => {
+    if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) { done?.(); return; }
+    const t = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--t-base')) || 0.2) * 1000;
+    const full = { opacity: 1, height: el.offsetHeight + 'px', overflow: 'hidden' };
+    const zero = { opacity: 0, height: '0px', paddingTop: '0px', paddingBottom: '0px', marginTop: '0px', marginBottom: '0px', overflow: 'hidden' };
+    el.animate(show ? [zero, full] : [full, zero], { duration: t, easing: 'ease-out' }).onfinish = () => done?.();
+  };
+  const rowIn = (el) => rowMotion(el, true);
+
   let rateRowSeq = 0; // 足した行の連番（ページを開いてから足した数。PHP 側の 'e'+id / 'n1' と被らないよう 'j' で始める）
   const setupRateEdit = () => {
     document.addEventListener('click', (e) => {
@@ -860,6 +870,7 @@
         row.querySelectorAll('[data-tp]').forEach(tpLoad); // hidden に入れた値を、見える方（時・:30）にも反映
       }
       tpl.before(row);
+      rowIn(row);
       row.querySelector('input[data-price]')?.focus();
     });
 
@@ -880,6 +891,7 @@
         const group = tpl.content.firstElementChild.cloneNode(true);
         fill(group, 'j' + (++rateRowSeq), 0);
         newBtn.before(group);
+        rowIn(group);
         group.querySelector('select[name$="[people]"]').focus();
         return;
       }
@@ -891,11 +903,16 @@
         const line = tpl.content.firstElementChild.cloneNode(true);
         fill(line, row.dataset.key, ++slotSeq);
         slotBtn.before(line);
+        rowIn(line);
         return;
       }
-      // 追加の時間帯の ×: 行ごと消す（消した欄は送られない）
+      // 追加の時間帯の ×: 行ごと消す（消した欄は送られない。動いている間の自動保存にも乗らないよう、先に disabled にする）
       const delBtn = e.target.closest('[data-slot-del]');
-      if (delBtn) delBtn.closest('.sinfo-rate-row__slot').remove();
+      if (delBtn) {
+        const line = delBtn.closest('.sinfo-rate-row__slot');
+        line.querySelectorAll('[name]').forEach((el) => { el.disabled = true; });
+        rowMotion(line, false, () => line.remove());
+      }
     });
   };
 
@@ -962,6 +979,7 @@
         .replaceAll('__I__', String(form.querySelectorAll('input[name="id[]"]').length))
         .replaceAll('__B__', b ?? '0'));
       form.dispatchEvent(new Event('reorder-renumber'));
+      rowIn(holder.previousElementSibling);
       holder.previousElementSibling.querySelector('input[type=text], input[type=number]')?.focus();
     });
   };
@@ -1048,7 +1066,7 @@
       const inputs = sel ? row.querySelectorAll(sel) : [];
       if (!inputs.length) return;
       inputs.forEach((input) => { input.value = ''; });
-      row.hidden = true;
+      rowMotion(row, false, () => { row.hidden = true; }); // 空にするのは先（保存は値で判断するので、動いている間に保存されても消える）
     });
   };
 
@@ -1529,6 +1547,7 @@
     const DEPENDENTS = { save_rooms: ['save_rates', 'save_packs', 'save_equipment'], save_discounts: ['save_rates', 'save_packs'] };
 
     const states = new Map(); // フォーム → そのフォームの状態
+    let syncUndo = () => {}; // 左下の ↶ ↷ をサーバーの画面に合わせる（下の「元に戻す / やり直す」で中身を入れる）
 
     // ---- 小さな道具 ----
     const notify = (msg) => {
@@ -1710,6 +1729,7 @@
             return;
           }
           refreshAfterSave(st, result.doc);
+          syncUndo(result.doc);
         } catch (e) {
           console.error('studio autosave refresh', e); // 表示の差し替えに失敗しても、保存そのものは終わっている
         }
@@ -1831,6 +1851,56 @@
         e.preventDefault();
         e.returnValue = ''; // 古いブラウザは returnValue に何か入れると出す
       }
+    });
+
+    // ---- 元に戻す / やり直す（左下の ↶ ↷。tt_builder・楽曲の編集と同じ .undo-float）----
+    //   1手 = 自動保存1回。戻す先の状態はサーバーが覚えている（lib/studio_history.php の studio_undo_*）。
+    //   押すと、待っている入力を先に送ってから undo / redo を送り、返ってきた画面で全フォームと表示を差し替える
+    const undoBox = document.querySelector('[data-studio-undo]');
+    if (!undoBox) return;
+    const undoBtn = undoBox.querySelector('[data-undo]');
+    const redoBtn = undoBox.querySelector('[data-redo]');
+    syncUndo = (doc) => {
+      const next = doc.querySelector('[data-studio-undo]');
+      if (!next) return;
+      undoBtn.disabled = next.querySelector('[data-undo]').disabled;
+      redoBtn.disabled = next.querySelector('[data-redo]').disabled;
+    };
+    let stepping = false;
+    const step = (redo) => {
+      if (stepping || (redo ? redoBtn : undoBtn).disabled) return;
+      stepping = true;
+      undoBtn.disabled = redoBtn.disabled = true; // 終わるまで連打させない
+      states.forEach((st) => attempt(st, true)); // 積み残しの入力を先に保存（それも1手として戻せる）
+      enqueue(async () => {
+        const body = new FormData();
+        body.set('csrf', forms[0].elements.csrf.value);
+        body.set('studio_id', forms[0].elements.studio_id?.value ?? '');
+        body.set('action', redo ? 'redo' : 'undo');
+        const result = await post(body);
+        stepping = false;
+        if (result.error) {
+          notify(result.error);
+          syncUndo(document);
+          return;
+        }
+        states.forEach((st) => {
+          st.dirty = false;
+          replaceForm(st, result.doc);
+          setState(st, 'saved');
+        });
+        states.forEach((st) => refreshAfterSave(st, result.doc));
+        syncUndo(result.doc);
+      });
+    };
+    undoBtn.addEventListener('click', () => step(false));
+    redoBtn.addEventListener('click', () => step(true));
+    // パソコンでは Ctrl+Z / Ctrl+Y（Mac は ⌘）でも。入力欄の中では、その欄の文字の「元に戻す」を優先する
+    document.addEventListener('keydown', (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.target.closest('input, textarea, select, [contenteditable]')) return;
+      const key = e.key.toLowerCase();
+      if (key === 'z' && !e.shiftKey) { e.preventDefault(); step(false); }
+      else if (key === 'y' || (key === 'z' && e.shiftKey)) { e.preventDefault(); step(true); }
     });
   };
 

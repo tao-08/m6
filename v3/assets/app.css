@@ -3144,6 +3144,12 @@ html:has(.board-posts) { scroll-behavior: smooth; }
 /* 元に戻す / やり直す: 画面の下に浮かせる */
 /* 部品は lib/bootstrap.php の undo_redo_html()。どの幅でも「← 前のページ」の下に積む */
 .undo-float { position: fixed; z-index: 26; left: 16px; bottom: var(--fab-base); display: flex; gap: 6px; }
+/* 出る・消える（hidden の付け外し）は下からふわっと。どのページの ↶↷ も同じ
+   [hidden] の display: none !important だと消える動きが付けられないので、.undo-float だけは置いたまま透明にして隠す */
+.undo-float { transition: opacity var(--t-base) ease, translate var(--t-base) ease, visibility var(--t-base); }
+.undo-float[hidden] { display: flex !important; opacity: 0; translate: 0 8px; visibility: hidden; pointer-events: none; }
+@starting-style { .undo-float { opacity: 0; translate: 0 8px; } }
+@media (prefers-reduced-motion: reduce) { .undo-float { transition: none; } }
 .undo-float .btn { background: color-mix(in srgb, rgb(59 130 246) 14%, var(--surface)); color: rgb(37 99 235); border-color: rgb(59 130 246 / .3); box-shadow: var(--shadow); }
 .undo-float .btn .icon { font-size: 18px; }
 .undo-float .btn:disabled { opacity: .4; }

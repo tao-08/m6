@@ -298,6 +298,15 @@ if (is_post()) {
         }
         redirect($self);
     }
+    // ---- 元に戻す / やり直す（左下の ↶ ↷。assets/studio_info.js の setupUndo が送る）----
+    if ($action === 'undo' || $action === 'redo') {
+        try {
+            studio_undo_step($pdo, $studioId, $uid, $action === 'redo');
+        } catch (RuntimeException $e) {
+            flash($e->getMessage(), 'error');
+        }
+        redirect($self);
+    }
     // 保存・AI反映・削除は、終わったときに中身が変わっていれば「変わる前」を履歴に残す（studio_history_watch）
     //   $auto = 編集フォームの自動保存（assets/studio_info.js が X-Autosave: 1 を付けて送る）。続けた自動保存は履歴を1行にまとめる
     $auto = ($_SERVER['HTTP_X_AUTOSAVE'] ?? '') === '1';
@@ -1876,6 +1885,9 @@ if ($canEdit) {
     }
 }
 ?>
+<?php if ($canEdit): [$undoN, $redoN] = studio_undo_counts($studioId); ?>
+    <?= undo_redo_html((bool) $undoN, (bool) $redoN, 'data-studio-undo') ?>
+<?php endif; ?>
 <?php if ($history): ?>
     <details class="card togglecard sinfo-edit sinfo-section" id="history">
         <summary><?= icon('history') ?> <span class="togglecard__title">編集履歴</span><?= icon('expand_more', 'togglecard__chevron') ?></summary>

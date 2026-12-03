@@ -166,6 +166,9 @@ function studio_history_watch(PDO $pdo, int $studioId, string $action, ?int $use
                 return; // 途中で止まった（保存が終わっていない）
             }
             if (!studio_history_same($before, studio_history_snapshot($pdo, $studioId))) {
+                if ($auto) {
+                    studio_undo_push($studioId, $before); // 左下の ↶ で、この自動保存の前に戻せるように
+                }
                 if ($auto && studio_history_recent_same($pdo, $studioId, $action, $userId)) {
                     return; // 続けての自動保存: 直前の行（その一連の編集の前の状態）に含まれるので、足さない
                 }
@@ -228,52 +231,112 @@ function studio_history_restore(PDO $pdo, int $historyId, ?int $userId, ?int $on
         $now = studio_history_snapshot($pdo, $studioId);
         if ($now !== null) {
             studio_history_add($pdo, 'restore_history', $now, $userId);
-            // 2. 今の子の行を全部消す（中間テーブルは ON DELETE CASCADE で一緒に消える）
-            foreach (['studio_rate', 'studio_pack', 'studio_equipment', 'studio_rental', 'studio_room', 'studio_discount'] as $table) {
-                $pdo->prepare("DELETE FROM `$table` WHERE studio_id = ?")->execute([$studioId]);
-            }
         }
-        // 3. 基本情報。更新者は復元した人（前の更新者のアカウントが消えていても外部キーで失敗しないように）
-        $row = $snap['studio'];
-        $row['updated_by'] = $userId;
-        unset($row['updated_at']);
-        if ($now !== null) {
-            $columns = $pdo->query('SHOW COLUMNS FROM `studio`')->fetchAll(PDO::FETCH_COLUMN); // 今の studio の列だけ使う（古い履歴の列名を弾く）
-            $set = array_values(array_diff(array_intersect(array_keys($row), $columns), ['studio_id']));
-            $pdo->prepare('UPDATE studio SET ' . implode(', ', array_map(static fn($c) => "`$c` = ?", $set)) . ' WHERE studio_id = ?')
-                ->execute([...array_map(static fn($c) => $row[$c], $set), $studioId]);
-        } else {
-            studio_history_insert($pdo, 'studio', $row);
-        }
-        // 4. 子の行を入れ直す。番号は新しく振り、{前の番号 => 新しい番号} を覚えて中間テーブルをつなぐ
-        $map = [];
-        foreach (['studio_room', 'studio_discount', 'studio_rate', 'studio_pack', 'studio_rental', 'studio_equipment'] as $table) {
-            $pk = STUDIO_HISTORY_TABLES[$table][0];
-            foreach ($snap[$table] as $r) {
-                $old = (int)$r[$pk];
-                unset($r[$pk]);
-                $r['studio_id'] = $studioId;
-                $map[$table][$old] = studio_history_insert($pdo, $table, $r);
-            }
-        }
-        foreach (STUDIO_HISTORY_LINKS as [$link, $parent, $parentPk, $other, $otherPk]) {
-            foreach ($snap[$link] as $r) {
-                $p = $map[$parent][(int)$r[$parentPk]] ?? null;
-                $o = $map[$other][(int)$r[$otherPk]] ?? null;
-                if ($p === null || $o === null) {
-                    continue; // つなぐ先が snapshot に無い（途中で壊れた履歴）。この行だけ飛ばす
-                }
-                $r[$parentPk] = $p;
-                $r[$otherPk] = $o;
-                studio_history_insert($pdo, $link, $r);
-            }
-        }
+        studio_history_apply($pdo, $snap, $userId, $now !== null);
         $pdo->commit();
     } catch (Throwable $e) {
         $pdo->rollBack();
         throw $e;
     }
     return $studioId;
+}
+
+/**
+ * スタジオを状態 $snap にする（トランザクションは呼ぶ側で張る）。$exists = スタジオがまだある（false なら作り直す）
+ */
+function studio_history_apply(PDO $pdo, array $snap, ?int $userId, bool $exists): void
+{
+    $studioId = (int)$snap['studio']['studio_id'];
+    if ($exists) {
+        // 2. 今の子の行を全部消す（中間テーブルは ON DELETE CASCADE で一緒に消える）
+        foreach (['studio_rate', 'studio_pack', 'studio_equipment', 'studio_rental', 'studio_room', 'studio_discount'] as $table) {
+            $pdo->prepare("DELETE FROM `$table` WHERE studio_id = ?")->execute([$studioId]);
+        }
+    }
+    // 3. 基本情報。更新者は復元した人（前の更新者のアカウントが消えていても外部キーで失敗しないように）
+    $row = $snap['studio'];
+    $row['updated_by'] = $userId;
+    unset($row['updated_at']);
+    if ($exists) {
+        $columns = $pdo->query('SHOW COLUMNS FROM `studio`')->fetchAll(PDO::FETCH_COLUMN); // 今の studio の列だけ使う（古い履歴の列名を弾く）
+        $set = array_values(array_diff(array_intersect(array_keys($row), $columns), ['studio_id']));
+        $pdo->prepare('UPDATE studio SET ' . implode(', ', array_map(static fn($c) => "`$c` = ?", $set)) . ' WHERE studio_id = ?')
+            ->execute([...array_map(static fn($c) => $row[$c], $set), $studioId]);
+    } else {
+        studio_history_insert($pdo, 'studio', $row);
+    }
+    // 4. 子の行を入れ直す。番号は新しく振り、{前の番号 => 新しい番号} を覚えて中間テーブルをつなぐ
+    $map = [];
+    foreach (['studio_room', 'studio_discount', 'studio_rate', 'studio_pack', 'studio_rental', 'studio_equipment'] as $table) {
+        $pk = STUDIO_HISTORY_TABLES[$table][0];
+        foreach ($snap[$table] as $r) {
+            $old = (int)$r[$pk];
+            unset($r[$pk]);
+            $r['studio_id'] = $studioId;
+            $map[$table][$old] = studio_history_insert($pdo, $table, $r);
+        }
+    }
+    foreach (STUDIO_HISTORY_LINKS as [$link, $parent, $parentPk, $other, $otherPk]) {
+        foreach ($snap[$link] as $r) {
+            $p = $map[$parent][(int)$r[$parentPk]] ?? null;
+            $o = $map[$other][(int)$r[$otherPk]] ?? null;
+            if ($p === null || $o === null) {
+                continue; // つなぐ先が snapshot に無い（途中で壊れた履歴）。この行だけ飛ばす
+            }
+            $r[$parentPk] = $p;
+            $r[$otherPk] = $o;
+            studio_history_insert($pdo, $link, $r);
+        }
+    }
+}
+
+// =====================================================================
+//  元に戻す / やり直す（編集画面の左下の ↶ ↷。自動保存1回 = 1手。この人のこのログイン中だけ覚える）
+//    $_SESSION['studio_undo'][スタジオ番号] = ['u' => [戻す先の状態…], 'r' => [やり直す先の状態…]]（change_encode で圧縮）
+// =====================================================================
+const STUDIO_UNDO_MAX = 30; // 戻せる手数
+
+/** 自動保存でスタジオが変わったとき、変わる前を「戻す先」に積む。新しく変えたので「やり直す先」は捨てる */
+function studio_undo_push(int $studioId, array $before): void
+{
+    $s = $_SESSION['studio_undo'][$studioId] ?? ['u' => [], 'r' => []];
+    $s['u'][] = change_encode($before);
+    $s['u'] = array_slice($s['u'], -STUDIO_UNDO_MAX);
+    $s['r'] = [];
+    $_SESSION['studio_undo'][$studioId] = $s;
+}
+
+/** [戻せる数, やり直せる数] */
+function studio_undo_counts(int $studioId): array
+{
+    $s = $_SESSION['studio_undo'][$studioId] ?? ['u' => [], 'r' => []];
+    return [count($s['u']), count($s['r'])];
+}
+
+/**
+ * 1手戻す（$redo = false）/ やり直す（true）。今の状態を反対側に積んでから、取り出した状態にする。編集履歴にも残す
+ * @throws RuntimeException 戻せないとき
+ */
+function studio_undo_step(PDO $pdo, int $studioId, ?int $userId, bool $redo): void
+{
+    [$from, $to] = $redo ? ['r', 'u'] : ['u', 'r'];
+    $s = $_SESSION['studio_undo'][$studioId] ?? ['u' => [], 'r' => []];
+    $enc = array_pop($s[$from]);
+    $now = studio_history_snapshot($pdo, $studioId);
+    if ($enc === null || $now === null) {
+        throw new RuntimeException($redo ? 'やり直せる操作がありません' : '戻せる操作がありません');
+    }
+    $pdo->beginTransaction();
+    try {
+        studio_history_add($pdo, 'restore_history', $now, $userId);
+        studio_history_apply($pdo, change_decode($enc), $userId, true);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+    $s[$to][] = change_encode($now);
+    $_SESSION['studio_undo'][$studioId] = $s;
 }
 
 /** 表の今の列だけで INSERT する（履歴を取ったあとに列が増えたり減ったりしても戻せるように）。戻り値 = 新しい AUTO_INCREMENT の番号（無い表は 0） */
