@@ -986,9 +986,9 @@ function commit_import_plan(PDO $pdo, array $plan, array $input): array
                 if (empty($form['overwrite'])) {
                     throw new RuntimeException("{$liveYear}年度「{$liveName}」{$label} は登録済みです。置き換えるなら「上書き」にチェックしてください");
                 }
-                // 上書き = 日程のバンド・セトリを全部消す操作。バンドの削除と同じく管理者だけ（画面で隠すだけでなくここで止める）
-                if (!is_admin()) {
-                    throw new RuntimeException("{$liveYear}年度「{$liveName}」{$label} は登録済みです。登録済みの日程の上書きは管理者だけができます");
+                // 上書き = 日程のバンド・セトリを全部消す操作。幹部と管理者だけ（画面で隠すだけでなくここで止める。消える日程は下で変更履歴に残す）
+                if (!is_executive()) {
+                    throw new RuntimeException("{$liveYear}年度「{$liveName}」{$label} は登録済みです。登録済みの日程の上書きは幹部だけができます");
                 }
                 change_capture_day($pdo, $op, (int)$existing); // 上書きで消える日程（バンド・セトリごと）を履歴に残す
                 // 日程を消せば、バンド・出演記録は ON DELETE CASCADE で DB が消してくれる

@@ -72,6 +72,8 @@
     return null;
   }
   const rowOf = (s, id) => { const at = findRow(s, id); return at && s.days[at[0]].rows[at[1]]; };
+  // 集合時間が入った日の先頭の「集合」行は動かさない。その日の行はここより前へ入れられない（lib/tt_builder.php の tt_call_locked と同じ）
+  const callLocked = (day) => day.call !== '' && !!day.rows[0]?.t && day.rows[0].x.trim() === '集合';
 
   // lib/tt_builder.php の tt_apply_op と同じ
   function applyOp(s, op) {
@@ -116,9 +118,10 @@
         const at = findRow(s, op.id);
         if (!at || (s.bands[op.id] && !s.bands[op.id].avail.includes(op.day))) return false;
         if (at[0] !== op.day - 1 && s.days[op.day - 1].rows.length >= MAX_ROWS) return false;
+        if (at[1] === 0 && callLocked(s.days[at[0]])) return false;
         const [row] = s.days[at[0]].rows.splice(at[1], 1);
         const rows = s.days[op.day - 1].rows;
-        rows.splice(Math.min(op.index, rows.length), 0, row);
+        rows.splice(Math.max(Math.min(op.index, rows.length), callLocked(s.days[op.day - 1]) ? 1 : 0), 0, row);
         return true;
       }
       case 'arrange': {
@@ -181,15 +184,27 @@
         if (!b || typeof op.on !== 'boolean') return false;
         const at = findRow(s, op.b);
         if (op.on) {
-          if (at) s.days[at[0]].rows.splice(at[1], 1);
+          if (at) {
+            const rows = s.days[at[0]].rows;
+            b.offAt = [at[0] + 1, at[1] > 0 ? rows[at[1] - 1].id : null]; // 戻すときの位置（日・直前の行）
+            rows.splice(at[1], 1);
+          }
           b.off = true;
         } else {
-          const day = Math.min(...(b.avail.length ? b.avail : [1]));
+          // 元の位置（直前の行の後ろ）へ。その日に出られない・直前の行が無いときは、出られる最初の日の先頭へ
+          let day = Math.min(...(b.avail.length ? b.avail : [1]));
+          let index = 0;
+          const p = b.offAt;
+          if (p && p[0] <= dc && b.avail.includes(p[0])) {
+            const i = p[1] == null ? -1 : s.days[p[0] - 1].rows.findIndex((r) => r.id === p[1]);
+            if (p[1] == null || i >= 0) { day = p[0]; index = i + 1; }
+          }
           if (!at) {
             if (day > dc || s.days[day - 1].rows.length >= MAX_ROWS) return false;
-            s.days[day - 1].rows.push({ id: op.b, min: null });
+            s.days[day - 1].rows.splice(index, 0, { id: op.b, min: null });
           }
           delete b.off;
+          delete b.offAt;
         }
         return true;
       }
@@ -249,6 +264,17 @@
       case 'call':
         if (!isInt(op.day, 1, 3) || typeof op.t !== 'string' || (op.t !== '' && !TIME_RE.test(op.t))) return false;
         s.days[op.day - 1].call = op.t;
+        // 集合時間を入れた日に「集合」の行があれば先頭へ、無ければ先頭に30分の集合行を足す（lib/tt_builder.php と同じ）
+        if (op.t !== '') {
+          const rows = s.days[op.day - 1].rows;
+          const i = rows.findIndex((r) => r.t && r.x.trim() === '集合');
+          if (i > 0) rows.unshift(...rows.splice(i, 1));
+          if (i < 0 && rows.length < MAX_ROWS) {
+            let n = 0;
+            while (findRow(s, `xc${op.day}${n || ''}`)) n++;
+            rows.unshift({ id: `xc${op.day}${n || ''}`, t: 'text', x: '集合', min: 30 });
+          }
+        }
         return true;
       case 'add': {
         if (typeof op.id !== 'string' || !/^x[a-z0-9]{0,23}$/.test(op.id) || findRow(s, op.id)
@@ -256,7 +282,7 @@
           || !isStr(op.x, 50) || s.days[op.day - 1].rows.length >= MAX_ROWS
           || !(op.min == null || isInt(op.min, 0, 600))) return false;
         const rows = s.days[op.day - 1].rows;
-        rows.splice(Math.min(op.index, rows.length), 0, { id: op.id, t: op.t, x: op.x.trim(), min: op.min ?? null });
+        rows.splice(Math.max(Math.min(op.index, rows.length), callLocked(s.days[op.day - 1]) ? 1 : 0), 0, { id: op.id, t: op.t, x: op.x.trim(), min: op.min ?? null });
         return true;
       }
       case 'text': {
@@ -737,11 +763,15 @@
       // 画像は <a> ではなくボタン: サーバーへ取りに行かず、ブラウザで描いて保存するため
       range(state.dayCount).map((d) => item('download', `PNG出力（${LABELS[d - 1]}）`, () => exportImage(d))),
       // 予定のライブから作った下書き（boot.live）は、新しいライブを作らず元のライブへ反映する
-      item('publish', boot.live ? 'ライブに反映' : '公開（ライブとして登録）', () => {
-        if (pending.length || inflight) { toast('保存中です。少し待ってからもう一度'); return; }
-        document.getElementById('ttb-publish').requestSubmit();
-      }),
+      item('publish', boot.live ? 'ライブに反映' : '公開（ライブとして登録）', publish),
       item('delete', '削除', () => document.getElementById('ttb-delete').requestSubmit(), { 'data-danger': true }));
+  }
+
+  // 公開・反映。モーダルで確かめてから送る（文言は tt_builder.php の #ttb-publish の data-msg）
+  async function publish() {
+    if (pending.length || inflight) { toast('保存中です。少し待ってからもう一度'); return; }
+    const form = document.getElementById('ttb-publish');
+    if (await askYesNo(form.dataset.msg)) form.submit();
   }
 
   function goView(v) {
@@ -749,6 +779,7 @@
     root.style.setProperty('--ttb-dir', order.indexOf(v) > order.indexOf(view) ? 1 : -1);
     slide = 'view';
     view = v;
+    daysSticky = false;
     history.replaceState(null, '', v === 'order' ? location.pathname + location.search : `#${v}`);
     render();
     window.scrollTo(0, 0);
@@ -776,7 +807,9 @@
         onchange: (e) => { const n = parseInt(e.target.value, 10); if (n >= 0 && n <= 600) commit({ op: 'dur', v: n }); else e.target.value = bulk; },
       }) : null,
       bulk !== null ? el('span', { class: 'small muted', text: '分' }) : null,
-      el('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: () => exportImage(d) }, icon('download'), '出力'));
+      // スマホでは「出力」の文字を消してアイコンだけにし、公開まで1段に収める
+      el('button', { type: 'button', class: 'btn btn--ghost btn--sm', 'aria-label': '出力', onclick: () => exportImage(d) }, icon('download'), el('span', { class: 'pc-only', text: '出力' })),
+      el('button', { type: 'button', class: 'btn btn--primary btn--sm', onclick: publish }, icon('publish'), boot.live ? '反映' : '公開'));
 
     const td = (attrs, ...kids) => el('td', attrs, ...kids);
     // セルの入力欄。変更したら保存。保存できない値（空のバンド名など）は元に戻す
@@ -828,7 +861,7 @@
 
     // 1行目の開始 = 集合時間。ここで直せるように入力欄にする（並び順の画面の「時刻」→「集合」と同じ op）
     const startCell = (i, start, attrs) => (i === 0
-      ? td(attrs, field(day.call, (t) => (t === '' || TIME_RE.test(t)) && commit({ op: 'call', day: d, t }), { type: 'time', class: 'ttb-pv__in mono', 'aria-label': '集合' }))
+      ? td(attrs, field(day.call, (t) => (t === '' || TIME_RE.test(t)) && commit({ op: 'call', day: d, t }), { type: 'time', step: 300, class: 'ttb-pv__in mono', 'aria-label': '集合' }))
       : td({ ...attrs, class: 'mono', text: start || '' }));
     let cur = day.call || null;
     const rows = day.rows.map((r, i) => {
@@ -902,7 +935,8 @@
     // --- 2. 描く行を作る（時刻を足し込む） ---
     let cur = day.call || null;            // 今の時刻。集合時間が空なら null（時刻は空欄）
     const rows = [];
-    if (day.call) rows.push({ band: false, start: day.call, end: '', min: '', name: '集合', songs: '', cnt: '' });
+    // 集合の行が無い古い下書きだけ、集合時刻の行を足す（ある日は二重にしない）
+    if (day.call && !day.rows.some((r) => r.t && r.x.trim() === '集合')) rows.push({ band: false, start: day.call, end: '', min: '', name: '集合', songs: '', cnt: '' });
     day.rows.forEach((r) => {
       const start = cur;
       const end = cur && r.min != null ? addMin(cur, r.min) : null;
@@ -1047,14 +1081,19 @@
         },
       })),
       el('span'));
-    const rows = ids.map((id) => {
+    const prevOff = daysSticky ? lastOff : null;
+    lastOff = new Map();
+    const rows = daysListIds(ids).map((id) => {
       const b = state.bands[id];
-      return el('div', { class: 'ttb-avail__row' + (b.avail.length < dc ? ' is-limited' : '') },
+      const off = !!b.off;
+      lastOff.set(id, off);
+      const fade = prevOff && prevOff.has(id) && prevOff.get(id) !== off; // 切り替えた行だけ動かす
+      return el('div', { class: 'ttb-avail__row' + (off ? ' is-off' : b.avail.length < dc ? ' is-limited' : '') + (fade ? ' is-fade' : '') },
         el('span', { class: 'ttb-avail__name' }, el('b', { text: b.name }), el('span', { class: 'ttb-avail__members' }, memberSpans(id, {}))),
         range(dc).map((d) => {
           const on = b.avail.includes(d);
           return el('label', { class: 'ttb-avail__check' }, el('input', {
-            type: 'checkbox', checked: on, 'aria-label': `${b.name} ${LABELS[d - 1]}`,
+            type: 'checkbox', checked: on, disabled: off, 'aria-label': `${b.name} ${LABELS[d - 1]}`,
             onchange: (e) => {
               const days = e.target.checked ? [...b.avail, d] : b.avail.filter((x) => x !== d);
               if (!days.length) { e.target.checked = true; toast('1日以上選んでください'); return; }
@@ -1062,21 +1101,39 @@
             },
           }));
         }),
-        el('button', { type: 'button', class: 'btn btn--ghost btn--sm ttb-iconbtn', 'aria-label': '非表示', title: '非表示', onclick: () => commit({ op: 'hide', b: id, on: true }) }, icon('visibility_off')));
+        el('button', { type: 'button', class: 'btn btn--ghost btn--sm ttb-iconbtn', 'aria-label': off ? '表示に戻す' : '非表示', title: off ? '表示に戻す' : '非表示', onclick: () => commit({ op: 'hide', b: id, on: !off }) }, icon(off ? 'visibility' : 'visibility_off')));
     });
-    const hidden = Object.entries(state.bands).filter(([, b]) => b.off);
-    const hiddenBox = hidden.length ? el('div', { class: 'ttb-avail__table card ttb-hidden' },
-      el('p', { class: 'small muted', text: `非表示 ${hidden.length}` }),
-      hidden.map(([id, b]) => el('div', { class: 'ttb-hidden__row' },
-        el('span', { class: 'ttb-hidden__name', text: b.name }),
-        el('button', { type: 'button', class: 'btn btn--ghost btn--sm ttb-iconbtn', 'aria-label': '表示に戻す', title: '表示に戻す', onclick: () => commit({ op: 'hide', b: id, on: false }) }, icon('visibility'))))) : null;
     return el('div', { class: 'ttb-avail' },
       el('h2', { class: 'ttb-avail__title', text: '出演日を選択' }),
       // 日数の切り替えは名簿から作った下書きだけ（予定のライブから作った下書きは、ライブの日程の数で固定）
       state.live ? null : el('div', { class: 'ttb-bar' }, el('span', { class: 'small muted', text: 'ライブ開催日数' }), seg),
       el('div', { class: 'ttb-avail__table card', style: `--dc:${dc}` }, head, rows),
-      hiddenBox,
       el('button', { type: 'button', class: 'btn btn--primary btn--block', onclick: () => goView('order') }, '出演順へ', icon('arrow_forward')));
+  }
+  // 出演日の画面を開いている間は並びを固定し、非表示・表示に戻す・日の変更で行が動かないようにする。
+  // 開き直したら出順の並びに、非表示のバンドを前回の位置へ差し込む（初めから非表示なら末尾）
+  let lastDaysIds = [];
+  let lastOff = new Map();
+  let daysSticky = false;
+  function daysListIds(vis) {
+    if (daysSticky) {
+      const out = lastDaysIds.filter((id) => state.bands[id]);
+      vis.forEach((id) => { if (!out.includes(id)) out.push(id); });
+      Object.keys(state.bands).forEach((id) => { if (state.bands[id].off && !out.includes(id)) out.push(id); });
+      lastDaysIds = out;
+      return out;
+    }
+    daysSticky = true;
+    const out = [...vis];
+    const pos = (id) => { const i = lastDaysIds.indexOf(id); return i < 0 ? Infinity : i; };
+    Object.keys(state.bands).filter((id) => state.bands[id].off).sort((a, c) => pos(a) - pos(c)).forEach((id) => {
+      const i = lastDaysIds.indexOf(id);
+      if (i < 0) { out.push(id); return; }
+      const prev = lastDaysIds.slice(0, i).reverse().find((x) => out.includes(x));
+      out.splice(prev ? out.indexOf(prev) + 1 : 0, 0, id);
+    });
+    lastDaysIds = out;
+    return out;
   }
   function allBandIds() {
     // 出順の並び（1日目から）で
@@ -1140,18 +1197,18 @@
       el('button', { type: 'button', class: 'btn btn--sm', onclick: () => autoArrange(), title: '日程希望・連続出演・学年から自動で並べる' }, icon('auto_fix_high'), '自動配置'),
       el('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: () => addRow('break') }, icon('add'), '休憩'),
       el('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: () => addRow('text') }, icon('add'), 'テキスト'),
-      el('button', { type: 'button', class: 'btn btn--sm' + (timeMode ? ' btn--primary' : ''), 'aria-pressed': String(timeMode), onclick: () => { animateRows(() => { timeMode = !timeMode; render(); }); root.classList.add('is-tswitch'); setTimeout(() => root.classList.remove('is-tswitch'), 300); } }, icon('schedule'), '時刻'),
+      el('button', { type: 'button', class: 'btn btn--sm' + (timeMode ? ' btn--primary' : ''), 'aria-pressed': String(timeMode), onclick: () => { animateRows(() => { timeMode = !timeMode; render(); }); root.classList.add('is-tswitch'); setTimeout(() => root.classList.remove('is-tswitch'), 300); } }, icon('schedule'), '時刻を編集'),
       el('button', { type: 'button', class: 'btn btn--ghost btn--sm ttb-iconbtn', 'aria-label': '設定', title: '設定', 'data-pop-anchor': true, onclick: (e) => openPop(e.currentTarget, settingsMenu()) }, icon('settings')),
       el('button', { type: 'button', class: 'btn btn--ghost btn--sm ttb-iconbtn', 'aria-label': '凡例', 'data-pop-anchor': true, onclick: (e) => openPop(e.currentTarget, legend()) }, icon('help')));
 
     const day = state.days[curDay - 1];
     const timeBar = timeMode ? el('div', { class: 'ttb-bar ttb-timebar' },
       el('label', { class: 'ttb-call' }, '集合', el('input', {
-        type: 'time', value: day.call, onchange: (e) => commit({ op: 'call', day: curDay, t: TIME_RE.test(e.target.value) ? e.target.value : '' }),
+        type: 'time', step: 300, value: day.call, onchange: (e) => commit({ op: 'call', day: curDay, t: TIME_RE.test(e.target.value) ? e.target.value : '' }),
       })),
       // 全バンドの持ち時間をまとめて入れる（個別の値は上書きされる。あとから各行で調整できる）
       el('label', { class: 'ttb-call' }, '持ち時間', el('input', {
-        type: 'number', class: 'ttb-min', min: 0, max: 600, inputmode: 'numeric', value: commonMin() ?? '', placeholder: '分', 'aria-label': '全バンドの持ち時間（分）',
+        type: 'number', class: 'ttb-min', min: 0, max: 600, inputmode: 'numeric', value: commonMin() ?? '', 'aria-label': '全バンドの持ち時間（分）',
         onchange: (e) => {
           const val = e.target.value.trim();
           if (val === '') return;
@@ -1249,8 +1306,10 @@
 
   function extraRow(r, start) {
     const other = othersOn(r.id);
+    const day = state.days[curDay - 1];
+    const locked = callLocked(day) && day.rows[0].id === r.id; // 集合の行は動かせない（ハンドルの代わりに空きを置いて列をそろえる）
     return el('div', { class: 'ttb-row ttb-row--extra' + (other ? ' is-other' : ''), 'data-id': r.id, style: other ? `--h:${hueOf(other.id)}` : null },
-      handle(),
+      locked ? el('span', { class: 'ttb-handle', 'aria-hidden': 'true' }) : handle(),
       el('span', { class: 'ttb-no' }, icon(r.t === 'break' ? 'coffee' : 'notes')),
       el('input', {
         class: 'ttb-extra-text', value: r.x, maxlength: 50, 'aria-label': '内容', placeholder: r.t === 'break' ? '休憩' : 'テキスト',
@@ -1299,13 +1358,6 @@
         }), LABELS[d - 1]))) : null,
       el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: b.pin, onchange: (e) => commit({ op: 'pin', b: id, on: e.target.checked }) }), icon('push_pin'), '自動配置で動かさない'),
       el('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: () => { closePop(); commit({ op: 'hide', b: id, on: true }); } }, icon('visibility_off'), '非表示'),
-      // Key（機材メモ）の手直し。名簿から取り込んだ値が入っている。画像・CSV の key 列に出る（例: 私物(シンセ), 貸出(エレピ)）
-      el('label', { class: 'check', style: 'display:flex;gap:6px;align-items:center' }, icon('piano'),
-        el('input', {
-          type: 'text', value: b.key || '', maxlength: 60, placeholder: 'Key（例: 貸出(シンセ)）', 'aria-label': 'Key',
-          style: 'flex:1;min-width:0',
-          onchange: (e) => commit({ op: 'key', b: id, x: e.target.value.slice(0, 60) }),
-        })),
       hist.length ? el('ul', { class: 'ttb-bandmenu__hist small muted' }, hist) : null);
   }
 
@@ -1374,7 +1426,7 @@
     const update = () => {
       const py = y + window.scrollY;
       rowEl.style.transform = `translateY(${py - startY}px)`;
-      target = mids.filter((m) => m < py).length;
+      target = Math.max(mids.filter((m) => m < py).length, callLocked(state.days[curDay - 1]) ? 1 : 0); // 集合の行より上には入れない
       others.forEach((x, i) => {
         const shift = target < from && i >= target && i < from ? h : target > from && i >= from && i < target ? -h : 0;
         x.style.transform = shift ? `translateY(${shift}px)` : '';

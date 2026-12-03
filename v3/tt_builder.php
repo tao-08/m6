@@ -123,9 +123,14 @@ if (is_post()) {
             redirect('tt_builder?id=' . $id);
         }
         $plan['tt_draft'] = $id; // 確定したら published_live_id を入れる（import.php）
+        if ($draft['published_live_id'] !== null) {
+            $plan['republish'] = (int)$draft['published_live_id']; // 公開済み: プレビューを初めから「統合・上書き」にする
+        }
         $_SESSION['import_plan'] = $plan;
         unset($_SESSION['import_form']);
-        flash('開催日・会場を入れて確定するとライブとして登録されます', 'info');
+        if ($draft['published_live_id'] === null) {
+            flash('開催日・会場を入れて確定するとライブとして登録されます', 'info');
+        }
         redirect('import');
     }
 
@@ -274,9 +279,11 @@ render_header($state['title'] . ' — タイムテーブル作成', 'tools');
 <div class="ttb" data-tt-builder>
     <noscript><p class="card">JavaScript を有効にしてください</p></noscript>
 </div>
-<form method="post" id="ttb-publish" data-confirm="<?= $draft['live_id'] !== null
-    ? '登録済みのライブへ、出演順・時間・休憩を反映します（変更履歴から元に戻せます）。よろしいですか？'
-    : '取り込みのプレビューへ進みます。開催日・会場を入れて確定するとライブとして登録されます。' ?>" hidden>
+<form method="post" id="ttb-publish" data-msg="<?= $draft['live_id'] !== null
+    ? '登録済みのライブへ出演順・時間・休憩を反映します。変更履歴から元に戻せます。よろしいですか？'
+    : ($draft['published_live_id'] !== null
+        ? 'ライブ情報の登録画面へ進みます。確定すると、公開済みのライブが上書きされます。よろしいですか？'
+        : 'ライブ情報の登録画面へ進みます。開催日・会場を入れて確定すると、ライブとして登録されます。よろしいですか？') ?>" hidden>
     <?= csrf_field() ?><input type="hidden" name="action" value="publish"><input type="hidden" name="id" value="<?= $id ?>">
 </form>
 <form method="post" id="ttb-delete" data-confirm="「<?= h($state['title']) ?>」の下書きを削除します。元に戻せません。よろしいですか？" hidden>

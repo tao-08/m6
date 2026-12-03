@@ -191,6 +191,13 @@ function tt_member_keys(array $state): array
 }
 
 /** 行 id → [日(0始まり), 位置]。無ければ null */
+/** 集合時間が入った日の先頭の「集合」行は動かさない。その日の行はここより前へ入れられない（assets/tt_builder.js の callLocked と同じ） */
+function tt_call_locked(array $day): bool
+{
+    $first = $day['rows'][0] ?? null;
+    return ($day['call'] ?? '') !== '' && !empty($first['t']) && trim((string)$first['x']) === '集合';
+}
+
 function tt_find_row(array $state, string $id): ?array
 {
     foreach ($state['days'] as $d => $day) {
@@ -281,9 +288,13 @@ function tt_apply_op(array &$state, mixed $op): bool
             if ($at[0] !== $day - 1 && count($state['days'][$day - 1]['rows']) >= TT_MAX_ROWS) {
                 return false;
             }
+            if ($at[1] === 0 && tt_call_locked($state['days'][$at[0]])) {
+                return false;
+            }
             [$row] = array_splice($state['days'][$at[0]]['rows'], $at[1], 1);
+            $lock = tt_call_locked($state['days'][$day - 1]) ? 1 : 0;
             $rows = &$state['days'][$day - 1]['rows'];
-            array_splice($rows, min($index, count($rows)), 0, [$row]);
+            array_splice($rows, max(min($index, count($rows)), $lock), 0, [$row]);
             return true;
 
         case 'arrange': // 自動配置の結果。全部の行を、日ごとの id の並びで置きかえる（行の過不足・出演できない日があれば受け付けない）
@@ -388,7 +399,7 @@ function tt_apply_op(array &$state, mixed $op): bool
             }
             return true;
 
-        case 'hide': // 名簿のバンドを出演順・自動配置・CSV・公開から外す / 戻す（戻すときは出られる最初の日の最後へ）
+        case 'hide': // 名簿のバンドを出演順・自動配置・CSV・公開から外す / 戻す（assets/tt_builder.js と同じ処理）
             $b = $op['b'] ?? null;
             if (!is_string($b) || !isset($state['bands'][$b]) || !is_bool($op['on'] ?? null)) {
                 return false;
@@ -396,18 +407,39 @@ function tt_apply_op(array &$state, mixed $op): bool
             $at = tt_find_row($state, $b);
             if ($op['on']) {
                 if ($at !== null) {
+                    $rows = $state['days'][$at[0]]['rows'];
+                    $state['bands'][$b]['offAt'] = [$at[0] + 1, $at[1] > 0 ? $rows[$at[1] - 1]['id'] : null]; // 戻すときの位置（日・直前の行）
                     array_splice($state['days'][$at[0]]['rows'], $at[1], 1);
                 }
                 $state['bands'][$b]['off'] = true;
             } else {
-                $day = min($state['bands'][$b]['avail'] ?: [1]);
+                // 元の位置（直前の行の後ろ）へ。その日に出られない・直前の行が無いときは、出られる最初の日の先頭へ
+                $avail = $state['bands'][$b]['avail'];
+                $day = min($avail ?: [1]);
+                $index = 0;
+                $p = $state['bands'][$b]['offAt'] ?? null;
+                if (is_array($p) && count($p) === 2 && is_int($p[0]) && $p[0] <= $dc && in_array($p[0], $avail, true)) {
+                    $i = -1;
+                    if ($p[1] !== null) {
+                        foreach ($state['days'][$p[0] - 1]['rows'] as $k => $r) {
+                            if ($r['id'] === $p[1]) {
+                                $i = $k;
+                                break;
+                            }
+                        }
+                    }
+                    if ($p[1] === null || $i >= 0) {
+                        $day = $p[0];
+                        $index = $i + 1;
+                    }
+                }
                 if ($at === null) {
                     if ($day > $dc || count($state['days'][$day - 1]['rows']) >= TT_MAX_ROWS) {
                         return false;
                     }
-                    $state['days'][$day - 1]['rows'][] = ['id' => $b, 'min' => null];
+                    array_splice($state['days'][$day - 1]['rows'], $index, 0, [['id' => $b, 'min' => null]]);
                 }
-                unset($state['bands'][$b]['off']);
+                unset($state['bands'][$b]['off'], $state['bands'][$b]['offAt']);
             }
             return true;
 
@@ -529,6 +561,28 @@ function tt_apply_op(array &$state, mixed $op): bool
                 return false;
             }
             $state['days'][$day - 1]['call'] = $t;
+            // 集合時間を入れた日に「集合」の行があれば先頭へ、無ければ先頭に30分の集合行を足す（assets/tt_builder.js と同じ）
+            if ($t !== '') {
+                $rows = &$state['days'][$day - 1]['rows'];
+                $has = null;
+                foreach ($rows as $k => $r) {
+                    if (!empty($r['t']) && trim((string)$r['x']) === '集合') {
+                        $has = $k;
+                        break;
+                    }
+                }
+                if ($has > 0) {
+                    array_unshift($rows, ...array_splice($rows, $has, 1));
+                }
+                unset($rows);
+                if ($has === null && count($state['days'][$day - 1]['rows']) < TT_MAX_ROWS) {
+                    $n = 0;
+                    while (tt_find_row($state, 'xc' . $day . ($n ?: '')) !== null) {
+                        $n++;
+                    }
+                    array_unshift($state['days'][$day - 1]['rows'], ['id' => 'xc' . $day . ($n ?: ''), 't' => 'text', 'x' => '集合', 'min' => 30]);
+                }
+            }
             return true;
 
         case 'add': // 休憩・テキストの行を足す
@@ -541,8 +595,9 @@ function tt_apply_op(array &$state, mixed $op): bool
                 || !(($op['min'] ?? null) === null || $int($op['min'], 0, 600))) {
                 return false;
             }
+            $lock = tt_call_locked($state['days'][$day - 1]) ? 1 : 0;
             $rows = &$state['days'][$day - 1]['rows'];
-            array_splice($rows, min($op['index'], count($rows)), 0, [['id' => $id, 't' => $t, 'x' => trim($op['x']), 'min' => $op['min'] ?? null]]);
+            array_splice($rows, max(min($op['index'], count($rows)), $lock), 0, [['id' => $id, 't' => $t, 'x' => trim($op['x']), 'min' => $op['min'] ?? null]]);
             return true;
 
         case 'text': // 休憩・テキストの行の文字

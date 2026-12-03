@@ -697,6 +697,27 @@ check('下書き: 同じ人が2つの楽器でも1人（パートは Vo/Gt）', 
 check('下書き: メンバー未登録の人数は空欄', $ttState['bands']['b1']['cnt'], null);
 check('下書き: 日程希望は全日OKから始める', $ttState['bands']['b2']['avail'], [1, 2]);
 check('下書き: 休憩の行', $ttState['days'][0]['rows'][2], ['id' => 'xl0k1', 't' => 'break', 'x' => '転換', 'min' => 10]);
+// 非表示 → 表示に戻すと元の位置へ（直前の行が消えていたら、出られる最初の日の先頭へ）
+$ttHide = $ttState;
+tt_apply_op($ttHide, ['op' => 'hide', 'b' => 'b0', 'on' => true]);
+tt_apply_op($ttHide, ['op' => 'hide', 'b' => 'b0', 'on' => false]);
+check('非表示: 戻すと元の位置', array_column($ttHide['days'][0]['rows'], 'id'), ['xc1', 'b0', 'xl0k1', 'b1']);
+tt_apply_op($ttHide, ['op' => 'hide', 'b' => 'b1', 'on' => true]);
+tt_apply_op($ttHide, ['op' => 'del', 'id' => 'xl0k1']);
+tt_apply_op($ttHide, ['op' => 'hide', 'b' => 'b1', 'on' => false]);
+check('非表示: 直前の行が無ければ先頭', array_column($ttHide['days'][0]['rows'], 'id'), ['b1', 'xc1', 'b0']);
+// 集合時間を入れた日に集合の行が無ければ先頭に足す（あれば足さない）
+$ttCall = $ttState;
+array_shift($ttCall['days'][1]['rows']); // 2日目の集合行を消しておく
+tt_apply_op($ttCall, ['op' => 'call', 'day' => 2, 't' => '17:00']);
+check('集合: 行が無ければ先頭に30分で足す', $ttCall['days'][1]['rows'][0], ['id' => 'xc2', 't' => 'text', 'x' => '集合', 'min' => 30]);
+$ttN = count($ttCall['days'][0]['rows']);
+tt_apply_op($ttCall, ['op' => 'call', 'day' => 1, 't' => '17:00']);
+check('集合: 行があれば足さない', count($ttCall['days'][0]['rows']), $ttN);
+// 集合の行は動かせず、ほかの行はその上へ入れられない
+check('集合: 集合の行は動かせない', tt_apply_op($ttCall, ['op' => 'move', 'id' => 'xc2', 'day' => 2, 'index' => 1]), false);
+tt_apply_op($ttCall, ['op' => 'move', 'id' => 'b2', 'day' => 2, 'index' => 0]);
+check('集合: 先頭へ動かしても集合の下', array_column($ttCall['days'][1]['rows'], 'id')[0], 'xc2');
 $ttArr = tt_live_arrangement($ttState);
 check('反映: 1日目のバンドは時間つきで並び順どおり', $ttArr['days'][0]['bands'], [
     ['band_id' => 1, 'start' => '18:00', 'end' => '18:20', 'songs' => 3],

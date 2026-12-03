@@ -3191,6 +3191,7 @@ html:has(.board-posts) { scroll-behavior: smooth; }
 .ttb-handle { align-self: stretch; display: grid; place-items: center; width: 22px; padding: 0; border: 0; background: none;
   color: var(--muted); cursor: grab; touch-action: none; }
 .ttb-handle:active { cursor: grabbing; }
+span.ttb-handle { cursor: default; } /* 動かせない行（集合）の空き */
 .ttb-no { width: 16px; flex: none; text-align: right; font-size: var(--fs-xs); font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
 .ttb-no .icon { font-size: 16px; }
 .ttb-main { flex: 1; min-width: 0; }
@@ -3237,6 +3238,11 @@ button.ttb-m { cursor: pointer; text-decoration: underline dotted; }
 .ttb-avail__row:last-child { border-bottom: 0; }
 .ttb-avail__headrow { position: sticky; top: 0; z-index: 2; background: var(--surface); }
 .ttb-avail__row.is-limited { background: var(--accent-soft); }
+.ttb-avail__row.is-off > :not(button) { opacity: .4; }
+.ttb-avail__row.is-fade > :not(button) { animation: ttb-on var(--t-slow) ease; }
+.ttb-avail__row.is-fade.is-off > :not(button) { animation-name: ttb-off; }
+@keyframes ttb-off { from { opacity: 1; } }
+@keyframes ttb-on { from { opacity: .4; } }
 .ttb-avail__name { min-width: 0; display: grid; font-size: var(--fs-md); }
 .ttb-avail__name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ttb-avail__members { display: flex; flex-wrap: wrap; gap: 0 6px; font-size: var(--fs-2xs); color: var(--muted); }
@@ -3391,10 +3397,6 @@ button.ttb-m { cursor: pointer; text-decoration: underline dotted; }
 .ttb-pv__table input[type=time]::-webkit-date-and-time-value { text-align: center; margin: 0; }
 .ttb-pv__table input[type=time]::-webkit-datetime-edit { justify-content: center; }
 .ttb-pv__table input[type=time]::-webkit-calendar-picker-indicator { display: none; }
-.ttb-hidden { padding: 8px; }
-.ttb-hidden p { margin: 0 0 4px; }
-.ttb-hidden__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0; font-size: var(--fs-md); color: var(--muted); }
-.ttb-hidden__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: line-through; }
 .ttb-pv__top select.ttb-pv__in { min-width: 12em; text-align-last: center; }
 
 /* トップ: 予定ライブのカウントダウン（index.php） */

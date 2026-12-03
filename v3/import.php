@@ -711,9 +711,11 @@ if ($plan === null): // ==================== アップロード画面 ==========
             $venueNew = $guess === null ? $tt['venue'] : '';
         }
 
-        // 「登録済みのライブと統合」: 失敗して戻ってきたときだけ ON の可能性がある
-        $merge = !empty($f['merge']);
-        $mergeLive = $livesById[(int)($f['live_id'] ?? 0)] ?? null;
+        // 「登録済みのライブと統合」: 失敗して戻ってきたときはその選択。
+        // 公開済みの下書きをもう一度公開したとき（tt_builder.php が republish に公開先を入れる）は、初めから統合・上書きにする
+        $republish = !$form && isset($livesById[(int)($plan['republish'] ?? 0)]) ? (int)$plan['republish'] : null;
+        $merge = !empty($f['merge']) || $republish !== null;
+        $mergeLive = $livesById[(int)($f['live_id'] ?? $republish ?? 0)] ?? null;
 
         // 同じ日程がもう DB にあるか（あれば上書きの注意を出す）。登録済みの日程への追加なら関係ないので見ない
         $exists = false;
@@ -790,10 +792,10 @@ if ($plan === null): // ==================== アップロード画面 ==========
                 </div>
             </div>
             <div class="checks">
-                <?php if (is_admin()): // 上書きは日程のバンドを全部消すので管理者だけ（lib/import/planner.php でも止めている） ?>
-                    <label class="check"><input type="checkbox" name="tt[<?= $ti ?>][overwrite]" value="1"<?= !empty($f['overwrite']) ? ' checked' : '' ?>> 登録済みなら上書き</label>
+                <?php if (is_executive()): // 上書きは日程のバンドを全部消すので幹部と管理者だけ（lib/import/planner.php でも止めている。消える日程は変更履歴に残る） ?>
+                    <label class="check"><input type="checkbox" name="tt[<?= $ti ?>][overwrite]" value="1"<?= !empty($f['overwrite']) || $republish !== null ? ' checked' : '' ?>> 登録済みなら上書き</label>
                 <?php else: ?>
-                    <span class="muted small">登録済みの日程を置き換えるときは管理者に頼んでください</span>
+                    <span class="muted small">登録済みの日程を置き換えるときは幹部に頼んでください</span>
                 <?php endif; ?>
                 <label class="check"><input type="checkbox" name="tt[<?= $ti ?>][skip]" value="1"<?= !empty($f['skip']) ? ' checked' : '' ?> data-skip> この日程は取り込まない</label>
             </div>
