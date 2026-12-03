@@ -488,6 +488,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = StudioCore
     const oldFloat = root.querySelector('.std-float:not(.is-leaving)'); // 描き直す前の「選択中バー」
     const before = view === 'grid' && lastView === 'grid' ? measureGrid() : null; // 描き直す前の表の寸法（変わったら滑らせる）
     const rowsBefore = view === 'rows' && lastView === 'rows' ? measureRows() : null; // 描き直す前の行（消えた・増えた行を動かす）
+    const needBefore = view === 'need' && lastView === 'need' ? measureNeed() : null; // 描き直す前の要否の行（高さ・押したボタンを動かす）
     const prevView = lastView;
     lastView = view;
     root.replaceChildren(head, tabs, body, floating);
@@ -508,12 +509,53 @@ if (typeof module !== 'undefined' && module.exports) module.exports = StudioCore
     if (sc) sc.scrollLeft = scrollX;
     if (before) animateGrid(before);
     if (rowsBefore) animateRows(rowsBefore);
+    if (needBefore) animateNeed(needBefore);
     // タブを切り替えたら、中身を切り替えた向き（右のタブ → 右から、左のタブ → 左から）から滑り込ませる
     if (prevView && prevView !== view && !reduceMotion) {
       const order = ['need', 'rows', 'grid'];
       const dx = order.indexOf(view) > order.indexOf(prevView) ? 24 : -24;
       body.animate([{ opacity: 0, transform: `translateX(${dx}px)` }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2, .8, .2, 1)' });
     }
+  }
+
+  /* メンバー名を「・」でつないで並べる。行の頭に来た「・」は .std-names の左のはみ出しに隠す */
+  function memberNames(members, cls = '') {
+    return el('span', { class: `muted small std-names ${cls}` }, el('span', {}, members.map((m) => el('span', { text: m.name }))));
+  }
+
+  /* 要否タブ: 回答を変えたときの動き
+   *   押したボタン: 前に選ばれていたボタンの色が抜け、押したボタンに色が入る
+   *   行: 左の線の色と濃さを前の色から変え、高さ（回答者の行の有無など）と、下の行の位置を前から滑らせる */
+  function measureNeed() {
+    const rows = new Map();
+    root.querySelectorAll('.std-need__row[data-band-id]').forEach((r) => {
+      const cs = getComputedStyle(r);
+      rows.set(r.dataset.bandId, { top: r.offsetTop, h: r.offsetHeight, line: cs.borderLeftColor, opacity: cs.opacity,
+        on: [...r.querySelectorAll('.std-need__seg button')].findIndex((b) => b.classList.contains('is-on')) });
+    });
+    return rows;
+  }
+  function animateNeed(b) {
+    if (reduceMotion) return;
+    const opt = { duration: 200, easing: 'cubic-bezier(.2, .8, .2, 1)' };
+    root.querySelectorAll('.std-need__row[data-band-id]').forEach((r) => {
+      const old = b.get(r.dataset.bandId);
+      if (!old) return;
+      const dy = old.top - r.offsetTop;
+      if (Math.abs(dy) >= 1) r.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], opt);
+      if (Math.abs(old.h - r.offsetHeight) >= 1) r.animate([{ height: `${old.h}px`, overflow: 'hidden' }, { height: `${r.offsetHeight}px`, overflow: 'hidden' }], opt);
+      const cs = getComputedStyle(r);
+      if (old.line !== cs.borderLeftColor || old.opacity !== cs.opacity) {
+        r.animate([{ borderLeftColor: old.line, opacity: old.opacity }, { borderLeftColor: cs.borderLeftColor, opacity: cs.opacity }], opt);
+      }
+      const btns = [...r.querySelectorAll('.std-need__seg button')];
+      const on = btns.findIndex((x) => x.classList.contains('is-on'));
+      if (on === old.on) return;
+      const bg = (x) => getComputedStyle(x).backgroundColor;
+      const fg = (x) => getComputedStyle(x).color;
+      if (btns[on]) btns[on].animate([{ backgroundColor: 'transparent', color: fg(btns[old.on] || btns[on]) }, { backgroundColor: bg(btns[on]), color: fg(btns[on]) }], opt);
+      if (btns[old.on] && btns[on]) btns[old.on].animate([{ backgroundColor: bg(btns[on]), color: fg(btns[on]) }, { backgroundColor: bg(btns[old.on]), color: fg(btns[old.on]) }], opt);
+    });
   }
 
   /* 時間タブの行の出入り（削除・全消去・元に戻す・やり直す・追加で共通）
@@ -633,10 +675,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = StudioCore
         const r = await api({ action: 'need', band: id, need: val });
         if (r.ok) { needs = r.json.needs || {}; render(); } else toast(r.json.error || '保存できませんでした');
       };
-      list.append(el('div', { class: `std-need__row${n ? (n.need ? ' is-need' : ' is-no') : ''}` },
+      list.append(el('div', { class: `std-need__row${n ? (n.need ? ' is-need' : ' is-no') : ''}`, 'data-band-id': id },
         el('div', { class: 'std-need__main' },
           el('span', { class: 'std-need__name', text: b.name }),
-          el('span', { class: 'muted small std-need__members', text: b.members.map((m) => m.name).join('・') })),
+          memberNames(b.members, 'std-need__members')),
         el('span', { class: 'muted small std-need__who', text: n ? `${n.by || 'リンク'} ${n.at}` : '' }),
         el('div', { class: 'ttb-seg std-need__seg', role: 'group', 'aria-label': '練習' },
           [[1, 'check', '必要'], [0, 'close', '不要'], [null, 'remove', '未回答']].map(([val, ic, label]) => el('button', {
@@ -717,7 +759,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = StudioCore
     const float = selId != null ? el('div', { class: 'std-float card' },
       el('div', { class: 'std-float__body' },
         el('strong', { text: BANDS.get(selId)?.name || '' }),
-        el('span', { class: 'muted small', text: (BANDS.get(selId)?.members || []).map((m) => m.name).join('・') })),
+        memberNames(BANDS.get(selId)?.members || [])),
       selected.cell ? btn('', 'remove_circle', () => { const k = selected.cell; selected = null; change((s) => { delete s.cells[k]; }); },
         'icon-btn', { title: '外す', 'aria-label': '外す' }) : null,
       btn('', 'close', () => { selected = null; render(); }, 'icon-btn', { title: '選択解除', 'aria-label': '選択解除' })) : null;

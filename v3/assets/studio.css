@@ -40,7 +40,10 @@ form.tool-card .tool-card__body { flex: 1; }
 .std-need__row.is-no { border-left-color: var(--muted); opacity: .75; }
 .std-need__main { display: flex; flex-direction: column; min-width: 0; }
 .std-need__name { font-weight: 700; }
-.std-need__members { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.std-names { display: block; overflow: hidden; } /* 名前の途中では切らず、名前の間で折り返す。行の頭の「・」は左にはみ出して隠れる */
+.std-names > span { display: block; margin-left: -.5em; }
+.std-names > span > span { display: inline-block; }
+.std-names > span > span::before { content: '・'; display: inline-block; width: .5em; text-align: center; }
 .std-need__who { grid-column: 1; font-size: var(--fs-2xs); }
 .std-need__seg { grid-column: 2; grid-row: 1 / span 2; }
 .std-need__seg button { padding: 6px 10px; display: inline-flex; }
@@ -93,7 +96,6 @@ form.tool-card .tool-card__body { flex: 1; }
 .std-float { position: fixed; left: 50%; bottom: 76px; z-index: 50; transform: translateX(-50%); display: flex; align-items: center; gap: 8px;
   width: min(480px, calc(100vw - 24px)); padding: 10px 12px; animation: std-up var(--t-base) var(--ease-out); }
 .std-float__body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.std-float__body .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* スマホ: 左下に「元に戻す / やり直す」（.undo-float）と、その上に「← 前のページ」（最大2つ）が積まれるので、さらに上に出す */
 @media (max-width: 760px) {
   .std-float { bottom: calc(var(--fab-base) + var(--fab-undo) + var(--fab-back)); }
