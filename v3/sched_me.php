@@ -939,7 +939,7 @@ render_header('マイスケジュール', 'tools');
             <?= csrf_field() ?><input type="hidden" name="action" value="weekly_delete"><input type="hidden" name="id" value="<?= (int)$w['sched_weekly_id'] ?>">
             <?php if ($poll !== null): ?><input type="hidden" name="poll" value="<?= $pollId ?>"><?php endif; ?>
             <span><?= h((SCHED_ME_WEEKDAYS[(int)$w['weekday']] ?? '') . ' ' . sched_hm((int)$w['start_min']) . '〜' . sched_hm((int)$w['end_min'])) ?></span>
-            <button class="icon-btn icon-btn--sm" type="submit" aria-label="削除" title="削除"><?= icon('close') ?></button>
+            <button class="icon-btn icon-btn--sm icon-btn--plain" type="submit" aria-label="削除" title="削除"><?= icon('close') ?></button>
         </form>
     <?php endforeach; ?>
     <form method="post" class="sch-row sch-row--wrap">

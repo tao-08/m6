@@ -2904,6 +2904,11 @@ body.is-album-dragging, body.is-album-dragging * { cursor: grabbing !important; 
 
 /* ベルのポップアップ（直近3件＋すべて見る） */
 .icon-btn--sm { width: 30px; height: 30px; padding: 0; } /* button の初期の左右余白(6px)で中身の入る幅が足りず、アイコンが右に寄っていた */
+/* 丸なし・薄い色のアイコンボタン（通報の旗にそろえた見た目）。icon-btn--sm と一緒に使う */
+.icon-btn--plain { width: 26px; border-color: transparent; background: transparent; color: var(--muted); }
+.icon-btn--plain .icon { font-size: 18px; translate: 0 -1px; } /* 日本語は字が行の上寄りに見えるので、横に並ぶ文字の見た目の中心に合わせる */
+.icon-btn--plain:is(:hover, .is-active) { border-color: transparent; }
+.icon-btn--plain:hover { color: var(--accent); }
 .notifmenu__panel { width: 300px; max-width: calc(100vw - 24px); grid-template-columns: minmax(0, 1fr); } /* 列を幅いっぱいに（auto だとタブの max-content に縮んで、右の文字や区切り線が欠けた） */
 @media (max-width: 760px) { .notifmenu__panel { position: fixed; right: 12px; top: 56px; } } /* スマホ: ベルの真下だと左にはみ出すので、画面の右端に出す。PCはベルの真下 */
 .notifmenu__item { display: grid; gap: 2px; }
@@ -3017,8 +3022,9 @@ html:has([data-notice-tabs]) { scrollbar-gutter: stable; }
 .board-post__meta { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
 .board-post__no { font-variant-numeric: tabular-nums; }
 .board-post__del { margin-left: 4px; } /* 返信ボタンのすぐ右 */
-.board-post__del .icon-btn { color: var(--danger); }
-.board-post__del .icon-btn:hover { background: var(--danger-bg); }
+.board-post__meta .icon-btn { margin-block: -4px -8px; } /* 押せる範囲は 30px のまま、場所は文字 1 行分に詰めて名前の行と上下中央をそろえる */
+.board-post__meta :is(.board-post__reply, .board-post__del) { margin-left: 0; } /* 旗・返信・削除の間は gap だけにして詰める */
+.board-post__del .icon-btn--plain:hover { color: var(--danger); }
 .board-post__body { margin: 0; overflow-wrap: anywhere; }
 .board-post__deleted { color: var(--danger); margin: 0 0 4px; display: flex; align-items: center; gap: 4px; }
 textarea.board-textarea { width: 100%; padding: 10px 14px; border-radius: var(--r-lg); border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: var(--fs-md); resize: vertical; } /* 角丸・縦方向のみリサイズ */
@@ -3073,18 +3079,12 @@ html:has(.board-posts) { scroll-behavior: smooth; }
 .board-post__meta strong { min-width: 0; overflow-wrap: anywhere; } /* 長い名義は枠の幅で折り返す（flex の子はこれが無いと縮まない） */
 .board-post__date { white-space: nowrap; } /* 日付を「2026-10-29 / 21:15」のように途中で折り返さない */
 
-/* 原因② 名前・日付・返信・削除を1行（flex）に詰めていて、狭いと全部が窮屈になる。
-   スマホ（600px 以下）だけ、grid で 2 行にする:
-     1行目: 番号 ／ 名前（長ければ折り返す） ／ 返信ボタン ／ 削除ボタン
-     2行目: （番号の下は空き） ／ 日付
-   番号・ボタンは中身の幅、名前の列が余りを全部使う。掲示板の書き込みも同じ（通報・返信・削除は 1 行目の右に順に並ぶ） */
-@media (max-width: 600px) {
-  .board-post__meta:has(.board-post__date) { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-auto-columns: auto; align-items: start; column-gap: 8px; row-gap: 0; }
-  .board-post__meta:has(.board-post__date) > * { grid-row: 1; margin-left: 0; } /* 返信・削除などは 1 行目の右へ（PC 用の左マージンは打ち消す） */
-  .board-post__meta:has(.board-post__date) .board-post__no { grid-column: 1; padding-top: 2px; }
-  .board-post__meta:has(.board-post__date) strong { grid-column: 2; padding-top: 2px; }
-  .board-post__meta:has(.board-post__date) .board-post__date { grid-column: 2; grid-row: 2; }
-}
+/* 原因② 名前・日付・ボタンを1行（flex）に詰めていて、狭いと全部が窮屈になる。
+   名前と日付を .board-post__who にまとめ、1行に収まらないときだけ日付が名前の下の段に回る（ボタンは右に残る）。
+   min-width: 0 で縮めるようにし、中は flex-wrap で折り返す */
+.board-post__meta:has(.board-post__who) { align-items: flex-start; padding-block: 3px; }
+.board-post__who { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; min-width: 0; }
+@media (max-width: 600px) { .board-post__who { flex-grow: 1; } } /* スマホ: 1行に収まるときもボタンは右端に置く */
 
 /* ライブの添付画像: ライブページのサムネイル・モーダル / 編集画面の一覧（assets/app.js の setupLiveImages） */
 .live-thumbs { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }

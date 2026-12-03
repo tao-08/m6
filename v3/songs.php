@@ -84,7 +84,7 @@ if (is_post()) {
     $action = (string)($_POST['action'] ?? '');
     $userId = $user === null ? null : (int)$user['user_id'];
     $key = null; // 登録できたら、その曲の TAB 一覧へ
-    if ($action !== 'add_linked' && !is_admin()) { // 曲の登録（練習プレイヤーから）以外は管理人だけ
+    if (!in_array($action, ['add_linked', 'primary'], true) && !is_admin()) { // 曲の登録（練習プレイヤーから）と版のメイン選択以外は管理人だけ
         error_page(403, '管理人のみ利用できます');
     }
 
@@ -149,13 +149,11 @@ if (is_post()) {
             flash('メインにまとめました');
         }
     } elseif ($action === 'primary') {
-        // 版違いのメインを選ぶ（song_key が空なら自動に戻す）。work_key は画面が計算したものなので、形と長さだけ確かめる
+        // 版違いのメインを選ぶ（ログインした部員なら誰でも）。work_key は画面が計算したものなので、形と長さだけ確かめる
         $work = (string)($_POST['work_key'] ?? '');
         $songKey = (string)($_POST['song_key'] ?? '');
-        if ($work === '' || mb_strlen($work) > 200 || preg_match('/[\x00-\x1F\x7F]/u', $work) || ($songKey !== '' && !tab_key_valid($songKey))) {
+        if ($user === null || $work === '' || mb_strlen($work) > 200 || preg_match('/[\x00-\x1F\x7F]/u', $work) || !tab_key_valid($songKey)) {
             flash('選択できませんでした', 'error');
-        } elseif ($songKey === '') {
-            $pdo->prepare('DELETE FROM song_work_primary WHERE work_key = ?')->execute([$work]);
         } else {
             $pdo->prepare('INSERT INTO song_work_primary (work_key, song_key, updated_by) VALUES (?, ?, ?)
                     ON DUPLICATE KEY UPDATE song_key = VALUES(song_key), updated_by = VALUES(updated_by)')
@@ -516,8 +514,8 @@ $bandsHtml = static function (array $v, ?array $main = null) use ($back): string
             . '<div class="songs-confirm__change">' . $artHtml($v) . icon('arrow_forward') . $artHtml($main) . '</div>'
             . '<button type="button" class="btn btn--sm" data-merge-cancel>キャンセル</button> '
             . '<button type="submit" class="btn btn--sm btn--primary">実行</button></form></dialog>';
-        $out .= '<li><a href="band?id=' . (int)$b['id'] . '">' . h($b['name']) . '</a> <span class="muted small"><a href="live?id=' . (int)$b['live_id'] . '#day-' . (int)$b['day_id'] . '">'
-            . h(fmt_year($b['fy'])) . ' ' . h($b['live']) . '</a>' . ($b['n'] >= 2 ? '（×' . (int)$b['n'] . '）' : '') . ((string)$b['day'] !== '' ? ' · ' . h($b['day']) : '') . '</span>' . $merge . '</li>';
+        $out .= '<li><a href="band?id=' . (int)$b['id'] . '">' . h($b['name']) . '</a> <span class="songs-bands__end"><span class="muted small"><a href="live?id=' . (int)$b['live_id'] . '#day-' . (int)$b['day_id'] . '">'
+            . h(fmt_year($b['fy'])) . ' ' . h($b['live']) . '</a>' . ($b['n'] >= 2 ? '（×' . (int)$b['n'] . '）' : '') . ((string)$b['day'] !== '' ? ' · ' . h($b['day']) : '') . '</span>' . $merge . '</span></li>'; // ライブ名と「メインにまとめる」は別の段に分かれないよう 1 つにまとめる
     }
     return $out . '</ul>';
 };
@@ -638,14 +636,13 @@ $renderModal = static function (array $g) use ($musicApp, $mvByWork, $ytEnabled,
                                 <div class="songs-version__actions muted small">
                                     <span>演奏回数 <?= (int)$v['plays'] ?></span>
                                     <?php if (tab_allowed()): ?><a class="btn btn--sm songs-row__tab<?= $v['tabs'] > 0 ? ' is-on' : '' ?>" href="<?= h($v['tab_url']) ?>" aria-label="TAB 譜" title="TAB 譜"><?= tab_icon($v['tabs'] > 0) ?> <?= (int)$v['tabs'] ?></a><?php endif; ?>
-                                    <?php if ($i > 0 || $g['manual']): ?>
+                                    <?php if ($i > 0): ?>
                                         <form method="post" class="inline-form">
                                             <?= csrf_field() ?><input type="hidden" name="action" value="primary">
                                             <input type="hidden" name="work_key" value="<?= h($g['key']) ?>">
-                                            <input type="hidden" name="song_key" value="<?= $i > 0 ? h($v['key']) : '' ?>">
+                                            <input type="hidden" name="song_key" value="<?= h($v['key']) ?>">
                                             <input type="hidden" name="back" value="<?= h($back) ?>"><input type="hidden" name="open" value="<?= h($v['key']) ?>">
-                                            <?php if ($i > 0): ?><button type="submit" class="icon-btn icon-btn--sm" aria-label="メインに設定" title="メインに設定"><?= icon('push_pin') ?></button>
-                                            <?php else: ?><button type="submit" class="icon-btn icon-btn--sm" aria-label="自動選択に復元" title="自動選択に復元"><?= icon('restart_alt') ?></button><?php endif; ?>
+                                            <button type="submit" class="icon-btn icon-btn--sm icon-btn--plain" aria-label="メインに設定" title="メインに設定"><?= icon('push_pin') ?></button>
                                         </form>
                                     <?php endif; ?>
                                     <?php if ($v['catalog_id'] !== null): ?><?= $deleteForm($v, (string)(array_values(array_filter($g['versions'], static fn($x) => $x['key'] !== $v['key']))[0]['key'] ?? '')) ?><?php endif; ?>

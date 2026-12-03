@@ -185,17 +185,17 @@ function comments_render(string $kind, int $targetId, array $user): void
         <article class="card board-post<?= $deleted ? ' is-deleted' : '' ?><?= (int)$c['user_id'] === $uid ? ' is-mine' : '' ?>" id="c<?= $cid ?>">
             <div class="muted small board-post__meta">
                 <span class="board-post__no"><?= $i + 1 ?></span>
-                <strong><?= author_html((bool)$c['anonymous'], $c['display_name'], $c['author'], $c['author_member_id'] !== null ? (int)$c['author_member_id'] : null, $seeReal) ?></strong>
-                <span class="board-post__date"><?= h(substr($c['created_at'], 0, 16)) ?></span><?php /* スマホで名前の下の段に置くため、CSS から指定できるよう class を付ける */ ?>
+                <span class="board-post__who"><strong><?= author_html((bool)$c['anonymous'], $c['display_name'], $c['author'], $c['author_member_id'] !== null ? (int)$c['author_member_id'] : null, $seeReal) ?></strong>
+                <span class="board-post__date"><?= h(substr($c['created_at'], 0, 16)) ?></span></span><?php /* 1行に収まらないときだけ日付が名前の下の段に回る */ ?>
                 <?php if (!$deleted): ?>
-                <button type="button" class="icon-btn icon-btn--sm board-post__reply" data-comment-reply="<?= $cid ?>" data-no="<?= $i + 1 ?>" aria-label="返信" title="返信" aria-pressed="false"><?= icon('reply') ?></button>
+                <button type="button" class="icon-btn icon-btn--sm icon-btn--plain board-post__reply" data-comment-reply="<?= $cid ?>" data-no="<?= $i + 1 ?>" aria-label="返信" title="返信" aria-pressed="false"><?= icon('reply') ?></button>
                 <?php endif; ?>
                 <?php if (!$deleted && ($isAdmin || (int)$c['user_id'] === $uid)): ?>
                 <form method="post" class="board-post__del" onsubmit="return confirm('削除しますか？')">
                     <?= csrf_field() ?>
                     <input type="hidden" name="action" value="comment_delete">
                     <input type="hidden" name="comment_id" value="<?= $cid ?>">
-                    <button class="icon-btn icon-btn--sm" type="submit" aria-label="削除" title="削除"><?= icon('delete') ?></button>
+                    <button class="icon-btn icon-btn--sm icon-btn--plain" type="submit" aria-label="削除" title="削除"><?= icon('delete') ?></button>
                 </form>
                 <?php endif; ?>
             </div>

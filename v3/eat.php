@@ -198,9 +198,10 @@ render_header('おすすめ飲食店', 'tools');
                                 <span class="eat-stars"><?= h(eat_stars($r['rating'])) ?></span>
                                 <span class="muted small"><?= h(date('Y/n/j', strtotime((string)$r['date']))) ?></span>
                                 <?php if (sees_real_names($user)): ?><span class="muted small"><?= h($r['author']) ?></span><?php endif; ?>
+                                <span class="eat-review__acts"><?php /* 通報・編集・削除は右端にまとめる */ ?>
                                 <?= board_signal_html($r['id'], $r['report'], $r['mine']) ?>
                                 <?php if ($r['mine']): ?>
-                                    <button type="button" class="icon-btn icon-btn--sm eat-review__edit" data-write data-place="<?= $placeJson ?>" aria-label="編集" title="編集"><?= icon('edit') ?></button>
+                                    <button type="button" class="icon-btn icon-btn--sm icon-btn--plain eat-review__edit" data-write data-place="<?= $placeJson ?>" aria-label="編集" title="編集"><?= icon('edit') ?></button>
                                 <?php endif; ?>
                                 <?php if ($r['mine'] || is_admin()): ?>
                                     <form method="post" class="eat-review__del" data-confirm="削除しますか？">
@@ -208,9 +209,10 @@ render_header('おすすめ飲食店', 'tools');
                                         <input type="hidden" name="action" value="delete">
                                         <input type="hidden" name="campus" value="<?= h($campusName) ?>">
                                         <input type="hidden" name="review_id" value="<?= $r['id'] ?>">
-                                        <button type="submit" class="icon-btn icon-btn--sm" aria-label="削除" title="削除"><?= icon('delete') ?></button>
+                                        <button type="submit" class="icon-btn icon-btn--sm icon-btn--plain" aria-label="削除" title="削除"><?= icon('delete') ?></button>
                                     </form>
                                 <?php endif; ?>
+                                </span>
                             </div>
                             <?php if ($r['menu'] !== ''): ?><div class="eat-review__menu"><span class="muted small">おすすめ：</span><strong><?= h($r['menu']) ?></strong></div><?php endif; ?>
                             <?php if ($r['comment'] !== ''): ?><p class="eat-review__body"><?= nl2br(h($r['comment'])) ?></p><?php endif; ?>

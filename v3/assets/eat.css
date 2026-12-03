@@ -47,12 +47,8 @@
 @starting-style { .eat-review[data-more]:not([hidden]) { opacity: 0; transform: translateY(-6px); } }
 .eat-review__head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
 .eat-review__menu { margin-top: 4px; }
-.eat-review__del { margin-left: auto; }
-.eat-review__edit { margin-left: auto; }
-.eat-review__edit + .eat-review__del { margin-left: 0; }
-/* 編集・削除は、枠なしの灰色。触れたときだけ色がつく */
-.eat-review__edit, .eat-review__del .icon-btn { border-color: transparent; background: none; color: var(--muted); }
-.eat-review__edit:hover, .eat-review__del .icon-btn:hover { color: var(--accent); }
+.eat-review__acts { display: flex; align-items: center; gap: 8px; margin-left: auto; } /* 通報・編集・削除は右端に、掲示板と同じ間隔で（見た目は .icon-btn--plain） */
+.eat-review__del .icon-btn--plain:hover { color: var(--danger); }
 .eat-review__body { margin: 4px 0 0; font-size: var(--fs-md); overflow-wrap: anywhere; }
 
 /* ---- 投稿 ---- */

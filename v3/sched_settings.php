@@ -258,7 +258,7 @@ render_header('日程調整の設定', 'tools');
             <?= csrf_field() ?><input type="hidden" name="action" value="travel_delete">
             <input type="hidden" name="from" value="<?= h($o['from_place']) ?>"><input type="hidden" name="to" value="<?= h($o['to_place']) ?>">
             <span><?= h(($places[$o['from_place']] ?? $o['from_place']) . ' ⇄ ' . ($places[$o['to_place']] ?? $o['to_place'])) ?> <strong><?= (int)$o['minutes'] ?>分</strong></span>
-            <button class="icon-btn icon-btn--sm" type="submit" aria-label="削除" title="削除"><?= icon('close') ?></button>
+            <button class="icon-btn icon-btn--sm icon-btn--plain" type="submit" aria-label="削除" title="削除"><?= icon('close') ?></button>
         </form>
     <?php endforeach; ?>
     <form method="post" class="sch-row sch-row--wrap">

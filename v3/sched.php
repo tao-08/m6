@@ -390,7 +390,7 @@ if (isset($_GET['new']) || isset($_GET['edit'])) {
                 <?php foreach ([...$names, ''] as $n): ?>
                     <div class="sch-member-row">
                         <input name="m_name[]" value="<?= h($n) ?>" data-suggest-list="member-names" autocomplete="off" placeholder="名前" aria-label="名前" class="name-input">
-                        <button type="button" class="icon-btn icon-btn--sm" data-remove-member aria-label="削除" title="削除"><?= icon('close') ?></button>
+                        <button type="button" class="icon-btn icon-btn--sm icon-btn--plain" data-remove-member aria-label="削除" title="削除"><?= icon('close') ?></button>
                     </div>
                 <?php endforeach; ?>
             </div>
