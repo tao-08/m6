@@ -349,7 +349,7 @@ foreach ($partCards as $pc) {
         <form class="yts__bar" data-yts-form>
             <input type="search" name="q" maxlength="100" aria-label="検索語" autocomplete="off">
             <button type="submit" class="btn btn--primary btn--sm" title="検索" aria-label="検索"><?= icon('search') ?></button>
-            <button type="button" class="icon-btn icon-btn--plain icon-btn--lg" data-yts-close title="閉じる" aria-label="閉じる"><?= icon('close') ?></button>
+            <button type="button" class="icon-btn icon-btn--plain" data-yts-close title="閉じる" aria-label="閉じる"><?= icon('close') ?></button>
         </form>
         <div class="yts__chips">
             <?php foreach (['ギター', 'ベース', 'ドラム', '弾いてみた', 'TAB', 'コード', 'ライブ'] as $w): ?>
@@ -592,6 +592,7 @@ if (isset($_GET['link']) || $freeVideo !== null) {
     </div>
     </div>
     <ul class="ytp__marks" data-ytp-marks></ul>
+    <?= undo_redo_html(false, false, 'data-ytp-undo hidden') ?>
     <a class="ytp__open muted small" href="<?= h($link['url']) ?>" target="_blank" rel="noopener noreferrer"><?= icon('open_in_new') ?> YouTube</a>
 </section>
 <?php

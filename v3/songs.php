@@ -555,8 +555,8 @@ $renderModal = static function (array $g) use ($musicApp, $mvByWork, $ytEnabled,
                                     <?php if ($trackUrl !== null): $listenApp = listen_app($musicApp, (string)$rep['src']); ?>
                                         <a class="songs-zoom__app setlist__listen--<?= h($listenApp) ?>" href="<?= h($trackUrl) ?>" target="_blank" rel="noopener noreferrer" aria-label="<?= h(MUSIC_APPS[$listenApp]) ?> で聴く" title="<?= h(MUSIC_APPS[$listenApp]) ?>"><?= MUSIC_APP_ICONS[$listenApp] ?></a>
                                     <?php endif; ?>
-                                    <a class="icon-btn songs-zoom__close" href="search?q=<?= h(rawurlencode($zoomName)) ?>" aria-label="検索" title="検索"><?= icon('search') ?></a>
-                                    <button type="button" class="icon-btn songs-zoom__close" data-song-zoom-close aria-label="閉じる" title="閉じる"><?= icon('close') ?></button>
+                                    <a class="icon-btn icon-btn--plain icon-btn--lg songs-zoom__close" href="search?q=<?= h(rawurlencode($zoomName)) ?>" aria-label="検索" title="検索"><?= icon('search') ?></a>
+                                    <button type="button" class="icon-btn icon-btn--plain icon-btn--lg songs-zoom__close" data-song-zoom-close aria-label="閉じる" title="閉じる"><?= icon('close') ?></button>
                                 </div>
                             </dialog>
                         <?php else: ?><?= $art ?><?php endif; ?>
@@ -600,7 +600,7 @@ $renderModal = static function (array $g) use ($musicApp, $mvByWork, $ytEnabled,
                                 <form class="yts__bar" data-mv-form>
                                     <input type="search" name="q" maxlength="100" aria-label="検索語" autocomplete="off">
                                     <button type="submit" class="btn btn--primary btn--sm" title="検索" aria-label="検索"><?= icon('search') ?></button>
-                                    <button type="button" class="icon-btn" data-mv-close title="閉じる" aria-label="閉じる"><?= icon('close') ?></button>
+                                    <button type="button" class="icon-btn icon-btn--plain" data-mv-close title="閉じる" aria-label="閉じる"><?= icon('close') ?></button>
                                 </form>
                                 <div></div>
                                 <ul class="yts__list" data-mv-results></ul>

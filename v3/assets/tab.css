@@ -88,7 +88,6 @@ a.tab-parts__item:hover { border-color: var(--accent); }
 .ytp__bubble--own::before { border-bottom-color: var(--accent); }
 .ytp__tick--own { height: 100%; background: var(--accent); opacity: .7; }
 .ytp__mark--own { border-left: 3px solid var(--accent); padding-left: 6px; }
-.ytp__mark .icon-btn.is-armed { color: #fff; background: var(--danger, #d33); }
 .ytp__time { text-align: center; font-variant-numeric: tabular-nums; color: var(--muted); font-size: var(--fs-sm); }
 .ytp__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
 .ytp__row .icon-btn--plain { width: 36px; } /* 丸なしでも丸ありと同じ幅で並べる（間隔をそろえる） */

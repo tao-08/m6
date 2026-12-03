@@ -736,7 +736,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = StudioCore
     });
     const table = el('div', { class: 'std-grid__scroll card' },
       el('table', { class: 'std-grid' }, el('thead', {}, thead), el('tbody', {}, trs)));
-    if (!slots.length) table.append(el('p', { class: 'muted small std-grid__empty', text: '「時間」で練習の行を追加' }));
+    if (!slots.length) table.append(el('p', { class: 'muted small std-grid__empty', text: '「時間」で練習の行を追加してください' }));
 
     // 未配置のバンド（必要なバンドを先に。不要のバンドは折りたたみ）
     const chip = (id) => {
@@ -761,8 +761,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = StudioCore
         el('strong', { text: BANDS.get(selId)?.name || '' }),
         memberNames(BANDS.get(selId)?.members || [])),
       selected.cell ? btn('', 'remove_circle', () => { const k = selected.cell; selected = null; change((s) => { delete s.cells[k]; }); },
-        'icon-btn', { title: '外す', 'aria-label': '外す' }) : null,
-      btn('', 'close', () => { selected = null; render(); }, 'icon-btn', { title: '選択解除', 'aria-label': '選択解除' })) : null;
+        'icon-btn icon-btn--plain icon-btn--lg', { title: '外す', 'aria-label': '外す' }) : null,
+      btn('', 'close', () => { selected = null; render(); }, 'icon-btn icon-btn--plain icon-btn--lg', { title: '選択解除', 'aria-label': '選択解除' })) : null;
 
     return el('div', {}, bar, chips, table, pool, float);
   }

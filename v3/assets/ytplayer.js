@@ -280,10 +280,40 @@
     marksEl.classList.toggle('is-editing', editing);
     editBtn.setAttribute('aria-pressed', String(editing));
     editBtn.classList.toggle('is-active', editing);
+    undoBox.hidden = !editing;
   }
   editBtn.addEventListener('click', () => { editing = !editing; applyEdit(); });
+  // 元に戻す / やり直す（編集中だけ左下に出す。共通部品 .undo-float）。マークの追加・削除・ラベルの変更を戻せる
+  const undoBox = document.querySelector('[data-ytp-undo]');
+  const undoBtn = undoBox.querySelector('[data-undo]'), redoBtn = undoBox.querySelector('[data-redo]');
+  const undoStack = [], redoStack = [];
+  const snap = () => JSON.stringify(P.m);
+  const syncUndo = () => { undoBtn.disabled = !undoStack.length; redoBtn.disabled = !redoStack.length; };
+  function record() { // 変える直前に呼ぶ
+    undoStack.push(snap());
+    if (undoStack.length > 50) undoStack.shift();
+    redoStack.length = 0;
+    syncUndo();
+  }
+  function stepHistory(from, to) {
+    if (!from.length) return;
+    to.push(snap());
+    P.m = JSON.parse(from.pop());
+    changed();
+    renderMarks();
+    syncUndo();
+  }
+  undoBtn.addEventListener('click', () => stepHistory(undoStack, redoStack));
+  redoBtn.addEventListener('click', () => stepHistory(redoStack, undoStack));
+  document.addEventListener('keydown', (e) => {
+    if (!editing || !(e.ctrlKey || e.metaKey) || e.target.closest('input, textarea, select')) return; // 入力欄の中はブラウザの元に戻すに任せる
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); stepHistory(undoStack, redoStack); }
+    else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); stepHistory(redoStack, undoStack); }
+  });
   function addMark(label) {
     if (P.m.length >= 100) { flashToast('マークは100個までです', 'error'); return; }
+    record();
     P.m.push({ t: now(), e: null, l: label || '' });
     P.m.sort((x, y) => x.t - y.t);
     changed();
@@ -327,35 +357,24 @@
       name.value = m.l;
       name.placeholder = 'ラベル';
       name.setAttribute('aria-label', 'ラベル');
-      name.addEventListener('change', () => { m.l = name.value.trim(); changed(); });
+      name.addEventListener('change', () => { record(); m.l = name.value.trim(); changed(); });
       // ここから次のマークまでを AB に（曲構成の1区間だけを繰り返す）
       const ab = document.createElement('button');
       ab.type = 'button';
-      ab.className = 'icon-btn';
+      ab.className = 'icon-btn icon-btn--plain';
       ab.title = '次のマークまでを AB リピート';
       ab.setAttribute('aria-label', ab.title);
       ab.appendChild(iconEl('repeat_one'));
       ab.addEventListener('click', () => repeatMark(m));
       const del = document.createElement('button');
       del.type = 'button';
-      del.className = 'icon-btn ytp__del';
+      del.className = 'icon-btn icon-btn--plain ytp__del';
       del.title = '削除';
       del.setAttribute('aria-label', '削除');
       del.appendChild(iconEl('delete'));
-      // 削除は2回押し（1回目で赤くなり、3秒以内にもう一度押すと削除）
-      let armTimer = null;
+      // 削除は1回で消す（間違えたら左下の 元に戻す で戻せる）
       del.addEventListener('click', () => {
-        if (armTimer === null) {
-          del.classList.add('is-armed');
-          del.title = del.ariaLabel = 'もう一度で削除';
-          armTimer = setTimeout(() => {
-            armTimer = null;
-            del.classList.remove('is-armed');
-            del.title = del.ariaLabel = '削除';
-          }, 3000);
-          return;
-        }
-        clearTimeout(armTimer);
+        record();
         P.m.splice(i, 1);
         changed();
         renderMarks();

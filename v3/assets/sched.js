@@ -758,7 +758,7 @@
         pop.append(head, ignore);
         // 画像から読み込んだ予定だけは、本当に削除もできる（読み間違いを残さないため）。操作ボタンなので data-tip は付けない
         if (item[2] === 'photo') {
-          const del = el('button', 'icon-btn icon-btn--sm');
+          const del = el('button', 'icon-btn icon-btn--sm icon-btn--plain');
           del.type = 'button';
           del.title = '削除';
           del.setAttribute('aria-label', '削除');

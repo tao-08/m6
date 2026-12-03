@@ -220,7 +220,7 @@ function studio_save_rows(PDO $pdo, string $table, string $pk, int $studioId, ar
  */
 function studio_row_del(int $id): string
 {
-    return $id === 0 ? '' : '<button type="button" class="icon-btn sinfo-row-del" data-row-del title="削除" aria-label="削除">' . icon('delete') . '</button>';
+    return $id === 0 ? '' : '<button type="button" class="icon-btn icon-btn--plain sinfo-row-del" data-row-del title="削除" aria-label="削除">' . icon('delete') . '</button>';
 }
 
 /**
@@ -899,7 +899,7 @@ $slotLine = function (array $names, int $day, int $start, int $end, bool $remova
     return '<span class="sinfo-rate-row__slot">'
         . '<select name="' . h($names[0]) . '" aria-label="曜日">' . $days . '</select>'
         . studio_time_pair([$names[1], $names[2]], $start, $end)
-        . ($removable ? '<button type="button" class="icon-btn sinfo-row-del" data-slot-del title="削除" aria-label="削除">' . icon('close') . '</button>' : '<span></span>')
+        . ($removable ? '<button type="button" class="icon-btn icon-btn--plain sinfo-row-del" data-slot-del title="削除" aria-label="削除">' . icon('close') . '</button>' : '<span></span>')
         . '</span>';
 };
 
@@ -928,7 +928,7 @@ $rateRow = function (array $slot, string $key, bool $fixed, array $roomLines) us
             //   選択肢が 61 個（30分きざみ）と多く、細いマスでも文字が切れないため
             . '<div class="sinfo-slot-edit__time">'
             . studio_time_pair([$n . '[start]', $n . '[end]'], (int)$slot['start_min'], (int)$slot['end_min'])
-            . ($existing ? '<button type="button" class="icon-btn sinfo-row-del" data-row-del title="削除" aria-label="削除">' . icon('delete') . '</button>' : '')
+            . ($existing ? '<button type="button" class="icon-btn icon-btn--plain sinfo-row-del" data-row-del title="削除" aria-label="削除">' . icon('delete') . '</button>' : '')
             . '</div>';
     } else {
         // 新しい見出しの時間帯だけ、先頭に「対象」の選択を出す。曜日・開始・終了は1か所にまとめる

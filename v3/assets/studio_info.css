@@ -382,7 +382,7 @@ h1 .tag--rec, h1 .tag--night { font-size: var(--fs-sm); } /* 見出し（36px）
 /* ---- 行の削除ボタン（編集フォーム。押すと行を隠して保存で削除）---- */
 .sinfo-row-del { width: 32px; height: 32px; color: var(--muted); }
 .sinfo-row-del:hover { color: var(--danger, var(--accent)); }
-.sinfo-row-del .icon { font-size: 18px; }
+.sinfo-row-del .icon { font-size: 18px; translate: none; } /* 並ぶのは入力欄なので、日本語向けの 1px 上げはしない */
 .sinfo-rate-row[hidden], .sinfo-edit__row[hidden], .sinfo-slot-edit[hidden] { display: none; } /* display を指定した要素でも hidden を効かせる */
 
 /* ---- 料金の編集: 時間帯（.sinfo-slot-edit）の下に、部屋ごとの料金（.sinfo-rate-room）---- */

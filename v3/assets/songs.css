@@ -79,7 +79,8 @@
 .songs-zoom__name { font-size: var(--fs-2xl); line-height: 1.35; text-align: center; overflow-wrap: anywhere; } /* album-modal__name と同じ */
 .songs-zoom__year { font-size: var(--fs-md); color: rgba(255, 255, 255, .7); text-align: center; }
 .songs-zoom__bar { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 8px; }
-.songs-zoom__close { color: #fff; width: 48px; height: 48px; border-radius: 50%; background: rgba(255, 255, 255, .15); }
+.songs-zoom__bar .songs-zoom__close { color: #fff; width: 48px; height: 48px; } /* 丸なし。写真の上でも見えるよう白い字に影を付ける */
+.songs-zoom__bar .songs-zoom__close .icon { font-size: 28px; translate: none; text-shadow: 0 0 8px rgb(0 0 0 / .6); }
 .songs-zoom__app { display: block; width: 48px; height: 48px; }
 /* 開く: ジャケットがふわっと拡大。閉じる: 縮みながら消える（songs.js が is-closing を付ける） */
 .songs-zoom[open] .songs-zoom__art { animation: songs-zoom-in var(--t-base) var(--ease-out); }
