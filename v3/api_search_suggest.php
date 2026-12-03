@@ -79,6 +79,12 @@ $kinds = [
                 ) u LEFT JOIN song_kana k ON k.title = u.name WHERE u.name <> '' GROUP BY u.name ORDER BY COUNT(*) DESC, u.name"],
 ];
 
+// ?kinds=song,artist … その種類だけ返す（楽曲データベースの検索欄）。知らない名前は array_intersect_key で捨てる
+$only = array_flip(array_filter(explode(',', (string)($_GET['kinds'] ?? ''))));
+if ($only) {
+    $kinds = array_intersect_key($kinds, $only);
+}
+
 /** 全角英数・大文字小文字・カタカナ/ひらがなの違いを無視して同じ語か比べるための形 */
 $norm = static fn(string $s): string => mb_strtolower(mb_convert_kana($s, 'KVrnas'), 'UTF-8');
 
@@ -98,7 +104,7 @@ foreach (['' => $esc . '%', 'any' => '%' . $esc . '%'] as $mode => $pattern) {
         break;
     }
     // 学部は DB ではなく定数なので PHP で当てる
-    foreach (FACULTIES as $f) {
+    foreach ($only && !isset($only['faculty']) ? [] : FACULTIES as $f) {
         $hit = $mode === '' ? str_starts_with($f, $q) : (mb_strpos($f, $q) !== false);
         if ($hit && !isset($seen[$norm($f)]) && count($items) < SUGGEST_MAX) {
             $seen[$norm($f)] = true;

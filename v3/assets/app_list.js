@@ -121,7 +121,8 @@ function setupSearchSuggest() {
     ctrl?.abort();
     ctrl = new AbortController();
     try {
-      const res = await fetch(`api_search_suggest?q=${encodeURIComponent(q)}`, { credentials: 'same-origin', signal: ctrl.signal });
+      const kinds = input.dataset.searchSuggest; // 例: "song,artist"（空なら全種類）
+      const res = await fetch(`api_search_suggest?q=${encodeURIComponent(q)}${kinds ? `&kinds=${encodeURIComponent(kinds)}` : ''}`, { credentials: 'same-origin', signal: ctrl.signal });
       if (!res.ok) return;
       const items = (await res.json()).items || [];
       cache.set(q, items);

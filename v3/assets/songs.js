@@ -331,6 +331,7 @@
       }));
       box.hidden = items.length === 0;
     };
+    qInput.addEventListener('input', () => { if (qInput.value.trim()) box.hidden = true; }); // 打ち始めたら履歴を閉じて候補（app_list.js の setupSearchSuggest）に譲る
     qInput.addEventListener('focus', showHistory);
     qInput.addEventListener('click', showHistory);
     qInput.addEventListener('blur', () => { box.hidden = true; saveHistory(qInput.value); });

@@ -720,7 +720,7 @@ render_header('楽曲データベース', 'tools');
 <form method="get" class="songs-filter" data-songs-filter>
     <input type="hidden" name="sort" value="<?= h($sort) ?>">
     <input type="hidden" name="dir" value="<?= h($dir) ?>">
-    <input type="search" autocomplete="off" class="search" name="q" value="<?= h($q) ?>" maxlength="100" placeholder="曲名・アーティスト" aria-label="曲名・アーティスト">
+    <input type="search" autocomplete="off" class="search" name="q" value="<?= h($q) ?>" maxlength="100" placeholder="曲名・アーティスト" aria-label="曲名・アーティスト" data-search-suggest="song,artist">
     <select name="tab" aria-label="絞り込み">
         <option value="">絞り込み</option>
         <option value="has"<?= $tabFilter === 'has' ? ' selected' : '' ?>>TAB あり</option>
