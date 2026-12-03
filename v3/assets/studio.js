@@ -481,10 +481,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = StudioCore
         el('button', { type: 'button', role: 'tab', class: view === k ? 'is-on' : '', 'aria-selected': String(view === k),
           onclick: () => { view = k; selected = null; history.replaceState(null, '', `#${k}`); render(); } }, icon(ic), el('span', { text: label }))));
     const body = view === 'need' ? renderNeed() : view === 'rows' ? renderRows() : renderGrid();
-    // 画面の下に浮かせる 元に戻す / やり直す（タイムテーブル作成・曲の編集と同じ規格 .ttb-float。全タブ共通）
-    const floating = el('div', { class: 'ttb-float' },
-      el('button', { type: 'button', class: 'btn btn--sm', 'aria-label': '元に戻す', title: '元に戻す', disabled: !undoStack.length, onclick: undo }, icon('undo')),
-      el('button', { type: 'button', class: 'btn btn--sm', 'aria-label': 'やり直す', title: 'やり直す', disabled: !redoStack.length, onclick: redo }, icon('redo')));
+    // 画面の下に浮かせる 元に戻す / やり直す（タイムテーブル作成・曲の編集と同じ規格 .undo-float。全タブ共通）
+    const floating = el('div', { class: 'undo-float' },
+      el('button', { type: 'button', class: 'btn btn--sm', 'data-undo': '', 'aria-label': '元に戻す', title: '元に戻す（Ctrl+Z）', disabled: !undoStack.length, onclick: undo }, icon('undo')),
+      el('button', { type: 'button', class: 'btn btn--sm', 'data-redo': '', 'aria-label': 'やり直す', title: 'やり直す（Ctrl+Y）', disabled: !redoStack.length, onclick: redo }, icon('redo')));
     const oldFloat = root.querySelector('.std-float:not(.is-leaving)'); // 描き直す前の「選択中バー」
     const before = view === 'grid' && lastView === 'grid' ? measureGrid() : null; // 描き直す前の表の寸法（変わったら滑らせる）
     const rowsBefore = view === 'rows' && lastView === 'rows' ? measureRows() : null; // 描き直す前の行（消えた・増えた行を動かす）

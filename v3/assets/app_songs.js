@@ -248,8 +248,8 @@ function setupSongs() {
   // ---- 元に戻す / やり直す（保存前の操作を1つずつ） ----
   //   操作のたびに「全カードの並び・入力値・状態」を撮って（capture）積んでおき、戻すときはそれに合わせ直す（restore）。
   //   消したカード（要素）も持っておくので、戻せば入力ごと復活する。入力欄は change（欄を離れたとき）で1操作になる
-  const undoBtn = document.querySelector('[data-song-undo]');
-  const redoBtn = document.querySelector('[data-song-redo]');
+  const undoBtn = document.querySelector('[data-undo]');
+  const redoBtn = document.querySelector('[data-redo]');
   const cardIds = new WeakMap();
   let cardSeq = 0;
   const capture = () => {

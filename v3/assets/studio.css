@@ -94,8 +94,11 @@ form.tool-card .tool-card__body { flex: 1; }
   width: min(480px, calc(100vw - 24px)); padding: 10px 12px; animation: std-up var(--t-base) var(--ease-out); }
 .std-float__body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .std-float__body .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* スマホ: 左下に「元に戻す / やり直す」（.ttb-float）が積まれるので、その上に出す */
-@media (max-width: 760px) { .std-float { bottom: calc(184px + env(safe-area-inset-bottom)); } }
+/* スマホ: 左下に「元に戻す / やり直す」（.undo-float）と、その上に「← 前のページ」（最大2つ）が積まれるので、さらに上に出す */
+@media (max-width: 760px) {
+  .std-float { bottom: calc(128px + env(safe-area-inset-bottom)); }
+  body:has(.back-fabs:not(.back-fabs--ghost) .back-fab) .std-float { bottom: calc(232px + env(safe-area-inset-bottom)); }
+}
 .std-float.no-anim { animation: none; }
 .std-float.is-leaving { animation: std-down var(--t-base) var(--ease-out) forwards; pointer-events: none; } /* 選択解除: フェードアウト */
 @keyframes std-down { to { opacity: 0; transform: translate(-50%, 8px); } }

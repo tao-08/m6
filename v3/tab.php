@@ -1051,9 +1051,8 @@ render_header($tab['title'] . ' ' . $tab['part'], 'lives');
             <p>記録は小節見出しの <?= icon('touch_app') ?> で解除</p>
         </div>
 
+        <?= undo_redo_html() ?>
         <div class="tab-tools">
-            <button type="button" class="icon-btn" data-undo aria-label="元に戻す" title="元に戻す（Ctrl+Z）" disabled><?= icon('undo') ?></button>
-            <button type="button" class="icon-btn" data-redo aria-label="やり直す" title="やり直す（Ctrl+Y）" disabled><?= icon('redo') ?></button>
             <button type="button" class="icon-btn" data-import-open aria-label="インポート" title="インポート（ASCII TAB・画像）"><?= icon('upload_file') ?></button>
             <button type="button" class="tab-chip tab-chip--tap" data-tap-mode aria-pressed="false" title="小節の頭をタップして位置を補正"><?= icon('touch_app') ?> タップ</button>
             <button type="button" class="btn btn--primary tab-tap-btn" data-tap hidden><?= icon('touch_app') ?> T</button>

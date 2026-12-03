@@ -2532,8 +2532,8 @@ body.is-album-dragging, body.is-album-dragging * { cursor: grabbing !important; 
 /* 曲の編集: 左の余白にボタンが入らない幅（1560px 未満）の PC は、スマホと同じく左下に積む
    PC の保存ボタン（.sticky-actions）は右に寄った小さい枠で、左下は空いている → 左下の端に詰めて、下から 元に戻す / やり直す → 「← 前のページ」 */
 @media (min-width: 761px) and (max-width: 1559px) {
-  body:has(.songs-form) .songs-form .ttb-float.ttb-float { left: 20px; top: auto; bottom: calc(16px + env(safe-area-inset-bottom)); }
-  body:has(.songs-form) .back-fabs { top: auto; bottom: calc(64px + env(safe-area-inset-bottom)); }
+  body:has(.undo-float:not([hidden])) .undo-float { left: 20px; top: auto; bottom: calc(16px + env(safe-area-inset-bottom)); }
+  body:has(.undo-float:not([hidden])) .back-fabs { top: auto; bottom: calc(64px + env(safe-area-inset-bottom)); }
 }
 /* 左の余白にボタンが入る幅では、余白の右端（本文のすぐ左）に寄せる
    本文は幅 1120px の中央寄せ（.container）で、中に 16px の余白がある → 本文の左端は 50% - 560px + 16px。
@@ -2541,7 +2541,9 @@ body.is-album-dragging, body.is-album-dragging * { cursor: grabbing !important; 
 @media (min-width: 1560px) {
   .back-fabs { left: auto; right: calc(50% + 560px); top: calc(50% + 80px); align-items: flex-end; } /* 余白の中なので、まん中の少し下 */
   .back-fab { max-width: calc(50vw - 576px); }
-  body:has(.songs-form) .songs-form .ttb-float.ttb-float { left: auto; right: calc(50% + 560px); top: calc(50% + 80px + 54px); bottom: auto; }
+  /* 元に戻す / やり直す はどの幅でも「← 前のページ」の下。戻るボタンは上に伸ばす */
+  .undo-float.undo-float { left: auto; right: calc(50% + 560px); top: calc(50% + 80px); bottom: auto; }
+  body:has(.undo-float:not([hidden])) .back-fabs { top: auto; bottom: calc(50% - 80px + 10px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .back-fabs, .back-fab { transition: none; }
@@ -3140,17 +3142,18 @@ html:has(.board-posts) { scroll-behavior: smooth; }
 .ttb-bar .btn .icon { font-size: 18px; }
 /* 元に戻す / やり直す: 画面の下に浮かせる */
 /* セッティングシート編集の 1つ戻す・やり直す（.tpl-history）と同じ青系。スマホでは「← 前のページ」の上に積む */
-.ttb-float { position: fixed; z-index: 26; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); display: flex; gap: 6px; }
-.ttb-float .btn { background: color-mix(in srgb, rgb(59 130 246) 14%, var(--surface)); color: rgb(37 99 235); border-color: rgb(59 130 246 / .3); box-shadow: var(--shadow); }
-.ttb-float .btn .icon { font-size: 18px; }
-.ttb-float .btn:disabled { opacity: .4; }
-[data-theme="dark"] .ttb-float .btn { background: color-mix(in srgb, rgb(96 165 250) 16%, var(--surface)); color: rgb(147 197 253); border-color: rgb(96 165 250 / .3); }
+.undo-float { position: fixed; z-index: 26; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); display: flex; gap: 6px; }
+.undo-float .btn { background: color-mix(in srgb, rgb(59 130 246) 14%, var(--surface)); color: rgb(37 99 235); border-color: rgb(59 130 246 / .3); box-shadow: var(--shadow); }
+.undo-float .btn .icon { font-size: 18px; }
+.undo-float .btn:disabled { opacity: .4; }
+[data-theme="dark"] .undo-float .btn { background: var(--text); color: var(--bg); border-color: transparent; } /* 「← 前のページ」と同じ白 */
 @media (max-width: 760px) {
-  .ttb-float { left: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); }
-  body:has(.back-fabs:not(.back-fabs--ghost) .back-fab) .ttb-float { bottom: calc(128px + env(safe-area-inset-bottom)); }
-  /* 曲の編集（songs_edit）: 保存ボタン（.sticky-actions）のすぐ上に 元に戻す / やり直す、その上に「← 前のページ」 */
-  body:has(.songs-form) .songs-form .ttb-float.ttb-float { bottom: calc(150px + env(safe-area-inset-bottom)); }
-  body:has(.songs-form) .back-fabs { bottom: calc(200px + env(safe-area-inset-bottom)); }
+  .undo-float { left: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); }
+  /* 「← 前のページ」は2つ重なると上に伸びるので、元に戻す / やり直す を下にして、戻るボタンをその上に積む */
+  body:has(.undo-float:not([hidden])) .back-fabs { bottom: calc(128px + env(safe-area-inset-bottom)); }
+  /* 保存ボタン（.sticky-actions）があるページ: そのすぐ上に 元に戻す / やり直す、その上に「← 前のページ」 */
+  body:has(.songs-form, .back-fabs--lift) .undo-float { bottom: calc(150px + env(safe-area-inset-bottom)); }
+  body:has(.undo-float:not([hidden])):has(.songs-form, .back-fabs--lift) .back-fabs { bottom: calc(200px + env(safe-area-inset-bottom)); }
 }
 .ttb-avail__title { margin: 0 0 8px; font-size: var(--fs-lg); font-weight: 800; }
 .ttb-suggest { margin: 0 0 6px; }
@@ -3344,16 +3347,16 @@ button.ttb-m { cursor: pointer; text-decoration: underline dotted; }
 .ttb.is-enter .ttb-list > .ttb-row:nth-child(n+9) { animation-delay: .24s; }
 /* タブの切り替え: タブより下の中身だけを、選んだタブの方向（--ttb-dir: 右 1 / 左 -1）からスライドさせる */
 @keyframes ttb-slide { from { opacity: 0; transform: translateX(calc(var(--ttb-dir, 0) * 32px)); } to { opacity: 1; transform: none; } }
-.ttb[data-slide] > :last-child > :not(.ttb-tabs, .ttb-float) { animation: ttb-slide var(--t-base) ease-out backwards; }
+.ttb[data-slide] > :last-child > :not(.ttb-tabs, .undo-float) { animation: ttb-slide var(--t-base) ease-out backwards; }
 .ttb[data-slide="day"] > :last-child > .ttb-bar:not(.ttb-timebar) { animation: none; }
 .ttb-pop { animation: ttb-pop-in var(--t-fast) ease-out; transform-origin: top left; }
 .ttb-row, .ttb-tab, .ttb-day, .ttb-m, .ttb-score { transition: background-color var(--t-fast) ease, border-color var(--t-fast) ease, color var(--t-fast) ease, opacity var(--t-fast) ease; }
 .ttb-list > .ttb-row:not(.is-dragging) { transition: transform var(--t-fast) ease, background-color var(--t-base) ease, border-color var(--t-base) ease, box-shadow var(--t-base) ease; }
-.ttb-tab:active, .ttb-day:active, .ttb-float .btn:active { transform: scale(.96); }
-.ttb-float .btn { transition: transform var(--t-fast) ease, opacity var(--t-base) ease; }
+.ttb-tab:active, .ttb-day:active, .undo-float .btn:active { transform: scale(.96); }
+.undo-float .btn { transition: transform var(--t-fast) ease, opacity var(--t-base) ease; }
 @media (prefers-reduced-motion: reduce) {
   .ttb.is-enter .ttb-avail__title, .ttb.is-enter .ttb-list > .ttb-row, .ttb-pop, .ttb[data-slide] > :last-child > * { animation: none; }
-  .ttb-row, .ttb-tab, .ttb-day, .ttb-m, .ttb-score, .ttb-float .btn { transition: none; }
+  .ttb-row, .ttb-tab, .ttb-day, .ttb-m, .ttb-score, .undo-float .btn { transition: none; }
 }
 .ttb-row.is-dragging { transform-origin: center; transition: box-shadow var(--t-fast) ease, opacity var(--t-fast) ease; }
 .ttb.is-tswitch .ttb-time, .ttb.is-tswitch .ttb-days { animation: ttb-in var(--t-base) ease-out backwards; --ttb-dir: 0; }

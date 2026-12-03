@@ -290,6 +290,18 @@ function icon(string $name, string $class = ''): string
 }
 
 /**
+ * 左下に浮かぶ「元に戻す / やり直す」。ボタンは [data-undo] / [data-redo] で各ページの JS が拾う
+ *   $attr は外枠に足す属性（例: 'data-studio-undo'）
+ */
+function undo_redo_html(bool $canUndo = false, bool $canRedo = false, string $attr = ''): string
+{
+    $btn = fn(string $key, string $label, string $keys, bool $on) =>
+        '<button type="button" class="btn btn--sm" data-' . $key . ' aria-label="' . $label . '" title="' . $label . '（' . $keys . '）"' . ($on ? '' : ' disabled') . '>' . icon($key) . '</button>';
+    return '<div class="undo-float"' . ($attr !== '' ? ' ' . $attr : '') . '>'
+        . $btn('undo', '元に戻す', 'Ctrl+Z', $canUndo) . $btn('redo', 'やり直す', 'Ctrl+Y', $canRedo) . '</div>';
+}
+
+/**
  * 🚩 確認依頼の理由。band.needs_check に「ビットの足し算」で入れる（複数選べる。0 = 依頼なし）
  *   並びは画面に出す順。1 は前からある「楽器を確認して」の意味のまま（migrations/026）
  */

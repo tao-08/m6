@@ -269,9 +269,8 @@ render_header('セッティングシート作成', $blank ? 'tools' : 'lives');
         <!-- 背景はシートのセット図の枠を切り抜いた画像。上下＝客席の反対側（奥）が上 -->
         <div class="stage" data-stage></div>
         <!-- 1つ戻す・やり直す（セット図の部品だけが対象。アイコンだけなので aria-label で読み上げ用の名前を付ける） -->
+        <?= undo_redo_html() ?>
         <div class="stage-history">
-            <button type="button" class="btn btn--sm btn--ghost" data-undo aria-label="1つ戻す" title="1つ戻す（Ctrl+Z）" disabled><?= icon('undo') ?></button>
-            <button type="button" class="btn btn--sm btn--ghost" data-redo aria-label="やり直す" title="やり直す（Ctrl+Y）" disabled><?= icon('redo') ?></button>
             <!-- 選んだ部品の操作（何も選んでいないときは隠す） -->
             <span class="stage-acts" data-acts hidden>
                 <button type="button" class="btn btn--sm" data-act="rotL" aria-label="左に回す" title="左に回す"><?= icon('rotate_left') ?></button>

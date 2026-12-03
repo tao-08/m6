@@ -1171,9 +1171,9 @@
     const dangling = day.rows.length === 0 ? el('p', { class: 'muted small ttb-empty', text: 'バンドがありません' }) : null;
     const endTime = timeMode && cur && day.rows.length ? el('p', { class: 'muted small ttb-end', text: `終了 ${cur}` }) : null;
     // 画面の下に浮かせる 元に戻す / やり直す
-    const floating = el('div', { class: 'ttb-float' },
-      el('button', { type: 'button', class: 'btn btn--sm', 'aria-label': '元に戻す', title: '元に戻す', disabled: !undoStack.length, onclick: () => stepHistory(undoStack, redoStack) }, icon('undo')),
-      el('button', { type: 'button', class: 'btn btn--sm', 'aria-label': 'やり直す', title: 'やり直す', disabled: !redoStack.length, onclick: () => stepHistory(redoStack, undoStack) }, icon('redo')));
+    const floating = el('div', { class: 'undo-float' },
+      el('button', { type: 'button', class: 'btn btn--sm', 'data-undo': '', 'aria-label': '元に戻す', title: '元に戻す（Ctrl+Z）', disabled: !undoStack.length, onclick: () => stepHistory(undoStack, redoStack) }, icon('undo')),
+      el('button', { type: 'button', class: 'btn btn--sm', 'data-redo': '', 'aria-label': 'やり直す', title: 'やり直す（Ctrl+Y）', disabled: !redoStack.length, onclick: () => stepHistory(redoStack, undoStack) }, icon('redo')));
     return el('div', { class: 'ttb-order' }, tabs, tools, timeBar, list, dangling, endTime, floating);
   }
 

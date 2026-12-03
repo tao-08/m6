@@ -682,8 +682,8 @@
     const autosave = makeAutosave(() => live.build());
 
     const dragCb = document.querySelector('[data-sched-drag]');
-    const undoBtn = document.querySelector('[data-sched-undo]');
-    const redoBtn = document.querySelector('[data-sched-redo]');
+    const undoBtn = document.querySelector('[data-undo]');
+    const redoBtn = document.querySelector('[data-redo]');
     const labelEl = document.querySelector('[data-week-label]');
     const navBtn = { prev: document.querySelector('[data-week-prev]'), next: document.querySelector('[data-week-next]') };
 
@@ -998,7 +998,7 @@
       try { localStorage.setItem('sched-drag', dragCb.checked ? '1' : '0'); } catch { /* 保存できない環境 */ }
     });
     // 浮きボタンは表が画面に入っている間だけ出す（下の時間割などを編集しているときに、表の操作と取り違えないように）
-    const histBar = undoBtn?.closest('.ttb-float');
+    const histBar = undoBtn?.closest('.undo-float');
     if (histBar && 'IntersectionObserver' in window) {
       new IntersectionObserver(([en]) => { histBar.hidden = !en.isIntersecting; }).observe(wrap);
     }

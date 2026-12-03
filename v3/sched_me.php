@@ -697,10 +697,7 @@ render_header('マイスケジュール', 'tools');
     <label class="check sch-drag"><input type="checkbox" data-sched-drag>なぞって予定を入力</label>
     <div class="sch-grid-wrap" data-sched-grid></div>
     <!-- 塗ったマスを戻す / やり直す（assets/sched.js の setupGrid）。見た目はタイムテーブル作成・曲の編集と同じ左下の浮きボタン -->
-    <div class="ttb-float">
-        <button type="button" class="btn btn--sm" data-sched-undo aria-label="元に戻す" title="元に戻す" disabled><?= icon('undo') ?></button>
-        <button type="button" class="btn btn--sm" data-sched-redo aria-label="やり直す" title="やり直す" disabled><?= icon('redo') ?></button>
-    </div>
+    <?= undo_redo_html() ?>
     <form method="post" data-sched-grid-form>
         <?= csrf_field() ?>
         <input type="hidden" name="action" value="busy">
