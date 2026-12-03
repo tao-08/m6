@@ -42,7 +42,8 @@ jobs:
           # 途中で切れていないか・中身が空でないかを確かめる（切れたダンプを「成功」として残さない）
           gzip -t dump.sql.gz
           test "$(zcat dump.sql.gz | tail -n 1)" = "-- backup complete" || { echo "::error::ダンプが最後まで書かれていません"; exit 1; }
-          zcat dump.sql.gz | grep -q '^CREATE TABLE `user_account`' || { echo "::error::ダンプに user_account がありません"; exit 1; }
+          # grep -q は見つけた時点で止まり、zcat が Broken pipe → pipefail で失敗扱いになるので全部読ませる
+          zcat dump.sql.gz | grep '^CREATE TABLE `user_account`' > /dev/null || { echo "::error::ダンプに user_account がありません"; exit 1; }
           echo "ダンプ: $(stat -c %s dump.sql.gz) バイト・$(zcat dump.sql.gz | grep -c '^CREATE TABLE') テーブル"
           # 添付画像・型紙の PDF（DB の外にあるファイル）
           curl --fail --silent --show-error --max-time 300 --retry 2 --retry-delay 10 \
