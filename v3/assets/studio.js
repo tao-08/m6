@@ -1143,15 +1143,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = StudioCore
       // 全消去: 設定カードの右上。枠だけ赤（btn--danger）。行が無いときは押せない（disabled）
       btn('全消去', 'delete_forever', clearRows, 'btn btn--sm btn--danger std-set__clear',
         { disabled: !state.rows.length }),
-      el('label', { class: 'field' }, el('span', { text: '部屋' }),
+      el('label', { class: 'field' }, el('span', { text: 'スタジオの数' }),
         el('select', { class: 'std-in', onchange: (e) => setRooms(Number(e.target.value)) },
           range(10).map((i) => el('option', { value: i + 1, selected: i + 1 === R, text: `${i + 1}部屋` })))),
       el('label', { class: 'field' }, el('span', { text: '1枠（分）' }),
         num(state.slotMin, (n) => n != null && change((s) => { s.slotMin = n; }), 5, 600)),
       el('label', { class: 'field std-set__title' }, el('span', { text: '画像の見出し' }),
         input(state.title, (x) => change((s) => { s.title = x.slice(0, 60); }), { maxlength: 60, placeholder: boot.liveName })),
-      el('div', { class: 'std-set__rooms' }, state.rooms.map((name, i) =>
-        input(name, (x) => change((s) => { s.rooms[i] = x.slice(0, 12); }), { maxlength: 12, 'aria-label': `部屋${i + 1}`, class: 'std-in std-in--room' }))));
+      el('div', { class: 'field std-set__rooms', role: 'group', 'aria-labelledby': 'std-rooms-label' }, el('span', { id: 'std-rooms-label', text: 'スタジオ名' }),
+        el('div', { class: 'std-set__room-list' }, state.rooms.map((name, i) =>
+          input(name, (x) => change((s) => { s.rooms[i] = x.slice(0, 12); }), { maxlength: 12, 'aria-label': `部屋${i + 1}`, class: 'std-in std-in--room' })))));
 
     // ---- 行 ----
     const TYPES = { day: ['calendar_today', '日付'], block: ['meeting_room', '練習', 'スタジオ練習枠'], text: ['edit_note', '自由記入'], live: ['drum', 'ライブ'] };
@@ -1180,8 +1181,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = StudioCore
           }
         }
       }
-      // 補足: 練習の行は「1枠の長さ」を小さく表示（枠数の右）
-      const note = r.t === 'block' && t.start != null ? el('span', { class: 'muted small std-row__range', text: `${r.min ?? state.slotMin}分/枠` }) : null;
+      // 練習の行は「1枠の分数」を枠数の右で変えられる。全体の「1枠」と同じ値・空にしたら null（全体の値に従う）
+      const note = r.t === 'block' && t.start != null ? el('label', { class: 'std-row__unit std-row__range' },
+        num(r.min ?? state.slotMin, (n) => setRow(r.id, { min: n == null || n === state.slotMin ? null : n }), 5, 600, { 'aria-label': '1枠の分数' }), '分/枠') : null;
       list.append(el('div', { class: `std-row is-${r.t}`, 'data-row-id': r.id },
         // 左端の取っ手: ここを掴んで上下にドラッグすると行を並べ替えられる（data-drag-now = タッチでも長押し不要）
         el('span', { class: 'std-row__grip', 'data-drag': `row|${r.id}`, 'data-drag-now': true, title: '移動', 'aria-label': '移動' }, icon('drag_indicator')),

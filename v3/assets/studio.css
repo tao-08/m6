@@ -108,7 +108,8 @@ form.tool-card .tool-card__body { flex: 1; }
 
 /* ---- 時間 ---- */
 .std-set { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 10px; align-items: end; padding: 12px; margin-bottom: 10px; }
-.std-set__rooms { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.std-set__rooms { grid-column: 1 / -1; }
+.std-set__room-list { display: flex; flex-wrap: wrap; gap: 6px; }
 /* 全消去ボタン: カードの右上に重ねる（1行ぶんの空きを作らない） */
 .std-set { position: relative; }
 .std-set__clear { position: absolute; top: 12px; right: 12px; gap: 4px; }
@@ -118,7 +119,7 @@ form.tool-card .tool-card__body { flex: 1; }
 .std-in.is-bad { border-color: var(--danger); background: var(--danger-bg); color: var(--danger); font-weight: 700; } /* 割り切れない終了時刻 */
 .std-in--time.is-auto { color: var(--muted); } /* 開始が空（上の行の終わりから続く）: 続きの時刻を薄く */
 .std-row__warn { color: var(--danger); cursor: pointer; } /* 時間の警告アイコン（タップでポップアップ。高さ・中央は app.css のアイコン規格） */
-.std-in--room { width: 72px; text-align: center; font-weight: 700; }
+.std-set__room-list .std-in--room { width: 72px; text-align: center; font-weight: 700; }
 .std-in--grow { flex: 1; min-width: 120px; }
 /* 列は minmax(0, 1fr) にする。auto のままだと中身の幅まで広がり、スマホで右の操作ボタンが画面外へはみ出す */
 .std-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
@@ -175,7 +176,7 @@ form.tool-card .tool-card__body { flex: 1; }
   .std-row .std-in { padding: 0 6px; }
   .std-row .std-in[type="number"] { width: 52px; }
   .std-row .std-in--time { width: 92px; }
-  .std-row__range { white-space: nowrap; font-size: var(--fs-2xs); }
+  .std-row__range { white-space: nowrap; }
   /* スマホでは 4部屋がはみ出さないように、列を細く・文字を小さく */
   .std-grid { font-size: var(--fs-xs); }
   .std-grid thead th { min-width: 70px; }
