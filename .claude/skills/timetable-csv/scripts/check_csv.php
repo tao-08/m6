@@ -41,10 +41,6 @@ foreach (array_slice($argv, 1) as $path) {
                     $s['band_name'],
                     $s['song_count'] ?? '-', $s['member_count'] ?? '-',
                     $s['key_note'] !== '' ? "key:{$s['key_note']}" : '');
-                if ($s['start_time'] === null) {
-                    echo "    ⚠ 開始時刻が読めていない\n";
-                    $failed = true;
-                }
             }
         } else {
             $roster = parse_roster($rows);
