@@ -224,7 +224,7 @@ render_header('おすすめ飲食店', 'tools');
                 <?php endif; ?>
                 <div class="eat-card__foot">
                     <?php if ($p['maps_url'] !== ''): ?>
-                        <a class="btn btn--ghost btn--sm" href="<?= h($p['maps_url']) ?>" data-geo="<?= h($p['lat'] . ',' . $p['lng']) ?>" data-geo-name="<?= h($p['name']) ?>" target="_blank" rel="noopener noreferrer"><?= icon('map') ?> マップで見る</a>
+                        <a class="btn btn--ghost btn--sm" href="<?= h($p['maps_url']) ?>" target="_blank" rel="noopener noreferrer"><?= icon('map') ?> マップで見る</a>
                     <?php endif; ?>
                     <?php if (!$mine): ?>
                         <button type="button" class="btn btn--sm" data-write data-place="<?= $placeJson ?>"><?= icon('rate_review') ?> 口コミを書く</button>

@@ -340,15 +340,6 @@
     });
   };
 
-  // 「マップで見る」: Android は標準のマップアプリで開く。iPhone・PC は Google マップのリンクのまま（iPhone は Google マップのアプリがあればアプリで開く）
-  document.addEventListener('click', (e) => {
-    const a = e.target.closest('a[data-geo]');
-    if (!a || !/Android/.test(navigator.userAgent)) return;
-    e.preventDefault();
-    const ll = a.dataset.geo;
-    location.href = 'geo:' + ll + '?q=' + ll + '(' + encodeURIComponent(a.dataset.geoName) + ')';
-  });
-
   mapApi = setupMap();
   setupFilter();
   setupCards();
