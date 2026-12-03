@@ -223,7 +223,7 @@ render_header($thread['title'], 'board');
         <div class="muted small board-post__meta">
             <span class="board-post__no"><?= $no ?></span>
             <strong><?= author_html((bool)$p['anonymous'], $p['display_name'], $p['author'], $p['author_member_id'] !== null ? (int)$p['author_member_id'] : null, sees_real_names($user) || (int)$p['disclosure'] === 2) ?></strong>
-            <span><?= h(substr($p['created_at'], 0, 16)) ?></span>
+            <span class="board-post__date"><?= h(substr($p['created_at'], 0, 16)) ?></span>
             <?php if (!$deleted && $thread['deleted_at'] === null): ?><?= board_signal_html((int)$p['post_id'], $reports[(int)$p['post_id']] ?? [], (int)$p['user_id'] === $uid) ?><?php endif; ?>
             <?php if ($canPost && !$deleted): ?>
             <button type="button" class="icon-btn icon-btn--sm board-post__reply" data-board-reply="<?= (int)$p['post_id'] ?>" data-no="<?= $no ?>" aria-label="返信" title="返信" aria-pressed="false"><?= icon('reply') ?></button>
