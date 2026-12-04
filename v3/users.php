@@ -172,24 +172,25 @@ $freeMembers = $pdo->query('SELECT m.member_id, m.name FROM member m
     ORDER BY m.name')->fetchAll();
 
 $invite = invite_code();
+$activeCount = count(array_filter($users, static fn($u) => $u['deactivated_at'] === null));
 
-render_header('ユーザー管理');
+render_header('ユーザー');
 ?>
 <section class="hero">
     <div>
         <?= admin_crumbs() ?>
-        <h1 class="display display--sm">ユーザー管理</h1>
+        <h1 class="display display--sm">ユーザー</h1>
         <?php if ($invite === ''): ?>
             <p class="muted"><?= icon('warning') ?> 招待コードが未設定のため、誰でも新規登録できます。</p>
         <?php endif; ?>
     </div>
-    <dl class="stats"><div><dt>ユーザー</dt><dd><?= count($users) ?></dd></div></dl>
+    <dl class="stats"><div><dt>有効</dt><dd><?= $activeCount ?></dd></div><div><dt>退会済み</dt><dd><?= count($users) - $activeCount ?></dd></div></dl>
 </section>
 
 <!-- 招待コード: 管理者はサークルの LINE などで共有するので、そのまま見えてよい（ログインのパスワードとは別物） -->
-<form method="post" class="card form-card" style="margin-bottom:18px">
+<form method="post" class="card form-card">
     <h2 class="section-title section-title--card">招待コード</h2>
-    <p class="muted small">新規登録とパスワード再設定に必要な合言葉です。変えても、登録済みの人はそのままログインできます。</p>
+    <p class="muted small">新規登録とパスワード再設定に必要な合言葉です。</p>
     <?= csrf_field() ?><input type="hidden" name="action" value="invite_code">
     <label class="field"><span>招待コード</span><input name="invite_code" value="<?= h($invite) ?>" maxlength="50" required autocomplete="off"></label>
     <div class="form-actions"><button class="btn btn--primary btn--sm" type="submit">保存</button></div>
@@ -198,18 +199,18 @@ render_header('ユーザー管理');
 <div class="card table-card">
     <div class="table-scroll table-scroll--flush">
     <table class="table table--users" data-client-sort data-sort-current="<?= h($sort) ?>" data-dir-current="<?= h($dir) ?>">
-        <thead><tr><?= sort_button_th('entry', '入学年', $sort, $dir, 'asc') ?><?= sort_button_th('name', '名前', $sort, $dir, 'asc') ?><th>ログインID</th><th>メンバー</th><th>権限</th><th>状態</th><th></th></tr></thead>
+        <thead><tr><?= sort_button_th('entry', '入学年', $sort, $dir, 'asc') ?><?= sort_button_th('name', '名前', $sort, $dir, 'asc') ?><th class="hide-sm">ログインID</th><th>メンバー</th><th>権限</th><th>状態</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($users as $i => $u): ?>
             <tr<?= (int)$u['user_id'] === $me['user_id'] ? ' class="is-me"' : '' ?> data-pos="<?= h(json_encode($positions[$i])) ?>">
                 <td class="muted"><?= $u['entry_year'] !== null ? (int)$u['entry_year'] : '—' ?></td>
                 <td class="strong"><?= h($u['name']) ?></td>
-                <td class="muted"><?= $u['deactivated_at'] === null ? h($u['login_id']) : '—' ?></td>
+                <td class="muted hide-sm"><?= $u['deactivated_at'] === null ? h($u['login_id']) : '—' ?></td>
                 <td>
-                    <!-- プルダウンで選んで「保存」。「紐付けない」を選ぶと解除 -->
+                    <!-- プルダウンを変えるとすぐ保存（data-autosubmit）。「紐付けない」を選ぶと解除 -->
                     <?php if ($u['deactivated_at'] === null): ?>
                     <form method="post" class="inline-form"><?= csrf_field() ?><input type="hidden" name="user_id" value="<?= (int)$u['user_id'] ?>"><input type="hidden" name="action" value="link">
-                        <select name="member_id" aria-label="<?= h($u['name']) ?> さんのメンバー">
+                        <select name="member_id" data-autosubmit aria-label="<?= h($u['name']) ?> さんのメンバー">
                             <option value="0">紐付けない</option>
                             <?php if ($u['member_id']): ?>
                                 <option value="<?= (int)$u['member_id'] ?>" selected><?= h($u['member_name']) ?></option>
@@ -218,7 +219,6 @@ render_header('ユーザー管理');
                                 <option value="<?= (int)$m['member_id'] ?>"><?= h($m['name']) ?></option>
                             <?php endforeach; ?>
                         </select>
-                        <button class="btn btn--sm" type="submit">保存</button>
                     </form>
                     <?php else: ?>
                         <?= h($u['member_name'] ?? '—') ?>
@@ -227,9 +227,6 @@ render_header('ユーザー管理');
                         <a class="muted small" href="member?id=<?= (int)$u['member_id'] ?>">マイページ</a>
                         <?php if ($u['no_band']): ?>
                             <span class="status status--warn small" <?= tip_attr('1バンドにも出ていません。紐付け先を確認してください') ?>><?= icon('warning') ?> 出演なし</span>
-                            <form method="post" action="member_delete" class="inline-form" data-keep-query data-confirm="メンバー「<?= h($u['member_name']) ?>」を削除します。<?= h($u['name']) ?> さんのアカウントは残ります。元に戻せません。よろしいですか？"><?= csrf_field() ?><input type="hidden" name="member_id" value="<?= (int)$u['member_id'] ?>"><input type="hidden" name="return" value="users">
-                                <button class="btn btn--ghost btn--danger btn--sm" type="submit">メンバー削除</button>
-                            </form>
                         <?php endif; ?>
                     <?php endif; ?>
                 </td>
@@ -248,7 +245,7 @@ render_header('ユーザー管理');
                         —
                     <?php endif; ?>
                 </td>
-                <td><?= $u['deactivated_at'] === null ? '有効' : '退会済み' ?></td>
+                <td><?= $u['deactivated_at'] === null ? '<span class="tag tag--ok">有効</span>' : '<span class="tag">退会済み</span>' ?></td>
                 <td class="num">
                     <?php if ((int)$u['user_id'] !== $me['user_id'] && $u['deactivated_at'] === null): ?>
                         <form method="post" class="inline-form" data-confirm="<?= h($u['name']) ?> さんのアカウントを無効化します。ログイン・通知・Google連携を停止します。元に戻せません。よろしいですか？"><?= csrf_field() ?><input type="hidden" name="user_id" value="<?= (int)$u['user_id'] ?>"><input type="hidden" name="action" value="deactivate">

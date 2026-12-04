@@ -365,15 +365,14 @@ function move_buttons(string $tab, string $idCol, int $id, string $name, int $in
         . '</form>';
 }
 
-render_header($tabs[$tab][0] . 'の管理');
+render_header($tabs[$tab][0]);
 ?>
 <section class="hero">
     <div>
         <?= admin_crumbs() ?>
-        <h1 class="display display--sm">会場・日程名・係・アーティストの管理</h1>
+        <h1 class="display display--sm"><?= h($tabs[$tab][0]) ?></h1>
         <p class="muted"><?= h($tabs[$tab][1]) ?></p>
     </div>
-    <dl class="stats"><div><dt><?= h($tabs[$tab][0]) ?></dt><dd><?= $counts[$tab] ?></dd></div></dl>
 </section>
 <nav class="tabs tabs--static no-print" aria-label="管理するもの">
     <?php foreach ($tabs as $key => [$label]): ?>

@@ -171,7 +171,7 @@ $list = $pdo->query('SELECT m.member_id, m.name, m.name_kana, m.entry_year, m.re
             JOIN live lm ON lm.live_id = ld.live_id
             WHERE bm.member_id = m.member_id) AS first_year,
         EXISTS (SELECT 1 FROM user_account ua WHERE ua.member_id = m.member_id) AS linked
-    FROM member m' . ($show === 'unknown' ? ' WHERE m.entry_year IS NULL OR m.name_kana IS NULL' : '') . '
+    FROM member m' . ($show === 'unknown' ? ' WHERE ' . $unknownWhere : '') . '
     ORDER BY first_year IS NULL, first_year DESC, m.name')->fetchAll();
 
 // 「1年以上出ていない現役」か（上のコメントの対象の決まり）
@@ -202,23 +202,17 @@ render_header('メンバープロフィールの一括編集');
 </nav>
 
 <?php if (!$list): ?>
-    <div class="empty card"><p class="muted">入学年度・ふりがなが未登録の人はいません</p></div>
+    <div class="empty card"><p class="muted">入学年度・ふりがなが未登録の人はいません。<a href="members_entry?show=all">全員を見る</a></p></div>
 <?php else: ?>
 <form method="post" action="<?= h($self) ?>" class="card table-card" data-send-changed data-unsaved>
     <?= csrf_field() ?>
     <div class="table-scroll table-scroll--flush">
     <table class="table table--edit">
-        <thead><tr><th>退会</th><th>名前</th><th>ふりがな</th><th class="hide-sm">アカウント</th><th class="num">初出演</th><th>入学年度</th></tr></thead>
+        <thead><tr><th>名前</th><th>ふりがな</th><th>入学年度</th><th class="num hide-sm">初出演</th><th class="hide-sm">アカウント</th><th>退会</th></tr></thead>
         <tbody>
         <?php foreach ($list as $m):
             $first = $m['first_year'] !== null ? (int)$m['first_year'] : null; ?>
             <tr>
-                <!-- 退会のチェックも tabindex="-1"（Tab でふりがな・入学年度を続けて入力するときに止まらないように） -->
-                <td>
-                    <input type="hidden" name="retired[<?= (int)$m['member_id'] ?>]" value="0">
-                    <input type="checkbox" name="retired[<?= (int)$m['member_id'] ?>]" value="1"<?= (int)$m['retired'] === 1 ? ' checked' : '' ?><?= $isInactive($m) ? ' data-inactive' : '' ?> tabindex="-1"
-                           aria-label="<?= h($m['name']) ?>は退会済み">
-                </td>
                 <!-- tabindex="-1": Tab キーでふりがな → 入学年度 → 次の人… と入力欄だけを移動できるように、名前のリンクは飛ばす -->
                 <td><a class="strong" tabindex="-1" href="member?id=<?= (int)$m['member_id'] ?>"><?= h($m['name']) ?></a></td>
                 <td>
@@ -226,8 +220,6 @@ render_header('メンバープロフィールの一括編集');
                            value="<?= h($m['name_kana'] ?? '') ?>"
                            aria-label="<?= h($m['name']) ?>のふりがな">
                 </td>
-                <td class="hide-sm"><?= $m['linked'] ? '<span class="tag">紐付け済み</span>' : '<span class="muted small">なし</span>' ?></td>
-                <td class="num"><?= $first !== null ? $first . '年度' : '<span class="muted small">—</span>' ?></td>
                 <td>
                     <!-- data-hint: 「初出演の年度で空欄を埋める」ボタンが使う値 -->
                     <input type="number" class="input-year" name="entry[<?= (int)$m['member_id'] ?>]"
@@ -236,6 +228,14 @@ render_header('メンバープロフィールの一括編集');
                            placeholder="<?= $first ?? '' ?>"
                            <?= $first !== null ? 'data-hint="' . $first . '"' : '' ?>
                            aria-label="<?= h($m['name']) ?>の入学年度">
+                </td>
+                <td class="num hide-sm"><?= $first !== null ? $first . '年度' : '<span class="muted small">—</span>' ?></td>
+                <td class="hide-sm"><?= $m['linked'] ? '<span class="tag">紐付け済み</span>' : '<span class="muted small">なし</span>' ?></td>
+                <!-- 退会のチェックは tabindex="-1"（Tab でふりがな・入学年度を続けて入力するときに止まらないように） -->
+                <td>
+                    <input type="hidden" name="retired[<?= (int)$m['member_id'] ?>]" value="0">
+                    <input type="checkbox" name="retired[<?= (int)$m['member_id'] ?>]" value="1"<?= (int)$m['retired'] === 1 ? ' checked' : '' ?><?= $isInactive($m) ? ' data-inactive' : '' ?> tabindex="-1"
+                           aria-label="<?= h($m['name']) ?>は退会済み">
                 </td>
             </tr>
         <?php endforeach; ?>

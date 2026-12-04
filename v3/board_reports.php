@@ -70,12 +70,12 @@ if ($rows) {
 }
 const DISCLOSURE_LABELS = [1 => '請求中', 2 => '開示済み', 3 => '却下'];
 
-render_header('通報の管理');
+render_header('通報');
 ?>
 <section class="hero">
     <div>
         <?= admin_crumbs() ?>
-        <h1 class="display display--sm">通報の管理</h1>
+        <h1 class="display display--sm">通報</h1>
     </div>
 </section>
 

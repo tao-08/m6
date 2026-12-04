@@ -1,7 +1,7 @@
 <?php
 /**
  * =====================================================================
- *  instruments.php — 楽器の管理（管理者のみ）
+ *  instruments.php — 楽器（管理者のみ）
  * =====================================================================
  *  楽器（instrument テーブル）の 色・略称・正式名称 の変更と、削除ができる。
  *
@@ -111,12 +111,12 @@ function locked_mark(string $why): string
         . '<button class="btn-trash" type="button" disabled aria-label="' . h($why) . '">' . icon('lock') . '</button></span>';
 }
 
-render_header('楽器の管理');
+render_header('楽器');
 ?>
 <section class="hero">
     <div>
         <?= admin_crumbs() ?>
-        <h1 class="display display--sm">楽器の管理</h1>
+        <h1 class="display display--sm">楽器</h1>
     </div>
     <dl class="stats"><div><dt>楽器</dt><dd><?= count($list) ?></dd></div></dl>
 </section>
