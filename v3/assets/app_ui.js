@@ -81,7 +81,7 @@ function setupAlbumTip() {
  * アプリ化（ホーム画面に追加）した Android・iPhone で、このサイト以外へのリンクを押したら、Chrome で開く
  *   iPhone は googlechrome(s):// で Chrome を開く（Chrome が無ければ今までどおりアプリ内で開く）
  *   何もしないと、アプリの中の小さなブラウザ（Chrome Custom Tab）で開いてしまう。
- *   → Android の intent:// の URL にして外へ出す（YouTube は YouTube アプリ、ほかは Chrome）。
+ *   → Android の intent:// の URL にして外へ出す（YouTube の動画は YouTube アプリ、ほかは Chrome）。
  *   プレイヤーの外枠（iframe）の中からでも、外枠ごと移す（iframe の中で開くと灰色の画面になる）。Spotify も同じ
  *   アプリとして開いている時（display-mode: standalone）の Android だけ。PC・iPhone・ふつうのブラウザは今までどおり。
  * ------------------------------------------------------------------- */
@@ -114,10 +114,22 @@ function setupExternalLinksToBrowser() {
     }
     // intent://ホスト/パス#Intent;scheme=https;…;end（S.browser_fallback_url = 開けなかったときの飛び先）
     const rest = u.href.replace(/#.*$/, '').slice(u.protocol.length + 2); // 「//」より後ろ（# 以降は intent の区切りとぶつかるので落とす）
-    // YouTube は YouTube アプリを指定する（入っていなければ fallback）。ほかは Chrome
-    const youtube = /^(www\.|m\.|music\.)?youtube\.com$|^youtu\.be$/.test(u.hostname);
-    const pkg = youtube ? 'com.google.android.youtube' : 'com.android.chrome';
-    window.top.location.href = `intent://${rest}#Intent;scheme=${u.protocol.slice(0, -1)};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=${pkg};S.browser_fallback_url=${encodeURIComponent(u.href)};end`;
+    const toChrome = () => { window.top.location.href = `intent://${rest}#Intent;scheme=${u.protocol.slice(0, -1)};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(u.href)};end`; };
+    // YouTube の動画は、YouTube アプリ用の URL（vnd.youtube:動画ID）で開く。入っていなくて 1.5 秒たってもこのページが見えたままなら Chrome で開く
+    const vid = /^(www\.|m\.|music\.)?youtube\.com$/.test(u.hostname)
+      ? (u.searchParams.get('v') || (u.pathname.match(/^\/(?:embed|shorts|live)\/([\w-]{11})/) || [])[1])
+      : (u.hostname === 'youtu.be' ? u.pathname.slice(1, 12) : null);
+    if (!/^[\w-]{11}$/.test(vid || '')) { toChrome(); return; }
+    let left = false;
+    const onLeave = () => { left = true; };
+    document.addEventListener('visibilitychange', onLeave, { once: true });
+    window.addEventListener('pagehide', onLeave, { once: true });
+    window.top.location.href = `vnd.youtube:${vid}`;
+    setTimeout(() => {
+      document.removeEventListener('visibilitychange', onLeave);
+      window.removeEventListener('pagehide', onLeave);
+      if (!left && document.visibilityState === 'visible') toChrome();
+    }, 1500);
   });
 }
 

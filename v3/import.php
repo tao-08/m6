@@ -303,7 +303,7 @@ if (is_post()) {
                 $liveId = commit_attach_plan($pdo, $_SESSION['import_plan'], $input);
                 unset($_SESSION['import_plan'], $_SESSION['import_form']);
                 refresh_session_member($pdo);
-                flash($attach['mode'] === 'timetable' && empty($attach['from_roster']) ? 'タイムテーブルを追加しました！' : '名簿を追加しました！');
+                flash($attach['mode'] === 'timetable' && empty($attach['from_roster']) ? 'タイムテーブルを追加しました' : '名簿を追加しました');
                 redirect('live?id=' . $liveId . '#day-' . (int)$attach['live_day_id']); // #day-◯ で、その日程のタブを開く
             }
             $liveIds = commit_import_plan($pdo, $_SESSION['import_plan'], $input);
@@ -320,7 +320,7 @@ if (is_post()) {
                 flash('取り込む日程がありませんでした（すべて「取り込まない」）', 'info');
                 redirect('import');
             }
-            flash('取り込みが完了しました！');
+            flash('取り込みが完了しました');
             redirect(count($liveIds) === 1 ? 'live?id=' . $liveIds[0] : './');
         } catch (Throwable $e) {
             // 失敗したら入力内容をセッションに残して、プレビューに戻ったとき復元する
