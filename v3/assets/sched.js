@@ -2164,7 +2164,7 @@
     const openConfirm = (events, notes) => {
       const dlg = el('dialog', 'modal sch-photo');
       const body = el('div', 'modal__body');
-      body.append(el('h3', 'modal__title', '画像から読込'));
+      body.append(el('h3', 'modal__title', '画像から取り込み'));
       if (notes.length) {
         const ul = el('ul', 'sch-photo__notes muted small');
         notes.forEach((n) => ul.append(el('li', '', n)));
@@ -2417,7 +2417,7 @@
       render();
     }));
 
-    // 「その他」の「画像から読込」: 表の下の既存ボタン（setupPhoto）へ移動して、そのまま押す
+    // 「その他」の「画像から取り込み」: 表の下の既存ボタン（setupPhoto）へ移動して、そのまま押す
     root.querySelectorAll('[data-photo-jump]').forEach((el) => el.addEventListener('click', () => {
       const openBtn = document.querySelector('[data-photo-open]');
       if (!openBtn) return;

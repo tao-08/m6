@@ -1662,7 +1662,7 @@
             cfg = null;
             items = [];
             fillAddMenu();
-            note.textContent = '「見本にする型紙」を選んで座標を入れると、枠が出ます。';
+            note.textContent = '「見本にするテンプレート」を選んで座標を入れると、枠が出ます。';
             record();
                 draw();
             return;
@@ -1896,7 +1896,7 @@
             await task.destroy();
             pdfScale = scale;
             wrap.style.aspectRatio = `${pw} / ${ph}`;
-            note.textContent = cfg ? '' : '「見本にする型紙」を選んで座標を入れると、枠が出ます。';
+            note.textContent = cfg ? '' : '「見本にするテンプレート」を選んで座標を入れると、枠が出ます。';
         } catch (err) {
             pdfScale = 0;
             note.textContent = `PDF を表示できませんでした（${err.message}）`;
@@ -2025,7 +2025,7 @@
             // 初めて開いたときだけ作る（閉じても残すので、次に開くのが速い）
             frame = document.createElement('iframe');
             frame.src = 'setting_sheet?tpl_preview=1';
-            frame.title = '型紙のプレビュー';
+            frame.title = 'テンプレートのプレビュー';
             previewBox.append(frame);
         } else {
             sendPreview();

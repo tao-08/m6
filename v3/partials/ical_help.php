@@ -43,7 +43,7 @@ $branches = [
             . '<p class="muted small">以降、決定したスタジオ練習は自動でカレンダーに入ります。開かないときは「決定したスタジオ練習を追加」の iPhone を押してください。</p>'],
     ],
     // Google・iCloud 以外（TimeTree・Outlook・カレンダー未使用など）。取り込みの URL は Google・iCloud だけ（lib/sched_ical.php）なので、
-    //   同期できる人は Google / iPhone へ戻ってもらい、できない人は「画像から読込」（週表示のスクショ）と購読 URL のコピーで済ませる
+    //   同期できる人は Google / iPhone へ戻ってもらい、できない人は「画像から取り込み」（週表示のスクショ）と購読 URL のコピーで済ませる
     'other' => [
         ['title' => 'Google / iPhone と連携できるか確認', 'html' =>
             '<ul>'
@@ -51,10 +51,10 @@ $branches = [
             . '<li>カレンダーアプリで Google / iCloud と連携させて、予定をアカウントに保存<br>→ 戻って Google / iPhone の説明を選択</li>'
             . '</ul>'
             . '<p class="muted small">連携できない人は次へ</p>'],
-        ['title' => '画像から読込', 'html' =>
+        ['title' => '画像から取り込み', 'html' =>
             '<ol>'
             . '<li>カレンダーアプリを<strong>週表示</strong>にしてスクリーンショット</li>'
-            . '<li>マイスケジュールの「' . icon('add_photo_alternate', 'icon--sm') . '画像から読込」で選択（複数枚可）</li>'
+            . '<li>マイスケジュールの「' . icon('add_photo_alternate', 'icon--sm') . '画像から取り込み」で選択（複数枚可）</li>'
             . '<li>読み取った予定を確認して「追加」</li>'
             . '</ol>'
             . '<p class="muted small">週表示が最も正確に読み取れます。予定が変わったら、もう一度読み込んでください。</p>'],
