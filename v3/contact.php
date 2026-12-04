@@ -53,7 +53,7 @@ if (is_post()) {
         if (send_inquiry_mail($pdo, $sender, $category, $body)) {
             $pdo->prepare('UPDATE inquiry SET mailed = 1 WHERE inquiry_id = ?')->execute([$inquiryId]);
         }
-        flash('送信しました。お寄せいただきありがとうございます！');
+        flash('送信しました');
         redirect('contact');
     }
 }
