@@ -691,3 +691,42 @@ function setupChapterBulk() {
     });
   });
 }
+
+/**
+ * 変更履歴の「変更内容」を初めて開いたときに、戻すと何がどう変わるかの表を読み込む（一覧を開くたびに全部計算すると重いので）
+ */
+function setupHistoryDiff() {
+  document.querySelectorAll('.history-item__units[data-diff-src]').forEach((box) => {
+    box.addEventListener('toggle', async () => {
+      if (!box.open || box.dataset.loaded) return;
+      box.dataset.loaded = '1';
+      const compare = box.querySelector('.history-item__compare');
+      const body = box.querySelector('.history-item__compare-body');
+      compare.hidden = false;
+      try {
+        const res = await fetch(box.dataset.diffSrc, { credentials: 'same-origin' });
+        if (!res.ok) throw new Error(res.status);
+        body.innerHTML = await res.text(); // サーバーが h() を通して作った HTML
+      } catch (e) {
+        body.innerHTML = '<p class="muted small">読み込めませんでした。「この変更の前に戻す」から確認できます。</p>';
+        delete box.dataset.loaded;
+      }
+    });
+  });
+}
+
+/**
+ * アーティストの管理: チェックした数をバーに出し、1つも無いときは実行ボタンを押せなくする
+ */
+function setupOmnibusCount() {
+  const count = document.querySelector('[data-omnibus-count]');
+  const submit = document.querySelector('[data-omnibus-submit]');
+  if (!count || !submit) return;
+  const update = () => {
+    const n = document.querySelectorAll('[data-omnibus-check]:checked').length;
+    count.textContent = String(n);
+    submit.disabled = n === 0;
+  };
+  document.addEventListener('change', (e) => { if (e.target.closest('[data-omnibus-check]')) update(); });
+  update();
+}

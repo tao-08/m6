@@ -26,7 +26,7 @@ if (is_post()) {
     $st->execute([$from, $to]);
     $names = $st->fetchAll(PDO::FETCH_KEY_PAIR); // [member_id => name]
     if (count($names) !== 2) {
-        flash('統合する2人を選んでください（同じ人は選べません）', 'error');
+        flash('別々の2人を選んでください', 'error');
         redirect('members_merge');
     }
     $pdo->beginTransaction();
@@ -38,7 +38,7 @@ if (is_post()) {
         throw $e;
     }
     // 自分のアカウントの紐付けが変わったかもしれないので、セッションも合わせる
-    if ($_SESSION['user']['member_id'] === $from) {
+    if (($_SESSION['user']['member_id'] ?? null) === $from) {
         $_SESSION['user']['member_id'] = $to;
     }
     flash("「{$names[$from]}」を「{$names[$to]}」に統合しました");
@@ -67,28 +67,28 @@ render_header('メンバーの統合');
 ?>
 <section class="hero">
     <div>
-        <p class="eyebrow">Admin</p>
-        <h1 class="display">メンバーの統合</h1>
-        <p class="muted">表記ゆれで同じ人が2人いるときに、出演記録を片方にまとめます。<strong>元に戻せない</strong>ので、本当に同じ人か確認してから押してください。</p>
+        <?= admin_crumbs() ?>
+        <h1 class="display display--sm">メンバーの統合</h1>
+        <p class="muted">出演記録をもう片方に統合します。元に戻せません。</p>
     </div>
 </section>
 
-<h2 class="section-title">名前が似ているペア（<?= count($candidates) ?>）</h2>
+<h2 class="section-title">名前が似ているペア <span class="muted small"><?= count($candidates) ?></span></h2>
 <?php if (!$candidates): ?>
-    <p class="muted">似ている名前のペアは見つかりませんでした <?= icon('celebration') ?></p>
+    <p class="muted">似ている名前のペアはありません</p>
 <?php else: ?>
     <div class="merge-list">
         <?php foreach ($candidates as [$a, $b]): ?>
             <div class="card merge-item">
                 <div class="merge-item__names">
-                    <a href="member?id=<?= (int)$a['member_id'] ?>" class="strong"><?= h($a['name']) ?></a> <span class="muted small"><?= (int)$a['bands'] ?>組</span>
+                    <a href="member?id=<?= (int)$a['member_id'] ?>" class="strong"><?= h($a['name']) ?></a> <span class="muted small"><?= (int)$a['bands'] ?>バンド</span>
                     <span class="muted"><?= icon('swap_horiz') ?></span>
-                    <a href="member?id=<?= (int)$b['member_id'] ?>" class="strong"><?= h($b['name']) ?></a> <span class="muted small"><?= (int)$b['bands'] ?>組</span>
+                    <a href="member?id=<?= (int)$b['member_id'] ?>" class="strong"><?= h($b['name']) ?></a> <span class="muted small"><?= (int)$b['bands'] ?>バンド</span>
                 </div>
                 <div class="merge-item__actions">
-                    <!-- 「◯◯に統合」= その人を残す。もう片方の出演記録がその人に移って、もう片方は消える -->
+                    <!-- 「◯◯に統合」= その人を残す。もう片方の出演記録がその人に移って、もう片方は削除される -->
                     <?php foreach ([[$b, $a], [$a, $b]] as [$from, $to]): ?>
-                        <form method="post" data-confirm="「<?= h($from['name']) ?>」を「<?= h($to['name']) ?>」に統合します。元に戻せません。">
+                        <form method="post" data-confirm="「<?= h($from['name']) ?>」の出演記録を「<?= h($to['name']) ?>」に移し、「<?= h($from['name']) ?>」を削除します。元に戻せません。">
                             <?= csrf_field() ?>
                             <input type="hidden" name="from" value="<?= (int)$from['member_id'] ?>">
                             <input type="hidden" name="to" value="<?= (int)$to['member_id'] ?>">
@@ -102,17 +102,17 @@ render_header('メンバーの統合');
 <?php endif; ?>
 
 <h2 class="section-title">自分で選んで統合</h2>
-<form method="post" class="card form-grid" data-confirm="選んだ2人を統合します。元に戻せません。">
+<form method="post" class="card form-grid" data-confirm="「{from}」の出演記録を「{to}」に移し、「{from}」を削除します。元に戻せません。">
     <?= csrf_field() ?>
-    <label class="field field--wide"><span>消す方（統合元）</span>
+    <label class="field field--wide"><span>消す人</span>
         <select name="from" required>
             <option value="">選択</option>
-            <?php foreach ($members as $m): ?><option value="<?= (int)$m['member_id'] ?>"><?= h($m['name']) ?>（<?= (int)$m['bands'] ?>組）</option><?php endforeach; ?>
+            <?php foreach ($members as $m): ?><option value="<?= (int)$m['member_id'] ?>" data-name="<?= h($m['name']) ?>"><?= h($m['name']) ?>（<?= (int)$m['bands'] ?>バンド）</option><?php endforeach; ?>
         </select></label>
-    <label class="field field--wide"><span>残す方（統合先）</span>
+    <label class="field field--wide"><span>残す人</span>
         <select name="to" required>
             <option value="">選択</option>
-            <?php foreach ($members as $m): ?><option value="<?= (int)$m['member_id'] ?>"><?= h($m['name']) ?>（<?= (int)$m['bands'] ?>組）</option><?php endforeach; ?>
+            <?php foreach ($members as $m): ?><option value="<?= (int)$m['member_id'] ?>" data-name="<?= h($m['name']) ?>"><?= h($m['name']) ?>（<?= (int)$m['bands'] ?>バンド）</option><?php endforeach; ?>
         </select></label>
     <div class="form-actions field--wide"><button class="btn btn--primary" type="submit">統合する</button></div>
 </form>

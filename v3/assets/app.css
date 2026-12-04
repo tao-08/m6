@@ -203,12 +203,6 @@ a:hover { color: var(--accent); }
 .usermenu__panel a, .usermenu__panel .linkbtn { padding: 8px 10px; border-radius: var(--r-md); text-align: left; }
 .usermenu__panel a:hover, .usermenu__panel .linkbtn:hover { background: var(--surface-2); color: var(--text); }
 .usermenu__name { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; font-weight: 700; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
-/* 管理者専用メニュー: ログアウトの下に、単色の背景で区切って一般メニューと見分けられるようにする */
-.usermenu__admin { display: grid; gap: 2px; margin-top: 6px; padding: 6px; border-radius: var(--r-md);
-  border: 1px solid var(--border);
-  background: var(--surface-2); }
-.usermenu__admin-label { padding: 2px 4px 4px; font-size: var(--fs-2xs); font-weight: 700; letter-spacing: .04em; color: var(--muted); }
-.usermenu__panel .usermenu__admin a:hover { background: var(--surface); }
 .linkbtn { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; width: 100%; }
 
 /* ===== 4. 文字・見出し ===== */
@@ -303,6 +297,7 @@ form.row-form input, form.row-form select { flex: 1; min-width: 10em; }
 .tag { display: inline-flex; padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); font-weight: 800; letter-spacing: .04em;
   background: var(--surface-2); color: var(--text); border: 1px solid var(--border); white-space: nowrap; }
 /* 「出演」: 見ている人が出たバンド。is-mine の赤枠と同じアクセントの赤にそろえる */
+.tag--ok { color: var(--ok); background: var(--ok-bg); }
 .tag--mine { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); background: var(--accent-soft); }
 /* 「予定」: まだ来ていないライブ（upcoming_tag()）。出演タグと同じ形で、青（トリの線と同じ色）にして見分ける */
 .tag--plan { color: var(--headliner); border-color: color-mix(in srgb, var(--headliner) 40%, transparent); background: color-mix(in srgb, var(--headliner) 10%, transparent); }
@@ -1615,6 +1610,7 @@ button.flag-toggle { border: 0; background: none; font: inherit; } /* 確認済�
 .history-item__units ul { margin: 6px 0 0; padding-left: 1.2em; display: grid; gap: 2px; }
 .history-item__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .history-item__foot .muted .icon { font-size: 16px; vertical-align: -3px; }
+@media (max-width: 600px) { .hide-sm { display: none; } } /* スマホで隠す列（表の th / td に付ける） */
 .history-pager { display: flex; justify-content: space-between; gap: 8px; margin-top: 14px; }
 /* 戻す前の確認（history.php?op=ID）: 変わるもの1つ = 1枚。「今」は赤、「戻した後」は緑の薄い背景 */
 .history-preview { display: grid; gap: 10px; }
@@ -1633,7 +1629,7 @@ button.flag-toggle { border: 0; background: none; font: inherit; } /* 確認済�
 .table.history-diff td { font-size: var(--fs-sm); line-height: 1.5; }
 .history-diff__now { background: var(--danger-bg); } /* 左の列（消える側）。確認画面は「現在」、一覧は「変更前」 */
 .history-diff__after { background: var(--ok-bg); }
-.history-confirm { margin-top: 16px; justify-content: flex-end; }
+.history-confirm { margin-top: 16px; justify-content: flex-end; position: sticky; bottom: 0; padding: 12px 0; background: var(--bg); } /* 差分が長くても実行ボタンが見える */
 .check-list { margin-bottom: 14px; } /* トップのお知らせカードと、下の検索・絞り込みの間 */
 .check-list ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 /* トップの確認依頼: 1件ごとに右端に ✕。消すときは右へすべらせながら薄くして、高さを 0 にして詰める（app.js の setupCheckDismiss） */
@@ -1843,6 +1839,7 @@ button.flag-toggle { border: 0; background: none; font: inherit; } /* 確認済�
 .ranking--plain li::before { content: none; }
 .status { font-size: var(--fs-xs); font-weight: 700; padding: 3px 9px; border-radius: var(--r-full); }
 .status--warn { color: var(--warn); background: var(--warn-bg); }
+.status[data-tip] { cursor: help; } /* 押せない要素の data-tip は、iOS でタップが届くよう cursor を指定する */
 
 /* 名前の色分け（元の m6 の valid / invalid と同じ考え方） */
 /* DB 照合の色（緑・黄・赤）が変わるときは、パッと変えずにフェードさせる */
@@ -3717,3 +3714,12 @@ span.signal { cursor: default; }
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--shadow); max-height: 260px; overflow: auto; }
 .survey-pdf__box.is-wide { padding: 0; border-radius: 0; }
 .survey-pdf__box canvas { display: block; margin: 0 auto; background: #fff; box-shadow: var(--shadow-sm); }
+
+/* アーティストの管理表: 横にスクロールしても、チェックと名前の列を残す */
+.artist-table :is(th, td):nth-child(-n+2) { position: sticky; background: var(--surface); z-index: 1; }
+.artist-table :is(th, td):nth-child(1) { left: 0; }
+.artist-table :is(th, td):nth-child(2) { left: 3.6rem; }
+/* オムニバスの実行バー: 長い表でもボタンが見える */
+.omnibus-bar { position: sticky; bottom: 0; z-index: 2; align-items: center; padding: 10px 0; background: var(--bg); }
+.similar-pairs > summary { cursor: pointer; }
+.board-post__meta--wrap { flex-wrap: wrap; } /* 通報の管理: 長いスレッド名や名義でスマホからはみ出さない */

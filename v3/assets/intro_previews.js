@@ -24,6 +24,14 @@
   const lists = { pending: root.querySelector('[data-list="pending"]'), missing: root.querySelector('[data-list="missing"]') };
   let running = false;
 
+  // 「未調査」「見つからない曲」の切り替え（どちらの一覧も DOM に残し、表示だけ切り替える）
+  root.querySelectorAll('[data-pane-tab]').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      root.querySelectorAll('[data-pane-tab]').forEach((t) => t.classList.toggle('is-active', t === tab));
+      root.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== tab.dataset.paneTab; });
+    });
+  });
+
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const num = (el) => Number(el.textContent.replace(/,/g, '')) || 0;
   const fmt = (n) => Number(n).toLocaleString('ja-JP');

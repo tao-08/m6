@@ -21,20 +21,30 @@ if (is_post()) {
     $postId = (int)($_POST['post_id'] ?? 0);
     $action = (string)($_POST['action'] ?? '');
     if (in_array($action, ['approve', 'reject'], true)) {
-        // 請求中（disclosure = 1）のものだけ。二重に押されても1回しか通らない
-        $st = $pdo->prepare('UPDATE board_post SET disclosure = ? WHERE post_id = ? AND disclosure = 1');
-        $st->execute([$action === 'approve' ? 2 : 3, $postId]);
-        if ($st->rowCount() && $action === 'approve') {
-            $st = $pdo->prepare('SELECT p.user_id, p.thread_id, t.title FROM board_post p JOIN board_thread t ON t.thread_id = p.thread_id WHERE p.post_id = ?');
-            $st->execute([$postId]);
-            if (($p = $st->fetch()) && $p['user_id'] !== null) {
-                $pdo->prepare('INSERT INTO notice (user_id, target_user_id, category_id, is_important, title, body, link_url) VALUES (?, ?, ?, 1, ?, ?, ?)')
-                    ->execute([(int)$admin['user_id'], (int)$p['user_id'], board_notice_category(), 'あなたの投稿の名前が開示されました',
-                        '[[board_thread?id=' . (int)$p['thread_id'] . '|' . $p['title'] . ']] のあなたの書き込みは、通報により名前が開示されました',
-                        'board_thread?id=' . (int)$p['thread_id'] . '&page=' . board_post_page((int)$p['thread_id'], $postId) . '#p' . $postId]);
+        // 請求中（disclosure = 1）のものだけ。二重に押されても1回しか通らない。開示とお知らせは一緒に確定する
+        $pdo->beginTransaction();
+        try {
+            $st = $pdo->prepare('UPDATE board_post SET disclosure = ? WHERE post_id = ? AND disclosure = 1');
+            $st->execute([$action === 'approve' ? 2 : 3, $postId]);
+            if ($st->rowCount() && $action === 'approve') {
+                $st = $pdo->prepare('SELECT p.user_id, p.thread_id, t.title FROM board_post p JOIN board_thread t ON t.thread_id = p.thread_id WHERE p.post_id = ?');
+                $st->execute([$postId]);
+                if (($p = $st->fetch()) && $p['user_id'] !== null) {
+                    $pdo->prepare('INSERT INTO notice (user_id, target_user_id, category_id, is_important, title, body, link_url) VALUES (?, ?, ?, 1, ?, ?, ?)')
+                        ->execute([(int)$admin['user_id'], (int)$p['user_id'], board_notice_category(), 'あなたの投稿の名前が開示されました',
+                            '[[board_thread?id=' . (int)$p['thread_id'] . '|' . $p['title'] . ']] のあなたの書き込みは、通報により名前が開示されました',
+                            'board_thread?id=' . (int)$p['thread_id'] . '&page=' . board_post_page((int)$p['thread_id'], $postId) . '#p' . $postId]);
+                }
+                $done = true;
+            } else {
+                $done = $st->rowCount() > 0;
             }
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
         }
-        flash($st->rowCount() ? ($action === 'approve' ? '開示しました' : '却下しました') : '処理できませんでした', $st->rowCount() ? 'success' : 'error');
+        flash($done ? ($action === 'approve' ? '開示しました' : '却下しました') : '処理できませんでした', $done ? 'success' : 'error');
     }
     redirect('board_reports');
 }
@@ -60,49 +70,75 @@ if ($rows) {
 }
 const DISCLOSURE_LABELS = [1 => '請求中', 2 => '開示済み', 3 => '却下'];
 
-render_header('通報の管理');
-?>
-<section class="hero">
-    <div>
-        <p class="eyebrow">Admin</p>
-        <h1 class="display">通報の管理</h1>
-    </div>
-</section>
 
-<?php if (!$rows): ?>
-    <div class="empty card"><p class="empty__title">開示請求はありません</p></div>
-<?php else: ?>
-    <div class="board-posts">
-    <?php foreach ($rows as $r): ?>
-        <?php $link = 'board_thread?id=' . (int)$r['thread_id'] . '&page=' . board_post_page((int)$r['thread_id'], (int)$r['post_id']) . '#p' . (int)$r['post_id']; ?>
+/** 通報1件のカード。請求中なら許可・却下のボタンも出す */
+function report_card(array $r, array $reports): void
+{
+    $link = 'board_thread?id=' . (int)$r['thread_id'] . '&page=' . board_post_page((int)$r['thread_id'], (int)$r['post_id']) . '#p' . (int)$r['post_id'];
+    $disclosure = (int)$r['disclosure'];
+    $tagClass = [1 => ' tag--mine', 2 => ' tag--ok', 3 => ''][$disclosure];
+    $body = (string)$r['body'];
+    ?>
         <article class="card board-post">
-            <div class="muted small board-post__meta">
-                <span class="tag"><?= h(DISCLOSURE_LABELS[(int)$r['disclosure']]) ?></span>
+            <div class="muted small board-post__meta board-post__meta--wrap">
+                <span class="tag<?= $tagClass ?>"><?= h(DISCLOSURE_LABELS[$disclosure]) ?></span>
                 <a href="<?= h($link) ?>"><?= h($r['title']) ?></a>
                 <strong><?= h($r['anonymous'] ? '匿名' : (string)$r['display_name']) ?></strong>
-                <span>→ <?= h($r['author'] ?? '退会ユーザー') ?></span>
+                <span>本名 <?= h($r['author'] ?? '退会ユーザー') ?></span>
                 <?php if ($r['deleted_at'] !== null): ?><span>削除済み</span><?php endif; ?>
             </div>
-            <p class="board-post__body"><?= nl2br(h(mb_substr((string)$r['body'], 0, 300))) ?></p>
+            <p class="board-post__body"><?= nl2br(h(mb_substr($body, 0, 300))) ?><?php if (mb_strlen($body) > 300): ?>… <a href="<?= h($link) ?>">全文を見る</a><?php endif; ?></p>
             <ul class="modal__list small">
                 <?php foreach ($reports[(int)$r['post_id']] ?? [] as $rep): ?>
                     <li><?= h($rep['name'] ?? '退会ユーザー') ?> <span class="muted"><?= h(BOARD_REPORT_REASONS[(int)$rep['reason']] ?? '') ?>　<?= h(fmt_datetime($rep['created_at'])) ?></span></li>
                 <?php endforeach; ?>
             </ul>
-            <?php if ((int)$r['disclosure'] === 1): ?>
+            <?php if ($disclosure === 1): ?>
             <div class="form-actions">
                 <form method="post" onsubmit="return confirm('名前を全員に開示します。取り消せません。開示しますか？')">
                     <?= csrf_field() ?><input type="hidden" name="post_id" value="<?= (int)$r['post_id'] ?>"><input type="hidden" name="action" value="approve">
                     <button class="btn btn--primary btn--sm" type="submit">許可</button>
                 </form>
-                <form method="post">
+                <form method="post" onsubmit="return confirm('この通報を却下します。取り消せません。却下しますか？')">
                     <?= csrf_field() ?><input type="hidden" name="post_id" value="<?= (int)$r['post_id'] ?>"><input type="hidden" name="action" value="reject">
                     <button class="btn btn--ghost btn--sm" type="submit">却下</button>
                 </form>
             </div>
             <?php endif; ?>
         </article>
-    <?php endforeach; ?>
+    <?php
+}
+
+$openRows = array_filter($rows, static fn($r) => (int)$r['disclosure'] === 1);
+$doneRows = array_filter($rows, static fn($r) => (int)$r['disclosure'] !== 1);
+
+render_header('通報');
+?>
+<section class="hero">
+    <div>
+        <?= admin_crumbs() ?>
+        <h1 class="display display--sm">通報</h1>
     </div>
+    <dl class="stats"><div><dt>請求中</dt><dd><?= count($openRows) ?></dd></div></dl>
+</section>
+
+<?php if (!$rows): ?>
+    <div class="empty card"><p class="empty__title">開示請求はありません</p></div>
+<?php else: ?>
+    <?php if ($openRows): ?>
+    <div class="board-posts">
+        <?php foreach ($openRows as $r): report_card($r, $reports); endforeach; ?>
+    </div>
+    <?php else: ?>
+    <div class="empty card"><p class="empty__title">請求中の通報はありません</p></div>
+    <?php endif; ?>
+    <?php if ($doneRows): ?>
+    <details class="similar-pairs">
+        <summary class="section-title">処理済み <span class="muted small"><?= count($doneRows) ?></span></summary>
+        <div class="board-posts">
+            <?php foreach ($doneRows as $r): report_card($r, $reports); endforeach; ?>
+        </div>
+    </details>
+    <?php endif; ?>
 <?php endif; ?>
 <?php render_footer();

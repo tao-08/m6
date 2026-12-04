@@ -34,7 +34,8 @@ if (is_post()) {
     }
     $userId = (int)($_POST['user_id'] ?? 0);
     $action = $_POST['action'] ?? '';
-    $adminCount = (int)$pdo->query('SELECT COUNT(*) FROM user_account WHERE is_admin')->fetchColumn();
+    // 管理者の行をロックして数える（同時に2人が外し合って管理者が0人になるのを防ぐ。トランザクションの中で呼ぶ）
+    $lockedAdminCount = static fn(): int => count($pdo->query('SELECT user_id FROM user_account WHERE is_admin = 1 FOR UPDATE')->fetchAll());
     $st = $pdo->prepare('SELECT * FROM user_account WHERE user_id = ?');
     $st->execute([$userId]);
     $target = $st->fetch();
@@ -48,16 +49,28 @@ if (is_post()) {
         $role = (string)($_POST['role'] ?? '');
         if (!in_array($role, ['member', 'executive', 'admin'], true)) {
             flash('権限を選択してください', 'error');
-        } elseif ($role !== 'admin' && $target['is_admin'] && $adminCount <= 1) {
-            flash('最後の管理者は外せません（先に別の人を管理者にしてください）', 'error');
         } else {
-            $pdo->prepare('UPDATE user_account SET is_admin = ?, is_executive = ? WHERE user_id = ?')
-                ->execute([(int)($role === 'admin'), (int)($role === 'executive'), $userId]);
-            if ($userId === $me['user_id']) {
+            $pdo->beginTransaction();
+            try {
+                $blocked = $role !== 'admin' && $target['is_admin'] && $lockedAdminCount() <= 1;
+                if (!$blocked) {
+                    $pdo->prepare('UPDATE user_account SET is_admin = ?, is_executive = ? WHERE user_id = ?')
+                        ->execute([(int)($role === 'admin'), (int)($role === 'executive'), $userId]);
+                }
+                $pdo->commit();
+            } catch (Throwable $e) {
+                $pdo->rollBack();
+                throw $e;
+            }
+            if ($blocked) {
+                flash('最後の管理者は外せません。先に別の人を管理者にしてください', 'error');
+            } elseif ($userId === $me['user_id']) {
                 $_SESSION['user']['admin'] = $role === 'admin';
                 $_SESSION['user']['executive'] = $role === 'executive';
+                flash("{$target['name']} さんの権限を変更しました");
+            } else {
+                flash("{$target['name']} さんの権限を変更しました");
             }
-            flash("{$target['name']} さんの権限を変更しました");
         }
     } elseif ($action === 'link') {
         $memberId = (int)($_POST['member_id'] ?? 0);
@@ -71,7 +84,7 @@ if (is_post()) {
             $st->execute([$memberId, $userId]);
             $memberName = $st->fetchColumn();
             if ($memberName === false) {
-                flash('そのメンバーは選べません（別のアカウントが紐付いています）', 'error');
+                flash('別のアカウントが紐付いているメンバーは選べません', 'error');
             } else {
                 $pdo->prepare('UPDATE user_account SET member_id = ? WHERE user_id = ?')->execute([$memberId, $userId]);
                 sync_account_names($pdo, $memberId); // アカウント名をメンバー名にそろえる
@@ -83,11 +96,14 @@ if (is_post()) {
             flash('自分自身は無効化できません', 'error');
         } elseif ($target['deactivated_at'] !== null) {
             flash('このアカウントは既に無効化されています', 'error');
-        } elseif (!empty($target['is_admin']) && $adminCount <= 1) {
-            flash('最後の管理者は無効化できません', 'error');
         } else {
             $pdo->beginTransaction();
             try {
+                if (!empty($target['is_admin']) && $lockedAdminCount() <= 1) {
+                    $pdo->rollBack();
+                    flash('最後の管理者は無効化できません', 'error');
+                    redirect(users_url($_GET));
+                }
                 // 投稿・出演履歴の user_id と name は維持し、認証情報と連携情報だけを無効化する。
                 $pdo->prepare('UPDATE user_account
                     SET login_id = ?, password_hash = ?, password_changed_at = NOW(),
@@ -116,7 +132,7 @@ if (is_post()) {
                 $pdo->prepare('DELETE FROM sched_busy WHERE member_id = ? AND source = 1')
                     ->execute([(int)$target['member_id']]);
             }
-            flash("{$target['name']} さんのアカウントを無効化しました。過去の投稿者名と履歴は保持されています");
+            flash("{$target['name']} さんのアカウントを無効化しました");
         }
     }
     redirect(users_url($_GET)); // フォームは今の URL（並び順付き）に送られる
@@ -156,44 +172,45 @@ $freeMembers = $pdo->query('SELECT m.member_id, m.name FROM member m
     ORDER BY m.name')->fetchAll();
 
 $invite = invite_code();
+$activeCount = count(array_filter($users, static fn($u) => $u['deactivated_at'] === null));
 
-render_header('ユーザー管理');
+render_header('ユーザー');
 ?>
 <section class="hero">
     <div>
-        <p class="eyebrow">Admin</p>
-        <h1 class="display">ユーザー管理</h1>
+        <?= admin_crumbs() ?>
+        <h1 class="display display--sm">ユーザー</h1>
         <?php if ($invite === ''): ?>
-            <p class="muted"><?= icon('warning') ?> 今は誰でも新規登録できます。下の「招待コード」を設定すると、合言葉を知っている人だけが登録できるようになります。</p>
+            <p class="muted"><?= icon('warning') ?> 招待コードが未設定のため、誰でも新規登録できます。</p>
         <?php endif; ?>
     </div>
-    <dl class="stats"><div><dt>ユーザー</dt><dd><?= count($users) ?></dd></div></dl>
+    <dl class="stats"><div><dt>有効</dt><dd><?= $activeCount ?></dd></div><div><dt>退会済み</dt><dd><?= count($users) - $activeCount ?></dd></div></dl>
 </section>
 
 <!-- 招待コード: 管理者はサークルの LINE などで共有するので、そのまま見えてよい（ログインのパスワードとは別物） -->
-<form method="post" class="card form-card" style="margin-bottom:18px">
+<form method="post" class="card form-card">
     <h2 class="section-title section-title--card">招待コード</h2>
-    <p class="muted small">新規登録とパスワード再設定に必要な合言葉です。変えても、登録済みの人はそのままログインできます。</p>
+    <p class="muted small">新規登録とパスワード再設定に必要な合言葉です。</p>
     <?= csrf_field() ?><input type="hidden" name="action" value="invite_code">
-    <label class="field"><span>招待コード（50文字以内）</span><input name="invite_code" value="<?= h($invite) ?>" maxlength="50" required autocomplete="off"></label>
+    <label class="field"><span>招待コード</span><input name="invite_code" value="<?= h($invite) ?>" maxlength="50" required autocomplete="off"></label>
     <div class="form-actions"><button class="btn btn--primary btn--sm" type="submit">保存</button></div>
 </form>
 
 <div class="card table-card">
     <div class="table-scroll table-scroll--flush">
     <table class="table table--users" data-client-sort data-sort-current="<?= h($sort) ?>" data-dir-current="<?= h($dir) ?>">
-        <thead><tr><?= sort_button_th('entry', '入学年', $sort, $dir, 'asc') ?><?= sort_button_th('name', '名前', $sort, $dir, 'asc') ?><th>ログインID</th><th>メンバー</th><th>権限</th><th>状態</th><th></th></tr></thead>
+        <thead><tr><?= sort_button_th('entry', '入学年', $sort, $dir, 'asc') ?><?= sort_button_th('name', '名前', $sort, $dir, 'asc') ?><th class="hide-sm">ログインID</th><th>メンバー</th><th>権限</th><th>状態</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($users as $i => $u): ?>
             <tr<?= (int)$u['user_id'] === $me['user_id'] ? ' class="is-me"' : '' ?> data-pos="<?= h(json_encode($positions[$i])) ?>">
                 <td class="muted"><?= $u['entry_year'] !== null ? (int)$u['entry_year'] : '—' ?></td>
                 <td class="strong"><?= h($u['name']) ?></td>
-                <td class="muted"><?= $u['deactivated_at'] === null ? h($u['login_id']) : '—' ?></td>
+                <td class="muted hide-sm"><?= $u['deactivated_at'] === null ? h($u['login_id']) : '—' ?></td>
                 <td>
-                    <!-- プルダウンで選んで「保存」。「紐付けない」を選ぶと解除 -->
+                    <!-- プルダウンを変えるとすぐ保存（data-autosubmit）。「紐付けない」を選ぶと解除 -->
                     <?php if ($u['deactivated_at'] === null): ?>
                     <form method="post" class="inline-form"><?= csrf_field() ?><input type="hidden" name="user_id" value="<?= (int)$u['user_id'] ?>"><input type="hidden" name="action" value="link">
-                        <select name="member_id" aria-label="<?= h($u['name']) ?> さんのメンバー">
+                        <select name="member_id" data-autosubmit aria-label="<?= h($u['name']) ?> さんのメンバー">
                             <option value="0">紐付けない</option>
                             <?php if ($u['member_id']): ?>
                                 <option value="<?= (int)$u['member_id'] ?>" selected><?= h($u['member_name']) ?></option>
@@ -202,7 +219,6 @@ render_header('ユーザー管理');
                                 <option value="<?= (int)$m['member_id'] ?>"><?= h($m['name']) ?></option>
                             <?php endforeach; ?>
                         </select>
-                        <button class="btn btn--sm" type="submit">保存</button>
                     </form>
                     <?php else: ?>
                         <?= h($u['member_name'] ?? '—') ?>
@@ -210,10 +226,7 @@ render_header('ユーザー管理');
                     <?php if ($u['member_id'] && $u['deactivated_at'] === null): ?>
                         <a class="muted small" href="member?id=<?= (int)$u['member_id'] ?>">マイページ</a>
                         <?php if ($u['no_band']): ?>
-                            <span class="status status--warn small" title="このメンバーは1バンドにも出ていません。紐付け先が合っているか確認してください"><?= icon('warning') ?> 出演なし</span>
-                            <form method="post" action="member_delete" class="inline-form" data-keep-query data-confirm="メンバー「<?= h($u['member_name']) ?>」を削除します（<?= h($u['name']) ?> さんのアカウントは残り、紐付けなしになります）。元に戻せません。よろしいですか？"><?= csrf_field() ?><input type="hidden" name="member_id" value="<?= (int)$u['member_id'] ?>"><input type="hidden" name="return" value="users">
-                                <button class="btn btn--ghost btn--danger btn--sm" type="submit">メンバー削除</button>
-                            </form>
+                            <span class="status status--warn small" <?= tip_attr('1バンドにも出ていません。紐付け先を確認してください') ?>><?= icon('warning') ?> 出演なし</span>
                         <?php endif; ?>
                     <?php endif; ?>
                 </td>
@@ -232,10 +245,10 @@ render_header('ユーザー管理');
                         —
                     <?php endif; ?>
                 </td>
-                <td><?= $u['deactivated_at'] === null ? '有効' : '退会済み' ?></td>
+                <td><?= $u['deactivated_at'] === null ? '<span class="tag tag--ok">有効</span>' : '<span class="tag">退会済み</span>' ?></td>
                 <td class="num">
                     <?php if ((int)$u['user_id'] !== $me['user_id'] && $u['deactivated_at'] === null): ?>
-                        <form method="post" class="inline-form" data-confirm="<?= h($u['name']) ?> さんのアカウントを無効化します。ログイン情報・通知登録・Google連携を停止し、過去の投稿者名と出演履歴は残します。元に戻せません。よろしいですか？"><?= csrf_field() ?><input type="hidden" name="user_id" value="<?= (int)$u['user_id'] ?>"><input type="hidden" name="action" value="deactivate">
+                        <form method="post" class="inline-form" data-confirm="<?= h($u['name']) ?> さんのアカウントを無効化します。ログイン・通知・Google連携を停止します。元に戻せません。よろしいですか？"><?= csrf_field() ?><input type="hidden" name="user_id" value="<?= (int)$u['user_id'] ?>"><input type="hidden" name="action" value="deactivate">
                             <button class="btn btn--ghost btn--danger btn--sm" type="submit">退会処理</button>
                         </form>
                     <?php endif; ?>

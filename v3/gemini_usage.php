@@ -47,13 +47,20 @@ function usage_label(string $f): string
 }
 
 $since = strtotime('-' . (USAGE_DAYS - 1) . ' days 00:00');
+$monthStart = strtotime(date('Y-m-01 00:00')); // 検索の無料枠は月ごと。表の期間より前でも今月の分は数える
 $rows = [];         // "日付\0処理" => 合計
 $searchMonth = [];  // "Y-m" => Google 検索つきの回数（無料枠は月ごと）
 $fh = @fopen(gemini_usage_path(), 'r');
 while ($fh && ($line = fgets($fh)) !== false) {
     $r = json_decode($line, true);
-    if (!is_array($r) || (int)($r['t'] ?? 0) < $since) continue;
+    if (!is_array($r) || (int)($r['t'] ?? 0) < min($since, $monthStart)) continue;
     $r += ['a' => 0, 'p' => 0, 'o' => 0, 'th' => 0];
+    if ((int)$r['t'] < $since) {
+        if (!empty($r['g'])) {
+            $searchMonth[date('Y-m', (int)$r['t'])] = ($searchMonth[date('Y-m', (int)$r['t'])] ?? 0) + 1;
+        }
+        continue;
+    }
     $key = date('Y-m-d', (int)$r['t']) . "\0" . usage_label((string)($r['f'] ?? ''));
     $row = &$rows[$key];
     $row ??= ['n' => 0, 'in' => 0, 'out' => 0, 'usd' => 0.0, 'unknown' => false, 'g' => 0];
@@ -75,30 +82,34 @@ $total = array_sum(array_column($rows, 'usd'));
 $thisMonth = $searchMonth[date('Y-m')] ?? 0;
 $searchUsd = max(0, $thisMonth - USAGE_SEARCH_FREE) * USAGE_SEARCH_PRICE;
 
-render_header('Gemini の使用量', 'tools');
+render_header('Gemini の使用量');
 ?>
-<h1>Gemini の使用量</h1>
+<?= admin_crumbs() ?>
+<h1 class="display display--sm">Gemini の使用量</h1>
 <div class="card">
     <p>直近<?= USAGE_DAYS ?>日 約 <b>$<?= number_format($total, 2) ?></b>
         <span class="muted small">・今月の Google 検索 <?= number_format($thisMonth) ?> / <?= number_format(USAGE_SEARCH_FREE) ?>回<?= $searchUsd > 0 ? '・超過分 約 $' . number_format($searchUsd, 2) : '' ?></span></p>
     <?php if (!$rows): ?>
-        <p class="muted">直近<?= USAGE_DAYS ?>日の使用はありません。</p>
+        <p class="muted">直近<?= USAGE_DAYS ?>日の使用はありません</p>
     <?php else: ?>
     <div class="table-scroll table-scroll--flush"><table class="table table--jobs">
-        <thead><tr><th>日付</th><th>処理</th><th>回数</th><th>入力</th><th>出力</th><th>料金</th></tr></thead>
+        <thead><tr><th>日付</th><th>処理</th><th class="num">回数</th><th class="num">入力トークン</th><th class="num">出力トークン</th><th class="num">料金</th></tr></thead>
         <tbody>
         <?php foreach ($rows as $key => $row): [$day, $label] = explode("\0", $key); ?>
             <tr>
-                <td><?= h(date('n/j', strtotime($day))) ?></td>
+                <td class="nowrap"><?= h(date('n/j', strtotime($day))) ?></td>
                 <td><?= h($label) ?></td>
-                <td><?= number_format($row['n']) ?></td>
-                <td><?= number_format($row['in']) ?></td>
-                <td><?= number_format($row['out']) ?></td>
-                <td><?= $row['unknown'] ? '—' : '$' . number_format($row['usd'], 3) ?></td><?php // 単価表に無いモデルが混ざった日は出さない ?>
+                <td class="num"><?= number_format($row['n']) ?></td>
+                <td class="num"><?= number_format($row['in']) ?></td>
+                <td class="num"><?= number_format($row['out']) ?></td>
+                <td class="num"><?= $row['unknown'] ? '—' : '$' . number_format($row['usd'], 3) ?></td><?php // 単価表に無いモデルが混ざった日は出さない ?>
             </tr>
         <?php endforeach; ?>
         </tbody>
     </table></div>
+    <?php if (array_filter(array_column($rows, 'unknown'))): ?>
+        <p class="muted small">— の日は料金を含みません。</p>
+    <?php endif; ?>
     <?php endif; ?>
 </div>
 <?php render_footer();

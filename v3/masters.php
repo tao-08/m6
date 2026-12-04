@@ -54,10 +54,10 @@ if (isset($_GET['save_sort'])) {
 $pdo = db();
 
 $tabs = [
-    'venue'      => ['会場', '会場の名前の変更・統合・削除ができます。表記ゆれで2つに分かれた会場は「統合」でまとめてください（日程は統合先に付け替わります）。日程で使われている会場は削除できません。'],
-    'day'        => ['日程名', '新しく作られた日程名の変更ができます。もうある日程名に変えると、その日程名にまとまります（表記ゆれの統合）。「1日目」などのいつもの日程名は変えられません。'],
-    'artist'     => ['アーティスト', 'コピー元アーティストの名前・ふりがな・別称の編集（入力すると自動で保存されます）、統合、削除ができます。表記ゆれで2つに分かれたアーティストは「統合」でまとめてください（バンドと曲は統合先に付け替わり、消える側の名前は別称として残ります）。チェックしたアーティストのバンドは、まとめてオムニバスにできます。'],
-    'role'       => ['係', 'プロフィールで作られた係の名前の変更・統合・削除ができます。表記ゆれで2つに分かれた係は「統合」でまとめてください（付いている人は統合先に移ります）。誰かに付いている係は削除できません。'],
+    'venue'      => ['会場', '名前の変更・統合・削除ができます。使われている会場は削除できません。'],
+    'day'        => ['日程名', '標準の日程名は変更できません。既にある日程名に変えると統合されます。'],
+    'artist'     => ['アーティスト', '名前・ふりがな・別称は入力すると保存されます。統合、削除、オムニバス化もできます。'],
+    'role'       => ['係', '名前の変更・統合・削除ができます。付いている人がいる係は削除できません。'],
 ];
 $tab = (string)($_GET['tab'] ?? $_POST['tab'] ?? 'venue');
 if ($tab === 'instrument') {
@@ -97,7 +97,7 @@ if (is_post()) {
             if ($name === '' || mb_strlen($name) > 50) {
                 flash('会場名は1〜50文字で入力してください', 'error');
             } elseif ($dup->fetchColumn()) {
-                flash("「{$name}」という会場はすでにあります（まとめるときは「統合」を使ってください）", 'error');
+                flash("「{$name}」という会場はすでにあります。統合を使ってください", 'error');
             } elseif ($name !== $target['name']) {
                 $pdo->prepare('UPDATE venue SET name = ? WHERE venue_id = ?')->execute([$name, $id]);
                 flash("「{$target['name']}」を「{$name}」に変更しました");
@@ -109,7 +109,7 @@ if (is_post()) {
             $st->execute([$toId]);
             $toName = $st->fetchColumn();
             if ($toName === false || $toId === $id) {
-                flash('統合先の会場を選んでください（同じ会場は選べません）', 'error');
+                flash('別々の会場を選んでください', 'error');
             } else {
                 // 付け替えと削除は「両方成功」か「両方なし」にしたいのでトランザクションにする。
                 // 先に付け替える: 先に消すと ON DELETE SET NULL で日程の会場が空になってしまう
@@ -124,16 +124,16 @@ if (is_post()) {
                     throw $e;
                 }
                 array_map('live_image_unlink', $files);
-                flash("「{$target['name']}」を「{$toName}」に統合しました（日程 {$target['used']} 件を付け替え）");
+                flash("「{$target['name']}」を「{$toName}」に統合しました。日程 {$target['used']} 件を付け替えました");
             }
         } elseif ($action === 'delete') {
             if ((int)$target['used'] > 0) {
-                flash("「{$target['name']}」は {$target['used']} 件の日程で使われているので消せません", 'error');
+                flash("「{$target['name']}」は {$target['used']} 件の日程で使われているので削除できません", 'error');
             } else {
                 $files = attach_files_of($pdo, 'venue', [$id]);
                 $pdo->prepare('DELETE FROM venue WHERE venue_id = ?')->execute([$id]);
                 array_map('live_image_unlink', $files);
-                flash("「{$target['name']}」を消しました");
+                flash("「{$target['name']}」を削除しました");
             }
         }
     } elseif ($tab === 'day') {
@@ -146,7 +146,7 @@ if (is_post()) {
         if ($action !== 'rename' || $used === 0 || str_starts_with($old, '#')) {
             flash('日程名が見つかりません', 'error');
         } elseif (in_array($old, DAY_LABELS, true)) {
-            flash("「{$old}」はいつもの日程名なので変えられません", 'error');
+            flash("「{$old}」は標準の日程名なので変更できません", 'error');
         } else {
             // ライブ編集・取り込みと同じチェック（1〜50文字・「#」で始まらない）
             [$new, $error] = resolve_day_label('__new__', (string)($_POST['name'] ?? ''), []);
@@ -158,7 +158,7 @@ if (is_post()) {
                 try {
                     $up = $pdo->prepare('UPDATE live_day SET label = ? WHERE label = ?');
                     $up->execute([$new, $old]);
-                    flash("日程名「{$old}」を「{$new}」に変更しました（日程 {$up->rowCount()} 件）");
+                    flash("日程名「{$old}」を「{$new}」に変更しました。日程 {$up->rowCount()} 件");
                 } catch (PDOException $e) {
                     if ($e->getCode() !== '23000') {
                         throw $e;
@@ -184,7 +184,7 @@ if (is_post()) {
             if ($name === '' || mb_strlen($name) > 30) {
                 flash('係の名前は1〜30文字で入力してください', 'error');
             } elseif ($dup->fetchColumn()) {
-                flash("「{$name}」という係はすでにあります（まとめるときは「統合」を使ってください）", 'error');
+                flash("「{$name}」という係はすでにあります。統合を使ってください", 'error');
             } elseif ($name !== $target['name']) {
                 $pdo->prepare('UPDATE role SET name = ? WHERE role_id = ?')->execute([$name, $id]);
                 flash("「{$target['name']}」を「{$name}」に変更しました");
@@ -195,7 +195,7 @@ if (is_post()) {
             $st->execute([$toId]);
             $toName = $st->fetchColumn();
             if ($toName === false || $toId === $id) {
-                flash('統合先の係を選んでください（同じ係は選べません）', 'error');
+                flash('別々の係を選んでください', 'error');
             } else {
                 // 会場のように UPDATE で付け替えると、両方の係を持っている人のところで主キー (member_id, role_id) が重なってエラーになる。
                 // なので INSERT IGNORE で統合先の行を作り（重なる人は飛ばす）、元の行はあとでまとめて消す
@@ -210,14 +210,14 @@ if (is_post()) {
                     $pdo->rollBack();
                     throw $e;
                 }
-                flash("「{$target['name']}」を「{$toName}」に統合しました（{$target['used']} 人を付け替え）");
+                flash("「{$target['name']}」を「{$toName}」に統合しました。{$target['used']} 人を付け替えました");
             }
         } elseif ($action === 'delete') {
             if ((int)$target['used'] > 0) {
-                flash("「{$target['name']}」は {$target['used']} 人に付いているので消せません", 'error');
+                flash("「{$target['name']}」は {$target['used']} 人に付いているので削除できません", 'error');
             } else {
                 $pdo->prepare('DELETE FROM role WHERE role_id = ?')->execute([$id]);
-                flash("「{$target['name']}」を消しました");
+                flash("「{$target['name']}」を削除しました");
             }
         }
     } elseif ($tab === 'artist') {
@@ -236,7 +236,7 @@ if (is_post()) {
                     $pdo->rollBack();
                     throw $e;
                 }
-                flash("バンド {$n} 組をオムニバスにしました（曲のアーティストはそのまま残っています）");
+                flash("バンド {$n} 組をオムニバスにしました");
             }
             redirect('masters?tab=artist');
         }
@@ -255,7 +255,7 @@ if (is_post()) {
             $st->execute([$toName]);
             $toId = (int)$st->fetchColumn();
             if ($toId === 0 || $toId === $id) {
-                flash('統合先のアーティストを一覧にある名前で入力してください（同じアーティストは選べません）', 'error');
+                flash('統合先を一覧にある別のアーティストから選んでください', 'error');
             } else {
                 $pdo->beginTransaction();
                 try {
@@ -265,14 +265,14 @@ if (is_post()) {
                     $pdo->rollBack();
                     throw $e;
                 }
-                flash("「{$target['name']}」を「{$toName}」に統合しました（バンド {$target['used']} 組を付け替え）");
+                flash("「{$target['name']}」を「{$toName}」に統合しました。バンド {$target['used']} 組を付け替えました");
             }
         } elseif ($action === 'delete') {
             if ((int)$target['used'] > 0) {
-                flash("「{$target['name']}」は {$target['used']} 組のバンドで使われているので消せません", 'error');
+                flash("「{$target['name']}」は {$target['used']} 組のバンドで使われているので削除できません", 'error');
             } else {
                 $pdo->prepare('DELETE FROM artist WHERE artist_id = ?')->execute([$id]);
-                flash("「{$target['name']}」を消しました");
+                flash("「{$target['name']}」を削除しました");
             }
         }
     }
@@ -365,15 +365,14 @@ function move_buttons(string $tab, string $idCol, int $id, string $name, int $in
         . '</form>';
 }
 
-render_header($tabs[$tab][0] . 'の管理');
+render_header($tabs[$tab][0]);
 ?>
 <section class="hero">
     <div>
-        <p class="eyebrow">Admin</p>
-        <h1 class="display">会場・日程名・係・アーティストの管理</h1>
+        <?= admin_crumbs() ?>
+        <h1 class="display display--sm"><?= h($tabs[$tab][0]) ?></h1>
         <p class="muted"><?= h($tabs[$tab][1]) ?></p>
     </div>
-    <dl class="stats"><div><dt><?= h($tabs[$tab][0]) ?></dt><dd><?= $counts[$tab] ?></dd></div></dl>
 </section>
 <nav class="tabs tabs--static no-print" aria-label="管理するもの">
     <?php foreach ($tabs as $key => [$label]): ?>
@@ -382,22 +381,21 @@ render_header($tabs[$tab][0] . 'の管理');
 </nav>
 
 <?php if ($tab === 'artist'): ?>
-    <h2 class="section-title">名前が似ているアーティスト（<?= count($artistPairs) ?>）</h2>
-    <?php if (!$artistPairs): ?>
-        <p class="muted">似ている名前のアーティストは見つかりませんでした <?= icon('celebration') ?></p>
-    <?php else: ?>
+    <?php if ($artistPairs): ?>
+    <details class="similar-pairs no-print">
+        <summary class="section-title">名前が似ているアーティスト <span class="muted small"><?= count($artistPairs) ?></span></summary>
         <div class="merge-list">
             <?php foreach ($artistPairs as [$a, $b]): ?>
                 <div class="card merge-item">
                     <div class="merge-item__names">
-                        <a href="artist?id=<?= (int)$a['artist_id'] ?>" class="strong"><?= h($a['name']) ?></a> <span class="muted small"><?= (int)$a['used'] ?>組</span>
+                        <a href="artist?id=<?= (int)$a['artist_id'] ?>" class="strong"><?= h($a['name']) ?></a> <span class="muted small"><?= (int)$a['used'] ?>バンド</span>
                         <span class="muted"><?= icon('swap_horiz') ?></span>
-                        <a href="artist?id=<?= (int)$b['artist_id'] ?>" class="strong"><?= h($b['name']) ?></a> <span class="muted small"><?= (int)$b['used'] ?>組</span>
+                        <a href="artist?id=<?= (int)$b['artist_id'] ?>" class="strong"><?= h($b['name']) ?></a> <span class="muted small"><?= (int)$b['used'] ?>バンド</span>
                     </div>
                     <div class="merge-item__actions">
                         <!-- 「◯◯に統合」= そっちの名前を残す。もう片方のバンド・曲が付け替わり、もう片方の名前は別称として残る -->
                         <?php foreach ([[$b, $a], [$a, $b]] as [$from, $to]): ?>
-                            <form method="post" data-confirm="「<?= h($from['name']) ?>」を「<?= h($to['name']) ?>」に統合します。元に戻せません。"><?= csrf_field() ?>
+                            <form method="post" data-confirm="「<?= h($from['name']) ?>」を「<?= h($to['name']) ?>」に統合します。「<?= h($from['name']) ?>」は消えて、別称として残ります。元に戻せません。"><?= csrf_field() ?>
                                 <input type="hidden" name="tab" value="artist">
                                 <input type="hidden" name="action" value="merge">
                                 <input type="hidden" name="artist_id" value="<?= (int)$from['artist_id'] ?>">
@@ -409,23 +407,25 @@ render_header($tabs[$tab][0] . 'の管理');
                 </div>
             <?php endforeach; ?>
         </div>
+    </details>
     <?php endif; ?>
 
     <h2 class="section-title">すべてのアーティスト</h2>
+    <input type="search" autocomplete="off" placeholder="アーティスト名で絞り込み" data-filter="[data-artist-row]" aria-label="アーティスト名で絞り込み" class="no-print">
     <!-- 行の中にも名前の変更などのフォームがある（フォームは入れ子にできない）ので、チェックボックスは form="omnibus-form" でこのフォームに属させる -->
-    <form method="post" id="omnibus-form" class="form-actions no-print"
-          data-confirm="チェックしたアーティストをコピー元にしているバンドを、すべてオムニバスにします。よろしいですか？"><?= csrf_field() ?>
+    <form method="post" id="omnibus-form" class="form-actions omnibus-bar no-print"
+          data-confirm="チェックしたアーティストのバンドをオムニバスにします。元に戻せません。"><?= csrf_field() ?>
         <input type="hidden" name="tab" value="artist">
         <input type="hidden" name="action" value="omnibus">
-        <input type="search" autocomplete="off" placeholder="アーティスト名で絞り込み" data-filter="[data-artist-row]" aria-label="アーティスト名で絞り込み">
-        <button class="btn btn--primary btn--sm" type="submit">チェックしたアーティストのバンドをオムニバスにする</button>
+        <span class="muted small"><b data-omnibus-count>0</b>件選択</span>
+        <button class="btn btn--primary btn--sm" type="submit" data-omnibus-submit disabled>バンドをオムニバスにする</button>
     </form>
 <?php endif; ?>
 
 <div class="card table-card">
     <div class="table-scroll table-scroll--flush">
     <!-- アーティストタブだけ、見出しを押すと再読み込みなしで並べ替える。選んだ並びは data-sort-save に送って覚えてもらう -->
-    <table class="table table--edit"<?= $tab === 'artist' ? ' data-client-sort data-sort-save="masters?save_sort=1" data-sort-current="' . h($sort) . '" data-dir-current="' . h($dir) . '"' : '' ?>>
+    <table class="table table--edit<?= $tab === 'artist' ? ' artist-table' : '' ?>"<?= $tab === 'artist' ? ' data-client-sort data-sort-save="masters?save_sort=1" data-sort-current="' . h($sort) . '" data-dir-current="' . h($dir) . '"' : '' ?>>
     <?php if ($tab === 'venue'): ?>
         <thead><tr><th>順番</th><th>会場名</th><th class="num">使われている日程</th><th>他の会場に統合</th><th></th></tr></thead>
         <tbody>
@@ -462,7 +462,7 @@ render_header($tabs[$tab][0] . 'の管理');
                     <?php if ((int)$v['used'] > 0): ?>
                         <?= trash_disabled('使用されているため削除できません') ?>
                     <?php else: ?>
-                        <form method="post" class="inline-form" data-confirm="「<?= h($v['name']) ?>」を消します。よろしいですか？"><?= csrf_field() ?>
+                        <form method="post" class="inline-form" data-confirm="「<?= h($v['name']) ?>」を削除します。よろしいですか？"><?= csrf_field() ?>
                             <input type="hidden" name="tab" value="venue">
                             <input type="hidden" name="action" value="delete">
                             <input type="hidden" name="venue_id" value="<?= (int)$v['venue_id'] ?>">
@@ -513,7 +513,7 @@ render_header($tabs[$tab][0] . 'の管理');
                     <?php if ((int)$r['used'] > 0): ?>
                         <?= trash_disabled('付いている人がいるため削除できません') ?>
                     <?php else: ?>
-                        <form method="post" class="inline-form" data-confirm="「<?= h($r['name']) ?>」を消します。よろしいですか？"><?= csrf_field() ?>
+                        <form method="post" class="inline-form" data-confirm="「<?= h($r['name']) ?>」を削除します。よろしいですか？"><?= csrf_field() ?>
                             <input type="hidden" name="tab" value="role">
                             <input type="hidden" name="action" value="delete">
                             <input type="hidden" name="role_id" value="<?= (int)$r['role_id'] ?>">
@@ -535,10 +535,10 @@ render_header($tabs[$tab][0] . 'の管理');
             <tr>
                 <td>
                     <?php if ($d['builtin']): ?>
-                        <span class="strong"><?= h($d['label']) ?></span> <span class="muted small">いつもの日程名</span>
+                        <span class="strong"><?= h($d['label']) ?></span> <span class="muted small">標準</span>
                     <?php else: ?>
-                        <!-- もうある日程名にすると1つにまとまるので、確認を出す -->
-                        <form method="post" class="row-form" data-confirm="日程名「<?= h($d['label']) ?>」を変更します。もうある日程名にすると、その日程名にまとまり元に戻せません。よろしいですか？"><?= csrf_field() ?>
+                        <!-- 既にある日程名にすると統合されるので、確認を出す -->
+                        <form method="post" class="row-form" data-confirm="日程名「<?= h($d['label']) ?>」を変更します。既にある日程名にすると統合され、元に戻せません。よろしいですか？"><?= csrf_field() ?>
                             <input type="hidden" name="tab" value="day">
                             <input type="hidden" name="action" value="rename">
                             <input type="hidden" name="label" value="<?= h($d['label']) ?>">
@@ -557,11 +557,11 @@ render_header($tabs[$tab][0] . 'の管理');
         <tbody>
         <?php foreach ($artists as $i => $a): ?>
             <tr id="row-<?= (int)$a['artist_id'] ?>" data-pos="<?= h(json_encode($positions[$i])) ?>" data-artist-row data-text="<?= h($a['name']) ?>">
-                <td><input type="checkbox" name="artist_ids[]" value="<?= (int)$a['artist_id'] ?>" form="omnibus-form" aria-label="「<?= h($a['name']) ?>」のバンドをオムニバスにする"<?= (int)$a['used'] === 0 ? ' disabled' : '' ?>></td>
+                <td><input type="checkbox" name="artist_ids[]" value="<?= (int)$a['artist_id'] ?>" form="omnibus-form" data-omnibus-check aria-label="「<?= h($a['name']) ?>」のバンドをオムニバスにする"<?= (int)$a['used'] === 0 ? ' disabled ' . tip_attr('バンドがありません') : '' ?>></td>
                 <?php // 名前・ふりがな・別称: 保存ボタンは無い。data-artist-save の欄は、入力が止まって約0.8秒後に api_artist_save.php へ送って自動で保存する ?>
                 <td><input class="autosave" data-artist-save="name" data-artist-id="<?= (int)$a['artist_id'] ?>" autocomplete="off" value="<?= h($a['name']) ?>" maxlength="100" required aria-label="アーティスト名"></td>
                 <td><input class="autosave" data-artist-save="name_kana" data-artist-id="<?= (int)$a['artist_id'] ?>" autocomplete="off" value="<?= h($a['name_kana'] ?? '') ?>" maxlength="100" aria-label="ふりがな"></td>
-                <td><input class="autosave" data-artist-save="aliases" data-artist-id="<?= (int)$a['artist_id'] ?>" autocomplete="off" value="<?= h(implode('、', $aliasesBy[(int)$a['artist_id']] ?? [])) ?>" aria-label="別称（「、」区切り）"></td>
+                <td><input class="autosave" data-artist-save="aliases" data-artist-id="<?= (int)$a['artist_id'] ?>" autocomplete="off" value="<?= h(implode('、', $aliasesBy[(int)$a['artist_id']] ?? [])) ?>" aria-label="別称"></td>
                 <td class="num"><a href="artist?id=<?= (int)$a['artist_id'] ?>"><?= (int)$a['used'] ?></a></td>
                 <td>
                     <?php if ((int)$a['used'] > 0 && (int)$a['setlist'] === (int)$a['used']): // 全部のバンドが登録済 → ✓ ?>
@@ -583,7 +583,7 @@ render_header($tabs[$tab][0] . 'の管理');
                     <?php if ((int)$a['used'] > 0): ?>
                         <?= trash_disabled('使用されているため削除できません') ?>
                     <?php else: ?>
-                        <form method="post" class="inline-form" data-confirm="「<?= h($a['name']) ?>」を消します。よろしいですか？"><?= csrf_field() ?>
+                        <form method="post" class="inline-form" data-confirm="「<?= h($a['name']) ?>」を削除します。よろしいですか？"><?= csrf_field() ?>
                             <input type="hidden" name="tab" value="artist">
                             <input type="hidden" name="action" value="delete">
                             <input type="hidden" name="artist_id" value="<?= (int)$a['artist_id'] ?>">

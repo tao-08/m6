@@ -119,6 +119,8 @@ document.addEventListener('DOMContentLoaded', () => {
   setupComments();
   setupAliasField();
   setupInstrumentHex();
+  setupHistoryDiff();
+  setupOmnibusCount();
   setupInstrumentPreview();
   setupInstrumentAutosave();
   setupInstrumentColorPicker();

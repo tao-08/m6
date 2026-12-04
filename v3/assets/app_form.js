@@ -25,7 +25,13 @@ function setupConfirm() {
   document.addEventListener('submit', (e) => {
     const form = e.target.closest('form[data-confirm]');
     if (!form) return;
-    let message = form.dataset.confirm;
+    // {from} のように書くと、同じ名前の欄の今の値（セレクトは選んだ項目の data-name か表示文字）に置きかえる
+    let message = form.dataset.confirm.replace(/\{(\w+)\}/g, (whole, n) => {
+      const el = form.elements[n];
+      if (!el) return whole; // 欄が無ければそのまま（名前に {…} が入っていても壊さない）
+      const opt = el && el.selectedOptions && el.selectedOptions[0];
+      return opt ? (opt.dataset.name ?? opt.textContent) : (el ? el.value : '');
+    });
     const target = form.dataset.dirtyCheck && document.getElementById(form.dataset.dirtyCheck);
     if (target && initial.has(target) && initial.get(target) !== snapshot(target)) {
       message = '⚠ 保存していない変更があります。続けると変更は失われます。\n\n' + message;
