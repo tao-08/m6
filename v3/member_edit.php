@@ -15,6 +15,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/albums.php'; // MUSIC_APPS（選べる音楽アプリの一覧）
 require_once __DIR__ . '/lib/repository.php'; // sync_account_names(), find_or_create_role()
+require_once __DIR__ . '/lib/history.php'; // 変更履歴
 $user = require_login();
 
 if (!is_post()) {
@@ -93,6 +94,8 @@ if ($errors) {
 // プロフィールと係は「両方保存」か「両方なし」にしたいのでトランザクションにする
 $pdo->beginTransaction();
 try {
+    $op = change_begin($pdo, 'member_edit', '「' . $name . '」のプロフィールを更新');
+    change_capture($pdo, $op, 'member', $memberId); // 変更する前の状態
     // 空欄は NULL（「分からない」）で保存する
     $pdo->prepare('UPDATE member SET name = ?, name_kana = ?, bio = ?, faculty = ?, music_app = ? WHERE member_id = ?')
         ->execute([$name, $kana !== '' ? $kana : null, $bio !== '' ? $bio : null,
@@ -121,6 +124,7 @@ try {
     foreach (array_unique($keep) as $roleId) {
         $ins->execute([$memberId, $roleId]);
     }
+    change_discard_if_unchanged($pdo, $op); // 保存ボタンを押しただけで何も変わっていなければ、履歴に残さない
     $pdo->commit();
 } catch (Throwable $e) {
     $pdo->rollBack();

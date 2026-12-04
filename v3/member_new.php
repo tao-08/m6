@@ -13,6 +13,7 @@
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/repository.php';
+require_once __DIR__ . '/lib/history.php'; // 変更履歴
 require_login();
 
 $pdo = db();
@@ -60,9 +61,18 @@ if (is_post()) {
     }
 
     if (!$errors) {
-        $pdo->prepare('INSERT INTO member (name, name_kana, entry_year) VALUES (?, ?, ?)')
-            ->execute([$display, $v['name_kana'], $entryYear]);
-        $newId = (int)$pdo->lastInsertId();
+        $pdo->beginTransaction();
+        try {
+            $pdo->prepare('INSERT INTO member (name, name_kana, entry_year) VALUES (?, ?, ?)')
+                ->execute([$display, $v['name_kana'], $entryYear]);
+            $newId = (int)$pdo->lastInsertId();
+            $op = change_begin($pdo, 'member_add', '「' . $display . '」を追加');
+            change_created($pdo, $op, 'member', $newId);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
         flash('「' . $display . '」さんを追加しました');
         redirect('member?id=' . $newId);
     }

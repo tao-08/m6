@@ -4,7 +4,8 @@
  *  history.php — 変更履歴と「元に戻す」（管理者のみ）
  * =====================================================================
  *  ・誰が・いつ・何を変えたかを新しい順に出す（1ページ50件。?live=ID でそのライブだけ）
- *  ・「この変更の前に戻す」で、その操作で変わったバンド・日程・ライブを変更前の状態に戻す
+ *  ・「この変更の前に戻す」で、その操作で変わったバンド・日程・ライブ・メンバーを変更前の状態に戻す
+ *  ・?type=live / member で種類ごとに絞れる（lib/history.php の CHANGE_CATEGORIES）
  *    戻す前の状態も履歴に残るので、戻したこともまた戻せる
  *  記録のしくみ・戻し方は lib/history.php
  *  1年より古い履歴は自動で消える（CHANGE_KEEP_DAYS）
@@ -39,7 +40,7 @@ if (is_post()) {
  */
 function render_history_preview(array $preview, bool $asLog = false): void
 {
-    $typeNames = ['live' => 'ライブ', 'day' => '日程', 'band' => 'バンド'];
+    $typeNames = change_type_names();
     // $asLog: 一覧用。その変更の「変更前 → 変更後」として見せる（変更前 = 戻した後、変更後 = その変更の直後。次にそれを変えた操作の変更前で、無ければ現在）
     $kinds = $asLog ? ['change' => '変更', 'delete' => '追加', 'revive' => '削除'] : ['change' => '変更', 'delete' => '削除', 'revive' => '復活'];
     $same = array_filter($preview, static fn($p) => $p['kind'] === 'same');
@@ -52,7 +53,11 @@ function render_history_preview(array $preview, bool $asLog = false): void
                     <span class="muted small"><?= h($typeNames[$p['type']]) ?></span> <?= $name($p) ?></h2>
                 <?php if ($asLog): ?>
                 <?php elseif ($p['kind'] === 'delete'): ?>
-                    <p class="small">この変更で追加されたものなので、<strong>中のバンド・メンバー・セトリごと消えます</strong>。</p>
+                    <?php if (isset(CHANGE_ENTITIES[$p['type']])): ?>
+                        <p class="small">この変更で追加されたものなので、<strong>消えます</strong>。</p>
+                    <?php else: ?>
+                        <p class="small">この変更で追加されたものなので、<strong>中のバンド・メンバー・セトリごと消えます</strong>。</p>
+                    <?php endif; ?>
                 <?php elseif ($p['kind'] === 'revive'): ?>
                     <p class="small">今は削除されています。変更前の状態で<strong>同じ ID のまま復活します</strong>。</p>
                 <?php endif; ?>
@@ -89,8 +94,9 @@ if (ctype_digit((string)($_GET['op'] ?? '')) && isset($_GET['part'])) {
 }
 
 $liveFilter = ctype_digit((string)($_GET['live'] ?? '')) ? (int)$_GET['live'] : null;
-$backUrl = 'history' . ($liveFilter !== null ? '?live=' . $liveFilter : '');
-$typeNames = ['live' => 'ライブ', 'day' => '日程', 'band' => 'バンド'];
+$typeFilter = isset(CHANGE_CATEGORIES[(string)($_GET['type'] ?? '')]) ? (string)$_GET['type'] : null; // 種類（ライブ / メンバー…）の絞り込み
+$backUrl = 'history' . ($liveFilter !== null ? '?live=' . $liveFilter : ($typeFilter !== null ? '?type=' . $typeFilter : ''));
+$typeNames = change_type_names();
 
 // ---------- 確認画面（?op=ID）: 戻すと今の状態から何が変わるかを見せてから戻す ----------
 if (ctype_digit((string)($_GET['op'] ?? ''))) {
@@ -128,7 +134,7 @@ if (ctype_digit((string)($_GET['op'] ?? ''))) {
 
     <?php if ($later): ?>
         <div class="flash flash--warn">
-            <p><?= icon('warning', 'flag-icon') ?> この後に、同じバンド・日程への変更が <?= count($later) ?> 件あります。戻すと、それも取り消されます。</p>
+            <p><?= icon('warning', 'flag-icon') ?> この後に、同じバンド・日程・メンバーなどへの変更が <?= count($later) ?> 件あります。戻すと、それも取り消されます。</p>
             <ul class="small">
                 <?php foreach ($later as $l): ?>
                     <li>#<?= (int)$l['op_id'] ?> <?= h(CHANGE_ACTIONS[$l['action']] ?? $l['action']) ?> · <?= h(fmt_datetime($l['created_at'])) ?> · <?= $l['user_name'] !== null ? h($l['user_name']) : '削除済みのユーザー' ?> · <?= h($l['summary']) ?></li>
@@ -154,6 +160,10 @@ if (ctype_digit((string)($_GET['op'] ?? ''))) {
 $page = max(1, (int)($_GET['page'] ?? 1));
 $where = $liveFilter !== null ? 'WHERE o.live_id = ?' : '';
 $params = $liveFilter !== null ? [$liveFilter] : [];
+if ($liveFilter === null && ($cw = change_category_where($typeFilter)) !== null) {
+    $where = 'WHERE ' . $cw[0];
+    $params = $cw[1];
+}
 
 // 1件多く取って「次のページがあるか」を知る
 $st = $pdo->prepare("SELECT o.*, u.name AS user_name, r.name AS restored_name
@@ -174,7 +184,7 @@ if ($ops) {
     $ids = array_map(static fn($o) => (int)$o['op_id'], $ops);
     $in = implode(',', array_fill(0, count($ids), '?'));
     $st = $pdo->prepare("SELECT op_id, unit_type, unit_id, label, snapshot IS NULL AS created FROM change_unit WHERE op_id IN ($in)
-        ORDER BY FIELD(unit_type, 'live', 'day', 'band'), label");
+        ORDER BY " . change_unit_order_sql() . ', label');
     $st->execute($ids);
     $all = $st->fetchAll();
     // 今もあるものはそのページへのリンクにする
@@ -194,7 +204,7 @@ $filterName = null;
 if ($liveFilter !== null) {
     $filterName = change_label($pdo, 'live', $liveFilter);
 }
-$pageUrl = static fn(int $p) => 'history?' . http_build_query(array_filter(['live' => $liveFilter, 'page' => $p > 1 ? $p : null]));
+$pageUrl = static fn(int $p) => 'history?' . http_build_query(array_filter(['live' => $liveFilter, 'type' => $typeFilter, 'page' => $p > 1 ? $p : null]));
 
 render_header('変更履歴');
 ?>
@@ -210,6 +220,15 @@ render_header('変更履歴');
         <?php endif; ?>
     </div>
 </section>
+
+<?php if ($liveFilter === null): ?>
+    <nav class="tabs" aria-label="種類">
+        <a class="tab<?= $typeFilter === null ? ' is-active' : '' ?>" href="history">すべて</a>
+        <?php foreach (CHANGE_CATEGORIES as $key => [$catName]): ?>
+            <a class="tab<?= $typeFilter === $key ? ' is-active' : '' ?>" href="history?type=<?= h($key) ?>"><?= h($catName) ?></a>
+        <?php endforeach; ?>
+    </nav>
+<?php endif; ?>
 
 <?php if (!$ops): ?>
     <div class="empty card"><p class="empty__title">変更履歴はまだありません</p></div>

@@ -702,6 +702,7 @@ CREATE TABLE inquiry (
 --  change_op / change_unit — 変更履歴と「元に戻す」（history.php・lib/history.php。migrations/028）
 --    change_op   … 1回の操作（保存ボタン1回 = 1行）。誰が・いつ・何をしたか
 --    change_unit … その操作で変わったもの（ライブ / 日程 / バンド）1つ分の「変更前の状態」。NULL = 変更前は無かった
+--                 ライブ以外（メンバーなど）も入る。種類は lib/history.php の CHANGE_ENTITIES
 -- ---------------------------------------------------------------------
 CREATE TABLE change_op (
     op_id       INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -723,7 +724,7 @@ CREATE TABLE change_op (
 
 CREATE TABLE change_unit (
     op_id     INT UNSIGNED                 NOT NULL,
-    unit_type ENUM('live', 'day', 'band')  NOT NULL,
+    unit_type ENUM('live', 'day', 'band', 'member') NOT NULL,   -- 種類を足すときは lib/history.php の CHANGE_ENTITIES と migrations/167
     unit_id   INT UNSIGNED                 NOT NULL,
     label     VARCHAR(150)                 NOT NULL,  -- 表示用（2024年度 2月ライブ 1日目「King Gnu」）
     snapshot  MEDIUMBLOB                   NULL,      -- 変更前の行の JSON（圧縮）。NULL = 変更前は無かった

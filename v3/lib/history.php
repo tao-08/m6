@@ -5,7 +5,8 @@
  * =====================================================================
  *  しくみ:
  *    ・保存ボタン1回 = change_op 1行（誰が・いつ・何をしたか）
- *    ・その操作で変わるもの（ライブ / 日程 / バンド）の「変更前の状態」を change_unit に1つずつ保存する
+ *    ・その操作で変わるもの（ライブ / 日程 / バンド / メンバー）の「変更前の状態」を change_unit に1つずつ保存する
+      メンバーなど、ライブ以外の種類は CHANGE_ENTITIES に書く（change_capture / change_created はそのまま使える）
  *      変更前は無かった（その操作で作られた）ものは snapshot = NULL
  *    ・「元に戻す」は、その op の unit を全部「変更前の状態」に戻す。戻す前の状態も新しい op として残すので、戻したこともまた戻せる
  *
@@ -19,6 +20,7 @@
  */
 declare(strict_types=1);
 require_once __DIR__ . '/repository.php';
+require_once __DIR__ . '/albums.php'; // MUSIC_APPS（メンバーの履歴に音楽アプリの名前を出す）
 
 /** 操作の種類 → 画面に出す名前 */
 const CHANGE_ACTIONS = [
@@ -36,6 +38,39 @@ const CHANGE_ACTIONS = [
     'day_delete'  => '日程削除',
     'import'      => '取り込み',
     'restore'     => '元に戻す',
+    'member_add'    => 'メンバー追加',
+    'member_edit'   => 'メンバー編集',
+    'member_delete' => 'メンバー削除',
+    'member_merge'  => 'メンバー統合',
+];
+
+/**
+ * ライブ・日程・バンド以外で履歴に残すもの（change_unit.unit_type に入る種類）。
+ *   table / key … 本体の表と主キー
+ *   children    … 一緒に残す表 => その表でこのものを指す列（本体を消すと CASCADE で消えるもの）
+ *   url         … ページの URL（末尾に ID をつける）
+ * 新しい種類は、ここに足して migrations で change_unit.unit_type の ENUM にも足す
+ */
+const CHANGE_ENTITIES = [
+    'member' => [
+        'name'     => 'メンバー',
+        'table'    => 'member',
+        'key'      => 'member_id',
+        'children' => ['member_role' => 'member_id', 'member_favorite_album' => 'member_id'],
+        'url'      => 'member?id=',
+    ],
+];
+
+/** 一覧・復元で並べる順（親から。バンドは出演者を参照するので最後） */
+const CHANGE_UNIT_ORDER = ['live', 'day', 'member', 'band'];
+
+/**
+ * 一覧の絞り込み（?type=）: 種類 => [画面に出す名前, その種類の操作, その種類の change_unit]
+ *   「元に戻す」の操作（restore）は、戻した中身（change_unit）の種類の方に入れる
+ */
+const CHANGE_CATEGORIES = [
+    'live'   => ['ライブ', null, ['live', 'day', 'band']], // 操作 null = 下のどれにも入らない操作すべて
+    'member' => ['メンバー', ['member_add', 'member_edit', 'member_delete', 'member_merge'], ['member']],
 ];
 
 /** 履歴を残す日数。これより古い操作は、新しく記録するときに消す */
@@ -46,7 +81,7 @@ const CHANGE_BAND_CHILDREN = ['band_member', 'band_check_member', 'song', 'song_
 
 /** SQL に名前を入れてよい表（ここに書いたものだけ。外から来た文字は入れない） */
 const CHANGE_TABLES = ['live', 'live_day', 'live_break', 'band', ...CHANGE_BAND_CHILDREN,
-    'artist', 'venue', 'member', 'instrument', 'user_account', 'track'];
+    'artist', 'venue', 'member', 'instrument', 'user_account', 'track', 'member_role', 'member_favorite_album', 'role'];
 
 // =====================================================================
 //  記録する
@@ -112,6 +147,33 @@ function change_capture_live(PDO $pdo, int $op, int $liveId): void
     }
 }
 
+/** メンバーが出ているバンド（出演・確認の対象）すべてを保存する。メンバーの統合・削除で、バンドの中身も変わるので */
+function change_capture_member_bands(PDO $pdo, int $op, int $memberId): void
+{
+    $st = $pdo->prepare('SELECT band_id FROM band_member WHERE member_id = ?
+        UNION SELECT band_id FROM band_check_member WHERE member_id = ?');
+    $st->execute([$memberId, $memberId]);
+    foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $bandId) {
+        change_capture($pdo, $op, 'band', (int)$bandId);
+    }
+}
+
+/**
+ * 保存してみたら何も変わっていなかったとき、この操作の記録を消す（変更なしの保存で履歴を埋めない）。
+ * 変更した「後」に呼ぶ。後の操作が無い直後なので、今の状態と比べれば分かる
+ * @return bool 消したか
+ */
+function change_discard_if_unchanged(PDO $pdo, int $op): bool
+{
+    foreach (change_preview($pdo, $op) as $p) {
+        if ($p['kind'] !== 'same') {
+            return false;
+        }
+    }
+    $pdo->prepare('DELETE FROM change_op WHERE op_id = ?')->execute([$op]); // change_unit は CASCADE で一緒に消える
+    return true;
+}
+
 function change_has_unit(PDO $pdo, int $op, string $type, int $id): bool
 {
     $st = $pdo->prepare('SELECT 1 FROM change_unit WHERE op_id = ? AND unit_type = ? AND unit_id = ?');
@@ -135,6 +197,9 @@ function change_snapshot(PDO $pdo, string $type, int $id): ?array
         $day = $rows('SELECT * FROM live_day WHERE live_day_id = ?');
         return $day ? ['live_day' => $day[0], 'live_break' => $rows('SELECT * FROM live_break WHERE live_day_id = ?')] : null;
     }
+    if (isset(CHANGE_ENTITIES[$type])) {
+        return change_entity_snapshot($pdo, $type, $id);
+    }
     $band = $rows('SELECT * FROM band WHERE band_id = ?');
     if (!$band) {
         return null;
@@ -152,9 +217,45 @@ function change_snapshot(PDO $pdo, string $type, int $id): ?array
     return $data;
 }
 
+/**
+ * ライブ・日程・バンド以外（CHANGE_ENTITIES）の今の状態。無ければ null
+ *   ['row' => 本体の行, 子の表名 => [行...], ...]。メンバーは紐付いているアカウントの ID も 'user_id' に入れる
+ *   （メンバーを消す・統合すると、アカウントの紐付けが外れるので、戻すときに付け直せるように）
+ */
+function change_entity_snapshot(PDO $pdo, string $type, int $id): ?array
+{
+    $def = CHANGE_ENTITIES[$type]; // 表・列の名前は定数だけ
+    $st = $pdo->prepare("SELECT * FROM `{$def['table']}` WHERE `{$def['key']}` = ?");
+    $st->execute([$id]);
+    $row = $st->fetch(PDO::FETCH_ASSOC);
+    if (!$row) {
+        return null;
+    }
+    $data = ['row' => $row];
+    foreach ($def['children'] as $table => $col) {
+        $st = $pdo->prepare("SELECT * FROM `$table` WHERE `$col` = ?");
+        $st->execute([$id]);
+        $data[$table] = $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+    if ($type === 'member') {
+        $st = $pdo->prepare('SELECT user_id FROM user_account WHERE member_id = ?');
+        $st->execute([$id]);
+        $userId = $st->fetchColumn();
+        $data['user_id'] = $userId === false ? null : (int)$userId;
+    }
+    return $data;
+}
+
 /** 画面に出す名前（2024年度 2月ライブ 1日目「King Gnu」）。無ければ「（削除済み）」 */
 function change_label(PDO $pdo, string $type, int $id): string
 {
+    if (isset(CHANGE_ENTITIES[$type])) {
+        $def = CHANGE_ENTITIES[$type]; // 表・列の名前は定数だけ
+        $st = $pdo->prepare("SELECT name FROM `{$def['table']}` WHERE `{$def['key']}` = ?");
+        $st->execute([$id]);
+        $name = $st->fetchColumn();
+        return $name === false ? '（削除済み）' : mb_substr((string)$name, 0, 150);
+    }
     $sql = [
         'live' => 'SELECT l.fiscal_year, l.name AS live_name, NULL AS label, NULL AS band_name FROM live l WHERE l.live_id = ?',
         'day'  => 'SELECT l.fiscal_year, l.name AS live_name, d.label, NULL AS band_name FROM live_day d JOIN live l ON l.live_id = d.live_id WHERE d.live_day_id = ?',
@@ -222,7 +323,7 @@ function restore_change_op(PDO $pdo, int $opId): array
     }
     $st = $pdo->prepare('SELECT unit_type, unit_id, snapshot FROM change_unit WHERE op_id = ?');
     $st->execute([$opId]);
-    $units = ['live' => [], 'day' => [], 'band' => []]; // 種類 => [id => snapshot（null = 作られたもの）]
+    $units = array_fill_keys(CHANGE_UNIT_ORDER, []); // 種類 => [id => snapshot（null = 作られたもの）]
     foreach ($st as $u) {
         $units[$u['unit_type']][(int)$u['unit_id']] = change_decode($u['snapshot']);
     }
@@ -266,12 +367,29 @@ function restore_change_op(PDO $pdo, int $opId): array
                 $pdo->prepare('DELETE FROM live WHERE live_id = ?')->execute([$id]);
             }
         }
+        foreach (CHANGE_ENTITIES as $type => $def) { // メンバーなどは、中のバンドを消した後に消す（出演の記録が残っていると消せないので）
+            foreach ($units[$type] as $id => $snap) {
+                if ($snap === null) {
+                    delete_entity($pdo, $type, $id);
+                }
+            }
+        }
 
         // 3. 変更前の状態を入れ直す（親から順に）
         foreach (array_filter($units['live']) as $id => $snap) {
             restore_live_row($pdo, $id, $snap['live']);
         }
         restore_days($pdo, array_filter($units['day']));
+        $links = []; // メンバー ID => アカウント ID（戻した後に付け直す）
+        foreach (CHANGE_ENTITIES as $type => $def) {
+            foreach (array_filter($units[$type]) as $id => $snap) {
+                $skipped += restore_entity($pdo, $type, $id, $snap);
+                if ($type === 'member') {
+                    $links[$id] = $snap['user_id'] ?? null;
+                }
+            }
+        }
+        $skipped += restore_member_links($pdo, $links);
         // バンドは元の出演順の小さい順に戻す（1組ずつ「元の位置」へ差し込むので、前から入れれば全部が元の並びになる）
         $bands = array_filter($units['band']);
         uksort($bands, static fn($a, $b) => [$bands[$a]['band']['live_day_id'], $bands[$a]['band']['play_order']]
@@ -294,6 +412,86 @@ function restore_change_op(PDO $pdo, int $opId): array
         $liveId = null;
     }
     return ['live_id' => $liveId, 'skipped' => $skipped];
+}
+
+/** CHANGE_ENTITIES のもの（メンバーなど）を1つ消す。ほかから参照されていて消せないときは、画面に出す文で止める */
+function delete_entity(PDO $pdo, string $type, int $id): void
+{
+    $def = CHANGE_ENTITIES[$type]; // 表・列の名前は定数だけ
+    $name = change_label($pdo, $type, $id);
+    try {
+        $pdo->prepare("DELETE FROM `{$def['table']}` WHERE `{$def['key']}` = ?")->execute([$id]);
+    } catch (PDOException $e) {
+        if ($e->getCode() !== '23000') {
+            throw $e;
+        }
+        throw new RuntimeException("{$def['name']}「{$name}」は、ほかで使われているので消せず、戻せません");
+    }
+}
+
+/**
+ * CHANGE_ENTITIES のものを1つ、前の状態に戻す（同じ ID で入れ直す）。
+ * @return int 参照先が消えていて入れられなかった行の数
+ */
+function restore_entity(PDO $pdo, string $type, int $id, array $snap): int
+{
+    $def = CHANGE_ENTITIES[$type]; // 表・列の名前は定数だけ
+    $row = $snap['row'];
+    try {
+        change_upsert($pdo, $def['table'], $def['key'], $id, $row);
+    } catch (PDOException $e) {
+        if ($e->getCode() !== '23000') {
+            throw $e;
+        }
+        throw new RuntimeException("{$def['name']}「{$row['name']}」と同じ名前が別にあるので戻せません。先にそちらを統合・改名してください");
+    }
+    $skipped = 0;
+    foreach ($def['children'] as $table => $col) {
+        $pdo->prepare("DELETE FROM `$table` WHERE `$col` = ?")->execute([$id]);
+        foreach ($snap[$table] ?? [] as $r) {
+            try {
+                change_insert($pdo, $table, $r);
+            } catch (PDOException $e) { // 係が消えているなど、参照先が無い行は飛ばす
+                if ($e->getCode() !== '23000') {
+                    throw $e;
+                }
+                $skipped++;
+            }
+        }
+    }
+    return $skipped;
+}
+
+/**
+ * メンバーとアカウントの紐付けを、前の状態に付け直す（メンバーを消す・統合すると外れるので）。
+ * @param array<int, ?int> $links メンバー ID => アカウント ID（null = 紐付けなし）
+ * @return int 付け直せなかった数（アカウントが消えている・別のメンバーに紐付いているなど）
+ */
+function restore_member_links(PDO $pdo, array $links): int
+{
+    $users = array_values(array_unique(array_filter($links)));
+    if (!$users) {
+        return 0;
+    }
+    // 統合で付け替わったアカウントを、いったん外してから付け直す（member_id は UNIQUE）
+    $in = implode(',', array_fill(0, count($users), '?'));
+    $pdo->prepare("UPDATE user_account SET member_id = NULL WHERE user_id IN ($in)")->execute($users);
+    $skipped = 0;
+    foreach ($links as $memberId => $userId) {
+        if ($userId === null) {
+            continue;
+        }
+        try {
+            $pdo->prepare('UPDATE user_account SET member_id = ? WHERE user_id = ?')->execute([$memberId, $userId]);
+        } catch (PDOException $e) {
+            if ($e->getCode() !== '23000') {
+                throw $e;
+            }
+            $skipped++;
+        }
+        sync_account_names($pdo, $memberId);
+    }
+    return $skipped;
 }
 
 function restore_live_row(PDO $pdo, int $id, array $row): void
@@ -564,7 +762,7 @@ function change_after_snapshots(PDO $pdo, int $opId): array
  */
 function change_op_items(array $preview): array
 {
-    $typeNames = ['live' => 'ライブ', 'day' => '日程', 'band' => 'バンド'];
+    $typeNames = change_type_names();
     $items = [];
     foreach ($preview as $p) {
         if ($p['kind'] === 'change') {
@@ -591,8 +789,8 @@ function change_op_items(array $preview): array
  */
 function change_preview(PDO $pdo, int $opId, bool $asLog = false): array
 {
-    $st = $pdo->prepare("SELECT unit_type, unit_id, label, snapshot FROM change_unit WHERE op_id = ?
-        ORDER BY FIELD(unit_type, 'live', 'day', 'band'), label");
+    $st = $pdo->prepare('SELECT unit_type, unit_id, label, snapshot FROM change_unit WHERE op_id = ?
+        ORDER BY ' . change_unit_order_sql() . ', label');
     $st->execute([$opId]);
     $out = [];
     $after = $asLog ? change_after_snapshots($pdo, $opId) : [];
@@ -629,14 +827,52 @@ function change_preview(PDO $pdo, int $opId, bool $asLog = false): array
     return $out;
 }
 
+/** change_unit を並べる SQL の ORDER BY 部分（FIELD で CHANGE_UNIT_ORDER の順） */
+function change_unit_order_sql(): string
+{
+    return "FIELD(unit_type, '" . implode("', '", CHANGE_UNIT_ORDER) . "')";
+}
+
 /**
- * 変わったもの（バンド・日程・ライブ）のページの URL をまとめて引く。今は無いものは入らない
+ * 一覧の絞り込み（?type=）の WHERE。知らない種類は null（絞り込まない）
+ * @return ?array{0: string, 1: array} [SQL（change_op は o）, 値]
+ */
+function change_category_where(?string $category): ?array
+{
+    if ($category === null || !isset(CHANGE_CATEGORIES[$category])) {
+        return null;
+    }
+    [, $actions, $unitTypes] = CHANGE_CATEGORIES[$category];
+    $marks = static fn(array $list) => implode(',', array_fill(0, count($list), '?'));
+    if ($actions !== null) {
+        $byAction = 'o.action IN (' . $marks($actions) . ')';
+        $params = $actions;
+    } else {
+        // ライブ: ほかの種類に入っていない操作すべて（新しい種類を足しても、ライブの方は書き換えなくてよい）
+        $others = array_merge(...array_filter(array_column(CHANGE_CATEGORIES, 1)));
+        $byAction = 'o.action NOT IN (' . $marks($others) . ')';
+        $params = $others;
+    }
+    // 元に戻す操作は、戻した中身の種類で入れる（restore は「ほかの操作」に入ってしまうので、操作の方からは外す）
+    $sql = "(($byAction AND o.action <> 'restore') OR (o.action = 'restore' AND EXISTS (
+        SELECT 1 FROM change_unit u WHERE u.op_id = o.op_id AND u.unit_type IN (" . $marks($unitTypes) . '))))';
+    return [$sql, [...$params, ...$unitTypes]];
+}
+
+/** 種類 => 画面に出す名前（ライブ・日程・バンド・メンバー…） */
+function change_type_names(): array
+{
+    return ['live' => 'ライブ', 'day' => '日程', 'band' => 'バンド'] + array_map(static fn($d) => $d['name'], CHANGE_ENTITIES);
+}
+
+/**
+ * 変わったもの（バンド・日程・ライブ・メンバーなど）のページの URL をまとめて引く。今は無いものは入らない
  * @param array<int, array{type: string, id: int}> $units
  * @return array<string, string> "band:12" => "band?id=12"（日程はそのライブのページ）
  */
 function change_unit_urls(PDO $pdo, array $units): array
 {
-    $ids = ['live' => [], 'day' => [], 'band' => []];
+    $ids = array_fill_keys(CHANGE_UNIT_ORDER, []);
     foreach ($units as $u) {
         $ids[$u['type']][] = (int)$u['id'];
     }
@@ -646,6 +882,9 @@ function change_unit_urls(PDO $pdo, array $units): array
         'day'  => 'SELECT live_day_id AS id, live_id FROM live_day WHERE live_day_id IN (%s)',
         'band' => 'SELECT band_id AS id, NULL AS live_id FROM band WHERE band_id IN (%s)',
     ];
+    foreach (CHANGE_ENTITIES as $type => $def) { // 表・列の名前は定数だけ
+        $sql[$type] = "SELECT `{$def['key']}` AS id, NULL AS live_id FROM `{$def['table']}` WHERE `{$def['key']}` IN (%s)";
+    }
     foreach ($ids as $type => $list) {
         if (!$list) {
             continue;
@@ -654,7 +893,8 @@ function change_unit_urls(PDO $pdo, array $units): array
         $st = $pdo->prepare(sprintf($sql[$type], implode(',', array_fill(0, count($list), '?'))));
         $st->execute($list);
         foreach ($st as $r) {
-            $urls[$type . ':' . $r['id']] = $type === 'band' ? 'band?id=' . (int)$r['id'] : 'live?id=' . (int)$r['live_id'];
+            $urls[$type . ':' . $r['id']] = isset(CHANGE_ENTITIES[$type]) ? CHANGE_ENTITIES[$type]['url'] . (int)$r['id']
+                : ($type === 'band' ? 'band?id=' . (int)$r['id'] : 'live?id=' . (int)$r['live_id']);
         }
     }
     return $urls;
@@ -716,6 +956,10 @@ function change_diff(PDO $pdo, string $type, ?array $now, array $before, bool $a
         }
     };
     $val = static fn(?array $row, string $col): string => $row === null ? '' : (string)($row[$col] ?? '');
+
+    if ($type === 'member') {
+        return change_diff_member($pdo, $now, $before);
+    }
 
     if ($type === 'live') {
         $n = $now['live'] ?? null;
@@ -835,6 +1079,57 @@ function change_diff(PDO $pdo, string $type, ?array $now, array $before, bool $a
     if ($perf($now ?? []) !== $perf($before)) {
         $rows[] = ['曲ごとの演奏者', count($now['song_performer'] ?? []) . '件', count($before['song_performer']) . '件'];
     }
+    return $rows;
+}
+
+/** メンバーの違い。「今」「戻した後」は change_diff と同じ形で返す */
+function change_diff_member(PDO $pdo, ?array $now, array $before): array
+{
+    $rows = [];
+    $add = static function (string $name, string $a, string $b) use (&$rows): void {
+        if ($a !== $b) {
+            $rows[] = [$name, $a === '' ? '（なし）' : $a, $b === '' ? '（なし）' : $b];
+        }
+    };
+    $n = $now['row'] ?? null;
+    $b = $before['row'];
+    $val = static fn(?array $row, string $col): string => $row === null ? '' : (string)($row[$col] ?? '');
+    $add('名前', $val($n, 'name'), $val($b, 'name'));
+    $add('ふりがな', $val($n, 'name_kana'), $val($b, 'name_kana'));
+    $add('メッセージ', $val($n, 'bio'), $val($b, 'bio'));
+    $add('入部年度', $val($n, 'entry_year'), $val($b, 'entry_year'));
+    $add('学部', $val($n, 'faculty'), $val($b, 'faculty'));
+    $app = static fn(?array $r): string => $r === null || $r['music_app'] === null ? '' : (MUSIC_APPS[$r['music_app']] ?? (string)$r['music_app']);
+    $add('音楽アプリ', $app($n), $app($b));
+    $add('退会済み', !empty($n['retired']) ? '✓' : '', !empty($b['retired']) ? '✓' : '');
+
+    static $roleNames = null;
+    $roleNames ??= $pdo->query('SELECT role_id, name FROM role')->fetchAll(PDO::FETCH_KEY_PAIR);
+    $roles = static function (?array $snap) use ($roleNames): string {
+        $names = array_map(static fn($r) => $roleNames[$r['role_id']] ?? '（削除済み）', $snap['member_role'] ?? []);
+        sort($names);
+        return implode("\n", $names); // 1行に1つ
+    };
+    $add('係', $roles($now), $roles($before));
+
+    $albums = static function (?array $snap): string {
+        $list = $snap['member_favorite_album'] ?? [];
+        usort($list, static fn($x, $y) => $x['sort_order'] <=> $y['sort_order']);
+        return implode("\n", array_map(static fn($a) => $a['title'] . '（' . $a['artist_name'] . '）', $list));
+    };
+    $add('好きなアルバム', $albums($now), $albums($before));
+
+    $account = static function (?array $snap) use ($pdo): string {
+        $id = $snap['user_id'] ?? null;
+        if ($id === null) {
+            return '';
+        }
+        $st = $pdo->prepare('SELECT login_id FROM user_account WHERE user_id = ?');
+        $st->execute([$id]);
+        $login = $st->fetchColumn();
+        return $login === false ? '（削除済み）' : (string)$login;
+    };
+    $add('アカウント', $account($now), $account($before));
     return $rows;
 }
 
