@@ -17,7 +17,7 @@
  *    photo_read … カレンダーのスクリーンショット（最大3枚）を AI に読ませて、予定の一覧を JSON で返す（保存はしない。lib/sched_photo.php）
  *    photo_add  … 確認画面で選んだ予定を sched_busy に入れる（source = 2。JS から JSON で送る）
  *    photo_delete … 画像から読み込んだ予定を削除（グリッドで予定をタップ →「削除」）
- *    ignore  … 自動で入った予定（授業・カレンダー・画像から読込・毎週）の1回分を無視 / 元に戻す
+ *    ignore  … 自動で入った予定（授業・カレンダー・画像から取り込み・毎週）の1回分を無視 / 元に戻す
  *    weekly_add / weekly_delete … 毎週の NG（バイト等。曜日と時間帯を1行ずつ。削除するまで毎週効く）
  *
  *  自分の予定だけを扱う（member_id はセッションのもの。フォームからは受け取らない＝他人の予定を書き換えられない）
@@ -328,7 +328,7 @@ if (is_post()) {
         redirect($back . '#ical');
     }
 
-    // この予定を無視（授業・カレンダー・画像から読込・毎週の1回分。JS から fetch で送る。on = 1 で無視、0 で元に戻す）
+    // この予定を無視（授業・カレンダー・画像から取り込み・毎週の1回分。JS から fetch で送る。on = 1 で無視、0 で元に戻す）
     if ($action === 'ignore') {
         $s = (int)($_POST['s'] ?? 0);
         $e = (int)($_POST['e'] ?? 0);
@@ -407,7 +407,7 @@ if (is_post()) {
             exit;
         };
         if (!claude_enabled()) {
-            $reply(503, ['error' => '画像からの読込は現在使えません']);
+            $reply(503, ['error' => '画像からの取り込みは現在使えません']);
         }
         // $_FILES['images'] は、1枚でも複数でも「項目ごとの配列」に直してから使う
         $up = $_FILES['images'] ?? null;
@@ -459,7 +459,7 @@ if (is_post()) {
         }
         $pdo->beginTransaction();
         try {
-            // すでに入っている「画像から読込」の予定（この人の source = 2 だけ）。タイトルは暗号化されている（毎回違う文字列になる）ので、復号して比べる
+            // すでに入っている「画像から取り込み」の予定（この人の source = 2 だけ）。タイトルは暗号化されている（毎回違う文字列になる）ので、復号して比べる
             $st = $pdo->prepare('SELECT start_at, end_at, title FROM sched_busy WHERE member_id = ? AND source = 2 AND start_at >= ? AND start_at <= ?');
             $st->execute([$me, min(array_column($rows, 0)), max(array_column($rows, 0))]);
             $have = [];
@@ -706,7 +706,7 @@ render_header('マイスケジュール', 'tools');
     </form>
     <?php if (claude_enabled()): // カレンダーのスクリーンショットから予定を読み込む（assets/sched.js の setupPhoto）。表の下。操作ボタンなので data-tip は付けない ?>
         <div class="sch-row sch-photo-bar">
-            <button type="button" class="btn btn--sm sch-photo-btn" data-photo-open><?= icon('add_photo_alternate') ?> 画像から読込</button>
+            <button type="button" class="btn btn--sm sch-photo-btn" data-photo-open><?= icon('add_photo_alternate') ?> 画像から取り込み</button>
             <input type="file" accept="image/*" multiple hidden data-photo-input>
             <!-- 読込に使うモデル（Opus = 高精度・高め / Sonnet = 標準 / Haiku = 安い）。前回選んだものを JS が覚えておく -->
             <select class="select-sm" data-photo-model aria-label="モデル" title="モデル">
@@ -764,7 +764,7 @@ render_header('マイスケジュール', 'tools');
 
         <!-- ② 予定を読込（選んだカレンダーの分だけ出す） -->
         <details class="sch-step" data-step="2" hidden>
-            <summary><span class="sch-step__no">2</span><span class="sch-step__title">予定を読込</span><span class="sch-step__ok" role="img" aria-label="完了" hidden><?= icon('check', 'icon--sm') ?></span><span class="sch-step__val muted small" data-step-val></span></summary>
+            <summary><span class="sch-step__no">2</span><span class="sch-step__title">予定を取り込み</span><span class="sch-step__ok" role="img" aria-label="完了" hidden><?= icon('check', 'icon--sm') ?></span><span class="sch-step__val muted small" data-step-val></span></summary>
             <div class="sch-step__body">
                 <?php // ---- Google カレンダー ---- ?>
                 <div class="sch-panel" data-kind-panel="google" data-done="<?= $g !== null && !$g['error'] ? '1' : '0' ?>"<?= $g !== null ? ' data-val="' . h($g['email'] ?? 'Google カレンダー') . '"' : '' ?> hidden>
@@ -780,7 +780,7 @@ render_header('マイスケジュール', 'tools');
                         <p class="sch-ical">
                             <?= icon($g['error'] ? 'warning' : 'sync', 'icon--sm ' . ($g['error'] ? 'sch-warn' : 'sch-ok')) ?>
                             <strong><?= h($g['email'] ?? 'Google カレンダー') ?></strong>
-                            <span class="muted small"><?= $g['fetched_at'] !== null ? h(date('n/j G:i', strtotime((string)$g['fetched_at']))) . ' 読込' : '' ?></span>
+                            <span class="muted small"><?= $g['fetched_at'] !== null ? h(date('n/j G:i', strtotime((string)$g['fetched_at']))) . ' 取り込み' : '' ?></span>
                         </p>
                         <?php if ($g['error']): ?><p class="flash flash--error"><?= h($g['error']) ?></p><?php endif; ?>
                         <div class="sch-row sch-row--wrap">
@@ -808,7 +808,7 @@ render_header('マイスケジュール', 'tools');
                         <p class="sch-ical">
                             <?= icon($prof['ical_error'] ? 'warning' : 'sync', 'icon--sm ' . ($prof['ical_error'] ? 'sch-warn' : 'sch-ok')) ?>
                             <strong><?= h(sched_ical_label(sched_ical_decrypt($prof['ical_url']))) ?></strong>
-                            <span class="muted small"><?= $prof['ical_fetched_at'] !== null ? h(date('n/j G:i', strtotime((string)$prof['ical_fetched_at']))) . ' 読込' : '' ?></span>
+                            <span class="muted small"><?= $prof['ical_fetched_at'] !== null ? h(date('n/j G:i', strtotime((string)$prof['ical_fetched_at']))) . ' 取り込み' : '' ?></span>
                         </p>
                         <?php if ($prof['ical_error']): ?><p class="flash flash--error"><?= h($prof['ical_error']) ?></p><?php endif; ?>
                         <div class="sch-row">
@@ -836,14 +836,14 @@ render_header('マイスケジュール', 'tools');
                 <div class="sch-panel" data-kind-panel="other" hidden>
                     <ol class="sch-list-steps">
                         <li>カレンダーアプリを<strong>週表示</strong>にしてスクリーンショット</li>
-                        <li>「画像から読込」で選択（複数枚可）</li>
+                        <li>「画像から取り込み」で選択（複数枚可）</li>
                     </ol>
                     <?php if (claude_enabled()): ?>
-                        <div class="sch-row"><button type="button" class="btn btn--sm" data-photo-jump><?= icon('add_photo_alternate') ?> 画像から読込</button></div>
+                        <div class="sch-row"><button type="button" class="btn btn--sm" data-photo-jump><?= icon('add_photo_alternate') ?> 画像から取り込み</button></div>
                     <?php else: ?>
-                        <p class="muted small">画像から読込は現在使えません</p>
+                        <p class="muted small">画像から取り込みは現在使えません</p>
                     <?php endif; ?>
-                    <p class="muted small">Google / iCloud と同期している場合は、上でそちらを選択</p>
+                    <p class="muted small">Google / iCloud と連携している場合は、上でそちらを選択</p>
                 </div>
             </div>
         </details>

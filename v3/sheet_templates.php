@@ -208,12 +208,12 @@ if ($id > 0) {
     $st->execute([$id]);
     $editing = $st->fetch() ?: null;
     if ($editing === null) {
-        flash('その型紙は見つかりません（削除された可能性があります）', 'error');
+        flash('そのテンプレートは見つかりません（削除された可能性があります）', 'error');
         redirect('sheet_templates');
     }
     // 他の人の型紙は開けない（URL の id を書き換えても、保存・削除の POST も含めてここで止まる）
     if (!can_edit_template($editing, $user)) {
-        flash(in_array($editing['pdf_path'], LOCKED_SHEET_PDFS, true) ? '共通のセッティングシートは編集できません' : 'この型紙は作った人と管理者だけが編集できます', 'error');
+        flash(in_array($editing['pdf_path'], LOCKED_SHEET_PDFS, true) ? '共通のセッティングシートは編集できません' : 'このテンプレートは作成者と管理者だけが編集できます', 'error');
         redirect('sheet_templates');
     }
 }
@@ -246,7 +246,7 @@ if (is_post()) {
         $pdo->prepare('DELETE FROM sheet_template WHERE template_id = ?')->execute([$id]);
         delete_sheet_pdf($editing['pdf_path']);
         delete_sheet_pdf($oldStage);
-        flash('型紙「' . $editing['label'] . '」を削除しました');
+        flash('テンプレート「' . $editing['label'] . '」を削除しました');
         redirect('sheet_templates');
     }
 
@@ -297,7 +297,7 @@ if (is_post()) {
             if ($editing && $newPng !== null) {
                 delete_sheet_pdf($oldStage);
             }
-            flash('型紙「' . $form['label'] . '」を保存しました');
+            flash('テンプレート「' . $form['label'] . '」を保存しました');
             redirect('sheet_templates?id=' . $id);
         } catch (RuntimeException $e) {
             if ($pdo->inTransaction()) {
@@ -357,9 +357,9 @@ render_header('セッティングシート編集', 'tools');
 </div>
 
 <section class="card">
-    <h2><?= $editing ? '「' . h($editing['label']) . '」の編集' : '新しい型紙を登録' ?></h2>
+    <h2><?= $editing ? '「' . h($editing['label']) . '」の編集' : '新しいテンプレートを登録' ?></h2>
     <?php if ($editing): ?>
-        <p class="small"><a href="sheet_templates">＋ 新しい型紙を登録する</a> ・ <a href="<?= h($editing['pdf_path']) ?>" target="_blank" rel="noopener">今の PDF を見る</a></p>
+        <p class="small"><a href="sheet_templates">＋ 新しいテンプレートを登録する</a> ・ <a href="<?= h($editing['pdf_path']) ?>" target="_blank" rel="noopener">今の PDF を見る</a></p>
     <?php endif; ?>
     <?php if ($error !== null): ?>
         <div class="flash flash--error" data-form-error><?= h($error) ?></div>
@@ -382,7 +382,7 @@ render_header('セッティングシート編集', 'tools');
                         <button type="button" class="chip__x" data-venue-remove aria-label="外す">×</button></span>
                 <?php endforeach; ?>
             </span>
-            <?php if (!$venues): ?><span class="muted small">会場がまだありません<?= is_admin() ? '（<a href="masters">会場の管理</a>で追加）' : '' ?></span><?php endif; ?>
+            <?php if (!$venues): ?><span class="muted small">会場がまだありません<?= is_admin() ? '（<a href="admin_venues">会場</a>で追加）' : '' ?></span><?php endif; ?>
         </div>
         <!-- 会場を選ぶと、最初の会場の名前が自動で入る（登録済みの会場名なので表記揺れが無い）。書き換えたら、それからは自動で変えない -->
         <label class="field">表示用の会場名
@@ -394,7 +394,7 @@ render_header('セッティングシート編集', 'tools');
         <div class="field">
             <span>登録済みテンプレートから編集する</span>
             <span class="row">
-                <select data-sample aria-label="見本にする型紙">
+                <select data-sample aria-label="見本にするテンプレート">
                     <option value="">テンプレートを選択</option>
                     <?php foreach ($sampleLabels as $key => $label): ?>
                         <option value="<?= h($key) ?>"><?= h($label) ?></option>
@@ -439,7 +439,7 @@ render_header('セッティングシート編集', 'tools');
             <div class="sheet-ed__scroll">
                 <div class="sheet-ed__wrap" data-ed-wrap>
                     <canvas data-ed-canvas></canvas>
-                    <svg data-ed-svg aria-label="型紙の枠"></svg>
+                    <svg data-ed-svg aria-label="テンプレートの枠"></svg>
                 </div>
             </div>
             <input type="hidden" name="stage_png" value="">
@@ -464,11 +464,11 @@ render_header('セッティングシート編集', 'tools');
         </div>
     </form>
     <?php if ($editing): ?>
-        <form method="post" data-confirm="型紙「<?= h($editing['label']) ?>」を削除しますか？（PDF も消えます）">
+        <form method="post" data-confirm="テンプレート「<?= h($editing['label']) ?>」を削除しますか？PDF も削除されます。">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="delete">
             <input type="hidden" name="template_id" value="<?= (int)$editing['template_id'] ?>">
-            <button class="btn btn--danger btn--sm" type="submit">この型紙を削除</button>
+            <button class="btn btn--danger btn--sm" type="submit">このテンプレートを削除</button>
         </form>
     <?php endif; ?>
 </section>

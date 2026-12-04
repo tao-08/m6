@@ -69,12 +69,12 @@ CREATE TABLE member (
 --  role — 係（会計・PA など）のマスタ。プロフィールの「新しい係」で増える
 --  member_role — 誰がどの係か（1人で複数の係を持てるので中間テーブル）
 --    主キー (member_id, role_id): 同じ人に同じ係を2回付けられない
---    使われている係は消せない（ON DELETE RESTRICT。消すなら masters.php で統合）
+--    使われている係は消せない（ON DELETE RESTRICT。消すなら admin_roles.php で統合）
 -- ---------------------------------------------------------------------
 CREATE TABLE role (
     role_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     name    VARCHAR(30)  NOT NULL,
-    sort_order INT UNSIGNED NOT NULL DEFAULT 0,          -- 並び順（masters.php の ↑↓）
+    sort_order INT UNSIGNED NOT NULL DEFAULT 0,          -- 並び順（admin_venues.php・admin_roles.php の ↑↓）
     PRIMARY KEY (role_id),
     UNIQUE KEY uq_role_name (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -133,7 +133,7 @@ CREATE TABLE venue (
     address     VARCHAR(255) NULL,
     website_url VARCHAR(255) NULL,
     note        VARCHAR(1000) NULL,                    -- メモ（搬入口・注意事項など。migrations/074）
-    sort_order  INT UNSIGNED NOT NULL DEFAULT 0,       -- 並び順（masters.php の ↑↓）
+    sort_order  INT UNSIGNED NOT NULL DEFAULT 0,       -- 並び順（admin_venues.php・admin_roles.php の ↑↓）
     PRIMARY KEY (venue_id),
     UNIQUE KEY uq_venue_name (name)                    -- 同じ会場が2つできない
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
