@@ -43,7 +43,7 @@ $unknownWhere = 'entry_year IS NULL OR name_kana IS NULL';
 if (is_post()) {
     verify_csrf();
     if (($_POST['complete'] ?? '') !== '1') {
-        flash('一度に送れる量を超えたため、何も保存していません。ページを再読み込み（Ctrl + F5）してから、もう一度入力して保存してください', 'error');
+        flash('一度に送れる量を超えたため、保存していません。ページを再読み込みして、もう一度入力してください', 'error');
         redirect($self);
     }
     // entry=文字列 のように形を変えて送られてきたら何もしない
@@ -76,7 +76,7 @@ if (is_post()) {
         } elseif (ctype_digit($value) && (int)$value >= $minYear && (int)$value <= $thisYear) {
             $year = (int)$value;
         } else {
-            $errors[] = "「{$value}」は入学年度として使えません（{$minYear}〜{$thisYear} の西暦4桁）";
+            $errors[] = "「{$value}」は入学年度に使えません。{$minYear}〜{$thisYear} の西暦4桁で入力してください";
             continue;
         }
         if ($year !== $current[$id]['entry']) {
@@ -191,7 +191,7 @@ render_header('メンバープロフィールの一括編集');
     <div>
         <?= admin_crumbs() ?>
         <h1 class="display display--sm">メンバープロフィールの一括編集</h1>
-        <p class="muted">入学年度が空の人は、集計やメンバー一覧の学年の絞り込みに出てきません。ふりがなは名前の並び順と検索に使います。まとめて入力して「保存」を押してください。空欄にすると未登録に戻ります。</p>
+        <p class="muted">入学年度が空の人は、集計と学年の絞り込みに出ません。ふりがなは並び順と検索に使います。</p>
     </div>
     <dl class="stats"><div><dt>未登録</dt><dd><?= $unknownCount ?></dd></div></dl>
 </section>
@@ -244,8 +244,8 @@ render_header('メンバープロフィールの一括編集');
     </div>
     <input type="hidden" name="complete" value="1"><!-- 一番最後に置く（届いていなければ途中で切れている） -->
     <div class="form-actions entry-actions">
-        <button class="btn btn--sm" type="button" data-check-inactive title="卒業生以外（1〜4年）で、最後にライブに出てから1年以上たった人に退会のチェックを入れます（まだ保存はされません）">1年以上出ていない現役に退会のチェック</button>
-        <button class="btn btn--sm" type="button" data-fill-hint title="空欄の人に、初めて出演した年度を入れます（まだ保存はされません）">初出演の年度で空欄を埋める</button>
+        <button class="btn btn--sm" type="button" data-check-inactive title="最後の出演から1年以上たった現役に退会のチェックを入れます。保存はされません">1年以上出ていない人を退会に</button>
+        <button class="btn btn--sm" type="button" data-fill-hint title="空欄の人に初出演の年度を入れます。保存はされません">初出演の年度を入力</button>
         <button class="btn btn--primary btn--sm" type="submit">保存</button>
     </div>
 </form>

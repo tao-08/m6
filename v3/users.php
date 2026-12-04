@@ -84,7 +84,7 @@ if (is_post()) {
             $st->execute([$memberId, $userId]);
             $memberName = $st->fetchColumn();
             if ($memberName === false) {
-                flash('そのメンバーは選べません（別のアカウントが紐付いています）', 'error');
+                flash('別のアカウントが紐付いているメンバーは選べません', 'error');
             } else {
                 $pdo->prepare('UPDATE user_account SET member_id = ? WHERE user_id = ?')->execute([$memberId, $userId]);
                 sync_account_names($pdo, $memberId); // アカウント名をメンバー名にそろえる
@@ -132,7 +132,7 @@ if (is_post()) {
                 $pdo->prepare('DELETE FROM sched_busy WHERE member_id = ? AND source = 1')
                     ->execute([(int)$target['member_id']]);
             }
-            flash("{$target['name']} さんのアカウントを無効化しました。過去の投稿者名と履歴は保持されています");
+            flash("{$target['name']} さんのアカウントを無効化しました");
         }
     }
     redirect(users_url($_GET)); // フォームは今の URL（並び順付き）に送られる
@@ -180,7 +180,7 @@ render_header('ユーザー管理');
         <?= admin_crumbs() ?>
         <h1 class="display display--sm">ユーザー管理</h1>
         <?php if ($invite === ''): ?>
-            <p class="muted"><?= icon('warning') ?> 今は誰でも新規登録できます。下の「招待コード」を設定すると、合言葉を知っている人だけが登録できるようになります。</p>
+            <p class="muted"><?= icon('warning') ?> 招待コードが未設定のため、誰でも新規登録できます。</p>
         <?php endif; ?>
     </div>
     <dl class="stats"><div><dt>ユーザー</dt><dd><?= count($users) ?></dd></div></dl>
@@ -191,7 +191,7 @@ render_header('ユーザー管理');
     <h2 class="section-title section-title--card">招待コード</h2>
     <p class="muted small">新規登録とパスワード再設定に必要な合言葉です。変えても、登録済みの人はそのままログインできます。</p>
     <?= csrf_field() ?><input type="hidden" name="action" value="invite_code">
-    <label class="field"><span>招待コード（50文字以内）</span><input name="invite_code" value="<?= h($invite) ?>" maxlength="50" required autocomplete="off"></label>
+    <label class="field"><span>招待コード</span><input name="invite_code" value="<?= h($invite) ?>" maxlength="50" required autocomplete="off"></label>
     <div class="form-actions"><button class="btn btn--primary btn--sm" type="submit">保存</button></div>
 </form>
 
@@ -226,8 +226,8 @@ render_header('ユーザー管理');
                     <?php if ($u['member_id'] && $u['deactivated_at'] === null): ?>
                         <a class="muted small" href="member?id=<?= (int)$u['member_id'] ?>">マイページ</a>
                         <?php if ($u['no_band']): ?>
-                            <span class="status status--warn small" title="このメンバーは1バンドにも出ていません。紐付け先が合っているか確認してください"><?= icon('warning') ?> 出演なし</span>
-                            <form method="post" action="member_delete" class="inline-form" data-keep-query data-confirm="メンバー「<?= h($u['member_name']) ?>」を削除します（<?= h($u['name']) ?> さんのアカウントは残り、紐付けなしになります）。元に戻せません。よろしいですか？"><?= csrf_field() ?><input type="hidden" name="member_id" value="<?= (int)$u['member_id'] ?>"><input type="hidden" name="return" value="users">
+                            <span class="status status--warn small" <?= tip_attr('1バンドにも出ていません。紐付け先を確認してください') ?>><?= icon('warning') ?> 出演なし</span>
+                            <form method="post" action="member_delete" class="inline-form" data-keep-query data-confirm="メンバー「<?= h($u['member_name']) ?>」を削除します。<?= h($u['name']) ?> さんのアカウントは残ります。元に戻せません。よろしいですか？"><?= csrf_field() ?><input type="hidden" name="member_id" value="<?= (int)$u['member_id'] ?>"><input type="hidden" name="return" value="users">
                                 <button class="btn btn--ghost btn--danger btn--sm" type="submit">メンバー削除</button>
                             </form>
                         <?php endif; ?>
@@ -251,7 +251,7 @@ render_header('ユーザー管理');
                 <td><?= $u['deactivated_at'] === null ? '有効' : '退会済み' ?></td>
                 <td class="num">
                     <?php if ((int)$u['user_id'] !== $me['user_id'] && $u['deactivated_at'] === null): ?>
-                        <form method="post" class="inline-form" data-confirm="<?= h($u['name']) ?> さんのアカウントを無効化します。ログイン情報・通知登録・Google連携を停止し、過去の投稿者名と出演履歴は残します。元に戻せません。よろしいですか？"><?= csrf_field() ?><input type="hidden" name="user_id" value="<?= (int)$u['user_id'] ?>"><input type="hidden" name="action" value="deactivate">
+                        <form method="post" class="inline-form" data-confirm="<?= h($u['name']) ?> さんのアカウントを無効化します。ログイン・通知・Google連携を停止します。元に戻せません。よろしいですか？"><?= csrf_field() ?><input type="hidden" name="user_id" value="<?= (int)$u['user_id'] ?>"><input type="hidden" name="action" value="deactivate">
                             <button class="btn btn--ghost btn--danger btn--sm" type="submit">退会処理</button>
                         </form>
                     <?php endif; ?>

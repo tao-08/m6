@@ -30,7 +30,7 @@ if (is_post()) {
         redirect('history' . (isset($_POST['live']) && ctype_digit((string)$_POST['live']) ? '?live=' . (int)$_POST['live'] : ''));
     }
     flash('#' . $opId . ' の変更の前に戻しました'
-        . ($result['skipped'] ? '（メンバーなどが削除済みで戻せなかった行が ' . $result['skipped'] . ' 件あります）' : ''));
+        . ($result['skipped'] ? '。削除済みのメンバーなどで戻せなかった行が ' . $result['skipped'] . ' 件あります' : ''));
     redirect($result['live_id'] !== null ? 'live?id=' . $result['live_id'] : 'history');
 }
 
@@ -59,7 +59,7 @@ function render_history_preview(array $preview, bool $asLog = false): void
                 <?php if ($p['changes']): ?>
                     <div class="table-scroll table-scroll--flush">
                         <table class="table history-diff">
-                            <thead><tr><th>項目</th><?= $asLog ? '<th>変更前</th><th>変更後</th>' : '<th>現在</th><th>復元後</th>' ?></tr></thead>
+                            <thead><tr><th>項目</th><?= $asLog ? '<th>変更前</th><th>変更後</th>' : '<th>現在</th><th>戻した後</th>' ?></tr></thead>
                             <tbody>
                                 <?php foreach ($p['changes'] as [$item, $now, $after]):
                                     // 左の列 = 消える側（赤）、右の列 = 残る側（緑）。一覧は「変更前 → 変更後」なので、変更前（$after）が左
@@ -73,7 +73,7 @@ function render_history_preview(array $preview, bool $asLog = false): void
             </section>
         <?php endforeach; ?>
         <?php if ($same): ?>
-            <p class="muted small">ほかの <?= count($same) ?> 件（<?= implode('・', array_map($name, array_slice(array_values($same), 0, 5))) ?><?= count($same) > 5 ? ' など' : '' ?>）は、変更なし。</p>
+            <p class="muted small">ほかの <?= count($same) ?> 件（<?= implode('・', array_map($name, array_slice(array_values($same), 0, 5))) ?><?= count($same) > 5 ? ' など' : '' ?>）は変更なしです</p>
         <?php endif; ?>
         <?php if (count($same) === count($preview)): ?>
             <p><?= icon('info') ?> 変更なし</p>
@@ -99,7 +99,7 @@ if (ctype_digit((string)($_GET['op'] ?? ''))) {
     $st->execute([$opId]);
     $op = $st->fetch();
     if (!$op) {
-        flash('その変更履歴は見つかりません（1年より前のものは消えています）', 'error');
+        flash('その変更履歴は見つかりません', 'error');
         redirect($backUrl);
     }
     // この後に、同じバンド・日程・ライブを変えた操作（戻すと、それも取り消される）
@@ -117,12 +117,12 @@ if (ctype_digit((string)($_GET['op'] ?? ''))) {
     <section class="hero">
         <div>
             <?= admin_crumbs('変更履歴', 'history') ?>
-            <h1 class="display display--sm">復元内容</h1>
+            <h1 class="display display--sm">元に戻す内容</h1>
             <p><span class="tag"><?= h(CHANGE_ACTIONS[$op['action']] ?? $op['action']) ?></span>
                 <span class="muted small mono">#<?= $opId ?></span>
                 <span class="small"><?= h(fmt_datetime($op['created_at'])) ?> · <?= $op['user_name'] !== null ? h($op['user_name']) : '削除済みのユーザー' ?></span></p>
             <p><?= h($op['summary']) ?></p>
-            <p class="muted small">「元に戻す」を押すと、今の状態が下の「復元後」になります。戻す前の状態も履歴に残るので、あとでやり直せます。</p>
+            <p class="muted small">「元に戻す」を押すと、今の状態が下の「戻した後」になります。</p>
         </div>
     </section>
 
@@ -202,9 +202,7 @@ render_header('変更履歴');
     <div>
         <?= admin_crumbs() ?>
         <h1 class="display display--sm">変更履歴</h1>
-        <p class="muted small">誰が・いつ・何を変えたかの記録です（1年より前のものは自動で消えます）。<br>
-            「この変更の前に戻す」を押すと、戻すと何がどう変わるかを確認してから、変更前の状態に戻せます。
-            戻したことも履歴に残るので、間違えたらもう一度戻せます。</p>
+        <p class="muted small">1年より前の履歴は自動で消えます。</p>
         <?php if ($liveFilter !== null): ?>
             <p><?= icon('filter_alt') ?> <?= h($filterName) ?> の履歴だけ表示中 · <a href="history">すべて表示</a></p>
         <?php endif; ?>

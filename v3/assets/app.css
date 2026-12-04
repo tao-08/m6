@@ -1838,6 +1838,7 @@ button.flag-toggle { border: 0; background: none; font: inherit; } /* 確認済�
 .ranking--plain li::before { content: none; }
 .status { font-size: var(--fs-xs); font-weight: 700; padding: 3px 9px; border-radius: var(--r-full); }
 .status--warn { color: var(--warn); background: var(--warn-bg); }
+.status[data-tip] { cursor: help; } /* 押せない要素の data-tip は、iOS でタップが届くよう cursor を指定する */
 
 /* 名前の色分け（元の m6 の valid / invalid と同じ考え方） */
 /* DB 照合の色（緑・黄・赤）が変わるときは、パッと変えずにフェードさせる */
