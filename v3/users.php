@@ -248,7 +248,7 @@ render_header('ユーザー');
                 <td><?= $u['deactivated_at'] === null ? '<span class="tag tag--ok">有効</span>' : '<span class="tag">退会済み</span>' ?></td>
                 <td class="num">
                     <?php if ((int)$u['user_id'] !== $me['user_id'] && $u['deactivated_at'] === null): ?>
-                        <form method="post" class="inline-form" data-confirm="<?= h($u['name']) ?> さんのアカウントを無効化します。ログイン・通知・Google連携を停止します。元に戻せません。よろしいですか？"><?= csrf_field() ?><input type="hidden" name="user_id" value="<?= (int)$u['user_id'] ?>"><input type="hidden" name="action" value="deactivate">
+                        <form method="post" class="inline-form" data-confirm="<?= h($u['name']) ?> さんのアカウントを無効化します。ログイン・通知・Google連携を無効にします。元に戻せません。よろしいですか？"><?= csrf_field() ?><input type="hidden" name="user_id" value="<?= (int)$u['user_id'] ?>"><input type="hidden" name="action" value="deactivate">
                             <button class="btn btn--ghost btn--danger btn--sm" type="submit">退会処理</button>
                         </form>
                     <?php endif; ?>
