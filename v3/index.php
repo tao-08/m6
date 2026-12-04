@@ -270,7 +270,7 @@ render_header('ライブ一覧', 'lives');
 <?php if (!$years): ?>
     <div class="empty card">
         <p class="empty__title">まだライブが登録されていません</p>
-        <p class="muted">タイムテーブルと名簿（CSV / PDF）を取り込むか、手入力で登録しよう。</p>
+        <p class="muted">タイムテーブルと名簿を取り込むか、手入力で登録します。</p>
         <a class="btn btn--primary" href="import">＋ 新規追加</a>
     </div>
 <?php else: ?>

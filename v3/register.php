@@ -110,7 +110,7 @@ if (is_post()) {
             'user_id' => $userId, 'login_id' => $v['login_id'], 'name' => $v['name'],
             'admin' => (bool)$admin, 'member_id' => $memberId ? (int)$memberId : null,
         ];
-        flash('ようこそ！ 初めに右上からアカウント設定をしてください' . ($admin ? '（管理者がいなかったので管理者になりました）' : ''));
+        flash('ようこそ！ 初めに右上からアカウント設定をしてください');
         redirect('./');
     }
 }

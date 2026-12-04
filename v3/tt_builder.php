@@ -111,7 +111,7 @@ if (is_post()) {
             flash($e->getMessage(), 'error');
             redirect('tt_builder?id=' . $id);
         }
-        flash('ライブに反映しました！');
+        flash('ライブに反映しました');
         redirect('live?id=' . $liveId);
     }
 
