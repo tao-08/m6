@@ -358,15 +358,15 @@
       // 日付を押すと、その日を1日まるごと NG にする（操作ボタンなので data-tip は付けず、title と aria-label）
       th.dataset.day = d.date;
       th.append(el('span', 'sch-daychk')); // 押すと1日まるごと、の印（全部塗られていたら塗りつぶし）
-      th.title = '1日まるごと予定あり';
-      th.setAttribute('aria-label', d.md + ' 1日まるごと予定あり'); // 読み上げで日付が消えないよう、日付も入れる
+      th.title = '終日予定あり';
+      th.setAttribute('aria-label', d.md + ' 終日予定あり'); // 読み上げで日付が消えないよう、日付も入れる
       // その日にかかる終日の予定（何日も続く予定は、その日数ぶんの見出しに出る）。予定ありには数えない（lib/sched.php）ので、予定名を見せるだけ
       //   押すと予定名の全文をポップアップ（data-tip = app_ui.js の setupTip。押しても何も実行されないラベルなので data-tip）
       data.busy.filter((b) => isAllDay(b) && b[0] < d.abs + 1440 && b[1] > d.abs).forEach((b) => {
         const name = b[3] || GRID_KIND[b[2]];
         const chip = el('span', 'sch-allday', name);
         chip.dataset.tip = name;
-        chip.title = ''; // 見出し（th）の title「1日まるごと予定あり」を、予定名の上では出さない
+        chip.title = ''; // 見出し（th）の title「終日予定あり」を、予定名の上では出さない
         th.append(chip);
       });
       // 日だけ仮決定: 終日の予定と同じように、日付の下に題名（時間は未定なのでマスには塗らない）
@@ -1479,7 +1479,7 @@
               const ic = el('span', 'icon icon--sm', 'schedule');
               ic.setAttribute('aria-hidden', 'true');
               t.append(ic, `最長${tmax}分`);
-              t.dataset.tip = '自宅からの片道の所要時間（いちばん遠い人）';
+              t.dataset.tip = '最も遠い人の、自宅からの片道の所要時間';
               price.append(t);
             }
           } else {

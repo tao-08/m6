@@ -1708,7 +1708,7 @@ $packRoomLines = function (array $row) use ($packRoomIds): array {
                     <input type="hidden" name="blk[]" value="<?= h($b) ?>">
                     <input autocomplete="off" type="text" class="grow" name="name[]" maxlength="50" value="<?= h($p['name']) ?>" placeholder="名前" title="空なら使える時間から自動で付く（例: 3:00パック）" aria-label="パック名">
                     <select name="minutes[]" aria-label="使える時間">
-                        <option value="">時間帯まるごと</option>
+                        <option value="">時間帯すべて</option>
                         <?php for ($m = 60; $m <= 720; $m += 30): ?>
                             <option value="<?= $m ?>"<?= $p['minutes'] !== null && (int)$p['minutes'] === $m ? ' selected' : '' ?>><?= h(studio_fmt_min($m)) ?></option>
                         <?php endfor; ?>
