@@ -3714,3 +3714,12 @@ span.signal { cursor: default; }
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--shadow); max-height: 260px; overflow: auto; }
 .survey-pdf__box.is-wide { padding: 0; border-radius: 0; }
 .survey-pdf__box canvas { display: block; margin: 0 auto; background: #fff; box-shadow: var(--shadow-sm); }
+
+/* アーティストの管理表: 横にスクロールしても、チェックと名前の列を残す */
+.artist-table :is(th, td):nth-child(-n+2) { position: sticky; background: var(--surface); z-index: 1; }
+.artist-table :is(th, td):nth-child(1) { left: 0; }
+.artist-table :is(th, td):nth-child(2) { left: 3.6rem; }
+/* オムニバスの実行バー: 長い表でもボタンが見える */
+.omnibus-bar { position: sticky; bottom: 0; z-index: 2; align-items: center; padding: 10px 0; background: var(--bg); }
+.similar-pairs > summary { cursor: pointer; }
+.board-post__meta--wrap { flex-wrap: wrap; } /* 通報の管理: 長いスレッド名や名義でスマホからはみ出さない */

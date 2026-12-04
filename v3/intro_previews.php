@@ -37,7 +37,7 @@ function preview_card(array $t, string $state): void
                 <p class="preview-card__title"><?= h($t['title']) ?></p>
                 <p class="preview-card__artist muted small"><?= h($t['artist_name']) ?></p>
             </div>
-            <span class="preview-card__ok" hidden aria-label="試聴あり"><?= icon('check_circle') ?></span>
+            <span class="preview-card__ok" hidden role="img" aria-label="試聴あり"><?= icon('check_circle') ?></span>
             <button type="button" class="btn btn--ghost btn--sm preview-card__retry" data-act="retry-open" aria-expanded="false"<?= $state === 'pending' ? ' hidden' : '' ?>><?= icon('search') ?> 探し直す</button>
         </div>
     </li>
@@ -57,19 +57,26 @@ render_header('試聴の一括調査');
             <button type="button" class="btn" data-act="stop" hidden><?= icon('stop') ?> 止める</button>
         </div>
     </div>
-    <p class="muted small" data-log aria-live="polite"></p>
+    <p class="small preview-log" data-log aria-live="polite"></p>
 
-    <h2 class="preview-sub">未調査</h2>
-    <ul class="preview-list" data-list="pending">
-        <?php foreach (track_preview_cards($pdo, 'pending', PREVIEW_CARDS_MAX) as $t): preview_card($t, 'pending'); endforeach; ?>
-    </ul>
-    <?php if ($pending > PREVIEW_CARDS_MAX): ?><p class="muted small">ほか <?= number_format($pending - PREVIEW_CARDS_MAX) ?>曲</p><?php endif; ?>
+    <nav class="tabs tabs--static" aria-label="曲の状態">
+        <button type="button" class="tab is-active" data-pane-tab="pending">未調査</button>
+        <button type="button" class="tab" data-pane-tab="missing">見つからない曲 <span class="muted small" data-missing><?= number_format($missing) ?></span></button>
+    </nav>
 
-    <h2 class="preview-sub">見つからない曲 <span class="muted small"><b data-missing><?= number_format($missing) ?></b>曲</span></h2>
-    <ul class="preview-list" data-list="missing">
-        <?php foreach (track_preview_cards($pdo, 'missing', PREVIEW_CARDS_MAX) as $t): preview_card($t, 'missing'); endforeach; ?>
-    </ul>
-    <?php if ($missing > PREVIEW_CARDS_MAX): ?><p class="muted small">ほか <?= number_format($missing - PREVIEW_CARDS_MAX) ?>曲</p><?php endif; ?>
+    <div data-pane="pending">
+        <ul class="preview-list" data-list="pending">
+            <?php foreach (track_preview_cards($pdo, 'pending', PREVIEW_CARDS_MAX) as $t): preview_card($t, 'pending'); endforeach; ?>
+        </ul>
+        <?php if ($pending > PREVIEW_CARDS_MAX): ?><p class="muted small">ほか <?= number_format($pending - PREVIEW_CARDS_MAX) ?>曲</p><?php endif; ?>
+    </div>
+
+    <div data-pane="missing" hidden>
+        <ul class="preview-list" data-list="missing">
+            <?php foreach (track_preview_cards($pdo, 'missing', PREVIEW_CARDS_MAX) as $t): preview_card($t, 'missing'); endforeach; ?>
+        </ul>
+        <?php if ($missing > PREVIEW_CARDS_MAX): ?><p class="muted small">ほか <?= number_format($missing - PREVIEW_CARDS_MAX) ?>曲</p><?php endif; ?>
+    </div>
 </div>
 <script src="<?= asset_url('assets/intro_previews.js') ?>" defer></script>
 <?php render_footer();

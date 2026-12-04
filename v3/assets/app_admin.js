@@ -714,3 +714,19 @@ function setupHistoryDiff() {
     });
   });
 }
+
+/**
+ * アーティストの管理: チェックした数をバーに出し、1つも無いときは実行ボタンを押せなくする
+ */
+function setupOmnibusCount() {
+  const count = document.querySelector('[data-omnibus-count]');
+  const submit = document.querySelector('[data-omnibus-submit]');
+  if (!count || !submit) return;
+  const update = () => {
+    const n = document.querySelectorAll('[data-omnibus-check]:checked').length;
+    count.textContent = String(n);
+    submit.disabled = n === 0;
+  };
+  document.addEventListener('change', (e) => { if (e.target.closest('[data-omnibus-check]')) update(); });
+  update();
+}

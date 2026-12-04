@@ -381,22 +381,21 @@ render_header($tabs[$tab][0]);
 </nav>
 
 <?php if ($tab === 'artist'): ?>
-    <h2 class="section-title">名前が似ているアーティスト（<?= count($artistPairs) ?>）</h2>
-    <?php if (!$artistPairs): ?>
-        <p class="muted">似ている名前のアーティストは見つかりませんでした</p>
-    <?php else: ?>
+    <?php if ($artistPairs): ?>
+    <details class="similar-pairs no-print">
+        <summary class="section-title">名前が似ているアーティスト <span class="muted small"><?= count($artistPairs) ?></span></summary>
         <div class="merge-list">
             <?php foreach ($artistPairs as [$a, $b]): ?>
                 <div class="card merge-item">
                     <div class="merge-item__names">
-                        <a href="artist?id=<?= (int)$a['artist_id'] ?>" class="strong"><?= h($a['name']) ?></a> <span class="muted small"><?= (int)$a['used'] ?>組</span>
+                        <a href="artist?id=<?= (int)$a['artist_id'] ?>" class="strong"><?= h($a['name']) ?></a> <span class="muted small"><?= (int)$a['used'] ?>バンド</span>
                         <span class="muted"><?= icon('swap_horiz') ?></span>
-                        <a href="artist?id=<?= (int)$b['artist_id'] ?>" class="strong"><?= h($b['name']) ?></a> <span class="muted small"><?= (int)$b['used'] ?>組</span>
+                        <a href="artist?id=<?= (int)$b['artist_id'] ?>" class="strong"><?= h($b['name']) ?></a> <span class="muted small"><?= (int)$b['used'] ?>バンド</span>
                     </div>
                     <div class="merge-item__actions">
                         <!-- 「◯◯に統合」= そっちの名前を残す。もう片方のバンド・曲が付け替わり、もう片方の名前は別称として残る -->
                         <?php foreach ([[$b, $a], [$a, $b]] as [$from, $to]): ?>
-                            <form method="post" data-confirm="「<?= h($from['name']) ?>」を「<?= h($to['name']) ?>」に統合します。元に戻せません。"><?= csrf_field() ?>
+                            <form method="post" data-confirm="「<?= h($from['name']) ?>」を「<?= h($to['name']) ?>」に統合します。「<?= h($from['name']) ?>」は消えて、別称として残ります。元に戻せません。"><?= csrf_field() ?>
                                 <input type="hidden" name="tab" value="artist">
                                 <input type="hidden" name="action" value="merge">
                                 <input type="hidden" name="artist_id" value="<?= (int)$from['artist_id'] ?>">
@@ -408,23 +407,25 @@ render_header($tabs[$tab][0]);
                 </div>
             <?php endforeach; ?>
         </div>
+    </details>
     <?php endif; ?>
 
     <h2 class="section-title">すべてのアーティスト</h2>
+    <input type="search" autocomplete="off" placeholder="アーティスト名で絞り込み" data-filter="[data-artist-row]" aria-label="アーティスト名で絞り込み" class="no-print">
     <!-- 行の中にも名前の変更などのフォームがある（フォームは入れ子にできない）ので、チェックボックスは form="omnibus-form" でこのフォームに属させる -->
-    <form method="post" id="omnibus-form" class="form-actions no-print"
-          data-confirm="チェックしたアーティストをコピー元にしているバンドを、すべてオムニバスにします。よろしいですか？"><?= csrf_field() ?>
+    <form method="post" id="omnibus-form" class="form-actions omnibus-bar no-print"
+          data-confirm="チェックしたアーティストのバンドをオムニバスにします。元に戻せません。"><?= csrf_field() ?>
         <input type="hidden" name="tab" value="artist">
         <input type="hidden" name="action" value="omnibus">
-        <input type="search" autocomplete="off" placeholder="アーティスト名で絞り込み" data-filter="[data-artist-row]" aria-label="アーティスト名で絞り込み">
-        <button class="btn btn--primary btn--sm" type="submit">チェックしたアーティストのバンドをオムニバスにする</button>
+        <span class="muted small"><b data-omnibus-count>0</b>件選択</span>
+        <button class="btn btn--primary btn--sm" type="submit" data-omnibus-submit disabled>バンドをオムニバスにする</button>
     </form>
 <?php endif; ?>
 
 <div class="card table-card">
     <div class="table-scroll table-scroll--flush">
     <!-- アーティストタブだけ、見出しを押すと再読み込みなしで並べ替える。選んだ並びは data-sort-save に送って覚えてもらう -->
-    <table class="table table--edit"<?= $tab === 'artist' ? ' data-client-sort data-sort-save="masters?save_sort=1" data-sort-current="' . h($sort) . '" data-dir-current="' . h($dir) . '"' : '' ?>>
+    <table class="table table--edit<?= $tab === 'artist' ? ' artist-table' : '' ?>"<?= $tab === 'artist' ? ' data-client-sort data-sort-save="masters?save_sort=1" data-sort-current="' . h($sort) . '" data-dir-current="' . h($dir) . '"' : '' ?>>
     <?php if ($tab === 'venue'): ?>
         <thead><tr><th>順番</th><th>会場名</th><th class="num">使われている日程</th><th>他の会場に統合</th><th></th></tr></thead>
         <tbody>
@@ -536,8 +537,8 @@ render_header($tabs[$tab][0]);
                     <?php if ($d['builtin']): ?>
                         <span class="strong"><?= h($d['label']) ?></span> <span class="muted small">標準</span>
                     <?php else: ?>
-                        <!-- もうある日程名にすると1つにまとまるので、確認を出す -->
-                        <form method="post" class="row-form" data-confirm="日程名「<?= h($d['label']) ?>」を変更します。もうある日程名にすると、その日程名にまとまり元に戻せません。よろしいですか？"><?= csrf_field() ?>
+                        <!-- 既にある日程名にすると統合されるので、確認を出す -->
+                        <form method="post" class="row-form" data-confirm="日程名「<?= h($d['label']) ?>」を変更します。既にある日程名にすると統合され、元に戻せません。よろしいですか？"><?= csrf_field() ?>
                             <input type="hidden" name="tab" value="day">
                             <input type="hidden" name="action" value="rename">
                             <input type="hidden" name="label" value="<?= h($d['label']) ?>">
@@ -556,7 +557,7 @@ render_header($tabs[$tab][0]);
         <tbody>
         <?php foreach ($artists as $i => $a): ?>
             <tr id="row-<?= (int)$a['artist_id'] ?>" data-pos="<?= h(json_encode($positions[$i])) ?>" data-artist-row data-text="<?= h($a['name']) ?>">
-                <td><input type="checkbox" name="artist_ids[]" value="<?= (int)$a['artist_id'] ?>" form="omnibus-form" aria-label="「<?= h($a['name']) ?>」のバンドをオムニバスにする"<?= (int)$a['used'] === 0 ? ' disabled' : '' ?>></td>
+                <td><input type="checkbox" name="artist_ids[]" value="<?= (int)$a['artist_id'] ?>" form="omnibus-form" data-omnibus-check aria-label="「<?= h($a['name']) ?>」のバンドをオムニバスにする"<?= (int)$a['used'] === 0 ? ' disabled ' . tip_attr('バンドがありません') : '' ?>></td>
                 <?php // 名前・ふりがな・別称: 保存ボタンは無い。data-artist-save の欄は、入力が止まって約0.8秒後に api_artist_save.php へ送って自動で保存する ?>
                 <td><input class="autosave" data-artist-save="name" data-artist-id="<?= (int)$a['artist_id'] ?>" autocomplete="off" value="<?= h($a['name']) ?>" maxlength="100" required aria-label="アーティスト名"></td>
                 <td><input class="autosave" data-artist-save="name_kana" data-artist-id="<?= (int)$a['artist_id'] ?>" autocomplete="off" value="<?= h($a['name_kana'] ?? '') ?>" maxlength="100" aria-label="ふりがな"></td>

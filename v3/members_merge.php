@@ -86,13 +86,13 @@ render_header('メンバーの統合');
                     <a href="member?id=<?= (int)$b['member_id'] ?>" class="strong"><?= h($b['name']) ?></a> <span class="muted small"><?= (int)$b['bands'] ?>バンド</span>
                 </div>
                 <div class="merge-item__actions">
-                    <!-- 「◯◯を残す」= その人を残す。もう片方の出演記録がその人に移って、もう片方は削除される -->
+                    <!-- 「◯◯に統合」= その人を残す。もう片方の出演記録がその人に移って、もう片方は削除される -->
                     <?php foreach ([[$b, $a], [$a, $b]] as [$from, $to]): ?>
                         <form method="post" data-confirm="「<?= h($from['name']) ?>」の出演記録を「<?= h($to['name']) ?>」に移し、「<?= h($from['name']) ?>」を削除します。元に戻せません。">
                             <?= csrf_field() ?>
                             <input type="hidden" name="from" value="<?= (int)$from['member_id'] ?>">
                             <input type="hidden" name="to" value="<?= (int)$to['member_id'] ?>">
-                            <button class="btn btn--sm" type="submit">「<?= h($to['name']) ?>」を残す</button>
+                            <button class="btn btn--sm" type="submit">「<?= h($to['name']) ?>」に統合</button>
                         </form>
                     <?php endforeach; ?>
                 </div>
@@ -102,17 +102,17 @@ render_header('メンバーの統合');
 <?php endif; ?>
 
 <h2 class="section-title">自分で選んで統合</h2>
-<form method="post" class="card form-grid" data-confirm="「消す人」の出演記録を「残す人」に移し、「消す人」を削除します。元に戻せません。">
+<form method="post" class="card form-grid" data-confirm="「{from}」の出演記録を「{to}」に移し、「{from}」を削除します。元に戻せません。">
     <?= csrf_field() ?>
     <label class="field field--wide"><span>消す人</span>
         <select name="from" required>
             <option value="">選択</option>
-            <?php foreach ($members as $m): ?><option value="<?= (int)$m['member_id'] ?>"><?= h($m['name']) ?>（<?= (int)$m['bands'] ?>バンド）</option><?php endforeach; ?>
+            <?php foreach ($members as $m): ?><option value="<?= (int)$m['member_id'] ?>" data-name="<?= h($m['name']) ?>"><?= h($m['name']) ?>（<?= (int)$m['bands'] ?>バンド）</option><?php endforeach; ?>
         </select></label>
     <label class="field field--wide"><span>残す人</span>
         <select name="to" required>
             <option value="">選択</option>
-            <?php foreach ($members as $m): ?><option value="<?= (int)$m['member_id'] ?>"><?= h($m['name']) ?>（<?= (int)$m['bands'] ?>バンド）</option><?php endforeach; ?>
+            <?php foreach ($members as $m): ?><option value="<?= (int)$m['member_id'] ?>" data-name="<?= h($m['name']) ?>"><?= h($m['name']) ?>（<?= (int)$m['bands'] ?>バンド）</option><?php endforeach; ?>
         </select></label>
     <div class="form-actions field--wide"><button class="btn btn--primary" type="submit">統合する</button></div>
 </form>

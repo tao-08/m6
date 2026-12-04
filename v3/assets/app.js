@@ -120,6 +120,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupAliasField();
   setupInstrumentHex();
   setupHistoryDiff();
+  setupOmnibusCount();
   setupInstrumentPreview();
   setupInstrumentAutosave();
   setupInstrumentColorPicker();

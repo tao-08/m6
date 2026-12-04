@@ -52,7 +52,7 @@ function render_history_preview(array $preview, bool $asLog = false): void
                     <span class="muted small"><?= h($typeNames[$p['type']]) ?></span> <?= $name($p) ?></h2>
                 <?php if ($asLog): ?>
                 <?php elseif ($p['kind'] === 'delete'): ?>
-                    <p class="small">この変更で追加されたものなので、<strong>中のバンド・メンバー・セトリごと消えます</strong>。</p>
+                    <p class="small">この変更で追加されたものなので、<strong>中のバンド・メンバー・セットリストごと消えます</strong>。</p>
                 <?php elseif ($p['kind'] === 'revive'): ?>
                     <p class="small">今は削除されています。変更前の状態で<strong>同じ ID のまま復活します</strong>。</p>
                 <?php endif; ?>
