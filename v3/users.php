@@ -34,7 +34,8 @@ if (is_post()) {
     }
     $userId = (int)($_POST['user_id'] ?? 0);
     $action = $_POST['action'] ?? '';
-    $adminCount = (int)$pdo->query('SELECT COUNT(*) FROM user_account WHERE is_admin')->fetchColumn();
+    // 管理者の行をロックして数える（同時に2人が外し合って管理者が0人になるのを防ぐ。トランザクションの中で呼ぶ）
+    $lockedAdminCount = static fn(): int => count($pdo->query('SELECT user_id FROM user_account WHERE is_admin = 1 FOR UPDATE')->fetchAll());
     $st = $pdo->prepare('SELECT * FROM user_account WHERE user_id = ?');
     $st->execute([$userId]);
     $target = $st->fetch();
@@ -48,16 +49,28 @@ if (is_post()) {
         $role = (string)($_POST['role'] ?? '');
         if (!in_array($role, ['member', 'executive', 'admin'], true)) {
             flash('権限を選択してください', 'error');
-        } elseif ($role !== 'admin' && $target['is_admin'] && $adminCount <= 1) {
-            flash('最後の管理者は外せません（先に別の人を管理者にしてください）', 'error');
         } else {
-            $pdo->prepare('UPDATE user_account SET is_admin = ?, is_executive = ? WHERE user_id = ?')
-                ->execute([(int)($role === 'admin'), (int)($role === 'executive'), $userId]);
-            if ($userId === $me['user_id']) {
+            $pdo->beginTransaction();
+            try {
+                $blocked = $role !== 'admin' && $target['is_admin'] && $lockedAdminCount() <= 1;
+                if (!$blocked) {
+                    $pdo->prepare('UPDATE user_account SET is_admin = ?, is_executive = ? WHERE user_id = ?')
+                        ->execute([(int)($role === 'admin'), (int)($role === 'executive'), $userId]);
+                }
+                $pdo->commit();
+            } catch (Throwable $e) {
+                $pdo->rollBack();
+                throw $e;
+            }
+            if ($blocked) {
+                flash('最後の管理者は外せません。先に別の人を管理者にしてください', 'error');
+            } elseif ($userId === $me['user_id']) {
                 $_SESSION['user']['admin'] = $role === 'admin';
                 $_SESSION['user']['executive'] = $role === 'executive';
+                flash("{$target['name']} さんの権限を変更しました");
+            } else {
+                flash("{$target['name']} さんの権限を変更しました");
             }
-            flash("{$target['name']} さんの権限を変更しました");
         }
     } elseif ($action === 'link') {
         $memberId = (int)($_POST['member_id'] ?? 0);
@@ -83,11 +96,14 @@ if (is_post()) {
             flash('自分自身は無効化できません', 'error');
         } elseif ($target['deactivated_at'] !== null) {
             flash('このアカウントは既に無効化されています', 'error');
-        } elseif (!empty($target['is_admin']) && $adminCount <= 1) {
-            flash('最後の管理者は無効化できません', 'error');
         } else {
             $pdo->beginTransaction();
             try {
+                if (!empty($target['is_admin']) && $lockedAdminCount() <= 1) {
+                    $pdo->rollBack();
+                    flash('最後の管理者は無効化できません', 'error');
+                    redirect(users_url($_GET));
+                }
                 // 投稿・出演履歴の user_id と name は維持し、認証情報と連携情報だけを無効化する。
                 $pdo->prepare('UPDATE user_account
                     SET login_id = ?, password_hash = ?, password_changed_at = NOW(),

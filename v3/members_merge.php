@@ -38,7 +38,7 @@ if (is_post()) {
         throw $e;
     }
     // 自分のアカウントの紐付けが変わったかもしれないので、セッションも合わせる
-    if ($_SESSION['user']['member_id'] === $from) {
+    if (($_SESSION['user']['member_id'] ?? null) === $from) {
         $_SESSION['user']['member_id'] = $to;
     }
     flash("「{$names[$from]}」を「{$names[$to]}」に統合しました");

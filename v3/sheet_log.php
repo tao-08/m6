@@ -43,23 +43,23 @@ render_header('PDF作成ログ');
 <?php if (!$rows): ?>
     <div class="empty card"><p class="empty__title">ログはまだありません</p></div>
 <?php else: ?>
-    <div class="table-scroll">
+    <div class="card table-card"><div class="table-scroll table-scroll--flush">
         <table class="table">
             <thead><tr><th>日時</th><th>ユーザー</th><th>バンド</th><th>出演日</th><th>型紙</th></tr></thead>
             <tbody>
             <?php foreach ($rows as $r): ?>
                 <tr>
-                    <td><?= h(fmt_datetime($r['created_at'])) ?></td>
-                    <td><?= $r['user_name'] !== null ? h($r['user_name']) : '<span class="muted">削除済み</span>' ?></td>
-                    <td><?php if ($r['band_id'] !== null): ?><a href="band?id=<?= (int)$r['band_id'] ?>"><?= h($r['band_name'] ?: '（無題）') ?></a>
-                        <?php else: ?><?= h($r['band_name'] ?: '（無題）') ?><?php endif; ?></td>
-                    <td><?= h($r['held_on']) ?></td>
-                    <td><?= h($templates[$r['template_key']]['label'] ?? $r['template_key']) ?></td>
+                    <td class="nowrap"><?= h(fmt_datetime($r['created_at'])) ?></td>
+                    <td><?= $r['user_name'] !== null ? h($r['user_name']) : '<span class="muted">退会ユーザー</span>' ?></td>
+                    <td><?php if ($r['band_id'] !== null): ?><a href="band?id=<?= (int)$r['band_id'] ?>"><?= h($r['band_name'] ?: '無題') ?></a>
+                        <?php else: ?><?= h($r['band_name'] ?: '無題') ?><?php endif; ?></td>
+                    <td class="nowrap"><?= h($r['held_on']) ?></td>
+                    <td><?= h($templates[$r['template_key']]['label'] ?? '不明') ?></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
         </table>
-    </div>
+    </div></div>
     <nav class="history-pager" aria-label="ページ">
         <?php if ($page > 1): ?><a class="btn btn--ghost btn--sm" href="<?= h($pageUrl($page - 1)) ?>">← 新しい順</a><?php else: ?><span></span><?php endif; ?>
         <?php if ($hasMore): ?><a class="btn btn--ghost btn--sm" href="<?= h($pageUrl($page + 1)) ?>">古い順 →</a><?php endif; ?>

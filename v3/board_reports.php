@@ -21,20 +21,30 @@ if (is_post()) {
     $postId = (int)($_POST['post_id'] ?? 0);
     $action = (string)($_POST['action'] ?? '');
     if (in_array($action, ['approve', 'reject'], true)) {
-        // 請求中（disclosure = 1）のものだけ。二重に押されても1回しか通らない
-        $st = $pdo->prepare('UPDATE board_post SET disclosure = ? WHERE post_id = ? AND disclosure = 1');
-        $st->execute([$action === 'approve' ? 2 : 3, $postId]);
-        if ($st->rowCount() && $action === 'approve') {
-            $st = $pdo->prepare('SELECT p.user_id, p.thread_id, t.title FROM board_post p JOIN board_thread t ON t.thread_id = p.thread_id WHERE p.post_id = ?');
-            $st->execute([$postId]);
-            if (($p = $st->fetch()) && $p['user_id'] !== null) {
-                $pdo->prepare('INSERT INTO notice (user_id, target_user_id, category_id, is_important, title, body, link_url) VALUES (?, ?, ?, 1, ?, ?, ?)')
-                    ->execute([(int)$admin['user_id'], (int)$p['user_id'], board_notice_category(), 'あなたの投稿の名前が開示されました',
-                        '[[board_thread?id=' . (int)$p['thread_id'] . '|' . $p['title'] . ']] のあなたの書き込みは、通報により名前が開示されました',
-                        'board_thread?id=' . (int)$p['thread_id'] . '&page=' . board_post_page((int)$p['thread_id'], $postId) . '#p' . $postId]);
+        // 請求中（disclosure = 1）のものだけ。二重に押されても1回しか通らない。開示とお知らせは一緒に確定する
+        $pdo->beginTransaction();
+        try {
+            $st = $pdo->prepare('UPDATE board_post SET disclosure = ? WHERE post_id = ? AND disclosure = 1');
+            $st->execute([$action === 'approve' ? 2 : 3, $postId]);
+            if ($st->rowCount() && $action === 'approve') {
+                $st = $pdo->prepare('SELECT p.user_id, p.thread_id, t.title FROM board_post p JOIN board_thread t ON t.thread_id = p.thread_id WHERE p.post_id = ?');
+                $st->execute([$postId]);
+                if (($p = $st->fetch()) && $p['user_id'] !== null) {
+                    $pdo->prepare('INSERT INTO notice (user_id, target_user_id, category_id, is_important, title, body, link_url) VALUES (?, ?, ?, 1, ?, ?, ?)')
+                        ->execute([(int)$admin['user_id'], (int)$p['user_id'], board_notice_category(), 'あなたの投稿の名前が開示されました',
+                            '[[board_thread?id=' . (int)$p['thread_id'] . '|' . $p['title'] . ']] のあなたの書き込みは、通報により名前が開示されました',
+                            'board_thread?id=' . (int)$p['thread_id'] . '&page=' . board_post_page((int)$p['thread_id'], $postId) . '#p' . $postId]);
+                }
+                $done = true;
+            } else {
+                $done = $st->rowCount() > 0;
             }
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
         }
-        flash($st->rowCount() ? ($action === 'approve' ? '開示しました' : '却下しました') : '処理できませんでした', $st->rowCount() ? 'success' : 'error');
+        flash($done ? ($action === 'approve' ? '開示しました' : '却下しました') : '処理できませんでした', $done ? 'success' : 'error');
     }
     redirect('board_reports');
 }
@@ -95,7 +105,7 @@ render_header('通報の管理');
                     <?= csrf_field() ?><input type="hidden" name="post_id" value="<?= (int)$r['post_id'] ?>"><input type="hidden" name="action" value="approve">
                     <button class="btn btn--primary btn--sm" type="submit">許可</button>
                 </form>
-                <form method="post">
+                <form method="post" onsubmit="return confirm('この通報を却下します。取り消せません。却下しますか？')">
                     <?= csrf_field() ?><input type="hidden" name="post_id" value="<?= (int)$r['post_id'] ?>"><input type="hidden" name="action" value="reject">
                     <button class="btn btn--ghost btn--sm" type="submit">却下</button>
                 </form>
