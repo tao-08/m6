@@ -27,7 +27,10 @@ if (!$member) {
 
 // ---- 出演履歴（新しい順） ----
 //   is_last: その日の最大 play_order と同じなら 1（トリ）。総バンド数まで登録されていない日程は 0（HEADLINER_SQL）
+//   setlist_count: 登録済みの曲数（song_count 以上なら「セットリスト登録済」）
 $st = $pdo->prepare('SELECT b.band_id, b.name AS band_name, b.play_order, b.song_count,
+        (SELECT COUNT(*) FROM song s WHERE s.band_id = b.band_id AND s.is_se = 0) AS setlist_count,
+        (SELECT COUNT(*) FROM song s WHERE s.band_id = b.band_id AND s.is_se = 0 AND s.track_id IS NOT NULL) AS linked_count,
         ld.live_day_id, ld.label, ld.held_on AS date, lm.live_id, lm.fiscal_year AS year, lm.name AS live_name, v.name AS venue_name, ld.venue_id,
         (last.max_order IS NOT NULL) AS is_last
     FROM (' . MEMBERSHIP_SQL . ') bm
@@ -715,7 +718,8 @@ $filterHtml = stats_filter_form($sf, ['id' => $memberId], ' data-live'); ?>
                                         <?php if (isset($viewerBandIds[(int)$b['band_id']])): ?><span class="tag tag--mine history__mine">出演</span><?php endif; ?>
                                     </span>
                                     <span class="history__tags">
-                                        <!-- そのバンドでのパート（Vo と Gt なら「Vo/Gt」1つ） -->
+                                        <!-- セットリスト登録済なら楽器ラベルの左に ✓、その後にそのバンドでのパート（Vo と Gt なら「Vo/Gt」1つ） -->
+                                        <?= setlist_badge((int)$b['setlist_count'], (int)$b['song_count'], (int)$b['linked_count']) ?>
                                         <?php foreach ($partsByBand[(int)$b['band_id']] ?? [] as $p): ?><?= part_badge($p) ?><?php endforeach; ?>
                                     </span>
                                 </li>
