@@ -55,7 +55,7 @@ $pdo = db();
 
 $tabs = [
     'venue'      => ['会場', '名前の変更・統合・削除ができます。使われている会場は削除できません。'],
-    'day'        => ['日程名', '標準の日程名は変更できません。既にある日程名に変えると統合されます。'],
+    'day'        => ['日程名', '標準の日程名は変更できません。すでにある日程名に変えると統合されます。'],
     'artist'     => ['アーティスト', '名前・ふりがな・別称は入力すると保存されます。統合、削除、オムニバス化もできます。'],
     'role'       => ['係', '名前の変更・統合・削除ができます。付いている人がいる係は削除できません。'],
 ];
@@ -538,7 +538,7 @@ render_header($tabs[$tab][0]);
                         <span class="strong"><?= h($d['label']) ?></span> <span class="muted small">標準</span>
                     <?php else: ?>
                         <!-- 既にある日程名にすると統合されるので、確認を出す -->
-                        <form method="post" class="row-form" data-confirm="日程名「<?= h($d['label']) ?>」を変更します。既にある日程名にすると統合され、元に戻せません。よろしいですか？"><?= csrf_field() ?>
+                        <form method="post" class="row-form" data-confirm="日程名「<?= h($d['label']) ?>」を変更します。すでにある日程名にすると統合され、元に戻せません。よろしいですか？"><?= csrf_field() ?>
                             <input type="hidden" name="tab" value="day">
                             <input type="hidden" name="action" value="rename">
                             <input type="hidden" name="label" value="<?= h($d['label']) ?>">
@@ -565,7 +565,7 @@ render_header($tabs[$tab][0]);
                 <td class="num"><a href="artist?id=<?= (int)$a['artist_id'] ?>"><?= (int)$a['used'] ?></a></td>
                 <td>
                     <?php if ((int)$a['used'] > 0 && (int)$a['setlist'] === (int)$a['used']): // 全部のバンドが登録済 → ✓ ?>
-                        <?= check_badge('セットリスト登録済（全' . (int)$a['used'] . '組）', 'セットリスト') ?>
+                        <?= check_badge('セットリスト登録済み（全' . (int)$a['used'] . '組）', 'セットリスト') ?>
                     <?php elseif ((int)$a['setlist'] > 0): ?>
                         <span class="muted small"><?= (int)$a['setlist'] ?>/<?= (int)$a['used'] ?> 組</span>
                     <?php endif; ?>

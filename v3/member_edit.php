@@ -80,7 +80,7 @@ if (mb_strlen($newRole) > 30) {
 $st = $pdo->prepare('SELECT 1 FROM member WHERE name = ? AND member_id <> ?');
 $st->execute([$name, $memberId]);
 if ($st->fetchColumn()) {
-    $errors[] = "「{$name}」は既に別のメンバーとして登録されています（同じ人なら管理者に統合を依頼してください）";
+    $errors[] = "「{$name}」はすでに別のメンバーとして登録されています（同じ人なら管理者に統合を依頼してください）";
 }
 
 if ($errors) {

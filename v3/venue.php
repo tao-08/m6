@@ -345,7 +345,7 @@ render_header($venue['name'], 'tools');
                 <div class="venue-edit__row">
                     <input type="hidden" name="id[]" value="<?= (int)$s['venue_station_id'] ?>">
                     <input autocomplete="off" type="text" class="grow" name="name[]" maxlength="50" value="<?= h($s['station_name']) ?>" placeholder="駅名" aria-label="駅名">
-                    <input type="number" name="minutes[]" min="0" max="999" value="<?= h($s['walk_minutes']) ?>" placeholder="徒歩(分)" aria-label="徒歩の分数">
+                    <input type="number" name="minutes[]" min="0" max="999" value="<?= h($s['walk_minutes']) ?>" placeholder="徒歩（分）" aria-label="徒歩の分数">
                 </div>
             <?php endforeach; ?>
             <div><button type="submit" class="btn btn--primary btn--sm" title="駅名を空にした行は削除"><?= icon('save') ?> 駅を保存</button></div>

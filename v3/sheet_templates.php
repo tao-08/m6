@@ -392,7 +392,7 @@ render_header('セッティングシート編集', 'tools');
             <input type="file" name="pdf" accept="application/pdf,.pdf"<?= $editing ? '' : ' required' ?>>
         </label>
         <div class="field">
-            <span>登録済テンプレートから編集する</span>
+            <span>登録済みテンプレートから編集する</span>
             <span class="row">
                 <select data-sample aria-label="見本にする型紙">
                     <option value="">テンプレートを選択</option>

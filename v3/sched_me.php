@@ -756,7 +756,7 @@ render_header('マイスケジュール', 'tools');
             <div class="sch-step__body">
                 <div class="tabs">
                     <button type="button" class="tab" data-cal-kind="google" data-label="Google"><?= icon('event') ?>Google</button>
-                    <button type="button" class="tab" data-cal-kind="icloud" data-label="iPhone (iCloud)"><?= icon('smartphone') ?>iPhone (iCloud)</button>
+                    <button type="button" class="tab" data-cal-kind="icloud" data-label="iPhone（iCloud）"><?= icon('smartphone') ?>iPhone（iCloud）</button>
                     <button type="button" class="tab" data-cal-kind="other" data-label="その他"><?= icon('more_horiz') ?>その他</button>
                 </div>
             </div>

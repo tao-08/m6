@@ -1798,7 +1798,7 @@
 
         // ---- リセット: 部品を全部消す ----
         $('[data-stage-reset]').addEventListener('click', () => {
-            if (state.items.length === 0 || !confirm('セット図の部品を全部消します。元に戻せません。よろしいですか？')) {
+            if (state.items.length === 0 || !confirm('セット図の部品をすべて消します。元に戻せません。よろしいですか？')) {
                 return;
             }
             state.items = [];
