@@ -20,7 +20,10 @@ $groups = [
         ['members_merge', 'merge', 'メンバーの統合'],
     ],
     'データ' => [
-        ['masters', 'category', '会場・日程名・係・アーティスト'],
+        ['admin_venues', 'location_on', '会場'],
+        ['admin_days', 'event', '日程名'],
+        ['admin_roles', 'label', '係'],
+        ['admin_artists', 'mic', 'アーティスト'],
         ['instruments', 'piano', '楽器'],
     ],
     '記録' => [

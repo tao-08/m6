@@ -94,7 +94,7 @@ function bindAutosave(input, opts) {
 }
 
 /**
- * 管理 > アーティスト（masters.php）の名前・ふりがな・別称を、保存ボタンなしで自動保存する。
+ * 管理 > アーティスト（admin_artists.php）の名前・ふりがな・別称を、保存ボタンなしで自動保存する。
  *   対象: input[data-artist-save="name|name_kana|aliases"][data-artist-id]（送り先は api_artist_save.php）
  */
 function setupArtistAutosave() {

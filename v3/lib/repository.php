@@ -91,7 +91,7 @@ function find_or_create_role(PDO $pdo, string $name): int
 }
 
 /**
- * 会場・係の並び順を1つ上（$up = true）か下へ動かす（masters.php の ↑↓）。
+ * 会場・係の並び順を1つ上（$up = true）か下へ動かす（admin_venues.php・admin_roles.php の ↑↓）。
  *   全部を今の順に読んで、PHP の配列で隣と入れ替え、sort_order を 1, 2, 3 … で付け直す。
  *   数十行しかないので全部書き直しても軽いし、sort_order が重なっていても（同じ数字が2つ）必ず正しく直る。
  * $table / $idCol は SQL に直接入るので、プログラムに書いた決まった名前しか渡さないこと（ユーザーの入力は渡さない）
@@ -113,7 +113,7 @@ function move_sort_order(PDO $pdo, string $table, string $idCol, int $id, bool $
     $pdo->commit();
 }
 
-/** そのメンバーの係 [role_id => 名前]（masters.php で決めた並び順） */
+/** そのメンバーの係 [role_id => 名前]（admin_roles.php で決めた並び順） */
 function member_roles(PDO $pdo, int $memberId): array
 {
     $st = $pdo->prepare('SELECT r.role_id, r.name FROM member_role mr JOIN role r ON r.role_id = mr.role_id
