@@ -1104,6 +1104,16 @@ function embed_mode(?bool $set = null): bool
     return $on;
 }
 
+/** 管理者ページ配下の画面の先頭に置くパンくず。$here があれば、その名前の1段下に置く */
+function admin_crumbs(?string $here = null, ?string $href = null): string
+{
+    $html = '<nav class="crumbs"><a href="admin">管理者ページ</a>';
+    if ($here !== null) {
+        $html .= '<span>/</span>' . ($href !== null ? '<a href="' . h($href) . '">' . h($here) . '</a>' : '<span>' . h($here) . '</span>');
+    }
+    return $html . '</nav>';
+}
+
 /** ヘッダー（<html> 〜 <main>）を出す。$active はナビのどこを光らせるか */
 function render_header(string $title, string $active = ''): void
 {

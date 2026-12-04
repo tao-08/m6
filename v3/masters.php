@@ -369,8 +369,8 @@ render_header($tabs[$tab][0] . 'の管理');
 ?>
 <section class="hero">
     <div>
-        <p class="eyebrow">Admin</p>
-        <h1 class="display">会場・日程名・係・アーティストの管理</h1>
+        <?= admin_crumbs() ?>
+        <h1 class="display display--sm">会場・日程名・係・アーティストの管理</h1>
         <p class="muted"><?= h($tabs[$tab][1]) ?></p>
     </div>
     <dl class="stats"><div><dt><?= h($tabs[$tab][0]) ?></dt><dd><?= $counts[$tab] ?></dd></div></dl>

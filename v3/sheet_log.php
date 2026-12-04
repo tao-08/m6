@@ -35,8 +35,8 @@ render_header('PDF作成ログ');
 ?>
 <section class="hero">
     <div>
-        <p class="eyebrow">Admin</p>
-        <h1 class="display">PDF作成ログ</h1>
+        <?= admin_crumbs() ?>
+        <h1 class="display display--sm">PDF作成ログ</h1>
     </div>
 </section>
 
@@ -60,8 +60,8 @@ render_header('PDF作成ログ');
             </tbody>
         </table>
     </div>
-    <nav class="history-pager">
-        <?php if ($page > 1): ?><a class="btn btn--ghost btn--sm" href="<?= h($pageUrl($page - 1)) ?>">← 新しい順</a><?php endif; ?>
+    <nav class="history-pager" aria-label="ページ">
+        <?php if ($page > 1): ?><a class="btn btn--ghost btn--sm" href="<?= h($pageUrl($page - 1)) ?>">← 新しい順</a><?php else: ?><span></span><?php endif; ?>
         <?php if ($hasMore): ?><a class="btn btn--ghost btn--sm" href="<?= h($pageUrl($page + 1)) ?>">古い順 →</a><?php endif; ?>
     </nav>
 <?php endif; ?>

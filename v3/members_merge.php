@@ -67,8 +67,8 @@ render_header('メンバーの統合');
 ?>
 <section class="hero">
     <div>
-        <p class="eyebrow">Admin</p>
-        <h1 class="display">メンバーの統合</h1>
+        <?= admin_crumbs() ?>
+        <h1 class="display display--sm">メンバーの統合</h1>
         <p class="muted">表記ゆれで同じ人が2人いるときに、出演記録を片方にまとめます。<strong>元に戻せない</strong>ので、本当に同じ人か確認してから押してください。</p>
     </div>
 </section>

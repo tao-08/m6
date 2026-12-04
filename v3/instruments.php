@@ -115,8 +115,8 @@ render_header('楽器の管理');
 ?>
 <section class="hero">
     <div>
-        <p class="eyebrow">Admin</p>
-        <h1 class="display">楽器の管理</h1>
+        <?= admin_crumbs() ?>
+        <h1 class="display display--sm">楽器の管理</h1>
     </div>
     <dl class="stats"><div><dt>楽器</dt><dd><?= count($list) ?></dd></div></dl>
 </section>

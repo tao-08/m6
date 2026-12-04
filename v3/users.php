@@ -161,8 +161,8 @@ render_header('ユーザー管理');
 ?>
 <section class="hero">
     <div>
-        <p class="eyebrow">Admin</p>
-        <h1 class="display">ユーザー管理</h1>
+        <?= admin_crumbs() ?>
+        <h1 class="display display--sm">ユーザー管理</h1>
         <?php if ($invite === ''): ?>
             <p class="muted"><?= icon('warning') ?> 今は誰でも新規登録できます。下の「招待コード」を設定すると、合言葉を知っている人だけが登録できるようになります。</p>
         <?php endif; ?>

@@ -189,8 +189,8 @@ render_header('メンバープロフィールの一括編集');
 ?>
 <section class="hero">
     <div>
-        <p class="eyebrow">Admin</p>
-        <h1 class="display">メンバープロフィールの一括編集</h1>
+        <?= admin_crumbs() ?>
+        <h1 class="display display--sm">メンバープロフィールの一括編集</h1>
         <p class="muted">入学年度が空の人は、集計やメンバー一覧の学年の絞り込みに出てきません。ふりがなは名前の並び順と検索に使います。まとめて入力して「保存」を押してください。空欄にすると未登録に戻ります。</p>
     </div>
     <dl class="stats"><div><dt>未登録</dt><dd><?= $unknownCount ?></dd></div></dl>

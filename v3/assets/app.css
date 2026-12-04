@@ -203,12 +203,6 @@ a:hover { color: var(--accent); }
 .usermenu__panel a, .usermenu__panel .linkbtn { padding: 8px 10px; border-radius: var(--r-md); text-align: left; }
 .usermenu__panel a:hover, .usermenu__panel .linkbtn:hover { background: var(--surface-2); color: var(--text); }
 .usermenu__name { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; font-weight: 700; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
-/* 管理者専用メニュー: ログアウトの下に、単色の背景で区切って一般メニューと見分けられるようにする */
-.usermenu__admin { display: grid; gap: 2px; margin-top: 6px; padding: 6px; border-radius: var(--r-md);
-  border: 1px solid var(--border);
-  background: var(--surface-2); }
-.usermenu__admin-label { padding: 2px 4px 4px; font-size: var(--fs-2xs); font-weight: 700; letter-spacing: .04em; color: var(--muted); }
-.usermenu__panel .usermenu__admin a:hover { background: var(--surface); }
 .linkbtn { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; width: 100%; }
 
 /* ===== 4. 文字・見出し ===== */
@@ -1615,6 +1609,7 @@ button.flag-toggle { border: 0; background: none; font: inherit; } /* 確認済�
 .history-item__units ul { margin: 6px 0 0; padding-left: 1.2em; display: grid; gap: 2px; }
 .history-item__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .history-item__foot .muted .icon { font-size: 16px; vertical-align: -3px; }
+@media (max-width: 600px) { .hide-sm { display: none; } } /* スマホで隠す列（表の th / td に付ける） */
 .history-pager { display: flex; justify-content: space-between; gap: 8px; margin-top: 14px; }
 /* 戻す前の確認（history.php?op=ID）: 変わるもの1つ = 1枚。「今」は赤、「戻した後」は緑の薄い背景 */
 .history-preview { display: grid; gap: 10px; }

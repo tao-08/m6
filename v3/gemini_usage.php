@@ -75,9 +75,10 @@ $total = array_sum(array_column($rows, 'usd'));
 $thisMonth = $searchMonth[date('Y-m')] ?? 0;
 $searchUsd = max(0, $thisMonth - USAGE_SEARCH_FREE) * USAGE_SEARCH_PRICE;
 
-render_header('Gemini の使用量', 'tools');
+render_header('Gemini の使用量');
 ?>
-<h1>Gemini の使用量</h1>
+<?= admin_crumbs() ?>
+<h1 class="display display--sm">Gemini の使用量</h1>
 <div class="card">
     <p>直近<?= USAGE_DAYS ?>日 約 <b>$<?= number_format($total, 2) ?></b>
         <span class="muted small">・今月の Google 検索 <?= number_format($thisMonth) ?> / <?= number_format(USAGE_SEARCH_FREE) ?>回<?= $searchUsd > 0 ? '・超過分 約 $' . number_format($searchUsd, 2) : '' ?></span></p>

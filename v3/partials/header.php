@@ -279,26 +279,15 @@ $nav = [
                     <!-- メンバー未紐付けだとマイページが無い。紐付けは管理者がユーザー管理で行う（アカウント設定に案内を出している） -->
                     <a href="account">マイページ <span class="muted small">（管理者の紐付け待ち）</span></a>
                 <?php endif; ?>
+                <?php if ($user['admin']): ?>
+                    <a href="admin">管理者ページ</a>
+                <?php endif; ?>
                 <a href="account">アカウント設定</a>
                 <a href="contact">問い合わせ・要望</a>
                 <button type="button" class="linkbtn" data-tutorial-open>チュートリアル</button>
                 <!-- スマホ・タブレットだけ出す（.touch-only）。ホーム画面から開いているときは、もう追加済みなので出さない。説明は partials/add_to_home.php -->
                 <button type="button" class="linkbtn touch-only" data-a2hs-open>ホーム画面に追加する</button>
                 <form method="post" action="logout"><?= csrf_field() ?><button type="submit" class="linkbtn">ログアウト</button></form>
-                <?php if ($user['admin']): ?>
-                    <!-- 管理者専用のメニューは単色の背景の枠でまとめて、一般メニューと見分けられるようにする -->
-                    <div class="usermenu__admin">
-                        <div class="usermenu__admin-label">管理者専用メニュー</div>
-                        <a href="users">ユーザー管理</a>
-                        <a href="history">変更履歴</a>
-                        <a href="board_reports">通報の管理</a>
-                        <a href="sheet_log">PDF作成ログ</a>
-                        <a href="members_merge">メンバーの統合</a>
-                        <a href="members_entry">メンバープロフィールの一括編集</a>
-                        <a href="masters">会場・日程名・係・アーティストの管理</a>
-                        <a href="instruments">楽器の管理</a>
-                    </div>
-                <?php endif; ?>
             </div>
         </details>
         <?php endif; ?>

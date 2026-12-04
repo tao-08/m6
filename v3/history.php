@@ -116,7 +116,7 @@ if (ctype_digit((string)($_GET['op'] ?? ''))) {
     ?>
     <section class="hero">
         <div>
-            <p class="eyebrow">Admin · 変更履歴</p>
+            <?= admin_crumbs('変更履歴', 'history') ?>
             <h1 class="display display--sm">復元内容</h1>
             <p><span class="tag"><?= h(CHANGE_ACTIONS[$op['action']] ?? $op['action']) ?></span>
                 <span class="muted small mono">#<?= $opId ?></span>
@@ -200,8 +200,8 @@ render_header('変更履歴');
 ?>
 <section class="hero">
     <div>
-        <p class="eyebrow">Admin</p>
-        <h1 class="display">変更履歴</h1>
+        <?= admin_crumbs() ?>
+        <h1 class="display display--sm">変更履歴</h1>
         <p class="muted small">誰が・いつ・何を変えたかの記録です（1年より前のものは自動で消えます）。<br>
             「この変更の前に戻す」を押すと、戻すと何がどう変わるかを確認してから、変更前の状態に戻せます。
             戻したことも履歴に残るので、間違えたらもう一度戻せます。</p>
@@ -263,8 +263,8 @@ render_header('変更履歴');
             </li>
         <?php endforeach; ?>
     </ol>
-    <nav class="history-pager">
-        <?php if ($page > 1): ?><a class="btn btn--ghost btn--sm" href="<?= h($pageUrl($page - 1)) ?>">← 新しい履歴</a><?php endif; ?>
+    <nav class="history-pager" aria-label="ページ">
+        <?php if ($page > 1): ?><a class="btn btn--ghost btn--sm" href="<?= h($pageUrl($page - 1)) ?>">← 新しい履歴</a><?php else: ?><span></span><?php endif; ?>
         <?php if ($hasMore): ?><a class="btn btn--ghost btn--sm" href="<?= h($pageUrl($page + 1)) ?>">古い履歴 →</a><?php endif; ?>
     </nav>
     <script>

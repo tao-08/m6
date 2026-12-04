@@ -44,10 +44,11 @@ function preview_card(array $t, string $state): void
     <?php
 }
 
-render_header('試聴の一括調査', 'tools');
+render_header('試聴の一括調査');
 ?>
 <link rel="stylesheet" href="<?= asset_url('assets/intro_previews.css') ?>">
-<h1>試聴の一括調査</h1>
+<?= admin_crumbs() ?>
+<h1 class="display display--sm">試聴の一括調査</h1>
 <div class="card" id="intro-previews">
     <div class="preview-head">
         <p>未調査 <b data-remaining><?= number_format($pending) ?></b>曲</p>

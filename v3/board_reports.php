@@ -64,8 +64,8 @@ render_header('通報の管理');
 ?>
 <section class="hero">
     <div>
-        <p class="eyebrow">Admin</p>
-        <h1 class="display">通報の管理</h1>
+        <?= admin_crumbs() ?>
+        <h1 class="display display--sm">通報の管理</h1>
     </div>
 </section>
 
