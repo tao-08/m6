@@ -382,7 +382,7 @@ render_header('セッティングシート編集', 'tools');
                         <button type="button" class="chip__x" data-venue-remove aria-label="外す">×</button></span>
                 <?php endforeach; ?>
             </span>
-            <?php if (!$venues): ?><span class="muted small">会場がまだありません<?= is_admin() ? '（<a href="masters">会場の管理</a>で追加）' : '' ?></span><?php endif; ?>
+            <?php if (!$venues): ?><span class="muted small">会場がまだありません<?= is_admin() ? '（<a href="admin_venues">会場</a>で追加）' : '' ?></span><?php endif; ?>
         </div>
         <!-- 会場を選ぶと、最初の会場の名前が自動で入る（登録済みの会場名なので表記揺れが無い）。書き換えたら、それからは自動で変えない -->
         <label class="field">表示用の会場名

@@ -275,7 +275,7 @@ form.row-form input, form.row-form select { flex: 1; min-width: 10em; }
 .btn-trash { width: 32px; height: 32px; border-radius: var(--r-md); display: inline-grid; place-items: center; cursor: pointer;
   border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent); background: transparent; color: var(--danger); }
 .btn-trash .icon { font-size: 20px; }
-/* 会場・係の並び替えの ↑↓（masters.php）。ゴミ箱と同じ大きさの四角 */
+/* 会場・係の並び替えの ↑↓（admin_venues.php・admin_roles.php）。ゴミ箱と同じ大きさの四角 */
 .move-btns { display: flex; gap: 4px; }
 .btn-move { width: 32px; height: 32px; border-radius: var(--r-md); display: inline-grid; place-items: center; cursor: pointer;
   border: 1px solid var(--border); background: var(--surface); color: var(--text); }
@@ -1532,7 +1532,7 @@ input[type="checkbox"], .field input[type="radio"] { accent-color: var(--accent)
 .table--edit input, .table--edit select { padding: 7px 9px; font-size: var(--fs-md); border-radius: var(--r-md); }
 .table--edit td:first-child, .table--edit th:first-child { padding-left: 20px; }
 .table--edit input[type="checkbox"] { width: 18px; height: 18px; padding: 0; }
-/* 自動保存の入力欄（masters.php のアーティスト。app.js の setupArtistAutosave）: 保存中・保存済み・失敗を枠の色で知らせる */
+/* 自動保存の入力欄（admin_artists.php。app.js の setupArtistAutosave）: 保存中・保存済み・失敗を枠の色で知らせる */
 .table--edit input.autosave { min-width: 9em; transition: border-color var(--t-base), box-shadow var(--t-base); }
 .table--edit input.autosave.is-saving { border-color: var(--muted); }
 .table--edit input.autosave.is-saved { border-color: var(--ok); box-shadow: 0 0 0 3px var(--ok-bg); }

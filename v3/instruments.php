@@ -105,7 +105,7 @@ if (is_post()) {
 $list = $pdo->query('SELECT i.instrument_id, i.short_name, i.name, i.color, ' . INSTRUMENT_USED_SQL . ' AS used
     FROM instrument i ORDER BY i.sort_order, i.instrument_id')->fetchAll();
 
-/** 消せないときのグレーアウトしたゴミ箱（masters.php と同じ見た目。押すとポップアップで理由が出る） */
+/** 消せないときのグレーアウトしたゴミ箱（admin_venues.php と同じ見た目。押すとポップアップで理由が出る） */
 function locked_mark(string $why): string
 {
     return '<span class="tooltip" data-tip="' . h($why) . '" tabindex="0">'
