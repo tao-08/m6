@@ -120,8 +120,13 @@ if (ctype_digit((string)($_GET['op'] ?? ''))) {
             <h1 class="display display--sm">元に戻す内容</h1>
             <p><span class="tag"><?= h(CHANGE_ACTIONS[$op['action']] ?? $op['action']) ?></span>
                 <span class="muted small mono">#<?= $opId ?></span>
-                <span class="small"><?= h(fmt_datetime($op['created_at'])) ?> · <?= $op['user_name'] !== null ? h($op['user_name']) : '削除済みのユーザー' ?></span></p>
+                <span class="small"><?= h(fmt_datetime($op['created_at'])) ?> · <?= $op['user_name'] !== null ? h($op['user_name']) : '退会ユーザー' ?></span></p>
             <p><?= h($op['summary']) ?></p>
+            <p>
+                <?php foreach (['change' => '変更', 'delete' => '削除', 'revive' => '復活'] as $pk => $pl): $pn = count(array_filter($preview, static fn($p) => $p['kind'] === $pk)); if ($pn): ?>
+                    <span class="tag tag--<?= $pk ?>"><?= $pl ?> <?= $pn ?></span>
+                <?php endif; endforeach; ?>
+            </p>
             <p class="muted small">「元に戻す」を押すと、今の状態が下の「戻した後」になります。</p>
         </div>
     </section>
@@ -131,7 +136,7 @@ if (ctype_digit((string)($_GET['op'] ?? ''))) {
             <p><?= icon('warning', 'flag-icon') ?> この後に、同じバンド・日程への変更が <?= count($later) ?> 件あります。戻すと、それも取り消されます。</p>
             <ul class="small">
                 <?php foreach ($later as $l): ?>
-                    <li>#<?= (int)$l['op_id'] ?> <?= h(CHANGE_ACTIONS[$l['action']] ?? $l['action']) ?> · <?= h(fmt_datetime($l['created_at'])) ?> · <?= $l['user_name'] !== null ? h($l['user_name']) : '削除済みのユーザー' ?> · <?= h($l['summary']) ?></li>
+                    <li>#<?= (int)$l['op_id'] ?> <?= h(CHANGE_ACTIONS[$l['action']] ?? $l['action']) ?> · <?= h(fmt_datetime($l['created_at'])) ?> · <?= $l['user_name'] !== null ? h($l['user_name']) : '退会ユーザー' ?> · <?= h($l['summary']) ?></li>
                 <?php endforeach; ?>
             </ul>
         </div>
@@ -152,8 +157,25 @@ if (ctype_digit((string)($_GET['op'] ?? ''))) {
 
 // ---------- 一覧 ----------
 $page = max(1, (int)($_GET['page'] ?? 1));
-$where = $liveFilter !== null ? 'WHERE o.live_id = ?' : '';
-$params = $liveFilter !== null ? [$liveFilter] : [];
+// 種類の絞り込み（決まった値だけ受け付ける）
+$kindGroups = [
+    'band' => ['バンド', ['band_add', 'band_edit', 'band_delete', 'setlist', 'flag_check', 'timetable', 'youtube', 'drive']],
+    'live' => ['ライブ', ['live_add', 'live_edit', 'live_merge', 'day_delete', 'import']],
+    'restore' => ['元に戻した', ['restore']],
+];
+$kind = isset($kindGroups[(string)($_GET['kind'] ?? '')]) ? (string)$_GET['kind'] : '';
+$conds = [];
+$params = [];
+if ($liveFilter !== null) {
+    $conds[] = 'o.live_id = ?';
+    $params[] = $liveFilter;
+}
+if ($kind !== '') {
+    $acts = $kindGroups[$kind][1];
+    $conds[] = 'o.action IN (' . implode(',', array_fill(0, count($acts), '?')) . ')';
+    array_push($params, ...$acts);
+}
+$where = $conds ? 'WHERE ' . implode(' AND ', $conds) : '';
 
 // 1件多く取って「次のページがあるか」を知る
 $st = $pdo->prepare("SELECT o.*, u.name AS user_name, r.name AS restored_name
@@ -194,7 +216,8 @@ $filterName = null;
 if ($liveFilter !== null) {
     $filterName = change_label($pdo, 'live', $liveFilter);
 }
-$pageUrl = static fn(int $p) => 'history?' . http_build_query(array_filter(['live' => $liveFilter, 'page' => $p > 1 ? $p : null]));
+$tabUrl = static fn(string $k) => 'history?' . http_build_query(array_filter(['live' => $liveFilter, 'kind' => $k !== '' ? $k : null]));
+$pageUrl = static fn(int $p) => 'history?' . http_build_query(array_filter(['live' => $liveFilter, 'kind' => $kind !== '' ? $kind : null, 'page' => $p > 1 ? $p : null]));
 
 render_header('変更履歴');
 ?>
@@ -209,8 +232,14 @@ render_header('変更履歴');
     </div>
 </section>
 
+<nav class="tabs tabs--static no-print" aria-label="種類">
+    <?php foreach (['' => ['すべて']] + $kindGroups as $k => [$label]): ?>
+        <a class="tab<?= $k === $kind ? ' is-active' : '' ?>" href="<?= h($tabUrl((string)$k)) ?>"<?= $k === $kind ? ' aria-current="page"' : '' ?>><?= h($label) ?></a>
+    <?php endforeach; ?>
+</nav>
+
 <?php if (!$ops): ?>
-    <div class="empty card"><p class="empty__title">変更履歴はまだありません</p></div>
+    <div class="empty card"><p class="empty__title">変更履歴はありません</p><?php if ($page > 1): ?><p><a href="<?= h($pageUrl(1)) ?>">最初のページへ</a></p><?php endif; ?></div>
 <?php else: ?>
     <ol class="history-list">
         <?php foreach ($ops as $o):
@@ -265,25 +294,5 @@ render_header('変更履歴');
         <?php if ($page > 1): ?><a class="btn btn--ghost btn--sm" href="<?= h($pageUrl($page - 1)) ?>">← 新しい履歴</a><?php else: ?><span></span><?php endif; ?>
         <?php if ($hasMore): ?><a class="btn btn--ghost btn--sm" href="<?= h($pageUrl($page + 1)) ?>">古い履歴 →</a><?php endif; ?>
     </nav>
-    <script>
-    // 「変わったもの」を初めて開いたときに、戻すと何がどう変わるかの表を読み込む（一覧を開くたびに全部計算すると重いので）
-    document.querySelectorAll('.history-item__units[data-diff-src]').forEach((box) => {
-        box.addEventListener('toggle', async () => {
-            if (!box.open || box.dataset.loaded) return;
-            box.dataset.loaded = '1';
-            const compare = box.querySelector('.history-item__compare');
-            const body = box.querySelector('.history-item__compare-body');
-            compare.hidden = false;
-            try {
-                const res = await fetch(box.dataset.diffSrc, { credentials: 'same-origin' });
-                if (!res.ok) throw new Error(res.status);
-                body.innerHTML = await res.text(); // サーバーが h() を通して作った HTML
-            } catch (e) {
-                body.innerHTML = '<p class="muted small">読み込めませんでした。「この変更の前に戻す」から確認できます。</p>';
-                delete box.dataset.loaded;
-            }
-        });
-    });
-    </script>
 <?php endif; ?>
 <?php render_footer();

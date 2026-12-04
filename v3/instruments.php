@@ -10,8 +10,8 @@
  *    色も assets/app.css に固定で書いてある。
  *
  *  それ以外の楽器（Perc / Vn / Sax / Prog / Harm と、名簿の取り込みで「etc」から追加された楽器）
- *    追加 … 表の一番下の行（略称・正式名称・色を入れて ＋）。create_instrument（lib/repository.php）で作る
-    保存 … 保存ボタンは無く、色（'#rrggbb'）・略称（UNIQUE。10文字まで）・正式名称（30文字まで）は
+ *    追加 … 表の一番上の行（略称・正式名称・色を入れて ＋）。create_instrument（lib/repository.php）で作る
+ *    保存 … 保存ボタンは無く、色（'#rrggbb'）・略称（UNIQUE。10文字まで）・正式名称（30文字まで）は
  *            入力が止まって約0.8秒後に1項目ずつ自動保存（api_instrument_save.php / app_admin.js の setupInstrumentAutosave）
  *            色は instrument.color に入り、ページの <head> の <style> で付く（lib/bootstrap.php の instrument_color_css）
  *    削除 … 使われていない楽器はそのまま消す。
@@ -29,6 +29,7 @@ require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/repository.php';
 require_admin();
 
+const INSTRUMENT_DEFAULT_COLOR = '#6c6a75'; // 色を決めていない楽器の灰色（app.css の --other と同じ）
 $pdo = db();
 
 /**
@@ -111,6 +112,8 @@ function locked_mark(string $why): string
         . '<button class="btn-trash" type="button" disabled aria-label="' . h($why) . '">' . icon('lock') . '</button></span>';
 }
 
+$lockedCount = count(array_filter($list, static fn($i) => instrument_locked($i['short_name'])));
+
 render_header('楽器');
 ?>
 <section class="hero">
@@ -118,7 +121,7 @@ render_header('楽器');
         <?= admin_crumbs() ?>
         <h1 class="display display--sm">楽器</h1>
     </div>
-    <dl class="stats"><div><dt>楽器</dt><dd><?= count($list) ?></dd></div></dl>
+    <dl class="stats"><div><dt>固定</dt><dd><?= $lockedCount ?></dd></div><div><dt>追加</dt><dd><?= count($list) - $lockedCount ?></dd></div></dl>
 </section>
 
 <div class="card table-card">
@@ -126,6 +129,26 @@ render_header('楽器');
     <table class="table table--edit inst-admin">
         <thead><tr><th>表示</th><th>色</th><th>略称</th><th>正式名称</th><th class="num">使用数</th><th></th></tr></thead>
         <tbody>
+        <!-- 追加の行: 入力欄は form="inst-add" 属性で、下のフォームに属させる（表の中にフォームを広げられないため）。
+             プレビューは編集の行と同じ部品（setupInstrumentPreview が色・略称の入力に追従させる） -->
+        <tr id="row-new">
+            <td>
+                <span class="inst-pv inst-pv--custom" data-inst-preview style="--pv:<?= INSTRUMENT_DEFAULT_COLOR ?>" aria-hidden="true">
+                    <span class="inst-pv__bg inst-pv__bg--light"><span class="part" data-inst-preview-label>—</span></span>
+                    <span class="inst-pv__bg inst-pv__bg--dark"><span class="part" data-inst-preview-label>—</span></span>
+                </span>
+            </td>
+            <td>
+                <span class="inst-admin__colorbox">
+                    <input type="color" name="color" value="<?= INSTRUMENT_DEFAULT_COLOR ?>" form="inst-add" aria-label="追加する楽器の色" class="inst-admin__color" data-inst-color>
+                    <input type="text" value="<?= INSTRUMENT_DEFAULT_COLOR ?>" maxlength="7" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="追加する楽器の色コード" class="inst-admin__hex" data-inst-hex>
+                </span>
+            </td>
+            <td><input autocomplete="off" name="short_name" maxlength="10" required form="inst-add" placeholder="略称" aria-label="追加する楽器の略称" class="inst-admin__short"></td>
+            <td><input autocomplete="off" name="name" maxlength="30" required form="inst-add" placeholder="正式名称" aria-label="追加する楽器の正式名称" class="inst-admin__name"></td>
+            <td></td>
+            <td class="num"><button class="btn btn--sm" type="submit" form="inst-add" aria-label="楽器を追加" title="追加"><?= icon('add') ?></button></td>
+        </tr>
         <?php foreach ($list as $ins):
             $iid = (int)$ins['instrument_id'];
             $used = (int)$ins['used'];
@@ -148,7 +171,7 @@ render_header('楽器');
                 <td class="num"><?= locked_mark('変更・削除不可') ?></td>
             <?php else:
                 // 色が未設定（NULL）の楽器は、その他と同じグレーを初期値として出す
-                $color = is_hex_color($ins['color']) ? strtolower($ins['color']) : '#6c6a75'; ?>
+                $color = is_hex_color($ins['color']) ? strtolower($ins['color']) : INSTRUMENT_DEFAULT_COLOR; ?>
                 <!-- 表示（プレビュー）: 実際の楽器ラベル（.part）を、ライト・ダークの両方で出す。色・略称を変えると app_admin.js の setupInstrumentPreview がその場で更新する。
                      --pv に色を入れるだけ。ダークの自動調整（明るさを .78 以上に）は CSS 側で、本番のラベルと同じ式（lib/bootstrap.php の instrument_color_css）にしている -->
                 <td>
@@ -187,33 +210,13 @@ render_header('楽器');
                                     <option value="<?= (int)$to['instrument_id'] ?>"><?= h($to['short_name'] . ' ' . $to['name']) ?></option>
                                 <?php endforeach; ?>
                             </select>
-                            <button class="btn-trash" type="submit" aria-label="「<?= h($ins['name']) ?>」を統合して削除" title="統合して削除"><?= icon('delete') ?></button>
+                            <button class="btn-trash" type="submit" aria-label="「<?= h($ins['name']) ?>」を統合して削除" title="統合して削除"><?= icon('merge') ?></button>
                         </form>
                     <?php endif; ?>
                 </td>
             <?php endif; ?>
             </tr>
         <?php endforeach; ?>
-        <!-- 追加の行: 入力欄は form="inst-add" 属性で、下のフォームに属させる（表の中にフォームを広げられないため）。
-             プレビューは編集の行と同じ部品（setupInstrumentPreview が色・略称の入力に追従させる） -->
-        <tr id="row-new">
-            <td>
-                <span class="inst-pv inst-pv--custom" data-inst-preview style="--pv:#6c6a75" aria-hidden="true">
-                    <span class="inst-pv__bg inst-pv__bg--light"><span class="part" data-inst-preview-label>—</span></span>
-                    <span class="inst-pv__bg inst-pv__bg--dark"><span class="part" data-inst-preview-label>—</span></span>
-                </span>
-            </td>
-            <td>
-                <span class="inst-admin__colorbox">
-                    <input type="color" name="color" value="#6c6a75" form="inst-add" aria-label="追加する楽器の色" class="inst-admin__color" data-inst-color>
-                    <input type="text" value="#6c6a75" maxlength="7" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="追加する楽器の色コード" class="inst-admin__hex" data-inst-hex>
-                </span>
-            </td>
-            <td><input autocomplete="off" name="short_name" maxlength="10" required form="inst-add" placeholder="略称" aria-label="追加する楽器の略称" class="inst-admin__short"></td>
-            <td><input autocomplete="off" name="name" maxlength="30" required form="inst-add" placeholder="正式名称" aria-label="追加する楽器の正式名称" class="inst-admin__name"></td>
-            <td></td>
-            <td class="num"><button class="btn btn--sm" type="submit" form="inst-add" aria-label="楽器を追加" title="追加"><?= icon('add') ?></button></td>
-        </tr>
         </tbody>
     </table>
     <form method="post" id="inst-add"><?= csrf_field() ?><input type="hidden" name="action" value="add"></form>

@@ -1629,7 +1629,7 @@ button.flag-toggle { border: 0; background: none; font: inherit; } /* 確認済�
 .table.history-diff td { font-size: var(--fs-sm); line-height: 1.5; }
 .history-diff__now { background: var(--danger-bg); } /* 左の列（消える側）。確認画面は「現在」、一覧は「変更前」 */
 .history-diff__after { background: var(--ok-bg); }
-.history-confirm { margin-top: 16px; justify-content: flex-end; }
+.history-confirm { margin-top: 16px; justify-content: flex-end; position: sticky; bottom: 0; padding: 12px 0; background: var(--bg); } /* 差分が長くても実行ボタンが見える */
 .check-list { margin-bottom: 14px; } /* トップのお知らせカードと、下の検索・絞り込みの間 */
 .check-list ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 /* トップの確認依頼: 1件ごとに右端に ✕。消すときは右へすべらせながら薄くして、高さを 0 にして詰める（app.js の setupCheckDismiss） */
