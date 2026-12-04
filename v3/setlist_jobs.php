@@ -254,7 +254,7 @@ foreach ($bands as $b) {
     $b['detect'] = null;
     $sj = setlist_job_get((int)$b['band_id']);
     $b['job'] = $sj['state'] ?? null;
-    $b['jobError'] = trim(($sj['error'] ?? '') . ' / ' . ($sj['detail'] ?? ''), ' /'); // 失敗の理由（上の表と同じ）
+    $b['jobError'] = (string)($sj['error'] ?? ''); // 失敗の理由（上の表と同じ）
     if ((int)$b['setlist_count'] === 0 && in_array($b['job'], [null, 'error'], true)) {
         $ids = array_filter(array_map('youtube_video_id', $urls[(int)$b['band_id']] ?? []));
         if ($ids && !array_filter($ids, static fn($v) => band_video_mp3((int)$b['band_id'], $v) === null)) {
@@ -294,7 +294,7 @@ render_header('ライブ音源の編集状況', 'tools');
                 <?php elseif ($job['state'] === 'done'): ?>
                     <span class="job-state" data-chapter-state="review">確認待ち</span>
                 <?php else: ?>
-                    <span class="job-state" data-chapter-state="error" <?= tip_attr(trim(($job['error'] ?? '') . ' / ' . ($job['detail'] ?? ''), ' /')) ?>>失敗</span>
+                    <span class="job-state" data-chapter-state="error" <?= tip_attr((string)($job['error'] ?? '')) ?>>失敗</span>
                     <?php // 再試行: 通常の速度で検出し直す（assets/app_admin.js の setupDetectRetry） ?>
                     <button type="button" class="btn job-retry" data-detect-retry="<?= $id ?>" data-src="<?= h((string)($job['src'] ?? '')) ?>" aria-label="再試行" title="再試行"><?= icon('refresh') ?></button>
                 <?php endif; ?></td>
