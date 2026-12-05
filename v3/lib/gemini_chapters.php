@@ -59,6 +59,35 @@ function gemini_why(?string $set = null): string
 }
 
 /**
+ * gemini_why() の理由（英文）を、画面の ⓘ に出す日本語にする。分からなければ ''。
+ * 管理者には、あとに元の英文も付ける（一般の人には英文を出さない）
+ */
+function gemini_reason_text(string $why): string
+{
+    if ($why === '') return '';
+    $ja = '';
+    if (preg_match('/^cURL errno 28/', $why)) {
+        $ja = '応答が時間内に返りませんでした';
+    } elseif (str_starts_with($why, 'cURL errno')) {
+        $ja = '接続できませんでした';
+    } elseif (preg_match('/HTTP (\d{3})/', $why, $m)) {
+        $ja = match (true) {
+            $m[1] === '429' => '利用の上限に達しています',
+            $m[1] === '503' => '混雑しています',
+            $m[1] === '400', $m[1] === '404' => '設定に問題があります',
+            (int)$m[1] >= 500 => '相手側で問題が起きています',
+            default => '受け付けられませんでした',
+        };
+    } elseif (str_starts_with($why, 'file FAILED')) {
+        $ja = '音源を処理できませんでした';
+    } elseif (str_starts_with($why, 'bad JSON')) {
+        $ja = '結果を読み取れませんでした';
+    }
+    $admin = function_exists('is_admin') && is_admin();
+    return $admin ? trim($ja . ' / ' . $why, ' /') : $ja;
+}
+
+/**
  * curl で1回呼ぶ。返り値は [HTTP ステータス, ヘッダー（小文字の名前 => 値）, 本文]。つながらなければ null
  * @param array<int, mixed> $opts 追加の curl オプション（CURLOPT_HTTPHEADER は追加分だけ書く）
  */

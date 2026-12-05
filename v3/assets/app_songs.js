@@ -384,6 +384,7 @@ function setupSongs() {
 
 /** Material Symbols のアイコン（PHP の icon() と同じ形）を作る。名前は textContent で入れる */
 // AI まわりのエラーの理由（API の detail）を出す ⓘ。押しても何も実行しないので data-tip
+//   detail は日本語の理由（元の英文は管理者だけ。lib/api.php の api_hide_detail）
 function infoTip(detail) {
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -619,11 +620,11 @@ function setupTrackSearch() {
       try {
         const res = await fetch('api_setlist_detect', { method: 'POST', headers: { 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content || '' }, body });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw Object.assign(new Error(data.error || '解析に失敗しました'), { detail: data.detail });
+        if (!res.ok) throw Object.assign(new Error(data.error || '解析に失敗しました'), { detail: data.detail, shown: true });
         card.dataset.candidates = JSON.stringify(data.candidates);
         await showCandidates(card, true);
       } catch (err) {
-        message(results, err.message, err.detail);
+        message(results, err.shown ? err.message : '通信に失敗しました', err.detail); // fetch の失敗は英文なので出さない
         results.append(...resetButton(card)); // 「ほかの候補が見つかりませんでした」のとき
       } finally {
         retry.disabled = false;
@@ -813,14 +814,16 @@ function setupLyricsSearch() {
         });
         // 空の応答（サーバーが途中で切った）でも JSON の読み取りエラーをそのまま出さない
         const raw = await res.text();
-        try { data = JSON.parse(raw); } catch { // ⓘ に応答の頭を出す（空なら時間切れなどでサーバーが途中で切れた）
-          data = { error: '歌詞検索に失敗しました。もう一度検索してください', detail: `HTTP ${res.status} ${raw.trim() ? raw.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) : '（空の応答）'} ${Math.round((Date.now() - started) / 1000)}秒` }; // 秒数で、サーバーに何秒で切られたかがわかる
+        try { data = JSON.parse(raw); } catch { // 応答の頭をコンソールと（管理者だけ）ⓘ に出す（空なら時間切れなどでサーバーが途中で切れた）
+          const why = `HTTP ${res.status} ${raw.trim() ? raw.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) : '（空の応答）'} ${Math.round((Date.now() - started) / 1000)}秒`; // 秒数で、サーバーに何秒で切られたかがわかる
+          console.warn('歌詞検索:', why);
+          data = { error: '歌詞検索に失敗しました。もう一度検索してください', detail: '応答が途中で切れました' + (document.body.hasAttribute('data-admin') ? ` / ${why}` : '') };
         }
         if (!res.ok || data.state !== 'running') break;
         if (data.id) payload = { action: 'poll', id: data.id };
         await new Promise((r) => setTimeout(r, 2000));
       }
-      if (!res.ok || data.error) throw Object.assign(new Error(data.error || '歌詞検索に失敗しました'), { detail: data.detail });
+      if (!res.ok || data.error) throw Object.assign(new Error(data.error || '歌詞検索に失敗しました'), { detail: data.detail, shown: true });
       if (!Array.isArray(data.tracks) || data.tracks.length === 0) {
         showMessage(results, '曲の候補が見つかりませんでした。別の歌詞で検索してください');
         return;
@@ -930,7 +933,7 @@ function setupLyricsSearch() {
       results.replaceChildren(...rows);
       openResults(results);
     } catch (err) {
-      showMessage(results, err.message || '歌詞検索に失敗しました', err.detail);
+      showMessage(results, err.shown ? err.message : '歌詞検索に失敗しました', err.detail); // fetch の失敗などは英文なので出さない
     } finally {
       button.disabled = false;
     }

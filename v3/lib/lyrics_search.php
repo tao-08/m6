@@ -184,8 +184,8 @@ function lyrics_search(string $q, string $requestedArtist): array
     $json = json_decode($res[2], true);
     $status = $res[0];
     if ($status !== 200 || !is_array($json)) {
-        error_log('Gemini lyrics search failed: HTTP ' . $status);
-        $detail = ['detail' => trim('HTTP ' . $status . ' ' . gemini_error_text($res))];
+        $detail = ['detail' => trim('HTTP ' . $status . ' ' . gemini_error_text($res))]; // 画面には管理者だけ（api_hide_detail）
+        error_log('Gemini lyrics search failed: ' . $detail['detail']);
         if (in_array($status, [402, 429, 503], true)) return [503, ['error' => gemini_fail_text($res, '')] + $detail]; // 文言は解析と同じ。402 は管理者にメール
         if ($status === 400 || $status === 404) return [502, ['error' => 'GeminiのモデルまたはAPI設定を確認してください'] + $detail];
         return [502, ['error' => 'Gemini APIで検索できませんでした'] + $detail];
