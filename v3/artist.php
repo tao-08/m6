@@ -147,7 +147,7 @@ if (is_admin()) {
             $st = $pdo->prepare('SELECT 1 FROM artist WHERE name = ? AND artist_id <> ?');
             $st->execute([$name, $artistId]);
             if ($name === '' || mb_strlen($name) > 100 || $st->fetchColumn()) {
-                flash('名前が空か、同じ名前のアーティストが既にあります（その場合は統合してください）', 'error');
+                flash('名前が空か、同じ名前のアーティストがすでにあります（その場合は統合してください）', 'error');
             } elseif (mb_strlen($kana) > 100) {
                 flash('ふりがなは100文字以内にしてください', 'error');
             } else {
@@ -196,7 +196,7 @@ if (is_admin()) {
             if ($alias === '' || mb_strlen($alias) > 255 || album_match_key($alias) === '') {
                 flash('別称を入力してください', 'error');
             } elseif ($owner) {
-                flash('「' . $alias . '」は既にアーティスト「' . $owner['name'] . '」（ID ' . $owner['artist_id'] . '）'
+                flash('「' . $alias . '」はすでにアーティスト「' . $owner['name'] . '」（ID ' . $owner['artist_id'] . '）'
                     . ($owner['name'] === $alias ? 'の名前' : 'の別称') . 'として使われています。同じアーティストなら、そのアーティストをこのアーティストに統合してください', 'error');
             } else {
                 $pdo->prepare('INSERT INTO artist_alias (name, artist_id) VALUES (?, ?)')->execute([$alias, $artistId]);

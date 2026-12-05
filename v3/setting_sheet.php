@@ -264,7 +264,7 @@ render_header('セッティングシート作成', $blank ? 'tools' : 'lives');
             <!-- 描画: オンの間は、セット図を指でなぞると線が描ける。もう一度押すとオフ -->
             <button type="button" class="btn btn--sm" data-draw aria-pressed="false"><?= icon('draw') ?> 描画</button>
             <button type="button" class="btn btn--sm btn--ghost" data-auto title="メンバーのパートから、マイクとアンプを並べる"><?= icon('auto_awesome') ?> 自動配置</button>
-            <button type="button" class="btn btn--sm btn--ghost" data-stage-reset title="セット図の部品を全部消す"><?= icon('restart_alt') ?> リセット</button>
+            <button type="button" class="btn btn--sm btn--ghost" data-stage-reset title="セット図の部品をすべて消す"><?= icon('restart_alt') ?> リセット</button>
         </div>
         <!-- 背景はシートのセット図の枠を切り抜いた画像。上下＝客席の反対側（奥）が上 -->
         <div class="stage" data-stage></div>

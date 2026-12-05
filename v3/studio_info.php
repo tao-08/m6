@@ -1071,7 +1071,7 @@ render_header($studio['name'], 'tools');
             </div>
             <!-- AIで編集: 今の登録データを AI に渡し、指示どおりに書き換えた提案を作る（変わる項目だけプレビューに出る） -->
             <div class="sinfo-ai__panel" data-ai-panel="edit" hidden>
-                <textarea data-ai-instruction rows="3" maxlength="500" placeholder="平日の料金を全部100円上げる" aria-label="編集の指示"></textarea>
+                <textarea data-ai-instruction rows="3" maxlength="500" placeholder="平日の料金をすべて100円上げる" aria-label="編集の指示"></textarea>
                 <div class="sinfo-ai__run"><button type="button" class="btn btn--primary btn--sm" data-ai-edit-run><?= icon('auto_fix_high') ?> 編集</button><?= $aiModelSelect() ?></div>
             </div>
             <form method="post" class="sinfo-ai__result" id="studio-ai-result" hidden

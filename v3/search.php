@@ -304,7 +304,7 @@ render_header($filterLabel ?? ($q !== '' ? "「{$q}」の検索結果" : '検索
         <?php endif; ?>
     </section>
 <?php elseif ($q === ''): ?>
-    <p class="muted">例: 「ヨルシカ」で過去にヨルシカをコピーしたバンドが全部出ます。</p>
+    <p class="muted">例: 「ヨルシカ」で過去にヨルシカをコピーしたバンドがすべて出ます。</p>
 <?php elseif (!$lives && !$bands && !$bandFiltered && !$members && !$artists && !$matchedFaculties && !$matchedRoles && !$albums['albums'] && !$songs && !$songAlbums && !$venues && !$studios && !$specials): ?>
     <div class="empty card"><p class="empty__title">見つかりませんでした</p><p class="muted">表記を変えて試してみてください（全角/半角、スペースの有無など）</p></div>
 <?php else: ?>

@@ -95,7 +95,7 @@ if (is_post()) {
         if ($userId === $me['user_id']) {
             flash('自分自身は無効化できません', 'error');
         } elseif ($target['deactivated_at'] !== null) {
-            flash('このアカウントは既に無効化されています', 'error');
+            flash('このアカウントはすでに無効化されています', 'error');
         } else {
             $pdo->beginTransaction();
             try {

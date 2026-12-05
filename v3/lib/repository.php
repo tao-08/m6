@@ -1099,7 +1099,7 @@ function setlist_badge(int $registered, int $planned, int $linked = 0): string
     }
     // サブスク連携（song.track_id）済みの曲が半分未満ならくすんだ色
     $dim = $linked * 2 < $registered;
-    return check_badge('セットリスト登録済（' . $registered . '曲）' . ($dim ? '・楽曲情報未登録あり' : ''), 'セットリスト', $dim);
+    return check_badge('セットリスト登録済み（' . $registered . '曲）' . ($dim ? '・楽曲情報未登録あり' : ''), 'セットリスト', $dim);
 }
 
 /* =====================================================================
