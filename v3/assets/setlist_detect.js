@@ -9,7 +9,7 @@ const lock = (on) => btns.forEach((b) => { b.disabled = on; });
 const status = box?.querySelector('[data-setlist-status]');
 const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
-// detail: AI まわりのエラーの理由（API の detail）。ⓘ（data-tip）に出す
+// detail: AI まわりのエラーの理由（API の detail）。ⓘ（data-tip）に出す。サーバーは管理者にだけ返す（lib/api.php の api_hide_detail）
 const say = (text, detail) => {
   status.hidden = false;
   status.textContent = text;
@@ -29,7 +29,7 @@ const post = async (extra = {}) => {
   Object.entries(extra).forEach(([k, v]) => body.append(k, v));
   const res = await fetch('api_setlist_detect', { method: 'POST', headers: { 'X-CSRF-Token': csrf }, body });
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(json.error || '解析に失敗しました'), { detail: json.detail });
+  if (!res.ok) throw Object.assign(new Error(json.error || '解析に失敗しました'), { detail: json.detail, shown: true });
   return json;
 };
 
@@ -49,7 +49,7 @@ const watch = async () => {
     }
     location.href = box.dataset.doneUrl;
   } catch (e) {
-    say(e.message, e.detail);
+    say(e.shown ? e.message : '通信に失敗しました', e.detail); // fetch の失敗（Failed to fetch など）は英文なので出さない
     lock(false);
   }
 };
@@ -60,7 +60,7 @@ btns.filter((b) => b.dataset.flex).forEach((btn) => btn.addEventListener('click'
     await post({ flex: btn.dataset.flex, src: src?.value ?? '' });
     watch();
   } catch (e) {
-    say(e.message, e.detail);
+    say(e.shown ? e.message : '通信に失敗しました', e.detail); // fetch の失敗（Failed to fetch など）は英文なので出さない
     lock(false);
   }
 }));

@@ -487,6 +487,12 @@ function setlist_job_path(int $bandId): string
     return ytdlp_dir() . '/detect-' . $bandId . '.json';
 }
 
+/** 失敗の理由（ⓘ に出す）。detail（HTTP 429 などの英文）は管理者にだけ足す */
+function job_error_text(array $job): string
+{
+    return trim(($job['error'] ?? '') . (is_admin() ? ' / ' . ($job['detail'] ?? '') : ''), ' /');
+}
+
 /** 途中経過。無ければ null。止まった running は error にして返す */
 function setlist_job_get(int $bandId): ?array
 {

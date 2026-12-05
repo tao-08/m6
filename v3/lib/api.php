@@ -13,8 +13,18 @@ declare(strict_types=1);
 function fail(int $status, string $message, array $extra = []): never
 {
     http_response_code($status);
-    echo json_encode(['error' => $message] + $extra, JSON_UNESCAPED_UNICODE);
+    echo json_encode(api_hide_detail(['error' => $message] + $extra), JSON_UNESCAPED_UNICODE);
     exit;
+}
+
+/**
+ * エラーの理由（detail。HTTP 429 などの英文）は管理者にだけ返す。一般の人には error の文言だけ
+ * 理由は作ったところ（gemini_why など）で error_log に残している
+ */
+function api_hide_detail(array $body): array
+{
+    if (!is_admin()) unset($body['detail']);
+    return $body;
 }
 
 /** 成功の JSON を返して終わる */

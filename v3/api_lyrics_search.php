@@ -43,7 +43,7 @@ if ($action === 'poll') {
     if (!preg_match('/^[0-9a-f]{32}$/', $id)) fail(400, '検索の指定がおかしいです');
     [$status, $out] = lyrics_job_poll($id);
     http_response_code($status);
-    echo json_encode($out, JSON_UNESCAPED_UNICODE);
+    echo json_encode(api_hide_detail($out), JSON_UNESCAPED_UNICODE);
     exit;
 }
 if (mb_strlen($q, 'UTF-8') < 3 || mb_strlen($q, 'UTF-8') > 100) {
