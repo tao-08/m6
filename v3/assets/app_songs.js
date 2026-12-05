@@ -384,7 +384,7 @@ function setupSongs() {
 
 /** Material Symbols のアイコン（PHP の icon() と同じ形）を作る。名前は textContent で入れる */
 // AI まわりのエラーの理由（API の detail）を出す ⓘ。押しても何も実行しないので data-tip
-//   detail は英文なので管理者だけ（サーバーは管理者にだけ返す。lib/api.php の api_hide_detail）
+//   detail は日本語の理由（元の英文は管理者だけ。lib/api.php の api_hide_detail）
 function infoTip(detail) {
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -817,7 +817,7 @@ function setupLyricsSearch() {
         try { data = JSON.parse(raw); } catch { // 応答の頭をコンソールと（管理者だけ）ⓘ に出す（空なら時間切れなどでサーバーが途中で切れた）
           const why = `HTTP ${res.status} ${raw.trim() ? raw.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) : '（空の応答）'} ${Math.round((Date.now() - started) / 1000)}秒`; // 秒数で、サーバーに何秒で切られたかがわかる
           console.warn('歌詞検索:', why);
-          data = { error: '歌詞検索に失敗しました。もう一度検索してください', detail: document.body.hasAttribute('data-admin') ? why : '' };
+          data = { error: '歌詞検索に失敗しました。もう一度検索してください', detail: '応答が途中で切れました' + (document.body.hasAttribute('data-admin') ? ` / ${why}` : '') };
         }
         if (!res.ok || data.state !== 'running') break;
         if (data.id) payload = { action: 'poll', id: data.id };

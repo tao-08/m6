@@ -168,7 +168,7 @@ $nav = [
     <?php endforeach; ?><!-- app.js を先頭に、分けたファイルを続けて読み込む -->
     <script src="<?= asset_url('assets/fx.js') ?>" defer></script><!-- 演出。app.js の「後」に動かす（defer は書いた順に動く） -->
 </head>
-<body<?= embed_mode() ? ' class="is-embed"' : '' ?><?= is_admin() ? ' data-admin' : '' ?>><?php // data-admin: エラーの理由（英文）の ⓘ を管理者にだけ出す（assets/app_songs.js） ?>
+<body<?= embed_mode() ? ' class="is-embed"' : '' ?><?= is_admin() ? ' data-admin' : '' ?>><?php // data-admin: 元の英文の理由を管理者にだけ足す（assets/app_songs.js） ?>
 <?php if (!embed_mode()): // 埋め込み表示（モーダルの <iframe> の中）ではナビを出さない ?>
 <header class="topbar">
     <div class="topbar__inner">

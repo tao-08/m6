@@ -18,12 +18,16 @@ function fail(int $status, string $message, array $extra = []): never
 }
 
 /**
- * エラーの理由（detail。HTTP 429 などの英文）は管理者にだけ返す。一般の人には error の文言だけ
- * 理由は作ったところ（gemini_why など）で error_log に残している
+ * エラーの理由（detail）を日本語にする。英文の元の理由は管理者にだけ足す（gemini_reason_text）
+ * 元の理由は作ったところ（gemini_why など）で error_log に残している
  */
 function api_hide_detail(array $body): array
 {
-    if (!is_admin()) unset($body['detail']);
+    if (isset($body['detail'])) {
+        require_once __DIR__ . '/gemini_chapters.php';
+        $body['detail'] = gemini_reason_text((string)$body['detail']);
+        if ($body['detail'] === '') unset($body['detail']);
+    }
     return $body;
 }
 

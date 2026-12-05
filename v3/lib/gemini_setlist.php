@@ -487,10 +487,10 @@ function setlist_job_path(int $bandId): string
     return ytdlp_dir() . '/detect-' . $bandId . '.json';
 }
 
-/** 失敗の理由（ⓘ に出す）。detail（HTTP 429 などの英文）は管理者にだけ足す */
+/** 失敗の理由（ⓘ に出す）。detail は日本語にして、元の英文は管理者にだけ足す */
 function job_error_text(array $job): string
 {
-    return trim(($job['error'] ?? '') . (is_admin() ? ' / ' . ($job['detail'] ?? '') : ''), ' /');
+    return trim(($job['error'] ?? '') . ' / ' . gemini_reason_text((string)($job['detail'] ?? '')), ' /');
 }
 
 /** 途中経過。無ければ null。止まった running は error にして返す */

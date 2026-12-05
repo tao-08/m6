@@ -9,7 +9,7 @@ const lock = (on) => btns.forEach((b) => { b.disabled = on; });
 const status = box?.querySelector('[data-setlist-status]');
 const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
-// detail: AI まわりのエラーの理由（API の detail）。ⓘ（data-tip）に出す。サーバーは管理者にだけ返す（lib/api.php の api_hide_detail）
+// detail: AI まわりのエラーの理由（API の detail）。ⓘ（data-tip）に出す。サーバーが日本語にして返す（lib/api.php の api_hide_detail）
 const say = (text, detail) => {
   status.hidden = false;
   status.textContent = text;
