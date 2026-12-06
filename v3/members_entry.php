@@ -208,13 +208,13 @@ render_header('メンバープロフィールの一括編集');
     <?= csrf_field() ?>
     <div class="table-scroll table-scroll--flush">
     <table class="table table--edit">
-        <thead><tr><th>名前</th><th>ふりがな</th><th>入学年度</th><th class="num hide-sm">初出演</th><th class="hide-sm">アカウント</th><th>退会</th></tr></thead>
+        <thead><tr><th class="nowrap">名前</th><th>ふりがな</th><th>入学年度</th><th class="num hide-sm">初出演</th><th class="hide-sm">アカウント</th><th>退会</th></tr></thead>
         <tbody>
         <?php foreach ($list as $m):
             $first = $m['first_year'] !== null ? (int)$m['first_year'] : null; ?>
             <tr>
                 <!-- tabindex="-1": Tab キーでふりがな → 入学年度 → 次の人… と入力欄だけを移動できるように、名前のリンクは飛ばす -->
-                <td><a class="strong" tabindex="-1" href="member?id=<?= (int)$m['member_id'] ?>"><?= h($m['name']) ?></a></td>
+                <td class="nowrap"><a class="strong" tabindex="-1" href="member?id=<?= (int)$m['member_id'] ?>"><?= h($m['name']) ?></a></td>
                 <td>
                     <input type="text" name="kana[<?= (int)$m['member_id'] ?>]" maxlength="<?= $kanaMax ?>" autocomplete="off"
                            value="<?= h($m['name_kana'] ?? '') ?>"
