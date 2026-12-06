@@ -72,7 +72,6 @@
 document.addEventListener('DOMContentLoaded', () => {
   setupToasts();
   setupSheets();
-  setupRowExpand();
   setupSortSave();
   setupThemeToggle();
   setupFilter();
@@ -167,6 +166,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupPushLogout();
   setupKanaAi();
   setupArtistAutosave();
+  setupArtistSheet();
   setupChapterBulk();
   setupDetectRetry();
   setupYtDrive();

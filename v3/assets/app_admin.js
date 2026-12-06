@@ -41,6 +41,7 @@ function setupKanaAi() {
  *   opts.url / opts.body(value) … 送り先と、送る JSON（value = 整えた入力値）
  *   opts.required … true なら空のときは送らず赤くするだけ
  *   opts.onSaved(savedValue) … 保存できたあとの処理（返ってきた値は、サーバーが整えたもの）
+ *   opts.debounce … false なら入力が止まっても送らず、確定（change）したときだけ送る
  *   デバウンスとは: 入力のたびに送るとサーバーも DB も忙しくなるので、「入力が止まってから1回だけ」送る業界標準の工夫。
  *   確定（change = 欄を離れた・ピッカーを閉じた）ときは待たずにすぐ送る。ページを離れる直前も、待っている分は keepalive で送りきる。
  *   見た目: 保存中 .is-saving / 成功 .is-saved（緑の枠が少しだけ出る）/ 失敗 .is-error ＋ 画面上部にエラー
@@ -84,7 +85,9 @@ function bindAutosave(input, opts) {
     clearTimeout(timer);
     timer = setTimeout(save, DELAY_MS);
   };
-  input.addEventListener('input', touch);
+  // opts.debounce === false: 打っている途中では送らず、欄を離れた（change）ときだけ保存する
+  if (opts.debounce === false) input.addEventListener('input', () => input.classList.remove('is-error', 'is-saved'));
+  else input.addEventListener('input', touch);
   input.addEventListener('change', () => save());
   // ページを離れる（別タブへ移る・閉じる）直前に、待っている分があれば送る
   document.addEventListener('visibilitychange', () => {
@@ -96,6 +99,8 @@ function bindAutosave(input, opts) {
 /**
  * 管理 > アーティスト（admin_artists.php）の名前・ふりがな・別称を、保存ボタンなしで自動保存する。
  *   対象: input[data-artist-save="name|name_kana|aliases"][data-artist-id]（送り先は api_artist_save.php）
+ *   打ち途中の名前（「YOAS」など）が検索・バンドに出ないよう、欄を離れたときだけ保存する
+ *   スマホでは欄がシートに移っているので、行は closest('tr') ではなく id で探す
  */
 function setupArtistAutosave() {
   document.querySelectorAll('input[data-artist-save]').forEach((input) => {
@@ -104,11 +109,49 @@ function setupArtistAutosave() {
       url: 'api_artist_save',
       body: (value) => ({ artist_id: Number(input.dataset.artistId), field, value }),
       required: field === 'name',
+      debounce: false,
       onSaved: (v) => {
         if (field === 'name') syncArtistRow(input, v);
-        else { const row = input.closest('tr'); if (row) row.dataset[field === 'name_kana' ? 'kana' : 'alias'] = v; } // 絞り込みの候補が見る読み
+        else { const row = artistRow(input); if (row) row.dataset[field === 'name_kana' ? 'kana' : 'alias'] = v; } // 絞り込みの候補が見る読み
       },
     });
+  });
+}
+
+const artistRow = (input) => document.getElementById(`row-${input.dataset.artistId}`);
+
+/**
+ * スマホの ✎（[data-artist-edit]）で、下からのシート（#artist-sheet）に行の入力欄・統合・削除を移して開く。閉じたら行に戻す。
+ *   要素ごと移すので、自動保存（bindAutosave）や確認ダイアログはそのまま動く。シートを1つにするのは、アーティストが数百あるため
+ *   行の [data-artist-slot="x"] の中身 ⇄ シートの [data-sheet-slot="x"]
+ */
+function setupArtistSheet() {
+  const sheet = document.getElementById('artist-sheet');
+  if (!sheet) return;
+  const omnibus = sheet.querySelector('[data-artist-omnibus]');
+  let row = null;
+  const move = (from, to, attrFrom, attrTo) => from.querySelectorAll(`[${attrFrom}]`).forEach((slot) => {
+    const dest = to.querySelector(`[${attrTo}="${slot.getAttribute(attrFrom)}"]`);
+    if (dest) dest.append(...slot.childNodes);
+  });
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-artist-edit]');
+    if (!btn) return;
+    row = btn.closest('tr');
+    move(row, sheet, 'data-artist-slot', 'data-sheet-slot');
+    sheet.querySelector('.modal__title').textContent = row.dataset.text;
+    const used = Number(row.dataset.used);
+    omnibus.hidden = used === 0;
+    omnibus.querySelector('[name="artist_ids[]"]').value = row.id.replace('row-', '');
+    omnibus.dataset.confirm = `「${row.dataset.text}」のバンド ${used} 組をオムニバスにします。元に戻せません。`;
+    sheet.showModal();
+  });
+  sheet.addEventListener('close', () => {
+    if (!row) return;
+    // 欄にいたまま閉じたときも保存する（値が変わっていなければ送らない）
+    sheet.querySelectorAll('input[data-artist-save]').forEach((input) => input.dispatchEvent(new Event('change')));
+    move(sheet, row, 'data-sheet-slot', 'data-artist-slot');
+    row = null;
   });
 }
 
@@ -133,15 +176,19 @@ function setupInstrumentAutosave() {
 
 /** 名前を保存したあと、同じ行の絞り込み用の文字・統合/削除の確認文に残っている古い名前を新しい名前に直す */
 function syncArtistRow(input, newName) {
-  const row = input.closest('tr');
+  const row = artistRow(input);
   if (!row) return;
   const oldName = row.dataset.text;
   row.dataset.text = newName;
+  row.querySelector('.rowedit-name').textContent = newName;
+  const sheet = input.closest('dialog.modal--sheet');
+  if (sheet) sheet.querySelector('.modal__title').textContent = newName;
   if (!oldName || oldName === newName) return;
-  row.querySelectorAll('form[data-confirm]').forEach((f) => {
+  const boxes = [row, input.closest('dialog')].filter(Boolean);
+  boxes.flatMap((b) => [...b.querySelectorAll('form[data-confirm]')]).forEach((f) => {
     f.dataset.confirm = f.dataset.confirm.split(oldName).join(newName);
   });
-  row.querySelectorAll('[aria-label]').forEach((el) => {
+  boxes.flatMap((b) => [...b.querySelectorAll('[aria-label]')]).forEach((el) => {
     if (el !== input) el.setAttribute('aria-label', el.getAttribute('aria-label').split(oldName).join(newName));
   });
 }
