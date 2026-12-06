@@ -174,7 +174,10 @@ render_header('アーティスト');
 <?php endif; ?>
 
 <h2 class="section-title">すべてのアーティスト</h2>
-<input type="search" autocomplete="off" placeholder="アーティスト名で絞り込み" data-filter="[data-artist-row]" aria-label="アーティスト名で絞り込み" class="no-print">
+<!-- 絞り込みの欄は一般のアーティスト一覧（artists.php）と同じ .search。候補はふりがなでも当たる（datalist の label） -->
+<div class="toolbar no-print">
+    <input type="search" autocomplete="off" class="search" placeholder="アーティスト名で検索" data-filter="[data-artist-row]" list="dl-artist-filter" aria-label="アーティスト名で検索">
+</div>
 <!-- 行の中にも名前の変更などのフォームがある（フォームは入れ子にできない）ので、チェックボックスは form="omnibus-form" でこのフォームに属させる -->
 <form method="post" id="omnibus-form" class="form-actions omnibus-bar only-wide no-print"
       data-confirm="チェックしたアーティストのバンドをオムニバスにします。元に戻せません。"><?= csrf_field() ?>
@@ -229,6 +232,8 @@ render_header('アーティスト');
     </table>
     </div>
 </div>
+<!-- 絞り込みの入力候補（名前。ふりがなは補足として出る） -->
+<datalist id="dl-artist-filter"><?php foreach ($artists as $a): ?><option value="<?= h($a['name']) ?>"<?= ($a['name_kana'] ?? '') !== '' ? ' label="' . h($a['name_kana']) . '"' : '' ?>><?php endforeach; ?></datalist>
 <!-- 統合先の入力候補 -->
 <datalist id="dl-artists"><?php foreach ($artists as $a): ?><option value="<?= h($a['name']) ?>"><?php endforeach; ?></datalist>
 <?php render_footer();
