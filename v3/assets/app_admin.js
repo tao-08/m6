@@ -104,7 +104,10 @@ function setupArtistAutosave() {
       url: 'api_artist_save',
       body: (value) => ({ artist_id: Number(input.dataset.artistId), field, value }),
       required: field === 'name',
-      onSaved: (v) => { if (field === 'name') syncArtistRow(input, v); },
+      onSaved: (v) => {
+        if (field === 'name') syncArtistRow(input, v);
+        else { const row = input.closest('tr'); if (row) row.dataset[field === 'name_kana' ? 'kana' : 'alias'] = v; } // 絞り込みの候補が見る読み
+      },
     });
   });
 }

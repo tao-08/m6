@@ -174,9 +174,9 @@ render_header('アーティスト');
 <?php endif; ?>
 
 <h2 class="section-title">すべてのアーティスト</h2>
-<!-- 絞り込みの欄は一般のアーティスト一覧（artists.php）と同じ .search。候補はふりがなでも当たる（datalist の label） -->
+<!-- 絞り込みの欄は一般のアーティスト一覧（artists.php）と同じ .search。候補は検索ページと同じポップアップ（data-suggest-local。名前・ふりがな・別称で当たる） -->
 <div class="toolbar no-print">
-    <input type="search" autocomplete="off" class="search" placeholder="アーティスト名で検索" data-filter="[data-artist-row]" list="dl-artist-filter" aria-label="アーティスト名で検索">
+    <input type="search" autocomplete="off" class="search" placeholder="アーティスト名で検索" data-filter="[data-artist-row]" data-suggest-local="[data-artist-row]" aria-label="アーティスト名で検索">
 </div>
 <!-- 行の中にも名前の変更などのフォームがある（フォームは入れ子にできない）ので、チェックボックスは form="omnibus-form" でこのフォームに属させる -->
 <form method="post" id="omnibus-form" class="form-actions omnibus-bar only-wide no-print"
@@ -192,7 +192,7 @@ render_header('アーティスト');
         <thead><tr><th>オムニバス</th><?= sort_button_th('name', 'アーティスト名', $sort, $dir, 'asc') ?><th>ふりがな</th><th>別称</th><?= sort_button_th('used', 'バンド', $sort, $dir, 'desc', 'num') ?><?= sort_button_th('setlist', 'セットリスト', $sort, $dir, 'desc') ?><th>他のアーティストに統合</th><th></th><th class="only-narrow"></th></tr></thead>
         <tbody>
         <?php foreach ($artists as $i => $a): ?>
-            <tr id="row-<?= (int)$a['artist_id'] ?>" data-pos="<?= h(json_encode($positions[$i])) ?>" data-artist-row data-text="<?= h($a['name']) ?>">
+            <tr id="row-<?= (int)$a['artist_id'] ?>" data-pos="<?= h(json_encode($positions[$i])) ?>" data-artist-row data-text="<?= h($a['name']) ?>" data-kana="<?= h($a['name_kana'] ?? '') ?>" data-alias="<?= h(implode('、', $aliasesBy[(int)$a['artist_id']] ?? [])) ?>">
                 <td><input type="checkbox" name="artist_ids[]" value="<?= (int)$a['artist_id'] ?>" form="omnibus-form" data-omnibus-check aria-label="「<?= h($a['name']) ?>」のバンドをオムニバスにする"<?= (int)$a['used'] === 0 ? ' disabled ' . tip_attr('バンドがありません') : '' ?>></td>
                 <?php // 名前・ふりがな・別称: 保存ボタンは無い。data-artist-save の欄は、入力が止まって約0.8秒後に api_artist_save.php へ送って自動で保存する ?>
                 <td><input class="autosave" data-artist-save="name" data-artist-id="<?= (int)$a['artist_id'] ?>" autocomplete="off" value="<?= h($a['name']) ?>" maxlength="100" required aria-label="アーティスト名"></td>
@@ -232,8 +232,6 @@ render_header('アーティスト');
     </table>
     </div>
 </div>
-<!-- 絞り込みの入力候補（名前。ふりがなは補足として出る） -->
-<datalist id="dl-artist-filter"><?php foreach ($artists as $a): ?><option value="<?= h($a['name']) ?>"<?= ($a['name_kana'] ?? '') !== '' ? ' label="' . h($a['name_kana']) . '"' : '' ?>><?php endforeach; ?></datalist>
 <!-- 統合先の入力候補 -->
 <datalist id="dl-artists"><?php foreach ($artists as $a): ?><option value="<?= h($a['name']) ?>"><?php endforeach; ?></datalist>
 <?php render_footer();
