@@ -1781,7 +1781,7 @@ button.flag-toggle { border: 0; background: none; font: inherit; } /* 確認済�
   .rowedit-name { display: block; font-weight: 600; overflow-wrap: anywhere; }
 }
 .table--rowedit .label-icon { cursor: help; vertical-align: middle; }
-.people-count { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.people-count { color: var(--muted); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 .album-tip .chip-list { gap: 6px; max-width: 260px; }
 .btn-row-edit:hover { border-color: var(--accent); color: var(--accent); }
 .sheet__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
