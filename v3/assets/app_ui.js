@@ -507,6 +507,19 @@ function setupAutoDialog() {
   });
 }
 
+/* -------------------------------------------------------------------
+ * 下から出るシート（<dialog class="modal--sheet">。lib/bootstrap.php の sheet_open）
+ *   [data-sheet-open="id"] を押すと、その id のシートを開く。閉じるのは ✕（<form method="dialog">）・Esc・背景のクリック
+ * ------------------------------------------------------------------- */
+function setupSheets() {
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-sheet-open]');
+    if (btn) { document.getElementById(btn.dataset.sheetOpen)?.showModal(); return; }
+    // 外側（背景）をクリックしたら閉じる。<dialog> 自体がクリックされた = 中身の外側
+    if (e.target.matches?.('dialog.modal--sheet[open]')) e.target.close();
+  });
+}
+
 function setupToasts() {
   const toasts = document.querySelectorAll('[data-toasts] .toast');
   // 初回のチュートリアルが自動で開くとき（新規登録の直後など）は、お知らせ（「ようこそ！」など）をチュートリアルを閉じてから出す。

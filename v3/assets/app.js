@@ -69,6 +69,7 @@
 // HTML の読み込みが終わってから動かす（まだ無い要素は探せないので）
 document.addEventListener('DOMContentLoaded', () => {
   setupToasts();
+  setupSheets();
   setupThemeToggle();
   setupFilter();
   setupYearSlot();
