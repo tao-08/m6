@@ -6,7 +6,7 @@
  *  係（role テーブル。プロフィールの「新しい係」で増える）
  *    名前の変更・統合・削除。統合は member_role を統合先に付け替えてから消す。
  *    削除 … 誰かに付いている係は消せない（member_role の外部キーが ON DELETE RESTRICT）
- *    順番 … ↑↓ で role.sort_order を入れ替える
+ *    順番 … ≡ のドラッグ（↑↓キーでも）で role.sort_order を入れ替える（assets/app_sortable.js → api_sort_order.php）
  * =====================================================================
  */
 declare(strict_types=1);
@@ -20,13 +20,6 @@ $pdo = db();
 if (is_post()) {
     verify_csrf();
     $action = (string)($_POST['action'] ?? '');
-
-    // ↑↓ の並び替え。テーブル名は SQL に直接入るので、固定の名前だけを渡す
-    if ($action === 'move') {
-        $id = (int)($_POST['role_id'] ?? 0);
-        move_sort_order($pdo, 'role', 'role_id', $id, ($_POST['dir'] ?? '') === 'up');
-        redirect('admin_roles#row-' . $id); // 動かした行の所に戻る（続けて押しやすいように）
-    }
 
     // ================= 係（会場とほぼ同じ） =================
     $id = (int)($_POST['role_id'] ?? 0);
@@ -149,10 +142,10 @@ $deleteForm = function (array $r): void {
             <th>順番</th><th>係の名前</th><th class="num"><span class="only-wide">付いている人</span><span class="only-narrow label-icon" <?= tip_attr('付いている人') ?> aria-label="付いている人"><?= icon('group') ?></span></th>
             <th class="only-wide">他の係に統合</th><th class="only-wide"></th><th class="only-narrow"></th>
         </tr></thead>
-        <tbody>
-        <?php foreach ($roles as $ri => $r): ?>
-            <tr id="row-<?= (int)$r['role_id'] ?>">
-                <td><?= move_buttons('role_id', (int)$r['role_id'], $r['name'], $ri, count($roles)) ?></td>
+        <tbody data-sort-save="role">
+        <?php foreach ($roles as $r): ?>
+            <tr id="row-<?= (int)$r['role_id'] ?>" data-sort-id="<?= (int)$r['role_id'] ?>">
+                <td><?= sort_handle($r['name']) ?></td>
                 <td>
                     <div class="only-wide"><?php $renameForm($r); ?></div>
                     <span class="only-narrow rowedit-name"><?= h($r['name']) ?></span>

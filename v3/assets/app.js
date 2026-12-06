@@ -60,6 +60,7 @@
  *    app_list.js      … 一覧の絞り込み・検索候補・スロット・並び替え
  *    app_player.js    … 音源・動画のプレーヤー
  *    app_form.js      … フォームの部品（確認・未保存の警告・プルダウン・メンバー行・入力候補）
+ *    app_sortable.js  … 縦の並び替え（ドラッグ / ↑↓キー）の共通部品
  *    app_import.js    … 取り込み・ライブ編集
  *    app_timetable.js … タイムテーブル・名簿の編集
  *    app_album.js     … アルバム
@@ -71,6 +72,7 @@
 document.addEventListener('DOMContentLoaded', () => {
   setupToasts();
   setupSheets();
+  setupSortSave();
   setupThemeToggle();
   setupFilter();
   setupYearSlot();
