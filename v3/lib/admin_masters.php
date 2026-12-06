@@ -28,21 +28,32 @@ function move_buttons(string $idCol, int $id, string $name, int $index, int $cou
 }
 
 /**
- * 付いている人の人数。乗せる（スマホは押す）と名前のポップアップが出る（app_ui.js の setupTip の [data-tip-body]）
- *   $people … [['member_id' => …, 'name' => …], …]。0人ならポップアップなし
+ * 件数。乗せる（スマホは押す）と中身のポップアップが出る（app_ui.js の setupTip の [data-tip-body]）
+ *   $items … [['href' => …, 'name' => …], …]。0件ならポップアップなし。多いときは先頭 $max 件と「ほか◯件」
  */
+function count_popup(array $items, string $unit, int $max = 12): string
+{
+    $n = count($items);
+    if ($n === 0) {
+        return '0' . h($unit);
+    }
+    $shown = array_slice($items, 0, $max);
+    $names = implode('、', array_column($shown, 'name')) . ($n > $max ? '、ほか' . ($n - $max) . $unit : '');
+    $links = '';
+    foreach ($shown as $it) {
+        $links .= '<a class="chip" href="' . h($it['href']) . '">' . h($it['name']) . '</a>';
+    }
+    if ($n > $max) {
+        $links .= '<span class="muted">ほか' . ($n - $max) . h($unit) . '</span>';
+    }
+    return '<span class="people-count" tabindex="0" ' . tip_attr($names) . ' aria-label="' . h($names) . '">' . $n . h($unit)
+        . '<span class="chip-list" data-tip-body hidden>' . $links . '</span></span>';
+}
+
+/** 付いている人の人数（係）。$people … [['member_id' => …, 'name' => …], …] */
 function people_count(array $people): string
 {
-    if (!$people) {
-        return '0人';
-    }
-    $names = implode('、', array_column($people, 'name'));
-    $links = '';
-    foreach ($people as $p) {
-        $links .= '<a class="chip" href="member?id=' . (int)$p['member_id'] . '">' . h($p['name']) . '</a>';
-    }
-    return '<span class="people-count" tabindex="0" ' . tip_attr($names) . ' aria-label="' . h($names) . '">' . count($people) . '人'
-        . '<span class="chip-list" data-tip-body hidden>' . $links . '</span></span>';
+    return count_popup(array_map(fn($p) => ['href' => 'member?id=' . (int)$p['member_id'], 'name' => $p['name']], $people), '人', PHP_INT_MAX);
 }
 
 /**

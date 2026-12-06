@@ -8,7 +8,7 @@
  *    統合       … 使っている日程を統合先に付け替えてから消す
  *    削除       … 日程で使われている会場は消せない（外部キーは ON DELETE SET NULL なので DB は消させてくれるが、
  *                  消すとその日程の会場が「未設定」になってしまうため、ここで止めている）
- *    順番       … ↑↓ で venue.sort_order を入れ替える（会場リストの並びと同じ）
+ *    順番       … ≡ のドラッグで venue.sort_order を並べ替える（api_sort_order.php。会場リストの並びと同じ）
  * =====================================================================
  */
 declare(strict_types=1);
@@ -25,13 +25,6 @@ if (is_post()) {
     verify_csrf();
     $action = (string)($_POST['action'] ?? '');
     $auto = autosave_requested($_SERVER); // 改名の自動保存（統合・削除はボタンのまま）。成功は 204、失敗は 422（lib/autosave.php）
-
-    // ↑↓ の並び替え。テーブル名は SQL に直接入るので、固定の名前だけを渡す
-    if ($action === 'move') {
-        $id = (int)($_POST['venue_id'] ?? 0);
-        move_sort_order($pdo, 'venue', 'venue_id', $id, ($_POST['dir'] ?? '') === 'up');
-        redirect('admin_venues#row-' . $id); // 動かした行の所に戻る（続けて押しやすいように）
-    }
 
     // ================= 会場 =================
     $id = (int)($_POST['venue_id'] ?? 0);
@@ -98,7 +91,54 @@ $venues = $pdo->query('SELECT v.venue_id, v.name, COUNT(d.live_day_id) AS used
     GROUP BY v.venue_id, v.name, v.sort_order
     ORDER BY v.sort_order, v.name')->fetchAll();
 
+// 会場ごとに使っている日程（件数に乗せる・押すと日程のポップアップが出る）。新しい順
+$days = [];
+foreach ($pdo->query('SELECT d.venue_id, d.live_day_id, d.live_id, d.label, l.fiscal_year, l.name AS live_name
+    FROM live_day d JOIN live l ON l.live_id = d.live_id
+    WHERE d.venue_id IS NOT NULL
+    ORDER BY d.held_on IS NULL, d.held_on DESC, l.fiscal_year DESC, d.live_day_id DESC') as $d) {
+    $days[(int)$d['venue_id']][] = [
+        'href' => 'live?id=' . (int)$d['live_id'] . '#day-' . (int)$d['live_day_id'],
+        'name' => $d['fiscal_year'] . ' ' . $d['live_name'] . ' ' . $d['label'],
+    ];
+}
+
 render_header('会場');
+
+// 行の中（PC）とスマホのシートで同じフォームを使う
+$renameForm = function (array $v): void { ?>
+    <form method="post" class="row-form" data-autoform><?= csrf_field() ?>
+        <input type="hidden" name="action" value="rename">
+        <input type="hidden" name="venue_id" value="<?= (int)$v['venue_id'] ?>">
+        <input autocomplete="off" name="name" value="<?= h($v['name']) ?>" maxlength="50" required aria-label="会場名" data-sheet-title>
+        <button class="btn btn--ghost btn--sm" type="submit" data-autoform-hide>名前を変更</button>
+    </form>
+<?php };
+$mergeForm = function (array $v) use ($venues): void {
+    if (count($venues) < 2) return; ?>
+    <form method="post" class="row-form" data-confirm="「<?= h($v['name']) ?>」を選んだ会場に統合します。「<?= h($v['name']) ?>」は消えて元に戻せません。よろしいですか？"><?= csrf_field() ?>
+        <input type="hidden" name="action" value="merge">
+        <input type="hidden" name="venue_id" value="<?= (int)$v['venue_id'] ?>">
+        <select name="to_id" required aria-label="統合先の会場">
+            <option value="">統合先を選択</option>
+            <?php foreach ($venues as $to): if ($to['venue_id'] === $v['venue_id']) continue; ?>
+                <option value="<?= (int)$to['venue_id'] ?>"><?= h($to['name']) ?></option>
+            <?php endforeach; ?>
+        </select>
+        <button class="btn btn--ghost btn--sm" type="submit">統合</button>
+    </form>
+<?php };
+$deleteForm = function (array $v): void {
+    if ((int)$v['used'] > 0) {
+        echo trash_disabled('使用されているため削除できません');
+        return;
+    } ?>
+    <form method="post" class="inline-form" data-confirm="「<?= h($v['name']) ?>」を削除します。よろしいですか？"><?= csrf_field() ?>
+        <input type="hidden" name="action" value="delete">
+        <input type="hidden" name="venue_id" value="<?= (int)$v['venue_id'] ?>">
+        <button class="btn-trash" type="submit" aria-label="「<?= h($v['name']) ?>」を削除" title="削除"><?= icon('delete') ?></button>
+    </form>
+<?php };
 ?>
 <section class="hero">
     <div>
@@ -111,54 +151,40 @@ render_header('会場');
 
 <div class="card table-card">
     <div class="table-scroll table-scroll--flush">
-    <table class="table table--edit">
-        <thead><tr><th>順番</th><th>会場名</th><th class="num">使われている日程</th><th>他の会場に統合</th><th></th></tr></thead>
-        <tbody>
-        <?php foreach ($venues as $vi => $v): ?>
-            <tr id="row-<?= (int)$v['venue_id'] ?>">
-                <td><?= move_buttons('venue_id', (int)$v['venue_id'], $v['name'], $vi, count($venues)) ?></td>
+    <table class="table table--edit table--rowedit">
+        <thead><tr>
+            <th>順番</th><th>会場名</th><th class="num"><span class="only-wide">使われている日程</span><span class="only-narrow label-icon" <?= tip_attr('使われている日程') ?> aria-label="使われている日程"><?= icon('event') ?></span></th>
+            <th class="only-wide">他の会場に統合</th><th class="only-wide"></th><th class="only-narrow"></th>
+        </tr></thead>
+        <tbody data-sort-save="venue">
+        <?php foreach ($venues as $v): ?>
+            <tr id="row-<?= (int)$v['venue_id'] ?>" data-sort-id="<?= (int)$v['venue_id'] ?>">
+                <td><?= sort_handle($v['name']) ?></td>
                 <td>
-                    <form method="post" class="row-form" data-autoform><?= csrf_field() ?>
-                        <input type="hidden" name="action" value="rename">
-                        <input type="hidden" name="venue_id" value="<?= (int)$v['venue_id'] ?>">
-                        <input autocomplete="off" name="name" value="<?= h($v['name']) ?>" maxlength="50" required aria-label="会場名">
-                        <button class="btn btn--ghost btn--sm" type="submit" data-autoform-hide>名前を変更</button>
-                    </form>
+                    <div class="only-wide"><?php $renameForm($v); ?></div>
+                    <span class="only-narrow rowedit-name"><?= h($v['name']) ?></span>
                 </td>
-                <td class="num"><?= (int)$v['used'] ?></td>
-                <td>
-                    <?php if (count($venues) > 1): ?>
-                        <form method="post" class="row-form" data-confirm="「<?= h($v['name']) ?>」を選んだ会場に統合します。「<?= h($v['name']) ?>」は消えて元に戻せません。よろしいですか？"><?= csrf_field() ?>
-                            <input type="hidden" name="action" value="merge">
-                            <input type="hidden" name="venue_id" value="<?= (int)$v['venue_id'] ?>">
-                            <select name="to_id" required aria-label="統合先の会場">
-                                <option value="">統合先を選択</option>
-                                <?php foreach ($venues as $to): if ($to['venue_id'] === $v['venue_id']) continue; ?>
-                                    <option value="<?= (int)$to['venue_id'] ?>"><?= h($to['name']) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                            <button class="btn btn--ghost btn--sm" type="submit">統合</button>
-                        </form>
-                    <?php endif; ?>
-                </td>
-                <td class="num">
-                    <?php if ((int)$v['used'] > 0): ?>
-                        <?= trash_disabled('使用されているため削除できません') ?>
-                    <?php else: ?>
-                        <form method="post" class="inline-form" data-confirm="「<?= h($v['name']) ?>」を削除します。よろしいですか？"><?= csrf_field() ?>
-                            <input type="hidden" name="action" value="delete">
-                            <input type="hidden" name="venue_id" value="<?= (int)$v['venue_id'] ?>">
-                            <button class="btn-trash" type="submit" aria-label="「<?= h($v['name']) ?>」を削除" title="削除"><?= icon('delete') ?></button>
-                        </form>
-                    <?php endif; ?>
-                </td>
+                <td class="num"><?= count_popup($days[(int)$v['venue_id']] ?? [], '件') ?></td>
+                <td class="only-wide"><?php $mergeForm($v); ?></td>
+                <td class="num only-wide"><?php $deleteForm($v); ?></td>
+                <td class="num only-narrow"><?= row_edit_button('edit-venue-' . (int)$v['venue_id'], $v['name']) ?></td>
             </tr>
         <?php endforeach; ?>
         <?php if (!$venues): ?>
-            <tr><td colspan="5" class="muted">まだ会場が登録されていません</td></tr>
+            <tr><td colspan="6" class="muted">まだ会場が登録されていません</td></tr>
         <?php endif; ?>
         </tbody>
     </table>
     </div>
 </div>
+
+<?php foreach ($venues as $v): ?>
+    <?= sheet_open('edit-venue-' . (int)$v['venue_id'], $v['name']) ?>
+        <div class="sheet__group"><span class="sheet__label">名前</span><?php $renameForm($v); ?></div>
+        <?php if (count($venues) > 1): ?>
+            <div class="sheet__group"><span class="sheet__label">他の会場に統合</span><?php $mergeForm($v); ?></div>
+        <?php endif; ?>
+        <div class="sheet__foot"><?php $deleteForm($v); ?></div>
+    <?= sheet_close() ?>
+<?php endforeach; ?>
 <?php render_footer();
