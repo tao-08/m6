@@ -89,7 +89,7 @@ $roles = $pdo->query('SELECT r.role_id, r.name, COUNT(mr.member_id) AS used
     GROUP BY r.role_id, r.name, r.sort_order
     ORDER BY r.sort_order, r.name')->fetchAll();
 
-// 係ごとに付いている人（編集のシートに出す）
+// 係ごとに付いている人（人数に乗せる・押すと名前のポップアップが出る）
 $people = [];
 foreach ($pdo->query('SELECT mr.role_id, m.member_id, m.name FROM member_role mr JOIN member m ON m.member_id = mr.member_id
     ORDER BY m.entry_year, m.name') as $p) {
@@ -157,7 +157,7 @@ $deleteForm = function (array $r): void {
                     <div class="only-wide"><?php $renameForm($r); ?></div>
                     <span class="only-narrow rowedit-name"><?= h($r['name']) ?></span>
                 </td>
-                <td class="num"><?= (int)$r['used'] ?></td>
+                <td class="num"><?= people_count($people[(int)$r['role_id']] ?? []) ?></td>
                 <td class="only-wide"><?php $mergeForm($r); ?></td>
                 <td class="num only-wide"><?php $deleteForm($r); ?></td>
                 <td class="num only-narrow"><?= row_edit_button('edit-role-' . (int)$r['role_id'], $r['name']) ?></td>
@@ -176,13 +176,6 @@ $deleteForm = function (array $r): void {
         <div class="sheet__group"><span class="sheet__label">名前</span><?php $renameForm($r); ?></div>
         <?php if (count($roles) > 1): ?>
             <div class="sheet__group"><span class="sheet__label">他の係に統合</span><?php $mergeForm($r); ?></div>
-        <?php endif; ?>
-        <?php if (!empty($people[(int)$r['role_id']])): ?>
-            <div class="sheet__group"><span class="sheet__label">付いている人 <?= (int)$r['used'] ?></span><div class="chip-list">
-                <?php foreach ($people[(int)$r['role_id']] as $p): ?>
-                    <a class="chip" href="member?id=<?= (int)$p['member_id'] ?>"><?= h($p['name']) ?></a>
-                <?php endforeach; ?>
-            </div></div>
         <?php endif; ?>
         <div class="sheet__foot"><?php $deleteForm($r); ?></div>
     <?= sheet_close() ?>

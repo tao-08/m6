@@ -26,3 +26,21 @@ function move_buttons(string $idCol, int $id, string $name, int $index, int $cou
         . '<button class="btn-move" type="submit" name="dir" value="down" aria-label="「' . h($name) . '」を下へ"' . ($index === $count - 1 ? ' disabled' : '') . '>' . icon('arrow_downward') . '</button>'
         . '</form>';
 }
+
+/**
+ * 付いている人の人数。乗せる（スマホは押す）と名前のポップアップが出る（app_ui.js の setupTip の [data-tip-body]）
+ *   $people … [['member_id' => …, 'name' => …], …]。0人なら数字だけ
+ */
+function people_count(array $people): string
+{
+    if (!$people) {
+        return '0';
+    }
+    $names = implode('、', array_column($people, 'name'));
+    $links = '';
+    foreach ($people as $p) {
+        $links .= '<a class="chip" href="member?id=' . (int)$p['member_id'] . '">' . h($p['name']) . '</a>';
+    }
+    return '<span class="people-count" tabindex="0" ' . tip_attr($names) . ' aria-label="' . h($names) . '">' . count($people)
+        . '<span class="chip-list" data-tip-body hidden>' . $links . '</span></span>';
+}
