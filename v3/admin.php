@@ -14,8 +14,8 @@ require_admin();
 
 // [見出し => [[行き先, アイコン, 名前], ...]]
 $groups = [
-    '人' => [
-        ['users', 'admin_panel_settings', 'ユーザー'],
+    'アカウント・メンバー' => [
+        ['users', 'admin_panel_settings', 'アカウント管理'],
         ['members_entry', 'edit_note', 'メンバープロフィールの一括編集'],
         ['members_merge', 'merge', 'メンバーの統合'],
     ],

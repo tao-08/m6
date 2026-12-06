@@ -1538,7 +1538,7 @@ input[type="checkbox"], .field input[type="radio"] { accent-color: var(--accent)
 .table--edit input.autosave.is-saved { border-color: var(--ok); box-shadow: 0 0 0 3px var(--ok-bg); }
 .table--edit input.autosave.is-error { border-color: var(--danger); background: var(--danger-bg); }
 .input-num { width: 64px !important; }
-.input-year { width: 110px !important; }
+.input-year { width: calc(4ch + 40px) !important; } /* 西暦4桁と、左右の余白・上下の矢印ぶんだけ */
 .entry-actions { padding: 0 20px 18px; flex-wrap: wrap; }
 .table--edit tr.is-excluded td { opacity: .45; }
 /* 「この日程は取り込まない」: JS が inert にした部分（入力できない）を薄くする */
