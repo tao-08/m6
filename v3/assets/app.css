@@ -1780,7 +1780,6 @@ button.flag-toggle { border: 0; background: none; font: inherit; } /* 確認済�
   .table--rowedit td:last-child, .table--rowedit th:last-child { padding-right: 16px; }
   .rowedit-name { display: block; font-weight: 600; overflow-wrap: anywhere; }
 }
-.table--rowedit .label-icon { cursor: help; vertical-align: middle; }
 .people-count { color: var(--muted); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 .album-tip .chip-list { gap: 6px; max-width: 260px; }
 .btn-row-edit:hover { border-color: var(--accent); color: var(--accent); }

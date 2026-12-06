@@ -138,10 +138,6 @@ $deleteForm = function (array $r): void {
 <div class="card table-card">
     <div class="table-scroll table-scroll--flush">
     <table class="table table--edit table--rowedit">
-        <thead><tr>
-            <th>順番</th><th>係の名前</th><th class="num"><span class="only-wide">付いている人</span><span class="only-narrow label-icon" <?= tip_attr('付いている人') ?> aria-label="付いている人"><?= icon('group') ?></span></th>
-            <th class="only-wide">他の係に統合</th><th class="only-wide"></th><th class="only-narrow"></th>
-        </tr></thead>
         <tbody data-sort-save="role">
         <?php foreach ($roles as $r): ?>
             <tr id="row-<?= (int)$r['role_id'] ?>" data-sort-id="<?= (int)$r['role_id'] ?>">
