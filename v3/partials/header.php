@@ -276,7 +276,7 @@ $nav = [
                 <?php if (!empty($user['member_id'])): ?>
                     <a href="member?id=<?= (int)$user['member_id'] ?>">マイページ</a>
                 <?php else: ?>
-                    <!-- メンバー未紐付けだとマイページが無い。紐付けは管理者がユーザー管理で行う（アカウント設定に案内を出している） -->
+                    <!-- メンバー未紐付けだとマイページが無い。紐付けは管理者がアカウント管理で行う（アカウント設定に案内を出している） -->
                     <a href="account">マイページ <span class="muted small">（管理者の紐付け待ち）</span></a>
                 <?php endif; ?>
                 <a href="account">アカウント設定</a>

@@ -174,12 +174,12 @@ $freeMembers = $pdo->query('SELECT m.member_id, m.name FROM member m
 $invite = invite_code();
 $activeCount = count(array_filter($users, static fn($u) => $u['deactivated_at'] === null));
 
-render_header('ユーザー');
+render_header('アカウント管理');
 ?>
 <section class="hero">
     <div>
         <?= admin_crumbs() ?>
-        <h1 class="display display--sm">ユーザー</h1>
+        <h1 class="display display--sm">アカウント管理</h1>
         <?php if ($invite === ''): ?>
             <p class="muted"><?= icon('warning') ?> 招待コードが未設定のため、誰でも新規登録できます。</p>
         <?php endif; ?>
