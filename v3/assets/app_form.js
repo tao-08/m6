@@ -172,7 +172,7 @@ function setupAutoform() {
 
   const info = new Map(); // フォーム → {state, rev（変えた回数）, sent（送った時点の rev）, timer}
   forms.forEach((f) => {
-    info.set(f, { state: 'saved', rev: 0, sent: 0, timer: 0, cur: snap(f) }); // cur = 履歴に入れた最後の入力値
+    info.set(f, { state: 'saved', rev: 0, sent: 0, timer: 0, cur: snap(f), ok: snap(f), reverting: false }); // cur = 履歴に入れた最後の入力値 / ok = 保存できた最後の入力値
     f.classList.add('is-autoform'); // 保存ボタンを隠す（CSS）
   });
 
@@ -268,6 +268,7 @@ function setupAutoform() {
     const rev = i.rev;
     i.state = 'saving';
     render();
+    const sentValues = snap(form);
     const body = new FormData(form);
     form.querySelectorAll('input[type=password], input[type=file]').forEach((el) => body.delete(el.name));
     try {
@@ -276,11 +277,26 @@ function setupAutoform() {
       });
       if (!res.ok) {
         const json = await res.json().catch(() => null);
-        throw new Error(json?.error || TEXT.error);
+        const e = new Error(json?.error || TEXT.error);
+        e.revert = json?.revert === true; // サーバーが「この値は使えない」と返した（autosave_fail の第2引数）
+        throw e;
       }
+      i.ok = sentValues;
+      i.reverting = false;
       i.state = i.rev === rev ? 'saved' : 'dirty'; // 送っている間にまた変えていたら、まだ未保存
       if (i.state === 'saved') form.dispatchEvent(new CustomEvent('autoform:saved'));
     } catch (err) {
+      if (err.revert && !i.reverting) { // 使えない値は、保存できた最後の値に画面を戻す（戻した値で再送して終わる。それも断られたら下の失敗のまま）
+        i.reverting = true;
+        const k = undoStack.map((h) => h.form).lastIndexOf(form);
+        if (k >= 0) undoStack.splice(k, 1); // 通らなかった変更は履歴から外す
+        redoStack.length = 0;
+        flashToast(err.message, 'error');
+        restore(form, i.ok);
+        syncUndo();
+        render();
+        return;
+      }
       i.state = 'error';
       i.sent = 0; // 次に変えたら必ず送り直す
       flashToast(err instanceof TypeError ? TEXT.error : err.message, 'error');

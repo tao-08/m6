@@ -32,6 +32,16 @@
 - 赤い丸が滑る動きは v3/assets/app_ui.js の `setupTabGlide` が全ページの `.tabs` に自動で付ける。個別に背景やアニメを書かない
 - 丸ボタンの並び（ラジオの `.check` など）で選ばせる所はタブにそろえる
 
+## 自動保存の基準
+- 設定・名前の変更のような小さな編集は、保存ボタンを置かず `<form data-autoform>` にする。実装は v3/assets/app_form.js の `setupAutoform`、PHP 側の部品は v3/lib/autosave.php。**新しく自動保存を作らず、必ずこれを使う**
+- 付けたフォームには、右下の状態アイコン（保存済み・保存中・未保存・失敗）と、左下の元に戻す・やり直し（Ctrl+Z / Ctrl+Y）が自動で付く。JS は足さない
+- PHP は `autosave_requested($_SERVER)` のとき、保存後に `flash()` + `redirect()` の代わりに `autosave_done()`（204）を呼ぶ。失敗は `autosave_fail('文')`（422）。プルダウンのように選んだ値そのものが断られる欄は `autosave_fail('文', true)` で画面を元の値に戻す。`verify_csrf()` は今までどおり先に呼ぶ
+- 保存ボタンは JS が動かないときの保険として残す。`.form-actions` の中なら自動で隠れる。それ以外の場所は `data-autoform-hide` を付ける
+- **統合・削除・パスワード変更など、元に戻せない操作や確認が要る操作には使わない**（ボタン + `data-confirm` のまま）。名前の変更が統合になる画面（admin_days）も対象外
+- 入力欄の中に `name="action"` の hidden があるとき、`form.action` はその欄を指す。JS で送り先を読むときは `getAttribute('action')` を使う
+- `form[data-autosave]`（sched.js・studio_info.js）と `bindAutosave`（app_admin.js）は別の古い仕組み。新しい画面には使わない（いずれ `data-autoform` に寄せる）
+- 導入済み: account.php（設定）、users.php（権限・紐付け・招待コード）、admin_venues.php（会場名）
+
 ## デザイントークンの基準
 - 角丸・文字サイズ・時間・影は値を直書きせず、v3/assets/app.css の `:root` のトークン（`--r-*` / `--fs-*` / `--t-*` / `--shadow-*` / `--ring`）から選ぶ
 - CSS を変更したら `php v3/tests/run.php` を実行する。直書きは「直書きなし: ファイル名」の失敗として出る（対象外の条件は v3/tests/css_tokens.php）

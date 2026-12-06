@@ -3739,5 +3739,5 @@ span.signal { cursor: default; }
 .autoform-status[data-state="saving"] .icon { animation: spin .9s linear infinite; }
 .autoform-status[data-state="error"] { color: var(--danger); border-color: var(--danger); }
 .autoform-status.is-idle { opacity: .45; }
-.is-autoform .form-actions { display: none; } /* 保存ボタンは JS が動かないときの保険。動いているときは隠す */
+.is-autoform .form-actions, .is-autoform [data-autoform-hide] { display: none; } /* 保存ボタンは JS が動かないときの保険。動いているときは隠す */
 @media (prefers-reduced-motion: reduce) { .autoform-status[data-state="saving"] .icon { animation-duration: 3s; } }
