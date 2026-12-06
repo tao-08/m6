@@ -44,3 +44,13 @@ function people_count(array $people): string
     return '<span class="people-count" tabindex="0" ' . tip_attr($names) . ' aria-label="' . h($names) . '">' . count($people) . '人'
         . '<span class="chip-list" data-tip-body hidden>' . $links . '</span></span>';
 }
+
+/**
+ * 並び替えの ≡ ボタン（行の左端）。<tbody data-sort-save="…"> の中の <tr data-sort-id="…"> で使う（assets/app_sortable.js の setupSortSave）
+ *   ドラッグ、または ≡ にフォーカスして ↑↓ キー。押しても何も実行されないので、説明は title だけ
+ */
+function sort_handle(string $name): string
+{
+    return '<button class="drag-handle" type="button" data-sort-handle aria-label="「' . h($name) . '」を並び替え（↑↓キーでも動く）" title="ドラッグで並び替え">'
+        . icon('drag_indicator') . '</button>';
+}
