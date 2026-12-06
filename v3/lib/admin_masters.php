@@ -29,18 +29,18 @@ function move_buttons(string $idCol, int $id, string $name, int $index, int $cou
 
 /**
  * 付いている人の人数。乗せる（スマホは押す）と名前のポップアップが出る（app_ui.js の setupTip の [data-tip-body]）
- *   $people … [['member_id' => …, 'name' => …], …]。0人なら数字だけ
+ *   $people … [['member_id' => …, 'name' => …], …]。0人ならポップアップなし
  */
 function people_count(array $people): string
 {
     if (!$people) {
-        return '0';
+        return '0人';
     }
     $names = implode('、', array_column($people, 'name'));
     $links = '';
     foreach ($people as $p) {
         $links .= '<a class="chip" href="member?id=' . (int)$p['member_id'] . '">' . h($p['name']) . '</a>';
     }
-    return '<span class="people-count" tabindex="0" ' . tip_attr($names) . ' aria-label="' . h($names) . '">' . count($people)
+    return '<span class="people-count" tabindex="0" ' . tip_attr($names) . ' aria-label="' . h($names) . '">' . count($people) . '人'
         . '<span class="chip-list" data-tip-body hidden>' . $links . '</span></span>';
 }
