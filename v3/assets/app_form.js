@@ -131,6 +131,121 @@ function setupUnsavedGuard() {
   });
   // bfcache（戻る・進むでページがそのまま復元される）で戻ってきたら、また警告できるようにする
   window.addEventListener('pageshow', (e) => { if (e.persisted) leaveAllowed = false; });
+  // 自動保存（setupAutoform）が成功したら、その時点の入力値を「保存済み」として覚え直す（保存済みなのに警告が出ないように）
+  forms.forEach((f) => f.addEventListener('autoform:saved', () => initial.set(f, snapshot(f))));
+}
+
+/* ---------------------------------------------------------------------
+ * <form data-autoform> … 変えたら自動で保存する（保存ボタンは要らない）
+ *
+ *   使い方: form に data-autoform を付ける。サーバー側は、保存したあと X-Autosave ヘッダーのときだけ
+ *   画面を移動せず 204 を返す（PHP は lib/autosave.php の autosave_requested() / autosave_done()）。
+ *   → 保存ボタンは JS が動かないときの保険として残る（動いているときは隠す）。
+ *
+ *   ・チェック・プルダウン・ラジオは変えたらすぐ、文字は入力が止まって .8 秒後に保存（欄を離れたらすぐ）
+ *   ・送信は全フォームで1本の列に並べて順番に送る（追い越しなし）。送っている間にまた変えたら、あとでもう一度送る
+ *   ・状態は画面右下のアイコン1つに集める。優先は 失敗 > 保存中 > 未保存 > 保存済み（説明は data-tip）
+ *   ・失敗したらトーストで知らせる。もう一度変えると再送する
+ *   ・タブを閉じる・切り替えるときは、残っている変更をその場で送る（keepalive）
+ *   ・パスワード欄とファイル欄は送らない。必須の欄が空など、入力が正しくない間は送らない（未保存のまま）
+ *   ・form.action は使えない: 中に name="action" の hidden があると、その欄を指してしまうので getAttribute で読む
+ *   ・既存の form[data-autosave]（時間割・スタジオ割）とは別物。属性も関数も分けてある
+ * ------------------------------------------------------------------- */
+function setupAutoform() {
+  const forms = [...document.querySelectorAll('form[data-autoform]')];
+  if (forms.length === 0) return;
+  document.body.dataset.tipLazy = ''; // この後で data-tip を作るので、setupTip に準備してもらう
+  const TEXT = { saved: '保存しました', saving: '保存中', dirty: '未保存', error: '保存できませんでした' };
+  const ICON = { saved: 'check_circle', saving: 'sync', dirty: 'edit', error: 'error' };
+
+  const status = document.createElement('div');
+  status.className = 'autoform-status';
+  status.hidden = true;
+  status.setAttribute('role', 'status');
+  document.body.append(status);
+
+  const info = new Map(); // フォーム → {state, rev（変えた回数）, sent（送った時点の rev）, timer}
+  forms.forEach((f) => {
+    info.set(f, { state: 'saved', rev: 0, sent: 0, timer: 0 });
+    f.classList.add('is-autoform'); // 保存ボタンを隠す（CSS）
+  });
+
+  let fade = 0;
+  const render = () => {
+    const states = [...info.values()].map((i) => i.state);
+    const top = ['error', 'saving', 'dirty'].find((s) => states.includes(s)) || 'saved';
+    status.hidden = false;
+    status.dataset.state = top;
+    status.dataset.tip = TEXT[top];
+    status.setAttribute('aria-label', TEXT[top]);
+    status.replaceChildren(iconEl(ICON[top]));
+    status.classList.remove('is-idle');
+    clearTimeout(fade);
+    if (top === 'saved') fade = setTimeout(() => status.classList.add('is-idle'), 1500);
+  };
+  // 保存中・未保存・失敗のあいだ、離れようとしたら警告する（beforeunload。変更が残っていれば出す）
+  window.addEventListener('beforeunload', (e) => {
+    if ([...info.values()].some((i) => i.state === 'dirty' || i.state === 'saving')) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  let chain = Promise.resolve(); // 全フォームで1本。前の送信が終わってから次を送る
+  const post = async (form, keepalive) => {
+    const i = info.get(form);
+    if (i.sent === i.rev && i.state !== 'error') return; // 送るものが無い（欄を離れたときの二重送信など）
+    if (!form.checkValidity()) { i.state = 'dirty'; render(); return; } // 必須の欄が空などは送らない（直すまで未保存のまま。サーバーの 422 を待たない）
+    i.sent = i.rev;
+    const rev = i.rev;
+    i.state = 'saving';
+    render();
+    const body = new FormData(form);
+    form.querySelectorAll('input[type=password], input[type=file]').forEach((el) => body.delete(el.name));
+    try {
+      const res = await fetch(form.getAttribute('action') || location.href, {
+        method: 'POST', body, keepalive, headers: { 'X-Autosave': '1', Accept: 'application/json' },
+      });
+      if (!res.ok) {
+        const json = await res.json().catch(() => null);
+        throw new Error(json?.error || TEXT.error);
+      }
+      i.state = i.rev === rev ? 'saved' : 'dirty'; // 送っている間にまた変えていたら、まだ未保存
+      if (i.state === 'saved') form.dispatchEvent(new CustomEvent('autoform:saved'));
+    } catch (err) {
+      i.state = 'error';
+      i.sent = 0; // 次に変えたら必ず送り直す
+      flashToast(err instanceof TypeError ? TEXT.error : err.message, 'error');
+    }
+    render();
+  };
+  const flush = (form, keepalive = false) => {
+    clearTimeout(info.get(form).timer);
+    chain = chain.then(() => post(form, keepalive));
+  };
+
+  forms.forEach((form) => {
+    const changed = (e, wait) => {
+      if (!e.target.name || e.target.matches('[type=password], [type=file]')) return;
+      const i = info.get(form);
+      i.rev++;
+      i.state = 'dirty';
+      render();
+      clearTimeout(i.timer);
+      i.timer = setTimeout(() => flush(form), wait);
+    };
+    // 文字は入力が止まるのを待つ。その他（チェック・プルダウン）は change だけで足りる
+    form.addEventListener('input', (e) => {
+      if (e.target.matches('textarea, input:not([type=checkbox], [type=radio], [type=range])')) changed(e, 800);
+    });
+    form.addEventListener('change', (e) => {
+      const text = e.target.matches('textarea, input:not([type=checkbox], [type=radio], [type=range])');
+      // 文字欄は input で数えてあるので、change（欄を離れた）はすぐ送るだけ。それ以外はここで数えてすぐ送る
+      if (text) { if (info.get(form).state === 'dirty') flush(form); } else changed(e, 0);
+    });
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'hidden') return;
+    forms.forEach((f) => { if (info.get(f).state === 'dirty') flush(f, true); });
+  });
 }
 
 /* ---------------------------------------------------------------------

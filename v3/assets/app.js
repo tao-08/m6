@@ -35,6 +35,7 @@
  *    data-pack          … 送信時に全項目を JSON 1個にまとめるフォーム
  *    data-rows          … バンド編集・タイムテーブル編集のメンバー行（追加・削除）
  *    data-autosubmit    … 選んだら即送信
+ *    data-autoform      … 変えたら自動で保存（保存ボタン不要）。状態は右下のアイコン。サーバーは X-Autosave のとき 204（lib/autosave.php）
  *    data-loading       … 送信したら「読み込み中」を出す（取り込みの AI 読み取りは数十秒かかる）
  *    <select>           … 全部のプルダウンをボタン + ポップアップの見た目にする（data-native で元のまま）
  *    data-song-list / data-add-song … 曲の編集
@@ -115,6 +116,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupMemberRows();
   setupSuggest();
   setupSmallThings();
+  setupAutoform(); // setupTip より前に呼ぶ（右下の状態アイコンの data-tip を準備してもらうため）
   setupBoardReply();
   setupComments();
   setupAliasField();

@@ -1521,5 +1521,11 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($tmp, File
 }
 rmdir($tmp);
 
+echo "autosave\n";
+require_once __DIR__ . '/../lib/autosave.php';
+check('自動保存: ヘッダーあり', autosave_requested(['HTTP_X_AUTOSAVE' => '1']), true);
+check('自動保存: ヘッダーなし', autosave_requested([]), false);
+check('自動保存: 1以外は通常の送信', autosave_requested(['HTTP_X_AUTOSAVE' => '0']), false);
+
 echo $failed ?"\n{$failed} 件失敗\n" : "\nすべて成功\n";
 exit($failed ? 1 : 0);
