@@ -6,7 +6,7 @@
  *  係（role テーブル。プロフィールの「新しい係」で増える）
  *    名前の変更・統合・削除。統合は member_role を統合先に付け替えてから消す。
  *    削除 … 誰かに付いている係は消せない（member_role の外部キーが ON DELETE RESTRICT）
- *    順番 … ↑↓ で role.sort_order を入れ替える
+ *    順番 … ≡ のドラッグ（↑↓キーでも）で role.sort_order を入れ替える（assets/app_sortable.js → api_sort_order.php）
  * =====================================================================
  */
 declare(strict_types=1);
@@ -20,13 +20,6 @@ $pdo = db();
 if (is_post()) {
     verify_csrf();
     $action = (string)($_POST['action'] ?? '');
-
-    // ↑↓ の並び替え。テーブル名は SQL に直接入るので、固定の名前だけを渡す
-    if ($action === 'move') {
-        $id = (int)($_POST['role_id'] ?? 0);
-        move_sort_order($pdo, 'role', 'role_id', $id, ($_POST['dir'] ?? '') === 'up');
-        redirect('admin_roles#row-' . $id); // 動かした行の所に戻る（続けて押しやすいように）
-    }
 
     // ================= 係（会場とほぼ同じ） =================
     $id = (int)($_POST['role_id'] ?? 0);
@@ -89,7 +82,49 @@ $roles = $pdo->query('SELECT r.role_id, r.name, COUNT(mr.member_id) AS used
     GROUP BY r.role_id, r.name, r.sort_order
     ORDER BY r.sort_order, r.name')->fetchAll();
 
+// 係ごとに付いている人（人数に乗せる・押すと名前のポップアップが出る）
+$people = [];
+foreach ($pdo->query('SELECT mr.role_id, m.member_id, m.name FROM member_role mr JOIN member m ON m.member_id = mr.member_id
+    ORDER BY m.entry_year, m.name') as $p) {
+    $people[(int)$p['role_id']][] = $p;
+}
+
 render_header('係');
+
+// 行の中（PC）とスマホのシートで同じフォームを使う
+$renameForm = function (array $r): void { ?>
+    <form method="post" class="row-form"><?= csrf_field() ?>
+        <input type="hidden" name="action" value="rename">
+        <input type="hidden" name="role_id" value="<?= (int)$r['role_id'] ?>">
+        <input autocomplete="off" name="name" value="<?= h($r['name']) ?>" maxlength="30" required aria-label="係の名前">
+        <button class="btn btn--ghost btn--sm" type="submit">名前を変更</button>
+    </form>
+<?php };
+$mergeForm = function (array $r) use ($roles): void {
+    if (count($roles) < 2) return; ?>
+    <form method="post" class="row-form" data-confirm="「<?= h($r['name']) ?>」を選んだ係に統合します。「<?= h($r['name']) ?>」は消えて元に戻せません。よろしいですか？"><?= csrf_field() ?>
+        <input type="hidden" name="action" value="merge">
+        <input type="hidden" name="role_id" value="<?= (int)$r['role_id'] ?>">
+        <select name="to_id" required aria-label="統合先の係">
+            <option value="">統合先を選択</option>
+            <?php foreach ($roles as $to): if ($to['role_id'] === $r['role_id']) continue; ?>
+                <option value="<?= (int)$to['role_id'] ?>"><?= h($to['name']) ?></option>
+            <?php endforeach; ?>
+        </select>
+        <button class="btn btn--ghost btn--sm" type="submit">統合</button>
+    </form>
+<?php };
+$deleteForm = function (array $r): void {
+    if ((int)$r['used'] > 0) {
+        echo trash_disabled('付いている人がいるため削除できません');
+        return;
+    } ?>
+    <form method="post" class="inline-form" data-confirm="「<?= h($r['name']) ?>」を削除します。よろしいですか？"><?= csrf_field() ?>
+        <input type="hidden" name="action" value="delete">
+        <input type="hidden" name="role_id" value="<?= (int)$r['role_id'] ?>">
+        <button class="btn-trash" type="submit" aria-label="「<?= h($r['name']) ?>」を削除" title="削除"><?= icon('delete') ?></button>
+    </form>
+<?php };
 ?>
 <section class="hero">
     <div>
@@ -102,54 +137,40 @@ render_header('係');
 
 <div class="card table-card">
     <div class="table-scroll table-scroll--flush">
-    <table class="table table--edit">
-        <thead><tr><th>順番</th><th>係の名前</th><th class="num">付いている人</th><th>他の係に統合</th><th></th></tr></thead>
-        <tbody>
-        <?php foreach ($roles as $ri => $r): ?>
-            <tr id="row-<?= (int)$r['role_id'] ?>">
-                <td><?= move_buttons('role_id', (int)$r['role_id'], $r['name'], $ri, count($roles)) ?></td>
+    <table class="table table--edit table--rowedit">
+        <thead><tr>
+            <th>順番</th><th>係の名前</th><th class="num"><span class="only-wide">付いている人</span><span class="only-narrow label-icon" <?= tip_attr('付いている人') ?> aria-label="付いている人"><?= icon('group') ?></span></th>
+            <th class="only-wide">他の係に統合</th><th class="only-wide"></th><th class="only-narrow"></th>
+        </tr></thead>
+        <tbody data-sort-save="role">
+        <?php foreach ($roles as $r): ?>
+            <tr id="row-<?= (int)$r['role_id'] ?>" data-sort-id="<?= (int)$r['role_id'] ?>">
+                <td><?= sort_handle($r['name']) ?></td>
                 <td>
-                    <form method="post" class="row-form"><?= csrf_field() ?>
-                        <input type="hidden" name="action" value="rename">
-                        <input type="hidden" name="role_id" value="<?= (int)$r['role_id'] ?>">
-                        <input autocomplete="off" name="name" value="<?= h($r['name']) ?>" maxlength="30" required aria-label="係の名前">
-                        <button class="btn btn--ghost btn--sm" type="submit">名前を変更</button>
-                    </form>
+                    <div class="only-wide"><?php $renameForm($r); ?></div>
+                    <span class="only-narrow rowedit-name"><?= h($r['name']) ?></span>
                 </td>
-                <td class="num"><?= (int)$r['used'] ?></td>
-                <td>
-                    <?php if (count($roles) > 1): ?>
-                        <form method="post" class="row-form" data-confirm="「<?= h($r['name']) ?>」を選んだ係に統合します。「<?= h($r['name']) ?>」は消えて元に戻せません。よろしいですか？"><?= csrf_field() ?>
-                            <input type="hidden" name="action" value="merge">
-                            <input type="hidden" name="role_id" value="<?= (int)$r['role_id'] ?>">
-                            <select name="to_id" required aria-label="統合先の係">
-                                <option value="">統合先を選択</option>
-                                <?php foreach ($roles as $to): if ($to['role_id'] === $r['role_id']) continue; ?>
-                                    <option value="<?= (int)$to['role_id'] ?>"><?= h($to['name']) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                            <button class="btn btn--ghost btn--sm" type="submit">統合</button>
-                        </form>
-                    <?php endif; ?>
-                </td>
-                <td class="num">
-                    <?php if ((int)$r['used'] > 0): ?>
-                        <?= trash_disabled('付いている人がいるため削除できません') ?>
-                    <?php else: ?>
-                        <form method="post" class="inline-form" data-confirm="「<?= h($r['name']) ?>」を削除します。よろしいですか？"><?= csrf_field() ?>
-                            <input type="hidden" name="action" value="delete">
-                            <input type="hidden" name="role_id" value="<?= (int)$r['role_id'] ?>">
-                            <button class="btn-trash" type="submit" aria-label="「<?= h($r['name']) ?>」を削除" title="削除"><?= icon('delete') ?></button>
-                        </form>
-                    <?php endif; ?>
-                </td>
+                <td class="num"><?= people_count($people[(int)$r['role_id']] ?? []) ?></td>
+                <td class="only-wide"><?php $mergeForm($r); ?></td>
+                <td class="num only-wide"><?php $deleteForm($r); ?></td>
+                <td class="num only-narrow"><?= row_edit_button('edit-role-' . (int)$r['role_id'], $r['name']) ?></td>
             </tr>
         <?php endforeach; ?>
         <?php if (!$roles): ?>
-            <tr><td colspan="5" class="muted">まだ係がありません（プロフィールの「新しい係」で作れます）</td></tr>
+            <tr><td colspan="6" class="muted">まだ係がありません（プロフィールの「新しい係」で作れます）</td></tr>
         <?php endif; ?>
         </tbody>
     </table>
     </div>
 </div>
+
+<?php foreach ($roles as $r): ?>
+    <?= sheet_open('edit-role-' . (int)$r['role_id'], $r['name']) ?>
+        <div class="sheet__group"><span class="sheet__label">名前</span><?php $renameForm($r); ?></div>
+        <?php if (count($roles) > 1): ?>
+            <div class="sheet__group"><span class="sheet__label">他の係に統合</span><?php $mergeForm($r); ?></div>
+        <?php endif; ?>
+        <div class="sheet__foot"><?php $deleteForm($r); ?></div>
+    <?= sheet_close() ?>
+<?php endforeach; ?>
 <?php render_footer();

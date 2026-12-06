@@ -52,17 +52,12 @@ function autoScrollWhileDragging(getY, onScroll) {
  *     detail: { row, fromIndex, toIndex }（tbody の何行目から何行目へ。位置が変わったときだけ。setupTimetableFollow が使う）
  *   pointer イベントなのでマウスでも指でも動く（≡ には CSS で touch-action: none）。
  *
- * アニメーション（時間のセルは動かさない。動くのは時間以外のセルだけ）
- *   つかんだ行 … ポインタに合わせて transform で上下に付いてくる。離すと定位置へ滑って戻る
- *   ほかの行   … FLIP という手法で、場所が入れ替わるときにスッと滑らせる
- *     First: 動かす前の位置を測る → Last: DOM を入れ替えて新しい位置を測る
- *     → Invert: 差の分だけ元の位置へ戻して見せる → Play: 0 までアニメーション
+ * 動き（つかむ・滑る・自動スクロール・↑↓キー）は app_sortable.js の createSortable。時間のセルは動かさず、動くのは時間以外のセルだけ
  * ------------------------------------------------------------------- */
 function setupSlotSort() {
   const bodies = [...document.querySelectorAll('tbody[data-sortable]')];
   if (!bodies.length) return;
 
-  // 「動きを減らす」設定の人にはアニメーションしない
   // 動かすセル（時間以外。時間を行に付けたまま動かす行は全部）
   const cellsOf = (tr) => [...tr.querySelectorAll(tr.hasAttribute('data-free-time') ? 'td' : 'td:not([data-time])')];
 
@@ -94,109 +89,23 @@ function setupSlotSort() {
     renumberSlots(tbody);
   };
 
-  // change() で DOM を入れ替え、skip 以外の行を元の見た目の位置から新しい位置へ滑らせる（FLIP）
-  const flip = (tbody, change, skip) => {
-    // 動いている途中の行もあるので、行（動かない）ではなく最初のセル（動いている）で見た目の位置を測る
-    const before = new Map([...tbody.rows].map((tr) => [tr, cellsOf(tr)[0].getBoundingClientRect().top]));
-    change();
-    if (reduceMotion) return;
-    [...tbody.rows].forEach((tr) => {
-      if (tr === skip) return;
-      const dy = before.get(tr) - tr.getBoundingClientRect().top;
-      if (Math.abs(dy) < 1) return;
-      cellsOf(tr).forEach((td) => {
-        td.getAnimations().forEach((a) => a.cancel()); // 前のアニメーションの途中なら止めて、今の位置から始め直す
-        td.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 180, easing: 'ease-out' });
-      });
-    });
-  };
-
-  let drag = null; // ドラッグ中だけ { row, tbody, from, pointerId, y, grab, off, timer }（from = つかんだときの行番号）
-
-  // 動かし終わったら「何行目から何行目へ動いたか」を知らせる（位置が変わっていなければ何も出さない）
-  const announceMove = (tbody, row, fromIndex) => {
-    const toIndex = [...tbody.rows].indexOf(row);
-    if (toIndex !== fromIndex) tbody.dispatchEvent(new CustomEvent('slots:moved', { bubbles: true, detail: { row, fromIndex, toIndex } }));
-  };
-
-  // つかんだ行をポインタに付いてこさせる。off = 定位置からどれだけずらして見せているか
-  const follow = () => {
-    drag.off = drag.y - drag.grab - drag.row.getBoundingClientRect().top;
-    cellsOf(drag.row).forEach((td) => { td.style.transform = `translateY(${drag.off}px)`; });
-  };
-
-  // ポインタの高さに合わせて行を差し込む: 自分以外で「真ん中がポインタより下」の最初の行の前へ（無ければ一番下）
-  const moveTo = (y) => {
-    const { row, tbody } = drag;
-    const target = [...tbody.rows].find((r) => r !== row && y < r.getBoundingClientRect().top + r.offsetHeight / 2);
-    if (!(target ? row.nextElementSibling === target : tbody.lastElementChild === row)) { // 位置が変わるときだけ
-      flip(tbody, () => {
-        tbody.insertBefore(row, target || null);
-        settle(tbody);
-      }, row);
-    }
-    follow(); // 行の定位置が変わったので、ずらす量を計算し直す
-  };
-
-  const end = () => {
-    if (!drag) return;
-    const { row, tbody, from, off, timer } = drag;
-    clearInterval(timer);
-    drag = null;
-    document.body.classList.remove('is-row-dragging');
-    // 離した場所から定位置へ滑って戻る。戻り終わってから「浮いている」見た目を外す
-    cellsOf(row).forEach((td) => {
-      td.style.transform = '';
-      if (!reduceMotion && off) td.animate([{ transform: `translateY(${off}px)` }, { transform: 'none' }], { duration: 150, easing: 'ease-out' });
-    });
-    setTimeout(() => { if (drag?.row !== row) row.classList.remove('is-dragging'); }, reduceMotion ? 0 : 150);
-    announceMove(tbody, row, from);
-  };
-
-  document.addEventListener('pointerdown', (e) => {
-    const handle = e.target.closest('[data-drag-handle]');
-    if (!handle || drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    e.preventDefault(); // 文字選択やスクロールを始めさせない
-    const row = handle.closest('tr');
-    // スマホは出演者が右にスクロールして隠れているので、つかんだら左端へ戻す（ドラッグ中もバンド名が見えるように）
-    const scroller = row.closest('.table-scroll');
-    if (scroller && scroller.scrollLeft) scroller.scrollLeft = 0;
-    cellsOf(row).forEach((td) => td.getAnimations().forEach((a) => a.cancel()));
-    // grab = 行の上端から、つかんだ所までの高さ（これを保ったまま付いてこさせる）
-    drag = { row, tbody: row.parentElement, from: [...row.parentElement.rows].indexOf(row), pointerId: e.pointerId, y: e.clientY, grab: e.clientY - row.getBoundingClientRect().top, off: 0 };
-    handle.setPointerCapture(e.pointerId); // 指やマウスが ≡ の外に出ても追いかける
-    row.classList.add('is-dragging');
-    document.body.classList.add('is-row-dragging');
-    // 画面の上端・下端に近づけたら自動でスクロール（長い表を一度に動かせるように）
-    drag.timer = autoScrollWhileDragging(() => drag?.y, () => moveTo(drag.y));
-  });
-  document.addEventListener('pointermove', (e) => {
-    if (!drag || e.pointerId !== drag.pointerId) return;
-    drag.y = e.clientY;
-    moveTo(e.clientY);
-  });
-  document.addEventListener('pointerup', end);
-  document.addEventListener('pointercancel', end);
-
-  // キーボード: ≡ にフォーカスして ↑↓ で1行ずつ動かす
-  document.addEventListener('keydown', (e) => {
-    const handle = e.target.closest?.('[data-drag-handle]');
-    if (!handle || drag || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
-    e.preventDefault();
-    const row = handle.closest('tr');
-    const tbody = row.parentElement;
-    const prev = row.previousElementSibling;
-    const next = row.nextElementSibling;
-    if (e.key === 'ArrowUp' ? !prev : !next) return; // 端なのでもう動けない
-    const from = [...tbody.rows].indexOf(row);
-    flip(tbody, () => {
-      if (e.key === 'ArrowUp') tbody.insertBefore(row, prev);
-      else tbody.insertBefore(next, row);
-      settle(tbody);
-    });
-    handle.focus(); // insertBefore で動かすとフォーカスが外れるブラウザがあるので戻す
-    announceMove(tbody, row, from);
-  });
+  // 並び替えの動き（つかむ・滑る・自動スクロール・↑↓キー）は app_sortable.js の createSortable。ここは時間のセルを位置に戻す後始末だけ
+  bodies.forEach((tbody) => createSortable({
+    container: tbody,
+    item: 'tr',
+    handle: '[data-drag-handle]',
+    parts: cellsOf, // 動かすのは時間以外のセル
+    onStart: (row) => {
+      document.body.classList.add('is-row-dragging');
+      // スマホは出演者が右にスクロールして隠れているので、つかんだら左端へ戻す（ドラッグ中もバンド名が見えるように）
+      const scroller = row.closest('.table-scroll');
+      if (scroller && scroller.scrollLeft) scroller.scrollLeft = 0;
+    },
+    onEnd: () => document.body.classList.remove('is-row-dragging'),
+    onReorder: () => settle(tbody),
+    // 動かし終わったら「何行目から何行目へ動いたか」を知らせる（位置が変わっていなければ何も出さない）
+    onDone: ({ item, from, to }) => tbody.dispatchEvent(new CustomEvent('slots:moved', { bubbles: true, detail: { row: item, fromIndex: from, toIndex: to } })),
+  }));
 }
 
 /* ---------------------------------------------------------------------

@@ -115,106 +115,16 @@ function setupSongs() {
   };
   renumber();
 
-  // ---- 曲の並び替え（≡ をドラッグ / ≡ にフォーカスして ↑↓ キー） ----
-  //   指の位置が上か下のカードの真ん中を越えたら、そのカードと入れ替える
-  let drag = null; // ドラッグ中だけ { card, pointerId, grab（カードの上端からつかんだ所までの距離）, y（今の指の高さ）, raf（自動スクロールの予約） }
-  // 滑っている途中・指に付いている途中のずれ（transform の translateY）を引いた「本当の位置」の上端
-  const layoutTop = (el) => el.getBoundingClientRect().top - new DOMMatrixReadOnly(getComputedStyle(el).transform).m42;
-  // 入れ替えのアニメーション（FLIP）: 動かす前の位置を測る → DOM を入れ替える → 前の位置から今の位置へ滑らせる
-  //   skip = ドラッグ中のカード（指に付いているので滑らせない）
-  const move = (change, skip = null) => {
-    const before = new Map(cards().map((c) => [c, c.getBoundingClientRect().top]));
-    change();
-    renumber();
-    if (reduceMotion) return;
-    cards().forEach((c) => {
-      if (c === skip) return;
-      c.getAnimations().forEach((a) => a.cancel()); // 前のアニメーションの途中なら止めてから測る
-      const dy = before.get(c) - c.getBoundingClientRect().top;
-      if (Math.abs(dy) < 1) return;
-      c.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 200, easing: 'ease-out' });
-    });
-  };
-  list.addEventListener('pointerdown', (e) => {
-    const handle = e.target.closest('[data-song-handle]');
-    if (!handle || drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    e.preventDefault(); // 文字の選択が始まらないように
-    const card = handle.closest('[data-song-card]');
+  // ---- 曲の並び替え（≡ をドラッグ / ≡ にフォーカスして ↑↓ キー。動きは app_sortable.js の createSortable）----
+  createSortable({
+    container: list,
+    item: '[data-song-card]',
+    handle: '[data-song-handle]',
     // 縮んだあとのカードより下をつかんでいても、カードが指から外れないよう ≡ の行の高さに収める
-    const headH = card.querySelector('.song-card__head').offsetHeight + 16;
-    drag = { card, pointerId: e.pointerId, grab: Math.min(e.clientY - card.getBoundingClientRect().top, headH) };
-    drag.card.classList.add('is-dragging');
-    list.classList.add('is-sorting'); // ドラッグ中だけ、全カードのアーティスト欄から下を縮める
-    handle.setPointerCapture(e.pointerId); // 指やマウスが ≡ の外に出ても追いかける
-    drag.y = e.clientY;
-    drag.raf = requestAnimationFrame(autoScroll);
-  });
-  // 指の高さ y に合わせて、入れ替え（上下のカードの真ん中を越えたら）とカードの位置を更新する
-  const follow = (y) => {
-    const all = cards();
-    const i = all.indexOf(drag.card);
-    const prev = all[i - 1];
-    const next = all[i + 1];
-    // 真ん中の位置は、滑っている途中のずれを引いた「本当の位置」で測る（途中の位置で測ると行ったり来たりする）
-    const mid = (el) => layoutTop(el) + el.offsetHeight / 2;
-    if (prev && y < mid(prev)) {
-      move(() => list.insertBefore(drag.card, prev), drag.card);
-    } else if (next && y > mid(next)) {
-      move(() => list.insertBefore(drag.card, next.nextElementSibling), drag.card);
-    }
-    // つかんでいるカードを指に付いてこさせる（本当の位置からのずれを transform で付ける）
-    drag.card.style.transform = `translateY(${y - drag.grab - layoutTop(drag.card)}px)`;
-  };
-  // 自動スクロール: 指が画面の上端・下端の近く（EDGE px 以内）にあるあいだ、ページを上下に動かす。端に近いほど速い
-  //   スクロールすると指の下のカードが変わるので、毎フレーム follow() で入れ替えとカードの位置をやり直す
-  //   EDGE は、スマホの下のナビ・上のヘッダーに指がかかっても届くように大きめ
-  const EDGE = 100;
-  const MAX_SPEED = 18; // 1フレーム（約 1/60 秒）に動かす最大の px
-  const autoScroll = () => {
-    if (!drag) return;
-    const y = drag.y;
-    const speed = y < EDGE ? -(EDGE - y) / EDGE : y > innerHeight - EDGE ? (y - (innerHeight - EDGE)) / EDGE : 0;
-    if (speed) {
-      const before = scrollY;
-      scrollBy(0, Math.round(Math.max(-1, Math.min(1, speed)) * MAX_SPEED));
-      if (scrollY !== before) follow(y); // 端まで行って動かなかったときはやり直さない
-    }
-    drag.raf = requestAnimationFrame(autoScroll);
-  };
-  list.addEventListener('pointermove', (e) => {
-    if (!drag || e.pointerId !== drag.pointerId) return;
-    drag.y = e.clientY;
-    follow(e.clientY);
-  });
-  const endDrag = (e) => {
-    if (!drag || e.pointerId !== drag.pointerId) return;
-    const { card } = drag;
-    cancelAnimationFrame(drag.raf); // 自動スクロールを止める
-    drag = null;
-    list.classList.remove('is-sorting');
-    // 離したら、指の位置から並びの位置へスッと戻す
-    const dy = new DOMMatrixReadOnly(getComputedStyle(card).transform).m42;
-    card.style.transform = '';
-    const done = () => card.classList.remove('is-dragging');
-    if (reduceMotion || Math.abs(dy) < 1) {
-      done();
-      return;
-    }
-    card.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 150, easing: 'ease-out' }).onfinish = done;
-  };
-  list.addEventListener('pointerup', endDrag);
-  list.addEventListener('pointercancel', endDrag);
-  list.addEventListener('keydown', (e) => {
-    const handle = e.target.closest('[data-song-handle]');
-    if (!handle || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
-    e.preventDefault(); // ページがスクロールしないように
-    const card = handle.closest('[data-song-card]');
-    const all = cards();
-    const i = all.indexOf(card);
-    // キーボードのときは動かしたカードも滑らせる（skip なし）
-    if (e.key === 'ArrowUp' && all[i - 1]) move(() => list.insertBefore(card, all[i - 1]));
-    if (e.key === 'ArrowDown' && all[i + 1]) move(() => list.insertBefore(card, all[i + 1].nextElementSibling));
-    handle.focus(); // 動かしたあともフォーカスを ≡ に残す（続けて押せるように）
+    grabLimit: (card) => card.querySelector('.song-card__head').offsetHeight + 16,
+    onStart: () => list.classList.add('is-sorting'), // ドラッグ中だけ、全カードのアーティスト欄から下を縮める
+    onEnd: () => list.classList.remove('is-sorting'),
+    onReorder: renumber,
   });
 
   // 空のカードの元（songs_edit.php の <template>）。template の中身は画面に出ず、送信もされない

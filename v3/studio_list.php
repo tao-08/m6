@@ -282,6 +282,7 @@ render_header('スタジオ情報', 'tools');
     <?php endif; ?>
 <?php endif; ?>
 
+<script src="<?= asset_url('assets/app_sortable.js') ?>"></script><!-- 並び替えの共通部品（studio_info.js より先に読む。ページの最後で動くので、defer の読み込みを待てない） -->
 <script src="<?= asset_url('assets/studio_sim.js') ?>"></script><!-- 料金の計算（studio_info.js より先に読む） -->
 <script src="<?= asset_url('assets/studio_info.js') ?>"></script>
 <?php if ($pins && $gkey !== ''): ?>

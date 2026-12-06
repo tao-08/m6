@@ -290,6 +290,32 @@ function icon(string $name, string $class = ''): string
 }
 
 /**
+ * 表の行の編集（スマホ用）。PC は表の中でそのまま編集し、スマホは行を短くして右端の ✎ から下のシートで編集する
+ *   表には .table--rowedit を付け、PC だけの列・欄に .only-wide、スマホだけのものに .only-narrow を付ける（app.css）
+ *   row_edit_button … 行の右端の ✎。押すと id のシート（<dialog>）を開く（app_ui.js の setupSheets）
+ *   sheet_open / sheet_close … シートの外枠。間に編集のフォームを置く。閉じるのは ✕・Esc・背景のクリック
+ */
+function row_edit_button(string $sheetId, string $name): string
+{
+    return '<button class="btn-move btn-row-edit" type="button" data-sheet-open="' . h($sheetId) . '"'
+        . ' aria-label="「' . h($name) . '」を編集" title="編集">' . icon('edit') . '</button>';
+}
+
+function sheet_open(string $sheetId, string $title): string
+{
+    return '<dialog class="modal modal--sheet" id="' . h($sheetId) . '" aria-labelledby="' . h($sheetId) . '-title">'
+        . '<div class="modal__body"><div class="sheet__head">'
+        . '<h3 class="modal__title" id="' . h($sheetId) . '-title">' . h($title) . '</h3>'
+        . '<form method="dialog"><button class="icon-btn icon-btn--sm" aria-label="閉じる" title="閉じる">' . icon('close') . '</button></form>'
+        . '</div>';
+}
+
+function sheet_close(): string
+{
+    return '</div></dialog>';
+}
+
+/**
  * 左下に浮かぶ「元に戻す / やり直す」。ボタンは [data-undo] / [data-redo] で各ページの JS が拾う
  *   $attr は外枠に足す属性（例: 'data-studio-undo'）
  */

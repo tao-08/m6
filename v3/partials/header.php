@@ -163,7 +163,7 @@ $nav = [
          色は '#rrggbb' の形だけを通しているので、そのまま書き出して安全 -->
     <style><?= $instCss ?></style>
     <?php endif; ?>
-    <?php foreach (['app', 'app_ui', 'app_songs', 'app_board', 'app_list', 'app_player', 'app_form', 'app_import', 'app_timetable', 'app_album', 'app_tutorial', 'app_admin'] as $appJs) : ?>
+    <?php foreach (['app', 'app_ui', 'app_songs', 'app_board', 'app_list', 'app_player', 'app_form', 'app_sortable', 'app_import', 'app_timetable', 'app_album', 'app_tutorial', 'app_admin'] as $appJs) : ?>
     <script src="<?= asset_url('assets/' . $appJs . '.js') ?>" defer></script>
     <?php endforeach; ?><!-- app.js を先頭に、分けたファイルを続けて読み込む -->
     <script src="<?= asset_url('assets/fx.js') ?>" defer></script><!-- 演出。app.js の「後」に動かす（defer は書いた順に動く） -->

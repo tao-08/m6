@@ -113,6 +113,26 @@ function move_sort_order(PDO $pdo, string $table, string $idCol, int $id, bool $
     $pdo->commit();
 }
 
+/**
+ * 並べ替えた順（id の並び）をそのまま sort_order に保存する（ドラッグの並び替え。api_sort_order.php）。テーブル名・列名は SQL に直接入るので、固定の名前だけを渡す
+ *   開きっぱなしの画面と DB で行が違うとき（別の人が足した・消した）は、何も変えずに false を返す
+ */
+function set_sort_order(PDO $pdo, string $table, string $idCol, array $ids): bool
+{
+    $ids = array_values(array_unique(array_map('intval', $ids)));
+    $current = array_map('intval', $pdo->query("SELECT $idCol FROM $table")->fetchAll(PDO::FETCH_COLUMN));
+    if (count($ids) !== count($current) || array_diff($ids, $current) || array_diff($current, $ids)) {
+        return false;
+    }
+    $pdo->beginTransaction();
+    $st = $pdo->prepare("UPDATE $table SET sort_order = ? WHERE $idCol = ?");
+    foreach ($ids as $n => $rowId) {
+        $st->execute([$n + 1, $rowId]);
+    }
+    $pdo->commit();
+    return true;
+}
+
 /** そのメンバーの係 [role_id => 名前]（admin_roles.php で決めた並び順） */
 function member_roles(PDO $pdo, int $memberId): array
 {

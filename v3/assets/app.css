@@ -435,7 +435,7 @@ input, select, textarea { font: inherit; color: inherit; }
 /* プルダウンの中身（option）は背景が透明のままだと、Windows の Chrome などで「白い背景に白い文字」になり
    ダークモードで読めなくなる。文字色と背景色を両方テーマの色で指定しておく */
 option, optgroup { background-color: var(--surface); color: var(--text); }
-.search, .field input, .board-poll-edit input, .game-ranking__name-edit input, .field select, .field textarea, .member-row-edit input, .member-row-edit select, .table--edit input, .table--edit select, .survey-cell-form input:not([type="checkbox"]), .survey-access input[name="add"], .setlist-detect select, .yt-drive input, .eat-filter select, .eat-picked input {
+.search, .field input, .board-poll-edit input, .game-ranking__name-edit input, .field select, .field textarea, .member-row-edit input, .member-row-edit select, .table--edit input, .table--edit select, .modal--sheet input, .modal--sheet select, .survey-cell-form input:not([type="checkbox"]), .survey-access input[name="add"], .setlist-detect select, .yt-drive input, .eat-filter select, .eat-picked input {
   width: 100%; padding: 10px 13px; border-radius: var(--r-md); border: 1px solid var(--border);
   background: var(--surface); color: var(--text); font-size: var(--fs-md); min-width: 0;
 }
@@ -1771,6 +1771,33 @@ button.flag-toggle { border: 0; background: none; font: inherit; } /* 確認済�
 .modal .form-actions { flex-wrap: wrap; }
 @media (max-width: 480px) { .modal .form-grid { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .modal, .modal::backdrop { transition: none; } }
+/* ---- 表の行の編集（lib/bootstrap.php の row_edit_button / sheet_open）----
+   PC は表の中でそのまま編集。スマホは .only-wide の列・欄を隠して行を短くし、右端の ✎ から下のシートで編集する（横スクロールしない） */
+@media (min-width: 761px) { .only-narrow { display: none; } }
+@media (max-width: 760px) {
+  .only-wide { display: none; }
+  .table--rowedit td, .table--rowedit th { padding-block: 10px; }
+  .table--rowedit td:last-child, .table--rowedit th:last-child { padding-right: 16px; }
+  .rowedit-name { display: block; font-weight: 600; overflow-wrap: anywhere; }
+}
+.table--rowedit .label-icon { cursor: help; vertical-align: middle; }
+.people-count { color: var(--muted); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.album-tip .chip-list { gap: 6px; max-width: 260px; }
+.btn-row-edit:hover { border-color: var(--accent); color: var(--accent); }
+.sheet__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.sheet__head .modal__title { margin: 0; overflow-wrap: anywhere; }
+.sheet__group { display: grid; gap: 6px; margin-bottom: 16px; }
+.sheet__label { font-size: var(--fs-sm); color: var(--muted); }
+.modal--sheet form.row-form input, .modal--sheet form.row-form select { min-width: 0; }
+.sheet__foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding-top: 14px; border-top: 1px solid var(--border); }
+/* スマホは画面の下から出るシート（親指が届く位置）。PC は普通のモーダル */
+@media (max-width: 760px) {
+  .modal--sheet { width: 100%; max-width: none; max-height: 85dvh; margin: auto 0 0; border-bottom: 0;
+    border-radius: var(--r-lg) var(--r-lg) 0 0; opacity: 1; transform: translateY(100%); }
+  .modal--sheet[open] { transform: none; }
+  @starting-style { .modal--sheet[open] { transform: translateY(100%); } }
+  .modal--sheet .modal__body { padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
+}
 /* 初回ログインのチュートリアル（partials/tutorial.php、JS: setupTutorial）。上に画像、下に説明とページ送り */
 .tutorial { width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: hidden auto; }
 .tutorial__img { aspect-ratio: 16 / 10; background: var(--surface-2); border-bottom: 1px solid var(--border); overflow: hidden; }
