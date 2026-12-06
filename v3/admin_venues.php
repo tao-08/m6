@@ -8,7 +8,7 @@
  *    統合       … 使っている日程を統合先に付け替えてから消す
  *    削除       … 日程で使われている会場は消せない（外部キーは ON DELETE SET NULL なので DB は消させてくれるが、
  *                  消すとその日程の会場が「未設定」になってしまうため、ここで止めている）
- *    順番       … ↑↓ で venue.sort_order を入れ替える（会場リストの並びと同じ）
+ *    順番       … ≡ のドラッグで venue.sort_order を並べ替える（api_sort_order.php。会場リストの並びと同じ）
  * =====================================================================
  */
 declare(strict_types=1);
@@ -25,13 +25,6 @@ if (is_post()) {
     verify_csrf();
     $action = (string)($_POST['action'] ?? '');
     $auto = autosave_requested($_SERVER); // 改名の自動保存（統合・削除はボタンのまま）。成功は 204、失敗は 422（lib/autosave.php）
-
-    // ↑↓ の並び替え。テーブル名は SQL に直接入るので、固定の名前だけを渡す
-    if ($action === 'move') {
-        $id = (int)($_POST['venue_id'] ?? 0);
-        move_sort_order($pdo, 'venue', 'venue_id', $id, ($_POST['dir'] ?? '') === 'up');
-        redirect('admin_venues#row-' . $id); // 動かした行の所に戻る（続けて押しやすいように）
-    }
 
     // ================= 会場 =================
     $id = (int)($_POST['venue_id'] ?? 0);
@@ -163,10 +156,10 @@ $deleteForm = function (array $v): void {
             <th>順番</th><th>会場名</th><th class="num"><span class="only-wide">使われている日程</span><span class="only-narrow label-icon" <?= tip_attr('使われている日程') ?> aria-label="使われている日程"><?= icon('event') ?></span></th>
             <th class="only-wide">他の会場に統合</th><th class="only-wide"></th><th class="only-narrow"></th>
         </tr></thead>
-        <tbody>
-        <?php foreach ($venues as $vi => $v): ?>
-            <tr id="row-<?= (int)$v['venue_id'] ?>">
-                <td><?= move_buttons('venue_id', (int)$v['venue_id'], $v['name'], $vi, count($venues)) ?></td>
+        <tbody data-sort-save="venue">
+        <?php foreach ($venues as $v): ?>
+            <tr id="row-<?= (int)$v['venue_id'] ?>" data-sort-id="<?= (int)$v['venue_id'] ?>">
+                <td><?= sort_handle($v['name']) ?></td>
                 <td>
                     <div class="only-wide"><?php $renameForm($v); ?></div>
                     <span class="only-narrow rowedit-name"><?= h($v['name']) ?></span>
