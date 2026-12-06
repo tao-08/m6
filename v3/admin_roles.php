@@ -13,6 +13,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/repository.php';
 require_once __DIR__ . '/lib/admin_masters.php';
+require_once __DIR__ . '/lib/autosave.php'; // 自動保存（form[data-autoform]）の 204 / 422
 require_admin();
 
 $pdo = db();
@@ -20,6 +21,7 @@ $pdo = db();
 if (is_post()) {
     verify_csrf();
     $action = (string)($_POST['action'] ?? '');
+    $auto = autosave_requested($_SERVER); // 改名の自動保存（統合・削除はボタンのまま）
 
     // ================= 係（会場とほぼ同じ） =================
     $id = (int)($_POST['role_id'] ?? 0);
@@ -29,18 +31,20 @@ if (is_post()) {
     $target = $st->fetch();
 
     if (!$target) {
-        flash('係が見つかりません', 'error');
+        $auto ? autosave_fail('係が見つかりません') : flash('係が見つかりません', 'error');
     } elseif ($action === 'rename') {
         $name = trim((string)($_POST['name'] ?? ''));
         $dup = $pdo->prepare('SELECT 1 FROM role WHERE name = ? AND role_id <> ?');
         $dup->execute([$name, $id]);
         if ($name === '' || mb_strlen($name) > 30) {
-            flash('係の名前は1〜30文字で入力してください', 'error');
+            $auto ? autosave_fail('係の名前は1〜30文字で入力してください') : flash('係の名前は1〜30文字で入力してください', 'error');
         } elseif ($dup->fetchColumn()) {
-            flash("「{$name}」という係はすでにあります。統合を使ってください", 'error');
+            $auto ? autosave_fail("「{$name}」という係はすでにあります。統合を使ってください") : flash("「{$name}」という係はすでにあります。統合を使ってください", 'error');
         } elseif ($name !== $target['name']) {
             $pdo->prepare('UPDATE role SET name = ? WHERE role_id = ?')->execute([$name, $id]);
-            flash("「{$target['name']}」を「{$name}」に変更しました");
+            $auto ? autosave_done() : flash("「{$target['name']}」を「{$name}」に変更しました");
+        } elseif ($auto) {
+            autosave_done();
         }
     } elseif ($action === 'merge') {
         $toId = (int)($_POST['to_id'] ?? 0);
@@ -93,11 +97,11 @@ render_header('係');
 
 // 行の中（PC）とスマホのシートで同じフォームを使う
 $renameForm = function (array $r): void { ?>
-    <form method="post" class="row-form"><?= csrf_field() ?>
+    <form method="post" class="row-form" data-autoform><?= csrf_field() ?>
         <input type="hidden" name="action" value="rename">
         <input type="hidden" name="role_id" value="<?= (int)$r['role_id'] ?>">
-        <input autocomplete="off" name="name" value="<?= h($r['name']) ?>" maxlength="30" required aria-label="係の名前">
-        <button class="btn btn--ghost btn--sm" type="submit">名前を変更</button>
+        <input autocomplete="off" name="name" value="<?= h($r['name']) ?>" maxlength="30" required aria-label="係の名前" data-sheet-title>
+        <button class="btn btn--ghost btn--sm" type="submit" data-autoform-hide>名前を変更</button>
     </form>
 <?php };
 $mergeForm = function (array $r) use ($roles): void {
