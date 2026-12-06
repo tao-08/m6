@@ -16,6 +16,7 @@ require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/repository.php';
 require_once __DIR__ . '/lib/admin_masters.php';
 require_once __DIR__ . '/lib/attach_image.php';
+require_once __DIR__ . '/lib/autosave.php'; // 自動保存（form[data-autoform]）の 204 / 422
 require_admin();
 
 $pdo = db();
@@ -23,6 +24,7 @@ $pdo = db();
 if (is_post()) {
     verify_csrf();
     $action = (string)($_POST['action'] ?? '');
+    $auto = autosave_requested($_SERVER); // 改名の自動保存（統合・削除はボタンのまま）。成功は 204、失敗は 422（lib/autosave.php）
 
     // ↑↓ の並び替え。テーブル名は SQL に直接入るので、固定の名前だけを渡す
     if ($action === 'move') {
@@ -39,18 +41,20 @@ if (is_post()) {
     $target = $st->fetch();
 
     if (!$target) {
-        flash('会場が見つかりません', 'error');
+        $auto ? autosave_fail('会場が見つかりません') : flash('会場が見つかりません', 'error');
     } elseif ($action === 'rename') {
         $name = trim((string)($_POST['name'] ?? ''));
         $dup = $pdo->prepare('SELECT 1 FROM venue WHERE name = ? AND venue_id <> ?');
         $dup->execute([$name, $id]);
         if ($name === '' || mb_strlen($name) > 50) {
-            flash('会場名は1〜50文字で入力してください', 'error');
+            $auto ? autosave_fail('会場名は1〜50文字で入力してください') : flash('会場名は1〜50文字で入力してください', 'error');
         } elseif ($dup->fetchColumn()) {
-            flash("「{$name}」という会場はすでにあります。統合を使ってください", 'error');
+            $auto ? autosave_fail("「{$name}」という会場はすでにあります。統合を使ってください") : flash("「{$name}」という会場はすでにあります。統合を使ってください", 'error');
         } elseif ($name !== $target['name']) {
             $pdo->prepare('UPDATE venue SET name = ? WHERE venue_id = ?')->execute([$name, $id]);
-            flash("「{$target['name']}」を「{$name}」に変更しました");
+            $auto ? autosave_done() : flash("「{$target['name']}」を「{$name}」に変更しました");
+        } elseif ($auto) {
+            autosave_done(); // 名前が同じ（打ち直して元に戻った）
         }
     } elseif ($action === 'merge') {
         // 統合: この会場を使っている日程を統合先に付け替えてから、この会場を消す
@@ -114,11 +118,11 @@ render_header('会場');
             <tr id="row-<?= (int)$v['venue_id'] ?>">
                 <td><?= move_buttons('venue_id', (int)$v['venue_id'], $v['name'], $vi, count($venues)) ?></td>
                 <td>
-                    <form method="post" class="row-form"><?= csrf_field() ?>
+                    <form method="post" class="row-form" data-autoform><?= csrf_field() ?>
                         <input type="hidden" name="action" value="rename">
                         <input type="hidden" name="venue_id" value="<?= (int)$v['venue_id'] ?>">
                         <input autocomplete="off" name="name" value="<?= h($v['name']) ?>" maxlength="50" required aria-label="会場名">
-                        <button class="btn btn--ghost btn--sm" type="submit">名前を変更</button>
+                        <button class="btn btn--ghost btn--sm" type="submit" data-autoform-hide>名前を変更</button>
                     </form>
                 </td>
                 <td class="num"><?= (int)$v['used'] ?></td>

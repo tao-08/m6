@@ -21,6 +21,7 @@ require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/albums.php'; // MUSIC_APPS（選べる音楽アプリの一覧）
 require_once __DIR__ . '/lib/repository.php'; // profile_faculty_role_fields()
 require_once __DIR__ . '/lib/push.php'; // push_enabled() / push_public_key()（アプリ通知）
+require_once __DIR__ . '/lib/autosave.php'; // 自動保存（form[data-autoform]）の 204 / 422
 $user = require_login();
 
 $pdo = db();
@@ -31,16 +32,17 @@ $account = $st->fetch();
 if (is_post()) {
     verify_csrf();
     $action = $_POST['action'] ?? '';
+    $auto = autosave_requested($_SERVER); // 自動保存: 保存したら flash / redirect の代わりに 204、失敗は 422（lib/autosave.php）
 
     // 紐付いている人の名前はメンバー名で決まるので、ここでは変えさせない（HTML を書き換えて送られても弾く）
     if ($action === 'profile' && $account['member_id'] === null) {
         $name = trim((string)($_POST['name'] ?? ''));
         if ($name === '' || mb_strlen($name) > 50) {
-            flash('名前は1〜50文字で入力してください', 'error');
+            $auto ? autosave_fail('名前は1〜50文字で入力してください') : flash('名前は1〜50文字で入力してください', 'error');
         } else {
             $pdo->prepare('UPDATE user_account SET name = ? WHERE user_id = ?')->execute([$name, $user['user_id']]);
             $_SESSION['user']['name'] = $name; // ヘッダーの表示も変わるようにセッションも更新
-            flash('プロフィールを更新しました');
+            $auto ? autosave_done() : flash('プロフィールを更新しました');
         }
     }
 
@@ -67,11 +69,11 @@ if (is_post()) {
     if ($action === 'email' && $account['is_admin']) {
         $email = trim((string)($_POST['email'] ?? ''));
         if ($email !== '' && (strlen($email) > 254 || filter_var($email, FILTER_VALIDATE_EMAIL) === false)) {
-            flash('メールアドレスの形が正しくありません', 'error');
+            $auto ? autosave_fail('メールアドレスの形が正しくありません') : flash('メールアドレスの形が正しくありません', 'error');
         } else {
             $pdo->prepare('UPDATE user_account SET email = ? WHERE user_id = ?')
                 ->execute([$email === '' ? null : $email, $user['user_id']]);
-            flash($email === '' ? '通知先のメールアドレスを消しました' : '通知先のメールアドレスを保存しました');
+            $auto ? autosave_done() : flash($email === '' ? '通知先のメールアドレスを消しました' : '通知先のメールアドレスを保存しました');
         }
     }
 
@@ -80,7 +82,7 @@ if (is_post()) {
     if ($action === 'admin_prefs' && $account['is_admin']) {
         $pdo->prepare('UPDATE user_account SET see_anonymous = ? WHERE user_id = ?')
             ->execute([(int)(($_POST['see_anonymous'] ?? '') === '1'), $user['user_id']]);
-        flash('設定を保存しました');
+        $auto ? autosave_done() : flash('設定を保存しました');
     }
 
     // チェックを外すと何も送られないので、フォームに hidden の 0 を先に置いている（チェックすると 1 で上書き）
@@ -93,7 +95,7 @@ if (is_post()) {
                 (int)(($_POST['count_upcoming'] ?? '') === '1'),
                 $user['user_id'],
             ]);
-        flash('設定を保存しました');
+        $auto ? autosave_done() : flash('設定を保存しました');
     }
 
     // アプリ通知（プッシュ通知）で受け取る種類。この端末で受け取るかどうかは、フォームではなくスイッチ（assets/app_ui.js の setupPush）
@@ -105,7 +107,7 @@ if (is_post()) {
                 (int)(($_POST['push_notice'] ?? '') === '1'),
                 $user['user_id'],
             ]);
-        flash('通知設定を保存しました');
+        $auto ? autosave_done() : flash('通知設定を保存しました');
     }
 
     redirect('account');
@@ -132,7 +134,7 @@ render_header('アカウント設定');
 
 <div class="settings">
     <?php if (!$myMember): ?>
-    <form method="post" class="card form-card" data-unsaved>
+    <form method="post" class="card form-card" data-unsaved data-autoform>
         <h2 class="section-title section-title--card">プロフィール</h2>
         <p class="muted small">まだメンバーと紐付いていません。管理者に依頼してください。（紐付くとマイページが使用できます）。</p>
         <?= csrf_field() ?><input type="hidden" name="action" value="profile">
@@ -171,14 +173,14 @@ render_header('アカウント設定');
         <div class="form-actions"><button class="btn btn--primary btn--sm" type="submit">変更</button></div>
     </form>
     <?php if ($account['is_admin']): ?>
-    <form method="post" class="card form-card" data-unsaved>
+    <form method="post" class="card form-card" data-unsaved data-autoform>
         <h2 class="section-title section-title--card">問い合わせの通知先 <span class="tag">管理者</span></h2>
         <p class="muted small">「問い合わせ・要望」から送られた内容が、このアドレスにメールで届きます。空にすると届かなくなります（サイトの中には残ります）。</p>
         <?= csrf_field() ?><input type="hidden" name="action" value="email">
         <label class="field"><span>メールアドレス</span><input type="email" name="email" value="<?= h($account['email'] ?? '') ?>" maxlength="254" autocomplete="email"></label>
         <div class="form-actions"><button class="btn btn--primary btn--sm" type="submit">保存</button></div>
     </form>
-    <form method="post" class="card form-card" data-unsaved>
+    <form method="post" class="card form-card" data-unsaved data-autoform>
         <h2 class="section-title section-title--card">匿名の表示 <span class="tag">管理者</span></h2>
         <?= csrf_field() ?><input type="hidden" name="action" value="admin_prefs">
         <label class="check"><input type="hidden" name="see_anonymous" value="0"><input type="checkbox" name="see_anonymous" value="1"<?= $account['see_anonymous'] ? ' checked' : '' ?>> 匿名・名義の本名を表示する</label>
@@ -194,7 +196,7 @@ render_header('アカウント設定');
         <label class="check" data-push="<?= h(push_public_key()) ?>" title="この端末でアプリ通知を受け取る" hidden>
             <input type="checkbox" data-push-toggle> <?= icon('smartphone') ?> アプリ通知オン
         </label>
-        <form method="post" data-unsaved data-push-form>
+        <form method="post" data-unsaved data-autoform data-push-form>
             <?= csrf_field() ?><input type="hidden" name="action" value="push_prefs">
             <label class="check" title="掲示板の通知設定で通知される書き込み"><input type="hidden" name="push_board" value="0"><input type="checkbox" name="push_board" value="1"<?= $account['push_board'] ? ' checked' : '' ?>> <?= icon('forum') ?> 掲示板</label>
             <label class="check"><input type="hidden" name="push_important" value="0"><input type="checkbox" name="push_important" value="1"<?= $account['push_important'] ? ' checked' : '' ?>> <?= icon('priority_high') ?> 重要なお知らせ</label>
@@ -203,7 +205,7 @@ render_header('アカウント設定');
         </form>
     </div>
     <?php endif; ?>
-    <form method="post" class="card form-card" data-unsaved>
+    <form method="post" class="card form-card" data-unsaved data-autoform>
         <h2 class="section-title section-title--card">表示・集計</h2>
         <?= csrf_field() ?><input type="hidden" name="action" value="prefs">
         <label class="check"><input type="hidden" name="hide_retired" value="0"><input type="checkbox" name="hide_retired" value="1"<?= $account['hide_retired_suggest'] ? ' checked' : '' ?>> 退会した人を入力時の候補に出さない</label>
