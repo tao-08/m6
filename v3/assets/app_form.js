@@ -146,11 +146,17 @@ function setupUnsavedGuard() {
  *   ・送信は全フォームで1本の列に並べて順番に送る（追い越しなし）。送っている間にまた変えたら、あとでもう一度送る
  *   ・状態は画面右下のアイコン1つに集める。優先は 失敗 > 保存中 > 未保存 > 保存済み（説明は data-tip）
  *   ・失敗したらトーストで知らせる。もう一度変えると再送する
+ *   ・元に戻す / やり直す（左下の ↶↷、入力欄の外では Ctrl+Z / Ctrl+Y）が自動で付く。戻した値も自動保存される
  *   ・タブを閉じる・切り替えるときは、残っている変更をその場で送る（keepalive）
  *   ・パスワード欄とファイル欄は送らない。必須の欄が空など、入力が正しくない間は送らない（未保存のまま）
  *   ・form.action は使えない: 中に name="action" の hidden があると、その欄を指してしまうので getAttribute で読む
  *   ・既存の form[data-autosave]（時間割・スタジオ割）とは別物。属性も関数も分けてある
  * ------------------------------------------------------------------- */
+// 自動保存の対象になる入力欄（hidden・パスワード・ファイル・使えない欄・ボタンは除く）。順番は変わらないので、番号で値を対応づけられる
+const formControls = (form) => [...form.elements].filter((el) => el.name && !el.disabled && !el.matches('[type=hidden], [type=password], [type=file], [type=submit], [type=button], button, fieldset'));
+const isCheck = (el) => el.type === 'checkbox' || el.type === 'radio';
+const snap = (form) => formControls(form).map((el) => (isCheck(el) ? el.checked : el.value));
+
 function setupAutoform() {
   const forms = [...document.querySelectorAll('form[data-autoform]')];
   if (forms.length === 0) return;
@@ -166,7 +172,7 @@ function setupAutoform() {
 
   const info = new Map(); // フォーム → {state, rev（変えた回数）, sent（送った時点の rev）, timer}
   forms.forEach((f) => {
-    info.set(f, { state: 'saved', rev: 0, sent: 0, timer: 0 });
+    info.set(f, { state: 'saved', rev: 0, sent: 0, timer: 0, cur: snap(f) }); // cur = 履歴に入れた最後の入力値
     f.classList.add('is-autoform'); // 保存ボタンを隠す（CSS）
   });
 
@@ -186,6 +192,71 @@ function setupAutoform() {
   // 保存中・未保存・失敗のあいだ、離れようとしたら警告する（beforeunload。変更が残っていれば出す）
   window.addEventListener('beforeunload', (e) => {
     if ([...info.values()].some((i) => i.state === 'dirty' || i.state === 'saving')) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  // 元に戻す / やり直す（左下の .undo-float。部品は lib/bootstrap.php の undo_redo_html() と同じ作り）
+  //   履歴はページで1本。1件 = {form, before, after}（そのフォームの入力値）。戻した値も自動保存の道を通って保存される
+  const undoStack = [], redoStack = [];
+  const box = document.createElement('div');
+  box.className = 'undo-float';
+  box.hidden = true;
+  const mkBtn = (key, label, keys) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn btn--sm';
+    b.dataset[key] = '';
+    b.setAttribute('aria-label', label);
+    b.title = `${label}（${keys}）`;
+    b.disabled = true;
+    b.append(iconEl(key));
+    return b;
+  };
+  const undoBtn = mkBtn('undo', '元に戻す', 'Ctrl+Z'), redoBtn = mkBtn('redo', 'やり直す', 'Ctrl+Y');
+  box.append(undoBtn, redoBtn);
+  document.body.append(box);
+  const syncUndo = () => {
+    undoBtn.disabled = undoStack.length === 0;
+    redoBtn.disabled = redoStack.length === 0;
+    box.hidden = undoStack.length === 0 && redoStack.length === 0;
+  };
+  // 変わった入力値を1件の履歴にする（文字は入力が止まったとき・欄を離れたとき。1文字ごとには積まない）
+  const commit = (form) => {
+    const i = info.get(form);
+    const after = snap(form);
+    if (JSON.stringify(after) === JSON.stringify(i.cur)) return;
+    undoStack.push({ form, before: i.cur, after });
+    if (undoStack.length > 50) undoStack.shift();
+    redoStack.length = 0; // 新しい変更をしたら、やり直しは使えない
+    i.cur = after;
+    syncUndo();
+  };
+  // 入力値を当てはめる。i.cur を先に替えるので、この後に飛ぶ change では履歴が増えない
+  const restore = (form, values) => {
+    info.get(form).cur = values;
+    const els = formControls(form);
+    els.forEach((el, n) => {
+      const v = values[n];
+      if (isCheck(el) ? el.checked === v : el.value === v) return;
+      if (isCheck(el)) el.checked = v; else el.value = v;
+      if (!isCheck(el) && el.matches('textarea, input:not([type=range])')) el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true })); // プルダウンの見た目・保存・既存の連動が追従する
+    });
+  };
+  const step = (from, to, key) => {
+    const h = from.pop();
+    if (!h) return;
+    to.push(h);
+    restore(h.form, h[key]);
+    syncUndo();
+  };
+  const undo = () => step(undoStack, redoStack, 'before');
+  const redo = () => step(redoStack, undoStack, 'after');
+  undoBtn.addEventListener('click', undo);
+  redoBtn.addEventListener('click', redo);
+  document.addEventListener('keydown', (e) => { // 入力欄の中は、ブラウザ標準の文字の取り消しを邪魔しない
+    if (!(e.ctrlKey || e.metaKey) || e.target.closest('input, textarea, select, [contenteditable]')) return;
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
   });
 
   let chain = Promise.resolve(); // 全フォームで1本。前の送信が終わってから次を送る
@@ -229,7 +300,7 @@ function setupAutoform() {
       i.state = 'dirty';
       render();
       clearTimeout(i.timer);
-      i.timer = setTimeout(() => flush(form), wait);
+      i.timer = setTimeout(() => { commit(form); flush(form); }, wait);
     };
     // 文字は入力が止まるのを待つ。その他（チェック・プルダウン）は change だけで足りる
     form.addEventListener('input', (e) => {
@@ -238,13 +309,13 @@ function setupAutoform() {
     form.addEventListener('change', (e) => {
       const text = e.target.matches('textarea, input:not([type=checkbox], [type=radio], [type=range])');
       // 文字欄は input で数えてあるので、change（欄を離れた）はすぐ送るだけ。それ以外はここで数えてすぐ送る
-      if (text) { if (info.get(form).state === 'dirty') flush(form); } else changed(e, 0);
+      if (text) { if (info.get(form).state === 'dirty') { commit(form); flush(form); } } else changed(e, 0);
     });
   });
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'hidden') return;
-    forms.forEach((f) => { if (info.get(f).state === 'dirty') flush(f, true); });
+    forms.forEach((f) => { if (info.get(f).state === 'dirty') { commit(f); flush(f, true); } });
   });
 }
 
