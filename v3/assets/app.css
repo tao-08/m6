@@ -1781,24 +1781,13 @@ button.flag-toggle { border: 0; background: none; font: inherit; } /* 確認済�
   .rowedit-name { display: block; font-weight: 600; overflow-wrap: anywhere; }
 }
 .table--rowedit .label-icon { cursor: help; vertical-align: middle; }
-/* 行を押すと下に詳細の行が開く（[data-row-expand]。JS: setupSheets） */
-.table--rowedit tr[data-row-expand] { cursor: pointer; }
-.rowedit-count { display: inline-flex; align-items: center; gap: 2px; padding: 4px 4px 4px 8px; border: 1px solid var(--border); border-radius: var(--r-full);
-  background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
-.rowedit-count .icon { font-size: 18px; transition: transform var(--t-base) var(--ease-out); }
-.rowedit-count[aria-expanded="true"] { border-color: var(--accent); }
-.rowedit-count[aria-expanded="true"] .icon { transform: rotate(180deg); }
-.table--rowedit .rowedit-detail td { padding: 4px 16px 14px; background: var(--surface-2); }
-.rowedit-detail .chip { background: var(--surface); }
-.table--rowedit tr:has(+ .rowedit-detail:not([hidden])) td { background: var(--surface-2); }
-@media (prefers-reduced-motion: reduce) { .rowedit-count .icon { transition: none; } }
 .btn-row-edit:hover { border-color: var(--accent); color: var(--accent); }
 .sheet__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .sheet__head .modal__title { margin: 0; overflow-wrap: anywhere; }
 .sheet__group { display: grid; gap: 6px; margin-bottom: 16px; }
 .sheet__label { font-size: var(--fs-sm); color: var(--muted); }
 .modal--sheet form.row-form input, .modal--sheet form.row-form select { min-width: 0; }
-.sheet__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 1px solid var(--border); }
+.sheet__foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding-top: 14px; border-top: 1px solid var(--border); }
 /* スマホは画面の下から出るシート（親指が届く位置）。PC は普通のモーダル */
 @media (max-width: 760px) {
   .modal--sheet { width: 100%; max-width: none; max-height: 85dvh; margin: auto 0 0; border-bottom: 0;

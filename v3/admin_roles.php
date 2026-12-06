@@ -89,7 +89,7 @@ $roles = $pdo->query('SELECT r.role_id, r.name, COUNT(mr.member_id) AS used
     GROUP BY r.role_id, r.name, r.sort_order
     ORDER BY r.sort_order, r.name')->fetchAll();
 
-// 係ごとに付いている人（行を押すと名前が出る）
+// 係ごとに付いている人（編集のシートに出す）
 $people = [];
 foreach ($pdo->query('SELECT mr.role_id, m.member_id, m.name FROM member_role mr JOIN member m ON m.member_id = mr.member_id
     ORDER BY m.entry_year, m.name') as $p) {
@@ -151,30 +151,17 @@ $deleteForm = function (array $r): void {
         </tr></thead>
         <tbody>
         <?php foreach ($roles as $ri => $r): ?>
-            <?php $rid = (int)$r['role_id']; $has = !empty($people[$rid]); ?>
-            <tr id="row-<?= $rid ?>"<?= $has ? ' data-row-expand="people-' . $rid . '"' : '' ?>>
+            <tr id="row-<?= (int)$r['role_id'] ?>">
                 <td><?= move_buttons('role_id', (int)$r['role_id'], $r['name'], $ri, count($roles)) ?></td>
                 <td>
                     <div class="only-wide"><?php $renameForm($r); ?></div>
                     <span class="only-narrow rowedit-name"><?= h($r['name']) ?></span>
                 </td>
-                <td class="num">
-                    <?php if ($has): ?>
-                        <button class="rowedit-count" type="button" data-row-expand-btn aria-expanded="false" aria-controls="people-<?= $rid ?>"
-                            aria-label="「<?= h($r['name']) ?>」に付いている人を表示"><?= (int)$r['used'] ?><?= icon('expand_more') ?></button>
-                    <?php else: ?>0<?php endif; ?>
-                </td>
+                <td class="num"><?= (int)$r['used'] ?></td>
                 <td class="only-wide"><?php $mergeForm($r); ?></td>
                 <td class="num only-wide"><?php $deleteForm($r); ?></td>
                 <td class="num only-narrow"><?= row_edit_button('edit-role-' . (int)$r['role_id'], $r['name']) ?></td>
             </tr>
-            <?php if ($has): ?>
-                <tr class="rowedit-detail" id="people-<?= $rid ?>" hidden><td colspan="6"><div class="chip-list">
-                    <?php foreach ($people[$rid] as $p): ?>
-                        <a class="chip" href="member?id=<?= (int)$p['member_id'] ?>"><?= h($p['name']) ?></a>
-                    <?php endforeach; ?>
-                </div></td></tr>
-            <?php endif; ?>
         <?php endforeach; ?>
         <?php if (!$roles): ?>
             <tr><td colspan="6" class="muted">まだ係がありません（プロフィールの「新しい係」で作れます）</td></tr>
@@ -190,7 +177,14 @@ $deleteForm = function (array $r): void {
         <?php if (count($roles) > 1): ?>
             <div class="sheet__group"><span class="sheet__label">他の係に統合</span><?php $mergeForm($r); ?></div>
         <?php endif; ?>
-        <div class="sheet__foot"><span class="muted">付いている人 <?= (int)$r['used'] ?></span><?php $deleteForm($r); ?></div>
+        <?php if (!empty($people[(int)$r['role_id']])): ?>
+            <div class="sheet__group"><span class="sheet__label">付いている人 <?= (int)$r['used'] ?></span><div class="chip-list">
+                <?php foreach ($people[(int)$r['role_id']] as $p): ?>
+                    <a class="chip" href="member?id=<?= (int)$p['member_id'] ?>"><?= h($p['name']) ?></a>
+                <?php endforeach; ?>
+            </div></div>
+        <?php endif; ?>
+        <div class="sheet__foot"><?php $deleteForm($r); ?></div>
     <?= sheet_close() ?>
 <?php endforeach; ?>
 <?php render_footer();
