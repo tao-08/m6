@@ -143,7 +143,7 @@ function setupArtistSheet() {
     const used = Number(row.dataset.used);
     omnibus.hidden = used === 0;
     omnibus.querySelector('[name="artist_ids[]"]').value = row.id.replace('row-', '');
-    omnibus.dataset.confirm = `「${row.dataset.text}」のバンド ${used} 組をオムニバスにします。元に戻せません。`;
+    omnibus.dataset.confirm = `「${row.dataset.text}」のバンド ${used} 組をオムニバスにします。`;
     sheet.showModal();
   });
   sheet.addEventListener('close', () => {

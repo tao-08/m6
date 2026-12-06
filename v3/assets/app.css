@@ -3754,6 +3754,7 @@ span.signal { cursor: default; }
 /* オムニバスの実行バー: 長い表でもボタンが見える */
 .omnibus-bar { position: sticky; bottom: 0; z-index: 2; align-items: center; padding: 10px 0; background: var(--bg); }
 .similar-pairs > summary { cursor: pointer; }
+.undo-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; margin-bottom: 16px; }
 .board-post__meta--wrap { flex-wrap: wrap; } /* 通報の管理: 長いスレッド名や名義でスマホからはみ出さない */
 
 /* 自動保存の状態（右下に1つだけ。assets/app_form.js の setupAutoform）。説明は data-tip。押せない要素なので cursor を指定する */

@@ -8,6 +8,7 @@
  *    統合       … 統合先のアーティスト名を入れる。バンド・オムニバスの曲・別称を付け替えてから消す（merge_artist）
  *    オムニバスにする … チェックしたアーティストをコピー元にしているバンドを、まとめてオムニバスにする（make_bands_omnibus）。
  *                  「ボカロバンド」のような、アーティストではない名前で登録されたバンドを片付けるため
+ *                  直後だけ「元に戻す」が出る（omnibus_undo。変わったバンドと曲をセッションに覚えておく）
  *    削除       … どのバンド・曲にも使われていないアーティストだけ
  * =====================================================================
  */
@@ -34,8 +35,39 @@ if (isset($_GET['save_sort'])) {
 if (is_post()) {
     verify_csrf();
     $action = (string)($_POST['action'] ?? '');
+    // 直前のオムニバス化の「元に戻す」に使う記録。ほかの操作をしたら消す（戻すのは直後だけ）
+    $undo = $_SESSION['artist_omnibus_undo'] ?? null;
+    unset($_SESSION['artist_omnibus_undo']);
 
     // ================= アーティスト =================
+    if ($action === 'omnibus_undo') {
+        // オムニバスにする前の形に戻す: バンドのコピー元を戻し、オムニバス化で書き込んだ曲のアーティストを NULL（= バンドと同じ）に戻す
+        //   その後に統合・削除されたアーティストには戻せないので、そのバンドは飛ばす
+        if (!is_array($undo)) {
+            flash('元に戻せる操作がありません', 'error');
+            redirect('admin_artists');
+        }
+        $pdo->beginTransaction();
+        try {
+            $n = 0;
+            $back = $pdo->prepare('UPDATE band b JOIN artist a ON a.artist_id = ? SET b.is_omnibus = 0, b.artist_id = a.artist_id
+                WHERE b.band_id = ? AND b.is_omnibus = 1');
+            foreach ($undo['bands'] as $bandId => $artistId) {
+                $back->execute([(int)$artistId, (int)$bandId]);
+                $n += $back->rowCount();
+            }
+            if ($undo['songs']) {
+                $in = implode(',', array_fill(0, count($undo['songs']), '?'));
+                $pdo->prepare("UPDATE song SET artist_id = NULL WHERE song_id IN ($in)")->execute(array_map('intval', $undo['songs']));
+            }
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+        flash("バンド {$n} 組を元に戻しました");
+        redirect('admin_artists');
+    }
     if ($action === 'omnibus') {
         // チェックボックスは name="artist_ids[]" なので配列で届く（配列でなければ何もしない）
         $ids = is_array($_POST['artist_ids'] ?? null) ? $_POST['artist_ids'] : [];
@@ -44,13 +76,27 @@ if (is_post()) {
         } else {
             $pdo->beginTransaction();
             try {
+                // 元に戻すために、変わるバンド（band_id => コピー元）と、アーティストを書き込まれる曲を先に覚えておく（make_bands_omnibus と同じ条件）
+                $ids = array_values(array_unique(array_map('intval', $ids)));
+                $in = implode(',', array_fill(0, count($ids), '?'));
+                $st = $pdo->prepare("SELECT band_id, artist_id FROM band WHERE is_omnibus = 0 AND artist_id IN ($in)");
+                $st->execute($ids);
+                $bands = $st->fetchAll(PDO::FETCH_KEY_PAIR);
+                $st = $pdo->prepare("SELECT s.song_id FROM song s JOIN band b ON b.band_id = s.band_id
+                    WHERE b.is_omnibus = 0 AND b.artist_id IN ($in) AND s.artist_id IS NULL");
+                $st->execute($ids);
+                $songs = $st->fetchAll(PDO::FETCH_COLUMN);
                 $n = make_bands_omnibus($pdo, $ids);
                 $pdo->commit();
             } catch (Throwable $e) {
                 $pdo->rollBack();
                 throw $e;
             }
-            flash("バンド {$n} 組をオムニバスにしました");
+            if ($n > 0) {
+                $_SESSION['artist_omnibus_undo'] = ['bands' => $bands, 'songs' => $songs, 'n' => $n, 'shown' => false];
+            } else {
+                flash('オムニバスにするバンドがありませんでした', 'error');
+            }
         }
         redirect('admin_artists');
     }
@@ -134,6 +180,13 @@ for ($i = 0; $i < count($byName); $i++) {
     }
 }
 
+// オムニバス化の直後だけ「元に戻す」を出す（1回表示したら、再読み込みでは出さない）
+$undoBar = null;
+if (isset($_SESSION['artist_omnibus_undo']) && !$_SESSION['artist_omnibus_undo']['shown']) {
+    $undoBar = (int)$_SESSION['artist_omnibus_undo']['n'];
+    $_SESSION['artist_omnibus_undo']['shown'] = true;
+}
+
 render_header('アーティスト');
 ?>
 <section class="hero">
@@ -144,6 +197,14 @@ render_header('アーティスト');
     </div>
     <dl class="stats"><div><dt>アーティスト</dt><dd><?= count($artists) ?></dd></div></dl>
 </section>
+
+<?php if ($undoBar !== null): ?>
+<form method="post" class="card undo-bar no-print"><?= csrf_field() ?>
+    <input type="hidden" name="action" value="omnibus_undo">
+    <span>バンド <?= $undoBar ?> 組をオムニバスにしました</span>
+    <button class="btn btn--sm" type="submit"><?= icon('undo') ?>元に戻す</button>
+</form>
+<?php endif; ?>
 
 <?php if ($artistPairs): ?>
 <details class="similar-pairs no-print">
@@ -180,7 +241,7 @@ render_header('アーティスト');
 </div>
 <!-- 行の中にも名前の変更などのフォームがある（フォームは入れ子にできない）ので、チェックボックスは form="omnibus-form" でこのフォームに属させる -->
 <form method="post" id="omnibus-form" class="form-actions omnibus-bar only-wide no-print"
-      data-confirm="チェックしたアーティストのバンドをオムニバスにします。元に戻せません。"><?= csrf_field() ?>
+      data-confirm="チェックしたアーティストのバンドをオムニバスにします。"><?= csrf_field() ?>
           <input type="hidden" name="action" value="omnibus">
     <span class="muted small"><b data-omnibus-count>0</b>件選択</span>
     <button class="btn btn--primary btn--sm" type="submit" data-omnibus-submit disabled>バンドをオムニバスにする</button>
