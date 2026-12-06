@@ -534,6 +534,16 @@ function setupSheets() {
   }, true);
 }
 
+/* 行の続きを開く（[data-row-expand] を押すと、その行の tr に .is-open が付く。スマホで行を短くして、編集欄を必要なときだけ出す表用。CSS は app.css の .artist-table） */
+function setupRowExpand() {
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-row-expand]');
+    if (!btn) return;
+    const open = btn.closest('tr').classList.toggle('is-open');
+    btn.setAttribute('aria-expanded', String(open));
+  });
+}
+
 function setupToasts() {
   const toasts = document.querySelectorAll('[data-toasts] .toast');
   // 初回のチュートリアルが自動で開くとき（新規登録の直後など）は、お知らせ（「ようこそ！」など）をチュートリアルを閉じてから出す。

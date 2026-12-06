@@ -72,6 +72,7 @@
 document.addEventListener('DOMContentLoaded', () => {
   setupToasts();
   setupSheets();
+  setupRowExpand();
   setupSortSave();
   setupThemeToggle();
   setupFilter();

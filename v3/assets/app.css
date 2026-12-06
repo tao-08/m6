@@ -3767,3 +3767,79 @@ span.signal { cursor: default; }
 .autoform-status.is-idle { opacity: .45; }
 .is-autoform .form-actions, .is-autoform [data-autoform-hide] { display: none; } /* 保存ボタンは JS が動かないときの保険。動いているときは隠す */
 @media (prefers-reduced-motion: reduce) { .autoform-status[data-state="saving"] .icon { animation-duration: 3s; } }
+
+/* ---- 閲覧だけの表のカード型（スマホ）。PC は普通の表。td に .cards__title（1行目）・.cards__meta（2行目の小さな項目）を付ける ----
+   使う表は <table class="table table--cards">。.cards__hide の列・欄はスマホで隠す */
+@media (max-width: 760px) {
+  .table--cards thead { display: none; }
+  .table--cards, .table--cards tbody { display: block; }
+  .table--cards tr { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .table--cards tr:last-child { border-bottom: 0; }
+  .table--cards td { display: block; width: auto; padding: 0; border: 0; }
+  .table--cards .cards__title { order: -1; flex: 0 0 100%; font-weight: 600; overflow-wrap: anywhere; }
+  .table--cards .cards__meta { color: var(--muted); font-size: var(--fs-sm); }
+  .table--cards .cards__hide { display: none; }
+}
+
+/* ---- アカウント管理（users.php）: スマホは1人を1枚のカードにして、プルダウンをそのまま押せるようにする（シートを開く手間を省く）----
+   1行目: 入学年・名前・状態 / 2行目: メンバー / 3行目: 権限・退会処理 */
+@media (max-width: 760px) {
+  .table--users thead { display: none; }
+  .table--users, .table--users tbody { display: block; }
+  .table--users tr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .table--users tr:last-child { border-bottom: 0; }
+  .table--users td { display: block; width: auto; padding: 0; border: 0; }
+  .table--users td:nth-child(1) { order: 1; }
+  .table--users td:nth-child(2) { order: 2; flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+  .table--users td:nth-child(6) { order: 3; }
+  .table--users td:nth-child(4) { order: 4; flex: 1 1 100%; }
+  .table--users td:nth-child(5) { order: 5; flex: 0 1 45%; }
+  .table--users td:nth-child(7) { order: 6; flex: none; margin-left: auto; }
+  .table--users tr.is-me { background: var(--accent-soft); }
+  .table--users tr.is-me td { background: none; }
+  .table--users td:nth-child(3) { display: none; }
+  .table--users select { width: 100%; }
+}
+
+/* ---- 楽器（instruments.php）: スマホは1つの楽器を1枚のカードにする。入力欄はそのまま使う（色ピッカーも押しやすい）----
+   1行目: 表示・使用数 / 2行目: 色・略称 / 3行目: 正式名称 / 4行目: 操作 */
+@media (max-width: 760px) {
+  .inst-admin thead { display: none; }
+  .inst-admin, .inst-admin tbody { display: block; }
+  .inst-admin tr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .inst-admin td { display: block; width: auto; padding: 0; border: 0; white-space: normal; }
+  .inst-admin td:empty { display: none; }
+  .inst-admin td { flex: none; white-space: nowrap; }
+  .inst-admin td:nth-child(1) { order: 1; }
+  .inst-admin td:nth-child(5) { order: 2; margin-left: auto; color: var(--muted); }
+  .inst-admin td:nth-child(5):not(:empty)::before { content: "使用 "; }
+  .inst-admin td:nth-child(2) { order: 3; }
+  .inst-admin td:nth-child(3) { order: 4; }
+  .inst-admin td:nth-child(4) { order: 5; flex: 1 1 100%; white-space: normal; }
+  .inst-admin td:nth-child(6) { order: 6; flex: 1 1 100%; text-align: right; }
+  .inst-admin input.inst-admin__name { min-width: 0; width: 100%; }
+  .inst-admin tr#row-new { background: var(--surface-2); }
+}
+
+/* ---- アーティストの管理（admin_artists.php）: スマホは「名前・バンド数・✎」の1行。✎ で ふりがな・別称・統合・削除が開く（入力欄は PC と同じものを使う）----
+   オムニバスは一括の操作なので PC だけ */
+@media (max-width: 760px) {
+  .artist-table thead { display: none; }
+  .artist-table, .artist-table tbody { display: block; }
+  .artist-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px; border-bottom: 1px solid var(--border); }
+  .artist-table tr[hidden] { display: none; }
+  .artist-table td, .artist-table :is(th, td):nth-child(-n+2) { display: block; width: auto; padding: 0; border: 0; position: static; }
+  .artist-table td:nth-child(1), .artist-table td:nth-child(6) { display: none; }
+  .artist-table td:nth-child(2) { order: 1; flex: 1 1 0; min-width: 0; }
+  .artist-table td:nth-child(5) { order: 2; flex: none; }
+  .artist-table td.only-narrow { order: 3; flex: none; }
+  .artist-table td:nth-child(3), .artist-table td:nth-child(4), .artist-table td:nth-child(7), .artist-table td:nth-child(8) { order: 4; flex: 1 1 100%; display: none; }
+  .artist-table tr.is-open td:nth-child(3), .artist-table tr.is-open td:nth-child(4), .artist-table tr.is-open td:nth-child(7), .artist-table tr.is-open td:nth-child(8) { display: block; }
+  .artist-table tr.is-open td:nth-child(8) { text-align: right; }
+  .artist-table input { width: 100%; min-width: 0; }
+  .artist-table .row-form input { min-width: 0; }
+}
+.btn-row-edit[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+@media (max-width: 760px) {
+  .table.table--users td.num, .table.artist-table td.num, .table.inst-admin td.num { width: auto; } /* .table .num の width: 1% に負けない */
+}

@@ -44,17 +44,17 @@ render_header('PDF作成ログ');
     <div class="empty card"><p class="empty__title">ログはまだありません</p></div>
 <?php else: ?>
     <div class="card table-card"><div class="table-scroll table-scroll--flush">
-        <table class="table">
+        <table class="table table--cards">
             <thead><tr><th>日時</th><th>ユーザー</th><th>バンド</th><th>出演日</th><th>型紙</th></tr></thead>
             <tbody>
             <?php foreach ($rows as $r): ?>
                 <tr>
-                    <td class="nowrap"><?= h(fmt_datetime($r['created_at'])) ?></td>
-                    <td><?= $r['user_name'] !== null ? h($r['user_name']) : '<span class="muted">退会ユーザー</span>' ?></td>
-                    <td><?php if ($r['band_id'] !== null): ?><a href="band?id=<?= (int)$r['band_id'] ?>"><?= h($r['band_name'] ?: '無題') ?></a>
+                    <td class="nowrap cards__meta"><?= h(fmt_datetime($r['created_at'])) ?></td>
+                    <td class="cards__meta"><?= $r['user_name'] !== null ? h($r['user_name']) : '<span class="muted">退会ユーザー</span>' ?></td>
+                    <td class="cards__title"><?php if ($r['band_id'] !== null): ?><a href="band?id=<?= (int)$r['band_id'] ?>"><?= h($r['band_name'] ?: '無題') ?></a>
                         <?php else: ?><?= h($r['band_name'] ?: '無題') ?><?php endif; ?></td>
-                    <td class="nowrap"><?= h($r['held_on']) ?></td>
-                    <td><?= h($templates[$r['template_key']]['label'] ?? '不明') ?></td>
+                    <td class="nowrap cards__hide"><?= h($r['held_on']) ?></td>
+                    <td class="cards__meta"><?= h($templates[$r['template_key']]['label'] ?? '不明') ?></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>

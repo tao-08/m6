@@ -174,9 +174,12 @@ render_header('アーティスト');
 <?php endif; ?>
 
 <h2 class="section-title">すべてのアーティスト</h2>
-<input type="search" autocomplete="off" placeholder="アーティスト名で絞り込み" data-filter="[data-artist-row]" aria-label="アーティスト名で絞り込み" class="no-print">
+<!-- 絞り込みの欄は一般のアーティスト一覧（artists.php）と同じ .search。候補は検索ページと同じポップアップ（data-suggest-local。名前・ふりがな・別称で当たる） -->
+<div class="toolbar no-print">
+    <input type="search" autocomplete="off" class="search" placeholder="アーティスト名で検索" data-filter="[data-artist-row]" data-suggest-local="[data-artist-row]" aria-label="アーティスト名で検索">
+</div>
 <!-- 行の中にも名前の変更などのフォームがある（フォームは入れ子にできない）ので、チェックボックスは form="omnibus-form" でこのフォームに属させる -->
-<form method="post" id="omnibus-form" class="form-actions omnibus-bar no-print"
+<form method="post" id="omnibus-form" class="form-actions omnibus-bar only-wide no-print"
       data-confirm="チェックしたアーティストのバンドをオムニバスにします。元に戻せません。"><?= csrf_field() ?>
           <input type="hidden" name="action" value="omnibus">
     <span class="muted small"><b data-omnibus-count>0</b>件選択</span>
@@ -186,10 +189,10 @@ render_header('アーティスト');
 <div class="card table-card">
     <div class="table-scroll table-scroll--flush">
     <table class="table table--edit artist-table" data-client-sort data-sort-save="admin_artists?save_sort=1" data-sort-current="<?= h($sort) ?>" data-dir-current="<?= h($dir) ?>">
-        <thead><tr><th>オムニバス</th><?= sort_button_th('name', 'アーティスト名', $sort, $dir, 'asc') ?><th>ふりがな</th><th>別称</th><?= sort_button_th('used', 'バンド', $sort, $dir, 'desc', 'num') ?><?= sort_button_th('setlist', 'セットリスト', $sort, $dir, 'desc') ?><th>他のアーティストに統合</th><th></th></tr></thead>
+        <thead><tr><th>オムニバス</th><?= sort_button_th('name', 'アーティスト名', $sort, $dir, 'asc') ?><th>ふりがな</th><th>別称</th><?= sort_button_th('used', 'バンド', $sort, $dir, 'desc', 'num') ?><?= sort_button_th('setlist', 'セットリスト', $sort, $dir, 'desc') ?><th>他のアーティストに統合</th><th></th><th class="only-narrow"></th></tr></thead>
         <tbody>
         <?php foreach ($artists as $i => $a): ?>
-            <tr id="row-<?= (int)$a['artist_id'] ?>" data-pos="<?= h(json_encode($positions[$i])) ?>" data-artist-row data-text="<?= h($a['name']) ?>">
+            <tr id="row-<?= (int)$a['artist_id'] ?>" data-pos="<?= h(json_encode($positions[$i])) ?>" data-artist-row data-text="<?= h($a['name']) ?>" data-kana="<?= h($a['name_kana'] ?? '') ?>" data-alias="<?= h(implode('、', $aliasesBy[(int)$a['artist_id']] ?? [])) ?>">
                 <td><input type="checkbox" name="artist_ids[]" value="<?= (int)$a['artist_id'] ?>" form="omnibus-form" data-omnibus-check aria-label="「<?= h($a['name']) ?>」のバンドをオムニバスにする"<?= (int)$a['used'] === 0 ? ' disabled ' . tip_attr('バンドがありません') : '' ?>></td>
                 <?php // 名前・ふりがな・別称: 保存ボタンは無い。data-artist-save の欄は、入力が止まって約0.8秒後に api_artist_save.php へ送って自動で保存する ?>
                 <td><input class="autosave" data-artist-save="name" data-artist-id="<?= (int)$a['artist_id'] ?>" autocomplete="off" value="<?= h($a['name']) ?>" maxlength="100" required aria-label="アーティスト名"></td>
@@ -222,6 +225,7 @@ render_header('アーティスト');
                         </form>
                     <?php endif; ?>
                 </td>
+                <td class="num only-narrow"><button class="btn-move btn-row-edit" type="button" data-row-expand aria-expanded="false" aria-label="「<?= h($a['name']) ?>」を編集" title="編集"><?= icon('edit') ?></button></td>
             </tr>
         <?php endforeach; ?>
         </tbody>

@@ -17,12 +17,17 @@ function setupAutofocusPc() {
 }
 
 /** data-search-suggest … 検索ページの入力欄で、打っている途中に検索語の候補を出す（api_search_suggest.php）。
+ *  data-suggest-local="行のセレクタ" … 通信せず、その行（data-text = 名前、data-kana・data-alias = 別の読み）から候補を作る。
+ *    選ぶと入力欄に入れて input を出す（data-filter の絞り込みが動く）。管理 > アーティストの絞り込み欄で使う
  *  候補を選ぶとその語で検索する。↑↓ で選んで Enter、Esc で閉じる。
  *  通信は 150ms 待ってから（打ち続けている間は送らない）。前の問い合わせは中止し、同じ文字の結果は覚えておく。
  *  日本語の変換中も候補を出す（ふりがなで当てるため）。ただし変換中の ↑↓ Enter は IME のものなので触らない */
 function setupSearchSuggest() {
-  const input = document.querySelector('[data-search-suggest]');
-  if (!input) return;
+  document.querySelectorAll('[data-search-suggest], [data-suggest-local]').forEach(setupSuggestFor);
+}
+
+function setupSuggestFor(input) {
+  const localSel = input.dataset.suggestLocal || '';
   const KIND = { member: 'メンバー', band: 'バンド', artist: 'アーティスト', live: 'ライブ', venue: '会場', studio: 'スタジオ', equip: '機材', special: 'スペシャルコンテンツ', role: '係', faculty: '学部', song: '曲名' };
   const cache = new Map(); // 入力した文字 → 候補の配列
   let ctrl = null;         // 通信中の問い合わせ（新しく打ったら中止する）
@@ -50,10 +55,31 @@ function setupSearchSuggest() {
     pop.style.maxHeight = `${Math.min(pop.offsetHeight, window.innerHeight - r.bottom - 12)}px`;
   };
 
+  let skipInput = false; // 候補を選んで input を出したとき、候補をもう一度開かないため
   const choose = (text) => {
     input.value = text;
     close();
-    input.form?.requestSubmit();
+    if (localSel) {
+      skipInput = true;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      skipInput = false;
+    } else {
+      input.form?.requestSubmit();
+    }
+  };
+
+  // 通信しない候補: 行の名前・ふりがな・別称に、打った文字が含まれるもの（最大8件）。ふりがな・別称で当たったときは、それも右に出す
+  const localItems = (q) => {
+    const f = fold(q);
+    const out = [];
+    for (const row of document.querySelectorAll(localSel)) {
+      const name = row.dataset.text || '';
+      const alt = [row.dataset.kana, ...(row.dataset.alias || '').split('、')].filter(Boolean);
+      const hit = fold(name).includes(f) ? '' : alt.find((a) => fold(a).includes(f));
+      if (fold(name).includes(f) || hit) out.push({ text: name, kana: hit || '' });
+      if (out.length >= 8) break;
+    }
+    return out;
   };
 
   const setActive = (i) => {
@@ -118,6 +144,7 @@ function setupSearchSuggest() {
   };
 
   const load = async (q) => {
+    if (localSel) { if (input.value.trim() === q) render(localItems(q), q); return; }
     ctrl?.abort();
     ctrl = new AbortController();
     try {
@@ -135,9 +162,11 @@ function setupSearchSuggest() {
   input.setAttribute('aria-expanded', 'false');
 
   input.addEventListener('input', () => {
+    if (skipInput) return;
     clearTimeout(timer);
     const q = input.value.trim();
     if (!q) { ctrl?.abort(); close(); return; }
+    if (localSel) { load(q); return; }
     if (cache.has(q)) { render(cache.get(q), q); return; }
     timer = setTimeout(() => load(q), 150);
   });
@@ -219,7 +248,7 @@ function setupFilter() {
       const q = input.value.trim().toLowerCase();
       const shown = [];
       items.forEach((el) => {
-        const text = (el.dataset.text || el.textContent).toLowerCase();
+        const text = (el.dataset.text ? [el.dataset.text, el.dataset.kana, el.dataset.alias].filter(Boolean).join(' ') : el.textContent).toLowerCase(); // 名前に加えて、ふりがな・別称（あれば）でも絞る
         const hide = q !== '' && !text.includes(q);
         if (el.hidden && !hide) shown.push(el); // 隠れていたのが出てきたものだけ動かす
         el.hidden = hide;

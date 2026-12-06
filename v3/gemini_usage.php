@@ -93,15 +93,15 @@ render_header('Gemini の使用量');
         <p class="muted">直近<?= USAGE_DAYS ?>日の使用はありません</p>
     <?php else: ?>
     <div class="table-scroll table-scroll--flush"><table class="table table--jobs">
-        <thead><tr><th>日付</th><th>処理</th><th class="num">回数</th><th class="num">入力トークン</th><th class="num">出力トークン</th><th class="num">料金</th></tr></thead>
+        <thead><tr><th>日付</th><th>処理</th><th class="num only-wide">回数</th><th class="num only-wide">入力トークン</th><th class="num only-wide">出力トークン</th><th class="num">料金</th></tr></thead>
         <tbody>
         <?php foreach ($rows as $key => $row): [$day, $label] = explode("\0", $key); ?>
             <tr>
                 <td class="nowrap"><?= h(date('n/j', strtotime($day))) ?></td>
                 <td><?= h($label) ?></td>
-                <td class="num"><?= number_format($row['n']) ?></td>
-                <td class="num"><?= number_format($row['in']) ?></td>
-                <td class="num"><?= number_format($row['out']) ?></td>
+                <td class="num only-wide"><?= number_format($row['n']) ?></td>
+                <td class="num only-wide"><?= number_format($row['in']) ?></td>
+                <td class="num only-wide"><?= number_format($row['out']) ?></td>
                 <td class="num"><?= $row['unknown'] ? '—' : '$' . number_format($row['usd'], 3) ?></td><?php // 単価表に無いモデルが混ざった日は出さない ?>
             </tr>
         <?php endforeach; ?>
