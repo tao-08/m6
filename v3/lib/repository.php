@@ -1266,7 +1266,7 @@ function artist_searchable_sql(): string
 
 /**
  * 1つのバンドについて「隠すか」と「公開日時」をまとめて調べる（バンドページ・曲の編集画面用）
- * @return array{hidden: bool, private: bool, open_at: ?string}
+ * @return array{hidden: bool, private: bool, pending: bool, open_at: ?string}
  */
 function band_setlist_visibility(PDO $pdo, int $bandId): array
 {
@@ -1274,7 +1274,10 @@ function band_setlist_visibility(PDO $pdo, int $bandId): array
         FROM band b WHERE b.band_id = ?');
     $st->execute([$bandId]);
     $r = $st->fetch() ?: ['setlist_private' => 0, 'hidden' => 0, 'open_at' => null];
-    return ['hidden' => (bool)$r['hidden'], 'private' => (bool)$r['setlist_private'], 'open_at' => $r['open_at']];
+    $private = (bool)$r['setlist_private'];
+    // pending = 非公開の期間中（公開時刻の前。出演日が未登録なら公開時刻がないので期間中のまま）。公開時刻を過ぎたら、メンバー・管理者にも非公開の表示は出さない
+    $pending = $private && ($r['open_at'] === null || time() < strtotime((string)$r['open_at']));
+    return ['hidden' => (bool)$r['hidden'], 'private' => $private, 'pending' => $pending, 'open_at' => $r['open_at']];
 }
 
 /** 「10/25（土）21:30」の形。公開日時の案内に使う */

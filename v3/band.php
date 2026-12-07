@@ -399,9 +399,9 @@ render_header($band['name'], 'lives');
 <section class="card band-section">
     <?php // 曲が未登録のときは band.song_count（タイムテーブルの曲数）を「予定」として出す。登録済みの曲数と混ぜない ?>
     <h2 class="section-title section-title--card">セットリスト <small class="muted"><?= $songs ? count(array_filter($songs, static fn($s) => !$s['is_se'])) . '曲' : ($hiddenSongCount ? $hiddenSongCount . '曲' : '') ?></small>
-        <?php if ($setlistVis['private']): ?><span class="tag" title="出演まで非公開"><?= icon('lock') ?> 非公開</span><?php endif; ?>
+        <?php if ($setlistVis['pending']): ?><span class="tag" title="出演まで非公開"><?= icon('lock') ?> 非公開</span><?php endif; ?>
         <?php if ($songs): ?><?= confirm_button_html('confirm_setlist', '', (bool)$band['setlist_unconfirmed']) ?><?php endif; ?></h2>
-    <?php if ($setlistVis['private'] && !$setlistVis['hidden'] && $songs): // メンバー・管理者には見えている。いつ公開されるかを案内 ?>
+    <?php if ($setlistVis['pending'] && !$setlistVis['hidden'] && $songs): // メンバー・管理者には見えている。いつ公開されるかを案内 ?>
         <p class="muted small"><?= icon('lock') ?> <?= $setlistVis['open_at'] ? h(fmt_datetime($setlistVis['open_at'])) . ' に公開されます。' : '公開する時刻が決まっていません（出演日が未登録）。' ?>メンバーと管理者だけに見えています。</p>
     <?php endif; ?>
     <?php if ($setlistVis['hidden']): ?>
