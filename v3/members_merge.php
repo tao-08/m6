@@ -13,6 +13,7 @@
  */
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
+require_once __DIR__ . '/lib/history.php'; // 変更履歴（lib/history_master.php）
 require_once __DIR__ . '/lib/repository.php';
 require_admin();
 
@@ -29,6 +30,7 @@ if (is_post()) {
         flash('別々の2人を選んでください', 'error');
         redirect('members_merge');
     }
+    change_master_begin($pdo, 'member', "メンバー「{$names[$from]}」を「{$names[$to]}」に統合", [$from, $to]); // 出演記録・曲ごとの演奏者・係・お気に入りアルバム・アカウントの付き先ごと、変更前を残す
     $pdo->beginTransaction();
     try {
         merge_members($pdo, $from, $to);

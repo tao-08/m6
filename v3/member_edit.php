@@ -13,6 +13,7 @@
  */
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
+require_once __DIR__ . '/lib/history.php'; // 変更履歴（lib/history_master.php）
 require_once __DIR__ . '/lib/albums.php'; // MUSIC_APPS（選べる音楽アプリの一覧）
 require_once __DIR__ . '/lib/repository.php'; // sync_account_names(), find_or_create_role()
 $user = require_login();
@@ -90,6 +91,8 @@ if ($errors) {
     redirect($back);
 }
 
+// 変更前を残す（変わらなかったら、保存した後で記録を消す）
+$op = change_master_begin($pdo, 'member', "メンバー「{$name}」を変更", [$memberId], false, true);
 // プロフィールと係は「両方保存」か「両方なし」にしたいのでトランザクションにする
 $pdo->beginTransaction();
 try {
@@ -126,6 +129,7 @@ try {
     $pdo->rollBack();
     throw $e;
 }
+change_master_discard_if_same($pdo, $op); // 何も変わらなかった保存は履歴に残さない
 // 紐付いているアカウントの名前も合わせる（ヘッダーの表示は次のページで require_login() が DB から読み直す）
 sync_account_names($pdo, $memberId);
 flash('プロフィールを更新しました');

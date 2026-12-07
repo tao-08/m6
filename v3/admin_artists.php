@@ -16,6 +16,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/repository.php';
 require_once __DIR__ . '/lib/admin_masters.php';
+require_once __DIR__ . '/lib/history.php'; // 変更履歴（lib/history_master.php）
 require_admin();
 
 $pdo = db();
@@ -117,6 +118,7 @@ if (is_post()) {
         if ($toId === 0 || $toId === $id) {
             flash('統合先を一覧にある別のアーティストから選んでください', 'error');
         } else {
+            change_master_begin($pdo, 'artist', "アーティスト「{$target['name']}」を「{$toName}」に統合", [$id, $toId]); // バンド・曲・別称の付き先ごと、変更前を残す
             $pdo->beginTransaction();
             try {
                 merge_artist($pdo, $id, $toId);
@@ -131,6 +133,7 @@ if (is_post()) {
         if ((int)$target['used'] > 0) {
             flash("「{$target['name']}」は {$target['used']} 組のバンドで使われているので削除できません", 'error');
         } else {
+            change_master_begin($pdo, 'artist', "アーティスト「{$target['name']}」を削除", [$id]);
             $pdo->prepare('DELETE FROM artist WHERE artist_id = ?')->execute([$id]);
             flash("「{$target['name']}」を削除しました");
         }

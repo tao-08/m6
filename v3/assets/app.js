@@ -124,7 +124,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupComments();
   setupAliasField();
   setupInstrumentHex();
-  setupHistoryDiff();
+  setupHistorySheet();
   setupOmnibusCount();
   setupInstrumentPreview();
   setupInstrumentSync();

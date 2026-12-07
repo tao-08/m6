@@ -26,6 +26,7 @@
  */
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
+require_once __DIR__ . '/lib/history.php'; // 変更履歴（lib/history_master.php）
 require_once __DIR__ . '/lib/setting_sheet.php';
 require_once __DIR__ . '/lib/repository.php'; // render_suggest_datalist（会場名の入力候補）
 $user = require_login();
@@ -243,6 +244,7 @@ if (is_post()) {
     $action = (string)($_POST['action'] ?? '');
 
     if ($action === 'delete' && $editing) {
+        change_master_begin($pdo, 'sheet_template', '型紙「' . $editing['label'] . '」を削除', [$id]);
         $pdo->prepare('DELETE FROM sheet_template WHERE template_id = ?')->execute([$id]);
         delete_sheet_pdf($editing['pdf_path']);
         delete_sheet_pdf($oldStage);
@@ -276,6 +278,7 @@ if (is_post()) {
             }
             $configJson = json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             // 型紙の行と会場のつながりは、どちらかだけ保存されると困るのでまとめて（トランザクション）
+            $op = $editing ? change_master_begin($pdo, 'sheet_template', '型紙「' . $editing['label'] . '」を変更', [$id]) : change_master_begin($pdo, 'sheet_template', '型紙「' . $form['label'] . '」を追加', []);
             $pdo->beginTransaction();
             if ($editing) {
                 $pdo->prepare('UPDATE sheet_template SET label = ?, pdf_path = ?, config = ? WHERE template_id = ?')
@@ -291,6 +294,11 @@ if (is_post()) {
                 $ins->execute([$id, $vid]);
             }
             $pdo->commit();
+            if ($editing) {
+                change_master_discard_if_same($pdo, $op); // 何も変わらなかった保存は残さない
+            } else {
+                change_master_created($pdo, $op, 'sheet_template', $id);
+            }
             if ($editing && $newPdf !== null) {
                 delete_sheet_pdf($editing['pdf_path']); // 差し替えたら古い PDF は要らない（保存できてから消す）
             }

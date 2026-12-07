@@ -12,6 +12,7 @@
  */
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
+require_once __DIR__ . '/lib/history.php'; // 変更履歴（lib/history_master.php）
 require_once __DIR__ . '/lib/repository.php';
 require_login();
 
@@ -60,9 +61,11 @@ if (is_post()) {
     }
 
     if (!$errors) {
+        $op = change_master_begin($pdo, 'member', "メンバー「{$display}」を追加", []);
         $pdo->prepare('INSERT INTO member (name, name_kana, entry_year) VALUES (?, ?, ?)')
             ->execute([$display, $v['name_kana'], $entryYear]);
         $newId = (int)$pdo->lastInsertId();
+        change_master_created($pdo, $op, 'member', $newId);
         flash('「' . $display . '」さんを追加しました');
         redirect('member?id=' . $newId);
     }

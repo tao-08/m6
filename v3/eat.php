@@ -17,6 +17,7 @@
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/eat.php';
+require_once __DIR__ . '/lib/history.php'; // 変更履歴（lib/history_master.php）
 $user = require_login();
 $userId = (int)$user['user_id'];
 $pdo = db();
@@ -47,6 +48,10 @@ if (is_post()) {
         if ((int)$r['user_id'] !== $userId && !is_admin()) { // 画面にボタンを出していなくても、送られてきたら必ず確かめる
             error_page(403, '削除できません');
         }
+        // 変更前を残す。お店が0件で消えても、お店の名前は記録の名前に残る
+        $nameSt = $pdo->prepare('SELECT name FROM eat_place WHERE eat_place_id = ?');
+        $nameSt->execute([(int)$r['eat_place_id']]);
+        change_master_begin($pdo, 'eat_review', '口コミを削除（' . (string)$nameSt->fetchColumn() . '）', [(int)$_POST['review_id']]);
         $pdo->beginTransaction();
         $pdo->prepare('DELETE FROM eat_review WHERE eat_review_id = ?')->execute([(int)($_POST['review_id'])]);
         // 口コミが0件になったお店は消す（NOT EXISTS = 1件も無ければ）
@@ -106,10 +111,25 @@ if (is_post()) {
         $eatPlaceId = (int)$st->fetchColumn();
     }
 
+    // 履歴: もう口コミがあれば「更新」（変更前を残す）、なければ「投稿」（作った後に記録）
+    $placeName = $pdo->prepare('SELECT name FROM eat_place WHERE eat_place_id = ?');
+    $placeName->execute([$eatPlaceId]);
+    $placeName = (string)$placeName->fetchColumn();
+    $had = $pdo->prepare('SELECT eat_review_id FROM eat_review WHERE eat_place_id = ? AND user_id = ?');
+    $had->execute([$eatPlaceId, $userId]);
+    $hadId = (int)$had->fetchColumn();
+    $op = $hadId ? change_master_begin($pdo, 'eat_review', "口コミを更新（{$placeName}）", [$hadId]) : change_master_begin($pdo, 'eat_review', "口コミを投稿（{$placeName}）", []);
     // 1人1店1件。ON DUPLICATE KEY UPDATE = UNIQUE（eat_place_id, user_id）がぶつかったら、その行を書き換える（= 上書き）
     $pdo->prepare('INSERT INTO eat_review (eat_place_id, user_id, genre, price, rating, menu, comment) VALUES (?, ?, ?, ?, ?, ?, ?)
         ON DUPLICATE KEY UPDATE genre = VALUES(genre), price = VALUES(price), rating = VALUES(rating), menu = VALUES(menu), comment = VALUES(comment)')
         ->execute([$eatPlaceId, $userId, $genre, $price, $rating, $menu, $comment]);
+    if ($hadId) {
+        change_master_discard_if_same($pdo, $op); // 同じ内容でもう一度投稿しただけなら残さない
+    } else {
+        $new = $pdo->prepare('SELECT eat_review_id FROM eat_review WHERE eat_place_id = ? AND user_id = ?');
+        $new->execute([$eatPlaceId, $userId]);
+        change_master_created($pdo, $op, 'eat_review', (int)$new->fetchColumn());
+    }
     flash('投稿しました');
     redirect('eat?campus=' . rawurlencode($savedCampus) . '#eat-' . $eatPlaceId);
 }

@@ -770,26 +770,56 @@ function setupChapterBulk() {
 }
 
 /**
- * 変更履歴の「変更内容」を初めて開いたときに、戻すと何がどう変わるかの表を読み込む（一覧を開くたびに全部計算すると重いので）
+ * 変更履歴: 行を押すと、下から出るシート（#history-sheet）にその変更の「変更前 → 変更後」を読み込む
+ *   一覧を開くたびに全部の差分を計算すると重いので、開いたときに1件ずつ読む（一度読んだものは覚えておく）
  */
-function setupHistoryDiff() {
-  document.querySelectorAll('.history-item__units[data-diff-src]').forEach((box) => {
-    box.addEventListener('toggle', async () => {
-      if (!box.open || box.dataset.loaded) return;
-      box.dataset.loaded = '1';
-      const compare = box.querySelector('.history-item__compare');
-      const body = box.querySelector('.history-item__compare-body');
-      compare.hidden = false;
-      try {
-        const res = await fetch(box.dataset.diffSrc, { credentials: 'same-origin' });
-        if (!res.ok) throw new Error(res.status);
-        body.innerHTML = await res.text(); // サーバーが h() を通して作った HTML
-      } catch (e) {
-        body.innerHTML = '<p class="muted small">読み込めませんでした。「この変更の前に戻す」から確認できます。</p>';
-        delete box.dataset.loaded;
-      }
-    });
+function setupHistorySheet() {
+  const sheet = document.getElementById('history-sheet');
+  const pane = document.getElementById('history-pane');
+  if (!sheet || !pane) return;
+  const wide = window.matchMedia('(min-width: 1000px)');
+  const cache = new Map();
+  let current = null;
+  const parts = (box) => ({
+    title: box.querySelector('.modal__title'),
+    meta: box.querySelector('.history-sheet__meta'),
+    diff: box.querySelector('.history-sheet__diff'),
+    foot: box.querySelector('.history-sheet__foot'),
   });
+  async function show(btn) {
+    const op = btn.dataset.historyOp;
+    current = op;
+    document.querySelectorAll('.history-row__main.is-selected').forEach((b) => b.classList.remove('is-selected'));
+    const isWide = wide.matches;
+    if (isWide) btn.classList.add('is-selected');
+    const t = parts(isWide ? pane : sheet);
+    t.title.textContent = btn.querySelector('.history-row__summary').textContent;
+    t.meta.innerHTML = btn.querySelector('.history-row__meta').innerHTML;
+    t.meta.querySelector('.history-row__restored')?.remove(); // 詳細では下に文で出す
+    t.foot.replaceChildren(btn.parentElement.querySelector('template[data-history-foot]').content.cloneNode(true));
+    if (!isWide) sheet.showModal();
+    if (cache.has(op)) { t.diff.innerHTML = cache.get(op); return; }
+    t.diff.innerHTML = '<p class="muted small">読み込み中…</p>';
+    try {
+      const res = await fetch(btn.dataset.diffSrc, { credentials: 'same-origin' });
+      if (!res.ok) throw new Error(res.status);
+      const html = await res.text(); // サーバーが h() を通して作った HTML
+      cache.set(op, html);
+      if (current === op) t.diff.innerHTML = html;
+    } catch (err) {
+      if (current === op) t.diff.innerHTML = '<p class="muted small">読み込めませんでした</p>';
+    }
+  }
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-history-op]');
+    if (!btn || e.target.closest('[data-tip]')) return; // 戻し済みのアイコンはポップアップだけ
+    show(btn);
+  });
+  // 広い画面では、最初から先頭の履歴を選んでおく（右の欄が空にならないように）
+  const first = document.querySelector('[data-history-op]');
+  if (first && wide.matches) show(first);
+  else pane.hidden = true;
+  wide.addEventListener('change', () => { pane.hidden = !wide.matches; if (wide.matches && first && !document.querySelector('.is-selected')) show(first); });
 }
 
 /**

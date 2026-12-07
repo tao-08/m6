@@ -11,6 +11,7 @@
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/repository.php';
+require_once __DIR__ . '/lib/history.php'; // 変更履歴（lib/history_master.php）
 require_once __DIR__ . '/lib/albums.php';
 require_once __DIR__ . '/lib/claude.php';
 require_once __DIR__ . '/lib/tracks.php'; // song_version_rank（メインの版の選び方）
@@ -151,6 +152,9 @@ if (is_admin()) {
             } elseif (mb_strlen($kana) > 100) {
                 flash('ふりがなは100文字以内にしてください', 'error');
             } else {
+                if ($name !== $artist['name'] || $kana !== (string)($artist['name_kana'] ?? '')) {
+                    change_master_begin($pdo, 'artist', "アーティスト「{$artist['name']}」を変更", [$artistId], false, true);
+                }
                 // ふりがなは空なら NULL（member_edit.php と同じ）
                 $pdo->prepare('UPDATE artist SET name = ?, name_kana = ? WHERE artist_id = ?')
                     ->execute([$name, $kana !== '' ? $kana : null, $artistId]);
@@ -165,6 +169,7 @@ if (is_admin()) {
             if ($to === 0) {
                 flash('統合先のアーティストが見つかりません。候補から選んでください', 'error');
             } elseif ($to !== $artistId) {
+                change_master_begin($pdo, 'artist', "アーティスト「{$artist['name']}」を「{$_POST['to_name']}」に統合", [$artistId, $to]); // バンド・曲・別称の付き先ごと、変更前を残す
                 $pdo->beginTransaction();
                 merge_artist($pdo, $artistId, $to); // バンド・オムニバスの曲・別称を付け替えてから消す
                 $pdo->commit();
@@ -180,6 +185,7 @@ if (is_admin()) {
             if ((int)$st->fetchColumn() > 0) {
                 flash('このアーティストはバンドか曲で使われているので削除できません（表記ゆれなら統合してください）', 'error');
             } else {
+                change_master_begin($pdo, 'artist', "アーティスト「{$artist['name']}」を削除", [$artistId]);
                 $pdo->prepare('DELETE FROM artist WHERE artist_id = ?')->execute([$artistId]);
                 flash("「{$artist['name']}」を削除しました");
                 redirect('artists');
@@ -199,11 +205,13 @@ if (is_admin()) {
                 flash('「' . $alias . '」は既にアーティスト「' . $owner['name'] . '」（ID ' . $owner['artist_id'] . '）'
                     . ($owner['name'] === $alias ? 'の名前' : 'の別称') . 'として使われています。同じアーティストなら、そのアーティストをこのアーティストに統合してください', 'error');
             } else {
+                change_master_begin($pdo, 'artist', "アーティスト「{$artist['name']}」に別称「{$alias}」を追加", [$artistId]);
                 $pdo->prepare('INSERT INTO artist_alias (name, artist_id) VALUES (?, ?)')->execute([$alias, $artistId]);
                 flash('別称「' . $alias . '」を追加しました');
             }
         } elseif ($action === 'alias_delete') {
             // artist_id も条件に入れる: 別のアーティストの別称を、このページから消せないように
+            change_master_begin($pdo, 'artist', "アーティスト「{$artist['name']}」の別称「" . (string)($_POST['alias'] ?? '') . '」を削除', [$artistId]);
             $pdo->prepare('DELETE FROM artist_alias WHERE name = ? AND artist_id = ?')
                 ->execute([(string)($_POST['alias'] ?? ''), $artistId]);
             flash('別称を削除しました');

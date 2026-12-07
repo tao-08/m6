@@ -19,6 +19,7 @@
  */
 declare(strict_types=1);
 require_once __DIR__ . '/repository.php';
+require_once __DIR__ . '/history_master.php'; // 係・会場・楽器・アーティスト（1行で決まるマスター）
 
 /** 操作の種類 → 画面に出す名前 */
 const CHANGE_ACTIONS = [
@@ -34,8 +35,20 @@ const CHANGE_ACTIONS = [
     'live_edit'   => 'ライブ編集',
     'live_merge'  => 'ライブ統合',
     'day_delete'  => '日程削除',
+    'day_rename'  => '日程名の変更',
     'import'      => '取り込み',
     'restore'     => '元に戻す',
+    'role_edit'       => '係の編集',
+    'venue_edit'      => '会場の編集',
+    'instrument_edit' => '楽器の編集',
+    'artist_edit'     => 'アーティストの編集',
+    'member_edit'     => 'メンバーの編集',
+    'eat_review_edit' => '飲食店の口コミ',
+    'song_catalog_edit'   => '曲カタログ',
+    'sheet_template_edit' => '型紙の編集',
+    'board_category_edit' => '掲示板のカテゴリ',
+    'board_thread_edit'   => 'スレッドの削除',
+    'board_post_edit'     => '書き込みの削除',
 ];
 
 /** 履歴を残す日数。これより古い操作は、新しく記録するときに消す */
@@ -46,7 +59,9 @@ const CHANGE_BAND_CHILDREN = ['band_member', 'band_check_member', 'song', 'song_
 
 /** SQL に名前を入れてよい表（ここに書いたものだけ。外から来た文字は入れない） */
 const CHANGE_TABLES = ['live', 'live_day', 'live_break', 'band', ...CHANGE_BAND_CHILDREN,
-    'artist', 'venue', 'member', 'instrument', 'user_account', 'track'];
+    'artist', 'venue', 'member', 'instrument', 'user_account', 'track',
+    'role', 'member_role', 'artist_alias', 'band_member', 'song_performer', 'eat_review', 'band_check_member', 'member_favorite_album',
+    'song_catalog', 'sheet_template', 'sheet_template_venue', 'board_category', 'board_thread', 'board_post']; // 下の14個は history_master.php（change_columns で列を引く）
 
 // =====================================================================
 //  記録する
@@ -70,12 +85,12 @@ function change_set_summary(PDO $pdo, int $op, string $summary, ?int $liveId = n
 }
 
 /** ライブ / 日程 / バンドの「今の状態」を保存する。変更する前に呼ぶ。同じ op で2回目は何もしない（最初の状態を残す） */
-function change_capture(PDO $pdo, int $op, string $type, int $id): void
+function change_capture(PDO $pdo, int $op, string $type, int $id, bool $light = false): void
 {
     if (change_has_unit($pdo, $op, $type, $id)) {
         return;
     }
-    $snapshot = change_snapshot($pdo, $type, $id);
+    $snapshot = change_snapshot($pdo, $type, $id, $light);
     $pdo->prepare('INSERT INTO change_unit (op_id, unit_type, unit_id, label, snapshot) VALUES (?, ?, ?, ?, ?)')
         ->execute([$op, $type, $id, change_label($pdo, $type, $id), $snapshot === null ? null : change_encode($snapshot)]);
 }
@@ -120,8 +135,11 @@ function change_has_unit(PDO $pdo, int $op, string $type, int $id): bool
 }
 
 /** 今の状態を配列にする。無ければ null */
-function change_snapshot(PDO $pdo, string $type, int $id): ?array
+function change_snapshot(PDO $pdo, string $type, int $id, bool $light = false): ?array
 {
+    if (change_is_master($type)) {
+        return change_master_snapshot($pdo, $type, $id, $light);
+    }
     $rows = static function (string $sql) use ($pdo, $id): array {
         $st = $pdo->prepare($sql);
         $st->execute([$id]);
@@ -155,6 +173,9 @@ function change_snapshot(PDO $pdo, string $type, int $id): ?array
 /** 画面に出す名前（2024年度 2月ライブ 1日目「King Gnu」）。無ければ「（削除済み）」 */
 function change_label(PDO $pdo, string $type, int $id): string
 {
+    if (change_is_master($type)) {
+        return change_master_label($pdo, $type, $id);
+    }
     $sql = [
         'live' => 'SELECT l.fiscal_year, l.name AS live_name, NULL AS label, NULL AS band_name FROM live l WHERE l.live_id = ?',
         'day'  => 'SELECT l.fiscal_year, l.name AS live_name, d.label, NULL AS band_name FROM live_day d JOIN live l ON l.live_id = d.live_id WHERE d.live_day_id = ?',
@@ -227,6 +248,12 @@ function restore_change_op(PDO $pdo, int $opId): array
         $units[$u['unit_type']][(int)$u['unit_id']] = change_decode($u['snapshot']);
     }
 
+    foreach ($units as $type => $list) {
+        if ($list && change_is_master($type) && !change_master_restorable($type)) {
+            throw new RuntimeException(CHANGE_MASTERS[$type]['name'] . 'の変更は記録だけで、元に戻せません');
+        }
+    }
+
     $skipped = 0;
     $pdo->beginTransaction();
     try {
@@ -247,6 +274,13 @@ function restore_change_op(PDO $pdo, int $opId): array
         }
 
         // 2. その操作で作られたものを消す（中身は ON DELETE CASCADE で一緒に消える）
+        foreach (array_keys(CHANGE_MASTERS) as $mt) { // 係・会場・楽器・アーティスト（history_master.php）
+            foreach ($units[$mt] ?? [] as $id => $snap) {
+                if ($snap === null) {
+                    restore_master_created($pdo, $mt, $id);
+                }
+            }
+        }
         foreach ($units['band'] as $id => $snap) {
             if ($snap === null) {
                 $dayId = change_band_day($pdo, $id);
@@ -268,6 +302,16 @@ function restore_change_op(PDO $pdo, int $opId): array
         }
 
         // 3. 変更前の状態を入れ直す（親から順に）
+        //    マスターは、全部の行を先に入れてから、付いているもの（統合で付け替わった行）を戻す
+        foreach (array_keys(CHANGE_MASTERS) as $mt) {
+            $masters = array_filter($units[$mt] ?? []);
+            foreach ($masters as $id => $snap) {
+                restore_master_row($pdo, $mt, $id, $snap);
+            }
+            foreach ($masters as $id => $snap) {
+                $skipped += restore_master_links($pdo, $mt, $id, $snap);
+            }
+        }
         foreach (array_filter($units['live']) as $id => $snap) {
             restore_live_row($pdo, $id, $snap['live']);
         }
@@ -557,6 +601,12 @@ function change_after_snapshots(PDO $pdo, int $opId): array
     return $out;
 }
 
+/** 種類 → 画面に出す名前 */
+function change_type_names(): array
+{
+    return ['live' => 'ライブ', 'day' => '日程', 'band' => 'バンド'] + array_map(static fn($d) => $d['name'], CHANGE_MASTERS);
+}
+
 /**
  * change_preview($pdo, $opId, true) の結果から、変わった項目名を並べる（重複なし、出てきた順）。
  *   変更 → 変わった項目名 / その操作で作られた → 「バンド追加」など / その操作で消えた → 「バンド削除」など
@@ -564,7 +614,7 @@ function change_after_snapshots(PDO $pdo, int $opId): array
  */
 function change_op_items(array $preview): array
 {
-    $typeNames = ['live' => 'ライブ', 'day' => '日程', 'band' => 'バンド'];
+    $typeNames = change_type_names();
     $items = [];
     foreach ($preview as $p) {
         if ($p['kind'] === 'change') {
@@ -641,6 +691,12 @@ function change_unit_urls(PDO $pdo, array $units): array
         $ids[$u['type']][] = (int)$u['id'];
     }
     $urls = [];
+    foreach (array_keys(CHANGE_MASTERS) as $mt) {
+        if (!empty($ids[$mt])) {
+            $urls += change_master_urls($pdo, $mt, $ids[$mt]);
+        }
+        unset($ids[$mt]);
+    }
     $sql = [
         'live' => 'SELECT live_id AS id, live_id FROM live WHERE live_id IN (%s)',
         'day'  => 'SELECT live_day_id AS id, live_id FROM live_day WHERE live_day_id IN (%s)',
@@ -716,6 +772,10 @@ function change_diff(PDO $pdo, string $type, ?array $now, array $before, bool $a
         }
     };
     $val = static fn(?array $row, string $col): string => $row === null ? '' : (string)($row[$col] ?? '');
+
+    if (change_is_master($type)) {
+        return change_master_diff($pdo, $type, $now, $before);
+    }
 
     if ($type === 'live') {
         $n = $now['live'] ?? null;

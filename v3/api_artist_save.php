@@ -21,6 +21,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/api.php';
 require_once __DIR__ . '/lib/albums.php'; // album_match_key（別称の表記ゆれ判定）
+require_once __DIR__ . '/lib/history.php'; // 変更履歴（lib/history_master.php）
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -49,6 +50,9 @@ if ($field === 'name') {
     if ($dup->fetchColumn()) {
         fail(409, "「{$value}」というアーティストはすでにあります（まとめるときは「統合」を使ってください）");
     }
+    if ($value !== $current) {
+        change_master_begin($pdo, 'artist', "アーティスト「{$current}」を「{$value}」に変更", [$artistId], false, true);
+    }
     $pdo->prepare('UPDATE artist SET name = ? WHERE artist_id = ?')->execute([$value, $artistId]);
     api_ok(['value' => $value]);
 }
@@ -57,6 +61,11 @@ if ($field === 'name_kana') {
     // ---- ふりがな: 空なら NULL（artist.php・member_edit.php と同じ） ----
     if (mb_strlen($value) > 100) {
         fail(400, 'ふりがなは100文字以内にしてください');
+    }
+    $oldKana = $pdo->prepare('SELECT name_kana FROM artist WHERE artist_id = ?');
+    $oldKana->execute([$artistId]);
+    if ((string)$oldKana->fetchColumn() !== $value) {
+        change_master_begin($pdo, 'artist', "アーティスト「{$current}」のふりがなを変更", [$artistId], false, true);
     }
     $pdo->prepare('UPDATE artist SET name_kana = ? WHERE artist_id = ?')->execute([$value !== '' ? $value : null, $artistId]);
     api_ok(['value' => $value]);
@@ -91,6 +100,14 @@ if ($field === 'aliases') {
         }
     }
 
+    $oldAliases = $pdo->prepare('SELECT name FROM artist_alias WHERE artist_id = ? ORDER BY name');
+    $oldAliases->execute([$artistId]);
+    $oldList = $oldAliases->fetchAll(PDO::FETCH_COLUMN);
+    $newList = $list;
+    sort($newList);
+    if ($oldList !== $newList) {
+        change_master_begin($pdo, 'artist', "アーティスト「{$current}」の別称を変更", [$artistId]);
+    }
     // 全部消してから入れ直す（途中で失敗しても元に戻るようにトランザクション）。主キー name は大文字小文字を区別しないので INSERT IGNORE
     $pdo->beginTransaction();
     try {

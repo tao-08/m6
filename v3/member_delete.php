@@ -13,6 +13,7 @@
  */
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
+require_once __DIR__ . '/lib/history.php'; // 変更履歴（lib/history_master.php）
 require_admin();
 
 if (!is_post()) {
@@ -40,6 +41,7 @@ if ($bands > 0) {
     redirect($fromUsers ? users_url($_GET) : 'member?id=' . $memberId);
 }
 
+change_master_begin($pdo, 'member', "メンバー「{$name}」を削除", [$memberId]);
 $pdo->prepare('DELETE FROM member WHERE member_id = ?')->execute([$memberId]);
 // 自分のアカウントと紐付いていた人を消したら、セッションの member_id も外す
 if (($_SESSION['user']['member_id'] ?? null) === $memberId) {

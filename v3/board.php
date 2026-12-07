@@ -11,6 +11,7 @@
  */
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
+require_once __DIR__ . '/lib/history.php'; // 変更履歴（lib/history_master.php）
 require __DIR__ . '/lib/board.php';
 require_once __DIR__ . '/lib/repository.php'; // alias_field_html()・author_html()
 require_once __DIR__ . '/lib/push.php'; // board_push_post()（アプリ通知）
@@ -109,9 +110,12 @@ if (is_post()) {
         } elseif ($dup->fetchColumn()) {
             flash("「{$name}」はすでにあります", 'error');
         } elseif ($action === 'category_add') {
+            $op = change_master_begin($pdo, 'board_category', "掲示板のカテゴリ「{$name}」を追加", []);
             $pdo->prepare('INSERT INTO board_category (name, color) VALUES (?, ?)')->execute([$name, $color]);
+            change_master_created($pdo, $op, 'board_category', (int)$pdo->lastInsertId());
             flash('追加しました');
         } elseif (isset($categoryNames[$id])) {
+            change_master_begin($pdo, 'board_category', "掲示板のカテゴリ「{$categoryNames[$id]}」を変更", [$id]);
             $pdo->prepare('UPDATE board_category SET name = ?, color = ? WHERE category_id = ?')->execute([$name, $color, $id]);
             flash('変更しました');
         }
@@ -129,6 +133,7 @@ if (is_post()) {
         } elseif ($used > 0) {
             flash("{$used} 件のスレで使われているので削除できません", 'error');
         } else {
+            change_master_begin($pdo, 'board_category', "掲示板のカテゴリ「{$categoryNames[$id]}」を削除", [$id]);
             $pdo->prepare('DELETE FROM board_category WHERE category_id = ?')->execute([$id]);
             flash('削除しました');
         }

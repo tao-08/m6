@@ -13,6 +13,7 @@
  */
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
+require_once __DIR__ . '/lib/history.php'; // 変更履歴（lib/history_master.php）
 require __DIR__ . '/lib/board.php';
 require_once __DIR__ . '/lib/push.php'; // board_push_post()（アプリ通知）
 require_once __DIR__ . '/lib/repository.php'; // like_button()
@@ -88,17 +89,26 @@ if (is_post()) {
         $back .= '&page=' . board_post_page($id, $postId) . '#p' . $postId;
     } elseif ($action === 'delete_post') {
         // 本人か管理者だけ。条件を UPDATE の WHERE に入れて、他人の書き込みの ID を送られても消えないようにする
+        $delPostId = (int)($_POST['post_id'] ?? 0);
+        $delOp = change_master_begin($pdo, 'board_post', '書き込みを削除', [$delPostId], false, true); // 変更前（削除前）を残す。消せなかったら下で記録も消す
         $st = $pdo->prepare('UPDATE board_post SET deleted_at = NOW(), deleted_by = ?
             WHERE post_id = ? AND thread_id = ? AND deleted_at IS NULL AND (user_id = ? OR ? = 1)');
         $st->execute([$uid, (int)($_POST['post_id'] ?? 0), $id, $uid, $user['admin'] ? 1 : 0]);
+        if (!$st->rowCount() && $delOp !== null) {
+            $pdo->prepare('DELETE FROM change_op WHERE op_id = ?')->execute([$delOp]);
+        }
         flash($st->rowCount() ? '削除しました' : '削除できませんでした', $st->rowCount() ? 'success' : 'error');
         if (($backPage = (int)($_POST['page'] ?? 0)) > 0) {
             $back .= '&page=' . $backPage; // 削除したページに戻る
         }
     } elseif ($action === 'delete_thread') {
+        $delOp = change_master_begin($pdo, 'board_thread', 'スレッドを削除', [$id], false, true);
         $st = $pdo->prepare("UPDATE board_thread SET deleted_at = NOW(), deleted_by = ?
             WHERE thread_id = ? AND kind = 'free' AND deleted_at IS NULL AND (user_id = ? OR ? = 1)");
         $st->execute([$uid, $id, $uid, $user['admin'] ? 1 : 0]);
+        if (!$st->rowCount() && $delOp !== null) {
+            $pdo->prepare('DELETE FROM change_op WHERE op_id = ?')->execute([$delOp]);
+        }
         if ($st->rowCount()) {
             flash('削除しました');
             redirect('board');
