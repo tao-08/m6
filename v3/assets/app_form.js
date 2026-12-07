@@ -165,7 +165,7 @@ function setupAutoform() {
   if (forms.length === 0) return;
   document.body.dataset.tipLazy = ''; // この後で data-tip を作るので、setupTip に準備してもらう
   const TEXT = { saved: '保存しました', saving: '保存中', dirty: '未保存', error: '保存できませんでした' };
-  const ICON = { saved: 'check_circle', saving: 'sync', dirty: 'edit', error: 'error' };
+  const ICON = { saved: 'cloud_done', saving: 'sync', dirty: 'pending', error: 'cloud_off' }; // タイムテーブル作成の保存マーク（雲）と同じ
 
   const status = document.createElement('div');
   status.className = 'autoform-status';
