@@ -329,7 +329,7 @@ render_header($artist['name'], 'artists');
                                 <li<?= $song['se'] ? ' class="is-se"' : ($song['other'] ? ' class="is-other"' : '') ?><?= $song['se'] ? '' : ' value="' . $songNo . '"' ?>><?= $song['key'] !== null ? '<a href="songs?open=' . h(rawurlencode($song['key'])) . '">' . h($song['title']) . '</a>' : h($song['title']) ?></li>
                             <?php endforeach; ?>
                         </ol>
-                    <?php else: ?><span class="muted">—</span><?php endif; ?>
+                    <?php else: ?><span class="muted">セットリスト未登録</span><?php endif; ?>
                 </td>
             </tr>
         <?php endforeach; ?>
