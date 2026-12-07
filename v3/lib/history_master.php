@@ -85,6 +85,13 @@ const CHANGE_MASTERS = [
         'cols' => ['body' => '本文', 'deleted_at' => '削除'],
         'restore' => true,
     ],
+    // アカウント: パスワードなどの秘密情報は記録しない（'select' に書いた列だけ持つ）。退会は認証情報を消す操作なので、記録だけ
+    'account' => [
+        'name' => 'アカウント', 'table' => 'user_account', 'pk' => 'user_id', 'title' => 'name', 'url' => 'users',
+        'select' => ['user_id', 'name', 'is_admin', 'is_executive', 'member_id', 'deactivated_at'],
+        'cols' => ['is_admin' => '管理者', 'is_executive' => '幹部', 'member_id' => 'メンバー', 'deactivated_at' => '退会'],
+        'restore' => false,
+    ],
     'artist' => [
         'name' => 'アーティスト', 'table' => 'artist', 'pk' => 'artist_id', 'title' => 'name', 'url' => 'artist?id=%d',
         'cols' => ['name' => '名前', 'name_kana' => 'ふりがな'],
@@ -190,7 +197,8 @@ function change_master_discard_if_same(PDO $pdo, ?int $op): void
 function change_master_snapshot(PDO $pdo, string $type, int $id, bool $light = false): ?array
 {
     $def = CHANGE_MASTERS[$type];
-    $st = $pdo->prepare("SELECT * FROM `{$def['table']}` WHERE `{$def['pk']}` = ?"); // 表・列は定数の中のものだけ
+    $cols = isset($def['select']) ? '`' . implode('`, `', $def['select']) . '`' : '*'; // 秘密の列を持つ表は、書いた列だけ
+    $st = $pdo->prepare("SELECT $cols FROM `{$def['table']}` WHERE `{$def['pk']}` = ?"); // 表・列は定数の中のものだけ
     $st->execute([$id]);
     $row = $st->fetch(PDO::FETCH_ASSOC);
     if (!$row) {
@@ -259,6 +267,15 @@ function change_master_value(string $type, string $col, $v): string
     }
     if ($type === 'sheet_template' && $col === 'config') {
         return '版 ' . substr(md5((string)$v), 0, 6); // 長い設定は中身を出さず、変わったかだけ分かるようにする
+    }
+    if ($type === 'account') {
+        if ($col === 'member_id') {
+            return change_name(db(), 'member', (int)$v);
+        }
+        if ($col === 'deactivated_at') {
+            return '退会済み';
+        }
+        return (int)$v === 1 ? 'はい' : ''; // 管理者・幹部
     }
     if ($col === 'deleted_at') {
         return '削除済み';
