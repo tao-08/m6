@@ -490,8 +490,8 @@ render_header($filterLabel ?? ($q !== '' ? "「{$q}」の検索結果" : '検索
                         $liveId = (int)$l['live_id'];
                         $days = $daysByLive[$liveId] ?? [];
                         foreach ($days as $i => $d): ?>
-                        <tr>
-                            <?php if ($newLiveTable): // スマホ用: rowspan は使えないので、カードごとにライブ名を出す（PC では隠す） ?>
+                        <tr<?= $newLiveTable ? ' class="' . ($i > 0 ? 'cards__cont ' : '') . ($i < count($days) - 1 ? 'cards__join' : '') . '"' : '' ?>>
+                            <?php if ($newLiveTable && $i === 0): // スマホ用: rowspan は使えないので、ライブ名を1行目に出す。同じライブの日程は1枚のカードにまとめる（PC では隠す） ?>
                                 <td class="cards__only cards__title"><a href="live?id=<?= $liveId ?>"><?= h(fmt_year($l['year'])) ?> <?= h($l['name']) ?></a></td>
                             <?php endif; ?>
                             <?php if ($i === 0): // ライブ名は日程の数だけ縦に結合して1回だけ出す ?>
