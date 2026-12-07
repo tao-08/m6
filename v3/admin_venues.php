@@ -152,10 +152,6 @@ $deleteForm = function (array $v): void {
 <div class="card table-card">
     <div class="table-scroll table-scroll--flush">
     <table class="table table--edit table--rowedit">
-        <thead><tr>
-            <th class="cell-handle">順番</th><th>会場名</th><th class="num"><span class="only-wide">使われている日程</span><span class="only-narrow label-icon" <?= tip_attr('使われている日程') ?> aria-label="使われている日程"><?= icon('event') ?></span></th>
-            <th class="only-wide">他の会場に統合</th><th class="only-wide"></th><th class="only-narrow"></th>
-        </tr></thead>
         <tbody data-sort-save="venue">
         <?php foreach ($venues as $v): ?>
             <tr id="row-<?= (int)$v['venue_id'] ?>" data-sort-id="<?= (int)$v['venue_id'] ?>">
@@ -164,7 +160,7 @@ $deleteForm = function (array $v): void {
                     <div class="only-wide"><?php $renameForm($v); ?></div>
                     <span class="only-narrow rowedit-name"><?= h($v['name']) ?></span>
                 </td>
-                <td class="num"><?= count_popup($days[(int)$v['venue_id']] ?? [], '件') ?></td>
+                <td class="num"><?= count_popup($days[(int)$v['venue_id']] ?? [], '回') ?></td>
                 <td class="only-wide"><?php $mergeForm($v); ?></td>
                 <td class="num only-wide"><?php $deleteForm($v); ?></td>
                 <td class="num only-narrow"><?= row_edit_button('edit-venue-' . (int)$v['venue_id'], $v['name']) ?></td>
