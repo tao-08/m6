@@ -13,6 +13,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/repository.php';
 require_once __DIR__ . '/lib/admin_masters.php';
+require_once __DIR__ . '/lib/history.php'; // 変更履歴（lib/history_master.php）
 require_once __DIR__ . '/lib/autosave.php'; // 自動保存（form[data-autoform]）の 204 / 422
 require_admin();
 
@@ -41,6 +42,7 @@ if (is_post()) {
         } elseif ($dup->fetchColumn()) {
             $auto ? autosave_fail("「{$name}」という係はすでにあります。統合を使ってください") : flash("「{$name}」という係はすでにあります。統合を使ってください", 'error');
         } elseif ($name !== $target['name']) {
+            change_master_begin($pdo, 'role', "係「{$target['name']}」を「{$name}」に変更", [$id]);
             $pdo->prepare('UPDATE role SET name = ? WHERE role_id = ?')->execute([$name, $id]);
             $auto ? autosave_done() : flash("「{$target['name']}」を「{$name}」に変更しました");
         } elseif ($auto) {
@@ -56,6 +58,7 @@ if (is_post()) {
         } else {
             // 会場のように UPDATE で付け替えると、両方の係を持っている人のところで主キー (member_id, role_id) が重なってエラーになる。
             // なので INSERT IGNORE で統合先の行を作り（重なる人は飛ばす）、元の行はあとでまとめて消す
+            change_master_begin($pdo, 'role', "係「{$target['name']}」を「{$toName}」に統合", [$id, $toId]); // 両方の係のメンバーごと、変更前を残す
             $pdo->beginTransaction();
             try {
                 $pdo->prepare('INSERT IGNORE INTO member_role (member_id, role_id)
@@ -73,6 +76,7 @@ if (is_post()) {
         if ((int)$target['used'] > 0) {
             flash("「{$target['name']}」は {$target['used']} 人に付いているので削除できません", 'error');
         } else {
+            change_master_begin($pdo, 'role', "係「{$target['name']}」を削除", [$id]);
             $pdo->prepare('DELETE FROM role WHERE role_id = ?')->execute([$id]);
             flash("「{$target['name']}」を削除しました");
         }

@@ -15,6 +15,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/repository.php';
 require_once __DIR__ . '/lib/admin_masters.php';
+require_once __DIR__ . '/lib/history.php'; // 変更履歴（lib/history_master.php）
 require_once __DIR__ . '/lib/attach_image.php';
 require_once __DIR__ . '/lib/autosave.php'; // 自動保存（form[data-autoform]）の 204 / 422
 require_admin();
@@ -44,6 +45,7 @@ if (is_post()) {
         } elseif ($dup->fetchColumn()) {
             $auto ? autosave_fail("「{$name}」という会場はすでにあります。統合を使ってください") : flash("「{$name}」という会場はすでにあります。統合を使ってください", 'error');
         } elseif ($name !== $target['name']) {
+            change_master_begin($pdo, 'venue', "会場「{$target['name']}」を「{$name}」に変更", [$id]);
             $pdo->prepare('UPDATE venue SET name = ? WHERE venue_id = ?')->execute([$name, $id]);
             $auto ? autosave_done() : flash("「{$target['name']}」を「{$name}」に変更しました");
         } elseif ($auto) {
@@ -61,6 +63,7 @@ if (is_post()) {
             // 付け替えと削除は「両方成功」か「両方なし」にしたいのでトランザクションにする。
             // 先に付け替える: 先に消すと ON DELETE SET NULL で日程の会場が空になってしまう
             $files = attach_files_of($pdo, 'venue', [$id]); // 画像の行は CASCADE で消えるので、ファイル名を先に集める
+            change_master_begin($pdo, 'venue', "会場「{$target['name']}」を「{$toName}」に統合", [$id, $toId]); // 付け替える日程の ID ごと、変更前を残す
             $pdo->beginTransaction();
             try {
                 $pdo->prepare('UPDATE live_day SET venue_id = ? WHERE venue_id = ?')->execute([$toId, $id]);
@@ -78,6 +81,7 @@ if (is_post()) {
             flash("「{$target['name']}」は {$target['used']} 件の日程で使われているので削除できません", 'error');
         } else {
             $files = attach_files_of($pdo, 'venue', [$id]);
+            change_master_begin($pdo, 'venue', "会場「{$target['name']}」を削除", [$id]);
             $pdo->prepare('DELETE FROM venue WHERE venue_id = ?')->execute([$id]);
             array_map('live_image_unlink', $files);
             flash("「{$target['name']}」を削除しました");

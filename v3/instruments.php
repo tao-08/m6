@@ -31,6 +31,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/repository.php';
 require_once __DIR__ . '/lib/admin_masters.php';
+require_once __DIR__ . '/lib/history.php'; // 変更履歴（lib/history_master.php）
 require_once __DIR__ . '/lib/autosave.php'; // 自動保存（form[data-autoform]）の 204 / 422
 require_admin();
 
@@ -65,8 +66,11 @@ if (is_post()) {
         } elseif (!is_hex_color($color)) {
             flash('色が正しくありません', 'error');
         } else {
-            $new = create_instrument($pdo, $short, $name); // 表示順は「その他」の手前に入る
+            // 表示順は「その他」の手前に入り、後ろの楽器の番号がずれるので、全行の変更前を残す（行だけ）
+            $op = change_master_begin($pdo, 'instrument', "楽器「{$name}（{$short}）」を追加", [], true, true);
+            $new = create_instrument($pdo, $short, $name);
             $pdo->prepare('UPDATE instrument SET color = ? WHERE instrument_id = ?')->execute([$color, $new['instrument_id']]);
+            change_master_created($pdo, $op, 'instrument', (int)$new['instrument_id']);
             flash("「{$name}（{$short}）」を追加しました");
             redirect('instruments#row-' . $new['instrument_id']);
         }
@@ -82,6 +86,7 @@ if (is_post()) {
             flash('略称「' . implode('」「', $clash) . '」の楽器があるため戻せません。先に略称を変えてください', 'error');
             redirect('instruments');
         }
+        change_master_begin($pdo, 'instrument', '楽器を初期設定に戻す', [], true, true);
         $pdo->beginTransaction();
         try {
             // 略称を入れ替えた楽器どうし（A→B, B→A）が UNIQUE でぶつからないよう、いったん仮の略称（~ID）にしてから戻す
@@ -131,6 +136,9 @@ if (is_post()) {
             if ($locked && $target['color'] === null && $color === $builtin) {
                 $color = null;
             }
+            if ($short !== $target['short_name'] || $name !== $target['name'] || $color !== $target['color']) {
+                change_master_begin($pdo, 'instrument', "楽器「{$target['name']}（{$target['short_name']}）」を変更", [$id], false, true);
+            }
             $pdo->prepare('UPDATE instrument SET short_name = ?, name = ?, color = ? WHERE instrument_id = ?')->execute([$short, $name, $color, $id]);
             if ($auto) {
                 autosave_done();
@@ -143,6 +151,7 @@ if (is_post()) {
     } elseif ($action === 'delete') {
         $used = (int)$target['used'];
         if ($used === 0) {
+            change_master_begin($pdo, 'instrument', "楽器「{$target['name']}（{$target['short_name']}）」を削除", [$id], false, true);
             $pdo->prepare('DELETE FROM instrument WHERE instrument_id = ?')->execute([$id]);
             flash("「{$target['name']}（{$target['short_name']}）」を削除しました");
         } else {
@@ -154,6 +163,7 @@ if (is_post()) {
             if (!$toRow || $toId === $id) {
                 flash('統合先の楽器を選んでください', 'error');
             } else {
+                change_master_begin($pdo, 'instrument', "楽器「{$target['name']}」を「{$toRow['name']}（{$toRow['short_name']}）」に統合", [$id, $toId]); // 出演記録・曲ごとの演奏者・TAB 譜・パートの付き先ごと、変更前を残す
                 merge_instrument($pdo, $id, $toId);
                 flash("「{$target['name']}」を「{$toRow['name']}（{$toRow['short_name']}）」に統合して削除しました（{$used} 件を付け替え）");
             }

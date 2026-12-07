@@ -29,6 +29,7 @@
  */
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
+require_once __DIR__ . '/lib/history.php'; // 変更履歴（lib/history_master.php）
 require_admin();
 
 $pdo = db();
@@ -122,6 +123,8 @@ if (is_post()) {
         $updateEntry = $pdo->prepare('UPDATE member SET entry_year = ? WHERE member_id = ?');
         $updateKana = $pdo->prepare('UPDATE member SET name_kana = ? WHERE member_id = ?');
         $updateRetired = $pdo->prepare('UPDATE member SET retired = ? WHERE member_id = ?');
+        $op = change_master_begin($pdo, 'member', 'メンバー ' . count(array_unique([...array_keys($entryChanges), ...array_keys($kanaChanges), ...array_keys($retiredChanges)])) . '人の入学年度・ふりがな・退会を変更',
+            [...array_keys($entryChanges), ...array_keys($kanaChanges), ...array_keys($retiredChanges)], false, true);
         $pdo->beginTransaction();
         try {
             foreach ($entryChanges as $id => $year) {

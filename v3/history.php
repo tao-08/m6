@@ -39,7 +39,7 @@ if (is_post()) {
  */
 function render_history_preview(array $preview, bool $asLog = false): void
 {
-    $typeNames = ['live' => 'ライブ', 'day' => '日程', 'band' => 'バンド'];
+    $typeNames = change_type_names();
     // $asLog: 一覧用。その変更の「変更前 → 変更後」として見せる（変更前 = 戻した後、変更後 = その変更の直後。次にそれを変えた操作の変更前で、無ければ現在）
     $kinds = $asLog ? ['change' => '変更', 'delete' => '追加', 'revive' => '削除'] : ['change' => '変更', 'delete' => '削除', 'revive' => '復活'];
     $same = array_filter($preview, static fn($p) => $p['kind'] === 'same');
@@ -52,14 +52,14 @@ function render_history_preview(array $preview, bool $asLog = false): void
                     <span class="muted small"><?= h($typeNames[$p['type']]) ?></span> <?= $name($p) ?></h2>
                 <?php if ($asLog): ?>
                 <?php elseif ($p['kind'] === 'delete'): ?>
-                    <p class="small">この変更で追加されたものなので、<strong>中のバンド・メンバー・セットリストごと消えます</strong>。</p>
+                    <p class="small"><?php if (change_is_master($p['type'])): ?>この変更で追加されたものなので、<strong>消えます</strong>。<?php else: ?>この変更で追加されたものなので、<strong>中のバンド・メンバー・セットリストごと消えます</strong>。<?php endif; ?></p>
                 <?php elseif ($p['kind'] === 'revive'): ?>
                     <p class="small">今は削除されています。変更前の状態で<strong>同じ ID のまま復活します</strong>。</p>
                 <?php endif; ?>
                 <?php if ($p['changes']): ?>
                     <div class="table-scroll table-scroll--flush">
                         <table class="table history-diff">
-                            <thead><tr><th>項目</th><?= $asLog ? '<th>変更前</th><th>変更後</th>' : '<th>現在</th><th>戻した後</th>' ?></tr></thead>
+                            <?php if (!$asLog): // 一覧は「赤 → 緑」の色で分かるので見出し行を出さない ?><thead><tr><th>項目</th><th>現在</th><th>戻した後</th></tr></thead><?php endif; ?>
                             <tbody>
                                 <?php foreach ($p['changes'] as [$item, $now, $after]):
                                     // 左の列 = 消える側（赤）、右の列 = 残る側（緑）。一覧は「変更前 → 変更後」なので、変更前（$after）が左
@@ -90,8 +90,6 @@ if (ctype_digit((string)($_GET['op'] ?? '')) && isset($_GET['part'])) {
 
 $liveFilter = ctype_digit((string)($_GET['live'] ?? '')) ? (int)$_GET['live'] : null;
 $backUrl = 'history' . ($liveFilter !== null ? '?live=' . $liveFilter : '');
-$typeNames = ['live' => 'ライブ', 'day' => '日程', 'band' => 'バンド'];
-
 // ---------- 確認画面（?op=ID）: 戻すと今の状態から何が変わるかを見せてから戻す ----------
 if (ctype_digit((string)($_GET['op'] ?? ''))) {
     $opId = (int)$_GET['op'];
@@ -111,6 +109,8 @@ if (ctype_digit((string)($_GET['op'] ?? ''))) {
     $st->execute([$opId]);
     $later = $st->fetchAll();
     $preview = change_preview($pdo, $opId);
+    // 記録だけの種類（メンバー・飲食店の口コミ）だけの操作は戻せない
+    $canRestore = (bool)array_filter($preview, static fn($p) => !change_is_master($p['type']) || change_master_restorable($p['type']));
 
     render_header('元に戻す前の確認');
     ?>
@@ -127,7 +127,7 @@ if (ctype_digit((string)($_GET['op'] ?? ''))) {
                     <span class="tag tag--<?= $pk ?>"><?= $pl ?> <?= $pn ?></span>
                 <?php endif; endforeach; ?>
             </p>
-            <p class="muted small">「元に戻す」を押すと、今の状態が下の「戻した後」になります。</p>
+            <?php if ($canRestore): ?><p class="muted small">「元に戻す」を押すと、今の状態が下の「戻した後」になります。</p><?php endif; ?>
         </div>
     </section>
 
@@ -144,12 +144,14 @@ if (ctype_digit((string)($_GET['op'] ?? ''))) {
 
     <?php render_history_preview($preview); ?>
 
+    <?php if ($canRestore): ?>
     <form method="post" class="form-actions history-confirm">
         <?= csrf_field() ?><input type="hidden" name="op_id" value="<?= $opId ?>">
         <?php if ($liveFilter !== null): ?><input type="hidden" name="live" value="<?= $liveFilter ?>"><?php endif; ?>
         <a class="btn btn--ghost" href="<?= h($backUrl) ?>">やめる</a>
         <button class="btn btn--primary" type="submit"><?= icon('undo') ?> 元に戻す</button>
     </form>
+    <?php endif; ?>
     <?php
     render_footer();
     exit;
@@ -160,7 +162,11 @@ $page = max(1, (int)($_GET['page'] ?? 1));
 // 種類の絞り込み（決まった値だけ受け付ける）
 $kindGroups = [
     'band' => ['バンド', ['band_add', 'band_edit', 'band_delete', 'setlist', 'flag_check', 'timetable', 'youtube', 'drive']],
-    'live' => ['ライブ', ['live_add', 'live_edit', 'live_merge', 'day_delete', 'import']],
+    'live' => ['ライブ', ['live_add', 'live_edit', 'live_merge', 'day_delete', 'day_rename', 'import']],
+    'member' => ['メンバー', ['member_edit']],
+    'eat' => ['飲食店', ['eat_review_edit']],
+    'board' => ['掲示板', ['board_category_edit', 'board_thread_edit', 'board_post_edit']],
+    'other' => ['その他', ['role_edit', 'venue_edit', 'instrument_edit', 'artist_edit', 'song_catalog_edit', 'sheet_template_edit']], // 係・会場・楽器・アーティスト・曲カタログ・型紙
     'restore' => ['元に戻した', ['restore']],
 ];
 $kind = isset($kindGroups[(string)($_GET['kind'] ?? '')]) ? (string)$_GET['kind'] : '';
@@ -190,19 +196,14 @@ $ops = $st->fetchAll();
 $hasMore = count($ops) > HISTORY_PER_PAGE;
 $ops = array_slice($ops, 0, HISTORY_PER_PAGE);
 
-$units = [];    // op_id => [['unit_type', 'label', 'created'], ...]
+$units = [];    // op_id => そのとき変わったバンド・日程・ライブ（中身はシートを開いたときに読む）
 $laterOf = [];  // op_id => その後に、同じバンド・日程・ライブを変えた操作の数（戻すとそれも消える）
 if ($ops) {
     $ids = array_map(static fn($o) => (int)$o['op_id'], $ops);
     $in = implode(',', array_fill(0, count($ids), '?'));
-    $st = $pdo->prepare("SELECT op_id, unit_type, unit_id, label, snapshot IS NULL AS created FROM change_unit WHERE op_id IN ($in)
-        ORDER BY FIELD(unit_type, 'live', 'day', 'band'), label");
+    $st = $pdo->prepare("SELECT op_id, unit_type, unit_id FROM change_unit WHERE op_id IN ($in)");
     $st->execute($ids);
-    $all = $st->fetchAll();
-    // 今もあるものはそのページへのリンクにする
-    $unitUrls = change_unit_urls($pdo, array_map(static fn($u) => ['type' => $u['unit_type'], 'id' => (int)$u['unit_id']], $all));
-    foreach ($all as $u) {
-        $u['url'] = $unitUrls[$u['unit_type'] . ':' . $u['unit_id']] ?? null;
+    foreach ($st->fetchAll() as $u) {
         $units[(int)$u['op_id']][] = $u;
     }
     $st = $pdo->prepare("SELECT a.op_id, COUNT(DISTINCT b.op_id) AS n FROM change_unit a
@@ -224,8 +225,7 @@ render_header('変更履歴');
 <section class="hero">
     <div>
         <?= admin_crumbs() ?>
-        <h1 class="display display--sm">変更履歴</h1>
-        <p class="muted small">1年より前の履歴は自動で消えます。</p>
+        <h1 class="display display--sm">変更履歴 <span class="info-tip" <?= tip_attr('1年より前の履歴は自動で消えます') ?>><?= icon('info', 'icon--sm') ?></span></h1>
         <?php if ($liveFilter !== null): ?>
             <p><?= icon('filter_alt') ?> <?= h($filterName) ?> の履歴だけ表示中 · <a href="history">すべて表示</a></p>
         <?php endif; ?>
@@ -241,55 +241,72 @@ render_header('変更履歴');
 <?php if (!$ops): ?>
     <div class="empty card"><p class="empty__title">変更履歴はありません</p><?php if ($page > 1): ?><p><a href="<?= h($pageUrl(1)) ?>">最初のページへ</a></p><?php endif; ?></div>
 <?php else: ?>
-    <ol class="history-list">
-        <?php foreach ($ops as $o):
-            $id = (int)$o['op_id'];
-            $later = $laterOf[$id] ?? 0; ?>
-            <li class="card history-item<?= $o['restored_at'] ? ' is-restored' : '' ?>">
-                <div class="history-item__head">
-                    <span class="tag"><?= h(CHANGE_ACTIONS[$o['action']] ?? $o['action']) ?></span>
-                    <span class="muted small mono">#<?= $id ?></span>
-                    <span class="small"><?= h(fmt_datetime($o['created_at'])) ?></span>
-                    <span class="small"><?= icon('person') ?><?= $o['user_name'] !== null ? h($o['user_name']) : '<span class="muted">削除済みのユーザー</span>' ?></span>
-                </div>
-                <?php // 何の項目が変わったか。件数が多い操作（取り込みなど）は重いので出さない
+    <?php // 日付ごとに1枚のカード。行を押すと下から出るシート（#history-sheet）に「変更前 → 変更後」を読み込む（app_admin.js の setupHistorySheet）
+    $days = [];
+    foreach ($ops as $o) {
+        $days[substr((string)$o['created_at'], 0, 10)][] = $o;
+    }
+    $thisYear = date('Y'); ?>
+    <div class="history-layout">
+    <div class="history-layout__list">
+    <?php foreach ($days as $day => $dayOps): ?>
+        <h2 class="history-day"><?= substr($day, 0, 4) !== $thisYear ? h(substr($day, 0, 4)) . '/' : '' ?><?= h(fmt_date($day)) ?></h2>
+        <ol class="card history-list">
+            <?php foreach ($dayOps as $o):
+                $id = (int)$o['op_id'];
+                $later = $laterOf[$id] ?? 0;
+                $hasUnits = !empty($units[$id]);
+                // 記録だけの種類（メンバー・飲食店の口コミ）だけの操作は、戻すボタンを出さない
+                $canRestore = $hasUnits && array_filter($units[$id], static fn($u) => !change_is_master($u['unit_type']) || change_master_restorable($u['unit_type']));
+                // 何の項目が変わったか。件数が多い操作（取り込みなど）は重いので出さない
                 $items = [];
-                if (!empty($units[$id]) && count($units[$id]) <= 30) {
+                if ($hasUnits && count($units[$id]) <= 30) {
                     try {
                         $items = change_op_items(change_preview($pdo, $id, true));
-                    } catch (Throwable $e) { // 古い履歴が読めないなどで、一覧全体を止めない（中身は「変更内容」を開けば分かる）
+                    } catch (Throwable $e) { // 古い履歴が読めないなどで、一覧全体を止めない（中身はシートを開けば分かる）
                         error_log('history items #' . $id . ': ' . $e->getMessage());
                     }
-                } ?>
-                <p class="history-item__summary"><?= h($o['summary']) ?><?php if ($items): ?> <span class="muted small">· <?= h(implode('・', $items)) ?></span><?php endif; ?></p>
-                <?php if (!empty($units[$id])): ?>
-                    <!-- 開くと、確認画面と同じ「戻すと何がどう変わるか」の表を読み込む（下の script）。data-preview は app.js の試聴ボタンの目印とぶつかるので使わない -->
-                    <details class="history-item__units" data-diff-src="history?op=<?= $id ?>&amp;part=1">
-                        <summary class="muted small">変更内容（<?= count($units[$id]) ?>）</summary>
-                        <ul>
-                            <?php foreach ($units[$id] as $u): ?>
-                                <li class="small"><span class="muted"><?= h($typeNames[$u['unit_type']]) ?></span>
-                                    <?= $u['url'] !== null ? '<a href="' . h($u['url']) . '">' . h($u['label']) . '</a>' : h($u['label']) ?><?= $u['created'] ? ' <span class="muted">（この変更で追加）</span>' : '' ?></li>
-                            <?php endforeach; ?>
-                        </ul>
-                        <div class="history-item__compare" hidden>
-                                                        <div class="history-item__compare-body"><p class="muted small">読み込み中…</p></div>
-                        </div>
-                    </details>
-                <?php endif; ?>
-                <div class="history-item__foot">
-                    <?php if ($o['restored_at']): ?>
-                        <span class="muted small"><?= icon('undo') ?> <?= h(fmt_datetime($o['restored_at'])) ?> に<?= $o['restored_name'] !== null ? h($o['restored_name']) . ' が' : '' ?>戻しました</span>
+                }
+                $tag = '<span class="tag">' . h(CHANGE_ACTIONS[$o['action']] ?? $o['action']) . '</span>';
+                $who = $o['user_name'] !== null ? h($o['user_name']) : '<span class="muted">削除済みのユーザー</span>';
+                $time = date('G:i', strtotime((string)$o['created_at']));
+                $restored = $o['restored_at'] ? fmt_datetime($o['restored_at']) . ' に' . ($o['restored_name'] !== null ? $o['restored_name'] . ' が' : '') . '戻しました' : null; ?>
+                <li class="history-row<?= $restored ? ' is-restored' : '' ?>">
+                    <?php if ($hasUnits): ?><button type="button" class="history-row__main" data-history-op="<?= $id ?>" data-diff-src="history?op=<?= $id ?>&amp;part=1"><?php else: ?><div class="history-row__main"><?php endif; ?>
+                        <span class="history-row__summary"><?= h($o['summary']) ?></span>
+                        <span class="history-row__meta"><?= $tag ?> <span><?= $who ?> · <?= h($time) ?><?php if ($items): ?> · <?= h(implode('・', $items)) ?><?php endif; ?></span>
+                            <?php if ($restored): ?><span class="history-row__restored" <?= tip_attr($restored) ?>><?= icon('undo') ?></span><?php endif; ?></span>
+                    <?php if ($hasUnits): ?></button><?php else: ?></div><?php endif; ?>
+                    <?php if ($hasUnits): ?>
+                        <template data-history-foot>
+                            <?php if ($restored): ?><p class="muted small"><?= icon('undo') ?> <?= h($restored) ?></p><?php endif; ?>
+                            <div class="history-sheet__actions">
+                                <span class="muted small"><span class="mono">#<?= $id ?></span><?= $later ? ' · この後の変更 ' . $later . ' 件' : '' ?></span>
+                                <?php if ($canRestore): ?>
+                                <!-- 押すと確認画面（戻すと何がどう変わるか）へ。戻すのはそこで -->
+                                <a class="btn btn--sm btn--ghost" href="history?<?= h(http_build_query(array_filter(['op' => $id, 'live' => $liveFilter]))) ?>"><?= icon('undo') ?> この変更の前に戻す</a>
+                                <?php endif; ?>
+                            </div>
+                        </template>
                     <?php endif; ?>
-                    <?php if (!empty($units[$id])): ?>
-                        <?php if ($later): ?><span class="muted small">この後の変更 <?= $later ?> 件</span><?php endif; ?>
-                        <!-- 押すと確認画面（戻すと何がどう変わるか）へ。戻すのはそこで -->
-                        <a class="btn btn--sm btn--ghost" href="history?<?= h(http_build_query(array_filter(['op' => $id, 'live' => $liveFilter]))) ?>"><?= icon('undo') ?> この変更の前に戻す</a>
-                    <?php endif; ?>
-                </div>
-            </li>
-        <?php endforeach; ?>
-    </ol>
+                </li>
+            <?php endforeach; ?>
+        </ol>
+    <?php endforeach; ?>
+    </div>
+    <?php // 広い画面は右の欄に、狭い画面は下から出るシートに、同じ中身を出す（app_admin.js の setupHistorySheet） ?>
+    <aside class="card history-pane" id="history-pane" aria-live="polite">
+        <h2 class="history-pane__title modal__title"></h2>
+        <div class="history-sheet__meta"></div>
+        <div class="history-sheet__diff"></div>
+        <div class="history-sheet__foot"></div>
+    </aside>
+    </div>
+    <?= sheet_open('history-sheet', '') ?>
+        <div class="history-sheet__meta"></div>
+        <div class="history-sheet__diff"></div>
+        <div class="history-sheet__foot"></div>
+    <?= sheet_close() ?>
     <nav class="history-pager" aria-label="ページ">
         <?php if ($page > 1): ?><a class="btn btn--ghost btn--sm" href="<?= h($pageUrl($page - 1)) ?>">← 新しい履歴</a><?php else: ?><span></span><?php endif; ?>
         <?php if ($hasMore): ?><a class="btn btn--ghost btn--sm" href="<?= h($pageUrl($page + 1)) ?>">古い履歴 →</a><?php endif; ?>
