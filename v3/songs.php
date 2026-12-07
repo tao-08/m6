@@ -19,6 +19,7 @@
  */
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
+require_once __DIR__ . '/lib/history.php'; // 変更履歴（lib/history_master.php）
 require_once __DIR__ . '/lib/tracks.php';
 require_once __DIR__ . '/lib/tabs.php';
 require_once __DIR__ . '/lib/youtube.php';
@@ -64,11 +65,16 @@ function songs_catalog_insert(PDO $pdo, string $key, string $title, ?string $art
     if (($source === null) !== ($trackId === null)) {
         throw new InvalidArgumentException('track_source と track_id は両方指定するか、両方 NULL にする');
     }
+    $op = change_master_begin($pdo, 'song_catalog', "曲カタログに「{$title}」を追加", []);
     try {
         $pdo->prepare('INSERT INTO song_catalog (song_key, title, artist_name, artist_id, track_source, track_id, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)')
             ->execute([$key, $title, $artistName, $artistId, $source, $trackId, $userId]);
+        change_master_created($pdo, $op, 'song_catalog', (int)$pdo->lastInsertId());
         return true;
     } catch (PDOException $e) {
+        if ($op !== null) {
+            $pdo->prepare('DELETE FROM change_op WHERE op_id = ?')->execute([$op]); // 入らなかったので、記録も消す
+        }
         if (($e->errorInfo[1] ?? 0) === 1062) {
             return false;
         }
@@ -129,7 +135,13 @@ if (is_post()) {
         }
     } elseif ($action === 'delete') {
         // 手動登録の削除。TAB は曲キーで結び付いているので消えない
-        $pdo->prepare('DELETE FROM song_catalog WHERE catalog_id = ?')->execute([(int)($_POST['catalog_id'] ?? 0)]);
+        $catalogId = (int)($_POST['catalog_id'] ?? 0);
+        $catalogTitle = $pdo->prepare('SELECT title FROM song_catalog WHERE catalog_id = ?');
+        $catalogTitle->execute([$catalogId]);
+        if (($t = $catalogTitle->fetchColumn()) !== false) {
+            change_master_begin($pdo, 'song_catalog', "曲カタログから「{$t}」を削除", [$catalogId]);
+        }
+        $pdo->prepare('DELETE FROM song_catalog WHERE catalog_id = ?')->execute([$catalogId]);
         flash('削除しました');
     } elseif ($action === 'relink') {
         // そのバンドのセットリストで、from の曲に紐付いている曲を to（メインの版）の曲に付け替える。キーの形は確かめ、to は track に存在するものだけ

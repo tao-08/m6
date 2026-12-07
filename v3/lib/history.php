@@ -44,6 +44,11 @@ const CHANGE_ACTIONS = [
     'artist_edit'     => 'アーティストの編集',
     'member_edit'     => 'メンバーの編集',
     'eat_review_edit' => '飲食店の口コミ',
+    'song_catalog_edit'   => '曲カタログ',
+    'sheet_template_edit' => '型紙の編集',
+    'board_category_edit' => '掲示板のカテゴリ',
+    'board_thread_edit'   => 'スレッドの削除',
+    'board_post_edit'     => '書き込みの削除',
 ];
 
 /** 履歴を残す日数。これより古い操作は、新しく記録するときに消す */
@@ -55,7 +60,8 @@ const CHANGE_BAND_CHILDREN = ['band_member', 'band_check_member', 'song', 'song_
 /** SQL に名前を入れてよい表（ここに書いたものだけ。外から来た文字は入れない） */
 const CHANGE_TABLES = ['live', 'live_day', 'live_break', 'band', ...CHANGE_BAND_CHILDREN,
     'artist', 'venue', 'member', 'instrument', 'user_account', 'track',
-    'role', 'member_role', 'artist_alias', 'band_member', 'song_performer', 'eat_review', 'band_check_member', 'member_favorite_album']; // 下の8つは history_master.php（change_columns で列を引く）
+    'role', 'member_role', 'artist_alias', 'band_member', 'song_performer', 'eat_review', 'band_check_member', 'member_favorite_album',
+    'song_catalog', 'sheet_template', 'sheet_template_venue', 'board_category', 'board_thread', 'board_post']; // 下の14個は history_master.php（change_columns で列を引く）
 
 // =====================================================================
 //  記録する

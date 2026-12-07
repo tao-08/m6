@@ -57,6 +57,34 @@ const CHANGE_MASTERS = [
         'cols' => ['genre' => 'ジャンル', 'price' => '予算', 'rating' => '評価', 'menu' => 'メニュー', 'comment' => 'ひとこと'],
         'restore' => false,
     ],
+    'song_catalog' => [
+        'name' => '曲カタログ', 'table' => 'song_catalog', 'pk' => 'catalog_id', 'title' => 'title', 'url' => null,
+        'cols' => ['title' => '曲名', 'artist_name' => 'アーティスト'],
+        'restore' => true,
+    ],
+    // 型紙の PDF は削除すると消えるので、記録だけ
+    'sheet_template' => [
+        'name' => 'セッティングシートの型紙', 'table' => 'sheet_template', 'pk' => 'template_id', 'title' => 'label', 'url' => null,
+        'cols' => ['label' => '名前', 'pdf_path' => 'PDF', 'config' => '配置の設定'],
+        'rows' => ['sheet_template_venue' => 'template_id'],
+        'restore' => false,
+    ],
+    'board_category' => [
+        'name' => '掲示板のカテゴリ', 'table' => 'board_category', 'pk' => 'category_id', 'title' => 'name', 'url' => null,
+        'cols' => ['name' => '名前', 'color' => '色'],
+        'restore' => true,
+    ],
+    // 削除は deleted_at に日時を入れるだけなので、戻せる
+    'board_thread' => [
+        'name' => 'スレッド', 'table' => 'board_thread', 'pk' => 'thread_id', 'title' => 'title', 'url' => 'board_thread?id=%d',
+        'cols' => ['title' => 'タイトル', 'deleted_at' => '削除'],
+        'restore' => true,
+    ],
+    'board_post' => [
+        'name' => '書き込み', 'table' => 'board_post', 'pk' => 'post_id', 'title' => '(SELECT LEFT(p.body, 30) FROM board_post p WHERE p.post_id = board_post.post_id)', 'url' => null,
+        'cols' => ['body' => '本文', 'deleted_at' => '削除'],
+        'restore' => true,
+    ],
     'artist' => [
         'name' => 'アーティスト', 'table' => 'artist', 'pk' => 'artist_id', 'title' => 'name', 'url' => 'artist?id=%d',
         'cols' => ['name' => '名前', 'name_kana' => 'ふりがな'],
@@ -70,7 +98,7 @@ const CHANGE_MASTERS = [
 const CHANGE_MASTER_CHILD_LABELS = [
     'member_role' => 'メンバー', 'artist_alias' => '別称', 'live_day' => '日程', 'band_member' => '出演記録',
     'song_performer' => '曲ごとの演奏者', 'song_tab' => 'TAB 譜', 'song_part' => 'パート', 'band' => 'バンド', 'song' => '曲',
-    'band_check_member' => '確認依頼', 'member_favorite_album' => 'お気に入りアルバム', 'user_account' => 'アカウント',
+    'band_check_member' => '確認依頼', 'member_favorite_album' => 'お気に入りアルバム', 'user_account' => 'アカウント', 'sheet_template_venue' => '会場',
 ];
 
 function change_is_master(string $type): bool
@@ -229,6 +257,12 @@ function change_master_value(string $type, string $col, $v): string
     if ($type === 'member' && $col === 'retired') {
         return (int)$v === 1 ? '退会済み' : ''; // 0 は「なし」と同じ扱い
     }
+    if ($type === 'sheet_template' && $col === 'config') {
+        return '版 ' . substr(md5((string)$v), 0, 6); // 長い設定は中身を出さず、変わったかだけ分かるようにする
+    }
+    if ($col === 'deleted_at') {
+        return '削除済み';
+    }
     if ($type === 'eat_review') {
         if ($col === 'genre' && defined('EAT_GENRES')) {
             return (string)(EAT_GENRES[$v] ?? $v);
@@ -264,6 +298,9 @@ function change_master_diff(PDO $pdo, string $type, ?array $now, array $before):
                 return implode("\n", array_map(static fn($r) => $roles[$r['role_id']] ?? '（削除済み）', $list));
             }
             return implode("\n", array_map(static fn($r) => change_name($pdo, 'member', (int)$r['member_id']), $list));
+        }
+        if ($table === 'sheet_template_venue') {
+            return implode("\n", array_map(static fn($r) => change_name($pdo, 'venue', (int)$r['venue_id']), $list));
         }
         if ($table === 'member_favorite_album') {
             return implode("\n", array_column($list, 'title'));
