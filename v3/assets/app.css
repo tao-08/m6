@@ -3813,18 +3813,21 @@ span.signal { cursor: default; }
   .table--cards td.cards__only { display: block; }
   .table--cards tr.cards__join { border-bottom: 0; padding-bottom: 2px; } /* 同じライブの日程は1枚のカード */
   .table--cards td.cards__note { flex: 0 0 100%; }
+  .table--cards tr.is-me { background: var(--accent-soft); } /* 自分が出たバンド。カードは行全体に敷く */
+  .table--cards tr.is-me td { background: none; }
   .table--cards tr.cards__cont { padding-top: 2px; }
   .table--cards td.cards__half { flex: 1 1 140px; min-width: 0; margin-top: 8px; white-space: normal; } /* 並べる欄（メンバーとセットリスト）。狭いときは縦に積む */
   .table--cards .band-cell .live-year { display: inline; }
   .table--cards .band-cell > * { max-width: none; }
 }
 
-/* ---- バンドの欄（artist.php の演奏履歴・search.php のバンド）: バンド名の下にライブ・日程・日付。列を1つ減らして表の幅を詰める ---- */
+/* ---- バンドの欄（artist.php の演奏履歴・search.php のバンド）: 1行目にライブ・日程、2行目にバンド名・日付。列を1つ減らして表の幅を詰める ---- */
 .table td.band-cell { min-width: 9em; white-space: normal; }
 .band-cell > * { max-width: 16em; } /* td の max-width は表では効かないので中身で止める */
-.band-cell__name { display: block; font-weight: 600; overflow-wrap: anywhere; }
-.band-cell__live { margin-top: 4px; font-weight: 500; color: var(--text); } /* ライブ名と日程名は1行で、バンド名の次に目立たせる */
+.band-cell__name { color: inherit; margin-right: .7em; overflow-wrap: anywhere; } /* バンド名は日付の左（2行目）。アーティスト名とほぼ同じなので、ライブ名より控えめに */
+.band-cell__live { font-weight: 500; color: var(--text); } /* ライブ名と日程名は1行で、バンド名の次に目立たせる */
 .band-cell__live a { color: inherit; }
+.band-cell__live .tag { position: relative; top: -.18em; } /* 太字の日本語の中央より下がって見えるので少し上げる */
 .band-cell__date { font-weight: 400; font-size: var(--fs-sm); color: var(--muted); }
 
 /* ---- アカウント管理（users.php）: 一覧は見るだけ（入学年・名前・権限・✎）。メンバー・権限・退会処理は ✎ のシートで変える

@@ -428,18 +428,20 @@ render_header($filterLabel ?? ($q !== '' ? "「{$q}」の検索結果" : '検索
                 <table class="table<?= $newTable ? ' table--cards' : '' ?>">
                     <thead><tr><?= $newTable ? '<th>バンド</th>' : '<th>バンド名</th><th>ライブ</th>' ?><th>メンバー</th><th>セットリスト</th></tr></thead>
                     <tbody>
-                    <?php foreach ($bands as $i => $b): $bandId = (int)$b['band_id']; ?>
-                        <tr id="band-n<?= $i + 1 ?>">
+                    <?php foreach ($bands as $i => $b): $bandId = (int)$b['band_id'];
+                        $isMine = $newTable && $user['member_id'] && in_array((int)$user['member_id'], array_map('intval', array_column($lineups[$bandId] ?? [], 'member_id')), true); // 自分が出たバンド ?>
+                        <tr id="band-n<?= $i + 1 ?>"<?= $isMine ? ' class="is-me"' : '' ?>>
                             <?php if (!$newTable): ?>
                             <td class="strong"><a href="band?id=<?= $bandId ?>"><?= h($b['name']) ?></a>
                                 <?php if ($b['note']): ?><div><span class="band-note"><?= icon('sticky_note_2') ?> <?= h($b['note']) ?></span></div><?php endif; ?></td>
                             <td class="nowrap"><a href="live?id=<?= (int)$b['live_id'] ?>#day-<?= (int)$b['live_day_id'] ?>"><?= h(fmt_year($b['year'])) ?> <?= h($b['live_name']) ?></a>
                                 <div class="muted small"><?= h($b['label']) ?> <?= h(fmt_date($b['date'])) ?></div></td>
                             <?php else: ?>
-                            <td class="band-cell cards__title"><a class="band-cell__name" href="band?id=<?= $bandId ?>"><?= h($b['name']) ?></a>
-                                <?php if ($b['note']): // メモで当たったときに理由が分かるように（live.php と同じ見た目） ?><div><span class="band-note"><?= icon('sticky_note_2') ?> <?= h($b['note']) ?></span></div><?php endif; ?>
-                                <div class="band-cell__live"><a href="live?id=<?= (int)$b['live_id'] ?>#day-<?= (int)$b['live_day_id'] ?>"><?= h(fmt_year($b['year'])) ?> <?= h($b['live_name']) ?> <?= h($b['label']) ?></a>
-                                    <div class="band-cell__date"><?= h(fmt_date($b['date'])) ?></div></div></td>
+                            <td class="band-cell cards__title">
+                                <div class="band-cell__live"><a href="live?id=<?= (int)$b['live_id'] ?>#day-<?= (int)$b['live_day_id'] ?>"><?= h(fmt_year($b['year'])) ?> <?= h($b['live_name']) ?> <?= h($b['label']) ?></a><?= $isMine ? ' <span class="tag tag--mine label-inline">出演</span>' : '' ?></div>
+                                <div class="band-cell__date"><a class="band-cell__name" href="band?id=<?= $bandId ?>"><?= h($b['name']) ?></a>
+                                    <span class="nowrap"><?= h(fmt_date($b['date'])) ?></span></div>
+                                <?php if ($b['note']): // メモで当たったときに理由が分かるように（live.php と同じ見た目） ?><div><span class="band-note"><?= icon('sticky_note_2') ?> <?= h($b['note']) ?></span></div><?php endif; ?></td>
                             <?php endif; ?>
                             <td class="cards__half">
                                 <?php if (!empty($lineups[$bandId])): ?>
