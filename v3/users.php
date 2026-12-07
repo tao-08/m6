@@ -95,15 +95,15 @@ if (is_post()) {
         }
     } elseif ($action === 'deactivate') {
         if ($userId === $me['user_id']) {
-            flash('自分自身は無効化できません', 'error');
+            flash('自分自身は退会処理できません', 'error');
         } elseif ($target['deactivated_at'] !== null) {
-            flash('このアカウントは既に無効化されています', 'error');
+            flash('このアカウントは退会済みです', 'error');
         } else {
             $pdo->beginTransaction();
             try {
                 if (!empty($target['is_admin']) && $lockedAdminCount() <= 1) {
                     $pdo->rollBack();
-                    flash('最後の管理者は無効化できません', 'error');
+                    flash('最後の管理者は退会処理できません', 'error');
                     redirect(users_url($_GET));
                 }
                 // 投稿・出演履歴の user_id と name は維持し、認証情報と連携情報だけを無効化する。
@@ -134,7 +134,7 @@ if (is_post()) {
                 $pdo->prepare('DELETE FROM sched_busy WHERE member_id = ? AND source = 1')
                     ->execute([(int)$target['member_id']]);
             }
-            flash("{$target['name']} さんのアカウントを無効化しました");
+            flash("{$target['name']} さんを退会処理しました");
         }
     }
     redirect(users_url($_GET)); // フォームは今の URL（並び順付き）に送られる
@@ -156,8 +156,9 @@ foreach ($users as $i => &$u) {
 unset($u);
 // いつもの並び（''）: 管理者が上 → 登録順。入学年: 不明な人は向きに関係なく一番下
 $userCmp = static function (array $a, array $b, string $sort, string $dir): int {
-    if ($sort === '') {
-        return ((int)$b['is_admin'] <=> (int)$a['is_admin']) ?: ((int)$a['user_id'] <=> (int)$b['user_id']);
+    if ($sort === '') { // 退会済みは一番下
+        return (($a['deactivated_at'] !== null) <=> ($b['deactivated_at'] !== null))
+            ?: ((int)$b['is_admin'] <=> (int)$a['is_admin']) ?: ((int)$a['user_id'] <=> (int)$b['user_id']);
     }
     if ($sort === 'entry' && ($a['entry_year'] === null) !== ($b['entry_year'] === null)) {
         return ($a['entry_year'] === null) <=> ($b['entry_year'] === null);
@@ -168,13 +169,21 @@ $userCmp = static function (array $a, array $b, string $sort, string $dir): int 
 usort($users, static fn($a, $b) => $userCmp($a, $b, $sort, $dir));
 $positions = sort_positions($users, sort_keys(USER_SORTS, true), $userCmp);
 
-// プルダウンの選択肢: まだ誰とも紐付いていないメンバー（各行では、その行の今のメンバーも足して出す）
-$freeMembers = $pdo->query('SELECT m.member_id, m.name FROM member m
+// プルダウンの選択肢: まだ誰とも紐付いていないメンバー（各シートでは、その人の今のメンバーも足して出す）
+//   no_band はシートで選び直したとき、一覧の ⚠ を付け外しするのに使う
+$freeMembers = $pdo->query('SELECT m.member_id, m.name,
+        NOT EXISTS (SELECT 1 FROM band_member bm WHERE bm.member_id = m.member_id) AS no_band
+    FROM member m
     WHERE NOT EXISTS (SELECT 1 FROM user_account u WHERE u.member_id = m.member_id)
     ORDER BY m.name')->fetchAll();
 
 $invite = invite_code();
 $activeCount = count(array_filter($users, static fn($u) => $u['deactivated_at'] === null));
+const USER_ROLES = ['member' => '一般', 'executive' => '幹部', 'admin' => '管理者'];
+$roleOf = static fn(array $u): string => $u['is_admin'] ? 'admin' : ($u['is_executive'] ? 'executive' : 'member');
+// 一覧の権限: 一般は空（ほとんどの人が一般なので、幹部・管理者だけ目立たせる）
+$roleTag = static fn(string $role): string => $role === 'member' ? '' : USER_ROLES[$role];
+$noBandTip = '1バンドにも出ていません。紐付け先を確認してください';
 
 render_header('アカウント管理');
 ?>
@@ -190,75 +199,87 @@ render_header('アカウント管理');
 </section>
 
 <!-- 招待コード: 管理者はサークルの LINE などで共有するので、そのまま見えてよい（ログインのパスワードとは別物） -->
-<form method="post" class="card form-card" data-autoform>
-    <h2 class="section-title section-title--card">招待コード</h2>
-    <p class="muted small">新規登録とパスワード再設定に必要な合言葉です。</p>
+<form method="post" class="card form-card invite-form" data-autoform>
     <?= csrf_field() ?><input type="hidden" name="action" value="invite_code">
-    <label class="field"><span>招待コード</span><input name="invite_code" value="<?= h($invite) ?>" maxlength="50" required autocomplete="off"></label>
+    <div class="field">
+        <span><label for="invite-code">招待コード</label><button type="button" class="info-tip" data-tip="新規登録とパスワード再設定に使う合言葉です" aria-label="補足を表示"><?= icon('info') ?></button></span>
+        <input id="invite-code" name="invite_code" value="<?= h($invite) ?>" maxlength="50" required autocomplete="off">
+    </div>
     <div class="form-actions"><button class="btn btn--primary btn--sm" type="submit">保存</button></div>
 </form>
 
+<!-- 一覧は見るだけ。メンバー・権限・退会処理は ✎ で開くシート（PC・スマホ共通。setupSheets）。スマホはログインID・メンバーの列を隠す -->
 <div class="card table-card">
     <div class="table-scroll table-scroll--flush">
-    <table class="table table--users" data-client-sort data-sort-current="<?= h($sort) ?>" data-dir-current="<?= h($dir) ?>">
-        <thead><tr><?= sort_button_th('entry', '入学年', $sort, $dir, 'asc') ?><?= sort_button_th('name', '名前', $sort, $dir, 'asc') ?><th class="hide-sm">ログインID</th><th>メンバー</th><th>権限</th><th>状態</th><th></th></tr></thead>
+    <table class="table table--users table--rowedit" data-client-sort data-sort-current="<?= h($sort) ?>" data-dir-current="<?= h($dir) ?>">
+        <thead><tr><?= sort_button_th('entry', '入学年', $sort, $dir, 'asc') ?><?= sort_button_th('name', '名前', $sort, $dir, 'asc') ?><th class="only-wide">ログインID</th><th class="only-wide">メンバー</th><th>権限</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($users as $i => $u): ?>
-            <tr<?= (int)$u['user_id'] === $me['user_id'] ? ' class="is-me"' : '' ?> data-pos="<?= h(json_encode($positions[$i])) ?>">
+            <?php $uid = (int)$u['user_id']; $active = $u['deactivated_at'] === null; $key = 'user-' . $uid; ?>
+            <tr<?= $uid === $me['user_id'] ? ' class="is-me"' : '' ?> data-pos="<?= h(json_encode($positions[$i])) ?>">
                 <td class="muted"><?= $u['entry_year'] !== null ? (int)$u['entry_year'] : '—' ?></td>
-                <td class="strong"><?= h($u['name']) ?></td>
-                <td class="muted hide-sm"><?= $u['deactivated_at'] === null ? h($u['login_id']) : '—' ?></td>
                 <td>
-                    <!-- プルダウンを変えるとすぐ保存（data-autoform）。「紐付けない」を選ぶと解除 -->
-                    <?php if ($u['deactivated_at'] === null): ?>
-                    <form method="post" class="inline-form" data-autoform><?= csrf_field() ?><input type="hidden" name="user_id" value="<?= (int)$u['user_id'] ?>"><input type="hidden" name="action" value="link">
-                        <select name="member_id" aria-label="<?= h($u['name']) ?> さんのメンバー">
-                            <option value="0">紐付けない</option>
-                            <?php if ($u['member_id']): ?>
-                                <option value="<?= (int)$u['member_id'] ?>" selected><?= h($u['member_name']) ?></option>
-                            <?php endif; ?>
-                            <?php foreach ($freeMembers as $m): ?>
-                                <option value="<?= (int)$m['member_id'] ?>"><?= h($m['name']) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </form>
-                    <?php else: ?>
-                        <?= h($u['member_name'] ?? '—') ?>
-                    <?php endif; ?>
-                    <?php if ($u['member_id'] && $u['deactivated_at'] === null): ?>
-                        <a class="muted small" href="member?id=<?= (int)$u['member_id'] ?>">マイページ</a>
-                        <?php if ($u['no_band']): ?>
-                            <span class="status status--warn small" <?= tip_attr('1バンドにも出ていません。紐付け先を確認してください') ?>><?= icon('warning') ?> 出演なし</span>
+                    <span class="users__name">
+                        <?php if ($u['member_id'] && $active): ?>
+                            <a class="strong" href="member?id=<?= (int)$u['member_id'] ?>" data-sheet-href="<?= h($key) ?>-member"><?= h($u['name']) ?></a>
+                        <?php else: ?>
+                            <span class="strong"><?= h($u['name']) ?></span>
                         <?php endif; ?>
-                    <?php endif; ?>
+                        <?php if ($active): ?>
+                            <span class="users__warn" <?= tip_attr($noBandTip) ?> data-sheet-warn="<?= h($key) ?>-member"<?= $u['no_band'] ? '' : ' hidden' ?>><?= icon('warning') ?></span>
+                        <?php else: ?>
+                            <span class="tag">退会済み</span>
+                        <?php endif; ?>
+                    </span>
                 </td>
-                <td>
-                    <!-- プルダウンを変えるとすぐ保存（data-autoform） -->
-                    <?php $role = $u['is_admin'] ? 'admin' : ($u['is_executive'] ? 'executive' : 'member'); ?>
-                    <?php if ($u['deactivated_at'] === null): ?>
-                    <form method="post" class="inline-form" data-autoform><?= csrf_field() ?><input type="hidden" name="user_id" value="<?= (int)$u['user_id'] ?>"><input type="hidden" name="action" value="set_role">
-                        <select name="role" aria-label="<?= h($u['name']) ?> さんの権限">
-                            <option value="member"<?= $role === 'member' ? ' selected' : '' ?>>一般</option>
-                            <option value="executive"<?= $role === 'executive' ? ' selected' : '' ?>>幹部</option>
-                            <option value="admin"<?= $role === 'admin' ? ' selected' : '' ?>>管理者</option>
-                        </select>
-                    </form>
-                    <?php else: ?>
-                        —
-                    <?php endif; ?>
-                </td>
-                <td><?= $u['deactivated_at'] === null ? '<span class="tag tag--ok">有効</span>' : '<span class="tag">退会済み</span>' ?></td>
-                <td class="num">
-                    <?php if ((int)$u['user_id'] !== $me['user_id'] && $u['deactivated_at'] === null): ?>
-                        <form method="post" class="inline-form" data-confirm="<?= h($u['name']) ?> さんのアカウントを無効化します。ログイン・通知・Google連携を無効にします。元に戻せません。よろしいですか？"><?= csrf_field() ?><input type="hidden" name="user_id" value="<?= (int)$u['user_id'] ?>"><input type="hidden" name="action" value="deactivate">
-                            <button class="btn btn--ghost btn--danger btn--sm" type="submit">退会処理</button>
-                        </form>
-                    <?php endif; ?>
-                </td>
+                <td class="muted only-wide"><?= $active ? h($u['login_id']) : '—' ?></td>
+                <td class="only-wide" data-sheet-shown="<?= h($key) ?>-member"><?= h($u['member_name'] ?? '—') ?></td>
+                <td><?php if ($active): ?><span class="tag users__role" data-sheet-shown="<?= h($key) ?>-role"><?= h($roleTag($roleOf($u))) ?></span><?php endif; ?></td>
+                <td class="num"><?= $active ? row_edit_button($key, $u['name']) : '' ?></td>
             </tr>
         <?php endforeach; ?>
         </tbody>
     </table>
     </div>
 </div>
+
+<?php foreach ($users as $u): ?>
+    <?php if ($u['deactivated_at'] !== null) continue; ?>
+    <?php $uid = (int)$u['user_id']; $key = 'user-' . $uid; $role = $roleOf($u); ?>
+    <?= sheet_open($key, $u['name']) ?>
+        <p class="muted small"><?= h($u['login_id']) ?></p>
+        <!-- 選ぶとすぐ保存（data-autoform）。「紐付けない」を選ぶと解除。一覧の表示は setupSheets が data-sheet-show でそろえる -->
+        <form method="post" data-autoform><?= csrf_field() ?><input type="hidden" name="user_id" value="<?= $uid ?>"><input type="hidden" name="action" value="link">
+            <label class="sheet__group"><span class="sheet__label">メンバー</span>
+                <select name="member_id" data-sheet-show="<?= h($key) ?>-member">
+                    <option value="0" data-label="—" data-href="">紐付けない</option>
+                    <?php if ($u['member_id']): ?>
+                        <option value="<?= (int)$u['member_id'] ?>" data-href="member?id=<?= (int)$u['member_id'] ?>"<?= $u['no_band'] ? ' data-warn' : '' ?> selected><?= h($u['member_name']) ?></option>
+                    <?php endif; ?>
+                    <?php foreach ($freeMembers as $m): ?>
+                        <option value="<?= (int)$m['member_id'] ?>" data-href="member?id=<?= (int)$m['member_id'] ?>"<?= $m['no_band'] ? ' data-warn' : '' ?>><?= h($m['name']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+            <button class="btn btn--ghost btn--sm" type="submit" data-autoform-hide>保存</button>
+        </form>
+        <form method="post" data-autoform><?= csrf_field() ?><input type="hidden" name="user_id" value="<?= $uid ?>"><input type="hidden" name="action" value="set_role">
+            <label class="sheet__group"><span class="sheet__label">権限</span>
+                <select name="role" data-sheet-show="<?= h($key) ?>-role">
+                    <?php foreach (USER_ROLES as $v => $label): ?>
+                        <option value="<?= $v ?>" data-label="<?= h($roleTag($v)) ?>"<?= $role === $v ? ' selected' : '' ?>><?= h($label) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+            <button class="btn btn--ghost btn--sm" type="submit" data-autoform-hide>保存</button>
+        </form>
+        <?php if ($uid !== $me['user_id']): ?>
+            <div class="sheet__foot">
+                <form method="post" data-confirm="<?= h($u['name']) ?> さんを退会処理しますか？ログイン・通知・Google連携ができなくなり、元に戻せません。"><?= csrf_field() ?><input type="hidden" name="user_id" value="<?= $uid ?>"><input type="hidden" name="action" value="deactivate">
+                    <button class="btn btn--ghost btn--danger btn--sm" type="submit">退会処理</button>
+                </form>
+            </div>
+        <?php endif; ?>
+    <?= sheet_close() ?>
+<?php endforeach; ?>
 <?php render_footer();
