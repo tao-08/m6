@@ -438,8 +438,8 @@ render_header($filterLabel ?? ($q !== '' ? "「{$q}」の検索結果" : '検索
                                 <div class="muted small"><?= h($b['label']) ?> <?= h(fmt_date($b['date'])) ?></div></td>
                             <?php else: ?>
                             <td class="band-cell cards__title">
-                                <div class="band-cell__live"><a href="live?id=<?= (int)$b['live_id'] ?>#day-<?= (int)$b['live_day_id'] ?>"><?= h(fmt_year($b['year'])) ?> <?= h($b['live_name']) ?> <?= h($b['label']) ?></a></div>
-                                <div class="band-cell__date"><a class="band-cell__name" href="band?id=<?= $bandId ?>"><?= h($b['name']) ?></a><?= $isMine ? ' <span class="tag tag--mine label-inline">出演</span>' : '' ?>
+                                <div class="band-cell__live"><a href="live?id=<?= (int)$b['live_id'] ?>#day-<?= (int)$b['live_day_id'] ?>"><?= h(fmt_year($b['year'])) ?> <?= h($b['live_name']) ?> <?= h($b['label']) ?></a><?= $isMine ? ' <span class="tag tag--mine label-inline">出演</span>' : '' ?></div>
+                                <div class="band-cell__date"><a class="band-cell__name" href="band?id=<?= $bandId ?>"><?= h($b['name']) ?></a>
                                     <span class="nowrap"><?= h(fmt_date($b['date'])) ?></span></div>
                                 <?php if ($b['note']): // メモで当たったときに理由が分かるように（live.php と同じ見た目） ?><div><span class="band-note"><?= icon('sticky_note_2') ?> <?= h($b['note']) ?></span></div><?php endif; ?></td>
                             <?php endif; ?>

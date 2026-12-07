@@ -312,8 +312,8 @@ render_header($artist['name'], 'artists');
                 <td class="strong"><a href="band?id=<?= $bandId ?>"><?= h($b['name']) ?></a></td>
                 <?php else: ?>
                 <td class="band-cell cards__title">
-                    <div class="band-cell__live"><a href="live?id=<?= (int)$b['live_id'] ?>#day-<?= (int)$b['live_day_id'] ?>"><span class="live-year"><?= h(fmt_year($b['fiscal_year'])) ?> </span><?= h($b['live_name']) ?> <?= h($b['label']) ?></a></div>
-                    <div class="band-cell__date"><a class="band-cell__name" href="band?id=<?= $bandId ?>"><?= h($b['name']) ?></a><?= $isMine ? ' <span class="tag tag--mine label-inline">出演</span>' : '' ?>
+                    <div class="band-cell__live"><a href="live?id=<?= (int)$b['live_id'] ?>#day-<?= (int)$b['live_day_id'] ?>"><span class="live-year"><?= h(fmt_year($b['fiscal_year'])) ?> </span><?= h($b['live_name']) ?> <?= h($b['label']) ?></a><?= $isMine ? ' <span class="tag tag--mine label-inline">出演</span>' : '' ?></div>
+                    <div class="band-cell__date"><a class="band-cell__name" href="band?id=<?= $bandId ?>"><?= h($b['name']) ?></a>
                         <span class="nowrap"><?= h(fmt_date($b['held_on'])) ?> <?= upcoming_tag($b['held_on']) // まだ来ていないライブは日付の横に「予定」 ?></span></div></td>
                 <?php endif; ?>
                 <td class="cards__half">
