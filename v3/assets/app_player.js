@@ -23,20 +23,23 @@ function setupYoutubeLeftover() {
       li.hidden = picked.has(li.dataset.ytVideo);
       if (!li.hidden) left++;
     });
+    form.querySelectorAll('[data-yt-add]').forEach((b) => { b.hidden = !b.closest('.yt-pick').querySelector('select').value; }); // 動画が無いバンドには＋を出さない
     box.querySelector('[data-yt-left-count]').textContent = left;
     box.hidden = left === 0;
   };
-  // ＋: そのバンドの動画の欄をもう1つ足す（最後の欄をコピーして「なし」に戻す。見た目の変換は setupSelectPick がやり直す）
+  // ＋: そのバンドの動画の欄をもう1つ足す（最後の欄をコピーして「なし」に戻し、＋を新しい最後の欄へ移す。見た目の変換は setupSelectPick がやり直す）
   form.addEventListener('click', (e) => {
     const add = e.target.closest('[data-yt-add]');
     if (!add) return;
-    const last = add.parentElement.querySelectorAll('select');
-    const wrap = last[last.length - 1].closest('.live-pick') ?? last[last.length - 1];
-    const copy = wrap.cloneNode(true);
-    const sel = copy.querySelector('select');
+    const last = add.closest('.yt-pick');
+    const row = document.createElement('div');
+    row.className = 'yt-pick';
+    const copy = (last.querySelector('.live-pick') ?? last.querySelector('select')).cloneNode(true);
+    const sel = copy.matches('select') ? copy : copy.querySelector('select');
     sel.querySelector('option[value^="keep:"]')?.remove();
     sel.value = '';
-    wrap.after(copy);
+    row.append(copy, add);
+    last.after(row);
     update();
   });
   if (window.matchMedia('(max-width: 760px)').matches) box.open = false; // スマホは閉じておく（画面が狭いので）
