@@ -532,6 +532,17 @@ function setupSheets() {
     if (name) name.textContent = input.value;
     [sheet, row].forEach((box) => box?.querySelectorAll('[data-sheet-title]').forEach((el) => { if (el !== input) el.value = input.value; }));
   }, true);
+  // シートのプルダウンを自動保存したら（select[data-sheet-show="K"]）、一覧の [data-sheet-shown="K"] の文字をそろえる
+  //   文字は選んだ option の data-label（無ければ option の文字）。data-warn の有無で [data-sheet-warn="K"] を出し入れ、data-href で [data-sheet-href="K"] のリンク先を替える
+  document.addEventListener('autoform:saved', (e) => {
+    e.target.querySelectorAll?.('select[data-sheet-show]').forEach((sel) => {
+      const k = CSS.escape(sel.dataset.sheetShow), opt = sel.selectedOptions[0];
+      if (!opt) return;
+      document.querySelectorAll(`[data-sheet-shown="${k}"]`).forEach((el) => { el.textContent = opt.dataset.label ?? opt.text; });
+      document.querySelectorAll(`[data-sheet-warn="${k}"]`).forEach((el) => { el.hidden = !opt.hasAttribute('data-warn'); });
+      document.querySelectorAll(`[data-sheet-href="${k}"]`).forEach((el) => { if (opt.dataset.href) el.href = opt.dataset.href; });
+    });
+  }, true);
 }
 
 function setupToasts() {
