@@ -1027,7 +1027,10 @@
       const inputs = sel ? row.querySelectorAll(sel) : [];
       if (!inputs.length) return;
       inputs.forEach((input) => { input.value = ''; });
-      rowMotion(row, false, () => { row.hidden = true; }); // 空にするのは先（保存は値で判断するので、動いている間に保存されても消える）
+      rowMotion(row, false, () => {
+        row.hidden = true;
+        form.dispatchEvent(new Event('row-deleted')); // 隠れてから保存する（動いている間は「空の既存の行」として保留されるため）
+      }); // 空にするのは先（保存は値で判断するので、動いている間に保存されても消える）
     });
   };
 
@@ -1676,6 +1679,7 @@
       // 名前の無い部品（独自のプルダウン・時間の組）の変更も、共通の仕組みは知らないので、ここで知らせる
       form.addEventListener('input', () => AF()?.touch(form, 800));
       form.addEventListener('change', () => AF()?.touch(form, 0));
+      form.addEventListener('row-deleted', () => AF()?.touch(form, 0)); // 行の削除（setupRowDelete）。動きが終わって行が隠れたあとに保存する
       form.addEventListener('reorder-done', (e) => AF()?.touch(form, 0, { flashOnly: e.detail?.item })); // 並び替え（setupReorder）。緑になるのは動かした行だけ
       // Enter キー: ふつうの送信（画面が移動する）にせず、今すぐ自動保存にする。確認ダイアログ（data-confirm）も出さない
       //   setupRateTabs の submit（タブを覚える）より先に動くよう、setupAutosave を先に呼んである
@@ -1750,12 +1754,34 @@
           syncUndo(document);
           return;
         }
+        // 行の変化を動きで見せる: 消える行は縮めて消し、順番が変わった行は元の位置から滑らせ、戻ってきた行は広げて出す
+        //   行は DB の番号（id[]）で対応づける。番号が無い行（新しい行・空の行）は動かさない
+        const ROWS = '.sinfo-edit__row, .sinfo-slot-edit, .sinfo-rate-row';
+        const keyOf = (form, row) => {
+          const id = row.querySelector('input[type="hidden"][name="id[]"], input[type="hidden"][name$="[id]"]');
+          return id && Number(id.value) > 0 ? `${actionOf(form)}:${id.value}` : null;
+        };
+        const keyedRows = (form, root) => [...root.querySelectorAll(ROWS)].filter((r) => !r.hidden && keyOf(form, r));
+        const still = new Set(forms.flatMap((form) => { const next = matchForm(result.doc, form); return next ? keyedRows(form, next).map((r) => keyOf(form, r)) : []; }));
+        const tops = new Map(); // 行の番号 → 元の位置
+        const gone = [];
+        forms.forEach((form) => keyedRows(form, form).forEach((r) => (still.has(keyOf(form, r)) ? tops.set(keyOf(form, r), r.getBoundingClientRect().top) : gone.push(r))));
+        await Promise.all(gone.map((r) => new Promise((resolve) => rowMotion(r, false, resolve))));
+        const keep = new Map(forms.map((form) => [form, AF().keyedValues(form)]));
         forms.forEach((form) => {
-          const before = AF().keyedValues(form);
           replaceForm(form, result.doc);
           AF().resync(form);
-          AF().flashRestored(form, before); // 戻った（やり直した）欄を光らせる
+          AF().flashRestored(form, keep.get(form)); // 戻した（やり直した）欄を光らせる
         });
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          const ms = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--t-base')) || 0.2) * 1500;
+          forms.forEach((form) => keyedRows(form, form).forEach((r) => {
+            const k = keyOf(form, r);
+            if (!tops.has(k)) { rowMotion(r, true); return; } // 戻ってきた行
+            const dy = tops.get(k) - r.getBoundingClientRect().top;
+            if (Math.abs(dy) > 1) r.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: ms, easing: 'ease-out' }); // 順番が変わった行
+          }));
+        }
         forms.forEach((form) => refreshAfterSave(form, result.doc));
         syncUndo(result.doc);
       });
