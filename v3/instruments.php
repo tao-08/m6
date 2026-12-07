@@ -3,19 +3,22 @@
  * =====================================================================
  *  instruments.php — 楽器（管理者のみ）
  * =====================================================================
- *  楽器（instrument テーブル）の 色・略称・正式名称 の変更と、削除ができる。
+ *  楽器（instrument テーブル）の 色・略称・正式名称 の変更、並び替え、削除、初期設定に戻す。
+ *  PC は表の中でそのまま編集。スマホは「≡・ラベルと名前・使用数・✎」の1行にして、✎ → 下から出るシートで編集する
+ *  （係・会場と同じ部品: row_edit_button / sheet_open / setupSheets、並び替えは sort_handle → api_sort_order.php）
  *
- *  変更・削除できない楽器（LOCKED_INSTRUMENTS = Vo / Gt / Ba / Dr / Key / Cho / etc）
- *    プログラムが略称で直接探しているので、鍵マークを出して何も変えられないようにする。
- *    色も assets/app.css に固定で書いてある。
+ *  組み込みの楽器（LOCKED_INSTRUMENTS = Vo / Gt / Ba / Dr / Key / Cho / etc）
+ *    プログラムが略称で直接探しているので、略称は変えられず、削除もできない。正式名称と色は変えられる。
+ *    色が NULL のあいだは assets/app.css の色。色を変えると --inst-vo などで上書きする（lib/bootstrap.php の instrument_color_css）
  *
  *  それ以外の楽器（Perc / Vn / Sax / Prog / Harm と、名簿の取り込みで「etc」から追加された楽器）
- *    追加 … 表の一番上の行（略称・正式名称・色を入れて ＋）。create_instrument（lib/repository.php）で作る
- *    保存 … 保存ボタンは無く、色（'#rrggbb'）・略称（UNIQUE。10文字まで）・正式名称（30文字まで）は
- *            入力が止まって約0.8秒後に1項目ずつ自動保存（api_instrument_save.php / app_admin.js の setupInstrumentAutosave）
- *            色は instrument.color に入り、ページの <head> の <style> で付く（lib/bootstrap.php の instrument_color_css）
+ *    追加 … 表の一番上の行（スマホは ＋ のシート）。create_instrument（lib/repository.php）で作る
  *    削除 … 使われていない楽器はそのまま消す。
  *            出演記録・TAB 譜で使われている楽器は、統合先を選んで「付け替えてから」消す（lib/repository.php の merge_instrument）
+ *
+ *  保存 … 色・略称・正式名称は form[data-autoform] の自動保存（assets/app_form.js の setupAutoform → action=save）
+ *  初期設定 … instrument.default_*（migrations/167_instrument_default.sql を流した時点の値）。
+ *            「初期設定に戻す」で 正式名称・略称・色・並び順 をその値に戻す。あとから追加した楽器（default_name が NULL）は触らない
  *
  *  セキュリティ:
  *    ・POST は verify_csrf() で CSRF トークンを確認（よそのサイトからフォームを送らせる攻撃を防ぐ）
@@ -27,6 +30,8 @@
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/repository.php';
+require_once __DIR__ . '/lib/admin_masters.php';
+require_once __DIR__ . '/lib/autosave.php'; // 自動保存（form[data-autoform]）の 204 / 422
 require_admin();
 
 const INSTRUMENT_DEFAULT_COLOR = '#6c6a75'; // 色を決めていない楽器の灰色（app.css の --other と同じ）
@@ -44,9 +49,10 @@ if (is_post()) {
     verify_csrf();
     $action = (string)($_POST['action'] ?? '');
     $id = (int)($_POST['instrument_id'] ?? 0);
+    $auto = autosave_requested($_SERVER); // 色・略称・正式名称の自動保存（追加・削除・初期設定に戻すはボタンのまま）
 
     if ($action === 'add') {
-        // ---- 楽器の追加（api_instrument_save.php と同じ検証。ここは1回で全項目を送る） ----
+        // ---- 楽器の追加（action=save と同じ検証。ここは1回で全項目を送る） ----
         $short = trim(tt_width((string)($_POST['short_name'] ?? '')));
         $name = trim((string)($_POST['name'] ?? ''));
         $color = strtolower((string)($_POST['color'] ?? ''));
@@ -54,10 +60,8 @@ if (is_post()) {
         $dup->execute([$short]);
         if ($short === '' || mb_strlen($short) > 10 || $name === '' || mb_strlen($name) > 30) {
             flash('略称は1〜10文字、正式名称は1〜30文字で入力してください', 'error');
-        } elseif (instrument_locked($short)) {
-            flash("略称「{$short}」は使えません", 'error'); // Vo などと同じ略称は、プログラムがどちらを探しているか分からなくなる
-        } elseif ($dup->fetchColumn()) {
-            flash("略称「{$short}」の楽器はすでにあります", 'error');
+        } elseif (instrument_locked($short) || $dup->fetchColumn()) {
+            flash("略称「{$short}」の楽器はすでにあります", 'error'); // Vo などと同じ略称は、消した後でも使わせない（プログラムが探す略称なので）
         } elseif (!is_hex_color($color)) {
             flash('色が正しくありません', 'error');
         } else {
@@ -69,16 +73,72 @@ if (is_post()) {
         redirect('instruments');
     }
 
+    if ($action === 'reset') {
+        // ---- 初期設定に戻す（正式名称・略称・色・並び順）----
+        // あとから追加した楽器が、初期設定の略称を使っていたら戻せない（略称は UNIQUE）
+        $clash = $pdo->query('SELECT i.short_name FROM instrument i WHERE i.default_name IS NULL
+            AND EXISTS (SELECT 1 FROM instrument d WHERE d.default_name IS NOT NULL AND d.default_short_name = i.short_name)')->fetchAll(PDO::FETCH_COLUMN);
+        if ($clash) {
+            flash('略称「' . implode('」「', $clash) . '」の楽器があるため戻せません。先に略称を変えてください', 'error');
+            redirect('instruments');
+        }
+        $pdo->beginTransaction();
+        try {
+            // 略称を入れ替えた楽器どうし（A→B, B→A）が UNIQUE でぶつからないよう、いったん仮の略称（~ID）にしてから戻す
+            $pdo->exec("UPDATE instrument SET short_name = CONCAT('~', instrument_id)
+                WHERE default_name IS NOT NULL AND BINARY short_name <> BINARY default_short_name");
+            $pdo->exec('UPDATE instrument SET name = default_name, short_name = default_short_name, color = default_color, sort_order = default_sort_order
+                WHERE default_name IS NOT NULL');
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+        flash('初期設定に戻しました');
+        redirect('instruments');
+    }
+
     $st = $pdo->prepare('SELECT i.instrument_id, i.short_name, i.name, i.color, ' . INSTRUMENT_USED_SQL . ' AS used
         FROM instrument i WHERE i.instrument_id = ?');
     $st->execute([$id]);
     $target = $st->fetch();
+    $fail = function (string $message) use ($auto): void {
+        $auto ? autosave_fail($message) : flash($message, 'error');
+    };
 
     if (!$target) {
-        flash('楽器が見つかりません', 'error');
+        $fail('楽器が見つかりません');
+    } elseif ($action === 'save') {
+        // ---- 色・略称・正式名称（自動保存。3つまとめて送られてくる）----
+        $locked = instrument_locked($target['short_name']);
+        $short = $locked ? $target['short_name'] : trim(tt_width((string)($_POST['short_name'] ?? ''))); // 組み込みの略称は送られても使わない
+        $name = trim((string)($_POST['name'] ?? ''));
+        $color = strtolower((string)($_POST['color'] ?? ''));
+        $dup = $pdo->prepare('SELECT 1 FROM instrument WHERE short_name = ? AND instrument_id <> ?');
+        $dup->execute([$short, $id]);
+        if ($short === '' || mb_strlen($short) > 10) {
+            $fail('略称は1〜10文字で入力してください');
+        } elseif ((!$locked && instrument_locked($short)) || $dup->fetchColumn()) {
+            $fail("略称「{$short}」の楽器はすでにあります");
+        } elseif ($name === '' || mb_strlen($name) > 30) {
+            $fail('正式名称は1〜30文字で入力してください');
+        } elseif (!is_hex_color($color)) { // <style> に直接書く値なので、'#rrggbb' の形だけを通す（XSS 対策）
+            $fail('色が正しくありません');
+        } else {
+            // 組み込みの楽器は、app.css の色のままなら NULL のまま（ダークモードの手で決めた色を残す）
+            $builtin = BUILTIN_INSTRUMENT_COLORS[instrument_class($target['short_name'])] ?? null;
+            if ($locked && $target['color'] === null && $color === $builtin) {
+                $color = null;
+            }
+            $pdo->prepare('UPDATE instrument SET short_name = ?, name = ?, color = ? WHERE instrument_id = ?')->execute([$short, $name, $color, $id]);
+            if ($auto) {
+                autosave_done();
+            }
+            flash("「{$name}（{$short}）」を保存しました");
+        }
     } elseif (instrument_locked($target['short_name'])) {
         // 画面ではボタンを出していないが、フォームを書き換えて送られても止める（サーバー側でも必ず確かめる）
-        flash("「{$target['name']}」は変更・削除できません", 'error');
+        flash("「{$target['name']}」は削除できません", 'error');
     } elseif ($action === 'delete') {
         $used = (int)$target['used'];
         if ($used === 0) {
@@ -105,14 +165,100 @@ if (is_post()) {
 $list = $pdo->query('SELECT i.instrument_id, i.short_name, i.name, i.color, ' . INSTRUMENT_USED_SQL . ' AS used
     FROM instrument i ORDER BY i.sort_order, i.instrument_id')->fetchAll();
 
-/** 消せないときのグレーアウトしたゴミ箱（admin_venues.php と同じ見た目。押すとポップアップで理由が出る） */
-function locked_mark(string $why): string
+// 初期設定から変わっている楽器があるか（無ければ「初期設定に戻す」を押せなくする）。大文字小文字の違いも変更として数える（BINARY）
+$changed = (int)$pdo->query('SELECT COUNT(*) FROM instrument WHERE default_name IS NOT NULL AND NOT (
+    BINARY name <=> BINARY default_name AND BINARY short_name <=> BINARY default_short_name
+    AND BINARY color <=> BINARY default_color AND sort_order <=> default_sort_order)')->fetchColumn() > 0;
+
+/** 楽器の今の色（'#rrggbb'）。NULL は 組み込みなら app.css の色、追加した楽器ならグレー */
+function instrument_color_of(array $ins): string
 {
-    return '<span class="tooltip" data-tip="' . h($why) . '" tabindex="0">'
-        . '<button class="btn-trash" type="button" disabled aria-label="' . h($why) . '">' . icon('lock') . '</button></span>';
+    if (is_hex_color($ins['color'])) {
+        return strtolower($ins['color']);
+    }
+    return BUILTIN_INSTRUMENT_COLORS[instrument_class($ins['short_name'])] ?? INSTRUMENT_DEFAULT_COLOR;
 }
 
-$lockedCount = count(array_filter($list, static fn($i) => instrument_locked($i['short_name'])));
+/**
+ * 表示（プレビュー）: 実際の楽器ラベル（.part）を、ライト・ダークの両方で出す。色・略称を変えると app_admin.js の setupInstrumentPreview がその場で更新する。
+ *   --pv に色を入れるだけ。ダークの自動調整（明るさを .78 以上に）は CSS 側で、本番のラベルと同じ式（lib/bootstrap.php の instrument_color_css）
+ *   組み込みの楽器で色が NULL のあいだは、app.css の本物の色を出す（ダーク側は data-theme="dark" で手で決めた色。色を変えると JS が inst-pv--custom を付ける）
+ */
+function instrument_preview(?array $ins): string
+{
+    $short = $ins ? $ins['short_name'] : '—';
+    $cls = $ins ? instrument_class($short) : 'other';
+    $custom = !$ins || !isset(BUILTIN_INSTRUMENT_COLORS[$cls]) || is_hex_color($ins['color']);
+    $label = '<span class="part' . ($custom ? '' : ' part--' . h($cls)) . '" data-inst-preview-label>' . h($short) . '</span>';
+    return '<span class="inst-pv' . ($custom ? ' inst-pv--custom' : '') . '" data-inst-preview style="--pv:' . h($ins ? instrument_color_of($ins) : INSTRUMENT_DEFAULT_COLOR) . '" aria-hidden="true">'
+        . '<span class="inst-pv__bg inst-pv__bg--light">' . $label . '</span>'
+        . '<span class="inst-pv__bg inst-pv__bg--dark"' . ($custom ? '' : ' data-theme="dark"') . '>' . $label . '</span></span>';
+}
+
+/**
+ * 色・略称・正式名称の欄。$ins = null は追加用（$formId のフォームに form 属性で属させる）。
+ * $labeled = true はシートの中（欄ごとに見出しを付ける。入力済みだとプレースホルダーが見えず、どの欄か分からないため）
+ *   色: type="color" = ブラウザのカラーピッカー。値は必ず '#rrggbb'（小文字）で送られる。自前のポップアップは app_admin.js の setupInstrumentColorPicker。
+ *       隣の色コードの欄は name が無いので送られない（打った色は setupInstrumentHex がピッカーに写す）
+ */
+function instrument_fields(?array $ins, bool $labeled, string $formId = ''): string
+{
+    $form = $formId !== '' ? ' form="' . h($formId) . '"' : '';
+    $color = $ins ? instrument_color_of($ins) : INSTRUMENT_DEFAULT_COLOR;
+    $who = $ins ? '「' . $ins['name'] . '」の' : '追加する楽器の';
+    $wrap = fn(string $label, string $html) => $labeled
+        ? '<div class="sheet__group"><span class="sheet__label">' . $label . '</span>' . $html . '</div>' : $html;
+    $out = $wrap('色', '<span class="inst-admin__colorbox">'
+        . '<input type="color" name="color" value="' . h($color) . '"' . $form . ' aria-label="' . h($who . '色') . '" class="inst-admin__color" data-inst-color>'
+        . '<input type="text" value="' . h($color) . '" maxlength="7" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="' . h($who . '色コード') . '" class="inst-admin__hex" data-inst-hex>'
+        . '</span>');
+    if ($ins && instrument_locked($ins['short_name'])) {
+        // 組み込みの楽器の略称は変えられない（disabled は送られない。押せないので、乗せる・タップの説明は外側の span に付ける）
+        $out .= $wrap('略称', '<span class="inst-admin__fixed" ' . tip_attr('この略称は変更できません') . ' tabindex="0">'
+            . '<input value="' . h($ins['short_name']) . '" disabled aria-label="略称" class="inst-admin__short"></span>');
+    } else {
+        $out .= $wrap('略称', '<input autocomplete="off" name="short_name" value="' . h($ins['short_name'] ?? '') . '" maxlength="10" required' . $form
+            . ($ins ? '' : ' placeholder="略称"') . ' aria-label="略称" class="inst-admin__short">');
+    }
+    $out .= $wrap('正式名称', '<input autocomplete="off" name="name" value="' . h($ins['name'] ?? '') . '" maxlength="30" required' . $form
+        . ($ins ? ' data-sheet-title' : ' placeholder="正式名称"') . ' aria-label="正式名称" class="inst-admin__name">');
+    return $out;
+}
+
+/** 自動保存のフォーム（PC の行の中と、スマホのシートで同じものを出す。もう片方への反映は app_admin.js の setupInstrumentSync） */
+function instrument_save_form(array $ins, bool $labeled): string
+{
+    $iid = (int)$ins['instrument_id'];
+    return '<form method="post" class="' . ($labeled ? 'inst-form' : 'inst-form inst-form--row') . '" data-autoform data-inst-form="' . $iid . '">' . csrf_field()
+        . '<input type="hidden" name="action" value="save"><input type="hidden" name="instrument_id" value="' . $iid . '">'
+        . instrument_fields($ins, $labeled)
+        . '<button class="btn btn--ghost btn--sm" type="submit" data-autoform-hide>保存</button></form>';
+}
+
+/** 削除（使われている楽器は統合先を選んで削除）。組み込みの楽器はグレーのゴミ箱 */
+function instrument_delete_form(array $ins, array $list): string
+{
+    $iid = (int)$ins['instrument_id'];
+    $used = (int)$ins['used'];
+    if (instrument_locked($ins['short_name'])) {
+        return trash_disabled('この楽器は削除できません');
+    }
+    $hidden = csrf_field() . '<input type="hidden" name="action" value="delete"><input type="hidden" name="instrument_id" value="' . $iid . '">';
+    if ($used === 0) {
+        return '<form method="post" class="inline-form" data-confirm="「' . h($ins['name']) . '（' . h($ins['short_name']) . '）」を削除します。よろしいですか？">' . $hidden
+            . '<button class="btn-trash" type="submit" aria-label="「' . h($ins['name']) . '」を削除" title="削除">' . icon('delete') . '</button></form>';
+    }
+    // 使われている楽器: 統合先を選んでから削除（出演記録・TAB 譜は統合先に付け替わる）
+    $options = '<option value="">統合先</option>';
+    foreach ($list as $to) {
+        if ((int)$to['instrument_id'] !== $iid) {
+            $options .= '<option value="' . (int)$to['instrument_id'] . '">' . h($to['short_name'] . ' ' . $to['name']) . '</option>';
+        }
+    }
+    return '<form method="post" class="row-form inst-admin__merge" data-confirm="「' . h($ins['name']) . '」の ' . $used . ' 件を選んだ楽器に付け替えて削除します。元に戻せません。よろしいですか？">' . $hidden
+        . '<select name="to_id" required aria-label="統合先の楽器">' . $options . '</select>'
+        . '<button class="btn-trash" type="submit" aria-label="「' . h($ins['name']) . '」を統合して削除" title="統合して削除">' . icon('merge') . '</button></form>';
+}
 
 render_header('楽器');
 ?>
@@ -120,101 +266,46 @@ render_header('楽器');
     <div>
         <?= admin_crumbs() ?>
         <h1 class="display display--sm">楽器</h1>
+        <div class="hero__actions">
+            <form method="post" data-confirm="すべての楽器を初期設定に戻します。よろしいですか？"><?= csrf_field() ?>
+                <input type="hidden" name="action" value="reset">
+                <button class="btn btn--ghost btn--sm" type="submit"<?= $changed ? '' : ' disabled' ?>><?= icon('restart_alt') ?> 初期設定に戻す</button>
+            </form>
+        </div>
     </div>
-    <dl class="stats"><div><dt>固定</dt><dd><?= $lockedCount ?></dd></div><div><dt>追加</dt><dd><?= count($list) - $lockedCount ?></dd></div></dl>
+    <dl class="stats"><div><dt>楽器</dt><dd><?= count($list) ?></dd></div></dl>
 </section>
 
 <div class="card table-card">
     <div class="table-scroll table-scroll--flush">
-    <table class="table table--edit inst-admin">
-        <thead><tr><th>表示</th><th>色</th><th>略称</th><th>正式名称</th><th class="num">使用数</th><th></th></tr></thead>
-        <tbody>
-        <!-- 追加の行: 入力欄は form="inst-add" 属性で、下のフォームに属させる（表の中にフォームを広げられないため）。
-             プレビューは編集の行と同じ部品（setupInstrumentPreview が色・略称の入力に追従させる） -->
-        <tr id="row-new">
-            <td>
-                <span class="inst-pv inst-pv--custom" data-inst-preview style="--pv:<?= INSTRUMENT_DEFAULT_COLOR ?>" aria-hidden="true">
-                    <span class="inst-pv__bg inst-pv__bg--light"><span class="part" data-inst-preview-label>—</span></span>
-                    <span class="inst-pv__bg inst-pv__bg--dark"><span class="part" data-inst-preview-label>—</span></span>
-                </span>
-            </td>
-            <td>
-                <span class="inst-admin__colorbox">
-                    <input type="color" name="color" value="<?= INSTRUMENT_DEFAULT_COLOR ?>" form="inst-add" aria-label="追加する楽器の色" class="inst-admin__color" data-inst-color>
-                    <input type="text" value="<?= INSTRUMENT_DEFAULT_COLOR ?>" maxlength="7" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="追加する楽器の色コード" class="inst-admin__hex" data-inst-hex>
-                </span>
-            </td>
-            <td><input autocomplete="off" name="short_name" maxlength="10" required form="inst-add" placeholder="略称" aria-label="追加する楽器の略称" class="inst-admin__short"></td>
-            <td><input autocomplete="off" name="name" maxlength="30" required form="inst-add" placeholder="正式名称" aria-label="追加する楽器の正式名称" class="inst-admin__name"></td>
+    <table class="table table--edit table--rowedit inst-admin">
+        <!-- 追加の行（並び替えの tbody の外に置く）: 入力欄は form="inst-add" 属性で、下のフォームに属させる（表の中にフォームを広げられないため） -->
+        <tbody class="only-wide">
+        <tr id="row-new" data-inst-box>
+            <td></td>
+            <td><?= instrument_preview(null) ?></td>
+            <td><div class="inst-form inst-form--row"><?= instrument_fields(null, false, 'inst-add') ?></div></td>
             <td></td>
             <td class="num"><button class="btn btn--sm" type="submit" form="inst-add" aria-label="楽器を追加" title="追加"><?= icon('add') ?></button></td>
         </tr>
+        </tbody>
+        <tbody class="only-narrow">
+        <tr><td colspan="4"><button class="btn btn--sm" type="button" data-sheet-open="add-inst" aria-label="楽器を追加" title="追加"><?= icon('add') ?></button></td></tr>
+        </tbody>
+        <tbody data-sort-save="instrument">
         <?php foreach ($list as $ins):
             $iid = (int)$ins['instrument_id'];
-            $used = (int)$ins['used'];
-            $cls = instrument_class($ins['short_name']);
         ?>
-            <tr id="row-<?= $iid ?>">
-            <?php if (instrument_locked($ins['short_name'])): ?>
-                <!-- 固定楽器のプレビュー: ダーク側は data-theme="dark" を付けて、app.css の [data-theme="dark"] の本物の色を使う
-                     （ライト側は app.css の .inst-pv__bg--light で、ダーク表示中でも明るい色に固定している） -->
+            <tr id="row-<?= $iid ?>" data-sort-id="<?= $iid ?>" data-inst-box data-inst-id="<?= $iid ?>">
+                <td><?= sort_handle($ins['name']) ?></td>
                 <td>
-                    <span class="inst-pv" aria-hidden="true">
-                        <span class="inst-pv__bg inst-pv__bg--light"><span class="part part--<?= h($cls) ?>"><?= h($ins['short_name']) ?></span></span>
-                        <span class="inst-pv__bg inst-pv__bg--dark" data-theme="dark"><span class="part part--<?= h($cls) ?>"><?= h($ins['short_name']) ?></span></span>
-                    </span>
+                    <span class="only-wide"><?= instrument_preview($ins) ?></span>
+                    <span class="only-narrow inst-admin__chip"><span class="part part--<?= h(instrument_class($ins['short_name'])) ?>" data-inst-chip><?= h($ins['short_name']) ?></span><span class="rowedit-name"><?= h($ins['name']) ?></span></span>
                 </td>
-                <td></td>
-                <td class="strong"><?= h($ins['short_name']) ?></td>
-                <td><?= h($ins['name']) ?></td>
-                <td class="num"><?= $used ?></td>
-                <td class="num"><?= locked_mark('変更・削除不可') ?></td>
-            <?php else:
-                // 色が未設定（NULL）の楽器は、その他と同じグレーを初期値として出す
-                $color = is_hex_color($ins['color']) ? strtolower($ins['color']) : INSTRUMENT_DEFAULT_COLOR; ?>
-                <!-- 表示（プレビュー）: 実際の楽器ラベル（.part）を、ライト・ダークの両方で出す。色・略称を変えると app_admin.js の setupInstrumentPreview がその場で更新する。
-                     --pv に色を入れるだけ。ダークの自動調整（明るさを .78 以上に）は CSS 側で、本番のラベルと同じ式（lib/bootstrap.php の instrument_color_css）にしている -->
-                <td>
-                    <span class="inst-pv inst-pv--custom" data-inst-preview style="--pv:<?= h($color) ?>" aria-hidden="true">
-                        <span class="inst-pv__bg inst-pv__bg--light"><span class="part" data-inst-preview-label><?= h($ins['short_name']) ?></span></span>
-                        <span class="inst-pv__bg inst-pv__bg--dark"><span class="part" data-inst-preview-label><?= h($ins['short_name']) ?></span></span>
-                    </span>
-                </td>
-                <td>
-                    <!-- type="color" = ブラウザのカラーピッカー。値は必ず '#rrggbb'（小文字）で送られる。
-                         スマホのピッカーは色コードを打てないことがあるので、隣に色コードの入力欄を置く（name が無いので送信はされない。
-                         打った色は assets/app_admin.js の setupInstrumentHex がピッカーに写す＝送られるのはピッカーの値だけ。形の確認はサーバー側の is_hex_color のまま） -->
-                    <span class="inst-admin__colorbox">
-                        <input type="color" value="<?= h($color) ?>" aria-label="「<?= h($ins['name']) ?>」の色" class="inst-admin__color" data-inst-color data-inst-save="color" data-inst-id="<?= $iid ?>">
-                        <input type="text" value="<?= h($color) ?>" maxlength="7" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="「<?= h($ins['name']) ?>」の色コード" class="inst-admin__hex" data-inst-hex>
-                    </span>
-                </td>
-                <td><input autocomplete="off" name="short_name" value="<?= h($ins['short_name']) ?>" maxlength="10" required aria-label="略称" class="inst-admin__short autosave" data-inst-save="short_name" data-inst-id="<?= $iid ?>"></td>
-                <td><input autocomplete="off" name="name" value="<?= h($ins['name']) ?>" maxlength="30" required aria-label="正式名称" class="inst-admin__name autosave" data-inst-save="name" data-inst-id="<?= $iid ?>"></td>
-                <td class="num"><?= $used ?></td>
-                <td class="num">
-                    <?php if ($used === 0): ?>
-                        <form method="post" class="inline-form" data-confirm="「<?= h($ins['name']) ?>（<?= h($ins['short_name']) ?>）」を削除します。よろしいですか？"><?= csrf_field() ?>
-                            <input type="hidden" name="action" value="delete">
-                            <input type="hidden" name="instrument_id" value="<?= $iid ?>">
-                            <button class="btn-trash" type="submit" aria-label="「<?= h($ins['name']) ?>」を削除" title="削除"><?= icon('delete') ?></button>
-                        </form>
-                    <?php else: ?>
-                        <!-- 使われている楽器: 統合先を選んでから削除（出演記録・TAB 譜は統合先に付け替わる） -->
-                        <form method="post" class="row-form inst-admin__merge" data-confirm="「<?= h($ins['name']) ?>」の <?= $used ?> 件を選んだ楽器に付け替えて削除します。元に戻せません。よろしいですか？"><?= csrf_field() ?>
-                            <input type="hidden" name="action" value="delete">
-                            <input type="hidden" name="instrument_id" value="<?= $iid ?>">
-                            <select name="to_id" required aria-label="統合先の楽器">
-                                <option value="">統合先</option>
-                                <?php foreach ($list as $to): if ((int)$to['instrument_id'] === $iid) continue; ?>
-                                    <option value="<?= (int)$to['instrument_id'] ?>"><?= h($to['short_name'] . ' ' . $to['name']) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                            <button class="btn-trash" type="submit" aria-label="「<?= h($ins['name']) ?>」を統合して削除" title="統合して削除"><?= icon('merge') ?></button>
-                        </form>
-                    <?php endif; ?>
-                </td>
-            <?php endif; ?>
+                <td class="only-wide"><?= instrument_save_form($ins, false) ?></td>
+                <td class="num"><span class="muted inst-admin__used" <?= tip_attr('使用数') ?> tabindex="0"><?= (int)$ins['used'] ?></span></td>
+                <td class="num only-wide"><?= instrument_delete_form($ins, $list) ?></td>
+                <td class="num only-narrow"><?= row_edit_button('edit-inst-' . $iid, $ins['name']) ?></td>
             </tr>
         <?php endforeach; ?>
         </tbody>
@@ -222,4 +313,24 @@ render_header('楽器');
     <form method="post" id="inst-add"><?= csrf_field() ?><input type="hidden" name="action" value="add"></form>
     </div>
 </div>
+
+<?= sheet_open('add-inst', '楽器を追加') ?>
+    <form method="post" class="inst-form" data-inst-box><?= csrf_field() ?>
+        <input type="hidden" name="action" value="add">
+        <div class="sheet__group"><?= instrument_preview(null) ?></div>
+        <?= instrument_fields(null, true) ?>
+        <div class="sheet__foot"><button class="btn btn--primary btn--sm" type="submit"><?= icon('add') ?> 追加</button></div>
+    </form>
+<?= sheet_close() ?>
+
+<?php foreach ($list as $ins):
+    $iid = (int)$ins['instrument_id']; ?>
+    <?= sheet_open('edit-inst-' . $iid, $ins['name']) ?>
+        <div data-inst-box data-inst-id="<?= $iid ?>">
+            <div class="sheet__group"><?= instrument_preview($ins) ?></div>
+            <?= instrument_save_form($ins, true) ?>
+        </div>
+        <div class="sheet__foot"><?= instrument_delete_form($ins, $list) ?></div>
+    <?= sheet_close() ?>
+<?php endforeach; ?>
 <?php render_footer();

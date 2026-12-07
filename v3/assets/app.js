@@ -127,7 +127,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupHistoryDiff();
   setupOmnibusCount();
   setupInstrumentPreview();
-  setupInstrumentAutosave();
+  setupInstrumentSync();
   setupInstrumentColorPicker();
   setupBoardPanels();
   setupBoardPoll();
