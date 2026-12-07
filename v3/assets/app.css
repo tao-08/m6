@@ -3792,25 +3792,14 @@ span.signal { cursor: default; }
   .table--cards .cards__hide { display: none; }
 }
 
-/* ---- アカウント管理（users.php）: スマホは1人を1枚のカードにして、プルダウンをそのまま押せるようにする（シートを開く手間を省く）----
-   1行目: 入学年・名前・状態 / 2行目: メンバー / 3行目: 権限・退会処理 */
-@media (max-width: 760px) {
-  .table--users thead { display: none; }
-  .table--users, .table--users tbody { display: block; }
-  .table--users tr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
-  .table--users tr:last-child { border-bottom: 0; }
-  .table--users td { display: block; width: auto; padding: 0; border: 0; }
-  .table--users td:nth-child(1) { order: 1; }
-  .table--users td:nth-child(2) { order: 2; flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
-  .table--users td:nth-child(6) { order: 3; }
-  .table--users td:nth-child(4) { order: 4; flex: 1 1 100%; }
-  .table--users td:nth-child(5) { order: 5; flex: 0 1 45%; }
-  .table--users td:nth-child(7) { order: 6; flex: none; margin-left: auto; }
-  .table--users tr.is-me { background: var(--accent-soft); }
-  .table--users tr.is-me td { background: none; }
-  .table--users td:nth-child(3) { display: none; }
-  .table--users select { width: 100%; }
-}
+/* ---- アカウント管理（users.php）: 一覧は見るだけ（入学年・名前・権限・✎）。メンバー・権限・退会処理は ✎ のシートで変える
+   スマホはログインID・メンバーの列を .only-wide で隠す（.table--rowedit）---- */
+.users__name { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; overflow-wrap: anywhere; }
+.users__warn { display: inline-flex; color: var(--warn); cursor: help; }
+.users__warn[hidden] { display: none; }
+.users__role:empty { display: none; }
+.modal--sheet select[data-sheet-show] { width: 100%; }
+.invite-form .field > span { display: inline-flex; align-items: center; gap: 2px; }
 
 /* ---- 楽器（instruments.php）: スマホは「≡・ラベルと名前・使用数・✎」の1行。✎ で下のシートが開いて編集する（係・会場と同じ .table--rowedit）---- */
 @media (max-width: 760px) { .inst-admin__chip { display: inline-flex; align-items: center; gap: 8px; min-width: 0; } }
@@ -3838,5 +3827,5 @@ span.signal { cursor: default; }
 #artist-sheet .row-form input { width: auto; flex: 1 1 0; }
 #artist-sheet [data-artist-omnibus] { margin-right: auto; }
 @media (max-width: 760px) {
-  .table.table--users td.num, .table.artist-table td.num { width: auto; } /* .table .num の width: 1% に負けない */
+  .table.artist-table td.num { width: auto; } /* .table .num の width: 1% に負けない */
 }
