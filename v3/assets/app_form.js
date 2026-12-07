@@ -171,7 +171,7 @@ function setupAutoform() {
   status.className = 'autoform-status';
   status.hidden = true;
   status.setAttribute('role', 'status');
-  document.body.append(status);
+  // 状態アイコンは、元に戻す / やり直す（左下の .undo-float）の隣に置く。元に戻すを出さないページは、ほかの部品が置いた .undo-float があればその中に、無ければアイコンだけの箱を作る
 
   const info = new Map(); // フォーム → {state, rev（変えた回数）, sent（送った時点の rev）, timer}
   forms.forEach((f) => {
@@ -184,6 +184,7 @@ function setupAutoform() {
     const states = [...info.values()].map((i) => i.state);
     const top = ['error', 'saving', 'dirty'].find((s) => states.includes(s)) || 'saved';
     status.hidden = false;
+    host.hidden = false;
     status.dataset.state = top;
     status.dataset.tip = TEXT[top];
     status.setAttribute('aria-label', TEXT[top]);
@@ -218,11 +219,16 @@ function setupAutoform() {
   box.append(undoBtn, redoBtn);
   // data-autoform-no-undo を全フォームに付けたページは、元に戻すを出さない（時間割のように、同じページに別の元に戻す＝Ctrl+Z がある所）
   const withUndo = forms.some((f) => !f.hasAttribute('data-autoform-no-undo'));
-  if (withUndo) document.body.append(box);
+  const other = withUndo ? null : document.querySelector('.undo-float'); // 元に戻すを出さないページに、ほかの部品がもう置いている箱
+  const host = other || box;
+  if (!other) document.body.append(box);
+  if (!withUndo) undoBtn.remove(), redoBtn.remove();
+  undoBtn.hidden = redoBtn.hidden = true; // 履歴が無い間はボタンを出さない
+  host.append(status);
   const syncUndo = () => {
     undoBtn.disabled = undoStack.length === 0;
     redoBtn.disabled = redoStack.length === 0;
-    box.hidden = undoStack.length === 0 && redoStack.length === 0;
+    undoBtn.hidden = redoBtn.hidden = undoStack.length === 0 && redoStack.length === 0; // 履歴が無い間は、ボタンを出さない（状態アイコンだけ）
   };
   // 変わった入力値を1件の履歴にする（文字は入力が止まったとき・欄を離れたとき。1文字ごとには積まない）
   const commit = (form) => {

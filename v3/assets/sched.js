@@ -997,10 +997,10 @@
       live.syncDrag();
       try { localStorage.setItem('sched-drag', dragCb.checked ? '1' : '0'); } catch { /* 保存できない環境 */ }
     });
-    // 浮きボタンは表が画面に入っている間だけ出す（下の時間割などを編集しているときに、表の操作と取り違えないように）
-    const histBar = undoBtn?.closest('.undo-float');
-    if (histBar && 'IntersectionObserver' in window) {
-      new IntersectionObserver(([en]) => { histBar.hidden = !en.isIntersecting; }).observe(wrap);
+    // 元に戻す / やり直すは表が画面に入っている間だけ出す（下の時間割などを編集しているときに、表の操作と取り違えないように）。箱は残す（自動保存の状態アイコンが入っているため）
+    const histBtns = [undoBtn, redoBtn].filter(Boolean);
+    if (histBtns.length && 'IntersectionObserver' in window) {
+      new IntersectionObserver(([en]) => { histBtns.forEach((b) => { b.hidden = !en.isIntersecting; }); }).observe(wrap);
     }
     // 戻るボタンで、動かしている途中のまま保存されたページが戻ってきたときのため
     window.addEventListener('pageshow', (e) => { if (e.persisted) flipper.reset(); });

@@ -3780,8 +3780,8 @@ span.signal { cursor: default; }
 .undo-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; margin-bottom: 16px; }
 .board-post__meta--wrap { flex-wrap: wrap; } /* 通報の管理: 長いスレッド名や名義でスマホからはみ出さない */
 
-/* 自動保存の状態（右下に1つだけ。assets/app_form.js の setupAutoform）。説明は data-tip。押せない要素なので cursor を指定する */
-.autoform-status { position: fixed; right: 16px; bottom: var(--fab-base); z-index: 26; display: grid; place-items: center; width: 40px; height: 40px;
+/* 自動保存の状態（assets/app_form.js の setupAutoform）。左下の「元に戻す / やり直す」（.undo-float）の中に、ボタンの隣で出す。説明は data-tip。押せない要素なので cursor を指定する */
+.autoform-status { display: grid; place-items: center; width: 36px; height: 36px; flex: none;
   border-radius: var(--r-full); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-sm); color: var(--muted);
   cursor: default; transition: opacity var(--t-slow) ease, color var(--t-fast) ease; }
 .autoform-status[hidden] { display: none; }
