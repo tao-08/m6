@@ -398,9 +398,9 @@ $ym = youtube_match_bands([
     5 => $yb('ELLEGARDEN(岩崎)', ['ELLEGARDEN', 'エルレ']), 6 => $yb('ELLEGARDEN(鈴木)', ['ELLEGARDEN', 'エルレ']),
 ]);
 check('空白なし・大文字小文字の違いも当たる', [$ym['auto'][2] ?? null, $ym['auto'][3] ?? null, $ym['auto'][4] ?? null],
-    ['spitz______', 'fob________', 'mrs________']);
-check('2本あるバンドは自動で決めない', [$ym['bands'][1], isset($ym['auto'][1])], [['seka_______', 'sekamix____'], false]);
-check('別名＋括弧の名前で同名バンドを区別', [$ym['auto'][6] ?? null, $ym['bands'][5]], ['elle_______', []]);
+    [['spitz______'], ['fob________'], ['mrs________']]);
+check('2本あるバンドは両方を自動で選ぶ', [$ym['bands'][1], $ym['auto'][1] ?? null], [['seka_______', 'sekamix____'], ['seka_______', 'sekamix____']]);
+check('別名＋括弧の名前で同名バンドを区別', [$ym['auto'][6] ?? null, $ym['bands'][5]], [['elle_______'], []]);
 check('どれにも当たらない動画', $ym['unmatched'], ['other______']);
 $ym = youtube_match_bands([$yv('elle', '12月 エルレ')], [5 => $yb('ELLEGARDEN(岩崎)', ['エルレ']), 6 => $yb('ELLEGARDEN(鈴木)', ['エルレ'])]);
 check('括弧の名前が無ければ両方の候補にして自動では決めない', [$ym['bands'][5], $ym['bands'][6], $ym['auto']], [['elle_______'], ['elle_______'], []]);

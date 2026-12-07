@@ -1112,6 +1112,18 @@ span:is(.chapter-years__act, .chapter-years__state) { display: inline-flex; alig
 .yt-assign { margin: 0; }
 .yt-assign .youtube-icon { width: 20px; height: 14px; }
 .yt-leftover { margin: 0 0 8px; padding-left: 20px; line-height: 1.9; }
+.yt-picks { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; } /* 1バンドの動画の欄を縦に並べる。＋は一番下 */
+.yt-picks .live-pick, .yt-picks select { width: 100%; }
+/* 未割り当ての動画: 画面の右下に浮かせる（左下は 戻る・元に戻す が使う） */
+.yt-float { position: fixed; right: 16px; bottom: var(--fab-base); z-index: 25; width: min(360px, calc(100vw - 32px)); max-height: 45vh; overflow: auto;
+  background: var(--surface, #fff); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--shadow); padding: 8px 12px; }
+/* 0 本になったら、置いたまま下へ滑りながら透明にして消す（[hidden] の display: none !important では動きが付けられない。.undo-float と同じ） */
+.yt-float { transition: opacity var(--t-base) ease, translate var(--t-base) ease, visibility var(--t-base); }
+.yt-float[hidden] { display: block !important; opacity: 0; translate: 0 12px; visibility: hidden; pointer-events: none; }
+@starting-style { .yt-float { opacity: 0; translate: 0 12px; } }
+@media (prefers-reduced-motion: reduce) { .yt-float { transition: none; } }
+.yt-float > summary { cursor: pointer; font-weight: 600; font-size: var(--fs-sm); }
+.yt-float .yt-leftover { margin: 6px 0 0; font-size: var(--fs-sm); line-height: 1.6; }
 .slot__meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 0; font-size: var(--fs-xs); color: var(--muted); }
 .band-note { color: var(--text); } /* バンドのメモ（band.note）。鍵盤の貸出だけでなく何でも書く */
 .slot--mine .slot__body { border-color: color-mix(in srgb, var(--accent) 55%, transparent);
@@ -3804,6 +3816,7 @@ span.signal { cursor: default; }
 @media (max-width: 760px) {
   .table--cards thead { display: none; }
   .table--cards, .table--cards tbody { display: block; }
+  .table--yt.table--cards tr.is-warn { background: var(--warn-bg); }
   .table--cards tr { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
   .table--cards tr:last-child { border-bottom: 0; }
   .table--cards td { display: block; width: auto; padding: 0; border: 0; }
@@ -3820,6 +3833,8 @@ span.signal { cursor: default; }
   .table--cards tr.is-me td { background: none; }
   .table--cards tr.cards__cont { padding-top: 2px; }
   .table--cards td.cards__half { flex: 1 1 140px; min-width: 0; margin-top: 8px; white-space: normal; } /* 並べる欄（メンバーとセットリスト）。狭いときは縦に積む */
+  .table--cards td.cards__wide { order: 1; flex: 0 0 100%; margin-top: 8px; white-space: normal; } /* 1行まるごと使う欄（プルダウン・ファイルの選択） */
+  .table--cards td.cards__wide select { min-width: 0; max-width: none; }
   .table--cards .band-cell .live-year { display: inline; }
   .table--cards .band-cell > * { max-width: none; }
 }

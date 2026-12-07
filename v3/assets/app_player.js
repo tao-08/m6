@@ -16,7 +16,7 @@ function setupYoutubeLeftover() {
     const picked = new Set(selects.map((s) => s.value));
     // ほかの行で選んでいる動画は薄く（ポップアップにも app_form.js が写す）
     selects.forEach((s) => [...s.options].forEach((o) => {
-      o.classList.toggle('is-muted', o.value !== '' && o.value !== 'keep' && o.value !== s.value && picked.has(o.value));
+      o.classList.toggle('is-muted', o.value !== '' && !o.value.startsWith('keep:') && o.value !== s.value && picked.has(o.value));
     }));
     let left = 0;
     box.querySelectorAll('[data-yt-video]').forEach((li) => {
@@ -26,6 +26,20 @@ function setupYoutubeLeftover() {
     box.querySelector('[data-yt-left-count]').textContent = left;
     box.hidden = left === 0;
   };
+  // ＋: そのバンドの動画の欄をもう1つ足す（最後の欄をコピーして「なし」に戻す。見た目の変換は setupSelectPick がやり直す）
+  form.addEventListener('click', (e) => {
+    const add = e.target.closest('[data-yt-add]');
+    if (!add) return;
+    const last = add.parentElement.querySelectorAll('select');
+    const wrap = last[last.length - 1].closest('.live-pick') ?? last[last.length - 1];
+    const copy = wrap.cloneNode(true);
+    const sel = copy.querySelector('select');
+    sel.querySelector('option[value^="keep:"]')?.remove();
+    sel.value = '';
+    wrap.after(copy);
+    update();
+  });
+  if (window.matchMedia('(max-width: 760px)').matches) box.open = false; // スマホは閉じておく（画面が狭いので）
   form.addEventListener('change', update); // setupSelectPick のポップアップで選んでも change が出る
   update();
 }

@@ -56,7 +56,7 @@ const CHANGE_ACTIONS = [
 const CHANGE_KEEP_DAYS = 365;
 
 /** バンドの snapshot に入れる表（どれも band_id を持つ） */
-const CHANGE_BAND_CHILDREN = ['band_member', 'band_check_member', 'song', 'song_performer', 'band_like', 'check_dismiss', 'band_drive_file'];
+const CHANGE_BAND_CHILDREN = ['band_member', 'band_check_member', 'song', 'song_performer', 'band_like', 'check_dismiss', 'band_drive_file', 'band_video'];
 
 /** SQL に名前を入れてよい表（ここに書いたものだけ。外から来た文字は入れない） */
 const CHANGE_TABLES = ['live', 'live_day', 'live_break', 'band', ...CHANGE_BAND_CHILDREN,
@@ -465,6 +465,11 @@ function restore_band(PDO $pdo, int $id, array $snap): int
     // ドライブのファイル（migrations/102 より前の履歴には無いので ?? []）
     foreach ($snap['band_drive_file'] ?? [] as $f) {
         change_insert($pdo, 'band_drive_file', $f, true);
+    }
+
+    // 2本目以降の YouTube（band_video。履歴に入れる前の記録には無いので ?? []）
+    foreach ($snap['band_video'] ?? [] as $v) {
+        change_insert($pdo, 'band_video', $v, true);
     }
 
     // いいね・✕: 前の分と今の分を両方入れる（同じ人は主キーで1つ。消えたアカウントの分は入れない）
