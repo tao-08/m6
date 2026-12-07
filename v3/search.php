@@ -423,26 +423,18 @@ render_header($filterLabel ?? ($q !== '' ? "「{$q}」の検索結果" : '検索
             <div class="card table-card">
                 <div class="table-scroll table-scroll--flush">
                 <!-- artist.php の演奏履歴と同じ形（バンド名の下にライブ。スマホはカード型）
-                     ⚠ 実機で確かめるまで管理者だけ（$newTable）。全員に出すときは else 側（元の4列）を消す -->
-                <?php $newTable = is_admin(); ?>
-                <table class="table<?= $newTable ? ' table--cards' : '' ?>">
-                    <thead><tr><?= $newTable ? '<th>バンド</th>' : '<th>バンド名</th><th>ライブ</th>' ?><th>メンバー</th><th>セットリスト</th></tr></thead>
+                     -->
+                <table class="table table--cards">
+                    <thead><tr><th>バンド</th><th>メンバー</th><th>セットリスト</th></tr></thead>
                     <tbody>
                     <?php foreach ($bands as $i => $b): $bandId = (int)$b['band_id'];
-                        $isMine = $newTable && $user['member_id'] && in_array((int)$user['member_id'], array_map('intval', array_column($lineups[$bandId] ?? [], 'member_id')), true); // 自分が出たバンド ?>
+                        $isMine = $user['member_id'] && in_array((int)$user['member_id'], array_map('intval', array_column($lineups[$bandId] ?? [], 'member_id')), true); // 自分が出たバンド ?>
                         <tr id="band-n<?= $i + 1 ?>"<?= $isMine ? ' class="is-me"' : '' ?>>
-                            <?php if (!$newTable): ?>
-                            <td class="strong"><a href="band?id=<?= $bandId ?>"><?= h($b['name']) ?></a>
-                                <?php if ($b['note']): ?><div><span class="band-note"><?= icon('sticky_note_2') ?> <?= h($b['note']) ?></span></div><?php endif; ?></td>
-                            <td class="nowrap"><a href="live?id=<?= (int)$b['live_id'] ?>#day-<?= (int)$b['live_day_id'] ?>"><?= h(fmt_year($b['year'])) ?> <?= h($b['live_name']) ?></a>
-                                <div class="muted small"><?= h($b['label']) ?> <?= h(fmt_date($b['date'])) ?></div></td>
-                            <?php else: ?>
                             <td class="band-cell cards__title">
                                 <div class="band-cell__live"><a href="live?id=<?= (int)$b['live_id'] ?>#day-<?= (int)$b['live_day_id'] ?>"><?= h(fmt_year($b['year'])) ?> <?= h($b['live_name']) ?> <?= h($b['label']) ?></a><?= $isMine ? ' <span class="tag tag--mine label-inline">出演</span>' : '' ?></div>
                                 <div class="band-cell__date"><a class="band-cell__name" href="band?id=<?= $bandId ?>"><?= h($b['name']) ?></a>
                                     <span class="nowrap"><?= h(fmt_date($b['date'])) ?></span></div>
                                 <?php if ($b['note']): // メモで当たったときに理由が分かるように（live.php と同じ見た目） ?><div><span class="band-note"><?= icon('sticky_note_2') ?> <?= h($b['note']) ?></span></div><?php endif; ?></td>
-                            <?php endif; ?>
                             <td class="cards__half">
                                 <?php if (!empty($lineups[$bandId])): ?>
                                     <ul class="artist-lineup">
@@ -483,27 +475,25 @@ render_header($filterLabel ?? ($q !== '' ? "「{$q}」の検索結果" : '検索
             <h2 class="section-title">ライブ <span class="muted"><?= count($lives) ?></span></h2>
             <div class="card table-card">
                 <div class="table-scroll table-scroll--flush">
-                <!-- スマホはカード型（日程ごとに1枚）。⚠ 実機で確かめるまで管理者だけ（$newLiveTable）。全員に出すときは分岐を外す -->
-                <?php $newLiveTable = is_admin(); ?>
-                <table class="table<?= $newLiveTable ? ' table--cards' : '' ?>">
+                <table class="table table--cards"><!-- スマホはカード型（日程ごとに1枚） -->
                     <thead><tr><th>ライブ</th><th>日程</th><th>日付</th><th>会場</th></tr></thead>
                     <tbody>
                     <?php foreach ($lives as $l):
                         $liveId = (int)$l['live_id'];
                         $days = $daysByLive[$liveId] ?? [];
                         foreach ($days as $i => $d): ?>
-                        <tr<?= $newLiveTable ? ' class="' . ($i > 0 ? 'cards__cont ' : '') . ($i < count($days) - 1 ? 'cards__join' : '') . '"' : '' ?>>
-                            <?php if ($newLiveTable && $i === 0): // スマホ用: rowspan は使えないので、ライブ名を1行目に出す。同じライブの日程は1枚のカードにまとめる（PC では隠す） ?>
+                        <tr class="<?= ($i > 0 ? 'cards__cont ' : '') . ($i < count($days) - 1 ? 'cards__join' : '') ?>">
+                            <?php if ($i === 0): // スマホ用: rowspan は使えないので、ライブ名を1行目に出す。同じライブの日程は1枚のカードにまとめる（PC では隠す） ?>
                                 <td class="cards__only cards__title"><a href="live?id=<?= $liveId ?>"><?= h(fmt_year($l['year'])) ?> <?= h($l['name']) ?></a></td>
                             <?php endif; ?>
                             <?php if ($i === 0): // ライブ名は日程の数だけ縦に結合して1回だけ出す ?>
-                                <td class="strong nowrap<?= $newLiveTable ? ' cards__hide' : '' ?>" rowspan="<?= count($days) ?>"><a href="live?id=<?= $liveId ?>"><?= h(fmt_year($l['year'])) ?> <?= h($l['name']) ?></a></td>
+                                <td class="strong nowrap cards__hide" rowspan="<?= count($days) ?>"><a href="live?id=<?= $liveId ?>"><?= h(fmt_year($l['year'])) ?> <?= h($l['name']) ?></a></td>
                             <?php endif; ?>
-                            <td class="nowrap<?= $newLiveTable ? ' cards__meta' : '' ?>"><a href="live?id=<?= $liveId ?>#day-<?= (int)$d['live_day_id'] ?>"><?= h($d['label']) ?></a>
-                                <?php if ($d['note']): ?><div class="muted small<?= $newLiveTable ? ' cards__hide' : '' ?>"><?= h($d['note']) ?></div><?php endif; ?></td>
-                            <td class="muted nowrap<?= $newLiveTable ? ' cards__meta' : '' ?>"><?= $d['held_on'] !== null ? h(fmt_date($d['held_on'])) : '—' ?></td>
-                            <td<?= $newLiveTable ? ' class="cards__meta"' : '' ?>><?= $d['venue'] !== null ? '<a href="venue?id=' . (int)$d['venue_id'] . '">' . h($d['venue']) . '</a>' : '<span class="muted">—</span>' ?></td>
-                            <?php if ($newLiveTable && $d['note']): // スマホ: メモは日程の下の1行に（PC では隠す） ?>
+                            <td class="nowrap cards__meta"><a href="live?id=<?= $liveId ?>#day-<?= (int)$d['live_day_id'] ?>"><?= h($d['label']) ?></a>
+                                <?php if ($d['note']): ?><div class="muted small cards__hide"><?= h($d['note']) ?></div><?php endif; ?></td>
+                            <td class="muted nowrap cards__meta"><?= $d['held_on'] !== null ? h(fmt_date($d['held_on'])) : '—' ?></td>
+                            <td class="cards__meta"><?= $d['venue'] !== null ? '<a href="venue?id=' . (int)$d['venue_id'] . '">' . h($d['venue']) . '</a>' : '<span class="muted">—</span>' ?></td>
+                            <?php if ($d['note']): // スマホ: メモは日程の下の1行に（PC では隠す） ?>
                                 <td class="cards__only cards__meta cards__note"><?= h($d['note']) ?></td>
                             <?php endif; ?>
                         </tr>
