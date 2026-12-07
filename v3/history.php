@@ -238,8 +238,10 @@ render_header('変更履歴');
     foreach ($ops as $o) {
         $days[substr((string)$o['created_at'], 0, 10)][] = $o;
     }
-    $thisYear = date('Y');
-    foreach ($days as $day => $dayOps): ?>
+    $thisYear = date('Y'); ?>
+    <div class="history-layout">
+    <div class="history-layout__list">
+    <?php foreach ($days as $day => $dayOps): ?>
         <h2 class="history-day"><?= substr($day, 0, 4) !== $thisYear ? h(substr($day, 0, 4)) . '/' : '' ?><?= h(fmt_date($day)) ?></h2>
         <ol class="card history-list">
             <?php foreach ($dayOps as $o):
@@ -279,6 +281,15 @@ render_header('変更履歴');
             <?php endforeach; ?>
         </ol>
     <?php endforeach; ?>
+    </div>
+    <?php // 広い画面は右の欄に、狭い画面は下から出るシートに、同じ中身を出す（app_admin.js の setupHistorySheet） ?>
+    <aside class="card history-pane" id="history-pane" aria-live="polite">
+        <h2 class="history-pane__title modal__title"></h2>
+        <div class="history-sheet__meta"></div>
+        <div class="history-sheet__diff"></div>
+        <div class="history-sheet__foot"></div>
+    </aside>
+    </div>
     <?= sheet_open('history-sheet', '') ?>
         <div class="history-sheet__meta"></div>
         <div class="history-sheet__diff"></div>

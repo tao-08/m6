@@ -1631,6 +1631,15 @@ button.history-row__main:hover { background: var(--surface-2); }
 .history-sheet__foot { margin-top: 12px; display: grid; gap: 6px; }
 .history-sheet__foot p { margin: 0; }
 .history-sheet__foot .icon { font-size: 16px; vertical-align: -3px; }
+/* 広い画面: 左に一覧、右に選んだ履歴の詳細（スクロールしても付いてくる）。狭い画面は欄を隠してシートを使う */
+@media (min-width: 1000px) {
+  .history-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: 20px; align-items: start; }
+  .history-pane { position: sticky; top: 76px; max-height: calc(100dvh - 96px); overflow: auto; }
+  .history-pane[hidden] { display: none; }
+  button.history-row__main.is-selected { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--text); } /* 差分の赤と紛れないよう、選択は無彩色 */
+}
+@media (max-width: 999px) { .history-pane { display: none; } }
+.history-pane__title { margin: 0 0 8px; font-size: var(--fs-lg); overflow-wrap: anywhere; }
 .history-sheet__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .history-pager { display: flex; justify-content: space-between; gap: 8px; margin-top: 14px; }
 /* 戻す前の確認（history.php?op=ID）: 変わるもの1つ = 1枚。「今」は赤、「戻した後」は緑の薄い背景 */
