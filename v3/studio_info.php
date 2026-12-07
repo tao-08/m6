@@ -11,7 +11,7 @@
  *  編集（ログインしている人なら誰でも。can_edit_studio）: 各カードの「編集」を開くとフォームが出る
  *    変更は編集履歴に残り、ページの下の「編集履歴」から変更前に復元できる（lib/studio_history.php。削除したスタジオは一覧の「削除済み」から）
  *
- *  ■ 自動保存（assets/studio_info.js の「自動保存」。フォームの <form data-autosave>）
+ *  ■ 自動保存（assets/studio_info.js の「自動保存」。フォームの <form data-autoform data-autoform-no-undo>）
  *    編集フォームは、入力・選択・削除・並び替えのたびに自動で保存される（「保存」ボタンは JS が動いているときは隠れ、状態のアイコンに替わる）。
  *    ・対象: 基本情報 / 部屋 / 割引区分 / 料金 / パック / レンタル / 機材（save_info 〜 save_equipment）
  *    ・対象外: save_areas（エリアの名前変更）。エリア名の変更は全スタジオに及び、同じ名前にそろえると統合されてしまう。
@@ -258,17 +258,14 @@ function studio_time_pair(array $names, int $start, int $end): string
 }
 
 /**
- * 編集フォームの末尾に置く「保存」ボタンと、自動保存の状態アイコン（<form data-autosave> 用）
- *   ・ふだんは「保存」ボタンのまま（JS が動かない環境でも保存できる）。assets/studio_info.js が動くと、フォームに .is-autosave が付いて
- *     ボタンは隠れ、代わりに状態アイコンが出る（CSS: studio_info.css の .sinfo-autosave）
- *   ・状態アイコン = 押しても何も実行されない状態表示なので、説明は data-tip（共通のポップアップ）で付ける。
- *     data-state と中のアイコン・説明の文字は、JS が状態（保存済み・保存中・未保存・空欄・失敗）に合わせて書き換える
+ * 編集フォームの末尾に置く「保存」ボタン（<form data-autoform data-autoform-no-undo> 用）
+ *   ふだんはボタンのまま（JS が動かない環境でも保存できる）。共通の自動保存（assets/app_form.js）が動くと、data-autoform-hide のボタンは隠れ、
+ *   状態は画面右下のアイコンに出る
  *   $title = ボタンの説明（title。JS が動かないときだけ見える）
  */
 function studio_save_button(string $title = ''): string
 {
-    return '<button type="submit" class="btn btn--primary btn--sm sinfo-save"' . ($title !== '' ? ' title="' . h($title) . '"' : '') . '>' . icon('save') . ' 保存</button>'
-        . '<span class="sinfo-autosave" data-autosave-status data-state="saved" role="status" aria-label="保存済み" ' . tip_attr('保存済み') . '>' . icon('cloud_done') . '</span>';
+    return '<button type="submit" class="btn btn--primary btn--sm sinfo-save" data-autoform-hide' . ($title !== '' ? ' title="' . h($title) . '"' : '') . '>' . icon('save') . ' 保存</button>';
 }
 
 /** 0 以上の整数の文字列か（料金・台数の入力チェック用）。ctype_digit = 全部が 0〜9 の文字か */
@@ -1085,7 +1082,7 @@ render_header($studio['name'], 'tools');
         </div>
         <?php endif; ?>
         <?php $areaList = studio_areas($pdo); ?>
-        <form method="post" class="sinfo-edit__form" data-autosave>
+        <form method="post" class="sinfo-edit__form" data-autoform data-autoform-no-undo>
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="save_info">
             <input type="hidden" name="studio_id" value="<?= $studioId ?>">
@@ -1135,7 +1132,7 @@ render_header($studio['name'], 'tools');
         <?php if ($areaList): ?>
         <details class="sinfo-edit">
             <summary><?= icon('edit') ?> エリアを編集</summary>
-            <!-- このフォームだけは自動保存しない（data-autosave なし）: エリア名の変更は全スタジオに及び、同じ名前にそろえると統合される。
+            <!-- このフォームだけは自動保存しない（data-autoform なし）: エリア名の変更は全スタジオに及び、同じ名前にそろえると統合される。
                  入力の途中で保存されて意図しない統合が起きないよう、「保存」ボタンで確認してから送る -->
             <form method="post" class="sinfo-edit__form" data-reorder data-confirm="エリア名を空にしたエリアは、全スタジオで未設定になります。保存しますか？">
                 <?= csrf_field() ?>
@@ -1451,7 +1448,7 @@ render_header($studio['name'], 'tools');
                 </div>
             <?php endforeach; ?>
         </div>
-        <form method="post" class="sinfo-edit__form sinfo-rate-edit<?= count($discounts) > 1 ? ' sinfo-rate-edit--stack' : '' ?><?= $discounts ? ' sinfo-rate-edit--disc' : '' ?>" data-autosave>
+        <form method="post" class="sinfo-edit__form sinfo-rate-edit<?= count($discounts) > 1 ? ' sinfo-rate-edit--stack' : '' ?><?= $discounts ? ' sinfo-rate-edit--disc' : '' ?>" data-autoform data-autoform-no-undo>
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="save_rates">
             <input type="hidden" name="studio_id" value="<?= $studioId ?>">
@@ -1486,7 +1483,7 @@ render_header($studio['name'], 'tools');
     <!-- 割引区分（学割・U20 …）の編集。使える曜日を選ぶと、シミュレーションがその曜日以外では割引を使わない -->
     <details class="sinfo-edit">
         <summary><?= icon('edit') ?> 割引区分を編集</summary>
-        <form method="post" class="sinfo-edit__form" data-autosave data-confirm="区分名を空にした区分は、その区分の料金も削除されます。保存しますか？">
+        <form method="post" class="sinfo-edit__form" data-autoform data-autoform-no-undo data-confirm="区分名を空にした区分は、その区分の料金も削除されます。保存しますか？">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="save_discounts">
             <input type="hidden" name="studio_id" value="<?= $studioId ?>">
@@ -1524,7 +1521,7 @@ render_header($studio['name'], 'tools');
     <!-- 部屋（名前・広さ）の編集。同じカードの中に置く。部屋を削除するとその部屋の料金・パック・機材も消える（FK の CASCADE）ので確認ダイアログ付き -->
     <details class="sinfo-edit">
         <summary><?= icon('edit') ?> 部屋を編集</summary>
-        <form method="post" class="sinfo-edit__form" data-autosave data-reorder data-confirm="部屋名を空にした部屋は、その部屋の料金・パック・機材も削除されます。保存しますか？">
+        <form method="post" class="sinfo-edit__form" data-autoform data-autoform-no-undo data-reorder data-confirm="部屋名を空にした部屋は、その部屋の料金・パック・機材も削除されます。保存しますか？">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="save_rooms">
             <input type="hidden" name="studio_id" value="<?= $studioId ?>">
@@ -1688,7 +1685,7 @@ $packRoomLines = function (array $row) use ($packRoomIds): array {
     <?php if ($canEdit): ?>
     <details class="sinfo-edit">
         <summary><?= icon('edit') ?> 編集</summary>
-        <form method="post" class="sinfo-edit__form" data-autosave>
+        <form method="post" class="sinfo-edit__form" data-autoform data-autoform-no-undo>
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="save_packs">
             <input type="hidden" name="studio_id" value="<?= $studioId ?>">
@@ -1770,7 +1767,7 @@ $packRoomLines = function (array $row) use ($packRoomIds): array {
     <?php if ($canEdit): ?>
     <details class="sinfo-edit">
         <summary><?= icon('edit') ?> 編集</summary>
-        <form method="post" class="sinfo-edit__form" data-autosave>
+        <form method="post" class="sinfo-edit__form" data-autoform data-autoform-no-undo>
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="save_rentals">
             <input type="hidden" name="studio_id" value="<?= $studioId ?>">
@@ -1833,7 +1830,7 @@ $packRoomLines = function (array $row) use ($packRoomIds): array {
     <?php if ($canEdit): ?>
     <details class="sinfo-edit">
         <summary><?= icon('edit') ?> 編集</summary>
-        <form method="post" class="sinfo-edit__form" data-autosave>
+        <form method="post" class="sinfo-edit__form" data-autoform data-autoform-no-undo>
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="save_equipment">
             <input type="hidden" name="studio_id" value="<?= $studioId ?>">

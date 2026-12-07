@@ -36,93 +36,28 @@ function setupKanaAi() {
 }
 
 /**
- * 入力欄 1 つを「入力が止まって約0.8秒後に自動保存」にする共通の部品（管理 > アーティスト・楽器の管理）。
- *   input    … 対象の欄
- *   opts.url / opts.body(value) … 送り先と、送る JSON（value = 整えた入力値）
- *   opts.required … true なら空のときは送らず赤くするだけ
- *   opts.onSaved(savedValue) … 保存できたあとの処理（返ってきた値は、サーバーが整えたもの）
- *   opts.debounce … false なら入力が止まっても送らず、確定（change）したときだけ送る
- *   デバウンスとは: 入力のたびに送るとサーバーも DB も忙しくなるので、「入力が止まってから1回だけ」送る業界標準の工夫。
- *   確定（change = 欄を離れた・ピッカーを閉じた）ときは待たずにすぐ送る。ページを離れる直前も、待っている分は keepalive で送りきる。
- *   見た目: 保存中 .is-saving / 成功 .is-saved（緑の枠が少しだけ出る）/ 失敗 .is-error ＋ 画面上部にエラー
- */
-function bindAutosave(input, opts) {
-  const DELAY_MS = 800;
-  let timer = null;
-  let saved = input.value;  // 最後に保存できた値（同じ値なら送らない）
-  let seq = 0;              // 送った順番。遅れて返ってきた古い返事で、新しい入力を上書きしないため
-
-  const save = async (keepalive = false) => {
-    clearTimeout(timer);
-    timer = null;
-    const value = input.value.trim();
-    if (value === saved.trim()) { input.classList.remove('is-saving', 'is-error'); return; }
-    // 必須の欄を空のまま送ると必ずエラーになるので、送らずに赤くするだけ
-    if (opts.required && value === '') { input.classList.add('is-error'); return; }
-    const mine = ++seq;
-    input.classList.remove('is-error', 'is-saved');
-    input.classList.add('is-saving');
-    try {
-      const data = await apiPost(opts.url, opts.body(value), '保存できませんでした', { keepalive });
-      if (mine !== seq) return; // もっと新しい入力を送っている。そちらの結果に任せる
-      saved = data.value;
-      if (input.value.trim() === value && input.type !== 'color') input.value = data.value; // サーバーが整えた形に直す。入力の続きがあれば触らない
-      input.classList.remove('is-saving');
-      input.classList.add('is-saved');
-      setTimeout(() => input.classList.remove('is-saved'), 1200);
-      opts.onSaved?.(data.value);
-    } catch (e) {
-      if (mine !== seq) return;
-      input.classList.remove('is-saving');
-      input.classList.add('is-error');
-      flashToast(e.message, 'error');
-    }
-  };
-
-  // 入力のたびに「0.8秒後に保存」を予約し直す（= デバウンス）。touch() は外から同じ予約をしたいとき用
-  const touch = () => {
-    input.classList.remove('is-error', 'is-saved');
-    clearTimeout(timer);
-    timer = setTimeout(save, DELAY_MS);
-  };
-  // opts.debounce === false: 打っている途中では送らず、欄を離れた（change）ときだけ保存する
-  if (opts.debounce === false) input.addEventListener('input', () => input.classList.remove('is-error', 'is-saved'));
-  else input.addEventListener('input', touch);
-  input.addEventListener('change', () => save());
-  // ページを離れる（別タブへ移る・閉じる）直前に、待っている分があれば送る
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden' && timer !== null) save(true);
-  });
-  return { touch };
-}
-
-/**
- * 管理 > アーティスト（admin_artists.php）の名前・ふりがな・別称を、保存ボタンなしで自動保存する。
- *   対象: input[data-artist-save="name|name_kana|aliases"][data-artist-id]（送り先は api_artist_save.php）
- *   打ち途中の名前（「YOAS」など）が検索・バンドに出ないよう、欄を離れたときだけ保存する
+ * 管理 > アーティスト（admin_artists.php）の名前・ふりがな・別称は、行ごとの form[data-autoform data-autoform-blur]（共通の自動保存。app_form.js）が保存する。
+ *   ここは保存できたあとの後始末だけ: 絞り込みの候補が見る読み（data-kana / data-alias）と、名前を含む文（統合・削除の確認、見出し）を新しい値にする
  *   スマホでは欄がシートに移っているので、行は closest('tr') ではなく id で探す
  */
 function setupArtistAutosave() {
-  document.querySelectorAll('input[data-artist-save]').forEach((input) => {
-    const field = input.dataset.artistSave;
-    bindAutosave(input, {
-      url: 'api_artist_save',
-      body: (value) => ({ artist_id: Number(input.dataset.artistId), field, value }),
-      required: field === 'name',
-      debounce: false,
-      onSaved: (v) => {
-        if (field === 'name') syncArtistRow(input, v);
-        else { const row = artistRow(input); if (row) row.dataset[field === 'name_kana' ? 'kana' : 'alias'] = v; } // 絞り込みの候補が見る読み
-      },
-    });
-  });
+  document.addEventListener('autoform:saved', (e) => {
+    const form = e.target;
+    const id = form.id?.startsWith('artist-form-') ? form.id.slice('artist-form-'.length) : '';
+    const row = id ? document.getElementById(`row-${id}`) : null;
+    if (!row) return;
+    const name = form.elements.name.value.trim();
+    if (name !== '') syncArtistRow(form.elements.name, name);
+    row.dataset.kana = form.elements.name_kana.value.trim();
+    row.dataset.alias = form.elements.aliases.value.trim();
+  }, true); // autoform:saved は伝わらない（bubbles なし）イベントなので、capture で拾う
 }
 
-const artistRow = (input) => document.getElementById(`row-${input.dataset.artistId}`);
+const artistRow = (input) => document.getElementById(`row-${input.form?.id.replace('artist-form-', '')}`);
 
 /**
  * スマホの ✎（[data-artist-edit]）で、下からのシート（#artist-sheet）に行の入力欄・統合・削除を移して開く。閉じたら行に戻す。
- *   要素ごと移すので、自動保存（bindAutosave）や確認ダイアログはそのまま動く。シートを1つにするのは、アーティストが数百あるため
+ *   要素ごと移すので、自動保存（欄は form 属性で行のフォームに属したまま）や確認ダイアログはそのまま動く。シートを1つにするのは、アーティストが数百あるため
  *   行の [data-artist-slot="x"] の中身 ⇄ シートの [data-sheet-slot="x"]
  */
 function setupArtistSheet() {
@@ -149,7 +84,7 @@ function setupArtistSheet() {
   sheet.addEventListener('close', () => {
     if (!row) return;
     // 欄にいたまま閉じたときも保存する（値が変わっていなければ送らない）
-    sheet.querySelectorAll('input[data-artist-save]').forEach((input) => input.dispatchEvent(new Event('change')));
+    sheet.querySelectorAll('input[form^="artist-form-"]').forEach((input) => input.dispatchEvent(new Event('change', { bubbles: true })));
     move(sheet, row, 'data-sheet-slot', 'data-artist-slot');
     row = null;
   });

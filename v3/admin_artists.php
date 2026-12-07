@@ -17,6 +17,8 @@ require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/repository.php';
 require_once __DIR__ . '/lib/admin_masters.php';
 require_once __DIR__ . '/lib/history.php'; // 変更履歴（lib/history_master.php）
+require_once __DIR__ . '/lib/artist_edit.php'; // 名前・ふりがな・別称の保存
+require_once __DIR__ . '/lib/autosave.php'; // 自動保存（form[data-autoform]）の 204 / 422
 require_admin();
 
 $pdo = db();
@@ -41,6 +43,49 @@ if (is_post()) {
     unset($_SESSION['artist_omnibus_undo']);
 
     // ================= アーティスト =================
+    if ($action === 'artist_save') {
+        // 名前・ふりがな・別称の自動保存（行ごとの form[data-autoform data-autoform-blur]）。DB の今の値と違う項目だけ保存する
+        //   名前だけ直したのに、ふりがなまで古い値で上書きしてしまわないため。保存できなかった項目があれば、そこで止めて理由を返す
+        $id = (int)($_POST['artist_id'] ?? 0);
+        $cur = $pdo->prepare('SELECT name, COALESCE(name_kana, \'\') AS name_kana FROM artist WHERE artist_id = ?');
+        $cur->execute([$id]);
+        $now = $cur->fetch();
+        $error = null;
+        if (!$now) {
+            $error = 'アーティストが見つかりません';
+        } else {
+            $al = $pdo->prepare('SELECT name FROM artist_alias WHERE artist_id = ? ORDER BY name');
+            $al->execute([$id]);
+            $oldAliases = $al->fetchAll(PDO::FETCH_COLUMN);
+            try {
+                foreach (['name', 'name_kana', 'aliases'] as $field) {
+                    if (!isset($_POST[$field]) || !is_string($_POST[$field])) {
+                        continue;
+                    }
+                    $value = trim($_POST[$field]);
+                    if ($field === 'aliases') {
+                        $list = artist_alias_list($value);
+                        sort($list);
+                        if ($list === $oldAliases) {
+                            continue;
+                        }
+                    } elseif ($value === (string)$now[$field]) {
+                        continue;
+                    }
+                    artist_edit_field($pdo, $id, $field, $value);
+                }
+            } catch (InvalidArgumentException $e) {
+                $error = $e->getMessage();
+            }
+        }
+        if (autosave_requested($_SERVER)) {
+            $error === null ? autosave_done() : autosave_fail($error);
+        }
+        if ($error !== null) {
+            flash($error, 'error');
+        }
+        redirect('admin_artists');
+    }
     if ($action === 'omnibus_undo') {
         // オムニバスにする前の形に戻す: バンドのコピー元を戻し、オムニバス化で書き込んだ曲のアーティストを NULL（= バンドと同じ）に戻す
         //   その後に統合・削除されたアーティストには戻せないので、そのバンドは飛ばす
@@ -258,10 +303,11 @@ render_header('アーティスト');
         <?php foreach ($artists as $i => $a): ?>
             <tr id="row-<?= (int)$a['artist_id'] ?>" data-pos="<?= h(json_encode($positions[$i])) ?>" data-artist-row data-text="<?= h($a['name']) ?>" data-kana="<?= h($a['name_kana'] ?? '') ?>" data-alias="<?= h(implode('、', $aliasesBy[(int)$a['artist_id']] ?? [])) ?>" data-used="<?= (int)$a['used'] ?>">
                 <td><input type="checkbox" name="artist_ids[]" value="<?= (int)$a['artist_id'] ?>" form="omnibus-form" data-omnibus-check aria-label="「<?= h($a['name']) ?>」のバンドをオムニバスにする"<?= (int)$a['used'] === 0 ? ' disabled ' . tip_attr('バンドがありません') : '' ?>></td>
-                <?php // 名前・ふりがな・別称: 保存ボタンは無い。data-artist-save の欄は、入力が止まって約0.8秒後に api_artist_save.php へ送って自動で保存する ?>
-                <td><span class="only-narrow rowedit-name"><?= h($a['name']) ?></span><div class="only-wide" data-artist-slot="name"><input class="autosave" data-artist-save="name" data-artist-id="<?= (int)$a['artist_id'] ?>" autocomplete="off" value="<?= h($a['name']) ?>" maxlength="100" required aria-label="アーティスト名"></div></td>
-                <td data-artist-slot="name_kana"><input class="autosave" data-artist-save="name_kana" data-artist-id="<?= (int)$a['artist_id'] ?>" autocomplete="off" value="<?= h($a['name_kana'] ?? '') ?>" maxlength="100" aria-label="ふりがな"></td>
-                <td data-artist-slot="aliases"><input class="autosave" data-artist-save="aliases" data-artist-id="<?= (int)$a['artist_id'] ?>" autocomplete="off" value="<?= h(implode('、', $aliasesBy[(int)$a['artist_id']] ?? [])) ?>" aria-label="別称"></td>
+                <?php // 名前・ふりがな・別称: 保存ボタンは無い。欄を離れると、行ごとの form#artist-form-ID（下の artist-forms）が自動保存する。欄は form 属性でそのフォームに属する（スマホはシートに移っても属したまま） ?>
+                <?php $af = 'artist-form-' . (int)$a['artist_id']; ?>
+                <td><span class="only-narrow rowedit-name"><?= h($a['name']) ?></span><div class="only-wide" data-artist-slot="name"><input class="autosave" name="name" form="<?= $af ?>" autocomplete="off" value="<?= h($a['name']) ?>" maxlength="100" required aria-label="アーティスト名"></div></td>
+                <td data-artist-slot="name_kana"><input class="autosave" name="name_kana" form="<?= $af ?>" autocomplete="off" value="<?= h($a['name_kana'] ?? '') ?>" maxlength="100" aria-label="ふりがな"></td>
+                <td data-artist-slot="aliases"><input class="autosave" name="aliases" form="<?= $af ?>" autocomplete="off" value="<?= h(implode('、', $aliasesBy[(int)$a['artist_id']] ?? [])) ?>" aria-label="別称"></td>
                 <td class="num"><a href="artist?id=<?= (int)$a['artist_id'] ?>"><?= (int)$a['used'] ?></a></td>
                 <td>
                     <?php if ((int)$a['used'] > 0 && (int)$a['setlist'] === (int)$a['used']): // 全部のバンドが登録済 → ✓ ?>
@@ -296,6 +342,8 @@ render_header('アーティスト');
     </table>
     </div>
 </div>
+<?php // 名前・ふりがな・別称の自動保存フォーム（行ごとに1つ。表の中には form を置けないので、欄が form 属性で属する）。data-autoform-blur = 欄を離れたときだけ保存（打ち途中の名前が検索・バンドに出ないように） ?>
+<div hidden><?php foreach ($artists as $a): ?><form method="post" id="artist-form-<?= (int)$a['artist_id'] ?>" data-autoform data-autoform-blur><?= csrf_field() ?><input type="hidden" name="action" value="artist_save"><input type="hidden" name="artist_id" value="<?= (int)$a['artist_id'] ?>"></form><?php endforeach; ?></div>
 <?php // スマホの ✎ で開くシート。アーティストは数百あるので1つだけ置き、開くときに行の入力欄・フォームをそのまま移す（JS: setupArtistSheet）。閉じたら行に戻す ?>
 <?= sheet_open('artist-sheet', '') ?>
     <div class="sheet__group"><span class="sheet__label">名前</span><div data-sheet-slot="name"></div></div>
