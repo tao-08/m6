@@ -1549,9 +1549,12 @@ input[type="checkbox"], .field input[type="radio"] { accent-color: var(--accent)
 .table--edit tr.is-excluded td.roster-band-cell { opacity: 1; }
 .table--edit tr.is-excluded .roster-band-name { opacity: .45; }
 /* タイムテーブルの行の並び替え（JS: setupSlotSort）。≡ を押している間は行を浮かせる */
-.drag-handle { padding: 4px 6px; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); font-size: var(--fs-xl); line-height: 1;
+.drag-handle { padding: 4px; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); font-size: var(--fs-xl); line-height: 1;
   cursor: grab; touch-action: none; /* 指で押したとき、ページのスクロールではなくドラッグにする */ }
 .drag-handle:hover, .drag-handle:focus-visible { color: var(--text); background: var(--surface-2); }
+/* ≡ だけの列は ≡ の幅まで縮め、左右の余白を詰める（係・会場・取り込みなど）。タイムテーブルは列幅を別に決めているので除く。
+   見出しは th に .cell-handle を付ける */
+.table:not(.table--tt) td:has(> .drag-handle:only-child), .table:not(.table--tt) th.cell-handle { width: 1px; padding-inline: 10px 0; }
 /* つかんだ行（時間以外のセル）は浮かせて、ほかの行より手前に描く。時間のセルは動かないので普段どおり */
 .table--edit tr.is-dragging td:not([data-time]), .table--edit tr.is-dragging[data-free-time] td { position: relative; z-index: 2; opacity: 1; background: var(--surface-2);
   box-shadow: var(--shadow-pop); }
