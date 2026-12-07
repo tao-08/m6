@@ -313,8 +313,12 @@ CREATE TABLE instrument (
     instrument_id TINYINT UNSIGNED NOT NULL AUTO_INCREMENT,
     name          VARCHAR(30)      NOT NULL,           -- ボーカル
     short_name    VARCHAR(10)      NOT NULL,           -- Vo
-    color         CHAR(7)          NULL,               -- '#rrggbb'（ライトモードの色。NULL = グレー。Vo など変更できない楽器は app.css の色を使う。084_instrument_color.sql）
+    color         CHAR(7)          NULL,               -- '#rrggbb'（ライトモードの色。NULL = グレー。Vo など組み込みの楽器は app.css の色を使う。084_instrument_color.sql）
     sort_order    TINYINT UNSIGNED NOT NULL,
+    default_name       VARCHAR(30)      NULL,          -- 初期設定（「初期設定に戻す」で戻る値。NULL = 初期設定なし = あとから追加した楽器。167_instrument_default.sql）
+    default_short_name VARCHAR(10)      NULL,
+    default_color      CHAR(7)          NULL,          -- NULL = 色なし（Vo などは app.css の色）
+    default_sort_order TINYINT UNSIGNED NULL,
     PRIMARY KEY (instrument_id),
     UNIQUE KEY uq_instrument_short (short_name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -338,6 +342,7 @@ UPDATE instrument SET color = '#e8590c' WHERE short_name = 'Vn';
 UPDATE instrument SET color = '#9c7a2e' WHERE short_name = 'Sax';
 UPDATE instrument SET color = '#1d6f96' WHERE short_name = 'Prog';
 UPDATE instrument SET color = '#4a6b85' WHERE short_name = 'Harm';
+UPDATE instrument SET default_name = name, default_short_name = short_name, default_color = color, default_sort_order = sort_order;
 
 -- ---------------------------------------------------------------------
 --  band_member — 誰がどのバンドで何を担当したか（中間テーブル）
