@@ -173,16 +173,17 @@ render_header('ドライブのファイルを割り当て', 'lives'); ?>
     <form method="post" class="card form-card"<?= unsaved_attr() ?>>
         <?= csrf_field() ?>
         <input type="hidden" name="live_id" value="<?= $liveId ?>">
+        <?php $cards = is_admin(); // ⚠ 実機で確かめるまで管理者だけ。全員に出すときは変数をやめて table--cards を常に付ける ?>
         <div class="table-scroll table-scroll--yt">
-            <table class="table table--yt">
+            <table class="table table--yt<?= $cards ? ' table--cards' : '' ?>">
                 <thead><tr><th>日程</th><th>順</th><th>バンド名</th><th>ファイル</th></tr></thead>
                 <tbody>
                 <?php foreach ($rows as $id => $r): $b = $r['band']; ?>
                     <tr<?= $r['warn'] ? ' class="is-warn"' : '' ?>>
-                        <td class="muted"><?= h($b['label']) ?></td>
-                        <td class="num"><?= (int)$b['play_order'] ?></td>
-                        <td><?= h($b['name']) ?><input type="hidden" name="shown[]" value="<?= $id ?>"></td>
-                        <td>
+                        <td class="muted cards__meta"><?= h($b['label']) ?></td>
+                        <td class="num cards__meta"><?= (int)$b['play_order'] ?></td>
+                        <td class="cards__title"><?= h($b['name']) ?><input type="hidden" name="shown[]" value="<?= $id ?>"></td>
+                        <td class="cards__wide">
                             <?php if ($r['list']): ?>
                                 <div class="drive-picks">
                                     <?php foreach ($r['list'] as $x): ?><?= $fileChip($id, $x['file'], $x['checked'], $x['mix']) ?><?php endforeach; ?>

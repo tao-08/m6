@@ -144,16 +144,17 @@ render_header('YouTube の動画を割り当て', 'lives'); ?>
     <form method="post" class="card form-card" data-yt-form<?= unsaved_attr() ?>>
         <?= csrf_field() ?>
         <input type="hidden" name="live_id" value="<?= $liveId ?>">
+        <?php $cards = is_admin(); // ⚠ 実機で確かめるまで管理者だけ。全員に出すときは変数をやめて table--cards を常に付ける ?>
         <div class="table-scroll table-scroll--yt">
-            <table class="table table--yt">
+            <table class="table table--yt<?= $cards ? ' table--cards' : '' ?>">
                 <thead><tr><th>日程</th><th>順</th><th>バンド名</th><th>動画</th><th>状態</th></tr></thead>
                 <tbody>
                 <?php foreach ($rows as $id => $r): $b = $r['band']; [$statusText, $statusClass] = YT_STATUS[$r['status']]; ?>
                     <tr<?= $r['status'] === 'pick' ? ' class="is-warn"' : '' ?>>
-                        <td class="muted"><?= h($b['label']) ?></td>
-                        <td class="num"><?= (int)$b['play_order'] ?></td>
-                        <td><?= h($b['name']) ?></td>
-                        <td>
+                        <td class="muted cards__meta"><?= h($b['label']) ?></td>
+                        <td class="num cards__meta"><?= (int)$b['play_order'] ?></td>
+                        <td class="cards__title"><?= h($b['name']) ?></td>
+                        <td class="cards__wide">
                             <select name="v[<?= $id ?>]" aria-label="「<?= h($b['name']) ?>」の動画">
                                 <option value="">なし</option>
                                 <?php if ($r['selected'] === 'keep'): ?>
@@ -173,7 +174,7 @@ render_header('YouTube の動画を割り当て', 'lives'); ?>
                                 </optgroup>
                             </select>
                         </td>
-                        <td><span class="<?= $statusClass ?>"><?= h($statusText) ?></span></td>
+                        <td class="cards__meta"><span class="<?= $statusClass ?>"><?= h($statusText) ?></span></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
