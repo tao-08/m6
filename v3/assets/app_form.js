@@ -165,19 +165,33 @@ const snap = (form) => formControls(form).map((el) => (isCheck(el) ? el.checked 
 //   独自プルダウン（.live-pick）は元の <select> が見えないので、見えるボタンに付ける
 //   only … 行の並び替えのとき、動かした行（要素）。位置がずれただけのほかの行は光らせず、この行の入力欄だけ光らせる
 function flashSaved(form, before, after, only = null) {
-  const light = (el) => {
-    const t = el.closest('.live-pick')?.querySelector('.live-pick__btn') || el;
-    t.classList.remove('is-just-saved');
-    void t.offsetWidth; // 付け直してアニメーションを最初からやり直す
-    t.classList.add('is-just-saved');
-    t.addEventListener('animationend', () => t.classList.remove('is-just-saved'), { once: true });
-  };
   if (only) {
-    only.querySelectorAll('input:not([type=hidden], [type=checkbox], [type=radio]), select, textarea').forEach(light);
+    only.querySelectorAll('input:not([type=hidden], [type=checkbox], [type=radio]), select, textarea').forEach((el) => flashEl(el));
     return;
   }
-  formControls(form).forEach((el, n) => { if (before[n] !== after[n]) light(el); });
+  formControls(form).forEach((el, n) => { if (before[n] !== after[n]) flashEl(el); });
 }
+// 欄の枠を光らせて元に戻す。cls = is-just-saved（保存できた・緑）/ is-just-restored（元に戻す・やり直すで値が戻った・アクセント色）
+function flashEl(el, cls = 'is-just-saved') {
+  const t = el.closest('.live-pick')?.querySelector('.live-pick__btn') || el;
+  t.classList.remove(cls);
+  void t.offsetWidth; // 付け直してアニメーションを最初からやり直す
+  t.classList.add(cls);
+  t.addEventListener('animationend', () => t.classList.remove(cls), { once: true });
+}
+// 外から差し替えたフォーム（サーバーの履歴で戻した画面）用: 差し替える前の値を控え、差し替えたあとに変わった欄を光らせる（欄は「名前＋同じ名前の何番目か」で対応づける）
+const keyedValues = (form) => {
+  const count = {};
+  return new Map(formControls(form).map((el) => [`${el.name}#${(count[el.name] = (count[el.name] ?? -1) + 1)}`, isCheck(el) ? el.checked : el.value]));
+};
+function flashRestored(form, beforeMap) {
+  const count = {};
+  formControls(form).forEach((el) => {
+    const key = `${el.name}#${(count[el.name] = (count[el.name] ?? -1) + 1)}`;
+    if (beforeMap.has(key) && beforeMap.get(key) !== (isCheck(el) ? el.checked : el.value)) flashEl(el, 'is-just-restored');
+  });
+}
+
 function setupAutoform() {
   const forms = [...document.querySelectorAll('form[data-autoform]')];
   if (forms.length === 0) return;
@@ -262,11 +276,13 @@ function setupAutoform() {
   // 入力値を当てはめる。i.cur を先に替えるので、この後に飛ぶ change では履歴が増えない
   const restore = (form, values) => {
     info.get(form).cur = values;
+    info.get(form).quiet = true; // 戻した値の保存では、緑の枠（保存できた）は出さない（戻したときのアクセント色の枠を見せる）
     const els = formControls(form);
     els.forEach((el, n) => {
       const v = values[n];
       if (isCheck(el) ? el.checked === v : el.value === v) return;
       if (isCheck(el)) el.checked = v; else el.value = v;
+      flashEl(el, 'is-just-restored'); // 戻った欄を光らせる
       if (!isCheck(el) && el.matches('textarea, input:not([type=range])')) el.dispatchEvent(new Event('input', { bubbles: true }));
       el.dispatchEvent(new Event('change', { bubbles: true })); // プルダウンの見た目・保存・既存の連動が追従する
     });
@@ -303,6 +319,7 @@ function setupAutoform() {
     if (i.state !== 'error' && JSON.stringify(snap(form)) === JSON.stringify(i.ok)) { // 保存できた最後の値と同じ（欄を離れただけ・元に戻した）なら送らない
       i.sent = i.rev;
       i.state = 'saved';
+      i.quiet = false;
       render();
       return;
     }
@@ -328,7 +345,8 @@ function setupAutoform() {
       }
       // hooks.after(res) … 返事を読んで画面を直す。失敗は Error を投げる。フォームの中身を差し替えたら true を返す（入力値の控えを取り直す）
       const replaced = hooks?.after ? await hooks.after(res) : false;
-      if (!replaced) flashSaved(form, i.ok, sentValues, only);
+      if (!replaced && !i.quiet) flashSaved(form, i.ok, sentValues, only);
+      i.quiet = false;
       i.ok = replaced ? snap(form) : sentValues;
       if (replaced) i.cur = i.ok;
       i.reverting = false;
@@ -371,6 +389,8 @@ function setupAutoform() {
   //   state … 'saved' | 'dirty' | 'saving' | 'error'  resync … フォームの中身を外から差し替えたあと、今の値を保存済みとして控え直す
   //   enqueue … 全フォームの送信の列に、別の送信（サーバーの履歴での元に戻すなど）を並べる
   window.autoform = {
+    keyedValues,
+    flashRestored,
     touch(form, delay = 0, opts = {}) {
       const i = info.get(form);
       if (!i) return;
