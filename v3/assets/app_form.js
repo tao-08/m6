@@ -145,6 +145,7 @@ function setupUnsavedGuard() {
  *   ・チェック・プルダウン・ラジオは変えたらすぐ、文字は入力が止まって .8 秒後に保存（欄を離れたらすぐ）
  *   ・送信は全フォームで1本の列に並べて順番に送る（追い越しなし）。送っている間にまた変えたら、あとでもう一度送る
  *   ・状態は画面右下のアイコン1つに集める。優先は 失敗 > 保存中 > 未保存 > 保存済み（説明は data-tip）
+ *   ・保存できた欄は、枠が一瞬ふわっと緑になる（flashSaved）
  *   ・失敗したらトーストで知らせる。もう一度変えると再送する
  *   ・元に戻す / やり直す（左下の ↶↷、入力欄の外では Ctrl+Z / Ctrl+Y）が自動で付く。戻した値も自動保存される
  *   ・タブを閉じる・切り替えるときは、残っている変更をその場で送る（keepalive）
@@ -159,6 +160,19 @@ function setupUnsavedGuard() {
 const formControls = (form) => [...form.elements].filter((el) => el.name && !el.disabled && !el.matches('[type=hidden], [type=password], [type=file], [type=submit], [type=button], button, fieldset'));
 const isCheck = (el) => el.type === 'checkbox' || el.type === 'radio';
 const snap = (form) => formControls(form).map((el) => (isCheck(el) ? el.checked : el.value));
+
+// 保存できた欄（前に保存できた値から変わった欄）の枠を、ふわっと緑にする（.is-just-saved。見た目は app.css）
+//   独自プルダウン（.live-pick）は元の <select> が見えないので、見えるボタンに付ける
+function flashSaved(form, before, after) {
+  formControls(form).forEach((el, n) => {
+    if (before[n] === after[n]) return;
+    const t = el.closest('.live-pick')?.querySelector('.live-pick__btn') || el;
+    t.classList.remove('is-just-saved');
+    void t.offsetWidth; // 付け直してアニメーションを最初からやり直す
+    t.classList.add('is-just-saved');
+    t.addEventListener('animationend', () => t.classList.remove('is-just-saved'), { once: true });
+  });
+}
 
 function setupAutoform() {
   const forms = [...document.querySelectorAll('form[data-autoform]')];
@@ -308,6 +322,7 @@ function setupAutoform() {
       }
       // hooks.after(res) … 返事を読んで画面を直す。失敗は Error を投げる。フォームの中身を差し替えたら true を返す（入力値の控えを取り直す）
       const replaced = hooks?.after ? await hooks.after(res) : false;
+      if (!replaced) flashSaved(form, i.ok, sentValues);
       i.ok = replaced ? snap(form) : sentValues;
       if (replaced) i.cur = i.ok;
       i.reverting = false;

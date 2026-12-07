@@ -3784,6 +3784,10 @@ span.signal { cursor: default; }
 .autoform-status { display: grid; place-items: center; width: 36px; height: 36px; flex: none; color: var(--muted); /* 背景・枠なし（タイムテーブル作成の .ttb-status と同じ雲） */
   cursor: default; transition: opacity var(--t-slow) ease, color var(--t-fast) ease; }
 .autoform-status .icon { font-size: 24px; }
+/* 保存できた欄の枠が、緑になってゆっくり元に戻る（assets/app_form.js の flashSaved）。終わりの値は書かず、元の枠の色へ戻す */
+@keyframes saved-flash { 0%, 45% { border-color: var(--ok); box-shadow: 0 0 0 3px var(--ok-bg); } }
+.is-just-saved { animation: saved-flash calc(var(--t-slow) * 4) ease-out; }
+@media (prefers-reduced-motion: reduce) { .is-just-saved { animation: none; } }
 .autoform-status[hidden] { display: none; }
 .autoform-status[data-state="saved"] { color: var(--ok); }
 .autoform-status[data-state="saving"] .icon { animation: spin .9s linear infinite; }
