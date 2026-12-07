@@ -163,17 +163,21 @@ const snap = (form) => formControls(form).map((el) => (isCheck(el) ? el.checked 
 
 // 保存できた欄（前に保存できた値から変わった欄）の枠を、ふわっと緑にする（.is-just-saved。見た目は app.css）
 //   独自プルダウン（.live-pick）は元の <select> が見えないので、見えるボタンに付ける
-function flashSaved(form, before, after) {
-  formControls(form).forEach((el, n) => {
-    if (before[n] === after[n]) return;
+//   only … 行の並び替えのとき、動かした行（要素）。位置がずれただけのほかの行は光らせず、この行の入力欄だけ光らせる
+function flashSaved(form, before, after, only = null) {
+  const light = (el) => {
     const t = el.closest('.live-pick')?.querySelector('.live-pick__btn') || el;
     t.classList.remove('is-just-saved');
     void t.offsetWidth; // 付け直してアニメーションを最初からやり直す
     t.classList.add('is-just-saved');
     t.addEventListener('animationend', () => t.classList.remove('is-just-saved'), { once: true });
-  });
+  };
+  if (only) {
+    only.querySelectorAll('input:not([type=hidden], [type=checkbox], [type=radio]), select, textarea').forEach(light);
+    return;
+  }
+  formControls(form).forEach((el, n) => { if (before[n] !== after[n]) light(el); });
 }
-
 function setupAutoform() {
   const forms = [...document.querySelectorAll('form[data-autoform]')];
   if (forms.length === 0) return;
@@ -309,6 +313,8 @@ function setupAutoform() {
     const sentValues = snap(form);
     const body = new FormData(form);
     form.querySelectorAll('input[type=password], input[type=file]').forEach((el) => body.delete(el.name));
+    const only = i.flashOnly;
+    i.flashOnly = null;
     hooks?.begin?.();
     try {
       const res = await fetch(form.getAttribute('action') || location.href, {
@@ -322,7 +328,7 @@ function setupAutoform() {
       }
       // hooks.after(res) … 返事を読んで画面を直す。失敗は Error を投げる。フォームの中身を差し替えたら true を返す（入力値の控えを取り直す）
       const replaced = hooks?.after ? await hooks.after(res) : false;
-      if (!replaced) flashSaved(form, i.ok, sentValues);
+      if (!replaced) flashSaved(form, i.ok, sentValues, only);
       i.ok = replaced ? snap(form) : sentValues;
       if (replaced) i.cur = i.ok;
       i.reverting = false;
@@ -361,13 +367,14 @@ function setupAutoform() {
   //   フォームの autoformHooks = { hold(), wait(), begin(), after(res), end() }（assets/studio_info.js が使っている）
   //     hold  … true なら送らない（入力が正しくない）  wait … true なら、force でない間は送らない（入力の途中の新しい行など）
   //     begin … 送る直前  after … 返事を読む。失敗は Error を投げる。フォームの中身を差し替えたら true  end … 成功・失敗どちらでも送り終わったとき
-  //   touch … 変えたことにして delay ミリ秒後に送る（独自の部品の変更・削除ボタンなど）  flush … 今すぐ送る（force = wait を飛ばす）
+  //   touch(form, delay, { flashOnly: 行の要素 }) … 変えたことにして delay ミリ秒後に送る（独自の部品の変更・削除ボタン・並び替えなど。flashOnly = 緑にする行）  flush … 今すぐ送る（force = wait を飛ばす）
   //   state … 'saved' | 'dirty' | 'saving' | 'error'  resync … フォームの中身を外から差し替えたあと、今の値を保存済みとして控え直す
   //   enqueue … 全フォームの送信の列に、別の送信（サーバーの履歴での元に戻すなど）を並べる
   window.autoform = {
-    touch(form, delay = 0) {
+    touch(form, delay = 0, opts = {}) {
       const i = info.get(form);
       if (!i) return;
+      i.flashOnly = opts.flashOnly || null; // 行の並び替え: 動かした行だけ緑にする
       i.rev++;
       i.state = 'dirty';
       render();

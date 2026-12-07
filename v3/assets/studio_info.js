@@ -1006,7 +1006,7 @@
       });
       form.addEventListener('reorder-renumber', renumber); // 行を足したとき（setupAddRow）にも番号を付け直す
       // 並び替えが終わったことを知らせる（自動保存 10. が聞いて保存する）。ドラッグ中は何度も入れ替わるので、離したときに1回だけ
-      const done = () => form.dispatchEvent(new Event('reorder-done'));
+      const done = ({ item }) => form.dispatchEvent(new CustomEvent('reorder-done', { detail: { item } }));
       // 動き（つかむ・滑る・↑↓キー）は app_sortable.js の createSortable。削除で隠した行は飛ばす（既定の movable が hidden を除く）
       createSortable({
         container: form,
@@ -1676,7 +1676,7 @@
       // 名前の無い部品（独自のプルダウン・時間の組）の変更も、共通の仕組みは知らないので、ここで知らせる
       form.addEventListener('input', () => AF()?.touch(form, 800));
       form.addEventListener('change', () => AF()?.touch(form, 0));
-      form.addEventListener('reorder-done', () => AF()?.touch(form, 0)); // 並び替え（setupReorder）
+      form.addEventListener('reorder-done', (e) => AF()?.touch(form, 0, { flashOnly: e.detail?.item })); // 並び替え（setupReorder）。緑になるのは動かした行だけ
       // Enter キー: ふつうの送信（画面が移動する）にせず、今すぐ自動保存にする。確認ダイアログ（data-confirm）も出さない
       //   setupRateTabs の submit（タブを覚える）より先に動くよう、setupAutosave を先に呼んである
       form.addEventListener('submit', (e) => {
