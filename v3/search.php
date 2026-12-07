@@ -422,16 +422,26 @@ render_header($filterLabel ?? ($q !== '' ? "「{$q}」の検索結果" : '検索
             <?php if (!$bands): ?><p class="muted">該当するバンドはありません</p><?php else: ?>
             <div class="card table-card">
                 <div class="table-scroll table-scroll--flush">
-                <table class="table">
-                    <thead><tr><th>バンド名</th><th>ライブ</th><th>メンバー</th><th>セットリスト</th></tr></thead>
+                <!-- artist.php の演奏履歴と同じ形（バンド名の下にライブ。スマホはカード型）
+                     ⚠ 実機で確かめるまで管理者だけ（$newTable）。全員に出すときは else 側（元の4列）を消す -->
+                <?php $newTable = is_admin(); ?>
+                <table class="table<?= $newTable ? ' table--cards' : '' ?>">
+                    <thead><tr><?= $newTable ? '<th>バンド</th>' : '<th>バンド名</th><th>ライブ</th>' ?><th>メンバー</th><th>セットリスト</th></tr></thead>
                     <tbody>
                     <?php foreach ($bands as $i => $b): $bandId = (int)$b['band_id']; ?>
                         <tr id="band-n<?= $i + 1 ?>">
+                            <?php if (!$newTable): ?>
                             <td class="strong"><a href="band?id=<?= $bandId ?>"><?= h($b['name']) ?></a>
-                                <?php if ($b['note']): // メモで当たったときに理由が分かるように（live.php と同じ見た目） ?><div><span class="band-note"><?= icon('sticky_note_2') ?> <?= h($b['note']) ?></span></div><?php endif; ?></td>
+                                <?php if ($b['note']): ?><div><span class="band-note"><?= icon('sticky_note_2') ?> <?= h($b['note']) ?></span></div><?php endif; ?></td>
                             <td class="nowrap"><a href="live?id=<?= (int)$b['live_id'] ?>#day-<?= (int)$b['live_day_id'] ?>"><?= h(fmt_year($b['year'])) ?> <?= h($b['live_name']) ?></a>
                                 <div class="muted small"><?= h($b['label']) ?> <?= h(fmt_date($b['date'])) ?></div></td>
-                            <td>
+                            <?php else: ?>
+                            <td class="band-cell cards__title"><a class="band-cell__name" href="band?id=<?= $bandId ?>"><?= h($b['name']) ?></a>
+                                <?php if ($b['note']): // メモで当たったときに理由が分かるように（live.php と同じ見た目） ?><div><span class="band-note"><?= icon('sticky_note_2') ?> <?= h($b['note']) ?></span></div><?php endif; ?>
+                                <div class="band-cell__live"><a href="live?id=<?= (int)$b['live_id'] ?>#day-<?= (int)$b['live_day_id'] ?>"><?= h(fmt_year($b['year'])) ?> <?= h($b['live_name']) ?></a>
+                                    <div><?= h($b['label']) ?> <?= h(fmt_date($b['date'])) ?></div></div></td>
+                            <?php endif; ?>
+                            <td class="cards__half">
                                 <?php if (!empty($lineups[$bandId])): ?>
                                     <ul class="artist-lineup">
                                         <?php foreach ($lineups[$bandId] as $m): ?>
@@ -441,7 +451,7 @@ render_header($filterLabel ?? ($q !== '' ? "「{$q}」の検索結果" : '検索
                                     </ul>
                                 <?php else: ?><span class="muted">—</span><?php endif; ?>
                             </td>
-                            <td>
+                            <td class="cards__half">
                                 <?php if (!empty($setlists[$bandId])): ?>
                                     <ol class="artist-setlist">
                                         <?php $songNo = 0; // SE は番号を振らない（artist.php と同じ）

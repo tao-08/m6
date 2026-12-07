@@ -296,30 +296,40 @@ render_header($artist['name'], 'artists');
 <h2 class="section-title">演奏履歴</h2>
 <div class="card table-card">
     <div class="table-scroll table-scroll--flush">
-    <table class="table">
-        <thead><tr><th>ライブ</th><th>バンド名</th><th>メンバー</th><th>セットリスト</th></tr></thead>
+    <!-- バンド名の下にライブ・日程・日付（.band-cell）。スマホはカード型（.table--cards）で、メンバーとセットリストを横に並べる
+         ⚠ 実機で確かめるまで管理者だけ（$newTable）。全員に出すときは else 側（元の4列）を消す -->
+    <?php $newTable = is_admin(); ?>
+    <table class="table<?= $newTable ? ' table--cards' : '' ?>">
+        <thead><tr><?= $newTable ? '<th>バンド</th>' : '<th>ライブ</th><th>バンド名</th>' ?><th>メンバー</th><th>セットリスト</th></tr></thead>
         <tbody>
-        <?php foreach ($bands as $b): ?>
+        <?php foreach ($bands as $b): $bandId = (int)$b['band_id']; ?>
             <tr>
+                <?php if (!$newTable): ?>
                 <td class="nowrap"><a href="live?id=<?= (int)$b['live_id'] ?>#day-<?= (int)$b['live_day_id'] ?>"><span class="live-year"><?= h(fmt_year($b['fiscal_year'])) ?> </span><?= h($b['live_name']) ?></a>
                     <div class="muted small"><?= h($b['label']) ?> <?= h(fmt_date($b['held_on'])) ?></div>
-                    <?= upcoming_tag($b['held_on']) // まだ来ていないライブは日付の下に「予定」 ?></td>
-                <td class="strong"><a href="band?id=<?= (int)$b['band_id'] ?>"><?= h($b['name']) ?></a></td>
-                <td>
-                    <?php if (!empty($lineups[(int)$b['band_id']])): ?>
+                    <?= upcoming_tag($b['held_on']) ?></td>
+                <td class="strong"><a href="band?id=<?= $bandId ?>"><?= h($b['name']) ?></a></td>
+                <?php else: ?>
+                <td class="band-cell cards__title"><a class="band-cell__name" href="band?id=<?= $bandId ?>"><?= h($b['name']) ?></a>
+                    <div class="band-cell__live"><a href="live?id=<?= (int)$b['live_id'] ?>#day-<?= (int)$b['live_day_id'] ?>"><span class="live-year"><?= h(fmt_year($b['fiscal_year'])) ?> </span><?= h($b['live_name']) ?></a>
+                        <div><?= h($b['label']) ?> <?= h(fmt_date($b['held_on'])) ?></div>
+                        <?= upcoming_tag($b['held_on']) // まだ来ていないライブは日付の下に「予定」 ?></div></td>
+                <?php endif; ?>
+                <td class="cards__half">
+                    <?php if (!empty($lineups[$bandId])): ?>
                         <ul class="artist-lineup">
-                            <?php foreach ($lineups[(int)$b['band_id']] as $m): ?>
+                            <?php foreach ($lineups[$bandId] as $m): ?>
                                 <li><?= part_badge($m) ?>
                                     <a href="member?id=<?= (int)$m['member_id'] ?>"><?= h($m['name']) ?></a></li>
                             <?php endforeach; ?>
                         </ul>
                     <?php else: ?><span class="muted">—</span><?php endif; ?>
                 </td>
-                <td>
-                    <?php if (!empty($setlists[(int)$b['band_id']])): ?>
+                <td class="cards__half">
+                    <?php if (!empty($setlists[$bandId])): ?>
                         <ol class="artist-setlist">
                             <?php $songNo = 0; // SE は番号を振らない（曲だけ 1, 2, 3...）
-                            foreach ($setlists[(int)$b['band_id']] as $song):
+                            foreach ($setlists[$bandId] as $song):
                                 if (!$song['se']) {
                                     $songNo++;
                                 } ?>
