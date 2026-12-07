@@ -1631,6 +1631,9 @@ button.history-row__main:hover { background: var(--surface-2); }
 .history-sheet__foot { margin-top: 12px; display: grid; gap: 6px; }
 .history-sheet__foot p { margin: 0; }
 .history-sheet__foot .icon { font-size: 16px; vertical-align: -3px; }
+/* 狭い画面: 選んだ履歴の詳細は、画面の中央に開くモーダル（差分の表が入る幅。長ければ中でスクロール） */
+.modal--history { width: min(640px, calc(100vw - 24px)); max-height: 88dvh; overflow: auto; }
+@media (max-width: 480px) { .modal--history .modal__body { padding: 16px; } }
 /* 広い画面: 左に一覧、右に選んだ履歴の詳細（スクロールしても付いてくる）。狭い画面は欄を隠してシートを使う */
 @media (min-width: 1000px) {
   .history-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: 20px; align-items: start; }

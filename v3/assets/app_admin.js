@@ -810,6 +810,7 @@ function setupHistorySheet() {
       if (current === op) t.diff.innerHTML = '<p class="muted small">読み込めませんでした</p>';
     }
   }
+  sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); }); // 外側（背景）を押したら閉じる
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-history-op]');
     if (!btn || e.target.closest('[data-tip]')) return; // 戻し済みのアイコンはポップアップだけ

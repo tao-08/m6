@@ -302,11 +302,18 @@ render_header('変更履歴');
         <div class="history-sheet__foot"></div>
     </aside>
     </div>
-    <?= sheet_open('history-sheet', '') ?>
-        <div class="history-sheet__meta"></div>
-        <div class="history-sheet__diff"></div>
-        <div class="history-sheet__foot"></div>
-    <?= sheet_close() ?>
+    <?php // 狭い画面（1000px 未満）で開く中央のモーダル。広い画面は右の欄（#history-pane）を使う ?>
+    <dialog class="modal modal--history" id="history-sheet" aria-labelledby="history-sheet-title">
+        <div class="modal__body">
+            <div class="sheet__head">
+                <h3 class="modal__title" id="history-sheet-title"></h3>
+                <form method="dialog"><button class="icon-btn icon-btn--sm" aria-label="閉じる" title="閉じる"><?= icon('close') ?></button></form>
+            </div>
+            <div class="history-sheet__meta"></div>
+            <div class="history-sheet__diff"></div>
+            <div class="history-sheet__foot"></div>
+        </div>
+    </dialog>
     <nav class="history-pager" aria-label="ページ">
         <?php if ($page > 1): ?><a class="btn btn--ghost btn--sm" href="<?= h($pageUrl($page - 1)) ?>">← 新しい履歴</a><?php else: ?><span></span><?php endif; ?>
         <?php if ($hasMore): ?><a class="btn btn--ghost btn--sm" href="<?= h($pageUrl($page + 1)) ?>">古い履歴 →</a><?php endif; ?>
