@@ -168,7 +168,6 @@ $kindGroups = [
     'account' => ['アカウント', ['account_edit']],
     'board' => ['掲示板', ['board_category_edit', 'board_thread_edit', 'board_post_edit']],
     'other' => ['その他', ['role_edit', 'venue_edit', 'instrument_edit', 'artist_edit', 'song_catalog_edit', 'sheet_template_edit']], // 係・会場・楽器・アーティスト・曲カタログ・型紙
-    'restore' => ['元に戻した', ['restore']],
 ];
 $kind = isset($kindGroups[(string)($_GET['kind'] ?? '')]) ? (string)$_GET['kind'] : '';
 $conds = [];
