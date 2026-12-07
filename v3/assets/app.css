@@ -1610,17 +1610,28 @@ button.flag-toggle { border: 0; background: none; font: inherit; } /* 確認済�
 .chip--warn { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, var(--surface)); }
 .chip .icon { font-size: 15px; vertical-align: -2px; margin-right: 2px; }
 .chip--xs { display: inline-block; padding: 0 8px; font-size: var(--fs-2xs); white-space: nowrap; }
-/* 変更履歴（history.php）: 1件 = 1枚のカード。戻し済みは少し薄く */
-.history-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.history-item { display: grid; gap: 6px; }
-.history-item.is-restored { opacity: .7; }
-.history-item__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.history-item__head .icon { font-size: 16px; vertical-align: -3px; margin-right: 2px; }
-.history-item__summary { margin: 0; overflow-wrap: anywhere; }
-.history-item__units ul { margin: 6px 0 0; padding-left: 1.2em; display: grid; gap: 2px; }
-.history-item__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
-.history-item__foot .muted .icon { font-size: 16px; vertical-align: -3px; }
-@media (max-width: 600px) { .hide-sm { display: none; } } /* スマホで隠す列（表の th / td に付ける） */
+/* 変更履歴（history.php）: 日付ごとに1枚のカード、1件 = 1行。押すと下から出るシートに差分。戻し済みは少し薄く */
+.history-day { font-size: var(--fs-sm); font-weight: 800; color: var(--muted); margin: 18px 4px 6px; }
+.history-day:first-of-type { margin-top: 0; }
+.card.history-list { list-style: none; margin: 0; padding: 0; overflow: hidden; }
+.history-row + .history-row { border-top: 1px solid var(--border); }
+.history-row.is-restored { opacity: .6; }
+.history-row__main { display: grid; gap: 4px; width: 100%; padding: 10px 16px; text-align: left; font: inherit; color: inherit; background: none; border: 0; }
+button.history-row__main { cursor: pointer; transition: background var(--t-fast); }
+button.history-row__main:hover { background: var(--surface-2); }
+.history-row__summary { overflow-wrap: anywhere; }
+.history-row__meta, .history-sheet__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: var(--fs-xs); color: var(--muted); }
+.history-row__restored { margin-left: auto; cursor: help; }
+.history-row__restored .icon { font-size: 16px; display: block; }
+/* シート: 上に種類・人・時刻、中に差分、下に戻すボタン */
+.history-sheet__meta { margin: -4px 0 12px; }
+.history-sheet__diff > .history-preview > p { margin: 0; }
+.history-sheet__diff .history-unit { box-shadow: none; padding: 12px; }
+@media (max-width: 600px) { .history-sheet__diff .history-unit { padding: 10px 8px; } } /* スマホは表に幅を回す */
+.history-sheet__foot { margin-top: 12px; display: grid; gap: 6px; }
+.history-sheet__foot p { margin: 0; }
+.history-sheet__foot .icon { font-size: 16px; vertical-align: -3px; }
+.history-sheet__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .history-pager { display: flex; justify-content: space-between; gap: 8px; margin-top: 14px; }
 /* 戻す前の確認（history.php?op=ID）: 変わるもの1つ = 1枚。「今」は赤、「戻した後」は緑の薄い背景 */
 .history-preview { display: grid; gap: 10px; }
@@ -1630,7 +1641,7 @@ button.flag-toggle { border: 0; background: none; font: inherit; } /* 確認済�
 .tag--delete { color: var(--danger); background: var(--danger-bg); }
 .tag--revive { color: var(--ok); background: var(--ok-bg); }
 .history-diff { table-layout: fixed; } /* 「今」と「戻した後」を同じ幅に */
-.history-diff thead th:first-child { width: 9em; } /* 項目名の列は詰めて、値の列に幅を回す（「曲ごとの演奏者」が1行に入る幅） */
+.history-diff tr:first-child > :first-child { width: 9em; } /* 項目名の列は詰めて、値の列に幅を回す（「曲ごとの演奏者」が1行に入る幅） */
 .history-diff tbody th { vertical-align: middle; } /* 行の見出し（項目名）: .table th の bottom のままだと、値が折り返した行で下に沈む */
 /* .table の nowrap を打ち消して折り返す（列の幅が決まっているので、折り返さないと右の列にかぶる） */
 .table.history-diff th, .table.history-diff td { white-space: normal; overflow-wrap: anywhere; line-break: strict; } /* strict: 「ー」で始まる行を作らない */
@@ -2695,7 +2706,7 @@ body:has(.back-fabs:not(.back-fabs--ghost) .back-fab ~ .back-fab) { --fab-back: 
   .history__when { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; }
   .history__when .tag { margin-top: 0; } /* スマホは日付と横並びなので、上の余白は要らない */
   .table td, .table th { padding: 10px 12px; }
-  .history-diff thead th:first-child { width: 6.5em; } /* スマホでは「今」「戻した後」に幅を回す */
+  .history-diff tr:first-child > :first-child { width: 6.5em; } /* スマホでは「今」「戻した後」に幅を回す */
   .table.history-diff :is(th, td) { padding: 6px 8px; }
   .table.history-diff td { font-size: var(--fs-xs); }  /* アーティスト一覧・メンバー一覧（.table--list）: スマホは幅が足りないので、大事な数字（演奏回数・出演）が画面に入るよう余白を詰める */
   .table-card:has(.table--list) { margin-inline: -10px; } /* 表の外側: 画面の端から 16px → 6px */
@@ -2923,13 +2934,6 @@ body:has(.back-fabs:not(.back-fabs--ghost) .back-fab ~ .back-fab) { --fab-back: 
 .ed-label { fill: var(--c); font-weight: 700; pointer-events: none; paint-order: stroke; stroke: #fff; stroke-linejoin: round; } /* 縁の太さは JS が表示の倍率に合わせて付ける（stroke-width） */
 .ed-chip { border: 1px solid var(--c); color: var(--c); background: transparent; border-radius: var(--r-full); padding: 2px 10px; font-size: var(--fs-xs); cursor: pointer; }
 .ed-chip.is-selected { background: var(--c); color: #fff; }
-/* 変更履歴の一覧: 「変わったもの」を開くと出る比べる表（history.php）。カードの中なので影は消して詰める */
-.history-item__compare { margin-top: 10px; display: grid; gap: 6px; }
-.history-item__compare[hidden] { display: none; }
-.history-item__compare > p { margin: 0; }
-.history-item__compare .history-unit { box-shadow: none; padding: 12px; }
-@media (max-width: 600px) { .history-item__compare .history-unit { padding: 10px 8px; } } /* スマホは表に幅を回す */
-.history-item__compare .history-unit__title { font-size: var(--fs-md); }
 .ed-check { display: flex; align-items: center; gap: 4px; font-size: var(--fs-sm); }
 .is-inst-hidden { display: none !important; }
 
