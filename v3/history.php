@@ -109,6 +109,8 @@ if (ctype_digit((string)($_GET['op'] ?? ''))) {
     $st->execute([$opId]);
     $later = $st->fetchAll();
     $preview = change_preview($pdo, $opId);
+    // 記録だけの種類（メンバー・飲食店の口コミ）だけの操作は戻せない
+    $canRestore = (bool)array_filter($preview, static fn($p) => !change_is_master($p['type']) || change_master_restorable($p['type']));
 
     render_header('元に戻す前の確認');
     ?>
@@ -125,7 +127,7 @@ if (ctype_digit((string)($_GET['op'] ?? ''))) {
                     <span class="tag tag--<?= $pk ?>"><?= $pl ?> <?= $pn ?></span>
                 <?php endif; endforeach; ?>
             </p>
-            <p class="muted small">「元に戻す」を押すと、今の状態が下の「戻した後」になります。</p>
+            <?php if ($canRestore): ?><p class="muted small">「元に戻す」を押すと、今の状態が下の「戻した後」になります。</p><?php endif; ?>
         </div>
     </section>
 
@@ -142,12 +144,14 @@ if (ctype_digit((string)($_GET['op'] ?? ''))) {
 
     <?php render_history_preview($preview); ?>
 
+    <?php if ($canRestore): ?>
     <form method="post" class="form-actions history-confirm">
         <?= csrf_field() ?><input type="hidden" name="op_id" value="<?= $opId ?>">
         <?php if ($liveFilter !== null): ?><input type="hidden" name="live" value="<?= $liveFilter ?>"><?php endif; ?>
         <a class="btn btn--ghost" href="<?= h($backUrl) ?>">やめる</a>
         <button class="btn btn--primary" type="submit"><?= icon('undo') ?> 元に戻す</button>
     </form>
+    <?php endif; ?>
     <?php
     render_footer();
     exit;
@@ -159,7 +163,9 @@ $page = max(1, (int)($_GET['page'] ?? 1));
 $kindGroups = [
     'band' => ['バンド', ['band_add', 'band_edit', 'band_delete', 'setlist', 'flag_check', 'timetable', 'youtube', 'drive']],
     'live' => ['ライブ', ['live_add', 'live_edit', 'live_merge', 'day_delete', 'import']],
-    'master' => ['管理', ['role_edit', 'venue_edit', 'instrument_edit', 'artist_edit']],
+    'member' => ['メンバー', ['member_edit']],
+    'eat' => ['飲食店', ['eat_review_edit']],
+    'other' => ['その他', ['role_edit', 'venue_edit', 'instrument_edit', 'artist_edit']], // 係・会場・楽器・アーティスト
     'restore' => ['元に戻した', ['restore']],
 ];
 $kind = isset($kindGroups[(string)($_GET['kind'] ?? '')]) ? (string)$_GET['kind'] : '';
@@ -249,6 +255,8 @@ render_header('変更履歴');
                 $id = (int)$o['op_id'];
                 $later = $laterOf[$id] ?? 0;
                 $hasUnits = !empty($units[$id]);
+                // 記録だけの種類（メンバー・飲食店の口コミ）だけの操作は、戻すボタンを出さない
+                $canRestore = $hasUnits && array_filter($units[$id], static fn($u) => !change_is_master($u['unit_type']) || change_master_restorable($u['unit_type']));
                 // 何の項目が変わったか。件数が多い操作（取り込みなど）は重いので出さない
                 $items = [];
                 if ($hasUnits && count($units[$id]) <= 30) {
@@ -273,8 +281,10 @@ render_header('変更履歴');
                             <?php if ($restored): ?><p class="muted small"><?= icon('undo') ?> <?= h($restored) ?></p><?php endif; ?>
                             <div class="history-sheet__actions">
                                 <span class="muted small"><span class="mono">#<?= $id ?></span><?= $later ? ' · この後の変更 ' . $later . ' 件' : '' ?></span>
+                                <?php if ($canRestore): ?>
                                 <!-- 押すと確認画面（戻すと何がどう変わるか）へ。戻すのはそこで -->
                                 <a class="btn btn--sm btn--ghost" href="history?<?= h(http_build_query(array_filter(['op' => $id, 'live' => $liveFilter]))) ?>"><?= icon('undo') ?> この変更の前に戻す</a>
+                                <?php endif; ?>
                             </div>
                         </template>
                     <?php endif; ?>

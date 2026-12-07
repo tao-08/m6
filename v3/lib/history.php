@@ -41,6 +41,8 @@ const CHANGE_ACTIONS = [
     'venue_edit'      => '会場の編集',
     'instrument_edit' => '楽器の編集',
     'artist_edit'     => 'アーティストの編集',
+    'member_edit'     => 'メンバーの編集',
+    'eat_review_edit' => '飲食店の口コミ',
 ];
 
 /** 履歴を残す日数。これより古い操作は、新しく記録するときに消す */
@@ -52,7 +54,7 @@ const CHANGE_BAND_CHILDREN = ['band_member', 'band_check_member', 'song', 'song_
 /** SQL に名前を入れてよい表（ここに書いたものだけ。外から来た文字は入れない） */
 const CHANGE_TABLES = ['live', 'live_day', 'live_break', 'band', ...CHANGE_BAND_CHILDREN,
     'artist', 'venue', 'member', 'instrument', 'user_account', 'track',
-    'role', 'member_role', 'artist_alias', 'band_member', 'song_performer']; // 下の5つは history_master.php（change_columns で列を引く）
+    'role', 'member_role', 'artist_alias', 'band_member', 'song_performer', 'eat_review']; // 下の6つは history_master.php（change_columns で列を引く）
 
 // =====================================================================
 //  記録する

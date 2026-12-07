@@ -40,6 +40,20 @@ const CHANGE_MASTERS = [
         'ids' => ['song_tab' => ['instrument_id', 'tab_id'], 'song_part' => ['instrument_id', 'part_id']],
         'restore' => true,
     ],
+    // ---- 記録だけ（戻せない）。メンバーの統合・削除は、出演記録などの結び付きが広いので、戻す対象にしていない ----
+    'member' => [
+        'name' => 'メンバー', 'table' => 'member', 'pk' => 'member_id', 'title' => 'name', 'url' => 'member?id=%d',
+        'cols' => ['name' => '名前', 'name_kana' => 'ふりがな', 'bio' => 'ひとこと', 'entry_year' => '入部年度', 'faculty' => '学部', 'music_app' => '音楽アプリ', 'retired' => '退会'],
+        'rows' => ['member_role' => 'member_id'],
+        'restore' => false,
+    ],
+    'eat_review' => [
+        'name' => '飲食店の口コミ', 'table' => 'eat_review', 'pk' => 'eat_review_id',
+        'title' => '(SELECT p.name FROM eat_place p WHERE p.eat_place_id = eat_review.eat_place_id)', // 「お店の名前」（SQL の式）
+        'url' => null,
+        'cols' => ['genre' => 'ジャンル', 'price' => '予算', 'rating' => '評価', 'menu' => 'メニュー', 'comment' => 'ひとこと'],
+        'restore' => false,
+    ],
     'artist' => [
         'name' => 'アーティスト', 'table' => 'artist', 'pk' => 'artist_id', 'title' => 'name', 'url' => 'artist?id=%d',
         'cols' => ['name' => '名前', 'name_kana' => 'ふりがな'],
@@ -110,6 +124,30 @@ function change_master_summary(PDO $pdo, ?int $op, string $summary): void
     }
 }
 
+/**
+ * 変更前から何も変わらなかった操作の記録を消す（画面の「保存」を押しただけの操作が履歴に積もらないように）。保存した後に呼ぶ
+ */
+function change_master_discard_if_same(PDO $pdo, ?int $op): void
+{
+    if ($op === null) {
+        return;
+    }
+    try {
+        $st = $pdo->prepare('SELECT unit_type, unit_id, snapshot FROM change_unit WHERE op_id = ?');
+        $st->execute([$op]);
+        foreach ($st->fetchAll() as $u) {
+            $before = change_decode($u['snapshot']);
+            $now = change_snapshot($pdo, $u['unit_type'], (int)$u['unit_id'], !isset($before['member_role']) && !isset($before['artist_alias']) && !isset($before['band_member']) && !isset($before['live_day']));
+            if ($before === null || $now === null || $before != $now) { // 追加・削除・変更があった
+                return;
+            }
+        }
+        $pdo->prepare('DELETE FROM change_op WHERE op_id = ?')->execute([$op]);
+    } catch (Throwable $e) {
+        error_log('history master discard: ' . $e->getMessage());
+    }
+}
+
 // =====================================================================
 //  今の状態・名前・URL
 // =====================================================================
@@ -145,7 +183,8 @@ function change_master_snapshot(PDO $pdo, string $type, int $id, bool $light = f
 function change_master_label(PDO $pdo, string $type, int $id): string
 {
     $def = CHANGE_MASTERS[$type];
-    $st = $pdo->prepare("SELECT `{$def['title']}` FROM `{$def['table']}` WHERE `{$def['pk']}` = ?");
+    $col = str_starts_with($def['title'], '(') ? $def['title'] : "`{$def['title']}`"; // '(' で始まるものは SQL の式（定数の中のものだけ）
+    $st = $pdo->prepare("SELECT $col FROM `{$def['table']}` WHERE `{$def['pk']}` = ?");
     $st->execute([$id]);
     $title = $st->fetchColumn();
     return $title === false ? '（削除済み）' : mb_substr((string)$title, 0, 150);
@@ -156,7 +195,7 @@ function change_master_urls(PDO $pdo, string $type, array $ids): array
 {
     $def = CHANGE_MASTERS[$type];
     $ids = array_values(array_unique(array_map('intval', $ids)));
-    if (!$ids) {
+    if (!$ids || $def['url'] === null) {
         return [];
     }
     $st = $pdo->prepare("SELECT `{$def['pk']}` FROM `{$def['table']}` WHERE `{$def['pk']}` IN (" . implode(',', array_fill(0, count($ids), '?')) . ')');
@@ -172,6 +211,29 @@ function change_master_urls(PDO $pdo, string $type, array $ids): array
 //  比べる表
 // =====================================================================
 
+/** 比べる表に出す値（コードで持っている値を、画面の言葉にする） */
+function change_master_value(string $type, string $col, $v): string
+{
+    if ($v === null || $v === '') {
+        return '';
+    }
+    if ($type === 'member' && $col === 'retired') {
+        return (int)$v === 1 ? '退会済み' : ''; // 0 は「なし」と同じ扱い
+    }
+    if ($type === 'eat_review') {
+        if ($col === 'genre' && defined('EAT_GENRES')) {
+            return (string)(EAT_GENRES[$v] ?? $v);
+        }
+        if ($col === 'price' && defined('EAT_PRICES')) {
+            return (string)(EAT_PRICES[(int)$v] ?? $v);
+        }
+        if ($col === 'rating') {
+            return str_repeat('★', (int)$v);
+        }
+    }
+    return (string)$v;
+}
+
 /** 2つの状態の違いを [項目名, 今, 戻した後] で返す（change_diff と同じ形） */
 function change_master_diff(PDO $pdo, string $type, ?array $now, array $before): array
 {
@@ -183,7 +245,7 @@ function change_master_diff(PDO $pdo, string $type, ?array $now, array $before):
         }
     };
     foreach ($def['cols'] as $col => $label) {
-        $add($label, $now === null ? '' : (string)($now['row'][$col] ?? ''), (string)($before['row'][$col] ?? ''));
+        $add($label, $now === null ? '' : change_master_value($type, $col, $now['row'][$col] ?? null), change_master_value($type, $col, $before['row'][$col] ?? null));
     }
     // 付いているもの。「戻した後」の記録に無い（軽い記録）ものは比べない
     $names = static function (string $table, array $list) use ($pdo): string {
