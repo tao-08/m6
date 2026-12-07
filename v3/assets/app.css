@@ -1631,9 +1631,6 @@ button.history-row__main:hover { background: var(--surface-2); }
 .history-sheet__foot { margin-top: 12px; display: grid; gap: 6px; }
 .history-sheet__foot p { margin: 0; }
 .history-sheet__foot .icon { font-size: 16px; vertical-align: -3px; }
-/* 狭い画面: 選んだ履歴の詳細は、画面の中央に開くモーダル（差分の表が入る幅。長ければ中でスクロール） */
-.modal--history { width: min(640px, calc(100vw - 24px)); max-height: 88dvh; overflow: auto; }
-@media (max-width: 480px) { .modal--history .modal__body { padding: 16px; } }
 /* 広い画面: 左に一覧、右に選んだ履歴の詳細（スクロールしても付いてくる）。狭い画面は欄を隠してシートを使う */
 @media (min-width: 1000px) {
   .history-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: 20px; align-items: start; }
@@ -1816,13 +1813,19 @@ button.history-row__main:hover { background: var(--surface-2); }
 .sheet__label { font-size: var(--fs-sm); color: var(--muted); }
 .modal--sheet form.row-form input, .modal--sheet form.row-form select { min-width: 0; }
 .sheet__foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding-top: 14px; border-top: 1px solid var(--border); }
+/* 中央のモーダル（sheet_open の $center）: スマホでも下からでなく中央。差分の表が入る幅で、長ければ中でスクロール */
+.modal--center { width: min(640px, calc(100vw - 24px)); max-height: 88dvh; overflow: auto; }
+@media (max-width: 480px) { .modal--center .modal__body { padding: 16px; } }
+/* 開いている間は後ろをスクロールさせない。モーダルの中の端まで来ても後ろへ伝えない */
+html:has(dialog.modal[open]) { overflow: hidden; }
+.modal { overscroll-behavior: contain; }
 /* スマホは画面の下から出るシート（親指が届く位置）。PC は普通のモーダル */
 @media (max-width: 760px) {
-  .modal--sheet { width: 100%; max-width: none; max-height: 85dvh; margin: auto 0 0; border-bottom: 0;
+  .modal--sheet:not(.modal--center) { width: 100%; max-width: none; max-height: 85dvh; margin: auto 0 0; border-bottom: 0;
     border-radius: var(--r-lg) var(--r-lg) 0 0; opacity: 1; transform: translateY(100%); }
-  .modal--sheet[open] { transform: none; }
-  @starting-style { .modal--sheet[open] { transform: translateY(100%); } }
-  .modal--sheet .modal__body { padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
+  .modal--sheet:not(.modal--center)[open] { transform: none; }
+  @starting-style { .modal--sheet:not(.modal--center)[open] { transform: translateY(100%); } }
+  .modal--sheet:not(.modal--center) .modal__body { padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
 }
 /* 初回ログインのチュートリアル（partials/tutorial.php、JS: setupTutorial）。上に画像、下に説明とページ送り */
 .tutorial { width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: hidden auto; }

@@ -509,12 +509,19 @@ function setupAutoDialog() {
 
 /* -------------------------------------------------------------------
  * 下から出るシート（<dialog class="modal--sheet">。lib/bootstrap.php の sheet_open）
+ *   中央に開くモーダルも同じ部品（sheet_open の $center = true → .modal--center）。開くのは openSheet(id)
  *   [data-sheet-open="id"] を押すと、その id のシートを開く。閉じるのは ✕（<form method="dialog">）・Esc・背景のクリック
  * ------------------------------------------------------------------- */
+function openSheet(id) {
+  const sheet = typeof id === 'string' ? document.getElementById(id) : id;
+  if (sheet && !sheet.open) sheet.showModal(); // 背景を操作できなくし、Esc で閉じ、閉じたら開いたボタンにフォーカスを戻すのはブラウザの <dialog> の働き
+  return sheet;
+}
+
 function setupSheets() {
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-sheet-open]');
-    if (btn) { document.getElementById(btn.dataset.sheetOpen)?.showModal(); return; }
+    if (btn) { openSheet(btn.dataset.sheetOpen); return; }
     // 外側（背景）をクリックしたら閉じる。<dialog> 自体がクリックされた = 中身の外側
     if (e.target.matches?.('dialog.modal--sheet[open]')) e.target.close();
   });
