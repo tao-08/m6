@@ -39,7 +39,7 @@ if (is_post()) {
  */
 function render_history_preview(array $preview, bool $asLog = false): void
 {
-    $typeNames = ['live' => 'ライブ', 'day' => '日程', 'band' => 'バンド'];
+    $typeNames = change_type_names();
     // $asLog: 一覧用。その変更の「変更前 → 変更後」として見せる（変更前 = 戻した後、変更後 = その変更の直後。次にそれを変えた操作の変更前で、無ければ現在）
     $kinds = $asLog ? ['change' => '変更', 'delete' => '追加', 'revive' => '削除'] : ['change' => '変更', 'delete' => '削除', 'revive' => '復活'];
     $same = array_filter($preview, static fn($p) => $p['kind'] === 'same');
@@ -52,7 +52,7 @@ function render_history_preview(array $preview, bool $asLog = false): void
                     <span class="muted small"><?= h($typeNames[$p['type']]) ?></span> <?= $name($p) ?></h2>
                 <?php if ($asLog): ?>
                 <?php elseif ($p['kind'] === 'delete'): ?>
-                    <p class="small">この変更で追加されたものなので、<strong>中のバンド・メンバー・セットリストごと消えます</strong>。</p>
+                    <p class="small"><?php if (change_is_master($p['type'])): ?>この変更で追加されたものなので、<strong>消えます</strong>。<?php else: ?>この変更で追加されたものなので、<strong>中のバンド・メンバー・セットリストごと消えます</strong>。<?php endif; ?></p>
                 <?php elseif ($p['kind'] === 'revive'): ?>
                     <p class="small">今は削除されています。変更前の状態で<strong>同じ ID のまま復活します</strong>。</p>
                 <?php endif; ?>
@@ -159,6 +159,7 @@ $page = max(1, (int)($_GET['page'] ?? 1));
 $kindGroups = [
     'band' => ['バンド', ['band_add', 'band_edit', 'band_delete', 'setlist', 'flag_check', 'timetable', 'youtube', 'drive']],
     'live' => ['ライブ', ['live_add', 'live_edit', 'live_merge', 'day_delete', 'import']],
+    'master' => ['管理', ['role_edit', 'venue_edit', 'instrument_edit', 'artist_edit']],
     'restore' => ['元に戻した', ['restore']],
 ];
 $kind = isset($kindGroups[(string)($_GET['kind'] ?? '')]) ? (string)$_GET['kind'] : '';
