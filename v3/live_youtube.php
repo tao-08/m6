@@ -143,7 +143,7 @@ $pickCount = count(array_filter($rows, fn($r) => $r['status'] === 'pick'));
 
 const YT_STATUS = [
     'current' => ['変更なし', 'pill'],
-    'auto'    => ['自動で選択', 'pill pill--ok'],
+    'auto'    => ['自動選択', 'pill pill--ok'],
     'pick'    => ['候補から選択してください', 'pill pill--warn'],
     'none'    => ['未登録', 'pill muted'],
 ];
