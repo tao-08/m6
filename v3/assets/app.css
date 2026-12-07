@@ -3807,6 +3807,9 @@ span.signal { cursor: default; }
   .table--cards .cards__title { order: -1; flex: 0 0 100%; font-weight: 600; overflow-wrap: anywhere; }
   .table--cards .cards__meta { color: var(--muted); font-size: var(--fs-sm); }
   .table--cards .cards__hide { display: none; }
+  .table.table--cards .cards__title--row { flex: 1 1 calc(100% - 5rem); min-width: 0; white-space: normal; }
+  .table.table--cards td.cards__meta { white-space: normal; overflow-wrap: anywhere; } /* 右端の操作（.cards__action）を同じ行に置く */
+  .table--cards .cards__action { order: -1; margin-left: auto; }
   .table--cards td.cards__only { display: block; }
   .table--cards tr.cards__join { border-bottom: 0; padding-bottom: 2px; } /* 同じライブの日程は1枚のカード */
   .table--cards td.cards__note { flex: 0 0 100%; }
