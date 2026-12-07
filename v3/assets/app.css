@@ -3785,6 +3785,7 @@ span.signal { cursor: default; }
   cursor: default; transition: opacity var(--t-slow) ease, color var(--t-fast) ease; }
 .autoform-status .icon { font-size: 24px; }
 .autoform-status[hidden] { display: none; }
+.autoform-status[data-state="saved"] { color: var(--ok); }
 .autoform-status[data-state="saving"] .icon { animation: spin .9s linear infinite; }
 .autoform-status[data-state="error"] { color: var(--danger); }
 .autoform-status.is-idle { opacity: .45; }
