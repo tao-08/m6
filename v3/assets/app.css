@@ -3809,6 +3809,7 @@ span.signal { cursor: default; }
   .table--cards .cards__hide { display: none; }
   .table--cards td.cards__only { display: block; }
   .table--cards tr.cards__join { border-bottom: 0; padding-bottom: 2px; } /* 同じライブの日程は1枚のカード */
+  .table--cards td.cards__note { flex: 0 0 100%; }
   .table--cards tr.cards__cont { padding-top: 2px; }
   .table--cards td.cards__half { flex: 1 1 140px; min-width: 0; margin-top: 8px; white-space: normal; } /* 並べる欄（メンバーとセットリスト）。狭いときは縦に積む */
   .table--cards .band-cell .live-year { display: inline; }

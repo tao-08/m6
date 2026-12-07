@@ -498,9 +498,12 @@ render_header($filterLabel ?? ($q !== '' ? "「{$q}」の検索結果" : '検索
                                 <td class="strong nowrap<?= $newLiveTable ? ' cards__hide' : '' ?>" rowspan="<?= count($days) ?>"><a href="live?id=<?= $liveId ?>"><?= h(fmt_year($l['year'])) ?> <?= h($l['name']) ?></a></td>
                             <?php endif; ?>
                             <td class="nowrap<?= $newLiveTable ? ' cards__meta' : '' ?>"><a href="live?id=<?= $liveId ?>#day-<?= (int)$d['live_day_id'] ?>"><?= h($d['label']) ?></a>
-                                <?php if ($d['note']): ?><div class="muted small"><?= h($d['note']) ?></div><?php endif; ?></td>
+                                <?php if ($d['note']): ?><div class="muted small<?= $newLiveTable ? ' cards__hide' : '' ?>"><?= h($d['note']) ?></div><?php endif; ?></td>
                             <td class="muted nowrap<?= $newLiveTable ? ' cards__meta' : '' ?>"><?= $d['held_on'] !== null ? h(fmt_date($d['held_on'])) : '—' ?></td>
                             <td<?= $newLiveTable ? ' class="cards__meta"' : '' ?>><?= $d['venue'] !== null ? '<a href="venue?id=' . (int)$d['venue_id'] . '">' . h($d['venue']) . '</a>' : '<span class="muted">—</span>' ?></td>
+                            <?php if ($newLiveTable && $d['note']): // スマホ: メモは日程の下の1行に（PC では隠す） ?>
+                                <td class="cards__only cards__meta cards__note"><?= h($d['note']) ?></td>
+                            <?php endif; ?>
                         </tr>
                     <?php endforeach; endforeach; ?>
                     </tbody>
