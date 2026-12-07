@@ -2155,10 +2155,11 @@ code { background: var(--surface-2); padding: 1px 6px; border-radius: var(--r-sm
 .detect-player audio { display: block; width: 100%; } /* MIX から検出したとき */
 .detect-player__tabs { position: static; margin: 4px; padding: 2px; gap: 2px; box-shadow: none; } /* 2本以上のときの ①②（動画の上） */
 .detect-player__tabs .tab { padding: 2px 10px; font-size: var(--fs-xs); }
-/* 引っ込める: 上の細い帯だけ残して、動画は高さ 0 に（流れている音はそのまま）。帯を押すと出し入れ。状態は JS が is-folded で付ける */
-.detect-player__bar { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 4px 10px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
-.detect-player__bar:hover { color: var(--text); }
+/* 引っ込める: 動画の下の右端のボタンで出し入れ。引っ込めると動画は高さ 0 に（流れている音はそのまま）、ボタンだけ右に残る。状態は JS が is-folded で付ける */
+.detect-player__bar { display: flex; align-items: center; gap: 2px; margin: 2px 4px 2px auto; padding: 4px 8px; border: 0; border-radius: var(--r-full); background: transparent; color: var(--muted); cursor: pointer; }
+.detect-player__bar:hover { color: var(--text); background: var(--surface-2); }
 .detect-player__bar > .icon:last-child { transition: transform var(--t-base) var(--ease-out); transform: rotate(180deg); }
+.detect-player.is-folded { width: fit-content; }
 .detect-player.is-folded .detect-player__bar > .icon:last-child { transform: none; }
 .detect-player__body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--t-base) ease, visibility 0s; }
 .detect-player__body > * { min-height: 0; overflow: hidden; }
