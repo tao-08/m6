@@ -1846,7 +1846,7 @@ function live_or_404(PDO $pdo, int $liveId): array
  */
 function live_bands_by_id(PDO $pdo, int $liveId, bool $withYoutube = false): array
 {
-    $st = $pdo->prepare('SELECT b.band_id, b.name, b.play_order, ' . ($withYoutube ? 'b.youtube_url, ' : '') . 'b.artist_id, a.name AS artist_name, d.label
+    $st = $pdo->prepare('SELECT b.band_id, b.live_day_id, b.name, b.play_order, ' . ($withYoutube ? 'b.youtube_url, ' : '') . 'b.artist_id, a.name AS artist_name, d.label
         FROM band b
         JOIN live_day d ON d.live_day_id = b.live_day_id
         LEFT JOIN artist a ON a.artist_id = b.artist_id

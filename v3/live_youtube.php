@@ -110,6 +110,8 @@ if ($error === null) {
     $match = youtube_match_bands($list, $input);
 }
 
+$dayTotal = array_count_values(array_map(fn($b) => (int)$b['live_day_id'], $bands)); // 日程ごとのバンド数（「2/10」の分母）
+
 // バンドごとの初期値と状態を決める（動画は複数。1つ目の欄 = band.youtube_url、2つ目以降 = band_video）
 $existing = band_current_videos($pdo, $liveId);
 $rows = [];
@@ -173,12 +175,12 @@ render_header('YouTube の動画を割り当て', 'lives'); ?>
                 <?php foreach ($rows as $id => $r): $b = $r['band']; [$statusText, $statusClass] = YT_STATUS[$r['status']]; ?>
                     <tr<?= $r['status'] === 'pick' ? ' class="is-warn"' : '' ?>>
                         <td class="muted cards__meta"><?= h($b['label']) ?></td>
-                        <td class="num cards__meta"><?= (int)$b['play_order'] ?></td>
+                        <td class="num cards__meta"><?php $total = $dayTotal[(int)$b['live_day_id']]; ?><?= $total > 1 ? (int)$b['play_order'] . '/' . $total : '' ?></td>
                         <td class="cards__title"><?= h($b['name']) ?></td>
                         <td class="cards__wide">
                             <div class="yt-picks">
-                                <?php foreach ($r['slots'] as $sel): ?>
-                                    <select name="v[<?= $id ?>][]" aria-label="「<?= h($b['name']) ?>」の動画">
+                                <?php foreach ($r['slots'] as $n => $sel): ?>
+                                    <div class="yt-pick"><select name="v[<?= $id ?>][]" aria-label="「<?= h($b['name']) ?>」の動画">
                                         <option value="">なし</option>
                                         <?php if (str_starts_with($sel, 'keep:')): ?>
                                             <option value="<?= h($sel) ?>" selected>今のリンクのまま（<?= h($existing[$id][(int)substr($sel, 5)]) ?>）</option>
@@ -195,9 +197,10 @@ render_header('YouTube の動画を割り当て', 'lives'); ?>
                                                 <option value="<?= h($vid) ?>"<?= $vid === $sel ? ' selected' : '' ?>><?= h($title) ?></option>
                                             <?php endforeach; ?>
                                         </optgroup>
-                                    </select>
+                                    </select><?php if ($n === array_key_last($r['slots'])): // ＋は一番下の欄の右。動画が1本も無いバンドは JS が隠す ?>
+                                        <button class="btn btn--ghost btn--sm" type="button" data-yt-add aria-label="「<?= h($b['name']) ?>」に動画を追加" title="動画を追加"><?= icon('add') ?></button>
+                                    <?php endif; ?></div>
                                 <?php endforeach; ?>
-                                <button class="btn btn--ghost btn--sm" type="button" data-yt-add aria-label="「<?= h($b['name']) ?>」に動画を追加" title="動画を追加"><?= icon('add') ?></button>
                             </div>
                         </td>
                         <td class="cards__meta"><span class="<?= $statusClass ?>"><?= h($statusText) ?></span></td>

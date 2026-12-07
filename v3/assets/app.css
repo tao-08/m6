@@ -1112,8 +1112,11 @@ span:is(.chapter-years__act, .chapter-years__state) { display: inline-flex; alig
 .yt-assign { margin: 0; }
 .yt-assign .youtube-icon { width: 20px; height: 14px; }
 .yt-leftover { margin: 0 0 8px; padding-left: 20px; line-height: 1.9; }
-.yt-picks { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; } /* 1バンドの動画の欄を縦に並べる。＋は一番下 */
-.yt-picks .live-pick, .yt-picks select { width: 100%; }
+.yt-picks { display: flex; flex-direction: column; gap: 6px; } /* 1バンドの動画の欄を縦に並べる */
+.yt-pick { display: flex; align-items: center; gap: 6px; } /* 1行 = 欄 ＋ （一番下の行だけ）＋ボタン */
+.yt-pick .live-pick, .yt-pick select { flex: 1 1 auto; min-width: 0; width: 100%; }
+.yt-pick .btn { flex: none; }
+.table--yt td.num { white-space: nowrap; } /* 出順（2/10）を折り返さない */
 /* 未割り当ての動画: 画面の右下に浮かせる（左下は 戻る・元に戻す が使う） */
 .yt-float { position: fixed; right: 16px; bottom: var(--fab-base); z-index: 25; width: min(360px, calc(100vw - 32px)); max-height: 45vh; overflow: auto;
   background: var(--surface, #fff); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--shadow); padding: 8px 12px; }
