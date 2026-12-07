@@ -3820,8 +3820,9 @@ span.signal { cursor: default; }
 .table td.band-cell { min-width: 9em; white-space: normal; }
 .band-cell > * { max-width: 16em; } /* td の max-width は表では効かないので中身で止める */
 .band-cell__name { display: block; font-weight: 600; overflow-wrap: anywhere; }
-.band-cell__live { margin-top: 4px; font-weight: 400; font-size: var(--fs-sm); color: var(--muted); }
+.band-cell__live { margin-top: 4px; font-weight: 500; color: var(--text); } /* ライブ名と日程名は1行で、バンド名の次に目立たせる */
 .band-cell__live a { color: inherit; }
+.band-cell__date { font-weight: 400; font-size: var(--fs-sm); color: var(--muted); }
 
 /* ---- アカウント管理（users.php）: 一覧は見るだけ（入学年・名前・権限・✎）。メンバー・権限・退会処理は ✎ のシートで変える
    スマホはログインID・メンバーの列を .only-wide で隠す（.table--rowedit）---- */

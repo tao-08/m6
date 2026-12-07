@@ -438,8 +438,8 @@ render_header($filterLabel ?? ($q !== '' ? "「{$q}」の検索結果" : '検索
                             <?php else: ?>
                             <td class="band-cell cards__title"><a class="band-cell__name" href="band?id=<?= $bandId ?>"><?= h($b['name']) ?></a>
                                 <?php if ($b['note']): // メモで当たったときに理由が分かるように（live.php と同じ見た目） ?><div><span class="band-note"><?= icon('sticky_note_2') ?> <?= h($b['note']) ?></span></div><?php endif; ?>
-                                <div class="band-cell__live"><a href="live?id=<?= (int)$b['live_id'] ?>#day-<?= (int)$b['live_day_id'] ?>"><?= h(fmt_year($b['year'])) ?> <?= h($b['live_name']) ?></a>
-                                    <div><?= h($b['label']) ?> <?= h(fmt_date($b['date'])) ?></div></div></td>
+                                <div class="band-cell__live"><a href="live?id=<?= (int)$b['live_id'] ?>#day-<?= (int)$b['live_day_id'] ?>"><?= h(fmt_year($b['year'])) ?> <?= h($b['live_name']) ?> <?= h($b['label']) ?></a>
+                                    <div class="band-cell__date"><?= h(fmt_date($b['date'])) ?></div></div></td>
                             <?php endif; ?>
                             <td class="cards__half">
                                 <?php if (!empty($lineups[$bandId])): ?>
