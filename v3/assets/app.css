@@ -1112,6 +1112,14 @@ span:is(.chapter-years__act, .chapter-years__state) { display: inline-flex; alig
 .yt-assign { margin: 0; }
 .yt-assign .youtube-icon { width: 20px; height: 14px; }
 .yt-leftover { margin: 0 0 8px; padding-left: 20px; line-height: 1.9; }
+.yt-picks { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; } /* 1バンドの動画の欄を縦に並べる。＋は一番下 */
+.yt-picks .live-pick, .yt-picks select { width: 100%; }
+/* 未割り当ての動画: 画面の右下に浮かせる（左下は 戻る・元に戻す が使う） */
+.yt-float { position: fixed; right: 16px; bottom: var(--fab-base); z-index: 25; width: min(360px, calc(100vw - 32px)); max-height: 45vh; overflow: auto;
+  background: var(--surface, #fff); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--shadow); padding: 8px 12px; }
+.yt-float[hidden] { display: none; }
+.yt-float > summary { cursor: pointer; font-weight: 600; font-size: var(--fs-sm); }
+.yt-float .yt-leftover { margin: 6px 0 0; font-size: var(--fs-sm); line-height: 1.6; }
 .slot__meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 0; font-size: var(--fs-xs); color: var(--muted); }
 .band-note { color: var(--text); } /* バンドのメモ（band.note）。鍵盤の貸出だけでなく何でも書く */
 .slot--mine .slot__body { border-color: color-mix(in srgb, var(--accent) 55%, transparent);

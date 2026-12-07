@@ -1857,6 +1857,31 @@ function live_bands_by_id(PDO $pdo, int $liveId, bool $withYoutube = false): arr
 }
 
 /**
+ * ライブの各バンドに今入っている YouTube のリンク: band_id => [1本目（band.youtube_url）, 2本目以降（band_video の順）…]
+ *   リンクの無いバンドは入らない。live_youtube.php が保存前と表示に使う
+ */
+function band_current_videos(PDO $pdo, int $liveId): array
+{
+    $st = $pdo->prepare('SELECT b.band_id, b.youtube_url FROM band b JOIN live_day d ON d.live_day_id = b.live_day_id WHERE d.live_id = ?');
+    $st->execute([$liveId]);
+    $urls = [];
+    foreach ($st as $r) {
+        if ($r['youtube_url'] !== null && $r['youtube_url'] !== '') {
+            $urls[(int)$r['band_id']] = [(string)$r['youtube_url']];
+        }
+    }
+    $st = $pdo->prepare('SELECT v.band_id, v.url FROM band_video v JOIN band b ON b.band_id = v.band_id
+        JOIN live_day d ON d.live_day_id = b.live_day_id WHERE d.live_id = ? ORDER BY v.band_id, v.sort_order');
+    $st->execute([$liveId]);
+    foreach ($st as $r) {
+        if (isset($urls[(int)$r['band_id']])) { // 1本目が無いバンドの2本目は、画面でも使わない（band_video_urls と同じ）
+            $urls[(int)$r['band_id']][] = (string)$r['url'];
+        }
+    }
+    return $urls;
+}
+
+/**
  * ファイル名・動画タイトルとバンドを突き合わせるための入力: band_id => ['name' => バンド名, 'names' => [アーティスト名, 別称…]]
  *   探す名前: バンド名（突き合わせ側で括弧の前を使う）・アーティスト名・アーティストの別称（エルレ → ELLEGARDEN など）
  *   別称は全バンド分を1回の SQL で取る（バンドごとに SQL を投げない = N+1 問題の回避）

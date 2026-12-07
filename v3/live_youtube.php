@@ -31,28 +31,44 @@ $bands = live_bands_by_id($pdo, $liveId, true);
 if (is_post()) {
     verify_csrf();
     $picks = is_array($_POST['v'] ?? null) ? $_POST['v'] : [];
-    $update = $pdo->prepare('UPDATE band SET youtube_url = ? WHERE band_id = ?');
+    $existing = band_current_videos($pdo, $liveId); // band_id => 今のリンク（1本目 = band.youtube_url、2本目以降 = band_video）
+    $setVideo = $pdo->prepare('UPDATE band SET youtube_url = ? WHERE band_id = ?');
+    $delExtra = $pdo->prepare('DELETE FROM band_video WHERE band_id = ?');
+    $addExtra = $pdo->prepare('INSERT INTO band_video (band_id, sort_order, url) VALUES (?, ?, ?)');
     $changed = 0;
     $op = null; // 変更履歴。実際に変わるバンドがあったときだけ作る
     $pdo->beginTransaction();
     try {
         // 回すのは DB から取った「このライブのバンド」だけ（POST の band_id を書き換えて他のライブのバンドを変えさせない）
         foreach ($bands as $id => $b) {
-            $pick = $picks[$id] ?? 'keep';
-            if (!is_string($pick) || $pick === 'keep') {
+            if (!isset($picks[$id]) || !is_array($picks[$id])) {
                 continue;
             }
-            if ($pick === '') {
-                $url = null;
-            } elseif (youtube_video_id_valid($pick)) {
-                $url = youtube_watch_url($pick); // URL はこちらで組み立てる（送られてきた文字列をそのまま保存しない）
-            } else {
-                continue; // 改造されたリクエスト。黙って無視する
+            $before = $existing[$id] ?? [];
+            $next = [];
+            foreach ($picks[$id] as $pick) {
+                if (!is_string($pick) || $pick === '') {
+                    continue; // 「なし」
+                }
+                if (preg_match('/^keep:(\d+)$/', $pick, $m)) {
+                    $url = $before[(int)$m[1]] ?? null; // 今のリンクのまま
+                } elseif (youtube_video_id_valid($pick)) {
+                    $url = youtube_watch_url($pick); // URL はこちらで組み立てる（送られてきた文字列をそのまま保存しない）
+                } else {
+                    continue; // 改造されたリクエスト。黙って無視する
+                }
+                if ($url !== null && !in_array($url, $next, true)) {
+                    $next[] = $url;
+                }
             }
-            if ($url !== $b['youtube_url']) {
+            if ($next !== $before) {
                 $op ??= change_begin($pdo, 'youtube', 'バンドの YouTube のリンク', $liveId);
                 change_capture($pdo, $op, 'band', $id); // 変更前のリンクを履歴に残す
-                $update->execute([$url, $id]);
+                $setVideo->execute([$next[0] ?? null, $id]);
+                $delExtra->execute([$id]);
+                foreach (array_slice($next, 1) as $i => $url) {
+                    $addExtra->execute([$id, $i + 1, $url]);
+                }
                 $changed++;
             }
         }
@@ -94,27 +110,32 @@ if ($error === null) {
     $match = youtube_match_bands($list, $input);
 }
 
-// バンドごとの初期値と状態を決める
+// バンドごとの初期値と状態を決める（動画は複数。1つ目の欄 = band.youtube_url、2つ目以降 = band_video）
+$existing = band_current_videos($pdo, $liveId);
 $rows = [];
 $used = []; // 初期値でどこかのバンドに入った動画
 foreach ($bands as $id => $b) {
-    $current = $b['youtube_url'] !== null ? youtube_video_id($b['youtube_url']) : null;
     $candidates = $match['bands'][$id] ?? [];
-    if ($b['youtube_url'] !== null && $b['youtube_url'] !== '') {
-        // 今のリンクを優先。プレイリストの動画ならその動画を選んだ状態、違えば「今のまま」
-        $selected = $current !== null && isset($videos[$current]) ? $current : 'keep';
+    $slots = []; // 欄ごとの選択値
+    foreach ($existing[$id] ?? [] as $i => $url) {
+        $vid = youtube_video_id($url);
+        $slots[] = $vid !== null && isset($videos[$vid]) ? $vid : "keep:$i"; // プレイリストに無い動画は「今のまま」
+    }
+    if ($slots) {
         $status = 'current';
     } elseif (isset($match['auto'][$id])) {
-        $selected = $match['auto'][$id];
+        $slots = [$match['auto'][$id]];
         $status = 'auto';
     } else {
-        $selected = '';
+        $slots = [''];
         $status = $candidates ? 'pick' : 'none';
     }
-    if (isset($videos[$selected])) {
-        $used[$selected] = true;
+    foreach ($slots as $sel) {
+        if (isset($videos[$sel])) {
+            $used[$sel] = true;
+        }
     }
-    $rows[$id] = ['band' => $b, 'candidates' => $candidates, 'selected' => $selected, 'status' => $status];
+    $rows[$id] = ['band' => $b, 'candidates' => $candidates, 'slots' => $slots, 'status' => $status];
 }
 $leftover = array_diff_key($videos, $used); // どのバンドにも入っていない動画（確認用に下に並べる）
 $autoCount = count(array_filter($rows, fn($r) => $r['status'] === 'auto'));
@@ -155,24 +176,29 @@ render_header('YouTube の動画を割り当て', 'lives'); ?>
                         <td class="num cards__meta"><?= (int)$b['play_order'] ?></td>
                         <td class="cards__title"><?= h($b['name']) ?></td>
                         <td class="cards__wide">
-                            <select name="v[<?= $id ?>]" aria-label="「<?= h($b['name']) ?>」の動画">
-                                <option value="">なし</option>
-                                <?php if ($r['selected'] === 'keep'): ?>
-                                    <option value="keep" selected>今のリンクのまま（<?= h($b['youtube_url']) ?>）</option>
-                                <?php endif; ?>
-                                <?php if ($r['candidates']): ?>
-                                    <optgroup label="候補">
-                                        <?php foreach ($r['candidates'] as $vid): ?>
-                                            <option value="<?= h($vid) ?>"<?= $vid === $r['selected'] ? ' selected' : '' ?>><?= h($videos[$vid]) ?></option>
-                                        <?php endforeach; ?>
-                                    </optgroup>
-                                <?php endif; ?>
-                                <optgroup label="プレイリストのほかの動画">
-                                    <?php foreach ($videos as $vid => $title): if (in_array($vid, $r['candidates'], true)) continue; ?>
-                                        <option value="<?= h($vid) ?>"<?= $vid === $r['selected'] ? ' selected' : '' ?>><?= h($title) ?></option>
-                                    <?php endforeach; ?>
-                                </optgroup>
-                            </select>
+                            <div class="yt-picks">
+                                <?php foreach ($r['slots'] as $sel): ?>
+                                    <select name="v[<?= $id ?>][]" aria-label="「<?= h($b['name']) ?>」の動画">
+                                        <option value="">なし</option>
+                                        <?php if (str_starts_with($sel, 'keep:')): ?>
+                                            <option value="<?= h($sel) ?>" selected>今のリンクのまま（<?= h($existing[$id][(int)substr($sel, 5)]) ?>）</option>
+                                        <?php endif; ?>
+                                        <?php if ($r['candidates']): ?>
+                                            <optgroup label="候補">
+                                                <?php foreach ($r['candidates'] as $vid): ?>
+                                                    <option value="<?= h($vid) ?>"<?= $vid === $sel ? ' selected' : '' ?>><?= h($videos[$vid]) ?></option>
+                                                <?php endforeach; ?>
+                                            </optgroup>
+                                        <?php endif; ?>
+                                        <optgroup label="プレイリストのほかの動画">
+                                            <?php foreach ($videos as $vid => $title): if (in_array($vid, $r['candidates'], true)) continue; ?>
+                                                <option value="<?= h($vid) ?>"<?= $vid === $sel ? ' selected' : '' ?>><?= h($title) ?></option>
+                                            <?php endforeach; ?>
+                                        </optgroup>
+                                    </select>
+                                <?php endforeach; ?>
+                                <button class="btn btn--ghost btn--sm" type="button" data-yt-add aria-label="「<?= h($b['name']) ?>」に動画を追加" title="動画を追加"><?= icon('add') ?></button>
+                            </div>
                         </td>
                         <td class="cards__meta"><span class="<?= $statusClass ?>"><?= h($statusText) ?></span></td>
                     </tr>
@@ -182,16 +208,16 @@ render_header('YouTube の動画を割り当て', 'lives'); ?>
         </div>
 
         <!-- どのバンドにも選ばれていない動画。全部の動画を出しておき、選ばれているものは hidden にする
-             プルダウンを変えるたびに JS（assets/app_player.js の setupYoutubeLeftover）が出し入れ・本数を数え直す -->
-        <section data-yt-leftover<?= $leftover ? '' : ' hidden' ?>>
-            <h2 class="section-title">どのバンドにも入っていない動画（<span data-yt-left-count><?= count($leftover) ?></span> 本）</h2>
-            <p class="muted">略称のタイトル（例: エルレ）は、アーティストのページで別称を登録すると次から自動で当たります。</p>
+             プルダウンを変えるたびに JS（assets/app_player.js の setupYoutubeLeftover）が出し入れ・本数を数え直す
+             画面の右下に浮かせて、スクロールしても見えるようにする -->
+        <details class="yt-float" data-yt-leftover open<?= $leftover ? '' : ' hidden' ?>>
+            <summary>未割り当て <span data-yt-left-count><?= count($leftover) ?></span> 本</summary>
             <ul class="yt-leftover">
                 <?php foreach ($videos as $vid => $title): ?>
                     <li data-yt-video="<?= h($vid) ?>"<?= isset($leftover[$vid]) ? '' : ' hidden' ?>><a href="<?= h(youtube_watch_url($vid)) ?>" target="_blank" rel="noopener noreferrer"><?= h($title) ?></a></li>
                 <?php endforeach; ?>
             </ul>
-        </section>
+        </details>
 
         <div class="form-actions">
             <a class="btn btn--ghost" href="live?id=<?= $liveId ?>">キャンセル</a>
