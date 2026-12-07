@@ -97,7 +97,7 @@ $renameForm = function (array $d): void { ?>
                         <span class="only-narrow rowedit-name"><?= h($d['label']) ?></span>
                     <?php endif; ?>
                 </td>
-                <td class="num"><?= $d['used'] ?>件</td>
+                <td class="num"><?= $d['used'] ?>回</td>
                 <td class="num only-narrow"><?= $d['builtin'] ? '' : row_edit_button('edit-day-' . $i, $d['label']) ?></td>
             </tr>
         <?php endforeach; ?>

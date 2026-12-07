@@ -160,7 +160,7 @@ $deleteForm = function (array $v): void {
                     <div class="only-wide"><?php $renameForm($v); ?></div>
                     <span class="only-narrow rowedit-name"><?= h($v['name']) ?></span>
                 </td>
-                <td class="num"><?= count_popup($days[(int)$v['venue_id']] ?? [], '件') ?></td>
+                <td class="num"><?= count_popup($days[(int)$v['venue_id']] ?? [], '回') ?></td>
                 <td class="only-wide"><?php $mergeForm($v); ?></td>
                 <td class="num only-wide"><?php $deleteForm($v); ?></td>
                 <td class="num only-narrow"><?= row_edit_button('edit-venue-' . (int)$v['venue_id'], $v['name']) ?></td>
