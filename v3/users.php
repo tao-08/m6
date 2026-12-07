@@ -13,6 +13,7 @@
  */
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
+require_once __DIR__ . '/lib/history.php'; // 変更履歴（lib/history_master.php）
 require_once __DIR__ . '/lib/repository.php'; // sync_account_names()
 require_once __DIR__ . '/lib/autosave.php'; // 自動保存（form[data-autoform]）の 204 / 422
 $me = require_admin();
@@ -28,6 +29,7 @@ if (is_post()) {
         if ($code === '' || mb_strlen($code) > 50) {
             $auto ? autosave_fail('招待コードは1〜50文字で入力してください') : flash('招待コードは1〜50文字で入力してください', 'error'); // 空だと誰でも登録できてしまう
         } else {
+            change_begin($pdo, 'account_edit', '招待コードを変更'); // コードそのものは記録しない
             set_invite_code($code, $me['user_id']);
             clear_failures('#invite'); // 古いコードでの失敗の記録で、新しいコードまで止まらないように
             $auto ? autosave_done() : flash('招待コードを変更しました');
@@ -56,6 +58,10 @@ if (is_post()) {
             try {
                 $blocked = $role !== 'admin' && $target['is_admin'] && $lockedAdminCount() <= 1;
                 if (!$blocked) {
+                    $roleNames = ['member' => '一般', 'executive' => '幹部', 'admin' => '管理者'];
+                    if ($role !== ($target['is_admin'] ? 'admin' : ($target['is_executive'] ? 'executive' : 'member'))) {
+                        change_master_begin($pdo, 'account', "{$target['name']} さんの権限を「{$roleNames[$role]}」に変更", [$userId]);
+                    }
                     $pdo->prepare('UPDATE user_account SET is_admin = ?, is_executive = ? WHERE user_id = ?')
                         ->execute([(int)($role === 'admin'), (int)($role === 'executive'), $userId]);
                 }
@@ -77,6 +83,7 @@ if (is_post()) {
     } elseif ($action === 'link') {
         $memberId = (int)($_POST['member_id'] ?? 0);
         if ($memberId === 0) {
+            change_master_begin($pdo, 'account', "{$target['name']} さんのメンバー紐付けを外す", [$userId]);
             $pdo->prepare('UPDATE user_account SET member_id = NULL WHERE user_id = ?')->execute([$userId]);
             $auto ? autosave_done() : flash("{$target['name']} さんのメンバー紐付けを外しました");
         } else {
@@ -88,6 +95,7 @@ if (is_post()) {
             if ($memberName === false) {
                 $auto ? autosave_fail('別のアカウントが紐付いているメンバーは選べません', true) : flash('別のアカウントが紐付いているメンバーは選べません', 'error');
             } else {
+                change_master_begin($pdo, 'account', "{$target['name']} さんを「{$memberName}」と紐付け", [$userId]);
                 $pdo->prepare('UPDATE user_account SET member_id = ? WHERE user_id = ?')->execute([$memberId, $userId]);
                 sync_account_names($pdo, $memberId); // アカウント名をメンバー名にそろえる
                 $auto ? autosave_done() : flash("{$target['name']} さんを「{$memberName}」と紐付けました");
@@ -106,6 +114,7 @@ if (is_post()) {
                     flash('最後の管理者は退会処理できません', 'error');
                     redirect(users_url($_GET));
                 }
+                change_master_begin($pdo, 'account', "{$target['name']} さんを退会処理", [$userId]); // 退会は戻せない（認証情報を消すため）。記録だけ
                 // 投稿・出演履歴の user_id と name は維持し、認証情報と連携情報だけを無効化する。
                 $pdo->prepare('UPDATE user_account
                     SET login_id = ?, password_hash = ?, password_changed_at = NOW(),

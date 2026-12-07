@@ -44,6 +44,7 @@ const CHANGE_ACTIONS = [
     'artist_edit'     => 'アーティストの編集',
     'member_edit'     => 'メンバーの編集',
     'eat_review_edit' => '飲食店の口コミ',
+    'account_edit'        => 'アカウントの管理',
     'song_catalog_edit'   => '曲カタログ',
     'sheet_template_edit' => '型紙の編集',
     'board_category_edit' => '掲示板のカテゴリ',
