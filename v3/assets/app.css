@@ -2155,6 +2155,15 @@ code { background: var(--surface-2); padding: 1px 6px; border-radius: var(--r-sm
 .detect-player audio { display: block; width: 100%; } /* MIX から検出したとき */
 .detect-player__tabs { position: static; margin: 4px; padding: 2px; gap: 2px; box-shadow: none; } /* 2本以上のときの ①②（動画の上） */
 .detect-player__tabs .tab { padding: 2px 10px; font-size: var(--fs-xs); }
+/* 引っ込める: 上の細い帯だけ残して、動画は高さ 0 に（流れている音はそのまま）。帯を押すと出し入れ。状態は JS が is-folded で付ける */
+.detect-player__bar { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 4px 10px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.detect-player__bar:hover { color: var(--text); }
+.detect-player__bar > .icon:last-child { transition: transform var(--t-base) var(--ease-out); transform: rotate(180deg); }
+.detect-player.is-folded .detect-player__bar > .icon:last-child { transform: none; }
+.detect-player__body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--t-base) ease, visibility 0s; }
+.detect-player__body > * { min-height: 0; overflow: hidden; }
+.detect-player.is-folded .detect-player__body { grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows var(--t-base) ease, visibility 0s linear var(--t-base); }
+@media (prefers-reduced-motion: reduce) { .detect-player__bar > .icon:last-child, .detect-player__body { transition: none; } }
 /* ドラッグ中（.song-list.is-sorting）: アーティスト欄・検索ボタンも横に縮めて消す（行の隙間ぶんは負の margin で詰める） */
 .song-card__artist, .song-search-btn, .song-lyrics-search, .song-card__delete { transition: flex-basis var(--t-base) ease, width var(--t-base) ease, min-width var(--t-base) ease, padding var(--t-base) ease, margin var(--t-base) ease, opacity var(--t-fast) ease, border-width var(--t-base) ease; }
 .song-list.is-sorting .song-card__artist, .song-list.is-sorting .song-search-btn, .song-list.is-sorting .song-lyrics-search, .song-list.is-sorting .song-card__delete { flex: 0 0 0; min-width: 0; width: 0; padding-inline: 0; border-width: 0; margin-left: -10px; opacity: 0; overflow: hidden; white-space: nowrap; pointer-events: none; }
@@ -2164,6 +2173,7 @@ code { background: var(--surface-2); padding: 1px 6px; border-radius: var(--r-sm
   .song-list.is-sorting .song-card__artist, .song-list.is-sorting .song-search-btn, .song-list.is-sorting .song-lyrics-search, .song-list.is-sorting .song-card__delete { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .song-card__artist, .song-search-btn, .song-lyrics-search, .song-card__delete { transition: none; } }
+.song-list.is-sorting :is([data-detect-retry], .song-seek-btn) { display: none; } /* ドラッグ中: 再試行と動画・MIX の ▶ も隠す */
 /* 曲の編集: 紐付けた曲のジャケット（紐付けていなければ ♪） */
 .song-thumb { position: relative; width: 40px; height: 40px; flex: none; border-radius: var(--r-sm); overflow: hidden;
   background: var(--surface-2); color: var(--muted); font-size: var(--fs-lg); }

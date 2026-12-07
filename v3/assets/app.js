@@ -138,6 +138,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupSongs();
   setupTrackSearch();
   setupDetectPlayer();
+  setupDetectFold();
   setupLyricsSearch();
   setupPreview();
   setupLikes();

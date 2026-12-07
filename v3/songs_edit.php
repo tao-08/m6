@@ -490,12 +490,16 @@ if (!$fromSheet && is_admin() && gemini_setlist_config() !== null) {
     <?php if (($detectVideos[0] ?? null) !== null): ?>
     <!-- 曲の場面があるとき: バンドの動画を上に残し、曲ごとの ▶（data-seek）でその場面へ飛ぶ（assets/app_songs.js の setupDetectPlayer）。2本目以降の曲は動画を切り替える（data-video） -->
     <div class="detect-player" data-detect-player data-band="<?= $bandId ?>" data-video="<?= h($detectVideos[0]) ?>">
+        <button type="button" class="detect-player__bar" data-detect-fold aria-expanded="true" aria-label="動画を引っ込める" title="動画を引っ込める"><?= icon('smart_display') ?><?= icon('expand_more') ?></button>
+        <div class="detect-player__body"><div>
         <?php if (count($detectVideos) > 1): // 2本以上: ①② で動画を切り替える。曲の ▶ で別の動画に飛ぶとタブも変わる ?>
         <div class="tabs detect-player__tabs"><?php foreach ($detectVideos as $i => $vid): if ($vid === null) continue; ?><button type="button" class="tab<?= $i === 0 ? ' is-active' : '' ?>" data-detect-video="<?= h($vid) ?>" aria-label="<?= $i + 1 ?>本目の動画"><?= mb_chr(0x2460 + $i) ?></button><?php endforeach; ?></div>
         <?php endif; ?>
-        <iframe src="https://www.youtube.com/embed/<?= h($detectVideos[0]) ?>?enablejsapi=1&amp;playsinline=1&amp;rel=0" title="<?= h($band['name']) ?>" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
+        <iframe src="https://www.youtube.com/embed/<?= h($detectVideos[0]) ?>?enablejsapi=1&amp;playsinline=1&amp;rel=0" title="<?= h($band['name']) ?>" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div></div></div>
     <?php elseif ($detectMixUrl !== null): // MIX から検出したとき: 同じ場所に MIX を置き、曲ごとの ▶ でその秒へ飛ぶ ?>
-    <div class="detect-player" data-detect-player data-band="<?= $bandId ?>"><audio src="<?= h($detectMixUrl) ?>" controls preload="metadata"></audio></div>
+    <div class="detect-player" data-detect-player data-band="<?= $bandId ?>">
+        <button type="button" class="detect-player__bar" data-detect-fold aria-expanded="true" aria-label="MIX を引っ込める" title="MIX を引っ込める"><?= icon('graphic_eq') ?><?= icon('expand_more') ?></button>
+        <div class="detect-player__body"><div><audio src="<?= h($detectMixUrl) ?>" controls preload="metadata"></audio></div></div></div>
     <?php endif; ?>
     <datalist id="artists"><?php foreach ($artistNames as $n): ?><option value="<?= h($n) ?>"><?php endforeach; ?></datalist>
     <div class="song-list" data-song-list<?= !empty($fromYt) ? ' data-auto-search' : '' ?> data-default-artist="<?= h($defaultArtist) ?>">
