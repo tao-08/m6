@@ -3795,6 +3795,7 @@ span.signal { cursor: default; }
 .is-autoform .form-actions, .is-autoform [data-autoform-hide] { display: none; } /* 保存ボタンは JS が動かないときの保険。動いているときは隠す */
 @media (prefers-reduced-motion: reduce) { .autoform-status[data-state="saving"] .icon { animation-duration: 3s; } }
 
+.table--cards .cards__only { display: none; } /* スマホのカードだけに出す欄 */
 /* ---- 閲覧だけの表のカード型（スマホ）。PC は普通の表。td に .cards__title（1行目）・.cards__meta（2行目の小さな項目）を付ける ----
    使う表は <table class="table table--cards">。.cards__hide の列・欄はスマホで隠す */
 @media (max-width: 760px) {
@@ -3806,6 +3807,10 @@ span.signal { cursor: default; }
   .table--cards .cards__title { order: -1; flex: 0 0 100%; font-weight: 600; overflow-wrap: anywhere; }
   .table--cards .cards__meta { color: var(--muted); font-size: var(--fs-sm); }
   .table--cards .cards__hide { display: none; }
+  .table--cards td.cards__only { display: block; }
+  .table--cards tr.cards__join { border-bottom: 0; padding-bottom: 2px; } /* 同じライブの日程は1枚のカード */
+  .table--cards td.cards__note { flex: 0 0 100%; }
+  .table--cards tr.cards__cont { padding-top: 2px; }
   .table--cards td.cards__half { flex: 1 1 140px; min-width: 0; margin-top: 8px; white-space: normal; } /* 並べる欄（メンバーとセットリスト）。狭いときは縦に積む */
   .table--cards .band-cell .live-year { display: inline; }
   .table--cards .band-cell > * { max-width: none; }
@@ -3815,8 +3820,9 @@ span.signal { cursor: default; }
 .table td.band-cell { min-width: 9em; white-space: normal; }
 .band-cell > * { max-width: 16em; } /* td の max-width は表では効かないので中身で止める */
 .band-cell__name { display: block; font-weight: 600; overflow-wrap: anywhere; }
-.band-cell__live { margin-top: 4px; font-weight: 400; font-size: var(--fs-sm); color: var(--muted); }
+.band-cell__live { margin-top: 4px; font-weight: 500; color: var(--text); } /* ライブ名と日程名は1行で、バンド名の次に目立たせる */
 .band-cell__live a { color: inherit; }
+.band-cell__date { font-weight: 400; font-size: var(--fs-sm); color: var(--muted); }
 
 /* ---- アカウント管理（users.php）: 一覧は見るだけ（入学年・名前・権限・✎）。メンバー・権限・退会処理は ✎ のシートで変える
    スマホはログインID・メンバーの列を .only-wide で隠す（.table--rowedit）---- */
