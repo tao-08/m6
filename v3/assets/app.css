@@ -1115,6 +1115,8 @@ span:is(.chapter-years__act, .chapter-years__state) { display: inline-flex; alig
 .yt-picks { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 0; align-items: center; } /* 1バンドの動画の欄を縦に並べる。右の列は＋ボタン（一番下の欄の隣）。どの欄も同じ幅にそろう */
 .yt-pick { display: contents; }
 .yt-pick .live-pick, .yt-pick select { grid-column: 1; min-width: 0; width: 100%; }
+.yt-pick .live-pick--inline { display: block; } /* 中身の幅の ○--inline にならず、欄いっぱいに広げる（長い名前は … で切る） */
+.yt-pick .live-pick--inline .live-pick__btn { width: 100%; padding: 10px 13px; font-weight: 400; }
 .yt-pick .btn { grid-column: 2; margin-left: 6px; }
 .table--yt td.num { white-space: nowrap; } /* 出順（2/10）を折り返さない */
 /* 未割り当ての動画: 画面の右下に浮かせる（左下は 戻る・元に戻す が使う） */
