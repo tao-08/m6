@@ -290,6 +290,32 @@ function icon(string $name, string $class = ''): string
 }
 
 /**
+ * 表の行の編集（スマホ用）。PC は表の中でそのまま編集し、スマホは行を短くして右端の ✎ から下のシートで編集する
+ *   表には .table--rowedit を付け、PC だけの列・欄に .only-wide、スマホだけのものに .only-narrow を付ける（app.css）
+ *   row_edit_button … 行の右端の ✎。押すと id のシート（<dialog>）を開く（app_ui.js の setupSheets）
+ *   sheet_open / sheet_close … シートの外枠。間に編集のフォームを置く。閉じるのは ✕・Esc・背景のクリック
+ */
+function row_edit_button(string $sheetId, string $name): string
+{
+    return '<button class="btn-move btn-row-edit" type="button" data-sheet-open="' . h($sheetId) . '"'
+        . ' aria-label="「' . h($name) . '」を編集" title="編集">' . icon('edit') . '</button>';
+}
+
+function sheet_open(string $sheetId, string $title): string
+{
+    return '<dialog class="modal modal--sheet" id="' . h($sheetId) . '" aria-labelledby="' . h($sheetId) . '-title">'
+        . '<div class="modal__body"><div class="sheet__head">'
+        . '<h3 class="modal__title" id="' . h($sheetId) . '-title">' . h($title) . '</h3>'
+        . '<form method="dialog"><button class="icon-btn icon-btn--sm" aria-label="閉じる" title="閉じる">' . icon('close') . '</button></form>'
+        . '</div>';
+}
+
+function sheet_close(): string
+{
+    return '</div></dialog>';
+}
+
+/**
  * 左下に浮かぶ「元に戻す / やり直す」。ボタンは [data-undo] / [data-redo] で各ページの JS が拾う
  *   $attr は外枠に足す属性（例: 'data-studio-undo'）
  */
@@ -981,14 +1007,19 @@ function fmt_time(?string $time): string
 }
 
 /**
- * 変更・削除できない楽器の略称（楽器の管理ページ instruments.php で鍵マークになる）。
+ * 組み込みの楽器の略称（楽器の管理ページ instruments.php で、色だけ変えられる。略称・正式名称の変更と削除はできない）。
  *   プログラムが略称で直接探している楽器（'Vo' で instrument_id_by_short() するなど）なので、
  *   略称を変えたり消したりすると、取り込み・TAB 譜・兼任の表示が壊れる。
- *   色も assets/app.css に固定で書いてある（--vo / --gt …）。
+ *   色が NULL のあいだは assets/app.css の色（--vo / --gt …。ダークは手で決めた色）
  */
 const LOCKED_INSTRUMENTS = ['Vo', 'Gt', 'Ba', 'Dr', 'Key', 'Cho', 'etc'];
 
-/** その略称が「変更・削除できない楽器」か（大文字小文字は区別しない） */
+/** 組み込みの楽器の、色が NULL のときの色（assets/app.css のライトモードの --vo など。管理ページのピッカーの初期値に使う） */
+const BUILTIN_INSTRUMENT_COLORS = [
+    'vo' => '#13915c', 'gt' => '#c58a00', 'ba' => '#7653d6', 'dr' => '#d90f0f', 'key' => '#d6338a', 'cho' => '#6fa31a', 'other' => '#6c6a75',
+];
+
+/** その略称が組み込みの楽器か（略称の変更・削除ができない。大文字小文字は区別しない） */
 function instrument_locked(string $short): bool
 {
     // array_map('strtolower', …) = 配列の全部の要素を小文字にする
@@ -1030,7 +1061,9 @@ function is_hex_color(?string $color): bool
  *   ・ダークモード … 暗い背景でも読めるように、明るさ（OKLCH の L）を 0.78 以上に引き上げる
  *     「oklch(from 色 l c h)」は相対色構文（元の色から明るさ・鮮やかさ・色相を取り出して作り直す）。
  *     対応していない古いブラウザでは @supports で外れて、登録した色のまま表示される
- *   色が NULL の楽器は何も書かない（.part の既定 = var(--other) のグレーになる）
+ *   色が NULL の楽器は何も書かない（追加した楽器はグレー、組み込みの楽器は app.css の色）
+ *   組み込みの楽器（vo / gt …）は --inst-vo などに書く。--vo そのものは楽器以外の所（予定表の色など）でも使っているので上書きしない
+ *   （app.css の .part--vo と part_badge() が var(--inst-vo, var(--vo)) で読む）
  */
 function instrument_color_css(): string
 {
@@ -1043,15 +1076,18 @@ function instrument_color_css(): string
     foreach ($list as $ins) {
         $cls = instrument_class($ins['short_name']);
         // is_hex_color で形を確かめた色だけを書く（CSS の中に変な文字が入らないように。XSS 対策）
-        if (!str_starts_with($cls, 'i') || !is_hex_color($ins['color'] ?? null)) {
+        if (!is_hex_color($ins['color'] ?? null)) {
             continue;
         }
         $c = strtolower($ins['color']);
-        $light .= "--{$cls}:{$c};";
-        $dark .= "--{$cls}:oklch(from {$c} max(l, .78) c h);";
-        $parts .= ".part--{$cls}{--part-c:var(--{$cls})}";
+        $var = isset(BUILTIN_INSTRUMENT_COLORS[$cls]) ? "inst-{$cls}" : $cls; // 組み込みは --inst-vo、追加した楽器は --i12
+        $light .= "--{$var}:{$c};";
+        $dark .= "--{$var}:oklch(from {$c} max(l, .78) c h);";
+        if ($var === $cls) {
+            $parts .= ".part--{$cls}{--part-c:var(--{$cls})}";
+        }
     }
-    if ($parts === '') {
+    if ($light === '') {
         return '';
     }
     return ":root{{$light}}{$parts}@supports (color: oklch(from red l c h)){[data-theme=\"dark\"]{{$dark}}}";

@@ -14,21 +14,23 @@
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/repository.php'; // sync_account_names()
+require_once __DIR__ . '/lib/autosave.php'; // 自動保存（form[data-autoform]）の 204 / 422
 $me = require_admin();
 
 $pdo = db();
 
 if (is_post()) {
     verify_csrf();
+    $auto = autosave_requested($_SERVER); // 自動保存: flash / redirect の代わりに 204、使えない値は 422 + 画面を戻す（lib/autosave.php）
     // 招待コードの変更は「どのユーザーか」が無いので、先に処理して終わる
     if (($_POST['action'] ?? '') === 'invite_code') {
         $code = trim((string)($_POST['invite_code'] ?? ''));
         if ($code === '' || mb_strlen($code) > 50) {
-            flash('招待コードは1〜50文字で入力してください', 'error'); // 空だと誰でも登録できてしまう
+            $auto ? autosave_fail('招待コードは1〜50文字で入力してください') : flash('招待コードは1〜50文字で入力してください', 'error'); // 空だと誰でも登録できてしまう
         } else {
             set_invite_code($code, $me['user_id']);
             clear_failures('#invite'); // 古いコードでの失敗の記録で、新しいコードまで止まらないように
-            flash('招待コードを変更しました');
+            $auto ? autosave_done() : flash('招待コードを変更しました');
         }
         redirect(users_url($_GET)); // フォームは今の URL（並び順付き）に送られる
     }
@@ -41,14 +43,14 @@ if (is_post()) {
     $target = $st->fetch();
 
     if (!$target) {
-        flash('ユーザーが見つかりません', 'error');
+        $auto ? autosave_fail('ユーザーが見つかりません', true) : flash('ユーザーが見つかりません', 'error');
     } elseif ($target['deactivated_at'] !== null && in_array($action, ['set_role', 'link'], true)) {
-        flash('退会済みアカウントは変更できません', 'error');
+        $auto ? autosave_fail('退会済みアカウントは変更できません', true) : flash('退会済みアカウントは変更できません', 'error');
     } elseif ($action === 'set_role') {
         // 権限は 一般 / 幹部 / 管理者 の3段階（管理者は幹部の権限もすべて持つので、管理者のときは is_executive を 0 にそろえる）
         $role = (string)($_POST['role'] ?? '');
         if (!in_array($role, ['member', 'executive', 'admin'], true)) {
-            flash('権限を選択してください', 'error');
+            $auto ? autosave_fail('権限を選択してください', true) : flash('権限を選択してください', 'error');
         } else {
             $pdo->beginTransaction();
             try {
@@ -63,20 +65,20 @@ if (is_post()) {
                 throw $e;
             }
             if ($blocked) {
-                flash('最後の管理者は外せません。先に別の人を管理者にしてください', 'error');
+                $auto ? autosave_fail('最後の管理者は外せません。先に別の人を管理者にしてください', true) : flash('最後の管理者は外せません。先に別の人を管理者にしてください', 'error');
             } elseif ($userId === $me['user_id']) {
                 $_SESSION['user']['admin'] = $role === 'admin';
                 $_SESSION['user']['executive'] = $role === 'executive';
-                flash("{$target['name']} さんの権限を変更しました");
+                $auto ? autosave_done() : flash("{$target['name']} さんの権限を変更しました");
             } else {
-                flash("{$target['name']} さんの権限を変更しました");
+                $auto ? autosave_done() : flash("{$target['name']} さんの権限を変更しました");
             }
         }
     } elseif ($action === 'link') {
         $memberId = (int)($_POST['member_id'] ?? 0);
         if ($memberId === 0) {
             $pdo->prepare('UPDATE user_account SET member_id = NULL WHERE user_id = ?')->execute([$userId]);
-            flash("{$target['name']} さんのメンバー紐付けを外しました");
+            $auto ? autosave_done() : flash("{$target['name']} さんのメンバー紐付けを外しました");
         } else {
             // 存在するメンバーで、しかも他のアカウントがまだ使っていないこと（member_id は UNIQUE）
             $st = $pdo->prepare('SELECT m.name FROM member m WHERE m.member_id = ?
@@ -84,11 +86,11 @@ if (is_post()) {
             $st->execute([$memberId, $userId]);
             $memberName = $st->fetchColumn();
             if ($memberName === false) {
-                flash('別のアカウントが紐付いているメンバーは選べません', 'error');
+                $auto ? autosave_fail('別のアカウントが紐付いているメンバーは選べません', true) : flash('別のアカウントが紐付いているメンバーは選べません', 'error');
             } else {
                 $pdo->prepare('UPDATE user_account SET member_id = ? WHERE user_id = ?')->execute([$memberId, $userId]);
                 sync_account_names($pdo, $memberId); // アカウント名をメンバー名にそろえる
-                flash("{$target['name']} さんを「{$memberName}」と紐付けました");
+                $auto ? autosave_done() : flash("{$target['name']} さんを「{$memberName}」と紐付けました");
             }
         }
     } elseif ($action === 'deactivate') {
@@ -174,12 +176,12 @@ $freeMembers = $pdo->query('SELECT m.member_id, m.name FROM member m
 $invite = invite_code();
 $activeCount = count(array_filter($users, static fn($u) => $u['deactivated_at'] === null));
 
-render_header('ユーザー');
+render_header('アカウント管理');
 ?>
 <section class="hero">
     <div>
         <?= admin_crumbs() ?>
-        <h1 class="display display--sm">ユーザー</h1>
+        <h1 class="display display--sm">アカウント管理</h1>
         <?php if ($invite === ''): ?>
             <p class="muted"><?= icon('warning') ?> 招待コードが未設定のため、誰でも新規登録できます。</p>
         <?php endif; ?>
@@ -188,7 +190,7 @@ render_header('ユーザー');
 </section>
 
 <!-- 招待コード: 管理者はサークルの LINE などで共有するので、そのまま見えてよい（ログインのパスワードとは別物） -->
-<form method="post" class="card form-card">
+<form method="post" class="card form-card" data-autoform>
     <h2 class="section-title section-title--card">招待コード</h2>
     <p class="muted small">新規登録とパスワード再設定に必要な合言葉です。</p>
     <?= csrf_field() ?><input type="hidden" name="action" value="invite_code">
@@ -207,10 +209,10 @@ render_header('ユーザー');
                 <td class="strong"><?= h($u['name']) ?></td>
                 <td class="muted hide-sm"><?= $u['deactivated_at'] === null ? h($u['login_id']) : '—' ?></td>
                 <td>
-                    <!-- プルダウンを変えるとすぐ保存（data-autosubmit）。「紐付けない」を選ぶと解除 -->
+                    <!-- プルダウンを変えるとすぐ保存（data-autoform）。「紐付けない」を選ぶと解除 -->
                     <?php if ($u['deactivated_at'] === null): ?>
-                    <form method="post" class="inline-form"><?= csrf_field() ?><input type="hidden" name="user_id" value="<?= (int)$u['user_id'] ?>"><input type="hidden" name="action" value="link">
-                        <select name="member_id" data-autosubmit aria-label="<?= h($u['name']) ?> さんのメンバー">
+                    <form method="post" class="inline-form" data-autoform><?= csrf_field() ?><input type="hidden" name="user_id" value="<?= (int)$u['user_id'] ?>"><input type="hidden" name="action" value="link">
+                        <select name="member_id" aria-label="<?= h($u['name']) ?> さんのメンバー">
                             <option value="0">紐付けない</option>
                             <?php if ($u['member_id']): ?>
                                 <option value="<?= (int)$u['member_id'] ?>" selected><?= h($u['member_name']) ?></option>
@@ -231,11 +233,11 @@ render_header('ユーザー');
                     <?php endif; ?>
                 </td>
                 <td>
-                    <!-- プルダウンを変えるとすぐ保存（data-autosubmit） -->
+                    <!-- プルダウンを変えるとすぐ保存（data-autoform） -->
                     <?php $role = $u['is_admin'] ? 'admin' : ($u['is_executive'] ? 'executive' : 'member'); ?>
                     <?php if ($u['deactivated_at'] === null): ?>
-                    <form method="post" class="inline-form"><?= csrf_field() ?><input type="hidden" name="user_id" value="<?= (int)$u['user_id'] ?>"><input type="hidden" name="action" value="set_role">
-                        <select name="role" data-autosubmit aria-label="<?= h($u['name']) ?> さんの権限">
+                    <form method="post" class="inline-form" data-autoform><?= csrf_field() ?><input type="hidden" name="user_id" value="<?= (int)$u['user_id'] ?>"><input type="hidden" name="action" value="set_role">
+                        <select name="role" aria-label="<?= h($u['name']) ?> さんの権限">
                             <option value="member"<?= $role === 'member' ? ' selected' : '' ?>>一般</option>
                             <option value="executive"<?= $role === 'executive' ? ' selected' : '' ?>>幹部</option>
                             <option value="admin"<?= $role === 'admin' ? ' selected' : '' ?>>管理者</option>

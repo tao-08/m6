@@ -994,7 +994,6 @@
    * 並び替え（form[data-reorder] の中の [data-reorder-item] を、[data-reorder-handle] のドラッグ / ↑↓キーで入れ替える）
    *   保存では送られてきた順に sort_order を振るので、DOM の順番を変えるだけでよい。
    *   half_start[番号] のように「行の位置」を名前に持つ欄は、動かすたびに位置に合わせて付け直す
-   *   ドラッグ中は、指の位置が上か下の行の真ん中を越えたら入れ替える（削除で隠した行は飛ばす）
    */
   const setupReorder = () => {
     document.querySelectorAll('form[data-reorder]').forEach((form) => {
@@ -1008,51 +1007,13 @@
       form.addEventListener('reorder-renumber', renumber); // 行を足したとき（setupAddRow）にも番号を付け直す
       // 並び替えが終わったことを知らせる（自動保存 10. が聞いて保存する）。ドラッグ中は何度も入れ替わるので、離したときに1回だけ
       const done = () => form.dispatchEvent(new Event('reorder-done'));
-      let drag = null; // ドラッグ中だけ { row, pointerId, moved }
-      form.addEventListener('pointerdown', (e) => {
-        const handle = e.target.closest('[data-reorder-handle]');
-        if (!handle || drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
-        e.preventDefault();
-        drag = { row: handle.closest('[data-reorder-item]'), pointerId: e.pointerId };
-        drag.row.classList.add('is-dragging');
-        handle.setPointerCapture(e.pointerId);
-      });
-      form.addEventListener('pointermove', (e) => {
-        if (!drag || e.pointerId !== drag.pointerId) return;
-        const all = visible();
-        const i = all.indexOf(drag.row);
-        const mid = (el) => el.getBoundingClientRect().top + el.offsetHeight / 2;
-        if (all[i - 1] && e.clientY < mid(all[i - 1])) {
-          all[i - 1].before(drag.row);
-          renumber();
-          drag.moved = true;
-        } else if (all[i + 1] && e.clientY > mid(all[i + 1])) {
-          all[i + 1].after(drag.row);
-          renumber();
-          drag.moved = true;
-        }
-      });
-      const end = (e) => {
-        if (!drag || e.pointerId !== drag.pointerId) return;
-        drag.row.classList.remove('is-dragging');
-        const moved = drag.moved;
-        drag = null;
-        if (moved) done(); // 動かさずに離しただけなら保存しない
-      };
-      form.addEventListener('pointerup', end);
-      form.addEventListener('pointercancel', end);
-      form.addEventListener('keydown', (e) => {
-        const handle = e.target.closest('[data-reorder-handle]');
-        if (!handle || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
-        e.preventDefault();
-        const row = handle.closest('[data-reorder-item]');
-        const all = visible();
-        const i = all.indexOf(row);
-        if (e.key === 'ArrowUp' && all[i - 1]) all[i - 1].before(row);
-        if (e.key === 'ArrowDown' && all[i + 1]) all[i + 1].after(row);
-        renumber();
-        handle.focus();
-        done();
+      // 動き（つかむ・滑る・↑↓キー）は app_sortable.js の createSortable。削除で隠した行は飛ばす（既定の movable が hidden を除く）
+      createSortable({
+        container: form,
+        item: '[data-reorder-item]',
+        handle: '[data-reorder-handle]',
+        onReorder: renumber,
+        onDone: done, // 動かさずに離しただけなら呼ばれない
       });
     });
   };

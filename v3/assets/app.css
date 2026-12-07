@@ -435,7 +435,7 @@ input, select, textarea { font: inherit; color: inherit; }
 /* プルダウンの中身（option）は背景が透明のままだと、Windows の Chrome などで「白い背景に白い文字」になり
    ダークモードで読めなくなる。文字色と背景色を両方テーマの色で指定しておく */
 option, optgroup { background-color: var(--surface); color: var(--text); }
-.search, .field input, .board-poll-edit input, .game-ranking__name-edit input, .field select, .field textarea, .member-row-edit input, .member-row-edit select, .table--edit input, .table--edit select, .survey-cell-form input:not([type="checkbox"]), .survey-access input[name="add"], .setlist-detect select, .yt-drive input, .eat-filter select, .eat-picked input {
+.search, .field input, .board-poll-edit input, .game-ranking__name-edit input, .field select, .field textarea, .member-row-edit input, .member-row-edit select, .table--edit input, .table--edit select, .modal--sheet input, .modal--sheet select, .survey-cell-form input:not([type="checkbox"]), .survey-access input[name="add"], .setlist-detect select, .yt-drive input, .eat-filter select, .eat-picked input {
   width: 100%; padding: 10px 13px; border-radius: var(--r-md); border: 1px solid var(--border);
   background: var(--surface); color: var(--text); font-size: var(--fs-md); min-width: 0;
 }
@@ -1168,9 +1168,10 @@ span:is(.chapter-years__act, .chapter-years__state) { display: inline-flex; alig
 /* 楽器ラベル。--part-c に楽器の色を入れて、文字色と薄い背景色の両方に使う */
 .part { display: inline-grid; place-items: center; min-width: 40px; padding: 2px 7px; border-radius: var(--r-sm); font: 800 var(--fs-2xs)/1.6 var(--font);
   color: var(--part-c, var(--other)); background: color-mix(in srgb, var(--part-c, var(--other)) 13%, transparent); white-space: nowrap; }
-.part--vo { --part-c: var(--vo); } .part--gt { --part-c: var(--gt); } .part--ba { --part-c: var(--ba); }
-.part--dr { --part-c: var(--dr); } .part--key { --part-c: var(--key); } .part--other { --part-c: var(--other); }
-.part--vn { --part-c: var(--vn); } .part--sax { --part-c: var(--sax); } .part--cho { --part-c: var(--cho); } .part--prog { --part-c: var(--prog); } .part--harm { --part-c: var(--harm); }
+/* 組み込みの楽器は、管理ページで色を変えると --inst-vo などが入る（lib/bootstrap.php の instrument_color_css） */
+.part--vo { --part-c: var(--inst-vo, var(--vo)); } .part--gt { --part-c: var(--inst-gt, var(--gt)); } .part--ba { --part-c: var(--inst-ba, var(--ba)); }
+.part--dr { --part-c: var(--inst-dr, var(--dr)); } .part--key { --part-c: var(--inst-key, var(--key)); } .part--other { --part-c: var(--inst-other, var(--other)); }
+.part--vn { --part-c: var(--vn); } .part--sax { --part-c: var(--sax); } .part--cho { --part-c: var(--inst-cho, var(--cho)); } .part--prog { --part-c: var(--prog); } .part--harm { --part-c: var(--harm); }
 /* 兼任（Vo/Gt）: 1つのラベルに「Vo/Gt」。文字はそれぞれの楽器の色、背景は左右の色をグラデーションでつなぐ（lib/repository.php の part_badge）。
    横幅は 46px に収める（左右の余白と字間を詰める） */
 .part--split { display: inline-flex; justify-content: center; align-items: center; width: 46px; padding: 2px 0; letter-spacing: -.04em; }
@@ -1533,12 +1534,12 @@ input[type="checkbox"], .field input[type="radio"] { accent-color: var(--accent)
 .table--edit td:first-child, .table--edit th:first-child { padding-left: 20px; }
 .table--edit input[type="checkbox"] { width: 18px; height: 18px; padding: 0; }
 /* 自動保存の入力欄（admin_artists.php。app.js の setupArtistAutosave）: 保存中・保存済み・失敗を枠の色で知らせる */
-.table--edit input.autosave { min-width: 9em; transition: border-color var(--t-base), box-shadow var(--t-base); }
-.table--edit input.autosave.is-saving { border-color: var(--muted); }
-.table--edit input.autosave.is-saved { border-color: var(--ok); box-shadow: 0 0 0 3px var(--ok-bg); }
-.table--edit input.autosave.is-error { border-color: var(--danger); background: var(--danger-bg); }
+.table--edit input.autosave, .modal--sheet input.autosave { min-width: 9em; transition: border-color var(--t-base), box-shadow var(--t-base); }
+.table--edit input.autosave.is-saving, .modal--sheet input.autosave.is-saving { border-color: var(--muted); }
+.table--edit input.autosave.is-saved, .modal--sheet input.autosave.is-saved { border-color: var(--ok); box-shadow: 0 0 0 3px var(--ok-bg); }
+.table--edit input.autosave.is-error, .modal--sheet input.autosave.is-error { border-color: var(--danger); background: var(--danger-bg); }
 .input-num { width: 64px !important; }
-.input-year { width: 110px !important; }
+.input-year { width: calc(4ch + 40px) !important; } /* 西暦4桁と、左右の余白・上下の矢印ぶんだけ */
 .entry-actions { padding: 0 20px 18px; flex-wrap: wrap; }
 .table--edit tr.is-excluded td { opacity: .45; }
 /* 「この日程は取り込まない」: JS が inert にした部分（入力できない）を薄くする */
@@ -1548,9 +1549,12 @@ input[type="checkbox"], .field input[type="radio"] { accent-color: var(--accent)
 .table--edit tr.is-excluded td.roster-band-cell { opacity: 1; }
 .table--edit tr.is-excluded .roster-band-name { opacity: .45; }
 /* タイムテーブルの行の並び替え（JS: setupSlotSort）。≡ を押している間は行を浮かせる */
-.drag-handle { padding: 4px 6px; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); font-size: var(--fs-xl); line-height: 1;
+.drag-handle { padding: 4px; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); font-size: var(--fs-xl); line-height: 1;
   cursor: grab; touch-action: none; /* 指で押したとき、ページのスクロールではなくドラッグにする */ }
 .drag-handle:hover, .drag-handle:focus-visible { color: var(--text); background: var(--surface-2); }
+/* ≡ だけの列は ≡ の幅まで縮め、左右の余白を詰める（係・会場・取り込みなど）。タイムテーブルは列幅を別に決めているので除く。
+   見出しは th に .cell-handle を付ける */
+.table:not(.table--tt) td:has(> .drag-handle:only-child), .table:not(.table--tt) th.cell-handle { width: 1px; padding-inline: 10px 0; }
 /* つかんだ行（時間以外のセル）は浮かせて、ほかの行より手前に描く。時間のセルは動かないので普段どおり */
 .table--edit tr.is-dragging td:not([data-time]), .table--edit tr.is-dragging[data-free-time] td { position: relative; z-index: 2; opacity: 1; background: var(--surface-2);
   box-shadow: var(--shadow-pop); }
@@ -1771,6 +1775,32 @@ button.flag-toggle { border: 0; background: none; font: inherit; } /* 確認済�
 .modal .form-actions { flex-wrap: wrap; }
 @media (max-width: 480px) { .modal .form-grid { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .modal, .modal::backdrop { transition: none; } }
+/* ---- 表の行の編集（lib/bootstrap.php の row_edit_button / sheet_open）----
+   PC は表の中でそのまま編集。スマホは .only-wide の列・欄を隠して行を短くし、右端の ✎ から下のシートで編集する（横スクロールしない） */
+@media (min-width: 761px) { .only-narrow { display: none; } }
+@media (max-width: 760px) {
+  .only-wide { display: none; }
+  .table--rowedit td, .table--rowedit th { padding-block: 10px; }
+  .table--rowedit td:last-child, .table--rowedit th:last-child { padding-right: 16px; }
+  .rowedit-name { display: block; font-weight: 600; overflow-wrap: anywhere; }
+}
+.people-count { color: var(--muted); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.album-tip .chip-list { gap: 6px; max-width: 260px; }
+.btn-row-edit:hover { border-color: var(--accent); color: var(--accent); }
+.sheet__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.sheet__head .modal__title { margin: 0; overflow-wrap: anywhere; }
+.sheet__group { display: grid; gap: 6px; margin-bottom: 16px; }
+.sheet__label { font-size: var(--fs-sm); color: var(--muted); }
+.modal--sheet form.row-form input, .modal--sheet form.row-form select { min-width: 0; }
+.sheet__foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding-top: 14px; border-top: 1px solid var(--border); }
+/* スマホは画面の下から出るシート（親指が届く位置）。PC は普通のモーダル */
+@media (max-width: 760px) {
+  .modal--sheet { width: 100%; max-width: none; max-height: 85dvh; margin: auto 0 0; border-bottom: 0;
+    border-radius: var(--r-lg) var(--r-lg) 0 0; opacity: 1; transform: translateY(100%); }
+  .modal--sheet[open] { transform: none; }
+  @starting-style { .modal--sheet[open] { transform: translateY(100%); } }
+  .modal--sheet .modal__body { padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
+}
 /* 初回ログインのチュートリアル（partials/tutorial.php、JS: setupTutorial）。上に画像、下に説明とページ送り */
 .tutorial { width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: hidden auto; }
 .tutorial__img { aspect-ratio: 16 / 10; background: var(--surface-2); border-bottom: 1px solid var(--border); overflow: hidden; }
@@ -3512,7 +3542,7 @@ button.ttb-m { cursor: pointer; text-decoration: underline dotted; }
 
 /* ===== 楽器の管理（instruments.php） ===== */
 .inst-admin .inst-admin__color { width: 40px; min-width: 40px; height: 32px; padding: 2px; cursor: pointer; } /* カラーピッカーは正方形に近く */
-.inst-admin input.inst-admin__short { width: 6em; min-width: 0; }
+.inst-admin input.inst-admin__short { width: 4.5rem; min-width: 0; }
 .inst-admin input.inst-admin__name { min-width: 16em; }
 .inst-admin th, .inst-admin td { white-space: nowrap; } /* 折り返さない。狭い画面では表を横にスクロール */
 .inst-admin input.inst-admin__color.is-saved { box-shadow: 0 0 0 3px var(--ok-bg); } /* ピッカーの保存済みの枠 */
@@ -3520,6 +3550,12 @@ button.ttb-m { cursor: pointer; text-decoration: underline dotted; }
 .inst-admin .inst-admin__hex { width: 6.5em; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; } /* 色コードは等幅（0 と o が見分けやすい） */
 .inst-admin .inst-admin__hex.is-invalid { border-color: var(--danger); } /* 色コードの形が違うあいだは赤い枠 */
 .inst-admin__merge select { min-width: 7em; }
+.inst-form--row { display: flex; align-items: center; gap: 8px; }
+.inst-form--row > input.inst-admin__short { flex: none; } /* PC の行: 色・略称・正式名称を1つのフォームで横に並べる */
+.inst-admin__fixed { cursor: help; } /* 組み込みの略称（押せない欄。乗せる・タップで説明が出る） */
+.inst-admin__fixed input:disabled { pointer-events: none; background: var(--surface-2); color: var(--muted); }
+.inst-admin .inst-admin__fixed input.inst-admin__short { width: 4.5rem; min-width: 0; }
+.inst-admin__used { cursor: help; }
 /* 色のプレビュー: 実際の .part ラベルを、明るい地と暗い地の両方に置く（--pv = 選んだ色）。ダークは本番と同じく明るさを .78 以上にそろえる */
 .inst-pv { display: inline-flex; gap: 6px; }
 .inst-pv__bg { display: inline-flex; padding: 6px 10px; border-radius: var(--r-md); border: 1px solid var(--border); }
@@ -3728,4 +3764,79 @@ span.signal { cursor: default; }
 /* オムニバスの実行バー: 長い表でもボタンが見える */
 .omnibus-bar { position: sticky; bottom: 0; z-index: 2; align-items: center; padding: 10px 0; background: var(--bg); }
 .similar-pairs > summary { cursor: pointer; }
+.undo-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; margin-bottom: 16px; }
 .board-post__meta--wrap { flex-wrap: wrap; } /* 通報の管理: 長いスレッド名や名義でスマホからはみ出さない */
+
+/* 自動保存の状態（右下に1つだけ。assets/app_form.js の setupAutoform）。説明は data-tip。押せない要素なので cursor を指定する */
+.autoform-status { position: fixed; right: 16px; bottom: var(--fab-base); z-index: 26; display: grid; place-items: center; width: 40px; height: 40px;
+  border-radius: var(--r-full); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-sm); color: var(--muted);
+  cursor: default; transition: opacity var(--t-slow) ease, color var(--t-fast) ease; }
+.autoform-status[hidden] { display: none; }
+.autoform-status[data-state="saved"] { color: var(--ok); }
+.autoform-status[data-state="saving"] .icon { animation: spin .9s linear infinite; }
+.autoform-status[data-state="error"] { color: var(--danger); border-color: var(--danger); }
+.autoform-status.is-idle { opacity: .45; }
+.is-autoform .form-actions, .is-autoform [data-autoform-hide] { display: none; } /* 保存ボタンは JS が動かないときの保険。動いているときは隠す */
+@media (prefers-reduced-motion: reduce) { .autoform-status[data-state="saving"] .icon { animation-duration: 3s; } }
+
+/* ---- 閲覧だけの表のカード型（スマホ）。PC は普通の表。td に .cards__title（1行目）・.cards__meta（2行目の小さな項目）を付ける ----
+   使う表は <table class="table table--cards">。.cards__hide の列・欄はスマホで隠す */
+@media (max-width: 760px) {
+  .table--cards thead { display: none; }
+  .table--cards, .table--cards tbody { display: block; }
+  .table--cards tr { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .table--cards tr:last-child { border-bottom: 0; }
+  .table--cards td { display: block; width: auto; padding: 0; border: 0; }
+  .table--cards .cards__title { order: -1; flex: 0 0 100%; font-weight: 600; overflow-wrap: anywhere; }
+  .table--cards .cards__meta { color: var(--muted); font-size: var(--fs-sm); }
+  .table--cards .cards__hide { display: none; }
+}
+
+/* ---- アカウント管理（users.php）: スマホは1人を1枚のカードにして、プルダウンをそのまま押せるようにする（シートを開く手間を省く）----
+   1行目: 入学年・名前・状態 / 2行目: メンバー / 3行目: 権限・退会処理 */
+@media (max-width: 760px) {
+  .table--users thead { display: none; }
+  .table--users, .table--users tbody { display: block; }
+  .table--users tr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .table--users tr:last-child { border-bottom: 0; }
+  .table--users td { display: block; width: auto; padding: 0; border: 0; }
+  .table--users td:nth-child(1) { order: 1; }
+  .table--users td:nth-child(2) { order: 2; flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+  .table--users td:nth-child(6) { order: 3; }
+  .table--users td:nth-child(4) { order: 4; flex: 1 1 100%; }
+  .table--users td:nth-child(5) { order: 5; flex: 0 1 45%; }
+  .table--users td:nth-child(7) { order: 6; flex: none; margin-left: auto; }
+  .table--users tr.is-me { background: var(--accent-soft); }
+  .table--users tr.is-me td { background: none; }
+  .table--users td:nth-child(3) { display: none; }
+  .table--users select { width: 100%; }
+}
+
+/* ---- 楽器（instruments.php）: スマホは「≡・ラベルと名前・使用数・✎」の1行。✎ で下のシートが開いて編集する（係・会場と同じ .table--rowedit）---- */
+@media (max-width: 760px) { .inst-admin__chip { display: inline-flex; align-items: center; gap: 8px; min-width: 0; } }
+.inst-chip--custom { --part-c: var(--chip); } /* 保存した色をその場で当てる（再読み込みまでは <head> の色が古いため） */
+@supports (color: oklch(from red l c h)) { [data-theme="dark"] .inst-chip--custom { --part-c: oklch(from var(--chip) max(l, .78) c h); } }
+.modal--sheet .inst-form input.inst-admin__short, .modal--sheet .inst-form input.inst-admin__name { width: 100%; min-width: 0; }
+.modal--sheet .inst-admin__fixed { display: block; }
+.modal--sheet .inst-admin__fixed input { width: 100%; }
+.inst-form--row > .inst-admin__fixed:has(.inst-admin__name) { flex: 1 1 auto; }
+.inst-form--row .inst-admin__fixed input.inst-admin__name { width: 100%; }
+
+/* ---- アーティストの管理（admin_artists.php）: スマホは「名前・バンド数・✎」の1行。✎ で下のシート（#artist-sheet）が開き、
+   行の入力欄・統合・削除をそこへ移して編集する（JS: setupArtistSheet）。オムニバスはシートでは1件ずつ、まとめては PC だけ ---- */
+@media (max-width: 760px) {
+  .artist-table thead { display: none; }
+  .artist-table, .artist-table tbody { display: block; }
+  .artist-table tr { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--border); }
+  .artist-table tr[hidden] { display: none; }
+  .artist-table td, .artist-table :is(th, td):nth-child(-n+2) { display: block; width: auto; padding: 0; border: 0; position: static; }
+  .artist-table td:is(:nth-child(1), :nth-child(3), :nth-child(4), :nth-child(6), :nth-child(7), :nth-child(8)) { display: none; }
+  .artist-table td:nth-child(2) { flex: 1 1 0; min-width: 0; }
+  .artist-table td:nth-child(5), .artist-table td.only-narrow { flex: none; }
+}
+#artist-sheet input { width: 100%; }
+#artist-sheet .row-form input { width: auto; flex: 1 1 0; }
+#artist-sheet [data-artist-omnibus] { margin-right: auto; }
+@media (max-width: 760px) {
+  .table.table--users td.num, .table.artist-table td.num { width: auto; } /* .table .num の width: 1% に負けない */
+}

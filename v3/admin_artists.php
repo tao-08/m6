@@ -8,6 +8,7 @@
  *    統合       … 統合先のアーティスト名を入れる。バンド・オムニバスの曲・別称を付け替えてから消す（merge_artist）
  *    オムニバスにする … チェックしたアーティストをコピー元にしているバンドを、まとめてオムニバスにする（make_bands_omnibus）。
  *                  「ボカロバンド」のような、アーティストではない名前で登録されたバンドを片付けるため
+ *                  直後だけ「元に戻す」が出る（omnibus_undo。変わったバンドと曲をセッションに覚えておく）
  *    削除       … どのバンド・曲にも使われていないアーティストだけ
  * =====================================================================
  */
@@ -34,8 +35,39 @@ if (isset($_GET['save_sort'])) {
 if (is_post()) {
     verify_csrf();
     $action = (string)($_POST['action'] ?? '');
+    // 直前のオムニバス化の「元に戻す」に使う記録。ほかの操作をしたら消す（戻すのは直後だけ）
+    $undo = $_SESSION['artist_omnibus_undo'] ?? null;
+    unset($_SESSION['artist_omnibus_undo']);
 
     // ================= アーティスト =================
+    if ($action === 'omnibus_undo') {
+        // オムニバスにする前の形に戻す: バンドのコピー元を戻し、オムニバス化で書き込んだ曲のアーティストを NULL（= バンドと同じ）に戻す
+        //   その後に統合・削除されたアーティストには戻せないので、そのバンドは飛ばす
+        if (!is_array($undo)) {
+            flash('元に戻せる操作がありません', 'error');
+            redirect('admin_artists');
+        }
+        $pdo->beginTransaction();
+        try {
+            $n = 0;
+            $back = $pdo->prepare('UPDATE band b JOIN artist a ON a.artist_id = ? SET b.is_omnibus = 0, b.artist_id = a.artist_id
+                WHERE b.band_id = ? AND b.is_omnibus = 1');
+            foreach ($undo['bands'] as $bandId => $artistId) {
+                $back->execute([(int)$artistId, (int)$bandId]);
+                $n += $back->rowCount();
+            }
+            if ($undo['songs']) {
+                $in = implode(',', array_fill(0, count($undo['songs']), '?'));
+                $pdo->prepare("UPDATE song SET artist_id = NULL WHERE song_id IN ($in)")->execute(array_map('intval', $undo['songs']));
+            }
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+        flash("バンド {$n} 組を元に戻しました");
+        redirect('admin_artists');
+    }
     if ($action === 'omnibus') {
         // チェックボックスは name="artist_ids[]" なので配列で届く（配列でなければ何もしない）
         $ids = is_array($_POST['artist_ids'] ?? null) ? $_POST['artist_ids'] : [];
@@ -44,13 +76,27 @@ if (is_post()) {
         } else {
             $pdo->beginTransaction();
             try {
+                // 元に戻すために、変わるバンド（band_id => コピー元）と、アーティストを書き込まれる曲を先に覚えておく（make_bands_omnibus と同じ条件）
+                $ids = array_values(array_unique(array_map('intval', $ids)));
+                $in = implode(',', array_fill(0, count($ids), '?'));
+                $st = $pdo->prepare("SELECT band_id, artist_id FROM band WHERE is_omnibus = 0 AND artist_id IN ($in)");
+                $st->execute($ids);
+                $bands = $st->fetchAll(PDO::FETCH_KEY_PAIR);
+                $st = $pdo->prepare("SELECT s.song_id FROM song s JOIN band b ON b.band_id = s.band_id
+                    WHERE b.is_omnibus = 0 AND b.artist_id IN ($in) AND s.artist_id IS NULL");
+                $st->execute($ids);
+                $songs = $st->fetchAll(PDO::FETCH_COLUMN);
                 $n = make_bands_omnibus($pdo, $ids);
                 $pdo->commit();
             } catch (Throwable $e) {
                 $pdo->rollBack();
                 throw $e;
             }
-            flash("バンド {$n} 組をオムニバスにしました");
+            if ($n > 0) {
+                $_SESSION['artist_omnibus_undo'] = ['bands' => $bands, 'songs' => $songs, 'n' => $n, 'shown' => false];
+            } else {
+                flash('オムニバスにするバンドがありませんでした', 'error');
+            }
         }
         redirect('admin_artists');
     }
@@ -134,16 +180,31 @@ for ($i = 0; $i < count($byName); $i++) {
     }
 }
 
+// オムニバス化の直後だけ「元に戻す」を出す（1回表示したら、再読み込みでは出さない）
+$undoBar = null;
+if (isset($_SESSION['artist_omnibus_undo']) && !$_SESSION['artist_omnibus_undo']['shown']) {
+    $undoBar = (int)$_SESSION['artist_omnibus_undo']['n'];
+    $_SESSION['artist_omnibus_undo']['shown'] = true;
+}
+
 render_header('アーティスト');
 ?>
 <section class="hero">
     <div>
         <?= admin_crumbs() ?>
         <h1 class="display display--sm">アーティスト</h1>
-        <p class="muted">名前・ふりがな・別称は入力すると保存されます。統合、削除、オムニバス化もできます。</p>
+        <p class="muted">名前・ふりがな・別称は欄を離れると保存されます。統合、削除、オムニバス化もできます。</p>
     </div>
     <dl class="stats"><div><dt>アーティスト</dt><dd><?= count($artists) ?></dd></div></dl>
 </section>
+
+<?php if ($undoBar !== null): ?>
+<form method="post" class="card undo-bar no-print"><?= csrf_field() ?>
+    <input type="hidden" name="action" value="omnibus_undo">
+    <span>バンド <?= $undoBar ?> 組をオムニバスにしました</span>
+    <button class="btn btn--sm" type="submit"><?= icon('undo') ?>元に戻す</button>
+</form>
+<?php endif; ?>
 
 <?php if ($artistPairs): ?>
 <details class="similar-pairs no-print">
@@ -174,10 +235,13 @@ render_header('アーティスト');
 <?php endif; ?>
 
 <h2 class="section-title">すべてのアーティスト</h2>
-<input type="search" autocomplete="off" placeholder="アーティスト名で絞り込み" data-filter="[data-artist-row]" aria-label="アーティスト名で絞り込み" class="no-print">
+<!-- 絞り込みの欄は一般のアーティスト一覧（artists.php）と同じ .search。候補は検索ページと同じポップアップ（data-suggest-local。名前・ふりがな・別称で当たる） -->
+<div class="toolbar no-print">
+    <input type="search" autocomplete="off" class="search" placeholder="アーティスト名で検索" data-filter="[data-artist-row]" data-suggest-local="[data-artist-row]" aria-label="アーティスト名で検索">
+</div>
 <!-- 行の中にも名前の変更などのフォームがある（フォームは入れ子にできない）ので、チェックボックスは form="omnibus-form" でこのフォームに属させる -->
-<form method="post" id="omnibus-form" class="form-actions omnibus-bar no-print"
-      data-confirm="チェックしたアーティストのバンドをオムニバスにします。元に戻せません。"><?= csrf_field() ?>
+<form method="post" id="omnibus-form" class="form-actions omnibus-bar only-wide no-print"
+      data-confirm="チェックしたアーティストのバンドをオムニバスにします。"><?= csrf_field() ?>
           <input type="hidden" name="action" value="omnibus">
     <span class="muted small"><b data-omnibus-count>0</b>件選択</span>
     <button class="btn btn--primary btn--sm" type="submit" data-omnibus-submit disabled>バンドをオムニバスにする</button>
@@ -186,15 +250,15 @@ render_header('アーティスト');
 <div class="card table-card">
     <div class="table-scroll table-scroll--flush">
     <table class="table table--edit artist-table" data-client-sort data-sort-save="admin_artists?save_sort=1" data-sort-current="<?= h($sort) ?>" data-dir-current="<?= h($dir) ?>">
-        <thead><tr><th>オムニバス</th><?= sort_button_th('name', 'アーティスト名', $sort, $dir, 'asc') ?><th>ふりがな</th><th>別称</th><?= sort_button_th('used', 'バンド', $sort, $dir, 'desc', 'num') ?><?= sort_button_th('setlist', 'セットリスト', $sort, $dir, 'desc') ?><th>他のアーティストに統合</th><th></th></tr></thead>
+        <thead><tr><th>オムニバス</th><?= sort_button_th('name', 'アーティスト名', $sort, $dir, 'asc') ?><th>ふりがな</th><th>別称</th><?= sort_button_th('used', 'バンド', $sort, $dir, 'desc', 'num') ?><?= sort_button_th('setlist', 'セットリスト', $sort, $dir, 'desc') ?><th>他のアーティストに統合</th><th></th><th class="only-narrow"></th></tr></thead>
         <tbody>
         <?php foreach ($artists as $i => $a): ?>
-            <tr id="row-<?= (int)$a['artist_id'] ?>" data-pos="<?= h(json_encode($positions[$i])) ?>" data-artist-row data-text="<?= h($a['name']) ?>">
+            <tr id="row-<?= (int)$a['artist_id'] ?>" data-pos="<?= h(json_encode($positions[$i])) ?>" data-artist-row data-text="<?= h($a['name']) ?>" data-kana="<?= h($a['name_kana'] ?? '') ?>" data-alias="<?= h(implode('、', $aliasesBy[(int)$a['artist_id']] ?? [])) ?>" data-used="<?= (int)$a['used'] ?>">
                 <td><input type="checkbox" name="artist_ids[]" value="<?= (int)$a['artist_id'] ?>" form="omnibus-form" data-omnibus-check aria-label="「<?= h($a['name']) ?>」のバンドをオムニバスにする"<?= (int)$a['used'] === 0 ? ' disabled ' . tip_attr('バンドがありません') : '' ?>></td>
                 <?php // 名前・ふりがな・別称: 保存ボタンは無い。data-artist-save の欄は、入力が止まって約0.8秒後に api_artist_save.php へ送って自動で保存する ?>
-                <td><input class="autosave" data-artist-save="name" data-artist-id="<?= (int)$a['artist_id'] ?>" autocomplete="off" value="<?= h($a['name']) ?>" maxlength="100" required aria-label="アーティスト名"></td>
-                <td><input class="autosave" data-artist-save="name_kana" data-artist-id="<?= (int)$a['artist_id'] ?>" autocomplete="off" value="<?= h($a['name_kana'] ?? '') ?>" maxlength="100" aria-label="ふりがな"></td>
-                <td><input class="autosave" data-artist-save="aliases" data-artist-id="<?= (int)$a['artist_id'] ?>" autocomplete="off" value="<?= h(implode('、', $aliasesBy[(int)$a['artist_id']] ?? [])) ?>" aria-label="別称"></td>
+                <td><span class="only-narrow rowedit-name"><?= h($a['name']) ?></span><div class="only-wide" data-artist-slot="name"><input class="autosave" data-artist-save="name" data-artist-id="<?= (int)$a['artist_id'] ?>" autocomplete="off" value="<?= h($a['name']) ?>" maxlength="100" required aria-label="アーティスト名"></div></td>
+                <td data-artist-slot="name_kana"><input class="autosave" data-artist-save="name_kana" data-artist-id="<?= (int)$a['artist_id'] ?>" autocomplete="off" value="<?= h($a['name_kana'] ?? '') ?>" maxlength="100" aria-label="ふりがな"></td>
+                <td data-artist-slot="aliases"><input class="autosave" data-artist-save="aliases" data-artist-id="<?= (int)$a['artist_id'] ?>" autocomplete="off" value="<?= h(implode('、', $aliasesBy[(int)$a['artist_id']] ?? [])) ?>" aria-label="別称"></td>
                 <td class="num"><a href="artist?id=<?= (int)$a['artist_id'] ?>"><?= (int)$a['used'] ?></a></td>
                 <td>
                     <?php if ((int)$a['used'] > 0 && (int)$a['setlist'] === (int)$a['used']): // 全部のバンドが登録済 → ✓ ?>
@@ -203,15 +267,15 @@ render_header('アーティスト');
                         <span class="muted small"><?= (int)$a['setlist'] ?>/<?= (int)$a['used'] ?> 組</span>
                     <?php endif; ?>
                 </td>
-                <td>
-                    <form method="post" class="row-form" data-confirm="「<?= h($a['name']) ?>」を入力したアーティストに統合します。「<?= h($a['name']) ?>」は消えて（別称として残ります）元に戻せません。よろしいですか？"><?= csrf_field() ?>
+                <td data-artist-slot="merge">
+                    <form method="post" class="row-form" data-confirm="「<?= h($a['name']) ?>」を入力したアーティストに統合します。「<?= h($a['name']) ?>」は消えて別称として残ります。元に戻せません。"><?= csrf_field() ?>
                         <input type="hidden" name="action" value="merge">
                         <input type="hidden" name="artist_id" value="<?= (int)$a['artist_id'] ?>">
                         <input autocomplete="off" name="to_name" list="dl-artists" required placeholder="統合先" aria-label="統合先のアーティスト">
                         <button class="btn btn--ghost btn--sm" type="submit">統合</button>
                     </form>
                 </td>
-                <td class="num">
+                <td class="num" data-artist-slot="delete">
                     <?php if ((int)$a['used'] > 0): ?>
                         <?= trash_disabled('使用されているため削除できません') ?>
                     <?php else: ?>
@@ -222,12 +286,28 @@ render_header('アーティスト');
                         </form>
                     <?php endif; ?>
                 </td>
+                <td class="num only-narrow"><button class="btn-move btn-row-edit" type="button" data-artist-edit aria-label="「<?= h($a['name']) ?>」を編集" title="編集"><?= icon('edit') ?></button></td>
             </tr>
         <?php endforeach; ?>
         </tbody>
     </table>
     </div>
 </div>
+<?php // スマホの ✎ で開くシート。アーティストは数百あるので1つだけ置き、開くときに行の入力欄・フォームをそのまま移す（JS: setupArtistSheet）。閉じたら行に戻す ?>
+<?= sheet_open('artist-sheet', '') ?>
+    <div class="sheet__group"><span class="sheet__label">名前</span><div data-sheet-slot="name"></div></div>
+    <div class="sheet__group"><span class="sheet__label">ふりがな</span><div data-sheet-slot="name_kana"></div></div>
+    <div class="sheet__group"><span class="sheet__label">別称</span><div data-sheet-slot="aliases"></div></div>
+    <div class="sheet__group"><span class="sheet__label">他のアーティストに統合</span><div data-sheet-slot="merge"></div></div>
+    <div class="sheet__foot">
+        <form method="post" data-artist-omnibus data-confirm=""><?= csrf_field() ?>
+            <input type="hidden" name="action" value="omnibus">
+            <input type="hidden" name="artist_ids[]" value="">
+            <button class="btn btn--ghost btn--sm" type="submit">バンドをオムニバスにする</button>
+        </form>
+        <div data-sheet-slot="delete"></div>
+    </div>
+<?= sheet_close() ?>
 <!-- 統合先の入力候補 -->
 <datalist id="dl-artists"><?php foreach ($artists as $a): ?><option value="<?= h($a['name']) ?>"><?php endforeach; ?></datalist>
 <?php render_footer();

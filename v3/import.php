@@ -469,7 +469,7 @@ if ($plan === null): // ==================== アップロード画面 ==========
     <div class="table-scroll">
         <table class="table table--edit">
             <thead>
-                <tr><th aria-label="並び替え"></th><th>順</th><th>バンド</th><th>曲数</th></tr>
+                <tr><th class="cell-handle" aria-label="並び替え"></th><th>順</th><th>バンド</th><th>曲数</th></tr>
                 <!-- 1日目は固定の区切り（見出しの中なので、ドラッグしてもこの上には行が入らない）。区切りより上の行は 1日目 になる -->
                 <tr class="manual-divider manual-divider--fixed"><td></td><td colspan="3"><span class="manual-divider__label"><?= h(DAY_LABELS[0]) ?></span></td></tr>
             </thead>

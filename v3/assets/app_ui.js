@@ -507,6 +507,33 @@ function setupAutoDialog() {
   });
 }
 
+/* -------------------------------------------------------------------
+ * 下から出るシート（<dialog class="modal--sheet">。lib/bootstrap.php の sheet_open）
+ *   [data-sheet-open="id"] を押すと、その id のシートを開く。閉じるのは ✕（<form method="dialog">）・Esc・背景のクリック
+ * ------------------------------------------------------------------- */
+function setupSheets() {
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-sheet-open]');
+    if (btn) { document.getElementById(btn.dataset.sheetOpen)?.showModal(); return; }
+    // 外側（背景）をクリックしたら閉じる。<dialog> 自体がクリックされた = 中身の外側
+    if (e.target.matches?.('dialog.modal--sheet[open]')) e.target.close();
+  });
+  // 名前を自動保存したら（入力欄に data-sheet-title）、シートの見出し・スマホの行の名前・もう片方の入力欄をそろえる
+  //   autoform:saved は伝わらない（bubbles なし）イベントなので、capture で拾う
+  document.addEventListener('autoform:saved', (e) => {
+    const input = e.target.querySelector?.('[data-sheet-title]');
+    const id = e.target.closest('dialog.modal--sheet')?.id
+      || e.target.closest('tr')?.querySelector('[data-sheet-open]')?.dataset.sheetOpen;
+    const sheet = id && document.getElementById(id);
+    if (!input || !sheet) return;
+    const row = document.querySelector(`[data-sheet-open="${CSS.escape(id)}"]`)?.closest('tr');
+    sheet.querySelector('.modal__title').textContent = input.value;
+    const name = row?.querySelector('.rowedit-name');
+    if (name) name.textContent = input.value;
+    [sheet, row].forEach((box) => box?.querySelectorAll('[data-sheet-title]').forEach((el) => { if (el !== input) el.value = input.value; }));
+  }, true);
+}
+
 function setupToasts() {
   const toasts = document.querySelectorAll('[data-toasts] .toast');
   // 初回のチュートリアルが自動で開くとき（新規登録の直後など）は、お知らせ（「ようこそ！」など）をチュートリアルを閉じてから出す。

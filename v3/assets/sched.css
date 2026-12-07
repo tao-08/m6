@@ -361,7 +361,11 @@
 .sch-evfield__prev::before { content: "→ "; }
 .sch-evfield__prev--multi { white-space: pre-wrap; }
 .sch-evshort { display: grid; gap: 6px; }
-.sch-evshort summary { cursor: pointer; }
+.sch-evshort summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
+.sch-evshort summary::-webkit-details-marker { display: none; }
+.sch-evshort summary::after { content: ""; flex: none; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg); transition: transform var(--t-base); }   /* 開閉の矢印（閉じていると ⌄、開くと ⌃） */
+.sch-evshort[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
 .sch-evshort .sch-row .grow { flex: 1; min-width: 0; }
 .sch-evshort .sch-row .search { width: 10em; flex: none; }
 @media (min-width: 561px) { .sch-evshort .sch-row .search { width: 22em; max-width: 60%; } } /* PC は略称の入力欄を広く（スマホは今まで通り） */

@@ -35,6 +35,7 @@
  *    data-pack          … 送信時に全項目を JSON 1個にまとめるフォーム
  *    data-rows          … バンド編集・タイムテーブル編集のメンバー行（追加・削除）
  *    data-autosubmit    … 選んだら即送信
+ *    data-autoform      … 変えたら自動で保存（保存ボタン不要）。状態は右下のアイコン、元に戻す・やり直しは左下。サーバーは X-Autosave のとき 204（lib/autosave.php）
  *    data-loading       … 送信したら「読み込み中」を出す（取り込みの AI 読み取りは数十秒かかる）
  *    <select>           … 全部のプルダウンをボタン + ポップアップの見た目にする（data-native で元のまま）
  *    data-song-list / data-add-song … 曲の編集
@@ -59,6 +60,7 @@
  *    app_list.js      … 一覧の絞り込み・検索候補・スロット・並び替え
  *    app_player.js    … 音源・動画のプレーヤー
  *    app_form.js      … フォームの部品（確認・未保存の警告・プルダウン・メンバー行・入力候補）
+ *    app_sortable.js  … 縦の並び替え（ドラッグ / ↑↓キー）の共通部品
  *    app_import.js    … 取り込み・ライブ編集
  *    app_timetable.js … タイムテーブル・名簿の編集
  *    app_album.js     … アルバム
@@ -69,6 +71,8 @@
 // HTML の読み込みが終わってから動かす（まだ無い要素は探せないので）
 document.addEventListener('DOMContentLoaded', () => {
   setupToasts();
+  setupSheets();
+  setupSortSave();
   setupThemeToggle();
   setupFilter();
   setupYearSlot();
@@ -115,6 +119,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupMemberRows();
   setupSuggest();
   setupSmallThings();
+  setupAutoform(); // setupTip より前に呼ぶ（右下の状態アイコンの data-tip を準備してもらうため）
   setupBoardReply();
   setupComments();
   setupAliasField();
@@ -122,7 +127,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupHistoryDiff();
   setupOmnibusCount();
   setupInstrumentPreview();
-  setupInstrumentAutosave();
+  setupInstrumentSync();
   setupInstrumentColorPicker();
   setupBoardPanels();
   setupBoardPoll();
@@ -161,6 +166,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupPushLogout();
   setupKanaAi();
   setupArtistAutosave();
+  setupArtistSheet();
   setupChapterBulk();
   setupDetectRetry();
   setupYtDrive();

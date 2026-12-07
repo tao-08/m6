@@ -41,6 +41,7 @@ function setupKanaAi() {
  *   opts.url / opts.body(value) … 送り先と、送る JSON（value = 整えた入力値）
  *   opts.required … true なら空のときは送らず赤くするだけ
  *   opts.onSaved(savedValue) … 保存できたあとの処理（返ってきた値は、サーバーが整えたもの）
+ *   opts.debounce … false なら入力が止まっても送らず、確定（change）したときだけ送る
  *   デバウンスとは: 入力のたびに送るとサーバーも DB も忙しくなるので、「入力が止まってから1回だけ」送る業界標準の工夫。
  *   確定（change = 欄を離れた・ピッカーを閉じた）ときは待たずにすぐ送る。ページを離れる直前も、待っている分は keepalive で送りきる。
  *   見た目: 保存中 .is-saving / 成功 .is-saved（緑の枠が少しだけ出る）/ 失敗 .is-error ＋ 画面上部にエラー
@@ -84,7 +85,9 @@ function bindAutosave(input, opts) {
     clearTimeout(timer);
     timer = setTimeout(save, DELAY_MS);
   };
-  input.addEventListener('input', touch);
+  // opts.debounce === false: 打っている途中では送らず、欄を離れた（change）ときだけ保存する
+  if (opts.debounce === false) input.addEventListener('input', () => input.classList.remove('is-error', 'is-saved'));
+  else input.addEventListener('input', touch);
   input.addEventListener('change', () => save());
   // ページを離れる（別タブへ移る・閉じる）直前に、待っている分があれば送る
   document.addEventListener('visibilitychange', () => {
@@ -96,6 +99,8 @@ function bindAutosave(input, opts) {
 /**
  * 管理 > アーティスト（admin_artists.php）の名前・ふりがな・別称を、保存ボタンなしで自動保存する。
  *   対象: input[data-artist-save="name|name_kana|aliases"][data-artist-id]（送り先は api_artist_save.php）
+ *   打ち途中の名前（「YOAS」など）が検索・バンドに出ないよう、欄を離れたときだけ保存する
+ *   スマホでは欄がシートに移っているので、行は closest('tr') ではなく id で探す
  */
 function setupArtistAutosave() {
   document.querySelectorAll('input[data-artist-save]').forEach((input) => {
@@ -104,41 +109,110 @@ function setupArtistAutosave() {
       url: 'api_artist_save',
       body: (value) => ({ artist_id: Number(input.dataset.artistId), field, value }),
       required: field === 'name',
-      onSaved: (v) => { if (field === 'name') syncArtistRow(input, v); },
+      debounce: false,
+      onSaved: (v) => {
+        if (field === 'name') syncArtistRow(input, v);
+        else { const row = artistRow(input); if (row) row.dataset[field === 'name_kana' ? 'kana' : 'alias'] = v; } // 絞り込みの候補が見る読み
+      },
     });
+  });
+}
+
+const artistRow = (input) => document.getElementById(`row-${input.dataset.artistId}`);
+
+/**
+ * スマホの ✎（[data-artist-edit]）で、下からのシート（#artist-sheet）に行の入力欄・統合・削除を移して開く。閉じたら行に戻す。
+ *   要素ごと移すので、自動保存（bindAutosave）や確認ダイアログはそのまま動く。シートを1つにするのは、アーティストが数百あるため
+ *   行の [data-artist-slot="x"] の中身 ⇄ シートの [data-sheet-slot="x"]
+ */
+function setupArtistSheet() {
+  const sheet = document.getElementById('artist-sheet');
+  if (!sheet) return;
+  const omnibus = sheet.querySelector('[data-artist-omnibus]');
+  let row = null;
+  const move = (from, to, attrFrom, attrTo) => from.querySelectorAll(`[${attrFrom}]`).forEach((slot) => {
+    const dest = to.querySelector(`[${attrTo}="${slot.getAttribute(attrFrom)}"]`);
+    if (dest) dest.append(...slot.childNodes);
+  });
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-artist-edit]');
+    if (!btn) return;
+    row = btn.closest('tr');
+    move(row, sheet, 'data-artist-slot', 'data-sheet-slot');
+    sheet.querySelector('.modal__title').textContent = row.dataset.text;
+    const used = Number(row.dataset.used);
+    omnibus.hidden = used === 0;
+    omnibus.querySelector('[name="artist_ids[]"]').value = row.id.replace('row-', '');
+    omnibus.dataset.confirm = `「${row.dataset.text}」のバンド ${used} 組をオムニバスにします。`;
+    sheet.showModal();
+  });
+  sheet.addEventListener('close', () => {
+    if (!row) return;
+    // 欄にいたまま閉じたときも保存する（値が変わっていなければ送らない）
+    sheet.querySelectorAll('input[data-artist-save]').forEach((input) => input.dispatchEvent(new Event('change')));
+    move(sheet, row, 'data-sheet-slot', 'data-artist-slot');
+    row = null;
   });
 }
 
 /**
- * 楽器の管理（instruments.php）の色・略称・正式名称を、保存ボタンなしで自動保存する。
- *   対象: [data-inst-save="color|short_name|name"][data-inst-id]（送り先は api_instrument_save.php）
- *   色はピッカーの値だけを送る（色コード欄は setupInstrumentHex がピッカーに写すので、ピッカーを見れば足りる）
+ * 楽器の管理（instruments.php）: PC の行とスマホのシートに同じ楽器のフォーム（form[data-inst-form="ID"]）が2つある。
+ *   片方を自動保存したら（autoform:saved）、もう片方の欄・プレビューと、スマホの行のラベルをそろえる
+ *   （正式名称・シートの見出し・行の名前は app_ui.js の setupSheets が data-sheet-title でそろえる）
+ *   もう片方の欄は値を書き換えるだけで input を出さない（出すと、そちらでも同じ値の保存が走る）
  */
-function setupInstrumentAutosave() {
-  document.querySelectorAll('[data-inst-save]').forEach((input) => {
-    const field = input.dataset.instSave;
-    const ctl = bindAutosave(input, {
-      url: 'api_instrument_save',
-      body: (value) => ({ instrument_id: Number(input.dataset.instId), field, value }),
-      required: field !== 'color',
+function setupInstrumentSync() {
+  document.addEventListener('autoform:saved', (e) => {
+    const form = e.target;
+    const id = form.dataset?.instForm;
+    if (!id) return;
+    const color = form.elements.color.value;
+    const short = form.elements.short_name?.value.trim(); // 組み込みの楽器は略称の欄が無い（disabled で name も無い）
+    document.querySelectorAll(`form[data-inst-form="${CSS.escape(id)}"]`).forEach((f) => {
+      if (f === form) return;
+      f.elements.color.value = color;
+      const hex = f.querySelector('[data-inst-hex]');
+      if (hex) hex.value = color;
+      if (short !== undefined && f.elements.short_name) f.elements.short_name.value = short;
     });
-    // 色コード欄に打った色は、JS でピッカーの値を書き換えるだけで input イベントが出ない → こちらから保存を予約する
-    //   （setupInstrumentHex が先に登録されているので、このときピッカーは更新済み。形が違う入力ならピッカーは変わらず、保存はされない）
-    if (field === 'color') input.closest('.inst-admin__colorbox')?.querySelector('[data-inst-hex]')?.addEventListener('input', ctl.touch);
-  });
+    document.querySelectorAll(`[data-inst-box][data-inst-id="${CSS.escape(id)}"] [data-inst-preview]`).forEach((pv) => paintInstrumentPreview(pv, color, short));
+    const chip = document.querySelector(`tr[data-inst-id="${CSS.escape(id)}"] [data-inst-chip]`);
+    if (chip) {
+      chip.style.setProperty('--chip', color);
+      chip.classList.add('inst-chip--custom');
+      if (short) chip.textContent = short;
+    }
+  }, true); // autoform:saved は伝わらない（bubbles なし）イベントなので、capture で拾う
+}
+
+/**
+ * プレビューに色・略称を当てる。組み込みの楽器（app.css の色のまま）のプレビューも、色を当てたら --pv の色で出す
+ *   short が undefined なら略称は変えない（組み込みの楽器）。空なら「—」
+ */
+function paintInstrumentPreview(preview, color, short) {
+  if (color) {
+    preview.style.setProperty('--pv', color);
+    preview.classList.add('inst-pv--custom');
+    preview.querySelector('[data-theme="dark"]')?.removeAttribute('data-theme');
+  }
+  if (short !== undefined) preview.querySelectorAll('[data-inst-preview-label]').forEach((el) => { el.textContent = short || '—'; });
 }
 
 /** 名前を保存したあと、同じ行の絞り込み用の文字・統合/削除の確認文に残っている古い名前を新しい名前に直す */
 function syncArtistRow(input, newName) {
-  const row = input.closest('tr');
+  const row = artistRow(input);
   if (!row) return;
   const oldName = row.dataset.text;
   row.dataset.text = newName;
+  row.querySelector('.rowedit-name').textContent = newName;
+  const sheet = input.closest('dialog.modal--sheet');
+  if (sheet) sheet.querySelector('.modal__title').textContent = newName;
   if (!oldName || oldName === newName) return;
-  row.querySelectorAll('form[data-confirm]').forEach((f) => {
+  const boxes = [row, input.closest('dialog')].filter(Boolean);
+  boxes.flatMap((b) => [...b.querySelectorAll('form[data-confirm]')]).forEach((f) => {
     f.dataset.confirm = f.dataset.confirm.split(oldName).join(newName);
   });
-  row.querySelectorAll('[aria-label]').forEach((el) => {
+  boxes.flatMap((b) => [...b.querySelectorAll('[aria-label]')]).forEach((el) => {
     if (el !== input) el.setAttribute('aria-label', el.getAttribute('aria-label').split(oldName).join(newName));
   });
 }
@@ -332,10 +406,16 @@ function setupInstrumentHex() {
     if (!picker) return;
 
     // 打つたびに: 正しい形ならピッカーに写す（# が無くても、大文字でも、'#' 付きの小文字にそろえる）。違う形なら赤い枠にする
+    //   ピッカーにも input を出す（自動保存 setupAutoform・プレビューがピッカーを聞いている）。そのときは下のピッカー → 色コード欄の書き戻しをしない
+    let fromText = false;
     text.addEventListener('input', () => {
       const m = HEX.exec(text.value.trim());
       text.classList.toggle('is-invalid', !m && text.value.trim() !== '');
-      if (m) picker.value = '#' + m[1].toLowerCase();
+      if (!m || picker.value === '#' + m[1].toLowerCase()) return;
+      picker.value = '#' + m[1].toLowerCase();
+      fromText = true;
+      picker.dispatchEvent(new Event('input', { bubbles: true }));
+      fromText = false;
     });
 
     // 欄から出たとき: 形が違ったままなら、今のピッカーの色に戻す（変な値のまま保存してしまわないように）。正しければ整える
@@ -346,6 +426,7 @@ function setupInstrumentHex() {
 
     // ピッカーで選んだとき: 色コードの欄にも写す
     picker.addEventListener('input', () => {
+      if (fromText) return;
       text.value = picker.value;
       text.classList.remove('is-invalid');
     });
@@ -494,17 +575,13 @@ function setupInstrumentColorPicker() {
  */
 function setupInstrumentPreview() {
   document.querySelectorAll('[data-inst-preview]').forEach((preview) => {
-    const row = preview.closest('tr');
-    const picker = row?.querySelector('[data-inst-color]');
-    const hex = row?.querySelector('[data-inst-hex]');
-    const short = row?.querySelector('input[name="short_name"]');
+    const box = preview.closest('[data-inst-box]');
+    const picker = box?.querySelector('[data-inst-color]');
+    const short = box?.querySelector('input[name="short_name"]');
     if (!picker) return;
-    const color = () => preview.style.setProperty('--pv', picker.value); // 色コード欄の入力は setupInstrumentHex がピッカーに写すので、ピッカーの値を見ればよい
-    picker.addEventListener('input', color);
-    hex?.addEventListener('input', color); // setupInstrumentHex の input より後に登録しているので、ピッカーは更新済み
-    short?.addEventListener('input', () => {
-      preview.querySelectorAll('[data-inst-preview-label]').forEach((el) => { el.textContent = short.value.trim() || '—'; });
-    });
+    // 色コード欄の入力も setupInstrumentHex がピッカーに写して input を出すので、ピッカーだけ聞けばよい
+    picker.addEventListener('input', () => paintInstrumentPreview(preview, picker.value));
+    short?.addEventListener('input', () => paintInstrumentPreview(preview, '', short.value.trim()));
   });
 }
 

@@ -63,6 +63,16 @@ foreach (day_labels($pdo) as $label) {
 }
 
 render_header('日程名');
+
+// 行の中（PC）とスマホのシートで同じフォームを使う。既にある日程名にすると統合されるので、確認を出す
+$renameForm = function (array $d): void { ?>
+    <form method="post" class="row-form" data-confirm="日程名「<?= h($d['label']) ?>」を変更します。すでにある日程名にすると統合され、元に戻せません。よろしいですか？"><?= csrf_field() ?>
+        <input type="hidden" name="action" value="rename">
+        <input type="hidden" name="label" value="<?= h($d['label']) ?>">
+        <input autocomplete="off" name="name" value="<?= h($d['label']) ?>" maxlength="50" required aria-label="日程名" list="dl-day-labels">
+        <button class="btn btn--ghost btn--sm" type="submit">名前を変更</button>
+    </form>
+<?php };
 ?>
 <section class="hero">
     <div>
@@ -75,31 +85,36 @@ render_header('日程名');
 
 <div class="card table-card">
     <div class="table-scroll table-scroll--flush">
-    <table class="table table--edit">
-        <thead><tr><th>日程名</th><th class="num">使われている日程</th></tr></thead>
+    <table class="table table--edit table--rowedit">
+        <thead><tr>
+            <th>日程名</th><th class="num"><span class="only-wide">使われている日程</span><span class="only-narrow label-icon" <?= tip_attr('使われている日程') ?> aria-label="使われている日程"><?= icon('event') ?></span></th>
+            <th class="only-narrow"></th>
+        </tr></thead>
         <tbody>
-        <?php foreach ($days as $d): ?>
+        <?php foreach ($days as $i => $d): ?>
             <tr>
                 <td>
                     <?php if ($d['builtin']): ?>
                         <span class="strong"><?= h($d['label']) ?></span> <span class="muted small">標準</span>
                     <?php else: ?>
-                        <!-- 既にある日程名にすると統合されるので、確認を出す -->
-                        <form method="post" class="row-form" data-confirm="日程名「<?= h($d['label']) ?>」を変更します。すでにある日程名にすると統合され、元に戻せません。よろしいですか？"><?= csrf_field() ?>
-                            <input type="hidden" name="action" value="rename">
-                            <input type="hidden" name="label" value="<?= h($d['label']) ?>">
-                            <input autocomplete="off" name="name" value="<?= h($d['label']) ?>" maxlength="50" required aria-label="日程名" list="dl-day-labels">
-                            <button class="btn btn--ghost btn--sm" type="submit">名前を変更</button>
-                        </form>
+                        <div class="only-wide"><?php $renameForm($d); ?></div>
+                        <span class="only-narrow rowedit-name"><?= h($d['label']) ?></span>
                     <?php endif; ?>
                 </td>
                 <td class="num"><?= $d['used'] ?></td>
+                <td class="num only-narrow"><?= $d['builtin'] ? '' : row_edit_button('edit-day-' . $i, $d['label']) ?></td>
             </tr>
         <?php endforeach; ?>
         </tbody>
     </table>
     </div>
 </div>
+
+<?php foreach ($days as $i => $d): if ($d['builtin']) continue; ?>
+    <?= sheet_open('edit-day-' . $i, $d['label']) ?>
+        <div class="sheet__group"><span class="sheet__label">名前</span><?php $renameForm($d); ?></div>
+    <?= sheet_close() ?>
+<?php endforeach; ?>
 <!-- 日程名の変更欄の入力候補（既にある日程名を選ぶと、そこに統合される） -->
 <datalist id="dl-day-labels"><?php foreach ($days as $d): ?><option value="<?= h($d['label']) ?>"><?php endforeach; ?></datalist>
 <?php render_footer();

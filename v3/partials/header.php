@@ -163,7 +163,7 @@ $nav = [
          色は '#rrggbb' の形だけを通しているので、そのまま書き出して安全 -->
     <style><?= $instCss ?></style>
     <?php endif; ?>
-    <?php foreach (['app', 'app_ui', 'app_songs', 'app_board', 'app_list', 'app_player', 'app_form', 'app_import', 'app_timetable', 'app_album', 'app_tutorial', 'app_admin'] as $appJs) : ?>
+    <?php foreach (['app', 'app_ui', 'app_songs', 'app_board', 'app_list', 'app_player', 'app_form', 'app_sortable', 'app_import', 'app_timetable', 'app_album', 'app_tutorial', 'app_admin'] as $appJs) : ?>
     <script src="<?= asset_url('assets/' . $appJs . '.js') ?>" defer></script>
     <?php endforeach; ?><!-- app.js を先頭に、分けたファイルを続けて読み込む -->
     <script src="<?= asset_url('assets/fx.js') ?>" defer></script><!-- 演出。app.js の「後」に動かす（defer は書いた順に動く） -->
@@ -276,7 +276,7 @@ $nav = [
                 <?php if (!empty($user['member_id'])): ?>
                     <a href="member?id=<?= (int)$user['member_id'] ?>">マイページ</a>
                 <?php else: ?>
-                    <!-- メンバー未紐付けだとマイページが無い。紐付けは管理者がユーザー管理で行う（アカウント設定に案内を出している） -->
+                    <!-- メンバー未紐付けだとマイページが無い。紐付けは管理者がアカウント管理で行う（アカウント設定に案内を出している） -->
                     <a href="account">マイページ <span class="muted small">（管理者の紐付け待ち）</span></a>
                 <?php endif; ?>
                 <a href="account">アカウント設定</a>

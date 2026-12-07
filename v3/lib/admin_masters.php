@@ -26,3 +26,42 @@ function move_buttons(string $idCol, int $id, string $name, int $index, int $cou
         . '<button class="btn-move" type="submit" name="dir" value="down" aria-label="「' . h($name) . '」を下へ"' . ($index === $count - 1 ? ' disabled' : '') . '>' . icon('arrow_downward') . '</button>'
         . '</form>';
 }
+
+/**
+ * 件数。乗せる（スマホは押す）と中身のポップアップが出る（app_ui.js の setupTip の [data-tip-body]）
+ *   $items … [['href' => …, 'name' => …], …]。0件ならポップアップなし。多いときは先頭 $max 件と「ほか◯件」
+ */
+function count_popup(array $items, string $unit, int $max = 12): string
+{
+    $n = count($items);
+    if ($n === 0) {
+        return '0' . h($unit);
+    }
+    $shown = array_slice($items, 0, $max);
+    $names = implode('、', array_column($shown, 'name')) . ($n > $max ? '、ほか' . ($n - $max) . $unit : '');
+    $links = '';
+    foreach ($shown as $it) {
+        $links .= '<a class="chip" href="' . h($it['href']) . '">' . h($it['name']) . '</a>';
+    }
+    if ($n > $max) {
+        $links .= '<span class="muted">ほか' . ($n - $max) . h($unit) . '</span>';
+    }
+    return '<span class="people-count" tabindex="0" ' . tip_attr($names) . ' aria-label="' . h($names) . '">' . $n . h($unit)
+        . '<span class="chip-list" data-tip-body hidden>' . $links . '</span></span>';
+}
+
+/** 付いている人の人数（係）。$people … [['member_id' => …, 'name' => …], …] */
+function people_count(array $people): string
+{
+    return count_popup(array_map(fn($p) => ['href' => 'member?id=' . (int)$p['member_id'], 'name' => $p['name']], $people), '人', PHP_INT_MAX);
+}
+
+/**
+ * 並び替えの ≡ ボタン（行の左端）。<tbody data-sort-save="…"> の中の <tr data-sort-id="…"> で使う（assets/app_sortable.js の setupSortSave）
+ *   ドラッグ、または ≡ にフォーカスして ↑↓ キー。押しても何も実行されないので、説明は title だけ
+ */
+function sort_handle(string $name): string
+{
+    return '<button class="drag-handle" type="button" data-sort-handle aria-label="「' . h($name) . '」を並び替え（↑↓キーでも動く）" title="ドラッグで並び替え">'
+        . icon('drag_indicator') . '</button>';
+}
