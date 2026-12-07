@@ -3795,6 +3795,7 @@ span.signal { cursor: default; }
 .is-autoform .form-actions, .is-autoform [data-autoform-hide] { display: none; } /* 保存ボタンは JS が動かないときの保険。動いているときは隠す */
 @media (prefers-reduced-motion: reduce) { .autoform-status[data-state="saving"] .icon { animation-duration: 3s; } }
 
+.table--cards .cards__only { display: none; } /* スマホのカードだけに出す欄 */
 /* ---- 閲覧だけの表のカード型（スマホ）。PC は普通の表。td に .cards__title（1行目）・.cards__meta（2行目の小さな項目）を付ける ----
    使う表は <table class="table table--cards">。.cards__hide の列・欄はスマホで隠す */
 @media (max-width: 760px) {
@@ -3806,6 +3807,7 @@ span.signal { cursor: default; }
   .table--cards .cards__title { order: -1; flex: 0 0 100%; font-weight: 600; overflow-wrap: anywhere; }
   .table--cards .cards__meta { color: var(--muted); font-size: var(--fs-sm); }
   .table--cards .cards__hide { display: none; }
+  .table--cards td.cards__only { display: block; }
   .table--cards td.cards__half { flex: 1 1 140px; min-width: 0; margin-top: 8px; white-space: normal; } /* 並べる欄（メンバーとセットリスト）。狭いときは縦に積む */
   .table--cards .band-cell .live-year { display: inline; }
   .table--cards .band-cell > * { max-width: none; }
