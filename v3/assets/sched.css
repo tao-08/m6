@@ -372,6 +372,7 @@
 
 /* ---------- 設定 ---------- */
 .sch-travel td, .sch-travel th { text-align: center; white-space: nowrap; }
+.sch-travel tbody th { position: sticky; left: 0; z-index: 1; background: var(--surface); text-align: left; } /* 横に動かしても出発地が見える */
 .sch-studio-list { display: grid; gap: 8px; }
 /* 設定の入力欄（日付・時刻・数・ファイル）。app.css は .field の中だけ整えるので、ここで同じ見た目にそろえる */
 .sch-sec .sch-row :is(input[type="date"], input[type="time"], input[type="number"], input[type="file"]) {
