@@ -92,7 +92,7 @@ if ($errors) {
 }
 
 // 変更前を残す（変わらなかったら、保存した後で記録を消す）
-$op = change_master_begin($pdo, 'member', "メンバー「{$name}」を変更", [$memberId]);
+$op = change_master_begin($pdo, 'member', "メンバー「{$name}」を変更", [$memberId], false, true);
 // プロフィールと係は「両方保存」か「両方なし」にしたいのでトランザクションにする
 $pdo->beginTransaction();
 try {

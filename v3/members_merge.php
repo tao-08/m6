@@ -30,7 +30,7 @@ if (is_post()) {
         flash('別々の2人を選んでください', 'error');
         redirect('members_merge');
     }
-    change_master_begin($pdo, 'member', "メンバー「{$names[$from]}」を「{$names[$to]}」に統合", [$from, $to]); // 記録だけ（出演記録などの付け替えは戻せない）
+    change_master_begin($pdo, 'member', "メンバー「{$names[$from]}」を「{$names[$to]}」に統合", [$from, $to]); // 出演記録・曲ごとの演奏者・係・お気に入りアルバム・アカウントの付き先ごと、変更前を残す
     $pdo->beginTransaction();
     try {
         merge_members($pdo, $from, $to);

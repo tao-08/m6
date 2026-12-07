@@ -40,12 +40,15 @@ const CHANGE_MASTERS = [
         'ids' => ['song_tab' => ['instrument_id', 'tab_id'], 'song_part' => ['instrument_id', 'part_id']],
         'restore' => true,
     ],
-    // ---- 記録だけ（戻せない）。メンバーの統合・削除は、出演記録などの結び付きが広いので、戻す対象にしていない ----
     'member' => [
         'name' => 'メンバー', 'table' => 'member', 'pk' => 'member_id', 'title' => 'name', 'url' => 'member?id=%d',
         'cols' => ['name' => '名前', 'name_kana' => 'ふりがな', 'bio' => 'ひとこと', 'entry_year' => '入部年度', 'faculty' => '学部', 'music_app' => '音楽アプリ', 'retired' => '退会'],
-        'rows' => ['member_role' => 'member_id'],
-        'restore' => false,
+        // 統合（merge_members）で付け替わるものを全部持つ。song_performer は band_member を参照するので、後に入れる
+        'rows' => ['member_role' => 'member_id', 'band_member' => 'member_id', 'band_check_member' => 'member_id', 'song_performer' => 'member_id',
+            'member_favorite_album' => 'member_id'],
+        'ids' => ['user_account' => ['member_id', 'user_id']],
+        'light' => ['member_role'], // 軽い記録（プロフィールの編集など）でも持つ付いているもの
+        'restore' => true, // スケジュール・アンケートの閲覧など、統合で元から消えているものは戻らない
     ],
     'eat_review' => [
         'name' => '飲食店の口コミ', 'table' => 'eat_review', 'pk' => 'eat_review_id',
@@ -67,6 +70,7 @@ const CHANGE_MASTERS = [
 const CHANGE_MASTER_CHILD_LABELS = [
     'member_role' => 'メンバー', 'artist_alias' => '別称', 'live_day' => '日程', 'band_member' => '出演記録',
     'song_performer' => '曲ごとの演奏者', 'song_tab' => 'TAB 譜', 'song_part' => 'パート', 'band' => 'バンド', 'song' => '曲',
+    'band_check_member' => '確認依頼', 'member_favorite_album' => 'お気に入りアルバム', 'user_account' => 'アカウント',
 ];
 
 function change_is_master(string $type): bool
@@ -137,7 +141,9 @@ function change_master_discard_if_same(PDO $pdo, ?int $op): void
         $st->execute([$op]);
         foreach ($st->fetchAll() as $u) {
             $before = change_decode($u['snapshot']);
-            $now = change_snapshot($pdo, $u['unit_type'], (int)$u['unit_id'], !isset($before['member_role']) && !isset($before['artist_alias']) && !isset($before['band_member']) && !isset($before['live_day']));
+            $def = CHANGE_MASTERS[$u['unit_type']];
+            $light = $before !== null && array_diff(array_keys(($def['rows'] ?? []) + ($def['ids'] ?? [])), array_keys($before)) !== []; // 付いているものが足りない = 軽い記録
+            $now = change_snapshot($pdo, $u['unit_type'], (int)$u['unit_id'], $light);
             if ($before === null || $now === null || $before != $now) { // 追加・削除・変更があった
                 return;
             }
@@ -163,15 +169,18 @@ function change_master_snapshot(PDO $pdo, string $type, int $id, bool $light = f
         return null;
     }
     $data = ['row' => $row];
-    if ($light) {
-        return $data;
-    }
     foreach ($def['rows'] ?? [] as $table => $fk) {
+        if ($light && !in_array($table, $def['light'] ?? [], true)) {
+            continue;
+        }
         $q = $pdo->prepare("SELECT * FROM `$table` WHERE `$fk` = ?");
         $q->execute([$id]);
         $data[$table] = $q->fetchAll(PDO::FETCH_ASSOC);
     }
     foreach ($def['ids'] ?? [] as $table => [$fk, $idCol]) {
+        if ($light) {
+            continue;
+        }
         $q = $pdo->prepare("SELECT `$idCol` FROM `$table` WHERE `$fk` = ? ORDER BY `$idCol`");
         $q->execute([$id]);
         $data[$table] = array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
@@ -248,9 +257,16 @@ function change_master_diff(PDO $pdo, string $type, ?array $now, array $before):
         $add($label, $now === null ? '' : change_master_value($type, $col, $now['row'][$col] ?? null), change_master_value($type, $col, $before['row'][$col] ?? null));
     }
     // 付いているもの。「戻した後」の記録に無い（軽い記録）ものは比べない
-    $names = static function (string $table, array $list) use ($pdo): string {
+    $names = static function (string $table, array $list) use ($pdo, $type): string {
         if ($table === 'member_role') {
+            if ($type === 'member') { // メンバーの係（係の名前を並べる）
+                $roles = array_column($pdo->query('SELECT role_id, name FROM role')->fetchAll(PDO::FETCH_ASSOC), 'name', 'role_id');
+                return implode("\n", array_map(static fn($r) => $roles[$r['role_id']] ?? '（削除済み）', $list));
+            }
             return implode("\n", array_map(static fn($r) => change_name($pdo, 'member', (int)$r['member_id']), $list));
+        }
+        if ($table === 'member_favorite_album') {
+            return implode("\n", array_column($list, 'title'));
         }
         if ($table === 'artist_alias') {
             return implode("\n", array_column($list, 'name'));
@@ -261,7 +277,7 @@ function change_master_diff(PDO $pdo, string $type, ?array $now, array $before):
         if (!array_key_exists($table, $before)) {
             continue;
         }
-        $add(CHANGE_MASTER_CHILD_LABELS[$table], $names($table, $now[$table] ?? []), $names($table, $before[$table]));
+        $add($type === 'member' && $table === 'member_role' ? '係' : CHANGE_MASTER_CHILD_LABELS[$table], $names($table, $now[$table] ?? []), $names($table, $before[$table]));
     }
     return $rows;
 }
@@ -340,6 +356,9 @@ function restore_master_links(PDO $pdo, string $type, int $id, array $snap): int
         }
         $in = implode(',', array_fill(0, count($snap[$table]), '?'));
         $pdo->prepare("UPDATE `$table` SET `$fk` = ? WHERE `$idCol` IN ($in)")->execute([$id, ...$snap[$table]]);
+    }
+    if ($type === 'member' && function_exists('sync_account_names')) {
+        sync_account_names($pdo, $id); // 付け替わったアカウントの名前を、このメンバーの名前にそろえる
     }
     return $skipped;
 }
