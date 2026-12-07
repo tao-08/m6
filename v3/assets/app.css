@@ -1125,6 +1125,14 @@ span:is(.chapter-years__act, .chapter-years__state) { display: inline-flex; alig
 .yt-float[hidden] { display: block !important; opacity: 0; translate: 0 12px; visibility: hidden; pointer-events: none; }
 @starting-style { .yt-float { opacity: 0; translate: 0 12px; } }
 @media (prefers-reduced-motion: reduce) { .yt-float { transition: none; } }
+@media (max-width: 760px) { /* スマホは幅いっぱいで「← 前のページ」・↶↷ と重なるので、それらの上に積む（変数は上の「画面の下に浮く部品」） */
+  .yt-float { bottom: calc(var(--fab-base) + var(--fab-undo) + var(--fab-back)); max-height: 35vh; }
+}
+/* 開け閉めを滑らかに（::details-content と interpolate-size に対応したブラウザだけ。ほかは今までどおり一瞬で開く） */
+.yt-float { interpolate-size: allow-keywords; }
+.yt-float::details-content { block-size: 0; overflow: clip; transition: block-size var(--t-base) ease, content-visibility var(--t-base) allow-discrete; }
+.yt-float[open]::details-content { block-size: auto; }
+@media (prefers-reduced-motion: reduce) { .yt-float::details-content { transition: none; } }
 .yt-float > summary { cursor: pointer; font-weight: 600; font-size: var(--fs-sm); }
 .yt-float .yt-leftover { margin: 6px 0 0; font-size: var(--fs-sm); line-height: 1.6; }
 .slot__meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 0; font-size: var(--fs-xs); color: var(--muted); }
