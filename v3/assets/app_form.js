@@ -161,11 +161,16 @@ const formControls = (form) => [...form.elements].filter((el) => el.name && !el.
 const isCheck = (el) => el.type === 'checkbox' || el.type === 'radio';
 const snap = (form) => formControls(form).map((el) => (isCheck(el) ? el.checked : el.value));
 
-// 保存できた欄（前に保存できた値から変わった欄）の枠を、ふわっと緑にする（.is-just-saved。見た目は app.css）
+// 保存できた欄（その欄自身の値が、前に保存できた値から変わったもの）の枠を、ふわっと緑にする（.is-just-saved。見た目は app.css）
+//   欄ごとに最後に保存できた値を覚える（行の並び替えで位置が変わっただけの欄は、値が同じなので光らない）
 //   独自プルダウン（.live-pick）は元の <select> が見えないので、見えるボタンに付ける
-function flashSaved(form, before, after) {
-  formControls(form).forEach((el, n) => {
-    if (before[n] === after[n]) return;
+const savedValue = new WeakMap(); // 欄 → 最後に保存できた（または読み込んだ）値
+function flashSaved(els, values) {
+  els.forEach((el, n) => {
+    const had = savedValue.has(el);
+    const changed = had && savedValue.get(el) !== values[n];
+    savedValue.set(el, values[n]);
+    if (!changed) return; // 初めて見る欄（新しい行など）は光らせない
     const t = el.closest('.live-pick')?.querySelector('.live-pick__btn') || el;
     t.classList.remove('is-just-saved');
     void t.offsetWidth; // 付け直してアニメーションを最初からやり直す
@@ -173,6 +178,7 @@ function flashSaved(form, before, after) {
     t.addEventListener('animationend', () => t.classList.remove('is-just-saved'), { once: true });
   });
 }
+const rememberValues = (form) => { const v = snap(form); formControls(form).forEach((el, n) => savedValue.set(el, v[n])); };
 
 function setupAutoform() {
   const forms = [...document.querySelectorAll('form[data-autoform]')];
@@ -191,6 +197,7 @@ function setupAutoform() {
   forms.forEach((f) => {
     info.set(f, { state: 'saved', rev: 0, sent: 0, timer: 0, cur: snap(f), ok: snap(f), reverting: false }); // cur = 履歴に入れた最後の入力値 / ok = 保存できた最後の入力値
     f.classList.add('is-autoform'); // 保存ボタンを隠す（CSS）
+    rememberValues(f);
   });
 
   let fade = 0;
@@ -307,6 +314,7 @@ function setupAutoform() {
     i.state = 'saving';
     render();
     const sentValues = snap(form);
+    const sentEls = formControls(form);
     const body = new FormData(form);
     form.querySelectorAll('input[type=password], input[type=file]').forEach((el) => body.delete(el.name));
     hooks?.begin?.();
@@ -322,7 +330,7 @@ function setupAutoform() {
       }
       // hooks.after(res) … 返事を読んで画面を直す。失敗は Error を投げる。フォームの中身を差し替えたら true を返す（入力値の控えを取り直す）
       const replaced = hooks?.after ? await hooks.after(res) : false;
-      if (!replaced) flashSaved(form, i.ok, sentValues);
+      if (replaced) rememberValues(form); else flashSaved(sentEls, sentValues);
       i.ok = replaced ? snap(form) : sentValues;
       if (replaced) i.cur = i.ok;
       i.reverting = false;
@@ -381,6 +389,7 @@ function setupAutoform() {
       if (!i) return;
       clearTimeout(i.timer);
       i.cur = i.ok = snap(form);
+      rememberValues(form);
       i.sent = i.rev;
       i.state = 'saved';
       render();
