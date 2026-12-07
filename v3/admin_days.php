@@ -86,10 +86,6 @@ $renameForm = function (array $d): void { ?>
 <div class="card table-card">
     <div class="table-scroll table-scroll--flush">
     <table class="table table--edit table--rowedit">
-        <thead><tr>
-            <th>日程名</th><th class="num"><span class="only-wide">使われている日程</span><span class="only-narrow label-icon" <?= tip_attr('使われている日程') ?> aria-label="使われている日程"><?= icon('event') ?></span></th>
-            <th class="only-narrow"></th>
-        </tr></thead>
         <tbody>
         <?php foreach ($days as $i => $d): ?>
             <tr>
@@ -101,7 +97,7 @@ $renameForm = function (array $d): void { ?>
                         <span class="only-narrow rowedit-name"><?= h($d['label']) ?></span>
                     <?php endif; ?>
                 </td>
-                <td class="num"><?= $d['used'] ?></td>
+                <td class="num"><?= $d['used'] ?>件</td>
                 <td class="num only-narrow"><?= $d['builtin'] ? '' : row_edit_button('edit-day-' . $i, $d['label']) ?></td>
             </tr>
         <?php endforeach; ?>
