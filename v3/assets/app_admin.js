@@ -770,7 +770,7 @@ function setupChapterBulk() {
 }
 
 /**
- * 変更履歴: 行を押すと、下から出るシート（#history-sheet）にその変更の「変更前 → 変更後」を読み込む
+ * 変更履歴: 行を押すと、中央のモーダル（#history-sheet。狭い画面）にその変更の「変更前 → 変更後」を読み込む
  *   一覧を開くたびに全部の差分を計算すると重いので、開いたときに1件ずつ読む（一度読んだものは覚えておく）
  */
 function setupHistorySheet() {
@@ -797,7 +797,7 @@ function setupHistorySheet() {
     t.meta.innerHTML = btn.querySelector('.history-row__meta').innerHTML;
     t.meta.querySelector('.history-row__restored')?.remove(); // 詳細では下に文で出す
     t.foot.replaceChildren(btn.parentElement.querySelector('template[data-history-foot]').content.cloneNode(true));
-    if (!isWide) sheet.showModal();
+    if (!isWide) openSheet(sheet);
     if (cache.has(op)) { t.diff.innerHTML = cache.get(op); return; }
     t.diff.innerHTML = '<p class="muted small">読み込み中…</p>';
     try {
@@ -810,7 +810,6 @@ function setupHistorySheet() {
       if (current === op) t.diff.innerHTML = '<p class="muted small">読み込めませんでした</p>';
     }
   }
-  sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); }); // 外側（背景）を押したら閉じる
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-history-op]');
     if (!btn || e.target.closest('[data-tip]')) return; // 戻し済みのアイコンはポップアップだけ

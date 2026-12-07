@@ -241,7 +241,7 @@ render_header('変更履歴');
 <?php if (!$ops): ?>
     <div class="empty card"><p class="empty__title">変更履歴はありません</p><?php if ($page > 1): ?><p><a href="<?= h($pageUrl(1)) ?>">最初のページへ</a></p><?php endif; ?></div>
 <?php else: ?>
-    <?php // 日付ごとに1枚のカード。行を押すと下から出るシート（#history-sheet）に「変更前 → 変更後」を読み込む（app_admin.js の setupHistorySheet）
+    <?php // 日付ごとに1枚のカード。行を押すと中央のモーダル（#history-sheet）に「変更前 → 変更後」を読み込む（app_admin.js の setupHistorySheet）
     $days = [];
     foreach ($ops as $o) {
         $days[substr((string)$o['created_at'], 0, 10)][] = $o;
@@ -294,7 +294,7 @@ render_header('変更履歴');
         </ol>
     <?php endforeach; ?>
     </div>
-    <?php // 広い画面は右の欄に、狭い画面は下から出るシートに、同じ中身を出す（app_admin.js の setupHistorySheet） ?>
+    <?php // 広い画面は右の欄に、狭い画面は中央のモーダルに、同じ中身を出す（app_admin.js の setupHistorySheet） ?>
     <aside class="card history-pane" id="history-pane" aria-live="polite">
         <h2 class="history-pane__title modal__title"></h2>
         <div class="history-sheet__meta"></div>
@@ -303,17 +303,11 @@ render_header('変更履歴');
     </aside>
     </div>
     <?php // 狭い画面（1000px 未満）で開く中央のモーダル。広い画面は右の欄（#history-pane）を使う ?>
-    <dialog class="modal modal--history" id="history-sheet" aria-labelledby="history-sheet-title">
-        <div class="modal__body">
-            <div class="sheet__head">
-                <h3 class="modal__title" id="history-sheet-title"></h3>
-                <form method="dialog"><button class="icon-btn icon-btn--sm" aria-label="閉じる" title="閉じる"><?= icon('close') ?></button></form>
-            </div>
-            <div class="history-sheet__meta"></div>
-            <div class="history-sheet__diff"></div>
-            <div class="history-sheet__foot"></div>
-        </div>
-    </dialog>
+    <?= sheet_open('history-sheet', '', true) ?>
+        <div class="history-sheet__meta"></div>
+        <div class="history-sheet__diff"></div>
+        <div class="history-sheet__foot"></div>
+    <?= sheet_close() ?>
     <nav class="history-pager" aria-label="ページ">
         <?php if ($page > 1): ?><a class="btn btn--ghost btn--sm" href="<?= h($pageUrl($page - 1)) ?>">← 新しい履歴</a><?php else: ?><span></span><?php endif; ?>
         <?php if ($hasMore): ?><a class="btn btn--ghost btn--sm" href="<?= h($pageUrl($page + 1)) ?>">古い履歴 →</a><?php endif; ?>

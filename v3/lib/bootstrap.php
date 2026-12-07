@@ -294,6 +294,8 @@ function icon(string $name, string $class = ''): string
  *   表には .table--rowedit を付け、PC だけの列・欄に .only-wide、スマホだけのものに .only-narrow を付ける（app.css）
  *   row_edit_button … 行の右端の ✎。押すと id のシート（<dialog>）を開く（app_ui.js の setupSheets）
  *   sheet_open / sheet_close … シートの外枠。間に編集のフォームを置く。閉じるのは ✕・Esc・背景のクリック
+ *     $center = true にすると、スマホでも下からではなく画面の中央に開くモーダルになる（幅が要る表・差分など。長ければ中でスクロール）
+ *     開くのは [data-sheet-open="id"] のボタン、または JS の openSheet(id)（app_ui.js）
  */
 function row_edit_button(string $sheetId, string $name): string
 {
@@ -301,9 +303,9 @@ function row_edit_button(string $sheetId, string $name): string
         . ' aria-label="「' . h($name) . '」を編集" title="編集">' . icon('edit') . '</button>';
 }
 
-function sheet_open(string $sheetId, string $title): string
+function sheet_open(string $sheetId, string $title, bool $center = false): string
 {
-    return '<dialog class="modal modal--sheet" id="' . h($sheetId) . '" aria-labelledby="' . h($sheetId) . '-title">'
+    return '<dialog class="modal modal--sheet' . ($center ? ' modal--center' : '') . '" id="' . h($sheetId) . '" aria-labelledby="' . h($sheetId) . '-title">'
         . '<div class="modal__body"><div class="sheet__head">'
         . '<h3 class="modal__title" id="' . h($sheetId) . '-title">' . h($title) . '</h3>'
         . '<form method="dialog"><button class="icon-btn icon-btn--sm" aria-label="閉じる" title="閉じる">' . icon('close') . '</button></form>'
