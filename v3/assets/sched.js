@@ -2336,7 +2336,7 @@
               cls.checked = false; sub.checked = false; // サブ → 空
             }
             mark.dataset.mark = sub.checked ? subMark : mainMark;
-            // 既存の自動保存は form の change イベントで動く（cls[]・sub[] の両方が送られる）
+            // 自動保存（data-autoform）は form の change イベントで動く（cls[]・sub[] の両方が送られる）
             cls.dispatchEvent(new Event('change', { bubbles: true }));
           }, 0);
         });
@@ -2442,11 +2442,6 @@
     }
   }));
   setupClassCycle();
-  // 時間割: チェックを入れるたびに自動保存（学期ごとのフォーム）
-  document.querySelectorAll('form[data-autosave]').forEach((f) => {
-    const a = makeAutosave(() => new FormData(f));
-    f.addEventListener('change', a.schedule);
-  });
   setupGrid();
   setupCands();
   setupLen();

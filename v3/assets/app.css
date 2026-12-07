@@ -1533,11 +1533,8 @@ input[type="checkbox"], .field input[type="radio"] { accent-color: var(--accent)
 .table--edit input, .table--edit select { padding: 7px 9px; font-size: var(--fs-md); border-radius: var(--r-md); }
 .table--edit td:first-child, .table--edit th:first-child { padding-left: 20px; }
 .table--edit input[type="checkbox"] { width: 18px; height: 18px; padding: 0; }
-/* 自動保存の入力欄（admin_artists.php。app.js の setupArtistAutosave）: 保存中・保存済み・失敗を枠の色で知らせる */
-.table--edit input.autosave, .modal--sheet input.autosave { min-width: 9em; transition: border-color var(--t-base), box-shadow var(--t-base); }
-.table--edit input.autosave.is-saving, .modal--sheet input.autosave.is-saving { border-color: var(--muted); }
-.table--edit input.autosave.is-saved, .modal--sheet input.autosave.is-saved { border-color: var(--ok); box-shadow: 0 0 0 3px var(--ok-bg); }
-.table--edit input.autosave.is-error, .modal--sheet input.autosave.is-error { border-color: var(--danger); background: var(--danger-bg); }
+/* アーティストの名前・ふりがな・別称の欄（admin_artists.php）。保存の状態は画面右下のアイコン（共通の自動保存） */
+.table--edit input.autosave, .modal--sheet input.autosave { min-width: 9em; }
 .input-num { width: 64px !important; }
 .input-year { width: calc(4ch + 40px) !important; } /* 西暦4桁と、左右の余白・上下の矢印ぶんだけ */
 .entry-actions { padding: 0 20px 18px; flex-wrap: wrap; }

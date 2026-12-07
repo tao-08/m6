@@ -11,7 +11,7 @@
  *  7. 部屋のチェック欄（.sinfo-chips）… 「全部屋」と個別の部屋を同時に選ばせない
  *  8. 料金の編集（[data-rate-add]）… 見出し（対象・曜日）の＋で空の行を足す / ＋ 見出し / ＋ 時間帯
  *  9. 行の削除（[data-row-del]）… 行の主な欄を空にして隠す（保存で削除される。編集フォームは自動保存なので、押すとすぐ保存）
- * 10. 自動保存（form[data-autosave]）… 編集フォームの入力・選択・削除・並び替えのたびに、画面を移動せず fetch で保存する
+ * 10. 自動保存（form[data-autoform]）… 編集フォームの入力・選択・削除・並び替えのたびに、画面を移動せず fetch で保存する（送り方は共通の app_form.js。ここは保存の前後の決まり）
  *       ・入力 = 1.5 秒、選択・チェック = 0.3 秒まとめてから送る / 削除ボタン・並び替えの直後も送る
  *       ・「保存」ボタンは隠れ、状態のアイコン（保存済み・保存中・未保存・空欄・失敗）に替わる（PHP: studio_save_button）
  *       ・既存の行の主な欄が空のとき・入力が不正なときは「保留」（送らない。行の削除はゴミ箱 / × のボタンだけ）
@@ -1463,41 +1463,27 @@
 
   // ===================================================================
   //  10. 自動保存（編集フォーム）
-  //     PHP: studio_info.php の <form data-autosave> と studio_save_button()。サーバーの処理は今までの「保存」ボタンと同じ
-  //     （検証 → 保存 → flash → redirect）で、JS が fetch で POST して、リダイレクト先の画面（GET）の HTML を受け取る。
+  //     PHP: studio_info.php の <form data-autoform data-autoform-no-undo> と studio_save_button()。
+  //     サーバーの処理は今までの「保存」ボタンと同じ（検証 → 保存 → flash → redirect）で、fetch がリダイレクト先の画面（GET）の HTML を受け取る。
   //
-  //  ■ いつ送るか
-  //     ・入力（input）… 1.5 秒まとめてから / 選択・チェック（change）… 0.3 秒まとめてから
-  //     ・削除ボタン（ゴミ箱・×）・並び替えの直後 / Enter キー / フォームから離れたとき / ページを離れる・隠すとき
-  //     ・同じフォームの保存は同時に1つだけ。送っている間にまた変わったら、終わってからもう1回送る
-  //     ・全フォームの保存を1列に並べて送る（サーバーの flash は次の GET で消えるので、同時に走らせると別のフォームの結果が混ざる）
-  //
-  //  ■ 送らない（保留）
-  //     ・既存の行（id > 0）の主な欄（DEL_FIELD。名前・料金など）が空 … サーバーは「空 = 削除」と読むので、入力の途中で消えないよう止める
-  //       （行の削除はゴミ箱 / × のボタンだけ。押すと行が隠れるので、保留にならず保存される）
-  //     ・必須・形式・範囲のエラー（checkValidity。吹き出しは出さない）/ 「新しいエリアを作る」で名前が空
-  //  ■ 新しい行（id が 0 で主な欄に中身がある行）
-  //     ・入力の途中（名前だけ・料金だけ）で保存するとエラーになるので、フォームから離れる・開閉を閉じる・ページを離れるまで待つ
-  //     ・保存したら、フォームの中身をサーバーの最新に差し替える。新しい行に DB の番号（id）が入る
-  //       （差し替えないと、次の保存で同じ行がもう1つ追加されてしまう）。送っている間はフォームを触れなくする（inert）
-  //  ■ 保存したあと
-  //     ・カードの読み取り用の表示（details.sinfo-edit 以外）をサーバーの最新に差し替える。選択中のタブ・人数・長さは覚えて戻す
-  //     ・部屋・割引区分を変えたときは、それを使う料金・パック・機材のフォームも差し替える（行・列が変わるため）
-  //     ・編集履歴の一覧も差し替える
-  //  ■ 状態のアイコン（保存済み・保存中・未保存・空欄・失敗）は data-tip で説明する（押しても何も起きない表示なので）
+  //  ■ 共通の自動保存（assets/app_form.js の setupAutoform）に任せること
+  //     送るタイミング（文字は止まって .8 秒後 / 選択・チェックはすぐ / 欄を離れたらすぐ）・全フォームで1本の送信の列・
+  //     右下の状態アイコン・失敗のトースト・離れるときの警告とその場の送信（keepalive）
+  //  ■ ここ（フォームの autoformHooks）でやること = スタジオ情報だけの決まり
+  //     ・送らない（保留）… 既存の行（id > 0）の主な欄（DEL_FIELD。名前・料金など）が空 / 形式・範囲のエラー（吹き出しは出さない）/ 「新しいエリアを作る」で名前が空
+  //       （サーバーは「空 = 削除」と読むので、入力の途中で消えないよう止める。行の削除はゴミ箱 / × のボタンだけ。押すと行が隠れるので保存される）
+  //     ・新しい行（id が 0 で主な欄に中身がある行）… 入力の途中（名前だけ・料金だけ）で保存するとエラーになるので、フォームから離れる・開閉を閉じる・ページを離れるまで待つ
+  //       保存したら、フォームの中身をサーバーの最新に差し替える（新しい行に DB の番号が入る。差し替えないと次の保存で同じ行がもう1つ追加される）。送っている間はフォームを触れなくする（inert）
+  //     ・削除ボタン・並び替え・Enter キー … 変えたことにして送る（共通の仕組みは、名前の無い部品の変更を知らないため）
+  //     ・保存したあと … カードの読み取り用の表示（details.sinfo-edit 以外）をサーバーの最新に差し替える。選択中のタブ・人数・長さは覚えて戻す
+  //       部屋・割引区分を変えたときは、それを使う料金・パック・機材のフォームも差し替える（行・列が変わるため）。編集履歴の一覧も差し替える
+  //     ・元に戻す / やり直す … 共通のもの（画面の入力値の履歴）は使わず、サーバーが覚えている履歴（lib/studio_history.php の studio_undo_*）を使う（フォームに data-autoform-no-undo）
   // ===================================================================
   const setupAutosave = () => {
-    const forms = [...document.querySelectorAll('form[data-autosave]')];
+    const forms = [...document.querySelectorAll('form[data-autoform]')];
     if (!forms.length) return;
+    const AF = () => window.autoform; // setupAutoform（DOMContentLoaded）より前にこのファイルが動くので、使うときに取りにいく
 
-    // 状態 → [アイコン名, 説明]。アイコン名は lib/icon_names.php に入れてある
-    const STATES = {
-      saved: ['cloud_done', '保存済み'],
-      saving: ['sync', '保存中'],
-      dirty: ['pending', '未保存'],
-      held: ['warning', '空欄があるため未保存'],
-      error: ['cloud_off', '保存失敗'],
-    };
     // 保存したフォーム → 読み取り用の表示を差し替えるカード（'info' = id の無い基本情報のカード / 他は id）
     //   部屋は料金・パック・機材の表示（部屋名）、割引区分は料金・パックの表示（列）に出る
     const AFFECT = {
@@ -1507,31 +1493,15 @@
     // 保存したフォーム → 中身（行・列）が変わるので差し替えるほかのフォーム
     const DEPENDENTS = { save_rooms: ['save_rates', 'save_packs', 'save_equipment'], save_discounts: ['save_rates', 'save_packs'] };
 
-    const states = new Map(); // フォーム → そのフォームの状態
-    let syncUndo = () => {}; // 左下の ↶ ↷ をサーバーの画面に合わせる（下の「元に戻す / やり直す」で中身を入れる）
+    const dead = new WeakSet(); // 新しい行の番号を受け取れなかったフォーム（このまま保存を続けると同じ行が重複するので止める）
 
-    // ---- 小さな道具 ----
+    const actionOf = (form) => form.elements.action?.value ?? '';
+
+    let syncUndo = () => {}; // 左下の ↶ ↷ をサーバーの画面に合わせる（下の「元に戻す / やり直す」で中身を入れる）
     const notify = (msg) => {
       // flashToast は app.js の共通のお知らせ（画面上部）。読み込めていなければ alert
       if (typeof flashToast === 'function') flashToast(msg, 'error');
       else alert(msg);
-    };
-    const actionOf = (form) => form.elements.action?.value ?? '';
-
-    /** アイコンと説明を、今の状態に合わせる（フォームの中身が差し替わったあとにも呼ぶ） */
-    const paint = (st) => {
-      const box = st.form.querySelector('[data-autosave-status]');
-      if (!box) return;
-      const [name, text] = STATES[st.state];
-      box.dataset.state = st.state;
-      box.dataset.tip = text; // 共通のポップアップ（app_ui.js の setupTip）が読む
-      box.setAttribute('aria-label', text);
-      const icon = box.querySelector('.icon');
-      if (icon) icon.textContent = name;
-    };
-    const setState = (st, state) => {
-      st.state = state;
-      paint(st);
     };
 
     /**
@@ -1570,26 +1540,21 @@
       });
     };
 
-    // ---- 送る ----
-    let chain = Promise.resolve(); // 全フォームの保存を1列に並べる
-    const enqueue = (job) => {
-      const p = chain.then(job);
-      chain = p.catch(() => {});
-      return p;
+    /** fetch の返事（リダイレクト先の画面の HTML）を読む。成功 = { doc } / 失敗 = { error: 画面に出す文 } */
+    const readResult = async (res) => {
+      // fetch は 302 の移動先（GET）まで自動でたどる。その画面に、保存の結果の flash（エラーなら .flash--error）が載っている
+      const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+      if (!doc.querySelector('.sinfo-section')) return { error: '保存できませんでした' }; // ログイン切れなどで別の画面が返った
+      const err = doc.querySelector('.flash--error');
+      return err ? { error: err.textContent.trim() } : { doc };
     };
 
-    /** POST して、リダイレクト先の画面を受け取る。成功 = { doc } / 失敗 = { error: 画面に出す文 } */
-    const post = async (body, keepalive) => {
+    /** 元に戻す / やり直す用: POST して、リダイレクト先の画面を受け取る */
+    const post = async (body) => {
       try {
-        const res = await fetch(location.pathname + location.search, {
-          method: 'POST', body, headers: { 'X-Autosave': '1' }, credentials: 'same-origin', keepalive,
-        });
+        const res = await fetch(location.pathname + location.search, { method: 'POST', body, headers: { 'X-Autosave': '1' }, credentials: 'same-origin' });
         if (!res.ok) return { error: '保存できませんでした' };
-        // fetch は 302 の移動先（GET）まで自動でたどる。その画面に、保存の結果の flash（エラーなら .flash--error）が載っている
-        const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
-        if (!doc.querySelector('.sinfo-section')) return { error: '保存できませんでした' }; // ログイン切れなどで別の画面が返った
-        const err = doc.querySelector('.flash--error');
-        return err ? { error: err.textContent.trim() } : { doc };
+        return await readResult(res);
       } catch (e) {
         return { error: '保存できませんでした' };
       }
@@ -1597,20 +1562,19 @@
 
     /** 同じ action のフォームの中で、$form と同じ順番のものを doc から探す（action が同じフォームが複数あっても取り違えない） */
     const matchForm = (doc, form) => {
-      const same = (root) => [...root.querySelectorAll('form[data-autosave]')].filter((f) => actionOf(f) === actionOf(form));
+      const same = (root) => [...root.querySelectorAll('form[data-autoform]')].filter((f) => actionOf(f) === actionOf(form));
       return same(doc)[same(document).indexOf(form)] ?? null;
     };
 
     /** フォームの中身をサーバーの最新に差し替える（新しい行に DB の番号が入る / 部屋・割引区分の変更を反映する）。失敗 = false */
-    const replaceForm = (st, doc) => {
-      const next = matchForm(doc, st.form);
+    const replaceForm = (form, doc) => {
+      const next = matchForm(doc, form);
       if (!next) return false;
-      st.form.dispatchEvent(new CustomEvent('autosave:before-replace', { bubbles: true }));
-      st.form.className = next.className; // 割引区分の数で料金表の列の形（クラス）が変わる
-      st.form.classList.add('is-autosave');
-      st.form.innerHTML = next.innerHTML; // フォーム要素そのものは残す（付けた listener・setupReorder の仕込みが生きる）。<select> は app.js が独自の見た目にする
-      paint(st);
-      st.form.dispatchEvent(new CustomEvent('autosave:replaced', { bubbles: true, detail: { doc } }));
+      form.dispatchEvent(new CustomEvent('autosave:before-replace', { bubbles: true }));
+      form.className = next.className; // 割引区分の数で料金表の列の形（クラス）が変わる
+      form.classList.add('is-autoform'); // 共通の自動保存が付けた目印（保存ボタンを隠す）。className の差し替えで消えるので付け直す
+      form.innerHTML = next.innerHTML; // フォーム要素そのものは残す（付けた listener・setupReorder の仕込みが生きる）。<select> は app.js が独自の見た目にする
+      form.dispatchEvent(new CustomEvent('autosave:replaced', { bubbles: true, detail: { doc } }));
       return true;
     };
 
@@ -1640,8 +1604,8 @@
     };
 
     /** 保存が成功したあと、ページの読み取り用の部分を最新にする（シミュレーション #sim は更新しない: 最初に1回だけ料金を読むため） */
-    const refreshAfterSave = (st, doc) => {
-      const action = actionOf(st.form);
+    const refreshAfterSave = (form, doc) => {
+      const action = actionOf(form);
       (AFFECT[action] ?? []).forEach((key) => {
         const card = cardOf(document, key);
         const next = cardOf(doc, key);
@@ -1656,8 +1620,11 @@
       }
       // 部屋・割引区分を変えたら、それを使うフォームも差し替える。入力の途中（未保存）のフォームは壊さず、そのまま残す
       (DEPENDENTS[action] ?? []).forEach((a) => {
-        const other = [...states.values()].find((s) => actionOf(s.form) === a);
-        if (other && !other.dirty && !other.saving) replaceForm(other, doc);
+        const other = forms.find((f) => actionOf(f) === a);
+        if (other && AF().state(other) === 'saved') {
+          replaceForm(other, doc);
+          AF().resync(other);
+        }
       });
       // 編集履歴（新しい行が増える）。一覧の中身だけ差し替える（開閉のアニメーションは <summary> に付いているので残す）
       const hist = document.getElementById('history');
@@ -1672,93 +1639,51 @@
       document.dispatchEvent(new Event('studio:display-refreshed')); // タブ・人数・長さ・選択の帯を合わせ直す
     };
 
-    /** 送り終わったときの処理 */
-    const finish = (st, seq, fresh, result) => {
-      st.saving = false;
-      st.form.inert = false;
-      if (result.error) {
-        setState(st, 'error');
-        notify(result.error);
-      } else {
-        st.dirty = st.seq !== seq; // 送っている間に増えた入力があれば、まだ未保存
-        try {
-          if (fresh && !replaceForm(st, result.doc)) {
-            // 新しい行の番号を受け取れなかった。このまま保存を続けると同じ行が重複するので、ここで止める
-            st.dead = true;
-            setState(st, 'error');
-            notify('ページを再読み込みしてください');
-            return;
-          }
-          refreshAfterSave(st, result.doc);
-          syncUndo(result.doc);
-        } catch (e) {
-          console.error('studio autosave refresh', e); // 表示の差し替えに失敗しても、保存そのものは終わっている
-        }
-        setState(st, st.dirty ? 'dirty' : 'saved');
-      }
-      if (st.dirty && st.seq !== seq && !st.timer) attempt(st); // 送っている間に変わった分を送る
-    };
-
-    const send = (st, keepalive = false) => {
-      const seq = st.seq; // この送信に入る内容は、ここまでの入力
-      const fresh = rowsOf(st.form).fresh;
-      st.saving = true;
-      setState(st, 'saving');
-      if (fresh) st.form.inert = true; // 新しい行を送る間は触らせない（差し替えで入力が消えないように）
-      const body = new FormData(st.form);
-      const job = async () => finish(st, seq, fresh, await post(body, keepalive));
-      return keepalive ? job() : enqueue(job); // ページを離れるときは、列に並ばず今すぐ（keepalive = 離れたあとも送り切る）
-    };
-
-    /** 送ってよいか見て、よければ送る。leave = フォームを離れた・閉じた（新しい行も待たずに送る） */
-    const attempt = (st, leave = false) => {
-      clearTimeout(st.timer);
-      st.timer = 0;
-      if (!st.dirty || st.saving || st.dead) return; // 送っている最中は、終わったあと（finish）で続きを見る
-      if (isHeld(st.form)) {
-        setState(st, 'held');
-        return;
-      }
-      if (!leave && rowsOf(st.form).fresh) {
-        setState(st, 'dirty'); // 新しい行は、フォームを離れるまで待つ
-        return;
-      }
-      send(st);
-    };
-
-    /** 変わったと記録して、delay ミリ秒あとに送る（続けて変わったら数え直す） */
-    const touch = (st, delay) => {
-      if (st.dead) return;
-      st.dirty = true;
-      st.seq++;
-      if (!st.saving) setState(st, 'dirty');
-      clearTimeout(st.timer);
-      st.timer = setTimeout(() => {
-        st.timer = 0;
-        attempt(st);
-      }, delay);
-    };
-
     // ---- フォームごとの仕込み ----
     forms.forEach((form) => {
-      const st = {
-        form, state: 'saved', dirty: false, saving: false, dead: false, seq: 0, timer: 0,
-        // 料金表は、フォームの外にあるタブ・一括入力も「同じフォームの中」とみなす（そこを触っても「離れた」ことにしない）
-        aside: form.classList.contains('sinfo-rate-edit') ? form.parentElement.querySelector('[data-rate-tools]') : null,
+      // 料金表は、フォームの外にあるタブ・一括入力も「同じフォームの中」とみなす（そこを触っても「離れた」ことにしない）
+      form._aside = form.classList.contains('sinfo-rate-edit') ? form.parentElement.querySelector('[data-rate-tools]') : null;
+      form.autoformHooks = {
+        hold: () => dead.has(form) || isHeld(form),
+        wait: () => rowsOf(form).fresh, // 新しい行は、フォームを離れるまで待つ
+        begin: () => { if (rowsOf(form).fresh) { form._fresh = true; form.inert = true; } }, // 新しい行を送る間は触らせない（差し替えで入力が消えないように）
+        after: async (res) => {
+          const fresh = form._fresh === true;
+          form._fresh = false;
+          form.inert = false;
+          const result = await readResult(res);
+          if (result.error) throw new Error(result.error);
+          let replaced = false;
+          try {
+            if (fresh) {
+              replaced = replaceForm(form, result.doc);
+              if (!replaced) {
+                // 新しい行の番号を受け取れなかった。このまま保存を続けると同じ行が重複するので、ここで止める
+                dead.add(form);
+                throw new Error('ページを再読み込みしてください');
+              }
+            }
+            refreshAfterSave(form, result.doc);
+            syncUndo(result.doc);
+          } catch (e) {
+            if (dead.has(form)) throw e;
+            console.error('studio autosave refresh', e); // 表示の差し替えに失敗しても、保存そのものは終わっている
+          }
+          return replaced;
+        },
+        end: () => { form.inert = false; },
       };
-      states.set(form, st);
-      form.classList.add('is-autosave'); // 「保存」ボタンを隠して、状態のアイコンを出す（CSS）
-
-      form.addEventListener('input', () => touch(st, 1500));
-      form.addEventListener('change', () => touch(st, 300));
-      form.addEventListener('reorder-done', () => touch(st, 300)); // 並び替え（setupReorder）
+      // 名前の無い部品（独自のプルダウン・時間の組）の変更も、共通の仕組みは知らないので、ここで知らせる
+      form.addEventListener('input', () => AF()?.touch(form, 800));
+      form.addEventListener('change', () => AF()?.touch(form, 0));
+      form.addEventListener('reorder-done', () => AF()?.touch(form, 0)); // 並び替え（setupReorder）
       // Enter キー: ふつうの送信（画面が移動する）にせず、今すぐ自動保存にする。確認ダイアログ（data-confirm）も出さない
       //   setupRateTabs の submit（タブを覚える）より先に動くよう、setupAutosave を先に呼んである
       form.addEventListener('submit', (e) => {
         e.preventDefault();
         e.stopImmediatePropagation();
-        touch(st, 0);
-        attempt(st, true); // Enter は「今すぐ保存したい」ので、新しい行も待たずに送る
+        AF()?.touch(form, 0);
+        AF()?.flush(form, { force: true }); // Enter は「今すぐ保存したい」ので、新しい行も待たずに送る
       });
       // 行の削除（ゴミ箱）: 部屋・割引区分は、消える範囲が広いので確認を出す（今までは送信のときに出していた data-confirm）
       //   capture（外側から先に受ける）で止めると、setupRowDelete が動かず行も消えない
@@ -1771,18 +1696,18 @@
       }, true);
       // 削除ボタン: 行を隠す処理（setupRowDelete / setupRateEdit は document で受ける = ここより後）が済んでから保存する
       form.addEventListener('click', (e) => {
-        if (e.target.closest('[data-row-del], [data-slot-del]')) setTimeout(() => touch(st, 0), 0);
+        if (e.target.closest('[data-row-del], [data-slot-del]')) setTimeout(() => AF()?.touch(form, 0), 0);
       });
     });
 
-    // ---- フォームを離れたとき・閉じたとき ----
-    const flushLeave = (st) => {
-      if (st.dirty && !st.saving) attempt(st, true);
+    // ---- フォームを離れたとき・閉じたとき（新しい行は、ここで初めて送る）----
+    const flushLeave = (form) => {
+      if (AF()?.state(form) === 'dirty') AF().flush(form, { force: true });
     };
     const left = (target) => {
       if (!(target instanceof Element) || target.closest('.live-pop')) return; // 独自のプルダウンのリスト（body の直下に出る）は、フォームの一部
-      states.forEach((st) => {
-        if (!st.form.contains(target) && !st.aside?.contains(target)) flushLeave(st);
+      forms.forEach((form) => {
+        if (!form.contains(target) && !form._aside?.contains(target)) flushLeave(form);
       });
     };
     document.addEventListener('focusin', (e) => left(e.target)); // Tab・クリックで別の所へ
@@ -1791,28 +1716,8 @@
     document.addEventListener('toggle', (e) => {
       const d = e.target;
       if (!(d instanceof HTMLDetailsElement) || d.open) return;
-      states.forEach((st) => { if (d.contains(st.form)) flushLeave(st); });
+      forms.forEach((form) => { if (d.contains(form)) flushLeave(form); });
     }, true);
-
-    // ---- ページを離れる・隠すとき ----
-    //   待っている分は今すぐ送る（keepalive = ページが閉じても送り切る）。保留のフォームは送らない
-    const flushAll = () => {
-      states.forEach((st) => {
-        if (!st.dirty || st.saving || st.dead || isHeld(st.form)) return;
-        clearTimeout(st.timer);
-        st.timer = 0;
-        send(st, true);
-      });
-    };
-    window.addEventListener('pagehide', flushAll);
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushAll(); });
-    // 保存できていない分が残っているとき（保留・待機中・送信中・失敗）は、ブラウザ標準の「離れますか？」を出す
-    window.addEventListener('beforeunload', (e) => {
-      if ([...states.values()].some((st) => st.dirty)) {
-        e.preventDefault();
-        e.returnValue = ''; // 古いブラウザは returnValue に何か入れると出す
-      }
-    });
 
     // ---- 元に戻す / やり直す（左下の ↶ ↷。tt_builder・楽曲の編集と同じ .undo-float）----
     //   1手 = 自動保存1回。戻す先の状態はサーバーが覚えている（lib/studio_history.php の studio_undo_*）。
@@ -1832,8 +1737,8 @@
       if (stepping || (redo ? redoBtn : undoBtn).disabled) return;
       stepping = true;
       undoBtn.disabled = redoBtn.disabled = true; // 終わるまで連打させない
-      states.forEach((st) => attempt(st, true)); // 積み残しの入力を先に保存（それも1手として戻せる）
-      enqueue(async () => {
+      forms.forEach((form) => flushLeave(form)); // 積み残しの入力を先に保存（それも1手として戻せる）
+      AF().enqueue(async () => {
         const body = new FormData();
         body.set('csrf', forms[0].elements.csrf.value);
         body.set('studio_id', forms[0].elements.studio_id?.value ?? '');
@@ -1845,12 +1750,11 @@
           syncUndo(document);
           return;
         }
-        states.forEach((st) => {
-          st.dirty = false;
-          replaceForm(st, result.doc);
-          setState(st, 'saved');
+        forms.forEach((form) => {
+          replaceForm(form, result.doc);
+          AF().resync(form);
         });
-        states.forEach((st) => refreshAfterSave(st, result.doc));
+        forms.forEach((form) => refreshAfterSave(form, result.doc));
         syncUndo(result.doc);
       });
     };
