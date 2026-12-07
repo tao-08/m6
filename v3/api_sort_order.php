@@ -27,6 +27,7 @@ api_user('is_admin', '管理者のみ使えます');
 const SORT_KINDS = [
     'role'  => ['role', 'role_id'],
     'venue' => ['venue', 'venue_id'],
+    'instrument' => ['instrument', 'instrument_id'],
 ];
 
 $body = api_body();

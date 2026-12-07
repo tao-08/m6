@@ -451,7 +451,7 @@ function merge_instrument(PDO $pdo, int $fromId, int $toId): void
 /**
  * 楽器を追加する（名簿の取り込みで「etc」を選んだときのモーダルから）。
  * 同じ略称がもうあれば、新しく作らずにそれを返す（instrument.short_name は UNIQUE）。
- * 表示順は「その他（99）」の手前に並べる。
+ * 表示順は「その他（etc）」の手前に並べる（楽器の管理ページで並べ替えると etc の番号は変わる。間が空いていなければ etc から後ろを1つずつずらす）。
  * @return array ['instrument_id' => ..., 'short_name' => ..., 'name' => ..., 'existed' => bool]
  */
 function create_instrument(PDO $pdo, string $shortName, string $name): array
@@ -461,10 +461,16 @@ function create_instrument(PDO $pdo, string $shortName, string $name): array
     if ($row = $find->fetch()) {
         return ['instrument_id' => (int)$row['instrument_id'], 'short_name' => $row['short_name'], 'name' => $row['name'], 'existed' => true];
     }
-    $order = (int)$pdo->query('SELECT COALESCE(MAX(sort_order), 9) FROM instrument WHERE sort_order < 99')->fetchColumn() + 1;
+    $etc = $pdo->query("SELECT sort_order FROM instrument WHERE short_name = 'etc'")->fetchColumn();
+    $before = $pdo->prepare('SELECT COALESCE(MAX(sort_order), 0) FROM instrument WHERE short_name <> ? AND sort_order < ?');
+    $before->execute(['etc', $etc === false ? 256 : (int)$etc]);
+    $order = (int)$before->fetchColumn() + 1;
+    if ($etc !== false && $order >= (int)$etc) {
+        $pdo->prepare('UPDATE instrument SET sort_order = sort_order + 1 WHERE sort_order >= ?')->execute([$order]);
+    }
     try {
         $pdo->prepare('INSERT INTO instrument (name, short_name, sort_order) VALUES (?, ?, ?)')
-            ->execute([$name, $shortName, min($order, 98)]);
+            ->execute([$name, $shortName, min($order, 255)]);
     } catch (PDOException $e) {
         // 23000 = UNIQUE 違反。同じ瞬間に別の人が同じ略称を追加したときだけ起きる → その楽器を返す
         if ($e->getCode() !== '23000') {
@@ -1620,7 +1626,7 @@ function part_badge(array $part, string $suffix = ''): string
     $n = count($segs);
     $stops = [];
     foreach ($segs as $i => $s) {
-        $color = 'color-mix(in srgb, var(--' . $s['class'] . ') 13%, transparent)';
+        $color = 'color-mix(in srgb, var(--inst-' . $s['class'] . ', var(--' . $s['class'] . ')) 13%, transparent)'; // 組み込みの楽器の色を変えたときは --inst-vo（instrument_color_css）
         $stops[] = $color . ' ' . ($i === 0 ? 0 : round($i / $n * 100 + 10)) . '%';
         $stops[] = $color . ' ' . ($i === $n - 1 ? 100 : round(($i + 1) / $n * 100 - 10)) . '%';
     }
