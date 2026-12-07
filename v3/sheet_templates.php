@@ -347,18 +347,16 @@ render_header('セッティングシート編集', 'tools');
 
 <div class="card table-card">
     <div class="table-scroll table-scroll--flush">
-    <!-- ⚠ 実機で確かめるまで管理者だけ（$newTable）。全員に出すときは $newTable を true にして元の書き方を消す -->
-    <?php $newTable = is_admin(); ?>
-    <table class="table<?= $newTable ? ' table--cards' : '' ?>">
+    <table class="table table--cards">
         <thead><tr><th>名前</th><th>自動で選ぶ会場名</th><th>登録した人</th><th>更新</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($rows as $r): ?>
             <tr<?= (int)$r['template_id'] === $id ? ' class="is-active"' : '' ?>>
-                <td<?= $newTable ? ' class="cards__title cards__title--row"' : '' ?>><?= h($r['label']) ?></td>
-                <td class="muted small<?= $newTable ? ' cards__meta' : '' ?>"><?= h($r['venue_names'] ?? '') ?></td>
-                <td class="small<?= $newTable ? ' cards__meta' : '' ?>"><?= $r['creator'] === null ? '<span class="muted">削除済みのユーザー</span>' : h($r['creator']) ?></td>
-                <td class="small<?= $newTable ? ' cards__hide' : '' ?>"><?= h(fmt_date($r['updated_at'])) ?></td>
-                <td<?= $newTable ? ' class="cards__action"' : '' ?>><?php if (can_edit_template($r, $user)): ?><a class="btn btn--ghost btn--sm" href="sheet_templates?id=<?= (int)$r['template_id'] ?>">編集</a><?php endif; ?></td>
+                <td class="cards__title cards__title--row"><?= h($r['label']) ?></td>
+                <td class="muted small cards__meta"><?= h($r['venue_names'] ?? '') ?></td>
+                <td class="small cards__meta"><?= $r['creator'] === null ? '<span class="muted">削除済みのユーザー</span>' : h($r['creator']) ?></td>
+                <td class="small cards__hide"><?= h(fmt_date($r['updated_at'])) ?></td>
+                <td class="cards__action"><?php if (can_edit_template($r, $user)): ?><a class="btn btn--ghost btn--sm" href="sheet_templates?id=<?= (int)$r['template_id'] ?>">編集</a><?php endif; ?></td>
             </tr>
         <?php endforeach; ?>
         </tbody>
