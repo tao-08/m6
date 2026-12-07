@@ -3802,7 +3802,10 @@ span.signal { cursor: default; }
 /* 保存できた欄の枠が、緑になってゆっくり元に戻る（assets/app_form.js の flashSaved）。終わりの値は書かず、元の枠の色へ戻す */
 @keyframes saved-flash { 0%, 45% { border-color: var(--ok); box-shadow: 0 0 0 3px var(--ok-bg); } }
 .is-just-saved { animation: saved-flash calc(var(--t-slow) * 4) ease-out; }
-@media (prefers-reduced-motion: reduce) { .is-just-saved { animation: none; } }
+/* 元に戻す・やり直すで値が戻った欄: アクセント色で光る */
+@keyframes restored-flash { 0%, 45% { border-color: var(--accent); box-shadow: var(--ring); } }
+.is-just-restored { animation: restored-flash calc(var(--t-slow) * 4) ease-out; }
+@media (prefers-reduced-motion: reduce) { .is-just-saved, .is-just-restored { animation: none; } }
 .autoform-status[hidden] { display: none; }
 .autoform-status[data-state="saved"] { color: var(--ok); }
 .autoform-status[data-state="saving"] .icon { animation: spin .9s linear infinite; }

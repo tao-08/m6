@@ -1751,8 +1751,10 @@
           return;
         }
         forms.forEach((form) => {
+          const before = AF().keyedValues(form);
           replaceForm(form, result.doc);
           AF().resync(form);
+          AF().flashRestored(form, before); // 戻った（やり直した）欄を光らせる
         });
         forms.forEach((form) => refreshAfterSave(form, result.doc));
         syncUndo(result.doc);
