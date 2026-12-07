@@ -304,7 +304,15 @@ function change_master_diff(PDO $pdo, string $type, ?array $now, array $before):
             $rows[] = [$name, $a === '' ? '（なし）' : $a, $b === '' ? '（なし）' : $b];
         }
     };
+    // アカウントの権限は2つの印を「区分」1行にまとめる（一般 → 幹部 → 管理者）
+    $level = static fn(?array $s): string => $s === null ? '' : ((int)($s['row']['is_admin'] ?? 0) === 1 ? '管理者' : ((int)($s['row']['is_executive'] ?? 0) === 1 ? '幹部' : '一般'));
     foreach ($def['cols'] as $col => $label) {
+        if ($type === 'account' && ($col === 'is_admin' || $col === 'is_executive')) {
+            if ($col === 'is_admin') {
+                $add('区分', $level($now), $level($before));
+            }
+            continue;
+        }
         $add($label, $now === null ? '' : change_master_value($type, $col, $now['row'][$col] ?? null), change_master_value($type, $col, $before['row'][$col] ?? null));
     }
     // 付いているもの。「戻した後」の記録に無い（軽い記録）ものは比べない
