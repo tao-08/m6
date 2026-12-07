@@ -14,6 +14,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/repository.php';
 require_once __DIR__ . '/lib/admin_masters.php';
+require_once __DIR__ . '/lib/history.php'; // 変更履歴（lib/history.php）
 require_admin();
 
 $pdo = db();
@@ -40,11 +41,19 @@ if (is_post()) {
         } elseif ($new !== $old) {
             // 同じライブに「変更前」と「変更後」の日程が両方あると、1つのライブに同じ日程名が2つになってしまう
             //   UNIQUE(live_id, label) が UPDATE を止めてくれるので、その例外（23000）をメッセージにする
+            // 変更前の日程（日程名が変わる全部）を残す。ライブ履歴の「日程」と同じ形なので、ライブ履歴から戻せる
+            $ids = $pdo->prepare('SELECT live_day_id FROM live_day WHERE label = ?');
+            $ids->execute([$old]);
+            $op = change_begin($pdo, 'day_rename', "日程名「{$old}」を「{$new}」に変更");
+            foreach ($ids->fetchAll(PDO::FETCH_COLUMN) as $dayId) {
+                change_capture($pdo, $op, 'day', (int)$dayId);
+            }
             try {
                 $up = $pdo->prepare('UPDATE live_day SET label = ? WHERE label = ?');
                 $up->execute([$new, $old]);
                 flash("日程名「{$old}」を「{$new}」に変更しました。日程 {$up->rowCount()} 件");
             } catch (PDOException $e) {
+                $pdo->prepare('DELETE FROM change_op WHERE op_id = ?')->execute([$op]); // 変更できなかったので、記録も消す
                 if ($e->getCode() !== '23000') {
                     throw $e;
                 }
@@ -66,7 +75,7 @@ render_header('日程名');
 
 // 行の中（PC）とスマホのシートで同じフォームを使う。既にある日程名にすると統合されるので、確認を出す
 $renameForm = function (array $d): void { ?>
-    <form method="post" class="row-form" data-confirm="日程名「<?= h($d['label']) ?>」を変更します。既にある日程名にすると統合され、元に戻せません。よろしいですか？"><?= csrf_field() ?>
+    <form method="post" class="row-form" data-confirm="日程名「<?= h($d['label']) ?>」を変更します。既にある日程名にすると統合されます。よろしいですか？"><?= csrf_field() ?>
         <input type="hidden" name="action" value="rename">
         <input type="hidden" name="label" value="<?= h($d['label']) ?>">
         <input autocomplete="off" name="name" value="<?= h($d['label']) ?>" maxlength="50" required aria-label="日程名" list="dl-day-labels">

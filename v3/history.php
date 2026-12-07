@@ -162,7 +162,7 @@ $page = max(1, (int)($_GET['page'] ?? 1));
 // 種類の絞り込み（決まった値だけ受け付ける）
 $kindGroups = [
     'band' => ['バンド', ['band_add', 'band_edit', 'band_delete', 'setlist', 'flag_check', 'timetable', 'youtube', 'drive']],
-    'live' => ['ライブ', ['live_add', 'live_edit', 'live_merge', 'day_delete', 'import']],
+    'live' => ['ライブ', ['live_add', 'live_edit', 'live_merge', 'day_delete', 'day_rename', 'import']],
     'member' => ['メンバー', ['member_edit']],
     'eat' => ['飲食店', ['eat_review_edit']],
     'other' => ['その他', ['role_edit', 'venue_edit', 'instrument_edit', 'artist_edit']], // 係・会場・楽器・アーティスト

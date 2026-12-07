@@ -35,6 +35,7 @@ const CHANGE_ACTIONS = [
     'live_edit'   => 'ライブ編集',
     'live_merge'  => 'ライブ統合',
     'day_delete'  => '日程削除',
+    'day_rename'  => '日程名の変更',
     'import'      => '取り込み',
     'restore'     => '元に戻す',
     'role_edit'       => '係の編集',
