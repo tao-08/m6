@@ -453,7 +453,7 @@ render_header($filterLabel ?? ($q !== '' ? "「{$q}」の検索結果" : '検索
                                             <li<?= $song['se'] ? ' class="is-se"' : ' value="' . ++$songNo . '"' ?>><?= h($song['title']) ?></li>
                                         <?php endforeach; ?>
                                     </ol>
-                                <?php else: ?><span class="muted">—</span><?php endif; ?>
+                                <?php else: ?><span class="muted">セットリスト未登録</span><?php endif; ?>
                             </td>
                         </tr>
                     <?php endforeach; ?>
