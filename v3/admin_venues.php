@@ -153,7 +153,7 @@ $deleteForm = function (array $v): void {
     <div class="table-scroll table-scroll--flush">
     <table class="table table--edit table--rowedit">
         <thead><tr>
-            <th>順番</th><th>会場名</th><th class="num"><span class="only-wide">使われている日程</span><span class="only-narrow label-icon" <?= tip_attr('使われている日程') ?> aria-label="使われている日程"><?= icon('event') ?></span></th>
+            <th class="cell-handle">順番</th><th>会場名</th><th class="num"><span class="only-wide">使われている日程</span><span class="only-narrow label-icon" <?= tip_attr('使われている日程') ?> aria-label="使われている日程"><?= icon('event') ?></span></th>
             <th class="only-wide">他の会場に統合</th><th class="only-wide"></th><th class="only-narrow"></th>
         </tr></thead>
         <tbody data-sort-save="venue">
