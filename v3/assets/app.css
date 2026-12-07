@@ -3815,6 +3815,9 @@ span.signal { cursor: default; }
 @supports (color: oklch(from red l c h)) { [data-theme="dark"] .inst-chip--custom { --part-c: oklch(from var(--chip) max(l, .78) c h); } }
 .modal--sheet .inst-form input.inst-admin__short, .modal--sheet .inst-form input.inst-admin__name { width: 100%; min-width: 0; }
 .modal--sheet .inst-admin__fixed { display: block; }
+.modal--sheet .inst-admin__fixed input { width: 100%; }
+.inst-form--row > .inst-admin__fixed:has(.inst-admin__name) { flex: 1 1 auto; }
+.inst-form--row .inst-admin__fixed input.inst-admin__name { width: 100%; }
 
 /* ---- アーティストの管理（admin_artists.php）: スマホは「名前・バンド数・✎」の1行。✎ で下のシート（#artist-sheet）が開き、
    行の入力欄・統合・削除をそこへ移して編集する（JS: setupArtistSheet）。オムニバスはシートでは1件ずつ、まとめては PC だけ ---- */

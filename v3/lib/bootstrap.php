@@ -1007,10 +1007,10 @@ function fmt_time(?string $time): string
 }
 
 /**
- * 組み込みの楽器の略称（楽器の管理ページ instruments.php で、略称を変えられず・削除できない）。
+ * 組み込みの楽器の略称（楽器の管理ページ instruments.php で、色だけ変えられる。略称・正式名称の変更と削除はできない）。
  *   プログラムが略称で直接探している楽器（'Vo' で instrument_id_by_short() するなど）なので、
  *   略称を変えたり消したりすると、取り込み・TAB 譜・兼任の表示が壊れる。
- *   正式名称と色は変えられる。色が NULL のあいだは assets/app.css の色（--vo / --gt …。ダークは手で決めた色）
+ *   色が NULL のあいだは assets/app.css の色（--vo / --gt …。ダークは手で決めた色）
  */
 const LOCKED_INSTRUMENTS = ['Vo', 'Gt', 'Ba', 'Dr', 'Key', 'Cho', 'etc'];
 

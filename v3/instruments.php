@@ -8,7 +8,7 @@
  *  （係・会場と同じ部品: row_edit_button / sheet_open / setupSheets、並び替えは sort_handle → api_sort_order.php）
  *
  *  組み込みの楽器（LOCKED_INSTRUMENTS = Vo / Gt / Ba / Dr / Key / Cho / etc）
- *    プログラムが略称で直接探しているので、略称は変えられず、削除もできない。正式名称と色は変えられる。
+ *    色だけ変えられる（ユーザーの決定）。略称はプログラムが直接探しているので変えられず、削除もできない。
  *    色が NULL のあいだは assets/app.css の色。色を変えると --inst-vo などで上書きする（lib/bootstrap.php の instrument_color_css）
  *
  *  それ以外の楽器（Perc / Vn / Sax / Prog / Harm と、名簿の取り込みで「etc」から追加された楽器）
@@ -111,8 +111,9 @@ if (is_post()) {
     } elseif ($action === 'save') {
         // ---- 色・略称・正式名称（自動保存。3つまとめて送られてくる）----
         $locked = instrument_locked($target['short_name']);
-        $short = $locked ? $target['short_name'] : trim(tt_width((string)($_POST['short_name'] ?? ''))); // 組み込みの略称は送られても使わない
-        $name = trim((string)($_POST['name'] ?? ''));
+        // 組み込みの楽器は色だけ。略称・正式名称は送られても使わない
+        $short = $locked ? $target['short_name'] : trim(tt_width((string)($_POST['short_name'] ?? '')));
+        $name = $locked ? $target['name'] : trim((string)($_POST['name'] ?? ''));
         $color = strtolower((string)($_POST['color'] ?? ''));
         $dup = $pdo->prepare('SELECT 1 FROM instrument WHERE short_name = ? AND instrument_id <> ?');
         $dup->execute([$short, $id]);
@@ -213,13 +214,13 @@ function instrument_fields(?array $ins, bool $labeled, string $formId = ''): str
         . '<input type="text" value="' . h($color) . '" maxlength="7" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="' . h($who . '色コード') . '" class="inst-admin__hex" data-inst-hex>'
         . '</span>');
     if ($ins && instrument_locked($ins['short_name'])) {
-        // 組み込みの楽器の略称は変えられない（disabled は送られない。押せないので、乗せる・タップの説明は外側の span に付ける）
-        $out .= $wrap('略称', '<span class="inst-admin__fixed" ' . tip_attr('この略称は変更できません') . ' tabindex="0">'
-            . '<input value="' . h($ins['short_name']) . '" disabled aria-label="略称" class="inst-admin__short"></span>');
-    } else {
-        $out .= $wrap('略称', '<input autocomplete="off" name="short_name" value="' . h($ins['short_name'] ?? '') . '" maxlength="10" required' . $form
-            . ($ins ? '' : ' placeholder="略称"') . ' aria-label="略称" class="inst-admin__short">');
+        // 組み込みの楽器は色だけ変えられる（disabled は送られない。押せないので、乗せる・タップの説明は外側の span に付ける）
+        $fixed = fn(string $label, string $value, string $cls) => $wrap($label, '<span class="inst-admin__fixed" ' . tip_attr('変更できません') . ' tabindex="0">'
+            . '<input value="' . h($value) . '" disabled aria-label="' . $label . '" class="' . $cls . '"></span>');
+        return $out . $fixed('略称', $ins['short_name'], 'inst-admin__short') . $fixed('正式名称', $ins['name'], 'inst-admin__name');
     }
+    $out .= $wrap('略称', '<input autocomplete="off" name="short_name" value="' . h($ins['short_name'] ?? '') . '" maxlength="10" required' . $form
+        . ($ins ? '' : ' placeholder="略称"') . ' aria-label="略称" class="inst-admin__short">');
     $out .= $wrap('正式名称', '<input autocomplete="off" name="name" value="' . h($ins['name'] ?? '') . '" maxlength="30" required' . $form
         . ($ins ? ' data-sheet-title' : ' placeholder="正式名称"') . ' aria-label="正式名称" class="inst-admin__name">');
     return $out;
