@@ -421,7 +421,8 @@
             const h1 = c.getBoundingClientRect().height;
             if (Math.abs(h1 - h0) > 1) {
                 c.style.overflow = 'hidden';
-                c.animate([{ height: `${h0}px` }, { height: `${h1}px` }], { duration: 300, easing: ease }).onfinish = () => { c.style.overflow = ''; };
+                c.style.alignContent = 'start'; // 枠は grid。高さを動かす間、中身（タイトルや備考欄ボタン）が引き伸ばされて動かないようにする
+                c.animate([{ height: `${h0}px` }, { height: `${h1}px` }], { duration: 300, easing: ease }).onfinish = () => { c.style.overflow = ''; c.style.alignContent = ''; };
             }
         });
         now.inner.forEach((x, i) => {
