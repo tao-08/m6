@@ -394,6 +394,19 @@
         return { rows, dropped };
     }
 
+    /** 変更のあと、下の枠が元の位置から滑って動くようにする（動きを減らす設定のときは何もしない） */
+    function slideCards(change) {
+        const cards = Array.from(root.querySelectorAll('.sheet-card'));
+        const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const before = reduce ? [] : cards.map((c) => c.getBoundingClientRect().top);
+        change();
+        if (reduce) return;
+        cards.forEach((c, i) => {
+            const dy = before[i] - c.getBoundingClientRect().top;
+            if (Math.abs(dy) > 1) c.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.3,1)' });
+        });
+    }
+
     /** 追加した欄をふわっと出す（動きを減らす設定のときは何もしない） */
     function popIn(els, from = 'translateY(-10px)') {
         if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -468,7 +481,7 @@
         more.textContent = '＋ メンバーを足す';
         more.addEventListener('click', () => {
             state.members.push({ part: '', name: '', note: '' });
-            renderMembers();
+            slideCards(() => renderMembers());
             popIn(Array.from(box.querySelectorAll('.sheet-members__row')).slice(-1)); // 足した行が現れる動き
             save();
             box.querySelector('.sheet-members__row:last-of-type input')?.focus();
