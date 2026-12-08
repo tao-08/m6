@@ -50,7 +50,7 @@ if ($tplPreview) {
 if ($blank) {
     $band = ['name' => '', 'play_order' => '', 'held_on' => null, 'venue_name' => null];
 } else {
-    $st = $pdo->prepare('SELECT b.band_id, b.name, b.play_order, d.live_id, d.live_day_id, d.label, d.held_on,
+    $st = $pdo->prepare('SELECT b.band_id, b.name, b.play_order, b.start_time, d.live_id, d.live_day_id, d.label, d.held_on,
             l.name AS live_name, v.name AS venue_name
         FROM band b
         JOIN live_day d ON d.live_day_id = b.live_day_id
@@ -142,7 +142,8 @@ $initial = [
     'band'    => $band['name'],
     'kana'    => '',
     'date'    => $band['held_on'] ? date('Y/n/j', strtotime($band['held_on'])) : '',
-    'order'   => (string)$band['play_order'],
+    // 開始時刻がまだ決まっていないバンドの出演順は仮の番号なので、空欄にする（ブランクのシートは play_order が空文字で来る）
+    'order'   => empty($band['start_time']) ? '' : (string)$band['play_order'],
     'rep'     => $repName,
     'members' => $members,
     // 曲の配列 [{title, track, trackTitle, art}]。JS が1曲ずつの入力欄にする
