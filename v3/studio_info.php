@@ -1758,9 +1758,9 @@ $packRoomLines = function (array $row) use ($packRoomIds): array {
     <h2><?= icon('mic') ?> レンタル</h2>
     <?php if (!$rentals): ?><p class="muted small">-</p><?php else: ?>
         <?= $rentalTabs('list') ?>
-        <ul class="sinfo-plain sinfo-price-list">
+        <ul class="sinfo-plain sinfo-price-list" data-glide>
             <?php foreach ($rentals as $r): ?>
-                <li<?= $rentalPanel($r) ?>><span><?= h($r['name']) ?></span><span><?= h(studio_yen((int)$r['price'])) ?><span class="muted small"><?= $r['per_hour'] ? '/h' : '/回' ?></span></span></li>
+                <li data-glide-key="<?= (int)$r['studio_rental_id'] ?>"<?= $rentalPanel($r) ?>><span><?= h($r['name']) ?></span><span><?= h(studio_yen((int)$r['price'])) ?><span class="muted small"><?= $r['per_hour'] ? '/h' : '/回' ?></span></span></li>
             <?php endforeach; ?>
         </ul>
     <?php endif; ?>
@@ -1883,7 +1883,7 @@ if ($canEdit) {
 }
 ?>
 <?php if ($canEdit): [$undoN, $redoN] = studio_undo_counts($studioId); ?>
-    <?= undo_redo_html((bool) $undoN, (bool) $redoN, 'data-studio-undo') ?>
+    <?= undo_redo_html((bool) $undoN, (bool) $redoN, 'data-studio-undo data-autoform-gate hidden') ?>
 <?php endif; ?>
 <?php if ($history): ?>
     <details class="card togglecard sinfo-edit sinfo-section" id="history">
