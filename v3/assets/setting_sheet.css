@@ -53,16 +53,16 @@
 .setlist-tools { display: flex; gap: 8px; }
 .setlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .setlist__item {
-  display: grid; grid-template-columns: 32px 22px minmax(0, 1fr) 32px 32px 32px; gap: 4px 6px; align-items: center;
-  padding: 4px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--border);
+  display: grid; grid-template-columns: 24px 18px minmax(0, 1fr) 30px 30px 30px; gap: 4px; align-items: center;
+  padding: 4px 4px 4px 2px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--border);
 }
-.setlist__item--mc { grid-template-columns: 32px 22px minmax(0, 1fr) 32px; background: var(--surface-2); }
+.setlist__item--mc { grid-template-columns: 24px 18px minmax(0, 1fr) 30px; background: var(--surface-2); }
 .setlist__item.is-dragging { position: relative; z-index: 3; box-shadow: var(--shadow); border-color: var(--accent); opacity: .95; }
 .setlist__handle, .setlist__btn {
-  width: 32px; height: 32px; display: inline-grid; place-items: center; padding: 0; cursor: pointer;
+  width: 30px; height: 32px; display: inline-grid; place-items: center; padding: 0; cursor: pointer;
   border: 0; border-radius: var(--r-md); background: transparent; color: var(--muted);
 }
-.setlist__handle { cursor: grab; touch-action: none; } /* ≡ の上では指の動きをスクロールにしない（ドラッグに使う） */
+.setlist__handle { width: 24px; cursor: grab; touch-action: none; } /* ≡ の上では指の動きをスクロールにしない（ドラッグに使う） */
 .setlist__btn.is-on { color: var(--accent); }        /* 要望が書いてある曲はアイコンを赤く */
 .setlist__btn--del:hover { color: var(--danger); }
 .setlist__no { font-weight: 700; color: var(--muted); text-align: center; font-size: var(--fs-sm); }
