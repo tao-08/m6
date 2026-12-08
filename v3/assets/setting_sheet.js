@@ -124,6 +124,10 @@
             if (saved.choices?.se === '有') {
                 saved.choices.se = 'あり';
             }
+            // 開始時刻のないバンドは出演順を空欄にする。前に自動で入った番号が保存されていたら消す（自分で書き換えた番号は残す）
+            if (DATA.initial.order === '' && String(saved.order ?? '') === String(DATA.initial.orderDb ?? '')) {
+                saved.order = '';
+            }
             return saved;
         } catch (e) {
             return null;
@@ -391,9 +395,9 @@
     }
 
     /** 追加した欄をふわっと出す（動きを減らす設定のときは何もしない） */
-    function popIn(els) {
+    function popIn(els, from = 'translateY(-10px)') {
         if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        els.forEach((x, i) => x.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, delay: i * 30, easing: 'ease-out', fill: 'backwards' }));
+        els.forEach((x, i) => x.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration: 300, delay: i * 40, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));
     }
 
     /** メンバー表の行を作る（型紙に書ける人数ぶん） */
@@ -2800,7 +2804,7 @@
     $('[data-members-note]').addEventListener('change', (e) => {
         state.memberNotes = e.target.checked;
         renderMembers();
-        if (state.memberNotes) popIn(Array.from(document.querySelectorAll('.sheet-members__memo'))); // 備考欄が現れる動き
+        if (state.memberNotes) popIn(Array.from(document.querySelectorAll('.sheet-members__memo')), 'translateX(40px)'); // 備考欄が現れる動き
         save();
     });
 
