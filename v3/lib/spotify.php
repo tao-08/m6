@@ -152,16 +152,18 @@ function spotify_normalize_album(array $a): ?array
  */
 function spotify_search_albums(string $term, int $limit = 10): ?array
 {
-    $json = spotify_request('search', [
+    $params = [
         'q'      => $term,
         'type'   => 'album', // アルバムだけ探す（曲やアーティストを除外）
         'market' => SPOTIFY_MARKET,
         'limit'  => $limit,
-    ]);
+    ];
+    $json = spotify_request('search', $params);
     $items = $json['albums']['items'] ?? null;
     if (!is_array($items)) {
         return null;
     }
+    $items = spotify_original_artists($items, spotify_request('search', $params, 'en')['albums']['items'] ?? []); // 洋楽は原表記
     // 結果に null が混ざることがあるので、配列のものだけ整形する
     $albums = array_map(static fn($a) => is_array($a) ? spotify_normalize_album($a) : null, $items);
     return array_values(array_filter($albums));
@@ -224,6 +226,9 @@ function spotify_lookup_album(string $albumId): ?array
         return null;
     }
     $json = spotify_request('albums/' . $albumId, ['market' => SPOTIFY_MARKET]);
+    if (is_array($json)) {
+        $json = spotify_original_artists([$json], [spotify_request('albums/' . $albumId, ['market' => SPOTIFY_MARKET], 'en') ?? []])[0];
+    }
     $album = is_array($json) ? spotify_normalize_album($json) : null;
     return ($album !== null && $album['album_id'] === $albumId) ? $album : null;
 }
@@ -293,7 +298,7 @@ function spotify_track_artist_en(string $trackId): ?string
 /**
  * 曲のアーティスト名を原表記にそろえる。$ja は日本語、$en は英語で取った同じ曲の配列（順番も同じ）。
  *   Spotify は言語で名前を変える: 'ja' だと洋楽がカタカナ（ザ・ビートルズ）、'en' だと邦楽がローマ字（Kenshi Yonezu）になる。
- *   そこで、アーティスト名・曲名・アルバム名のどれかに漢字・ひらがなが入っていれば邦楽とみなして日本語、そうでなければ英語の名前を使う。
+ *   そこで、アーティスト名・曲名・アルバム名（アルバムの結果では name）のどれかに漢字・ひらがなが入っていれば邦楽とみなして日本語、そうでなければ英語の名前を使う。
  */
 function spotify_original_artists(array $ja, array $en): array
 {
