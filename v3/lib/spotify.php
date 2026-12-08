@@ -293,7 +293,7 @@ function spotify_track_artist_en(string $trackId): ?string
 /**
  * 曲のアーティスト名を原表記にそろえる。$ja は日本語、$en は英語で取った同じ曲の配列（順番も同じ）。
  *   Spotify は言語で名前を変える: 'ja' だと洋楽がカタカナ（ザ・ビートルズ）、'en' だと邦楽がローマ字（Kenshi Yonezu）になる。
- *   そこで、日本語の名前に漢字・ひらがなが入っていれば邦楽とみなして日本語、そうでなければ英語の名前を使う。
+ *   そこで、アーティスト名・曲名・アルバム名のどれかに漢字・ひらがなが入っていれば邦楽とみなして日本語、そうでなければ英語の名前を使う。
  */
 function spotify_original_artists(array $ja, array $en): array
 {
@@ -303,14 +303,17 @@ function spotify_original_artists(array $ja, array $en): array
             $enById[$t['id']] = $t;
         }
     }
+    $isJa = static fn(string $s): bool => (bool)preg_match('/[\x{3041}-\x{3096}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}]/u', $s);
     foreach ($ja as $i => $t) {
         $enArtists = is_array($t) ? ($enById[$t['id'] ?? ''] ?? [])['artists'] ?? null : null;
         if (!is_array($enArtists) || !is_array($t['artists'] ?? null)) {
             continue; // 英語の結果が取れなかった曲は日本語のまま
         }
+        // 曲名・アルバム名に日本語があれば邦楽とみなす（カタカナだけのバンド名: ヨルシカ など。洋楽の曲名・アルバム名は日本語にならない）
+        $jaWork = $isJa((string)($t['name'] ?? '') . ' ' . (string)($t['album']['name'] ?? ''));
         foreach ($t['artists'] as $k => $a) {
             $name = (string)($enArtists[$k]['name'] ?? '');
-            if (is_array($a) && $name !== '' && !preg_match('/[\x{3041}-\x{3096}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}]/u', (string)($a['name'] ?? ''))) {
+            if (is_array($a) && $name !== '' && !$jaWork && !$isJa((string)($a['name'] ?? ''))) {
                 $ja[$i]['artists'][$k]['name'] = $name;
             }
         }
