@@ -308,7 +308,7 @@ function spotify_search_tracks(string $term, int $limit = 10): ?array
             'market' => SPOTIFY_MARKET,
             'limit'  => min(10, $limit - $offset), // min: 小さい方。最後の回は残りの件数だけ頼む（limit=15 なら 10件 → 5件）
             'offset' => $offset,
-        ]);
+        ], 'en'); // 英語で頼む: 洋楽のアーティスト名が原表記（The Beatles）で返る。'ja' だとカタカナ（ザ・ビートルズ）になる
         $items = $json['tracks']['items'] ?? null;
         if (!is_array($items)) {
             // 1回目で失敗 → 検索できなかった（null）。2回目以降で失敗 → それまでに取れた分だけ返す（候補が少し減るだけ）
@@ -331,7 +331,7 @@ function spotify_lookup_track(string $trackId): ?array
     if (!spotify_valid_id($trackId)) {
         return null;
     }
-    $json = spotify_request('tracks/' . $trackId, ['market' => SPOTIFY_MARKET]);
+    $json = spotify_request('tracks/' . $trackId, ['market' => SPOTIFY_MARKET], 'en'); // 検索と同じく原表記で取り直す
     $track = is_array($json) ? spotify_normalize_track($json) : null;
     return ($track !== null && $track['track_id'] === $trackId) ? $track : null;
 }
