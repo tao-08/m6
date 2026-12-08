@@ -3937,3 +3937,4 @@ span.signal { cursor: default; }
   .table--entry .entry__year-show { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
   .table--entry .entry__edit { flex: none; }
 }
+.table--entry .entry__linked { margin-left: 6px; vertical-align: middle; } /* 名前の右（スマホの一覧） */
