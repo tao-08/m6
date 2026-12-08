@@ -81,6 +81,7 @@ $changes = [];
 $failed = 0;
 if (spotify_enabled()) {
     foreach (an_rows($pdo, $kind, $offset, $perPage) as $r) {
+        usleep(150000); // Spotify の回数制限（429）に当たりにくくする
         $new = an_fresh($kind, (string)$r['id']);
         if ($new === null) {
             $failed++;
@@ -138,7 +139,7 @@ render_header('アーティスト名');
         </table>
         </div>
         <div class="form-actions">
-            <span class="muted"><?= $total ? ($offset + 1) . '〜' . $end . '件目' : '' ?><?= $failed ? "・取れなかった{$failed}件" : '' ?></span>
+            <span class="muted"><?= $total ? ($offset + 1) . '〜' . $end . '件目' : '' ?><?= $failed ? "・取れなかった{$failed}件（" . h(spotify_why() ?: '見つかりません') . '）' : '' ?></span>
             <?php if ($changes): ?><button class="btn" type="submit">反映</button><?php endif; ?>
             <?php if ($end < $total): ?>
                 <a class="btn btn--ghost" href="artist_names?kind=<?= h($kind) ?>&amp;offset=<?= $end ?>&amp;n=<?= $perPage ?>">次の<?= $perPage ?>件</a>
