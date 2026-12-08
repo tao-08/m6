@@ -274,13 +274,6 @@ foreach ($tabAllowed ? $songs : [] as $songId => $s) {
         $tabKeys[$songId] = tab_song_key($s['source'], $s['track_id'], $s['artist_id'] ?? $band['artist_id'], $bandId, $s['title'], $s['artist_name'] ?? $band['artist_name']);
     }
 }
-$tabHave = [];
-if ($tabKeys) {
-    $uniq = array_values(array_unique($tabKeys));
-    $st = $pdo->prepare('SELECT song_key FROM song_tab WHERE song_key IN (' . implode(',', array_fill(0, count($uniq), '?')) . ') GROUP BY song_key');
-    $st->execute($uniq);
-    $tabHave = array_flip($st->fetchAll(PDO::FETCH_COLUMN));
-}
 
 // 紐付けた曲の「聴く」リンク。見ている人の音楽アプリに合わせる（member.php のアルバムと同じ考え方）
 $viewerApp = member_music_app($pdo, $user['member_id']);
@@ -449,9 +442,6 @@ render_header($band['name'], 'lives');
                         <?php endif; ?>
                     <?php else: ?>
                         <span class="setlist__song"><span class="setlist__art setlist__art--none"><?= icon('music_note') ?></span><?= $songText ?></span>
-                    <?php endif; ?>
-                    <?php if (!$isSe && $tabAllowed): // TAB 譜へ。TAB がある曲は塗りつぶし ?>
-                        <a class="setlist__play no-print" href="tab?song=<?= (int)$songId ?>" aria-label="<?= h($song['title']) ?> の TAB 譜" title="TAB 譜"><?= tab_icon(isset($tabHave[$tabKeys[$songId]])) ?></a>
                     <?php endif; ?>
                     <?php if ($notes[$songId]): ?><span class="setlist__who"><?php foreach ($notes[$songId] as $note): ?><span class="setlist__note"><?= h($note) ?></span><?php endforeach; ?></span><?php endif; ?>
                 </li>
