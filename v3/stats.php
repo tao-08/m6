@@ -335,7 +335,7 @@ $topBands = rows($pdo, 'SELECT m.member_id, m.name, COUNT(DISTINCT bm.band_id) A
 //   曲が未登録のバンド       → バンドの曲数（band.song_count）で代用
 //   CASE WHEN で「どちらを使うか」をバンドごとに切り替えている
 $topSongs = rows($pdo, 'SELECT m.member_id, m.name,
-        SUM(CASE WHEN sc.c IS NULL THEN b.song_count ELSE COALESCE(mine.n, 0) END) AS n
+        SUM(CASE WHEN sc.c IS NULL OR ' . setlist_hidden_sql('b') . ' THEN b.song_count ELSE COALESCE(mine.n, 0) END) AS n
     FROM (' . MEMBERSHIP_SQL . ') bm
     JOIN member m ON m.member_id = bm.member_id
     JOIN band b ON b.band_id = bm.band_id

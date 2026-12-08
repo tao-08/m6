@@ -178,7 +178,7 @@ if ($faculty !== '' || $roleName !== null) {
     // 回数はアーティストページと同じ数え方（オムニバスは曲に付いたアーティストを1バンド1回。artist_plays_sql()）
     // 演奏0回で楽曲データベースにも曲が無いアーティストは出さない。管理者には出す（artist_searchable_sql）
     // 別称（artist_alias。エルレ → ELLEGARDEN など）でも当てる。別称だけで当たったときは、どの別称で当たったかも出す（alias_hit）
-    $st = $pdo->prepare('SELECT a.artist_id, a.name, COUNT(p.band_id) AS n,
+    $st = $pdo->prepare('SELECT a.artist_id, a.name, COUNT(CASE WHEN ' . play_counted_sql('p.held_on') . ' THEN p.band_id END) AS n,
             (SELECT al.name FROM artist_alias al WHERE al.artist_id = a.artist_id AND al.name COLLATE utf8mb4_unicode_520_ci LIKE ? LIMIT 1) AS alias_hit
         FROM artist a
         LEFT JOIN (' . artist_plays_sql() . ') p ON p.artist_id = a.artist_id
