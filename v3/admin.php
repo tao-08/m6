@@ -34,6 +34,7 @@ $groups = [
     ],
     '一括処理' => [
         ['intro_previews', 'headphones', '試聴の一括調査'],
+        ['artist_names', 'translate', 'アーティスト名の取り直し'],
     ],
 ];
 
