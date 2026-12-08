@@ -7,7 +7,7 @@
  *  検索を直しても、すでに保存した分はカタカナ（ザ・ビートルズ）のまま。
  *  ここで Spotify から取り直し、変わるものだけを「今の名前 → 新しい名前」で見せて、反映する。
  *
- *  GET  ?kind=track|album&offset=N … その N 件目からの10件を取り直して、変わるものを出す
+ *  GET  ?kind=track|album&offset=N&n=10|30|50|100 … その N 件目から n 件（既定30）を取り直して、変わるものを出す
  *  POST kind, ids[]               … 出した変更のうち、チェックのあるものを反映する（サーバーが取り直して書く）
  * =====================================================================
  */
@@ -17,9 +17,10 @@ require_once __DIR__ . '/lib/albums.php';
 require_once __DIR__ . '/lib/tracks.php';
 require_admin();
 
-const AN_PAGE = 10; // 1回に取り直す件数（1件につき Spotify を2回呼ぶ）
+@set_time_limit(180); // 1件につき Spotify を2回呼ぶので、件数が多いと時間がかかる
 
 $pdo = db();
+$perPage = in_array((int)($_REQUEST['n'] ?? 0), [10, 30, 50, 100], true) ? (int)$_REQUEST['n'] : 30; // 1回に取り直す件数
 $kind = ($_REQUEST['kind'] ?? 'track') === 'album' ? 'album' : 'track';
 
 /** 保存済みの Spotify の行（id は "ID" 1つで行を指す文字列） */
@@ -79,7 +80,7 @@ $total = an_total($pdo, $kind);
 $changes = [];
 $failed = 0;
 if (spotify_enabled()) {
-    foreach (an_rows($pdo, $kind, $offset, AN_PAGE) as $r) {
+    foreach (an_rows($pdo, $kind, $offset, $perPage) as $r) {
         $new = an_fresh($kind, (string)$r['id']);
         if ($new === null) {
             $failed++;
@@ -88,7 +89,7 @@ if (spotify_enabled()) {
         }
     }
 }
-$end = min($total, $offset + AN_PAGE);
+$end = min($total, $offset + $perPage);
 
 render_header('アーティスト名');
 ?>
@@ -102,8 +103,13 @@ render_header('アーティスト名');
 </section>
 
 <nav class="tabs" aria-label="対象">
-    <a class="tab <?= $kind === 'track' ? 'is-active' : '' ?>" href="artist_names?kind=track">曲</a>
-    <a class="tab <?= $kind === 'album' ? 'is-active' : '' ?>" href="artist_names?kind=album">マイアルバム</a>
+    <a class="tab <?= $kind === 'track' ? 'is-active' : '' ?>" href="artist_names?kind=track&amp;n=<?= $perPage ?>">曲</a>
+    <a class="tab <?= $kind === 'album' ? 'is-active' : '' ?>" href="artist_names?kind=album&amp;n=<?= $perPage ?>">マイアルバム</a>
+</nav>
+<nav class="tabs" aria-label="件数">
+    <?php foreach ([10, 30, 50, 100] as $n): ?>
+        <a class="tab <?= $perPage === $n ? 'is-active' : '' ?>" href="artist_names?kind=<?= h($kind) ?>&amp;offset=<?= $offset ?>&amp;n=<?= $n ?>"><?= $n ?>件</a>
+    <?php endforeach; ?>
 </nav>
 
 <?php if ($done !== null): ?><p class="muted"><?= (int)$done ?>件を反映しました</p><?php endif; ?>
@@ -112,6 +118,7 @@ render_header('アーティスト名');
     <form method="post"><?= csrf_field() ?>
         <input type="hidden" name="kind" value="<?= h($kind) ?>">
         <input type="hidden" name="offset" value="<?= $offset ?>">
+        <input type="hidden" name="n" value="<?= $perPage ?>">
         <div class="table-scroll table-scroll--flush">
         <table class="table">
             <thead><tr><th></th><th>タイトル</th><th>今</th><th>変更後</th></tr></thead>
@@ -134,7 +141,7 @@ render_header('アーティスト名');
             <span class="muted"><?= $total ? ($offset + 1) . '〜' . $end . '件目' : '' ?><?= $failed ? "・取れなかった{$failed}件" : '' ?></span>
             <?php if ($changes): ?><button class="btn" type="submit">反映</button><?php endif; ?>
             <?php if ($end < $total): ?>
-                <a class="btn btn--ghost" href="artist_names?kind=<?= h($kind) ?>&amp;offset=<?= $end ?>">次の<?= AN_PAGE ?>件</a>
+                <a class="btn btn--ghost" href="artist_names?kind=<?= h($kind) ?>&amp;offset=<?= $end ?>&amp;n=<?= $perPage ?>">次の<?= $perPage ?>件</a>
             <?php endif; ?>
         </div>
     </form>
