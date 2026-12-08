@@ -309,13 +309,16 @@ function spotify_original_artists(array $ja, array $en): array
         }
     }
     $isJa = static fn(string $s): bool => (bool)preg_match('/[\x{3041}-\x{3096}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}]/u', $s);
+    $isJaWork = static fn(string $s): bool => (bool)preg_match('/[\x{3041}-\x{3096}\x{30A1}-\x{30FA}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}]/u', $s);
     foreach ($ja as $i => $t) {
         $enArtists = is_array($t) ? ($enById[$t['id'] ?? ''] ?? [])['artists'] ?? null : null;
         if (!is_array($enArtists) || !is_array($t['artists'] ?? null)) {
             continue; // 英語の結果が取れなかった曲は日本語のまま
         }
-        // 曲名・アルバム名に日本語があれば邦楽とみなす（カタカナだけのバンド名: ヨルシカ など。洋楽の曲名・アルバム名は日本語にならない）
-        $jaWork = $isJa((string)($t['name'] ?? '') . ' ' . (string)($t['album']['name'] ?? ''));
+        // 曲名・アルバム名に日本語（カタカナも）があれば邦楽とみなす（カタカナだけのバンド名: スピッツ など。洋楽の曲名・アルバム名は日本語にならない）
+        //   曲は録音コード（ISRC）の先頭が JP（日本で登録）でも邦楽とみなす。曲名が英語のカタカナ名バンドを守る
+        $jaWork = $isJaWork((string)($t['name'] ?? '') . ' ' . (string)($t['album']['name'] ?? ''))
+            || str_starts_with(strtoupper((string)($t['external_ids']['isrc'] ?? '')), 'JP');
         foreach ($t['artists'] as $k => $a) {
             $name = (string)($enArtists[$k]['name'] ?? '');
             if (is_array($a) && $name !== '' && !$jaWork && !$isJa((string)($a['name'] ?? ''))) {
