@@ -119,6 +119,7 @@ function setupEntrySheet() {
     row = btn.closest('tr');
     move(row, sheet, 'data-entry-slot', 'data-sheet-slot');
     sheet.querySelector('.modal__title').textContent = row.dataset.name;
+    sheet.querySelector('[data-entry-last]').textContent = row.dataset.last || '—';
   });
   sheet.addEventListener('close', () => {
     if (!row) return;

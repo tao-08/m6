@@ -3932,4 +3932,5 @@ span.signal { cursor: default; }
   .table--entry .entry__edit { flex: none; }
 }
 .entry__retired-label { display: flex; align-items: center; gap: 8px; }
-.table--entry tr.is-retired .entry__name { opacity: .5; } /* 退会済み */
+.entry__retired-tag { display: none; margin-top: 2px; }
+.table--entry tr.is-retired .entry__retired-tag { display: flex; width: fit-content; } /* 退会済み（スマホの一覧） */
