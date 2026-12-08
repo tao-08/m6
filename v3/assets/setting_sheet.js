@@ -413,6 +413,22 @@
         els.forEach((x, i) => x.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration: 300, delay: i * 40, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));
     }
 
+    /** セットリストの変更のあと、残った行が元の位置から滑り、足した行はふわっと出る。下の枠も滑る */
+    function animateSongs(change, enterId = null) {
+        const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const tops = new Map();
+        if (!reduce) songList.querySelectorAll('[data-id]').forEach((li) => tops.set(li.dataset.id, li.getBoundingClientRect().top));
+        slideCards(() => {
+            change();
+            if (reduce) return;
+            songList.querySelectorAll('[data-id]').forEach((li) => {
+                if (li.dataset.id === String(enterId)) { popIn([li]); return; }
+                const dy = tops.get(li.dataset.id) - li.getBoundingClientRect().top;
+                if (Math.abs(dy) > 1) li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.3,1)' });
+            });
+        });
+    }
+
     /** メンバー表の行を作る（型紙に書ける人数ぶん） */
     function renderMembers() {
         const box = $('[data-members]');
@@ -927,8 +943,7 @@
             : newSong(id);
         const i = after ? state.songs.indexOf(after) + 1 : state.songs.length;
         state.songs.splice(i, 0, song); // splice(位置, 消す数, 足すもの): 配列の途中に差し込む
-        renderSongs();
-        renderRowsNote();
+        animateSongs(() => { renderSongs(); renderRowsNote(); }, song.id);
         save();
         if (kind !== 'mc') {
             songList.querySelector(`[data-id="${song.id}"] .setlist__title`)?.focus(); // すぐ打てるように
@@ -1060,10 +1075,14 @@
 
             const del = iconButton('delete', song.text !== undefined ? 'テキストを消す' : song.mc ? 'MC を消す' : '曲を消す', 'setlist__btn setlist__btn--del');
             del.addEventListener('click', () => {
-                state.songs = state.songs.filter((x) => x !== song);
-                renderSongs();
-                renderRowsNote();
-                save();
+                const remove = () => {
+                    state.songs = state.songs.filter((x) => x !== song);
+                    animateSongs(() => { renderSongs(); renderRowsNote(); });
+                    save();
+                };
+                if (matchMedia('(prefers-reduced-motion: reduce)').matches) return remove();
+                // 消す行は先にふわっと消してから、下の行が詰まる
+                li.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(24px)' }], { duration: 160, easing: 'ease-out', fill: 'forwards' }).onfinish = remove;
             });
             // 消すボタンは1行目の右端に置きたいので、要望欄より前に差し込む
             li.insertBefore(del, li.querySelector('.track-results, .setlist__notes'));
