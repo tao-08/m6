@@ -2803,9 +2803,16 @@
     // メンバーの備考欄のオン・オフ（切り替えても入力済みの備考は残る）
     $('[data-members-note]').addEventListener('change', (e) => {
         state.memberNotes = e.target.checked;
-        renderMembers();
-        if (state.memberNotes) popIn(Array.from(document.querySelectorAll('.sheet-members__memo')), 'translateX(40px)'); // 備考欄が現れる動き
         save();
+        const memos = Array.from(document.querySelectorAll('.sheet-members__memo'));
+        if (!state.memberNotes && memos.length && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            // 消すときは、下へ流れて薄くなってから描き直す
+            let left = memos.length;
+            memos.forEach((m) => { m.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(14px)' }], { duration: 200, easing: 'ease-in', fill: 'forwards' }).onfinish = () => { if (--left === 0) renderMembers(); }; });
+            return;
+        }
+        renderMembers();
+        if (state.memberNotes) popIn(Array.from(document.querySelectorAll('.sheet-members__memo')), 'translateY(14px)'); // 備考欄が下からスライドして現れる
     });
 
     function renderAll() {
