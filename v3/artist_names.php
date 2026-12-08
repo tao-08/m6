@@ -79,12 +79,16 @@ $offset = max(0, (int)($_GET['offset'] ?? ($_POST['offset'] ?? 0)));
 $total = an_total($pdo, $kind);
 $changes = [];
 $failed = 0;
-if (spotify_enabled()) {
+$check = isset($_GET['check']); // 開いただけでは Spotify を呼ばない（回数制限を使い切らないため）
+if ($check && spotify_enabled()) {
     foreach (an_rows($pdo, $kind, $offset, $perPage) as $r) {
         usleep(150000); // Spotify の回数制限（429）に当たりにくくする
         $new = an_fresh($kind, (string)$r['id']);
         if ($new === null) {
             $failed++;
+            if (str_contains(spotify_why(), '429')) {
+                break; // 回数制限に当たったら、続けて叩かずにやめる（解除が遅れるため）
+            }
         } elseif ($new !== '' && $new !== $r['artist_name']) {
             $changes[] = $r + ['new' => $new];
         }
@@ -104,12 +108,12 @@ render_header('アーティスト名');
 </section>
 
 <nav class="tabs" aria-label="対象">
-    <a class="tab <?= $kind === 'track' ? 'is-active' : '' ?>" href="artist_names?kind=track&amp;n=<?= $perPage ?>">曲</a>
-    <a class="tab <?= $kind === 'album' ? 'is-active' : '' ?>" href="artist_names?kind=album&amp;n=<?= $perPage ?>">マイアルバム</a>
+    <a class="tab <?= $kind === 'track' ? 'is-active' : '' ?>" href="artist_names?kind=track&amp;n=<?= $perPage ?>&amp;check=1">曲</a>
+    <a class="tab <?= $kind === 'album' ? 'is-active' : '' ?>" href="artist_names?kind=album&amp;n=<?= $perPage ?>&amp;check=1">マイアルバム</a>
 </nav>
 <nav class="tabs" aria-label="件数">
     <?php foreach ([10, 30, 50, 100] as $n): ?>
-        <a class="tab <?= $perPage === $n ? 'is-active' : '' ?>" href="artist_names?kind=<?= h($kind) ?>&amp;offset=<?= $offset ?>&amp;n=<?= $n ?>"><?= $n ?>件</a>
+        <a class="tab <?= $perPage === $n ? 'is-active' : '' ?>" href="artist_names?kind=<?= h($kind) ?>&amp;offset=<?= $offset ?>&amp;n=<?= $n ?>&amp;check=1"><?= $n ?>件</a>
     <?php endforeach; ?>
 </nav>
 
@@ -133,7 +137,7 @@ render_header('アーティスト名');
                 </tr>
             <?php endforeach; ?>
             <?php if (!$changes): ?>
-                <tr><td colspan="4" class="muted"><?= $total === 0 ? 'ありません' : '変わるものはありません' ?></td></tr>
+                <tr><td colspan="4" class="muted"><?= $total === 0 ? 'ありません' : ($check ? '変わるものはありません' : '「調べる」を押すと取り直します') ?></td></tr>
             <?php endif; ?>
             </tbody>
         </table>
@@ -141,8 +145,11 @@ render_header('アーティスト名');
         <div class="form-actions">
             <span class="muted"><?= $total ? ($offset + 1) . '〜' . $end . '件目' : '' ?><?= $failed ? "・取れなかった{$failed}件（" . h(spotify_why() ?: '見つかりません') . '）' : '' ?></span>
             <?php if ($changes): ?><button class="btn" type="submit">反映</button><?php endif; ?>
-            <?php if ($end < $total): ?>
-                <a class="btn btn--ghost" href="artist_names?kind=<?= h($kind) ?>&amp;offset=<?= $end ?>&amp;n=<?= $perPage ?>">次の<?= $perPage ?>件</a>
+            <?php if (!$check && $total): ?>
+                <a class="btn" href="artist_names?kind=<?= h($kind) ?>&amp;offset=<?= $offset ?>&amp;n=<?= $perPage ?>&amp;check=1">調べる</a>
+            <?php endif; ?>
+            <?php if ($check && $end < $total): ?>
+                <a class="btn btn--ghost" href="artist_names?kind=<?= h($kind) ?>&amp;offset=<?= $end ?>&amp;n=<?= $perPage ?>&amp;check=1">次の<?= $perPage ?>件</a>
             <?php endif; ?>
         </div>
     </form>
