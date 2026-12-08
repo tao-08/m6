@@ -45,6 +45,12 @@
 - 保存の前後に独自の処理が要る画面は、フォームの `autoformHooks`（hold / wait / begin / after / end）と `window.autoform`（touch / flush / state / resync / enqueue）を使う。例は studio_info.js
 - 導入済み: account.php（設定）、users.php（権限・紐付け・招待コード）、admin_venues.php（会場名）、instruments.php、sched_me.php（時間割）、studio_info.php、admin_artists.php（名前・ふりがな・別称）
 
+## 動き（行・枠の出入り・並べ替え）の基準
+- 行や枠の追加・削除・並べ替え・高さの変化に付ける動きは、v3/assets/app_motion.js の `motion`（`flip` / `enter` / `leave` / `height`）を使う。画面に `animate()` や getBoundingClientRect の FLIP を新しく書かない
+- 「動きを減らす」判定・時間・イージングは部品が持つ（時間は app.css の `--t-*`、イージングは `--ease-out`）。個別に数字を書かない
+- 残像・枠のカクッとした動き・中のボタンのスライドは部品側で防いでいる。使い方の約束は app_motion.js の冒頭に書いてある（`<tr>` は中のセルを渡す、leave → 入れ替え → flip の順）
+- 既存の画面（スタジオ情報・セッティングシート・タイムテーブルなど）は順次この部品に置き換える。触るときについでに移す
+
 ## デザイントークンの基準
 - 角丸・文字サイズ・時間・影は値を直書きせず、v3/assets/app.css の `:root` のトークン（`--r-*` / `--fs-*` / `--t-*` / `--shadow-*` / `--ring`）から選ぶ
 - CSS を変更したら `php v3/tests/run.php` を実行する。直書きは「直書きなし: ファイル名」の失敗として出る（対象外の条件は v3/tests/css_tokens.php）
