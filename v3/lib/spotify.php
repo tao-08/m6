@@ -291,6 +291,37 @@ function spotify_track_artist_en(string $trackId): ?string
 }
 
 /**
+ * 曲のアーティスト名を原表記にそろえる。$ja は日本語、$en は英語で取った同じ曲の配列（順番も同じ）。
+ *   Spotify は言語で名前を変える: 'ja' だと洋楽がカタカナ（ザ・ビートルズ）、'en' だと邦楽がローマ字（Kenshi Yonezu）になる。
+ *   そこで、アーティスト名・曲名・アルバム名のどれかに漢字・ひらがなが入っていれば邦楽とみなして日本語、そうでなければ英語の名前を使う。
+ */
+function spotify_original_artists(array $ja, array $en): array
+{
+    $enById = [];
+    foreach ($en as $t) {
+        if (is_array($t) && isset($t['id'])) {
+            $enById[$t['id']] = $t;
+        }
+    }
+    $isJa = static fn(string $s): bool => (bool)preg_match('/[\x{3041}-\x{3096}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}]/u', $s);
+    foreach ($ja as $i => $t) {
+        $enArtists = is_array($t) ? ($enById[$t['id'] ?? ''] ?? [])['artists'] ?? null : null;
+        if (!is_array($enArtists) || !is_array($t['artists'] ?? null)) {
+            continue; // 英語の結果が取れなかった曲は日本語のまま
+        }
+        // 曲名・アルバム名に日本語があれば邦楽とみなす（カタカナだけのバンド名: ヨルシカ など。洋楽の曲名・アルバム名は日本語にならない）
+        $jaWork = $isJa((string)($t['name'] ?? '') . ' ' . (string)($t['album']['name'] ?? ''));
+        foreach ($t['artists'] as $k => $a) {
+            $name = (string)($enArtists[$k]['name'] ?? '');
+            if (is_array($a) && $name !== '' && !$jaWork && !$isJa((string)($a['name'] ?? ''))) {
+                $ja[$i]['artists'][$k]['name'] = $name;
+            }
+        }
+    }
+    return $ja;
+}
+
+/**
  * 曲を検索する。正常なら曲の配列（0件なら []）、失敗なら null
  *
  * ★ Spotify は 2026年2月から、検索1回で取れるのが最大10件になった（それまでは50件）。
@@ -302,13 +333,17 @@ function spotify_search_tracks(string $term, int $limit = 10): ?array
 {
     $tracks = [];
     for ($offset = 0; $offset < $limit; $offset += 10) {
-        $json = spotify_request('search', [
+        $params = [
             'q'      => $term,
             'type'   => 'track',
             'market' => SPOTIFY_MARKET,
             'limit'  => min(10, $limit - $offset), // min: 小さい方。最後の回は残りの件数だけ頼む（limit=15 なら 10件 → 5件）
             'offset' => $offset,
-        ]);
+        ];
+        $json = spotify_request('search', $params);
+        if (is_array($json['tracks']['items'] ?? null)) {
+            $json['tracks']['items'] = spotify_original_artists($json['tracks']['items'], spotify_request('search', $params, 'en')['tracks']['items'] ?? []);
+        }
         $items = $json['tracks']['items'] ?? null;
         if (!is_array($items)) {
             // 1回目で失敗 → 検索できなかった（null）。2回目以降で失敗 → それまでに取れた分だけ返す（候補が少し減るだけ）
@@ -332,6 +367,9 @@ function spotify_lookup_track(string $trackId): ?array
         return null;
     }
     $json = spotify_request('tracks/' . $trackId, ['market' => SPOTIFY_MARKET]);
+    if (is_array($json)) {
+        $json = spotify_original_artists([$json], [spotify_request('tracks/' . $trackId, ['market' => SPOTIFY_MARKET], 'en') ?? []])[0];
+    }
     $track = is_array($json) ? spotify_normalize_track($json) : null;
     return ($track !== null && $track['track_id'] === $trackId) ? $track : null;
 }
