@@ -268,7 +268,7 @@ $notes = song_notes($songs, $lineup);
 //   曲の「曲キー」は PHP で計算して、TAB がある曲だけ 1 回の SQL でまとめて調べる（アイコンを塗る）。
 //   アーティストは曲ごとの指定（オムニバス）→ なければバンドのアーティスト。tab.php?song= の計算と同じにすること
 $tabKeys = [];
-$tabAllowed = tab_allowed(); // 今は管理人だけ。メンバーに開くときは lib/tabs.php の tab_allowed() を変える
+$tabAllowed = tab_allowed(); // ログイン者だけ（lib/tabs.php の tab_allowed）
 foreach ($tabAllowed ? $songs : [] as $songId => $s) {
     if (!$s['is_se']) {
         $tabKeys[$songId] = tab_song_key($s['source'], $s['track_id'], $s['artist_id'] ?? $band['artist_id'], $bandId, $s['title'], $s['artist_name'] ?? $band['artist_name']);

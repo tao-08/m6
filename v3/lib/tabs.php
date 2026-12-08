@@ -95,19 +95,19 @@ const TAB_TUNINGS = [
 ];
 
 /**
- * TAB 譜の機能を使ってよい人か。今は管理人（is_admin）だけ。
- *   メンバーにも開くときは、ここを `return true;`（ログイン者なら誰でも）に変えるだけでよい。
+ * TAB 譜の機能を使ってよい人か。ログインしていれば誰でも。
+ *   AI の読み取りだけは api_ai_take() で1日の回数を数える（管理者と幹部は数えない）。
  *   tab.php・api_tab_save.php・band.php のリンク・songs.php はすべてこの関数を見ている。
  *   is_admin() は lib/bootstrap.php の関数。tests/run.php は bootstrap を読まないので、この関数はテストから呼ばない
  */
 function tab_allowed(): bool
 {
-    return is_admin();
+    return current_user() !== null;
 }
 
 /**
  * 練習プレイヤー（practice.php・tab?link=・ピン留め）を使ってよい人か。ログインしていれば誰でも。
- *   TAB 譜の作成・編集・AI・画像は引き続き tab_allowed()（管理人）だけ。
+ *   TAB 譜の作成・編集・AI・画像は tab_allowed()。
  */
 function practice_allowed(): bool
 {

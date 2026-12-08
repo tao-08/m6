@@ -17,7 +17,7 @@ require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/repository.php'; // setlist_hidden_sql
 require_once __DIR__ . '/lib/tabs.php';
 $user = current_user(); // 未ログインでも検索と再生はできる。ピン留め・登録・動画検索・練習中・ライブはログイン者だけ
-// TAB 譜は管理人だけ（tab_allowed）
+// TAB 譜はログイン者だけ（tab_allowed）
 $pdo = db();
 
 $q = mb_substr(trim((string)($_GET['q'] ?? '')), 0, 100);
@@ -295,7 +295,7 @@ render_header('練習プレイヤー', 'tools');
                                 data-q="<?= h(mb_substr(trim($s['title'] . ' ' . $s['artist']), 0, 100)) ?>"
                                 data-urls="<?= h(json_encode(array_column($s['links'], 'link_id', 'url'), JSON_UNESCAPED_SLASHES)) ?>"
                                 <?= $hasYoutubeKey && $onlyKey !== null && !$s['links'] ? 'data-auto' : '' ?> title="動画検索"><?= icon('search') ?><?= $s['links'] ? '' : ' 動画検索' ?></button>
-                        <?php if (tab_allowed()): // TAB 譜は管理人だけ ?><a class="btn btn--sm songs-row__tab<?= $s['tabs'] > 0 ? ' is-on' : '' ?>" href="<?= h($s['song_id'] !== null ? 'tab?song=' . $s['song_id'] : 'tab?key=' . rawurlencode($s['key'])) ?>" aria-label="TAB 譜" title="TAB 譜"><?= tab_icon($s['tabs'] > 0) ?> <?= $s['tabs'] ?></a><?php endif; ?>
+                        <?php if (tab_allowed()): ?><a class="btn btn--sm songs-row__tab<?= $s['tabs'] > 0 ? ' is-on' : '' ?>" href="<?= h($s['song_id'] !== null ? 'tab?song=' . $s['song_id'] : 'tab?key=' . rawurlencode($s['key'])) ?>" aria-label="TAB 譜" title="TAB 譜"><?= tab_icon($s['tabs'] > 0) ?> <?= $s['tabs'] ?></a><?php endif; ?>
                     </span>
                 </li>
             <?php endforeach; ?>

@@ -88,7 +88,7 @@ $fromSheet = is_post() && ($_POST['from_sheet'] ?? '') === '1';
 $detectJob = setlist_job_get($bandId);
 $detectJob = ($detectJob['state'] ?? '') === 'done' ? $detectJob : null;
 $saveDetect = $detectJob !== null && ($_POST['from_detect'] ?? '') === '1'; // 確認画面からの保存
-if (is_post() && !empty($_POST['discard_detect']) && is_admin()) {
+if (is_post() && !empty($_POST['discard_detect']) && current_user() !== null) {
     verify_csrf();
     if ($detectJob !== null) {
         setlist_job_put($bandId, null);
@@ -285,7 +285,7 @@ if (!is_post() && ($_GET['from_yt'] ?? '') === '1') {
 }
 
 // 「YouTube から曲を検出」（このページの上）が終わったあと: 途中経過に残った曲名を、同じようにカードに並べる（保存はまだしない）
-$fromDetect = !is_post() && ($_GET['from_detect'] ?? '') === '1' && is_admin();
+$fromDetect = !is_post() && ($_GET['from_detect'] ?? '') === '1' && current_user() !== null;
 if ($fromDetect) {
     $detected = $detectJob['songs'] ?? [];
     $sheetTitles = array_column($detected, 'title');
@@ -392,11 +392,11 @@ if ($fromSheet) {
     $cards = $songs;
 }
 // 曲の場面（video_start）が1曲でもあれば、管理者には動画と ▶・↻ を出す
-if (is_admin() && $detectMixUrl === null && array_filter(array_column($cards, 'video_start'), static fn($v) => $v !== null)) {
+if (current_user() !== null && $detectMixUrl === null && array_filter(array_column($cards, 'video_start'), static fn($v) => $v !== null)) {
     $detectVideos = array_map('youtube_video_id', band_video_urls($pdo, [$band])[$bandId] ?? []);
 }
 // YouTube から曲を検出できるのは、動画ごとの MP3（YouTube の区分）が全部そろったときだけ（api_setlist_detect.php）
-$ytIds = is_admin() ? array_filter(array_map('youtube_video_id', band_video_urls($pdo, [$band])[$bandId] ?? [])) : [];
+$ytIds = current_user() !== null ? array_filter(array_map('youtube_video_id', band_video_urls($pdo, [$band])[$bandId] ?? [])) : [];
 $detectYt = $ytIds && !in_array(null, array_map(static fn($v) => band_video_mp3($bandId, $v), $ytIds), true);
 $canRetry = $detectYt && ($detectVideos[0] ?? null) !== null && gemini_setlist_config() !== null; // ↻（1曲だけ検出し直す）
 // 最後の1枚は「＋ 曲を追加」用のひな形（<template> の中に入れる）
@@ -437,7 +437,7 @@ render_header('セットリストを編集', 'lives');
 <?php
 // 曲の検出に選べる MIX（a:N = アップロードした MP3 / d:ファイルID = ドライブ）=> 名前
 $detectMixes = [];
-if (!$fromSheet && is_admin() && gemini_setlist_config() !== null) {
+if (!$fromSheet && current_user() !== null && gemini_setlist_config() !== null) {
     $st = $pdo->prepare('SELECT image_id, title FROM band_audio WHERE band_id = ? AND video_id IS NULL ORDER BY sort_order, image_id');
     $st->execute([$bandId]);
     foreach ($st as $r) {
@@ -450,7 +450,7 @@ if (!$fromSheet && is_admin() && gemini_setlist_config() !== null) {
     }
 }
 ?>
-<?php if (!$fromSheet && is_admin() && gemini_setlist_config() !== null && ($detectYt || $detectMixes)): // 送るたびに Gemini の料金がかかるので管理者だけ ?>
+<?php if (!$fromSheet && current_user() !== null && gemini_setlist_config() !== null && ($detectYt || $detectMixes)): // 送るたびに Gemini の料金がかかる（api_setlist_detect で1日の回数を制限） ?>
     <!-- 押すと assets/setlist_detect.js が api_setlist_detect に送る（サーバーが裏で動画ごとの MP3 を Gemini に聴かせる）。終わったらこのページの確認画面（from_detect=1）へ -->
     <!-- data-pending: 裏で解析中（または終わったが、まだ見ていない）。開いたらすぐ途中経過を見に行く -->
     <div data-setlist-detect data-band="<?= $bandId ?>" data-done-url="songs_edit?band=<?= $bandId ?>&amp;from_detect=1"<?= setlist_job_get($bandId) !== null ? ' data-pending' : '' ?>>
