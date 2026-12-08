@@ -27,7 +27,7 @@ $playedSql = artist_plays_sql(); // 見る人によって変わる（出演ま�
 // 演奏0回のアーティストは出さない（JOIN = 演奏したバンドがあるものだけ）。
 //   オムニバスにしてコピー元アーティストを外したバンドの「ボカロバンド」のような、どこからも使われなくなった名前を一覧に残さないため
 //   （行は消さないので、artist.php?id= で直接開くことはできる）
-$rows = $pdo->query('SELECT a.artist_id, a.name, a.name_kana, COUNT(p.band_id) AS plays
+$rows = $pdo->query('SELECT a.artist_id, a.name, a.name_kana, COUNT(CASE WHEN ' . play_counted_sql('p.held_on') . ' THEN p.band_id END) AS plays
     FROM artist a
     JOIN (' . $playedSql . ') p ON p.artist_id = a.artist_id
     GROUP BY a.artist_id

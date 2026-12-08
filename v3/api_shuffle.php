@@ -25,6 +25,7 @@ require_once __DIR__ . '/lib/live_image.php'; // LIVE_IMAGE_DIR・live_file_disk
 require_once __DIR__ . '/lib/youtube.php';    // band_video_urls・youtube_video_id
 require_once __DIR__ . '/lib/tracks.php';       // track_listen_url（ジャケットを押したときのアルバムのモーダル）
 require_once __DIR__ . '/lib/audio_stream.php'; // audio_orig_size（音源は 160 に置き換えるので、data-size は元の大きさ）
+require_once __DIR__ . '/lib/repository.php'; // setlist_hidden_sql
 require_once __DIR__ . '/lib/tabs.php';          // tab_song_key（曲名を押すと楽曲データベースのモーダル）
 
 header('Content-Type: application/json; charset=utf-8');
@@ -55,7 +56,7 @@ $st = $pdo->prepare("SELECT c.band_id, c.audio_key, c.kind, c.song_no, c.at_ms, 
     JOIN band b ON b.band_id = c.band_id
     JOIN live_day d ON d.live_day_id = b.live_day_id
     JOIN live l ON l.live_id = d.live_id
-    WHERE $where
+    WHERE ($where) AND NOT " . setlist_hidden_sql('b') . " -- 出演まで非公開のバンドは流さない
     ORDER BY l.fiscal_year, l.live_id, d.held_on IS NULL, d.held_on, d.live_day_id, b.play_order, b.band_id, c.audio_key LIKE 'y:%', c.audio_key, c.at_ms, c.chapter_id"); // 出演順（live.php と同じ）→ MIX が先 → 時間順
 $st->execute($params);
 $groups = []; // "band_id|audio_key" => 時間順のチャプター
@@ -68,7 +69,7 @@ $st = $pdo->prepare("SELECT b.band_id, b.name AS band, b.youtube_url, b.setlist_
     JOIN live_day d ON d.live_day_id = b.live_day_id
     JOIN live l ON l.live_id = d.live_id
     LEFT JOIN artist a ON a.artist_id = b.artist_id AND b.is_omnibus = 0
-    WHERE $where
+    WHERE ($where) AND NOT " . setlist_hidden_sql('b') . " -- 出演まで非公開のバンドは流さない
     ORDER BY l.fiscal_year, l.live_id, d.held_on IS NULL, d.held_on, d.live_day_id, b.play_order, b.band_id");
 $st->execute($params);
 $bandRows = [];
@@ -94,7 +95,7 @@ $st = $pdo->prepare("SELECT s.song_id, s.band_id, s.title, s.is_se, s.track_no, 
     JOIN band b ON b.band_id = s.band_id
     LEFT JOIN track t ON t.source = s.track_source AND t.track_id = s.track_id
     LEFT JOIN artist a ON a.artist_id = IF(b.is_omnibus = 1 OR s.is_se = 1, s.artist_id, b.artist_id)
-    WHERE s.band_id IN ($in) ORDER BY s.band_id, s.track_no");
+    WHERE s.band_id IN ($in) AND NOT " . setlist_hidden_sql('b') . " ORDER BY s.band_id, s.track_no");
 $st->execute($bandIds);
 $ses = []; // バンドの SE（セトリの順。アーティストは曲ごと）。n 個目の SE のチャプター = n 個目の SE（assets/app_player.js と同じ当て方）
 foreach ($st as $r) {

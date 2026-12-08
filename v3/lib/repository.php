@@ -817,7 +817,9 @@ function songs_of_member(int $bandId, int $memberId): ?array
         // 曲順（track_no）で読む。main_part_shorts() の「同じ曲数なら最初の曲」に使う
         foreach (db()->query('SELECT sp.band_id, sp.member_id, sp.song_id, i.short_name FROM song_performer sp
             JOIN song s ON s.song_id = sp.song_id
+            JOIN band b ON b.band_id = s.band_id
             JOIN instrument i ON i.instrument_id = sp.instrument_id
+            WHERE NOT ' . setlist_hidden_sql('b') . ' -- 出演まで非公開のバンドは、セトリから楽器が分かってしまうので見ない
             ORDER BY s.track_no') as $r) {
             $played[$r['band_id'] . ':' . $r['member_id']][(int)$r['song_id']][$r['short_name']] = true;
         }
@@ -879,7 +881,8 @@ function band_max_member_songs(int $bandId): int
     if ($max === null) {
         $max = [];
         foreach (db()->query('SELECT band_id, MAX(n) AS n FROM (
-                SELECT band_id, member_id, COUNT(DISTINCT song_id) AS n FROM song_performer GROUP BY band_id, member_id
+                SELECT sp.band_id, sp.member_id, COUNT(DISTINCT sp.song_id) AS n FROM song_performer sp
+                JOIN band b ON b.band_id = sp.band_id WHERE NOT ' . setlist_hidden_sql('b') . ' GROUP BY sp.band_id, sp.member_id
             ) t GROUP BY band_id') as $r) {
             $max[(int)$r['band_id']] = (int)$r['n'];
         }
@@ -895,7 +898,8 @@ function band_song_count(int $bandId): int
     static $counts = null; // [band_id => 曲数]
     if ($counts === null) {
         $counts = [];
-        foreach (db()->query('SELECT band_id, COUNT(*) AS n FROM song WHERE is_se = 0 GROUP BY band_id') as $r) {
+        foreach (db()->query('SELECT s.band_id, COUNT(*) AS n FROM song s JOIN band b ON b.band_id = s.band_id
+            WHERE s.is_se = 0 AND NOT ' . setlist_hidden_sql('b') . ' GROUP BY s.band_id') as $r) {
             $counts[(int)$r['band_id']] = (int)$r['n'];
         }
     }
@@ -1194,10 +1198,25 @@ function setlist_hidden_sql(string $b = 'b'): string
  */
 function artist_plays_sql(): string
 {
-    return 'SELECT artist_id, band_id FROM band WHERE is_omnibus = 0 AND artist_id IS NOT NULL
+    return 'SELECT b0.artist_id, b0.band_id, d0.held_on FROM band b0 JOIN live_day d0 ON d0.live_day_id = b0.live_day_id
+        WHERE b0.is_omnibus = 0 AND b0.artist_id IS NOT NULL
     UNION
-    SELECT s.artist_id, s.band_id FROM song s JOIN band b ON b.band_id = s.band_id
+    SELECT s.artist_id, s.band_id, d.held_on FROM song s JOIN band b ON b.band_id = s.band_id
+        JOIN live_day d ON d.live_day_id = b.live_day_id
         WHERE b.is_omnibus = 1 AND s.artist_id IS NOT NULL AND NOT ' . setlist_hidden_sql('b');
+}
+
+/**
+ * 「この日程のバンドを回数に数えるか」の SQL の条件式（アカウント設定「予定されているライブを集計に含む」。stats.php・member.php と同じ決め方）
+ *   オンなら常に真。オフなら、まだ来ていない日程（今日を含む）を外す。日付が未登録のものは数える
+ *   使い方: COUNT(CASE WHEN " . play_counted_sql('p.held_on') . " THEN p.band_id END)
+ */
+function play_counted_sql(string $heldOn): string
+{
+    if (!empty(current_user()['count_upcoming'])) {
+        return '(1 = 1)';
+    }
+    return "($heldOn IS NULL OR $heldOn < " . db()->quote(date('Y-m-d')) . ')';
 }
 
 /**

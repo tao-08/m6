@@ -22,6 +22,7 @@ require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/history.php'; // 変更履歴（lib/history_master.php）
 require_once __DIR__ . '/lib/tracks.php';
 require_once __DIR__ . '/lib/tabs.php';
+require_once __DIR__ . '/lib/repository.php'; // setlist_hidden_sql
 require_once __DIR__ . '/lib/youtube.php';
 require_once __DIR__ . '/lib/claude.php'; // 曲名のふりがな（kana.php）のボタン
 $songsT0 = microtime(true); // Server-Timing（開発者ツールの「タイミング」で、サーバー側の所要時間が見える）
@@ -200,7 +201,7 @@ $st = $pdo->query('SELECT s.song_id, s.title, s.band_id, s.track_source, s.track
     JOIN live l ON l.live_id = d.live_id
     LEFT JOIN artist a ON a.artist_id = COALESCE(s.artist_id, b.artist_id)
     LEFT JOIN track t ON t.source = s.track_source AND t.track_id = s.track_id
-    WHERE s.is_se = 0
+    WHERE s.is_se = 0 AND NOT ' . setlist_hidden_sql('b') . ' -- 出演まで非公開のバンドの曲は出さない
     ORDER BY d.held_on IS NULL, d.held_on DESC, s.song_id DESC'); // 新しい順（最初に出てきた行 = 一番最近の演奏の表記を使う）
 foreach ($st as $r) {
     $key = tab_song_key($r['track_source'], $r['track_id'], $r['artist_id'] === null ? null : (int)$r['artist_id'],
@@ -215,7 +216,9 @@ foreach ($st as $r) {
         ];
     }
     $g = &$groups[$key];
-    $g['plays']++;
+    if (!empty(current_user()['count_upcoming']) || !is_upcoming($r['held_on'])) {
+        $g['plays']++; // 予定のライブは、アカウント設定「予定されているライブを集計に含む」がオンのときだけ数える
+    }
     if ($r['held_on'] !== null && ($g['last'] === null || $r['held_on'] > $g['last'])) {
         $g['last'] = $r['held_on'];
     }
