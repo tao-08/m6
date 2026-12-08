@@ -586,14 +586,21 @@ $renderModal = static function (array $g) use ($musicApp, $mvByWork, $ytEnabled,
                             <?php else: ?><span class="muted small"><?= h($g['artist']) ?></span><?php endif; ?>
                         <?php endif; ?>
                     </div>
-                    <?php if ($rep['src'] !== null): // 30秒試聴（app_songs.js の setupPreview。押したときに音源を探す） ?>
-                        <button type="button" class="setlist__play songs-modal__play" data-preview="<?= h(album_key($rep['src'], $rep['tid'])) ?>" aria-label="30秒試聴" title="30秒試聴"><?= icon('play_arrow', 'icon--fill') ?></button>
+                    <?php if ($rep['src'] !== null || tab_allowed()): // ▶ と TAB を並べる ?>
+                        <div class="songs-modal__acts">
+                            <?php if ($rep['src'] !== null): // 30秒試聴（app_songs.js の setupPreview。押したときに音源を探す） ?>
+                                <button type="button" class="setlist__play songs-modal__play" data-preview="<?= h(album_key($rep['src'], $rep['tid'])) ?>" aria-label="30秒試聴" title="30秒試聴"><?= icon('play_arrow', 'icon--fill') ?></button>
+                            <?php endif; ?>
+                            <?php if (tab_allowed()): // TAB 譜へ。TAB がある曲は塗りつぶし ?>
+                                <a class="setlist__play songs-modal__play songs-modal__tab" href="<?= h($g['tab_url']) ?>" aria-label="TAB 譜" title="TAB 譜"><?= tab_icon($g['tabs'] > 0) ?></a>
+                            <?php endif; ?>
+                        </div>
                     <?php endif; ?>
                 </div>
                 <div class="songs-row__meta muted small">
                     <span>演奏回数 <?= (int)$g['plays'] ?></span>
                     <span>最終演奏日 <?= $g['last'] !== null ? h(fmt_date($g['last'])) : '-' ?></span>
-                    <?php if (tab_allowed()): ?><a class="btn btn--sm songs-row__tab<?= $g['tabs'] > 0 ? ' is-on' : '' ?>" href="<?= h($g['tab_url']) ?>" aria-label="TAB 譜" title="TAB 譜"><?= tab_icon($g['tabs'] > 0) ?> <?= (int)$g['tabs'] ?></a><?php else: ?><span>TAB 譜 <?= (int)$g['tabs'] ?></span><?php endif; ?>
+                    <?php if (!tab_allowed()): ?><span>TAB 譜 <?= (int)$g['tabs'] ?></span><?php endif; ?>
                     <?php if ($multi): ?><span>バージョン <?= count($g['versions']) ?></span><?php endif; ?>
                 </div>
                 <?php if (!$multi && $g['versions'][0]['fans']): // 1バージョンの曲は演奏回数の下の段に。複数バージョンは版ごとに出す ?>

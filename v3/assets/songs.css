@@ -102,6 +102,8 @@
 .songs-zoom__app.setlist__listen--line_music { color: #0ee071; }
 .songs-modal__album { color: var(--muted); overflow-wrap: anywhere; }
 .songs-modal__play { margin-left: 0; width: 40px; height: 40px; opacity: 1; }
+.songs-modal__acts { display: flex; justify-content: center; gap: 10px; }
+.songs-modal__tab { color: var(--text); text-decoration: none; }
 .songs-modal__names { display: grid; gap: 2px; min-width: 0; }
 .songs-modal .songs-row__meta { flex-wrap: wrap; justify-content: center; }
 .songs-modal .songs-fans { justify-content: center; } /* 折り返した2段目以降も中央揃え */
