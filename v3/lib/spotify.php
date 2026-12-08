@@ -113,6 +113,15 @@ function spotify_request(string $path, array $params, string $lang = 'ja'): ?arr
         if ($res['status'] === 401) {
             continue;
         }
+        if ($res['status'] === 429 && !isset($retried)) {
+            $retried = true;
+            sleep(2); // 回数制限。少し待って1回だけやり直す
+            $res = album_http($url, ['Authorization: Bearer ' . $token, 'Accept-Language: ' . $lang]);
+            if ($res === null) {
+                spotify_why('通信に失敗');
+                return null;
+            }
+        }
         if ($res['status'] !== 200) {
             spotify_why('HTTP ' . $res['status']);
         }
@@ -178,7 +187,7 @@ function spotify_search_albums(string $term, int $limit = 10): ?array
     if (!is_array($items)) {
         return null;
     }
-    $items = spotify_original_artists($items, spotify_request('search', $params, 'en')['albums']['items'] ?? []); // 洋楽は原表記
+    $items = spotify_original_artists($items, static fn() => spotify_request('search', $params, 'en')['albums']['items'] ?? []); // 洋楽は原表記
     // 結果に null が混ざることがあるので、配列のものだけ整形する
     $albums = array_map(static fn($a) => is_array($a) ? spotify_normalize_album($a) : null, $items);
     return array_values(array_filter($albums));
@@ -242,7 +251,7 @@ function spotify_lookup_album(string $albumId): ?array
     }
     $json = spotify_request('albums/' . $albumId, ['market' => SPOTIFY_MARKET]);
     if (is_array($json)) {
-        $json = spotify_original_artists([$json], [spotify_request('albums/' . $albumId, ['market' => SPOTIFY_MARKET], 'en') ?? []])[0];
+        $json = spotify_original_artists([$json], static fn() => [spotify_request('albums/' . $albumId, ['market' => SPOTIFY_MARKET], 'en') ?? []])[0];
     }
     $album = is_array($json) ? spotify_normalize_album($json) : null;
     return ($album !== null && $album['album_id'] === $albumId) ? $album : null;
@@ -315,28 +324,45 @@ function spotify_track_artist_en(string $trackId): ?string
  *   Spotify は言語で名前を変える: 'ja' だと洋楽がカタカナ（ザ・ビートルズ）、'en' だと邦楽がローマ字（Kenshi Yonezu）になる。
  *   そこで、アーティスト名・曲名・アルバム名（アルバムの結果では name）のどれかに漢字・ひらがなが入っていれば邦楽とみなして日本語、そうでなければ英語の名前を使う。
  */
-function spotify_original_artists(array $ja, array $en): array
+function spotify_original_artists(array $ja, callable $fetchEn): array
 {
+    $isJa = static fn(string $s): bool => (bool)preg_match('/[\x{3041}-\x{3096}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}]/u', $s);
+    $isJaWork = static fn(string $s): bool => (bool)preg_match('/[\x{3041}-\x{3096}\x{30A1}-\x{30FA}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}]/u', $s);
+    // 曲名・アルバム名に日本語（カタカナも）があれば邦楽とみなす（カタカナだけのバンド名: スピッツ など。洋楽の曲名・アルバム名は日本語にならない）
+    //   曲は録音コード（ISRC）の先頭が JP（日本で登録）でも邦楽とみなす。曲名が英語のカタカナ名バンドを守る
+    $jaWork = static fn(array $t): bool => $isJaWork((string)($t['name'] ?? '') . ' ' . (string)($t['album']['name'] ?? ''))
+        || str_starts_with(strtoupper((string)($t['external_ids']['isrc'] ?? '')), 'JP');
+    // 英語の名前が要るのは、アーティスト名がカタカナだけ（漢字・ひらがなが無い）で、邦楽の目印も無いものだけ。
+    //   それ以外は日本語のまま・英字のままなので、英語で取り直さない（Spotify の回数制限を節約する）
+    $needsEn = static function ($t) use ($isJa, $jaWork): bool {
+        if (!is_array($t) || !is_array($t['artists'] ?? null) || $jaWork($t)) {
+            return false;
+        }
+        foreach ($t['artists'] as $a) {
+            $n = is_array($a) ? (string)($a['name'] ?? '') : '';
+            if ($n !== '' && !$isJa($n) && preg_match('/[\x{30A1}-\x{30FA}]/u', $n)) {
+                return true;
+            }
+        }
+        return false;
+    };
+    if (!array_filter($ja, $needsEn)) {
+        return $ja;
+    }
     $enById = [];
-    foreach ($en as $t) {
+    foreach ($fetchEn() as $t) {
         if (is_array($t) && isset($t['id'])) {
             $enById[$t['id']] = $t;
         }
     }
-    $isJa = static fn(string $s): bool => (bool)preg_match('/[\x{3041}-\x{3096}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}]/u', $s);
-    $isJaWork = static fn(string $s): bool => (bool)preg_match('/[\x{3041}-\x{3096}\x{30A1}-\x{30FA}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}]/u', $s);
     foreach ($ja as $i => $t) {
-        $enArtists = is_array($t) ? ($enById[$t['id'] ?? ''] ?? [])['artists'] ?? null : null;
-        if (!is_array($enArtists) || !is_array($t['artists'] ?? null)) {
+        $enArtists = $needsEn($t) ? ($enById[$t['id'] ?? ''] ?? [])['artists'] ?? null : null;
+        if (!is_array($enArtists)) {
             continue; // 英語の結果が取れなかった曲は日本語のまま
         }
-        // 曲名・アルバム名に日本語（カタカナも）があれば邦楽とみなす（カタカナだけのバンド名: スピッツ など。洋楽の曲名・アルバム名は日本語にならない）
-        //   曲は録音コード（ISRC）の先頭が JP（日本で登録）でも邦楽とみなす。曲名が英語のカタカナ名バンドを守る
-        $jaWork = $isJaWork((string)($t['name'] ?? '') . ' ' . (string)($t['album']['name'] ?? ''))
-            || str_starts_with(strtoupper((string)($t['external_ids']['isrc'] ?? '')), 'JP');
         foreach ($t['artists'] as $k => $a) {
             $name = (string)($enArtists[$k]['name'] ?? '');
-            if (is_array($a) && $name !== '' && !$jaWork && !$isJa((string)($a['name'] ?? ''))) {
+            if (is_array($a) && $name !== '' && !$isJa((string)($a['name'] ?? ''))) {
                 $ja[$i]['artists'][$k]['name'] = $name;
             }
         }
@@ -365,7 +391,7 @@ function spotify_search_tracks(string $term, int $limit = 10): ?array
         ];
         $json = spotify_request('search', $params);
         if (is_array($json['tracks']['items'] ?? null)) {
-            $json['tracks']['items'] = spotify_original_artists($json['tracks']['items'], spotify_request('search', $params, 'en')['tracks']['items'] ?? []);
+            $json['tracks']['items'] = spotify_original_artists($json['tracks']['items'], static fn() => spotify_request('search', $params, 'en')['tracks']['items'] ?? []);
         }
         $items = $json['tracks']['items'] ?? null;
         if (!is_array($items)) {
@@ -391,7 +417,7 @@ function spotify_lookup_track(string $trackId): ?array
     }
     $json = spotify_request('tracks/' . $trackId, ['market' => SPOTIFY_MARKET]);
     if (is_array($json)) {
-        $json = spotify_original_artists([$json], [spotify_request('tracks/' . $trackId, ['market' => SPOTIFY_MARKET], 'en') ?? []])[0];
+        $json = spotify_original_artists([$json], static fn() => [spotify_request('tracks/' . $trackId, ['market' => SPOTIFY_MARKET], 'en') ?? []])[0];
     }
     $track = is_array($json) ? spotify_normalize_track($json) : null;
     return ($track !== null && $track['track_id'] === $trackId) ? $track : null;
