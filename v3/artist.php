@@ -53,6 +53,14 @@ $st->execute([$artistId]);
 $lineups = member_lineups_by_band($st);
 // よく演奏するメンバーの名前の右の「Gt × 3」: 同じ行をもう一度読み、1パート1行（Vo と Gt は「Vo/Gt」）にして人ごとに数える（member.php のよく組むメンバーと同じ）
 //   Gt/Cho は Gt として数える（Cho はコーラスだけで出たときだけ数える）
+$st = $pdo->prepare('SELECT bm.band_id, m.member_id, m.name, i.short_name, i.name AS instrument_name, i.sort_order
+    FROM band b
+    JOIN live_day cd ON cd.live_day_id = b.live_day_id
+    JOIN band_member bm ON bm.band_id = b.band_id
+    JOIN member m ON m.member_id = bm.member_id
+    JOIN instrument i ON i.instrument_id = bm.instrument_id
+    WHERE ' . $bandWhere . ' AND ' . play_counted_sql('cd.held_on') . ' -- 予定のライブは、アカウント設定「予定されているライブを集計に含む」がオンのときだけ数える
+    ORDER BY i.sort_order, m.name');
 $st->execute([$artistId]);
 $playerParts = []; // [member_id] = [パート, ...]
 foreach (lineup_parts_by_band($st, true, 'drop') as $p) {
@@ -64,9 +72,10 @@ $playerTally = array_map(static fn($parts) => sort_tally_by_count(tally_parts($p
 //   最初は上位5人だけ見せて、残りは「さらに表示」（member.php のよく組むメンバーと同じ JS: setupPartnerBox）
 $st = $pdo->prepare('SELECT m.member_id, m.name, COUNT(DISTINCT b.band_id) AS n
     FROM band b
+    JOIN live_day cd ON cd.live_day_id = b.live_day_id
     JOIN band_member bm ON bm.band_id = b.band_id
     JOIN member m ON m.member_id = bm.member_id
-    WHERE ' . $bandWhere . '
+    WHERE ' . $bandWhere . ' AND ' . play_counted_sql('cd.held_on') . '
     GROUP BY m.member_id
     ORDER BY n DESC, m.name
     LIMIT 15');
