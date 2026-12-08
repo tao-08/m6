@@ -414,10 +414,9 @@
         change();
         if (reduce) return;
         const now = items();
-        const cardDy = now.cards.map((c, i) => before.cards[i].top - c.getBoundingClientRect().top);
         const ease = 'cubic-bezier(.2,.8,.3,1)';
+        // 枠の位置は動かさない。高さが変わる枠の高さを滑らせれば、下の枠は自然に付いてくる（位置も動かすと二重になって残像が出る）
         now.cards.forEach((c, i) => {
-            if (Math.abs(cardDy[i]) > 1) c.animate([{ transform: `translateY(${cardDy[i]}px)` }, { transform: 'none' }], { duration: 300, easing: ease });
             const h0 = before.cards[i].height;
             const h1 = c.getBoundingClientRect().height;
             if (Math.abs(h1 - h0) > 1) {
@@ -427,8 +426,7 @@
         });
         now.inner.forEach((x, i) => {
             if (before.inner[i] == null) return;
-            const card = x.closest('.sheet-card');
-            const dy = before.inner[i] - x.getBoundingClientRect().top - (cardDy[now.cards.indexOf(card)] || 0);
+            const dy = before.inner[i] - x.getBoundingClientRect().top;
             if (Math.abs(dy) > 1) x.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 300, easing: ease });
         });
     }
