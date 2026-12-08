@@ -1307,8 +1307,7 @@
       'data-id': id, style: other ? `--h:${hueOf(other.id)}` : null, title: other ? `${other.name} が操作中` : null,
     },
     handle(),
-    // 時刻を編集中で、まだ開始時刻が出ない（集合時間が未設定）バンドは出順を空欄にする。表示だけで保存・CSV・画像には出ない
-    el('span', { class: 'ttb-no', text: timeMode && !start ? '' : no }),
+    el('span', { class: 'ttb-no', text: no }),
     el('div', { class: 'ttb-main' },
       el('div', { class: 'ttb-l1row' },
         el('button', { type: 'button', class: 'ttb-l1', 'data-pop-anchor': true, onclick: (e) => {
