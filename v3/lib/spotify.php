@@ -79,6 +79,16 @@ function spotify_token(bool $refresh = false): ?string
     return $token;
 }
 
+/** 最後に Spotify が失敗した理由（管理者の取り直し画面に出す）。$set があれば記録する */
+function spotify_why(?string $set = null): string
+{
+    static $why = '';
+    if ($set !== null) {
+        $why = $set;
+    }
+    return $why;
+}
+
 /**
  * Spotify の API を叩いて、返ってきた JSON（配列）を返す。失敗したら null。
  *   $path   'search' や 'albums/xxxx'
@@ -91,15 +101,20 @@ function spotify_request(string $path, array $params, string $lang = 'ja'): ?arr
     foreach ([false, true] as $refresh) {
         $token = spotify_token($refresh);
         if ($token === null) {
+            spotify_why('トークンを取れません');
             return null;
         }
         // Accept-Language: ja … アーティスト名などを日本語の表記で返してもらう（試聴を探すときだけ英語: spotify_track_artist_en）
         $res = album_http($url, ['Authorization: Bearer ' . $token, 'Accept-Language: ' . $lang]);
         if ($res === null) {
+            spotify_why('通信に失敗');
             return null;
         }
         if ($res['status'] === 401) {
             continue;
+        }
+        if ($res['status'] !== 200) {
+            spotify_why('HTTP ' . $res['status']);
         }
         return $res['status'] === 200 && is_array($res['json']) ? $res['json'] : null;
     }
