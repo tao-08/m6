@@ -629,14 +629,31 @@
   /** 再描画の前後で行の位置を比べ、動いた行は元の位置から滑らせ、新しく現れた行（別の日から来た）はふわっと出す */
   function animateRows(change) {
     const before = new Map();
-    if (!reduceMotion) root.querySelectorAll('.ttb-row').forEach((x) => before.set(x.dataset.id, x.getBoundingClientRect().top));
+    const ghosts = new Map(); // 再描画で消える行の見た目（削除のとき、縮みながら消すのに使う）
+    if (!reduceMotion) {
+      root.querySelectorAll('.ttb-row').forEach((x) => {
+        const r = x.getBoundingClientRect();
+        before.set(x.dataset.id, r.top);
+        ghosts.set(x.dataset.id, { node: x.cloneNode(true), rect: r });
+      });
+    }
     change();
     if (reduceMotion) return;
+    const now = new Set();
     root.querySelectorAll('.ttb-row').forEach((x) => {
+      now.add(x.dataset.id);
       const old = before.get(x.dataset.id);
-      if (old == null) { x.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' }); return; }
+      if (old == null) { x.animate([{ opacity: 0, transform: 'translateY(-10px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.3,1)' }); return; }
       const dy = old - x.getBoundingClientRect().top;
       if (Math.abs(dy) > 1) x.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 220, easing: 'ease-out' });
+    });
+    // 消えた行は、元の位置でふわっと薄くなって消える
+    ghosts.forEach((g, id) => {
+      if (now.has(id)) return;
+      const n = g.node;
+      Object.assign(n.style, { position: 'fixed', left: g.rect.left + 'px', top: g.rect.top + 'px', width: g.rect.width + 'px', margin: 0, pointerEvents: 'none', zIndex: 5 });
+      document.body.appendChild(n);
+      n.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(16px) scale(.97)' }], { duration: 200, easing: 'ease-in' }).onfinish = () => n.remove();
     });
   }
 
