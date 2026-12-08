@@ -67,6 +67,8 @@
 .setlist__btn--del:hover { color: var(--danger); }
 .setlist__no { font-weight: 700; color: var(--muted); text-align: center; font-size: var(--fs-sm); }
 .setlist__title { min-width: 0; }
+/* サブスクの検索ボタンがない行（分数列のない型紙）は、曲名が空いた列まで伸びて、要望と削除が右端にそろう */
+.setlist__item:not(:has(.setlist__link)) .setlist__title { grid-column: 3 / 5; }
 .setlist__mc { font-weight: 800; letter-spacing: .1em; color: var(--muted); padding: 6px 4px; }
 .setlist__notes { grid-column: 3 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .setlist__notes[hidden] { display: none; }
