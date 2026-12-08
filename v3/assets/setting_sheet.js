@@ -394,16 +394,42 @@
         return { rows, dropped };
     }
 
-    /** 変更のあと、下の枠が元の位置から滑って動くようにする（動きを減らす設定のときは何もしない） */
+    /**
+     * 変更のあと、枠・メンバーの行・足すボタンが元の位置から滑って動くようにする（動きを減らす設定のときは何もしない）。
+     * 高さが変わった枠は、枠そのものも高さを滑らせる（そうしないと枠の下の線だけカクッと動く）。
+     * 行は描き直しで作り直されるので、順番（何番目か）で前後を結びつける
+     */
     function slideCards(change) {
-        const cards = Array.from(root.querySelectorAll('.sheet-card'));
         const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const before = reduce ? [] : cards.map((c) => c.getBoundingClientRect().top);
+        const items = () => {
+            const cards = Array.from(root.querySelectorAll('.sheet-card'));
+            const inner = Array.from(root.querySelectorAll('.sheet-members__row, .sheet-members > .btn'));
+            return { cards, inner };
+        };
+        const snap = () => {
+            const { cards, inner } = items();
+            return { cards: cards.map((c) => c.getBoundingClientRect()), inner: inner.map((c) => c.getBoundingClientRect().top) };
+        };
+        const before = reduce ? null : snap();
         change();
         if (reduce) return;
-        cards.forEach((c, i) => {
-            const dy = before[i] - c.getBoundingClientRect().top;
-            if (Math.abs(dy) > 1) c.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.3,1)' });
+        const now = items();
+        const cardDy = now.cards.map((c, i) => before.cards[i].top - c.getBoundingClientRect().top);
+        const ease = 'cubic-bezier(.2,.8,.3,1)';
+        now.cards.forEach((c, i) => {
+            if (Math.abs(cardDy[i]) > 1) c.animate([{ transform: `translateY(${cardDy[i]}px)` }, { transform: 'none' }], { duration: 300, easing: ease });
+            const h0 = before.cards[i].height;
+            const h1 = c.getBoundingClientRect().height;
+            if (Math.abs(h1 - h0) > 1) {
+                c.style.overflow = 'hidden';
+                c.animate([{ height: `${h0}px` }, { height: `${h1}px` }], { duration: 300, easing: ease }).onfinish = () => { c.style.overflow = ''; };
+            }
+        });
+        now.inner.forEach((x, i) => {
+            if (before.inner[i] == null) return;
+            const card = x.closest('.sheet-card');
+            const dy = before.inner[i] - x.getBoundingClientRect().top - (cardDy[now.cards.indexOf(card)] || 0);
+            if (Math.abs(dy) > 1) x.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 300, easing: ease });
         });
     }
 
