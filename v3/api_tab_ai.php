@@ -22,7 +22,7 @@ require_once __DIR__ . '/lib/live_image.php'; // LIVE_IMAGE_DIR
 
 header('Content-Type: application/json; charset=utf-8');
 
-$user = api_user(tab_allowed(...), '管理人のみ利用できます'); // 今は管理人だけ（lib/tabs.php の tab_allowed）
+$user = api_user(tab_allowed(...), 'ログインしてください');
 if (!claude_enabled()) {
     fail(503, 'AI は設定されていません');
 }

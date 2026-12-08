@@ -12,7 +12,7 @@
  *  レスポンス（JSON）: {"ok":true, "images":[画像ID, ...]}   エラー: {"error":"..."}（400 / 401 / 403 / 404 / 405）
  *
  *  TAB を削除しても画像は消さない（復元すると同じ tab_id で戻るので、そのとき画像も戻る。song_tab_image に外部キーが無い理由）。
- *  誰でも（今は管理人だけ）追加・削除できる。
+ *  ログインしていれば誰でも追加・削除できる。
  * =====================================================================
  */
 declare(strict_types=1);
@@ -23,7 +23,7 @@ require_once __DIR__ . '/lib/attach_image.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
-$user = api_user(tab_allowed(...), '管理人のみ利用できます'); // 今は管理人だけ（lib/tabs.php の tab_allowed）
+$user = api_user(tab_allowed(...), 'ログインしてください');
 
 $pdo = db();
 $userId = (int)$user['user_id'];

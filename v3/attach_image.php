@@ -29,7 +29,7 @@ if (isset(ATTACH_KINDS[$kind])) {
         $st->execute([$id, $user['admin'] ? 1 : 0, $user['user_id']]);
         $img = $st->fetch() ?: null;
     } elseif ($kind === 'song_tab' || $kind === 'song_meta') {
-        // TAB 譜の画像: TAB 譜を使ってよい人（今は管理人）だけ。lib/tabs.php の tab_allowed()
+        // TAB 譜の画像: TAB 譜を使ってよい人（ログイン者）だけ。lib/tabs.php の tab_allowed()
         require_once __DIR__ . '/lib/tabs.php';
         if (tab_allowed()) {
             $st = $kind === 'song_tab'
