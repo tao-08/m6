@@ -59,6 +59,7 @@ $st = $pdo->query('SELECT artist_id, member_id, name, n FROM (
         FROM (' . $playedSql . ') p
         JOIN (' . MEMBERSHIP_SQL . ') bm ON bm.band_id = p.band_id
         JOIN member m ON m.member_id = bm.member_id
+        WHERE ' . play_counted_sql('p.held_on') . '
         GROUP BY p.artist_id, m.member_id) x
     WHERE rk = 1
     ORDER BY artist_id, name');
