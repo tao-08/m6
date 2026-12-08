@@ -86,6 +86,10 @@ if ($faculty !== '' || $roleName !== null) {
     $mixSql = ' OR (? = 1 AND (EXISTS (SELECT 1 FROM band_drive_file f WHERE f.band_id = b.band_id AND f.is_mix = 1)
         OR EXISTS (SELECT 1 FROM band_audio a WHERE a.band_id = b.band_id AND a.video_id IS NULL)))';
 
+    // SE の曲名でも、そのセトリを持つバンドを当てる（SE は楽曲データベースに載らないので、曲名の欄では出ない。非公開のセトリは除く）
+    $seSql = ' OR EXISTS (SELECT 1 FROM song se WHERE se.band_id = b.band_id AND se.is_se = 1 AND NOT ' . setlist_hidden_sql('b')
+        . ' AND se.title COLLATE utf8mb4_unicode_520_ci LIKE ?)';
+
     // ---- ライブ（ライブ名・会場名・日程名・日程のメモ） ----
     $st = $pdo->prepare('SELECT DISTINCT lm.live_id, lm.fiscal_year AS year, lm.name
         FROM live lm
@@ -118,8 +122,8 @@ if ($faculty !== '' || $roleName !== null) {
     //   バンド名だけでなくメモ（鍵盤の私物/貸出 など）でも当てる。COUNT と本体の WHERE は必ず同じにする（「もっと見る」の残り数がずれるので）
     //   メンバー・期間の絞り込み（lib/stats_filter.php。メンバーページの集計と同じ）: 対象の学年の人が1人でもいるバンド・その年度のライブ
     //   入学年度が未登録の人はいつも対象（member.php と同じ）
-    $bandWhere = '(b.name COLLATE utf8mb4_unicode_520_ci LIKE ? OR b.note COLLATE utf8mb4_unicode_520_ci LIKE ?' . $toriSql . $mixSql . ')';
-    $bandParams = [$like, $like, $tori, $mix];
+    $bandWhere = '(b.name COLLATE utf8mb4_unicode_520_ci LIKE ? OR b.note COLLATE utf8mb4_unicode_520_ci LIKE ?' . $toriSql . $mixSql . $seSql . ')';
+    $bandParams = [$like, $like, $tori, $mix, $like];
     if ($sf['period'] !== 'all') {
         $bandWhere .= ' AND lm.fiscal_year BETWEEN ? AND ?';
         array_push($bandParams, ...($sf['period'] === 'year' ? [$sf['fYear'], $sf['fYear']] : [$sf['pfrom'], $sf['pto']]));
