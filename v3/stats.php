@@ -295,7 +295,7 @@ $artists = rows($pdo, 'SELECT a.artist_id, a.name, COUNT(*) AS n
     ORDER BY n DESC, a.name LIMIT 20', array_merge($yearParams, $memberParams));
 
 // ---- 楽器別出演数ランキング用の行 ----
-//   メンバーで絞っているときは、対象メンバーの出演だけ読む
+//   メンバーで絞っているときは、対象メンバーの出演だけ読む。「その他」（etc）は楽器が分からない人なので数えない
 $instrumentRows = rows($pdo, 'SELECT bm.band_id, bm.member_id, m.name, i.short_name, i.name AS instrument_name, i.sort_order
     FROM band_member bm
     JOIN member m ON m.member_id = bm.member_id
@@ -303,7 +303,7 @@ $instrumentRows = rows($pdo, 'SELECT bm.band_id, bm.member_id, m.name, i.short_n
     JOIN band b ON b.band_id = bm.band_id
     JOIN live_day ld ON ld.live_day_id = b.live_day_id
     JOIN live lm ON lm.live_id = ld.live_id
-    WHERE 1 = 1' . $yearSql . $memberSql . '
+    WHERE i.short_name <> \'etc\'' . $yearSql . $memberSql . '
     ORDER BY i.sort_order', array_merge($yearParams, $memberParams));
 
 // ---- 会場 ----
