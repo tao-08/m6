@@ -2819,12 +2819,12 @@
         save();
         const memos = Array.from(document.querySelectorAll('.sheet-members__memo'));
         if (!state.memberNotes && memos.length && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            // 消すときは、下へ流れて薄くなってから描き直す
+            // 消すときは、下へ短く流れて薄くなってから描き直す（描き直しで下の枠も滑らせる）
             let left = memos.length;
-            memos.forEach((m) => { m.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(14px)' }], { duration: 200, easing: 'ease-in', fill: 'forwards' }).onfinish = () => { if (--left === 0) renderMembers(); }; });
+            memos.forEach((m) => { m.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px)' }], { duration: 110, easing: 'ease-out', fill: 'forwards' }).onfinish = () => { if (--left === 0) slideCards(() => renderMembers()); }; });
             return;
         }
-        renderMembers();
+        slideCards(() => renderMembers());
         if (state.memberNotes) popIn(Array.from(document.querySelectorAll('.sheet-members__memo')), 'translateY(14px)'); // 備考欄が下からスライドして現れる
     });
 
