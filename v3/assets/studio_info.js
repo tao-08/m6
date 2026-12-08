@@ -1570,13 +1570,17 @@
     };
 
     /** フォームの中身をサーバーの最新に差し替える（新しい行に DB の番号が入る / 部屋・割引区分の変更を反映する）。失敗 = false */
-    const replaceForm = (form, doc) => {
+    const replaceForm = (form, doc, animate = true) => {
       const next = matchForm(doc, form);
       if (!next) return false;
       form.dispatchEvent(new CustomEvent('autosave:before-replace', { bubbles: true }));
       form.className = next.className; // 割引区分の数で料金表の列の形（クラス）が変わる
       form.classList.add('is-autoform'); // 共通の自動保存が付けた目印（保存ボタンを隠す）。className の差し替えで消えるので付け直す
+      const ROW = '.sinfo-edit__row:not([hidden]), .sinfo-slot-edit:not([hidden]), .sinfo-rate-row:not([hidden])';
+      const before = form.querySelectorAll(ROW).length;
       form.innerHTML = next.innerHTML; // フォーム要素そのものは残す（付けた listener・setupReorder の仕込みが生きる）。<select> は app.js が独自の見た目にする
+      // 行が増えたぶん（保存した行のあとに足される空の行）は広げて出す。ほかの行は同じ位置のまま、動かさない
+      if (animate) [...form.querySelectorAll(ROW)].slice(before).forEach((r) => rowMotion(r, true)); // 元に戻す・やり直すは、行の動きを自分で付ける
       form.dispatchEvent(new CustomEvent('autosave:replaced', { bubbles: true, detail: { doc } }));
       return true;
     };
@@ -1817,7 +1821,7 @@
         await Promise.all(gone.map((r) => new Promise((resolve) => rowMotion(r, false, resolve))));
         const keep = new Map(forms.map((form) => [form, AF().keyedValues(form)]));
         forms.forEach((form) => {
-          replaceForm(form, result.doc);
+          replaceForm(form, result.doc, false);
           AF().resync(form);
           AF().flashRestored(form, keep.get(form)); // 戻した（やり直した）欄を光らせる
         });
