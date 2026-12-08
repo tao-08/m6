@@ -1060,6 +1060,8 @@ function setupSmallThings() {
     btn.form.querySelectorAll('input[data-hint]').forEach((input) => {
       if (input.value === '') {
         input.value = input.dataset.hint;
+        input.classList.add('is-filled'); // 入れた欄を目立たせる（自分で打ち直したら外す）
+        input.addEventListener('input', () => input.classList.remove('is-filled'), { once: true });
       }
     });
   }));

@@ -109,6 +109,7 @@ function setupEntrySheet() {
     const year = tr.querySelector('input[name^="entry["]');
     if (!kana || !year) return;
     tr.querySelector('[data-entry-show="kana"]').textContent = kana.value.trim();
+    tr.querySelector('[data-entry-show="year"]').classList.toggle('is-filled', year.classList.contains('is-filled'));
     tr.querySelector('[data-entry-show="year"]').textContent = year.value !== '' ? `'${year.value.slice(-2).padStart(2, '0')}` : '—';
   };
   document.addEventListener('click', (e) => {

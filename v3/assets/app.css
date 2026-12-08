@@ -3938,3 +3938,5 @@ span.signal { cursor: default; }
   .table--entry .entry__edit { flex: none; }
 }
 .table--entry .entry__linked { margin-left: 6px; vertical-align: middle; } /* 名前の右（スマホの一覧） */
+.table--entry input.is-filled { background: var(--accent-soft); border-color: var(--accent); } /* 「初出演の年度を入力」で入った欄 */
+.table--entry .entry__year-show.is-filled { color: var(--accent); font-weight: 700; background: var(--accent-soft); border-radius: var(--r-sm); text-align: center; }
