@@ -144,6 +144,7 @@ $initial = [
     'date'    => $band['held_on'] ? date('Y/n/j', strtotime($band['held_on'])) : '',
     // 開始時刻がまだ決まっていないバンドの出演順は仮の番号なので、空欄にする（ブランクのシートは play_order が空文字で来る）
     'order'   => empty($band['start_time']) ? '' : (string)$band['play_order'],
+    'orderDb' => (string)$band['play_order'], // 空欄にする前の番号。前に自動で入った保存済みの番号を消すのに使う
     'rep'     => $repName,
     'members' => $members,
     // 曲の配列 [{title, track, trackTitle, art}]。JS が1曲ずつの入力欄にする

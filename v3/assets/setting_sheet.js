@@ -124,6 +124,10 @@
             if (saved.choices?.se === '有') {
                 saved.choices.se = 'あり';
             }
+            // 開始時刻のないバンドは出演順を空欄にする。前に自動で入った番号が保存されていたら消す（自分で書き換えた番号は残す）
+            if (DATA.initial.order === '' && String(saved.order ?? '') === String(DATA.initial.orderDb ?? '')) {
+                saved.order = '';
+            }
             return saved;
         } catch (e) {
             return null;
@@ -390,10 +394,23 @@
         return { rows, dropped };
     }
 
+    /** 変更のあと、下の枠が元の位置から滑って動くようにする（動きを減らす設定のときは何もしない） */
+    function slideCards(change) {
+        const cards = Array.from(root.querySelectorAll('.sheet-card'));
+        const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const before = reduce ? [] : cards.map((c) => c.getBoundingClientRect().top);
+        change();
+        if (reduce) return;
+        cards.forEach((c, i) => {
+            const dy = before[i] - c.getBoundingClientRect().top;
+            if (Math.abs(dy) > 1) c.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.3,1)' });
+        });
+    }
+
     /** 追加した欄をふわっと出す（動きを減らす設定のときは何もしない） */
-    function popIn(els) {
+    function popIn(els, from = 'translateY(-10px)') {
         if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        els.forEach((x, i) => x.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, delay: i * 30, easing: 'ease-out', fill: 'backwards' }));
+        els.forEach((x, i) => x.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration: 300, delay: i * 40, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));
     }
 
     /** メンバー表の行を作る（型紙に書ける人数ぶん） */
@@ -464,7 +481,7 @@
         more.textContent = '＋ メンバーを足す';
         more.addEventListener('click', () => {
             state.members.push({ part: '', name: '', note: '' });
-            renderMembers();
+            slideCards(() => renderMembers());
             popIn(Array.from(box.querySelectorAll('.sheet-members__row')).slice(-1)); // 足した行が現れる動き
             save();
             box.querySelector('.sheet-members__row:last-of-type input')?.focus();
@@ -2799,9 +2816,16 @@
     // メンバーの備考欄のオン・オフ（切り替えても入力済みの備考は残る）
     $('[data-members-note]').addEventListener('change', (e) => {
         state.memberNotes = e.target.checked;
-        renderMembers();
-        if (state.memberNotes) popIn(Array.from(document.querySelectorAll('.sheet-members__memo'))); // 備考欄が現れる動き
         save();
+        const memos = Array.from(document.querySelectorAll('.sheet-members__memo'));
+        if (!state.memberNotes && memos.length && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            // 消すときは、下へ流れて薄くなってから描き直す
+            let left = memos.length;
+            memos.forEach((m) => { m.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(14px)' }], { duration: 200, easing: 'ease-in', fill: 'forwards' }).onfinish = () => { if (--left === 0) renderMembers(); }; });
+            return;
+        }
+        renderMembers();
+        if (state.memberNotes) popIn(Array.from(document.querySelectorAll('.sheet-members__memo')), 'translateY(14px)'); // 備考欄が下からスライドして現れる
     });
 
     function renderAll() {
