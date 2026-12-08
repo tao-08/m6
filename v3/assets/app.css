@@ -2592,7 +2592,7 @@ body:has(.back-fabs:not(.back-fabs--ghost) .back-fab ~ .back-fab) { --fab-back: 
   body { --fab-base: calc(var(--fab-nav) + env(safe-area-inset-bottom)); } /* 画面下のタブバーの上 */
   body:has(.songs-form, .back-fabs--lift) { --fab-base: calc(var(--fab-nav) + var(--fab-lift) + env(safe-area-inset-bottom)); } /* 保存ボタン（.sticky-actions）のさらに上 */
 }
-.back-fabs { position: fixed; left: 16px; bottom: calc(var(--fab-base) + var(--fab-undo)); z-index: 25; /* ヘッダー(20)より手前、スマホの下ナビ(30)より奥 */
+.back-fabs { position: fixed; left: 16px; bottom: calc(var(--fab-base) + var(--fab-undo)); z-index: 19; /* ヘッダー(20)より奥（上に重ならない）。本文の浮く部品(最大15)より手前 */
   display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
   transition: opacity var(--t-base) ease, bottom var(--t-base) ease; } /* スクロールで消える・戻る、ボタンが出る・消えるは全部同じ 0.25 秒の ease。↶↷ が出る・消えるときは上下に滑る */
 .back-fab { display: inline-flex; align-items: center; gap: 4px; max-width: min(50vw, 260px); padding: 8px 14px 8px 10px; border-radius: var(--r-full);
@@ -2603,7 +2603,7 @@ body:has(.back-fabs:not(.back-fabs--ghost) .back-fab ~ .back-fab) { --fab-back: 
 .back-fab.is-leaving { animation: back-fab-out var(--t-base) ease both; }
 @keyframes back-fab-in { from { opacity: 0; } } /* to を書かない = いつもの透明度（PC の半透明）まで */
 @keyframes back-fab-out { to { opacity: 0; } }
-.back-fabs--ghost { z-index: 24; pointer-events: none; } /* 前のページのボタン（消えるだけ）。今のボタンの後ろ */
+.back-fabs--ghost { z-index: 18; pointer-events: none; } /* 前のページのボタン（消えるだけ）。今のボタンの後ろ */
 /* スマホ（指で操作する画面）で文字を入力中（= キーボードが出ている）は、戻るボタンと下のナビを隠す（入力欄や候補に重なって邪魔なので）
    :has() = 「中にフォーカス中の入力欄がある body」。チェックボックスやボタンはキーボードが出ないので除く */
 @media (hover: none) and (pointer: coarse) {
