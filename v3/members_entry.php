@@ -216,12 +216,11 @@ render_header('メンバープロフィールの一括編集');
         <?php foreach ($list as $m):
             $first = $m['first_year'] !== null ? (int)$m['first_year'] : null;
             $id = (int)$m['member_id']; ?>
-            <tr data-name="<?= h($m['name']) ?>" data-last="<?= $m['last_on'] !== null ? h(date('Y年n月', strtotime($m['last_on']))) : '' ?>"<?= (int)$m['retired'] === 1 ? ' class="is-retired"' : '' ?>>
+            <tr data-name="<?= h($m['name']) ?>" data-last="<?= $m['last_on'] !== null ? h(date('Y年n月', strtotime($m['last_on']))) : '' ?>">
                 <!-- tabindex="-1": Tab キーでふりがな → 入学年度 → 次の人… と入力欄だけを移動できるように、名前のリンクは飛ばす -->
                 <td class="nowrap entry__name">
                     <small class="entry__kana-show only-narrow" data-entry-show="kana"><?= h($m['name_kana'] ?? '') ?></small>
                     <a class="strong" tabindex="-1" href="member?id=<?= $id ?>"><?= h($m['name']) ?></a>
-                    <span class="tag entry__retired-tag only-narrow">退会</span>
                 </td>
                 <!-- 入力欄は form="entry-form" で表の form に属する。スマホは ✎ で下のシートに移して編集し、閉じたら戻す（JS: setupEntrySheet） -->
                 <td class="only-wide entry__kana">
@@ -241,8 +240,8 @@ render_header('メンバープロフィールの一括編集');
                 <td class="num hide-sm"><?= $first !== null ? $first . '年度' : '<span class="muted small">—</span>' ?></td>
                 <td class="hide-sm"><?= $m['linked'] ? '<span class="tag">紐付け済み</span>' : '<span class="muted small">なし</span>' ?></td>
                 <!-- 退会のチェックは tabindex="-1"（Tab でふりがな・入学年度を続けて入力するときに止まらないように） -->
-                <td class="only-wide entry__retired">
-                    <div data-entry-slot="retired">
+                <td class="entry__retired">
+                    <div>
                     <input type="hidden" name="retired[<?= $id ?>]" form="entry-form" value="0">
                     <input type="checkbox" name="retired[<?= $id ?>]" form="entry-form" value="1"<?= (int)$m['retired'] === 1 ? ' checked' : '' ?><?= $isInactive($m) ? ' data-inactive' : '' ?> tabindex="-1"
                            aria-label="<?= h($m['name']) ?>は退会済み"></div>
@@ -266,7 +265,6 @@ render_header('メンバープロフィールの一括編集');
     <div class="sheet__group"><span class="sheet__label">ふりがな</span><div data-sheet-slot="kana"></div></div>
     <div class="sheet__group"><span class="sheet__label">入学年度</span><div data-sheet-slot="year"></div></div>
     <div class="sheet__group"><span class="sheet__label">最終出演</span><span data-entry-last></span></div>
-    <div class="sheet__group"><label class="sheet__label entry__retired-label"><span data-sheet-slot="retired"></span>退会</label></div>
 <?= sheet_close() ?>
 <?php endif; ?>
 <?php render_footer();
