@@ -3903,7 +3903,7 @@ span.signal { cursor: default; }
 @media (max-width: 760px) {
   .artist-table thead { display: none; }
   .artist-table, .artist-table tbody { display: block; }
-  .artist-table tr { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--border); }
+  .artist-table tr { display: flex; align-items: center; gap: 8px; padding: 10px 8px; border-bottom: 1px solid var(--border); }
   .artist-table tr[hidden] { display: none; }
   .artist-table td, .artist-table :is(th, td):nth-child(-n+2) { display: block; width: auto; padding: 0; border: 0; position: static; }
   .artist-table td:is(:nth-child(1), :nth-child(3), :nth-child(4), :nth-child(6), :nth-child(7), :nth-child(8)) { display: none; }
@@ -3923,14 +3923,14 @@ span.signal { cursor: default; }
 @media (max-width: 760px) {
   .table--entry thead { display: none; }
   .table--entry, .table--entry tbody { display: block; }
-  .table--entry tr { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--border); }
+  .table--entry tr { display: flex; align-items: center; gap: 8px; padding: 10px 8px; border-bottom: 1px solid var(--border); }
   .table--entry tr:last-child { border-bottom: 0; }
   .table--entry td, .table--entry td:first-child { display: block; width: auto; padding: 0; border: 0; }
   .table--entry td.hide-sm, .table--entry td.only-wide { display: none; }
   /* 左から 退会のチェック → 入学年度 → 名前（長いときは折り返す）→ ✎ */
   .table--entry .entry__retired { order: 0; flex: none; }
   .table--entry .entry__retired input[type="checkbox"] { width: 22px; height: 22px; display: block; }
-  .table--entry .entry__year-show { order: 1; min-width: 2.4em; }
+  .table--entry .entry__year-show { order: 1; min-width: 2em; }
   .table--entry .entry__name { order: 2; }
   .table--entry .entry__edit { order: 3; }
   .table--entry .entry__name { flex: 1 1 0; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
