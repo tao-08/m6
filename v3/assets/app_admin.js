@@ -91,6 +91,47 @@ function setupArtistSheet() {
 }
 
 /**
+ * メンバープロフィールの一括編集（members_entry.php）: スマホの ✎ で下のシート（#entry-sheet）に行の入力欄を移して開く。閉じたら行に戻す。
+ *   入力欄は form="entry-form" で表の form に属したままなので、保存は表の「保存」ボタンのまま。
+ *   一覧に出す ふりがな・入学年度（'26）・退会は、シートを閉じたとき・上の2つのボタンを押したときに入力欄の値からそろえる
+ *   行の [data-entry-slot="x"] の中身 ⇄ シートの [data-sheet-slot="x"]
+ */
+function setupEntrySheet() {
+  const sheet = document.getElementById('entry-sheet');
+  if (!sheet) return;
+  let row = null;
+  const move = (from, to, attrFrom, attrTo) => from.querySelectorAll(`[${attrFrom}]`).forEach((slot) => {
+    const dest = to.querySelector(`[${attrTo}="${slot.getAttribute(attrFrom)}"]`);
+    if (dest) dest.append(...slot.childNodes);
+  });
+  const refresh = (tr) => {
+    const kana = tr.querySelector('input[name^="kana["]');
+    const year = tr.querySelector('input[name^="entry["]');
+    const retired = tr.querySelector('input[type=checkbox][name^="retired["]');
+    if (!kana || !year || !retired) return;
+    tr.querySelector('[data-entry-show="kana"]').textContent = kana.value.trim();
+    tr.querySelector('[data-entry-show="year"]').textContent = year.value !== '' ? `'${year.value.slice(-2).padStart(2, '0')}` : '—';
+    tr.classList.toggle('is-retired', retired.checked);
+  };
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-sheet-open="entry-sheet"]');
+    if (!btn) return;
+    row = btn.closest('tr');
+    move(row, sheet, 'data-entry-slot', 'data-sheet-slot');
+    sheet.querySelector('.modal__title').textContent = row.dataset.name;
+  });
+  sheet.addEventListener('close', () => {
+    if (!row) return;
+    move(sheet, row, 'data-sheet-slot', 'data-entry-slot');
+    refresh(row);
+    row = null;
+  });
+  // 初出演の年度を入力・退会のチェックのボタンは入力欄の値を直接書き換えるので、押したあとに一覧もそろえる
+  document.querySelectorAll('[data-fill-hint], [data-check-inactive]').forEach((btn) =>
+    btn.addEventListener('click', () => setTimeout(() => document.querySelectorAll('.table--entry tbody tr').forEach(refresh), 0)));
+}
+
+/**
  * 楽器の管理（instruments.php）: PC の行とスマホのシートに同じ楽器のフォーム（form[data-inst-form="ID"]）が2つある。
  *   片方を自動保存したら（autoform:saved）、もう片方の欄・プレビューと、スマホの行のラベルをそろえる
  *   （正式名称・シートの見出し・行の名前は app_ui.js の setupSheets が data-sheet-title でそろえる）
