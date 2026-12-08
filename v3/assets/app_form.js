@@ -216,7 +216,7 @@ function setupAutoform() {
     const states = [...info.values()].map((i) => i.state);
     const top = ['error', 'saving', 'dirty'].find((s) => states.includes(s)) || 'saved';
     status.hidden = false;
-    host.hidden = false;
+    host.hidden = host.hasAttribute('data-autoform-gate') ? !(window.autoform?.gate?.() ?? true) : false; // 箱を置いた画面が出す時を決めるとき（data-autoform-gate。gate は差し込み口）
     status.dataset.state = top;
     status.dataset.tip = TEXT[top];
     status.setAttribute('aria-label', TEXT[top]);
@@ -387,6 +387,7 @@ function setupAutoform() {
   //     begin … 送る直前  after … 返事を読む。失敗は Error を投げる。フォームの中身を差し替えたら true  end … 成功・失敗どちらでも送り終わったとき
   //   touch(form, delay, { flashOnly: 行の要素 }) … 変えたことにして delay ミリ秒後に送る（独自の部品の変更・削除ボタン・並び替えなど。flashOnly = 緑にする行）  flush … 今すぐ送る（force = wait を飛ばす）
   //   state … 'saved' | 'dirty' | 'saving' | 'error'  resync … フォームの中身を外から差し替えたあと、今の値を保存済みとして控え直す
+  //   gate … 関数を入れると、状態アイコンの箱（data-autoform-gate を付けた .undo-float）を出すか決められる（スタジオ情報: 編集の枠を開いているあいだだけ）
   //   enqueue … 全フォームの送信の列に、別の送信（サーバーの履歴での元に戻すなど）を並べる
   window.autoform = {
     keyedValues,
@@ -418,6 +419,7 @@ function setupAutoform() {
       return p;
     },
   };
+  document.dispatchEvent(new Event('autoform:ready')); // 差し込み口を使う画面が、window.autoform の準備を待てるように
 
   forms.forEach((form) => {
     const changed = (e, wait) => {

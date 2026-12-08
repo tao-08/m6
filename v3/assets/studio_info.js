@@ -1583,6 +1583,46 @@
 
     /** カード（<section>）の読み取り用の表示を差し替える。編集の枠（details.sinfo-edit）は触らない */
     const cardOf = (root, key) => root.querySelector(key === 'info' ? 'section.sinfo-section:not([id])' : '#' + key);
+    /** 一覧（ul[data-glide]。項目は li[data-glide-key]）を作り直さず、変わった項目だけ動かして最新にする
+     *    消える項目は縮めて消す → 残る項目を新しい順に並べ直し（動いた項目は元の位置から滑る）→ 増えた項目は広げて出す。
+     *    枠（ul）の高さは動かさない: 項目自身の高さが変わるので、下の内容は項目と一緒に流れる（枠だけ先に動くカクつき・残像が出ない）。
+     *    続けて保存されたときは、前の動きが終わってから次を始める */
+    const glideList = (ul, nextUl, card) => {
+      ul._glide = (ul._glide ?? Promise.resolve()).then(async () => {
+        const keyOf = (li) => li.dataset.glideKey;
+        const nextItems = [...nextUl.children];
+        const nextKeys = new Set(nextItems.map(keyOf));
+        const goneItems = [...ul.children].filter((li) => !nextKeys.has(keyOf(li)));
+        await Promise.all(goneItems.map((li) => new Promise((resolve) => (li.hidden ? resolve() : rowMotion(li, false, resolve)))));
+        goneItems.forEach((li) => li.remove());
+        const old = new Map([...ul.children].map((li) => [keyOf(li), li]));
+        const tops = new Map([...old].filter(([, li]) => !li.hidden).map(([k, li]) => [k, li.getBoundingClientRect().top]));
+        const tab = card.querySelector('input[data-rent-tab]:checked'); // ジャンルのタブで見えている行だけ出す
+        const fresh = [];
+        nextItems.forEach((n) => {
+          let li = old.get(keyOf(n));
+          if (li) {
+            if (li.innerHTML !== n.innerHTML) li.innerHTML = n.innerHTML;
+            if (n.dataset.rentGenre !== undefined) li.dataset.rentGenre = n.dataset.rentGenre;
+          } else {
+            li = document.importNode(n, true);
+            fresh.push(li);
+          }
+          li.hidden = tab && li.dataset.rentGenre !== undefined ? li.dataset.rentGenre !== tab.value : n.hidden && !tab;
+          ul.append(li); // 新しい順に並べ直す
+        });
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          const ms = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--t-base')) || 0.2) * 1500;
+          [...ul.children].forEach((li) => {
+            if (li.hidden) return;
+            if (fresh.includes(li)) { rowMotion(li, true); return; }
+            const dy = (tops.get(keyOf(li)) ?? NaN) - li.getBoundingClientRect().top;
+            if (Math.abs(dy) > 1) li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: ms, easing: 'ease-out' });
+          });
+        }
+        document.dispatchEvent(new Event('studio:display-refreshed'));
+      });
+    };
     const swapCard = (card, next) => {
       const display = ':scope > :not(details.sinfo-edit)';
       // 選ばれているタブ（ラジオ）を覚えておいて、差し替えたあとに戻す
@@ -1593,6 +1633,7 @@
       // 上から順に比べて、中身（HTML）が同じものは触らない（地図の <iframe> は、作り直すと読み込み直しになるので残す）
       news.forEach((n, i) => {
         if (olds[i]?.outerHTML === n.outerHTML) return;
+        if (olds[i]?.matches('ul[data-glide]') && n.matches('ul[data-glide]')) { glideList(olds[i], n, card); return; }
         const fresh = document.importNode(n, true);
         if (olds[i]) olds[i].replaceWith(fresh);
         else card.insertBefore(fresh, anchor);
@@ -1730,6 +1771,13 @@
     if (!undoBox) return;
     const undoBtn = undoBox.querySelector('[data-undo]');
     const redoBtn = undoBox.querySelector('[data-redo]');
+    // 保存マークと元に戻すは、編集の枠（details.sinfo-edit）を開いているあいだだけ出す（閉じたあとも、保存が終わるまでは出す）
+    const gate = () => !!document.querySelector('details.sinfo-edit:not(.togglecard)[open]') || forms.some((f) => (AF()?.state(f) ?? 'saved') !== 'saved');
+    const syncGate = () => { undoBox.hidden = !gate(); };
+    document.addEventListener('toggle', syncGate, true);
+    syncGate();
+    const hookGate = () => { if (AF()) AF().gate = gate; syncGate(); };
+    if (AF()) hookGate(); else document.addEventListener('autoform:ready', hookGate); // 共通の自動保存が動き出したら
     syncUndo = (doc) => {
       const next = doc.querySelector('[data-studio-undo]');
       if (!next) return;
@@ -1738,7 +1786,7 @@
     };
     let stepping = false;
     const step = (redo) => {
-      if (stepping || (redo ? redoBtn : undoBtn).disabled) return;
+      if (stepping || undoBox.hidden || (redo ? redoBtn : undoBtn).disabled) return;
       stepping = true;
       undoBtn.disabled = redoBtn.disabled = true; // 終わるまで連打させない
       forms.forEach((form) => flushLeave(form)); // 積み残しの入力を先に保存（それも1手として戻せる）
