@@ -390,6 +390,12 @@
         return { rows, dropped };
     }
 
+    /** 追加した欄をふわっと出す（動きを減らす設定のときは何もしない） */
+    function popIn(els) {
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        els.forEach((x, i) => x.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, delay: i * 30, easing: 'ease-out', fill: 'backwards' }));
+    }
+
     /** メンバー表の行を作る（型紙に書ける人数ぶん） */
     function renderMembers() {
         const box = $('[data-members]');
@@ -459,6 +465,7 @@
         more.addEventListener('click', () => {
             state.members.push({ part: '', name: '', note: '' });
             renderMembers();
+            popIn(Array.from(box.querySelectorAll('.sheet-members__row')).slice(-1)); // 足した行が現れる動き
             save();
             box.querySelector('.sheet-members__row:last-of-type input')?.focus();
         });
@@ -2793,6 +2800,7 @@
     $('[data-members-note]').addEventListener('change', (e) => {
         state.memberNotes = e.target.checked;
         renderMembers();
+        if (state.memberNotes) popIn(Array.from(document.querySelectorAll('.sheet-members__memo'))); // 備考欄が現れる動き
         save();
     });
 
