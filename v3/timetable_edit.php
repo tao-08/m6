@@ -458,12 +458,15 @@ render_header('タイムテーブルを編集', 'lives'); ?>
                             <td data-time><input type="time" step="300" name="<?= $p ?>[start]" value="<?= h(fmt_time($b['start_time'])) ?>" aria-label="開始" data-time-field="start"></td>
                             <td data-time><input type="time" step="300" name="<?= $p ?>[end]" value="<?= h(fmt_time($b['end_time'])) ?>" aria-label="終了" data-time-field="end"></td>
                             <!-- バンド名の横に 🚩（楽器の確認待ち。取り込み画面の名簿と同じ部品）。列を増やすと並び替え・列の追加の JS に響くので同じセルに置く -->
-                            <td><div class="tt-band-name"><input autocomplete="off" name="<?= $p ?>[name]" value="<?= h($b['name']) ?>" maxlength="100" required data-band-name aria-label="バンド名">
+                            <td<?= $v2 ? ' data-contents' : '' ?>><div class="tt-band-name"><input autocomplete="off" name="<?= $p ?>[name]" value="<?= h($b['name']) ?>" maxlength="100" required data-band-name aria-label="バンド名">
                                 <?= check_picker($p, (int)$b['needs_check'], array_column(array_filter($members, static fn($m) => $m['id'] !== null), 'name', 'id'), $b['check_who'] ?? [], $v2 ? '確認をお願いする' : '',
                                     array_keys(array_filter($instsOf[$id] ?? [], static fn($insts) => in_array(instrument_id_by_short('Vo'), $insts, true)))) ?>
                                 <!-- オムニバス（まとめてチェック）。すでにオムニバスのバンドは外せない（曲の編集で外す） -->
                                 <?php if ($v2): ?><label class="tt-omnibus" <?= tip_attr('曲ごとにアーティストが違うバンド') ?>><input type="checkbox" name="<?= $p ?>[omnibus]" value="1" data-omnibus-check<?= $b['is_omnibus'] ? ' checked disabled' : '' ?>>オムニバス</label><?php else: ?><label class="tt-omnibus" <?= tip_attr('オムニバス') ?>><input type="checkbox" name="<?= $p ?>[omnibus]" value="1" data-omnibus-check<?= $b['is_omnibus'] ? ' checked disabled' : '' ?> aria-label="オムニバス"><?= icon('library_music') ?></label><?php endif; ?>
-                                <?php if ($v2): ?><?php endif; ?></div></td>
+                                </div>
+                                <?php if ($v2): // 出演者の編集（シート / モーダル）を開くボタン。出演者の行の右端に出す（CSS） ?>
+                                    <button type="button" class="btn-move btn-row-edit tt-members-edit" data-tt-members-edit aria-label="出演者を編集" title="出演者を編集"><?= icon('edit') ?></button>
+                                <?php endif; ?></td>
                             <?php for ($n = 0; $n < $cols; $n++):
                                 $m = $members[$n] ?? ['id' => null, 'name' => '', 'locked' => false];
                                 $stt = $nameStatus["$id-$n"] ?? ['status' => '', 'hint' => '', 'suggest' => []]; ?>
@@ -477,9 +480,7 @@ render_header('タイムテーブルを編集', 'lives'); ?>
                                 }
                                 $canEditInst = $v2 && $mc !== null && !$m['locked']; ?>
                                 <td<?= $m['locked'] ? ' class="is-locked" data-locked' : '' ?>>
-                                    <?php if ($v2 && $n === 0): // 出演者の編集（シート / モーダル）を開くボタン。出演者の並びの先頭 ?>
-                                        <button type="button" class="btn-move btn-row-edit tt-members-edit" data-tt-members-edit aria-label="出演者を編集" title="出演者を編集"><?= icon('edit') ?></button>
-                                    <?php endif; ?>
+                                    
                                     <?php if ($v2 && $mc !== null): ?>
                                         <span data-tt-badges class="tt-badges"><?= choice_badge($mc['choice']) ?><?= $mc['cho'] ? choice_badge((string)instrument_id_by_short('Cho')) : '' ?><?= $mc['choice2'] !== '' ? choice_badge($mc['choice2']) : '' ?></span>
                                     <?php endif; ?>

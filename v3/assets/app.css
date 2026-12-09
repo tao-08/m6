@@ -3455,13 +3455,19 @@ button.ttb-m { cursor: pointer; text-decoration: underline dotted; }
   .tt-v2 .table--tt th:nth-child(1), .tt-v2 .table--tt td:nth-child(1) { flex: 0 0 28px; padding: 0; text-align: center; }
   .tt-v2 .table--tt th:nth-child(2), .tt-v2 .table--tt td:nth-child(2) { flex: 0 0 22px; padding: 0; text-align: center; }
   .tt-v2 .table--tt th:nth-child(3), .tt-v2 .table--tt th:nth-child(4), .tt-v2 .table--tt td[data-time] { flex: 0 0 66px; } /* 24時間表記の「11:00」が収まる幅 */
-  .tt-v2 .table--tt th:nth-child(5), .tt-v2 .table--tt td:nth-child(5) { flex: 1 1 0; min-width: 130px; } /* 残りはバンド名。1行目に収める */
+  /* バンド名のセルは箱を持たせず（display: contents）、中の 旗・オムニバス・バンド名・✎ を行の部品として order で並べる:
+     1行目 ≡ 順 開始 終了 旗 オムニバス / 2行目 バンド名 / 3行目〜 出演者（✎ は右端） */
+  .tt-v2 .table--tt td[data-contents], .tt-v2 .table--tt .tt-band-name { display: contents; }
+  .tt-v2 .table--tt tr:not(.tt-break) > td:nth-child(2) { order: 1; }
+  .tt-v2 .table--tt tr:not(.tt-break) > td[data-time] { order: 2; }
+  .tt-v2 .table--tt .check-picker { order: 4; flex: none !important; } /* 旗を立てても1行目のまま（理由・対象はモーダル） */
+  .tt-v2 .table--tt .tt-omnibus { order: 5; flex: none; }
+  .tt-v2 .table--tt .tt-band-name > input { order: 6; flex: 1 1 100%; width: auto; min-width: 0; margin-top: 4px; }
+  .tt-v2 .table--tt tr:not(.tt-break) > td:nth-child(n+6) { order: 7; }
   .tt-v2 .table--tt thead { display: none; } /* 見出し行は無し（追随は上のボタン列へ） */
   .tt-v2 .tt-follow--bar { display: inline-flex; padding: 8px; }
   .tt-v2 .tt-follow--bar .icon { font-size: 20px; }
-  .tt-v2 .table--tt .tt-members-edit { display: inline-flex; flex: none; width: 28px; height: 28px; min-width: 0; padding: 0; margin-right: 6px; }
-  .tt-v2 .table--tt td.is-blank:has(.tt-members-edit) { display: flex; }
-  .tt-v2 .table--tt td.is-blank .name-input, .tt-v2 .table--tt td.is-blank .tt-badges { display: none; }
+  .tt-v2 .table--tt .tt-members-edit { display: inline-flex; order: 8; flex: none; width: 28px; height: 28px; min-width: 0; padding: 0; margin-left: auto; }
   .tt-v2 .table--tt .check-picker__body, .tt-v2 .table--tt .check-picker__label { display: none !important; } /* 理由・対象はモーダルで */
   /* 出演者: 枠なしの小さな文字（楽器ラベル + 名前）で並べる。押すとシートで編集。空の欄は出さない */
   .tt-v2 .table--tt td:nth-child(n+6) { display: flex; align-items: center; gap: 3px; flex: 0 1 auto; padding: 1px 6px 1px 0; cursor: pointer; }
@@ -3514,10 +3520,14 @@ button.ttb-m { cursor: pointer; text-decoration: underline dotted; }
   .tt-v2 .table--tt td:nth-child(1) { flex: 0 0 36px; padding: 0; text-align: center; }
   .tt-v2 .table--tt td:nth-child(2) { flex: 0 0 28px; padding: 0; text-align: center; }
   .tt-v2 .table--tt td[data-time] { flex: 0 0 140px; }
-  .tt-v2 .table--tt td:nth-child(5) { flex: 1 1 calc(100% - 380px); } /* 残り全部。出演者は次の行へ */
-  .tt-v2 .table--tt .tt-members-edit { display: inline-flex; flex: none; width: 28px; height: 28px; min-width: 0; padding: 0; margin-right: 6px; }
-  .tt-v2 .table--tt td.is-blank:has(.tt-members-edit) { display: flex; }
-  .tt-v2 .table--tt td.is-blank .name-input, .tt-v2 .table--tt td.is-blank .tt-badges { display: none; }
+  .tt-v2 .table--tt td[data-contents], .tt-v2 .table--tt .tt-band-name { display: contents; }
+  .tt-v2 .table--tt tr:not(.tt-break) > td:nth-child(2) { order: 1; }
+  .tt-v2 .table--tt tr:not(.tt-break) > td[data-time] { order: 2; }
+  .tt-v2 .table--tt .check-picker { order: 4; flex: none !important; margin-left: 8px; }
+  .tt-v2 .table--tt .tt-omnibus { order: 5; flex: none; margin-left: 4px; }
+  .tt-v2 .table--tt .tt-band-name > input { order: 6; flex: 1 1 100%; width: auto; min-width: 0; margin-top: 4px; }
+  .tt-v2 .table--tt tr:not(.tt-break) > td:nth-child(n+6) { order: 7; }
+  .tt-v2 .table--tt .tt-members-edit { display: inline-flex; order: 8; flex: none; width: 28px; height: 28px; min-width: 0; padding: 0; margin-left: auto; }
   .tt-v2 .table--tt .check-picker__body, .tt-v2 .table--tt .check-picker__label { display: none !important; } /* 理由・対象はモーダルで */
   .tt-v2 .table--tt td:nth-child(n+6) { display: flex; align-items: center; gap: 3px; flex: 0 1 auto; padding: 1px 10px 1px 0; cursor: pointer; }
   .tt-v2 .table--tt td:nth-child(n+6).is-blank { display: none; }
