@@ -4123,5 +4123,3 @@ span.signal { cursor: default; }
 .tt-sheet__row.is-locked { grid-template-columns: 64px minmax(0, 1fr) auto; }
 .tt-sheet__row .tt-lock-warn { display: inline-flex; }
 .tt-sheet__add { display: grid; margin-inline: auto; }
-.tt-sheet__tools { display: inline-flex; align-items: center; gap: 6px; flex: none; }
-.tt-sheet__tools .icon-btn:disabled { opacity: .35; cursor: default; }

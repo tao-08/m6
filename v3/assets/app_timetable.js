@@ -91,6 +91,9 @@ function setupSlotSort() {
     renumberSlots(tbody);
   };
 
+  // 元に戻す / やり直す（setupTimetableHistory）が行の並びを戻したあと、時間のセルを位置へ戻してもらう
+  bodies.forEach((tbody) => tbody.addEventListener('tt:resettle', () => settle(tbody)));
+
   // 並び替えの動き（つかむ・滑る・自動スクロール・↑↓キー）は app_sortable.js の createSortable。ここは時間のセルを位置に戻す後始末だけ
   bodies.forEach((tbody) => {
     // 直前の並び（並び替えのたびに更新。元に戻すときも「前の並び」と比べて動かす）
@@ -275,41 +278,6 @@ function setupTimetableColumns() {
 }
 
 /* ---------------------------------------------------------------------
- * シートの「元に戻す」: 開いたときの入力欄・選択・コーラス・チェックの状態を覚えておき、押すとその状態へ戻す
- *   変えたときだけ押せる。戻すときは input / change を流すので、ラベルや理由・対象の表示もそのまま追随する
- * ------------------------------------------------------------------- */
-function sheetUndo(sheet) {
-  const btn = sheet.querySelector('[data-tt-sheet-undo]');
-  let snap = null;
-  const sync = () => { if (btn) btn.disabled = !snap || !snap.differs(); };
-  const fire = (el, type) => el.dispatchEvent(new Event(type, { bubbles: true }));
-  const take = (root) => {
-    const fields = [...root.querySelectorAll('input:not([type="hidden"]), select')].map((el) => ({ el, value: el.value, checked: el.checked }));
-    const chos = [...root.querySelectorAll('[data-cho-toggle] button')].map((b) => ({ b, on: b.getAttribute('aria-pressed') }));
-    snap = {
-      differs: () => fields.some((f) => f.el.value !== f.value || f.el.checked !== f.checked) || chos.some((c) => c.b.getAttribute('aria-pressed') !== c.on),
-      restore: () => {
-        fields.forEach((f) => {
-          if (f.el.value === f.value && f.el.checked === f.checked) return;
-          f.el.value = f.value;
-          f.el.checked = f.checked;
-          fire(f.el, f.el.tagName === 'SELECT' || f.el.type === 'checkbox' ? 'change' : 'input');
-        });
-        // コーラスは楽器の変更に追随して動くので、楽器を戻したあとに合わせる
-        chos.forEach((c) => { if (!c.b.disabled && c.b.getAttribute('aria-pressed') !== c.on) c.b.click(); });
-      },
-    };
-    sync();
-  };
-  btn?.addEventListener('click', () => { snap?.restore(); setTimeout(sync, 0); });
-  sheet.addEventListener('input', () => setTimeout(sync, 0));
-  sheet.addEventListener('change', () => setTimeout(sync, 0));
-  sheet.addEventListener('click', () => setTimeout(sync, 0));
-  sheet.addEventListener('close', () => { snap = null; sync(); });
-  return { take, sync };
-}
-
-/* ---------------------------------------------------------------------
  * タイムテーブル編集（timetable_edit.php）: 出演者の編集シート（スマホは下からのシート、PC は中央のモーダル）
  *   スマホは出演者を枠なしの小さな文字（楽器ラベル + 名前）で並べ、✎（[data-tt-members-edit]）か名前を押すと、下のシート（#tt-members-sheet）で編集する。
  *   シートはフォームの中に1つだけ置き、開くとき行の出演者のセルの中身（楽器ラベル・隠し項目・入力欄）をそのまま移す。閉じたら行に戻す。
@@ -345,19 +313,10 @@ function setupTimetableMembers() {
     if (label && !row.classList.contains('is-locked') && row.querySelector('[data-tt-inst-edit]')) row.classList.toggle('is-open');
   });
 
-  const undo = sheetUndo(sheet);
   const addBtn = sheet.querySelector('[data-tt-sheet-add]');
   const nextBlank = () => list.querySelector('.tt-sheet__row.is-blank:not(.is-added)');
   const syncAdd = () => { addBtn.hidden = !nextBlank(); };
   // 元に戻したら、足していた欄も隠す
-  sheet.querySelector('[data-tt-sheet-undo]')?.addEventListener('click', () => {
-    setTimeout(() => {
-      list.querySelectorAll('.tt-sheet__row.is-added').forEach((row) => {
-        if (!(row.querySelector('[data-name-cell]')?.value || '').trim()) row.classList.remove('is-added');
-      });
-      syncAdd();
-    }, 0);
-  });
   // 名前が空の欄は隠し、最後のメンバーの下の＋で1つずつ出す
   addBtn.addEventListener('click', () => {
     const row = nextBlank();
@@ -409,7 +368,6 @@ function setupTimetableMembers() {
     });
     ghosts.forEach(([td, ghost]) => td.append(ghost));
     syncAdd();
-    undo.take(list);
     sheet.showModal();
   });
   // 閉じる動き（ふわっと消える）の間は中身をそのままにして、消えてから行へ戻す。すぐ開き直すときは先に戻す
@@ -442,7 +400,6 @@ function setupTimetableCheck() {
   const sheet = document.getElementById('tt-check-sheet');
   if (!sheet) return;
   const slot = sheet.querySelector('[data-tt-check-slot]');
-  const undo = sheetUndo(sheet);
   let picker = null;
   let home = null;
   let ghost = null;
@@ -460,15 +417,10 @@ function setupTimetableCheck() {
       if (mirror) mirror.checked = box.checked;
     };
     if (box) {
-      // クリックで箱が先に切り替わる（preventDefault したので終わると戻る）ため、押す前の状態は「いまの逆」
-      const wasOn = !box.checked;
+      // （クリックで箱が先に切り替わるので、状態では判断せず、必ずオンにする）
       setTimeout(() => {
-        box.checked = wasOn;
-        undo.take(slot); // 元に戻す = 押す前の状態
-        if (!wasOn) {
-          box.checked = true;
-          box.dispatchEvent(new Event('change', { bubbles: true }));
-        }
+        box.checked = true;
+        box.dispatchEvent(new Event('change', { bubbles: true }));
         copyState();
       }, 0);
     }
@@ -507,6 +459,119 @@ function setupTimetableCheck() {
     if (box && mirror) mirror.checked = box.checked;
   });
   sheet.querySelector('[data-tt-sheet-close]').addEventListener('click', () => sheet.close());
+}
+
+/* ---------------------------------------------------------------------
+ * タイムテーブル編集（管理者）: 左下の 元に戻す / やり直す（ほかの編集画面と同じ .undo-float。Ctrl+Z / Ctrl+Y）
+ *   操作のたびに「行の並び・全部の入力欄（名前・時刻・楽器・旗・オムニバスなど）・楽器ラベル」を撮って積み、戻すときはそれに合わせ直す。
+ *   消した休憩の行（要素）も持っておくので、戻せば復活する。時間のセルは並びを戻したあと tt:resettle で位置へ戻し、
+ *   入力欄は name も戻す（並び替えで、時間の入力欄の name は位置に来た行のものに付け替わるため）。
+ *   入力は欄を離れたとき（change）・押したとき・並び替えを離したときに1操作として積む。保存はしない（保存は今までどおり「保存する」）
+ * ------------------------------------------------------------------- */
+function setupTimetableHistory() {
+  const form = document.querySelector('.tt-v2');
+  const undoBtn = document.querySelector('[data-undo]');
+  const redoBtn = document.querySelector('[data-redo]');
+  if (!form || !undoBtn || !redoBtn) return;
+  const tbodies = [...form.querySelectorAll('[data-tt-table] tbody')];
+
+  const capture = () => {
+    const snap = {
+      rows: tbodies.map((tb) => [...tb.rows]),
+      fields: [...form.querySelectorAll('[name]')].map((el) => ({ el, name: el.name, value: el.value, checked: el.checked, disabled: el.disabled })),
+      badges: [...form.querySelectorAll('[data-tt-badges]')].map((el) => ({ el, html: el.innerHTML })),
+      pressed: [...form.querySelectorAll('[data-cho-toggle] button')].map((el) => ({ el, on: el.getAttribute('aria-pressed') })),
+    };
+    // 中身が同じ操作を積まないための印
+    const ids = new Map();
+    const idOf = (o) => { if (!ids.has(o)) ids.set(o, ids.size); return ids.get(o); };
+    snap.sig = JSON.stringify([
+      snap.rows.map((rows) => rows.map(idOf)),
+      snap.fields.map((f) => [idOf(f.el), f.name, f.value, f.checked, f.disabled]),
+      snap.badges.map((b) => b.html),
+      snap.pressed.map((b) => b.on),
+    ]);
+    return snap;
+  };
+
+  let restoring = false;
+  const restore = (snap) => {
+    restoring = true;
+    // 行: 無くなっていた行を戻し、いまある余分な行を外し、並べ直す
+    tbodies.forEach((tb, i) => {
+      const want = snap.rows[i];
+      [...tb.rows].forEach((tr) => { if (!want.includes(tr)) tr.remove(); });
+      want.forEach((tr) => {
+        tr.getAnimations().forEach((a) => a.cancel());
+        tr.classList.remove('tt-row-out', 'tt-row-in', 'is-dragging');
+        tr.style.cssText = '';
+        tb.appendChild(tr);
+      });
+      tb.dispatchEvent(new CustomEvent('tt:resettle')); // 時間のセルを位置へ
+    });
+    snap.fields.forEach((f) => {
+      const changed = f.el.value !== f.value || f.el.checked !== f.checked;
+      f.el.name = f.name;
+      f.el.value = f.value;
+      f.el.checked = f.checked;
+      f.el.disabled = f.disabled;
+      if (f.el.matches('[data-time-field]')) f.el.dataset.prev = f.value; // 追随の「変える前の値」も合わせる（変更イベントは出さない: 下の行がずれてしまう）
+      else if (changed && f.el.matches('[data-name-cell]')) f.el.dispatchEvent(new Event('input', { bubbles: true }));
+      else if (changed && f.el.matches('select, [type="checkbox"]')) f.el.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    snap.badges.forEach((b) => { b.el.innerHTML = b.html; });
+    snap.pressed.forEach((b) => b.el.setAttribute('aria-pressed', b.on));
+    tbodies.forEach((tb) => {
+      renumberSlots(tb);
+      tb.dispatchEvent(new Event('slots:changed', { bubbles: true })); // 時間の並びを覚え直し、時刻のエラー表示も付け直す
+    });
+    restoring = false;
+  };
+
+  const history = [capture()];
+  let pos = 0;
+  const refresh = () => {
+    undoBtn.disabled = pos <= 0;
+    redoBtn.disabled = pos >= history.length - 1;
+  };
+  const commit = () => {
+    if (restoring) return;
+    const snap = capture();
+    if (snap.sig === history[pos].sig) return;
+    history.length = pos + 1; // 戻したあとに新しい操作をしたら、やり直しは捨てる
+    history.push(snap);
+    if (history.length > 50) history.shift();
+    pos = history.length - 1;
+    refresh();
+  };
+  const step = (d) => {
+    commit(); // 積み残しがあれば先に積む
+    const next = pos + d;
+    if (next < 0 || next >= history.length) return;
+    pos = next;
+    restore(history[pos]);
+    refresh();
+  };
+  undoBtn.addEventListener('click', () => step(-1));
+  redoBtn.addEventListener('click', () => step(1));
+  refresh();
+
+  // 操作のあとに積む（ほかの処理が終わってから撮るので少し待つ。休憩を消す動きの終わりも待つ）
+  const later = () => { setTimeout(commit, 0); setTimeout(commit, 220); };
+  ['change', 'click', 'pointerup'].forEach((type) => form.addEventListener(type, (e) => {
+    if (e.target.closest('.undo-float')) return;
+    later();
+  }));
+  form.addEventListener('keyup', (e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') later(); });
+  document.addEventListener('slots:moved', later);
+  // 入力欄の中は、ブラウザ標準の文字の取り消しを邪魔しない
+  document.addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+    if (document.querySelector('dialog[open]')) return;
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); step(-1); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); step(1); }
+  });
 }
 
 /* ---------------------------------------------------------------------
