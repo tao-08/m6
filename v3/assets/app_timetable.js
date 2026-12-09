@@ -363,7 +363,7 @@ function setupTimetableMembers() {
 /* ---------------------------------------------------------------------
  * タイムテーブル編集（timetable_edit.php）: 🚩 確認依頼のモーダル（#tt-check-sheet）
  *   表の旗を押しても、その場では切り替えず、そのバンドの 🚩 の部品（.check-picker: 旗・理由・対象）をモーダルに移して開く。閉じたら元の場所へ戻す。
- *   要素ごと移すので、送信と「VoかVo/Gtか不明」で人を選ぶ処理（setupCheckPicker）はそのまま。モーダルの中では旗のトグルがそのまま「確認をお願いする」のスイッチ
+ *   要素ごと移すので、送信と「VoかVo/Gtか不明」で人を選ぶ処理（setupCheckPicker）はそのまま。モーダルの中は旗でなくチェックボックスが「確認をお願いする」のスイッチ。旗がオフから開いたら自動でオンにする
  * ------------------------------------------------------------------- */
 function setupTimetableCheck() {
   const sheet = document.getElementById('tt-check-sheet');
@@ -378,13 +378,28 @@ function setupTimetableCheck() {
     e.preventDefault(); // 表の上ではチェックを切り替えない
     if (restoreTimer) restore(); // 閉じる動きの途中なら先に戻す
     picker = flag.closest('.check-picker');
+    // 旗がオフから開いたら、自動でオンにする（理由・対象が出る）
+    const box = picker.querySelector('.flag-toggle input');
+    // preventDefault した click は終わるとチェックが元に戻るので、終わってから入れる
+    const copyState = () => {
+      const mirror = ghost?.querySelector('input');
+      if (mirror) mirror.checked = box.checked;
+    };
+    if (box) {
+      // （クリックで箱が先に切り替わるので、状態では判断せず、必ずオンにする）
+      setTimeout(() => {
+        box.checked = true;
+        box.dispatchEvent(new Event('change', { bubbles: true }));
+        copyState();
+      }, 0);
+    }
     sheet.querySelector('.modal__title').textContent = picker.closest('tr').querySelector('[data-band-name]')?.value || '';
     // 一覧には旗だけの見かけ（送らない・押せない）を残す。モーダルで切り替えたら一緒に変わる
     home = document.createComment('');
     ghost = document.createElement('span');
     ghost.className = 'check-picker tt-check-ghost';
     const copy = flag.cloneNode(true);
-    copy.querySelectorAll('input').forEach((i) => { i.removeAttribute('name'); i.disabled = true; });
+    copy.querySelectorAll('input').forEach((i) => { i.removeAttribute('name'); i.disabled = true; i.checked = box ? box.checked : i.checked; });
     ghost.append(copy);
     picker.replaceWith(home);
     home.after(ghost);

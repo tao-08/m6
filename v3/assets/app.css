@@ -4108,3 +4108,7 @@ span.signal { cursor: default; }
 .icon-combo > .icon { font-size: 18px; }
 .icon-combo > .icon-combo__badge { position: absolute; right: -6px; bottom: -5px; font-size: 16px; transform: rotate(-45deg); border-radius: var(--r-full); background: var(--surface); }
 .tt-follow-btn[aria-pressed="true"] .icon-combo__badge { background: var(--accent-soft); }
+
+/* 確認依頼のモーダル: 旗のアイコンでなくチェックボックスで切り替える */
+#tt-check-sheet .flag-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 0; pointer-events: none; } /* 旗は状態の表示だけ。切り替えはチェックボックス */
+#tt-check-sheet .flag-toggle input { position: static; order: -1; width: 20px; height: 20px; opacity: 1; cursor: pointer; pointer-events: auto; }
