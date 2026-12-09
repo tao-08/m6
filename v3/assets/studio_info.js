@@ -585,7 +585,7 @@
       return li;
     };
 
-    const show = (p, yenUsed) => {
+    const show = (p) => {
       body.replaceChildren();
       const edit = p.edit === true; // 編集の提案か（changed の項目だけを、今との差で出す）
       if (!p.found && !edit) {
@@ -652,7 +652,7 @@
       }
       form.querySelector('[type=submit]').hidden = !any;
       form.hidden = false;
-      status.textContent = yenUsed != null ? '約' + yenUsed + '円' : '';
+      status.textContent = '';
     };
 
     // ---- 画像（選ぶ・貼り付け）----
@@ -790,7 +790,7 @@
         const data = await res.json().catch(() => ({ error: 'サーバーの返事を読めませんでした' }));
         // 編集で何も変わらないとき（422）は、失敗ではなく「変更なし」のお知らせ。サーバーのメッセージをそのまま見せる
         if (!res.ok || !data.ok) throw new Error(data.error || 'HTTP ' + res.status);
-        show(data.proposal, data.yen);
+        show(data.proposal);
       } catch (e) {
         status.textContent = e.message;
       } finally {
