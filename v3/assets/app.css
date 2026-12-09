@@ -1636,7 +1636,7 @@ button.flag-toggle { border: 0; background: none; font: inherit; } /* 確認済�
 .tt-sheet__label .part { animation: ttb-pop-in var(--t-base) ease-out; }
 .tt-sheet__label { transition: background-color var(--t-fast) ease; }
 @media (prefers-reduced-motion: reduce) { .tt-sheet__row, .tt-sheet__row.is-open .tt-inst-edit, .tt-sheet__label .part { animation: none; } }
-.tt-sheet__row.is-locked { opacity: .5; }
+.tt-sheet__row.is-locked > :not(.tt-lock-warn) { opacity: .5; } /* ⚠ は薄くしない */
 .tt-sheet__row.is-locked .tt-sheet__label { cursor: default; }
 .tt-omnibus { display: inline-flex; align-items: center; gap: 2px; cursor: pointer; }
 /* 確認依頼のモーダル（timetable_edit.php）: 旗のスイッチ + 理由 + 対象 */
@@ -4108,3 +4108,20 @@ span.signal { cursor: default; }
 .icon-combo > .icon { font-size: 18px; }
 .icon-combo > .icon-combo__badge { position: absolute; right: -6px; bottom: -5px; font-size: 16px; transform: rotate(-45deg); border-radius: var(--r-full); background: var(--surface); }
 .tt-follow-btn[aria-pressed="true"] .icon-combo__badge { background: var(--accent-soft); }
+
+/* 確認依頼のモーダル: 旗のアイコンでなくチェックボックスで切り替える */
+#tt-check-sheet .flag-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 0; pointer-events: none; } /* 旗は状態の表示だけ。切り替えはチェックボックス */
+#tt-check-sheet .flag-toggle input { position: static; order: -1; width: 20px; height: 20px; opacity: 1; cursor: pointer; pointer-events: auto; }
+
+/* メンバー編集シート: 名前が空の欄は隠し、最後のメンバーの下の＋で出す */
+.tt-sheet__row.is-blank:not(.is-added) { display: none; }
+.tt-sheet__add { margin-block: 10px 0; }
+.tt-sheet__add[hidden] { display: none; }
+/* シートを開いている間、一覧に残すメンバー（見かけだけ） */
+.tt-member-ghost { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-sm); pointer-events: none; }
+.tt-lock-warn { display: none; }
+.tt-sheet__row.is-locked { grid-template-columns: 64px minmax(0, 1fr) auto; }
+.tt-sheet__row .tt-lock-warn { display: inline-flex; }
+.tt-sheet__add { display: grid; margin-inline: auto; }
+.tt-sheet__tools { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.tt-sheet__tools .icon-btn:disabled { opacity: .35; cursor: default; }

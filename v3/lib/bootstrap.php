@@ -377,7 +377,7 @@ function check_picker(string $prefix, int $bits, array $members = [], array $who
     $p = h($prefix);
     $html = '<div class="check-picker">'
         . '<label class="flag-toggle" title="バンドのメンバーに確認してもらう"><input type="checkbox" name="' . $p . '[flag]" value="1"'
-        . ($bits ? ' checked' : '') . ' aria-label="確認をお願いする">' . icon('flag') . '</label>'
+        . ($bits ? ' checked' : '') . ' aria-label="確認を依頼する">' . icon('flag') . '</label>'
         . ($label !== '' ? '<span class="check-picker__label">' . h($label) . '</span>' : '')
         . '<div class="check-picker__body">';
     foreach (CHECK_REASONS as $bit => $text) {

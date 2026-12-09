@@ -275,6 +275,41 @@ function setupTimetableColumns() {
 }
 
 /* ---------------------------------------------------------------------
+ * シートの「元に戻す」: 開いたときの入力欄・選択・コーラス・チェックの状態を覚えておき、押すとその状態へ戻す
+ *   変えたときだけ押せる。戻すときは input / change を流すので、ラベルや理由・対象の表示もそのまま追随する
+ * ------------------------------------------------------------------- */
+function sheetUndo(sheet) {
+  const btn = sheet.querySelector('[data-tt-sheet-undo]');
+  let snap = null;
+  const sync = () => { if (btn) btn.disabled = !snap || !snap.differs(); };
+  const fire = (el, type) => el.dispatchEvent(new Event(type, { bubbles: true }));
+  const take = (root) => {
+    const fields = [...root.querySelectorAll('input:not([type="hidden"]), select')].map((el) => ({ el, value: el.value, checked: el.checked }));
+    const chos = [...root.querySelectorAll('[data-cho-toggle] button')].map((b) => ({ b, on: b.getAttribute('aria-pressed') }));
+    snap = {
+      differs: () => fields.some((f) => f.el.value !== f.value || f.el.checked !== f.checked) || chos.some((c) => c.b.getAttribute('aria-pressed') !== c.on),
+      restore: () => {
+        fields.forEach((f) => {
+          if (f.el.value === f.value && f.el.checked === f.checked) return;
+          f.el.value = f.value;
+          f.el.checked = f.checked;
+          fire(f.el, f.el.tagName === 'SELECT' || f.el.type === 'checkbox' ? 'change' : 'input');
+        });
+        // コーラスは楽器の変更に追随して動くので、楽器を戻したあとに合わせる
+        chos.forEach((c) => { if (!c.b.disabled && c.b.getAttribute('aria-pressed') !== c.on) c.b.click(); });
+      },
+    };
+    sync();
+  };
+  btn?.addEventListener('click', () => { snap?.restore(); setTimeout(sync, 0); });
+  sheet.addEventListener('input', () => setTimeout(sync, 0));
+  sheet.addEventListener('change', () => setTimeout(sync, 0));
+  sheet.addEventListener('click', () => setTimeout(sync, 0));
+  sheet.addEventListener('close', () => { snap = null; sync(); });
+  return { take, sync };
+}
+
+/* ---------------------------------------------------------------------
  * タイムテーブル編集（timetable_edit.php）: 出演者の編集シート（スマホは下からのシート、PC は中央のモーダル）
  *   スマホは出演者を枠なしの小さな文字（楽器ラベル + 名前）で並べ、✎（[data-tt-members-edit]）か名前を押すと、下のシート（#tt-members-sheet）で編集する。
  *   シートはフォームの中に1つだけ置き、開くとき行の出演者のセルの中身（楽器ラベル・隠し項目・入力欄）をそのまま移す。閉じたら行に戻す。
@@ -310,10 +345,33 @@ function setupTimetableMembers() {
     if (label && !row.classList.contains('is-locked') && row.querySelector('[data-tt-inst-edit]')) row.classList.toggle('is-open');
   });
 
+  const undo = sheetUndo(sheet);
+  const addBtn = sheet.querySelector('[data-tt-sheet-add]');
+  const nextBlank = () => list.querySelector('.tt-sheet__row.is-blank:not(.is-added)');
+  const syncAdd = () => { addBtn.hidden = !nextBlank(); };
+  // 元に戻したら、足していた欄も隠す
+  sheet.querySelector('[data-tt-sheet-undo]')?.addEventListener('click', () => {
+    setTimeout(() => {
+      list.querySelectorAll('.tt-sheet__row.is-added').forEach((row) => {
+        if (!(row.querySelector('[data-name-cell]')?.value || '').trim()) row.classList.remove('is-added');
+      });
+      syncAdd();
+    }, 0);
+  });
+  // 名前が空の欄は隠し、最後のメンバーの下の＋で1つずつ出す
+  addBtn.addEventListener('click', () => {
+    const row = nextBlank();
+    if (!row) return;
+    row.classList.add('is-added');
+    syncAdd();
+    row.querySelector('[data-name-cell]')?.focus();
+  });
+
   let moved = []; // [{ td, nodes, row }] 閉じたときに戻す
+  let ghosts = []; // シートを開いている間、一覧に残す見かけだけのメンバー
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-tt-members-edit]');
-    const chip = !btn && e.target.closest('[data-tt-table] tbody tr td:nth-child(n+6)');
+    const chip = !btn && e.target.closest('[data-tt-table] tbody tr:not(.tt-break) td:nth-child(n+6)');
     const tr = (btn || chip)?.closest('tr');
     if (!tr) return;
     if (restoreTimer) restore(); // 閉じる動きの途中なら先に戻す
@@ -323,6 +381,16 @@ function setupTimetableMembers() {
       const row = document.createElement('div');
       row.className = 'tt-sheet__row';
       if (td.hasAttribute('data-locked')) row.classList.add('is-locked');
+      if (td.classList.contains('is-blank') || !(td.querySelector('[data-name-cell]')?.value || '').trim()) row.classList.add('is-blank');
+      // 一覧には、移す前の見かけ（楽器ラベルと名前）を残す。押せない・送らない
+      if (!row.classList.contains('is-blank')) {
+        const ghost = document.createElement('span');
+        ghost.className = 'tt-member-ghost';
+        const gb = td.querySelector('[data-tt-badges]')?.cloneNode(true);
+        if (gb) ghost.append(gb);
+        ghost.append(document.createTextNode(td.querySelector('[data-name-cell]').value));
+        ghosts.push([td, ghost]);
+      }
       const nodes = [...td.childNodes].filter((n) => n.nodeType === 1);
       const badges = nodes.find((n) => n.matches('[data-tt-badges]'));
       const edit = nodes.find((n) => n.matches('[data-tt-inst-edit]'));
@@ -339,6 +407,9 @@ function setupTimetableMembers() {
       list.append(row);
       return { td, row, label };
     });
+    ghosts.forEach(([td, ghost]) => td.append(ghost));
+    syncAdd();
+    undo.take(list);
     sheet.showModal();
   });
   // 閉じる動き（ふわっと消える）の間は中身をそのままにして、消えてから行へ戻す。すぐ開き直すときは先に戻す
@@ -346,6 +417,8 @@ function setupTimetableMembers() {
   const restore = () => {
     clearTimeout(restoreTimer);
     restoreTimer = null;
+    ghosts.forEach(([, ghost]) => ghost.remove());
+    ghosts = [];
     moved.forEach(({ td, row, label }) => {
       const badges = label.firstElementChild;
       td.append(...[badges, ...row.querySelectorAll(':scope > :not(.tt-sheet__label)')].filter(Boolean));
@@ -363,12 +436,13 @@ function setupTimetableMembers() {
 /* ---------------------------------------------------------------------
  * タイムテーブル編集（timetable_edit.php）: 🚩 確認依頼のモーダル（#tt-check-sheet）
  *   表の旗を押しても、その場では切り替えず、そのバンドの 🚩 の部品（.check-picker: 旗・理由・対象）をモーダルに移して開く。閉じたら元の場所へ戻す。
- *   要素ごと移すので、送信と「VoかVo/Gtか不明」で人を選ぶ処理（setupCheckPicker）はそのまま。モーダルの中では旗のトグルがそのまま「確認をお願いする」のスイッチ
+ *   要素ごと移すので、送信と「VoかVo/Gtか不明」で人を選ぶ処理（setupCheckPicker）はそのまま。モーダルの中は旗でなくチェックボックスが「確認を依頼する」のスイッチ。旗がオフから開いたら自動でオンにする
  * ------------------------------------------------------------------- */
 function setupTimetableCheck() {
   const sheet = document.getElementById('tt-check-sheet');
   if (!sheet) return;
   const slot = sheet.querySelector('[data-tt-check-slot]');
+  const undo = sheetUndo(sheet);
   let picker = null;
   let home = null;
   let ghost = null;
@@ -378,13 +452,33 @@ function setupTimetableCheck() {
     e.preventDefault(); // 表の上ではチェックを切り替えない
     if (restoreTimer) restore(); // 閉じる動きの途中なら先に戻す
     picker = flag.closest('.check-picker');
+    // 旗がオフから開いたら、自動でオンにする（理由・対象が出る）
+    const box = picker.querySelector('.flag-toggle input');
+    // preventDefault した click は終わるとチェックが元に戻るので、終わってから入れる
+    const copyState = () => {
+      const mirror = ghost?.querySelector('input');
+      if (mirror) mirror.checked = box.checked;
+    };
+    if (box) {
+      // クリックで箱が先に切り替わる（preventDefault したので終わると戻る）ため、押す前の状態は「いまの逆」
+      const wasOn = !box.checked;
+      setTimeout(() => {
+        box.checked = wasOn;
+        undo.take(slot); // 元に戻す = 押す前の状態
+        if (!wasOn) {
+          box.checked = true;
+          box.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        copyState();
+      }, 0);
+    }
     sheet.querySelector('.modal__title').textContent = picker.closest('tr').querySelector('[data-band-name]')?.value || '';
     // 一覧には旗だけの見かけ（送らない・押せない）を残す。モーダルで切り替えたら一緒に変わる
     home = document.createComment('');
     ghost = document.createElement('span');
     ghost.className = 'check-picker tt-check-ghost';
     const copy = flag.cloneNode(true);
-    copy.querySelectorAll('input').forEach((i) => { i.removeAttribute('name'); i.disabled = true; });
+    copy.querySelectorAll('input').forEach((i) => { i.removeAttribute('name'); i.disabled = true; i.checked = box ? box.checked : i.checked; });
     ghost.append(copy);
     picker.replaceWith(home);
     home.after(ghost);
