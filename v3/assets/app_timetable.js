@@ -262,19 +262,7 @@ function setupTimetableColumns() {
  *   要素ごと移すので、名前の色分け・入力候補・送信はそのまま（シートもフォームの中なので送信に含まれる）。
  *   名前が空の欄は td.is-blank（CSS で隠す。シートには出るので、そこで足せる）
  * ------------------------------------------------------------------- */
-function setupTimetableRise() {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  document.querySelectorAll('.tt-v2 [data-tt-table] tbody').forEach((tbody) => {
-    [...tbody.rows].slice(0, 8).forEach((tr, i) => {
-      tr.style.animationDelay = `${i * 40}ms`;
-      tr.classList.add('tt-row-in');
-      tr.addEventListener('animationend', () => { tr.classList.remove('tt-row-in'); tr.style.animationDelay = ''; }, { once: true });
-    });
-  });
-}
-
 function setupTimetableMembers() {
-  setupTimetableRise();
   const sheet = document.getElementById('tt-members-sheet');
   if (!sheet) return;
   const list = sheet.querySelector('[data-tt-sheet-list]');
