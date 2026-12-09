@@ -93,6 +93,7 @@ function build_attach_plan(PDO $pdo, array $plan, array $target): array
             $timetables[0]['label'] = $target['label'];
             $plan['timetables'] = [$timetables[0]];
             $plan['timetables'][0]['file'] = '名簿のバンド';
+            $plan['timetables'][0]['day_id'] = (int)$target['live_day_id'];
             $plan['attach']['mode'] = 'timetable';
             $plan['attach']['from_roster'] = true; // 画面の文言は「名簿を追加」のままにする
             $plan['order_unset'] = true;
@@ -130,17 +131,85 @@ function build_attach_plan(PDO $pdo, array $plan, array $target): array
         }
         $plan['timetables'] = [[
             'title' => '', 'live_name' => '', 'label' => $target['label'], 'month' => null, 'day' => null,
-            'venue' => '', 'slots' => $slots, 'file' => '登録済みのバンド',
+            'venue' => '', 'slots' => $slots, 'file' => '登録済みのバンド', 'day_id' => (int)$target['live_day_id'],
         ]];
         // 疑似タイムテーブルを入れ直したので、名簿 ↔ 枠の自動対応付けをやり直す
         return finish_import_plan($plan);
     }
 
-    // ---------- タイムテーブルあり: 1日程分だけ受け付ける ----------
-    if (count($plan['timetables']) > 1) {
-        $plan['errors'][] = 'タイムテーブルは1日程分（1ファイル）だけ選んでください。';
-        $plan['timetables'] = array_slice($plan['timetables'], 0, 1);
+    // ---------- タイムテーブルあり: 複数枚なら、同じライブの日程に1枚ずつ割り当てる ----------
+    $days = attach_live_days($pdo, (int)$target['live_id']);
+    if (count($plan['timetables']) > count($days)) {
+        $plan['errors'][] = 'タイムテーブルの数がこのライブの日程の数（' . count($days) . '）を超えています。';
+        $plan['timetables'] = array_slice($plan['timetables'], 0, count($days));
     }
+    $assigned = count($plan['timetables']) > 1
+        ? attach_assign_days($plan['timetables'], $days, (int)$target['live_day_id'])
+        : [(int)$target['live_day_id']];
+    foreach ($plan['timetables'] as $ti => &$tt) {
+        $tt['day_id'] = $assigned[$ti] ?? null;
+        $tt = attach_match_slots($pdo, $tt);
+    }
+    unset($tt);
+    return $plan;
+}
+
+/** 追加先のライブの日程（開催日順） */
+function attach_live_days(PDO $pdo, int $liveId): array
+{
+    $st = $pdo->prepare('SELECT live_day_id, label, held_on FROM live_day WHERE live_id = ? ORDER BY held_on, live_day_id');
+    $st->execute([$liveId]);
+    return $st->fetchAll();
+}
+
+/**
+ * 複数のタイムテーブルを、ライブの日程に1枚ずつ割り当てる（日程は1回ずつしか使わない）。
+ *   1. 読み取った月日が開催日と同じ  2. 日程名（1日目など）が同じ  3. 開いていた日程が空いていればそれ
+ * 決まらないものは null（プレビューで選ぶ）。
+ * @return array<int, ?int> タイムテーブルの番号 => live_day_id
+ */
+function attach_assign_days(array $timetables, array $days, int $entryDayId): array
+{
+    $out = array_fill_keys(array_keys($timetables), null);
+    $used = [];
+    $take = static function (int $ti, int $dayId) use (&$out, &$used): void {
+        $out[$ti] = $dayId;
+        $used[$dayId] = true;
+    };
+    foreach ($timetables as $ti => $tt) {
+        foreach ($days as $d) {
+            if (isset($used[$d['live_day_id']]) || $d['held_on'] === null || !$tt['month'] || !$tt['day']) {
+                continue;
+            }
+            if ((int)substr($d['held_on'], 5, 2) === (int)$tt['month'] && (int)substr($d['held_on'], 8, 2) === (int)$tt['day']) {
+                $take($ti, (int)$d['live_day_id']);
+                break;
+            }
+        }
+    }
+    foreach ($timetables as $ti => $tt) {
+        if ($out[$ti] !== null || ($tt['label'] ?? '') === '') {
+            continue;
+        }
+        foreach ($days as $d) {
+            if (!isset($used[$d['live_day_id']]) && $d['label'] === $tt['label']) {
+                $take($ti, (int)$d['live_day_id']);
+                break;
+            }
+        }
+    }
+    foreach ($timetables as $ti => $tt) {
+        if ($out[$ti] === null && !isset($used[$entryDayId])) {
+            $take($ti, $entryDayId);
+        }
+    }
+    return $out;
+}
+
+/** タイムテーブルの各枠を、割り当てた日程の既存バンドとバンド名で対応付ける（day_id が null なら全部「新規」） */
+function attach_match_slots(PDO $pdo, array $tt): array
+{
+    $bands = !empty($tt['day_id']) ? attach_day_bands($pdo, (int)$tt['day_id']) : [];
     // 各枠を既存バンドとバンド名で対応付ける。名簿の自動対応付け（match_roster_band）を使い回すので、形をそろえる
     $candidates = array_map(static fn($b) => [
         'band_name' => $b['name'],
@@ -149,9 +218,9 @@ function build_attach_plan(PDO $pdo, array $plan, array $target): array
         'members' => [],
     ], $bands);
     $taken = []; // 既存バンド1つは1枠にだけ対応させる（先に見つかった枠が優先）
-    foreach ($plan['timetables'][0]['slots'] as &$slot) {
+    foreach ($tt['slots'] as &$slot) {
         $slot['band_id'] = null;
-        if (!$slot['is_band']) {
+        if (!$slot['is_band'] || !$candidates) {
             continue;
         }
         $i = match_roster_band($slot, $candidates);
@@ -161,7 +230,7 @@ function build_attach_plan(PDO $pdo, array $plan, array $target): array
         }
     }
     unset($slot); // foreach の参照(&)は使い終わったら必ず unset
-    return $plan;
+    return $tt;
 }
 
 /**
@@ -178,31 +247,51 @@ function commit_attach_plan(PDO $pdo, array $plan, array $input): int
     if ($target === null) {
         throw new RuntimeException('追加先の日程が見つかりません（削除された可能性があります）');
     }
-    $dayId = (int)$target['live_day_id'];
     $liveId = (int)$target['live_id'];
-    $tt = $plan['timetables'][0] ?? null;
-    if ($tt === null) {
+    if (!$plan['timetables']) {
         throw new RuntimeException('追加する内容がありません');
     }
-    $form = $input['tt'][0] ?? [];
     $rosterChoices = roster_choices($plan);
     assert_roster_unique($plan, $input);
 
-    // 既存バンド: band_id => 行。フォームの band_id はこの中にあるものだけ受け付ける（他の日程のバンドを書き換えさせない）
-    $existing = array_column(attach_day_bands($pdo, $dayId), null, 'band_id');
-    [$rows, $breakRows] = collect_slot_rows($tt, $form, $rosterChoices, '');
-    $used = [];
-    foreach ($rows as $r) {
-        if ($r['band_id'] === null) {
+    // 日程ごとの追加先。フォームの日程はこのライブの日程だけ受け付ける（他のライブを書き換えさせない）。空欄は追加しない
+    $liveDays = array_column(attach_live_days($pdo, $liveId), null, 'live_day_id');
+    $jobs = []; // [tt の番号 => [dayId, rows, breakRows, existing, used]]
+    $usedDays = [];
+    foreach ($plan['timetables'] as $ti => $tt) {
+        $form = $input['tt'][$ti] ?? [];
+        $dayRaw = array_key_exists('day', $form) ? (string)$form['day'] : (string)($tt['day_id'] ?? '');
+        if ($dayRaw === '') {
             continue;
         }
-        if (!isset($existing[$r['band_id']])) {
-            throw new RuntimeException('対応させたバンドがこの日程にありません。プレビューを開き直してください');
+        $dayId = ctype_digit($dayRaw) ? (int)$dayRaw : 0;
+        if (!isset($liveDays[$dayId])) {
+            throw new RuntimeException('追加先の日程が見つかりません。プレビューを開き直してください');
         }
-        if (isset($used[$r['band_id']])) {
-            throw new RuntimeException("「{$existing[$r['band_id']]['name']}」を2つの枠に対応させています。1つの枠だけにしてください");
+        if (isset($usedDays[$dayId])) {
+            throw new RuntimeException("日程「{$liveDays[$dayId]['label']}」に2つのタイムテーブルを入れようとしています。1つだけにしてください");
         }
-        $used[$r['band_id']] = true;
+        $usedDays[$dayId] = true;
+        // 既存バンド: band_id => 行。フォームの band_id はこの中にあるものだけ受け付ける（他の日程のバンドを書き換えさせない）
+        $existing = array_column(attach_day_bands($pdo, $dayId), null, 'band_id');
+        [$rows, $breakRows] = collect_slot_rows($tt, $form, $rosterChoices, '');
+        $used = [];
+        foreach ($rows as $r) {
+            if ($r['band_id'] === null) {
+                continue;
+            }
+            if (!isset($existing[$r['band_id']])) {
+                throw new RuntimeException('対応させたバンドがこの日程にありません。プレビューを開き直してください');
+            }
+            if (isset($used[$r['band_id']])) {
+                throw new RuntimeException("「{$existing[$r['band_id']]['name']}」を2つの枠に対応させています。1つの枠だけにしてください");
+            }
+            $used[$r['band_id']] = true;
+        }
+        $jobs[$ti] = [$dayId, $rows, $breakRows, $existing, $used];
+    }
+    if (!$jobs) {
+        throw new RuntimeException('追加先の日程を選んでください');
     }
 
     $pdo->beginTransaction();
@@ -210,56 +299,63 @@ function commit_attach_plan(PDO $pdo, array $plan, array $input): int
         $isTimetable = $attach['mode'] === 'timetable';
         $isTimetableFile = $isTimetable && empty($attach['from_roster']); // 文言用: 名簿だけから作ったときは「名簿を追加」
         $op = change_begin($pdo, 'import', $isTimetableFile ? 'タイムテーブルを追加' : '名簿を追加', $liveId);
-        change_capture_day($pdo, $op, $dayId); // 変更前の日程（休憩・全バンド・メンバー）を履歴に残す
         $bandRosters = [];
         $overwriteIds = []; // 名簿で入れ直すバンド（プレビューでチェックされた、登録済みのバンド）
+        $registeredCount = []; // band_id => 登録済みのメンバー数（今回新しく作ったバンドは 0 人）
 
-        if ($isTimetable) {
-            // ---- 1. 出演順を振り直す ----
-            // (live_day_id, play_order) は UNIQUE なので、いきなり 1, 2, 3… を入れると「2番が2つ」になりうる。
-            // いったん全部を 1000 番台に逃がしてから入れ直す（timetable_edit.php と同じやり方）
-            $pdo->prepare('UPDATE band SET play_order = play_order + 1000 WHERE live_day_id = ?')->execute([$dayId]);
-            $update = $pdo->prepare('UPDATE band SET play_order = ?, start_time = ?, end_time = ?, song_count = COALESCE(?, song_count) WHERE band_id = ?');
-            $insert = $pdo->prepare('INSERT INTO band (live_day_id, artist_id, name, play_order, start_time, end_time, song_count, note)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-            $order = 0;
-            foreach ($rows as $r) {
-                $order++;
-                if ($r['band_id'] !== null) {
-                    // 既存バンド: 名前・メンバー・セトリはそのまま、順番と時間だけタイムテーブルに合わせる
-                    // COALESCE(?, song_count): 曲数が空欄なら今の値を残す（NULL で消さない）
-                    $update->execute([$order, $r['start'], $r['end'], $r['songs'], $r['band_id']]);
-                    $bandId = $r['band_id'];
-                } else {
-                    $insert->execute([$dayId, find_or_create_artist($pdo, $r['name']), $r['name'], $order,
-                        $r['start'], $r['end'], $r['songs'], $r['note'] !== '' ? $r['note'] : null]);
-                    $bandId = (int)$pdo->lastInsertId();
-                    change_created($pdo, $op, 'band', $bandId); // 元に戻すと、追加したバンドを消す
-                }
-                if ($r['roster'] !== null) {
-                    $bandRosters[] = [$bandId, $r['roster'], $r['overwrite']];
-                }
+        foreach ($jobs as [$dayId, $rows, $breakRows, $existing, $used]) {
+            change_capture_day($pdo, $op, $dayId); // 変更前の日程（休憩・全バンド・メンバー）を履歴に残す
+            foreach ($existing as $bid => $b) {
+                $registeredCount[$bid] = (int)$b['member_count'];
             }
-            // タイムテーブルに無かった既存バンドは消さずに最後へ（元の順番のまま）
-            $rest = $pdo->prepare('UPDATE band SET play_order = ? WHERE band_id = ?');
-            foreach ($existing as $bandId => $b) {
-                if (!isset($used[$bandId])) {
-                    $rest->execute([++$order, $bandId]);
+            if ($isTimetable) {
+                // ---- 1. 出演順を振り直す ----
+                // (live_day_id, play_order) は UNIQUE なので、いきなり 1, 2, 3… を入れると「2番が2つ」になりうる。
+                // いったん全部を 1000 番台に逃がしてから入れ直す（timetable_edit.php と同じやり方）
+                $pdo->prepare('UPDATE band SET play_order = play_order + 1000 WHERE live_day_id = ?')->execute([$dayId]);
+                $update = $pdo->prepare('UPDATE band SET play_order = ?, start_time = ?, end_time = ?, song_count = COALESCE(?, song_count) WHERE band_id = ?');
+                $insert = $pdo->prepare('INSERT INTO band (live_day_id, artist_id, name, play_order, start_time, end_time, song_count, note)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+                $order = 0;
+                foreach ($rows as $r) {
+                    $order++;
+                    if ($r['band_id'] !== null) {
+                        // 既存バンド: 名前・メンバー・セトリはそのまま、順番と時間だけタイムテーブルに合わせる
+                        // COALESCE(?, song_count): 曲数が空欄なら今の値を残す（NULL で消さない）
+                        $update->execute([$order, $r['start'], $r['end'], $r['songs'], $r['band_id']]);
+                        $bandId = $r['band_id'];
+                    } else {
+                        $insert->execute([$dayId, find_or_create_artist($pdo, $r['name']), $r['name'], $order,
+                            $r['start'], $r['end'], $r['songs'], $r['note'] !== '' ? $r['note'] : null]);
+                        $bandId = (int)$pdo->lastInsertId();
+                        $registeredCount[$bandId] = 0;
+                        change_created($pdo, $op, 'band', $bandId); // 元に戻すと、追加したバンドを消す
+                    }
+                    if ($r['roster'] !== null) {
+                        $bandRosters[] = [$bandId, $r['roster'], $r['overwrite']];
+                    }
                 }
-            }
+                // タイムテーブルに無かった既存バンドは消さずに最後へ（元の順番のまま）
+                $rest = $pdo->prepare('UPDATE band SET play_order = ? WHERE band_id = ?');
+                foreach ($existing as $bandId => $b) {
+                    if (!isset($used[$bandId])) {
+                        $rest->execute([++$order, $bandId]);
+                    }
+                }
 
-            // ---- 2. 休憩はタイムテーブルの内容で入れ直す ----
-            $pdo->prepare('DELETE FROM live_break WHERE live_day_id = ?')->execute([$dayId]);
-            insert_breaks($pdo, $dayId, $rows, $breakRows);
+                // ---- 2. 休憩はタイムテーブルの内容で入れ直す ----
+                $pdo->prepare('DELETE FROM live_break WHERE live_day_id = ?')->execute([$dayId]);
+                insert_breaks($pdo, $dayId, $rows, $breakRows);
 
-            // ---- 3. 出演順が確定したので、トリを付けられるようにする ----
-            //   ただしバンドが1組もない日程に名簿だけ入れたとき（plan['order_unset']）は、名簿の順に並べただけなので未確定のまま
-            $pdo->prepare('UPDATE live_day SET order_unset = ? WHERE live_day_id = ?')->execute([!empty($plan['order_unset']) ? 1 : 0, $dayId]);
-        } else {
-            // ---- 名簿だけ: 対応付けたバンドにメンバーを入れる（順番・時間は触らない） ----
-            foreach ($rows as $r) {
-                if ($r['band_id'] !== null && $r['roster'] !== null) {
-                    $bandRosters[] = [$r['band_id'], $r['roster'], $r['overwrite']];
+                // ---- 3. 出演順が確定したので、トリを付けられるようにする ----
+                //   ただしバンドが1組もない日程に名簿だけ入れたとき（plan['order_unset']）は、名簿の順に並べただけなので未確定のまま
+                $pdo->prepare('UPDATE live_day SET order_unset = ? WHERE live_day_id = ?')->execute([!empty($plan['order_unset']) ? 1 : 0, $dayId]);
+            } else {
+                // ---- 名簿だけ: 対応付けたバンドにメンバーを入れる（順番・時間は触らない） ----
+                foreach ($rows as $r) {
+                    if ($r['band_id'] !== null && $r['roster'] !== null) {
+                        $bandRosters[] = [$r['band_id'], $r['roster'], $r['overwrite']];
+                    }
                 }
             }
         }
@@ -269,7 +365,7 @@ function commit_attach_plan(PDO $pdo, array $plan, array $input): int
         //   触らないバンドは名簿の対象から外す（外さないと、🚩の確認依頼だけ付いてメンバーは変わらない、という中途半端な状態になる）
         $apply = [];
         foreach ($bandRosters as [$bandId, $ref, $wantOverwrite]) {
-            $registered = (int)($existing[$bandId]['member_count'] ?? 0); // 今回新しく作ったバンドは 0 人
+            $registered = $registeredCount[$bandId] ?? 0;
             if ($registered === 0) {
                 $apply[] = [$bandId, $ref];
             } elseif ($wantOverwrite) {
@@ -279,7 +375,8 @@ function commit_attach_plan(PDO $pdo, array $plan, array $input): int
         }
         register_roster_members($pdo, $plan, $input, $apply, $overwriteIds);
         link_users_to_members($pdo);
-        change_set_summary($pdo, $op, attach_title($attach) . ($isTimetableFile ? ' にタイムテーブルを追加' : ' に名簿を追加'), $liveId);
+        $labels = implode('・', array_map(static fn($j) => $liveDays[$j[0]]['label'], $jobs));
+        change_set_summary($pdo, $op, "{$target['fiscal_year']}年度 {$target['live_name']} {$labels}" . ($isTimetableFile ? ' にタイムテーブルを追加' : ' に名簿を追加'), $liveId);
         $pdo->commit();
     } catch (Throwable $e) {
         $pdo->rollBack();
@@ -294,15 +391,16 @@ function commit_attach_plan(PDO $pdo, array $plan, array $input): int
  *   roster     … ['ri:bi' => [['名前', 'パート'], ...]]（名簿の全バンド分）
  * 名前の表記ゆれ（髙/高・空白）は画面側で見比べるときにそろえる。
  */
-function attach_compare_data(PDO $pdo, array $plan, int $dayId): array
+function attach_compare_data(PDO $pdo, array $plan, int $liveId): array
 {
     $st = $pdo->prepare('SELECT bm.band_id, m.name, i.short_name
         FROM band_member bm
         JOIN band b ON b.band_id = bm.band_id
         JOIN member m ON m.member_id = bm.member_id
         JOIN instrument i ON i.instrument_id = bm.instrument_id
-        WHERE b.live_day_id = ? ORDER BY i.sort_order, m.name');
-    $st->execute([$dayId]);
+        JOIN live_day d ON d.live_day_id = b.live_day_id
+        WHERE d.live_id = ? ORDER BY i.sort_order, m.name');
+    $st->execute([$liveId]);
     $registered = [];
     foreach ($st as $r) {
         $registered[(int)$r['band_id']][] = [$r['name'], $r['short_name']];
