@@ -111,6 +111,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupAlbumAdd();
   setupRosterColumns();
   setupTimetableColumns();
+  setupTimetableMembers();
   setupTimetableFollow();
   setupPicks();
   setupLiveImages();

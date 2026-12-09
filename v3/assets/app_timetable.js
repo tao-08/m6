@@ -242,6 +242,87 @@ function setupTimetableColumns() {
 }
 
 /* ---------------------------------------------------------------------
+ * タイムテーブル編集（timetable_edit.php）: スマホの出演者の編集シート
+ *   スマホは出演者を枠なしの小さな文字（楽器ラベル + 名前）で並べ、✎（[data-tt-members-edit]）か名前を押すと、下のシート（#tt-members-sheet）で編集する。
+ *   シートはフォームの中に1つだけ置き、開くとき行の出演者のセルの中身（楽器ラベル・隠し項目・入力欄）をそのまま移す。閉じたら行に戻す。
+ *   要素ごと移すので、名前の色分け・入力候補・送信はそのまま（シートもフォームの中なので送信に含まれる）。
+ *   名前が空の欄は td.is-blank（CSS で隠す。シートには出るので、そこで足せる）
+ * ------------------------------------------------------------------- */
+function setupTimetableMembers() {
+  const sheet = document.getElementById('tt-members-sheet');
+  if (!sheet) return;
+  const list = sheet.querySelector('[data-tt-sheet-list]');
+  const narrow = window.matchMedia('(max-width: 600px)');
+  const memberCells = (tr) => [...tr.children].slice(5); // 6列目から（出演者）
+  const mark = (input) => input.closest('td')?.classList.toggle('is-blank', input.value.trim() === '');
+  document.querySelectorAll('[data-tt-table] [data-name-cell]').forEach(mark);
+  document.addEventListener('input', (e) => { if (e.target.matches('[data-tt-table] [data-name-cell]')) mark(e.target); });
+
+  const palette = (value) => sheet.querySelector(`[data-tt-palette] [data-choice="${CSS.escape(value)}"]`)?.firstElementChild;
+  // 楽器を選び直したら、行のラベルを入れ替える（ラベル = 1つ目の楽器 + コーラスあり + 2つ目の楽器）
+  const refreshLabel = (row) => {
+    const edit = row.querySelector('[data-tt-inst-edit]');
+    const label = row.querySelector('[data-tt-badges]');
+    if (!edit || !label) return;
+    const [main, second] = edit.querySelectorAll('select');
+    const cho = edit.querySelector('[data-cho-toggle] button[aria-pressed="true"]');
+    const choBadge = cho && sheet.querySelector('[data-tt-palette] [data-cho-badge]')?.firstElementChild;
+    label.replaceChildren(...[palette(main.value), choBadge, second?.value ? palette(second.value) : null].filter(Boolean).map((n) => n.cloneNode(true)));
+  };
+  list.addEventListener('change', (e) => { const row = e.target.closest('.tt-sheet__row'); if (row) refreshLabel(row); });
+  list.addEventListener('click', (e) => {
+    const row = e.target.closest('.tt-sheet__row');
+    if (!row) return;
+    if (e.target.closest('[data-cho-toggle]')) { setTimeout(() => refreshLabel(row), 0); return; }
+    const label = e.target.closest('.tt-sheet__label');
+    if (label && !row.classList.contains('is-locked') && row.querySelector('[data-tt-inst-edit]')) row.classList.toggle('is-open');
+  });
+
+  let moved = []; // [{ td, nodes, row }] 閉じたときに戻す
+  document.addEventListener('click', (e) => {
+    if (!narrow.matches) return;
+    const btn = e.target.closest('[data-tt-members-edit]');
+    const chip = !btn && e.target.closest('[data-tt-table] tbody tr td:nth-child(n+6)');
+    const tr = (btn || chip)?.closest('tr');
+    if (!tr) return;
+    sheet.querySelector('.modal__title').textContent = tr.querySelector('[data-band-name]')?.value || '';
+    list.replaceChildren();
+    moved = memberCells(tr).map((td) => {
+      const row = document.createElement('div');
+      row.className = 'tt-sheet__row';
+      if (td.hasAttribute('data-locked')) row.classList.add('is-locked');
+      const nodes = [...td.childNodes].filter((n) => n.nodeType === 1);
+      const badges = nodes.find((n) => n.matches('[data-tt-badges]'));
+      const edit = nodes.find((n) => n.matches('[data-tt-inst-edit]'));
+      const input = nodes.find((n) => n.matches('[data-name-cell]'));
+      const label = document.createElement(row.classList.contains('is-locked') || !edit ? 'div' : 'button');
+      label.className = 'tt-sheet__label';
+      if (label.tagName === 'BUTTON') { label.type = 'button'; label.setAttribute('aria-label', '楽器を変える'); }
+      if (badges) label.append(badges);
+      row.append(label);
+      if (input) row.append(input);
+      nodes.filter((n) => n !== badges && n !== edit && n !== input).forEach((n) => row.append(n)); // 隠し項目
+      if (edit) row.append(edit);
+      row.style.setProperty('--i', list.children.length);
+      list.append(row);
+      return { td, row, label };
+    });
+    sheet.showModal();
+  });
+  sheet.addEventListener('close', () => {
+    moved.forEach(({ td, row, label }) => {
+      const badges = label.firstElementChild;
+      td.append(...[badges, ...row.querySelectorAll(':scope > :not(.tt-sheet__label)')].filter(Boolean));
+      const input = td.querySelector('[data-name-cell]');
+      if (input) mark(input);
+    });
+    moved = [];
+    list.replaceChildren();
+  });
+  sheet.querySelector('[data-tt-sheet-close]').addEventListener('click', () => sheet.close());
+}
+
+/* ---------------------------------------------------------------------
  * タイムテーブル編集（timetable_edit.php）: 時刻の「追随」
  *   表の「開始」の見出しにある 🔗（[data-tt-follow]）が ON の間、時刻を変えると下の行の時刻も同じ分だけ一緒にずれる。
  *   ページ内の全部の日程が同じ状態（既定は ON。保存はしない）。ずれた結果を入力欄に入れるだけで、保存は今までどおりフォームの送信。
@@ -355,7 +436,7 @@ function setupTimetableFollow() {
     });
   });
 
-  // ---- オムニバスの一括チェック（見出しのチェックで、その日程の（外せるものすべて）を切り替える） ----
+  // ---- オムニバスの一括チェック（見出しのチェックで、その日程の（外せるものすべて）を切り替える。管理者以外の見た目だけ） ----
   document.addEventListener('change', (e) => {
     const all = e.target.closest?.('[data-omnibus-all]');
     if (!all) return;
