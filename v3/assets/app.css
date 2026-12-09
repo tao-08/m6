@@ -4070,3 +4070,7 @@ span.signal { cursor: default; }
 /* 管理者のタイムテーブル編集: ドラッグ中はカードごと浮かせる（セルごとの背景・影は付けない） */
 .tt-v2 .table--tt tr.is-dragging td { background: none; box-shadow: none; }
 .tt-v2 .table--tt tr.is-dragging { position: relative; z-index: 3; background: var(--surface); box-shadow: var(--shadow-pop); border-radius: var(--r-md); }
+
+/* 管理者のタイムテーブル編集: 開始と終了の間に 〜 */
+.tt-v2 .table--tt td[data-time] + td[data-time] { position: relative; margin-left: 12px; }
+.tt-v2 .table--tt td[data-time] + td[data-time]::before { content: "〜"; position: absolute; left: -14px; top: 50%; width: 14px; transform: translateY(-50%); text-align: center; color: var(--muted); font-size: var(--fs-sm); pointer-events: none; }
