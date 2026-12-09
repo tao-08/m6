@@ -35,6 +35,7 @@ require_login();
 
 $pdo = db();
 $liveId = (int)($_GET['id'] ?? 0);
+$v2 = is_admin(); // 新しい見た目（スマホのカード・出演者のシート・楽器の編集・オムニバスのピル）は管理者だけ。ほかの人は今までの表
 $live = live_or_404($pdo, $liveId);
 
 // ---- 日程・バンド・メンバー（live.php と同じく SQL 3回でまとめて取る = N+1 にしない） ----
@@ -163,7 +164,7 @@ if (is_post()) {
                 // 楽器: シートで選んだ値（inst / cho / inst2）があればそれ。無ければ（列を足しただけの欄など）前の人の楽器を引き継ぐ
                 $insts = null;
                 $chosen = [];
-                if (is_string($m['inst'] ?? null) && $m['inst'] !== '') {
+                if ($v2 && is_string($m['inst'] ?? null) && $m['inst'] !== '') {
                     $cho = ($m['cho'] ?? '') === '1';
                     $choice2 = is_string($m['inst2'] ?? null) ? $m['inst2'] : '';
                     $insts = [...instruments_for_choice($m['inst'], $cho), ...($choice2 !== '' ? instruments_for_choice($choice2) : [])];
@@ -389,7 +390,7 @@ render_header('タイムテーブルを編集', 'lives'); ?>
 <template id="tpl-tt-break"><table><tbody><?php render_break_row('__N__', '__DAY__', ['name' => '休憩', 'start_time' => null, 'end_time' => null], 1, true); ?></tbody></table></template>
 
 <!-- data-pack: 送信時に JS が全項目を JSON 1個にまとめる（read_form_input() の説明参照） -->
-<form method="post" class="tt-form" data-pack<?= unsaved_attr() ?>>
+<form method="post" class="tt-form<?= $v2 ? ' tt-v2' : '' ?>" data-pack<?= unsaved_attr() ?>>
     <?= csrf_field() ?>
     <?= render_suggest_datalist('member-names', array_keys($allNames), $allNames) ?>
 
@@ -415,7 +416,7 @@ render_header('タイムテーブルを編集', 'lives'); ?>
                 <div class="tt-actions">
                     <?php if ($dayBands): ?>
                         <button type="button" class="btn btn--ghost btn--sm" data-add-tt-break data-day="<?= $dayId ?>">＋ 休憩を追加</button>
-                        <button type="button" class="tt-follow tt-follow--bar" data-tt-follow aria-pressed="true" title="追随" aria-label="追随"><?= icon('link') ?></button>
+                        <?php if ($v2): ?><button type="button" class="tt-follow tt-follow--bar" data-tt-follow aria-pressed="true" title="追随" aria-label="追随"><?= icon('link') ?></button><?php endif; ?>
                         <button type="button" class="btn btn--ghost btn--sm" data-add-tt-col>＋ 列を追加</button>
                     <?php endif; ?>
                     <!-- 修正されたタイムテーブルの画像・CSV・Excel・PDF を取り込む（import.php?day= → lib/import/attach.php。バンド名で既存バンドに対応付けるプレビューで確認してから反映。
@@ -432,7 +433,8 @@ render_header('タイムテーブルを編集', 'lives'); ?>
                     <thead><tr>
                         <th aria-label="並び替え"></th><th>順</th><th title="並び替えても時間はその位置に残る">開始
                             <!-- 追随のトグル（ON: 時刻を変えると、それより下の時刻も一緒にずれる。assets/app_timetable.js の setupTimetableFollow。全日程で同じ状態） -->
-                            <button type="button" class="tt-follow" data-tt-follow aria-pressed="true" title="追随"><?= icon('link') ?></button></th><th title="並び替えても時間はその位置に残る">終了</th><th>バンド名</th>
+                            <button type="button" class="tt-follow" data-tt-follow aria-pressed="true" title="追随"><?= icon('link') ?></button></th><th title="並び替えても時間はその位置に残る">終了</th><th>バンド名<?php if (!$v2): ?>
+                            <label class="tt-omnibus" <?= tip_attr('すべてオムニバス') ?>><input type="checkbox" data-omnibus-all aria-label="すべてオムニバス"><?= icon('library_music') ?></label><?php endif; ?></th>
                         <th colspan="<?= $cols ?>" data-tt-members-head>出演者</th>
                     </tr></thead>
                     <!-- data-sortable: 左端の ≡ をドラッグで行を並び替える（assets/app_timetable.js の setupSlotSort）。
@@ -460,9 +462,9 @@ render_header('タイムテーブルを編集', 'lives'); ?>
                                 <?= check_picker($p, (int)$b['needs_check'], array_column(array_filter($members, static fn($m) => $m['id'] !== null), 'name', 'id'), $b['check_who'] ?? [], '',
                                     array_keys(array_filter($instsOf[$id] ?? [], static fn($insts) => in_array(instrument_id_by_short('Vo'), $insts, true)))) ?>
                                 <!-- オムニバス（まとめてチェック）。すでにオムニバスのバンドは外せない（曲の編集で外す） -->
-                                <label class="tt-omnibus" <?= tip_attr('曲ごとにアーティストが違うバンド') ?>><input type="checkbox" name="<?= $p ?>[omnibus]" value="1" data-omnibus-check<?= $b['is_omnibus'] ? ' checked disabled' : '' ?>>オムニバス</label>
-                                <?php // スマホ: 出演者は小さな文字で並べ、これで下のシートを開いて編集する（PC では CSS で隠す。JS: setupTimetableMembers） ?>
-                                <button type="button" class="btn-move btn-row-edit tt-members-edit" data-tt-members-edit aria-label="出演者を編集" title="出演者を編集"><?= icon('edit') ?></button></div></td>
+                                <?php if ($v2): ?><label class="tt-omnibus" <?= tip_attr('曲ごとにアーティストが違うバンド') ?>><input type="checkbox" name="<?= $p ?>[omnibus]" value="1" data-omnibus-check<?= $b['is_omnibus'] ? ' checked disabled' : '' ?>>オムニバス</label><?php else: ?><label class="tt-omnibus" <?= tip_attr('オムニバス') ?>><input type="checkbox" name="<?= $p ?>[omnibus]" value="1" data-omnibus-check<?= $b['is_omnibus'] ? ' checked disabled' : '' ?> aria-label="オムニバス"><?= icon('library_music') ?></label><?php endif; ?>
+                                <?php if ($v2): ?><?php // スマホ: 出演者は小さな文字で並べ、これで下のシートを開いて編集する（PC では CSS で隠す。JS: setupTimetableMembers） ?>
+                                <button type="button" class="btn-move btn-row-edit tt-members-edit" data-tt-members-edit aria-label="出演者を編集" title="出演者を編集"><?= icon('edit') ?></button><?php endif; ?></div></td>
                             <?php for ($n = 0; $n < $cols; $n++):
                                 $m = $members[$n] ?? ['id' => null, 'name' => '', 'locked' => false];
                                 $stt = $nameStatus["$id-$n"] ?? ['status' => '', 'hint' => '', 'suggest' => []]; ?>
@@ -474,9 +476,9 @@ render_header('タイムテーブルを編集', 'lives'); ?>
                                 } else {
                                     $mc = member_choice($instsOf[$id][(int)$m['id']] ?? []);
                                 }
-                                $canEditInst = $mc !== null && !$m['locked']; ?>
+                                $canEditInst = $v2 && $mc !== null && !$m['locked']; ?>
                                 <td<?= $m['locked'] ? ' class="is-locked" data-locked' : '' ?>>
-                                    <?php if ($mc !== null): ?>
+                                    <?php if ($v2 && $mc !== null): ?>
                                         <span data-tt-badges class="tt-badges"><?= choice_badge($mc['choice']) ?><?= $mc['cho'] ? choice_badge((string)instrument_id_by_short('Cho')) : '' ?><?= $mc['choice2'] !== '' ? choice_badge($mc['choice2']) : '' ?></span>
                                     <?php endif; ?>
                                     <?php if ($canEditInst): $q = $p . '[m][' . $n . ']'; ?>
@@ -506,6 +508,7 @@ render_header('タイムテーブルを編集', 'lives'); ?>
     <!-- JS が「＋ 休憩を追加」で使う、次の休憩の番号（disabled なので送信はされない） -->
     <input type="hidden" value="<?= $breakNo ?>" data-next-break disabled>
 
+    <?php if ($v2): ?>
     <?php // スマホの出演者の編集シート。フォームの中に置く（入力欄を移しても送信に含まれるように）。閉じるボタンは type=button（入れ子の form は作れない） ?>
     <dialog class="modal modal--sheet" id="tt-members-sheet" aria-labelledby="tt-members-sheet-title">
         <div class="modal__body"><div class="sheet__head">
@@ -520,6 +523,7 @@ render_header('タイムテーブルを編集', 'lives'); ?>
             <?php foreach (VOCAL_ROLES as $key => $role): if ($role['also'] !== null): ?><span data-choice="vo:<?= h($key) ?>"><?= choice_badge("vo:$key") ?></span><?php endif; endforeach; ?>
         </div>
     </dialog>
+    <?php endif; ?>
 
     <div class="sticky-actions">
         <button class="btn btn--primary" type="submit">保存する</button>

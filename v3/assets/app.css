@@ -1633,14 +1633,15 @@ button.flag-toggle { border: 0; background: none; font: inherit; } /* 確認済�
 @media (prefers-reduced-motion: reduce) { .tt-sheet__row, .tt-sheet__row.is-open .tt-inst-edit, .tt-sheet__label .part { animation: none; } }
 .tt-sheet__row.is-locked { opacity: .5; }
 .tt-sheet__row.is-locked .tt-sheet__label { cursor: default; }
-/* オムニバスの切り替え（タイムテーブル編集）: アイコンだと意味が分からないので「オムニバス」の文字のピル。ON で赤く塗る */
-.tt-omnibus { position: relative; padding: 0 9px; border: 1px solid var(--border); border-radius: var(--r-full); background: var(--surface);
+.tt-omnibus { display: inline-flex; align-items: center; gap: 2px; cursor: pointer; }
+/* オムニバスの切り替え（管理者の新しい見た目 .tt-v2）: アイコンだと意味が分からないので「オムニバス」の文字のピル。ON で赤く塗る */
+.tt-v2 .tt-omnibus { position: relative; gap: 0; padding: 0 9px; border: 1px solid var(--border); border-radius: var(--r-full); background: var(--surface);
   color: var(--muted); font: 700 var(--fs-xs)/1 var(--font); white-space: nowrap; cursor: pointer; transition: background-color var(--t-fast) ease, border-color var(--t-fast) ease, color var(--t-fast) ease; }
-.tt-omnibus input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.tt-omnibus:hover { color: var(--text); }
-.tt-omnibus:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
-.tt-omnibus:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.tt-omnibus:has(input:disabled) { cursor: default; opacity: .7; }
+.tt-v2 .tt-omnibus input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.tt-v2 .tt-omnibus:hover { color: var(--text); }
+.tt-v2 .tt-omnibus:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.tt-v2 .tt-omnibus:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tt-v2 .tt-omnibus:has(input:disabled) { cursor: default; opacity: .7; }
 .tt-band-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; } /* タイムテーブル編集: バンド名の横に旗 */
 /* 🚩 の入力部品（check_picker）: 旗を立てたときだけ「理由」「誰について」のトグルボタンを出す。中身はチェックボックス */
 .check-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
@@ -3431,26 +3432,38 @@ button.ttb-m { cursor: pointer; text-decoration: underline dotted; }
   .tt-form .legend .icon { font-size: 14px; }
   .tt-form .table-scroll { margin: 0; border-radius: 0 0 var(--r-lg) var(--r-lg); }
 
+  /* 管理者以外: 今までの見た目（左の5列が画面に収まり、出演者は右へスクロール） */
+  .tt-form:not(.tt-v2) .table--tt {
+    --tt-w1: 28px; --tt-w2: 20px; --tt-wt: 62px; /* ≡ / 順 / 開始・終了 */
+    --tt-name: max(150px, calc(100vw - 8px - var(--tt-w1) - var(--tt-w2) - 2 * var(--tt-wt))); /* バンド名 = 残り全部（画面幅 - 表の外の余白 8px） */
+  }
+  .tt-form:not(.tt-v2) .table--tt th, .tt-form:not(.tt-v2) .table--tt td { padding: 6px 3px; box-sizing: border-box; }
+  .tt-form:not(.tt-v2) .table--tt th { padding-block: 8px; white-space: nowrap; }
+  .tt-form:not(.tt-v2) .table--tt th:nth-child(1), .tt-form:not(.tt-v2) .table--tt td:nth-child(1) { width: var(--tt-w1); min-width: var(--tt-w1); max-width: var(--tt-w1); padding-inline: 0; text-align: center; }
+  .tt-form:not(.tt-v2) .table--tt th:nth-child(2), .tt-form:not(.tt-v2) .table--tt td:nth-child(2) { width: var(--tt-w2); min-width: var(--tt-w2); max-width: var(--tt-w2); padding-inline: 0; text-align: center; }
+  .tt-form:not(.tt-v2) .table--tt th:nth-child(3), .tt-form:not(.tt-v2) .table--tt th:nth-child(4), .tt-form:not(.tt-v2) .table--tt td[data-time] { width: var(--tt-wt); min-width: var(--tt-wt); max-width: var(--tt-wt); }
+  .tt-form:not(.tt-v2) .table--tt th:nth-child(5), .tt-form:not(.tt-v2) .table--tt td:nth-child(5) { width: var(--tt-name); min-width: var(--tt-name); }
+  .tt-form:not(.tt-v2) .table--tt td:nth-child(n+6) { min-width: 120px; } /* 出演者（右へスクロール） */
   /* 1バンド = 1枚のカード（横スクロールなし）: 1行目 ≡ 順 開始 終了 / 2行目 バンド名 + 旗・オムニバス・✎ / 3行目〜 出演者（小さく並べる。✎ で入力欄に切り替え） */
-  .table--tt, .table--tt thead, .table--tt tbody { display: block; width: 100%; }
-  .table--tt tr { display: flex; flex-wrap: wrap; align-items: center; padding: 6px 6px 8px; border-bottom: 1px solid var(--border); }
-  .table--tt th, .table--tt td { display: block; box-sizing: border-box; min-width: 0; padding: 3px; border: 0; }
-  .table--tt th { padding-block: 4px; white-space: nowrap; }
-  .table--tt th:nth-child(1), .table--tt td:nth-child(1) { flex: 0 0 28px; padding: 0; text-align: center; }
-  .table--tt th:nth-child(2), .table--tt td:nth-child(2) { flex: 0 0 22px; padding: 0; text-align: center; }
-  .table--tt th:nth-child(3), .table--tt th:nth-child(4), .table--tt td[data-time] { flex: 1 1 0; }
-  .table--tt th:nth-child(5), .table--tt td:nth-child(5) { flex: 1 1 100%; }
-  .table--tt thead { display: none; } /* 見出し行は無し（追随は上のボタン列へ） */
-  .tt-follow--bar { display: inline-flex; padding: 8px; }
-  .tt-follow--bar .icon { font-size: 20px; }
-  .table--tt .tt-members-edit { display: inline-flex; margin-left: auto; }
+  .tt-v2 .table--tt, .tt-v2 .table--tt thead, .tt-v2 .table--tt tbody { display: block; width: 100%; }
+  .tt-v2 .table--tt tr { display: flex; flex-wrap: wrap; align-items: center; padding: 6px 6px 8px; border-bottom: 1px solid var(--border); }
+  .tt-v2 .table--tt th, .tt-v2 .table--tt td { display: block; box-sizing: border-box; min-width: 0; padding: 3px; border: 0; }
+  .tt-v2 .table--tt th { padding-block: 4px; white-space: nowrap; }
+  .tt-v2 .table--tt th:nth-child(1), .tt-v2 .table--tt td:nth-child(1) { flex: 0 0 28px; padding: 0; text-align: center; }
+  .tt-v2 .table--tt th:nth-child(2), .tt-v2 .table--tt td:nth-child(2) { flex: 0 0 22px; padding: 0; text-align: center; }
+  .tt-v2 .table--tt th:nth-child(3), .tt-v2 .table--tt th:nth-child(4), .tt-v2 .table--tt td[data-time] { flex: 1 1 0; }
+  .tt-v2 .table--tt th:nth-child(5), .tt-v2 .table--tt td:nth-child(5) { flex: 1 1 100%; }
+  .tt-v2 .table--tt thead { display: none; } /* 見出し行は無し（追随は上のボタン列へ） */
+  .tt-v2 .tt-follow--bar { display: inline-flex; padding: 8px; }
+  .tt-v2 .tt-follow--bar .icon { font-size: 20px; }
+  .tt-v2 .table--tt .tt-members-edit { display: inline-flex; margin-left: auto; }
   /* 出演者: 枠なしの小さな文字（楽器ラベル + 名前）で並べる。押すとシートで編集。空の欄は出さない */
-  .table--tt td:nth-child(n+6) { display: flex; align-items: center; gap: 3px; flex: 0 1 auto; padding: 1px 6px 1px 0; cursor: pointer; }
-  .table--tt td:nth-child(n+6).is-blank { display: none; }
-  .table--tt td:nth-child(n+6) .tt-badges { display: inline-flex; gap: 2px; flex: none; margin: 0; }
-  .table--tt td:nth-child(n+6) .tt-badges .part { min-width: 0; padding-inline: 5px; font-size: var(--fs-2xs); }
-  .table--tt td:nth-child(n+6) input.name-input { flex: 0 1 auto; width: 6em; min-width: 0; height: auto; padding: 0; border: 0; background: none; box-shadow: none; pointer-events: none; font-size: var(--fs-sm) !important; font-weight: 400; text-overflow: clip; }
-  @supports (field-sizing: content) { .table--tt td:nth-child(n+6) input.name-input { width: auto; field-sizing: content; max-width: 9em; } }
+  .tt-v2 .table--tt td:nth-child(n+6) { display: flex; align-items: center; gap: 3px; flex: 0 1 auto; padding: 1px 6px 1px 0; cursor: pointer; }
+  .tt-v2 .table--tt td:nth-child(n+6).is-blank { display: none; }
+  .tt-v2 .table--tt td:nth-child(n+6) .tt-badges { display: inline-flex; gap: 2px; flex: none; margin: 0; }
+  .tt-v2 .table--tt td:nth-child(n+6) .tt-badges .part { min-width: 0; padding-inline: 5px; font-size: var(--fs-2xs); }
+  .tt-v2 .table--tt td:nth-child(n+6) input.name-input { flex: 0 1 auto; width: 6em; min-width: 0; height: auto; padding: 0; border: 0; background: none; box-shadow: none; pointer-events: none; font-size: var(--fs-sm) !important; font-weight: 400; text-overflow: clip; }
+  @supports (field-sizing: content) { .tt-v2 .table--tt td:nth-child(n+6) input.name-input { width: auto; field-sizing: content; max-width: 9em; } }
   .table--tt .drag-handle { padding: 8px 2px; font-size: var(--fs-2xl); } /* 指で押しやすい高さ */
   .table--tt .tt-follow { margin-left: 0; padding: 0; }
   .table--tt .tt-follow .icon { font-size: 14px; }
@@ -3470,14 +3483,14 @@ button.ttb-m { cursor: pointer; text-decoration: underline dotted; }
   .table--tt .check-picker__body { min-width: 0; }
 
   /* 休憩: 1行（≡ ◯ 開始 終了 名前 ✕） */
-  .table--tt tr.tt-break { flex-wrap: nowrap; padding-block: 4px; background: var(--surface-2); }
-  .table--tt tr.tt-break td { background: none; }
-  .table--tt tr.tt-break td[data-time] { flex: 0 0 62px; }
-  .table--tt tr.tt-break td:nth-child(5) { flex: 1 1 0; }
-  .table--tt tr.tt-break td[data-break-fill] { flex: 0 0 auto; }
+  .tt-v2 .table--tt tr.tt-break { flex-wrap: nowrap; padding-block: 4px; background: var(--surface-2); }
+  .tt-v2 .table--tt tr.tt-break td { background: none; }
+  .tt-v2 .table--tt tr.tt-break td[data-time] { flex: 0 0 62px; }
+  .tt-v2 .table--tt tr.tt-break td:nth-child(5) { flex: 1 1 0; }
+  .tt-v2 .table--tt tr.tt-break td[data-break-fill] { flex: 0 0 auto; }
   /* 保存ボタンは右下に小さく（行を隠さない） */
-  .tt-form .sticky-actions { width: max-content; flex-wrap: nowrap; padding: 5px; bottom: calc(var(--fab-nav) + 6px); }
-  .tt-form .sticky-actions .btn { flex: 0 0 auto; padding-inline: 18px; }
+  .tt-v2 .sticky-actions { width: max-content; flex-wrap: nowrap; padding: 5px; bottom: calc(var(--fab-nav) + 6px); }
+  .tt-v2 .sticky-actions .btn { flex: 0 0 auto; padding-inline: 18px; }
 
   /* 休憩の「この行を消す」: アイコンだけ */
   .table--tt [data-break-fill] .btn { font-size: 0; padding: 6px; gap: 0; }
@@ -3688,7 +3701,7 @@ button.ttb-m { cursor: pointer; text-decoration: underline dotted; }
  *   ・横の余白・文字サイズ・色は各クラスのまま。新しいラベルを作るときは、このリストに足す
  *   ・文中に置くラベルは .label-inline を足す（周りの文字サイズに追従して、行の中央に揃う）
  * ===================================================================== */
-:is(.part, .tag:not(.tag--flag), .se-mark, .check-badge, .job-state, .pill, .sch-step__ok, .survey-chip, .tt-omnibus) {
+:is(.part, .tag:not(.tag--flag), .se-mark, .check-badge, .job-state, .pill, .sch-step__ok, .survey-chip, .tt-v2 .tt-omnibus) {
   display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
   min-height: var(--label-h); line-height: 1;
   padding-top: max(1px, .1em) !important; padding-bottom: 0 !important;
