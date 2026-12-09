@@ -4106,5 +4106,5 @@ span.signal { cursor: default; }
 /* 時計に小さなリンクを重ねたアイコン（連動ボタン）。リンクの切れ目は OFF のとき link_off に替わる */
 .icon-combo { position: relative; display: inline-flex; }
 .icon-combo > .icon { font-size: 18px; }
-.icon-combo > .icon-combo__badge { position: absolute; right: -5px; bottom: -4px; font-size: 12px; border-radius: var(--r-full); background: var(--surface); }
+.icon-combo > .icon-combo__badge { position: absolute; right: -6px; bottom: -5px; font-size: 16px; transform: rotate(-45deg); border-radius: var(--r-full); background: var(--surface); }
 .tt-follow-btn[aria-pressed="true"] .icon-combo__badge { background: var(--accent-soft); }
