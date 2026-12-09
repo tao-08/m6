@@ -574,10 +574,13 @@ button.tab { border: 0; background: none; font: inherit; font-weight: 800; font-
 .table--tt tr .drag-handle .icon { font-size: 1.2em; vertical-align: 0; } /* ≡ は休憩の行もバンドの行と同じ大きさ */
 .tt-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .table--tt .tt-members-edit { display: none; } /* ✎ はスマホだけ（下の @media）。楽器のラベルは PC も出演者の上に出す */
-.table--tt .tt-inst { margin-bottom: 2px; }
+.table--tt .tt-inst, .table--tt .tt-badges { margin-bottom: 2px; }
+.table--tt .tt-badges { display: block; }
+.table--tt .tt-inst-edit { display: none; } /* 楽器の欄はシートの中だけで見せる */
 /* 追随のトグル（「開始」の見出しの中の小さいアイコンボタン）。ON は色付き、OFF（aria-pressed="false"）は薄く */
 .tt-follow { display: inline-flex; align-items: center; margin-left: 4px; padding: 2px; border: 0; border-radius: var(--r-sm); background: none; color: var(--accent); cursor: pointer; vertical-align: middle; }
 .tt-follow .icon { font-size: 16px; }
+.tt-follow--bar { display: none; } /* 見出し行が無いスマホだけ、上のボタン列に出す */
 .tt-follow[aria-pressed="false"] { color: var(--muted); opacity: .45; }
 .tt-follow:hover { background: var(--accent-soft); opacity: 1; }
 /* 時刻のエラー（重なり・終了が開始以前）の入力欄。変えただけでは色を付けない（追随で全行が動くので、全部が塗られてしまう） */
@@ -1613,14 +1616,20 @@ button.flag-toggle { border: 0; background: none; font: inherit; } /* 確認済�
 /* 旗の注意（band.php / band_edit.php）: 文とボタンを横に並べる */
 .check-flag { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 /* 出演者の編集シート（timetable_edit.php・スマホ）: 1人 = 楽器ラベル + 名前の入力欄。入力欄は JS が行から移してくる */
-.tt-sheet__list { display: grid; gap: 8px; }
-.tt-sheet__row { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 8px; }
-.tt-sheet__row .part { justify-self: start; }
+.tt-sheet__list { display: grid; gap: 10px; }
+.tt-sheet__row { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 4px 8px; }
+.tt-sheet__label { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 2px; padding: 4px; border: 0; border-radius: var(--r-sm); background: none; cursor: pointer; }
+.tt-sheet__label:hover, .tt-sheet__row.is-open .tt-sheet__label { background: var(--surface-2); }
 .tt-sheet__row .name-input { width: 100%; }
-/* オムニバスの切り替え（タイムテーブル編集）: アイコンだけだと意味が分からないので「オムニバス」の文字付きのピル。ON で赤く塗る */
-.tt-omnibus { position: relative; gap: 3px; padding: 0 9px 0 6px; border: 1px solid var(--border); border-radius: var(--r-full); background: var(--surface);
+.tt-sheet__row .tt-inst-edit { display: none; grid-column: 2; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tt-sheet__row.is-open .tt-inst-edit { display: flex; }
+.tt-sheet__row.is-open .tt-inst-edit select { flex: 1 1 8em; min-width: 0; }
+/* セトリに出ている人: グレーアウト（名前も楽器も変えられない） */
+.tt-sheet__row.is-locked { opacity: .5; }
+.tt-sheet__row.is-locked .tt-sheet__label { cursor: default; }
+/* オムニバスの切り替え（タイムテーブル編集）: アイコンだと意味が分からないので「オムニバス」の文字のピル。ON で赤く塗る */
+.tt-omnibus { position: relative; padding: 0 9px; border: 1px solid var(--border); border-radius: var(--r-full); background: var(--surface);
   color: var(--muted); font: 700 var(--fs-xs)/1 var(--font); white-space: nowrap; cursor: pointer; transition: background-color var(--t-fast) ease, border-color var(--t-fast) ease, color var(--t-fast) ease; }
-.tt-omnibus .icon { font-size: 16px; vertical-align: 0; }
 .tt-omnibus input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .tt-omnibus:hover { color: var(--text); }
 .tt-omnibus:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
@@ -3425,13 +3434,16 @@ button.ttb-m { cursor: pointer; text-decoration: underline dotted; }
   .table--tt th:nth-child(2), .table--tt td:nth-child(2) { flex: 0 0 22px; padding: 0; text-align: center; }
   .table--tt th:nth-child(3), .table--tt th:nth-child(4), .table--tt td[data-time] { flex: 1 1 0; }
   .table--tt th:nth-child(5), .table--tt td:nth-child(5) { flex: 1 1 100%; }
-  .table--tt thead th:nth-child(n+6) { display: none; }
+  .table--tt thead { display: none; } /* 見出し行は無し（追随は上のボタン列へ） */
+  .tt-follow--bar { display: inline-flex; padding: 8px; }
+  .tt-follow--bar .icon { font-size: 20px; }
   .table--tt .tt-members-edit { display: inline-flex; margin-left: auto; }
   /* 出演者: 枠なしの小さな文字（楽器ラベル + 名前）で並べる。押すとシートで編集。空の欄は出さない */
   .table--tt td:nth-child(n+6) { display: flex; align-items: center; gap: 3px; flex: 0 1 auto; padding: 1px 6px 1px 0; cursor: pointer; }
   .table--tt td:nth-child(n+6).is-blank { display: none; }
-  .table--tt td:nth-child(n+6) .tt-inst { display: inline-grid; flex: none; min-width: 0; padding: 0 5px; font-size: var(--fs-2xs); }
-  .table--tt td:nth-child(n+6) input.name-input { flex: 0 1 auto; width: 6em; min-width: 0; height: auto; padding: 0; border: 0; background: none; box-shadow: none; pointer-events: none; font-size: var(--fs-sm) !important; font-weight: 600; text-overflow: clip; }
+  .table--tt td:nth-child(n+6) .tt-badges { display: inline-flex; gap: 2px; flex: none; margin: 0; }
+  .table--tt td:nth-child(n+6) .tt-badges .part { min-width: 0; padding-inline: 5px; font-size: var(--fs-2xs); }
+  .table--tt td:nth-child(n+6) input.name-input { flex: 0 1 auto; width: 6em; min-width: 0; height: auto; padding: 0; border: 0; background: none; box-shadow: none; pointer-events: none; font-size: var(--fs-sm) !important; font-weight: 400; text-overflow: clip; }
   @supports (field-sizing: content) { .table--tt td:nth-child(n+6) input.name-input { width: auto; field-sizing: content; max-width: 9em; } }
   .table--tt .drag-handle { padding: 8px 2px; font-size: var(--fs-2xl); } /* 指で押しやすい高さ */
   .table--tt .tt-follow { margin-left: 0; padding: 0; }

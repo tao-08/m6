@@ -258,7 +258,27 @@ function setupTimetableMembers() {
   document.querySelectorAll('[data-tt-table] [data-name-cell]').forEach(mark);
   document.addEventListener('input', (e) => { if (e.target.matches('[data-tt-table] [data-name-cell]')) mark(e.target); });
 
-  let moved = []; // [{ td, nodes }] 閉じたときに戻す
+  const palette = (value) => sheet.querySelector(`[data-tt-palette] [data-choice="${CSS.escape(value)}"]`)?.firstElementChild;
+  // 楽器を選び直したら、行のラベルを入れ替える（ラベル = 1つ目の楽器 + コーラスあり + 2つ目の楽器）
+  const refreshLabel = (row) => {
+    const edit = row.querySelector('[data-tt-inst-edit]');
+    const label = row.querySelector('[data-tt-badges]');
+    if (!edit || !label) return;
+    const [main, second] = edit.querySelectorAll('select');
+    const cho = edit.querySelector('[data-cho-toggle] button[aria-pressed="true"]');
+    const choBadge = cho && sheet.querySelector('[data-tt-palette] [data-cho-badge]')?.firstElementChild;
+    label.replaceChildren(...[palette(main.value), choBadge, second?.value ? palette(second.value) : null].filter(Boolean).map((n) => n.cloneNode(true)));
+  };
+  list.addEventListener('change', (e) => { const row = e.target.closest('.tt-sheet__row'); if (row) refreshLabel(row); });
+  list.addEventListener('click', (e) => {
+    const row = e.target.closest('.tt-sheet__row');
+    if (!row) return;
+    if (e.target.closest('[data-cho-toggle]')) { setTimeout(() => refreshLabel(row), 0); return; }
+    const label = e.target.closest('.tt-sheet__label');
+    if (label && !row.classList.contains('is-locked') && row.querySelector('[data-tt-inst-edit]')) row.classList.toggle('is-open');
+  });
+
+  let moved = []; // [{ td, nodes, row }] 閉じたときに戻す
   document.addEventListener('click', (e) => {
     if (!narrow.matches) return;
     const btn = e.target.closest('[data-tt-members-edit]');
@@ -270,21 +290,28 @@ function setupTimetableMembers() {
     moved = memberCells(tr).map((td) => {
       const row = document.createElement('div');
       row.className = 'tt-sheet__row';
-      const nodes = [...td.childNodes];
-      const badges = nodes.filter((n) => n.nodeType === 1 && n.matches('[data-tt-inst]'));
-      const rest = nodes.filter((n) => !badges.includes(n));
-      const label = document.createElement('div');
-      label.append(...badges);
-      row.append(label, ...rest.filter((n) => n.nodeType === 1 && n.type !== 'hidden'));
-      row.append(...rest.filter((n) => n.nodeType === 1 && n.type === 'hidden'));
+      if (td.hasAttribute('data-locked')) row.classList.add('is-locked');
+      const nodes = [...td.childNodes].filter((n) => n.nodeType === 1);
+      const badges = nodes.find((n) => n.matches('[data-tt-badges]'));
+      const edit = nodes.find((n) => n.matches('[data-tt-inst-edit]'));
+      const input = nodes.find((n) => n.matches('[data-name-cell]'));
+      const label = document.createElement(row.classList.contains('is-locked') || !edit ? 'div' : 'button');
+      label.className = 'tt-sheet__label';
+      if (label.tagName === 'BUTTON') { label.type = 'button'; label.setAttribute('aria-label', '楽器を変える'); }
+      if (badges) label.append(badges);
+      row.append(label);
+      if (input) row.append(input);
+      nodes.filter((n) => n !== badges && n !== edit && n !== input).forEach((n) => row.append(n)); // 隠し項目
+      if (edit) row.append(edit);
       list.append(row);
-      return { td, nodes, label, row };
+      return { td, row, label };
     });
     sheet.showModal();
   });
   sheet.addEventListener('close', () => {
-    moved.forEach(({ td, nodes, label, row }) => {
-      td.append(...label.childNodes, ...row.querySelectorAll('input, select, button'));
+    moved.forEach(({ td, row, label }) => {
+      const badges = label.firstElementChild;
+      td.append(...[badges, ...row.querySelectorAll(':scope > :not(.tt-sheet__label)')].filter(Boolean));
       const input = td.querySelector('[data-name-cell]');
       if (input) mark(input);
     });
@@ -406,13 +433,6 @@ function setupTimetableFollow() {
       b.setAttribute('aria-pressed', String(following));
       b.querySelector('.icon').textContent = following ? 'link' : 'link_off';
     });
-  });
-
-  // ---- オムニバスの一括チェック（見出しのチェックで、その日程の（外せるものすべて）を切り替える） ----
-  document.addEventListener('change', (e) => {
-    const all = e.target.closest?.('[data-omnibus-all]');
-    if (!all) return;
-    all.closest('table')?.querySelectorAll('[data-omnibus-check]:not(:disabled)').forEach((c) => { c.checked = all.checked; });
   });
 
   // ---- 時刻を変えた ----
