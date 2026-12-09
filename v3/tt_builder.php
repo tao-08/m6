@@ -209,6 +209,7 @@ if ($id <= 0) {
     exit;
 }
 
+tt_live_sync($pdo, $id); // ライブで消えたバンドを下書きからも消す
 $draft = tt_load($pdo, $id);
 if ($draft === null) {
     http_response_code(404);

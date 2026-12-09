@@ -230,6 +230,79 @@ function tt_live_state_from_rows(int $liveId, string $name, array $dayIds, array
 }
 
 /* =====================================================================
+ *  ②' ライブ側で消えたバンドを下書きからも消す
+ * ===================================================================== */
+
+/**
+ * ライブから消えたバンド（band_id）を下書きの state から外す。DB には触らない。
+ *   state.bands・state.live.bands・各日の行から取り除く。外したバンドの数を返す。
+ */
+function tt_live_drop_bands(array &$state, array $goneBandIds): int
+{
+    $map = $state['live']['bands'] ?? [];
+    $rowIds = [];
+    foreach ($map as $rowId => $bandId) {
+        if (in_array((int)$bandId, $goneBandIds, true)) {
+            $rowIds[] = (string)$rowId;
+        }
+    }
+    foreach ($rowIds as $rowId) {
+        unset($state['bands'][$rowId], $state['live']['bands'][$rowId]);
+    }
+    if ($rowIds) {
+        foreach ($state['days'] as $d => $day) {
+            $state['days'][$d]['rows'] = array_values(array_filter($day['rows'], static fn($r) => !in_array((string)$r['id'], $rowIds, true)));
+        }
+    }
+    return count($rowIds);
+}
+
+/**
+ * 予定のライブから作った下書きを、ライブの今のバンドに合わせる（ライブで消えたバンドを下書きからも消す）。
+ * 数秒おきの同期（tt_builder_api.php）と画面を開くときに呼ぶ。消えたバンドが無ければ SELECT 1回だけで終わる。
+ * 消えたバンドがあれば行ロックして state を書き換え、version を進める（開いている画面は次の同期で受け取る）。
+ */
+function tt_live_sync(PDO $pdo, int $draftId): void
+{
+    $st = $pdo->prepare('SELECT state, live_id FROM timetable_draft WHERE draft_id = ? AND live_id IS NOT NULL');
+    $st->execute([$draftId]);
+    $row = $st->fetch();
+    if (!$row) {
+        return;
+    }
+    $gone = static function (PDO $pdo, array $state): array {
+        $ids = array_map('intval', array_values($state['live']['bands'] ?? []));
+        if (!$ids) {
+            return [];
+        }
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $st = $pdo->prepare("SELECT band_id FROM band WHERE band_id IN ($in)");
+        $st->execute($ids);
+        return array_values(array_diff($ids, array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN))));
+    };
+    if (!$gone($pdo, json_decode((string)$row['state'], true) ?: [])) {
+        return;
+    }
+    $pdo->beginTransaction();
+    try {
+        $st = $pdo->prepare('SELECT state, version FROM timetable_draft WHERE draft_id = ? FOR UPDATE');
+        $st->execute([$draftId]);
+        $cur = $st->fetch();
+        $state = json_decode((string)$cur['state'], true) ?: [];
+        if (tt_live_drop_bands($state, $gone($pdo, $state)) > 0) {
+            $pdo->prepare('UPDATE timetable_draft SET state = ?, version = version + 1, updated_at = NOW() WHERE draft_id = ?')
+                ->execute([json_encode($state, JSON_UNESCAPED_UNICODE), $draftId]);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+}
+
+/* =====================================================================
  *  ③ 反映
  * ===================================================================== */
 

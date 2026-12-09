@@ -1538,5 +1538,14 @@ check('月日で割り当て（順不同）', attach_assign_days([['month' => 12
 check('日程名で割り当て', attach_assign_days([['month' => null, 'day' => null, 'label' => '3日目'], ['month' => null, 'day' => null, 'label' => '2日目']], $days, 10), [0 => 12, 1 => 11]);
 check('決まらないものは開いた日程、その次は未割り当て', attach_assign_days([['month' => null, 'day' => null, 'label' => ''], ['month' => null, 'day' => null, 'label' => '']], $days, 11), [0 => 11, 1 => null]);
 
+echo "タイムテーブル作成: ライブで消えたバンド\n";
+require_once __DIR__ . '/../lib/tt_live.php';
+$ts = ['bands' => ['b0' => ['name' => 'A'], 'b1' => ['name' => 'B']], 'live' => ['bands' => ['b0' => 10, 'b1' => 11]],
+    'days' => [['rows' => [['id' => 'xc1'], ['id' => 'b0'], ['id' => 'b1']]], ['rows' => []]]];
+check('消えたバンドの数', tt_live_drop_bands($ts, [11]), 1);
+check('下書きの bands から消える', array_keys($ts['bands']), ['b0']);
+check('live.bands からも消える', array_keys($ts['live']['bands']), ['b0']);
+check('日程の行からも消える（集合は残る）', array_column($ts['days'][0]['rows'], 'id'), ['xc1', 'b0']);
+
 echo $failed ?"\n{$failed} 件失敗\n" : "\nすべて成功\n";
 exit($failed ? 1 : 0);
