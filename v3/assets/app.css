@@ -4123,3 +4123,6 @@ span.signal { cursor: default; }
 .tt-sheet__row.is-locked { grid-template-columns: 64px minmax(0, 1fr) auto; }
 .tt-sheet__row .tt-lock-warn { display: inline-flex; }
 .tt-sheet__add { display: grid; margin-inline: auto; }
+
+/* 管理者のタイムテーブル編集: 休憩の行の点線は付けない（背景色だけで区別する） */
+.tt-v2 .table--tt tr.tt-break td { border: 0; }
