@@ -788,7 +788,13 @@
   async function publish() {
     if (pending.length || inflight) { toast('保存中です。少し待ってからもう一度'); return; }
     const form = document.getElementById('ttb-publish');
-    if (await askYesNo(form.dataset.msg)) form.submit();
+    // 予定のライブへ反映するとき、非表示のバンドはライブから削除される。名前を並べて確かめる
+    let msg = form.dataset.msg;
+    const gone = boot.live ? Object.entries(state.bands).filter(([id, b]) => b.off && state.live?.bands?.[id]).map(([, b]) => b.name) : [];
+    if (gone.length) {
+      msg = `非表示にした${gone.length}組はライブデータから削除されます。メンバー・セットリストも削除されます。\n\n${gone.map((n) => `・${n}`).join('\n')}\n\n${msg}`;
+    }
+    if (await askYesNo(msg)) form.submit();
   }
 
   function goView(v) {

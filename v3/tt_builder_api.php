@@ -16,6 +16,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/api.php';
 require_once __DIR__ . '/lib/tt_builder.php';
+require_once __DIR__ . '/lib/tt_live.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -37,6 +38,7 @@ $me = (int)$user['user_id'];
 
 $pdo = db();
 try {
+    tt_live_sync($pdo, $id); // ライブで消えたバンドを下書きからも消す
     $pdo->beginTransaction();
     $draft = tt_load($pdo, $id, (bool)$ops); // 書くときだけロック
     if ($draft === null) {

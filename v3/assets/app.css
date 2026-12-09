@@ -1811,6 +1811,7 @@ button.history-row__main:hover { background: var(--surface-2); }
 .modal[open]::backdrop { background: rgb(0 0 0 / .45); }
 @starting-style { .modal[open]::backdrop { background: rgb(0 0 0 / 0); } }
 .modal__body { padding: 22px; }
+.modal__body p { white-space: pre-line; } /* 確認文の中の改行をそのまま出す（askYesNo） */
 .modal__title { margin: 0 0 6px; font-size: var(--fs-xl); }
 .modal .form-grid { grid-template-columns: 1fr 1.6fr; margin-top: 14px; }
 .modal .flash { margin: 12px 0 0; }
