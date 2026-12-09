@@ -417,7 +417,7 @@ render_header('タイムテーブルを編集', 'lives'); ?>
                     <?php if ($dayBands): ?>
                         <button type="button" class="btn btn--ghost btn--sm" data-add-tt-break data-day="<?= $dayId ?>">＋ 休憩を追加</button>
                         <?php if ($v2): ?>
-                            <button type="button" class="btn btn--ghost btn--sm tt-follow-btn" data-tt-follow aria-pressed="true" <?= tip_attr('ONの間、時刻を変えると下の行の時刻も同じだけずれる') ?>><?= icon('link') ?> 連動</button>
+                            <button type="button" class="btn btn--ghost btn--sm tt-follow-btn" data-tt-follow aria-pressed="true" <?= tip_attr('ONの間、時刻を変えると下の行の時刻も同じだけずれる') ?>><span class="icon-combo"><?= icon('schedule') ?><?= icon('link', 'icon-combo__badge') ?></span> 連動</button>
                         <?php else: ?>
                             <button type="button" class="btn btn--ghost btn--sm" data-add-tt-col>＋ 列を追加</button>
                         <?php endif; ?>

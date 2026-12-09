@@ -525,7 +525,7 @@ function setupTimetableFollow() {
     following = !following;
     document.querySelectorAll('[data-tt-follow]').forEach((b) => {
       b.setAttribute('aria-pressed', String(following));
-      b.querySelector('.icon').textContent = following ? 'link' : 'link_off';
+      (b.querySelector('.icon-combo__badge') || b.querySelector('.icon')).textContent = following ? 'link' : 'link_off';
     });
   });
 
