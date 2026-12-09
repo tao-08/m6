@@ -230,7 +230,7 @@ function tt_live_state_from_rows(int $liveId, string $name, array $dayIds, array
 }
 
 /* =====================================================================
- *  ②' ライブ側で消えたバンドを下書きからも消す
+ *  ②' ライブ側のバンドの増減を下書きに合わせる
  * ===================================================================== */
 
 /**
@@ -258,38 +258,98 @@ function tt_live_drop_bands(array &$state, array $goneBandIds): int
 }
 
 /**
- * 予定のライブから作った下書きを、ライブの今のバンドに合わせる（ライブで消えたバンドを下書きからも消す）。
- * 数秒おきの同期（tt_builder_api.php）と画面を開くときに呼ぶ。消えたバンドが無ければ SELECT 1回だけで終わる。
- * 消えたバンドがあれば行ロックして state を書き換え、version を進める（開いている画面は次の同期で受け取る）。
+ * ライブに追加されたバンドを下書きに足す。DB には触らない。
+ *   足したバンドは、その日程の最後の行（下書きの何日目かは state.live.days の位置）に入れる。出演できる日は全日、ピン留めなし。
+ * @param array[] $added   band_id, live_day_id, name, song_count
+ * @param array[] $members band_id, name, short_name
+ * @return int 足したバンドの数
+ */
+function tt_live_add_bands(array &$state, array $added, array $members): int
+{
+    $people = [];
+    foreach ($members as $m) {
+        $people[(int)$m['band_id']][(string)$m['name']][] = (string)$m['short_name'];
+    }
+    $n = 0;
+    foreach ($state['live']['bands'] ?? [] as $rowId => $_) { // 新しい id は今ある最大の番号の次（b0, b1, …）
+        $n = max($n, (int)substr((string)$rowId, 1) + 1);
+    }
+    $count = 0;
+    foreach ($added as $b) {
+        $di = array_search((int)$b['live_day_id'], array_map('intval', $state['live']['days'] ?? []), true);
+        if ($di === false || !isset($state['days'][$di])) {
+            continue;
+        }
+        $crew = [];
+        foreach ($people[(int)$b['band_id']] ?? [] as $personName => $parts) {
+            $k = member_key($personName);
+            if ($k !== '' && !isset($crew[$k])) {
+                $crew[$k] = ['n' => member_display($personName), 'k' => $k, 'p' => implode('/', array_unique($parts))];
+            }
+        }
+        $id = 'b' . $n++;
+        $state['bands'][$id] = ['name' => (string)$b['name'], 'members' => array_values($crew),
+            'songs' => $b['song_count'] !== null ? (int)$b['song_count'] : null, 'cnt' => $crew ? count($crew) : null,
+            'avail' => range(1, (int)$state['dayCount']), 'pin' => false, 'ref' => '', 'key' => ''];
+        $state['live']['bands'][$id] = (int)$b['band_id'];
+        $state['days'][$di]['rows'][] = ['id' => $id, 'min' => null];
+        $count++;
+    }
+    return $count;
+}
+
+/**
+ * 予定のライブから作った下書きを、ライブの今のバンドに合わせる
+ *   ライブで消えたバンドは下書きからも消し、ライブに追加されたバンドは下書きに足す。
+ * 数秒おきの同期（tt_builder_api.php）と画面を開くときに呼ぶ。差が無ければ SELECT 1回だけで終わる。
+ * 差があれば行ロックして state を書き換え、version を進める（開いている画面は次の同期で受け取る）。
  */
 function tt_live_sync(PDO $pdo, int $draftId): void
 {
-    $st = $pdo->prepare('SELECT state, live_id FROM timetable_draft WHERE draft_id = ? AND live_id IS NOT NULL');
+    $st = $pdo->prepare('SELECT state FROM timetable_draft WHERE draft_id = ? AND live_id IS NOT NULL');
     $st->execute([$draftId]);
-    $row = $st->fetch();
-    if (!$row) {
+    $json = $st->fetchColumn();
+    if ($json === false) {
         return;
     }
-    $gone = static function (PDO $pdo, array $state): array {
-        $ids = array_map('intval', array_values($state['live']['bands'] ?? []));
-        if (!$ids) {
-            return [];
+    // 下書きの日程にいる今のバンド（band_id => live_day_id）と、下書きが覚えているバンドの差
+    $diff = static function (PDO $pdo, array $state): array {
+        $days = array_map('intval', $state['live']['days'] ?? []);
+        if (!$days) {
+            return [[], []];
         }
-        $in = implode(',', array_fill(0, count($ids), '?'));
-        $st = $pdo->prepare("SELECT band_id FROM band WHERE band_id IN ($in)");
-        $st->execute($ids);
-        return array_values(array_diff($ids, array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN))));
+        $in = implode(',', array_fill(0, count($days), '?'));
+        $st = $pdo->prepare("SELECT band_id FROM band WHERE live_day_id IN ($in)");
+        $st->execute($days);
+        $now = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+        $known = array_map('intval', array_values($state['live']['bands'] ?? []));
+        // 消えた = 覚えているのに今は無い。ただし日程をまたいで移っただけのバンドは今の日程内にいるので「消えた」にならない
+        return [array_values(array_diff($known, $now)), array_values(array_diff($now, $known))];
     };
-    if (!$gone($pdo, json_decode((string)$row['state'], true) ?: [])) {
+    [$gone, $added] = $diff($pdo, json_decode((string)$json, true) ?: []);
+    if (!$gone && !$added) {
         return;
     }
     $pdo->beginTransaction();
     try {
-        $st = $pdo->prepare('SELECT state, version FROM timetable_draft WHERE draft_id = ? FOR UPDATE');
+        $st = $pdo->prepare('SELECT state FROM timetable_draft WHERE draft_id = ? FOR UPDATE');
         $st->execute([$draftId]);
-        $cur = $st->fetch();
-        $state = json_decode((string)$cur['state'], true) ?: [];
-        if (tt_live_drop_bands($state, $gone($pdo, $state)) > 0) {
+        $state = json_decode((string)$st->fetchColumn(), true) ?: [];
+        [$gone, $added] = $diff($pdo, $state);
+        $changed = tt_live_drop_bands($state, $gone);
+        if ($added) {
+            $in = implode(',', array_fill(0, count($added), '?'));
+            $st = $pdo->prepare("SELECT band_id, live_day_id, name, song_count FROM band WHERE band_id IN ($in) ORDER BY live_day_id, play_order");
+            $st->execute($added);
+            $rows = $st->fetchAll();
+            $st = $pdo->prepare("SELECT bm.band_id, m.name, i.short_name FROM band_member bm
+                JOIN member m ON m.member_id = bm.member_id
+                JOIN instrument i ON i.instrument_id = bm.instrument_id
+                WHERE bm.band_id IN ($in) ORDER BY i.sort_order, m.name");
+            $st->execute($added);
+            $changed += tt_live_add_bands($state, $rows, $st->fetchAll());
+        }
+        if ($changed > 0) {
             $pdo->prepare('UPDATE timetable_draft SET state = ?, version = version + 1, updated_at = NOW() WHERE draft_id = ?')
                 ->execute([json_encode($state, JSON_UNESCAPED_UNICODE), $draftId]);
         }

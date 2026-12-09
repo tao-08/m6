@@ -1547,5 +1547,15 @@ check('下書きの bands から消える', array_keys($ts['bands']), ['b0']);
 check('live.bands からも消える', array_keys($ts['live']['bands']), ['b0']);
 check('日程の行からも消える（集合は残る）', array_column($ts['days'][0]['rows'], 'id'), ['xc1', 'b0']);
 
+$ts = ['dayCount' => 2, 'bands' => ['b0' => ['name' => 'A']], 'live' => ['days' => [5, 6], 'bands' => ['b0' => 10]],
+    'days' => [['rows' => [['id' => 'xc1'], ['id' => 'b0']]], ['rows' => [['id' => 'xc2']]]]];
+check('追加バンドの数', tt_live_add_bands($ts, [['band_id' => 20, 'live_day_id' => 6, 'name' => 'C', 'song_count' => 3]],
+    [['band_id' => 20, 'name' => '山田太郎', 'short_name' => 'Vo'], ['band_id' => 20, 'name' => '山田太郎', 'short_name' => 'Gt']]), 1);
+check('追加バンドは次の番号 b1', array_keys($ts['bands']), ['b0', 'b1']);
+check('追加バンドのメンバーは1人・パートは Vo/Gt', [$ts['bands']['b1']['cnt'], $ts['bands']['b1']['members'][0]['p']], [1, 'Vo/Gt']);
+check('追加バンドは2日目の最後の行へ', array_column($ts['days'][1]['rows'], 'id'), ['xc2', 'b1']);
+check('live.bands に覚える', $ts['live']['bands']['b1'], 20);
+check('下書きに無い日程のバンドは足さない', tt_live_add_bands($ts, [['band_id' => 30, 'live_day_id' => 99, 'name' => 'Z', 'song_count' => null]], []), 0);
+
 echo $failed ?"\n{$failed} 件失敗\n" : "\nすべて成功\n";
 exit($failed ? 1 : 0);
