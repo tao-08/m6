@@ -1527,5 +1527,16 @@ check('自動保存: ヘッダーあり', autosave_requested(['HTTP_X_AUTOSAVE' 
 check('自動保存: ヘッダーなし', autosave_requested([]), false);
 check('自動保存: 1以外は通常の送信', autosave_requested(['HTTP_X_AUTOSAVE' => '0']), false);
 
+echo "追加先の日程の割り当て\n";
+require_once __DIR__ . '/../lib/import/attach.php';
+$days = [
+    ['live_day_id' => '10', 'label' => '1日目', 'held_on' => '2025-12-06'],
+    ['live_day_id' => '11', 'label' => '2日目', 'held_on' => '2025-12-07'],
+    ['live_day_id' => '12', 'label' => '3日目', 'held_on' => null],
+];
+check('月日で割り当て（順不同）', attach_assign_days([['month' => 12, 'day' => 7, 'label' => ''], ['month' => 12, 'day' => 6, 'label' => '']], $days, 10), [0 => 11, 1 => 10]);
+check('日程名で割り当て', attach_assign_days([['month' => null, 'day' => null, 'label' => '3日目'], ['month' => null, 'day' => null, 'label' => '2日目']], $days, 10), [0 => 12, 1 => 11]);
+check('決まらないものは開いた日程、その次は未割り当て', attach_assign_days([['month' => null, 'day' => null, 'label' => ''], ['month' => null, 'day' => null, 'label' => '']], $days, 11), [0 => 11, 1 => null]);
+
 echo $failed ?"\n{$failed} 件失敗\n" : "\nすべて成功\n";
 exit($failed ? 1 : 0);
