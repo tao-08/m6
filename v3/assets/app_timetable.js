@@ -242,6 +242,42 @@ function setupTimetableColumns() {
 }
 
 /* ---------------------------------------------------------------------
+ * タイムテーブル編集（timetable_edit.php）: スマホの出演者の表示切り替え
+ *   スマホは出演者を小さなチップ（名前 + 楽器）で並べ、✎（[data-tt-members-edit]）かチップを押すと、その行だけ入力欄にする（tr.is-editing）。
+ *   入力欄は動かさない（名前の色分け・入力候補・並び替えはそのまま）。並び替えを始めたら全部閉じる。
+ *   名前が空の欄は td.is-blank（CSS で閉じているとき隠す）。「＋ 列を追加」のあとは、増えた欄が見えるよう全部の行を開く
+ * ------------------------------------------------------------------- */
+function setupTimetableMembers() {
+  const table = document.querySelector('[data-tt-table]');
+  if (!table) return;
+  const narrow = window.matchMedia('(max-width: 600px)');
+  const setOpen = (tr, open) => {
+    tr.classList.toggle('is-editing', open);
+    tr.querySelector('[data-tt-members-edit]')?.setAttribute('aria-pressed', String(open));
+  };
+  const mark = (input) => input.closest('td')?.classList.toggle('is-blank', input.value.trim() === '');
+  document.querySelectorAll('[data-tt-table] [data-name-cell]').forEach(mark);
+  document.addEventListener('input', (e) => { if (e.target.matches('[data-tt-table] [data-name-cell]')) mark(e.target); });
+  document.addEventListener('click', (e) => {
+    if (!narrow.matches) return;
+    const btn = e.target.closest('[data-tt-members-edit]');
+    const chip = !btn && e.target.closest('[data-tt-table] tbody tr:not(.is-editing) td:nth-child(n+6)');
+    const tr = (btn || chip)?.closest('tr');
+    if (!tr) return;
+    setOpen(tr, btn ? !tr.classList.contains('is-editing') : true);
+  });
+  // 並び替えでセルが行をまたいで動くので、始める前に全部閉じる
+  document.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('[data-drag-handle]')) return;
+    document.querySelectorAll('[data-tt-table] tr.is-editing').forEach((tr) => setOpen(tr, false));
+  }, true);
+  document.addEventListener('click', (e) => {
+    if (!narrow.matches || !e.target.closest('[data-add-tt-col]')) return;
+    e.target.closest('section')?.querySelectorAll('[data-tt-table] tbody tr:not(.tt-break)').forEach((tr) => setOpen(tr, true));
+  });
+}
+
+/* ---------------------------------------------------------------------
  * タイムテーブル編集（timetable_edit.php）: 時刻の「追随」
  *   表の「開始」の見出しにある 🔗（[data-tt-follow]）が ON の間、時刻を変えると下の行の時刻も同じ分だけ一緒にずれる。
  *   ページ内の全部の日程が同じ状態（既定は ON。保存はしない）。ずれた結果を入力欄に入れるだけで、保存は今までどおりフォームの送信。

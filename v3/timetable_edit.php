@@ -286,6 +286,7 @@ if (!isset($breaksByDay)) { // 初めて開いたとき（エラーで戻って�
         $breaksByDay[$dayId] ??= gap_breaks($dayBands, '休憩');
     }
 }
+$instShortOf = array_column(instruments(), 'short_name', 'instrument_id'); // 楽器ID => 略称（出演者のラベル用）
 $allNames = member_name_choices($pdo); // 名前の入力候補 [名前 => ふりがな]（lib/repository.php）
 
 // 出演者欄の色分け + 「もしかして」の候補を最初から出す（取り込み画面と同じ。入力後は JS の setupNameCheck が付け替える）
@@ -386,7 +387,7 @@ render_header('タイムテーブルを編集', 'lives'); ?>
                         <th aria-label="並び替え"></th><th>順</th><th title="並び替えても時間はその位置に残る">開始
                             <!-- 追随のトグル（ON: 時刻を変えると、それより下の時刻も一緒にずれる。assets/app_timetable.js の setupTimetableFollow。全日程で同じ状態） -->
                             <button type="button" class="tt-follow" data-tt-follow aria-pressed="true" title="追随"><?= icon('link') ?></button></th><th title="並び替えても時間はその位置に残る">終了</th><th>バンド名
-                            <label class="tt-omnibus" <?= tip_attr('すべてオムニバス') ?>><input type="checkbox" data-omnibus-all aria-label="すべてオムニバス"><?= icon('library_music') ?></label></th>
+                            <label class="tt-omnibus" <?= tip_attr('すべてのバンドをオムニバスにする') ?>><input type="checkbox" data-omnibus-all><?= icon('library_music') ?>すべて</label></th>
                         <th colspan="<?= $cols ?>" data-tt-members-head>出演者</th>
                     </tr></thead>
                     <!-- data-sortable: 左端の ≡ をドラッグで行を並び替える（assets/app_timetable.js の setupSlotSort）。
@@ -414,11 +415,18 @@ render_header('タイムテーブルを編集', 'lives'); ?>
                                 <?= check_picker($p, (int)$b['needs_check'], array_column(array_filter($members, static fn($m) => $m['id'] !== null), 'name', 'id'), $b['check_who'] ?? [], '',
                                     array_keys(array_filter($instsOf[$id] ?? [], static fn($insts) => in_array(instrument_id_by_short('Vo'), $insts, true)))) ?>
                                 <!-- オムニバス（まとめてチェック）。すでにオムニバスのバンドは外せない（曲の編集で外す） -->
-                                <label class="tt-omnibus" <?= tip_attr('オムニバス') ?>><input type="checkbox" name="<?= $p ?>[omnibus]" value="1" data-omnibus-check<?= $b['is_omnibus'] ? ' checked disabled' : '' ?> aria-label="オムニバス"><?= icon('library_music') ?></label></div></td>
+                                <label class="tt-omnibus" <?= tip_attr('曲ごとにアーティストが違うバンド') ?>><input type="checkbox" name="<?= $p ?>[omnibus]" value="1" data-omnibus-check<?= $b['is_omnibus'] ? ' checked disabled' : '' ?>><?= icon('library_music') ?>オムニバス</label>
+                                <?php // スマホ: 出演者は小さく並べ、これで入力欄に切り替える（PC では CSS で隠す。JS: setupTimetableMembers） ?>
+                                <button type="button" class="btn-move btn-row-edit tt-members-edit" data-tt-members-edit aria-pressed="false" aria-label="出演者を編集" title="出演者を編集"><?= icon('edit') ?><?= icon('check') ?></button></div></td>
                             <?php for ($n = 0; $n < $cols; $n++):
                                 $m = $members[$n] ?? ['id' => null, 'name' => '', 'locked' => false];
                                 $stt = $nameStatus["$id-$n"] ?? ['status' => '', 'hint' => '', 'suggest' => []]; ?>
-                                <td>
+                                <td<?= $m['id'] !== null ? ' class="tt-member"' : '' ?>>
+                                    <?php // 楽器のラベル（スマホで出演者を小さく並べるときだけ見える。PC では CSS で隠す）
+                                    foreach ($m['id'] !== null ? ($instsOf[$id][(int)$m['id']] ?? []) : [] as $instId):
+                                        $short = (string)($instShortOf[$instId] ?? ''); ?>
+                                        <span class="part part--<?= h(instrument_class($short)) ?> tt-inst" data-tt-inst><?= h($short) ?></span>
+                                    <?php endforeach; ?>
                                     <!-- id: 元の人。名前を書き換えたら、その人の楽器を引き継ぐ。空 = 新しく足した人 -->
                                     <input type="hidden" name="<?= $p ?>[m][<?= $n ?>][id]" value="<?= $m['id'] === null ? '' : (int)$m['id'] ?>">
                                     <input name="<?= $p ?>[m][<?= $n ?>][name]" value="<?= h($m['name']) ?>" data-suggest-list="member-names" autocomplete="off" class="name-input<?= $stt['status'] ? ' is-' . h($stt['status']) : '' ?>" data-name-cell aria-label="出演者"
