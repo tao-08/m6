@@ -207,8 +207,9 @@ render_header('メンバープロフィールの一括編集');
 <?php if (!$list): ?>
     <div class="empty card"><p class="muted">入学年度・ふりがなが未登録の人はいません。<a href="members_entry?show=all">全員を見る</a></p></div>
 <?php else: ?>
-<form method="post" id="entry-form" action="<?= h($self) ?>" class="card table-card" data-send-changed data-unsaved>
+<form method="post" id="entry-form" action="<?= h($self) ?>" data-send-changed data-unsaved>
     <?= csrf_field() ?>
+    <div class="card table-card"><?php // 保存ボタン（.sticky-actions）はカードの外。カードは横スクロールの入れ物なので、中に置くと画面の下に貼り付かない ?>
     <div class="table-scroll table-scroll--flush">
     <table class="table table--edit table--entry">
         <thead><tr><th class="nowrap">名前</th><th class="only-wide">ふりがな</th><th class="only-wide">入学年度</th><th class="num hide-sm">初出演</th><th class="hide-sm">アカウント</th><th class="only-wide">退会</th><th class="only-narrow"></th></tr></thead>
@@ -221,7 +222,6 @@ render_header('メンバープロフィールの一括編集');
                 <td class="nowrap entry__name">
                     <small class="entry__kana-show only-narrow" data-entry-show="kana"><?= h($m['name_kana'] ?? '') ?></small>
                     <a class="strong" tabindex="-1" href="member?id=<?= $id ?>"><?= h($m['name']) ?></a>
-                    <?php if ($m['linked']): ?><span class="tag entry__linked only-narrow">紐付け済み</span><?php endif; ?>
                 </td>
                 <!-- 入力欄は form="entry-form" で表の form に属する。スマホは ✎ で下のシートに移して編集し、閉じたら戻す（JS: setupEntrySheet） -->
                 <td class="only-wide entry__kana">
@@ -248,17 +248,21 @@ render_header('メンバープロフィールの一括編集');
                            aria-label="<?= h($m['name']) ?>は退会済み"></div>
                 </td>
                 <td class="only-narrow entry__year-show" data-entry-show="year"><?= $m['entry_year'] !== null ? "'" . sprintf('%02d', (int)$m['entry_year'] % 100) : '—' ?></td>
+                <td class="only-narrow entry__linked"><?= $m['linked'] ? '<span class="tag">紐付け済み</span>' : '' ?></td>
                 <td class="only-narrow entry__edit"><?= row_edit_button('entry-sheet', $m['name']) ?></td>
             </tr>
         <?php endforeach; ?>
         </tbody>
     </table>
     </div>
-    <input type="hidden" name="complete" value="1"><!-- 一番最後に置く（届いていなければ途中で切れている） -->
     <div class="form-actions entry-actions">
         <button class="btn btn--sm" type="button" data-check-inactive title="最後の出演から1年以上たった現役に退会のチェックを入れます。保存はされません">1年以上出ていない人を退会に</button>
         <button class="btn btn--sm" type="button" data-fill-hint title="空欄の人に初出演の年度を入れます。保存はされません">初出演の年度を入力</button>
-        <button class="btn btn--primary btn--sm" type="submit">保存</button>
+    </div>
+    </div>
+    <input type="hidden" name="complete" value="1"><!-- 一番最後に置く（届いていなければ途中で切れている） -->
+    <div class="sticky-actions entry-save">
+        <button class="btn btn--primary" type="submit">保存</button>
     </div>
 </form>
 <?php // スマホの ✎ で開くシート。1つだけ置き、開くときに行の入力欄をそのまま移す（保存は表の form のまま）。閉じたら行に戻す ?>
