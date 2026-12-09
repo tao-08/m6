@@ -309,13 +309,20 @@
   }
   const range = (n) => Array.from({ length: n }, (_, i) => i + 1);
   const snapshot = () => clone(state.days.map((d) => ({ call: d.call, rows: d.rows })));
-  /** 元に戻す（from = undoStack）/ やり直す（from = redoStack） */
+  /** 元に戻す（from = undoStack）/ やり直す（from = redoStack）。記録は { snap: 戻し先, after: その操作の直後の並び } */
   function stepHistory(from, to) {
-    const target = from.pop();
-    if (!target) return;
+    const entry = from.pop();
+    if (!entry) return;
     const now = snapshot();
-    if (commit({ op: 'restore', days: target }, { fromHistory: true })) to.push(now);
-    else { from.push(target); toast('他の人の編集と重なって戻せませんでした'); }
+    // 記録した直後の並びと今が違えば、他の人が間に編集している。戻すとその変更を消すので、記録ごと捨てる
+    if (JSON.stringify(now) !== JSON.stringify(entry.after)) {
+      undoStack = []; redoStack = [];
+      toast('他の人が先に編集したため、元に戻せませんでした');
+      render();
+      return;
+    }
+    if (commit({ op: 'restore', days: entry.snap }, { fromHistory: true })) to.push({ snap: now, after: snapshot() });
+    else { from.push(entry); toast('他の人の編集と重なって戻せませんでした'); }
   }
 
   /** 操作を自分の画面に当てて、送信待ちに積む */
@@ -324,7 +331,7 @@
     if (op.op === 'restore') op.from = before; // 押した時点の並び。サーバーが今と違えば（他の人が先に変えていれば）受け付けない
     if (!applyOp(state, op)) return false;
     if (!fromHistory && HISTORY_OPS.includes(op.op)) { // 出順まわりの操作だけ、元に戻す / やり直すの対象にする
-      undoStack.push(before);
+      undoStack.push({ snap: before, after: snapshot() });
       if (undoStack.length > 50) undoStack.shift();
       redoStack = [];
     }
