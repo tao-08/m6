@@ -3497,6 +3497,31 @@ button.ttb-m { cursor: pointer; text-decoration: underline dotted; }
   .table--tt [data-break-fill] .btn .icon { font-size: 20px; }
 }
 
+/* タイムテーブル編集（管理者の新しい見た目 .tt-v2）の PC 表示: スマホと同じカード型。出演者は小さな文字で並べ、✎ かタップで中央のモーダルで編集 */
+@media (min-width: 601px) {
+  .tt-v2 .table--tt, .tt-v2 .table--tt thead, .tt-v2 .table--tt tbody { display: block; width: 100%; }
+  .tt-v2 .table--tt tr { display: flex; flex-wrap: wrap; align-items: center; padding: 8px 12px 10px; border-bottom: 1px solid var(--border); }
+  .tt-v2 .table--tt th, .tt-v2 .table--tt td { display: block; box-sizing: border-box; min-width: 0; padding: 4px; border: 0; }
+  .tt-v2 .table--tt thead { display: none; } /* 見出し行は無し（追随は上のボタン列へ） */
+  .tt-v2 .tt-follow--bar { display: inline-flex; padding: 8px; }
+  .tt-v2 .tt-follow--bar .icon { font-size: 20px; }
+  .tt-v2 .table--tt td:nth-child(1) { flex: 0 0 36px; padding: 0; text-align: center; }
+  .tt-v2 .table--tt td:nth-child(2) { flex: 0 0 28px; padding: 0; text-align: center; }
+  .tt-v2 .table--tt td[data-time] { flex: 0 0 140px; }
+  .tt-v2 .table--tt td:nth-child(5) { flex: 1 1 calc(100% - 380px); } /* 残り全部。出演者は次の行へ */
+  .tt-v2 .table--tt .tt-members-edit { display: inline-flex; margin-left: auto; }
+  .tt-v2 .table--tt td:nth-child(n+6) { display: flex; align-items: center; gap: 3px; flex: 0 1 auto; padding: 1px 10px 1px 0; cursor: pointer; }
+  .tt-v2 .table--tt td:nth-child(n+6).is-blank { display: none; }
+  .tt-v2 .table--tt td:nth-child(n+6) .tt-badges { display: inline-flex; gap: 2px; flex: none; margin: 0; }
+  .tt-v2 .table--tt td:nth-child(n+6) .tt-badges .part { min-width: 0; padding-inline: 5px; font-size: var(--fs-2xs); }
+  .tt-v2 .table--tt td:nth-child(n+6) input.name-input { flex: 0 1 auto; width: 6em; min-width: 0; height: auto; padding: 0; border: 0; background: none; box-shadow: none; pointer-events: none; font-size: var(--fs-sm); font-weight: 400; text-overflow: clip; }
+  @supports (field-sizing: content) { .tt-v2 .table--tt td:nth-child(n+6) input.name-input { width: auto; field-sizing: content; max-width: 9em; } }
+  .tt-v2 .table--tt tr.tt-break { flex-wrap: nowrap; padding-block: 6px; background: var(--surface-2); }
+  .tt-v2 .table--tt tr.tt-break td { background: none; }
+  .tt-v2 .table--tt tr.tt-break td:nth-child(5) { flex: 1 1 0; }
+  .tt-v2 .table--tt tr.tt-break td[data-break-fill] { flex: 0 0 auto; }
+}
+
 /* タイムテーブル作成: 登場・ポップアップ・操作のアニメーション */
 @keyframes ttb-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes ttb-pop-in { from { opacity: 0; transform: translateY(-4px) scale(.96); } to { opacity: 1; transform: none; } }

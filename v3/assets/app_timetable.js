@@ -242,7 +242,7 @@ function setupTimetableColumns() {
 }
 
 /* ---------------------------------------------------------------------
- * タイムテーブル編集（timetable_edit.php）: スマホの出演者の編集シート
+ * タイムテーブル編集（timetable_edit.php）: 出演者の編集シート（スマホは下からのシート、PC は中央のモーダル）
  *   スマホは出演者を枠なしの小さな文字（楽器ラベル + 名前）で並べ、✎（[data-tt-members-edit]）か名前を押すと、下のシート（#tt-members-sheet）で編集する。
  *   シートはフォームの中に1つだけ置き、開くとき行の出演者のセルの中身（楽器ラベル・隠し項目・入力欄）をそのまま移す。閉じたら行に戻す。
  *   要素ごと移すので、名前の色分け・入力候補・送信はそのまま（シートもフォームの中なので送信に含まれる）。
@@ -252,7 +252,6 @@ function setupTimetableMembers() {
   const sheet = document.getElementById('tt-members-sheet');
   if (!sheet) return;
   const list = sheet.querySelector('[data-tt-sheet-list]');
-  const narrow = window.matchMedia('(max-width: 600px)');
   const memberCells = (tr) => [...tr.children].slice(5); // 6列目から（出演者）
   const mark = (input) => input.closest('td')?.classList.toggle('is-blank', input.value.trim() === '');
   document.querySelectorAll('[data-tt-table] [data-name-cell]').forEach(mark);
@@ -280,7 +279,6 @@ function setupTimetableMembers() {
 
   let moved = []; // [{ td, nodes, row }] 閉じたときに戻す
   document.addEventListener('click', (e) => {
-    if (!narrow.matches) return;
     const btn = e.target.closest('[data-tt-members-edit]');
     const chip = !btn && e.target.closest('[data-tt-table] tbody tr td:nth-child(n+6)');
     const tr = (btn || chip)?.closest('tr');
