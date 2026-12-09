@@ -192,6 +192,22 @@ function cancelFade(audio) {
 }
 
 /** 要素を作る: mkEl('div', 'クラス', '文字')。文字は textContent に入る */
+/**
+ * Material Symbols のアイコン要素を作る（PHP の icon() と同じ形）。名前は textContent で入れる。
+ *   ★ 共有ヘルパー（2026-12 に app_songs.js からここへ移した）。
+ *     使うのは app_form.js（自動保存の状態アイコン・元に戻す/やり直し・ドロップゾーンの×）、
+ *     app_album.js、ページ専用 JS（songs.js / tab.js / practice.js / ytplayer.js / setting_sheet.js）など多数。
+ *     header.php の JS 振り分けで app_songs.js を読まないページでも壊れないよう、
+ *     「全ページで必ず読まれるファイル」に置くこと。使う側のファイルに移し直さないこと。
+ */
+function iconEl(name) {
+  const span = document.createElement('span');
+  span.className = 'icon';
+  span.setAttribute('aria-hidden', 'true');
+  span.textContent = name;
+  return span;
+}
+
 function mkEl(tag, cls, text) {
   const e = document.createElement(tag);
   if (cls) e.className = cls;

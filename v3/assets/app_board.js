@@ -191,19 +191,9 @@ function setupBoardReply() {
  *   返信先の選び方は setupBoardReply と同じ（[data-comment-reply] で追加・解除、チップと hidden の reply_to[]）。
  *   #c12 のようなリンク（投稿後・>>N）で来たら、閉じているトグルカードを開いてから飛ぶ
  * ------------------------------------------------------------------- */
-/**
- * <details> を「高さのアニメ無し」で開ける（#c12 や #categories のリンクで来て、JS が自動で開くとき用）。
- *   開く高さのアニメ（app.css の ::details-content）が動いている途中は、まだ高さが伸びきっていない。
- *   その間にスクロールする（ブラウザの #リンクへの移動も含む）と、飛び先の位置がズレたり、動かなかったりする。
- *   → 目印の class（.is-instant）を付けてアニメを止めてから開く。
- *   toggle イベント =「open が変わったあと（非同期）」に起きる。そこで目印を外して、次の手動の開け閉めからはアニメを戻す
- */
-function openWithoutAnimation(details) {
-  if (!(details instanceof HTMLDetailsElement) || details.open) return;
-  details.classList.add('is-instant');
-  details.addEventListener('toggle', () => details.classList.remove('is-instant'), { once: true });
-  details.open = true;
-}
+// openWithoutAnimation(details) は app_ui.js に移した（2026-12）。
+//   app_ui.js 自身（#リンクで来たカードを開く処理）も使う共有ヘルパーなので、
+//   全ページで読まれる app_ui.js に置く。ここ（setupComments）からはそのまま呼べる。
 
 function setupComments() {
   const root = document.querySelector('[data-comments]');
