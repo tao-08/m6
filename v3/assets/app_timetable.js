@@ -59,7 +59,9 @@ function setupSlotSort() {
   if (!bodies.length) return;
 
   // 動かすセル（時間以外。時間を行に付けたまま動かす行は全部）
-  const cellsOf = (tr) => [...tr.querySelectorAll(tr.hasAttribute('data-free-time') ? 'td' : 'td:not([data-time])')];
+  //   管理者の新しい見た目はバンド名のセル（td[data-contents]）が display: contents で箱を持たないので、動かして見せるのは中身（バンド名・旗・オムニバス・✎）
+  const cellsOf = (tr) => [...tr.querySelectorAll(tr.hasAttribute('data-free-time') ? 'td' : 'td:not([data-time])')]
+    .flatMap((td) => (td.hasAttribute('data-contents') ? [...td.querySelectorAll(':scope > .tt-band-name > *, :scope > [data-tt-members-edit]')] : [td]));
 
   // 位置に固定する行（＝「＋ 休憩を追加」で足した行以外）
   const pinnedRows = (tbody) => [...tbody.rows].filter((tr) => !tr.hasAttribute('data-free-time'));
@@ -242,7 +244,7 @@ function setupTimetableColumns() {
 }
 
 /* ---------------------------------------------------------------------
- * タイムテーブル編集（timetable_edit.php）: スマホの出演者の編集シート
+ * タイムテーブル編集（timetable_edit.php）: 出演者の編集シート（スマホは下からのシート、PC は中央のモーダル）
  *   スマホは出演者を枠なしの小さな文字（楽器ラベル + 名前）で並べ、✎（[data-tt-members-edit]）か名前を押すと、下のシート（#tt-members-sheet）で編集する。
  *   シートはフォームの中に1つだけ置き、開くとき行の出演者のセルの中身（楽器ラベル・隠し項目・入力欄）をそのまま移す。閉じたら行に戻す。
  *   要素ごと移すので、名前の色分け・入力候補・送信はそのまま（シートもフォームの中なので送信に含まれる）。
@@ -252,7 +254,6 @@ function setupTimetableMembers() {
   const sheet = document.getElementById('tt-members-sheet');
   if (!sheet) return;
   const list = sheet.querySelector('[data-tt-sheet-list]');
-  const narrow = window.matchMedia('(max-width: 600px)');
   const memberCells = (tr) => [...tr.children].slice(5); // 6列目から（出演者）
   const mark = (input) => input.closest('td')?.classList.toggle('is-blank', input.value.trim() === '');
   document.querySelectorAll('[data-tt-table] [data-name-cell]').forEach(mark);
@@ -280,7 +281,6 @@ function setupTimetableMembers() {
 
   let moved = []; // [{ td, nodes, row }] 閉じたときに戻す
   document.addEventListener('click', (e) => {
-    if (!narrow.matches) return;
     const btn = e.target.closest('[data-tt-members-edit]');
     const chip = !btn && e.target.closest('[data-tt-table] tbody tr td:nth-child(n+6)');
     const tr = (btn || chip)?.closest('tr');
@@ -301,7 +301,7 @@ function setupTimetableMembers() {
       if (badges) label.append(badges);
       row.append(label);
       if (input) row.append(input);
-      nodes.filter((n) => n !== badges && n !== edit && n !== input).forEach((n) => row.append(n)); // 隠し項目
+      nodes.filter((n) => n !== badges && n !== edit && n !== input && !n.matches('[data-tt-members-edit]')).forEach((n) => row.append(n)); // 隠し項目
       if (edit) row.append(edit);
       row.style.setProperty('--i', list.children.length);
       list.append(row);
@@ -318,6 +318,41 @@ function setupTimetableMembers() {
     });
     moved = [];
     list.replaceChildren();
+  });
+  sheet.querySelector('[data-tt-sheet-close]').addEventListener('click', () => sheet.close());
+  setupTimetableCheck();
+}
+
+/* ---------------------------------------------------------------------
+ * タイムテーブル編集（timetable_edit.php）: 🚩 確認依頼のモーダル（#tt-check-sheet）
+ *   表の旗を押しても、その場では切り替えず、そのバンドの 🚩 の部品（.check-picker: 旗・理由・対象）をモーダルに移して開く。閉じたら元の場所へ戻す。
+ *   要素ごと移すので、送信と「VoかVo/Gtか不明」で人を選ぶ処理（setupCheckPicker）はそのまま。モーダルの中では旗のトグルがそのまま「確認をお願いする」のスイッチ
+ * ------------------------------------------------------------------- */
+function setupTimetableCheck() {
+  const sheet = document.getElementById('tt-check-sheet');
+  if (!sheet) return;
+  const slot = sheet.querySelector('[data-tt-check-slot]');
+  let picker = null;
+  let home = null;
+  document.addEventListener('click', (e) => {
+    const flag = e.target.closest('[data-tt-table] .flag-toggle');
+    if (!flag) return;
+    e.preventDefault(); // 表の上ではチェックを切り替えない
+    picker = flag.closest('.check-picker');
+    sheet.querySelector('.modal__title').textContent = picker.closest('tr').querySelector('[data-band-name]')?.value || '';
+    home = document.createComment('');
+    picker.replaceWith(home);
+    slot.append(picker);
+    sheet.showModal();
+  });
+  // 旗の横の文字を押しても切り替わるように
+  slot.addEventListener('click', (e) => {
+    if (e.target.closest('.check-picker__label')) slot.querySelector('.flag-toggle input')?.click();
+  });
+  sheet.addEventListener('close', () => {
+    if (!picker) return;
+    home.replaceWith(picker);
+    picker = home = null;
   });
   sheet.querySelector('[data-tt-sheet-close]').addEventListener('click', () => sheet.close());
 }
