@@ -1625,6 +1625,12 @@ button.flag-toggle { border: 0; background: none; font: inherit; } /* 確認済�
 .tt-sheet__row.is-open .tt-inst-edit { display: flex; }
 .tt-sheet__row.is-open .tt-inst-edit select { flex: 1 1 8em; min-width: 0; }
 /* セトリに出ている人: グレーアウト（名前も楽器も変えられない） */
+/* 動き: シートの行は少し遅れて出る / 楽器の欄は開くとき・ラベルは入れ替わるときにふわっと */
+.tt-sheet__row { animation: ttb-in var(--t-base) ease-out backwards; animation-delay: calc(min(var(--i, 0), 8) * var(--t-fast) / 4); }
+.tt-sheet__row.is-open .tt-inst-edit { animation: soft-in var(--t-base) ease-out; }
+.tt-sheet__label .part { animation: ttb-pop-in var(--t-base) ease-out; }
+.tt-sheet__label { transition: background-color var(--t-fast) ease; }
+@media (prefers-reduced-motion: reduce) { .tt-sheet__row, .tt-sheet__row.is-open .tt-inst-edit, .tt-sheet__label .part { animation: none; } }
 .tt-sheet__row.is-locked { opacity: .5; }
 .tt-sheet__row.is-locked .tt-sheet__label { cursor: default; }
 /* オムニバスの切り替え（タイムテーブル編集）: アイコンだと意味が分からないので「オムニバス」の文字のピル。ON で赤く塗る */

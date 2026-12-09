@@ -303,6 +303,7 @@ function setupTimetableMembers() {
       if (input) row.append(input);
       nodes.filter((n) => n !== badges && n !== edit && n !== input).forEach((n) => row.append(n)); // 隠し項目
       if (edit) row.append(edit);
+      row.style.setProperty('--i', list.children.length);
       list.append(row);
       return { td, row, label };
     });
