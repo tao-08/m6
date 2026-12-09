@@ -50,6 +50,7 @@ function setupArtistAutosave() {
     if (name !== '') syncArtistRow(form.elements.name, name);
     row.dataset.kana = form.elements.name_kana.value.trim();
     row.dataset.alias = form.elements.aliases.value.trim();
+    row.querySelector('.rowedit-kana').textContent = row.dataset.kana + (row.dataset.alias ? `（${row.dataset.alias}）` : '');
   }, true); // autoform:saved は伝わらない（bubbles なし）イベントなので、capture で拾う
 }
 
