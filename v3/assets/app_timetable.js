@@ -92,22 +92,37 @@ function setupSlotSort() {
   };
 
   // 並び替えの動き（つかむ・滑る・自動スクロール・↑↓キー）は app_sortable.js の createSortable。ここは時間のセルを位置に戻す後始末だけ
-  bodies.forEach((tbody) => createSortable({
+  bodies.forEach((tbody) => { let before = []; createSortable({
     container: tbody,
     item: 'tr',
     handle: '[data-drag-handle]',
     parts: cellsOf, // 動かすのは時間以外のセル
     onStart: (row) => {
+      before = [...tbody.rows];
       document.body.classList.add('is-row-dragging');
       // スマホは出演者が右にスクロールして隠れているので、つかんだら左端へ戻す（ドラッグ中もバンド名が見えるように）
       const scroller = row.closest('.table-scroll');
       if (scroller && scroller.scrollLeft) scroller.scrollLeft = 0;
     },
     onEnd: () => document.body.classList.remove('is-row-dragging'),
-    onReorder: () => settle(tbody),
+    onReorder: () => {
+      settle(tbody);
+      // 管理者の新しい見た目: 位置が変わった行の時刻をふわっと入れ替える
+      if (tbody.closest('.tt-v2') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        [...tbody.rows].forEach((tr, i) => {
+          if (before[i] === tr) return;
+          tr.querySelectorAll('td[data-time]').forEach((td) => {
+            td.classList.remove('tt-time-pop');
+            void td.offsetWidth;
+            td.classList.add('tt-time-pop');
+            td.addEventListener('animationend', () => td.classList.remove('tt-time-pop'), { once: true });
+          });
+        });
+      }
+    },
     // 動かし終わったら「何行目から何行目へ動いたか」を知らせる（位置が変わっていなければ何も出さない）
     onDone: ({ item, from, to }) => tbody.dispatchEvent(new CustomEvent('slots:moved', { bubbles: true, detail: { row: item, fromIndex: from, toIndex: to } })),
-  }));
+  }); });
 }
 
 /* ---------------------------------------------------------------------
