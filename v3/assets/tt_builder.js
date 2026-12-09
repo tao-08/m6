@@ -792,7 +792,7 @@
     let msg = form.dataset.msg;
     const gone = boot.live ? Object.entries(state.bands).filter(([id, b]) => b.off && state.live?.bands?.[id]).map(([, b]) => b.name) : [];
     if (gone.length) {
-      msg = `非表示の${gone.length}組をライブから削除します。メンバー・セトリなども消えます。\n\n${gone.map((n) => `・${n}`).join('\n')}\n\n${msg}`;
+      msg = `非表示にした${gone.length}組はライブデータから削除されます。メンバー・セットリストも削除されます。\n\n${gone.map((n) => `・${n}`).join('\n')}\n\n${msg}`;
     }
     if (await askYesNo(msg)) form.submit();
   }
