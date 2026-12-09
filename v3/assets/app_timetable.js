@@ -310,7 +310,20 @@ function setupTimetableMembers() {
     if (label && !row.classList.contains('is-locked') && row.querySelector('[data-tt-inst-edit]')) row.classList.toggle('is-open');
   });
 
+  const addBtn = sheet.querySelector('[data-tt-sheet-add]');
+  const nextBlank = () => list.querySelector('.tt-sheet__row.is-blank:not(.is-added)');
+  const syncAdd = () => { addBtn.hidden = !nextBlank(); };
+  // 名前が空の欄は隠し、最後のメンバーの下の＋で1つずつ出す
+  addBtn.addEventListener('click', () => {
+    const row = nextBlank();
+    if (!row) return;
+    row.classList.add('is-added');
+    syncAdd();
+    row.querySelector('[data-name-cell]')?.focus();
+  });
+
   let moved = []; // [{ td, nodes, row }] 閉じたときに戻す
+  let ghosts = []; // シートを開いている間、一覧に残す見かけだけのメンバー
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-tt-members-edit]');
     const chip = !btn && e.target.closest('[data-tt-table] tbody tr td:nth-child(n+6)');
@@ -323,6 +336,16 @@ function setupTimetableMembers() {
       const row = document.createElement('div');
       row.className = 'tt-sheet__row';
       if (td.hasAttribute('data-locked')) row.classList.add('is-locked');
+      if (td.classList.contains('is-blank') || !(td.querySelector('[data-name-cell]')?.value || '').trim()) row.classList.add('is-blank');
+      // 一覧には、移す前の見かけ（楽器ラベルと名前）を残す。押せない・送らない
+      if (!row.classList.contains('is-blank')) {
+        const ghost = document.createElement('span');
+        ghost.className = 'tt-member-ghost';
+        const gb = td.querySelector('[data-tt-badges]')?.cloneNode(true);
+        if (gb) ghost.append(gb);
+        ghost.append(document.createTextNode(td.querySelector('[data-name-cell]').value));
+        ghosts.push([td, ghost]);
+      }
       const nodes = [...td.childNodes].filter((n) => n.nodeType === 1);
       const badges = nodes.find((n) => n.matches('[data-tt-badges]'));
       const edit = nodes.find((n) => n.matches('[data-tt-inst-edit]'));
@@ -339,6 +362,8 @@ function setupTimetableMembers() {
       list.append(row);
       return { td, row, label };
     });
+    ghosts.forEach(([td, ghost]) => td.append(ghost));
+    syncAdd();
     sheet.showModal();
   });
   // 閉じる動き（ふわっと消える）の間は中身をそのままにして、消えてから行へ戻す。すぐ開き直すときは先に戻す
@@ -346,6 +371,8 @@ function setupTimetableMembers() {
   const restore = () => {
     clearTimeout(restoreTimer);
     restoreTimer = null;
+    ghosts.forEach(([, ghost]) => ghost.remove());
+    ghosts = [];
     moved.forEach(({ td, row, label }) => {
       const badges = label.firstElementChild;
       td.append(...[badges, ...row.querySelectorAll(':scope > :not(.tt-sheet__label)')].filter(Boolean));
@@ -363,7 +390,7 @@ function setupTimetableMembers() {
 /* ---------------------------------------------------------------------
  * タイムテーブル編集（timetable_edit.php）: 🚩 確認依頼のモーダル（#tt-check-sheet）
  *   表の旗を押しても、その場では切り替えず、そのバンドの 🚩 の部品（.check-picker: 旗・理由・対象）をモーダルに移して開く。閉じたら元の場所へ戻す。
- *   要素ごと移すので、送信と「VoかVo/Gtか不明」で人を選ぶ処理（setupCheckPicker）はそのまま。モーダルの中は旗でなくチェックボックスが「確認をお願いする」のスイッチ。旗がオフから開いたら自動でオンにする
+ *   要素ごと移すので、送信と「VoかVo/Gtか不明」で人を選ぶ処理（setupCheckPicker）はそのまま。モーダルの中は旗でなくチェックボックスが「確認を依頼する」のスイッチ。旗がオフから開いたら自動でオンにする
  * ------------------------------------------------------------------- */
 function setupTimetableCheck() {
   const sheet = document.getElementById('tt-check-sheet');

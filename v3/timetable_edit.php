@@ -462,7 +462,7 @@ render_header('タイムテーブルを編集', 'lives'); ?>
                             <td data-time><input type="time" step="300" name="<?= $p ?>[end]" value="<?= h(fmt_time($b['end_time'])) ?>" aria-label="終了" data-time-field="end"></td>
                             <!-- バンド名の横に 🚩（楽器の確認待ち。取り込み画面の名簿と同じ部品）。列を増やすと並び替え・列の追加の JS に響くので同じセルに置く -->
                             <td<?= $v2 ? ' data-contents' : '' ?>><div class="tt-band-name"><input autocomplete="off" name="<?= $p ?>[name]" value="<?= h($b['name']) ?>" maxlength="100" required data-band-name aria-label="バンド名">
-                                <?= check_picker($p, (int)$b['needs_check'], array_column(array_filter($members, static fn($m) => $m['id'] !== null), 'name', 'id'), $b['check_who'] ?? [], $v2 ? '確認をお願いする' : '',
+                                <?= check_picker($p, (int)$b['needs_check'], array_column(array_filter($members, static fn($m) => $m['id'] !== null), 'name', 'id'), $b['check_who'] ?? [], $v2 ? '確認を依頼する' : '',
                                     array_keys(array_filter($instsOf[$id] ?? [], static fn($insts) => in_array(instrument_id_by_short('Vo'), $insts, true)))) ?>
                                 <!-- オムニバス（まとめてチェック）。すでにオムニバスのバンドは外せない（曲の編集で外す） -->
                                 <?php if ($v2): ?><label class="tt-omnibus" <?= tip_attr('曲ごとにアーティストが違うバンド') ?>><input type="checkbox" name="<?= $p ?>[omnibus]" value="1" data-omnibus-check<?= $b['is_omnibus'] ? ' checked disabled' : '' ?>>オムニバス</label><?php else: ?><label class="tt-omnibus" <?= tip_attr('オムニバス') ?>><input type="checkbox" name="<?= $p ?>[omnibus]" value="1" data-omnibus-check<?= $b['is_omnibus'] ? ' checked disabled' : '' ?> aria-label="オムニバス"><?= icon('library_music') ?></label><?php endif; ?>
@@ -521,7 +521,8 @@ render_header('タイムテーブルを編集', 'lives'); ?>
             <h3 class="modal__title" id="tt-members-sheet-title"></h3>
             <button type="button" class="icon-btn icon-btn--sm" data-tt-sheet-close aria-label="閉じる" title="閉じる"><?= icon('close') ?></button>
         </div>
-        <div class="tt-sheet__list" data-tt-sheet-list></div></div>
+        <div class="tt-sheet__list" data-tt-sheet-list></div>
+        <button type="button" class="btn-move tt-sheet__add" data-tt-sheet-add aria-label="メンバーを追加" title="メンバーを追加" hidden><?= icon('add') ?></button></div>
         <?php // 楽器を選び直したときにラベルを入れ替えるための見本（見えない） ?>
         <div hidden data-tt-palette>
             <?php foreach (instruments() as $ins): ?><span data-choice="<?= (int)$ins['instrument_id'] ?>"><?= choice_badge((string)$ins['instrument_id']) ?></span><?php endforeach; ?>

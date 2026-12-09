@@ -4112,3 +4112,10 @@ span.signal { cursor: default; }
 /* 確認依頼のモーダル: 旗のアイコンでなくチェックボックスで切り替える */
 #tt-check-sheet .flag-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 0; pointer-events: none; } /* 旗は状態の表示だけ。切り替えはチェックボックス */
 #tt-check-sheet .flag-toggle input { position: static; order: -1; width: 20px; height: 20px; opacity: 1; cursor: pointer; pointer-events: auto; }
+
+/* メンバー編集シート: 名前が空の欄は隠し、最後のメンバーの下の＋で出す */
+.tt-sheet__row.is-blank:not(.is-added) { display: none; }
+.tt-sheet__add { margin-top: 10px; }
+.tt-sheet__add[hidden] { display: none; }
+/* シートを開いている間、一覧に残すメンバー（見かけだけ） */
+.tt-member-ghost { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-sm); pointer-events: none; }
