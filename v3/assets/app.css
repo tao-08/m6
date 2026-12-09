@@ -3466,14 +3466,15 @@ button.ttb-m { cursor: pointer; text-decoration: underline dotted; }
   .tt-v2 .table--tt td[data-contents], .tt-v2 .table--tt .tt-band-name { display: contents; }
   .tt-v2 .table--tt tr:not(.tt-break) > td:nth-child(2) { order: 1; }
   .tt-v2 .table--tt tr:not(.tt-break) > td[data-time] { order: 2; }
-  .tt-v2 .table--tt .check-picker { order: 4; flex: none !important; } /* 旗を立てても1行目のまま（理由・対象はモーダル） */
-  .tt-v2 .table--tt .tt-omnibus { order: 5; flex: none; }
-  .tt-v2 .table--tt .tt-band-name > input { order: 6; flex: 1 1 100%; width: auto; min-width: 0; margin-top: 4px; }
+  .tt-v2 .table--tt .tt-omnibus { order: 4; flex: none; }
+  .tt-v2 .table--tt .check-picker { order: 5; flex: none !important; margin-left: 8px; } /* オムニバスの右。旗を立てても1行目のまま（理由・対象はモーダル） */
+  .tt-v2 .table--tt .tt-band-name > input { order: 6; flex: 1 1 100%; width: auto; min-width: 0; margin-block: 4px 2px; } /* 下 2px: 出演者との間 */
   .tt-v2 .table--tt tr:not(.tt-break) > td:nth-child(n+6) { order: 7; }
+  .tt-v2 .table--tt .tt-members-edit .icon { vertical-align: 0; line-height: 1; }
   .tt-v2 .table--tt thead { display: none; } /* 見出し行は無し（追随は上のボタン列へ） */
   .tt-v2 .tt-follow--bar { display: inline-flex; padding: 8px; }
   .tt-v2 .tt-follow--bar .icon { font-size: 20px; }
-  .tt-v2 .table--tt .tt-members-edit { display: inline-flex; order: 8; flex: none; width: 28px; height: 28px; min-width: 0; padding: 0; margin-left: auto; }
+  .tt-v2 .table--tt .tt-members-edit { display: inline-grid; place-items: center; order: 8; flex: none; width: 28px; height: 28px; min-width: 0; padding: 0; margin-left: auto; }
   .tt-v2 .table--tt .check-picker__body, .tt-v2 .table--tt .check-picker__label { display: none !important; } /* 理由・対象はモーダルで */
   /* 出演者: 枠なしの小さな文字（楽器ラベル + 名前）で並べる。押すとシートで編集。空の欄は出さない */
   .tt-v2 .table--tt td:nth-child(n+6) { display: flex; align-items: center; gap: 3px; flex: 0 1 auto; padding: 1px 6px 1px 0; cursor: pointer; }
@@ -3529,11 +3530,12 @@ button.ttb-m { cursor: pointer; text-decoration: underline dotted; }
   .tt-v2 .table--tt td[data-contents], .tt-v2 .table--tt .tt-band-name { display: contents; }
   .tt-v2 .table--tt tr:not(.tt-break) > td:nth-child(2) { order: 1; }
   .tt-v2 .table--tt tr:not(.tt-break) > td[data-time] { order: 2; }
-  .tt-v2 .table--tt .check-picker { order: 4; flex: none !important; margin-left: 8px; }
-  .tt-v2 .table--tt .tt-omnibus { order: 5; flex: none; margin-left: 4px; }
-  .tt-v2 .table--tt .tt-band-name > input { order: 6; flex: 1 1 100%; width: auto; min-width: 0; margin-top: 4px; }
+  .tt-v2 .table--tt .tt-omnibus { order: 4; flex: none; margin-left: 8px; }
+  .tt-v2 .table--tt .check-picker { order: 5; flex: none !important; margin-left: 10px; }
+  .tt-v2 .table--tt .tt-band-name > input { order: 6; flex: 1 1 100%; width: auto; min-width: 0; margin-block: 4px 2px; } /* 下 2px: 出演者との間 */
   .tt-v2 .table--tt tr:not(.tt-break) > td:nth-child(n+6) { order: 7; }
-  .tt-v2 .table--tt .tt-members-edit { display: inline-flex; order: 8; flex: none; width: 28px; height: 28px; min-width: 0; padding: 0; margin-left: auto; }
+  .tt-v2 .table--tt .tt-members-edit .icon { vertical-align: 0; line-height: 1; }
+  .tt-v2 .table--tt .tt-members-edit { display: inline-grid; place-items: center; order: 8; flex: none; width: 28px; height: 28px; min-width: 0; padding: 0; margin-left: auto; }
   .tt-v2 .table--tt .check-picker__body, .tt-v2 .table--tt .check-picker__label { display: none !important; } /* 理由・対象はモーダルで */
   .tt-v2 .table--tt td:nth-child(n+6) { display: flex; align-items: center; gap: 3px; flex: 0 1 auto; padding: 1px 10px 1px 0; cursor: pointer; }
   .tt-v2 .table--tt td:nth-child(n+6).is-blank { display: none; }
@@ -4064,3 +4066,32 @@ span.signal { cursor: default; }
 .table--entry input.is-filled { background: var(--accent-soft); border-color: var(--accent); } /* 「初出演の年度を入力」で入った欄 */
 .table--entry .entry__year-show.is-filled { color: var(--accent); font-weight: 700; background: var(--accent-soft); border-radius: var(--r-sm); text-align: center; }
 .table--entry td.entry__linked:empty { display: none; }
+
+/* 管理者のタイムテーブル編集: ドラッグ中はカードごと浮かせる（セルごとの背景・影は付けない） */
+.tt-v2 .table--tt tr.is-dragging td { background: none; box-shadow: none; }
+.tt-v2 .table--tt tr.is-dragging { position: relative; z-index: 3; background: var(--surface); box-shadow: var(--shadow-pop); border-radius: var(--r-md); }
+
+/* 管理者のタイムテーブル編集: 開始と終了の間に 〜 */
+.tt-v2 .table--tt td[data-time] + td[data-time] { position: relative; margin-left: 12px; }
+.tt-v2 .table--tt td[data-time] + td[data-time]::before { content: "〜"; position: absolute; left: -14px; top: 50%; width: 14px; transform: translateY(-50%); text-align: center; color: var(--muted); font-size: var(--fs-sm); pointer-events: none; }
+
+/* 確認依頼のモーダル: 開くと中身が順に出る。理由・対象は旗を立てたときにふわっと出る */
+.tt-check-ghost { pointer-events: none; }
+#tt-check-sheet[open] .check-picker > .flag-toggle { animation: ttb-pop-in var(--t-base) ease-out backwards; }
+#tt-check-sheet[open] .check-picker > .check-picker__label { animation: ttb-in var(--t-base) ease-out backwards; animation-delay: calc(var(--t-fast) / 4); }
+#tt-check-sheet .check-picker__body { animation: ttb-in var(--t-base) ease-out backwards; }
+#tt-check-sheet .check-picker__body .pick-chip { animation: ttb-pop-in var(--t-base) ease-out backwards; }
+#tt-check-sheet .check-picker__body .pick-chip:nth-child(2) { animation-delay: calc(var(--t-fast) / 4); }
+#tt-check-sheet .check-picker__body .pick-chip:nth-child(3) { animation-delay: calc(var(--t-fast) / 2); }
+#tt-check-sheet .check-picker__body .pick-chip:nth-child(n+4) { animation-delay: calc(var(--t-fast) * .75); }
+@media (prefers-reduced-motion: reduce) { #tt-check-sheet .check-picker > *, #tt-check-sheet .check-picker__body, #tt-check-sheet .check-picker__body .pick-chip { animation: none !important; } }
+
+/* 管理者のタイムテーブル編集: 行の出入りと小さな動き */
+.tt-v2 .table--tt tr.tt-row-in { animation: ttb-in var(--t-base) ease-out backwards; }
+.tt-v2 .table--tt tr.tt-row-out { opacity: 0; transform: translateX(12px); transition: opacity var(--t-fast) ease, transform var(--t-fast) ease; pointer-events: none; }
+.tt-v2 .table--tt tr { transition: background-color var(--t-fast) ease; }
+.tt-v2 .table--tt input { transition: border-color var(--t-fast) ease, background-color var(--t-fast) ease, color var(--t-fast) ease; }
+.tt-v2 .table--tt .btn-move, .tt-v2 .table--tt .tt-omnibus { transition: border-color var(--t-fast) ease, color var(--t-fast) ease, background-color var(--t-fast) ease, transform var(--t-fast) ease; }
+.tt-v2 .table--tt .btn-move:active:not(:disabled) { transform: scale(.92); }
+.tt-v2 .flag-toggle:has(input:checked) .icon { animation: ttb-pop-in var(--t-base) ease-out; }
+@media (prefers-reduced-motion: reduce) { .tt-v2 .table--tt tr.tt-row-in, .tt-v2 .flag-toggle:has(input:checked) .icon { animation: none; } .tt-v2 .table--tt tr.tt-row-out { transition: none; } }
