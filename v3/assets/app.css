@@ -4066,3 +4066,7 @@ span.signal { cursor: default; }
 .table--entry input.is-filled { background: var(--accent-soft); border-color: var(--accent); } /* 「初出演の年度を入力」で入った欄 */
 .table--entry .entry__year-show.is-filled { color: var(--accent); font-weight: 700; background: var(--accent-soft); border-radius: var(--r-sm); text-align: center; }
 .table--entry td.entry__linked:empty { display: none; }
+
+/* 管理者のタイムテーブル編集: ドラッグ中はカードごと浮かせる（セルごとの背景・影は付けない） */
+.tt-v2 .table--tt tr.is-dragging td { background: none; box-shadow: none; }
+.tt-v2 .table--tt tr.is-dragging { position: relative; z-index: 3; background: var(--surface); box-shadow: var(--shadow-pop); border-radius: var(--r-md); }

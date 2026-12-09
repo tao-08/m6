@@ -59,8 +59,8 @@ function setupSlotSort() {
   if (!bodies.length) return;
 
   // 動かすセル（時間以外。時間を行に付けたまま動かす行は全部）
-  //   管理者の新しい見た目はバンド名のセル（td[data-contents]）が display: contents で箱を持たないので、動かして見せるのは中身（バンド名・旗・オムニバス・✎）
-  const cellsOf = (tr) => [...tr.querySelectorAll(tr.hasAttribute('data-free-time') ? 'td' : 'td:not([data-time])')]
+  //   管理者の新しい見た目はカード型なので行ごと動かす（時間のセルも一緒に動き、離したあと settle が位置に戻す）
+  const cellsOf = (tr) => tr.closest('.tt-v2') ? [tr] : [...tr.querySelectorAll(tr.hasAttribute('data-free-time') ? 'td' : 'td:not([data-time])')]
     .flatMap((td) => (td.hasAttribute('data-contents') ? [...td.querySelectorAll(':scope > .tt-band-name > *, :scope > [data-tt-members-edit]')] : [td]));
 
   // 位置に固定する行（＝「＋ 休憩を追加」で足した行以外）
