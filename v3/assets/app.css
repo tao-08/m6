@@ -208,7 +208,13 @@ a:hover { color: var(--accent); }
   border: 1px solid var(--border);
   background: var(--surface-2); }
 .usermenu__admin-label { padding: 2px 4px 4px; font-size: var(--fs-2xs); font-weight: 700; letter-spacing: .04em; color: var(--muted); }
-.usermenu__panel .usermenu__admin a:hover { background: var(--surface); }
+.usermenu__panel .usermenu__admin a:hover, .usermenu__panel .usermenu__admin .linkbtn:hover { background: var(--surface); }
+/* 一般ユーザー表示（管理者のプレビュー。preview.php）の帯。ヘッダーの中に置くので、スクロールしても上に残る */
+.preview-bar { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 6px 16px;
+  background: var(--accent); color: #fff; font-size: var(--fs-sm); font-weight: 700; }
+.preview-bar__label { display: inline-flex; align-items: center; gap: 6px; }
+.preview-bar form { margin: 0; }
+.preview-bar__btn { background: #fff; color: var(--accent); border-color: transparent; }
 .linkbtn { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; width: 100%; }
 
 /* ===== 4. 文字・見出し ===== */
