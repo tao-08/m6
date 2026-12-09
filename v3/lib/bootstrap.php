@@ -747,13 +747,80 @@ function current_user(): ?array
 
 function is_admin(): bool
 {
-    return !empty($_SESSION['user']['admin']);
+    return !empty($_SESSION['user']['admin']) && !is_preview();
 }
 
 /** 幹部の権限があるか（幹部、または管理者。管理者は幹部の権限もすべて持つ） */
 function is_executive(): bool
 {
-    return is_admin() || !empty($_SESSION['user']['executive']);
+    return is_admin() || (!empty($_SESSION['user']['executive']) && !is_preview());
+}
+
+/* =====================================================================
+ *  一般ユーザー表示（管理者のプレビュー。preview.php で切り替える）
+ * ---------------------------------------------------------------------
+ *  管理者が一般ユーザーの画面を確かめるためのもの。$_SESSION['user']['preview'] が立っている間は
+ *    ・is_admin() / is_executive() が false、$user['admin'] / ['executive'] も false（require_login が書き換える）
+ *    ・POST はすべて断る（preview_guard。閲覧のみ）。例外は切り替え（preview.php）とログアウトだけ
+ *  フラグは $_SESSION['user'] の中に置くので、ログアウト・別アカウントでのログインで必ず消える。
+ *  本当に管理者かは require_login() が毎回 DB から読んで real_admin に入れる。管理者でなくなったらフラグも消す
+ * ===================================================================== */
+
+/** いま一般ユーザー表示か（本当に管理者のときだけ true） */
+function is_preview(): bool
+{
+    return !empty($_SESSION['user']['preview']) && !empty($_SESSION['user']['real_admin']);
+}
+
+const PREVIEW_DENY = 'プレビュー中は保存できません';
+
+/** プレビュー中の POST を断る（bootstrap の最後で全ページに対して呼ぶ） */
+function preview_guard(): void
+{
+    if (!is_preview() || !is_post() || in_array(basename((string)($_SERVER['SCRIPT_NAME'] ?? '')), ['preview.php', 'logout.php'], true)) {
+        return;
+    }
+    if (($_SERVER['HTTP_X_AUTOSAVE'] ?? '') === '1') { // 自動保存（lib/autosave.php の autosave_fail と同じ形）
+        http_response_code(422);
+        header('Content-Type: application/json; charset=utf-8');
+        exit(json_encode(['error' => PREVIEW_DENY, 'revert' => true], JSON_UNESCAPED_UNICODE));
+    }
+    if (!str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'text/html')) {
+        error_page(403, PREVIEW_DENY); // fetch() からの送信は文字だけ返る
+    }
+    // 普通のフォーム: 元の画面に戻してトーストで知らせる（戻り先は同じサイトの中だけ）
+    flash(PREVIEW_DENY, 'error');
+    redirect(preview_back((string)($_SERVER['HTTP_REFERER'] ?? '')));
+}
+
+/** 戻り先の URL を同じサイトの中のパスだけに絞る（外へ飛ばされないように）。使えなければトップ */
+function preview_back(string $url): string
+{
+    $p = parse_url($url);
+    if ($p === false) {
+        return './';
+    }
+    if (isset($p['host']) && $p['host'] !== ($_SERVER['HTTP_HOST'] ?? '')) {
+        return './';
+    }
+    $path = (string)($p['path'] ?? '');
+    if ($path === '' || $path[0] !== '/' || str_starts_with($path, '//') || str_contains($path, '\\')) {
+        return './';
+    }
+    return $path . (isset($p['query']) ? '?' . $p['query'] : '');
+}
+
+/** プレビュー中に管理者・幹部のページを開いたとき。帯の「管理者に戻る」が押せるよう、ヘッダー付きで出す */
+function preview_blocked_page(string $message): never
+{
+    if (!str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'text/html') || embed_mode()) {
+        error_page(403, $message);
+    }
+    http_response_code(403);
+    render_header('権限がありません');
+    echo '<div class="empty card"><p class="empty__title">' . h($message) . '</p></div>';
+    render_footer();
+    exit;
 }
 
 /**
@@ -792,8 +859,14 @@ function require_login(): array
     // セッションはログインした瞬間の写しなので、毎回 DB の値で上書きして古いままにしない
     // （古いままだと、紐付けを外された人が前のメンバーのプロフィールを編集できてしまう）
     $_SESSION['user']['name'] = $row['name'];
-    $_SESSION['user']['admin'] = (bool)$row['is_admin'];
-    $_SESSION['user']['executive'] = (bool)$row['is_executive']; // 幹部のラベル用。権限の判定は is_executive()
+    // 一般ユーザー表示（is_preview）の間は管理者・幹部を外して見せる。本当の権限は real_admin に残す
+    $_SESSION['user']['real_admin'] = (bool)$row['is_admin'];
+    if (!$row['is_admin']) {
+        unset($_SESSION['user']['preview']); // 管理者でなくなったらプレビューも終わり
+    }
+    $preview = is_preview();
+    $_SESSION['user']['admin'] = (bool)$row['is_admin'] && !$preview;
+    $_SESSION['user']['executive'] = (bool)$row['is_executive'] && !$preview; // 幹部のラベル用。権限の判定は is_executive()
     $_SESSION['user']['member_id'] = $row['member_id'] === null ? null : (int)$row['member_id'];
     $_SESSION['user']['hide_retired'] = (bool)$row['hide_retired_suggest']; // member_name_choices() が見る
     $_SESSION['user']['back_button'] = (bool)$row['show_back_button']; // partials/header.php が見る
@@ -837,6 +910,9 @@ function require_executive(): array
 {
     $user = require_login();
     if (!is_executive()) {
+        if (is_preview()) {
+            preview_blocked_page('幹部のみ実行できます');
+        }
         error_page(403, '幹部のみ実行できます');
     }
     return $user;
@@ -847,6 +923,9 @@ function require_admin(): array
 {
     $user = require_login();
     if (!is_admin()) {
+        if (is_preview()) {
+            preview_blocked_page('管理者のみ実行できます');
+        }
         error_page(403, '管理者のみ実行できます');
     }
     return $user;
@@ -1225,3 +1304,7 @@ function read_form_input(): array
     }
     return $input;
 }
+
+// 一般ユーザー表示の間は、どのページへの POST も保存させない（require_login を呼ばない API も含めるため、ここで全部まとめて止める）。
+// const（PREVIEW_DENY）は上から順に定義されるので、ファイルの最後で呼ぶ
+preview_guard();
