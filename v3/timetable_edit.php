@@ -469,7 +469,10 @@ render_header('タイムテーブルを編集', 'lives'); ?>
                                 </div>
                                 <?php if ($v2): // 出演者の編集（シート / モーダル）を開くボタン。出演者の行の右端に出す（CSS） ?>
                                     <button type="button" class="btn-move btn-row-edit tt-members-edit" data-tt-members-edit aria-label="出演者を編集" title="出演者を編集"><?= icon('edit') ?></button>
-                                <?php endif; ?></td>
+                                <?php endif; ?>
+                                    <?php if ($v2 && !empty($lockedOf[$id])): ?>
+                                        <div id="lock-tip-<?= (int)$id ?>" hidden data-tip-body>セットリストが登録されているので、ここでは編集できません。<a class="tip-link" href="songs_edit?band=<?= (int)$id ?>">セットリスト編集画面</a>で編集してください。</div>
+                                    <?php endif; ?></td>
                             <?php for ($n = 0; $n < $cols; $n++):
                                 $m = $members[$n] ?? ['id' => null, 'name' => '', 'locked' => false];
                                 $stt = $nameStatus["$id-$n"] ?? ['status' => '', 'hint' => '', 'suggest' => []]; ?>
@@ -483,7 +486,9 @@ render_header('タイムテーブルを編集', 'lives'); ?>
                                 }
                                 $canEditInst = $v2 && $mc !== null && !$m['locked']; ?>
                                 <td<?= $m['locked'] ? ' class="is-locked" data-locked' : '' ?>>
-                                    
+                                    <?php if ($v2 && $m['locked']): // セトリ登録済み: シートでは ⚠ を出す（バンド編集と同じ。一覧では隠す） ?>
+                                        <button type="button" class="lock-warn tt-lock-warn" data-tip data-tip-from="#lock-tip-<?= (int)$id ?>" aria-label="編集できない理由を見る"><?= icon('warning') ?></button>
+                                    <?php endif; ?>
                                     <?php if ($v2 && $mc !== null): ?>
                                         <span data-tt-badges class="tt-badges"><?= choice_badge($mc['choice']) ?><?= $mc['cho'] ? choice_badge((string)instrument_id_by_short('Cho')) : '' ?><?= $mc['choice2'] !== '' ? choice_badge($mc['choice2']) : '' ?></span>
                                     <?php endif; ?>

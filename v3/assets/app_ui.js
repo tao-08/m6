@@ -345,6 +345,9 @@ function setupTip() {
     }
   };
   const render = (badge) => {
+    // 開いているモーダルの中のバッジなら、ポップアップもその中へ（モーダルは一番手前に描かれるので、body のままだと隠れる）
+    const host = badge.closest('dialog[open]') || document.body;
+    if (tip.parentNode !== host) host.appendChild(tip);
     clearTimeout(autoTimer); // 別のバッジを続けて押したとき、前のタイマーを引き継がない
     // 中に [data-tip-body]（メンバー一覧の担当楽器「ほか」）があれば、そのバッジを写して出す。
     // サーバーが h() 済みで出した要素を複製するだけなので安全。無ければ文字だけ（textContent なので HTML として解釈されない）
