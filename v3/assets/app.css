@@ -952,6 +952,13 @@ span:is(.chapter-years__act, .chapter-years__state) { display: inline-flex; alig
 .btn.job-retry { width: var(--label-h); height: var(--label-h); padding: 0; margin-left: 4px; display: inline-grid; place-items: center; vertical-align: middle; border-radius: var(--r-full); } /* 失敗の右の再試行（setlist_jobs.php の上の表）: 状態のラベルと同じ高さの白い丸 */
 .job-retry .icon { font-size: 14px; vertical-align: 0; }
 .table.table--jobs :is(th, td) { padding-block: 4px; } /* 解析中の表（setlist_jobs.php の上）: 行を低く */
+/* 為替レートの入力（gemini_usage.php） */
+.usage-rate .field { display: flex; align-items: center; gap: 8px; }
+.usage-rate .field input { width: 6em; text-align: right; }
+/* 詳細シートの「項目 / 値」の並び（gemini_usage.php） */
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 8px 20px; margin: 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 /* 見出しの進み具合（解析済み / 全本数） */
 .job-progress { display: inline-block; width: 48px; height: 4px; border-radius: var(--r-full); background: var(--surface-2); overflow: hidden; }
 .job-progress > span { display: block; height: 100%; background: var(--ok); }
