@@ -2590,7 +2590,7 @@ body:has(.back-fabs:not(.back-fabs--ghost) .back-fab) { --fab-back: var(--fab-st
 body:has(.back-fabs:not(.back-fabs--ghost) .back-fab ~ .back-fab) { --fab-back: calc(var(--fab-step) * 2); }
 @media (max-width: 760px) {
   body { --fab-base: calc(var(--fab-nav) + env(safe-area-inset-bottom)); } /* 画面下のタブバーの上 */
-  body:has(.songs-form, .back-fabs--lift) { --fab-base: calc(var(--fab-nav) + var(--fab-lift) + env(safe-area-inset-bottom)); } /* 保存ボタン（.sticky-actions）のさらに上 */
+  body:has(.songs-form, .back-fabs--lift, .entry-save) { --fab-base: calc(var(--fab-nav) + var(--fab-lift) + env(safe-area-inset-bottom)); } /* 保存ボタン（.sticky-actions）のさらに上 */
 }
 .back-fabs { position: fixed; left: 16px; bottom: calc(var(--fab-base) + var(--fab-undo)); z-index: 19; /* ヘッダー(20)より奥（上に重ならない）。本文の浮く部品(最大15)より手前 */
   display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
