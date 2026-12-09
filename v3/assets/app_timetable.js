@@ -334,14 +334,22 @@ function setupTimetableCheck() {
   const slot = sheet.querySelector('[data-tt-check-slot]');
   let picker = null;
   let home = null;
+  let ghost = null;
   document.addEventListener('click', (e) => {
     const flag = e.target.closest('[data-tt-table] .flag-toggle');
     if (!flag) return;
     e.preventDefault(); // 表の上ではチェックを切り替えない
     picker = flag.closest('.check-picker');
     sheet.querySelector('.modal__title').textContent = picker.closest('tr').querySelector('[data-band-name]')?.value || '';
+    // 一覧には旗だけの見かけ（送らない・押せない）を残す。モーダルで切り替えたら一緒に変わる
     home = document.createComment('');
+    ghost = document.createElement('span');
+    ghost.className = 'check-picker tt-check-ghost';
+    const copy = flag.cloneNode(true);
+    copy.querySelectorAll('input').forEach((i) => { i.removeAttribute('name'); i.disabled = true; });
+    ghost.append(copy);
     picker.replaceWith(home);
+    home.after(ghost);
     slot.append(picker);
     sheet.showModal();
   });
@@ -351,8 +359,15 @@ function setupTimetableCheck() {
   });
   sheet.addEventListener('close', () => {
     if (!picker) return;
+    ghost?.remove();
     home.replaceWith(picker);
-    picker = home = null;
+    picker = home = ghost = null;
+  });
+  // 旗をモーダルで切り替えたら、一覧に残した旗も同じ状態に
+  slot.addEventListener('change', (e) => {
+    const box = e.target.closest('.flag-toggle input');
+    const mirror = ghost?.querySelector('input');
+    if (box && mirror) mirror.checked = box.checked;
   });
   sheet.querySelector('[data-tt-sheet-close]').addEventListener('click', () => sheet.close());
 }
