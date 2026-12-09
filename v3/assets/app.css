@@ -586,7 +586,6 @@ button.tab { border: 0; background: none; font: inherit; font-weight: 800; font-
 /* 追随のトグル（「開始」の見出しの中の小さいアイコンボタン）。ON は色付き、OFF（aria-pressed="false"）は薄く */
 .tt-follow { display: inline-flex; align-items: center; margin-left: 4px; padding: 2px; border: 0; border-radius: var(--r-sm); background: none; color: var(--accent); cursor: pointer; vertical-align: middle; }
 .tt-follow .icon { font-size: 16px; }
-.tt-follow--bar { display: none; } /* 見出し行が無いスマホだけ、上のボタン列に出す */
 .tt-follow[aria-pressed="false"] { color: var(--muted); opacity: .45; }
 .tt-follow:hover { background: var(--accent-soft); opacity: 1; }
 /* 時刻のエラー（重なり・終了が開始以前）の入力欄。変えただけでは色を付けない（追随で全行が動くので、全部が塗られてしまう） */
@@ -3471,9 +3470,7 @@ button.ttb-m { cursor: pointer; text-decoration: underline dotted; }
   .tt-v2 .table--tt .tt-band-name > input { order: 6; flex: 1 1 100%; width: auto; min-width: 0; margin-block: 4px 2px; } /* 下 2px: 出演者との間 */
   .tt-v2 .table--tt tr:not(.tt-break) > td:nth-child(n+6) { order: 7; }
   .tt-v2 .table--tt .tt-members-edit .icon { vertical-align: 0; line-height: 1; }
-  .tt-v2 .table--tt thead { display: none; } /* 見出し行は無し（追随は上のボタン列へ） */
-  .tt-v2 .tt-follow--bar { display: inline-flex; padding: 8px; }
-  .tt-v2 .tt-follow--bar .icon { font-size: 20px; }
+  .tt-v2 .table--tt thead { display: none; } /* 見出し行は無し（連動は上のボタン列へ） */
   .tt-v2 .table--tt .tt-members-edit { display: inline-grid; place-items: center; order: 8; flex: none; width: 28px; height: 28px; min-width: 0; padding: 0; margin-left: auto; }
   .tt-v2 .table--tt .check-picker__body, .tt-v2 .table--tt .check-picker__label { display: none !important; } /* 理由・対象はモーダルで */
   /* 出演者: 枠なしの小さな文字（楽器ラベル + 名前）で並べる。押すとシートで編集。空の欄は出さない */
@@ -3521,9 +3518,7 @@ button.ttb-m { cursor: pointer; text-decoration: underline dotted; }
   .tt-v2 .table--tt, .tt-v2 .table--tt thead, .tt-v2 .table--tt tbody { display: block; width: 100%; }
   .tt-v2 .table--tt tr { display: flex; flex-wrap: wrap; align-items: center; padding: 8px 12px 10px; border-bottom: 1px solid var(--border); }
   .tt-v2 .table--tt th, .tt-v2 .table--tt td { display: block; box-sizing: border-box; min-width: 0; padding: 4px; border: 0; }
-  .tt-v2 .table--tt thead { display: none; } /* 見出し行は無し（追随は上のボタン列へ） */
-  .tt-v2 .tt-follow--bar { display: inline-flex; padding: 8px; }
-  .tt-v2 .tt-follow--bar .icon { font-size: 20px; }
+  .tt-v2 .table--tt thead { display: none; } /* 見出し行は無し（連動は上のボタン列へ） */
   .tt-v2 .table--tt td:nth-child(1) { flex: 0 0 36px; padding: 0; text-align: center; }
   .tt-v2 .table--tt td:nth-child(2) { flex: 0 0 28px; padding: 0; text-align: center; }
   .tt-v2 .table--tt td[data-time] { flex: 0 0 140px; }
@@ -4079,12 +4074,15 @@ span.signal { cursor: default; }
 .tt-check-ghost { pointer-events: none; }
 #tt-check-sheet[open] .check-picker > .flag-toggle { animation: ttb-pop-in var(--t-base) ease-out backwards; }
 #tt-check-sheet[open] .check-picker > .check-picker__label { animation: ttb-in var(--t-base) ease-out backwards; animation-delay: calc(var(--t-fast) / 4); }
-#tt-check-sheet .check-picker__body { animation: ttb-in var(--t-base) ease-out backwards; }
+#tt-check-sheet .check-picker__body { interpolate-size: allow-keywords; overflow: hidden; height: 0; opacity: 0;
+  transition: height var(--t-base) ease, opacity var(--t-base) ease, display var(--t-base) allow-discrete; }
+#tt-check-sheet .check-picker:has(.flag-toggle input:checked) .check-picker__body { height: auto; opacity: 1; }
+@starting-style { #tt-check-sheet .check-picker:has(.flag-toggle input:checked) .check-picker__body { height: 0; opacity: 0; } }
 #tt-check-sheet .check-picker__body .pick-chip { animation: ttb-pop-in var(--t-base) ease-out backwards; }
 #tt-check-sheet .check-picker__body .pick-chip:nth-child(2) { animation-delay: calc(var(--t-fast) / 4); }
 #tt-check-sheet .check-picker__body .pick-chip:nth-child(3) { animation-delay: calc(var(--t-fast) / 2); }
 #tt-check-sheet .check-picker__body .pick-chip:nth-child(n+4) { animation-delay: calc(var(--t-fast) * .75); }
-@media (prefers-reduced-motion: reduce) { #tt-check-sheet .check-picker > *, #tt-check-sheet .check-picker__body, #tt-check-sheet .check-picker__body .pick-chip { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { #tt-check-sheet .check-picker > *, #tt-check-sheet .check-picker__body .pick-chip { animation: none !important; } #tt-check-sheet .check-picker__body { transition: none; } }
 
 /* 管理者のタイムテーブル編集: 行の出入りと小さな動き */
 .tt-v2 .table--tt tr.tt-row-in { animation: ttb-in var(--t-base) ease-out backwards; }
@@ -4096,5 +4094,17 @@ span.signal { cursor: default; }
 @media (prefers-reduced-motion: reduce) { .tt-v2 .table--tt tr.tt-row-in { animation: none; } .tt-v2 .table--tt tr.tt-row-out { transition: none; } }
 
 /* 並び替えで時刻が入れ替わるとき */
-.tt-v2 .table--tt td.tt-time-pop { animation: ttb-pop-in var(--t-base) ease-out; }
+.tt-v2 .table--tt td.tt-time-pop { animation: tt-fade var(--t-base) ease-out; }
+@keyframes tt-fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .tt-v2 .table--tt td.tt-time-pop { animation: none; } }
+
+/* 時刻の連動ボタン（管理者の新しい見た目）: ON は色付き、OFF は薄く */
+.tt-follow-btn .icon { font-size: 18px; }
+.tt-follow-btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.tt-follow-btn[aria-pressed="false"] { color: var(--muted); }
+
+/* 時計に小さなリンクを重ねたアイコン（連動ボタン）。リンクの切れ目は OFF のとき link_off に替わる */
+.icon-combo { position: relative; display: inline-flex; }
+.icon-combo > .icon { font-size: 18px; }
+.icon-combo > .icon-combo__badge { position: absolute; right: -6px; bottom: -5px; font-size: 16px; transform: rotate(-45deg); border-radius: var(--r-full); background: var(--surface); }
+.tt-follow-btn[aria-pressed="true"] .icon-combo__badge { background: var(--accent-soft); }

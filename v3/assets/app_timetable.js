@@ -92,13 +92,16 @@ function setupSlotSort() {
   };
 
   // 並び替えの動き（つかむ・滑る・自動スクロール・↑↓キー）は app_sortable.js の createSortable。ここは時間のセルを位置に戻す後始末だけ
-  bodies.forEach((tbody) => { let before = []; createSortable({
+  bodies.forEach((tbody) => {
+    // 直前の並び（並び替えのたびに更新。元に戻すときも「前の並び」と比べて動かす）
+    let before = [...tbody.rows];
+    tbody.addEventListener('slots:changed', () => { before = [...tbody.rows]; });
+    createSortable({
     container: tbody,
     item: 'tr',
     handle: '[data-drag-handle]',
     parts: cellsOf, // 動かすのは時間以外のセル
     onStart: (row) => {
-      before = [...tbody.rows];
       document.body.classList.add('is-row-dragging');
       // スマホは出演者が右にスクロールして隠れているので、つかんだら左端へ戻す（ドラッグ中もバンド名が見えるように）
       const scroller = row.closest('.table-scroll');
@@ -107,7 +110,7 @@ function setupSlotSort() {
     onEnd: () => document.body.classList.remove('is-row-dragging'),
     onReorder: () => {
       settle(tbody);
-      // 管理者の新しい見た目: 位置が変わった行の時刻をふわっと入れ替える
+      // 管理者の新しい見た目: 位置が変わった行の時刻をフェードで入れ替える
       if (tbody.closest('.tt-v2') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         [...tbody.rows].forEach((tr, i) => {
           if (before[i] === tr) return;
@@ -119,6 +122,7 @@ function setupSlotSort() {
           });
         });
       }
+      before = [...tbody.rows];
     },
     // 動かし終わったら「何行目から何行目へ動いたか」を知らせる（位置が変わっていなければ何も出さない）
     onDone: ({ item, from, to }) => tbody.dispatchEvent(new CustomEvent('slots:moved', { bubbles: true, detail: { row: item, fromIndex: from, toIndex: to } })),
@@ -484,7 +488,7 @@ function setupTimetableFollow() {
 
   // 日付をまたぐときのお知らせ（既存のトースト。お知らせの入れ物が無ければ、入力欄の標準のメッセージで）
   const warn = (input) => {
-    const text = '日付をまたぐため追随できません';
+    const text = '日付をまたぐため連動できません';
     if (document.querySelector('[data-toasts]')) {
       flashToast(text, 'error');
       return;
@@ -521,7 +525,7 @@ function setupTimetableFollow() {
     following = !following;
     document.querySelectorAll('[data-tt-follow]').forEach((b) => {
       b.setAttribute('aria-pressed', String(following));
-      b.querySelector('.icon').textContent = following ? 'link' : 'link_off';
+      (b.querySelector('.icon-combo__badge') || b.querySelector('.icon')).textContent = following ? 'link' : 'link_off';
     });
   });
 

@@ -416,8 +416,11 @@ render_header('タイムテーブルを編集', 'lives'); ?>
                 <div class="tt-actions">
                     <?php if ($dayBands): ?>
                         <button type="button" class="btn btn--ghost btn--sm" data-add-tt-break data-day="<?= $dayId ?>">＋ 休憩を追加</button>
-                        <?php if ($v2): ?><button type="button" class="tt-follow tt-follow--bar" data-tt-follow aria-pressed="true" title="追随" aria-label="追随"><?= icon('link') ?></button><?php endif; ?>
-                        <button type="button" class="btn btn--ghost btn--sm" data-add-tt-col>＋ 列を追加</button>
+                        <?php if ($v2): ?>
+                            <button type="button" class="btn btn--ghost btn--sm tt-follow-btn" data-tt-follow aria-pressed="true" <?= tip_attr('時刻を変更すると他のバンドも連動します') ?>><span class="icon-combo"><?= icon('schedule') ?><?= icon('link', 'icon-combo__badge') ?></span> 連動</button>
+                        <?php else: ?>
+                            <button type="button" class="btn btn--ghost btn--sm" data-add-tt-col>＋ 列を追加</button>
+                        <?php endif; ?>
                     <?php endif; ?>
                     <!-- 修正されたタイムテーブルの画像・CSV・Excel・PDF を取り込む（import.php?day= → lib/import/attach.php。バンド名で既存バンドに対応付けるプレビューで確認してから反映。
                          この画面で未保存の変更があれば、離れる前にブラウザが警告する） -->
