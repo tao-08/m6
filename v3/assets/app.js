@@ -70,110 +70,51 @@
 
 // HTML の読み込みが終わってから動かす（まだ無い要素は探せないので）
 document.addEventListener('DOMContentLoaded', () => {
-  setupToasts();
-  setupSheets();
-  setupSortSave();
-  setupThemeToggle();
-  setupFilter();
-  setupYearSlot();
-  setupGradeSlot();
-  setupSlotInput();
-  setupScrollEnd();
-  setupClientSort();
-  setupSortToggle();
-  setupInstFilter();
-  setupTabs();
-  setupTimelineCompact();
-  setupMixFilter();
-  setupHideFar();
-  setupConfirm();
-  setupLeaveCheck();
-  setupUnsavedGuard();
-  setupDropzone();
-  setupLoading();
-  setupNameCheck();
-  setupImportPreview();
-  setupMergeToggle();
-  setupSelectPick();
-  setupChorusToggle();
-  setupCheckPicker();
-  setupCheckDismiss();
-  setupNewDayToggle();
-  setupExtraDays();
-  setupSameYear();
-  setupSlotSort();
-  setupAlbumBox();
-  setupPartnerBox();
-  setupKings();
-  setupAlbumSort();
-  setupAlbumModal();
-  setupAlbumSearch();
-  setupAlbumAdd();
-  setupRosterColumns();
-  setupTimetableColumns();
-  setupTimetableMembers();
-  setupTimetableFollow();
-  setupPicks();
-  setupLiveImages();
-  setupDragScroll();
-  setupPackedForm();
-  setupMemberRows();
-  setupSuggest();
-  setupSmallThings();
-  setupAutoform(); // setupTip より前に呼ぶ（右下の状態アイコンの data-tip を準備してもらうため）
-  setupBoardReply();
-  setupComments();
-  setupAliasField();
-  setupInstrumentHex();
-  setupHistorySheet();
-  setupOmnibusCount();
-  setupInstrumentPreview();
-  setupInstrumentSync();
-  setupInstrumentColorPicker();
-  setupBoardPanels();
-  setupBoardPoll();
-  setupBoardMute();
-  setupBoardReport();
-  setupBoardTabs();
-  setupVenueSuggest();
-  setupSongs();
-  setupTrackSearch();
-  setupDetectPlayer();
-  setupDetectFold();
-  setupLyricsSearch();
-  setupPreview();
-  setupLikes();
-  setupAlbumTip();
-  setupTip();
-  setupTabGlide();
-  setupSetlistNames();
-  setupShuffleLinks();
-  setupSpotifyAppLinks();
-  setupExternalLinksToBrowser(); // Spotify の処理より後に登録する（先に処理されたリンクは defaultPrevented で見分ける）
-  setupSongModalLinks();
-  setupVoSum();
-  setupAutofocusPc();
-  setupSearchSuggest();
-  setupYoutubeLeftover();
-  setupDrivePlayer();
-  setupDriveWarmup();
-  setupDriveSwitch();
-  setupAudioPlayers();
-  setupBackButton();
-  setupTutorial();
-  setupAutoDialog(); // チュートリアルが自動で開いたあとに呼ぶ（開いているかを見て、閉じるのを待つため）
-  setupAddToHome();
-  setupServiceWorker();
-  setupPush();
-  setupPushLogout();
-  setupKanaAi();
-  setupArtistAutosave();
-  setupArtistSheet();
-  setupArtistNameFit();
-  setupEntrySheet();
-  setupChapterBulk();
-  setupDetectRetry();
-  setupYtDrive();
+  /*
+   * 起動する setup◯◯ の一覧（順番に意味があるものがあるので、並びは変えないこと）。
+   *   setupAutoform は setupTip より前（右下の状態アイコンの data-tip を準備してもらうため）
+   *   setupExternalLinksToBrowser は Spotify の処理より後（先に処理されたリンクは defaultPrevented で見分ける）
+   *   setupAutoDialog は setupTutorial の後（チュートリアルが自動で開いたかを見て、閉じるのを待つため）
+   *
+   * ★ 名前で探して「あるものだけ」呼ぶのが大事（2026-12 変更）。
+   *   partials/header.php がページごとに要る JS だけを読むようになったので、
+   *   setup◯◯ が入っているファイルを読んでいないページでは、その setup◯◯ は存在しない。
+   *   以前のように直接 setupXxx(); と呼ぶと、無い関数で ReferenceError になり、
+   *   その後ろの setup が全部動かなくなってしまう（＝ページの便利機能が丸ごと死ぬ）。
+   *   新しい setup◯◯ を足したら、この一覧の「そのファイルが読まれる位置」に名前を足すこと。
+   */
+  const SETUP_NAMES = [
+    'setupToasts', 'setupSheets', 'setupSortSave', 'setupThemeToggle',
+    'setupFilter', 'setupYearSlot', 'setupGradeSlot', 'setupSlotInput',
+    'setupScrollEnd', 'setupClientSort', 'setupSortToggle', 'setupInstFilter',
+    'setupTabs', 'setupTimelineCompact', 'setupMixFilter', 'setupHideFar',
+    'setupConfirm', 'setupLeaveCheck', 'setupUnsavedGuard', 'setupDropzone',
+    'setupLoading', 'setupNameCheck', 'setupImportPreview', 'setupMergeToggle',
+    'setupSelectPick', 'setupChorusToggle', 'setupCheckPicker', 'setupCheckDismiss',
+    'setupNewDayToggle', 'setupExtraDays', 'setupSameYear', 'setupSlotSort',
+    'setupAlbumBox', 'setupPartnerBox', 'setupKings', 'setupAlbumSort',
+    'setupAlbumModal', 'setupAlbumSearch', 'setupAlbumAdd', 'setupRosterColumns',
+    'setupTimetableColumns', 'setupTimetableMembers', 'setupTimetableFollow', 'setupPicks',
+    'setupLiveImages', 'setupDragScroll', 'setupPackedForm', 'setupMemberRows',
+    'setupSuggest', 'setupSmallThings', 'setupAutoform', 'setupBoardReply',
+    'setupComments', 'setupAliasField', 'setupInstrumentHex', 'setupHistorySheet',
+    'setupOmnibusCount', 'setupInstrumentPreview', 'setupInstrumentSync', 'setupInstrumentColorPicker',
+    'setupBoardPanels', 'setupBoardPoll', 'setupBoardMute', 'setupBoardReport',
+    'setupBoardTabs', 'setupVenueSuggest', 'setupSongs', 'setupTrackSearch',
+    'setupDetectPlayer', 'setupDetectFold', 'setupLyricsSearch', 'setupPreview',
+    'setupLikes', 'setupAlbumTip', 'setupTip', 'setupTabGlide',
+    'setupSetlistNames', 'setupShuffleLinks', 'setupSpotifyAppLinks', 'setupExternalLinksToBrowser',
+    'setupSongModalLinks', 'setupVoSum', 'setupAutofocusPc', 'setupSearchSuggest',
+    'setupYoutubeLeftover', 'setupDrivePlayer', 'setupDriveWarmup', 'setupDriveSwitch',
+    'setupAudioPlayers', 'setupBackButton', 'setupTutorial', 'setupAutoDialog',
+    'setupAddToHome', 'setupServiceWorker', 'setupPush', 'setupPushLogout',
+    'setupKanaAi', 'setupArtistAutosave', 'setupArtistSheet', 'setupArtistNameFit',
+    'setupEntrySheet', 'setupChapterBulk', 'setupDetectRetry', 'setupYtDrive',
+  ];
+  for (const name of SETUP_NAMES) {
+    // function 宣言で作った setup◯◯ は window のプロパティになる（クラシックスクリプトの決まり）
+    if (typeof window[name] === 'function') window[name]();
+  }
 });
 
 /* ---------------------------------------------------------------------
@@ -251,6 +192,22 @@ function cancelFade(audio) {
 }
 
 /** 要素を作る: mkEl('div', 'クラス', '文字')。文字は textContent に入る */
+/**
+ * Material Symbols のアイコン要素を作る（PHP の icon() と同じ形）。名前は textContent で入れる。
+ *   ★ 共有ヘルパー（2026-12 に app_songs.js からここへ移した）。
+ *     使うのは app_form.js（自動保存の状態アイコン・元に戻す/やり直し・ドロップゾーンの×）、
+ *     app_album.js、ページ専用 JS（songs.js / tab.js / practice.js / ytplayer.js / setting_sheet.js）など多数。
+ *     header.php の JS 振り分けで app_songs.js を読まないページでも壊れないよう、
+ *     「全ページで必ず読まれるファイル」に置くこと。使う側のファイルに移し直さないこと。
+ */
+function iconEl(name) {
+  const span = document.createElement('span');
+  span.className = 'icon';
+  span.setAttribute('aria-hidden', 'true');
+  span.textContent = name;
+  return span;
+}
+
 function mkEl(tag, cls, text) {
   const e = document.createElement(tag);
   if (cls) e.className = cls;

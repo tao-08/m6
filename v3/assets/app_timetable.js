@@ -3,42 +3,10 @@
  *   app.js の続き。全ページで app.js の後に読み込み、setup◯◯ は app.js の DOMContentLoaded から呼ぶ。
  */
 
-/* ---------------------------------------------------------------------
- * タイムテーブルの出演順を振り直す（並び替え・取込の切り替えのあとに呼ぶ）
- *   取込にチェックがある行を上から 1, 2, 3…。チェックが無い行（休憩など）は空。
- *   タイムテーブル編集（timetable_edit.php）は取込のチェックが無い = バンドの行に全部番号を振る。
- *     休憩の行（[data-order] が無い）は番号なし。全部の行の pos（上から何行目か）も振り直す。
- *   表示用の文字と、送信用の hidden（PHP の commit_import_plan が並べ替えに使う）の両方を書き換える。
- * ------------------------------------------------------------------- */
-function renumberSlots(tbody) {
-  let n = 0;
-  [...tbody.rows].forEach((tr, i) => {
-    const pos = tr.querySelector('[data-pos]');
-    if (pos) pos.value = i;
-    if (!tr.querySelector('[data-order]')) return; // 休憩の行
-    const include = tr.querySelector('[data-include]');
-    const no = !include || include.checked ? String(++n) : '';
-    tr.querySelector('[data-order]').value = no;
-    tr.querySelector('[data-order-text]').textContent = no;
-  });
-}
-
-/**
- * ドラッグ中の自動スクロール: 指の高さ（getY。ドラッグが終わっていれば undefined）が画面の上端・下端に近いと、16ms ごとに 12px ずつスクロールして onScroll を呼ぶ。
- *   戻り値は setInterval の id（ドラッグが終わったら clearInterval）
- */
-function autoScrollWhileDragging(getY, onScroll) {
-  return setInterval(() => {
-    const y = getY();
-    if (y == null) return;
-    const edge = 60;
-    const dy = y < edge ? -12 : y > window.innerHeight - edge ? 12 : 0;
-    if (dy) {
-      window.scrollBy(0, dy);
-      onScroll();
-    }
-  }, 16);
-}
+// renumberSlots(tbody) と autoScrollWhileDragging(getY, onScroll) は app_sortable.js に移した（2026-12）。
+//   app_import.js も renumberSlots を、app_album.js も autoScrollWhileDragging を使うため、
+//   このファイルを読まないページでも壊れないよう、全ページで読まれる app_sortable.js に置いた。
+//   ここに再定義しないこと（このファイルからはそのまま呼べる）。
 
 /* ---------------------------------------------------------------------
  * タイムテーブルの行の並び替え（左端の ≡ をドラッグ。↑↓キーでも動く）

@@ -515,6 +515,21 @@ function setupAutoDialog() {
  *   中央に開くモーダルも同じ部品（sheet_open の $center = true → .modal--center）。開くのは openSheet(id)
  *   [data-sheet-open="id"] を押すと、その id のシートを開く。閉じるのは ✕（<form method="dialog">）・Esc・背景のクリック
  * ------------------------------------------------------------------- */
+/**
+ * ★ 共有ヘルパー（2026-12 に app_board.js から移した）。app_board.js の setupComments も使う。
+ * <details> を「高さのアニメ無し」で開ける（#c12 や #categories のリンクで来て、JS が自動で開くとき用）。
+ *   開く高さのアニメ（app.css の ::details-content）が動いている途中は、まだ高さが伸びきっていない。
+ *   その間にスクロールする（ブラウザの #リンクへの移動も含む）と、飛び先の位置がズレたり、動かなかったりする。
+ *   → 目印の class（.is-instant）を付けてアニメを止めてから開く。
+ *   toggle イベント =「open が変わったあと（非同期）」に起きる。そこで目印を外して、次の手動の開け閉めからはアニメを戻す
+ */
+function openWithoutAnimation(details) {
+  if (!(details instanceof HTMLDetailsElement) || details.open) return;
+  details.classList.add('is-instant');
+  details.addEventListener('toggle', () => details.classList.remove('is-instant'), { once: true });
+  details.open = true;
+}
+
 function openSheet(id) {
   const sheet = typeof id === 'string' ? document.getElementById(id) : id;
   if (sheet && !sheet.open) sheet.showModal(); // 背景を操作できなくし、Esc で閉じ、閉じたら開いたボタンにフォーカスを戻すのはブラウザの <dialog> の働き

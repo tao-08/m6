@@ -49,7 +49,13 @@ $nav = [
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <!-- JavaScript の fetch() から CSRF トークンを送るために置いておく（assets/app.js） -->
     <meta name="csrf-token" content="<?= h(csrf_token()) ?>">
-    <title><?= h($pageTitle) ?> | <?= h(APP_NAME) ?></title>
+    <!--
+        <title> は「ページ名 | AbbeyRoad.online」の形に統一する。
+        ただしランディング（partials/landing.php）は render_header(APP_NAME) で呼ぶので、
+        そのまま出すと「AbbeyRoad.online | AbbeyRoad.online」とアプリ名が重なってしまう。
+        ページ名がアプリ名そのもののときは、アプリ名を1回だけ出す。
+    -->
+    <title><?= $pageTitle === APP_NAME ? h(APP_NAME) : h($pageTitle) . ' | ' . h(APP_NAME) ?></title>
     <!-- 左下の「← 前のページ」ボタンに出すページ名（assets/app_ui.js の setupBackButton）。
          ログインしていないページ（ログイン・新規登録）には置かない → ボタンが出ない＆戻り先としても覚えない -->
     <?php if ($user): ?><meta name="page-title" content="<?= h($pageTitle) ?>"><?php endif; ?>
@@ -163,9 +169,135 @@ $nav = [
          色は '#rrggbb' の形だけを通しているので、そのまま書き出して安全 -->
     <style><?= $instCss ?></style>
     <?php endif; ?>
-    <?php foreach (['app', 'app_ui', 'app_songs', 'app_board', 'app_list', 'app_player', 'app_form', 'app_sortable', 'app_import', 'app_timetable', 'app_album', 'app_tutorial', 'app_admin'] as $appJs) : ?>
+    <?php
+    /*
+     * =====================================================================
+     *  読む JavaScript を「ページごとに要る分だけ」に絞る（2026-12 変更）
+     * =====================================================================
+     *  以前は全ページで app 系 13 本を全部読んでいた（合計 約550KB・非圧縮）。
+     *  ログイン画面でも管理画面用（app_admin）や取り込み用（app_import）が
+     *  流れてくるなど、ほとんどのページで大半が無駄になっていた（UI監査 H3）。
+     *
+     *  ■ 安全な理由（なぜ削っても壊れないか）
+     *    各ファイルの役割は「data-◯◯ の目印がある要素にだけ setup◯◯ が働く」
+     *    こと。目印の無いページでは、読んでも何も起きない作りになっている。
+     *    さらに app.js の起動側を「ある setup◯◯ だけ呼ぶ」形に変えてあるので、
+     *    ファイルを読まなかったページで ReferenceError になることもない
+     *    （app.js の DOMContentLoaded のコメント参照）。ここがセットで必要。
+     *
+     *  ■ 振り分けの考え方
+     *    $coreJs   … どのページでも使う土台。削らない。
+     *                app（起動と共通部品）/ app_ui（通知・戻るボタン・テーマ等、
+     *                ヘッダー自体が使う）/ app_list（絞り込み・並び替えは
+     *                一覧も詳細も使う）/ app_form（確認ダイアログや未保存警告は
+     *                表示系ページにもある）/ app_sortable（並び替えの共通部品。
+     *                ページ専用 JS（studio_info.js 等）からも呼ばれる）/
+     *                app_tutorial（初回チュートリアルは全ページに出る）
+     *    app_player … ヘッダーのシャッフル再生が全ページ（ログイン中）にある
+     *                ため、ログイン中は常時読む。未ログイン画面には無いので読まない。
+     *    $extraJs  … ページ専用の重いファイル。使うページだけに足す。
+     *                app_songs（曲の編集・試聴）/ app_board（掲示板・コメント・❤）/
+     *                app_album（アルバム）/ app_import（取り込み・ライブ編集）/
+     *                app_timetable（タイムテーブル・名簿編集）/
+     *                app_admin（管理・編集の補助。読み仮名AI・楽器・添付画像など）
+     *
+     *  ■ 新しいページを足すとき／新しい setup◯◯ を足すとき
+     *    1. そのページが使うファイルが $extraJs の自分の行に入っているか見る。
+     *    2. 無ければ足す。迷ったら「全部読み」のフォールバック側に置く
+     *       （下の $extraJs に行が無いページは、以前どおり全部読む＝安全側）。
+     *    3. 管理画面（admin_*.php）は利用者が少なく、編集補助の組み合わせも
+     *       多いので、あえて行を作らずフォールバック（全部読み）に任せてある。
+     *
+     *  ■ 共有ヘルパーの置き場所（重要・レビューで指摘された点）
+     *    setup◯◯ 以外の関数でも、複数ファイルから呼ばれるものは「全ページで
+     *    読まれるファイル（core）」に置くこと。置き場所を間違えると、そのファイルを
+     *    読まないページで ReferenceError になる（実際に踏んだ）。
+     *      iconEl … app.js / renumberSlots・autoScrollWhileDragging … app_sortable.js
+     *      openWithoutAnimation … app_ui.js / setupPartnerBox … app_list.js
+     *    依存が正しいかは scripts/check-js-deps.mjs で機械チェックできる（node で実行）。
+     *
+     *  ■ ページ側から追加したいとき
+     *    render_header() の前に $GLOBALS['page_scripts'] = ['app_admin']; のように
+     *    ファイル名（拡張子なし）を入れれば、そのページだけ追加で読む。
+     *    （ページ別 manifest の $GLOBALS['page_manifest'] と同じ流儀）
+     *
+     *  ■ 並び順について
+     *    defer のスクリプトは「書いた順」に実行される。app.js が先頭で、
+     *    続きのファイルが app.js の後に動く前提は今までどおり。
+     *    下の $allJs の順番（＝以前の読み込み順）は変えないこと。
+     */
+    $coreJs = ['app', 'app_ui', 'app_list', 'app_form', 'app_sortable', 'app_tutorial'];
+    $extraJs = [
+        // 公開・認証まわり（未ログインでも開けるページ）
+        'login.php'          => [],
+        'register.php'       => [],
+        'password_reset.php' => [],
+        'privacy.php'        => [],
+        'terms.php'          => [],
+        'contact_guest.php'  => [],
+        // 一覧・詳細（見るページ）
+        'index.php'          => [], // ライブ一覧。曲カードは開くときに別途読む（上の songs-modal-assets）
+        'live.php'           => ['app_songs', 'app_board', 'app_album', 'app_admin'], // app_admin は添付画像のモーダル（setupLiveImages）
+        'band.php'           => ['app_songs', 'app_board', 'app_album'],
+        'member.php'         => ['app_songs', 'app_board', 'app_album'],
+        'members.php'        => ['app_album'],
+        'artist.php'         => ['app_songs', 'app_album', 'app_admin'], // app_admin は読み仮名AI（artist.php の編集欄）
+        'artists.php'        => [],
+        'songs.php'          => ['app_songs', 'app_album'],
+        'search.php'         => [],
+        'stats.php'          => ['app_album'], // 楽器別ランキングの開け閉め（setupKings）とジャケットのモーダル
+        'tools.php'          => [],
+        'notices.php'        => [],
+        'studio_list.php'    => [],
+        'studio_info.php'    => [], // 専用の studio_info.js が別に読まれる。並び替えの土台は $coreJs の app_sortable
+        'eat.php'            => ['app_board'],
+        'special.php'        => ['app_songs', 'app_board', 'app_album', 'app_admin'], // app_admin は添付画像のモーダル
+        'intro.php'          => ['app_songs', 'app_album'], // app_album はランキングの開け閉め（setupKings）
+        'tab.php'            => ['app_songs', 'app_album', 'app_admin'], // app_admin は変更履歴シート、app_album はジャケットのモーダル
+        'setlist_jobs.php'   => ['app_songs', 'app_admin'], // app_admin はドライブ振り分け・チャプター一括・検出の再試行
+        // 掲示板
+        'board.php'          => ['app_board'],
+        'board_thread.php'   => ['app_board'],
+        'board_reports.php'  => ['app_board'],
+        'block.php'          => ['app_board', 'app_album'], // app_album はランキングの開け閉め（setupKings）
+        // 編集・入力
+        'live_edit.php'      => ['app_import', 'app_admin'], // 会場の候補は app_import、添付画像は app_admin
+        'band_edit.php'      => [],
+        'member_edit.php'    => [],
+        'member_new.php'     => [],
+        'members_entry.php'  => ['app_import', 'app_album', 'app_admin'], // app_admin はスマホ用の一括編集シート（setupEntrySheet）
+        'members_merge.php'  => ['app_import'],
+        'import.php'         => ['app_import', 'app_timetable'], // 名簿の列操作は app_timetable
+        'timetable_edit.php' => ['app_timetable'],
+        'tt_builder.php'     => ['app_timetable'],
+        'songs_edit.php'     => ['app_songs', 'app_album', 'app_admin'], // app_admin は検出の再試行・オムニバス集計、app_album はジャケットのモーダル
+        'account.php'        => [],
+        'contact.php'        => [],
+    ];
+    // いま開いているページのファイル名（きれいな URL でも、実際に動いている .php で判定する）
+    $thisScript = basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));
+    $needJs = $coreJs;
+    if ($user) {
+        $needJs[] = 'app_player'; // ヘッダーのシャッフル再生（ログイン中のみ表示）
+    }
+    if (array_key_exists($thisScript, $extraJs)) {
+        $needJs = array_merge($needJs, $extraJs[$thisScript]);
+    } else {
+        // 行が無いページ（管理画面・埋め込み・新しめのページ等）は安全側に倒して全部読む。
+        // 「軽くしたいページ」から優先して上の $extraJs に行を足していくこと。
+        $needJs = array_merge($needJs, ['app_songs', 'app_board', 'app_album', 'app_import', 'app_timetable', 'app_admin']);
+    }
+    // ページ側からの追加指定（render_header の前に $GLOBALS['page_scripts'] に入れる）
+    if (!empty($GLOBALS['page_scripts']) && is_array($GLOBALS['page_scripts'])) {
+        $needJs = array_merge($needJs, $GLOBALS['page_scripts']);
+    }
+    // 出力は以前と同じ順番で（defer は書いた順に実行されるため、順番が前提になっている）
+    $allJs = ['app', 'app_ui', 'app_songs', 'app_board', 'app_list', 'app_player', 'app_form', 'app_sortable', 'app_import', 'app_timetable', 'app_album', 'app_tutorial', 'app_admin'];
+    foreach ($allJs as $appJs) :
+        if (!in_array($appJs, $needJs, true)) continue;
+    ?>
     <script src="<?= asset_url('assets/' . $appJs . '.js') ?>" defer></script>
-    <?php endforeach; ?><!-- app.js を先頭に、分けたファイルを続けて読み込む -->
+    <?php endforeach; ?><!-- app.js を先頭に、分けたファイルを続けて読み込む（上の振り分けで選ばれた分だけ） -->
     <script src="<?= asset_url('assets/fx.js') ?>" defer></script><!-- 演出。app.js の「後」に動かす（defer は書いた順に動く） -->
 </head>
 <body<?= embed_mode() ? ' class="is-embed"' : '' ?>>

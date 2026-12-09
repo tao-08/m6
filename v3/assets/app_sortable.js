@@ -16,6 +16,52 @@
  *   ・並びの順番を DOM が持つ。保存は使う側が onDone で行う（DOM の順番を読むだけでよい）
  */
 
+/* =====================================================================
+ * 共有ヘルパー（2026-12 に app_timetable.js から移した）
+ *   renumberSlots … app_timetable.js のほか app_import.js も使う。
+ *   autoScrollWhileDragging … app_timetable.js のほか app_album.js も使う。
+ *   header.php の JS 振り分けで app_timetable.js を読まないページ
+ *   （取り込みの名簿まわり・メンバー詳細など）でも壊れないよう、
+ *   全ページで読まれるこのファイル（並び替えの土台）に置く。再び移さないこと。
+ * ===================================================================== */
+
+/* ---------------------------------------------------------------------
+ * 表の行の出演順を振り直す（並び替え・取込の切り替えのあとに呼ぶ。タイムテーブル編集と取り込みが使う）
+ *   取込にチェックがある行を上から 1, 2, 3…。チェックが無い行（休憩など）は空。
+ *   タイムテーブル編集（timetable_edit.php）は取込のチェックが無い = バンドの行に全部番号を振る。
+ *     休憩の行（[data-order] が無い）は番号なし。全部の行の pos（上から何行目か）も振り直す。
+ *   表示用の文字と、送信用の hidden（PHP の commit_import_plan が並べ替えに使う）の両方を書き換える。
+ * ------------------------------------------------------------------- */
+function renumberSlots(tbody) {
+  let n = 0;
+  [...tbody.rows].forEach((tr, i) => {
+    const pos = tr.querySelector('[data-pos]');
+    if (pos) pos.value = i;
+    if (!tr.querySelector('[data-order]')) return; // 休憩の行
+    const include = tr.querySelector('[data-include]');
+    const no = !include || include.checked ? String(++n) : '';
+    tr.querySelector('[data-order]').value = no;
+    tr.querySelector('[data-order-text]').textContent = no;
+  });
+}
+
+/**
+ * ドラッグ中の自動スクロール: 指の高さ（getY。ドラッグが終わっていれば undefined）が画面の上端・下端に近いと、16ms ごとに 12px ずつスクロールして onScroll を呼ぶ。
+ *   戻り値は setInterval の id（ドラッグが終わったら clearInterval）
+ */
+function autoScrollWhileDragging(getY, onScroll) {
+  return setInterval(() => {
+    const y = getY();
+    if (y == null) return;
+    const edge = 60;
+    const dy = y < edge ? -12 : y > window.innerHeight - edge ? 12 : 0;
+    if (dy) {
+      window.scrollBy(0, dy);
+      onScroll();
+    }
+  }, 16);
+}
+
 /**
  * 並び替えを付ける。戻り値は { items }（今の並び。隠した行などは含まない）
  *   container  … item の親（pointerdown / keydown をここで待ち受ける）

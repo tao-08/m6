@@ -304,13 +304,9 @@ function infoTip(detail) {
   return btn;
 }
 
-function iconEl(name) {
-  const span = document.createElement('span');
-  span.className = 'icon';
-  span.setAttribute('aria-hidden', 'true');
-  span.textContent = name;
-  return span;
-}
+// iconEl(name) は app.js に移した（2026-12）。app_form.js・app_album.js・ページ専用 JS
+// （songs.js / tab.js / practice.js / ytplayer.js 等）からも使われる共有ヘルパーなので、
+// 全ページで読まれる app.js に置く。ここに再定義しないこと（二重定義になる）。
 
 /** カードの紐付けを変える。track = 候補1件（{key, title, artist_name, artwork_url}）/ null = 外す */
 function setTrack(card, track) {
