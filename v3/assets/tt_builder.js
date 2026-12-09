@@ -382,7 +382,7 @@
     const sig = signature();
     if (sig !== lastSig) {
       // 入力中・ドラッグ中に描き直すと打っている文字が消えるので、終わってから
-      if (dragging || typing()) needRender = true; else render();
+      if (dragging || typing()) needRender = true; else animateRows(render); // 他の人の変更も、自分の操作と同じ動きで入れ替える
     } else {
       root.querySelector('.ttb-status')?.replaceWith(statusIcon());
     }
