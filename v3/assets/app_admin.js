@@ -174,13 +174,34 @@ function paintInstrumentPreview(preview, color, short) {
   if (short !== undefined) preview.querySelectorAll('[data-inst-preview-label]').forEach((el) => { el.textContent = short || '—'; });
 }
 
+/** スマホの一覧で、名前が折り返す長さなら文字を小さくして1行に収める（下限は --fs-2xs。それでも長い分は…で省く） */
+function fitArtistName(el) {
+  el.style.fontSize = '';
+  const base = parseFloat(getComputedStyle(el).fontSize);
+  const min = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fs-2xs')) || 11;
+  if (!el.clientWidth) return;
+  let size = base;
+  while (el.scrollWidth > el.clientWidth && size > min) {
+    size = Math.max(min, size - 0.5);
+    el.style.fontSize = size + 'px';
+  }
+}
+
+function setupArtistNameFit() {
+  if (!('ResizeObserver' in window)) return;
+  const ro = new ResizeObserver((entries) => entries.forEach((e) => fitArtistName(e.target)));
+  document.querySelectorAll('.artist-table .rowedit-name').forEach((el) => ro.observe(el));
+}
+
 /** 名前を保存したあと、同じ行の絞り込み用の文字・統合/削除の確認文に残っている古い名前を新しい名前に直す */
 function syncArtistRow(input, newName) {
   const row = artistRow(input);
   if (!row) return;
   const oldName = row.dataset.text;
   row.dataset.text = newName;
-  row.querySelector('.rowedit-name').textContent = newName;
+  const label = row.querySelector('.rowedit-name');
+  label.textContent = newName;
+  fitArtistName(label);
   const sheet = input.closest('dialog.modal--sheet');
   if (sheet) sheet.querySelector('.modal__title').textContent = newName;
   if (!oldName || oldName === newName) return;
