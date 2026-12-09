@@ -4093,5 +4093,8 @@ span.signal { cursor: default; }
 .tt-v2 .table--tt input { transition: border-color var(--t-fast) ease, background-color var(--t-fast) ease, color var(--t-fast) ease; }
 .tt-v2 .table--tt .btn-move, .tt-v2 .table--tt .tt-omnibus { transition: border-color var(--t-fast) ease, color var(--t-fast) ease, background-color var(--t-fast) ease, transform var(--t-fast) ease; }
 .tt-v2 .table--tt .btn-move:active:not(:disabled) { transform: scale(.92); }
-.tt-v2 .flag-toggle:has(input:checked) .icon { animation: ttb-pop-in var(--t-base) ease-out; }
-@media (prefers-reduced-motion: reduce) { .tt-v2 .table--tt tr.tt-row-in, .tt-v2 .flag-toggle:has(input:checked) .icon { animation: none; } .tt-v2 .table--tt tr.tt-row-out { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .tt-v2 .table--tt tr.tt-row-in { animation: none; } .tt-v2 .table--tt tr.tt-row-out { transition: none; } }
+
+/* 並び替えで時刻が入れ替わるとき */
+.tt-v2 .table--tt td.tt-time-pop { animation: ttb-pop-in var(--t-base) ease-out; }
+@media (prefers-reduced-motion: reduce) { .tt-v2 .table--tt td.tt-time-pop { animation: none; } }
