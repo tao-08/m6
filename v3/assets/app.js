@@ -114,6 +114,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupTimetableMembers();
   setupTimetableFollow();
   setupTimetableHistory();
+  setupTimetableAutosave();
   setupPicks();
   setupLiveImages();
   setupDragScroll();

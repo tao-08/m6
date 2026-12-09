@@ -462,6 +462,22 @@ function setupTimetableCheck() {
 }
 
 /* ---------------------------------------------------------------------
+ * タイムテーブル編集（管理者）: 自動保存（form[data-autoform]。部品は app_form.js の setupAutoform）
+ *   欄の変更（名前は欄を離れたとき）は setupAutoform がそのまま保存する。入力欄の変更にならないもの（並び替え・休憩の追加と削除・
+ *   コーラスの切り替え・元に戻す / やり直す）は、ここで window.autoform.touch に知らせる。緑の枠は行がずれるので出さない（空の入れ物を渡す）
+ * ------------------------------------------------------------------- */
+function setupTimetableAutosave() {
+  const form = document.querySelector('form.tt-v2[data-autoform]');
+  if (!form) return;
+  const none = document.createDocumentFragment();
+  const save = () => window.autoform?.touch(form, 0, { flashOnly: none });
+  ['slots:changed', 'slots:moved'].forEach((type) => document.addEventListener(type, save));
+  form.addEventListener('click', (e) => {
+    if (e.target.closest('[data-cho-toggle] button')) setTimeout(save, 0);
+  });
+}
+
+/* ---------------------------------------------------------------------
  * タイムテーブル編集（管理者）: 左下の 元に戻す / やり直す（ほかの編集画面と同じ .undo-float。Ctrl+Z / Ctrl+Y）
  *   操作のたびに「行の並び・全部の入力欄（名前・時刻・楽器・旗・オムニバスなど）・楽器ラベル」を撮って積み、戻すときはそれに合わせ直す。
  *   消した休憩の行（要素）も持っておくので、戻せば復活する。時間のセルは並びを戻したあと tt:resettle で位置へ戻し、
