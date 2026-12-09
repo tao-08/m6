@@ -3909,7 +3909,9 @@ span.signal { cursor: default; }
   .artist-table td, .artist-table :is(th, td):nth-child(-n+2) { display: block; width: auto; padding: 0; border: 0; position: static; }
   .artist-table td:is(:nth-child(1), :nth-child(3), :nth-child(4), :nth-child(6), :nth-child(7), :nth-child(8)) { display: none; }
   .artist-table td:nth-child(2) { flex: 1 1 0; min-width: 0; padding-left: 8px; }
-  .artist-table .rowedit-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .artist-table .rowedit-kana { display: block; color: var(--muted); font-size: var(--fs-2xs); line-height: 1.2; }
+  .artist-table .rowedit-kana:empty { display: none; }
+  .artist-table :is(.rowedit-name, .rowedit-kana) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .artist-table td:nth-child(5), .artist-table td.only-narrow { flex: none; }
 }
 #artist-sheet input { width: 100%; }
