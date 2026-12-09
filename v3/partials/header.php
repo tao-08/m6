@@ -208,6 +208,14 @@ $nav = [
      *    3. 管理画面（admin_*.php）は利用者が少なく、編集補助の組み合わせも
      *       多いので、あえて行を作らずフォールバック（全部読み）に任せてある。
      *
+     *  ■ 共有ヘルパーの置き場所（重要・レビューで指摘された点）
+     *    setup◯◯ 以外の関数でも、複数ファイルから呼ばれるものは「全ページで
+     *    読まれるファイル（core）」に置くこと。置き場所を間違えると、そのファイルを
+     *    読まないページで ReferenceError になる（実際に踏んだ）。
+     *      iconEl … app.js / renumberSlots・autoScrollWhileDragging … app_sortable.js
+     *      openWithoutAnimation … app_ui.js / setupPartnerBox … app_list.js
+     *    依存が正しいかは scripts/check-js-deps.mjs で機械チェックできる（node で実行）。
+     *
      *  ■ ページ側から追加したいとき
      *    render_header() の前に $GLOBALS['page_scripts'] = ['app_admin']; のように
      *    ファイル名（拡張子なし）を入れれば、そのページだけ追加で読む。
@@ -229,7 +237,7 @@ $nav = [
         'contact_guest.php'  => [],
         // 一覧・詳細（見るページ）
         'index.php'          => [], // ライブ一覧。曲カードは開くときに別途読む（上の songs-modal-assets）
-        'live.php'           => ['app_songs', 'app_board', 'app_album'],
+        'live.php'           => ['app_songs', 'app_board', 'app_album', 'app_admin'], // app_admin は添付画像のモーダル（setupLiveImages）
         'band.php'           => ['app_songs', 'app_board', 'app_album'],
         'member.php'         => ['app_songs', 'app_board', 'app_album'],
         'members.php'        => ['app_album'],
@@ -237,32 +245,32 @@ $nav = [
         'artists.php'        => [],
         'songs.php'          => ['app_songs', 'app_album'],
         'search.php'         => [],
-        'stats.php'          => [],
+        'stats.php'          => ['app_album'], // 楽器別ランキングの開け閉め（setupKings）とジャケットのモーダル
         'tools.php'          => [],
         'notices.php'        => [],
         'studio_list.php'    => [],
         'studio_info.php'    => [], // 専用の studio_info.js が別に読まれる。並び替えの土台は $coreJs の app_sortable
         'eat.php'            => ['app_board'],
-        'special.php'        => ['app_songs', 'app_board', 'app_album'],
-        'intro.php'          => ['app_songs'],
-        'tab.php'            => ['app_songs'],
-        'setlist_jobs.php'   => ['app_songs'],
+        'special.php'        => ['app_songs', 'app_board', 'app_album', 'app_admin'], // app_admin は添付画像のモーダル
+        'intro.php'          => ['app_songs', 'app_album'], // app_album はランキングの開け閉め（setupKings）
+        'tab.php'            => ['app_songs', 'app_album', 'app_admin'], // app_admin は変更履歴シート、app_album はジャケットのモーダル
+        'setlist_jobs.php'   => ['app_songs', 'app_admin'], // app_admin はドライブ振り分け・チャプター一括・検出の再試行
         // 掲示板
         'board.php'          => ['app_board'],
         'board_thread.php'   => ['app_board'],
         'board_reports.php'  => ['app_board'],
-        'block.php'          => ['app_board'],
+        'block.php'          => ['app_board', 'app_album'], // app_album はランキングの開け閉め（setupKings）
         // 編集・入力
         'live_edit.php'      => ['app_import', 'app_admin'], // 会場の候補は app_import、添付画像は app_admin
         'band_edit.php'      => [],
         'member_edit.php'    => [],
         'member_new.php'     => [],
-        'members_entry.php'  => ['app_import', 'app_album'],
+        'members_entry.php'  => ['app_import', 'app_album', 'app_admin'], // app_admin はスマホ用の一括編集シート（setupEntrySheet）
         'members_merge.php'  => ['app_import'],
         'import.php'         => ['app_import', 'app_timetable'], // 名簿の列操作は app_timetable
         'timetable_edit.php' => ['app_timetable'],
         'tt_builder.php'     => ['app_timetable'],
-        'songs_edit.php'     => ['app_songs'],
+        'songs_edit.php'     => ['app_songs', 'app_album', 'app_admin'], // app_admin は検出の再試行・オムニバス集計、app_album はジャケットのモーダル
         'account.php'        => [],
         'contact.php'        => [],
     ];
