@@ -299,7 +299,7 @@ function setupTimetableMembers() {
       if (badges) label.append(badges);
       row.append(label);
       if (input) row.append(input);
-      nodes.filter((n) => n !== badges && n !== edit && n !== input).forEach((n) => row.append(n)); // 隠し項目
+      nodes.filter((n) => n !== badges && n !== edit && n !== input && !n.matches('[data-tt-members-edit]')).forEach((n) => row.append(n)); // 隠し項目
       if (edit) row.append(edit);
       row.style.setProperty('--i', list.children.length);
       list.append(row);
@@ -316,6 +316,41 @@ function setupTimetableMembers() {
     });
     moved = [];
     list.replaceChildren();
+  });
+  sheet.querySelector('[data-tt-sheet-close]').addEventListener('click', () => sheet.close());
+  setupTimetableCheck();
+}
+
+/* ---------------------------------------------------------------------
+ * タイムテーブル編集（timetable_edit.php）: 🚩 確認依頼のモーダル（#tt-check-sheet）
+ *   表の旗を押しても、その場では切り替えず、そのバンドの 🚩 の部品（.check-picker: 旗・理由・対象）をモーダルに移して開く。閉じたら元の場所へ戻す。
+ *   要素ごと移すので、送信と「VoかVo/Gtか不明」で人を選ぶ処理（setupCheckPicker）はそのまま。モーダルの中では旗のトグルがそのまま「確認をお願いする」のスイッチ
+ * ------------------------------------------------------------------- */
+function setupTimetableCheck() {
+  const sheet = document.getElementById('tt-check-sheet');
+  if (!sheet) return;
+  const slot = sheet.querySelector('[data-tt-check-slot]');
+  let picker = null;
+  let home = null;
+  document.addEventListener('click', (e) => {
+    const flag = e.target.closest('[data-tt-table] .flag-toggle');
+    if (!flag) return;
+    e.preventDefault(); // 表の上ではチェックを切り替えない
+    picker = flag.closest('.check-picker');
+    sheet.querySelector('.modal__title').textContent = picker.closest('tr').querySelector('[data-band-name]')?.value || '';
+    home = document.createComment('');
+    picker.replaceWith(home);
+    slot.append(picker);
+    sheet.showModal();
+  });
+  // 旗の横の文字を押しても切り替わるように
+  slot.addEventListener('click', (e) => {
+    if (e.target.closest('.check-picker__label')) slot.querySelector('.flag-toggle input')?.click();
+  });
+  sheet.addEventListener('close', () => {
+    if (!picker) return;
+    home.replaceWith(picker);
+    picker = home = null;
   });
   sheet.querySelector('[data-tt-sheet-close]').addEventListener('click', () => sheet.close());
 }

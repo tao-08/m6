@@ -459,12 +459,11 @@ render_header('タイムテーブルを編集', 'lives'); ?>
                             <td data-time><input type="time" step="300" name="<?= $p ?>[end]" value="<?= h(fmt_time($b['end_time'])) ?>" aria-label="終了" data-time-field="end"></td>
                             <!-- バンド名の横に 🚩（楽器の確認待ち。取り込み画面の名簿と同じ部品）。列を増やすと並び替え・列の追加の JS に響くので同じセルに置く -->
                             <td><div class="tt-band-name"><input autocomplete="off" name="<?= $p ?>[name]" value="<?= h($b['name']) ?>" maxlength="100" required data-band-name aria-label="バンド名">
-                                <?= check_picker($p, (int)$b['needs_check'], array_column(array_filter($members, static fn($m) => $m['id'] !== null), 'name', 'id'), $b['check_who'] ?? [], '',
+                                <?= check_picker($p, (int)$b['needs_check'], array_column(array_filter($members, static fn($m) => $m['id'] !== null), 'name', 'id'), $b['check_who'] ?? [], $v2 ? '確認をお願いする' : '',
                                     array_keys(array_filter($instsOf[$id] ?? [], static fn($insts) => in_array(instrument_id_by_short('Vo'), $insts, true)))) ?>
                                 <!-- オムニバス（まとめてチェック）。すでにオムニバスのバンドは外せない（曲の編集で外す） -->
                                 <?php if ($v2): ?><label class="tt-omnibus" <?= tip_attr('曲ごとにアーティストが違うバンド') ?>><input type="checkbox" name="<?= $p ?>[omnibus]" value="1" data-omnibus-check<?= $b['is_omnibus'] ? ' checked disabled' : '' ?>>オムニバス</label><?php else: ?><label class="tt-omnibus" <?= tip_attr('オムニバス') ?>><input type="checkbox" name="<?= $p ?>[omnibus]" value="1" data-omnibus-check<?= $b['is_omnibus'] ? ' checked disabled' : '' ?> aria-label="オムニバス"><?= icon('library_music') ?></label><?php endif; ?>
-                                <?php if ($v2): ?><?php // スマホ: 出演者は小さな文字で並べ、これで下のシートを開いて編集する（PC では CSS で隠す。JS: setupTimetableMembers） ?>
-                                <button type="button" class="btn-move btn-row-edit tt-members-edit" data-tt-members-edit aria-label="出演者を編集" title="出演者を編集"><?= icon('edit') ?></button><?php endif; ?></div></td>
+                                <?php if ($v2): ?><?php endif; ?></div></td>
                             <?php for ($n = 0; $n < $cols; $n++):
                                 $m = $members[$n] ?? ['id' => null, 'name' => '', 'locked' => false];
                                 $stt = $nameStatus["$id-$n"] ?? ['status' => '', 'hint' => '', 'suggest' => []]; ?>
@@ -478,6 +477,9 @@ render_header('タイムテーブルを編集', 'lives'); ?>
                                 }
                                 $canEditInst = $v2 && $mc !== null && !$m['locked']; ?>
                                 <td<?= $m['locked'] ? ' class="is-locked" data-locked' : '' ?>>
+                                    <?php if ($v2 && $n === 0): // 出演者の編集（シート / モーダル）を開くボタン。出演者の並びの先頭 ?>
+                                        <button type="button" class="btn-move btn-row-edit tt-members-edit" data-tt-members-edit aria-label="出演者を編集" title="出演者を編集"><?= icon('edit') ?></button>
+                                    <?php endif; ?>
                                     <?php if ($v2 && $mc !== null): ?>
                                         <span data-tt-badges class="tt-badges"><?= choice_badge($mc['choice']) ?><?= $mc['cho'] ? choice_badge((string)instrument_id_by_short('Cho')) : '' ?><?= $mc['choice2'] !== '' ? choice_badge($mc['choice2']) : '' ?></span>
                                     <?php endif; ?>
@@ -522,6 +524,14 @@ render_header('タイムテーブルを編集', 'lives'); ?>
             <span data-cho-badge><?= choice_badge((string)instrument_id_by_short('Cho')) ?></span>
             <?php foreach (VOCAL_ROLES as $key => $role): if ($role['also'] !== null): ?><span data-choice="vo:<?= h($key) ?>"><?= choice_badge("vo:$key") ?></span><?php endif; endforeach; ?>
         </div>
+    </dialog>
+    <?php // 🚩 確認依頼のモーダル。旗を押すと、そのバンドの 🚩 の部品（理由・対象）をここへ移して編集する（閉じたら戻す。JS: setupTimetableCheck） ?>
+    <dialog class="modal modal--sheet" id="tt-check-sheet" aria-labelledby="tt-check-sheet-title">
+        <div class="modal__body"><div class="sheet__head">
+            <h3 class="modal__title" id="tt-check-sheet-title"></h3>
+            <button type="button" class="icon-btn icon-btn--sm" data-tt-sheet-close aria-label="閉じる" title="閉じる"><?= icon('close') ?></button>
+        </div>
+        <div data-tt-check-slot></div></div>
     </dialog>
     <?php endif; ?>
 
