@@ -416,8 +416,8 @@ render_header('タイムテーブルを編集', 'lives'); ?>
                                     array_keys(array_filter($instsOf[$id] ?? [], static fn($insts) => in_array(instrument_id_by_short('Vo'), $insts, true)))) ?>
                                 <!-- オムニバス（まとめてチェック）。すでにオムニバスのバンドは外せない（曲の編集で外す） -->
                                 <label class="tt-omnibus" <?= tip_attr('曲ごとにアーティストが違うバンド') ?>><input type="checkbox" name="<?= $p ?>[omnibus]" value="1" data-omnibus-check<?= $b['is_omnibus'] ? ' checked disabled' : '' ?>><?= icon('library_music') ?>オムニバス</label>
-                                <?php // スマホ: 出演者は小さく並べ、これで入力欄に切り替える（PC では CSS で隠す。JS: setupTimetableMembers） ?>
-                                <button type="button" class="btn-move btn-row-edit tt-members-edit" data-tt-members-edit aria-pressed="false" aria-label="出演者を編集" title="出演者を編集"><?= icon('edit') ?><?= icon('check') ?></button></div></td>
+                                <?php // スマホ: 出演者は小さな文字で並べ、これで下のシートを開いて編集する（PC では CSS で隠す。JS: setupTimetableMembers） ?>
+                                <button type="button" class="btn-move btn-row-edit tt-members-edit" data-tt-members-edit aria-label="出演者を編集" title="出演者を編集"><?= icon('edit') ?></button></div></td>
                             <?php for ($n = 0; $n < $cols; $n++):
                                 $m = $members[$n] ?? ['id' => null, 'name' => '', 'locked' => false];
                                 $stt = $nameStatus["$id-$n"] ?? ['status' => '', 'hint' => '', 'suggest' => []]; ?>
@@ -444,6 +444,15 @@ render_header('タイムテーブルを編集', 'lives'); ?>
     <?php endforeach; ?>
     <!-- JS が「＋ 休憩を追加」で使う、次の休憩の番号（disabled なので送信はされない） -->
     <input type="hidden" value="<?= $breakNo ?>" data-next-break disabled>
+
+    <?php // スマホの出演者の編集シート。フォームの中に置く（入力欄を移しても送信に含まれるように）。閉じるボタンは type=button（入れ子の form は作れない） ?>
+    <dialog class="modal modal--sheet" id="tt-members-sheet" aria-labelledby="tt-members-sheet-title">
+        <div class="modal__body"><div class="sheet__head">
+            <h3 class="modal__title" id="tt-members-sheet-title"></h3>
+            <button type="button" class="icon-btn icon-btn--sm" data-tt-sheet-close aria-label="閉じる" title="閉じる"><?= icon('close') ?></button>
+        </div>
+        <div class="tt-sheet__list" data-tt-sheet-list></div></div>
+    </dialog>
 
     <div class="sticky-actions">
         <button class="btn btn--primary" type="submit">保存する</button>
