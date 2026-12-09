@@ -4085,3 +4085,13 @@ span.signal { cursor: default; }
 #tt-check-sheet .check-picker__body .pick-chip:nth-child(3) { animation-delay: calc(var(--t-fast) / 2); }
 #tt-check-sheet .check-picker__body .pick-chip:nth-child(n+4) { animation-delay: calc(var(--t-fast) * .75); }
 @media (prefers-reduced-motion: reduce) { #tt-check-sheet .check-picker > *, #tt-check-sheet .check-picker__body, #tt-check-sheet .check-picker__body .pick-chip { animation: none !important; } }
+
+/* 管理者のタイムテーブル編集: 行の出入りと小さな動き */
+.tt-v2 .table--tt tr.tt-row-in { animation: ttb-in var(--t-base) ease-out; }
+.tt-v2 .table--tt tr.tt-row-out { opacity: 0; transform: translateX(12px); transition: opacity var(--t-fast) ease, transform var(--t-fast) ease; pointer-events: none; }
+.tt-v2 .table--tt tr { transition: background-color var(--t-fast) ease; }
+.tt-v2 .table--tt input { transition: border-color var(--t-fast) ease, background-color var(--t-fast) ease, color var(--t-fast) ease; }
+.tt-v2 .table--tt .btn-move, .tt-v2 .table--tt .tt-omnibus { transition: border-color var(--t-fast) ease, color var(--t-fast) ease, background-color var(--t-fast) ease, transform var(--t-fast) ease; }
+.tt-v2 .table--tt .btn-move:active:not(:disabled) { transform: scale(.92); }
+.tt-v2 .flag-toggle:has(input:checked) .icon { animation: ttb-pop-in var(--t-base) ease-out; }
+@media (prefers-reduced-motion: reduce) { .tt-v2 .table--tt tr.tt-row-in, .tt-v2 .flag-toggle:has(input:checked) .icon { animation: none; } .tt-v2 .table--tt tr.tt-row-out { transition: none; } }

@@ -220,6 +220,8 @@ function setupTimetableColumns() {
         setTimeField(tr.querySelector('[data-time-field="start"]'), minToTime(lastEnd));
         setTimeField(tr.querySelector('[data-time-field="end"]'), minToTime(lastEnd + 10));
       }
+      tr.classList.add('tt-row-in');
+      tr.addEventListener('animationend', () => tr.classList.remove('tt-row-in'), { once: true });
       tbody.appendChild(tr);
       tbody.dispatchEvent(new Event('slots:changed', { bubbles: true }));
       renumberSlots(tbody);
@@ -231,9 +233,19 @@ function setupTimetableColumns() {
     const remove = e.target.closest('[data-remove-break]');
     if (remove) {
       const tbody = remove.closest('tbody');
-      remove.closest('tr').remove();
-      tbody.dispatchEvent(new Event('slots:changed', { bubbles: true }));
-      renumberSlots(tbody);
+      const row = remove.closest('tr');
+      const done = () => {
+        row.remove();
+        tbody.dispatchEvent(new Event('slots:changed', { bubbles: true }));
+        renumberSlots(tbody);
+      };
+      // 管理者の新しい見た目は、ふっと消えてから取り除く
+      if (row.closest('.tt-v2') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        row.classList.add('tt-row-out');
+        setTimeout(done, 160);
+      } else {
+        done();
+      }
     }
   });
 
