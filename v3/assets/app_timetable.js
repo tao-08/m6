@@ -262,7 +262,19 @@ function setupTimetableColumns() {
  *   要素ごと移すので、名前の色分け・入力候補・送信はそのまま（シートもフォームの中なので送信に含まれる）。
  *   名前が空の欄は td.is-blank（CSS で隠す。シートには出るので、そこで足せる）
  * ------------------------------------------------------------------- */
+function setupTimetableRise() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.querySelectorAll('.tt-v2 [data-tt-table] tbody').forEach((tbody) => {
+    [...tbody.rows].slice(0, 8).forEach((tr, i) => {
+      tr.style.animationDelay = `${i * 40}ms`;
+      tr.classList.add('tt-row-in');
+      tr.addEventListener('animationend', () => { tr.classList.remove('tt-row-in'); tr.style.animationDelay = ''; }, { once: true });
+    });
+  });
+}
+
 function setupTimetableMembers() {
+  setupTimetableRise();
   const sheet = document.getElementById('tt-members-sheet');
   if (!sheet) return;
   const list = sheet.querySelector('[data-tt-sheet-list]');
@@ -297,6 +309,7 @@ function setupTimetableMembers() {
     const chip = !btn && e.target.closest('[data-tt-table] tbody tr td:nth-child(n+6)');
     const tr = (btn || chip)?.closest('tr');
     if (!tr) return;
+    if (restoreTimer) restore(); // 閉じる動きの途中なら先に戻す
     sheet.querySelector('.modal__title').textContent = tr.querySelector('[data-band-name]')?.value || '';
     list.replaceChildren();
     moved = memberCells(tr).map((td) => {
@@ -321,7 +334,11 @@ function setupTimetableMembers() {
     });
     sheet.showModal();
   });
-  sheet.addEventListener('close', () => {
+  // 閉じる動き（ふわっと消える）の間は中身をそのままにして、消えてから行へ戻す。すぐ開き直すときは先に戻す
+  let restoreTimer = null;
+  const restore = () => {
+    clearTimeout(restoreTimer);
+    restoreTimer = null;
     moved.forEach(({ td, row, label }) => {
       const badges = label.firstElementChild;
       td.append(...[badges, ...row.querySelectorAll(':scope > :not(.tt-sheet__label)')].filter(Boolean));
@@ -330,7 +347,8 @@ function setupTimetableMembers() {
     });
     moved = [];
     list.replaceChildren();
-  });
+  };
+  sheet.addEventListener('close', () => { restoreTimer = setTimeout(restore, 260); });
   sheet.querySelector('[data-tt-sheet-close]').addEventListener('click', () => sheet.close());
   setupTimetableCheck();
 }
@@ -351,6 +369,7 @@ function setupTimetableCheck() {
     const flag = e.target.closest('[data-tt-table] .flag-toggle');
     if (!flag) return;
     e.preventDefault(); // 表の上ではチェックを切り替えない
+    if (restoreTimer) restore(); // 閉じる動きの途中なら先に戻す
     picker = flag.closest('.check-picker');
     sheet.querySelector('.modal__title').textContent = picker.closest('tr').querySelector('[data-band-name]')?.value || '';
     // 一覧には旗だけの見かけ（送らない・押せない）を残す。モーダルで切り替えたら一緒に変わる
@@ -369,12 +388,17 @@ function setupTimetableCheck() {
   slot.addEventListener('click', (e) => {
     if (e.target.closest('.check-picker__label')) slot.querySelector('.flag-toggle input')?.click();
   });
-  sheet.addEventListener('close', () => {
+  // 閉じる動きが終わってから元の場所へ戻す
+  let restoreTimer = null;
+  const restore = () => {
+    clearTimeout(restoreTimer);
+    restoreTimer = null;
     if (!picker) return;
     ghost?.remove();
     home.replaceWith(picker);
     picker = home = ghost = null;
-  });
+  };
+  sheet.addEventListener('close', () => { restoreTimer = setTimeout(restore, 260); });
   // 旗をモーダルで切り替えたら、一覧に残した旗も同じ状態に
   slot.addEventListener('change', (e) => {
     const box = e.target.closest('.flag-toggle input');
