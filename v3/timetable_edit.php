@@ -524,7 +524,8 @@ render_header('タイムテーブルを編集', 'lives'); ?>
     <dialog class="modal modal--sheet" id="tt-members-sheet" aria-labelledby="tt-members-sheet-title">
         <div class="modal__body"><div class="sheet__head">
             <h3 class="modal__title" id="tt-members-sheet-title"></h3>
-            <button type="button" class="icon-btn icon-btn--sm" data-tt-sheet-close aria-label="閉じる" title="閉じる"><?= icon('close') ?></button>
+            <span class="tt-sheet__tools"><button type="button" class="icon-btn icon-btn--sm" data-tt-sheet-undo aria-label="元に戻す" title="元に戻す" disabled><?= icon('undo') ?></button>
+            <button type="button" class="icon-btn icon-btn--sm" data-tt-sheet-close aria-label="閉じる" title="閉じる"><?= icon('close') ?></button></span>
         </div>
         <div class="tt-sheet__list" data-tt-sheet-list></div>
         <button type="button" class="btn-move tt-sheet__add" data-tt-sheet-add aria-label="メンバーを追加" title="メンバーを追加" hidden><?= icon('add') ?></button></div>
@@ -539,13 +540,15 @@ render_header('タイムテーブルを編集', 'lives'); ?>
     <dialog class="modal modal--sheet" id="tt-check-sheet" aria-labelledby="tt-check-sheet-title">
         <div class="modal__body"><div class="sheet__head">
             <h3 class="modal__title" id="tt-check-sheet-title"></h3>
-            <button type="button" class="icon-btn icon-btn--sm" data-tt-sheet-close aria-label="閉じる" title="閉じる"><?= icon('close') ?></button>
+            <span class="tt-sheet__tools"><button type="button" class="icon-btn icon-btn--sm" data-tt-sheet-undo aria-label="元に戻す" title="元に戻す" disabled><?= icon('undo') ?></button>
+            <button type="button" class="icon-btn icon-btn--sm" data-tt-sheet-close aria-label="閉じる" title="閉じる"><?= icon('close') ?></button></span>
         </div>
         <div data-tt-check-slot></div></div>
     </dialog>
     <?php endif; ?>
 
     <div class="sticky-actions">
+        <?php if ($v2): ?><a class="btn btn--ghost" href="live?id=<?= $liveId ?>">キャンセル</a><?php endif; ?>
         <button class="btn btn--primary" type="submit">保存する</button>
     </div>
 </form>
