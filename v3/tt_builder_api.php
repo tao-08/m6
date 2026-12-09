@@ -6,7 +6,7 @@
  *  assets/tt_builder.js が数秒おき（と変更したとき）に fetch() で呼ぶ。保存と「他の人の変更の受け取り」を1本でやる。
  *
  *  リクエスト（POST, JSON）: {"id": 下書き, "v": 画面が持っている版, "ops": [操作, ...], "focus": 操作中の行 id | null}
- *  レスポンス（JSON）      : {"v": 今の版, "state": {...}（版が変わったときだけ）, "rejected": 受け付けなかった操作の数, "people": [...]}
+ *  レスポンス（JSON）      : {"v": 今の版, "state": {...}（版が変わったときだけ）, "rejected": 受け付けなかった操作の数, "rejectedOps": その操作名, "people": [...]}
  *
  *  操作は lib/tt_builder.php の tt_apply_op で1つずつ当てる。下書きの行は SELECT … FOR UPDATE でロックするので、
  *  2人が同時に送っても順番に当たり、片方の変更が消えることはない。
@@ -48,10 +48,16 @@ try {
     $state = $draft['state'];
     $v = (int)$draft['version'];
     $rejected = 0;
+    $rejectedOps = [];
     if ($ops) {
         $applied = 0;
         foreach ($ops as $op) {
-            tt_apply_op($state, $op) ? $applied++ : $rejected++;
+            if (tt_apply_op($state, $op)) {
+                $applied++;
+            } else {
+                $rejected++;
+                $rejectedOps[] = is_array($op) && is_string($op['op'] ?? null) ? $op['op'] : '';
+            }
         }
         if ($applied > 0) {
             $json = json_encode($state, JSON_UNESCAPED_UNICODE);
@@ -76,7 +82,7 @@ try {
     fail(500, config('debug') ? $e->getMessage() : '保存できませんでした');
 }
 
-$res = ['v' => $v, 'rejected' => $rejected, 'people' => $people];
+$res = ['v' => $v, 'rejected' => $rejected, 'rejectedOps' => array_values(array_unique($rejectedOps)), 'people' => $people];
 if ($v !== $clientV || $rejected > 0) {
     $res['state'] = $state;
 }
