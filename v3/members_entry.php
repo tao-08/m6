@@ -221,7 +221,6 @@ render_header('メンバープロフィールの一括編集');
                 <td class="nowrap entry__name">
                     <small class="entry__kana-show only-narrow" data-entry-show="kana"><?= h($m['name_kana'] ?? '') ?></small>
                     <a class="strong" tabindex="-1" href="member?id=<?= $id ?>"><?= h($m['name']) ?></a>
-                    <?php if ($m['linked']): ?><span class="tag entry__linked only-narrow">紐付け済み</span><?php endif; ?>
                 </td>
                 <!-- 入力欄は form="entry-form" で表の form に属する。スマホは ✎ で下のシートに移して編集し、閉じたら戻す（JS: setupEntrySheet） -->
                 <td class="only-wide entry__kana">
@@ -248,6 +247,7 @@ render_header('メンバープロフィールの一括編集');
                            aria-label="<?= h($m['name']) ?>は退会済み"></div>
                 </td>
                 <td class="only-narrow entry__year-show" data-entry-show="year"><?= $m['entry_year'] !== null ? "'" . sprintf('%02d', (int)$m['entry_year'] % 100) : '—' ?></td>
+                <td class="only-narrow entry__linked"><?= $m['linked'] ? '<span class="tag">紐付け済み</span>' : '' ?></td>
                 <td class="only-narrow entry__edit"><?= row_edit_button('entry-sheet', $m['name']) ?></td>
             </tr>
         <?php endforeach; ?>
