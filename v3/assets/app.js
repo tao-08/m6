@@ -168,6 +168,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupKanaAi();
   setupArtistAutosave();
   setupArtistSheet();
+  setupArtistNameFit();
   setupEntrySheet();
   setupChapterBulk();
   setupDetectRetry();
