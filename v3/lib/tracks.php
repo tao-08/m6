@@ -28,10 +28,47 @@ function track_search(string $term, int $limit = 10): array
     if (spotify_enabled()) {
         $tracks = spotify_search_tracks($term, $limit);
         if ($tracks !== null) {
+            track_cache_put($tracks);
             return ['tracks' => $tracks, 'source' => 'spotify'];
         }
     }
-    return ['tracks' => itunes_search_tracks($term, $limit), 'source' => 'itunes'];
+    $tracks = itunes_search_tracks($term, $limit);
+    track_cache_put($tracks ?? []);
+    return ['tracks' => $tracks, 'source' => 'itunes'];
+}
+
+/** 検索で見つけた曲を覚えておく日数 */
+const TRACK_CACHE_DAYS = 7;
+
+/** 覚えておく場所のファイル（公開フォルダの外 = サーバーの一時フォルダ）。1曲1ファイル */
+function track_cache_path(string $source, string $trackId): string
+{
+    return sys_get_temp_dir() . '/abbey_track_' . md5(album_key($source, $trackId)) . '.json';
+}
+
+/**
+ * 検索で見つけた曲を一時フォルダに覚えておく。保存するときの取り直し（track_lookup）に使う。
+ *   Spotify の「曲ID で取る」API は検索とは別に回数を数えられ、使い切ると何時間も取れなくなる。
+ *   検索で取れた曲は、同じ内容をそのまま使えば、取り直しの通信が要らない
+ */
+function track_cache_put(array $tracks): void
+{
+    foreach ($tracks as $t) {
+        if (is_array($t) && isset($t['source'], $t['track_id'])) {
+            @file_put_contents(track_cache_path((string)$t['source'], (string)$t['track_id']), json_encode($t), LOCK_EX);
+        }
+    }
+}
+
+/** track_cache_put で覚えた曲。無い・古い・壊れているなら null */
+function track_cache_get(string $source, string $trackId): ?array
+{
+    $path = track_cache_path($source, $trackId);
+    if (!is_file($path) || filemtime($path) < time() - TRACK_CACHE_DAYS * 86400) {
+        return null;
+    }
+    $t = json_decode((string)@file_get_contents($path), true);
+    return is_array($t) && ($t['source'] ?? null) === $source && ($t['track_id'] ?? null) === $trackId ? $t : null;
 }
 
 /** リマスター系の言葉（track_sort_by_version で、オリジナルの再発盤とみなす目印） */
@@ -137,6 +174,10 @@ function track_find_exact(string $title, string $artist): ?array
 /** source と track_id から1曲を取り直す（保存するとき用）。見つからない・通信失敗なら null */
 function track_lookup(string $source, string $trackId): ?array
 {
+    $cached = track_cache_get($source, $trackId); // 検索で見つけた曲は、取り直さずそのまま使う
+    if ($cached !== null) {
+        return $cached;
+    }
     return match ($source) {
         'spotify' => spotify_lookup_track($trackId),
         'itunes'  => itunes_lookup_track($trackId),
