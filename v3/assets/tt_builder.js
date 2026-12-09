@@ -321,6 +321,7 @@
   /** 操作を自分の画面に当てて、送信待ちに積む */
   function commit(op, { fromHistory = false } = {}) {
     const before = snapshot();
+    if (op.op === 'restore') op.from = before; // 押した時点の並び。サーバーが今と違えば（他の人が先に変えていれば）受け付けない
     if (!applyOp(state, op)) return false;
     if (!fromHistory && HISTORY_OPS.includes(op.op)) { // 出順まわりの操作だけ、元に戻す / やり直すの対象にする
       undoStack.push(before);
@@ -356,7 +357,12 @@
       v = j.v;
       people = j.people || [];
       if (j.state) server = norm(j.state);
-      if (j.rejected) toast('他の人の編集と重なった変更は反映されませんでした');
+      if (j.rejected) {
+        if ((j.rejectedOps || []).includes('restore')) { undoStack = []; redoStack = []; } // 他の人が先に変えたので、これまでの記録では戻せない
+        toast(j.rejectedOps?.length === 1 && j.rejectedOps[0] === 'restore'
+          ? '他の人が先に編集したため、元に戻せませんでした'
+          : '他の人の編集と重なった変更は反映されませんでした');
+      }
       state = clone(server);
       pending.forEach((op) => applyOp(state, op)); // 送っている間に増えた自分の操作を当て直す
       status = pending.length ? 'saving' : 'saved';
