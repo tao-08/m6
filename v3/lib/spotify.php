@@ -415,15 +415,17 @@ function spotify_lookup_track(string $trackId): ?array
     if (!spotify_valid_id($trackId)) {
         return null;
     }
-    $json = spotify_request('tracks/' . $trackId, ['market' => SPOTIFY_MARKET]);
+    // market は付けない（付けると日本で聴けない曲が別の版に差し替わり、id が変わる。linked_from は 2026年2月に廃止された）。
+    //   画像・曲名・アーティスト名は market に関係なく同じ
+    $json = spotify_request('tracks/' . $trackId, []);
     if (is_array($json)) {
-        $json = spotify_original_artists([$json], static fn() => [spotify_request('tracks/' . $trackId, ['market' => SPOTIFY_MARKET], 'en') ?? []])[0];
+        $json = spotify_original_artists([$json], static fn() => [spotify_request('tracks/' . $trackId, [], 'en') ?? []])[0];
     }
     $track = is_array($json) ? spotify_normalize_track($json) : null;
-    // market を付けると、日本で聴けない曲は別の版に差し替えられて返る（id が変わり、元の id は linked_from に入る）。
-    //   差し替えられた曲も、紐付けた id のまま受け取る
-    if ($track !== null && $track['track_id'] !== $trackId && ($json['linked_from']['id'] ?? null) === $trackId) {
-        $track['track_id'] = $trackId;
+    if ($track === null) {
+        error_log('Spotify track lookup failed: id=' . $trackId . ' why=' . spotify_why() . ' keys=' . (is_array($json) ? implode(',', array_keys($json)) : '-'));
+        return null;
     }
-    return ($track !== null && $track['track_id'] === $trackId) ? $track : null;
+    $track['track_id'] = $trackId; // 要求した id のまま保存する（検索結果で紐付けた id と同じにする）
+    return $track;
 }
