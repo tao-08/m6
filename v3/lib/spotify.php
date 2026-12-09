@@ -420,5 +420,10 @@ function spotify_lookup_track(string $trackId): ?array
         $json = spotify_original_artists([$json], static fn() => [spotify_request('tracks/' . $trackId, ['market' => SPOTIFY_MARKET], 'en') ?? []])[0];
     }
     $track = is_array($json) ? spotify_normalize_track($json) : null;
+    // market を付けると、日本で聴けない曲は別の版に差し替えられて返る（id が変わり、元の id は linked_from に入る）。
+    //   差し替えられた曲も、紐付けた id のまま受け取る
+    if ($track !== null && $track['track_id'] !== $trackId && ($json['linked_from']['id'] ?? null) === $trackId) {
+        $track['track_id'] = $trackId;
+    }
     return ($track !== null && $track['track_id'] === $trackId) ? $track : null;
 }
