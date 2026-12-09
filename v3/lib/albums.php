@@ -34,7 +34,7 @@ const ALBUM_HTTP_TIMEOUT_SEC = 5;
 /**
  * 外部の API に HTTP で問い合わせて、返ってきた JSON を配列にして返す。
  *   $postBody を渡すと POST、渡さなければ GET。
- *   戻り値: ['status' => 200, 'json' => [...]]。通信そのものに失敗したら null
+ *   戻り値: ['status' => 200, 'json' => [...], 'retry_after' => 待つ秒数（Retry-After ヘッダー。無ければ null）]。通信そのものに失敗したら null
  *
  * @param string[] $headers 追加のヘッダー（'Authorization: Bearer xxx' など）
  * @param string|null $userAgent 省略時は AbbeyRoad.online。外部APIが識別情報を要求するときだけ指定する
@@ -62,6 +62,13 @@ function album_http(string $url, array $headers = [], ?string $postBody = null, 
             $options[CURLOPT_POST] = true;
             $options[CURLOPT_POSTFIELDS] = $postBody;
         }
+        $retryAfter = null;
+        $options[CURLOPT_HEADERFUNCTION] = static function ($ch, string $line) use (&$retryAfter): int {
+            if (stripos($line, 'retry-after:') === 0 && ctype_digit(trim(substr($line, 12)))) {
+                $retryAfter = (int)trim(substr($line, 12));
+            }
+            return strlen($line);
+        };
         curl_setopt_array($ch, $options);
         $body = curl_exec($ch);
         $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
@@ -91,10 +98,16 @@ function album_http(string $url, array $headers = [], ?string $postBody = null, 
         // $http_response_header: file_get_contents が自動で作る変数。[0] が "HTTP/1.1 200 OK" の行
         preg_match('/\s(\d{3})\s/', $http_response_header[0] ?? '', $m);
         $status = (int)($m[1] ?? 0);
+        $retryAfter = null;
+        foreach ($http_response_header ?? [] as $line) {
+            if (stripos($line, 'retry-after:') === 0 && ctype_digit(trim(substr($line, 12)))) {
+                $retryAfter = (int)trim(substr($line, 12));
+            }
+        }
     }
 
     // json_decode(文字列, true): JSON → PHP の連想配列。壊れた JSON なら null になる
-    return ['status' => $status, 'json' => json_decode($body, true)];
+    return ['status' => $status, 'json' => json_decode($body, true), 'retry_after' => $retryAfter];
 }
 
 /** source と album_id を1つの文字列（キー）にする。例: "spotify:4aawyAB9vmqN3uQ7FjRGTy" */

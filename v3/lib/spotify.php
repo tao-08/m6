@@ -96,6 +96,14 @@ function spotify_why(?string $set = null): string
  */
 function spotify_request(string $path, array $params, string $lang = 'ja'): ?array
 {
+    // 回数制限（429）を食らった API は、Spotify が指定した時間（Retry-After）が過ぎるまで叩かない。
+    //   叩き続けると解除が遅れることがある。API ごと（search / tracks / albums / artists）に数える
+    $group = explode('/', $path)[0];
+    $blockPath = sys_get_temp_dir() . '/abbey_spotify_block_' . md5(config('spotify')['client_id'] ?? '') . '_' . $group;
+    if (is_file($blockPath) && (int)@file_get_contents($blockPath) > time()) {
+        spotify_why('回数制限中');
+        return null;
+    }
     $url = 'https://api.spotify.com/v1/' . $path . '?' . http_build_query($params);
     // 1回目は保存してあるトークンで。401（トークン切れ）が返ってきたら、もらい直して1回だけやり直す
     foreach ([false, true] as $refresh) {
@@ -113,7 +121,7 @@ function spotify_request(string $path, array $params, string $lang = 'ja'): ?arr
         if ($res['status'] === 401) {
             continue;
         }
-        if ($res['status'] === 429 && !isset($retried)) {
+        if ($res['status'] === 429 && ($res['retry_after'] ?? 0) <= 5 && !isset($retried)) { // 長く待たされるときはやり直さない
             $retried = true;
             sleep(2); // 回数制限。少し待って1回だけやり直す
             $res = album_http($url, ['Authorization: Bearer ' . $token, 'Accept-Language: ' . $lang]);
@@ -121,6 +129,11 @@ function spotify_request(string $path, array $params, string $lang = 'ja'): ?arr
                 spotify_why('通信に失敗');
                 return null;
             }
+        }
+        if ($res['status'] === 429) {
+            $wait = max(60, min(86400, (int)($res['retry_after'] ?? 60))); // 1分〜1日
+            @file_put_contents($blockPath, (string)(time() + $wait), LOCK_EX);
+            error_log('Spotify rate limited: ' . $group . ' retry_after=' . ($res['retry_after'] ?? '-'));
         }
         if ($res['status'] !== 200) {
             spotify_why('HTTP ' . $res['status']);
