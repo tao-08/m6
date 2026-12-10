@@ -6,6 +6,7 @@
  *  出題する曲 = サークルのライブで演奏された曲のうち、track に紐付いていて、試聴（track_preview.preview_url）がある曲。
  *    ・同じ track を複数のバンドがやっていても 1 曲として数える（DISTINCT）
  *    ・SE（song.is_se = 1）は出さない
+ *    ・開催日が今日以降の予定のライブは出さない（管理者も一律。他の画面の「予定」= held_on >= CURDATE() と同じ基準）
  *    ・「出演まで非公開」のバンドの曲は出さない（setlist_hidden_sql。曲名がバレるため）
  *  絞り込みは 年度・ライブ・アーティスト（3つとも任意で AND）。
  *    アーティスト = COALESCE(song.artist_id, band.artist_id)（オムニバスのバンドは曲ごとのアーティスト）
@@ -87,7 +88,7 @@ function intro_from(array $f, string $joins = ''): array
         JOIN live_day d ON d.live_day_id = b.live_day_id
         JOIN live l ON l.live_id = d.live_id
         JOIN track t ON t.source = s.track_source AND t.track_id = s.track_id ' . $joins . '
-        WHERE s.is_se = 0 AND NOT ' . setlist_hidden_sql('b');
+        WHERE s.is_se = 0 AND (d.held_on IS NULL OR d.held_on < CURDATE()) AND NOT ' . setlist_hidden_sql('b');
     $params = [];
     if ($f['year'] !== null) {
         $sql .= ' AND l.fiscal_year = ?';
