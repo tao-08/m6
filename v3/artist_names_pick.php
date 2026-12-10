@@ -9,6 +9,7 @@
  *  同じアーティストの名前・別称から、表示したい名前を選んで変える。
  *
  *  カタカナだけの名前は、登録済みのアーティスト・別称に無くても出す（自由に打ち直せる）。
+ *  変更後の欄を押すと、変更前の名前（よみ）で候補を探して出す（共通部品 setupSuggest の data-suggest-seed）。
  *  POST from, to … from の名前を to に変える。from は今保存されている名前だけ（サーバーが確かめる）
  * =====================================================================
  */
@@ -134,10 +135,10 @@ render_header('アーティスト名の選択');
         <tbody>
         <?php foreach ($rows as $i => $r): ?>
             <tr>
-                <td><?= h($r['name']) ?></td>
+                <td><?= h($r['name']) ?><input type="hidden" value="<?= h($r['name']) ?>" data-from-name></td>
                 <td class="num"><?= (int)$r['n'] ?></td>
                 <td>
-                    <input name="to" form="pick-<?= $i ?>" value="" placeholder="<?= h($r['name']) ?>" maxlength="255" required data-suggest-list="<?= $r['choices'] ? 'choices-' . $i : 'choices-all' ?>" aria-label="変更後の名前" autocomplete="off">
+                    <input name="to" form="pick-<?= $i ?>" value="" placeholder="<?= h($r['name']) ?>" maxlength="255" required data-suggest-seed="[data-from-name]" data-suggest-list="<?= $r['choices'] ? 'choices-' . $i : 'choices-all' ?>" aria-label="変更後の名前" autocomplete="off">
                     <?php if ($r['choices']): ?><?= render_suggest_datalist('choices-' . $i, $r['choices'], $kanaOf) ?><?php endif; ?>
                 </td>
                 <td>
