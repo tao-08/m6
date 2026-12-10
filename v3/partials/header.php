@@ -171,6 +171,17 @@ $nav = [
 <body<?= embed_mode() ? ' class="is-embed"' : '' ?>>
 <?php if (!embed_mode()): // 埋め込み表示（モーダルの <iframe> の中）ではナビを出さない ?>
 <header class="topbar">
+    <?php if (is_preview()): // 一般ユーザー表示の帯（preview.php）。上に固定のヘッダーの中に置き、どの画面でも見えるようにする ?>
+    <div class="preview-bar">
+        <span class="preview-bar__label"><?= icon('visibility') ?>一般ユーザー表示</span>
+        <form method="post" action="preview">
+            <?= csrf_field() ?>
+            <input type="hidden" name="mode" value="off">
+            <input type="hidden" name="back" value="<?= h((string)($_SERVER['REQUEST_URI'] ?? './')) ?>">
+            <button type="submit" class="btn btn--sm preview-bar__btn">管理者に戻る</button>
+        </form>
+    </div>
+    <?php endif; ?>
     <div class="topbar__inner">
         <!--
             ロゴは元の m6 のヘッダーと同じ src/assets/online.png。
@@ -290,6 +301,7 @@ $nav = [
                     <div class="usermenu__admin">
                         <div class="usermenu__admin-label">管理者専用メニュー</div>
                         <a href="admin">管理者ページ</a>
+                        <form method="post" action="preview"><?= csrf_field() ?><input type="hidden" name="mode" value="on"><button type="submit" class="linkbtn">一般ユーザー表示</button></form>
                     </div>
                 <?php endif; ?>
             </div>

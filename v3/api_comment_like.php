@@ -22,7 +22,7 @@ $user = api_user(); // 未ログイン・POST 以外・CSRF 不一致はここ�
 $body = api_body();
 $commentId = is_int($body['comment_id'] ?? null) ? $body['comment_id'] : 0;
 if ($commentId <= 0) {
-    fail(400, 'コメントの指定がおかしいです');
+    fail(400, 'コメントの指定が正しくありません');
 }
 $userId = (int)$user['user_id'];
 

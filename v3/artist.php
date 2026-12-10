@@ -53,6 +53,14 @@ $st->execute([$artistId]);
 $lineups = member_lineups_by_band($st);
 // よく演奏するメンバーの名前の右の「Gt × 3」: 同じ行をもう一度読み、1パート1行（Vo と Gt は「Vo/Gt」）にして人ごとに数える（member.php のよく組むメンバーと同じ）
 //   Gt/Cho は Gt として数える（Cho はコーラスだけで出たときだけ数える）
+$st = $pdo->prepare('SELECT bm.band_id, m.member_id, m.name, i.short_name, i.name AS instrument_name, i.sort_order
+    FROM band b
+    JOIN live_day cd ON cd.live_day_id = b.live_day_id
+    JOIN band_member bm ON bm.band_id = b.band_id
+    JOIN member m ON m.member_id = bm.member_id
+    JOIN instrument i ON i.instrument_id = bm.instrument_id
+    WHERE ' . $bandWhere . ' AND ' . play_counted_sql('cd.held_on') . ' -- 予定のライブは、アカウント設定「予定されているライブを集計に含む」がオンのときだけ数える
+    ORDER BY i.sort_order, m.name');
 $st->execute([$artistId]);
 $playerParts = []; // [member_id] = [パート, ...]
 foreach (lineup_parts_by_band($st, true, 'drop') as $p) {
@@ -64,9 +72,10 @@ $playerTally = array_map(static fn($parts) => sort_tally_by_count(tally_parts($p
 //   最初は上位5人だけ見せて、残りは「さらに表示」（member.php のよく組むメンバーと同じ JS: setupPartnerBox）
 $st = $pdo->prepare('SELECT m.member_id, m.name, COUNT(DISTINCT b.band_id) AS n
     FROM band b
+    JOIN live_day cd ON cd.live_day_id = b.live_day_id
     JOIN band_member bm ON bm.band_id = b.band_id
     JOIN member m ON m.member_id = bm.member_id
-    WHERE ' . $bandWhere . '
+    WHERE ' . $bandWhere . ' AND ' . play_counted_sql('cd.held_on') . '
     GROUP BY m.member_id
     ORDER BY n DESC, m.name
     LIMIT 15');
@@ -296,37 +305,40 @@ render_header($artist['name'], 'artists');
 <h2 class="section-title">演奏履歴</h2>
 <div class="card table-card">
     <div class="table-scroll table-scroll--flush">
-    <table class="table">
-        <thead><tr><th>ライブ</th><th>バンド名</th><th>メンバー</th><th>セットリスト</th></tr></thead>
+    <!-- バンド名の下にライブ・日程・日付（.band-cell）。スマホはカード型（.table--cards）で、メンバーとセットリストを横に並べる
+         -->
+    <table class="table table--cards">
+        <thead><tr><th>バンド</th><th>メンバー</th><th>セットリスト</th></tr></thead>
         <tbody>
-        <?php foreach ($bands as $b): ?>
-            <tr>
-                <td class="nowrap"><a href="live?id=<?= (int)$b['live_id'] ?>#day-<?= (int)$b['live_day_id'] ?>"><span class="live-year"><?= h(fmt_year($b['fiscal_year'])) ?> </span><?= h($b['live_name']) ?></a>
-                    <div class="muted small"><?= h($b['label']) ?> <?= h(fmt_date($b['held_on'])) ?></div>
-                    <?= upcoming_tag($b['held_on']) // まだ来ていないライブは日付の下に「予定」 ?></td>
-                <td class="strong"><a href="band?id=<?= (int)$b['band_id'] ?>"><?= h($b['name']) ?></a></td>
-                <td>
-                    <?php if (!empty($lineups[(int)$b['band_id']])): ?>
+        <?php foreach ($bands as $b): $bandId = (int)$b['band_id'];
+            $isMine = $user['member_id'] && in_array((int)$user['member_id'], array_map('intval', array_column($lineups[$bandId] ?? [], 'member_id')), true); // 自分が出たバンド ?>
+            <tr<?= $isMine ? ' class="is-me"' : '' ?>>
+                <td class="band-cell cards__title">
+                    <div class="band-cell__live"><a href="live?id=<?= (int)$b['live_id'] ?>#day-<?= (int)$b['live_day_id'] ?>"><span class="live-year"><?= h(fmt_year($b['fiscal_year'])) ?> </span><?= h($b['live_name']) ?> <?= h($b['label']) ?></a><?= $isMine ? ' <span class="tag tag--mine label-inline">出演</span>' : '' ?></div>
+                    <div class="band-cell__date"><a class="band-cell__name" href="band?id=<?= $bandId ?>"><?= h($b['name']) ?></a>
+                        <span class="nowrap"><?= h(fmt_date($b['held_on'])) ?> <?= upcoming_tag($b['held_on']) // まだ来ていないライブは日付の横に「予定」 ?></span></div></td>
+                <td class="cards__half">
+                    <?php if (!empty($lineups[$bandId])): ?>
                         <ul class="artist-lineup">
-                            <?php foreach ($lineups[(int)$b['band_id']] as $m): ?>
+                            <?php foreach ($lineups[$bandId] as $m): ?>
                                 <li><?= part_badge($m) ?>
                                     <a href="member?id=<?= (int)$m['member_id'] ?>"><?= h($m['name']) ?></a></li>
                             <?php endforeach; ?>
                         </ul>
                     <?php else: ?><span class="muted">—</span><?php endif; ?>
                 </td>
-                <td>
-                    <?php if (!empty($setlists[(int)$b['band_id']])): ?>
+                <td class="cards__half">
+                    <?php if (!empty($setlists[$bandId])): ?>
                         <ol class="artist-setlist">
                             <?php $songNo = 0; // SE は番号を振らない（曲だけ 1, 2, 3...）
-                            foreach ($setlists[(int)$b['band_id']] as $song):
+                            foreach ($setlists[$bandId] as $song):
                                 if (!$song['se']) {
                                     $songNo++;
                                 } ?>
                                 <li<?= $song['se'] ? ' class="is-se"' : ($song['other'] ? ' class="is-other"' : '') ?><?= $song['se'] ? '' : ' value="' . $songNo . '"' ?>><?= $song['key'] !== null ? '<a href="songs?open=' . h(rawurlencode($song['key'])) . '">' . h($song['title']) . '</a>' : h($song['title']) ?></li>
                             <?php endforeach; ?>
                         </ol>
-                    <?php else: ?><span class="muted">—</span><?php endif; ?>
+                    <?php else: ?><span class="muted">セットリスト未登録</span><?php endif; ?>
                 </td>
             </tr>
         <?php endforeach; ?>
@@ -344,7 +356,7 @@ render_header($artist['name'], 'artists');
         <label class="field field--wide"><span>名前</span><input name="name" value="<?= h($artist['name']) ?>" maxlength="100" required data-suggest-list="artist-names" autocomplete="off"></label>
         <label class="field field--wide"><span>ふりがな（任意）</span><input name="name_kana" value="<?= h($artist['name_kana'] ?? '') ?>" maxlength="100" autocomplete="off"></label>
         <?php if (claude_enabled()): // AI の読みは入力欄に入れるだけ。確かめてから下のボタンで保存する（api_artist_kana.php / app_admin.js の setupKanaAi） ?>
-            <div class="form-actions field--wide"><button class="btn btn--ghost btn--sm" type="button" data-kana-ai>AI で読みを入れる</button><span class="muted small" data-kana-ai-status></span></div>
+            <div class="form-actions field--wide"><button class="btn btn--ghost btn--sm" type="button" data-kana-ai>AI でふりがなを付ける</button><span class="muted small" data-kana-ai-status></span></div>
         <?php endif; ?>
         <div class="form-actions field--wide"><button class="btn btn--sm" type="submit">名前・ふりがなを変更</button></div>
     </form>

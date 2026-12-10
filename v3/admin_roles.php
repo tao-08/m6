@@ -110,7 +110,7 @@ $renameForm = function (array $r): void { ?>
 <?php };
 $mergeForm = function (array $r) use ($roles): void {
     if (count($roles) < 2) return; ?>
-    <form method="post" class="row-form" data-confirm="「<?= h($r['name']) ?>」を選んだ係に統合します。「<?= h($r['name']) ?>」は消えて元に戻せません。よろしいですか？"><?= csrf_field() ?>
+    <form method="post" class="row-form" data-confirm="「<?= h($r['name']) ?>」を選んだ係に統合します。「<?= h($r['name']) ?>」は削除されます。元に戻せません。よろしいですか？"><?= csrf_field() ?>
         <input type="hidden" name="action" value="merge">
         <input type="hidden" name="role_id" value="<?= (int)$r['role_id'] ?>">
         <select name="to_id" required aria-label="統合先の係">

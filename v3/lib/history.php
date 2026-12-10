@@ -20,6 +20,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/repository.php';
 require_once __DIR__ . '/history_master.php'; // 係・会場・楽器・アーティスト（1行で決まるマスター）
+require_once __DIR__ . '/live_image.php'; // 削除したファイルを trash から戻す
 
 /** 操作の種類 → 画面に出す名前 */
 const CHANGE_ACTIONS = [
@@ -44,24 +45,41 @@ const CHANGE_ACTIONS = [
     'artist_edit'     => 'アーティストの編集',
     'member_edit'     => 'メンバーの編集',
     'eat_review_edit' => '飲食店の口コミ',
+    'account_edit'        => 'アカウントの管理',
     'song_catalog_edit'   => '曲カタログ',
     'sheet_template_edit' => '型紙の編集',
     'board_category_edit' => '掲示板のカテゴリ',
     'board_thread_edit'   => 'スレッドの削除',
     'board_post_edit'     => '書き込みの削除',
+    'notice_edit' => 'お知らせの削除',
+    'special_edit' => 'スペシャルコンテンツの削除',
+    'comment_edit' => 'コメントの削除',
+    'song_part_edit' => 'TAB のパートの削除',
+    'song_meta_edit' => 'TAB のメモの削除',
+    'song_link_edit' => 'リンクの削除',
+    'img_live_edit' => '画像の削除',
+    'img_notice_edit' => '画像の削除',
+    'img_band_edit' => '画像の削除',
+    'img_band_audio_edit' => '音源の削除',
+    'img_venue_edit' => '画像の削除',
+    'img_song_tab_edit' => '画像の削除',
+    'img_song_meta_edit' => '画像の削除',
 ];
 
 /** 履歴を残す日数。これより古い操作は、新しく記録するときに消す */
 const CHANGE_KEEP_DAYS = 365;
 
 /** バンドの snapshot に入れる表（どれも band_id を持つ） */
-const CHANGE_BAND_CHILDREN = ['band_member', 'band_check_member', 'song', 'song_performer', 'band_like', 'check_dismiss', 'band_drive_file'];
+const CHANGE_BAND_CHILDREN = ['band_member', 'band_check_member', 'song', 'song_performer', 'band_like', 'check_dismiss', 'band_drive_file', 'band_video'];
 
 /** SQL に名前を入れてよい表（ここに書いたものだけ。外から来た文字は入れない） */
 const CHANGE_TABLES = ['live', 'live_day', 'live_break', 'band', ...CHANGE_BAND_CHILDREN,
     'artist', 'venue', 'member', 'instrument', 'user_account', 'track',
     'role', 'member_role', 'artist_alias', 'band_member', 'song_performer', 'eat_review', 'band_check_member', 'member_favorite_album',
-    'song_catalog', 'sheet_template', 'sheet_template_venue', 'board_category', 'board_thread', 'board_post']; // 下の14個は history_master.php（change_columns で列を引く）
+    'song_catalog', 'sheet_template', 'sheet_template_venue', 'board_category', 'board_thread', 'board_post',
+    'notice', 'notice_image', 'notice_read', 'special_content', 'special_view_year', 'comment', 'eat_place',
+    'song_part', 'song_meta', 'song_meta_image', 'song_tab_image', 'song_link', 'song_link_practice', 'song_link_chapter', 'song_link_shared_mark',
+    'band_image', 'band_audio', 'venue_image', 'live_image']; // マスター（history_master.php）の表は change_columns で列を引く
 
 // =====================================================================
 //  記録する
@@ -72,6 +90,7 @@ function change_begin(PDO $pdo, string $action, string $summary = '', ?int $live
 {
     // 1年より古い履歴を消す（change_unit は ON DELETE CASCADE で一緒に消える）
     $pdo->exec('DELETE FROM change_op WHERE created_at < NOW() - INTERVAL ' . CHANGE_KEEP_DAYS . ' DAY');
+    live_trash_purge();
     $pdo->prepare('INSERT INTO change_op (user_id, action, summary, live_id) VALUES (?, ?, ?, ?)')
         ->execute([current_user()['user_id'] ?? null, $action, mb_substr($summary, 0, 255), $liveId]);
     return (int)$pdo->lastInsertId();
@@ -103,6 +122,27 @@ function change_created(PDO $pdo, int $op, string $type, int $id): void
     }
     $pdo->prepare('INSERT INTO change_unit (op_id, unit_type, unit_id, label, snapshot) VALUES (?, ?, ?, ?, NULL)')
         ->execute([$op, $type, $id, change_label($pdo, $type, $id)]);
+}
+
+/**
+ * ライブ・バンド・会場を消すと一緒に消える添付を、同じ操作に足す。消す前に呼ぶ
+ * @param string $owner live / band / venue
+ * @return string[] ファイル名（確定した後で live_image_trash する）
+ */
+function change_capture_files(PDO $pdo, ?int $op, string $owner, int $ownerId): array
+{
+    $files = [];
+    $types = ['live' => ['img_live'], 'band' => ['img_band', 'img_band_audio'], 'venue' => ['img_venue']][$owner];
+    foreach ($types as $type) {
+        $table = CHANGE_MASTERS[$type]['table']; // 表と列の名前は定数だけ
+        $st = $pdo->prepare("SELECT image_id, file_name FROM `$table` WHERE `{$owner}_id` = ?");
+        $st->execute([$ownerId]);
+        foreach ($st->fetchAll() as $r) {
+            change_master_add($pdo, $op, $type, (int)$r['image_id']);
+            $files[] = $r['file_name'];
+        }
+    }
+    return $files;
 }
 
 /** 日程と、その日程の全バンドを保存する */
@@ -255,6 +295,7 @@ function restore_change_op(PDO $pdo, int $opId): array
     }
 
     $skipped = 0;
+    $trash = [];
     $pdo->beginTransaction();
     try {
         // 1. 戻す前の状態を残す
@@ -274,10 +315,10 @@ function restore_change_op(PDO $pdo, int $opId): array
         }
 
         // 2. その操作で作られたものを消す（中身は ON DELETE CASCADE で一緒に消える）
-        foreach (array_keys(CHANGE_MASTERS) as $mt) { // 係・会場・楽器・アーティスト（history_master.php）
+        foreach (array_reverse(array_keys(CHANGE_MASTERS)) as $mt) { // マスター（history_master.php）。付いている側を先に消す
             foreach ($units[$mt] ?? [] as $id => $snap) {
                 if ($snap === null) {
-                    restore_master_created($pdo, $mt, $id);
+                    array_push($trash, ...restore_master_created($pdo, $mt, $id));
                 }
             }
         }
@@ -304,7 +345,7 @@ function restore_change_op(PDO $pdo, int $opId): array
         // 3. 変更前の状態を入れ直す（親から順に）
         //    マスターは、全部の行を先に入れてから、付いているもの（統合で付け替わった行）を戻す
         foreach (array_keys(CHANGE_MASTERS) as $mt) {
-            $masters = array_filter($units[$mt] ?? []);
+            $masters = str_starts_with($mt, 'img_') ? [] : array_filter($units[$mt] ?? []); // 添付は下で
             foreach ($masters as $id => $snap) {
                 restore_master_row($pdo, $mt, $id, $snap);
             }
@@ -323,6 +364,16 @@ function restore_change_op(PDO $pdo, int $opId): array
         foreach ($bands as $id => $snap) {
             $skipped += restore_band($pdo, $id, $snap);
         }
+        // 添付（画像・音源）は持ち主を戻した後で。ファイルが保管期間を過ぎていたら、その添付だけ飛ばす
+        foreach (array_keys(CHANGE_MASTERS) as $mt) {
+            foreach (str_starts_with($mt, 'img_') ? array_filter($units[$mt] ?? []) : [] as $id => $snap) {
+                if (!live_image_untrash($snap['row']['file_name'])) {
+                    $skipped++;
+                    continue;
+                }
+                restore_master_row($pdo, $mt, $id, $snap);
+            }
+        }
 
         $pdo->prepare('UPDATE change_op SET restored_at = NOW(), restored_by = ? WHERE op_id = ?')
             ->execute([current_user()['user_id'] ?? null, $opId]);
@@ -331,6 +382,7 @@ function restore_change_op(PDO $pdo, int $opId): array
         $pdo->rollBack();
         throw $e;
     }
+    array_map('live_image_trash', $trash);
 
     // 戻した後に見せるライブ（まだあれば）
     $liveId = $op['live_id'] !== null ? (int)$op['live_id'] : null;
@@ -464,6 +516,11 @@ function restore_band(PDO $pdo, int $id, array $snap): int
     // ドライブのファイル（migrations/102 より前の履歴には無いので ?? []）
     foreach ($snap['band_drive_file'] ?? [] as $f) {
         change_insert($pdo, 'band_drive_file', $f, true);
+    }
+
+    // 2本目以降の YouTube（band_video。履歴に入れる前の記録には無いので ?? []）
+    foreach ($snap['band_video'] ?? [] as $v) {
+        change_insert($pdo, 'band_video', $v, true);
     }
 
     // いいね・✕: 前の分と今の分を両方入れる（同じ人は主キーで1つ。消えたアカウントの分は入れない）
@@ -896,6 +953,34 @@ function change_diff(PDO $pdo, string $type, ?array $now, array $before, bool $a
         $rows[] = ['曲ごとの演奏者', count($now['song_performer'] ?? []) . '件', count($before['song_performer']) . '件'];
     }
     return $rows;
+}
+
+/**
+ * 匿名・別名義の投稿を本人が消した操作か。変更履歴の「操作した人」を出すと投稿者が分かるので、画面では「匿名」にする
+ */
+function change_actor_hidden(PDO $pdo, int $opId, ?int $userId): bool
+{
+    if ($userId === null) {
+        return false;
+    }
+    $st = $pdo->prepare("SELECT unit_type, unit_id, snapshot FROM change_unit
+        WHERE op_id = ? AND unit_type IN ('comment', 'board_post', 'board_thread')");
+    $st->execute([$opId]);
+    foreach ($st->fetchAll() as $u) {
+        $row = change_decode($u['snapshot'])['row'] ?? null;
+        if ($row === null || (int)($row['user_id'] ?? 0) !== $userId) {
+            continue;
+        }
+        if ($u['unit_type'] === 'board_thread') { // スレッドを立てた人 = 最初の書き込みの人
+            $q = $pdo->prepare('SELECT anonymous, display_name FROM board_post WHERE thread_id = ? ORDER BY post_id LIMIT 1');
+            $q->execute([(int)$u['unit_id']]);
+            $row = $q->fetch() ?: [];
+        }
+        if (!empty($row['anonymous']) || ($row['display_name'] ?? null) !== null) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /** 名前を1つ引く（会場・アーティスト・メンバー）。消えていたら「（削除済み）」 */

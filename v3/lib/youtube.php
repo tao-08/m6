@@ -76,7 +76,7 @@ function youtube_playlist_items(string $playlistId): array
 {
     $key = (string)(config('youtube')['api_key'] ?? '');
     if ($key === '') {
-        throw new RuntimeException('config.php に YouTube の API キー（youtube.api_key）が設定されていません');
+        throw new RuntimeException(error_detail('YouTube は現在使えません', 'config.php の youtube.api_key が未設定です'));
     }
     $videos = [];
     $pageToken = '';
@@ -121,7 +121,7 @@ function youtube_search(string $q, int $max = 8): array
 {
     $key = (string)(config('youtube')['api_key'] ?? '');
     if ($key === '') {
-        throw new RuntimeException('config.php に YouTube の API キー（youtube.api_key）が設定されていません');
+        throw new RuntimeException(error_detail('YouTube は現在使えません', 'config.php の youtube.api_key が未設定です'));
     }
     $query = http_build_query(['part' => 'snippet', 'type' => 'video', 'videoEmbeddable' => 'true', 'maxResults' => $max, 'q' => $q]);
     $res = album_http('https://www.googleapis.com/youtube/v3/search?' . $query, ['X-Goog-Api-Key: ' . $key]);
@@ -247,9 +247,9 @@ function youtube_parse_songs(string $description): array
  * @param array $videos [['video_id' => ..., 'title' => ...], ...]
  * @param array $bands  [band_id => ['name' => 'ELLEGARDEN(鈴木)', 'names' => ['ELLEGARDEN', 'エルレ', ...]], ...]
  *                      names = タイトルの中で探す名前（バンド名の括弧の前・アーティスト名・アーティストの別称）
- * @return array{bands: array<int, string[]>, auto: array<int, string>, unmatched: string[]}
+ * @return array{bands: array<int, string[]>, auto: array<int, string[]>, unmatched: string[]}
  *   bands[band_id] = そのバンドの候補の動画 ID（プレイリストの順）
- *   auto[band_id]  = 迷わず決められた動画 ID（候補が1本だけで、その動画を取り合うバンドもいない）
+ *   auto[band_id]  = 迷わず決められた動画 ID の一覧（その動画を取り合うバンドがいないもの。複数でもよい）
  *   unmatched      = どのバンドにも当たらなかった動画 ID
  */
 function youtube_match_bands(array $videos, array $bands): array
@@ -305,11 +305,12 @@ function youtube_match_bands(array $videos, array $bands): array
         }
         $owners[$v['video_id']] = count($hits);
     }
-    // 自動で入れてよいのは「候補が1本だけ」かつ「その動画が他のバンドの候補になっていない」バンドだけ
+    // 自動で入れてよいのは「他のバンドの候補になっていない」動画だけ。1バンドに複数の動画を入れられるので、候補が何本あっても全部入れる
     $result['auto'] = [];
     foreach ($result['bands'] as $id => $ids) {
-        if (count($ids) === 1 && ($owners[$ids[0]] ?? 0) === 1) {
-            $result['auto'][$id] = $ids[0];
+        $own = array_values(array_filter($ids, fn($vid) => ($owners[$vid] ?? 0) === 1));
+        if ($own) {
+            $result['auto'][$id] = $own;
         }
     }
     return $result;

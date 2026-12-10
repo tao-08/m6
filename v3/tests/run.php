@@ -23,6 +23,23 @@ function check(string $label, mixed $actual, mixed $expected): void
         . "\n       actual:   " . json_encode($actual, JSON_UNESCAPED_UNICODE) . "\n";
 }
 
+echo "削除したファイルの保管\n";
+require_once __DIR__ . '/../lib/live_image.php';
+$trashName = bin2hex(random_bytes(8)) . '.jpg';
+if (!is_dir(LIVE_IMAGE_DIR)) {
+    mkdir(LIVE_IMAGE_DIR, 0775, true);
+}
+file_put_contents(LIVE_IMAGE_DIR . '/' . $trashName, 'x');
+file_put_contents(LIVE_IMAGE_DIR . '/t_' . $trashName, 'x');
+live_image_trash($trashName);
+check('削除すると元の場所から消える', is_file(LIVE_IMAGE_DIR . '/' . $trashName), false);
+check('戻せる（サムネイルも）', [live_image_untrash($trashName), is_file(LIVE_IMAGE_DIR . '/t_' . $trashName)], [true, true]);
+live_image_trash($trashName);
+touch(LIVE_IMAGE_DIR . '/trash/' . $trashName, time() - (LIVE_TRASH_DAYS + 1) * 86400);
+touch(LIVE_IMAGE_DIR . '/trash/t_' . $trashName, time() - (LIVE_TRASH_DAYS + 1) * 86400);
+live_trash_purge();
+check('30日を過ぎると戻せない', live_image_untrash($trashName), false);
+
 echo "text helpers\n";
 check('全角括弧の吸収', band_key('ヨルシカ（安田）'), band_key('ヨルシカ(安田)'));
 check('大文字小文字・空白', band_key('KingGnu'), band_key('King Gnu'));
@@ -398,9 +415,9 @@ $ym = youtube_match_bands([
     5 => $yb('ELLEGARDEN(岩崎)', ['ELLEGARDEN', 'エルレ']), 6 => $yb('ELLEGARDEN(鈴木)', ['ELLEGARDEN', 'エルレ']),
 ]);
 check('空白なし・大文字小文字の違いも当たる', [$ym['auto'][2] ?? null, $ym['auto'][3] ?? null, $ym['auto'][4] ?? null],
-    ['spitz______', 'fob________', 'mrs________']);
-check('2本あるバンドは自動で決めない', [$ym['bands'][1], isset($ym['auto'][1])], [['seka_______', 'sekamix____'], false]);
-check('別名＋括弧の名前で同名バンドを区別', [$ym['auto'][6] ?? null, $ym['bands'][5]], ['elle_______', []]);
+    [['spitz______'], ['fob________'], ['mrs________']]);
+check('2本あるバンドは両方を自動で選ぶ', [$ym['bands'][1], $ym['auto'][1] ?? null], [['seka_______', 'sekamix____'], ['seka_______', 'sekamix____']]);
+check('別名＋括弧の名前で同名バンドを区別', [$ym['auto'][6] ?? null, $ym['bands'][5]], [['elle_______'], []]);
 check('どれにも当たらない動画', $ym['unmatched'], ['other______']);
 $ym = youtube_match_bands([$yv('elle', '12月 エルレ')], [5 => $yb('ELLEGARDEN(岩崎)', ['エルレ']), 6 => $yb('ELLEGARDEN(鈴木)', ['エルレ'])]);
 check('括弧の名前が無ければ両方の候補にして自動では決めない', [$ym['bands'][5], $ym['bands'][6], $ym['auto']], [['elle_______'], ['elle_______'], []]);
@@ -1526,6 +1543,36 @@ require_once __DIR__ . '/../lib/autosave.php';
 check('自動保存: ヘッダーあり', autosave_requested(['HTTP_X_AUTOSAVE' => '1']), true);
 check('自動保存: ヘッダーなし', autosave_requested([]), false);
 check('自動保存: 1以外は通常の送信', autosave_requested(['HTTP_X_AUTOSAVE' => '0']), false);
+
+echo "追加先の日程の割り当て\n";
+require_once __DIR__ . '/../lib/import/attach.php';
+$days = [
+    ['live_day_id' => '10', 'label' => '1日目', 'held_on' => '2025-12-06'],
+    ['live_day_id' => '11', 'label' => '2日目', 'held_on' => '2025-12-07'],
+    ['live_day_id' => '12', 'label' => '3日目', 'held_on' => null],
+];
+check('月日で割り当て（順不同）', attach_assign_days([['month' => 12, 'day' => 7, 'label' => ''], ['month' => 12, 'day' => 6, 'label' => '']], $days, 10), [0 => 11, 1 => 10]);
+check('日程名で割り当て', attach_assign_days([['month' => null, 'day' => null, 'label' => '3日目'], ['month' => null, 'day' => null, 'label' => '2日目']], $days, 10), [0 => 12, 1 => 11]);
+check('決まらないものは開いた日程、その次は未割り当て', attach_assign_days([['month' => null, 'day' => null, 'label' => ''], ['month' => null, 'day' => null, 'label' => '']], $days, 11), [0 => 11, 1 => null]);
+
+echo "タイムテーブル作成: ライブで消えたバンド\n";
+require_once __DIR__ . '/../lib/tt_live.php';
+$ts = ['bands' => ['b0' => ['name' => 'A'], 'b1' => ['name' => 'B']], 'live' => ['bands' => ['b0' => 10, 'b1' => 11]],
+    'days' => [['rows' => [['id' => 'xc1'], ['id' => 'b0'], ['id' => 'b1']]], ['rows' => []]]];
+check('消えたバンドの数', tt_live_drop_bands($ts, [11]), 1);
+check('下書きの bands から消える', array_keys($ts['bands']), ['b0']);
+check('live.bands からも消える', array_keys($ts['live']['bands']), ['b0']);
+check('日程の行からも消える（集合は残る）', array_column($ts['days'][0]['rows'], 'id'), ['xc1', 'b0']);
+
+$ts = ['dayCount' => 2, 'bands' => ['b0' => ['name' => 'A']], 'live' => ['days' => [5, 6], 'bands' => ['b0' => 10]],
+    'days' => [['rows' => [['id' => 'xc1'], ['id' => 'b0']]], ['rows' => [['id' => 'xc2']]]]];
+check('追加バンドの数', tt_live_add_bands($ts, [['band_id' => 20, 'live_day_id' => 6, 'name' => 'C', 'song_count' => 3]],
+    [['band_id' => 20, 'name' => '山田太郎', 'short_name' => 'Vo'], ['band_id' => 20, 'name' => '山田太郎', 'short_name' => 'Gt']]), 1);
+check('追加バンドは次の番号 b1', array_keys($ts['bands']), ['b0', 'b1']);
+check('追加バンドのメンバーは1人・パートは Vo/Gt', [$ts['bands']['b1']['cnt'], $ts['bands']['b1']['members'][0]['p']], [1, 'Vo/Gt']);
+check('追加バンドは2日目の最後の行へ', array_column($ts['days'][1]['rows'], 'id'), ['xc2', 'b1']);
+check('live.bands に覚える', $ts['live']['bands']['b1'], 20);
+check('下書きに無い日程のバンドは足さない', tt_live_add_bands($ts, [['band_id' => 30, 'live_day_id' => 99, 'name' => 'Z', 'song_count' => null]], []), 0);
 
 echo $failed ?"\n{$failed} 件失敗\n" : "\nすべて成功\n";
 exit($failed ? 1 : 0);

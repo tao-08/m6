@@ -585,6 +585,24 @@ function setupTrackSearch() {
   }
 }
 
+/* 動画・MIX を引っ込める（帯 [data-detect-fold] を押すと出し入れ。次に開いても同じ。曲の ▶ を押したら出す） */
+function setupDetectFold() {
+  const box = document.querySelector('[data-detect-player]');
+  const bar = box?.querySelector('[data-detect-fold]');
+  if (!bar) return;
+  const label = box.querySelector('audio') ? 'MIX' : '動画';
+  const set = (folded, save = true) => {
+    box.classList.toggle('is-folded', folded);
+    bar.setAttribute('aria-expanded', String(!folded));
+    bar.setAttribute('aria-label', `${label}を${folded ? '出す' : '引っ込める'}`);
+    bar.title = bar.getAttribute('aria-label');
+    if (save) try { localStorage.setItem('detectPlayerFolded', folded ? '1' : ''); } catch (e) { /* 保存できなくても無視 */ }
+  };
+  try { if (localStorage.getItem('detectPlayerFolded')) set(true, false); } catch (e) { /* 読めなければ出したまま */ }
+  bar.addEventListener('click', () => set(!box.classList.contains('is-folded')));
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-seek]') && box.classList.contains('is-folded')) set(false, false); });
+}
+
 /* ---------------------------------------------------------------------
  * 動画から曲を検出したあとの確認画面（songs_edit.php?from_detect=1）
  *   data-detect-player … バンドの YouTube（enablejsapi=1 の埋め込み）

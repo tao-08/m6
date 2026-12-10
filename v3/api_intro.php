@@ -69,7 +69,7 @@ function intro_make_question(array $track, array $scopeTitles, callable $allTitl
 
 $body = api_body();
 if (!is_array($body)) {
-    fail(400, '送信内容がおかしいです');
+    fail(400, '送信内容が正しくありません');
 }
 $action = $body['action'] ?? null;
 $userId = (int)$user['user_id'];
@@ -86,7 +86,7 @@ try {
         case 'start':
             $f = intro_filters_clean($body, (int)$user['member_id']);
             if ($f === null) {
-                fail(400, '送信内容がおかしいです');
+                fail(400, '送信内容が正しくありません');
             }
             $pool = intro_pool($pdo, $f);
             intro_lookup_previews($pdo, $pool);
@@ -128,7 +128,7 @@ try {
         case 'count': // 範囲を変えたときに、出題できる曲の数を返す（タイトル画面の表示用。ラウンドには触らない）
             $f = intro_filters_clean($body, (int)$user['member_id']);
             if ($f === null) {
-                fail(400, '送信内容がおかしいです');
+                fail(400, '送信内容が正しくありません');
             }
             api_ok(['count' => intro_count($pdo, $f)]);
 
@@ -148,7 +148,7 @@ try {
             $r = intro_session_round($body);
             $choice = $body['choice'] ?? null;
             if ($choice !== null && (!is_int($choice) || $choice < 0 || $choice >= INTRO_CHOICES)) {
-                fail(400, '送信内容がおかしいです');
+                fail(400, '送信内容が正しくありません');
             }
             $q = &$r['q'][$r['current']];
             if ($q['revealed_at'] === null || $q['answered']) {
@@ -212,7 +212,7 @@ try {
             api_ok(['preview' => $new['preview']]);
 
         default:
-            fail(400, '送信内容がおかしいです');
+            fail(400, '送信内容が正しくありません');
     }
 } catch (PDOException $e) {
     fail(500, config('debug') ? $e->getMessage() : '処理できませんでした');

@@ -144,10 +144,10 @@ function lyrics_search(string $q, string $requestedArtist): array
     $apiKey = trim((string)($gemini['api_key'] ?? ''));
     $model = trim((string)($gemini['lyrics_search_model'] ?? 'gemini-3.8-flash'));
     if ($apiKey === '') {
-        return [503, ['error' => '歌詞検索は未設定です。config.php の common.gemini.api_key に Gemini API キーを設定してください']];
+        return [503, ['error' => '歌詞検索は現在使えません', 'detail' => 'config.php の common.gemini.api_key が未設定です']];
     }
     if (!preg_match('/^gemini-[a-zA-Z0-9.-]+$/', $model)) {
-        return [503, ['error' => 'Geminiのモデル設定が不正です']];
+        return [503, ['error' => '歌詞検索は現在使えません', 'detail' => 'Gemini のモデル設定が不正です']];
     }
 
     $prompt = "あなたは楽曲特定アシスタントです。入力された歌詞の一節から該当する曲を推定してください。"
@@ -179,7 +179,7 @@ function lyrics_search(string $q, string $requestedArtist): array
         $res = gemini_call($url, $apiKey, $opts, 60);
     }
     if ($res === null) {
-        return [502, ['error' => 'Gemini APIに接続できませんでした', 'detail' => gemini_why()]];
+        return [502, ['error' => '歌詞検索に失敗しました', 'detail' => 'Gemini API に接続できません: ' . gemini_why()]];
     }
     $json = json_decode($res[2], true);
     $status = $res[0];
@@ -187,8 +187,8 @@ function lyrics_search(string $q, string $requestedArtist): array
         error_log('Gemini lyrics search failed: HTTP ' . $status);
         $detail = ['detail' => trim('HTTP ' . $status . ' ' . gemini_error_text($res))];
         if (in_array($status, [402, 429, 503], true)) return [503, ['error' => gemini_fail_text($res, '')] + $detail]; // 文言は解析と同じ。402 は管理者にメール
-        if ($status === 400 || $status === 404) return [502, ['error' => 'GeminiのモデルまたはAPI設定を確認してください'] + $detail];
-        return [502, ['error' => 'Gemini APIで検索できませんでした'] + $detail];
+        if ($status === 400 || $status === 404) return [502, ['error' => '歌詞検索は現在使えません'] + $detail];
+        return [502, ['error' => '歌詞検索に失敗しました'] + $detail];
     }
 
     $text = '';
@@ -198,7 +198,7 @@ function lyrics_search(string $q, string $requestedArtist): array
     $candidates = lyrics_parse_lines($text);
     if (!$candidates) {
         error_log('Gemini lyrics search returned invalid candidate JSON');
-        return [502, ['error' => 'Geminiから曲の候補を読み取れませんでした。別の歌詞で検索してください']];
+        return [502, ['error' => '曲の候補を読み取れませんでした。別の歌詞で検索してください']];
     }
 
     // 指定アーティスト以外は、Gemini がほぼ完全一致（high）とした曲だけ残す。同じ曲の別表記は1つにまとめる

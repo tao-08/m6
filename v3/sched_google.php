@@ -24,7 +24,7 @@ require_once __DIR__ . '/lib/sched_ical.php';
 require_once __DIR__ . '/lib/sched_google.php';
 $user = require_login(); // ログインしていれば誰でも
 if ($user['member_id'] === null) {
-    error_page(403, 'アカウントが部員に紐づいていません');
+    error_page(403, 'アカウントが部員に紐付いていません');
 }
 $me = (int)$user['member_id'];
 $pdo = db();

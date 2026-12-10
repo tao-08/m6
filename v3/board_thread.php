@@ -239,7 +239,7 @@ render_header($thread['title'], 'board');
             <button type="button" class="icon-btn icon-btn--sm icon-btn--plain board-post__reply" data-board-reply="<?= (int)$p['post_id'] ?>" data-no="<?= $no ?>" aria-label="返信" title="返信" aria-pressed="false"><?= icon('reply') ?></button>
             <?php endif; ?>
             <?php if (!$deleted && $thread['deleted_at'] === null && ($user['admin'] || (int)$p['user_id'] === $uid)): ?>
-            <form method="post" class="board-post__del" onsubmit="return confirm('削除しますか？')">
+            <form method="post" class="board-post__del" onsubmit="return confirm('この書き込みを削除しますか？')">
                 <?= csrf_field() ?>
                 <input type="hidden" name="thread_id" value="<?= $id ?>">
                 <input type="hidden" name="page" value="<?= $page ?>">
@@ -292,7 +292,7 @@ render_header($thread['title'], 'board');
 <?php endif; ?>
 
 <?php if ($canDeleteThread): ?>
-<form method="post" onsubmit="return confirm('スレッドを削除しますか？')">
+<form method="post" onsubmit="return confirm('このスレッドを削除しますか？')">
     <?= csrf_field() ?>
     <input type="hidden" name="thread_id" value="<?= $id ?>">
     <input type="hidden" name="action" value="delete_thread">

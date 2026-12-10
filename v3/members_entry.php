@@ -115,7 +115,7 @@ if (is_post()) {
         foreach (array_unique($errors) as $e) {
             flash($e, 'error');
         }
-        flash('エラーがあったので、何も保存していません', 'error');
+        flash('エラーがあるため、何も保存していません', 'error');
         redirect($self);
     }
 
@@ -200,57 +200,76 @@ render_header('メンバープロフィールの一括編集');
 </section>
 
 <nav class="tabs tabs--static no-print" aria-label="表示する人">
-    <a class="tab<?= $show === 'unknown' ? ' is-active' : '' ?>" href="members_entry"<?= $show === 'unknown' ? ' aria-current="page"' : '' ?>>未登録の人だけ</a>
+    <a class="tab<?= $show === 'unknown' ? ' is-active' : '' ?>" href="members_entry"<?= $show === 'unknown' ? ' aria-current="page"' : '' ?>>未登録項目あり</a>
     <a class="tab<?= $show === 'all' ? ' is-active' : '' ?>" href="members_entry?show=all"<?= $show === 'all' ? ' aria-current="page"' : '' ?>>全員</a>
 </nav>
 
 <?php if (!$list): ?>
     <div class="empty card"><p class="muted">入学年度・ふりがなが未登録の人はいません。<a href="members_entry?show=all">全員を見る</a></p></div>
 <?php else: ?>
-<form method="post" action="<?= h($self) ?>" class="card table-card" data-send-changed data-unsaved>
+<form method="post" id="entry-form" action="<?= h($self) ?>" data-send-changed data-unsaved>
     <?= csrf_field() ?>
+    <div class="card table-card"><?php // 保存ボタン（.sticky-actions）はカードの外。カードは横スクロールの入れ物なので、中に置くと画面の下に貼り付かない ?>
     <div class="table-scroll table-scroll--flush">
-    <table class="table table--edit">
-        <thead><tr><th class="nowrap">名前</th><th>ふりがな</th><th>入学年度</th><th class="num hide-sm">初出演</th><th class="hide-sm">アカウント</th><th>退会</th></tr></thead>
+    <table class="table table--edit table--entry">
+        <thead><tr><th class="nowrap">名前</th><th class="only-wide">ふりがな</th><th class="only-wide">入学年度</th><th class="num hide-sm">初出演</th><th class="hide-sm">アカウント</th><th class="only-wide">退会</th><th class="only-narrow"></th></tr></thead>
         <tbody>
         <?php foreach ($list as $m):
-            $first = $m['first_year'] !== null ? (int)$m['first_year'] : null; ?>
-            <tr>
+            $first = $m['first_year'] !== null ? (int)$m['first_year'] : null;
+            $id = (int)$m['member_id']; ?>
+            <tr data-name="<?= h($m['name']) ?>" data-last="<?= $m['last_on'] !== null ? h(date('Y年n月', strtotime($m['last_on']))) : '' ?>">
                 <!-- tabindex="-1": Tab キーでふりがな → 入学年度 → 次の人… と入力欄だけを移動できるように、名前のリンクは飛ばす -->
-                <td class="nowrap"><a class="strong" tabindex="-1" href="member?id=<?= (int)$m['member_id'] ?>"><?= h($m['name']) ?></a></td>
-                <td>
-                    <input type="text" name="kana[<?= (int)$m['member_id'] ?>]" maxlength="<?= $kanaMax ?>" autocomplete="off"
-                           value="<?= h($m['name_kana'] ?? '') ?>"
-                           aria-label="<?= h($m['name']) ?>のふりがな">
+                <td class="nowrap entry__name">
+                    <small class="entry__kana-show only-narrow" data-entry-show="kana"><?= h($m['name_kana'] ?? '') ?></small>
+                    <a class="strong" tabindex="-1" href="member?id=<?= $id ?>"><?= h($m['name']) ?></a>
                 </td>
-                <td>
+                <!-- 入力欄は form="entry-form" で表の form に属する。スマホは ✎ で下のシートに移して編集し、閉じたら戻す（JS: setupEntrySheet） -->
+                <td class="only-wide entry__kana">
+                    <div data-entry-slot="kana"><input type="text" name="kana[<?= $id ?>]" form="entry-form" maxlength="<?= $kanaMax ?>" autocomplete="off"
+                           value="<?= h($m['name_kana'] ?? '') ?>"
+                           aria-label="<?= h($m['name']) ?>のふりがな"></div>
+                </td>
+                <td class="only-wide entry__year">
                     <!-- data-hint: 「初出演の年度で空欄を埋める」ボタンが使う値 -->
-                    <input type="number" class="input-year" name="entry[<?= (int)$m['member_id'] ?>]"
+                    <div data-entry-slot="year"><input type="number" class="input-year" name="entry[<?= $id ?>]" form="entry-form"
                            min="<?= $minYear ?>" max="<?= $thisYear ?>" inputmode="numeric"
                            value="<?= $m['entry_year'] !== null ? (int)$m['entry_year'] : '' ?>"
                            placeholder="<?= $first ?? '' ?>"
                            <?= $first !== null ? 'data-hint="' . $first . '"' : '' ?>
-                           aria-label="<?= h($m['name']) ?>の入学年度">
+                           aria-label="<?= h($m['name']) ?>の入学年度"></div>
                 </td>
                 <td class="num hide-sm"><?= $first !== null ? $first . '年度' : '<span class="muted small">—</span>' ?></td>
                 <td class="hide-sm"><?= $m['linked'] ? '<span class="tag">紐付け済み</span>' : '<span class="muted small">なし</span>' ?></td>
                 <!-- 退会のチェックは tabindex="-1"（Tab でふりがな・入学年度を続けて入力するときに止まらないように） -->
-                <td>
-                    <input type="hidden" name="retired[<?= (int)$m['member_id'] ?>]" value="0">
-                    <input type="checkbox" name="retired[<?= (int)$m['member_id'] ?>]" value="1"<?= (int)$m['retired'] === 1 ? ' checked' : '' ?><?= $isInactive($m) ? ' data-inactive' : '' ?> tabindex="-1"
-                           aria-label="<?= h($m['name']) ?>は退会済み">
+                <td class="entry__retired">
+                    <div>
+                    <input type="hidden" name="retired[<?= $id ?>]" form="entry-form" value="0">
+                    <input type="checkbox" name="retired[<?= $id ?>]" form="entry-form" value="1"<?= (int)$m['retired'] === 1 ? ' checked' : '' ?><?= $isInactive($m) ? ' data-inactive' : '' ?> tabindex="-1"
+                           aria-label="<?= h($m['name']) ?>は退会済み"></div>
                 </td>
+                <td class="only-narrow entry__year-show" data-entry-show="year"><?= $m['entry_year'] !== null ? "'" . sprintf('%02d', (int)$m['entry_year'] % 100) : '—' ?></td>
+                <td class="only-narrow entry__linked"><?= $m['linked'] ? '<span class="tag">紐付け済み</span>' : '' ?></td>
+                <td class="only-narrow entry__edit"><?= row_edit_button('entry-sheet', $m['name']) ?></td>
             </tr>
         <?php endforeach; ?>
         </tbody>
     </table>
     </div>
-    <input type="hidden" name="complete" value="1"><!-- 一番最後に置く（届いていなければ途中で切れている） -->
     <div class="form-actions entry-actions">
         <button class="btn btn--sm" type="button" data-check-inactive title="最後の出演から1年以上たった現役に退会のチェックを入れます。保存はされません">1年以上出ていない人を退会に</button>
         <button class="btn btn--sm" type="button" data-fill-hint title="空欄の人に初出演の年度を入れます。保存はされません">初出演の年度を入力</button>
-        <button class="btn btn--primary btn--sm" type="submit">保存</button>
+    </div>
+    </div>
+    <input type="hidden" name="complete" value="1"><!-- 一番最後に置く（届いていなければ途中で切れている） -->
+    <div class="sticky-actions entry-save">
+        <button class="btn btn--primary" type="submit">保存</button>
     </div>
 </form>
+<?php // スマホの ✎ で開くシート。1つだけ置き、開くときに行の入力欄をそのまま移す（保存は表の form のまま）。閉じたら行に戻す ?>
+<?= sheet_open('entry-sheet', '') ?>
+    <div class="sheet__group"><span class="sheet__label">ふりがな</span><div data-sheet-slot="kana"></div></div>
+    <div class="sheet__group"><span class="sheet__label">入学年度</span><div data-sheet-slot="year"></div></div>
+    <div class="sheet__group"><span class="sheet__label">最終出演</span><span data-entry-last></span></div>
+<?= sheet_close() ?>
 <?php endif; ?>
 <?php render_footer();

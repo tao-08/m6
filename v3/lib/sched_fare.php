@@ -63,7 +63,7 @@ function sched_google_key(): string
 {
     $gkey = (string)((config('drive')['api_key'] ?? '') ?: (config('youtube')['api_key'] ?? ''));
     if ($gkey === '') {
-        throw new RuntimeException('config.php に Google の API キー（youtube.api_key）が設定されていません');
+        throw new RuntimeException(error_detail('交通費は現在調べられません', 'config.php の youtube.api_key が未設定です'));
     }
     return $gkey;
 }
@@ -95,7 +95,7 @@ function sched_nav_geocode(PDO $pdo, string $station, bool $fetch): ?array
         usleep(500000);
     }
     if (!is_array($json) || !in_array($json['status'] ?? '', ['OK', 'ZERO_RESULTS'], true)) {
-        throw new RuntimeException('Google で駅の場所を調べられませんでした（Geocoding API の有効化とキーの制限を確認してください）');
+        throw new RuntimeException(error_detail('駅の場所を調べられませんでした', 'Google の Geocoding API の有効化とキーの制限を確認してください'));
     }
     $loc = $json['results'][0]['geometry']['location'] ?? null;
     sched_nav_cache_put($pdo, $key, $loc ? ['lat' => $loc['lat'], 'lon' => $loc['lng']] : ['none' => 1]);
@@ -217,7 +217,7 @@ function sched_nav_walk_minutes(PDO $pdo, array $from, array $to, bool $fetch): 
     $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     $json = $raw === false ? null : json_decode((string)$raw, true);
     if ($raw === false || $status >= 400 || !is_array($json)) {
-        throw new RuntimeException('Google で徒歩の時間を調べられませんでした（Routes API の有効化とキーの制限を確認してください）');
+        throw new RuntimeException(error_detail('徒歩の時間を調べられませんでした', 'Google の Routes API の有効化とキーの制限を確認してください'));
     }
     $dur = (string)($json['routes'][0]['duration'] ?? ''); // 例 "312s"
     if ($dur === '' || !preg_match('/^(\d+(?:\.\d+)?)s$/', $dur, $m)) {

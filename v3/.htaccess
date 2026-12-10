@@ -14,6 +14,26 @@ ErrorDocument 503 /error.php
 </FilesMatch>
 
 # ---------------------------------------------------------------------
+#  圧縮とキャッシュ
+#    ・HTML / CSS / JS / JSON / SVG を圧縮して送る（mod_deflate。無いサーバーでは何も起きない）
+#    ・JS / CSS は読み込み側が ?v=更新時刻 を付けている（asset_url）ので、1年覚えさせてよい。
+#      ファイルを直せば URL が変わり、新しいものが読まれる
+#    ・sw.js は更新の確認が止まらないよう、覚えさせない
+# ---------------------------------------------------------------------
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/css text/plain text/xml application/javascript text/javascript application/json application/manifest+json image/svg+xml
+</IfModule>
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css "access plus 1 year"
+    ExpiresByType application/javascript "access plus 1 year"
+    ExpiresByType text/javascript "access plus 1 year"
+    <FilesMatch "^sw\.js$">
+        ExpiresActive Off
+    </FilesMatch>
+</IfModule>
+
+# ---------------------------------------------------------------------
 #  URL から .php を消す（member.php?id=1 → member?id=1）
 #    1. 昔の .php 付き URL（ブックマーク・共有済みリンク）は .php なしへ 301 で飛ばす
 #       THE_REQUEST = ブラウザが送ってきた元のリクエスト行。下の 3. で中だけ .php を付けた後には

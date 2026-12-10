@@ -353,6 +353,22 @@ function tt_apply_op(array &$state, mixed $op): bool
             if (!is_array($days) || count($days) !== TT_MAX_DAYS) {
                 return false;
             }
+            // 押した人の画面にあった並び（from）と今のサーバーが違えば、他の人が先に変えている。まるごと置きかえると
+            // その変更を消してしまうので受け付けない（画面側が「他の人が編集したため戻せません」と伝える）
+            $sig = static function ($ds): string {
+                $out = [];
+                foreach (array_values(is_array($ds) ? $ds : []) as $day) {
+                    $rows = [];
+                    foreach (is_array($day['rows'] ?? null) ? $day['rows'] : [] as $r) {
+                        $rows[] = [$r['id'] ?? null, $r['min'] ?? null, $r['t'] ?? null, $r['x'] ?? null];
+                    }
+                    $out[] = [$day['call'] ?? '', $rows];
+                }
+                return json_encode($out, JSON_UNESCAPED_UNICODE);
+            };
+            if (!isset($op['from']) || $sig($op['from']) !== $sig($state['days'])) {
+                return false;
+            }
             $seen = [];
             $next = [];
             foreach (array_values($days) as $d => $day) {

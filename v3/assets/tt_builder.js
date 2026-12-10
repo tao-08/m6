@@ -309,21 +309,29 @@
   }
   const range = (n) => Array.from({ length: n }, (_, i) => i + 1);
   const snapshot = () => clone(state.days.map((d) => ({ call: d.call, rows: d.rows })));
-  /** 元に戻す（from = undoStack）/ やり直す（from = redoStack） */
+  /** 元に戻す（from = undoStack）/ やり直す（from = redoStack）。記録は { snap: 戻し先, after: その操作の直後の並び } */
   function stepHistory(from, to) {
-    const target = from.pop();
-    if (!target) return;
+    const entry = from.pop();
+    if (!entry) return;
     const now = snapshot();
-    if (commit({ op: 'restore', days: target }, { fromHistory: true })) to.push(now);
-    else { from.push(target); toast('他の人の編集と重なって戻せませんでした'); }
+    // 記録した直後の並びと今が違えば、他の人が間に編集している。戻すとその変更を消すので、記録ごと捨てる
+    if (JSON.stringify(now) !== JSON.stringify(entry.after)) {
+      undoStack = []; redoStack = [];
+      toast('他の人が先に編集したため、元に戻せませんでした');
+      render();
+      return;
+    }
+    if (commit({ op: 'restore', days: entry.snap }, { fromHistory: true })) to.push({ snap: now, after: snapshot() });
+    else { from.push(entry); toast('他の人の編集と重なって戻せませんでした'); }
   }
 
   /** 操作を自分の画面に当てて、送信待ちに積む */
   function commit(op, { fromHistory = false } = {}) {
     const before = snapshot();
+    if (op.op === 'restore') op.from = before; // 押した時点の並び。サーバーが今と違えば（他の人が先に変えていれば）受け付けない
     if (!applyOp(state, op)) return false;
     if (!fromHistory && HISTORY_OPS.includes(op.op)) { // 出順まわりの操作だけ、元に戻す / やり直すの対象にする
-      undoStack.push(before);
+      undoStack.push({ snap: before, after: snapshot() });
       if (undoStack.length > 50) undoStack.shift();
       redoStack = [];
     }
@@ -356,7 +364,12 @@
       v = j.v;
       people = j.people || [];
       if (j.state) server = norm(j.state);
-      if (j.rejected) toast('他の人の編集と重なった変更は反映されませんでした');
+      if (j.rejected) {
+        if ((j.rejectedOps || []).includes('restore')) { undoStack = []; redoStack = []; } // 他の人が先に変えたので、これまでの記録では戻せない
+        toast(j.rejectedOps?.length === 1 && j.rejectedOps[0] === 'restore'
+          ? '他の人が先に編集したため、元に戻せませんでした'
+          : '他の人の編集と重なった変更は反映されませんでした');
+      }
       state = clone(server);
       pending.forEach((op) => applyOp(state, op)); // 送っている間に増えた自分の操作を当て直す
       status = pending.length ? 'saving' : 'saved';
@@ -369,7 +382,7 @@
     const sig = signature();
     if (sig !== lastSig) {
       // 入力中・ドラッグ中に描き直すと打っている文字が消えるので、終わってから
-      if (dragging || typing()) needRender = true; else render();
+      if (dragging || typing()) needRender = true; else animateRows(render); // 他の人の変更も、自分の操作と同じ動きで入れ替える
     } else {
       root.querySelector('.ttb-status')?.replaceWith(statusIcon());
     }
@@ -629,14 +642,31 @@
   /** 再描画の前後で行の位置を比べ、動いた行は元の位置から滑らせ、新しく現れた行（別の日から来た）はふわっと出す */
   function animateRows(change) {
     const before = new Map();
-    if (!reduceMotion) root.querySelectorAll('.ttb-row').forEach((x) => before.set(x.dataset.id, x.getBoundingClientRect().top));
+    const ghosts = new Map(); // 再描画で消える行の見た目（削除のとき、縮みながら消すのに使う）
+    if (!reduceMotion) {
+      root.querySelectorAll('.ttb-row').forEach((x) => {
+        const r = x.getBoundingClientRect();
+        before.set(x.dataset.id, r.top);
+        ghosts.set(x.dataset.id, { node: x.cloneNode(true), rect: r });
+      });
+    }
     change();
     if (reduceMotion) return;
+    const now = new Set();
     root.querySelectorAll('.ttb-row').forEach((x) => {
+      now.add(x.dataset.id);
       const old = before.get(x.dataset.id);
-      if (old == null) { x.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' }); return; }
+      if (old == null) { x.animate([{ opacity: 0, transform: 'translateY(-10px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.3,1)' }); return; }
       const dy = old - x.getBoundingClientRect().top;
       if (Math.abs(dy) > 1) x.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 220, easing: 'ease-out' });
+    });
+    // 消えた行は、元の位置でふわっと薄くなって消える
+    ghosts.forEach((g, id) => {
+      if (now.has(id)) return;
+      const n = g.node;
+      Object.assign(n.style, { position: 'fixed', left: g.rect.left + 'px', top: g.rect.top + 'px', width: g.rect.width + 'px', margin: 0, pointerEvents: 'none', zIndex: 5 });
+      document.body.appendChild(n);
+      n.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(16px) scale(.97)' }], { duration: 200, easing: 'ease-in' }).onfinish = () => n.remove();
     });
   }
 
@@ -769,9 +799,15 @@
 
   // 公開・反映。モーダルで確かめてから送る（文言は tt_builder.php の #ttb-publish の data-msg）
   async function publish() {
-    if (pending.length || inflight) { toast('保存中です。少し待ってからもう一度'); return; }
+    if (pending.length || inflight) { toast('保存中です。少し待ってからもう一度試してください'); return; }
     const form = document.getElementById('ttb-publish');
-    if (await askYesNo(form.dataset.msg)) form.submit();
+    // 予定のライブへ反映するとき、非表示のバンドはライブから削除される。名前を並べて確かめる
+    let msg = form.dataset.msg;
+    const gone = boot.live ? Object.entries(state.bands).filter(([id, b]) => b.off && state.live?.bands?.[id]).map(([, b]) => b.name) : [];
+    if (gone.length) {
+      msg = `非表示にした${gone.length}組はライブデータから削除されます。メンバー・セットリストも削除されます。\n\n${gone.map((n) => `・${n}`).join('\n')}\n\n${msg}`;
+    }
+    if (await askYesNo(msg)) form.submit();
   }
 
   function goView(v) {

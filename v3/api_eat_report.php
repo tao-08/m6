@@ -27,7 +27,7 @@ $reviewId = is_int($body['post_id'] ?? null) ? $body['post_id'] : 0;
 $cancel = ($body['cancel'] ?? false) === true;
 $reason = is_int($body['reason'] ?? null) ? $body['reason'] : 0;
 if ($reviewId <= 0 || (!$cancel && !isset(BOARD_REPORT_REASONS[$reason]))) {
-    fail(400, '通報の指定がおかしいです');
+    fail(400, '通報の指定が正しくありません');
 }
 $userId = (int)$user['user_id'];
 

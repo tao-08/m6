@@ -125,9 +125,14 @@ function comments_handle_post(string $kind, int $targetId, string $backUrl): voi
     }
 
     // 削除: 本人か管理者だけ。条件を UPDATE の WHERE に入れて、他人のコメントの ID を送られても消えないようにする
+    require_once __DIR__ . '/history.php';
+    $delOp = change_master_begin($pdo, 'comment', 'コメントを削除', [(int)($_POST['comment_id'] ?? 0)], false, true); // 消せなかったら下で記録も消す
     $st = $pdo->prepare("UPDATE comment SET deleted_at = NOW(), deleted_by = ?
         WHERE comment_id = ? AND $col = ? AND deleted_at IS NULL AND (user_id = ? OR ? = 1)");
     $st->execute([$uid, (int)($_POST['comment_id'] ?? 0), $targetId, $uid, !empty($user['admin']) ? 1 : 0]);
+    if (!$st->rowCount() && $delOp !== null) {
+        $pdo->prepare('DELETE FROM change_op WHERE op_id = ?')->execute([$delOp]);
+    }
     flash($st->rowCount() ? '削除しました' : '削除できませんでした', $st->rowCount() ? 'success' : 'error');
     redirect($backUrl . '#comments');
 }
@@ -191,7 +196,7 @@ function comments_render(string $kind, int $targetId, array $user): void
                 <button type="button" class="icon-btn icon-btn--sm icon-btn--plain board-post__reply" data-comment-reply="<?= $cid ?>" data-no="<?= $i + 1 ?>" aria-label="返信" title="返信" aria-pressed="false"><?= icon('reply') ?></button>
                 <?php endif; ?>
                 <?php if (!$deleted && ($isAdmin || (int)$c['user_id'] === $uid)): ?>
-                <form method="post" class="board-post__del" onsubmit="return confirm('削除しますか？')">
+                <form method="post" class="board-post__del" onsubmit="return confirm('このコメントを削除しますか？')">
                     <?= csrf_field() ?>
                     <input type="hidden" name="action" value="comment_delete">
                     <input type="hidden" name="comment_id" value="<?= $cid ?>">

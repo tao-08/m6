@@ -79,6 +79,30 @@ function spotify_token(bool $refresh = false): ?string
     return $token;
 }
 
+/** 最後に Spotify が失敗した理由（管理者の取り直し画面に出す）。$set があれば記録する */
+function spotify_why(?string $set = null): string
+{
+    static $why = '';
+    if ($set !== null) {
+        $why = $set;
+    }
+    return $why;
+}
+
+/** 回数制限（429）を記録するファイル。API ごと（search / tracks / albums / artists）に別 */
+function spotify_block_path(string $group): string
+{
+    return sys_get_temp_dir() . '/abbey_spotify_block_' . md5(config('spotify')['client_id'] ?? '') . '_' . $group;
+}
+
+/** その API が回数制限で止まっているなら、解除される時刻（UNIX 秒）。止まっていなければ null */
+function spotify_blocked_until(string $group = 'search'): ?int
+{
+    $path = spotify_block_path($group);
+    $until = is_file($path) ? (int)@file_get_contents($path) : 0;
+    return $until > time() ? $until : null;
+}
+
 /**
  * Spotify の API を叩いて、返ってきた JSON（配列）を返す。失敗したら null。
  *   $path   'search' や 'albums/xxxx'
@@ -86,20 +110,47 @@ function spotify_token(bool $refresh = false): ?string
  */
 function spotify_request(string $path, array $params, string $lang = 'ja'): ?array
 {
+    // 回数制限（429）を食らった API は、Spotify が指定した時間（Retry-After）が過ぎるまで叩かない。
+    //   叩き続けると解除が遅れることがある。API ごと（search / tracks / albums / artists）に数える
+    $group = explode('/', $path)[0];
+    $blockPath = spotify_block_path($group);
+    if (($until = spotify_blocked_until($group)) !== null) {
+        spotify_why('回数制限中（' . date('n/j H:i', $until) . 'まで）');
+        return null;
+    }
     $url = 'https://api.spotify.com/v1/' . $path . '?' . http_build_query($params);
     // 1回目は保存してあるトークンで。401（トークン切れ）が返ってきたら、もらい直して1回だけやり直す
     foreach ([false, true] as $refresh) {
         $token = spotify_token($refresh);
         if ($token === null) {
+            spotify_why('トークンを取れません');
             return null;
         }
         // Accept-Language: ja … アーティスト名などを日本語の表記で返してもらう（試聴を探すときだけ英語: spotify_track_artist_en）
         $res = album_http($url, ['Authorization: Bearer ' . $token, 'Accept-Language: ' . $lang]);
         if ($res === null) {
+            spotify_why('通信に失敗');
             return null;
         }
         if ($res['status'] === 401) {
             continue;
+        }
+        if ($res['status'] === 429 && ($res['retry_after'] ?? 0) <= 5 && !isset($retried)) { // 長く待たされるときはやり直さない
+            $retried = true;
+            sleep(2); // 回数制限。少し待って1回だけやり直す
+            $res = album_http($url, ['Authorization: Bearer ' . $token, 'Accept-Language: ' . $lang]);
+            if ($res === null) {
+                spotify_why('通信に失敗');
+                return null;
+            }
+        }
+        if ($res['status'] === 429) {
+            $wait = max(60, min(86400, (int)($res['retry_after'] ?? 60))); // 1分〜1日
+            @file_put_contents($blockPath, (string)(time() + $wait), LOCK_EX);
+            error_log('Spotify rate limited: ' . $group . ' retry_after=' . ($res['retry_after'] ?? '-'));
+        }
+        if ($res['status'] !== 200) {
+            spotify_why('HTTP ' . $res['status']);
         }
         return $res['status'] === 200 && is_array($res['json']) ? $res['json'] : null;
     }
@@ -152,16 +203,18 @@ function spotify_normalize_album(array $a): ?array
  */
 function spotify_search_albums(string $term, int $limit = 10): ?array
 {
-    $json = spotify_request('search', [
+    $params = [
         'q'      => $term,
         'type'   => 'album', // アルバムだけ探す（曲やアーティストを除外）
         'market' => SPOTIFY_MARKET,
         'limit'  => $limit,
-    ]);
+    ];
+    $json = spotify_request('search', $params);
     $items = $json['albums']['items'] ?? null;
     if (!is_array($items)) {
         return null;
     }
+    $items = spotify_original_artists($items, static fn() => spotify_request('search', $params, 'en')['albums']['items'] ?? []); // 洋楽は原表記
     // 結果に null が混ざることがあるので、配列のものだけ整形する
     $albums = array_map(static fn($a) => is_array($a) ? spotify_normalize_album($a) : null, $items);
     return array_values(array_filter($albums));
@@ -224,6 +277,9 @@ function spotify_lookup_album(string $albumId): ?array
         return null;
     }
     $json = spotify_request('albums/' . $albumId, ['market' => SPOTIFY_MARKET]);
+    if (is_array($json)) {
+        $json = spotify_original_artists([$json], static fn() => [spotify_request('albums/' . $albumId, ['market' => SPOTIFY_MARKET], 'en') ?? []])[0];
+    }
     $album = is_array($json) ? spotify_normalize_album($json) : null;
     return ($album !== null && $album['album_id'] === $albumId) ? $album : null;
 }
@@ -291,6 +347,57 @@ function spotify_track_artist_en(string $trackId): ?string
 }
 
 /**
+ * 曲のアーティスト名を原表記にそろえる。$ja は日本語、$en は英語で取った同じ曲の配列（順番も同じ）。
+ *   Spotify は言語で名前を変える: 'ja' だと洋楽がカタカナ（ザ・ビートルズ）、'en' だと邦楽がローマ字（Kenshi Yonezu）になる。
+ *   そこで、アーティスト名・曲名・アルバム名（アルバムの結果では name）のどれかに漢字・ひらがなが入っていれば邦楽とみなして日本語、そうでなければ英語の名前を使う。
+ */
+function spotify_original_artists(array $ja, callable $fetchEn): array
+{
+    $isJa = static fn(string $s): bool => (bool)preg_match('/[\x{3041}-\x{3096}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}]/u', $s);
+    $isJaWork = static fn(string $s): bool => (bool)preg_match('/[\x{3041}-\x{3096}\x{30A1}-\x{30FA}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}]/u', $s);
+    // 曲名・アルバム名に日本語（カタカナも）があれば邦楽とみなす（カタカナだけのバンド名: スピッツ など。洋楽の曲名・アルバム名は日本語にならない）
+    //   曲は録音コード（ISRC）の先頭が JP（日本で登録）でも邦楽とみなす。曲名が英語のカタカナ名バンドを守る
+    $jaWork = static fn(array $t): bool => $isJaWork((string)($t['name'] ?? '') . ' ' . (string)($t['album']['name'] ?? ''))
+        || str_starts_with(strtoupper((string)($t['external_ids']['isrc'] ?? '')), 'JP');
+    // 英語の名前が要るのは、アーティスト名がカタカナだけ（漢字・ひらがなが無い）で、邦楽の目印も無いものだけ。
+    //   それ以外は日本語のまま・英字のままなので、英語で取り直さない（Spotify の回数制限を節約する）
+    $needsEn = static function ($t) use ($isJa, $jaWork): bool {
+        if (!is_array($t) || !is_array($t['artists'] ?? null) || $jaWork($t)) {
+            return false;
+        }
+        foreach ($t['artists'] as $a) {
+            $n = is_array($a) ? (string)($a['name'] ?? '') : '';
+            if ($n !== '' && !$isJa($n) && preg_match('/[\x{30A1}-\x{30FA}]/u', $n)) {
+                return true;
+            }
+        }
+        return false;
+    };
+    if (!array_filter($ja, $needsEn)) {
+        return $ja;
+    }
+    $enById = [];
+    foreach ($fetchEn() as $t) {
+        if (is_array($t) && isset($t['id'])) {
+            $enById[$t['id']] = $t;
+        }
+    }
+    foreach ($ja as $i => $t) {
+        $enArtists = $needsEn($t) ? ($enById[$t['id'] ?? ''] ?? [])['artists'] ?? null : null;
+        if (!is_array($enArtists)) {
+            continue; // 英語の結果が取れなかった曲は日本語のまま
+        }
+        foreach ($t['artists'] as $k => $a) {
+            $name = (string)($enArtists[$k]['name'] ?? '');
+            if (is_array($a) && $name !== '' && !$isJa((string)($a['name'] ?? ''))) {
+                $ja[$i]['artists'][$k]['name'] = $name;
+            }
+        }
+    }
+    return $ja;
+}
+
+/**
  * 曲を検索する。正常なら曲の配列（0件なら []）、失敗なら null
  *
  * ★ Spotify は 2026年2月から、検索1回で取れるのが最大10件になった（それまでは50件）。
@@ -302,13 +409,17 @@ function spotify_search_tracks(string $term, int $limit = 10): ?array
 {
     $tracks = [];
     for ($offset = 0; $offset < $limit; $offset += 10) {
-        $json = spotify_request('search', [
+        $params = [
             'q'      => $term,
             'type'   => 'track',
             'market' => SPOTIFY_MARKET,
             'limit'  => min(10, $limit - $offset), // min: 小さい方。最後の回は残りの件数だけ頼む（limit=15 なら 10件 → 5件）
             'offset' => $offset,
-        ]);
+        ];
+        $json = spotify_request('search', $params);
+        if (is_array($json['tracks']['items'] ?? null)) {
+            $json['tracks']['items'] = spotify_original_artists($json['tracks']['items'], static fn() => spotify_request('search', $params, 'en')['tracks']['items'] ?? []);
+        }
         $items = $json['tracks']['items'] ?? null;
         if (!is_array($items)) {
             // 1回目で失敗 → 検索できなかった（null）。2回目以降で失敗 → それまでに取れた分だけ返す（候補が少し減るだけ）
@@ -331,7 +442,17 @@ function spotify_lookup_track(string $trackId): ?array
     if (!spotify_valid_id($trackId)) {
         return null;
     }
-    $json = spotify_request('tracks/' . $trackId, ['market' => SPOTIFY_MARKET]);
+    // market は付けない（付けると日本で聴けない曲が別の版に差し替わり、id が変わる。linked_from は 2026年2月に廃止された）。
+    //   画像・曲名・アーティスト名は market に関係なく同じ
+    $json = spotify_request('tracks/' . $trackId, []);
+    if (is_array($json)) {
+        $json = spotify_original_artists([$json], static fn() => [spotify_request('tracks/' . $trackId, [], 'en') ?? []])[0];
+    }
     $track = is_array($json) ? spotify_normalize_track($json) : null;
-    return ($track !== null && $track['track_id'] === $trackId) ? $track : null;
+    if ($track === null) {
+        error_log('Spotify track lookup failed: id=' . $trackId . ' why=' . spotify_why() . ' keys=' . (is_array($json) ? implode(',', array_keys($json)) : '-'));
+        return null;
+    }
+    $track['track_id'] = $trackId; // 要求した id のまま保存する（検索結果で紐付けた id と同じにする）
+    return $track;
 }

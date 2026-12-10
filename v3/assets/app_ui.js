@@ -313,8 +313,6 @@ function setupTabGlide() {
  *   見た目はジャケットのポップアップ（.album-tip）と同じ。1個だけ作って使い回す。
  * ------------------------------------------------------------------- */
 function setupTip() {
-  // data-tip-lazy … JS があとから data-tip を作るページ（スタジオ割）の印。読み込み時に data-tip が無くても準備する
-  if (!document.querySelector('[data-tip], [data-tip-lazy]')) return;
   const tip = document.createElement('div');
   tip.className = 'album-tip';
   tip.setAttribute('role', 'tooltip');
@@ -345,6 +343,9 @@ function setupTip() {
     }
   };
   const render = (badge) => {
+    // 開いているモーダルの中のバッジなら、ポップアップもその中へ（モーダルは一番手前に描かれるので、body のままだと隠れる）
+    const host = badge.closest('dialog[open]') || document.body;
+    if (tip.parentNode !== host) host.appendChild(tip);
     clearTimeout(autoTimer); // 別のバッジを続けて押したとき、前のタイマーを引き継がない
     // 中に [data-tip-body]（メンバー一覧の担当楽器「ほか」）があれば、そのバッジを写して出す。
     // サーバーが h() 済みで出した要素を複製するだけなので安全。無ければ文字だけ（textContent なので HTML として解釈されない）
@@ -449,6 +450,33 @@ function setupSetlistNames() {
  * ------------------------------------------------------------------- */
 const TOAST_MS = 4000;
 
+// エラー文の「画面に出す文 U+2063 詳細」（PHP の error_detail）を、文 + ⓘ に置き換える
+function setupErrorDetail() {
+  const MARK = '\u2063';
+  const split = (node) => {
+    const at = node.data.indexOf(MARK);
+    if (at < 0) return;
+    const tip = document.createElement('button');
+    tip.type = 'button';
+    tip.className = 'info-tip';
+    tip.dataset.tip = node.data.slice(at + 1);
+    tip.setAttribute('aria-label', '詳細を表示');
+    tip.innerHTML = '<span class="icon" aria-hidden="true">info</span>';
+    node.data = node.data.slice(0, at);
+    node.after(' ', tip);
+  };
+  const scan = (root) => {
+    if (root.nodeType === Node.TEXT_NODE) return split(root);
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(split);
+  };
+  scan(document.body);
+  new MutationObserver((list) => list.forEach((m) => m.addedNodes.forEach(scan)))
+    .observe(document.body, { childList: true, subtree: true });
+}
+
 function showToast(toast) {
   const box = document.querySelector('[data-toasts]');
   if (!box) return;
@@ -464,8 +492,9 @@ function showToast(toast) {
     toast.addEventListener('transitionend', () => toast.remove(), { once: true });
     setTimeout(() => toast.remove(), 500);                      // transitionend が来なかったとき用
   };
-  setTimeout(close, TOAST_MS);
-  toast.addEventListener('click', close);
+  // ⓘ つきのエラーは、詳細を読めるように自動では消さない
+  if (!toast.textContent.includes('⁣') && !toast.querySelector('.info-tip')) setTimeout(close, TOAST_MS);
+  toast.addEventListener('click', (e) => { if (!e.target.closest('.info-tip')) close(); });
 }
 
 /** 文字だけのお知らせを出す（cls = 見た目のクラス、role = 読み上げ用） */
@@ -509,12 +538,19 @@ function setupAutoDialog() {
 
 /* -------------------------------------------------------------------
  * 下から出るシート（<dialog class="modal--sheet">。lib/bootstrap.php の sheet_open）
+ *   中央に開くモーダルも同じ部品（sheet_open の $center = true → .modal--center）。開くのは openSheet(id)
  *   [data-sheet-open="id"] を押すと、その id のシートを開く。閉じるのは ✕（<form method="dialog">）・Esc・背景のクリック
  * ------------------------------------------------------------------- */
+function openSheet(id) {
+  const sheet = typeof id === 'string' ? document.getElementById(id) : id;
+  if (sheet && !sheet.open) sheet.showModal(); // 背景を操作できなくし、Esc で閉じ、閉じたら開いたボタンにフォーカスを戻すのはブラウザの <dialog> の働き
+  return sheet;
+}
+
 function setupSheets() {
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-sheet-open]');
-    if (btn) { document.getElementById(btn.dataset.sheetOpen)?.showModal(); return; }
+    if (btn) { openSheet(btn.dataset.sheetOpen); return; }
     // 外側（背景）をクリックしたら閉じる。<dialog> 自体がクリックされた = 中身の外側
     if (e.target.matches?.('dialog.modal--sheet[open]')) e.target.close();
   });
@@ -753,6 +789,15 @@ function setupBackButton() {
  *   data-autosubmit … セレクトボックスやラジオボタンを変えたらすぐフォームを送信（集計の絞り込み）
  * ------------------------------------------------------------------- */
 function setupSmallThings() {
+  // data-row-toggle … 押すと、その行（tr）の .is-open を切り替える（スマホで閉じておく欄を開く。CSS 側が .is-open を見る）
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest?.('[data-row-toggle]');
+    const tr = btn?.closest('tr');
+    if (!tr) return;
+    const open = tr.classList.toggle('is-open');
+    btn.setAttribute('aria-expanded', String(open));
+    if (open) tr.querySelector('.pick-edit input[name="to"]')?.focus();
+  });
   document.querySelectorAll('[data-autosubmit]').forEach((sel) => sel.addEventListener('change', () => submitKeepScroll(sel.form)));
   // 集計の「よく組む学年区分」: 絞り込みで読み直しても選んだ区分を保つ
   document.querySelectorAll('input[name="grade-mix"]').forEach((r) => {
@@ -1053,6 +1098,8 @@ function setupSmallThings() {
     btn.form.querySelectorAll('input[data-hint]').forEach((input) => {
       if (input.value === '') {
         input.value = input.dataset.hint;
+        input.classList.add('is-filled'); // 入れた欄を目立たせる（自分で打ち直したら外す）
+        input.addEventListener('input', () => input.classList.remove('is-filled'), { once: true });
       }
     });
   }));

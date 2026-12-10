@@ -24,7 +24,7 @@ $user = api_user(); // 未ログイン・POST 以外・CSRF 不一致はここ�
 $body = api_body();
 $threadId = is_int($body['thread_id'] ?? null) ? $body['thread_id'] : 0;
 if ($threadId <= 0) {
-    fail(400, 'スレッドの指定がおかしいです');
+    fail(400, 'スレッドの指定が正しくありません');
 }
 $userId = (int)$user['user_id'];
 

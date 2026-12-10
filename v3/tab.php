@@ -32,8 +32,8 @@ require_once __DIR__ . '/lib/attach_image.php'; // 画像の添付（kind = song
 require_once __DIR__ . '/lib/claude.php';       // claude_enabled()（AI のボタンを出すか）
 $isPlayer = (isset($_GET['link']) || isset($_GET['yt'])) && !is_post();
 $user = $isPlayer ? current_user() : require_login(); // 練習プレイヤー（?link=）は未ログインでも見られる（設定の保存はログイン者だけ）
-if (!$isPlayer && !tab_allowed()) { // TAB 譜は管理人だけ
-    error_page(403, '管理人のみ利用できます'); // lib/tabs.php の tab_allowed
+if (!$isPlayer && !tab_allowed()) { // 未ログインは入れない
+    error_page(403, 'ログインしてください');
 }
 $pdo = db();
 
@@ -583,7 +583,7 @@ if (isset($_GET['link']) || $freeVideo !== null) {
     <div class="ytp__secs is-closed" data-ytp-secs inert>
     <div class="ytp__row">
         <button type="button" class="tab-chip" data-ytp-mark title="現在位置にマーク（M）"><?= icon('bookmark_add') ?>練習用マーカー</button>
-        <label class="ytp__sec" title="リピートの前後に足す秒数">リピート前後幅<input type="number" min="0" max="10" inputmode="numeric" data-ytp-pad aria-label="リピート前後幅">秒</label>
+        <label class="ytp__sec" title="リピートの前後に追加する秒数">リピート前後幅<input type="number" min="0" max="10" inputmode="numeric" data-ytp-pad aria-label="リピート前後幅">秒</label>
     </div>
     <div class="ytp__row">
         <?php foreach (TAB_SHARED_LABELS as $sec): ?>

@@ -37,6 +37,6 @@ if (($body['on'] ?? false) === true) {
     $pdo->prepare('DELETE FROM practice_pin WHERE user_id = ? AND song_key = ?')->execute([(int)$user['user_id'], $key]);
 }
 } catch (PDOException) {
-    fail(500, 'ピン留めの保存先がありません（マイグレーション 077 が未実行）');
+    fail(500, error_detail('ピン留めできませんでした', 'マイグレーション 077 が未実行です'));
 }
 echo json_encode(['ok' => true]);

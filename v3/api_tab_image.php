@@ -12,7 +12,7 @@
  *  レスポンス（JSON）: {"ok":true, "images":[画像ID, ...]}   エラー: {"error":"..."}（400 / 401 / 403 / 404 / 405）
  *
  *  TAB を削除しても画像は消さない（復元すると同じ tab_id で戻るので、そのとき画像も戻る。song_tab_image に外部キーが無い理由）。
- *  誰でも（今は管理人だけ）追加・削除できる。
+ *  ログインしていれば誰でも追加・削除できる。
  * =====================================================================
  */
 declare(strict_types=1);
@@ -23,7 +23,7 @@ require_once __DIR__ . '/lib/attach_image.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
-$user = api_user(tab_allowed(...), '管理人のみ利用できます'); // 今は管理人だけ（lib/tabs.php の tab_allowed）
+$user = api_user(tab_allowed(...), 'ログインしてください');
 
 $pdo = db();
 $userId = (int)$user['user_id'];
@@ -43,7 +43,7 @@ if ($kind === 'tab') {
 } elseif ($kind === 'song') {
     $attachKind = 'song_meta';
     if (!tab_key_valid($id)) {
-        fail(400, '曲の指定がおかしいです');
+        fail(400, '曲の指定が正しくありません');
     }
     // part = パートのカード（Gt1 など）。無ければ曲全体（''）。そのパートが曲にあるか確かめる（無いパートの行を作らせない）
     $part = (string)($_POST['part'] ?? '');
@@ -59,7 +59,7 @@ if ($kind === 'tab') {
     $st->execute([$id, $part]);
     $ownerId = (int)$st->fetchColumn();
 } else {
-    fail(400, '指定がおかしいです');
+    fail(400, '指定が正しくありません');
 }
 $max = ATTACH_KINDS[$attachKind]['max'];
 $current = attach_images($pdo, $attachKind, [$ownerId])[$ownerId] ?? [];
@@ -84,7 +84,7 @@ try {
         $removeFiles = attach_remove($pdo, $attachKind, $ownerId, [(int)($_POST['image_id'] ?? 0)]);
     } else {
         $pdo->rollBack();
-        fail(400, '操作の指定がおかしいです');
+        fail(400, '操作の指定が正しくありません');
     }
     $pdo->commit();
 } catch (RuntimeException $e) { // 画像のエラー（形式・大きさなど）。取り消して理由を返す
@@ -98,7 +98,7 @@ try {
     array_map('live_image_unlink', $newFiles);
     fail(500, config('debug') ? $e->getMessage() : '画像を保存できませんでした');
 }
-array_map('live_image_unlink', $removeFiles); // コミットのあとにファイルを消す
+array_map('live_image_trash', $removeFiles); // コミットのあとにファイルを trash へ
 
 $images = attach_images($pdo, $attachKind, [$ownerId])[$ownerId] ?? [];
 echo json_encode(['ok' => true, 'images' => array_map(static fn($r) => (int)$r['image_id'], $images),

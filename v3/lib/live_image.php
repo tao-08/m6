@@ -230,6 +230,59 @@ function live_audio_store(array $file): array
 }
 
 /** 画像ファイル（本体とサムネイル）を消す。file_name は DB の値だが、念のため形も確かめる */
+/** 削除したファイルを残す日数。過ぎたものは、次に削除や履歴の記録があったときに消す（定期実行は無い） */
+const LIVE_TRASH_DAYS = 30;
+
+/** このファイル名に属する実ファイル（サムネイル・再生用の MP3 を含む）のうち、$dir にあるもの */
+function live_image_paths(string $fileName, string $dir): array
+{
+    if (preg_match('/^[0-9a-f]{16}\.pdf$/', $fileName)) {
+        $paths = [$dir . '/' . $fileName];
+    } elseif (live_file_is_other($fileName)) {
+        $p = $dir . '/' . live_file_disk_name($fileName);
+        $paths = [$p, ...(glob($p . '.[0-9]*') ?: [])];
+    } elseif (preg_match('/^[0-9a-f]{16}\.jpg$/', $fileName)) {
+        $paths = [$dir . '/' . $fileName, $dir . '/t_' . $fileName];
+    } else {
+        return [];
+    }
+    return array_values(array_filter($paths, 'is_file'));
+}
+
+/** 削除: すぐには消さず trash に移す（変更履歴から戻せるように） */
+function live_image_trash(string $fileName): void
+{
+    live_trash_purge();
+    $dir = LIVE_IMAGE_DIR . '/trash';
+    if (!is_dir($dir) && !mkdir($dir, 0775, true)) {
+        return; // 移せないときは元の場所に残す（消さない）
+    }
+    foreach (live_image_paths($fileName, LIVE_IMAGE_DIR) as $path) {
+        $to = $dir . '/' . basename($path);
+        if (rename($path, $to)) {
+            touch($to); // ここから LIVE_TRASH_DAYS 日
+        }
+    }
+}
+
+/** trash から戻す。戻したあと（または元から）ファイルがあれば true */
+function live_image_untrash(string $fileName): bool
+{
+    foreach (live_image_paths($fileName, LIVE_IMAGE_DIR . '/trash') as $path) {
+        rename($path, LIVE_IMAGE_DIR . '/' . basename($path));
+    }
+    return live_image_paths($fileName, LIVE_IMAGE_DIR) !== [];
+}
+
+function live_trash_purge(): void
+{
+    foreach (glob(LIVE_IMAGE_DIR . '/trash/*') ?: [] as $f) {
+        if (filemtime($f) < time() - LIVE_TRASH_DAYS * 86400) {
+            @unlink($f);
+        }
+    }
+}
+
 function live_image_unlink(string $fileName): void
 {
     if (preg_match('/^[0-9a-f]{16}\.pdf$/', $fileName)) {

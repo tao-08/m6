@@ -43,6 +43,6 @@ try {
     fail(502, $e->getMessage());
 }
 if ($kana === null) {
-    fail(502, 'AI が読みを返しませんでした。手で入力してください');
+    fail(502, 'AI がふりがなを返しませんでした。手入力してください');
 }
 echo json_encode(['kana' => $kana], JSON_UNESCAPED_UNICODE);

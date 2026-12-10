@@ -111,7 +111,10 @@ document.addEventListener('DOMContentLoaded', () => {
   setupAlbumAdd();
   setupRosterColumns();
   setupTimetableColumns();
+  setupTimetableMembers();
   setupTimetableFollow();
+  setupTimetableHistory();
+  setupTimetableAutosave();
   setupPicks();
   setupLiveImages();
   setupDragScroll();
@@ -138,10 +141,12 @@ document.addEventListener('DOMContentLoaded', () => {
   setupSongs();
   setupTrackSearch();
   setupDetectPlayer();
+  setupDetectFold();
   setupLyricsSearch();
   setupPreview();
   setupLikes();
   setupAlbumTip();
+  setupErrorDetail();
   setupTip();
   setupTabGlide();
   setupSetlistNames();
@@ -167,6 +172,8 @@ document.addEventListener('DOMContentLoaded', () => {
   setupKanaAi();
   setupArtistAutosave();
   setupArtistSheet();
+  setupArtistNameFit();
+  setupEntrySheet();
   setupChapterBulk();
   setupDetectRetry();
   setupYtDrive();

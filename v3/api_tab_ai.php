@@ -22,14 +22,14 @@ require_once __DIR__ . '/lib/live_image.php'; // LIVE_IMAGE_DIR
 
 header('Content-Type: application/json; charset=utf-8');
 
-$user = api_user(tab_allowed(...), '管理人のみ利用できます'); // 今は管理人だけ（lib/tabs.php の tab_allowed）
+$user = api_user(tab_allowed(...), 'ログインしてください');
 if (!claude_enabled()) {
     fail(503, 'AI は設定されていません');
 }
 
 $body = api_body();
 if (!is_array($body)) {
-    fail(400, '送られた内容がおかしいです');
+    fail(400, '送られた内容が正しくありません');
 }
 $pdo = db();
 $tabId = tab_int($body['tab_id'] ?? null) ?? 0;
@@ -45,7 +45,7 @@ if ($tab['kind'] === 'drum') {
 $beats = tab_int($body['beats_per_bar'] ?? 4) ?? 0;
 $steps = tab_int($body['steps_per_beat'] ?? 4) ?? 0;
 if ($beats < 1 || $beats > 16 || !in_array($steps, TAB_STEPS, true)) {
-    fail(400, '拍子・分割がおかしいです');
+    fail(400, '拍子・分割が正しくありません');
 }
 
 // ---- 入力: 画像かテキストのどちらか ----

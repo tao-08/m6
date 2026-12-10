@@ -347,16 +347,16 @@ render_header('セッティングシート編集', 'tools');
 
 <div class="card table-card">
     <div class="table-scroll table-scroll--flush">
-    <table class="table">
+    <table class="table table--cards">
         <thead><tr><th>名前</th><th>自動で選ぶ会場名</th><th>登録した人</th><th>更新</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($rows as $r): ?>
             <tr<?= (int)$r['template_id'] === $id ? ' class="is-active"' : '' ?>>
-                <td><?= h($r['label']) ?></td>
-                <td class="muted small"><?= h($r['venue_names'] ?? '') ?></td>
-                <td class="small"><?= $r['creator'] === null ? '<span class="muted">削除済みのユーザー</span>' : h($r['creator']) ?></td>
-                <td class="small"><?= h(fmt_date($r['updated_at'])) ?></td>
-                <td><?php if (can_edit_template($r, $user)): ?><a class="btn btn--ghost btn--sm" href="sheet_templates?id=<?= (int)$r['template_id'] ?>">編集</a><?php endif; ?></td>
+                <td class="cards__title cards__title--row"><?= h($r['label']) ?></td>
+                <td class="muted small cards__meta"><?= h($r['venue_names'] ?? '') ?></td>
+                <td class="small cards__meta"><?= $r['creator'] === null ? '<span class="muted">削除済みのユーザー</span>' : h($r['creator']) ?></td>
+                <td class="small cards__hide"><?= h(fmt_date($r['updated_at'])) ?></td>
+                <td class="cards__action"><?php if (can_edit_template($r, $user)): ?><a class="btn btn--ghost btn--sm" href="sheet_templates?id=<?= (int)$r['template_id'] ?>">編集</a><?php endif; ?></td>
             </tr>
         <?php endforeach; ?>
         </tbody>
@@ -428,7 +428,7 @@ render_header('セッティングシート編集', 'tools');
                     <?php endforeach; ?>
                 </div>
                 <!-- 中身は assets/sheet_editor.js の fillAddMenu() が作る（型紙にまだ無い欄だけ） -->
-                <select data-ed-add aria-label="枠を足す"><option value="">＋ 要素を追加…</option></select>
+                <select data-ed-add aria-label="枠を追加"><option value="">＋ 枠を追加…</option></select>
                 <!-- 要素の一覧（ポップアップ）。その他の項目の並び替え・入れ子もここで（sheet_editor.js の drawList） -->
                 <button type="button" class="btn btn--ghost btn--sm" data-ed-list-btn aria-expanded="false" title="要素の一覧" aria-label="要素の一覧"><?= icon('list') ?></button>
                 <!-- バンド名・日付・自由記入欄・固定の文字・選択肢の文字の大きさの倍率（型紙の font_scale）。枠に入らなければ自動で小さくなる -->

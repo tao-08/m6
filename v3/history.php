@@ -30,7 +30,7 @@ if (is_post()) {
         redirect('history' . (isset($_POST['live']) && ctype_digit((string)$_POST['live']) ? '?live=' . (int)$_POST['live'] : ''));
     }
     flash('#' . $opId . ' の変更の前に戻しました'
-        . ($result['skipped'] ? '。削除済みのメンバーなどで戻せなかった行が ' . $result['skipped'] . ' 件あります' : ''));
+        . ($result['skipped'] ? '。削除済みのメンバーや保管期間を過ぎたファイルで、戻せなかった行が ' . $result['skipped'] . ' 件あります' : ''));
     redirect($result['live_id'] !== null ? 'live?id=' . $result['live_id'] : 'history');
 }
 
@@ -100,14 +100,23 @@ if (ctype_digit((string)($_GET['op'] ?? ''))) {
         flash('その変更履歴は見つかりません', 'error');
         redirect($backUrl);
     }
+    if (change_actor_hidden($pdo, $opId, $op['user_id'] !== null ? (int)$op['user_id'] : null)) {
+        $op['user_name'] = '匿名';
+    }
     // この後に、同じバンド・日程・ライブを変えた操作（戻すと、それも取り消される）
-    $st = $pdo->prepare('SELECT DISTINCT o.op_id, o.action, o.summary, o.created_at, u.name AS user_name FROM change_unit a
+    $st = $pdo->prepare('SELECT DISTINCT o.op_id, o.user_id, o.action, o.summary, o.created_at, u.name AS user_name FROM change_unit a
         JOIN change_unit b ON b.unit_type = a.unit_type AND b.unit_id = a.unit_id AND b.op_id > a.op_id
         JOIN change_op o ON o.op_id = b.op_id
         LEFT JOIN user_account u ON u.user_id = o.user_id
         WHERE a.op_id = ? ORDER BY o.op_id');
     $st->execute([$opId]);
     $later = $st->fetchAll();
+    foreach ($later as &$l) {
+        if (change_actor_hidden($pdo, (int)$l['op_id'], $l['user_id'] !== null ? (int)$l['user_id'] : null)) {
+            $l['user_name'] = '匿名';
+        }
+    }
+    unset($l);
     $preview = change_preview($pdo, $opId);
     // 記録だけの種類（メンバー・飲食店の口コミ）だけの操作は戻せない
     $canRestore = (bool)array_filter($preview, static fn($p) => !change_is_master($p['type']) || change_master_restorable($p['type']));
@@ -162,12 +171,14 @@ $page = max(1, (int)($_GET['page'] ?? 1));
 // 種類の絞り込み（決まった値だけ受け付ける）
 $kindGroups = [
     'band' => ['バンド', ['band_add', 'band_edit', 'band_delete', 'setlist', 'flag_check', 'timetable', 'youtube', 'drive']],
-    'live' => ['ライブ', ['live_add', 'live_edit', 'live_merge', 'day_delete', 'day_rename', 'import']],
+    'live' => ['ライブ', ['live_add', 'live_edit', 'live_merge', 'day_delete', 'day_rename', 'import', 'img_live_edit']],
     'member' => ['メンバー', ['member_edit']],
     'eat' => ['飲食店', ['eat_review_edit']],
-    'board' => ['掲示板', ['board_category_edit', 'board_thread_edit', 'board_post_edit']],
-    'other' => ['その他', ['role_edit', 'venue_edit', 'instrument_edit', 'artist_edit', 'song_catalog_edit', 'sheet_template_edit']], // 係・会場・楽器・アーティスト・曲カタログ・型紙
-    'restore' => ['元に戻した', ['restore']],
+    'account' => ['アカウント', ['account_edit']],
+    'board' => ['掲示板', ['board_category_edit', 'board_thread_edit', 'board_post_edit', 'comment_edit']],
+    'tab' => ['TAB', ['song_part_edit', 'song_meta_edit', 'song_link_edit', 'img_song_tab_edit', 'img_song_meta_edit']],
+    'other' => ['その他', ['role_edit', 'venue_edit', 'instrument_edit', 'artist_edit', 'song_catalog_edit', 'sheet_template_edit',
+        'notice_edit', 'special_edit', 'img_notice_edit', 'img_band_edit', 'img_band_audio_edit', 'img_venue_edit']], // 係・会場・楽器・アーティスト・曲カタログ・型紙
 ];
 $kind = isset($kindGroups[(string)($_GET['kind'] ?? '')]) ? (string)$_GET['kind'] : '';
 $conds = [];
@@ -195,6 +206,12 @@ $st->execute($params);
 $ops = $st->fetchAll();
 $hasMore = count($ops) > HISTORY_PER_PAGE;
 $ops = array_slice($ops, 0, HISTORY_PER_PAGE);
+foreach ($ops as &$o) {
+    if (change_actor_hidden($pdo, (int)$o['op_id'], $o['user_id'] !== null ? (int)$o['user_id'] : null)) {
+        $o['user_name'] = '匿名';
+    }
+}
+unset($o);
 
 $units = [];    // op_id => そのとき変わったバンド・日程・ライブ（中身はシートを開いたときに読む）
 $laterOf = [];  // op_id => その後に、同じバンド・日程・ライブを変えた操作の数（戻すとそれも消える）
@@ -241,7 +258,7 @@ render_header('変更履歴');
 <?php if (!$ops): ?>
     <div class="empty card"><p class="empty__title">変更履歴はありません</p><?php if ($page > 1): ?><p><a href="<?= h($pageUrl(1)) ?>">最初のページへ</a></p><?php endif; ?></div>
 <?php else: ?>
-    <?php // 日付ごとに1枚のカード。行を押すと下から出るシート（#history-sheet）に「変更前 → 変更後」を読み込む（app_admin.js の setupHistorySheet）
+    <?php // 日付ごとに1枚のカード。行を押すと中央のモーダル（#history-sheet）に「変更前 → 変更後」を読み込む（app_admin.js の setupHistorySheet）
     $days = [];
     foreach ($ops as $o) {
         $days[substr((string)$o['created_at'], 0, 10)][] = $o;
@@ -294,7 +311,7 @@ render_header('変更履歴');
         </ol>
     <?php endforeach; ?>
     </div>
-    <?php // 広い画面は右の欄に、狭い画面は下から出るシートに、同じ中身を出す（app_admin.js の setupHistorySheet） ?>
+    <?php // 広い画面は右の欄に、狭い画面は中央のモーダルに、同じ中身を出す（app_admin.js の setupHistorySheet） ?>
     <aside class="card history-pane" id="history-pane" aria-live="polite">
         <h2 class="history-pane__title modal__title"></h2>
         <div class="history-sheet__meta"></div>
@@ -302,7 +319,8 @@ render_header('変更履歴');
         <div class="history-sheet__foot"></div>
     </aside>
     </div>
-    <?= sheet_open('history-sheet', '') ?>
+    <?php // 狭い画面（1000px 未満）で開く中央のモーダル。広い画面は右の欄（#history-pane）を使う ?>
+    <?= sheet_open('history-sheet', '', true) ?>
         <div class="history-sheet__meta"></div>
         <div class="history-sheet__diff"></div>
         <div class="history-sheet__foot"></div>

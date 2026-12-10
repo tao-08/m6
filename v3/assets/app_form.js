@@ -145,30 +145,67 @@ function setupUnsavedGuard() {
  *   ・チェック・プルダウン・ラジオは変えたらすぐ、文字は入力が止まって .8 秒後に保存（欄を離れたらすぐ）
  *   ・送信は全フォームで1本の列に並べて順番に送る（追い越しなし）。送っている間にまた変えたら、あとでもう一度送る
  *   ・状態は画面右下のアイコン1つに集める。優先は 失敗 > 保存中 > 未保存 > 保存済み（説明は data-tip）
+ *   ・保存できた欄は、枠が一瞬ふわっと緑になる（flashSaved）
  *   ・失敗したらトーストで知らせる。もう一度変えると再送する
  *   ・元に戻す / やり直す（左下の ↶↷、入力欄の外では Ctrl+Z / Ctrl+Y）が自動で付く。戻した値も自動保存される
  *   ・タブを閉じる・切り替えるときは、残っている変更をその場で送る（keepalive）
  *   ・パスワード欄とファイル欄は送らない。必須の欄が空など、入力が正しくない間は送らない（未保存のまま）
  *   ・form.action は使えない: 中に name="action" の hidden があると、その欄を指してしまうので getAttribute で読む
- *   ・既存の form[data-autosave]（時間割・スタジオ割）とは別物。属性も関数も分けてある
+ *   ・文字を打っている間は送らず、欄を離れたときだけ送りたいフォームは data-autoform-blur を付ける（打ち途中の名前を検索などに出さない）
+ *   ・保存前後に独自の処理が要る画面は form.autoformHooks と window.autoform を使う（下の「差し込み口」）
+ *   ・元に戻す / やり直すを出したくないページは、フォームに data-autoform-no-undo を付ける（全フォームに付けたときだけ消える）
+ *   ・スタジオ情報（studio_info.js）は、保存の前後の決まり（新しい行の保留・画面の差し替え・サーバーの履歴で戻す）だけを autoformHooks で足して、この仕組みの上で動く
  * ------------------------------------------------------------------- */
 // 自動保存の対象になる入力欄（hidden・パスワード・ファイル・使えない欄・ボタンは除く）。順番は変わらないので、番号で値を対応づけられる
-const formControls = (form) => [...form.elements].filter((el) => el.name && !el.disabled && !el.matches('[type=hidden], [type=password], [type=file], [type=submit], [type=button], button, fieldset'));
+// data-autoform-hidden … hidden の欄の変更も保存の対象にする（コーラスの 0/1 や並びの番号など、見える欄が無い変更があるフォーム。タイムテーブル編集）
+const formControls = (form) => [...form.elements].filter((el) => el.name && !el.disabled
+  && !el.matches(`${form.hasAttribute('data-autoform-hidden') ? '' : '[type=hidden], '}[type=password], [type=file], [type=submit], [type=button], button, fieldset`));
 const isCheck = (el) => el.type === 'checkbox' || el.type === 'radio';
 const snap = (form) => formControls(form).map((el) => (isCheck(el) ? el.checked : el.value));
+
+// 保存できた欄（前に保存できた値から変わった欄）の枠を、ふわっと緑にする（.is-just-saved。見た目は app.css）
+//   独自プルダウン（.live-pick）は元の <select> が見えないので、見えるボタンに付ける
+//   only … 行の並び替えのとき、動かした行（要素）。位置がずれただけのほかの行は光らせず、この行の入力欄だけ光らせる
+function flashSaved(form, before, after, only = null) {
+  if (only) {
+    only.querySelectorAll('input:not([type=hidden], [type=checkbox], [type=radio]), select, textarea').forEach((el) => flashEl(el));
+    return;
+  }
+  formControls(form).forEach((el, n) => { if (before[n] !== after[n]) flashEl(el); });
+}
+// 欄の枠を光らせて元に戻す。cls = is-just-saved（保存できた・緑）/ is-just-restored（元に戻す・やり直すで値が戻った・アクセント色）
+function flashEl(el, cls = 'is-just-saved') {
+  const t = el.closest('.live-pick')?.querySelector('.live-pick__btn') || el;
+  t.classList.remove(cls);
+  void t.offsetWidth; // 付け直してアニメーションを最初からやり直す
+  t.classList.add(cls);
+  t.addEventListener('animationend', () => t.classList.remove(cls), { once: true });
+}
+// 外から差し替えたフォーム（サーバーの履歴で戻した画面）用: 差し替える前の値を控え、差し替えたあとに変わった欄を光らせる（欄は「名前＋同じ名前の何番目か」で対応づける）
+const keyedValues = (form) => {
+  const count = {};
+  return new Map(formControls(form).map((el) => [`${el.name}#${(count[el.name] = (count[el.name] ?? -1) + 1)}`, isCheck(el) ? el.checked : el.value]));
+};
+function flashRestored(form, beforeMap) {
+  const count = {};
+  formControls(form).forEach((el) => {
+    const key = `${el.name}#${(count[el.name] = (count[el.name] ?? -1) + 1)}`;
+    if (beforeMap.has(key) && beforeMap.get(key) !== (isCheck(el) ? el.checked : el.value)) flashEl(el, 'is-just-restored');
+  });
+}
 
 function setupAutoform() {
   const forms = [...document.querySelectorAll('form[data-autoform]')];
   if (forms.length === 0) return;
   document.body.dataset.tipLazy = ''; // この後で data-tip を作るので、setupTip に準備してもらう
   const TEXT = { saved: '保存しました', saving: '保存中', dirty: '未保存', error: '保存できませんでした' };
-  const ICON = { saved: 'check_circle', saving: 'sync', dirty: 'edit', error: 'error' };
+  const ICON = { saved: 'cloud_done', saving: 'sync', dirty: 'pending', error: 'cloud_off' }; // タイムテーブル作成の保存マーク（雲）と同じ
 
   const status = document.createElement('div');
   status.className = 'autoform-status';
   status.hidden = true;
   status.setAttribute('role', 'status');
-  document.body.append(status);
+  // 状態アイコンは、元に戻す / やり直す（左下の .undo-float）の隣に置く。元に戻すを出さないページは、ほかの部品が置いた .undo-float があればその中に、無ければアイコンだけの箱を作る
 
   const info = new Map(); // フォーム → {state, rev（変えた回数）, sent（送った時点の rev）, timer}
   forms.forEach((f) => {
@@ -181,6 +218,7 @@ function setupAutoform() {
     const states = [...info.values()].map((i) => i.state);
     const top = ['error', 'saving', 'dirty'].find((s) => states.includes(s)) || 'saved';
     status.hidden = false;
+    host.hidden = host.hasAttribute('data-autoform-gate') ? !(window.autoform?.gate?.() ?? true) : false; // 箱を置いた画面が出す時を決めるとき（data-autoform-gate。gate は差し込み口）
     status.dataset.state = top;
     status.dataset.tip = TEXT[top];
     status.setAttribute('aria-label', TEXT[top]);
@@ -213,11 +251,18 @@ function setupAutoform() {
   };
   const undoBtn = mkBtn('undo', '元に戻す', 'Ctrl+Z'), redoBtn = mkBtn('redo', 'やり直す', 'Ctrl+Y');
   box.append(undoBtn, redoBtn);
-  document.body.append(box);
+  // data-autoform-no-undo を全フォームに付けたページは、元に戻すを出さない（時間割のように、同じページに別の元に戻す＝Ctrl+Z がある所）
+  const withUndo = forms.some((f) => !f.hasAttribute('data-autoform-no-undo'));
+  const other = withUndo ? null : document.querySelector('.undo-float'); // 元に戻すを出さないページに、ほかの部品がもう置いている箱
+  const host = other || box;
+  if (!other) document.body.append(box);
+  if (!withUndo) undoBtn.remove(), redoBtn.remove();
+  undoBtn.hidden = redoBtn.hidden = true; // 履歴が無い間はボタンを出さない
+  host.append(status);
   const syncUndo = () => {
     undoBtn.disabled = undoStack.length === 0;
     redoBtn.disabled = redoStack.length === 0;
-    box.hidden = undoStack.length === 0 && redoStack.length === 0;
+    undoBtn.hidden = redoBtn.hidden = undoStack.length === 0 && redoStack.length === 0; // 履歴が無い間は、ボタンを出さない（状態アイコンだけ）
   };
   // 変わった入力値を1件の履歴にする（文字は入力が止まったとき・欄を離れたとき。1文字ごとには積まない）
   const commit = (form) => {
@@ -233,11 +278,13 @@ function setupAutoform() {
   // 入力値を当てはめる。i.cur を先に替えるので、この後に飛ぶ change では履歴が増えない
   const restore = (form, values) => {
     info.get(form).cur = values;
+    info.get(form).quiet = true; // 戻した値の保存では、緑の枠（保存できた）は出さない（戻したときのアクセント色の枠を見せる）
     const els = formControls(form);
     els.forEach((el, n) => {
       const v = values[n];
       if (isCheck(el) ? el.checked === v : el.value === v) return;
       if (isCheck(el)) el.checked = v; else el.value = v;
+      flashEl(el, 'is-just-restored'); // 戻った欄を光らせる
       if (!isCheck(el) && el.matches('textarea, input:not([type=range])')) el.dispatchEvent(new Event('input', { bubbles: true }));
       el.dispatchEvent(new Event('change', { bubbles: true })); // プルダウンの見た目・保存・既存の連動が追従する
     });
@@ -253,17 +300,31 @@ function setupAutoform() {
   const redo = () => step(redoStack, undoStack, 'after');
   undoBtn.addEventListener('click', undo);
   redoBtn.addEventListener('click', redo);
-  document.addEventListener('keydown', (e) => { // 入力欄の中は、ブラウザ標準の文字の取り消しを邪魔しない
+  if (withUndo) document.addEventListener('keydown', (e) => { // 入力欄の中は、ブラウザ標準の文字の取り消しを邪魔しない
     if (!(e.ctrlKey || e.metaKey) || e.target.closest('input, textarea, select, [contenteditable]')) return;
     const k = e.key.toLowerCase();
     if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
   });
 
+  const outside = new Map(); // フォーム → 外に置かれた欄のイベントの受け口
   let chain = Promise.resolve(); // 全フォームで1本。前の送信が終わってから次を送る
   const post = async (form, keepalive) => {
     const i = info.get(form);
+    const hooks = form.autoformHooks; // 差し込み口（下の「差し込み口」）。無いフォームは今まで通り
+    const force = i.force;
+    i.force = false;
     if (i.sent === i.rev && i.state !== 'error') return; // 送るものが無い（欄を離れたときの二重送信など）
-    if (!form.checkValidity()) { i.state = 'dirty'; render(); return; } // 必須の欄が空などは送らない（直すまで未保存のまま。サーバーの 422 を待たない）
+    // 送らずに待つ（未保存のまま。次に変えたとき・force で送るとき・保存を促されたときにもう一度見る）
+    //   hooks.hold … 入力が正しくない / hooks.wait … まだ送らない（force = 欄を離れた・ページを離れるときは待たない）
+    if (hooks?.hold ? hooks.hold() : !form.checkValidity()) { i.state = 'dirty'; render(); return; } // 必須の欄が空などは送らない（直すまで未保存のまま。サーバーの 422 を待たない）
+    if (!force && hooks?.wait?.()) { i.state = 'dirty'; render(); return; }
+    if (i.state !== 'error' && JSON.stringify(snap(form)) === JSON.stringify(i.ok)) { // 保存できた最後の値と同じ（欄を離れただけ・元に戻した）なら送らない
+      i.sent = i.rev;
+      i.state = 'saved';
+      i.quiet = false;
+      render();
+      return;
+    }
     i.sent = i.rev;
     const rev = i.rev;
     i.state = 'saving';
@@ -271,9 +332,19 @@ function setupAutoform() {
     const sentValues = snap(form);
     const body = new FormData(form);
     form.querySelectorAll('input[type=password], input[type=file]').forEach((el) => body.delete(el.name));
+    // data-pack のフォーム（欄が多くて max_input_vars を超えるので、まとめて1つの payload にして送る。setupPackedForm と同じ形）
+    let payload = body;
+    if (form.hasAttribute('data-pack')) {
+      payload = new FormData();
+      payload.set('csrf', body.get('csrf') ?? '');
+      payload.set('payload', JSON.stringify([...body.entries()].filter(([name]) => name !== 'csrf' && name !== 'payload')));
+    }
+    const only = i.flashOnly;
+    i.flashOnly = null;
+    hooks?.begin?.();
     try {
       const res = await fetch(form.getAttribute('action') || location.href, {
-        method: 'POST', body, keepalive, headers: { 'X-Autosave': '1', Accept: 'application/json' },
+        method: 'POST', body: payload, keepalive, headers: { 'X-Autosave': '1', Accept: 'application/json' },
       });
       if (!res.ok) {
         const json = await res.json().catch(() => null);
@@ -281,7 +352,12 @@ function setupAutoform() {
         e.revert = json?.revert === true; // サーバーが「この値は使えない」と返した（autosave_fail の第2引数）
         throw e;
       }
-      i.ok = sentValues;
+      // hooks.after(res) … 返事を読んで画面を直す。失敗は Error を投げる。フォームの中身を差し替えたら true を返す（入力値の控えを取り直す）
+      const replaced = hooks?.after ? await hooks.after(res) : false;
+      if (!replaced && !i.quiet) flashSaved(form, i.ok, sentValues, only);
+      i.quiet = false;
+      i.ok = replaced ? snap(form) : sentValues;
+      if (replaced) i.cur = i.ok;
       i.reverting = false;
       i.state = i.rev === rev ? 'saved' : 'dirty'; // 送っている間にまた変えていたら、まだ未保存
       if (i.state === 'saved') form.dispatchEvent(new CustomEvent('autoform:saved'));
@@ -300,13 +376,59 @@ function setupAutoform() {
       i.state = 'error';
       i.sent = 0; // 次に変えたら必ず送り直す
       flashToast(err instanceof TypeError ? TEXT.error : err.message, 'error');
+    } finally {
+      hooks?.end?.();
     }
     render();
   };
-  const flush = (form, keepalive = false) => {
-    clearTimeout(info.get(form).timer);
+  // force = 待ち（hooks.wait）を飛ばして送る
+  const flush = (form, keepalive = false, force = false) => {
+    const i = info.get(form);
+    clearTimeout(i.timer);
+    if (force) i.force = true;
     chain = chain.then(() => post(form, keepalive));
+    return chain;
   };
+
+  // 差し込み口: 保存の前後に独自の処理が要る画面（スタジオ情報）用。window.autoform に出す
+  //   フォームの autoformHooks = { hold(), wait(), begin(), after(res), end() }（assets/studio_info.js が使っている）
+  //     hold  … true なら送らない（入力が正しくない）  wait … true なら、force でない間は送らない（入力の途中の新しい行など）
+  //     begin … 送る直前  after … 返事を読む。失敗は Error を投げる。フォームの中身を差し替えたら true  end … 成功・失敗どちらでも送り終わったとき
+  //   touch(form, delay, { flashOnly: 行の要素 }) … 変えたことにして delay ミリ秒後に送る（独自の部品の変更・削除ボタン・並び替えなど。flashOnly = 緑にする行）  flush … 今すぐ送る（force = wait を飛ばす）
+  //   state … 'saved' | 'dirty' | 'saving' | 'error'  resync … フォームの中身を外から差し替えたあと、今の値を保存済みとして控え直す
+  //   gate … 関数を入れると、状態アイコンの箱（data-autoform-gate を付けた .undo-float）を出すか決められる（スタジオ情報: 編集の枠を開いているあいだだけ）
+  //   enqueue … 全フォームの送信の列に、別の送信（サーバーの履歴での元に戻すなど）を並べる
+  window.autoform = {
+    keyedValues,
+    flashRestored,
+    touch(form, delay = 0, opts = {}) {
+      const i = info.get(form);
+      if (!i) return;
+      i.flashOnly = opts.flashOnly || null; // 行の並び替え: 動かした行だけ緑にする
+      i.rev++;
+      i.state = 'dirty';
+      render();
+      clearTimeout(i.timer);
+      i.timer = setTimeout(() => { commit(form); flush(form); }, delay);
+    },
+    flush: (form, opts = {}) => (info.has(form) ? flush(form, opts.keepalive === true, opts.force === true) : Promise.resolve()),
+    state: (form) => info.get(form)?.state ?? 'saved',
+    resync(form) {
+      const i = info.get(form);
+      if (!i) return;
+      clearTimeout(i.timer);
+      i.cur = i.ok = snap(form);
+      i.sent = i.rev;
+      i.state = 'saved';
+      render();
+    },
+    enqueue(job) {
+      const p = chain.then(job);
+      chain = p.catch(() => {});
+      return p;
+    },
+  };
+  document.dispatchEvent(new Event('autoform:ready')); // 差し込み口を使う画面が、window.autoform の準備を待てるように
 
   forms.forEach((form) => {
     const changed = (e, wait) => {
@@ -319,19 +441,33 @@ function setupAutoform() {
       i.timer = setTimeout(() => { commit(form); flush(form); }, wait);
     };
     // 文字は入力が止まるのを待つ。その他（チェック・プルダウン）は change だけで足りる
-    form.addEventListener('input', (e) => {
-      if (e.target.matches('textarea, input:not([type=checkbox], [type=radio], [type=range])')) changed(e, 800);
-    });
-    form.addEventListener('change', (e) => {
+    const blurOnly = form.hasAttribute('data-autoform-blur'); // 文字は打っている間は送らず、欄を離れたとき（change）だけ送る
+    const onInput = (e) => {
+      if (!blurOnly && e.target.matches('textarea, input:not([type=checkbox], [type=radio], [type=range])')) changed(e, 800);
+    };
+    const onChange = (e) => {
       const text = e.target.matches('textarea, input:not([type=checkbox], [type=radio], [type=range])');
       // 文字欄は input で数えてあるので、change（欄を離れた）はすぐ送るだけ。それ以外はここで数えてすぐ送る
-      if (text) { if (info.get(form).state === 'dirty') { commit(form); flush(form); } } else changed(e, 0);
-    });
+      if (text && !blurOnly) { if (info.get(form).state === 'dirty') { commit(form); flush(form); } } else changed(e, 0);
+    };
+    form.addEventListener('input', onInput);
+    form.addEventListener('change', onChange);
+    // 欄が form の外に置かれていて form 属性で属しているとき（表の中など）は、イベントがフォームに届かないので、document で受けて振り分ける
+    //   （内側の欄は、上の form の listener が受けるので、ここでは扱わない）
+    outside.set(form, { onInput, onChange });
+  });
+  document.addEventListener('input', (e) => {
+    const f = e.target.form;
+    if (f && outside.has(f) && !f.contains(e.target)) outside.get(f).onInput(e);
+  });
+  document.addEventListener('change', (e) => {
+    const f = e.target.form;
+    if (f && outside.has(f) && !f.contains(e.target)) outside.get(f).onChange(e);
   });
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'hidden') return;
-    forms.forEach((f) => { if (info.get(f).state === 'dirty') { commit(f); flush(f, true); } });
+    forms.forEach((f) => { if (info.get(f).state === 'dirty') { commit(f); flush(f, true, true); } });
   });
 }
 
@@ -780,7 +916,7 @@ function setChorus(wrap, on, enabled) {
 function setupChorusToggle() {
   // 開いた時点でトグルが無くても待ち受ける（セトリ編集で曲が未登録だと、トグルは <template> の中にしか無く、「＋ 曲を追加」で後から出てくる）
   // トグルが見る楽器欄 = 同じ行の最初の select（セトリ編集なら楽器1）
-  const rowOf = (el) => el.closest('.member-row-edit, .cell-instrument, .performer');
+  const rowOf = (el) => el.closest('.member-row-edit, .cell-instrument, .performer, .tt-inst-edit');
   const allowed = (wrap, value) => !value.startsWith('vo:') && !wrap.dataset.choBlock.split(',').includes(value);
 
   document.addEventListener('click', (e) => {

@@ -25,7 +25,7 @@ $user = api_user(); // 未ログイン・POST 以外・CSRF 不一致はここ�
 $body = api_body();
 $bandId = is_int($body['band_id'] ?? null) ? $body['band_id'] : 0;
 if ($bandId <= 0) {
-    fail(400, 'バンドの指定がおかしいです');
+    fail(400, 'バンドの指定が正しくありません');
 }
 $userId = (int)$user['user_id'];
 

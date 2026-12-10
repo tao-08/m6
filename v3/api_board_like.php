@@ -25,7 +25,7 @@ $user = api_user(); // 未ログイン・POST 以外・CSRF 不一致はここ�
 $body = api_body();
 $postId = is_int($body['post_id'] ?? null) ? $body['post_id'] : 0;
 if ($postId <= 0) {
-    fail(400, '書き込みの指定がおかしいです');
+    fail(400, '書き込みの指定が正しくありません');
 }
 $userId = (int)$user['user_id'];
 

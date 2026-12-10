@@ -268,18 +268,11 @@ $notes = song_notes($songs, $lineup);
 //   曲の「曲キー」は PHP で計算して、TAB がある曲だけ 1 回の SQL でまとめて調べる（アイコンを塗る）。
 //   アーティストは曲ごとの指定（オムニバス）→ なければバンドのアーティスト。tab.php?song= の計算と同じにすること
 $tabKeys = [];
-$tabAllowed = tab_allowed(); // 今は管理人だけ。メンバーに開くときは lib/tabs.php の tab_allowed() を変える
+$tabAllowed = tab_allowed(); // ログイン者だけ（lib/tabs.php の tab_allowed）
 foreach ($tabAllowed ? $songs : [] as $songId => $s) {
     if (!$s['is_se']) {
         $tabKeys[$songId] = tab_song_key($s['source'], $s['track_id'], $s['artist_id'] ?? $band['artist_id'], $bandId, $s['title'], $s['artist_name'] ?? $band['artist_name']);
     }
-}
-$tabHave = [];
-if ($tabKeys) {
-    $uniq = array_values(array_unique($tabKeys));
-    $st = $pdo->prepare('SELECT song_key FROM song_tab WHERE song_key IN (' . implode(',', array_fill(0, count($uniq), '?')) . ') GROUP BY song_key');
-    $st->execute($uniq);
-    $tabHave = array_flip($st->fetchAll(PDO::FETCH_COLUMN));
 }
 
 // 紐付けた曲の「聴く」リンク。見ている人の音楽アプリに合わせる（member.php のアルバムと同じ考え方）
@@ -399,9 +392,9 @@ render_header($band['name'], 'lives');
 <section class="card band-section">
     <?php // 曲が未登録のときは band.song_count（タイムテーブルの曲数）を「予定」として出す。登録済みの曲数と混ぜない ?>
     <h2 class="section-title section-title--card">セットリスト <small class="muted"><?= $songs ? count(array_filter($songs, static fn($s) => !$s['is_se'])) . '曲' : ($hiddenSongCount ? $hiddenSongCount . '曲' : '') ?></small>
-        <?php if ($setlistVis['private']): ?><span class="tag" title="出演まで非公開"><?= icon('lock') ?> 非公開</span><?php endif; ?>
+        <?php if ($setlistVis['pending']): ?><span class="tag" title="出演まで非公開"><?= icon('lock') ?> 非公開</span><?php endif; ?>
         <?php if ($songs): ?><?= confirm_button_html('confirm_setlist', '', (bool)$band['setlist_unconfirmed']) ?><?php endif; ?></h2>
-    <?php if ($setlistVis['private'] && !$setlistVis['hidden'] && $songs): // メンバー・管理者には見えている。いつ公開されるかを案内 ?>
+    <?php if ($setlistVis['pending'] && !$setlistVis['hidden'] && $songs): // メンバー・管理者には見えている。いつ公開されるかを案内 ?>
         <p class="muted small"><?= icon('lock') ?> <?= $setlistVis['open_at'] ? h(fmt_datetime($setlistVis['open_at'])) . ' に公開されます。' : '公開する時刻が決まっていません（出演日が未登録）。' ?>メンバーと管理者だけに見えています。</p>
     <?php endif; ?>
     <?php if ($setlistVis['hidden']): ?>
@@ -449,9 +442,6 @@ render_header($band['name'], 'lives');
                         <?php endif; ?>
                     <?php else: ?>
                         <span class="setlist__song"><span class="setlist__art setlist__art--none"><?= icon('music_note') ?></span><?= $songText ?></span>
-                    <?php endif; ?>
-                    <?php if (!$isSe && $tabAllowed): // TAB 譜へ。TAB がある曲は塗りつぶし ?>
-                        <a class="setlist__play no-print" href="tab?song=<?= (int)$songId ?>" aria-label="<?= h($song['title']) ?> の TAB 譜" title="TAB 譜"><?= tab_icon(isset($tabHave[$tabKeys[$songId]])) ?></a>
                     <?php endif; ?>
                     <?php if ($notes[$songId]): ?><span class="setlist__who"><?php foreach ($notes[$songId] as $note): ?><span class="setlist__note"><?= h($note) ?></span><?php endforeach; ?></span><?php endif; ?>
                 </li>

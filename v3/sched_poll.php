@@ -204,7 +204,7 @@ if (is_post()) {
         // 交通費の元データを調べる（NAVITIME・Google の API を呼ぶ。結果は180日覚える。覚えてある分は呼ばない）。自宅の駅を登録している人だけ
         try {
             $fareEach(static fn(int $mid, string $origin, int $sid) => $fareOf($mid, $origin, $sid, true));
-            flash('交通費を調べました');
+            flash('交通費を検索しました');
         } catch (RuntimeException $e) {
             flash($e->getMessage(), 'error');
         }
@@ -807,7 +807,7 @@ if (!empty($poll['live_id'])) {
             <div class="empty card"><p class="empty__title">候補のスタジオがありません</p></div>
         <?php elseif (!$windows): ?>
             <div class="empty card"><p class="empty__title">全員がそろう時間がありません</p>
-                <p class="muted small">期間・時間帯を広げるか、遅刻の上限を延ばしてみてください</p></div>
+                <p class="muted small">期間・時間帯を広げるか、遅刻の上限を延ばしてください</p></div>
         <?php endif; ?>
         <div class="sch-list" data-sched-list></div>
         <?php if ($absentWindows): ?>

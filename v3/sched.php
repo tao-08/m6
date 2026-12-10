@@ -58,7 +58,7 @@ if (is_post()) {
         $error = null;
         if ($fetch && sched_nav_key() === '') {
             $fetch = false;
-            $error = '交通費の検索は使えません（NAVITIME の API キーが未設定）';
+            $error = error_detail('交通費の検索は現在使えません', 'config.php の navitime.api_key が未設定です');
         }
         $transferMin = (int)sched_settings($pdo)['transfer_min'];
         $accessOf = [];

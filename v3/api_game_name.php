@@ -19,7 +19,7 @@ header('Content-Type: application/json; charset=utf-8');
 $user = api_user(); // 未ログイン・POST 以外・CSRF 不一致はここで終わる
 $body = api_body();
 if (!is_array($body) || !is_string($body['name'] ?? null)) {
-    fail(400, '送信内容がおかしいです');
+    fail(400, '送信内容が正しくありません');
 }
 $userId = (int)$user['user_id'];
 $real = (string)$user['name'];

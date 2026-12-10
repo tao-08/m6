@@ -226,10 +226,10 @@
     btn.addEventListener('click', () => {
       if (!confirm('部員の自宅の最寄り駅から、全スタジオまでの交通費と所要時間を検索します。')) return;
       btn.disabled = true;
-      status.textContent = '調査中…';
+      status.textContent = '検索中…';
       load(true)
         .then((res) => { status.textContent = res.error || ''; })
-        .catch(() => { status.textContent = '調べられませんでした。もう一度押してください'; })
+        .catch(() => { status.textContent = '検索できませんでした。もう一度押してください'; })
         .finally(() => { btn.disabled = false; });
     });
   };
@@ -997,10 +997,10 @@
       live.syncDrag();
       try { localStorage.setItem('sched-drag', dragCb.checked ? '1' : '0'); } catch { /* 保存できない環境 */ }
     });
-    // 浮きボタンは表が画面に入っている間だけ出す（下の時間割などを編集しているときに、表の操作と取り違えないように）
-    const histBar = undoBtn?.closest('.undo-float');
-    if (histBar && 'IntersectionObserver' in window) {
-      new IntersectionObserver(([en]) => { histBar.hidden = !en.isIntersecting; }).observe(wrap);
+    // 元に戻す / やり直すは表が画面に入っている間だけ出す（下の時間割などを編集しているときに、表の操作と取り違えないように）。箱は残す（自動保存の状態アイコンが入っているため）
+    const histBtns = [undoBtn, redoBtn].filter(Boolean);
+    if (histBtns.length && 'IntersectionObserver' in window) {
+      new IntersectionObserver(([en]) => { histBtns.forEach((b) => { b.hidden = !en.isIntersecting; }); }).observe(wrap);
     }
     // 戻るボタンで、動かしている途中のまま保存されたページが戻ってきたときのため
     window.addEventListener('pageshow', (e) => { if (e.persisted) flipper.reset(); });
@@ -1438,7 +1438,7 @@
           // おすすめ（人数にぴったりの部屋のうち最安）があるスタジオだけ。選んでいる部屋が違うなら部屋名も添える
           if (rec && rec.sid === x.s.id) {
             const tag = el('span', 'tag tag--plan', x.q?.room && x.q.room.id === rec.room.id ? 'おすすめ' : 'おすすめ ' + rec.room.name);
-            tag.dataset.tip = `${data.people}人にぴったりで安い部屋: ${rec.room.name}`;
+            tag.dataset.tip = `${data.people}人に合う安い部屋: ${rec.room.name}`;
             add(tag);
           }
           // 割引・パックのラベルは、押す（乗せる）と「適用後の料金」と説明する（押しても何も実行されないので data-tip でよい。cursor は sched.css の .sch-cand .tag[data-tip]）
@@ -2336,7 +2336,7 @@
               cls.checked = false; sub.checked = false; // サブ → 空
             }
             mark.dataset.mark = sub.checked ? subMark : mainMark;
-            // 既存の自動保存は form の change イベントで動く（cls[]・sub[] の両方が送られる）
+            // 自動保存（data-autoform）は form の change イベントで動く（cls[]・sub[] の両方が送られる）
             cls.dispatchEvent(new Event('change', { bubbles: true }));
           }, 0);
         });
@@ -2442,11 +2442,6 @@
     }
   }));
   setupClassCycle();
-  // 時間割: チェックを入れるたびに自動保存（学期ごとのフォーム）
-  document.querySelectorAll('form[data-autosave]').forEach((f) => {
-    const a = makeAutosave(() => new FormData(f));
-    f.addEventListener('change', a.schedule);
-  });
   setupGrid();
   setupCands();
   setupLen();

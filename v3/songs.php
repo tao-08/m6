@@ -22,6 +22,7 @@ require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/history.php'; // 変更履歴（lib/history_master.php）
 require_once __DIR__ . '/lib/tracks.php';
 require_once __DIR__ . '/lib/tabs.php';
+require_once __DIR__ . '/lib/repository.php'; // setlist_hidden_sql
 require_once __DIR__ . '/lib/youtube.php';
 require_once __DIR__ . '/lib/claude.php'; // 曲名のふりがな（kana.php）のボタン
 $songsT0 = microtime(true); // Server-Timing（開発者ツールの「タイミング」で、サーバー側の所要時間が見える）
@@ -91,7 +92,7 @@ if (is_post()) {
     $userId = $user === null ? null : (int)$user['user_id'];
     $key = null; // 登録できたら、その曲の TAB 一覧へ
     if (!in_array($action, ['add_linked', 'primary'], true) && !is_admin()) { // 曲の登録（練習プレイヤーから）と版のメイン選択以外は管理人だけ
-        error_page(403, '管理人のみ利用できます');
+        error_page(403, '管理者のみ利用できます');
     }
 
     if ($action === 'add_linked') {
@@ -126,7 +127,7 @@ if (is_post()) {
         } else {
             $k = tab_song_key(null, null, (int)$artist['artist_id'], 0, $title, $artist['name']);
             if (str_ends_with($k, '|')) { // 曲名が記号だけなどで、キーの曲名の部分が空になった
-                flash('曲名がおかしいです', 'error');
+                flash('曲名が正しくありません', 'error');
             } elseif (!songs_catalog_insert($pdo, $k, $title, $artist['name'], (int)$artist['artist_id'], null, null, $userId)) {
                 flash('登録済みです', 'error');
             } else {
@@ -200,7 +201,7 @@ $st = $pdo->query('SELECT s.song_id, s.title, s.band_id, s.track_source, s.track
     JOIN live l ON l.live_id = d.live_id
     LEFT JOIN artist a ON a.artist_id = COALESCE(s.artist_id, b.artist_id)
     LEFT JOIN track t ON t.source = s.track_source AND t.track_id = s.track_id
-    WHERE s.is_se = 0
+    WHERE s.is_se = 0 AND NOT ' . setlist_hidden_sql('b') . ' -- 出演まで非公開のバンドの曲は出さない
     ORDER BY d.held_on IS NULL, d.held_on DESC, s.song_id DESC'); // 新しい順（最初に出てきた行 = 一番最近の演奏の表記を使う）
 foreach ($st as $r) {
     $key = tab_song_key($r['track_source'], $r['track_id'], $r['artist_id'] === null ? null : (int)$r['artist_id'],
@@ -215,7 +216,9 @@ foreach ($st as $r) {
         ];
     }
     $g = &$groups[$key];
-    $g['plays']++;
+    if (!empty(current_user()['count_upcoming']) || !is_upcoming($r['held_on'])) {
+        $g['plays']++; // 予定のライブは、アカウント設定「予定されているライブを集計に含む」がオンのときだけ数える
+    }
     if ($r['held_on'] !== null && ($g['last'] === null || $r['held_on'] > $g['last'])) {
         $g['last'] = $r['held_on'];
     }
@@ -583,14 +586,21 @@ $renderModal = static function (array $g) use ($musicApp, $mvByWork, $ytEnabled,
                             <?php else: ?><span class="muted small"><?= h($g['artist']) ?></span><?php endif; ?>
                         <?php endif; ?>
                     </div>
-                    <?php if ($rep['src'] !== null): // 30秒試聴（app_songs.js の setupPreview。押したときに音源を探す） ?>
-                        <button type="button" class="setlist__play songs-modal__play" data-preview="<?= h(album_key($rep['src'], $rep['tid'])) ?>" aria-label="30秒試聴" title="30秒試聴"><?= icon('play_arrow', 'icon--fill') ?></button>
+                    <?php if ($rep['src'] !== null || tab_allowed()): // ▶ と TAB を並べる ?>
+                        <div class="songs-modal__acts">
+                            <?php if ($rep['src'] !== null): // 30秒試聴（app_songs.js の setupPreview。押したときに音源を探す） ?>
+                                <button type="button" class="setlist__play songs-modal__play" data-preview="<?= h(album_key($rep['src'], $rep['tid'])) ?>" aria-label="30秒試聴" title="30秒試聴"><?= icon('play_arrow', 'icon--fill') ?></button>
+                            <?php endif; ?>
+                            <?php if (tab_allowed()): // TAB 譜へ。TAB がある曲は塗りつぶし ?>
+                                <a class="setlist__play songs-modal__play songs-modal__tab" href="<?= h($g['tab_url']) ?>" aria-label="TAB 譜" title="TAB 譜"><?= tab_icon($g['tabs'] > 0) ?></a>
+                            <?php endif; ?>
+                        </div>
                     <?php endif; ?>
                 </div>
                 <div class="songs-row__meta muted small">
                     <span>演奏回数 <?= (int)$g['plays'] ?></span>
                     <span>最終演奏日 <?= $g['last'] !== null ? h(fmt_date($g['last'])) : '-' ?></span>
-                    <span>TAB 譜 <?= (int)$g['tabs'] ?></span>
+                    <?php if (!tab_allowed()): ?><span>TAB 譜 <?= (int)$g['tabs'] ?></span><?php endif; ?>
                     <?php if ($multi): ?><span>バージョン <?= count($g['versions']) ?></span><?php endif; ?>
                 </div>
                 <?php if (!$multi && $g['versions'][0]['fans']): // 1バージョンの曲は演奏回数の下の段に。複数バージョンは版ごとに出す ?>

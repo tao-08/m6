@@ -208,7 +208,13 @@ a:hover { color: var(--accent); }
   border: 1px solid var(--border);
   background: var(--surface-2); }
 .usermenu__admin-label { padding: 2px 4px 4px; font-size: var(--fs-2xs); font-weight: 700; letter-spacing: .04em; color: var(--muted); }
-.usermenu__panel .usermenu__admin a:hover { background: var(--surface); }
+.usermenu__panel .usermenu__admin a:hover, .usermenu__panel .usermenu__admin .linkbtn:hover { background: var(--surface); }
+/* 一般ユーザー表示（管理者のプレビュー。preview.php）の帯。ヘッダーの中に置くので、スクロールしても上に残る */
+.preview-bar { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 6px 16px;
+  background: var(--accent); color: #fff; font-size: var(--fs-sm); font-weight: 700; }
+.preview-bar__label { display: inline-flex; align-items: center; gap: 6px; }
+.preview-bar form { margin: 0; }
+.preview-bar__btn { background: #fff; color: var(--accent); border-color: transparent; }
 .linkbtn { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; width: 100%; }
 
 /* ===== 4. 文字・見出し ===== */
@@ -435,7 +441,7 @@ input, select, textarea { font: inherit; color: inherit; }
 /* プルダウンの中身（option）は背景が透明のままだと、Windows の Chrome などで「白い背景に白い文字」になり
    ダークモードで読めなくなる。文字色と背景色を両方テーマの色で指定しておく */
 option, optgroup { background-color: var(--surface); color: var(--text); }
-.search, .field input, .board-poll-edit input, .game-ranking__name-edit input, .field select, .field textarea, .member-row-edit input, .member-row-edit select, .table--edit input, .table--edit select, .modal--sheet input, .modal--sheet select, .survey-cell-form input:not([type="checkbox"]), .survey-access input[name="add"], .setlist-detect select, .yt-drive input, .eat-filter select, .eat-picked input {
+.search, .field input, .board-poll-edit input, .game-ranking__name-edit input, .field select, .field textarea, .member-row-edit input, .member-row-edit select, .table--edit input, .table--edit select, .modal--sheet input, .modal--sheet select, .survey-cell-form input:not([type="checkbox"]), .survey-access input[name="add"], .setlist-detect select, .yt-drive input, .eat-filter select, .eat-picked input, .notice-cat__rename input {
   width: 100%; padding: 10px 13px; border-radius: var(--r-md); border: 1px solid var(--border);
   background: var(--surface); color: var(--text); font-size: var(--fs-md); min-width: 0;
 }
@@ -573,6 +579,10 @@ button.tab { border: 0; background: none; font: inherit; font-weight: 800; font-
 .table--tt tr.tt-break .icon { font-size: 18px; vertical-align: middle; }
 .table--tt tr .drag-handle .icon { font-size: 1.2em; vertical-align: 0; } /* ≡ は休憩の行もバンドの行と同じ大きさ */
 .tt-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.table--tt .tt-members-edit { display: none; } /* ✎ はスマホだけ（下の @media）。楽器のラベルは PC も出演者の上に出す */
+.table--tt .tt-inst, .table--tt .tt-badges { margin-bottom: 2px; }
+.table--tt .tt-badges { display: block; }
+.table--tt .tt-inst-edit { display: none; } /* 楽器の欄はシートの中だけで見せる */
 /* 追随のトグル（「開始」の見出しの中の小さいアイコンボタン）。ON は色付き、OFF（aria-pressed="false"）は薄く */
 .tt-follow { display: inline-flex; align-items: center; margin-left: 4px; padding: 2px; border: 0; border-radius: var(--r-sm); background: none; color: var(--accent); cursor: pointer; vertical-align: middle; }
 .tt-follow .icon { font-size: 16px; }
@@ -952,6 +962,13 @@ span:is(.chapter-years__act, .chapter-years__state) { display: inline-flex; alig
 .btn.job-retry { width: var(--label-h); height: var(--label-h); padding: 0; margin-left: 4px; display: inline-grid; place-items: center; vertical-align: middle; border-radius: var(--r-full); } /* 失敗の右の再試行（setlist_jobs.php の上の表）: 状態のラベルと同じ高さの白い丸 */
 .job-retry .icon { font-size: 14px; vertical-align: 0; }
 .table.table--jobs :is(th, td) { padding-block: 4px; } /* 解析中の表（setlist_jobs.php の上）: 行を低く */
+/* 為替レートの入力（gemini_usage.php） */
+.usage-rate .field { display: flex; align-items: center; gap: 8px; }
+.usage-rate .field input { width: 6em; text-align: right; }
+/* 詳細シートの「項目 / 値」の並び（gemini_usage.php） */
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 8px 20px; margin: 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 /* 見出しの進み具合（解析済み / 全本数） */
 .job-progress { display: inline-block; width: 48px; height: 4px; border-radius: var(--r-full); background: var(--surface-2); overflow: hidden; }
 .job-progress > span { display: block; height: 100%; background: var(--ok); }
@@ -1112,6 +1129,31 @@ span:is(.chapter-years__act, .chapter-years__state) { display: inline-flex; alig
 .yt-assign { margin: 0; }
 .yt-assign .youtube-icon { width: 20px; height: 14px; }
 .yt-leftover { margin: 0 0 8px; padding-left: 20px; line-height: 1.9; }
+.yt-picks { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 0; align-items: center; } /* 1バンドの動画の欄を縦に並べる。右の列は＋ボタン（一番下の欄の隣）。どの欄も同じ幅にそろう */
+.yt-pick { display: contents; }
+.yt-pick .live-pick, .yt-pick select { grid-column: 1; min-width: 0; width: 100%; }
+.yt-pick .live-pick--inline { display: block; } /* 中身の幅の ○--inline にならず、欄いっぱいに広げる（長い名前は … で切る） */
+.yt-pick .live-pick--inline .live-pick__btn { width: 100%; padding: 10px 13px; font-weight: 400; }
+.yt-pick .btn { grid-column: 2; margin-left: 6px; }
+.table--yt td.num { white-space: nowrap; } /* 出順（2/10）を折り返さない */
+/* 未割り当ての動画: 画面の右下に浮かせる（左下は 戻る・元に戻す が使う） */
+.yt-float { position: fixed; right: 16px; bottom: var(--fab-base); z-index: 25; width: min(360px, calc(100vw - 32px)); max-height: 45vh; overflow: auto;
+  background: var(--surface, #fff); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--shadow); padding: 8px 12px; }
+/* 0 本になったら、置いたまま下へ滑りながら透明にして消す（[hidden] の display: none !important では動きが付けられない。.undo-float と同じ） */
+.yt-float { transition: opacity var(--t-base) ease, translate var(--t-base) ease, visibility var(--t-base); }
+.yt-float[hidden] { display: block !important; opacity: 0; translate: 0 12px; visibility: hidden; pointer-events: none; }
+@starting-style { .yt-float { opacity: 0; translate: 0 12px; } }
+@media (prefers-reduced-motion: reduce) { .yt-float { transition: none; } }
+@media (max-width: 760px) { /* スマホは幅いっぱいで「← 前のページ」・↶↷ と重なるので、それらの上に積む（変数は上の「画面の下に浮く部品」） */
+  .yt-float { bottom: calc(var(--fab-base) + var(--fab-undo) + var(--fab-back)); max-height: 35vh; }
+}
+/* 開け閉めを滑らかに（::details-content と interpolate-size に対応したブラウザだけ。ほかは今までどおり一瞬で開く） */
+.yt-float { interpolate-size: allow-keywords; }
+.yt-float::details-content { block-size: 0; overflow: clip; transition: block-size var(--t-base) ease, content-visibility var(--t-base) allow-discrete; }
+.yt-float[open]::details-content { block-size: auto; }
+@media (prefers-reduced-motion: reduce) { .yt-float::details-content { transition: none; } }
+.yt-float > summary { cursor: pointer; font-weight: 600; font-size: var(--fs-sm); }
+.yt-float .yt-leftover { margin: 6px 0 0; font-size: var(--fs-sm); line-height: 1.6; }
 .slot__meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 0; font-size: var(--fs-xs); color: var(--muted); }
 .band-note { color: var(--text); } /* バンドのメモ（band.note）。鍵盤の貸出だけでなく何でも書く */
 .slot--mine .slot__body { border-color: color-mix(in srgb, var(--accent) 55%, transparent);
@@ -1533,11 +1575,8 @@ input[type="checkbox"], .field input[type="radio"] { accent-color: var(--accent)
 .table--edit input, .table--edit select { padding: 7px 9px; font-size: var(--fs-md); border-radius: var(--r-md); }
 .table--edit td:first-child, .table--edit th:first-child { padding-left: 20px; }
 .table--edit input[type="checkbox"] { width: 18px; height: 18px; padding: 0; }
-/* 自動保存の入力欄（admin_artists.php。app.js の setupArtistAutosave）: 保存中・保存済み・失敗を枠の色で知らせる */
-.table--edit input.autosave, .modal--sheet input.autosave { min-width: 9em; transition: border-color var(--t-base), box-shadow var(--t-base); }
-.table--edit input.autosave.is-saving, .modal--sheet input.autosave.is-saving { border-color: var(--muted); }
-.table--edit input.autosave.is-saved, .modal--sheet input.autosave.is-saved { border-color: var(--ok); box-shadow: 0 0 0 3px var(--ok-bg); }
-.table--edit input.autosave.is-error, .modal--sheet input.autosave.is-error { border-color: var(--danger); background: var(--danger-bg); }
+/* アーティストの名前・ふりがな・別称の欄（admin_artists.php）。保存の状態は画面右下のアイコン（共通の自動保存） */
+.table--edit input.autosave, .modal--sheet input.autosave { min-width: 9em; }
 .input-num { width: 64px !important; }
 .input-year { width: calc(4ch + 40px) !important; } /* 西暦4桁と、左右の余白・上下の矢印ぶんだけ */
 .entry-actions { padding: 0 20px 18px; flex-wrap: wrap; }
@@ -1581,7 +1620,36 @@ button.flag-toggle { border: 0; background: none; font: inherit; } /* 確認済�
 .audio-player__edit + .confirm-form { margin-left: 0; }
 /* 旗の注意（band.php / band_edit.php）: 文とボタンを横に並べる */
 .check-flag { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+/* 出演者の編集シート（timetable_edit.php・スマホ）: 1人 = 楽器ラベル + 名前の入力欄。入力欄は JS が行から移してくる */
+.tt-sheet__list { display: grid; gap: 10px; }
+.tt-sheet__row { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 4px 8px; }
+.tt-sheet__label { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 2px; padding: 4px; border: 0; border-radius: var(--r-sm); background: none; cursor: pointer; }
+.tt-sheet__label:hover, .tt-sheet__row.is-open .tt-sheet__label { background: var(--surface-2); }
+.tt-sheet__row .name-input { width: 100%; }
+.tt-sheet__row .tt-inst-edit { display: none; grid-column: 2; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tt-sheet__row.is-open .tt-inst-edit { display: flex; }
+.tt-sheet__row.is-open .tt-inst-edit select { flex: 1 1 8em; min-width: 0; }
+/* セトリに出ている人: グレーアウト（名前も楽器も変えられない） */
+/* 動き: シートの行は少し遅れて出る / 楽器の欄は開くとき・ラベルは入れ替わるときにふわっと */
+.tt-sheet__row { animation: ttb-in var(--t-base) ease-out backwards; animation-delay: calc(min(var(--i, 0), 8) * var(--t-fast) / 4); }
+.tt-sheet__row.is-open .tt-inst-edit { animation: soft-in var(--t-base) ease-out; }
+.tt-sheet__label .part { animation: ttb-pop-in var(--t-base) ease-out; }
+.tt-sheet__label { transition: background-color var(--t-fast) ease; }
+@media (prefers-reduced-motion: reduce) { .tt-sheet__row, .tt-sheet__row.is-open .tt-inst-edit, .tt-sheet__label .part { animation: none; } }
+.tt-sheet__row.is-locked > :not(.tt-lock-warn) { opacity: .5; } /* ⚠ は薄くしない */
+.tt-sheet__row.is-locked .tt-sheet__label { cursor: default; }
 .tt-omnibus { display: inline-flex; align-items: center; gap: 2px; cursor: pointer; }
+/* 確認依頼のモーダル（timetable_edit.php）: 旗のスイッチ + 理由 + 対象 */
+#tt-check-sheet .check-picker { align-items: center; gap: 10px; }
+#tt-check-sheet .check-picker__label { font-weight: 700; cursor: pointer; }
+/* オムニバスの切り替え（管理者の新しい見た目 .tt-v2）: アイコンだと意味が分からないので「オムニバス」の文字のピル。ON で赤く塗る */
+.tt-v2 .tt-omnibus { position: relative; gap: 0; padding: 0 9px; border: 1px solid var(--border); border-radius: var(--r-full); background: var(--surface);
+  color: var(--muted); font: 700 var(--fs-xs)/1 var(--font); white-space: nowrap; cursor: pointer; transition: background-color var(--t-fast) ease, border-color var(--t-fast) ease, color var(--t-fast) ease; }
+.tt-v2 .tt-omnibus input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.tt-v2 .tt-omnibus:hover { color: var(--text); }
+.tt-v2 .tt-omnibus:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.tt-v2 .tt-omnibus:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tt-v2 .tt-omnibus:has(input:disabled) { cursor: default; opacity: .7; }
 .tt-band-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; } /* タイムテーブル編集: バンド名の横に旗 */
 /* 🚩 の入力部品（check_picker）: 旗を立てたときだけ「理由」「誰について」のトグルボタンを出す。中身はチェックボックス */
 .check-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
@@ -1789,6 +1857,7 @@ button.history-row__main:hover { background: var(--surface-2); }
 .modal[open]::backdrop { background: rgb(0 0 0 / .45); }
 @starting-style { .modal[open]::backdrop { background: rgb(0 0 0 / 0); } }
 .modal__body { padding: 22px; }
+.modal__body p { white-space: pre-line; } /* 確認文の中の改行をそのまま出す（askYesNo） */
 .modal__title { margin: 0 0 6px; font-size: var(--fs-xl); }
 .modal .form-grid { grid-template-columns: 1fr 1.6fr; margin-top: 14px; }
 .modal .flash { margin: 12px 0 0; }
@@ -1813,13 +1882,19 @@ button.history-row__main:hover { background: var(--surface-2); }
 .sheet__label { font-size: var(--fs-sm); color: var(--muted); }
 .modal--sheet form.row-form input, .modal--sheet form.row-form select { min-width: 0; }
 .sheet__foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding-top: 14px; border-top: 1px solid var(--border); }
+/* 中央のモーダル（sheet_open の $center）: スマホでも下からでなく中央。差分の表が入る幅で、長ければ中でスクロール */
+.modal--center { width: min(640px, calc(100vw - 24px)); max-height: 88dvh; overflow: auto; }
+@media (max-width: 480px) { .modal--center .modal__body { padding: 16px; } }
+/* 開いている間は後ろをスクロールさせない。モーダルの中の端まで来ても後ろへ伝えない */
+html:has(dialog.modal[open]) { overflow: hidden; }
+.modal { overscroll-behavior: contain; }
 /* スマホは画面の下から出るシート（親指が届く位置）。PC は普通のモーダル */
 @media (max-width: 760px) {
-  .modal--sheet { width: 100%; max-width: none; max-height: 85dvh; margin: auto 0 0; border-bottom: 0;
+  .modal--sheet:not(.modal--center) { width: 100%; max-width: none; max-height: 85dvh; margin: auto 0 0; border-bottom: 0;
     border-radius: var(--r-lg) var(--r-lg) 0 0; opacity: 1; transform: translateY(100%); }
-  .modal--sheet[open] { transform: none; }
-  @starting-style { .modal--sheet[open] { transform: translateY(100%); } }
-  .modal--sheet .modal__body { padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
+  .modal--sheet:not(.modal--center)[open] { transform: none; }
+  @starting-style { .modal--sheet:not(.modal--center)[open] { transform: translateY(100%); } }
+  .modal--sheet:not(.modal--center) .modal__body { padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
 }
 /* 初回ログインのチュートリアル（partials/tutorial.php、JS: setupTutorial）。上に画像、下に説明とページ送り */
 .tutorial { width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: hidden auto; }
@@ -2124,11 +2199,23 @@ code { background: var(--surface-2); padding: 1px 6px; border-radius: var(--r-sm
 .song-search-btn { border-color: var(--accent); padding-inline: 10px; } /* アイコンだけ */
 .song-seek-btn { gap: 4px; padding-inline: 8px; font-variant-numeric: tabular-nums; } /* 動画のこの曲の場面へ（動画から曲を検出したとき） */
 /* 動画から曲を検出したとき: バンドの動画をヘッダーの下に浮かせて残し、試聴と聴き比べる */
-.detect-player { position: sticky; top: 70px; z-index: 6; width: min(100%, 360px); margin: 0 0 12px auto; border-radius: var(--r-md); overflow: hidden; box-shadow: var(--shadow-pop); background: var(--surface); }
+.detect-player { position: sticky; top: 70px; z-index: 6; width: min(100%, 360px); margin: 0 0 12px auto; pointer-events: none; } /* 枠そのものは透明（ボタンの左に帯を出さない）。見た目は中の body とボタンが持つ */
 .detect-player iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; background: #000; }
 .detect-player audio { display: block; width: 100%; } /* MIX から検出したとき */
 .detect-player__tabs { position: static; margin: 4px; padding: 2px; gap: 2px; box-shadow: none; } /* 2本以上のときの ①②（動画の上） */
 .detect-player__tabs .tab { padding: 2px 10px; font-size: var(--fs-xs); }
+/* 引っ込める: 動画の下の右端のボタンで出し入れ。引っ込めると動画は高さ 0 に（流れている音はそのまま）、ボタンだけ右に残る。状態は JS が is-folded で付ける */
+.detect-player__bar { display: flex; align-items: center; gap: 2px; margin: 0 0 0 auto; padding: 4px 12px 6px; border: 0; border-radius: 0 0 var(--r-md) var(--r-md); background: var(--surface); box-shadow: var(--shadow-pop); color: var(--muted); cursor: pointer; pointer-events: auto; }
+.detect-player__bar:hover { color: var(--text); }
+.detect-player__bar > .icon:last-child { transition: transform var(--t-base) var(--ease-out); transform: rotate(180deg); }
+.detect-player.is-folded { width: fit-content; }
+.detect-player.is-folded .detect-player__bar { border-radius: var(--r-full); padding: 6px 10px; }
+.detect-player.is-folded .detect-player__body { box-shadow: none; border-radius: 0; }
+.detect-player.is-folded .detect-player__bar > .icon:last-child { transform: none; }
+.detect-player__body { pointer-events: auto; border-radius: var(--r-md) var(--r-md) 0 var(--r-md); overflow: hidden; box-shadow: var(--shadow-pop); background: var(--surface); display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--t-base) ease, visibility 0s; }
+.detect-player__body > * { min-height: 0; overflow: hidden; }
+.detect-player.is-folded .detect-player__body { grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows var(--t-base) ease, visibility 0s linear var(--t-base); }
+@media (prefers-reduced-motion: reduce) { .detect-player__bar > .icon:last-child, .detect-player__body { transition: none; } }
 /* ドラッグ中（.song-list.is-sorting）: アーティスト欄・検索ボタンも横に縮めて消す（行の隙間ぶんは負の margin で詰める） */
 .song-card__artist, .song-search-btn, .song-lyrics-search, .song-card__delete { transition: flex-basis var(--t-base) ease, width var(--t-base) ease, min-width var(--t-base) ease, padding var(--t-base) ease, margin var(--t-base) ease, opacity var(--t-fast) ease, border-width var(--t-base) ease; }
 .song-list.is-sorting .song-card__artist, .song-list.is-sorting .song-search-btn, .song-list.is-sorting .song-lyrics-search, .song-list.is-sorting .song-card__delete { flex: 0 0 0; min-width: 0; width: 0; padding-inline: 0; border-width: 0; margin-left: -10px; opacity: 0; overflow: hidden; white-space: nowrap; pointer-events: none; }
@@ -2138,6 +2225,7 @@ code { background: var(--surface-2); padding: 1px 6px; border-radius: var(--r-sm
   .song-list.is-sorting .song-card__artist, .song-list.is-sorting .song-search-btn, .song-list.is-sorting .song-lyrics-search, .song-list.is-sorting .song-card__delete { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .song-card__artist, .song-search-btn, .song-lyrics-search, .song-card__delete { transition: none; } }
+.song-list.is-sorting :is([data-detect-retry], .song-seek-btn) { display: none; } /* ドラッグ中: 再試行と動画・MIX の ▶ も隠す */
 /* 曲の編集: 紐付けた曲のジャケット（紐付けていなければ ♪） */
 .song-thumb { position: relative; width: 40px; height: 40px; flex: none; border-radius: var(--r-sm); overflow: hidden;
   background: var(--surface-2); color: var(--muted); font-size: var(--fs-lg); }
@@ -2549,9 +2637,9 @@ body:has(.back-fabs:not(.back-fabs--ghost) .back-fab) { --fab-back: var(--fab-st
 body:has(.back-fabs:not(.back-fabs--ghost) .back-fab ~ .back-fab) { --fab-back: calc(var(--fab-step) * 2); }
 @media (max-width: 760px) {
   body { --fab-base: calc(var(--fab-nav) + env(safe-area-inset-bottom)); } /* 画面下のタブバーの上 */
-  body:has(.songs-form, .back-fabs--lift) { --fab-base: calc(var(--fab-nav) + var(--fab-lift) + env(safe-area-inset-bottom)); } /* 保存ボタン（.sticky-actions）のさらに上 */
+  body:has(.songs-form, .back-fabs--lift, .entry-save) { --fab-base: calc(var(--fab-nav) + var(--fab-lift) + env(safe-area-inset-bottom)); } /* 保存ボタン（.sticky-actions）のさらに上 */
 }
-.back-fabs { position: fixed; left: 16px; bottom: calc(var(--fab-base) + var(--fab-undo)); z-index: 25; /* ヘッダー(20)より手前、スマホの下ナビ(30)より奥 */
+.back-fabs { position: fixed; left: 16px; bottom: calc(var(--fab-base) + var(--fab-undo)); z-index: 19; /* ヘッダー(20)より奥（上に重ならない）。本文の浮く部品(最大15)より手前 */
   display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
   transition: opacity var(--t-base) ease, bottom var(--t-base) ease; } /* スクロールで消える・戻る、ボタンが出る・消えるは全部同じ 0.25 秒の ease。↶↷ が出る・消えるときは上下に滑る */
 .back-fab { display: inline-flex; align-items: center; gap: 4px; max-width: min(50vw, 260px); padding: 8px 14px 8px 10px; border-radius: var(--r-full);
@@ -2562,7 +2650,7 @@ body:has(.back-fabs:not(.back-fabs--ghost) .back-fab ~ .back-fab) { --fab-back: 
 .back-fab.is-leaving { animation: back-fab-out var(--t-base) ease both; }
 @keyframes back-fab-in { from { opacity: 0; } } /* to を書かない = いつもの透明度（PC の半透明）まで */
 @keyframes back-fab-out { to { opacity: 0; } }
-.back-fabs--ghost { z-index: 24; pointer-events: none; } /* 前のページのボタン（消えるだけ）。今のボタンの後ろ */
+.back-fabs--ghost { z-index: 18; pointer-events: none; } /* 前のページのボタン（消えるだけ）。今のボタンの後ろ */
 /* スマホ（指で操作する画面）で文字を入力中（= キーボードが出ている）は、戻るボタンと下のナビを隠す（入力欄や候補に重なって邪魔なので）
    :has() = 「中にフォーカス中の入力欄がある body」。チェックボックスやボタンはキーボードが出ないので除く */
 @media (hover: none) and (pointer: coarse) {
@@ -2999,7 +3087,7 @@ body:has(.back-fabs:not(.back-fabs--ghost) .back-fab ~ .back-fab) { --fab-back: 
 .notice-banner__text { flex: 1; min-width: 0; display: grid; font-weight: 600; font-size: var(--fs-md); }
 .notice-banner__text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .notice-cat { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.notice-cat__rename { display: flex; align-items: center; gap: 6px; flex: 1; }
+.notice-cat__rename { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; } /* min-width: 0 がないと、スマホで中の欄の幅のまま縮まずカードからはみ出す */
 .notice-cat__rename input { flex: 1; min-width: 0; }
 
 /* お知らせ: カテゴリ切り替えのふわっと表示（hidden が外れるたびに動く）と、管理者用のトグルカード */
@@ -3352,17 +3440,46 @@ button.ttb-m { cursor: pointer; text-decoration: underline dotted; }
   .tt-form .legend .icon { font-size: 14px; }
   .tt-form .table-scroll { margin: 0; border-radius: 0 0 var(--r-lg) var(--r-lg); }
 
-  .table--tt {
+  /* 管理者以外: 今までの見た目（左の5列が画面に収まり、出演者は右へスクロール） */
+  .tt-form:not(.tt-v2) .table--tt {
     --tt-w1: 28px; --tt-w2: 20px; --tt-wt: 62px; /* ≡ / 順 / 開始・終了 */
     --tt-name: max(150px, calc(100vw - 8px - var(--tt-w1) - var(--tt-w2) - 2 * var(--tt-wt))); /* バンド名 = 残り全部（画面幅 - 表の外の余白 8px） */
   }
-  .table--tt th, .table--tt td { padding: 6px 3px; box-sizing: border-box; }
-  .table--tt th { padding-block: 8px; white-space: nowrap; }
-  .table--tt th:nth-child(1), .table--tt td:nth-child(1) { width: var(--tt-w1); min-width: var(--tt-w1); max-width: var(--tt-w1); padding-inline: 0; text-align: center; }
-  .table--tt th:nth-child(2), .table--tt td:nth-child(2) { width: var(--tt-w2); min-width: var(--tt-w2); max-width: var(--tt-w2); padding-inline: 0; text-align: center; }
-  .table--tt th:nth-child(3), .table--tt th:nth-child(4), .table--tt td[data-time] { width: var(--tt-wt); min-width: var(--tt-wt); max-width: var(--tt-wt); }
-  .table--tt th:nth-child(5), .table--tt td:nth-child(5) { width: var(--tt-name); min-width: var(--tt-name); }
-  .table--tt td:nth-child(n+6) { min-width: 120px; } /* 出演者（右へスクロール） */
+  .tt-form:not(.tt-v2) .table--tt th, .tt-form:not(.tt-v2) .table--tt td { padding: 6px 3px; box-sizing: border-box; }
+  .tt-form:not(.tt-v2) .table--tt th { padding-block: 8px; white-space: nowrap; }
+  .tt-form:not(.tt-v2) .table--tt th:nth-child(1), .tt-form:not(.tt-v2) .table--tt td:nth-child(1) { width: var(--tt-w1); min-width: var(--tt-w1); max-width: var(--tt-w1); padding-inline: 0; text-align: center; }
+  .tt-form:not(.tt-v2) .table--tt th:nth-child(2), .tt-form:not(.tt-v2) .table--tt td:nth-child(2) { width: var(--tt-w2); min-width: var(--tt-w2); max-width: var(--tt-w2); padding-inline: 0; text-align: center; }
+  .tt-form:not(.tt-v2) .table--tt th:nth-child(3), .tt-form:not(.tt-v2) .table--tt th:nth-child(4), .tt-form:not(.tt-v2) .table--tt td[data-time] { width: var(--tt-wt); min-width: var(--tt-wt); max-width: var(--tt-wt); }
+  .tt-form:not(.tt-v2) .table--tt th:nth-child(5), .tt-form:not(.tt-v2) .table--tt td:nth-child(5) { width: var(--tt-name); min-width: var(--tt-name); }
+  .tt-form:not(.tt-v2) .table--tt td:nth-child(n+6) { min-width: 120px; } /* 出演者（右へスクロール） */
+  /* 1バンド = 1枚のカード（横スクロールなし）: 1行目 ≡ 順 開始 終了 / 2行目 バンド名 + 旗・オムニバス・✎ / 3行目〜 出演者（小さく並べる。✎ で入力欄に切り替え） */
+  .tt-v2 .table--tt, .tt-v2 .table--tt thead, .tt-v2 .table--tt tbody { display: block; width: 100%; }
+  .tt-v2 .table--tt tr { display: flex; flex-wrap: wrap; align-items: center; padding: 6px 6px 8px; border-bottom: 1px solid var(--border); }
+  .tt-v2 .table--tt th, .tt-v2 .table--tt td { display: block; box-sizing: border-box; min-width: 0; padding: 3px; border: 0; }
+  .tt-v2 .table--tt th { padding-block: 4px; white-space: nowrap; }
+  .tt-v2 .table--tt th:nth-child(1), .tt-v2 .table--tt td:nth-child(1) { flex: 0 0 28px; padding: 0; text-align: center; }
+  .tt-v2 .table--tt th:nth-child(2), .tt-v2 .table--tt td:nth-child(2) { flex: 0 0 22px; padding: 0; text-align: center; }
+  .tt-v2 .table--tt th:nth-child(3), .tt-v2 .table--tt th:nth-child(4), .tt-v2 .table--tt td[data-time] { flex: 0 0 66px; } /* 24時間表記の「11:00」が収まる幅 */
+  /* バンド名のセルは箱を持たせず（display: contents）、中の 旗・オムニバス・バンド名・✎ を行の部品として order で並べる:
+     1行目 ≡ 順 開始 終了 旗 オムニバス / 2行目 バンド名 / 3行目〜 出演者（✎ は右端） */
+  .tt-v2 .table--tt td[data-contents], .tt-v2 .table--tt .tt-band-name { display: contents; }
+  .tt-v2 .table--tt tr:not(.tt-break) > td:nth-child(2) { order: 1; }
+  .tt-v2 .table--tt tr:not(.tt-break) > td[data-time] { order: 2; }
+  .tt-v2 .table--tt .tt-omnibus { order: 4; flex: none; margin-left: 8px; }
+  .tt-v2 .table--tt .check-picker { order: 5; flex: none !important; margin-left: 8px; } /* オムニバスの右。旗を立てても1行目のまま（理由・対象はモーダル） */
+  .tt-v2 .table--tt .tt-band-name > input { order: 6; flex: 1 1 100%; width: auto; min-width: 0; margin-block: 4px 2px; } /* 下 2px: 出演者との間 */
+  .tt-v2 .table--tt tr:not(.tt-break) > td:nth-child(n+6) { order: 7; }
+  .tt-v2 .table--tt .tt-members-edit .icon { vertical-align: 0; line-height: 1; }
+  .tt-v2 .table--tt thead { display: none; } /* 見出し行は無し（連動は上のボタン列へ） */
+  .tt-v2 .table--tt .tt-members-edit { display: inline-grid; place-items: center; order: 8; flex: none; width: 28px; height: 28px; min-width: 0; padding: 0; margin-left: auto; }
+  .tt-v2 .table--tt .check-picker__body, .tt-v2 .table--tt .check-picker__label { display: none !important; } /* 理由・対象はモーダルで */
+  /* 出演者: 枠なしの小さな文字（楽器ラベル + 名前）で並べる。押すとシートで編集。空の欄は出さない */
+  .tt-v2 .table--tt td:nth-child(n+6) { display: flex; align-items: center; gap: 3px; flex: 0 1 auto; padding: 1px 6px 1px 0; cursor: pointer; }
+  .tt-v2 .table--tt td:nth-child(n+6).is-blank { display: none; }
+  .tt-v2 .table--tt td:nth-child(n+6) .tt-badges { display: inline-flex; gap: 2px; flex: none; margin: 0; }
+  .tt-v2 .table--tt td:nth-child(n+6) .tt-badges .part { min-width: 0; padding-inline: 5px; font-size: var(--fs-2xs); }
+  .tt-v2 .table--tt td:nth-child(n+6) input.name-input { flex: 0 1 auto; width: 6em; min-width: 0; height: auto; padding: 0; border: 0; background: none; box-shadow: none; pointer-events: none; font-size: var(--fs-sm) !important; font-weight: 400; text-overflow: clip; }
+  @supports (field-sizing: content) { .tt-v2 .table--tt td:nth-child(n+6) input.name-input { width: auto; field-sizing: content; max-width: 9em; } }
   .table--tt .drag-handle { padding: 8px 2px; font-size: var(--fs-2xl); } /* 指で押しやすい高さ */
   .table--tt .tt-follow { margin-left: 0; padding: 0; }
   .table--tt .tt-follow .icon { font-size: 14px; }
@@ -3381,9 +3498,50 @@ button.ttb-m { cursor: pointer; text-decoration: underline dotted; }
   .table--tt .tt-band-name > .check-picker:has(.flag-toggle input:checked) { flex-basis: 100%; }
   .table--tt .check-picker__body { min-width: 0; }
 
+  /* 休憩: 1行（≡ ◯ 開始 終了 名前 ✕） */
+  .tt-v2 .table--tt tr.tt-break { flex-wrap: nowrap; padding-block: 4px; background: var(--surface-2); }
+  .tt-v2 .table--tt tr.tt-break td { background: none; }
+  .tt-v2 .table--tt tr.tt-break td[data-time] { flex: 0 0 62px; }
+  .tt-v2 .table--tt tr.tt-break td:nth-child(5) { flex: 1 1 0; }
+  .tt-v2 .table--tt tr.tt-break td[data-break-fill] { flex: 0 0 auto; }
+  /* 保存ボタンは右下に小さく（行を隠さない） */
+  .tt-v2 .sticky-actions { width: max-content; flex-wrap: nowrap; padding: 5px; bottom: calc(var(--fab-nav) + 6px); }
+  .tt-v2 .sticky-actions .btn { flex: 0 0 auto; padding-inline: 18px; }
+
   /* 休憩の「この行を消す」: アイコンだけ */
   .table--tt [data-break-fill] .btn { font-size: 0; padding: 6px; gap: 0; }
   .table--tt [data-break-fill] .btn .icon { font-size: 20px; }
+}
+
+/* タイムテーブル編集（管理者の新しい見た目 .tt-v2）の PC 表示: スマホと同じカード型。出演者は小さな文字で並べ、✎ かタップで中央のモーダルで編集 */
+@media (min-width: 601px) {
+  .tt-v2 .table--tt, .tt-v2 .table--tt thead, .tt-v2 .table--tt tbody { display: block; width: 100%; }
+  .tt-v2 .table--tt tr { display: flex; flex-wrap: wrap; align-items: center; padding: 8px 12px 10px; border-bottom: 1px solid var(--border); }
+  .tt-v2 .table--tt th, .tt-v2 .table--tt td { display: block; box-sizing: border-box; min-width: 0; padding: 4px; border: 0; }
+  .tt-v2 .table--tt thead { display: none; } /* 見出し行は無し（連動は上のボタン列へ） */
+  .tt-v2 .table--tt td:nth-child(1) { flex: 0 0 36px; padding: 0; text-align: center; }
+  .tt-v2 .table--tt td:nth-child(2) { flex: 0 0 28px; padding: 0; text-align: center; }
+  .tt-v2 .table--tt td[data-time] { flex: 0 0 140px; }
+  .tt-v2 .table--tt td[data-contents], .tt-v2 .table--tt .tt-band-name { display: contents; }
+  .tt-v2 .table--tt tr:not(.tt-break) > td:nth-child(2) { order: 1; }
+  .tt-v2 .table--tt tr:not(.tt-break) > td[data-time] { order: 2; }
+  .tt-v2 .table--tt .tt-omnibus { order: 4; flex: none; margin-left: 8px; }
+  .tt-v2 .table--tt .check-picker { order: 5; flex: none !important; margin-left: 10px; }
+  .tt-v2 .table--tt .tt-band-name > input { order: 6; flex: 1 1 100%; width: auto; min-width: 0; margin-block: 4px 2px; } /* 下 2px: 出演者との間 */
+  .tt-v2 .table--tt tr:not(.tt-break) > td:nth-child(n+6) { order: 7; }
+  .tt-v2 .table--tt .tt-members-edit .icon { vertical-align: 0; line-height: 1; }
+  .tt-v2 .table--tt .tt-members-edit { display: inline-grid; place-items: center; order: 8; flex: none; width: 28px; height: 28px; min-width: 0; padding: 0; margin-left: auto; }
+  .tt-v2 .table--tt .check-picker__body, .tt-v2 .table--tt .check-picker__label { display: none !important; } /* 理由・対象はモーダルで */
+  .tt-v2 .table--tt td:nth-child(n+6) { display: flex; align-items: center; gap: 3px; flex: 0 1 auto; padding: 1px 10px 1px 0; cursor: pointer; }
+  .tt-v2 .table--tt td:nth-child(n+6).is-blank { display: none; }
+  .tt-v2 .table--tt td:nth-child(n+6) .tt-badges { display: inline-flex; gap: 2px; flex: none; margin: 0; }
+  .tt-v2 .table--tt td:nth-child(n+6) .tt-badges .part { min-width: 0; padding-inline: 5px; font-size: var(--fs-2xs); }
+  .tt-v2 .table--tt td:nth-child(n+6) input.name-input { flex: 0 1 auto; width: 6em; min-width: 0; height: auto; padding: 0; border: 0; background: none; box-shadow: none; pointer-events: none; font-size: var(--fs-sm); font-weight: 400; text-overflow: clip; }
+  @supports (field-sizing: content) { .tt-v2 .table--tt td:nth-child(n+6) input.name-input { width: auto; field-sizing: content; max-width: 9em; } }
+  .tt-v2 .table--tt tr.tt-break { flex-wrap: nowrap; padding-block: 6px; background: var(--surface-2); }
+  .tt-v2 .table--tt tr.tt-break td { background: none; }
+  .tt-v2 .table--tt tr.tt-break td:nth-child(5) { flex: 1 1 0; }
+  .tt-v2 .table--tt tr.tt-break td[data-break-fill] { flex: 0 0 auto; }
 }
 
 /* タイムテーブル作成: 登場・ポップアップ・操作のアニメーション */
@@ -3590,7 +3748,7 @@ button.ttb-m { cursor: pointer; text-decoration: underline dotted; }
  *   ・横の余白・文字サイズ・色は各クラスのまま。新しいラベルを作るときは、このリストに足す
  *   ・文中に置くラベルは .label-inline を足す（周りの文字サイズに追従して、行の中央に揃う）
  * ===================================================================== */
-:is(.part, .tag:not(.tag--flag), .se-mark, .check-badge, .job-state, .pill, .sch-step__ok, .survey-chip) {
+:is(.part, .tag:not(.tag--flag), .se-mark, .check-badge, .job-state, .pill, .sch-step__ok, .survey-chip, .tt-v2 .tt-omnibus) {
   display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
   min-height: var(--label-h); line-height: 1;
   padding-top: max(1px, .1em) !important; padding-bottom: 0 !important;
@@ -3780,30 +3938,75 @@ span.signal { cursor: default; }
 .undo-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; margin-bottom: 16px; }
 .board-post__meta--wrap { flex-wrap: wrap; } /* 通報の管理: 長いスレッド名や名義でスマホからはみ出さない */
 
-/* 自動保存の状態（右下に1つだけ。assets/app_form.js の setupAutoform）。説明は data-tip。押せない要素なので cursor を指定する */
-.autoform-status { position: fixed; right: 16px; bottom: var(--fab-base); z-index: 26; display: grid; place-items: center; width: 40px; height: 40px;
-  border-radius: var(--r-full); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-sm); color: var(--muted);
+/* 自動保存の状態（assets/app_form.js の setupAutoform）。左下の「元に戻す / やり直す」（.undo-float）の中に、ボタンの隣で出す。説明は data-tip。押せない要素なので cursor を指定する */
+.autoform-status { display: grid; place-items: center; width: 36px; height: 36px; flex: none; color: var(--muted); /* 背景・枠なし（タイムテーブル作成の .ttb-status と同じ雲） */
   cursor: default; transition: opacity var(--t-slow) ease, color var(--t-fast) ease; }
+.autoform-status .icon { font-size: 24px; }
+/* 保存できた欄の枠が、緑になってゆっくり元に戻る（assets/app_form.js の flashSaved）。終わりの値は書かず、元の枠の色へ戻す */
+@keyframes saved-flash { 0%, 45% { border-color: var(--ok); box-shadow: 0 0 0 3px var(--ok-bg); } }
+.is-just-saved { animation: saved-flash calc(var(--t-slow) * 4) ease-out; }
+/* 元に戻す・やり直すで値が戻った欄: アクセント色で光る */
+@keyframes restored-flash { 0%, 45% { border-color: var(--accent); box-shadow: var(--ring); } }
+.is-just-restored { animation: restored-flash calc(var(--t-slow) * 4) ease-out; }
+@media (prefers-reduced-motion: reduce) { .is-just-saved, .is-just-restored { animation: none; } }
 .autoform-status[hidden] { display: none; }
 .autoform-status[data-state="saved"] { color: var(--ok); }
 .autoform-status[data-state="saving"] .icon { animation: spin .9s linear infinite; }
-.autoform-status[data-state="error"] { color: var(--danger); border-color: var(--danger); }
+.autoform-status[data-state="error"] { color: var(--danger); }
 .autoform-status.is-idle { opacity: .45; }
 .is-autoform .form-actions, .is-autoform [data-autoform-hide] { display: none; } /* 保存ボタンは JS が動かないときの保険。動いているときは隠す */
 @media (prefers-reduced-motion: reduce) { .autoform-status[data-state="saving"] .icon { animation-duration: 3s; } }
 
+.table--cards .cards__only { display: none; } /* スマホのカードだけに出す欄 */
 /* ---- 閲覧だけの表のカード型（スマホ）。PC は普通の表。td に .cards__title（1行目）・.cards__meta（2行目の小さな項目）を付ける ----
    使う表は <table class="table table--cards">。.cards__hide の列・欄はスマホで隠す */
+/* 名前を選ぶ画面: 変更・対象外のボタンを横に並べる。対象外は下の開閉枠（details）にしまう */
+.table--pick td.pick-edit form { display: inline-block; }
+.table--pick td.pick-edit form + form { margin-left: 6px; }
+.pick-skipped__list { list-style: none; margin: 0; padding: 0 16px 12px; }
+.pick-skipped__list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); }
+/* 名前を選ぶ画面（artist_names_pick.php）: スマホは入力欄を閉じておき、✎ で開く（tr.is-open）。開閉は app_ui.js の setupRowToggle */
+@media (max-width: 760px) {
+  .table--pick tr:not(.is-open) .pick-edit { display: none; }
+  .table--pick td.pick-edit { flex: 0 0 100%; margin-top: 8px; }
+  .table--pick [data-row-toggle] .icon { transition: transform var(--t-base) ease; }
+  .table--pick tr.is-open [data-row-toggle] .icon { transform: rotate(-15deg); }
+}
 @media (max-width: 760px) {
   .table--cards thead { display: none; }
   .table--cards, .table--cards tbody { display: block; }
+  .table--yt.table--cards tr.is-warn { background: var(--warn-bg); }
   .table--cards tr { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
   .table--cards tr:last-child { border-bottom: 0; }
   .table--cards td { display: block; width: auto; padding: 0; border: 0; }
   .table--cards .cards__title { order: -1; flex: 0 0 100%; font-weight: 600; overflow-wrap: anywhere; }
   .table--cards .cards__meta { color: var(--muted); font-size: var(--fs-sm); }
   .table--cards .cards__hide { display: none; }
+  .table.table--cards .cards__title--row { flex: 1 1 calc(100% - 5rem); min-width: 0; white-space: normal; }
+  .table.table--cards td.cards__meta { white-space: normal; overflow-wrap: anywhere; } /* 右端の操作（.cards__action）を同じ行に置く */
+  .table--cards .cards__action { order: -1; margin-left: auto; }
+  .table--cards td.cards__only { display: block; }
+  .table--cards tr.cards__join { border-bottom: 0; padding-bottom: 2px; } /* 同じライブの日程は1枚のカード */
+  .table--cards td.cards__note { flex: 0 0 100%; }
+  .table--cards tr.is-me { background: var(--accent-soft); } /* 自分が出たバンド。カードは行全体に敷く */
+  .table--cards tr.is-me td { background: none; }
+  .table--cards tr.cards__cont { padding-top: 2px; }
+  .table--cards td.cards__half { flex: 1 1 140px; min-width: 0; margin-top: 8px; white-space: normal; } /* 並べる欄（メンバーとセットリスト）。狭いときは縦に積む */
+  .table.table--cards td.num { width: auto; white-space: nowrap; text-align: left; } /* .table .num の width: 1% で数字が縦に割れないように */
+  .table--cards td.cards__wide { order: 1; flex: 0 0 100%; margin-top: 8px; white-space: normal; } /* 1行まるごと使う欄（プルダウン・ファイルの選択） */
+  .table--cards td.cards__wide select { min-width: 0; max-width: none; }
+  .table--cards .band-cell .live-year { display: inline; }
+  .table--cards .band-cell > * { max-width: none; }
 }
+
+/* ---- バンドの欄（artist.php の演奏履歴・search.php のバンド）: 1行目にライブ・日程、2行目にバンド名・日付。列を1つ減らして表の幅を詰める ---- */
+.table td.band-cell { min-width: 9em; white-space: normal; }
+.band-cell > * { max-width: 16em; } /* td の max-width は表では効かないので中身で止める */
+.band-cell__name { color: inherit; font-weight: 500; margin-right: .7em; overflow-wrap: anywhere; } /* バンド名は日付の左（2行目）。アーティスト名とほぼ同じなので、ライブ名より控えめに */
+.band-cell__live { font-weight: 600; color: var(--text); } /* ライブ名と日程名は1行で、バンド名の次に目立たせる */
+.band-cell__live a { color: inherit; }
+.band-cell__live .tag { position: relative; top: -.18em; } /* 太字の日本語の中央より下がって見えるので少し上げる */
+.band-cell__date { font-weight: 400; font-size: var(--fs-sm); color: var(--muted); }
 
 /* ---- アカウント管理（users.php）: 一覧は見るだけ（入学年・名前・権限・✎）。メンバー・権限・退会処理は ✎ のシートで変える
    スマホはログインID・メンバーの列を .only-wide で隠す（.table--rowedit）---- */
@@ -3829,11 +4032,14 @@ span.signal { cursor: default; }
 @media (max-width: 760px) {
   .artist-table thead { display: none; }
   .artist-table, .artist-table tbody { display: block; }
-  .artist-table tr { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--border); }
+  .artist-table tr { display: flex; align-items: center; gap: 8px; padding: 10px 8px; border-bottom: 1px solid var(--border); }
   .artist-table tr[hidden] { display: none; }
   .artist-table td, .artist-table :is(th, td):nth-child(-n+2) { display: block; width: auto; padding: 0; border: 0; position: static; }
   .artist-table td:is(:nth-child(1), :nth-child(3), :nth-child(4), :nth-child(6), :nth-child(7), :nth-child(8)) { display: none; }
-  .artist-table td:nth-child(2) { flex: 1 1 0; min-width: 0; }
+  .artist-table td:nth-child(2) { flex: 1 1 0; min-width: 0; padding-left: 8px; }
+  .artist-table .rowedit-kana { display: block; color: var(--muted); font-size: var(--fs-2xs); line-height: 1.2; }
+  .artist-table .rowedit-kana:empty { display: none; }
+  .artist-table :is(.rowedit-name, .rowedit-kana) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .artist-table td:nth-child(5), .artist-table td.only-narrow { flex: none; }
 }
 #artist-sheet input { width: 100%; }
@@ -3842,3 +4048,93 @@ span.signal { cursor: default; }
 @media (max-width: 760px) {
   .table.artist-table td.num { width: auto; } /* .table .num の width: 1% に負けない */
 }
+
+/* ---- メンバープロフィールの一括編集（members_entry.php）: スマホは1人1行（ふりがなを上に小さく・名前・入学年度・✎）。入力欄は ✎ のシートで編集する ---- */
+.entry__kana-show { display: block; color: var(--muted); font-size: var(--fs-2xs); line-height: 1.2; }
+.entry__kana-show:empty { display: none; }
+@media (max-width: 760px) {
+  .table--entry thead { display: none; }
+  .table--entry, .table--entry tbody { display: block; }
+  .table--entry tr { display: flex; align-items: center; gap: 8px; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+  .table--entry tr:last-child { border-bottom: 0; }
+  .table--entry td, .table--entry td:first-child { display: block; width: auto; padding: 0; border: 0; }
+  .table--entry td.hide-sm, .table--entry td.only-wide { display: none; }
+  /* 左から 退会のチェック → 入学年度 → 名前（長いときは折り返す）→ ✎ */
+  .table--entry .entry__retired { order: 0; flex: none; }
+  .table--entry .entry__retired input[type="checkbox"] { width: 22px; height: 22px; display: block; }
+  .table--entry .entry__year-show { order: 1; min-width: 2em; }
+  .table--entry .entry__name { order: 2; }
+  .table--entry .entry__edit { order: 4; }
+  .table--entry .entry__name { flex: 1 1 0; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .table--entry .entry__year-show { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .table--entry .entry__edit { flex: none; }
+}
+.table--entry .entry__linked { order: 3; flex: none; } /* 名前と ✎ のあいだ。右端に固定（スマホの一覧） */
+.table--entry input.is-filled { background: var(--accent-soft); border-color: var(--accent); } /* 「初出演の年度を入力」で入った欄 */
+.table--entry .entry__year-show.is-filled { color: var(--accent); font-weight: 700; background: var(--accent-soft); border-radius: var(--r-sm); text-align: center; }
+.table--entry td.entry__linked:empty { display: none; }
+
+/* 管理者のタイムテーブル編集: ドラッグ中はカードごと浮かせる（セルごとの背景・影は付けない） */
+.tt-v2 .table--tt tr.is-dragging td { background: none; box-shadow: none; }
+.tt-v2 .table--tt tr.is-dragging { position: relative; z-index: 3; background: var(--surface); box-shadow: var(--shadow-pop); border-radius: var(--r-md); }
+
+/* 管理者のタイムテーブル編集: 開始と終了の間に 〜 */
+.tt-v2 .table--tt td[data-time] + td[data-time] { position: relative; margin-left: 12px; }
+.tt-v2 .table--tt td[data-time] + td[data-time]::before { content: "〜"; position: absolute; left: -14px; top: 50%; width: 14px; transform: translateY(-50%); text-align: center; color: var(--muted); font-size: var(--fs-sm); pointer-events: none; }
+
+/* 確認依頼のモーダル: 開くと中身が順に出る。理由・対象は旗を立てたときにふわっと出る */
+.tt-check-ghost { pointer-events: none; }
+#tt-check-sheet[open] .check-picker > .flag-toggle { animation: ttb-pop-in var(--t-base) ease-out backwards; }
+#tt-check-sheet[open] .check-picker > .check-picker__label { animation: ttb-in var(--t-base) ease-out backwards; animation-delay: calc(var(--t-fast) / 4); }
+#tt-check-sheet .check-picker__body { interpolate-size: allow-keywords; overflow: hidden; height: 0; opacity: 0;
+  transition: height var(--t-base) ease, opacity var(--t-base) ease, display var(--t-base) allow-discrete; }
+#tt-check-sheet .check-picker:has(.flag-toggle input:checked) .check-picker__body { height: auto; opacity: 1; }
+@starting-style { #tt-check-sheet .check-picker:has(.flag-toggle input:checked) .check-picker__body { height: 0; opacity: 0; } }
+#tt-check-sheet .check-picker__body .pick-chip { animation: ttb-pop-in var(--t-base) ease-out backwards; }
+#tt-check-sheet .check-picker__body .pick-chip:nth-child(2) { animation-delay: calc(var(--t-fast) / 4); }
+#tt-check-sheet .check-picker__body .pick-chip:nth-child(3) { animation-delay: calc(var(--t-fast) / 2); }
+#tt-check-sheet .check-picker__body .pick-chip:nth-child(n+4) { animation-delay: calc(var(--t-fast) * .75); }
+@media (prefers-reduced-motion: reduce) { #tt-check-sheet .check-picker > *, #tt-check-sheet .check-picker__body .pick-chip { animation: none !important; } #tt-check-sheet .check-picker__body { transition: none; } }
+
+/* 管理者のタイムテーブル編集: 行の出入りと小さな動き */
+.tt-v2 .table--tt tr.tt-row-in { animation: ttb-in var(--t-base) ease-out backwards; }
+.tt-v2 .table--tt tr.tt-row-out { opacity: 0; transform: translateX(12px); transition: opacity var(--t-fast) ease, transform var(--t-fast) ease; pointer-events: none; }
+.tt-v2 .table--tt tr { transition: background-color var(--t-fast) ease; }
+.tt-v2 .table--tt input { transition: border-color var(--t-fast) ease, background-color var(--t-fast) ease, color var(--t-fast) ease; }
+.tt-v2 .table--tt .btn-move, .tt-v2 .table--tt .tt-omnibus { transition: border-color var(--t-fast) ease, color var(--t-fast) ease, background-color var(--t-fast) ease, transform var(--t-fast) ease; }
+.tt-v2 .table--tt .btn-move:active:not(:disabled) { transform: scale(.92); }
+@media (prefers-reduced-motion: reduce) { .tt-v2 .table--tt tr.tt-row-in { animation: none; } .tt-v2 .table--tt tr.tt-row-out { transition: none; } }
+
+/* 並び替えで時刻が入れ替わるとき */
+.tt-v2 .table--tt td.tt-time-pop { animation: tt-fade var(--t-base) ease-out; }
+@keyframes tt-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tt-v2 .table--tt td.tt-time-pop { animation: none; } }
+
+/* 時刻の連動ボタン（管理者の新しい見た目）: ON は色付き、OFF は薄く */
+.tt-follow-btn .icon { font-size: 18px; }
+.tt-follow-btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.tt-follow-btn[aria-pressed="false"] { color: var(--muted); }
+
+/* 時計に小さなリンクを重ねたアイコン（連動ボタン）。リンクの切れ目は OFF のとき link_off に替わる */
+.icon-combo { position: relative; display: inline-flex; }
+.icon-combo > .icon { font-size: 18px; }
+.icon-combo > .icon-combo__badge { position: absolute; right: -6px; bottom: -5px; font-size: 16px; transform: rotate(-45deg); border-radius: var(--r-full); background: var(--surface); }
+.tt-follow-btn[aria-pressed="true"] .icon-combo__badge { background: var(--accent-soft); }
+
+/* 確認依頼のモーダル: 旗のアイコンでなくチェックボックスで切り替える */
+#tt-check-sheet .flag-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 0; pointer-events: none; } /* 旗は状態の表示だけ。切り替えはチェックボックス */
+#tt-check-sheet .flag-toggle input { position: static; order: -1; width: 20px; height: 20px; opacity: 1; cursor: pointer; pointer-events: auto; }
+
+/* メンバー編集シート: 名前が空の欄は隠し、最後のメンバーの下の＋で出す */
+.tt-sheet__row.is-blank:not(.is-added) { display: none; }
+.tt-sheet__add { margin-block: 10px 0; }
+.tt-sheet__add[hidden] { display: none; }
+/* シートを開いている間、一覧に残すメンバー（見かけだけ） */
+.tt-member-ghost { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-sm); pointer-events: none; }
+.tt-lock-warn { display: none; }
+.tt-sheet__row.is-locked { grid-template-columns: 64px minmax(0, 1fr) auto; }
+.tt-sheet__row .tt-lock-warn { display: inline-flex; }
+.tt-sheet__add { display: grid; margin-inline: auto; }
+
+/* 管理者のタイムテーブル編集: 休憩の行の点線は付けない（背景色だけで区別する） */
+.tt-v2 .table--tt tr.tt-break td { border: 0; }

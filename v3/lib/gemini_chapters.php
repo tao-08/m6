@@ -181,7 +181,7 @@ function gemini_audio_chapters(string $path, string $mime, string $key, string $
     if (is_string($json)) {
         return $json;
     }
-    return is_array($json['events'] ?? null) ? gemini_chapters_from_events($json['events']) : 'Gemini API で解析できませんでした';
+    return is_array($json['events'] ?? null) ? gemini_chapters_from_events($json['events']) : '解析できませんでした';
 }
 
 /** 失敗の HTTP ステータスから画面に出す理由。402 は管理者にメールで知らせる（1日1回まで） */
@@ -196,11 +196,11 @@ function gemini_fail_text(?array $res, string $fail): string
             send_admin_mail(db(), '【AbbeyRoad.online】Gemini API のクレジットが不足しています',
                 "Gemini API が 402 を返しました。クレジットを確認してください。\n日時: " . date('Y-m-d H:i') . "\n");
         }
-        return 'エラー：402 APIクレジットが不足しています。管理者にお問い合わせください。';
+        return error_detail('解析は現在使えません', 'Gemini API のクレジットが不足しています（402）');
     }
     return match ($code) {
         503 => 'エラー：503 AIモデルが混雑中です。時間を置いて再試行してください。',
-        429 => 'Gemini API の利用上限に達しました。時間をおいて再試行してください',
+        429 => 'AI の利用上限に達しました。時間をおいて再試行してください',
         default => $fail,
     };
 }
@@ -235,7 +235,7 @@ function gemini_audio_json(string $path, string $mime, string $key, string $mode
 function gemini_upload(string $path, string $mime, string $key): array|string
 {
     $size = (int)filesize($path);
-    $fail = 'Gemini API で解析できませんでした';
+    $fail = '解析できませんでした';
 
     // 1. 上げる場所をもらう → 2. 上げる
     $start = gemini_call(GEMINI_API . '/upload/v1beta/files', $key, [
@@ -295,7 +295,7 @@ function gemini_delete(array $file, string $key): void
  */
 function gemini_json(array $parts, string $key, string $model, array $schema, ?int $thinkingBudget = null, bool $flex = false): array|string
 {
-    $fail = 'Gemini API で解析できませんでした';
+    $fail = '解析できませんでした';
     $req = [
         'contents' => [['role' => 'user', 'parts' => $parts]],
         'generationConfig' => [

@@ -240,7 +240,7 @@ render_header('日程調整の設定', 'tools');
     <?php if (sched_nav_key() !== '' && $defaultStudios): ?>
         <form method="post" class="sch-row">
             <?= csrf_field() ?><input type="hidden" name="action" value="transfer_min">
-            <label>乗換1回あたり <input type="number" name="minutes" value="<?= (int)$settings['transfer_min'] ?>" min="0" max="30" step="1" class="input-num"> 分を足す</label>
+            <label>乗換1回あたり <input type="number" name="minutes" value="<?= (int)$settings['transfer_min'] ?>" min="0" max="30" step="1" class="input-num"> 分を追加</label>
             <button class="btn btn--sm" type="submit">保存</button>
         </form>
         <form method="post" class="sch-row" data-loading data-confirm="初期候補のスタジオ宛ての移動時間を NAVITIME で調べて、上書きに保存します。よろしいですか？">
@@ -254,7 +254,7 @@ render_header('日程調整の設定', 'tools');
         </form>
     <?php endif; ?>
     <?php foreach ($overrides as $o): ?>
-        <form method="post" class="sch-row" data-confirm="上書きを削除します。よろしいですか？">
+        <form method="post" class="sch-row" data-confirm="この移動時間の上書きを削除しますか？">
             <?= csrf_field() ?><input type="hidden" name="action" value="travel_delete">
             <input type="hidden" name="from" value="<?= h($o['from_place']) ?>"><input type="hidden" name="to" value="<?= h($o['to_place']) ?>">
             <span><?= h(($places[$o['from_place']] ?? $o['from_place']) . ' ⇄ ' . ($places[$o['to_place']] ?? $o['to_place'])) ?> <strong><?= (int)$o['minutes'] ?>分</strong></span>

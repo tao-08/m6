@@ -11,6 +11,7 @@
  */
 declare(strict_types=1);
 require_once __DIR__ . '/live_image.php';
+require_once __DIR__ . '/history.php'; // 添付を消すときは変更履歴に残す
 
 const ATTACH_KINDS = [
     'board'  => ['table' => 'board_post_image', 'owner' => 'post_id',   'max' => 1],
@@ -111,16 +112,19 @@ function attach_files_of(PDO $pdo, string $kind, array $ownerIds): array
     return $files;
 }
 
-/** 指定した画像を、その持ち主のものだけ消す。ファイル名の一覧を返す（コミット後に live_image_unlink する） */
+/** 指定した画像を、その持ち主のものだけ消す（変更履歴に残す）。ファイル名の一覧を返す（コミット後に live_image_trash する） */
 function attach_remove(PDO $pdo, string $kind, int $ownerId, array $imageIds): array
 {
     $k = ATTACH_KINDS[$kind];
     $files = [];
-    foreach (attach_images($pdo, $kind, [$ownerId])[$ownerId] ?? [] as $im) {
-        if (in_array((int)$im['image_id'], array_map('intval', $imageIds), true)) {
-            $files[] = $im['file_name'];
-            $pdo->prepare("DELETE FROM {$k['table']} WHERE image_id = ? AND {$k['owner']} = ?")->execute([(int)$im['image_id'], $ownerId]);
-        }
+    $mine = array_filter(attach_images($pdo, $kind, [$ownerId])[$ownerId] ?? [],
+        static fn($im) => in_array((int)$im['image_id'], array_map('intval', $imageIds), true));
+    if ($mine && change_is_master('img_' . $kind)) {
+        change_master_begin($pdo, 'img_' . $kind, ($kind === 'band_audio' ? '音源' : '画像') . 'を削除', array_column($mine, 'image_id'));
+    }
+    foreach ($mine as $im) {
+        $files[] = $im['file_name'];
+        $pdo->prepare("DELETE FROM {$k['table']} WHERE image_id = ? AND {$k['owner']} = ?")->execute([(int)$im['image_id'], $ownerId]);
     }
     return $files;
 }

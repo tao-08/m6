@@ -26,6 +26,7 @@
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/repository.php'; // tip_attr（ポップアップの説明）
+require_once __DIR__ . '/lib/autosave.php'; // 自動保存（form[data-autoform]）の 204 / 422
 require_once __DIR__ . '/lib/sched.php';
 require_once __DIR__ . '/lib/sched_ical.php';
 require_once __DIR__ . '/lib/sched_google.php'; // Google カレンダーとの連携（OAuth）
@@ -39,7 +40,7 @@ $user = require_login(); // ログインしていれば誰でも
 $pdo = db();
 if ($user['member_id'] === null) {
     render_header('マイスケジュール', 'tools');
-    echo '<div class="empty card"><p class="empty__title">アカウントが部員に紐づいていません</p><p class="muted small">管理者に紐付けを頼んでください</p></div>';
+    echo '<div class="empty card"><p class="empty__title">アカウントが部員に紐付いていません</p><p class="muted small">管理者に紐付けを頼んでください</p></div>';
     render_footer();
     exit;
 }
@@ -174,7 +175,7 @@ if (is_post()) {
     if ($action === 'classes') {
         $term = (int)($_POST['term'] ?? 0);
         if (!isset(SCHED_TERMS[$term])) {
-            if ($auto) { http_response_code(400); exit; }
+            if ($auto) { autosave_fail('保存できませんでした'); }
             redirect($back);
         }
         // "3-2"（水曜2限）の形だけ受け取る。それ以外は捨てる
@@ -198,7 +199,7 @@ if (is_post()) {
             $ins->execute([$me, $term, $w, $p, isset($subCells[$key]) ? 1 : 0]);
         }
         $pdo->commit();
-        if ($auto) { http_response_code(204); exit; }
+        if ($auto) { autosave_done(); }
         flash(SCHED_TERMS[$term] . 'の時間割を保存しました');
         redirect($back . '#classes');
     }
@@ -1024,7 +1025,7 @@ render_header('マイスケジュール', 'tools');
     </div>
     <?php foreach (SCHED_TERMS as $t => $label): ?>
         <?php // サブのキャンパスがあるときだけ、マスをタップするたびに 空 → メイン → サブ → 空 と回す（assets/sched.js）。頭文字はキャンパス名の1文字目 ?>
-        <form method="post" class="sch-tt" data-term="<?= $t ?>" data-autosave<?= $subCampus ? ' data-main-mark="' . h(mb_substr(SCHED_CAMPUSES[$mainCampus], 0, 1)) . '" data-sub-mark="' . h(mb_substr(SCHED_CAMPUSES[$subCampus], 0, 1)) . '"' : '' ?><?= $t === $curTerm ? '' : ' hidden' ?>>
+        <form method="post" class="sch-tt" data-term="<?= $t ?>" data-autoform data-autoform-no-undo<?= $subCampus ? ' data-main-mark="' . h(mb_substr(SCHED_CAMPUSES[$mainCampus], 0, 1)) . '" data-sub-mark="' . h(mb_substr(SCHED_CAMPUSES[$subCampus], 0, 1)) . '"' : '' ?><?= $t === $curTerm ? '' : ' hidden' ?>>
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="classes"><input type="hidden" name="term" value="<?= $t ?>">
             <?php if ($poll !== null): ?><input type="hidden" name="poll" value="<?= $pollId ?>"><?php endif; ?>

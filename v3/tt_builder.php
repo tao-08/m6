@@ -209,6 +209,7 @@ if ($id <= 0) {
     exit;
 }
 
+tt_live_sync($pdo, $id); // ライブで消えたバンドを下書きからも消す
 $draft = tt_load($pdo, $id);
 if ($draft === null) {
     http_response_code(404);
@@ -223,7 +224,7 @@ $state = $draft['state'];
 if (isset($_GET['csv'])) {
     $d = (int)$_GET['csv'] - 1;
     if ($d < 0 || $d >= $state['dayCount']) {
-        error_page(400, '日程の指定がおかしいです');
+        error_page(400, '日程の指定が正しくありません');
     }
     $file = $state['title'] . tt_day_suffix($state, $d) . '.csv';
     header('Content-Type: text/csv; charset=utf-8');

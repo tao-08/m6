@@ -20,7 +20,7 @@ const CLAUDE_ERR_MAX_TOKENS = 2;
 
 /**
  * 料金（ドル / 100万トークン。2026-10 時点の Anthropic の公式価格）。in = 入力、out = 出力、cache = キャッシュ読み込み
- *   ウェブ検索は1回 $0.01（1,000回 $10）。円は CLAUDE_YEN_PER_USD で換算（ざっくりの目安）
+ *   ウェブ検索は1回 $0.01（1,000回 $10）。円は yen_per_usd() で換算（ざっくりの目安）
  */
 const CLAUDE_PRICES = [
     'claude-opus-5-5'   => ['in' => 4.00, 'out' => 20.00, 'cache' => 0.20],
@@ -28,7 +28,28 @@ const CLAUDE_PRICES = [
     'claude-haiku-5-5'  => ['in' => 0.10, 'out' => 0.50,  'cache' => 0.01],
 ];
 const CLAUDE_WEB_SEARCH_USD = 0.01;
-const CLAUDE_YEN_PER_USD = 150;
+const CLAUDE_YEN_PER_USD = 150; // 管理者が変えていないときのレート
+
+/** 円への換算レート（1ドルあたり）。管理者が gemini_usage.php で変えた値（app_setting）を優先する */
+function yen_per_usd(): float
+{
+    try {
+        $st = db()->prepare('SELECT setting_value FROM app_setting WHERE setting_key = ?');
+        $st->execute(['yen_per_usd']);
+        $v = $st->fetchColumn();
+    } catch (Throwable $e) {
+        $v = false;
+    }
+    return is_numeric($v) && (float)$v > 0 ? (float)$v : (float)CLAUDE_YEN_PER_USD;
+}
+
+/** レートを変える */
+function set_yen_per_usd(float $rate, int $userId): void
+{
+    db()->prepare('INSERT INTO app_setting (setting_key, setting_value, updated_by) VALUES (?, ?, ?)
+        ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_by = VALUES(updated_by)')
+        ->execute(['yen_per_usd', rtrim(rtrim(number_format($rate, 2, '.', ''), '0'), '.'), $userId]);
+}
 
 /** 直前の claude_json() の使用量と実費（pause_turn で続けた分も合計）。まだ呼んでいなければ null */
 function claude_last_usage(): ?array
@@ -71,10 +92,10 @@ function claude_enabled(): bool
 function claude_json(string $system, array $content, array $schema, int $maxTokens = 16000, int $timeoutSec = 180, ?string $model = null, array $tools = []): array
 {
     if (!claude_enabled()) {
-        throw new RuntimeException('AI は設定されていません（config.php の anthropic.api_key）');
+        throw new RuntimeException(error_detail('AI は現在使えません', 'config.php の anthropic.api_key が未設定です'));
     }
     if (!function_exists('curl_init')) {
-        throw new RuntimeException('サーバーで cURL が使えないため、AI を呼び出せません');
+        throw new RuntimeException(error_detail('AI は現在使えません', 'サーバーで cURL が使えません'));
     }
     $cfg = config('anthropic') ?? [];
     $body = [
@@ -144,7 +165,7 @@ function claude_json(string $system, array $content, array $schema, int $maxToke
             // エラーの中身（API キーの間違いなど）は管理者にしか意味がないので、画面にはざっくり出してログに残す
             error_log('Claude API error ' . $status . ': ' . substr((string)$raw, 0, 1000));
             $msg = match (true) {
-                $status === 401 => 'AI の API キーが正しくありません（管理者に連絡してください）',
+                $status === 401 => error_detail('AI は現在使えません', 'AI の API キーが正しくありません'),
                 $status === 429 => 'AI が混み合っているか、利用上限に達しました。時間をおいて試してください',
                 $status >= 500  => 'AI 側で一時的なエラーが起きました。時間をおいて試してください',
                 default         => "AI の呼び出しに失敗しました（{$status}）",
@@ -160,7 +181,7 @@ function claude_json(string $system, array $content, array $schema, int $maxToke
         $total['cache_read_input_tokens'] += (int)($u['cache_read_input_tokens'] ?? 0);
         $total['web_search_requests'] += (int)($u['server_tool_use']['web_search_requests'] ?? 0);
         $total['usd'] += claude_usage_cost($served, $u);
-        $total['yen'] = round($total['usd'] * CLAUDE_YEN_PER_USD, 1);
+        $total['yen'] = round($total['usd'] * yen_per_usd(), 1);
         $GLOBALS['claude_last_usage'] = $total;
         if (($res['stop_reason'] ?? '') !== 'pause_turn' || $round >= 3) {
             break;

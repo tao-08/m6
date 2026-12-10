@@ -26,7 +26,7 @@ $user = require_login();
 
 $key = album_parse_key($_GET['album'] ?? null);
 if ($key === null) {
-    error_page(400, 'アルバムの指定がおかしいです');
+    error_page(400, 'アルバムの指定が正しくありません');
 }
 [$source, $albumId] = $key;
 

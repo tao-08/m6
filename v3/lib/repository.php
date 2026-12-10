@@ -817,7 +817,9 @@ function songs_of_member(int $bandId, int $memberId): ?array
         // 曲順（track_no）で読む。main_part_shorts() の「同じ曲数なら最初の曲」に使う
         foreach (db()->query('SELECT sp.band_id, sp.member_id, sp.song_id, i.short_name FROM song_performer sp
             JOIN song s ON s.song_id = sp.song_id
+            JOIN band b ON b.band_id = s.band_id
             JOIN instrument i ON i.instrument_id = sp.instrument_id
+            WHERE NOT ' . setlist_hidden_sql('b') . ' -- 出演まで非公開のバンドは、セトリから楽器が分かってしまうので見ない
             ORDER BY s.track_no') as $r) {
             $played[$r['band_id'] . ':' . $r['member_id']][(int)$r['song_id']][$r['short_name']] = true;
         }
@@ -879,7 +881,8 @@ function band_max_member_songs(int $bandId): int
     if ($max === null) {
         $max = [];
         foreach (db()->query('SELECT band_id, MAX(n) AS n FROM (
-                SELECT band_id, member_id, COUNT(DISTINCT song_id) AS n FROM song_performer GROUP BY band_id, member_id
+                SELECT sp.band_id, sp.member_id, COUNT(DISTINCT sp.song_id) AS n FROM song_performer sp
+                JOIN band b ON b.band_id = sp.band_id WHERE NOT ' . setlist_hidden_sql('b') . ' GROUP BY sp.band_id, sp.member_id
             ) t GROUP BY band_id') as $r) {
             $max[(int)$r['band_id']] = (int)$r['n'];
         }
@@ -895,7 +898,8 @@ function band_song_count(int $bandId): int
     static $counts = null; // [band_id => 曲数]
     if ($counts === null) {
         $counts = [];
-        foreach (db()->query('SELECT band_id, COUNT(*) AS n FROM song WHERE is_se = 0 GROUP BY band_id') as $r) {
+        foreach (db()->query('SELECT s.band_id, COUNT(*) AS n FROM song s JOIN band b ON b.band_id = s.band_id
+            WHERE s.is_se = 0 AND NOT ' . setlist_hidden_sql('b') . ' GROUP BY s.band_id') as $r) {
             $counts[(int)$r['band_id']] = (int)$r['n'];
         }
     }
@@ -1194,10 +1198,25 @@ function setlist_hidden_sql(string $b = 'b'): string
  */
 function artist_plays_sql(): string
 {
-    return 'SELECT artist_id, band_id FROM band WHERE is_omnibus = 0 AND artist_id IS NOT NULL
+    return 'SELECT b0.artist_id, b0.band_id, d0.held_on FROM band b0 JOIN live_day d0 ON d0.live_day_id = b0.live_day_id
+        WHERE b0.is_omnibus = 0 AND b0.artist_id IS NOT NULL
     UNION
-    SELECT s.artist_id, s.band_id FROM song s JOIN band b ON b.band_id = s.band_id
+    SELECT s.artist_id, s.band_id, d.held_on FROM song s JOIN band b ON b.band_id = s.band_id
+        JOIN live_day d ON d.live_day_id = b.live_day_id
         WHERE b.is_omnibus = 1 AND s.artist_id IS NOT NULL AND NOT ' . setlist_hidden_sql('b');
+}
+
+/**
+ * 「この日程のバンドを回数に数えるか」の SQL の条件式（アカウント設定「予定されているライブを集計に含む」。stats.php・member.php と同じ決め方）
+ *   オンなら常に真。オフなら、まだ来ていない日程（今日を含む）を外す。日付が未登録のものは数える
+ *   使い方: COUNT(CASE WHEN " . play_counted_sql('p.held_on') . " THEN p.band_id END)
+ */
+function play_counted_sql(string $heldOn): string
+{
+    if (!empty(current_user()['count_upcoming'])) {
+        return '(1 = 1)';
+    }
+    return "($heldOn IS NULL OR $heldOn < " . db()->quote(date('Y-m-d')) . ')';
 }
 
 /**
@@ -1266,7 +1285,7 @@ function artist_searchable_sql(): string
 
 /**
  * 1つのバンドについて「隠すか」と「公開日時」をまとめて調べる（バンドページ・曲の編集画面用）
- * @return array{hidden: bool, private: bool, open_at: ?string}
+ * @return array{hidden: bool, private: bool, pending: bool, open_at: ?string}
  */
 function band_setlist_visibility(PDO $pdo, int $bandId): array
 {
@@ -1274,7 +1293,10 @@ function band_setlist_visibility(PDO $pdo, int $bandId): array
         FROM band b WHERE b.band_id = ?');
     $st->execute([$bandId]);
     $r = $st->fetch() ?: ['setlist_private' => 0, 'hidden' => 0, 'open_at' => null];
-    return ['hidden' => (bool)$r['hidden'], 'private' => (bool)$r['setlist_private'], 'open_at' => $r['open_at']];
+    $private = (bool)$r['setlist_private'];
+    // pending = 非公開の期間中（公開時刻の前。出演日が未登録なら公開時刻がないので期間中のまま）。公開時刻を過ぎたら、メンバー・管理者にも非公開の表示は出さない
+    $pending = $private && ($r['open_at'] === null || time() < strtotime((string)$r['open_at']));
+    return ['hidden' => (bool)$r['hidden'], 'private' => $private, 'pending' => $pending, 'open_at' => $r['open_at']];
 }
 
 /** 「10/25（土）21:30」の形。公開日時の案内に使う */
@@ -1843,7 +1865,7 @@ function live_or_404(PDO $pdo, int $liveId): array
  */
 function live_bands_by_id(PDO $pdo, int $liveId, bool $withYoutube = false): array
 {
-    $st = $pdo->prepare('SELECT b.band_id, b.name, b.play_order, ' . ($withYoutube ? 'b.youtube_url, ' : '') . 'b.artist_id, a.name AS artist_name, d.label
+    $st = $pdo->prepare('SELECT b.band_id, b.live_day_id, b.name, b.play_order, ' . ($withYoutube ? 'b.youtube_url, ' : '') . 'b.artist_id, a.name AS artist_name, d.label
         FROM band b
         JOIN live_day d ON d.live_day_id = b.live_day_id
         LEFT JOIN artist a ON a.artist_id = b.artist_id
@@ -1854,6 +1876,31 @@ function live_bands_by_id(PDO $pdo, int $liveId, bool $withYoutube = false): arr
         $bands[(int)$b['band_id']] = $b;
     }
     return $bands;
+}
+
+/**
+ * ライブの各バンドに今入っている YouTube のリンク: band_id => [1本目（band.youtube_url）, 2本目以降（band_video の順）…]
+ *   リンクの無いバンドは入らない。live_youtube.php が保存前と表示に使う
+ */
+function band_current_videos(PDO $pdo, int $liveId): array
+{
+    $st = $pdo->prepare('SELECT b.band_id, b.youtube_url FROM band b JOIN live_day d ON d.live_day_id = b.live_day_id WHERE d.live_id = ?');
+    $st->execute([$liveId]);
+    $urls = [];
+    foreach ($st as $r) {
+        if ($r['youtube_url'] !== null && $r['youtube_url'] !== '') {
+            $urls[(int)$r['band_id']] = [(string)$r['youtube_url']];
+        }
+    }
+    $st = $pdo->prepare('SELECT v.band_id, v.url FROM band_video v JOIN band b ON b.band_id = v.band_id
+        JOIN live_day d ON d.live_day_id = b.live_day_id WHERE d.live_id = ? ORDER BY v.band_id, v.sort_order');
+    $st->execute([$liveId]);
+    foreach ($st as $r) {
+        if (isset($urls[(int)$r['band_id']])) { // 1本目が無いバンドの2本目は、画面でも使わない（band_video_urls と同じ）
+            $urls[(int)$r['band_id']][] = (string)$r['url'];
+        }
+    }
+    return $urls;
 }
 
 /**

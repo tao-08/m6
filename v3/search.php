@@ -86,6 +86,10 @@ if ($faculty !== '' || $roleName !== null) {
     $mixSql = ' OR (? = 1 AND (EXISTS (SELECT 1 FROM band_drive_file f WHERE f.band_id = b.band_id AND f.is_mix = 1)
         OR EXISTS (SELECT 1 FROM band_audio a WHERE a.band_id = b.band_id AND a.video_id IS NULL)))';
 
+    // SE の曲名でも、そのセトリを持つバンドを当てる（SE は楽曲データベースに載らないので、曲名の欄では出ない。非公開のセトリは除く）
+    $seSql = ' OR EXISTS (SELECT 1 FROM song se WHERE se.band_id = b.band_id AND se.is_se = 1 AND NOT ' . setlist_hidden_sql('b')
+        . ' AND se.title COLLATE utf8mb4_unicode_520_ci LIKE ?)';
+
     // ---- ライブ（ライブ名・会場名・日程名・日程のメモ） ----
     $st = $pdo->prepare('SELECT DISTINCT lm.live_id, lm.fiscal_year AS year, lm.name
         FROM live lm
@@ -118,8 +122,8 @@ if ($faculty !== '' || $roleName !== null) {
     //   バンド名だけでなくメモ（鍵盤の私物/貸出 など）でも当てる。COUNT と本体の WHERE は必ず同じにする（「もっと見る」の残り数がずれるので）
     //   メンバー・期間の絞り込み（lib/stats_filter.php。メンバーページの集計と同じ）: 対象の学年の人が1人でもいるバンド・その年度のライブ
     //   入学年度が未登録の人はいつも対象（member.php と同じ）
-    $bandWhere = '(b.name COLLATE utf8mb4_unicode_520_ci LIKE ? OR b.note COLLATE utf8mb4_unicode_520_ci LIKE ?' . $toriSql . $mixSql . ')';
-    $bandParams = [$like, $like, $tori, $mix];
+    $bandWhere = '(b.name COLLATE utf8mb4_unicode_520_ci LIKE ? OR b.note COLLATE utf8mb4_unicode_520_ci LIKE ?' . $toriSql . $mixSql . $seSql . ')';
+    $bandParams = [$like, $like, $tori, $mix, $like];
     if ($sf['period'] !== 'all') {
         $bandWhere .= ' AND lm.fiscal_year BETWEEN ? AND ?';
         array_push($bandParams, ...($sf['period'] === 'year' ? [$sf['fYear'], $sf['fYear']] : [$sf['pfrom'], $sf['pto']]));
@@ -174,7 +178,7 @@ if ($faculty !== '' || $roleName !== null) {
     // 回数はアーティストページと同じ数え方（オムニバスは曲に付いたアーティストを1バンド1回。artist_plays_sql()）
     // 演奏0回で楽曲データベースにも曲が無いアーティストは出さない。管理者には出す（artist_searchable_sql）
     // 別称（artist_alias。エルレ → ELLEGARDEN など）でも当てる。別称だけで当たったときは、どの別称で当たったかも出す（alias_hit）
-    $st = $pdo->prepare('SELECT a.artist_id, a.name, COUNT(p.band_id) AS n,
+    $st = $pdo->prepare('SELECT a.artist_id, a.name, COUNT(CASE WHEN ' . play_counted_sql('p.held_on') . ' THEN p.band_id END) AS n,
             (SELECT al.name FROM artist_alias al WHERE al.artist_id = a.artist_id AND al.name COLLATE utf8mb4_unicode_520_ci LIKE ? LIMIT 1) AS alias_hit
         FROM artist a
         LEFT JOIN (' . artist_plays_sql() . ') p ON p.artist_id = a.artist_id
@@ -304,9 +308,9 @@ render_header($filterLabel ?? ($q !== '' ? "「{$q}」の検索結果" : '検索
         <?php endif; ?>
     </section>
 <?php elseif ($q === ''): ?>
-    <p class="muted">例: 「ヨルシカ」で過去にヨルシカをコピーしたバンドがすべて出ます。</p>
+    <p class="muted">例: 「ヨルシカ」で過去にヨルシカをコピーしたバンドがすべて表示されます。</p>
 <?php elseif (!$lives && !$bands && !$bandFiltered && !$members && !$artists && !$matchedFaculties && !$matchedRoles && !$albums['albums'] && !$songs && !$songAlbums && !$venues && !$studios && !$specials): ?>
-    <div class="empty card"><p class="empty__title">見つかりませんでした</p><p class="muted">表記を変えて試してみてください（全角/半角、スペースの有無など）</p></div>
+    <div class="empty card"><p class="empty__title">見つかりませんでした</p><p class="muted">表記を変えて検索してください（全角/半角、スペースの有無など）</p></div>
 <?php else: ?>
     <div class="search-results">
         <?php if ($matchedFaculties || $matchedRoles): ?>
@@ -422,16 +426,20 @@ render_header($filterLabel ?? ($q !== '' ? "「{$q}」の検索結果" : '検索
             <?php if (!$bands): ?><p class="muted">該当するバンドはありません</p><?php else: ?>
             <div class="card table-card">
                 <div class="table-scroll table-scroll--flush">
-                <table class="table">
-                    <thead><tr><th>バンド名</th><th>ライブ</th><th>メンバー</th><th>セットリスト</th></tr></thead>
+                <!-- artist.php の演奏履歴と同じ形（バンド名の下にライブ。スマホはカード型）
+                     -->
+                <table class="table table--cards">
+                    <thead><tr><th>バンド</th><th>メンバー</th><th>セットリスト</th></tr></thead>
                     <tbody>
-                    <?php foreach ($bands as $i => $b): $bandId = (int)$b['band_id']; ?>
-                        <tr id="band-n<?= $i + 1 ?>">
-                            <td class="strong"><a href="band?id=<?= $bandId ?>"><?= h($b['name']) ?></a>
+                    <?php foreach ($bands as $i => $b): $bandId = (int)$b['band_id'];
+                        $isMine = $user['member_id'] && in_array((int)$user['member_id'], array_map('intval', array_column($lineups[$bandId] ?? [], 'member_id')), true); // 自分が出たバンド ?>
+                        <tr id="band-n<?= $i + 1 ?>"<?= $isMine ? ' class="is-me"' : '' ?>>
+                            <td class="band-cell cards__title">
+                                <div class="band-cell__live"><a href="live?id=<?= (int)$b['live_id'] ?>#day-<?= (int)$b['live_day_id'] ?>"><?= h(fmt_year($b['year'])) ?> <?= h($b['live_name']) ?> <?= h($b['label']) ?></a><?= $isMine ? ' <span class="tag tag--mine label-inline">出演</span>' : '' ?></div>
+                                <div class="band-cell__date"><a class="band-cell__name" href="band?id=<?= $bandId ?>"><?= h($b['name']) ?></a>
+                                    <span class="nowrap"><?= h(fmt_date($b['date'])) ?></span></div>
                                 <?php if ($b['note']): // メモで当たったときに理由が分かるように（live.php と同じ見た目） ?><div><span class="band-note"><?= icon('sticky_note_2') ?> <?= h($b['note']) ?></span></div><?php endif; ?></td>
-                            <td class="nowrap"><a href="live?id=<?= (int)$b['live_id'] ?>#day-<?= (int)$b['live_day_id'] ?>"><?= h(fmt_year($b['year'])) ?> <?= h($b['live_name']) ?></a>
-                                <div class="muted small"><?= h($b['label']) ?> <?= h(fmt_date($b['date'])) ?></div></td>
-                            <td>
+                            <td class="cards__half">
                                 <?php if (!empty($lineups[$bandId])): ?>
                                     <ul class="artist-lineup">
                                         <?php foreach ($lineups[$bandId] as $m): ?>
@@ -441,7 +449,7 @@ render_header($filterLabel ?? ($q !== '' ? "「{$q}」の検索結果" : '検索
                                     </ul>
                                 <?php else: ?><span class="muted">—</span><?php endif; ?>
                             </td>
-                            <td>
+                            <td class="cards__half">
                                 <?php if (!empty($setlists[$bandId])): ?>
                                     <ol class="artist-setlist">
                                         <?php $songNo = 0; // SE は番号を振らない（artist.php と同じ）
@@ -449,7 +457,7 @@ render_header($filterLabel ?? ($q !== '' ? "「{$q}」の検索結果" : '検索
                                             <li<?= $song['se'] ? ' class="is-se"' : ' value="' . ++$songNo . '"' ?>><?= h($song['title']) ?></li>
                                         <?php endforeach; ?>
                                     </ol>
-                                <?php else: ?><span class="muted">—</span><?php endif; ?>
+                                <?php else: ?><span class="muted">セットリスト未登録</span><?php endif; ?>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -471,21 +479,27 @@ render_header($filterLabel ?? ($q !== '' ? "「{$q}」の検索結果" : '検索
             <h2 class="section-title">ライブ <span class="muted"><?= count($lives) ?></span></h2>
             <div class="card table-card">
                 <div class="table-scroll table-scroll--flush">
-                <table class="table">
+                <table class="table table--cards"><!-- スマホはカード型（日程ごとに1枚） -->
                     <thead><tr><th>ライブ</th><th>日程</th><th>日付</th><th>会場</th></tr></thead>
                     <tbody>
                     <?php foreach ($lives as $l):
                         $liveId = (int)$l['live_id'];
                         $days = $daysByLive[$liveId] ?? [];
                         foreach ($days as $i => $d): ?>
-                        <tr>
-                            <?php if ($i === 0): // ライブ名は日程の数だけ縦に結合して1回だけ出す ?>
-                                <td class="strong nowrap" rowspan="<?= count($days) ?>"><a href="live?id=<?= $liveId ?>"><?= h(fmt_year($l['year'])) ?> <?= h($l['name']) ?></a></td>
+                        <tr class="<?= ($i > 0 ? 'cards__cont ' : '') . ($i < count($days) - 1 ? 'cards__join' : '') ?>">
+                            <?php if ($i === 0): // スマホ用: rowspan は使えないので、ライブ名を1行目に出す。同じライブの日程は1枚のカードにまとめる（PC では隠す） ?>
+                                <td class="cards__only cards__title"><a href="live?id=<?= $liveId ?>"><?= h(fmt_year($l['year'])) ?> <?= h($l['name']) ?></a></td>
                             <?php endif; ?>
-                            <td class="nowrap"><a href="live?id=<?= $liveId ?>#day-<?= (int)$d['live_day_id'] ?>"><?= h($d['label']) ?></a>
-                                <?php if ($d['note']): ?><div class="muted small"><?= h($d['note']) ?></div><?php endif; ?></td>
-                            <td class="muted nowrap"><?= $d['held_on'] !== null ? h(fmt_date($d['held_on'])) : '—' ?></td>
-                            <td><?= $d['venue'] !== null ? '<a href="venue?id=' . (int)$d['venue_id'] . '">' . h($d['venue']) . '</a>' : '<span class="muted">—</span>' ?></td>
+                            <?php if ($i === 0): // ライブ名は日程の数だけ縦に結合して1回だけ出す ?>
+                                <td class="strong nowrap cards__hide" rowspan="<?= count($days) ?>"><a href="live?id=<?= $liveId ?>"><?= h(fmt_year($l['year'])) ?> <?= h($l['name']) ?></a></td>
+                            <?php endif; ?>
+                            <td class="nowrap cards__meta"><a href="live?id=<?= $liveId ?>#day-<?= (int)$d['live_day_id'] ?>"><?= h($d['label']) ?></a>
+                                <?php if ($d['note']): ?><div class="muted small cards__hide"><?= h($d['note']) ?></div><?php endif; ?></td>
+                            <td class="muted nowrap cards__meta"><?= $d['held_on'] !== null ? h(fmt_date($d['held_on'])) : '—' ?></td>
+                            <td class="cards__meta"><?= $d['venue'] !== null ? '<a href="venue?id=' . (int)$d['venue_id'] . '">' . h($d['venue']) . '</a>' : '<span class="muted">—</span>' ?></td>
+                            <?php if ($d['note']): // スマホ: メモは日程の下の1行に（PC では隠す） ?>
+                                <td class="cards__only cards__meta cards__note"><?= h($d['note']) ?></td>
+                            <?php endif; ?>
                         </tr>
                     <?php endforeach; endforeach; ?>
                     </tbody>

@@ -88,7 +88,7 @@ $fromSheet = is_post() && ($_POST['from_sheet'] ?? '') === '1';
 $detectJob = setlist_job_get($bandId);
 $detectJob = ($detectJob['state'] ?? '') === 'done' ? $detectJob : null;
 $saveDetect = $detectJob !== null && ($_POST['from_detect'] ?? '') === '1'; // 確認画面からの保存
-if (is_post() && !empty($_POST['discard_detect']) && is_admin()) {
+if (is_post() && !empty($_POST['discard_detect']) && current_user() !== null) {
     verify_csrf();
     if ($detectJob !== null) {
         setlist_job_put($bandId, null);
@@ -145,7 +145,7 @@ if (is_post() && !$fromSheet) {
         $trackKey = (string)($in['track'] ?? '');
         $track = $trackKey === '' ? null : album_parse_key($trackKey);
         if ($trackKey !== '' && $track === null) {
-            $errors[] = "「{$title}」: 紐付けた曲の指定がおかしいです";
+            $errors[] = "「{$title}」: 紐付けた曲の指定が正しくありません";
             continue;
         }
         $isSe = !empty($in['se']); // SE: 演奏者・アーティストなし（曲の紐付けだけ可）
@@ -285,7 +285,7 @@ if (!is_post() && ($_GET['from_yt'] ?? '') === '1') {
 }
 
 // 「YouTube から曲を検出」（このページの上）が終わったあと: 途中経過に残った曲名を、同じようにカードに並べる（保存はまだしない）
-$fromDetect = !is_post() && ($_GET['from_detect'] ?? '') === '1' && is_admin();
+$fromDetect = !is_post() && ($_GET['from_detect'] ?? '') === '1' && current_user() !== null;
 if ($fromDetect) {
     $detected = $detectJob['songs'] ?? [];
     $sheetTitles = array_column($detected, 'title');
@@ -392,11 +392,11 @@ if ($fromSheet) {
     $cards = $songs;
 }
 // 曲の場面（video_start）が1曲でもあれば、管理者には動画と ▶・↻ を出す
-if (is_admin() && $detectMixUrl === null && array_filter(array_column($cards, 'video_start'), static fn($v) => $v !== null)) {
+if (current_user() !== null && $detectMixUrl === null && array_filter(array_column($cards, 'video_start'), static fn($v) => $v !== null)) {
     $detectVideos = array_map('youtube_video_id', band_video_urls($pdo, [$band])[$bandId] ?? []);
 }
 // YouTube から曲を検出できるのは、動画ごとの MP3（YouTube の区分）が全部そろったときだけ（api_setlist_detect.php）
-$ytIds = is_admin() ? array_filter(array_map('youtube_video_id', band_video_urls($pdo, [$band])[$bandId] ?? [])) : [];
+$ytIds = current_user() !== null ? array_filter(array_map('youtube_video_id', band_video_urls($pdo, [$band])[$bandId] ?? [])) : [];
 $detectYt = $ytIds && !in_array(null, array_map(static fn($v) => band_video_mp3($bandId, $v), $ytIds), true);
 $canRetry = $detectYt && ($detectVideos[0] ?? null) !== null && gemini_setlist_config() !== null; // ↻（1曲だけ検出し直す）
 // 最後の1枚は「＋ 曲を追加」用のひな形（<template> の中に入れる）
@@ -429,7 +429,7 @@ render_header('セットリストを編集', 'lives');
 <?php if (!$members): ?>
     <div class="flash flash--warn">先にバンドのメンバーを登録してください（<a href="band_edit?id=<?= $bandId ?>">バンドを編集</a>）</div>
 <?php endif; ?>
-<p class="muted small">曲ごとに演奏者と担当楽器が記録できます。 曲を検索して紐づけると対応アプリで開くリンクが作成されます。</p>
+<p class="muted small">曲ごとに演奏者と担当楽器が記録できます。 曲を検索して紐付けると対応アプリで開くリンクが作成されます。</p>
 <?php /* 一時: 登録済みの YouTube リンクから取り込み直す入口。曲名の羅列に対応した後の取りこぼし分を入れ終えたら、このブロックごと消す */ ?>
 <?php if (!$songs && !$fromSheet && youtube_video_id((string)$band['youtube_url']) !== null): ?>
     <p><a class="btn btn--ghost btn--sm" href="songs_edit?band=<?= $bandId ?>&amp;from_yt=1">YouTube の概要欄から取り込む</a></p>
@@ -437,7 +437,7 @@ render_header('セットリストを編集', 'lives');
 <?php
 // 曲の検出に選べる MIX（a:N = アップロードした MP3 / d:ファイルID = ドライブ）=> 名前
 $detectMixes = [];
-if (!$fromSheet && is_admin() && gemini_setlist_config() !== null) {
+if (!$fromSheet && current_user() !== null && gemini_setlist_config() !== null) {
     $st = $pdo->prepare('SELECT image_id, title FROM band_audio WHERE band_id = ? AND video_id IS NULL ORDER BY sort_order, image_id');
     $st->execute([$bandId]);
     foreach ($st as $r) {
@@ -450,7 +450,7 @@ if (!$fromSheet && is_admin() && gemini_setlist_config() !== null) {
     }
 }
 ?>
-<?php if (!$fromSheet && is_admin() && gemini_setlist_config() !== null && ($detectYt || $detectMixes)): // 送るたびに Gemini の料金がかかるので管理者だけ ?>
+<?php if (!$fromSheet && current_user() !== null && gemini_setlist_config() !== null && ($detectYt || $detectMixes)): // 送るたびに Gemini の料金がかかる（api_setlist_detect で1日の回数を制限） ?>
     <!-- 押すと assets/setlist_detect.js が api_setlist_detect に送る（サーバーが裏で動画ごとの MP3 を Gemini に聴かせる）。終わったらこのページの確認画面（from_detect=1）へ -->
     <!-- data-pending: 裏で解析中（または終わったが、まだ見ていない）。開いたらすぐ途中経過を見に行く -->
     <div data-setlist-detect data-band="<?= $bandId ?>" data-done-url="songs_edit?band=<?= $bandId ?>&amp;from_detect=1"<?= setlist_job_get($bandId) !== null ? ' data-pending' : '' ?>>
@@ -490,12 +490,18 @@ if (!$fromSheet && is_admin() && gemini_setlist_config() !== null) {
     <?php if (($detectVideos[0] ?? null) !== null): ?>
     <!-- 曲の場面があるとき: バンドの動画を上に残し、曲ごとの ▶（data-seek）でその場面へ飛ぶ（assets/app_songs.js の setupDetectPlayer）。2本目以降の曲は動画を切り替える（data-video） -->
     <div class="detect-player" data-detect-player data-band="<?= $bandId ?>" data-video="<?= h($detectVideos[0]) ?>">
+        <div class="detect-player__body"><div>
         <?php if (count($detectVideos) > 1): // 2本以上: ①② で動画を切り替える。曲の ▶ で別の動画に飛ぶとタブも変わる ?>
         <div class="tabs detect-player__tabs"><?php foreach ($detectVideos as $i => $vid): if ($vid === null) continue; ?><button type="button" class="tab<?= $i === 0 ? ' is-active' : '' ?>" data-detect-video="<?= h($vid) ?>" aria-label="<?= $i + 1 ?>本目の動画"><?= mb_chr(0x2460 + $i) ?></button><?php endforeach; ?></div>
         <?php endif; ?>
-        <iframe src="https://www.youtube.com/embed/<?= h($detectVideos[0]) ?>?enablejsapi=1&amp;playsinline=1&amp;rel=0" title="<?= h($band['name']) ?>" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
+        <iframe src="https://www.youtube.com/embed/<?= h($detectVideos[0]) ?>?enablejsapi=1&amp;playsinline=1&amp;rel=0" title="<?= h($band['name']) ?>" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div></div>
+        <button type="button" class="detect-player__bar" data-detect-fold aria-expanded="true" aria-label="動画を引っ込める" title="動画を引っ込める"><?= icon('smart_display') ?><?= icon('expand_more') ?></button>
+    </div>
     <?php elseif ($detectMixUrl !== null): // MIX から検出したとき: 同じ場所に MIX を置き、曲ごとの ▶ でその秒へ飛ぶ ?>
-    <div class="detect-player" data-detect-player data-band="<?= $bandId ?>"><audio src="<?= h($detectMixUrl) ?>" controls preload="metadata"></audio></div>
+    <div class="detect-player" data-detect-player data-band="<?= $bandId ?>">
+        <div class="detect-player__body"><div><audio src="<?= h($detectMixUrl) ?>" controls preload="metadata"></audio></div></div>
+        <button type="button" class="detect-player__bar" data-detect-fold aria-expanded="true" aria-label="MIX を引っ込める" title="MIX を引っ込める"><?= icon('graphic_eq') ?><?= icon('expand_more') ?></button>
+    </div>
     <?php endif; ?>
     <datalist id="artists"><?php foreach ($artistNames as $n): ?><option value="<?= h($n) ?>"><?php endforeach; ?></datalist>
     <div class="song-list" data-song-list<?= !empty($fromYt) ? ' data-auto-search' : '' ?> data-default-artist="<?= h($defaultArtist) ?>">
@@ -522,7 +528,7 @@ if (!$fromSheet && is_admin() && gemini_setlist_config() !== null) {
                         <span class="song-thumb__art" data-track-thumb><?php if ($trackKey !== ''): ?><img src="<?= h($song['artwork_url']) ?>" alt="" loading="lazy"><?php else: ?><?= icon('music_note') ?><?php endif; ?></span>
                         <button type="button" class="song-thumb__clear" data-track-clear aria-label="紐付けを外す"<?= $trackKey === '' ? ' hidden' : '' ?>><?= icon(ICON_UNLINK) ?></button>
                     </span>
-                    <input autocomplete="off" name="<?= $base ?>[title]" value="<?= h($song['title']) ?>" maxlength="100" placeholder="<?= $isNew ? ($isSe ? 'SE名を入力して追加' : '曲名を入力して追加') : ($isSe ? 'SE名' : '曲名') ?>" class="song-card__title" aria-label="曲名" data-unsaved-key>
+                    <input autocomplete="off" enterkeyhint="search" name="<?= $base ?>[title]" value="<?= h($song['title']) ?>" maxlength="100" placeholder="<?= $isNew ? ($isSe ? 'SE名を入力して追加' : '曲名を入力して追加') : ($isSe ? 'SE名' : '曲名') ?>" class="song-card__title" aria-label="曲名" data-unsaved-key>
                     <?php if ($isSe): ?><input type="hidden" name="<?= $base ?>[artist]" value="">
                     <?php else: ?><input name="<?= $base ?>[artist]" value="<?= h($artist) ?>" maxlength="100" data-suggest-list="artists" autocomplete="off" placeholder="アーティスト" class="song-card__artist" aria-label="アーティスト" data-song-artist<?= $omnibus ? '' : ' readonly' ?>><?php endif; ?>
                     <!-- data-artist: 紐付けた曲のアーティスト（先頭の1人）。「オムニバス」にチェックを付けたとき、連携済みの曲はこの名前をアーティスト欄に残す（assets/app_songs.js の setupSongs） -->

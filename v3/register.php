@@ -110,6 +110,7 @@ if (is_post()) {
             'user_id' => $userId, 'login_id' => $v['login_id'], 'name' => $v['name'],
             'admin' => (bool)$admin, 'member_id' => $memberId ? (int)$memberId : null,
         ];
+        // 意図的な口調。直さない（ui-wording の対象外）
         flash('ようこそ！ 初めに右上からアカウント設定をしてください');
         redirect('./');
     }

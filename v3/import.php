@@ -294,6 +294,25 @@ if (is_post()) {
         redirect('import');
     }
 
+    // ---------- 追加先の日程を選び直した → 枠と既存バンドの対応付けをやり直してプレビューへ ----------
+    if ($action === 'commit' && !empty($input['reassign']) && !empty($_SESSION['import_plan']['attach'])) {
+        $plan = $_SESSION['import_plan'];
+        $liveDays = array_column(attach_live_days($pdo, (int)$plan['attach']['live_id']), null, 'live_day_id');
+        $seen = [];
+        foreach ($plan['timetables'] as $ti => $tt) {
+            $raw = (string)($input['tt'][$ti]['day'] ?? '');
+            $dayId = ctype_digit($raw) && isset($liveDays[(int)$raw]) && !isset($seen[(int)$raw]) ? (int)$raw : null; // 同じ日程は1つだけ
+            if ($dayId !== null) {
+                $seen[$dayId] = true;
+            }
+            $plan['timetables'][$ti]['day_id'] = $dayId;
+            $plan['timetables'][$ti] = attach_match_slots($pdo, $plan['timetables'][$ti]);
+        }
+        $_SESSION['import_plan'] = $plan;
+        unset($_SESSION['import_form']);
+        redirect('import');
+    }
+
     // ---------- 登録 ----------
     if ($action === 'commit' && isset($_SESSION['import_plan'])) {
         try {
@@ -418,7 +437,7 @@ if ($plan === null): // ==================== アップロード画面 ==========
     </div>
     <div class="card">
         <h3><span class="step">2</span>名簿</h3>
-        <p class="muted small">タイムテーブルのバンドと演奏者を紐づけます。名簿だけ選ぶと、次の画面で出演順を手入力するかスキップできます。</p>
+        <p class="muted small">タイムテーブルのバンドと演奏者を紐付けます。名簿だけ選ぶと、次の画面で出演順を手入力するかスキップできます。</p>
     </div>
     <div class="card">
         <h3><span class="step">3</span>アップロード</h3>
@@ -462,7 +481,7 @@ if ($plan === null): // ==================== アップロード画面 ==========
     <input type="hidden" name="action" value="manual_tt">
     <ul class="muted small">
         <li>左端の ≡ をドラッグ（または ≡ を選んで ↑↓キー）で並べ替え。2日目などの区切りの行も同じように動かせます（一番上の 1日目 は固定）</li>
-        <li>2日以上あるときは「＋ 2日目」などで区切りを足し、その下にバンドを動かす。番号は日程ごとの出演順です</li>
+        <li>2日以上あるときは「＋ 2日目」などで区切りを追加し、その下にバンドを動かす。番号は日程ごとの出演順です</li>
         <li>同じ名前のバンドは「（Vo ◯◯）」で見分ける。休憩・転換は空の行で「バンド以外」から、出ないバンドは「— 使わない —」に</li>
         <li>曲数は名簿の値が入っています（空なら名簿の曲数を使います）。時間・ライブ名・開催日・会場はあとで入力できます</li>
     </ul>
@@ -671,6 +690,19 @@ if ($plan === null): // ==================== アップロード画面 ==========
 <form method="post" class="import-form" data-pack data-unsaved>
     <?= csrf_field() ?>
     <input type="hidden" name="action" value="commit">
+    <?php $attachDays = $attach ? attach_live_days($pdo, (int)$attach['live_id']) : [];
+    if ($attach && count($plan['timetables']) > 1): // 追加先を選び直したら、枠の対応付けをやり直す ?>
+    <input type="hidden" name="reassign" value="" data-reassign>
+    <script>
+    document.addEventListener('change', (e) => {
+        if (!e.target.matches('[data-attach-day]')) return;
+        const form = e.target.form;
+        form.querySelector('[data-reassign]').value = '1';
+        form.noValidate = true;
+        form.requestSubmit();
+    });
+    </script>
+    <?php endif; ?>
 
     <!-- 入力候補（data-suggest-list で使う。assets/app_form.js の setupSuggest） -->
     <?= render_suggest_datalist('dl-live-names', $liveNames) ?>
@@ -745,7 +777,14 @@ if ($plan === null): // ==================== アップロード画面 ==========
             </header>
 
             <?php if ($attach): // 登録済みの日程への追加: ライブ名・日程・開催日・会場は決まっているので、入力欄の代わりに追加先だけ出す ?>
-            <p class="attach-target"><?= icon('subdirectory_arrow_right') ?> <strong><?= h(attach_title($attach)) ?></strong>
+            <p class="attach-target"><?= icon('subdirectory_arrow_right') ?> <?php if (count($plan['timetables']) > 1): ?>
+                <select name="tt[<?= $ti ?>][day]" aria-label="追加先の日程" data-attach-day>
+                    <option value="">— 追加しない —</option>
+                    <?php foreach ($attachDays as $ad): ?>
+                        <option value="<?= (int)$ad['live_day_id'] ?>"<?= (int)($tt['day_id'] ?? 0) === (int)$ad['live_day_id'] ? ' selected' : '' ?>><?= h($ad['label'] . ($ad['held_on'] ? ' ' . $ad['held_on'] : '')) ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <?php else: ?><strong><?= h(attach_title($attach)) ?></strong><?php endif; ?>
                 <span class="muted small"><?= $attach['mode'] === 'timetable' && empty($attach['from_roster']) ? '出演順・時間・休憩を反映' : (!empty($attach['from_roster']) ? '名簿のバンドを新しく登録' : '名簿を紐付け（登録済みのバンドは見比べて選ぶ）') ?></span></p>
             <!-- 下の JS（setupImportPreview）が「取り込まない」のチェックボックスを前提にしているので、見えない形で置いておく -->
             <input type="checkbox" hidden data-skip aria-hidden="true" tabindex="-1">
@@ -805,9 +844,9 @@ if ($plan === null): // ==================== アップロード画面 ==========
             // 名簿だけの追加: 並びは DB のまま（並び替え・バンド名・曲数・メモは触らせない）。名簿の対応付けだけ選ぶ
             $rosterOnly = ($attach['mode'] ?? '') === 'roster' || !empty($attach['from_roster']); // バンドが1組もない日程の名簿だけも同じ画面（バンド名・曲数は名簿のまま）
             // タイムテーブルの追加: 各枠が「どの既存バンドか」を選ぶ列を足す
-            $attachBands = ($attach['mode'] ?? '') === 'timetable' ? attach_day_bands($pdo, (int)$attach['live_day_id']) : [];
+            $attachBands = ($attach['mode'] ?? '') === 'timetable' ? (!empty($tt['day_id']) ? attach_day_bands($pdo, (int)$tt['day_id']) : []) : [];
             // 「登録済み」と「名簿」を見比べる材料（下の JS が使う）
-            $compare = $attach ? attach_compare_data($pdo, $plan, (int)$attach['live_day_id']) : null; ?>
+            $compare = $attach ? ($compare ?? attach_compare_data($pdo, $plan, (int)$attach['live_id'])) : null; ?>
             <div class="table-scroll">
                 <table class="table table--edit">
                     <thead><tr>
@@ -919,7 +958,7 @@ if ($plan === null): // ==================== アップロード画面 ==========
                             <th title="名簿の見出し: <?= h($c['title']) ?>"><?= h(part_label($c['part'])) ?></th>
                         <?php endforeach; ?>
                         <?php for ($n = 0; $n < $extraCols[$ri]; $n++): ?>
-                            <th title="右端に足した列。楽器は人ごとに選ぶ">Other</th>
+                            <th title="右端に追加した列。楽器は人ごとに選ぶ">Other</th>
                         <?php endfor; ?>
                     </tr></thead>
                     <tbody>
@@ -986,7 +1025,7 @@ if ($plan === null): // ==================== アップロード画面 ==========
         <!-- 名簿の重複があるあいだは JS が「登録する」を押せなくして、この文を出す -->
         <span class="sticky-actions__note" data-submit-block hidden><?= icon('warning') ?> <span data-submit-block-text>名簿の重複を直すと登録できます</span></span>
         <?php // 登録できるものが無いとき（タイムテーブルが無い / 名簿の追加先のバンドが無い）は押せなくする
-        $canSubmit = $plan['timetables'] && (!$attach || $plan['timetables'][0]['slots']); ?>
+        $canSubmit = $plan['timetables'] && (!$attach || array_filter($plan['timetables'], static fn($t) => $t['slots'])); ?>
         <button class="btn btn--primary" type="submit"<?= $canSubmit ? '' : ' disabled' ?> data-submit>登録する</button>
     </div>
 </form>

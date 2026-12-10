@@ -224,7 +224,7 @@ render_header('おすすめ飲食店', 'tools');
                                     <button type="button" class="icon-btn icon-btn--sm icon-btn--plain eat-review__edit" data-write data-place="<?= $placeJson ?>" aria-label="編集" title="編集"><?= icon('edit') ?></button>
                                 <?php endif; ?>
                                 <?php if ($r['mine'] || is_admin()): ?>
-                                    <form method="post" class="eat-review__del" data-confirm="削除しますか？">
+                                    <form method="post" class="eat-review__del" data-confirm="この口コミを削除しますか？">
                                         <?= csrf_field() ?>
                                         <input type="hidden" name="action" value="delete">
                                         <input type="hidden" name="campus" value="<?= h($campusName) ?>">

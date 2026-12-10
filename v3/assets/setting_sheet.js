@@ -124,6 +124,10 @@
             if (saved.choices?.se === '有') {
                 saved.choices.se = 'あり';
             }
+            // 開始時刻のないバンドは出演順を空欄にする。前に自動で入った番号が保存されていたら消す（自分で書き換えた番号は残す）
+            if (DATA.initial.order === '' && String(saved.order ?? '') === String(DATA.initial.orderDb ?? '')) {
+                saved.order = '';
+            }
             return saved;
         } catch (e) {
             return null;
@@ -298,7 +302,7 @@
         const redo = document.createElement('button');
         redo.type = 'button';
         redo.className = 'btn btn--sm btn--ghost';
-        redo.textContent = 'DB のメンバーから振り分け直す';
+        redo.textContent = '登録メンバーから振り分け直す';
         redo.addEventListener('click', () => {
             state.members = DATA.initial.members.map((m) => ({ part: m.part, name: m.name, note: '' }));
             assignSlots();
@@ -390,6 +394,66 @@
         return { rows, dropped };
     }
 
+    /**
+     * 変更のあと、枠・メンバーの行・足すボタンが元の位置から滑って動くようにする（動きを減らす設定のときは何もしない）。
+     * 高さが変わった枠は、枠そのものも高さを滑らせる（そうしないと枠の下の線だけカクッと動く）。
+     * 行は描き直しで作り直されるので、順番（何番目か）で前後を結びつける
+     */
+    function slideCards(change) {
+        const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const items = () => {
+            const cards = Array.from(root.querySelectorAll('.sheet-card'));
+            const inner = Array.from(root.querySelectorAll('.sheet-members__row, .sheet-members > .btn'));
+            return { cards, inner };
+        };
+        const snap = () => {
+            const { cards, inner } = items();
+            return { cards: cards.map((c) => c.getBoundingClientRect()), inner: inner.map((c) => c.getBoundingClientRect().top) };
+        };
+        const before = reduce ? null : snap();
+        change();
+        if (reduce) return;
+        const now = items();
+        const ease = 'cubic-bezier(.2,.8,.3,1)';
+        // 枠の位置は動かさない。高さが変わる枠の高さを滑らせれば、下の枠は自然に付いてくる（位置も動かすと二重になって残像が出る）
+        now.cards.forEach((c, i) => {
+            const h0 = before.cards[i].height;
+            const h1 = c.getBoundingClientRect().height;
+            if (Math.abs(h1 - h0) > 1) {
+                c.style.overflow = 'hidden';
+                c.style.alignContent = 'start'; // 枠は grid。高さを動かす間、中身（タイトルや備考欄ボタン）が引き伸ばされて動かないようにする
+                c.animate([{ height: `${h0}px` }, { height: `${h1}px` }], { duration: 300, easing: ease }).onfinish = () => { c.style.overflow = ''; c.style.alignContent = ''; };
+            }
+        });
+        now.inner.forEach((x, i) => {
+            if (before.inner[i] == null) return;
+            const dy = before.inner[i] - x.getBoundingClientRect().top;
+            if (Math.abs(dy) > 1) x.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 300, easing: ease });
+        });
+    }
+
+    /** 追加した欄をふわっと出す（動きを減らす設定のときは何もしない） */
+    function popIn(els, from = 'translateY(-10px)') {
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        els.forEach((x, i) => x.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration: 300, delay: i * 40, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));
+    }
+
+    /** セットリストの変更のあと、残った行が元の位置から滑り、足した行はふわっと出る。下の枠も滑る */
+    function animateSongs(change, enterId = null) {
+        const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const tops = new Map();
+        if (!reduce) songList.querySelectorAll('[data-id]').forEach((li) => tops.set(li.dataset.id, li.getBoundingClientRect().top));
+        slideCards(() => {
+            change();
+            if (reduce) return;
+            songList.querySelectorAll('[data-id]').forEach((li) => {
+                if (li.dataset.id === String(enterId)) { popIn([li]); return; }
+                const dy = tops.get(li.dataset.id) - li.getBoundingClientRect().top;
+                if (Math.abs(dy) > 1) li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.3,1)' });
+            });
+        });
+    }
+
     /** メンバー表の行を作る（型紙に書ける人数ぶん） */
     function renderMembers() {
         const box = $('[data-members]');
@@ -455,10 +519,11 @@
         const more = document.createElement('button');
         more.type = 'button';
         more.className = 'btn btn--sm btn--ghost';
-        more.textContent = '＋ メンバーを足す';
+        more.textContent = '＋ メンバーを追加';
         more.addEventListener('click', () => {
             state.members.push({ part: '', name: '', note: '' });
-            renderMembers();
+            slideCards(() => renderMembers());
+            popIn(Array.from(box.querySelectorAll('.sheet-members__row')).slice(-1)); // 足した行が現れる動き
             save();
             box.querySelector('.sheet-members__row:last-of-type input')?.focus();
         });
@@ -903,8 +968,7 @@
             : newSong(id);
         const i = after ? state.songs.indexOf(after) + 1 : state.songs.length;
         state.songs.splice(i, 0, song); // splice(位置, 消す数, 足すもの): 配列の途中に差し込む
-        renderSongs();
-        renderRowsNote();
+        animateSongs(() => { renderSongs(); renderRowsNote(); }, song.id);
         save();
         if (kind !== 'mc') {
             songList.querySelector(`[data-id="${song.id}"] .setlist__title`)?.focus(); // すぐ打てるように
@@ -1036,10 +1100,14 @@
 
             const del = iconButton('delete', song.text !== undefined ? 'テキストを消す' : song.mc ? 'MC を消す' : '曲を消す', 'setlist__btn setlist__btn--del');
             del.addEventListener('click', () => {
-                state.songs = state.songs.filter((x) => x !== song);
-                renderSongs();
-                renderRowsNote();
-                save();
+                const remove = () => {
+                    state.songs = state.songs.filter((x) => x !== song);
+                    animateSongs(() => { renderSongs(); renderRowsNote(); });
+                    save();
+                };
+                if (matchMedia('(prefers-reduced-motion: reduce)').matches) return remove();
+                // 消す行は先にふわっと消してから、下の行が詰まる
+                li.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(24px)' }], { duration: 160, easing: 'ease-out', fill: 'forwards' }).onfinish = remove;
             });
             // 消すボタンは1行目の右端に置きたいので、要望欄より前に差し込む
             li.insertBefore(del, li.querySelector('.track-results, .setlist__notes'));
@@ -2715,7 +2783,7 @@
         // 曲名も紐付けも DB と同じなら聞かない（紐付けだけ変えたときも登録を聞く）
         const same = titles.length === db.length && titles.every((t, i) => t === db[i] && tracks[i] === (DATA.dbTracks[i] || ''));
         if (same) {
-            setStatus(`${fileName()}をダウンロードしました。セットリストは DB に登録済みです ✓`);
+            setStatus(`${fileName()}をダウンロードしました。セットリストは登録済みです ✓`);
             return;
         }
         // ダイアログは [data-sheet] の外にあるので document から探す
@@ -2776,7 +2844,7 @@
 
     // 「DB の内容に戻す」
     $('[data-reset]').addEventListener('click', () => {
-        if (!confirm(DATA.blank ? '入力した内容とセット図を消して、白紙に戻しますか？' : '入力した内容とセット図を消して、DB の内容に戻しますか？')) {
+        if (!confirm(DATA.blank ? '入力した内容とセット図を消して、白紙に戻しますか？' : '入力した内容とセット図を消して、登録内容に戻しますか？')) {
             return;
         }
         try { localStorage.removeItem(STORE_KEY); } catch (e) { /* 何もしない */ }
@@ -2792,8 +2860,16 @@
     // メンバーの備考欄のオン・オフ（切り替えても入力済みの備考は残る）
     $('[data-members-note]').addEventListener('change', (e) => {
         state.memberNotes = e.target.checked;
-        renderMembers();
         save();
+        const memos = Array.from(document.querySelectorAll('.sheet-members__memo'));
+        if (!state.memberNotes && memos.length && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            // 消すときは、下へ短く流れて薄くなってから描き直す（描き直しで下の枠も滑らせる）
+            let left = memos.length;
+            memos.forEach((m) => { m.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px)' }], { duration: 110, easing: 'ease-out', fill: 'forwards' }).onfinish = () => { if (--left === 0) slideCards(() => renderMembers()); }; });
+            return;
+        }
+        slideCards(() => renderMembers());
+        if (state.memberNotes) popIn(Array.from(document.querySelectorAll('.sheet-members__memo')), 'translateY(14px)'); // 備考欄が下からスライドして現れる
     });
 
     function renderAll() {
