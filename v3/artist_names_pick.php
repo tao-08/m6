@@ -80,9 +80,9 @@ $rows = [];
 foreach ($used as $name => $n) {
     $name = (string)$name;
     $id = $owner[$name] ?? null;
-    $choices = $id !== null ? $byArtist[$id] : [];
+    $choices = $id !== null && count($byArtist[$id]) >= 2 ? $byArtist[$id] : []; // 名前が1つだけのアーティストは、自分の名前しか候補にならないので、全候補（choices-all）を使う
     // 出すもの: 登録済みのアーティスト・別称で選べる名前 / カタカナだけの名前（登録が無くても直せる）
-    if (count($choices) >= 2 || preg_match('/\A[ァ-ヶー・\s,]+\z/u', $name)) {
+    if ($choices || preg_match('/\A[ァ-ヶー・\s,]+\z/u', $name)) {
         $rows[] = ['name' => $name, 'n' => $n, 'choices' => $choices];
     }
 }
