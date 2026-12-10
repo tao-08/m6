@@ -763,6 +763,15 @@ function setupBackButton() {
  *   data-autosubmit … セレクトボックスやラジオボタンを変えたらすぐフォームを送信（集計の絞り込み）
  * ------------------------------------------------------------------- */
 function setupSmallThings() {
+  // data-row-toggle … 押すと、その行（tr）の .is-open を切り替える（スマホで閉じておく欄を開く。CSS 側が .is-open を見る）
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest?.('[data-row-toggle]');
+    const tr = btn?.closest('tr');
+    if (!tr) return;
+    const open = tr.classList.toggle('is-open');
+    btn.setAttribute('aria-expanded', String(open));
+    if (open) tr.querySelector('.pick-edit input[name="to"]')?.focus();
+  });
   document.querySelectorAll('[data-autosubmit]').forEach((sel) => sel.addEventListener('change', () => submitKeepScroll(sel.form)));
   // 集計の「よく組む学年区分」: 絞り込みで読み直しても選んだ区分を保つ
   document.querySelectorAll('input[name="grade-mix"]').forEach((r) => {

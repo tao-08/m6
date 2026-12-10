@@ -130,18 +130,19 @@ render_header('アーティスト名の選択');
 
 <div class="card table-card">
     <div class="table-scroll table-scroll--flush">
-    <table class="table">
-        <thead><tr><th>今の名前</th><th>件数</th><th>変更後</th><th></th></tr></thead>
+    <table class="table table--cards table--pick">
+        <thead><tr><th>今の名前</th><th>件数</th><th class="cards__only"></th><th>変更後</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($rows as $i => $r): ?>
             <tr>
-                <td><?= h($r['name']) ?><input type="hidden" value="<?= h($r['name']) ?>" data-from-name></td>
-                <td class="num"><?= (int)$r['n'] ?></td>
-                <td>
+                <td class="cards__title cards__title--row"><?= h($r['name']) ?><input type="hidden" value="<?= h($r['name']) ?>" data-from-name></td>
+                <td class="num cards__meta"><?= (int)$r['n'] ?>件</td>
+                <td class="cards__only cards__action"><button class="icon-btn" type="button" data-row-toggle aria-expanded="false" aria-label="変更後の名前を開く"><?= icon('edit') ?></button></td>
+                <td class="pick-edit">
                     <input name="to" form="pick-<?= $i ?>" value="" placeholder="<?= h($r['name']) ?>" maxlength="255" required data-suggest-seed="[data-from-name]" data-suggest-list="<?= $r['choices'] ? 'choices-' . $i : 'choices-all' ?>" aria-label="変更後の名前" autocomplete="off">
                     <?php if ($r['choices']): ?><?= render_suggest_datalist('choices-' . $i, $r['choices'], $kanaOf) ?><?php endif; ?>
                 </td>
-                <td>
+                <td class="pick-edit">
                     <form id="pick-<?= $i ?>" method="post" data-confirm="「<?= h($r['name']) ?>」の<?= (int)$r['n'] ?>件を、入力した名前に変えます。よろしいですか？"><?= csrf_field() ?>
                         <input type="hidden" name="from" value="<?= h($r['name']) ?>">
                         <button class="btn btn--sm" type="submit">変更</button>
@@ -150,7 +151,7 @@ render_header('アーティスト名の選択');
             </tr>
         <?php endforeach; ?>
         <?php if (!$rows): ?>
-            <tr><td colspan="4" class="muted"><?= $q !== '' ? '見つかりません' : 'ありません' ?></td></tr>
+            <tr><td colspan="5" class="muted"><?= $q !== '' ? '見つかりません' : 'ありません' ?></td></tr>
         <?php endif; ?>
         </tbody>
     </table>
