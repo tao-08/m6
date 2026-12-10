@@ -157,7 +157,9 @@ function setupUnsavedGuard() {
  *   ・スタジオ情報（studio_info.js）は、保存の前後の決まり（新しい行の保留・画面の差し替え・サーバーの履歴で戻す）だけを autoformHooks で足して、この仕組みの上で動く
  * ------------------------------------------------------------------- */
 // 自動保存の対象になる入力欄（hidden・パスワード・ファイル・使えない欄・ボタンは除く）。順番は変わらないので、番号で値を対応づけられる
-const formControls = (form) => [...form.elements].filter((el) => el.name && !el.disabled && !el.matches('[type=hidden], [type=password], [type=file], [type=submit], [type=button], button, fieldset'));
+// data-autoform-hidden … hidden の欄の変更も保存の対象にする（コーラスの 0/1 や並びの番号など、見える欄が無い変更があるフォーム。タイムテーブル編集）
+const formControls = (form) => [...form.elements].filter((el) => el.name && !el.disabled
+  && !el.matches(`${form.hasAttribute('data-autoform-hidden') ? '' : '[type=hidden], '}[type=password], [type=file], [type=submit], [type=button], button, fieldset`));
 const isCheck = (el) => el.type === 'checkbox' || el.type === 'radio';
 const snap = (form) => formControls(form).map((el) => (isCheck(el) ? el.checked : el.value));
 
@@ -330,12 +332,19 @@ function setupAutoform() {
     const sentValues = snap(form);
     const body = new FormData(form);
     form.querySelectorAll('input[type=password], input[type=file]').forEach((el) => body.delete(el.name));
+    // data-pack のフォーム（欄が多くて max_input_vars を超えるので、まとめて1つの payload にして送る。setupPackedForm と同じ形）
+    let payload = body;
+    if (form.hasAttribute('data-pack')) {
+      payload = new FormData();
+      payload.set('csrf', body.get('csrf') ?? '');
+      payload.set('payload', JSON.stringify([...body.entries()].filter(([name]) => name !== 'csrf' && name !== 'payload')));
+    }
     const only = i.flashOnly;
     i.flashOnly = null;
     hooks?.begin?.();
     try {
       const res = await fetch(form.getAttribute('action') || location.href, {
-        method: 'POST', body, keepalive, headers: { 'X-Autosave': '1', Accept: 'application/json' },
+        method: 'POST', body: payload, keepalive, headers: { 'X-Autosave': '1', Accept: 'application/json' },
       });
       if (!res.ok) {
         const json = await res.json().catch(() => null);

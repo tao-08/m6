@@ -30,6 +30,7 @@
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/repository.php';
+require_once __DIR__ . '/lib/autosave.php';
 require_once __DIR__ . '/lib/history.php'; // 変更履歴（元に戻すための「変更前の状態」を残す）
 require_login();
 
@@ -226,6 +227,9 @@ if (is_post()) {
         }
     }
 
+    if ($errors && $v2 && autosave_requested($_SERVER)) {
+        autosave_fail($errors[0]); // 自動保存: 直るまで保存しない（最初の1件をトーストで知らせる）
+    }
     if (!$errors) {
         $index = load_member_index($pdo);
         $old = $pdo->prepare('SELECT name, artist_id, is_omnibus FROM band WHERE band_id = ?');
@@ -236,7 +240,19 @@ if (is_post()) {
         $pdo->beginTransaction();
         try {
             // 変更前のライブ全体（日程・休憩・全バンド）を履歴に残す
-            $op = change_begin($pdo, 'timetable', 'タイムテーブル（' . count($edits) . 'バンド）', $liveId);
+            // 自動保存は変えるたびに保存されるので、直前の自分の保存（10分以内・その後に別の操作なし）の履歴に足していく
+            //   同じ操作の中では最初の状態が残る（change_capture）ので、1回の編集作業が履歴1件にまとまる
+            $op = 0;
+            if ($v2 && autosave_requested($_SERVER)) {
+                $last = $pdo->prepare('SELECT op_id, user_id, action, restored_at, created_at > NOW() - INTERVAL 10 MINUTE AS fresh FROM change_op WHERE live_id = ? ORDER BY op_id DESC LIMIT 1');
+                $last->execute([$liveId]);
+                $prev = $last->fetch();
+                if ($prev && $prev['action'] === 'timetable' && $prev['restored_at'] === null && (int)$prev['fresh'] === 1
+                    && (int)$prev['user_id'] === (int)(current_user()['user_id'] ?? 0)) {
+                    $op = (int)$prev['op_id'];
+                }
+            }
+            $op = $op ?: change_begin($pdo, 'timetable', 'タイムテーブル（' . count($edits) . 'バンド）', $liveId);
             change_capture_live($pdo, $op, $liveId);
             foreach ($edits as $id => $e) {
                 $park->execute([1000 + $e['order'], $id]);
@@ -274,6 +290,9 @@ if (is_post()) {
         } catch (Throwable $ex) {
             $pdo->rollBack();
             throw $ex;
+        }
+        if ($v2 && autosave_requested($_SERVER)) {
+            autosave_done();
         }
         flash('タイムテーブルを更新しました');
         redirect('live?id=' . $liveId);
@@ -390,7 +409,7 @@ render_header('タイムテーブルを編集', 'lives'); ?>
 <template id="tpl-tt-break"><table><tbody><?php render_break_row('__N__', '__DAY__', ['name' => '休憩', 'start_time' => null, 'end_time' => null], 1, true); ?></tbody></table></template>
 
 <!-- data-pack: 送信時に JS が全項目を JSON 1個にまとめる（read_form_input() の説明参照） -->
-<form method="post" class="tt-form<?= $v2 ? ' tt-v2' : '' ?>" data-pack<?= unsaved_attr() ?>>
+<form method="post" class="tt-form<?= $v2 ? ' tt-v2' : '' ?>" data-pack<?= $v2 ? ' data-autoform data-autoform-no-undo data-autoform-blur data-autoform-hidden' : '' ?><?= unsaved_attr() ?>>
     <?= csrf_field() ?>
     <?= render_suggest_datalist('member-names', array_keys($allNames), $allNames) ?>
 
@@ -524,8 +543,7 @@ render_header('タイムテーブルを編集', 'lives'); ?>
     <dialog class="modal modal--sheet" id="tt-members-sheet" aria-labelledby="tt-members-sheet-title">
         <div class="modal__body"><div class="sheet__head">
             <h3 class="modal__title" id="tt-members-sheet-title"></h3>
-            <span class="tt-sheet__tools"><button type="button" class="icon-btn icon-btn--sm" data-tt-sheet-undo aria-label="元に戻す" title="元に戻す" disabled><?= icon('undo') ?></button>
-            <button type="button" class="icon-btn icon-btn--sm" data-tt-sheet-close aria-label="閉じる" title="閉じる"><?= icon('close') ?></button></span>
+            <button type="button" class="icon-btn icon-btn--sm" data-tt-sheet-close aria-label="閉じる" title="閉じる"><?= icon('close') ?></button>
         </div>
         <div class="tt-sheet__list" data-tt-sheet-list></div>
         <button type="button" class="btn-move tt-sheet__add" data-tt-sheet-add aria-label="メンバーを追加" title="メンバーを追加" hidden><?= icon('add') ?></button></div>
@@ -540,16 +558,16 @@ render_header('タイムテーブルを編集', 'lives'); ?>
     <dialog class="modal modal--sheet" id="tt-check-sheet" aria-labelledby="tt-check-sheet-title">
         <div class="modal__body"><div class="sheet__head">
             <h3 class="modal__title" id="tt-check-sheet-title"></h3>
-            <span class="tt-sheet__tools"><button type="button" class="icon-btn icon-btn--sm" data-tt-sheet-undo aria-label="元に戻す" title="元に戻す" disabled><?= icon('undo') ?></button>
-            <button type="button" class="icon-btn icon-btn--sm" data-tt-sheet-close aria-label="閉じる" title="閉じる"><?= icon('close') ?></button></span>
+            <button type="button" class="icon-btn icon-btn--sm" data-tt-sheet-close aria-label="閉じる" title="閉じる"><?= icon('close') ?></button>
         </div>
         <div data-tt-check-slot></div></div>
     </dialog>
     <?php endif; ?>
 
+    <?php if ($v2) echo undo_redo_html(); // 左下の 元に戻す / やり直す（ほかの編集画面と同じ部品。JS: setupTimetableHistory） ?>
     <div class="sticky-actions">
-        <?php if ($v2): ?><a class="btn btn--ghost" href="live?id=<?= $liveId ?>">キャンセル</a><?php endif; ?>
-        <button class="btn btn--primary" type="submit">保存する</button>
+        <?php if ($v2): ?><a class="btn btn--primary" href="live?id=<?= $liveId ?>">完了</a><?php endif; ?>
+        <button class="btn btn--primary" type="submit"<?= $v2 ? ' data-autoform-hide' : '' ?>>保存する</button>
     </div>
 </form>
 <?php render_footer();

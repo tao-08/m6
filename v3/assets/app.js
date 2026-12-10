@@ -113,6 +113,8 @@ document.addEventListener('DOMContentLoaded', () => {
   setupTimetableColumns();
   setupTimetableMembers();
   setupTimetableFollow();
+  setupTimetableHistory();
+  setupTimetableAutosave();
   setupPicks();
   setupLiveImages();
   setupDragScroll();
