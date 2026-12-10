@@ -120,6 +120,7 @@ render_header('アーティスト名');
 <nav class="tabs" aria-label="対象">
     <a class="tab <?= $kind === 'track' ? 'is-active' : '' ?>" href="artist_names?kind=track&amp;n=<?= $perPage ?>&amp;check=1">曲</a>
     <a class="tab <?= $kind === 'album' ? 'is-active' : '' ?>" href="artist_names?kind=album&amp;n=<?= $perPage ?>&amp;check=1">マイアルバム</a>
+    <a class="tab" href="artist_names_pick">名前を選ぶ</a>
 </nav>
 <nav class="tabs" aria-label="件数">
     <?php foreach ([10, 30, 50, 100] as $n): ?>
