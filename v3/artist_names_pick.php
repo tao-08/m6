@@ -8,7 +8,8 @@
  *  アーティスト名または別称（artist_alias）と同じ名前のものを一覧にし、
  *  同じアーティストの名前・別称から、表示したい名前を選んで変える。
  *
- *  POST from, to … from の名前を to に変える。to は「from と同じアーティストの名前・別称」だけ（サーバーが確かめる）
+ *  カタカナだけの名前は、登録済みのアーティスト・別称に無くても出す（自由に打ち直せる）。
+ *  POST from, to … from の名前を to に変える。from は今保存されている名前だけ（サーバーが確かめる）
  * =====================================================================
  */
 declare(strict_types=1);
@@ -40,12 +41,20 @@ foreach ($byArtist as $id => $list) {
     }
 }
 
+// 保存済みの名前と件数
+$used = [];
+foreach (['track', 'member_favorite_album'] as $table) {
+    foreach ($pdo->query("SELECT artist_name, COUNT(*) AS n FROM $table GROUP BY artist_name") as $r) {
+        $used[(string)$r['artist_name']] = ($used[(string)$r['artist_name']] ?? 0) + (int)$r['n'];
+    }
+}
+
 $msg = null;
 if (is_post()) {
     verify_csrf();
     $from = (string)($_POST['from'] ?? '');
-    $to = (string)($_POST['to'] ?? '');
-    if ($from !== '' && $to !== '' && $from !== $to && isset($owner[$from]) && ($owner[$to] ?? null) === $owner[$from]) {
+    $to = trim((string)($_POST['to'] ?? ''));
+    if (isset($used[$from]) && $to !== '' && mb_strlen($to) <= 255 && $from !== $to) {
         $n = 0;
         foreach (['track', 'member_favorite_album'] as $table) {
             $st = $pdo->prepare("UPDATE $table SET artist_name = ? WHERE artist_name = BINARY ?");
@@ -53,23 +62,21 @@ if (is_post()) {
             $n += $st->rowCount();
         }
         $msg = "「{$from}」を「{$to}」に変えました（{$n}件）";
+        $used[$to] = ($used[$to] ?? 0) + $n;
+        unset($used[$from]);
     } else {
         $msg = '変えられませんでした';
     }
 }
 
-// 保存済みの名前（人数が複数のものは、1人目だけ見る）と件数
-$used = [];
-foreach (['track', 'member_favorite_album'] as $table) {
-    foreach ($pdo->query("SELECT artist_name, COUNT(*) AS n FROM $table GROUP BY artist_name") as $r) {
-        $used[(string)$r['artist_name']] = ($used[(string)$r['artist_name']] ?? 0) + (int)$r['n'];
-    }
-}
 $rows = [];
 foreach ($used as $name => $n) {
+    $name = (string)$name;
     $id = $owner[$name] ?? null;
-    if ($id !== null && count($byArtist[$id]) >= 2) {
-        $rows[] = ['name' => $name, 'n' => $n, 'choices' => $byArtist[$id]];
+    $choices = $id !== null ? $byArtist[$id] : [];
+    // 出すもの: 登録済みのアーティスト・別称で選べる名前 / カタカナだけの名前（登録が無くても直せる）
+    if (count($choices) >= 2 || preg_match('/\A[ァ-ヶー・\s,]+\z/u', $name)) {
+        $rows[] = ['name' => $name, 'n' => $n, 'choices' => $choices];
     }
 }
 usort($rows, static fn($a, $b) => strcmp($a['name'], $b['name']));
@@ -80,7 +87,7 @@ render_header('アーティスト名の選択');
     <div>
         <?= admin_crumbs('アーティスト名の取り直し', 'artist_names') ?>
         <h1 class="display display--sm">アーティスト名の選択</h1>
-        <p class="muted">登録済みのアーティスト・別称と同じ名前を、選んで変えます。</p>
+        <p class="muted">登録済みのアーティスト・別称と同じ名前と、カタカナだけの名前を、選ぶか打って変えます。</p>
     </div>
     <dl class="stats"><div><dt>対象</dt><dd><?= count($rows) ?></dd></div></dl>
 </section>
@@ -96,13 +103,12 @@ render_header('アーティスト名の選択');
             <tr>
                 <td><?= h($r['name']) ?></td>
                 <td class="num"><?= (int)$r['n'] ?></td>
-                <td><select name="to" form="pick-<?= $i ?>" aria-label="変更後の名前">
-                    <?php foreach ($r['choices'] as $c): ?>
-                        <option value="<?= h($c) ?>" <?= $c === $r['name'] ? 'selected' : '' ?>><?= h($c) ?></option>
-                    <?php endforeach; ?>
-                </select></td>
                 <td>
-                    <form id="pick-<?= $i ?>" method="post" data-confirm="「<?= h($r['name']) ?>」の<?= (int)$r['n'] ?>件を、選んだ名前に変えます。よろしいですか？"><?= csrf_field() ?>
+                    <input name="to" form="pick-<?= $i ?>" value="<?= h($r['name']) ?>" maxlength="255" required list="choices-<?= $i ?>" aria-label="変更後の名前" autocomplete="off">
+                    <datalist id="choices-<?= $i ?>"><?php foreach ($r['choices'] as $c): ?><option value="<?= h($c) ?>"><?php endforeach; ?></datalist>
+                </td>
+                <td>
+                    <form id="pick-<?= $i ?>" method="post" data-confirm="「<?= h($r['name']) ?>」の<?= (int)$r['n'] ?>件を、入力した名前に変えます。よろしいですか？"><?= csrf_field() ?>
                         <input type="hidden" name="from" value="<?= h($r['name']) ?>">
                         <button class="btn btn--sm" type="submit">変更</button>
                     </form>
