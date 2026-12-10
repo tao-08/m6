@@ -214,7 +214,7 @@ function sched_nav_routes(array $from, array $to, string $time): array
 {
     $key = sched_nav_key();
     if ($key === '') {
-        throw new RuntimeException('config.php に NAVITIME の API キー（navitime.api_key）が設定されていません');
+        throw new RuntimeException(error_detail('交通費の検索は現在使えません', 'config.php の navitime.api_key が未設定です'));
     }
     $q = http_build_query(['start' => $from[0] . ',' . $from[1], 'goal' => $to[0] . ',' . $to[1], 'start_time' => $time]);
     $ch = curl_init('https://' . SCHED_NAV_HOST . '/route_transit?' . $q);
@@ -230,13 +230,13 @@ function sched_nav_routes(array $from, array $to, string $time): array
         throw new RuntimeException('NAVITIME に接続できませんでした。時間をおいて試してください');
     }
     if ($status === 401 || $status === 403) {
-        throw new RuntimeException('NAVITIME の API キーが使えません（RapidAPI で Basic プランの登録を確認してください）');
+        throw new RuntimeException(error_detail('交通費の検索は現在使えません', 'NAVITIME の API キーが使えません。RapidAPI の Basic プランの登録を確認してください'));
     }
     if ($status === 429) {
-        throw new RuntimeException('NAVITIME の今月の利用上限（500回）に達しました');
+        throw new RuntimeException(error_detail('今月の交通費の検索は上限に達しました', 'NAVITIME の利用上限は月500回です'));
     }
     if ($status >= 400) {
-        throw new RuntimeException('NAVITIME の API エラー（' . $status . '）');
+        throw new RuntimeException(error_detail('交通費を調べられませんでした', 'NAVITIME の API エラー: HTTP ' . $status));
     }
     $json = json_decode((string)$raw, true);
     return is_array($json) ? sched_nav_parse_all($json) : [];

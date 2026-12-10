@@ -76,7 +76,7 @@ function youtube_playlist_items(string $playlistId): array
 {
     $key = (string)(config('youtube')['api_key'] ?? '');
     if ($key === '') {
-        throw new RuntimeException('config.php に YouTube の API キー（youtube.api_key）が設定されていません');
+        throw new RuntimeException(error_detail('YouTube は現在使えません', 'config.php の youtube.api_key が未設定です'));
     }
     $videos = [];
     $pageToken = '';
@@ -121,7 +121,7 @@ function youtube_search(string $q, int $max = 8): array
 {
     $key = (string)(config('youtube')['api_key'] ?? '');
     if ($key === '') {
-        throw new RuntimeException('config.php に YouTube の API キー（youtube.api_key）が設定されていません');
+        throw new RuntimeException(error_detail('YouTube は現在使えません', 'config.php の youtube.api_key が未設定です'));
     }
     $query = http_build_query(['part' => 'snippet', 'type' => 'video', 'videoEmbeddable' => 'true', 'maxResults' => $max, 'q' => $q]);
     $res = album_http('https://www.googleapis.com/youtube/v3/search?' . $query, ['X-Goog-Api-Key: ' . $key]);

@@ -146,6 +146,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupPreview();
   setupLikes();
   setupAlbumTip();
+  setupErrorDetail();
   setupTip();
   setupTabGlide();
   setupSetlistNames();

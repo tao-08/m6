@@ -92,10 +92,10 @@ function claude_enabled(): bool
 function claude_json(string $system, array $content, array $schema, int $maxTokens = 16000, int $timeoutSec = 180, ?string $model = null, array $tools = []): array
 {
     if (!claude_enabled()) {
-        throw new RuntimeException('AI は設定されていません（config.php の anthropic.api_key）');
+        throw new RuntimeException(error_detail('AI は現在使えません', 'config.php の anthropic.api_key が未設定です'));
     }
     if (!function_exists('curl_init')) {
-        throw new RuntimeException('サーバーで cURL が使えないため、AI を呼び出せません');
+        throw new RuntimeException(error_detail('AI は現在使えません', 'サーバーで cURL が使えません'));
     }
     $cfg = config('anthropic') ?? [];
     $body = [
@@ -165,7 +165,7 @@ function claude_json(string $system, array $content, array $schema, int $maxToke
             // エラーの中身（API キーの間違いなど）は管理者にしか意味がないので、画面にはざっくり出してログに残す
             error_log('Claude API error ' . $status . ': ' . substr((string)$raw, 0, 1000));
             $msg = match (true) {
-                $status === 401 => 'AI の API キーが正しくありません（管理者に連絡してください）',
+                $status === 401 => error_detail('AI は現在使えません', 'AI の API キーが正しくありません'),
                 $status === 429 => 'AI が混み合っているか、利用上限に達しました。時間をおいて試してください',
                 $status >= 500  => 'AI 側で一時的なエラーが起きました。時間をおいて試してください',
                 default         => "AI の呼び出しに失敗しました（{$status}）",

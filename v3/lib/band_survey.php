@@ -157,7 +157,7 @@ function band_survey_match(array $roster, string $answer): array|string
 {
     require_once __DIR__ . '/claude.php';
     if (!claude_enabled()) {
-        return 'Claude API が設定されていません';
+        return error_detail('AI は現在使えません', 'Claude API が未設定です');
     }
     $list = array_map(static fn($b) => ['band' => $b['band'], 'members' => band_survey_band_members($b)], $roster['bands']);
     $str = ['type' => 'string'];

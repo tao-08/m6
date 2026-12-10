@@ -943,6 +943,16 @@ function flash(string $message, string $type = 'success'): void
     $_SESSION['flash'][] = ['message' => $message, 'type' => $type];
 }
 
+/**
+ * 画面には $message だけ出し、$detail は ⓘ を押すと出るエラー文にする（原因はログにも残す）。
+ *   区切りの U+2063 は assets/app_ui.js の setupErrorDetail が ⓘ に置き換える。$detail に鍵の値は入れない
+ */
+function error_detail(string $message, string $detail): string
+{
+    error_log($message . ' / ' . $detail);
+    return $message . "\u{2063}" . $detail;
+}
+
 function take_flashes(): array
 {
     $messages = $_SESSION['flash'] ?? [];

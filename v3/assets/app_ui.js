@@ -313,8 +313,6 @@ function setupTabGlide() {
  *   見た目はジャケットのポップアップ（.album-tip）と同じ。1個だけ作って使い回す。
  * ------------------------------------------------------------------- */
 function setupTip() {
-  // data-tip-lazy … JS があとから data-tip を作るページ（スタジオ割）の印。読み込み時に data-tip が無くても準備する
-  if (!document.querySelector('[data-tip], [data-tip-lazy]')) return;
   const tip = document.createElement('div');
   tip.className = 'album-tip';
   tip.setAttribute('role', 'tooltip');
@@ -452,6 +450,33 @@ function setupSetlistNames() {
  * ------------------------------------------------------------------- */
 const TOAST_MS = 4000;
 
+// エラー文の「画面に出す文 U+2063 詳細」（PHP の error_detail）を、文 + ⓘ に置き換える
+function setupErrorDetail() {
+  const MARK = '\u2063';
+  const split = (node) => {
+    const at = node.data.indexOf(MARK);
+    if (at < 0) return;
+    const tip = document.createElement('button');
+    tip.type = 'button';
+    tip.className = 'info-tip';
+    tip.dataset.tip = node.data.slice(at + 1);
+    tip.setAttribute('aria-label', '詳細を表示');
+    tip.innerHTML = '<span class="icon" aria-hidden="true">info</span>';
+    node.data = node.data.slice(0, at);
+    node.after(' ', tip);
+  };
+  const scan = (root) => {
+    if (root.nodeType === Node.TEXT_NODE) return split(root);
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(split);
+  };
+  scan(document.body);
+  new MutationObserver((list) => list.forEach((m) => m.addedNodes.forEach(scan)))
+    .observe(document.body, { childList: true, subtree: true });
+}
+
 function showToast(toast) {
   const box = document.querySelector('[data-toasts]');
   if (!box) return;
@@ -467,8 +492,9 @@ function showToast(toast) {
     toast.addEventListener('transitionend', () => toast.remove(), { once: true });
     setTimeout(() => toast.remove(), 500);                      // transitionend が来なかったとき用
   };
-  setTimeout(close, TOAST_MS);
-  toast.addEventListener('click', close);
+  // ⓘ つきのエラーは、詳細を読めるように自動では消さない
+  if (!toast.textContent.includes('⁣') && !toast.querySelector('.info-tip')) setTimeout(close, TOAST_MS);
+  toast.addEventListener('click', (e) => { if (!e.target.closest('.info-tip')) close(); });
 }
 
 /** 文字だけのお知らせを出す（cls = 見た目のクラス、role = 読み上げ用） */

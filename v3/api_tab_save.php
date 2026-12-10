@@ -512,7 +512,7 @@ if ($action === 'link_shared') {
         $pdo->prepare('INSERT INTO song_link_shared_mark (link_id, data) VALUES (?, ?) ON DUPLICATE KEY UPDATE data = VALUES(data)')
             ->execute([$linkId, json_encode($m, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
     } catch (PDOException $e) {
-        fail(500, db_error($e, '保存できませんでした（マイグレーション 080 が未実行）'));
+        fail(500, db_error($e, error_detail('保存できませんでした', 'マイグレーション 080 が未実行です')));
     }
     api_ok(['ok' => true]);
 }

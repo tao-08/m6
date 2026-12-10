@@ -137,7 +137,7 @@ function eat_google_key(): string
 {
     $key = (string)((config('places')['api_key'] ?? '') ?: (config('drive')['api_key'] ?? '') ?: (config('youtube')['api_key'] ?? ''));
     if ($key === '') {
-        throw new RuntimeException('config.php に Google の API キー（places.api_key）が設定されていません');
+        throw new RuntimeException(error_detail('お店の検索は現在使えません', 'config.php の places.api_key が未設定です'));
     }
     return $key;
 }
@@ -150,7 +150,7 @@ function eat_google_key(): string
 function eat_places_request(string $url, string $fields, ?array $body = null): array
 {
     if (!function_exists('curl_init')) {
-        throw new RuntimeException('サーバーで curl が使えません');
+        throw new RuntimeException(error_detail('お店の検索は現在使えません', 'サーバーで cURL が使えません'));
     }
     $ch = curl_init($url);
     $headers = ['X-Goog-Api-Key: ' . eat_google_key(), 'X-Goog-FieldMask: ' . $fields];

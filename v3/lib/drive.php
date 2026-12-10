@@ -131,7 +131,7 @@ function drive_api_key(): string
     //   （?: は「左が false 扱い（'' / 0 / null など）なら右」）
     $key = (string)((config('drive')['api_key'] ?? '') ?: (config('youtube')['api_key'] ?? ''));
     if ($key === '') {
-        throw new RuntimeException('config.php に Google の API キー（drive.api_key か youtube.api_key）が設定されていません');
+        throw new RuntimeException(error_detail('ドライブは現在使えません', 'config.php の drive.api_key か youtube.api_key が未設定です'));
     }
     return $key;
 }
