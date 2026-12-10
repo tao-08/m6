@@ -56,8 +56,32 @@ foreach (['track', 'member_favorite_album'] as $table) {
     }
 }
 
+// 対象外にした名前（migrations/169。表がまだ無い本番でも、この画面が動くように読めなければ空にする）
+$skipReady = true;
+$skip = [];
+try {
+    $skip = array_flip(array_map('strval', $pdo->query('SELECT name FROM artist_name_skip ORDER BY name')->fetchAll(PDO::FETCH_COLUMN)));
+} catch (PDOException) {
+    $skipReady = false;
+}
+
 $msg = null;
-if (is_post()) {
+$act = (string)($_POST['action'] ?? '');
+if (is_post() && ($act === 'skip' || $act === 'unskip')) {
+    verify_csrf();
+    $name = (string)($_POST['from'] ?? '');
+    if (!$skipReady || $name === '' || mb_strlen($name) > 255) {
+        $msg = '変えられませんでした';
+    } elseif ($act === 'skip' && isset($used[$name])) {
+        $pdo->prepare('INSERT IGNORE INTO artist_name_skip (name) VALUES (?)')->execute([$name]);
+        $skip[$name] = true;
+        $msg = "「{$name}」を対象外にしました";
+    } elseif ($act === 'unskip') {
+        $pdo->prepare('DELETE FROM artist_name_skip WHERE name = ?')->execute([$name]);
+        unset($skip[$name]);
+        $msg = "「{$name}」を対象に戻しました";
+    }
+} elseif (is_post()) {
     verify_csrf();
     $from = (string)($_POST['from'] ?? '');
     $to = trim((string)($_POST['to'] ?? ''));
@@ -77,13 +101,19 @@ if (is_post()) {
 }
 
 $rows = [];
+$skipped = [];
 foreach ($used as $name => $n) {
     $name = (string)$name;
     $id = $owner[$name] ?? null;
     $choices = $id !== null && count($byArtist[$id]) >= 2 ? $byArtist[$id] : []; // 名前が1つだけのアーティストは、自分の名前しか候補にならないので、全候補（choices-all）を使う
     // 出すもの: カタカナだけの名前（登録済みのアーティスト・別称が無くても直せる）。英字・漢字・ひらがなを含む名前は除く
     if (preg_match('/\A[ァ-ヶー・\s,]+\z/u', $name)) {
-        $rows[] = ['name' => $name, 'n' => $n, 'choices' => $choices];
+        $row = ['name' => $name, 'n' => $n, 'choices' => $choices];
+        if (isset($skip[$name])) {
+            $skipped[] = $row; // 対象外にした名前は、一覧の下の「対象外」にしまう
+        } else {
+            $rows[] = $row;
+        }
     }
 }
 // 対象の絞り込み: 名前・ふりがな・よみ（カタカナ⇔ひらがな・全角半角・大文字小文字・空白は区別しない）
@@ -110,6 +140,7 @@ foreach ($used as $n => $_) {
 $all = array_keys($all);
 sort($all, SORT_STRING);
 usort($rows, static fn($a, $b) => strcmp($a['name'], $b['name']));
+usort($skipped, static fn($a, $b) => strcmp($a['name'], $b['name']));
 
 render_header('アーティスト名の選択');
 ?>
@@ -139,7 +170,9 @@ render_header('アーティスト名の選択');
                 <td class="num cards__meta"><?= (int)$r['n'] ?>件</td>
                 <td class="cards__only cards__action"><button class="icon-btn" type="button" data-row-toggle aria-expanded="false" aria-label="変更後の名前を開く"><?= icon('edit') ?></button></td>
                 <td class="pick-edit">
-                    <input name="to" form="pick-<?= $i ?>" value="" placeholder="<?= h($r['name']) ?>" maxlength="255" required data-suggest-seed="[data-from-name]" data-suggest-list="<?= $r['choices'] ? 'choices-' . $i : 'choices-all' ?>" aria-label="変更後の名前" autocomplete="off">
+                    <label class="field"><span class="cards__only">変更後</span>
+                        <input name="to" form="pick-<?= $i ?>" value="" placeholder="<?= h($r['name']) ?>" maxlength="255" required data-suggest-seed="[data-from-name]" data-suggest-list="<?= $r['choices'] ? 'choices-' . $i : 'choices-all' ?>" aria-label="変更後の名前" autocomplete="off">
+                    </label>
                     <?php if ($r['choices']): ?><?= render_suggest_datalist('choices-' . $i, $r['choices'], $kanaOf) ?><?php endif; ?>
                 </td>
                 <td class="pick-edit">
@@ -147,6 +180,13 @@ render_header('アーティスト名の選択');
                         <input type="hidden" name="from" value="<?= h($r['name']) ?>">
                         <button class="btn btn--sm" type="submit">変更</button>
                     </form>
+                    <?php if ($skipReady): ?>
+                    <form method="post" class="pick-skip"><?= csrf_field() ?>
+                        <input type="hidden" name="action" value="skip">
+                        <input type="hidden" name="from" value="<?= h($r['name']) ?>">
+                        <button class="btn btn--ghost btn--sm" type="submit">対象外</button>
+                    </form>
+                    <?php endif; ?>
                 </td>
             </tr>
         <?php endforeach; ?>
@@ -157,6 +197,24 @@ render_header('アーティスト名の選択');
     </table>
     </div>
 </div>
+<?php if ($skipReady && ($skipped || $skip)): ?>
+<details class="card togglecard pick-skipped">
+    <summary>対象外 <span class="muted"><?= count($skipped) ?></span></summary>
+    <ul class="pick-skipped__list">
+    <?php foreach ($skipped as $r): ?>
+        <li>
+            <span><?= h($r['name']) ?> <span class="muted"><?= (int)$r['n'] ?>件</span></span>
+            <form method="post"><?= csrf_field() ?>
+                <input type="hidden" name="action" value="unskip">
+                <input type="hidden" name="from" value="<?= h($r['name']) ?>">
+                <button class="btn btn--ghost btn--sm" type="submit">戻す</button>
+            </form>
+        </li>
+    <?php endforeach; ?>
+    <?php if (!$skipped): ?><li class="muted">ありません</li><?php endif; ?>
+    </ul>
+</details>
+<?php endif; ?>
 <?= render_suggest_datalist('choices-all', $all, $kanaOf) ?>
 <?= render_suggest_datalist('target-names', array_column($rows, 'name'), $kanaOf) ?>
 <?php render_footer();

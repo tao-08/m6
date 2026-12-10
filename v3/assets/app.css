@@ -441,7 +441,7 @@ input, select, textarea { font: inherit; color: inherit; }
 /* プルダウンの中身（option）は背景が透明のままだと、Windows の Chrome などで「白い背景に白い文字」になり
    ダークモードで読めなくなる。文字色と背景色を両方テーマの色で指定しておく */
 option, optgroup { background-color: var(--surface); color: var(--text); }
-.search, .field input, .board-poll-edit input, .game-ranking__name-edit input, .field select, .field textarea, .member-row-edit input, .member-row-edit select, .table--edit input, .table--edit select, .modal--sheet input, .modal--sheet select, .survey-cell-form input:not([type="checkbox"]), .survey-access input[name="add"], .setlist-detect select, .yt-drive input, .eat-filter select, .eat-picked input, .notice-cat__rename input, .table--pick input {
+.search, .field input, .board-poll-edit input, .game-ranking__name-edit input, .field select, .field textarea, .member-row-edit input, .member-row-edit select, .table--edit input, .table--edit select, .modal--sheet input, .modal--sheet select, .survey-cell-form input:not([type="checkbox"]), .survey-access input[name="add"], .setlist-detect select, .yt-drive input, .eat-filter select, .eat-picked input, .notice-cat__rename input {
   width: 100%; padding: 10px 13px; border-radius: var(--r-md); border: 1px solid var(--border);
   background: var(--surface); color: var(--text); font-size: var(--fs-md); min-width: 0;
 }
@@ -3960,11 +3960,15 @@ span.signal { cursor: default; }
 .table--cards .cards__only { display: none; } /* スマホのカードだけに出す欄 */
 /* ---- 閲覧だけの表のカード型（スマホ）。PC は普通の表。td に .cards__title（1行目）・.cards__meta（2行目の小さな項目）を付ける ----
    使う表は <table class="table table--cards">。.cards__hide の列・欄はスマホで隠す */
+/* 名前を選ぶ画面: 変更・対象外のボタンを横に並べる。対象外は下の開閉枠（details）にしまう */
+.table--pick td.pick-edit form { display: inline-block; }
+.table--pick td.pick-edit form + form { margin-left: 6px; }
+.pick-skipped__list { list-style: none; margin: 0; padding: 0 16px 12px; }
+.pick-skipped__list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); }
 /* 名前を選ぶ画面（artist_names_pick.php）: スマホは入力欄を閉じておき、✎ で開く（tr.is-open）。開閉は app_ui.js の setupRowToggle */
 @media (max-width: 760px) {
   .table--pick tr:not(.is-open) .pick-edit { display: none; }
   .table--pick td.pick-edit { flex: 0 0 100%; margin-top: 8px; }
-  .table--pick .pick-edit input { width: 100%; }
   .table--pick [data-row-toggle] .icon { transition: transform var(--t-base) ease; }
   .table--pick tr.is-open [data-row-toggle] .icon { transform: rotate(-15deg); }
 }

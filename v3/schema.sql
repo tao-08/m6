@@ -624,6 +624,16 @@ CREATE TABLE app_setting (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- ---------------------------------------------------------------------
+--  artist_name_skip — 「名前を選ぶ」画面（artist_names_pick.php）で、対象外にしたアーティスト名（migrations/169）
+--    カタカナのままにしたい名前を、一覧から外して「対象外」にしまう。名前そのもので持つ
+-- ---------------------------------------------------------------------
+CREATE TABLE artist_name_skip (
+    name       VARCHAR(255) NOT NULL,
+    created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+-- ---------------------------------------------------------------------
 --  band_like — バンドのお気に入り（❤）。画面には数だけ出す（誰が押したかは出さない = 匿名。migrations/022）
 --    複合主キー (band_id, user_id): 同じ人が同じバンドに2回付けられない
 
