@@ -225,7 +225,7 @@ render_header('セッティングシート作成', $blank ? 'tools' : 'lives');
             <p class="muted small">会場「<?= h($band['venue_name']) ?>」のシートは未登録なので、仮で上のシートを選んでいます。</p>
         <?php endif; ?>
         <p class="muted small sheet-saved" data-saved-note hidden>
-            前回の入力を復元しました。<button type="button" class="linkbtn" data-reset><?= $blank ? '白紙に戻す' : 'DB の内容に戻す' ?></button>
+            前回の入力を復元しました。<button type="button" class="linkbtn" data-reset><?= $blank ? '白紙に戻す' : '登録内容に戻す' ?></button>
         </p>
     </section>
 
@@ -266,7 +266,7 @@ render_header('セッティングシート作成', $blank ? 'tools' : 'lives');
             <!-- 描画: オンの間は、セット図を指でなぞると線が描ける。もう一度押すとオフ -->
             <button type="button" class="btn btn--sm" data-draw aria-pressed="false"><?= icon('draw') ?> 描画</button>
             <button type="button" class="btn btn--sm btn--ghost" data-auto title="メンバーのパートから、マイクとアンプを並べる"><?= icon('auto_awesome') ?> 自動配置</button>
-            <button type="button" class="btn btn--sm btn--ghost" data-stage-reset title="セット図の部品を全部消す"><?= icon('restart_alt') ?> リセット</button>
+            <button type="button" class="btn btn--sm btn--ghost" data-stage-reset title="セット図の部品をすべて消す"><?= icon('restart_alt') ?> リセット</button>
         </div>
         <!-- 背景はシートのセット図の枠を切り抜いた画像。上下＝客席の反対側（奥）が上 -->
         <div class="stage" data-stage></div>
@@ -344,7 +344,7 @@ render_header('セッティングシート作成', $blank ? 'tools' : 'lives');
      「はい」で下の隠しフォームに曲名を入れて songs_edit.php へ POST する（曲の紐付け・演奏者の確認はそちらの画面で） -->
 <dialog class="modal" data-register-dialog aria-labelledby="register-title">
     <form method="dialog" class="modal__body">
-        <h3 id="register-title" class="modal__title"><?= icon('queue_music') ?> セットリストを DB に登録しますか？</h3>
+        <h3 id="register-title" class="modal__title"><?= icon('queue_music') ?> セットリストを登録しますか？</h3>
         <p class="muted small">次の画面で1曲ごとに楽曲情報と演奏者を登録してデータベースに保存できます。ライブが終わるまで非公開にするかどうかも選択できます。</p>
         <ol class="modal__list" data-register-list></ol>
         <div class="form-actions">

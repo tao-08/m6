@@ -32,7 +32,7 @@ if (current_user() === null) {
 
 $key = album_parse_key($_GET['track'] ?? null);
 if ($key === null) {
-    fail(400, '曲の指定がおかしいです');
+    fail(400, '曲の指定が正しくありません');
 }
 [$source, $trackId] = $key;
 

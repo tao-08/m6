@@ -52,7 +52,7 @@ verify_csrf(); // JS から X-CSRF-Token ヘッダーで送られてくる
 
 $body = api_body();
 if (!is_array($body)) {
-    fail(400, '送られた内容がおかしいです');
+    fail(400, '送られた内容が正しくありません');
 }
 $action = $body['action'] ?? '';
 // 練習プレイヤー（practice.php・tab?link=）に要る操作はログイン者なら誰でも。それ以外（TAB 譜の編集・リンクの削除や移動など）は管理人だけ
@@ -68,7 +68,7 @@ if ($user === null) { // 未ログインは動画の検索と登録だけ（1時
 }
 $tabId = tab_int($body['tab_id'] ?? null) ?? 0;
 if ($tabId <= 0 && !in_array($action, ['restore', 'song_memo', 'link_search', 'yt_link_search', 'yt_free_search', 'link_add', 'link_delete', 'link_move', 'link_practice', 'link_practicing', 'practice_prefs', 'link_shared', 'part_add', 'part_delete'], true)) { // 復元は rev_id、曲のメモ・リンクは song_key / link_id で指定する
-    fail(400, 'TAB の指定がおかしいです');
+    fail(400, 'TAB の指定が正しくありません');
 }
 $userId = $user === null ? null : (int)$user['user_id']; // 未ログインの登録は作成者なし（NULL）
 $pdo = db();
@@ -88,7 +88,7 @@ function resolve_part(PDO $pdo, string $songKey, mixed $raw): string
         return '';
     }
     if (!tab_part_valid($raw)) {
-        fail(400, 'パートの指定がおかしいです');
+        fail(400, 'パートの指定が正しくありません');
     }
     $found = tab_find_part($pdo, $songKey, $raw);
     if ($found === null) {
@@ -194,7 +194,7 @@ if ($action === 'song_memo') {
     $key = $body['song_key'] ?? null;
     $memo = tab_sanitize_memo($body['memo'] ?? null);
     if (!is_string($key) || !tab_key_valid($key)) {
-        fail(400, '曲の指定がおかしいです');
+        fail(400, '曲の指定が正しくありません');
     }
     $part = resolve_part($pdo, $key, $body['part'] ?? '');
     if ($memo === false) {
@@ -214,7 +214,7 @@ if (in_array($action, ['link_search', 'link_add', 'yt_link_search', 'part_add', 
     // 曲は song_key で指定。曲名・アーティストは DB から引く（AI の検索語・保存する曲をブラウザに決めさせない）
     $key = $body['song_key'] ?? null;
     if (!is_string($key) || !tab_key_valid($key)) {
-        fail(400, '曲の指定がおかしいです');
+        fail(400, '曲の指定が正しくありません');
     }
     //   song_id（セットリストの曲から開いたとき）があればそこから曲キーを計算し直して、送られた song_key と一致するか確かめる
     $songId = tab_int($body['song_id'] ?? null);
@@ -235,7 +235,7 @@ if (in_array($action, ['link_search', 'link_add', 'yt_link_search', 'part_add', 
         $st->execute([$instId]);
         $short = $st->fetchColumn();
         if ($short === false) {
-            fail(400, '楽器の指定がおかしいです');
+            fail(400, '楽器の指定が正しくありません');
         }
         $parts = tab_song_parts($pdo, $key);
         if (count($parts) >= TAB_MAX_PARTS) {
@@ -256,7 +256,7 @@ if (in_array($action, ['link_search', 'link_add', 'yt_link_search', 'part_add', 
         $part = resolve_part($pdo, $key, $body['part'] ?? '');
         $found = $part === '' ? null : tab_find_part($pdo, $key, $part);
         if ($found === null) {
-            fail(400, 'パートの指定がおかしいです');
+            fail(400, 'パートの指定が正しくありません');
         }
         if ($found['has_tab']) {
             fail(400, 'TAB があるパートは削除できません');
@@ -315,7 +315,7 @@ if (in_array($action, ['link_search', 'link_add', 'yt_link_search', 'part_add', 
     if ($action === 'yt_link_search') {
         // YouTube 専用の検索（埋め込みできる動画だけ）。検索語は画面で直せる（ギター・ベースなどを足せるように）が、長さと文字は絞る。空なら曲名 + アーティスト
         if (!is_string($body['q'] ?? '')) {
-            fail(400, '検索語がおかしいです');
+            fail(400, '検索語が正しくありません');
         }
         $q = trim((string)($body['q'] ?? ''));
         if ($q === '') {
@@ -345,7 +345,7 @@ if (in_array($action, ['link_search', 'link_add', 'yt_link_search', 'part_add', 
     // 登録
     $norm = tab_link_normalize($body['url'] ?? null);
     if ($norm === null) {
-        fail(400, 'URL がおかしいです（https のみ。YouTube は動画の URL）');
+        fail(400, 'URL が正しくありません（https のみ。YouTube は動画の URL）');
     }
     if ($user === null && ($norm[0] !== 'youtube' || ($body['kind'] ?? '') === 'mv')) { // 未ログインが足せるのは YouTube の動画だけ（MV の置き換え・他サイトのリンクは不可）
         fail(400, 'YouTube の動画の URL を貼り付けてください');
@@ -358,7 +358,7 @@ if (in_array($action, ['link_search', 'link_add', 'yt_link_search', 'part_add', 
     }
     $label = $body['label'] ?? '';
     if (!is_string($label) || preg_match('/[\x00-\x1F\x7F]/u', $label)) {
-        fail(400, '表示名がおかしいです');
+        fail(400, '表示名が正しくありません');
     }
     $label = trim(mb_substr(trim($label), 0, 100));
     // "instrument":"Gt" など（練習プレイヤーの入口が動画タイトルから判別）: その楽器のパートのカードに入れる。カードが無ければ作る
@@ -424,7 +424,7 @@ if ($action === 'link_move') {
     } else {
         $inst = $body['instrument'] ?? null;
         if (!is_string($inst) || !in_array($inst, ['Gt', 'Ba', 'Dr', 'Key', 'Vo', 'etc'], true)) {
-            fail(400, '楽器の指定がおかしいです');
+            fail(400, '楽器の指定が正しくありません');
         }
         $instId = (int)(instrument_id_by_short($inst) ?? 0);
         $parts = tab_song_parts($pdo, $key);
@@ -465,7 +465,7 @@ if ($action === 'link_practice') {
     $linkId = tab_int($body['link_id'] ?? null) ?? 0;
     $clean = tab_sanitize_link_practice($body['data'] ?? null);
     if ($clean === null) {
-        fail(400, 'データがおかしいです');
+        fail(400, 'データが正しくありません');
     }
     require_youtube_link($pdo, $linkId);
     try {
@@ -483,7 +483,7 @@ if ($action === 'practice_prefs') {
     $back = tab_int($body['back'] ?? null);
     $pad = tab_int($body['pad'] ?? null);
     if ($back === null || $back < 1 || $back > 60 || $pad === null || $pad < 0 || $pad > 10) {
-        fail(400, 'データがおかしいです');
+        fail(400, 'データが正しくありません');
     }
     try {
         $pdo->prepare('UPDATE user_account SET practice_back = ?, practice_pad = ? WHERE user_id = ?')->execute([$back, $pad, $userId]);
@@ -498,12 +498,12 @@ if ($action === 'link_shared') {
     $linkId = tab_int($body['link_id'] ?? null) ?? 0;
     $clean = tab_sanitize_practice(['m' => $body['m'] ?? null]);
     if ($clean === null || count($clean['m']) > 50) {
-        fail(400, 'データがおかしいです');
+        fail(400, 'データが正しくありません');
     }
     $m = [];
     foreach ($clean['m'] as $mk) {
         if (!in_array($mk['l'], TAB_SHARED_LABELS, true)) {
-            fail(400, 'ラベルがおかしいです');
+            fail(400, 'ラベルが正しくありません');
         }
         $m[] = ['t' => $mk['t'], 'l' => $mk['l']];
     }
@@ -540,7 +540,7 @@ if ($action === 'practice') {
     // 練習用マーカー（自分だけ）。TAB の編集履歴には入れない。JS が止まってから約1秒で自動で送ってくる
     $clean = tab_sanitize_practice($body['data'] ?? null);
     if ($clean === null) {
-        fail(400, 'マーカーのデータがおかしいです');
+        fail(400, 'マーカーのデータが正しくありません');
     }
     $st = $pdo->prepare('SELECT 1 FROM song_tab WHERE tab_id = ?');
     $st->execute([$tabId]);
@@ -666,7 +666,7 @@ if ($action === 'restore') {
 }
 
 if ($action !== 'save') {
-    fail(400, '操作の指定がおかしいです');
+    fail(400, '操作の指定が正しくありません');
 }
 
 // ---- 保存: 届いた値を1つずつ検証する（ブラウザから来た値は信用しない）----
@@ -677,7 +677,7 @@ if (!is_string($sentUpdatedAt) || $sentUpdatedAt === '') {
 
 $part = $body['part'] ?? null;
 if (!is_string($part) || preg_match('/[\x00-\x1F\x7F]/u', $part)) {
-    fail(400, 'パート名がおかしいです');
+    fail(400, 'パート名が正しくありません');
 }
 $part = trim($part);
 if ($part === '' || mb_strlen($part) > 20) {
@@ -696,7 +696,7 @@ if ($beats === null || $beats < 1 || $beats > 16) {
 }
 $steps = tab_int($body['steps_per_beat'] ?? null);
 if ($steps === null || !in_array($steps, TAB_STEPS, true)) {
-    fail(400, '分割がおかしいです');
+    fail(400, '分割が正しくありません');
 }
 $capo = tab_int($body['capo'] ?? 0);
 if ($capo === null || $capo < 0 || $capo > TAB_MAX_CAPO) {
@@ -709,18 +709,18 @@ if ($memo === false) {
 $memo = $memo === '' ? null : $memo;
 $links = tab_sanitize_links($body['links'] ?? []);
 if ($links === null) {
-    fail(400, 'リンクがおかしいです（https の URL を最大' . TAB_MAX_LINKS . '個）');
+    fail(400, 'リンクが正しくありません（https の URL を最大' . TAB_MAX_LINKS . '個）');
 }
 $linksJson = json_encode($links, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 $offset = tab_int($body['offset_ms'] ?? null);
 if ($offset === null || $offset < 0 || $offset > TAB_MAX_MS) {
-    fail(400, '開始位置がおかしいです');
+    fail(400, '開始位置が正しくありません');
 }
 
 // YouTube: 空なら NULL。それ以外は URL から動画 ID だけ取り出して保存する（URL の変なものは保存しない）
 $youtubeUrl = $body['youtube_url'] ?? '';
 if (!is_string($youtubeUrl)) {
-    fail(400, 'YouTube の URL がおかしいです');
+    fail(400, 'YouTube の URL が正しくありません');
 }
 $youtubeUrl = trim($youtubeUrl);
 $youtubeId = null;
@@ -746,11 +746,11 @@ $isPartial = !empty($body['is_partial']) ? 1 : 0;
 
 $tuning = $body['tuning'] ?? null;
 if (!is_string($tuning)) {
-    fail(400, 'チューニングがおかしいです');
+    fail(400, 'チューニングが正しくありません');
 }
 $tuning = trim(preg_replace('/ +/', ' ', $tuning) ?? '');
 if (!tab_tuning_valid_for($kind, $tuning)) {
-    fail(400, 'チューニングがおかしいです');
+    fail(400, 'チューニングが正しくありません');
 }
 
 try {
@@ -773,7 +773,7 @@ try {
     $data = tab_sanitize_data($body['data'] ?? null, $strings, $beats * $steps, $kind);
     if ($data === null) {
         $pdo->rollBack();
-        fail(400, '譜面のデータがおかしいです');
+        fail(400, '譜面のデータが正しくありません');
     }
     $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 

@@ -112,7 +112,7 @@ if (is_post()) {
         $pdo->rollBack();
         throw $e;
     }
-    flash($changed ? "{$changed} バンドのファイルを更新しました" : 'ファイルは変更なし');
+    flash($changed ? "{$changed} バンドのファイルを更新しました" : 'ファイルは変更ありません');
     redirect('live?id=' . $liveId);
 }
 

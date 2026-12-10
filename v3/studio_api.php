@@ -51,7 +51,7 @@ try {
         case 'save':
             $state = studio_sanitize($body['state'] ?? null, $bandIds);
             if ($state === null) {
-                fail(400, '内容がおかしいです');
+                fail(400, '内容が正しくありません');
             }
             $clientV = is_int($body['v'] ?? null) ? $body['v'] : -1;
             // トランザクション: 「読む → 確かめる → 書く」の間に他の人が割り込まないように、まとめて1つの処理にする
@@ -91,7 +91,7 @@ try {
             $band = is_int($body['band'] ?? null) ? $body['band'] : 0;
             $need = $body['need'] ?? null;
             if (!isset($data['bands'][$band]) || !in_array($need, [0, 1, null], true)) {
-                fail(400, '内容がおかしいです');
+                fail(400, '内容が正しくありません');
             }
             studio_save_need($pdo, $band, $need, $me, false);
             api_ok(['needs' => (object)studio_needs($pdo, $bandIds)]);

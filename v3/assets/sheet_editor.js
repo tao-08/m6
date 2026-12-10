@@ -174,7 +174,7 @@
         for (const [k, f] of Object.entries(cfg.fields || {})) {
             if (f && isBox(f.box)) out.push(rectItem(`fields.${k}`, f.label || FIELD_LABELS[k] || k, 'fields', f.box, () => delete cfg.fields[k]));
         }
-        // メンバー表・セットリスト・セット図の枠も消せる（消したら「＋ 枠を足す」から標準の形で出し直す。セットリストとセット図は無いままだと保存できない）
+        // メンバー表・セットリスト・セット図の枠も消せる（消したら「＋ 枠を追加」から標準の形で出し直す。セットリストとセット図は無いままだと保存できない）
         if (cfg.members) {
             const it = tableItem('members', 'メンバー表', 'members', cfg.members);
             if (it) out.push({ ...it, remove: () => delete cfg.members });
@@ -370,7 +370,7 @@
     /* -----------------------------------------------------------------
      *  要素の一覧（ツールバーの ☰ で開くポップアップ）
      *  ・その他の項目（選択肢グループ・自由記入欄）: 作成画面に出る順の木。≡ をドラッグで並べ替え・入れ子
-     *      グループ → その選択肢（あり / なし）→ その選択肢を選んだときに出す子。子の ☑ で出す選択肢を足す
+     *      グループ → その選択肢（あり / なし）→ その選択肢を選んだときに出す子。子の ☑ で出す選択肢を追加
      *      自由記入欄をグループの行の真ん中に落とすと「グループの下にいつも出す」（with_choice だけ）
      *  ・ほかの枠: 押すと選ぶだけ
      *  並びは cfg.extras_order、親子は show_if / with_choice に書く（作成画面 setting_sheet.js の extrasTree と同じ決め方）
@@ -976,7 +976,7 @@
     }
 
     /**
-     * セット図に印刷済みの枠を足す（stage_slots）。見えている所の真ん中（セット図の枠の中に収める）に置く
+     * セット図に印刷済みの枠を追加（stage_slots）。見えている所の真ん中（セット図の枠の中に収める）に置く
      *   amp: 自動配置でアンプの名前（JC・Ba Amp など）を中に書く / spot: モニター。その奥（上）に人の丸とマイクを置く
      */
     function addSlot(kind) {
@@ -1116,7 +1116,7 @@
                 const right2 = Math.max(...t.part2, ...t.name2);
                 t.note2 = [r1(right2), r1(right2 + w)];
             }
-            note.textContent = hasPair ? '各組の右に備考の列を足しました。線をドラッグして合わせてください。' : '表の右に備考の列を足しました。線をドラッグして合わせてください。';
+            note.textContent = hasPair ? '各組の右に備考の列を追加しました。線をドラッグして合わせてください。' : '表の右に備考の列を追加しました。線をドラッグして合わせてください。';
         });
     }
 
@@ -1149,7 +1149,7 @@
         toggle('曲順', isCol(t.no), (on) => {
             if (!on) { delete t.no; return; }
             t.no = [r1(left - 30), r1(left)];
-            note.textContent = '表の左に曲順の列を足しました。線をドラッグして合わせてください。';
+            note.textContent = '表の左に曲順の列を追加しました。線をドラッグして合わせてください。';
         });
         // 音響・照明（備考）: 足すときは表の右に 60pt × 2。別々の2列 ⇔ 1つの「備考」列（request）は横の選択で
         const hasNote = isCol(t.request) || (isCol(t.sound) && isCol(t.light));
@@ -1157,7 +1157,7 @@
             if (!on) { delete t.sound; delete t.light; delete t.request; return; }
             t.sound = [r1(right), r1(right + 60)];
             t.light = [r1(right + 60), r1(right + 120)];
-            note.textContent = '表の右に音響・照明の列を足しました。線をドラッグして合わせてください。';
+            note.textContent = '表の右に音響・照明の列を追加しました。線をドラッグして合わせてください。';
         });
         if (hasNote) {
             const sel = document.createElement('select');
@@ -1227,7 +1227,7 @@
             const src = colOf(key);
             const [l, r] = [Math.min(...src), Math.max(...src)];
             if (r - l < 20) {
-                note.textContent = `「${labelOf(key)}」の列が狭すぎて足せません。先に広げてください。`;
+                note.textContent = `「${labelOf(key)}」の列が狭すぎて追加できません。先に広げてください。`;
                 return null;
             }
             const cut = r1(r - Math.min(w, (r - l) / 2));
@@ -1272,7 +1272,7 @@
             const col = takeFrom(whereT.value, 40);
             if (!col) return;
             t.time = col;
-            note.textContent = `${labelOf(whereT.value)}の右に分数の列を足しました。線をドラッグして合わせてください。`;
+            note.textContent = `${labelOf(whereT.value)}の右に分数の列を追加しました。線をドラッグして合わせてください。`;
         });
         if (whereT) {
             timeRow.append(whereT);
@@ -1310,10 +1310,10 @@
         const wrap = document.createElement('div');
         wrap.className = 'ed-set';
         const name = Object.assign(document.createElement('input'), { type: 'text', maxLength: 30, placeholder: '列の名前（例: コーラス/CD）' });
-        name.setAttribute('aria-label', '足す列の名前');
-        const where = anchorSelect('足す列の置き方');
+        name.setAttribute('aria-label', '追加する列の名前');
+        const where = anchorSelect('追加する列の置き方');
         if (isCol(t.time)) where.append(new Option('分数と同じ列（上下に分ける）', 'stack'));
-        const add = iconBtn('add', '列を足す', () => {
+        const add = iconBtn('add', '列を追加', () => {
             const label = name.value.trim();
             if (label === '') {
                 name.focus();
@@ -1327,7 +1327,7 @@
             let n = 1;
             while (used.has(`c${n}`)) n++;
             t.cols = [...extraCols(t), { key: `c${n}`, label, col }];
-            note.textContent = stack ? `「${label}」を分数の上の段に足しました。` : `${labelOf(where.value)}の右に「${label}」の列を足しました。線をドラッグして合わせてください。`;
+            note.textContent = stack ? `「${label}」を分数の上の段に追加しました。` : `${labelOf(where.value)}の右に「${label}」の列を追加しました。線をドラッグして合わせてください。`;
             changed(true);
         });
         wrap.append(name, where, add);
@@ -1389,7 +1389,7 @@
         return b;
     }
 
-    /** 選択肢の詳細設定: ○/✓・選んだときに書く文字・このグループに選択肢を足す（見出しと名前は drawBasic） */
+    /** 選択肢の詳細設定: ○/✓・選んだときに書く文字・このグループに選択肢を追加（見出しと名前は drawBasic） */
     function choicePanel({ g, name }) {
         const spec = optSpec(cfg.choices[g][name]);
         // 選んだときの印（○ / ✓ / 印なし）
@@ -1454,7 +1454,7 @@
                     // 隣の選択肢の枠に重ならないよう、選択肢の枠の少し下に置く（あとでドラッグで動かす）
                     spec.text_box = [r1(x0), r1(y1 + 6), r1(x0 + Math.max(x1 - x0, 40)), r1(y1 + 6 + Math.max(y1 - y0, 12))];
                     selectedId = `choice_text.${g}.${name}`;
-                    note.textContent = '文字の枠を足しました。ドラッグで書きたい場所に合わせてください。○は元の枠に付きます。';
+                    note.textContent = '文字の枠を追加しました。ドラッグで書きたい場所に合わせてください。○は元の枠に付きます。';
                 } else {
                     delete spec.text_box;
                     selectedId = `choices.${g}.${name}`;
@@ -1462,7 +1462,7 @@
                 writeOpt(g, name, spec);
             });
         }
-        panelButton('＋ このグループに選択肢を足す', () => {
+        panelButton('＋ このグループに選択肢を追加', () => {
             // 最後の選択肢の箱の右に、同じ大きさ・同じ印で置く（書く文字は人によって違うので写さない）
             const boxes = Object.values(cfg.choices[g]).map((v) => (Array.isArray(v) ? v : v.box));
             const [x0, y0, x1, y1] = boxes[boxes.length - 1];
@@ -1733,7 +1733,7 @@
     });
 
     /* -----------------------------------------------------------------
-     *  「＋ 枠を足す…」: 選んだものを見えている所の真ん中に置く（visibleCenter）
+     *  「＋ 枠を追加…」: 選んだものを見えている所の真ん中に置く（visibleCenter）
      *    field:キー … 1行の欄（バンド名・年・月・日・代表者氏名 など。型紙にまだ無いものだけ選べる）
      *    text       … 自由記入欄
      *    choice     … 選択肢のグループ（「あり」「なし」の2つを横に並べて置く）
@@ -1750,7 +1750,7 @@
     function fillAddMenu() {
         addSelect.textContent = '';
         const opt = (value, text) => addSelect.append(new Option(text, value));
-        opt('', '＋ 枠を足す…');
+        opt('', '＋ 枠を追加…');
         // 無いときだけ（消したとき・白紙から作るとき）
         for (const [k, label] of Object.entries(MAIN_PARTS)) {
             if (!hasMain(k)) opt(k, label);
@@ -1801,7 +1801,7 @@
                 no: [x(-160), x(-130)], title: [x(-130), x(40)], sound: [x(40), x(100)], light: [x(100), x(160)],
             };
             selectedId = 'setlist';
-            note.textContent = 'セットリストを見えている所に置きました。要らない列は下のボタンで消せます。';
+            note.textContent = 'セットリストを見えている所に置きました。不要な列は下のボタンで消せます。';
         } else if (what === 'stage') {
             cfg.stage = [x(-150), y(-100), x(150), y(100)];
             selectedId = 'stage';
@@ -1983,7 +1983,7 @@
         const missing = REQUIRED_PARTS.filter((k) => !hasMain(k));
         if (cfg && missing.length) {
             e.preventDefault();
-            note.textContent = `${missing.map((k) => MAIN_PARTS[k]).join(' / ')} がありません。「＋ 枠を足す」から出してください。`;
+            note.textContent = `${missing.map((k) => MAIN_PARTS[k]).join(' / ')} がありません。「＋ 枠を追加」から出してください。`;
             note.scrollIntoView({ block: 'center', behavior: 'smooth' });
             return;
         }

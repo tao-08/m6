@@ -302,7 +302,7 @@
         const redo = document.createElement('button');
         redo.type = 'button';
         redo.className = 'btn btn--sm btn--ghost';
-        redo.textContent = 'DB のメンバーから振り分け直す';
+        redo.textContent = '登録メンバーから振り分け直す';
         redo.addEventListener('click', () => {
             state.members = DATA.initial.members.map((m) => ({ part: m.part, name: m.name, note: '' }));
             assignSlots();
@@ -519,7 +519,7 @@
         const more = document.createElement('button');
         more.type = 'button';
         more.className = 'btn btn--sm btn--ghost';
-        more.textContent = '＋ メンバーを足す';
+        more.textContent = '＋ メンバーを追加';
         more.addEventListener('click', () => {
             state.members.push({ part: '', name: '', note: '' });
             slideCards(() => renderMembers());
@@ -1866,7 +1866,7 @@
 
         // ---- リセット: 部品を全部消す ----
         $('[data-stage-reset]').addEventListener('click', () => {
-            if (state.items.length === 0 || !confirm('セット図の部品を全部消します。元に戻せません。よろしいですか？')) {
+            if (state.items.length === 0 || !confirm('セット図の部品をすべて消します。元に戻せません。よろしいですか？')) {
                 return;
             }
             state.items = [];
@@ -2783,7 +2783,7 @@
         // 曲名も紐付けも DB と同じなら聞かない（紐付けだけ変えたときも登録を聞く）
         const same = titles.length === db.length && titles.every((t, i) => t === db[i] && tracks[i] === (DATA.dbTracks[i] || ''));
         if (same) {
-            setStatus(`${fileName()}をダウンロードしました。セットリストは DB に登録済みです ✓`);
+            setStatus(`${fileName()}をダウンロードしました。セットリストは登録済みです ✓`);
             return;
         }
         // ダイアログは [data-sheet] の外にあるので document から探す
@@ -2844,7 +2844,7 @@
 
     // 「DB の内容に戻す」
     $('[data-reset]').addEventListener('click', () => {
-        if (!confirm(DATA.blank ? '入力した内容とセット図を消して、白紙に戻しますか？' : '入力した内容とセット図を消して、DB の内容に戻しますか？')) {
+        if (!confirm(DATA.blank ? '入力した内容とセット図を消して、白紙に戻しますか？' : '入力した内容とセット図を消して、登録内容に戻しますか？')) {
             return;
         }
         try { localStorage.removeItem(STORE_KEY); } catch (e) { /* 何もしない */ }

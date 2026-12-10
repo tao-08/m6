@@ -317,7 +317,7 @@ render_header('アーティスト');
                     <?php endif; ?>
                 </td>
                 <td data-artist-slot="merge">
-                    <form method="post" class="row-form" data-confirm="「<?= h($a['name']) ?>」を入力したアーティストに統合します。「<?= h($a['name']) ?>」は消えて別称として残ります。元に戻せません。"><?= csrf_field() ?>
+                    <form method="post" class="row-form" data-confirm="「<?= h($a['name']) ?>」を入力したアーティストに統合します。「<?= h($a['name']) ?>」は消えて、別称として残ります。元に戻せません。"><?= csrf_field() ?>
                         <input type="hidden" name="action" value="merge">
                         <input type="hidden" name="artist_id" value="<?= (int)$a['artist_id'] ?>">
                         <input autocomplete="off" name="to_name" list="dl-artists" required placeholder="統合先" aria-label="統合先のアーティスト">

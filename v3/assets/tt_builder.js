@@ -799,7 +799,7 @@
 
   // 公開・反映。モーダルで確かめてから送る（文言は tt_builder.php の #ttb-publish の data-msg）
   async function publish() {
-    if (pending.length || inflight) { toast('保存中です。少し待ってからもう一度'); return; }
+    if (pending.length || inflight) { toast('保存中です。少し待ってからもう一度試してください'); return; }
     const form = document.getElementById('ttb-publish');
     // 予定のライブへ反映するとき、非表示のバンドはライブから削除される。名前を並べて確かめる
     let msg = form.dataset.msg;

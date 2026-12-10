@@ -18,7 +18,7 @@ function setupKanaAi() {
     const name = nameInput.value.trim();
     if (!name) return;
     btn.disabled = true;
-    status.textContent = 'AI に聞いています…';
+    status.textContent = 'AI で作成中…';
     try {
       const res = await postJson('api_artist_kana', { name });
       const data = await res.json().catch(() => ({}));
@@ -26,7 +26,7 @@ function setupKanaAi() {
       kanaInput.value = data.kana;
       // 値を JS で入れただけでは input イベントが出ない → 未保存の警告（form[data-unsaved]）が気づけるように出す
       kanaInput.dispatchEvent(new Event('input', { bubbles: true }));
-      status.textContent = '入れました。確かめてから保存してください';
+      status.textContent = '入力しました。確認してから保存してください';
     } catch (e) {
       status.textContent = e.message;
     } finally {

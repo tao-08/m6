@@ -31,7 +31,7 @@ $body = api_body();
 $action = is_array($body) && is_string($body['action'] ?? null) ? $body['action'] : '';
 $endpoint = is_array($body) && is_string($body['endpoint'] ?? null) ? $body['endpoint'] : '';
 if (!push_endpoint_allowed($endpoint)) {
-    fail(400, '通知の送り先がおかしいです');
+    fail(400, '通知の送り先が正しくありません');
 }
 $userId = (int)$user['user_id'];
 $hash = hash('sha256', $endpoint);
@@ -43,7 +43,7 @@ try {
         $auth = is_string($body['auth'] ?? null) ? $body['auth'] : '';
         // 端末の鍵は base64url（英数字と - _）。長さも枠に収める
         if (!preg_match('/^[A-Za-z0-9_-]{16,255}$/', $p256dh) || !preg_match('/^[A-Za-z0-9_-]{8,64}$/', $auth)) {
-            fail(400, '通知の鍵がおかしいです');
+            fail(400, '通知の鍵が正しくありません');
         }
         $pdo->prepare(
             'INSERT INTO push_subscription (user_id, endpoint, endpoint_hash, p256dh, auth) VALUES (?, ?, ?, ?, ?)
@@ -52,7 +52,7 @@ try {
     } elseif ($action === 'unsubscribe') {
         $pdo->prepare('DELETE FROM push_subscription WHERE endpoint_hash = ? AND user_id = ?')->execute([$hash, $userId]);
     } else {
-        fail(400, '操作がおかしいです');
+        fail(400, '操作が正しくありません');
     }
 } catch (PDOException $e) {
     fail(500, config('debug') ? $e->getMessage() : '通知の設定を保存できませんでした');

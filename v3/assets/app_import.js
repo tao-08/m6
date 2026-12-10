@@ -447,7 +447,7 @@ function setupMergeToggle() {
       warn.hidden = !hit;
       if (hit) overwrites++;
     });
-    note.textContent = chosen ? 'このライブの日程を全部、選んだライブへ移します（このライブは消えます）' : '';
+    note.textContent = chosen ? 'このライブの日程をすべて、選んだライブへ移します（このライブは消えます）' : '';
     if (chosen) {
       form.dataset.confirm = `このライブを「${btn.dataset.year}年度 ${btn.dataset.name}」に統合します。`
         + (overwrites ? `\n統合先にもある日程が ${overwrites} 件あります（両方にバンドがいれば、次の画面でバンドごとに残す・統合・捨てるを選べます）。` : '')

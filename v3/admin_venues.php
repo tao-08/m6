@@ -120,7 +120,7 @@ $renameForm = function (array $v): void { ?>
 <?php };
 $mergeForm = function (array $v) use ($venues): void {
     if (count($venues) < 2) return; ?>
-    <form method="post" class="row-form" data-confirm="「<?= h($v['name']) ?>」を選んだ会場に統合します。「<?= h($v['name']) ?>」は消えて元に戻せません。よろしいですか？"><?= csrf_field() ?>
+    <form method="post" class="row-form" data-confirm="「<?= h($v['name']) ?>」を選んだ会場に統合します。「<?= h($v['name']) ?>」は削除されます。元に戻せません。よろしいですか？"><?= csrf_field() ?>
         <input type="hidden" name="action" value="merge">
         <input type="hidden" name="venue_id" value="<?= (int)$v['venue_id'] ?>">
         <select name="to_id" required aria-label="統合先の会場">

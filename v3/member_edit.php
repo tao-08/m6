@@ -68,11 +68,11 @@ if ($entry !== null && $entry !== '' && (!ctype_digit($entry) || (int)$entry < 1
 }
 // 選択肢に無い値（HTML を書き換えて送られてきた値など）は受け付けない
 if ($musicApp !== '' && !isset(MUSIC_APPS[$musicApp])) {
-    $errors[] = '音楽アプリの選び方がおかしいです';
+    $errors[] = '音楽アプリの選び方が正しくありません';
 }
 // 学部も選択肢（FACULTIES）に無い値は受け付けない。DB の CHECK 制約でも止まるが、先にメッセージで返す
 if ($faculty !== '' && !in_array($faculty, FACULTIES, true)) {
-    $errors[] = '学部の選び方がおかしいです';
+    $errors[] = '学部の選び方が正しくありません';
 }
 if (mb_strlen($newRole) > 30) {
     $errors[] = '新しい係は30文字以内にしてください';

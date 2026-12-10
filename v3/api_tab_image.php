@@ -43,7 +43,7 @@ if ($kind === 'tab') {
 } elseif ($kind === 'song') {
     $attachKind = 'song_meta';
     if (!tab_key_valid($id)) {
-        fail(400, '曲の指定がおかしいです');
+        fail(400, '曲の指定が正しくありません');
     }
     // part = パートのカード（Gt1 など）。無ければ曲全体（''）。そのパートが曲にあるか確かめる（無いパートの行を作らせない）
     $part = (string)($_POST['part'] ?? '');
@@ -59,7 +59,7 @@ if ($kind === 'tab') {
     $st->execute([$id, $part]);
     $ownerId = (int)$st->fetchColumn();
 } else {
-    fail(400, '指定がおかしいです');
+    fail(400, '指定が正しくありません');
 }
 $max = ATTACH_KINDS[$attachKind]['max'];
 $current = attach_images($pdo, $attachKind, [$ownerId])[$ownerId] ?? [];
@@ -84,7 +84,7 @@ try {
         $removeFiles = attach_remove($pdo, $attachKind, $ownerId, [(int)($_POST['image_id'] ?? 0)]);
     } else {
         $pdo->rollBack();
-        fail(400, '操作の指定がおかしいです');
+        fail(400, '操作の指定が正しくありません');
     }
     $pdo->commit();
 } catch (RuntimeException $e) { // 画像のエラー（形式・大きさなど）。取り消して理由を返す

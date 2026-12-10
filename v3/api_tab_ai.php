@@ -29,7 +29,7 @@ if (!claude_enabled()) {
 
 $body = api_body();
 if (!is_array($body)) {
-    fail(400, '送られた内容がおかしいです');
+    fail(400, '送られた内容が正しくありません');
 }
 $pdo = db();
 $tabId = tab_int($body['tab_id'] ?? null) ?? 0;
@@ -45,7 +45,7 @@ if ($tab['kind'] === 'drum') {
 $beats = tab_int($body['beats_per_bar'] ?? 4) ?? 0;
 $steps = tab_int($body['steps_per_beat'] ?? 4) ?? 0;
 if ($beats < 1 || $beats > 16 || !in_array($steps, TAB_STEPS, true)) {
-    fail(400, '拍子・分割がおかしいです');
+    fail(400, '拍子・分割が正しくありません');
 }
 
 // ---- 入力: 画像かテキストのどちらか ----

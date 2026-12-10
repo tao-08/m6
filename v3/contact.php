@@ -53,6 +53,7 @@ if (is_post()) {
         if (send_inquiry_mail($pdo, $sender, $category, $body)) {
             $pdo->prepare('UPDATE inquiry SET mailed = 1 WHERE inquiry_id = ?')->execute([$inquiryId]);
         }
+        // 意図的な口調。直さない（ui-wording の対象外）
         flash('送信しました。お寄せいただきありがとうございます！');
         redirect('contact');
     }

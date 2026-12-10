@@ -40,7 +40,7 @@ $user = require_login(); // ログインしていれば誰でも
 $pdo = db();
 if ($user['member_id'] === null) {
     render_header('マイスケジュール', 'tools');
-    echo '<div class="empty card"><p class="empty__title">アカウントが部員に紐づいていません</p><p class="muted small">管理者に紐付けを頼んでください</p></div>';
+    echo '<div class="empty card"><p class="empty__title">アカウントが部員に紐付いていません</p><p class="muted small">管理者に紐付けを頼んでください</p></div>';
     render_footer();
     exit;
 }

@@ -2232,7 +2232,7 @@
     const bar = st.bars[b];
     if (name === null || name === '') delete bar.c[s];
     else if (chordRe.test(name)) bar.c[s] = name;
-    else { flashToast('コード名がおかしいです', 'error'); return false; }
+    else { flashToast('コード名が正しくありません', 'error'); return false; }
     recompute();
     commit(null);
     replaceBar(b);

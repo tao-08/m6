@@ -583,7 +583,7 @@ if (isset($_GET['link']) || $freeVideo !== null) {
     <div class="ytp__secs is-closed" data-ytp-secs inert>
     <div class="ytp__row">
         <button type="button" class="tab-chip" data-ytp-mark title="現在位置にマーク（M）"><?= icon('bookmark_add') ?>練習用マーカー</button>
-        <label class="ytp__sec" title="リピートの前後に足す秒数">リピート前後幅<input type="number" min="0" max="10" inputmode="numeric" data-ytp-pad aria-label="リピート前後幅">秒</label>
+        <label class="ytp__sec" title="リピートの前後に追加する秒数">リピート前後幅<input type="number" min="0" max="10" inputmode="numeric" data-ytp-pad aria-label="リピート前後幅">秒</label>
     </div>
     <div class="ytp__row">
         <?php foreach (TAB_SHARED_LABELS as $sec): ?>

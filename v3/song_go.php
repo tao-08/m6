@@ -24,7 +24,7 @@ $user = require_login();
 
 $key = album_parse_key($_GET['track'] ?? null);
 if ($key === null) {
-    error_page(400, '曲の指定がおかしいです');
+    error_page(400, '曲の指定が正しくありません');
 }
 [$source, $trackId] = $key;
 

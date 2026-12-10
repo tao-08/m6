@@ -71,7 +71,7 @@ if (is_post() && ($act === 'skip' || $act === 'unskip')) {
     verify_csrf();
     $name = (string)($_POST['from'] ?? '');
     if (!$skipReady || $name === '' || mb_strlen($name) > 255) {
-        $msg = '変えられませんでした';
+        $msg = '変更できませんでした';
     } elseif ($act === 'skip' && isset($used[$name])) {
         $pdo->prepare('INSERT IGNORE INTO artist_name_skip (name) VALUES (?)')->execute([$name]);
         $skip[$name] = true;
@@ -92,11 +92,11 @@ if (is_post() && ($act === 'skip' || $act === 'unskip')) {
             $st->execute([$to, $from]);
             $n += $st->rowCount();
         }
-        $msg = "「{$from}」を「{$to}」に変えました（{$n}件）";
+        $msg = "「{$from}」を「{$to}」に変更しました（{$n}件）";
         $used[$to] = ($used[$to] ?? 0) + $n;
         unset($used[$from]);
     } else {
-        $msg = '変えられませんでした';
+        $msg = '変更できませんでした';
     }
 }
 
@@ -148,7 +148,7 @@ render_header('アーティスト名の選択');
     <div>
         <?= admin_crumbs('アーティスト名の取り直し', 'artist_names') ?>
         <h1 class="display display--sm">アーティスト名の選択</h1>
-        <p class="muted">カタカナだけの名前を、選ぶか打って変えます。</p>
+        <p class="muted">カタカナだけの名前を、選ぶか入力して変更します。</p>
     </div>
     <dl class="stats"><div><dt>対象</dt><dd><?= count($rows) ?></dd></div></dl>
 </section>
@@ -176,7 +176,7 @@ render_header('アーティスト名の選択');
                     <?php if ($r['choices']): ?><?= render_suggest_datalist('choices-' . $i, $r['choices'], $kanaOf) ?><?php endif; ?>
                 </td>
                 <td class="pick-edit">
-                    <form id="pick-<?= $i ?>" method="post" data-confirm="「<?= h($r['name']) ?>」の<?= (int)$r['n'] ?>件を、入力した名前に変えます。よろしいですか？"><?= csrf_field() ?>
+                    <form id="pick-<?= $i ?>" method="post" data-confirm="「<?= h($r['name']) ?>」の<?= (int)$r['n'] ?>件を、入力した名前に変更します。よろしいですか？"><?= csrf_field() ?>
                         <input type="hidden" name="from" value="<?= h($r['name']) ?>">
                         <button class="btn btn--sm" type="submit">変更</button>
                     </form>

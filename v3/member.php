@@ -592,6 +592,7 @@ $filterHtml = stats_filter_form($sf, ['id' => $memberId], ' data-live'); ?>
     <?php endif; ?>
     <?php if (!$albums): ?>
         <!-- data-album-empty: 1枚目を追加したとき JS が消す -->
+        <?php // 意図的な口調。直さない（ui-wording の対象外） ?>
         <p class="muted" data-album-empty><?= $isMe ? 'まだ登録されていません。下の「アルバムを追加」から探してみよう' : 'まだ登録されていません' ?></p>
     <?php endif; ?>
 

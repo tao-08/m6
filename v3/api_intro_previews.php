@@ -63,7 +63,7 @@ if ($action === 'pick') {
     $key = album_parse_key($body['key'] ?? null);
     $candidateId = is_string($body['candidate'] ?? null) ? $body['candidate'] : '';
     if ($key === null || !itunes_valid_id($candidateId)) {
-        fail(400, '送信内容がおかしいです');
+        fail(400, '送信内容が正しくありません');
     }
     // セトリで使われている曲だけ（でたらめなキーで track_preview を増やさない）
     $st = $pdo->prepare('SELECT 1 FROM song WHERE track_source = ? AND track_id = ? LIMIT 1');

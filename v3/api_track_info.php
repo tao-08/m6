@@ -28,12 +28,12 @@ if (current_user() === null) {
 // キーの形を確かめる（ブラウザから来た値は信用しない）
 $key = album_parse_key($_GET['key'] ?? null);
 if ($key === null) {
-    fail(400, '曲の指定がおかしいです');
+    fail(400, '曲の指定が正しくありません');
 }
 
 $t = track_lookup($key[0], $key[1]);
 if ($t === null) {
-    fail(502, '曲の情報を取れませんでした'); // 502 = この先のサーバー（Spotify / iTunes）がうまく答えなかった
+    fail(502, '曲の情報を取得できませんでした'); // 502 = この先のサーバー（Spotify / iTunes）がうまく答えなかった
 }
 
 echo json_encode([

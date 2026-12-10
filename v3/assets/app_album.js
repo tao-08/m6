@@ -77,7 +77,7 @@ function setupAlbumSort() {
     showStatus('保存中…');
     try {
       const res = await postJson('api_album_order', { member_id: Number(list.dataset.memberId), order }).catch(() => null); // 通信そのものが失敗したら null
-      if (!res) throw new Error('通信できませんでした。もう一度動かしてみてください');
+      if (!res) throw new Error('通信できませんでした。もう一度試してください');
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.error) throw new Error(data.error || '保存できませんでした。ページを再読み込みしてください');
       saved = order.join();

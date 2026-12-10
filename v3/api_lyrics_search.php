@@ -34,13 +34,13 @@ if ($action === 'match') {
     $title = trim(is_string($body['title'] ?? null) ? $body['title'] : '');
     $artist = trim(is_string($body['artist_name'] ?? null) ? $body['artist_name'] : '');
     if ($title === '' || $artist === '' || mb_strlen($title, 'UTF-8') > 200 || mb_strlen($artist, 'UTF-8') > 200) {
-        fail(400, '曲の指定がおかしいです');
+        fail(400, '曲の指定が正しくありません');
     }
     api_ok(['track' => lyrics_match($title, $artist, $requestedArtist)]);
 }
 if ($action === 'poll') {
     $id = is_string($body['id'] ?? null) ? $body['id'] : '';
-    if (!preg_match('/^[0-9a-f]{32}$/', $id)) fail(400, '検索の指定がおかしいです');
+    if (!preg_match('/^[0-9a-f]{32}$/', $id)) fail(400, '検索の指定が正しくありません');
     [$status, $out] = lyrics_job_poll($id);
     http_response_code($status);
     echo json_encode($out, JSON_UNESCAPED_UNICODE);

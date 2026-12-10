@@ -92,7 +92,7 @@ if (is_post()) {
     $userId = $user === null ? null : (int)$user['user_id'];
     $key = null; // 登録できたら、その曲の TAB 一覧へ
     if (!in_array($action, ['add_linked', 'primary'], true) && !is_admin()) { // 曲の登録（練習プレイヤーから）と版のメイン選択以外は管理人だけ
-        error_page(403, '管理人のみ利用できます');
+        error_page(403, '管理者のみ利用できます');
     }
 
     if ($action === 'add_linked') {
@@ -127,7 +127,7 @@ if (is_post()) {
         } else {
             $k = tab_song_key(null, null, (int)$artist['artist_id'], 0, $title, $artist['name']);
             if (str_ends_with($k, '|')) { // 曲名が記号だけなどで、キーの曲名の部分が空になった
-                flash('曲名がおかしいです', 'error');
+                flash('曲名が正しくありません', 'error');
             } elseif (!songs_catalog_insert($pdo, $k, $title, $artist['name'], (int)$artist['artist_id'], null, null, $userId)) {
                 flash('登録済みです', 'error');
             } else {

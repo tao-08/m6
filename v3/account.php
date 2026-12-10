@@ -136,7 +136,7 @@ render_header('アカウント設定');
     <?php if (!$myMember): ?>
     <form method="post" class="card form-card" data-unsaved data-autoform>
         <h2 class="section-title section-title--card">プロフィール</h2>
-        <p class="muted small">まだメンバーと紐付いていません。管理者に依頼してください。（紐付くとマイページが使用できます）。</p>
+        <p class="muted small">まだメンバーと紐付いていません。管理者に依頼してください。紐付けるとマイページが使えます。</p>
         <?= csrf_field() ?><input type="hidden" name="action" value="profile">
         <label class="field"><span>名前</span><input autocomplete="name" name="name" value="<?= h($account['name']) ?>" maxlength="50" required></label>
         <div class="form-actions"><button class="btn btn--primary btn--sm" type="submit">保存</button></div>

@@ -30,17 +30,17 @@ $user = api_user(); // 未ログイン・POST 以外・CSRF 不一致はここ�
 
 $body = api_body();
 if (!is_array($body)) {
-    fail(400, '送信内容がおかしいです');
+    fail(400, '送信内容が正しくありません');
 }
 // is_int = 整数だけ通す（"100" や 1.5 や null は弾く）
 $score = $body['score'] ?? null;
 $lines = $body['lines'] ?? null;
 $level = $body['level'] ?? null;
 if (!is_int($score) || !is_int($lines) || !is_int($level)) {
-    fail(400, '送信内容がおかしいです');
+    fail(400, '送信内容が正しくありません');
 }
 if ($score < 0 || $score > BLOCK_MAX_SCORE || $lines < 0 || $lines > BLOCK_MAX_LINES || $level !== block_level_for_lines($lines)) {
-    fail(400, '送信内容がおかしいです');
+    fail(400, '送信内容が正しくありません');
 }
 $userId = (int)$user['user_id'];
 

@@ -115,7 +115,7 @@ if (is_post()) {
         foreach (array_unique($errors) as $e) {
             flash($e, 'error');
         }
-        flash('エラーがあったので、何も保存していません', 'error');
+        flash('エラーがあるため、何も保存していません', 'error');
         redirect($self);
     }
 

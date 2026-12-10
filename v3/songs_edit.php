@@ -145,7 +145,7 @@ if (is_post() && !$fromSheet) {
         $trackKey = (string)($in['track'] ?? '');
         $track = $trackKey === '' ? null : album_parse_key($trackKey);
         if ($trackKey !== '' && $track === null) {
-            $errors[] = "「{$title}」: 紐付けた曲の指定がおかしいです";
+            $errors[] = "「{$title}」: 紐付けた曲の指定が正しくありません";
             continue;
         }
         $isSe = !empty($in['se']); // SE: 演奏者・アーティストなし（曲の紐付けだけ可）
@@ -429,7 +429,7 @@ render_header('セットリストを編集', 'lives');
 <?php if (!$members): ?>
     <div class="flash flash--warn">先にバンドのメンバーを登録してください（<a href="band_edit?id=<?= $bandId ?>">バンドを編集</a>）</div>
 <?php endif; ?>
-<p class="muted small">曲ごとに演奏者と担当楽器が記録できます。 曲を検索して紐づけると対応アプリで開くリンクが作成されます。</p>
+<p class="muted small">曲ごとに演奏者と担当楽器が記録できます。 曲を検索して紐付けると対応アプリで開くリンクが作成されます。</p>
 <?php /* 一時: 登録済みの YouTube リンクから取り込み直す入口。曲名の羅列に対応した後の取りこぼし分を入れ終えたら、このブロックごと消す */ ?>
 <?php if (!$songs && !$fromSheet && youtube_video_id((string)$band['youtube_url']) !== null): ?>
     <p><a class="btn btn--ghost btn--sm" href="songs_edit?band=<?= $bandId ?>&amp;from_yt=1">YouTube の概要欄から取り込む</a></p>

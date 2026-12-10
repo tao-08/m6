@@ -1055,7 +1055,7 @@ render_header($studio['name'], 'tools');
                 </div>
                 <div class="sinfo-ai__tools">
                     <!-- 画像（料金表のスクリーンショット・パンフレットの写真など）。選ぶ・貼り付け（Ctrl+V）で最大 <?= AI_MAX_IMAGES ?> 枚。付けると画像だけを読む（ウェブ検索なし） -->
-                    <button type="button" class="btn btn--sm" data-ai-pick title="画像を追加（貼り付けもOK）" aria-label="画像を追加"><?= icon('add_photo_alternate') ?></button>
+                    <button type="button" class="btn btn--sm" data-ai-pick title="画像を追加または貼り付け" aria-label="画像を追加"><?= icon('add_photo_alternate') ?></button>
                     <input type="file" accept="image/*" multiple hidden data-ai-files>
                     <!-- 追加指示（任意）。開閉。毎回入力（保存しない） -->
                     <details class="ai-extra">
@@ -1068,7 +1068,7 @@ render_header($studio['name'], 'tools');
             </div>
             <!-- AIで編集: 今の登録データを AI に渡し、指示どおりに書き換えた提案を作る（変わる項目だけプレビューに出る） -->
             <div class="sinfo-ai__panel" data-ai-panel="edit" hidden>
-                <textarea data-ai-instruction rows="3" maxlength="500" placeholder="平日の料金を全部100円上げる" aria-label="編集の指示"></textarea>
+                <textarea data-ai-instruction rows="3" maxlength="500" placeholder="平日の料金をすべて100円上げる" aria-label="編集の指示"></textarea>
                 <div class="sinfo-ai__run"><button type="button" class="btn btn--primary btn--sm" data-ai-edit-run><?= icon('auto_fix_high') ?> 編集</button><?= $aiModelSelect() ?></div>
             </div>
             <form method="post" class="sinfo-ai__result" id="studio-ai-result" hidden
