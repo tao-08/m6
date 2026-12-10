@@ -218,6 +218,28 @@ $memberCmp = static function (array $a, array $b, string $sort, string $dir) use
 usort($list, static fn($a, $b) => $memberCmp($a, $b, $sort, $dir));
 $positions = sort_positions($list, sort_keys(SORT_COLUMNS, true), $memberCmp);
 
+// 最初から絞り込んだ状態で出力する（JS が読み込まれるまで対象外の人が一瞬見えないように）。条件は app_list.js の setupGradeSlot と同じ
+$fy = current_fiscal_year();
+[$min, $max] = match ($who) {
+    'active' => [$fy - 3, $fy],
+    'alumni' => [null, $fy - 4],
+    'near'   => [$myEntry - 3, $myEntry + 3],
+    default  => [null, null],
+};
+$isShown = static function (array $r) use ($who, $min, $max, $slotValue, $hideRetired): bool {
+    if ($hideRetired && (int)$r['retired'] === 1) {
+        return false;
+    }
+    $entry = $r['entry_year'] === null ? null : (int)$r['entry_year'];
+    return match ($who) {
+        'all'   => true,
+        'grade' => $slotValue === ($entry === null ? 'none' : (string)$entry),
+        default => $entry !== null && ($min === null || $entry >= $min) && ($max === null || $entry <= $max),
+    };
+};
+$shown = array_filter($list, $isShown);
+$playedScores = array_map(static fn($r) => (int)$r[$rankCol], array_filter($shown, static fn($r) => (int)$r['bands'] > 0));
+
 render_header('メンバー', 'members');
 ?>
 <section class="hero">
@@ -226,7 +248,7 @@ render_header('メンバー', 'members');
         <h1 class="display">メンバー</h1>
     </div>
     <!-- data-grade-count: 学年を切り替えたら JS が数え直す -->
-    <dl class="stats"><div><dt>出演者</dt><dd data-grade-count="played"><?= count($rows) ?></dd></div><div><dt>登録</dt><dd data-grade-count="all"><?= count($rows) + count($idle) ?></dd></div></dl>
+    <dl class="stats"><div><dt>出演者</dt><dd data-grade-count="played"><?= count($playedScores) ?></dd></div><div><dt>登録</dt><dd data-grade-count="all"><?= count($shown) ?></dd></div></dl>
 </section>
 
 <?php if (!$rows && !$idle): ?>
@@ -244,7 +266,7 @@ render_header('メンバー', 'members');
             <div class="tabs tabs--filter" role="radiogroup" aria-label="学年">
                 <label class="tab"><input type="radio" name="who" value="all"<?= $who === 'all' ? ' checked' : '' ?>>全学年</label>
                 <label class="tab"><input type="radio" name="who" value="grade"<?= $who === 'grade' ? ' checked' : '' ?>>学年別</label>
-                <?php $fy = current_fiscal_year(); // data-min / data-max: この入学年度の範囲の人だけ出す（app_list.js の setupGradeSlot。片方だけなら上限・下限なし） ?>
+                <?php // data-min / data-max: この入学年度の範囲の人だけ出す（app_list.js の setupGradeSlot。片方だけなら上限・下限なし） ?>
                 <label class="tab"><input type="radio" name="who" value="active"<?= $who === 'active' ? ' checked' : '' ?> data-min="<?= $fy - 3 ?>" data-max="<?= $fy ?>">現役</label>
                 <label class="tab"><input type="radio" name="who" value="alumni"<?= $who === 'alumni' ? ' checked' : '' ?> data-max="<?= $fy - 4 ?>">卒業生</label>
                 <label class="tab<?= $canNear ? '' : ' is-disabled' ?>"<?= $canNear ? '' : ' title="アカウントがメンバーに紐付いていないか、入学年度が未登録のため使えません"' ?>>
@@ -285,10 +307,10 @@ render_header('メンバー', 'members');
         <input type="search" autocomplete="off" class="search" placeholder="名前で検索" data-filter=".member-row" aria-label="名前で検索">
         <a class="btn btn--primary" href="member_new">＋ 新規追加</a>
     </div>
-    <div class="empty card" data-grade-empty hidden><p class="empty__title">この学年のメンバーはいません</p></div>
+    <div class="empty card" data-grade-empty<?= $shown ? ' hidden' : '' ?>><p class="empty__title">この学年のメンバーはいません</p></div>
     <!-- data-scroll-end: ランキングで並べたとき・その並べ替えを解除したときは、表を右端まで動かした状態で開く
          （スマホで出演の数字と右端の名前・# がすぐ見えるように） -->
-    <div class="card table-card" data-grade-table<?= $scrollEnd ? ' data-scroll-end' : '' ?>>
+    <div class="card table-card" data-grade-table<?= $scrollEnd ? ' data-scroll-end' : '' ?><?= $shown ? '' : ' hidden' ?>>
         <!-- data-sort-clear: 見出しを押すたびに 最初の向き → 逆の向き → 解除（いつもの並び）。is-ranking: 出演・ライブ・トリで並べているとき（# に順位を出す） -->
         <table class="table table--list table--members<?= $showRank ? ' is-ranking' : '' ?>" data-client-sort data-sort-clear data-sort-current="<?= h($sort) ?>" data-dir-current="<?= h($sort === '' ? '' : $dir) ?>">
             <thead><tr>
@@ -305,16 +327,18 @@ render_header('メンバー', 'members');
                 <th class="num rank-end">#</th><!-- スマホでランキングのときだけ（is-ranking）、右端の名前のさらに右にも # -->
             </tr></thead>
             <tbody>
-            <?php foreach ($list as $i => $r): ?>
+            <?php foreach ($list as $i => $r):
+                // # の順位は見えている人の中で数える
+                $rank = (int)$r['bands'] > 0 ? 1 + count(array_filter($playedScores, static fn($n) => $n > (int)$r[$rankCol])) : '—'; ?>
                 <!-- is-me: 自分の行はいつも背景を変える（一番上に固定するのは、いつもの並びのときだけ）
                      data-entry / data-bands / data-score: 学年の絞り込みと順位の付け直しに使う（入学年度が不明なら空。data-score は順位を付ける列の値）
                      data-retired: 退会済みの人だけ付ける（「退会した人を表示しない」で隠す） -->
-                <tr class="member-row<?= (int)$r['member_id'] === $myId ? ' is-me' : '' ?>" data-text="<?= h($r['name'] . ' ' . ($r['name_kana'] ?? '')) ?>"
+                <tr class="member-row<?= (int)$r['member_id'] === $myId ? ' is-me' : '' ?><?= $isShown($r) ? '' : ' is-grade-hidden' ?>" data-text="<?= h($r['name'] . ' ' . ($r['name_kana'] ?? '')) ?>"
                     data-entry="<?= $r['entry_year'] !== null ? (int)$r['entry_year'] : '' ?>" data-bands="<?= (int)$r['bands'] ?>" data-score="<?= (int)$r[$rankCol] ?>"
                     data-score-bands="<?= (int)$r['bands'] ?>" data-score-lives="<?= (int)$r['lives'] ?>" data-score-headliners="<?= (int)$r['headliners'] ?>"
                     data-pos="<?= h(json_encode($positions[$i])) ?>"<?= (int)$r['retired'] === 1 ? ' data-retired' : '' ?> data-insts="<?= h(implode(' ', $instsByMember[(int)$r['member_id']] ?? [])) ?>">
                     <!-- data-rank: 学年で絞り込んだとき・並べ替えたとき JS が順位を書き直す目印。ランキングでないときは空 -->
-                    <td class="num muted" data-rank><?= $showRank ? ($r['rank'] ?? '—') : '' ?></td>
+                    <td class="num muted" data-rank><?= $showRank ? $rank : '' ?></td>
                     <td><a href="member?id=<?= (int)$r['member_id'] ?>"<?= $r['rank'] ? ' class="strong"' : '' ?>><?= h($r['name']) ?></a><?= (int)$r['retired'] === 1 ? ' <span class="muted small">退会</span>' : '' ?></td>
                     <!-- 2023 → '23（下2桁だけ。sprintf の %02d で 2005 → '05 のように0を残す） -->
                     <td class="num muted"><?= $r['entry_year'] !== null ? sprintf("'%02d", (int)$r['entry_year'] % 100) : '—' ?></td>
@@ -328,7 +352,7 @@ render_header('メンバー', 'members');
                         <td class="num muted small">—</td><td class="hide-sm"></td><td></td>
                     <?php endif; ?>
                     <td class="name-end"><a href="member?id=<?= (int)$r['member_id'] ?>"<?= $r['rank'] ? ' class="strong"' : '' ?>><?= h($r['name']) ?></a></td>
-                    <td class="num muted rank-end" data-rank><?= $showRank ? ($r['rank'] ?? '—') : '' ?></td>
+                    <td class="num muted rank-end" data-rank><?= $showRank ? $rank : '' ?></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
