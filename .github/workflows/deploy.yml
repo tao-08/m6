@@ -11,6 +11,10 @@ on:
         description: 'ドライラン（転送せず確認のみ）'
         type: boolean
         default: true
+      strip_comments:
+        description: 'JS・CSS のコメントを除いて上げる（配信が軽くなる）'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -46,6 +50,18 @@ jobs:
           printf '{"commit":"%s","run":%s,"deployed_at":"%s"}\n' \
             "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$(date -u +%FT%TZ)" > v3/deploy.json
           cat v3/deploy.json
+
+      # JS・CSS のコメントと余分な空白を除いて上げる（ソースは変えず、このジョブ内のコピーだけ）。
+      # 切り替え方:
+      #   ・main への push（自動デプロイ）… GitHub の Settings → Secrets and variables → Actions → Variables の
+      #     STRIP_COMMENTS を true にすると除く（無い・true 以外なら除かない）
+      #   ・手動実行 … 「strip_comments」の入力で選ぶ
+      # 失敗したらここで止まり、FTP デプロイまで進まない
+      - name: JS・CSS のコメントを除く
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.strip_comments || github.event_name != 'workflow_dispatch' && vars.STRIP_COMMENTS == 'true' }}
+        run: |
+          scripts/strip-assets.sh v3/assets
+          for f in $(find v3/assets -name '*.js'); do node --check "$f"; done
 
       # 前回との差分のみアップロード（状態ファイルがサーバーに作られる）
       # config.php は本番専用なので除外。migrations/ と schema.sql は DB に手で流すもので、公開サーバーに置かない
