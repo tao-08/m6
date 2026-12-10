@@ -96,7 +96,7 @@ if ($check && spotify_enabled()) {
         $new = an_fresh($kind, (string)$r['id']);
         if ($new === null) {
             $failed++;
-            if (str_contains(spotify_why(), '429')) {
+            if (str_contains(spotify_why(), '回数制限') || str_contains(spotify_why(), '429')) {
                 break; // 回数制限に当たったら、続けて叩かずにやめる（解除が遅れるため）
             }
         } elseif ($new !== '' && $new !== $r['artist_name'] && count(explode(', ', $new)) === count(explode(', ', (string)$r['artist_name']))) { // 人数が違うものは表記の違いではない（共演者の追加など）ので出さない
@@ -127,6 +127,8 @@ render_header('アーティスト名');
     <?php endforeach; ?>
 </nav>
 
+<?php $until = max(spotify_blocked_until('search') ?? 0, spotify_blocked_until($kind === 'track' ? 'tracks' : 'albums') ?? 0) ?: null; ?>
+<?php if ($until !== null): ?><p class="muted">回数制限中（<?= h(date('n/j H:i', $until)) ?>まで）</p><?php endif; ?>
 <?php if ($done !== null): ?><p class="muted"><?= (int)$done ?>件を反映しました</p><?php endif; ?>
 
 <div class="card table-card">

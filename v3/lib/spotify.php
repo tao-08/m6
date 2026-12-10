@@ -89,6 +89,20 @@ function spotify_why(?string $set = null): string
     return $why;
 }
 
+/** 回数制限（429）を記録するファイル。API ごと（search / tracks / albums / artists）に別 */
+function spotify_block_path(string $group): string
+{
+    return sys_get_temp_dir() . '/abbey_spotify_block_' . md5(config('spotify')['client_id'] ?? '') . '_' . $group;
+}
+
+/** その API が回数制限で止まっているなら、解除される時刻（UNIX 秒）。止まっていなければ null */
+function spotify_blocked_until(string $group = 'search'): ?int
+{
+    $path = spotify_block_path($group);
+    $until = is_file($path) ? (int)@file_get_contents($path) : 0;
+    return $until > time() ? $until : null;
+}
+
 /**
  * Spotify の API を叩いて、返ってきた JSON（配列）を返す。失敗したら null。
  *   $path   'search' や 'albums/xxxx'
@@ -99,9 +113,9 @@ function spotify_request(string $path, array $params, string $lang = 'ja'): ?arr
     // 回数制限（429）を食らった API は、Spotify が指定した時間（Retry-After）が過ぎるまで叩かない。
     //   叩き続けると解除が遅れることがある。API ごと（search / tracks / albums / artists）に数える
     $group = explode('/', $path)[0];
-    $blockPath = sys_get_temp_dir() . '/abbey_spotify_block_' . md5(config('spotify')['client_id'] ?? '') . '_' . $group;
-    if (is_file($blockPath) && (int)@file_get_contents($blockPath) > time()) {
-        spotify_why('回数制限中');
+    $blockPath = spotify_block_path($group);
+    if (($until = spotify_blocked_until($group)) !== null) {
+        spotify_why('回数制限中（' . date('n/j H:i', $until) . 'まで）');
         return null;
     }
     $url = 'https://api.spotify.com/v1/' . $path . '?' . http_build_query($params);
