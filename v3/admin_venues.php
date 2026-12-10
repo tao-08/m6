@@ -63,7 +63,8 @@ if (is_post()) {
             // 付け替えと削除は「両方成功」か「両方なし」にしたいのでトランザクションにする。
             // 先に付け替える: 先に消すと ON DELETE SET NULL で日程の会場が空になってしまう
             $files = attach_files_of($pdo, 'venue', [$id]); // 画像の行は CASCADE で消えるので、ファイル名を先に集める
-            change_master_begin($pdo, 'venue', "会場「{$target['name']}」を「{$toName}」に統合", [$id, $toId]); // 付け替える日程の ID ごと、変更前を残す
+            $op = change_master_begin($pdo, 'venue', "会場「{$target['name']}」を「{$toName}」に統合", [$id, $toId]); // 付け替える日程の ID ごと、変更前を残す
+            change_capture_files($pdo, $op, 'venue', $id);
             $pdo->beginTransaction();
             try {
                 $pdo->prepare('UPDATE live_day SET venue_id = ? WHERE venue_id = ?')->execute([$toId, $id]);
@@ -73,7 +74,7 @@ if (is_post()) {
                 $pdo->rollBack();
                 throw $e;
             }
-            array_map('live_image_unlink', $files);
+            array_map('live_image_trash', $files);
             flash("「{$target['name']}」を「{$toName}」に統合しました。日程 {$target['used']} 件を付け替えました");
         }
     } elseif ($action === 'delete') {
@@ -81,9 +82,10 @@ if (is_post()) {
             flash("「{$target['name']}」は {$target['used']} 件の日程で使われているので削除できません", 'error');
         } else {
             $files = attach_files_of($pdo, 'venue', [$id]);
-            change_master_begin($pdo, 'venue', "会場「{$target['name']}」を削除", [$id]);
+            $op = change_master_begin($pdo, 'venue', "会場「{$target['name']}」を削除", [$id]);
+            change_capture_files($pdo, $op, 'venue', $id);
             $pdo->prepare('DELETE FROM venue WHERE venue_id = ?')->execute([$id]);
-            array_map('live_image_unlink', $files);
+            array_map('live_image_trash', $files);
             flash("「{$target['name']}」を削除しました");
         }
     }

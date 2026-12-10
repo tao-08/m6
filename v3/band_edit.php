@@ -117,6 +117,7 @@ if (is_post()) {
         // 消す前の状態（日程・休憩・全バンド。メンバー・セトリごと）を履歴に残す。後ろの時刻も動かすので、消すバンドだけでなく全部
         change_capture_day($pdo, $op, $dayId);
         $order = (int)$band['play_order'];
+        $files = change_capture_files($pdo, $op, 'band', $bandId);
         delete_band($pdo, $bandId);   // band_member は ON DELETE CASCADE で一緒に消える
         // 開始と終了の両方があるときだけ、後ろの時刻（と消したバンドの直後の休憩）をその持ち時間の分だけ前へ詰める
         //   日付をまたぐ（false）ことは詰める方向では起きないはずだが、起きたらずらさずに続ける
@@ -128,6 +129,7 @@ if (is_post()) {
         shift_breaks_for_delete($pdo, $dayId, $order); // 休憩の「どのバンドの後か」も1つ前へ
         renumber_bands($pdo, $dayId); // 抜けた番号を詰める
         $pdo->commit();
+        array_map('live_image_trash', $files);
         flash('「' . $band['name'] . '」を削除しました');
         redirect($liveUrl);
     }
@@ -355,7 +357,7 @@ if (is_post()) {
             attach_add($pdo, 'band_audio', $bandId, $audioUploads, null, $newFiles);
             audio_chapters_to_video($pdo, $bandId); // 区分を YouTube にした音源のチャプターを動画と共有する
             $pdo->commit();
-            array_map('live_image_unlink', $removeFiles);
+            array_map('live_image_trash', $removeFiles);
         } catch (RuntimeException $e) { // 画像のエラー（形式・大きさなど）。保存ごと取り消して、入力を表示し直す
             $pdo->rollBack();
             array_map('live_image_unlink', $newFiles);

@@ -47,7 +47,7 @@ function notice_save_images(PDO $pdo, int $noticeId, bool $editing): void
         }
         attach_add($pdo, 'notice', $noticeId, $uploads, null, $newFiles);
         $pdo->commit();
-        array_map('live_image_unlink', $removed);
+        array_map('live_image_trash', $removed);
     } catch (RuntimeException $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
@@ -67,8 +67,11 @@ if (is_post()) {
     if ($action === 'delete') {
         $delId = (int)($_POST['notice_id'] ?? 0);
         $delFiles = attach_files_of($pdo, 'notice', [$delId]); // 行は CASCADE で消えるので、先にファイル名を控える
+        if (change_row_exists($pdo, 'notice', 'notice_id', $delId)) {
+            change_master_begin($pdo, 'notice', 'お知らせを削除', [$delId]);
+        }
         $pdo->prepare('DELETE FROM notice WHERE notice_id = ?')->execute([$delId]);
-        array_map('live_image_unlink', $delFiles);
+        array_map('live_image_trash', $delFiles);
         flash('削除しました');
     } elseif ($action === 'category_add' || $action === 'category_rename') {
         $name = trim((string)($_POST['name'] ?? ''));
@@ -274,7 +277,7 @@ render_header('お知らせ', 'notices');
         </details>
         <?php endif; ?>
         <?php if ($user['admin']): ?>
-        <form method="post" onsubmit="return confirm('削除しますか？')">
+        <form method="post" data-confirm="お知らせ「<?= h($n['title']) ?>」を削除しますか？">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="delete">
             <input type="hidden" name="notice_id" value="<?= (int)$n['notice_id'] ?>">
@@ -311,7 +314,7 @@ render_header('お知らせ', 'notices');
                 <button class="btn btn--sm" type="submit" aria-label="変更" title="変更"><?= icon('check') ?></button>
             </form>
             <span class="muted small"><?= (int)$c['used'] ?> 件</span>
-            <form method="post" onsubmit="return confirm('削除しますか？')">
+            <form method="post" data-confirm="カテゴリ「<?= h($c['name']) ?>」を削除しますか？">
                 <?= csrf_field() ?>
                 <input type="hidden" name="action" value="category_delete">
                 <input type="hidden" name="category_id" value="<?= (int)$c['category_id'] ?>">

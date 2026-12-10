@@ -55,7 +55,8 @@ const CHANGE_MASTERS = [
         'title' => '(SELECT p.name FROM eat_place p WHERE p.eat_place_id = eat_review.eat_place_id)', // 「お店の名前」（SQL の式）
         'url' => null,
         'cols' => ['genre' => 'ジャンル', 'price' => '予算', 'rating' => '評価', 'menu' => 'メニュー', 'comment' => 'ひとこと'],
-        'restore' => false,
+        'parent' => ['eat_place', 'eat_place_id'], // 口コミが0件になるとお店の行も消えるので、一緒に持つ
+        'restore' => true,
     ],
     'song_catalog' => [
         'name' => '曲カタログ', 'table' => 'song_catalog', 'pk' => 'catalog_id', 'title' => 'title', 'url' => null,
@@ -99,12 +100,83 @@ const CHANGE_MASTERS = [
         'ids' => ['band' => ['artist_id', 'band_id'], 'song' => ['artist_id', 'song_id']],
         'restore' => true,
     ],
+    'notice' => [
+        'name' => 'お知らせ', 'table' => 'notice', 'pk' => 'notice_id', 'title' => 'title', 'url' => 'notices',
+        'cols' => ['title' => 'タイトル', 'body' => '本文'],
+        'rows' => ['notice_image' => 'notice_id', 'notice_read' => 'notice_id'],
+        'restore' => true,
+    ],
+    'special' => [
+        'name' => 'スペシャルコンテンツ', 'table' => 'special_content', 'pk' => 'special_id', 'title' => 'title', 'url' => null,
+        'cols' => ['title' => 'タイトル', 'author' => '作者', 'url' => 'URL', 'file_name' => 'ファイル'], 'file' => 'file_name',
+        'rows' => ['special_view_year' => 'special_id'],
+        'restore' => true,
+    ],
+    'comment' => [
+        'name' => 'コメント', 'table' => 'comment', 'pk' => 'comment_id', 'title' => '(LEFT(comment.body, 30))', 'url' => null,
+        'cols' => ['body' => '本文', 'deleted_at' => '削除'],
+        'restore' => true,
+    ],
+    'song_part' => [
+        'name' => 'TAB のパート', 'table' => 'song_part', 'pk' => 'part_id', 'title' => "(CONCAT(song_part.song_key, ' ', song_part.part))", 'url' => null,
+        'cols' => ['part' => 'パート'],
+        'restore' => true,
+    ],
+    'song_meta' => [
+        'name' => 'TAB のメモ', 'table' => 'song_meta', 'pk' => 'meta_id', 'title' => "(CONCAT(song_meta.song_key, ' ', song_meta.part))", 'url' => null,
+        'cols' => ['memo' => 'メモ'],
+        'rows' => ['song_meta_image' => 'meta_id'], // 軽い記録（メモだけ消す）では持たない
+        'restore' => true,
+    ],
+    'song_link' => [
+        'name' => 'リンク', 'table' => 'song_link', 'pk' => 'link_id', 'title' => 'title', 'url' => null,
+        'cols' => ['part' => 'パート', 'url' => 'URL', 'label' => '表示名'],
+        'rows' => ['song_link_practice' => 'link_id', 'song_link_chapter' => 'link_id', 'song_link_shared_mark' => 'link_id'],
+        'restore' => true,
+    ],
+    'img_live' => [
+        'name' => 'ライブの画像', 'table' => 'live_image', 'pk' => 'image_id', 'title' => "('ライブの画像')", 'url' => null,
+        'cols' => ['file_name' => 'ファイル'], 'file' => 'file_name',
+        'restore' => true,
+    ],
+    'img_notice' => [
+        'name' => 'お知らせの画像', 'table' => 'notice_image', 'pk' => 'image_id', 'title' => "('お知らせの画像')", 'url' => null,
+        'cols' => ['file_name' => 'ファイル'], 'file' => 'file_name',
+        'restore' => true,
+    ],
+    'img_band' => [
+        'name' => 'バンドの画像', 'table' => 'band_image', 'pk' => 'image_id', 'title' => "('バンドの画像')", 'url' => null,
+        'cols' => ['file_name' => 'ファイル'], 'file' => 'file_name',
+        'restore' => true,
+    ],
+    'img_band_audio' => [
+        'name' => 'バンドの音源', 'table' => 'band_audio', 'pk' => 'image_id', 'title' => "('バンドの音源')", 'url' => null,
+        'cols' => ['file_name' => 'ファイル'], 'file' => 'file_name',
+        'restore' => true,
+    ],
+    'img_venue' => [
+        'name' => '会場の画像', 'table' => 'venue_image', 'pk' => 'image_id', 'title' => "('会場の画像')", 'url' => null,
+        'cols' => ['file_name' => 'ファイル'], 'file' => 'file_name',
+        'restore' => true,
+    ],
+    'img_song_tab' => [
+        'name' => 'TAB の画像', 'table' => 'song_tab_image', 'pk' => 'image_id', 'title' => "('TAB の画像')", 'url' => null,
+        'cols' => ['file_name' => 'ファイル'], 'file' => 'file_name',
+        'restore' => true,
+    ],
+    'img_song_meta' => [
+        'name' => 'TAB のメモの画像', 'table' => 'song_meta_image', 'pk' => 'image_id', 'title' => "('TAB のメモの画像')", 'url' => null,
+        'cols' => ['file_name' => 'ファイル'], 'file' => 'file_name',
+        'restore' => true,
+    ],
 ];
 
 /** 付いているものを画面に出す名前。名前を並べるもの（NAMES）と件数だけのもの */
 const CHANGE_MASTER_CHILD_LABELS = [
     'member_role' => 'メンバー', 'artist_alias' => '別称', 'live_day' => '日程', 'band_member' => '出演記録',
     'song_performer' => '曲ごとの演奏者', 'song_tab' => 'TAB 譜', 'song_part' => 'パート', 'band' => 'バンド', 'song' => '曲',
+    'notice_image' => '画像', 'notice_read' => '既読', 'special_view_year' => '閲覧できる年度', 'song_meta_image' => '画像',
+    'song_link_practice' => '練習の設定', 'song_link_chapter' => 'チャプター', 'song_link_shared_mark' => 'マーカー',
     'band_check_member' => '確認依頼', 'member_favorite_album' => 'お気に入りアルバム', 'user_account' => 'アカウント', 'sheet_template_venue' => '会場',
 ];
 
@@ -139,6 +211,19 @@ function change_master_begin(PDO $pdo, string $type, string $summary, array $ids
     } catch (Throwable $e) {
         error_log('history master #' . $type . ': ' . $e->getMessage());
         return null;
+    }
+}
+
+/** 同じ操作に、別の種類の行を足す（TAB のパートを消すと、メモやリンクも消える） */
+function change_master_add(PDO $pdo, ?int $op, string $type, int $id): void
+{
+    if ($op === null) {
+        return;
+    }
+    try {
+        change_capture($pdo, $op, $type, $id);
+    } catch (Throwable $e) {
+        error_log('history master add: ' . $e->getMessage());
     }
 }
 
@@ -205,6 +290,12 @@ function change_master_snapshot(PDO $pdo, string $type, int $id, bool $light = f
         return null;
     }
     $data = ['row' => $row];
+    if (isset($def['parent'])) {
+        [$parent, $key] = $def['parent'];
+        $q = $pdo->prepare("SELECT * FROM `$parent` WHERE `$key` = ?");
+        $q->execute([$row[$key]]);
+        $data['parent'] = $q->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
     foreach ($def['rows'] ?? [] as $table => $fk) {
         if ($light && !in_array($table, $def['light'] ?? [], true)) {
             continue;
@@ -276,6 +367,9 @@ function change_master_value(string $type, string $col, $v): string
             return '退会済み';
         }
         return (int)$v === 1 ? 'はい' : ''; // 管理者・幹部
+    }
+    if ($col === 'file_name') {
+        return 'あり';
     }
     if ($col === 'deleted_at') {
         return '削除済み';
@@ -356,11 +450,27 @@ function change_master_restorable(string $type): bool
 
 /**
  * その操作で作られた行を消す（戻す 2.）
+ * @return string[] 消した行が持っていたファイル（確定した後で live_image_trash する）
  * @throws RuntimeException 使われていて消せないとき
  */
-function restore_master_created(PDO $pdo, string $type, int $id): void
+function restore_master_created(PDO $pdo, string $type, int $id): array
 {
     $def = CHANGE_MASTERS[$type];
+    $snap = change_master_snapshot($pdo, $type, $id);
+    if ($snap === null) {
+        return [];
+    }
+    $files = [];
+    if (isset($def['file']) && ($snap['row'][$def['file']] ?? null) !== null) {
+        $files[] = $snap['row'][$def['file']];
+    }
+    foreach (array_keys($def['rows'] ?? []) as $table) {
+        foreach ($snap[$table] ?? [] as $row) {
+            if (isset($row['file_name'])) {
+                $files[] = $row['file_name'];
+            }
+        }
+    }
     foreach (array_keys($def['rows'] ?? []) as $table) { // 付いている行（係のメンバーなど）は先に消す
         $fk = $def['rows'][$table];
         $pdo->prepare("DELETE FROM `$table` WHERE `$fk` = ?")->execute([$id]);
@@ -373,6 +483,12 @@ function restore_master_created(PDO $pdo, string $type, int $id): void
         }
         throw new RuntimeException($def['name'] . 'が使われているので、追加を取り消せません');
     }
+    if (isset($def['parent'])) { // 付いている行が無くなった親（口コミの無いお店）は残さない
+        [$parent, $key] = $def['parent'];
+        $pdo->prepare("DELETE FROM `$parent` WHERE `$key` = ? AND NOT EXISTS (SELECT 1 FROM `{$def['table']}` WHERE `$key` = ?)")
+            ->execute([$snap['row'][$key], $snap['row'][$key]]);
+    }
+    return $files;
 }
 
 /**
@@ -382,13 +498,23 @@ function restore_master_created(PDO $pdo, string $type, int $id): void
 function restore_master_row(PDO $pdo, string $type, int $id, array $snap): void
 {
     $def = CHANGE_MASTERS[$type];
+    $file = isset($def['file']) ? ($snap['row'][$def['file']] ?? null) : null;
+    if ($file !== null && !live_image_untrash($file)) {
+        throw new RuntimeException('削除から' . LIVE_TRASH_DAYS . '日を過ぎたファイルは戻せません');
+    }
     try {
+        if (isset($def['parent'], $snap['parent'])) {
+            [$parent, $key] = $def['parent'];
+            if (!change_row_exists($pdo, $parent, $key, (int)$snap['parent'][$key])) {
+                change_insert($pdo, $parent, $snap['parent']);
+            }
+        }
         change_upsert($pdo, $def['table'], $def['pk'], $id, $snap['row']);
     } catch (PDOException $e) {
         if ($e->getCode() !== '23000') {
             throw $e;
         }
-        throw new RuntimeException('同じ名前の' . $def['name'] . 'が別にあるので戻せません（' . ($snap['row'][$def['title']] ?? '') . '）');
+        throw new RuntimeException($def['name'] . 'を戻せません。同じものがすでにあるか、元の場所が削除されています');
     }
 }
 
@@ -406,6 +532,10 @@ function restore_master_links(PDO $pdo, string $type, int $id, array $snap): int
         }
         $pdo->prepare("DELETE FROM `$table` WHERE `$fk` = ?")->execute([$id]);
         foreach ($snap[$table] as $row) {
+            if (isset($row['file_name']) && !live_image_untrash($row['file_name'])) {
+                $skipped++; // 保管期間を過ぎてファイルが無い
+                continue;
+            }
             $cols = array_values(array_intersect(array_keys($row), change_columns($pdo, $table)));
             $st = $pdo->prepare("INSERT IGNORE INTO `$table` (`" . implode('`, `', $cols) . '`) VALUES (' . implode(', ', array_fill(0, count($cols), '?')) . ')');
             $st->execute(array_map(static fn($c) => $row[$c], $cols));

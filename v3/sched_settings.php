@@ -254,7 +254,7 @@ render_header('日程調整の設定', 'tools');
         </form>
     <?php endif; ?>
     <?php foreach ($overrides as $o): ?>
-        <form method="post" class="sch-row" data-confirm="上書きを削除します。よろしいですか？">
+        <form method="post" class="sch-row" data-confirm="この移動時間の上書きを削除しますか？">
             <?= csrf_field() ?><input type="hidden" name="action" value="travel_delete">
             <input type="hidden" name="from" value="<?= h($o['from_place']) ?>"><input type="hidden" name="to" value="<?= h($o['to_place']) ?>">
             <span><?= h(($places[$o['from_place']] ?? $o['from_place']) . ' ⇄ ' . ($places[$o['to_place']] ?? $o['to_place'])) ?> <strong><?= (int)$o['minutes'] ?>分</strong></span>

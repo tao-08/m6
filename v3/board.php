@@ -324,7 +324,7 @@ render_header('アビーボード', 'board');
                 <button class="btn btn--sm" type="submit" aria-label="変更" title="変更"><?= icon('check') ?></button>
             </form>
             <span class="muted small"><?= (int)$c['used'] ?> 件</span>
-            <form method="post" onsubmit="return confirm('削除しますか？')">
+            <form method="post" data-confirm="カテゴリ「<?= h($c['name']) ?>」を削除しますか？">
                 <?= csrf_field() ?>
                 <input type="hidden" name="action" value="category_delete">
                 <input type="hidden" name="category_id" value="<?= (int)$c['category_id'] ?>">

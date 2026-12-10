@@ -34,9 +34,10 @@ if (is_post()) {
         $st->execute([(int)($_POST['id'] ?? 0)]);
         $row = $st->fetch();
         if ($row && ((int)$row['user_id'] === (int)$user['user_id'] || is_admin())) {
+            change_master_begin($pdo, 'special', 'スペシャルコンテンツを削除', [(int)$row['special_id']]);
             $pdo->prepare('DELETE FROM special_content WHERE special_id = ?')->execute([(int)$row['special_id']]);
             if ($row['file_name'] !== null) {
-                live_image_unlink((string)$row['file_name']);
+                live_image_trash((string)$row['file_name']);
             }
             flash('削除しました');
         }
@@ -197,7 +198,7 @@ render_header('スペシャルコンテンツ', 'tools');
                 <button class="btn btn--primary btn--sm" type="submit">保存</button>
             </div>
         </form>
-        <form method="post" onsubmit="return confirm('削除しますか？')">
+        <form method="post" onsubmit="return confirm('このスペシャルコンテンツを削除しますか？')">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="delete">
             <input type="hidden" name="id" value="">

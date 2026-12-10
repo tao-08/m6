@@ -200,6 +200,13 @@ if ($action === 'song_memo') {
     if ($memo === false) {
         fail(400, 'メモは' . TAB_MEMO_MAX . '文字までです');
     }
+    if ($memo === '') { // メモを消すときは、前の文を変更履歴に残す
+        $st = $pdo->prepare("SELECT meta_id FROM song_meta WHERE song_key = ? AND part = ? AND memo IS NOT NULL AND memo <> ''");
+        $st->execute([$key, $part]);
+        if (($metaId = (int)$st->fetchColumn()) > 0) {
+            change_master_begin($pdo, 'song_meta', 'TAB のメモを削除', [$metaId], false, true);
+        }
+    }
     try {
         $pdo->prepare('INSERT INTO song_meta (song_key, part, memo, updated_by) VALUES (?, ?, ?, ?)
                 ON DUPLICATE KEY UPDATE memo = VALUES(memo), updated_by = VALUES(updated_by)')
@@ -266,9 +273,19 @@ if (in_array($action, ['link_search', 'link_add', 'yt_link_search', 'part_add', 
             $pdo->beginTransaction();
             $st = $pdo->prepare('SELECT meta_id FROM song_meta WHERE song_key = ? AND part = ?');
             $st->execute([$key, $part]);
-            if (($metaId = (int)$st->fetchColumn()) > 0) {
-                $ids = array_map(static fn($r) => (int)$r['image_id'], attach_images($pdo, 'song_meta', [$metaId])[$metaId] ?? []);
-                $removeFiles = $ids ? attach_remove($pdo, 'song_meta', $metaId, $ids) : [];
+            $metaId = (int)$st->fetchColumn();
+            // パート・メモ（画像ごと）・リンクをまとめて1操作として残す
+            $op = change_master_begin($pdo, 'song_part', "TAB のパート「{$part}」を削除", []);
+            foreach (['song_part' => 'part_id', 'song_link' => 'link_id'] as $table => $pk) {
+                $q = $pdo->prepare("SELECT $pk FROM $table WHERE song_key = ? AND part = ?");
+                $q->execute([$key, $part]);
+                foreach ($q->fetchAll(PDO::FETCH_COLUMN) as $id) {
+                    change_master_add($pdo, $op, $table, (int)$id);
+                }
+            }
+            if ($metaId > 0) {
+                change_master_add($pdo, $op, 'song_meta', $metaId);
+                $removeFiles = attach_files_of($pdo, 'song_meta', [$metaId]); // 画像の行は CASCADE で消える
                 $pdo->prepare('DELETE FROM song_meta WHERE meta_id = ?')->execute([$metaId]);
             }
             $pdo->prepare('DELETE FROM song_link WHERE song_key = ? AND part = ?')->execute([$key, $part]); // 練習の設定（song_link_practice）は外部キーで一緒に消える
@@ -280,7 +297,7 @@ if (in_array($action, ['link_search', 'link_add', 'yt_link_search', 'part_add', 
             }
             fail(500, db_error($e, '削除できませんでした'));
         }
-        array_map('live_image_unlink', $removeFiles); // コミットのあとにファイルを消す
+        array_map('live_image_trash', $removeFiles); // コミットのあとにファイルを trash へ
         api_ok(['ok' => true]);
     }
     $part = resolve_part($pdo, $key, $body['part'] ?? ''); // リンクの検索・登録: '' = 曲全体のカード、それ以外 = そのパートのカード
@@ -383,12 +400,19 @@ if (in_array($action, ['link_search', 'link_add', 'yt_link_search', 'part_add', 
             $pdo->prepare('INSERT INTO song_part (song_key, part, instrument_id, created_by) VALUES (?, ?, ?, ?)')
                 ->execute([$key, $newPart[0], $newPart[1], $userId]);
         }
+        $op = null;
         if ($norm[0] === 'mv') { // MV は1曲（カード）に1本: 設定し直すと前のものを置き換える
+            $q = $pdo->prepare('SELECT link_id FROM song_link WHERE song_key = ? AND part = ? AND site = \'mv\'');
+            $q->execute([$key, $part]);
+            if ($old = $q->fetchAll(PDO::FETCH_COLUMN)) {
+                $op = change_master_begin($pdo, 'song_link', '動画を差し替え', $old);
+            }
             $pdo->prepare('DELETE FROM song_link WHERE song_key = ? AND part = ? AND site = \'mv\'')->execute([$key, $part]);
         }
         $pdo->prepare('INSERT INTO song_link (song_key, part, site, url, label, title, artist_name, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
             ->execute([$key, $part, $norm[0], $norm[1], $label === '' ? null : $label, $song['title'], $song['artist'], $userId]);
         $linkId = (int)$pdo->lastInsertId(); // commit のあとだと 0 になるので、ここで取る
+        change_master_created($pdo, $op, 'song_link', $linkId);
         $pdo->commit();
     } catch (PDOException $e) {
         if ($pdo->inTransaction()) {
@@ -400,12 +424,13 @@ if (in_array($action, ['link_search', 'link_add', 'yt_link_search', 'part_add', 
 }
 
 if ($action === 'link_delete') {
-    // 誰でも削除できる（wiki 型）。リンクは貼り直せば戻るので履歴は取らない
-    $st = $pdo->prepare('DELETE FROM song_link WHERE link_id = ?');
-    $st->execute([tab_int($body['link_id'] ?? null) ?? 0]);
-    if ($st->rowCount() === 0) {
+    // 誰でも削除できる（wiki 型）。管理者が変更履歴から戻せる
+    $linkId = tab_int($body['link_id'] ?? null) ?? 0;
+    if (!change_row_exists($pdo, 'song_link', 'link_id', $linkId)) {
         fail(404, 'リンクが見つかりません');
     }
+    change_master_begin($pdo, 'song_link', 'リンクを削除', [$linkId]);
+    $pdo->prepare('DELETE FROM song_link WHERE link_id = ?')->execute([$linkId]);
     api_ok(['ok' => true]);
 }
 

@@ -29,8 +29,20 @@ $pdo->beginTransaction();
 $op = change_begin($pdo, 'day_delete', '日程「' . change_label($pdo, 'day', $detailId) . '」を削除', (int)$liveId);
 change_capture($pdo, $op, 'live', (int)$liveId);
 change_capture_day($pdo, $op, $detailId);
+$files = [];
+$q = $pdo->prepare('SELECT band_id FROM band WHERE live_day_id = ?');
+$q->execute([$detailId]);
+foreach ($q->fetchAll(PDO::FETCH_COLUMN) as $bandId) {
+    array_push($files, ...change_capture_files($pdo, $op, 'band', (int)$bandId));
+}
+$q = $pdo->prepare('SELECT COUNT(*) FROM live_day WHERE live_id = ?');
+$q->execute([(int)$liveId]);
+if ((int)$q->fetchColumn() === 1) { // 最後の日程: ライブごと消える
+    array_push($files, ...change_capture_files($pdo, $op, 'live', (int)$liveId));
+}
 delete_live_day($pdo, $detailId);
 $pdo->commit();
+array_map('live_image_trash', $files);
 
 // まだ他の日程が残っていればライブのページへ、全部消えたら一覧へ
 $st = $pdo->prepare('SELECT 1 FROM live WHERE live_id = ?');

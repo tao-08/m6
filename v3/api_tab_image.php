@@ -98,7 +98,7 @@ try {
     array_map('live_image_unlink', $newFiles);
     fail(500, config('debug') ? $e->getMessage() : '画像を保存できませんでした');
 }
-array_map('live_image_unlink', $removeFiles); // コミットのあとにファイルを消す
+array_map('live_image_trash', $removeFiles); // コミットのあとにファイルを trash へ
 
 $images = attach_images($pdo, $attachKind, [$ownerId])[$ownerId] ?? [];
 echo json_encode(['ok' => true, 'images' => array_map(static fn($r) => (int)$r['image_id'], $images),

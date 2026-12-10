@@ -103,7 +103,7 @@ if (is_post()) {
             array_map('live_image_unlink', $newFiles);
             throw $e;
         }
-        array_map('live_image_unlink', $removeFiles); // コミットのあとにファイルを消す
+        array_map('live_image_trash', $removeFiles); // コミットのあとにファイルを trash へ
         flash('保存しました');
         redirect($self);
     }

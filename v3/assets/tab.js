@@ -20,7 +20,7 @@
   // 曲の一覧ページ: 削除した TAB の「復元」ボタン（post() / flashToast() は下にある関数宣言なので、ここから呼べる）
   document.querySelectorAll('[data-restore]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      if (!window.confirm('復元しますか？')) return;
+      if (!window.confirm('このTABを復元しますか？')) return;
       btn.disabled = true;
       try {
         const json = await post({ action: 'restore', rev_id: Number(btn.dataset.restore) });
@@ -147,7 +147,7 @@
           del.setAttribute('aria-label', '削除');
           del.textContent = '×';
           del.addEventListener('click', async () => {
-            if (!window.confirm('削除しますか？')) return;
+            if (!window.confirm('この画像を削除しますか？')) return;
             const fd = new FormData();
             fd.append('action', 'remove');
             fd.append('image_id', String(imgId));
@@ -230,7 +230,7 @@
             del.setAttribute('aria-label', '削除');
             del.appendChild(mIcon('delete'));
             del.addEventListener('click', async () => {
-              if (!window.confirm('テキストと画像を削除しますか？')) return;
+              if (!window.confirm('このテキストと画像を削除しますか？')) return;
               del.disabled = true;
               try {
                 await images.removeAll();
@@ -274,7 +274,7 @@
       songLinks(S, card, part);
       // パートのカードの削除（自作 TAB が無いパートだけ。リンク・メモ・画像ごと消える）
       card.querySelector('[data-part-del]')?.addEventListener('click', async (e) => {
-        if (!window.confirm('削除しますか？')) return;
+        if (!window.confirm('このパートのリンク・メモ・画像を削除しますか？')) return;
         const btn = e.currentTarget;
         btn.disabled = true;
         try {
@@ -325,7 +325,7 @@
     });
 
     box.querySelectorAll('[data-link-del]').forEach((btn) => btn.addEventListener('click', async () => {
-      if (!window.confirm('削除しますか？')) return;
+      if (!window.confirm('このリンクを削除しますか？')) return;
       btn.disabled = true;
       try {
         await post({ action: 'link_delete', link_id: Number(btn.closest('[data-link-id]').dataset.linkId) });
@@ -3493,7 +3493,7 @@
   const delBtn = $('[data-delete]');
   if (delBtn) {
     delBtn.addEventListener('click', async () => {
-      if (!window.confirm('削除しますか？')) return;
+      if (!window.confirm('このTABを削除しますか？')) return;
       try {
         const json = await post({ action: 'delete', tab_id: D.tab_id });
         leaving = true;
@@ -3626,7 +3626,7 @@
   histList.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-rev]');
     if (!b) return;
-    const msg = isDirty() ? '未保存の変更は失われます。復元しますか？' : '復元しますか？';
+    const msg = isDirty() ? '未保存の変更は失われます。この時点の内容を復元しますか？' : 'この時点の内容を復元しますか？';
     if (!window.confirm(msg)) return;
     b.disabled = true;
     try {

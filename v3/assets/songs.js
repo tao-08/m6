@@ -37,7 +37,7 @@
       btn.classList.add('is-playing');
     }, { once: true });
     const bindDel = (btn) => btn.addEventListener('click', async () => {
-      if (!window.confirm('削除しますか？')) return;
+      if (!window.confirm('この動画を削除しますか？')) return;
       btn.disabled = true;
       try {
         await post({ action: 'link_delete', link_id: Number(btn.closest('[data-link-id]').dataset.linkId) });

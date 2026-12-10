@@ -23,6 +23,23 @@ function check(string $label, mixed $actual, mixed $expected): void
         . "\n       actual:   " . json_encode($actual, JSON_UNESCAPED_UNICODE) . "\n";
 }
 
+echo "削除したファイルの保管\n";
+require_once __DIR__ . '/../lib/live_image.php';
+$trashName = bin2hex(random_bytes(8)) . '.jpg';
+if (!is_dir(LIVE_IMAGE_DIR)) {
+    mkdir(LIVE_IMAGE_DIR, 0775, true);
+}
+file_put_contents(LIVE_IMAGE_DIR . '/' . $trashName, 'x');
+file_put_contents(LIVE_IMAGE_DIR . '/t_' . $trashName, 'x');
+live_image_trash($trashName);
+check('削除すると元の場所から消える', is_file(LIVE_IMAGE_DIR . '/' . $trashName), false);
+check('戻せる（サムネイルも）', [live_image_untrash($trashName), is_file(LIVE_IMAGE_DIR . '/t_' . $trashName)], [true, true]);
+live_image_trash($trashName);
+touch(LIVE_IMAGE_DIR . '/trash/' . $trashName, time() - (LIVE_TRASH_DAYS + 1) * 86400);
+touch(LIVE_IMAGE_DIR . '/trash/t_' . $trashName, time() - (LIVE_TRASH_DAYS + 1) * 86400);
+live_trash_purge();
+check('30日を過ぎると戻せない', live_image_untrash($trashName), false);
+
 echo "text helpers\n";
 check('全角括弧の吸収', band_key('ヨルシカ（安田）'), band_key('ヨルシカ(安田)'));
 check('大文字小文字・空白', band_key('KingGnu'), band_key('King Gnu'));

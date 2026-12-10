@@ -435,6 +435,7 @@ if (is_post()) {
             }
             // 元のライブの画像は統合先へ移す（統合先が5枚になったら、入りきらない分は消す）
             $moveFiles = [];
+            change_capture_files($pdo, $op, 'live', $liveId); // 移す分も入りきらない分も、戻せるように残す
             $room = LIVE_IMAGE_MAX - (int)$pdo->query('SELECT COUNT(*) FROM live_image WHERE live_id = ' . $targetId)->fetchColumn();
             foreach (live_images($pdo, [$liveId])[$liveId] ?? [] as $im) {
                 if ($room-- > 0) {
@@ -447,7 +448,7 @@ if (is_post()) {
             $pdo->prepare('DELETE FROM live WHERE live_id = ? AND NOT EXISTS (SELECT 1 FROM live_day WHERE live_id = ?)')
                 ->execute([$liveId, $liveId]);
             $pdo->commit();
-            array_map('live_image_unlink', $moveFiles);
+            array_map('live_image_trash', $moveFiles);
             flash('「' . $mergeLive['fiscal_year'] . '年度 ' . $mergeLive['name'] . '」に統合しました');
             redirect('live?id=' . $targetId);
         } catch (Throwable $e) { // バンドの統合（merge_band_into）の RuntimeException でも、途中までの変更を戻す
@@ -499,6 +500,10 @@ if (is_post()) {
             }
             // 添付画像: 削除 → 追加（コミット前に失敗したら、作ったファイルを catch で消す）
             $removeFiles = [];
+            $mine = array_values(array_intersect($removeIds, array_map('intval', array_column($images, 'image_id'))));
+            if ($mine) {
+                change_master_begin($pdo, 'img_live', $year . '年度 ' . $name . ' の画像を削除', $mine);
+            }
             foreach ($removeIds as $rid) {
                 foreach ($images as $im) {
                     if ((int)$im['image_id'] === $rid) {
@@ -515,7 +520,7 @@ if (is_post()) {
                     ->execute([$liveId, $saved['file_name'], $saved['taken_at'], ++$order]);
             }
             $pdo->commit();
-            array_map('live_image_unlink', $removeFiles);
+            array_map('live_image_trash', $removeFiles);
             // 意図的な口調。直さない（ui-wording の対象外）
             flash($isNew ? 'ライブを追加しました。次は「＋ バンドを追加」から出演バンドを入れよう' : 'ライブ情報を更新しました');
             // プレイリストのリンクを新しく貼った（変えた）ら、そのまま動画をバンドに割り当てる画面へ
