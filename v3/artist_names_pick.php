@@ -79,6 +79,18 @@ foreach ($used as $name => $n) {
         $rows[] = ['name' => $name, 'n' => $n, 'choices' => $choices];
     }
 }
+// 候補: すでにあるアーティスト名・別称と、保存済みのカタカナ以外の名前（Oasis など）。カタカナ名の欄に打ち始めると出る
+$all = [];
+foreach ($owner as $n => $_) {
+    $all[(string)$n] = true;
+}
+foreach ($used as $n => $_) {
+    if (!preg_match('/[ァ-ヶ]/u', (string)$n)) {
+        $all[(string)$n] = true;
+    }
+}
+$all = array_keys($all);
+sort($all, SORT_STRING);
 usort($rows, static fn($a, $b) => strcmp($a['name'], $b['name']));
 
 render_header('アーティスト名の選択');
@@ -104,8 +116,8 @@ render_header('アーティスト名の選択');
                 <td><?= h($r['name']) ?></td>
                 <td class="num"><?= (int)$r['n'] ?></td>
                 <td>
-                    <input name="to" form="pick-<?= $i ?>" value="<?= h($r['name']) ?>" maxlength="255" required list="choices-<?= $i ?>" aria-label="変更後の名前" autocomplete="off">
-                    <datalist id="choices-<?= $i ?>"><?php foreach ($r['choices'] as $c): ?><option value="<?= h($c) ?>"><?php endforeach; ?></datalist>
+                    <input name="to" form="pick-<?= $i ?>" value="" placeholder="<?= h($r['name']) ?>" maxlength="255" required list="<?= $r['choices'] ? 'choices-' . $i : 'choices-all' ?>" aria-label="変更後の名前" autocomplete="off">
+                    <?php if ($r['choices']): ?><datalist id="choices-<?= $i ?>"><?php foreach ($r['choices'] as $c): ?><option value="<?= h($c) ?>"><?php endforeach; ?></datalist><?php endif; ?>
                 </td>
                 <td>
                     <form id="pick-<?= $i ?>" method="post" data-confirm="「<?= h($r['name']) ?>」の<?= (int)$r['n'] ?>件を、入力した名前に変えます。よろしいですか？"><?= csrf_field() ?>
@@ -122,4 +134,5 @@ render_header('アーティスト名の選択');
     </table>
     </div>
 </div>
+<datalist id="choices-all"><?php foreach ($all as $c): ?><option value="<?= h($c) ?>"><?php endforeach; ?></datalist>
 <?php render_footer();
