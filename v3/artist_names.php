@@ -19,6 +19,9 @@ require_admin();
 
 @set_time_limit(180); // 1件につき Spotify を2回呼ぶので、件数が多いと時間がかかる
 
+// 取り直す対象: アーティスト名がカタカナだけのもの。漢字・ひらがな・英字・数字がある名前は、そのままでよいので除く
+const AN_KATAKANA = "artist_name REGEXP '[ァ-ヶ]' AND artist_name NOT REGEXP '[ぁ-ゖ一-龥々a-zA-Z0-9]'";
+
 $pdo = db();
 $perPage = in_array((int)($_REQUEST['n'] ?? 0), [10, 30, 50, 100], true) ? (int)$_REQUEST['n'] : 30; // 1回に取り直す件数
 $kind = ($_REQUEST['kind'] ?? 'track') === 'album' ? 'album' : 'track';
@@ -27,9 +30,9 @@ $kind = ($_REQUEST['kind'] ?? 'track') === 'album' ? 'album' : 'track';
 function an_rows(PDO $pdo, string $kind, int $offset, int $limit): array
 {
     if ($kind === 'track') {
-        $sql = "SELECT track_id AS id, title, artist_name FROM track WHERE source = 'spotify' ORDER BY track_id LIMIT ? OFFSET ?";
+        $sql = "SELECT track_id AS id, title, artist_name FROM track WHERE source = 'spotify' AND " . AN_KATAKANA . " ORDER BY track_id LIMIT ? OFFSET ?";
     } else {
-        $sql = "SELECT album_id AS id, MAX(title) AS title, MAX(artist_name) AS artist_name FROM member_favorite_album WHERE source = 'spotify' GROUP BY album_id ORDER BY album_id LIMIT ? OFFSET ?";
+        $sql = "SELECT album_id AS id, MAX(title) AS title, MAX(artist_name) AS artist_name FROM member_favorite_album WHERE source = 'spotify' AND " . AN_KATAKANA . " GROUP BY album_id ORDER BY album_id LIMIT ? OFFSET ?";
     }
     $st = $pdo->prepare($sql);
     $st->bindValue(1, $limit, PDO::PARAM_INT);
@@ -41,8 +44,8 @@ function an_rows(PDO $pdo, string $kind, int $offset, int $limit): array
 function an_total(PDO $pdo, string $kind): int
 {
     $sql = $kind === 'track'
-        ? "SELECT COUNT(*) FROM track WHERE source = 'spotify'"
-        : "SELECT COUNT(DISTINCT album_id) FROM member_favorite_album WHERE source = 'spotify'";
+        ? "SELECT COUNT(*) FROM track WHERE source = 'spotify' AND " . AN_KATAKANA
+        : "SELECT COUNT(DISTINCT album_id) FROM member_favorite_album WHERE source = 'spotify' AND " . AN_KATAKANA;
     return (int)$pdo->query($sql)->fetchColumn();
 }
 
@@ -65,6 +68,13 @@ if (is_post()) {
         $name = an_fresh($kind, $id);
         if ($name === null || $name === '') {
             continue;
+        }
+        $cur = $pdo->prepare($kind === 'track'
+            ? "SELECT artist_name FROM track WHERE source = 'spotify' AND track_id = ?"
+            : "SELECT MAX(artist_name) FROM member_favorite_album WHERE source = 'spotify' AND album_id = ?");
+        $cur->execute([$id]);
+        if (count(explode(', ', $name)) !== count(explode(', ', (string)$cur->fetchColumn()))) {
+            continue; // 人数が違うものは書き換えない（画面にも出していない）
         }
         $sql = $kind === 'track'
             ? "UPDATE track SET artist_name = ? WHERE source = 'spotify' AND track_id = ?"
@@ -89,7 +99,7 @@ if ($check && spotify_enabled()) {
             if (str_contains(spotify_why(), '429')) {
                 break; // 回数制限に当たったら、続けて叩かずにやめる（解除が遅れるため）
             }
-        } elseif ($new !== '' && $new !== $r['artist_name']) {
+        } elseif ($new !== '' && $new !== $r['artist_name'] && count(explode(', ', $new)) === count(explode(', ', (string)$r['artist_name']))) { // 人数が違うものは表記の違いではない（共演者の追加など）ので出さない
             $changes[] = $r + ['new' => $new];
         }
     }
