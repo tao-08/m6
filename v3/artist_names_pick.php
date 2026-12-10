@@ -34,6 +34,12 @@ function anp_names(PDO $pdo): array
 }
 
 $byArtist = anp_names($pdo);
+$kanaOf = []; // 名前・別称 => アーティストのふりがな（入力候補の「よみ」検索用）
+foreach ($pdo->query('SELECT artist_id, name_kana FROM artist WHERE name_kana IS NOT NULL AND name_kana <> \'\'') as $r) {
+    foreach ($byArtist[(int)$r['artist_id']] ?? [] as $n) {
+        $kanaOf[$n] = (string)$r['name_kana'];
+    }
+}
 $owner = []; // 名前 => artist_id（COLLATE の違いで大文字小文字が同じ扱いにならないよう、完全一致で見る）
 foreach ($byArtist as $id => $list) {
     foreach ($list as $n) {
@@ -79,6 +85,17 @@ foreach ($used as $name => $n) {
         $rows[] = ['name' => $name, 'n' => $n, 'choices' => $choices];
     }
 }
+// 対象の絞り込み: 名前・ふりがな・よみ（カタカナ⇔ひらがな・全角半角・大文字小文字・空白は区別しない）
+$q = trim((string)($_GET['q'] ?? ''));
+$norm = static fn(string $t): string => preg_replace('/\s+/u', '', mb_strtolower(mb_convert_kana($t, 'cHVKa'), 'UTF-8')) ?? '';
+if ($q !== '') {
+    $needle = $norm($q);
+    $rows = array_values(array_filter($rows, static function (array $r) use ($norm, $needle, $kanaOf): bool {
+        $hay = $norm($r['name'] . ' ' . ($kanaOf[$r['name']] ?? '') . ' ' . implode(' ', $r['choices']));
+        return str_contains($hay, $needle);
+    }));
+}
+
 // 候補: すでにあるアーティスト名・別称と、保存済みのカタカナ以外の名前（Oasis など）。カタカナ名の欄に打ち始めると出る
 $all = [];
 foreach ($owner as $n => $_) {
@@ -104,6 +121,10 @@ render_header('アーティスト名の選択');
     <dl class="stats"><div><dt>対象</dt><dd><?= count($rows) ?></dd></div></dl>
 </section>
 
+<form method="get" role="search">
+    <input type="search" class="search" name="q" value="<?= h($q) ?>" placeholder="名前・よみで探す" data-suggest-list="target-names" autocomplete="off" aria-label="対象を探す">
+</form>
+
 <?php if ($msg !== null): ?><p class="muted"><?= h($msg) ?></p><?php endif; ?>
 
 <div class="card table-card">
@@ -116,8 +137,8 @@ render_header('アーティスト名の選択');
                 <td><?= h($r['name']) ?></td>
                 <td class="num"><?= (int)$r['n'] ?></td>
                 <td>
-                    <input name="to" form="pick-<?= $i ?>" value="" placeholder="<?= h($r['name']) ?>" maxlength="255" required list="<?= $r['choices'] ? 'choices-' . $i : 'choices-all' ?>" aria-label="変更後の名前" autocomplete="off">
-                    <?php if ($r['choices']): ?><datalist id="choices-<?= $i ?>"><?php foreach ($r['choices'] as $c): ?><option value="<?= h($c) ?>"><?php endforeach; ?></datalist><?php endif; ?>
+                    <input name="to" form="pick-<?= $i ?>" value="" placeholder="<?= h($r['name']) ?>" maxlength="255" required data-suggest-list="<?= $r['choices'] ? 'choices-' . $i : 'choices-all' ?>" aria-label="変更後の名前" autocomplete="off">
+                    <?php if ($r['choices']): ?><?= render_suggest_datalist('choices-' . $i, $r['choices'], $kanaOf) ?><?php endif; ?>
                 </td>
                 <td>
                     <form id="pick-<?= $i ?>" method="post" data-confirm="「<?= h($r['name']) ?>」の<?= (int)$r['n'] ?>件を、入力した名前に変えます。よろしいですか？"><?= csrf_field() ?>
@@ -128,11 +149,12 @@ render_header('アーティスト名の選択');
             </tr>
         <?php endforeach; ?>
         <?php if (!$rows): ?>
-            <tr><td colspan="4" class="muted">ありません</td></tr>
+            <tr><td colspan="4" class="muted"><?= $q !== '' ? '見つかりません' : 'ありません' ?></td></tr>
         <?php endif; ?>
         </tbody>
     </table>
     </div>
 </div>
-<datalist id="choices-all"><?php foreach ($all as $c): ?><option value="<?= h($c) ?>"><?php endforeach; ?></datalist>
+<?= render_suggest_datalist('choices-all', $all, $kanaOf) ?>
+<?= render_suggest_datalist('target-names', array_column($rows, 'name'), $kanaOf) ?>
 <?php render_footer();
