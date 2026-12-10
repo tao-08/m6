@@ -81,8 +81,8 @@ foreach ($used as $name => $n) {
     $name = (string)$name;
     $id = $owner[$name] ?? null;
     $choices = $id !== null && count($byArtist[$id]) >= 2 ? $byArtist[$id] : []; // 名前が1つだけのアーティストは、自分の名前しか候補にならないので、全候補（choices-all）を使う
-    // 出すもの: 登録済みのアーティスト・別称で選べる名前 / カタカナだけの名前（登録が無くても直せる）
-    if ($choices || preg_match('/\A[ァ-ヶー・\s,]+\z/u', $name)) {
+    // 出すもの: カタカナだけの名前（登録済みのアーティスト・別称が無くても直せる）。英字・漢字・ひらがなを含む名前は除く
+    if (preg_match('/\A[ァ-ヶー・\s,]+\z/u', $name)) {
         $rows[] = ['name' => $name, 'n' => $n, 'choices' => $choices];
     }
 }
@@ -117,7 +117,7 @@ render_header('アーティスト名の選択');
     <div>
         <?= admin_crumbs('アーティスト名の取り直し', 'artist_names') ?>
         <h1 class="display display--sm">アーティスト名の選択</h1>
-        <p class="muted">登録済みのアーティスト・別称と同じ名前と、カタカナだけの名前を、選ぶか打って変えます。</p>
+        <p class="muted">カタカナだけの名前を、選ぶか打って変えます。</p>
     </div>
     <dl class="stats"><div><dt>対象</dt><dd><?= count($rows) ?></dd></div></dl>
 </section>
