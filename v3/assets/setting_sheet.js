@@ -2832,6 +2832,17 @@
         }
     });
 
+    // ログインしていない人に渡すリンクのコピー
+    $('[data-copy-url]')?.addEventListener('click', async (e) => {
+        const url = e.currentTarget.dataset.copyUrl;
+        try {
+            await navigator.clipboard.writeText(url); // https のページでだけ使える
+            flashToast('リンクをコピーしました');
+        } catch {
+            window.prompt('リンク', url); // 使えない環境では、選択してコピーしてもらう
+        }
+    });
+
     // 型紙の切り替え
     const tplSelect = $('[data-template]');
     tplSelect.value = state.template;

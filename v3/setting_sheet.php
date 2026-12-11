@@ -226,6 +226,9 @@ render_header('セッティングシート作成', $blank ? 'tools' : 'lives');
                 <?php endforeach; ?>
             </select>
         </label>
+        <?php if ($blank && $me !== null && !$tplPreview): // ログイン中の人が、ログインしていない人にこのページ（白紙）を渡す ?>
+        <button type="button" class="btn btn--sm" data-copy-url="<?= h(APP_URL . 'setting_sheet') ?>" aria-label="リンクをコピー" title="リンクをコピー"><?= icon('link') ?> リンクをコピー</button>
+        <?php endif; ?>
         <?php if ($band['venue_name'] !== null && $autoKey === null): ?>
             <p class="muted small">会場「<?= h($band['venue_name']) ?>」のシートは未登録なので、仮で上のシートを選んでいます。</p>
         <?php endif; ?>
