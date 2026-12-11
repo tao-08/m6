@@ -399,8 +399,8 @@
      * 行は描き直しで作り直されるので、何番目の行か（足すボタンは別）で前後を結びつける。足した行は広がって現れる
      */
     function slideCards(change) {
-        const rows = () => Array.from(root.querySelectorAll('.sheet-members__row, .sheet-members > .btn'));
-        const key = (el) => (el.matches('.btn') ? 'add' : 'row' + rows().filter((x) => !x.matches('.btn')).indexOf(el));
+        const rows = () => Array.from(root.querySelectorAll('.sheet-members__row, .sheet-members > .btn, .sheet-card > p')); // 枠の中の下にある説明も、下がる分を滑らせる（そうしないと動きの後にカクッと飛ぶ）
+        const key = (el) => (el.matches('p') ? el : el.matches('.btn') ? 'add' : 'row' + rows().filter((x) => x.matches('.sheet-members__row')).indexOf(el));
         // 枠の位置は動かさない。高さが変わる枠の高さを滑らせれば、下の枠は自然に付いてくる
         const heights = Array.from(root.querySelectorAll('.sheet-card')).reduceRight((run, card) => () => motion.height(card, run), change);
         motion.flip({ items: rows, key, change: heights });
