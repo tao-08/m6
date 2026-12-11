@@ -1,0 +1,98 @@
+/*
+ * app_motion.js — 行・枠の出入りと並べ替えの動きの共通部品
+ *   app.js の続き。全ページで app_sortable.js より前に読み込む（motion はグローバル）。
+ *   これまで画面ごとに書いていた「滑る（FLIP）」「高さを滑らせる」「出入り」をここに集めた。
+ *   新しく動きを付けるときは、画面に animate() を直に書かず、必ずここを使う。
+ *
+ *   motion.flip({ items, change, key, enter })  … 並びが変わるとき、残った要素が元の位置から滑る
+ *   motion.enter(el)                            … 足した要素を、高さとフェードで広げる
+ *   motion.leave(el, { remove })                … 消す要素を、高さとフェードで縮める（Promise。remove: true で終わりに外す）
+ *   motion.height(box, change)                  … 中身が変わって枠の高さが変わるとき、高さを滑らせる
+ *
+ * 部品が守ること（過去の不具合の再発防止）
+ *   ・動かす要素は渡されたものだけ。中のボタンや文字は、枠に付いて動くだけで単独では滑らない
+ *   ・測る前に途中のアニメを止める → 二重に動いて出る残像・カクッとした飛びが起きない
+ *   ・高さを滑らせる間は overflow:hidden と align-content:start にする → 中身が引き伸ばされて動かない
+ *   ・「動きを減らす」設定のときは動かさず、change だけ実行して終わる（判定はここだけ）
+ *   ・時間とイージングは app.css の --t-base / --t-slow / --ease-out から読む（数字を直書きしない）
+ *
+ * 使う側の約束
+ *   ・<tr> の高さは動かせない。表の行は、中のセルを items で渡す
+ *   ・消すときは leave を待ってから DOM を入れ替え、そのあとに flip する（leave → flip の順）
+ *   ・flip の change の中は同期で書く（await しない）。DOM を入れ替えるところだけを入れる
+ */
+const motion = (() => {
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  /** 時間（ms）。token は '--t-fast' / '--t-base' / '--t-slow'。times で倍にできる */
+  const ms = (token = '--t-base', times = 1) => (parseFloat(css(token)) || 0.2) * 1000 * times;
+  const ease = () => css('--ease-out') || 'ease-out';
+  const TAG = 'motion';
+
+  /** この部品が付けた途中のアニメを止める（止めると transform / height は元に戻る） */
+  const settle = (el) => el.getAnimations().filter((a) => a.id.startsWith(TAG)).forEach((a) => a.cancel());
+
+  /**
+   * 並びが変わるとき、残った要素が元の位置から今の位置へ滑る（FLIP）。
+   *   items   … () => 要素の配列（change の前後で呼ぶ。隠れているものは含めない）
+   *   change  … 同期。DOM を入れ替える
+   *   key     … (el) => 前後で同じものを結ぶ印。既定は要素そのもの（作り直すなら必ず渡す）
+   *   enter   … (el) => 新しく現れた要素の動き。既定は motion.enter。false で何もしない
+   */
+  function flip({ items, change, key = (el) => el, enter = (el) => enter_(el), duration }) {
+    if (reduced()) { change(); return; }
+    const before = new Map();
+    items().forEach((el) => before.set(key(el), el.getBoundingClientRect().top)); // 途中の位置も含めて測る（連続で動かしても飛ばない）
+    items().forEach(settle);
+    change();
+    const t = duration ?? ms('--t-slow');
+    items().forEach((el) => {
+      settle(el);
+      const k = key(el);
+      if (!before.has(k)) { if (enter) enter(el); return; }
+      const dy = before.get(k) - el.getBoundingClientRect().top;
+      if (Math.abs(dy) > 1) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { id: TAG + '-flip', duration: t, easing: ease() });
+    });
+  }
+
+  /** 高さ 0・透明 ⇄ 本来の高さ（padding・margin も 0 から） */
+  const boxFrames = (el) => ({
+    full: { opacity: 1, height: el.offsetHeight + 'px', overflow: 'hidden' },
+    zero: { opacity: 0, height: '0px', paddingTop: '0px', paddingBottom: '0px', marginTop: '0px', marginBottom: '0px', overflow: 'hidden' },
+  });
+
+  /** 足した要素を広げる。終わった Promise を返す */
+  function enter_(el, duration) {
+    if (!el || reduced()) return Promise.resolve();
+    const { full, zero } = boxFrames(el);
+    return el.animate([zero, full], { id: TAG + '-enter', duration: duration ?? ms(), easing: ease() }).finished.catch(() => {});
+  }
+
+  /** 消す要素を縮める。remove: true なら終わりに外す。終わった Promise を返す */
+  function leave(el, { remove = false, duration } = {}) {
+    const done = () => { if (remove) el.remove(); };
+    if (!el || el.hidden || reduced()) { done(); return Promise.resolve(); }
+    const { full, zero } = boxFrames(el);
+    return el.animate([full, zero], { id: TAG + '-leave', duration: duration ?? ms(), easing: ease(), fill: 'forwards' }).finished.then(done, done);
+  }
+
+  /**
+   * 中身が変わって box の高さが変わるとき、高さを滑らせる（下の要素は自然に付いてくる）。
+   * 枠そのものの位置は動かさない。中身は上に固定したまま、はみ出た分を隠す。
+   */
+  function height(box, change, { duration } = {}) {
+    if (reduced()) { change(); return Promise.resolve(); }
+    settle(box);
+    const h0 = box.getBoundingClientRect().height;
+    change();
+    const h1 = box.getBoundingClientRect().height;
+    if (Math.abs(h1 - h0) <= 1) return Promise.resolve();
+    const prev = { overflow: box.style.overflow, alignContent: box.style.alignContent };
+    box.style.overflow = 'hidden';
+    box.style.alignContent = 'start'; // 枠が grid のとき、高さを動かす間に中身が引き伸ばされない
+    const restore = () => { box.style.overflow = prev.overflow; box.style.alignContent = prev.alignContent; };
+    return box.animate([{ height: `${h0}px` }, { height: `${h1}px` }], { id: TAG + '-height', duration: duration ?? ms('--t-slow'), easing: ease() }).finished.then(restore, restore);
+  }
+
+  return { flip, enter: enter_, leave, height, reduced };
+})();
