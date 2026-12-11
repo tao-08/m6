@@ -395,63 +395,25 @@
     }
 
     /**
-     * 変更のあと、枠・メンバーの行・足すボタンが元の位置から滑って動くようにする（動きを減らす設定のときは何もしない）。
-     * 高さが変わった枠は、枠そのものも高さを滑らせる（そうしないと枠の下の線だけカクッと動く）。
-     * 行は描き直しで作り直されるので、順番（何番目か）で前後を結びつける
+     * 変更のあと、枠は高さを滑らせ、メンバーの行・足すボタンは元の位置から滑る（動きの部品は app_motion.js）。
+     * 行は描き直しで作り直されるので、何番目の行か（足すボタンは別）で前後を結びつける。足した行は広がって現れる
      */
     function slideCards(change) {
-        const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const items = () => {
-            const cards = Array.from(root.querySelectorAll('.sheet-card'));
-            const inner = Array.from(root.querySelectorAll('.sheet-members__row, .sheet-members > .btn'));
-            return { cards, inner };
-        };
-        const snap = () => {
-            const { cards, inner } = items();
-            return { cards: cards.map((c) => c.getBoundingClientRect()), inner: inner.map((c) => c.getBoundingClientRect().top) };
-        };
-        const before = reduce ? null : snap();
-        change();
-        if (reduce) return;
-        const now = items();
-        const ease = 'cubic-bezier(.2,.8,.3,1)';
-        // 枠の位置は動かさない。高さが変わる枠の高さを滑らせれば、下の枠は自然に付いてくる（位置も動かすと二重になって残像が出る）
-        now.cards.forEach((c, i) => {
-            const h0 = before.cards[i].height;
-            const h1 = c.getBoundingClientRect().height;
-            if (Math.abs(h1 - h0) > 1) {
-                c.style.overflow = 'hidden';
-                c.style.alignContent = 'start'; // 枠は grid。高さを動かす間、中身（タイトルや備考欄ボタン）が引き伸ばされて動かないようにする
-                c.animate([{ height: `${h0}px` }, { height: `${h1}px` }], { duration: 300, easing: ease }).onfinish = () => { c.style.overflow = ''; c.style.alignContent = ''; };
-            }
-        });
-        now.inner.forEach((x, i) => {
-            if (before.inner[i] == null) return;
-            const dy = before.inner[i] - x.getBoundingClientRect().top;
-            if (Math.abs(dy) > 1) x.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 300, easing: ease });
-        });
+        const rows = () => Array.from(root.querySelectorAll('.sheet-members__row, .sheet-members > .btn'));
+        const key = (el) => (el.matches('.btn') ? 'add' : 'row' + rows().filter((x) => !x.matches('.btn')).indexOf(el));
+        // 枠の位置は動かさない。高さが変わる枠の高さを滑らせれば、下の枠は自然に付いてくる
+        const heights = Array.from(root.querySelectorAll('.sheet-card')).reduceRight((run, card) => () => motion.height(card, run), change);
+        motion.flip({ items: rows, key, change: heights });
     }
 
-    /** 追加した欄をふわっと出す（動きを減らす設定のときは何もしない） */
-    function popIn(els, from = 'translateY(-10px)') {
-        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        els.forEach((x, i) => x.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration: 300, delay: i * 40, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));
-    }
-
-    /** セットリストの変更のあと、残った行が元の位置から滑り、足した行はふわっと出る。下の枠も滑る */
+    /** セットリストの変更のあと、残った行が元の位置から滑り、足した行は広がって現れる。下の枠も滑る */
     function animateSongs(change, enterId = null) {
-        const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const tops = new Map();
-        if (!reduce) songList.querySelectorAll('[data-id]').forEach((li) => tops.set(li.dataset.id, li.getBoundingClientRect().top));
-        slideCards(() => {
-            change();
-            if (reduce) return;
-            songList.querySelectorAll('[data-id]').forEach((li) => {
-                if (li.dataset.id === String(enterId)) { popIn([li]); return; }
-                const dy = tops.get(li.dataset.id) - li.getBoundingClientRect().top;
-                if (Math.abs(dy) > 1) li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.3,1)' });
-            });
-        });
+        slideCards(() => motion.flip({
+            items: () => Array.from(songList.querySelectorAll('[data-id]')),
+            key: (li) => li.dataset.id,
+            enter: (li) => { if (li.dataset.id === String(enterId)) motion.enter(li); },
+            change,
+        }));
     }
 
     /** メンバー表の行を作る（型紙に書ける人数ぶん） */
@@ -523,7 +485,6 @@
         more.addEventListener('click', () => {
             state.members.push({ part: '', name: '', note: '' });
             slideCards(() => renderMembers());
-            popIn(Array.from(box.querySelectorAll('.sheet-members__row')).slice(-1)); // 足した行が現れる動き
             save();
             box.querySelector('.sheet-members__row:last-of-type input')?.focus();
         });
@@ -1105,9 +1066,7 @@
                     animateSongs(() => { renderSongs(); renderRowsNote(); });
                     save();
                 };
-                if (matchMedia('(prefers-reduced-motion: reduce)').matches) return remove();
-                // 消す行は先にふわっと消してから、下の行が詰まる
-                li.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(24px)' }], { duration: 160, easing: 'ease-out', fill: 'forwards' }).onfinish = remove;
+                motion.leave(li).then(remove); // 消す行が先に縮み、そのあと下の行が詰まる
             });
             // 消すボタンは1行目の右端に置きたいので、要望欄より前に差し込む
             li.insertBefore(del, li.querySelector('.track-results, .setlist__notes'));
@@ -2873,14 +2832,9 @@
         state.memberNotes = e.target.checked;
         save();
         const memos = Array.from(document.querySelectorAll('.sheet-members__memo'));
-        if (!state.memberNotes && memos.length && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            // 消すときは、下へ短く流れて薄くなってから描き直す（描き直しで下の枠も滑らせる）
-            let left = memos.length;
-            memos.forEach((m) => { m.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px)' }], { duration: 110, easing: 'ease-out', fill: 'forwards' }).onfinish = () => { if (--left === 0) slideCards(() => renderMembers()); }; });
-            return;
-        }
+        if (!state.memberNotes) { Promise.all(memos.map((m) => motion.leave(m))).then(() => slideCards(() => renderMembers())); return; }
         slideCards(() => renderMembers());
-        if (state.memberNotes) popIn(Array.from(document.querySelectorAll('.sheet-members__memo')), 'translateY(14px)'); // 備考欄が下からスライドして現れる
+        document.querySelectorAll('.sheet-members__memo').forEach((m) => motion.enter(m)); // 備考欄が広がって現れる
     });
 
     function renderAll() {

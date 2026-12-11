@@ -702,32 +702,22 @@
      * 選んでいる枠のパネル（数字・名前・削除）と、詳細設定（列を足す・印刷済み・印 など）。
      * 詳細設定の中身は選んでいる枠ごとに変わる。何も無い枠では ⚙ を押せなくする
      */
-    let panelAnim = null;
     let dragging = false; // 枠をつかんでいる間（pointerdown から、離して描き直し終わるまで）
     let lastKeys = new Set();
     function drawPanel() {
-        const panelBefore = panel.offsetHeight;
         const keysBefore = lastKeys;
         const wasSame = (lastSel === selectedId);
         lastSel = selectedId;
-        drawPanelInner();
-        // 同じ枠のまま項目が増減したとき: 新しい項目をフェードイン、本体の高さの変化をなめらかに
-        if (reduceMotion() || dragging || !wasSame) {
+        // 同じ枠のまま項目が増減したとき: 本体（開いている詳細設定も）の高さを滑らせ、新しい項目を広げる
+        if (dragging || !wasSame) {
+            drawPanelInner();
             lastKeys = collectKeys();
             return;
         }
+        motion.height(panel, () => (advBox.hidden ? drawPanelInner() : motion.height(advBox, drawPanelInner)));
         lastKeys = collectKeys();
         for (const [k, node] of keyedNodes()) {
-            if (!keysBefore.has(k)) {
-                node.animate([{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'ease-out' });
-            }
-        }
-        const h = panel.offsetHeight;
-        if (Math.abs(panelBefore - h) > 1) {
-            panelAnim?.cancel();
-            panel.style.overflow = 'hidden';
-            panelAnim = panel.animate([{ height: `${panelBefore}px` }, { height: `${h}px` }], { duration: 200, easing: 'cubic-bezier(.2, .8, .2, 1)' });
-            panelAnim.onfinish = panelAnim.oncancel = () => { panel.style.overflow = ''; };
+            if (!keysBefore.has(k)) motion.enter(node);
         }
     }
     let lastSel = null;
@@ -737,7 +727,6 @@
     const collectKeys = () => new Set(keyedNodes().map(([k]) => k));
     function drawPanelInner() {
         const it = items.find((x) => x.id === selectedId);
-        const advBefore = advBox.hidden ? null : advBox.offsetHeight; // 描き直す前の詳細設定の高さ（高さが変わるときの動きの始まり）
         panel.textContent = '';
         advBox.textContent = '';
         numSync.length = 0;
@@ -745,7 +734,7 @@
         gtAmpsPanel();
         if (!it) {
             panel.innerHTML = '<span class="muted small">Ctrlキーをホールドして正方形に編集。矢印キーで 0.5pt（Shift で 5pt）ずつ調整可。</span>';
-            syncAdv(advBefore);
+            syncAdv();
             return;
         }
         const title = document.createElement('strong');
@@ -785,50 +774,28 @@
         }
         // ⚙ 詳細設定は消すボタンの右（中身が無い枠では出さない）
         panel.append(advBtn);
-        syncAdv(advBefore);
+        syncAdv();
     }
 
     /** 詳細設定の中身が無ければ ⚙ を隠して閉じる。開いていたら、別の枠を選んでも開いたまま */
     let advOpen = false;
-    let advAnim = null;
-    /**
-     * 詳細設定の開閉・高さの変化をなめらかに（WAAPI。高さと余白・枠線を 0 ⇔ 本来の値で動かす）
-     *   before: 中身を描き直す前の高さ。開いたまま中身が変わって高さが変わるときも、前の高さから動かす
-     */
-    function syncAdv(before = null) {
+    function syncAdv() {
         const has = advBox.childElementCount > 0;
         const open = has && advOpen;
         advBtn.hidden = !has;
         advBtn.setAttribute('aria-expanded', String(open));
         const wasShown = !advBox.hidden;
-        advAnim?.cancel();
-        advBox.style.overflow = '';
+        motion.settle(advBox);
         // ドラッグの前後は動かさない（高さのアニメーションでキャンバスが動くと、つかんだ枠がずれて揺れる）
-        if (reduceMotion() || dragging || (!open && !has)) {
+        if (dragging || (!open && !has)) {
             advBox.hidden = !open;
             return;
         }
-        const run = (keyframes, onDone) => {
-            advBox.style.overflow = 'hidden';
-            advAnim = advBox.animate(keyframes, { duration: 200, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'forwards' });
-            advAnim.onfinish = () => {
-                onDone?.();
-                advAnim?.cancel(); // fill を外して、本来のスタイルに戻す
-                advBox.style.overflow = '';
-            };
-        };
-        const cs = getComputedStyle(advBox);
-        const edge = (to) => ({ paddingTop: [to ? '0px' : cs.paddingTop, to ? cs.paddingTop : '0px'], paddingBottom: [to ? '0px' : cs.paddingBottom, to ? cs.paddingBottom : '0px'], borderTopWidth: [to ? '0px' : cs.borderTopWidth, to ? cs.borderTopWidth : '0px'], borderBottomWidth: [to ? '0px' : cs.borderBottomWidth, to ? cs.borderBottomWidth : '0px'] });
         if (open && !wasShown) { // 開く
             advBox.hidden = false;
-            const h = advBox.offsetHeight;
-            run({ height: ['0px', `${h}px`], opacity: [0, 1], ...edge(true) });
-        } else if (open) { // 開いたまま、中身が変わって高さが変わる
-            const h = advBox.offsetHeight;
-            if (before !== null && Math.abs(before - h) > 1) run({ height: [`${before}px`, `${h}px`] });
-        } else if (wasShown) { // 閉じる: 見えたまま縮めてから隠す
-            const h = advBox.offsetHeight;
-            run({ height: [`${h}px`, '0px'], opacity: [1, 0], ...edge(false) }, () => { advBox.hidden = true; });
+            motion.enter(advBox);
+        } else if (!open && wasShown) { // 閉じる: 見えたまま縮めてから隠す
+            motion.leave(advBox).then(() => { advBox.hidden = true; motion.settle(advBox); });
         }
     }
     advBtn.addEventListener('click', () => {
@@ -1584,7 +1551,6 @@
         drag = { from: toPt(e), ops: dragOps(it, what), moved: false, box: it.box, edge };
         svg.setPointerCapture(e.pointerId); // 枠の外までマウスが出ても、離すまで追いかける
         dragging = true;
-        panelAnim?.cancel();
         draw();
     });
     svg.addEventListener('pointermove', (e) => {

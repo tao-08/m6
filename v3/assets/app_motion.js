@@ -7,6 +7,7 @@
  *   motion.flip({ items, change, key, enter })  … 並びが変わるとき、残った要素が元の位置から滑る
  *   motion.enter(el)                            … 足した要素を、高さとフェードで広げる
  *   motion.leave(el, { remove })                … 消す要素を、高さとフェードで縮める（Promise。remove: true で終わりに外す）
+ *   motion.settle(el)                           … この部品が付けた動きを止めて元に戻す（leave の fill を外すときなど）
  *   motion.height(box, change)                  … 中身が変わって枠の高さが変わるとき、高さを滑らせる
  *
  * 部品が守ること（過去の不具合の再発防止）
@@ -64,6 +65,7 @@ const motion = (() => {
   /** 足した要素を広げる。終わった Promise を返す */
   function enter_(el, duration) {
     if (!el || reduced()) return Promise.resolve();
+    settle(el); // 直前の leave が fill で残っていても、広げ直せるように
     const { full, zero } = boxFrames(el);
     return el.animate([zero, full], { id: TAG + '-enter', duration: duration ?? ms(), easing: ease() }).finished.catch(() => {});
   }
@@ -94,5 +96,5 @@ const motion = (() => {
     return box.animate([{ height: `${h0}px` }, { height: `${h1}px` }], { id: TAG + '-height', duration: duration ?? ms('--t-slow'), easing: ease() }).finished.then(restore, restore);
   }
 
-  return { flip, enter: enter_, leave, height, reduced };
+  return { flip, enter: enter_, leave, height, settle, reduced };
 })();
