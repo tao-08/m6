@@ -21,8 +21,9 @@ require_once __DIR__ . '/lib/tracks.php';
 header('Content-Type: application/json; charset=utf-8');
 
 // API なのでログイン画面へのリダイレクトではなく、エラーの JSON を返す
-if (current_user() === null) {
-    fail(401, 'ログインしてください');
+require_once __DIR__ . '/lib/tabs.php';
+if (current_user() === null && !guest_take('#g_trackinfo', 60)) { // 未ログインも使える（白紙のセッティングシート）。外部 API を使うので1時間あたりの回数制限つき
+    fail(429, '検索が多すぎます。しばらくたってからもう一度お試しください');
 }
 
 // キーの形を確かめる（ブラウザから来た値は信用しない）

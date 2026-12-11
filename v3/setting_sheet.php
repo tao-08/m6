@@ -25,13 +25,16 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/setting_sheet.php';
 require_once __DIR__ . '/lib/repository.php'; // band_setlist_visibility()
-require_login(); // ログインしていなければログイン画面へ
 
 $pdo = db();
 $bandId = (int)($_GET['band'] ?? 0); // (int) で数字に変換。"abc" などは 0 になるので、SQL に変な値が入らない
 // ?band= が無い = ツールタブからの「白紙」。DB から何も読まず、全部空欄で始める
 //   （?band=abc のような変な値は 0 になるが、「見つかりません」にしたいので「パラメータがあるか」で分ける）
 $blank = !isset($_GET['band']);
+// 白紙のシートだけ、ログインしていなくても使える（DB を読まず・書かない）。バンドのシートと型紙のお試しはログインが要る
+if (!$blank || isset($_GET['tpl_preview'])) {
+    require_login(); // ログインしていなければログイン画面へ
+}
 // ?tpl_preview=1 … 型紙の編集画面の浮いたプレビューの中身（<iframe>）。保存前の型紙は JS が postMessage で受け取る（ログインしている人なら誰でも）
 //   入力欄は出さず、仮の値で作った PDF のプレビューだけ見せる
 $tplPreview = isset($_GET['tpl_preview']);
@@ -131,7 +134,7 @@ if ($tplPreview) {
 //   JS は JSON.parse() で読むだけ。HTML の属性にバラバラに書くより扱いやすい（業界でもよく使う渡し方）
 // 代表者氏名の最初の値: メンバーに紐付いていればメンバーの名前（本名に近い）、無ければアカウント名
 $me = current_user();
-$repName = $me['name'];
+$repName = $me['name'] ?? ''; // 未ログイン（白紙）は空欄
 if (!empty($me['member_id'])) {
     $st = $pdo->prepare('SELECT name FROM member WHERE member_id = ?');
     $st->execute([$me['member_id']]);
@@ -152,6 +155,7 @@ $initial = [
 ];
 $sheetData = [
     'bandId'      => $bandId,
+    'guest'       => $me === null, // 未ログイン。PDF 作成の記録を送らない（api_sheet_log はログイン者だけ）
     'blank'       => $blank, // true = バンドなしの白紙（DB への登録を聞かない・「DB のメンバーから…」ボタンを出さない）
     'tplPreview'  => $tplPreview,
     'templateKey' => $templateKey,
@@ -201,8 +205,9 @@ render_header('セッティングシート作成', $blank ? 'tools' : 'lives');
 
 <?php if ($tplPreview): ?>
 <nav class="crumbs"><a href="tools">ツール</a><span>/</span><a href="sheet_templates">セッティングシート編集</a></nav>
-<?php elseif ($blank): ?>
+<?php elseif ($blank && $me !== null): ?>
 <nav class="crumbs"><a href="tools">ツール</a></nav>
+<?php elseif ($blank): ?>
 <?php else: ?>
 <nav class="crumbs"><a href="./">ライブ</a><span>/</span><a href="<?= h($bandUrl) ?>"><?= h($band['name']) ?></a></nav>
 <?php endif; ?>

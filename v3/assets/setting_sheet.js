@@ -2719,7 +2719,7 @@
 
     /** PDF を作れたことをサーバーに知らせる（管理者の「PDF作成ログ」用）。失敗しても PDF 作成には影響させない */
     function logMade() {
-        if (DATA.tplPreview) return; // 型紙のお試しは記録しない
+        if (DATA.tplPreview || DATA.guest) return; // 型紙のお試しと未ログインは記録しない
         const token = document.querySelector('meta[name="csrf-token"]')?.content || '';
         fetch('api_sheet_log', {
             method: 'POST',

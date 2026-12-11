@@ -98,5 +98,6 @@ render_header('ログイン');
         <p class="muted small center"><a href="register">新規登録</a></p>
         <p class="muted small center"><a href="password_reset">パスワード再設定</a></p>
     </form>
+    <p class="muted small center"><a href="setting_sheet"><?= icon('description') ?> セッティングシート作成</a></p>
 </section>
 <?php render_footer();
