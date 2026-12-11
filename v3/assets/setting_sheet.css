@@ -267,21 +267,25 @@ html.is-typing .sheet-preview { top: 8px; bottom: calc(var(--kb, 0px) + 64px); }
 @media (prefers-reduced-motion: no-preference) {
   /* ボタンを押した瞬間に少し縮む（押した手ごたえ） */
   .sheet-choice__btn, .stage-history .btn, .stage-tools .btn, .stage-panel .btn, .setlist-tools .btn {
-    transition: transform var(--t-fast) ease, background-color var(--t-fast) ease, border-color var(--t-fast) ease, color var(--t-fast) ease;
+    transition: transform var(--t-fast) var(--ease-out), background-color var(--t-fast) ease, border-color var(--t-fast) ease, color var(--t-fast) ease;
   }
   :is(.sheet-choice__btn, .stage-history .btn, .stage-tools .btn, .stage-panel .btn, .setlist-tools .btn):active:not(:disabled) { transform: scale(.95); }
   /* 選んだボタンは「ぽん」と弾む */
-  .sheet-choice__btn.is-pop { animation: choice-pop var(--t-base) ease-out; }
+  .sheet-choice__btn.is-pop { animation: choice-pop var(--t-base) var(--ease-out); }
   @keyframes choice-pop { 50% { transform: scale(1.08); } }
-  /* SE「あり」などで新しく出てきた項目 */
-  .is-entering { animation: soft-in var(--t-base) ease-out both; }
-  /* 部品を選んだときの設定パネル（曲の要望欄は、開いたときだけ JS が is-entering を付ける） */
-  .stage-panel:not([hidden]) { animation: soft-in var(--t-base) ease-out; }
-  /* プレビュー: 下のボタンの方から広がって出る */
+  /* 新しく出てきた項目・欄（SE「あり」・型紙を替えて増えた欄・要望欄 など。メッセージは JS が付け直す）は上から少しだけふわっと */
+  :is(.is-entering, .stage-panel:not([hidden]), .stage-acts:not([hidden]), .sheet-saved:not([hidden]), [data-share]:not([hidden])) {
+    animation: soft-in var(--t-base) var(--ease-out) both;
+  }
+  /* 曲の行の ≡・🎚・🗑: 色の変わり（要望が入った・触れた）をなめらかに */
+  .setlist__btn, .setlist__handle { transition: color var(--t-fast) ease; }
+  /* プレビュー: 下のボタンの方から広がって出る（閉じる動きは JS の setPreview） */
   .sheet-preview:not([hidden]) { animation: preview-in var(--t-base) var(--ease-out); transform-origin: right bottom; }
   @keyframes preview-in { from { opacity: 0; transform: scale(.96) translateY(8px); } }
-  /* 描画モードの枠は、ふわっと色が付く */
-  .stage { transition: outline-color var(--t-base) ease; }
+  /* 描画モードの枠は、ふわっと色が付く（透明の枠から色だけ変える） */
+  .stage { outline: 2px solid transparent; outline-offset: 2px; transition: outline-color var(--t-base) ease; }
+  /* PDF を作っている間: アイコンが回る */
+  .sheet-actions [data-make].is-busy .icon { animation: spin .9s linear infinite; }
 }
 
 /* シート内のボタンは白（元に戻す・やり直す・削除・PDF などの主ボタンは除く） */

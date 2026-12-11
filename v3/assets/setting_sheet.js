@@ -394,13 +394,19 @@
         return { rows, dropped };
     }
 
+    /** 動きの時間（ms）とイージング。app.css の --t-* / --ease-out を読む（CSS の動きと同じ値にそろう） */
+    const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    const motion = () => ({ fast: parseFloat(cssVar('--t-fast')) * 1000, base: parseFloat(cssVar('--t-base')) * 1000, slow: parseFloat(cssVar('--t-slow')) * 1000, ease: cssVar('--ease-out') });
+    const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
     /**
      * 変更のあと、枠・メンバーの行・足すボタンが元の位置から滑って動くようにする（動きを減らす設定のときは何もしない）。
      * 高さが変わった枠は、枠そのものも高さを滑らせる（そうしないと枠の下の線だけカクッと動く）。
      * 行は描き直しで作り直されるので、順番（何番目か）で前後を結びつける
      */
     function slideCards(change) {
-        const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const reduce = reduced();
+        const { slow, ease } = motion();
         const items = () => {
             const cards = Array.from(root.querySelectorAll('.sheet-card'));
             const inner = Array.from(root.querySelectorAll('.sheet-members__row, .sheet-members > .btn'));
@@ -414,33 +420,35 @@
         change();
         if (reduce) return;
         const now = items();
-        const ease = 'cubic-bezier(.2,.8,.3,1)';
         // 枠の位置は動かさない。高さが変わる枠の高さを滑らせれば、下の枠は自然に付いてくる（位置も動かすと二重になって残像が出る）
         now.cards.forEach((c, i) => {
+            if (!before.cards[i]) return; // 型紙を替えて増えた枠は、元の高さが無い
             const h0 = before.cards[i].height;
             const h1 = c.getBoundingClientRect().height;
             if (Math.abs(h1 - h0) > 1) {
                 c.style.overflow = 'hidden';
                 c.style.alignContent = 'start'; // 枠は grid。高さを動かす間、中身（タイトルや備考欄ボタン）が引き伸ばされて動かないようにする
-                c.animate([{ height: `${h0}px` }, { height: `${h1}px` }], { duration: 300, easing: ease }).onfinish = () => { c.style.overflow = ''; c.style.alignContent = ''; };
+                c.animate([{ height: `${h0}px` }, { height: `${h1}px` }], { duration: slow, easing: ease }).onfinish = () => { c.style.overflow = ''; c.style.alignContent = ''; };
             }
         });
         now.inner.forEach((x, i) => {
             if (before.inner[i] == null) return;
             const dy = before.inner[i] - x.getBoundingClientRect().top;
-            if (Math.abs(dy) > 1) x.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 300, easing: ease });
+            if (Math.abs(dy) > 1) x.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: slow, easing: ease });
         });
     }
 
     /** 追加した欄をふわっと出す（動きを減らす設定のときは何もしない） */
     function popIn(els, from = 'translateY(-10px)') {
-        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        els.forEach((x, i) => x.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration: 300, delay: i * 40, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));
+        if (reduced()) return;
+        const { slow, ease } = motion();
+        els.forEach((x, i) => x.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration: slow, delay: Math.min(i, 8) * 40, easing: ease, fill: 'backwards' }));
     }
 
     /** セットリストの変更のあと、残った行が元の位置から滑り、足した行はふわっと出る。下の枠も滑る */
     function animateSongs(change, enterId = null) {
-        const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const reduce = reduced();
+        const { slow, ease } = motion();
         const tops = new Map();
         if (!reduce) songList.querySelectorAll('[data-id]').forEach((li) => tops.set(li.dataset.id, li.getBoundingClientRect().top));
         slideCards(() => {
@@ -449,7 +457,7 @@
             songList.querySelectorAll('[data-id]').forEach((li) => {
                 if (li.dataset.id === String(enterId)) { popIn([li]); return; }
                 const dy = tops.get(li.dataset.id) - li.getBoundingClientRect().top;
-                if (Math.abs(dy) > 1) li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.3,1)' });
+                if (Math.abs(dy) > 1) li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: slow, easing: ease });
             });
         });
     }
@@ -698,11 +706,18 @@
             && (!t.show_if || (picks(t.show_if[0]).some((o) => t.show_if[1].includes(o)) && isShown(t.show_if[0])));
     }
 
+    let uiReady = false; // 最初の描画が終わったら true（それ以降の型紙の切り替えだけ動かす）
+
     /** 型紙に無い欄を隠す（出演日・その他の項目 など） */
     function renderTemplateUi() {
         const t = tpl();
         // data-field="date year month day" のように空白区切りで複数書ける。どれか1つでも型紙にあれば出す
-        $$('[data-field]').forEach((el) => { el.hidden = !el.dataset.field.split(' ').some((k) => k in t.fields); });
+        // 型紙を替えて新しく出た欄は、ふわっと出す（最初の表示では動かさない）
+        $$('[data-field]').forEach((el) => {
+            const wasHidden = el.hidden;
+            el.hidden = !el.dataset.field.split(' ').some((k) => k in t.fields);
+            el.classList.toggle('is-entering', uiReady && wasHidden && !el.hidden);
+        });
         // フリガナの欄の名前は型紙で変えられる（fields.kana.label。シートの表記「ふりがな」に合わせるときなど）
         const kanaLabel = $('[data-kana-label]');
         if (kanaLabel) { // 型紙のお試し（tpl_preview）には入力欄が無い
@@ -711,7 +726,10 @@
             $('[data-f="kana"]').placeholder = `バンド名の読み（${hira ? 'ひらがな' : 'カタカナ'}）`;
         }
         const hasExtras = (t.texts || []).length > 0 || Object.keys(t.choices || {}).length > 0;
-        $('[data-extras-card]').hidden = !hasExtras;
+        const extrasCard = $('[data-extras-card]');
+        const extrasWasHidden = extrasCard.hidden;
+        extrasCard.hidden = !hasExtras;
+        extrasCard.classList.toggle('is-entering', uiReady && extrasWasHidden && hasExtras);
         $('[data-extras-title]').textContent = t.extras_title || 'その他の項目';
     }
 
@@ -1091,9 +1109,25 @@
                 results.className = 'track-results';
                 results.hidden = true;
                 link.addEventListener('click', () => searchTrack(song, results));
+                let closing = false;
                 tune.addEventListener('click', () => {
-                    notes.hidden = !notes.hidden;
-                    notes.classList.toggle('is-entering', !notes.hidden); // 開いたときだけふわっと出す
+                    if (closing) return;
+                    if (notes.hidden) {
+                        // 開く: 下の枠が滑って広がり、欄はふわっと出る
+                        slideCards(() => { notes.hidden = false; notes.classList.add('is-entering'); });
+                        return;
+                    }
+                    notes.classList.remove('is-entering');
+                    if (reduced()) { notes.hidden = true; return; }
+                    // 閉じる: 欄が薄くなってから、下の枠が滑って詰まる
+                    closing = true;
+                    const { fast, ease } = motion();
+                    const fade = notes.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fast, easing: ease, fill: 'forwards' });
+                    fade.onfinish = () => {
+                        slideCards(() => { notes.hidden = true; });
+                        fade.cancel(); // 次に開くとき透明のまま残らないように
+                        closing = false;
+                    };
                 });
                 li.append(results, notes);
             }
@@ -1105,9 +1139,10 @@
                     animateSongs(() => { renderSongs(); renderRowsNote(); });
                     save();
                 };
-                if (matchMedia('(prefers-reduced-motion: reduce)').matches) return remove();
+                if (reduced()) return remove();
                 // 消す行は先にふわっと消してから、下の行が詰まる
-                li.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(24px)' }], { duration: 160, easing: 'ease-out', fill: 'forwards' }).onfinish = remove;
+                const { fast, ease } = motion();
+                li.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(24px)' }], { duration: fast, easing: ease, fill: 'forwards' }).onfinish = remove;
             });
             // 消すボタンは1行目の右端に置きたいので、要望欄より前に差し込む
             li.insertBefore(del, li.querySelector('.track-results, .setlist__notes'));
@@ -1254,7 +1289,16 @@
                 });
                 // 位置が変わるときだけ動かす（毎回動かすと無駄に描き直しが起きる）
                 if (li.nextElementSibling !== (target || null)) {
+                    // ほかの行は、入れ替わった分だけ滑る（ぱっと飛ばない）
+                    const tops = new Map(others.map((el) => [el, el.getBoundingClientRect().top]));
                     songList.insertBefore(li, target || null); // null なら一番最後へ
+                    if (!reduced()) {
+                        const { fast, ease } = motion();
+                        others.forEach((el) => {
+                            const dy = tops.get(el) - el.getBoundingClientRect().top;
+                            if (Math.abs(dy) > 1) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: fast, easing: ease });
+                        });
+                    }
                 }
                 // 指に吸い付いて見えるように、本来の位置から指の位置までずらして描く
                 li.style.transform = '';
@@ -1272,8 +1316,7 @@
                 window.removeEventListener('pointerup', onUp);
                 window.removeEventListener('pointercancel', onUp);
                 li.classList.remove('is-dragging');
-                li.style.transform = '';
-                commitOrder();
+                commitOrder(); // 指を離した位置から、収まる位置へ滑る（li の transform は、描き直す前の位置を測るために残す）
             };
             window.addEventListener('pointermove', onMove);
             window.addEventListener('pointerup', onUp);
@@ -1293,8 +1336,7 @@
             }
             // 分割代入で2つを入れ替える（[a, b] = [b, a] は値の交換の定番）
             [state.songs[i], state.songs[j]] = [state.songs[j], state.songs[i]];
-            renderSongs();
-            renderRowsNote();
+            animateSongs(() => { renderSongs(); renderRowsNote(); });
             save();
             songList.querySelector(`[data-id="${song.id}"] .setlist__handle`).focus();
         });
@@ -1304,8 +1346,7 @@
     function commitOrder() {
         const byId = new Map(state.songs.map((x) => [x.id, x])); // Map: id → 曲 の対応表（探すのが速い）
         state.songs = [...songList.children].map((el) => byId.get(Number(el.dataset.id)));
-        renderSongs();
-        renderRowsNote();
+        animateSongs(() => { renderSongs(); renderRowsNote(); });
         save();
     }
 
@@ -1394,6 +1435,8 @@
         '<polygon points="0,-0.5 -0.105,-0.285 0.105,-0.285" fill="#000"/>' +
         '</svg>';
 
+    let shownIds = null; // 前に描いたときの部品の id（新しく出た部品だけ「ぽん」と出すため。最初の描画は null で動かさない）
+
     /** 部品を全部描き直す */
     function renderStage() {
         const { w, h } = stageSize();
@@ -1402,6 +1445,7 @@
         // 背景の画像が無い型紙（エディタで PDF を読めずに保存した等）は、白いまま
         stage.style.backgroundImage = tpl().stage_image ? `url("${tpl().stage_image}")` : "none";
         stage.textContent = '';
+        const fresh = []; // 今回新しく出た部品の { el, label }
         for (const it of state.items) {
             const el = document.createElement('div');
             el.className = `st-item st-item--${it.type}`;
@@ -1420,14 +1464,25 @@
                 el.append(span);
             }
             stage.append(el);
+            let lab = null;
             if (it.type === 'mic' && it.label.trim() !== '') {
-                const lab = document.createElement('div');
+                lab = document.createElement('div');
                 lab.className = 'st-label';
                 lab.dataset.labelFor = String(it.id);
                 lab.textContent = it.label;
                 stage.append(lab);
             }
             place(it);
+            if (shownIds && !shownIds.has(it.id)) fresh.push({ el, lab });
+        }
+        shownIds = new Set(state.items.map((it) => it.id));
+        if (!reduced()) {
+            const { base, ease } = motion();
+            fresh.forEach(({ el, lab }, i) => {
+                const opt = { duration: base, delay: Math.min(i, 8) * 30, easing: ease, fill: 'backwards' };
+                el.animate([{ opacity: 0, scale: '.8' }, { opacity: 1, scale: '1' }], opt); // scale は transform（回転）とは別のプロパティなので、回転を壊さない
+                lab?.animate([{ opacity: 0 }, { opacity: 1 }], opt);
+            });
         }
     }
 
@@ -1490,9 +1545,17 @@
     }
 
     function select(id) {
+        const changed = id !== selectedId;
+        const panelToggles = (id != null) !== (selectedId != null); // 設定パネルが出る・隠れるときは、下の枠が滑る
         selectedId = id;
-        renderStage();
-        renderPanel();
+        const apply = () => { renderStage(); renderPanel(); };
+        if (panelToggles) slideCards(apply); else apply();
+        const el = changed && id != null ? stage.querySelector(`[data-item="${id}"]`) : null;
+        if (el && !reduced()) {
+            // 選んだ部品の点線の枠が、じわっと現れる
+            const { base, ease } = motion();
+            el.animate({ outlineColor: ['transparent', getComputedStyle(el).outlineColor], outlineOffset: ['0px', '3px'] }, { duration: base, easing: ease });
+        }
     }
 
     /** 選んだ部品の設定パネル */
@@ -1950,6 +2013,22 @@
             if (!it) {
                 return;
             }
+            if (b.dataset.act === 'del') {
+                // 消す部品は先に縮んで薄くなってから、描き直す
+                const finish = () => {
+                    state.items = state.items.filter((x) => x.id !== it.id);
+                    select(null);
+                    b.disabled = false;
+                    save();
+                };
+                const gone = stage.querySelectorAll(`[data-item="${it.id}"], [data-label-for="${it.id}"]`);
+                if (reduced() || gone.length === 0) return finish();
+                b.disabled = true; // 消える間の二度押しを防ぐ（disabled のボタンは押しても反応しない）
+                const { fast, ease } = motion();
+                let left = gone.length;
+                gone.forEach((g) => { g.animate([{ opacity: 1, scale: '1' }, { opacity: 0, scale: '.8' }], { duration: fast, easing: ease, fill: 'forwards' }).onfinish = () => { if (--left === 0) finish(); }; });
+                return;
+            }
             switch (b.dataset.act) {
                 case 'rotL': it.rot = (it.rot - 45 + 360) % 360; break; // % 360: 0〜359 に収める
                 case 'rotR': it.rot = (it.rot + 45) % 360; break;
@@ -1959,10 +2038,6 @@
                     selectedId = copy.id;
                     break;
                 }
-                case 'del':
-                    state.items = state.items.filter((x) => x.id !== it.id);
-                    selectedId = null;
-                    break;
             }
             renderStage();
             renderPanel();
@@ -2699,6 +2774,12 @@
     function setStatus(msg, warn = false) {
         statusEl.textContent = msg;
         statusEl.classList.toggle('is-warn', warn);
+        // 新しいメッセージが出るたびに、ふわっと出し直す
+        statusEl.classList.remove('is-entering');
+        if (msg !== '') {
+            void statusEl.offsetWidth; // 付け外しを描画に反映させて、動きを最初からやり直す
+            statusEl.classList.add('is-entering');
+        }
     }
 
     /**
@@ -2733,6 +2814,10 @@
     $('[data-make]').addEventListener('click', async (e) => {
         const btn = e.currentTarget;
         btn.disabled = true; // 二度押し防止
+        const btnIcon = btn.querySelector('.icon');
+        const idleIcon = btnIcon.textContent;
+        btn.classList.add('is-busy'); // 作っている間はアイコンが回る
+        btnIcon.textContent = 'sync';
         setStatus('PDF を作っています…（初回はフォントの読み込みで少しかかります）');
         try {
             const bytes = await buildPdf();
@@ -2759,6 +2844,8 @@
             setStatus('PDF を作れませんでした: ' + err.message, true);
         } finally {
             btn.disabled = false; // 成功しても失敗しても最後に必ず実行される
+            btn.classList.remove('is-busy');
+            btnIcon.textContent = idleIcon;
         }
     });
 
@@ -2848,7 +2935,7 @@
     tplSelect.value = state.template;
     tplSelect.addEventListener('change', () => {
         state.template = tplSelect.value;
-        renderAll();
+        slideCards(renderAll); // 欄や行の数が変わる分、下の枠が滑る
         save();
         fillTimes(); // 分数の列がある型紙に替えたら、紐付け済みの曲の分数を埋める
     });
@@ -2873,10 +2960,11 @@
         state.memberNotes = e.target.checked;
         save();
         const memos = Array.from(document.querySelectorAll('.sheet-members__memo'));
-        if (!state.memberNotes && memos.length && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        if (!state.memberNotes && memos.length && !reduced()) {
             // 消すときは、下へ短く流れて薄くなってから描き直す（描き直しで下の枠も滑らせる）
             let left = memos.length;
-            memos.forEach((m) => { m.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px)' }], { duration: 110, easing: 'ease-out', fill: 'forwards' }).onfinish = () => { if (--left === 0) slideCards(() => renderMembers()); }; });
+            const { fast, ease } = motion();
+            memos.forEach((m) => { m.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px)' }], { duration: fast, easing: ease, fill: 'forwards' }).onfinish = () => { if (--left === 0) slideCards(() => renderMembers()); }; });
             return;
         }
         slideCards(() => renderMembers());
@@ -3075,9 +3163,20 @@
         previewTimer = setTimeout(renderPreview, 600);
     }
 
+    let closeAnim = null; // プレビューを閉じる動き
     function setPreview(open) {
         previewOpen = open;
-        previewBox.hidden = !open;
+        closeAnim?.cancel(); // 閉じている途中でもう一度開いたら、閉じる動きは止める
+        closeAnim = null;
+        if (!open && !previewBox.hidden && !reduced()) {
+            // 閉じる: 開くときの逆（下のボタンの方へ縮んで薄くなる）
+            const { base, ease } = motion();
+            const anim = previewBox.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96) translateY(8px)' }], { duration: base, easing: ease, fill: 'forwards' });
+            closeAnim = anim;
+            anim.onfinish = () => { previewBox.hidden = true; anim.cancel(); if (closeAnim === anim) closeAnim = null; };
+        } else {
+            previewBox.hidden = !open;
+        }
         fab.setAttribute('aria-expanded', String(open)); // 読み上げソフトに「開いている」を伝える
         fab.querySelector('.icon').textContent = open ? 'close' : 'visibility';
         fab.querySelector('[data-fab-text]').textContent = open ? '閉じる' : 'プレビュー';
@@ -3139,6 +3238,7 @@
     bindFields();
     bindStage();
     renderAll();
+    uiReady = true;
     if (restored) {
         $('[data-saved-note]').hidden = false;
     }
