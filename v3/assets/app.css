@@ -1382,17 +1382,31 @@ td .tag--plan { margin-top: 4px; } /* アーティストの演奏履歴: 日付�
 [data-theme="dark"] .auth__logo .brand__logo--light { display: none; }
 [data-theme="dark"] .auth__logo .brand__logo--dark { display: block; }
 .auth__card { display: grid; gap: 14px; padding: 28px; }
-/* 未ログインのトップ（partials/landing.php）。Google 審査用のサービス説明 */
-.landing { display: grid; gap: 32px; max-width: 960px; margin: 0 auto; }
-.landing__hero { display: grid; justify-items: start; gap: 16px; padding-top: 24px; }
-.landing__lead { margin: 0; font-size: var(--fs-xl); line-height: 1.7; }
-.landing__cta { display: flex; flex-wrap: wrap; gap: 10px; }
-.landing__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-.landing__grid h2 { display: flex; align-items: center; gap: 6px; font-size: var(--fs-lg); margin: 0 0 8px; }
-.landing__grid p { margin: 0 0 8px; line-height: 1.7; }
-.landing__shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-.landing__shots figure { margin: 0; display: grid; gap: 6px; }
-.landing__shots img { width: 100%; height: auto; border: 1px solid var(--border); border-radius: var(--r-lg); }
+/* 未ログインのトップ（partials/landing.php）。Google 審査用のサービス説明。形は「スクショが主役」（中央寄せの見出し → 大きなスクショ → 機能） */
+.landing { display: grid; gap: 64px; max-width: 1080px; margin: 0 auto; padding-top: 40px; }
+.landing__hero { display: grid; justify-items: center; gap: 16px; text-align: center; }
+.landing__title { font-size: clamp(32px, 6vw, 56px); font-weight: 900; line-height: 1.2; letter-spacing: -.02em; }
+.landing__lead { margin: 0; max-width: 560px; font-size: var(--fs-xl); line-height: 1.75; color: var(--muted); }
+.landing__cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 12px; }
+.landing__cta .btn { min-height: 48px; padding: 0 28px; } /* 一番押してほしいボタンなので、ほかより大きく（指で押しやすい 48px） */
+.landing__hero-shot { margin: 0; padding: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-modal); }
+.landing__hero-shot img { display: block; width: 100%; height: auto; border-radius: var(--r-md); }
+.landing__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 36px; }
+.landing__grid h2 { font-size: var(--fs-xl); font-weight: 800; margin: 12px 0 8px; }
+.landing__grid p { margin: 0; line-height: 1.75; color: var(--muted); }
+.landing__icon { font-size: 28px; color: var(--accent); }
+.landing__shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+.landing__shot { margin: 0; display: grid; align-content: space-between; gap: 16px; padding: 24px 24px 0; overflow: hidden;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
+.landing__shot figcaption { display: grid; justify-items: start; gap: 4px; padding-bottom: 24px; }
+.landing__shot:has(img) figcaption { padding-bottom: 0; } /* 画像があるときは画像が下の余白の代わり */
+.landing__shot h2 { font-size: var(--fs-lg); font-weight: 800; }
+.landing__shot p { margin: 0; font-size: var(--fs-sm); }
+.landing__shot-link { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--fs-sm); font-weight: 700; } /* 指で押しやすい高さ */
+.landing__shot img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-bottom: 0; border-radius: var(--r-md) var(--r-md) 0 0; }
+.landing__end { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 24px 0; }
+.landing__end h2 { font-size: var(--fs-3xl); font-weight: 900; letter-spacing: -.02em; }
+.landing__note { max-width: 640px; margin: 0 auto; text-align: center; line-height: 1.7; }
 
 .auth__card h2 { font-size: var(--fs-2xl); font-weight: 800; }
 .field { display: grid; align-content: start; gap: 6px; font-size: var(--fs-sm); font-weight: 600; color: var(--muted); }
