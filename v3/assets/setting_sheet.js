@@ -416,6 +416,9 @@
         }));
     }
 
+    const MEMBERS_SHOWN = 4;
+    let memberShown = 0; // ＋ で広げた行数（入力済みの行は、これより後ろでも出る）
+
     /** メンバー表の行を作る（型紙に書ける人数ぶん） */
     function renderMembers() {
         const box = $('[data-members]');
@@ -441,6 +444,11 @@
             if (!state.members[i]) {
                 state.members[i] = { part: '', name: '' }; // 足りない行は空で埋める
             }
+        }
+        // 見せるのは最初の 4 人。入力済みの人と、＋ で足した人はそれより後ろでも出す
+        const filled = state.members.reduce((n, x, i) => ((x.part || x.name || x.note) ? i + 1 : n), 0);
+        const shown = Math.max(MEMBERS_SHOWN, filled, memberShown);
+        for (let i = 0; i < shown; i++) {
             const m = state.members[i];
             const row = document.createElement('div');
             row.className = 'sheet-members__row';
@@ -483,7 +491,8 @@
         more.className = 'btn btn--sm btn--ghost';
         more.textContent = '＋ メンバーを追加';
         more.addEventListener('click', () => {
-            state.members.push({ part: '', name: '', note: '' });
+            memberShown = shown + 1;
+            if (state.members.length < memberShown) state.members.push({ part: '', name: '', note: '' });
             slideCards(() => renderMembers());
             save();
             box.querySelector('.sheet-members__row:last-of-type input')?.focus();
@@ -1213,7 +1222,8 @@
                 });
                 // 位置が変わるときだけ動かす（毎回動かすと無駄に描き直しが起きる）
                 if (li.nextElementSibling !== (target || null)) {
-                    songList.insertBefore(li, target || null); // null なら一番最後へ
+                    // 動かさない他の曲は、元の位置から滑って詰まる（つかんだ行は指に付くので対象外）
+                    motion.flip({ items: () => others, enter: false, change: () => songList.insertBefore(li, target || null) }); // null なら一番最後へ
                 }
                 // 指に吸い付いて見えるように、本来の位置から指の位置までずらして描く
                 li.style.transform = '';
@@ -2832,9 +2842,9 @@
         state.memberNotes = e.target.checked;
         save();
         const memos = Array.from(document.querySelectorAll('.sheet-members__memo'));
-        if (!state.memberNotes) { Promise.all(memos.map((m) => motion.leave(m))).then(() => slideCards(() => renderMembers())); return; }
+        if (!state.memberNotes) { motion.slide(memos, { y: 10, out: true }).then(() => slideCards(() => renderMembers())); return; } // 下へ短く流れて薄くなってから描き直す
         slideCards(() => renderMembers());
-        document.querySelectorAll('.sheet-members__memo').forEach((m) => motion.enter(m)); // 備考欄が広がって現れる
+        motion.slide(Array.from(document.querySelectorAll('.sheet-members__memo')), { y: 14 }); // 備考欄が下からスライドして現れる
     });
 
     function renderAll() {
