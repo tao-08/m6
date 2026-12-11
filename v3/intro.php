@@ -41,7 +41,7 @@ render_header('イントロクイズ', 'tools');
         <div class="intro-screen intro-title card" data-screen="ready">
             <!-- 動くイコライザー（飾り）。--d = 何本目か（動きをずらす） -->
             <div class="intro-eq" aria-hidden="true"><?php for ($i = 0; $i < 9; $i++): ?><span style="--d: <?= $i ?>"></span><?php endfor; ?></div>
-            <p class="intro-logo" aria-hidden="true"><small class="intro-logo__sub">(ほぼ)</small>イントロクイズ</p>
+            <p class="intro-logo" aria-hidden="true"><small class="intro-logo__sub">（ほぼ）</small>イントロクイズ</p>
             <!-- 自分の記録。ゲームが終わったら assets/intro.js が書き換える -->
             <dl class="intro-mine">
                 <div><dt>今月</dt><dd data-mine="month"><?= intro_mine_html($rankingData['month_mine']) ?></dd></div>

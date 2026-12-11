@@ -311,7 +311,7 @@ render_header('アーティスト');
                 <td class="num"><a href="artist?id=<?= (int)$a['artist_id'] ?>"><?= (int)$a['used'] ?></a></td>
                 <td>
                     <?php if ((int)$a['used'] > 0 && (int)$a['setlist'] === (int)$a['used']): // 全部のバンドが登録済 → ✓ ?>
-                        <?= check_badge('セットリスト登録済（全' . (int)$a['used'] . '組）', 'セットリスト') ?>
+                        <?= check_badge('セットリスト登録済み（全' . (int)$a['used'] . '組）', 'セットリスト') ?>
                     <?php elseif ((int)$a['setlist'] > 0): ?>
                         <span class="muted small"><?= (int)$a['setlist'] ?>/<?= (int)$a['used'] ?> 組</span>
                     <?php endif; ?>
