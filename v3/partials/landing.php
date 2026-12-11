@@ -9,8 +9,9 @@
  *
  *  形は「スクショが主役」: 見出し → ボタン → ライブ一覧の大きなスクショ → 機能3つ → 機能のスクショ2枚 → もう一度ボタン。
  *  スクリーンショットは assets/landing/ に置くと出る（無ければその画像だけ出さない。個人名が写らない画面で撮ること）。
- *    live.png（一番上の大きな画像）・practice.png / practice.jpg（練習プレイヤー）・stats.png / stats.jpg（集計）
- *  Google カレンダー連携の説明は審査に要るので、ページの下に残す。
+ *    live.png（一番上の大きな画像）・live-sp.png / live-sp.jpg（スマホ幅のときに代わりに出す縦長の画像）
+ *    practice.png / practice.jpg（練習プレイヤー）・stats.png / stats.jpg（集計）
+ *  Google カレンダー連携の説明はプライバシーポリシーに書き、ここには出さない（フッターからリンクしている）。
  * =====================================================================
  */
 declare(strict_types=1);
@@ -37,15 +38,18 @@ render_header(APP_NAME);
 ?>
 <article class="landing">
     <section class="landing__hero">
-        <h1 class="landing__title">軽音サークルの<br>ライブデータベース</h1>
+        <h1 class="landing__title">アビーロードの<br>ライブデータベース</h1>
         <p class="landing__lead">ライブ・バンド・セットリスト・出演履歴を記録して、いつでも検索できます。</p>
         <?php $cta(); ?>
-        <?php if ($needInvite): ?><p class="muted small">新規登録にはサークルの招待コードが必要です</p><?php endif; ?>
+        <?php if ($needInvite): ?><p class="muted small">新規登録には招待コードが必要です</p><?php endif; ?>
     </section>
 
     <?php if (($u = $shotUrl('live')) !== null): ?>
     <figure class="landing__hero-shot">
-        <img src="<?= h($u) ?>" alt="ライブ一覧の画面" width="800" height="506">
+        <picture>
+            <?php if (($sp = $shotUrl('live-sp')) !== null): ?><source media="(max-width: 720px)" srcset="<?= h($sp) ?>"><?php endif; ?>
+            <img src="<?= h($u) ?>" alt="ライブ一覧の画面" width="800" height="506">
+        </picture>
     </figure>
     <?php endif; ?>
 
@@ -58,12 +62,12 @@ render_header(APP_NAME);
         <div>
             <?= icon('play_circle', 'landing__icon') ?>
             <h2>練習プレイヤー</h2>
-            <p>曲を探して、動画に合わせてそのまま練習できます。ログインしなくても使えます。</p>
+            <p>曲を探して、動画に合わせてそのまま練習できます。チャプター分け・自動ループなどの機能が使えます。</p>
         </div>
         <div>
             <?= icon('monitoring', 'landing__icon') ?>
-            <h2>集計・掲示板・TAB</h2>
-            <p>出演数の集計、部員同士の掲示板、TAB譜の共有にも使えます。</p>
+            <h2>集計・掲示板</h2>
+            <p>出演数の集計や、部員同士の掲示板にも使えます。</p>
         </div>
     </section>
 
@@ -71,8 +75,6 @@ render_header(APP_NAME);
         <figure class="landing__shot">
             <figcaption>
                 <h2>練習プレイヤー</h2>
-                <p class="muted">ログインしなくても使えます。</p>
-                <a class="text-link landing__shot-link" href="practice">練習プレイヤーを開く</a>
             </figcaption>
             <?php if (($u = $shotUrl('practice')) !== null): ?><img src="<?= h($u) ?>" alt="練習プレイヤーの画面" loading="lazy"><?php endif; ?>
         </figure>
@@ -86,10 +88,8 @@ render_header(APP_NAME);
     </section>
 
     <section class="landing__end">
-        <h2>部員の方はこちらから</h2>
         <?php $cta(); ?>
     </section>
 
-    <p class="landing__note muted small">Googleカレンダーとの連携は任意です。読み取るのは予定の時刻とタイトルのみで、本人以外には「予定あり」とだけ表示します。取得したデータの扱いは<a class="text-link" href="privacy#google">プライバシーポリシー</a>に記載しています。</p>
 </article>
 <?php render_footer();
