@@ -2817,7 +2817,15 @@
     tplSelect.value = state.template;
     tplSelect.addEventListener('change', () => {
         state.template = tplSelect.value;
-        renderAll();
+        // 会場を替えると、入力欄・メンバー・その他の項目・セット図が入れ替わる。枠は高さを、残る欄は位置を滑らせ、新しい欄は広げ、セット図は流して出す
+        const extrasHidden = $('[data-extras-card]').hidden;
+        slideCards(() => motion.flip({
+            items: () => Array.from($$('[data-field]')).filter((el) => !el.hidden),
+            change: renderAll,
+        }));
+        const extras = $('[data-extras-card]');
+        if (extrasHidden && !extras.hidden) motion.enter(extras);
+        motion.slide(stage, { y: 8 });
         save();
         fillTimes(); // 分数の列がある型紙に替えたら、紐付け済みの曲の分数を埋める
     });
