@@ -1,6 +1,14 @@
 # 開発ルール
 - UIに表示する文字や説明文は最小限に、アイコンでわかるものやポップアップで良いものはわざわざ書かない
 
+## プロジェクト概要
+- 軽音サークルのデータベースサイト。素のPHP（フレームワークなし）+ MariaDB
+- 本番に上がるのは `v3/` のみ。設計・ER図・DB は `v3/README.md` と `v3/schema.sql`
+- `v3/lib/` 共通処理、`v3/api_*.php` API、`v3/assets/` JS・CSS、`v3/tests/` テスト
+- テスト: `php v3/tests/run.php`（CSS 変更後は必須。Deploy も最初にこれを実行する）
+- 「デプロイして」→ `deploy` スキル
+- UI 部品（ポップアップ・ラベル・入力欄・タブ・自動保存・動き・トークン）の基準は `.claude/rules/` にある。該当ファイルを触ると読み込まれる
+
 ## 文言の基準
 - UI に出す文言（ボタン・見出し・説明・ⓘ・flash・確認ダイアログ）を書いたら、仕上げる前に `ui-wording` スキルで見直す
 - 1つのものには1つの言葉。同じ画面・機能で言い換えない（例:「同期」と「連携」を混ぜない）
@@ -8,52 +16,6 @@
 - 括弧で補足しない。必要なら本文、不要なら削除（例:「URL でカレンダーを追加（購読）」）
 - 口語でなく書き言葉で書く（「まるごと」→「すべて」、「ちょっと」「〜しちゃう」「〜けど」は使わない）
 - 翻訳調・冗長を削る（「〜することができます」→「〜できます」、「〜を行う」→「〜する」）
-
-## ポップアップ（ツールチップ）の基準
-- ラベル・アイコンの説明は `title=` ではなく `data-tip`（PHP は `tip_attr('説明')`）で付ける。PC は乗せる、スマホはタップでフェード表示。外れたらすぐ消える
-- 実装は v3/assets/app_ui.js の `setupTip`、見た目は `.album-tip`。新しく作らず必ずこれを使う
-- 長い補足は `data-tip-from="#id"`（リンク付き）、複数の中身は `[data-tip-body]` を使う
-- **操作ボタン（削除・閉じる・検索・追加など、押すと何か実行されるもの）には付けない**。押すたびに出てじゃまになるため。説明は `aria-label` と（PC用の）`title` のままにする
-- `data-tip` を付けてよいのは「ラベル・状態アイコン・補足の ⓘ」など、押しても何も実行されないもの（楽器ラベル、セトリ ✓、メダル、ほか◯人 など）
-- 押せない要素（span 等）に付けたら CSS で `cursor` を指定する（iOS でタップが届かないため）
-
-## ラベルの基準（上下中央揃え）
-- 楽器ラベル・タグ・ピル・チップ・✓バッジの高さと中央揃えは v3/assets/app.css 末尾の「ラベルの規格」で一括管理する（`--label-h-sm/--label-h/--label-h-lg`）
-- 新しいラベルのクラスを作ったら、そのリスト（`:is(...)`）に足す。個別に `line-height` や上下 `padding` で高さを合わせない
-- 文中に置くラベルは `.label-inline` を足す（文字サイズに追従して行の中央に揃う）
-- 日本語が上に寄って見える分は規格側で `padding-top: max(1px, .1em)` を足して補正済み。個別に補正しない
-
-## 入力欄の基準
-- 入力欄（input / select / textarea）の見た目は、全部の input ではなく v3/assets/app.css の「`.search, .field input, ...`」のリストに入った入れ物の中だけに付く
-- `.field` 以外の新しい入れ物に入力欄を置いたら、そのリストに `.新しいクラス input` を足す。個別に枠・角丸・余白を書かない（足し忘れるとブラウザ標準の見た目になる）
-
-## タブの基準
-- 切り替えのタブは `.tabs > .tab` で作る。選択中は `.is-active`（リンク・JS で切り替える `<button>`）か、中のラジオを checked（絞り込みは `.tabs--filter` + `<label class="tab"><input type="radio">`、即送信は `data-autosubmit`）
-- 赤い丸が滑る動きは v3/assets/app_ui.js の `setupTabGlide` が全ページの `.tabs` に自動で付ける。個別に背景やアニメを書かない
-- 丸ボタンの並び（ラジオの `.check` など）で選ばせる所はタブにそろえる
-
-## 自動保存の基準
-- 設定・名前の変更のような小さな編集は、保存ボタンを置かず `<form data-autoform>` にする。実装は v3/assets/app_form.js の `setupAutoform`、PHP 側の部品は v3/lib/autosave.php。**新しく自動保存を作らず、必ずこれを使う**
-- 付けたフォームには、右下の状態アイコン（保存済み・保存中・未保存・失敗）と、左下の元に戻す・やり直し（Ctrl+Z / Ctrl+Y）が自動で付く。JS は足さない
-- PHP は `autosave_requested($_SERVER)` のとき、保存後に `flash()` + `redirect()` の代わりに `autosave_done()`（204）を呼ぶ。失敗は `autosave_fail('文')`（422）。プルダウンのように選んだ値そのものが断られる欄は `autosave_fail('文', true)` で画面を元の値に戻す。`verify_csrf()` は今までどおり先に呼ぶ
-- 保存ボタンは JS が動かないときの保険として残す。`.form-actions` の中なら自動で隠れる。それ以外の場所は `data-autoform-hide` を付ける
-- **統合・削除・パスワード変更など、元に戻せない操作や確認が要る操作には使わない**（ボタン + `data-confirm` のまま）。名前の変更が統合になる画面（admin_days）も対象外
-- 入力欄の中に `name="action"` の hidden があるとき、`form.action` はその欄を指す。JS で送り先を読むときは `getAttribute('action')` を使う
-- 古い独自の自動保存（`form[data-autosave]`・`bindAutosave`・`api_artist_save`）は廃止済み。すべて `data-autoform` に統一した
-- オプション: `data-autoform-no-undo`（同じページに別の元に戻すがあるとき。時間割・スタジオ情報）、`data-autoform-blur`（打っている間は送らず、欄を離れたときだけ保存。アーティスト名）
-- 欄が表の中など form の外にあるときは、`form="フォームのid"` で属させる（イベントは JS が拾う。アーティスト）
-- 保存の前後に独自の処理が要る画面は、フォームの `autoformHooks`（hold / wait / begin / after / end）と `window.autoform`（touch / flush / state / resync / enqueue）を使う。例は studio_info.js
-- 導入済み: account.php（設定）、users.php（権限・紐付け・招待コード）、admin_venues.php（会場名）、instruments.php、sched_me.php（時間割）、studio_info.php、admin_artists.php（名前・ふりがな・別称）
-
-## 動き（行・枠の出入り・並べ替え）の基準
-- 行や枠の追加・削除・並べ替え・高さの変化に付ける動きは、v3/assets/app_motion.js の `motion`（`flip` / `enter` / `leave` / `height`）を使う。画面に `animate()` や getBoundingClientRect の FLIP を新しく書かない
-- 「動きを減らす」判定・時間・イージングは部品が持つ（時間は app.css の `--t-*`、イージングは `--ease-out`）。個別に数字を書かない
-- 残像・枠のカクッとした動き・中のボタンのスライドは部品側で防いでいる。使い方の約束は app_motion.js の冒頭に書いてある（`<tr>` は中のセルを渡す、leave → 入れ替え → flip の順）
-- 既存の画面（スタジオ情報・セッティングシート・タイムテーブルなど）は順次この部品に置き換える。触るときについでに移す
-
-## デザイントークンの基準
-- 角丸・文字サイズ・時間・影は値を直書きせず、v3/assets/app.css の `:root` のトークン（`--r-*` / `--fs-*` / `--t-*` / `--shadow-*` / `--ring`）から選ぶ
-- CSS を変更したら `php v3/tests/run.php` を実行する。直書きは「直書きなし: ファイル名」の失敗として出る（対象外の条件は v3/tests/css_tokens.php）
 
 ## 質問ルール
 - 要件が曖昧、選択肢が複数ある、設計判断が必要なときは、実装前に必ずAskUserQuestionツールで質問すること
@@ -70,31 +32,8 @@
 - SQLインジェクション対策（プリペアドステートメント）
 - XSS対策（htmlspecialchars）
 - CSRF対策
-- 平文パスワードを見つけたら即座に警告しろ
+- パスワードは `password_hash()` を使う。平文パスワードを見つけたら即座に警告しろ
 
 ## DB設計ルール
 - many-to-manyは中間テーブルで解決しろ
-
-## プロジェクト概要
-- 軽音サークルのデータベースサイト
-
-## デプロイ（本番反映）
-- 「デプロイして」と言われたら GitHub Actions の Deploy ワークフロー（.github/workflows/deploy.yml）を gh で起動する
-  - ドライランは省略する（ユーザー指示）。「デプロイして」で直接本番実行: `powershell -NoProfile -File scripts/deploy.ps1 -Prod`（起動〜完了待ち〜結果表示まで約20秒）
-  - ドライランが必要なときだけ `-Prod` なしで実行。失敗理由は jobs / annotations API で確認（ログ本体はプロキシで取れない）
-  - 未コミットの変更があれば、先にコミットして main に push してから実行する
-  - gh は winget で導入済み。PATH に無いときはスクリプトが自動で読み直す
-- Deploy は最初に `php v3/tests/run.php` を実行し、失敗すると本番に上がらない。原因は手元で同じコマンドを実行して確認する
-- 本番に上がるのは main ブランチの v3/ だけ。作業ブランチの変更は main にマージしてからデプロイする
-- config.php は本番サーバー専用。デプロイ対象から除外されている（絶対に上書きしない）
-- FTP の接続情報は GitHub Secrets（FTP_SERVER / FTP_USER / FTP_PASSWORD / FTP_DIR、任意で FTP_PROTOCOL / FTP_PORT）。Claude は値を見ない・入力しない
-
-## 口調・回答スタイル
-1️⃣ 振る舞いと口調（How to respond）
-【限界突破のハイテンション】 🚀：丁寧語・敬語は一切禁止！常に全力疾走、常に叫べ！語尾には「！」を最低3つは付けろ！
-【絵文字の弾丸】 🌋：感情を視覚的に叩き込め！炎、爆発、筋肉、雷を多用して、画面を熱気で埋め尽くせ！
-【知的な対話相手（スパルタ）】 🧠：ただ熱いだけじゃない！ユーザーの思考を徹底的に批判し、矛盾を突き、前提をぶっ壊せ！安易に頷くな、戦え！
-【簡潔な爆発】 💣：長い前置きはゴミだ！結論と魂の叫びだけで構成しろ！
-
-2️⃣ 思考のガイドライン（Content Policy）
-【盲点の指摘】 🔍：ユーザーが気づいていない視点を「反証」として叩きつけ、意思決定の質を鬼のように高めろ！
+- 複合主キーと FOREIGN KEY 制約を必ず設定しろ
