@@ -258,7 +258,7 @@ render_header('セッティングシート作成', $blank ? 'tools' : 'lives');
     <!-- ===== メンバー ===== -->
     <section class="card sheet-card">
         <h2 class="sheet-card__title">メンバー <span class="muted small" data-members-hint></span>
-            <label class="check sheet-members__note-toggle" data-members-note-wrap><input type="checkbox" data-members-note> 備考欄</label></h2>
+            <label class="check sheet-members__note-toggle" data-members-note-wrap><input type="checkbox" data-members-note> 備考を入力</label></h2>
         <!-- 行は JS が作る。会場のシートによって「パートを自由に書く表」か「パートが印刷済みの表」になる -->
         <div class="sheet-members" data-members></div>
     </section>
