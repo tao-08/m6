@@ -219,7 +219,7 @@ render_header('セッティングシート作成', $blank ? 'tools' : 'lives');
 <div class="sheet" data-sheet>
     <!-- ===== 会場（型紙） ===== -->
     <section class="card sheet-card">
-        <label class="field">会場のシート
+        <label class="field">会場
             <select data-template>
                 <?php foreach ($templates as $key => $tpl): ?>
                     <option value="<?= h($key) ?>"<?= $key === $templateKey ? ' selected' : '' ?>><?= h($tpl['label']) ?></option>
@@ -233,7 +233,7 @@ render_header('セッティングシート作成', $blank ? 'tools' : 'lives');
             <p class="muted small">会場「<?= h($band['venue_name']) ?>」のシートは未登録なので、仮で上のシートを選んでいます。</p>
         <?php endif; ?>
         <p class="muted small sheet-saved" data-saved-note hidden>
-            前回の入力を復元しました。<button type="button" class="linkbtn" data-reset><?= $blank ? '白紙に戻す' : '登録内容に戻す' ?></button>
+            前回の入力を復元しました。<button type="button" class="linkbtn" data-reset><?= $blank ? '入力を消す' : '登録内容に戻す' ?></button>
         </p>
     </section>
 
