@@ -2855,7 +2855,7 @@
 
     // 「DB の内容に戻す」
     $('[data-reset]').addEventListener('click', () => {
-        if (!confirm(DATA.blank ? '入力した内容とセット図をすべて消しますか？' : '入力した内容とセット図を消して、登録内容に戻しますか？')) {
+        if (!confirm(DATA.blank ? 'すべて削除しますか？' : '入力した内容とセット図を消して、登録内容に戻しますか？')) {
             return;
         }
         try { localStorage.removeItem(STORE_KEY); } catch (e) { /* 何もしない */ }
