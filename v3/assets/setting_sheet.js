@@ -756,6 +756,8 @@
                 b.type = 'button';
                 b.className = 'sheet-choice__btn';
                 b.textContent = opt;
+                b.dataset.text = opt; // 選ぶと太字になる分の幅を、あらかじめ確保する（css の ::after）
+                b.dataset.group = group;
                 const multi = !!tpl().choice_multi?.[group];
                 const pressed = picks(group).includes(opt);
                 // aria-pressed: 読み上げソフトに「押されている状態のボタン」と伝える。見た目の切り替えにも使う
@@ -772,7 +774,11 @@
                     } else {
                         state.choices[group] = pressed ? '' : opt;
                     }
+                    // 描き直すとボタンが作り直される。押したボタンの画面での位置を覚えておき、描き直したあとに戻す（ページが跳ねない）
+                    const top = b.getBoundingClientRect().top;
                     renderChoices([group, opt]);
+                    const again = Array.from(document.querySelectorAll('.sheet-choice__btn')).find((x) => x.dataset.group === group && x.dataset.text === opt);
+                    if (again) window.scrollBy({ top: again.getBoundingClientRect().top - top, behavior: 'instant' });
                     save();
                 });
                 wrap.append(b);
@@ -2853,6 +2859,8 @@
         const extrasHidden = $('[data-extras-card]').hidden;
         slideCards(() => motion.flip({
             items: () => Array.from($$('[data-field]')).filter((el) => !el.hidden),
+            // 新しい欄は高さを広げず、流して出す（枠の高さは動き出す前に測るので、広げると枠が途中で止まって2段階に伸びる）
+            enter: (el) => motion.slide(el, { y: 8 }),
             change: renderAll,
         }));
         const extras = $('[data-extras-card]');

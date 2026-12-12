@@ -96,6 +96,8 @@
   background: var(--surface); color: var(--text); border: 1px solid var(--border);
 }
 .sheet-choice__btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+/* 選ぶと太字になって幅が増え、隣のボタンが動くので、太字の幅を見えない文字で先に確保する */
+.sheet-choice__btn::after { content: attr(data-text); display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 700; }
 
 /* ---- セット図 ---- */
 .stage-tools { display: flex; flex-wrap: wrap; gap: 8px; }
