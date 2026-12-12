@@ -762,9 +762,6 @@
                 const pressed = picks(group).includes(opt);
                 // aria-pressed: 読み上げソフトに「押されている状態のボタン」と伝える。見た目の切り替えにも使う
                 b.setAttribute('aria-pressed', String(pressed));
-                if (pop && pop[0] === group && pop[1] === opt) {
-                    b.classList.add('is-pop');
-                }
                 b.addEventListener('click', () => {
                     if (multi) {
                         // 押すたびに足す・外す。並びは選択肢の順にそろえる
