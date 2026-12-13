@@ -8,7 +8,7 @@
  *  セッションの計画（$plan）に 'attach' があるときだけ、ここの関数で動きを変える。
  *
  *  ■ 名簿だけ追加（タイムテーブルのファイルが無い）
- *    DB にあるバンドを、タイムテーブルの枠の代わりに並べる（＝疑似タイムテーブル）。
+ *    DB にあるバンドを、タイムテーブルの枠の代わりに並べる（＝疑似タイムテーブル）。開いた日程だけでなく、そのライブの全日程のバンドを日程ごとに並べる。
  *    → 新規追加と同じしくみ（finish_import_plan）で、名簿のバンドとバンド名で自動の対応付けができる。
  *    メンバーの入れ方（名簿だけ・タイムテーブル同時の両方で同じ）:
  *      メンバー0人のバンド      … 名簿のメンバーを入れる（初期値でON）
@@ -67,7 +67,6 @@ function attach_title(array $attach): string
 function build_attach_plan(PDO $pdo, array $plan, array $target): array
 {
     $plan['attach'] = $target + ['mode' => $plan['timetables'] ? 'timetable' : 'roster'];
-    $bands = attach_day_bands($pdo, (int)$target['live_day_id']);
 
     if ($plan['attach']['mode'] === 'roster') {
         // ---------- 名簿だけ: 日程のバンドを「タイムテーブルの枠」として並べる ----------
@@ -75,9 +74,19 @@ function build_attach_plan(PDO $pdo, array $plan, array $target): array
             $plan['errors'][] = '名簿かタイムテーブルのファイルを選んでください。';
             return $plan;
         }
-        // バンドが1組もない日程: 名簿のバンドをそのまま新しいバンドとして作る（時間・出演順なし。出演順は未確定のまま）
+        // 名簿だけのときは、このライブの全日程のバンドから探す（バンドがいる日程ごとに疑似タイムテーブルを1枚）
+        $dayBands = [];
+        $dayLabels = [];
+        foreach (attach_live_days($pdo, (int)$target['live_id']) as $d) {
+            $b = attach_day_bands($pdo, (int)$d['live_day_id']);
+            if ($b) {
+                $dayBands[(int)$d['live_day_id']] = $b;
+                $dayLabels[(int)$d['live_day_id']] = $d['label'];
+            }
+        }
+        // バンドが1組もないライブ: 名簿のバンドをそのまま新しいバンドとして作る（時間・出演順なし。出演順は未確定のまま）
         //   新規追加の「名簿だけ → スキップ」と同じ扱い。タイムテーブルを追加するときと同じ形（mode = timetable）にそろえる
-        if (!$bands) {
+        if (!$dayBands) {
             $rows = [];
             foreach ($plan['rosters'] as $ri => $r) {
                 foreach (array_keys($r['bands']) as $bi) {
@@ -114,25 +123,28 @@ function build_attach_plan(PDO $pdo, array $plan, array $target): array
             unset($slot);
             return $plan;
         }
-        $slots = [];
-        foreach ($bands as $b) {
-            // メンバー登録済みのバンドも並べる（2人以下・名簿のほうが多いときは上書きするため。決めるのは登録時）
-            $slots[] = [
-                'is_band'      => true,
-                'band_name'    => $b['name'],
-                // TIME 型は「18:30:00」で返ってくるので、画面の表記（18:30）に合わせて秒を落とす
-                'start_time'   => $b['start_time'] !== null ? substr($b['start_time'], 0, 5) : null,
-                'end_time'     => $b['end_time'] !== null ? substr($b['end_time'], 0, 5) : null,
-                'song_count'   => $b['song_count'] !== null ? (int)$b['song_count'] : null,
-                'member_count' => null,
-                'key_note'     => '',
-                'band_id'      => (int)$b['band_id'], // ← 登録時はこのバンドにメンバーを入れる
+        $plan['timetables'] = [];
+        foreach ($dayBands as $dayId => $bands) {
+            $slots = [];
+            foreach ($bands as $b) {
+                // メンバー登録済みのバンドも並べる（2人以下・名簿のほうが多いときは上書きするため。決めるのは登録時）
+                $slots[] = [
+                    'is_band'      => true,
+                    'band_name'    => $b['name'],
+                    // TIME 型は「18:30:00」で返ってくるので、画面の表記（18:30）に合わせて秒を落とす
+                    'start_time'   => $b['start_time'] !== null ? substr($b['start_time'], 0, 5) : null,
+                    'end_time'     => $b['end_time'] !== null ? substr($b['end_time'], 0, 5) : null,
+                    'song_count'   => $b['song_count'] !== null ? (int)$b['song_count'] : null,
+                    'member_count' => null,
+                    'key_note'     => '',
+                    'band_id'      => (int)$b['band_id'], // ← 登録時はこのバンドにメンバーを入れる
+                ];
+            }
+            $plan['timetables'][] = [
+                'title' => '', 'live_name' => '', 'label' => $dayLabels[$dayId], 'month' => null, 'day' => null,
+                'venue' => '', 'slots' => $slots, 'file' => '登録済みのバンド', 'day_id' => $dayId,
             ];
         }
-        $plan['timetables'] = [[
-            'title' => '', 'live_name' => '', 'label' => $target['label'], 'month' => null, 'day' => null,
-            'venue' => '', 'slots' => $slots, 'file' => '登録済みのバンド', 'day_id' => (int)$target['live_day_id'],
-        ]];
         // 疑似タイムテーブルを入れ直したので、名簿 ↔ 枠の自動対応付けをやり直す
         return finish_import_plan($plan);
     }

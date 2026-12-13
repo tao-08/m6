@@ -422,7 +422,7 @@ if ($plan === null): // ==================== アップロード画面 ==========
 <section class="guide">
     <div class="card">
         <h3><?= icon('groups') ?> 名簿だけ</h3>
-        <p class="muted small">名簿のメンバーをバンドに紐付けます。メンバー未登録のバンドはそのまま入れ、登録があるバンドは見比べて入れ直すか選べます。</p>
+        <p class="muted small">ライブの全日程からバンド名で名簿を探し、メンバーを紐付けます。メンバー未登録のバンドはそのまま入れ、登録があるバンドは見比べて入れ直すか選べます。</p>
     </div>
     <div class="card">
         <h3><?= icon('schedule') ?> タイムテーブル</h3>
@@ -691,7 +691,7 @@ if ($plan === null): // ==================== アップロード画面 ==========
     <?= csrf_field() ?>
     <input type="hidden" name="action" value="commit">
     <?php $attachDays = $attach ? attach_live_days($pdo, (int)$attach['live_id']) : [];
-    if ($attach && count($plan['timetables']) > 1): // 追加先を選び直したら、枠の対応付けをやり直す ?>
+    if ($attach && $attach['mode'] !== 'roster' && count($plan['timetables']) > 1): // 追加先を選び直したら、枠の対応付けをやり直す ?>
     <input type="hidden" name="reassign" value="" data-reassign>
     <script>
     document.addEventListener('change', (e) => {
@@ -777,14 +777,14 @@ if ($plan === null): // ==================== アップロード画面 ==========
             </header>
 
             <?php if ($attach): // 登録済みの日程への追加: ライブ名・日程・開催日・会場は決まっているので、入力欄の代わりに追加先だけ出す ?>
-            <p class="attach-target"><?= icon('subdirectory_arrow_right') ?> <?php if (count($plan['timetables']) > 1): ?>
+            <p class="attach-target"><?= icon('subdirectory_arrow_right') ?> <?php if ($attach['mode'] !== 'roster' && count($plan['timetables']) > 1): ?>
                 <select name="tt[<?= $ti ?>][day]" aria-label="追加先の日程" data-attach-day>
                     <option value="">— 追加しない —</option>
                     <?php foreach ($attachDays as $ad): ?>
                         <option value="<?= (int)$ad['live_day_id'] ?>"<?= (int)($tt['day_id'] ?? 0) === (int)$ad['live_day_id'] ? ' selected' : '' ?>><?= h($ad['label'] . ($ad['held_on'] ? ' ' . $ad['held_on'] : '')) ?></option>
                     <?php endforeach; ?>
                 </select>
-                <?php else: ?><strong><?= h(attach_title($attach)) ?></strong><?php endif; ?>
+                <?php else: ?><strong><?= h($attach['mode'] === 'roster' ? attach_title(['label' => $tt['label']] + $attach) : attach_title($attach)) ?></strong><?php endif; ?>
                 <span class="muted small"><?= $attach['mode'] === 'timetable' && empty($attach['from_roster']) ? '出演順・時間・休憩を反映' : (!empty($attach['from_roster']) ? '名簿のバンドを新しく登録' : '名簿を紐付け（登録済みのバンドは見比べて選ぶ）') ?></span></p>
             <!-- 下の JS（setupImportPreview）が「取り込まない」のチェックボックスを前提にしているので、見えない形で置いておく -->
             <input type="checkbox" hidden data-skip aria-hidden="true" tabindex="-1">
