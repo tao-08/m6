@@ -724,7 +724,7 @@ CREATE TABLE change_op (
 
 CREATE TABLE change_unit (
     op_id     INT UNSIGNED                 NOT NULL,
-    unit_type ENUM('live', 'day', 'band', 'member', 'venue', 'artist', 'instrument') NOT NULL,   -- 種類を足すときは lib/history.php の CHANGE_ENTITIES と migrations/167・168
+    unit_type ENUM('live', 'day', 'band', 'member', 'venue', 'artist', 'instrument', 'user') NOT NULL,   -- 種類を足すときは lib/history.php の CHANGE_ENTITIES と migrations/167〜169
     unit_id   INT UNSIGNED                 NOT NULL,
     label     VARCHAR(150)                 NOT NULL,  -- 表示用（2024年度 2月ライブ 1日目「King Gnu」）
     snapshot  MEDIUMBLOB                   NULL,      -- 変更前の行の JSON（圧縮）。NULL = 変更前は無かった

@@ -14,6 +14,7 @@
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/repository.php'; // sync_account_names()
+require_once __DIR__ . '/lib/history.php'; // 変更履歴
 $me = require_admin();
 
 $pdo = db();
@@ -51,8 +52,17 @@ if (is_post()) {
         } elseif ($role !== 'admin' && $target['is_admin'] && $adminCount <= 1) {
             flash('最後の管理者は外せません（先に別の人を管理者にしてください）', 'error');
         } else {
-            $pdo->prepare('UPDATE user_account SET is_admin = ?, is_executive = ? WHERE user_id = ?')
-                ->execute([(int)($role === 'admin'), (int)($role === 'executive'), $userId]);
+            $pdo->beginTransaction();
+            try {
+                $op = change_record($pdo, 'user_role', "{$target['name']} さんの権限を変更", [['user', $userId]]);
+                $pdo->prepare('UPDATE user_account SET is_admin = ?, is_executive = ? WHERE user_id = ?')
+                    ->execute([(int)($role === 'admin'), (int)($role === 'executive'), $userId]);
+                change_discard_if_unchanged($pdo, $op);
+                $pdo->commit();
+            } catch (Throwable $e) {
+                $pdo->rollBack();
+                throw $e;
+            }
             if ($userId === $me['user_id']) {
                 $_SESSION['user']['admin'] = $role === 'admin';
                 $_SESSION['user']['executive'] = $role === 'executive';
@@ -62,7 +72,15 @@ if (is_post()) {
     } elseif ($action === 'link') {
         $memberId = (int)($_POST['member_id'] ?? 0);
         if ($memberId === 0) {
-            $pdo->prepare('UPDATE user_account SET member_id = NULL WHERE user_id = ?')->execute([$userId]);
+            $pdo->beginTransaction();
+            try {
+                change_record($pdo, 'user_link', "{$target['name']} さんのメンバー紐付けを外した", [['user', $userId]]);
+                $pdo->prepare('UPDATE user_account SET member_id = NULL WHERE user_id = ?')->execute([$userId]);
+                $pdo->commit();
+            } catch (Throwable $e) {
+                $pdo->rollBack();
+                throw $e;
+            }
             flash("{$target['name']} さんのメンバー紐付けを外しました");
         } else {
             // 存在するメンバーで、しかも他のアカウントがまだ使っていないこと（member_id は UNIQUE）
@@ -73,8 +91,16 @@ if (is_post()) {
             if ($memberName === false) {
                 flash('そのメンバーは選べません（別のアカウントが紐付いています）', 'error');
             } else {
-                $pdo->prepare('UPDATE user_account SET member_id = ? WHERE user_id = ?')->execute([$memberId, $userId]);
-                sync_account_names($pdo, $memberId); // アカウント名をメンバー名にそろえる
+                $pdo->beginTransaction();
+                try {
+                    change_record($pdo, 'user_link', "{$target['name']} さんを「{$memberName}」と紐付けた", [['user', $userId]]);
+                    $pdo->prepare('UPDATE user_account SET member_id = ? WHERE user_id = ?')->execute([$memberId, $userId]);
+                    sync_account_names($pdo, $memberId); // アカウント名をメンバー名にそろえる
+                    $pdo->commit();
+                } catch (Throwable $e) {
+                    $pdo->rollBack();
+                    throw $e;
+                }
                 flash("{$target['name']} さんを「{$memberName}」と紐付けました");
             }
         }

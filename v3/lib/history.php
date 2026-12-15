@@ -53,6 +53,8 @@ const CHANGE_ACTIONS = [
     'instrument_edit'   => '楽器編集',
     'instrument_merge'  => '楽器統合',
     'instrument_delete' => '楽器削除',
+    'user_role'         => 'アカウントの権限',
+    'user_link'         => 'アカウントとメンバーの紐付け',
 ];
 
 /**
@@ -97,10 +99,22 @@ const CHANGE_ENTITIES = [
         'fields'   => ['name' => '正式名称', 'short_name' => '略称', 'color' => '色', 'sort_order' => '表示順'],
         'lists'    => [],
     ],
+    // アカウント: 権限とメンバーとの紐付けだけを残す。パスワード・メールなどは履歴に入れない（columns に書いた列だけ）。
+    //   アカウントは消えないので（退会は印をつけるだけ）、無いものは作り直さない（existing_only）
+    'user' => [
+        'name'          => 'アカウント',
+        'table'         => 'user_account',
+        'key'           => 'user_id',
+        'children'      => [],
+        'url'           => 'users#user-',
+        'columns'       => ['user_id', 'login_id', 'name', 'is_admin', 'is_executive', 'member_id'],
+        'existing_only' => true,
+        'conflict'      => '紐付け先のメンバーが、ほかのアカウントに紐付いているので戻せません',
+    ],
 ];
 
 /** 一覧・復元で並べる順（親から。バンドは出演者を参照するので最後） */
-const CHANGE_UNIT_ORDER = ['live', 'day', 'venue', 'artist', 'instrument', 'member', 'band'];
+const CHANGE_UNIT_ORDER = ['live', 'day', 'venue', 'artist', 'instrument', 'member', 'user', 'band'];
 
 /**
  * 一覧の絞り込み（?type=）: 種類 => [画面に出す名前, その種類の操作, その種類の change_unit]
@@ -109,6 +123,7 @@ const CHANGE_UNIT_ORDER = ['live', 'day', 'venue', 'artist', 'instrument', 'memb
 const CHANGE_CATEGORIES = [
     'live'   => ['ライブ', null, ['live', 'day', 'band']], // 操作 null = 下のどれにも入らない操作すべて
     'member' => ['メンバー', ['member_add', 'member_edit', 'member_delete', 'member_merge'], ['member']],
+    'user'   => ['アカウント', ['user_role', 'user_link'], ['user']],
     'master' => ['マスタ', ['venue_edit', 'venue_merge', 'venue_delete', 'artist_edit', 'artist_merge', 'artist_delete', 'artist_omnibus',
         'instrument_add', 'instrument_edit', 'instrument_merge', 'instrument_delete'], ['venue', 'artist', 'instrument']],
 ];
@@ -328,7 +343,8 @@ function change_snapshot(PDO $pdo, string $type, int $id): ?array
 function change_entity_snapshot(PDO $pdo, string $type, int $id): ?array
 {
     $def = CHANGE_ENTITIES[$type]; // 表・列の名前は定数だけ
-    $st = $pdo->prepare("SELECT * FROM `{$def['table']}` WHERE `{$def['key']}` = ?");
+    $cols = isset($def['columns']) ? '`' . implode('`, `', $def['columns']) . '`' : '*'; // 列を絞るもの（アカウントはパスワードなどを入れない）
+    $st = $pdo->prepare("SELECT $cols FROM `{$def['table']}` WHERE `{$def['key']}` = ?");
     $st->execute([$id]);
     $row = $st->fetch(PDO::FETCH_ASSOC);
     if (!$row) {
@@ -548,6 +564,9 @@ function restore_entities(PDO $pdo, array $units): int
             }
         }
     }
+    if (!empty($units['user']) && (int)$pdo->query('SELECT COUNT(*) FROM user_account WHERE is_admin = 1 AND deactivated_at IS NULL')->fetchColumn() === 0) {
+        throw new RuntimeException('戻すと管理者がいなくなるので戻せません（先に別の人を管理者にしてください）');
+    }
     return $skipped + restore_member_links($pdo, $links);
 }
 
@@ -559,13 +578,19 @@ function restore_entity(PDO $pdo, string $type, int $id, array $snap): int
 {
     $def = CHANGE_ENTITIES[$type]; // 表・列の名前は定数だけ
     $row = $snap['row'];
+    if (!empty($def['existing_only']) && !change_row_exists($pdo, $def['table'], $def['key'], $id)) {
+        throw new RuntimeException("{$def['name']}「{$row['name']}」がもう無いので戻せません");
+    }
     try {
         change_upsert($pdo, $def['table'], $def['key'], $id, $row);
     } catch (PDOException $e) {
         if ($e->getCode() !== '23000') {
             throw $e;
         }
-        throw new RuntimeException("{$def['name']}「{$row['name']}」と同じ名前が別にあるので戻せません。先にそちらを統合・改名してください");
+        throw new RuntimeException($def['conflict'] ?? "{$def['name']}「{$row['name']}」と同じ名前が別にあるので戻せません。先にそちらを統合・改名してください");
+    }
+    if ($type === 'user' && $row['member_id'] !== null) {
+        sync_account_names($pdo, (int)$row['member_id']); // 紐付けを戻したら、アカウント名もメンバー名にそろえる
     }
     $skipped = 0;
     foreach ($def['children'] as $table => $col) {
@@ -1090,6 +1115,9 @@ function change_diff(PDO $pdo, string $type, ?array $now, array $before, bool $a
     if ($type === 'member') {
         return change_diff_member($pdo, $now, $before);
     }
+    if ($type === 'user') {
+        return change_diff_user($pdo, $now, $before);
+    }
     if (isset(CHANGE_ENTITIES[$type])) {
         return change_diff_entity($type, $now, $before);
     }
@@ -1259,6 +1287,22 @@ function change_list_text(string $table, array $list): string
         sort($lines);
     }
     return implode("\n", $lines); // 1行に1つ
+}
+
+/** アカウントの違い（権限・紐付けるメンバー） */
+function change_diff_user(PDO $pdo, ?array $now, array $before): array
+{
+    $role = static fn(?array $snap): string => $snap === null ? '' : (!empty($snap['row']['is_admin']) ? '管理者' : (!empty($snap['row']['is_executive']) ? '幹部' : '一般'));
+    $member = static fn(?array $snap): string => $snap === null || ($snap['row']['member_id'] ?? null) === null ? '' : change_name($pdo, 'member', (int)$snap['row']['member_id']);
+    $rows = [];
+    foreach ([['権限', $role], ['メンバー', $member]] as [$label, $f]) {
+        $a = $f($now);
+        $b = $f($before);
+        if ($a !== $b) {
+            $rows[] = [$label, $a === '' ? '（なし）' : $a, $b === '' ? '（なし）' : $b];
+        }
+    }
+    return $rows;
 }
 
 /** メンバーの違い。「今」「戻した後」は change_diff と同じ形で返す */
