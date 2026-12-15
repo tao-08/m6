@@ -42,6 +42,17 @@ const CHANGE_ACTIONS = [
     'member_edit'   => 'メンバー編集',
     'member_delete' => 'メンバー削除',
     'member_merge'  => 'メンバー統合',
+    'venue_edit'     => '会場編集',
+    'venue_merge'    => '会場統合',
+    'venue_delete'   => '会場削除',
+    'artist_edit'    => 'アーティスト編集',
+    'artist_merge'   => 'アーティスト統合',
+    'artist_delete'  => 'アーティスト削除',
+    'artist_omnibus' => 'オムニバスにした',
+    'instrument_add'    => '楽器追加',
+    'instrument_edit'   => '楽器編集',
+    'instrument_merge'  => '楽器統合',
+    'instrument_delete' => '楽器削除',
 ];
 
 /**
@@ -59,10 +70,37 @@ const CHANGE_ENTITIES = [
         'children' => ['member_role' => 'member_id', 'member_favorite_album' => 'member_id'],
         'url'      => 'member?id=',
     ],
+    'venue' => [
+        'name'     => '会場',
+        'table'    => 'venue',
+        'key'      => 'venue_id',
+        'children' => ['venue_station' => 'venue_id', 'venue_equipment' => 'venue_id'], // 画像（venue_image）はファイルなので残せない
+        'url'      => 'venue?id=',
+        'fields'   => ['name' => '会場名', 'address' => '住所', 'website_url' => 'Web サイト', 'note' => 'メモ'],
+        'lists'    => ['venue_station' => '最寄り駅', 'venue_equipment' => '機材'],
+    ],
+    'artist' => [
+        'name'     => 'アーティスト',
+        'table'    => 'artist',
+        'key'      => 'artist_id',
+        'children' => ['artist_alias' => 'artist_id'],
+        'url'      => 'artist?id=',
+        'fields'   => ['name' => '名前', 'name_kana' => 'ふりがな'],
+        'lists'    => ['artist_alias' => '別名'],
+    ],
+    'instrument' => [
+        'name'     => '楽器',
+        'table'    => 'instrument',
+        'key'      => 'instrument_id',
+        'children' => [],
+        'url'      => 'instruments#row-',
+        'fields'   => ['name' => '正式名称', 'short_name' => '略称', 'color' => '色', 'sort_order' => '表示順'],
+        'lists'    => [],
+    ],
 ];
 
 /** 一覧・復元で並べる順（親から。バンドは出演者を参照するので最後） */
-const CHANGE_UNIT_ORDER = ['live', 'day', 'member', 'band'];
+const CHANGE_UNIT_ORDER = ['live', 'day', 'venue', 'artist', 'instrument', 'member', 'band'];
 
 /**
  * 一覧の絞り込み（?type=）: 種類 => [画面に出す名前, その種類の操作, その種類の change_unit]
@@ -71,6 +109,8 @@ const CHANGE_UNIT_ORDER = ['live', 'day', 'member', 'band'];
 const CHANGE_CATEGORIES = [
     'live'   => ['ライブ', null, ['live', 'day', 'band']], // 操作 null = 下のどれにも入らない操作すべて
     'member' => ['メンバー', ['member_add', 'member_edit', 'member_delete', 'member_merge'], ['member']],
+    'master' => ['マスタ', ['venue_edit', 'venue_merge', 'venue_delete', 'artist_edit', 'artist_merge', 'artist_delete', 'artist_omnibus',
+        'instrument_add', 'instrument_edit', 'instrument_merge', 'instrument_delete'], ['venue', 'artist', 'instrument']],
 ];
 
 /** 履歴を残す日数。これより古い操作は、新しく記録するときに消す */
@@ -81,7 +121,8 @@ const CHANGE_BAND_CHILDREN = ['band_member', 'band_check_member', 'song', 'song_
 
 /** SQL に名前を入れてよい表（ここに書いたものだけ。外から来た文字は入れない） */
 const CHANGE_TABLES = ['live', 'live_day', 'live_break', 'band', ...CHANGE_BAND_CHILDREN,
-    'artist', 'venue', 'member', 'instrument', 'user_account', 'track', 'member_role', 'member_favorite_album', 'role'];
+    'artist', 'venue', 'member', 'instrument', 'user_account', 'track', 'member_role', 'member_favorite_album', 'role',
+    'venue_station', 'venue_equipment', 'artist_alias', 'song_tab', 'song_part'];
 
 // =====================================================================
 //  記録する
@@ -158,6 +199,54 @@ function change_capture_member_bands(PDO $pdo, int $op, int $memberId): void
     }
 }
 
+/** 会場を使っている日程（統合で付け替わる）をすべて保存する */
+function change_capture_venue_days(PDO $pdo, int $op, int $venueId): void
+{
+    $st = $pdo->prepare('SELECT live_day_id FROM live_day WHERE venue_id = ?');
+    $st->execute([$venueId]);
+    foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $dayId) {
+        change_capture($pdo, $op, 'day', (int)$dayId);
+    }
+}
+
+/** アーティストをコピー元にしているバンドと、曲のアーティストにしているバンドをすべて保存する（統合・オムニバスで付け替わる） */
+function change_capture_artist_bands(PDO $pdo, int $op, int $artistId): void
+{
+    $st = $pdo->prepare('SELECT band_id FROM band WHERE artist_id = ? UNION SELECT band_id FROM song WHERE artist_id = ?');
+    $st->execute([$artistId, $artistId]);
+    foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $bandId) {
+        change_capture($pdo, $op, 'band', (int)$bandId);
+    }
+}
+
+/**
+ * 楽器を使っているバンド（出演・曲ごとの演奏者）をすべて保存する。さらに TAB・パートの楽器を、楽器の snapshot の 'refs' に足す
+ * （TAB・パートは履歴の対象外で、バンドの snapshot に入らないため。統合で付け替わる）。楽器を change_capture した「後」に呼ぶ
+ */
+function change_capture_instrument_uses(PDO $pdo, int $op, int $instrumentId): void
+{
+    $st = $pdo->prepare('SELECT band_id FROM band_member WHERE instrument_id = ?');
+    $st->execute([$instrumentId]);
+    foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $bandId) {
+        change_capture($pdo, $op, 'band', (int)$bandId);
+    }
+    $st = $pdo->prepare("SELECT snapshot FROM change_unit WHERE op_id = ? AND unit_type = 'instrument' AND unit_id = ?");
+    $st->execute([$op, $instrumentId]);
+    $snap = change_decode($st->fetchColumn() ?: null);
+    if ($snap === null) {
+        return;
+    }
+    $refs = [];
+    foreach (['song_tab' => 'tab_id', 'song_part' => 'part_id'] as $table => $key) { // 表・列の名前はこの2つだけ
+        $q = $pdo->prepare("SELECT `$key` FROM `$table` WHERE instrument_id = ?");
+        $q->execute([$instrumentId]);
+        $refs[$table] = array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
+    }
+    $snap['refs'] = $refs;
+    $pdo->prepare("UPDATE change_unit SET snapshot = ? WHERE op_id = ? AND unit_type = 'instrument' AND unit_id = ?")
+        ->execute([change_encode($snap), $op, $instrumentId]);
+}
+
 /**
  * 保存してみたら何も変わっていなかったとき、この操作の記録を消す（変更なしの保存で履歴を埋めない）。
  * 変更した「後」に呼ぶ。後の操作が無い直後なので、今の状態と比べれば分かる
@@ -172,6 +261,20 @@ function change_discard_if_unchanged(PDO $pdo, int $op): bool
     }
     $pdo->prepare('DELETE FROM change_op WHERE op_id = ?')->execute([$op]); // change_unit は CASCADE で一緒に消える
     return true;
+}
+
+/**
+ * 操作を1つ始めて、変更前の状態をまとめて残す。変更する「前」に、トランザクションの中で呼ぶ
+ * @param array<int, array{0: string, 1: int}> $units [[種類, ID], ...]（例: [['venue', 3]]）
+ * @return int op_id
+ */
+function change_record(PDO $pdo, string $action, string $summary, array $units, ?int $liveId = null): int
+{
+    $op = change_begin($pdo, $action, $summary, $liveId);
+    foreach ($units as [$type, $id]) {
+        change_capture($pdo, $op, $type, (int)$id);
+    }
+    return $op;
 }
 
 function change_has_unit(PDO $pdo, int $op, string $type, int $id): bool
@@ -375,21 +478,12 @@ function restore_change_op(PDO $pdo, int $opId): array
             }
         }
 
-        // 3. 変更前の状態を入れ直す（親から順に）
+        // 3. 変更前の状態を入れ直す（親から順に）。会場・アーティスト・楽器・メンバーは、日程・バンドが参照するので先に
+        $skipped += restore_entities($pdo, $units);
         foreach (array_filter($units['live']) as $id => $snap) {
             restore_live_row($pdo, $id, $snap['live']);
         }
         restore_days($pdo, array_filter($units['day']));
-        $links = []; // メンバー ID => アカウント ID（戻した後に付け直す）
-        foreach (CHANGE_ENTITIES as $type => $def) {
-            foreach (array_filter($units[$type]) as $id => $snap) {
-                $skipped += restore_entity($pdo, $type, $id, $snap);
-                if ($type === 'member') {
-                    $links[$id] = $snap['user_id'] ?? null;
-                }
-            }
-        }
-        $skipped += restore_member_links($pdo, $links);
         // バンドは元の出演順の小さい順に戻す（1組ずつ「元の位置」へ差し込むので、前から入れれば全部が元の並びになる）
         $bands = array_filter($units['band']);
         uksort($bands, static fn($a, $b) => [$bands[$a]['band']['live_day_id'], $bands[$a]['band']['play_order']]
@@ -430,7 +524,35 @@ function delete_entity(PDO $pdo, string $type, int $id): void
 }
 
 /**
- * CHANGE_ENTITIES のものを1つ、前の状態に戻す（同じ ID で入れ直す）。
+ * CHANGE_ENTITIES のもの（メンバー・会場・アーティスト・楽器）を、まとめて前の状態に戻す。
+ *   先に全部の子の行を消してから入れ直す（統合で別のものに移った別名などが、戻す順番でぶつからないように）
+ * @param array<string, array<int, ?array>> $units 種類 => [id => snapshot]
+ * @return int 参照先が消えていて入れられなかった行の数
+ */
+function restore_entities(PDO $pdo, array $units): int
+{
+    $skipped = 0;
+    $links = []; // メンバー ID => アカウント ID（戻した後に付け直す）
+    foreach (CHANGE_ENTITIES as $type => $def) {
+        foreach (array_filter($units[$type]) as $id => $snap) {
+            foreach ($def['children'] as $table => $col) { // 表・列の名前は定数だけ
+                $pdo->prepare("DELETE FROM `$table` WHERE `$col` = ?")->execute([$id]);
+            }
+        }
+    }
+    foreach (CHANGE_ENTITIES as $type => $def) {
+        foreach (array_filter($units[$type]) as $id => $snap) {
+            $skipped += restore_entity($pdo, $type, $id, $snap);
+            if ($type === 'member') {
+                $links[$id] = $snap['user_id'] ?? null;
+            }
+        }
+    }
+    return $skipped + restore_member_links($pdo, $links);
+}
+
+/**
+ * CHANGE_ENTITIES のものを1つ、前の状態に戻す（同じ ID で入れ直す。子の行は restore_entities が先に消してある）
  * @return int 参照先が消えていて入れられなかった行の数
  */
 function restore_entity(PDO $pdo, string $type, int $id, array $snap): int
@@ -447,7 +569,6 @@ function restore_entity(PDO $pdo, string $type, int $id, array $snap): int
     }
     $skipped = 0;
     foreach ($def['children'] as $table => $col) {
-        $pdo->prepare("DELETE FROM `$table` WHERE `$col` = ?")->execute([$id]);
         foreach ($snap[$table] ?? [] as $r) {
             try {
                 change_insert($pdo, $table, $r);
@@ -458,6 +579,15 @@ function restore_entity(PDO $pdo, string $type, int $id, array $snap): int
                 $skipped++;
             }
         }
+    }
+    // 楽器の統合で付け替わった TAB・パートの楽器を戻す（change_capture_instrument_uses が入れた 'refs'）
+    foreach ($snap['refs'] ?? [] as $table => $ids) {
+        if (!$ids || !in_array($table, ['song_tab', 'song_part'], true)) {
+            continue;
+        }
+        $key = $table === 'song_tab' ? 'tab_id' : 'part_id';
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $pdo->prepare("UPDATE `$table` SET instrument_id = ? WHERE `$key` IN ($in)")->execute([$id, ...$ids]);
     }
     return $skipped;
 }
@@ -960,6 +1090,9 @@ function change_diff(PDO $pdo, string $type, ?array $now, array $before, bool $a
     if ($type === 'member') {
         return change_diff_member($pdo, $now, $before);
     }
+    if (isset(CHANGE_ENTITIES[$type])) {
+        return change_diff_entity($type, $now, $before);
+    }
 
     if ($type === 'live') {
         $n = $now['live'] ?? null;
@@ -1080,6 +1213,52 @@ function change_diff(PDO $pdo, string $type, ?array $now, array $before, bool $a
         $rows[] = ['曲ごとの演奏者', count($now['song_performer'] ?? []) . '件', count($before['song_performer']) . '件'];
     }
     return $rows;
+}
+
+/**
+ * 会場・アーティスト・楽器の違い（CHANGE_ENTITIES の fields と lists で比べる）。「今」「戻した後」は change_diff と同じ形で返す
+ */
+function change_diff_entity(string $type, ?array $now, array $before): array
+{
+    $def = CHANGE_ENTITIES[$type];
+    $rows = [];
+    $add = static function (string $name, string $a, string $b) use (&$rows): void {
+        if ($a !== $b) {
+            $rows[] = [$name, $a === '' ? '（なし）' : $a, $b === '' ? '（なし）' : $b];
+        }
+    };
+    $n = $now['row'] ?? null;
+    $b = $before['row'];
+    foreach ($def['fields'] as $col => $label) {
+        $add($label, $n === null ? '' : (string)($n[$col] ?? ''), (string)($b[$col] ?? ''));
+    }
+    foreach ($def['lists'] as $table => $label) {
+        $add($label, change_list_text($table, $now[$table] ?? []), change_list_text($table, $before[$table] ?? []));
+    }
+    return $rows;
+}
+
+/** 子の表の行を、1行に1つの文字にする（会場の最寄り駅・機材、アーティストの別名） */
+function change_list_text(string $table, array $list): string
+{
+    $lines = [];
+    if ($table === 'venue_station' || $table === 'venue_equipment') {
+        usort($list, static fn($x, $y) => $x['sort_order'] <=> $y['sort_order']);
+    }
+    foreach ($list as $r) {
+        $lines[] = match ($table) {
+            'venue_station'   => $r['station_name'] . '駅 徒歩' . $r['walk_minutes'] . '分',
+            'venue_equipment' => trim($r['category'] . ' ' . ($r['maker'] ?? '') . ' ' . $r['model_name']
+                . (($r['cabinet'] ?? '') !== '' ? ' ' . $r['cabinet'] : '') . ((int)$r['quantity'] > 1 ? ' ×' . $r['quantity'] : '')
+                . (($r['note'] ?? '') !== '' ? '（' . $r['note'] . '）' : '')),
+            'artist_alias'    => $r['name'],
+            default           => '',
+        };
+    }
+    if ($table === 'artist_alias') {
+        sort($lines);
+    }
+    return implode("\n", $lines); // 1行に1つ
 }
 
 /** メンバーの違い。「今」「戻した後」は change_diff と同じ形で返す */

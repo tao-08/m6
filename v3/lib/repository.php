@@ -406,7 +406,8 @@ const OTHER_INSTRUMENT_ID = 10;
  */
 function merge_instrument(PDO $pdo, int $fromId, int $toId): void
 {
-    $pdo->beginTransaction();
+    $own = !$pdo->inTransaction(); // 呼ぶ側がトランザクションを張っていれば、そちらに任せる（変更履歴と一緒に確定・取り消しするため）
+    $own && $pdo->beginTransaction();
     try {
         // 1) 出演記録: 統合先の楽器の行を作る（もうあれば IGNORE で飛ばす）
         $pdo->prepare('INSERT IGNORE INTO band_member (band_id, member_id, instrument_id)
@@ -421,9 +422,9 @@ function merge_instrument(PDO $pdo, int $fromId, int $toId): void
         $pdo->prepare('UPDATE song_part SET instrument_id = ? WHERE instrument_id = ?')->execute([$toId, $fromId]);
         // 5) 楽器を消す
         $pdo->prepare('DELETE FROM instrument WHERE instrument_id = ?')->execute([$fromId]);
-        $pdo->commit();
+        $own && $pdo->commit();
     } catch (Throwable $e) {
-        $pdo->rollBack(); // 全部なかったことにする
+        $own && $pdo->rollBack(); // 全部なかったことにする
         throw $e;
     }
 }

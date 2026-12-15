@@ -21,6 +21,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/api.php';
 require_once __DIR__ . '/lib/albums.php'; // album_match_key（別称の表記ゆれ判定）
+require_once __DIR__ . '/lib/history.php'; // 変更履歴
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -49,7 +50,16 @@ if ($field === 'name') {
     if ($dup->fetchColumn()) {
         fail(409, "「{$value}」というアーティストはすでにあります（まとめるときは「統合」を使ってください）");
     }
-    $pdo->prepare('UPDATE artist SET name = ? WHERE artist_id = ?')->execute([$value, $artistId]);
+    $pdo->beginTransaction();
+    try {
+        $op = change_record($pdo, 'artist_edit', "アーティスト「{$current}」を更新", [['artist', $artistId]]);
+        $pdo->prepare('UPDATE artist SET name = ? WHERE artist_id = ?')->execute([$value, $artistId]);
+        change_discard_if_unchanged($pdo, $op);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
     api_ok(['value' => $value]);
 }
 
@@ -58,7 +68,16 @@ if ($field === 'name_kana') {
     if (mb_strlen($value) > 100) {
         fail(400, 'ふりがなは100文字以内にしてください');
     }
-    $pdo->prepare('UPDATE artist SET name_kana = ? WHERE artist_id = ?')->execute([$value !== '' ? $value : null, $artistId]);
+    $pdo->beginTransaction();
+    try {
+        $op = change_record($pdo, 'artist_edit', "アーティスト「{$current}」を更新", [['artist', $artistId]]);
+        $pdo->prepare('UPDATE artist SET name_kana = ? WHERE artist_id = ?')->execute([$value !== '' ? $value : null, $artistId]);
+        change_discard_if_unchanged($pdo, $op);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
     api_ok(['value' => $value]);
 }
 
@@ -94,11 +113,13 @@ if ($field === 'aliases') {
     // 全部消してから入れ直す（途中で失敗しても元に戻るようにトランザクション）。主キー name は大文字小文字を区別しないので INSERT IGNORE
     $pdo->beginTransaction();
     try {
+        $op = change_record($pdo, 'artist_edit', "アーティスト「{$current}」の別称を更新", [['artist', $artistId]]);
         $pdo->prepare('DELETE FROM artist_alias WHERE artist_id = ?')->execute([$artistId]);
         $ins = $pdo->prepare('INSERT IGNORE INTO artist_alias (name, artist_id) VALUES (?, ?)');
         foreach ($list as $alias) {
             $ins->execute([$alias, $artistId]);
         }
+        change_discard_if_unchanged($pdo, $op);
         $pdo->commit();
     } catch (Throwable $e) {
         $pdo->rollBack();

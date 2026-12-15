@@ -37,6 +37,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/repository.php';
 require_once __DIR__ . '/lib/attach_image.php';
+require_once __DIR__ . '/lib/history.php'; // 変更履歴
 require_admin();
 
 // アーティストタブの並べ替え: 列 => [比べる列, 最初に押したときの向き]
@@ -99,7 +100,15 @@ if (is_post()) {
             } elseif ($dup->fetchColumn()) {
                 flash("「{$name}」という会場はすでにあります（まとめるときは「統合」を使ってください）", 'error');
             } elseif ($name !== $target['name']) {
-                $pdo->prepare('UPDATE venue SET name = ? WHERE venue_id = ?')->execute([$name, $id]);
+                $pdo->beginTransaction();
+                try {
+                    change_record($pdo, 'venue_edit', "会場「{$target['name']}」を「{$name}」に改名", [['venue', $id]]);
+                    $pdo->prepare('UPDATE venue SET name = ? WHERE venue_id = ?')->execute([$name, $id]);
+                    $pdo->commit();
+                } catch (Throwable $e) {
+                    $pdo->rollBack();
+                    throw $e;
+                }
                 flash("「{$target['name']}」を「{$name}」に変更しました");
             }
         } elseif ($action === 'merge') {
@@ -116,6 +125,8 @@ if (is_post()) {
                 $files = attach_files_of($pdo, 'venue', [$id]); // 画像の行は CASCADE で消えるので、ファイル名を先に集める
                 $pdo->beginTransaction();
                 try {
+                    $op = change_record($pdo, 'venue_merge', "会場「{$target['name']}」を「{$toName}」に統合", [['venue', $id]]);
+                    change_capture_venue_days($pdo, $op, $id); // 付け替わる日程
                     $pdo->prepare('UPDATE live_day SET venue_id = ? WHERE venue_id = ?')->execute([$toId, $id]);
                     $pdo->prepare('DELETE FROM venue WHERE venue_id = ?')->execute([$id]);
                     $pdo->commit();
@@ -131,7 +142,15 @@ if (is_post()) {
                 flash("「{$target['name']}」は {$target['used']} 件の日程で使われているので消せません", 'error');
             } else {
                 $files = attach_files_of($pdo, 'venue', [$id]);
-                $pdo->prepare('DELETE FROM venue WHERE venue_id = ?')->execute([$id]);
+                $pdo->beginTransaction();
+                try {
+                    change_record($pdo, 'venue_delete', "会場「{$target['name']}」を削除", [['venue', $id]]);
+                    $pdo->prepare('DELETE FROM venue WHERE venue_id = ?')->execute([$id]);
+                    $pdo->commit();
+                } catch (Throwable $e) {
+                    $pdo->rollBack();
+                    throw $e;
+                }
                 array_map('live_image_unlink', $files);
                 flash("「{$target['name']}」を消しました");
             }
@@ -230,6 +249,14 @@ if (is_post()) {
             } else {
                 $pdo->beginTransaction();
                 try {
+                    $op = change_begin($pdo, 'artist_omnibus', 'アーティスト ' . count($ids) . '件のバンドをオムニバスにした');
+                    foreach ($ids as $artistId) { // 変わるバンド（コピー元がこのアーティストの非オムニバス）の変更前
+                        $st = $pdo->prepare('SELECT band_id FROM band WHERE is_omnibus = 0 AND artist_id = ?');
+                        $st->execute([(int)$artistId]);
+                        foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $bandId) {
+                            change_capture($pdo, $op, 'band', (int)$bandId);
+                        }
+                    }
                     $n = make_bands_omnibus($pdo, $ids);
                     $pdo->commit();
                 } catch (Throwable $e) {
@@ -259,6 +286,8 @@ if (is_post()) {
             } else {
                 $pdo->beginTransaction();
                 try {
+                    $op = change_record($pdo, 'artist_merge', "アーティスト「{$target['name']}」を「{$toName}」に統合", [['artist', $id], ['artist', $toId]]);
+                    change_capture_artist_bands($pdo, $op, $id);
                     merge_artist($pdo, $id, $toId);
                     $pdo->commit();
                 } catch (Throwable $e) {
@@ -271,7 +300,15 @@ if (is_post()) {
             if ((int)$target['used'] > 0) {
                 flash("「{$target['name']}」は {$target['used']} 組のバンドで使われているので消せません", 'error');
             } else {
-                $pdo->prepare('DELETE FROM artist WHERE artist_id = ?')->execute([$id]);
+                $pdo->beginTransaction();
+                try {
+                    change_record($pdo, 'artist_delete', "アーティスト「{$target['name']}」を削除", [['artist', $id]]);
+                    $pdo->prepare('DELETE FROM artist WHERE artist_id = ?')->execute([$id]);
+                    $pdo->commit();
+                } catch (Throwable $e) {
+                    $pdo->rollBack();
+                    throw $e;
+                }
                 flash("「{$target['name']}」を消しました");
             }
         }

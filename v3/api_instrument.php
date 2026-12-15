@@ -18,6 +18,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/api.php';
 require_once __DIR__ . '/lib/repository.php';
+require_once __DIR__ . '/lib/history.php'; // 変更履歴
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -40,7 +41,20 @@ if (mb_strtolower($shortName) === 'etc') {
 }
 
 try {
-    echo json_encode(create_instrument(db(), $shortName, $name), JSON_UNESCAPED_UNICODE);
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $made = create_instrument($pdo, $shortName, $name);
+        if (!$made['existed']) { // 新しく作ったときだけ履歴に残す
+            $op = change_begin($pdo, 'instrument_add', "楽器「{$made['name']}（{$made['short_name']}）」を追加");
+            change_created($pdo, $op, 'instrument', $made['instrument_id']);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+    echo json_encode($made, JSON_UNESCAPED_UNICODE);
 } catch (PDOException $e) {
     // instrument_id は TINYINT（最大255）なので、楽器が増えすぎるとここに来る
     fail(500, config('debug') ? $e->getMessage() : '楽器を追加できませんでした');

@@ -21,6 +21,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/api.php';
 require_once __DIR__ . '/lib/repository.php'; // tt_width など
+require_once __DIR__ . '/lib/history.php'; // 変更履歴
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -71,5 +72,14 @@ if ($field === 'short_name') {
 
 // $field は上の if で決まった3つのどれかだけ（入力値をそのまま列名に使わない）なので、SQL に直接入れても安全
 $column = ['short_name' => 'short_name', 'name' => 'name', 'color' => 'color'][$field];
-$pdo->prepare("UPDATE instrument SET {$column} = ? WHERE instrument_id = ?")->execute([$value, $id]);
+$pdo->beginTransaction();
+try {
+    $op = change_record($pdo, 'instrument_edit', "楽器「{$target['name']}」を更新", [['instrument', $id]]);
+    $pdo->prepare("UPDATE instrument SET {$column} = ? WHERE instrument_id = ?")->execute([$value, $id]);
+    change_discard_if_unchanged($pdo, $op);
+    $pdo->commit();
+} catch (Throwable $e) {
+    $pdo->rollBack();
+    throw $e;
+}
 api_ok(['value' => $value]);

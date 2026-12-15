@@ -14,6 +14,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_admin();
 require_once __DIR__ . '/lib/claude.php';
+require_once __DIR__ . '/lib/history.php'; // 変更履歴
 $pdo = db();
 
 $kind = ($_GET['kind'] ?? '') === 'song' ? 'song' : 'artist';
@@ -43,12 +44,32 @@ if (is_post()) {
             ? $pdo->prepare('INSERT IGNORE INTO song_kana (kana, title) VALUES (?, ?)')
             : $pdo->prepare('UPDATE artist SET name_kana = ? WHERE name = ? AND name_kana IS NULL');
         $saved = 0;
-        foreach (array_keys($_SESSION['kana_review'][$kind] ?? []) as $i => $name) {
-            $k = trim((string)($_POST['kana'][$i] ?? ''));
-            if ($k !== '' && mb_strlen($k) <= 100) {
-                $st->execute([$k, (string)$name]); // 「1975」のような名前はキーが int になる
-                $saved += $st->rowCount();
+        $pdo->beginTransaction();
+        try {
+            $op = $kind === 'song' ? null : change_begin($pdo, 'artist_edit', 'アーティストのふりがなをまとめて保存');
+            $find = $pdo->prepare('SELECT artist_id FROM artist WHERE name = ? AND name_kana IS NULL');
+            foreach (array_keys($_SESSION['kana_review'][$kind] ?? []) as $i => $name) {
+                $k = trim((string)($_POST['kana'][$i] ?? ''));
+                if ($k !== '' && mb_strlen($k) <= 100) {
+                    if ($op !== null) { // 変わるアーティスト（ふりがなが空のもの）の変更前
+                        $find->execute([(string)$name]);
+                        if (($artistId = $find->fetchColumn()) !== false) {
+                            change_capture($pdo, $op, 'artist', (int)$artistId);
+                        }
+                    }
+                    $st->execute([$k, (string)$name]); // 「1975」のような名前はキーが int になる
+                    $saved += $st->rowCount();
+                }
             }
+            if ($op !== null && $saved === 0) {
+                change_discard_if_unchanged($pdo, $op);
+            } elseif ($op !== null) {
+                change_set_summary($pdo, $op, "アーティスト {$saved}件のふりがなを保存");
+            }
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
         }
         $left = count(kana_needing($pdo, $kind));
         flash("{$saved}件のふりがなを保存しました" . ($left > 0 ? "。残り {$left} 件" : ''));

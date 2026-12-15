@@ -27,6 +27,7 @@
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/repository.php';
+require_once __DIR__ . '/lib/history.php'; // 変更履歴
 require_admin();
 
 $pdo = db();
@@ -60,8 +61,17 @@ if (is_post()) {
         } elseif (!is_hex_color($color)) {
             flash('色が正しくありません', 'error');
         } else {
-            $new = create_instrument($pdo, $short, $name); // 表示順は「その他」の手前に入る
-            $pdo->prepare('UPDATE instrument SET color = ? WHERE instrument_id = ?')->execute([$color, $new['instrument_id']]);
+            $pdo->beginTransaction();
+            try {
+                $new = create_instrument($pdo, $short, $name); // 表示順は「その他」の手前に入る
+                $pdo->prepare('UPDATE instrument SET color = ? WHERE instrument_id = ?')->execute([$color, $new['instrument_id']]);
+                $op = change_begin($pdo, 'instrument_add', "楽器「{$name}（{$short}）」を追加");
+                change_created($pdo, $op, 'instrument', $new['instrument_id']);
+                $pdo->commit();
+            } catch (Throwable $e) {
+                $pdo->rollBack();
+                throw $e;
+            }
             flash("「{$name}（{$short}）」を追加しました");
             redirect('instruments#row-' . $new['instrument_id']);
         }
@@ -81,7 +91,15 @@ if (is_post()) {
     } elseif ($action === 'delete') {
         $used = (int)$target['used'];
         if ($used === 0) {
-            $pdo->prepare('DELETE FROM instrument WHERE instrument_id = ?')->execute([$id]);
+            $pdo->beginTransaction();
+            try {
+                change_record($pdo, 'instrument_delete', "楽器「{$target['name']}（{$target['short_name']}）」を削除", [['instrument', $id]]);
+                $pdo->prepare('DELETE FROM instrument WHERE instrument_id = ?')->execute([$id]);
+                $pdo->commit();
+            } catch (Throwable $e) {
+                $pdo->rollBack();
+                throw $e;
+            }
             flash("「{$target['name']}（{$target['short_name']}）」を削除しました");
         } else {
             // 使われている楽器 → 統合先に付け替えてから消す
@@ -92,7 +110,16 @@ if (is_post()) {
             if (!$toRow || $toId === $id) {
                 flash('統合先の楽器を選んでください', 'error');
             } else {
-                merge_instrument($pdo, $id, $toId);
+                $pdo->beginTransaction();
+                try {
+                    $op = change_record($pdo, 'instrument_merge', "楽器「{$target['name']}」を「{$toRow['name']}」に統合", [['instrument', $id]]);
+                    change_capture_instrument_uses($pdo, $op, $id); // 付け替わる出演・TAB・パート
+                    merge_instrument($pdo, $id, $toId);
+                    $pdo->commit();
+                } catch (Throwable $e) {
+                    $pdo->rollBack();
+                    throw $e;
+                }
                 flash("「{$target['name']}」を「{$toRow['name']}（{$toRow['short_name']}）」に統合して削除しました（{$used} 件を付け替え）");
             }
         }

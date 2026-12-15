@@ -11,6 +11,7 @@
  * =====================================================================
  */
 declare(strict_types=1);
+require_once __DIR__ . '/history.php'; // 変更履歴
 require_once __DIR__ . '/studio_ai.php'; // モデル一覧・文字列の検証・画像の縮小など共通の部品を使い回す
 
 /** 機材の区分（この順に表示する。DB には文字列で入れるので、ここにある名前以外は受け付けない） */
@@ -198,6 +199,9 @@ function venue_ai_apply(PDO $pdo, int $venueId, array $prop, array $sections): v
 {
     $pdo->beginTransaction();
     try {
+        $st = $pdo->prepare('SELECT name FROM venue WHERE venue_id = ?');
+        $st->execute([$venueId]);
+        $op = change_record($pdo, 'venue_edit', '会場「' . (string)$st->fetchColumn() . '」をAIの提案で更新', [['venue', $venueId]]);
         if (in_array('info', $sections, true) && $prop['info']) {
             $set = [];
             $args = [];
@@ -225,6 +229,7 @@ function venue_ai_apply(PDO $pdo, int $venueId, array $prop, array $sections): v
                 $ins->execute([$venueId, $e['category'], $e['maker'], $e['model_name'], $e['note'], $e['cabinet'], $e['quantity'], $i + 1]);
             }
         }
+        change_discard_if_unchanged($pdo, $op);
         $pdo->commit();
     } catch (Throwable $e) {
         $pdo->rollBack();

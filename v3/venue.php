@@ -21,6 +21,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/attach_image.php';
 require_once __DIR__ . '/lib/venue_ai.php'; // 機材の区分（VENUE_EQUIP_CATEGORIES）と、AIで入力
+require_once __DIR__ . '/lib/history.php'; // 変更履歴
 require_login();
 $pdo = db();
 
@@ -52,8 +53,17 @@ if (is_post()) {
         } elseif (mb_strlen($note) > 1000) {
             flash('メモが長すぎます', 'error');
         } else {
-            $pdo->prepare('UPDATE venue SET website_url = ?, address = ?, note = ? WHERE venue_id = ?')
-                ->execute([$url === '' ? null : $url, $address === '' ? null : $address, $note === '' ? null : $note, $venueId]);
+            $pdo->beginTransaction();
+            try {
+                $op = change_record($pdo, 'venue_edit', "会場「{$venue['name']}」を更新", [['venue', $venueId]]);
+                $pdo->prepare('UPDATE venue SET website_url = ?, address = ?, note = ? WHERE venue_id = ?')
+                    ->execute([$url === '' ? null : $url, $address === '' ? null : $address, $note === '' ? null : $note, $venueId]);
+                change_discard_if_unchanged($pdo, $op);
+                $pdo->commit();
+            } catch (Throwable $e) {
+                $pdo->rollBack();
+                throw $e;
+            }
             flash('保存しました');
         }
         redirect($self);
@@ -140,6 +150,7 @@ if (is_post()) {
         }
         $pdo->beginTransaction();
         try {
+            $op = change_record($pdo, 'venue_edit', "会場「{$venue['name']}」の最寄り駅を更新", [['venue', $venueId]]);
             $order = 0;
             foreach ($rows as [$id, $name, $m]) {
                 if ($id !== 0 && $name === null) {
@@ -152,6 +163,7 @@ if (is_post()) {
                         ->execute([$venueId, $name, $m, ++$order]);
                 }
             }
+            change_discard_if_unchanged($pdo, $op);
             $pdo->commit();
         } catch (Throwable $e) {
             $pdo->rollBack();
@@ -202,6 +214,7 @@ if (is_post()) {
         }
         $pdo->beginTransaction();
         try {
+            $op = change_record($pdo, 'venue_edit', "会場「{$venue['name']}」の機材を更新", [['venue', $venueId]]);
             $order = 0;
             foreach ($rows as [$id, $cat, $maker, $model, $note, $cab, $q]) {
                 if ($id !== 0 && $model === null) {
@@ -214,6 +227,7 @@ if (is_post()) {
                         ->execute([$venueId, $cat, $maker, $model, $note, $cab, $q, ++$order]);
                 }
             }
+            change_discard_if_unchanged($pdo, $op);
             $pdo->commit();
         } catch (Throwable $e) {
             $pdo->rollBack();
