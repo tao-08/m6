@@ -644,13 +644,36 @@ function setupGradeSlot() {
 }
 
 /* ---------------------------------------------------------------------
+ * メンバー一覧のスマホ用タブ（[data-member-view]）: 楽器・アルバム・出演数のどれを表に出すかを切り替える
+ *   table[data-view] を書き換えるだけ。どの列を隠すかは app.css（.table--members[data-view=…]）が決める
+ *   見出しで出演・ライブ・トリに並べ替えたら、出演数に切り替える（並べた数字が見えるように）
+ * ------------------------------------------------------------------- */
+function setupMemberView() {
+  const bar = document.querySelector('[data-member-view]');
+  const table = document.querySelector('.table--members');
+  if (!bar || !table) return;
+  const tabs = [...bar.querySelectorAll('[data-view]')];
+  const show = (view) => {
+    table.dataset.view = view;
+    tabs.forEach((t) => {
+      const on = t.dataset.view === view;
+      t.classList.toggle('is-active', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+  };
+  tabs.forEach((t) => t.addEventListener('click', () => show(t.dataset.view)));
+  table.addEventListener('client-sort', (e) => {
+    if (['bands', 'lives', 'headliners'].includes(e.detail.sort)) show('count');
+  });
+}
+
+/* ---------------------------------------------------------------------
  * 再読み込みなしで並べ替える表（table[data-client-sort]。ユーザー管理・メンバー・アーティスト・マスター管理）
  *   並び方ごとの行の位置は PHP が計算して tr[data-pos] に入れてある（lib/bootstrap.php の sort_positions）。
  *   JS は比べ方を持たず、その番号の順に行を並べ直すだけ（開いたときの PHP の並びと必ず同じになる）
  *   見出しの button[data-sort=列][data-sort-first=最初の向き] を押すたびに 最初の向き → 逆の向き
  *     table[data-sort-clear] なら、その次で解除（いつもの並び = data-pos の '' ）
  *   並べ替えたら URL を ?sort=&dir= に書き換える（再読み込み・共有しても同じ並び。PHP が同じ GET で並べる）
- *     button[data-sort-clear-scroll] の列を解除したときは ?scroll=end も付ける（メンバー一覧: 表を右端に置いたまま開く）
  *     table[data-sort-save=URL] なら、そこにも ?sort=&dir= を送ってサーバーに覚えてもらう（マスター管理）
  *   並べ替えたら table に client-sort イベントを出す（メンバー一覧の # の付け直しが聞いている）
  * ------------------------------------------------------------------- */
@@ -670,10 +693,9 @@ function setupClientSort() {
       const col = btn.dataset.sort;
       const first = btn.dataset.sortFirst || 'asc';
       const flip = first === 'asc' ? 'desc' : 'asc';
-      let cleared = false;
       if (sort !== col) [sort, dir] = [col, first];
       else if (dir === first) dir = flip;
-      else if ('sortClear' in table.dataset) { [sort, dir] = ['', '']; cleared = true; }
+      else if ('sortClear' in table.dataset) [sort, dir] = ['', ''];
       else dir = first;
 
       const key = sort ? `${sort}:${dir}` : '';
@@ -688,12 +710,10 @@ function setupClientSort() {
       });
 
       const url = new URL(location.href);
-      ['sort', 'dir', 'scroll'].forEach((k) => url.searchParams.delete(k));
+      ['sort', 'dir'].forEach((k) => url.searchParams.delete(k));
       if (sort) {
         url.searchParams.set('sort', sort);
         url.searchParams.set('dir', dir);
-      } else if (cleared && 'sortClearScroll' in btn.dataset) {
-        url.searchParams.set('scroll', 'end');
       }
       history.replaceState(history.state, '', url);
       if (table.dataset.sortSave && sort) {
@@ -703,20 +723,6 @@ function setupClientSort() {
       animateIn(rows, 120);
     }));
   });
-}
-
-/* ---------------------------------------------------------------------
- * 横にはみ出す表を、右端まで動かした状態で開く（data-scroll-end）
- *   はみ出していない（パソコンの幅）ときは、動かす先が無いので何も変わらない
- * ------------------------------------------------------------------- */
-function setupScrollEnd() {
-  const boxes = document.querySelectorAll('[data-scroll-end]');
-  if (!boxes.length) return;
-  const toEnd = () => boxes.forEach((box) => { box.scrollLeft = box.scrollWidth; });
-  toEnd();
-  // 文字（Web フォント）が読み込まれると表の幅が広がって右端がずれるので、読み込み後にもう一度
-  document.fonts?.ready.then(toEnd);
-  window.addEventListener('load', toEnd, { once: true });
 }
 
 /* ---------------------------------------------------------------------
