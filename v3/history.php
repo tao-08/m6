@@ -178,7 +178,7 @@ $kindGroups = [
     'board' => ['掲示板', ['board_category_edit', 'board_thread_edit', 'board_post_edit', 'comment_edit']],
     'tab' => ['TAB', ['song_part_edit', 'song_meta_edit', 'song_link_edit', 'img_song_tab_edit', 'img_song_meta_edit']],
     'other' => ['その他', ['role_edit', 'venue_edit', 'instrument_edit', 'artist_edit', 'song_catalog_edit', 'sheet_template_edit',
-        'notice_edit', 'special_edit', 'img_notice_edit', 'img_band_edit', 'img_band_audio_edit', 'img_venue_edit']], // 係・会場・楽器・アーティスト・曲カタログ・型紙
+        'notice_edit', 'special_edit', 'img_notice_edit', 'img_band_edit', 'img_band_audio_edit', 'img_venue_edit', 'restore']], // 係・会場・楽器・アーティスト・曲カタログ・型紙・元に戻した記録
 ];
 $kind = isset($kindGroups[(string)($_GET['kind'] ?? '')]) ? (string)$_GET['kind'] : '';
 $conds = [];

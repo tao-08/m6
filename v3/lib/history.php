@@ -79,7 +79,7 @@ const CHANGE_TABLES = ['live', 'live_day', 'live_break', 'band', ...CHANGE_BAND_
     'song_catalog', 'sheet_template', 'sheet_template_venue', 'board_category', 'board_thread', 'board_post',
     'notice', 'notice_image', 'notice_read', 'special_content', 'special_view_year', 'comment', 'eat_place',
     'song_part', 'song_meta', 'song_meta_image', 'song_tab_image', 'song_link', 'song_link_practice', 'song_link_chapter', 'song_link_shared_mark',
-    'band_image', 'band_audio', 'venue_image', 'live_image']; // マスター（history_master.php）の表は change_columns で列を引く
+    'band_image', 'band_audio', 'venue_image', 'live_image', 'venue_station', 'venue_equipment']; // マスター（history_master.php）の表は change_columns で列を引く
 
 // =====================================================================
 //  記録する

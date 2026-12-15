@@ -14,6 +14,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_admin();
 require_once __DIR__ . '/lib/claude.php';
+require_once __DIR__ . '/lib/history.php'; // 変更履歴（lib/history_master.php）
 $pdo = db();
 
 $kind = ($_GET['kind'] ?? '') === 'song' ? 'song' : 'artist';
@@ -43,12 +44,32 @@ if (is_post()) {
             ? $pdo->prepare('INSERT IGNORE INTO song_kana (kana, title) VALUES (?, ?)')
             : $pdo->prepare('UPDATE artist SET name_kana = ? WHERE name = ? AND name_kana IS NULL');
         $saved = 0;
+        $pairs = []; // [名前, 読み]（空欄・長すぎるものを除く）
         foreach (array_keys($_SESSION['kana_review'][$kind] ?? []) as $i => $name) {
             $k = trim((string)($_POST['kana'][$i] ?? ''));
             if ($k !== '' && mb_strlen($k) <= 100) {
-                $st->execute([$k, (string)$name]); // 「1975」のような名前はキーが int になる
+                $pairs[] = [(string)$name, $k]; // 「1975」のような名前はキーが int になる
+            }
+        }
+        $pdo->beginTransaction();
+        try {
+            $op = null;
+            if ($kind !== 'song' && $pairs) { // アーティストは、変わる行の変更前を履歴に残す（行だけ。1回で数十件あるので軽い記録）
+                $in = implode(',', array_fill(0, count($pairs), '?'));
+                $q = $pdo->prepare("SELECT artist_id FROM artist WHERE name_kana IS NULL AND name IN ($in)");
+                $q->execute(array_column($pairs, 0));
+                $ids = array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
+                $op = $ids ? change_master_begin($pdo, 'artist', 'アーティスト ' . count($ids) . '件のふりがなをまとめて保存', $ids, false, true) : null;
+            }
+            foreach ($pairs as [$name, $k]) {
+                $st->execute([$k, $name]);
                 $saved += $st->rowCount();
             }
+            change_master_discard_if_same($pdo, $op);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
         }
         $left = count(kana_needing($pdo, $kind));
         flash("{$saved}件のふりがなを保存しました" . ($left > 0 ? "。残り {$left} 件" : ''));

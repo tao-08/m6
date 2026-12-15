@@ -30,6 +30,7 @@ const CHANGE_MASTERS = [
     'venue' => [
         'name' => '会場', 'table' => 'venue', 'pk' => 'venue_id', 'title' => 'name', 'url' => 'admin_venues',
         'cols' => ['name' => '名前', 'address' => '住所', 'website_url' => 'サイト', 'note' => 'メモ', 'sort_order' => '並び順'],
+        'rows' => ['venue_station' => 'venue_id', 'venue_equipment' => 'venue_id'], // 最寄り駅・機材（画像は img_venue で別に残す）
         'ids' => ['live_day' => ['venue_id', 'live_day_id']],
         'restore' => true,
     ],
@@ -177,6 +178,7 @@ const CHANGE_MASTER_CHILD_LABELS = [
     'song_performer' => '曲ごとの演奏者', 'song_tab' => 'TAB 譜', 'song_part' => 'パート', 'band' => 'バンド', 'song' => '曲',
     'notice_image' => '画像', 'notice_read' => '既読', 'special_view_year' => '閲覧できる年度', 'song_meta_image' => '画像',
     'song_link_practice' => '練習の設定', 'song_link_chapter' => 'チャプター', 'song_link_shared_mark' => 'マーカー',
+    'venue_station' => '最寄り駅', 'venue_equipment' => '機材',
     'band_check_member' => '確認依頼', 'member_favorite_album' => 'お気に入りアルバム', 'user_account' => 'アカウント', 'sheet_template_venue' => '会場',
 ];
 
@@ -426,6 +428,15 @@ function change_master_diff(PDO $pdo, string $type, ?array $now, array $before):
         }
         if ($table === 'artist_alias') {
             return implode("\n", array_column($list, 'name'));
+        }
+        if ($table === 'venue_station') { // 1行に1駅（並び順どおり）
+            usort($list, static fn($x, $y) => $x['sort_order'] <=> $y['sort_order']);
+            return implode("\n", array_map(static fn($r) => $r['station_name'] . '駅 徒歩' . $r['walk_minutes'] . '分', $list));
+        }
+        if ($table === 'venue_equipment') { // 1行に1機材（区分 メーカー 型番 キャビネット ×台数（メモ））
+            usort($list, static fn($x, $y) => $x['sort_order'] <=> $y['sort_order']);
+            return implode("\n", array_map(static fn($r) => implode(' ', array_filter([$r['category'], $r['maker'] ?? '', $r['model_name'], $r['cabinet'] ?? '',
+                (int)$r['quantity'] > 1 ? '×' . $r['quantity'] : '', ($r['note'] ?? '') !== '' ? '（' . $r['note'] . '）' : ''], 'strlen')), $list));
         }
         return $list ? count($list) . ' 件' : '';
     };
