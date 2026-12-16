@@ -32,6 +32,9 @@ $groups = [
         ['board_reports', 'flag', '通報'],
         ['gemini_usage', 'monitoring', 'Gemini の使用量'],
     ],
+    'サイト' => [
+        ['admin_maintenance', 'build', 'メンテナンス'],
+    ],
     '一括処理' => [
         ['intro_previews', 'headphones', '試聴の一括調査'],
         ['artist_names', 'translate', 'アーティスト名の取り直し'],

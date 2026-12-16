@@ -182,6 +182,12 @@ $nav = [
         </form>
     </div>
     <?php endif; ?>
+    <?php if (is_admin() && maintenance_state()['on']): // メンテナンス中は、管理者だけが開けているので、一般ユーザー表示と同じ赤い帯で知らせる（lib/maintenance.php） ?>
+    <div class="preview-bar">
+        <span class="preview-bar__label"><?= icon('build') ?>メンテナンス中</span>
+        <a class="btn btn--sm preview-bar__btn" href="admin_maintenance">設定</a>
+    </div>
+    <?php endif; ?>
     <div class="topbar__inner">
         <!--
             ロゴは元の m6 のヘッダーと同じ src/assets/online.png。

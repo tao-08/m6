@@ -35,6 +35,7 @@ return [
     'bookmark',
     'bookmark_add',
     'box',
+    'build',
     'calculate',
     'calendar_today',
     'call',

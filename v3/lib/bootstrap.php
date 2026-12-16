@@ -1320,3 +1320,7 @@ function read_form_input(): array
 // 一般ユーザー表示の間は、どのページへの POST も保存させない（require_login を呼ばない API も含めるため、ここで全部まとめて止める）。
 // const（PREVIEW_DENY）は上から順に定義されるので、ファイルの最後で呼ぶ
 preview_guard();
+
+// メンテナンス中は、管理者以外を止める（lib/maintenance.php）
+require_once __DIR__ . '/maintenance.php';
+maintenance_gate();
