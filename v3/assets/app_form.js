@@ -1164,7 +1164,8 @@ function setupMemberSheet() {
   };
   // 開け閉めは高さとフェード（motion.enter / leave）。閉じる途中で開き直したら、隠さずに広げ直す（enter が leave を止める）
   //   animate = false … すぐ隠す（シートを閉じたとき）
-  const close = (row, animate = true) => {
+  //   swap = true … 別の行の選択肢を開くのと同時に閉じる。スマホでも高さとフェード（開く側と同じ）で動かす（シートの transform は1つなので、開く側と取り合わない）
+  const close = (row, animate = true, swap = false) => {
     const pick = row?.querySelector('[data-inst-pick]');
     if (!pick || !row.classList.contains('is-picking')) return Promise.resolve();
     row.querySelector('[data-inst-label]').setAttribute('aria-expanded', 'false');
@@ -1175,10 +1176,10 @@ function setupMemberSheet() {
       motion.settle(pick);
     };
     if (!animate) { hide(); return Promise.resolve(); }
-    if (isPhone()) return motion.fall(sheet, pick, hide); // スマホ（下から出るシート）: 開くときの逆。シートごと下へ滑る
+    if (isPhone() && !swap) return motion.fall(sheet, pick, hide); // スマホ（下から出るシート）: 開くときの逆。シートごと下へ滑る
     return motion.leave(pick).then(hide);
   };
-  const open = (row) => {
+  const open = (row, swap = false) => {
     const pick = row.querySelector('[data-inst-pick]');
     const show = () => {
       fill(row, pick);
@@ -1187,12 +1188,12 @@ function setupMemberSheet() {
       row.classList.add('is-picking');
     };
     // スマホ（下から出るシート）は上の行が上がって広がる（motion.rise）。PC は上端を固定して、選択肢だけが開く
-    if (isPhone()) {
+    if (isPhone() && !swap) {
       motion.rise(sheet, show, pick); // 上の行だけが上がり、楽器欄は止まったまま現れる。下の項目は動かない
       if (sheet.style.height) pick.scrollIntoView({ block: 'nearest' }); // 行の追加・削除で高さを固定したあとは、伸びずに中がスクロールになる
       return;
     }
-    pinSheet(sheet);
+    if (!isPhone()) pinSheet(sheet);
     show();
     // 選択肢が見える位置まで、シートの中をスクロールする（シートが画面の高さいっぱいのとき）
     motion.enter(pick).then(() => { if (row.classList.contains('is-picking')) pick.scrollIntoView({ block: 'nearest', behavior: motion.reduced() ? 'auto' : 'smooth' }); });
@@ -1209,8 +1210,10 @@ function setupMemberSheet() {
     if (label) {
       const row = label.closest('.member-row-edit');
       const wasOpen = row.classList.contains('is-picking');
-      close(openRow());
-      if (!wasOpen) open(row);
+      const prev = openRow();
+      const swap = !!prev && prev !== row && !wasOpen; // 開いている別の行があるときは、閉じるのと開くのを同時に
+      close(prev, true, swap);
+      if (!wasOpen) open(row, swap);
       return;
     }
     // 楽器を追加: 2つ目の楽器の選択肢を出す（選ぶまで値は空のまま）/ ✕: 2つ目の楽器を外して1つに戻す
