@@ -587,52 +587,81 @@ render_header($isNew ? 'バンドを追加' : 'バンドを編集', 'lives');
     <?= render_suggest_datalist('band-names', $allBandNames) ?>
     <datalist id="artists"><?php foreach ($allArtists as $n): ?><option value="<?= h($n) ?>"><?php endforeach; ?></datalist>
 
-    <h2 class="section-title">メンバー</h2>
-    <p class="muted small">サポートメンバーを含めて出演者を全員登録してください。<br>セットリストを登録すると曲ごとの楽器の持ち替えも記録できます。</p>
+    <?php
+    // メンバーの一覧（見るだけ）。編集は ✎ で開くシート（#member-sheet）で。閉じると JS（setupMemberSheet）が入力欄から一覧を作り直す
+    $memberItem = static fn(array $m, bool $locked = false): string => '<li' . ($locked ? ' data-member-locked' : '') . '>'
+        . choice_badge((string)$m['choice'], !empty($m['cho']))
+        . (($m['choice2'] ?? '') !== '' ? choice_badge((string)$m['choice2']) : '')
+        . '<span>' . h($m['name']) . '</span></li>';
+    $namedMembers = array_filter($members, static fn($m) => $m['name'] !== '');
+    ?>
+    <h2 class="section-title section-title--tool">メンバー<button type="button" class="icon-btn icon-btn--sm" data-sheet-open="member-sheet" aria-label="メンバーを編集" title="メンバーを編集"><?= icon('edit') ?></button></h2>
+    <ul class="member-summary" data-member-summary>
+        <?php foreach ($lockedMembers as $m) echo $memberItem($m, true); ?>
+        <?php foreach ($namedMembers as $m) echo $memberItem($m); ?>
+    </ul>
+    <p class="muted small" data-member-empty<?= $lockedMembers || $namedMembers ? ' hidden' : '' ?>>未登録</p>
+    <?php // 楽器ラベルの見本（見えない）。一覧・シートのラベルと、ラベルを押したときの選択肢はここから複製する（JS: setupMemberSheet）。並びは楽器のプルダウンと同じ ?>
+    <?php // data-group: 選択肢を種類ごとの行に分ける（vo = ボーカルと兼任 / band = Gt Ba Dr Key / other = Cho・そのほか）。data-short / data-also で Vo/Gt の真下に Gt を置く。Vo と兼任は1つ目の楽器だけ ?>
+    <div hidden data-member-palette>
+        <?php foreach (instruments() as $ins): $iid = (string)$ins['instrument_id'];
+            $group = $ins['short_name'] === 'Vo' ? 'vo' : (in_array($ins['short_name'], ['Gt', 'Ba', 'Dr', 'Key'], true) ? 'band' : 'other'); ?>
+            <span data-choice="<?= h($iid) ?>" data-group="<?= $group ?>" data-short="<?= h($ins['short_name']) ?>"<?= $group === 'vo' ? ' data-main-only' : '' ?>><?= choice_badge($iid) ?></span>
+            <?php if (chorus_allowed($iid)): // コーラスありのときの「Gt/Cho」（選択肢には出さない） ?>
+                <span data-choice="<?= h($iid) ?>+cho" data-no-pick><?= choice_badge($iid, true) ?></span>
+            <?php endif; ?>
+            <?php if ($ins['short_name'] === 'Vo'): foreach (VOCAL_ROLES as $key => $role): if ($role['also'] !== null): ?>
+                <span data-choice="vo:<?= h($key) ?>" data-group="vo" data-also="<?= h($role['also']) ?>" data-main-only><?= choice_badge("vo:$key") ?></span>
+            <?php endif; endforeach; endif; ?>
+        <?php endforeach; ?>
+    </div>
     <!-- 🚩 楽器の確認待ち（取り込み・タイムテーブル編集と同じ部品）。付けるとバンドページ・メンバーのトップで知らせる。
          いま付いているときは、確認をうながす文を一緒に出す（外して保存 = 確認した） -->
     <div class="check-flag<?= $band['needs_check'] ? ' flash flash--warn' : '' ?>">
         <?php if ($band['needs_check']): ?><span>確認依頼： <?= h(implode(' / ', check_reason_labels((int)$band['needs_check']))) ?>。確認できたらフラッグを外して保存してください。</span><?php endif; ?>
         <?= check_picker('chk', (int)$band['needs_check'], $checkCandidates, $checkWho, '確認をメンバーにお願いする', $checkVocals) ?>
     </div>
-    <?php if ($lockedMembers): ?>
-        <!-- セトリに出ている人: 楽器はセトリから自動で決まるので、ここでは見るだけ（disabled なので送信もされない） -->
-        <!-- ⚠ のポップアップの中身（JS が複製して出す。ここ自体は hidden で見えない） -->
-        <div id="lock-tip" hidden data-tip-body>セットリストが登録されているので、ここでは編集できません。<a class="tip-link" href="songs_edit?band=<?= (int)$band['band_id'] ?>" data-leave-check="band-form">セットリスト編集画面</a>で編集してください。</div>
-        <p class="muted small">セットリストに出ている人の楽器は、セットリストの内容から自動で設定されます。変更する場合は<a href="songs_edit?band=<?= (int)$band['band_id'] ?>">セットリストを編集</a>してください。</p>
-        <div class="member-rows">
-            <?php foreach ($lockedMembers as $m): ?>
-                <div class="member-row-edit member-row-edit--locked">
-                    <!-- 上の段: 名前 / 印、下の段: 楽器 / Cho（下の編集できる行と同じ並び） -->
-                    <input autocomplete="off" value="<?= h($m['name']) ?>" disabled aria-label="名前" class="name-input">
-                    <!-- ⚠ マウスを乗せる・押すと、下の #lock-tip（リンク付き）をポップアップで出す（assets/app_ui.js の setupTip） -->
-                    <button type="button" class="lock-warn" data-tip data-tip-from="#lock-tip" aria-label="編集できない理由を見る"><?= icon('warning') ?></button>
-                    <select disabled aria-label="楽器"><?= instrument_choice_options($m['choice']) ?></select>
-                    <?= chorus_toggle('', $m['cho'], $m['choice'], true) ?>
+    <?php // シートはフォームの中に置く（中の入力欄も一緒に送信される）。入れ子の form は作れないので、閉じるボタンは type=button ?>
+    <dialog class="modal modal--sheet member-sheet" id="member-sheet" aria-labelledby="member-sheet-title" data-member-sheet>
+        <div class="modal__body"><div class="sheet__head">
+            <h3 class="modal__title" id="member-sheet-title">メンバー</h3>
+            <button type="button" class="icon-btn icon-btn--sm" data-member-sheet-close aria-label="閉じる" title="閉じる"><?= icon('close') ?></button>
+        </div>
+        <p class="muted small">サポートメンバーを含めて出演者を全員登録してください。<br>セットリストを登録すると曲ごとの楽器の持ち替えも記録できます。</p>
+        <?php if ($lockedMembers): ?>
+            <!-- セトリに出ている人: 楽器はセトリから自動で決まるので、ここでは見るだけ（disabled なので送信もされない） -->
+            <!-- ⚠ のポップアップの中身（JS が複製して出す。ここ自体は hidden で見えない） -->
+            <div id="lock-tip" hidden data-tip-body>セットリストが登録されているので、ここでは編集できません。<a class="tip-link" href="songs_edit?band=<?= (int)$band['band_id'] ?>" data-leave-check="band-form">セットリスト編集画面</a>で編集してください。</div>
+            <p class="muted small">セットリストに出ている人の楽器は、セットリストの内容から自動で設定されます。変更する場合は<a href="songs_edit?band=<?= (int)$band['band_id'] ?>">セットリストを編集</a>してください。</p>
+            <div class="member-rows">
+                <?php foreach ($lockedMembers as $m): ?>
+                    <div class="member-row-edit member-row-edit--locked">
+                        <span class="member-row-edit__label"><?= choice_badge($m['choice'], (bool)$m['cho']) ?></span>
+                        <input autocomplete="off" value="<?= h($m['name']) ?>" disabled aria-label="名前" class="name-input">
+                        <!-- ⚠ マウスを乗せる・押すと、上の #lock-tip（リンク付き）をポップアップで出す（assets/app_ui.js の setupTip） -->
+                        <button type="button" class="lock-warn" data-tip data-tip-from="#lock-tip" aria-label="編集できない理由を見る"><?= icon('warning') ?></button>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+        <div class="member-rows" data-rows>
+            <?php foreach ($members as $m): ?>
+                <div class="member-row-edit">
+                    <!-- 楽器ラベル / 名前 / コーラスあり / ✕。ラベルを押すと、下に楽器のラベルが並ぶ（[data-inst-pick]。中身は JS が見本から作る）。
+                         選んだ値は見えないプルダウンに入れて送る（Cho のトグルが見る楽器欄 = 行の最初の select） -->
+                    <button type="button" class="member-row-edit__label" data-inst-label aria-label="楽器を選ぶ" title="楽器を選ぶ" aria-expanded="false"><?= choice_badge($m['choice'], !empty($m['cho'])) ?><?= ($m['choice2'] ?? '') !== '' ? choice_badge($m['choice2']) : '' ?></button>
+                    <input name="m_name[]" value="<?= h($m['name']) ?>" data-suggest-list="member-names" autocomplete="off" placeholder="名前" aria-label="名前" class="name-input" data-name-cell>
+                    <?= chorus_toggle('m_cho[]', $m['cho'] ?? false, $m['choice']) ?>
+                    <button type="button" class="btn btn--ghost btn--sm" data-remove-row aria-label="この行を削除" title="この行を削除"><?= icon('close') ?></button>
+                    <select name="m_inst[]" hidden data-native aria-label="楽器"><?= instrument_choice_options($m['choice']) ?></select>
+                    <select name="m_inst2[]" hidden data-native aria-label="2つ目の楽器" data-inst2><option value=""></option><?= instrument_choice_options($m['choice2'] ?? '') ?></select>
+                    <div class="inst-pick" data-inst-pick hidden></div>
                 </div>
             <?php endforeach; ?>
         </div>
-    <?php endif; ?>
-    <div class="member-rows" data-rows>
-        <?php foreach ($members as $m): ?>
-            <div class="member-row-edit">
-                <!-- 上の段: 名前 / ✕、下の段: 楽器 / Cho のトグル（2列のグリッドに上から順に入る。CSS の .member-row-edit） -->
-                <input name="m_name[]" value="<?= h($m['name']) ?>" data-suggest-list="member-names" autocomplete="off" placeholder="名前" aria-label="名前" class="name-input" data-name-cell>
-                <button type="button" class="btn btn--ghost btn--sm" data-remove-row aria-label="この行を削除"><?= icon('close') ?></button>
-                <select name="m_inst[]" aria-label="楽器"><?= instrument_choice_options($m['choice']) ?></select>
-                <?php $open2 = ($m['choice2'] ?? '') !== ''; ?>
-                <div class="inst-tools">
-                    <?= chorus_toggle('m_cho[]', $m['cho'] ?? false, $m['choice']) ?>
-                    <button type="button" class="inst2-toggle<?= $open2 ? ' is-open' : '' ?>" data-inst2-toggle aria-label="2つ目の楽器" aria-expanded="<?= $open2 ? 'true' : 'false' ?>"><?= icon('add') ?></button>
-                </div>
-                <!-- 2つ目の楽器: ＋ で1つ目の楽器の下に開閉（閉じたら値は空 = なし） -->
-                <div class="inst2-slot<?= $open2 ? ' is-open' : '' ?>" data-inst2-slot><div>
-                    <select name="m_inst2[]" aria-label="2つ目の楽器" data-inst2><option value="">—</option><?= instrument_choice_options($m['choice2'] ?? '') ?></select>
-                </div></div>
-            </div>
-        <?php endforeach; ?>
-    </div>
-    <button type="button" class="btn btn--ghost btn--sm" data-add-row>＋ メンバーを追加</button>
+        <button type="button" class="btn btn--ghost btn--sm" data-add-row>＋ メンバーを追加</button>
+        </div>
+    </dialog>
     <?= render_suggest_datalist('member-names', array_keys($allNames), $allNames) ?>
 
     <div class="form-actions">

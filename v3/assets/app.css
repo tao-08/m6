@@ -1424,23 +1424,36 @@ td .tag--plan { margin-top: 4px; } /* アーティストの演奏履歴: 日付�
 .form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 18px; } /* ボタンが多いとスマホで横に入りきらないので折り返す */
 .form-actions__first { order: -1; } /* Enter で送る「保存する」より後ろに書いた送信ボタンを、見た目だけ先頭に出す */
 .member-rows { display: grid; gap: 8px; margin-bottom: 10px; }
-.member-row-edit { display: grid; grid-template-columns: 232px auto minmax(0, 260px) auto; /* 楽器 / Cho のトグル / 名前 / ✕ */ /* 232px =「Key.Vo キーボードボーカル」が切れない幅 / 名前は 260px まで（人名にそれ以上はいらない） */ gap: 8px; align-items: center;
-  justify-content: center; /* 行をカードの中央に置く。これがないと余った幅が auto の列（✕ボタン）に配られて、ボタンが横に伸びる */ }
-/* HTML の並びは「名前 / ✕ / 楽器 / Cho」（スマホの2段用）。PC の1段では order で「楽器 / Cho / 名前 / ✕」に並べ替える */
-.member-row-edit > :nth-child(3) { order: 1; }
-.member-row-edit > :nth-child(4) { order: 2; }
-.member-row-edit > :nth-child(1) { order: 3; }
-.member-row-edit > :nth-child(2) { order: 4; }
-.member-row-edit > .inst-tools { display: flex; align-items: center; gap: 6px; }
-.inst2-toggle { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text);
-  display: inline-flex; align-items: center; justify-content: center; padding: 0; line-height: 1; cursor: pointer; transition: transform var(--t-base) ease, background var(--t-base); }
-.inst2-toggle.is-open { background: rgba(46, 158, 91, .15); color: #2e9e5b; border-color: rgba(46, 158, 91, .5); } /* 緑 = 開いている（赤い ✕ の削除と区別するため回転もしない） */
-/* 2つ目の楽器: 1つ目の楽器の下（1列目）に、高さ 0 → 中身の高さでにゅっと出す */
-.member-row-edit > .inst2-slot { order: 5; grid-column: 1; display: grid; grid-template-rows: 0fr; opacity: 0; margin-top: -8px;
-  transition: grid-template-rows var(--t-base) ease, opacity var(--t-base) ease, margin-top var(--t-base) ease; }
-.inst2-slot > div { overflow: hidden; min-height: 0; }
-.member-row-edit > .inst2-slot.is-open { grid-template-rows: 1fr; opacity: 1; margin-top: 0; }
+/* バンド編集のメンバー一覧（見るだけ。編集は ✎ のシート #member-sheet）: 楽器ラベル + 名前を折り返して並べる */
+.member-summary { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 12px; padding: 0; list-style: none; }
+.member-summary li { display: inline-flex; align-items: center; gap: 4px; }
+.member-summary li > span:last-child { margin-left: 2px; }
+/* メンバーのシート: PC は楽器ラベル・名前・コーラスあり・✕ が1行に並ぶ幅（.modal の 440px より後に効くよう .modal を重ねる）。スマホは下から出るシート（.modal--sheet） */
+.modal.member-sheet { width: min(560px, calc(100vw - 32px)); max-height: 88dvh; overflow: auto; overscroll-behavior: contain; } /* 高さは中身しだい。行の追加・削除と楽器の選択肢の開け閉めで、中身と一緒に滑って伸び縮みする（JS: motion） */
+/* メンバーの行（シートの中）: 楽器ラベル / 名前 / コーラスあり / ✕。ラベルを押すと下の段に楽器のラベルが並ぶ（JS: setupMemberSheet） */
+.member-row-edit { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto auto; gap: 0 8px; align-items: center; } /* 行の間は 0。選択肢の上の空きは .inst-pick の margin（開け閉めで一緒に縮むように） */
+.member-row-edit--locked { grid-template-columns: 76px minmax(0, 1fr) auto; }
+.member-row-edit--locked > :not(.lock-warn) { opacity: .5; } /* ⚠ は薄くしない */
+.member-row-edit__label { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-height: 36px; padding: 4px; border: 0; border-radius: var(--r-sm);
+  background: none; color: inherit; text-align: left; transition: background-color var(--t-fast) ease; }
+button.member-row-edit__label { cursor: pointer; }
+button.member-row-edit__label:hover, .member-row-edit.is-picking .member-row-edit__label { background: var(--surface-2); }
+.member-row-edit__label.is-swap .part { animation: soft-in var(--t-base) ease-out; } /* コーラスあり・楽器を変えたら、ラベルをふわっと入れ替える */
 .member-row-edit [data-remove-row] { width: 32px; height: 32px; padding: 0; border-radius: 50%; }
+/* 楽器の選択肢: 行の下の段いっぱいに、楽器フィルターと同じくラベルを並べる。選んでいるものに枠 */
+.inst-pick { grid-column: 1 / -1; display: grid; gap: 10px; margin-top: 8px; padding: 10px; border-radius: var(--r-md); background: var(--surface-2); } /* 開け閉めの動きは JS（motion.enter / leave / height） */
+.inst-pick[hidden] { display: none; }
+.inst-pick__set { display: grid; grid-template-columns: repeat(auto-fill, 56px); justify-items: center; align-items: center; gap: 6px 4px; } /* 列の幅をそろえ、種類ごとに行を分ける */
+.inst-pick__opt.is-group-start { grid-column-start: 1; }
+.inst-pick__set--second { padding-top: 10px; border-top: 1px dashed var(--border); }
+.inst-pick__head { grid-column: 1 / -1; justify-self: stretch; display: flex; align-items: center; justify-content: space-between; font-size: var(--fs-sm); color: var(--muted); }
+.inst-pick__add { grid-column: 1 / -1; justify-self: start; }
+.inst-pick__opt { display: inline-flex; align-items: center; padding: 2px; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); font-size: var(--fs-sm); cursor: pointer; }
+.inst-pick__opt .part { margin: 0; }
+.inst-pick__opt .part:not(.part--split) { width: 46px; min-width: 0; padding-inline: 0; } /* 1色のラベルも2色（Vo/Gt）と同じ幅にして、列をそろえる */
+.inst-pick__opt:hover { box-shadow: 0 0 0 1px var(--border); }
+.inst-pick__opt.is-selected { box-shadow: var(--ring); } /* 背景は変えない（Vo/Gt などの2色のラベルは半透明なので、白い背景だと色が薄く見える） */
+@media (prefers-reduced-motion: reduce) { .member-row-edit__label.is-swap .part { animation: none; } }
 .checks { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 12px 0 4px; }
 .check { display: flex; gap: 8px; align-items: center; font-size: var(--fs-md); cursor: pointer; }
 .form-card .check + .muted.small { margin: -6px 0 0 24px; } /* チェックの下の説明（account.php）: 余白を詰めて、チェックの文字の位置にそろえる */
@@ -1907,6 +1920,7 @@ html:has(dialog.modal[open]) { overflow: hidden; }
   .modal--sheet:not(.modal--center)[open] { transform: none; }
   @starting-style { .modal--sheet:not(.modal--center)[open] { transform: translateY(100%); } }
   .modal--sheet:not(.modal--center) .modal__body { padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
+  .modal.member-sheet { width: 100%; max-height: 85dvh; }
 }
 /* 初回ログインのチュートリアル（partials/tutorial.php、JS: setupTutorial）。上に画像、下に説明とページ送り */
 .tutorial { width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: hidden auto; }
@@ -2827,17 +2841,6 @@ body:has(.back-fabs:not(.back-fabs--ghost) .back-fab ~ .back-fab) { --fab-back: 
   .table--list .plays { text-align: left; } /* 見出し「演奏回数 ▼」が数字より広いので、右寄せだと名前との間が空く。左に寄せて名前の近くに */
   .card.table-card { padding: 0; }
   .table-scroll--flush { margin: 0; }
-  /* スマホは2段: 上の段に名前 / ✕、下の段に楽器 / Cho（HTML の並びのまま。order を戻す） */
-  .member-row-edit { grid-template-columns: minmax(0, 1fr) auto; justify-content: stretch; justify-items: start; gap: 6px 8px;
-    padding-bottom: 10px; border-bottom: 1px dashed var(--border); } /* 1人分（2段）の区切り */
-  .member-row-edit > :nth-child(n) { order: 0; } /* :nth-child(n) = 全部の子。上の order と同じ強さにして後ろに書くことで上書きする */
-  /* スマホは開閉なし: ＋ は隠して、2つ目の楽器は常に表示 */
-  .inst2-toggle { display: none; }
-  .inst2-slot .live-pick__btn .is-placeholder { font-size: 0; } /* 未選択は「—」の代わりに「＋」を出す（PC は ＋ ボタンと重なるので「—」のまま） */
-  .inst2-slot .live-pick__btn .is-placeholder::after { content: '＋'; font-size: var(--fs-md); }
-  .member-row-edit > .inst2-slot { order: 0; grid-template-rows: 1fr; opacity: 1; margin-top: 0; transition: none; }
-  .member-row-edit > :first-child, .member-row-edit > :nth-child(3), .member-row-edit > .inst2-slot { width: 100%; } /* 名前と楽器は左の列いっぱい */
-  .member-row-edit:last-child { border-bottom: 0; padding-bottom: 0; }
   .sticky-actions { width: 100%; flex-wrap: wrap; } /* ボタンが3つ（やり直す / 書き直す / 登録）だと1行に入らずはみ出すので折り返す */
   .sticky-actions .btn { flex: 1 1 auto; min-width: 0; }
   .sticky-actions:has(.btn:nth-of-type(3)), .sticky-actions:has(.sticky-actions__note:not([hidden])) { border-radius: var(--r-lg); }

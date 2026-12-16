@@ -976,6 +976,26 @@ function setupCheckDismiss() {
   });
 }
 
+/* バンド編集のメンバーのシート: 高さが変わる動き（楽器欄の開け閉め・行の追加と削除）の間、シートの位置が動かないよう固定する。閉じたら戻す
+ *   PC は画面の中央に置かれるので、高さが変わると位置が毎フレーム計算し直されて中身が流れる → 上端を固定
+ *   スマホは下から出るシート（下端が固定）で、高さが変わると上端が毎フレーム動いて重い → 今の高さで固定して、増えた分は中のスクロールで見せる */
+const isPhone = () => matchMedia('(max-width: 760px)').matches;
+function pinSheet(sheet) {
+  if (!sheet || sheet.style.marginTop || sheet.style.height) return;
+  if (!sheet.dataset.pinReset) {
+    sheet.dataset.pinReset = '';
+    sheet.addEventListener('close', () => { sheet.style.marginTop = sheet.style.marginBottom = sheet.style.maxHeight = sheet.style.height = ''; });
+  }
+  if (isPhone()) {
+    sheet.style.height = `${sheet.getBoundingClientRect().height}px`;
+    return;
+  }
+  const top = sheet.getBoundingClientRect().top;
+  sheet.style.marginTop = `${top}px`;
+  sheet.style.marginBottom = 'auto';
+  sheet.style.maxHeight = `min(88dvh, calc(100dvh - ${top}px - 16px))`;
+}
+
 /* ---------------------------------------------------------------------
  * バンド編集: メンバー行の追加・削除
  * ------------------------------------------------------------------- */
@@ -986,6 +1006,7 @@ function setupMemberRows() {
     const add = e.target.closest('[data-add-row]');
     if (add) {
       const rows = document.querySelector('[data-rows]');
+      pinSheet(rows.closest('dialog'));
       const row = rows.lastElementChild.cloneNode(true); // 最後の行をコピーして
       const input = row.querySelector('[data-name-cell]') || row.querySelector('input');
       input.value = '';
@@ -994,8 +1015,6 @@ function setupMemberRows() {
       row.querySelector('select').value = '2';           // 楽器はギターに戻す（2 = Gt。コピー元の楽器を引き継がない）
       const inst2 = row.querySelector('[data-inst2]');
       if (inst2) inst2.value = '';                        // 2つ目の楽器は空に
-      row.querySelector('[data-inst2-slot]')?.classList.remove('is-open');
-      row.querySelector('[data-inst2-toggle]')?.classList.remove('is-open');
       const cho = row.querySelector('[data-cho-toggle]');
       if (cho) setChorus(cho, false, true);               // Cho のトグルも OFF に（ギターなので押せる）
       // data-next がある（name が b[ID][m][番号][…] の形）なら、番号を新しくする。
@@ -1004,22 +1023,261 @@ function setupMemberRows() {
         const n = rows.dataset.next++;
         row.querySelectorAll('[name]').forEach((el) => { el.name = el.name.replace(/\[m\]\[\d+\]/, `[m][${n}]`); });
       }
+      row.classList.remove('is-picking');                // 楽器の選択肢が開いたままならコピーしない
+      row.querySelector('[data-inst-pick]')?.setAttribute('hidden', '');
+      row.querySelector('[data-inst-label]')?.setAttribute('aria-expanded', 'false');
       rows.appendChild(row);                             // 末尾に足す
-      input.focus();
+      row.querySelector('select').dispatchEvent(new Event('change', { bubbles: true })); // 楽器ラベルを作り直す（setupMemberSheet）
+      motion.enter(row);                                 // 高さとフェードで広げる（枠は中身に合わせて一緒に伸びる）
+      input.focus({ preventScroll: true });
+      row.scrollIntoView({ block: 'nearest', behavior: motion.reduced() ? 'auto' : 'smooth' });
       return;
     }
     const btn = e.target.closest('[data-remove-row]');
     if (!btn) return;
     const rows = btn.closest('[data-rows]');
     const row = btn.closest('.member-row-edit');
-    if (rows.children.length > 1) {
-      row.remove();
+    if (row.dataset.leaving) return;                     // 消える途中のもう一度は無視
+    pinSheet(rows.closest('dialog'));
+    if (rows.querySelectorAll('.member-row-edit:not([data-leaving])').length > 1) {
+      row.dataset.leaving = '';
+      motion.leave(row, { remove: true });               // 高さとフェードで縮めて外す（枠も一緒に縮む）
     } else {
       const input = row.querySelector('input');
       input.value = '';
       input.dispatchEvent(new Event('input', { bubbles: true })); // 色の判定をやり直す
     }
   });
+}
+
+/* ---------------------------------------------------------------------
+ * バンド編集: メンバーのシート（#member-sheet。開くのは ✎ の data-sheet-open = setupSheets）
+ *   シートはフォームの中にあるので、入力欄は閉じても保存ボタンで一緒に送られる
+ *   行の左の楽器ラベル（[data-inst-label]）を押すと、下に楽器のラベルを並べる（[data-inst-pick]。楽器フィルターと同じく、押すと選んで閉じる）
+ *     上の段 = 楽器（兼任の Vo/Gt なども）、下の段 = 「楽器を追加」で出す2つ目の楽器（✕ で外す）。選んだ値は行の見えないプルダウンに入れ、change を送る（Cho のトグルが見る）
+ *   ラベル = 楽器（コーラスありなら「Gt/Cho」1つ）+ 2つ目の楽器。変わったらふわっと入れ替える（.is-swap）
+ *   閉じたら、ページの一覧（[data-member-summary]）を入力欄から作り直す。セトリに出ている人（data-member-locked）はそのまま
+ *   ラベルの見本は [data-member-palette]（並びは楽器のプルダウンと同じ）
+ * ------------------------------------------------------------------- */
+function setupMemberSheet() {
+  const sheet = document.querySelector('[data-member-sheet]');
+  const list = document.querySelector('[data-member-summary]');
+  if (!sheet || !list) return;
+  const palette = document.querySelector('[data-member-palette]');
+  const empty = document.querySelector('[data-member-empty]');
+  const choices = [...palette.querySelectorAll('[data-choice]')];
+  const choId = choices.find((c) => c.querySelector(':scope > .part--cho'))?.dataset.choice;
+  // tip = false … 押すボタンの中に入れるラベル（押すたびにポップアップが出ないよう data-tip を外す）
+  const badge = (choice, tip = true) => {
+    const b = palette.querySelector(`[data-choice="${CSS.escape(choice)}"]`)?.firstElementChild?.cloneNode(true);
+    if (b && !tip) b.removeAttribute('data-tip');
+    return b;
+  };
+  // ラベルの中身（見本のキー）。コーラスありは「Gt/Cho」1つ（見本に無い楽器なら Cho を並べる）
+  const parts = (row) => {
+    const [main, second] = row.querySelectorAll('select');
+    const cho = row.querySelector('[data-cho-toggle] button')?.getAttribute('aria-pressed') === 'true';
+    const first = !cho ? [main.value] : palette.querySelector(`[data-choice="${CSS.escape(main.value + '+cho')}"]`) ? [main.value + '+cho'] : [main.value, choId];
+    return [...first, second?.value].filter(Boolean);
+  };
+
+  // 行のラベルを作り直す。中身が同じなら何もしない（ふわっと出すのは変わったときだけ）
+  const refreshLabel = (row) => {
+    const label = row.querySelector('[data-inst-label]');
+    if (!label) return;
+    const key = parts(row).join(' ');
+    if (label.dataset.key === key) return;
+    const first = label.dataset.key === undefined;
+    label.dataset.key = key;
+    label.replaceChildren(...parts(row).map((c) => badge(c, false)).filter(Boolean));
+    if (first) return;
+    label.classList.remove('is-swap');
+    void label.offsetWidth; // 付け直してアニメを最初から
+    label.classList.add('is-swap');
+  };
+  sheet.querySelectorAll('[data-rows] .member-row-edit').forEach(refreshLabel);
+
+  // 選択肢を作る。上 = 楽器（兼任も）。下 = 2つ目の楽器: 無ければ「楽器を追加」、あれば見出しと ✕（押すと楽器1つに戻る）。今の値に is-selected
+  const el = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; if (text) n.textContent = text; return n; };
+  const fill = (row, pick, showSecond = false) => {
+    const [main, second] = row.querySelectorAll('select');
+    const btn = (set, value, content, title) => {
+      const b = el('button', 'inst-pick__opt');
+      b.type = 'button';
+      b.dataset.set = set;
+      b.dataset.value = value;
+      b.title = title;
+      b.setAttribute('aria-label', title);
+      b.classList.toggle('is-selected', (set === 'main' ? main : second).value === value);
+      b.append(content);
+      return b;
+    };
+    // 種類（data-group）が変わるところで行を変える（.is-group-start。CSS で1列目から。列の幅はそろえてある）
+    //   Gt Ba Dr Key の行は2列目から並べ、Vo/Gt などはその楽器の真上の列に置く（Vo は1列目）
+    const bandCol = (short) => {
+      const i = choices.filter((c) => c.dataset.group === 'band').findIndex((c) => c.dataset.short === short);
+      return i < 0 ? null : i + 2;
+    };
+    const opts = (set) => {
+      let group = null;
+      const colOf = (c) => (c.dataset.group === 'band' ? bandCol(c.dataset.short) : c.dataset.also ? bandCol(c.dataset.also) : null);
+      // 列を決めた兼任は列の順に（Vo/Key と Vo/Dr の並びが楽器と逆でも、1行に収まるように）
+      const list = choices.filter((c) => !c.hasAttribute('data-no-pick') && (set === 'main' || !c.hasAttribute('data-main-only')))
+        .map((c, i) => ({ c, i })).sort((a, b) => (a.c.dataset.group === 'vo' && b.c.dataset.group === 'vo' ? (colOf(a.c) ?? 1) - (colOf(b.c) ?? 1) : 0) || a.i - b.i)
+        .map(({ c }) => c);
+      return list.map((c) => {
+        const b = badge(c.dataset.choice);
+        if (!b) return null;
+        const title = b.dataset.tip || '';
+        b.removeAttribute('data-tip');
+        const o = btn(set, c.dataset.choice, b, title);
+        o.classList.toggle('is-group-start', c.dataset.group !== group);
+        group = c.dataset.group;
+        const col = colOf(c);
+        if (col) o.style.gridColumnStart = col;
+        return o;
+      }).filter(Boolean);
+    };
+    const mainSet = el('div', 'inst-pick__set');
+    mainSet.append(...opts('main'));
+    const secondSet = el('div', 'inst-pick__set inst-pick__set--second');
+    if (second.value || showSecond) {
+      const head = el('div', 'inst-pick__head');
+      const x = el('button', 'icon-btn icon-btn--sm inst-pick__remove');
+      x.type = 'button';
+      x.dataset.instRemove = '';
+      x.setAttribute('aria-label', '2つ目の楽器を外す');
+      x.title = '2つ目の楽器を外す';
+      x.innerHTML = '<span class="icon" aria-hidden="true">close</span>';
+      head.append(el('span', '', '2つ目の楽器'), x);
+      secondSet.append(head, ...opts('second'));
+    } else {
+      const add = el('button', 'btn btn--ghost btn--sm inst-pick__add');
+      add.type = 'button';
+      add.dataset.instAdd = '';
+      add.innerHTML = '<span class="icon" aria-hidden="true">add</span>';
+      add.append('楽器を追加');
+      secondSet.append(add);
+    }
+    pick.replaceChildren(mainSet, secondSet);
+  };
+  // 開け閉めは高さとフェード（motion.enter / leave）。閉じる途中で開き直したら、隠さずに広げ直す（enter が leave を止める）
+  //   animate = false … すぐ隠す（シートを閉じたとき）
+  const close = (row, animate = true) => {
+    const pick = row?.querySelector('[data-inst-pick]');
+    if (!pick || !row.classList.contains('is-picking')) return;
+    row.querySelector('[data-inst-label]').setAttribute('aria-expanded', 'false');
+    row.classList.remove('is-picking');
+    const hide = () => {
+      if (row.classList.contains('is-picking')) return;
+      pick.hidden = true;
+      motion.settle(pick);
+    };
+    if (!animate) hide();
+    else if (isPhone() && !motion.reduced()) {
+      // スマホ（下から出るシート）: 選択肢を消してから、上の行だけが下へ滑ってシートが縮む（motion.sink）
+      pick.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'ease-in' }).finished.catch(() => {}).then(() => motion.sink(sheet, pick, hide));
+    } else motion.leave(pick).then(hide);
+  };
+  const open = (row) => {
+    const pick = row.querySelector('[data-inst-pick]');
+    const show = () => {
+      fill(row, pick);
+      pick.hidden = false;
+      row.querySelector('[data-inst-label]').setAttribute('aria-expanded', 'true');
+      row.classList.add('is-picking');
+    };
+    // スマホ（下から出るシート）はシートごと上へ広げる（motion.rise）。PC は上端を固定して、選択肢だけが開く
+    if (isPhone()) {
+      motion.rise(sheet, show);
+      pick.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
+      if (sheet.style.height) pick.scrollIntoView({ block: 'nearest' }); // 行の追加・削除で高さを固定したあとは、伸びずに中がスクロールになる
+      return;
+    }
+    pinSheet(sheet);
+    show();
+    // 選択肢が見える位置まで、シートの中をスクロールする（シートが画面の高さいっぱいのとき）
+    motion.enter(pick).then(() => { if (row.classList.contains('is-picking')) pick.scrollIntoView({ block: 'nearest', behavior: motion.reduced() ? 'auto' : 'smooth' }); });
+  };
+  // 中身を入れ替えて高さが変わるとき（楽器を追加 / ✕）は、高さを滑らせる
+  const refill = (row, showSecond = false) => {
+    const pick = row.querySelector('[data-inst-pick]');
+    if (isPhone()) { motion.rise(sheet, () => fill(row, pick, showSecond)); return; }
+    motion.height(pick, () => fill(row, pick, showSecond));
+  };
+  const openRow = () => sheet.querySelector('.member-row-edit.is-picking');
+
+  sheet.addEventListener('click', (e) => {
+    const label = e.target.closest('[data-inst-label]');
+    if (label) {
+      const row = label.closest('.member-row-edit');
+      const wasOpen = row.classList.contains('is-picking');
+      close(openRow());
+      if (!wasOpen) open(row);
+      return;
+    }
+    // 楽器を追加: 2つ目の楽器の選択肢を出す（選ぶまで値は空のまま）/ ✕: 2つ目の楽器を外して1つに戻す
+    const add = e.target.closest('[data-inst-add]');
+    if (add) {
+      const row = add.closest('.member-row-edit');
+      refill(row, true);
+      row.querySelector('.inst-pick__set--second .inst-pick__opt')?.focus({ preventScroll: true });
+      return;
+    }
+    const remove = e.target.closest('[data-inst-remove]');
+    if (remove) {
+      const row = remove.closest('.member-row-edit');
+      const second = row.querySelectorAll('select')[1];
+      second.value = '';
+      second.dispatchEvent(new Event('change', { bubbles: true }));
+      refill(row);
+      row.querySelector('[data-inst-add]')?.focus({ preventScroll: true });
+      return;
+    }
+    const opt = e.target.closest('.inst-pick__opt');
+    if (opt) {
+      const row = opt.closest('.member-row-edit');
+      const [main, second] = row.querySelectorAll('select');
+      const select = opt.dataset.set === 'main' ? main : second;
+      select.value = opt.dataset.value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      close(row);
+      row.querySelector('[data-inst-label]').focus({ preventScroll: true });
+      return;
+    }
+    // コーラスあり: setupChorusToggle が切り替えた後でラベルを作り直す
+    const cho = e.target.closest('[data-cho-toggle] button');
+    if (cho) setTimeout(() => refreshLabel(cho.closest('.member-row-edit')), 0);
+  });
+  sheet.addEventListener('change', (e) => {
+    const row = e.target.closest('.member-row-edit');
+    if (row && e.target.matches('select')) refreshLabel(row);
+  });
+  sheet.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !openRow()) return;
+    e.preventDefault(); // シートは閉じず、選択肢だけ閉じる
+    const row = openRow();
+    close(row);
+    row.querySelector('[data-inst-label]').focus();
+  });
+
+  const render = () => {
+    close(openRow(), false);
+    list.querySelectorAll('li:not([data-member-locked])').forEach((li) => li.remove());
+    sheet.querySelectorAll('[data-rows] .member-row-edit:not([data-leaving])').forEach((row) => {
+      const name = row.querySelector('[data-name-cell]').value.trim();
+      if (!name) return;
+      const li = document.createElement('li');
+      li.append(...parts(row).map((c) => badge(c)).filter(Boolean));
+      const span = document.createElement('span');
+      span.textContent = name; // 入力された名前なので textContent で入れる
+      li.append(span);
+      list.append(li);
+    });
+    if (empty) empty.hidden = list.children.length > 0;
+  };
+  sheet.addEventListener('close', render);
+  sheet.querySelector('[data-member-sheet-close]')?.addEventListener('click', () => sheet.close());
 }
 
 /* ---------------------------------------------------------------------
