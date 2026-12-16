@@ -470,7 +470,7 @@ function drive_add_yt(PDO $pdo, int $bandId, array $files, string $folder): void
     foreach ($files as $f) {
         if (drive_id_valid((string)$f['file_id'])) {
             $up->execute([$bandId, $f['file_id'], mb_substr((string)$f['name'], 0, 255), substr((string)$f['mime_type'], 0, 100),
-                isset($f['size']) ? (int)$f['size'] : null, $f['video_id'], $folder, ++$order]);
+                isset($f['size']) ? (int)$f['size'] : null, $f['video_id'], $folder !== '' ? $folder : null, ++$order]); // '' = サーバーに置いた MP3（フォルダなし）
         }
     }
 }
@@ -482,6 +482,8 @@ function drive_add_yt(PDO $pdo, int $bandId, array $files, string $folder): void
  */
 function drive_remove_yt_folder(PDO $pdo, string $folder): int
 {
+    // サーバーに移した音源（loc_）は外さない。フォルダとの結びつきだけ切る（フォルダを解除してもバンドの音源は残る）
+    $pdo->prepare("UPDATE band_drive_file SET yt_folder = NULL WHERE yt_folder = ? AND file_id LIKE 'loc\\_%'")->execute([$folder]);
     $st = $pdo->prepare('SELECT band_id, file_id FROM band_drive_file WHERE yt_folder = ?');
     $st->execute([$folder]);
     $rows = $st->fetchAll();

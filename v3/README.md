@@ -99,6 +99,15 @@ live ──< live_day ──< band >── band_member ──< member ── use
 GitHub Actions（`.github/workflows/backup.yml`）が1日おきに本番の `backup_dump.php` を呼び、DB 全体のダンプと、DB の外にあるファイル（`storage/live_images/` の添付画像・`assets/sheets/uploads/` の型紙）を**暗号化して**アーティファクトに30日間残す。
 このリポジトリは公開なので、アーティファクトは誰でも落とせる。ダンプにはパスワードのハッシュ・メールアドレスが入るため、暗号化は必須。
 `storage/drive_cache/`（Google ドライブの音源のキャッシュ）は取り直せるので入れない。
+`storage/audio/`（サーバーに置いた音源の元ファイル）は大きすぎて GitHub に載せられないので、**このバックアップに入らない**。サーバーだけが保管先なので、別に写しを取ること。
+
+## サーバーに置く音源
+
+- 置き場: `storage/audio/<ID>.orig`（元のファイル。ダウンロードはこれ）と `.dat`（再生用の作業コピー。初めて流すとき 160k に置き換わる）。ID は `loc_` + 24 桁。実装は `lib/audio_store.php`
+- 受け皿: `storage/audio_inbox/<ライブID>/`。FTP/SSH で置くか、ライブ編集 →「ファイルをバンドに割り当て」のアップロードで入る。割り当てると `storage/audio/` へ移る（`live_drive.php`）
+- バンドから外しても `.orig` は消さない（手で消す）
+- ドライブからの移行: `php lib/migrate_audio_to_server.php`（見るだけ）→ `--run`（実行。`--limit=N` で試し）。ドライブのファイルは消さない
+- YouTube 自動投稿の MP3 は `api_yt_mp3.php` でここへ送る
 
 ### 初回の設定（1回だけ）
 

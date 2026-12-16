@@ -19,7 +19,7 @@ $fileId = (string)($_GET['f'] ?? '');
 $mime = '';
 $size = 0;
 if ($bandId > 0 && drive_id_valid($fileId)) {
-    $st = db()->prepare('SELECT mime_type, size, video_id FROM band_drive_file WHERE band_id = ? AND file_id = ?');
+    $st = db()->prepare('SELECT name, mime_type, size, video_id FROM band_drive_file WHERE band_id = ? AND file_id = ?');
     $st->execute([$bandId, $fileId]);
     $row = $st->fetch();
     $mime = (string)($row['mime_type'] ?? '');
@@ -30,7 +30,16 @@ if (!str_starts_with($mime, 'audio/')) {
     http_response_code(404);
     exit;
 }
-if (isset($_GET['dl'])) { // 保存は元の音質のドライブから（サーバーには再生用の 160 だけ置く）
+if (isset($_GET['dl']) && audio_is_local($fileId)) { // サーバーに置いた音源は、元のファイルをそのまま渡す（audio/ のままだと 160 に置き換えるので octet-stream）
+    if (!is_file(audio_orig_path($fileId))) {
+        http_response_code(404);
+        exit;
+    }
+    session_write_close();
+    audio_stream_file(audio_orig_path($fileId), 'application/octet-stream', (string)$row['name']);
+    exit;
+}
+if (isset($_GET['dl'])) { // ドライブの音源の保存は元の音質のドライブから（サーバーには再生用の 160 だけ置く）
     header('Location: https://drive.google.com/uc?export=download&id=' . rawurlencode($fileId));
     exit;
 }

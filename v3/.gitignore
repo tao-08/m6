@@ -1,6 +1,9 @@
 config.php
 storage/sessions/
 storage/drive_cache/
+# サーバーに置く音源（本番のデータ。lib/audio_store.php）
+storage/audio/
+storage/audio_inbox/
 # composer の中身（composer install で作る。本番にはこのフォルダごとアップロードする）
 vendor/
 .claude/worktrees/

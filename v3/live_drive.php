@@ -22,6 +22,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/repository.php';
 require_once __DIR__ . '/lib/drive.php';
+require_once __DIR__ . '/lib/audio_store.php'; // サーバーに置く音源
 require_once __DIR__ . '/lib/history.php'; // 変更履歴（元に戻すための「変更前の状態」を残す）
 require_login();
 
@@ -34,24 +35,44 @@ $live = live_or_404($pdo, $liveId);
 $bands = live_bands_by_id($pdo, $liveId);
 $current = drive_load_files($pdo, array_keys($bands)); // band_id => 紐付け済みのファイル
 
+// ---------- アップロード（サーバーのフォルダ storage/audio_inbox/<ライブID>/ に置く） ----------
+if (is_post() && ($_POST['action'] ?? '') === 'upload') {
+    verify_csrf();
+    require_once __DIR__ . '/lib/live_image.php'; // live_image_uploads
+    $bad = [];
+    $ok = 0;
+    foreach (live_image_uploads($_FILES['audio'] ?? null) as $up) {
+        ($msg = audio_inbox_save($liveId, $up)) === null ? $ok++ : $bad[] = $msg;
+    }
+    if ($bad) {
+        flash(implode('／', $bad), 'error');
+    }
+    if ($ok) {
+        flash("{$ok} ファイルを置きました");
+    }
+    redirect('live_drive?id=' . $liveId);
+}
+
 // ---------- フォルダを読む（表示でも保存でも使う） ----------
+//   読むのは、ライブのドライブのフォルダ（あれば）と、サーバーのフォルダ（audio_inbox_files）。どちらも同じ形で $files に入れる
 $error = null;
+$driveWarn = null; // ドライブが読めなかったとき（サーバーのファイルだけで続ける）
 $files = []; // file_id => ['file_id', 'name', 'mime_type', 'folder']
 $folderId = drive_folder_id((string)$live['drive_url']);
-if ($folderId === null) {
-    $error = 'このライブにドライブのフォルダのリンク（…/drive/folders/…）が入っていません。ライブを編集で追加してください';
-} elseif (!$bands) {
+if (!$bands) {
     $error = 'このライブにはまだバンドが登録されていません';
 } else {
-    try {
-        foreach (drive_folder_tree($folderId) as $f) {
-            $files[$f['file_id']] = $f;
+    foreach (audio_inbox_files($liveId) as $f) {
+        $files[$f['file_id']] = $f;
+    }
+    if ($folderId !== null) {
+        try {
+            foreach (drive_folder_tree($folderId) as $f) {
+                $files[$f['file_id']] = $f;
+            }
+        } catch (RuntimeException $e) {
+            $driveWarn = $e->getMessage();
         }
-        if (!$files) {
-            $error = 'フォルダにファイルがありません';
-        }
-    } catch (RuntimeException $e) {
-        $error = $e->getMessage();
     }
 }
 
@@ -103,6 +124,11 @@ if (is_post()) {
             // 並び: フォルダ → ファイル名の順（usort: 自分で決めた比べ方で並べ替える。<=> は大小を -1/0/1 で返す）
             $rows = array_values($next);
             usort($rows, fn($x, $y) => [$x['folder'] ?? '', $x['name']] <=> [$y['folder'] ?? '', $y['name']]);
+            foreach ($rows as $r) { // サーバーの受け皿にあるファイルは、割り当てるときに storage/audio/ へ移す
+                if (isset($r['path']) && !audio_inbox_adopt($r)) {
+                    throw new RuntimeException('ファイルを移せませんでした: ' . $r['name']);
+                }
+            }
             drive_save_files($pdo, $id, $rows);
             drive_save_mix($pdo, $id, array_keys($next), $mixPicks);
             $changed++;
@@ -165,6 +191,15 @@ render_header('ドライブのファイルを割り当て', 'lives'); ?>
     <div class="flash flash--error"><?= h($error) ?></div>
     <p><a class="btn btn--ghost" href="live_edit?id=<?= $liveId ?>">ライブを編集に戻る</a></p>
 <?php else: ?>
+    <?php if ($driveWarn !== null): ?><div class="flash flash--warn">ドライブ: <?= h($driveWarn) ?></div><?php endif; ?>
+    <!-- サーバーに置く: ここで選ぶと storage/audio_inbox/<ライブID>/ に入る。FTP/SSH で同じフォルダに置いても読み込まれる -->
+    <form method="post" enctype="multipart/form-data" class="card form-card">
+        <?= csrf_field() ?>
+        <input type="hidden" name="action" value="upload">
+        <input type="hidden" name="live_id" value="<?= $liveId ?>">
+        <input type="file" name="audio[]" accept="audio/*,.mp3,.wav,.m4a,.flac,.aac,.ogg" multiple required aria-label="音源を選ぶ">
+        <button class="btn btn--ghost" type="submit"><?= icon('upload') ?></button>
+    </form>
     <div class="flash flash--info">
         <?= count($files) ?> ファイルを読み込み、<?= $autoCount ?> バンドに自動で割り当て。
         <?php if ($warnCount): ?><strong><?= $warnCount ?> バンドは複数のバンドに当たるファイルがあるので選択してください。</strong><?php endif; ?>
@@ -217,7 +252,8 @@ render_header('ドライブのファイルを割り当て', 'lives'); ?>
                 <p class="muted small">各バンドの「＋ ほかのファイル」から手動で割り当てできます。</p>
                 <ul class="yt-leftover">
                     <?php foreach ($unmatched as $f): ?>
-                        <li><a href="<?= h(drive_file_url($f['file_id'])) ?>" target="_blank" rel="noopener noreferrer"><?= drive_type_icon((string)$f['mime_type']) ?><?= h(($f['folder'] !== '' ? $f['folder'] . '/' : '') . $f['name']) ?></a></li>
+                        <?php $label = drive_type_icon((string)$f['mime_type']) . h(($f['folder'] !== '' ? $f['folder'] . '/' : '') . $f['name']); ?>
+                        <li><?= audio_is_local($f['file_id']) ? $label : '<a href="' . h(drive_file_url($f['file_id'])) . '" target="_blank" rel="noopener noreferrer">' . $label . '</a>' ?></li>
                     <?php endforeach; ?>
                 </ul>
             </section>

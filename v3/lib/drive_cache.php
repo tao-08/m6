@@ -14,9 +14,10 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/audio_stream.php'; // 音源は 160 に置き換えるので、元の大きさは印から（audio_orig_size）
+require_once __DIR__ . '/audio_store.php';  // サーバーに置いた音源
 
-/** キャッシュの合計の上限（3GB） */
-const DRIVE_CACHE_MAX_BYTES = 3 * 1024 ** 3;
+/** キャッシュの合計の上限（20GB。サーバーは 300GB） */
+const DRIVE_CACHE_MAX_BYTES = 20 * 1024 ** 3;
 
 /** 1ファイルの落とす大きさの上限（1GB）。超えたら途中で止める */
 const DRIVE_DOWNLOAD_MAX_BYTES = 1024 ** 3;
@@ -33,7 +34,7 @@ function drive_cache_dir(): string
 /** 落とし終えたファイルの場所（$fileId は drive_id_valid を通ったものだけ） */
 function drive_cache_path(string $fileId): string
 {
-    return drive_cache_dir() . '/' . $fileId . '.dat';
+    return (audio_is_local($fileId) ? audio_store_dir() : drive_cache_dir()) . '/' . $fileId . '.dat'; // サーバーに置いた音源は .orig の作業コピー（lib/audio_store.php）
 }
 
 /** 元のファイルに付いたもの（160 に置き換えた印 <ID>.dat.160 など。lib/audio_stream.php）。元を消す・差し替えるときに一緒に消す。落としている途中の .part は含めない */
@@ -159,8 +160,7 @@ function drive_download(string $fileId, string $dest, int $dbSize, ?AudioLiveStr
     ignore_user_abort((bool)$abort);
     $errno = curl_errno($ch);
     $curlError = curl_error($ch);
-    curl_close($ch);
-    fclose($fp);
+    fclose($fp); // curl_close() は PHP 8.0 から何もせず、8.5 で非推奨なので呼ばない
     if ($status !== 200) {
         return $status > 0 ? [$status, drive_upstream_reason($errBody)] : ['curl-' . $errno, drive_upstream_reason($curlError)];
     }
@@ -221,6 +221,9 @@ function drive_cache_follow(string $dat, $lock, AudioLiveStream $live): void
  */
 function drive_cache_ensure(string $fileId, int &$size, bool &$miss = false, ?AudioLiveStream $live = null): ?array
 {
+    if (audio_is_local($fileId)) { // ドライブへは行かない
+        return audio_store_ensure($fileId, $size);
+    }
     $dat = drive_cache_path($fileId);
     $lock = null;
     $deadline = time() + 90;

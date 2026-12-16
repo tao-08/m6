@@ -108,6 +108,17 @@ class Site:
         except urllib.error.HTTPError as e:
             raise RuntimeError(f'サイト {e.code}: {e.read().decode(errors="replace")[:200]}') from None
 
+    def put_mp3(self, band, video_id, path):
+        """MP3 をサイトのサーバーに置く（api_yt_mp3.php）。同じ動画なら同じファイルを上書きする。戻り値は api_yt_upload の 'mp3' にそのまま渡せる"""
+        with open(path, 'rb') as f:
+            req = urllib.request.Request(f'{self.url.replace("api_yt_upload", "api_yt_mp3")}?band={int(band)}&video={video_id}', f, method='POST',
+                                         headers={'Content-Type': 'audio/mpeg', 'Content-Length': str(os.path.getsize(path)), 'X-Upload-Token': self.token})
+            try:
+                with urllib.request.urlopen(req, timeout=600) as r:
+                    return json.load(r)
+            except urllib.error.HTTPError as e:
+                raise RuntimeError(f'サイト {e.code}: {e.read().decode(errors="replace")[:200]}') from None
+
 
 def main():
     from google.oauth2.credentials import Credentials
@@ -124,7 +135,7 @@ def main():
     yt = build('youtube', 'v3', credentials=creds('GOOGLE_YT_REFRESH_TOKEN', YT_SCOPES), cache_discovery=False)
     sheets = build('sheets', 'v4', credentials=drive_creds, cache_discovery=False).spreadsheets()
     site = Site(env['SITE_API_URL'], env['YT_UPLOAD_TOKEN'])
-    sheet_id, mp3_folder = env['SHEET_ID'], env['MP3_FOLDER_ID']
+    sheet_id = env['SHEET_ID']
 
     tab = sheets.get(spreadsheetId=sheet_id).execute()['sheets'][0]['properties']['title']
     rows = sheets.values().get(spreadsheetId=sheet_id, range=f"'{tab}'").execute().get('values', [])
@@ -275,20 +286,13 @@ def main():
                         vids.append(vid)
                         put(n, c_video, ','.join(vids))  # 先に書く: このあと止まっても上げ直さない
                         set_thumbnail(n, row, vid, tmp)
-                    name = f'{vid}.mp3'
-                    found = drive.files().list(q=f"name = '{name}' and '{mp3_folder}' in parents and trashed = false",
-                                               fields='files(id, size)').execute()['files']
-                    if found:
-                        mp3 = found[0]
-                    else:
-                        if not os.path.exists(video_path):  # 前の回で上げたところで止まった
-                            download(fid, video_path)
-                        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', video_path, '-vn', '-ac', '2', '-b:a', '160k', mp3_path], check=True)
-                        mp3 = drive.files().create(body={'name': name, 'parents': [mp3_folder]}, fields='id, size',
-                                                   media_body=MediaFileUpload(mp3_path, mimetype='audio/mpeg', resumable=True)).execute()
+                    if not os.path.exists(video_path):  # 前の回で上げたところで止まった
+                        download(fid, video_path)
+                    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', video_path, '-vn', '-ac', '2', '-b:a', '160k', mp3_path], check=True)
+                    mp3 = site.put_mp3(bid, vid, mp3_path)  # サーバーに置く（同じ動画なら上書き）
                     sn = snippet(row, info)
-                    site.call({'band': bid, 'video_id': vid, 'title': sn['title'], 'description': sn['description'], 'folder': mp3_folder,
-                               'mp3': {'file_id': mp3['id'], 'name': name, 'size': int(mp3.get('size') or 0) or None}})
+                    site.call({'band': bid, 'video_id': vid, 'title': sn['title'], 'description': sn['description'],
+                               'mp3': {'file_id': mp3['file_id'], 'name': mp3['name'], 'size': mp3['size']}})
                     add_to_playlist(n, info, vid)
             done = '済' if info['setlist'] or cell(row, c_desc) else WAIT_SETLIST
             put(n, c_done, done)

@@ -1574,5 +1574,28 @@ check('追加バンドは2日目の最後の行へ', array_column($ts['days'][1]
 check('live.bands に覚える', $ts['live']['bands']['b1'], 20);
 check('下書きに無い日程のバンドは足さない', tt_live_add_bands($ts, [['band_id' => 30, 'live_day_id' => 99, 'name' => 'Z', 'song_count' => null]], []), 0);
 
+echo "サーバーに置く音源\n";
+require_once __DIR__ . '/../lib/drive_cache.php';
+check('loc_ の ID だけサーバーの音源', [audio_is_local('loc_' . str_repeat('a', 24)), audio_is_local('abcdefghij'), audio_is_local('loc_zz')], [true, false, false]);
+check('拡張子から mime（大文字も）・音源以外は null', [audio_store_mime('a.MP3'), audio_store_mime('a.jpg')], ['audio/mpeg', null]);
+$testLive = 999999001; // 実在しないライブ ID（受け皿のフォルダ名にだけ使う）
+$inbox = audio_inbox_dir($testLive);
+mkdir($inbox . '/サブ', 0775, true);
+file_put_contents($inbox . '/a.mp3', 'xx');
+file_put_contents($inbox . '/サブ/b.wav', 'yyy');
+file_put_contents($inbox . '/memo.txt', 'z');
+$found = audio_inbox_files($testLive);
+check('受け皿: 音源だけ・サブフォルダも', array_map(fn($f) => [$f['folder'], $f['name']], $found), [['', 'a.mp3'], ['サブ', 'b.wav']]);
+check('読み直しても同じ ID', array_column(audio_inbox_files($testLive), 'file_id'), array_column($found, 'file_id'));
+check('割り当てると storage/audio/ へ移る', [audio_inbox_adopt($found[0]), is_file(audio_orig_path($found[0]['file_id'])), is_file($found[0]['path'])], [true, true, false]);
+check('もう移してあっても true', audio_inbox_adopt($found[0]), true);
+check('再生用コピーを .orig から作る', [audio_store_ensure($found[0]['file_id'], 2), (string)file_get_contents(drive_cache_path($found[0]['file_id']))], [null, 'xx']);
+check('元が無ければ 404', audio_store_ensure('loc_' . str_repeat('b', 24), 2)[2], 404);
+foreach ([audio_orig_path($found[0]['file_id']), drive_cache_path($found[0]['file_id']), drive_cache_path($found[0]['file_id']) . '.lock', $inbox . '/サブ/b.wav', $inbox . '/memo.txt'] as $f) {
+    @unlink($f);
+}
+@rmdir($inbox . '/サブ');
+@rmdir($inbox);
+
 echo $failed ?"\n{$failed} 件失敗\n" : "\nすべて成功\n";
 exit($failed ? 1 : 0);

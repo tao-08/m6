@@ -26,6 +26,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/api.php';
 require_once __DIR__ . '/lib/drive.php';
+require_once __DIR__ . '/lib/audio_store.php';
 require_once __DIR__ . '/lib/youtube.php';
 require_once __DIR__ . '/lib/live_image.php'; // サイトで直したサムネイルの置き場所
 
@@ -109,9 +110,10 @@ if (!isset($body['video_id'])) {
 $videoId = (string)$body['video_id'];
 youtube_video_id_valid($videoId) || fail(400, '動画が正しくありません');
 $folder = (string)($body['folder'] ?? '');
-drive_id_valid($folder) || fail(400, 'フォルダが正しくありません');
 $mp3 = is_array($body['mp3'] ?? null) ? $body['mp3'] : [];
 drive_id_valid((string)($mp3['file_id'] ?? '')) || fail(400, 'MP3 が正しくありません');
+$local = audio_is_local((string)$mp3['file_id']); // api_yt_mp3.php で置いた MP3（ドライブのフォルダは無い）
+$local ? (is_file(audio_orig_path((string)$mp3['file_id'])) || fail(400, 'MP3 がありません')) : (drive_id_valid($folder) || fail(400, 'フォルダが正しくありません'));
 
 $pdo->beginTransaction();
 $urls = band_video_urls($pdo, [$band])[$bandId] ?? [];
@@ -130,11 +132,13 @@ if ($title !== '') {
 }
 $pdo->prepare('INSERT IGNORE INTO yt_upload_video (video_id, band_id, title, description) VALUES (?, ?, ?, ?)')
     ->execute([$videoId, $bandId, mb_substr($title, 0, 100), (string)($body['description'] ?? '')]);
-$pdo->prepare('INSERT IGNORE INTO yt_drive_folder (folder_id) VALUES (?)')->execute([$folder]); // 名前は解析の状況を開いたときに入る（migrations/161）
+if (!$local) {
+    $pdo->prepare('INSERT IGNORE INTO yt_drive_folder (folder_id) VALUES (?)')->execute([$folder]); // 名前は解析の状況を開いたときに入る（migrations/161）
+}
 drive_add_yt($pdo, $bandId, [[
     'file_id' => (string)$mp3['file_id'], 'name' => $videoId . '.mp3', 'mime_type' => 'audio/mpeg',
     'size' => isset($mp3['size']) ? (int)$mp3['size'] : null, 'video_id' => $videoId,
-]], $folder);
+]], $local ? '' : $folder);
 if ($title !== '') { // 音源の名前も動画のタイトルにする（ファイル名は「動画ID.mp3」）。バンド編集で付けた名前は変えない
     $pdo->prepare('UPDATE band_drive_file SET title = ? WHERE band_id = ? AND file_id = ? AND title IS NULL')
         ->execute([mb_substr($title, 0, 100), $bandId, (string)$mp3['file_id']]);
