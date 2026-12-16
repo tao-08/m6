@@ -11,7 +11,7 @@
  *   motion.settle(el)                           … この部品が付けた動きを止めて元に戻す（leave の fill を外すときなど）
  *   motion.height(box, change)                  … 中身が変わって枠の高さが変わるとき、高さを滑らせる
  *   motion.rise(el, change)                     … 下端が固定の枠（下から出るシート）の高さが変わるとき、レイアウトは先に確定して transform で上下に滑らせる（高さを毎フレーム動かさないので軽い）
- *   motion.fall(el, pivot, change)              … rise の逆。pivot（消す要素）を外して枠が縮むとき、枠ごと下へ滑らせる（pivot は滑りながら透明に）
+ *   motion.fall(el, pivot, change)              … rise の逆。pivot（消す要素）を外して枠が縮むとき、枠を下へ滑らせる（pivot は透明に、pivot より下は止まったまま）
  *
  * 部品が守ること（過去の不具合の再発防止）
  *   ・動かす要素は渡されたものだけ。中のボタンや文字は、枠に付いて動くだけで単独では滑らない
@@ -127,9 +127,11 @@ const motion = (() => {
   }
 
   /**
-   * rise の逆。下端が固定の枠（スマホの下から出るシート）から pivot を外して高さが縮むとき、枠ごと下へ滑らせる。
-   * pivot（消す要素）は滑りながら透明にし、終わったところで外して元の位置に戻す（同じ描画の前に入れ替えるので、途中の姿は見えない）。
-   * pivot より下の中身は、入れ替わったあとにふわっと出す。長くてスクロールする枠は動かさない。
+   * rise の逆。下端が固定の枠（スマホの下から出るシート）から pivot を外して高さが縮むとき、上端を下へ滑らせる。
+   * 枠を下へ滑らせながら、pivot は透明にし、pivot より下の中身は逆向きにずらして止めておく
+   * （同じ時間・イージングなので、足すと 0 のまま動かない。pivot が消える間も下の中身は待たない）。
+   * 終わったところで pivot を外して元に戻す（同じ描画の前に入れ替えるので、途中の姿は見えない）。
+   * 長くてスクロールする枠は動かさない。
    */
   function fall(el, pivot, change, { duration } = {}) {
     if (reduced() || el.scrollHeight > el.clientHeight + 1) { change(); return Promise.resolve(); }
@@ -138,19 +140,21 @@ const motion = (() => {
     const edge = pivot.getBoundingClientRect().bottom - 1;
     const below = [...el.querySelectorAll('*')].filter((n) => n !== pivot && !n.contains(pivot) && !pivot.contains(n) && n.getBoundingClientRect().top >= edge);
     const still = below.filter((n) => !below.includes(n.parentElement)); // いちばん外側だけ（中身は付いて動く）
+    still.forEach(settle);
     const was = pivot.hidden;
     pivot.hidden = true; // 外したときの高さを測る（描画の前に戻すので見えない）
     const dy = h0 - el.getBoundingClientRect().height;
     pivot.hidden = was;
     if (dy <= 1) { change(); return Promise.resolve(); }
     const opt = { id: TAG + '-fall', duration: duration ?? ms('--t-slow'), easing: ease(), fill: 'forwards' };
-    const slide = el.animate([{ transform: 'none' }, { transform: `translateY(${dy}px)` }], opt);
-    const fade = pivot.animate([{ opacity: 1 }, { opacity: 0 }], opt);
-    return slide.finished.catch(() => {}).then(() => {
+    const anims = [
+      el.animate([{ transform: 'none' }, { transform: `translateY(${dy}px)` }], opt),
+      pivot.animate([{ opacity: 1 }, { opacity: 0 }], opt),
+      ...still.map((n) => n.animate([{ transform: 'none' }, { transform: `translateY(${-dy}px)` }], opt)),
+    ];
+    return anims[0].finished.catch(() => {}).then(() => {
       change();
-      slide.cancel();
-      fade.cancel();
-      still.forEach((n) => n.animate([{ opacity: 0 }, { opacity: 1 }], { id: TAG + '-fall-in', duration: ms('--t-fast'), easing: ease() }));
+      anims.forEach((a) => a.cancel());
     });
   }
 
