@@ -265,9 +265,10 @@ function delete_artist_if_unused(PDO $pdo, int $artistId): bool
     return $st->rowCount() > 0;
 }
 
-function find_or_create_artist(PDO $pdo, string $bandName): ?int
+/** $isBandName=false は、入力されたアーティスト名そのもの（括弧は名前の一部なので外さない） */
+function find_or_create_artist(PDO $pdo, string $bandName, bool $isBandName = true): ?int
 {
-    [$base] = band_split_suffix($bandName);
+    $base = $isBandName ? band_split_suffix($bandName)[0] : $bandName;
     $base = mb_substr(trim($base), 0, 100);
     if ($base === '') {
         return null;

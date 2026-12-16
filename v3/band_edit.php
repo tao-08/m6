@@ -255,7 +255,7 @@ if (is_post()) {
         $index = load_member_index($pdo);
         // アーティスト欄が空ならバンド名から推測（「ヨルシカ（安田）」→ ヨルシカ）
         // オムニバスのバンドはコピー元アーティストを持たない（欄は入力できないので、送られてきても見ない）
-        $artistId = !empty($band['is_omnibus']) ? null : find_or_create_artist($pdo, $artistName !== '' ? $artistName : $name);
+        $artistId = !empty($band['is_omnibus']) ? null : ($artistName !== '' ? find_or_create_artist($pdo, $artistName, false) : find_or_create_artist($pdo, $name));
         $values = [$artistId, $name, $songs !== '' ? (int)$songs : null, $start ?: null, $end ?: null, $note !== '' ? $note : null, $youtube !== '' ? $youtube : null, $flag];
 
         if ($ytExtras) {

@@ -216,7 +216,7 @@ if (is_post() && !$fromSheet) {
             foreach ($songs as &$song) {
                 // アーティスト名 → artist_id（無ければ作る）。空欄なら NULL
                 //   オムニバスでなければ $song['artist'] は '' なので全曲 NULL（= バンドのアーティスト）
-                $song['artist_id'] = $song['artist'] === '' ? null : find_or_create_artist($pdo, $song['artist']);
+                $song['artist_id'] = $song['artist'] === '' ? null : find_or_create_artist($pdo, $song['artist'], false);
             }
             unset($song); // foreach の & を切っておく（後で $song を使ったときに最後の曲を書き換えないため）
             foreach ($newTracks as $info) {
