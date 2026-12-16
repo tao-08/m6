@@ -128,8 +128,8 @@ const motion = (() => {
 
   /**
    * rise の逆。下端が固定の枠（スマホの下から出るシート）から pivot を外して高さが縮むとき、上端を下へ滑らせる。
-   * 枠を下へ滑らせながら、pivot は透明にし、pivot より下の中身は逆向きにずらして止めておく
-   * （同じ時間・イージングなので、足すと 0 のまま動かない。pivot が消える間も下の中身は待たない）。
+   * 枠を下へ滑らせながら、pivot とそれより下の中身は逆向きにずらして止めておく（同じ時間・イージングなので、足すと 0 のまま動かない）。
+   * pivot は止まったまま先に透明になる。下の中身は待たない。
    * 終わったところで pivot を外して元に戻す（同じ描画の前に入れ替えるので、途中の姿は見えない）。
    * 長くてスクロールする枠は動かさない。
    */
@@ -149,8 +149,9 @@ const motion = (() => {
     const opt = { id: TAG + '-fall', duration: duration ?? ms('--t-slow'), easing: ease(), fill: 'forwards' };
     const anims = [
       el.animate([{ transform: 'none' }, { transform: `translateY(${dy}px)` }], opt),
-      pivot.animate([{ opacity: 1 }, { opacity: 0 }], opt),
-      ...still.map((n) => n.animate([{ transform: 'none' }, { transform: `translateY(${-dy}px)` }], opt)),
+      // pivot も逆向きにずらして、その場に止める（枠と一緒に下へ滑ると、止まっている下の中身に重なる）。上の行が来る前に、先に透明になりきる
+      ...[pivot, ...still].map((n) => n.animate([{ transform: 'none' }, { transform: `translateY(${-dy}px)` }], opt)),
+      pivot.animate([{ opacity: 1 }, { opacity: 0 }], { ...opt, duration: opt.duration * 0.4 }),
     ];
     return anims[0].finished.catch(() => {}).then(() => {
       change();
