@@ -130,11 +130,13 @@ const motion = (() => {
    * rise の逆。下端が固定の枠から pivot を外して高さが縮むとき、上端を下へ滑らせる。
    * 枠を transform で上へずらして元の見た目に合わせ、pivot より下の中身は逆向きにずらして止めておく
    * （どちらも同じ時間・イージングなので、足すと 0 のまま動かない）。枠の下に出る隙間は、同じ色の影で埋める。
-   * 枠は overflow:auto のことが多いので、動かす間は hidden にする（ずらした中身でスクロールバーが出ないように）。
+   * 枠は overflow:auto のことが多く、そのままだとずらした中身でスクロールバーが出たり、枠の外に出た下の中身が切れたりする。
+   * 動かす間は overflow:visible にして、切れもスクロールバーも出さない。ただし中身がスクロールするほど長い枠は、はみ出してしまうので動かさない。
    */
   function sink(el, pivot, change, { duration } = {}) {
     if (reduced()) { change(); return Promise.resolve(); }
     settle(el);
+    if (el.scrollHeight > el.clientHeight + 1) { change(); return Promise.resolve(); } // 長くてスクロールする枠は動かさない
     const h0 = el.getBoundingClientRect().height;
     const edge = pivot.getBoundingClientRect().bottom - 1;
     const below = [...el.querySelectorAll('*')].filter((n) => n !== pivot && !n.contains(pivot) && !pivot.contains(n) && n.getBoundingClientRect().top >= edge);
@@ -146,7 +148,7 @@ const motion = (() => {
     const opt = { id: TAG + '-sink', duration: duration ?? ms('--t-slow'), easing: ease() };
     const shadow = getComputedStyle(el).boxShadow;
     const keep = el.style.overflow;
-    el.style.overflow = 'hidden';
+    el.style.overflow = 'visible';
     const back = () => { el.style.overflow = keep; };
     still.forEach((n) => n.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], opt));
     const fill = `0 ${dy}px 0 0 ${css('--surface') || 'canvas'}`;
