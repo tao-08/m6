@@ -1431,10 +1431,10 @@ td .tag--plan { margin-top: 4px; } /* アーティストの演奏履歴: 日付�
 /* メンバーのシート: PC は楽器ラベル・名前・コーラスあり・✕ が1行に並ぶ幅（.modal の 440px より後に効くよう .modal を重ねる）。スマホは下から出るシート（.modal--sheet） */
 .modal.member-sheet { width: min(560px, calc(100vw - 32px)); max-height: 88dvh; overflow: auto; overscroll-behavior: contain; } /* 高さは中身しだい。行の追加・削除と楽器の選択肢の開け閉めで、中身と一緒に滑って伸び縮みする（JS: motion） */
 /* メンバーの行（シートの中）: 楽器ラベル / 名前 / コーラスあり / ✕。ラベルを押すと下の段に楽器のラベルが並ぶ（JS: setupMemberSheet） */
-.member-row-edit { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto auto; gap: 0 8px; align-items: center; } /* 行の間は 0。選択肢の上の空きは .inst-pick の margin（開け閉めで一緒に縮むように） */
-.member-row-edit--locked { grid-template-columns: 76px minmax(0, 1fr) auto; }
+.member-row-edit { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto auto; gap: 0 4px; align-items: center; } /* 行の間は 0。選択肢の上の空きは .inst-pick の margin（開け閉めで一緒に縮むように） */
+.member-row-edit--locked { grid-template-columns: 60px minmax(0, 1fr) auto; }
 .member-row-edit--locked > :not(.lock-warn) { opacity: .5; } /* ⚠ は薄くしない */
-.member-row-edit__label { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-height: 36px; padding: 4px; border: 0; border-radius: var(--r-sm);
+.member-row-edit__label { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-height: 36px; padding: 4px 2px; border: 0; border-radius: var(--r-sm);
   background: none; color: inherit; text-align: left; transition: background-color var(--t-fast) ease; }
 button.member-row-edit__label { cursor: pointer; }
 button.member-row-edit__label:hover, .member-row-edit.is-picking .member-row-edit__label { background: var(--surface-2); }
