@@ -441,7 +441,7 @@ input, select, textarea { font: inherit; color: inherit; }
 /* プルダウンの中身（option）は背景が透明のままだと、Windows の Chrome などで「白い背景に白い文字」になり
    ダークモードで読めなくなる。文字色と背景色を両方テーマの色で指定しておく */
 option, optgroup { background-color: var(--surface); color: var(--text); }
-.search, .field input, .board-poll-edit input, .game-ranking__name-edit input, .field select, .field textarea, .member-row-edit input, .member-row-edit select, .table--edit input, .table--edit select, .modal--sheet input, .modal--sheet select, .survey-cell-form input:not([type="checkbox"]), .survey-access input[name="add"], .setlist-detect select, .yt-drive input, .eat-filter select, .eat-picked input, .notice-cat__rename input {
+.search, .field input, .board-poll-edit input, .game-ranking__name-edit input, .field select, .field textarea, .member-row-edit input, .member-row-edit select, .table--edit input, .table--edit select, .modal--sheet input, .modal--sheet select, .survey-cell-form input:not([type="checkbox"]), .survey-access input[name="add"], .setlist-detect select, .yt-drive input, .eat-filter select, .eat-picked input, .notice-cat__rename input, .entry-bulk input {
   width: 100%; padding: 10px 13px; border-radius: var(--r-md); border: 1px solid var(--border);
   background: var(--surface); color: var(--text); font-size: var(--fs-md); min-width: 0;
 }
@@ -4076,9 +4076,9 @@ span.signal { cursor: default; }
   .table--entry tr:last-child { border-bottom: 0; }
   .table--entry td, .table--entry td:first-child { display: block; width: auto; padding: 0; border: 0; }
   .table--entry td.hide-sm, .table--entry td.only-wide { display: none; }
-  /* 左から 退会のチェック → 入学年度 → 名前（長いときは折り返す）→ ✎ */
-  .table--entry .entry__retired { order: 0; flex: none; }
-  .table--entry .entry__retired input[type="checkbox"] { width: 22px; height: 22px; display: block; }
+  /* 左から 選択のチェック → 入学年度 → 名前（長いときは折り返す）→ ✎ */
+  .table--entry .entry__select { order: 0; flex: none; }
+  .table--entry .entry__select input[type="checkbox"] { width: 22px; height: 22px; display: block; }
   .table--entry .entry__year-show { order: 1; min-width: 2em; }
   .table--entry .entry__name { order: 2; }
   .table--entry .entry__edit { order: 4; }
@@ -4090,6 +4090,12 @@ span.signal { cursor: default; }
 .table--entry input.is-filled { background: var(--accent-soft); border-color: var(--accent); } /* 「初出演の年度を入力」で入った欄 */
 .table--entry .entry__year-show.is-filled { color: var(--accent); font-weight: 700; background: var(--accent-soft); border-radius: var(--r-sm); text-align: center; }
 .table--entry td.entry__linked:empty { display: none; }
+.table--entry tr:has(.entry__select input:checked) { background: var(--accent-soft); }
+.entry-bulk { display: contents; }
+.sticky-actions .entry-bulk input { width: 7em; }
+#entry-form:not(:has(.entry__select input:checked)) .entry-bulk { display: none; }
+@media (max-width: 760px) { body:has(.entry__select input:checked) .back-fabs { display: none; } } /* 一括操作のボタンに重なるので */
+@media (min-width: 761px) { .table--entry .entry__kana input { width: 11em; } }
 
 /* 管理者のタイムテーブル編集: ドラッグ中はカードごと浮かせる（セルごとの背景・影は付けない） */
 .tt-v2 .table--tt tr.is-dragging td { background: none; box-shadow: none; }

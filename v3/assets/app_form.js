@@ -26,7 +26,8 @@ function setupConfirm() {
     const form = e.target.closest('form[data-confirm]');
     if (!form) return;
     // {from} のように書くと、同じ名前の欄の今の値（セレクトは選んだ項目の data-name か表示文字）に置きかえる
-    let message = form.dataset.confirm.replace(/\{(\w+)\}/g, (whole, n) => {
+    // 押したボタンに data-confirm があれば、その文を使う（1つのフォームに操作が複数あるとき）
+    let message = (e.submitter?.dataset.confirm || form.dataset.confirm).replace(/\{(\w+)\}/g, (whole, n) => {
       const el = form.elements[n];
       if (!el) return whole; // 欄が無ければそのまま（名前に {…} が入っていても壊さない）
       const opt = el && el.selectedOptions && el.selectedOptions[0];

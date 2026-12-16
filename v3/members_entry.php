@@ -8,19 +8,21 @@
  *  入学年度が未登録のままだと、集計・メンバー一覧の学年の絞り込みに出てこない。
  *  1人ずつ member.php を開くのは大変なので、ここで表にまとめて直せるようにした。
  *
- *  ・送られてくるのは entry[メンバーID] = 年度、kana[メンバーID] = ふりがな（空欄 = 未登録に戻す）、
- *    retired[メンバーID] = 0 / 1（退会済み。チェックを外すと何も送られないので、hidden の 0 を先に置いて、
- *    チェックしたら同じ名前の 1 で上書きされる。PHP は同じ名前なら後ろの値を使う）
+ *  ・表の保存で送られてくるのは entry[メンバーID] = 年度、kana[メンバーID] = ふりがな（空欄 = 未登録に戻す）
  *  ・JS が「変えた欄」だけを送る（form の data-send-changed。assets/app.js）。全員分を送ると入力欄が
  *    PHP の max_input_vars（初期値 1000）を超えて、後ろの人の分が黙って捨てられるため
  *  ・それでも上限を超えたとき（JS が動かない等）のために、フォームの一番最後に complete=1 を置いてある。
  *    これが届いていなければ途中で切れているので、何も保存しない（半端な保存で退会などが外れるのを防ぐ）
  *  ・変わった人だけ UPDATE する。全員分をトランザクションで1回にまとめるので、途中で失敗したら全部取り消し
- *  ・「1年以上出ていない現役に退会のチェック」ボタンは、data-inactive の付いた人のチェックを入れるだけ（保存はしない。JS）
- *    対象: 卒業生ではない（1〜4年）人で、最後にライブに出た日が1年以上前の人。
+ *  ・行の左のチェックは選択。チェックすると下に一括操作（年度を指定・退会済み・現役・削除）が出る。
+ *    別のフォーム（#bulk-form）で ids[] = メンバーID と action を送り、押したらすぐ保存する。
+ *    削除は出演0の人だけ（画面を開いたあとに出演が入った人も消さない）
+ *  ・「1年以上出ていない人を選択」ボタンは、data-inactive の付いた人を選択するだけ（保存はしない。JS）
+ *    対象: 退会していない、卒業生ではない（1〜4年）人で、最後にライブに出た日が1年以上前の人。
  *          一度も出ていない人は、メンバーとして登録されてから1年以上たっていたら対象。
  *          入学年度が未登録の人は、卒業生かどうか分からないので対象にしない
  *  ・「初出演」は入学年度の目安。1年生で出るとは限らないので、自動では保存しない（JS で空欄に入れるだけ）
+ *
  *
  *  表示の絞り込み（?show=）
  *    unknown … 入学年度かふりがなが未登録の人だけ（初期値）
@@ -43,6 +45,53 @@ $unknownWhere = 'entry_year IS NULL OR name_kana IS NULL';
 
 if (is_post()) {
     verify_csrf();
+    // 一括操作（#bulk-form）: チェックした人（ids[]）に、押したボタン（action）の操作をする
+    $action = $_POST['action'] ?? '';
+    if (in_array($action, ['year', 'retire', 'restore', 'delete'], true)) {
+        $ids = array_map('intval', is_array($_POST['ids'] ?? null) ? $_POST['ids'] : []);
+        $year = trim(is_string($_POST['year'] ?? null) ? $_POST['year'] : '');
+        if ($action === 'year' && !(ctype_digit($year) && (int)$year >= $minYear && (int)$year <= $thisYear)) {
+            flash("入学年度は{$minYear}〜{$thisYear}の西暦4桁で入力してください", 'error');
+            redirect($self);
+        }
+        // 存在しない人は対象にしない。削除は出演記録がある人も対象にしない
+        $targets = [];
+        foreach ($pdo->query('SELECT member_id, EXISTS (SELECT 1 FROM band_member bm WHERE bm.member_id = m.member_id) AS played
+                FROM member m')->fetchAll() as $r) {
+            if (in_array((int)$r['member_id'], $ids, true) && !($action === 'delete' && $r['played'])) {
+                $targets[] = (int)$r['member_id'];
+            }
+        }
+        if (!$targets) {
+            flash($action === 'delete' ? '削除できる人が選ばれていません。出演がある人は削除できません' : '人が選ばれていません', 'error');
+            redirect($self);
+        }
+        [$sql, $params, $label] = match ($action) {
+            'year'    => ['UPDATE member SET entry_year = ? WHERE member_id = ?', [(int)$year], "入学年度を{$year}に変更"],
+            'retire'  => ['UPDATE member SET retired = 1 WHERE member_id = ?', [], '退会済みに変更'],
+            'restore' => ['UPDATE member SET retired = 0 WHERE member_id = ?', [], '現役に変更'],
+            'delete'  => ['DELETE FROM member WHERE member_id = ?', [], '削除'],
+        };
+        $count = count($targets);
+        change_master_begin($pdo, 'member', "メンバー {$count}人を{$label}", $targets, false, $action !== 'delete');
+        $update = $pdo->prepare($sql);
+        $pdo->beginTransaction();
+        try {
+            foreach ($targets as $id) {
+                $update->execute([...$params, $id]);
+            }
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+        if ($action === 'delete' && in_array($_SESSION['user']['member_id'] ?? null, $targets, true)) {
+            $_SESSION['user']['member_id'] = null;
+        }
+        $skipped = count(array_unique($ids)) - $count;
+        flash("{$count}人を{$label}しました" . ($action === 'delete' && $skipped > 0 ? "。出演がある{$skipped}人は削除していません" : ''));
+        redirect($self);
+    }
     if (($_POST['complete'] ?? '') !== '1') {
         flash('一度に送れる量を超えたため、保存していません。ページを再読み込みして、もう一度入力してください', 'error');
         redirect($self);
@@ -50,21 +99,18 @@ if (is_post()) {
     // entry=文字列 のように形を変えて送られてきたら何もしない
     $entryInput = is_array($_POST['entry'] ?? null) ? $_POST['entry'] : [];
     $kanaInput = is_array($_POST['kana'] ?? null) ? $_POST['kana'] : [];
-    $retiredInput = is_array($_POST['retired'] ?? null) ? $_POST['retired'] : [];
 
     // 今の値と比べて「変わった人」だけ集める
     $current = [];
-    foreach ($pdo->query('SELECT member_id, entry_year, name_kana, retired FROM member') as $r) {
+    foreach ($pdo->query('SELECT member_id, entry_year, name_kana FROM member') as $r) {
         $current[(int)$r['member_id']] = [
-            'entry'   => $r['entry_year'] === null ? null : (int)$r['entry_year'],
-            'kana'    => $r['name_kana'],
-            'retired' => (int)$r['retired'],
+            'entry' => $r['entry_year'] === null ? null : (int)$r['entry_year'],
+            'kana'  => $r['name_kana'],
         ];
     }
 
     $entryChanges = [];
     $kanaChanges = [];
-    $retiredChanges = [];
     $errors = [];
     foreach ($entryInput as $id => $value) {
         $id = (int)$id;
@@ -100,17 +146,6 @@ if (is_post()) {
         }
     }
 
-    foreach ($retiredInput as $id => $value) {
-        $id = (int)$id;
-        if (!array_key_exists($id, $current)) {
-            continue;
-        }
-        $retired = (int)($value === '1'); // '1' 以外（0 や書き換えられた値）は「退会していない」
-        if ($retired !== $current[$id]['retired']) {
-            $retiredChanges[$id] = $retired;
-        }
-    }
-
     if ($errors) {
         foreach (array_unique($errors) as $e) {
             flash($e, 'error');
@@ -119,12 +154,11 @@ if (is_post()) {
         redirect($self);
     }
 
-    if ($entryChanges || $kanaChanges || $retiredChanges) {
+    if ($entryChanges || $kanaChanges) {
         $updateEntry = $pdo->prepare('UPDATE member SET entry_year = ? WHERE member_id = ?');
         $updateKana = $pdo->prepare('UPDATE member SET name_kana = ? WHERE member_id = ?');
-        $updateRetired = $pdo->prepare('UPDATE member SET retired = ? WHERE member_id = ?');
-        $op = change_master_begin($pdo, 'member', 'メンバー ' . count(array_unique([...array_keys($entryChanges), ...array_keys($kanaChanges), ...array_keys($retiredChanges)])) . '人の入学年度・ふりがな・退会を変更',
-            [...array_keys($entryChanges), ...array_keys($kanaChanges), ...array_keys($retiredChanges)], false, true);
+        $op = change_master_begin($pdo, 'member', 'メンバー ' . count(array_unique([...array_keys($entryChanges), ...array_keys($kanaChanges)])) . '人の入学年度・ふりがなを変更',
+            [...array_keys($entryChanges), ...array_keys($kanaChanges)], false, true);
         $pdo->beginTransaction();
         try {
             foreach ($entryChanges as $id => $year) {
@@ -132,9 +166,6 @@ if (is_post()) {
             }
             foreach ($kanaChanges as $id => $kana) {
                 $updateKana->execute([$kana, $id]);
-            }
-            foreach ($retiredChanges as $id => $retired) {
-                $updateRetired->execute([$retired, $id]);
             }
             $pdo->commit();
         } catch (Throwable $e) {
@@ -147,9 +178,6 @@ if (is_post()) {
         }
         if ($kanaChanges) {
             $done[] = 'ふりがな ' . count($kanaChanges) . '人';
-        }
-        if ($retiredChanges) {
-            $done[] = '退会 ' . count($retiredChanges) . '人';
         }
         flash(implode('・', $done) . 'を保存しました');
     } else {
@@ -173,6 +201,7 @@ $list = $pdo->query('SELECT m.member_id, m.name, m.name_kana, m.entry_year, m.re
             JOIN live_day ld ON ld.live_day_id = b.live_day_id
             JOIN live lm ON lm.live_id = ld.live_id
             WHERE bm.member_id = m.member_id) AS first_year,
+        (SELECT COUNT(DISTINCT bm.band_id) FROM band_member bm WHERE bm.member_id = m.member_id) AS bands,
         EXISTS (SELECT 1 FROM user_account ua WHERE ua.member_id = m.member_id) AS linked
     FROM member m' . ($show === 'unknown' ? ' WHERE ' . $unknownWhere : '') . '
     ORDER BY first_year IS NULL, first_year DESC, m.name')->fetchAll();
@@ -181,7 +210,7 @@ $list = $pdo->query('SELECT m.member_id, m.name, m.name_kana, m.entry_year, m.re
 $yearAgo = date('Y-m-d', strtotime('-1 year'));
 $isInactive = static function (array $m) use ($yearAgo): bool {
     $grade = grade_of($m['entry_year'] !== null ? (int)$m['entry_year'] : null);
-    if ($grade === null || $grade > 4) {
+    if ((int)$m['retired'] === 1 || $grade === null || $grade > 4) {
         return false; // 入学年度が未登録・卒業生（OB）・入学年度が未来
     }
     return $m['last_on'] !== null ? $m['last_on'] <= $yearAgo : substr($m['created_at'], 0, 10) <= $yearAgo;
@@ -212,16 +241,19 @@ render_header('メンバープロフィールの一括編集');
     <div class="card table-card"><?php // 保存ボタン（.sticky-actions）はカードの外。カードは横スクロールの入れ物なので、中に置くと画面の下に貼り付かない ?>
     <div class="table-scroll table-scroll--flush">
     <table class="table table--edit table--entry">
-        <thead><tr><th class="nowrap">名前</th><th class="only-wide">ふりがな</th><th class="only-wide">入学年度</th><th class="num hide-sm">初出演</th><th class="hide-sm">アカウント</th><th class="only-wide">退会</th><th class="only-narrow"></th></tr></thead>
+        <thead><tr><th aria-label="選択"></th><th class="nowrap">名前</th><th class="only-wide">ふりがな</th><th class="only-wide">入学年度</th><th class="num hide-sm">初出演</th><th class="num hide-sm">出演数</th><th class="hide-sm">アカウント</th><th class="only-narrow"></th></tr></thead>
         <tbody>
         <?php foreach ($list as $m):
             $first = $m['first_year'] !== null ? (int)$m['first_year'] : null;
             $id = (int)$m['member_id']; ?>
             <tr data-name="<?= h($m['name']) ?>" data-last="<?= $m['last_on'] !== null ? h(date('Y年n月', strtotime($m['last_on']))) : '' ?>">
                 <!-- tabindex="-1": Tab キーでふりがな → 入学年度 → 次の人… と入力欄だけを移動できるように、名前のリンクは飛ばす -->
+                <td class="entry__select"><input type="checkbox" name="ids[]" form="bulk-form" value="<?= $id ?>"<?= $isInactive($m) ? ' data-inactive' : '' ?> tabindex="-1"
+                        aria-label="<?= h($m['name']) ?>を選択"></td>
                 <td class="nowrap entry__name">
                     <small class="entry__kana-show only-narrow" data-entry-show="kana"><?= h($m['name_kana'] ?? '') ?></small>
                     <a class="strong" tabindex="-1" href="member?id=<?= $id ?>"><?= h($m['name']) ?></a>
+                    <?php if ((int)$m['retired'] === 1): ?><span class="tag label-inline">退会</span><?php endif; ?>
                 </td>
                 <!-- 入力欄は form="entry-form" で表の form に属する。スマホは ✎ で下のシートに移して編集し、閉じたら戻す（JS: setupEntrySheet） -->
                 <td class="only-wide entry__kana">
@@ -239,14 +271,8 @@ render_header('メンバープロフィールの一括編集');
                            aria-label="<?= h($m['name']) ?>の入学年度"></div>
                 </td>
                 <td class="num hide-sm"><?= $first !== null ? $first . '年度' : '<span class="muted small">—</span>' ?></td>
+                <td class="num hide-sm"><?= (int)$m['bands'] ?></td>
                 <td class="hide-sm"><?= $m['linked'] ? '<span class="tag">紐付け済み</span>' : '<span class="muted small">なし</span>' ?></td>
-                <!-- 退会のチェックは tabindex="-1"（Tab でふりがな・入学年度を続けて入力するときに止まらないように） -->
-                <td class="entry__retired">
-                    <div>
-                    <input type="hidden" name="retired[<?= $id ?>]" form="entry-form" value="0">
-                    <input type="checkbox" name="retired[<?= $id ?>]" form="entry-form" value="1"<?= (int)$m['retired'] === 1 ? ' checked' : '' ?><?= $isInactive($m) ? ' data-inactive' : '' ?> tabindex="-1"
-                           aria-label="<?= h($m['name']) ?>は退会済み"></div>
-                </td>
                 <td class="only-narrow entry__year-show" data-entry-show="year"><?= $m['entry_year'] !== null ? "'" . sprintf('%02d', (int)$m['entry_year'] % 100) : '—' ?></td>
                 <td class="only-narrow entry__linked"><?= $m['linked'] ? '<span class="tag">紐付け済み</span>' : '' ?></td>
                 <td class="only-narrow entry__edit"><?= row_edit_button('entry-sheet', $m['name']) ?></td>
@@ -256,14 +282,24 @@ render_header('メンバープロフィールの一括編集');
     </table>
     </div>
     <div class="form-actions entry-actions">
-        <button class="btn btn--sm" type="button" data-check-inactive title="最後の出演から1年以上たった現役に退会のチェックを入れます。保存はされません">1年以上出ていない人を退会に</button>
+        <button class="btn btn--sm" type="button" data-check-inactive title="最後の出演から1年以上たった現役を選択します。保存はされません">1年以上出ていない人を選択</button>
         <button class="btn btn--sm" type="button" data-fill-hint title="空欄の人に初出演の年度を入れます。保存はされません">初出演の年度を入力</button>
     </div>
     </div>
     <input type="hidden" name="complete" value="1"><!-- 一番最後に置く（届いていなければ途中で切れている） -->
     <div class="sticky-actions entry-save">
+        <div class="entry-bulk"><?php // 選択があるときだけ出る（app.css）。年度のボタンを先頭に置く: 年度の欄で Enter を押すと最初のボタンになる ?>
+            <input type="number" name="year" form="bulk-form" min="<?= $minYear ?>" max="<?= $thisYear ?>" inputmode="numeric" placeholder="入学年度" aria-label="指定する入学年度">
+            <button class="btn btn--sm" type="submit" form="bulk-form" name="action" value="year" data-confirm="選択した人の入学年度を変更します。よろしいですか？">年度を指定</button>
+            <button class="btn btn--sm" type="submit" form="bulk-form" name="action" value="retire" data-confirm="選択した人を退会済みにします。よろしいですか？">退会済みにする</button>
+            <button class="btn btn--sm" type="submit" form="bulk-form" name="action" value="restore" data-confirm="選択した人を現役にします。よろしいですか？">現役にする</button>
+            <button class="btn btn--ghost btn--danger btn--sm" type="submit" form="bulk-form" name="action" value="delete" data-confirm="選択した人を削除します。元に戻せません。よろしいですか？"><?= icon('delete') ?> 削除</button>
+        </div>
         <button class="btn btn--primary" type="submit">保存</button>
     </div>
+</form>
+<form method="post" id="bulk-form" action="<?= h($self) ?>" data-confirm="" data-dirty-check="entry-form">
+    <?= csrf_field() ?>
 </form>
 <?php // スマホの ✎ で開くシート。1つだけ置き、開くときに行の入力欄をそのまま移す（保存は表の form のまま）。閉じたら行に戻す ?>
 <?= sheet_open('entry-sheet', '') ?>

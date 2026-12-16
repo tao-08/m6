@@ -1104,12 +1104,12 @@ function setupSmallThings() {
     });
   }));
 
-  // data-check-inactive … メンバープロフィールの一括編集で、data-inactive（1年以上ライブに出ていない現役）の人に退会のチェックを入れる。
-  //   保存はしない（入ったチェックを見て、違う人は外してから保存してもらう）。何人に入れたかをボタンの横に出す
+  // data-check-inactive … メンバープロフィールの一括編集で、data-inactive（1年以上ライブに出ていない現役）の人を選択する。
+  //   保存はしない（違う人は外してから一括操作してもらう）。何人選んだかをボタンに出す
   document.querySelectorAll('[data-check-inactive]').forEach((btn) => btn.addEventListener('click', () => {
     const boxes = [...btn.form.querySelectorAll('input[type=checkbox][data-inactive]')].filter((cb) => !cb.checked);
     boxes.forEach((cb) => { cb.checked = true; });
-    btn.textContent = boxes.length ? `${boxes.length}人にチェックしました（まだ保存していません）` : 'チェックする人はいませんでした';
+    btn.textContent = boxes.length ? `${boxes.length}人を選択しました` : '選択する人はいませんでした';
     boxes[0]?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }));
 
