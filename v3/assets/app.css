@@ -4092,7 +4092,9 @@ span.signal { cursor: default; }
 .table--entry td.entry__linked:empty { display: none; }
 .table--entry tr:has(.entry__select input:checked) { background: var(--accent-soft); }
 .entry-bulk { display: contents; }
-.sticky-actions .entry-bulk input { width: 7em; }
+.sticky-actions .entry-bulk input { width: 7em; padding-block: 0; } /* 高さは保存ボタンに合わせる（縦の余白があるとバーが伸びる） */
+.entry-bulk > * { animation: bar-in var(--t-slow) var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .entry-bulk > * { animation: none; } }
 #entry-form:not(:has(.entry__select input:checked)) .entry-bulk { display: none; }
 body:has(.entry__select input:checked) .back-fabs { display: none; } /* 一括操作のボタンに重なるので */
 @media (min-width: 761px) { .table--entry .entry__kana input { width: 11em; } }
