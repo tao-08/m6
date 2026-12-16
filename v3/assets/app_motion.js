@@ -10,7 +10,7 @@
  *   motion.slide(els, { y, out })               … 要素を縦に短く流しながら出す・消す（高さは変えない。Promise。out: true で消す。els は複数でも可）
  *   motion.settle(el)                           … この部品が付けた動きを止めて元に戻す（leave の fill を外すときなど）
  *   motion.height(box, change)                  … 中身が変わって枠の高さが変わるとき、高さを滑らせる
- *   motion.rise(el, change)                     … 下端が固定の枠（下から出るシート）の高さが変わるとき、レイアウトは先に確定して transform で上下に滑らせる（高さを毎フレーム動かさないので軽い）
+ *   motion.rise(el, change, pivot)                     … 下端が固定の枠（下から出るシート）の高さが変わるとき、レイアウトは先に確定して transform で上下に滑らせる（高さを毎フレーム動かさないので軽い）
  *   motion.fall(el, pivot, change)              … rise の逆。pivot（消す要素）を外して枠が縮むとき、枠を下へ滑らせる（pivot は透明に、pivot より下は止まったまま）
  *
  * 部品が守ること（過去の不具合の再発防止）
@@ -115,15 +115,27 @@ const motion = (() => {
    * 下端が固定の枠（スマホの下から出るシート）の中身が変わって高さが変わるとき、上端を滑らせる。
    * change のあとのレイアウトを先に確定し、枠を「元の見た目の位置」から transform で戻す。
    * 高さ・位置のアニメは毎フレーム再レイアウトになって重い。transform なら合成だけで済む。
+   * pivot（足した要素）を渡すと、pivot とそれより下の中身は逆向きにずらして止めておき（足すと 0 のまま動かない）、
+   * pivot は上の行が離れてから現れる。渡さないときは、枠の中身がそのまま一緒に上がる。
    */
-  function rise(el, change, { duration } = {}) {
+  function rise(el, change, pivot, { duration } = {}) {
     if (reduced()) { change(); return Promise.resolve(); }
     settle(el);
     const h0 = el.getBoundingClientRect().height;
     change();
     const dy = el.getBoundingClientRect().height - h0; // 増えた分
     if (dy <= 1) return Promise.resolve(); // 縮むときは動かさない（戻す位置が画面の下端より上になり、下に隙間が見えてしまう）
-    return el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { id: TAG + '-rise', duration: duration ?? ms('--t-slow'), easing: ease() }).finished.catch(() => {});
+    const opt = { id: TAG + '-rise', duration: duration ?? ms('--t-slow'), easing: ease() };
+    const anims = [el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], opt)];
+    if (pivot) {
+      const edge = pivot.getBoundingClientRect().bottom - 1;
+      const below = [...el.querySelectorAll('*')].filter((n) => n !== pivot && !n.contains(pivot) && !pivot.contains(n) && n.getBoundingClientRect().top >= edge);
+      const still = below.filter((n) => !below.includes(n.parentElement)); // いちばん外側だけ（中身は付いて動く）
+      still.forEach(settle);
+      [pivot, ...still].forEach((n) => anims.push(n.animate([{ transform: `translateY(${-dy}px)` }, { transform: 'none' }], opt)));
+      anims.push(pivot.animate([{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], opt));
+    }
+    return anims[0].finished.catch(() => {});
   }
 
   /**

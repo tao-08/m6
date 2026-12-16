@@ -1166,7 +1166,7 @@ function setupMemberSheet() {
   //   animate = false … すぐ隠す（シートを閉じたとき）
   const close = (row, animate = true) => {
     const pick = row?.querySelector('[data-inst-pick]');
-    if (!pick || !row.classList.contains('is-picking')) return;
+    if (!pick || !row.classList.contains('is-picking')) return Promise.resolve();
     row.querySelector('[data-inst-label]').setAttribute('aria-expanded', 'false');
     row.classList.remove('is-picking');
     const hide = () => {
@@ -1174,9 +1174,9 @@ function setupMemberSheet() {
       pick.hidden = true;
       motion.settle(pick);
     };
-    if (!animate) hide();
-    else if (isPhone()) motion.fall(sheet, pick, hide); // スマホ（下から出るシート）: 開くときの逆。シートごと下へ滑る
-    else motion.leave(pick).then(hide);
+    if (!animate) { hide(); return Promise.resolve(); }
+    if (isPhone()) return motion.fall(sheet, pick, hide); // スマホ（下から出るシート）: 開くときの逆。シートごと下へ滑る
+    return motion.leave(pick).then(hide);
   };
   const open = (row) => {
     const pick = row.querySelector('[data-inst-pick]');
@@ -1186,10 +1186,9 @@ function setupMemberSheet() {
       row.querySelector('[data-inst-label]').setAttribute('aria-expanded', 'true');
       row.classList.add('is-picking');
     };
-    // スマホ（下から出るシート）はシートごと上へ広げる（motion.rise）。PC は上端を固定して、選択肢だけが開く
+    // スマホ（下から出るシート）は上の行が上がって広がる（motion.rise）。PC は上端を固定して、選択肢だけが開く
     if (isPhone()) {
-      motion.rise(sheet, show);
-      pick.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
+      motion.rise(sheet, show, pick); // 上の行だけが上がり、楽器欄は止まったまま現れる。下の項目は動かない
       if (sheet.style.height) pick.scrollIntoView({ block: 'nearest' }); // 行の追加・削除で高さを固定したあとは、伸びずに中がスクロールになる
       return;
     }
@@ -1205,6 +1204,16 @@ function setupMemberSheet() {
     motion.height(pick, () => fill(row, pick, showSecond));
   };
   const openRow = () => sheet.querySelector('.member-row-edit.is-picking');
+  // 選択肢を開いたままシートを閉じるときは、先に選択肢を畳んでから閉じる（背が高いままシートを滑らせて消すと、重くてカクつく）。✕・背景のクリックはここを通る
+  const nativeClose = sheet.close.bind(sheet);
+  let closing = false;
+  sheet.close = (...args) => {
+    const row = openRow();
+    if (!row || !sheet.open) { nativeClose(...args); return; }
+    if (closing) return;
+    closing = true;
+    close(row).then(() => { closing = false; if (sheet.open) nativeClose(...args); });
+  };
 
   sheet.addEventListener('click', (e) => {
     const label = e.target.closest('[data-inst-label]');
