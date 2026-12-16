@@ -1204,17 +1204,6 @@ function setupMemberSheet() {
     motion.height(pick, () => fill(row, pick, showSecond));
   };
   const openRow = () => sheet.querySelector('.member-row-edit.is-picking');
-  // 選択肢を開いたままシートを閉じるときは、先に選択肢を畳んでから閉じる（背が高いままシートを滑らせて消すと、重くてカクつく）。✕・背景のクリックはここを通る
-  const nativeClose = sheet.close.bind(sheet);
-  let closing = false;
-  sheet.close = (...args) => {
-    const row = openRow();
-    if (!row || !sheet.open) { nativeClose(...args); return; }
-    if (closing) return;
-    closing = true;
-    close(row).then(() => { closing = false; if (sheet.open) nativeClose(...args); });
-  };
-
   sheet.addEventListener('click', (e) => {
     const label = e.target.closest('[data-inst-label]');
     if (label) {
