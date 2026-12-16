@@ -14,7 +14,8 @@
  *  ・それでも上限を超えたとき（JS が動かない等）のために、フォームの一番最後に complete=1 を置いてある。
  *    これが届いていなければ途中で切れているので、何も保存しない（半端な保存で退会などが外れるのを防ぐ）
  *  ・変わった人だけ UPDATE する。全員分をトランザクションで1回にまとめるので、途中で失敗したら全部取り消し
- *  ・行の左のチェックは選択。チェックすると下に一括操作（年度を指定・退会済み・現役・削除）が出る。
+ *  ・行の左のチェックは選択。チェックすると下に一括操作（年度を指定・退会済み・現役・統合・削除）が出る。
+ *    統合は2人以上を選んで #merge-sheet で残す人のボタンを押す（keep = 残すメンバーID）。処理は members_merge と同じ merge_members()
  *    別のフォーム（#bulk-form）で ids[] = メンバーID と action を送り、押したらすぐ保存する。
  *    削除は出演0の人だけ（画面を開いたあとに出演が入った人も消さない）
  *  ・「1年以上出ていない人を選択」ボタンは、data-inactive の付いた人を選択するだけ（保存はしない。JS）
@@ -32,6 +33,7 @@
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/history.php'; // 変更履歴（lib/history_master.php）
+require_once __DIR__ . '/lib/repository.php'; // merge_members()
 require_admin();
 
 $pdo = db();
@@ -45,6 +47,33 @@ $unknownWhere = 'entry_year IS NULL OR name_kana IS NULL';
 
 if (is_post()) {
     verify_csrf();
+    // 統合（#merge-sheet のボタン）: 選んだ人（ids[]）を keep の1人にまとめる
+    if (isset($_POST['keep'])) {
+        $keep = (int)$_POST['keep'];
+        $ids = array_map('intval', is_array($_POST['ids'] ?? null) ? $_POST['ids'] : []);
+        $names = array_intersect_key($pdo->query('SELECT member_id, name FROM member')->fetchAll(PDO::FETCH_KEY_PAIR), array_flip($ids));
+        if (!isset($names[$keep]) || count($names) < 2) {
+            flash('2人以上を選んでください', 'error');
+            redirect($self);
+        }
+        $froms = array_values(array_diff(array_keys($names), [$keep]));
+        change_master_begin($pdo, 'member', 'メンバー ' . count($names) . "人を「{$names[$keep]}」に統合", [$keep, ...$froms]);
+        $pdo->beginTransaction();
+        try {
+            foreach ($froms as $from) {
+                merge_members($pdo, $from, $keep);
+            }
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+        if (in_array($_SESSION['user']['member_id'] ?? null, $froms, true)) {
+            $_SESSION['user']['member_id'] = $keep;
+        }
+        flash(count($names) . "人を「{$names[$keep]}」に統合しました");
+        redirect($self);
+    }
     // 一括操作（#bulk-form）: チェックした人（ids[]）に、押したボタン（action）の操作をする
     $action = $_POST['action'] ?? '';
     if (in_array($action, ['year', 'retire', 'restore', 'delete'], true)) {
@@ -246,7 +275,7 @@ render_header('メンバープロフィールの一括編集');
         <?php foreach ($list as $m):
             $first = $m['first_year'] !== null ? (int)$m['first_year'] : null;
             $id = (int)$m['member_id']; ?>
-            <tr data-name="<?= h($m['name']) ?>" data-last="<?= $m['last_on'] !== null ? h(date('Y年n月', strtotime($m['last_on']))) : '' ?>">
+            <tr data-name="<?= h($m['name']) ?>" data-bands="<?= (int)$m['bands'] ?>" data-last="<?= $m['last_on'] !== null ? h(date('Y年n月', strtotime($m['last_on']))) : '' ?>">
                 <!-- tabindex="-1": Tab キーでふりがな → 入学年度 → 次の人… と入力欄だけを移動できるように、名前のリンクは飛ばす -->
                 <td class="entry__select"><input type="checkbox" name="ids[]" form="bulk-form" value="<?= $id ?>"<?= $isInactive($m) ? ' data-inactive' : '' ?> tabindex="-1"
                         aria-label="<?= h($m['name']) ?>を選択"></td>
@@ -293,6 +322,7 @@ render_header('メンバープロフィールの一括編集');
             <button class="btn btn--sm" type="submit" form="bulk-form" name="action" value="year" data-confirm="選択した人の入学年度を変更します。よろしいですか？">年度を指定</button>
             <button class="btn btn--sm" type="submit" form="bulk-form" name="action" value="retire" data-confirm="選択した人を退会済みにします。よろしいですか？">退会済みにする</button>
             <button class="btn btn--sm" type="submit" form="bulk-form" name="action" value="restore" data-confirm="選択した人を現役にします。よろしいですか？">現役にする</button>
+            <button class="btn btn--sm" type="button" data-sheet-open="merge-sheet">統合</button>
             <button class="btn btn--ghost btn--danger btn--sm" type="submit" form="bulk-form" name="action" value="delete" data-confirm="選択した人を削除します。元に戻せません。よろしいですか？"><?= icon('delete') ?> 削除</button>
         </div>
         <button class="btn btn--primary" type="submit">保存</button>
@@ -301,6 +331,10 @@ render_header('メンバープロフィールの一括編集');
 <form method="post" id="bulk-form" action="<?= h($self) ?>" data-confirm="" data-dirty-check="entry-form">
     <?= csrf_field() ?>
 </form>
+<?php // 「統合」で開く。選んだ人のボタンを JS（setupEntrySheet）が並べる ?>
+<?= sheet_open('merge-sheet', '残す人', true) ?>
+    <div class="sheet__group" data-merge-list></div>
+<?= sheet_close() ?>
 <?php // スマホの ✎ で開くシート。1つだけ置き、開くときに行の入力欄をそのまま移す（保存は表の form のまま）。閉じたら行に戻す ?>
 <?= sheet_open('entry-sheet', '') ?>
     <div class="sheet__group"><span class="sheet__label">ふりがな</span><div data-sheet-slot="kana"></div></div>

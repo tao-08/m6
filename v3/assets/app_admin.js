@@ -113,6 +113,26 @@ function setupEntrySheet() {
     tr.querySelector('[data-entry-show="year"]').classList.toggle('is-filled', year.classList.contains('is-filled'));
     tr.querySelector('[data-entry-show="year"]').textContent = year.value !== '' ? `'${year.value.slice(-2).padStart(2, '0')}` : '—';
   };
+  // 「統合」: 選んだ人のボタンを並べる。押した人が残る（送るのは #bulk-form）
+  document.querySelector('[data-sheet-open="merge-sheet"]')?.addEventListener('click', () => {
+    const list = document.querySelector('[data-merge-list]');
+    const rows = [...document.querySelectorAll('.table--entry .entry__select input:checked')].map((cb) => cb.closest('tr'));
+    if (rows.length < 2) {
+      list.textContent = '2人以上を選んでください';
+      return;
+    }
+    list.replaceChildren(...rows.map((tr) => {
+      const button = document.createElement('button');
+      button.className = 'btn';
+      button.type = 'submit';
+      button.setAttribute('form', 'bulk-form');
+      button.name = 'keep';
+      button.value = tr.querySelector('.entry__select input').value;
+      button.textContent = `${tr.dataset.name}（${tr.dataset.bands}バンド）`;
+      button.dataset.confirm = `選択した${rows.length}人を「${tr.dataset.name}」に統合します。元に戻せません。よろしいですか？`;
+      return button;
+    }));
+  });
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-sheet-open="entry-sheet"]');
     if (!btn) return;

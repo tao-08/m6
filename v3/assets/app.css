@@ -4094,7 +4094,7 @@ span.signal { cursor: default; }
 .entry-bulk { display: contents; }
 .sticky-actions .entry-bulk input { width: 7em; }
 #entry-form:not(:has(.entry__select input:checked)) .entry-bulk { display: none; }
-@media (max-width: 760px) { body:has(.entry__select input:checked) .back-fabs { display: none; } } /* 一括操作のボタンに重なるので */
+body:has(.entry__select input:checked) .back-fabs { display: none; } /* 一括操作のボタンに重なるので */
 @media (min-width: 761px) { .table--entry .entry__kana input { width: 11em; } }
 
 /* 管理者のタイムテーブル編集: ドラッグ中はカードごと浮かせる（セルごとの背景・影は付けない） */
