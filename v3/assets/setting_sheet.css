@@ -157,7 +157,7 @@
 [data-draw][aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .st-item.is-selected { outline: 2px dashed var(--accent); outline-offset: 3px; }
 .st-label {
-  position: absolute; transform: translate(-50%, -50%);
+  position: absolute; translate: -50% -50%; /* transform は現れる・消える動きが使うので、中心合わせは translate に */
   white-space: nowrap; pointer-events: none; /* 名前はドラッグの邪魔をしない */
   font-family: "Noto Sans JP", sans-serif; line-height: 1;
 }

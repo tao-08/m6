@@ -1428,8 +1428,11 @@
         }
         el.style.left = `${it.x * k}px`;
         el.style.top = `${it.y * k}px`;
-        // translate(-50%, -50%): 要素の中心を left/top の点に合わせる。そのあと中心で回す
-        el.style.transform = `translate(-50%, -50%) rotate(${it.rot}deg)`;
+        // 中心合わせと回転は transform ではなく個別の translate / rotate に書く。
+        //   現れる・消える動き（motion.slide）が transform を使うので、同じ transform に書くと
+        //   動いている間だけ中心がずれ、回転も消えて、終わった瞬間に元の位置へ跳ぶ
+        el.style.translate = '-50% -50%'; // 要素の中心を left/top の点に合わせる
+        el.style.rotate = `${it.rot}deg`;  // 中心で回す
         // 印刷済みのアンプの枠の上: PDF では枠線を描かないので、画面でも点線にして見分ける（ドラッグで外せば普通の四角に戻る）
         el.classList.toggle('is-on-slot', onAmpSlot(it));
         if (it.type === 'text') {
