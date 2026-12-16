@@ -130,7 +130,7 @@ function attach_remove(PDO $pdo, string $kind, int $ownerId, array $imageIds): a
 }
 
 /** サムネイルの並び。押すとモーダルで大きく出る（assets/app_admin.js の setupLiveImages）。ライブページと同じ見た目 */
-function attach_thumbs_html(string $kind, array $images, callable $extra = null): string
+function attach_thumbs_html(string $kind, array $images, ?callable $extra = null): string
 {
     if (!$images) {
         return '';

@@ -32,8 +32,9 @@ function backup_dump(PDO $pdo, callable $out): void
     $quoteName = static fn(string $name): string => '`' . str_replace('`', '``', $name) . '`';
 
     // 書き出し中は1行ずつ受け取る（バッファに全部ためない）。終わったら元に戻す
-    $buffered = $pdo->getAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY);
-    $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
+    $bufferedAttr = class_exists('Pdo\\Mysql') ? constant('Pdo\\Mysql::ATTR_USE_BUFFERED_QUERY') : PDO::MYSQL_ATTR_USE_BUFFERED_QUERY; // PHP 8.5 で PDO:: の定数が非推奨
+    $buffered = $pdo->getAttribute($bufferedAttr);
+    $pdo->setAttribute($bufferedAttr, false);
     $pdo->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
     $pdo->exec('START TRANSACTION WITH CONSISTENT SNAPSHOT');
     try {
@@ -91,7 +92,7 @@ function backup_dump(PDO $pdo, callable $out): void
         $out("SET FOREIGN_KEY_CHECKS = 1;\n-- backup complete\n");
     } finally {
         $pdo->exec('ROLLBACK'); // 読むだけ。スナップショットを手放す
-        $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, $buffered);
+        $pdo->setAttribute($bufferedAttr, $buffered);
     }
 }
 
