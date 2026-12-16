@@ -120,6 +120,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupDragScroll();
   setupPackedForm();
   setupMemberRows();
+  setupMemberSheet();
   setupSuggest();
   setupSmallThings();
   setupAutoform(); // setupTip より前に呼ぶ（右下の状態アイコンの data-tip を準備してもらうため）

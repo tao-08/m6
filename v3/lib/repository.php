@@ -580,6 +580,31 @@ function chorus_toggle(string $name, bool $on, string $choice, bool $disabled = 
         . ($disabled ? '' : '<input type="hidden" name="' . h($name) . '" value="' . ($on ? '1' : '0') . '">') . '</span>';
 }
 
+/** 楽器欄の値（'2' / 'vo:gt'）→ ラベル（色付き）。Vo/Gt は Vo と Gt の2色。cho = true なら Cho を足す（Gt/Cho） */
+function choice_badge(string $choice, bool $cho = false): string
+{
+    $segs = [];
+    if (preg_match('/^vo:(\w+)$/', $choice, $mm) && isset(VOCAL_ROLES[$mm[1]])) {
+        $role = VOCAL_ROLES[$mm[1]];
+        foreach (['Vo', $role['also']] as $short) {
+            if ($short !== null) {
+                $segs[] = ['short' => $short, 'class' => instrument_class($short)];
+            }
+        }
+        $title = $role['title'];
+    } else {
+        $ins = array_values(array_filter(instruments(), static fn($i) => (string)$i['instrument_id'] === $choice))[0] ?? null;
+        $short = (string)($ins['short_name'] ?? 'etc');
+        $segs[] = ['short' => $short, 'class' => instrument_class($short)];
+        $title = (string)($ins['name'] ?? 'その他');
+        if ($cho) {
+            $segs[] = ['short' => 'Cho', 'class' => instrument_class('Cho')];
+            $title .= '＋コーラス';
+        }
+    }
+    return part_badge(['segments' => $segs, 'title' => $title]);
+}
+
 /**
  * 楽器欄（<select>）の <option> を作る。バンド編集・タイムテーブル編集で共通。
  *   ボーカルのすぐ下に「Vo/Gt ギターボーカル」などを並べる（値は 'vo:gt'。保存すると Vo + Gt の2行になる）

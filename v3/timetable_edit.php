@@ -366,27 +366,6 @@ function member_choice(array $instIds): ?array
     return ['choice' => $m[0]['choice'], 'cho' => (bool)$m[0]['cho'], 'choice2' => $m[1]['choice'] ?? ''];
 }
 
-/** 楽器欄の値（'2' / 'vo:gt'）→ ラベル（色付き）。Vo/Gt は Vo と Gt の2色 */
-function choice_badge(string $choice): string
-{
-    $segs = [];
-    if (preg_match('/^vo:(\w+)$/', $choice, $mm) && isset(VOCAL_ROLES[$mm[1]])) {
-        $role = VOCAL_ROLES[$mm[1]];
-        foreach (['Vo', $role['also']] as $short) {
-            if ($short !== null) {
-                $segs[] = ['short' => $short, 'class' => instrument_class($short)];
-            }
-        }
-        $title = $role['title'];
-    } else {
-        $ins = array_values(array_filter(instruments(), static fn($i) => (string)$i['instrument_id'] === $choice))[0] ?? null;
-        $short = (string)($ins['short_name'] ?? 'etc');
-        $segs[] = ['short' => $short, 'class' => instrument_class($short)];
-        $title = (string)($ins['name'] ?? 'その他');
-    }
-    return part_badge(['segments' => $segs, 'title' => $title]);
-}
-
 render_header('タイムテーブルを編集', 'lives'); ?>
 <nav class="crumbs"><a href="live?id=<?= $liveId ?>"><?= h($live['name']) ?></a><span>/</span>タイムテーブルを編集</nav>
 <h1 class="display display--sm">タイムテーブルを編集</h1>

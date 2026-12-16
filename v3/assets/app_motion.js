@@ -10,6 +10,8 @@
  *   motion.slide(els, { y, out })               … 要素を縦に短く流しながら出す・消す（高さは変えない。Promise。out: true で消す。els は複数でも可）
  *   motion.settle(el)                           … この部品が付けた動きを止めて元に戻す（leave の fill を外すときなど）
  *   motion.height(box, change)                  … 中身が変わって枠の高さが変わるとき、高さを滑らせる
+ *   motion.rise(el, change)                     … 下端が固定の枠（下から出るシート）の高さが変わるとき、レイアウトは先に確定して transform で上下に滑らせる（高さを毎フレーム動かさないので軽い）
+ *   motion.sink(el, pivot, change)              … rise の逆。pivot（消す要素）を外して枠が縮むとき、上の中身だけが下へ滑り、pivot より下は止まったまま
  *
  * 部品が守ること（過去の不具合の再発防止）
  *   ・動かす要素は渡されたものだけ。中のボタンや文字は、枠に付いて動くだけで単独では滑らない
@@ -109,5 +111,50 @@ const motion = (() => {
     }).finished.catch(() => {})));
   }
 
-  return { flip, enter: enter_, leave, height, slide, settle, reduced };
+  /**
+   * 下端が固定の枠（スマホの下から出るシート）の中身が変わって高さが変わるとき、上端を滑らせる。
+   * change のあとのレイアウトを先に確定し、枠を「元の見た目の位置」から transform で戻す。
+   * 高さ・位置のアニメは毎フレーム再レイアウトになって重い。transform なら合成だけで済む。
+   */
+  function rise(el, change, { duration } = {}) {
+    if (reduced()) { change(); return Promise.resolve(); }
+    settle(el);
+    const h0 = el.getBoundingClientRect().height;
+    change();
+    const dy = el.getBoundingClientRect().height - h0; // 増えた分
+    if (dy <= 1) return Promise.resolve(); // 縮むときは動かさない（戻す位置が画面の下端より上になり、下に隙間が見えてしまう）
+    return el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { id: TAG + '-rise', duration: duration ?? ms('--t-slow'), easing: ease() }).finished.catch(() => {});
+  }
+
+  /**
+   * rise の逆。下端が固定の枠から pivot を外して高さが縮むとき、上端を下へ滑らせる。
+   * 枠を transform で上へずらして元の見た目に合わせ、pivot より下の中身は逆向きにずらして止めておく
+   * （どちらも同じ時間・イージングなので、足すと 0 のまま動かない）。枠の下に出る隙間は、同じ色の影で埋める。
+   * 枠は overflow:auto のことが多く、そのままだとずらした中身でスクロールバーが出たり、枠の外に出た下の中身が切れたりする。
+   * 動かす間は overflow:visible にして、切れもスクロールバーも出さない。ただし中身がスクロールするほど長い枠は、はみ出してしまうので動かさない。
+   */
+  function sink(el, pivot, change, { duration } = {}) {
+    if (reduced()) { change(); return Promise.resolve(); }
+    settle(el);
+    if (el.scrollHeight > el.clientHeight + 1) { change(); return Promise.resolve(); } // 長くてスクロールする枠は動かさない
+    const h0 = el.getBoundingClientRect().height;
+    const edge = pivot.getBoundingClientRect().bottom - 1;
+    const below = [...el.querySelectorAll('*')].filter((n) => n !== pivot && !n.contains(pivot) && !pivot.contains(n) && n.getBoundingClientRect().top >= edge);
+    const still = below.filter((n) => !below.includes(n.parentElement)); // いちばん外側だけ（中身は付いて動く）
+    still.forEach(settle);
+    change();
+    const dy = h0 - el.getBoundingClientRect().height; // 減った分
+    if (dy <= 1) return Promise.resolve();
+    const opt = { id: TAG + '-sink', duration: duration ?? ms('--t-slow'), easing: ease() };
+    const shadow = getComputedStyle(el).boxShadow;
+    const keep = el.style.overflow;
+    el.style.overflow = 'visible';
+    const back = () => { el.style.overflow = keep; };
+    still.forEach((n) => n.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], opt));
+    const fill = `0 ${dy}px 0 0 ${css('--surface') || 'canvas'}`;
+    const sh = (shadow && shadow !== 'none' ? shadow + ', ' : '') + fill;
+    return el.animate([{ transform: `translateY(${-dy}px)`, boxShadow: sh }, { transform: 'none', boxShadow: sh }], opt).finished.catch(() => {}).then(back);
+  }
+
+  return { flip, enter: enter_, leave, height, slide, rise, sink, settle, reduced };
 })();
