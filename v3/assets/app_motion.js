@@ -11,7 +11,7 @@
  *   motion.settle(el)                           … この部品が付けた動きを止めて元に戻す（leave の fill を外すときなど）
  *   motion.height(box, change)                  … 中身が変わって枠の高さが変わるとき、高さを滑らせる
  *   motion.rise(el, change)                     … 下端が固定の枠（下から出るシート）の高さが変わるとき、レイアウトは先に確定して transform で上下に滑らせる（高さを毎フレーム動かさないので軽い）
- *   motion.sink(el, pivot, change)              … rise の逆。pivot（消す要素）を外して枠が縮むとき、上の中身だけが下へ滑り、pivot より下は止まったまま
+ *   motion.fall(el, pivot, change)              … rise の逆。pivot（消す要素）を外して枠が縮むとき、枠ごと下へ滑らせる（pivot は滑りながら透明に）
  *
  * 部品が守ること（過去の不具合の再発防止）
  *   ・動かす要素は渡されたものだけ。中のボタンや文字は、枠に付いて動くだけで単独では滑らない
@@ -127,34 +127,32 @@ const motion = (() => {
   }
 
   /**
-   * rise の逆。下端が固定の枠から pivot を外して高さが縮むとき、上端を下へ滑らせる。
-   * 枠を transform で上へずらして元の見た目に合わせ、pivot より下の中身は逆向きにずらして止めておく
-   * （どちらも同じ時間・イージングなので、足すと 0 のまま動かない）。枠の下に出る隙間は、同じ色の影で埋める。
-   * 枠は overflow:auto のことが多く、そのままだとずらした中身でスクロールバーが出たり、枠の外に出た下の中身が切れたりする。
-   * 動かす間は overflow:visible にして、切れもスクロールバーも出さない。ただし中身がスクロールするほど長い枠は、はみ出してしまうので動かさない。
+   * rise の逆。下端が固定の枠（スマホの下から出るシート）から pivot を外して高さが縮むとき、枠ごと下へ滑らせる。
+   * pivot（消す要素）は滑りながら透明にし、終わったところで外して元の位置に戻す（同じ描画の前に入れ替えるので、途中の姿は見えない）。
+   * pivot より下の中身は、入れ替わったあとにふわっと出す。長くてスクロールする枠は動かさない。
    */
-  function sink(el, pivot, change, { duration } = {}) {
-    if (reduced()) { change(); return Promise.resolve(); }
+  function fall(el, pivot, change, { duration } = {}) {
+    if (reduced() || el.scrollHeight > el.clientHeight + 1) { change(); return Promise.resolve(); }
     settle(el);
-    if (el.scrollHeight > el.clientHeight + 1) { change(); return Promise.resolve(); } // 長くてスクロールする枠は動かさない
     const h0 = el.getBoundingClientRect().height;
     const edge = pivot.getBoundingClientRect().bottom - 1;
     const below = [...el.querySelectorAll('*')].filter((n) => n !== pivot && !n.contains(pivot) && !pivot.contains(n) && n.getBoundingClientRect().top >= edge);
     const still = below.filter((n) => !below.includes(n.parentElement)); // いちばん外側だけ（中身は付いて動く）
-    still.forEach(settle);
-    change();
-    const dy = h0 - el.getBoundingClientRect().height; // 減った分
-    if (dy <= 1) return Promise.resolve();
-    const opt = { id: TAG + '-sink', duration: duration ?? ms('--t-slow'), easing: ease() };
-    const shadow = getComputedStyle(el).boxShadow;
-    const keep = el.style.overflow;
-    el.style.overflow = 'visible';
-    const back = () => { el.style.overflow = keep; };
-    still.forEach((n) => n.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], opt));
-    const fill = `0 ${dy}px 0 0 ${css('--surface') || 'canvas'}`;
-    const sh = (shadow && shadow !== 'none' ? shadow + ', ' : '') + fill;
-    return el.animate([{ transform: `translateY(${-dy}px)`, boxShadow: sh }, { transform: 'none', boxShadow: sh }], opt).finished.catch(() => {}).then(back);
+    const was = pivot.hidden;
+    pivot.hidden = true; // 外したときの高さを測る（描画の前に戻すので見えない）
+    const dy = h0 - el.getBoundingClientRect().height;
+    pivot.hidden = was;
+    if (dy <= 1) { change(); return Promise.resolve(); }
+    const opt = { id: TAG + '-fall', duration: duration ?? ms('--t-slow'), easing: ease(), fill: 'forwards' };
+    const slide = el.animate([{ transform: 'none' }, { transform: `translateY(${dy}px)` }], opt);
+    const fade = pivot.animate([{ opacity: 1 }, { opacity: 0 }], opt);
+    return slide.finished.catch(() => {}).then(() => {
+      change();
+      slide.cancel();
+      fade.cancel();
+      still.forEach((n) => n.animate([{ opacity: 0 }, { opacity: 1 }], { id: TAG + '-fall-in', duration: ms('--t-fast'), easing: ease() }));
+    });
   }
 
-  return { flip, enter: enter_, leave, height, slide, rise, sink, settle, reduced };
+  return { flip, enter: enter_, leave, height, slide, rise, fall, settle, reduced };
 })();

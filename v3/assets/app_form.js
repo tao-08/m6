@@ -980,11 +980,12 @@ function setupCheckDismiss() {
  *   PC は画面の中央に置かれるので、高さが変わると位置が毎フレーム計算し直されて中身が流れる → 上端を固定
  *   スマホは下から出るシート（下端が固定）で、高さが変わると上端が毎フレーム動いて重い → 今の高さで固定して、増えた分は中のスクロールで見せる */
 const isPhone = () => matchMedia('(max-width: 760px)').matches;
+const exitMs = () => (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--t-base')) || 0.2) * 1000 + 100; // <dialog> が消えるアニメーションの長さ（.modal の transition）
 function pinSheet(sheet) {
   if (!sheet || sheet.style.marginTop || sheet.style.height) return;
   if (!sheet.dataset.pinReset) {
     sheet.dataset.pinReset = '';
-    sheet.addEventListener('close', () => { sheet.style.marginTop = sheet.style.marginBottom = sheet.style.maxHeight = sheet.style.height = ''; });
+    sheet.addEventListener('close', () => setTimeout(() => { if (!sheet.open) sheet.style.marginTop = sheet.style.marginBottom = sheet.style.maxHeight = sheet.style.height = ''; }, exitMs())); // 消えるアニメーションの途中で動かすと跳ぶので、終わってから戻す
   }
   if (isPhone()) {
     sheet.style.height = `${sheet.getBoundingClientRect().height}px`;
@@ -1174,10 +1175,8 @@ function setupMemberSheet() {
       motion.settle(pick);
     };
     if (!animate) hide();
-    else if (isPhone() && !motion.reduced()) {
-      // スマホ（下から出るシート）: 選択肢を消してから、上の行だけが下へ滑ってシートが縮む（motion.sink）
-      pick.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'ease-in' }).finished.catch(() => {}).then(() => motion.sink(sheet, pick, hide));
-    } else motion.leave(pick).then(hide);
+    else if (isPhone()) motion.fall(sheet, pick, hide); // スマホ（下から出るシート）: 開くときの逆。シートごと下へ滑る
+    else motion.leave(pick).then(hide);
   };
   const open = (row) => {
     const pick = row.querySelector('[data-inst-pick]');
@@ -1262,7 +1261,7 @@ function setupMemberSheet() {
   });
 
   const render = () => {
-    close(openRow(), false);
+    setTimeout(() => { if (!sheet.open) close(openRow(), false); }, exitMs()); // 消えるアニメーションの途中で選択肢を畳むと、シートの高さが跳ぶ
     list.querySelectorAll('li:not([data-member-locked])').forEach((li) => li.remove());
     sheet.querySelectorAll('[data-rows] .member-row-edit:not([data-leaving])').forEach((row) => {
       const name = row.querySelector('[data-name-cell]').value.trim();
