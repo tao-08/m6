@@ -619,7 +619,7 @@ button.tab { border: 0; background: none; font: inherit; font-weight: 800; font-
 .slot__yt { display: inline-flex; align-items: center; line-height: 0; margin-left: 8px; }
 .slot__yt svg { width: 23px; height: 16px; }
 .slot__yt:hover svg { opacity: .8; }
-button.slot__yt { padding: 0; border: 0; background: none; cursor: pointer; } /* YouTube が2本以上: 押すと一覧（band_youtube_html） */
+button.slot__yt, button.live-card__yt { padding: 0; border: 0; background: none; cursor: pointer; } /* YouTube が2本以上: 押すと一覧（band_youtube_html。ライブ一覧のカードはプレイリストが複数） */
 .yt-urls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; } /* バンド編集の YouTube: 1行目の右に ＋、足した欄は下に並ぶ */
 .yt-urls > :is(input, select, .live-pick) { grid-column: 1; } /* select は setupSelectPick が .live-pick に包む */
 .yt-uploads { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } /* バンド編集の「フォームから送った動画」: タイトル・反映待ち・鉛筆 */
