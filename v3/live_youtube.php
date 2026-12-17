@@ -77,6 +77,8 @@ if (is_post()) {
         $pdo->rollBack();
         throw $e;
     }
+    // 2本以上のバンドは、一覧のポップアップに出すタイトルを取っておく（通信なので、コミットの後で）
+    youtube_titles_fetch($pdo, array_merge([], ...array_values(array_filter(band_current_videos($pdo, $liveId), static fn($u) => count($u) > 1))));
     flash($changed ? "{$changed} バンドの YouTube のリンクを更新しました" : 'YouTube のリンクは変わっていません');
     redirect('live?id=' . $liveId);
 }
