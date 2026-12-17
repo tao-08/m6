@@ -521,6 +521,7 @@ html:has(:is([data-special-modal], [data-special-add-dialog], [data-special-edit
 .special-modal__title { margin-right: auto; font-weight: 600; overflow-wrap: anywhere; }
 .live-card__venue, .live-card__date { position: relative; z-index: 1; color: inherit; }
 .live-card__venue:hover, .live-card__date:hover { color: var(--accent); }
+.live-card__date.live-card__date--long { font-size: var(--fs-2xs); } /* 長い日程名（5文字以上）は少し小さく */
 .live-card__date.day-no:hover { text-decoration: underline; }
 .live-card:hover { color: inherit; transform: translateY(-3px); border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); }
 .live-card__head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
