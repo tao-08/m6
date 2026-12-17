@@ -131,6 +131,7 @@ return [
     'image',
     'info',
     'input',
+    'insert_chart',
     'install_mobile',
     'inventory_2',
     'ios_share',

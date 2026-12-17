@@ -171,11 +171,17 @@ a:hover { color: var(--accent); }
   -webkit-font-smoothing: antialiased; font-feature-settings: "liga"; user-select: none;
   font-variation-settings: "FILL" 0, "wght" 500, "GRAD" 0, "opsz" 24; }
 .icon--sm { font-size: 1em; }
+.inst-icon { width: 1.3em; height: 1.3em; margin: -.15em; flex: none; } /* 担当楽器のアイコン（lib/bootstrap.php の inst_icon）。2つ並べて1つ1つが小さいので大きめに描き、はみ出した分は margin で打ち消して行の高さを変えない */
 /* SVG のアイコン（フォントに無い形。studio.js の SVG_ICONS）。大きさは .icon の font-size に追従、色は currentColor */
 .icon--svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .tab-icon { display: inline-block; font-size: .8em; font-weight: 800; letter-spacing: .04em; line-height: 1; flex: none; opacity: .75; } /* TAB 譜の印（lib/bootstrap.php の tab_icon） */
 .tab-icon.is-fill { opacity: 1; }
 .icon--fill { font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 24; }
+/* アイコンの右下に小さな星を重ねる（メンバー一覧のマイアルバムのタブ: 💿 + ★）。星の形に沿って元のアイコンをくり抜き、背景の色が何でもすき間が見える
+   くり抜く形は mask の SVG（星の形を、画面に出る星の位置・大きさに合わせて置き、線の太さの分だけ広げたもの。位置と倍率は描画した星を測って決めた）。大きさは .icon-badge の font-size で決める */
+.icon-badge { position: relative; display: inline-flex; flex: none; line-height: 1; }
+.icon-badge > .icon:not(.icon-badge__mark) { font-size: 1em; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cmask id='m'%3E%3Crect x='-4' y='-4' width='40' height='40' fill='white'/%3E%3Cpath transform='translate(12.86 13.02) scale(.484)' d='m12 17.27 6.18 3.73-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z' stroke='black' stroke-width='5.7' stroke-linejoin='round'/%3E%3C/mask%3E%3Crect x='-4' y='-4' width='40' height='40' mask='url(%23m)'/%3E%3C/svg%3E") 0 0 / 100% 100%; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cmask id='m'%3E%3Crect x='-4' y='-4' width='40' height='40' fill='white'/%3E%3Cpath transform='translate(12.86 13.02) scale(.484)' d='m12 17.27 6.18 3.73-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z' stroke='black' stroke-width='5.7' stroke-linejoin='round'/%3E%3C/mask%3E%3Crect x='-4' y='-4' width='40' height='40' mask='url(%23m)'/%3E%3C/svg%3E") 0 0 / 100% 100%; }
+.icon-badge > .icon.icon-badge__mark { position: absolute; right: -.1em; bottom: -.1em; font-size: .55em; }
 .icon-btn .icon { font-size: 20px; vertical-align: 0; }
 .dropzone__icon .icon { font-size: 30px; vertical-align: 0; }
 .song-thumb__clear .icon, .song-card__delete .icon, .drag-handle .icon { vertical-align: 0; }
@@ -1275,8 +1281,8 @@ span:is(.chapter-years__act, .chapter-years__state) { display: inline-flex; alig
   transition: opacity var(--t-fast) ease, visibility 0s linear var(--t-fast); }
 /* 出るとき: visibility はすぐ visible（遅延 0）。opacity だけフェードで出す */
 .album-tip.is-visible { opacity: 1; visibility: visible; transition: opacity var(--t-fast) ease, visibility 0s linear 0s; }
-/* メンバー一覧の右端の名前列。PC は表が画面に収まるので出さない（スマホは下の @media で出す） */
-.table--members .name-end, .table--members .rank-end { display: none; }
+/* メンバー一覧の列の切り替えタブ。PC は全部の列が画面に入るので出さない（スマホは下の @media で出す） */
+.member-view-tabs { display: none; }
 /* メンバー一覧の担当楽器「ほか」: 楽器のバッジは色が薄いので、黒い背景ではなくカードと同じ白い背景に出す */
 .album-tip--parts { background: var(--surface); color: var(--text); border: 1px solid var(--border); padding: 8px; }
 .album-tip--parts .partbar { margin: 0; gap: 4px; }
@@ -1289,7 +1295,7 @@ span:is(.chapter-years__act, .chapter-years__state) { display: inline-flex; alig
 [data-theme="dark"] .tip-link:hover { color: #a9cdff; }
 .album-tip__title { font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .album-tip__artist { opacity: .75; overflow-wrap: anywhere; }
-/* スマホでも5枚とも出す（はみ出した分は表ごと横にスクロールする）。ジャケットの間を詰めて、そのぶん少しだけ小さくするのにとどめる */
+/* スマホでも5枚とも出す（アルバムのタブのとき）。名前・入学と並んで画面に入るよう、ジャケットの間を詰めて少しだけ小さくする */
 @media (max-width: 600px) { .thumbs { gap: 2px; } .thumbs__img { width: 36px; height: 36px; border-radius: var(--r-xs); } }
 
 .partbar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
@@ -2837,8 +2843,16 @@ body:has(.back-fabs:not(.back-fabs--ghost) .back-fab ~ .back-fab) { --fab-back: 
   .table--list td, .table--list th { padding-inline: 6px; }  /* 列と列のあいだ: 24px → 12px（名前 ↔ 回数・入学） */
   .table--list td:first-child, .table--list th:first-child { padding-inline: 10px 4px; } /* # の列 */
   .table--members td:first-child, .table--members th:first-child { padding-left: 4px; } /* メンバー一覧は列が多いので # の左をさらに詰める */
-  .table--members .name-end { display: table-cell; padding-left: 12px; } /* 横にスクロールして右端まで来たとき、数字の右に名前 */
-  .table--members.is-ranking .rank-end { display: table-cell; padding-right: 10px; text-align: left; } /* ランキングのときは、右端の名前のさらに右に #（名前に寄せて左寄せ） */
+  /* メンバー一覧: 楽器・アルバム・出演数のうち、下のタブで選んだ列だけ出す（横にはみ出さないように。app_list.js の setupMemberView） */
+  .table--members[data-view="inst"] :is(.col-album, .col-count),
+  .table--members[data-view="album"] :is(.col-inst, .col-count),
+  .table--members[data-view="count"] :is(.col-inst, .col-album) { display: none; }
+  /* タブは画面の下、真ん中に浮かせる。左下の ↶↷・「← 前のページ」と重ならないよう、それらの上に積む（.tabs の top より強くするため .tabs を重ねる） */
+  .tabs.member-view-tabs { display: flex; position: fixed; left: 50%; top: auto; bottom: calc(var(--fab-base) + var(--fab-undo) + var(--fab-back)); z-index: 19;
+    margin: 0; transform: translateX(-50%); }
+  .member-view-tabs .tab { align-items: center; padding: 8px 18px; }
+  .member-view-tabs :is(.icon, .inst-icon, .icon-badge) { font-size: var(--fs-2xl); } /* 文字なしのアイコンだけなので大きめに */
+  .table-card:has(.table--members) { margin-bottom: 64px; } /* 一番下の行がタブに隠れないように */
   .table--list .plays { text-align: left; } /* 見出し「演奏回数 ▼」が数字より広いので、右寄せだと名前との間が空く。左に寄せて名前の近くに */
   .card.table-card { padding: 0; }
   .table-scroll--flush { margin: 0; }

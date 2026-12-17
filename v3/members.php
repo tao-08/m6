@@ -160,8 +160,8 @@ function name_reading(array $r): string
 //   同じ値なら同じ順位で、次はその人数分とばす（10, 8, 8, 5 → 1, 2, 2, 4）。出演なしの人は順位なし（—）
 //   学年で絞り込んだときは JS が同じ決まりで、見えている人の中で付け直す（data-score）
 $showRank = in_array($sort, ['bands', 'lives', 'headliners'], true);
-// 表を右端まで動かした状態で開くか: ランキングの並び、またはその列の並べ替えを解除して来たとき（?scroll=end）
-$scrollEnd = $showRank || ($_GET['scroll'] ?? '') === 'end';
+// スマホで最初に出す列（下に浮くタブで切り替える）: ランキングの並びなら出演数、ほかは楽器
+$view = $showRank ? 'count' : 'inst';
 $rankCol = $showRank ? $sort : 'bands';
 const RANK_COLUMNS = ['bands', 'lives', 'headliners'];
 // 3つの列それぞれの順位（JS で並べ替えたときに、# の列をその列の順位に書き換える）
@@ -308,23 +308,18 @@ render_header('メンバー', 'members');
         <a class="btn btn--primary" href="member_new">＋ 新規追加</a>
     </div>
     <div class="empty card" data-grade-empty<?= $shown ? ' hidden' : '' ?>><p class="empty__title">この学年のメンバーはいません</p></div>
-    <!-- data-scroll-end: ランキングで並べたとき・その並べ替えを解除したときは、表を右端まで動かした状態で開く
-         （スマホで出演の数字と右端の名前・# がすぐ見えるように） -->
-    <div class="card table-card" data-grade-table<?= $scrollEnd ? ' data-scroll-end' : '' ?><?= $shown ? '' : ' hidden' ?>>
+    <div class="card table-card" data-grade-table<?= $shown ? '' : ' hidden' ?>>
         <!-- data-sort-clear: 見出しを押すたびに 最初の向き → 逆の向き → 解除（いつもの並び）。is-ranking: 出演・ライブ・トリで並べているとき（# に順位を出す） -->
-        <table class="table table--list table--members<?= $showRank ? ' is-ranking' : '' ?>" data-client-sort data-sort-clear data-sort-current="<?= h($sort) ?>" data-dir-current="<?= h($sort === '' ? '' : $dir) ?>">
+        <table class="table table--list table--members<?= $showRank ? ' is-ranking' : '' ?>" data-view="<?= $view ?>" data-client-sort data-sort-clear data-sort-current="<?= h($sort) ?>" data-dir-current="<?= h($sort === '' ? '' : $dir) ?>">
             <thead><tr>
                 <th class="num" data-rank-head><?= $showRank ? '#' : '' ?></th>
                 <?= sort_button_th('name', '名前', $sort, $dir, SORT_COLUMNS['name']) ?>
                 <?= sort_button_th('entry', '入学', $sort, $dir, SORT_COLUMNS['entry'], 'num') ?>
-                <th><span class="th-inst">担当楽器<?= inst_filter($instParts, '.table--members', false, '.member-row') ?></span></th>
-                <th>マイアルバム Top5</th>
-                <?php // 右側の列（出演・ライブ・トリ）の並べ替えを解除したときは、再読み込みしても表を右端に置いておく（?scroll=end） ?>
-                <?= sort_button_th('bands', '出演', $sort, $dir, SORT_COLUMNS['bands'], 'num', ' data-sort-clear-scroll') ?>
-                <?= sort_button_th('lives', 'ライブ', $sort, $dir, SORT_COLUMNS['lives'], 'num hide-sm', ' data-sort-clear-scroll') ?>
-                <?= sort_button_th('headliners', 'トリ', $sort, $dir, SORT_COLUMNS['headliners'], 'num', ' data-sort-clear-scroll') ?>
-                <th class="name-end">名前</th><!-- スマホだけ右端にも名前（横にスクロールして数字を見ているときに、誰の数字かわかるように） -->
-                <th class="num rank-end">#</th><!-- スマホでランキングのときだけ（is-ranking）、右端の名前のさらに右にも # -->
+                <th class="col-inst"><span class="th-inst">担当楽器<?= inst_filter($instParts, '.table--members', false, '.member-row') ?></span></th>
+                <th class="col-album">マイアルバム Top5</th>
+                <?= sort_button_th('bands', '出演', $sort, $dir, SORT_COLUMNS['bands'], 'num col-count') ?>
+                <?= sort_button_th('lives', 'ライブ', $sort, $dir, SORT_COLUMNS['lives'], 'num col-count') ?>
+                <?= sort_button_th('headliners', 'トリ', $sort, $dir, SORT_COLUMNS['headliners'], 'num col-count') ?>
             </tr></thead>
             <tbody>
             <?php foreach ($list as $i => $r):
@@ -342,21 +337,25 @@ render_header('メンバー', 'members');
                     <td><a href="member?id=<?= (int)$r['member_id'] ?>"<?= $r['rank'] ? ' class="strong"' : '' ?>><?= h($r['name']) ?></a><?= (int)$r['retired'] === 1 ? ' <span class="muted small">退会</span>' : '' ?></td>
                     <!-- 2023 → '23（下2桁だけ。sprintf の %02d で 2005 → '05 のように0を残す） -->
                     <td class="num muted"><?= $r['entry_year'] !== null ? sprintf("'%02d", (int)$r['entry_year'] % 100) : '—' ?></td>
-                    <td><?= part_marks($instruments[(int)$r['member_id']] ?? [], false, 'partbar--cell', 3) ?></td>
-                    <td><?= album_thumbs($topAlbums[(int)$r['member_id']] ?? []) ?></td>
+                    <td class="col-inst"><?= part_marks($instruments[(int)$r['member_id']] ?? [], false, 'partbar--cell', 3) ?></td>
+                    <td class="col-album"><?= album_thumbs($topAlbums[(int)$r['member_id']] ?? []) ?></td>
                     <?php if ($r['rank']): ?>
-                        <td class="num strong"><?= (int)$r['bands'] ?></td>
-                        <td class="num hide-sm"><?= (int)$r['lives'] ?></td>
-                        <td class="num"><?= (int)$r['headliners'] ?: '<span class="muted">0</span>' ?></td>
+                        <td class="num strong col-count"><?= (int)$r['bands'] ?></td>
+                        <td class="num col-count"><?= (int)$r['lives'] ?></td>
+                        <td class="num col-count"><?= (int)$r['headliners'] ?: '<span class="muted">0</span>' ?></td>
                     <?php else: ?>
-                        <td class="num muted small">—</td><td class="hide-sm"></td><td></td>
+                        <td class="num muted small col-count">—</td><td class="col-count"></td><td class="col-count"></td>
                     <?php endif; ?>
-                    <td class="name-end"><a href="member?id=<?= (int)$r['member_id'] ?>"<?= $r['rank'] ? ' class="strong"' : '' ?>><?= h($r['name']) ?></a></td>
-                    <td class="num muted rank-end" data-rank><?= $showRank ? $rank : '' ?></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
         </table>
+    </div>
+    <!-- スマホだけ: 表の右側に出す列を切り替える（PC は全部の列が入るので出さない） -->
+    <div class="tabs member-view-tabs no-print" data-member-view role="tablist" aria-label="表示する列">
+        <?php foreach (['inst' => [inst_icon(), '楽器'], 'album' => ['<span class="icon-badge">' . icon('album') . icon('star', 'icon--fill icon-badge__mark') . '</span>', 'アルバム'], 'count' => [icon('insert_chart'), '出演数']] as $k => [$ic, $label]): ?>
+            <button type="button" class="tab<?= $view === $k ? ' is-active' : '' ?>" role="tab" aria-selected="<?= $view === $k ? 'true' : 'false' ?>" data-view="<?= $k ?>" aria-label="<?= $label ?>" title="<?= $label ?>"><?= $ic ?></button>
+        <?php endforeach; ?>
     </div>
 <?php endif; ?>
 <?php render_footer();

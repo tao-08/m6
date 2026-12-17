@@ -31,7 +31,7 @@
  *    data-add-roster-col … 名簿の表の右端に「Other」列を足す
  *    data-pick          … 名簿の「Vo / Vo/Gt / ⋯」「Key / Vn / ⋯」の切り替えボタンと、etc の楽器追加モーダル
  *    .table-scroll      … 横にはみ出す表をマウスのドラッグで左右に動かす
- *    data-scroll-end    … 横にはみ出す表を、右端まで動かした状態で開く（メンバー一覧のランキングの並び）
+ *    data-member-view   … メンバー一覧のスマホ用タブ（楽器・アルバム・出演数の列を切り替える）
  *    data-pack          … 送信時に全項目を JSON 1個にまとめるフォーム
  *    data-rows          … バンド編集・タイムテーブル編集のメンバー行（追加・削除）
  *    data-autosubmit    … 選んだら即送信
@@ -78,8 +78,8 @@ document.addEventListener('DOMContentLoaded', () => {
   setupYearSlot();
   setupGradeSlot();
   setupSlotInput();
-  setupScrollEnd();
   setupClientSort();
+  setupMemberView();
   setupSortToggle();
   setupInstFilter();
   setupTabs();
