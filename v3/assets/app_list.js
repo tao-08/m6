@@ -693,7 +693,7 @@ function setupMemberView() {
     await motion.slide(old, { x: -dir * far, out: true, stagger: 0, duration: motion.ms('--t-fast', .6) });
     if (mine !== seq) return; // 続けて押されたら、最後に押した切り替えだけ進める
     const change = () => { table.dataset.view = view; old.forEach((c) => motion.settle(c)); };
-    if (heightChanges) motion.flip({ items: () => stay, change, enter: false, duration: motion.ms('--t-base') });
+    if (heightChanges) motion.flip({ items: () => stay, change, enter: false, axis: 'xy', duration: motion.ms('--t-base') }); // 名前の幅も変わるので、入学は横にも滑る
     else change();
     await motion.slide(cells(view), { x: dir * far, stagger: 0, duration: motion.ms('--t-base') });
     if (mine === seq) card?.classList.remove('is-sliding');

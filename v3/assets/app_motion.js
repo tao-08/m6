@@ -4,7 +4,7 @@
  *   これまで画面ごとに書いていた「滑る（FLIP）」「高さを滑らせる」「出入り」をここに集めた。
  *   新しく動きを付けるときは、画面に animate() を直に書かず、必ずここを使う。
  *
- *   motion.flip({ items, change, key, enter, axis })  … 並びが変わるとき、残った要素が元の位置から滑る（axis: 'x' で横向き。既定は縦）
+ *   motion.flip({ items, change, key, enter, axis })  … 並びが変わるとき、残った要素が元の位置から滑る（axis: 'x' で横向き、'xy' で両方。既定は縦）
  *   motion.enter(el)                            … 足した要素を、高さとフェードで広げる
  *   motion.leave(el, { remove })                … 消す要素を、高さとフェードで縮める（Promise。remove: true で終わりに外す）
  *   motion.slide(els, { y, x, out, stagger })  … 要素を縦（x を渡すと横）に短く流しながら出す・消す（高さは変えない。Promise。out: true で消す。els は複数でも可。stagger = 1つごとの遅れ ms。表のセルなど数が多いときは 0）
@@ -48,8 +48,7 @@ const motion = (() => {
    */
   function flip({ items, change, key = (el) => el, enter = (el) => enter_(el), duration, axis = 'y' }) {
     if (reduced()) { change(); return; }
-    const x = axis === 'x';
-    const at = (el) => { const r = el.getBoundingClientRect(); return { a: x ? r.left : r.top, top: r.top }; };
+    const at = (el) => { const r = el.getBoundingClientRect(); return { l: r.left, top: r.top }; };
     const before = new Map();
     items().forEach((el) => before.set(key(el), at(el))); // 途中の位置も含めて測る（連続で動かしても飛ばない）
     items().forEach(settle);
@@ -61,8 +60,9 @@ const motion = (() => {
       const b = before.get(k);
       if (!b) { if (enter) enter(el); return; }
       const n = at(el);
-      const d = b.a - n.a;
-      if (Math.abs(d) > 1 && (near(b.top) || near(n.top))) el.animate([{ transform: x ? `translateX(${d}px)` : `translateY(${d}px)` }, { transform: 'none' }], { id: TAG + '-flip', duration: t, easing: ease() });
+      const dx = axis === 'y' ? 0 : b.l - n.l;
+      const dy = axis === 'x' ? 0 : b.top - n.top;
+      if ((Math.abs(dx) > 1 || Math.abs(dy) > 1) && (near(b.top) || near(n.top))) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { id: TAG + '-flip', duration: t, easing: ease() });
     });
   }
 

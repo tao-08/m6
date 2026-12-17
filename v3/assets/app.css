@@ -2855,17 +2855,20 @@ body:has(.back-fabs:not(.back-fabs--ghost) .back-fab ~ .back-fab) { --fab-back: 
   .member-view-tabs :is(.icon, .inst-icon, .icon-badge) { font-size: var(--fs-2xl); } /* 文字なしのアイコンだけなので大きめに */
   .table-card:has(.table--members) { margin-bottom: 64px; } /* 一番下の行がタブに隠れないように */
   .table-card.is-sliding { overflow: hidden; } /* 列が横に流れ、下の行が滑っている間は、はみ出した分でスクロールを出さない */
-  /* #・名前・入学の幅を決めて、どの列に切り替えても入学が同じ位置に残るようにする（残りの幅を、選んだ列が使う） */
+  /* 名前の幅を広く取るため、楽器と出演数は右に寄せる（右の列は同じ幅なので、入学の位置も同じ）。アルバムのときだけ名前を30%にして折り返す */
   .table--members { table-layout: fixed; }
   .table--members th:nth-child(1) { width: 38px; }
   .table--members:not(.is-ranking) :is(th, td):first-child { display: none; } /* 順位の列は、順位を出すときだけ幅を取る */
   .table--members:not(.is-ranking) :is(th, td):nth-child(2) { padding-left: 12px; }
-  .table--members th:nth-child(2) { width: 30%; }
-  .table--members td:nth-child(2), .table--members td:nth-child(2) a { white-space: normal; overflow-wrap: anywhere; } /* 幅を決めたので、入りきらない長い名前は折り返す（入学に重ならないように） */
+  .table--members th:nth-child(2) { width: auto; }
+  .table--members[data-view="album"] th:nth-child(2) { width: 30%; }
+  .table--members td:nth-child(2), .table--members td:nth-child(2) a { white-space: normal; overflow-wrap: anywhere; } /* 入りきらない長い名前は折り返す（入学に重ならないように） */
   .table--members th:nth-child(3) { width: 44px; }
-  .table--members th:nth-child(6) { width: 44px; }
+  .table--members th.col-inst { width: 160px; } /* 出演数の3列（46 + 56 + 58）と同じ */
+  .table--members th.col-album { width: auto; }
+  .table--members th:nth-child(6) { width: 46px; }
   .table--members th:nth-child(7) { width: 56px; }
-  .table--members th:nth-child(8) { width: auto; } /* 残りの幅（.table .num の width: 1% に負けない） */
+  .table--members th:nth-child(8) { width: 58px; } /* .table .num の width: 1% に負けない */
   .table--members .thumbs { width: 100%; } /* 空いた幅に5枚を収める。画面が狭いほど小さくなる */
   .table--members .thumbs__img { flex: 1 1 0; width: auto; height: auto; min-width: 0; max-width: 36px; aspect-ratio: 1; }
   .table--members .col-count:last-child { padding-right: 20px; } /* 出演数の右端（トリ）。数字が画面の端に付かないよう余白を足す */
