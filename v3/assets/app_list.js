@@ -675,6 +675,22 @@ function setupMemberView() {
     t.classList.toggle('is-active', on);
     t.setAttribute('aria-selected', on ? 'true' : 'false');
   });
+  // 名前を1行に収める。入らなければ文字を小さくし（data-fit 1・2）、それでも入らなければ折り返す（3）。アルバムは折り返す。実際の幅を測って決める
+  const narrow = matchMedia('(max-width: 600px)');
+  const over = (td) => td.scrollWidth > td.clientWidth;
+  const fit = () => {
+    const tds = [...table.tBodies[0].rows].map((tr) => tr.cells[1]).filter((td) => td && td.offsetParent);
+    tds.forEach((td) => td.removeAttribute('data-fit'));
+    if (!narrow.matches || table.dataset.view === 'album') return;
+    let rest = tds.filter(over);
+    [1, 2].forEach((n) => { rest.forEach((td) => { td.dataset.fit = n; }); rest = rest.filter(over); });
+    rest.forEach((td) => { td.dataset.fit = 3; });
+  };
+  let fitting = 0;
+  const refit = () => { cancelAnimationFrame(fitting); fitting = requestAnimationFrame(fit); };
+  new ResizeObserver(refit).observe(table.tHead.rows[0].cells[1]); // 名前の列の幅が変わるとき（画面の向き・順位の出入り・列の切り替え）
+  new MutationObserver(refit).observe(table.tBodies[0], { attributes: true, subtree: true, attributeFilter: ['class', 'hidden', 'style'] }); // 絞り込みで行が出てきたとき
+  document.fonts?.ready.then(refit);
   let seq = 0;
   // 切り替えるとき、今の列が横に流れて消え、次の列が同じ向きから流れてくる（右のタブへ = 左へ流れる）
   const show = async (view) => {
@@ -692,7 +708,7 @@ function setupMemberView() {
     const stay = heightChanges ? rowCells() : []; // どの切り替えでも出ている列。出入りしないので、先に1回だけ集める
     await motion.slide(old, { x: -dir * far, out: true, stagger: 0, duration: motion.ms('--t-fast', .6) });
     if (mine !== seq) return; // 続けて押されたら、最後に押した切り替えだけ進める
-    const change = () => { table.dataset.view = view; old.forEach((c) => motion.settle(c)); };
+    const change = () => { table.dataset.view = view; old.forEach((c) => motion.settle(c)); fit(); };
     if (heightChanges) motion.flip({ items: () => stay, change, enter: false, axis: 'xy', duration: motion.ms('--t-base') }); // 名前の幅も変わるので、入学は横にも滑る
     else change();
     await motion.slide(cells(view), { x: dir * far, stagger: 0, duration: motion.ms('--t-base') });

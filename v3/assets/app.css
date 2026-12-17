@@ -2862,7 +2862,10 @@ body:has(.back-fabs:not(.back-fabs--ghost) .back-fab ~ .back-fab) { --fab-back: 
   .table--members:not(.is-ranking) :is(th, td):nth-child(2) { padding-left: 12px; }
   .table--members th:nth-child(2) { width: auto; }
   .table--members[data-view="album"] th:nth-child(2) { width: 30%; }
-  .table--members td:nth-child(2), .table--members td:nth-child(2) a { white-space: normal; overflow-wrap: anywhere; } /* 入りきらない長い名前は折り返す（入学に重ならないように） */
+  .table--members td:nth-child(2) { white-space: nowrap; } /* 名前は1行。入らないときは data-fit で段階的に変える（app_list.js の setupMemberView） */
+  .table--members td[data-fit="1"] { font-size: var(--fs-sm); }
+  .table--members td[data-fit="2"] { font-size: var(--fs-xs); }
+  .table--members[data-view="album"] td:nth-child(2), .table--members td[data-fit="3"] { white-space: normal; overflow-wrap: anywhere; } /* 小さくしても入らない名前と、アルバム（幅30%）は折り返す。入学に重ならないように */
   .table--members th:nth-child(3) { width: 44px; }
   .table--members th.col-inst { width: 180px; } /* 「ほか」付きでも収まる幅。出演数の3列（50 + 60 + 70）と同じ */
   .table--members th.col-album { width: auto; }
@@ -2872,7 +2875,6 @@ body:has(.back-fabs:not(.back-fabs--ghost) .back-fab ~ .back-fab) { --fab-back: 
   .table--members .thumbs { width: 100%; } /* 空いた幅に5枚を収める。画面が狭いほど小さくなる */
   .table--members .thumbs__img { flex: 1 1 0; width: auto; height: auto; min-width: 0; max-width: 36px; aspect-ratio: 1; }
   .table--members .col-count:last-child { padding-right: 20px; } /* 出演数の右端（トリ）。数字が画面の端に付かないよう余白を足す */
-  .table--members .member-name--long { font-size: var(--fs-sm); } /* 名前が長い人は少しだけ小さくして、1行に収める（members.php が幅で付ける） */
   .table--list .plays { text-align: left; } /* 見出し「演奏回数 ▼」が数字より広いので、右寄せだと名前との間が空く。左に寄せて名前の近くに */
   .card.table-card { padding: 0; }
   .table-scroll--flush { margin: 0; }

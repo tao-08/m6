@@ -334,8 +334,7 @@ render_header('メンバー', 'members');
                     data-pos="<?= h(json_encode($positions[$i])) ?>"<?= (int)$r['retired'] === 1 ? ' data-retired' : '' ?> data-insts="<?= h(implode(' ', $instsByMember[(int)$r['member_id']] ?? [])) ?>">
                     <!-- data-rank: 学年で絞り込んだとき・並べ替えたとき JS が順位を書き直す目印。ランキングでないときは空 -->
                     <td class="num muted" data-rank><?= $showRank ? $rank : '' ?></td>
-                    <?php // 長い名前は少しだけ小さくする（スマホだけ。CSS の .member-name--long）。mb_strwidth = 全角2・半角1の幅 ?>
-                    <td<?= mb_strwidth($r['name']) > 12 ? ' class="member-name--long"' : '' ?>><a href="member?id=<?= (int)$r['member_id'] ?>"<?= $r['rank'] ? ' class="strong"' : '' ?>><?= h($r['name']) ?></a><?= (int)$r['retired'] === 1 ? ' <span class="muted small">退会</span>' : '' ?></td>
+                    <td><a href="member?id=<?= (int)$r['member_id'] ?>"<?= $r['rank'] ? ' class="strong"' : '' ?>><?= h($r['name']) ?></a><?= (int)$r['retired'] === 1 ? ' <span class="muted small">退会</span>' : '' ?></td>
                     <!-- 2023 → '23（下2桁だけ。sprintf の %02d で 2005 → '05 のように0を残す） -->
                     <td class="num muted"><?= $r['entry_year'] !== null ? sprintf("'%02d", (int)$r['entry_year'] % 100) : '—' ?></td>
                     <td class="col-inst"><?= part_marks($instruments[(int)$r['member_id']] ?? [], false, 'partbar--cell', 3) ?></td>
