@@ -316,7 +316,7 @@ render_header('メンバー', 'members');
                 <?= sort_button_th('name', '名前', $sort, $dir, SORT_COLUMNS['name']) ?>
                 <?= sort_button_th('entry', '入学', $sort, $dir, SORT_COLUMNS['entry'], 'num') ?>
                 <th class="col-inst"><span class="th-inst">担当楽器<?= inst_filter($instParts, '.table--members', false, '.member-row') ?></span></th>
-                <th class="col-album">マイアルバム Top5</th>
+                <th class="col-album"><span>マイアルバム Top5</span></th><!-- span で包む: 列を切り替える動きで、見出しの灰色の背景は動かさず、文字だけ流す -->
                 <?= sort_button_th('bands', '出演', $sort, $dir, SORT_COLUMNS['bands'], 'num col-count') ?>
                 <?= sort_button_th('lives', 'ライブ', $sort, $dir, SORT_COLUMNS['lives'], 'num col-count') ?>
                 <?= sort_button_th('headliners', 'トリ', $sort, $dir, SORT_COLUMNS['headliners'], 'num col-count') ?>

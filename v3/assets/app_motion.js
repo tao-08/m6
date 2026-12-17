@@ -171,5 +171,5 @@ const motion = (() => {
     });
   }
 
-  return { flip, enter: enter_, leave, height, slide, rise, fall, settle, reduced };
+  return { flip, enter: enter_, leave, height, slide, rise, fall, settle, reduced, ms };
 })();

@@ -655,7 +655,10 @@ function setupMemberView() {
   const tabs = [...bar.querySelectorAll('[data-view]')];
   const card = table.closest('.table-card');
   const COLS = { inst: '.col-inst', album: '.col-album', count: '.col-count' };
-  const cells = (view) => [...table.querySelectorAll(COLS[view])].filter((c) => c.offsetParent); // 隠れている行のセルは動かさない
+  // その列の動かす要素。本文はセルそのもの、見出しは中身だけ（見出しの背景はその場に残す）。隠れている行は動かさない
+  const parts = (view) => [...table.querySelectorAll(`tbody ${COLS[view]}, thead ${COLS[view]} > *`)];
+  const cells = (view) => parts(view).filter((c) => c.offsetParent);
+  const rowCells = () => [...table.tBodies[0].rows].filter((tr) => tr.offsetParent).flatMap((tr) => [...tr.cells].slice(0, 3)); // どの切り替えでも出ている列（#・名前・入学）
   const mark = (view) => tabs.forEach((t) => {
     const on = t.dataset.view === view;
     t.classList.toggle('is-active', on);
@@ -667,7 +670,7 @@ function setupMemberView() {
     const from = table.dataset.view;
     const mine = ++seq;
     mark(view);
-    Object.values(COLS).forEach((sel) => table.querySelectorAll(sel).forEach((c) => motion.settle(c))); // 途中の動きを止める（今の列に戻すときも）
+    Object.keys(COLS).forEach((v) => parts(v).forEach((c) => motion.settle(c))); // 途中の動きを止める（今の列に戻すときも）
     if (view === from) { card?.classList.remove('is-sliding'); return; }
     const dir = tabs.findIndex((t) => t.dataset.view === view) > tabs.findIndex((t) => t.dataset.view === from) ? 1 : -1;
     const far = 24;
@@ -675,8 +678,13 @@ function setupMemberView() {
     const old = cells(from);
     await motion.slide(old, { x: -dir * far, out: true, stagger: 0 });
     if (mine !== seq) return; // 続けて押されたら、最後に押した切り替えだけ進める
-    table.dataset.view = view;
-    old.forEach((c) => motion.settle(c));
+    // 行の高さが変わるとき（アルバムは行が高い）、下の行は元の位置から軽く滑る
+    motion.flip({
+      items: rowCells,
+      change: () => { table.dataset.view = view; old.forEach((c) => motion.settle(c)); },
+      enter: false,
+      duration: motion.ms('--t-base'),
+    });
     await motion.slide(cells(view), { x: dir * far, stagger: 0 });
     if (mine === seq) card?.classList.remove('is-sliding');
   };
