@@ -70,6 +70,7 @@ $schedTodo = !empty($user['member_id']) ? sched_todo_polls($pdo, (int)$user['mem
 require_once __DIR__ . '/lib/drive.php'; // mix_tag（ライブのカードの MIX の印）
 require_once __DIR__ . '/lib/special.php'; // スペシャルコンテンツのアイコン
 $special = special_load($pdo);
+require_once __DIR__ . '/lib/youtube.php'; // ライブの YouTube のリンク（複数）
 
 // 日程1行ごとに、そのライブの情報とバンド数をくっつけて取ってくる
 //   LEFT JOIN: 相手が無くても行を残す（バンドが0組の日程も表示するため）
@@ -100,6 +101,9 @@ $rows = $pdo->query('SELECT l.live_id, l.fiscal_year AS year, l.name AS live_nam
     LEFT JOIN band b ON b.live_day_id = d.live_day_id
     GROUP BY d.live_day_id
     ORDER BY l.fiscal_year, d.held_on, d.live_day_id')->fetchAll();
+
+$liveUrls = live_video_urls($pdo, $rows); // ライブの YouTube のリンク（複数あれば一覧を出す）
+$liveTitles = youtube_titles($pdo, array_merge([], ...array_values(array_filter($liveUrls, static fn($u) => count($u) > 1))));
 
 // ---- [年度][live_id] の形に組み直す ----
 $years = [];
@@ -330,10 +334,10 @@ render_header('ライブ一覧', 'lives');
                             <?php endforeach; ?>
                         </ul>
                         <p class="live-card__foot"><strong><?= (int)$live['bands'] ?></strong> バンド出演
-                            <?php $hasPlaylist = $live['youtube_url'] !== null && youtube_url_valid($live['youtube_url']); // 表示の前にもう一度チェック（live.php と同じ）
+                            <?php $hasPlaylist = isset($liveUrls[$liveId]);
                             if ($live['yt'] || $hasPlaylist): // バンドのリンクが1つでも、またはプレイリストがあれば出す ?>
                                 <?php if ($hasPlaylist): ?>
-                                    <a class="live-card__yt" href="<?= h($live['youtube_url']) ?>" target="_blank" rel="noopener noreferrer" aria-label="「<?= h($live['name']) ?>」を YouTube で見る" title="YouTube で見る"><?= youtube_icon() ?></a>
+                                    <?= band_youtube_html($liveUrls[$liveId], $liveTitles, 'live-' . $liveId, 'live-card__yt', '「' . $live['name'] . '」を YouTube で見る') ?>
                                 <?php else: ?>
                                     <a class="live-card__yt" href="live?id=<?= (int)$liveId ?>" aria-label="「<?= h($live['name']) ?>」のライブ詳細を開く" title="ライブ詳細へ"><?= youtube_icon() ?></a>
                                 <?php endif; ?>

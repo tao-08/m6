@@ -1052,6 +1052,20 @@ function setupMemberRows() {
   });
 }
 
+/* バンド編集: 「オムニバス」にするとコピー元アーティスト欄を空にして入力不可にする。外すと元の入力に戻す */
+function setupBandOmnibus() {
+  const check = document.querySelector('[data-band-omnibus]');
+  if (!check) return;
+  const artist = check.form.elements.artist;
+  let kept = artist.value;
+  check.addEventListener('change', () => {
+    if (check.checked) kept = artist.value;
+    artist.value = check.checked ? '' : kept;
+    artist.disabled = check.checked;
+    artist.placeholder = check.checked ? 'オムニバス' : '';
+  });
+}
+
 /* ---------------------------------------------------------------------
  * バンド編集: メンバーのシート（#member-sheet。開くのは ✎ の data-sheet-open = setupSheets）
  *   シートはフォームの中にあるので、入力欄は閉じても保存ボタンで一緒に送られる

@@ -138,13 +138,12 @@ render_header($live['name'], 'lives');
     </div>
     <!-- このライブでできること（YouTube・編集）。印刷時は CSS で隠す -->
     <div class="hero__actions no-print">
-        <?php if ($live['youtube_url'] !== null && youtube_url_valid($live['youtube_url'])): // 表示の前にもう一度チェック（DB を直接いじられても変なリンクを出さない） ?>
-            <a class="btn btn--sm btn--youtube" href="<?= h($live['youtube_url']) ?>" target="_blank" rel="noopener noreferrer" aria-label="YouTube で見る" title="YouTube で見る"><?= youtube_icon() ?></a>
-        <?php endif; ?>
+        <?php $liveUrls = live_video_urls($pdo, [$live])[$liveId] ?? []; ?>
+        <?= band_youtube_html($liveUrls, count($liveUrls) > 1 ? youtube_titles($pdo, $liveUrls) : [], 'live', 'btn btn--sm btn--youtube', 'YouTube で見る') ?>
         <?php if ($mixIds): // ライブ一覧のカードと同じ並び: YouTube → MIX → スペシャル ?><?= mix_tag() ?><?php endif; ?>
         <?php $special = special_button_html('live', special_load($pdo)['live'][(int)$liveId] ?? [], 'btn btn--sm btn--special'); ?>
         <?= $special ?>
-        <?php if ($special !== '' || $mixIds || ($live['youtube_url'] !== null && youtube_url_valid($live['youtube_url']))): // 編集ボタンは2段目から ?><span class="hero__break"></span><?php endif; ?>
+        <?php if ($special !== '' || $mixIds || $liveUrls): // 編集ボタンは2段目から ?><span class="hero__break"></span><?php endif; ?>
         <a class="btn btn--sm" href="live_edit?id=<?= (int)$liveId ?>"><?= icon('edit') ?> <span>ライブ<span class="pc-only">を</span>編集</span></a>
         <?php // スマホでは「を」を消して「ライブ編集」「タイムテーブル編集」にし、YouTube と3つを1段に収める ?>
         <a class="btn btn--sm" href="timetable_edit?id=<?= (int)$liveId ?>"><?= icon('schedule') ?> <span>タイムテーブル<span class="pc-only">を</span>編集</span></a>

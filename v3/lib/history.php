@@ -73,7 +73,7 @@ const CHANGE_KEEP_DAYS = 365;
 const CHANGE_BAND_CHILDREN = ['band_member', 'band_check_member', 'song', 'song_performer', 'band_like', 'check_dismiss', 'band_drive_file', 'band_video'];
 
 /** SQL に名前を入れてよい表（ここに書いたものだけ。外から来た文字は入れない） */
-const CHANGE_TABLES = ['live', 'live_day', 'live_break', 'band', ...CHANGE_BAND_CHILDREN,
+const CHANGE_TABLES = ['live', 'live_video', 'live_day', 'live_break', 'band', ...CHANGE_BAND_CHILDREN,
     'artist', 'venue', 'member', 'instrument', 'user_account', 'track',
     'role', 'member_role', 'artist_alias', 'band_member', 'song_performer', 'eat_review', 'band_check_member', 'member_favorite_album',
     'song_catalog', 'sheet_template', 'sheet_template_venue', 'board_category', 'board_thread', 'board_post',
@@ -187,7 +187,7 @@ function change_snapshot(PDO $pdo, string $type, int $id, bool $light = false): 
     };
     if ($type === 'live') {
         $live = $rows('SELECT * FROM live WHERE live_id = ?');
-        return $live ? ['live' => $live[0]] : null;
+        return $live ? ['live' => $live[0], 'live_video' => $rows('SELECT * FROM live_video WHERE live_id = ? ORDER BY sort_order')] : null;
     }
     if ($type === 'day') {
         $day = $rows('SELECT * FROM live_day WHERE live_day_id = ?');
@@ -355,6 +355,7 @@ function restore_change_op(PDO $pdo, int $opId): array
         }
         foreach (array_filter($units['live']) as $id => $snap) {
             restore_live_row($pdo, $id, $snap['live']);
+            restore_live_videos($pdo, $id, $snap);
         }
         restore_days($pdo, array_filter($units['day']));
         // バンドは元の出演順の小さい順に戻す（1組ずつ「元の位置」へ差し込むので、前から入れれば全部が元の並びになる）
@@ -400,6 +401,18 @@ function restore_live_row(PDO $pdo, int $id, array $row): void
         throw new RuntimeException("同じ年度・同じ名前のライブ（{$row['fiscal_year']}年度 {$row['name']}）が別にあるので戻せません。先にそのライブを統合・改名してください");
     }
     change_upsert($pdo, 'live', 'live_id', $id, $row);
+}
+
+/** ライブの2つ目以降の YouTube を入れ直す。表を足す前の履歴には無いので、そのときは触らない */
+function restore_live_videos(PDO $pdo, int $id, array $snap): void
+{
+    if (!isset($snap['live_video'])) {
+        return;
+    }
+    $pdo->prepare('DELETE FROM live_video WHERE live_id = ?')->execute([$id]);
+    foreach ($snap['live_video'] as $v) {
+        change_insert($pdo, 'live_video', $v, true);
+    }
 }
 
 /** 日程をまとめて戻す。「1日目 ⇄ 2日目」の入れ替えを戻せるよう、先に全部を仮の名前（#ID）にしてから入れる */
@@ -839,7 +852,8 @@ function change_diff(PDO $pdo, string $type, ?array $now, array $before, bool $a
         $b = $before['live'];
         $add('年度', $val($n, 'fiscal_year'), $val($b, 'fiscal_year'));
         $add('ライブ名', $val($n, 'name'), $val($b, 'name'));
-        $add('YouTube', $val($n, 'youtube_url'), $val($b, 'youtube_url'));
+        $yt = static fn(?array $snap, string $first): string => implode("\n", array_filter([$first, ...array_column($snap['live_video'] ?? [], 'url')]));
+        $add('YouTube', $yt($now, $val($n, 'youtube_url')), $yt($before, $val($b, 'youtube_url')));
         $add('ドライブ', $val($n, 'drive_url'), $val($b, 'drive_url'));
         $add('動画タイトルの先頭', $val($n, 'yt_title'), $val($b, 'yt_title'));
         return $rows;

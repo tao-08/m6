@@ -3,7 +3,7 @@
  * =====================================================================
  *  live_youtube.php?id=ライブID — プレイリストの動画を、そのライブのバンドに割り当てる
  * =====================================================================
- *  ライブの YouTube のリンク（live.youtube_url）がプレイリストのとき、
+ *  ライブの YouTube のリンク（live.youtube_url と live_video）がプレイリストのとき、全部の
  *  中の動画をタイトルでバンドに結び付けて（lib/youtube.php）、確認画面を出す。
  *  いきなり保存はしない（間違って上書きされても気づけないので）。人がプルダウンで確かめてから保存する。
  *
@@ -85,16 +85,14 @@ if (is_post()) {
 $error = null;
 $videos = [];  // video_id => タイトル
 $match = ['bands' => [], 'auto' => [], 'unmatched' => []];
-$playlistId = youtube_playlist_id((string)$live['youtube_url']);
-if ($playlistId === null) {
+$liveLinks = live_video_urls($pdo, [$live])[$liveId] ?? [];
+if (!array_filter(array_map('youtube_playlist_id', $liveLinks))) {
     $error = 'このライブの YouTube のリンクがプレイリスト（…/playlist?list=…）ではありません。ライブを編集でプレイリストのリンクを入れてください';
 } elseif (!$bands) {
     $error = 'このライブにはまだバンドが登録されていません';
 } else {
     try {
-        foreach (youtube_playlist_items($playlistId) as $v) {
-            $videos[$v['video_id']] = $v['title'];
-        }
+        $videos = youtube_playlists_videos($liveLinks);
     } catch (RuntimeException $e) {
         $error = $e->getMessage();
     }

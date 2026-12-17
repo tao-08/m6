@@ -349,10 +349,52 @@ function band_video_urls(PDO $pdo, array $bands): array
     return $urls;
 }
 
-/** 動画 ID → タイトル（youtube_title に保存してある分だけ） */
+/**
+ * ライブの YouTube のリンク（1つ目 = live.youtube_url、2つ目以降 = live_video。migrations/176）
+ *   $lives: live_id と youtube_url を持つ行。戻り値: [live_id => [url, ...]]（リンクの無いライブは入らない）
+ */
+function live_video_urls(PDO $pdo, array $lives): array
+{
+    $urls = [];
+    foreach ($lives as $l) {
+        if (($l['youtube_url'] ?? null) !== null && youtube_url_valid((string)$l['youtube_url'])) { // DB を直接いじられても変なリンクを出さない
+            $urls[(int)$l['live_id']] = [(string)$l['youtube_url']];
+        }
+    }
+    if ($urls) {
+        $st = $pdo->prepare('SELECT live_id, url FROM live_video WHERE live_id IN (' . implode(',', array_fill(0, count($urls), '?')) . ') ORDER BY live_id, sort_order');
+        $st->execute(array_keys($urls));
+        foreach ($st as $r) {
+            if (youtube_url_valid((string)$r['url'])) {
+                $urls[(int)$r['live_id']][] = (string)$r['url'];
+            }
+        }
+    }
+    return $urls;
+}
+
+/** 全部の再生リストの動画を1つにまとめる: video_id => タイトル（同じ動画は1つ） @throws RuntimeException */
+function youtube_playlists_videos(array $urls): array
+{
+    $videos = [];
+    foreach (array_unique(array_filter(array_map('youtube_playlist_id', $urls))) as $id) {
+        foreach (youtube_playlist_items($id) as $v) {
+            $videos[$v['video_id']] = $v['title'];
+        }
+    }
+    return $videos;
+}
+
+/** タイトルを保存するキー: 動画 ID。動画の無いリンク（…/playlist?list=…）は再生リストの ID */
+function youtube_title_key(string $url): ?string
+{
+    return youtube_video_id($url) ?? youtube_playlist_id($url);
+}
+
+/** 動画・再生リストの ID → タイトル（youtube_title に保存してある分だけ） */
 function youtube_titles(PDO $pdo, array $urls): array
 {
-    $ids = array_values(array_unique(array_filter(array_map('youtube_video_id', $urls))));
+    $ids = array_values(array_unique(array_filter(array_map('youtube_title_key', $urls))));
     if (!$ids) {
         return [];
     }
@@ -366,11 +408,13 @@ function youtube_titles_fetch(PDO $pdo, array $urls): void
 {
     $have = youtube_titles($pdo, $urls);
     $ins = $pdo->prepare('INSERT IGNORE INTO youtube_title (video_id, title) VALUES (?, ?)');
-    foreach (array_unique(array_filter(array_map('youtube_video_id', $urls))) as $id) {
+    foreach (array_unique(array_filter($urls, static fn($u) => youtube_title_key($u) !== null)) as $url) {
+        $id = youtube_title_key($url);
         if (isset($have[$id])) {
             continue;
         }
-        $res = album_http('https://www.youtube.com/oembed?' . http_build_query(['url' => youtube_watch_url($id), 'format' => 'json']));
+        $link = youtube_video_id($url) !== null ? youtube_watch_url($id) : 'https://www.youtube.com/playlist?list=' . $id;
+        $res = album_http('https://www.youtube.com/oembed?' . http_build_query(['url' => $link, 'format' => 'json']));
         $title = trim(is_string($res['json']['title'] ?? null) ? $res['json']['title'] : '');
         if ($title !== '') {
             $ins->execute([$id, mb_substr($title, 0, 200)]);
@@ -394,7 +438,7 @@ function band_youtube_html(array $urls, array $titles, string $key, string $clas
     $links = '';
     foreach (array_values($urls) as $i => $u) {
         $links .= '<a class="special-link" href="' . h($u) . '" target="_blank" rel="noopener noreferrer">' . youtube_icon()
-            . '<span>' . h($titles[(string)youtube_video_id($u)] ?? ($i + 1) . '本目') . '</span></a>';
+            . '<span>' . h($titles[(string)youtube_title_key($u)] ?? ($i + 1) . '本目') . '</span></a>';
     }
     // <h3>・<p> の中にも置くので <div> ではなく <span>（special_button_html と同じ）
     return '<button type="button" class="' . h($class) . '" data-tip data-tip-from="#' . h($id) . '" aria-label="' . h($label) . '">' . youtube_icon() . '</button>'

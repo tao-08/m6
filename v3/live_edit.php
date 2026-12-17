@@ -178,8 +178,13 @@ function live_image_field(array $images, bool $hidden = false): string
         . '<small class="merge-note" data-live-img-note></small></div>';
 }
 
+// 2つ目以降の YouTube（live_video。1つ目は live.youtube_url）
+$st = $pdo->prepare('SELECT url FROM live_video WHERE live_id = ? ORDER BY sort_order');
+$st->execute([$liveId]);
+$savedExtras = $ytExtras = $st->fetchAll(PDO::FETCH_COLUMN);
+
 // 保存済みのリンクがプレイリストなら「バンドに割り当てる」ボタンを出す（live_youtube.php）
-$savedPlaylist = !$isNew && youtube_playlist_id((string)$live['youtube_url']) !== null;
+$savedPlaylist = !$isNew && array_filter(array_map('youtube_playlist_id', array_map('strval', [$live['youtube_url'], ...$savedExtras])));
 // 同じく、保存済みのライブには「ファイルを割り当てる」ボタンを出す（live_drive.php。ドライブのフォルダが無くても、サーバーのフォルダで使える）
 $savedFolder = !$isNew;
 
@@ -210,6 +215,13 @@ if (is_post()) {
     verify_csrf();
     $name = trim((string)($_POST['name'] ?? $live['name'])); // 統合 ON のときはライブ名の欄は送られてこない
     $youtube = trim((string)($_POST['youtube_url'] ?? ($live['youtube_url'] ?? '')));
+    if (isset($_POST['youtube_url'])) { // 統合 ON のときは送られてこないので、今の値を使う
+        // ＋ で足した欄。空欄は捨てる。1つ目が空なら繰り上げる（band_edit と同じ）
+        $ytExtras = array_values(array_filter(array_map('trim', array_filter((array)($_POST['youtube_extra'] ?? []), 'is_string')), 'strlen'));
+        if ($youtube === '' && $ytExtras) {
+            $youtube = array_shift($ytExtras);
+        }
+    }
     $drive = trim((string)($_POST['drive_url'] ?? ($live['drive_url'] ?? ''))); // 統合 ON のときは送られてこないので、今の値を使う
     $ytTitle = trim((string)($_POST['yt_title'] ?? ($live['yt_title'] ?? '')));
 
@@ -240,8 +252,11 @@ if (is_post()) {
             $errors[] = '動画タイトルの先頭は50文字以内で入力してください';
         }
         // 空欄はOK（リンクなし）。入れたなら YouTube の https のリンクだけ受け付ける
-        if ($youtube !== '' && !youtube_url_valid($youtube)) {
+        if (array_filter([$youtube, ...$ytExtras], static fn($u) => $u !== '' && (!youtube_url_valid($u) || strlen($u) > 500))) {
             $errors[] = 'YouTube のリンクは https://www.youtube.com/… か https://youtu.be/… の形で入力してください';
+        }
+        if (count($ytExtras) > 9) {
+            $errors[] = 'YouTube のリンクは10本までです';
         }
         // ドライブはフォルダのリンクだけ受け付ける（ファイルのリンクを貼るのはバンド編集）
         if ($drive !== '' && drive_folder_id($drive) === null) {
@@ -460,6 +475,9 @@ if (is_post()) {
             $errors[] = 'このライブの日程どうしで日程名が重複しています。別々の日程名にしてください';
         }
     } elseif (!$errors) {
+        if ($ytExtras) {
+            youtube_titles_fetch($pdo, [$youtube, ...$ytExtras]); // 一覧に出すタイトル（通信なので、トランザクションの前に）
+        }
         $pdo->beginTransaction();
         $newFiles = []; // この保存で作った画像ファイル（失敗したら消す）
         try {
@@ -478,6 +496,11 @@ if (is_post()) {
                 }
                 $pdo->prepare('UPDATE live SET fiscal_year = ?, name = ?, youtube_url = ?, drive_url = ?, yt_title = ? WHERE live_id = ?')
                     ->execute([$year, $name, $youtube !== '' ? $youtube : null, $drive !== '' ? $drive : null, $ytTitle !== '' ? $ytTitle : null, $liveId]);
+            }
+            $pdo->prepare('DELETE FROM live_video WHERE live_id = ?')->execute([$liveId]);
+            $addVideo = $pdo->prepare('INSERT INTO live_video (live_id, sort_order, url) VALUES (?, ?, ?)');
+            foreach ($ytExtras as $i => $u) {
+                $addVideo->execute([$liveId, $i + 1, $u]);
             }
             // 「1日目 ⇄ 2日目」の入れ替えは、1行ずつ UPDATE すると途中で UNIQUE(live_id, label) にぶつかる
             //   → いったん全部の日程名を重ならない仮の名前（#日程ID）にしてから、本当の値を入れる
@@ -525,7 +548,8 @@ if (is_post()) {
             flash($isNew ? 'ライブを追加しました。次は「＋ バンドを追加」から出演バンドを入れよう' : 'ライブ情報を更新しました');
             // プレイリストのリンクを新しく貼った（変えた）ら、そのまま動画をバンドに割り当てる画面へ
             //   バンドがまだいない（新規ライブ）なら割り当てる先がないので、いつもどおりライブページへ
-            if (!$isNew && $youtube !== (string)$live['youtube_url'] && youtube_playlist_id($youtube) !== null && $days) {
+            $added = array_diff(array_filter([$youtube, ...$ytExtras]), [(string)$live['youtube_url'], ...$savedExtras]);
+            if (!$isNew && array_filter(array_map('youtube_playlist_id', $added)) && $days) {
                 redirect('live_youtube?id=' . $liveId);
             }
             // ドライブのフォルダも同じ。新しく貼った（変えた）ら、そのままドライブのファイルの割り当て画面へ
@@ -584,6 +608,17 @@ if ($isNew) {
 $ytTitleField = '<label class="field field--wide"' . ($canMerge ? ' data-merge-hide' . ($merging ? ' hidden' : '') : '') . '><span>動画タイトルの先頭（任意）</span>'
     . '<input autocomplete="off" name="yt_title" value="' . h((string)($live['yt_title'] ?? '')) . '" maxlength="50" placeholder="' . h($live['name'] !== '' ? live_yt_title(null, $live['name']) : '例: 9月') . '"'
     . ($merging ? ' disabled' : '') . '></label>';
+// YouTube の欄。＋ で下に欄を足す（app_ui.js の data-yt-add）。空欄のまま保存すると消える
+$ytFields = static function (bool $off) use ($live, $ytExtras): string {
+    $input = static fn(string $name, ?string $value, string $extra = '') => '<input autocomplete="off" type="url" name="' . $name . '" value="' . h($value) . '" maxlength="500" inputmode="url" aria-label="YouTube のリンク"'
+        . $extra . ($off ? ' disabled' : '') . '>';
+    $html = '<div class="yt-urls" data-yt-urls>' . $input('youtube_url', $live['youtube_url'], ' placeholder="https://www.youtube.com/playlist?list=…"')
+        . '<button type="button" class="btn btn--ghost btn--sm" data-yt-add aria-label="リンクを追加" title="リンクを追加"' . (count($ytExtras) >= 9 ? ' hidden' : '') . '>' . icon('add') . '</button>';
+    foreach ($ytExtras as $u) {
+        $html .= $input('youtube_extra[]', $u);
+    }
+    return $html . '</div>';
+};
 ?>
 <form method="post" enctype="multipart/form-data" class="card form-card" id="live-form" data-same-year<?= unsaved_attr() ?>><!-- 日付の年を変えると、ほかの日程の年もそろう（assets/app_import.js の setupSameYear） -->
     <?= csrf_field() ?>
@@ -591,7 +626,7 @@ $ytTitleField = '<label class="field field--wide"' . ($canMerge ? ' data-merge-h
     <?php if (!$canMerge): ?>
         <div class="form-grid">
             <label class="field field--wide"><span>ライブ名</span><input autocomplete="off" name="name" value="<?= h($live['name']) ?>" maxlength="50" placeholder="例: 9月ライブ" required></label>
-            <label class="field field--wide"><span>YouTubeプレイリストのリンク（任意）</span><input autocomplete="off" type="url" name="youtube_url" value="<?= h($live['youtube_url']) ?>" maxlength="500" placeholder="https://www.youtube.com/playlist?list=…" inputmode="url"></label>
+            <div class="field field--wide"><span>YouTubeプレイリストのリンク（任意）</span><?= $ytFields(false) ?></div>
             <?php if ($savedPlaylist): ?><p class="field--wide yt-assign"><a class="btn btn--ghost btn--sm" href="live_youtube?id=<?= $liveId ?>"><?= youtube_icon() ?> プレイリストの動画をバンドに割り当てる</a></p><?php endif; ?>
             <label class="field field--wide"><span>ドライブのフォルダ（任意）</span><input autocomplete="off" type="url" name="drive_url" value="<?= h($live['drive_url'] ?? '') ?>" maxlength="500" placeholder="https://drive.google.com/drive/folders/…" inputmode="url"></label>
             <?php if ($savedFolder): ?><p class="field--wide yt-assign"><a class="btn btn--ghost btn--sm" href="live_drive?id=<?= $liveId ?>"><?= drive_icon() ?> ファイルをバンドに割り当て</a></p><?php endif; ?>
@@ -622,7 +657,7 @@ $ytTitleField = '<label class="field field--wide"' . ($canMerge ? ' data-merge-h
                 <small class="merge-note" data-merge-note></small>
             </div>
             <!-- 統合するとこのライブは消えるので、統合 ON のときは隠す（data-merge-hide） -->
-            <label class="field field--wide" data-merge-hide<?= $merging ? ' hidden' : '' ?>><span>YouTubeプレイリストのリンク（任意）</span><input autocomplete="off" type="url" name="youtube_url" value="<?= h($live['youtube_url']) ?>" maxlength="500" placeholder="https://www.youtube.com/watch?v=…" inputmode="url"<?= $merging ? ' disabled' : '' ?>></label>
+            <div class="field field--wide" data-merge-hide<?= $merging ? ' hidden' : '' ?>><span>YouTubeプレイリストのリンク（任意）</span><?= $ytFields($merging) ?></div>
             <?php if ($savedPlaylist): ?><p class="field--wide yt-assign" data-merge-hide<?= $merging ? ' hidden' : '' ?>><a class="btn btn--ghost btn--sm" href="live_youtube?id=<?= $liveId ?>"><?= youtube_icon() ?> プレイリストの動画をバンドに割り当てる</a></p><?php endif; ?>
             <label class="field field--wide" data-merge-hide<?= $merging ? ' hidden' : '' ?>><span>ドライブのフォルダ（任意）</span><input autocomplete="off" type="url" name="drive_url" value="<?= h($live['drive_url'] ?? '') ?>" maxlength="500" placeholder="https://drive.google.com/drive/folders/…" inputmode="url"<?= $merging ? ' disabled' : '' ?>></label>
             <?php if ($savedFolder): ?><p class="field--wide yt-assign" data-merge-hide<?= $merging ? ' hidden' : '' ?>><a class="btn btn--ghost btn--sm" href="live_drive?id=<?= $liveId ?>"><?= drive_icon() ?> ファイルをバンドに割り当て</a></p><?php endif; ?>

@@ -1154,8 +1154,18 @@ CREATE TABLE song_kana (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- YouTube の動画のタイトル（複数の動画のポップアップに出す。migrations/150）
+CREATE TABLE live_video (
+    live_id    INT UNSIGNED     NOT NULL,
+    sort_order TINYINT UNSIGNED NOT NULL,  -- 1 = 2つ目
+    url        VARCHAR(500)     NOT NULL,
+    PRIMARY KEY (live_id, sort_order),
+    CONSTRAINT fk_lv_live FOREIGN KEY (live_id) REFERENCES live (live_id)
+        ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- video_id には再生リストの ID も入る（migrations/176）
 CREATE TABLE youtube_title (
-    video_id CHAR(11)     NOT NULL,
+    video_id VARCHAR(64)  NOT NULL,
     title    VARCHAR(200) NOT NULL,
     PRIMARY KEY (video_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

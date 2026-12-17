@@ -135,6 +135,8 @@ if (is_post()) {
     }
 
     // ---------- 保存 ----------
+    $omnibus = !empty($_POST['omnibus']);
+    $wasOmnibus = !empty($band['is_omnibus']);
     $name = trim((string)($_POST['name'] ?? ''));
     $artistName = trim((string)($_POST['artist'] ?? ''));
     $songs = (string)($_POST['song_count'] ?? '');
@@ -255,7 +257,7 @@ if (is_post()) {
         $index = load_member_index($pdo);
         // アーティスト欄が空ならバンド名から推測（「ヨルシカ（安田）」→ ヨルシカ）
         // オムニバスのバンドはコピー元アーティストを持たない（欄は入力できないので、送られてきても見ない）
-        $artistId = !empty($band['is_omnibus']) ? null : ($artistName !== '' ? find_or_create_artist($pdo, $artistName, false) : find_or_create_artist($pdo, $name));
+        $artistId = $omnibus ? null : ($artistName !== '' ? find_or_create_artist($pdo, $artistName, false) : find_or_create_artist($pdo, $name));
         $values = [$artistId, $name, $songs !== '' ? (int)$songs : null, $start ?: null, $end ?: null, $note !== '' ? $note : null, $youtube !== '' ? $youtube : null, $flag];
 
         if ($ytExtras) {
@@ -314,9 +316,17 @@ if (is_post()) {
                 $pdo->prepare('INSERT INTO band (artist_id, name, song_count, start_time, end_time, note, youtube_url, needs_check, live_day_id, play_order)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute([...$values, $dayId, next_play_order($pdo, $dayId)]);
                 $bandId = (int)$pdo->lastInsertId();
+                $pdo->prepare('UPDATE band SET is_omnibus = ? WHERE band_id = ?')->execute([(int)$omnibus, $bandId]);
                 change_created($pdo, $op, 'band', $bandId);
             } else {
                 change_capture($pdo, $op, 'band', $bandId);
+                if ($omnibus && !$wasOmnibus) {
+                    make_band_omnibus($pdo, $bandId); // UPDATE より先: 今のコピー元を曲に書き込んでから外す
+                } elseif (!$omnibus && $wasOmnibus) {
+                    // セットリスト編集で外したときと同じ: 曲ごとのアーティストを消して、全曲バンドと同じにする
+                    $pdo->prepare('UPDATE song SET artist_id = NULL WHERE band_id = ?')->execute([$bandId]);
+                    $pdo->prepare('UPDATE band SET is_omnibus = 0 WHERE band_id = ?')->execute([$bandId]);
+                }
                 $pdo->prepare('UPDATE band SET artist_id = ?, name = ?, song_count = ?, start_time = ?, end_time = ?, note = ?, youtube_url = ?, needs_check = ?
                     WHERE band_id = ?')->execute([...$values, $bandId]);
             }
@@ -385,7 +395,7 @@ if (is_post()) {
     }
     // エラーのときは入力した値をそのまま表示し直す
     $band = array_merge($band, ['name' => $name, 'artist_name' => $artistName, 'song_count' => $songs, 'note' => $note, 'youtube_url' => $youtube, 'needs_check' => $flag,
-        'play_order' => $order, 'start_time' => $start, 'end_time' => $end]);
+        'play_order' => $order, 'start_time' => $start, 'end_time' => $end, 'is_omnibus' => (int)$omnibus]);
     $members = $picked;
 } elseif ($isNew) {
     $members = array_map(static fn($i) => ['name' => '', 'choice' => (string)$i], [1, 2, 3, 4]); // Vo Gt Ba Dr の空欄
@@ -418,12 +428,10 @@ $ytVideos = [];     // video_id => タイトル（プレイリストの順）
 $ytError = null;    // 読めなかった理由（プルダウンの代わりに出す）
 $ytCandidates = []; // 候補の video_id
 $ytTaken = [];      // video_id => その動画が入っているほかのバンドの名前
-$ytPlaylist = youtube_playlist_id((string)$band['live_youtube_url']);
-if ($ytPlaylist !== null) {
+$liveLinks = live_video_urls($pdo, [['live_id' => $band['live_id'], 'youtube_url' => $band['live_youtube_url']]])[(int)$band['live_id']] ?? [];
+if ($liveLinks) {
     try {
-        foreach (youtube_playlist_items($ytPlaylist) as $v) {
-            $ytVideos[$v['video_id']] = $v['title'];
-        }
+        $ytVideos = youtube_playlists_videos($liveLinks);
     } catch (RuntimeException $e) {
         $ytError = $e->getMessage();
     }
@@ -490,12 +498,9 @@ render_header($isNew ? 'バンドを追加' : 'バンドを編集', 'lives');
     <input type="hidden" name="day_id" value="<?= $dayId ?>">
     <div class="form-grid">
         <label class="field field--wide"><span>バンド名（タイムテーブルの表記）</span><input name="name" value="<?= h($band['name']) ?>" data-suggest-list="band-names" autocomplete="off" maxlength="100" required <?= $isNew ? 'autofocus' : '' ?>></label>
-        <!-- オムニバスのバンド（曲の編集でチェック）はコピー元アーティストを持たないので、空欄で入力できなくする -->
-        <?php if (!empty($band['is_omnibus'])): ?>
-            <label class="field field--wide"><span>コピー元アーティスト</span><input autocomplete="off" value="" placeholder="オムニバス" disabled title="曲の編集で「オムニバス」を外すと入力できます"></label>
-        <?php else: ?>
-            <label class="field field--wide"><span>コピー元アーティスト</span><input name="artist" value="<?= h($band['artist_name']) ?>" data-suggest-list="artists" autocomplete="off" maxlength="100"></label>
-        <?php endif; ?>
+        <!-- オムニバスはコピー元アーティストを持たないので、空欄で入力できなくする（JS: setupBandOmnibus） -->
+        <label class="field field--wide"><span>コピー元アーティスト</span><input name="artist" value="<?= h($band['is_omnibus'] ?? 0 ? '' : $band['artist_name']) ?>" data-suggest-list="artists" autocomplete="off" maxlength="100"<?= !empty($band['is_omnibus']) ? ' disabled placeholder="オムニバス"' : '' ?>></label>
+        <label class="check field--wide"><input type="checkbox" name="omnibus" value="1" data-band-omnibus<?= !empty($band['is_omnibus']) ? ' checked' : '' ?>> オムニバス</label>
         <label class="field"><span>出演順</span><input type="number" min="1" name="play_order" value="<?= h($band['play_order']) ?>" required></label>
         <label class="field"><span>曲数</span><input type="number" min="0" max="255" name="song_count" value="<?= h($band['song_count']) ?>"></label>
         <label class="field"><span>開始</span><input type="time" step="300" name="start_time" value="<?= h(fmt_time($band['start_time'])) ?>"></label>
