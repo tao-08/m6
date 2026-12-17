@@ -2864,11 +2864,11 @@ body:has(.back-fabs:not(.back-fabs--ghost) .back-fab ~ .back-fab) { --fab-back: 
   .table--members[data-view="album"] th:nth-child(2) { width: 30%; }
   .table--members td:nth-child(2), .table--members td:nth-child(2) a { white-space: normal; overflow-wrap: anywhere; } /* 入りきらない長い名前は折り返す（入学に重ならないように） */
   .table--members th:nth-child(3) { width: 44px; }
-  .table--members th.col-inst { width: 160px; } /* 出演数の3列（46 + 56 + 58）と同じ */
+  .table--members th.col-inst { width: 180px; } /* 「ほか」付きでも収まる幅。出演数の3列（50 + 60 + 70）と同じ */
   .table--members th.col-album { width: auto; }
-  .table--members th:nth-child(6) { width: 46px; }
-  .table--members th:nth-child(7) { width: 56px; }
-  .table--members th:nth-child(8) { width: 58px; } /* .table .num の width: 1% に負けない */
+  .table--members th:nth-child(6) { width: 50px; }
+  .table--members th:nth-child(7) { width: 60px; }
+  .table--members th:nth-child(8) { width: 70px; } /* .table .num の width: 1% に負けない */
   .table--members .thumbs { width: 100%; } /* 空いた幅に5枚を収める。画面が狭いほど小さくなる */
   .table--members .thumbs__img { flex: 1 1 0; width: auto; height: auto; min-width: 0; max-width: 36px; aspect-ratio: 1; }
   .table--members .col-count:last-child { padding-right: 20px; } /* 出演数の右端（トリ）。数字が画面の端に付かないよう余白を足す */
