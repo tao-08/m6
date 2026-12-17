@@ -353,8 +353,8 @@ render_header('メンバー', 'members');
     </div>
     <!-- スマホだけ: 表の右側に出す列を切り替える（PC は全部の列が入るので出さない） -->
     <div class="tabs member-view-tabs no-print" data-member-view role="tablist" aria-label="表示する列">
-        <?php foreach (['inst' => '楽器', 'album' => 'アルバム', 'count' => '出演数'] as $k => $label): ?>
-            <button type="button" class="tab<?= $view === $k ? ' is-active' : '' ?>" role="tab" aria-selected="<?= $view === $k ? 'true' : 'false' ?>" data-view="<?= $k ?>"><?= $label ?></button>
+        <?php foreach (['inst' => ['piano', '楽器'], 'album' => ['album', 'アルバム'], 'count' => ['leaderboard', '出演数']] as $k => [$ic, $label]): ?>
+            <button type="button" class="tab<?= $view === $k ? ' is-active' : '' ?>" role="tab" aria-selected="<?= $view === $k ? 'true' : 'false' ?>" data-view="<?= $k ?>" aria-label="<?= $label ?>" title="<?= $label ?>"><?= icon($ic) ?></button>
         <?php endforeach; ?>
     </div>
 <?php endif; ?>

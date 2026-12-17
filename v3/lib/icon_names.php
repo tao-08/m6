@@ -144,6 +144,7 @@ return [
     'landscape',
     'language',
     'last_page',
+    'leaderboard',
     'library_music',
     'light',
     'light_mode',

@@ -2829,6 +2829,8 @@ body:has(.back-fabs:not(.back-fabs--ghost) .back-fab ~ .back-fab) { --fab-back: 
   /* タブは画面の下、真ん中に浮かせる。左下の ↶↷・「← 前のページ」と重ならないよう、それらの上に積む（.tabs の top より強くするため .tabs を重ねる） */
   .tabs.member-view-tabs { display: flex; position: fixed; left: 50%; top: auto; bottom: calc(var(--fab-base) + var(--fab-undo) + var(--fab-back)); z-index: 19;
     margin: 0; transform: translateX(-50%); }
+  .member-view-tabs .tab { align-items: center; padding: 8px 18px; }
+  .member-view-tabs .icon { font-size: var(--fs-2xl); } /* 文字なしのアイコンだけなので大きめに */
   .table-card:has(.table--members) { margin-bottom: 64px; } /* 一番下の行がタブに隠れないように */
   .table--list .plays { text-align: left; } /* 見出し「演奏回数 ▼」が数字より広いので、右寄せだと名前との間が空く。左に寄せて名前の近くに */
   .card.table-card { padding: 0; }
