@@ -427,6 +427,16 @@ function metronome_icon(): string
         . '<circle cx="14.75" cy="11" r="1.7" fill="currentColor" stroke="none"/></svg>';
 }
 
+/** 担当楽器のアイコン（左上にギター、右下にマイク）。Material Symbols にギターが無いので SVG で持つ。色は currentColor、大きさは文字の大きさ（1em）に追従する */
+function inst_icon(): string
+{
+    return '<svg class="inst-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        . '<g transform="translate(-.5 -.5) scale(.6)"><g transform="rotate(40 12 12) translate(12 12) scale(.88) translate(-12 -12)">'
+        . '<path d="M12 11.2a3 3 0 0 0-2.6 4.4a4.3 4.3 0 1 0 5.2 0a3 3 0 0 0-2.6-4.4z"/><path d="M12 11.2V4"/><path d="M10.8 1.2h2.4v2.8h-2.4z"/>'
+        . '<circle cx="12" cy="17.6" r="1.1" fill="currentColor" stroke="none"/></g></g>'
+        . '<g transform="translate(10.4 10.4) scale(.6)"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V22"/></g></svg>';
+}
+
 /** YouTube のロゴ（赤い再生ボタン）。Material Symbols にブランドのロゴは無いので SVG で持つ */
 function youtube_icon(): string
 {

@@ -171,6 +171,7 @@ a:hover { color: var(--accent); }
   -webkit-font-smoothing: antialiased; font-feature-settings: "liga"; user-select: none;
   font-variation-settings: "FILL" 0, "wght" 500, "GRAD" 0, "opsz" 24; }
 .icon--sm { font-size: 1em; }
+.inst-icon { width: 1.4em; height: 1.4em; margin: -.2em; flex: none; } /* 担当楽器のアイコン（lib/bootstrap.php の inst_icon）。2つ並べて1つ1つが小さいので大きめに描き、はみ出した分は margin で打ち消して行の高さを変えない */
 /* SVG のアイコン（フォントに無い形。studio.js の SVG_ICONS）。大きさは .icon の font-size に追従、色は currentColor */
 .icon--svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .tab-icon { display: inline-block; font-size: .8em; font-weight: 800; letter-spacing: .04em; line-height: 1; flex: none; opacity: .75; } /* TAB 譜の印（lib/bootstrap.php の tab_icon） */
@@ -2830,7 +2831,7 @@ body:has(.back-fabs:not(.back-fabs--ghost) .back-fab ~ .back-fab) { --fab-back: 
   .tabs.member-view-tabs { display: flex; position: fixed; left: 50%; top: auto; bottom: calc(var(--fab-base) + var(--fab-undo) + var(--fab-back)); z-index: 19;
     margin: 0; transform: translateX(-50%); }
   .member-view-tabs .tab { align-items: center; padding: 8px 18px; }
-  .member-view-tabs .icon { font-size: var(--fs-2xl); } /* 文字なしのアイコンだけなので大きめに */
+  .member-view-tabs :is(.icon, .inst-icon) { font-size: var(--fs-2xl); } /* 文字なしのアイコンだけなので大きめに */
   .table-card:has(.table--members) { margin-bottom: 64px; } /* 一番下の行がタブに隠れないように */
   .table--list .plays { text-align: left; } /* 見出し「演奏回数 ▼」が数字より広いので、右寄せだと名前との間が空く。左に寄せて名前の近くに */
   .card.table-card { padding: 0; }
