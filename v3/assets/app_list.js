@@ -645,7 +645,7 @@ function setupGradeSlot() {
 
 /* ---------------------------------------------------------------------
  * メンバー一覧のスマホ用タブ（[data-member-view]）: 楽器・アルバム・出演数のどれを表に出すかを切り替える
- *   table[data-view] を書き換えるだけ。どの列を隠すかは app.css（.table--members[data-view=…]）が決める
+ *   table[data-view] を書き換えるだけ。どの列を隠すかは app.css（.table--members[data-view=…]）が決める。切り替えは横に流れる動き（motion.slide の x）
  *   見出しで出演・ライブ・トリに並べ替えたら、出演数に切り替える（並べた数字が見えるように）
  * ------------------------------------------------------------------- */
 function setupMemberView() {
@@ -653,13 +653,32 @@ function setupMemberView() {
   const table = document.querySelector('.table--members');
   if (!bar || !table) return;
   const tabs = [...bar.querySelectorAll('[data-view]')];
-  const show = (view) => {
+  const card = table.closest('.table-card');
+  const COLS = { inst: '.col-inst', album: '.col-album', count: '.col-count' };
+  const cells = (view) => [...table.querySelectorAll(COLS[view])].filter((c) => c.offsetParent); // 隠れている行のセルは動かさない
+  const mark = (view) => tabs.forEach((t) => {
+    const on = t.dataset.view === view;
+    t.classList.toggle('is-active', on);
+    t.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  let seq = 0;
+  // 切り替えるとき、今の列が横に流れて消え、次の列が同じ向きから流れてくる（右のタブへ = 左へ流れる）
+  const show = async (view) => {
+    const from = table.dataset.view;
+    const mine = ++seq;
+    mark(view);
+    Object.values(COLS).forEach((sel) => table.querySelectorAll(sel).forEach((c) => motion.settle(c))); // 途中の動きを止める（今の列に戻すときも）
+    if (view === from) { card?.classList.remove('is-sliding'); return; }
+    const dir = tabs.findIndex((t) => t.dataset.view === view) > tabs.findIndex((t) => t.dataset.view === from) ? 1 : -1;
+    const far = 24;
+    card?.classList.add('is-sliding'); // 流れている間、カードの外にはみ出して横スクロールが出ないように
+    const old = cells(from);
+    await motion.slide(old, { x: -dir * far, out: true, stagger: 0 });
+    if (mine !== seq) return; // 続けて押されたら、最後に押した切り替えだけ進める
     table.dataset.view = view;
-    tabs.forEach((t) => {
-      const on = t.dataset.view === view;
-      t.classList.toggle('is-active', on);
-      t.setAttribute('aria-selected', on ? 'true' : 'false');
-    });
+    old.forEach((c) => motion.settle(c));
+    await motion.slide(cells(view), { x: dir * far, stagger: 0 });
+    if (mine === seq) card?.classList.remove('is-sliding');
   };
   tabs.forEach((t) => t.addEventListener('click', () => show(t.dataset.view)));
   table.addEventListener('client-sort', (e) => {

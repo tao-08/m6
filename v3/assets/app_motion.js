@@ -7,7 +7,7 @@
  *   motion.flip({ items, change, key, enter })  … 並びが変わるとき、残った要素が元の位置から滑る
  *   motion.enter(el)                            … 足した要素を、高さとフェードで広げる
  *   motion.leave(el, { remove })                … 消す要素を、高さとフェードで縮める（Promise。remove: true で終わりに外す）
- *   motion.slide(els, { y, out })               … 要素を縦に短く流しながら出す・消す（高さは変えない。Promise。out: true で消す。els は複数でも可）
+ *   motion.slide(els, { y, x, out, stagger })  … 要素を縦（x を渡すと横）に短く流しながら出す・消す（高さは変えない。Promise。out: true で消す。els は複数でも可。stagger = 1つごとの遅れ ms。表のセルなど数が多いときは 0）
  *   motion.settle(el)                           … この部品が付けた動きを止めて元に戻す（leave の fill を外すときなど）
  *   motion.height(box, change)                  … 中身が変わって枠の高さが変わるとき、高さを滑らせる
  *   motion.rise(el, change, pivot)                     … 下端が固定の枠（下から出るシート）の高さが変わるとき、レイアウトは先に確定して transform で上下に滑らせる（高さを毎フレーム動かさないので軽い）
@@ -100,14 +100,14 @@ const motion = (() => {
   }
 
   /** 縦に y(px) 流れながら出す／消す。高さは動かさない（枠の高さの変化は height / flip に任せる） */
-  function slide(els, { y = 10, out = false, duration } = {}) {
+  function slide(els, { x = 0, y = x ? 0 : 10, out = false, stagger = 40, duration } = {}) {
     const list = [].concat(els).filter(Boolean);
     if (reduced() || !list.length) return Promise.resolve();
-    const hide = { opacity: 0, transform: `translateY(${y}px)` };
+    const hide = { opacity: 0, transform: `translate(${x}px, ${y}px)` };
     const show = { opacity: 1, transform: 'none' };
     const t = duration ?? ms(out ? '--t-fast' : '--t-slow');
     return Promise.all(list.map((el, i) => el.animate(out ? [show, hide] : [hide, show], {
-      id: TAG + '-slide', duration: t, delay: out ? 0 : i * 40, easing: ease(), fill: out ? 'forwards' : 'backwards',
+      id: TAG + '-slide', duration: t, delay: out ? 0 : i * stagger, easing: ease(), fill: out ? 'forwards' : 'backwards',
     }).finished.catch(() => {})));
   }
 
