@@ -633,7 +633,18 @@ function setupGradeSlot() {
   const membersTable = document.querySelector('.table--members');
   membersTable?.addEventListener('client-sort', (e) => {
     const col = ['bands', 'lives', 'headliners'].includes(e.detail.sort) ? e.detail.sort : '';
-    membersTable.classList.toggle('is-ranking', !!col);
+    // 順位の列（スマホは順位を出すときだけ幅を取る）が出入りするとき、残りの列は横に滑り、順位は左から流れてくる
+    const ranking = !!col;
+    if (ranking !== membersTable.classList.contains('is-ranking')) {
+      const card = membersTable.closest('.table-card');
+      // 見出しは中身だけ動かす（灰色の背景はその場に残す）。順位の列は除く
+      const shown = () => [...membersTable.rows].filter((r) => r.offsetParent)
+        .flatMap((r) => [...r.cells].slice(1).flatMap((c) => (c.tagName === 'TH' ? [...c.children] : [c]))).filter((c) => c.offsetParent);
+      card?.classList.add('is-sliding');
+      motion.flip({ items: shown, change: () => membersTable.classList.toggle('is-ranking', ranking), enter: false, axis: 'x' });
+      if (ranking) motion.slide([...membersTable.querySelectorAll('tbody tr > :first-child')].filter((c) => c.offsetParent), { x: -16, stagger: 0 });
+      setTimeout(() => card?.classList.remove('is-sliding'), motion.ms('--t-slow') + 50);
+    }
     const head = membersTable.querySelector('[data-rank-head]');
     if (head) head.textContent = col ? '#' : '';
     const prop = 'score' + (col || 'bands').replace(/^./, (c) => c.toUpperCase());
@@ -658,7 +669,7 @@ function setupMemberView() {
   // その列の動かす要素。本文はセルそのもの、見出しは中身だけ（見出しの背景はその場に残す）。隠れている行は動かさない
   const parts = (view) => [...table.querySelectorAll(`tbody ${COLS[view]}, thead ${COLS[view]} > *`)];
   const cells = (view) => parts(view).filter((c) => c.offsetParent);
-  const rowCells = () => [...table.tBodies[0].rows].filter((tr) => tr.offsetParent).flatMap((tr) => [...tr.cells].slice(0, 3)); // どの切り替えでも出ている列（#・名前・入学）
+  const rowCells = () => [...table.tBodies[0].rows].filter((tr) => tr.offsetParent).flatMap((tr) => [...tr.cells].slice(0, 3)).filter((c) => c.offsetParent); // どの切り替えでも出ている列（順位・名前・入学。順位が隠れているときは除く）
   const mark = (view) => tabs.forEach((t) => {
     const on = t.dataset.view === view;
     t.classList.toggle('is-active', on);
@@ -676,7 +687,7 @@ function setupMemberView() {
     const far = 24;
     card?.classList.add('is-sliding'); // 流れている間、カードの外にはみ出して横スクロールが出ないように
     const old = cells(from);
-    await motion.slide(old, { x: -dir * far, out: true, stagger: 0 });
+    await motion.slide(old, { x: -dir * far, out: true, stagger: 0, duration: motion.ms('--t-fast', .6) });
     if (mine !== seq) return; // 続けて押されたら、最後に押した切り替えだけ進める
     // 行の高さが変わるとき（アルバムは行が高い）、下の行は元の位置から軽く滑る
     motion.flip({
@@ -685,7 +696,7 @@ function setupMemberView() {
       enter: false,
       duration: motion.ms('--t-base'),
     });
-    await motion.slide(cells(view), { x: dir * far, stagger: 0 });
+    await motion.slide(cells(view), { x: dir * far, stagger: 0, duration: motion.ms('--t-base') });
     if (mine === seq) card?.classList.remove('is-sliding');
   };
   tabs.forEach((t) => t.addEventListener('click', () => show(t.dataset.view)));

@@ -4,7 +4,7 @@
  *   これまで画面ごとに書いていた「滑る（FLIP）」「高さを滑らせる」「出入り」をここに集めた。
  *   新しく動きを付けるときは、画面に animate() を直に書かず、必ずここを使う。
  *
- *   motion.flip({ items, change, key, enter })  … 並びが変わるとき、残った要素が元の位置から滑る
+ *   motion.flip({ items, change, key, enter, axis })  … 並びが変わるとき、残った要素が元の位置から滑る（axis: 'x' で横向き。既定は縦）
  *   motion.enter(el)                            … 足した要素を、高さとフェードで広げる
  *   motion.leave(el, { remove })                … 消す要素を、高さとフェードで縮める（Promise。remove: true で終わりに外す）
  *   motion.slide(els, { y, x, out, stagger })  … 要素を縦（x を渡すと横）に短く流しながら出す・消す（高さは変えない。Promise。out: true で消す。els は複数でも可。stagger = 1つごとの遅れ ms。表のセルなど数が多いときは 0）
@@ -43,10 +43,12 @@ const motion = (() => {
    *   key     … (el) => 前後で同じものを結ぶ印。既定は要素そのもの（作り直すなら必ず渡す）
    *   enter   … (el) => 新しく現れた要素の動き。既定は motion.enter。false で何もしない
    */
-  function flip({ items, change, key = (el) => el, enter = (el) => enter_(el), duration }) {
+  function flip({ items, change, key = (el) => el, enter = (el) => enter_(el), duration, axis = 'y' }) {
     if (reduced()) { change(); return; }
+    const x = axis === 'x';
+    const at = (el) => { const r = el.getBoundingClientRect(); return x ? r.left : r.top; };
     const before = new Map();
-    items().forEach((el) => before.set(key(el), el.getBoundingClientRect().top)); // 途中の位置も含めて測る（連続で動かしても飛ばない）
+    items().forEach((el) => before.set(key(el), at(el))); // 途中の位置も含めて測る（連続で動かしても飛ばない）
     items().forEach(settle);
     change();
     const t = duration ?? ms('--t-slow');
@@ -54,8 +56,8 @@ const motion = (() => {
       settle(el);
       const k = key(el);
       if (!before.has(k)) { if (enter) enter(el); return; }
-      const dy = before.get(k) - el.getBoundingClientRect().top;
-      if (Math.abs(dy) > 1) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { id: TAG + '-flip', duration: t, easing: ease() });
+      const d = before.get(k) - at(el);
+      if (Math.abs(d) > 1) el.animate([{ transform: x ? `translateX(${d}px)` : `translateY(${d}px)` }, { transform: 'none' }], { id: TAG + '-flip', duration: t, easing: ease() });
     });
   }
 

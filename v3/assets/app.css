@@ -1251,6 +1251,8 @@ span:is(.chapter-years__act, .chapter-years__state) { display: inline-flex; alig
 .table tr:last-child td { border-bottom: 0; }
 .table .num { text-align: right; font-variant-numeric: tabular-nums; width: 1%; white-space: nowrap; }
 .table tr.is-me td { background: var(--accent-soft); }
+.table--members tr.is-me { background: var(--accent-soft); }
+.table--members tr.is-me td { background: none; } /* 行に敷く: 列が横に流れても、自分の行の背景はその場に残る */
 .bar-track { flex: 1; min-width: 48px; }
 .bar { display: block; height: 8px; width: var(--w); min-width: 4px; border-radius: var(--r-full); background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
 .bar-num { min-width: 1.5em; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -2856,6 +2858,8 @@ body:has(.back-fabs:not(.back-fabs--ghost) .back-fab ~ .back-fab) { --fab-back: 
   /* #・名前・入学の幅を決めて、どの列に切り替えても入学が同じ位置に残るようにする（残りの幅を、選んだ列が使う） */
   .table--members { table-layout: fixed; }
   .table--members th:nth-child(1) { width: 38px; }
+  .table--members:not(.is-ranking) :is(th, td):first-child { display: none; } /* 順位の列は、順位を出すときだけ幅を取る */
+  .table--members:not(.is-ranking) :is(th, td):nth-child(2) { padding-left: 12px; }
   .table--members th:nth-child(2) { width: 30%; }
   .table--members td:nth-child(2), .table--members td:nth-child(2) a { white-space: normal; overflow-wrap: anywhere; } /* 幅を決めたので、入りきらない長い名前は折り返す（入学に重ならないように） */
   .table--members th:nth-child(3) { width: 44px; }
