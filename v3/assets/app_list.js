@@ -547,12 +547,6 @@ function setupSlotInput() {
   });
 }
 
-/** 動きを付ける要素を、画面とその前後 1 画面ぶんに絞る（画面の外の行まで動かすと、動きを作るだけで数十 ms かかり、動き出しが遅れる） */
-function nearViewport(el) {
-  const r = el.getBoundingClientRect();
-  return r.bottom > -innerHeight * 0.5 && r.top < innerHeight * 1.5;
-}
-
 /* ---------------------------------------------------------------------
  * 学年の絞り込み（メンバー一覧）: タブ（全学年 / 上下3学年 / 学年別）+ 学年別のときだけ出る学年スロット
  *   今の絞り込みの値: '' = 全学年 / 'near' = 上下3学年（タブの data-min〜data-max の入学年度）/ 入学年度 / 'none' = 入学年度が不明
@@ -645,7 +639,7 @@ function setupGradeSlot() {
       const card = membersTable.closest('.table-card');
       // 見出しは中身だけ動かす（灰色の背景はその場に残す）。順位の列は除く
       const shown = () => [...membersTable.rows].filter((r) => r.offsetParent)
-        .flatMap((r) => [...r.cells].slice(1).flatMap((c) => (c.tagName === 'TH' ? [...c.children] : [c]))).filter((c) => c.offsetParent && nearViewport(c));
+        .flatMap((r) => [...r.cells].slice(1).flatMap((c) => (c.tagName === 'TH' ? [...c.children] : [c]))).filter((c) => c.offsetParent);
       card?.classList.add('is-sliding');
       motion.flip({ items: shown, change: () => membersTable.classList.toggle('is-ranking', ranking), enter: false, axis: 'x' });
       if (ranking) motion.slide([...membersTable.querySelectorAll('tbody tr > :first-child')].filter((c) => c.offsetParent), { x: -16, stagger: 0 });
@@ -672,10 +666,10 @@ function setupMemberView() {
   const tabs = [...bar.querySelectorAll('[data-view]')];
   const card = table.closest('.table-card');
   const COLS = { inst: '.col-inst', album: '.col-album', count: '.col-count' };
-  // その列の動かす要素。本文はセルそのもの、見出しは中身だけ（見出しの背景はその場に残す）。隠れている行・画面から遠い行は動かさない
+  // その列の動かす要素。本文はセルそのもの、見出しは中身だけ（見出しの背景はその場に残す）。隠れている行は動かさない
   const parts = (view) => [...table.querySelectorAll(`tbody ${COLS[view]}, thead ${COLS[view]} > *`)];
-  const cells = (view) => parts(view).filter((c) => c.offsetParent && nearViewport(c));
-  const rowCells = () => [...table.tBodies[0].rows].filter((tr) => tr.offsetParent).flatMap((tr) => [...tr.cells].slice(0, 3)).filter((c) => c.offsetParent && nearViewport(c)); // どの切り替えでも出ている列（順位・名前・入学。順位が隠れているときは除く）
+  const cells = (view) => parts(view).filter((c) => c.offsetParent);
+  const rowCells = () => [...table.tBodies[0].rows].filter((tr) => tr.offsetParent).flatMap((tr) => [...tr.cells].slice(0, 3)).filter((c) => c.offsetParent); // どの切り替えでも出ている列（順位・名前・入学。順位が隠れているときは除く）
   const mark = (view) => tabs.forEach((t) => {
     const on = t.dataset.view === view;
     t.classList.toggle('is-active', on);

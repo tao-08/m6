@@ -14,6 +14,7 @@
  *   motion.fall(el, pivot, change)              … rise の逆。pivot（消す要素）を外して枠が縮むとき、枠を下へ滑らせる（pivot は透明に、pivot より下は止まったまま）
  *
  * 部品が守ること（過去の不具合の再発防止）
+ *   ・画面とその前後 1 画面ぶんの外にある要素は動かさない（見えない動きを作る時間で、人数が多いほど動き出しが遅れるため。flip は位置を測るだけで、slide は渡された要素から外す）
  *   ・動かす要素は渡されたものだけ。中のボタンや文字は、枠に付いて動くだけで単独では滑らない
  *   ・測る前に途中のアニメを止める → 二重に動いて出る残像・カクッとした飛びが起きない
  *   ・高さを滑らせる間は overflow:hidden と align-content:start にする → 中身が引き伸ばされて動かない
@@ -32,6 +33,8 @@ const motion = (() => {
   const ms = (token = '--t-base', times = 1) => (parseFloat(css(token)) || 0.2) * 1000 * times;
   const ease = () => css('--ease-out') || 'ease-out';
   const TAG = 'motion';
+  /** 画面とその前後 1 画面ぶんの中か（上端の高さで見る）。外の要素に動きを作っても見えないので、作らない */
+  const near = (top) => top > -innerHeight * 0.5 && top < innerHeight * 1.5;
 
   /** この部品が付けた途中のアニメを止める（止めると transform / height は元に戻る） */
   const settle = (el) => el.getAnimations().filter((a) => a.id.startsWith(TAG)).forEach((a) => a.cancel());
@@ -46,7 +49,7 @@ const motion = (() => {
   function flip({ items, change, key = (el) => el, enter = (el) => enter_(el), duration, axis = 'y' }) {
     if (reduced()) { change(); return; }
     const x = axis === 'x';
-    const at = (el) => { const r = el.getBoundingClientRect(); return x ? r.left : r.top; };
+    const at = (el) => { const r = el.getBoundingClientRect(); return { a: x ? r.left : r.top, top: r.top }; };
     const before = new Map();
     items().forEach((el) => before.set(key(el), at(el))); // 途中の位置も含めて測る（連続で動かしても飛ばない）
     items().forEach(settle);
@@ -55,9 +58,11 @@ const motion = (() => {
     items().forEach((el) => {
       settle(el);
       const k = key(el);
-      if (!before.has(k)) { if (enter) enter(el); return; }
-      const d = before.get(k) - at(el);
-      if (Math.abs(d) > 1) el.animate([{ transform: x ? `translateX(${d}px)` : `translateY(${d}px)` }, { transform: 'none' }], { id: TAG + '-flip', duration: t, easing: ease() });
+      const b = before.get(k);
+      if (!b) { if (enter) enter(el); return; }
+      const n = at(el);
+      const d = b.a - n.a;
+      if (Math.abs(d) > 1 && (near(b.top) || near(n.top))) el.animate([{ transform: x ? `translateX(${d}px)` : `translateY(${d}px)` }, { transform: 'none' }], { id: TAG + '-flip', duration: t, easing: ease() });
     });
   }
 
@@ -103,7 +108,7 @@ const motion = (() => {
 
   /** 縦に y(px) 流れながら出す／消す。高さは動かさない（枠の高さの変化は height / flip に任せる） */
   function slide(els, { x = 0, y = x ? 0 : 10, out = false, stagger = 40, duration } = {}) {
-    const list = [].concat(els).filter(Boolean);
+    const list = [].concat(els).filter(Boolean).filter((el) => near(el.getBoundingClientRect().top));
     if (reduced() || !list.length) return Promise.resolve();
     const hide = { opacity: 0, transform: `translate(${x}px, ${y}px)` };
     const show = { opacity: 1, transform: 'none' };
