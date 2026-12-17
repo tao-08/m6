@@ -289,7 +289,7 @@ render_header('セッティングシート作成', $blank ? 'tools' : 'lives');
                 <button type="button" class="btn btn--sm btn--danger" data-act="del" aria-label="削除" title="削除"><?= icon('delete') ?></button>
             </span>
         </div>
-        <p class="muted small stage-hint" data-stage-hint>下が客席側です。何もないところをタップすると選択が外れます。</p>
+        <p class="muted small stage-hint" data-stage-hint></p>
 
         <!-- 選んだ部品の設定（何も選んでいないときは隠す） -->
         <div class="stage-panel" data-panel hidden>
