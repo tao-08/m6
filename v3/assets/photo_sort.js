@@ -265,19 +265,23 @@
     if (!list.length) return;
     const { day, j } = drag;
     const start = cutIndex(day, j, list);
-    let n = start;
     // 滑っている最中の写真は、動きを除いた本来の位置で見る（動く途中の位置で測ると、仕切りが行き来して引っかかる）
     const box = (p) => {
       const r = p.el.getBoundingClientRect(), m = new DOMMatrix(getComputedStyle(p.el).transform);
-      return { top: r.top - m.m42, bottom: r.bottom - m.m42, left: r.left - m.m41, right: r.right - m.m41, width: r.width };
+      return { top: r.top - m.m42, bottom: r.bottom - m.m42, width: r.width };
     };
-    const after = (p) => { const r = box(p); return !r.width || y > r.bottom || (y >= r.top && x > (r.left + r.right) / 2); }; // 指が写真の中心を過ぎた
-    const before = (p) => { const r = box(p); return !!r.width && (y < r.top || (y <= r.bottom && x < (r.left + r.right) / 2)); };
-    while (n < list.length && after(list[n])) n++;
-    while (n > 0 && before(list[n - 1])) n--;
-    // 動かすと並びが変わって、写真が指の下で入れ替わることがある。逆向きにはすぐ戻さず、指が少し動いてから戻す（行き来して引っかかるのを防ぐ）
-    const dir = Math.sign(n - start), snap = drag.snap;
-    if (n !== start && !(snap && snap.dir !== dir && Math.hypot(x - snap.x, y - snap.y) < 30)) { setCut(day, j, n, list); drag.snap = { dir, x, y }; }
+    // 指が行を横切る間に、その行の写真を1枚ずつ越える（列に関係なく、上下の動きだけで決める。同じ行の2枚が一度に動かない）
+    const rects = list.map(box), thr = list.map(() => -Infinity);
+    for (let a = 0; a < list.length;) {
+      if (!rects[a].width) { a++; continue; }
+      let b = a + 1;
+      while (b < list.length && rects[b].width && Math.abs(rects[b].top - rects[a].top) < 4) b++;
+      for (let i = a; i < b; i++) thr[i] = rects[a].top + ((i - a + 0.5) * (rects[a].bottom - rects[a].top)) / (b - a);
+      a = b;
+    }
+    let n = 0;
+    while (n < list.length && thr[n] < y) n++;
+    if (n !== start) setCut(day, j, n, list);
     // 仕切りは写真の間に吸着したまま、指の高さにもなめらかに付いてくる
     const at = result.querySelector('.ps-divider.is-drag');
     if (at) {
@@ -389,12 +393,12 @@
       // ライブの画像は、同じライブの別の日程で選んだ分も数える
       const other = band.id === LIVE ? photos.filter((p) => p.band === LIVE && p.day !== day.id && liveOf(p) === day.live && (p.checked || p.keep)).length : 0;
       const room = cap - band.images - other - mine.filter((p) => p.keep).length;
-      // 仕切りを動かしても、すでに選ばれていた写真はなるべく外さない（上限を超えるときだけ間引く）
-      const prev = auto.filter((p) => p.was), rest = auto.filter((p) => !p.was);
-      const fromPrev = spread(prev.length, Math.min(room, prev.length)), fromRest = spread(rest.length, room - fromPrev.size);
+      // 選んだ写真は仕切りを動かしても外さない（上限を超えたらアップロードの前に知らせる）。はじめて並ぶ写真だけ、空いた枠に均等な間隔で選ぶ
+      const kept = auto.filter((p) => p.was), fresh = auto.filter((p) => !p.was);
+      const s3 = spread(fresh.length, room - kept.length);
       mine.forEach((p) => { p.checked = p.keep === true; });
-      prev.forEach((p, i) => { p.checked = fromPrev.has(i); });
-      rest.forEach((p, i) => { p.checked = fromRest.has(i); });
+      kept.forEach((p) => { p.checked = true; });
+      fresh.forEach((p, i) => { p.checked = s3.has(i); });
       count = band.images + other + mine.filter((p) => p.checked).length;
       const add = el('input', { type: 'file', accept: input.accept, multiple: true, hidden: true });
       add.onchange = async () => {
@@ -408,6 +412,7 @@
           el('span', { className: 'icon', ariaHidden: 'true' }, 'add_photo_alternate'), add));
     }
     mine.forEach((p) => {
+      p.slot = key;
       if (extra.timeline?.has(p)) { p.sel.replaceChildren(); } else { pickBand(p, day); }
       p.check.checked = !!p.checked;
       p.check.disabled = !band;
@@ -500,7 +505,7 @@
 
   /** 作り直すとき、残る写真は元の位置から今の位置へ滑る（仕切りを動かすと写真が隣のバンドへ移る） */
   function render(after) {
-    // 作り直しても、画面に見えている写真が同じ高さに残るよう、その写真を目印にスクロールを合わせる
+    // 作り直しても画面がずれないよう、見えている写真を目印にスクロールを合わせる（ドラッグ中は並びが変わるので合わせない）
     const mark = [...result.querySelectorAll('[data-pk]')].find((n) => n.getBoundingClientRect().bottom > 0);
     const top = mark?.getBoundingClientRect().top;
     motion.flip({ items: () => [...result.querySelectorAll('[data-pk]')], key: (n) => n.dataset.pk, change: () => {
@@ -529,12 +534,20 @@
   send.onclick = async () => {
     const bands = days.flatMap((d) => d.bands);
     const queue = photos.filter((p) => p.checked && p.band !== null && p.day !== null);
-    const over = bands.find((b) => b.images + queue.filter((p) => p.band === b.id).length > max);
-    if (over) { note.textContent = `${over.name}の画像は ${max} 枚までです`; return; }
-    if (days.some((d) => d.liveImages + queue.filter((p) => p.band === LIVE && liveOf(p) === d.live).length > liveMax)) {
-      note.textContent = `ライブの画像は ${liveMax} 枚までです`;
-      return;
+    // 超えているバンドの枠を開いて、そこへ移る
+    const jump = (day, id, text) => {
+      note.textContent = text;
+      activeDay = day.id;
+      folds.set(`${day.id}:${id}`, true);
+      render();
+      requestAnimationFrame(() => document.querySelector(`[data-fold="${day.id}:${id}"]`)?.scrollIntoView({ block: 'center', behavior: motion.reduced() ? 'auto' : 'smooth' }));
+    };
+    for (const d of days) {
+      const over = d.bands.find((b) => b.images + queue.filter((p) => p.band === b.id).length > max);
+      if (over) return jump(d, over.id, `${over.name}の画像は ${max} 枚までです`);
     }
+    const full = days.find((d) => d.liveImages + queue.filter((p) => p.band === LIVE && liveOf(p) === d.live).length > liveMax);
+    if (full) return jump(full, LIVE, `ライブの画像は ${liveMax} 枚までです`);
     sending = true;
     send.disabled = true;
     result.inert = true;

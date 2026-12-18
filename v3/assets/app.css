@@ -3315,7 +3315,7 @@ html:has(.board-posts) { scroll-behavior: smooth; }
 .ps-card:not([open]) { background: transparent; border-style: dashed; }
 .ps-card.is-over, .photo-sort .is-over { border-color: var(--accent); background: var(--accent-soft); }
 .ps-divider { display: flex; align-items: center; justify-content: center; height: 20px; margin: 0; color: var(--muted); pointer-events: none; user-select: none; }
-.ps-divider::before { content: ""; position: absolute; left: 0; right: 0; border-top: 1px solid var(--border-strong); }
+.ps-divider::before { content: ""; position: absolute; left: 0; right: 0; border-top: 1px dashed var(--border-strong); }
 .ps-divider { position: relative; }
 .ps-divider .icon { position: relative; z-index: 1; font-size: var(--fs-md); background: var(--surface-2); border-radius: var(--r-full); padding: 0 6px; pointer-events: auto; cursor: ns-resize; touch-action: none; transition: background-color var(--t-fast) ease; }
 .ps-divider:focus-visible { outline: none; }
