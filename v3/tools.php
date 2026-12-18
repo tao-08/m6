@@ -54,6 +54,8 @@ require_once __DIR__ . '/lib/band_survey.php';
 if (band_survey_ready() && (band_survey_can_create() || band_survey_list(db()))) {
     $tools[] = ['band_survey', 'poll', 'バンド希望調査', '部員の希望順位から、バンドごとの優先度を集計します。', '幹部'];
 }
+// ライブの写真を撮影時刻でバンドに振り分ける（ログインしていれば誰でも。photo_sort.php）
+$tools[] = ['photo_sort', 'photo_library', '写真の振り分け', 'ライブの写真を撮影時刻からバンドごとに分けて登録します。'];
 // 曲とチャプターの解析（ログインしていれば誰でも）。運営ツールの一番上
 array_unshift($tools, ['setlist_jobs', 'timer', 'ライブ音源の編集状況', 'セットリストとチャプターの登録状況です。']);
 // スタ連（スタジオ練習）の日程調整（sched.php）。ログインしていれば誰でも

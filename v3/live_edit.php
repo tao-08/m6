@@ -17,7 +17,7 @@ require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/repository.php';
 require_once __DIR__ . '/lib/youtube.php';
 require_once __DIR__ . '/lib/drive.php'; // Google ドライブのフォルダ（中のサブフォルダをバンドに割り当てる）
-require_once __DIR__ . '/lib/live_image.php'; // 添付画像（最大5枚）
+require_once __DIR__ . '/lib/live_image.php'; // 添付画像（最大10枚）
 require_once __DIR__ . '/lib/history.php'; // 変更履歴（元に戻すための「変更前の状態」を残す）
 require_login();
 
@@ -161,7 +161,7 @@ function day_params(PDO $pdo, array $in): array
 }
 
 /**
- * 画像の欄: 添付済みのサムネイル（✕で削除にチェック）＋ 追加ボタン。5枚に達したら追加ボタンは無効
+ * 画像の欄: 添付済みのサムネイル（✕で削除にチェック）＋ 追加ボタン。10枚に達したら追加ボタンは無効
  * 統合 ON のとき（$hidden）は隠して、画像の欄ごと送らない（data-merge-hide）
  */
 function live_image_field(array $images, bool $hidden = false): string
@@ -303,7 +303,7 @@ if (is_post()) {
         }
     }
 
-    // 添付画像: 削除にチェックされた分を引いて、新しく選んだ分を足して5枚まで（統合のときは触らない）
+    // 添付画像: 削除にチェックされた分を引いて、新しく選んだ分を足して10枚まで（統合のときは触らない）
     $removeIds = [];
     $uploads = [];
     if (!$isNew && !$mergeLive) {
@@ -448,7 +448,7 @@ if (is_post()) {
                     ->execute([...day_params($pdo, $newDay), $targetId]);
                 change_created($pdo, $op, 'day', (int)$pdo->lastInsertId());
             }
-            // 元のライブの画像は統合先へ移す（統合先が5枚になったら、入りきらない分は消す）
+            // 元のライブの画像は統合先へ移す（統合先が10枚になったら、入りきらない分は消す）
             $moveFiles = [];
             change_capture_files($pdo, $op, 'live', $liveId); // 移す分も入りきらない分も、戻せるように残す
             $room = LIVE_IMAGE_MAX - (int)$pdo->query('SELECT COUNT(*) FROM live_image WHERE live_id = ' . $targetId)->fetchColumn();

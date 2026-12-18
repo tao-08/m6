@@ -9,13 +9,13 @@
  *    ・ちゃんとアップロードされたファイルか（is_uploaded_file）
  *    ・中身が本当に JPEG / PNG / WebP / GIF か（getimagesize。拡張子は信用しない）
  *    ・保存する名前はこちらで決める（ランダム）。送られてきたファイル名は使わない
- *    ・最大 1600px に縮小して JPEG で保存し直す（EXIF の位置情報などは消える）
+ *    ・最大 2400px に縮小して JPEG で保存し直す（EXIF の位置情報などは消える）
  *  撮影日時だけは、縮小する前に EXIF（DateTimeOriginal）から読んで DB に残す
  * =====================================================================
  */
 declare(strict_types=1);
 
-const LIVE_IMAGE_MAX = 5;                       // 1ライブに付けられる枚数
+const LIVE_IMAGE_MAX = 10;                       // 1ライブに付けられる枚数
 const LIVE_IMAGE_MAX_BYTES = 15 * 1024 * 1024;  // 1枚あたり（スマホの写真が入る大きさ）
 const LIVE_PDF_MAX_BYTES = 20 * 1024 * 1024;    // PDF（TAB 譜の添付だけ。attach_add の $allowPdf）
 const LIVE_AUDIO_MAX_BYTES = 60 * 1024 * 1024;  // バンドのミックス MP3（1ファイル）
@@ -128,7 +128,7 @@ function live_image_store(array $file): array
         throw new RuntimeException('保存先のフォルダを作れませんでした');
     }
     $name = bin2hex(random_bytes(8)) . '.jpg'; // 名前はこちらで決める（推測されにくく、ぶつからない）
-    live_image_write($src, 1600, LIVE_IMAGE_DIR . '/' . $name, 85);
+    live_image_write($src, 2400, LIVE_IMAGE_DIR . '/' . $name, 85);
     live_image_write($src, 360, LIVE_IMAGE_DIR . '/t_' . $name, 80); // サムネイル
     return ['file_name' => $name, 'taken_at' => $takenAt];
 }

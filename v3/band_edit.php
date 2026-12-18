@@ -20,7 +20,7 @@ require_once __DIR__ . '/lib/repository.php';
 require_once __DIR__ . '/lib/youtube.php'; // プレイリストの動画から選ぶプルダウン
 require_once __DIR__ . '/lib/drive.php'; // Google ドライブのファイル（何個でも。band_drive_file）
 require_once __DIR__ . '/lib/history.php'; // 変更履歴（元に戻すための「変更前の状態」を残す）
-require_once __DIR__ . '/lib/attach_image.php'; // バンドの添付画像（最大5枚）
+require_once __DIR__ . '/lib/attach_image.php'; // バンドの添付画像（最大10枚）
 require_login();
 
 $pdo = db();
@@ -204,7 +204,7 @@ if (is_post()) {
     if (mb_strlen($note) > 255) {
         $errors[] = 'メモは255文字以内にしてください';
     }
-    // 添付画像: 削除にチェックされた分を引いて、新しく選んだ分を足して5枚まで
+    // 添付画像: 削除にチェックされた分を引いて、新しく選んだ分を足して10枚まで
     $removeIds = array_values(array_intersect(array_map('intval', array_column($images, 'image_id')), array_map('intval', (array)($_POST['image_remove'] ?? []))));
     // ファイルの追加: .mp3 はミックス MP3（band_audio）へ、残り（画像・PDF）は band_image へ。中身は保存時に確かめる
     $uploads = live_image_uploads($_FILES['images'] ?? null);

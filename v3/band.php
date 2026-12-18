@@ -20,7 +20,7 @@ require_once __DIR__ . '/lib/drive.php'; // バンドに紐付けた Google ド�
 require_once __DIR__ . '/lib/repository.php';
 require_once __DIR__ . '/lib/comments.php';
 require_once __DIR__ . '/lib/history.php'; // 「確認済み」を誰が押したかを変更履歴に残す
-require_once __DIR__ . '/lib/attach_image.php'; // バンドの添付画像（最大5枚）
+require_once __DIR__ . '/lib/attach_image.php'; // バンドの添付画像（最大10枚）
 require_once __DIR__ . '/lib/tabs.php';
 require_once __DIR__ . '/lib/youtube.php'; // YouTube が2本以上あるときの一覧（band_youtube_html） // 曲ごとの TAB 譜へのリンク（tab_song_key）
 require_once __DIR__ . '/lib/audio_stream.php'; // audio_orig_size（音源は 160 に置き換えるので、data-size は元の大きさ）

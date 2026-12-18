@@ -34,7 +34,7 @@ if (!$live) {
     not_found_page('ライブが見つかりません');
 }
 
-$liveImages = live_images($pdo, [$liveId])[$liveId] ?? []; // 添付画像（最大5枚）
+$liveImages = live_images($pdo, [$liveId])[$liveId] ?? []; // 添付画像（最大10枚）
 comments_handle_post('live', $liveId, 'live?id=' . $liveId); // コメントの投稿・削除
 
 // ---- 1. 日程 ----
@@ -144,6 +144,7 @@ render_header($live['name'], 'lives');
         <?php $special = special_button_html('live', special_load($pdo)['live'][(int)$liveId] ?? [], 'btn btn--sm btn--special'); ?>
         <?= $special ?>
         <?php if ($special !== '' || $mixIds || $liveUrls): // 編集ボタンは2段目から ?><span class="hero__break"></span><?php endif; ?>
+        <a class="btn btn--sm" href="photo_sort?live=<?= (int)$liveId ?>" aria-label="写真を振り分ける" title="写真を振り分ける"><?= icon('add_photo_alternate') ?></a>
         <a class="btn btn--sm" href="live_edit?id=<?= (int)$liveId ?>"><?= icon('edit') ?> <span>ライブ<span class="pc-only">を</span>編集</span></a>
         <?php // スマホでは「を」を消して「ライブ編集」「タイムテーブル編集」にし、YouTube と3つを1段に収める ?>
         <a class="btn btn--sm" href="timetable_edit?id=<?= (int)$liveId ?>"><?= icon('schedule') ?> <span>タイムテーブル<span class="pc-only">を</span>編集</span></a>
