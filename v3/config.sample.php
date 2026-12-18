@@ -44,6 +44,9 @@ return [
         'spotify' => [
             'client_id'     => '',
             'client_secret' => '',
+            // セトリの「プレイリストから取り込む」で Spotify にログインするときの戻り先。ダッシュボードの Redirect URIs に同じ文字列を登録する
+            //   空なら https://このサイトのドメイン/spotify_callback
+            'redirect_uri'  => '',
         ],
         // 管理者限定の歌詞フレーズ検索に使う Gemini API キー（Google AI Studio で取得）
         //   Gemini + Google Search groundingで歌詞フレーズから曲候補を推定する

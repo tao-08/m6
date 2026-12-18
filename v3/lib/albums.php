@@ -107,7 +107,7 @@ function album_http(string $url, array $headers = [], ?string $postBody = null, 
     }
 
     // json_decode(文字列, true): JSON → PHP の連想配列。壊れた JSON なら null になる
-    return ['status' => $status, 'json' => json_decode($body, true), 'retry_after' => $retryAfter];
+    return ['status' => $status, 'json' => json_decode($body, true), 'retry_after' => $retryAfter, 'body' => $body];
 }
 
 /** source と album_id を1つの文字列（キー）にする。例: "spotify:4aawyAB9vmqN3uQ7FjRGTy" */

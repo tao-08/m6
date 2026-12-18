@@ -1597,5 +1597,16 @@ foreach ([audio_orig_path($found[0]['file_id']), drive_cache_path($found[0]['fil
 @rmdir($inbox . '/サブ');
 @rmdir($inbox);
 
+echo "プレイリストのリンク\n";
+require_once __DIR__ . '/../lib/playlist_import.php';
+check('Spotify', playlist_parse_url('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc'), ['spotify', '37i9dQZF1DXcBWIGoYBM5M']);
+check('Apple Music', playlist_parse_url('https://music.apple.com/jp/playlist/todays-hits/pl.f4d106fed2bd41149aaacabb233eb5eb'), ['apple_music', '/jp/playlist/todays-hits/pl.f4d106fed2bd41149aaacabb233eb5eb']);
+check('YouTube Music（music.youtube.com）', playlist_parse_url('https://music.youtube.com/playlist?list=PLMC9KNkIncKtPzgY-5rmhvj7fax8fdxoj&si=x'), ['youtube_music', 'PLMC9KNkIncKtPzgY-5rmhvj7fax8fdxoj']);
+check('YouTube の動画の URL でも list があれば', playlist_parse_url('https://www.youtube.com/watch?v=abc&list=PLMC9KNkIncKtPzgY-5rmhvj7fax8fdxoj')[0] ?? null, 'youtube_music');
+check('http は読まない', playlist_parse_url('http://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'), null);
+check('別のホストは読まない', playlist_parse_url('https://evil.example/playlist/37i9dQZF1DXcBWIGoYBM5M'), null);
+check('LINE MUSIC は URL では読まない', playlist_parse_url('https://music.line.me/webapp/playlist/mt0000000000000000'), null);
+check('曲名が空なら捨てる', playlist_song('  '), null);
+
 echo $failed ?"\n{$failed} 件失敗\n" : "\nすべて成功\n";
 exit($failed ? 1 : 0);

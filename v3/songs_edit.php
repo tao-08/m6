@@ -32,6 +32,7 @@ require_once __DIR__ . '/lib/gemini_setlist.php'; // YouTube から曲を検出�
 require_once __DIR__ . '/lib/drive.php'; // 曲の検出に選べるドライブの MIX
 require_once __DIR__ . '/lib/chapter_job.php'; // band_video_mp3（曲の検出は動画ごとの MP3 を聴かせる）
 require_once __DIR__ . '/lib/history.php'; // 変更履歴（元に戻すための「変更前の状態」を残す）
+require_once __DIR__ . '/lib/playlist_import.php'; // プレイリストの取り込み欄
 require_login();
 
 $pdo = db();
@@ -84,6 +85,8 @@ $errors = [];
 // セッティングシート（setting_sheet.php）の「DB に登録する」から来たとき: まだ保存しない。
 //   送られてきた曲名を、いつものカードに並べて表示するだけ（曲の紐付け・演奏者を確認してから「保存」してもらう）
 $fromSheet = is_post() && ($_POST['from_sheet'] ?? '') === '1';
+// プレイリストの取り込み（assets/playlist_import.js）も同じ流れ。append=1 のときは、いまの曲の後ろに足す（無ければ置き換え）
+$fromPlaylist = $fromSheet && ($_POST['from_playlist'] ?? '') === '1';
 // 解析の結果（api_setlist_detect が途中経過に残す）。確認画面から保存か破棄するまで残る
 $detectJob = setlist_job_get($bandId);
 $detectJob = ($detectJob['state'] ?? '') === 'done' ? $detectJob : null;
@@ -271,6 +274,12 @@ $st = $pdo->prepare('SELECT s.song_id, s.track_no, s.title, s.is_se, s.video_sta
 $st->execute([$bandId]);
 $songs = $st->fetchAll();
 
+// プレイリストを足すとき: いまの曲を先頭に並べる（同じ曲名の登録済みの曲が使われるので、紐付け・演奏者は残る。15曲を超える分は切る）
+if ($fromPlaylist && ($_POST['append'] ?? '') === '1') {
+    $sheetTitles = array_slice(array_merge(array_column($songs, 'title'), $sheetTitles), 0, 15);
+    $sheetTracks = array_slice(array_merge(array_fill(0, count($songs), null), $sheetTracks), 0, 15);
+}
+
 // バンド編集で YouTube のリンクを入れたあと: セトリが空なら、概要欄の曲名をカードに並べる（シートから来たときと同じ。保存はまだしない）
 if (!is_post() && ($_GET['from_yt'] ?? '') === '1') {
     $videoId = youtube_video_id((string)$band['youtube_url']);
@@ -430,6 +439,29 @@ render_header('セットリストを編集', 'lives');
     <div class="flash flash--warn">先にバンドのメンバーを登録してください（<a href="band_edit?id=<?= $bandId ?>">バンドを編集</a>）</div>
 <?php endif; ?>
 <p class="muted small">曲ごとに演奏者と担当楽器が記録できます。 曲を検索して紐付けると対応アプリで開くリンクが作成されます。</p>
+<?php if (!$fromSheet): // 音楽アプリのプレイリストから取り込む。使うアプリはアカウント設定（member.music_app）で決める。押すと assets/playlist_import.js が api_playlist_import で読み、この画面にカードを並べる（保存はまだ） ?>
+    <?php $plApp = member_music_app($pdo, current_user()['member_id'] ?? null); ?>
+    <?php if ($plApp === null): ?>
+        <p class="muted small"><?= icon('playlist_add') ?> <a href="account#member-profile">使う音楽アプリを設定</a>すると、プレイリストから曲を取り込めます</p>
+    <?php else: ?>
+    <div class="row-form playlist-import" data-playlist-import data-action="songs_edit?band=<?= $bandId ?>" data-app="<?= h($plApp) ?>"<?= spotify_user_token() !== null ? ' data-sp-login' : '' ?>>
+        <?= MUSIC_APP_ICONS[$plApp] ?>
+        <?php if ($plApp === 'line_music'): ?>
+            <label class="field"><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple data-pl-files aria-label="プレイリストのスクリーンショット"></label>
+        <?php else: ?>
+            <label class="field"><input type="url" inputmode="url" autocomplete="off" data-pl-url placeholder="プレイリストのリンク" aria-label="プレイリストのリンク"></label>
+        <?php endif; ?>
+        <?php if ($plApp === 'spotify' && spotify_enabled()): ?>
+            <select data-pl-select aria-label="自分のプレイリスト" hidden></select>
+            <a class="btn btn--ghost btn--sm" href="spotify_login?band=<?= $bandId ?>" data-pl-login<?= spotify_user_token() !== null ? ' hidden' : '' ?>>ログイン</a>
+        <?php endif; ?>
+        <button type="button" class="btn btn--ghost btn--sm" data-pl-go aria-label="取り込む"><?= icon('playlist_add') ?></button>
+        <?php if ($songs): ?><label class="check"><input type="checkbox" data-pl-replace> 曲を置き換える</label><?php endif; ?>
+        <p class="muted small" data-pl-status role="status" hidden></p>
+    </div>
+    <script type="module" src="<?= asset_url('assets/playlist_import.js') ?>"></script>
+    <?php endif; ?>
+<?php endif; ?>
 <?php /* 一時: 登録済みの YouTube リンクから取り込み直す入口。曲名の羅列に対応した後の取りこぼし分を入れ終えたら、このブロックごと消す */ ?>
 <?php if (!$songs && !$fromSheet && youtube_video_id((string)$band['youtube_url']) !== null): ?>
     <p><a class="btn btn--ghost btn--sm" href="songs_edit?band=<?= $bandId ?>&amp;from_yt=1">YouTube の概要欄から取り込む</a></p>
@@ -470,7 +502,7 @@ if (!$fromSheet && current_user() !== null && gemini_setlist_config() !== null) 
         <div class="flash flash--warn">曲数は<?= (int)$band['song_count'] ?>曲ですが、解析できたのは<?= count($sheetTitles) ?>曲です</div>
     <?php endif; ?>
     <?php if ($droppedTitles): ?>
-        <div class="flash flash--warn">シートに無い登録済みの曲は、保存すると消えます: <?= h(implode('、', $droppedTitles)) ?></div>
+        <div class="flash flash--warn"><?= $fromPlaylist ? 'プレイリストに無い' : 'シートに無い' ?>登録済みの曲は、保存すると消えます: <?= h(implode('、', $droppedTitles)) ?></div>
     <?php endif; ?>
 <?php endif; ?>
 
