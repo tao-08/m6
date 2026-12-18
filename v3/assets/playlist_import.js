@@ -65,7 +65,8 @@ if (box?.querySelector('[data-pl-go]')) {
   // 読めた曲のうち、チェックしたものを songs_edit に送る。置き換えにチェックが無ければ、いまの曲の後ろに足す
   const submit = (picked) => {
     const form = Object.assign(document.createElement('form'), { method: 'post', action: box.dataset.action });
-    const add = (name, value) => form.append(Object.assign(document.createElement('input'), { type: 'hidden', name, value }));
+    // form.append ではなく appendChild: append という名前の入力（足す印）が form.append を隠してしまう
+    const add = (name, value) => form.appendChild(Object.assign(document.createElement('input'), { type: 'hidden', name, value }));
     add('csrf', csrf);
     add('band_id', new URL(box.dataset.action, location.href).searchParams.get('band'));
     add('from_sheet', '1');
