@@ -40,7 +40,7 @@
 
 - `www.abbeyroad.online` は、コアに未登録（404）。使うなら「ドメイン設定」で同じ公開フォルダに追加する
 - DNS の TTL を 3600 秒に戻す。SPF から旧 IP `ip4:183.90.180.51` と `include:_spf.cbsv.jp` を外す
-- 外部サービスの API キーに IP 制限があれば、コアの IP `202.172.26.49` を足す（Gemini・Google Maps・ACRCloud・NAVITIME など）
+- 外部サービスの API キーに IP 制限があれば、コアの IP `202.172.26.49` を足す（Gemini・Google Maps・NAVITIME など）
 - 現行は、しばらく止めずに残す。契約をやめる前に、DB・添付ファイルを GitHub 以外にも保存する
 - コアの `~/migrate/` を掃除する
 - `cron_worker.sh` の 1 時間続く処理を、コアが途中で止めないか、登録後に確認する
