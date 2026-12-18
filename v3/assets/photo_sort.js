@@ -273,23 +273,50 @@
     if (n !== start) setCut(day, j, n, list);
   }
 
-  result.addEventListener('pointerdown', (e) => {
+  /** ドラッグ中に消える（戻ると現れる）もの。写真と、掴んでいる仕切りだけを残す */
+  const chrome = (tl, h) => [...[...result.children].filter((n) => n !== tl), ...tl.querySelectorAll('.ps-card > summary, .ps-card:not([open]), .ps-divider')].filter((n) => n !== h);
+  result.addEventListener('pointerdown', async (e) => {
     const h = e.target.closest('[data-ps-div]');
-    if (!h) return;
+    if (!h || drag) return;
     e.preventDefault();
-    drag = { day: days.find((d) => d.id === +h.dataset.day), j: +h.dataset.psDiv };
+    const mine = { day: days.find((d) => d.id === +h.dataset.day), j: +h.dataset.psDiv, ready: false };
+    drag = mine;
+    // チップは、カードのバンド名があった所から滑ってくる
+    const from = [mine.day.bands[mine.j], mine.day.bands[mine.j + 1]].map((b) => document.querySelector(`[data-fold="${mine.day.id}:${b.id}"] h3`)?.getBoundingClientRect());
+    await motion.slide(chrome(h.closest('.ps-tl'), h), { y: 0, out: true, stagger: 0 }); // ほかのカードなどはフェードで消える
+    if (drag !== mine) return; // 消えている間に指を離した
+    mine.ready = true;
     document.body.classList.add('is-ps-dragging');
     render();
     // 写真だけの表示になって配置が変わるので、仕切りが指の位置に来るよう画面を合わせる
     const at = result.querySelector('.ps-divider.is-drag');
     if (at) { const r = at.getBoundingClientRect(); window.scrollBy({ top: r.top + r.height / 2 - e.clientY, behavior: 'instant' }); }
+    if (!motion.reduced()) {
+      const easing = getComputedStyle(document.documentElement).getPropertyValue('--ease-out').trim() || 'ease-out';
+      ['prev', 'next'].forEach((k, i) => {
+        const chip = result.querySelector(`.ps-chip--${k}`);
+        const o = from[i];
+        if (!chip || !o) return;
+        const n = chip.getBoundingClientRect();
+        chip.animate([{ transform: `translate(${o.left - n.left}px, ${o.top - n.top}px)`, opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: motion.ms('--t-slow'), easing });
+      });
+    }
   });
   window.addEventListener('pointermove', (e) => {
-    if (!drag) return;
+    if (!drag?.ready) return;
     if (e.clientY < 70) window.scrollBy(0, -14); else if (e.clientY > innerHeight - 70) window.scrollBy(0, 14); // 端に寄せると画面も動く
     follow(e.clientX, e.clientY);
   });
-  const release = () => { if (!drag) return; drag = null; document.body.classList.remove('is-ps-dragging'); render(); };
+  const release = () => {
+    if (!drag) return;
+    const was = drag;
+    drag = null;
+    if (!was.ready) return;
+    document.body.classList.remove('is-ps-dragging');
+    render();
+    const tl = result.querySelector(`[data-ps-div][data-day="${was.day.id}"]`)?.closest('.ps-tl');
+    if (tl) motion.slide(chrome(tl, null), { y: 0, stagger: 0 }); // 戻るときはフェードで現れる
+  };
   window.addEventListener('pointerup', release);
   window.addEventListener('pointercancel', release);
   result.addEventListener('keydown', (e) => { // キーボード: ↑← で1枚前、↓→ で1枚後へ
