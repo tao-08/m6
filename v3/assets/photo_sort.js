@@ -296,7 +296,10 @@
     drag = mine;
     // チップは、カードのバンド名があった所から滑ってくる
     const from = [mine.day.bands[mine.j], mine.day.bands[mine.j + 1]].map((b) => document.querySelector(`[data-fold="${mine.day.id}:${b.id}"] h3`)?.getBoundingClientRect());
+    // カードの枠と背景も、ほかのものと一緒に薄くなって消える
+    const frames = [...h.closest('.ps-tl').querySelectorAll('.ps-card[open]')].map((c) => c.animate({ borderColor: 'transparent', backgroundColor: 'transparent' }, { duration: motion.ms('--t-slow'), fill: 'forwards' }));
     await motion.slide(chrome(h.closest('.ps-tl'), h), { y: 0, out: true, stagger: 0 }); // ほかのカードなどはフェードで消える
+    frames.forEach((f) => f.cancel());
     if (drag !== mine) return; // 消えている間に指を離した
     mine.ready = true;
     document.body.classList.add('is-ps-dragging');
@@ -384,9 +387,12 @@
       // ライブの画像は、同じライブの別の日程で選んだ分も数える
       const other = band.id === LIVE ? photos.filter((p) => p.band === LIVE && p.day !== day.id && liveOf(p) === day.live && (p.checked || p.keep)).length : 0;
       const room = cap - band.images - other - mine.filter((p) => p.keep).length;
-      const picked = spread(auto.length, room);
+      // 仕切りを動かしても、すでに選ばれていた写真はなるべく外さない（上限を超えるときだけ間引く）
+      const prev = auto.filter((p) => p.was), rest = auto.filter((p) => !p.was);
+      const fromPrev = spread(prev.length, Math.min(room, prev.length)), fromRest = spread(rest.length, room - fromPrev.size);
       mine.forEach((p) => { p.checked = p.keep === true; });
-      auto.forEach((p, i) => { p.checked = picked.has(i); });
+      prev.forEach((p, i) => { p.checked = fromPrev.has(i); });
+      rest.forEach((p, i) => { p.checked = fromRest.has(i); });
       count = band.images + other + mine.filter((p) => p.checked).length;
       const add = el('input', { type: 'file', accept: input.accept, multiple: true, hidden: true });
       add.onchange = async () => {
@@ -427,7 +433,7 @@
   function build() {
     const y = window.scrollY;
     const out = [];
-    photos.forEach((p) => { p.checked = false; });
+    photos.forEach((p) => { p.was = p.checked; p.checked = false; });
     // 撮影日ごとに、どのライブ・日程に入れるかを選ぶ（合ったものは選んだ状態で、いつでも変えられる）
     for (const date of new Set(photos.map((p) => p.date))) {
       const group = photos.filter((p) => p.date === date);
