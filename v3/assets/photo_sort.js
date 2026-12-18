@@ -275,7 +275,9 @@
     const before = (p) => { const r = box(p); return !!r.width && (y < r.top || (y <= r.bottom && x < (r.left + r.right) / 2)); };
     while (n < list.length && after(list[n])) n++;
     while (n > 0 && before(list[n - 1])) n--;
-    if (n !== start) setCut(day, j, n, list);
+    // 動かすと並びが変わって、写真が指の下で入れ替わることがある。逆向きにはすぐ戻さず、指が少し動いてから戻す（行き来して引っかかるのを防ぐ）
+    const dir = Math.sign(n - start), snap = drag.snap;
+    if (n !== start && !(snap && snap.dir !== dir && Math.hypot(x - snap.x, y - snap.y) < 30)) { setCut(day, j, n, list); drag.snap = { dir, x, y }; }
     // 仕切りは写真の間に吸着したまま、指の高さにもなめらかに付いてくる
     const at = result.querySelector('.ps-divider.is-drag');
     if (at) {
