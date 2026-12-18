@@ -266,7 +266,11 @@
     const { day, j } = drag;
     const start = cutIndex(day, j, list);
     let n = start;
-    const box = (p) => p.el.getBoundingClientRect();
+    // 滑っている最中の写真は、動きを除いた本来の位置で見る（動く途中の位置で測ると、仕切りが行き来して引っかかる）
+    const box = (p) => {
+      const r = p.el.getBoundingClientRect(), m = new DOMMatrix(getComputedStyle(p.el).transform);
+      return { top: r.top - m.m42, bottom: r.bottom - m.m42, left: r.left - m.m41, right: r.right - m.m41, width: r.width };
+    };
     const after = (p) => { const r = box(p); return !r.width || y > r.bottom || (y >= r.top && x > (r.left + r.right) / 2); }; // 指が写真の中心を過ぎた
     const before = (p) => { const r = box(p); return !!r.width && (y < r.top || (y <= r.bottom && x < (r.left + r.right) / 2)); };
     while (n < list.length && after(list[n])) n++;
@@ -276,7 +280,7 @@
     const at = result.querySelector('.ps-divider.is-drag');
     if (at) {
       const r = at.getBoundingClientRect(), off = +at.dataset.off || 0;
-      const d = Math.max(-45, Math.min(45, y - (r.top + r.height / 2 - off)));
+      const d = Math.max(-120, Math.min(120, y - (r.top + r.height / 2 - off)));
       at.dataset.off = d;
       at.style.transform = `translateY(${d}px)`;
     }
@@ -488,7 +492,15 @@
 
   /** 作り直すとき、残る写真は元の位置から今の位置へ滑る（仕切りを動かすと写真が隣のバンドへ移る） */
   function render(after) {
-    motion.flip({ items: () => [...result.querySelectorAll('[data-pk]')], key: (n) => n.dataset.pk, change: () => { build(); after?.(); }, enter: false, axis: 'xy', });
+    // 作り直しても、画面に見えている写真が同じ高さに残るよう、その写真を目印にスクロールを合わせる
+    const mark = [...result.querySelectorAll('[data-pk]')].find((n) => n.getBoundingClientRect().bottom > 0);
+    const top = mark?.getBoundingClientRect().top;
+    motion.flip({ items: () => [...result.querySelectorAll('[data-pk]')], key: (n) => n.dataset.pk, change: () => {
+      build();
+      const now = mark?.isConnected ? mark.getBoundingClientRect().top : null;
+      if (!drag && now !== null && now !== top) window.scrollBy({ top: now - top, behavior: 'instant' });
+      after?.();
+    }, enter: false, axis: 'xy', });
   }
 
   input.onchange = async () => {
