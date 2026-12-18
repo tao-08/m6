@@ -272,6 +272,14 @@
     while (n < list.length && after(list[n])) n++;
     while (n > 0 && before(list[n - 1])) n--;
     if (n !== start) setCut(day, j, n, list);
+    // 仕切りは写真の間に吸着したまま、指の高さにもなめらかに付いてくる
+    const at = result.querySelector('.ps-divider.is-drag');
+    if (at) {
+      const r = at.getBoundingClientRect(), off = +at.dataset.off || 0;
+      const d = Math.max(-45, Math.min(45, y - (r.top + r.height / 2 - off)));
+      at.dataset.off = d;
+      at.style.transform = `translateY(${d}px)`;
+    }
   }
 
   /** ドラッグ中に消える（戻ると現れる）もの。写真と、掴んでいる仕切りだけを残す */
