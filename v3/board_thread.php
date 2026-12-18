@@ -278,7 +278,7 @@ render_header($thread['title'], 'board');
 
 <?php if ($thread['deleted_at'] === null): ?>
 <?= board_report_modal_html() ?>
-<form method="post" enctype="multipart/form-data" class="card board-reply"<?= unsaved_attr() ?>>
+<form method="post" enctype="multipart/form-data" class="card board-reply" data-once<?= unsaved_attr() ?>>
     <?= csrf_field() ?>
     <input type="hidden" name="thread_id" value="<?= $id ?>">
     <input type="hidden" name="action" value="reply">

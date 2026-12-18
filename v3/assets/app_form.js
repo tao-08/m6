@@ -51,8 +51,18 @@ function setupConfirm() {
     screen.innerHTML = '<span class="loading__spinner" aria-hidden="true"></span><p class="loading__title">処理中</p>';
     document.body.append(screen);
   });
+  // <form data-once> … 送信中の2回目以降（ダブルクリック・画像が重いときの押し直し）を止める。同じ投稿が複数できるのを防ぐ
+  document.addEventListener('submit', (e) => {
+    const form = e.target.closest('form[data-once]');
+    if (!form || e.defaultPrevented) return;
+    if (form.dataset.sending) { e.preventDefault(); return; }
+    form.dataset.sending = '1';
+  });
   // 戻るボタンでこのページに戻ったとき（ページがそのまま残っている）に消す
-  window.addEventListener('pageshow', () => document.querySelectorAll('[data-busy-screen]').forEach((el) => el.remove()));
+  window.addEventListener('pageshow', () => {
+    document.querySelectorAll('[data-busy-screen]').forEach((el) => el.remove());
+    document.querySelectorAll('form[data-sending]').forEach((f) => delete f.dataset.sending);
+  });
 }
 
 /* ---------------------------------------------------------------------

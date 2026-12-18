@@ -221,7 +221,7 @@ render_header('アビーボード', 'board');
 </section>
 
 <div class="card togglecard" id="create" data-board-panel hidden>
-<form method="post" enctype="multipart/form-data" class="togglecard__body"<?= unsaved_attr() ?>>
+<form method="post" enctype="multipart/form-data" class="togglecard__body" data-once<?= unsaved_attr() ?>>
     <?= csrf_field() ?>
     <input type="hidden" name="action" value="create">
     <label class="field"><span>カテゴリ</span>
