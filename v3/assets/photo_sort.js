@@ -173,6 +173,7 @@
   //   時刻があって pinned でない写真は、日程の「時刻の線」に載り、仕切りでバンドに分かれる。pinned は手で置いた写真（band = バンドID / LIVE / null = 取り除く）
   let photos = [];
   let sending = false;
+  let activeDay = null; // 日程のタブで選んでいる日程
   let drag = null; // 動かしている仕切り {day, j}
   let dragPhoto = null;
   let pkSeq = 0;
@@ -287,10 +288,12 @@
     if (drag !== mine) return; // 消えている間に指を離した
     mine.ready = true;
     document.body.classList.add('is-ps-dragging');
-    render();
-    // 写真だけの表示になって配置が変わるので、仕切りが指の位置に来るよう画面を合わせる
-    const at = result.querySelector('.ps-divider.is-drag');
-    if (at) { const r = at.getBoundingClientRect(); window.scrollBy({ top: r.top + r.height / 2 - e.clientY, behavior: 'instant' }); }
+    // 写真だけの表示になって配置が変わるので、仕切りが指の位置に来るよう画面を合わせる。
+    //   合わせるのは並べ替えの中（滑りの始点を測る前）。あとで動かすと、写真が元の位置からではなくずれた所から滑り出す
+    render(() => {
+      const at = result.querySelector('.ps-divider.is-drag');
+      if (at) { const r = at.getBoundingClientRect(); window.scrollBy({ top: r.top + r.height / 2 - e.clientY, behavior: 'instant' }); }
+    });
     if (!motion.reduced()) {
       const easing = getComputedStyle(document.documentElement).getPropertyValue('--ease-out').trim() || 'ease-out';
       ['prev', 'next'].forEach((k, i) => {
@@ -427,14 +430,25 @@
       const n = photos.filter((p) => p.day === null && p.date === date).length;
       out.push(el('p', { className: 'field' }, el('span', {}, `${date ?? '撮影日なし'}（${n}枚） `), sel));
     }
+    const used = days.filter((d) => photos.some((p) => p.day === d.id));
+    if (!used.some((d) => d.id === activeDay)) activeDay = used[0]?.id ?? null;
+    if (used.length > 1) {
+      const tabs = el('div', { className: 'tabs' }, ...used.map((d) => {
+        const t = el('button', { type: 'button', className: 'tab' + (d.id === activeDay ? ' is-active' : '') }, `${d.date ?? ''} ${d.label}`);
+        t.onclick = () => { activeDay = d.id; render(); };
+        return t;
+      }));
+      out.push(tabs);
+    }
     for (const day of days) {
       const mine = photos.filter((p) => p.day === day.id);
       if (!mine.length) continue;
+      const shown = out.length;
       const line = timeline(day);
       const onLine = new Set(line);
       line.forEach((p) => { p.band = day.bands[Math.min(day.bands.length - 1, bandAt(day.th, p.min))].id; });
       mine.filter((p) => !onLine.has(p) && p.min === null && !p.pinned).forEach((p) => { p.band = null; });
-      out.push(el('h2', {}, `${day.date ?? ''} ${day.label}`));
+      if (used.length === 1) out.push(el('h2', {}, `${day.date ?? ''} ${day.label}`));
       const live = { id: LIVE, name: 'ライブの画像', images: day.liveImages };
       out.push(section(day, live, mine.filter((p) => p.pinned && p.band === LIVE)));
       const rows = [];
@@ -456,6 +470,7 @@
       out.push(el('div', { className: 'ps-tl' + (drag?.day === day ? ' is-drag-tl' : '') }, ...rows));
       const tray = mine.filter((p) => (p.pinned && p.band === null) || (!p.pinned && p.min === null));
       if (tray.length) out.push(section(day, null, tray));
+      if (day.id !== activeDay) out.length = shown; // 選んでいない日程は出さない（選択の計算だけ済ませる）
     }
     result.replaceChildren(...out);
     send.hidden = !photos.some((p) => p.checked && p.band !== null && p.day !== null);
@@ -463,8 +478,8 @@
   }
 
   /** 作り直すとき、残る写真は元の位置から今の位置へ滑る（仕切りを動かすと写真が隣のバンドへ移る） */
-  function render() {
-    motion.flip({ items: () => [...result.querySelectorAll('[data-pk]')], key: (n) => n.dataset.pk, change: build, enter: false, axis: 'xy', });
+  function render(after) {
+    motion.flip({ items: () => [...result.querySelectorAll('[data-pk]')], key: (n) => n.dataset.pk, change: () => { build(); after?.(); }, enter: false, axis: 'xy', });
   }
 
   input.onchange = async () => {

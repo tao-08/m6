@@ -3321,6 +3321,7 @@ html:has(.board-posts) { scroll-behavior: smooth; }
 .ps-divider:focus-visible { outline: none; }
 .ps-divider:focus-visible .icon, .ps-divider .icon:hover, .ps-divider.is-drag .icon { background: var(--accent-soft); color: var(--accent); }
 .is-ps-dragging { cursor: ns-resize; user-select: none; }
+.ps-divider.is-drag .icon { flex: 1; text-align: center; border-radius: var(--r-md); }
 /* ドラッグ中は写真だけにして、前後のバンド名を仕切りの上下に浮かべる */
 .is-ps-dragging [data-ps-result] > :not(.is-drag-tl), .is-ps-dragging .ps-card > summary, .is-ps-dragging .ps-card:not([open]), .is-ps-dragging .ps-divider:not(.is-drag) { display: none; }
 .is-ps-dragging .ps-card { padding: 0; border-color: transparent; background: none; }
