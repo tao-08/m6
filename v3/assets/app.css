@@ -3299,9 +3299,32 @@ html:has(.board-posts) { scroll-behavior: smooth; }
 .photo-sort__item img { width: 104px; height: 104px; object-fit: cover; border-radius: var(--r-md); display: block; }
 .photo-sort__item input { position: absolute; top: 6px; left: 6px; }
 .photo-sort__item label:has(input:not(:checked)) img { opacity: .45; }
-.photo-dl details { margin-bottom: 6px; }
-.photo-dl details details { margin: 6px 0 0 22px; }
-.photo-dl summary { cursor: pointer; }
+.photo-dl .photo-fold { margin-bottom: 6px; }
+.photo-dl .photo-fold .photo-fold { margin: 6px 0 0 22px; }
+/* 開け閉めの見出し（<details data-fold>。動きは photo_sort.js が motion で付ける） */
+.photo-fold > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
+.photo-fold > summary::-webkit-details-marker { display: none; }
+.photo-fold > summary h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: var(--fs-lg); }
+.photo-fold__caret { margin-left: auto; color: var(--muted); transition: transform var(--t-base) var(--ease-out); }
+.photo-fold[open] > summary .photo-fold__caret { transform: rotate(180deg); }
+/* 写真の振り分け: 左に出演時刻の線、右にバンドのカード。カードの間の仕切りをドラッグして写真を区切る */
+.ps-tl { margin: 8px 0 18px; }
+.ps-row { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; }
+.ps-time { padding-top: 12px; text-align: right; font-size: var(--fs-xs); color: var(--muted); border-right: 1px solid var(--border); padding-right: 10px; }
+.ps-card { margin: 4px 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
+.ps-card:not([open]) { background: transparent; border-style: dashed; }
+.ps-card.is-over, .photo-sort .is-over { border-color: var(--accent); background: var(--accent-soft); }
+.ps-divider { display: flex; align-items: center; justify-content: center; height: 16px; margin: 0; color: var(--muted); cursor: ns-resize; touch-action: none; user-select: none; border-radius: var(--r-md); transition: background-color var(--t-fast) ease; }
+.ps-divider::before { content: ""; position: absolute; left: 0; right: 0; border-top: 1px dashed var(--border-strong); }
+.ps-divider { position: relative; }
+.ps-divider .icon { position: relative; z-index: 1; font-size: var(--fs-md); background: var(--surface-2); border-radius: var(--r-full); padding: 0 8px; }
+.ps-divider:hover, .ps-divider:focus-visible, .ps-divider.is-drag { background: var(--accent-soft); color: var(--accent); outline: none; }
+.is-ps-dragging { cursor: ns-resize; user-select: none; }
+.ps-info { display: inline-flex; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; vertical-align: middle; }
+.ps-info:hover { color: var(--accent); }
+.ps-count { display: inline-block; padding: 0 8px; border-radius: var(--r-full); background: var(--surface-2); color: var(--muted); font-size: var(--fs-xs); font-weight: 600; }
+.ps-count.is-over { background: var(--accent); color: #fff; }
+.photo-sort .ps-sel { min-height: 0; }
 .photo-sort__over { color: var(--accent); }
 .live-img-edit__list { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
 .live-img-edit__item { position: relative; width: 56px; height: 56px; padding: 0; background: none; border-radius: var(--r-md); overflow: clip; cursor: pointer; border: 1px solid var(--border); }

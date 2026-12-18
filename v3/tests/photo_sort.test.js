@@ -41,3 +41,15 @@ b.write('2026:05:03 14:30:00', t + 44);
 assert.deepStrictEqual(exifTime(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), { date: '2026-05-03', min: 870 });
 assert.strictEqual(exifTime(new ArrayBuffer(10)), null);
 console.log('ok');
+
+// 仕切り: assign の結果から、写真の間の時刻にする（写真が1枚も無いバンドは、仕切りが重なる）
+const { toThresholds, bandAt } = require('../assets/photo_sort.js');
+{
+  const ids = [10, 20, 30, 40];
+  const mins = [1, 2, 3, 10, 11, 30];
+  const th = toThresholds(ids, mins, [10, 10, 10, 20, 20, 40]); // 3組目は写真なし
+  assert.deepStrictEqual(th, [6.5, 20.5, 20.5]);
+  assert.deepStrictEqual(mins.map((m) => bandAt(th, m)), [0, 0, 0, 1, 1, 3]);
+  assert.deepStrictEqual(toThresholds([1, 2], [], []), [-0.01]);
+}
+console.log('ok2');

@@ -118,7 +118,21 @@
   /** n 枚から k 枚を均等な間隔で選ぶ添字 */
   const spread = (n, k) => new Set(Array.from({ length: Math.max(0, Math.min(n, k)) }, (_, i) => Math.floor(((i + 0.5) * n) / Math.min(n, k))));
 
-  if (typeof module !== 'undefined') module.exports = { exifTime, assign, spread };
+  /**
+   * 仕切りの位置（時刻。分）。th[i] = i 番目と i+1 番目のバンドの境目で、バンド i は th[i-1] 以上 th[i] 未満の写真。
+   * assign の結果（写真ごとのバンドID）から、バンドが切り替わる所を写真の間の時刻にする。バンドの無い写真は直前のバンドに付ける
+   */
+  function toThresholds(ids, mins, assigned) {
+    const order = new Map(ids.map((id, i) => [id, i]));
+    let last = 0;
+    const idx = assigned.map((id) => { if (order.has(id)) last = Math.max(last, order.get(id)); return last; });
+    const mid = (n) => (n <= 0 ? (mins[0] ?? 0) - 0.01 : n >= mins.length ? mins[mins.length - 1] + 0.01 : (mins[n - 1] + mins[n]) / 2);
+    let prev = -Infinity;
+    return ids.slice(1).map((_, i) => (prev = Math.max(prev, mid(idx.filter((x) => x <= i).length))));
+  }
+  const bandAt = (th, min) => th.filter((t) => t <= min).length;
+
+  if (typeof module !== 'undefined') module.exports = { exifTime, assign, spread, toThresholds, bandAt };
   if (typeof document === 'undefined') return;
   const root = document.querySelector('[data-photo-sort]');
   if (!root) return;
@@ -155,8 +169,33 @@
   const note = root.querySelector('[data-ps-note]');
   const result = root.querySelector('[data-ps-result]');
   const send = root.querySelector('[data-ps-send]');
-  let photos = [];  // {file, url, date, min, day, band, pinned, keep(null = 自動)}
+  // {file, url, date, min, day, band, pinned, keep(null = 自動), el}
+  //   時刻があって pinned でない写真は、日程の「時刻の線」に載り、仕切りでバンドに分かれる。pinned は手で置いた写真（band = バンドID / LIVE / null = 取り除く）
+  let photos = [];
   let sending = false;
+  let drag = null; // 動かしている仕切り {day, j}
+  let dragPhoto = null;
+  let pkSeq = 0;
+  const folds = new Map(); // 開け閉めを手で変えたセクション（作り直しても覚えておく）
+
+  /** <details data-fold> の開け閉め。閉じる動きを見せるため、ブラウザ任せにせず自分で開け閉めする */
+  document.addEventListener('click', (e) => {
+    const head = e.target.closest('details[data-fold] > summary');
+    if (!head || e.target.closest('input, label, button, a, select')) return; // 中の操作は開け閉めしない
+    e.preventDefault();
+    const d = head.parentElement;
+    const body = d.querySelector(':scope > [data-fold-body]');
+    if (d.dataset.busy) return;
+    const open = !d.open;
+    if (d.dataset.fold) folds.set(d.dataset.fold, open);
+    d.dataset.busy = '1';
+    if (open) {
+      d.open = true;
+      motion.enter(body).then(() => { delete d.dataset.busy; });
+    } else {
+      motion.leave(body).then(() => { d.open = false; motion.settle(body); delete d.dataset.busy; });
+    }
+  });
 
   const el = (tag, props = {}, ...children) => {
     const e = Object.assign(document.createElement(tag), props);
@@ -164,53 +203,130 @@
     return e;
   };
   const clock = (m) => (m === null ? '' : `${Math.floor(m / 60)}:${String(Math.floor(m % 60)).padStart(2, '0')}`);
+  const timeline = (day) => photos.filter((p) => p.day === day.id && p.min !== null && !p.pinned).sort((a, b) => a.min - b.min);
 
   async function read(file) {
     const t = exifTime(await file.slice(0, 256 * 1024).arrayBuffer());
     // shortcut: 元の画像をそのまま表示する。数百枚で重ければ縮小サムネイルを作る
-    return { file, url: URL.createObjectURL(file), date: t?.date ?? null, min: t?.min ?? null, day: null, band: null, pinned: false, keep: null };
+    const p = { file, url: URL.createObjectURL(file), date: t?.date ?? null, min: t?.min ?? null, day: null, band: null, pinned: false, keep: null };
+    p.pk = String(++pkSeq);
+    p.check = el('input', { type: 'checkbox', ariaLabel: 'アップロードする' });
+    p.check.onchange = () => { p.keep = p.check.checked; render(); };
+    p.sel = el('div', { className: 'ps-sel' });
+    p.el = el('li', { className: 'photo-sort__item', draggable: true },
+      el('label', {}, el('img', { src: p.url, alt: file.name, loading: 'lazy', draggable: false }), p.check),
+      el('span', { className: 'muted small' }, clock(p.min)), p.sel);
+    p.el.dataset.pk = p.pk;
+    p.el.ondragstart = (e) => { dragPhoto = p; e.dataTransfer.setData('text/plain', p.pk); e.dataTransfer.effectAllowed = 'move'; };
+    p.el.ondragend = () => { dragPhoto = null; document.querySelectorAll('.is-over').forEach((n) => n.classList.remove('is-over')); };
+    return p;
   }
 
+  /** 時刻の線に載った写真から、仕切りの初めの位置を決める（assign の結果を、写真の間の時刻にする） */
   function sortDay(day) {
-    const mine = photos.filter((p) => p.day === day.id);
-    const ids = assign(day.bands, mine.map((p) => ({ min: p.min, band: p.pinned ? p.band : null })));
-    mine.forEach((p, i) => { p.band = ids[i]; });
+    if (day.manual) return; // 手で動かした仕切りは、写真を足しても動かさない
+    const list = timeline(day);
+    day.th = toThresholds(day.bands.map((b) => b.id), list.map((p) => p.min), assign(day.bands, list.map((p) => ({ min: p.min, band: null }))));
   }
 
-  function card(p, day) {
-    const bandSelect = el('select', { ariaLabel: 'バンド' }, el('option', { value: '' }, '未分類'),
-      el('option', { value: LIVE }, 'ライブの画像'),
-      ...day.bands.map((b) => el('option', { value: b.id }, b.name)));
-    bandSelect.value = p.band ?? '';
-    bandSelect.onchange = () => {
-      p.band = +bandSelect.value || null;
-      p.pinned = p.band !== null;
-      p.keep = null;
-      sortDay(day);
+  /** 仕切り j を、時刻の線の n 枚目の前に動かす。両隣の仕切りは押して付いてくる */
+  function setCut(day, j, n, list) {
+    const at = n <= 0 ? list[0].min - 0.01 : n >= list.length ? list[n - 1].min + 0.01 : (list[n - 1].min + list[n].min) / 2;
+    if (at === day.th[j]) return;
+    day.th[j] = at;
+    for (let k = j + 1; k < day.th.length; k++) day.th[k] = Math.max(day.th[k], at);
+    for (let k = j - 1; k >= 0; k--) day.th[k] = Math.min(day.th[k], at);
+    day.manual = true;
+    render();
+  }
+  const cutIndex = (day, j, list) => list.filter((p) => p.min < day.th[j]).length;
+
+  /** ドラッグ中、仕切りを指の位置に合わせて写真1枚ずつ動かす */
+  function follow(x, y) {
+    const list = timeline(drag.day);
+    if (!list.length) return;
+    const { day, j } = drag;
+    const start = cutIndex(day, j, list);
+    let n = start;
+    const box = (p) => p.el.getBoundingClientRect();
+    const after = (p) => { const r = box(p); return !r.width || y > r.bottom || (y >= r.top && x > (r.left + r.right) / 2); }; // 指が写真の中心を過ぎた
+    const before = (p) => { const r = box(p); return !!r.width && (y < r.top || (y <= r.bottom && x < (r.left + r.right) / 2)); };
+    while (n < list.length && after(list[n])) n++;
+    while (n > 0 && before(list[n - 1])) n--;
+    if (n !== start) setCut(day, j, n, list);
+  }
+
+  result.addEventListener('pointerdown', (e) => {
+    const h = e.target.closest('[data-ps-div]');
+    if (!h) return;
+    e.preventDefault();
+    drag = { day: days.find((d) => d.id === +h.dataset.day), j: +h.dataset.psDiv };
+    document.body.classList.add('is-ps-dragging');
+    h.setPointerCapture?.(e.pointerId);
+    render();
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    if (e.clientY < 70) window.scrollBy(0, -14); else if (e.clientY > innerHeight - 70) window.scrollBy(0, 14); // 端に寄せると画面も動く
+    follow(e.clientX, e.clientY);
+  });
+  const release = () => { if (!drag) return; drag = null; document.body.classList.remove('is-ps-dragging'); render(); };
+  window.addEventListener('pointerup', release);
+  window.addEventListener('pointercancel', release);
+  result.addEventListener('keydown', (e) => { // キーボード: ↑← で1枚前、↓→ で1枚後へ
+    const h = e.target.closest('[data-ps-div]');
+    const delta = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key];
+    if (!h || !delta) return;
+    e.preventDefault();
+    const day = days.find((d) => d.id === +h.dataset.day);
+    const list = timeline(day);
+    const j = +h.dataset.psDiv;
+    if (list.length) setCut(day, j, Math.max(0, Math.min(list.length, cutIndex(day, j, list) + delta)), list);
+    result.querySelector(`[data-ps-div="${j}"][data-day="${day.id}"]`)?.focus();
+  });
+
+  /** 写真を、バンド・ライブの画像・取り除く枠に落とす */
+  function dropTarget(node, day, band) { // band: バンドID / LIVE / null（取り除く）
+    node.addEventListener('dragover', (e) => { if (dragPhoto?.day === day.id) { e.preventDefault(); node.classList.add('is-over'); } });
+    node.addEventListener('dragleave', (e) => { if (!node.contains(e.relatedTarget)) node.classList.remove('is-over'); });
+    node.addEventListener('drop', (e) => {
+      e.preventDefault();
+      node.classList.remove('is-over');
+      if (dragPhoto?.day !== day.id) return;
+      Object.assign(dragPhoto, { pinned: true, band, keep: null });
+      render();
+    });
+  }
+
+  /** 写真の下のプルダウン（手で置いた写真・時刻のない写真。ドラッグできない端末用） */
+  function pickBand(p, day) {
+    const sel = el('select', { ariaLabel: 'バンド' }, el('option', { value: '' }, '未分類'),
+      el('option', { value: LIVE }, 'ライブの画像'), ...day.bands.map((b) => el('option', { value: b.id }, b.name)));
+    sel.value = p.band ?? '';
+    sel.onchange = () => {
+      Object.assign(p, { band: +sel.value || null, pinned: true, keep: null });
       render();
     };
-    const check = el('input', { type: 'checkbox', checked: !!p.checked, disabled: p.band === null, ariaLabel: 'アップロードする' });
-    check.onchange = () => { p.keep = check.checked; render(); };
-    return el('li', { className: 'photo-sort__item' },
-      el('label', {}, el('img', { src: p.url, alt: p.file.name, loading: 'lazy' }), check),
-      el('span', { className: 'muted small' }, clock(p.min)), bandSelect);
+    p.sel.replaceChildren(sel);
   }
 
-  function section(day, band, mine) {
+  function section(day, band, mine, extra = {}) { // band: バンド / ライブの画像 / null（時刻のない写真・取り除いた写真）
     mine.sort((a, b) => (a.min ?? 1e9) - (b.min ?? 1e9));
-    const title = band ? band.name : '未分類';
+    const title = band ? band.name : '時刻なし';
+    const key = `${day.id}:${band?.id ?? ''}`;
     const head = el('h3', {}, title);
+    const cap = band?.id === LIVE ? liveMax : max;
+    let count = 0;
     if (band) {
       // 上限まで: 手で付け外しした分を優先し、残りの枠は均等な間隔で選ぶ
       const auto = mine.filter((p) => p.keep === null);
-      const cap = band.id === LIVE ? liveMax : max;
       // ライブの画像は、同じライブの別の日程で選んだ分も数える
       const other = band.id === LIVE ? photos.filter((p) => p.band === LIVE && p.day !== day.id && liveOf(p) === day.live && (p.checked || p.keep)).length : 0;
       const room = cap - band.images - other - mine.filter((p) => p.keep).length;
       const picked = spread(auto.length, room);
       mine.forEach((p) => { p.checked = p.keep === true; });
       auto.forEach((p, i) => { p.checked = picked.has(i); });
-      const count = band.images + other + mine.filter((p) => p.checked).length;
+      count = band.images + other + mine.filter((p) => p.checked).length;
       const add = el('input', { type: 'file', accept: input.accept, multiple: true, hidden: true });
       add.onchange = async () => {
         const added = await Promise.all([...add.files].map(read));
@@ -218,15 +334,36 @@
         photos.push(...added);
         render();
       };
-      head.append(' ', el('span', { className: count > cap ? 'tag photo-sort__over' : 'muted small' }, `${count}/${cap}`), ' ',
+      head.append(' ', ...(band.lineup ? [infoButton(band)] : []), ' ', el('span', { className: 'ps-count' + (count > cap ? ' is-over' : '') }, `${count}/${cap}`), ' ',
         el('label', { className: 'btn btn--ghost btn--sm', title: '写真を追加', ariaLabel: `${title}に写真を追加` },
           el('span', { className: 'icon', ariaHidden: 'true' }, 'add_photo_alternate'), add));
     }
-    const lineup = el('div', { innerHTML: band?.lineup ?? '' }); // サーバーでエスケープ済み（lineup_html）
-    return el('section', {}, head, lineup, el('ul', { className: 'photo-sort__list' }, ...mine.map((p) => card(p, day))));
+    mine.forEach((p) => {
+      if (extra.timeline?.has(p)) { p.sel.replaceChildren(); } else { pickBand(p, day); }
+      p.check.checked = !!p.checked;
+      p.check.disabled = !band;
+    });
+    // 写真のないバンドは畳んでおく
+    const fold = el('details', { className: 'photo-fold ps-card', open: folds.get(key) ?? (mine.length > 0 || !band) },
+      el('summary', {}, head, el('span', { className: 'icon photo-fold__caret', ariaHidden: 'true' }, 'expand_more')),
+      el('div', {}, el('ul', { className: 'photo-sort__list' }, ...mine.map((p) => p.el))));
+    fold.dataset.fold = key;
+    if (band?.lineup) fold.append(el('div', { id: `ps-lu-${band.id}`, hidden: true, innerHTML: band.lineup })); // ⓘ のポップアップの中身。サーバーでエスケープ済み（lineup_html）
+    fold.querySelector('summary + div').dataset.foldBody = '';
+    if (extra.time && !extra.noTime) fold.dataset.time = extra.time;
+    dropTarget(fold, day, band ? band.id : null);
+    return fold;
   }
 
-  function render() {
+  /** バンド名の横の ⓘ。押す（PC は乗せる）とメンバーが出る */
+  function infoButton(band) {
+    const b = el('button', { type: 'button', className: 'ps-info', ariaLabel: 'メンバー' }, el('span', { className: 'icon', ariaHidden: 'true' }, 'info'));
+    b.dataset.tip = '';
+    b.dataset.tipFrom = `#ps-lu-${band.id}`;
+    return b;
+  }
+
+  function build() {
     const y = window.scrollY;
     const out = [];
     photos.forEach((p) => { p.checked = false; });
@@ -247,16 +384,38 @@
     for (const day of days) {
       const mine = photos.filter((p) => p.day === day.id);
       if (!mine.length) continue;
+      const line = timeline(day);
+      const onLine = new Set(line);
+      line.forEach((p) => { p.band = day.bands[Math.min(day.bands.length - 1, bandAt(day.th, p.min))].id; });
+      mine.filter((p) => !onLine.has(p) && p.min === null && !p.pinned).forEach((p) => { p.band = null; });
       out.push(el('h2', {}, `${day.date ?? ''} ${day.label}`));
-      const rest = mine.filter((p) => p.band === null);
-      if (rest.length) out.push(section(day, null, rest));
       const live = { id: LIVE, name: 'ライブの画像', images: day.liveImages };
-      out.push(section(day, live, mine.filter((p) => p.band === LIVE)));
-      for (const b of day.bands) out.push(section(day, b, mine.filter((p) => p.band === b.id)));
+      out.push(section(day, live, mine.filter((p) => p.pinned && p.band === LIVE)));
+      const rows = [];
+      day.bands.forEach((b, i) => {
+        if (i) { // 仕切り（バンドの間）
+          const h = el('div', { className: 'ps-divider' + (drag?.day === day && drag.j === i - 1 ? ' is-drag' : ''), tabIndex: 0, role: 'separator', ariaLabel: `${day.bands[i - 1].name}と${b.name}の仕切り`, title: 'ドラッグで写真を分ける' },
+            el('span', { className: 'icon', ariaHidden: 'true' }, 'unfold_more'));
+          h.dataset.psDiv = String(i - 1);
+          h.dataset.day = String(day.id);
+          rows.push(el('div', { className: 'ps-row' }, el('span', { className: 'ps-time' }), h));
+        }
+        const here = mine.filter((p) => p.band === b.id && (onLine.has(p) || p.pinned));
+        rows.push(el('div', { className: 'ps-row' }, el('span', { className: 'ps-time' }, b.start ? b.start.slice(0, 5) : ''),
+          section(day, b, here, { timeline: onLine })));
+      });
+      out.push(el('div', { className: 'ps-tl' }, ...rows));
+      const tray = mine.filter((p) => (p.pinned && p.band === null) || (!p.pinned && p.min === null));
+      if (tray.length) out.push(section(day, null, tray));
     }
     result.replaceChildren(...out);
     send.hidden = !photos.some((p) => p.checked && p.band !== null && p.day !== null);
     window.scrollTo(0, y);
+  }
+
+  /** 作り直すとき、残る写真は元の位置から今の位置へ滑る（仕切りを動かすと写真が隣のバンドへ移る） */
+  function render() {
+    motion.flip({ items: () => [...result.querySelectorAll('[data-pk]')], key: (n) => n.dataset.pk, change: build, enter: false, axis: 'xy', });
   }
 
   input.onchange = async () => {

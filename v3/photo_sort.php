@@ -104,18 +104,22 @@ render_header('写真の振り分け', $liveId ? 'lives' : 'tools');
     <?= csrf_field() ?>
     <input type="hidden" name="ids" data-dl-ids>
     <?php foreach ($downloads as $live): ?>
-        <details data-dl-group>
-            <summary><input type="checkbox" data-dl-all aria-label="<?= h($live['name']) ?>"> <?= h($live['name']) ?></summary>
+        <details class="photo-fold" data-fold data-dl-group>
+            <summary><input type="checkbox" data-dl-all aria-label="<?= h($live['name']) ?>"> <?= h($live['name']) ?><?= icon('expand_more', 'photo-fold__caret') ?></summary>
+            <div data-fold-body>
             <?php foreach ($live['groups'] as $group): ?>
-                <details data-dl-group>
-                    <summary><input type="checkbox" data-dl-all aria-label="<?= h($group['name']) ?>"> <?= h($group['name']) ?> <span class="muted small"><?= count($group['images']) ?>枚</span></summary>
+                <details class="photo-fold" data-fold data-dl-group>
+                    <summary><input type="checkbox" data-dl-all aria-label="<?= h($group['name']) ?>"> <?= h($group['name']) ?> <span class="muted small"><?= count($group['images']) ?>枚</span><?= icon('expand_more', 'photo-fold__caret') ?></summary>
+                    <div data-fold-body>
                     <ul class="photo-sort__list">
                         <?php foreach ($group['images'] as $id): ?>
                             <li class="photo-sort__item"><label><img src="<?= h($group['src']) ?>id=<?= $id ?>&amp;t=1" alt="" loading="lazy"><input type="checkbox" value="<?= $group['prefix'] . $id ?>" data-dl-photo aria-label="ダウンロードする"></label></li>
                         <?php endforeach; ?>
                     </ul>
+                    </div>
                 </details>
             <?php endforeach; ?>
+            </div>
         </details>
     <?php endforeach; ?>
     <p>
