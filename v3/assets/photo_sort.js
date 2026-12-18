@@ -416,25 +416,26 @@
     const y = window.scrollY;
     const out = [];
     photos.forEach((p) => { p.checked = false; });
-    const dates = [...new Set(photos.filter((p) => p.day === null).map((p) => p.date))];
-    for (const date of dates) { // 開催日が合わなかった写真は、日程を選んでもらう
-      const sel = el('select', { ariaLabel: '日程' }, el('option', { value: '' }, '日程を選ぶ'),
+    // 撮影日ごとに、どのライブ・日程に入れるかを選ぶ（合ったものは選んだ状態で、いつでも変えられる）
+    for (const date of new Set(photos.map((p) => p.date))) {
+      const group = photos.filter((p) => p.date === date);
+      const sel = el('select', { ariaLabel: 'ライブ' }, el('option', { value: '' }, '日程を選ぶ'),
         ...days.map((d) => el('option', { value: d.id }, `${d.date ?? ''} ${d.label}`)));
+      sel.value = group.every((p) => p.day === group[0].day) ? (group[0].day ?? '') : '';
       sel.onchange = () => {
         const day = days.find((d) => d.id === +sel.value);
         if (!day) return;
-        photos.filter((p) => p.day === null && p.date === date).forEach((p) => { p.day = day.id; });
+        group.forEach((p) => { p.day = day.id; });
         sortDay(day);
         render();
       };
-      const n = photos.filter((p) => p.day === null && p.date === date).length;
-      out.push(el('p', { className: 'field' }, el('span', {}, `${date ?? '撮影日なし'}（${n}枚） `), sel));
+      out.push(el('p', { className: 'field' }, el('span', {}, `${date ?? '撮影日なし'}（${group.length}枚） `), sel));
     }
     const used = days.filter((d) => photos.some((p) => p.day === d.id));
     if (!used.some((d) => d.id === activeDay)) activeDay = used[0]?.id ?? null;
     if (used.length > 1) {
       const tabs = el('div', { className: 'tabs' }, ...used.map((d) => {
-        const t = el('button', { type: 'button', className: 'tab' + (d.id === activeDay ? ' is-active' : '') }, `${d.date ?? ''} ${d.label}`);
+        const t = el('button', { type: 'button', className: 'tab' + (d.id === activeDay ? ' is-active' : '') }, d.dayLabel);
         t.onclick = () => { activeDay = d.id; render(); };
         return t;
       }));

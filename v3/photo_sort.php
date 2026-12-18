@@ -48,7 +48,7 @@ $lineup = static fn(int $bandId): string => isset($members[$bandId])
 $days = [];
 foreach ($rows as $r) {
     $id = (int)$r['live_day_id'];
-    $days[$id] ??= ['id' => $id, 'date' => $r['held_on'], 'label' => $r['live_name'] . ' ' . $r['label'],
+    $days[$id] ??= ['id' => $id, 'date' => $r['held_on'], 'label' => $r['live_name'] . ' ' . $r['label'], 'dayLabel' => $r['label'],
         'live' => (int)$r['live_id'], 'liveImages' => (int)$r['live_images'], 'bands' => []];
     $days[$id]['bands'][] = ['id' => (int)$r['band_id'], 'name' => $r['name'], 'start' => $r['start_time'], 'end' => $r['end_time'], 'images' => (int)$r['images'],
         'lineup' => $lineup((int)$r['band_id'])];
