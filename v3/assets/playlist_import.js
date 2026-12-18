@@ -1,15 +1,26 @@
-// セトリ編集の「プレイリストから取り込む」（songs_edit.php の [data-playlist-import]）
-//   リンク（またはスクショ・Spotify のログイン後に選んだプレイリスト）を api_playlist_import に送り、読めた曲を
-//   songs_edit に POST する（from_sheet と同じ流れ。保存はまだせず、カードに並べて確認してもらう）
-const box = document.querySelector('[data-playlist-import]');
+// セトリ編集の「プレイリストから曲を登録」（songs_edit.php の チップ [data-playlist-open] と、中のモーダル [data-playlist-import]）
+//   リンク（またはスクショ）を api_playlist_import で読み、曲の一覧を出す。
+//   チェックした曲だけを songs_edit に POST する（from_sheet と同じ流れ。保存はまだせず、カードに並べて確認してもらう）
+const box = document.querySelector('[data-playlist-import]'); // <dialog>
 if (box) {
+  document.querySelector('[data-playlist-open]').addEventListener('click', () => box.showModal());
+  box.querySelector('[data-pl-close]').addEventListener('click', () => box.close());
+}
+// 使う音楽アプリが未設定のときは [data-pl-go] が無い（設定画面への案内だけ）
+if (box?.querySelector('[data-pl-go]')) {
+  const MAX = 15; // 1バンドの曲の上限（songs_edit.php の保存と同じ）
   const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
   const url = box.querySelector('[data-pl-url]');
   const files = box.querySelector('[data-pl-files]');
-  const select = box.querySelector('[data-pl-select]');
-  const login = box.querySelector('[data-pl-login]');
   const go = box.querySelector('[data-pl-go]');
+  const label = box.querySelector('[data-pl-label]');
+  const list = box.querySelector('[data-pl-songs]');
+  const all = box.querySelector('[data-pl-all]');
+  const allBox = all.querySelector('input');
+  const replace = box.querySelector('[data-pl-replace]');
   const status = box.querySelector('[data-pl-status]');
+  const existing = Number(box.dataset.existing) || 0;
+  let songs = null; // 読めた曲。null = まだ読んでいない（ボタンは「読み取る」）
   const say = (text) => { status.hidden = !text; status.textContent = text; };
 
   const call = async (body) => {
@@ -19,52 +30,93 @@ if (box) {
     return json;
   };
 
-  // 読めた曲を songs_edit に送る。置き換えにチェックが無ければ、いまの曲の後ろに足す
-  const submit = (songs) => {
+  const boxes = () => [...list.querySelectorAll('input')];
+  // 取り込める数 = 15 - いまの曲（置き換えるなら 0）。上限に達したら、残りのチェックを止める
+  const room = () => Math.max(0, MAX - (replace?.checked ? 0 : existing));
+  const refresh = () => {
+    const n = boxes().filter((b) => b.checked).length;
+    boxes().forEach((b) => { b.disabled = !b.checked && n >= room(); });
+    const full = Math.min(boxes().length, room()); // 入れられる最大の数
+    allBox.checked = full > 0 && n === full;
+    allBox.indeterminate = n > 0 && n < full;
+    say(songs ? `${n} / ${room()}` : '');
+  };
+
+  const reset = () => { songs = null; list.hidden = true; all.hidden = true; list.replaceChildren(); label.textContent = '読み取る'; say(''); };
+
+  const show = (found) => {
+    songs = found;
+    list.replaceChildren(...found.map((s, i) => {
+      const li = document.createElement('li');
+      const l = document.createElement('label');
+      l.className = 'check';
+      const cb = Object.assign(document.createElement('input'), { type: 'checkbox', value: i, checked: i < room() }); // 上から入る分だけ最初からチェック
+      const artist = Object.assign(document.createElement('span'), { className: 'muted playlist-songs__artist', textContent: s.artist });
+      l.append(cb, s.title, artist); // 文字は append(文字列) / textContent なので、曲名に < > が入っていても安全
+      li.append(l);
+      return li;
+    }));
+    list.hidden = false;
+    all.hidden = false;
+    label.textContent = '取り込む';
+    refresh();
+  };
+
+  // 読めた曲のうち、チェックしたものを songs_edit に送る。置き換えにチェックが無ければ、いまの曲の後ろに足す
+  const submit = (picked) => {
     const form = Object.assign(document.createElement('form'), { method: 'post', action: box.dataset.action });
     const add = (name, value) => form.append(Object.assign(document.createElement('input'), { type: 'hidden', name, value }));
     add('csrf', csrf);
     add('band_id', new URL(box.dataset.action, location.href).searchParams.get('band'));
     add('from_sheet', '1');
     add('from_playlist', '1');
-    if (!box.querySelector('[data-pl-replace]')?.checked) add('append', '1');
-    songs.forEach((s) => { add('titles[]', s.title); add('tracks[]', s.track || ''); });
+    if (!replace?.checked) add('append', '1');
+    picked.forEach((s) => { add('titles[]', s.title); add('tracks[]', s.track || ''); });
     document.body.append(form);
     form.submit();
   };
 
-  const run = async (body) => {
+  const read = async (body) => {
     go.disabled = true;
     say('読み取り中…');
     try {
-      submit((await call(body)).songs);
+      show((await call(body)).songs);
     } catch (e) {
+      reset();
       say(e.message);
-      go.disabled = false;
     }
+    go.disabled = false;
   };
 
-  // Spotify にログイン済み: 自分のプレイリストを選べる
-  if (select && 'spLogin' in box.dataset) {
-    const body = new FormData();
-    body.append('list', '1');
-    call(body).then(({ playlists }) => {
-      playlists.forEach((p) => select.append(new Option(p.name, p.id)));
-      select.hidden = !playlists.length;
-    }).catch((e) => say(e.message));
-  }
+  list.addEventListener('change', refresh);
+  // すべて選択: 上から入る分まで（15曲の上限を超えない）。外すと全部外す
+  allBox.addEventListener('change', () => {
+    boxes().forEach((b, i) => { b.checked = allBox.checked && i < room(); });
+    refresh();
+  });
+  // 置き換えの切り替えで取り込める数が変わる: 上から入る分だけチェックし直す
+  replace?.addEventListener('change', () => {
+    if (!songs) return;
+    boxes().forEach((b, i) => { b.checked = i < room(); });
+    refresh();
+  });
+  // リンクとスクショはどちらか一方: 片方を入れたら、もう片方は空にする
+  url?.addEventListener('input', () => { files.value = ''; reset(); });
+  files.addEventListener('change', () => { if (url) url.value = ''; reset(); });
 
   go.addEventListener('click', () => {
-    const body = new FormData();
-    if (files) {
-      if (!files.files.length) return say('スクリーンショットを選んでください');
-      [...files.files].forEach((f) => body.append('images[]', f));
-    } else if (select && !select.hidden && !url.value.trim()) {
-      body.append('spotify', select.value);
-    } else {
-      if (!url.value.trim()) return say('リンクを貼ってください');
-      body.append('url', url.value.trim());
+    if (songs) { // 2回目: チェックした曲を取り込む
+      const picked = boxes().filter((b) => b.checked).map((b) => songs[Number(b.value)]);
+      return picked.length ? submit(picked) : say('曲を選んでください');
     }
-    run(body);
+    const body = new FormData();
+    if (files.files.length) {
+      [...files.files].forEach((f) => body.append('images[]', f));
+    } else if (url?.value.trim()) {
+      body.append('url', url.value.trim());
+    } else {
+      return say(url ? 'リンクを貼るか、スクリーンショットを選んでください' : 'スクリーンショットを選んでください');
+    }
+    read(body);
   });
 }

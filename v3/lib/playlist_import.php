@@ -4,11 +4,12 @@
  *  lib/playlist_import.php — 音楽アプリのプレイリストから曲を読み取る（songs_edit.php の取り込み欄）
  * =====================================================================
  *  どれも「曲名・アーティスト・（Spotify だけ）曲の ID」の配列を返す。戻り値の1曲 = ['title', 'artist', 'track']（track = 'spotify:ID' か null）
- *    Spotify       公開: 埋め込みページ（ログイン不要）。ログイン済み: API（非公開のプレイリストも読める）
+ *    Spotify       埋め込みページ（ログイン不要。公開のプレイリストだけ）
  *    Apple Music   共有ページに入っている JSON-LD（公式 API は有料の開発者契約が要るため使わない）
  *    YouTube Music プレイリストの ID から YouTube のページを読む（music.youtube.com は中身が空の殻なので使えない）
- *    LINE MUSIC    ページが JavaScript で作られ、公開 API も無いので、スクショを AI に読ませる（playlist_from_images）
- *  ★ Spotify の埋め込み・Apple Music・YouTube は公式 API ではなくページの中身を読む。向こうの画面が変わると読めなくなる
+ *    LINE MUSIC    共有ページが読み込む Web アプリの API（music.line.me/api2/playlist/ID.v2。ログイン不要）。短縮リンク lin.ee は転送先から ID を取る
+ *    スクショ      どのアプリでも、プレイリストの画面を AI に読ませる（playlist_from_images）
+ *  ★ Spotify の埋め込み・Apple Music・YouTube・LINE MUSIC は公式 API ではなくページ（や Web アプリの API）を読む。向こうの画面が変わると読めなくなる
  *    （そのときは null を返す → 画面が「読み取れませんでした」と出す）
  * =====================================================================
  */
@@ -16,7 +17,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/albums.php';
 require_once __DIR__ . '/import/ai_reader.php'; // 画像の縮小（ai_prepare_image）と claude_json
 
-const PLAYLIST_MAX = 15; // 曲は15曲まで（songs_edit.php の保存と同じ上限）
+const PLAYLIST_MAX = 100; // 読み取る曲の上限。取り込める曲は15曲まで（songs_edit.php の保存の上限。どの曲を入れるかは画面で選ぶ）
 
 /** プレイリストの URL → [アプリ, ID（Apple Music はページのパス）]。対応していない URL は null */
 function playlist_parse_url(string $url): ?array
@@ -33,6 +34,13 @@ function playlist_parse_url(string $url): ?array
     }
     if ($host === 'music.apple.com' && preg_match('~^/[a-z]{2}/playlist/(?:[^/]+/)?pl\.[\w.-]+$~', $path)) {
         return ['apple_music', $path];
+    }
+    if ($host === 'lin.ee' && preg_match('~^/([0-9A-Za-z]{4,20})$~', $path, $m)) {
+        return ['line_short', $m[1]]; // 短縮リンク。転送先から ID を取る（playlist_line_resolve）
+    }
+    $lineId = preg_match('~^/webapp/playlist/([0-9A-Za-z]{20,64})$~', $path, $m) ? $m[1] : (string)($q['playlistId'] ?? '');
+    if ($host === 'music.line.me' && preg_match('/^[0-9A-Za-z]{20,64}$/', $lineId)) {
+        return ['line_music', $lineId];
     }
     $list = (string)($q['list'] ?? '');
     if (in_array($host, ['music.youtube.com', 'www.youtube.com', 'youtube.com', 'm.youtube.com'], true)
@@ -75,25 +83,6 @@ function playlist_spotify_embed(string $id): ?array
     return array_slice(array_values(array_filter($songs)), 0, PLAYLIST_MAX);
 }
 
-/** Spotify: ログイン済みの人の API。非公開のプレイリストも読める（2026年2月に tracks → items に名前が変わり、中身は item.track でなく item.item） */
-function playlist_spotify_api(string $id, string $token): ?array
-{
-    $res = album_http('https://api.spotify.com/v1/playlists/' . $id . '/items?' . http_build_query(['limit' => 50, 'market' => SPOTIFY_MARKET]), ['Authorization: Bearer ' . $token], null, null, 15);
-    if ($res === null || $res['status'] !== 200 || !is_array($res['json']['items'] ?? null)) {
-        return null;
-    }
-    $songs = [];
-    foreach ($res['json']['items'] as $it) {
-        $t = is_array($it) ? ($it['item'] ?? $it['track'] ?? null) : null;
-        if (!is_array($t) || ($t['type'] ?? 'track') !== 'track') {
-            continue; // ポッドキャストなど
-        }
-        $artists = array_filter(array_map(static fn($a) => is_array($a) ? (string)($a['name'] ?? '') : '', (array)($t['artists'] ?? [])));
-        $songs[] = playlist_song($t['name'] ?? '', implode(', ', $artists), spotify_valid_id((string)($t['id'] ?? '')) ? 'spotify:' . $t['id'] : null);
-    }
-    return array_slice(array_values(array_filter($songs)), 0, PLAYLIST_MAX);
-}
-
 /** Apple Music: 共有ページの JSON-LD（MusicPlaylist.track）。曲ごとのアーティストは入っていない */
 function playlist_apple(string $path): ?array
 {
@@ -106,6 +95,36 @@ function playlist_apple(string $path): ?array
         return null;
     }
     $songs = array_map(static fn($t) => is_array($t) ? playlist_song($t['name'] ?? '') : null, $tracks);
+    return array_slice(array_values(array_filter($songs)), 0, PLAYLIST_MAX);
+}
+
+/** LINE MUSIC の短縮リンク（lin.ee）→ プレイリスト ID。転送先の URL（playlistId=…）から取る。取れなければ null */
+function playlist_line_resolve(string $code): ?string
+{
+    if (!function_exists('curl_init')) {
+        return null;
+    }
+    $ch = curl_init('https://lin.ee/' . $code);
+    curl_setopt_array($ch, [CURLOPT_NOBODY => true, CURLOPT_HEADER => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_TIMEOUT => 10, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_USERAGENT => 'Mozilla/5.0']);
+    $head = curl_exec($ch);
+    if (!is_string($head) || !preg_match('/^location:\s*(\S+)/im', $head, $m)) {
+        return null;
+    }
+    $target = parse_url($m[1]);
+    parse_str((string)($target['query'] ?? ''), $q);
+    return strtolower((string)($target['host'] ?? '')) === 'music.line.me' && preg_match('/^[0-9A-Za-z]{20,64}$/', (string)($q['playlistId'] ?? '')) ? $q['playlistId'] : null;
+}
+
+/** LINE MUSIC: 共有ページが読み込む API。公開のプレイリストだけ（非公開は返らない）。非公式なので、変わったら null → スクショに切り替えてもらう */
+function playlist_line(string $id): ?array
+{
+    $res = album_http('https://music.line.me/api2/playlist/' . $id . '.v2', [], null, 'Mozilla/5.0', 15);
+    $pl = $res['json']['response']['result']['playlist'] ?? null;
+    if ($res === null || $res['status'] !== 200 || !is_array($pl) || ($pl['isPublic'] ?? true) === false || !is_array($pl['tracks'] ?? null)) {
+        return null;
+    }
+    $songs = array_map(static fn($t) => is_array($t) ? playlist_song($t['trackTitle'] ?? '', $t['artists'][0]['artistName'] ?? '') : null, $pl['tracks']);
     return array_slice(array_values(array_filter($songs)), 0, PLAYLIST_MAX);
 }
 
@@ -151,22 +170,26 @@ function playlist_youtube(string $listId): ?array
 }
 
 /** URL から曲を読む。戻り値: 曲の配列 / 読めなければ文言（画面にそのまま出す） */
-function playlist_from_url(string $url, ?string $spotifyToken): array|string
+function playlist_from_url(string $url): array|string
 {
     $parsed = playlist_parse_url($url);
     if ($parsed === null) {
-        return 'Spotify・Apple Music・YouTube Music のプレイリストのリンクを貼ってください';
+        return 'Spotify・Apple Music・YouTube Music・LINE MUSIC のプレイリストのリンクを貼ってください';
     }
     [$app, $id] = $parsed;
+    if ($app === 'line_short') {
+        [$app, $id] = ['line_music', playlist_line_resolve($id) ?? ''];
+    }
     $songs = match ($app) {
-        'spotify' => ($spotifyToken !== null ? playlist_spotify_api($id, $spotifyToken) : null) ?? playlist_spotify_embed($id),
+        'spotify' => playlist_spotify_embed($id),
         'apple_music' => playlist_apple($id),
+        'line_music' => $id !== '' ? playlist_line($id) : null,
         default => playlist_youtube($id),
     };
     return $songs ?: '読み取れませんでした。公開のプレイリストか確かめてください';
 }
 
-/** LINE MUSIC など: プレイリストのスクリーンショットを AI に読ませる。戻り値: 曲の配列 / 文言（失敗） */
+/** スクリーンショット: プレイリストの画面を AI に読ませる（どのアプリでも）。戻り値: 曲の配列 / 文言（失敗） */
 function playlist_from_images(array $images): array|string
 {
     $content = [];
@@ -191,27 +214,4 @@ function playlist_from_images(array $images): array|string
     $songs = array_map(static fn($s) => is_array($s) ? playlist_song($s['title'] ?? '', $s['artist'] ?? '') : null, (array)($ai['songs'] ?? []));
     $songs = array_slice(array_values(array_filter($songs)), 0, PLAYLIST_MAX);
     return $songs ?: '曲を読み取れませんでした';
-}
-
-/* =====================================================================
- *  Spotify にログイン（非公開のプレイリストを読む）— spotify_login.php / spotify_callback.php
- *    トークンはセッションに置くだけ（DB には保存しない。1時間で切れたらもう一度ログイン）
- * ===================================================================== */
-
-/** コールバックの URL。Spotify のダッシュボードに同じ文字列を登録しておく。config.php の spotify.redirect_uri で上書きできる */
-function spotify_redirect_uri(): string
-{
-    $set = (string)(config('spotify')['redirect_uri'] ?? '');
-    if ($set !== '') {
-        return $set;
-    }
-    $dir = rtrim(str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? ''))), '/');
-    return 'https://' . ($_SERVER['HTTP_HOST'] ?? '') . $dir . '/spotify_callback';
-}
-
-/** ログイン中の人の Spotify トークン。ログインしていない・期限切れなら null */
-function spotify_user_token(): ?string
-{
-    $s = $_SESSION['spotify_user'] ?? null;
-    return is_array($s) && (int)($s['expires'] ?? 0) > time() ? (string)$s['token'] : null;
 }

@@ -439,28 +439,33 @@ render_header('セットリストを編集', 'lives');
     <div class="flash flash--warn">先にバンドのメンバーを登録してください（<a href="band_edit?id=<?= $bandId ?>">バンドを編集</a>）</div>
 <?php endif; ?>
 <p class="muted small">曲ごとに演奏者と担当楽器が記録できます。 曲を検索して紐付けると対応アプリで開くリンクが作成されます。</p>
-<?php if (!$fromSheet): // 音楽アプリのプレイリストから取り込む。使うアプリはアカウント設定（member.music_app）で決める。押すと assets/playlist_import.js が api_playlist_import で読み、この画面にカードを並べる（保存はまだ） ?>
+<?php if (!$fromSheet): // 音楽アプリのプレイリストから取り込む。使うアプリはアカウント設定（member.music_app）で決める。チップ → モーダル。押すと assets/playlist_import.js が api_playlist_import で読み、この画面にカードを並べる（保存はまだ） ?>
     <?php $plApp = member_music_app($pdo, current_user()['member_id'] ?? null); ?>
-    <?php if ($plApp === null): ?>
-        <p class="muted small"><?= icon('playlist_add') ?> <a href="account#member-profile">使う音楽アプリを設定</a>すると、プレイリストから曲を取り込めます</p>
-    <?php else: ?>
-    <div class="row-form playlist-import" data-playlist-import data-action="songs_edit?band=<?= $bandId ?>" data-app="<?= h($plApp) ?>"<?= spotify_user_token() !== null ? ' data-sp-login' : '' ?>>
-        <?= MUSIC_APP_ICONS[$plApp] ?>
-        <?php if ($plApp === 'line_music'): ?>
-            <label class="field"><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple data-pl-files aria-label="プレイリストのスクリーンショット"></label>
-        <?php else: ?>
-            <label class="field"><input type="url" inputmode="url" autocomplete="off" data-pl-url placeholder="プレイリストのリンク" aria-label="プレイリストのリンク"></label>
-        <?php endif; ?>
-        <?php if ($plApp === 'spotify' && spotify_enabled()): ?>
-            <select data-pl-select aria-label="自分のプレイリスト" hidden></select>
-            <a class="btn btn--ghost btn--sm" href="spotify_login?band=<?= $bandId ?>" data-pl-login<?= spotify_user_token() !== null ? ' hidden' : '' ?>>ログイン</a>
-        <?php endif; ?>
-        <button type="button" class="btn btn--ghost btn--sm" data-pl-go aria-label="取り込む"><?= icon('playlist_add') ?></button>
-        <?php if ($songs): ?><label class="check"><input type="checkbox" data-pl-replace> 曲を置き換える</label><?php endif; ?>
-        <p class="muted small" data-pl-status role="status" hidden></p>
-    </div>
+    <p><button type="button" class="chip chip--lg playlist-chip" data-playlist-open><?= $plApp !== null ? MUSIC_APP_ICONS[$plApp] : icon('playlist_add') ?> プレイリストから曲を登録</button></p>
+    <dialog class="modal playlist-modal" data-playlist-import data-action="songs_edit?band=<?= $bandId ?>" data-app="<?= h((string)$plApp) ?>" data-existing="<?= count($songs) ?>" aria-labelledby="pl-title">
+        <div class="modal__body">
+            <div class="playlist-modal__head">
+                <h3 class="modal__title" id="pl-title">プレイリストから曲を登録</h3>
+                <button type="button" class="icon-btn icon-btn--sm" data-pl-close aria-label="閉じる" title="閉じる"><?= icon('close') ?></button>
+            </div>
+            <?php if ($plApp === null): ?>
+                <p class="muted small"><a href="account#member-profile">アカウント設定</a>で、使う音楽アプリを選んでください</p>
+            <?php else: ?>
+                <label class="field"><input type="url" inputmode="url" autocomplete="off" data-pl-url placeholder="プレイリストのリンク" aria-label="プレイリストのリンク"></label>
+                <p class="muted small"><?= ['spotify' => '公開プレイリストのみ読み取れます', 'apple_music' => '共有したプレイリストのみ読み取れます', 'youtube_music' => '公開・限定公開プレイリストのみ読み取れます', 'line_music' => '公開プレイリストのみ読み取れます'][$plApp] ?></p>
+                <details class="job-fold playlist-fold">
+                    <summary>スクリーンショットから読み取る<?= icon('expand_more') ?></summary>
+                    <label class="field"><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple data-pl-files aria-label="プレイリストのスクリーンショット"></label>
+                </details>
+                <label class="check" data-pl-all hidden><input type="checkbox"> すべて選択</label>
+                <ul class="playlist-songs" data-pl-songs hidden></ul>
+                <?php if ($songs): ?><label class="check"><input type="checkbox" data-pl-replace> 曲を置き換える</label><?php endif; ?>
+                <p class="muted small" data-pl-status role="status" hidden></p>
+                <div class="form-actions"><button type="button" class="btn btn--primary" data-pl-go><?= icon('playlist_add') ?> <span data-pl-label>読み取る</span></button></div>
+            <?php endif; ?>
+        </div>
+    </dialog>
     <script type="module" src="<?= asset_url('assets/playlist_import.js') ?>"></script>
-    <?php endif; ?>
 <?php endif; ?>
 <?php /* 一時: 登録済みの YouTube リンクから取り込み直す入口。曲名の羅列に対応した後の取りこぼし分を入れ終えたら、このブロックごと消す */ ?>
 <?php if (!$songs && !$fromSheet && youtube_video_id((string)$band['youtube_url']) !== null): ?>

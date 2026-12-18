@@ -4253,3 +4253,14 @@ body:has(.entry__select input:checked) .back-fabs { opacity: 0; visibility: hidd
 
 /* 管理者のタイムテーブル編集: 休憩の行の点線は付けない（背景色だけで区別する） */
 .tt-v2 .table--tt tr.tt-break td { border: 0; }
+/* セトリ編集: 「プレイリストから曲を登録」のチップとモーダル（songs_edit.php・assets/playlist_import.js） */
+.playlist-chip { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: var(--fs-sm); color: inherit; cursor: pointer; }
+.playlist-chip svg { width: 18px; height: 18px; }
+.playlist-modal__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.playlist-modal .field, .playlist-modal .check { margin: 0 0 12px; }
+.playlist-modal .btn svg { width: 18px; height: 18px; vertical-align: middle; }
+/* プレイリストの曲の一覧（チェックした曲だけ取り込む） */
+.playlist-songs { list-style: none; margin: 0 0 12px; padding: 0; max-height: 40vh; overflow: auto; }
+.playlist-songs .check { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 6px 0; }
+.playlist-songs__artist { margin-left: auto; padding-left: 8px; font-size: var(--fs-xs); }
+.playlist-fold { margin: 0 0 12px; }

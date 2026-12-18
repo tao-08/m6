@@ -1591,7 +1591,10 @@ check('YouTube Music（music.youtube.com）', playlist_parse_url('https://music.
 check('YouTube の動画の URL でも list があれば', playlist_parse_url('https://www.youtube.com/watch?v=abc&list=PLMC9KNkIncKtPzgY-5rmhvj7fax8fdxoj')[0] ?? null, 'youtube_music');
 check('http は読まない', playlist_parse_url('http://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'), null);
 check('別のホストは読まない', playlist_parse_url('https://evil.example/playlist/37i9dQZF1DXcBWIGoYBM5M'), null);
-check('LINE MUSIC は URL では読まない', playlist_parse_url('https://music.line.me/webapp/playlist/mt0000000000000000'), null);
+check('LINE MUSIC（共有ページ）', playlist_parse_url('https://music.line.me/webapp/playlist/upi7nLrdtfvhxjzl8KfHkJmSoN3E6jdmMeCe'), ['line_music', 'upi7nLrdtfvhxjzl8KfHkJmSoN3E6jdmMeCe']);
+check('LINE MUSIC（転送先の URL）', playlist_parse_url('https://music.line.me/app/playlistEnd?playlistId=upi7nLrdtfvhxjzl8KfHkJmSoN3E6jdmMeCe&cc=JP'), ['line_music', 'upi7nLrdtfvhxjzl8KfHkJmSoN3E6jdmMeCe']);
+check('LINE MUSIC（短縮リンク）', playlist_parse_url('https://lin.ee/oP1U6uv'), ['line_short', 'oP1U6uv']);
+check('LINE MUSIC の別の画面は読まない', playlist_parse_url('https://music.line.me/webapp/home'), null);
 check('曲名が空なら捨てる', playlist_song('  '), null);
 
 echo $failed ?"\n{$failed} 件失敗\n" : "\nすべて成功\n";
