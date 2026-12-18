@@ -99,7 +99,9 @@ render_header('写真の振り分け', $liveId ? 'lives' : 'tools');
     <button type="button" class="btn" data-ps-send hidden><?= icon('upload') ?> <span>アップロード</span></button>
 </div>
 <?php if ($downloads): ?>
-<h2><?= icon('download') ?> ダウンロード</h2>
+<details class="photo-fold" data-fold>
+<summary><h2><?= icon('download') ?> ダウンロード<?= icon('expand_more', 'photo-fold__caret') ?></h2></summary>
+<div data-fold-body>
 <form class="photo-dl" method="post" action="photo_zip" target="_blank" data-photo-dl>
     <?= csrf_field() ?>
     <input type="hidden" name="ids" data-dl-ids>
@@ -113,7 +115,7 @@ render_header('写真の振り分け', $liveId ? 'lives' : 'tools');
                     <div data-fold-body>
                     <ul class="photo-sort__list">
                         <?php foreach ($group['images'] as $id): ?>
-                            <li class="photo-sort__item"><label><img src="<?= h($group['src']) ?>id=<?= $id ?>&amp;t=1" alt="" loading="lazy"><input type="checkbox" value="<?= $group['prefix'] . $id ?>" data-dl-photo aria-label="ダウンロードする"></label></li>
+                            <li class="photo-sort__item"><label><img src="<?= h($group['src']) ?>id=<?= $id ?>&amp;t=1" data-full="<?= h($group['src']) ?>id=<?= $id ?>" alt="" loading="lazy"><input type="checkbox" value="<?= $group['prefix'] . $id ?>" data-dl-photo aria-label="ダウンロードする"><button type="button" class="ps-zoom-btn" aria-label="拡大"><?= icon('zoom_in') ?></button></label></li>
                         <?php endforeach; ?>
                     </ul>
                     </div>
@@ -127,6 +129,8 @@ render_header('写真の振り分け', $liveId ? 'lives' : 'tools');
         <button type="submit" class="btn" disabled data-dl-send><?= icon('download') ?> <span data-dl-count>ダウンロード</span></button>
     </p>
 </form>
+</div>
+</details>
 <?php endif; ?>
 <script type="application/json" data-ps-days><?= json_encode(array_values($days), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 <script src="<?= asset_url('assets/photo_sort.js') ?>" defer></script>

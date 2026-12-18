@@ -176,6 +176,23 @@
   let drag = null; // 動かしている仕切り {day, j}
   let dragPhoto = null;
   let pkSeq = 0;
+
+  /** 写真の拡大（虫眼鏡）。アップロード前の写真も、ダウンロードの写真も、同じボタンで開く */
+  const zoomButton = () => el('button', { type: 'button', className: 'ps-zoom-btn', ariaLabel: '拡大' }, el('span', { className: 'icon', ariaHidden: 'true' }, 'zoom_in'));
+  let zoomDialog = null;
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('.ps-zoom-btn');
+    if (!b) return;
+    e.preventDefault();
+    const img = b.closest('label').querySelector('img');
+    if (!zoomDialog) {
+      zoomDialog = el('dialog', { className: 'ps-zoom' }, el('img', { alt: '' }));
+      zoomDialog.onclick = () => zoomDialog.close();
+      document.body.append(zoomDialog);
+    }
+    zoomDialog.querySelector('img').src = img.dataset.full || img.src;
+    zoomDialog.showModal();
+  });
   const folds = new Map(); // 開け閉めを手で変えたセクション（作り直しても覚えておく）
 
   /** <details data-fold> の開け閉め。閉じる動きを見せるため、ブラウザ任せにせず自分で開け閉めする */
@@ -214,7 +231,7 @@
     p.check.onchange = () => { p.keep = p.check.checked; render(); };
     p.sel = el('div', { className: 'ps-sel' });
     p.el = el('li', { className: 'photo-sort__item', draggable: true },
-      el('label', {}, el('img', { src: p.url, alt: file.name, loading: 'lazy', draggable: false }), p.check),
+      el('label', {}, el('img', { src: p.url, alt: file.name, loading: 'lazy', draggable: false }), p.check, zoomButton()),
       el('span', { className: 'muted small' }, clock(p.min)), p.sel);
     p.el.dataset.pk = p.pk;
     p.el.ondragstart = (e) => { dragPhoto = p; e.dataTransfer.setData('text/plain', p.pk); e.dataTransfer.effectAllowed = 'move'; };
@@ -262,8 +279,10 @@
     e.preventDefault();
     drag = { day: days.find((d) => d.id === +h.dataset.day), j: +h.dataset.psDiv };
     document.body.classList.add('is-ps-dragging');
-    h.setPointerCapture?.(e.pointerId);
     render();
+    // 写真だけの表示になって配置が変わるので、仕切りが指の位置に来るよう画面を合わせる
+    const at = result.querySelector('.ps-divider.is-drag');
+    if (at) { const r = at.getBoundingClientRect(); window.scrollBy({ top: r.top + r.height / 2 - e.clientY, behavior: 'instant' }); }
   });
   window.addEventListener('pointermove', (e) => {
     if (!drag) return;
@@ -396,6 +415,9 @@
         if (i) { // 仕切り（バンドの間）
           const h = el('div', { className: 'ps-divider' + (drag?.day === day && drag.j === i - 1 ? ' is-drag' : ''), tabIndex: 0, role: 'separator', ariaLabel: `${day.bands[i - 1].name}と${b.name}の仕切り`, title: 'ドラッグで写真を分ける' },
             el('span', { className: 'icon', ariaHidden: 'true' }, 'unfold_more'));
+          if (drag?.day === day && drag.j === i - 1) { // ドラッグ中は、前後のバンド名だけをチップで出す
+            h.append(el('span', { className: 'ps-chip ps-chip--prev' }, day.bands[i - 1].name), el('span', { className: 'ps-chip ps-chip--next' }, b.name));
+          }
           h.dataset.psDiv = String(i - 1);
           h.dataset.day = String(day.id);
           rows.push(el('div', { className: 'ps-row' }, el('span', { className: 'ps-time' }), h));
@@ -404,7 +426,7 @@
         rows.push(el('div', { className: 'ps-row' }, el('span', { className: 'ps-time' }, b.start ? b.start.slice(0, 5) : ''),
           section(day, b, here, { timeline: onLine })));
       });
-      out.push(el('div', { className: 'ps-tl' }, ...rows));
+      out.push(el('div', { className: 'ps-tl' + (drag?.day === day ? ' is-drag-tl' : '') }, ...rows));
       const tray = mine.filter((p) => (p.pinned && p.band === null) || (!p.pinned && p.min === null));
       if (tray.length) out.push(section(day, null, tray));
     }
