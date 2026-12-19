@@ -152,7 +152,8 @@ function claude_json(string $system, array $content, array $schema, int $maxToke
         $raw = curl_exec($ch);
         $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         if ($raw === false) {
-            throw new RuntimeException('AI に接続できませんでした（' . curl_error($ch) . '）。時間をおいて試してください');
+            error_log('Claude API curl: ' . curl_error($ch));
+            throw new RuntimeException('エラー：接続 AI につながりませんでした。時間をおいて試してください');
         }
         $res = json_decode((string)$raw, true);
         // スキーマが大きすぎて形の固定ができない（400「compiled grammar is too large」）ときは、ツールありのときと同じくスキーマを文章で渡してやり直す
@@ -166,9 +167,9 @@ function claude_json(string $system, array $content, array $schema, int $maxToke
             error_log('Claude API error ' . $status . ': ' . substr((string)$raw, 0, 1000));
             $msg = match (true) {
                 $status === 401 => error_detail('AI は現在使えません', 'AI の API キーが正しくありません'),
-                $status === 429 => 'AI が混み合っているか、利用上限に達しました。時間をおいて試してください',
-                $status >= 500  => 'AI 側で一時的なエラーが起きました。時間をおいて試してください',
-                default         => "AI の呼び出しに失敗しました（{$status}）",
+                $status === 429 => 'エラー：429 AI が混み合っているか、利用上限に達しました。時間をおいて試してください',
+                $status >= 500  => "エラー：{$status} AI 側で一時的な問題が起きています。時間をおいて試してください",
+                default         => "エラー：{$status} AI が依頼を受け付けませんでした",
             };
             throw new RuntimeException($msg);
         }

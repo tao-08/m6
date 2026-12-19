@@ -181,7 +181,7 @@ function gemini_audio_chapters(string $path, string $mime, string $key, string $
     if (is_string($json)) {
         return $json;
     }
-    return is_array($json['events'] ?? null) ? gemini_chapters_from_events($json['events']) : '解析できませんでした';
+    return is_array($json['events'] ?? null) ? gemini_chapters_from_events($json['events']) : 'エラー：形式 AI の答えを読み取れませんでした。もう一度試してください';
 }
 
 /** 失敗の HTTP ステータスから画面に出す理由。402 は管理者にメールで知らせる（1日1回まで） */
@@ -199,8 +199,11 @@ function gemini_fail_text(?array $res, string $fail): string
         return error_detail('解析は現在使えません', 'Gemini API のクレジットが不足しています（402）');
     }
     return match ($code) {
-        503 => 'エラー：503 AIモデルが混雑中です。時間を置いて再試行してください。',
-        429 => 'AI の利用上限に達しました。時間をおいて再試行してください',
+        429 => 'エラー：429 AI の利用上限に達しました。時間をおいて再試行してください',
+        500, 502, 503, 504 => "エラー：{$code} AI が混み合っているか、一時的に止まっています。時間をおいて再試行してください",
+        400, 413 => "エラー：{$code} 音源が大きすぎるか、AI が読めない形式です",
+        401, 403 => "エラー：{$code} AI の API キーが使えません。管理者に連絡してください",
+        0 => 'エラー：接続 AI につながりませんでした。時間をおいて再試行してください',
         default => $fail,
     };
 }
@@ -235,7 +238,7 @@ function gemini_audio_json(string $path, string $mime, string $key, string $mode
 function gemini_upload(string $path, string $mime, string $key): array|string
 {
     $size = (int)filesize($path);
-    $fail = '解析できませんでした';
+    $fail = 'エラー：応答 AI の答えを受け取れませんでした。もう一度試してください';
 
     // 1. 上げる場所をもらう → 2. 上げる
     $start = gemini_call(GEMINI_API . '/upload/v1beta/files', $key, [
@@ -273,7 +276,7 @@ function gemini_upload(string $path, string $mime, string $key): array|string
         if (($file['state'] ?? '') === 'FAILED') {
             gemini_why('file FAILED');
             gemini_delete($file, $key);
-            return $fail;
+            return 'エラー：音源 AI が音源を読み込めませんでした。別の音源で試してください';
         }
         sleep(2);
         $st = gemini_call(GEMINI_API . '/v1beta/' . $file['name'], $key, [], 20);
@@ -295,7 +298,7 @@ function gemini_delete(array $file, string $key): void
  */
 function gemini_json(array $parts, string $key, string $model, array $schema, ?int $thinkingBudget = null, bool $flex = false): array|string
 {
-    $fail = '解析できませんでした';
+    $fail = 'エラー：応答 AI の答えを受け取れませんでした。もう一度試してください';
     $req = [
         'contents' => [['role' => 'user', 'parts' => $parts]],
         'generationConfig' => [
@@ -327,7 +330,7 @@ function gemini_json(array $parts, string $key, string $model, array $schema, ?i
     $json = json_decode($text, true);
     if (!is_array($json)) {
         gemini_why('bad JSON finish=' . ($body['candidates'][0]['finishReason'] ?? $body['promptFeedback']['blockReason'] ?? '?') . ' len=' . strlen($text));
-        return $fail;
+        return 'エラー：形式 AI の答えを読み取れませんでした。もう一度試してください';
     }
     return $json;
 }
