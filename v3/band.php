@@ -169,13 +169,21 @@ function song_notes(array $songs, array $lineup): array
 {
     $names = [];
     $support = []; // サポート（1曲だけ出た人）。ほかの曲に「不参加」と書かず、出た曲に「Gt. 〇〇（サポート）」と書く
+    $shared = []; // 通常メンバーが2人以上いるパート（Vo/Gt を交代で）。「不参加」ではなく、その曲に出た人を書く
+    $sharedIds = [];
     foreach ($lineup as $part) {
+        $main = [];
         foreach ($part['members'] as $m) {
             if ($m['support']) {
                 $support[(int)$m['member_id']] = true;
             } else {
                 $names[(int)$m['member_id']] = $m['name'];
+                $main[(int)$m['member_id']] = $m['name'];
             }
+        }
+        if (count($main) >= 2) {
+            $shared[] = ['short' => $part['short'], 'members' => $main, 'plays' => part_play_shorts($part)];
+            $sharedIds += $main;
         }
     }
     // メンバーごとに「楽器の組み合わせ → 何曲あったか」を数える
@@ -239,12 +247,25 @@ function song_notes(array $songs, array $lineup): array
             }
         }
         array_push($parts, ...$helpers);
-        $absent = array_diff_key($names, $song['players']);
+        $said = []; // 交代パートの表示に名前を書いた人（「Vo」「Gt」など）。いつもと違う楽器で、もう一度書かない
+        // 交代で担当するパート: 全員が出ている曲は「いつもどおり」で書かず、一部だけの曲に出た人を書く
+        foreach ($shared as $sp) {
+            // そのパートの楽器を実際に弾いた人だけ（Vo と Gt の両方のパートにいる人が、ボーカルだけの曲に「Gt.」と出ないように）
+            $present = array_filter($sp['members'], static fn($name, $memberId) => !array_diff($sp['plays'], array_column($song['players'][$memberId] ?? [], 'short_name')), ARRAY_FILTER_USE_BOTH);
+            // その曲にまったく出ていない人がいるときだけ（同じ曲で別の楽器を弾いた人は、いままでどおり何も書かない）
+            if ($present && array_diff_key($sp['members'], $song['players'])) {
+                $parts[] = $sp['short'] . '. ' . implode('・', $present);
+                foreach ($present as $memberId => $name) {
+                    $said[$memberId][$sp['short']] = true;
+                }
+            }
+        }
+        $absent = array_diff_key($names, $song['players'], $sharedIds);
         if ($absent) {
             $parts[] = implode('・', $absent) . ' は不参加';
         }
         foreach ($sets[$songId] ?? [] as $memberId => $set) {
-            if (!isset($support[$memberId]) && array_key_exists($memberId, $usual) && $set !== $usual[$memberId]) {
+            if (!isset($support[$memberId]) && array_key_exists($memberId, $usual) && $set !== $usual[$memberId] && !isset($said[$memberId][$set])) {
                 $parts[] = $set . '. ' . $song['players'][$memberId][0]['name'];
             }
         }
@@ -258,7 +279,7 @@ function song_notes(array $songs, array $lineup): array
         if (isset($prog[$songId])) {
             $parts[] = 'Prog. ' . implode('・', $prog[$songId]);
         }
-        $notes[$songId] = $parts; // 1つずつ <span> にして、すき間を空けて並べる（「、」でつながない）
+        $notes[$songId] = array_values(array_unique($parts)); // 交代パートの「Vo/Gt. 林」が、いつもと違う楽器の「Vo/Gt. 林」と重なることがある。1つずつ <span> にして、すき間を空けて並べる（「、」でつながない）
     }
     return $notes;
 }
