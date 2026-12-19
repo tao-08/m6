@@ -87,7 +87,7 @@ if (is_post()) {
         }
         $new = $liveId > 0 ? tt_state_from_live($pdo, $liveId) : null;
         if ($new === null) {
-            flash('ライブが見つかりません（日程は3日までです）', 'error');
+            flash('指定したライブが見つかりません', 'error');
             redirect('tt_builder');
         }
         $pdo->prepare('INSERT INTO timetable_draft (title, state, source, live_id, created_by, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, NOW())')
@@ -281,9 +281,9 @@ render_header($state['title'] . ' — タイムテーブル作成', 'tools');
     <noscript><p class="card">JavaScript を有効にしてください</p></noscript>
 </div>
 <form method="post" id="ttb-publish" data-msg="<?= $draft['live_id'] !== null
-    ? '登録済みのライブへ出演順・時間・休憩を反映します。変更履歴から元に戻せます。よろしいですか？'
+    ? '登録済みのライブへ出演順・時間・休憩を反映します。よろしいですか？'
     : ($draft['published_live_id'] !== null
-        ? 'ライブ情報の登録画面へ進みます。確定すると、公開済みのライブが上書きされます。よろしいですか？'
+        ? 'ライブ情報の登録画面へ進みます。確定すると公開済みのライブが上書きされます。よろしいですか？'
         : 'ライブ情報の登録画面へ進みます。開催日・会場を入れて確定すると、ライブとして登録されます。よろしいですか？') ?>" hidden>
     <?= csrf_field() ?><input type="hidden" name="action" value="publish"><input type="hidden" name="id" value="<?= $id ?>">
 </form>

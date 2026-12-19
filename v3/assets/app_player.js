@@ -751,7 +751,7 @@ function setupAudioPlayers(root = document) {
     // 自動で付ける: 裏で Gemini に聴かせ、終わったらサーバーがそのまま置き換える（lib/chapter_job.php）
     //   頼んだら、終わるまで5秒ごとに見に行く。画面を閉じても解析は続き、次に開くと付いている
     const setMode = (m) => fig.querySelectorAll('[data-ap-in]').forEach((b) => { b.hidden = b.dataset.apIn !== m; });
-    const jobPost = (action, signal) => apiPost('api_audio_chapter.php', { action, band_id: chap.band, key: chap.key }, '自動で付けられませんでした', { signal });
+    const jobPost = (action, signal) => apiPost('api_audio_chapter.php', { action, band_id: chap.band, key: chap.key }, 'チャプターを自動作成できませんでした', { signal });
     const aborted = () => new DOMException('', 'AbortError');
     const waitJob = async (signal) => {
       for (;;) {
@@ -766,7 +766,7 @@ function setupAudioPlayers(root = document) {
       }
     };
     const autoRun = async (resume = false) => {
-      if (!resume && chap.list.length && !confirm('今のチャプターを置き換えますか？')) return;
+      if (!resume && chap.list.length && !confirm('現在のチャプターを置き換えますか？')) return;
       ctrl = new AbortController();
       const { signal } = ctrl;
       setMode('busy');

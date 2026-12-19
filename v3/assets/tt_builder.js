@@ -757,7 +757,7 @@
   document.fonts?.ready.then(() => { if (view === 'preview') fitPreview(); });
 
   function statusIcon() {
-    const map = { saved: ['cloud_done', '保存済み'], saving: ['sync', '保存中'], error: ['cloud_off', '保存できません（再送します）'] };
+    const map = { saved: ['cloud_done', '保存済み'], saving: ['sync', '保存中'], error: ['cloud_off', '保存できなかったため再送します'] };
     const [ic, label] = map[status];
     return el('span', { class: `ttb-status is-${status}`, title: label, 'aria-label': label }, icon(ic));
   }
@@ -793,7 +793,7 @@
       // 画像は <a> ではなくボタン: サーバーへ取りに行かず、ブラウザで描いて保存するため
       range(state.dayCount).map((d) => item('download', `PNG出力（${LABELS[d - 1]}）`, () => exportImage(d))),
       // 予定のライブから作った下書き（boot.live）は、新しいライブを作らず元のライブへ反映する
-      item('publish', boot.live ? 'ライブに反映' : '公開（ライブとして登録）', publish),
+      item('publish', boot.live ? 'ライブに反映' : 'ライブとして公開', publish),
       item('delete', '削除', () => document.getElementById('ttb-delete').requestSubmit(), { 'data-danger': true }));
   }
 
@@ -805,7 +805,7 @@
     let msg = form.dataset.msg;
     const gone = boot.live ? Object.entries(state.bands).filter(([id, b]) => b.off && state.live?.bands?.[id]).map(([, b]) => b.name) : [];
     if (gone.length) {
-      msg = `非表示にした${gone.length}組はライブデータから削除されます。メンバー・セットリストも削除されます。\n\n${gone.map((n) => `・${n}`).join('\n')}\n\n${msg}`;
+      msg = `非表示にした${gone.length}組は、メンバー・セットリストを含めて削除されます。\n\n${gone.map((n) => `・${n}`).join('\n')}\n\n${msg}`;
     }
     if (await askYesNo(msg)) form.submit();
   }
@@ -1293,8 +1293,8 @@
     return el('div', { class: 'ttb-legend small' },
       el('p', {}, el('span', { class: 'ttb-m is-red', text: '名前' }), ' 隣のバンドにも出演'),
       el('p', {}, el('span', { class: 'ttb-m is-yellow', text: '名前' }), ' 1バンド挟んで出演'),
-      el('p', {}, gradeBadge(Object.keys(gradeColor).map(Number).pop() ?? 4), '学年　', el('span', { class: 'ttb-g', text: '?' }), '不明（押して入力）'),
-      el('p', {}, el('span', { class: 'ttb-score', text: '3.6' }), ' おすすめ度（後ろの出演順に向くほど高い）'),
+      el('p', {}, gradeBadge(Object.keys(gradeColor).map(Number).pop() ?? 4), '学年　', el('span', { class: 'ttb-g', text: '?' }), '未設定（クリックで入力）'),
+      el('p', {}, el('span', { class: 'ttb-score', text: '3.6' }), ' おすすめ度（後半の出演順に向くほど高くなります）'),
       el('p', {}, icon('push_pin'), ' 自動配置で動かさない'));
   }
 

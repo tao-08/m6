@@ -33,7 +33,7 @@
 
   const show = (p, yenUsed) => {
     body.replaceChildren();
-    if (!p.found) body.append(el('p', 'venue-ai__warn', '情報が見つかりませんでした。サイトの URL を入れてから試すと見つかりやすくなります'));
+    if (!p.found) body.append(el('p', 'venue-ai__warn', '情報が見つかりませんでした。公式サイトのURLを入力して再度お試しください'));
     let any = false;
     Object.keys(SECTIONS).forEach((key) => {
       const lines = LINES[key](p);
@@ -57,7 +57,7 @@
     if (p.caution) body.append(el('p', 'venue-ai__warn', p.caution));
     if (p.sources.length) {
       const src = el('div', 'venue-ai__src muted small');
-      src.append(el('span', '', '出典: '));
+      src.append(el('span', '', '出典：'));
       p.sources.forEach((u) => {
         const a = el('a', '', new URL(u).hostname);
         a.href = u; // サーバーで http(s) だけに絞ってある
@@ -166,7 +166,7 @@
       if (extra) fd.append('extra', extra);
       images.forEach((it) => fd.append('images[]', it.file, it.file.name));
       const res = await fetch('api_venue_ai', { method: 'POST', headers: { 'X-CSRF-Token': box.dataset.csrf }, body: fd });
-      const data = await res.json().catch(() => ({ error: 'サーバーの返事を読めませんでした' }));
+      const data = await res.json().catch(() => ({ error: '応答を読み取れませんでした。もう一度お試しください' }));
       if (!res.ok || !data.ok) throw new Error(data.error || 'HTTP ' + res.status);
       show(data.proposal, data.yen);
     } catch (e) {

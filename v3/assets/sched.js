@@ -195,7 +195,7 @@
         if (s.fare !== null) part('train', yen(s.fare) + '/人');
         if (s.lo !== null) part('schedule', s.lo === s.hi ? `${s.lo}分` : `${s.lo}〜${s.hi}分`);
         if (best !== null && s.known >= 2 && s.hi - s.lo === best) span.append(el('span', 'tag tag--plan', '差最小'));
-        span.dataset.tip = `往復の交通費（1人平均）・片道の所要時間。${s.total}人中${s.known}人分` + (s.known < s.total ? '（駅が未登録・未調査の人は除く）' : '');
+        span.dataset.tip = `1人平均の往復交通費・片道所要時間（${s.total}人中${s.known}人分` + (s.known < s.total ? '、未登録・未調査を除く）' : '）');
       });
     };
 
@@ -229,7 +229,7 @@
       status.textContent = '検索中…';
       load(true)
         .then((res) => { status.textContent = res.error || ''; })
-        .catch(() => { status.textContent = '検索できませんでした。もう一度押してください'; })
+        .catch(() => { status.textContent = '検索できませんでした。時間をおいてもう一度お試しください'; })
         .finally(() => { btn.disabled = false; });
     });
   };
@@ -1438,7 +1438,7 @@
           // おすすめ（人数にぴったりの部屋のうち最安）があるスタジオだけ。選んでいる部屋が違うなら部屋名も添える
           if (rec && rec.sid === x.s.id) {
             const tag = el('span', 'tag tag--plan', x.q?.room && x.q.room.id === rec.room.id ? 'おすすめ' : 'おすすめ ' + rec.room.name);
-            tag.dataset.tip = `${data.people}人に合う安い部屋: ${rec.room.name}`;
+            tag.dataset.tip = `${data.people}人におすすめの部屋「${rec.room.name}」`;
             add(tag);
           }
           // 割引・パックのラベルは、押す（乗せる）と「適用後の料金」と説明する（押しても何も実行されないので data-tip でよい。cursor は sched.css の .sch-cand .tag[data-tip]）
@@ -1455,7 +1455,7 @@
           const adj = x.s.adj[start];
           if (adj) {
             const tag = el('span', 'tag ' + (adj.level === 2 ? 'tag--mine' : 'tag--plan'), adj.level === 2 ? '連続◎' : '連続○');
-            tag.dataset.tip = '前後に同じスタジオの練習: ' + adj.with.join('・');
+            tag.dataset.tip = `前後に同じスタジオの練習あり（${adj.with.join('・')}）`;
             add(tag);
           }
           price.replaceChildren();
@@ -1479,7 +1479,7 @@
               const ic = el('span', 'icon icon--sm', 'schedule');
               ic.setAttribute('aria-hidden', 'true');
               t.append(ic, `最長${tmax}分`);
-              t.dataset.tip = '最も遠い人の、自宅からの片道の所要時間';
+              t.dataset.tip = '一番遠い人の片道所要時間';
               price.append(t);
             }
           } else {

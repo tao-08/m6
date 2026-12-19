@@ -242,7 +242,7 @@ if (is_post()) {
         $pdo->prepare('UPDATE sched_fix SET reserved_at = NULL, reserved_by = NULL WHERE sched_fix_id = ? AND sched_poll_id = ?')
             ->execute([$fixId, $pollId]);
         $pdo->prepare('UPDATE sched_poll SET version = version + 1 WHERE sched_poll_id = ?')->execute([$pollId]);
-        flash('予約済みを取り消しました');
+        flash('予約済みを解除しました');
         redirect($back);
     }
 
@@ -320,7 +320,7 @@ if (is_post()) {
                         continue; // 欠席する人は、来られるか確かめない
                     }
                     if (sched_member_times($data['busy'][$mid] ?? [], $t0, $len, 'studio:' . $sid, $travel, (int)$poll['late_max']) === null) {
-                        $fail = 'この時間は ' . ($names[$mid] ?? '') . ' さんが来られなくなりました（ほかの練習が先に決定された等）';
+                        $fail = 'この時間は ' . ($names[$mid] ?? '') . ' さんがほかの練習と重なりました';
                         break;
                     }
                 }
@@ -696,14 +696,14 @@ if (!empty($poll['live_id'])) {
                     <button class="btn btn--sm btn--ghost" type="submit">取り消し</button>
                 </form>
                 <?php if ($c['reservedAt'] !== null): ?>
-                    <form method="post" data-confirm="予約済みを取り消します。よろしいですか？">
+                    <form method="post" data-confirm="予約済みの状態を解除します。よろしいですか？">
                         <?= csrf_field() ?><input type="hidden" name="action" value="unreserve"><input type="hidden" name="v" value="<?= (int)$poll['version'] ?>"><input type="hidden" name="fix" value="<?= $c['id'] ?>">
-                        <button class="btn btn--sm btn--ghost" type="submit">予約済みを取り消し</button>
+                        <button class="btn btn--sm btn--ghost" type="submit">予約済みを解除</button>
                     </form>
                 <?php endif; ?>
             <?php endif; ?>
         </div>
-        <?php if ($c['status'] === 2): ?><p class="muted small">仮決定はほかの調整では埋まりとして扱いません（注意だけ出ます）</p><?php endif; ?>
+        <?php if ($c['status'] === 2): ?><p class="muted small">仮決定の時間はほかの調整でも候補に残り、選ぶと注意が表示されます。</p><?php endif; ?>
     </section>
 <?php endforeach; ?>
 
@@ -758,7 +758,7 @@ if (!empty($poll['live_id'])) {
     <section class="sch-cands" data-sched-cands>
         <div class="sch-cands__head">
             <h2 class="section-title"><span>候補 <small class="muted" data-sched-cands-count><?= count(array_unique(array_column($windows, 'date'))) ?>日</small></span>
-                <?php if (!$noStudio): ?><span class="info-tip" <?= tip_attr('交通費はメンバー全員の定期外運賃の合計、時間はメンバー内で最も遠い人の所要時間が表示されています。') ?>><?= icon('info', 'icon--sm') ?></span><?php endif; ?></h2>
+                <?php if (!$noStudio): ?><span class="info-tip" <?= tip_attr('交通費は全員の定期外運賃の合計、時間は最も遠い人の所要時間です。') ?>><?= icon('info', 'icon--sm') ?></span><?php endif; ?></h2>
             <div class="sch-cands__tools">
                 <div class="tabs tabs--filter sch-sort" role="tablist" data-sched-sort>
                     <button type="button" class="tab is-active" data-sort="date">日付順</button>
@@ -790,7 +790,7 @@ if (!empty($poll['live_id'])) {
         }
         ?>
         <?php if ($fareMissing): ?>
-            <form method="post" class="sch-row" data-loading data-confirm="<?= h("メンバーの最寄り駅とスタジオまでの往復交通費を検索します。\nスタジオ練習の前後" . rtrim(rtrim(number_format((int)$settings['fare_gap'] / 60, 1), '0'), '.') . "時間に授業があれば所属キャンパスへの移動も考慮します。") ?>">
+            <form method="post" class="sch-row" data-loading data-confirm="<?= h("メンバーの最寄り駅からスタジオまでの往復交通費を検索します。\nスタジオ練習の前後" . rtrim(rtrim(number_format((int)$settings['fare_gap'] / 60, 1), '0'), '.') . "時間に授業があれば所属キャンパスへの移動も考慮します。") ?>">
                 <?= csrf_field() ?><input type="hidden" name="action" value="fare_fetch"><input type="hidden" name="v" value="<?= (int)$poll['version'] ?>"><input type="hidden" name="len" value="<?= $len ?>">
                 <button class="btn btn--sm" type="submit">交通費を調べる</button>
                 <span class="info-tip" <?= tip_attr('マイスケジュールで最寄り駅を登録したメンバーのみ反映されます') ?>><?= icon('info', 'icon--sm') ?></span>

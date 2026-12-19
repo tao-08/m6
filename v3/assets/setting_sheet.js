@@ -501,7 +501,7 @@
         // 入りきらない人は同じパートでまとめる（memberPlacement）。まとめても入らない人がいるときだけ知らせる
         const dropped = mt ? memberPlacement(mt).dropped : 0;
         if (dropped > 0) {
-            setStatus(`メンバー欄に入りきらない人が ${dropped} 人います（同じパートの人はまとめて書きます）`, true);
+            setStatus(`メンバー欄に入りきらない人が ${dropped} 人います。同じパートはまとめて記入してください`, true);
         }
     }
 
@@ -566,7 +566,7 @@
         for (const t of tpl().texts || []) {
             const input = t.auto === 'mic' && $(`.sheet-choices [data-text="${CSS.escape(t.key)}"]`);
             if (input) {
-                input.placeholder = `空欄なら自動: ${micCount()}`;
+                input.placeholder = `自動（${micCount()}本）`;
             }
         }
     }
@@ -629,7 +629,7 @@
             input.inputMode = 'numeric'; // スマホで数字のキーボードを出す
         }
         if (t.auto === 'mic') {
-            input.placeholder = `空欄なら自動: ${micCount()}`;
+            input.placeholder = `自動（${micCount()}本）`;
         }
         input.addEventListener('input', () => {
             if (t.digits) {
@@ -894,10 +894,10 @@
     function renderRowsNote() {
         const { rows, max } = layoutSetlist();
         const note = $('[data-rows-note]');
-        let msg = `シートの行: ${rows.length} / ${max}`;
+        let msg = `${rows.length} / ${max} 行`;
         note.classList.remove('is-warn');
         if (rows.length > max) {
-            msg += ` — 多すぎて ${rows.length - max} 行入りません${Array.isArray(tpl().setlist.mc) ? '' : '（MC も1行使います）'}`;
+            msg += `（${rows.length - max} 行超過のため収まりません${Array.isArray(tpl().setlist.mc) ? '' : '・MC含む'}）`;
             note.classList.add('is-warn');
         }
         note.textContent = msg;
@@ -960,7 +960,7 @@
             li.className = 'setlist__item' + (song.mc ? ' setlist__item--mc' : '');
             li.dataset.id = String(song.id);
 
-            const handle = iconButton('drag_indicator', 'ドラッグで並び替え（↑↓キーでも動く）', 'setlist__handle');
+            const handle = iconButton('drag_indicator', 'ドラッグまたは↑↓キーで並び替え', 'setlist__handle');
             const num = document.createElement('span');
             num.className = 'setlist__no';
             num.textContent = song.mc ? '' : String(++no); // ++no: 先に1足してから使う
@@ -1000,16 +1000,16 @@
                     }
                 });
                 // サブスク（Spotify / iTunes）の曲の紐付け。分数を自動で入れる・DB に登録するときに引き継ぐ
-                const link = iconButton('search', 'サブスクで曲を探す（分数が自動で入ります）', 'setlist__btn setlist__link');
+                const link = iconButton('search', '曲を検索して演奏時間を自動入力', 'setlist__btn setlist__link');
                 if (song.art) {
                     link.textContent = '';
                     const img = document.createElement('img');
                     img.src = song.art; // 画像の URL はサーバーが確かめたもの（api_track_search / DB の track）
                     img.alt = '';
                     link.append(img);
-                    link.title = `紐付け: ${song.trackTitle}（押すと探し直す）`;
+                    link.title = `選択中「${song.trackTitle}」（クリックで再検索）`;
                 }
-                const tune = iconButton('tune', '音響・照明への要望・分数など', 'setlist__btn');
+                const tune = iconButton('tune', '音響・照明の要望や演奏時間', 'setlist__btn');
                 const st = tpl().setlist;
                 const cols = extraCols(st);
                 const hasNote = () => song.sound !== '' || song.light !== '' || cols.some((c) => (song.cols[c.key] || '') !== '');
@@ -2312,7 +2312,8 @@
         if (!bytesCache.has(url)) {
             const p = fetch(url).then((res) => {
                 if (!res.ok) {
-                    throw new Error(`ファイルを取得できませんでした (${res.status}): ${url}`);
+                    console.error('fetch failed', res.status, url);
+                    throw new Error('ファイルを取得できませんでした');
                 }
                 return res.arrayBuffer();
             });
@@ -2738,7 +2739,7 @@
         const idleIcon = btnIcon.textContent;
         btn.classList.add('is-busy'); // 作っている間はアイコンが回る
         btnIcon.textContent = 'sync';
-        setStatus('PDF を作っています…（初回はフォントの読み込みで少しかかります）');
+        setStatus('PDFを作成中です。初回はフォント読み込みに少し時間がかかります');
         try {
             const bytes = await buildPdf();
             const blob = new Blob([bytes], { type: 'application/pdf' });
@@ -2753,7 +2754,7 @@
             a.remove();
             setTimeout(() => URL.revokeObjectURL(url), 60_000); // 一時 URL は使い終わったら捨てる（メモリ解放）
             const lay = layoutSetlist();
-            setStatus(lay.rows.length > lay.max ? `${fileName()}をダウンロードしました（${lay.rows.length - lay.max} 曲は入りませんでした）` : `${fileName()}をダウンロードしました`, lay.rows.length > lay.max);
+            setStatus(lay.rows.length > lay.max ? `${fileName()}をダウンロードしました。収まりきらなかった ${lay.rows.length - lay.max} 曲は省かれています` : `${fileName()}をダウンロードしました`, lay.rows.length > lay.max);
             // Web Share API: スマホの「共有」シート（LINE などに送れる）。対応しているときだけボタンを出す
             const share = $('[data-share]');
             share.hidden = !(navigator.canShare && navigator.canShare({ files: [lastFile] }));
@@ -2761,7 +2762,7 @@
             askRegister(); // 続けて「DB に登録しますか？」
         } catch (err) {
             console.error(err); // 開発者ツールのコンソールに詳しいエラーを出す
-            setStatus('PDF を作れませんでした: ' + err.message, true);
+            setStatus('PDFを作成できませんでした。時間をおいてもう一度お試しください', true);
         } finally {
             btn.disabled = false; // 成功しても失敗しても最後に必ず実行される
             btn.classList.remove('is-busy');
@@ -2804,7 +2805,7 @@
         });
         if (titles.length > 15) {
             const li = document.createElement('li');
-            li.textContent = '※ 登録できるのは15曲までです（16曲目以降は入りません）';
+            li.textContent = '※ 登録できるのは15曲までです';
             list.append(li);
         }
         dialog.addEventListener('close', () => {
@@ -3000,7 +3001,7 @@
             previewNote.textContent = '';
         } catch (err) {
             console.error(err);
-            previewNote.textContent = 'プレビューを作れませんでした: ' + err.message;
+            previewNote.textContent = 'プレビューを表示できませんでした';
         } finally {
             rendering = false;
             previewBox.classList.remove('is-busy');
@@ -3230,7 +3231,7 @@
             const src = pdf ? pdfUrl : pdfPath;
             if (!src || !cfg?.setlist || !cfg?.stage) {
                 previewBox.hidden = false;
-                previewNote.textContent = '会場の PDF と座標を入れると、ここに出ます';
+                previewNote.textContent = '会場のPDFと各項目を設定すると、ここにプレビューが表示されます';
                 return;
             }
             DATA.templates[DATA.templateKey] = { ...cfg, label: label || 'お試し', venue_words: [], pdf: src, stage_image: stageImage || cfg.stage_image };

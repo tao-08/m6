@@ -444,7 +444,7 @@
     // 撮影日ごとに、どのライブ・日程に入れるかを選ぶ（合ったものは選んだ状態で、いつでも変えられる）
     for (const date of new Set(photos.map((p) => p.date))) {
       const group = photos.filter((p) => p.date === date);
-      const sel = el('select', { ariaLabel: 'ライブ' }, el('option', { value: '' }, '日程を選ぶ'),
+      const sel = el('select', { ariaLabel: 'ライブ' }, el('option', { value: '' }, '日程を選択'),
         ...days.map((d) => el('option', { value: d.id }, `${d.date ?? ''} ${d.label}`)));
       sel.value = group.every((p) => p.day === group[0].day) ? (group[0].day ?? '') : '';
       sel.onchange = () => {
@@ -454,7 +454,7 @@
         sortDay(day);
         render();
       };
-      out.push(el('p', { className: 'field' }, el('span', {}, `${date ?? '撮影日なし'}（${group.length}枚） `), sel));
+      out.push(el('p', { className: 'field' }, el('span', {}, `${date ?? '撮影日なし'}（${group.length}枚）`), sel));
     }
     const used = days.filter((d) => photos.some((p) => p.day === d.id));
     if (!used.some((d) => d.id === activeDay)) activeDay = used[0]?.id ?? null;
@@ -544,10 +544,10 @@
     };
     for (const d of days) {
       const over = d.bands.find((b) => b.images + queue.filter((p) => p.band === b.id).length > max);
-      if (over) return jump(d, over.id, `${over.name}の画像は ${max} 枚までです`);
+      if (over) return jump(d, over.id, `${over.name}の画像は${max}枚までです`);
     }
     const full = days.find((d) => d.liveImages + queue.filter((p) => p.band === LIVE && liveOf(p) === d.live).length > liveMax);
-    if (full) return jump(full, LIVE, `ライブの画像は ${liveMax} 枚までです`);
+    if (full) return jump(full, LIVE, `ライブの画像は${liveMax}枚までです`);
     sending = true;
     send.disabled = true;
     result.inert = true;
@@ -583,7 +583,8 @@
     send.disabled = false;
     result.inert = false;
     render();
-    note.textContent = `${done}枚をアップロードしました` + (error ? `。${queue.length - done}枚は失敗しました: ${error}` : '');
+    if (error) console.error(error);
+    note.textContent = `${done}枚をアップロードしました` + (error ? `（${queue.length - done}枚失敗）` : '');
   };
 
   // 選んだ写真が、ページ移動で消えないように

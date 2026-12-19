@@ -433,8 +433,8 @@ function setupTrackSearch() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'btn btn--ghost btn--sm';
-    btn.title = '↻ で、もう出た候補も探す';
-    btn.append(iconEl('restart_alt'), '出た候補を戻す');
+    btn.title = '表示済みの候補も含めて再検索';
+    btn.append(iconEl('restart_alt'), '表示済みをリセット');
     btn.addEventListener('click', () => { delete card.dataset.exclude; delete card.dataset.compared; btn.remove(); });
     return [btn];
   };
@@ -525,7 +525,7 @@ function setupTrackSearch() {
       card.dataset.compared = '1';
       if (card.classList.contains('song-card--se')) body.append('se', '1');
       retry.disabled = true;
-      message(results, '解析しています');
+      message(results, '解析中…');
       try {
         const res = await fetch('api_setlist_detect', { method: 'POST', headers: { 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content || '' }, body });
         const data = await res.json().catch(() => ({}));
@@ -547,7 +547,7 @@ function setupTrackSearch() {
     if (!results.hidden && !results.classList.contains('is-closing')) { closeResults(results); return; } // もう一度押したら閉じる
     const title = card.querySelector('[name$="[title]"]').value.trim();
     if (title === '') {
-      message(results, '先に曲名を入れてから探してください');
+      message(results, '曲名を入力してから検索してください');
       return;
     }
     const artistInput = card.querySelector('[data-song-artist]'); // SE には無い
@@ -594,7 +594,7 @@ function setupDetectFold() {
   const set = (folded, save = true) => {
     box.classList.toggle('is-folded', folded);
     bar.setAttribute('aria-expanded', String(!folded));
-    bar.setAttribute('aria-label', `${label}を${folded ? '出す' : '引っ込める'}`);
+    bar.setAttribute('aria-label', `${label}を${folded ? '開く' : '閉じる'}`);
     bar.title = bar.getAttribute('aria-label');
     if (save) try { localStorage.setItem('detectPlayerFolded', folded ? '1' : ''); } catch (e) { /* 保存できなくても無視 */ }
   };
@@ -905,8 +905,8 @@ function setupPreview() {
     if (btn.closest('.track-results')) { btn.remove(); return; } // 曲の検索結果では、聴けないと分かった ▶ を消す
     btn.disabled = true;
     btn.classList.add('is-none');
-    btn.title = '試聴がありません';
-    btn.setAttribute('aria-label', '試聴がありません');
+    btn.title = '試聴できません';
+    btn.setAttribute('aria-label', '試聴できません');
     btn.querySelector('.icon').textContent = 'music_off';
   };
   const fail = (text) => {
@@ -930,7 +930,7 @@ function setupPreview() {
         }
       } catch (err) {
         if (current === btn) stop();
-        fail(err.message || '試聴を探せませんでした');
+        fail(err.message || '試聴を取得できませんでした');
         return;
       }
     }

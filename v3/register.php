@@ -34,7 +34,7 @@ if (is_post()) {
 
     // ---- 入力チェック（文字数は DB の varchar の長さに合わせる） ----
     if (!preg_match('/^[A-Za-z0-9_\-]{3,25}$/', $v['login_id'])) {   // login_id varchar(25)
-        $errors[] = 'ログインIDは半角英数字3〜25文字にしてください 記号は _ と ‐ のみ使用できます';
+        $errors[] = 'ログインIDは半角英数字3〜25文字にしてください。記号は _ と ‐ のみ使えます。';
     }
     if ($v['name'] === '' || mb_strlen($v['name']) > 50) {           // name varchar(50)
         $errors[] = '名前を入力してください（50文字以内）';
@@ -132,13 +132,13 @@ render_header('新規登録');
         <label class="field"><span>招待コード</span>
             <input type="text" name="invite_code" autocomplete="off" required></label>
         <?php endif; ?>
-        <label class="field"><span>ログインID（半角英数字）</span>
-            <input type="text" name="login_id" value="<?= h($v['login_id']) ?>" autocomplete="username" maxlength="25" required></label>
-        <label class="field"><span>名前（フルネーム）</span>
+        <label class="field"><span>ログインID</span>
+            <input type="text" name="login_id" value="<?= h($v['login_id']) ?>" placeholder="半角英数字3〜25文字" autocomplete="username" maxlength="25" required></label>
+        <label class="field"><span>名前</span>
             <input type="text" name="name" value="<?= h($v['name']) ?>" placeholder="例：垰田圭吾" autocomplete="name" maxlength="50" required></label>
-        <label class="field"><span>パスワード（8文字以上）</span>
-            <input type="password" name="password" autocomplete="new-password" minlength="8" required></label>
-        <label class="field"><span>パスワード（確認）</span>
+        <label class="field"><span>パスワード</span>
+            <input type="password" name="password" placeholder="8文字以上" autocomplete="new-password" minlength="8" required></label>
+        <label class="field"><span>パスワードをもう一度</span>
             <input type="password" name="password_confirm" autocomplete="new-password" minlength="8" required></label>
         <?php /* 規約の「新規登録で同意したものとする」の根拠。別タブで開く（入力中の内容を消さないため） */ ?>
         <p class="muted small center">登録すると<a href="terms" class="text-link" target="_blank" rel="noopener">利用規約</a>と<a href="privacy" class="text-link" target="_blank" rel="noopener">プライバシーポリシー</a>に同意したものとします</p>

@@ -219,7 +219,7 @@
                 }));
                 // 書く文字の枠（○の位置とは別）。あれば別の枠として動かせる
                 if (isBox(v.text_box) && v.text) {
-                    out.push(rectItem(`choice_text.${g}.${name}`, `${groupLabel(g)}: ${name} →文字「${v.text}」の枠`, 'choicetext', v.text_box, () => {
+                    out.push(rectItem(`choice_text.${g}.${name}`, `${groupLabel(g)}：${name} →「${v.text}」の枠`, 'choicetext', v.text_box, () => {
                         const s = optSpec(cfg.choices[g][name]);
                         delete s.text_box;
                         writeOpt(g, name, s);
@@ -733,7 +733,7 @@
         out = panel;
         gtAmpsPanel();
         if (!it) {
-            panel.innerHTML = '<span class="muted small">Ctrlキーをホールドして正方形に編集。矢印キーで 0.5pt（Shift で 5pt）ずつ調整可。</span>';
+            panel.innerHTML = '<span class="muted small">Ctrlキーを押しながら編集すると正方形になります。矢印キーで0.5pt（Shift併用で5pt）ずつ調整できます。</span>';
             syncAdv();
             return;
         }
@@ -818,7 +818,7 @@
         } else {
             const s = document.createElement('span');
             s.className = 'muted small';
-            s.textContent = '線を1本ずつドラッグして合わせます。行・列を増やすときは JSON を書き換えてください。';
+            s.textContent = '線を1本ずつドラッグして調整できます。行・列の追加はJSON編集から行ってください。';
             panel.append(s);
         }
         if (it.choice) {
@@ -830,7 +830,7 @@
             textInput('選択肢の名前', name, (v) => {
                 if (v === name) return;
                 if (v in cfg.choices[g]) {
-                    note.textContent = `「${v}」はこのグループにもうあります。`;
+                    note.textContent = `「${v}」はすでにこのグループに登録されています。`;
                     drawPanel();
                     return;
                 }
@@ -840,7 +840,7 @@
             });
         }
         if (it.text) {
-            textInput('欄の名前（画面に出る）', it.text.label || '', (v) => { it.text.label = v; changed(true); });
+            textInput('表示ラベル', it.text.label || '', (v) => { it.text.label = v; changed(true); });
         }
         if (it.stamp) {
             // 空にすると図形だけ書く
@@ -888,7 +888,7 @@
         }
         if (it.id === 'stage') {
             // 部品（アンプ・マイク・人）の大きさの倍率。枠が大きいシートで自動配置がすかすかになるときに上げる
-            num('部品の大きさ（倍率）', () => cfg.stage_scale || 1, (v) => {
+            num('部品の倍率', () => cfg.stage_scale || 1, (v) => {
                 const s = Math.min(5, Math.max(0.3, r1(v)));
                 if (s === 1) delete cfg.stage_scale;
                 else cfg.stage_scale = s;
@@ -956,8 +956,8 @@
         cfg.stage_slots.push({ kind, box: [r1(cx - hw), r1(cy - hh), r1(cx + hw), r1(cy + hh)] });
         selectedId = `stage_slots.${cfg.stage_slots.length - 1}`;
         note.textContent = kind === 'amp'
-            ? 'アンプの枠を置きました。シートの四角に合わせてください。自動配置で、ここにアンプの名前を書きます。'
-            : 'モニターの枠を置きました。シートのモニターに合わせてください。自動配置で、この奥に人とマイクを置きます。';
+            ? 'アンプの枠を追加しました。シートの四角に合わせて調整してください（自動配置時にアンプ名が入ります）。'
+            : 'モニターの枠を追加しました。シートのモニターに合わせて調整してください（自動配置時はこの奥に人とマイクが入ります）。';
         changed(true);
     }
 
@@ -1059,7 +1059,7 @@
                 const right = x + w1 + w2;
                 t.note2 = [r1(right), r1(right + Math.abs(t.note[1] - t.note[0]))];
             }
-            note.textContent = '右にもう1組置きました。左の組が埋まったら、右の組の上から書きます。線をドラッグして合わせてください。';
+            note.textContent = '右側にもう1組追加しました。左が埋まると右の上から順に入力されます。線をドラッグして調整してください。';
         });
     }
 
@@ -1276,10 +1276,10 @@
         // 列を足す: 名前と置き方（○○の右 / 分数と同じ列）
         const wrap = document.createElement('div');
         wrap.className = 'ed-set';
-        const name = Object.assign(document.createElement('input'), { type: 'text', maxLength: 30, placeholder: '列の名前（例: コーラス/CD）' });
+        const name = Object.assign(document.createElement('input'), { type: 'text', maxLength: 30, placeholder: '列名（例：コーラス/CD）' });
         name.setAttribute('aria-label', '追加する列の名前');
-        const where = anchorSelect('追加する列の置き方');
-        if (isCol(t.time)) where.append(new Option('分数と同じ列（上下に分ける）', 'stack'));
+        const where = anchorSelect('追加する列の位置');
+        if (isCol(t.time)) where.append(new Option('分数と同じ列（上下分割）', 'stack'));
         const add = iconBtn('add', '列を追加', () => {
             const label = name.value.trim();
             if (label === '') {
@@ -1628,14 +1628,14 @@
             cfg = null;
             items = [];
             fillAddMenu();
-            note.textContent = '「見本にするテンプレート」を選んで座標を入れると、枠が出ます。';
+            note.textContent = '見本テンプレートを選んで座標を入力すると、枠が表示されます。';
             record();
                 draw();
             return;
         }
         try {
             const v = JSON.parse(text);
-            if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('{ } で囲んだ形にしてください');
+            if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('JSONは { } で囲んだ形式で入力してください');
             cfg = v;
             items = buildItems();
             if (!items.some((x) => x.id === selectedId)) selectedId = null;
@@ -1644,7 +1644,8 @@
             note.textContent = '';
             record();
             } catch (err) {
-            note.textContent = `JSON の書き方が間違っています（${err.message}）。直すまで枠は前のままです。`;
+            console.error(err);
+            note.textContent = 'JSONの形式が正しくありません。修正するまで前回の枠が表示されます。';
         }
         draw();
     }
@@ -1726,13 +1727,13 @@
         }
         // セット図に印刷済みのもの（セット図の枠があるときだけ）
         if (isBox(cfg?.stage)) {
-            if (!isBox(cfg.drum)) opt('drum', 'ドラムの枠（自動配置で避ける）');
+            if (!isBox(cfg.drum)) opt('drum', 'ドラムの枠（自動配置の対象外）');
             // 印刷済みのアンプ・モニターの枠は、セット図の枠の詳細設定（⚙）から足す（addSlot）
         }
         opt('text', '自由記入欄');
-        opt('stamp', '固定の文字（いつも書く）');
-        opt('shape', '図形（四角・丸）');
-        opt('choice', '選択肢のグループ（○で囲む・✓を書く）');
+        opt('stamp', '固定テキスト');
+        opt('shape', '図形');
+        opt('choice', '選択肢グループ（○・✓）');
     }
 
     /**
@@ -1759,7 +1760,7 @@
             // 標準の形: パート | 名前 の5行（名前が左のシートは「⇄ パートと名前を入れ替える」）
             cfg.members = { top: y(-50), row_h: 20, rows: 5, part: [x(-120), x(-60)], name: [x(-60), x(120)] };
             selectedId = 'members';
-            note.textContent = 'メンバー表を見えている所に置きました。線をドラッグしてシートの罫線に合わせてください。行数は下で変えられます。';
+            note.textContent = 'メンバー表を現在の表示位置に追加しました。線をドラッグしてシートの罫線に合わせてください。行数は下で変えられます。';
         } else if (what === 'setlist') {
             // 標準の形: 曲順 | 曲名 | 音響 | 照明 の10行（幅 320pt）
             cfg.setlist = {
@@ -1767,11 +1768,11 @@
                 no: [x(-160), x(-130)], title: [x(-130), x(40)], sound: [x(40), x(100)], light: [x(100), x(160)],
             };
             selectedId = 'setlist';
-            note.textContent = 'セットリストを見えている所に置きました。不要な列は下のボタンで消せます。';
+            note.textContent = 'セットリストを現在の表示位置に追加しました。不要な列は下のボタンで消せます。';
         } else if (what === 'stage') {
             cfg.stage = [x(-150), y(-100), x(150), y(100)];
             selectedId = 'stage';
-            note.textContent = 'セット図の枠を見えている所に置きました。シートのセット図の四角に合わせてください。';
+            note.textContent = 'セット図の枠を現在の表示位置に追加しました。シートのセット図の四角に合わせてください。';
         } else if (what.startsWith('field:')) {
             const k = what.slice(6);
             const narrow = ['year', 'month', 'day', 'order'].includes(k); // 数字だけの欄は小さく
@@ -1779,7 +1780,7 @@
             cfg.fields = cfg.fields && typeof cfg.fields === 'object' ? cfg.fields : {};
             cfg.fields[k] = { box: [r1(cx - hw), r1(cy - 7), r1(cx + hw), r1(cy + 7)], size: 11, align: narrow ? 'center' : 'left' };
             selectedId = `fields.${k}`;
-            note.textContent = `「${FIELD_LABELS[k]}」を見えている所に置きました。ドラッグで合わせてください。`;
+            note.textContent = `「${FIELD_LABELS[k]}」を現在の表示位置に追加しました。ドラッグで合わせてください。`;
         } else if (what === 'drum') {
             cfg.drum = [x(-35), y(-20), x(35), y(20)];
             selectedId = 'drum';
@@ -1790,12 +1791,12 @@
             while (cfg.texts.some((t) => t.key === `text${n}`)) n++;
             cfg.texts.push({ key: `text${n}`, label: `新しい欄${n}`, box: [r1(cx - 60), r1(cy - 8), r1(cx + 60), r1(cy + 8)], size: 10 });
             selectedId = `texts.${cfg.texts.length - 1}`;
-            note.textContent = `「新しい欄${n}」を見えている所に置きました。名前は下で直せます。`;
+            note.textContent = `「新しい欄${n}」を現在の表示位置に追加しました。名前は下で直せます。`;
         } else if (what === 'stamp') {
             cfg.stamps = Array.isArray(cfg.stamps) ? cfg.stamps : [];
             cfg.stamps.push({ text: '文字', box: [r1(cx - 50), r1(cy - 7), r1(cx + 50), r1(cy + 7)], size: 10 });
             selectedId = `stamps.${cfg.stamps.length - 1}`;
-            note.textContent = '固定の文字を見えている所に置きました。書く文字は下で直せます。';
+            note.textContent = '固定の文字を現在の表示位置に追加しました。書く文字は下で直せます。';
         } else if (what === 'shape') {
             // 文字の無い固定の文字 = 図形だけ書く
             cfg.stamps = Array.isArray(cfg.stamps) ? cfg.stamps : [];
@@ -1833,7 +1834,7 @@
 
     async function renderPdf() {
         if (!pdfBytes) {
-            note.textContent = '会場の PDF を選ぶと、ここに出ます。';
+            note.textContent = '会場のPDFを選択するとここに表示されます。';
             return;
         }
         note.textContent = 'PDF を読み込み中…';
@@ -1862,10 +1863,11 @@
             await task.destroy();
             pdfScale = scale;
             wrap.style.aspectRatio = `${pw} / ${ph}`;
-            note.textContent = cfg ? '' : '「見本にするテンプレート」を選んで座標を入れると、枠が出ます。';
+            note.textContent = cfg ? '' : '見本テンプレートを選んで座標を入力すると、枠が表示されます。';
         } catch (err) {
             pdfScale = 0;
-            note.textContent = `PDF を表示できませんでした（${err.message}）`;
+            console.error(err);
+            note.textContent = 'PDFを表示できませんでした';
         }
         draw();
         queuePreview(); // セット図の背景の切り抜きが新しい PDF になった
@@ -1949,7 +1951,7 @@
         const missing = REQUIRED_PARTS.filter((k) => !hasMain(k));
         if (cfg && missing.length) {
             e.preventDefault();
-            note.textContent = `${missing.map((k) => MAIN_PARTS[k]).join(' / ')} がありません。「＋ 枠を追加」から出してください。`;
+            note.textContent = `${missing.map((k) => MAIN_PARTS[k]).join(' / ')} が未配置です。「＋ 枠を追加」から配置してください。`;
             note.scrollIntoView({ block: 'center', behavior: 'smooth' });
             return;
         }
@@ -2018,7 +2020,7 @@
         fetch(DATA.pdf).then((r) => r.arrayBuffer()).then((b) => {
             pdfBytes = new Uint8Array(b);
             renderPdf();
-        }).catch(() => { note.textContent = '今の PDF を読み込めませんでした。'; });
+        }).catch(() => { note.textContent = '現在のPDFを読み込めませんでした。'; });
     } else {
         renderPdf();
     }

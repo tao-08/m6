@@ -151,7 +151,7 @@ function setupImportPreview() {
       input.classList.toggle('is-ok', !!key && !dup);
       input.classList.toggle('is-similar', dup);
       input.classList.toggle('is-new', !key && include);
-      input.title = dup ? `同じ名簿を ${usedBy[key].length} つの枠で選んでいます: ${usedBy[key].join(' / ')}` : '';
+      input.title = dup ? `同じ名簿を ${usedBy[key].length} つの枠で選択中です（${usedBy[key].join('・')}）` : '';
     });
 
     // 名簿側: どの枠にも選ばれていない（= 登録されない）行を薄くして ⚠ を出す
@@ -447,10 +447,10 @@ function setupMergeToggle() {
       warn.hidden = !hit;
       if (hit) overwrites++;
     });
-    note.textContent = chosen ? 'このライブの日程をすべて、選んだライブへ移します（このライブは消えます）' : '';
+    note.textContent = chosen ? 'このライブの日程を選択先へすべて移動し、このライブ自体は削除します' : '';
     if (chosen) {
       form.dataset.confirm = `このライブを「${btn.dataset.year}年度 ${btn.dataset.name}」に統合します。`
-        + (overwrites ? `\n統合先にもある日程が ${overwrites} 件あります（両方にバンドがいれば、次の画面でバンドごとに残す・統合・捨てるを選べます）。` : '')
+        + (overwrites ? `\n統合先と重なる日程が ${overwrites} 件あります。バンドごとの統合方法は次の画面で選べます。` : '')
         + '\n元に戻せません。よろしいですか？';
     } else {
       delete form.dataset.confirm;
@@ -487,7 +487,7 @@ function setupMergeToggle() {
     const exists = !!btn.dataset.labels && btn.dataset.labels.split('・').includes(label);
     flash.hidden = !exists;
     if (exists) {
-      msgs.push(`⚠ 「${label}」は登録済みです（「上書き」にチェックすると置き換え）`);
+      msgs.push(`⚠ 「${label}」は登録済みです。「上書き」にチェックすると置き換えられます`);
     }
     if (year !== null && String(year) !== btn.dataset.year) {
       msgs.push(`⚠ 開催日は${year}年度ですが、${btn.dataset.year}年度のライブに統合します`);

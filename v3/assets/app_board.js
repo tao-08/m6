@@ -33,7 +33,7 @@ function setupBoardMute() {
     } catch (err) {
       console.error('ミュートの通信エラー:', err);
       paint(before);
-      toastText('ミュートを保存できませんでした。ページを再読み込みしてやり直してください');
+      toastText('ミュート設定を保存できませんでした。再読み込みしてお試しください');
     } finally {
       pending = false;
     }
@@ -273,7 +273,7 @@ function setupLikes() {
     } catch (err) {
       console.error('お気に入りの通信エラー:', err);
       paint(api, id, before.liked, before.count); // 失敗したので押す前に戻す
-      toastText('お気に入りを保存できませんでした。ページを再読み込みしてやり直してください');
+      toastText('お気に入りを保存できませんでした。再読み込みしてお試しください');
     } finally {
       pending.delete(key);
     }

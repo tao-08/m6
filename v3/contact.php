@@ -74,7 +74,7 @@ render_header('問い合わせ・要望');
     <div>
         <p class="eyebrow">Contact</p>
         <h1 class="display">問い合わせ・要望</h1>
-        <p class="muted">サイトへの要望や不具合、データの間違いなどを匿名で管理者に送信できます。</p>
+        <p class="muted">サイトへの要望や不具合、データの間違いなどを匿名でも管理者に送信できます。</p>
     </div>
 </section>
 

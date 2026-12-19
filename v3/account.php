@@ -136,7 +136,7 @@ render_header('アカウント設定');
     <?php if (!$myMember): ?>
     <form method="post" class="card form-card" data-unsaved data-autoform>
         <h2 class="section-title section-title--card">プロフィール</h2>
-        <p class="muted small">まだメンバーと紐付いていません。管理者に依頼してください。紐付けるとマイページが使えます。</p>
+        <p class="muted small">まだメンバーと紐付いていません。管理者に依頼すると、マイページが使えるようになります。</p>
         <?= csrf_field() ?><input type="hidden" name="action" value="profile">
         <label class="field"><span>名前</span><input autocomplete="name" name="name" value="<?= h($account['name']) ?>" maxlength="50" required></label>
         <div class="form-actions"><button class="btn btn--primary btn--sm" type="submit">保存</button></div>
@@ -198,7 +198,7 @@ render_header('アカウント設定');
         </label>
         <form method="post" data-unsaved data-autoform data-push-form>
             <?= csrf_field() ?><input type="hidden" name="action" value="push_prefs">
-            <label class="check" title="掲示板の通知設定で通知される書き込み"><input type="hidden" name="push_board" value="0"><input type="checkbox" name="push_board" value="1"<?= $account['push_board'] ? ' checked' : '' ?>> <?= icon('forum') ?> 掲示板</label>
+            <label class="check" title="通知設定の対象になる書き込み"><input type="hidden" name="push_board" value="0"><input type="checkbox" name="push_board" value="1"<?= $account['push_board'] ? ' checked' : '' ?>> <?= icon('forum') ?> 掲示板</label>
             <label class="check"><input type="hidden" name="push_important" value="0"><input type="checkbox" name="push_important" value="1"<?= $account['push_important'] ? ' checked' : '' ?>> <?= icon('priority_high') ?> 重要なお知らせ</label>
             <label class="check"><input type="hidden" name="push_notice" value="0"><input type="checkbox" name="push_notice" value="1"<?= $account['push_notice'] ? ' checked' : '' ?>> <?= icon('campaign') ?> その他のお知らせ</label>
             <div class="form-actions"><button class="btn btn--primary btn--sm" type="submit">保存</button></div>
@@ -209,9 +209,7 @@ render_header('アカウント設定');
         <h2 class="section-title section-title--card">表示・集計</h2>
         <?= csrf_field() ?><input type="hidden" name="action" value="prefs">
         <label class="check"><input type="hidden" name="hide_retired" value="0"><input type="checkbox" name="hide_retired" value="1"<?= $account['hide_retired_suggest'] ? ' checked' : '' ?>> 退会した人を入力時の候補に出さない</label>
-        <p class="muted small">名前の編集時に出る候補から退会した人を表示しません。</p>
         <label class="check"><input type="hidden" name="show_back_button" value="0"><input type="checkbox" name="show_back_button" value="1"<?= $account['show_back_button'] ? ' checked' : '' ?>> 戻るボタンを表示する</label>
-        <p class="muted small">画面左下の戻るボタンを表示します。</p>
         <label class="check"><input type="hidden" name="count_upcoming" value="0"><input type="checkbox" name="count_upcoming" value="1"<?= $account['count_upcoming'] ? ' checked' : '' ?>> 予定されているライブを集計に含む</label>
         <div class="form-actions"><button class="btn btn--primary btn--sm" type="submit">保存</button></div>
     </form>

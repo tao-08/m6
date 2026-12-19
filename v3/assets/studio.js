@@ -652,8 +652,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = StudioCore
             if (r.ok) { open = r.json.open; render(); } else toast(r.json.error || '変更できませんでした');
           },
         }))),
-      btn('共有リンク', 'link', () => copy(shareUrl, '共有リンク'), 'btn btn--sm', { title: 'ログイン不要。全バンドが回答可能' }),
-      btn('部員用', 'person', () => copy(boot.memberUrl, '部員用リンク'), 'btn btn--sm', { title: 'ログインした部員が自分のバンドだけ回答' }),
+      btn('共有リンク', 'link', () => copy(shareUrl, '共有リンク'), 'btn btn--sm', { title: 'ログイン不要で全バンドが回答できます' }),
+      btn('部員用', 'person', () => copy(boot.memberUrl, '部員用リンク'), 'btn btn--sm', { title: 'ログイン中の部員が自分のバンドのみ回答できます' }),
       btn('', 'refresh', async () => {
         if (!confirm('共有リンクを作り直します。今のリンクは使えなくなります。')) return;
         const r = await api({ action: 'token' });
@@ -710,7 +710,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = StudioCore
     const chips = el('div', { class: 'std-sum' },
       warn.clash ? el('span', { class: 'std-chip is-clash', 'data-tip': '同じ時間に同じメンバー' }, icon('error'), `重複 ${warn.clash}`) : null,
       warn.late ? el('span', { class: 'std-chip is-clash', 'data-tip': '出演日のライブより後' }, icon('event_busy'), `ライブ後 ${warn.late}`) : null,
-      warn.move ? el('span', { class: 'std-chip is-move', 'data-tip': '連続で練習するメンバーの部屋が変更' }, icon('directions_walk'), `移動 ${warn.move}`) : null,
+      warn.move ? el('span', { class: 'std-chip is-move', 'data-tip': '連続練習するメンバーの部屋が変わります' }, icon('directions_walk'), `移動 ${warn.move}`) : null,
       unNeeded.length ? el('span', { class: 'std-chip' }, icon('pending'), `未配置 ${unNeeded.length}`) : null,
       !warn.clash && !warn.late && !warn.move && !unNeeded.length && pos.size ? el('span', { class: 'std-chip is-need' }, icon('check_circle'), 'OK') : null);
 
@@ -778,9 +778,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = StudioCore
     if (b && needOf(id) === 0) cls.push('is-no');
     // ツールチップ（長押し・マウスを乗せると出る）に警告の理由を出す
     const tips = [];
-    if (w?.clash.length) tips.push(`重複: ${[...new Set(w.clash)].join('・')}`);
+    if (w?.clash.length) tips.push(`重複している人：${[...new Set(w.clash)].join('・')}`);
     if (w?.late) tips.push('出演日のライブより後');
-    if (w?.move.length) tips.push(`移動: ${[...new Set(w.move)].join('・')}`);
+    if (w?.move.length) tips.push(`部屋移動がある人：${[...new Set(w.move)].join('・')}`);
     if (w?.early) tips.push('前日のライブより前');
     // data-drop = ここに落とせる / data-drag = これを掴める（バンドがいるセルだけ）。詳しくは「ドラッグ移動」の節
     return el('td', { class: cls.join(' '), title: tips.join('\n') || (b ? b.members.map((m) => m.name).join('・') : null), onclick: () => onCell(key),
@@ -1075,7 +1075,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = StudioCore
     change((s) => { s.cells = res.cells; });
     const warn = analyze(state, BANDS);
     const msgs = [];
-    if (res.unplaced.length) msgs.push(`未配置 ${res.unplaced.length}（枠が不足）`);
+    if (res.unplaced.length) msgs.push(`枠が足りず ${res.unplaced.length} バンドを配置できませんでした`);
     if (warn.move) msgs.push(`移動 ${warn.move}`);
     toast(msgs.length ? msgs.join(' / ') : '配置しました', { label: '元に戻す', run: undo });
   }
@@ -1198,7 +1198,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = StudioCore
     const need = [...BANDS.keys()].filter(isNeeded).length;
     const short = need - cap;
     const capChip = el('div', { class: 'std-sum' },
-      el('span', { class: `std-chip ${short > 0 ? 'is-clash' : 'is-need'}`, 'data-tip': `入る数 ${cap}（枠×部屋）／必要なバンド ${need}` },
+      el('span', { class: `std-chip ${short > 0 ? 'is-clash' : 'is-need'}`, 'data-tip': `枠数 ${cap}（時間帯×部屋）／希望バンド ${need}` },
         icon(short > 0 ? 'error' : 'check_circle'), short > 0 ? `${short}枠不足 ${cap} / ${need}` : `枠 ${cap} / ${need}`));
     return el('div', {}, settings, capChip, list, add);
   }

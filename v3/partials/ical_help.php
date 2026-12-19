@@ -47,8 +47,8 @@ $branches = [
     'other' => [
         ['title' => 'Google / iPhone と連携できるか確認', 'html' =>
             '<ul>'
-            . '<li>カレンダーアプリから Google / iCloud を経由して取り込めることがあります</li>'
-            . '<li>カレンダーアプリで Google / iCloud と連携させて、予定をアカウントに保存<br>→ 戻って Google / iPhone の説明を選択</li>'
+            . '<li>カレンダーアプリによっては、Google や iCloud を経由して取り込めます</li>'
+            . '<li>アプリ側で Google / iCloud と連携して予定を保存し、戻って Google / iPhone の説明を選ぶ</li>'
             . '</ul>'
             . '<p class="muted small">連携できない人は次へ</p>'],
         ['title' => '画像から取り込み', 'html' =>

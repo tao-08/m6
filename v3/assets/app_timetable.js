@@ -933,13 +933,13 @@ function setupPicks() {
       const res = await postJson('api_instrument', { short_name: shortName, name });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.error) {
-        showError(data.error || '追加できませんでした。ページを再読み込みしてやり直してください');
+        showError(data.error || '追加できませんでした。再読み込みしてお試しください');
         return;
       }
       addInstrumentOption(data);
       finish(String(data.instrument_id));
     } catch {
-      showError('通信できませんでした。もう一度押してください');
+      showError('通信できませんでした。時間をおいてもう一度お試しください');
     } finally {
       submit.disabled = false;
     }

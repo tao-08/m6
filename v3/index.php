@@ -254,7 +254,7 @@ render_header('ライブ一覧', 'lives');
 <?php if ($flagged): ?>
     <section class="card check-list" data-check-list>
         <h2 class="section-title section-title--card section-title--tool"><?= icon('flag', 'icon--fill flag-icon') ?>確認依頼が届いています
-            <button type="button" class="info-tip" data-tip="メンバーが未登録のバンドは、そのライブに関係する学年（現役の学年の前後3年、OB出演時は出演者の学年）の方に表示されています。情報をお持ちの方は情報提供にご協力お願いします。" aria-label="補足を表示"><?= icon('info') ?></button></h2>
+            <button type="button" class="info-tip" data-tip="メンバーが未登録のバンドは、そのライブに関係する学年（現役の前後3年。OB出演時は出演者の学年）の方に表示されています。詳細をご存じの方は、登録やご連絡にご協力ください。" aria-label="補足を表示"><?= icon('info') ?></button></h2>
         <ul>
             <?php foreach ($flagged as $f): ?>
                 <li data-check-item><div class="check-list__text"><a href="band?id=<?= (int)$f['band_id'] ?>"><?= h($f['name']) ?></a>

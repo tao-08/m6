@@ -314,7 +314,7 @@ render_header('セッティングシート作成', $blank ? 'tools' : 'lives');
         </div>
         <!-- 1曲 = 1行。中身は JS が state.songs から作る -->
         <ol class="setlist" data-songs></ol>
-        <p class="muted small"><?= icon('tune') ?> で音響・照明等の希望が記入できます。<span data-time-note><br><?= icon('search') ?> 曲を検索して演奏時間を自動で入力します。</span></p>
+        <p class="muted small"><?= icon('tune') ?> で音響・照明等の希望を記入できます。<span data-time-note><br><?= icon('search') ?> 曲を検索して演奏時間を自動で入力できます。</span></p>
 
         <p class="small" data-rows-note></p>
     </section>
@@ -353,7 +353,7 @@ render_header('セッティングシート作成', $blank ? 'tools' : 'lives');
 <dialog class="modal" data-register-dialog aria-labelledby="register-title">
     <form method="dialog" class="modal__body">
         <h3 id="register-title" class="modal__title"><?= icon('queue_music') ?> セットリストを登録しますか？</h3>
-        <p class="muted small">次の画面で1曲ごとに楽曲情報と演奏者を登録してデータベースに保存できます。ライブが終わるまで非公開にするかどうかも選択できます。</p>
+        <p class="muted small">次の画面で曲ごとの情報や演奏者を保存できます。ライブ終了まで非公開にすることもできます。</p>
         <ol class="modal__list" data-register-list></ol>
         <div class="form-actions">
             <button type="submit" class="btn btn--ghost" value="no">いいえ</button>

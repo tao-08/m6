@@ -35,7 +35,7 @@ function setupConfirm() {
     });
     const target = form.dataset.dirtyCheck && document.getElementById(form.dataset.dirtyCheck);
     if (target && initial.has(target) && initial.get(target) !== snapshot(target)) {
-      message = '⚠ 保存していない変更があります。続けると変更は失われます。\n\n' + message;
+      message = '⚠ 未保存の変更があります。このまま続けると変更が破棄されます。\n\n' + message;
     }
     if (!confirm(message)) e.preventDefault();
   });
@@ -48,7 +48,7 @@ function setupConfirm() {
     screen.className = 'loading';
     screen.dataset.busyScreen = '';
     screen.setAttribute('role', 'status');
-    screen.innerHTML = '<span class="loading__spinner" aria-hidden="true"></span><p class="loading__title">処理中</p>';
+    screen.innerHTML = '<span class="loading__spinner" aria-hidden="true"></span><p class="loading__title">処理中…</p>';
     document.body.append(screen);
   });
   // <form data-once> … 送信中の2回目以降（ダブルクリック・画像が重いときの押し直し）を止める。同じ投稿が複数できるのを防ぐ
@@ -209,7 +209,7 @@ function setupAutoform() {
   const forms = [...document.querySelectorAll('form[data-autoform]')];
   if (forms.length === 0) return;
   document.body.dataset.tipLazy = ''; // この後で data-tip を作るので、setupTip に準備してもらう
-  const TEXT = { saved: '保存しました', saving: '保存中', dirty: '未保存', error: '保存できませんでした' };
+  const TEXT = { saved: '保存しました', saving: '保存中…', dirty: '未保存', error: '保存できませんでした' };
   const ICON = { saved: 'cloud_done', saving: 'sync', dirty: 'pending', error: 'cloud_off' }; // タイムテーブル作成の保存マーク（雲）と同じ
 
   const status = document.createElement('div');

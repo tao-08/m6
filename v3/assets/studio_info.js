@@ -273,7 +273,7 @@
         coords.value = lat.toFixed(6) + ', ' + lng.toFixed(6);
         coords.dispatchEvent(new Event('change', { bubbles: true })); // 値を JS で入れたので、自動保存（10.）にも知らせる
       } catch (e) {
-        alert('座標を取得できませんでした');
+        alert('位置情報を取得できませんでした');
       } finally {
         btn.disabled = false; // finally = 成功しても失敗しても最後に必ず実行される
       }
@@ -380,7 +380,7 @@
         out.append(el('p', 'sinfo-sim__save', d.name + '適用中' + (diff > 0 ? '（' + yen(diff) + ' お得）' : '')));
       } else if (d) {
         // 区分を選んだのに、この曜日では使えない → 通常料金で計算したことを知らせる
-        out.append(el('p', 'sinfo-sim__warn', d.name + 'は' + DAY_ONLY[d.day] + '（通常料金で計算）'));
+        out.append(el('p', 'sinfo-sim__warn', d.name + 'は' + DAY_ONLY[d.day] + 'のため通常料金で計算'));
       }
 
       // ---- +1時間延長したら（差額と1人あたりの差額） ----
@@ -391,7 +391,7 @@
       if (r.missing) {
         // 何もしない（下の注意だけ出す）
       } else if (ext.missing) {
-        extBox.append(el('span', 'muted', '+1時間延長: 料金未登録'));
+        extBox.append(el('span', 'muted', '+1時間延長：料金未登録'));
       } else {
         const diff = ext.total - r.total;
         extBox.append(
@@ -502,7 +502,7 @@
       packs: (p) => p.packs.map((r) => r.name + ': ' + where(r) + ' ' + clock(r.start_min) + '〜' + clock(r.end_min)
         + (r.minutes ? ' のうち ' + hm(r.minutes) : '') + ' ' + price(r)),
       rentals: (p) => p.rentals.map((r) => r.name + ' ' + yen(r.price) + (r.per_hour ? '/h' : '/回')),
-      equipment: (p) => p.equipment.map((r) => (r.rooms.length ? r.rooms.join('・') + ' ' : '') + r.category + ': ' + equipText(r) + (r.quantity !== 1 ? ' × ' + r.quantity : '')),
+      equipment: (p) => p.equipment.map((r) => (r.rooms.length ? r.rooms.join('・') + ' ' : '') + r.category + '：' + equipText(r) + (r.quantity !== 1 ? ' × ' + r.quantity : '')),
     };
 
     // ---- 「AIで編集」のプレビュー: 今の内容（current）と提案を比べて、変わったところだけを出す ----
@@ -589,7 +589,7 @@
       body.replaceChildren();
       const edit = p.edit === true; // 編集の提案か（changed の項目だけを、今との差で出す）
       if (!p.found && !edit) {
-        body.append(el('p', 'sinfo-sim__warn', '情報が見つかりませんでした。サイトの URL を入れてから試すと見つかりやすくなります'));
+        body.append(el('p', 'sinfo-sim__warn', '情報が見つかりませんでした。公式サイトのURLを入力して再度お試しください'));
       }
       let any = false;
       Object.keys(SECTIONS).forEach((key) => {
@@ -640,7 +640,7 @@
       if (p.caution) body.append(el('p', 'sinfo-sim__warn', p.caution));
       if (p.sources.length) {
         const src = el('div', 'sinfo-ai__src muted small');
-        src.append(el('span', '', '出典: '));
+        src.append(el('span', '', '出典：'));
         p.sources.forEach((u) => {
           const a = el('a', '', new URL(u).hostname); // 長い URL はドメインだけ見せる
           a.href = u; // サーバーで http(s) だけに絞ってある
@@ -758,7 +758,7 @@
       form.hidden = true;
       // 待ち時間（数十秒〜1分）を秒で見せる。setInterval = 決まった間隔でくり返し実行
       const t0 = Date.now();
-      const verb = mode === 'edit' ? '編集しています' : images.length ? '読んでいます' : '調べています'; // 画像があれば画像だけを読む（検索しない）
+      const verb = mode === 'edit' ? '編集中' : images.length ? '読み込み中' : '検索中'; // 画像があれば画像だけを読む（検索しない）
       const tick = () => { status.textContent = verb + '… ' + Math.round((Date.now() - t0) / 1000) + '秒'; };
       tick();
       const timer = setInterval(tick, 1000);
@@ -787,7 +787,7 @@
           headers: { 'X-CSRF-Token': box.dataset.csrf },
           body: fd,
         });
-        const data = await res.json().catch(() => ({ error: 'サーバーの返事を読めませんでした' }));
+        const data = await res.json().catch(() => ({ error: '応答を読み取れませんでした。もう一度お試しください' }));
         // 編集で何も変わらないとき（422）は、失敗ではなく「変更なし」のお知らせ。サーバーのメッセージをそのまま見せる
         if (!res.ok || !data.ok) throw new Error(data.error || 'HTTP ' + res.status);
         show(data.proposal);

@@ -22,7 +22,7 @@ function setupKanaAi() {
     try {
       const res = await postJson('api_artist_kana', { name });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.kana) throw new Error(data.error || 'AI の呼び出しに失敗しました');
+      if (!res.ok || !data.kana) throw new Error(data.error || '読み仮名を取得できませんでした');
       kanaInput.value = data.kana;
       // 値を JS で入れただけでは input イベントが出ない → 未保存の警告（form[data-unsaved]）が気づけるように出す
       kanaInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -118,7 +118,7 @@ function setupEntrySheet() {
     const list = document.querySelector('[data-merge-list]');
     const rows = [...document.querySelectorAll('.table--entry .entry__select input:checked')].map((cb) => cb.closest('tr'));
     if (rows.length < 2) {
-      list.textContent = '2人以上を選んでください';
+      list.textContent = '2人以上選択してください';
       return;
     }
     list.replaceChildren(...rows.map((tr) => {
@@ -403,7 +403,7 @@ function setupLiveImageEdit(edit) {
     // 今回選んだ分を足す（上限を超える分は入れない）
     for (const f of [...input.files]) { if (isAudio(f) || room() > 0) picked.items.add(f); }
     sync();
-    if (over) note.textContent = `${max} 枚までです`;
+    if (over) note.textContent = `${max}枚までです`;
   });
   // 削除のチェックを外すと空きが減るので数え直す
   edit.querySelectorAll('[data-live-img-remove]').forEach((c) => c.addEventListener('change', update));
@@ -753,7 +753,7 @@ function setupChapterBulk() {
       btn.disabled = true;
       const body = { live_id: Number(btn.closest('[data-chapter-live]').dataset.chapterLive), band_id: Number(btn.dataset.band), key: btn.dataset.chapterOne };
       try {
-        if (!(await apiPost('api_chapter_bulk', body, '解析を始められませんでした')).count) throw new Error('解析できません');
+        if (!(await apiPost('api_chapter_bulk', body, '解析を始められませんでした')).count) throw new Error('解析対象がありませんでした');
       } catch (e) {
         flashToast(e.message, 'error');
         btn.disabled = false;

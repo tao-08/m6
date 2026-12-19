@@ -763,11 +763,11 @@
       else { if (run.length) runs.push(run); run = []; }
     }
     if (run.length) runs.push(run);
-    if (!runs.length) return { bars: [], warnings: [], error: 'TAB の行（e|--3--5-| の形）が見つかりません' };
+    if (!runs.length) return { bars: [], warnings: [], error: 'TAB譜の行が見つかりませんでした（例：e|--3--5-|）' };
     const bars = [];
     const warnings = [];
     for (const r of runs) {
-      if (r.length % strings !== 0) return { bars: [], warnings, error: `${strings}弦の TAB ではありません（${r.length}行）` };
+      if (r.length % strings !== 0) return { bars: [], warnings, error: `${strings}弦のTAB譜ではありません（${r.length}行検出）` };
       for (let g = 0; g < r.length; g += strings) {
         const rows = r.slice(g, g + strings).map((l) => l.slice(l.indexOf('|') + 1));
         const width = Math.max(...rows.map((x) => x.length));
@@ -788,7 +788,7 @@
                 let num = ch;
                 if (/\d/.test(row[x + 1] || '') && x + 1 < b) { num += row[x + 1]; x++; }
                 fret = Number(num);
-                if (fret > 24) { warnings.push(`${fret} フレットは読めませんでした`); fret = null; }
+                if (fret > 24) { warnings.push(`${fret}フレットを読み取れませんでした`); fret = null; }
               } else if (ch === 'x' || ch === 'X') fret = -1;
               if (fret !== null) notes[Math.min(stepsPerBar - 1, Math.round((at - a) / (b - a) * stepsPerBar)) * 100 + str] = fret;
             }
@@ -1357,7 +1357,7 @@
   secN.max = '64';
   secN.inputMode = 'numeric';
   secN.placeholder = '+小節';
-  secN.title = '小節数を入れてセクションを押すと、後ろに挿入';
+  secN.title = '小節数を入力してセクションを選ぶと後ろに挿入できます';
   secN.setAttribute('aria-label', '挿入する小節数');
   secPick.appendChild(secN);
   const targetBar = () => (sel ? sel.b : Math.max(0, clock ? barAt(clock.time()) : 0));
@@ -1371,7 +1371,7 @@
     const i = targetBar();
     const n = Math.min(64, Math.floor(Number(secN.value)) || 0);
     if (n >= 1) {
-      if (st.bars.length + n > MAX_BARS) { flashToast('小節は最大' + MAX_BARS + 'です', 'error'); return; }
+      if (st.bars.length + n > MAX_BARS) { flashToast('小節数は最大' + MAX_BARS + '小節です', 'error'); return; }
       const at = i + 1;
       const bars = Array.from({ length: n }, newBar);
       bars[0].s = b.dataset.sec;
@@ -2360,7 +2360,7 @@
   pad.addEventListener('mousedown', (e) => e.preventDefault());
 
   function insertBar(at, ...bars) {
-    if (st.bars.length + bars.length > MAX_BARS) { flashToast('小節は最大' + MAX_BARS + 'です', 'error'); return; }
+    if (st.bars.length + bars.length > MAX_BARS) { flashToast('小節数は最大' + MAX_BARS + '小節です', 'error'); return; }
     st.bars.splice(at, 0, ...bars);
     sel = null;
     recompute(); renderGrid(); commit();
@@ -2506,7 +2506,7 @@
     else {
       note.appendChild(kbFitRow(kbBtn('10+', 'tens:1', 'tab-pad__sm', '10〜19フレット'), kbBtn('20+', 'tens:2', 'tab-pad__sm', '20〜24フレット'),
         kbBtn('x', 'fret:-1', 'tab-pad__sm', 'ミュート（x）'), kbBtn('休符', 'rest', 'tab-pad__sm', '休符（r）'),
-        kbBtn('和音', 'chordmode', 'tab-pad__sm', '和音: 同じ位置に重ねる（c）'), ...moveBtns));
+        kbBtn('和音', 'chordmode', 'tab-pad__sm', '和音：同じ位置に重ねる（c）'), ...moveBtns));
     }
     pad.appendChild(note);
 
@@ -3195,7 +3195,7 @@
     async function openSearch(action) {
       const seq = ++searchSeq;
       searchTitle.textContent = action === 'yt_search' ? '動画検索' : 'BPM AI推定';
-      searchStatus.textContent = action === 'bpm_ai' ? '検索中…（十数秒かかります）' : '検索中…';
+      searchStatus.textContent = action === 'bpm_ai' ? '検索中…（少し時間がかかります）' : '検索中…';
       searchList.replaceChildren();
       if (!searchDlg.open) searchDlg.showModal();
       try {
@@ -3221,7 +3221,7 @@
               inputs.youtube.dispatchEvent(new Event('input', { bubbles: true }));
               inputs.youtube.dispatchEvent(new Event('change', { bubbles: true }));
               searchDlg.close();
-              flashToast('反映しました（保存はまだです）');
+              flashToast('反映しました。確定するには保存してください');
             });
           } else {
             // 主な値は信頼度、別案（倍・半分）はその旨を添える
@@ -3233,7 +3233,7 @@
             b.addEventListener('click', () => {
               setBpm(Number(it.bpm));
               searchDlg.close();
-              flashToast('反映しました（保存はまだです）');
+              flashToast('反映しました。確定するには保存してください');
             });
           }
           li.appendChild(b);
@@ -3520,7 +3520,7 @@
   function showImport(r, label) {
     imported = r;
     const notes = r.bars.reduce((n, b) => n + (b.n || []).length, 0);
-    importStatus.textContent = `${label}: ${r.bars.length}小節 / ${notes}音${(r.notes || r.warnings || []).length ? ' · ' + (r.notes || r.warnings).join(' / ') : ''}`;
+    importStatus.textContent = `${label}：${r.bars.length}小節・${notes}音${(r.notes || r.warnings || []).length ? ' · ' + (r.notes || r.warnings).join(' / ') : ''}`;
     importApply.forEach((b) => { b.disabled = r.bars.length === 0; });
   }
   function importOpen() {
@@ -3553,7 +3553,7 @@
   $('[data-import-parse]', importDlg).addEventListener('click', () => {
     const r = parseAsciiTab(importText.value, strings, stepsPerBar());
     if (r.error) { imported = null; importApply.forEach((b) => { b.disabled = true; }); importStatus.textContent = r.error; return; }
-    showImport(r, '読込');
+    showImport(r, '読み込み');
   });
   $('[data-import-ai]', importDlg).addEventListener('click', async (e) => {
     const btn = e.currentTarget;
@@ -3590,7 +3590,7 @@
     commit();
     updatePartialUi();
     importDlg.close();
-    flashToast('反映しました（保存はまだです）');
+    flashToast('反映しました。確定するには保存してください');
   }));
 
   /* ---- 履歴: 開いたときに一覧を取りに行く。先頭 = 今の状態なので、復元ボタンは2行目から ---- */
@@ -3626,7 +3626,7 @@
   histList.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-rev]');
     if (!b) return;
-    const msg = isDirty() ? '未保存の変更は失われます。この時点の内容を復元しますか？' : 'この時点の内容を復元しますか？';
+    const msg = isDirty() ? '未保存の変更が破棄されます。この時点の内容に戻しますか？' : 'この時点の内容を復元しますか？';
     if (!window.confirm(msg)) return;
     b.disabled = true;
     try {

@@ -36,7 +36,7 @@ render_header('メンテナンス');
 </section>
 
 <?php if (!$state['on']): ?>
-<form method="post" class="card form-card" data-confirm="メンテナンスを開始します。管理者以外は、ログイン画面のほかを開けなくなります。">
+<form method="post" class="card form-card" data-confirm="メンテナンスを開始します。管理者以外はログイン画面以外にアクセスできなくなります。">
     <?= csrf_field() ?><input type="hidden" name="on" value="1">
     <div class="field">
         <label for="maint-until">終了予定</label>
