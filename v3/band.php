@@ -340,7 +340,7 @@ render_header($band['name'], 'lives');
         }
         ?>
         <?php if (($ytForm['form_url'] ?? '') !== '' && ($ytForm['band_entry'] ?? '') !== '' && ($band['held_on'] === null || $band['held_on'] <= date('Y-m-d'))): ?>
-            <a class="btn btn--sm" href="<?= h($ytForm['form_url'] . '?' . http_build_query($ytPrefill)) ?>" target="_blank" rel="noopener"><?= icon('upload') ?> 動画をアップロード</a>
+            <a class="btn btn--sm" href="<?= h($ytForm['form_url'] . '?' . http_build_query($ytPrefill)) ?>" target="_blank" rel="noopener"<?= $ytUrls ? ' data-confirm="アップロード済みの動画があります。追加でアップロードしますか？"' : '' ?>><?= icon('upload') ?> 動画をアップロード</a>
         <?php endif; ?>
         <a class="btn btn--sm" href="band_edit?id=<?= $bandId ?>"><?= icon('edit') ?> バンドを編集</a>
         <a class="btn btn--sm" href="songs_edit?band=<?= $bandId ?>"><?= icon('queue_music') ?> セットリストを<?= $songs ? '編集' : '登録' ?></a>

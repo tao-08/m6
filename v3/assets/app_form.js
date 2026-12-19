@@ -40,6 +40,12 @@ function setupConfirm() {
     if (!confirm(message)) e.preventDefault();
   });
 
+  // <a data-confirm="…"> … リンクを開く前に確認する（キャンセルなら開かない）
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-confirm]');
+    if (a && !confirm(a.dataset.confirm)) e.preventDefault();
+  });
+
   // <form data-busy> … 送信してから次のページが出るまで（AI の処理など）画面全体を「処理中」にする。
   //   確認ダイアログ（上）より後に登録しているので、キャンセルされた送信（defaultPrevented）では出さない
   document.addEventListener('submit', (e) => {

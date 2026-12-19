@@ -294,6 +294,11 @@ def main():
                     site.call({'band': bid, 'video_id': vid, 'title': sn['title'], 'description': sn['description'],
                                'mp3': {'file_id': mp3['file_id'], 'name': mp3['name'], 'size': mp3['size']}})
                     add_to_playlist(n, info, vid)
+                    # フォームのアカウントに残る動画の名前を YouTube と同じタイトルにする（拡張子は元のまま。同じ名前なら何もしない）
+                    cur = drive.files().get(fileId=fid, fields='name').execute()['name']
+                    new = sn['title'].strip().replace('/', '／') + os.path.splitext(cur)[1]
+                    if new.strip() and cur != new:
+                        drive.files().update(fileId=fid, body={'name': new}).execute()
             done = '済' if info['setlist'] or cell(row, c_desc) else WAIT_SETLIST
             put(n, c_done, done)
             row += [''] * (len(header) - len(row))
