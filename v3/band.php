@@ -170,7 +170,6 @@ function song_notes(array $songs, array $lineup): array
     $names = [];
     $support = []; // サポート（1曲だけ出た人）。ほかの曲に「不参加」と書かず、出た曲に「Gt. 〇〇（サポート）」と書く
     $shared = []; // 通常メンバーが2人以上いるパート（Vo/Gt を交代で）。「不参加」ではなく、その曲に出た人を書く
-    $sharedIds = [];
     foreach ($lineup as $part) {
         $main = [];
         foreach ($part['members'] as $m) {
@@ -183,7 +182,6 @@ function song_notes(array $songs, array $lineup): array
         }
         if (count($main) >= 2) {
             $shared[] = ['short' => $part['short'], 'members' => $main, 'plays' => part_play_shorts($part)];
-            $sharedIds += $main;
         }
     }
     // メンバーごとに「楽器の組み合わせ → 何曲あったか」を数える
@@ -248,6 +246,7 @@ function song_notes(array $songs, array $lineup): array
         }
         array_push($parts, ...$helpers);
         $said = []; // 交代パートの表示に名前を書いた人（「Vo」「Gt」など）。いつもと違う楽器で、もう一度書かない
+        $sharedCoveredIds = []; // この曲で交代パートの参加者表示により、不参加表示を省略できるメンバー
         // 交代で担当するパート: 全員が出ている曲は「いつもどおり」で書かず、一部だけの曲に出た人を書く
         foreach ($shared as $sp) {
             // そのパートの楽器を実際に弾いた人だけ（Vo と Gt の両方のパートにいる人が、ボーカルだけの曲に「Gt.」と出ないように）
@@ -258,9 +257,13 @@ function song_notes(array $songs, array $lineup): array
                 foreach ($present as $memberId => $name) {
                     $said[$memberId][$sp['short']] = true;
                 }
+                // 交代パートの参加者を表示した場合に限り、そのパートの他メンバーは
+                // 「不参加」と重ねて表示しない。別パートも担当する人の不参加判定まで
+                // バンド全体で抑止しないよう、曲ごとに対象を限定する。
+                $sharedCoveredIds += $sp['members'];
             }
         }
-        $absent = array_diff_key($names, $song['players'], $sharedIds);
+        $absent = array_diff_key($names, $song['players'], $sharedCoveredIds);
         if ($absent) {
             $parts[] = implode('・', $absent) . ' は不参加';
         }
