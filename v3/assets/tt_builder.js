@@ -1293,7 +1293,7 @@
     return el('div', { class: 'ttb-legend small' },
       el('p', {}, el('span', { class: 'ttb-m is-red', text: '名前' }), ' 隣のバンドにも出演'),
       el('p', {}, el('span', { class: 'ttb-m is-yellow', text: '名前' }), ' 1バンド挟んで出演'),
-      el('p', {}, gradeBadge(Object.keys(gradeColor).map(Number).pop() ?? 4), '学年　', el('span', { class: 'ttb-g', text: '?' }), '未設定（クリックで入力）'),
+      el('p', {}, gradeBadge(Object.keys(gradeColor).map(Number).pop() ?? 4), '学年　', el('span', { class: 'ttb-g', text: '?' }), '未設定（押して入力）'),
       el('p', {}, el('span', { class: 'ttb-score', text: '3.6' }), ' おすすめ度（後半の出演順に向くほど高くなります）'),
       el('p', {}, icon('push_pin'), ' 自動配置で動かさない'));
   }

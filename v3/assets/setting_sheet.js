@@ -897,7 +897,7 @@
         let msg = `${rows.length} / ${max} 行`;
         note.classList.remove('is-warn');
         if (rows.length > max) {
-            msg += `（${rows.length - max} 行超過のため収まりません${Array.isArray(tpl().setlist.mc) ? '' : '・MC含む'}）`;
+            msg += `（${rows.length - max} 行はみ出します${Array.isArray(tpl().setlist.mc) ? '' : '・MC込み'}）`;
             note.classList.add('is-warn');
         }
         note.textContent = msg;
@@ -1007,7 +1007,7 @@
                     img.src = song.art; // 画像の URL はサーバーが確かめたもの（api_track_search / DB の track）
                     img.alt = '';
                     link.append(img);
-                    link.title = `選択中「${song.trackTitle}」（クリックで再検索）`;
+                    link.title = `選択中「${song.trackTitle}」（押すと再検索）`;
                 }
                 const tune = iconButton('tune', '音響・照明の要望や演奏時間', 'setlist__btn');
                 const st = tpl().setlist;
@@ -2739,7 +2739,7 @@
         const idleIcon = btnIcon.textContent;
         btn.classList.add('is-busy'); // 作っている間はアイコンが回る
         btnIcon.textContent = 'sync';
-        setStatus('PDFを作成中です。初回はフォント読み込みに少し時間がかかります');
+        setStatus('PDFを作成中です。初回は少し時間がかかります');
         try {
             const bytes = await buildPdf();
             const blob = new Blob([bytes], { type: 'application/pdf' });

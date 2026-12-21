@@ -1479,7 +1479,7 @@
               const ic = el('span', 'icon icon--sm', 'schedule');
               ic.setAttribute('aria-hidden', 'true');
               t.append(ic, `最長${tmax}分`);
-              t.dataset.tip = '一番遠い人の片道所要時間';
+              t.dataset.tip = '最も遠い人の片道所要時間';
               price.append(t);
             }
           } else {

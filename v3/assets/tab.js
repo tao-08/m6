@@ -3626,7 +3626,7 @@
   histList.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-rev]');
     if (!b) return;
-    const msg = isDirty() ? '未保存の変更が破棄されます。この時点の内容に戻しますか？' : 'この時点の内容を復元しますか？';
+    const msg = isDirty() ? '未保存の変更が破棄されます。この時点の内容を復元しますか？' : 'この時点の内容を復元しますか？';
     if (!window.confirm(msg)) return;
     b.disabled = true;
     try {

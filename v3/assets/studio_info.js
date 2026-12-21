@@ -273,7 +273,7 @@
         coords.value = lat.toFixed(6) + ', ' + lng.toFixed(6);
         coords.dispatchEvent(new Event('change', { bubbles: true })); // 値を JS で入れたので、自動保存（10.）にも知らせる
       } catch (e) {
-        alert('位置情報を取得できませんでした');
+        alert('住所から位置を取得できませんでした');
       } finally {
         btn.disabled = false; // finally = 成功しても失敗しても最後に必ず実行される
       }

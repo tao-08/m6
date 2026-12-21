@@ -23,7 +23,7 @@
     // 編集: 自分を個別の閲覧可能者から外すときは確かめる（年度の条件に入らなければ、自分も見られなくなる）
     document.querySelector('[data-survey-access]')?.addEventListener('submit', (e) => {
         const self = e.target.querySelector('[data-survey-self]');
-        if (self && !self.checked && !confirm('自分を閲覧対象から外すと、対象年度外の場合はこの調査を見られなくなります。よろしいですか？')) {
+        if (self && !self.checked && !confirm('自分を閲覧対象から外します。対象年度外の場合は、この調査を見られなくなります。よろしいですか？')) {
             e.preventDefault();
         }
     });

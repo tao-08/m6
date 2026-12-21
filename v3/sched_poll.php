@@ -696,7 +696,7 @@ if (!empty($poll['live_id'])) {
                     <button class="btn btn--sm btn--ghost" type="submit">取り消し</button>
                 </form>
                 <?php if ($c['reservedAt'] !== null): ?>
-                    <form method="post" data-confirm="予約済みの状態を解除します。よろしいですか？">
+                    <form method="post" data-confirm="予約済みを解除します。よろしいですか？">
                         <?= csrf_field() ?><input type="hidden" name="action" value="unreserve"><input type="hidden" name="v" value="<?= (int)$poll['version'] ?>"><input type="hidden" name="fix" value="<?= $c['id'] ?>">
                         <button class="btn btn--sm btn--ghost" type="submit">予約済みを解除</button>
                     </form>
