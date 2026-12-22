@@ -2058,6 +2058,7 @@ html:has(dialog.modal[open]) { overflow: hidden; }
 .danger-zone { margin-top: 16px; display: flex; justify-content: flex-end; }
 .chip-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip--lg { padding: 6px 14px; font-size: var(--fs-md); background: var(--surface); }
+.chip--lg > .muted { white-space: nowrap; } /* 曲名が長くても、アーティスト名は折り返さず曲名側だけ折り返す */
 .search-results section + section { margin-top: 8px; }
 .more-link { margin-top: 12px; text-align: center; }
 [id^="band-n"] { scroll-margin-top: 80px; } /* 「もっと見る」で飛んだ行が上のヘッダーに隠れないように */
