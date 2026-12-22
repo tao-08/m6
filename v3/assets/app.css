@@ -2355,7 +2355,7 @@ code { background: var(--surface-2); padding: 1px 6px; border-radius: var(--r-sm
 .setlist li.setlist__se + li.setlist__se::before { border-top: 0; }
 .setlist__who { color: var(--muted); font-size: var(--fs-xs); margin-left: 6px; }
 .setlist__note { white-space: nowrap; } /* 「Cho. 山田・田中」の途中では折り返さない */
-.setlist__note { color: color-mix(in srgb, var(--text) 55%, var(--muted)); }
+.setlist__note { color: color-mix(in srgb, var(--text) 40%, var(--muted)); }
 .setlist__note--sub { color: color-mix(in srgb, var(--muted) 95%, transparent); } /* 不参加などは、出た人より目立たせない */
 .setlist__note + .setlist__note { margin-left: .9em; } /* 「、」の代わりのすき間 */
 /* 曲名の左の小さいジャケット。紐付けた曲は曲名ごとリンク（見ている人の音楽アプリで開く） */
