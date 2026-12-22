@@ -276,59 +276,59 @@ function song_notes(array $songs, array $lineup): array
             $notes[$songId] = $anyPlayers ? ['演奏者未登録'] : []; // 「全員不参加」と出さない
             continue;
         }
-        $parts = [];
-        $merged = []; // 交代パートの表示にまとめたサポート。別の行で書かない
-        $said = []; // 交代パートの表示に名前を書いた人（「Vo」「Gt」など）。いつもと違う楽器で、もう一度書かない
-        // 交代で担当するパート: 全員が出ている曲は「いつもどおり」で書かず、一部だけの曲に出た人を書く
+        // 楽器の表示は「コーラスを外した楽器 → [member_id => 名前]」に集める（Gt と Gt/Cho は同じ行。同じ人は1回だけ）
+        $groups = [];
+        $add = static function (string $set, array $labels) use (&$groups): void {
+            $base = implode('/', array_diff(explode('/', $set), ['Cho'])) ?: 'Cho';
+            $groups[$base] = ($groups[$base] ?? []) + $labels;
+        };
+        // 交代で担当するパート: 全員が出た曲も書く（空欄を「全員いつもどおり」の意味だけにするため）
         foreach ($shared as $sp) {
             $present = $playedPart($sp, $song);
-            // 全員が出た曲も書く（空欄を「全員いつもどおり」の意味だけにするため）
             if ($present) {
-                // そのパートを弾いたサポートは、同じ行の後ろに「名前（サポート）」で足す
-                $names2 = array_values($present);
+                $labels = $present;
                 foreach ($playedPart(['members' => $sp['helpers']] + $sp, $song) as $memberId => $name) {
-                    $names2[] = $name . '（サポート）';
-                    $merged[$memberId][$sp['short']] = true;
+                    $labels[$memberId] = $name . '（サポート）';
                 }
-                $parts[] = $sp['short'] . '. ' . implode('・', $names2);
-                foreach ($present as $memberId => $name) {
-                    $said[$memberId][$sp['short']] = true;
-                }
+                $add($sp['short'], $labels);
             }
         }
-        $helpers = [];
         foreach ($sets[$songId] ?? [] as $memberId => $set) {
-            if (isset($support[$memberId]) && !isset($merged[$memberId][$set])) {
-                $helpers[] = $set . '. ' . $song['players'][$memberId][0]['name'] . '（サポート）';
+            $name = $song['players'][$memberId][0]['name'];
+            if (isset($support[$memberId])) {
+                $add($set, [$memberId => $name . '（サポート）']);
+            } elseif ((isset($rare[$memberId]) || (array_key_exists($memberId, $usual) && $set !== $usual[$memberId]))) {
+                $add($set, [$memberId => $name]);
             }
         }
-        array_push($parts, ...$helpers); // パートの表示（Key. 瀧澤励）の後ろに、サポート（Key. 日野佑香（サポート））
-        foreach ($sets[$songId] ?? [] as $memberId => $set) {
-            if (!isset($support[$memberId]) && array_key_exists($memberId, $usual) && (isset($rare[$memberId]) || $set !== $usual[$memberId]) && !isset($said[$memberId][$set])) {
-                $parts[] = $set . '. ' . $song['players'][$memberId][0]['name'];
-            }
+        // この曲で楽器を弾きながらコーラスした人（サポート含む）
+        $sings = array_filter($song['players'], static fn($rows) => chorus_host(array_column($rows, 'short_name')) !== null);
+        // Vo 以外（サポートを除く）の2人以上が全員コーラスしたら、名前を並べずに「Cho. All」
+        $canChorus = array_filter($song['players'], static fn($rows, $memberId) => !isset($support[$memberId])
+            && !in_array('Vo', array_column($rows, 'short_name'), true), ARRAY_FILTER_USE_BOTH);
+        $all = count($canChorus) >= 2 && count($chorus[$songId] ?? []) === count($canChorus);
+        $cho = ($groups['Cho'] ?? []) + ($chorus[$songId] ?? []);
+        unset($groups['Cho']);
+        // コーラスした人が1つの楽器の行に全員収まるなら、「Cho. All」にせず「Gt/Cho. A・B」
+        foreach ($groups as $labels) {
+            $all = $all && (array_diff_key($labels, $sings) || array_diff_key($chorus[$songId], $labels));
         }
         // 楽器の順（Vo → Gt → …）にそろえる。その後ろに Cho → Prog → 不参加
-        usort($parts, static fn($a, $b) => ($rank[strtok($a, './')] ?? PHP_INT_MAX) <=> ($rank[strtok($b, './')] ?? PHP_INT_MAX));
-        if (isset($chorus[$songId])) {
-            // その曲で Vo 以外（サポートを除く）の2人以上が全員コーラスしたら、名前を並べずに「Cho. All」
-            $canChorus = array_filter($song['players'], static fn($rows, $memberId) => !isset($support[$memberId])
-                && !in_array('Vo', array_column($rows, 'short_name'), true), ARRAY_FILTER_USE_BOTH);
-            $all = count($canChorus) >= 2 && count($chorus[$songId]) === count($canChorus);
-            // その人だけの楽器の表示があれば「Gt/Cho. 〇〇」にまとめる（同じ名前を2回並べない）
-            $names3 = $chorus[$songId];
-            foreach ($all ? [] : $names3 as $memberId => $name) {
-                foreach ($parts as $i => $p) {
-                    if (str_ends_with($p, '. ' . $name)) {
-                        $parts[$i] = substr($p, 0, -strlen('. ' . $name)) . '/Cho. ' . $name;
-                        unset($names3[$memberId]);
-                        break;
-                    }
-                }
+        uksort($groups, static fn($a, $b) => ($rank[strtok($a, '/')] ?? PHP_INT_MAX) <=> ($rank[strtok($b, '/')] ?? PHP_INT_MAX));
+        $parts = [];
+        foreach ($groups as $base => $labels) {
+            // 全員がコーラスした行は「Gt/Cho. A・B」。一部だけなら「Gt. A・B」にして、コーラスは後ろの Cho に書く
+            if (!$all && !array_diff_key($labels, $sings)) {
+                $base .= '/Cho';
+                $cho = array_diff_key($cho, $labels);
+            } elseif (!$all) {
+                $cho += array_map(static fn($rows) => $rows[0]['name'], array_intersect_key($sings, $labels));
             }
-            if ($names3) {
-                $parts[] = 'Cho. ' . ($all ? 'All' : implode('・', $names3));
-            }
+            usort($labels, static fn($a, $b) => str_ends_with($a, '（サポート）') <=> str_ends_with($b, '（サポート）')); // サポートは後ろ
+            $parts[] = $base . '. ' . implode('・', $labels);
+        }
+        if ($all || $cho) {
+            $parts[] = 'Cho. ' . ($all ? 'All' : implode('・', $cho));
         }
         if (isset($prog[$songId])) {
             $parts[] = 'Prog. ' . implode('・', $prog[$songId]);
@@ -337,7 +337,7 @@ function song_notes(array $songs, array $lineup): array
         if ($absent) {
             $parts[] = implode('・', $absent) . 'は不参加';
         }
-        $notes[$songId] = array_values(array_unique($parts)); // 交代パートの「Vo/Gt. 林」が、いつもと違う楽器の「Vo/Gt. 林」と重なることがある。1つずつ <span> にして、すき間を空けて並べる（「、」でつながない）
+        $notes[$songId] = $parts; // 1つずつ <span> にして、すき間を空けて並べる（「、」でつながない）
     }
     return $notes;
 }
