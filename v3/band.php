@@ -255,6 +255,8 @@ function song_notes(array $songs, array $lineup): array
         return $top[0]; // 含む・含まれるの関係が無い（Gt と Key が半分ずつなど）→ 先に出てきたほう
     }, $counts);
 
+    // 出た曲が半分未満の人は、欠けた曲の「不参加」ではなく、出た曲に「Key. 〇〇」と書く（書く回数が少ないほう）
+    $rare = array_filter($counts, static fn($c) => array_sum($c) * 2 < $total);
     $notes = [];
     $anyPlayers = (bool)array_filter(array_column($songs, 'players'));
     $everPlayed = []; // 1曲も出ない登録メンバーは、曲ごとに「不参加」と書かない
@@ -302,7 +304,7 @@ function song_notes(array $songs, array $lineup): array
         }
         array_push($parts, ...$helpers); // パートの表示（Key. 瀧澤励）の後ろに、サポート（Key. 日野佑香（サポート））
         foreach ($sets[$songId] ?? [] as $memberId => $set) {
-            if (!isset($support[$memberId]) && array_key_exists($memberId, $usual) && $set !== $usual[$memberId] && !isset($said[$memberId][$set])) {
+            if (!isset($support[$memberId]) && array_key_exists($memberId, $usual) && (isset($rare[$memberId]) || $set !== $usual[$memberId]) && !isset($said[$memberId][$set])) {
                 $parts[] = $set . '. ' . $song['players'][$memberId][0]['name'];
             }
         }
@@ -313,12 +315,25 @@ function song_notes(array $songs, array $lineup): array
             $canChorus = array_filter($song['players'], static fn($rows, $memberId) => !isset($support[$memberId])
                 && !in_array('Vo', array_column($rows, 'short_name'), true), ARRAY_FILTER_USE_BOTH);
             $all = count($canChorus) >= 2 && count($chorus[$songId]) === count($canChorus);
-            $parts[] = 'Cho. ' . ($all ? 'All' : implode('・', $chorus[$songId]));
+            // その人だけの楽器の表示があれば「Gt/Cho. 〇〇」にまとめる（同じ名前を2回並べない）
+            $names3 = $chorus[$songId];
+            foreach ($all ? [] : $names3 as $memberId => $name) {
+                foreach ($parts as $i => $p) {
+                    if (str_ends_with($p, '. ' . $name)) {
+                        $parts[$i] = substr($p, 0, -strlen('. ' . $name)) . '/Cho. ' . $name;
+                        unset($names3[$memberId]);
+                        break;
+                    }
+                }
+            }
+            if ($names3) {
+                $parts[] = 'Cho. ' . ($all ? 'All' : implode('・', $names3));
+            }
         }
         if (isset($prog[$songId])) {
             $parts[] = 'Prog. ' . implode('・', $prog[$songId]);
         }
-        $absent = array_intersect_key(array_diff_key($names, $song['players'], $sharedIds), $everPlayed);
+        $absent = array_intersect_key(array_diff_key($names, $song['players'], $sharedIds, $rare), $everPlayed);
         if ($absent) {
             $parts[] = implode('・', $absent) . 'は不参加';
         }
