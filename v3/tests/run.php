@@ -1597,5 +1597,17 @@ check('LINE MUSIC（短縮リンク）', playlist_parse_url('https://lin.ee/oP1U
 check('LINE MUSIC の別の画面は読まない', playlist_parse_url('https://music.line.me/webapp/home'), null);
 check('曲名が空なら捨てる', playlist_song('  '), null);
 
+echo "gemini decision（聴き比べ）\n";
+require_once __DIR__ . '/../lib/gemini_decision.php';
+$dm = static fn(string $c, float $conf, array $same) => ['m' => ['choice' => $c, 'confidence' => $conf]] + $same;
+check('自信が高く、同じ曲とも言えれば確定', gemini_decision_pick($dm('p2', 0.95, ['same2' => ['noul' => 0.9]]), 3), 1);
+check('下限ちょうど（0.85・0.7）は確定', gemini_decision_pick($dm('p1', 0.85, ['same1' => ['noul' => 0.7]]), 3), 0);
+check('choice の自信が足りなければ回す', gemini_decision_pick($dm('p1', 0.84, ['same1' => ['noul' => 0.99]]), 3), null);
+check('同じ曲かが足りなければ回す', gemini_decision_pick($dm('p1', 0.99, ['same1' => ['noul' => 0.69]]), 3), null);
+check('どれでもない（other）は回す', gemini_decision_pick($dm('other', 0.99, []), 3), null);
+check('選んだ試聴の same が無ければ回す', gemini_decision_pick($dm('p3', 0.99, ['same1' => ['noul' => 0.99]]), 3), null);
+check('試聴の数を超える番号は回す', gemini_decision_pick($dm('p4', 0.99, ['same4' => ['noul' => 0.99]]), 3), null);
+check('答えが空なら回す', gemini_decision_pick([], 3), null);
+
 echo $failed ?"\n{$failed} 件失敗\n" : "\nすべて成功\n";
 exit($failed ? 1 : 0);

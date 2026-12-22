@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/gemini_chapters.php'; // gemini_audio_json（音源を上げて聴かせる）
 require_once __DIR__ . '/albums.php'; // itunes_artist_titles（コピー元の曲名一覧）
+require_once __DIR__ . '/gemini_decision.php'; // gemini_decision_compare（聴き比べの前に使う）
 
 const GEMINI_SETLIST_PROMPT = <<<'TXT'
 添付は学生バンドのライブ音源で、既存の曲のカバー演奏です。演奏された曲を、演奏した順にすべて挙げてください。
@@ -353,12 +354,10 @@ function gemini_setlist_compare(string $path, int $from, ?int $to, array $urls, 
     $files = [];
     try {
         $cut = audio_cut_mp3($path, $from, $len);
-        if ($cut === null || !rename($cut, "$base.live.mp3") || is_string($live = gemini_upload("$base.live.mp3", 'audio/mpeg', $cfg['key']))) {
+        if ($cut === null || !rename($cut, "$base.live.mp3")) {
             $cut && @unlink($cut);
             return null;
         }
-        $files[] = $live;
-        $parts = [['text' => '1つ目の音声は、学生バンドがライブでカバー演奏した1曲（前後の曲や MC が少し入ることがある）。'], ['file_data' => ['mime_type' => 'audio/mpeg', 'file_uri' => $live['uri']]]];
         foreach (array_values($urls) as $k => $url) {
             if (!preg_match('#^https://[a-z0-9.-]+\.apple\.com/#i', $url)) { // iTunes の試聴以外は取りに行かない
                 return null;
@@ -368,7 +367,22 @@ function gemini_setlist_compare(string $path, int $from, ?int $to, array $urls, 
             $body = curl_exec($ch);
             $ok = curl_getinfo($ch, CURLINFO_RESPONSE_CODE) === 200 && is_string($body) && $body !== '';
             curl_close($ch);
-            if (!$ok || file_put_contents("$base.p$k.m4a", $body) === false || is_string($f = gemini_upload("$base.p$k.m4a", 'audio/aac', $cfg['key']))) {
+            if (!$ok || file_put_contents("$base.p$k.m4a", $body) === false) {
+                return null;
+            }
+        }
+        // 先に Decision（約1秒・料金は1/10以下）。自信が足りない・どれでもない・失敗なら、今までの聴き比べ（生成モデル）に回す
+        $previews = array_map(static fn($k) => "$base.p$k.m4a", array_keys(array_values($urls)));
+        if (($quick = gemini_decision_compare("$base.live.mp3", $previews, $cfg['key'])) !== null) {
+            return $quick;
+        }
+        if (is_string($live = gemini_upload("$base.live.mp3", 'audio/mpeg', $cfg['key']))) {
+            return null;
+        }
+        $files[] = $live;
+        $parts = [['text' => '1つ目の音声は、学生バンドがライブでカバー演奏した1曲（前後の曲や MC が少し入ることがある）。'], ['file_data' => ['mime_type' => 'audio/mpeg', 'file_uri' => $live['uri']]]];
+        foreach (array_values($urls) as $k => $url) {
+            if (is_string($f = gemini_upload("$base.p$k.m4a", 'audio/aac', $cfg['key']))) {
                 return null;
             }
             $files[] = $f;
