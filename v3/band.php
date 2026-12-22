@@ -141,7 +141,7 @@ if ($setlistVis['hidden']) {
 }
 
 // ---- 4. 曲ごとの演奏者 ----
-$st = $pdo->prepare('SELECT sp.song_id, sp.member_id, m.name, i.short_name FROM song_performer sp
+$st = $pdo->prepare('SELECT sp.song_id, sp.member_id, m.name, i.short_name, i.sort_order FROM song_performer sp
     JOIN song s ON s.song_id = sp.song_id
     JOIN member m ON m.member_id = sp.member_id
     JOIN instrument i ON i.instrument_id = sp.instrument_id
@@ -258,8 +258,12 @@ function song_notes(array $songs, array $lineup): array
     $notes = [];
     $anyPlayers = (bool)array_filter(array_column($songs, 'players'));
     $everPlayed = []; // 1曲も出ない登録メンバーは、曲ごとに「不参加」と書かない
+    $rank = []; // 楽器 → 並び順
     foreach ($songs as $song) {
         $everPlayed += $song['players'];
+        foreach ($song['players'] as $rows) {
+            $rank += array_column($rows, 'sort_order', 'short_name');
+        }
     }
     foreach ($songs as $songId => $song) {
         if ($song['is_se']) {
@@ -297,15 +301,13 @@ function song_notes(array $songs, array $lineup): array
             }
         }
         array_push($parts, ...$helpers); // パートの表示（Key. 瀧澤励）の後ろに、サポート（Key. 日野佑香（サポート））
-        $absent = array_intersect_key(array_diff_key($names, $song['players'], $sharedIds), $everPlayed);
-        if ($absent) {
-            $parts[] = implode('・', $absent) . 'は不参加';
-        }
         foreach ($sets[$songId] ?? [] as $memberId => $set) {
             if (!isset($support[$memberId]) && array_key_exists($memberId, $usual) && $set !== $usual[$memberId] && !isset($said[$memberId][$set])) {
                 $parts[] = $set . '. ' . $song['players'][$memberId][0]['name'];
             }
         }
+        // 楽器の順（Vo → Gt → …）にそろえる。その後ろに Cho → Prog → 不参加
+        usort($parts, static fn($a, $b) => ($rank[strtok($a, './')] ?? PHP_INT_MAX) <=> ($rank[strtok($b, './')] ?? PHP_INT_MAX));
         if (isset($chorus[$songId])) {
             // その曲で Vo 以外（サポートを除く）の2人以上が全員コーラスしたら、名前を並べずに「Cho. All」
             $canChorus = array_filter($song['players'], static fn($rows, $memberId) => !isset($support[$memberId])
@@ -315,6 +317,10 @@ function song_notes(array $songs, array $lineup): array
         }
         if (isset($prog[$songId])) {
             $parts[] = 'Prog. ' . implode('・', $prog[$songId]);
+        }
+        $absent = array_intersect_key(array_diff_key($names, $song['players'], $sharedIds), $everPlayed);
+        if ($absent) {
+            $parts[] = implode('・', $absent) . 'は不参加';
         }
         $notes[$songId] = array_values(array_unique($parts)); // 交代パートの「Vo/Gt. 林」が、いつもと違う楽器の「Vo/Gt. 林」と重なることがある。1つずつ <span> にして、すき間を空けて並べる（「、」でつながない）
     }
@@ -501,7 +507,7 @@ render_header($band['name'], 'lives');
                     <?php else: ?>
                         <span class="setlist__song"><span class="setlist__art setlist__art--none"><?= icon('music_note') ?></span><?= $songText ?></span>
                     <?php endif; ?>
-                    <?php if ($notes[$songId]): ?><span class="setlist__who"><?php foreach ($notes[$songId] as $note): ?><span class="setlist__note"><?= h($note) ?></span><?php endforeach; ?></span><?php endif; ?>
+                    <?php if ($notes[$songId]): ?><span class="setlist__who"><?php foreach ($notes[$songId] as $note): ?><span class="setlist__note<?= str_ends_with($note, 'は不参加') || $note === '演奏者未登録' ? ' setlist__note--sub' : '' ?>"><?= h($note) ?></span><?php endforeach; ?></span><?php endif; ?>
                 </li>
             <?php endforeach; ?>
         </ol></div>
