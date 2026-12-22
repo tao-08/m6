@@ -20,6 +20,7 @@ if (box?.querySelector('[data-pl-go]')) {
   const replace = box.querySelector('[data-pl-replace]');
   const status = box.querySelector('[data-pl-status]');
   const existing = Number(box.dataset.existing) || 0;
+  const bandArtist = box.dataset.artist || ''; // バンドのアーティスト（オムニバスは空）
   let songs = null; // 読めた曲。null = まだ読んでいない（ボタンは「読み取る」）
   const say = (text) => { status.hidden = !text; status.textContent = text; };
 
@@ -42,15 +43,26 @@ if (box?.querySelector('[data-pl-go]')) {
     say(songs ? `${n} / ${room()}` : '');
   };
 
+  // 比べるときは、大文字小文字・全角半角・空白・記号の違いを無視する
+  const norm = (s) => s.normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
+  // 最初にチェックする曲: 4曲以下なら全部。それより多ければ、バンドのアーティストの曲だけ（無ければ全部）。どれも15曲の上限まで
+  const autoPick = (found) => {
+    const same = bandArtist ? found.map((s) => s.artist.split(/\s*[,、/&]\s*/).some((a) => norm(a) !== '' && norm(a) === norm(bandArtist))) : [];
+    const picks = found.length <= 4 || !same.includes(true) ? found.map(() => true) : same;
+    let left = room();
+    return picks.map((p) => p && left-- > 0);
+  };
+
   const reset = () => { songs = null; list.hidden = true; all.hidden = true; list.replaceChildren(); label.textContent = '読み取る'; say(''); };
 
   const show = (found) => {
     songs = found;
+    const pick = autoPick(found);
     list.replaceChildren(...found.map((s, i) => {
       const li = document.createElement('li');
       const l = document.createElement('label');
       l.className = 'check';
-      const cb = Object.assign(document.createElement('input'), { type: 'checkbox', value: i, checked: i < room() }); // 上から入る分だけ最初からチェック
+      const cb = Object.assign(document.createElement('input'), { type: 'checkbox', value: i, checked: pick[i] });
       const artist = Object.assign(document.createElement('span'), { className: 'muted playlist-songs__artist', textContent: s.artist });
       l.append(cb, s.title, artist); // 文字は append(文字列) / textContent なので、曲名に < > が入っていても安全
       li.append(l);
@@ -98,7 +110,8 @@ if (box?.querySelector('[data-pl-go]')) {
   // 置き換えの切り替えで取り込める数が変わる: 上から入る分だけチェックし直す
   replace?.addEventListener('change', () => {
     if (!songs) return;
-    boxes().forEach((b, i) => { b.checked = i < room(); });
+    const pick = autoPick(songs);
+    boxes().forEach((b, i) => { b.checked = pick[i]; });
     refresh();
   });
   // リンクとスクショはどちらか一方: 片方を入れたら、もう片方は空にする

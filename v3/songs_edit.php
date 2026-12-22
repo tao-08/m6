@@ -442,7 +442,7 @@ render_header('セットリストを編集', 'lives');
 <?php if (!$fromSheet): // 音楽アプリのプレイリストから取り込む。使うアプリはアカウント設定（member.music_app）で決める。チップ → モーダル。押すと assets/playlist_import.js が api_playlist_import で読み、この画面にカードを並べる（保存はまだ） ?>
     <?php $plApp = member_music_app($pdo, current_user()['member_id'] ?? null); ?>
     <p><button type="button" class="chip chip--lg playlist-chip" data-playlist-open><?= $plApp !== null ? MUSIC_APP_ICONS[$plApp] : icon('playlist_add') ?> プレイリストから曲を登録</button></p>
-    <dialog class="modal playlist-modal" data-playlist-import data-action="songs_edit?band=<?= $bandId ?>" data-app="<?= h((string)$plApp) ?>" data-existing="<?= count($songs) ?>" aria-labelledby="pl-title">
+    <dialog class="modal playlist-modal" data-playlist-import data-action="songs_edit?band=<?= $bandId ?>" data-app="<?= h((string)$plApp) ?>" data-existing="<?= count($songs) ?>" data-artist="<?= h($band['is_omnibus'] ? '' : (string)$defaultArtist) ?>" aria-labelledby="pl-title">
         <div class="modal__body">
             <div class="playlist-modal__head">
                 <h3 class="modal__title" id="pl-title">プレイリストから曲を登録</h3>
