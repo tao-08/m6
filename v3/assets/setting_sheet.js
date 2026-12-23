@@ -1432,16 +1432,18 @@
     /** 印刷済みのアンプの枠1つ分のプルダウン。選んだ名前の四角を枠に置く（空欄を選ぶと消す） */
     function slotSelect(s, it) {
         const k = ptToPx();
+        // 枠に置くと、select は共通のプルダウン（app_form.js の setupSelectPick）に変わる
+        const box = document.createElement('div');
+        box.className = 'st-slot';
         const sel = document.createElement('select');
-        sel.className = 'st-slot';
-        sel.setAttribute('data-native', ''); // ボタン風に作り替えず、ブラウザのプルダウンのまま
         sel.setAttribute('aria-label', 'アンプ');
+        box.append(sel);
         const label = it ? it.label : '';
         const names = s.options?.length ? s.options : boxLabels(); // 型紙で枠ごとに決めた選択肢
         // 自動配置などで書いた名前が選択肢に無くても、そのまま見せる
         for (const name of new Set(['', ...names, label])) sel.append(new Option(name, name));
         sel.value = label;
-        Object.assign(sel.style, {
+        Object.assign(box.style, {
             left: `${s.x0 * k}px`, top: `${s.y0 * k}px`,
             width: `${(s.x1 - s.x0) * k}px`, height: `${(s.y1 - s.y0) * k}px`,
             fontSize: `${8 * stageScale() * k}px`,
@@ -1454,7 +1456,7 @@
             if (syncAmpChoices()) renderChoices();
             save();
         });
-        return sel;
+        return box;
     }
 
     /** 部品1つの位置・大きさ・回転を画面に反映（ドラッグ中はこれだけ呼ぶので軽い） */
