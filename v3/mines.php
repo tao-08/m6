@@ -52,7 +52,7 @@ render_header('マインスイーパー', 'tools');
                 <button type="button" class="icon-btn icon-btn--lg" data-learn-close aria-label="閉じる" title="閉じる"><?= icon('close') ?></button>
             </div>
             <div class="mines-learn__text" role="status">
-                <img src="<?= asset_url('assets/big_muff.svg') ?>" alt="ビッグマフ" width="40" height="40">
+                <img src="<?= asset_url('assets/big_muff.svg') ?>" alt="ビッグマフ" width="48" height="60">
                 <div>
                     <p data-learn-text></p>
                     <p data-learn-how>枠のついたマスを<span class="mines-learn__touch">長押し</span><span class="mines-learn__mouse">右クリック</span>するか、旗のボタンを押してからマスを押すと、旗が立ちます。</p>

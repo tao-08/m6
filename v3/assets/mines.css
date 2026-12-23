@@ -35,7 +35,7 @@
 .mines-cell.is-open { background: var(--surface); }
 .mines-cell.is-flag { color: var(--accent); }
 .mines-cell.is-wrong { color: var(--muted); }
-.mines-cell.is-mine::before { content: ""; width: 86%; aspect-ratio: 1; background: url("big_muff.svg") center / contain no-repeat; }
+.mines-cell.is-mine::before { content: ""; width: 94%; aspect-ratio: 1; background: url("big_muff.svg") center / contain no-repeat; }
 .mines-cell.is-hit { background: var(--accent); }
 /* 数字の色（ライト/ダークで切り替わる app.css の色を使う） */
 .mines-cell[data-n="1"] { color: var(--headliner); }
