@@ -2185,9 +2185,9 @@
             const vo = pp.parts.includes('vo');
             const mic = sings(pp);
             if (main === 'gt' && gtNo < gtX.length) {
-                right.push({ label, mic, x: gtX[gtNo++] });
+                right.push({ label, mic, vocal: vo, x: gtX[gtNo++] });
             } else if (main === 'ba' && !(vo && !small)) {
-                left.push({ label, mic, x: baCircleX });
+                left.push({ label, mic, vocal: vo, x: baCircleX });
             } else if (main === 'key' && keyNo < keyFree.length) {
                 // 枠に入れたキーボードの人は、ギターと同じように枠の前に立つ
                 const s = keyFree[keyNo++];
@@ -2248,6 +2248,15 @@
             }));
             for (const e of entries) place(e.o, e.x, circleY - lift);
         };
+
+        // ドラム以外が3人以上で真ん中が空なら、歌う人（Gt.Vo など。複数なら最初の1人）を真ん中に（アンプの位置はそのまま）
+        if (others.length === 0 && people.filter((pp) => !pp.parts.includes('dr')).length >= 3) {
+            const singer = [...left, ...right].find((o) => o.vocal);
+            if (singer) {
+                const side = left.includes(singer) ? left : right;
+                others.push(...side.splice(side.indexOf(singer), 1));
+            }
+        }
 
         if (small || others.length === 0) {
             // 3人のバンド・真ん中に誰もいないバンド: 今まで通り（左右はアンプの前、真ん中の人は枠の真ん中 4 割に等間隔）
