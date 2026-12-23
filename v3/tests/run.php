@@ -1609,5 +1609,85 @@ check('選んだ試聴の same が無ければ回す', gemini_decision_pick($dm(
 check('試聴の数を超える番号は回す', gemini_decision_pick($dm('p4', 0.99, ['same4' => ['noul' => 0.99]]), 3), null);
 check('答えが空なら回す', gemini_decision_pick([], 3), null);
 
+echo "大富豪\n";
+require_once __DIR__ . '/../lib/daifugo.php';
+$dfgOn = array_fill_keys(array_keys(DFG_RULES), true);
+// 札は「スート*13 + 強さ」。♠: 0=3, 1=4, 2=5, 5=8, 8=J, 12=2 / ♥は +13 / 52・53 = ジョーカー
+$dfg = static fn(array $hands, array $over = []) => $over + ['phase' => 'play', 'at' => 0, 'games' => 3, 'game' => 1, 'rules' => $dfgOn, 'seats' => [1, null, null, null],
+    'hands' => $hands, 'points' => [0, 0, 0, 0], 'prev' => null, 'place' => [null, null, null, null], 'passed' => [false, false, false, false],
+    'field' => null, 'turn' => 0, 'rev' => false, 'back' => false, 'lock' => null, 'last' => null, 'swap' => null, 'got' => [[], [], [], []], 'result' => null];
+$dfgPlay = static fn(array $s, array $cards) => dfg_act($s, $s['turn'], 'play', $cards, 100);
+$h = [[0, 20], [1, 21], [2, 22], [3, 23]];
+check('組: ジョーカーは数字の代わり', dfg_combos([4, 52], true, false), [['type' => 'set', 'rank' => 4, 'n' => 2]]);
+check('組: ジョーカーだけは 13', dfg_combos([52, 53], true, false)[0]['rank'], 13);
+check('階段: 穴埋め', dfg_combos([2, 4, 52], true, false), [['type' => 'seq', 'rank' => 2, 'n' => 3]]);
+check('階段: 余りは強い側、端なら反対側、革命中は下へ', [dfg_combos([4, 5, 52], true, false)[0]['rank'], dfg_combos([11, 12, 52], true, false)[0]['rank'], dfg_combos([4, 5, 52], true, true)[0]['rank']], [4, 10, 3]);
+check('階段: 届かない・別スート・オフはだめ', [dfg_combos([0, 3, 52], true, false), dfg_combos([0, 1, 15], true, false), dfg_combos([0, 1, 2], false, false)], [[], [], []]);
+$f = $dfg($h, ['field' => ['cards' => [5], 'by' => 3, 'type' => 'set', 'rank' => 5, 'n' => 1]]);
+check('強さ: 上だけ・革命で逆・11バックで戻る', [dfg_judge([6], $f) !== null, dfg_judge([4], $f), dfg_judge([4], ['rev' => true] + $f) !== null, dfg_judge([4], ['rev' => true, 'back' => true] + $f)], [true, null, true, null]);
+check('ジョーカー単独は革命中も最強', dfg_judge([52], ['rev' => true] + $f) !== null, true);
+$s = $dfgPlay($dfg([[5, 20], [1], [2], [3]]), [5]);
+check('8切り: 流れて出した人が親', [$s['field'], $s['turn'], $s['last']['note'], $s['last']['cleared'], $s['last']['cards']], [null, 0, '8切り', true, [5]]);
+$joker = ['cards' => [52], 'by' => 3, 'type' => 'set', 'rank' => 13, 'n' => 1];
+$s = $dfgPlay($dfg([[0, 20], [1], [2], [3]], ['field' => $joker, 'lock' => [2], 'rev' => true]), [0]);
+check('スペ3返し: しばり・向きを無視して流す', [$s['turn'], $s['field'], $s['last']['note']], [0, null, 'スペ3返し']);
+$s = $dfgPlay($dfg([[1, 20], [2, 15], [3, 21], [4, 22]], ['field' => ['cards' => [0], 'by' => 3, 'type' => 'set', 'rank' => 0, 'n' => 1]]), [1]);
+check('しばり: 同じスートで lock', [$s['lock'], $s['last']['note'], dfg_judge([15], $s), dfg_judge([2], $s) !== null], [[0], 'しばり', null, true]);
+$s = $dfgPlay($dfg([[1, 20], [2, 21], [3, 22], [4, 23]]), [1]);
+foreach ([1, 2, 3] as $seat) {
+    $s = dfg_pass($s, $seat, 100);
+}
+check('全員パスで流れて親が決まる', [$s['turn'], $s['field'], $s['passed'], $s['last']['cleared']], [0, null, [false, false, false, false], true]);
+$s = $dfgPlay($dfg([[10], [1, 2], [3, 4], [6, 7]]), [10]);
+$s = dfg_pass(dfg_pass(dfg_pass($s, 1, 1), 2, 1), 3, 1);
+check('上がった人の札が流れたら次の席が親', [$s['place'][0], $s['turn'], $s['field']], [1, 1, null]);
+$s = $dfgPlay($dfg([[10], [1, 2], [3, 4], [6, 7]], ['prev' => [2, 3, 1, 4], 'game' => 2]), [10]);
+check('都落ち: 前の1位は最下位で手札を捨てる', [$s['place'], $s['hands'][2], $s['last']['note'], $s['turn']], [[1, null, 4, null], [], '都落ち', 1]);
+$sw = $dfg([[0, 1, 2], [3, 4, 6], [7, 8, 9], [10, 11, 52]], ['phase' => 'swap', 'seats' => [1, 2, 3, 4], 'prev' => [1, 2, 3, 4], 'swap' => [null, null], 'turn' => null]);
+$sw = dfg_act($sw, 0, 'swap', [0, 1], 5);
+check('交換: 片方だけでは適用しない', [$sw['phase'], $sw['hands'][0]], ['swap', [0, 1, 2]]);
+check('交換: 枚数違いは理由を返す', dfg_act($sw, 1, 'swap', [3, 4], 5), '枚数が違います');
+$sw = dfg_act($sw, 1, 'swap', [3], 9);
+check('交換: 適用', [$sw['phase'], $sw['hands'], $sw['got'][0], $sw['turn'], $sw['at']], ['play', [[2, 11, 52], [4, 6, 9], [7, 8, 3], [10, 0, 1]], [11, 52], 3, 9]);
+$s = $dfgPlay($dfg([[10], [], [], [6, 7]], ['place' => [null, 1, 2, null]]), [10]);
+check('順位点と最下位', [$s['phase'], $s['points'], array_column($s['result'], 'gain')], ['result', [1, 3, 2, 0], [3, 2, 1, 0]]);
+$s = $dfg($h, ['seats' => [1, 2, null, null]]);
+$aw = [false, false, false, false];
+check('時間切れ: 人は 30000ms（親は一番弱い1枚）', [dfg_step($s, 29999, $aw), dfg_step($s, 30000, $aw)['last']['cards']], [null, [0]]);
+check('時間切れ: 離れた人は 5000ms', [dfg_step($s, 4999, [true] + $aw), dfg_step($s, 5000, [true, false, false, false])['turn']], [null, 1]);
+check('人が全員離れていたら計り直すだけ', dfg_step($s, 99999, [true, true, false, false]), ['at' => 99999] + $s);
+check('CPU は 1500ms', [dfg_step(['turn' => 2] + $s, 1499, $aw), dfg_step(['turn' => 2] + $s, 1500, $aw)['turn']], [null, 3]);
+check('月間に足す数（CPU も数える・0 は書かない）', dfg_month_gains(['seats' => [7, 8, null, 9], 'points' => [9, 5, 5, 0]]), [7 => 3, 8 => 1]);
+$dfgPl = [['user_id' => 1, 'seat' => 0, 'age' => 0, 'name' => 'a'], ['user_id' => 2, 'seat' => 1, 'age' => 40, 'name' => 'b']];
+$v = dfg_view($dfg([[0], [11], [24], [37]], ['seats' => [1, 2, null, null]]), $dfgPl, 1, 0);
+check('view: 自分の札だけ', [$v['hand'], array_column($v['seats'], 'count'), preg_match('/\b(11|24|37)\b/', json_encode([$v['hand'], $v['playable'], $v['field'], $v['last'], $v['swap'], $v['got'], $v['seats']]))], [[0], [1, 1, 1, 1], 0]);
+check('view: 名前・ホスト・離席', [array_column($v['seats'], 'name'), array_column($v['seats'], 'host'), $v['seats'][1]['away']], [['a', 'b', 'CPU 1', 'CPU 2'], [true, false, false, false], true]);
+// CPU だけで1対戦（全ルールオン・5ゲーム）を 50 回。札が重複せず、手数の上限内で終わること
+$dfgBad = 0;
+for ($t = 0; $t < 50; $t++) {
+    $s = dfg_start([null, null, null, null], 5, $dfgOn, 0);
+    $seen = [];
+    for ($i = 1, $now = 0; $i < 3000 && $s['phase'] !== 'end'; $i++) {
+        $s = dfg_step($s, $now += 10000, [false, false, false, false]);
+        if ($s === null) {
+            break;
+        }
+        if ($i === 1 || $s['last'] === null) {
+            $seen = [];
+        }
+        $seen = array_merge($seen, $s['last']['cards'] ?? []);
+        $held = array_merge(...$s['hands']);
+        // 出た札と手札は重ならない（配り直し直後は出た札なし）
+        if (count($held) !== count(array_unique($held)) || array_intersect($held, $seen)) {
+            $dfgBad++;
+            break;
+        }
+    }
+    if ($s === null || $s['phase'] !== 'end' || $s['game'] !== 5 || array_sum($s['points']) !== 30) {
+        $dfgBad++;
+    }
+}
+check('CPU だけの対戦が最後まで進む', $dfgBad, 0);
+
 echo $failed ?"\n{$failed} 件失敗\n" : "\nすべて成功\n";
 exit($failed ? 1 : 0);

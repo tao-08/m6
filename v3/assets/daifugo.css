@@ -1,0 +1,62 @@
+/* =====================================================================
+ *  assets/daifugo.css — 大富豪（daifugo.php）だけの見た目
+ * ===================================================================== */
+.dfg-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+main.container:has(.dfg-app[data-room]:not([data-room="0"])) { padding-top: 8px; }
+.dfg-app { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; justify-items: stretch; max-width: 640px; margin: 0 auto; }
+.dfg-app > .btn { justify-self: start; }
+.dfg-ranking { max-width: 640px; margin: 16px auto 0; }
+.dfg-offline { display: flex; align-items: center; justify-content: center; gap: 4px; color: var(--danger); font-size: var(--fs-sm); }
+.dfg-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.dfg-tip { cursor: help; }
+.dfg-name { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ----- トップ・作成 ----- */
+.dfg-rooms, .dfg-rows, .dfg-seats { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.card.dfg-room { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 12px 16px; }
+.dfg-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 8px; margin-top: 4px; }
+.dfg-check { display: flex; align-items: center; gap: 2px; }
+
+/* ----- 待機・結果 ----- */
+.dfg-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.dfg-title { margin: 0; font-size: var(--fs-xl); text-align: center; }
+.dfg-row { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 10px; border-radius: var(--r-md); background: var(--surface-2); }
+.dfg-row.is-me { box-shadow: inset 0 0 0 2px var(--accent); }
+.dfg-points { margin-left: auto; }
+.dfg-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; min-height: 40px; }
+
+/* ----- 対戦 ----- */
+.dfg-seats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.card.dfg-seat { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; font-size: var(--fs-sm); }
+.card.dfg-seat.is-turn, .dfg-self.is-turn { border-color: var(--accent); box-shadow: var(--ring); }
+.dfg-count { display: flex; align-items: center; gap: 2px; font-weight: 700; }
+.dfg-field { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 130px; }
+.dfg-pile { display: flex; flex-wrap: wrap; justify-content: center; row-gap: 4px; min-height: 68px; max-width: 100%; padding-left: 14px; }
+.dfg-pile .dfg-card { margin-left: -14px; }
+.dfg-pile.is-cleared { opacity: .45; }
+.dfg-time { height: 4px; overflow: hidden; background: var(--surface-2); }
+.dfg-time__bar { display: block; height: 100%; background: var(--accent); transform-origin: left; }
+.dfg-self { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 6px 0; border: 1px solid transparent; border-radius: var(--r-lg); }
+.dfg-mine { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 8px; font-size: var(--fs-sm); }
+/* 幅 360px では1段に8枚（48px の札を 8px 重ねる）、14枚で2段 */
+.dfg-hand { display: flex; flex-wrap: wrap; justify-content: center; row-gap: 12px; padding: 10px 0 0 8px; }
+.dfg-hand .dfg-card { margin-left: -8px; }
+
+/* ----- 札。ダークテーマでも白地なので、文字の色はここで固定する ----- */
+.dfg-card { position: relative; flex: none; display: flex; flex-direction: column; align-items: flex-start; width: 48px; height: 68px; padding: 4px 0 0 5px;
+  border: 1px solid #c9c6bd; border-radius: var(--r-sm); background: #fff; color: #1b1a1f; box-shadow: var(--shadow-sm); line-height: 1;
+  font-family: var(--font); font-weight: 800; }
+.dfg-card--red { color: #d90f0f; }
+.dfg-rank { display: block; min-width: 1.2em; font-size: var(--fs-xl); line-height: 1; text-align: center; }
+.dfg-suit { display: block; min-width: 1.2em; margin-top: 2px; font-size: var(--fs-xl); line-height: 1; text-align: center; }
+/* ロゴの A。空の inline-block は下端がベースラインに乗るので、高さを数字の大文字の高さに合わせる */
+.dfg-ace { display: inline-block; width: .78em; height: .73em; background: currentColor;
+  -webkit-mask: url("logo-a.svg") center / contain no-repeat; mask: url("logo-a.svg") center / contain no-repeat; }
+.dfg-joker { writing-mode: vertical-rl; text-orientation: upright; font-size: var(--fs-2xs); letter-spacing: -.3em; line-height: 1; }
+button.dfg-card { cursor: pointer; transition: transform var(--t-fast) var(--ease-out); }
+button.dfg-card[aria-pressed="true"] { transform: translateY(-10px); border-color: var(--accent); }
+button.dfg-card:disabled { cursor: default; }
+/* 薄くするのは選べない札だけ。透けると下の札の文字が重なるので、地を暗くする */
+.dfg-self.is-turn button.dfg-card:disabled { filter: brightness(.72); }
+.dfg-card.is-got::after { content: ""; position: absolute; left: 8px; bottom: 5px; width: 8px; height: 8px; border-radius: 50%; background: #2563eb; }
+@media (prefers-reduced-motion: reduce) { button.dfg-card { transition: none; } }

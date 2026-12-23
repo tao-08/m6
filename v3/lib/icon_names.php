@@ -203,6 +203,7 @@ return [
     'pin',
     'play_arrow',
     'play_circle',
+    'playing_cards',
     'playlist_add',
     'poll',
     'polyline',

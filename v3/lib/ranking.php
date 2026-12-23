@@ -1,13 +1,14 @@
 <?php
 /**
  * =====================================================================
- *  lib/ranking.php — 月間ランキングの共通部品（イントロクイズ lib/intro.php・ブロックパズル lib/block.php）
+ *  lib/ranking.php — 月間ランキングの共通部品（イントロクイズ lib/intro.php・ブロックパズル lib/block.php・大富豪 lib/daifugo.php）
  * =====================================================================
  *  月は毎月1日 0 時（Asia/Tokyo。bootstrap で設定済み）で切り替わる。
  *  月ごとの表（intro_best・block_month_best）は month_start（その月の1日）を持つ。月が変わると新しい行になるので、
  *  前の月の記録はそのまま残り、「先月の1位」に使える。
  *  「月間」は同じ month_start の行、「ベストスコア」は1人の一番高い記録。どちらも同じ形の一覧にして、画面（partials/ranking_card.php）と
  *  JS（assets/ranking.js）で同じ部品を使う。
+ *  大富豪の daifugo_month は負かした人数の合計（足していく）。ベストの表にも同じ表を渡すので、ベストは1人の一番多い月。
  *  順位は「自分より点数が高い人の数 + 1」。同点は同じ順位になる（1位, 2位, 2位, 4位…）。
  *  $table は SQL に直接入れるので、呼び出し側のコードの定数だけを渡すこと（入力値は渡さない）。
  * =====================================================================
@@ -74,7 +75,7 @@ function ranking_name_cols(): string
  */
 function ranking_fetch(PDO $pdo, string $table, string $cols, ?string $monthStart, int $userId): array
 {
-    $st = $pdo->prepare('SELECT b.user_id, ' . ranking_name_cols() . ", b.score, $cols
+    $st = $pdo->prepare('SELECT b.user_id, ' . ranking_name_cols() . ', b.score' . ($cols !== '' ? ", $cols" : '') . "
         FROM $table b JOIN user_account u ON u.user_id = b.user_id
         WHERE b.score > 0" . ($monthStart !== null ? ' AND b.month_start = ?' : '') . '
         ORDER BY b.score DESC, b.updated_at ASC, b.user_id ASC');
