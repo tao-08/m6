@@ -5,7 +5,7 @@
 .mines-flagmode[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 
 /* 16 列はスマホに収まらないので、盤の中だけ横スクロール */
-.mines-scroll { container-type: inline-size; overflow: auto; }
+.mines-scroll { container-type: inline-size; overflow: auto; margin-top: -12px; padding-top: 12px; } /* 上の余白は、一番上の段のビッグマフが跳ねる分 */
 .mines-board {
   --gap: 2px;
   display: grid;
@@ -63,3 +63,49 @@
   .mines-learn__mouse { display: inline; }
   .mines-learn__touch { display: none; }
 }
+
+/* ----- ビッグマフを開けたときの揺れ（大音量のアンプの前にいるように、強く細かく揺れて収まる） ----- */
+html:has(.is-blast) { overflow-x: clip; }
+.is-blast { animation: mines-blast 1.1s linear; }
+@keyframes mines-blast {
+  0% { translate: 0.0px 0.0px; rotate: 0.00deg; scale: 1.000; }
+  3.3% { translate: -6.2px 7.5px; rotate: -0.66deg; scale: 1.024; }
+  6.7% { translate: 6.9px -6.8px; rotate: 0.63deg; scale: 1.000; }
+  10% { translate: -6.2px -7.6px; rotate: -0.59deg; scale: 1.000; }
+  13.3% { translate: 4.5px 7.7px; rotate: 0.56deg; scale: 1.000; }
+  16.7% { translate: -4.1px 6.9px; rotate: -0.52deg; scale: 1.019; }
+  20% { translate: 4.0px -5.3px; rotate: 0.49deg; scale: 1.000; }
+  23.3% { translate: -4.5px -7.3px; rotate: -0.46deg; scale: 1.000; }
+  26.7% { translate: 3.6px 5.0px; rotate: 0.43deg; scale: 1.000; }
+  30% { translate: -4.3px 6.6px; rotate: -0.40deg; scale: 1.014; }
+  33.3% { translate: 3.9px -4.8px; rotate: 0.37deg; scale: 1.000; }
+  36.7% { translate: -4.3px -3.6px; rotate: -0.34deg; scale: 1.000; }
+  40% { translate: 3.7px 3.8px; rotate: 0.31deg; scale: 1.000; }
+  43.3% { translate: -2.4px 3.1px; rotate: -0.28deg; scale: 1.010; }
+  46.7% { translate: 2.4px -4.1px; rotate: 0.26deg; scale: 1.000; }
+  50% { translate: -2.0px -3.3px; rotate: -0.23deg; scale: 1.000; }
+  53.3% { translate: 2.3px 2.7px; rotate: 0.21deg; scale: 1.000; }
+  56.7% { translate: -1.9px 2.0px; rotate: -0.18deg; scale: 1.007; }
+  60% { translate: 1.3px -1.9px; rotate: 0.16deg; scale: 1.000; }
+  63.3% { translate: -1.6px -1.9px; rotate: -0.14deg; scale: 1.000; }
+  66.7% { translate: 1.1px 1.7px; rotate: 0.12deg; scale: 1.000; }
+  70% { translate: -1.0px 1.3px; rotate: -0.10deg; scale: 1.004; }
+  73.3% { translate: 1.0px -1.3px; rotate: 0.08deg; scale: 1.000; }
+  76.7% { translate: -0.6px -1.0px; rotate: -0.07deg; scale: 1.000; }
+  80% { translate: 0.6px 0.9px; rotate: 0.05deg; scale: 1.000; }
+  83.3% { translate: -0.5px 0.5px; rotate: -0.04deg; scale: 1.001; }
+  86.7% { translate: 0.4px -0.3px; rotate: 0.03deg; scale: 1.000; }
+  90% { translate: -0.2px -0.3px; rotate: -0.02deg; scale: 1.000; }
+  93.3% { translate: 0.1px 0.1px; rotate: 0.01deg; scale: 1.000; }
+  96.7% { translate: -0.0px 0.0px; rotate: -0.00deg; scale: 1.000; }
+  100% { translate: 0.0px 0.0px; rotate: 0.00deg; scale: 1.000; }
+}
+/* ビッグマフは揺れている間ぴょんぴょん跳ねる。そろわないように出だしをずらす */
+.is-blast .mines-cell.is-mine::before { transform-origin: bottom; animation: mines-hop var(--t-slow) 3; }
+.is-blast .mines-cell.is-mine:nth-child(3n)::before { animation-delay: .06s; }
+.is-blast .mines-cell.is-mine:nth-child(3n + 1)::before { animation-delay: .12s; }
+@keyframes mines-hop {
+  0%, 100% { transform: scale(1.14, .82); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  45% { transform: translateY(-55%) scale(.94, 1.08); animation-timing-function: cubic-bezier(.6, 0, .8, .3); }
+}
+@media (prefers-reduced-motion: reduce) { .is-blast, .is-blast .mines-cell.is-mine::before { animation: none; } }
