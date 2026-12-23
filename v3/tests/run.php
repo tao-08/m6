@@ -1615,7 +1615,7 @@ $dfgOn = array_fill_keys(array_keys(DFG_RULES), true);
 // 札は「スート*13 + 強さ」。♠: 0=3, 1=4, 2=5, 5=8, 8=J, 12=2 / ♥は +13 / 52・53 = ジョーカー
 $dfg = static fn(array $hands, array $over = []) => $over + ['phase' => 'play', 'at' => 0, 'games' => 3, 'game' => 1, 'rules' => $dfgOn, 'seats' => [1, null, null, null],
     'hands' => $hands, 'points' => [0, 0, 0, 0], 'prev' => null, 'place' => [null, null, null, null], 'passed' => [false, false, false, false],
-    'field' => null, 'turn' => 0, 'rev' => false, 'back' => false, 'lock' => null, 'last' => null, 'swap' => null, 'got' => [[], [], [], []], 'result' => null, 'todo' => null, 'ccw' => false, 'nlock' => false];
+    'field' => null, 'turn' => 0, 'rev' => false, 'back' => false, 'lock' => null, 'last' => null, 'swap' => null, 'got' => [[], [], [], []], 'result' => null, 'todo' => null, 'ccw' => false, 'nlock' => false, 'out' => []];
 $dfgPlay = static fn(array $s, array $cards) => dfg_act($s, $s['turn'], 'play', $cards, 100);
 $h = [[0, 20], [1, 21], [2, 22], [3, 23]];
 check('組: ジョーカーは数字の代わり', dfg_combos([4, 52], true, false), [['type' => 'set', 'rank' => 4, 'n' => 2]]);
@@ -1787,6 +1787,20 @@ check('下剋上: その場で終わり順位が逆（都落ちより優先）',
 $s = $dfgPlay($dfg([[10], [], [3, 4], [6, 7]], ['prev' => [4, 3, 2, 1], 'place' => [null, 4, null, null]] + $low), [10]);
 check('下剋上: 先に付いた順位も上書き', $s['place'], [1, 2, 3, 4]);
 check('下剋上: 大貧民でなければ普通', $dfgPlay($dfg([[10], [1, 2], [3, 4], [6, 7]], ['prev' => [1, 4, 2, 3], 'game' => 2]), [10])['phase'], 'play');
+// CPU の考え方。相手の札は見ず、残りの手数が減る手を選ぶ
+$dfgBase = $dfg([[1], [15, 16], [17, 18], [19, 21]], ['rules' => DFG_RULES]);
+$one = static fn(int $c): array => ['cards' => [$c], 'by' => 3, 'type' => 'set', 'rank' => $c % 13, 'n' => 1];
+$cpu = static fn(array $hand, array $over = []) => dfg_cpu(['hands' => [$hand] + $dfgBase['hands']] + $over + $dfgBase, 0);
+check('CPU: 8で親を取ってから最後の1枚を出す', $cpu([1, 5]), [5]);
+check('CPU: 8切りが無ければ8は特別扱いしない', dfg_win([5], ['type' => 'set', 'rank' => 5, 'n' => 1], dfg_eye(['rules' => ['yagiri' => false] + DFG_RULES] + $dfgBase, 0), false) < 0.2, true);
+check('CPU: ペアを崩さずに返す', $cpu([1, 14, 29, 10, 23, 24], ['field' => $one(0)]), [29]);
+$hand = [16, 43, 24, 25, 9, 33];
+check('CPU: ♥5に♥6を選んで、しばる（しばり無しなら♣7）', [$cpu($hand, ['field' => $one(15), 'rules' => ['shibari' => true] + DFG_RULES]), $cpu($hand, ['field' => $one(15)])], [[16], [43]]);
+$eye = dfg_eye(['out' => [11, 24, 37, 50, 12, 25, 38, 51, 52, 53]] + $dfgBase, 0);
+check('CPU: 上の札がすべて出ていれば、K は必ず親を取れる', dfg_win([10], ['type' => 'set', 'rank' => 10, 'n' => 1], $eye, false), 1.0);
+check('CPU: 手放すのは、ペアの片方でなく弱い1枚', dfg_shed(['hands' => [[1, 14, 28, 10, 23]] + $dfgBase['hands']] + $dfgBase, 0, 1), [28]);
+$hand = [1, 14, 29, 10, 23, 24, 12];
+check('CPU: 相手の札の中身で手が変わらない', $cpu($hand, ['field' => $one(0)]), dfg_cpu(['hands' => [$hand, [51, 52], [53, 38], [25, 50]], 'field' => $one(0)] + $dfgBase, 0));
 // CPU だけで1対戦（5ゲーム）を、全ルールオンで 50 回、ルールをランダムに入切して 50 回。札が重複せず、手数の上限内で終わること
 $dfgBad = 0;
 for ($t = 0; $t < 100; $t++) {
