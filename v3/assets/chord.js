@@ -62,13 +62,14 @@ if (typeof module !== 'undefined') { module.exports = { chordNames }; }
   }
 
   function playNotes(midis, delay = 0) {
-    const t = audio().currentTime + delay;
+    const t = audio().currentTime + 0.01 + delay; // 少し先に予約する（過ぎた時刻だと立ち上がりが欠けてプチッと鳴る）
     midis.forEach((midi) => {
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(0, t);
       gain.gain.linearRampToValueAtTime(0.5 / midis.length, t + 0.01);
       gain.gain.exponentialRampToValueAtTime(0.001, t + 1.5);
-      gain.connect(master);
+      const tail = ctx.createGain(); // 止めるとき専用。gain の減衰を取り消すと音量が跳ねてプチッと鳴る
+      gain.connect(tail).connect(master);
       const f = 440 * 2 ** ((midi - 69) / 12);
       const oscs = [['triangle', 1, 1], ['sine', 2, 0.2], ['sine', 3, 0.1]].map(([type, mul, level]) => {
         const osc = ctx.createOscillator();
@@ -81,19 +82,18 @@ if (typeof module !== 'undefined') { module.exports = { chordNames }; }
         osc.stop(t + 1.5);
         return osc;
       });
-      const voice = { gain, oscs };
+      const voice = { tail, oscs };
       voices.add(voice);
-      oscs[0].onended = () => { voices.delete(voice); gain.disconnect(); };
+      oscs[0].onended = () => { voices.delete(voice); tail.disconnect(); };
     });
   }
 
   /** 鳴っている音と、これから鳴る予定の音を止める */
   function stopSound() {
-    voices.forEach(({ gain, oscs }) => {
-      const now = ctx.currentTime;
-      gain.gain.cancelScheduledValues(now);
-      gain.gain.setTargetAtTime(0, now, 0.02);
-      oscs.forEach((o) => o.stop(now + 0.1));
+    voices.forEach(({ tail, oscs }) => {
+      const now = ctx.currentTime + 0.01;
+      tail.gain.setTargetAtTime(0, now, 0.02);
+      oscs.forEach((o) => o.stop(now + 0.15));
     });
     voices.clear();
   }
