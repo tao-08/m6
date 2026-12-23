@@ -16,6 +16,7 @@ const SOLO_GAMES = ['chord', 'reversi', 'mines'];
 /**
  * 自己ベストを保存する。[ベストスコアを更新したか, 今月の自己ベストを更新したか] を返す。0 点は記録しない
  *   自分の行をロックして読んでから書く（同時に 2 回届いても、片方ずつ順に処理される）
+ *   呼び出し側がトランザクションを張っていれば、その中で保存する（対局の終了と記録を同時に確定するため）
  */
 function solo_save_best(PDO $pdo, string $game, int $userId, int $score): array
 {
@@ -23,7 +24,10 @@ function solo_save_best(PDO $pdo, string $game, int $userId, int $score): array
         return [false, false];
     }
     $month = ranking_month_start();
-    $pdo->beginTransaction();
+    $own = !$pdo->inTransaction();
+    if ($own) {
+        $pdo->beginTransaction();
+    }
     try {
         $st = $pdo->prepare('SELECT month_start, score FROM solo_best WHERE game = ? AND user_id = ? FOR UPDATE');
         $st->execute([$game, $userId]);
@@ -38,9 +42,11 @@ function solo_save_best(PDO $pdo, string $game, int $userId, int $score): array
                     score = GREATEST(score, VALUES(score))')
                 ->execute([$game, $userId, $month, $score]);
         }
-        $pdo->commit();
+        if ($own) {
+            $pdo->commit();
+        }
     } catch (PDOException $e) {
-        if ($pdo->inTransaction()) {
+        if ($own && $pdo->inTransaction()) {
             $pdo->rollBack();
         }
         throw $e;

@@ -22,6 +22,7 @@ render_header('リバーシ', 'tools');
 <h1 class="solo-sr">リバーシ</h1>
 <div class="solo-layout">
     <div class="solo-app" id="reversi-app">
+        <?php $reversiTab = 'reversi'; require __DIR__ . '/partials/reversi_tabs.php'; ?>
         <div class="rv-setup" data-setup>
             <div class="tabs tabs--filter" role="radiogroup" aria-label="強さ">
                 <?php foreach ([1 => '弱い', 2 => '普通', 3 => '強い'] as $level => $label): ?>
@@ -53,5 +54,6 @@ render_header('リバーシ', 'tools');
     <?php $rankingId = 'reversi-ranking'; require __DIR__ . '/partials/ranking_card.php'; ?>
 </div>
 <script src="<?= asset_url('assets/ranking.js') ?>" defer></script>
+<script src="<?= asset_url('assets/reversi_board.js') ?>" defer></script>
 <script src="<?= asset_url('assets/reversi.js') ?>" defer></script>
 <?php render_footer();
