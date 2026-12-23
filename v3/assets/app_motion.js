@@ -66,10 +66,10 @@ const motion = (() => {
     });
   }
 
-  /** 高さ 0・透明 ⇄ 本来の高さ（padding・margin も 0 から） */
+  /** 高さ 0・透明 ⇄ 本来の高さ（padding・margin・枠線も 0 から） */
   const boxFrames = (el) => ({
     full: { opacity: 1, height: el.offsetHeight + 'px', overflow: 'hidden' },
-    zero: { opacity: 0, height: '0px', paddingTop: '0px', paddingBottom: '0px', marginTop: '0px', marginBottom: '0px', overflow: 'hidden' },
+    zero: { opacity: 0, height: '0px', paddingTop: '0px', paddingBottom: '0px', marginTop: '0px', marginBottom: '0px', borderTopWidth: '0px', borderBottomWidth: '0px', overflow: 'hidden' },
   });
 
   /** 足した要素を広げる。終わった Promise を返す */

@@ -1121,7 +1121,7 @@
      */
     async function searchTrack(song, results) {
         if (!results.hidden) {
-            results.hidden = true;
+            motion.leave(results).then(() => { results.hidden = true; motion.settle(results); });
             return;
         }
         const msg = (text) => {
@@ -1157,8 +1157,8 @@
             off.textContent = '紐付けを外す';
             off.addEventListener('click', () => {
                 Object.assign(song, { track: '', trackTitle: '', art: '' });
-                renderSongs();
                 save();
+                motion.leave(results).then(() => animateSongs(renderSongs));
             });
             results.append(off);
         }
@@ -1191,8 +1191,8 @@
             btn.addEventListener('click', () => {
                 Object.assign(song, { track: t.key, trackTitle: t.title, art: t.artwork_url });
                 if (t.duration) song.time = fmtTime(t.duration);
-                renderSongs();
                 save();
+                motion.leave(results).then(() => animateSongs(renderSongs)); // 候補の欄が縮んで消えてから、ジャケットを出して描き直す
             });
             results.append(btn);
         }
