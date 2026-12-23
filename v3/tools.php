@@ -40,6 +40,8 @@ $tools = [
     ['block', 'grid_view', 'ブロックパズル', 'テ◯リスができます。月間ランキング付き。'],
     // イントロクイズ（ログインしていれば誰でも。点数は自己ベストだけ intro_best に残り、ランキングに出る）
     ['intro', 'headphones', 'イントロクイズ', 'サークルで演奏された曲を聴いて曲名を当てるクイズです。月間ランキングもあります。'],
+    // クラシックのメロディーの練習（進み具合はブラウザだけに残る = piano.php）
+    ['piano', 'piano', 'ピアノ', '有名なクラシックのメロディーを練習できます。', 'ベータ版'],
     // 対戦ゲーム（部屋を作って4人で。月間の成績は daifugo_month = daifugo.php）
     ['daifugo', 'playing_cards', '大富豪', '4人で対戦できます。足りない分は CPU が入ります。', 'ベータ版'],
     // 一人用ゲーム（ログインしていれば誰でも。点数は自己ベストだけ solo_best に残り、ランキングに出る = lib/solo_game.php）
@@ -82,7 +84,7 @@ $tabOf = [
     'songs' => 'data', 'venue_list' => 'data', 'studio_list' => 'data', 'eat' => 'data', 'special' => 'data',
     'tt_builder' => 'admin', 'studio' => 'admin', 'sheet_templates' => 'admin', 'band_survey' => 'admin', 'setlist_jobs' => 'admin',
     'block' => 'game', 'intro' => 'game', 'daifugo' => 'game',
-    'chord' => 'game', 'reversi' => 'game', 'mines' => 'game',
+    'chord' => 'game', 'reversi' => 'game', 'mines' => 'game', 'piano' => 'game',
 ];
 $grouped = array_fill_keys(array_keys($tabs), []);
 foreach ($tools as $t) {
