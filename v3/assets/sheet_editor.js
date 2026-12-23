@@ -1121,12 +1121,16 @@
         // 音響・照明（備考）: 足すときは表の右に 60pt × 2。別々の2列 ⇔ 1つの「備考」列（request）は横の選択で
         const hasNote = isCol(t.request) || (isCol(t.sound) && isCol(t.light));
         const noteRow = toggle('音響・照明', hasNote, (on) => {
-            if (!on) { delete t.sound; delete t.light; delete t.request; return; }
+            if (!on) { delete t.sound; delete t.light; delete t.request; delete t.sound_time; return; }
             t.sound = [r1(right), r1(right + 60)];
             t.light = [r1(right + 60), r1(right + 120)];
             note.textContent = '表の右に音響・照明の列を追加しました。線をドラッグして合わせてください。';
         });
         if (hasNote) {
+            toggle('音響の欄に分数を記載', !!t.sound_time, (on) => {
+                if (on) t.sound_time = true;
+                else delete t.sound_time;
+            });
             const sel = document.createElement('select');
             sel.setAttribute('aria-label', '音響・照明の列の分け方');
             sel.append(new Option('別々の列', 'split', false, !isCol(t.request)), new Option('1つの備考列', 'request', false, isCol(t.request)));

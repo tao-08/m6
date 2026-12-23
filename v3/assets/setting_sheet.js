@@ -948,11 +948,14 @@
         }
     }
 
+    /** 曲の長さを使う型紙か（分数の列がある／音響の欄に書く） */
+    const needsTime = () => Array.isArray(tpl().setlist.time) || !!tpl().setlist.sound_time;
+
     /** セットリストの行を全部作り直す */
     function renderSongs() {
         songList.textContent = '';
-        // 🔍（サブスクで探す）は分数を入れるためのものなので、型紙に分数の列があるときだけ出す（説明文も）
-        const hasTime = Array.isArray(tpl().setlist.time);
+        // 🔍（サブスクで探す）は分数を入れるためのものなので、型紙が曲の長さを使うときだけ出す（説明文も）
+        const hasTime = needsTime();
         $('[data-time-note]').hidden = !hasTime;
         let no = 0;
         for (const song of state.songs) {
@@ -1049,8 +1052,8 @@
                     });
                     notes.append(input);
                 }
-                // 型紙に分数の列があるとき（サブスクで紐付けると自動で入る。手で直せる）
-                if (Array.isArray(st.time)) {
+                // 型紙が曲の長さを使うとき（サブスクで紐付けると自動で入る。手で直せる）
+                if (hasTime) {
                     const time = extraInput('分数', song.time, (v) => { song.time = v; }, 'setlist__extra--time');
                     time.placeholder = '3:45';
                     time.inputMode = 'numeric';
@@ -1190,7 +1193,7 @@
      *   曲の長さは DB に保存していないので、1曲ずつ聞き直す。失敗したら何もしない（手で書ける）
      */
     async function fillTimes() {
-        if (DATA.tplPreview || !Array.isArray(tpl().setlist.time)) return;
+        if (DATA.tplPreview || !needsTime()) return;
         for (const song of state.songs) {
             if (song.mc || !song.track || song.time) continue;
             try {
@@ -2513,13 +2516,16 @@
             }
             drawInBox(r.title, [st.title[0], top, st.title[1], bottom], { size: titleSize, min: 7, wrap: true, pad: 4 });
             const note = { size: noteSize, min: 5, wrap: true, maxLines: 3, pad: 3, align: 'left' }; // 音響・照明への要望だけは左揃え
+            // sound_time: 音響の後ろに曲の長さを「(3:45)」で足す（入力した文は書き換えない）
+            const len = st.sound_time && (r.time || '').trim();
+            const sound = len ? [r.sound, `(${len})`].filter(Boolean).join(' ') : r.sound;
             if (st.request) {
                 // 音響と照明が1つの欄: 両方あれば「音響 / 照明：…」の形でまとめる
                 //   filter(Boolean): 空の文字（''）を取り除く定番の書き方
-                const req = [r.sound, r.light && `照明：${r.light}`].filter(Boolean).join(' / ');
+                const req = [sound, r.light && `照明：${r.light}`].filter(Boolean).join(' / ');
                 drawInBox(req, [st.request[0], top, st.request[1], bottom], note);
             } else if (st.sound && st.light) { // 音響・照明の列が無いシートには書かない
-                drawInBox(r.sound, [st.sound[0], top, st.sound[1], bottom], note);
+                drawInBox(sound, [st.sound[0], top, st.sound[1], bottom], note);
                 drawInBox(r.light, [st.light[0], top, st.light[1], bottom], note);
             }
             // 分数・追加の列（同じ列に積んだものは、行を上下に等分した段に書く）

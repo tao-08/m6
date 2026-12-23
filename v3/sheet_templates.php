@@ -171,6 +171,7 @@ function parse_sheet_config(string $json): array
         && is_string($c['label'] ?? '') && mb_strlen((string)($c['label'] ?? '')) <= 30 && $isCol($c['col'] ?? null);
     if (!is_array($cols) || !array_is_list($cols) || count(array_filter($cols, $colOk)) !== count($cols)) $broken[] = 'セットリストの追加の列（setlist.cols）';
     if (isset($config['setlist']['time']) && !$isCol($config['setlist']['time'])) $broken[] = 'セットリストの分数の列（setlist.time）';
+    if (isset($config['setlist']['sound_time']) && !is_bool($config['setlist']['sound_time'])) $broken[] = '音響の欄に分数を記載（setlist.sound_time）';
     if (isset($config['setlist']['mc']) && !$isCol($config['setlist']['mc'])) $broken[] = 'セットリストの MC の列（setlist.mc）';
     if (isset($config['setlist']['mc_text']) && (!is_string($config['setlist']['mc_text']) || mb_strlen($config['setlist']['mc_text']) > 10)) $broken[] = 'MC の印（setlist.mc_text。10文字まで）';
     if ($broken) {
