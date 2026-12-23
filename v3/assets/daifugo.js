@@ -248,6 +248,10 @@
       s.away && tag('離席'));
   }
 
+  // 前のゲームの階級で席の背景を変える（1ゲーム目は階級なし）
+  const TITLES = ['大富豪', '富豪', '貧民', '大貧民'];
+  const rankClass = (s) => (s.title ? ` dfg-rank-${TITLES.indexOf(s.title) + 1}` : '');
+
   const timeBar = () => el('div', 'dfg-time', el('span', 'dfg-time__bar'));
 
   // 相手の席。札は裏向きで扇に開く（重なりと向きは CSS）
@@ -260,7 +264,7 @@
     }));
     fan.style.setProperty('--n', s.count);
     fan.setAttribute('aria-hidden', 'true');
-    const seat = el('div', `card dfg-seat dfg-seat--${pos}${cur.turn === i ? ' is-turn' : ''}`,
+    const seat = el('div', `card dfg-seat dfg-seat--${pos}${rankClass(s)}${cur.turn === i ? ' is-turn' : ''}`,
       el('b', 'dfg-name', s.name),
       el('span', 'dfg-count', icon('playing_cards'), `${s.count}枚`),
       status(s), fan);
@@ -305,7 +309,7 @@
     actions.append(status(seats[me]));
 
     return [el('div', 'dfg-table', ...others, center), timeBar(), // 場は席より後ろに置き、飛ぶ札が上に来るようにする
-      el('div', `dfg-self${myTurn(cur) || selecting() ? ' is-turn' : ''}`, el('div', 'dfg-hand', ...cur.hand.map(handCard)), actions)];
+      el('div', `dfg-self${rankClass(seats[me])}${myTurn(cur) || selecting() ? ' is-turn' : ''}`, el('div', 'dfg-hand', ...cur.hand.map(handCard)), actions)];
   }
 
   function waitView() {

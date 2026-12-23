@@ -37,6 +37,13 @@ main.container:has(.dfg-app[data-room]:not([data-room="0"])) { padding-top: 8px;
 .dfg-seat--right { grid-area: right; }
 .dfg-seat .dfg-tags { align-content: flex-start; }
 .dfg-seat--left .dfg-tags, .dfg-seat--right .dfg-tags { min-height: 44px; }
+/* 階級の色: 大富豪は金、富豪は銀、貧民と大貧民は青。文字が読めるよう、地の色に混ぜる */
+.dfg-rank-1 { --rank: #f2bd1d; }
+.dfg-rank-2 { --rank: #98a4b3; }
+.dfg-rank-3 { --rank: #8cc4f5; }
+.dfg-rank-4 { --rank: #3478d4; }
+:is(.card.dfg-seat, .dfg-self)[class*="dfg-rank-"] { background: linear-gradient(135deg, color-mix(in srgb, var(--rank) 40%, var(--surface)), color-mix(in srgb, var(--rank) 60%, var(--surface))); }
+[data-theme="dark"] :is(.card.dfg-seat, .dfg-self)[class*="dfg-rank-"] { background: linear-gradient(135deg, color-mix(in srgb, var(--rank) 30%, var(--surface)), color-mix(in srgb, var(--rank) 45%, var(--surface))); }
 .dfg-count { display: flex; align-items: center; gap: 2px; font-weight: 700; }
 /* 裏向きの札。持ち手（--px, --py。枠の外）を中心に半径 --r の扇に開き、--face で開く側を場へ向ける。枚数が多いほど詰め、全体で --arc まで */
 .dfg-fan { position: relative; align-self: stretch; flex: 1; min-height: 0; --r: 84px; --arc: 78deg; --step: 11deg; --py: calc(50% - 5px); }
