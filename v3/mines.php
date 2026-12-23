@@ -1,0 +1,53 @@
+<?php
+/**
+ * =====================================================================
+ *  mines.php — マインスイーパー（tools.php から入る）
+ * =====================================================================
+ *  盤と判定は api_mines.php（地雷の位置は終わるまでブラウザに渡らない）、画面の動きは assets/mines.js。
+ *  ここでは枠とランキングを出す。この画面自体は表示するだけ（POST を受けない）。
+ * =====================================================================
+ */
+declare(strict_types=1);
+require __DIR__ . '/lib/bootstrap.php';
+require_once __DIR__ . '/lib/solo_game.php';
+$user = require_login();
+
+$rankingData = solo_rankings(db(), 'mines', (int)$user['user_id']);
+
+render_header('マインスイーパー', 'tools');
+?>
+<link rel="stylesheet" href="<?= asset_url('assets/ranking.css') ?>">
+<link rel="stylesheet" href="<?= asset_url('assets/solo_game.css') ?>">
+<link rel="stylesheet" href="<?= asset_url('assets/mines.css') ?>">
+<h1 class="solo-sr">マインスイーパー</h1>
+<div class="solo-layout">
+    <div class="solo-app" id="mines-app">
+        <div class="tabs tabs--filter mines-levels" role="radiogroup" aria-label="難しさ">
+            <label class="tab"><input type="radio" name="level" value="1" checked>初級</label>
+            <label class="tab"><input type="radio" name="level" value="2">中級</label>
+            <label class="tab"><input type="radio" name="level" value="3">上級</label>
+        </div>
+        <div class="solo-stats">
+            <span aria-label="残りの地雷"><?= icon('flag') ?><b data-left>0</b></span>
+            <button type="button" class="icon-btn icon-btn--lg mines-flagmode" data-act="flagmode" aria-pressed="false" aria-label="旗を立てる" title="旗を立てる"><?= icon('flag') ?></button>
+            <span aria-label="経過秒"><?= icon('timer') ?><b data-time>0</b></span>
+            <button type="button" class="icon-btn icon-btn--lg" data-act="restart" aria-label="最初から" title="最初から"><?= icon('restart_alt') ?></button>
+        </div>
+        <div class="mines-scroll"><div class="mines-board" data-board></div></div>
+        <p class="solo-error" data-error hidden></p>
+        <button type="button" class="btn solo-big" data-act="retry" hidden><?= icon('restart_alt') ?> 再送信</button>
+        <div class="solo-result" data-result role="status" hidden>
+            <p class="solo-result__title" data-title></p>
+            <p class="solo-result__score" data-score></p>
+            <p data-seconds></p>
+            <p class="solo-result__best" data-best></p>
+            <p data-rank></p>
+            <button type="button" class="btn btn--primary solo-big" data-act="again"><?= icon('restart_alt') ?> もう一度</button>
+        </div>
+    </div>
+
+    <?php $rankingId = 'mines-ranking'; require __DIR__ . '/partials/ranking_card.php'; ?>
+</div>
+<script src="<?= asset_url('assets/ranking.js') ?>" defer></script>
+<script src="<?= asset_url('assets/mines.js') ?>" defer></script>
+<?php render_footer();
