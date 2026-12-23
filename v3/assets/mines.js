@@ -200,6 +200,15 @@ function minesInput(board, onPress, onFlag) {
     if (rankBox) Ranking.render(rankBox, g);
   }
 
+  /** ビッグマフを開けた: 大音量で鳴ったように画面を揺らす（動きは mines.css の is-blast） */
+  const main = app.closest('main');
+  main.addEventListener('animationend', (e) => { if (e.target === main) main.classList.remove('is-blast'); });
+  function blast() {
+    main.classList.remove('is-blast');
+    void main.offsetWidth; // 続けて失敗したときも最初から揺らす
+    main.classList.add('is-blast');
+  }
+
   /* ---------- 操作 ---------- */
   function start(lv) {
     enqueue(async () => build(await post({ action: 'start', level: lv })));
@@ -231,7 +240,9 @@ function minesInput(board, onPress, onFlag) {
     enqueue(async () => {
       if (g.game !== game || g.over) return; // 待っている間に盤が変わった・終わった
       const rest = cells.filter((i) => !nums.has(i));
-      if (rest.length) apply(await post({ action: 'open', game, cells: rest }));
+      if (!rest.length) return;
+      apply(await post({ action: 'open', game, cells: rest }));
+      if (g.over && !g.result.won) blast();
     });
   }
 
