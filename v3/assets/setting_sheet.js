@@ -1389,7 +1389,14 @@
         stage.style.backgroundImage = tpl().stage_image ? `url("${tpl().stage_image}")` : "none";
         stage.textContent = '';
         const fresh = []; // 今回新しく出た部品（と、そのマイクの名前）
+        // 印刷済みのアンプの枠はプルダウンにする。枠の上の四角は、部品として描かずプルダウンの中身にする
+        const slots = stageSlots('amp').map((s) => ({ s, it: state.items.find((it) => onAmpSlot(it)
+            && it.x >= s.x0 && it.x <= s.x1 && it.y >= s.y0 && it.y <= s.y1) }));
+        const inSlot = new Set(slots.map((x) => x.it));
+        if (slots.some((x) => x.it && x.it.id === selectedId)) selectedId = null;
+        for (const { s, it } of slots) stage.append(slotSelect(s, it));
         for (const it of state.items) {
+            if (inSlot.has(it)) continue;
             const el = document.createElement('div');
             el.className = `st-item st-item--${it.type}`;
             el.dataset.item = String(it.id);
@@ -1420,6 +1427,34 @@
         }
         shownIds = new Set(state.items.map((it) => it.id));
         motion.slide(fresh, { y: 0 }); // 新しい部品はふわっと現れる（最初の描画は shownIds が null なので動かさない）
+    }
+
+    /** 印刷済みのアンプの枠1つ分のプルダウン。選んだ名前の四角を枠に置く（空欄を選ぶと消す） */
+    function slotSelect(s, it) {
+        const k = ptToPx();
+        const sel = document.createElement('select');
+        sel.className = 'st-slot';
+        sel.setAttribute('data-native', ''); // ボタン風に作り替えず、ブラウザのプルダウンのまま
+        sel.setAttribute('aria-label', 'アンプ');
+        const label = it ? it.label : '';
+        const names = s.options?.length ? s.options : boxLabels(); // 型紙で枠ごとに決めた選択肢
+        // 自動配置などで書いた名前が選択肢に無くても、そのまま見せる
+        for (const name of new Set(['', ...names, label])) sel.append(new Option(name, name));
+        sel.value = label;
+        Object.assign(sel.style, {
+            left: `${s.x0 * k}px`, top: `${s.y0 * k}px`,
+            width: `${(s.x1 - s.x0) * k}px`, height: `${(s.y1 - s.y0) * k}px`,
+            fontSize: `${8 * stageScale() * k}px`,
+        });
+        sel.addEventListener('change', () => {
+            if (!sel.value) state.items = state.items.filter((x) => x !== it);
+            else if (it) it.label = sel.value;
+            else addItem('box', { ...slotSize(s), x: s.cx, y: s.cy, label: sel.value });
+            select(null);
+            if (syncAmpChoices()) renderChoices();
+            save();
+        });
+        return sel;
     }
 
     /** 部品1つの位置・大きさ・回転を画面に反映（ドラッグ中はこれだけ呼ぶので軽い） */
@@ -1515,16 +1550,16 @@
 
     /**
      * セット図に印刷済みの枠（型紙の stage_slots）。kind: 'amp'（アンプの四角）/ 'spot'（モニター。奥に人を立たせる）
-     *   型紙はページの座標なので、セット図の枠の中の座標（部品と同じ。左上が 0）に直して返す { x0, y0, x1, y1, cx, cy }
+     *   型紙はページの座標なので、セット図の枠の中の座標（部品と同じ。左上が 0）に直して返す { x0, y0, x1, y1, cx, cy, options }
      */
     function stageSlots(kind) {
         const [sx, sy] = tpl().stage;
         const list = Array.isArray(tpl().stage_slots) ? tpl().stage_slots : [];
         return list
             .filter((s) => s && s.kind === kind && Array.isArray(s.box) && s.box.length === 4 && s.box.every(Number.isFinite))
-            .map(({ box: [a, b, c, d] }) => {
+            .map(({ box: [a, b, c, d], options }) => {
                 const x0 = Math.min(a, c) - sx, x1 = Math.max(a, c) - sx, y0 = Math.min(b, d) - sy, y1 = Math.max(b, d) - sy;
-                return { x0, y0, x1, y1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+                return { x0, y0, x1, y1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, options };
             });
     }
 
@@ -1889,25 +1924,13 @@
 
         // ---- ドラッグ ----
         // Pointer Events: マウス・指・ペンを1つの書き方で扱える（mouse/touch を別々に書かなくていい。今の標準）
-        // 空の印刷済みアンプ枠を押すと、枠と同じ大きさの四角を置いて候補を出す
-        //   click で見る（スマホでセット図に触れて画面を送っただけでは置かない）
-        let downOnEmpty = false; // 部品を掴んで枠の外へ運んだときは置かない
-        stage.addEventListener('click', (e) => {
-            if (!downOnEmpty) return;
-            const r = stage.getBoundingClientRect(), k = ptToPx();
-            const x = (e.clientX - r.left) / k, y = (e.clientY - r.top) / k;
-            const s = stageSlots('amp').find((a) => x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= a.y1);
-            if (!s) return;
-            select(addItem('box', { ...slotSize(s), x: s.cx, y: s.cy, label: '' }).id);
-            save();
-        });
-
         stage.addEventListener('pointerdown', (e) => {
-            downOnEmpty = !drawMode && !e.target.closest('[data-item]');
             if (drawMode) {
                 startStroke(e);
                 return;
             }
+            // アンプ枠のプルダウンはブラウザに任せる（ここで描き直すと開く前に消える）
+            if (e.target.closest('.st-slot')) return;
             const el = e.target.closest('[data-item]'); // 押した場所から一番近い部品の要素を探す
             if (!el) {
                 select(null); // 何もないところ → 選択を外す
@@ -1935,6 +1958,7 @@
                 target.removeEventListener('pointermove', onMove);
                 target.removeEventListener('pointerup', onUp);
                 target.removeEventListener('pointercancel', onUp);
+                if (onAmpSlot(it)) select(null); // 枠に運び込んだ四角はプルダウンの中身にする
                 save();
             };
             target.addEventListener('pointermove', onMove);

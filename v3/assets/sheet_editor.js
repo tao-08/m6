@@ -803,8 +803,42 @@
         syncAdv();
     });
 
+    /** アンプの枠ごとのプルダウンの選択肢（stage_slots の options）。空なら備え付けギターアンプ + Bass Amp・Key・E.Pf */
+    function slotOptionsPanel(slot) {
+        const now = slot.options || [];
+        const set = (next) => {
+            if (next.length) slot.options = next;
+            else delete slot.options;
+            changed(true);
+        };
+        const field = document.createElement('div');
+        field.className = 'field';
+        const title = Object.assign(document.createElement('span'), { textContent: 'プルダウンの選択肢' });
+        const input = Object.assign(document.createElement('input'), { type: 'text', maxLength: 20, autocomplete: 'off', placeholder: '名前を入力して Enter…' });
+        input.setAttribute('aria-label', 'プルダウンの選択肢を追加');
+        input.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' || e.isComposing) return; // 日本語の変換を確定する Enter では追加しない
+            e.preventDefault(); // フォームを送信しない
+            const v = input.value.trim();
+            if (v && !now.includes(v)) set([...now, v]);
+        });
+        const chips = Object.assign(document.createElement('span'), { className: 'chip-list' });
+        for (const name of now) {
+            const chip = Object.assign(document.createElement('span'), { className: 'chip', textContent: name });
+            const x = Object.assign(document.createElement('button'), { type: 'button', className: 'chip__x', textContent: '×' });
+            x.setAttribute('aria-label', '外す');
+            x.addEventListener('click', () => set(now.filter((v) => v !== name)));
+            chip.append(x);
+            chips.append(chip);
+        }
+        field.append(title, input, chips);
+        out.append(field);
+    }
+
     /** パネル: 位置の数字・名前 */
     function drawBasic(it, num) {
+        const slot = it.id.startsWith('stage_slots.') ? cfg.stage_slots[+it.id.split('.')[1]] : null;
+        if (slot?.kind === 'amp') slotOptionsPanel(slot);
         if (it.type === 'rect') {
             ['左', '上', '右', '下'].forEach((name, i) => num(name, () => it.box[i], (v) => { it.box[i] = r1(v); }));
         } else if (it.shiftY) {

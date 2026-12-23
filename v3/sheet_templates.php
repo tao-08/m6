@@ -144,7 +144,11 @@ function parse_sheet_config(string $json): array
     // セット図に印刷済みの枠（stage_slots）: 任意。[{kind: 'amp' | 'spot', box: [左, 上, 右, 下]}, ...] を 30 個まで
     if (array_key_exists('stage_slots', $config)) {
         $ss = $config['stage_slots'];
-        $sOk = static fn($x): bool => is_array($x) && in_array($x['kind'] ?? null, ['amp', 'spot'], true) && $isBox($x['box'] ?? null);
+        // options（アンプの枠のプルダウンの選択肢）: 任意。20文字までの文字列を 50 個まで
+        $opOk = static fn($o): bool => is_array($o) && array_is_list($o) && count($o) <= 50
+            && count(array_filter($o, static fn($v): bool => is_string($v) && trim($v) !== '' && mb_strlen($v) <= 20)) === count($o);
+        $sOk = static fn($x): bool => is_array($x) && in_array($x['kind'] ?? null, ['amp', 'spot'], true) && $isBox($x['box'] ?? null)
+            && (!array_key_exists('options', $x) || $opOk($x['options']));
         if (!is_array($ss) || !array_is_list($ss) || count($ss) > 30 || count(array_filter($ss, $sOk)) !== count($ss)) {
             $broken[] = 'セット図の印刷済みの枠（stage_slots）';
         }
