@@ -44,6 +44,9 @@ main.container:has(.dfg-app[data-room]:not([data-room="0"])) { padding-top: 8px;
 .dfg-rank-4 { --rank: #3478d4; }
 :is(.card.dfg-seat, .dfg-self)[class*="dfg-rank-"] { background: linear-gradient(135deg, color-mix(in srgb, var(--rank) 40%, var(--surface)), color-mix(in srgb, var(--rank) 60%, var(--surface))); }
 [data-theme="dark"] :is(.card.dfg-seat, .dfg-self)[class*="dfg-rank-"] { background: linear-gradient(135deg, color-mix(in srgb, var(--rank) 30%, var(--surface)), color-mix(in srgb, var(--rank) 45%, var(--surface))); }
+/* 銀は、明るい筋を何本か入れて金属の光沢にする */
+:is(.card.dfg-seat, .dfg-self).dfg-rank-2 { background: linear-gradient(115deg, #b3bdc9, #f4f7fa 18%, #c2cbd6 36%, #fff 50%, #b8c2ce 66%, #eff3f7 84%, #aab5c2); }
+[data-theme="dark"] :is(.card.dfg-seat, .dfg-self).dfg-rank-2 { background: linear-gradient(115deg, #353c45, #687380 18%, #414954 36%, #717c89 50%, #3a424c 66%, #64707c 84%, #323942); }
 .dfg-count { display: flex; align-items: center; gap: 2px; font-weight: 700; }
 /* 裏向きの札。持ち手（--px, --py。枠の外）を中心に半径 --r の扇に開き、--face で開く側を場へ向ける。枚数が多いほど詰め、全体で --arc まで */
 .dfg-fan { position: relative; align-self: stretch; flex: 1; min-height: 0; --r: 84px; --arc: 78deg; --step: 11deg; --py: calc(50% - 5px); }
