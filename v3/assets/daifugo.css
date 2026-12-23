@@ -12,10 +12,11 @@ main.container:has(.dfg-app[data-room]:not([data-room="0"])) { padding-top: 8px;
 .dfg-name { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ----- トップ・作成 ----- */
-.dfg-rooms, .dfg-rows, .dfg-seats { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.dfg-rooms, .dfg-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .card.dfg-room { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 12px 16px; }
 .dfg-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 8px; margin-top: 4px; }
 .dfg-check { display: flex; align-items: center; gap: 2px; }
+.dfg-check .check:has(:disabled) { opacity: .4; cursor: not-allowed; }
 
 /* ----- 待機・結果 ----- */
 .dfg-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
@@ -23,21 +24,39 @@ main.container:has(.dfg-app[data-room]:not([data-room="0"])) { padding-top: 8px;
 .dfg-row { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 10px; border-radius: var(--r-md); background: var(--surface-2); }
 .dfg-row.is-me { box-shadow: inset 0 0 0 2px var(--accent); }
 .dfg-points { margin-left: auto; }
-.dfg-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; min-height: 40px; }
+.dfg-actions { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; min-height: 40px; }
 
 /* ----- 対戦 ----- */
-.dfg-seats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.card.dfg-seat { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; font-size: var(--fs-sm); }
+/* 左・上・右の席で場を囲む */
+.dfg-table { display: grid; grid-template-columns: 72px minmax(0, 1fr) 72px; grid-template-areas: "top top top" "left field right"; grid-template-rows: auto 202px; gap: 4px; }
+.card.dfg-seat { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 4px 2px; font-size: var(--fs-sm); }
 .card.dfg-seat.is-turn, .dfg-self.is-turn { border-color: var(--accent); box-shadow: var(--ring); }
+.card.dfg-seat--top { grid-area: top; flex-direction: row; flex-wrap: wrap; justify-content: center; column-gap: 8px; }
+.dfg-seat--top .dfg-name { max-width: 45%; }
+.dfg-seat--left { grid-area: left; }
+.dfg-seat--right { grid-area: right; }
+.dfg-seat .dfg-tags { align-content: flex-start; }
+.dfg-seat--left .dfg-tags, .dfg-seat--right .dfg-tags { min-height: 44px; }
 .dfg-count { display: flex; align-items: center; gap: 2px; font-weight: 700; }
-.dfg-field { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 130px; }
-.dfg-pile { display: flex; flex-wrap: wrap; justify-content: center; row-gap: 4px; min-height: 68px; max-width: 100%; padding-left: 14px; }
-.dfg-pile .dfg-card { margin-left: -14px; }
+/* 裏向きの札。持ち手（--px, --py。枠の外）を中心に半径 --r の扇に開き、--face で開く側を場へ向ける。枚数が多いほど詰め、全体で --arc まで */
+.dfg-fan { position: relative; align-self: stretch; flex: 1; min-height: 0; --r: 84px; --arc: 78deg; --step: 11deg; --py: calc(50% - 5px); }
+.dfg-seat--top .dfg-fan { flex: 0 0 100%; height: 64px; --r: 150px; --arc: 76deg; --step: 7deg; --px: 50%; --py: calc(100% - var(--r)); --face: 180deg; }
+.dfg-seat--left .dfg-fan { --px: calc(100% - var(--r)); --face: 90deg; }
+.dfg-seat--right .dfg-fan { --px: var(--r); --face: -90deg; }
+.dfg-back { position: absolute; left: calc(var(--px) - 12px); top: calc(var(--py) - var(--r)); width: 24px; height: 34px;
+  border: 1px solid var(--surface); border-radius: var(--r-xs); background: var(--accent); box-shadow: var(--shadow-sm);
+  transform-origin: 50% var(--r); rotate: calc(var(--face) + (var(--i) - (var(--n) - 1) / 2) * min(var(--step), var(--arc) / var(--n))); }
+/* 場は高さを固定し、描き直しで上下に動かさない。飛ぶ札が席や手札の下に隠れないよう前に出す */
+.dfg-field { grid-area: field; position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 68px 68px 20px; gap: 4px; align-content: center; justify-items: center; }
+.dfg-field > .dfg-tags { align-self: end; align-content: flex-end; }
+/* 枚数が多いときは重なりを増やして1段に収める */
+.dfg-pile { display: flex; justify-content: center; justify-self: stretch; min-width: 0; }
+.dfg-pile .dfg-card + .dfg-card { margin-left: min(-14px, (100% - var(--n) * 48px) / (var(--n) - 1)); }
 .dfg-pile.is-cleared { opacity: .45; }
+.dfg-actions > .dfg-tags { position: absolute; right: 8px; max-width: 80px; }
 .dfg-time { height: 4px; overflow: hidden; background: var(--surface-2); }
 .dfg-time__bar { display: block; height: 100%; background: var(--accent); transform-origin: left; }
-.dfg-self { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 6px 0; border: 1px solid transparent; border-radius: var(--r-lg); }
-.dfg-mine { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 8px; font-size: var(--fs-sm); }
+.dfg-self { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 0 0 2px; border: 1px solid transparent; border-radius: var(--r-lg); }
 /* 幅 360px では1段に8枚（48px の札を 8px 重ねる）、14枚で2段 */
 .dfg-hand { display: flex; flex-wrap: wrap; justify-content: center; row-gap: 12px; padding: 10px 0 0 8px; }
 .dfg-hand .dfg-card { margin-left: -8px; }
@@ -53,8 +72,8 @@ main.container:has(.dfg-app[data-room]:not([data-room="0"])) { padding-top: 8px;
 .dfg-ace { display: inline-block; width: .78em; height: .73em; background: currentColor;
   -webkit-mask: url("logo-a.svg") center / contain no-repeat; mask: url("logo-a.svg") center / contain no-repeat; }
 .dfg-joker { writing-mode: vertical-rl; text-orientation: upright; font-size: var(--fs-2xs); letter-spacing: -.3em; line-height: 1; }
-button.dfg-card { cursor: pointer; transition: transform var(--t-fast) var(--ease-out); }
-button.dfg-card[aria-pressed="true"] { transform: translateY(-10px); border-color: var(--accent); }
+button.dfg-card { cursor: pointer; transition: translate var(--t-fast) var(--ease-out); }
+button.dfg-card[aria-pressed="true"] { translate: 0 -10px; border-color: var(--accent); }
 button.dfg-card:disabled { cursor: default; }
 /* 薄くするのは選べない札だけ。透けると下の札の文字が重なるので、地を暗くする */
 .dfg-self.is-turn button.dfg-card:disabled { filter: brightness(.72); }

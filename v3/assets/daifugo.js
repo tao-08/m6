@@ -73,13 +73,26 @@
     load();
 
     const form = document.getElementById('dfg-create-form');
+    const STORE = 'dfgCreate'; // 前回の設定
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE));
+      if ([1, 3, 5].includes(saved?.games)) form.elements.games.value = String(saved.games);
+      Object.keys(RULES).forEach((k) => {
+        if (typeof saved?.rules?.[k] === 'boolean') form.elements[k].checked = saved.rules[k];
+      });
+    } catch { /* 覚えられなくても動く */ }
+    const lockKaidan = () => { form.elements.kaidankaku.disabled = !form.elements.kaidan.checked; };
+    form.addEventListener('change', lockKaidan);
+    lockKaidan();
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const submit = form.querySelector('[type="submit"]');
       submit.disabled = true;
       const rules = Object.fromEntries(Object.keys(RULES).map((k) => [k, form.elements[k].checked]));
+      const games = Number(form.elements.games.value);
       try {
-        const res = await apiPost(API, { action: 'create', games: Number(form.elements.games.value), rules }, '作成できませんでした');
+        const res = await apiPost(API, { action: 'create', games, rules }, '作成できませんでした');
+        try { localStorage.setItem(STORE, JSON.stringify({ games, rules })); } catch { /* 同上 */ }
         location.href = `daifugo?room=${Number(res.room)}`;
       } catch (err) {
         submit.disabled = false;
@@ -103,9 +116,21 @@
 
   const myTurn = (s) => s.phase === 'play' && s.turn === s.me;
   const selecting = () => cur.phase === 'swap' && cur.swap.give > 0 && !cur.swap.done;
+  const need = () => (selecting() ? cur.swap.give : cur.todo ? cur.todo.n : 0); // 交換・渡す・捨てるで選ぶ枚数
 
+  const viewOf = (s) => (s.phase === 'wait' ? waitView : s.phase === 'result' || s.phase === 'end' ? resultView : tableView);
+
+  // ほかの席が出した札は、その席の裏向きの札から場へ飛ばす
+  function tagPlayed(prev, res) {
+    const { last } = res;
+    if (res.v <= prev.v || !last?.cards || last.by === res.me || JSON.stringify([last.by, last.cards]) === JSON.stringify([prev.last?.by, prev.last?.cards])) return;
+    const backs = [...app.querySelectorAll(`[data-seat="${last.by}"] .dfg-back`)].slice(-last.cards.length);
+    backs.forEach((b, i) => { b.dataset.fly = last.cards[i]; });
+  }
+
+  /** 新しい返事を描く。描いたら true */
   function apply(res) {
-    if (cur && res.v < cur.v) return; // 操作より先に送ったポーリングの古い返事
+    if (cur && res.v < cur.v) return false; // 操作より先に送ったポーリングの古い返事
     if ('left' in res) deadline = res.left === null ? 0 : performance.now() + res.left;
     // 待機中は v が同じでも、開始できる人が入れ替わることがある
     const same = res.phase !== 'wait' || JSON.stringify(res.seats) === JSON.stringify(cur?.seats);
@@ -116,13 +141,17 @@
         if (away[i] !== undefined && !!away[i] !== !!s.away) { s.away = away[i]; changed = true; }
       });
       if (changed) render();
-      return;
+      return changed;
     }
-    if (!res.phase) return;
+    if (!res.phase) return false;
     if (!cur || String(res.hand) !== String(cur.hand) || res.phase !== cur.phase) sel.clear();
     else if (myTurn(res)) sel.forEach((c) => { if (!res.playable.includes(c)) sel.delete(c); });
+    const prev = cur;
     cur = res;
-    render();
+    const animate = !!prev && viewOf(prev) === tableView && viewOf(res) === tableView;
+    if (animate) tagPlayed(prev, res);
+    render(animate);
+    return true;
   }
 
   function stop(message) {
@@ -160,9 +189,8 @@
     try {
       const res = await apiPost(API, { action, room, ...extra }, '通信に失敗しました');
       if (action === 'leave') { location.href = 'daifugo'; return; }
-      if (action === 'play' || action === 'swap') sel.clear();
-      apply(res);
-      render(); // ポーリングが先に同じ v を描いていても、選択の解除を反映する
+      if (action === 'play' || action === 'swap' || action === 'give') sel.clear();
+      if (!apply(res)) render(); // ポーリングが先に同じ v を描いていても、選択の解除を反映する（描いた直後は動きが消えるので描き直さない）
     } catch (e) {
       flashToast(errorText(e), 'error'); // 選択は残す
     }
@@ -187,6 +215,7 @@
   }
   const staticCard = (c) => {
     const e = face(el('span', ''), c);
+    e.dataset.fly = c;
     e.setAttribute('role', 'img');
     return e;
   };
@@ -197,10 +226,11 @@
       if (sel.has(c)) sel.delete(c);
       else {
         sel.add(c);
-        if (selecting() && sel.size > cur.swap.give) sel.delete(sel.values().next().value); // 古い選択から外す
+        while (need() && sel.size > need()) sel.delete(sel.values().next().value); // 古い選択から外す
       }
       render();
     }), c);
+    b.dataset.fly = c;
     b.disabled = cur.phase === 'swap' ? !swap : myTurn(cur) && !cur.playable.includes(c);
     b.setAttribute('aria-pressed', String(sel.has(c)));
     if (cur.phase === 'play' && cur.got.includes(c)) {
@@ -220,41 +250,62 @@
 
   const timeBar = () => el('div', 'dfg-time', el('span', 'dfg-time__bar'));
 
+  // 相手の席。札は裏向きで扇に開く（重なりと向きは CSS）
+  function seatView(i, pos) {
+    const s = cur.seats[i];
+    const fan = el('div', 'dfg-fan', ...Array.from({ length: s.count }, (_, k) => {
+      const back = el('span', 'dfg-back');
+      back.style.setProperty('--i', k);
+      return back;
+    }));
+    fan.style.setProperty('--n', s.count);
+    fan.setAttribute('aria-hidden', 'true');
+    const seat = el('div', `card dfg-seat dfg-seat--${pos}${cur.turn === i ? ' is-turn' : ''}`,
+      el('b', 'dfg-name', s.name),
+      el('span', 'dfg-count', icon('playing_cards'), `${s.count}枚`),
+      status(s), fan);
+    seat.dataset.seat = i;
+    return seat;
+  }
+
   function tableView() {
     const { seats, me, last, field } = cur;
-    const others = [1, 2, 3].map((k) => (me + k) % 4).map((i) => el('li', `card dfg-seat${cur.turn === i ? ' is-turn' : ''}`,
-      el('b', 'dfg-name', seats[i].name),
-      el('span', 'dfg-count', icon('playing_cards'), `${seats[i].count}枚`),
-      status(seats[i])));
+    const others = ['left', 'top', 'right'].map((pos, k) => seatView((me + k + 1) % 4, pos));
 
     const shown = field || (last?.cleared && last.cards ? last : null);
+    const pile = el('div', `dfg-pile${field ? '' : ' is-cleared'}`, ...(shown ? shown.cards.map(staticCard) : []));
+    pile.style.setProperty('--n', shown ? shown.cards.length : 0);
     const center = el('div', 'dfg-field',
       el('span', 'dfg-tags',
         tag(`ゲーム ${cur.game}/${cur.games}`),
         cur.reversed && tag('強さ逆転', 'tag--mine'),
+        cur.ccw && tag('逆回り', 'tag--mine'),
         cur.lock && tag(`しばり ${cur.lock.map((s) => SUITS[s]).join('')}`, 'tag--mine'),
+        cur.nlock && tag('数しばり', 'tag--mine'),
         last?.note && tag(last.note, 'tag--plan')),
-      el('div', `dfg-pile${field ? '' : ' is-cleared'}`, ...(shown ? shown.cards.map(staticCard) : [])),
-      el('span', 'muted small', shown ? seats[shown.by].name : ''));
+      pile,
+      el('span', 'muted small dfg-name', shown ? seats[shown.by].name : ''));
 
-    const mine = el('div', 'dfg-mine', el('b', 'dfg-name', seats[me].name), status(seats[me]));
     const actions = el('div', 'dfg-actions');
-    if (cur.phase === 'play') {
+    if (need()) {
+      const drop = cur.todo?.type === 'drop';
+      const action = cur.todo ? 'give' : 'swap';
+      const give = button(action, 'btn btn--primary', () => act(action, { cards: [...sel] }), drop ? '捨てる' : '渡す');
+      give.disabled = sel.size !== need();
+      actions.append(el('span', 'strong', `${drop ? '捨てる札' : '渡す札'} ${need()}枚`), give);
+    } else if (cur.phase === 'play') {
       const pass = button('pass', 'btn', () => act('pass'), 'パス');
       pass.disabled = !cur.can_pass;
       const play = button('play', 'btn btn--primary', () => act('play', { cards: [...sel] }), '出す');
       play.disabled = !myTurn(cur) || !sel.size;
       actions.append(pass, play);
-    } else if (selecting()) {
-      const give = button('swap', 'btn btn--primary', () => act('swap', { cards: [...sel] }), '渡す');
-      give.disabled = sel.size !== cur.swap.give;
-      actions.append(el('span', 'strong', `渡す札 ${cur.swap.give}枚`), give);
     } else {
       actions.append(el('span', 'muted', '交換を待っています'));
     }
+    actions.append(status(seats[me]));
 
-    return [el('ul', 'dfg-seats', ...others), center, timeBar(),
-      el('div', `dfg-self${myTurn(cur) || selecting() ? ' is-turn' : ''}`, mine, el('div', 'dfg-hand', ...cur.hand.map(handCard)), actions)];
+    return [el('div', 'dfg-table', ...others, center), timeBar(), // 場は席より後ろに置き、飛ぶ札が上に来るようにする
+      el('div', `dfg-self${myTurn(cur) || selecting() ? ' is-turn' : ''}`, el('div', 'dfg-hand', ...cur.hand.map(handCard)), actions)];
   }
 
   function waitView() {
@@ -291,16 +342,20 @@
       el('b', 'dfg-points', `${r.points}点`)));
     const panel = el('div', 'card dfg-panel',
       el('h2', 'dfg-title', end ? '最終結果' : `ゲーム ${cur.game}/${cur.games}`),
+      cur.last?.note === '下剋上' && el('span', 'dfg-tags', tag('下剋上', 'tag--plan')),
       el('ol', 'dfg-rows', ...rows));
     if (end) panel.append(el('div', 'dfg-actions', button('again', 'btn btn--primary', () => act('again'), icon('restart_alt'), 'もう一度'), homeLink()));
     else panel.append(timeBar());
     return [panel];
   }
 
-  function render() {
+  function render(animate = false) {
     const key = document.activeElement?.dataset.k;
-    const view = cur.phase === 'wait' ? waitView : cur.phase === 'result' || cur.phase === 'end' ? resultView : tableView;
-    app.replaceChildren(...view());
+    const view = viewOf(cur);
+    const draw = () => app.replaceChildren(...view());
+    // data-fly の札は、前の位置（手札・相手の扇）から今の位置へ滑る
+    if (animate) motion.flip({ items: () => [...app.querySelectorAll('[data-fly]')], key: (e) => e.dataset.fly, enter: false, axis: 'xy', change: draw });
+    else draw();
     if (key) app.querySelector(`[data-k="${key}"]`)?.focus({ preventScroll: true });
     const showRank = cur.phase === 'end' && !!cur.ranking;
     if (showRank && rankWrap.hidden) Ranking.render(rankWrap.firstElementChild, cur.ranking);

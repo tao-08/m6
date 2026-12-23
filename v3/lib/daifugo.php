@@ -11,7 +11,9 @@
 declare(strict_types=1);
 require_once __DIR__ . '/ranking.php';
 
-const DFG_RULES = ['yagiri' => true, 'kaidan' => true, 'spade3' => true, 'shibari' => false, 'back11' => false, 'miyako' => false];
+const DFG_RULES = ['yagiri' => true, 'kaidan' => true, 'spade3' => true, 'shibari' => false, 'back11' => false, 'miyako' => false,
+    'skip5' => false, 'rev9' => false, 'suna' => false, 'nana7' => false, 'sute10' => false, 'kinshi' => false, 'kaidankaku' => false,
+    'kazu' => false, 'emperor' => false, 'gekoku' => false];
 const DFG_GAMES = [1, 3, 5];
 const DFG_CPU_MS = 1500;
 const DFG_HUMAN_MS = 30000;
@@ -44,8 +46,8 @@ function dfg_reversed(array $s): bool
     return $s['rev'] !== $s['back'];
 }
 
-/** 札の組の読み方（組 → 階段の順）。rank は組の数字、階段は一番下の数字 */
-function dfg_combos(array $cards, bool $kaidan, bool $reversed): array
+/** 札の組の読み方（組 → 階段 → エンペラー）。rank は組の数字、階段とエンペラーは一番下の数字。読み方が複数あれば強い順 */
+function dfg_combos(array $cards, bool $kaidan, bool $reversed, bool $emperor = false): array
 {
     $n = count($cards);
     $natural = array_values(array_filter($cards, static fn($c) => $c < 52));
@@ -57,12 +59,20 @@ function dfg_combos(array $cards, bool $kaidan, bool $reversed): array
     if (count(array_unique($ranks)) === 1) {
         $out[] = ['type' => 'set', 'rank' => $ranks[0], 'n' => $n];
     }
-    if ($kaidan && $n >= 3 && $n <= 13 && count(array_unique($ranks)) === count($ranks)
-        && count(array_unique(array_map(static fn($c) => intdiv($c, 13), $natural))) === 1
-        && max($ranks) - min($ranks) < $n) {
-        $extra = $n - (max($ranks) - min($ranks) + 1); // 穴を埋めて余ったジョーカー。今の向きで強い側へ伸ばす
-        $lo = $reversed ? max(0, min($ranks) - $extra) : min(min($ranks), 13 - $n);
-        $out[] = ['type' => 'seq', 'rank' => $lo, 'n' => $n];
+    $suits = count(array_unique(array_map(static fn($c) => intdiv($c, 13), $natural)));
+    $type = null;
+    if (count(array_unique($ranks)) === count($ranks) && max($ranks) - min($ranks) < $n) {
+        if ($kaidan && $n >= 3 && $n <= 13 && $suits === 1) {
+            $type = 'seq';
+        } elseif ($emperor && $n === 4 && count($natural) >= 3 && $suits === count($natural)) {
+            $type = 'emp';
+        }
+    }
+    if ($type !== null) {
+        $los = range(max(0, max($ranks) - $n + 1), min(min($ranks), 13 - $n)); // 穴を埋めて余ったジョーカーの分だけ読み方がある
+        foreach ($reversed ? $los : array_reverse($los) as $lo) {
+            $out[] = ['type' => $type, 'rank' => $lo, 'n' => $n];
+        }
     }
     return $out;
 }
@@ -74,6 +84,11 @@ function dfg_judge(array $cards, array $s): ?array
     if ($s['rules']['spade3'] && $cards === [0] && $field !== null && $field['n'] === 1 && $field['rank'] === 13) {
         return ['type' => 'set', 'rank' => 0, 'n' => 1, 'spade3' => true];
     }
+    $natural = array_filter($cards, static fn($c) => $c < 52);
+    if ($s['rules']['suna'] && count($cards) === 3 && $natural && !array_filter($natural, static fn($c) => dfg_rank($c) !== 0)
+        && ($field === null || ($field['type'] === 'set' && $field['n'] === 3))) {
+        return ['type' => 'set', 'rank' => 0, 'n' => 3, 'suna' => true];
+    }
     if ($s['lock'] !== null) {
         foreach ($cards as $c) {
             if ($c < 52 && !in_array(intdiv($c, 13), $s['lock'], true)) {
@@ -82,9 +97,10 @@ function dfg_judge(array $cards, array $s): ?array
         }
     }
     $reversed = dfg_reversed($s);
-    foreach (dfg_combos($cards, $s['rules']['kaidan'], $reversed) as $combo) {
+    foreach (dfg_combos($cards, $s['rules']['kaidan'], $reversed, $s['rules']['emperor']) as $combo) {
         if ($field === null || ($combo['type'] === $field['type'] && $combo['n'] === $field['n']
-            && dfg_power($combo['rank'], $reversed) > dfg_power($field['rank'], $reversed))) {
+            && dfg_power($combo['rank'], $reversed) > dfg_power($field['rank'], $reversed)
+            && (!$s['nlock'] || $combo['rank'] === 13 || dfg_power($combo['rank'], $reversed) === dfg_power($field['rank'], $reversed) + 1))) {
             return $combo;
         }
     }
@@ -148,6 +164,16 @@ function dfg_moves(array $hand, array $s): array
             }
         }
     }
+    if ($s['rules']['emperor'] && ($s['field'] === null || $s['field']['type'] === 'emp')) {
+        $natural = array_values(array_filter($hand, static fn($c) => $c < 52));
+        for ($lo = 0; $lo <= 9; $lo++) {
+            $pool = array_values(array_filter($natural, static fn($c) => $c % 13 >= $lo && $c % 13 < $lo + 4));
+            $add($pool, 4, 0);
+            if ($jokers) {
+                $add($pool, 4, 1);
+            }
+        }
+    }
     foreach ([1, 2] as $k) {
         foreach (dfg_choose($jokers, $k) as $cards) {
             $found[implode(',', $cards)] = $cards;
@@ -162,6 +188,26 @@ function dfg_moves(array $hand, array $s): array
     return $moves;
 }
 
+/** 出した組の中の数字 $rank の枚数。組なら組にしたジョーカーも数え、階段は自然札だけ */
+function dfg_count(array $cards, array $combo, int $rank): int
+{
+    if ($combo['type'] === 'set') {
+        return $combo['rank'] === $rank ? $combo['n'] : 0;
+    }
+    return in_array($rank, array_map('dfg_rank', $cards), true) ? 1 : 0;
+}
+
+/** 出す前の状態で見た、渡す・捨てる枚数と、禁止の札を含むか */
+function dfg_effects(array $s, array $cards, array $combo): array
+{
+    return [
+        'give' => $s['rules']['nana7'] ? dfg_count($cards, $combo, 4) : 0,
+        'drop' => $s['rules']['sute10'] ? dfg_count($cards, $combo, 7) : 0,
+        // 8・ジョーカー・2（強さが逆なら3）
+        'foul' => $s['rules']['kinshi'] && array_intersect(array_map('dfg_rank', $cards), [5, 13, dfg_reversed($s) ? 0 : 12]) !== [],
+    ];
+}
+
 /** CPU が出す札。null はパス */
 function dfg_cpu(array $s, int $seat): ?array
 {
@@ -171,10 +217,19 @@ function dfg_cpu(array $s, int $seat): ?array
     if (!$lead && count($hand) >= 6) { // 序盤は 2 とジョーカーを温存する
         $moves = array_values(array_filter($moves, static fn($m) => max(array_map('dfg_rank', $m['cards'])) < 12));
     }
+    if ($s['rules']['kinshi']) { // 禁止で上がる手は出さない。親はパスできないので、ほかに無ければ出す
+        $safe = array_values(array_filter($moves, static function ($m) use ($s, $hand) {
+            $e = dfg_effects($s, $m['cards'], $m['combo']);
+            return !$e['foul'] || count($hand) - count($m['cards']) - $e['give'] - $e['drop'] > 0;
+        }));
+        if ($safe || !$lead) {
+            $moves = $safe;
+        }
+    }
     $reversed = dfg_reversed($s);
     $key = static function (array $m) use ($reversed, $lead): array {
         $c = $m['combo'];
-        $top = $c['type'] === 'seq' ? $c['rank'] + $c['n'] - 1 : $c['rank'];
+        $top = $c['type'] !== 'set' ? $c['rank'] + $c['n'] - 1 : $c['rank'];
         $jokers = count(array_filter($m['cards'], static fn($x) => $x >= 52));
         return [min(dfg_power($c['rank'], $reversed), dfg_power($top, $reversed)), $lead ? -$c['n'] : 0, $jokers, $m['cards']];
     };
@@ -202,13 +257,9 @@ function dfg_deal(array $s, int $now): array
     }
     $s = ['phase' => 'play', 'at' => $now, 'hands' => $hands, 'place' => [null, null, null, null], 'passed' => [false, false, false, false],
         'field' => null, 'turn' => null, 'rev' => false, 'back' => false, 'lock' => null, 'last' => null, 'swap' => null,
-        'got' => [[], [], [], []], 'result' => null] + $s;
+        'got' => [[], [], [], []], 'result' => null, 'todo' => null, 'ccw' => false, 'nlock' => false] + $s;
     if ($s['prev'] === null) {
-        foreach ($hands as $seat => $hand) {
-            if (in_array(26, $hand, true)) { // ♦3
-                $s['turn'] = $seat;
-            }
-        }
+        $s['turn'] = dfg_diamond3($hands);
         return $s;
     }
     $s['phase'] = 'swap';
@@ -217,6 +268,17 @@ function dfg_deal(array $s, int $now): array
         $s['swap'][$seat] = $s['seats'][$seat] === null ? array_slice(dfg_sort($s['hands'][$seat]), 0, 3 - $place) : null;
     }
     return dfg_swap_apply($s, $now);
+}
+
+/** ♦3 を持つ席。毎ゲームここから始める */
+function dfg_diamond3(array $hands): int
+{
+    foreach ($hands as $seat => $hand) {
+        if (in_array(26, $hand, true)) {
+            break;
+        }
+    }
+    return $seat;
 }
 
 /** 上位2人の札がそろっていれば交換して対戦へ */
@@ -234,33 +296,31 @@ function dfg_swap_apply(array $s, int $now): array
         $s['got'][$upper] = $take;
         $s['got'][$lower] = $give;
     }
-    return ['phase' => 'play', 'at' => $now, 'swap' => null, 'turn' => array_search(4, $s['prev'], true)] + $s;
+    return ['phase' => 'play', 'at' => $now, 'swap' => null, 'turn' => dfg_diamond3($s['hands'])] + $s;
 }
 
-/** $from の次の、まだ上がっていない席 */
+/** $from の次の、まだ上がっていない席（向きは ccw に従う） */
 function dfg_next(array $s, int $from): int
 {
-    for ($i = 1; $i < 4 && $s['place'][($from + $i) % 4] !== null; $i++) {
+    $d = $s['ccw'] ? 3 : 1;
+    for ($i = 1; $i < 4 && $s['place'][($from + $i * $d) % 4] !== null; $i++) {
     }
-    return ($from + $i) % 4;
+    return ($from + $i * $d) % 4;
 }
 
 /** 場を流す。$by が上がっていれば次の席が親 */
 function dfg_flow(array $s, int $by): array
 {
-    return ['field' => null, 'passed' => [false, false, false, false], 'back' => false, 'lock' => null,
+    return ['field' => null, 'passed' => [false, false, false, false], 'back' => false, 'lock' => null, 'nlock' => false,
         'turn' => $s['place'][$by] === null ? $by : dfg_next($s, $by)] + $s;
 }
 
-/** 次の番。場の札を出した席まで一周したら流す */
-function dfg_advance(array $s, int $from): array
+/** 次の番。$skip 人飛ばす。場の札を出した席まで一周したら流す */
+function dfg_advance(array $s, int $from, int $skip = 0): array
 {
-    for ($i = 1; $i <= 4; $i++) {
-        $seat = ($from + $i) % 4;
-        if ($seat === $s['field']['by']) {
-            break;
-        }
-        if ($s['place'][$seat] === null && !$s['passed'][$seat]) {
+    $d = $s['ccw'] ? 3 : 1;
+    for ($seat = ($from + $d) % 4; $seat !== $s['field']['by']; $seat = ($seat + $d) % 4) {
+        if ($s['place'][$seat] === null && !$s['passed'][$seat] && $skip-- <= 0) {
             $s['turn'] = $seat;
             return $s;
         }
@@ -281,22 +341,42 @@ function dfg_pass(array $s, int $seat, int $now): array
 function dfg_play(array $s, int $seat, array $cards, array $combo, int $now): array
 {
     $field = $s['field'];
+    ['rev' => $rev, 'back' => $back] = $s;
+    $todo = dfg_effects($s, $cards, $combo);
     $s['hands'][$seat] = array_values(array_diff($s['hands'][$seat], $cards));
     $natural = array_values(array_filter($cards, static fn($c) => $c < 52));
     $ranks = array_map('dfg_rank', $natural);
     $spade3 = isset($combo['spade3']);
-    $clear = $spade3;
+    $suna = isset($combo['suna']);
+    $clear = $spade3 || $suna;
     $notes = []; // 先に入れたものほど優先して見せる
     if ($spade3) {
         $notes[] = 'スペ3返し';
     }
-    if ($combo['type'] === 'set' && $combo['n'] >= 4) {
+    if ($suna) {
+        $notes[] = '砂嵐';
+    }
+    if ($combo['type'] === 'emp' || ($combo['n'] >= 4 && ($combo['type'] === 'set' || $s['rules']['kaidankaku']))) {
         $s['rev'] = !$s['rev'];
         $notes[] = $s['rev'] ? '革命' : '革命返し';
     }
     if ($s['rules']['yagiri'] && in_array(5, $ranks, true)) {
         $clear = true;
         $notes[] = '8切り';
+    }
+    if ($todo['give']) {
+        $notes[] = '7渡し';
+    }
+    if ($todo['drop']) {
+        $notes[] = '10捨て';
+    }
+    $skip = $s['rules']['skip5'] ? dfg_count($cards, $combo, 2) : 0;
+    if ($skip) {
+        $notes[] = '5スキップ';
+    }
+    if ($s['rules']['rev9'] && dfg_count($cards, $combo, 6)) {
+        $s['ccw'] = !$s['ccw'];
+        $notes[] = '9リバース';
     }
     if ($s['rules']['back11'] && in_array(8, $ranks, true)) {
         $s['back'] = !$s['back'];
@@ -307,32 +387,92 @@ function dfg_play(array $s, int $seat, array $cards, array $combo, int $now): ar
         sort($x);
         return $x;
     };
-    if ($s['rules']['shibari'] && $s['lock'] === null && $field !== null && count($natural) === count($cards)
+    if ($s['rules']['shibari'] && $combo['type'] !== 'emp' && $s['lock'] === null && $field !== null && count($natural) === count($cards)
         && max($field['cards']) < 52 && $suits($cards) === $suits($field['cards'])) {
         $s['lock'] = $suits($cards);
         $notes[] = 'しばり';
     }
+    $reversed = dfg_reversed(['rev' => $rev, 'back' => $back]); // 出す直前の向き
+    if ($s['rules']['kazu'] && !$s['nlock'] && $field !== null && $field['rank'] !== 13 && $combo['rank'] !== 13
+        && dfg_power($combo['rank'], $reversed) === dfg_power($field['rank'], $reversed) + 1) {
+        $s['nlock'] = true;
+        $notes[] = '数しばり';
+    }
+    if ($combo['type'] === 'emp') { // マーク順でなく数字順に見せる
+        $cards = dfg_sort($cards);
+    }
     $s['field'] = ['cards' => $cards, 'by' => $seat] + $combo;
-    $s['at'] = $now;
+    $s['last'] = ['by' => $seat, 'cards' => $cards, 'cleared' => false, 'note' => $notes[0] ?? null];
+    $s['todo'] = $todo + ['clear' => $clear, 'skip' => $skip];
+    return dfg_settle($s, $seat, $now);
+}
 
+/** 札を出したあと。渡す・捨てる札があれば選ぶのを待ち、なければ順位を付けて次へ進む */
+function dfg_settle(array $s, int $seat, int $now): array
+{
+    $s['at'] = $now;
+    $todo = $s['todo'];
+    if ($s['hands'][$seat] && ($todo['give'] || $todo['drop'])) {
+        return $s;
+    }
+    $s['todo'] = null;
     if (!$s['hands'][$seat]) {
-        $s['place'][$seat] = min(array_diff([1, 2, 3, 4], $s['place']));
+        $free = array_diff([1, 2, 3, 4], $s['place']);
+        $s['place'][$seat] = $todo['foul'] ? max($free) : min($free);
+        if ($todo['foul']) {
+            $s['last']['note'] = '禁止上がり';
+        }
+        if ($s['rules']['gekoku'] && $s['prev'] !== null && $s['place'][$seat] === 1 && $s['prev'][$seat] === 4) {
+            $s['place'] = array_map(static fn($p) => 5 - $p, $s['prev']); // 先に付いた順位も上書き
+            $s['last'] = ['cleared' => $todo['clear'], 'note' => '下剋上'] + $s['last'];
+            return dfg_finish($s);
+        }
         if ($s['rules']['miyako'] && $s['prev'] !== null && $s['place'][$seat] === 1 && $s['prev'][$seat] !== 1) {
             $king = array_search(1, $s['prev'], true);
-            $s['place'][$king] = 4;
-            $s['hands'][$king] = [];
-            array_unshift($notes, '都落ち');
+            if ($s['place'][$king] === null) { // 禁止で先に順位が付いていれば、そのまま
+                $s['place'][$king] = max(array_diff([1, 2, 3, 4], $s['place']));
+                $s['hands'][$king] = [];
+                $s['last']['note'] = '都落ち';
+            }
         }
     }
-    $s['last'] = ['by' => $seat, 'cards' => $cards, 'cleared' => $clear, 'note' => $notes[0] ?? null];
     $rest = array_keys($s['place'], null, true);
     if (count($rest) <= 1) {
         foreach ($rest as $r) {
             $s['place'][$r] = min(array_diff([1, 2, 3, 4], $s['place']));
         }
+        $s['last']['cleared'] = $todo['clear'];
         return dfg_finish($s);
     }
-    return $clear ? dfg_flow($s, $seat) : dfg_advance($s, $seat);
+    if ($todo['clear']) {
+        $s['last']['cleared'] = true;
+        return dfg_flow($s, $seat);
+    }
+    return dfg_advance($s, $seat, $todo['skip']);
+}
+
+/** 札選び待ちの種類と枚数（渡すのが先）。待ちでなければ null */
+function dfg_todo(array $s, int $seat): ?array
+{
+    if ($s['todo'] === null) {
+        return null;
+    }
+    $type = $s['todo']['give'] ? 'give' : 'drop';
+    return ['type' => $type, 'n' => min($s['todo'][$type], count($s['hands'][$seat]))];
+}
+
+/** 選んだ札を渡す、または捨てる */
+function dfg_give(array $s, int $seat, array $cards, int $now): array
+{
+    $type = dfg_todo($s, $seat)['type'];
+    $s['hands'][$seat] = array_values(array_diff($s['hands'][$seat], $cards));
+    if ($type === 'give') {
+        $to = dfg_next($s, $seat);
+        $s['hands'][$to] = array_merge($s['hands'][$to], $cards);
+        $s['got'][$to] = array_merge($s['got'][$to], $cards);
+    }
+    $s['todo'][$type] = 0;
+    return dfg_settle($s, $seat, $now);
 }
 
 /** 1ゲームの終わり。最後のゲームなら result を出さず end */
@@ -368,7 +508,7 @@ function dfg_month_gains(array $s): array
     return $out;
 }
 
-/** 人が出す・パスする・交換の札を選ぶ。できれば新しい状態、できなければ日本語の理由 */
+/** 人が出す・パスする・交換の札や渡す札を選ぶ。できれば新しい状態、できなければ日本語の理由 */
 function dfg_act(array $s, int $seat, string $action, array $cards, int $now): array|string
 {
     sort($cards);
@@ -385,6 +525,16 @@ function dfg_act(array $s, int $seat, string $action, array $cards, int $now): a
     }
     if ($s['phase'] !== 'play' || $s['turn'] !== $seat) {
         return '自分の番ではありません';
+    }
+    $todo = dfg_todo($s, $seat);
+    if ($action === 'give') {
+        if ($todo === null) {
+            return '自分の番ではありません';
+        }
+        return !$mine || count($cards) !== $todo['n'] ? '枚数が違います' : dfg_give($s, $seat, $cards, $now);
+    }
+    if ($todo !== null) {
+        return '先に札を選んでください';
     }
     if ($action === 'pass') {
         return $s['field'] === null ? 'パスはできません' : dfg_pass($s, $seat, $now);
@@ -429,6 +579,9 @@ function dfg_step(array $s, int $now, array $away): ?array
     $seat = $s['turn'];
     if ($elapsed < dfg_limit($s, $seat, $away)) {
         return null;
+    }
+    if (($todo = dfg_todo($s, $seat)) !== null) {
+        return dfg_give($s, $seat, array_slice(dfg_sort($s['hands'][$seat], dfg_reversed($s)), 0, $todo['n']), $now);
     }
     if ($s['seats'][$seat] === null) {
         $cards = dfg_cpu($s, $seat);
@@ -494,14 +647,17 @@ function dfg_view(array $s, array $players, int $userId, int $now): array
     }
     $view = ['phase' => $s['phase'], 'member' => $me !== null, 'games' => $s['games'], 'game' => $s['game'] ?? 1, 'rules' => $s['rules'],
         'seats' => $seats, 'me' => $me, 'turn' => null, 'left' => null, 'limit' => null, 'hand' => [], 'playable' => [], 'can_pass' => false,
-        'field' => null, 'last' => null, 'reversed' => false, 'lock' => null, 'swap' => null, 'got' => [], 'result' => null];
+        'field' => null, 'last' => null, 'reversed' => false, 'ccw' => false, 'lock' => null, 'nlock' => false, 'todo' => null, 'swap' => null, 'got' => [], 'result' => null];
     if ($wait || $me === null) {
         return $view;
     }
     [$view['left'], $view['limit']] = dfg_clock($s, dfg_away($s, $players), $me, $now);
     $view['turn'] = $s['turn'];
     $view['hand'] = dfg_sort($s['hands'][$me]);
-    if ($s['phase'] === 'play' && $s['turn'] === $me) {
+    if ($s['phase'] === 'play' && $s['turn'] === $me && ($todo = dfg_todo($s, $me)) !== null) {
+        $view['todo'] = $todo;
+        $view['playable'] = $view['hand'];
+    } elseif ($s['phase'] === 'play' && $s['turn'] === $me) {
         $view['playable'] = array_values(array_unique(array_merge([], ...array_column(dfg_moves($s['hands'][$me], $s), 'cards'))));
         $view['can_pass'] = $s['field'] !== null;
     }
@@ -510,7 +666,9 @@ function dfg_view(array $s, array $players, int $userId, int $now): array
     }
     $view['last'] = $s['last'];
     $view['reversed'] = dfg_reversed($s);
+    $view['ccw'] = $s['ccw'];
     $view['lock'] = $s['lock'];
+    $view['nlock'] = $s['nlock'];
     if ($s['phase'] === 'swap') {
         $giver = array_key_exists($me, $s['swap']);
         $view['swap'] = ['give' => $giver ? 3 - $s['prev'][$me] : 0, 'done' => !$giver || $s['swap'][$me] !== null, 'cards' => $giver ? $view['hand'] : []];
@@ -536,13 +694,20 @@ function dfg_players(PDO $pdo, int $roomId): array
         $st->fetchAll());
 }
 
+/** 保存済みの部屋に無いキーを補う */
+function dfg_fill(array $s): array
+{
+    $s['rules'] += array_fill_keys(array_keys(DFG_RULES), false);
+    return $s['phase'] === 'wait' ? $s : $s + ['todo' => null, 'ccw' => false, 'nlock' => false];
+}
+
 /** 部屋の行。$lock なら FOR UPDATE（書くときは必ず最初に部屋の行をロックする）。無ければ null */
 function dfg_room(PDO $pdo, int $roomId, bool $lock): ?array
 {
     $st = $pdo->prepare('SELECT version, state FROM daifugo_room WHERE room_id = ?' . ($lock ? ' FOR UPDATE' : ''));
     $st->execute([$roomId]);
     $row = $st->fetch();
-    return $row ? ['v' => (int)$row['version'], 'state' => json_decode($row['state'], true, 512, JSON_THROW_ON_ERROR)] : null;
+    return $row ? ['v' => (int)$row['version'], 'state' => dfg_fill(json_decode($row['state'], true, 512, JSON_THROW_ON_ERROR))] : null;
 }
 
 /** ロックした部屋を書き戻す。end になったときだけ月間に足す（同じトランザクションで1回だけ）。新しい version を返す */
