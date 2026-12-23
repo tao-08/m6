@@ -38,7 +38,7 @@ render_header('コード鍵盤', 'tools');
             </div>
             <div class="chord-scroll">
                 <div class="chord-kb">
-                    <?php for ($m = 48; $m <= 71; $m++):
+                    <?php for ($m = 48; $m <= 83; $m++):
                         $name = CHORD_NOTES[$m % 12];
                         if (in_array($m % 12, [1, 3, 6, 8, 10], true)) { continue; } // 黒鍵は、左の白鍵と同じ枠に入れる
                         $black = in_array(($m + 1) % 12, [1, 3, 6, 8, 10], true) ? $m + 1 : null;
@@ -61,6 +61,7 @@ render_header('コード鍵盤', 'tools');
         <div class="intro-app" id="chord-quiz" role="tabpanel" hidden>
             <div class="intro-screen intro-title card" data-screen="ready">
                 <button type="button" class="btn btn--primary intro-big intro-start" data-act="start"><?= icon('play_arrow') ?> 開始</button>
+                <p class="intro-note muted small">1〜5問目は、最初に C が鳴ります</p>
                 <p class="intro-error" data-error hidden></p>
             </div>
 
