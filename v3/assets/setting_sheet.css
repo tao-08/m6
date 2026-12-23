@@ -41,6 +41,7 @@
 /* 選んだとき（フォーカス）の枠も app.css の input:focus と同じに。
  *  上の border の指定の方が強い（詳細度が高い）ので、ここでもう一度書かないと枠の色が変わらない */
 .sheet-members input:not([type="checkbox"]):focus, .setlist input:focus { outline: none; border-color: var(--accent); box-shadow: var(--ring); }
+.sheet-members input.sheet-members__memo { border-style: dashed; } /* 書かなくてもよい欄は点線 */
 
 /* その他の自由記入欄 */
 .sheet-texts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
