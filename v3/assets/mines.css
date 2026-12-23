@@ -35,9 +35,8 @@
 .mines-cell.is-open { background: var(--surface); }
 .mines-cell.is-flag { color: var(--accent); }
 .mines-cell.is-wrong { color: var(--muted); }
-.mines-cell.is-mine::before { content: ""; width: 50%; aspect-ratio: 1; border-radius: 50%; background: var(--text); }
+.mines-cell.is-mine::before { content: ""; width: 86%; aspect-ratio: 1; background: url("big_muff.svg") center / contain no-repeat; }
 .mines-cell.is-hit { background: var(--accent); }
-.mines-cell.is-hit::before { background: var(--on-accent); }
 /* 数字の色（ライト/ダークで切り替わる app.css の色を使う） */
 .mines-cell[data-n="1"] { color: var(--headliner); }
 .mines-cell[data-n="2"] { color: var(--ok); }
@@ -47,3 +46,20 @@
 .mines-cell[data-n="6"] { color: var(--prog); }
 .mines-cell[data-n="7"] { color: var(--text); }
 .mines-cell[data-n="8"] { color: var(--muted); }
+
+/* ----- チュートリアル ----- */
+.is-learning > :not([data-learn]) { display: none; }
+.mines-learn { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 16px; }
+.mines-learn__head { justify-self: stretch; display: flex; align-items: center; justify-content: space-between; min-height: 48px; font-variant-numeric: tabular-nums; }
+.mines-learn__text { justify-self: stretch; display: flex; align-items: flex-start; gap: 12px; min-height: 9em; line-height: 1.7; }
+.mines-learn__text img { flex: none; }
+.mines-learn__text p { margin: 0; }
+.mines-learn .mines-board { grid-template-columns: repeat(var(--w), 52px); }
+.mines-learn .mines-cell[aria-disabled="true"] { cursor: default; }
+.mines-cell.is-target { outline: 3px solid var(--accent); outline-offset: -3px; }
+.mines-cell.is-hint { outline: 2px dashed var(--text); outline-offset: -4px; }
+.mines-learn__mouse { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .mines-learn__mouse { display: inline; }
+  .mines-learn__touch { display: none; }
+}
