@@ -14,12 +14,12 @@ $user = require_login();
 
 $rankingData = solo_rankings(db(), 'mines', (int)$user['user_id']);
 
-render_header('マインスイーパー', 'tools');
+render_header('マフスイーパー', 'tools');
 ?>
 <link rel="stylesheet" href="<?= asset_url('assets/ranking.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/solo_game.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/mines.css') ?>">
-<h1 class="solo-sr">マインスイーパー</h1>
+<h1 class="solo-sr">マフスイーパー</h1>
 <div class="solo-layout">
     <div class="solo-app" id="mines-app">
         <div class="tabs tabs--filter mines-levels" role="radiogroup" aria-label="難しさ">
