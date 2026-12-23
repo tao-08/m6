@@ -338,16 +338,19 @@ function setTrack(card, track) {
  *   hidden を付けると一瞬で消えてしまうので、先に is-closing（CSS で縮みながら消える）を付けて、
  *   アニメーションが終わってから hidden を付ける。
  *   閉じている途中でまた開いたら（openResults）、閉じるのをやめる。
+ *   wrap … 窓を隠すところを包む関数。下の行を滑らせたいときに渡す（セッティングシート）
  */
-function closeResults(results) {
+function closeResults(results, wrap = (hide) => hide()) {
   if (results.hidden || results.classList.contains('is-closing')) return;
   results.classList.add('is-closing');
   results.dispatchEvent(new Event('preview-stop', { bubbles: true })); // 中で鳴っている試聴を止める（中身は消えるので、止めないと鳴り続ける）
   const done = () => {
     if (!results.classList.contains('is-closing')) return; // 途中で開き直された
     results.classList.remove('is-closing');
-    results.hidden = true;
-    results.replaceChildren();
+    wrap(() => {
+      results.hidden = true;
+      results.replaceChildren();
+    });
   };
   // 中の候補のアニメーションの終わり（泡のように上がってくる）では閉じないよう、窓そのもののときだけ
   const onEnd = (e) => {

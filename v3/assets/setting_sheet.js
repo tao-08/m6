@@ -1121,7 +1121,7 @@
      */
     async function searchTrack(song, results) {
         if (!results.hidden) {
-            motion.leave(results).then(() => { results.hidden = true; motion.settle(results); });
+            closeResults(results, animateSongs); // 曲の登録画面と同じ閉じ方（app_songs.js）
             return;
         }
         const msg = (text) => {
@@ -1129,7 +1129,7 @@
             p.className = 'track-results__msg';
             p.textContent = text;
             results.replaceChildren(p);
-            results.hidden = false;
+            openResults(results);
         };
         const q = `${song.title} ${DATA.bandArtist || ''}`.trim();
         if (song.title.trim() === '') {
@@ -1158,7 +1158,7 @@
             off.addEventListener('click', () => {
                 Object.assign(song, { track: '', trackTitle: '', art: '' });
                 save();
-                motion.leave(results).then(() => animateSongs(renderSongs));
+                closeResults(results, (hide) => animateSongs(() => { hide(); renderSongs(); }));
             });
             results.append(off);
         }
@@ -1192,11 +1192,11 @@
                 Object.assign(song, { track: t.key, trackTitle: t.title, art: t.artwork_url });
                 if (t.duration) song.time = fmtTime(t.duration);
                 save();
-                motion.leave(results).then(() => animateSongs(renderSongs)); // 候補の欄が縮んで消えてから、ジャケットを出して描き直す
+                closeResults(results, (hide) => animateSongs(() => { hide(); renderSongs(); })); // 消えてから、ジャケットを出して描き直す
             });
             results.append(btn);
         }
-        results.hidden = false;
+        openResults(results);
     }
 
     /**
