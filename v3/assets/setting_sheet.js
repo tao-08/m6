@@ -406,14 +406,16 @@
         motion.flip({ items: rows, key, change: heights });
     }
 
-    /** セットリストの変更のあと、残った行が元の位置から滑り、足した行は広がって現れる。下の枠も滑る */
+    /** セットリストの変更のあと、残った行が元の位置から滑り、足した行は広がって現れる。下の説明文も滑る */
+    //   枠の高さは滑らせない。行が広がる・縮むのに枠は自然に付いてくる
+    //   （枠の高さを別に動かすと、広がり途中の高さで固定されて、ほかの行がつぶれて動いて見える）
     function animateSongs(change, enterId = null) {
-        slideCards(() => motion.flip({
-            items: () => Array.from(songList.querySelectorAll('[data-id]')),
-            key: (li) => li.dataset.id,
-            enter: (li) => { if (li.dataset.id === String(enterId)) motion.enter(li); },
+        motion.flip({
+            items: () => [...songList.querySelectorAll('[data-id]'), ...songList.closest('.sheet-card').querySelectorAll(':scope > p')],
+            key: (el) => el.dataset.id ?? el,
+            enter: (el) => { if (el.dataset.id === String(enterId)) motion.enter(el); },
             change,
-        }));
+        });
     }
 
     const MEMBERS_SHOWN = 4;
@@ -2212,48 +2214,30 @@
         }
 
         /** 下の段に1人分を置く（丸、またはキーボードの四角）。マイクを使うならその真下に */
-        const place = (o, x) => {
+        const place = (o, x, rowY) => {
             if (o.key) {
-                put('box', { x, y: circleY, label: 'Key' });
+                put('box', { x, y: rowY, label: 'Key' });
                 if (o.mic) {
-                    put('mic', { x, y: Math.min(circleY + base('boxH') / 2 + 2 + micLen / 2, h - micLen / 2), label: '' });
+                    put('mic', { x, y: Math.min(rowY + base('boxH') / 2 + 2 + micLen / 2, h - micLen / 2), label: '' });
                 }
                 return;
             }
-            put('circle', { x, y: circleY, label: o.label });
+            put('circle', { x, y: rowY, label: o.label });
             if (o.mic) {
-                put('mic', { x, y: micY(circleY), label: '' });
+                put('mic', { x, y: micY(rowY), label: '' });
             }
         };
 
-        /**
-         * 印刷済みのモニターの枠があれば、そこに置く。モニターの奥（上）にマイク、その奥に人の丸（キーボードは四角）
-         *   上で決めた x に近い枠へ、左右の順番を崩さずに割り当てる（alignInOrder）。
-         *   いちばん手前の列より奥にある枠（左右の端のモニターなど）は大きな罰を足して、手前の列が埋まってから使う
-         *   （奥にある分だけの小さな罰だと、手前が空いているのに端のモニターへ行くことがある）
-         *   枠が無い・足りないときは、今まで通りの位置に置く
-         */
-        // 廃止: モニターの枠の前に人を置く配置は使わない（既存の型紙の spot は無視する）
-        const spots = [].map((s) => ({ ...s, cx: s.cx - ox, cy: s.cy - oy, y0: s.y0 - oy })).sort((a, b) => a.cx - b.cx);
-        const frontY = spots.length ? Math.max(...spots.map((s) => s.cy)) : 0;
+        // 手前のモニターの枠（stage_slots の spot）: 丸やマイクが重なるときは、下の段をそろえて枠の奥へ上げる
+        //   奥の半分にある枠（ドラム横のモニターなど）は、立ち位置と関係ないので見ない
+        const monitors = stageSlots('spot').map((s) => ({ x0: s.x0 - ox, x1: s.x1 - ox, y0: s.y0 - oy })).filter((s) => s.y0 > h / 2);
         const placeRow = (entries) => {
-            const es = [...entries].sort((a, b) => a.x - b.x);
-            const back = (s) => (frontY - s.cy > 4 ? 1000 + (frontY - s.cy) : 0); // 手前の列（4pt 以内のずれは同じ列）より奥
-            const at = alignInOrder(es.length, spots.length, (i, j) => Math.abs(es[i].x - spots[j].cx) + back(spots[j]));
-            es.forEach((e, i) => {
-                const s = spots[at[i]];
-                if (!s) {
-                    place(e.o, e.x);
-                    return;
-                }
-                const bottom = s.y0 - 2; // モニターの上の端の少し奥
-                const unitH = e.o.key ? base('boxH') : circle;
-                const y = bottom - (e.o.mic ? micLen + 2 : 0) - unitH / 2;
-                put(e.o.key ? 'box' : 'circle', { x: s.cx, y, label: e.o.key ? 'Key' : e.o.label });
-                if (e.o.mic) {
-                    put('mic', { x: s.cx, y: bottom - micLen / 2, label: '' });
-                }
-            });
+            const lift = Math.max(0, ...entries.flatMap(({ o, x }) => {
+                const bottom = o.mic ? micY(circleY) + micLen / 2 : circleY + circle / 2;
+                const half = (o.key ? keyW : circle) / 2;
+                return monitors.filter((s) => x + half > s.x0 && x - half < s.x1).map((s) => bottom - (s.y0 - 2));
+            }));
+            for (const e of entries) place(e.o, e.x, circleY - lift);
         };
 
         if (small || others.length === 0) {

@@ -53,22 +53,22 @@
 .setlist-tools { display: flex; gap: 8px; }
 .setlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .setlist__item {
-  display: grid; grid-template-columns: 24px 18px minmax(0, 1fr) 30px 30px 30px; gap: 4px; align-items: center;
+  display: grid; grid-template-columns: var(--handle-w, 24px) 18px minmax(0, 1fr) 30px 30px 30px; gap: 4px; align-items: center;
   padding: 4px 4px 4px 2px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--border);
 }
-.setlist__item--mc { grid-template-columns: 24px 18px minmax(0, 1fr) 30px; background: var(--surface-2); }
+.setlist__item--mc { grid-template-columns: var(--handle-w, 24px) 18px minmax(0, 1fr) 30px; background: var(--surface-2); }
 .setlist__item.is-dragging { position: relative; z-index: 3; box-shadow: var(--shadow); border-color: var(--accent); opacity: .95; }
 .setlist__handle, .setlist__btn {
   width: 30px; height: 32px; display: inline-grid; place-items: center; padding: 0; cursor: pointer;
   border: 0; border-radius: var(--r-md); background: transparent; color: var(--muted);
 }
-.setlist__handle { width: 24px; cursor: grab; touch-action: none; } /* ≡ の上では指の動きをスクロールにしない（ドラッグに使う） */
+.setlist__handle { width: var(--handle-w, 24px); cursor: grab; touch-action: none; } /* ≡ の上では指の動きをスクロールにしない（ドラッグに使う） */
 .setlist__btn.is-on { color: var(--accent); }        /* 要望が書いてある曲はアイコンを赤く */
 .setlist__btn--del:hover { color: var(--danger); }
 .setlist__no { font-weight: 700; color: var(--muted); text-align: center; font-size: var(--fs-sm); }
 .setlist__title { min-width: 0; }
 /* サブスクの検索ボタンがない行（分数列のない型紙）は、曲名が空いた列まで伸びて、要望と削除が右端にそろう */
-.setlist__item:not(:has(.setlist__link)) .setlist__title { grid-column: 3 / 5; }
+.setlist__item:not(.setlist__item--mc):not(:has(.setlist__link)) .setlist__title { grid-column: 3 / 5; }
 .setlist__mc { font-weight: 800; letter-spacing: .1em; color: var(--muted); padding: 6px 4px; }
 .setlist__notes { grid-column: 3 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .setlist__notes[hidden] { display: none; }
@@ -125,7 +125,14 @@
   .stage { width: calc(100% + 54px); max-width: none; margin-left: -27px; }
   /* セット図のカードも画面の端から端まで（本文の余白 16px ぶん外へ）。角の丸みと左右の枠は消す。
    * 中の見出しやボタンは、ほかのカードと同じ位置（画面の端から 33px）に来るように内側の余白を 33px に */
-  .sheet-card--stage { margin-inline: -16px; border-radius: 0; border-left: 0; border-right: 0; padding-inline: 33px; }
+  .sheet-card--stage, .sheet-card--setlist { margin-inline: -16px; border-radius: 0; border-left: 0; border-right: 0; padding-inline: 33px; }
+  /* セットリストの行もセット図と同じ幅に広げて、曲名の欄を長くする */
+  .sheet-card--setlist .setlist { margin-inline: -27px; }
+  /* 行が画面の端に寄るので、≡ は内側へ広くする（端からのスワイプは「戻る」になる） */
+  .sheet-card--setlist .setlist { --handle-w: 26px; }
+  /* 列は狭くして曲名の欄を外側へ寄せ、≡ だけ番号の列まで重ねて広くする */
+  .sheet-card--setlist .setlist__handle { width: 40px; }
+  .sheet-card--setlist .setlist__no { pointer-events: none; }
 }
 .stage-history { display: flex; gap: 4px; margin-top: -4px; }
 .stage-acts { display: flex; gap: 4px; margin-left: 8px; }

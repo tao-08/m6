@@ -303,7 +303,7 @@ render_header('セッティングシート作成', $blank ? 'tools' : 'lives');
     </section>
 
     <!-- ===== セットリスト ===== -->
-    <section class="card sheet-card">
+    <section class="card sheet-card sheet-card--setlist">
         <h2 class="sheet-card__title">セットリスト</h2>
         <!-- 追加ボタン。押すとリストの一番下に足される（並び替えは ≡ をドラッグ） -->
         <div class="setlist-tools">

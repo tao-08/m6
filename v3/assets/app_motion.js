@@ -99,10 +99,11 @@ const motion = (() => {
     change();
     const h1 = box.getBoundingClientRect().height;
     if (Math.abs(h1 - h0) <= 1) return Promise.resolve();
-    const prev = { overflow: box.style.overflow, alignContent: box.style.alignContent };
+    const prev = { overflow: box.style.overflow, alignContent: box.style.alignContent, gridAutoRows: box.style.gridAutoRows };
     box.style.overflow = 'hidden';
     box.style.alignContent = 'start'; // 枠が grid のとき、高さを動かす間に中身が引き伸ばされない
-    const restore = () => { box.style.overflow = prev.overflow; box.style.alignContent = prev.alignContent; };
+    box.style.gridAutoRows = 'max-content'; // 縮められもしない（セット図のような行がつぶれると、下のボタンが上に被る）
+    const restore = () => { box.style.overflow = prev.overflow; box.style.alignContent = prev.alignContent; box.style.gridAutoRows = prev.gridAutoRows; };
     return box.animate([{ height: `${h0}px` }, { height: `${h1}px` }], { id: TAG + '-height', duration: duration ?? ms('--t-slow'), easing: ease() }).finished.then(restore, restore);
   }
 
