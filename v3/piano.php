@@ -18,7 +18,7 @@ render_header('ピアノ', 'tools');
 <link rel="stylesheet" href="<?= asset_url('assets/piano.css') ?>">
 <div id="piano-app">
     <div class="piano-list" data-view="list">
-        <h1 class="display display--sm">ピアノ</h1>
+        <h1 class="display display--sm">ピアノ <span class="tag label-inline">ベータ版</span></h1>
         <div class="piano-songs" data-songs></div>
     </div>
 
