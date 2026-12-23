@@ -4,13 +4,62 @@
  *  盤の判定はすべて api_mines.php。ここは「盤を描く」「旗を持つ」「結果を見せる」だけ（旗はブラウザだけに持つ）。
  *  通信は 1 本の Promise の列に並べて順に送る（速く押しても入力を落とさない）。
  * ===================================================================== */
+/** 盤の押し方。onPress = 押した / onFlag = 長押し・右クリック・F キー（mines_tutorial.js も使う） */
+function minesInput(board, onPress, onFlag) {
+  'use strict';
+  const LONG_PRESS_MS = 400;
+  const MOVE_PX = 10; // 長押し中にこれ以上動いたら、スクロールとみなしてやめる
+  const index = (e) => {
+    const b = e.target.closest('.mines-cell');
+    return b ? Number(b.dataset.i) : null;
+  };
+
+  let timer = 0;
+  let down = null;       // 押している指の位置
+  let pointerType = 'mouse';
+  let skipClick = false; // 長押しのあとの click を無視する
+  const cancelPress = () => clearTimeout(timer);
+
+  board.addEventListener('pointerdown', (e) => {
+    cancelPress();
+    skipClick = false;
+    pointerType = e.pointerType;
+    const i = index(e);
+    if (i === null || e.pointerType === 'mouse') return;
+    down = { x: e.clientX, y: e.clientY };
+    timer = setTimeout(() => { skipClick = true; onFlag(i); }, LONG_PRESS_MS);
+  });
+  board.addEventListener('pointermove', (e) => {
+    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > MOVE_PX) cancelPress();
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => board.addEventListener(t, cancelPress));
+  window.addEventListener('scroll', cancelPress, { passive: true, capture: true });
+
+  board.addEventListener('click', (e) => {
+    const i = index(e);
+    if (skipClick) { skipClick = false; return; }
+    if (i !== null) onPress(i);
+  });
+  board.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    const i = index(e);
+    if (i !== null && pointerType === 'mouse') onFlag(i); // 指の長押しは上のタイマーが受け持つ（二重に切り替えない）
+  });
+  board.addEventListener('keydown', (e) => {
+    skipClick = false;
+    pointerType = 'mouse'; // メニューキーの contextmenu でも旗を立てる
+    const i = index(e);
+    if (i !== null && e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      onFlag(i);
+    }
+  });
+}
+
 (() => {
   'use strict';
   const app = document.getElementById('mines-app');
   if (!app) return;
-
-  const LONG_PRESS_MS = 400;
-  const MOVE_PX = 10; // 長押し中にこれ以上動いたら、スクロールとみなしてやめる
 
   const $ = (sel) => app.querySelector(sel);
   const board = $('[data-board]');
@@ -87,7 +136,7 @@
     } else if (mine) {
       b.classList.add('is-mine');
       if (i === g.result.hit) b.classList.add('is-hit');
-      state = '地雷';
+      state = 'ビッグマフ';
     }
     b.setAttribute('aria-label', `${Math.floor(i / g.w) + 1}行${(i % g.w) + 1}列 ${state}`);
   }
@@ -207,51 +256,7 @@
     }
   }
 
-  const index = (e) => {
-    const b = e.target.closest('.mines-cell');
-    return b ? Number(b.dataset.i) : null;
-  };
-
-  let timer = 0;
-  let down = null;       // 押している指の位置
-  let pointerType = 'mouse';
-  let skipClick = false; // 長押しのあとの click を無視する
-  const cancelPress = () => clearTimeout(timer);
-
-  board.addEventListener('pointerdown', (e) => {
-    cancelPress();
-    skipClick = false;
-    pointerType = e.pointerType;
-    const i = index(e);
-    if (i === null || e.pointerType === 'mouse') return;
-    down = { x: e.clientX, y: e.clientY };
-    timer = setTimeout(() => { skipClick = true; toggleFlag(i); }, LONG_PRESS_MS);
-  });
-  board.addEventListener('pointermove', (e) => {
-    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > MOVE_PX) cancelPress();
-  });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => board.addEventListener(t, cancelPress));
-  window.addEventListener('scroll', cancelPress, { passive: true, capture: true });
-
-  board.addEventListener('click', (e) => {
-    const i = index(e);
-    if (skipClick) { skipClick = false; return; }
-    if (i !== null) press(i);
-  });
-  board.addEventListener('contextmenu', (e) => {
-    e.preventDefault();
-    const i = index(e);
-    if (i !== null && pointerType === 'mouse') toggleFlag(i); // 指の長押しは上のタイマーが受け持つ（二重に切り替えない）
-  });
-  board.addEventListener('keydown', (e) => {
-    skipClick = false;
-    pointerType = 'mouse'; // メニューキーの contextmenu でも旗を立てる
-    const i = index(e);
-    if (i !== null && e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      e.preventDefault();
-      toggleFlag(i);
-    }
-  });
+  minesInput(board, press, toggleFlag);
 
   levels.addEventListener('change', (e) => {
     if (e.target.name === 'level') restart(Number(e.target.value));

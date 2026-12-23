@@ -47,7 +47,7 @@ $tools = [
     // 一人用ゲーム（ログインしていれば誰でも。点数は自己ベストだけ solo_best に残り、ランキングに出る = lib/solo_game.php）
     ['chord', 'piano', 'コード鍵盤', '鍵盤で選んだ音のコード名を表示します。音当てもできます。月間ランキングもあります。', 'ベータ版'],
     ['reversi', 'contrast', 'リバーシ', 'コンピューターや部員と対戦できます。月間ランキングもあります。', 'ベータ版'],
-    ['mines', 'flag', 'マインスイーパー', '地雷を避けてマスを開けるパズルです。月間ランキングもあります。', 'ベータ版'],
+    ['mines', 'flag', 'マフスイーパー', 'マインスイーパーならぬマフスイーパーです。ビッグマフを避けてマスを開けます。月間ランキングもあります。', 'ベータ版'],
 ];
 // 名簿から出順を決める（管理者だけ。公開するまでは部員に見せない）
 if (is_executive()) {
@@ -59,6 +59,8 @@ if (is_executive()) {
 }
 // バンド希望調査（作れる幹部と、見られる調査がある人だけ）
 require_once __DIR__ . '/lib/band_survey.php';
+require_once __DIR__ . '/lib/versus.php';
+$versusMarks = versus_marks(versus_rooms(db())); // カードの「待機中・対戦中」
 if (band_survey_ready() && (band_survey_can_create() || band_survey_list(db()))) {
     $tools[] = ['band_survey', 'poll', 'バンド希望調査', '部員の希望順位から、バンドごとの優先度を集計します。', '幹部'];
 }
@@ -123,7 +125,7 @@ render_header('ツール', 'tools');
         <a class="card tool-card" href="<?= h($href) ?>">
             <span class="tool-card__icon"><?= icon($ic) ?></span>
             <span class="tool-card__body">
-                <span class="tool-card__name"><?= h($name) ?><?= $tag !== null ? ' <span class="tag">' . h($tag) . '</span>' : '' ?></span>
+                <span class="tool-card__name"><?= h($name) ?><?= $tag !== null ? ' <span class="tag">' . h($tag) . '</span>' : '' ?><?= isset($versusMarks[$href]) ? ' <span class="tag tag--ok">' . h($versusMarks[$href]) . '</span>' : '' ?></span>
                 <span class="muted small"><?= h($desc) ?></span>
             </span>
         </a>

@@ -1,0 +1,84 @@
+<?php
+/**
+ * =====================================================================
+ *  lib/versus.php — 対戦ゲームの「待機中・対戦中」を調べる（ツールの印と、待機のトースト）
+ * =====================================================================
+ *  対戦ゲームの表は、どれも {名前}_room（room_id, phase, updated_at）と {名前}_player（room_id, user_id, seat, last_seen）の形。
+ *  対戦ゲームを増やしたら VERSUS_GAMES に1行足す（表の名前に使うので、入力値は渡さない）。
+ * =====================================================================
+ */
+declare(strict_types=1);
+require_once __DIR__ . '/ranking.php'; // ranking_name_cols（名義があれば名義）
+
+// 表の名前の頭 => [名前, ページ, ツールのカード（tools.php の行き先）, 定員]
+const VERSUS_GAMES = [
+    'daifugo' => ['大富豪', 'daifugo', 'daifugo', 4],
+    'reversi' => ['リバーシ', 'reversi_vs', 'reversi', 2],
+];
+// 待機のトーストを出すページ（assets/versus_toast.js を読み込む）
+const VERSUS_TOAST_PAGES = ['block', 'intro', 'drum', 'chord', 'reversi', 'reversi_vs', 'mines', 'piano', 'daifugo'];
+const VERSUS_ALIVE_SEC = 30; // これより長く通信がない人は、いないとみなす
+
+/** 参加者の行（部屋・席の順）を部屋ごとにまとめる。誰もいない部屋は除く。open = 今参加できる */
+function versus_group(array $rows, int $max): array
+{
+    $rooms = [];
+    foreach ($rows as $r) {
+        $id = (int)$r['room_id'];
+        $rooms[$id] ??= ['id' => $id, 'wait' => $r['phase'] === 'wait', 'seats' => 0, 'users' => [], 'host' => null];
+        $rooms[$id]['seats']++;
+        if ((int)$r['age'] <= VERSUS_ALIVE_SEC) {
+            $rooms[$id]['users'][] = (int)$r['user_id'];
+            $rooms[$id]['host'] ??= (string)$r['name'];
+        }
+    }
+    $rooms = array_values(array_filter($rooms, static fn($r) => $r['users']));
+    return array_map(static fn($r) => ['id' => $r['id'], 'open' => $r['wait'] && $r['seats'] < $max, 'playing' => !$r['wait'],
+        'users' => $r['users'], 'host' => $r['host']], $rooms);
+}
+
+/** 人がいる部屋。[ゲーム => [部屋, …]] */
+function versus_rooms(PDO $pdo): array
+{
+    $out = [];
+    foreach (VERSUS_GAMES as $game => [, , , $max]) {
+        $rows = $pdo->query("SELECT r.room_id, r.phase, p.user_id, TIMESTAMPDIFF(SECOND, p.last_seen, NOW()) AS age, " . ranking_name_cols() . "
+            FROM {$game}_room r JOIN {$game}_player p ON p.room_id = r.room_id JOIN user_account u ON u.user_id = p.user_id
+            WHERE r.phase <> 'end' AND EXISTS (SELECT 1 FROM {$game}_player a WHERE a.room_id = r.room_id
+                AND a.last_seen >= NOW() - INTERVAL " . VERSUS_ALIVE_SEC . " SECOND)
+            ORDER BY r.room_id, p.seat")->fetchAll();
+        $out[$game] = versus_group($rows, $max);
+    }
+    return $out;
+}
+
+/** ツールの印。[カードの行き先 => '待機中' | '対戦中']。誰もいないゲームは入れない */
+function versus_marks(array $roomsByGame): array
+{
+    $marks = [];
+    foreach ($roomsByGame as $game => $rooms) {
+        if ($rooms) {
+            $marks[VERSUS_GAMES[$game][2]] = array_filter($rooms, static fn($r) => $r['open']) ? '待機中' : '対戦中';
+        }
+    }
+    return $marks;
+}
+
+/** トーストに出す、今参加できる部屋。自分がいる部屋は除く。自分が対戦中なら空 */
+function versus_waiting(array $roomsByGame, int $userId): array
+{
+    $out = [];
+    foreach ($roomsByGame as $game => $rooms) {
+        foreach ($rooms as $r) {
+            $mine = in_array($userId, $r['users'], true);
+            if ($mine && $r['playing']) {
+                return [];
+            }
+            if (!$mine && $r['open']) {
+                $out[] = ['key' => $game . ':' . $r['id'], 'url' => VERSUS_GAMES[$game][1] . '?room=' . $r['id'],
+                    'text' => $r['host'] . 'が' . VERSUS_GAMES[$game][0] . 'で待機しています'];
+            }
+        }
+    }
+    return $out;
+}

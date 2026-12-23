@@ -1816,6 +1816,16 @@ for ($t = 0; $t < 100; $t++) {
     }
 }
 check('CPU だけの対戦が最後まで進む', $dfgBad, 0);
+echo "対戦の印とトースト\n";
+require_once __DIR__ . '/../lib/versus.php';
+$vsRow = static fn(int $room, string $phase, int $user, int $age) => ['room_id' => $room, 'phase' => $phase, 'user_id' => $user, 'age' => $age, 'name' => "u$user"];
+$vs = ['daifugo' => versus_group([$vsRow(1, 'wait', 1, 40), $vsRow(1, 'wait', 2, 0), $vsRow(2, 'play', 3, 5), $vsRow(3, 'wait', 9, 31)], 4)];
+check('いる人だけ・誰もいない部屋は除く', array_map(fn($r) => [$r['id'], $r['host'], $r['open']], $vs['daifugo']), [[1, 'u2', true], [2, 'u3', false]]);
+check('印: 待機中を優先・対戦中・なし', [versus_marks($vs), versus_marks(['daifugo' => [$vs['daifugo'][1]]]), versus_marks(['daifugo' => []])], [['daifugo' => '待機中'], ['daifugo' => '対戦中'], []]);
+check('トースト: ほかの人に出す', versus_waiting($vs, 5), [['key' => 'daifugo:1', 'url' => 'daifugo?room=1', 'text' => 'u2が大富豪で待機しています']]);
+check('トースト: 自分の部屋・自分が対戦中は出さない', [versus_waiting($vs, 2), versus_waiting($vs, 3)], [[], []]);
+check('満員の部屋には参加できない', versus_group([$vsRow(1, 'wait', 1, 0), $vsRow(1, 'wait', 2, 0)], 2)[0]['open'], false);
+
 require __DIR__ . '/solo_chord.php';
 require __DIR__ . '/solo_reversi.php';
 require __DIR__ . '/solo_reversi_vs.php';

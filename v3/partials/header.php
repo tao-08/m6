@@ -30,6 +30,9 @@ if ($user) {
     // ツールのバッジ: 回答受付中のスタジオ割と未回答の日程調整の数（lib/repository.php）
     $toolBadge = count(studio_answer_open_lives(db(), (int)$user['user_id']))
         + (!empty($user['member_id']) ? count(sched_todo_polls(db(), (int)$user['member_id'])) : 0);
+    // 対戦ゲームで待機中・対戦中の人がいる印（lib/versus.php）
+    require_once __DIR__ . '/../lib/versus.php';
+    $versusMarks = versus_marks(versus_rooms(db()));
 }
 $nav = [
     'lives'   => ['./', 'ライブ'],
@@ -166,6 +169,9 @@ $nav = [
     <?php foreach (['app', 'app_motion', 'app_ui', 'app_songs', 'app_board', 'app_list', 'app_player', 'app_form', 'app_sortable', 'app_import', 'app_timetable', 'app_album', 'app_tutorial', 'app_admin'] as $appJs) : ?>
     <script src="<?= asset_url('assets/' . $appJs . '.js') ?>" defer></script>
     <?php endforeach; ?><!-- app.js を先頭に、分けたファイルを続けて読み込む -->
+    <?php if ($user && in_array(basename((string)($_SERVER['SCRIPT_NAME'] ?? ''), '.php'), VERSUS_TOAST_PAGES, true)): ?>
+    <script src="<?= asset_url('assets/versus_toast.js') ?>" defer></script>
+    <?php endif; ?>
     <script src="<?= asset_url('assets/fx.js') ?>" defer></script><!-- 演出。app.js の「後」に動かす（defer は書いた順に動く） -->
 </head>
 <body<?= embed_mode() ? ' class="is-embed"' : '' ?>>
@@ -200,7 +206,7 @@ $nav = [
         <?php if ($user): /* ナビ・検索・掲示板・通知は同じ条件なので、ひとつの if にまとめてある */ ?>
         <nav class="nav" aria-label="メイン">
             <?php foreach ($nav as $key => [$href, $label]): ?>
-                <a href="<?= h($href) ?>" class="nav__link<?= $activeNav === $key ? ' is-active' : '' ?>"><?= h($label) ?><?php if ($key === 'tools' && !empty($toolBadge)): ?><span class="badge-dot badge-dot--nav" aria-label="未回答"><?= (int)$toolBadge ?></span><?php endif; ?></a>
+                <a href="<?= h($href) ?>" class="nav__link<?= $activeNav === $key ? ' is-active' : '' ?>"><?= h($label) ?><?php if ($key === 'tools' && !empty($toolBadge)): ?><span class="badge-dot badge-dot--nav" aria-label="未回答"><?= (int)$toolBadge ?></span><?php elseif ($key === 'tools' && !empty($versusMarks)): ?><span class="badge-dot badge-dot--nav badge-dot--live" role="img" aria-label="対戦の部屋あり"></span><?php endif; ?></a>
             <?php endforeach; ?>
         </nav>
         <a href="search" class="icon-btn<?= $activeNav === 'search' ? ' is-active' : '' ?>" aria-label="検索" title="検索">

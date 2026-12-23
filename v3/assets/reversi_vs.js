@@ -32,7 +32,7 @@
         list.replaceChildren(...rooms.map((r) => {
           const a = el('a', `card rv-room${r.mine ? ' is-mine' : ''}`);
           a.href = `reversi_vs?room=${Number(r.id)}`;
-          a.append(el('b', 'rv-name', r.names.join(' 対 ')), el('span', 'tag', r.phase === 'wait' ? '募集中' : '対戦中'));
+          a.append(el('b', 'rv-name', r.names.join(' 対 ')), el('span', 'tag', r.phase === 'wait' ? '待機中' : '対戦中'));
           const li = document.createElement('li');
           li.append(a);
           return li;
