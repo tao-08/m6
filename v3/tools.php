@@ -42,6 +42,10 @@ $tools = [
     ['intro', 'headphones', 'イントロクイズ', 'サークルで演奏された曲を聴いて曲名を当てるクイズです。月間ランキングもあります。'],
     // 対戦ゲーム（部屋を作って4人で。月間の成績は daifugo_month = daifugo.php）
     ['daifugo', 'playing_cards', '大富豪', '4人で対戦できます。足りない分は CPU が入ります。', 'ベータ版'],
+    // 一人用ゲーム（ログインしていれば誰でも。点数は自己ベストだけ solo_best に残り、ランキングに出る = lib/solo_game.php）
+    ['chord', 'piano', 'コード鍵盤', '鍵盤で選んだ音のコード名を表示します。音当てもできます。月間ランキングもあります。', 'ベータ版'],
+    ['reversi', 'contrast', 'リバーシ', 'コンピューターと対戦できます。月間ランキングもあります。', 'ベータ版'],
+    ['mines', 'flag', 'マインスイーパー', '地雷を避けてマスを開けるパズルです。月間ランキングもあります。', 'ベータ版'],
 ];
 // 名簿から出順を決める（管理者だけ。公開するまでは部員に見せない）
 if (is_executive()) {
@@ -78,6 +82,7 @@ $tabOf = [
     'songs' => 'data', 'venue_list' => 'data', 'studio_list' => 'data', 'eat' => 'data', 'special' => 'data',
     'tt_builder' => 'admin', 'studio' => 'admin', 'sheet_templates' => 'admin', 'band_survey' => 'admin', 'setlist_jobs' => 'admin',
     'block' => 'game', 'intro' => 'game', 'daifugo' => 'game',
+    'chord' => 'game', 'reversi' => 'game', 'mines' => 'game',
 ];
 $grouped = array_fill_keys(array_keys($tabs), []);
 foreach ($tools as $t) {

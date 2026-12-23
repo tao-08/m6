@@ -1,0 +1,28 @@
+/* =====================================================================
+ *  assets/solo_game.css — 一人用ゲーム（コード鍵盤・リバーシ・マインスイーパー）共通の見た目
+ *  色・角丸・文字サイズ・時間は app.css の変数（:root のトークン）を使う。ランキングは assets/ranking.css。
+ * ===================================================================== */
+
+/* 読み上げ用の見出し（画面には出さない） */
+.solo-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.solo-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; justify-items: center; }
+@media (min-width: 900px) {
+  /* PC は左にゲーム、右にランキング */
+  .solo-layout { grid-template-columns: minmax(0, 560px) minmax(260px, 320px); justify-content: center; align-items: start; gap: 32px; }
+}
+.solo-app { width: 100%; max-width: 560px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.solo-app [hidden] { display: none; }
+.solo-big { min-height: 48px; padding-inline: 28px; font-size: var(--fs-lg); justify-content: center; }
+.solo-error { margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: var(--fs-sm); color: var(--danger); }
+
+/* 盤の上の数字（石の数・残りの地雷・時間） */
+.solo-stats { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: var(--fs-xl); font-weight: 800; font-variant-numeric: tabular-nums; }
+.solo-stats > * { display: flex; align-items: center; gap: 6px; }
+
+/* 終わったときの結果（盤の下） */
+.solo-result { display: grid; justify-items: center; gap: 6px; text-align: center; }
+.solo-result p { margin: 0; }
+.solo-result__title { font-size: var(--fs-2xl); font-weight: 900; }
+.solo-result__score { font-size: var(--fs-3xl); font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.solo-result__best { font-weight: 800; color: var(--accent); }

@@ -1688,6 +1688,9 @@ for ($t = 0; $t < 50; $t++) {
     }
 }
 check('CPU だけの対戦が最後まで進む', $dfgBad, 0);
+require __DIR__ . '/solo_chord.php';
+require __DIR__ . '/solo_reversi.php';
+require __DIR__ . '/solo_mines.php';
 
 echo $failed ?"\n{$failed} 件失敗\n" : "\nすべて成功\n";
 exit($failed ? 1 : 0);
