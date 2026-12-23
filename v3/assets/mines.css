@@ -5,7 +5,7 @@
 .mines-flagmode[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 
 /* 16 列はスマホに収まらないので、盤の中だけ横スクロール */
-.mines-scroll { container-type: inline-size; overflow: auto; margin-top: -12px; padding-top: 12px; } /* 上の余白は、一番上の段のビッグマフが跳ねる分 */
+.mines-scroll { container-type: inline-size; overflow: auto; margin: -12px -8px -8px; padding: 12px 8px 8px; } /* 余白は、端のマスが揺れる分と、一番上の段のビッグマフが跳ねる分 */
 .mines-board {
   --gap: 2px;
   display: grid;
@@ -100,12 +100,18 @@ html:has(.is-blast) { overflow-x: clip; }
   96.7% { translate: -0.0px 0.0px; rotate: -0.00deg; scale: 1.000; }
   100% { translate: 0.0px 0.0px; rotate: 0.00deg; scale: 1.000; }
 }
-/* ビッグマフは揺れている間ぴょんぴょん跳ねる。そろわないように出だしをずらす */
-.is-blast .mines-cell.is-mine::before { transform-origin: bottom; animation: mines-hop var(--t-slow) 3; }
-.is-blast .mines-cell.is-mine:nth-child(3n)::before { animation-delay: .06s; }
-.is-blast .mines-cell.is-mine:nth-child(3n + 1)::before { animation-delay: .12s; }
-@keyframes mines-hop {
-  0%, 100% { transform: scale(1.14, .82); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
-  45% { transform: translateY(-55%) scale(.94, 1.08); animation-timing-function: cubic-bezier(.6, 0, .8, .3); }
+/* ----- 開けたマスから広がる波（次の盤を始めるまで続く）。向きと遅れは mines.js の blast が入れる ----- */
+.is-ringing .mines-cell { animation: mines-wave .6s linear var(--wave-delay) infinite; }
+@keyframes mines-wave {
+  0%, 80%, 100% { translate: 0 0; scale: 1; }
+  20% { translate: calc(var(--wave-x) * 5px) calc(var(--wave-y) * 5px); scale: 1.15; }
+  50% { translate: calc(var(--wave-x) * -2px) calc(var(--wave-y) * -2px); scale: 1; }
 }
-@media (prefers-reduced-motion: reduce) { .is-blast, .is-blast .mines-cell.is-mine::before { animation: none; } }
+/* ビッグマフは波が来るたびに跳ねる */
+.is-ringing .mines-cell.is-mine::before { transform-origin: bottom; animation: mines-hop .6s var(--wave-delay) infinite; }
+@keyframes mines-hop {
+  0%, 70%, 100% { transform: none; animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  30% { transform: translateY(-55%) scale(.94, 1.08); animation-timing-function: cubic-bezier(.6, 0, .8, .3); }
+  60% { transform: scale(1.14, .82); }
+}
+@media (prefers-reduced-motion: reduce) { .is-blast, .is-ringing .mines-cell, .is-ringing .mines-cell.is-mine::before { animation: none; } }
