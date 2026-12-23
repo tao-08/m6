@@ -370,20 +370,21 @@ render_header('セッティングシート編集', 'tools');
     </div>
 </div>
 
-<section class="card">
-    <h2><?= $editing ? '「' . h($editing['label']) . '」の編集' : '新しいテンプレートを登録' ?></h2>
-    <?php if ($editing): ?>
-        <p class="small"><a href="sheet_templates">＋ 新しいテンプレートを登録する</a> ・ <a href="<?= h($editing['pdf_path']) ?>" target="_blank" rel="noopener">今の PDF を見る</a></p>
-    <?php endif; ?>
-    <?php if ($error !== null): ?>
-        <div class="flash flash--error" data-form-error><?= h($error) ?></div>
-        <!-- 保存に失敗するとページ移動せず再表示される（先頭に戻る）ので、エラーの場所まで動かす -->
-        <script>document.querySelector('[data-form-error]')?.scrollIntoView({ block: 'center' });</script>
-    <?php endif; ?>
+<section class="sheet-tpl">
     <form method="post" enctype="multipart/form-data" class="sheet-tpl-form"<?= unsaved_attr() ?>>
         <?= csrf_field() ?>
         <input type="hidden" name="action" value="save">
         <?php if ($editing): ?><input type="hidden" name="template_id" value="<?= (int)$editing['template_id'] ?>"><?php endif; ?>
+        <div class="card">
+        <h2><?= $editing ? '「' . h($editing['label']) . '」の編集' : '新しいテンプレートを登録' ?></h2>
+        <?php if ($editing): ?>
+            <p class="small"><a href="sheet_templates">＋ 新しいテンプレートを登録する</a> ・ <a href="<?= h($editing['pdf_path']) ?>" target="_blank" rel="noopener">今の PDF を見る</a></p>
+        <?php endif; ?>
+        <?php if ($error !== null): ?>
+            <div class="flash flash--error" data-form-error><?= h($error) ?></div>
+            <!-- 保存に失敗するとページ移動せず再表示される（先頭に戻る）ので、エラーの場所まで動かす -->
+            <script>document.querySelector('[data-form-error]')?.scrollIntoView({ block: 'center' });</script>
+        <?php endif; ?>
         <div class="field" data-venue-picker>
             <span>自動選択用の会場名（登録された会場名のとき自動で選択されます。複数選択可）</span>
             <!-- 会場名を打つと候補が出る（app_form.js の setupSuggest）。候補を選ぶと下にチップが付く -->
@@ -417,6 +418,9 @@ render_header('セッティングシート編集', 'tools');
                 <button type="button" class="btn btn--ghost btn--sm" data-sample-copy>表示する</button>
             </span>
         </div>
+        </div>
+
+        <div class="card">
         <!-- 備え付けギターアンプ（型紙の gt_amps）。中身は sheet_editor.js の gtAmpsPanel() が作る -->
         <div class="field">
             <span>備え付けギターアンプ（自動配置は左から順）</span>
@@ -475,6 +479,7 @@ render_header('セッティングシート編集', 'tools');
         </details>
         <div class="row">
             <button class="btn btn--primary" type="submit">保存</button>
+        </div>
         </div>
     </form>
     <?php if ($editing): ?>

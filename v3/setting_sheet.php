@@ -239,7 +239,7 @@ render_header('セッティングシート作成', $blank ? 'tools' : 'lives');
 
     <!-- ===== 基本情報 ===== -->
     <section class="card sheet-card">
-        <h2 class="sheet-card__title">基本</h2>
+        <h2 class="sheet-card__title">基本情報</h2>
         <div class="sheet-grid">
             <label class="field sheet-grid__wide">バンド名 <input autocomplete="off" type="text" data-f="band" maxlength="100"></label>
             <!-- data-field: シートにその欄が無い会場では JS が隠す（例: サークル共通シートには出演日が無い） -->

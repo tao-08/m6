@@ -298,7 +298,7 @@
             }
             box.append(row);
         }
-        // 振り分け直しボタン（「基本」のメンバーは DB の内容なので、それを元にやり直す）
+        // 振り分け直しボタン（「基本情報」のメンバーは DB の内容なので、それを元にやり直す）
         const redo = document.createElement('button');
         redo.type = 'button';
         redo.className = 'btn btn--sm btn--ghost';
