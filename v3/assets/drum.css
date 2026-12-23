@@ -1,0 +1,81 @@
+/* =====================================================================
+ *  assets/drum.css — ドラム（drum.php）だけの見た目
+ *  高さは JS（assets/drum.js の layout）が決め、ドラムセットが残りを埋める。
+ * ===================================================================== */
+.drum-app { width: 100%; max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 6px;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+main.container:has(.drum-app) { padding-top: 12px; padding-bottom: 12px; }
+.drum-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.drum-app .tabs { margin: 0; position: relative; top: auto; }
+.drum-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.drum-beta { margin-right: auto; }
+
+.drum-backing[hidden] { display: none; }
+.drum-backing__name { font-size: var(--fs-sm); font-weight: 800; }
+
+/* ----- レッスン ----- */
+.drum-lesson { display: flex; flex-direction: column; gap: 6px; }
+.drum-row { display: flex; align-items: center; gap: 8px; }
+.drum-select { flex: 1; min-width: 0; margin: 0; }
+.drum-bpm { font-size: var(--fs-sm); font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.drum-speed { justify-content: space-between; }
+.drum-speed .check[hidden] { display: none; }
+.drum-score { display: grid; gap: 2px; }
+.drum-line { display: grid; grid-template-columns: 56px repeat(16, minmax(0, 1fr)); gap: 1px; align-items: center; }
+.drum-line__name { font-size: var(--fs-2xs); font-weight: 800; color: var(--muted); white-space: nowrap; }
+.drum-cell { height: 17px; display: grid; place-items: center; border-radius: 2px; background: var(--surface-2); font-size: var(--fs-2xs); font-weight: 800; line-height: 1; }
+.drum-cell:nth-child(4n + 2):not(:nth-child(2)) { margin-left: 4px; } /* 拍の区切り */
+.drum-cell.is-note { background: var(--text); }
+.drum-cell.is-now { outline: 2px solid var(--accent); background: var(--accent-soft); }
+.drum-cell.is-note.is-now { background: var(--accent); }
+.drum-cell.is-ok { background: var(--ok-bg); color: var(--ok); }
+.drum-cell.is-ng { background: var(--danger-bg); color: var(--danger); }
+.drum-bar { min-height: 40px; justify-content: flex-end; }
+.drum-status { flex: 1; margin: 0; font-size: var(--fs-xl); font-weight: 800; line-height: 1.2; }
+.drum-status small { display: inline-block; margin-left: 6px; font-size: var(--fs-sm); color: var(--muted); }
+.drum-status.is-turn { color: var(--accent); }
+
+/* ----- ドラムセット ----- */
+.drum-kit { flex: 1 1 0; width: 100%; min-height: 300px; }
+.drum-floor { fill: #24201f; }
+.drum-rug { fill: #47242a; }
+.drum-rug-line { fill: none; stroke: #c9a46a; stroke-opacity: .35; stroke-width: 2; stroke-dasharray: 8 4; }
+[data-theme="dark"] .drum-floor { fill: #17151a; }
+[data-theme="dark"] .drum-rug { fill: #33191f; }
+.drum-shadow { fill: #000; opacity: .35; }
+.drum-piece { cursor: pointer; outline: none; }
+.drum-piece__body { transform-box: fill-box; transform-origin: center; }
+.drum-piece__ring { fill: #ffd257; fill-opacity: .25; stroke: #ffe38a; stroke-width: 6; opacity: 0; pointer-events: none; transform-box: fill-box; transform-origin: center; }
+.drum-piece__focus { fill: none; stroke: #6ab7ff; stroke-width: 4; opacity: 0; pointer-events: none; }
+.drum-piece:focus-visible .drum-piece__focus { opacity: 1; }
+.drum-key, .drum-open { text-anchor: middle; font-family: var(--font); font-weight: 800; fill: #3a2c0a; pointer-events: none; }
+.drum-key { font-size: var(--fs-xs); opacity: .7; }
+.drum-open { font-size: var(--fs-xs); }
+.drum-piece--kick .drum-key { fill: #fff; }
+@media (hover: none) and (pointer: coarse) { .drum-key { display: none; } }
+
+.drum-piece.is-hit .drum-piece__body { animation: drum-sink var(--t-base) ease-out; }
+.drum-piece--cymbal.is-hit .drum-piece__body { animation: drum-swing var(--t-slow) ease-out; }
+.drum-piece.is-hit .drum-piece__ring { animation: drum-ring var(--t-slow) ease-out; }
+@keyframes drum-sink { 30% { transform: scale(.95); } }
+@keyframes drum-swing { 20% { transform: rotate(-7deg) scale(1, .9); } 55% { transform: rotate(4deg) scale(.98, 1); } 80% { transform: rotate(-2deg); } }
+@keyframes drum-ring { from { opacity: 1; transform: scale(.75); } to { opacity: 0; transform: scale(1.12); } }
+@keyframes drum-glow { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .drum-piece.is-hit .drum-piece__body { animation: none; }
+  .drum-piece.is-hit .drum-piece__ring { animation: drum-glow var(--t-slow) ease-out; }
+}
+
+@media (max-width: 760px) {
+  body:has(.drum-app) .back-fabs { display: none; }
+}
+
+/* ----- 設定 ----- */
+.drum-set { width: min(380px, calc(100vw - 32px)); }
+.drum-set .modal__body { padding: 16px 18px 18px; display: grid; gap: 12px; }
+.drum-set__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.drum-set__head .modal__title { margin: 0; }
+.drum-set input[type="range"] { accent-color: var(--accent); width: 100%; margin: 0; }
+.drum-set output { font-variant-numeric: tabular-nums; }
+.drum-set [data-set="tap"] { min-height: 80px; justify-content: center; touch-action: none; -webkit-user-select: none; user-select: none; }
+.drum-set p { margin: 0; min-height: 1.4em; font-size: var(--fs-sm); }
