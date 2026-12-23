@@ -42,6 +42,7 @@
  *  上の border の指定の方が強い（詳細度が高い）ので、ここでもう一度書かないと枠の色が変わらない */
 .sheet-members input:not([type="checkbox"]):focus, .setlist input:focus { outline: none; border-color: var(--accent); box-shadow: var(--ring); }
 .sheet-members input.sheet-members__memo { border-style: dashed; } /* 書かなくてもよい欄は点線 */
+.setlist .setlist__notes > input { border-style: dashed; } /* 音響・照明への要望も同じ */
 
 /* その他の自由記入欄 */
 .sheet-texts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -82,7 +83,7 @@
 .setlist__linked { grid-column: 3 / -1; display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--muted); min-width: 0; }
 .setlist__linked span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 480px) {
-  .setlist__notes { grid-column: 1 / -1; grid-template-columns: 1fr; } /* スマホでは要望欄を縦に並べて広く */
+  .setlist__notes { grid-column: 1 / -1; grid-template-columns: 1fr; padding-inline: 8px; } /* スマホでは要望欄を縦に並べて広く */
 }
 [data-rows-note].is-warn, .sheet-status.is-warn { color: var(--warn); font-weight: 700; }
 
