@@ -180,6 +180,7 @@ function minesInput(board, onPress, onFlag) {
     board.replaceChildren(...btns);
     btns.forEach((_, i) => paint(i));
     resultBox.hidden = true;
+    frame.classList.remove('is-blast', 'is-ringing');
     const radio = levels.querySelector(`input[value="${view.level}"]`);
     radio.checked = true;
     levels.dispatchEvent(new Event('change')); // タブの丸を合わせる（app_ui.js の setupTabGlide）
@@ -200,13 +201,26 @@ function minesInput(board, onPress, onFlag) {
     if (rankBox) Ranking.render(rankBox, g);
   }
 
-  /** ビッグマフを開けた: 大音量で鳴ったように画面を揺らす（動きは mines.css の is-blast） */
-  const main = app.closest('main');
-  main.addEventListener('animationend', (e) => { if (e.target === main) main.classList.remove('is-blast'); });
+  /**
+   * ビッグマフを開けた: 大音量で鳴ったように盤を揺らし、開けたマスから同心円の波を広げる（動きは mines.css）。
+   * 揺れ（is-blast）は1回、波（is-ringing）は次の盤を作るまで続く
+   */
+  const WAVE_SPEED = 260; // 波が1秒に進む px
+  const frame = $('.mines-scroll');
+  frame.addEventListener('animationend', (e) => { if (e.target === frame) frame.classList.remove('is-blast'); });
   function blast() {
-    main.classList.remove('is-blast');
-    void main.offsetWidth; // 続けて失敗したときも最初から揺らす
-    main.classList.add('is-blast');
+    const center = (el) => {
+      const r = el.getBoundingClientRect();
+      return [r.left + r.width / 2, r.top + r.height / 2];
+    };
+    const [cx, cy] = center(btns[g.result.hit]);
+    btns.map((el) => [el, center(el)]).forEach(([el, [x, y]]) => { // 位置をすべて測ってから書く
+      const dist = Math.hypot(x - cx, y - cy);
+      el.style.setProperty('--wave-x', (dist ? (x - cx) / dist : 0).toFixed(2));
+      el.style.setProperty('--wave-y', (dist ? (y - cy) / dist : 0).toFixed(2));
+      el.style.setProperty('--wave-delay', `${(dist / WAVE_SPEED).toFixed(2)}s`);
+    });
+    frame.classList.add('is-blast', 'is-ringing');
   }
 
   /* ---------- 操作 ---------- */
