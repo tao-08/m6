@@ -13,9 +13,10 @@ require_once __DIR__ . '/ranking.php'; // ranking_name_cols（名義があれば
 // 表の名前の頭 => [名前, ページ, ツールのカード（tools.php の行き先）, 定員]
 const VERSUS_GAMES = [
     'daifugo' => ['大富豪', 'daifugo', 'daifugo', 4],
+    'reversi' => ['リバーシ', 'reversi_vs', 'reversi', 2],
 ];
 // 待機のトーストを出すページ（assets/versus_toast.js を読み込む）
-const VERSUS_TOAST_PAGES = ['block', 'intro', 'drum', 'chord', 'reversi', 'mines', 'daifugo'];
+const VERSUS_TOAST_PAGES = ['block', 'intro', 'drum', 'chord', 'reversi', 'reversi_vs', 'mines', 'piano', 'daifugo'];
 const VERSUS_ALIVE_SEC = 30; // これより長く通信がない人は、いないとみなす
 
 /** 参加者の行（部屋・席の順）を部屋ごとにまとめる。誰もいない部屋は除く。open = 今参加できる */
