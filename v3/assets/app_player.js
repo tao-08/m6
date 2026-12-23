@@ -234,6 +234,11 @@ function apYouTube(box) {
   }));
 }
 
+// Range に答えない返事（?from=）は、読み込み済みでもシークできない。currentTime を入れると src の先頭に戻る
+function canSeek(el, t) {
+  return Array.from({ length: el.seekable.length }, (_, i) => i).some((i) => t >= el.seekable.start(i) && t <= el.seekable.end(i));
+}
+
 function setupAudioPlayers(root = document) {
   const figs = [...root.querySelectorAll('[data-audio-player]:not([data-ap-ready])')]; // live.php は一覧を開くたびに作られるので、root を渡して作った分だけ初期化する
   if (!figs.length) return;
@@ -329,7 +334,7 @@ function setupAudioPlayers(root = document) {
     ['playing', 'pause', 'ended', 'error'].forEach((ev) => audio.addEventListener(ev, () => loading(false)));
     audio.addEventListener('canplay', () => clearTimeout(loadTimer));
 
-    // t 秒へ。読み込み済みの範囲ならそのまま動かし、そうでなければ ?from= で読み直す。play: true で再生する（省略は今のまま）
+    // t 秒へ。読み込み済みでシークできる範囲ならそのまま動かし、そうでなければ ?from= で読み直す。play: true で再生する（省略は今のまま）
     const seekTo = (t, play) => {
       failed = false;
       if (!total) { // まだ長さがわからない: 読み込みを始めて、わかったら動かす
@@ -344,7 +349,7 @@ function setupAudioPlayers(root = document) {
       const rel = t - base;
       let buffered = false;
       for (let i = 0; i < audio.buffered.length; i++) {
-        if (rel >= audio.buffered.start(i) && rel < audio.buffered.end(i) - 0.5) buffered = true;
+        if (rel >= audio.buffered.start(i) && rel < audio.buffered.end(i) - 0.5) buffered = canSeek(audio, rel);
       }
       if (buffered || !size) {
         audio.currentTime = Math.max(0, rel);

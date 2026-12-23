@@ -331,7 +331,8 @@
     // 同じ音源で、読み込み済みの範囲かつこの曲の終わりまで受け取っているなら、読み直さずに動かす（通信量を減らす）
     const rel = t - base;
     if (elSrc === it.src && el.readyState > 0 && (endOf(it) ?? Infinity) / 1000 <= elEnd
-      && Array.from({ length: el.buffered.length }, (_, i) => i).some((i) => rel >= el.buffered.start(i) && rel < el.buffered.end(i) - 0.5)) {
+      && Array.from({ length: el.buffered.length }, (_, i) => i).some((i) => rel >= el.buffered.start(i) && rel < el.buffered.end(i) - 0.5)
+      && Array.from({ length: el.seekable.length }, (_, i) => i).some((i) => rel >= el.seekable.start(i) && rel <= el.seekable.end(i))) {
       busy = false;
       ramp += 1;
       tail = null;
