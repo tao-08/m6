@@ -218,6 +218,7 @@ function minesInput(board, onPress, onFlag) {
       const dist = Math.hypot(x - cx, y - cy);
       el.style.setProperty('--wave-x', (dist ? (x - cx) / dist : 0).toFixed(2));
       el.style.setProperty('--wave-y', (dist ? (y - cy) / dist : 0).toFixed(2));
+      el.style.setProperty('--wave-angle', `${Math.atan2(y - cy, x - cx).toFixed(2)}rad`);
       el.style.setProperty('--wave-delay', `${(dist / WAVE_SPEED).toFixed(2)}s`);
     });
     frame.classList.add('is-blast', 'is-ringing');
