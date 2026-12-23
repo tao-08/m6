@@ -55,3 +55,8 @@
 .rv-time span { display: block; height: 100%; background: var(--accent); transform: scaleX(var(--rv-left, 0)); transform-origin: left; }
 .rv-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
 #reversi-vs .rv-pass { max-width: 90%; overflow: hidden; text-overflow: ellipsis; }
+/* 狭い画面では、名前の下に倍率・離席・石の数を置く（名前が切れないように） */
+@media (max-width: 600px) {
+  .rv-player { flex-wrap: wrap; row-gap: 2px; padding: 4px 8px; border-radius: var(--r-lg); }
+  .rv-player .rv-name { flex: 1 0 calc(100% - 26px); }
+}
