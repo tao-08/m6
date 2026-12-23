@@ -78,6 +78,7 @@ declare(strict_types=1);
  *   gt_amps      : 備え付けギターアンプ（無ければ JC, Marshall）。作成画面の四角の候補（+ Bass Amp / Key / E.Pf）と、
  *                  自動配置のギターアンプの名前（並んでいる順に、ドラムに近い方から。足りない分は Gt Amp）
  *   （setlist の no / sound・light / request は任意。無いシートには書かない。setlist / stage は必須（members は任意）で、型紙エディタも無いと保存しない）
+ *   keys_on_slot : true なら自動配置で、アンプを置いて残った amp の枠にキーボードを左から入れる
  *   amps_printed : true ならセット図のアンプが印刷済み。自動配置でギター・ベースのアンプの四角を置かない（型紙エディタの詳細設定）
  *   stage_scale  : セット図の部品の基準の大きさの倍率（枠が大きいシートは大きくする）
  *   text_scale   : 欄に書く文字の、いちばん大きいサイズの倍率（欄に入りきらなければ自動で小さくなる）

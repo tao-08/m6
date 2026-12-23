@@ -932,6 +932,13 @@
                 if (on) cfg.amps_printed = true;
                 else delete cfg.amps_printed;
             });
+            // 自動配置で、アンプを置いて残った枠にキーボードを入れる
+            if (cfg.stage_slots?.some((s) => s.kind === 'amp')) {
+                toggle('キーボードをアンプの枠に配置', !!cfg.keys_on_slot, (on) => {
+                    if (on) cfg.keys_on_slot = true;
+                    else delete cfg.keys_on_slot;
+                });
+            }
             // 印刷済みのアンプの枠（自動配置でここにアンプの名前を書く）。モニターの枠は廃止（既存の型紙の枠は残るが自動配置では使わない）
             panelButton('＋ アンプの枠', () => addSlot('amp'));
             // 自動配置の範囲: セット図の枠の各辺から 10pt 内側に置く（狭い枠ならそのまま同じ大きさ）

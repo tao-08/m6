@@ -153,6 +153,7 @@ function parse_sheet_config(string $json): array
             $broken[] = 'セット図の印刷済みの枠（stage_slots）';
         }
     }
+    if (isset($config['keys_on_slot']) && !is_bool($config['keys_on_slot'])) $broken[] = 'キーボードをアンプの枠に配置（keys_on_slot）';
     // 見出し（headings）: 任意。[{key: 'h1', label: 'SE'}, ...]。作成画面ではここから別のカードにする
     if (array_key_exists('headings', $config)) {
         $h = $config['headings'];

@@ -2123,7 +2123,14 @@
         //   row   : 下の段の Gt の丸の位置（Gt がいないバンドの1台目）
         //   left  : 左の真ん中の高さ（いつもの位置）
         //   mirror: left と左右対称の位置（Gt がいるバンドの2台目）
-        const keySlots = (keyRight ? ['row', 'left'] : ['left', 'mirror']).slice(0, keyN);
+        // keys_on_slot: アンプを置いて残った枠に、左から順にキーボードを入れる。入りきらない分は下の keySlots の場所へ
+        const keyFree = tpl().keys_on_slot ? ampSlots.filter((_, j) => !ampAt.includes(j)).slice(0, keyN) : [];
+        for (const s of keyFree) {
+            addItem('box', { ...slotSize(s), x: s.cx + ox, y: s.cy + oy, label: 'Key' });
+        }
+        const keyOrder = keyRight ? ['row', 'left'] : ['left', 'mirror'];
+        if (keyFree.some((s) => s.cx < w / 2)) keyOrder.reverse(); // 左の枠に入れたら、残りは右側から
+        const keySlots = keyOrder.slice(0, keyN - keyFree.length);
         const keyPos = { left: keyX, mirror: w - keyX };
         for (const slot of keySlots) {
             if (keyPos[slot] !== undefined) {
@@ -2168,8 +2175,16 @@
                 right.push({ label, mic, x: gtX[gtNo++] });
             } else if (main === 'ba' && !(vo && !small)) {
                 left.push({ label, mic, x: baCircleX });
+            } else if (main === 'key' && keyNo < keyFree.length) {
+                // 枠に入れたキーボードの人は、ギターと同じように枠の前に立つ
+                const s = keyFree[keyNo++];
+                if (vo) {
+                    others.push({ label, mic });
+                } else {
+                    (s.cx < w / 2 ? left : right).push({ label, mic, x: s.cx });
+                }
             } else if (main === 'key') {
-                const slot = keySlots[keyNo++] || 'left'; // この人のキーボードの場所
+                const slot = keySlots[keyNo++ - keyFree.length] || 'left'; // この人のキーボードの場所
                 if (vo) {
                     // Vo/Key の人は、端のキーボードではなく、Vo だけの人と同じ真ん中に丸とマイクを置く（キーボードの四角はそのまま）
                     others.push({ label, mic });
@@ -2252,6 +2267,10 @@
         //   左に誰もいない（Vo/Ba が真ん中に行ったなど）で右に2人以上いるときは、右の先頭（Gt.1）を左へ回す
         if (left.length === 0 && right.length >= 2) {
             left.push(right.shift()); // shift(): 配列の先頭を取り出す
+        }
+        if (keyFree.length) { // 枠の並びと立つ順番をそろえる
+            left.sort((a, b) => a.x - b.x);
+            right.sort((a, b) => a.x - b.x);
         }
         const row = [...left, ...others, ...right];
         const cMid = left.length + (others.length - 1) / 2; // 真ん中のグループの中央の番号（0 始まり。半端もあり）
