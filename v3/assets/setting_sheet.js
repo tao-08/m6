@@ -161,7 +161,16 @@
     /** いま選んでいる型紙 */
     const tpl = () => DATA.templates[state.template];
     /** セット図の部品の大きさの倍率（枠が大きいシートでは部品も大きく） */
-    const stageScale = () => tpl().stage_scale || 1;
+    const stageScale = () => tpl().stage_scale || roomScale();
+    /** アンプの枠と手前のモニターの枠の間が狭い型紙（新宿 Motion）は、部品を小さくする（0.7〜1倍）
+     *  丸 + マイクの 1.5 倍の奥行きがあれば等倍。端のモニターに引っ張られないように、高さは真ん中の値を使う */
+    const roomScale = () => {
+        const amps = stageSlots('amp');
+        const tops = stageSlots('spot').map((s) => s.y0).filter((y) => y > stageSize().h / 2).sort((a, b) => a - b);
+        if (!amps.length || !tops.length) return 1;
+        const room = tops[tops.length >> 1] - Math.max(...amps.map((s) => s.y1));
+        return clamp(room / ((BASE.circle + 2 + BASE.micLen) * 1.5), 0.7, 1);
+    };
     /** BASE の値に倍率を掛けたもの。base('micLen') のように使う */
     const base = (key) => BASE[key] * stageScale();
     /** セット図の枠の大きさ（pt） */
