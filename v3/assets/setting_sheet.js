@@ -1082,14 +1082,14 @@
                 tune.addEventListener('click', () => {
                     if (closing) return;
                     if (notes.hidden) {
-                        // 開く: 下の枠は高さを滑らせ、欄は広がって出る
-                        slideCards(() => { notes.hidden = false; motion.enter(notes); });
+                        // 開く: 欄が広がって出る。下の行と枠は自然に付いてくる（animateSongs のコメント）
+                        animateSongs(() => { notes.hidden = false; motion.enter(notes); });
                         return;
                     }
-                    // 閉じる: 欄が縮んでから、下の枠が詰まる
+                    // 閉じる: 欄が縮んでから、下の行が詰まる
                     closing = true;
                     motion.leave(notes).then(() => {
-                        slideCards(() => { notes.hidden = true; });
+                        animateSongs(() => { notes.hidden = true; });
                         motion.settle(notes); // 次に開くとき縮んだまま残らないように
                         closing = false;
                     });
