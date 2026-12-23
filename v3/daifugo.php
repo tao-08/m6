@@ -30,7 +30,7 @@ render_header('大富豪', 'tools');
 ?>
 <link rel="stylesheet" href="<?= asset_url('assets/ranking.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/daifugo.css') ?>">
-<h1 class="<?= $roomId ? 'dfg-sr' : 'display display--sm' ?>">大富豪</h1>
+<h1 class="<?= $roomId ? 'dfg-sr' : 'display display--sm' ?>">大富豪<?php if (!$roomId): ?> <span class="tag label-inline">ベータ版</span><?php endif; ?></h1>
 
 <div class="dfg-offline" id="dfg-offline" role="status" hidden><?= icon('cloud_off') ?> 通信できません</div>
 <div id="dfg" class="dfg-app" data-room="<?= $roomId ?>" data-rules="<?= h(json_encode($rules, JSON_UNESCAPED_UNICODE)) ?>">
