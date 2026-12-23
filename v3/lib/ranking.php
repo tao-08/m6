@@ -74,7 +74,7 @@ function ranking_name_cols(): string
  */
 function ranking_fetch(PDO $pdo, string $table, string $cols, ?string $monthStart, int $userId): array
 {
-    $st = $pdo->prepare('SELECT b.user_id, ' . ranking_name_cols() . ", b.score, $cols
+    $st = $pdo->prepare('SELECT b.user_id, ' . ranking_name_cols() . ', b.score' . ($cols !== '' ? ", $cols" : '') . "
         FROM $table b JOIN user_account u ON u.user_id = b.user_id
         WHERE b.score > 0" . ($monthStart !== null ? ' AND b.month_start = ?' : '') . '
         ORDER BY b.score DESC, b.updated_at ASC, b.user_id ASC');

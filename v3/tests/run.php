@@ -1609,5 +1609,9 @@ check('選んだ試聴の same が無ければ回す', gemini_decision_pick($dm(
 check('試聴の数を超える番号は回す', gemini_decision_pick($dm('p4', 0.99, ['same4' => ['noul' => 0.99]]), 3), null);
 check('答えが空なら回す', gemini_decision_pick([], 3), null);
 
+require __DIR__ . '/solo_chord.php';
+require __DIR__ . '/solo_reversi.php';
+require __DIR__ . '/solo_mines.php';
+
 echo $failed ?"\n{$failed} 件失敗\n" : "\nすべて成功\n";
 exit($failed ? 1 : 0);

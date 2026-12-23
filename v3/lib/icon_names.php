@@ -61,6 +61,7 @@ return [
     'coffee',
     'commit',
     'content_copy',
+    'contrast',
     'create',
     'crop_square',
     'crown',

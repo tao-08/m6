@@ -40,6 +40,10 @@ $tools = [
     ['block', 'grid_view', 'ブロックパズル', 'テ◯リスができます。月間ランキング付き。'],
     // イントロクイズ（ログインしていれば誰でも。点数は自己ベストだけ intro_best に残り、ランキングに出る）
     ['intro', 'headphones', 'イントロクイズ', 'サークルで演奏された曲を聴いて曲名を当てるクイズです。月間ランキングもあります。'],
+    // 一人用ゲーム（ログインしていれば誰でも。点数は自己ベストだけ solo_best に残り、ランキングに出る = lib/solo_game.php）
+    ['chord', 'piano', 'コード鍵盤', '鍵盤で選んだ音のコード名を表示します。音当てもできます。月間ランキングもあります。'],
+    ['reversi', 'contrast', 'リバーシ', 'コンピューターと対戦できます。月間ランキングもあります。'],
+    ['mines', 'flag', 'マインスイーパー', '地雷を避けてマスを開けるパズルです。月間ランキングもあります。'],
 ];
 // 名簿から出順を決める（管理者だけ。公開するまでは部員に見せない）
 if (is_executive()) {
@@ -76,6 +80,7 @@ $tabOf = [
     'songs' => 'data', 'venue_list' => 'data', 'studio_list' => 'data', 'eat' => 'data', 'special' => 'data',
     'tt_builder' => 'admin', 'studio' => 'admin', 'sheet_templates' => 'admin', 'band_survey' => 'admin', 'setlist_jobs' => 'admin',
     'block' => 'game', 'intro' => 'game',
+    'chord' => 'game', 'reversi' => 'game', 'mines' => 'game',
 ];
 $grouped = array_fill_keys(array_keys($tabs), []);
 foreach ($tools as $t) {

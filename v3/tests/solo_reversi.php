@@ -1,0 +1,41 @@
+<?php
+// 一人用リバーシのルール（lib/reversi.php）。run.php から呼ぶ（check() は run.php のもの）
+declare(strict_types=1);
+
+require_once __DIR__ . '/../lib/reversi.php';
+
+echo "リバーシ\n";
+$start = rv_new_board();
+check('初手の合法手', rv_legal($start, 1), [19, 26, 37, 44]);
+check('返る石', rv_flips($start, 1, 19), [27]);
+check('打った後の石の数', rv_count(rv_put($start, 1, 19)), [4, 1]);
+check('置けない所（空きでも返せない・石がある・盤の外）', [rv_flips($start, 1, 0), rv_flips($start, 1, 27), rv_flips($start, 1, 64)], [[], [], []]);
+$wrap = array_fill(0, 64, 0);
+$wrap[7] = 1;
+$wrap[8] = 2;
+check('行の端をまたいで返さない', rv_flips($wrap, 1, 9), []);
+// 上の行は「空・白・黒」、下の行は角から「黒・白・空」。黒が 0 に打つと白は打てず、黒はまだ打てる
+$pass = array_fill(0, 64, 0);
+$pass[1] = $pass[57] = 2;
+$pass[2] = $pass[56] = 1;
+[, $steps, $over] = rv_turn($pass, 1, 0);
+check('相手が打てなければパス', [array_column($steps, 'pass'), $over], [[2], false]);
+[, $steps, $over] = rv_turn(rv_put($pass, 1, 0), 1, 58);
+check('両者とも打てなければ終局', [count($steps), $over], [1, true]);
+check('点数（勝ち・負け・引き分け）', [rv_score(3, 40, 24), rv_score(3, 24, 40), rv_score(2, 32, 32)], [48, 0, 0]);
+$after = rv_put($start, 1, 19);
+check('CPU の手はどの強さでも合法', array_map(static fn($l) => in_array(rv_cpu($after, $l), rv_legal($after, 2), true), [1, 2, 3]), [true, true, true]);
+
+// 1 局を最後まで（黒は弱い: 白黒を入れ替えて rv_cpu に打たせる）
+$b = $start;
+$side = 1;
+for ($passes = 0; $passes < 2; $side = 3 - $side) {
+    if (!rv_legal($b, $side)) {
+        $passes++;
+        continue;
+    }
+    $passes = 0;
+    $at = $side === 2 ? rv_cpu($b, 3) : rv_cpu(array_map(static fn($s) => $s ? 3 - $s : 0, $b), 1);
+    $b = rv_put($b, $side, $at);
+}
+check('1 局が終局まで進む', [array_sum(rv_count($b)) <= 64, rv_legal($b, 1), rv_legal($b, 2)], [true, [], []]);

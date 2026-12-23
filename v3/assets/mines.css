@@ -1,0 +1,49 @@
+/* =====================================================================
+ *  assets/mines.css — マインスイーパー（mines.php）の盤。共通の見た目は assets/solo_game.css
+ * ===================================================================== */
+.mines-levels { justify-self: center; }
+.mines-flagmode[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+
+/* 16 列はスマホに収まらないので、盤の中だけ横スクロール */
+.mines-scroll { container-type: inline-size; overflow: auto; }
+.mines-board {
+  --gap: 2px;
+  display: grid;
+  /* 1 マスは 28〜40px。入るなら幅いっぱいに割る */
+  grid-template-columns: repeat(var(--w, 9), clamp(28px, calc((100cqw - (var(--w, 9) - 1) * var(--gap)) / var(--w, 9)), 40px));
+  gap: var(--gap);
+  width: max-content;
+  margin-inline: auto;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.mines-cell {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-xs);
+  background: var(--border); /* 開いたマス（--surface）と見分けがつく濃さにする */
+  color: var(--text);
+  font: 800 var(--fs-lg)/1 var(--font);
+  cursor: pointer;
+}
+.mines-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.mines-cell.is-open { background: var(--surface); }
+.mines-cell.is-flag { color: var(--accent); }
+.mines-cell.is-wrong { color: var(--muted); }
+.mines-cell.is-mine::before { content: ""; width: 50%; aspect-ratio: 1; border-radius: 50%; background: var(--text); }
+.mines-cell.is-hit { background: var(--accent); }
+.mines-cell.is-hit::before { background: var(--on-accent); }
+/* 数字の色（ライト/ダークで切り替わる app.css の色を使う） */
+.mines-cell[data-n="1"] { color: var(--headliner); }
+.mines-cell[data-n="2"] { color: var(--ok); }
+.mines-cell[data-n="3"] { color: var(--danger); }
+.mines-cell[data-n="4"] { color: var(--ba); }
+.mines-cell[data-n="5"] { color: var(--warn); }
+.mines-cell[data-n="6"] { color: var(--prog); }
+.mines-cell[data-n="7"] { color: var(--text); }
+.mines-cell[data-n="8"] { color: var(--muted); }

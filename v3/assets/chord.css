@@ -1,0 +1,36 @@
+/* =====================================================================
+ *  assets/chord.css — コード鍵盤（chord.php）の鍵盤モードの見た目
+ *  音当ては assets/intro.css の部品を使う。色・角丸・文字サイズ・時間は app.css の変数を使う。
+ * ===================================================================== */
+
+/* 鍵盤の白と黒。ダークでも鍵盤に見える色にする */
+.chord-app { --key-white: #fff; --key-black: #1d1d27; }
+[data-theme="dark"] .chord-app { --key-white: #d9d9e3; --key-black: #0a0a0f; }
+
+.chord-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.chord-readout { text-align: center; }
+.chord-readout p { margin: 0; overflow-wrap: anywhere; }
+/* 何も出ていないときも高さを保つ（鍵盤が上下に動くと押し間違える） */
+.chord-name { font-size: clamp(32px, 10vw, 52px); font-weight: 900; line-height: 1.2; }
+.chord-alt { font-size: var(--fs-md); min-height: 1.65em; }
+.chord-tones { font-size: var(--fs-lg); font-weight: 700; min-height: 1.65em; }
+
+/* 狭い画面では鍵盤だけ横にスクロールする */
+.chord-scroll { overflow-x: auto; padding-bottom: 4px; }
+.chord-kb { display: flex; height: 180px; user-select: none; -webkit-user-select: none; }
+.chord-slot { position: relative; flex: 1 0 40px; }
+.chord-key { width: 100%; height: 100%; padding: 0 0 8px; display: flex; align-items: flex-end; justify-content: center; cursor: pointer;
+  border: 1px solid var(--key-black); border-radius: 0 0 var(--r-sm) var(--r-sm); background: var(--key-white); color: var(--key-black);
+  font: 700 var(--fs-2xs)/1 var(--font); touch-action: manipulation; transition: background-color var(--t-fast) ease; }
+.chord-key--black { position: absolute; top: 0; right: 0; z-index: 1; width: 64%; height: 60%; transform: translateX(50%); background: var(--key-black); }
+.chord-key[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.chord-key:focus-visible { z-index: 2; outline-offset: -4px; }
+
+/* ランキングは音当ての点数なので、鍵盤のタブでは出さない */
+.solo-layout:has(#chord-keys:not([hidden])) .game-ranking { display: none; }
+
+.chord-actions { display: flex; justify-content: center; gap: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .chord-key { transition: none; }
+}
