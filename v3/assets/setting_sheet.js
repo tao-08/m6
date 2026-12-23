@@ -1511,7 +1511,7 @@
     /** 備え付けギターアンプ（型紙の gt_amps。並んでいる順に、自動配置ではドラムに近い方から使う） */
     const gtAmps = () => tpl().gt_amps || ['JC', 'Marshall'];
     /** 四角を選んだときに出す候補: 備え付けギターアンプ + ベース・鍵盤 */
-    const boxLabels = () => [...gtAmps(), 'Ba Amp', 'Key', 'E.Pf'];
+    const boxLabels = () => [...gtAmps(), 'Bass Amp', 'Key', 'E.Pf'];
 
     /**
      * セット図に印刷済みの枠（型紙の stage_slots）。kind: 'amp'（アンプの四角）/ 'spot'（モニター。奥に人を立たせる）
@@ -1526,6 +1526,12 @@
                 const x0 = Math.min(a, c) - sx, x1 = Math.max(a, c) - sx, y0 = Math.min(b, d) - sy, y1 = Math.max(b, d) - sy;
                 return { x0, y0, x1, y1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
             });
+    }
+
+    /** 印刷済みの枠と同じ大きさの四角にする倍率 */
+    function slotSize(s) {
+        const scale = (s.y1 - s.y0) / base('boxH');
+        return { scale, stretch: (s.x1 - s.x0) / (base('boxW') * scale) };
     }
 
     /** 四角の部品が印刷済みのアンプの枠の上にあるか（回していない・中心が枠の中）。あれば枠線を描かずに文字だけ書く */
@@ -1883,7 +1889,21 @@
 
         // ---- ドラッグ ----
         // Pointer Events: マウス・指・ペンを1つの書き方で扱える（mouse/touch を別々に書かなくていい。今の標準）
+        // 空の印刷済みアンプ枠を押すと、枠と同じ大きさの四角を置いて候補を出す
+        //   click で見る（スマホでセット図に触れて画面を送っただけでは置かない）
+        let downOnEmpty = false; // 部品を掴んで枠の外へ運んだときは置かない
+        stage.addEventListener('click', (e) => {
+            if (!downOnEmpty) return;
+            const r = stage.getBoundingClientRect(), k = ptToPx();
+            const x = (e.clientX - r.left) / k, y = (e.clientY - r.top) / k;
+            const s = stageSlots('amp').find((a) => x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= a.y1);
+            if (!s) return;
+            select(addItem('box', { ...slotSize(s), x: s.cx, y: s.cy, label: '' }).id);
+            save();
+        });
+
         stage.addEventListener('pointerdown', (e) => {
+            downOnEmpty = !drawMode && !e.target.closest('[data-item]');
             if (drawMode) {
                 startStroke(e);
                 return;
@@ -2043,7 +2063,7 @@
         }
         // ---- ベースアンプ: ドラムの左のすき間の真ん中 ----
         let baX = clampX(drumL / 2);
-        const ampBoxes = [...(count('ba') > 0 ? [{ x: baX, scale: 1, label: 'Ba Amp', ba: true }] : []), ...gtBoxes];
+        const ampBoxes = [...(count('ba') > 0 ? [{ x: baX, scale: 1, label: 'Bass Amp', ba: true }] : []), ...gtBoxes];
 
         // ---- アンプの四角を置く ----
         //   印刷済みのアンプの枠（stage_slots の amp）があれば、上で決めた位置に近い枠へ、左右の順番を崩さずに割り当てる。
@@ -2060,8 +2080,7 @@
                 }
                 return;
             }
-            const sc = (s.y1 - s.y0) / base('boxH');
-            addItem('box', { x: s.cx + ox, y: s.cy + oy, scale: sc, stretch: (s.x1 - s.x0) / (base('boxW') * sc), label: a.label });
+            addItem('box', { ...slotSize(s), x: s.cx + ox, y: s.cy + oy, label: a.label });
             if (a.ba) {
                 baX = s.cx;
             } else {
@@ -2095,7 +2114,7 @@
         const circleY = h - micLen - 4 - circle / 2;
         const micY = (y) => Math.min(y + circle / 2 + 2 + micLen / 2, h - micLen / 2); // 丸の真下のマイクの中心
         const sings = (pp) => pp.mic;
-        // ベースの丸: キーボードが左にいるときは、四角の右端に丸が少しかかるくらいまで右へ（Ba Amp から離れすぎない）。
+        // ベースの丸: キーボードが左にいるときは、四角の右端に丸が少しかかるくらいまで右へ（Bass Amp から離れすぎない）。
         //   ただし四角の真下に置くキーボードのマイク（幅は長さの 0.22 倍）とは重ならないように、その右にすき間を空ける
         const keyMicRight = keyX + micLen * 0.22 + 4 * stageScale();
         const baCircleX = hasKeyLeft ? Math.max(baX, keyX + keyW / 2 - circle * 0.3, keyMicRight + circle / 2) : baX;

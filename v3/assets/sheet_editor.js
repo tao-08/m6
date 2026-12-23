@@ -944,7 +944,7 @@
 
     /**
      * セット図に印刷済みの枠を追加（stage_slots）。見えている所の真ん中（セット図の枠の中に収める）に置く
-     *   amp: 自動配置でアンプの名前（JC・Ba Amp など）を中に書く / spot: モニター。その奥（上）に人の丸とマイクを置く
+     *   amp: 自動配置でアンプの名前（JC・Bass Amp など）を中に書く / spot: モニター。その奥（上）に人の丸とマイクを置く
      */
     function addSlot(kind) {
         const [sx0, sy0, sx1, sy1] = cfg.stage;
