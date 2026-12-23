@@ -3100,6 +3100,9 @@ body:has(.back-fabs:not(.back-fabs--ghost) .back-fab ~ .back-fab) { --fab-back: 
 .badge-dot { position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-md);
   background: var(--danger, #d93025); color: #fff; font: 700 var(--fs-2xs)/16px var(--font); text-align: center; }
 
+/* 数字なしの緑の点: 対戦ゲームで待機中・対戦中の人がいる（lib/versus.php） */
+.badge-dot--live { top: 4px; right: 4px; min-width: 0; width: 8px; height: 8px; padding: 0; border-radius: 50%; background: var(--ok); }
+
 /* ベルのポップアップ（直近3件＋すべて見る） */
 .icon-btn--sm { width: 30px; height: 30px; padding: 0; } /* button の初期の左右余白(6px)で中身の入る幅が足りず、アイコンが右に寄っていた */
 /* 丸なし・薄い色のアイコンボタン（通報の旗にそろえた見た目）。icon-btn--sm と一緒に使う */
