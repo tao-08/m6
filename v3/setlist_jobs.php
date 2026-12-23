@@ -232,6 +232,9 @@ if ($jobs) {
     $st->execute(array_keys($jobs));
     $names = $st->fetchAll(PDO::FETCH_KEY_PAIR);
 }
+foreach (array_diff_key($jobs, $names) as $id => $job) { // 削除・統合で消えたバンドの記録は、どの状態でも失敗として理由を出す
+    $jobs[$id] = ['state' => 'error', 'error' => SETLIST_BAND_GONE, 'detail' => ''] + $job;
+}
 uasort($jobs, static fn($a, $b) => ((int)($b['at'] ?? 0)) <=> ((int)($a['at'] ?? 0)));
 // セットリストの登録状況: YouTube かミックスのあるバンドを 年度 => ライブID => [name, bands, done]。登録済み = setlist_badge が出る（登録曲数 >= 曲数 > 0）
 $bands = $liveBands(db());
@@ -286,7 +289,7 @@ render_header('ライブ音源の編集状況', 'tools');
         <tbody>
         <?php foreach ($jobs as $id => $job): ?>
             <tr>
-                <td><a href="songs_edit?band=<?= $id ?>"><?= h((string)($names[$id] ?? '#' . $id)) ?></a></td>
+                <td><?php if (isset($names[$id])): ?><a href="songs_edit?band=<?= $id ?>"><?= h((string)$names[$id]) ?></a><?php else: ?>#<?= $id ?><?php endif; ?></td>
                 <td><?php if ($job['state'] === 'running'): ?>
                     <span class="job-state" data-chapter-state="running">解析中 <?= (int)floor((time() - (int)$job['at']) / 60) ?>分</span>
                 <?php elseif ($job['state'] === 'queued'): ?>
@@ -295,8 +298,8 @@ render_header('ライブ音源の編集状況', 'tools');
                     <span class="job-state" data-chapter-state="review">確認待ち</span>
                 <?php else: ?>
                     <span class="job-state" data-chapter-state="error" <?= tip_attr(trim(($job['error'] ?? '') . ' / ' . ($job['detail'] ?? ''), ' /')) ?>>失敗</span>
-                    <?php // 再試行: 通常の速度で検出し直す（assets/app_admin.js の setupDetectRetry） ?>
-                    <button type="button" class="btn job-retry" data-detect-retry="<?= $id ?>" data-src="<?= h((string)($job['src'] ?? '')) ?>" aria-label="再試行" title="再試行"><?= icon('refresh') ?></button>
+                    <?php // 再試行: 通常の速度で検出し直す（assets/app_admin.js の setupDetectRetry）。消えたバンドには出さない ?>
+                    <?php if (isset($names[$id])): ?><button type="button" class="btn job-retry" data-detect-retry="<?= $id ?>" data-src="<?= h((string)($job['src'] ?? '')) ?>" aria-label="再試行" title="再試行"><?= icon('refresh') ?></button><?php endif; ?>
                 <?php endif; ?></td>
                 <td class="only-wide" data-detect-flex><?= isset($job['flex']) ? ($job['flex'] ? '通常' : '高速') : '' ?></td>
                 <td class="only-wide"><?= isset($job['at']) ? date('n/j H:i', (int)$job['at']) : '' ?></td>

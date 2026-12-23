@@ -36,7 +36,7 @@ $bandId = (int)($_POST['band_id'] ?? 0);
 // コピー元のアーティスト（オムニバスのバンドは持たないので NULL）。iTunes の曲名一覧を Gemini に渡して選ばせる（lib/gemini_setlist.php）
 $st = db()->prepare('SELECT b.band_id, b.name, b.youtube_url, b.song_count, IF(b.is_omnibus = 1, NULL, a.name) AS artist FROM band b LEFT JOIN artist a ON a.artist_id = b.artist_id WHERE b.band_id = ?');
 $st->execute([$bandId]);
-$band = $st->fetch() ?: fail(404, 'バンドが見つかりません');
+$band = $st->fetch() ?: fail(404, SETLIST_BAND_GONE);
 // 動画 ID（並びの番号 = song.video_no）。保存のときに確かめた URL だけなので、ID が取れないもの（再生リストなど）は null のまま番号を保つ
 $videoIds = array_map('youtube_video_id', band_video_urls(db(), [$band])[$bandId] ?? []);
 $src = (string)($_POST['src'] ?? '');

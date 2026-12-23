@@ -495,6 +495,7 @@ require_once __DIR__ . '/ytdlp.php'; // ytdlp_dir
 /** 裏で待つ上限。これを過ぎても running のままなら、裏の処理が止まったとみなす（Flex は最大 10 分 × 2 回 + やり直しの待ち） */
 const SETLIST_JOB_STALE = 3600; // Flex のやり直し（待つのは合わせて約17分）＋最後の1回（最大11分）が収まる長さ
 const SETLIST_QUEUE_STALE = 21600; // 順番待ち（cron が止まっていると進まない）
+const SETLIST_BAND_GONE = 'バンドが削除または統合されています';
 
 function setlist_job_path(int $bandId): string
 {
@@ -510,7 +511,7 @@ function setlist_job_get(int $bandId): ?array
     }
     $limit = ['running' => SETLIST_JOB_STALE, 'queued' => SETLIST_QUEUE_STALE][$job['state'] ?? ''] ?? null;
     if ($limit !== null && time() - (int)($job['at'] ?? 0) > $limit) {
-        return ['state' => 'error', 'error' => '解析が止まりました。もう一度試してください'];
+        return ['state' => 'error', 'error' => $job['state'] === 'queued' ? '順番が回らず、解析が始まりませんでした' : '解析が途中で止まりました'];
     }
     return $job;
 }
@@ -558,13 +559,14 @@ function setlist_job_run(int $bandId, array $job): void
     require_once __DIR__ . '/push.php';
     $flex = (bool)($job['flex'] ?? true);
     $src = (string)($job['src'] ?? '');
-    $st = db()->prepare('SELECT b.band_id, b.name, b.youtube_url, b.song_count, IF(b.is_omnibus = 1, NULL, a.name) AS artist FROM band b LEFT JOIN artist a ON a.artist_id = b.artist_id WHERE b.band_id = ?');
-    $st->execute([$bandId]);
-    $band = $st->fetch();
+    $band = false;
     try {
+        $st = db()->prepare('SELECT b.band_id, b.name, b.youtube_url, b.song_count, IF(b.is_omnibus = 1, NULL, a.name) AS artist FROM band b LEFT JOIN artist a ON a.artist_id = b.artist_id WHERE b.band_id = ?');
+        $st->execute([$bandId]);
+        $band = $st->fetch();
         $cfg = gemini_setlist_config();
         if (!$cfg || !$band) {
-            $res = ['state' => 'error', 'error' => $band ? '曲の解析は使えません' : 'バンドが見つかりません'];
+            $res = ['state' => 'error', 'error' => $band ? '曲の解析は使えません' : SETLIST_BAND_GONE];
         } elseif ($src !== '') { // MIX: 1本だけ聴かせる。曲の終わりと MC も聞く（チャプター用）
             $mcs = [];
             $file = band_mix_file($bandId, $src);
@@ -574,9 +576,14 @@ function setlist_job_run(int $bandId, array $job): void
         } else {
             $videoIds = array_map('youtube_video_id', band_video_urls(db(), [$band])[$bandId] ?? []);
             $mp3s = array_map(static fn($v) => band_video_mp3($bandId, $v), array_filter($videoIds)); // 何本目 => 音源キー
-            $res = !$mp3s || in_array(null, $mp3s, true) ? ['state' => 'error', 'error' => 'MP3 がない動画があります']
-                : setlist_detect_videos($bandId, $band, $mp3s, count($videoIds), $cfg, $flex);
+            $missing = array_map(static fn($no) => ($no + 1) . '本目', array_keys($mp3s, null, true));
+            $res = !$mp3s ? ['state' => 'error', 'error' => 'YouTube の動画がありません']
+                : ($missing ? ['state' => 'error', 'error' => implode('・', $missing) . 'の動画の MP3 がありません']
+                : setlist_detect_videos($bandId, $band, $mp3s, count($videoIds), $cfg, $flex));
         }
+    } catch (PDOException $e) {
+        error_log('setlist job: ' . $e->getMessage());
+        $res = ['state' => 'error', 'error' => 'データを読み込めませんでした'];
     } catch (Throwable $e) {
         error_log('setlist job: ' . $e->getMessage());
         $res = ['state' => 'error', 'error' => '解析に失敗しました'];
