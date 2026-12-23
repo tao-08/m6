@@ -24,28 +24,11 @@
   let board = START.slice();
   let busy = false; // 送信中・再生中は盤を押せない
 
-  const cells = START.map((_, i) => {
-    const cell = document.createElement('button');
-    cell.type = 'button';
-    cell.className = 'rv-cell';
-    cell.append(document.createElement('span'));
-    cell.addEventListener('click', () => play(i));
-    boardEl.append(cell);
-    return cell;
-  });
+  const drawBoard = ReversiBoard(boardEl, play);
 
   /** 盤と石の数を描く。turn = 手番（0 はなし）、last = 直前の手 */
   function draw(turn, last = -1) {
-    const legal = view && !busy ? view.legal : [];
-    cells.forEach((cell, i) => {
-      const s = board[i];
-      const can = legal.includes(i);
-      cell.classList.toggle('is-legal', can);
-      cell.classList.toggle('is-last', i === last);
-      cell.setAttribute('aria-disabled', String(!can)); // disabled にするとキーボードのフォーカスが外れる
-      cell.setAttribute('aria-label', `${Math.floor(i / 8) + 1}行${(i % 8) + 1}列${s ? (s === 1 ? ' 黒' : ' 白') : ''}`);
-      cell.firstChild.className = 'rv-disc' + (s ? (s === 1 ? ' is-black' : ' is-white') : '');
-    });
+    drawBoard(board, view && !busy ? view.legal : [], last);
     app.querySelectorAll('[data-side]').forEach((el) => {
       const side = Number(el.dataset.side);
       el.querySelector('[data-count]').textContent = board.filter((s) => s === side).length;

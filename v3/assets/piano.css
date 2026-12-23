@@ -1,0 +1,68 @@
+/* ピアノのレッスン（piano.php） */
+
+/* 鍵の白と黒はテーマで反転させないので、ここだけ固定の色 */
+#piano-app { --key-white: #fdfcf8; --key-black: #222127; }
+
+.piano-songs { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.piano-song { display: flex; flex-direction: column; gap: 4px; text-align: left; font: inherit; color: var(--text); cursor: pointer; }
+.piano-bar { height: 4px; margin-top: 8px; border-radius: var(--r-full); background: var(--surface-2); overflow: hidden; }
+.piano-bar > span { display: block; height: 100%; background: var(--ok); }
+
+.piano-play { display: flex; flex-direction: column; gap: 8px; max-width: 880px; margin: 0 auto; }
+.piano-row { display: flex; align-items: center; gap: 8px; flex: none; min-width: 0; }
+.piano-title { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-lg); }
+.piano-play .icon-btn { width: 40px; height: 40px; }
+.piano-play .tabs { position: relative; top: auto; margin: 0; padding: 2px; flex: 0 1 auto; min-width: 0; }
+.piano-play .tab { min-width: 40px; min-height: 40px; padding: 0 12px; border: 0; background: none; font-family: var(--font); cursor: pointer; justify-content: center; align-items: center; gap: 4px; }
+.piano-play .tab.is-active { background: var(--accent); }
+.piano-play .tabs.has-glide > .tab.is-active { background: none; }
+.piano-play .btn { min-height: 40px; }
+.piano-go { flex: none; margin-left: auto; }
+
+.piano-mid { display: flex; align-items: center; height: 72px; }
+.piano-strip { container-type: size; position: relative; display: flex; align-items: flex-start; flex: 1; min-width: 0; height: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); }
+.piano-note { flex: none; min-width: 2.2em; padding: 4px; text-align: center; font-size: var(--fs-xl); font-weight: 700; line-height: 1.3; border-radius: var(--r-sm);
+  translate: 0 calc(var(--y) * (100cqh - 100% - 12px)); } /* 12px = 下のスクロールバーの分 */
+.piano-barline { flex: none; align-self: stretch; width: 1px; margin: 0 4px; background: var(--border); }
+.piano-note.is-now { background: var(--accent); color: var(--on-accent); }
+.piano-note.is-hit { color: var(--ok); }
+.piano-note.is-miss { color: var(--danger); text-decoration: line-through; text-decoration-thickness: 2px; }
+.piano-panel { display: flex; align-items: center; flex: none; white-space: nowrap; font-weight: 800; }
+/* 中身が無い間は帯を右端まで伸ばす */
+.piano-panel > :not(:empty) { margin-left: 8px; }
+.piano-count { min-width: 1.5em; font-size: var(--fs-3xl); }
+.piano-count:empty { display: none; }
+.piano-passed { display: inline-flex; color: var(--ok); }
+
+.piano-keys { position: relative; display: flex; flex: none; height: 220px; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.piano-key { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; flex: 1; min-width: 0; margin: 0; padding: 0 0 6px;
+  border: 1px solid var(--key-black); border-radius: 0 0 var(--r-sm) var(--r-sm); background: var(--key-white); color: var(--key-black);
+  font: 700 var(--fs-sm) var(--font); cursor: pointer; touch-action: none; }
+.piano-key--black { position: absolute; top: 0; z-index: 1; height: 60%; width: calc(100% / var(--n) * .64);
+  left: calc(100% / var(--n) * var(--i)); translate: -50% 0; background: var(--key-black); color: var(--key-white); font-size: var(--fs-2xs); }
+.piano-key kbd { display: none; font: 500 var(--fs-2xs) var(--font); opacity: .65; }
+@media (hover: hover) { .piano-key kbd { display: block; } }
+.piano-key.is-lit { background: color-mix(in srgb, var(--accent-2) 55%, var(--key-white)); color: var(--key-black); }
+.piano-key.is-lit::before { content: ""; width: 14px; height: 14px; margin-bottom: 4px; border-radius: 50%; background: currentColor; }
+.piano-key--black.is-lit { background: var(--accent-2); }
+.piano-key.is-down { background: color-mix(in srgb, var(--key-white) 72%, var(--key-black)); color: var(--key-black); }
+.piano-key.is-wrong { background: var(--danger); color: var(--on-accent); }
+
+/* スマホ: 弾く画面だけを全画面に（下のナビ 30・再生バー 45 より手前、お知らせ 60 より奥） */
+@media (max-width: 767px), (max-height: 500px) {
+  html.piano-lock, html.piano-lock body { overflow: hidden; }
+  .piano-play { position: fixed; inset: 0; z-index: 50; max-width: none; gap: 4px; background: var(--bg); overscroll-behavior: contain;
+    padding: max(4px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(8px, env(safe-area-inset-left)); }
+  .piano-mid { flex: 1; min-height: 0; height: auto; }
+  .piano-keys { height: 50%; }
+}
+/* 縦向きは 90 度回して横長に（回転ロック中でも横に持てば弾ける） */
+@media (orientation: portrait) and (max-width: 767px), (orientation: portrait) and (max-height: 500px) {
+  .piano-play { inset: 0 auto auto 0; width: 100vh; width: 100dvh; height: 100vw; height: 100dvw;
+    transform-origin: 0 0; transform: translateX(100vw) rotate(90deg); transform: translateX(100dvw) rotate(90deg);
+    padding: max(4px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) env(safe-area-inset-left) max(8px, env(safe-area-inset-top)); }
+  /* 赤い丸は回した中では大きさを測り違えるので、選択中のタブ自身を塗る */
+  .piano-play .tabs__glide { display: none; }
+  .piano-play .tabs.has-glide > .tab.is-active { background: var(--accent); }
+}
