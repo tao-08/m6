@@ -1,6 +1,6 @@
 import * as S from './sim.js';
 import { botInput, createMemory } from './bot.js';
-import { INK, GOLD, GUITARS, GRETSCH, circle, box, drawGuitar } from './guitars.js';
+import { INK, GOLD, ELECTRICS, GRETSCH, circle, box, drawGuitar, drawDrum } from './guitars.js';
 import { drawShelves } from './shelves.js';
 
 const COLORS = ['#d5493a', '#2f6fb5', '#4c8a3f', '#d99a1c'];
@@ -66,30 +66,11 @@ function drawSparkles(c) {
     c.fillStyle = '#fffbe0'; c.fill();
   }
 }
-function drawDrum(c) {
-  const oval = (y, rx, ry, fill) => { c.fillStyle = fill; c.beginPath(); c.ellipse(0, y, rx, ry, 0, 0, Math.PI * 2); c.fill(); };
-  // 胴
-  oval(0.24, 0.4, 0.15, '#e9e4d8');
-  oval(0.2, 0.38, 0.14, '#b5382c');
-  c.fillRect(-0.38, -0.14, 0.76, 0.34);
-  // 締め具
-  c.strokeStyle = '#f6f1e6'; c.lineWidth = 0.045;
-  for (const x of [-0.27, 0, 0.27]) { c.beginPath(); c.moveTo(x, -0.05); c.lineTo(x, 0.31); c.stroke(); }
-  // 打面
-  oval(-0.14, 0.42, 0.17, '#cfc8b8');
-  oval(-0.16, 0.37, 0.135, '#fffdf6');
-  // スティック
-  c.strokeStyle = '#8a5a2b'; c.lineWidth = 0.06; c.lineCap = 'round';
-  for (const d of [-1, 1]) {
-    c.beginPath(); c.moveTo(d * 0.36, -0.42); c.lineTo(d * -0.12, -0.12); c.stroke();
-    circle(c, d * -0.12, -0.12, 0.045, '#8a5a2b');
-  }
-}
 function drawItem(c, item, x, y, scale = 1) {
   c.save();
   c.translate(x, y); c.scale(scale, scale);
-  if (item.kind === 'guitar') drawGuitar(c, GUITARS[item.id % GUITARS.length]);
-  else if (item.kind === 'drum') { c.save(); c.scale(0.82, 0.82); drawDrum(c); c.restore(); }
+  if (item.kind === 'guitar') drawGuitar(c, item.id % ELECTRICS);
+  else if (item.kind === 'drum') drawDrum(c);
   else { drawGuitar(c, GRETSCH); drawSparkles(c); }
   // ボディが右下に来るので、ギターの伝票は左下に置く
   if (item.color >= 0) ticket(c, item.kind === 'guitar' ? -0.27 : 0.27, item.kind === 'guitar' ? 0.36 : 0.27, item.color);

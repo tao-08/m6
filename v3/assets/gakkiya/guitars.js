@@ -1,6 +1,7 @@
-// ギターの絵。原点が中心、ネックが上。長さはおよそ 1.2
+// 楽器の絵。items.webp は横4×縦3で、0〜7 がエレキ、8 がグレッチ、9・10 がアコギ、11 がドラム。単位は1マス
 export const INK = '#33261c', GOLD = '#e8b923';
 const TILT = -25 * Math.PI / 180; // ネックは左上
+const CELL = 256;
 
 export function circle(c, x, y, r, fill) {
   c.fillStyle = fill;
@@ -10,142 +11,14 @@ export function box(c, x, y, w, h, fill, r = 0.08) {
   c.fillStyle = fill;
   c.beginPath(); c.roundRect(x, y, w, h, r); c.fill();
 }
-function line(c, x1, y1, x2, y2, w, color) {
-  c.strokeStyle = color; c.lineWidth = w;
-  c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
-}
-// 点をなめらかにつなぐ（Catmull-Rom）。曲線の列どうしの境目は角になる
-function outline(c, parts) {
-  c.beginPath();
-  c.moveTo(...parts[0][0]);
-  for (const p of parts) {
-    for (let i = 0; i < p.length - 1; i++) {
-      const a = p[i - 1] ?? p[i], b = p[i], d = p[i + 1], e = p[i + 2] ?? d;
-      c.bezierCurveTo(b[0] + (d[0] - a[0]) / 6, b[1] + (d[1] - a[1]) / 6, d[0] - (e[0] - b[0]) / 6, d[1] - (e[1] - b[1]) / 6, d[0], d[1]);
-    }
-  }
-  c.closePath();
-}
-const mirror = (points) => points.map(([x, y]) => [-x, y]).reverse();
 
-// 左が低音弦側。ネックの左の付け根から反時計回り
-const SG_HORN = [[-0.05, 0.09], [-0.085, 0.07], [-0.125, 0.015], [-0.2, -0.065]];
-const SG_SIDE = [[-0.2, -0.065], [-0.21, 0.02], [-0.18, 0.1], [-0.16, 0.16], [-0.187, 0.225], [-0.222, 0.305], [-0.213, 0.4], [-0.14, 0.472], [0, 0.492]];
-const ACOUSTIC_SIDE = [[-0.04, -0.12], [-0.12, -0.115], [-0.165, -0.055], [-0.155, 0.025], [-0.135, 0.09], [-0.16, 0.165], [-0.205, 0.245], [-0.215, 0.34], [-0.175, 0.435], [-0.085, 0.49], [0, 0.497]];
-const BODIES = {
-  strat: [[[-0.05, 0.07], [-0.085, 0.025], [-0.12, -0.055], [-0.165, -0.125], [-0.215, -0.115], [-0.228, -0.035], [-0.198, 0.05], [-0.168, 0.125],
-    [-0.182, 0.2], [-0.215, 0.285], [-0.217, 0.38], [-0.165, 0.46], [-0.07, 0.5], [0.045, 0.498], [0.15, 0.455], [0.213, 0.375], [0.225, 0.285],
-    [0.198, 0.205], [0.17, 0.14], [0.187, 0.075], [0.217, 0.01], [0.213, -0.055], [0.17, -0.07], [0.125, -0.025], [0.088, 0.04], [0.05, 0.075]]],
-  tele: [[[-0.05, -0.02], [-0.11, -0.045], [-0.178, -0.035], [-0.213, 0.02], [-0.203, 0.095], [-0.17, 0.16], [-0.185, 0.225], [-0.217, 0.3], [-0.217, 0.385],
-    [-0.17, 0.462], [-0.075, 0.498], [0.075, 0.498], [0.17, 0.462], [0.217, 0.385], [0.217, 0.3], [0.185, 0.225], [0.165, 0.165], [0.187, 0.1], [0.215, 0.04],
-    [0.207, -0.02], [0.163, -0.032], [0.12, 0.012], [0.083, 0.066], [0.05, 0.08]]],
-  lespaul: [[[-0.05, 0], [-0.105, -0.028], [-0.163, -0.015], [-0.192, 0.04], [-0.18, 0.105], [-0.147, 0.158], [-0.17, 0.212], [-0.22, 0.278], [-0.235, 0.36],
-    [-0.2, 0.44], [-0.115, 0.49], [0, 0.503], [0.115, 0.49], [0.2, 0.44], [0.235, 0.36], [0.22, 0.278], [0.17, 0.212], [0.143, 0.16],
-    [0.162, 0.108], [0.196, 0.055], [0.198, 0.003], [0.16, -0.015], [0.118, 0.02], [0.084, 0.074], [0.05, 0.092]]],
-  sg: [SG_HORN, [...SG_SIDE, ...mirror(SG_SIDE).slice(1)], mirror(SG_HORN)],
-  hollow: [[[-0.05, -0.075], [-0.12, -0.096], [-0.19, -0.07], [-0.22, 0], [-0.208, 0.07], [-0.19, 0.127], [-0.215, 0.19], [-0.258, 0.265], [-0.272, 0.355],
-    [-0.23, 0.455], [-0.125, 0.527], [0, 0.545], [0.125, 0.527], [0.23, 0.455], [0.272, 0.355], [0.258, 0.265], [0.215, 0.19], [0.187, 0.132],
-    [0.196, 0.078], [0.225, 0.02], [0.22, -0.035], [0.18, -0.05], [0.135, -0.01], [0.095, 0.045], [0.05, 0.06]]],
-  acoustic: [[...ACOUSTIC_SIDE, ...mirror(ACOUSTIC_SIDE).slice(1)]],
-};
-const HEADS = {
-  strat: [[[-0.045, -0.61], [-0.072, -0.65], [-0.083, -0.72], [-0.094, -0.8], [-0.082, -0.855], [-0.035, -0.882], [0.022, -0.87], [0.052, -0.825], [0.034, -0.782],
-    [0, -0.757], [0.004, -0.712], [0.034, -0.672], [0.045, -0.61]]],
-  tele: [[[-0.045, -0.61], [-0.066, -0.65], [-0.075, -0.73], [-0.084, -0.81], [-0.066, -0.86], [-0.02, -0.865], [0.012, -0.835], [0.004, -0.795],
-    [-0.016, -0.765], [-0.006, -0.715], [0.03, -0.675], [0.045, -0.61]]],
-  // 上の中央がへこんだ、本を開いたような形
-  book: [[[-0.05, -0.61], [-0.092, -0.82]], [[-0.092, -0.82], [-0.05, -0.848], [0, -0.82], [0.05, -0.848], [0.092, -0.82]], [[0.092, -0.82], [0.05, -0.61]]],
-};
-const PLATE = [[0.045, 0.11], [0.12, 0.1], [0.13, 0.17], [0.11, 0.255], [0.045, 0.27]];
-const GUARDS = {
-  strat: [[[-0.045, 0.08], [-0.085, 0.03], [-0.125, -0.02], [-0.148, 0.03], [-0.125, 0.11], [-0.118, 0.19], [-0.1, 0.265], [-0.04, 0.3], [0.04, 0.315], [0.095, 0.37],
-    [0.145, 0.395], [0.163, 0.335], [0.135, 0.24], [0.122, 0.155], [0.138, 0.075], [0.15, 0.005], [0.1, 0.05], [0.05, 0.085]]],
-  tele: [[[-0.05, 0.005], [-0.11, -0.012], [-0.155, 0.03], [-0.148, 0.1], [-0.122, 0.165], [-0.11, 0.225]], [[-0.11, 0.225], [0.12, 0.225]], [[0.12, 0.225], [0.118, 0.16], [0.13, 0.095], [0.09, 0.09], [0.05, 0.095]]],
-  lespaul: PLATE.slice(1).map((p, i) => [PLATE[i], p]),
-  sg: [[[-0.045, 0.1], [-0.1, 0.06], [-0.125, 0.11], [-0.11, 0.2], [-0.06, 0.225]], [[-0.06, 0.225], [0.06, 0.225], [0.12, 0.29], [0.135, 0.2], [0.125, 0.11], [0.1, 0.06], [0.045, 0.1]]],
-};
-GUARDS.hollow = GUARDS.lespaul;
+const sheet = new Image();
+sheet.src = new URL(`./items.webp${new URL(import.meta.url).search}`, import.meta.url);
+await sheet.decode();
 
-const MAPLE = '#dcb46c', ROSE = '#4a2c1d';
-// 色は実物の定番色に寄せる。配列は中心から外へのぼかし塗り
-export const GUITARS = [
-  { shape: 'tele', color: ['#dfae5e'], guard: '#1e1a18', neck: MAPLE }, // バタースコッチブロンド
-  { shape: 'strat', color: ['#e2a544', '#a8431b', '#20130d'], guard: '#f4f0e4', neck: ROSE }, // 3トーンサンバースト
-  { shape: 'lespaul', color: ['#e8b04a', '#d27a2c', '#96241c'], guard: '#efe0b8', neck: ROSE }, // チェリーサンバースト
-  { shape: 'strat', color: ['#a5cfd8'], guard: '#f7f5ee', neck: ROSE }, // ソニックブルー
-  { shape: 'sg', color: ['#8c2420'], guard: '#1e1a18', neck: ROSE }, // チェリー
-  { shape: 'lespaul', color: ['#c9a64f'], guard: '#efe0b8', neck: ROSE }, // ゴールドトップ
-  { shape: 'strat', color: ['#d94a34'], guard: '#f7f5ee', neck: MAPLE }, // フィエスタレッド
-  { shape: 'lespaul', color: ['#1f1c1c'], guard: '#efe0b8', neck: ROSE }, // エボニー
-];
-export const GRETSCH = { shape: 'hollow', color: ['#ea8a2c', '#d96c1c', '#b9500f'], guard: '#e6c65a', neck: ROSE };
-export const ACOUSTICS = ['#e3b873', '#a9612f', '#d08c45'].map((color) => ({ shape: 'acoustic', color: [color], neck: ROSE }));
-
-export function drawGuitar(c, g) {
-  const { shape } = g;
-  const fender = shape === 'strat' || shape === 'tele', hollow = shape === 'hollow', acoustic = shape === 'acoustic';
-  c.save();
-  c.rotate(TILT); c.scale(0.88, 0.88); c.translate(0, 0.15);
-  c.lineCap = 'butt'; c.lineJoin = 'round';
-  // ヘッド。フェンダーは低音弦側に6個、ほかは両側に3個ずつの糸巻き
-  c.strokeStyle = INK; c.lineWidth = 0.035;
-  if (fender) {
-    for (let n = 0; n < 6; n++) box(c, -0.128 + n * 0.005, -0.845 + n * 0.034, 0.05, 0.022, '#f1eee6', 0.01);
-    outline(c, HEADS[shape]);
-    c.stroke();
-    c.fillStyle = MAPLE; c.fill();
-  } else {
-    for (let n = 0; n < 3; n++) for (const d of [-1, 1]) box(c, d * 0.105 - 0.024, -0.805 + n * 0.06, 0.048, 0.03, '#f1eee6', 0.012);
-    outline(c, HEADS.book);
-    c.stroke();
-    c.fillStyle = acoustic ? ROSE : '#1e1a18'; c.fill();
-    if (!acoustic) circle(c, 0, -0.75, 0.018, hollow ? GOLD : '#f1e4c0');
-  }
-  // ボディ
-  let fill = g.color[0];
-  if (g.color.length > 1) {
-    fill = c.createRadialGradient(0, 0.24, 0.04, 0, 0.24, hollow ? 0.34 : 0.3);
-    g.color.forEach((color, n) => fill.addColorStop(n / (g.color.length - 1), color));
-  }
-  outline(c, BODIES[shape]);
-  c.strokeStyle = INK; c.lineWidth = 0.05; c.stroke();
-  if (!fender && shape !== 'sg') { c.strokeStyle = '#f1e4c0'; c.lineWidth = 0.025; c.stroke(); }
-  c.fillStyle = fill; c.fill();
-  if (acoustic) circle(c, 0, 0.13, 0.075, INK);
-  else { outline(c, GUARDS[shape]); c.fillStyle = g.guard; c.fill(); }
-  // ネック
-  const end = acoustic ? 0.06 : 0.1;
-  box(c, -0.055, -0.62, 0.11, 0.62 + end, INK, 0);
-  box(c, -0.042, -0.62, 0.084, 0.61 + end, g.neck, 0);
-  for (const y of [-0.5, -0.38, -0.27, -0.17]) circle(c, 0, y, 0.014, g.neck === MAPLE ? INK : '#f4efe4');
-  // ピックアップとブリッジ。リアは高音弦側（右）がブリッジ寄り
-  if (acoustic) {
-    line(c, -0.085, 0.34, 0.085, 0.34, 0.04, ROSE);
-  } else if (shape === 'strat') {
-    line(c, -0.055, 0.14, 0.055, 0.14, 0.028, '#cfc8b8');
-    line(c, -0.055, 0.2, 0.055, 0.2, 0.028, '#cfc8b8');
-    line(c, -0.055, 0.25, 0.055, 0.275, 0.028, '#cfc8b8');
-    line(c, -0.055, 0.345, 0.055, 0.345, 0.05, '#d5d5d2');
-    for (const [x, y] of [[0.105, 0.285], [0.125, 0.33], [0.14, 0.37]]) circle(c, x, y, 0.015, '#b9b2a2');
-  } else if (shape === 'tele') {
-    line(c, -0.045, 0.135, 0.045, 0.135, 0.03, '#d5d5d2');
-    box(c, -0.065, 0.27, 0.13, 0.12, '#d5d5d2', 0.01);
-    line(c, -0.05, 0.295, 0.05, 0.325, 0.03, INK);
-    line(c, 0.13, 0.27, 0.13, 0.41, 0.035, '#d5d5d2');
-    for (const y of [0.33, 0.385]) circle(c, 0.13, y, 0.018, '#8d8a82');
-  } else {
-    for (const y of [0.145, 0.265]) { line(c, -0.055, y, 0.055, y, 0.055, hollow ? '#1e1a18' : '#d8d5cc'); line(c, -0.045, y, 0.045, y, 0.01, hollow ? GOLD : '#8d8a82'); }
-    line(c, -0.055, 0.33, 0.055, 0.33, 0.025, hollow ? GOLD : '#c9c9c6');
-    if (hollow) {
-      // f 字の穴と、アームの付いたテールピース
-      c.strokeStyle = '#2a140a'; c.lineWidth = 0.025; c.lineCap = 'round';
-      for (const d of [-1, 1]) { c.beginPath(); c.moveTo(d * 0.145, 0.235); c.bezierCurveTo(d * 0.2, 0.25, d * 0.14, 0.37, d * 0.195, 0.385); c.stroke(); }
-      box(c, -0.045, 0.4, 0.09, 0.125, '#f0d77a', 0.02);
-      line(c, 0.02, 0.43, 0.13, 0.36, 0.025, '#f0d77a');
-    } else {
-      line(c, -0.06, 0.375, 0.06, 0.375, 0.025, '#c9c9c6');
-      for (const [x, y] of [[0.125, 0.33], [0.165, 0.365], [0.105, 0.39], [0.14, 0.425]]) circle(c, x, y, 0.017, g.color[0] === '#1f1c1c' ? GOLD : '#2a1d14');
-    }
-  }
-  c.restore();
+function sprite(c, n, size) {
+  c.drawImage(sheet, n % 4 * CELL, Math.floor(n / 4) * CELL, CELL, CELL, -size / 2, -size / 2, size, size);
 }
+export const ELECTRICS = 8, GRETSCH = 8;
+export function drawGuitar(c, n) { c.save(); c.rotate(TILT); sprite(c, n, 1.36); c.restore(); }
+export function drawDrum(c) { sprite(c, 11, 0.86); }

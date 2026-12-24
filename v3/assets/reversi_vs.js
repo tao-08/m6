@@ -104,6 +104,7 @@
     const { phase, me, seats, result } = cur;
     const wait = phase === 'wait';
     const playing = phase === 'play';
+    versusChat.show(me !== null && (playing || phase === 'end'));
     $('[data-wait]').hidden = !wait;
     $('[data-stats]').hidden = wait;
     $('[data-wrap]').hidden = wait;
@@ -167,6 +168,7 @@
     clearTimeout(timer);
     ['[data-wait]', '[data-stats]', '[data-wrap]', '[data-time]', '[data-actions]', '[data-result]', '[data-offline]']
       .forEach((sel) => { $(sel).hidden = true; });
+    versusChat.show(false);
     $('[data-stopped-text]').textContent = message;
     $('[data-stopped]').hidden = false;
   }
