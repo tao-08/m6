@@ -55,9 +55,9 @@ main.container:has(.dfg-app[data-room]:not([data-room="0"])) { padding-top: 8px;
 .dfg-seat--left .dfg-tags, .dfg-seat--right .dfg-tags { min-height: 44px; }
 /* 階級の色（金・銀・青・濃い青）。文字が読めるよう地の色に混ぜる */
 .dfg-rank-1 { --rank: #e3b02c; }
-.dfg-rank-2 { --rank: #9aa7b6; }
-.dfg-rank-3 { --rank: #8cc4f5; }
-.dfg-rank-4 { --rank: #3478d4; }
+.dfg-rank-2 { --rank: #a8a6a2; }
+.dfg-rank-3 { --rank: #4fa8f7; }
+.dfg-rank-4 { --rank: #1f5fc4; }
 :is(.card.dfg-seat, .dfg-self):is(.dfg-rank-1, .dfg-rank-2, .dfg-rank-3, .dfg-rank-4) { background: linear-gradient(135deg, color-mix(in srgb, var(--rank) 40%, var(--surface)), color-mix(in srgb, var(--rank) 60%, var(--surface))); }
 [data-theme="dark"] :is(.card.dfg-seat, .dfg-self):is(.dfg-rank-1, .dfg-rank-2, .dfg-rank-3, .dfg-rank-4) { background: linear-gradient(135deg, color-mix(in srgb, var(--rank) 30%, var(--surface)), color-mix(in srgb, var(--rank) 45%, var(--surface))); }
 .dfg-count { display: flex; align-items: center; gap: 2px; font-weight: 700; }
