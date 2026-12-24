@@ -1,5 +1,5 @@
 // 棚に飾る物の絵と並び。見た目だけで、拾えない。絵は1マスの中心が原点
-import { INK, GOLD, GUITARS, ACOUSTICS, circle, box, drawGuitar } from './guitars.js';
+import { INK, GOLD, circle, box, drawGuitar } from './guitars.js';
 
 const framed = (c, x, y, w, h, fill, r) => { box(c, x - 0.025, y - 0.025, w + 0.05, h + 0.05, INK, r + 0.02); box(c, x, y, w, h, fill, r); };
 function stroke(c, color, width, draw) {
@@ -66,13 +66,12 @@ const PROPS = {
   },
 };
 
-// sim.js の SHELVES と同じ順。数字はギター（0〜7 がエレキ、8〜10 がアコギ）
+// sim.js の SHELVES と同じ順。数字はギター（0〜7 がエレキ、9・10 がアコギ）
 const LAYOUT = [
-  [0, 'amp', 8, 1], ['keyboard', 2, 9], [3, 5, 'pedals', 4], [7, 'amp', 'keyboard'],
+  [0, 'amp', 9, 1], ['keyboard', 2, 10], [3, 5, 'pedals', 4], [7, 'amp', 'keyboard'],
   [6, 'headphones'], ['mic', 5], ['cymbal', 1], [10, 'metronome'],
-  [4, 'amp', 8], [3, 'cymbal', 2],
+  [4, 'amp', 9], [3, 'cymbal', 2],
 ];
-const ALL = [...GUITARS, ...ACOUSTICS];
 
 export function drawShelves(c, shelves) {
   shelves.forEach((s, i) => {
@@ -87,7 +86,7 @@ export function drawShelves(c, shelves) {
       at += sizes[n];
       c.save();
       c.translate(tall ? s.x + s.w / 2 : s.x + mid, tall ? s.y + mid : s.y + s.h / 2);
-      if (typeof t === 'number') { c.scale(1.05, 1.05); drawGuitar(c, ALL[t]); } else PROPS[t](c);
+      if (typeof t === 'number') { c.scale(1.05, 1.05); drawGuitar(c, t); } else PROPS[t](c);
       c.restore();
     });
   });
