@@ -21,6 +21,7 @@ render_header('リバーシ', 'tools');
 <link rel="stylesheet" href="<?= asset_url('assets/game_end.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/solo_game.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/reversi.css') ?>">
+<?php if ($roomId): ?><link rel="stylesheet" href="<?= asset_url('assets/versus_chat.css') ?>"><?php endif; ?>
 <h1 class="solo-sr">リバーシ</h1>
 <div class="solo-layout">
     <div class="solo-app" id="reversi-vs" data-room="<?= $roomId ?>">
@@ -72,6 +73,7 @@ render_header('リバーシ', 'tools');
                 <p data-stopped-text></p>
                 <a class="btn btn--ghost" href="reversi_vs">トップへ戻る</a>
             </div>
+            <?php $chatGame = 'reversi'; require __DIR__ . '/partials/versus_chat.php'; ?>
         <?php endif; ?>
     </div>
 
@@ -80,5 +82,6 @@ render_header('リバーシ', 'tools');
 <script src="<?= asset_url('assets/ranking.js') ?>" defer></script>
 <script src="<?= asset_url('assets/game_end.js') ?>" defer></script>
 <script src="<?= asset_url('assets/reversi_board.js') ?>" defer></script>
+<?php if ($roomId): ?><script src="<?= asset_url('assets/versus_chat.js') ?>" defer></script><?php endif; ?>
 <script src="<?= asset_url('assets/reversi_vs.js') ?>" defer></script>
 <?php render_footer();

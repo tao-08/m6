@@ -5,6 +5,7 @@
  * =====================================================================
  *  対戦ゲームの表は、どれも {名前}_room（room_id, phase, updated_at）と {名前}_player（room_id, user_id, seat, last_seen）の形。
  *  対戦ゲームを増やしたら VERSUS_GAMES に1行足す（表の名前に使うので、入力値は渡さない）。
+ *  部屋のチャット（api_versus_chat.php）の表 {名前}_chat と VERSUS_CHAT_PHASES の1行も要る。
  * =====================================================================
  */
 declare(strict_types=1);
@@ -18,6 +19,18 @@ const VERSUS_GAMES = [
 // 待機のトーストを出すページ（assets/versus_toast.js を読み込む）
 const VERSUS_TOAST_PAGES = ['block', 'intro', 'drum', 'chord', 'reversi', 'reversi_vs', 'mines', 'piano', 'daifugo'];
 const VERSUS_ALIVE_SEC = 30; // これより長く通信がない人は、いないとみなす
+// チャットを送れる場面。大富豪の対戦中は手札を教え合えるので除く
+const VERSUS_CHAT_PHASES = ['daifugo' => ['wait', 'end'], 'reversi' => ['play', 'end']];
+
+/** チャットの本文を整える。改行・制御文字・連続する空白は空白1つに。送れないもの（空・100文字超・文字列でない）は null */
+function versus_chat_text(mixed $raw): ?string
+{
+    if (!is_string($raw) || !mb_check_encoding($raw, 'UTF-8')) {
+        return null;
+    }
+    $text = trim((string)preg_replace('/[\p{Cc}\p{Z}\s]+/u', ' ', $raw), ' ');
+    return $text === '' || mb_strlen($text) > 100 ? null : $text;
+}
 
 /** 参加者の行（部屋・席の順）を部屋ごとにまとめる。誰もいない部屋は除く。open = 今参加できる */
 function versus_group(array $rows, int $max): array
