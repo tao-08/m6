@@ -782,8 +782,9 @@ function updateHud(dt) {
   const t = Math.ceil(state.time);
   set('time', `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`, (v) => { $('time').textContent = v; });
   for (const [team, key] of [[1, 'A'], [2, 'B']]) {
-    const v = Math.round(state.counts[team] / STAGES[state.stage].paintableCount * 1000) / 10;
-    set(key, v, () => { $('bar' + key).style.width = v + '%'; $('pct' + key).textContent = Math.round(v) + '%'; });
+    // 残り30秒からは結果まで伏せる。棒の長さでもわかるので一緒に隠す
+    const v = t <= 30 ? '？' : Math.round(state.counts[team] / STAGES[state.stage].paintableCount * 1000) / 10;
+    set(key, v, () => { $('bar' + key).style.width = v === '？' ? 0 : v + '%'; $('pct' + key).textContent = v === '？' ? v : Math.round(v) + '%'; });
   }
   set('hp', Math.ceil(p.hp), (v) => {
     $('hp').firstChild.style.height = v + '%';
