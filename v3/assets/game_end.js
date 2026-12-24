@@ -1,7 +1,7 @@
 /* =====================================================================
  *  assets/game_end.js — ゲームが終わったときの演出（全ゲーム共通。見た目は game_end.css）
  * =====================================================================
- *  await gameEnd.finish()          … 「終了」の帯。消えたら続きへ（結果欄はこのあとに出す）
+ *  await gameEnd.finish(text)      … 「終了」などの帯。消えたら続きへ（結果欄はこのあとに出す）
  *  gameEnd.result(kind, text, sub) … 結果の帯。kind = win（紙吹雪）/ lose（暗転と揺れ）/ even（帯だけ）
  *  gameEnd.clear()                 … 次のゲームを始めるときに、残っている演出を消す
  *  操作はさえぎらない（pointer-events: none）。読み上げは各画面の結果欄に任せる。
@@ -60,9 +60,9 @@ const gameEnd = (() => {
 
   return {
     clear,
-    finish() {
+    finish(text = '終了') {
       if (motion.reduced()) return Promise.resolve();
-      show('finish', '終了', '', FINISH_MS);
+      show('finish', text, '', FINISH_MS);
       return new Promise((done) => { setTimeout(done, FINISH_MS); });
     },
     result(kind, text, sub = '') {

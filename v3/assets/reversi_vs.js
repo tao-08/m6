@@ -92,7 +92,7 @@
   async function finish() {
     ending = true;
     render();
-    await gameEnd.finish();
+    await gameEnd.finish('終局');
     ending = false;
     if (dead) return;
     render();

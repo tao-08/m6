@@ -58,7 +58,7 @@ render_header('ブロックパズル', 'tools');
                     <button type="button" class="btn btn--primary block-big" data-act="resume"><?= icon('play_arrow') ?> 再開</button>
                 </div>
                 <div class="block-overlay" data-screen="over" hidden>
-                    <p class="block-overlay__title">終了</p>
+                    <p class="block-overlay__title">GAME OVER</p>
                     <p class="block-result__score" data-result="score">0</p>
                     <p class="block-result__best" data-result="best" hidden>自己ベスト更新</p>
                     <p class="block-result__rank" data-result="rank"></p>

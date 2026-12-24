@@ -192,7 +192,7 @@ function minesInput(board, onPress, onFlag) {
     const r = g.result;
     const mines = new Set(r.mines);
     btns.forEach((_, i) => { if (mines.has(i) || flags.has(i)) paint(i, mines.has(i)); });
-    $('[data-title]').textContent = r.won ? 'クリア' : '失敗';
+    $('[data-title]').textContent = r.won ? 'クリア' : 'GAME OVER';
     $('[data-score]').textContent = r.won ? Ranking.fmt(r.score) : '';
     $('[data-seconds]').textContent = r.won ? `${r.seconds.toFixed(1)}秒` : '';
     $('[data-best]').textContent = r.best ? '自己ベスト更新' : (r.month_best ? '今月の自己ベスト更新' : '');
@@ -270,7 +270,7 @@ function minesInput(board, onPress, onFlag) {
       setTimeout(() => {
         if (g !== lost) return; // 待っている間に次の盤になった
         resultBox.hidden = false;
-        gameEnd.result('lose', '失敗');
+        gameEnd.result('lose', 'GAME OVER');
       }, motion.reduced() ? 0 : BLAST_MS);
     });
   }

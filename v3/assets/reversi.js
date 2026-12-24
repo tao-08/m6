@@ -107,7 +107,7 @@
       }
       if (v.over) {
         draw(0, v.last);
-        await gameEnd.finish();
+        await gameEnd.finish('終局');
       }
       show(v);
       if (v.over) gameEnd.result(KINDS[v.result.outcome], TITLES[v.result.outcome], $('[data-best]').textContent);

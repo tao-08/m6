@@ -714,7 +714,7 @@
       btnRetry.hidden = true;
       res.rank.textContent = '';
       const sent = submit();
-      await gameEnd.finish();
+      await gameEnd.finish('GAME OVER');
       showScreen('over');
       // 記録の更新は送信の返事でわかる。返事が遅い・失敗したときは、点数だけ出す
       const r = await Promise.race([sent, new Promise((done) => { setTimeout(done, 1000); })]);
