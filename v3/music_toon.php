@@ -91,9 +91,10 @@ foreach (['bot', 'character', 'notes', 'show', 'sim', 'stage', 'stages', 'vendor
     <div id="stages" role="group" aria-label="ステージ"></div>
     <div id="levels" role="group" aria-label="CPUの強さ">
       <span aria-hidden="true">CPU</span>
-      <button type="button" data-l="easy" aria-pressed="false">弱い</button>
+      <button type="button" data-l="easy" aria-pressed="false">よわい</button>
       <button type="button" data-l="normal" aria-pressed="true">ふつう</button>
-      <button type="button" data-l="hard" aria-pressed="false">強い</button>
+      <button type="button" data-l="hard" aria-pressed="false">つよい</button>
+      <button type="button" data-l="max" aria-pressed="false">さいきょう</button>
     </div>
     <p id="unsupported" role="alert" hidden>この端末のブラウザでは遊べません。</p>
     <button type="button" class="main" id="go" disabled>始める</button>

@@ -380,8 +380,8 @@ const duel = (stage, seed, levels) => {
     const inputs = s.players.map((p) => botInput(s, p.index, S.DT, levels[p.index]));
     S.step(s, inputs);
     for (const p of s.players) {
-      // normal は少し超えることがあり、sim が丸める
-      if (levels[p.index] !== 'normal') assert(Math.hypot(inputs[p.index].mx, inputs[p.index].mz) <= 1 + 1e-9, '入力の長さ');
+      // hard は少し超えることがあり、sim が丸める
+      if (levels[p.index] !== 'hard') assert(Math.hypot(inputs[p.index].mx, inputs[p.index].mz) <= 1 + 1e-9, '入力の長さ');
       assert([p.x, p.y, p.z, p.hp, p.ink].every(Number.isFinite), 'NaN');
       const a = anchor[p.index];
       if (s.phase !== 'play' || !p.alive || p.submerged || Math.hypot(p.x - a.x, p.z - a.z) > 1) Object.assign(a, { x: p.x, z: p.z, t: 0 });
@@ -392,9 +392,9 @@ const duel = (stage, seed, levels) => {
   return s.result;
 };
 
-test('CPU は 弱い < ふつう < 強い の順に強く、固まらず場外に出ず、移動の入力は長さ1まで', () => {
+test('CPU は よわい < ふつう < つよい < さいきょう の順に強く、固まらず場外に出ず、移動の入力は長さ1まで', () => {
   for (const stage of STAGE_IDS) {
-    for (const [strong, weak] of [['hard', 'normal'], ['normal', 'easy']]) {
+    for (const [strong, weak] of [['max', 'hard'], ['hard', 'normal'], ['normal', 'easy']]) {
       let diff = 0;
       for (const seed of [1, 2, 3, 4]) {
         // 半分は陣営を入れ替える
@@ -405,11 +405,11 @@ test('CPU は 弱い < ふつう < 強い の順に強く、固まらず場外�
       console.log(`   ${stage} ${strong} 対 ${weak}: 塗りの差 ${(diff / 4 * 100).toFixed(1)}pt`);
       assert(diff > 0, `${stage} ${strong} が ${weak} に負け越し`);
     }
-    for (const level of ['easy', 'hard']) duel(stage, 5, [level, level, level, level]);
+    for (const level of ['easy', 'normal', 'max']) duel(stage, 5, [level, level, level, level]);
   }
 });
 
-test('強さを省略した botInput は normal と同じ', () => {
+test('強さを省略した botInput は hard と同じ', () => {
   const play = (...level) => { const s = S.createMatch({ seed: 7, weapons: S.WEAPON_IDS }); run(s, 30, (st) => st.players.map((p) => botInput(st, p.index, S.DT, ...level))); return JSON.stringify([s.players, s.counts, s.rng]); };
-  assert.equal(play(), play('normal'));
+  assert.equal(play(), play('hard'));
 });

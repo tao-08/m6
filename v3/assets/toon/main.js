@@ -200,7 +200,7 @@ const halves = notePool('half', BULLETS);
 const sixteenths = notePool('sixteenth', PARTS);
 const drops = pool(new THREE.SphereGeometry(1, 6, 5), BULLETS * 3 + PARTS);
 // 弾の見た目の大きさ(m)
-const SHOT = { guitar: [eighths, 0.48], bass: [halves, 0.85] };
+const SHOT = { guitar: [eighths, 0.58], bass: [halves, 0.85] };
 const parts = Array.from({ length: PARTS }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 0, tilt: 0, mesh: drops, team: 1 }));
 let partNext = 0;
 // キーボードの五線と、敵がためている間の狙いの線。長さ1の棒をまとめて1回で描く

@@ -6,12 +6,14 @@ import { STAGES } from './stages.js';
 
 // 強さごとの違いは判断の速さと上手さだけ。体力・速さ・武器・インクは人と同じで、出すのも人と同じ入力
 // think + jitter: 考える間隔(秒) / react, strike: 見つけてから撃つまで(秒。strike はドラムの一打)
-// err, errPitch: 狙いのぶれ(easy と normal は倍率、hard はラジアン) / turn: 振り向き(rad/s) / hesitate: 撃つのをためらう割合
-// refill: インク切れの補充をやめる量(easy は塗り場所がないと棒立ちが長くなるので早めに戻る。hard は別の判断)
+// err, errPitch: 狙いのぶれ(max だけラジアン、ほかは倍率) / turn: 振り向き(rad/s) / hesitate: 撃つのをためらう割合
+// refill: インク切れの補充をやめる量(easy は塗り場所がないと棒立ちが長くなるので早めに戻る。max は別の判断)
+// 武器の強さの調整は hard が基準
 export const LEVELS = {
   easy: { think: 0.35, jitter: 0.2, react: 0.7, strike: 0.6, err: 1.6, errPitch: 1.3, turn: 5, hesitate: 0.1, refill: 40 },
-  normal: { think: 0.3, jitter: 0.2, react: 0.45, strike: 0.35, err: 1, errPitch: 1, turn: 5, hesitate: 0, refill: 75 },
-  hard: { think: 0.12, jitter: 0.06, react: 0.15, strike: 0.15, err: 0.03, errPitch: 0.02, turn: 11, hesitate: 0 },
+  normal: { think: 0.32, jitter: 0.2, react: 0.55, strike: 0.45, err: 1.25, errPitch: 1.15, turn: 5, hesitate: 0.04, refill: 60 },
+  hard: { think: 0.3, jitter: 0.2, react: 0.45, strike: 0.35, err: 1, errPitch: 1, turn: 5, hesitate: 0, refill: 75 },
+  max: { think: 0.12, jitter: 0.06, react: 0.15, strike: 0.15, err: 0.03, errPitch: 0.02, turn: 11, hesitate: 0 },
 };
 
 const W = HALF_X * 2, H = HALF_Z * 2; // 経路用の格子は1m
@@ -195,13 +197,13 @@ function steer(input, m, dx, dz, wantYaw, wantPitch, turn, clip) {
   const sin = Math.sin(m.yaw), cos = Math.cos(m.yaw);
   input.mz = dx * sin + dz * cos;
   input.mx = -dx * cos + dz * sin;
-  // 人の入力と同じく長さは1まで(normal は sim が丸めるのに任せて、前と同じ値を出す)
+  // 人の入力と同じく長さは1まで(hard は sim が丸めるのに任せて、前と同じ値を出す)
   const len = Math.hypot(input.mx, input.mz);
   if (clip && len > 1) { input.mx /= len; input.mz /= len; }
   return input;
 }
 
-// ---------- ここから hard だけ ----------
+// ---------- ここから max だけ ----------
 
 // 相手を見る距離と、撃ち合うときに保つ距離(m)
 export const HARD = {
@@ -211,7 +213,7 @@ export const HARD = {
   keys: { sight: 22, engage: 19, ideal: 12 },
 };
 
-// normal と同じ条件(壁の向こう・離れて潜った相手・復活直後は対象外)
+// ほかの段階と同じ条件(壁の向こう・離れて潜った相手・復活直後は対象外)
 function canSee(boxes, p, e, sight) {
   if (!e.alive || e.invuln > 0) return false;
   const d = Math.hypot(e.x - p.x, e.z - p.z);
@@ -442,7 +444,7 @@ function hardInput(state, p, m, dt, lv, input, due) {
   return steer(input, m, dx, dz, wantYaw, wantPitch, lv.turn * dt, true);
 }
 
-export function botInput(state, playerIndex, dt, level = 'normal') {
+export function botInput(state, playerIndex, dt, level = 'hard') {
   const lv = LEVELS[level];
   const p = state.players[playerIndex];
   const m = memoryFor(state, playerIndex);
@@ -456,7 +458,7 @@ export function botInput(state, playerIndex, dt, level = 'normal') {
   m.think -= dt;
   const due = m.think <= 0;
   if (due) m.think = lv.think + rnd(m) * lv.jitter;
-  if (level === 'hard') return hardInput(state, p, m, dt, lv, input, due);
+  if (level === 'max') return hardInput(state, p, m, dt, lv, input, due);
   if (due) think(state, p, m, lv);
 
   let dx = 0, dz = 0;
@@ -537,5 +539,5 @@ export function botInput(state, playerIndex, dt, level = 'normal') {
     dx = Math.sin(m.escapeDir); dz = Math.cos(m.escapeDir);
     input.jump = true;
   }
-  return steer(input, m, dx, dz, wantYaw, wantPitch, lv.turn * dt, level !== 'normal');
+  return steer(input, m, dx, dz, wantYaw, wantPitch, lv.turn * dt, level !== 'hard');
 }

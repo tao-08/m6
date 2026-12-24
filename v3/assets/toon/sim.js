@@ -40,7 +40,7 @@ export const WEAPONS = {
   // 強い一打は full(m)以内が damage で、その先は mid から far へ下がる
   drum: {
     gap: 0.6, windup: 0.15, ink: 7, damage: 110, full: 2, mid: 70, far: 25, range: 4.8, angle: 70 * Math.PI / 180, splats: 14,
-    beat: 0.215, beatInk: 2.2, beatRange: 3.15, beatHalf: 1.75, beatDamage: 35, beatFar: 30, beatSpeed: 5.5,
+    beat: 0.215, beatInk: 2.2, beatRange: 3.05, beatHalf: 1.75, beatDamage: 35, beatFar: 30, beatSpeed: 5.5,
   },
   // 押してためて、離すと直線。各 *Max は満タン時の値
   keys: { cooldown: 0.35, chargeTime: 1, ink: 4, inkMax: 14, damage: 30, damageMax: 90, range: 7, rangeMax: 20, lineR: 0.59, endR: 1.1 },
