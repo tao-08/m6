@@ -45,6 +45,8 @@ $tools = [
     ['reversi', 'contrast', 'リバーシ', 'コンピューターや部員と対戦できます。月間ランキングもあります。', 'ベータ版'],
     // CPU との対戦だけ。記録は残さない
     ['gakkiya_play', 'payments', 'たくさん稼げ！楽器屋バイト', '楽器を運んで稼ぐゲームです。CPU 3人と対戦します。', 'ベータ版'],
+    // 楽器で床を塗り合う3Dゲーム（CPU と2対2。DB は使わない）
+    ['music_toon', 'format_paint', 'ミュージックトゥーン', 'ス◯ラトゥーン風のゲームです。', 'ベータ版'],
     // マフスイーパー（一人用。点数は自己ベストだけ solo_best に残り、ランキングに出る = lib/solo_game.php）
     ['mines', 'flag', 'マフスイーパー', 'マインスイーパーならぬマフスイーパーです。ビッグマフを避けてマスを開けます。月間ランキングもあります。', 'ベータ版'],
     // クラシックのメロディーの練習（進み具合はブラウザだけに残る = piano.php）
@@ -91,6 +93,7 @@ $tabOf = [
     'songs' => 'data', 'venue_list' => 'data', 'studio_list' => 'data', 'eat' => 'data', 'special' => 'data',
     'tt_builder' => 'admin', 'studio' => 'admin', 'sheet_templates' => 'admin', 'band_survey' => 'admin', 'setlist_jobs' => 'admin',
     'block' => 'game', 'intro' => 'game', 'drum' => 'game', 'daifugo' => 'game',
+    'music_toon' => 'game',
     'chord' => 'game', 'reversi' => 'game', 'mines' => 'game', 'piano' => 'game', 'gakkiya_play' => 'game',
 ];
 $grouped = array_fill_keys(array_keys($tabs), []);

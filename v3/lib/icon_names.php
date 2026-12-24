@@ -104,6 +104,7 @@ return [
     'flag_check',
     'folder_open',
     'format_list_numbered',
+    'format_paint',
     'format_size',
     'forum',
     'forward_5',
