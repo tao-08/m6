@@ -54,11 +54,16 @@ foreach (['sim', 'bot', 'guitars', 'shelves'] as $name) {
     </ul>
     <p>自分の印の荷物をカウンターへ。<br>自分以外の荷物を持ってくると半額もらえる。<br>時給は毎秒10円。</p>
     <p class="keys">移動 WASD・矢印・スティック<br>投げる・体当たり スペース・丸ボタン</p>
-    <fieldset id="level">
+    <fieldset class="pick" id="level">
       <legend>CPUの強さ</legend>
       <label><input type="radio" name="level" value="easy"><span>よわい</span></label>
       <label><input type="radio" name="level" value="normal" checked><span>ふつう</span></label>
       <label><input type="radio" name="level" value="hard"><span>つよい</span></label>
+    </fieldset>
+    <fieldset class="pick" id="side">
+      <legend>ボタンの位置</legend>
+      <label><input type="radio" name="side" value="left" checked><span>左</span></label>
+      <label><input type="radio" name="side" value="right"><span>右</span></label>
     </fieldset>
     <button type="button" class="go" id="begin">はじめる</button>
     <a class="sub" href="tools?tab=game">ツールへ戻る</a>

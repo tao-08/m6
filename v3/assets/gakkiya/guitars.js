@@ -13,8 +13,10 @@ export function box(c, x, y, w, h, fill, r = 0.08) {
 }
 
 const sheet = new Image();
+// decode() は画面が描かれるまで終わらないことがあるので、load を待つ
+const loaded = new Promise((ok, ng) => { sheet.onload = ok; sheet.onerror = ng; });
 sheet.src = new URL(`./items.webp${new URL(import.meta.url).search}`, import.meta.url);
-await sheet.decode();
+await loaded;
 
 function sprite(c, n, size) {
   c.drawImage(sheet, n % 4 * CELL, Math.floor(n / 4) * CELL, CELL, CELL, -size / 2, -size / 2, size, size);

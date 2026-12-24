@@ -25,6 +25,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #action { position: fixed; z-index: 1; width: 84px; height: 84px; right: calc(16px + env(safe-area-inset-right)); bottom: calc(var(--bar) + 8px + env(safe-area-inset-bottom)); opacity: .85; border-radius: 50%; background: var(--paper); border: 4px solid var(--accent); display: grid; place-items: center; }
 #action svg { width: 56%; height: 56%; fill: var(--ink); }
 #action.held { background: #f0c9a8; }
+body.left #action { right: auto; left: calc(16px + env(safe-area-inset-left)); }
 @media (orientation: portrait) and (pointer: coarse) { #play { align-items: flex-start; } }
 
 /* 横長の画面では店内を縦いっぱいに広げ、左上に時間、左下に金額を置く */
@@ -35,6 +36,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
   #play { grid-area: 1 / 2 / 3 / 3; }
   #scores { --money: clamp(20px, 3.8vh, 30px); align-self: end; grid-template-columns: 1fr; height: auto; margin: 0; padding: 0 0 10px calc(10px + env(safe-area-inset-left)); }
   #scores li { padding: 5px 0; }
+  body.left #action { left: calc(184px + env(safe-area-inset-left)); } /* 金額の列をよける */
 }
 
 .screen { position: fixed; inset: 0; z-index: 2; display: flex; overflow: auto; touch-action: pan-y; background: #2a1c10a6; padding: 12px; }
@@ -48,16 +50,16 @@ h1 span { display: block; font-size: 20px; color: var(--accent); }
 .keys { opacity: .75; }
 .go { margin-top: 10px; background: var(--accent); color: #fff; font-weight: 800; font-size: 18px; padding: 10px 36px; border-radius: 10px; touch-action: manipulation; }
 .sub { display: block; width: fit-content; margin: 12px auto 0; padding: 8px 16px; color: inherit; background: none; font-size: 14px; text-decoration: underline; touch-action: manipulation; }
-#level { display: flex; justify-content: center; margin: 12px 0 4px; border: 0; }
-#level legend { margin: 0 auto 4px; font-size: 13px; font-weight: 700; }
-#level label { flex: 1; max-width: 92px; cursor: pointer; }
-#level input { position: absolute; opacity: 0; }
-#level span { display: block; padding: 10px 0; background: #fff; border: 2px solid var(--accent); font-size: 15px; font-weight: 700; }
-#level label + label span { border-left: 0; }
-#level label:first-of-type span { border-radius: 10px 0 0 10px; }
-#level label:last-of-type span { border-radius: 0 10px 10px 0; }
-#level input:checked + span { background: var(--accent); color: #fff; }
-#level input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; }
+.pick { display: flex; justify-content: center; margin: 12px 0 4px; border: 0; }
+.pick legend { margin: 0 auto 4px; font-size: 13px; font-weight: 700; }
+.pick label { flex: 1; max-width: 92px; cursor: pointer; }
+.pick input { position: absolute; opacity: 0; }
+.pick span { display: block; padding: 10px 0; background: #fff; border: 2px solid var(--accent); font-size: 15px; font-weight: 700; }
+.pick label + label span { border-left: 0; }
+.pick label:first-of-type span { border-radius: 10px 0 0 10px; }
+.pick label:last-of-type span { border-radius: 0 10px 10px 0; }
+.pick input:checked + span { background: var(--accent); color: #fff; }
+.pick input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; }
 .go:focus-visible, .sub:focus-visible { outline-color: var(--ink); }
 #ranking { margin: 10px 0; }
 #ranking li { display: flex; justify-content: space-between; gap: 8px; border-left: 8px solid; padding: 6px 10px; margin-top: 4px; background: #fff; border-radius: 6px; font-weight: 700; font-variant-numeric: tabular-nums; }

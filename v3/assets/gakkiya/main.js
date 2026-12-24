@@ -340,6 +340,25 @@ function pause() {
   resumeTo = mode;
   setMode('pause');
 }
+// ボタンの左右は端末に覚える（保存できない環境では左のまま）
+const SIDE_KEY = 'gakkiya_side';
+const sides = [...document.querySelectorAll('#side input')];
+const setSide = (side) => document.body.classList.toggle('left', side !== 'right');
+let side = 'left';
+try { if (localStorage.getItem(SIDE_KEY) === 'right') side = 'right'; } catch { /* 保存できない */ }
+for (const input of sides) {
+  input.addEventListener('change', () => {
+    side = input.value;
+    setSide(side);
+    try { localStorage.setItem(SIDE_KEY, side); } catch { /* 保存できない */ }
+  });
+}
+setSide(side);
+// 読み込み直すと、ブラウザが前の選択を後から復元することがあるので、そのあとにも合わせる
+const showSide = () => { for (const input of sides) input.checked = input.value === side; };
+showSide();
+addEventListener('pageshow', showSide);
+
 $('begin').addEventListener('click', begin);
 $('again').addEventListener('click', begin);
 $('back').addEventListener('click', () => { game = S.createGame({ seed: 1 }); effects = []; setMode('menu'); });
