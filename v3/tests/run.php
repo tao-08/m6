@@ -1660,7 +1660,7 @@ $aw = [false, false, false, false];
 check('時間切れ: 人は 30000ms（親は一番弱い1枚）', [dfg_step($s, 29999, $aw), dfg_step($s, 30000, $aw)['last']['cards']], [null, [0]]);
 check('時間切れ: 離れた人は 5000ms', [dfg_step($s, 4999, [true] + $aw), dfg_step($s, 5000, [true, false, false, false])['turn']], [null, 1]);
 check('人が全員離れていたら計り直すだけ', dfg_step($s, 99999, [true, true, false, false]), ['at' => 99999] + $s);
-$cpu = ['turn' => 2, 'rules' => ['skip5' => false] + $dfgOn] + $s; // CPU が親で 5 を出すので、飛ばさない
+$cpu = ['turn' => 2, 'rules' => ['skip5' => false, 'bomb12' => false] + $dfgOn] + $s; // CPU が親で出して、そのまま次の番になる
 check('CPU は 1500ms', [dfg_step($cpu, 1499, $aw), dfg_step($cpu, 1500, $aw)['turn']], [null, 3]);
 check('月間に足す数（CPU も数える・0 は書かない）', dfg_month_gains(['seats' => [7, 8, null, 9], 'points' => [9, 5, 5, 0]]), [7 => 3, 8 => 1]);
 $dfgPl = [['user_id' => 1, 'seat' => 0, 'age' => 0, 'name' => 'a'], ['user_id' => 2, 'seat' => 1, 'age' => 40, 'name' => 'b']];
@@ -1787,6 +1787,24 @@ check('下剋上: その場で終わり順位が逆（都落ちより優先）',
 $s = $dfgPlay($dfg([[10], [], [3, 4], [6, 7]], ['prev' => [4, 3, 2, 1], 'place' => [null, 4, null, null]] + $low), [10]);
 check('下剋上: 先に付いた順位も上書き', $s['place'], [1, 2, 3, 4]);
 check('下剋上: 大貧民でなければ普通', $dfgPlay($dfg([[10], [1, 2], [3, 4], [6, 7]], ['prev' => [1, 4, 2, 3], 'game' => 2]), [10])['phase'], 'play');
+// ---- 12ボンバー（♠Q=9, ♥Q=22, ♠K=10, ♠3=0, ♠4=1）
+$bh = [[9, 22, 0, 20], [13, 1, 21], [10, 23], [26, 3]];
+$s = $dfgPlay($dfg($bh), [9, 22]);
+check('ボンバー: Qの枚数だけ指定を待つ', [dfg_todo($s, 0), $s['turn'], $s['last']['note']], [['type' => 'bomb', 'n' => 2], 0, '12ボンバー']);
+check('ボンバー: 数・重複・ジョーカー・play は断る', [dfg_act($s, 0, 'bomb', [0], 1), dfg_act($s, 0, 'bomb', [0, 0], 1), dfg_act($s, 0, 'bomb', [0, 13], 1), dfg_act($s, 0, 'play', [0], 1)],
+    ['数が違います', '数が違います', '数が違います', '先に札を選んでください']);
+$g = dfg_act($s, 0, 'bomb', [0, 1], 1);
+check('ボンバー: 自分も含め全員が捨てる', [$g['hands'], $g['turn'], $g['last']['bomb']], [[[20], [21], [10, 23], [3]], 1, [0, 1]]);
+$g = dfg_act($dfgPlay($dfg([[9, 0], [13, 1], [10, 23], [26, 3]]), [9]), 0, 'bomb', [0], 1);
+check('ボンバー: 自分が上がり切ると禁止上がり・ほかは普通に上がる', [$g['place'], $g['last']['note']], [[4, null, null, null], '禁止上がり']);
+$g = dfg_act($dfgPlay($dfg([[9, 0], [13], [10, 23], [26, 3]], ['rules' => ['kinshi' => false] + $dfgOn]), [9]), 0, 'bomb', [0], 1);
+check('ボンバー: 禁止がオフなら出した人から順に上がり', $g['place'], [1, 2, null, null]);
+$g = dfg_act($dfgPlay($dfg([[9], [13, 1], [10, 23], [26, 3]]), [9]), 0, 'bomb', [0], 1);
+check('ボンバー: 最後の Q でも指定できて、禁止上がり', [$g['place'][0], $g['hands'][1]], [4, [1]]);
+$t = dfg_step($s, 30100, [false, false, false, false]);
+check('ボンバー: 時間切れは自動で指定', [count($t['last']['bomb']), $t['todo']], [2, null]);
+$v = dfg_view($s, $dfgPl, 1, 100);
+check('ボンバー: 指定中は札を選ばせない', [$v['todo'], $v['playable']], [['type' => 'bomb', 'n' => 2], []]);
 // CPU の考え方。相手の札は見ず、残りの手数が減る手を選ぶ
 $dfgBase = $dfg([[1], [15, 16], [17, 18], [19, 21]], ['rules' => DFG_RULES]);
 $one = static fn(int $c): array => ['cards' => [$c], 'by' => 3, 'type' => 'set', 'rank' => $c % 13, 'n' => 1];

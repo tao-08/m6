@@ -76,6 +76,9 @@ main.container:has(.dfg-app[data-room]:not([data-room="0"])) { padding-top: 8px;
 .dfg-pile { display: flex; justify-content: center; justify-self: stretch; min-width: 0; }
 .dfg-pile .dfg-card + .dfg-card { margin-left: min(-14px, (100% - var(--n) * 48px) / (var(--n) - 1)); }
 .dfg-pile.is-cleared { opacity: .45; }
+.dfg-bomb { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; flex: 0 0 100%; padding-inline: 6px; }
+.dfg-bomb .btn { justify-content: center; padding-inline: 0; }
+.dfg-bomb .btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .dfg-actions > .dfg-tags { position: absolute; right: 8px; max-width: 80px; }
 .dfg-time { height: 4px; overflow: hidden; background: var(--surface-2); }
 .dfg-time__bar { display: block; height: 100%; background: var(--accent); transform-origin: left; }

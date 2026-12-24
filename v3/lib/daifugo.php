@@ -13,7 +13,7 @@ require_once __DIR__ . '/ranking.php';
 
 const DFG_RULES = ['yagiri' => true, 'kaidan' => true, 'spade3' => true, 'shibari' => false, 'back11' => false, 'miyako' => false,
     'skip5' => false, 'rev9' => false, 'suna' => false, 'nana7' => false, 'sute10' => false, 'kinshi' => false, 'kaidankaku' => false,
-    'kazu' => false, 'emperor' => false, 'gekoku' => false];
+    'kazu' => false, 'emperor' => false, 'gekoku' => false, 'bomb12' => false];
 const DFG_GAMES = [1, 3, 5];
 const DFG_CPU_MS = 1500;
 const DFG_CPU_GROUP = 0.15; // CPU の評価: 組が1つ残るごとの重み
@@ -22,6 +22,7 @@ const DFG_CPU_KEEP = 0.4;   // CPU の評価: 強い札を使う重み（大き�
 const DFG_CPU_LOCK = 1.0;   // CPU の評価: しばって親を取り返せることの重み
 const DFG_CPU_SINGLE = 0.8; // CPU の評価: 返せる札が1枚残るごとに、親を取れる見込みに掛ける
 const DFG_CPU_GROUPED = 0.6; // CPU の評価: 返せる組を持つ相手が、それを出す見込み
+const DFG_CPU_BOMB = 0.15; // CPU の評価: 12ボンバーで相手の強い札を減らす重み
 const DFG_HUMAN_MS = 30000;
 const DFG_AWAY_MS = 5000;
 const DFG_RESULT_MS = 8000;
@@ -203,14 +204,16 @@ function dfg_count(array $cards, array $combo, int $rank): int
     return in_array($rank, array_map('dfg_rank', $cards), true) ? 1 : 0;
 }
 
-/** 出す前の状態で見た、渡す・捨てる枚数と、禁止の札を含むか */
+/** 出す前の状態で見た、渡す・捨てる・指定する枚数と、禁止の札を含むか */
 function dfg_effects(array $s, array $cards, array $combo): array
 {
+    $bomb = $s['rules']['bomb12'] ? dfg_count($cards, $combo, 9) : 0;
     return [
+        'bomb' => $bomb,
         'give' => $s['rules']['nana7'] ? dfg_count($cards, $combo, 4) : 0,
         'drop' => $s['rules']['sute10'] ? dfg_count($cards, $combo, 7) : 0,
         // 8・ジョーカー・2（強さが逆なら3）
-        'foul' => $s['rules']['kinshi'] && array_intersect(array_map('dfg_rank', $cards), [5, 13, dfg_reversed($s) ? 0 : 12]) !== [],
+        'foul' => $s['rules']['kinshi'] && ($bomb || array_intersect(array_map('dfg_rank', $cards), [5, 13, dfg_reversed($s) ? 0 : 12]) !== []),
     ];
 }
 
@@ -330,7 +333,7 @@ function dfg_cost(array $hand, array &$eye, bool $rev): float
                 $combo = ['type' => count(array_unique($ranks)) === 1 ? 'set' : 'seq', 'rank' => min($ranks), 'n' => count($g)];
                 $eye['memo'][$key] = [
                     1 - dfg_win($g, $combo, $eye, $rev),
-                    $rules['kinshi'] && array_intersect($ranks, [5, 13, $rev ? 0 : 12]) !== [],
+                    $rules['kinshi'] && (array_intersect($ranks, [5, 13, $rev ? 0 : 12]) !== [] || ($rules['bomb12'] && dfg_count($g, $combo, 9))),
                     ($rules['nana7'] ? dfg_count($g, $combo, 4) : 0) + ($rules['sute10'] ? dfg_count($g, $combo, 7) : 0),
                 ];
             }
@@ -371,6 +374,30 @@ function dfg_shed(array $s, int $seat, int $n, ?array &$eye = null): array
     return $out;
 }
 
+/**
+ * CPU が12ボンバーで指定する数字を $n 個。相手の手札は見ず、
+ * 自分の残りの手札がよくなり、まだ出ていない強い札が多い数字ほど選ぶ
+ */
+function dfg_aim(array $s, int $seat, int $n, ?array &$eye = null): array
+{
+    $eye ??= dfg_eye($s, $seat);
+    $hand = $s['hands'][$seat];
+    $out = [];
+    while (count($out) < $n) {
+        $best = INF;
+        foreach (array_diff(range(0, 12), $out) as $rank) {
+            $rest = array_values(array_filter($hand, static fn($c) => dfg_rank($c) !== $rank));
+            $v = dfg_cost($rest, $eye, $s['rev']) - DFG_CPU_BOMB * count($eye['unseen'][$rank]) * (dfg_power($rank, $s['rev']) / 12 - 0.5);
+            if ($v < $best - 1e-9) {
+                [$best, $pick] = [$v, $rank];
+            }
+        }
+        $out[] = $pick;
+        $hand = array_values(array_filter($hand, static fn($c) => dfg_rank($c) !== $pick));
+    }
+    return $out;
+}
+
 /** しばったまま番が戻ったとき、親を取り返せる見込み（手札で一番強い返し） */
 function dfg_back(array $s, int $seat, array $eye): float
 {
@@ -402,7 +429,15 @@ function dfg_cpu(array $s, int $seat): ?array
     foreach (dfg_moves($s['hands'][$seat], $s) as $m) {
         $next = dfg_play($s, $seat, $m['cards'], $m['combo'], 0);
         while ($next['phase'] === 'play' && $next['turn'] === $seat && ($todo = dfg_todo($next, $seat)) !== null) {
-            $next = dfg_give($next, $seat, dfg_shed($next, $seat, $todo['n'], $eye), 0);
+            if ($todo['type'] !== 'bomb') {
+                $next = dfg_give($next, $seat, dfg_shed($next, $seat, $todo['n'], $eye), 0);
+                continue;
+            }
+            // 読むのは自分の手札の減り方だけ。dfg_bomb を使うと相手の手札をのぞくことになる
+            $aim = dfg_aim($next, $seat, $todo['n'], $eye);
+            $next['hands'][$seat] = array_values(array_filter($next['hands'][$seat], static fn($c) => !in_array(dfg_rank($c), $aim, true)));
+            $next['todo']['bomb'] = 0;
+            $next = dfg_settle($next, $seat, 0);
         }
         if (!$next['hands'][$seat]) {
             $v = $next['last']['note'] === '禁止上がり' ? 90 : -90;
@@ -550,6 +585,9 @@ function dfg_play(array $s, int $seat, array $cards, array $combo, int $now): ar
         $clear = true;
         $notes[] = '8切り';
     }
+    if ($todo['bomb']) {
+        $notes[] = '12ボンバー';
+    }
     if ($todo['give']) {
         $notes[] = '7渡し';
     }
@@ -593,27 +631,35 @@ function dfg_play(array $s, int $seat, array $cards, array $combo, int $now): ar
     return dfg_settle($s, $seat, $now);
 }
 
-/** 札を出したあと。渡す・捨てる札があれば選ぶのを待ち、なければ順位を付けて次へ進む */
+/** 札を出したあと。渡す・捨てる・指定するものがあれば選ぶのを待ち、なければ順位を付けて次へ進む */
 function dfg_settle(array $s, int $seat, int $now): array
 {
     $s['at'] = $now;
     $todo = $s['todo'];
-    if ($s['hands'][$seat] && ($todo['give'] || $todo['drop'])) {
+    // 12ボンバーの指定は、手札がなくなっていてもする
+    if (($s['hands'][$seat] && ($todo['give'] || $todo['drop'])) || !empty($todo['bomb'])) {
         return $s;
     }
     $s['todo'] = null;
-    if (!$s['hands'][$seat]) {
+    // 同時に手札がなくなったら、出した人から番の順に順位が付く
+    $d = $s['ccw'] ? 3 : 1;
+    for ($i = 0; $i < 4; $i++) {
+        $out = ($seat + $i * $d) % 4;
+        if ($s['hands'][$out] || $s['place'][$out] !== null) {
+            continue;
+        }
+        $foul = $out === $seat && $todo['foul'];
         $free = array_diff([1, 2, 3, 4], $s['place']);
-        $s['place'][$seat] = $todo['foul'] ? max($free) : min($free);
-        if ($todo['foul']) {
+        $s['place'][$out] = $foul ? max($free) : min($free);
+        if ($foul) {
             $s['last']['note'] = '禁止上がり';
         }
-        if ($s['rules']['gekoku'] && $s['prev'] !== null && $s['place'][$seat] === 1 && $s['prev'][$seat] === 4) {
+        if ($s['rules']['gekoku'] && $s['prev'] !== null && $s['place'][$out] === 1 && $s['prev'][$out] === 4) {
             $s['place'] = array_map(static fn($p) => 5 - $p, $s['prev']); // 先に付いた順位も上書き
             $s['last'] = ['cleared' => $todo['clear'], 'note' => '下剋上'] + $s['last'];
             return dfg_finish($s);
         }
-        if ($s['rules']['miyako'] && $s['prev'] !== null && $s['place'][$seat] === 1 && $s['prev'][$seat] !== 1) {
+        if ($s['rules']['miyako'] && $s['prev'] !== null && $s['place'][$out] === 1 && $s['prev'][$out] !== 1) {
             $king = array_search(1, $s['prev'], true);
             if ($s['place'][$king] === null) { // 禁止で先に順位が付いていれば、そのまま
                 $s['place'][$king] = max(array_diff([1, 2, 3, 4], $s['place']));
@@ -643,8 +689,26 @@ function dfg_todo(array $s, int $seat): ?array
     if ($s['todo'] === null) {
         return null;
     }
-    $type = $s['todo']['give'] ? 'give' : 'drop';
-    return ['type' => $type, 'n' => min($s['todo'][$type], count($s['hands'][$seat]))];
+    foreach (['give', 'drop'] as $type) {
+        if ($s['todo'][$type] && $s['hands'][$seat]) {
+            return ['type' => $type, 'n' => min($s['todo'][$type], count($s['hands'][$seat]))];
+        }
+    }
+    return ['type' => 'bomb', 'n' => $s['todo']['bomb']];
+}
+
+/** 12ボンバー。まだ上がっていない全員が、指定された数字の札を捨てる */
+function dfg_bomb(array $s, int $seat, array $ranks, int $now): array
+{
+    foreach ($s['hands'] as $i => $hand) {
+        $hit = array_values(array_filter($hand, static fn($c) => in_array(dfg_rank($c), $ranks, true)));
+        $s['hands'][$i] = array_values(array_diff($hand, $hit));
+        $s['out'] = array_merge($s['out'], $hit);
+    }
+    sort($ranks);
+    $s['last']['bomb'] = $ranks;
+    $s['todo']['bomb'] = 0;
+    return dfg_settle($s, $seat, $now);
 }
 
 /** 選んだ札を渡す、または捨てる */
@@ -694,7 +758,7 @@ function dfg_month_gains(array $s): array
     return $out;
 }
 
-/** 人が出す・パスする・交換の札や渡す札を選ぶ。できれば新しい状態、できなければ日本語の理由 */
+/** 人が出す・パスする・交換の札や渡す札を選ぶ（bomb の $cards は数字）。できれば新しい状態、できなければ日本語の理由 */
 function dfg_act(array $s, int $seat, string $action, array $cards, int $now): array|string
 {
     sort($cards);
@@ -713,8 +777,15 @@ function dfg_act(array $s, int $seat, string $action, array $cards, int $now): a
         return '自分の番ではありません';
     }
     $todo = dfg_todo($s, $seat);
+    if ($action === 'bomb') {
+        if (($todo['type'] ?? null) !== 'bomb') {
+            return '自分の番ではありません';
+        }
+        return array_diff($cards, range(0, 12)) || count(array_unique($cards)) !== count($cards) || count($cards) !== $todo['n']
+            ? '数が違います' : dfg_bomb($s, $seat, $cards, $now);
+    }
     if ($action === 'give') {
-        if ($todo === null) {
+        if ($todo === null || $todo['type'] === 'bomb') {
             return '自分の番ではありません';
         }
         return !$mine || count($cards) !== $todo['n'] ? '枚数が違います' : dfg_give($s, $seat, $cards, $now);
@@ -767,6 +838,9 @@ function dfg_step(array $s, int $now, array $away): ?array
         return null;
     }
     if (($todo = dfg_todo($s, $seat)) !== null) {
+        if ($todo['type'] === 'bomb') {
+            return dfg_bomb($s, $seat, dfg_aim($s, $seat, $todo['n']), $now);
+        }
         return dfg_give($s, $seat, $s['seats'][$seat] === null ? dfg_shed($s, $seat, $todo['n'])
             : array_slice(dfg_sort($s['hands'][$seat], dfg_reversed($s)), 0, $todo['n']), $now);
     }
@@ -843,7 +917,7 @@ function dfg_view(array $s, array $players, int $userId, int $now): array
     $view['hand'] = dfg_sort($s['hands'][$me]);
     if ($s['phase'] === 'play' && $s['turn'] === $me && ($todo = dfg_todo($s, $me)) !== null) {
         $view['todo'] = $todo;
-        $view['playable'] = $view['hand'];
+        $view['playable'] = $todo['type'] === 'bomb' ? [] : $view['hand'];
     } elseif ($s['phase'] === 'play' && $s['turn'] === $me) {
         $view['playable'] = array_values(array_unique(array_merge([], ...array_column(dfg_moves($s['hands'][$me], $s), 'cards'))));
         $view['can_pass'] = $s['field'] !== null;

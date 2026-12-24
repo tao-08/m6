@@ -106,6 +106,7 @@
   const offline = document.getElementById('dfg-offline');
   const rankWrap = document.getElementById('dfg-ranking-wrap');
   const sel = new Set();
+  const bombSel = new Set(); // 12ボンバーで選んだ数字
   let cur = null;
   let timer = 0;
   let inflight = false;
@@ -121,7 +122,8 @@
   const AUTO_PASS_MS = 1000;
   const PASS_MS = 1200; // 「パス」の文字を出す時間（daifugo.css の dfg-pass と同じ）
   const passedAt = new Map(); // 席 → パスした時刻（performance.now() の値）
-  const need = () => (selecting() ? cur.swap.give : cur.todo ? cur.todo.n : 0); // 交換・渡す・捨てるで選ぶ枚数
+  const bombing = () => cur.todo?.type === 'bomb';
+  const need = () => (selecting() ? cur.swap.give : cur.todo && !bombing() ? cur.todo.n : 0); // 交換・渡す・捨てるで選ぶ枚数
 
   const viewOf = (s) => (s.phase === 'wait' ? waitView : s.phase === 'result' || s.phase === 'end' ? resultView : tableView);
 
@@ -168,6 +170,7 @@
     if (!res.phase) return false;
     if (!cur || String(res.hand) !== String(cur.hand) || res.phase !== cur.phase) sel.clear();
     else if (myTurn(res)) sel.forEach((c) => { if (!res.playable.includes(c)) sel.delete(c); });
+    if (res.todo?.type !== 'bomb') bombSel.clear();
     const prev = cur;
     cur = res;
     markPassed(prev, res);
@@ -292,6 +295,25 @@
       s.away && tag('離席'));
   }
 
+  /** 12ボンバーの数字を選ぶ欄 */
+  function bombPicker() {
+    const ranks = RANKS.map((name, r) => {
+      const b = button(`r${r}`, 'btn', () => {
+        if (bombSel.has(r)) bombSel.delete(r);
+        else {
+          bombSel.add(r);
+          while (bombSel.size > cur.todo.n) bombSel.delete(bombSel.values().next().value);
+        }
+        render();
+      }, name);
+      b.setAttribute('aria-pressed', String(bombSel.has(r)));
+      return b;
+    });
+    const ok = button('bomb', 'btn btn--primary', () => act('bomb', { cards: [...bombSel] }), icon('bomb'), 'ボンバー');
+    ok.disabled = bombSel.size !== cur.todo.n;
+    return [el('div', 'dfg-bomb', ...ranks), el('span', 'strong', `指定する数字 ${cur.todo.n}つ`), ok];
+  }
+
   // 前のゲームの階級で席の背景を変える（1ゲーム目は階級なし）
   const TITLES = ['大富豪', '富豪', '貧民', '大貧民'];
   const rankClass = (s) => (s.title ? ` dfg-rank-${TITLES.indexOf(s.title) + 1}` : '');
@@ -330,12 +352,15 @@
         cur.ccw && tag('逆回り', 'tag--mine'),
         cur.lock && tag(`しばり ${cur.lock.map((s) => SUITS[s]).join('')}`, 'tag--mine'),
         cur.nlock && tag('数しばり', 'tag--mine'),
-        last?.note && tag(last.note, 'tag--plan')),
+        last?.note && !(last.bomb && last.note === '12ボンバー') && tag(last.note, 'tag--plan'),
+        last?.bomb && tag(`ボンバー ${last.bomb.map((r) => RANKS[r]).join('・')}`, 'tag--plan')),
       pile,
       el('span', 'muted small dfg-name', shown ? seats[shown.by].name : ''));
 
     const actions = el('div', 'dfg-actions');
-    if (need()) {
+    if (bombing()) {
+      actions.append(...bombPicker());
+    } else if (need()) {
       const drop = cur.todo?.type === 'drop';
       const action = cur.todo ? 'give' : 'swap';
       const give = button(action, 'btn btn--primary', () => act(action, { cards: [...sel] }), drop ? '捨てる' : '渡す');
