@@ -1,0 +1,13 @@
+/* =====================================================================
+ *  assets/versus_chat.css — 対戦の部屋のチャット（partials/versus_chat.php）の見た目
+ * ===================================================================== */
+.card.vchat { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: 100%; max-width: 640px; margin: 8px auto 0; padding: 12px; }
+.vchat__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 200px; overflow-y: auto; overscroll-behavior: contain; }
+.vchat__msg { align-self: flex-start; max-width: 85%; overflow-wrap: anywhere; }
+.vchat__msg.is-me { align-self: flex-end; }
+.vchat__name { display: block; color: var(--muted); font-size: var(--fs-2xs); }
+.vchat__text { display: inline-block; padding: 4px 10px; border-radius: var(--r-md); background: var(--surface-2); }
+.vchat__msg.is-me .vchat__text { background: var(--accent-soft); }
+.vchat__form { display: flex; gap: 8px; }
+.vchat__form input { flex: 1; min-width: 0; }
+.vchat__form .btn { flex: none; }

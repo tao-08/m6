@@ -160,6 +160,7 @@
     deadline = 0;
     offline.hidden = true;
     rankWrap.hidden = true;
+    versusChat.show(false);
     app.replaceChildren(el('p', '', message), homeLink());
   }
 
@@ -364,6 +365,7 @@
     const showRank = cur.phase === 'end' && !!cur.ranking;
     if (showRank && rankWrap.hidden) Ranking.render(rankWrap.firstElementChild, cur.ranking);
     rankWrap.hidden = !showRank;
+    versusChat.show(cur.member && (cur.phase === 'wait' || cur.phase === 'end'));
   }
 
   // 残り時間のバーは手元の時計で減らす

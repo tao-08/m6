@@ -40,6 +40,7 @@ render_header('大富豪', 'tools');
 ?>
 <link rel="stylesheet" href="<?= asset_url('assets/ranking.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/daifugo.css') ?>">
+<?php if ($roomId): ?><link rel="stylesheet" href="<?= asset_url('assets/versus_chat.css') ?>"><?php endif; ?>
 <h1 class="<?= $roomId ? 'dfg-sr' : 'display display--sm' ?>">大富豪<?php if (!$roomId): ?> <span class="tag label-inline">ベータ版</span><?php endif; ?></h1>
 
 <div class="dfg-offline" id="dfg-offline" role="status" hidden><?= icon('cloud_off') ?> 通信できません</div>
@@ -50,6 +51,8 @@ render_header('大富豪', 'tools');
         <p class="muted small" id="dfg-empty" hidden>待機中の部屋はありません</p>
     <?php endif; ?>
 </div>
+
+<?php if ($roomId) { $chatGame = 'daifugo'; require __DIR__ . '/partials/versus_chat.php'; } ?>
 
 <div class="dfg-ranking" id="dfg-ranking-wrap"<?= $roomId ? ' hidden' : '' ?>>
     <?php $rankingId = 'dfg-ranking'; require __DIR__ . '/partials/ranking_card.php'; ?>
@@ -76,5 +79,6 @@ render_header('大富豪', 'tools');
 <?= sheet_close() ?>
 <?php endif; ?>
 <script src="<?= asset_url('assets/ranking.js') ?>" defer></script>
+<?php if ($roomId): ?><script src="<?= asset_url('assets/versus_chat.js') ?>" defer></script><?php endif; ?>
 <script src="<?= asset_url('assets/daifugo.js') ?>" defer></script>
 <?php render_footer();

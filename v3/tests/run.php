@@ -1825,6 +1825,11 @@ check('印: 待機中を優先・対戦中・なし', [versus_marks($vs), versus
 check('トースト: ほかの人に出す', versus_waiting($vs, 5), [['key' => 'daifugo:1', 'url' => 'daifugo?room=1', 'text' => 'u2が大富豪で待機しています']]);
 check('トースト: 自分の部屋・自分が対戦中は出さない', [versus_waiting($vs, 2), versus_waiting($vs, 3)], [[], []]);
 check('満員の部屋には参加できない', versus_group([$vsRow(1, 'wait', 1, 0), $vsRow(1, 'wait', 2, 0)], 2)[0]['open'], false);
+check('チャット: 前後の空白と改行・全角空白は空白1つ', versus_chat_text(" \nやあ\r\n　　よろしく\t　"), 'やあ よろしく');
+check('チャット: 全角空白だけは送れない', versus_chat_text('　　'), null);
+check('チャット: 100文字まで', [versus_chat_text(str_repeat('あ', 100)), versus_chat_text(str_repeat('あ', 101))], [str_repeat('あ', 100), null]);
+check('チャット: 文字列以外・不正な UTF-8 は送れない', [versus_chat_text(1), versus_chat_text(['a']), versus_chat_text(null), versus_chat_text("\xff")], [null, null, null, null]);
+check('チャット: 送れる場面は全ゲーム分ある', array_keys(VERSUS_CHAT_PHASES), array_keys(VERSUS_GAMES));
 
 require __DIR__ . '/solo_chord.php';
 require __DIR__ . '/solo_reversi.php';
