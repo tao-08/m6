@@ -136,7 +136,7 @@ render_header($live['name'], 'lives');
             </dialog>
         <?php endif; ?>
     </div>
-    <!-- このライブでできること（YouTube・編集）。印刷時は CSS で隠す -->
+    <?php /* このライブでできること（YouTube・編集）。印刷時は CSS で隠す */ ?>
     <div class="hero__actions no-print">
         <?php $liveUrls = live_video_urls($pdo, [$live])[$liveId] ?? []; ?>
         <?= band_youtube_html($liveUrls, count($liveUrls) > 1 ? youtube_titles($pdo, $liveUrls) : [], 'live', 'btn btn--sm btn--youtube', 'YouTube で見る') ?>
@@ -158,7 +158,7 @@ render_header($live['name'], 'lives');
 <?php if (count($days) > 1 || $hasBands): // PC は日程タブの横に縮小ボタン（スマホは右下に浮かせるボタン。どちらも同じ [data-timeline-compact]） ?>
 <div class="day-bar no-print">
 <?php if (count($days) > 1): ?>
-<!-- 日程タブ。JS が動けばタブ切り替え、動かなければ全日程が縦に並ぶ -->
+<?php /* 日程タブ。JS が動けばタブ切り替え、動かなければ全日程が縦に並ぶ */ ?>
 <div class="tabs tabs--days" role="tablist">
     <?php foreach ($days as $i => $d): ?>
         <a href="#day-<?= (int)$d['live_day_id'] ?>" class="tab<?= $i === 0 ? ' is-active' : '' ?>" data-tab>
@@ -188,13 +188,13 @@ render_header($live['name'], 'lives');
         <dl class="facts">
             <div><dt>会場</dt><dd>
                 <?php if ($d['venue_name'] && $d['website_url'] && preg_match('#^https?://#', $d['website_url'])): ?>
-                    <!-- URL は https:// で始まるものだけリンクにする（javascript: などを埋め込まれないように） -->
+                    <?php /* URL は https:// で始まるものだけリンクにする（javascript: などを埋め込まれないように） */ ?>
                     <a href="venue?id=<?= (int)$d['venue_id'] ?>"><?= h($d['venue_name']) ?></a>
                     <a href="<?= h($d['website_url']) ?>" target="_blank" rel="noopener" aria-label="サイト"><?= icon('open_in_new', 'icon--sm') ?></a>
                 <?php elseif ($d['venue_name']): ?><a href="venue?id=<?= (int)$d['venue_id'] ?>"><?= h($d['venue_name']) ?></a>
                 <?php else: ?>—<?php endif; ?>
             </dd></div>
-            <!-- 総バンド数より登録が少ない日程は「登録済み / 総バンド数」 -->
+            <?php /* 総バンド数より登録が少ない日程は「登録済み / 総バンド数」 */ ?>
             <div><dt>バンド</dt><dd><?= count($bands) ?><?= $dayTotal($d) > count($bands) ? ' / ' . $dayTotal($d) : '' ?></dd></div>
             <div><dt>曲数</dt><dd><?= $songs ?></dd></div>
             <?php if ($d['note']): ?><div><dt>メモ</dt><dd><?= h($d['note']) ?></dd></div><?php endif; ?>
@@ -228,15 +228,15 @@ render_header($live['name'], 'lives');
             // 最後 = トリ。ただし総バンド数まで登録されていない日程は、登録済みの最後が本当の最後ではないのでトリにしない。出演順が未確定（order_unset）の日程も同じ
             $isLast = $bi === count($bands) - 1 && count($bands) >= $dayTotal($d) && !$d['order_unset']; ?>
             <li class="slot<?= $isLast ? ' slot--headliner' : '' ?><?= $isMine ? ' slot--mine' : '' ?><?= isset($mixIds[(int)$b['band_id']]) ? ' slot--mix' : '' ?>">
-                <!-- 左の列: 出演順の番号 → 開始 → 終了（時刻が無いバンドは番号だけ）。
-                     番号をカードの中ではなくここに置いて、バンド名に横幅を回す（なるべく1行で出す） -->
+                <?php /* 左の列: 出演順の番号 → 開始 → 終了（時刻が無いバンドは番号だけ）。
+                     番号をカードの中ではなくここに置いて、バンド名に横幅を回す（なるべく1行で出す） */ ?>
                 <div class="slot__time">
                     <span class="slot__no"><?= sprintf('%02d', (int)$b['play_order']) ?></span>
                     <?php if ($b['start_time']): ?><?= h(fmt_time($b['start_time'])) ?><span><?= h(fmt_time($b['end_time'])) ?></span><?php endif; ?>
                 </div>
                 <div class="slot__body">
                     <div class="slot__head">
-                        <!-- 左: バンド名とタグ（入りきらなければタグが名前の下に回る） / 右: ❤ -->
+                        <?php /* 左: バンド名とタグ（入りきらなければタグが名前の下に回る） / 右: ❤ */ ?>
                         <div class="slot__title">
                         <?php // 長い名前は文字を小さくして、なるべく1行に収める（スマホだけ。CSS の .slot__name--long / --xlong）
                         //   mb_strwidth: 全角を2・半角を1と数えた幅（「King Gnu」と「ヨルシカ」の見た目の長さを同じものさしで比べる）
@@ -273,8 +273,8 @@ render_header($live['name'], 'lives');
                         <?php if ($b['note']): ?><span class="band-note"><?= icon('sticky_note_2') ?> <?= h($b['note']) ?></span><?php endif; ?>
                     </p>
                     <?php if ($driveFiles): ?>
-                        <!-- 開く枠。中身は <template> に入れておき、ボタンを押したときだけ枠に写す。
-                             <template> の中は画面に出ず、iframe も画像も読み込まれない（バンドが20組でもページが重くならない） -->
+                        <?php /* 開く枠。中身は <template> に入れておき、ボタンを押したときだけ枠に写す。
+                             <template> の中は画面に出ず、iframe も画像も読み込まれない（バンドが20組でもページが重くならない） */ ?>
                         <div class="drive-panel no-print" data-drive-player hidden></div>
                         <template data-drive-tpl><?= drive_files_html($driveFiles) ?></template>
                     <?php endif; ?>
@@ -316,7 +316,7 @@ render_header($live['name'], 'lives');
 <?php comments_render('live', $liveId, $user); ?>
 
 <?php if ($prevLive || $nextLive): ?>
-    <!-- 前後のライブ。見た目は band.php の前後のバンドと同じ（band-pager） -->
+    <?php /* 前後のライブ。見た目は band.php の前後のバンドと同じ（band-pager） */ ?>
     <nav class="band-pager no-print" aria-label="前後のライブ">
         <?php foreach ([['prev', $prevLive, 'chevron_left', '前のライブ'], ['next', $nextLive, 'chevron_right', '次のライブ']] as [$dir, $l, $arrow, $label]): ?>
             <?php if ($l): ?>

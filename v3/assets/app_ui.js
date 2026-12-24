@@ -509,6 +509,41 @@ function toastText(text, cls = '', role = '') {
 /** 画面上部のお知らせ（type = 'error' / 'warn' / 省略は成功） */
 const flashToast = (message, type) => toastText(message, 'flash flash--' + (type || 'success'), 'status');
 
+/**
+ * 「今どこかに◯◯がある」を <html> のクラスにする（CSS が .has-modal などで使う）。
+ *   CSS の html:has(…) / body:has(…) でも書けるが、部品が1つ変わるたびに画面全体の見た目を計算し直すので、大きい一覧で遅くなる。
+ *   最初から HTML にあるものは、描く前に付くように lib/page_scripts.php の ROOT_CLASSES にも書く
+ */
+const ROOT_STATES = {
+  'has-modal': 'dialog.modal[open], :is([data-special-modal], [data-special-add-dialog], [data-special-edit-dialog])[open]',
+  'has-tutorial': '[data-tutorial-auto]',
+  'has-undo': '.undo-float:not([hidden])',
+  'has-back': '.back-fabs:not(.back-fabs--ghost) .back-fab',
+  'has-back2': '.back-fabs:not(.back-fabs--ghost) .back-fab ~ .back-fab',
+  'has-save': '.songs-form, .back-fabs--lift, .entry-save',
+  'has-notice-tabs': '[data-notice-tabs]',
+  'has-posts': '.board-posts',
+  'has-selected': '.entry__select input:checked',
+  'has-typing': ':is(textarea, input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="file"], [type="range"], [type="color"], [readonly])):focus',
+};
+function setupRootStates() {
+  const root = document.documentElement;
+  const sync = () => {
+    Object.entries(ROOT_STATES).forEach(([name, sel]) => {
+      const on = document.querySelector(sel) !== null;
+      if (root.classList.contains(name) !== on) root.classList.toggle(name, on);
+    });
+  };
+  // 部品の出入りと、開く・隠すの切り替え。描く前に呼ばれるので、一瞬ずれて見えることはない
+  new MutationObserver(sync).observe(document.body, { subtree: true, childList: true, attributeFilter: ['open', 'hidden', 'data-tutorial-auto', 'readonly'] });
+  // HTML の変化に出ないもの。change・reset は、ほかの処理が値を書き換えたあとで見る
+  document.addEventListener('focusin', sync);
+  document.addEventListener('focusout', () => queueMicrotask(sync));
+  ['change', 'click', 'reset'].forEach((type) => document.addEventListener(type, () => setTimeout(sync, 0)));
+  window.addEventListener('pageshow', sync); // 戻ったときに、ブラウザがチェックを復元する
+  sync();
+}
+
 /** ttb-toast: 右下に一時的に出す小さなお知らせ（studio.js / tt_builder.js）。action = {label, run} で「元に戻す」などのボタンを付けられる。ms = 消えるまでの時間 */
 let actionToastEl = null;
 function showActionToast(msg, action, ms) {
@@ -585,7 +620,7 @@ function setupToasts() {
   const toasts = document.querySelectorAll('[data-toasts] .toast');
   // 初回のチュートリアルが自動で開くとき（新規登録の直後など）は、お知らせ（「ようこそ！」など）をチュートリアルを閉じてから出す。
   //   チュートリアルの裏で 4 秒たって消えてしまわないように、消えるまでのタイマーも閉じてから始める。
-  //   閉じるまで見えないようにするのは CSS（body:has([data-tutorial-auto]) .toasts）
+  //   閉じるまで見えないようにするのは CSS（.has-tutorial .toasts）
   const tutorial = document.querySelector('[data-tutorial-dialog][data-tutorial-auto]');
   if (tutorial) {
     tutorial.addEventListener('close', () => toasts.forEach(showToast), { once: true });
@@ -1335,5 +1370,60 @@ function setupPushLogout() {
     await Promise.race([work, new Promise((resolve) => setTimeout(resolve, 3000))]);
     done = true;
     form.submit();
+  });
+}
+
+/**
+ * <details> を「高さのアニメ無し」で開ける（#c12 や #categories のリンクで来て、JS が自動で開くとき用）。
+ *   開く高さのアニメ（app.css の ::details-content）が動いている途中は、まだ高さが伸びきっていない。
+ *   その間にスクロールする（ブラウザの #リンクへの移動も含む）と、飛び先の位置がズレたり、動かなかったりする。
+ *   → 目印の class（.is-instant）を付けてアニメを止めてから開く。
+ *   toggle イベント =「open が変わったあと（非同期）」に起きる。そこで目印を外して、次の手動の開け閉めからはアニメを戻す
+ */
+function openWithoutAnimation(details) {
+  if (!(details instanceof HTMLDetailsElement) || details.open) return;
+  details.classList.add('is-instant');
+  details.addEventListener('toggle', () => details.classList.remove('is-instant'), { once: true });
+  details.open = true;
+}
+
+/* ---------------------------------------------------------------------
+ * ヘッダーの「シャッフル再生」（partials/header.php の a[data-shuffle]）
+ *   外枠 player.php の中で押したときは、外枠を読み直さずに範囲だけ渡す（鳴っている音を切らない）
+ *   外枠の外では普通のリンク（target="_top"）として外枠へ移る
+ * ------------------------------------------------------------------- */
+function setupShuffleLinks() {
+  document.addEventListener('click', (e) => {
+    let top = null;
+    try { top = window.top !== window ? window.top : null; } catch (err) { /* 別のサイトの中 */ }
+    if (!top?.abbeyShuffle) {
+      // 外枠の外: 前に止めた曲があれば、メニューでなくその続き（止めた状態のポップアップ）を開く。キーは player.js と同じ
+      const s = e.target.closest('[data-shuffle-menu] > summary');
+      let has = false;
+      try { has = !!localStorage.getItem('shuffle_state'); } catch (err) { /* 無ければメニュー */ }
+      if (s && !s.parentElement.open) {
+        const only = s.parentElement.querySelectorAll('a[data-shuffle]');
+        if (has) {
+          e.preventDefault();
+          location.href = `player?resume=1&u=${encodeURIComponent(location.pathname.split('/').pop() + location.search)}`;
+        } else if (only.length === 1) { // 選べるのがサイト全体だけならメニューを出さずに鳴らす
+          e.preventDefault();
+          location.href = only[0].href;
+        }
+      }
+      return;
+    }
+    // 外枠の中: アイコンは範囲のメニューでなく再生中の曲を開く（範囲のメニューはそこの「範囲を変える」から開く）
+    const sum = e.target.closest('[data-shuffle-menu] > summary');
+    if (sum && !sum.parentElement.open) {
+      e.preventDefault();
+      top.abbeyShufflePanel();
+      return;
+    }
+    const a = e.target.closest('a[data-shuffle]');
+    if (!a) return;
+    e.preventDefault();
+    a.closest('details')?.removeAttribute('open');
+    top.abbeyShuffle(a.dataset.shuffle, Number(a.dataset.shuffleId) || 0);
   });
 }

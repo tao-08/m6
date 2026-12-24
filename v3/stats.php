@@ -334,16 +334,16 @@ $topBands = rows($pdo, 'SELECT m.member_id, m.name, COUNT(DISTINCT bm.band_id) A
 //   曲が登録されているバンド → その人が演奏した曲の数（song_performer）
 //   曲が未登録のバンド       → バンドの曲数（band.song_count）で代用
 //   CASE WHEN で「どちらを使うか」をバンドごとに切り替えている
+//   演奏した曲数は、必要なバンド×人だけ索引（idx_sp_role）で数える。全員ぶんを集計した表を LEFT JOIN すると、実行計画によっては遅くなる
 $topSongs = rows($pdo, 'SELECT m.member_id, m.name,
-        SUM(CASE WHEN sc.c IS NULL OR ' . setlist_hidden_sql('b') . ' THEN b.song_count ELSE COALESCE(mine.n, 0) END) AS n
+        SUM(CASE WHEN sc.c IS NULL OR ' . setlist_hidden_sql('b') . ' THEN b.song_count ELSE
+            (SELECT COUNT(DISTINCT sp.song_id) FROM song_performer sp WHERE sp.band_id = bm.band_id AND sp.member_id = bm.member_id) END) AS n
     FROM (' . MEMBERSHIP_SQL . ') bm
     JOIN member m ON m.member_id = bm.member_id
     JOIN band b ON b.band_id = bm.band_id
     JOIN live_day ld ON ld.live_day_id = b.live_day_id
     JOIN live lm ON lm.live_id = ld.live_id
     LEFT JOIN (SELECT band_id, COUNT(*) AS c FROM song WHERE is_se = 0 GROUP BY band_id) sc ON sc.band_id = b.band_id
-    LEFT JOIN (SELECT band_id, member_id, COUNT(DISTINCT song_id) AS n FROM song_performer GROUP BY band_id, member_id) mine
-        ON mine.band_id = bm.band_id AND mine.member_id = bm.member_id
     WHERE 1 = 1' . $yearSql . $memberSql . '
     GROUP BY m.member_id ORDER BY n DESC, m.name', array_merge($yearParams, $memberParams)); // LIMIT なし（トリ回数と同じ理由）
 [$topSongs, $meSongs] = split_top($topSongs, 10, $myId);

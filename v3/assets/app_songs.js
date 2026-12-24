@@ -304,14 +304,6 @@ function infoTip(detail) {
   return btn;
 }
 
-function iconEl(name) {
-  const span = document.createElement('span');
-  span.className = 'icon';
-  span.setAttribute('aria-hidden', 'true');
-  span.textContent = name;
-  return span;
-}
-
 /** カードの紐付けを変える。track = 候補1件（{key, title, artist_name, artwork_url}）/ null = 外す */
 function setTrack(card, track) {
   const keyInput = card.querySelector('[data-track-key]');

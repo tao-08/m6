@@ -1844,6 +1844,7 @@ require __DIR__ . '/solo_chord.php';
 require __DIR__ . '/solo_reversi.php';
 require __DIR__ . '/solo_reversi_vs.php';
 require __DIR__ . '/solo_mines.php';
+require __DIR__ . '/page_scripts.php';
 
 echo $failed ?"\n{$failed} 件失敗\n" : "\nすべて成功\n";
 exit($failed ? 1 : 0);

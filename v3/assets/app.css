@@ -351,7 +351,7 @@ html:not([data-theme="dark"]) .tag--play .icon { background: none; }
 .toast.flash--info { border-color: var(--border); }
 @keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } }
 /* 初回のチュートリアルが自動で開いている間はお知らせを隠す（閉じると data-tutorial-auto が外れて出てくる。JS: setupToasts） */
-body:has([data-tutorial-auto]) .toasts { display: none; }
+.has-tutorial .toasts { display: none; }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; transition: none; } }
 
 .toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; align-items: center; }
@@ -518,7 +518,6 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .special-card__thumb .icon { font-size: 36px; color: var(--muted); }
 .special-card__edit { position: absolute; bottom: 6px; right: 6px; background: var(--surface); }
 .special-card:has(.special-card__edit) .special-card__open > :is(.special-card__title, .muted) { padding-right: 44px; } /* 文字を右下の編集ボタンの下に潜らせない */
-html:has(:is([data-special-modal], [data-special-add-dialog], [data-special-edit-dialog])[open]) { overflow: hidden; } /* 開いている間は後ろをスクロールさせない */
 .special-modal { width: min(920px, calc(100vw - 24px)); background: var(--surface); }
 @media (min-width: 900px) { .special-modal { width: min(1400px, calc(100vw - 64px), calc((100vh - 120px) * 16 / 9)); } } /* PC: 画面の高さに収まる範囲でできるだけ大きく（16:9） */
 .special-modal iframe { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: calc(100vh - 120px); height: auto; border: 0; background: #000; }
@@ -1924,7 +1923,7 @@ button.history-row__main:hover { background: var(--surface-2); }
 .modal--center { width: min(640px, calc(100vw - 24px)); max-height: 88dvh; overflow: auto; }
 @media (max-width: 480px) { .modal--center .modal__body { padding: 16px; } }
 /* 開いている間は後ろをスクロールさせない。モーダルの中の端まで来ても後ろへ伝えない */
-html:has(dialog.modal[open]) { overflow: hidden; }
+html.has-modal { overflow: hidden; }
 .modal { overscroll-behavior: contain; }
 /* スマホは画面の下から出るシート（親指が届く位置）。PC は普通のモーダル */
 @media (max-width: 760px) {
@@ -2673,13 +2672,14 @@ body.is-album-dragging, body.is-album-dragging * { cursor: grabbing !important; 
    スクロール中は透明度 70%（うっすら見える。.is-scrolling。JS が付け外し）。ただし PC で左の余白に入っているときは読む邪魔にならないので消さない */
 /* 画面の下に浮く部品は、下から ↶↷（.undo-float）→「← 前のページ」（.back-fabs）→ 選択中バー（.std-float）の順に、変数の足し算で積む
    --fab-base = 一番下の高さ / --fab-undo・--fab-back = 出ている部品の高さ（無ければ 0）。部品を足すときはここに変数を足す */
+/* .has-◯◯ は <html> のクラス（app_ui.js の ROOT_STATES）。html:has() / body:has() は、画面のどこが変わっても全体の見た目を計算し直して遅いので使わない */
 body { --fab-nav: 76px; --fab-lift: 74px; --fab-step: 52px; --fab-base: calc(16px + env(safe-area-inset-bottom)); --fab-undo: 0px; --fab-back: 0px; }
-body:has(.undo-float:not([hidden])) { --fab-undo: var(--fab-step); }
-body:has(.back-fabs:not(.back-fabs--ghost) .back-fab) { --fab-back: var(--fab-step); }
-body:has(.back-fabs:not(.back-fabs--ghost) .back-fab ~ .back-fab) { --fab-back: calc(var(--fab-step) * 2); }
+.has-undo body { --fab-undo: var(--fab-step); }
+.has-back body { --fab-back: var(--fab-step); }
+.has-back2 body { --fab-back: calc(var(--fab-step) * 2); }
 @media (max-width: 760px) {
   body { --fab-base: calc(var(--fab-nav) + env(safe-area-inset-bottom)); } /* 画面下のタブバーの上 */
-  body:has(.songs-form, .back-fabs--lift, .entry-save) { --fab-base: calc(var(--fab-nav) + var(--fab-lift) + env(safe-area-inset-bottom)); } /* 保存ボタン（.sticky-actions）のさらに上 */
+  .has-save body { --fab-base: calc(var(--fab-nav) + var(--fab-lift) + env(safe-area-inset-bottom)); } /* 保存ボタン（.sticky-actions）のさらに上 */
 }
 .back-fabs { position: fixed; left: 16px; bottom: calc(var(--fab-base) + var(--fab-undo)); z-index: 19; /* ヘッダー(20)より奥（上に重ならない）。本文の浮く部品(最大15)より手前 */
   display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
@@ -2694,9 +2694,9 @@ body:has(.back-fabs:not(.back-fabs--ghost) .back-fab ~ .back-fab) { --fab-back: 
 @keyframes back-fab-out { to { opacity: 0; } }
 .back-fabs--ghost { z-index: 18; pointer-events: none; } /* 前のページのボタン（消えるだけ）。今のボタンの後ろ */
 /* スマホ（指で操作する画面）で文字を入力中（= キーボードが出ている）は、戻るボタンと下のナビを隠す（入力欄や候補に重なって邪魔なので）
-   :has() = 「中にフォーカス中の入力欄がある body」。チェックボックスやボタンはキーボードが出ないので除く */
+   .has-typing は JS（app_ui.js の ROOT_STATES）が付ける。チェックボックスやボタンはキーボードが出ないので除く */
 @media (hover: none) and (pointer: coarse) {
-  body:has(:is(textarea, input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="file"], [type="range"], [type="color"], [readonly])):focus) :is(.back-fabs, .nav) { display: none; } /* 戻るボタンと、一番下のナビ（.nav） */
+  .has-typing :is(.back-fabs, .nav) { display: none; } /* 戻るボタンと、一番下のナビ（.nav） */
 }
 .back-fab:hover { text-decoration: none; color: #1d3766; } /* リンク共通の a:hover の赤にしない */
 @media (any-hover: hover) {
@@ -3157,7 +3157,7 @@ body:has(.back-fabs:not(.back-fabs--ghost) .back-fab ~ .back-fab) { --fab-back: 
 /* お知らせ: カテゴリ切り替えのふわっと表示（hidden が外れるたびに動く）と、管理者用のトグルカード */
 /* 切り替えの動きは JS（setupNotice のタブ）。CSS の animation だと、切り替え前後で表示されたままの記事が動かない */
 /* 記事の数でページの高さが変わっても、スクロールバーの出入りで画面が左右にずれないよう、場所を空けておく */
-html:has([data-notice-tabs]) { scrollbar-gutter: stable; }
+html.has-notice-tabs { scrollbar-gutter: stable; }
 .togglecard { padding: 0; margin-bottom: 16px; }
 .togglecard summary { display: flex; align-items: center; gap: 8px; padding: 14px 16px; cursor: pointer; list-style: none; font-weight: 700; }
 .togglecard summary::-webkit-details-marker { display: none; }
@@ -3254,11 +3254,11 @@ textarea.board-textarea:focus { border-color: var(--accent); } /* 上の border 
 .board-post__reply { margin-left: 10px; }
 .board-post__foot { display: flex; justify-content: flex-end; margin-top: 6px; }
 /* 返信先（>>N）へ飛ぶとき: ゆっくりスクロールして、上のヘッダーに隠れない位置で止め、飛んだ先を一瞬光らせる */
-html:has(.board-posts) { scroll-behavior: smooth; }
+html.has-posts { scroll-behavior: smooth; }
 .board-post { scroll-margin-top: 110px; }
 .board-post:target { animation: board-flash 1.6s ease-out; }
 @keyframes board-flash { 0%, 35% { background: var(--accent-soft); box-shadow: var(--ring); } 100% { background: var(--surface); box-shadow: var(--shadow); } }
-@media (prefers-reduced-motion: reduce) { html:has(.board-posts) { scroll-behavior: auto; } .board-post:target { animation: none; } }
+@media (prefers-reduced-motion: reduce) { html.has-posts { scroll-behavior: auto; } .board-post:target { animation: none; } }
 .board-post__reply.is-active { background: var(--accent-soft); color: var(--accent); }
 .board-post__to { margin: 0 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--muted); }
 .board-post__to .icon { font-size: 16px; }
@@ -4198,8 +4198,8 @@ span.signal { cursor: default; }
 @media (prefers-reduced-motion: reduce) { .entry-bulk > * { animation: none; } }
 #entry-form:not(:has(.entry__select input:checked)) .entry-bulk { display: none; }
 /* 一括操作のボタンに重なるので消す。ふわっと消えるように display ではなく opacity と visibility（visibility は消えきってから） */
-body:has(.entry__select input:checked) .back-fabs { opacity: 0; visibility: hidden; transition: opacity var(--t-base) ease, visibility 0s var(--t-base); }
-@media (prefers-reduced-motion: reduce) { body:has(.entry__select input:checked) .back-fabs { transition: none; } }
+.has-selected .back-fabs { opacity: 0; visibility: hidden; transition: opacity var(--t-base) ease, visibility 0s var(--t-base); }
+@media (prefers-reduced-motion: reduce) { .has-selected .back-fabs { transition: none; } }
 @media (min-width: 761px) { .table--entry .entry__kana input { width: 11em; } }
 
 /* 管理者のタイムテーブル編集: ドラッグ中はカードごと浮かせる（セルごとの背景・影は付けない） */

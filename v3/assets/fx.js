@@ -13,7 +13,7 @@
  *
  *  ■ スイッチ
  *    <html> に fx クラスが付いていなければ、何もしないで終わる。
- *    fx クラスを付けるかどうかは partials/header.php の <head> のスクリプトが決める（FX_MODE）。
+ *    fx クラスを付けるかどうかは partials/header.php の <head> のスクリプトが決める（$fxMode）。
  *    fx-lite が付いているときは、重い演出（傾き・光・紙吹雪の数）を減らす。
  *
  *  ■ 他の JS（app.js）とのつきあい方

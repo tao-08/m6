@@ -511,7 +511,7 @@ async function liveFilter(form) {
       document.querySelector('.hero').replaceWith(document.importNode(newHero, true));
       aside.querySelectorAll(':scope > :not(.stats-filter)').forEach((el) => el.remove());
       newAside.querySelectorAll(':scope > :not(.stats-filter)').forEach((el) => aside.append(document.importNode(el, true)));
-      setupPartnerBox();
+      window.setupPartnerBox?.(); // app_album.js
       targets().forEach((el) => el.classList.remove('is-updating'));
     };
     history.replaceState(null, '', location.pathname + query);

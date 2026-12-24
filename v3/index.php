@@ -279,7 +279,7 @@ render_header('ライブ一覧', 'lives');
     </div>
 <?php else: ?>
     <div class="toolbar">
-        <!-- data-year-slot: 縦にドラッグ（ホイール・↑↓キー）で年度を切り替えて、その年度の .year だけ表示する（assets/app.js） -->
+        <?php /* data-year-slot: 縦にドラッグ（ホイール・↑↓キー）で年度を切り替えて、その年度の .year だけ表示する（assets/app.js） */ ?>
         <div class="year-slot year-slot--live" data-year-slot tabindex="0" role="spinbutton" aria-label="年度で絞り込み" title="上下にドラッグで年度を切り替え">
             <div class="year-slot__reel">
                 <div class="year-slot__item" data-value="">すべて</div>
@@ -288,15 +288,15 @@ render_header('ライブ一覧', 'lives');
                 <?php endforeach; ?>
             </div>
         </div>
-        <!-- data-filter: 入力すると .live-card の data-text で絞り込む（assets/app.js） -->
+        <?php /* data-filter: 入力すると .live-card の data-text で絞り込む（assets/app.js） */ ?>
         <input type="search" autocomplete="off" class="search" placeholder="ライブ名・会場・メモで検索" data-filter=".live-card" aria-label="検索">
         <label class="check"><input type="checkbox" data-hide-far="#live-list"> 1ヶ月以上先を非表示</label>
         <a class="btn btn--primary" href="import">＋ 新規追加</a>
     </div>
-    <!-- .sorted-list: 並び替えボタンを、一番上の年度の見出しの右に重ねて置く（member.php の出演履歴と同じ） -->
+    <?php /* .sorted-list: 並び替えボタンを、一番上の年度の見出しの右に重ねて置く（member.php の出演履歴と同じ） */ ?>
     <div class="sorted-list sorted-list--live">
-    <!-- 並び替え: 押すたびに古い順 ⇔ 新しい順。年度の順と、年度の中のカード（.grid の中）の順を逆にする（assets/app_list.js の setupSortToggle）
-         最初は新しい順なので aria-pressed="false"（app.js は aria-pressed が true = 古い順 として扱う） -->
+    <?php /* 並び替え: 押すたびに古い順 ⇔ 新しい順。年度の順と、年度の中のカード（.grid の中）の順を逆にする（assets/app_list.js の setupSortToggle）
+         最初は新しい順なので aria-pressed="false"（app.js は aria-pressed が true = 古い順 として扱う） */ ?>
     <button type="button" class="btn btn--ghost btn--sm sorted-list__btn" data-sort-toggle="#live-list" data-sort-items=".grid" aria-pressed="false">新しい順 ↓</button>
     <div id="live-list">
     <?php foreach ($years as $year => $lives): ?>
@@ -307,8 +307,8 @@ render_header('ライブ一覧', 'lives');
                     $venues = array_unique(array_filter(array_column($live['days'], 'venue_name')));
                     // 絞り込みで当てる文字: ライブ名・会場・日程のメモ・バンドのメモ
                     $notes = array_filter(array_merge(array_column($live['days'], 'note'), array_column($live['days'], 'band_notes'))); ?>
-                    <!-- カードの中に YouTube のリンクを置くため、カード自体は <div> にする（<a> の中に <a> は入れられない）。
-                         ライブページへのリンクはライブ名の <a> で、CSS の ::after でカード全体に広げて押せるようにしている -->
+                    <?php /* カードの中に YouTube のリンクを置くため、カード自体は <div> にする（<a> の中に <a> は入れられない）。
+                         ライブページへのリンクはライブ名の <a> で、CSS の ::after でカード全体に広げて押せるようにしている */ ?>
                     <div class="card live-card"<?= isset($live['first_date']) && $live['first_date'] > $farFrom ? ' data-far' : '' ?>
                        data-text="<?= h($live['name'] . ' ' . implode(' ', $venues) . ' ' . implode(' ', $notes)) ?>">
                         <div class="live-card__head">

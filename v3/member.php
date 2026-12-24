@@ -482,10 +482,10 @@ render_header($member['name'], 'members');
 $filterHtml = stats_filter_form($sf, ['id' => $memberId], ' data-live'); ?>
 
 <?php if ($isMe): ?>
-<!-- 自分のプロフィールはアカウント設定でまとめて編集する -->
+<?php /* 自分のプロフィールはアカウント設定でまとめて編集する */ ?>
 <a class="card edit-box edit-box--link" href="account#member-profile"><?= icon('edit') ?> プロフィールを編集（アカウント設定）</a>
 <?php elseif (is_admin()): ?>
-<!-- 他の人のページの編集フォーム（管理者だけ）。<details> なので普段は閉じている -->
+<?php /* 他の人のページの編集フォーム（管理者だけ）。<details> なので普段は閉じている */ ?>
 <details class="card edit-box">
     <summary><?= icon('edit') ?> プロフィールを編集</summary>
     <form method="post" action="member_edit" class="form-grid edit-box__form" data-unsaved>
@@ -496,7 +496,7 @@ $filterHtml = stats_filter_form($sf, ['id' => $memberId], ' data-live'); ?>
         <label class="field field--wide"><span>ひとこと</span><textarea name="bio" rows="3" maxlength="100"><?= h($member['bio']) ?></textarea></label>
         <label class="field"><span>入部年度</span><input type="number" name="entry_year" min="1950" max="2100" value="<?= (int)$member['entry_year'] ?: '' ?>"></label>
         <?= profile_faculty_role_fields($pdo, $member) ?>
-        <!-- 退会済み（管理者だけ）。チェックを外すと何も送られないので、先に hidden の 0 を置いておく -->
+        <?php /* 退会済み（管理者だけ）。チェックを外すと何も送られないので、先に hidden の 0 を置いておく */ ?>
         <label class="check field--wide"><input type="hidden" name="retired" value="0"><input type="checkbox" name="retired" value="1"<?= (int)$member['retired'] === 1 ? ' checked' : '' ?>> 退会済み（メンバー一覧の「退会した人を表示しない」で隠れます）</label>
         <label class="field field--wide"><span>使っている音楽アプリ（マイアルバムのリンクをこのアプリで開きます）</span>
             <select name="music_app">
@@ -508,7 +508,7 @@ $filterHtml = stats_filter_form($sf, ['id' => $memberId], ' data-live'); ?>
         </label>
         <div class="form-actions field--wide"><button class="btn btn--primary btn--sm" type="submit">保存</button></div>
     </form>
-    <!-- 削除（管理者だけ）。出演記録がある人は消せない（member_delete.php でも止める） -->
+    <?php /* 削除（管理者だけ）。出演記録がある人は消せない（member_delete.php でも止める） */ ?>
     <?php if (!$history): ?>
         <form method="post" action="member_delete" class="form-actions" data-confirm="「<?= h($member['name']) ?>」を削除します。元に戻せません。よろしいですか？">
             <?= csrf_field() ?>
@@ -521,56 +521,56 @@ $filterHtml = stats_filter_form($sf, ['id' => $memberId], ' data-live'); ?>
 </details>
 <?php endif; ?>
 
-<!-- ===== マイアルバム ===== -->
-<!--
+<?php /* ===== マイアルバム ===== */ ?>
+<?php /*
     最初は先頭5枚（スマホは4枚）だけ見せて、「さらに表示」で全部（＋自分のページなら一番下に「アルバムを追加」）を出す。
     開け閉めは JS（assets/app_album.js の setupAlbumBox）が is-open クラスを付け外しする。
     <details> を使わないのは、閉じると中身が全部隠れてしまい「5枚だけ見せる」ができないため。
     JS が無いときは何も隠さない（JS が js-collapsible クラスを付けたときだけ CSS が隠す）。
     検索した直後・自分のページでまだ0枚のときは、最初から開いておく。
--->
+*/ ?>
 <section id="albums" class="card album-box<?= ($albumQuery !== '' || ($isMe && !$albums)) ? ' is-open' : '' ?>" data-album-box>
     <div class="album-head">
-        <!-- 見出しを押しても開け閉めできる（プロフィール編集の欄と同じ操作感）。aria-expanded: 開いているかを読み上げソフトに伝える -->
+        <?php /* 見出しを押しても開け閉めできる（プロフィール編集の欄と同じ操作感）。aria-expanded: 開いているかを読み上げソフトに伝える */ ?>
         <button type="button" class="album-box__toggle" data-album-toggle aria-expanded="false" aria-controls="albums">
             <span class="album-box__chevron" aria-hidden="true">▸</span>
             マイアルバム
-            <!-- data-album-count: 追加したとき JS が数を書き換える -->
+            <?php /* data-album-count: 追加したとき JS が数を書き換える */ ?>
             <span class="muted small" data-album-count><?= count($albums) ?> / <?= FAVORITE_ALBUM_LIMIT ?></span>
         </button>
         <?php if ($isMe): ?>
-            <!-- 並び替えは JS で動く（assets/app_album.js の setupAlbumSort）。JS が無いと並び替えられないので、案内は JS が出す -->
+            <?php /* 並び替えは JS で動く（assets/app_album.js の setupAlbumSort）。JS が無いと並び替えられないので、案内は JS が出す */ ?>
             <span class="album-sort__status muted small" data-album-sort-status role="status"></span>
         <?php endif; ?>
     </div>
 
     <?php if ($albums || $isMe): ?>
-        <!-- data-album-sort: 本人だけドラッグで並び替えできる。data-id は保存のときに送るキー（"spotify:ID" など） -->
-        <!-- 本人のページでは0枚でも空の <ul> を置いておく（ページ移動なしで追加したカードを入れる場所。空なら CSS で隠す） -->
+        <?php /* data-album-sort: 本人だけドラッグで並び替えできる。data-id は保存のときに送るキー（"spotify:ID" など） */ ?>
+        <?php /* 本人のページでは0枚でも空の <ul> を置いておく（ページ移動なしで追加したカードを入れる場所。空なら CSS で隠す） */ ?>
         <ul class="albums"<?= $isMe ? ' data-album-sort data-member-id="' . $memberId . '"' : '' ?>>
             <?php foreach ($albums as $i => $a): ?>
                 <li class="album" data-id="<?= h(album_key($a['source'], $a['album_id'])) ?>">
                     <span class="album__rank" aria-hidden="true"><?= $i + 1 ?></span>
-                    <!-- loading="lazy": 画面に近づくまで画像を読み込まない（30枚あっても最初の表示が重くならない） -->
-                    <!-- alt: 画像が出ないときや読み上げソフト用の説明文。img には必ず付けるのがマナー -->
+                    <?php /* loading="lazy": 画面に近づくまで画像を読み込まない（30枚あっても最初の表示が重くならない） */ ?>
+                    <?php /* alt: 画像が出ないときや読み上げソフト用の説明文。img には必ず付けるのがマナー */ ?>
                     <?php $k = album_key($a['source'], $a['album_id']); ?>
-                    <!-- array_key_exists: キーがあれば値が null でも true（isset は null だと false になるので、ここでは使えない） -->
+                    <?php /* array_key_exists: キーがあれば値が null でも true（isset は null だと false になるので、ここでは使えない） */ ?>
                     <?php $listenUrl = album_listen_url($viewerApp, $a, array_key_exists($k, $linkCache) ? $linkCache[$k] : false); ?>
                     <?php $openAttrs = album_open_attrs($a['title'], $a['release_year'] ? (int)$a['release_year'] : null, $a['artwork_url'], listen_app($viewerApp, $a['source']), $listenUrl, (string)$a['artist_name']); ?>
                     <?php if ($isMe): ?>
-                        <!-- 本人のページ: ジャケットはドラッグで並び替えるためのつかむ場所。動かさずに押すと、アルバムのモーダルが開く（assets/app_album.js の setupAlbumModal） -->
+                        <?php /* 本人のページ: ジャケットはドラッグで並び替えるためのつかむ場所。動かさずに押すと、アルバムのモーダルが開く（assets/app_album.js の setupAlbumModal） */ ?>
                         <img class="album__art" src="<?= h($a['artwork_url']) ?>" alt="<?= h($a['title']) ?> のジャケット" loading="lazy" width="600" height="600"<?= $openAttrs ?>>
                     <?php else: ?>
-                        <!-- 他の人のページ: ジャケットを押すとアルバムのモーダル。JS が動かないときは、そのまま聴くページへのリンク -->
-                        <!-- 下の文字リンクと行き先が同じなので、tabindex="-1" と aria-hidden でキーボード・読み上げでは1つ分にまとめる -->
+                        <?php /* 他の人のページ: ジャケットを押すとアルバムのモーダル。JS が動かないときは、そのまま聴くページへのリンク */ ?>
+                        <?php /* 下の文字リンクと行き先が同じなので、tabindex="-1" と aria-hidden でキーボード・読み上げでは1つ分にまとめる */ ?>
                         <a class="album__art-link" href="<?= h($listenUrl) ?>" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"<?= $openAttrs ?>>
                             <img class="album__art" src="<?= h($a['artwork_url']) ?>" alt="" loading="lazy" width="600" height="600">
                         </a>
                     <?php endif; ?>
-                    <!-- 文字の部分（タイトル・アーティスト・発売年）はまとめて1つのリンク。元のサービス（Spotify / Apple Music）のページへ飛ぶ -->
-                    <!-- target="_blank" は新しいタブで開く。rel="noopener": 開いた先のページから、このページを操作されないようにする（セットで付ける） -->
-                    <!-- 本人のページでドラッグで並び替えられるのはジャケットの部分だけ（リンクの上で押してもドラッグは始まらない。assets/app.js） -->
-                    <!-- アルバム名は聴くページへ、アーティスト名は押すとその名前で検索（リンクの中にリンクは入れられないので別々の <a>） -->
+                    <?php /* 文字の部分（タイトル・アーティスト・発売年）はまとめて1つのリンク。元のサービス（Spotify / Apple Music）のページへ飛ぶ */ ?>
+                    <?php /* target="_blank" は新しいタブで開く。rel="noopener": 開いた先のページから、このページを操作されないようにする（セットで付ける） */ ?>
+                    <?php /* 本人のページでドラッグで並び替えられるのはジャケットの部分だけ（リンクの上で押してもドラッグは始まらない。assets/app.js） */ ?>
+                    <?php /* アルバム名は聴くページへ、アーティスト名は押すとその名前で検索（リンクの中にリンクは入れられないので別々の <a>） */ ?>
                     <div class="album__meta">
                         <a class="album__title" href="<?= h($listenUrl) ?>" target="_blank" rel="noopener" title="<?= h($listenLabel($a)) ?> で聴く"<?= $openAttrs ?>><?= h($a['title']) ?></a>
                         <span class="muted small"><?= album_artist_links($a['artist_name']) ?><?php if ($a['release_year']): ?><span class="album__year"> · <?= (int)$a['release_year'] ?></span><?php endif; ?></span>
@@ -591,23 +591,23 @@ $filterHtml = stats_filter_form($sf, ['id' => $memberId], ' data-live'); ?>
         </ul>
     <?php endif; ?>
     <?php if (!$albums): ?>
-        <!-- data-album-empty: 1枚目を追加したとき JS が消す -->
+        <?php /* data-album-empty: 1枚目を追加したとき JS が消す */ ?>
         <?php // 意図的な口調。直さない（ui-wording の対象外） ?>
         <p class="muted" data-album-empty><?= $isMe ? 'まだ登録されていません。下の「アルバムを追加」から探してみよう' : 'まだ登録されていません' ?></p>
     <?php endif; ?>
 
-    <!-- 「さらに表示」/「閉じる」。文字と、出すかどうかは JS が決める（JS が無いときは全部見えているので要らない → hidden） -->
+    <?php /* 「さらに表示」/「閉じる」。文字と、出すかどうかは JS が決める（JS が無いときは全部見えているので要らない → hidden） */ ?>
     <button type="button" class="btn btn--ghost btn--sm album-box__more" data-album-more hidden>さらに表示</button>
 
     <?php if ($isMe): ?>
-    <!-- アルバムを追加: 自分のページだけ。マイアルバムを開いたときの一番下に出る -->
+    <?php /* アルバムを追加: 自分のページだけ。マイアルバムを開いたときの一番下に出る */ ?>
     <div class="album-search">
         <h3 class="album-search__title">アルバムを追加</h3>
         <?php if (count($albums) >= FAVORITE_ALBUM_LIMIT): ?>
             <p class="muted small">上限の<?= FAVORITE_ALBUM_LIMIT ?>枚に達しています。追加するにはどれかを削除してください。</p>
         <?php else: ?>
-            <!-- 検索は GET。送信すると member.php?id=..&album_q=.. に移動し、上の PHP が検索する -->
-            <!-- data-album-search: JS が動くときは移動せず、下の data-album-results の中身だけ差し替える（assets/app_album.js の setupAlbumSearch） -->
+            <?php /* 検索は GET。送信すると member.php?id=..&album_q=.. に移動し、上の PHP が検索する */ ?>
+            <?php /* data-album-search: JS が動くときは移動せず、下の data-album-results の中身だけ差し替える（assets/app_album.js の setupAlbumSearch） */ ?>
             <form method="get" action="member#albums" class="album-search__form" data-album-search>
                 <input type="hidden" name="id" value="<?= $memberId ?>">
                 <input class="search" type="search" autocomplete="off" name="album_q" value="<?= h($albumQuery) ?>" placeholder="アルバム名やアーティスト名で検索" maxlength="100" required>
@@ -634,8 +634,8 @@ $filterHtml = stats_filter_form($sf, ['id' => $memberId], ' data-live'); ?>
                             <?php if (isset($registered[album_key($r['source'], $r['album_id'])])): ?>
                                 <span class="pill">登録済み</span>
                             <?php else: ?>
-                                <!-- 送るのはキー（どのサービスの何番か）だけ。タイトルや画像URLはサーバー側で取り直す -->
-                                <!-- data-album-add: JS が動くときはページ移動せずに追加する（assets/app_album.js の setupAlbumAdd） -->
+                                <?php /* 送るのはキー（どのサービスの何番か）だけ。タイトルや画像URLはサーバー側で取り直す */ ?>
+                                <?php /* data-album-add: JS が動くときはページ移動せずに追加する（assets/app_album.js の setupAlbumAdd） */ ?>
                                 <form method="post" action="member_album_save" data-album-add>
                                     <?= csrf_field() ?>
                                     <input type="hidden" name="action" value="add">
@@ -647,7 +647,7 @@ $filterHtml = stats_filter_form($sf, ['id' => $memberId], ' data-live'); ?>
                         </li>
                     <?php endforeach; ?>
                 </ul>
-                <!-- 外部サービスの画像を使うので、出典を明記しておく -->
+                <?php /* 外部サービスの画像を使うので、出典を明記しておく */ ?>
                 <p class="muted small">検索結果・ジャケット画像: <?= $albumSource === 'spotify' ? 'Spotify' : 'iTunes Search API' ?></p>
             <?php endif; ?>
             </div>
@@ -661,7 +661,7 @@ $filterHtml = stats_filter_form($sf, ['id' => $memberId], ' data-live'); ?>
         <h2 class="section-title">出演履歴</h2>
         <?php if ($history): ?>
         <div class="toolbar history-toolbar">
-            <!-- 年度スロット: ライブ一覧（index.php）と同じ部品。data-year-slot の値 = 隠す対象（年度ごとの section） -->
+            <?php /* 年度スロット: ライブ一覧（index.php）と同じ部品。data-year-slot の値 = 隠す対象（年度ごとの section） */ ?>
             <div class="year-slot" data-year-slot="section[data-history-year]" tabindex="0" role="spinbutton" aria-label="年度で絞り込み" title="上下にドラッグで年度を切り替え">
                 <div class="year-slot__reel">
                     <div class="year-slot__item" data-value="">すべて</div>
@@ -670,15 +670,15 @@ $filterHtml = stats_filter_form($sf, ['id' => $memberId], ' data-live'); ?>
                     <?php endforeach; ?>
                 </div>
             </div>
-            <!-- 検索: .history__item の data-text で絞る（年度スロットは section、検索は li を隠すので、ぶつからない） -->
+            <?php /* 検索: .history__item の data-text で絞る（年度スロットは section、検索は li を隠すので、ぶつからない） */ ?>
             <input type="search" autocomplete="off" class="search" placeholder="ライブ名・バンド名・会場" data-filter=".history__item" aria-label="出演履歴を絞り込み">
         </div>
         <?php endif; ?>
-        <!-- .sorted-list: 並び替えボタンを、一番上の年度の見出しの右に重ねて置く（CSS の position: absolute）。
-             ボタンを #history-list の中に入れると、並び替えのときに一緒に動いてしまうので外に置く -->
+        <?php /* .sorted-list: 並び替えボタンを、一番上の年度の見出しの右に重ねて置く（CSS の position: absolute）。
+             ボタンを #history-list の中に入れると、並び替えのときに一緒に動いてしまうので外に置く */ ?>
         <div class="sorted-list sorted-list--history">
         <?php if ($history): ?>
-            <!-- 並び替え: 押すたびに新しい順 ⇔ 古い順（JS で並びを逆にするだけ。assets/app_list.js の setupSortToggle） -->
+            <?php /* 並び替え: 押すたびに新しい順 ⇔ 古い順（JS で並びを逆にするだけ。assets/app_list.js の setupSortToggle） */ ?>
             <?php // 楽器フィルター（トリのバンドがあれば🐔も）。lib/repository.php の inst_filter
             ?>
             <?= inst_filter(array_merge(...array_values($partsByBand)), '#history-list', (bool)array_filter($history, static fn($h) => $h['is_last']), '', (bool)$favBandIds, (bool)$mixIds) ?>
@@ -687,27 +687,27 @@ $filterHtml = stats_filter_form($sf, ['id' => $memberId], ' data-live'); ?>
         <div id="history-list">
         <?php foreach ($historyByYear as $year => $days): ?>
         <section class="history-year" data-history-year="<?= (int)$year ?>">
-        <!-- 年度は、年度が変わるところに見出しで1回だけ出す -->
+        <?php /* 年度は、年度が変わるところに見出しで1回だけ出す */ ?>
         <h3 class="history__year"><?= $year > 0 ? (int)$year . '<small>年度</small>' : '年度未設定' ?></h3>
         <ol class="history">
             <?php foreach ($days as $day): ?>
                 <?php $dayMine = (bool)array_filter($day['bands'], static fn($b) => isset($viewerBandIds[(int)$b['band_id']])); ?>
-                <!-- is-last: その日にトリをやった（左に青い線）/ is-mine: 見ている人も一緒に出た（赤枠）。live.php のバンドカードと同じ -->
+                <?php /* is-last: その日にトリをやった（左に青い線）/ is-mine: 見ている人も一緒に出た（赤枠）。live.php のバンドカードと同じ */ ?>
                 <li class="card history__item<?= $day['has_last'] ? ' is-last' : '' ?><?= $dayMine ? ' is-mine' : '' ?>"
                     data-text="<?= h($day['live_name'] . ' ' . $day['label'] . ' ' . ($day['venue_name'] ?? '') . ' ' . implode(' ', array_column($day['bands'], 'band_name'))) ?>">
                     <div class="history__when">
-                        <!-- カードには年度ではなく、実際に開催した年（2025年度の3月なら 2026年） -->
+                        <?php /* カードには年度ではなく、実際に開催した年（2025年度の3月なら 2026年） */ ?>
                         <span><?= $day['date'] ? date('Y', strtotime($day['date'])) . '年' : '' ?></span>
                         <span class="muted"><?= h(fmt_date($day['date'])) ?></span>
                         <?= upcoming_tag($day['date']) ?>
                     </div>
                     <div class="history__what">
                         <div class="history__place"><a href="live?id=<?= (int)$day['live_id'] ?>#day-<?= (int)$day['live_day_id'] ?>" class="muted small"><?= h($day['live_name']) ?> <?= h($day['label']) ?></a><?= $day['venue_name'] ? ' <span class="muted small">· <a href="venue?id=' . (int)$day['venue_id'] . '">' . h($day['venue_name']) . '</a></span>' : '' ?></div>
-                        <!-- その日に出たバンドを出演順に並べる。バンド名からバンド詳細へ -->
+                        <?php /* その日に出たバンドを出演順に並べる。バンド名からバンド詳細へ */ ?>
                         <ul class="history__bands">
                             <?php foreach ($day['bands'] as $b): ?>
                                 <li class="history__band" data-insts="<?= h(implode(' ', array_merge($b['is_last'] ? ['tori'] : [], isset($mixIds[(int)$b['band_id']]) ? ['mix'] : [], isset($favBandIds[(int)$b['band_id']]) ? ['fav'] : [], inst_tokens($partsByBand[(int)$b['band_id']] ?? [])))) ?>">
-                                    <!-- バンド名と、トリならその横に小さな🐔 -->
+                                    <?php /* バンド名と、トリならその横に小さな🐔 */ ?>
                                     <span class="history__name">
                                         <?php if ($favBandIds): // ❤ を付けたバンドが1つでもあれば、全バンドに同じ幅の枠を取る（バンド名の位置が❤の有無でずれない） ?><span class="history__fav"<?= isset($favBandIds[(int)$b['band_id']]) ? ' aria-label="お気に入り" title="お気に入り"' : ' aria-hidden="true"' ?>><?php if (isset($favBandIds[(int)$b['band_id']])): ?><?= icon('favorite', 'like__heart') ?><?php endif; ?></span><?php endif; ?>
                                         <a href="band?id=<?= (int)$b['band_id'] ?>"><?= h($b['band_name']) ?></a>
@@ -719,7 +719,7 @@ $filterHtml = stats_filter_form($sf, ['id' => $memberId], ' data-live'); ?>
                                         <?php if (isset($viewerBandIds[(int)$b['band_id']])): ?><span class="tag tag--mine history__mine">出演</span><?php endif; ?>
                                     </span>
                                     <span class="history__tags">
-                                        <!-- セットリスト登録済なら楽器ラベルの左に ✓、その後にそのバンドでのパート（Vo と Gt なら「Vo/Gt」1つ） -->
+                                        <?php /* セットリスト登録済なら楽器ラベルの左に ✓、その後にそのバンドでのパート（Vo と Gt なら「Vo/Gt」1つ） */ ?>
                                         <?= setlist_badge((int)$b['setlist_count'], (int)$b['song_count'], (int)$b['linked_count']) ?>
                                         <?php foreach ($partsByBand[(int)$b['band_id']] ?? [] as $p): ?><?= part_badge($p) ?><?php endforeach; ?>
                                     </span>
@@ -738,28 +738,28 @@ $filterHtml = stats_filter_form($sf, ['id' => $memberId], ' data-live'); ?>
     </section>
     <aside>
         <?= $filterHtml ?>
-        <!-- よく組むメンバー: マイアルバムと同じく、最初は上位5人だけ。見出しか「すべて表示」で全員を出す（JS: setupPartnerBox） -->
+        <?php /* よく組むメンバー: マイアルバムと同じく、最初は上位5人だけ。見出しか「すべて表示」で全員を出す（JS: setupPartnerBox） */ ?>
         <section id="partners" class="card album-box partner-box" data-partner-box>
             <div class="album-head">
                 <button type="button" class="album-box__toggle" data-partner-toggle aria-expanded="false" aria-controls="partners">
                     <span class="album-box__chevron" aria-hidden="true">▸</span>
                     よく組むメンバー
-                    <!-- 人数: 初期状態（退会者を隠す）の人数。チェックを切り替えると JS（data-partner-count）が書き換える -->
+                    <?php /* 人数: 初期状態（退会者を隠す）の人数。チェックを切り替えると JS（data-partner-count）が書き換える */ ?>
                     <span class="muted small"><span data-partner-count><?= count($partnersShown) ?></span>人</span>
                 </button>
             </div>
             <?php if ($hasRetiredPartner): ?>
-                <!-- 退会者を非表示（初期値はオン）。見出しの下、開いたときだけ出る（CSS: .partner-filter / JS: setupOnePartnerBox）。
-                     JS が動かないときは CSS が出さず、全員がそのまま見える -->
+                <?php /* 退会者を非表示（初期値はオン）。見出しの下、開いたときだけ出る（CSS: .partner-filter / JS: setupOnePartnerBox）。
+                     JS が動かないときは CSS が出さず、全員がそのまま見える */ ?>
                 <label class="check partner-filter" data-retired-filter>
                     <input type="checkbox" checked> 退会者を非表示
                 </label>
             <?php endif; ?>
             <?php if (!$partners): ?><p class="muted">まだいません</p><?php endif; ?>
-            <!-- 退会者を隠した結果 0 人になったとき用（JS が hidden を切り替える） -->
+            <?php /* 退会者を隠した結果 0 人になったとき用（JS が hidden を切り替える） */ ?>
             <p class="muted" data-partner-empty<?= (!$partners || $partnersShown) ? ' hidden' : '' ?>>現役のメンバーはいません</p>
-            <!-- 「1 [▸ 3回] 名前 … Dr × 3」（順位の数字は CSS）: ▸ と回数を押すと一緒に出たバンドを開け閉め、名前は今まで通り個人ページへのリンク
-                 （<summary> の中のリンクを押したときは、開け閉めせずにリンク先へ飛ぶ） -->
+            <?php /* 「1 [▸ 3回] 名前 … Dr × 3」（順位の数字は CSS）: ▸ と回数を押すと一緒に出たバンドを開け閉め、名前は今まで通り個人ページへのリンク
+                 （<summary> の中のリンクを押したときは、開け閉めせずにリンク先へ飛ぶ） */ ?>
             <?php
             // 順位は「今見えている人」の中で振る（退会者を隠したときに 1,2,4… と飛ばないように）。
             //   $partnersShown = 初期状態（退会者を隠す）で見える人。退会者の順位は全員での順位（チェックを外すと JS が振り直す）
@@ -779,9 +779,9 @@ $filterHtml = stats_filter_form($sf, ['id' => $memberId], ' data-live'); ?>
                             <summary>
                                 <span class="pill"><span class="partner__chevron" aria-hidden="true">▸</span><?= (int)$p['n'] ?>回</span>
                                 <a href="member?id=<?= (int)$p['member_id'] ?>"><?= h($p['name']) ?></a>
-                                <!-- 相手のよく組むメンバーで、この人が上位3位ならメダル（金・銀・銅） -->
+                                <?php /* 相手のよく組むメンバーで、この人が上位3位ならメダル（金・銀・銅） */ ?>
                                 <?php if (isset($partnerMedals[(int)$p['member_id']])): ?><?= partner_medal($partnerMedals[(int)$p['member_id']], $p['name']) ?><?php endif; ?>
-                                <!-- 一緒に組んだバンドで、その人が何を何回やったか -->
+                                <?php /* 一緒に組んだバンドで、その人が何を何回やったか */ ?>
                                 <?= part_marks($partnerTally[(int)$p['member_id']] ?? [], true, 'partbar--partner') ?>
                             </summary>
                             <dl class="partner__bands">
@@ -792,7 +792,7 @@ $filterHtml = stats_filter_form($sf, ['id' => $memberId], ' data-live'); ?>
                                             <a href="band?id=<?= (int)$b['band_id'] ?>"><?= h($b['band_name']) ?></a>
                                             <span class="partner__live">
                                                 <a class="muted small" href="live?id=<?= (int)$b['live_id'] ?>#day-<?= (int)$b['live_day_id'] ?>"><?= h($b['live_name']) ?> <?= h($b['label']) ?></a>
-                                                <!-- そのバンドでその人がやった楽器（ライブ名の右） -->
+                                                <?php /* そのバンドでその人がやった楽器（ライブ名の右） */ ?>
                                                 <?php foreach ($partnerParts[(int)$p['member_id']][(int)$b['band_id']] ?? [] as $pp): ?><?= part_badge($pp) ?><?php endforeach; ?>
                                             </span>
                                         </dd>
@@ -806,7 +806,7 @@ $filterHtml = stats_filter_form($sf, ['id' => $memberId], ' data-live'); ?>
             <button type="button" class="btn btn--ghost btn--sm album-box__more" data-partner-more hidden>すべて表示</button>
         </section>
 
-        <!-- よく演奏するアーティスト: 最初は上位3位だけ。見出しか「さらに表示」で10位まで出す（よく組むメンバーと同じ JS: setupPartnerBox） -->
+        <?php /* よく演奏するアーティスト: 最初は上位3位だけ。見出しか「さらに表示」で10位まで出す（よく組むメンバーと同じ JS: setupPartnerBox） */ ?>
         <section id="top-artists" class="card album-box partner-box top-artists" data-partner-box data-shown="3" data-more-label="さらに表示">
             <div class="album-head">
                 <button type="button" class="album-box__toggle" data-partner-toggle aria-expanded="false" aria-controls="top-artists">
@@ -820,7 +820,7 @@ $filterHtml = stats_filter_form($sf, ['id' => $memberId], ' data-live'); ?>
                 <?php foreach ($topArtists as $k => $a): ?>
                     <li data-rank="<?= $artistRanks[$k] ?>">
                         <a href="artist?id=<?= (int)$a['artist_id'] ?>"><?= h($a['name']) ?></a>
-                        <!-- そのアーティストの「よく演奏するメンバー」で、この人が上位3位ならメダル -->
+                        <?php /* そのアーティストの「よく演奏するメンバー」で、この人が上位3位ならメダル */ ?>
                         <?php if (isset($artistMedals[(int)$a['artist_id']])): ?><?= partner_medal($artistMedals[(int)$a['artist_id']], $a['name'], 'よく演奏するメンバー') ?><?php endif; ?>
                         <span class="pill"><?= (int)$a['n'] ?>回</span>
                     </li>

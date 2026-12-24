@@ -5,7 +5,7 @@
  *  ■ 設計のルール（後から見返す人へ）
  *    1. ここにある規則は、ぜんぶ `html.fx` で始める。
  *       <html> に fx クラスが付いていないとき（= 演出 OFF のとき）は、1行も効かない。
- *       → 元の見た目に戻したいときは「fx クラスを付けない」だけでよい（partials/header.php の FX_MODE）。
+ *       → 元の見た目に戻したいときは「fx クラスを付けない」だけでよい（partials/header.php の $fxMode）。
  *    2. `html.fx-lite` は軽量モード。重い演出（背景のゆらぎ・傾き・ぼかし・無限ループ）を止める。
  *    3. アニメーションの fill-mode は「backwards」だけ使う（forwards / both は使わない）。
  *       理由: 終わった後に transform が残ると、中の position: fixed の基準がずれて表示が壊れるため
@@ -18,7 +18,7 @@
  *    partials/header.php … fx クラスのスイッチ、この CSS と fx.js の読み込み
  *
  *  ■ 戻し方（3段階）
- *    A. 全員まとめて止める … header.php の FX_MODE を 'off' にして main へ反映
+ *    A. 全員まとめて止める … header.php の $fxMode を 'off' にして main へ反映
  *    B. 自分だけ止める    … ブラウザのコンソールで localStorage.setItem('fx','off')（'lite' で軽量）
  *    C. 完全に元へ         … git revert、またはタグ pre-fancy-motion へ戻す
  * =====================================================================

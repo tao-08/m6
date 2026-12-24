@@ -247,7 +247,7 @@ render_header('メンバー', 'members');
         <p class="eyebrow">Members</p>
         <h1 class="display">メンバー</h1>
     </div>
-    <!-- data-grade-count: 学年を切り替えたら JS が数え直す -->
+    <?php /* data-grade-count: 学年を切り替えたら JS が数え直す */ ?>
     <dl class="stats"><div><dt>出演者</dt><dd data-grade-count="played"><?= count($playedScores) ?></dd></div><div><dt>登録</dt><dd data-grade-count="all"><?= count($shown) ?></dd></div></dl>
 </section>
 
@@ -257,10 +257,10 @@ render_header('メンバー', 'members');
         <a class="btn btn--primary" href="member_new">＋ メンバーを追加</a>
     </div>
 <?php else: ?>
-    <!-- 学年の絞り込み。見た目は集計ページと同じ部品（.stats-filter）。
-         タブ・スロットを切り替えると、ページを読み直さずに JS が行を隠す（assets/app_list.js の setupGradeSlot） -->
+    <?php /* 学年の絞り込み。見た目は集計ページと同じ部品（.stats-filter）。
+         タブ・スロットを切り替えると、ページを読み直さずに JS が行を隠す（assets/app_list.js の setupGradeSlot） */ ?>
     <div class="card stats-filter no-print<?= $who === 'grade' ? ' is-grade' : '' ?>" data-grade-filter>
-        <!-- PC はタブ → スロット → 「退会者を非表示」を1行に、スマホはタブの下の段に スロット・退会者 を並べる（.stats-filter__line） -->
+        <?php /* PC はタブ → スロット → 「退会者を非表示」を1行に、スマホはタブの下の段に スロット・退会者 を並べる（.stats-filter__line） */ ?>
         <div class="stats-filter__line">
         <fieldset class="stats-filter__row">
             <div class="tabs tabs--filter" role="radiogroup" aria-label="学年">
@@ -275,14 +275,14 @@ render_header('メンバー', 'members');
             </div>
         </fieldset>
         <div class="stats-filter__sub">
-            <!-- data-grade-slot: 縦にドラッグ（ホイール・↑↓キー）で学年を切り替える。部品はライブ一覧の年度スロットと同じ
-                 .grade-slot-wrap: 学年別のときだけ幅を広げて出す（display: none にしないのでアニメーションできる。退会者のチェックも横にすべる） -->
+            <?php /* data-grade-slot: 縦にドラッグ（ホイール・↑↓キー）で学年を切り替える。部品はライブ一覧の年度スロットと同じ
+                 .grade-slot-wrap: 学年別のときだけ幅を広げて出す（display: none にしないのでアニメーションできる。退会者のチェックも横にすべる） */ ?>
             <div class="grade-slot-wrap">
                 <div class="year-slot year-slot--grade" data-grade-slot tabindex="0" role="spinbutton" aria-label="学年" title="上下にドラッグで学年を切り替え">
                     <div class="year-slot__reel">
-                        <!-- 学年の降順（上の学年 = 古い入学年度が上）。表のいつもの並びとそろえる -->
+                        <?php /* 学年の降順（上の学年 = 古い入学年度が上）。表のいつもの並びとそろえる */ ?>
                         <?php foreach (array_reverse($entryYears) as $y): $grade = grade_of($y); ?>
-                            <!-- 3年<small>'24</small> のように、学年と入学年度の下2桁 -->
+                            <?php /* 3年<small>'24</small> のように、学年と入学年度の下2桁 */ ?>
                             <?= grade_slot_item((string)$y, ($grade !== null ? h(grade_label($grade)) : '') . sprintf("<small>'%02d</small>", $y % 100), $slotValue) ?>
                         <?php endforeach; ?>
                         <?php if ($hasUnknown): ?>
@@ -292,7 +292,7 @@ render_header('メンバー', 'members');
                 </div>
             </div>
             <?php if ($hasRetired): // 退会した人が1人もいなければ、押しても何も変わらないので出さない ?>
-                <!-- data-hide-retired: 切り替えたら JS が行を隠し直す（setupGradeSlot） -->
+                <?php /* data-hide-retired: 切り替えたら JS が行を隠し直す（setupGradeSlot） */ ?>
                 <label class="small"><input type="checkbox" data-hide-retired<?= $hideRetired ? ' checked' : '' ?>> 退会者を非表示</label>
             <?php endif; ?>
             <?php if ($canNear):
@@ -309,14 +309,14 @@ render_header('メンバー', 'members');
     </div>
     <div class="empty card" data-grade-empty<?= $shown ? ' hidden' : '' ?>><p class="empty__title">この学年のメンバーはいません</p></div>
     <div class="card table-card" data-grade-table<?= $shown ? '' : ' hidden' ?>>
-        <!-- data-sort-clear: 見出しを押すたびに 最初の向き → 逆の向き → 解除（いつもの並び）。is-ranking: 出演・ライブ・トリで並べているとき（# に順位を出す） -->
+        <?php /* data-sort-clear: 見出しを押すたびに 最初の向き → 逆の向き → 解除（いつもの並び）。is-ranking: 出演・ライブ・トリで並べているとき（# に順位を出す） */ ?>
         <table class="table table--list table--members<?= $showRank ? ' is-ranking' : '' ?>" data-view="<?= $view ?>" data-client-sort data-sort-clear data-sort-current="<?= h($sort) ?>" data-dir-current="<?= h($sort === '' ? '' : $dir) ?>">
             <thead><tr>
                 <th class="num" data-rank-head><?= $showRank ? '#' : '' ?></th>
                 <?= sort_button_th('name', '名前', $sort, $dir, SORT_COLUMNS['name']) ?>
                 <?= sort_button_th('entry', '入学', $sort, $dir, SORT_COLUMNS['entry'], 'num') ?>
                 <th class="col-inst"><span class="th-inst">担当楽器<?= inst_filter($instParts, '.table--members', false, '.member-row') ?></span></th>
-                <th class="col-album"><span>マイアルバム Top5</span></th><!-- span で包む: 列を切り替える動きで、見出しの灰色の背景は動かさず、文字だけ流す -->
+                <th class="col-album"><span>マイアルバム Top5</span></th><?php /* span で包む: 列を切り替える動きで、見出しの灰色の背景は動かさず、文字だけ流す */ ?>
                 <?= sort_button_th('bands', '出演', $sort, $dir, SORT_COLUMNS['bands'], 'num col-count') ?>
                 <?= sort_button_th('lives', 'ライブ', $sort, $dir, SORT_COLUMNS['lives'], 'num col-count') ?>
                 <?= sort_button_th('headliners', 'トリ', $sort, $dir, SORT_COLUMNS['headliners'], 'num col-count') ?>
@@ -325,17 +325,17 @@ render_header('メンバー', 'members');
             <?php foreach ($list as $i => $r):
                 // # の順位は見えている人の中で数える
                 $rank = (int)$r['bands'] > 0 ? 1 + count(array_filter($playedScores, static fn($n) => $n > (int)$r[$rankCol])) : '—'; ?>
-                <!-- is-me: 自分の行はいつも背景を変える（一番上に固定するのは、いつもの並びのときだけ）
+                <?php /* is-me: 自分の行はいつも背景を変える（一番上に固定するのは、いつもの並びのときだけ）
                      data-entry / data-bands / data-score: 学年の絞り込みと順位の付け直しに使う（入学年度が不明なら空。data-score は順位を付ける列の値）
-                     data-retired: 退会済みの人だけ付ける（「退会した人を表示しない」で隠す） -->
+                     data-retired: 退会済みの人だけ付ける（「退会した人を表示しない」で隠す） */ ?>
                 <tr class="member-row<?= (int)$r['member_id'] === $myId ? ' is-me' : '' ?><?= $isShown($r) ? '' : ' is-grade-hidden' ?>" data-text="<?= h($r['name'] . ' ' . ($r['name_kana'] ?? '')) ?>"
                     data-entry="<?= $r['entry_year'] !== null ? (int)$r['entry_year'] : '' ?>" data-bands="<?= (int)$r['bands'] ?>" data-score="<?= (int)$r[$rankCol] ?>"
                     data-score-bands="<?= (int)$r['bands'] ?>" data-score-lives="<?= (int)$r['lives'] ?>" data-score-headliners="<?= (int)$r['headliners'] ?>"
                     data-pos="<?= h(json_encode($positions[$i])) ?>"<?= (int)$r['retired'] === 1 ? ' data-retired' : '' ?> data-insts="<?= h(implode(' ', $instsByMember[(int)$r['member_id']] ?? [])) ?>">
-                    <!-- data-rank: 学年で絞り込んだとき・並べ替えたとき JS が順位を書き直す目印。ランキングでないときは空 -->
+                    <?php /* data-rank: 学年で絞り込んだとき・並べ替えたとき JS が順位を書き直す目印。ランキングでないときは空 */ ?>
                     <td class="num muted" data-rank><?= $showRank ? $rank : '' ?></td>
                     <td><a href="member?id=<?= (int)$r['member_id'] ?>"<?= $r['rank'] ? ' class="strong"' : '' ?>><?= h($r['name']) ?></a><?= (int)$r['retired'] === 1 ? ' <span class="muted small">退会</span>' : '' ?></td>
-                    <!-- 2023 → '23（下2桁だけ。sprintf の %02d で 2005 → '05 のように0を残す） -->
+                    <?php /* 2023 → '23（下2桁だけ。sprintf の %02d で 2005 → '05 のように0を残す） */ ?>
                     <td class="num muted"><?= $r['entry_year'] !== null ? sprintf("'%02d", (int)$r['entry_year'] % 100) : '—' ?></td>
                     <td class="col-inst"><?= part_marks($instruments[(int)$r['member_id']] ?? [], false, 'partbar--cell', 3) ?></td>
                     <td class="col-album"><?= album_thumbs($topAlbums[(int)$r['member_id']] ?? []) ?></td>
@@ -351,7 +351,7 @@ render_header('メンバー', 'members');
             </tbody>
         </table>
     </div>
-    <!-- スマホだけ: 表の右側に出す列を切り替える（PC は全部の列が入るので出さない） -->
+    <?php /* スマホだけ: 表の右側に出す列を切り替える（PC は全部の列が入るので出さない） */ ?>
     <div class="tabs member-view-tabs no-print" data-member-view role="tablist" aria-label="表示する列">
         <?php foreach (['inst' => [inst_icon(), '楽器'], 'album' => ['<span class="icon-badge">' . icon('album') . icon('star', 'icon--fill icon-badge__mark') . '</span>', 'アルバム'], 'count' => [icon('insert_chart'), '出演数']] as $k => [$ic, $label]): ?>
             <button type="button" class="tab<?= $view === $k ? ' is-active' : '' ?>" role="tab" aria-selected="<?= $view === $k ? 'true' : 'false' ?>" data-view="<?= $k ?>" aria-label="<?= $label ?>" title="<?= $label ?>"><?= $ic ?></button>

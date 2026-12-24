@@ -1253,6 +1253,8 @@ function render_header(string $title, string $active = ''): void
 {
     $pageTitle = $title;
     $activeNav = $active;
+    require_once __DIR__ . '/page_scripts.php';
+    ob_start('page_scripts_insert'); // 最後まで溜めて、要る JS を決める。途中で exit しても、終わるときに送られる
     require __DIR__ . '/../partials/header.php';
 }
 

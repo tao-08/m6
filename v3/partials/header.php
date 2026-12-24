@@ -44,7 +44,7 @@ $nav = [
 ];
 ?>
 <!doctype html>
-<html lang="ja">
+<html lang="ja"<?= ROOT_CLASS_MARK ?>>
 <head>
     <meta charset="utf-8">
     <!-- viewport-fit=cover: iPhone の画面の端（下のホームバーの所）まで使う。
@@ -115,20 +115,23 @@ $nav = [
             try { if (window.frameElement && window.frameElement.matches('[data-shell-frame]')) document.documentElement.classList.add('in-shell'); } catch (e) { /* 別のサイトの中 */ }
         })();
     </script>
-    <!--
+    <?php
+    /*
         豪華な演出（assets/fx.css / assets/fx.js）のスイッチ。CSS が読み込まれる「前」に <html> にクラスを付ける。
-          FX_MODE … 'full'（全部盛り）/ 'lite'（軽量: 背景のゆらぎ・傾き・ぼかしを止める）/ 'off'（演出なし = 元の見た目）
+          $fxMode … 'full'（全部盛り）/ 'lite'（軽量: 背景のゆらぎ・傾き・ぼかしを止める）/ 'off'（演出なし = 元の見た目）
                     ★ 全員まとめて元に戻したいときは、ここを 'off' にして main へ反映（デプロイ）するだけ。
           個人の設定 … ブラウザのコンソールで localStorage.setItem('fx', 'off' か 'lite')。消すと元に戻る。
-                    （FX_MODE より重くはできない。FX_MODE が 'off' なら個人設定で 'full' にしても付かない）
+                    （$fxMode より重くはできない。$fxMode が 'off' なら個人設定で 'full' にしても付かない）
           自動で下げる場合 … 「視差効果を減らす」設定の端末は 'off'、通信節約モード・メモリ少なめの端末は 'lite'
           fx-noreveal … 位置の計算が大事な編集画面（セッティングシート・TAB譜・練習・スタジオ割・新規追加）では、
                         スクロールで出てくる演出だけ使わない
           fx-boot … 読み込み中のちらつき防止の仮の非表示。fx.js が外す。動かなくても 2.5 秒で必ず外れる
-    -->
+     */
+    $fxMode = 'off'; // 2026-11-03 いったん演出を止めて元の見た目に戻した（再開するときは 'full' か 'lite'。作業ブランチ claude/fancy-motion は 'full'）
+    if ($fxMode !== 'off'): // 止めている間は fx.css・fx.js も読まない ?>
     <script>
         (function () {
-            var FX_MODE = 'off'; // 2026-11-03 いったん演出を止めて元の見た目に戻した（再開するときは 'full' か 'lite'。作業ブランチ claude/fancy-motion は 'full'）
+            var FX_MODE = '<?= $fxMode ?>';
             var level = { off: 0, lite: 1, full: 2 };
             var mode = FX_MODE;
             try {
@@ -150,6 +153,7 @@ $nav = [
             }
         })();
     </script>
+    <?php endif; ?>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -159,20 +163,22 @@ $nav = [
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&icon_names=<?= h(implode(',', require __DIR__ . '/../lib/icon_names.php')) ?>&display=block" rel="stylesheet">
     <!-- ?v= はキャッシュ対策。ファイルの更新時刻が入る（lib/bootstrap.php の asset_url）ので、CSS・JS を変えても数字を上げなくてよい -->
     <link rel="stylesheet" href="<?= asset_url('assets/app.css') ?>">
-    <!-- 豪華な演出。app.css の「後」に読む（同じ強さの規則は後に書いたほうが勝つため）。全部 html.fx 始まりなので、fx クラスが無ければ効かない -->
+    <?php if ($fxMode !== 'off'): // 豪華な演出。app.css の「後」に読む（同じ強さの規則は後に書いたほうが勝つため）。全部 html.fx 始まり ?>
     <link rel="stylesheet" href="<?= asset_url('assets/fx.css') ?>">
+    <?php endif; ?>
     <?php if (($instCss = instrument_color_css()) !== ''): ?>
     <!-- 楽器の色（楽器の管理 instruments.php で変更した色）。中身は lib/bootstrap.php の instrument_color_css()。
          色は '#rrggbb' の形だけを通しているので、そのまま書き出して安全 -->
     <style><?= $instCss ?></style>
     <?php endif; ?>
-    <?php foreach (['app', 'app_motion', 'app_ui', 'app_songs', 'app_board', 'app_list', 'app_player', 'app_form', 'app_sortable', 'app_import', 'app_timetable', 'app_album', 'app_tutorial', 'app_admin'] as $appJs) : ?>
-    <script src="<?= asset_url('assets/' . $appJs . '.js') ?>" defer></script>
-    <?php endforeach; ?><!-- app.js を先頭に、分けたファイルを続けて読み込む -->
+    <?= PAGE_SCRIPTS_MARK // app.js と、このページに要る app_*.js（lib/page_scripts.php） ?>
+
     <?php if ($user && in_array(basename((string)($_SERVER['SCRIPT_NAME'] ?? ''), '.php'), VERSUS_TOAST_PAGES, true)): ?>
     <script src="<?= asset_url('assets/versus_toast.js') ?>" defer></script>
     <?php endif; ?>
-    <script src="<?= asset_url('assets/fx.js') ?>" defer></script><!-- 演出。app.js の「後」に動かす（defer は書いた順に動く） -->
+    <?php if ($fxMode !== 'off'): // 演出。app.js の「後」に動かす（defer は書いた順に動く） ?>
+    <script src="<?= asset_url('assets/fx.js') ?>" defer></script>
+    <?php endif; ?>
 </head>
 <body<?= embed_mode() ? ' class="is-embed"' : '' ?>>
 <?php if (!embed_mode()): // 埋め込み表示（モーダルの <iframe> の中）ではナビを出さない ?>

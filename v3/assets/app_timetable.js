@@ -23,23 +23,6 @@ function renumberSlots(tbody) {
   });
 }
 
-/**
- * ドラッグ中の自動スクロール: 指の高さ（getY。ドラッグが終わっていれば undefined）が画面の上端・下端に近いと、16ms ごとに 12px ずつスクロールして onScroll を呼ぶ。
- *   戻り値は setInterval の id（ドラッグが終わったら clearInterval）
- */
-function autoScrollWhileDragging(getY, onScroll) {
-  return setInterval(() => {
-    const y = getY();
-    if (y == null) return;
-    const edge = 60;
-    const dy = y < edge ? -12 : y > window.innerHeight - edge ? 12 : 0;
-    if (dy) {
-      window.scrollBy(0, dy);
-      onScroll();
-    }
-  }, 16);
-}
-
 /* ---------------------------------------------------------------------
  * タイムテーブルの行の並び替え（左端の ≡ をドラッグ。↑↓キーでも動く）
  *   時間の列（data-time のセル）は「何行目か」に固定: 行を動かしたら、時間のセルだけ元の位置の行に戻す。
