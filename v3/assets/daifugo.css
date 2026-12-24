@@ -30,7 +30,23 @@ main.container:has(.dfg-app[data-room]:not([data-room="0"])) { padding-top: 8px;
 /* 左・上・右の席で場を囲む */
 .dfg-table { display: grid; grid-template-columns: 72px minmax(0, 1fr) 72px; grid-template-areas: "top top top" "left field right"; grid-template-rows: auto 202px; gap: 4px; }
 .card.dfg-seat { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 4px 2px; font-size: var(--fs-sm); }
-.card.dfg-seat.is-turn, .dfg-self.is-turn { border-color: var(--accent); box-shadow: var(--ring); }
+/* 番の人: 太い赤枠を脈打たせ、名前を赤い地にする（階級の地の色の上でも読める） */
+.card.dfg-seat, .dfg-self { position: relative; }
+.is-turn:is(.dfg-seat, .dfg-self)::after { content: ""; position: absolute; inset: -2px; border: 3px solid var(--accent); border-radius: inherit; pointer-events: none; animation: dfg-turn 1s ease-in-out infinite alternate; }
+.dfg-seat.is-turn .dfg-name { padding: 0 6px; border-radius: var(--r-full); background: var(--accent); color: var(--on-accent); }
+@keyframes dfg-turn { from { opacity: 1; } to { opacity: .35; } }
+/* パスした席: 「パス」が弾んで出て、場が流れるまで薄いまま。自分の手札は次を考えられるよう、薄くしすぎない */
+.is-passed:is(.dfg-seat, .dfg-self)::before { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; background: var(--bg); opacity: .65; pointer-events: none; }
+.dfg-self.is-passed::before { opacity: .4; }
+.dfg-pass { position: absolute; top: 50%; left: 50%; z-index: 2; padding: 4px 10px; border-radius: var(--r-md); background: var(--text); color: var(--bg);
+  font-size: var(--fs-2xl); font-weight: 900; line-height: 1.2; white-space: nowrap; translate: -50% -50%; pointer-events: none; animation: dfg-pass 1.2s var(--ease-out) both; }
+@keyframes dfg-pass {
+  0% { opacity: 0; transform: scale(1.8); }
+  15% { opacity: 1; transform: scale(.92); }
+  25%, 80% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+@keyframes dfg-pass-still { 0%, 99% { opacity: 1; } 100% { opacity: 0; } }
 .card.dfg-seat--top { grid-area: top; flex-direction: row; flex-wrap: wrap; justify-content: center; column-gap: 8px; }
 .dfg-seat--top .dfg-name { max-width: 45%; }
 .dfg-seat--left { grid-area: left; }
@@ -88,4 +104,4 @@ button.dfg-card:disabled { cursor: default; }
 /* 薄くするのは選べない札だけ。透けると下の札の文字が重なるので、地を暗くする */
 .dfg-self.is-turn button.dfg-card:disabled { filter: brightness(.72); }
 .dfg-card.is-got::after { content: ""; position: absolute; left: 8px; bottom: 5px; width: 8px; height: 8px; border-radius: 50%; background: #2563eb; }
-@media (prefers-reduced-motion: reduce) { button.dfg-card { transition: none; } }
+@media (prefers-reduced-motion: reduce) { button.dfg-card { transition: none; } .is-turn:is(.dfg-seat, .dfg-self)::after { animation: none; } .dfg-pass { animation-name: dfg-pass-still; } }

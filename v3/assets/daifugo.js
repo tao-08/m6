@@ -117,6 +117,10 @@
 
   const myTurn = (s) => s.phase === 'play' && s.turn === s.me;
   const selecting = () => cur.phase === 'swap' && cur.swap.give > 0 && !cur.swap.done;
+  const stuck = (s) => myTurn(s) && s.can_pass && !s.todo && !s.playable.length; // 出せる札がない
+  const AUTO_PASS_MS = 1000;
+  const PASS_MS = 1200; // 「パス」の文字を出す時間（daifugo.css の dfg-pass と同じ）
+  const passedAt = new Map(); // 席 → パスした時刻（performance.now() の値）
   const need = () => (selecting() ? cur.swap.give : cur.todo ? cur.todo.n : 0); // 交換・渡す・捨てるで選ぶ枚数
 
   const viewOf = (s) => (s.phase === 'wait' ? waitView : s.phase === 'result' || s.phase === 'end' ? resultView : tableView);
@@ -127,6 +131,23 @@
     if (res.v <= prev.v || !last?.cards || last.by === res.me || JSON.stringify([last.by, last.cards]) === JSON.stringify([prev.last?.by, prev.last?.cards])) return;
     const backs = [...app.querySelectorAll(`[data-seat="${last.by}"] .dfg-back`)].slice(-last.cards.length);
     backs.forEach((b, i) => { b.dataset.fly = last.cards[i]; });
+  }
+
+  /** 前の返事のあとにパスした席を覚える。場が流れる最後のパスは passed がすぐ戻るので、最後の手（last）でも見る */
+  function markPassed(prev, res) {
+    if (!prev?.seats || res.v <= prev.v) return;
+    res.seats.forEach((s, i) => {
+      if ((s.passed && !prev.seats[i]?.passed) || (res.last?.by === i && !res.last.cards)) passedAt.set(i, performance.now());
+    });
+  }
+
+  /** パスした席に出す文字。描き直しても続きから動くよう、経過時間だけ進めておく */
+  function passMark(i) {
+    const ms = performance.now() - (passedAt.get(i) ?? -Infinity);
+    if (ms >= PASS_MS) return null;
+    const e = el('span', 'dfg-pass', 'パス');
+    e.style.animationDelay = `${-Math.round(ms)}ms`;
+    return e;
   }
 
   /** 新しい返事を描く。描いたら true */
@@ -149,11 +170,13 @@
     else if (myTurn(res)) sel.forEach((c) => { if (!res.playable.includes(c)) sel.delete(c); });
     const prev = cur;
     cur = res;
+    markPassed(prev, res);
     if (prev && prev.phase !== 'end' && res.phase === 'end') { finish(prev); return true; } // 開いたときに終わっていた部屋では演出しない
     if (prev?.phase === 'end' && res.phase !== 'end') gameEnd.clear(); // もう一度
     const animate = !!prev && viewOf(prev) === tableView && viewOf(res) === tableView;
     if (animate) tagPlayed(prev, res);
     render(animate);
+    if (stuck(res)) setTimeout(() => { if (!dead && cur.v === res.v) act('pass'); }, AUTO_PASS_MS); // オートパス
     return true;
   }
 
@@ -284,10 +307,10 @@
     }));
     fan.style.setProperty('--n', s.count);
     fan.setAttribute('aria-hidden', 'true');
-    const seat = el('div', `card dfg-seat dfg-seat--${pos}${rankClass(s)}${cur.turn === i ? ' is-turn' : ''}`,
+    const seat = el('div', `card dfg-seat dfg-seat--${pos}${rankClass(s)}${cur.turn === i ? ' is-turn' : ''}${s.passed ? ' is-passed' : ''}`,
       el('b', 'dfg-name', s.name),
       el('span', 'dfg-count', icon('playing_cards'), `${s.count}枚`),
-      status(s), fan);
+      status(s), fan, passMark(i));
     seat.dataset.seat = i;
     return seat;
   }
@@ -329,7 +352,7 @@
     actions.append(status(seats[me]));
 
     return [el('div', 'dfg-table', ...others, center), timeBar(), // 場は席より後ろに置き、飛ぶ札が上に来るようにする
-      el('div', `dfg-self${rankClass(seats[me])}${myTurn(cur) || selecting() ? ' is-turn' : ''}`, el('div', 'dfg-hand', ...cur.hand.map(handCard)), actions)];
+      el('div', `dfg-self${rankClass(seats[me])}${myTurn(cur) || selecting() ? ' is-turn' : ''}${seats[me].passed ? ' is-passed' : ''}`, el('div', 'dfg-hand', ...cur.hand.map(handCard)), actions, passMark(me))];
   }
 
   function waitView() {
