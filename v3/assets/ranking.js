@@ -3,6 +3,7 @@
  *    ・「月間」「ベストスコア」のタブの切り替え
  *    ・「すべて表示 / 畳む」（一覧ごと）
  *    ・API の返事（ranking / month_ranking / last_month_top）で一覧を描き直す: Ranking.render(root, data)
+ *    ・結果欄の文: Ranking.bestText(r)（自己ベスト更新）/ Ranking.rankText(r)（順位）。r は API の返事
  *  名前は textContent で入れる（HTML として解釈されない）。
  *  ブロックパズル・イントロクイズの JS より先に読み込む（どちらも defer で、並んだ順に実行される）
  * ===================================================================== */
@@ -122,6 +123,12 @@
     });
   }
 
-  window.Ranking = { fmt, render };
+  /** ベストスコアを超えたら「自己ベスト更新」、今月の記録だけ超えたら「今月の自己ベスト更新」。どちらでもなければ '' */
+  const bestText = (r) => (r?.best ? '自己ベスト更新' : r?.month_best ? '今月の自己ベスト更新' : '');
+
+  /** 月間とベストの順位を短く */
+  const rankText = (r) => [r.month_mine && `月間 ${r.month_mine.rank}位`, r.mine && `ベスト ${r.mine.rank}位`].filter(Boolean).join(' / ');
+
+  window.Ranking = { fmt, render, bestText, rankText };
   document.querySelectorAll('[data-ranking]').forEach(setup);
 })();

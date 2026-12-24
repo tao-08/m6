@@ -355,21 +355,16 @@
     st.over = true;
     await gameEnd.finish();
     showOver(r);
-    if (r.best || r.month_best) gameEnd.result('win', res.best.textContent);
-    else gameEnd.result(st.ranked ? 'lose' : 'even', `${fmt(r.score)}点`); // 絞り込み中は記録がないので、負けにしない
+    gameEnd.score(r, r.score, st.ranked); // 絞り込み中は記録がないので、負けにしない
   }
 
   function showOver(r) {
     stopAll();
     res.score.dataset.value = '0'; // 終了画面の点数は 0 から数える
     res.score.textContent = '0';
-    // 「自己ベスト更新」はベストスコアを超えたとき、「今月の自己ベスト更新」は今月の記録だけ超えたとき
-    res.best.hidden = !(r.best || r.month_best);
-    res.best.textContent = r.best ? '自己ベスト更新' : '今月の自己ベスト更新';
-    // 順位は月間とベストの両方を短く出す（ランキングに載らないラウンドは出さない）
-    res.rank.textContent = st.ranked
-      ? [r.month_mine && `月間 ${r.month_mine.rank}位`, r.mine && `ベスト ${r.mine.rank}位`].filter(Boolean).join(' / ')
-      : '';
+    res.best.textContent = Ranking.bestText(r);
+    res.best.hidden = !res.best.textContent;
+    res.rank.textContent = st.ranked ? Ranking.rankText(r) : ''; // ランキングに載らないラウンドは出さない
     if (rankBox) Ranking.render(rankBox, r);
     if (st.ranked) { setMine('month', r.month_mine); setMine('best', r.mine); }
     showScreen('over');

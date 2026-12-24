@@ -719,8 +719,7 @@
       // 記録の更新は送信の返事でわかる。返事が遅い・失敗したときは、点数だけ出す
       const r = await Promise.race([sent, new Promise((done) => { setTimeout(done, 1000); })]);
       if (g !== game || state !== 'over') return; // 待っている間に再開始された
-      if (r && (r.best || r.month_best)) gameEnd.result('win', res.best.textContent);
-      else gameEnd.result(r || !g.score ? 'lose' : 'even', `${fmt(g.score)}点`);
+      gameEnd.score(r, g.score, !!r || !g.score); // 0 点は送らないので、返事がなくても負け
     }
 
     function post(body) {
@@ -741,11 +740,9 @@
       try {
         const r = await post({ score: g.score, lines: g.lines, level: g.level });
         if (g !== game || state !== 'over') { renderRanking(r); return; } // 送信中に再開始された
-        // 「自己ベスト更新」はベストスコアを超えたとき、「今月の自己ベスト更新」は今月の記録だけ超えたとき
-        res.best.hidden = !(r.best || r.month_best);
-        res.best.textContent = r.best ? '自己ベスト更新' : '今月の自己ベスト更新';
-        // 順位は月間とベストの両方を短く出す
-        res.rank.textContent = [r.month_mine && '月間 ' + r.month_mine.rank + '位', r.mine && 'ベスト ' + r.mine.rank + '位'].filter(Boolean).join(' / ');
+        res.best.textContent = Ranking.bestText(r);
+        res.best.hidden = !res.best.textContent;
+        res.rank.textContent = Ranking.rankText(r);
         if (r.mine) app.dataset.best = String(r.mine.score);
         renderRanking(r);
         return r;

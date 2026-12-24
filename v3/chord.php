@@ -19,6 +19,7 @@ $rankingData = solo_rankings(db(), 'chord', (int)$user['user_id']);
 render_header('コード鍵盤', 'tools');
 ?>
 <link rel="stylesheet" href="<?= asset_url('assets/ranking.css') ?>">
+<link rel="stylesheet" href="<?= asset_url('assets/game_end.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/intro.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/solo_game.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/chord.css') ?>">
@@ -95,5 +96,6 @@ render_header('コード鍵盤', 'tools');
     <?php $rankingId = 'chord-ranking'; require __DIR__ . '/partials/ranking_card.php'; ?>
 </div>
 <script src="<?= asset_url('assets/ranking.js') ?>" defer></script>
+<script src="<?= asset_url('assets/game_end.js') ?>" defer></script>
 <script src="<?= asset_url('assets/chord.js') ?>" defer></script>
 <?php render_footer();

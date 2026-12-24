@@ -164,7 +164,7 @@
     if (dead) return;
     render();
     const mine = cur.phase === 'end' && cur.result.find((r) => r.seat === cur.me);
-    if (mine) gameEnd.result({ 1: 'win', 4: 'lose' }[mine.place] || 'even', `${mine.place}位`);
+    if (mine) gameEnd.result({ 1: 'win', 4: 'lose' }[mine.place] || 'draw', `${mine.place}位`);
   }
 
   function stop(message) {

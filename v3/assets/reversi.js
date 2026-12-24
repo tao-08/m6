@@ -12,7 +12,6 @@
   const STEP_MS = 500; // 手順を 1 つずつ見せる間隔（ミリ秒）
   const START = Array.from({ length: 64 }, (_, i) => (i === 27 || i === 36 ? 2 : i === 28 || i === 35 ? 1 : 0));
   const TITLES = { win: '勝ち', lose: '負け', draw: '引き分け' };
-  const KINDS = { win: 'win', lose: 'lose', draw: 'even' }; // 終わったときの演出（game_end.js）
 
   const $ = (sel) => app.querySelector(sel);
   const boardEl = $('[data-board]');
@@ -66,8 +65,8 @@
     const r = v.result;
     $('[data-title]').textContent = TITLES[r.outcome];
     $('[data-score]').textContent = r.outcome === 'win' ? Ranking.fmt(r.score) : '';
-    $('[data-best]').textContent = r.best ? '自己ベスト更新' : r.month_best ? '今月の自己ベスト更新' : '';
-    $('[data-rank]').textContent = [v.month_mine && `月間 ${v.month_mine.rank}位`, v.mine && `ベスト ${v.mine.rank}位`].filter(Boolean).join(' / ');
+    $('[data-best]').textContent = Ranking.bestText(r);
+    $('[data-rank]').textContent = Ranking.rankText(v);
     if (rankBox) Ranking.render(rankBox, v);
   }
 
@@ -110,7 +109,7 @@
         await gameEnd.finish('終局');
       }
       show(v);
-      if (v.over) gameEnd.result(KINDS[v.result.outcome], TITLES[v.result.outcome], $('[data-best]').textContent);
+      if (v.over) gameEnd.result(v.result.outcome, TITLES[v.result.outcome], $('[data-best]').textContent);
     } catch (e) {
       showError(e); // busy のままにして、再送信で取り直すまで盤を押せなくする
     }

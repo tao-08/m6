@@ -195,8 +195,8 @@ function minesInput(board, onPress, onFlag) {
     $('[data-title]').textContent = r.won ? 'クリア' : 'GAME OVER';
     $('[data-score]').textContent = r.won ? Ranking.fmt(r.score) : '';
     $('[data-seconds]').textContent = r.won ? `${r.seconds.toFixed(1)}秒` : '';
-    $('[data-best]').textContent = r.best ? '自己ベスト更新' : (r.month_best ? '今月の自己ベスト更新' : '');
-    $('[data-rank]').textContent = [g.month_mine && `月間 ${g.month_mine.rank}位`, g.mine && `ベスト ${g.mine.rank}位`].filter(Boolean).join(' / ');
+    $('[data-best]').textContent = Ranking.bestText(r);
+    $('[data-rank]').textContent = Ranking.rankText(g);
     resultBox.querySelectorAll('p').forEach((p) => { p.hidden = !p.textContent; });
     resultBox.hidden = false;
     if (rankBox) Ranking.render(rankBox, g);

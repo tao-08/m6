@@ -143,6 +143,7 @@ if (typeof module !== 'undefined') { module.exports = { chordNames }; }
   const showScreen = (name) => Object.entries(screens).forEach(([k, node]) => { node.hidden = k !== name; });
 
   function stopRound() {
+    gameEnd.clear();
     if (st) { cancelAnimationFrame(st.raf); clearTimeout(st.lead); }
     stopSound();
   }
@@ -254,13 +255,22 @@ if (typeof module !== 'undefined') { module.exports = { chordNames }; }
     answerBox.scrollIntoView({ block: 'nearest' });
   }
 
+  async function finish(round) {
+    if (round.over) return; // 「終了」の演出中にもう一度押された
+    round.over = true;
+    await gameEnd.finish();
+    if (st !== round) return; // 待っている間にタブを切り替えた
+    showOver(round.final);
+    gameEnd.score(round.final, round.final.score);
+  }
+
   function showOver(r) {
     stopRound();
     const res = (k) => quiz.querySelector(`[data-result="${k}"]`);
     res('score').textContent = fmt(r.score);
-    res('best').hidden = !(r.best || r.month_best);
-    res('best').textContent = r.best ? '自己ベスト更新' : '今月の自己ベスト更新';
-    res('rank').textContent = [r.month_mine && `月間 ${r.month_mine.rank}位`, r.mine && `ベスト ${r.mine.rank}位`].filter(Boolean).join(' / ');
+    res('best').textContent = Ranking.bestText(r);
+    res('best').hidden = !res('best').textContent;
+    res('rank').textContent = Ranking.rankText(r);
     Ranking.render(document.getElementById('chord-ranking'), r);
     showScreen('over');
   }
@@ -307,7 +317,7 @@ if (typeof module !== 'undefined') { module.exports = { chordNames }; }
     else if (act === 'retry') sendAnswer();
     else if (act === 'next' && st && st.answered) {
       stopSound();
-      if (st.final) showOver(st.final);
+      if (st.final) finish(st);
       else present(st.i + 1);
     } else if (act === 'again') toReady();
   });

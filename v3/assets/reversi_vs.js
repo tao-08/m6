@@ -61,7 +61,6 @@
 
   /* ---------- 部屋 ---------- */
   const TITLES = { win: '勝ち', lose: '負け', draw: '引き分け' };
-  const KINDS = { win: 'win', lose: 'lose', draw: 'even' }; // 終わったときの演出（game_end.js）
   const drawBoard = ReversiBoard($('[data-board]'), play);
   const passEl = $('[data-pass]');
   const timeEl = $('[data-time]');
@@ -98,7 +97,7 @@
     render();
     const { winner } = cur.result;
     const outcome = !winner ? 'draw' : cur.me === null || winner === cur.me ? 'win' : 'lose'; // 観戦は勝った側を祝う
-    gameEnd.result(KINDS[outcome], $('[data-title]').textContent, $('[data-best]').textContent);
+    gameEnd.result(outcome, $('[data-title]').textContent, $('[data-best]').textContent);
   }
 
   function render() {
@@ -157,9 +156,8 @@
     $('[data-title]').textContent = cur.me === null && r.winner ? `${cur.seats[r.winner].name}の勝ち` : TITLES[outcome];
     $('[data-reason]').textContent = r.reason === 'resign' ? '降参' : '';
     $('[data-score]').textContent = won ? Ranking.fmt(r.score) : '';
-    $('[data-best]').textContent = r.best ? '自己ベスト更新' : r.month_best ? '今月の自己ベスト更新' : '';
-    $('[data-rank]').textContent = won
-      ? [cur.month_mine && `月間 ${cur.month_mine.rank}位`, cur.mine && `ベスト ${cur.mine.rank}位`].filter(Boolean).join(' / ') : '';
+    $('[data-best]').textContent = Ranking.bestText(r);
+    $('[data-rank]').textContent = won ? Ranking.rankText(cur) : '';
     if (rankBox && !ranked) Ranking.render(rankBox, cur);
     ranked = true;
   }
