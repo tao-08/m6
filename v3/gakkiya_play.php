@@ -1,0 +1,87 @@
+<?php
+/**
+ * =====================================================================
+ *  gakkiya_play.php — たくさん稼げ！楽器屋バイト（CPU 3人と対戦するゲーム。tools.php から入る）
+ * =====================================================================
+ *  画面全体を使うので、共通のヘッダーとフッターは出さない。表示するだけ（POST を受けない）。記録は残さない。
+ *  assets/gakkiya/ … sim.js 試合の計算 / bot.js CPU / main.js 画面と操作 / guitars.js・shelves.js 絵
+ * =====================================================================
+ */
+declare(strict_types=1);
+require __DIR__ . '/lib/bootstrap.php';
+require_login();
+
+// import で読む JS にも更新時刻を付ける（.htaccess が JS を1年覚えさせるため）
+$imports = [];
+foreach (['sim', 'bot', 'guitars', 'shelves'] as $name) {
+    $imports["./assets/gakkiya/$name.js"] = './' . asset_url("assets/gakkiya/$name.js");
+}
+?>
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>たくさん稼げ！楽器屋バイト | <?= h(APP_NAME) ?></title>
+<link rel="stylesheet" href="<?= asset_url('assets/gakkiya/game.css') ?>">
+<script type="importmap"><?= json_encode(['imports' => $imports], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
+</head>
+<body>
+<div id="time" role="timer" aria-label="残り時間">2:00</div>
+
+<main id="play">
+  <canvas id="view" role="img" aria-label="楽器屋の店内"></canvas>
+  <div id="big" aria-live="polite"></div>
+</main>
+
+<ol id="scores" aria-label="金額"></ol>
+
+<div id="stick" hidden><i></i></div>
+<button type="button" id="action" aria-label="体当たり">
+  <svg id="iTackle" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5l8 7-8 7v-4H8V9h5zM2 8h4v2H2zM2 14h4v2H2z"/></svg>
+  <svg id="iThrow" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M3 20C4 11 10 6 16 6V2l6 6-6 6v-4c-5 0-10 3-13 10z"/></svg>
+</button>
+
+<section class="screen" id="start">
+  <div class="panel">
+    <h1><span>たくさん稼げ！</span>楽器屋バイト</h1>
+    <ul id="rules">
+      <li><canvas data-icon="guitar" role="img" aria-label="ギター"></canvas><b>300円</b></li>
+      <li><canvas data-icon="drum" role="img" aria-label="ドラム"></canvas><b>600円</b></li>
+      <li><canvas data-icon="other" role="img" aria-label="他の人の荷物"></canvas><b>半額</b></li>
+      <li><canvas data-icon="special" role="img" aria-label="特注品"></canvas><b>1000円</b></li>
+      <li><canvas data-icon="badge" aria-hidden="true"></canvas><b>店長の証<br>時給×3</b></li>
+    </ul>
+    <p>自分の印の荷物をカウンターへ。<br>自分以外の荷物を持ってくると半額もらえる。<br>時給は毎秒10円。</p>
+    <p class="keys">移動 WASD・矢印・スティック<br>投げる・体当たり スペース・丸ボタン</p>
+    <fieldset id="level">
+      <legend>CPUの強さ</legend>
+      <label><input type="radio" name="level" value="easy"><span>よわい</span></label>
+      <label><input type="radio" name="level" value="normal" checked><span>ふつう</span></label>
+      <label><input type="radio" name="level" value="hard"><span>つよい</span></label>
+    </fieldset>
+    <button type="button" class="go" id="begin">はじめる</button>
+    <a class="sub" href="tools?tab=game">ツールへ戻る</a>
+  </div>
+</section>
+
+<section class="screen" id="pause" hidden>
+  <div class="panel">
+    <h2>一時停止</h2>
+    <button type="button" class="go" id="resume">再開</button>
+  </div>
+</section>
+
+<section class="screen" id="result" hidden>
+  <div class="panel">
+    <h2>結果</h2>
+    <ol id="ranking"></ol>
+    <button type="button" class="go" id="again">もう一度</button>
+    <button type="button" class="sub" id="back">強さを選ぶ</button>
+    <a class="sub" href="tools?tab=game">ツールへ戻る</a>
+  </div>
+</section>
+
+<script type="module" src="<?= asset_url('assets/gakkiya/main.js') ?>"></script>
+</body>
+</html>

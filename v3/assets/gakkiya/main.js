@@ -1,0 +1,404 @@
+import * as S from './sim.js';
+import { botInput, createMemory } from './bot.js';
+import { INK, GOLD, GUITARS, GRETSCH, circle, box, drawGuitar } from './guitars.js';
+import { drawShelves } from './shelves.js';
+
+const COLORS = ['#d5493a', '#2f6fb5', '#4c8a3f', '#d99a1c'];
+const MARKS = ['●', '▲', '■', '◆'];
+const NAMES = ['あなた', 'CPU 1', 'CPU 2', 'CPU 3'];
+const $ = (id) => document.getElementById(id);
+// 外周の壁はほとんど映さず、店内を大きく見せる
+const CROP = 0.7, VIEW_W = S.W - CROP * 2, VIEW_H = S.H - CROP * 2;
+const ITEM_SCALE = 1.6;
+const ZOOM = 1.35; // 縦長の画面では拡大し、はみ出す左右は自分を追って動かす
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const canvas = $('view'), ctx = canvas.getContext('2d');
+const floorLayer = document.createElement('canvas');
+
+let game = S.createGame({ seed: 1 });
+let memories = [];
+let mode = 'menu'; // menu | count | play | pause | result
+let resumeTo = 'play';
+let countdown = 0, acc = 0, last = 0, unit = 20, shake = 0, clock = 0;
+let effects = [];
+
+// ---------- 描画の部品（単位はマス） ----------
+// 小さすぎる文字サイズはブラウザで崩れるので、拡大して描く
+function text(c, str, x, y, size, fill, stroke) {
+  c.save();
+  c.translate(x, y); c.scale(size / 32, size / 32);
+  c.font = '800 32px system-ui, sans-serif';
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  if (stroke) { c.strokeStyle = stroke; c.lineWidth = 6; c.lineJoin = 'round'; c.strokeText(str, 0, 0); }
+  c.fillStyle = fill; c.fillText(str, 0, 0);
+  c.restore();
+}
+// 印は文字だと書体ごとに上下へずれるので、図形で描く
+function drawMark(c, i, x, y, size, stroke) {
+  const r = size * 0.4;
+  c.save();
+  c.translate(x, y);
+  c.beginPath();
+  if (i === 0) c.arc(0, 0, r, 0, Math.PI * 2);
+  else if (i === 1) { c.moveTo(0, -r * 0.95); c.lineTo(r * 1.1, r * 0.95); c.lineTo(-r * 1.1, r * 0.95); c.closePath(); }
+  else if (i === 2) c.rect(-r * 0.9, -r * 0.9, r * 1.8, r * 1.8);
+  else { c.moveTo(0, -r * 1.2); c.lineTo(r * 1.2, 0); c.lineTo(0, r * 1.2); c.lineTo(-r * 1.2, 0); c.closePath(); }
+  if (stroke) { c.strokeStyle = stroke; c.lineWidth = size * 0.19; c.lineJoin = 'round'; c.stroke(); }
+  c.fillStyle = COLORS[i]; c.fill();
+  c.restore();
+}
+function ticket(c, x, y, color) {
+  box(c, x - 0.19, y - 0.19, 0.38, 0.38, '#fff');
+  drawMark(c, color, x, y, 0.34);
+}
+
+function drawSparkles(c) {
+  for (const [x, y, size, phase] of [[-0.5, -0.25, 0.17, 0], [0.12, -0.55, 0.13, 1.7], [0.58, 0.02, 0.18, 3.1], [0.2, 0.52, 0.14, 4.4], [-0.55, 0.36, 0.13, 5.4], [-0.12, -0.3, 0.11, 2.4]]) {
+    const r = size * (calm ? 0.8 : Math.max(0, Math.sin(clock * 3.5 + phase)));
+    if (r < 0.01) continue;
+    c.beginPath();
+    for (let n = 0; n < 8; n++) {
+      const a = n * Math.PI / 4, d = n % 2 ? r * 0.28 : r;
+      c.lineTo(x + Math.sin(a) * d, y - Math.cos(a) * d);
+    }
+    c.closePath();
+    c.lineJoin = 'round'; c.strokeStyle = '#e0a800'; c.lineWidth = 0.04; c.stroke();
+    c.fillStyle = '#fffbe0'; c.fill();
+  }
+}
+function drawDrum(c) {
+  const oval = (y, rx, ry, fill) => { c.fillStyle = fill; c.beginPath(); c.ellipse(0, y, rx, ry, 0, 0, Math.PI * 2); c.fill(); };
+  // 胴
+  oval(0.24, 0.4, 0.15, '#e9e4d8');
+  oval(0.2, 0.38, 0.14, '#b5382c');
+  c.fillRect(-0.38, -0.14, 0.76, 0.34);
+  // 締め具
+  c.strokeStyle = '#f6f1e6'; c.lineWidth = 0.045;
+  for (const x of [-0.27, 0, 0.27]) { c.beginPath(); c.moveTo(x, -0.05); c.lineTo(x, 0.31); c.stroke(); }
+  // 打面
+  oval(-0.14, 0.42, 0.17, '#cfc8b8');
+  oval(-0.16, 0.37, 0.135, '#fffdf6');
+  // スティック
+  c.strokeStyle = '#8a5a2b'; c.lineWidth = 0.06; c.lineCap = 'round';
+  for (const d of [-1, 1]) {
+    c.beginPath(); c.moveTo(d * 0.36, -0.42); c.lineTo(d * -0.12, -0.12); c.stroke();
+    circle(c, d * -0.12, -0.12, 0.045, '#8a5a2b');
+  }
+}
+function drawItem(c, item, x, y, scale = 1) {
+  c.save();
+  c.translate(x, y); c.scale(scale, scale);
+  if (item.kind === 'guitar') drawGuitar(c, GUITARS[item.id % GUITARS.length]);
+  else if (item.kind === 'drum') { c.save(); c.scale(0.82, 0.82); drawDrum(c); c.restore(); }
+  else { drawGuitar(c, GRETSCH); drawSparkles(c); }
+  // ボディが右下に来るので、ギターの伝票は左下に置く
+  if (item.color >= 0) ticket(c, item.kind === 'guitar' ? -0.27 : 0.27, item.kind === 'guitar' ? 0.36 : 0.27, item.color);
+  c.restore();
+}
+function drawBadge(c, x, y) {
+  box(c, x - 0.32, y - 0.2, 0.64, 0.4, GOLD);
+  box(c, x - 0.32, y - 0.09, 0.64, 0.04, '#8a6a0a', 0);
+  text(c, '★', x, y + 0.05, 0.34, '#fff', '#8a6a0a');
+}
+
+function drawSlime(p, x, y) {
+  const wob = p.moving && !calm ? Math.sin(clock * 16 + p.index) * 0.07 : 0;
+  const stunned = game.tick < p.stunUntil;
+  ctx.save();
+  ctx.translate(x, y);
+  if (p.index === 0) {
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.1;
+    ctx.beginPath(); ctx.ellipse(0, 0.3, 0.56, 0.28, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  if (game.tick < p.invulnUntil) ctx.globalAlpha = calm || Math.floor(clock * 10) % 2 ? 0.4 : 0.9;
+  // 足元を固定して伸び縮み
+  ctx.translate(0, 0.38);
+  ctx.scale(1 + wob + (p.dashing ? 0.15 : 0), 1 - wob - (stunned ? 0.25 : 0));
+  ctx.translate(0, -0.38);
+  ctx.fillStyle = COLORS[p.index];
+  ctx.beginPath();
+  ctx.moveTo(-0.45, 0.2);
+  ctx.bezierCurveTo(-0.45, -0.66, 0.45, -0.66, 0.45, 0.2);
+  ctx.bezierCurveTo(0.45, 0.46, -0.45, 0.46, -0.45, 0.2);
+  ctx.fill();
+  box(ctx, -0.26, 0.04, 0.52, 0.34, '#fbf7ee', 0.12);
+  drawMark(ctx, p.index, 0, 0.21, 0.24);
+  for (const side of [-0.15, 0.15]) {
+    const ex = side + p.fx * 0.13, ey = -0.17 + p.fy * 0.08;
+    if (stunned) text(ctx, '×', ex, ey, 0.26, INK);
+    else {
+      circle(ctx, ex, ey, 0.11, '#fff');
+      circle(ctx, ex + p.fx * 0.045, ey + p.fy * 0.045, 0.06, INK);
+    }
+  }
+  if (p.manager) {
+    drawBadge(ctx, -0.42, 0.06);
+    text(ctx, '♛', 0, -0.62, 0.55, GOLD, INK);
+  }
+  ctx.restore();
+}
+
+function drawFloor() {
+  const c = floorLayer.getContext('2d');
+  const k = canvas.height / VIEW_H;
+  floorLayer.width = Math.ceil(k * VIEW_W); floorLayer.height = canvas.height;
+  c.setTransform(k, 0, 0, k, -CROP * k, -CROP * k);
+  for (let y = 0; y < S.H; y++) {
+    c.fillStyle = y % 2 ? '#c99a66' : '#c29360';
+    c.fillRect(0, y, S.W, 1);
+    c.fillStyle = '#a9794a';
+    c.fillRect(0, y, S.W, 0.03);
+    for (let x = (y * 7) % 4 + 1; x < S.W; x += 4) c.fillRect(x, y, 0.03, 1);
+  }
+  // ベルトコンベア
+  box(c, S.SOURCE.x - 0.55, 1, 1.1, S.BELT_END_Y - 0.6, '#6d6259');
+  for (let y = 1.3; y < S.BELT_END_Y; y += 0.6) box(c, S.SOURCE.x - 0.45, y, 0.9, 0.12, '#837870');
+  box(c, S.SOURCE.x - 0.8, 0.1, 1.6, 0.95, '#3b342f');
+  S.COUNTERS.forEach((r, i) => {
+    c.globalAlpha = 0.4;
+    box(c, r.x, r.y, r.w, r.h, COLORS[i], 0.2);
+    c.globalAlpha = 1;
+    c.strokeStyle = COLORS[i]; c.lineWidth = 0.12;
+    c.strokeRect(r.x + 0.06, r.y + 0.06, r.w - 0.12, r.h - 0.12);
+    drawMark(c, i, r.x + r.w / 2, r.y + r.h / 2, 1.3, '#fbf7ee');
+  });
+  for (const w of S.WALLS) box(c, w.x, w.y, w.w, w.h, '#5a3f2b', 0.05);
+  drawShelves(c, S.SHELVES);
+}
+
+function render() {
+  const k = canvas.height / VIEW_H, wide = canvas.width / k;
+  const cam = Math.max(0, Math.min(VIEW_W - wide, game.players[0].x - CROP - wide / 2));
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(floorLayer, -cam * k, 0);
+  const jolt = calm ? 0 : shake * 0.25;
+  ctx.setTransform(k, 0, 0, k, (Math.sin(clock * 90) * jolt - CROP - cam) * k, (Math.cos(clock * 70) * jolt - CROP) * k);
+  for (const item of game.items) if (item.state !== 'held') {
+    if (item.state === 'air') circle(ctx, item.x, item.y + 0.3, 0.2, '#0004');
+    ctx.globalAlpha = item.state === 'belt' ? 0.55 : 1; // まだ拾えない
+    drawItem(ctx, item, item.x, item.y - (item.state === 'air' ? 0.2 : 0), ITEM_SCALE);
+    ctx.globalAlpha = 1;
+  }
+  if (game.badge.state === 'floor') drawBadge(ctx, game.badge.x, game.badge.y);
+  for (const p of [...game.players].sort((a, b) => a.y - b.y)) {
+    drawSlime(p, p.x, p.y);
+    if (p.item) {
+      // 上の端では頭上に置けないので、店の内側の横へずらす
+      const up = (p.manager ? 1.4 : 1) + (p.item.kind === 'drum' ? 0 : 0.25), lift = Math.min(up, p.y - CROP - 0.6);
+      drawItem(ctx, p.item, p.x + (up - lift) * (p.x < S.W / 2 ? 1 : -1), p.y - lift, ITEM_SCALE * 0.85);
+    }
+  }
+  for (const e of effects) {
+    ctx.globalAlpha = Math.min(1, e.life * 3);
+    if (e.text) text(ctx, e.text, e.x, e.y - (1 - e.life) * (calm ? 0 : 1), e.size, e.color, '#fff');
+    else for (let n = 0; n < 5; n++) {
+      const a = n * 1.26, d = calm ? 0.6 : 0.3 + (0.5 - e.life) * 2;
+      text(ctx, '★', e.x + Math.cos(a) * d, e.y + Math.sin(a) * d, 0.4, GOLD, INK);
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+function resize() {
+  const area = $('play');
+  unit = Math.max(1, Math.min(area.clientWidth / VIEW_W * ZOOM, area.clientHeight / VIEW_H));
+  const ratio = Math.min(devicePixelRatio || 1, 2);
+  const width = Math.min(area.clientWidth, unit * VIEW_W);
+  canvas.style.width = `${width}px`;
+  canvas.style.height = `${unit * VIEW_H}px`;
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(unit * VIEW_H * ratio);
+  drawFloor();
+}
+new ResizeObserver(resize).observe($('play'));
+
+// ---------- HUD ----------
+const chips = NAMES.map((name, i) => {
+  const li = document.createElement('li');
+  li.style.borderColor = COLORS[i];
+  const label = document.createElement('span'), money = document.createElement('b');
+  li.append(label, money);
+  $('scores').append(li);
+  return { label, money };
+});
+let held = null;
+
+function updateHud() {
+  const sec = Math.ceil(game.time);
+  $('time').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  const rank = S.ranks(game);
+  game.players.forEach((p, i) => {
+    chips[i].label.textContent = `${MARKS[i]}${i ? 'CPU' : 'あなた'} ${rank[i]}位`;
+    chips[i].money.textContent = `${p.money}円`;
+  });
+  const holding = !!game.players[0].item;
+  if (holding === held) return;
+  held = holding;
+  $('iThrow').toggleAttribute('hidden', !holding);
+  $('iTackle').toggleAttribute('hidden', holding);
+  $('action').setAttribute('aria-label', holding ? '投げる' : '体当たり');
+}
+
+function onEvent(e) {
+  if (e.type === 'deliver') {
+    const r = S.COUNTERS[e.player];
+    effects.push({ life: 1, x: r.x + r.w / 2, y: r.y + r.h / 2, text: `+${e.amount}`, size: 0.9, color: COLORS[e.player] });
+  } else if (e.type === 'hit') {
+    effects.push({ life: 0.5, x: e.x, y: e.y });
+    if (e.victim === 0 || e.by === 0) shake = 0.5;
+  } else if (e.type === 'badge' || e.type === 'special') {
+    effects.push({ life: 1.5, x: S.CENTER.x, y: S.CENTER.y - 1.2, text: e.type === 'badge' ? '店長の証' : '特注品', size: 1, color: '#8a6a0a' });
+  }
+}
+
+// ---------- 入力 ----------
+const keys = new Set();
+const KEYMAP = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+let pressed = false;
+let stick = null; // { id, x, y, dx, dy }
+let buttonId = null;
+
+function releaseInput() {
+  keys.clear();
+  pressed = false;
+  stick = null;
+  buttonId = null;
+  $('stick').hidden = true;
+  $('action').classList.remove('held');
+}
+addEventListener('keydown', (e) => {
+  if (mode !== 'play' && mode !== 'count') return;
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (!e.repeat) pressed = true;
+  } else if (KEYMAP[e.code]) {
+    e.preventDefault();
+    keys.add(e.code);
+  }
+});
+addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('blur', releaseInput);
+addEventListener('contextmenu', (e) => e.preventDefault());
+
+$('action').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  buttonId = e.pointerId;
+  pressed = true;
+  $('action').classList.add('held');
+});
+$('play').addEventListener('pointerdown', (e) => {
+  if (stick || e.pointerId === buttonId) return;
+  e.preventDefault();
+  stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
+  moveStick(e);
+  $('stick').style.left = `${e.clientX}px`;
+  $('stick').style.top = `${e.clientY}px`;
+  $('stick').hidden = false;
+});
+function moveStick(e) {
+  if (!stick || e.pointerId !== stick.id) return;
+  let dx = (e.clientX - stick.x) / 40, dy = (e.clientY - stick.y) / 40;
+  const d = Math.hypot(dx, dy);
+  if (d > 1) { dx /= d; dy /= d; }
+  stick.dx = d < 0.2 ? 0 : dx;
+  stick.dy = d < 0.2 ? 0 : dy;
+  $('stick').firstElementChild.style.transform = `translate(${dx * 33}px, ${dy * 33}px)`;
+}
+function endPointer(e) {
+  if (stick?.id === e.pointerId) { stick = null; $('stick').hidden = true; }
+  if (buttonId === e.pointerId) { buttonId = null; $('action').classList.remove('held'); }
+}
+addEventListener('pointermove', moveStick);
+addEventListener('pointerup', endPointer);
+addEventListener('pointercancel', endPointer);
+
+function myInput() {
+  let x = stick?.dx || 0, y = stick?.dy || 0;
+  for (const code of keys) { x += KEYMAP[code][0]; y += KEYMAP[code][1]; }
+  const d = Math.hypot(x, y);
+  if (d > 1) { x /= d; y /= d; }
+  const action = pressed;
+  pressed = false;
+  return { x, y, action };
+}
+
+// ---------- 進行 ----------
+function setMode(next) {
+  mode = next;
+  $('start').hidden = next !== 'menu';
+  $('pause').hidden = next !== 'pause';
+  $('result').hidden = next !== 'result';
+  $('big').textContent = '';
+}
+function begin() {
+  const seed = Date.now() | 0;
+  game = S.createGame({ seed });
+  const styles = ['delivery', 'tackle', 'badge'], level = document.querySelector('#level input:checked').value;
+  memories = [null, ...styles.map((_, i) => createMemory(seed + i + 1, styles[(i + (seed >>> 0)) % 3], level))];
+  effects = []; shake = 0; countdown = 3; acc = 0;
+  releaseInput();
+  document.activeElement?.blur();
+  setMode('count');
+}
+function finish() {
+  const rank = S.ranks(game);
+  $('ranking').replaceChildren(...[...game.players].sort((a, b) => b.money - a.money).map((p) => {
+    const li = document.createElement('li');
+    li.style.borderColor = COLORS[p.index];
+    const name = document.createElement('span'), money = document.createElement('span');
+    name.textContent = `${rank[p.index]}位 ${MARKS[p.index]} ${NAMES[p.index]}`;
+    money.textContent = `${p.money}円`;
+    li.append(name, money);
+    return li;
+  }));
+  releaseInput();
+  setMode('result');
+}
+function pause() {
+  releaseInput();
+  if (mode !== 'play' && mode !== 'count') return;
+  resumeTo = mode;
+  setMode('pause');
+}
+$('begin').addEventListener('click', begin);
+$('again').addEventListener('click', begin);
+$('back').addEventListener('click', () => { game = S.createGame({ seed: 1 }); effects = []; setMode('menu'); });
+$('resume').addEventListener('click', () => { document.activeElement?.blur(); setMode(resumeTo); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000 || 0);
+  last = now;
+  if (mode !== 'pause') {
+    clock += dt;
+    shake = Math.max(0, shake - dt * 2);
+    for (const e of effects) e.life -= dt;
+    effects = effects.filter((e) => e.life > 0);
+  }
+  if (mode === 'count') {
+    countdown -= dt;
+    $('big').textContent = String(Math.max(1, Math.ceil(countdown)));
+    if (countdown <= 0) { pressed = false; setMode('play'); }
+  } else if (mode === 'play') {
+    acc += dt;
+    while (acc >= S.DT && !game.over) {
+      acc -= S.DT;
+      S.step(game, game.players.map((p, i) => (p.bot ? botInput(game, i, memories[i]) : myInput())), S.DT);
+      game.events.forEach(onEvent);
+    }
+    if (game.over) finish();
+  }
+  updateHud();
+  render();
+  requestAnimationFrame(frame);
+}
+
+for (const icon of document.querySelectorAll('[data-icon]')) {
+  icon.width = icon.height = 88;
+  const c = icon.getContext('2d'), kind = icon.dataset.icon;
+  c.setTransform(70, 0, 0, 70, 42, 46);
+  if (kind === 'badge') { c.scale(1.4, 1.4); drawBadge(c, 0, 0); }
+  else drawItem(c, { id: kind === 'other' ? 1 : 0, kind: kind === 'other' ? 'guitar' : kind, color: kind === 'other' ? 1 : kind === 'special' ? -1 : 0 }, 0, 0);
+}
+resize();
+requestAnimationFrame(frame);
