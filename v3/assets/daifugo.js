@@ -149,7 +149,7 @@
     else if (myTurn(res)) sel.forEach((c) => { if (!res.playable.includes(c)) sel.delete(c); });
     const prev = cur;
     cur = res;
-    if (prev && prev.phase !== 'end' && res.phase === 'end') { finish(); return true; } // 開いたときに終わっていた部屋では演出しない
+    if (prev && prev.phase !== 'end' && res.phase === 'end') { finish(prev); return true; } // 開いたときに終わっていた部屋では演出しない
     if (prev?.phase === 'end' && res.phase !== 'end') gameEnd.clear(); // もう一度
     const animate = !!prev && viewOf(prev) === tableView && viewOf(res) === tableView;
     if (animate) tagPlayed(prev, res);
@@ -157,8 +157,15 @@
     return true;
   }
 
-  async function finish() {
+  async function finish(prev) {
+    // 最後の札を場に出したところを見せてから「終了」。終わった返事には場の札がないので、最後の手（last）から作る
+    const res = cur;
+    cur = { ...res, phase: 'play', field: res.last?.cards ? res.last : null };
+    tagPlayed(prev, res);
+    render(viewOf(prev) === tableView);
+    cur = res;
     ending = true;
+    if (!motion.reduced()) await new Promise((done) => { setTimeout(done, motion.ms('--t-slow')); }); // 札が滑り終わるまで
     await gameEnd.finish();
     ending = false;
     if (dead) return;
