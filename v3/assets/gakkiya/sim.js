@@ -276,7 +276,11 @@ export function step(game, inputs, dt = DT) {
   for (const p of order) {
     if (!p.dashing) continue;
     const q = game.players.find((o) => o !== p && t >= o.invulnUntil && Math.hypot(o.x - p.x, o.y - p.y) < R * 2 + 0.1);
-    if (q && hit(game, q, p.index, p.fx, p.fy)) p.dashing = false;
+    if (q && hit(game, q, p.index, p.fx, p.fy)) {
+      p.dashing = false;
+      // 奪った側も守る。守らないと、その場ですぐ取り返される
+      p.invulnUntil = t + ticks(RULES.invuln);
+    }
   }
   for (const item of game.items) moveItem(game, item, dt);
 

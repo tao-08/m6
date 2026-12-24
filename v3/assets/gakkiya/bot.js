@@ -1,5 +1,5 @@
 // CPU の入力を作る。game は読むだけで、乱数は memory に持つ。
-import { RULES, W, H, COUNTERS, CENTER, R, ITEM_R, SOURCE, BELT_END_Y, rand, inRect, touchesWall, speedOf } from './sim.js';
+import { DT, RULES, W, H, COUNTERS, CENTER, R, ITEM_R, SOURCE, BELT_END_Y, rand, inRect, touchesWall, speedOf } from './sim.js';
 
 export const STYLES = {
   delivery: { item: 1.3, tackle: 0.7, badge: 0.9 },
@@ -9,15 +9,16 @@ export const STYLES = {
 };
 
 // near: 体当たりに向かう距離（遠くまで追うと配達が止まり、かえって負ける） / keep: 証を持ち続けられると見込む秒数
+// rest: 体当たりした後と当てられた後に、次を狙わない秒数
 // smart: 荷物の止まる場所へ先回りし、カウンターへ投げ入れる / think・arm: 考え直す間隔と、押すまでの遅れ [最短, ばらつき]（1/60秒）
 export const LEVELS = {
-  easy: { near: Infinity, keep: 20, smart: false, think: [12, 13], arm: [8, 12] },
-  normal: { near: 2.5, keep: 8, smart: true, think: [12, 13], arm: [8, 12] },
-  hard: { near: 2.5, keep: 8, smart: true, think: [4, 4], arm: [2, 3] },
+  easy: { near: 2.5, rest: 8, keep: 8, smart: false, think: [70, 40], arm: [45, 30] },
+  normal: { near: 2.5, rest: 6, keep: 8, smart: true, think: [45, 30], arm: [30, 20] },
+  hard: { near: 2.5, rest: 0, keep: 8, smart: true, think: [4, 4], arm: [2, 3] },
 };
 
 export function createMemory(seed, style, level = 'normal') {
-  return { rng: seed | 0, style, level: LEVELS[level], goal: null, path: [], thinkAt: 0, armAt: 0, checkAt: 0, lastX: 0, lastY: 0, wanderUntil: 0, wx: 0, wy: 0 };
+  return { rng: seed | 0, style, level: LEVELS[level], goal: null, path: [], thinkAt: 0, armAt: 0, calmUntil: 0, checkAt: 0, lastX: 0, lastY: 0, wanderUntil: 0, wx: 0, wy: 0 };
 }
 
 const BLOCKED = Array.from({ length: W * H }, (_, i) => touchesWall(i % W + 0.5, Math.floor(i / W) + 0.5, 0.3));
@@ -105,6 +106,7 @@ function choose(game, p, m, dist) {
       add('item', item.id, value(item) * style.item, Math.max(belt ? arrival(item) : 0, toMe(at)) + FROM_HOME[me][cellOf(at)] / carry);
     }
     for (const q of game.players) {
+      if (game.tick < m.calmUntil) break;
       if (q === p || (!q.item && !q.manager) || game.tick < q.invulnUntil) continue;
       if (Math.hypot(q.x - p.x, q.y - p.y) > m.level.near) continue;
       let worth = 0, time = toMe(q) * 1.3 + 0.5;
@@ -130,6 +132,7 @@ export function botInput(game, i, m) {
   const p = game.players[i], input = { x: 0, y: 0, action: false };
   if (game.over) return input;
   const now = game.tick;
+  if (p.dashing || now < p.knockUntil) m.calmUntil = now + m.level.rest / DT;
 
   if (now >= m.thinkAt) {
     m.thinkAt = now + m.level.think[0] + Math.floor(rand(m) * m.level.think[1]);

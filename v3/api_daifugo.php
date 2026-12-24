@@ -3,7 +3,7 @@
  * =====================================================================
  *  api_daifugo.php — 大富豪の部屋と対戦の API（JSON を返す）
  * =====================================================================
- *  リクエスト（POST, JSON）: {"action": "list" | "create" | "join" | "leave" | "start" | "state" | "swap" | "play" | "give" | "pass" | "again", …}
+ *  リクエスト（POST, JSON）: {"action": "list" | "create" | "join" | "leave" | "start" | "state" | "swap" | "play" | "give" | "bomb" | "pass" | "again", …}
  *    create {games, rules} → {room} / leave {room} → {ok} / list → {rooms} / ほかは state と同じ返事
  *    state {room, v}: v が今の version と同じなら {v, left, away} だけ（wait の部屋はいつもすべて返す）
  *  エラー: {"error": "..."}（400 / 401 / 403 / 404 / 405 / 409 / 500）
@@ -102,7 +102,7 @@ try {
         api_ok(['room' => $id]);
     }
 
-    if (!in_array($action, ['join', 'leave', 'start', 'state', 'swap', 'play', 'give', 'pass', 'again'], true)) {
+    if (!in_array($action, ['join', 'leave', 'start', 'state', 'swap', 'play', 'give', 'bomb', 'pass', 'again'], true)) {
         dfg_fail(400, '送信内容が正しくありません');
     }
 
@@ -146,7 +146,7 @@ try {
     }
 
     $cards = $body['cards'] ?? [];
-    if (in_array($action, ['swap', 'play', 'give'], true) && (!is_array($cards) || !$cards || count($cards) > 54
+    if (in_array($action, ['swap', 'play', 'give', 'bomb'], true) && (!is_array($cards) || !$cards || count($cards) > 54
         || array_filter($cards, static fn($c) => !is_int($c) || $c < 0 || $c > 53) || count(array_unique($cards)) !== count($cards))) {
         dfg_fail(400, '送信内容が正しくありません');
     }
@@ -208,7 +208,7 @@ try {
         }
         $next = ['phase' => 'wait', 'games' => $s['games'], 'rules' => $s['rules']];
         $room = ['v' => dfg_save($pdo, $roomId, $room, $next), 'state' => $next];
-    } else { // swap / play / give / pass
+    } else { // swap / play / give / bomb / pass
         $seat = $s['phase'] === 'wait' ? false : array_search($userId, $s['seats'], true);
         $next = $seat === false ? '自分の番ではありません' : dfg_act($s, $seat, $action, $action === 'pass' ? [] : $cards, $now);
         if (is_string($next)) {

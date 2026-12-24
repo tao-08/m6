@@ -32,6 +32,7 @@ return [
     'auto_fix_high',
     'block',
     'bolt',
+    'bomb',
     'bookmark',
     'bookmark_add',
     'box',
