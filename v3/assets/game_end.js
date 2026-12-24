@@ -1,0 +1,72 @@
+/* =====================================================================
+ *  assets/game_end.js — ゲームが終わったときの演出（全ゲーム共通。見た目は game_end.css）
+ * =====================================================================
+ *  await gameEnd.finish()          … 「終了」の帯。消えたら続きへ（結果欄はこのあとに出す）
+ *  gameEnd.result(kind, text, sub) … 結果の帯。kind = win（紙吹雪）/ lose（暗転と揺れ）/ even（帯だけ）
+ *  gameEnd.clear()                 … 次のゲームを始めるときに、残っている演出を消す
+ *  操作はさえぎらない（pointer-events: none）。読み上げは各画面の結果欄に任せる。
+ *  「動きを減らす」設定では何も出さず、finish もすぐ終わる。
+ *  呼ぶのは終わった瞬間だけ。再読み込みやポーリングで終わった状態を描くときは呼ばない。
+ * ===================================================================== */
+const gameEnd = (() => {
+  'use strict';
+  const FINISH_MS = 800;
+  const RESULT_MS = 1200;
+  const CONFETTI_MS = 1800; // 紙吹雪が落ち切るまで（帯より長く残る）
+  const PIECES = 36;
+  const COLORS = ['#d90f0f', '#f39a3d', '#f7d774', '#2563eb', '#13915c', '#d6338a'];
+  const main = document.querySelector('main');
+  let layer = null;
+  let timer = 0;
+
+  function clear() {
+    clearTimeout(timer);
+    layer?.remove();
+    layer = null;
+    main?.classList.remove('is-game-end-shake');
+  }
+
+  function show(kind, text, sub, ms) {
+    clear();
+    layer = document.createElement('div');
+    layer.className = `game-end is-${kind}`;
+    layer.setAttribute('aria-hidden', 'true');
+    layer.style.setProperty('--ms', `${ms}ms`);
+    const band = document.createElement('div');
+    band.className = 'game-end__band';
+    [['b', text], ['span', sub]].forEach(([tag, t]) => {
+      if (!t) return;
+      const e = document.createElement(tag);
+      e.textContent = t;
+      band.append(e);
+    });
+    layer.append(band);
+    if (kind === 'win') layer.append(...Array.from({ length: PIECES }, confetti));
+    if (kind === 'lose') main?.classList.add('is-game-end-shake');
+    document.body.append(layer);
+    timer = setTimeout(clear, kind === 'win' ? CONFETTI_MS : ms);
+  }
+
+  function confetti(_, i) {
+    const p = document.createElement('i');
+    const set = (k, v) => p.style.setProperty(k, v);
+    set('left', `${Math.random() * 100}%`);
+    set('background', COLORS[i % COLORS.length]);
+    set('--dx', `${Math.random() * 160 - 80}px`);
+    set('--rot', `${Math.random() * 1080 - 540}deg`);
+    set('--delay', `${Math.random() * 400}ms`);
+    return p;
+  }
+
+  return {
+    clear,
+    finish() {
+      if (motion.reduced()) return Promise.resolve();
+      show('finish', '終了', '', FINISH_MS);
+      return new Promise((done) => { setTimeout(done, FINISH_MS); });
+    },
+    result(kind, text, sub = '') {
+      if (!motion.reduced()) show(kind, text, sub, RESULT_MS);
+    },
+  };
+})();

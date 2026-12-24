@@ -111,6 +111,7 @@
   let inflight = false;
   let busy = false;
   let dead = false;
+  let ending = false; // 「終了」の演出中。最後の場を出したまま、結果はまだ描かない
   let fails = 0;
   let deadline = 0; // 残り時間が切れる時刻（performance.now() の値）。0 = 時間制限なし
 
@@ -148,10 +149,22 @@
     else if (myTurn(res)) sel.forEach((c) => { if (!res.playable.includes(c)) sel.delete(c); });
     const prev = cur;
     cur = res;
+    if (prev && prev.phase !== 'end' && res.phase === 'end') { finish(); return true; } // 開いたときに終わっていた部屋では演出しない
+    if (prev?.phase === 'end' && res.phase !== 'end') gameEnd.clear(); // もう一度
     const animate = !!prev && viewOf(prev) === tableView && viewOf(res) === tableView;
     if (animate) tagPlayed(prev, res);
     render(animate);
     return true;
+  }
+
+  async function finish() {
+    ending = true;
+    await gameEnd.finish();
+    ending = false;
+    if (dead) return;
+    render();
+    const mine = cur.phase === 'end' && cur.result.find((r) => r.seat === cur.me);
+    if (mine) gameEnd.result({ 1: 'win', 4: 'lose' }[mine.place] || 'even', `${mine.place}位`);
   }
 
   function stop(message) {
@@ -184,7 +197,7 @@
   }
 
   async function act(action, extra = {}) {
-    if (busy) return;
+    if (busy || ending) return;
     busy = true;
     try {
       const res = await apiPost(API, { action, room, ...extra }, '通信に失敗しました');
@@ -354,6 +367,7 @@
   }
 
   function render(animate = false) {
+    if (ending) return;
     const key = document.activeElement?.dataset.k;
     const view = viewOf(cur);
     const draw = () => app.replaceChildren(...view());

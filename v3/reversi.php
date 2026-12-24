@@ -17,6 +17,7 @@ $rankingData = solo_rankings(db(), 'reversi', (int)$user['user_id']);
 render_header('リバーシ', 'tools');
 ?>
 <link rel="stylesheet" href="<?= asset_url('assets/ranking.css') ?>">
+<link rel="stylesheet" href="<?= asset_url('assets/game_end.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/solo_game.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/reversi.css') ?>">
 <h1 class="solo-sr">リバーシ</h1>
@@ -54,6 +55,7 @@ render_header('リバーシ', 'tools');
     <?php $rankingId = 'reversi-ranking'; require __DIR__ . '/partials/ranking_card.php'; ?>
 </div>
 <script src="<?= asset_url('assets/ranking.js') ?>" defer></script>
+<script src="<?= asset_url('assets/game_end.js') ?>" defer></script>
 <script src="<?= asset_url('assets/reversi_board.js') ?>" defer></script>
 <script src="<?= asset_url('assets/reversi.js') ?>" defer></script>
 <?php render_footer();

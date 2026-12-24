@@ -180,6 +180,7 @@ function minesInput(board, onPress, onFlag) {
     board.replaceChildren(...btns);
     btns.forEach((_, i) => paint(i));
     resultBox.hidden = true;
+    gameEnd.clear();
     frame.classList.remove('is-blast', 'is-ringing');
     const radio = levels.querySelector(`input[value="${view.level}"]`);
     radio.checked = true;
@@ -205,6 +206,7 @@ function minesInput(board, onPress, onFlag) {
    * ビッグマフを開けた: 大音量で鳴ったように盤を揺らし、開けたマスから同心円の波を広げる（動きは mines.css）。
    * 揺れ（is-blast）は1回、波（is-ringing）は次の盤を作るまで続く
    */
+  const BLAST_MS = 1100; // 揺れの時間（mines.css の is-blast と同じ）
   const WAVE_SPEED = 260; // 波が1秒に進む px
   const frame = $('.mines-scroll');
   frame.addEventListener('animationend', (e) => { if (e.target === frame) frame.classList.remove('is-blast'); });
@@ -257,7 +259,19 @@ function minesInput(board, onPress, onFlag) {
       const rest = cells.filter((i) => !nums.has(i));
       if (!rest.length) return;
       apply(await post({ action: 'open', game, cells: rest }));
-      if (g.over && !g.result.won) blast();
+      if (!g.over) return;
+      if (g.result.won) {
+        gameEnd.result('win', 'クリア', $('[data-best]').textContent);
+        return;
+      }
+      blast();
+      const lost = g;
+      resultBox.hidden = true; // 結果は揺れが終わってから
+      setTimeout(() => {
+        if (g !== lost) return; // 待っている間に次の盤になった
+        resultBox.hidden = false;
+        gameEnd.result('lose', '失敗');
+      }, motion.reduced() ? 0 : BLAST_MS);
     });
   }
 

@@ -33,6 +33,7 @@ function intro_mine_html(?array $mine): string
 render_header('イントロクイズ', 'tools');
 ?>
 <link rel="stylesheet" href="<?= asset_url('assets/ranking.css') ?>">
+<link rel="stylesheet" href="<?= asset_url('assets/game_end.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/intro.css') ?>">
 <h1 class="intro-sr">イントロクイズ</h1>
 <div class="intro-layout">
@@ -148,5 +149,6 @@ render_header('イントロクイズ', 'tools');
     <?php $rankingId = 'intro-ranking'; require __DIR__ . '/partials/ranking_card.php'; ?>
 </div>
 <script src="<?= asset_url('assets/ranking.js') ?>" defer></script>
+<script src="<?= asset_url('assets/game_end.js') ?>" defer></script>
 <script src="<?= asset_url('assets/intro.js') ?>" defer></script>
 <?php render_footer();

@@ -17,6 +17,7 @@ $rankingData = solo_rankings(db(), 'mines', (int)$user['user_id']);
 render_header('マフスイーパー', 'tools');
 ?>
 <link rel="stylesheet" href="<?= asset_url('assets/ranking.css') ?>">
+<link rel="stylesheet" href="<?= asset_url('assets/game_end.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/solo_game.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/mines.css') ?>">
 <h1 class="solo-sr">マフスイーパー</h1>
@@ -67,6 +68,7 @@ render_header('マフスイーパー', 'tools');
     <?php $rankingId = 'mines-ranking'; require __DIR__ . '/partials/ranking_card.php'; ?>
 </div>
 <script src="<?= asset_url('assets/ranking.js') ?>" defer></script>
+<script src="<?= asset_url('assets/game_end.js') ?>" defer></script>
 <script src="<?= asset_url('assets/mines.js') ?>" defer></script>
 <script src="<?= asset_url('assets/mines_tutorial.js') ?>" defer></script>
 <?php render_footer();

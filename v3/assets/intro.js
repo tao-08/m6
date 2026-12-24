@@ -346,8 +346,17 @@
   function next() {
     if (!st || !st.answered) return;
     players[st.i % 2].pause();
-    if (st.final) { showOver(st.final); return; }
+    if (st.final) { finish(st.final); return; }
     present(st.i + 1, st.next);
+  }
+
+  async function finish(r) {
+    if (st.over) return; // 「終了」の演出中にもう一度押された
+    st.over = true;
+    await gameEnd.finish();
+    showOver(r);
+    if (r.best || r.month_best) gameEnd.result('win', res.best.textContent);
+    else gameEnd.result(st.ranked ? 'lose' : 'even', `${fmt(r.score)}点`); // 絞り込み中は記録がないので、負けにしない
   }
 
   function showOver(r) {
@@ -414,7 +423,7 @@
     if (act === 'start') start();
     else if (act === 'next') next();
     else if (act === 'retry') sendAnswer();
-    else if (act === 'again') { stopAll(); showScreen('ready'); }
+    else if (act === 'again') { stopAll(); gameEnd.clear(); showScreen('ready'); }
     else if (act === 'scope') scopeDlg.showModal();
     else if (act === 'scope-close') scopeDlg.close();
     else if (act === 'scope-reset') {

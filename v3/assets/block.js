@@ -655,6 +655,7 @@
     }
 
     function start() {
+      gameEnd.clear();
       game = new Game();
       game.onClear = showClear;
       state = 'playing';
@@ -702,7 +703,8 @@
     const btnRetry = $('[data-act="retry"]');
     const rankBox = document.getElementById('block-ranking'); // タブ・畳む・描き直しは assets/ranking.js（partials/ranking_card.php）
 
-    function finish() {
+    async function finish() {
+      const g = game;
       state = 'over';
       cancelAnimationFrame(raf);
       resetInput();
@@ -711,8 +713,14 @@
       res.err.hidden = true;
       btnRetry.hidden = true;
       res.rank.textContent = '';
+      const sent = submit();
+      await gameEnd.finish();
       showScreen('over');
-      submit();
+      // 記録の更新は送信の返事でわかる。返事が遅い・失敗したときは、点数だけ出す
+      const r = await Promise.race([sent, new Promise((done) => { setTimeout(done, 1000); })]);
+      if (g !== game || state !== 'over') return; // 待っている間に再開始された
+      if (r && (r.best || r.month_best)) gameEnd.result('win', res.best.textContent);
+      else gameEnd.result(r || !g.score ? 'lose' : 'even', `${fmt(g.score)}点`);
     }
 
     function post(body) {
@@ -740,6 +748,7 @@
         res.rank.textContent = [r.month_mine && '月間 ' + r.month_mine.rank + '位', r.mine && 'ベスト ' + r.mine.rank + '位'].filter(Boolean).join(' / ');
         if (r.mine) app.dataset.best = String(r.mine.score);
         renderRanking(r);
+        return r;
       } catch (e) {
         if (g !== game || state !== 'over') return;
         res.rank.textContent = '';

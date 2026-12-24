@@ -61,6 +61,7 @@
 
   /* ---------- 部屋 ---------- */
   const TITLES = { win: '勝ち', lose: '負け', draw: '引き分け' };
+  const KINDS = { win: 'win', lose: 'lose', draw: 'even' }; // 終わったときの演出（game_end.js）
   const drawBoard = ReversiBoard($('[data-board]'), play);
   const passEl = $('[data-pass]');
   const timeEl = $('[data-time]');
@@ -75,14 +76,29 @@
   let fails = 0;
   let deadline = 0; // 残り時間が切れる時刻（performance.now() の値）
   let ranked = false;
+  let ending = false; // 「終了」の演出中。結果欄はまだ出さない
 
   function apply(res) {
     if (cur && res.v < cur.v) return; // 操作より先に送ったポーリングの古い返事
     if ('left' in res) deadline = res.left === null ? 0 : performance.now() + res.left;
+    const ended = cur && cur.phase !== 'end' && res.phase === 'end'; // 開いたときに終わっていた対局では演出しない
     if (res.phase) cur = res;
     else if (cur && res.v === cur.v) [1, 2].forEach((side) => { cur.seats[side].away = res.away[side]; });
     else return;
+    if (ended) finish();
+    else render();
+  }
+
+  async function finish() {
+    ending = true;
     render();
+    await gameEnd.finish();
+    ending = false;
+    if (dead) return;
+    render();
+    const { winner } = cur.result;
+    const outcome = !winner ? 'draw' : cur.me === null || winner === cur.me ? 'win' : 'lose'; // 観戦は勝った側を祝う
+    gameEnd.result(KINDS[outcome], $('[data-title]').textContent, $('[data-best]').textContent);
   }
 
   function render() {
@@ -131,7 +147,8 @@
     $('[data-watching]').hidden = me !== null;
     $('[data-watch-home]').hidden = me !== null;
 
-    if (phase === 'end') showResult(result);
+    if (ending) $('[data-result]').hidden = true;
+    else if (phase === 'end') showResult(result);
   }
 
   function showResult(r) {

@@ -12,6 +12,7 @@
   const STEP_MS = 500; // 手順を 1 つずつ見せる間隔（ミリ秒）
   const START = Array.from({ length: 64 }, (_, i) => (i === 27 || i === 36 ? 2 : i === 28 || i === 35 ? 1 : 0));
   const TITLES = { win: '勝ち', lose: '負け', draw: '引き分け' };
+  const KINDS = { win: 'win', lose: 'lose', draw: 'even' }; // 終わったときの演出（game_end.js）
 
   const $ = (sel) => app.querySelector(sel);
   const boardEl = $('[data-board]');
@@ -104,7 +105,12 @@
           draw(3 - step.by, step.at);
         }
       }
+      if (v.over) {
+        draw(0, v.last);
+        await gameEnd.finish();
+      }
       show(v);
+      if (v.over) gameEnd.result(KINDS[v.result.outcome], TITLES[v.result.outcome], $('[data-best]').textContent);
     } catch (e) {
       showError(e); // busy のままにして、再送信で取り直すまで盤を押せなくする
     }
@@ -130,7 +136,7 @@
     }
   });
   $('[data-act="retry"]').addEventListener('click', () => sync(true));
-  $('[data-act="again"]').addEventListener('click', () => show(null));
+  $('[data-act="again"]').addEventListener('click', () => { gameEnd.clear(); show(null); });
 
   draw(0);
   sync(false); // 再読み込みしたときは、途中の対局の続きから

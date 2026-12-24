@@ -21,6 +21,7 @@ $mine = $rankingData['mine'];
 render_header('ブロックパズル', 'tools');
 ?>
 <link rel="stylesheet" href="<?= asset_url('assets/ranking.css') ?>">
+<link rel="stylesheet" href="<?= asset_url('assets/game_end.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/block.css') ?>">
 <h1 class="block-sr">ブロックパズル</h1>
 <div class="block-layout">
@@ -129,5 +130,6 @@ $gestureRows = ['tapL' => '左半分タップ', 'tapR' => '右半分タップ', 
     </div>
 </dialog>
 <script src="<?= asset_url('assets/ranking.js') ?>" defer></script>
+<script src="<?= asset_url('assets/game_end.js') ?>" defer></script>
 <script src="<?= asset_url('assets/block.js') ?>" defer></script>
 <?php render_footer();

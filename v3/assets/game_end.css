@@ -1,0 +1,35 @@
+/* ゲームが終わったときの演出（assets/game_end.js）。動かすのは transform と opacity だけ */
+.game-end { position: fixed; inset: 0; z-index: 50; display: grid; align-items: center; overflow: hidden; pointer-events: none; }
+.game-end__band { display: grid; justify-items: center; gap: 4px; padding: 18px 12px; text-align: center; overflow-wrap: anywhere;
+  background: var(--text); color: var(--bg); animation: game-end-band var(--ms) var(--ease-out) both; }
+.game-end__band b { font-size: clamp(30px, 9vw, 72px); font-weight: 900; line-height: 1.15; animation: game-end-text var(--ms) var(--ease-out) both; }
+.game-end__band span { font-size: var(--fs-xl); font-weight: 800; }
+.game-end.is-win .game-end__band { background: var(--accent); color: var(--on-accent); }
+.game-end.is-lose .game-end__band { background: #14131a; color: #ffb4bd; }
+.game-end.is-lose::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(0 0 0 / .6); animation: game-end-dim var(--ms) ease both; }
+.game-end i { position: absolute; top: -16px; width: 8px; height: 13px; border-radius: 2px; animation: game-end-fall 1.4s ease-in var(--delay) both; }
+.is-game-end-shake { animation: game-end-shake .5s linear; }
+
+@keyframes game-end-band {
+  0% { transform: translateX(-100%); }
+  18%, 85% { transform: none; }
+  100% { transform: translateX(100%); }
+}
+@keyframes game-end-text {
+  0%, 10% { opacity: 0; transform: scale(2); }
+  30% { opacity: 1; transform: scale(.94); }
+  40%, 100% { opacity: 1; transform: none; }
+}
+@keyframes game-end-dim { 0%, 100% { opacity: 0; } 15%, 80% { opacity: 1; } }
+@keyframes game-end-fall {
+  0% { transform: none; }
+  100% { transform: translate(var(--dx), 105vh) rotate(var(--rot)); }
+}
+@keyframes game-end-shake {
+  0%, 100% { transform: none; }
+  15% { transform: translate(-10px, 4px); }
+  30% { transform: translate(9px, -4px); }
+  45% { transform: translate(-7px, 3px); }
+  60% { transform: translate(5px, -2px); }
+  80% { transform: translate(-3px, 1px); }
+}
