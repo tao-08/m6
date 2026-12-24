@@ -1,6 +1,6 @@
 // 楽器の絵。items.webp は横4×縦3で、0〜7 がエレキ、8 がグレッチ、9・10 がアコギ、11 がドラム。単位は1マス
 export const INK = '#33261c', GOLD = '#e8b923';
-const TILT = -25 * Math.PI / 180; // ネックは左上
+const TILT = 25 * Math.PI / 180; // ネックは右上
 const CELL = 256;
 
 export function circle(c, x, y, r, fill) {

@@ -72,8 +72,7 @@ function drawItem(c, item, x, y, scale = 1) {
   if (item.kind === 'guitar') drawGuitar(c, item.id % ELECTRICS);
   else if (item.kind === 'drum') drawDrum(c);
   else { drawGuitar(c, GRETSCH); drawSparkles(c); }
-  // ボディが右下に来るので、ギターの伝票は左下に置く
-  if (item.color >= 0) ticket(c, item.kind === 'guitar' ? -0.27 : 0.27, item.kind === 'guitar' ? 0.36 : 0.27, item.color);
+  if (item.color >= 0) ticket(c, 0.27, item.kind === 'guitar' ? 0.36 : 0.27, item.color);
   c.restore();
 }
 function drawBadge(c, x, y) {
