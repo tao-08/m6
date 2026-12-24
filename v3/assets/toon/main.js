@@ -6,6 +6,7 @@ import { STAGES } from './stages.js';
 import { createStage } from './stage.js';
 import { noteGeometry, toonMaterial, outlineMaterial } from './notes.js';
 import { createShow } from './show.js';
+import { createLayout } from './layout.js';
 
 const COLORS = [null, '#ff8a1f', '#2f6bff'];
 const $ = (id) => document.getElementById(id);
@@ -18,7 +19,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 let weapon = 'guitar';
 let stage = Object.hasOwn(STAGES, query.get('stage')) ? query.get('stage') : 'fes';
 let level = Object.hasOwn(LEVELS, query.get('level')) ? query.get('level') : 'normal';
-let mode = 'menu'; // menu | play | pause | result(終わりの演出を含む)
+let mode = 'menu'; // menu | play | pause | arrange(ボタンの配置) | result(終わりの演出を含む)
 let state;
 
 // ---------- 描画の土台 ----------
@@ -534,10 +535,14 @@ document.addEventListener('pointerlockchange', () => {
 });
 
 const touch = $('touch');
+const layout = createLayout({ touch, size: $('size'), reset: $('reset') });
+// なぞった後の最初のタップ(完了・戻る)がブラウザに飲み込まれるので、ジェスチャー扱いをやめさせる
+touch.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 touch.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   const button = e.target.closest('button');
   (button || touch).setPointerCapture(e.pointerId);
+  if (mode === 'arrange') { layout.down(e, button); return; }
   if (button) {
     button.classList.add('held');
     if (button.id === 'bFire') { pad.fire = pad.firePress = true; looks.set(e.pointerId, { x: e.clientX, y: e.clientY }); }
@@ -553,6 +558,7 @@ touch.addEventListener('pointerdown', (e) => {
   } else looks.set(e.pointerId, { x: e.clientX, y: e.clientY });
 });
 touch.addEventListener('pointermove', (e) => {
+  if (mode === 'arrange') { layout.move(e); return; }
   if (e.pointerId === stickId) {
     let dx = (e.clientX - stickX) / 55, dy = (e.clientY - stickY) / 55;
     const len = Math.hypot(dx, dy);
@@ -567,6 +573,7 @@ touch.addEventListener('pointermove', (e) => {
   }
 });
 function touchEnd(e) {
+  if (mode === 'arrange') { layout.up(e); return; }
   if (e.pointerId === stickId) { stickId = null; pad.mx = pad.mz = 0; $('stick').hidden = true; }
   looks.delete(e.pointerId);
   const button = e.target.closest?.('button');
@@ -663,12 +670,16 @@ function newMatch() {
 }
 
 function show(next) {
-  $('back').hidden = next === 'play' && !coarse; // PC は Esc で一時停止できる
+  const arrange = next === 'arrange';
+  $('back').hidden = arrange || (next === 'play' && !coarse); // PC は Esc で一時停止できる
+  $('mute').hidden = arrange;
+  $('arrange').hidden = !arrange;
   mode = next;
   $('start').hidden = next !== 'menu';
   $('pause').hidden = next !== 'pause';
-  $('hud').hidden = next === 'menu';
-  touch.hidden = !(coarse && next === 'play');
+  $('hud').hidden = next === 'menu' || arrange;
+  touch.hidden = !(coarse && next === 'play') && !arrange;
+  layout.edit(arrange); // 見えている大きさを測るので、出してから呼ぶ
   if (next !== 'play') { releaseAll(); if (document.pointerLockElement) document.exitPointerLock(); }
 }
 function pickStage(id) {
@@ -827,11 +838,12 @@ function frame(now) {
   const alpha = mode === 'play' ? clamp(acc / S.DT, 0, 1) : 1;
   if (!stageShow.ending) {
     updateCamera(alpha, dt);
-    if (mode !== 'menu') stageShow.intro(state);
+    if (mode !== 'menu' && mode !== 'arrange') stageShow.intro(state);
   }
-  stageShow.update(state, mode === 'pause' ? 0 : dt, mode === 'play');
+  const halted = mode === 'pause' || mode === 'arrange';
+  stageShow.update(state, halted ? 0 : dt, mode === 'play');
   if (stageShow.ending) $('hud').hidden = stageShow.hideHud;
-  const moving = mode !== 'pause' && !stageShow.frozen;
+  const moving = !halted && !stageShow.frozen;
   updateActors(alpha, moving ? dt : 0);
   updateShots(alpha, moving ? dt : 0);
   updatePaint();
@@ -870,6 +882,9 @@ $('levels').addEventListener('click', (e) => {
 $('go').addEventListener('click', () => { unlockAudio(); start(); lockMouse(); });
 $('again').addEventListener('click', () => { unlockAudio(); start(); lockMouse(); });
 $('change').addEventListener('click', () => { newMatch(); show('menu'); $('go').focus(); });
+let arrangeFrom = 'menu';
+for (const b of document.querySelectorAll('button.arrange')) b.addEventListener('click', () => { arrangeFrom = mode; show('arrange'); });
+$('done').addEventListener('click', () => show(arrangeFrom));
 $('back').addEventListener('click', (e) => { if (mode === 'play') { e.preventDefault(); pause(); } }); // 試合中はまず一時停止
 $('resume').addEventListener('click', () => { unlockAudio(); resume(); });
 $('mute').addEventListener('click', (e) => {

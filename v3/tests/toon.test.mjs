@@ -3,6 +3,7 @@ import * as S from '../assets/toon/sim.js';
 import { botInput } from '../assets/toon/bot.js';
 import { STAGES, STAGE_IDS as ALL_STAGES } from '../assets/toon/stages.js';
 import { noteGeometry } from '../assets/toon/notes.js';
+import { parse, place as placeButton } from '../assets/toon/layout.js';
 
 // node v3/tests/toon.test.mjs [ステージid…] [試験名の一部…]。-語 はその試験を除く。引数なしで全部
 const args = process.argv.slice(2);
@@ -412,4 +413,12 @@ test('CPU は よわい < ふつう < つよい < さいきょう の順に強�
 test('強さを省略した botInput は hard と同じ', () => {
   const play = (...level) => { const s = S.createMatch({ seed: 7, weapons: S.WEAPON_IDS }); run(s, 30, (st) => st.players.map((p) => botInput(st, p.index, S.DT, ...level))); return JSON.stringify([s.players, s.counts, s.rng]); };
   assert.equal(play(), play('hard'));
+});
+
+test('ボタンの配置: 画面の外や上の表示には置けず、壊れた保存は捨てる', () => {
+  assert.deepEqual(placeButton({ x: 1, y: 1, size: 88 }, 667, 375), { x: 619, y: 327 });
+  assert.deepEqual(placeButton({ x: 0, y: 0, size: 60 }, 375, 667), { x: 34, y: 86 });
+  const none = { portrait: {}, landscape: {} };
+  for (const bad of [null, '', '{', '[]', '{"portrait":{"bFire":{"x":"a","y":0,"size":60}}}']) assert.deepEqual(parse(bad, ['bFire']), none);
+  assert.deepEqual(parse('{"portrait":{"bFire":{"x":2,"y":0.5,"size":999},"x":{}}}', ['bFire']).portrait, { bFire: { x: 1, y: 0.5, size: 130 } });
 });
