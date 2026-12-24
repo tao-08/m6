@@ -76,7 +76,7 @@ render_header('大富豪', 'tools');
 </form>
 <?= sheet_close() ?>
 <?php endif; ?>
-<script src="<?= asset_url('assets/ranking.js') ?>" defer></script>
 <script src="<?= asset_url('assets/game_end.js') ?>" defer></script>
+<script src="<?= asset_url('assets/ranking.js') ?>" defer></script>
 <script src="<?= asset_url('assets/daifugo.js') ?>" defer></script>
 <?php render_footer();
