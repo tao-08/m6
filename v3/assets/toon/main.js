@@ -1102,13 +1102,14 @@ window.__paint = {
 let room = null, links = null, backToRoom = null;
 async function setupOnline(api) {
   const [{ createLobby }, { createLinks }, { createSync }] = await Promise.all([import('./lobby.js'), import('./net.js'), import('./sync.js')]);
-  let seatOf = new Map(), idOf = new Map();
+  let seatOf = new Map(), idOf = new Map(), ice = [];
   const leaveMatch = () => { if (sync) newMatch(); show('menu'); };
   room = createLobby({
     api, weapon: () => weapon, look: () => settings.avatar,
+    onIce(servers) { ice = servers; },
     onRoom(r) {
       links ??= createLinks({
-        me: r.me, signal: (to, data) => room.signal(to, data),
+        me: r.me, ice, signal: (to, data) => room.signal(to, data),
         onData: (id, data) => { if (seatOf.has(id)) sync?.receive(seatOf.get(id), data, performance.now()); },
         onOpen: (id, on) => { if (seatOf.has(id)) sync?.open(seatOf.get(id), on); },
       });

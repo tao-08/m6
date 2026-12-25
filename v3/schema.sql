@@ -37,7 +37,7 @@ SET NAMES utf8mb4;
 -- まっさらな DB に流すと「Note: #1051 '〜' は不明な表です」が表の数だけ出るが、
 -- これは「消そうとした表が最初から無かった」というだけの“お知らせ”で、エラーではない。
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS reversi_chat, daifugo_chat, artist_name_skip, band_audio, band_audio_chapter, band_audio_unconfirmed, band_drive_file, band_survey_view_year, band_survey_viewer, band_video, board_thread_year, eat_hours_usage, eat_place, eat_report, eat_review, live_video, practice_pin, sched_google_calendar, sched_studio_short, sheet_template, sheet_template_venue, song_kana, song_link_chapter, song_link_shared_mark, special_content, special_view_year, studio, studio_discount, studio_equipment, studio_equipment_room, studio_need, studio_pack, studio_pack_discount, studio_pack_room, studio_plan, studio_rate, studio_rate_discount, studio_rate_room, studio_rental, studio_room, venue_equipment, venue_station, youtube_title, yt_drive_folder, yt_upload_video, studio_area_order, studio_history, reversi_player, reversi_room, daifugo_month, daifugo_player, daifugo_room, band_survey, sched_nav_cache, sched_google_event, sched_fix, sched_google, sched_travel, sched_ignore, sched_weekly, sched_poll_studio, sched_poll_member, sched_poll, sched_busy, sched_class, sched_profile, solo_best, intro_best, block_month_best, block_best, sheet_log, song_link_practice, song_link, song_part, song_work_primary, venue_image, song_catalog, song_tab_ai_usage, song_meta_image, song_tab_image, song_meta, song_tab_practice, song_tab_revision, song_tab, timetable_draft_presence, timetable_draft, band_image, notice_image, board_post_image, live_image, push_subscription, comment_like, comment_reply, comment, board_poll_vote, board_poll_option, board_thread_mute, board_notify_category, board_notify, board_report, board_post_like, board_post_reply, board_read, board_post, board_thread, board_category, notice_read, notice, notice_category, change_unit, change_op, inquiry, band_like, app_setting, login_attempt, track_preview, track_link_cache, album_link_cache,
+DROP TABLE IF EXISTS toon_signal, toon_player, toon_room, toon_month, reversi_chat, daifugo_chat, artist_name_skip, band_audio, band_audio_chapter, band_audio_unconfirmed, band_drive_file, band_survey_view_year, band_survey_viewer, band_video, board_thread_year, eat_hours_usage, eat_place, eat_report, eat_review, live_video, practice_pin, sched_google_calendar, sched_studio_short, sheet_template, sheet_template_venue, song_kana, song_link_chapter, song_link_shared_mark, special_content, special_view_year, studio, studio_discount, studio_equipment, studio_equipment_room, studio_need, studio_pack, studio_pack_discount, studio_pack_room, studio_plan, studio_rate, studio_rate_discount, studio_rate_room, studio_rental, studio_room, venue_equipment, venue_station, youtube_title, yt_drive_folder, yt_upload_video, studio_area_order, studio_history, reversi_player, reversi_room, daifugo_month, daifugo_player, daifugo_room, band_survey, sched_nav_cache, sched_google_event, sched_fix, sched_google, sched_travel, sched_ignore, sched_weekly, sched_poll_studio, sched_poll_member, sched_poll, sched_busy, sched_class, sched_profile, solo_best, intro_best, block_month_best, block_best, sheet_log, song_link_practice, song_link, song_part, song_work_primary, venue_image, song_catalog, song_tab_ai_usage, song_meta_image, song_tab_image, song_meta, song_tab_practice, song_tab_revision, song_tab, timetable_draft_presence, timetable_draft, band_image, notice_image, board_post_image, live_image, push_subscription, comment_like, comment_reply, comment, board_poll_vote, board_poll_option, board_thread_mute, board_notify_category, board_notify, board_report, board_post_like, board_post_reply, board_read, board_post, board_thread, board_category, notice_read, notice, notice_category, change_unit, change_op, inquiry, band_like, app_setting, login_attempt, track_preview, track_link_cache, album_link_cache,
     check_dismiss, band_check_member, member_role, role, artist_alias, member_favorite_album, song_performer, song, track, band_member, live_break, band,
     artist, live_day, live, venue, instrument, user_account, member;
 SET FOREIGN_KEY_CHECKS = 1;
@@ -2229,6 +2229,49 @@ CREATE TABLE toon_month (
     PRIMARY KEY (user_id, month_start),
     KEY idx_toon_month_score (month_start, score),
     CONSTRAINT fk_toon_month_user FOREIGN KEY (user_id) REFERENCES user_account (user_id) ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ---------------------------------------------------------------------
+--  スプラッシュトゥーンの通信対戦（migrations/189）
+--  toon_room   … 部屋。state は CPU の強さ・会場・席順などの JSON
+--  toon_player … 部屋にいる人（CPU は行を持たない）
+--  toon_signal … 端末どうしを直接つなぐための情報。相手が受け取ったら消す
+-- ---------------------------------------------------------------------
+CREATE TABLE toon_room (
+    room_id    INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    phase      VARCHAR(10)  CHARACTER SET ascii NOT NULL, -- 'wait' | 'play'
+    state      TEXT         NOT NULL,
+    updated_at DATETIME     NOT NULL,
+    PRIMARY KEY (room_id),
+    KEY idx_toon_room_phase (phase, updated_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE toon_player (
+    room_id   INT UNSIGNED     NOT NULL,
+    user_id   INT UNSIGNED     NOT NULL,
+    peer      CHAR(12)         CHARACTER SET ascii NOT NULL, -- 端末どうしで使う番号。タブごとに違う
+    seat      TINYINT UNSIGNED NOT NULL,                     -- 0・1 と 2・3 がそれぞれ味方
+    weapon    VARCHAR(10)      CHARACTER SET ascii NOT NULL,
+    look      TINYINT UNSIGNED NOT NULL,                     -- アバターの番号
+    last_seen DATETIME         NOT NULL,
+    PRIMARY KEY (room_id, user_id),
+    UNIQUE KEY uq_toon_player_seat (room_id, seat),
+    KEY idx_toon_player_user (user_id),
+    CONSTRAINT fk_toon_player_room FOREIGN KEY (room_id) REFERENCES toon_room (room_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_toon_player_user FOREIGN KEY (user_id) REFERENCES user_account (user_id) ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE toon_signal (
+    signal_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    room_id   INT UNSIGNED NOT NULL,
+    from_user INT UNSIGNED NOT NULL,
+    to_user   INT UNSIGNED NOT NULL,
+    body      TEXT         NOT NULL,
+    PRIMARY KEY (signal_id),
+    KEY idx_toon_signal_to (room_id, to_user, signal_id),
+    KEY idx_toon_signal_from (room_id, from_user),
+    CONSTRAINT fk_toon_signal_from FOREIGN KEY (room_id, from_user) REFERENCES toon_player (room_id, user_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_toon_signal_to FOREIGN KEY (room_id, to_user) REFERENCES toon_player (room_id, user_id) ON UPDATE CASCADE ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- ---------------------------------------------------------------------

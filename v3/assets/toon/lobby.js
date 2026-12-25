@@ -1,6 +1,7 @@
 // 通信対戦の部屋の画面と連絡役。DOM は自分で作る。外から来た文字は textContent だけで入れる。
 const LEVELS = [['easy', 'よわい'], ['normal', 'ふつう'], ['hard', 'つよい'], ['max', 'さいきょう']];
 const WEAPONS = ['guitar', 'bass', 'drum', 'keys'];
+const HEADERS = { 'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content ?? '' };
 const BACK = 'M14.5 5L8 12l6.5 7';
 
 const load = (store, key) => { try { return window[store].getItem(key) || ''; } catch { return ''; } };
@@ -25,7 +26,8 @@ function weaponIcon(id) {
   return svg || el('span', { textContent: weaponName(id) });
 }
 
-export function createLobby({ api, weapon, look, onRoom, onSignal, onMatch, onLeave }) {
+// 人の名前は端末から送らず、部屋の API が決める（名義、なければ本名）
+export function createLobby({ api, weapon, look, onIce, onRoom, onSignal, onMatch, onLeave }) {
   // sessionStorage は窓ごと。同じ PC の別の窓は別人になる
   let token = load('sessionStorage', 'toon_token');
   if (!/^[0-9a-f]{32}$/.test(token)) {
@@ -41,12 +43,11 @@ export function createLobby({ api, weapon, look, onRoom, onSignal, onMatch, onLe
   let chain = Promise.resolve(); // 通信は1本ずつ。返事の順番が入れ替わらない
   let inbox = Promise.resolve();
 
-  function call(action, extra = {}) {
-    const body = JSON.stringify({ action, token, ...extra });
+  const call = (action, extra = {}) => post(api, { action, token, ...extra });
+  function post(url, data) {
+    const body = JSON.stringify(data);
     const result = chain.then(async () => {
-      const res = await fetch(api, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(5000),
-      });
+      const res = await fetch(url, { method: 'POST', headers: HEADERS, body, signal: AbortSignal.timeout(5000) });
       const json = await res.json();
       if (!res.ok) throw Object.assign(new Error(json.error), { status: res.status });
       return json;
@@ -56,13 +57,21 @@ export function createLobby({ api, weapon, look, onRoom, onSignal, onMatch, onLe
   }
 
   /* ---------- 画面 ---------- */
-  const nameInput = el('input', { id: 'lb-name', maxLength: 12, autocomplete: 'nickname' });
-  nameInput.value = load('localStorage', 'toon_name');
-  nameInput.addEventListener('input', () => {
-    nameInput.removeAttribute('aria-invalid');
-    save('localStorage', 'toon_name', nameInput.value.trim());
+  // 名義。空にすると本名に戻る。ログインのない試作では出さない
+  const { real = '', name: shown = '' } = document.body.dataset;
+  const nameInput = el('input', { maxLength: 30, autocomplete: 'off', placeholder: real, value: shown === real ? '' : shown });
+  const nameRow = el('label', { className: 'lb-name', hidden: !real }, '名前', nameInput);
+  let named = nameInput.value;
+  nameInput.addEventListener('change', async () => {
+    say();
+    try {
+      const { name } = await post('api_game_name.php', { name: nameInput.value });
+      named = nameInput.value = name === real ? '' : name;
+    } catch (e) {
+      nameInput.value = named;
+      say(e.status ? e.message : '通信できません');
+    }
   });
-  const nameRow = el('label', { className: 'lb-name' }, '名前', nameInput);
   const rows = el('div', { className: 'lb-rooms' });
   const none = el('p', { className: 'lb-note', textContent: '待機中の部屋はありません', hidden: true });
   const create = button({ className: 'main', textContent: '部屋を作る' });
@@ -236,7 +245,7 @@ export function createLobby({ api, weapon, look, onRoom, onSignal, onMatch, onLe
       }
     }
     polling = false;
-    const base = !room ? 2000 : room.phase === 'play' ? 2000 : 700;
+    const base = !room ? 2000 : room.phase === 'play' ? 2000 : 1000;
     const delay = again ? 0 : Math.min(base * (fails + 1), 4000); // 10秒で外されるので空けすぎない
     again = false;
     if (mode !== 'off') timer = setTimeout(poll, delay);
@@ -256,26 +265,16 @@ export function createLobby({ api, weapon, look, onRoom, onSignal, onMatch, onLe
   }
 
   async function enter(action, extra = {}) {
-    const name = nameInput.value.trim();
-    if (!name) {
-      nameRow.hidden = false;
-      nameInput.setAttribute('aria-invalid', 'true');
-      nameInput.focus();
-      return;
-    }
     if (entering || room) return;
     entering = true;
     const at = epoch;
     say();
     try {
-      const next = await call(action, { name, weapon: weapon(), look: look(), ...extra });
+      const next = await call(action, { weapon: weapon(), look: look(), ...extra });
       if (at === epoch) { epoch++; mode = 'room'; apply(next); panels(); }
       else call('leave', { room: next.id }).catch(() => {}); // 入る前に画面を閉じた
     } catch (e) {
-      if (at === epoch) {
-        say(e.status ? e.message : '通信できません');
-        if (e.status === 400) nameRow.hidden = false;
-      }
+      if (at === epoch) say(e.status ? e.message : '通信できません');
     }
     entering = false;
     poll();
@@ -307,10 +306,10 @@ export function createLobby({ api, weapon, look, onRoom, onSignal, onMatch, onLe
     visible(true);
     if (mode !== 'off') { panels(); return poll(); }
     mode = room ? 'room' : 'list';
-    nameRow.hidden = !!nameInput.value.trim();
     renderList([]);
     none.hidden = true;
     panels();
+    call('ice').then((r) => onIce(r.iceServers)).catch(() => {}); // 通信は順番に流れるので、部屋に入る前に届く。届かなければ直接つなぐ
     const saved = load('sessionStorage', 'toon_room');
     if (!room && saved) { // 再読み込み。まだ席があれば部屋に戻る
       const at = epoch;
@@ -327,7 +326,7 @@ export function createLobby({ api, weapon, look, onRoom, onSignal, onMatch, onLe
   addEventListener('pagehide', () => {
     if (!room || room.phase === 'play') return; // 対戦中の再読み込みは同じ席に戻す
     const body = JSON.stringify({ action: 'leave', token, room: room.id });
-    navigator.sendBeacon(api, new Blob([body], { type: 'application/json' }));
+    fetch(api, { method: 'POST', headers: HEADERS, body, keepalive: true }).catch(() => {});
   });
   addEventListener('pageshow', (e) => { if (e.persisted) poll(); });
 

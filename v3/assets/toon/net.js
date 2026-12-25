@@ -1,15 +1,16 @@
 // 同じ部屋の人と WebRTC で直接つなぐ。id の小さい方が申し込み、つながらなければ作り直す。
 // つなぐための情報は signal で相手に渡してもらう(部屋の API)
-const ICE = [{ urls: 'stun:stun.cloudflare.com:3478' }]; // shortcut: 中継なし。直接つながらない回線があるので、公開前に TURN を足す
+const STUN = [{ urls: 'stun:stun.cloudflare.com:3478' }]; // 中継の接続情報がないとき
 const GATHER = 1500, RETRY = 12000;
 
-export function createLinks({ me, signal, onData, onOpen }) {
+// ice は中継を含む接続情報。空なら直接つなぐだけ
+export function createLinks({ me, ice, signal, onData, onOpen }) {
   const links = new Map();
 
   function build(id, gen) {
     const old = links.get(id);
     if (old) close(old);
-    const pc = new RTCPeerConnection({ iceServers: ICE });
+    const pc = new RTCPeerConnection({ iceServers: ice?.length ? ice : STUN });
     // fast は欠けてもよい状態、safe は必ず届ける塗りと当たり。どちらも順番は問わない
     const make = (n, options) => { const c = pc.createDataChannel('toon' + n, { negotiated: true, id: n, ordered: false, ...options }); c.binaryType = 'arraybuffer'; return c; };
     const l = { id, gen, pc, fast: make(1, { maxRetransmits: 0 }), safe: make(2), open: false };

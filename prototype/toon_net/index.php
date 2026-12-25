@@ -25,7 +25,6 @@ $html = preg_replace_callback('/<\?=\s*(.*?)\s*\?>/s', static function (array $m
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-store');
 echo strtr($html, [
-    '<body>' => '<body data-rooms="room.php">',
+    'data-rooms="api_toon_room.php"' => 'data-rooms="room.php"',
     'href="tools?tab=game"' => 'href="/"',
-    '</head>' => '    <link rel="stylesheet" href="' . $asset('assets/toon/lobby.css') . "\">\n</head>",
 ]);

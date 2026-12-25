@@ -32,14 +32,12 @@ function hexId(array $in, string $key, int $length): string
     if (!is_string($v) || !preg_match('/^[0-9a-f]{' . $length . '}$/D', $v)) fail(400, '入力が正しくありません');
     return $v;
 }
-function playerName(array $in): string
+/** 試作にはログインがないので、空いている番号の仮の名前。本番版は lib/ranking.php の ranking_name_cols（名義、なければ本名）で引く */
+function playerName(array $rooms): string
 {
-    $v = $in['name'] ?? null;
-    if (is_string($v)) {
-        $v = preg_replace(['/\p{Cc}/u', '/^[\s\p{Z}]+|[\s\p{Z}]+$/u'], '', $v);
-        if (is_string($v) && preg_match('/^.{1,12}$/uD', $v)) return $v;
-    }
-    fail(400, '名前は1〜12文字です');
+    $used = array_merge(...array_map(static fn($r) => array_column($r['players'], 'name'), array_values($rooms)));
+    for ($n = 1; in_array("参加者$n", $used, true); $n++);
+    return "参加者$n";
 }
 
 /** 席順の参加者 */
@@ -125,7 +123,7 @@ $newPlayer = static fn(int $seat, string $name, string $weapon) =>
     ['id' => $me, 'seat' => $seat, 'name' => $name, 'weapon' => $weapon, 'look' => $look, 'seen' => microtime(true), 'inbox' => []];
 
 if ($action === 'create') {
-    $name = playerName($in);
+    $name = playerName($rooms);
     $weapon = choice($in, 'weapon', WEAPONS);
     $id = bin2hex(random_bytes(6));
     $rooms[$id] = ['id' => $id, 'host' => $me, 'phase' => 'wait', 'match' => 0, 'level' => 'normal', 'stage' => '',
@@ -140,7 +138,7 @@ $room = &$rooms[$id];
 $member = isset($room['players'][$me]);
 
 if ($action === 'join') {
-    $name = playerName($in);
+    $name = $member ? $room['players'][$me]['name'] : playerName($rooms);
     $weapon = choice($in, 'weapon', WEAPONS);
     if ($member) {
         $room['players'][$me] = ['name' => $name, 'weapon' => $weapon, 'look' => $look, 'seen' => microtime(true)] + $room['players'][$me];

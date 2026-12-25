@@ -4,17 +4,20 @@
  *  music_toon.php — スプラッシュトゥーン（tools.php から入る。楽器で床を塗り合う3Dゲーム）
  * =====================================================================
  *  画面いっぱいで遊ぶので、共通のヘッダーは出さない。動きはすべて assets/toon/（main.js から読み込む）。
- *  勝ったときのポイントとランキングは api_toon.php。試合の計算は sim.js、CPU は bot.js、テストは tests/toon.test.mjs。
+ *  勝ったときのポイントとランキングは api_toon.php、通信対戦の部屋は api_toon_room.php。試合の計算は sim.js、CPU は bot.js、テストは tests/toon.test.mjs。
  * =====================================================================
  */
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/toon.php';
-require_login();
+$user = require_login();
+$st = db()->prepare('SELECT COALESCE(game_name, name) FROM user_account WHERE user_id = ?');
+$st->execute([(int)$user['user_id']]);
+$shownName = (string)$st->fetchColumn(); // 名義、なければ本名
 
 // import の先にも ?v=更新時刻 を付ける。付けないと .htaccess の1年キャッシュで、直しても古いファイルが混ざる
 $imports = [];
-foreach (['bot', 'character', 'layout', 'music', 'notes', 'points', 'settings', 'show', 'sim', 'smooth', 'stage', 'stages', 'vendor/three.core', 'vendor/three.module'] as $f) {
+foreach (['bot', 'character', 'layout', 'lobby', 'music', 'net', 'notes', 'points', 'settings', 'show', 'sim', 'smooth', 'stage', 'stages', 'sync', 'vendor/three.core', 'vendor/three.module'] as $f) {
     $imports["./assets/toon/$f.js"] = './' . asset_url("assets/toon/$f.js");
 }
 ?>
@@ -28,9 +31,10 @@ foreach (['bot', 'character', 'layout', 'music', 'notes', 'points', 'settings', 
     <link rel="icon" href="assets/favicons/240.png?v=3" sizes="any">
     <link rel="apple-touch-icon" href="assets/favicons/apple-touch-icon.png?v=2" sizes="180x180">
     <link rel="stylesheet" href="<?= asset_url('assets/toon/style.css') ?>">
+    <link rel="stylesheet" href="<?= asset_url('assets/toon/lobby.css') ?>">
     <script type="importmap"><?= json_encode(['imports' => $imports], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
 </head>
-<body>
+<body data-rooms="api_toon_room.php" data-real="<?= h($user['name']) ?>" data-name="<?= h($shownName) ?>">
 <canvas id="view"></canvas>
 <div id="vignette"></div>
 <div id="dim"></div>
