@@ -37,8 +37,8 @@ const CASINO_GAMES = [
 ];
 
 /** 絵柄 => [重み, 3つ揃いの倍率] */
-const CASINO_SLOT = ['cherry' => [8, 6], 'lemon' => [5, 20], 'watermelon' => [3, 50], 'bell' => [2, 100], 'rat' => [2, 150], 'sansamp' => [2, 200],
-    'bar' => [1, 400], 'dice' => [1, 500], 'seven' => [1, 777], 'abby' => [1, 1000]];
+const CASINO_SLOT = ['cherry' => [13, 5], 'lemon' => [6, 18], 'watermelon' => [3, 45], 'bell' => [2, 70], 'rat' => [2, 100], 'sansamp' => [1, 150],
+    'bar' => [1, 300], 'dice' => [1, 400], 'seven' => [1, 777], 'abby' => [1, 1000]];
 const CASINO_RED = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36];
 const CASINO_HL_RATE = 0.97;
 const CASINO_HL_WINS = 10;

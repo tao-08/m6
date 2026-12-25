@@ -6,7 +6,7 @@ require_once __DIR__ . '/../lib/casino.php';
 
 echo "アビーカジノ\n";
 
-// スロット: 重み通りに並べた 26 コマ × 3 リールの全 17576 通り
+// スロット: 重み通りに並べた 31 コマ × 3 リールの全 29791 通り
 $strip = [];
 foreach (CASINO_SLOT as $id => [$weight]) {
     $strip = array_merge($strip, array_fill(0, $weight, $id));
@@ -19,7 +19,7 @@ foreach ($strip as $a) {
         }
     }
 }
-check('スロット: 重みの合計と還元率', [count($strip), $sum], [26, 16655]);
+check('スロット: 重みの合計と還元率', [count($strip), $sum], [31, 29201]);
 check('スロット: チェリー2つは等倍、ほかの2つは0', [casino_slot_payout(['cherry', 'bell', 'cherry'], 100), casino_slot_payout(['bell', 'bell', 'cherry'], 100)], [100, 0]);
 check('スロット: 引いた絵柄', array_diff(casino_slot_spin(), array_keys(CASINO_SLOT)), []);
 
