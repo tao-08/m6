@@ -10,15 +10,16 @@ export const STYLES = {
 
 // near: 体当たりに向かう距離（遠くまで追うと配達が止まり、かえって負ける） / keep: 証を持ち続けられると見込む秒数
 // rest: 体当たりした後と当てられた後に、次を狙わない秒数
+// hunt: 店長がこの秒数を超えて証を持つと、遠くからでも奪いに行く
 // smart: 荷物の止まる場所へ先回りし、カウンターへ投げ入れる / think・arm: 考え直す間隔と、押すまでの遅れ [最短, ばらつき]（1/60秒）
 export const LEVELS = {
-  easy: { near: 2.5, rest: 8, keep: 8, smart: false, think: [70, 40], arm: [45, 30] },
-  normal: { near: 2.5, rest: 6, keep: 8, smart: true, think: [45, 30], arm: [30, 20] },
-  hard: { near: 2.5, rest: 0, keep: 8, smart: true, think: [4, 4], arm: [2, 3] },
+  easy: { near: 2.5, rest: 8, hunt: 8, keep: 8, smart: false, think: [70, 40], arm: [45, 30] },
+  normal: { near: 2.5, rest: 6, hunt: 3, keep: 8, smart: true, think: [45, 30], arm: [30, 20] },
+  hard: { near: 2.5, rest: 0, hunt: 3, keep: 8, smart: true, think: [4, 4], arm: [2, 3] },
 };
 
 export function createMemory(seed, style, level = 'normal') {
-  return { rng: seed | 0, style, level: LEVELS[level], goal: null, path: [], thinkAt: 0, armAt: 0, calmUntil: 0, checkAt: 0, lastX: 0, lastY: 0, wanderUntil: 0, wx: 0, wy: 0 };
+  return { rng: seed | 0, style, level: LEVELS[level], goal: null, path: [], thinkAt: 0, armAt: 0, calmUntil: 0, boss: -1, bossAt: 0, checkAt: 0, lastX: 0, lastY: 0, wanderUntil: 0, wx: 0, wy: 0 };
 }
 
 const BLOCKED = Array.from({ length: W * H }, (_, i) => touchesWall(i % W + 0.5, Math.floor(i / W) + 0.5, 0.3));
@@ -42,9 +43,9 @@ function bfs(from) {
 const HOME = COUNTERS.map((c) => ({ x: c.x + c.w / 2, y: c.y + c.h / 2 }));
 const FROM_HOME = HOME.map((h) => bfs(cellOf(h)).dist);
 
-function clear(a, b) {
+function clear(a, b, r = R + 0.02) {
   const dx = b.x - a.x, dy = b.y - a.y, n = Math.ceil(Math.hypot(dx, dy) / 0.2);
-  for (let k = 1; k <= n; k++) if (touchesWall(a.x + dx * k / n, a.y + dy * k / n, R + 0.02)) return false;
+  for (let k = 1; k <= n; k++) if (touchesWall(a.x + dx * k / n, a.y + dy * k / n, r)) return false;
   return true;
 }
 
@@ -108,13 +109,14 @@ function choose(game, p, m, dist) {
     for (const q of game.players) {
       if (game.tick < m.calmUntil) break;
       if (q === p || (!q.item && !q.manager) || game.tick < q.invulnUntil) continue;
-      if (Math.hypot(q.x - p.x, q.y - p.y) > m.level.near) continue;
+      const hunt = q.manager && game.tick - m.bossAt > m.level.hunt / DT;
+      if (!hunt && Math.hypot(q.x - p.x, q.y - p.y) > m.level.near) continue;
       let worth = 0, time = toMe(q) * 1.3 + 0.5;
       if (q.item) {
         worth += value(q.item);
         time += FROM_HOME[me][cellOf(q)] / speed * 0.5;
       }
-      if (q.manager) worth += badgeWorth * style.badge;
+      if (q.manager) worth += badgeWorth * style.badge * (hunt ? 4 : 1); // 配達より優先させる
       add('tackle', q.index, worth * style.tackle, time);
     }
   }
@@ -132,6 +134,8 @@ export function botInput(game, i, m) {
   const p = game.players[i], input = { x: 0, y: 0, action: false };
   if (game.over) return input;
   const now = game.tick;
+  const boss = game.players.findIndex((q) => q.manager);
+  if (boss !== m.boss) { m.boss = boss; m.bossAt = now; }
   if (p.dashing || now < p.knockUntil) m.calmUntil = now + m.level.rest / DT;
 
   if (now >= m.thinkAt) {
@@ -174,7 +178,7 @@ export function botInput(game, i, m) {
   if (p.item) {
     const box = COUNTERS[i], pad = 0.15;
     if (m.level.smart && inRect(landing(p, HOME[i], RULES.throwRange[p.item.kind]), { x: box.x + pad, y: box.y + pad, w: box.w - pad * 2, h: box.h - pad * 2 })) chance = HOME[i];
-  } else if (m.goal.type === 'tackle' && now >= p.readyAt && Math.hypot(target.x - p.x, target.y - p.y) < 2 && clear(p, target)) {
+  } else if (m.goal.type === 'tackle' && now >= p.readyAt && Math.hypot(target.x - p.x, target.y - p.y) < 2 && clear(p, target, R - 0.05)) { // 壁ぎわの相手も狙えるよう、少し細く見る
     chance = target;
   }
   if (!chance) m.armAt = 0;

@@ -20,7 +20,7 @@ export const RULES = {
   dashRate: 2.6,
   dashCooldown: 0.8, // 使った瞬間から
   missStun: 0.45,
-  invuln: 1.5,
+  invuln: 0.8,
   knockSpeed: 6,
   knockTime: 0.15,
   dropLock: 0.6,

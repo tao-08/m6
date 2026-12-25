@@ -4,7 +4,7 @@
  *  gakkiya_play.php — たくさん稼げ！楽器屋バイト（CPU 3人と対戦するゲーム。tools.php から入る）
  * =====================================================================
  *  画面全体を使うので、共通のヘッダーとフッターは出さない。表示するだけ（POST を受けない）。記録は残さない。
- *  assets/gakkiya/ … sim.js 試合の計算 / bot.js CPU / main.js 画面と操作 / guitars.js・shelves.js 絵
+ *  assets/gakkiya/ … sim.js 試合の計算 / bot.js CPU / main.js 画面と操作 / guitars.js・shelves.js 絵 / sound.js 音
  * =====================================================================
  */
 declare(strict_types=1);
@@ -13,7 +13,7 @@ require_login();
 
 // import で読む JS にも更新時刻を付ける（.htaccess が JS を1年覚えさせるため）
 $imports = [];
-foreach (['sim', 'bot', 'guitars', 'shelves'] as $name) {
+foreach (['sim', 'bot', 'guitars', 'shelves', 'sound'] as $name) {
     $imports["./assets/gakkiya/$name.js"] = './' . asset_url("assets/gakkiya/$name.js");
 }
 ?>
@@ -40,6 +40,10 @@ foreach (['sim', 'bot', 'guitars', 'shelves'] as $name) {
 <button type="button" id="action" aria-label="体当たり">
   <svg id="iTackle" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5l8 7-8 7v-4H8V9h5zM2 8h4v2H2zM2 14h4v2H2z"/></svg>
   <svg id="iThrow" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M3 20C4 11 10 6 16 6V2l6 6-6 6v-4c-5 0-10 3-13 10z"/></svg>
+</button>
+
+<button type="button" id="sound" aria-label="音">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9z"/><path class="wave" d="M15 8.5a5 5 0 0 1 0 7M17.5 5.5a9 9 0 0 1 0 13"/><path class="cross" d="M15.5 9l6 6M21.5 9l-6 6"/></svg>
 </button>
 
 <section class="screen" id="start">
