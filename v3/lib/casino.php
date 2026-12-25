@@ -27,11 +27,11 @@ const CASINO_PLAY_GAP = 30;  // 1勝負で数える秒数の上限
  *  max は1回の上限（null は上限なし）。1日の上限はない。
  *  短く終わるゲームほど、1分あたりの額が低くなるように決めている */
 const CASINO_GAMES = [
-    'block' => ['name' => 'ブロックパズル', 'href' => 'block', 'rate' => 0.08, 'max' => null, 'pt' => '12.5', 'abby' => ''],
-    'intro' => ['name' => 'イントロクイズ', 'href' => 'intro', 'rate' => 0.25, 'max' => 5000, 'pt' => '4', 'abby' => ''],
-    'mines' => ['name' => 'マフスイーパー', 'href' => 'mines', 'rate' => 0.1, 'max' => 10000, 'pt' => '10', 'abby' => ''],
-    'reversi' => ['name' => 'リバーシ', 'href' => 'reversi', 'rate' => 1.2, 'max' => 10000, 'pt' => '5', 'abby' => '6'],
-    'daifugo' => ['name' => '大富豪', 'href' => 'daifugo', 'rate' => 1, 'max' => 20000, 'pt' => '5', 'abby' => '6〜10'], // ゲーム数で決まる倍率は dfg_save が掛ける
+    'block' => ['name' => 'ブロックパズル', 'href' => 'block', 'rate' => 0.08, 'max' => null, 'pt' => '1', 'abby' => '0.08'],
+    'intro' => ['name' => 'イントロクイズ', 'href' => 'intro', 'rate' => 0.25, 'max' => 5000, 'pt' => '1', 'abby' => '0.25'],
+    'mines' => ['name' => 'マフスイーパー', 'href' => 'mines', 'rate' => 0.1, 'max' => 10000, 'pt' => '1', 'abby' => '0.1'],
+    'reversi' => ['name' => 'リバーシ', 'href' => 'reversi', 'rate' => 1.2, 'max' => 10000, 'pt' => '1', 'abby' => '1.2'],
+    'daifugo' => ['name' => '大富豪', 'href' => 'daifugo', 'rate' => 1, 'max' => 20000, 'pt' => '1', 'abby' => '1.2〜2'], // ゲーム数で決まる倍率は dfg_save が掛ける
     'gakkiya' => ['name' => '楽器屋バイト', 'href' => 'gakkiya', 'rate' => 1, 'max' => 3000, 'pt' => null, 'abby' => '500〜3,000'], // 点数 = GKY_ABBY の額
     'toon' => ['name' => 'スプラッシュトゥーン', 'href' => 'music_toon', 'rate' => 300, 'max' => 4500, 'pt' => '1', 'abby' => '300'], // 点数 = TOON_POINTS。勝ちだけ
 ];
@@ -525,14 +525,21 @@ function casino_double_game(string $date): string
     return $keys[intdiv(strtotime($date . ' UTC'), 86400) % count($keys)];
 }
 
+/** その日のレート（%）。ゲームごとに 90〜110 で毎日変わる */
+function casino_day_pct(string $game, string $date): int
+{
+    return 90 + crc32("$date $game") % 21;
+}
+
 /** 点数に応じて付ける額。点数が0以下なら0 */
-function casino_reward_amount(string $game, int $score, bool $double): int
+function casino_reward_amount(string $game, int $score, bool $double, int $pct = 100): int
 {
     if ($score <= 0) {
         return 0;
     }
     $g = CASINO_GAMES[$game];
-    return max(CASINO_REWARD_MIN, min($g['max'] ?? PHP_INT_MAX, (int)floor($score * $g['rate'] + 1e-7))) * ($double ? 2 : 1);
+    $n = max(CASINO_REWARD_MIN, min($g['max'] ?? PHP_INT_MAX, (int)floor($score * $g['rate'] + 1e-7)));
+    return intdiv($n * $pct, 100) * ($double ? 2 : 1);
 }
 
 /** 前の勝負から $elapsed 秒の参加報酬 */
@@ -547,16 +554,23 @@ function abby_coin(): string
     return '<span class="abby-coin" role="img" aria-label="アビー"></span>';
 }
 
-/** 「10pt＝コイン」の形。$g は CASINO_GAMES の1行 */
-function casino_rate_text(array $g): string
+/** 「1pt＝コイン 0.25」の形。$g は CASINO_GAMES の1行、$pct はその日のレート。コインの側の数字を今日の値にして出す */
+function casino_rate_text(array $g, int $pct = 100): string
 {
-    return ($g['pt'] === null ? '順位で ' : h($g['pt']) . 'pt＝') . abby_coin() . ($g['abby'] === '' ? '' : ' ' . h($g['abby']));
+    $abby = $g['abby'];
+    if ($pct !== 100) {
+        $abby = preg_replace_callback('/[0-9][0-9,.]*/', static function (array $m) use ($pct): string {
+            $v = (float)str_replace(',', '', $m[0]) * $pct / 100;
+            return $v < 100 ? (string)round($v, 3) : number_format($v);
+        }, $abby);
+    }
+    return ($g['pt'] === null ? '順位で ' : h($g['pt']) . 'pt＝') . abby_coin() . ($abby === '' ? '' : ' ' . h($abby));
 }
 
 /** ゲームの開始画面に出す倍率 */
 function casino_rate_html(string $game): string
 {
-    return '<p class="small abby-rate"><span class="abby-chip">' . casino_rate_text(CASINO_GAMES[$game]) . '</span>'
+    return '<p class="small abby-rate"><span class="abby-chip">' . casino_rate_text(CASINO_GAMES[$game], casino_day_pct($game, date('Y-m-d'))) . '</span>'
         . (casino_double_game(date('Y-m-d')) === $game ? ' <span class="tag tag--mine label-inline">今日は2倍</span>' : '') . '</p>';
 }
 
@@ -599,7 +613,7 @@ function casino_reward(PDO $pdo, int $userId, string $game, int $score): int
     }
     try {
         $acc = casino_lock($pdo, $userId);
-        $n = $acc === null ? 0 : casino_reward_amount($game, $score, casino_double_game(date('Y-m-d')) === $game);
+        $n = $acc === null ? 0 : casino_reward_amount($game, $score, casino_double_game(date('Y-m-d')) === $game, casino_day_pct($game, date('Y-m-d')));
         if ($n > 0) {
             $pdo->prepare('UPDATE casino_account SET cash = cash + ?, updated_at = NOW() WHERE user_id = ?')->execute([$n, $userId]);
         }

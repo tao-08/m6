@@ -252,7 +252,7 @@ render_header('アビーカジノ', 'tools');
             <?php foreach (casino_games() as $key => $g): ?>
                 <li>
                     <span><a href="<?= h($g['href']) ?>"><?= h($g['name']) ?></a><?php if ($key === $double): ?> <span class="tag tag--mine">今日は2倍</span><?php endif; ?></span>
-                    <span><?= casino_rate_text($g) ?><small class="muted"><?= $g['max'] === null ? '上限なし' : '最大 ' . number_format($g['max'] * ($key === $double ? 2 : 1)) ?></small></span>
+                    <span><?= casino_rate_text($g, $pct = casino_day_pct($key, date('Y-m-d'))) ?><small class="muted"><?= $g['max'] === null ? '上限なし' : '最大 ' . number_format(intdiv($g['max'] * $pct, 100) * ($key === $double ? 2 : 1)) ?></small></span>
                 </li>
             <?php endforeach; ?>
         </ul>

@@ -1301,7 +1301,22 @@ function setupPush() {
     wrap.title = message;
     wrap.addEventListener('click', () => flashToast(message, 'warn')); // スマホでは title が見えない
     syncPrefs();
+    if (wrap.dataset.pushVersus === '1') showHint();
   };
+  // 対戦の通知はオンなのに、この端末でアプリ通知が届かない人への吹き出し。× で消すと、この端末では出さない
+  let hint = null;
+  const showHint = () => {
+    if (hint) return;
+    try { if (localStorage.getItem('push-hint-closed')) return; } catch { /* 覚えられない環境では毎回出す */ }
+    const close = mkNode('button', { type: 'button', class: 'push-hint__close', 'aria-label': '閉じる' }, mkNode('span', { class: 'icon', text: 'close', 'aria-hidden': 'true' }));
+    hint = mkNode('div', { class: 'push-hint', role: 'status' }, mkNode('span', { text: 'アプリ通知がオフのため、対戦の通知が届きません' }), close);
+    close.addEventListener('click', () => {
+      hint.remove();
+      try { localStorage.setItem('push-hint-closed', '1'); } catch { /* 同上 */ }
+    });
+    wrap.before(hint);
+  };
+
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
     // ブラウザで開いているだけ（主に iPhone の Safari）なら、押したときにホーム画面への追加を案内する
     if (openAddToHome && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches) {
@@ -1310,6 +1325,7 @@ function setupPush() {
         syncPrefs();
         openAddToHome(true);
       });
+      if (wrap.dataset.pushVersus === '1') showHint();
       return;
     }
     lock('この端末では通知を使えません');
@@ -1336,7 +1352,11 @@ function setupPush() {
   // いまの状態を反映（この端末がすでに購読していれば ON）
   navigator.serviceWorker.ready
     .then((reg) => reg.pushManager.getSubscription())
-    .then((sub) => { box.checked = sub !== null && Notification.permission === 'granted' && versus !== '0'; syncPrefs(); })
+    .then((sub) => {
+      box.checked = sub !== null && Notification.permission === 'granted' && versus !== '0';
+      syncPrefs();
+      if (versus === '1' && !box.checked) showHint();
+    })
     .catch(() => {});
 
   box.addEventListener('change', async () => {
@@ -1368,6 +1388,7 @@ function setupPush() {
       toastText('プッシュ通知を設定できませんでした');
     } finally {
       if (Notification.permission !== 'denied') box.disabled = false;
+      if (box.checked) hint?.remove();
       setBusy(false);
       syncPrefs();
     }

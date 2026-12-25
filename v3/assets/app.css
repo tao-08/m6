@@ -1500,6 +1500,12 @@ button.member-row-edit__label:hover, .member-row-edit.is-picking .member-row-edi
 .versus-push:has(:disabled) { color: color-mix(in srgb, var(--muted) 60%, var(--surface)); } /* 枠ごと透かすと、後ろの文字と重なって読めない */
 .versus-push:active { transform: scale(.97); }
 .versus-push-fab { position: fixed; right: 16px; bottom: var(--fab-base); z-index: 19; }
+/* アプリ通知がオフの人への吹き出し（app_ui.js の setupPush）。下の「対戦の通知」を指す */
+.push-hint { position: relative; display: flex; align-items: center; gap: 4px; width: fit-content; max-width: 100%; margin: 0 auto 10px; padding: 6px 6px 6px 14px; border-radius: var(--r-md); background: var(--text); color: var(--bg); box-shadow: var(--shadow-pop); font-size: var(--fs-sm); font-weight: 700; text-align: left; }
+.push-hint::after { content: ''; position: absolute; top: 100%; left: 50%; margin-left: -6px; border: 6px solid transparent; border-top-color: var(--text); }
+.push-hint__close { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.versus-push-fab .push-hint { position: absolute; right: 0; bottom: 100%; width: max-content; max-width: min(280px, calc(100vw - 32px)); margin: 0 0 10px; }
+.versus-push-fab .push-hint::after { left: auto; right: 24px; margin: 0; }
 .versus-push-fab .versus-push { box-shadow: var(--shadow); }
 /* 対戦の待機中に、ほかのページで右下に浮かせる（assets/versus_wait.js）。ページの右下のボタンがあれば、その上に積む */
 .versus-wait { position: fixed; right: 16px; bottom: calc(var(--fab-base) + var(--fab-right)); z-index: 26; display: grid; justify-items: end; gap: 8px; max-width: calc(100vw - 32px); }
