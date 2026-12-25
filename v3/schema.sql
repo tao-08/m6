@@ -2420,3 +2420,39 @@ CREATE TABLE casino_round (
     PRIMARY KEY (user_id, game),
     CONSTRAINT fk_casino_round_account FOREIGN KEY (user_id) REFERENCES casino_account (user_id) ON UPDATE CASCADE ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- 絵しりとり（eshiritori.php）
+CREATE TABLE eshiritori_room (
+    room_id    INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    version    INT UNSIGNED NOT NULL,
+    phase      VARCHAR(10)  CHARACTER SET ascii NOT NULL,
+    state      TEXT         NOT NULL,
+    updated_at DATETIME     NOT NULL,
+    PRIMARY KEY (room_id),
+    KEY idx_eshiritori_room_phase (phase, updated_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE eshiritori_player (
+    room_id   INT UNSIGNED     NOT NULL,
+    user_id   INT UNSIGNED     NOT NULL,
+    seat      TINYINT UNSIGNED NOT NULL,
+    last_seen DATETIME         NOT NULL,
+    hidden    TINYINT(1)       NOT NULL DEFAULT 0,
+    PRIMARY KEY (room_id, user_id),
+    UNIQUE KEY uq_eshiritori_player_seat (room_id, seat),
+    KEY idx_eshiritori_player_user (user_id),
+    CONSTRAINT fk_eshiritori_player_room FOREIGN KEY (room_id) REFERENCES eshiritori_room (room_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_eshiritori_player_user FOREIGN KEY (user_id) REFERENCES user_account (user_id) ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE eshiritori_drawing (
+    room_id INT UNSIGNED     NOT NULL,
+    turn_no TINYINT UNSIGNED NOT NULL,
+    user_id INT UNSIGNED     NOT NULL,
+    word    VARCHAR(20)      NOT NULL,
+    image   MEDIUMTEXT       CHARACTER SET ascii NOT NULL,
+    PRIMARY KEY (room_id, turn_no),
+    KEY idx_eshiritori_drawing_user (user_id),
+    CONSTRAINT fk_eshiritori_drawing_room FOREIGN KEY (room_id) REFERENCES eshiritori_room (room_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_eshiritori_drawing_user FOREIGN KEY (user_id) REFERENCES user_account (user_id) ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

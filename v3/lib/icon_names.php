@@ -134,6 +134,7 @@ return [
     'iframe',
     'image',
     'info',
+    'ink_eraser',
     'input',
     'insert_chart',
     'install_mobile',

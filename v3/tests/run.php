@@ -797,6 +797,18 @@ check('ラベル: 1日だけの1日目はCSVのタイトルに出ない', str_co
 
 echo "css tokens\n";
 // トークン化済みの値（角丸・文字サイズ・時間・影）の直書きを防ぐ。定義は assets/app.css の :root
+// 絵しりとり
+require_once __DIR__ . '/../lib/eshiritori.php';
+check('絵しりとり: 言葉', [esr_word(' リンゴ '), esr_word('ｺﾞﾘﾗ'), esr_word('apple'), esr_word('ーあ'), esr_word('')], ['りんご', 'ごりら', null, null, null]);
+check('絵しりとり: つながり', [esr_linked('りんご', 'ごりら'), esr_linked('いしゃ', 'やかん'), esr_linked('こーひー', 'ひと'), esr_linked('かぎ', 'きつね'), esr_linked('ねこ', 'りす'), esr_linked('', 'りす')], [true, true, true, true, false, null]);
+check('絵しりとり: 出せない言葉', [esr_word_error('みかん', null) !== null, esr_word_error('ねこ', 'り') !== null, esr_word_error('がっき', 'か')], [true, true, null]);
+$es = esr_start([5, 9], 2, 'あ', 1000);
+check('絵しりとり: 結果', array_column(esr_chain('り', [['word' => 'りんご'], ['word' => 'ごりら'], ['word' => ''], ['word' => 'らいおん']]), 'ok'), [true, true, null, null]);
+check('絵しりとり: 「ん」で終わると不正解', esr_chain('み', [['word' => 'みかん']])[0]['ok'], false);
+check('絵しりとり: 番', [esr_drawer($es), esr_drawer(esr_next($es, 0)), esr_step($es, $es['deadline']) === null, esr_step($es, $es['deadline'] + ESR_GRACE_MS)['turn']], [5, 9, true, 1]);
+check('絵しりとり: 全員が描くと終わり', array_reduce(range(1, 4), static fn($s) => esr_next($s, 0), $es)['phase'], 'end');
+check('絵しりとり: PNG 以外は受け付けない', [esr_image('data:image/png;base64,' . base64_encode('x')), esr_image('x')], [null, null]);
+
 require_once __DIR__ . '/css_tokens.php';
 $cssBad = fn(string $css) => array_column(css_token_scan($css), 'prop');
 check('直書き: 角丸', $cssBad('.a { border-radius: 8px; }'), ['border-radius']);
@@ -1864,7 +1876,7 @@ check('チャット: 前後の空白と改行・全角空白は空白1つ', vers
 check('チャット: 全角空白だけは送れない', versus_chat_text('　　'), null);
 check('チャット: 100文字まで', [versus_chat_text(str_repeat('あ', 100)), versus_chat_text(str_repeat('あ', 101))], [str_repeat('あ', 100), null]);
 check('チャット: 文字列以外・不正な UTF-8 は送れない', [versus_chat_text(1), versus_chat_text(['a']), versus_chat_text(null), versus_chat_text("\xff")], [null, null, null, null]);
-check('チャット: 送れる場面はチャットがあるゲーム分ある', array_keys(VERSUS_CHAT_PHASES), array_values(array_diff(array_keys(VERSUS_GAMES), ['gakkiya', 'toon']))); // 楽器屋バイトとスプラトゥーンにはチャットが無い
+check('チャット: 送れる場面はチャットがあるゲーム分ある', array_keys(VERSUS_CHAT_PHASES), array_values(array_diff(array_keys(VERSUS_GAMES), ['gakkiya', 'toon', 'eshiritori']))); // 楽器屋バイト・スプラトゥーン・絵しりとりにはチャットが無い
 $vsKeep = static fn(string $phase, int $age) => count(versus_group([$vsRow(1, $phase, 1, $age) + ['keep' => 600]], 4));
 check('通知を受け取れる人の待機は10分（対戦中は30秒）', [$vsKeep('wait', 599), $vsKeep('wait', 601), $vsKeep('play', 31)], [1, 0, 0]);
 $vsMine = static fn(string $phase, int $age, int $hidden, ?int $start = null) => versus_mine_shown(['phase' => $phase, 'age' => $age, 'keep' => 30, 'hidden' => $hidden, 'start' => $start], 1000000);

@@ -1,0 +1,55 @@
+/* =====================================================================
+ *  assets/eshiritori.css — 絵しりとり（eshiritori.php）だけの見た目
+ * ===================================================================== */
+.esr { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; max-width: 480px; margin: 0 auto; justify-items: center; }
+.esr-list, .esr-chain { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; width: 100%; }
+.card.esr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 12px 16px; }
+.esr-row .btn { margin-left: auto; }
+.esr-actions, .esr-head, .esr-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+.esr-push { margin-top: 14px; text-align: center; }
+
+/* ----- ルーレット ----- */
+.esr-roulette { display: grid; justify-items: center; gap: 8px; padding: 40px 0; }
+.esr-letter { display: grid; place-items: center; width: 160px; height: 160px; border: 4px solid var(--border); border-radius: var(--r-full); background: var(--surface); font-size: clamp(64px, 22vw, 80px); line-height: 1; }
+.esr-letter.is-set { border-color: var(--accent); color: var(--accent); animation: esr-pop var(--t-slow) var(--ease-out); }
+@keyframes esr-pop { from { transform: scale(1.25); } }
+
+/* ----- 描く ----- */
+.esr-picture { display: block; width: 100%; max-width: 100%; aspect-ratio: 1; border: 1px solid var(--border); border-radius: var(--r-md); background: #fff; }
+.esr-canvas { touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.esr-prev { width: 120px; margin: 0; text-align: center; }
+.esr-clock { min-width: 3.5em; font-variant-numeric: tabular-nums; }
+.esr-tool { display: grid; place-items: center; width: var(--ctl-h); height: var(--ctl-h); padding: 0; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); color: var(--text); cursor: pointer; }
+.esr-tool[aria-pressed="true"] { border-color: var(--accent); box-shadow: var(--ring); }
+.esr-dot { width: 22px; height: 22px; border: 1px solid var(--border); border-radius: var(--r-full); }
+.esr-dot--pen { background: var(--text); }
+.field.esr-answer { display: flex; flex-direction: row; gap: 8px; width: 100%; }
+.esr-answer input { flex: 1; min-width: 0; }
+
+/* ----- 結果 ----- */
+.esr-chain { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.card.esr-result { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 8px; }
+.card.esr-result.is-ng { border-color: var(--accent); }
+.esr-word { font-size: var(--fs-xl); overflow-wrap: anywhere; text-align: center; }
+
+/* ----- 答え合わせ（カメラが1枚ずつ寄る） ----- */
+.esr-show { position: fixed; inset: 0; z-index: 40; display: grid; grid-template-rows: 1fr auto auto 1fr; justify-items: center; gap: 16px; overflow: hidden; padding: 16px 0; background: #14131a; color: #fff; }
+.esr-show__view { grid-row: 2; width: 100%; overflow: hidden; }
+.esr-show__track { --frame: min(72vw, 46vh, 380px); display: flex; align-items: center; gap: 16px; width: max-content; padding: 0 calc(50vw - var(--frame) / 2); transition: transform .7s var(--ease-out); }
+.esr-show__track .esr-picture { flex: none; width: var(--frame); opacity: .3; scale: .6; transition: opacity .7s var(--ease-out), scale .7s var(--ease-out); }
+.esr-show__track .esr-picture.is-focus { opacity: 1; scale: 1; }
+.esr-show__caption { grid-row: 3; display: grid; justify-items: center; align-content: start; gap: 4px; min-height: 130px; padding: 0 16px; text-align: center; }
+.esr-show__word { font-size: clamp(32px, 10vw, 56px); line-height: 1.2; overflow-wrap: anywhere; visibility: hidden; }
+.esr-show__caption.is-open .esr-show__word { visibility: visible; animation: esr-pop var(--t-slow) var(--ease-out); }
+.esr-show__skip { position: absolute; right: 12px; bottom: 12px; }
+@media (prefers-reduced-motion: reduce) { .esr-show__track, .esr-show__track .esr-picture { transition: none; } }
+
+/* ----- 全部つながったかの丸とバツ ----- */
+.esr-verdict { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgb(0 0 0 / .65); animation: esr-fade var(--t-base) var(--ease-out); }
+.esr-verdict span { position: relative; width: min(72vw, 60vh); aspect-ratio: 1; animation: esr-stamp var(--t-slow) var(--ease-out); }
+.esr-verdict.is-ok span { box-sizing: border-box; border: min(8vw, 44px) solid var(--accent); border-radius: 50%; }
+.esr-verdict.is-ng span::before, .esr-verdict.is-ng span::after { content: ""; position: absolute; top: 50%; left: -5%; width: 110%; height: min(8vw, 44px); margin-top: calc(min(8vw, 44px) / -2); background: #3b82f6; rotate: 45deg; }
+.esr-verdict.is-ng span::after { rotate: -45deg; }
+@keyframes esr-fade { from { opacity: 0; } }
+@keyframes esr-stamp { from { transform: scale(2.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .esr-verdict, .esr-verdict span { animation: none; } }
