@@ -135,7 +135,7 @@ check('2倍のゲームは毎日替わり、ひと回りで全部に当たる', 
 check('報酬: 1日の残り枠で切る', [casino_reward_amount('intro', 90000, 28000, false), casino_reward_amount('intro', 1, 29950, false), casino_reward_amount('intro', 1, 30000, false), casino_reward_amount('intro', 1, 31000, false)], [2000, 50, 0, 0]);
 check('報酬の返事は本人の分だけ', [casino_abby_view(['abby' => ['key' => 'k', 'by' => [10 => 500, 20 => 0]]], 10), casino_abby_view(['abby' => ['key' => 'k', 'by' => [10 => 500]]], 20),
     casino_abby_view([], 10), casino_abby(0, 'k')], [['abby' => ['n' => 500, 'key' => 'k']], [], [], []]);
-check('商品は46点で、fuzzface strat centaur を含む', [count(CASINO_ITEMS), isset(CASINO_ITEMS['fuzzface'], CASINO_ITEMS['strat'], CASINO_ITEMS['centaur'])], [46, true]);
+check('商品は62点で、fuzzface strat centaur を含む', [count(CASINO_ITEMS), isset(CASINO_ITEMS['fuzzface'], CASINO_ITEMS['strat'], CASINO_ITEMS['centaur'])], [62, true]);
 
 check('参加報酬: 秒数に応じ、1勝負は30秒分まで', array_map(static fn($s) => casino_play_amount($s, 0), [-5, 0, 5, 30, 9999]), [0, 0, 90, 540, 540]);
 check('参加報酬: 1日の上限', [casino_play_amount(30, 59900), casino_play_amount(30, 60000)], [100, 0]);

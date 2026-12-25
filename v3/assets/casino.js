@@ -17,7 +17,7 @@
   const MIN_BET = 100;
   const MAX_BET = 1000000;
   const MAX_SPOTS = 50;
-  const KINDS = { acc: 'アクセサリー', car: '車', inst: '楽器', amp: 'アンプ', fx: 'エフェクター', camera: '機材' };
+  const KINDS = { acc: 'アクセサリー', car: '車', inst: '楽器', amp: 'アンプ', fx: 'エフェクター', camera: '機材', right: '権限' };
   const SUITS = ['スペード', 'ハート', 'ダイヤ', 'クラブ'];
   const FACES = { 1: 'A', 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
 
@@ -452,7 +452,7 @@
       b.classList.toggle('is-safe', safe);
       b.classList.toggle('is-hit', hit);
       b.setAttribute('aria-disabled', String(!live || safe));
-      const state = hit ? '踏んだビッグマフ' : muff ? 'ビッグマフ' : safe ? '安全' : '閉じている';
+      const state = hit ? '踏んだ Big Muff' : muff ? 'Big Muff' : safe ? '安全' : '閉じている';
       b.setAttribute('aria-label', `${Math.floor(i / 5) + 1}行${(i % 5) + 1}列 ${state}`);
     });
     $('[data-muffs]').hidden = live;
@@ -579,8 +579,8 @@
     },
     buy: async (b) => {
       const x = items.get(b.dataset.item);
-      if (await askYesNo(`${x.name}を ${fmt(x.price)} アビーで購入しますか？`)) {
-        run(async () => { done(await post({ action: 'buy', item: x.id })); notice(`${x.name}を購入しました`); });
+      if (await askYesNo(`${x.name}を ${fmt(x.price)} アビーで購入しますか？${x.kind === 'right' ? '購入すると、管理者に申請が届きます。' : ''}`)) {
+        run(async () => { done(await post({ action: 'buy', item: x.id })); notice(x.kind === 'right' ? `${x.name}を申請しました` : `${x.name}を購入しました`); });
       }
     },
     sell: async (b) => {

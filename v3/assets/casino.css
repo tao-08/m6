@@ -203,7 +203,7 @@
 .casino-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; list-style: none; margin: 0; padding: 0; }
 .card.casino-item { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 8px; text-align: center;
   background: radial-gradient(circle at 50% 28%, rgb(255 226 160 / .34), transparent 58%), var(--surface); border-color: #8a3563; }
-.casino-item img { width: 96px; height: 96px; }
+.casino-item img { width: 100%; height: 120px; }
 .casino-item__name { flex: 1; font-weight: 700; font-size: var(--fs-sm); }
 .casino-item__price { font-variant-numeric: tabular-nums; }
 .casino-item .btn { width: 100%; }
@@ -219,9 +219,10 @@
 .casino .game-ranking__tabs { width: 100%; margin-bottom: 8px; }
 .casino .game-ranking__tabs .tab { padding-inline: 4px; }
 .casino-who-btn { display: flex; align-items: center; gap: 4px; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.casino-who-btn img { flex: none; }
+.casino-who-btn img { flex: none; width: 35px; height: 28px; margin-inline: -4px; }
 .casino .game-ranking__toggle { width: 44px; height: 44px; }
 .casino-who { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; list-style: none; margin: 12px 0 0; padding: 0; text-align: center; font-size: var(--fs-sm); }
+.casino-who img { width: 100%; height: 80px; }
 .casino-who li { display: grid; justify-items: center; align-content: start; gap: 4px; }
 
 @media (prefers-reduced-motion: reduce) {

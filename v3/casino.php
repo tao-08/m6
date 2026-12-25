@@ -21,7 +21,7 @@ foreach (CASINO_ITEMS as $id => [$kind, $name, $price]) {
     $items[] = ['id' => $id, 'kind' => $kind, 'name' => $name, 'price' => $price, 'img' => $img($id)];
 }
 // スロットの絵柄: id => 名前。倍率は CASINO_SLOT
-$symbols = ['cherry' => 'チェリー', 'lemon' => 'レモン', 'watermelon' => 'スイカ', 'bell' => 'ベル', 'rat' => 'RAT', 'sansamp' => 'サンズアンプ',
+$symbols = ['cherry' => 'チェリー', 'lemon' => 'レモン', 'watermelon' => 'スイカ', 'bell' => 'ベル', 'rat' => 'RAT', 'sansamp' => 'SansAmp',
     'bar' => 'BAR', 'dice' => 'ダイス', 'seven' => '7', 'abby' => 'アビー'];
 $symbolImg = static fn(string $id): string => asset_url("assets/casino/slot/$id.svg");
 $init = [
@@ -182,10 +182,10 @@ render_header('アビーカジノ', 'tools');
             </div>
 
             <div class="casino-game" data-game="muff" hidden>
-                <button type="button" class="info-tip casino-rule" <?= tip_attr('安全なマスを開けるほど倍率が上がり、ビッグマフを開けると賭け金を失います。1マス以上開けると降りられます。倍率が1000倍に届くか、安全なマスをすべて開けると自動で降ります。') ?> aria-label="マフ避けの説明"><?= icon('info') ?></button>
+                <button type="button" class="info-tip casino-rule" <?= tip_attr('安全なマスを開けるほど倍率が上がり、Big Muff を開けると賭け金を失います。1マス以上開けると降りられます。倍率が1000倍に届くか、安全なマスをすべて開けると自動で降ります。') ?> aria-label="マフ避けの説明"><?= icon('info') ?></button>
                 <div class="casino-muffs" data-muffs>
-                    <span aria-hidden="true">ビッグマフ</span>
-                    <div class="tabs tabs--filter" role="radiogroup" aria-label="ビッグマフの数">
+                    <span aria-hidden="true">Big Muff</span>
+                    <div class="tabs tabs--filter" role="radiogroup" aria-label="Big Muff の数">
                         <?php foreach (CASINO_MUFF_COUNTS as $i => $count): ?>
                             <label class="tab"><input type="radio" name="muffs" value="<?= $count ?>"<?= $i === 0 ? ' checked' : '' ?>><?= $count ?>個</label>
                         <?php endforeach; ?>

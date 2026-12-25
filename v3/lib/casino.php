@@ -53,50 +53,66 @@ const CASINO_CC_THROWS = 3;
 const CASINO_ITEMS = [
     'ring'       => ['acc', 'シルバーリング', 20000],
     'trophy'     => ['acc', 'トロフィー', 50000],
-    'chrome'     => ['acc', 'クロムハーツ リング', 100000],
+    'applewatch' => ['acc', 'Apple Watch Series 12', 80000],
+    'chrome'     => ['acc', 'Chrome Hearts リング', 100000],
     'sapphire'   => ['acc', 'サファイア', 250000],
     'ruby'       => ['acc', 'ルビー', 300000],
-    'neverfull'  => ['acc', 'ルイ・ヴィトン ネヴァーフル', 350000],
+    'neverfull'  => ['acc', 'Louis Vuitton Neverfull', 350000],
     'emerald'    => ['acc', 'エメラルド', 400000],
-    'bzero'      => ['acc', 'ブルガリ ビー・ゼロワン', 430000],
+    'bzero'      => ['acc', 'BVLGARI B.zero1', 430000],
     'crown'      => ['acc', '王冠', 500000],
     'tiara'      => ['acc', 'ティアラ', 800000],
     'diamond'    => ['acc', 'ダイヤモンド', 1000000],
-    'matelasse'  => ['acc', 'シャネル マトラッセ', 1700000],
-    'birkin'     => ['acc', 'エルメス バーキン', 2000000],
-    'daytona'    => ['acc', 'ロレックス デイトナ', 2500000],
-    'himalaya'   => ['acc', 'エルメス ヒマラヤ バーキン', 30000000],
+    'matelasse'  => ['acc', 'Chanel Matelassé', 1700000],
+    'birkin'     => ['acc', 'Hermès Birkin', 2000000],
+    'daytona'    => ['acc', 'Rolex Daytona', 2500000],
+    'himalaya'   => ['acc', 'Hermès Himalaya Birkin', 30000000],
+    'sr400'      => ['car', 'ヤマハ SR400', 750000],
+    'tank'       => ['car', 'トヨタ タンク', 1840000],
     'roadster'   => ['car', 'マツダ ロードスター', 3500000],
-    'porsche'    => ['car', 'ポルシェ ケイマンGT4', 10640000],
+    'odyssey'    => ['car', 'ホンダ オデッセイ', 5090000],
+    'porsche'    => ['car', 'Porsche Cayman GT4', 10640000],
     'gtr'        => ['car', '日産 GT-R', 14000000],
-    'ferrari'    => ['car', 'フェラーリ 296 GTB', 37000000],
-    'lambo'      => ['car', 'ランボルギーニ レヴエルト', 66000000],
-    'junods'     => ['inst', 'ローランド JUNO-DS61', 90000],
-    'strat'      => ['inst', 'フェンダー ストラトキャスター', 250000],
-    'lespaul'    => ['inst', 'ギブソン レスポール', 400000],
-    'gretsch'    => ['inst', 'グレッチ 6120', 450000],
-    'fantom'     => ['inst', 'ローランド FANTOM 8 EX', 500000],
-    'prs'        => ['inst', 'PRS カスタム24', 650000],
-    'steinway'   => ['inst', 'スタインウェイ D-274', 28000000],
-    'burst'      => ['inst', '1959年製 レスポール', 60000000],
-    'jc120'      => ['amp', 'ローランド JC-120', 138000],
+    'ferrari'    => ['car', 'Ferrari 296 GTB', 37000000],
+    'lambo'      => ['car', 'Lamborghini Revuelto', 66000000],
+    'strat'      => ['inst', 'Fender Stratocaster', 250000],
+    'jazzmaster' => ['inst', 'Fender Jazzmaster', 260000],
+    'flyingv'    => ['inst', 'Gibson Flying V', 300000],
+    'lespaul'    => ['inst', 'Gibson Les Paul', 400000],
+    'gretsch'    => ['inst', 'Gretsch 6120', 450000],
+    'prs'        => ['inst', 'PRS Custom 24', 650000],
+    'burst'      => ['inst', 'Gibson Les Paul 1959年製', 60000000],
+    'hendrix'    => ['inst', 'Jimi Hendrix Astoria Stratocaster', 300000000],
+    'bb434'      => ['inst', 'Yamaha BB434', 59000],
+    'jazzbass'   => ['inst', 'Fender Jazz Bass', 310000],
+    'rick4003'   => ['inst', 'Rickenbacker 4003', 530000],
+    'junods'     => ['inst', 'Roland JUNO-DS61', 90000],
+    'fantom'     => ['inst', 'Roland FANTOM 8 EX', 500000],
+    'steinway'   => ['inst', 'Steinway D-274', 28000000],
+    'carbonply'  => ['inst', 'Pearl CarbonPly Maple', 55000],
+    'crystal'    => ['inst', 'TAMA YOSHIKI クリスタルドラム', 5000000],
+    'jc120'      => ['amp', 'Roland JC-120', 138000],
     'ac30'       => ['amp', 'VOX AC30', 160000],
-    'twin'       => ['amp', 'フェンダー ツインリバーブ', 350000],
-    'marshall'   => ['amp', 'マーシャル 1959', 500000],
-    'triamp'     => ['amp', 'ヒューズ＆ケトナー トライアンプ', 570000],
-    'matchless'  => ['amp', 'マッチレス DC-30', 671000],
-    'bd2'        => ['fx', 'BOSS ブルースドライバー', 14000],
-    'muff'       => ['fx', 'ビッグマフ', 15000],
-    'ts808'      => ['fx', 'アイバニーズ TS808 初期型', 200000],
-    'kemper'     => ['fx', 'ケンパー プロファイラー', 270000],
-    'fuzzface'   => ['fx', 'ファズフェイス 初期型', 500000],
-    'centaur'    => ['fx', 'クロン ケンタウロス', 1000000],
-    'sm58'       => ['camera', 'シュアー SM58', 17000],
-    'u87'        => ['camera', 'ノイマン U87', 510000],
-    'leica'      => ['camera', 'ライカ M11', 1600000],
-    'sigma'      => ['camera', 'シグマ 200-500mm F2.8', 2500000],
-    'rf1200'     => ['camera', 'キヤノン RF1200mm F8', 2900000],
-    'ef1200'     => ['camera', 'キヤノン EF1200mm F5.6', 70000000],
+    'twin'       => ['amp', 'Fender Twin Reverb', 350000],
+    'marshall'   => ['amp', 'Marshall 1959', 500000],
+    'triamp'     => ['amp', 'Hughes & Kettner TriAmp', 570000],
+    'matchless'  => ['amp', 'Matchless DC-30', 671000],
+    'bd2'        => ['fx', 'BOSS Blues Driver', 14000],
+    'muff'       => ['fx', 'Big Muff', 15000],
+    'mxrdi'      => ['fx', 'MXR Bass D.I.+', 33000],
+    'guvnor'     => ['fx', "Marshall Guv'nor 初期型", 40000],
+    'ts808'      => ['fx', 'Ibanez TS808 初期型', 200000],
+    'kemper'     => ['fx', 'Kemper Profiler', 270000],
+    'fuzzface'   => ['fx', 'Fuzz Face 初期型', 500000],
+    'centaur'    => ['fx', 'Klon Centaur', 1000000],
+    'sm58'       => ['camera', 'Shure SM58', 17000],
+    'u87'        => ['camera', 'Neumann U87', 510000],
+    'macbook'    => ['camera', 'MacBook Pro 16 M5 Max', 930000],
+    'leica'      => ['camera', 'Leica M11', 1600000],
+    'sigma'      => ['camera', 'Sigma 200-500mm F2.8', 2500000],
+    'rf1200'     => ['camera', 'Canon RF1200mm F8', 2900000],
+    'ef1200'     => ['camera', 'Canon EF1200mm F5.6', 70000000],
+    'admin'      => ['right', '管理者権限', 9999999999], // 権限は付けない。買うと管理者に申請が届く（casino_admin_request）
 ];
 
 /** 利用者に返すエラー。code は HTTP の状態 */
@@ -694,6 +710,18 @@ function casino_tx(PDO $pdo, int $userId, callable $fn): array
     }
 }
 
+/** 「管理者権限」を買った人がいることを、管理者全員に知らせる。権限を渡すかは管理者が users.php で決める */
+function casino_admin_request(PDO $pdo, int $userId): void
+{
+    $st = $pdo->prepare('SELECT name FROM user_account WHERE user_id = ?');
+    $st->execute([$userId]);
+    $name = (string)$st->fetchColumn();
+    $pdo->exec("INSERT IGNORE INTO notice_category (name, color) VALUES ('システム', 'gray')"); // 分類は画面から消せるので、無ければ作る
+    $pdo->prepare("INSERT INTO notice (target_user_id, category_id, is_important, title, body, link_url)
+        SELECT u.user_id, c.category_id, 1, ?, ?, 'users' FROM user_account u JOIN notice_category c ON c.name = 'システム' WHERE u.is_admin = 1 AND u.deactivated_at IS NULL")
+        ->execute(["{$name}さんが管理者権限を申請しました", "{$name}さんがアビーカジノで管理者権限を購入しました。\n権限を渡す場合は、アカウント管理で変更してください。"]);
+}
+
 /** 賭け金を払う */
 function casino_pay(array &$acc, int $bet): void
 {
@@ -794,6 +822,9 @@ function casino_act(PDO $pdo, int $userId, array $body): array
                     }
                     $acc['cash'] -= $price;
                     $pdo->prepare('INSERT INTO casino_item (user_id, item, bought_at) VALUES (?, ?, NOW())')->execute([$userId, $item]);
+                    if ($item === 'admin') {
+                        casino_admin_request($pdo, $userId);
+                    }
                 } else {
                     if (!$has) {
                         casino_fail('持っていません');
