@@ -24,6 +24,7 @@ const DFG_CPU_KEEP = 0.4;   // CPU の評価: 強い札を使う重み（大き�
 const DFG_CPU_LOCK = 1.0;   // CPU の評価: しばって親を取り返せることの重み
 const DFG_CPU_SINGLE = 0.8; // CPU の評価: 返せる札が1枚残るごとに、親を取れる見込みに掛ける
 const DFG_CPU_GROUPED = 0.6; // CPU の評価: 返せる組を持つ相手が、それを出す見込み
+const DFG_CPU_JOKER = 1.6;  // CPU の評価: ジョーカーを手放す重み（残りが少ないほど軽くする）
 const DFG_CPU_BOMB = 0.15; // CPU の評価: 12ボンバーで相手の強い札を減らす重み
 const DFG_HUMAN_MS = 30000;
 const DFG_AWAY_MS = 5000;
@@ -451,6 +452,8 @@ function dfg_cpu(array $s, int $seat): ?array
             if ($next['lock'] !== null && $win < 1) {
                 $v -= DFG_CPU_LOCK * (1 - $win) * dfg_back($next, $seat, $eye);
             }
+            $jokers = count(array_filter($m['cards'], static fn($c) => $c >= 52));
+            $v += DFG_CPU_JOKER * $jokers * min(1, count($next['hands'][$seat]) / 8);
         }
         if ($v < $score - 1e-9) {
             [$score, $best] = [$v, $m['cards']];

@@ -25,6 +25,19 @@ check('両者とも打てなければ終局', [count($steps), $over], [1, true])
 check('点数（勝ち・負け・引き分け）', [rv_score(3, 40, 24), rv_score(3, 24, 40), rv_score(2, 32, 32)], [4800, 0, 0]);
 $after = rv_put($start, 1, 19);
 check('CPU の手はどの強さでも合法', array_map(static fn($l) => in_array(rv_cpu($after, $l), rv_legal($after, 2), true), [1, 2, 3, 4]), [true, true, true, true]);
+// 普通: 黒丸の内側に打てればそこに、角が取れれば角に打つ
+$in = [27, 18, 19, 20, 21, 26, 29, 34, 37, 42, 43, 44, 45];
+$corner = array_fill(0, 64, 0);
+$corner[1] = 1;
+$corner[2] = 2; // 白は 0（角）に打てる
+$corner[27] = 1;
+$corner[28] = 2; // 白は 26（内側）にも打てる
+$inner = $kado = true;
+for ($i = 0; $i < 50; $i++) {
+    $inner = $inner && in_array(rv_cpu($after, 2), $in, true);
+    $kado = $kado && rv_cpu($corner, 2) === 0;
+}
+check('普通: 内側を優先し、角は必ず取る', [$inner, $kado], [true, true]);
 // 最強の盤（ビット）の計算が、配列の計算と同じになる
 $same = true;
 for ($g = 0; $g < 5; $g++) {

@@ -2,6 +2,7 @@
  *  assets/game_end.js — ゲームが終わったときの演出（全ゲーム共通。見た目は game_end.css）
  * =====================================================================
  *  await gameEnd.finish(text)      … 「終了」などの帯。消えたら続きへ（結果欄はこのあとに出す）
+ *  await gameEnd.cutin(kind, text, sub) … 途中経過の帯。見た目は result と同じで、アビーは載せない
  *  gameEnd.result(kind, text, sub) … 結果の帯。kind = win（紙吹雪）/ lose（暗転と揺れ）/ draw（帯だけ）
  *  gameEnd.score(r, score, ranked) … 点数を競うゲームの結果の帯。r（API の返事）が記録更新なら win、なければ点数を lose で出す。
  *                                    ranked = false（記録の対象外・送信に失敗）なら draw
@@ -41,9 +42,9 @@ const gameEnd = (() => {
     main?.classList.remove('is-game-end-shake');
   }
 
-  function show(kind, text, sub, ms) {
+  function show(kind, text, sub, ms, pay = kind !== 'finish') {
     clear();
-    const held = kind !== 'finish' ? abbyTake() : null;
+    const held = pay ? abbyTake() : null;
     if (held) ms = Math.max(ms, 1800); // 額が読めるように少し長く出す
     layer = document.createElement('div');
     layer.className = `game-end is-${kind}`;
@@ -96,6 +97,11 @@ const gameEnd = (() => {
   return {
     clear,
     result,
+    cutin(kind, text, sub = '') {
+      if (motion.reduced()) return Promise.resolve();
+      show(kind, text, sub, RESULT_MS, false);
+      return new Promise((done) => { setTimeout(done, RESULT_MS); });
+    },
     finish(text = '終了') {
       if (motion.reduced()) return Promise.resolve();
       show('finish', text, '', FINISH_MS);

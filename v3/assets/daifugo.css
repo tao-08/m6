@@ -28,6 +28,10 @@ main.container:has(.dfg-app[data-room]:not([data-room="0"])) { padding-top: 8px;
 .dfg-actions { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; min-height: 40px; }
 
 /* ----- 対戦 ----- */
+.dfg-rules { text-align: center; }
+.dfg-rules summary { display: inline-flex; align-items: center; gap: 2px; min-height: var(--ctl-h); color: var(--muted); font-size: var(--fs-sm); list-style: none; cursor: pointer; }
+.dfg-rules summary::-webkit-details-marker { display: none; }
+.dfg-rules[open] summary .icon { transform: rotate(180deg); }
 /* 左・上・右の席で場を囲む */
 .dfg-table { display: grid; grid-template-columns: 72px minmax(0, 1fr) 72px; grid-template-areas: "top top top" "left field right"; grid-template-rows: auto 202px; gap: 4px; }
 .card.dfg-seat { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 4px 2px; font-size: var(--fs-sm); }

@@ -306,8 +306,14 @@ function rv_cpu(array $b, int $level): int
         return rv_master($b, rv_legal($b, 2));
     }
     $moves = rv_legal($b, 2);
-    // 普通は10手に3手をでたらめに打つ
-    if ($level === 1 || ($level === 2 && random_int(1, 10) <= 3)) {
+    // 普通は、角が取れれば必ず取る。ほかは盤の黒丸の内側（中央の 4×4）に打てる限り、外へ出ない
+    if ($level === 2) {
+        $moves = array_values(array_intersect($moves, [0, 7, 56, 63])
+            ?: array_filter($moves, static fn($i) => intdiv($i, 8) >= 2 && intdiv($i, 8) <= 5 && $i % 8 >= 2 && $i % 8 <= 5)
+            ?: $moves);
+    }
+    // 普通は10手に2手をでたらめに打つ
+    if ($level === 1 || ($level === 2 && random_int(1, 10) <= 2)) {
         return $moves[random_int(0, count($moves) - 1)];
     }
     $depth = $level === 2 ? 1 : 4;

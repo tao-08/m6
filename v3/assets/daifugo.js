@@ -47,6 +47,16 @@
     return el('span', 'dfg-tags', tag(`${games}ゲーム`), ...on);
   }
 
+  let rulesOpen = false; // 描き直しても開いたままにする
+  function ruleFold() {
+    const summary = el('summary', '', 'ルール', icon('expand_more'));
+    summary.dataset.k = 'rules';
+    const box = el('details', 'dfg-rules', summary, ruleTags(cur.games, cur.rules, true));
+    box.open = rulesOpen;
+    box.addEventListener('toggle', () => { if (box.isConnected) rulesOpen = box.open; });
+    return box;
+  }
+
   /* ---------- トップ ---------- */
   if (!room) {
     const list = document.getElementById('dfg-rooms');
@@ -153,6 +163,17 @@
     return e;
   }
 
+  /** 新しく上がった人を、階級の帯で 1 人ずつ知らせる */
+  let cutins = Promise.resolve();
+  function announce(prev, res) {
+    if (prev?.phase !== 'play' || res.game !== prev.game) return cutins;
+    const places = res.result ? res.result.map((r) => [r.seat, r.place]) : res.seats.map((s, i) => [i, s.place]);
+    places.filter(([i, place]) => place && !prev.seats[i].place).sort((a, b) => a[1] - b[1]).forEach(([i, place]) => {
+      cutins = cutins.then(() => (dead ? null : gameEnd.cutin({ 1: 'win', 4: 'lose' }[place] || 'draw', TITLES[place - 1], res.seats[i].name)));
+    });
+    return cutins;
+  }
+
   /** 新しい返事を描く。描いたら true */
   function apply(res) {
     if (cur && res.v < cur.v) return false; // 操作より先に送ったポーリングの古い返事
@@ -180,6 +201,7 @@
     const animate = !!prev && viewOf(prev) === tableView && viewOf(res) === tableView;
     if (animate) tagPlayed(prev, res);
     render(animate);
+    announce(prev, res);
     if (stuck(res)) setTimeout(() => { if (!dead && cur.v === res.v) act('pass'); }, AUTO_PASS_MS); // オートパス
     return true;
   }
@@ -193,6 +215,7 @@
     cur = res;
     ending = true;
     if (!motion.reduced()) await new Promise((done) => { setTimeout(done, motion.ms('--t-slow')); }); // 札が滑り終わるまで
+    await announce(prev, res);
     await gameEnd.finish();
     ending = false;
     if (dead) return;
@@ -380,7 +403,8 @@
     actions.append(status(seats[me]));
 
     return [el('div', 'dfg-table', ...others, center), timeBar(), // 場は席より後ろに置き、飛ぶ札が上に来るようにする
-      el('div', `dfg-self${rankClass(seats[me])}${myTurn(cur) || selecting() ? ' is-turn' : ''}${seats[me].passed ? ' is-passed' : ''}`, el('div', 'dfg-hand', ...cur.hand.map(handCard)), actions, passMark(me))];
+      el('div', `dfg-self${rankClass(seats[me])}${myTurn(cur) || selecting() ? ' is-turn' : ''}${seats[me].passed ? ' is-passed' : ''}`, el('div', 'dfg-hand', ...cur.hand.map(handCard)), actions, passMark(me)),
+      ruleFold()];
   }
 
   function waitView() {

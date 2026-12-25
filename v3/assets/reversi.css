@@ -14,8 +14,12 @@
 .rv-chip--white { background: var(--rv-white); }
 
 .rv-wrap { position: relative; width: 100%; max-width: 480px; justify-self: center; }
-.rv-board { display: grid; grid-template: repeat(8, minmax(0, 1fr)) / repeat(8, minmax(0, 1fr)); gap: 1px; aspect-ratio: 1;
+.rv-board { position: relative; display: grid; grid-template: repeat(8, minmax(0, 1fr)) / repeat(8, minmax(0, 1fr)); gap: 1px; aspect-ratio: 1;
   padding: 1px; background: var(--rv-line); border-radius: var(--r-sm); }
+/* 盤の黒丸（本物の盤と同じ 4 か所） */
+.rv-board::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(circle 4px at calc(25% + .25px) calc(25% + .25px), var(--rv-black) 90%, transparent), radial-gradient(circle 4px at calc(75% - .25px) calc(25% + .25px), var(--rv-black) 90%, transparent),
+    radial-gradient(circle 4px at calc(25% + .25px) calc(75% - .25px), var(--rv-black) 90%, transparent), radial-gradient(circle 4px at calc(75% - .25px) calc(75% - .25px), var(--rv-black) 90%, transparent); }
 .rv-cell { position: relative; min-width: 0; min-height: 0; padding: 0; border: 0; background: var(--rv-board); cursor: default; touch-action: manipulation; }
 .rv-cell.is-legal { cursor: pointer; }
 .rv-cell.is-legal::before { content: ''; position: absolute; inset: 40%; border-radius: 50%; background: var(--rv-white); opacity: .6; }
