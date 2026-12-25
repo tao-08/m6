@@ -67,17 +67,21 @@
   function refresh() {
     const bj = active('blackjack');
     const hl = active('hilo');
+    const mf = active('muff');
     $$('button[data-act]').forEach((b) => {
       const { act, move, item } = b.dataset;
       let off = false;
-      if (['chip', 'slot', 'bj-deal', 'hl-start'].includes(act)) off = account.cash < MIN_BET;
+      if (['chip', 'slot', 'bj-deal', 'hl-start', 'mf-start', 'chinchiro'].includes(act)) off = account.cash < MIN_BET;
       else if (['roulette', 'undo', 'clear'].includes(act)) off = !placed.length;
       else if (act === 'bj-move') off = move === 'double' && !(bj?.can_double && account.cash >= bj.bet);
       else if (act === 'hl-move') off = move === 'cash' ? !hl?.pot : !hl?.[move];
+      else if (act === 'mf-open') off = !rounds.muff; // 開けたマスはフォーカスが残るよう aria-disabled にする
+      else if (act === 'mf-cash') off = !mf?.pot;
       else if (act === 'buy') off = account.items.includes(item) || account.cash < items.get(item).price;
       b.disabled = busy || off;
     });
     $('[data-bet]').disabled = busy;
+    $$('input[name="muffs"]').forEach((i) => { i.disabled = busy; });
     $('[data-bet-box]').hidden = !!active(game());
     app.setAttribute('aria-busy', String(busy));
   }
@@ -201,6 +205,7 @@
         renderAccount();
         renderBlackjack();
         renderHilo();
+        renderMuff();
       } catch { /* 取り直せなくても、上の文言は出ている */ }
     }
     busy = false;
@@ -413,6 +418,98 @@
     done(res);
   }
 
+  /* ---------- マフ避け ---------- */
+  const cells = [...$$('.casino-cell')];
+
+  function renderMuff() {
+    const r = rounds.muff;
+    const live = !!active('muff');
+    cells.forEach((b, i) => {
+      const safe = !!r?.opened.includes(i);
+      const muff = !!r?.mines?.includes(i);
+      const hit = r?.hit === i;
+      const id = muff ? 'muff' : safe ? 'pick' : '';
+      if (b.dataset.shown !== id) {
+        b.dataset.shown = id;
+        b.replaceChildren(...(id ? [image(symbols.get(id).img, '', 36)] : []));
+      }
+      b.classList.toggle('is-safe', safe);
+      b.classList.toggle('is-hit', hit);
+      b.setAttribute('aria-disabled', String(!live || safe));
+      const state = hit ? '踏んだビッグマフ' : muff ? 'ビッグマフ' : safe ? '安全' : '閉じている';
+      b.setAttribute('aria-label', `${Math.floor(i / 5) + 1}行${(i % 5) + 1}列 ${state}`);
+    });
+    $('[data-muffs]').hidden = live;
+    if (live) $(`input[name="muffs"][value="${r.muffs}"]`).checked = true;
+    $('[data-mf-mult]').hidden = !live;
+    $('[data-mf-mult]').textContent = live ? `${r.opened.length ? `今 ${r.mult.toFixed(2)}倍 / ` : ''}次 ${r.next.toFixed(2)}倍` : '';
+    $('[data-mf-bet]').hidden = !live;
+    $('[data-mf-bet]').textContent = live ? `賭け金 ${fmt(r.bet)} アビー` : '';
+    $('[data-act="mf-start"]').hidden = live;
+    const cash = $('[data-act="mf-cash"]');
+    cash.hidden = !live;
+    cash.textContent = r?.pot ? `降りる ${fmt(r.pot)}` : '降りる';
+    result('muff', r?.over ? (r.payout ? `払い戻し ${fmt(r.payout)} アビー` : 'はずれ') : '', r?.outcome === 'cash');
+  }
+
+  async function muff(body) {
+    const res = await post(body);
+    rounds.muff = res.round;
+    renderMuff();
+    if (res.round.over) await wait(400);
+    done(res);
+  }
+
+  /* ---------- チンチロ ---------- */
+  // 3×3 のマスのうち点を打つ位置
+  const PIPS = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+  const CC_NAMES = { pinzoro: 'ピンゾロ', shigoro: 'シゴロ', none: '目なし', hifumi: 'ヒフミ' };
+  const handName = (t) => (t.hand === 'zorome' ? `ゾロ目 ${t.point}` : t.hand === 'point' ? `${t.point}の目` : CC_NAMES[t.hand]);
+
+  function setDie(die, n) {
+    [...die.children].forEach((dot, i) => dot.classList.toggle('is-on', !!PIPS[n]?.includes(i)));
+    die.setAttribute('aria-label', n ? `サイコロ ${n}` : 'サイコロ');
+  }
+
+  $$('[data-cc-dice]').forEach((box) => {
+    box.append(...[0, 1, 2].map(() => {
+      const die = mkEl('span', 'casino-die', '');
+      die.setAttribute('role', 'img');
+      die.append(...Array.from({ length: 9 }, () => mkEl('i', '', '')));
+      setDie(die, 0);
+      return die;
+    }));
+  });
+
+  async function throwDice(who, turn) {
+    const dice = [...$(`[data-cc-dice="${who}"]`).children];
+    for (const roll of turn.rolls) {
+      const timer = motion.reduced() ? 0 : setInterval(() => dice.forEach((d) => setDie(d, 1 + Math.floor(Math.random() * 6))), 80);
+      dice.forEach((d) => d.classList.add('is-rolling'));
+      await wait(600);
+      clearInterval(timer);
+      dice.forEach((d, i) => { d.classList.remove('is-rolling'); setDie(d, roll[i]); });
+      await wait(500);
+    }
+    $(`[data-cc-name="${who}"]`).textContent = handName(turn);
+  }
+
+  async function chinchiro() {
+    const amount = bet();
+    if (amount === null) return;
+    result('chinchiro', '');
+    const res = await post({ action: 'chinchiro', bet: amount });
+    ['dealer', 'player'].forEach((who) => {
+      $(`[data-cc-name="${who}"]`).textContent = '';
+      [...$(`[data-cc-dice="${who}"]`).children].forEach((d) => setDie(d, 0));
+    });
+    await throwDice('dealer', res.dealer);
+    await throwDice('player', res.player);
+    result('chinchiro', res.payout ? `勝ち 払い戻し ${fmt(res.payout)} アビー` : '負け', res.outcome === 'win');
+    $('[data-result="chinchiro"]').append(mkEl('span', 'solo-sr', ` 親 ${handName(res.dealer)}、自分 ${handName(res.player)}`));
+    done(res);
+  }
+
   /* ---------- 操作 ---------- */
   const actions = {
     slot: () => run(slot),
@@ -436,6 +533,15 @@
       if (amount !== null) run(() => hilo({ action: 'hilo', bet: amount }));
     },
     'hl-move': (b) => run(() => hilo({ action: 'hilo_act', move: b.dataset.move, n: rounds.hilo.n })),
+    'mf-start': () => {
+      const amount = bet();
+      if (amount !== null) run(() => muff({ action: 'muff', bet: amount, muffs: Number($('input[name="muffs"]:checked').value) }));
+    },
+    'mf-open': (b) => {
+      if (b.getAttribute('aria-disabled') !== 'true') run(() => muff({ action: 'muff_act', move: 'open', cell: Number(b.dataset.cell), n: rounds.muff.n }));
+    },
+    'mf-cash': () => run(() => muff({ action: 'muff_act', move: 'cash', n: rounds.muff.n })),
+    chinchiro: () => run(chinchiro),
     bonus: () => run(async () => { done(await post({ action: 'bonus' })); notice('ボーナスを受け取りました'); }),
     borrow: async () => {
       if (await askYesNo('10,000 アビーを借りますか？')) run(async () => { done(await post({ action: 'borrow' })); notice('10,000 アビーを借りました'); });
@@ -518,9 +624,10 @@
   renderRanking();
   renderBlackjack();
   renderHilo();
+  renderMuff();
   renderBets();
   // 途中の勝負があれば、そのゲームを開いて再開する
-  const resume = ['blackjack', 'hilo'].find((name) => active(name));
+  const resume = ['blackjack', 'hilo', 'muff'].find((name) => active(name));
   if (resume) {
     $(`.casino-picker input[value="${resume}"]`).checked = true;
     $('.casino-picker').dispatchEvent(new Event('change'));

@@ -26,7 +26,7 @@
 .casino .tab { min-height: 44px; align-items: center; justify-content: center; }
 .casino-picker { display: grid; grid-template-columns: 1fr 1fr; width: 100%; border-radius: var(--r-lg); }
 .casino .tabs.casino-picker { margin-bottom: 12px; }
-@media (min-width: 600px) { .casino-picker { grid-template-columns: repeat(4, auto); } }
+@media (min-width: 600px) { .casino-picker { grid-template-columns: repeat(3, 1fr); } }
 
 /* 卓 */
 .casino-table { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 14px 10px; background: radial-gradient(ellipse at top, #15684a, var(--casino-felt) 70%);
@@ -87,6 +87,27 @@
 .casino-cards--past { min-height: 52px; gap: 4px; }
 .casino-cards--past .casino-card { width: 36px; height: 52px; font-size: var(--fs-md); }
 
+/* マフ避け */
+.casino-muffs { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+.casino .casino-muffs .tab { min-width: 56px; }
+.casino-field { display: grid; grid-template-columns: repeat(5, minmax(44px, 1fr)); gap: 6px; width: 100%; max-width: 340px; }
+.casino-cell { display: grid; place-items: center; aspect-ratio: 1; min-height: 44px; padding: 0; border: 1px solid rgb(255 255 255 / .5); border-radius: var(--r-sm);
+  background: rgb(255 255 255 / .15); cursor: pointer; }
+.casino-cell img { width: 75%; height: auto; }
+.casino-cell.is-safe { background: #fff; }
+.casino-cell:has(img):not(.is-safe) { background: #ddd; }
+.casino-cell.is-hit:has(img) { background: var(--casino-red); outline: 3px solid var(--casino-gold); outline-offset: 1px; }
+.casino-cell:disabled, .casino-cell[aria-disabled="true"] { cursor: default; }
+
+/* チンチロ */
+.casino-dice { display: flex; gap: 10px; }
+.casino-die { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: center; width: 56px; height: 56px; padding: 7px;
+  background: #fff; border-radius: var(--r-md); box-shadow: var(--shadow-sm); }
+.casino-die i { width: 10px; height: 10px; border-radius: 50%; }
+.casino-die i.is-on { background: var(--casino-black); }
+.casino-die.is-rolling { animation: casino-shake var(--t-fast) linear infinite; }
+@keyframes casino-shake { 25% { transform: translateY(-6px) rotate(-12deg); } 75% { transform: translateY(2px) rotate(12deg); } }
+
 /* ショップ・持ち物 */
 .casino-head { margin: 8px 0; font-size: var(--fs-lg); }
 .casino-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; list-style: none; margin: 0; padding: 0; }
@@ -113,7 +134,7 @@
 .casino-who li { display: grid; justify-items: center; align-content: start; gap: 4px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .casino-reel img.is-spinning, .casino-card.is-new { animation: none; }
+  .casino-reel img.is-spinning, .casino-card.is-new, .casino-die.is-rolling { animation: none; }
   .casino-wheel__disc { transition: none; }
 }
 

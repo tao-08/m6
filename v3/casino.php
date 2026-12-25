@@ -30,7 +30,7 @@ $init = [
     'items' => $items,
     'symbols' => array_map(static fn(string $id): array => ['id' => $id, 'name' => $symbols[$id][0], 'img' => $img($id)], array_keys($symbols)),
 ];
-$games = ['slot' => 'スロット', 'roulette' => 'ルーレット', 'blackjack' => 'ブラックジャック', 'hilo' => 'ハイ＆ロー'];
+$games = ['slot' => 'スロット', 'roulette' => 'ルーレット', 'blackjack' => 'ブラックジャック', 'hilo' => 'ハイ＆ロー', 'muff' => 'マフ避け', 'chinchiro' => 'チンチロ'];
 $mainTabs = ['games' => 'ゲーム', 'shop' => 'ショップ', 'inventory' => '持ち物', 'ranking' => 'ランキング'];
 $reds = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36];
 $spot = static function (string $kind, ?int $value, string $label, string $class = '', string $odds = ''): string {
@@ -159,6 +159,39 @@ render_header('アビーカジノ', 'tools');
                     <button type="button" class="btn solo-big" data-act="hl-move" data-move="low">ロー</button>
                     <button type="button" class="btn casino-go solo-big" data-act="hl-move" data-move="cash">降りる</button>
                 </div>
+            </div>
+
+            <div class="casino-game" data-game="muff" hidden>
+                <button type="button" class="info-tip casino-rule" <?= tip_attr('安全なマスを開けるほど倍率が上がり、ビッグマフを開けると賭け金を失います。1マス以上開けると降りられます。倍率が1000倍に届くか、安全なマスをすべて開けると自動で降ります。') ?> aria-label="マフ避けの説明"><?= icon('info') ?></button>
+                <div class="casino-muffs" data-muffs>
+                    <span aria-hidden="true">ビッグマフ</span>
+                    <div class="tabs tabs--filter" role="radiogroup" aria-label="ビッグマフの数">
+                        <?php foreach (CASINO_MUFF_COUNTS as $i => $count): ?>
+                            <label class="tab"><input type="radio" name="muffs" value="<?= $count ?>"<?= $i === 0 ? ' checked' : '' ?>><?= $count ?>個</label>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+                <div class="casino-field" role="group" aria-label="マス">
+                    <?php for ($i = 0; $i < CASINO_MUFF_CELLS; $i++): ?>
+                        <button type="button" class="casino-cell" data-act="mf-open" data-cell="<?= $i ?>"></button>
+                    <?php endfor; ?>
+                </div>
+                <p class="casino-sum" data-mf-mult hidden></p>
+                <p class="casino-sum" data-mf-bet hidden></p>
+                <p class="casino-result" data-result="muff" role="status"></p>
+                <div class="casino-actions">
+                    <button type="button" class="btn casino-go solo-big" data-act="mf-start">始める</button>
+                    <button type="button" class="btn casino-go solo-big" data-act="mf-cash">降りる</button>
+                </div>
+            </div>
+
+            <div class="casino-game" data-game="chinchiro" hidden>
+                <button type="button" class="info-tip casino-rule" <?= tip_attr('親、自分の順にサイコロ3つを振ります。役が出るまで3回振れます。強い順にピンゾロ、数字の大きいゾロ目、シゴロ、数字の大きい目、目なし、ヒフミです。2つそろうと残りの1つが目です。同じ強さは親の勝ちです。払い戻しはピンゾロが7倍、ゾロ目が3倍、ほかの勝ちが2倍です。') ?> aria-label="チンチロの説明"><?= icon('info') ?></button>
+                <?php foreach (['dealer' => '親', 'player' => '自分'] as $key => $label): ?>
+                    <div class="casino-hand"><span><?= h($label) ?> <b data-cc-name="<?= h($key) ?>"></b></span><div class="casino-dice" data-cc-dice="<?= h($key) ?>"></div></div>
+                <?php endforeach; ?>
+                <p class="casino-result" data-result="chinchiro" role="status"></p>
+                <button type="button" class="btn casino-go solo-big" data-act="chinchiro">振る</button>
             </div>
         </div>
     </section>

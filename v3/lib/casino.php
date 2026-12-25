@@ -29,6 +29,10 @@ const CASINO_RED = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 3
 const CASINO_HL_RATE = 0.97;
 const CASINO_HL_WINS = 10;
 const CASINO_HL_MULT = 1000.0;
+const CASINO_MUFF_CELLS = 25;
+const CASINO_MUFF_COUNTS = [3, 5, 10];
+const CASINO_MUFF_MULT = 1000.0;
+const CASINO_CC_THROWS = 3;
 
 /** id => [種類, 名前, 定価]。画面はこの順で出す */
 const CASINO_ITEMS = [
@@ -312,6 +316,137 @@ function casino_hl_view(array $s): array
         'over' => $s['over'], 'outcome' => $s['outcome'], 'payout' => $s['payout']];
 }
 
+/* ---------- マフ避け ---------- */
+
+/** ビッグマフの位置（0〜24）を $muffs 個 */
+function casino_muff_mines(int $muffs): array
+{
+    $mines = [];
+    while (count($mines) < $muffs) {
+        $mines[random_int(0, CASINO_MUFF_CELLS - 1)] = true;
+    }
+    $mines = array_keys($mines);
+    sort($mines);
+    return $mines;
+}
+
+function casino_muff_start(int $bet, array $mines): array
+{
+    return ['n' => 0, 'bet' => $bet, 'mines' => $mines, 'opened' => [], 'over' => false, 'outcome' => null, 'payout' => 0, 'hit' => null];
+}
+
+/** $k マス開けたときの倍率（控除込み、上限なし）。0.97 × C(25,k) / C(25−muffs,k) */
+function casino_muff_raw(int $muffs, int $k): float
+{
+    $odds = 1.0;
+    for ($i = 0; $i < $k; $i++) {
+        $odds *= (CASINO_MUFF_CELLS - $i) / (CASINO_MUFF_CELLS - $muffs - $i);
+    }
+    return CASINO_HL_RATE * $odds;
+}
+
+function casino_muff_mult(int $muffs, int $k): float
+{
+    return min(CASINO_MUFF_MULT, casino_muff_raw($muffs, $k));
+}
+
+/** 降りたときの払い戻し。丸めは casino_hl_pot と同じ */
+function casino_muff_pot(array $s): int
+{
+    $k = count($s['opened']);
+    return $k > 0 ? (int)floor($s['bet'] * casino_muff_mult(count($s['mines']), $k) + 1e-7) : 0;
+}
+
+/** open（$cell = 0〜24）か cash の1手。できない手なら null */
+function casino_muff_act(array $s, string $move, mixed $cell = null): ?array
+{
+    if ($s['over']) {
+        return null;
+    }
+    if ($move === 'cash') {
+        return $s['opened'] ? ['n' => $s['n'] + 1, 'over' => true, 'outcome' => 'cash', 'payout' => casino_muff_pot($s)] + $s : null;
+    }
+    if ($move !== 'open' || !is_int($cell) || $cell < 0 || $cell >= CASINO_MUFF_CELLS || in_array($cell, $s['opened'], true)) {
+        return null;
+    }
+    $s['n']++;
+    if (in_array($cell, $s['mines'], true)) {
+        return ['over' => true, 'outcome' => 'lose', 'hit' => $cell] + $s;
+    }
+    $s['opened'][] = $cell;
+    $muffs = count($s['mines']);
+    $k = count($s['opened']);
+    if ($k >= CASINO_MUFF_CELLS - $muffs || casino_muff_raw($muffs, $k) >= CASINO_MUFF_MULT) {
+        return ['over' => true, 'outcome' => 'cash', 'payout' => casino_muff_pot($s)] + $s;
+    }
+    return $s;
+}
+
+/** ブラウザに渡す形。進行中はビッグマフの位置を入れない */
+function casino_muff_view(array $s): array
+{
+    $muffs = count($s['mines']);
+    $k = count($s['opened']);
+    return ['n' => $s['n'], 'bet' => $s['bet'], 'muffs' => $muffs, 'opened' => $s['opened'], 'mult' => casino_muff_mult($muffs, $k),
+        'pot' => $s['outcome'] === 'lose' ? 0 : casino_muff_pot($s), 'next' => $s['over'] ? null : casino_muff_mult($muffs, $k + 1),
+        'over' => $s['over'], 'outcome' => $s['outcome'], 'payout' => $s['payout'], 'hit' => $s['hit'], 'mines' => $s['over'] ? $s['mines'] : null];
+}
+
+/* ---------- チンチロ ---------- */
+
+/** サイコロ3つの役 [hand, point]。point はゾロ目と目ありの数字、ほかは null */
+function casino_cc_hand(array $dice): array
+{
+    sort($dice);
+    [$a, $b, $c] = $dice;
+    return match (true) {
+        $a === $c => $a === 1 ? ['pinzoro', null] : ['zorome', $a],
+        $dice === [4, 5, 6] => ['shigoro', null],
+        $dice === [1, 2, 3] => ['hifumi', null],
+        $a === $b => ['point', $c],
+        $b === $c => ['point', $a],
+        default => ['none', null],
+    };
+}
+
+/** 役が出るまで最大3回振る。$die は出目を返す（テストで差し替える） */
+function casino_cc_turn(?callable $die = null): array
+{
+    $die ??= static fn(): int => random_int(1, 6);
+    $rolls = [];
+    do {
+        $rolls[] = $dice = [$die(), $die(), $die()];
+        [$hand, $point] = casino_cc_hand($dice);
+    } while ($hand === 'none' && count($rolls) < CASINO_CC_THROWS);
+    return ['rolls' => $rolls, 'hand' => $hand, 'point' => $point];
+}
+
+/** 役の強さ。大きいほど強い */
+function casino_cc_rank(string $hand, ?int $point): int
+{
+    return match ($hand) {
+        'hifumi' => 0,
+        'none' => 1,
+        'point' => 1 + $point,
+        'shigoro' => 8,
+        'zorome' => 8 + $point,
+        'pinzoro' => 15,
+    };
+}
+
+/** 賭け金込みの払い戻し。同じ強さは親の勝ち */
+function casino_cc_payout(array $dealer, array $player, int $bet): int
+{
+    if (casino_cc_rank($player['hand'], $player['point']) <= casino_cc_rank($dealer['hand'], $dealer['point'])) {
+        return 0;
+    }
+    return $bet * match ($player['hand']) {
+        'pinzoro' => 7,
+        'zorome' => 3,
+        default => 2,
+    };
+}
+
 /* ---------- ほかのゲームの報酬 ---------- */
 
 /** 今日すでに $used もらっている人に実際に付ける額 */
@@ -428,11 +563,23 @@ function casino_round(PDO $pdo, int $userId, string $game): ?array
     return $state === false ? null : json_decode($state, true, 512, JSON_THROW_ON_ERROR);
 }
 
+function casino_round_view(string $game, array $s): array
+{
+    return match ($game) {
+        'blackjack' => casino_bj_view($s),
+        'hilo' => casino_hl_view($s),
+        'muff' => casino_muff_view($s),
+    };
+}
+
 function casino_rounds_view(PDO $pdo, int $userId): array
 {
-    $bj = casino_round($pdo, $userId, 'blackjack');
-    $hl = casino_round($pdo, $userId, 'hilo');
-    return ['blackjack' => $bj === null ? null : casino_bj_view($bj), 'hilo' => $hl === null ? null : casino_hl_view($hl)];
+    $out = [];
+    foreach (['blackjack', 'hilo', 'muff'] as $game) {
+        $s = casino_round($pdo, $userId, $game);
+        $out[$game] = $s === null ? null : casino_round_view($game, $s);
+    }
+    return $out;
 }
 
 /**
@@ -608,31 +755,53 @@ function casino_act(PDO $pdo, int $userId, array $body): array
                 return ['number' => $number, 'payout' => $payout, 'wins' => $wins];
             });
 
-        case 'blackjack':
-        case 'hilo':
+        case 'chinchiro':
             $bet = $body['bet'] ?? null;
             if (!casino_is_bet($bet)) {
                 casino_fail();
             }
-            return casino_tx($pdo, $userId, static function (array &$acc) use ($pdo, $userId, $action, $bet): array {
+            return casino_tx($pdo, $userId, static function (array &$acc) use ($bet): array {
+                casino_pay($acc, $bet);
+                $dealer = casino_cc_turn();
+                $player = casino_cc_turn();
+                $payout = casino_cc_payout($dealer, $player, $bet);
+                casino_win($acc, $payout);
+                return ['dealer' => $dealer, 'player' => $player, 'outcome' => $payout > 0 ? 'win' : 'lose', 'payout' => $payout];
+            });
+
+        case 'blackjack':
+        case 'hilo':
+        case 'muff':
+            $bet = $body['bet'] ?? null;
+            $muffs = $body['muffs'] ?? null;
+            if (!casino_is_bet($bet) || ($action === 'muff' && !in_array($muffs, CASINO_MUFF_COUNTS, true))) {
+                casino_fail();
+            }
+            return casino_tx($pdo, $userId, static function (array &$acc) use ($pdo, $userId, $action, $bet, $muffs): array {
                 if (casino_round($pdo, $userId, $action) !== null) {
                     casino_fail('勝負の途中です', 409);
                 }
                 casino_pay($acc, $bet);
-                $s = $action === 'blackjack' ? casino_bj_deal($bet, casino_bj_deck()) : casino_hl_start($bet, casino_hl_card());
+                $s = match ($action) {
+                    'blackjack' => casino_bj_deal($bet, casino_bj_deck()),
+                    'hilo' => casino_hl_start($bet, casino_hl_card()),
+                    'muff' => casino_muff_start($bet, casino_muff_mines($muffs)),
+                };
                 casino_keep($pdo, $userId, $action, $s, $acc);
-                return ['round' => $action === 'blackjack' ? casino_bj_view($s) : casino_hl_view($s)];
+                return ['round' => casino_round_view($action, $s)];
             });
 
         case 'blackjack_act':
         case 'hilo_act':
+        case 'muff_act':
+            $cell = $body['cell'] ?? null;
             $move = $body['move'] ?? null;
             $n = $body['n'] ?? null;
             if (!is_string($move) || !is_int($n)) {
                 casino_fail();
             }
-            $game = $action === 'blackjack_act' ? 'blackjack' : 'hilo';
-            return casino_tx($pdo, $userId, static function (array &$acc) use ($pdo, $userId, $game, $move, $n): array {
+            $game = substr($action, 0, -strlen('_act'));
+            return casino_tx($pdo, $userId, static function (array &$acc) use ($pdo, $userId, $game, $move, $n, $cell): array {
                 $s = casino_round($pdo, $userId, $game);
                 if ($s === null || $s['n'] !== $n) {
                     casino_fail('勝負が進んでいます', 409);
@@ -643,10 +812,10 @@ function casino_act(PDO $pdo, int $userId, array $body): array
                         casino_pay($acc, $next['bet'] - $s['bet']);
                     }
                 } else {
-                    $next = casino_hl_act($s, $move, casino_hl_card()) ?? casino_fail();
+                    $next = ($game === 'hilo' ? casino_hl_act($s, $move, casino_hl_card()) : casino_muff_act($s, $move, $cell)) ?? casino_fail();
                 }
                 casino_keep($pdo, $userId, $game, $next, $acc);
-                return ['round' => $game === 'blackjack' ? casino_bj_view($next) : casino_hl_view($next)];
+                return ['round' => casino_round_view($game, $next)];
             });
 
         default:

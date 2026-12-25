@@ -6,12 +6,14 @@
  *  勝敗も残高もサーバーで決める（lib/casino.php）。返事には必ず account を入れる。
  *
  *  リクエスト（POST, JSON。CSRF は X-CSRF-Token ヘッダー）: {"action": "...", ...}
- *    state {}                          → rounds: {blackjack: BJ|null, hilo: HL|null}
+ *    state {}                          → rounds: {blackjack: BJ|null, hilo: HL|null, muff: MF|null}
  *    bonus / borrow {}・repay {amount}・buy / sell {item}・wear {item|null}
  *    slot {bet}                        → reels: [id, id, id], payout
  *    roulette {bets: [{kind, value, amount}]} → number, payout, wins: [当たった bets の添字]
  *    blackjack {bet}・blackjack_act {move: hit|stand|double, n} → round: BJ
  *    hilo {bet}・hilo_act {move: high|low|cash, n}             → round: HL
+ *    muff {bet, muffs: 3|5|10}・muff_act {move: open, cell: 0〜24, n} / {move: cash, n} → round: MF
+ *    chinchiro {bet}                   → dealer, player: {rolls, hand, point}, outcome: win|lose, payout
  *    rankings {}                       → rankings: {total, worst, month, best, last_month_top}
  *  account = {cash, debt, total, assets, items, wear, bonus, borrow}
  *  n = その勝負の手数。違う n と、進行中の勝負があるときの新規は 409

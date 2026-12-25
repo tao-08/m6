@@ -128,3 +128,89 @@ check('報酬: 1日の残り枠で切る', [casino_reward_amount(5000, 28000), c
 check('報酬の返事は本人の分だけ', [casino_abby_view(['abby' => ['key' => 'k', 'by' => [10 => 500, 20 => 0]]], 10), casino_abby_view(['abby' => ['key' => 'k', 'by' => [10 => 500]]], 20),
     casino_abby_view([], 10), casino_abby(0, 'k')], [['abby' => ['n' => 500, 'key' => 'k']], [], [], []]);
 check('商品は29点で、スロットの絵柄 muff strat centaur を含む', [count(CASINO_ITEMS), isset(CASINO_ITEMS['muff'], CASINO_ITEMS['strat'], CASINO_ITEMS['centaur'])], [29, true]);
+
+// マフ避け
+foreach (CASINO_MUFF_COUNTS as $m) {
+    $mines = casino_muff_mines($m);
+    check("マフ避け: {$m}個は重複なしで0〜24", [count($mines), count(array_unique($mines)), array_diff($mines, range(0, 24))], [$m, $m, []]);
+}
+check('マフ避け: 倍率', array_map(static fn($k) => number_format(casino_muff_mult(3, $k), 2), [1, 3]), ['1.10', '1.45']);
+$bad = [];
+foreach (CASINO_MUFF_COUNTS as $m) {
+    $p = 1.0; // k マス続けて安全な確率
+    for ($k = 1; $k <= 25 - $m; $k++) {
+        $p *= (25 - $m - $k + 1) / (25 - $k + 1);
+        if (casino_muff_raw($m, $k) < 1000 && abs($p * casino_muff_mult($m, $k) - 0.97) > 1e-9) {
+            $bad[] = "$m/$k";
+        }
+    }
+}
+check('マフ避け: 上限未満のどの k でも期待値 0.97', $bad, []);
+$s = casino_muff_start(1000, [0, 1, 2]);
+$v = casino_muff_view($s);
+check('マフ避け: 開始時の view に位置が出ない', [$v['mines'], $v['pot'], $v['muffs'], number_format($v['next'], 2), casino_muff_act($s, 'cash')], [null, 0, 3, '1.10', null]);
+$w = casino_muff_act($s, 'open', 3);
+check('マフ避け: 安全なマス', [$w['n'], $w['over'], casino_muff_view($w)['pot'], casino_muff_view($w)['mines']], [1, false, 1102, null]);
+check('マフ避け: できない手', array_map(static fn($c) => casino_muff_act($w, 'open', $c), [3, -1, 25, '4', 4.0, null]), array_fill(0, 6, null));
+check('マフ避け: 降りる', array_intersect_key(casino_muff_act($w, 'cash'), ['over' => 1, 'outcome' => 1, 'payout' => 1]), ['over' => true, 'outcome' => 'cash', 'payout' => 1102]);
+$l = casino_muff_act($w, 'open', 1);
+$v = casino_muff_view($l);
+check('マフ避け: 踏んだら没収', [$v['outcome'], $v['payout'], $v['pot'], $v['hit'], $v['mines'], $v['next'], casino_muff_act($l, 'open', 5)], ['lose', 0, 0, 1, [0, 1, 2], null, null]);
+$open = static function (int $muffs): array {
+    $s = casino_muff_start(100, range(0, $muffs - 1));
+    for ($c = $muffs; $c < 25 && !$s['over']; $c++) {
+        $s = casino_muff_act($s, 'open', $c);
+    }
+    return [count($s['opened']), $s['outcome'], $s['payout']];
+};
+// 3個は22マス目で約2231倍（21マスは約558倍）、10個は10マス目で約1056倍（9マスは約396倍）になり、上限で止まる
+check('マフ避け: 1000倍で自動で降りる', [$open(3), $open(10)], [[22, 'cash', 100000], [10, 'cash', 100000]]);
+$s = casino_muff_start(100, range(0, 23)); // 安全なマスが1つだけ
+check('マフ避け: 全部開けたら自動で降りる', casino_muff_act($s, 'open', 24)['outcome'], 'cash');
+
+// チンチロ: 216通りの役
+$count = [];
+foreach (range(1, 6) as $a) {
+    foreach (range(1, 6) as $b) {
+        foreach (range(1, 6) as $c) {
+            [$hand, $point] = casino_cc_hand([$a, $b, $c]);
+            $key = $hand . $point;
+            $count[$key] = ($count[$key] ?? 0) + 1;
+        }
+    }
+}
+ksort($count);
+$want = ['hifumi' => 6, 'none' => 108, 'pinzoro' => 1, 'shigoro' => 6];
+foreach (range(1, 6) as $p) {
+    $want["point$p"] = 15;
+}
+foreach (range(2, 6) as $p) {
+    $want["zorome$p"] = 1;
+}
+ksort($want);
+check('チンチロ: 216通りの役', $count, $want);
+check('チンチロ: 役の数字', array_map('casino_cc_hand', [[5, 2, 2], [6, 4, 5], [3, 1, 2], [4, 4, 4], [1, 1, 1]]),
+    [['point', 5], ['shigoro', null], ['hifumi', null], ['zorome', 4], ['pinzoro', null]]);
+// 3回振ったあとの役の確率（目なし以外は 1 + 1/2 + 1/4 倍、目なしは 1/8）
+$turns = [];
+foreach ($count as $key => $n) {
+    preg_match('/^([a-z]+)(\d?)$/', $key, $m);
+    $turns[] = ['hand' => $m[1], 'point' => $m[2] === '' ? null : (int)$m[2], 'p' => $m[1] === 'none' ? 1 / 8 : $n / 216 * 1.75];
+}
+$rtp = 0.0;
+foreach ($turns as $d) {
+    foreach ($turns as $p) {
+        $rtp += $d['p'] * $p['p'] * casino_cc_payout($d, $p, 1);
+    }
+}
+check('チンチロ: 還元率 0.970 前後 (' . round($rtp, 5) . ')', abs($rtp - 0.97) <= 0.001, true);
+check('チンチロ: 同じ目は親の勝ち', array_map(static fn($t) => casino_cc_payout($t, $t, 100), $turns), array_fill(0, count($turns), 0));
+$die = static function (int ...$faces): callable {
+    return static function () use (&$faces): int {
+        return array_shift($faces);
+    };
+};
+$t = casino_cc_turn($die(1, 2, 4, 1, 2, 4, 1, 2, 4, 6, 6, 6));
+check('チンチロ: 振り直しは3回まで', [count($t['rolls']), $t['hand']], [3, 'none']);
+$t = casino_cc_turn($die(1, 2, 4, 3, 3, 5, 6, 6, 6));
+check('チンチロ: 役が出たら止まる', [$t['rolls'], $t['hand'], $t['point']], [[[1, 2, 4], [3, 3, 5]], 'point', 5]);
