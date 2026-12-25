@@ -124,6 +124,36 @@ function drawSlime(p, x, y) {
   ctx.restore();
 }
 
+function drawGuestBody(c, hop) {
+  c.fillStyle = '#8b7f9c';
+  c.beginPath();
+  c.moveTo(-0.5, 0.3);
+  c.bezierCurveTo(-0.5, -0.75 - hop, 0.5, -0.75 - hop, 0.5, 0.3);
+  c.bezierCurveTo(0.5, 0.55, -0.5, 0.55, -0.5, 0.3);
+  c.fill();
+  for (const x of [-0.16, 0.16]) { circle(c, x, -0.12 - hop, 0.12, '#fff'); circle(c, x, -0.12 - hop, 0.06, INK); }
+}
+function drawGuest(cam, wide) {
+  const { kind, side, until } = game.order;
+  if (!kind) return;
+  const { orderLead: lead, orderWait: wait } = S.RULES, opens = S.orderOpensIn(game);
+  // 受け取り始めるまでは、壁ぎわから入ってくる途中として薄く描く
+  const at = { x: S.GUESTS[side].x + (side ? 1 : -1) * opens / lead * 0.6, y: S.GUESTS[side].y }, hop = calm ? 0 : Math.abs(Math.sin(clock * 5)) * 0.12;
+  ctx.save();
+  ctx.globalAlpha = opens ? 0.55 : 1;
+  ctx.translate(at.x, at.y); drawGuestBody(ctx, hop);
+  ctx.restore();
+  // 拡大した画面ではお客さんが外に出るので、吹き出しは見える範囲に残す
+  const x = Math.max(cam + CROP + 1, Math.min(cam + CROP + wide - 1, at.x + (side ? -0.3 : 0.3))), y = at.y - 1.75;
+  const left = opens ? 1 - opens / lead : Math.max(0, (until - game.tick) * S.DT / (wait - lead));
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.moveTo(x - 0.25, y + 0.7); ctx.lineTo(x + 0.25, y + 0.7); ctx.lineTo(x + Math.max(-0.7, Math.min(0.7, at.x - x)), y + 1.05); ctx.fill();
+  box(ctx, x - 0.9, y - 0.8, 1.8, 1.55, '#fff', 0.25);
+  drawItem(ctx, { id: 0, kind, color: -1 }, x, y - 0.17, kind === 'drum' ? 1.2 : 0.95);
+  box(ctx, x - 0.7, y + 0.5, 1.4, 0.14, '#d9d0c4', 0.07);
+  if (left > 0.02) box(ctx, x - 0.7, y + 0.5, 1.4 * left, 0.14, opens ? '#a99f95' : left < 0.3 ? '#d5493a' : '#4c8a3f', 0.07);
+}
+
 function drawFloor() {
   const c = floorLayer.getContext('2d');
   const k = canvas.height / VIEW_H;
@@ -181,6 +211,7 @@ function render() {
       drawItem(ctx, p.item, at.x + (up - lift) * (at.x < S.W / 2 ? 1 : -1), at.y - lift, ITEM_SCALE * 0.85);
     }
   }
+  drawGuest(cam, wide);
   for (const e of effects) {
     ctx.globalAlpha = Math.min(1, e.life * 3);
     if (e.text) text(ctx, e.text, e.x, e.y - (1 - e.life) * (calm ? 0 : 1), e.size, e.color, '#fff');
@@ -237,12 +268,13 @@ function updateHud() {
 function onEvent(e) {
   if (e.type === 'deliver') {
     sound.play(e.amount >= S.RULES.price.special ? 'bonus' : 'coin', e.player === me ? 1 : 0.25);
-    const r = S.COUNTERS[e.player];
-    effects.push({ life: 1, x: r.x + r.w / 2, y: r.y + r.h / 2, text: `+${e.amount}`, size: 0.9, color: COLORS[e.player] });
+    effects.push({ life: 1, x: e.x, y: e.y, text: `+${e.amount}`, size: 0.9, color: COLORS[e.player] });
   } else if (e.type === 'hit') {
     sound.play(e.victim === me ? 'hurt' : 'hit', e.victim === me || e.by === me ? 1 : 0.25);
     effects.push({ life: 0.5, x: e.x, y: e.y });
     if (e.victim === me || e.by === me) shake = 0.5;
+  } else if (e.type === 'order') {
+    sound.play('notice');
   } else if (e.type === 'badge' || e.type === 'special') {
     sound.play('notice');
     effects.push({ life: 1.5, x: S.CENTER.x, y: S.CENTER.y - 1.2, text: e.type === 'badge' ? '店長の証' : '特注品', size: 1, color: '#8a6a0a' });
@@ -519,7 +551,8 @@ for (const icon of document.querySelectorAll('[data-icon]')) {
   icon.width = icon.height = 88;
   const c = icon.getContext('2d'), kind = icon.dataset.icon;
   c.setTransform(70, 0, 0, 70, 42, 46);
-  if (kind === 'badge') { c.scale(1.4, 1.4); drawBadge(c, 0, 0); }
+  if (kind === 'order') { c.translate(0, 0.05); drawGuestBody(c, 0); }
+  else if (kind === 'badge') { c.scale(1.4, 1.4); drawBadge(c, 0, 0); }
   else drawItem(c, { id: kind === 'other' ? 1 : 0, kind: kind === 'other' ? 'guitar' : kind, color: kind === 'other' ? 1 : kind === 'special' ? -1 : 0 }, 0, 0);
 }
 resize();

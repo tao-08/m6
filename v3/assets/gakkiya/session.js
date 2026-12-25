@@ -5,7 +5,7 @@ import { botInput, createMemory } from './bot.js';
 const KINDS = ['guitar', 'drum', 'special'];
 const ITEM_STATES = ['belt', 'floor', 'air', 'held'];
 const BADGE_STATES = ['none', 'floor', 'held'];
-const EVENTS = ['deliver', 'hit', 'badge', 'special'];
+const EVENTS = ['deliver', 'hit', 'badge', 'special', 'order'];
 const STYLES = ['delivery', 'tackle', 'badge'];
 const LAST = Math.round(S.RULES.matchTime / S.DT);
 export const COUNT = 180;       // 開始前の3秒
@@ -26,13 +26,14 @@ export function pack(g) {
     g.players.map((p) => [r3(p.x), r3(p.y), r3(p.fx), r3(p.fy), +p.moving, p.money, p.item?.id ?? 0, +p.manager,
       p.dashUntil, +p.dashing, p.readyAt, p.stunUntil, p.invulnUntil, p.knockUntil, r3(p.kx), r3(p.ky)]),
     g.items.map((o) => [o.id, KINDS.indexOf(o.kind), o.color, r3(o.x), r3(o.y), ITEM_STATES.indexOf(o.state), o.owner,
-      r3(o.vx), r3(o.vy), r3(o.left), r3(o.tx), r3(o.ty), o.thrower ?? -1, o.noPick])];
+      r3(o.vx), r3(o.vy), r3(o.left), r3(o.tx), r3(o.ty), o.thrower ?? -1, o.noPick]),
+    [KINDS.indexOf(g.order.kind), g.order.side, g.order.until]];
 }
 
 /** pack の逆。ほかの人の端末から届くので、値はすべて範囲に収める */
 export function unpack(a) {
   const g = S.createGame({ bots: 0 });
-  const [rng, tick, over, nextId, bag, bagKind, badge, players, items] = a;
+  const [rng, tick, over, nextId, bag, bagKind, badge, players, items, order] = a;
   const noPick = (list) => four(list, (v) => int(v, 0, 1e6));
   const pos = (v, max) => num(v, 0, max);
   g.rng = int(rng, -2147483648, 2147483647);
@@ -43,6 +44,7 @@ export function unpack(a) {
   g.bag = bag.slice(0, 4).map((c) => int(c, 0, 3));
   g.bagKind = KINDS[int(bagKind, 0, 1)];
   g.badge = { state: BADGE_STATES[int(badge[0], 0, 2)], owner: int(badge[1], -1, 3), x: pos(badge[2], S.W), y: pos(badge[3], S.H), noPick: noPick(badge[4]) };
+  g.order = { kind: KINDS[int(order[0], -1, 1)] ?? null, side: int(order[1], 0, 1), until: int(order[2], 0, 1e6) };
   g.items = items.slice(0, 20).map((o) => ({
     id: int(o[0], 1, 1e6), kind: KINDS[int(o[1], 0, 2)], color: int(o[2], -1, 3), x: pos(o[3], S.W), y: pos(o[4], S.H),
     state: ITEM_STATES[int(o[5], 0, 3)], owner: int(o[6], -1, 3), vx: num(o[7], -1, 1), vy: num(o[8], -1, 1), left: num(o[9], 0, 10),
@@ -208,7 +210,7 @@ export class Session {
       const x = b.x - this.game.players[i].x, y = b.y - this.game.players[i].y;
       return Math.hypot(x, y) > 2 ? { x: 0, y: 0 } : { x, y };
     });
-    const events = msg.v.slice(-40).map((e) => ({ id: int(e[0], 0, 1e6), type: EVENTS[int(e[1], 0, 3)], player: int(e[2], -1, 3), victim: int(e[2], -1, 3),
+    const events = msg.v.slice(-40).map((e) => ({ id: int(e[0], 0, 1e6), type: EVENTS[int(e[1], 0, EVENTS.length - 1)], player: int(e[2], -1, 3), victim: int(e[2], -1, 3),
       by: int(e[3], -1, 3), x: num(e[4], 0, S.W), y: num(e[5], 0, S.H), amount: int(e[6], 0, 1e4), tick: int(e[7], 0, LAST) }))
       .filter((e) => e.id > this.eventId && (e.type !== 'deliver' || e.player >= 0));
     if (events.length) this.eventId = events[events.length - 1].id;

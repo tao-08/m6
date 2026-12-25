@@ -1,5 +1,5 @@
 // CPU の入力を作る。game は読むだけで、乱数は memory に持つ。
-import { DT, RULES, W, H, COUNTERS, CENTER, R, ITEM_R, SOURCE, BELT_END_Y, rand, inRect, touchesWall, speedOf } from './sim.js';
+import { DT, RULES, W, H, COUNTERS, GUESTS, CENTER, R, ITEM_R, SOURCE, BELT_END_Y, rand, inRect, touchesWall, speedOf, orderOpensIn } from './sim.js';
 
 export const STYLES = {
   delivery: { item: 1.3, tackle: 0.7, badge: 0.9 },
@@ -42,6 +42,7 @@ function bfs(from) {
 }
 const HOME = COUNTERS.map((c) => ({ x: c.x + c.w / 2, y: c.y + c.h / 2 }));
 const FROM_HOME = HOME.map((h) => bfs(cellOf(h)).dist);
+const FROM_GUEST = GUESTS.map((g) => bfs(cellOf(g)).dist);
 
 function clear(a, b, r = R + 0.02) {
   const dx = b.x - a.x, dy = b.y - a.y, n = Math.ceil(Math.hypot(dx, dy) / 0.2);
@@ -52,6 +53,7 @@ function clear(a, b, r = R + 0.02) {
 // goal の今の位置。対象がなくなっていたら null
 function locate(game, p, goal) {
   if (goal.type === 'home') return p.item ? HOME[p.index] : null;
+  if (goal.type === 'guest') return p.item && p.item.kind === game.order.kind ? GUESTS[game.order.side] : null;
   if (goal.type === 'idle') return goal;
   if (goal.type === 'badge') return game.badge.state === 'floor' ? game.badge : null;
   if (goal.type === 'tackle') {
@@ -87,6 +89,11 @@ function landing(p, h, range) {
 function choose(game, p, m, dist) {
   const style = STYLES[m.style], me = p.index, speed = speedOf(p);
   const value = (item) => RULES.price[item.kind] * (item.color === me || item.kind === 'special' ? 1 : RULES.otherRate);
+  // at にある荷物を、after 秒後からお客さんへ運ぶときの [金額, 秒]。間に合わなければ null
+  const toGuest = (item, at, after, pace) => {
+    const time = Math.max(orderOpensIn(game), after + FROM_GUEST[game.order.side][cellOf(at)] / pace);
+    return item.kind === game.order.kind && time < (game.order.until - game.tick) * DT ? [RULES.price[item.kind] * RULES.orderRate, time] : null;
+  };
   const toMe = (o) => (dist[cellOf(o)] ?? Infinity) / speed;
   const badgeWorth = RULES.wage * (RULES.managerRate - 1) * Math.min(m.level.keep, game.time);
   const options = [];
@@ -98,13 +105,19 @@ function choose(game, p, m, dist) {
   }
   if (p.item) {
     add('home', 0, value(p.item), FROM_HOME[me][cellOf(p)] / speed);
+    const guest = toGuest(p.item, p, 0, speed);
+    if (guest) add('guest', 0, ...guest);
   } else {
     for (const item of game.items) {
       const belt = item.state === 'belt' && m.level.smart;
       if ((item.state !== 'floor' && !belt) || game.tick < item.noPick[me]) continue;
       const carry = RULES.baseSpeed * RULES.speed[p.manager ? 'manager' : 'staff'][item.kind];
       const at = belt ? { x: item.tx, y: item.ty } : item;
-      add('item', item.id, value(item) * style.item, Math.max(belt ? arrival(item) : 0, toMe(at)) + FROM_HOME[me][cellOf(at)] / carry);
+      const got = Math.max(belt ? arrival(item) : 0, toMe(at));
+      let worth = value(item), time = got + FROM_HOME[me][cellOf(at)] / carry;
+      const guest = toGuest(item, at, got, carry);
+      if (guest && guest[0] / (guest[1] + 0.4) > worth / (time + 0.4)) [worth, time] = guest;
+      add('item', item.id, worth * style.item, time);
     }
     for (const q of game.players) {
       if (game.tick < m.calmUntil) break;
@@ -113,7 +126,7 @@ function choose(game, p, m, dist) {
       if (!hunt && Math.hypot(q.x - p.x, q.y - p.y) > m.level.near) continue;
       let worth = 0, time = toMe(q) * 1.3 + 0.5;
       if (q.item) {
-        worth += value(q.item);
+        worth += toGuest(q.item, q, time, speed)?.[0] ?? value(q.item);
         time += FROM_HOME[me][cellOf(q)] / speed * 0.5;
       }
       if (q.manager) worth += badgeWorth * style.badge * (hunt ? 4 : 1); // 配達より優先させる
@@ -175,7 +188,7 @@ export function botInput(game, i, m) {
 
   // 投げる・体当たりは、機会に気づいてから少し遅れて押す
   let chance = null;
-  if (p.item) {
+  if (p.item && m.goal.type !== 'guest') {
     const box = COUNTERS[i], pad = 0.15;
     if (m.level.smart && inRect(landing(p, HOME[i], RULES.throwRange[p.item.kind]), { x: box.x + pad, y: box.y + pad, w: box.w - pad * 2, h: box.h - pad * 2 })) chance = HOME[i];
   } else if (m.goal.type === 'tackle' && now >= p.readyAt && Math.hypot(target.x - p.x, target.y - p.y) < 2 && clear(p, target, R - 0.05)) { // 壁ぎわの相手も狙えるよう、少し細く見る

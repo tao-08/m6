@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { RULES, DT, W, H, R, COUNTERS, CENTER, createGame, step, speedOf, ranks, touchesWall } from '../assets/gakkiya/sim.js';
+import { RULES, DT, W, H, R, COUNTERS, GUESTS, CENTER, createGame, step, speedOf, ranks, touchesWall } from '../assets/gakkiya/sim.js';
 import { botInput, createMemory } from '../assets/gakkiya/bot.js';
 
 const idle = () => [null, null, null, null];
@@ -193,6 +193,52 @@ for (let seed = 1; seed <= 8; seed++) match(seed);
   assert.equal(g.items[0].state, 'belt');
   assert.equal(g.players[0].item, null);
 }
+// 注文: 左右に2回ずつ、20秒で帰る。注文の楽器だけ、誰の荷物でも1.5倍で、先に触れた1人だけ
+{
+  const g = createGame({ seed: 4 }), sides = [];
+  while (!g.over) {
+    run(g, 1);
+    if (g.events.some((e) => e.type === 'order')) {
+      sides.push(g.order.side);
+      assert.ok(g.items.some((o) => o.kind === g.order.kind));
+      run(g, RULES.orderWait / DT - 1);
+      assert.ok(g.order.kind);
+      run(g, 1);
+      assert.equal(g.order.kind, null);
+    }
+  }
+  assert.equal(sides.length, 4);
+  sides.forEach((s, i) => assert.equal(s, i % 2 ? 1 - sides[0] : sides[0]));
+}
+for (const side of [0, 1]) {
+  const g = quiet(), [a, b] = g.players;
+  const openAt = g.tick + 10;
+  g.order = { kind: 'drum', side, until: openAt + (RULES.orderWait - RULES.orderLead) / DT };
+  give(g, 0, 'guitar', 0);
+  put(a, GUESTS[side].x, GUESTS[side].y);
+  run(g, 1);
+  assert.ok(a.item && g.order.kind);
+  g.items.length = 0; a.item = null;
+  give(g, 0, 'drum', 1); give(g, 1, 'drum', 1);
+  // 受け取り始めるまでは渡せない。同時なら近い人
+  while (g.tick < openAt) {
+    assert.ok(g.order.kind);
+    put(a, GUESTS[side].x, GUESTS[side].y + 0.8); put(b, GUESTS[side].x, GUESTS[side].y);
+    run(g, 1);
+  }
+  assert.deepEqual([a.stats.order, b.stats.order], [0, 900]);
+  assert.equal(g.order.kind, null);
+  assert.equal(g.items.length, 1);
+}
+// CPU も、間に合うならお客さんへ運ぶ
+for (const level of ['easy', 'normal', 'hard']) {
+  const g = quiet(), m = createMemory(1, 'normal', level);
+  put(g.players[0], CENTER.x, CENTER.y);
+  give(g, 0, 'drum', 1);
+  g.order = { kind: 'drum', side: 0, until: 1200 };
+  for (let i = 0; i < 900 && g.order.kind; i++) step(g, [botInput(g, 0, m), {}, {}, {}], DT);
+  assert.equal(g.players[0].stats.order, 900, level);
+}
 // 隅で動かない店長にも、離れた CPU が奪いに来る
 for (const level of ['easy', 'normal', 'hard']) {
   const g = quiet(), m = createMemory(1, 'normal', level);
@@ -201,6 +247,7 @@ for (const level of ['easy', 'normal', 'hard']) {
   for (let i = 0; i < 25 / DT && g.players[0].manager; i++) step(g, [{}, botInput(g, 1, m), {}, {}], DT);
   assert.equal(g.players[0].manager, false, level);
 }
+assert.ok(Math.abs(GUESTS[0].x + GUESTS[1].x - CENTER.x * 2) < 1e-9);
 // カウンターは中央から同じ距離
 assert.equal(new Set(COUNTERS.map((c) => Math.hypot(c.x + c.w / 2 - CENTER.x, c.y + c.h / 2 - CENTER.y).toFixed(6))).size, 1);
 

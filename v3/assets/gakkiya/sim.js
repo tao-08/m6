@@ -9,6 +9,10 @@ export const RULES = {
   otherRate: 0.5, // 他人の色の荷物
   badgeAt: 30, // 開始からの秒
   specialBefore: 30, // 残り秒
+  orderAt: [12, 37, 62, 87], // お客さんが来る秒
+  orderLead: 5, // 注文が見えてから受け取り始めるまで。ないと、たまたま持っていた人がすぐ渡して終わる
+  orderWait: 20, // 見えてから帰るまで。orderLead を含む
+  orderRate: 1.5, // 誰の色の荷物でも
   baseSpeed: 4.2, // マス/秒
   speed: {
     staff: { none: 1, guitar: 0.9, drum: 0.7, special: 0.7 },
@@ -38,6 +42,8 @@ export const PICK_R = 0.45; // 絵の大きさに合わせ、拾える範囲だ�
 export const CENTER = { x: 8.5, y: 9.5 };
 export const SOURCE = { x: 8.5, y: 1.5 };
 export const BELT_END_Y = 7.5;
+export const GUESTS = [{ x: 1.7, y: 9.5 }, { x: 15.3, y: 9.5 }]; // 荷物の届く中央から等距離
+export const GUEST_R = 0.7; // 見た目で触れていれば必ず渡せる広さ
 export const COUNTERS = [[1, 1], [13.5, 1], [1, 15.5], [13.5, 15.5]].map(([x, y]) => ({ x, y, w: 2.5, h: 2.5 }));
 
 const rect = (x, y, w, h) => ({ x, y, w, h });
@@ -93,6 +99,7 @@ export function pushOut(o, r) {
 export function createGame({ seed = 1, bots = 3 } = {}) {
   const game = {
     rng: seed | 0, tick: 0, time: RULES.matchTime, over: false, events: [], items: [], nextId: 1, bag: [], bagKind: 'guitar',
+    order: { kind: null, side: seed & 1, until: 0 }, // side は GUESTS の番号。来るたびに入れ替わる
     badge: { state: 'none', owner: -1, x: CENTER.x, y: CENTER.y, noPick: [0, 0, 0, 0] },
     players: COUNTERS.map((c, i) => {
       const x = c.x + c.w / 2, y = c.y + c.h / 2, d = Math.hypot(CENTER.x - x, CENTER.y - y);
@@ -100,12 +107,15 @@ export function createGame({ seed = 1, bots = 3 } = {}) {
         index: i, bot: i >= 4 - bots, x, y, fx: (CENTER.x - x) / d, fy: (CENTER.y - y) / d, moving: false,
         money: 0, item: null, manager: false,
         dashUntil: 0, dashing: false, readyAt: 0, stunUntil: 0, invulnUntil: 0, knockUntil: 0, kx: 0, ky: 0,
-        stats: { wage: 0, bonus: 0, own: 0, other: 0, special: 0, badgeTicks: 0 },
+        stats: { wage: 0, bonus: 0, own: 0, other: 0, special: 0, order: 0, badgeTicks: 0 },
       };
     }),
   };
   return game;
 }
+
+/** お客さんが受け取り始めるまでの秒 */
+export const orderOpensIn = (game) => Math.max(0, (game.order.until - game.tick - ticks(RULES.orderWait - RULES.orderLead)) * DT);
 
 export function speedOf(p) {
   return RULES.baseSpeed * RULES.speed[p.manager ? 'manager' : 'staff'][p.item ? p.item.kind : 'none'];
@@ -243,14 +253,14 @@ function moveItem(game, item, dt) {
   }
 }
 
-function deliver(game, item, p) {
-  const own = item.color === p.index;
-  const amount = RULES.price[item.kind] * (own || item.kind === 'special' ? 1 : RULES.otherRate);
+function deliver(game, item, p, order = false) {
+  const own = item.color === p.index, { x, y } = order ? GUESTS[game.order.side] : COUNTERS[p.index];
+  const amount = RULES.price[item.kind] * (order ? RULES.orderRate : own || item.kind === 'special' ? 1 : RULES.otherRate);
   p.money += amount;
-  p.stats[item.kind === 'special' ? 'special' : own ? 'own' : 'other'] += amount;
+  p.stats[order ? 'order' : item.kind === 'special' ? 'special' : own ? 'own' : 'other'] += amount;
   if (p.item === item) p.item = null;
   game.items.splice(game.items.indexOf(item), 1);
-  game.events.push({ type: 'deliver', player: p.index, amount, kind: item.kind });
+  game.events.push({ type: 'deliver', player: p.index, amount, kind: item.kind, x: order ? x : x + 1.25, y: order ? y : y + 1.25 });
 }
 
 export function step(game, inputs, dt = DT) {
@@ -268,6 +278,14 @@ export function step(game, inputs, dt = DT) {
     game.events.push({ type: 'special' });
   }
   if ((t - 1) % ticks(RULES.spawnEvery) === 0) spawn(game);
+  if (game.order.kind && t >= game.order.until) game.order.kind = null;
+  if (RULES.orderAt.some((s) => t === ticks(s))) {
+    // 店にない楽器は注文しない
+    const stock = game.items.filter((o) => o.kind !== 'special');
+    const kind = stock.length ? stock[Math.floor(rand(game) * stock.length)].kind : 'guitar';
+    game.order = { kind, side: 1 - game.order.side, until: t + ticks(RULES.orderWait) };
+    game.events.push({ type: 'order', ...GUESTS[game.order.side] });
+  }
 
   // 同時の出来事で席の順に得をしないよう、処理を始める人を毎回ずらす
   const order = [0, 1, 2, 3].map((k) => game.players[(t + k) % 4]);
@@ -301,6 +319,15 @@ export function step(game, inputs, dt = DT) {
   for (const p of game.players) {
     if (p.item) { p.item.x = p.x; p.item.y = p.y; }
     if (p.manager) { game.badge.x = p.x; game.badge.y = p.y; p.stats.badgeTicks++; }
+  }
+  if (game.order.kind && !orderOpensIn(game)) {
+    // 受け取り始める瞬間に何人も待っていることがあるので、席の順でなく近い人から受け取る
+    const at = GUESTS[game.order.side], far = (p) => Math.hypot(p.x - at.x, p.y - at.y);
+    const [p] = order.filter((q) => q.item?.kind === game.order.kind && far(q) < R + GUEST_R).sort((a, b) => far(a) - far(b));
+    if (p) {
+      deliver(game, p.item, p, true);
+      game.order.kind = null;
+    }
   }
   for (const item of [...game.items]) {
     if (item.state === 'held') {
