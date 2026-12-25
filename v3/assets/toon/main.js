@@ -21,6 +21,7 @@ let stage = Object.hasOwn(STAGES, query.get('stage')) ? query.get('stage') : 'fe
 let level = Object.hasOwn(LEVELS, query.get('level')) ? query.get('level') : 'normal';
 let mode = 'menu'; // menu | play | pause | arrange(ボタンの配置) | result(終わりの演出を含む)
 let state;
+let sync = null; // 通信対戦の試合中だけ入る(sync.js)
 
 // ---------- 描画の土台 ----------
 const canvas = $('view');
@@ -41,8 +42,9 @@ addEventListener('resize', resize);
 resize();
 
 // ---------- 塗り ----------
-const paintData = new Uint8Array(S.NX * S.NZ * 4);
-const paintTex = new THREE.DataTexture(paintData, S.NX, S.NZ);
+// 上半分は2階の層
+const paintData = new Uint8Array(S.NX * S.NZ * 2 * 4);
+const paintTex = new THREE.DataTexture(paintData, S.NX, S.NZ * 2);
 paintTex.magFilter = paintTex.minFilter = THREE.LinearFilter;
 paintTex.needsUpdate = true;
 let paintVersion = -1, paintState = null;
@@ -69,12 +71,17 @@ const PATTERNS = {
     float k = 1.0 + 0.08 * fine * (hash(floor(vWorld.xz * 14.0)) - 0.5) + 0.06 * (hash(floor(vWorld.xz * 1.7)) - 0.5);
     vec2 joint = step(0.008, fract(vWorld.xz * 0.25));
     k -= 0.14 * (1.0 - joint.x * joint.y);`,
+  // トラスの上の足場板。遠くでは格子をならした明るさにする
+  grate: `
+    vec2 hole = step(0.22, fract(vWorld.xz * vec2(5.0, 2.5)));
+    vec2 plate = step(0.02, fract(vWorld.xz * 0.5));
+    float k = mix(0.72, 1.0 - 0.42 * hole.x * hole.y, fine) * (0.7 + 0.3 * plate.x * plate.y);`,
   carpet: `
     vec2 weave = step(0.5, fract(vWorld.xz * 9.0));
     float k = 1.0 + fine * (0.09 * (abs(weave.x - weave.y) - 0.5) + 0.1 * (hash(floor(vWorld.xz * 18.0)) - 0.5));`,
 };
 
-const paintMaterial = (base, sunDir, pattern) => new THREE.ShaderMaterial({
+const paintMaterial = (base, sunDir, pattern, layer = 0) => new THREE.ShaderMaterial({
   fog: true,
   uniforms: {
     ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
@@ -82,6 +89,7 @@ const paintMaterial = (base, sunDir, pattern) => new THREE.ShaderMaterial({
     base: { value: new THREE.Color(base) },
     colorA: { value: new THREE.Color(COLORS[1]) },
     colorB: { value: new THREE.Color(COLORS[2]) },
+    layer: { value: layer },
     sunDir: { value: new THREE.Vector3().copy(sunDir).normalize() },
   },
   vertexShader: `
@@ -96,15 +104,17 @@ const paintMaterial = (base, sunDir, pattern) => new THREE.ShaderMaterial({
     }`,
   fragmentShader: `
     uniform sampler2D map;
+    uniform float layer;
     uniform vec3 base, colorA, colorB, sunDir;
     varying vec3 vWorld;
     #include <fog_pars_fragment>
     const vec2 SIZE = vec2(${S.HALF_X * 2}.0, ${S.HALF_Z * 2}.0);
-    const vec2 TEXEL = vec2(1.0 / ${S.NX}.0, 1.0 / ${S.NZ}.0);
+    const vec2 TEXEL = vec2(1.0 / ${S.NX}.0, 0.5 / ${S.NZ}.0);
     float cover(vec2 uv) { vec2 t = texture2D(map, uv).rg; return t.r + t.g; }
     float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
     void main() {
       vec2 uv = vWorld.xz / SIZE + 0.5;
+      uv.y = (uv.y + layer) * 0.5;
       vec2 t = texture2D(map, uv).rg;
       float c = t.r + t.g;
       float a = smoothstep(0.42, 0.56, c);
@@ -160,7 +170,7 @@ function updateActors(alpha, dt) {
   const { cellH } = STAGES[state.stage];
   for (const p of state.players) {
     const x = p.px + (p.x - p.px) * alpha, y = p.py + (p.y - p.py) * alpha, z = p.pz + (p.z - p.pz) * alpha;
-    const i = S.cellIndex(x, z);
+    const i = S.cellAt(state, x, z, y + 0.05);
     view.x = x; view.y = y; view.z = z;
     view.floor = i >= 0 && cellH[i] <= y + 0.05 ? cellH[i] : 0;
     view.friend = p.team === 1;
@@ -240,7 +250,7 @@ let waveNext = 0;
 function addWave(e, team) {
   const w = S.WEAPONS.drum, strong = e.beat === 0;
   const o = waves[waveNext = (waveNext + 1) % WAVES];
-  const i = S.cellIndex(e.x, e.z), floor = i >= 0 ? STAGES[state.stage].cellH[i] : 0;
+  const i = S.cellAt(state, e.x, e.z, e.y - S.EYE + 0.05), floor = i >= 0 ? STAGES[state.stage].cellH[i] : 0;
   o.life = WAVE_LIFE; o.team = team; o.yaw = e.yaw;
   o.x = e.x; o.y = Math.min(floor, e.y - S.EYE) + 0.02; o.z = e.z;
   o.r = strong ? w.range : w.beatRange;
@@ -496,7 +506,7 @@ function look(dx, dy, sens) {
 }
 // 入力の解除は「離して撃つ」ではないので、ためは捨てる
 function cancelCharge() {
-  if (state) state.players[0].charge = 0;
+  if (state && !sync) state.players[0].charge = 0;
 }
 function releaseAll() {
   held.clear(); looks.clear();
@@ -654,13 +664,14 @@ function humanInput() {
 // ---------- 試合の進行 ----------
 let shake = 0, markTime = 0, killed = 0;
 
-function newMatch() {
+function newMatch(online = null) {
+  sync = online;
   const w = S.WEAPON_IDS.indexOf(weapon);
   const id = (n) => S.WEAPON_IDS[(w + n) % S.WEAPON_IDS.length];
-  state = S.createMatch({ seed: (Math.random() * 2 ** 31) | 0, weapons: [weapon, id(1), weapon, id(2)], stage });
+  state = online?.state ?? S.createMatch({ seed: (Math.random() * 2 ** 31) | 0, weapons: [weapon, id(1), weapon, id(2)], stage });
   useStage(state.stage);
   for (const a of actors) { scene.remove(a.object); a.dispose(); }
-  actors = state.players.map((p) => createCharacter({ look: p.index, team: p.team, weapon: p.weapon, colors: COLORS }));
+  actors = state.players.map((p) => createCharacter({ look: online ? online.seatOf(p.index) : p.index, team: p.team, weapon: p.weapon, colors: COLORS }));
   for (const a of actors) scene.add(a.object);
   for (const o of parts) o.life = 0;
   for (const b of beams) b.life = 0;
@@ -700,6 +711,7 @@ function start(w = weapon, s = stage, l = level) {
   show('play');
   document.activeElement?.blur();
 }
+// 通信対戦では試合は止まらず、自分が操作をやめるだけになる
 function pause() { show('pause'); $('resume').focus(); }
 function resume() { show('play'); document.activeElement?.blur(); lockMouse(); }
 
@@ -731,15 +743,22 @@ function handleEvents() {
       if (e.by === 0) { markTime = 0.15; sound('hit'); }
       if (e.target === 0) { shake = 0.12; sound('hurt'); }
     } else if (e.type === 'down') {
-      burstParts(e.x, e.y + 0.9, e.z, state.players[e.by].team, 30, 8, 0, Math.PI, 0.18, 0.35, sixteenths);
+      const fell = e.by === e.target;
+      burstParts(e.x, fell ? 0.1 : e.y + 0.9, e.z, state.players[e.by].team, 30, 8, 0, Math.PI, 0.18, 0.35, sixteenths);
       sound('down', e.by === 0 || e.target === 0 ? 1 : near(e.x, e.z) * 0.6);
-      if (e.by === 0) killed++;
+      if (e.by === 0 && !fell) killed++;
     } else if (e.type === 'respawn' && e.target === 0) {
       camYaw = me.yaw; camPitch = -0.15;
     } else if (e.type === 'end') {
       finish();
     }
   }
+}
+
+function tickOnline() {
+  sync.step((i) => (i ? botInput(state, i, S.DT, level) : mode === 'play' ? humanInput() : {}));
+  pad.firePress = pad.jumpPress = false;
+  handleEvents();
 }
 
 function tick() {
@@ -826,21 +845,28 @@ function frame(now) {
   last = now;
   const dt = Math.min(0.1, ms / 1000);
   if (ms < 250) frameAvg += (ms - frameAvg) * 0.05;
-  if (mode === 'play') {
+  if (sync && state.phase !== 'end') {
+    if (sync.wait(now)) {
+      for (let n = Math.min(8, sync.due(now)); n > 0 && state.phase !== 'end'; n--) tickOnline();
+      acc = sync.rest(now);
+    }
+  } else if (mode === 'play') {
     acc += Math.min(0.25, ms / 1000);
     let n = 0;
     while (acc >= S.DT && n < 5 && mode === 'play') { tick(); acc -= S.DT; n++; }
     if (n === 5) acc = 0;
+  }
+  if (mode === 'play') {
     // 重い端末は解像度を一段ずつ下げる
     slow = frameAvg > 22 ? slow + dt : 0;
     if (slow > 2 && ratio > 0.75) { ratio = Math.max(0.75, ratio - 0.25); slow = 0; resize(); }
   }
-  const alpha = mode === 'play' ? clamp(acc / S.DT, 0, 1) : 1;
+  const alpha = mode === 'play' || sync ? clamp(acc / S.DT, 0, 1) : 1;
   if (!stageShow.ending) {
     updateCamera(alpha, dt);
     if (mode !== 'menu' && mode !== 'arrange') stageShow.intro(state);
   }
-  const halted = mode === 'pause' || mode === 'arrange';
+  const halted = !sync && (mode === 'pause' || mode === 'arrange');
   stageShow.update(state, halted ? 0 : dt, mode === 'play');
   if (stageShow.ending) $('hud').hidden = stageShow.hideHud;
   const moving = !halted && !stageShow.frozen;
@@ -880,12 +906,15 @@ $('levels').addEventListener('click', (e) => {
   if (b) pickLevel(b.dataset.l);
 });
 $('go').addEventListener('click', () => { unlockAudio(); start(); lockMouse(); });
-$('again').addEventListener('click', () => { unlockAudio(); start(); lockMouse(); });
+$('again').addEventListener('click', () => { unlockAudio(); if (sync) backToRoom(); else { start(); lockMouse(); } });
 $('change').addEventListener('click', () => { newMatch(); show('menu'); $('go').focus(); });
 let arrangeFrom = 'menu';
 for (const b of document.querySelectorAll('button.arrange')) b.addEventListener('click', () => { arrangeFrom = mode; show('arrange'); });
 $('done').addEventListener('click', () => show(arrangeFrom));
-$('back').addEventListener('click', (e) => { if (mode === 'play') { e.preventDefault(); pause(); } }); // 試合中はまず一時停止
+$('back').addEventListener('click', (e) => {
+  if (mode === 'play') { e.preventDefault(); pause(); } // 試合中はまず一時停止
+  else if (sync) { e.preventDefault(); room.leave(); }
+});
 $('resume').addEventListener('click', () => { unlockAudio(); resume(); });
 $('mute').addEventListener('click', (e) => {
   muted = !muted;
@@ -894,6 +923,8 @@ $('mute').addEventListener('click', (e) => {
 });
 
 window.__paint = {
+  get sync() { return sync; },
+  get links() { return links; },
   get state() { return state; },
   get fps() { return Math.round(1000 / frameAvg); },
   get info() { return renderer.info; },
@@ -905,7 +936,7 @@ window.__paint = {
     const { paintable, paintableCount } = STAGES[state.stage];
     const rate = [[0.45, 0.45], [0.52, 0.38], [0.38, 0.52]][winner];
     const need = rate.map((r) => Math.round(r * paintableCount));
-    const cells = [...paintable.keys()].filter((i) => paintable[i]); // 行(z)の順
+    const cells = [...paintable.keys()].filter((i) => paintable[i]).sort((a, b) => Math.floor(a / S.NX) % S.NZ - Math.floor(b / S.NX) % S.NZ); // 行(z)の順
     state.grid.fill(0);
     for (const i of cells.slice(0, need[0])) state.grid[i] = 1;
     for (const i of cells.slice(-need[1])) state.grid[i] = 2;
@@ -919,7 +950,46 @@ window.__paint = {
   step(seconds) { for (let i = 0; i < Math.round(seconds / S.DT) && state.phase !== 'end'; i++) tick(); },
 };
 
+// ---------- 通信対戦(部屋の API があるページだけ) ----------
+let room = null, links = null, backToRoom = null;
+async function setupOnline(api) {
+  const [{ createLobby }, { createLinks }, { createSync }] = await Promise.all([import('./lobby.js'), import('./net.js'), import('./sync.js')]);
+  let seatOf = new Map(), idOf = new Map();
+  const leaveMatch = () => { if (sync) newMatch(); show('menu'); };
+  room = createLobby({
+    api, weapon: () => weapon,
+    onRoom(r) {
+      links ??= createLinks({
+        me: r.me, signal: (to, data) => room.signal(to, data),
+        onData: (id, data) => { if (seatOf.has(id)) sync?.receive(seatOf.get(id), data, performance.now()); },
+        onOpen: (id, on) => { if (seatOf.has(id)) sync?.open(seatOf.get(id), on); },
+      });
+      links.update(r.players.map((p) => p.id));
+    },
+    onSignal: (from, data) => links?.receive(from, data),
+    onMatch(r) {
+      const mine = r.seats.find((s) => s.id === r.me);
+      if (!mine) return; // 始まったあとに入った人は、次の試合から
+      seatOf = new Map(r.seats.map((s) => [s.id, s.seat])); idOf = new Map(r.seats.map((s) => [s.seat, s.id]));
+      const seats = [0, 1, 2, 3].map((seat) => { const p = r.seats.find((s) => s.seat === seat); return { seat, human: !!p, weapon: p?.weapon ?? S.WEAPON_IDS[(r.seed + seat) % 4] }; });
+      pickLevel(r.level);
+      releaseAll();
+      newMatch(createSync({ seat: mine.seat, seats, stage: r.stage, seed: r.seed, match: r.match, send: (seat, data, safe) => links.send(idOf.get(seat), data, safe) }));
+      for (const [seat, id] of idOf) sync.open(seat, links.isOpen(id));
+      $('change').hidden = true;
+      room.hide();
+      show('play');
+      document.activeElement?.blur();
+    },
+    onLeave() { links?.close(); links = null; $('change').hidden = false; leaveMatch(); },
+  });
+  backToRoom = () => { room.finish(); leaveMatch(); $('start').hidden = true; room.show(); };
+  $('online').hidden = false;
+  $('online').addEventListener('click', () => { unlockAudio(); $('start').hidden = true; room.open(); });
+}
+
 newMatch();
 if (auto) start(); else show('menu');
+if (document.body.dataset.rooms) setupOnline(document.body.dataset.rooms);
 $('go').disabled = false; // 読み込みが終わるまで押せない
 requestAnimationFrame(frame);

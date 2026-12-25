@@ -1,8 +1,8 @@
 // CPU の入力を作る。state は読むだけで、記憶はこのモジュール側に持つ。
 import {
-  EYE, HALF_X, HALF_Z, RADIUS, SPAWN_Z, WEAPONS, cellIndex, isWall, rayBoxes,
+  EYE, HALF_X, HALF_Z, RADIUS, SPAWN_Z, WEAPONS, cellAt, cellIndex, isWall, rayBoxes,
 } from './sim.js';
-import { STAGES } from './stages.js';
+import { LAYER, LOFT_LOW, STAGES, topAt } from './stages.js';
 
 // 強さごとの違いは判断の速さと上手さだけ。体力・速さ・武器・インクは人と同じで、出すのも人と同じ入力
 // think + jitter: 考える間隔(秒) / react, strike: 見つけてから撃つまで(秒。strike はドラムの一打)
@@ -17,36 +17,80 @@ export const LEVELS = {
 };
 
 const W = HALF_X * 2, H = HALF_Z * 2; // 経路用の格子は1m
-const navs = new WeakMap(); // ステージ -> 通れない高さの格子
+const CLIMB = 1.2; // 跳んで登れる高さ
+const UP_WORTH = 1.7; // 2階の塗りは下から塗り返されないぶん、行き先として重く見る
+const N = W * H; // 2階のある会場は、後半の N 個が2階の節
+const navs = new WeakMap(); // ステージ -> 高さの格子。slope は坂(1)と階段(2)、high は 2.5 以上でも歩ける所
 function navFor(stage) {
   let navH = navs.get(stage);
   if (navH) return navH;
-  navs.set(stage, (navH = new Float32Array(W * H)));
-  for (let i = 0; i < W * H; i++) {
+  const size = stage.loft ? N * 2 : N;
+  navs.set(stage, (navH = new Float32Array(size)));
+  navH.slope = new Uint8Array(size);
+  navH.high = new Uint8Array(size);
+  navH.fill(99, N); // 2階の床がない所
+  for (let i = 0; i < N; i++) {
     const x = (i % W) + 0.5 - HALF_X, z = Math.floor(i / W) + 0.5 - HALF_Z;
     for (const b of stage.boxes) {
       const d = Math.hypot(x - Math.max(b.x0, Math.min(b.x1, x)), z - Math.max(b.z0, Math.min(b.z1, z)));
       // 台は飛び乗って通れる。壁は通れない
-      if (isWall(b) ? d < RADIUS + 0.05 : d === 0) navH[i] = Math.max(navH[i], b.h);
+      if (!(isWall(b) ? d < RADIUS + 0.05 : d === 0)) continue;
+      // shortcut: 2階より高い壁は2階の節をふさがない。そういう配置を作ったら高さを見る
+      if (b.kind === 'loft') { navH[i + N] = b.h; navH.high[i + N] = 1; continue; }
+      const h = topAt(b, x, z);
+      if (h > navH[i]) {
+        navH[i] = h;
+        navH.slope[i] = b.stairs ? 2 : b.kind === 'ramp' ? 1 : 0;
+        navH.high[i] = b.stairs ? 1 : 0;
+      }
     }
+    // 穴と、その縁の床は通らない
+    if (navH[i] === 0 && stage.pits.some((b) => x > b.x0 - 0.6 && x < b.x1 + 0.6 && z > b.z0 - 0.6 && z < b.z1 + 0.6)) navH[i] = 99;
   }
   return navH;
 }
+const open = (navH, i) => navH[i] < 2.5 || navH.high[i] === 1;
+// 隣のマスへ移れるか。坂と階段は歩きで、台は跳んで登る。降りるのは自由
+function canGo(navH, a, b) {
+  if (a >= N && b < N) return navH[b + N] === 99 && open(navH, b); // 縁から飛び降りる
+  if (a < N && b >= N && navH.slope[a] !== 2) return false; // 2階へは階段だけ
+  if (b < N && navH.slope[a] === 2 && navH[a] > 2.5 && navH[b + N] < 99) return false; // 階段の一番上から先は2階で、下へは行けない
+  const slope = Math.max(navH.slope[a], navH.slope[b]);
+  return open(navH, b) && navH[b] - navH[a] <= (slope === 2 ? 0.55 : slope ? 0.45 : CLIMB); // 階段は1mで約0.53登る
+}
+const jumpTo = (navH, from, to) => (from >= N || to >= N || navH.slope[from] || navH.slope[to] ? 0 : Math.max(navH[from], navH[to]));
 const navX = (i) => (i % W) + 0.5 - HALF_X;
-const navZ = (i) => Math.floor(i / W) + 0.5 - HALF_Z;
+const navZ = (i) => Math.floor((i % N) / W) + 0.5 - HALF_Z;
 const navIndex = (x, z) => Math.max(0, Math.min(H - 1, Math.floor(z + HALF_Z))) * W + Math.max(0, Math.min(W - 1, Math.floor(x + HALF_X)));
-const prev = new Int16Array(W * H), queue = new Int16Array(W * H), path = [];
+const isUp = (navH, y) => navH.length > N && y > LOFT_LOW;
+// 高さ y にいる人の節。2階の縁からはみ出て立っているときは隣の2階の節
+function nodeAt(navH, x, z, y) {
+  const i = navIndex(x, z);
+  if (!isUp(navH, y)) return i;
+  if (navH[i + N] < 99) return i + N;
+  if (navH[i] > y - 0.5) return i; // 階段の上
+  const near = [i - 1, i + 1, i - W, i + W].find((n) => n >= 0 && n < N && navH[n + N] < 99);
+  return near === undefined ? i : near + N;
+}
+const goalNode = (navH, g) => nodeAt(navH, g.x, g.z, g.up ? 3.2 : 0);
+const arrived = (navH, p, goal, r) => Math.hypot(goal.x - p.x, goal.z - p.z) < r && !!goal.up === isUp(navH, p.y);
+// 今いる層に合う床のマス
+const floorCell = (state, p, x, z) => cellAt(state, x, z, p.y + 0.4);
+const prev = new Int16Array(N * 2), queue = new Int16Array(N * 2), path = [];
 
 function findPath(navH, from, to) {
   prev.fill(-1);
   prev[from] = from;
   queue[0] = from;
   for (let head = 0, tail = 1; head < tail && prev[to] < 0; head++) {
-    const c = queue[head], x = c % W;
-    for (const n of [x > 0 ? c - 1 : -1, x < W - 1 ? c + 1 : -1, c - W, c + W]) {
-      if (n < 0 || n >= W * H || prev[n] >= 0 || navH[n] >= 2.5) continue;
-      prev[n] = c;
-      queue[tail++] = n;
+    const c = queue[head], q = c % N, x = q % W;
+    for (const m of [x > 0 ? q - 1 : -1, x < W - 1 ? q + 1 : -1, q - W, q + W]) {
+      if (m < 0 || m >= N) continue;
+      for (let n = m; n < navH.length; n += N) {
+        if (prev[n] >= 0 || !canGo(navH, c, n)) continue;
+        prev[n] = c;
+        queue[tail++] = n;
+      }
     }
   }
   path.length = 0;
@@ -74,31 +118,42 @@ function memoryFor(state, i) {
 
 // 塗られていない・相手の色が固まっていて近い場所を選ぶ
 function pickGoal(state, p, m) {
-  const navH = navFor(STAGES[state.stage]);
+  const stage = STAGES[state.stage], navH = navFor(stage);
+  const here = isUp(navH, p.y) ? 1 : 0;
   let best = null, bestScore = -1;
   for (let k = 0; k < 30; k++) {
     const x = (rnd(m) * 2 - 1) * (HALF_X - 1), z = (rnd(m) * 2 - 1) * (SPAWN_Z - 1);
-    if (navH[navIndex(x, z)] >= 2.5) continue;
-    let want = 0;
-    for (let dz = -1.5; dz <= 1.5; dz += 1) {
-      for (let dx = -1.5; dx <= 1.5; dx += 1) {
-        const c = cellIndex(x + dx, z + dz);
-        if (c >= 0 && state.grid[c] !== p.team) want += state.grid[c] ? 1.3 : 1;
+    for (let up = 0; up * N < navH.length; up++) {
+      if (!open(navH, navIndex(x, z) + up * N)) continue;
+      let want = 0;
+      for (let dz = -1.5; dz <= 1.5; dz += 1) {
+        for (let dx = -1.5; dx <= 1.5; dx += 1) {
+          let c = cellIndex(x + dx, z + dz);
+          if (c < 0) continue;
+          c += up * LAYER;
+          if ((!up || stage.paintable[c]) && state.grid[c] !== p.team) want += state.grid[c] ? 1.3 : 1;
+        }
       }
+      // 別の層へは階段か縁を回るぶん遠い
+      const score = want * (up ? UP_WORTH : 1) / (8 + Math.hypot(x - p.x, z - p.z) + (up === here ? 0 : 10));
+      if (score > bestScore) { bestScore = score; best = { x, z, up: up === 1 }; }
     }
-    const score = want / (8 + Math.hypot(x - p.x, z - p.z));
-    if (score > bestScore) { bestScore = score; best = { x, z }; }
   }
   return best;
 }
 
 function nearestOwn(state, p) {
-  const { cellH } = STAGES[state.stage];
+  const stage = STAGES[state.stage], { cellH } = stage;
+  const layers = isUp(navFor(stage), p.y) ? [1, 0] : [0];
   for (let r = 1; r <= 14; r += 1) {
     for (let k = 0; k < 16; k++) {
       const x = p.x + Math.cos(k * Math.PI / 8) * r, z = p.z + Math.sin(k * Math.PI / 8) * r;
-      const c = cellIndex(x, z);
-      if (c >= 0 && state.grid[c] === p.team && cellH[c] === 0) return { x, z };
+      const i = cellIndex(x, z);
+      if (i < 0) continue;
+      for (const up of layers) {
+        const c = i + up * LAYER;
+        if (state.grid[c] === p.team && cellH[c] <= Math.max(0, p.y + 0.3)) return { x, z, up: up === 1 };
+      }
     }
   }
   return null;
@@ -107,11 +162,14 @@ function nearestOwn(state, p) {
 // 向いている先がしばらく自分の色なら、潜って進める
 function ownAhead(state, p, yaw) {
   for (let d = 1; d <= 3; d++) {
-    const c = cellIndex(p.x + Math.sin(yaw) * d, p.z + Math.cos(yaw) * d);
+    const c = floorCell(state, p, p.x + Math.sin(yaw) * d, p.z + Math.cos(yaw) * d);
     if (c < 0 || state.grid[c] !== p.team) return false;
   }
   return true;
 }
+
+// 2階の会場では、ドラムは上下に離れた相手に届かないので追わない
+const outOfReach = (stage, p, e) => stage.loft && p.weapon === 'drum' && Math.abs(e.y - p.y) > 1.5;
 
 function think(state, p, m, lv) {
   const stage = STAGES[state.stage], navH = navFor(stage);
@@ -119,7 +177,7 @@ function think(state, p, m, lv) {
   const sight = { drum: 9, keys: WEAPONS.keys.rangeMax }[p.weapon] ?? WEAPONS[p.weapon].range + 4;
   let target = null, best = sight;
   for (const e of state.players) {
-    if (e.team === p.team || !e.alive || e.invuln > 0) continue;
+    if (e.team === p.team || !e.alive || e.invuln > 0 || outOfReach(stage, p, e)) continue;
     const d = Math.hypot(e.x - p.x, e.z - p.z);
     if (d >= best || (e.submerged && d > 2.5)) continue;
     if (rayBoxes(stage.boxes, p.x, p.y + EYE, p.z, e.x, e.y + 0.9, e.z) < 1) continue;
@@ -137,17 +195,17 @@ function think(state, p, m, lv) {
   if (p.ink < 15) m.refill = true;
   if (p.ink > lv.refill) m.refill = false;
   if (m.refill) m.goal = p.footColor === p.team ? null : nearestOwn(state, p);
-  else if (!m.goal || m.goalAge > 5 || Math.hypot(m.goal.x - p.x, m.goal.z - p.z) < 1.5) {
+  else if (!m.goal || m.goalAge > 5 || arrived(navH, p, m.goal, 1.5)) {
     m.goal = pickGoal(state, p, m);
     m.goalAge = 0;
   }
   if (p.weapon === 'keys' && target === null) m.paintYaw = bestLine(state, p, m);
   m.way = null;
   if (m.goal) {
-    const route = findPath(navH, navIndex(p.x, p.z), navIndex(m.goal.x, m.goal.z));
+    const route = findPath(navH, nodeAt(navH, p.x, p.z, p.y), goalNode(navH, m.goal));
     if (route.length > 1) {
       const next = route[Math.min(1, route.length - 1)];
-      m.way = { x: navX(next), z: navZ(next), h: Math.max(navH[route[0]], navH[next]) };
+      m.way = { x: navX(next), z: navZ(next), h: route.some((c, k) => k < 2 && (c >= N || navH.slope[c])) ? 0 : Math.max(navH[route[0]], navH[next]) };
     } else m.way = { x: m.goal.x, z: m.goal.z, h: 0 };
   }
 }
@@ -162,7 +220,7 @@ function bestLine(state, p, m) {
     const reach = WEAPONS.keys.rangeMax * rayBoxes(boxes, p.x, y, p.z, p.x + sx * WEAPONS.keys.rangeMax, y, p.z + sz * WEAPONS.keys.rangeMax);
     let score = 0;
     for (let d = 1; d < reach; d += 1) {
-      const c = cellIndex(p.x + sx * d, p.z + sz * d);
+      const c = floorCell(state, p, p.x + sx * d, p.z + sz * d);
       if (c >= 0 && paintable[c] && state.grid[c] !== p.team) score++;
     }
     if (score > bestScore) { bestScore = score; best = yaw; }
@@ -184,6 +242,20 @@ function unstick(p, m, dt, moving, free) {
   if (m.escape <= 0) return false;
   m.escape -= dt;
   return true;
+}
+
+// 進む先が穴なら、近い向きへそれる。逃げ道がなければ止まる
+function avoidPits(state, p, dx, dz) {
+  const { pits } = STAGES[state.stage];
+  if (!pits.length || (!dx && !dz)) return [dx, dz];
+  const bad = (x, z) => pits.some((b) => x > b.x0 - 0.2 && x < b.x1 + 0.2 && z > b.z0 - 0.2 && z < b.z1 + 0.2);
+  const yaw = Math.atan2(dx, dz), len = Math.hypot(dx, dz);
+  for (const turn of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.5, -2.5]) {
+    const sx = Math.sin(yaw + turn), sz = Math.cos(yaw + turn);
+    if ([0.5, 1, 1.5].some((d) => bad(p.x + sx * d, p.z + sz * d))) continue;
+    return turn ? [sx * len, sz * len] : [dx, dz];
+  }
+  return [0, 0];
 }
 
 const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -221,14 +293,13 @@ function canSee(boxes, p, e, sight) {
 }
 
 // 床の塗る価値。塗れない所と自分の色は0、相手の色は差が倍動くので高め
-function worth(state, team, x, z) {
-  const c = cellIndex(x, z);
+function worth(state, team, c) {
   if (c < 0 || !STAGES[state.stage].paintable[c] || state.grid[c] === team) return 0;
   return state.grid[c] ? 1.6 : 1;
 }
 
-const BW = W / 2, BH = H / 2; // 行き先は2m角で選ぶ
-const blocks = new Float32Array(BW * BH), steps = new Int16Array(W * H);
+const BW = W / 2, BH = H / 2, BN = BW * BH; // 行き先は2m角で選ぶ
+const blocks = new Float32Array(BN * 2), steps = new Int16Array(N * 2);
 
 // 今いる所から各マスまでの歩数と経路を調べる。to を渡すとそこへ着いた時点でやめる
 function flood(navH, from, to = -1) {
@@ -236,44 +307,49 @@ function flood(navH, from, to = -1) {
   steps[from] = 0;
   queue[0] = from;
   for (let head = 0, tail = 1; head < tail && (to < 0 || steps[to] < 0); head++) {
-    const c = queue[head], x = c % W;
+    const c = queue[head], q = c % N, x = q % W;
     for (let k = 0; k < 4; k++) {
-      const n = k === 0 ? (x > 0 ? c - 1 : -1) : k === 1 ? (x < W - 1 ? c + 1 : -1) : k === 2 ? c - W : c + W;
-      if (n < 0 || n >= W * H || steps[n] >= 0 || navH[n] >= 2.5) continue;
-      steps[n] = steps[c] + 1;
-      prev[n] = c;
-      queue[tail++] = n;
+      const m = k === 0 ? (x > 0 ? q - 1 : -1) : k === 1 ? (x < W - 1 ? q + 1 : -1) : k === 2 ? q - W : q + W;
+      if (m < 0 || m >= N) continue;
+      for (let n = m; n < navH.length; n += N) {
+        if (steps[n] >= 0 || !canGo(navH, c, n)) continue;
+        steps[n] = steps[c] + 1;
+        prev[n] = c;
+        queue[tail++] = n;
+      }
     }
   }
 }
 
 // 塗る価値が固まっていて近い所。味方が向かっている所は避けて分担する
 function hardGoal(state, p, mate) {
-  for (let i = 0; i < blocks.length; i++) {
-    const x = (i % BW) * 2 + 1 - HALF_X, z = Math.floor(i / BW) * 2 + 1 - HALF_Z;
-    blocks[i] = worth(state, p.team, x - 0.5, z - 0.5) + worth(state, p.team, x + 0.5, z - 0.5)
-      + worth(state, p.team, x - 0.5, z + 0.5) + worth(state, p.team, x + 0.5, z + 0.5);
+  const count = BN * (state.grid.length / LAYER);
+  for (let i = 0; i < count; i++) {
+    const j = i % BN, up = i < BN ? 0 : LAYER;
+    const x = (j % BW) * 2 + 1 - HALF_X, z = Math.floor(j / BW) * 2 + 1 - HALF_Z;
+    const at = (dx, dz) => worth(state, p.team, cellIndex(x + dx, z + dz) + up);
+    blocks[i] = (at(-0.5, -0.5) + at(0.5, -0.5) + at(-0.5, 0.5) + at(0.5, 0.5)) * (up ? UP_WORTH : 1);
   }
   let best = -1, bestScore = 0;
-  for (let i = 0; i < blocks.length; i++) {
-    const bx = i % BW, x = bx * 2 + 1 - HALF_X, z = Math.floor(i / BW) * 2 + 1 - HALF_Z;
-    const d = steps[navIndex(x, z)];
+  for (let i = 0; i < count; i++) {
+    const j = i % BN, bx = j % BW, x = bx * 2 + 1 - HALF_X, z = Math.floor(j / BW) * 2 + 1 - HALF_Z;
+    const d = steps[navIndex(x, z) + (i < BN ? 0 : N)];
     if (d < 3 || z * (p.team === 1 ? 1 : -1) > SPAWN_Z) continue;
-    let want = blocks[i] + 0.5 * ((bx > 0 ? blocks[i - 1] : 0) + (bx < BW - 1 ? blocks[i + 1] : 0) + (blocks[i - BW] || 0) + (blocks[i + BW] || 0));
-    if (mate && Math.hypot(mate.x - x, mate.z - z) < 8) want *= 0.4;
+    let want = blocks[i] + 0.5 * ((bx > 0 ? blocks[i - 1] : 0) + (bx < BW - 1 ? blocks[i + 1] : 0) + (j >= BW ? blocks[i - BW] : 0) + (j < BN - BW ? blocks[i + BW] : 0));
+    if (mate && !!mate.up === i >= BN && Math.hypot(mate.x - x, mate.z - z) < 8) want *= 0.4;
     const score = want * want / (12 + d);
     if (score > bestScore) { bestScore = score; best = i; }
   }
-  return best < 0 ? null : { x: (best % BW) * 2 + 1 - HALF_X, z: Math.floor(best / BW) * 2 + 1 - HALF_Z };
+  return best < 0 ? null : { x: (best % BW) * 2 + 1 - HALF_X, z: Math.floor((best % BN) / BW) * 2 + 1 - HALF_Z, up: best >= BN };
 }
 
 // 次に踏むマス。flood の後に呼ぶ
 function hardWay(navH, p, goal) {
-  const from = navIndex(p.x, p.z);
-  let c = navIndex(goal.x, goal.z);
+  const from = nodeAt(navH, p.x, p.z, p.y);
+  let c = goalNode(navH, goal);
   if (steps[c] < 2) return { x: goal.x, z: goal.z, h: navH[c] < 2.5 ? navH[c] : 0 };
   while (steps[c] > 1) c = prev[c];
-  return { x: navX(c), z: navZ(c), h: Math.max(navH[from], navH[c]) };
+  return { x: navX(c), z: navZ(c), h: jumpTo(navH, from, c) };
 }
 
 // 塗れる量が多い向きと距離を選ぶ。今の向きに近いほど少し有利
@@ -289,14 +365,17 @@ function paintAim(state, p, m, heading) {
     let line = 0;
     for (let d = 1.5, next = 0; d <= open + 0.5 && next < 3; d += 1.2) {
       const x = p.x + sx * d, z = p.z + sz * d;
-      line += worth(state, p.team, x, z);
+      const c = floorCell(state, p, x, z);
+      line += worth(state, p.team, c);
       if (d < [0.3, 0.6, 0.95][next] * reach && d + 1.2 <= open) continue;
       next++;
       // 着弾点のまわりは広く塗れる。ためる時間がかかるキーボードは距離のぶんを割り引く
-      const blob = worth(state, p.team, x, z) + worth(state, p.team, x + sz * 0.7, z - sx * 0.7) + worth(state, p.team, x - sz * 0.7, z + sx * 0.7);
+      const blob = worth(state, p.team, c) + worth(state, p.team, floorCell(state, p, x + sz * 0.7, z - sx * 0.7)) + worth(state, p.team, floorCell(state, p, x - sz * 0.7, z + sx * 0.7));
       const score = (line + blob) / (keys ? 0.6 + Math.max(0, d - 7) / 13 : 1) - Math.abs(angle(yaw - m.yaw)) * 0.6;
       if (score > best) {
-        const c = cellIndex(x, z), top = c < 0 || cellH[c] > p.y + 0.6 ? 0 : cellH[c];
+        const top = c < 0 || cellH[c] > p.y + 0.6 ? 0 : cellH[c];
+        // 2階からは、自分の足場の陰になる下の床を狙わない
+        if (p.y > LOFT_LOW && rayBoxes(boxes, p.x, y, p.z, x, top + 0.1, z) < 1) continue;
         best = score; m.paintYaw = yaw; m.paintDist = d;
         m.paintRise = top - y + (keys ? 0 : 0.5 * WEAPONS[p.weapon].g * (d / WEAPONS[p.weapon].speed) ** 2);
       }
@@ -311,7 +390,7 @@ function hardThink(state, p, m, lv) {
   const mateIndex = p.index ^ 1, mate = state.players[mateIndex].alive ? list[mateIndex] : null;
   let target = null, best = Infinity;
   for (const e of state.players) {
-    if (e.team === p.team || !canSee(stage.boxes, p, e, cfg.sight)) continue;
+    if (e.team === p.team || outOfReach(stage, p, e) || !canSee(stage.boxes, p, e, cfg.sight)) continue;
     // 味方と同じ相手を狙い、むやみに目移りしない
     const d = Math.hypot(e.x - p.x, e.z - p.z) - (mate?.target === e.index ? 4 : 0) - (m.target === e.index ? 2 : 0);
     if (d < best) { best = d; target = e.index; }
@@ -327,16 +406,16 @@ function hardThink(state, p, m, lv) {
   if (p.hp < 50 && p.sinceHurt < 2) m.retreat = true;
   if (p.hp > 85) m.retreat = false;
 
-  if (!m.goal || m.goalAge > 4 || Math.hypot(m.goal.x - p.x, m.goal.z - p.z) < 2) {
-    flood(navH, navIndex(p.x, p.z));
+  if (!m.goal || m.goalAge > 4 || arrived(navH, p, m.goal, 2)) {
+    flood(navH, nodeAt(navH, p.x, p.z, p.y));
     m.goal = hardGoal(state, p, mate?.goal);
     m.goalAge = 0;
   }
   let to = m.goal;
   if (m.retreat || (m.refill && p.footColor !== p.team)) to = nearestOwn(state, p) ?? to;
   // 見失った相手は、最後に見た所へ少しの間だけ詰める
-  else if (target === null && m.lastTime - state.time < 2 && state.time > 25 && !m.refill) to = { x: m.lastX, z: m.lastZ };
-  if (to) flood(navH, navIndex(p.x, p.z), navIndex(to.x, to.z));
+  else if (target === null && m.lastTime - state.time < 2 && state.time > 25 && !m.refill) to = { x: m.lastX, z: m.lastZ, up: isUp(navH, m.lastY) };
+  if (to) flood(navH, nodeAt(navH, p.x, p.z, p.y), goalNode(navH, to));
   m.way = to ? hardWay(navH, p, to) : null;
   if (p.weapon !== 'drum') paintAim(state, p, m, m.way ? Math.atan2(m.way.x - p.x, m.way.z - p.z) : m.yaw);
 }
@@ -361,7 +440,7 @@ function hardInput(state, p, m, dt, lv, input, due) {
   let dist = e ? Math.hypot(e.x - p.x, e.z - p.z) : 0;
   if (e) {
     m.seen += dt;
-    m.lastX = e.x; m.lastZ = e.z; m.lastTime = state.time;
+    m.lastX = e.x; m.lastY = e.y; m.lastZ = e.z; m.lastTime = state.time;
   }
   // 終盤は塗りを優先して、近い相手とだけ戦う
   const engage = state.time < 20 ? Math.max(5, cfg.ideal) : cfg.engage;
@@ -415,9 +494,10 @@ function hardInput(state, p, m, dt, lv, input, due) {
     // 衝撃波は走りながら広く塗れる。塗る所がない間は潜って急ぐ
     const ahead = dx || dz ? Math.atan2(dx, dz) : m.yaw;
     const sin = Math.sin(ahead), cos = Math.cos(ahead);
-    const want = worth(state, p.team, p.x + sin * 2, p.z + cos * 2)
-      + worth(state, p.team, p.x + sin * 1.5 + cos * 1.2, p.z + cos * 1.5 - sin * 1.2)
-      + worth(state, p.team, p.x + sin * 1.5 - cos * 1.2, p.z + cos * 1.5 + sin * 1.2);
+    const at = (x, z) => worth(state, p.team, floorCell(state, p, x, z));
+    const want = at(p.x + sin * 2, p.z + cos * 2)
+      + at(p.x + sin * 1.5 + cos * 1.2, p.z + cos * 1.5 - sin * 1.2)
+      + at(p.x + sin * 1.5 - cos * 1.2, p.z + cos * 1.5 + sin * 1.2);
     wantYaw = ahead;
     input.fire = true;
     input.dive = !want && !!glide;
@@ -441,6 +521,7 @@ function hardInput(state, p, m, dt, lv, input, due) {
     input.jump = true;
     input.dive = false;
   }
+  [dx, dz] = avoidPits(state, p, dx, dz);
   return steer(input, m, dx, dz, wantYaw, wantPitch, lv.turn * dt, true);
 }
 
@@ -487,7 +568,7 @@ export function botInput(state, playerIndex, dt, level = 'hard') {
     if (fighting) {
       // 間があいていれば連打を止めて詰め、一撃の距離で強い一打。打った直後は連打で追う
       const w = WEAPONS.drum;
-      if (dist < 6) { dx = (e.x - p.x) / dist; dz = (e.z - p.z) / dist; }
+      if (dist < 6) { dx = (e.x - p.x) / (dist || 1); dz = (e.z - p.z) / (dist || 1); }
       const strike = m.seen > lv.strike && dist < 2.8 && off < 0.5;
       input.fire = p.sinceShot >= w.gap ? strike || dist > 5.5 : dist < w.beatRange + 1;
       input.dive = !input.fire && dist > 4 && p.footColor === p.team && ownAhead(state, p, m.yaw);
@@ -501,8 +582,9 @@ export function botInput(state, playerIndex, dt, level = 'hard') {
       // 近いほど早く離し、下がりながら撃つ
       const need = dist < 6 ? 0.25 : Math.min(1, Math.max(0.55, (dist + 1 - w.range) / (w.rangeMax - w.range)));
       const toward = dist < 8 ? -0.9 : dist > 15 ? 0.8 : 0;
-      dx = ((e.x - p.x) / dist) * toward - ((e.z - p.z) / dist) * 0.5 * m.strafe;
-      dz = ((e.z - p.z) / dist) * toward + ((e.x - p.x) / dist) * 0.5 * m.strafe;
+      const ux = (e.x - p.x) / (dist || 1), uz = (e.z - p.z) / (dist || 1);
+      dx = ux * toward - uz * 0.5 * m.strafe;
+      dz = uz * toward + ux * 0.5 * m.strafe;
       const ready = p.charge >= need - 1e-9 && m.seen > lv.react && off < 0.1 && dist < w.range + (w.rangeMax - w.range) * p.charge + 0.5;
       input.fire = !ready;
     } else if (!m.refill) {
@@ -515,14 +597,14 @@ export function botInput(state, playerIndex, dt, level = 'hard') {
     if (dist < ideal + 2) {
       // 近づきすぎず、横に揺れながら撃つ
       const toward = dist > ideal ? 0.7 : -0.3;
-      const ex = (e.x - p.x) / dist, ez = (e.z - p.z) / dist;
+      const ex = (e.x - p.x) / (dist || 1), ez = (e.z - p.z) / (dist || 1);
       dx = ex * toward - ez * 0.6 * m.strafe;
       dz = ez * toward + ex * 0.6 * m.strafe;
     }
     input.fire = m.seen > lv.react && dist < WEAPONS[p.weapon].range + 1 && off < 0.25;
   } else if (!m.refill) {
     // 移動しながら足元の先を塗る
-    const c = cellIndex(p.x + Math.sin(m.yaw) * 5, p.z + Math.cos(m.yaw) * 5);
+    const c = floorCell(state, p, p.x + Math.sin(m.yaw) * 5, p.z + Math.cos(m.yaw) * 5);
     input.fire = c >= 0 && state.grid[c] !== p.team;
     wantYaw += Math.sin(state.time * 3 + playerIndex) * 0.5;
   }
@@ -539,5 +621,6 @@ export function botInput(state, playerIndex, dt, level = 'hard') {
     dx = Math.sin(m.escapeDir); dz = Math.cos(m.escapeDir);
     input.jump = true;
   }
+  [dx, dz] = avoidPits(state, p, dx, dz);
   return steer(input, m, dx, dz, wantYaw, wantPitch, lv.turn * dt, level !== 'hard');
 }

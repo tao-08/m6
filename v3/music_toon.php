@@ -104,6 +104,7 @@ foreach (['bot', 'character', 'layout', 'notes', 'show', 'sim', 'stage', 'stages
     </div>
     <p id="unsupported" role="alert" hidden>この端末のブラウザでは遊べません。</p>
     <button type="button" class="main" id="go" disabled>始める</button>
+    <button type="button" id="online" hidden>友だちと対戦</button>
     <button type="button" class="arrange">ボタンの配置</button>
     <dl class="keys fine">
       <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>移動</dd></div>
