@@ -87,6 +87,12 @@ main.container:has(.dfg-app[data-room]:not([data-room="0"])) { padding-top: 8px;
 .dfg-actions > .dfg-tags { position: absolute; right: 8px; max-width: 80px; }
 .dfg-time { height: 4px; overflow: hidden; background: var(--surface-2); }
 .dfg-time__bar { display: block; height: 100%; background: var(--accent); transform-origin: left; }
+.dfg-watch { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.dfg-row.dfg-peek { flex-direction: column; align-items: stretch; gap: 4px; }
+.dfg-peek__cards { display: flex; flex-wrap: wrap; gap: 4px; }
+.dfg-peek .dfg-card { width: 30px; height: 42px; padding: 3px 0 0 3px; }
+.dfg-peek :is(.dfg-rank, .dfg-suit) { font-size: var(--fs-sm); }
+.dfg-peek .dfg-joker { scale: .65; transform-origin: top left; }
 .dfg-self { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 0 0 2px; border: 1px solid transparent; border-radius: var(--r-lg); }
 /* 幅 360px では1段に8枚（48px の札を 8px 重ねる）、14枚で2段 */
 .dfg-hand { display: flex; flex-wrap: wrap; justify-content: center; row-gap: 12px; padding: 10px 0 0 8px; }

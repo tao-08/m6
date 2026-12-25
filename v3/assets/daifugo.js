@@ -70,7 +70,7 @@
       try {
         const { rooms } = await apiPost(API, { action: 'list' }, '');
         list.replaceChildren(...rooms.map((r) => {
-          const a = el('a', 'card dfg-room', el('b', 'dfg-name', r.host), el('span', 'muted small', `${r.count}/4`), ruleTags(r.games, r.rules, false));
+          const a = el('a', 'card dfg-room', el('b', 'dfg-name', r.host), r.playing ? tag(r.mine ? '対戦に戻る' : '観戦', 'tag--plan') : el('span', 'muted small', `${r.count}/4`), ruleTags(r.games, r.rules, false));
           a.href = `daifugo?room=${Number(r.id)}`;
           return el('li', '', a);
         }));
@@ -128,7 +128,8 @@
   let deadline = 0; // 残り時間が切れる時刻（performance.now() の値）。0 = 時間制限なし
 
   const myTurn = (s) => s.phase === 'play' && s.turn === s.me;
-  const selecting = () => cur.phase === 'swap' && cur.swap.give > 0 && !cur.swap.done;
+  let peek = false; // 観戦中に全員の手札を見る
+  const selecting = () => cur.phase === 'swap' && cur.swap?.give > 0 && !cur.swap.done;
   const stuck = (s) => myTurn(s) && s.can_pass && !s.todo && !s.playable.length; // 出せる札がない
   const AUTO_PASS_MS = 1000;
   const PASS_MS = 1200; // 「パス」の文字を出す時間（daifugo.css の dfg-pass と同じ）
@@ -180,7 +181,7 @@
     if ('left' in res) deadline = res.left === null ? 0 : performance.now() + res.left;
     // 待機中は v が同じでも、開始できる人が入れ替わることがある
     const same = res.phase !== 'wait' || JSON.stringify(res.seats) === JSON.stringify(cur?.seats);
-    if (cur && res.v === cur.v && same && (res.member === undefined || res.member === cur.member)) {
+    if (cur && res.v === cur.v && same && (res.member === undefined || (res.member === cur.member && String(res.hands) === String(cur.hands)))) {
       let changed = false;
       const away = res.away || (res.seats || []).map((s) => s.away);
       cur.seats.forEach((s, i) => {
@@ -240,7 +241,7 @@
     if (dead || inflight) return;
     inflight = true;
     try {
-      const res = await postJson(API, { action: 'state', room, v: cur ? cur.v : -1, hidden: document.hidden });
+      const res = await postJson(API, { action: 'state', room, v: cur ? cur.v : -1, hidden: document.hidden, peek });
       const json = await res.json().catch(() => null);
       if ([401, 403, 404].includes(res.status)) stop(json?.error || '部屋が見つかりません');
       else if (!res.ok || !json) throw new Error('state');
@@ -364,7 +365,8 @@
   }
 
   function tableView() {
-    const { seats, me, last, field } = cur;
+    const { seats, last, field } = cur;
+    const me = cur.me ?? 0; // 観戦は席0を手前に置く
     const others = ['left', 'top', 'right'].map((pos, k) => seatView((me + k + 1) % 4, pos));
 
     const shown = field || (last?.cleared && last.cards ? last : null);
@@ -381,6 +383,8 @@
         last?.bomb && tag(`ボンバー ${last.bomb.map((r) => RANKS[r]).join('・')}`, 'tag--plan')),
       pile,
       el('span', 'muted small dfg-name', shown ? seats[shown.by].name : ''));
+
+    if (cur.me === null) return [el('div', 'dfg-table', ...others, center), timeBar(), watchView(), ruleFold()];
 
     const actions = el('div', 'dfg-actions');
     if (bombing()) {
@@ -405,6 +409,28 @@
     return [el('div', 'dfg-table', ...others, center), timeBar(), // 場は席より後ろに置き、飛ぶ札が上に来るようにする
       el('div', `dfg-self${rankClass(seats[me])}${myTurn(cur) || selecting() ? ' is-turn' : ''}${seats[me].passed ? ' is-passed' : ''}`, el('div', 'dfg-hand', ...cur.hand.map(handCard)), actions, passMark(me)),
       ruleFold()];
+  }
+
+  // 観戦: 手前は席0の人。「手札を見る」で全員の手札を並べる
+  function watchView() {
+    const toggle = button('peek', 'btn', () => {
+      peek = !peek;
+      if (!peek) delete cur.hands;
+      render();
+      poll();
+    }, icon(peek ? 'visibility_off' : 'visibility'), peek ? '手札を隠す' : '手札を見る');
+    toggle.setAttribute('aria-pressed', String(peek));
+    const s = cur.seats[0];
+    const seat = el('div', `card dfg-seat${rankClass(s)}${cur.turn === 0 ? ' is-turn' : ''}${s.passed ? ' is-passed' : ''}`,
+      el('b', 'dfg-name', s.name), el('span', 'dfg-count', icon('playing_cards'), `${s.count}枚`), status(s), passMark(0));
+    seat.dataset.seat = 0;
+    const hands = peek && cur.hands && el('ul', 'dfg-rows', ...cur.seats.map((p, i) => el('li', 'dfg-row dfg-peek',
+      el('span', 'dfg-name', p.name), el('span', 'dfg-peek__cards', ...cur.hands[i].map((c) => {
+        const card = face(el('span', ''), c);
+        card.setAttribute('role', 'img');
+        return card;
+      })))));
+    return el('div', 'dfg-watch', seat, el('div', 'dfg-actions', tag('観戦中'), toggle, homeLink()), hands);
   }
 
   function waitView() {
@@ -445,7 +471,7 @@
       el('h2', 'dfg-title', end ? '最終結果' : `ゲーム ${cur.game}/${cur.games}`),
       cur.last?.note === '下剋上' && el('span', 'dfg-tags', tag('下剋上', 'tag--plan')),
       el('ol', 'dfg-rows', ...rows));
-    if (end) panel.append(el('div', 'dfg-actions', button('again', 'btn btn--primary', () => act('again'), icon('restart_alt'), 'もう一度'), homeLink()));
+    if (end) panel.append(el('div', 'dfg-actions', cur.member && button('again', 'btn btn--primary', () => act('again'), icon('restart_alt'), 'もう一度'), homeLink()));
     else panel.append(timeBar());
     return [panel];
   }

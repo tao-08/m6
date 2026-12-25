@@ -1713,6 +1713,9 @@ check('7渡し: 枚数違いと play・pass は断る', [dfg_act($s, 0, 'give', 
     ['枚数が違います', '枚数が違います', '先に札を選んでください', '先に札を選んでください']);
 $v = dfg_view($s, $dfgPl, 1, 100);
 $v2 = dfg_view($s, $dfgPl, 2, 100);
+$w = dfg_view($s, $dfgPl, 99, 100);
+$wp = dfg_view($s, $dfgPl, 99, 100, true);
+check('観戦: 手札は見るを選んだときだけ、席にいる人には効かない', [$w['me'], $w['hand'], isset($w['hands']), count($wp['hands']), isset(dfg_view($s, $dfgPl, 1, 100, true)['hands'])], [null, [], false, 4, false]);
 check('view: todo は本人だけ', [$v['todo'], $v['playable'], $v['can_pass'], $v2['todo']], [['type' => 'give', 'n' => 1], [20, 21], false, null]);
 $g = dfg_act($s, 0, 'give', [21], 200);
 check('7渡し: 次の人に渡して got に入る', [$g['hands'][0], $g['hands'][1], $g['got'][1], $g['turn'], $g['todo']], [[20], [1, 40, 21], [21], 1, null]);

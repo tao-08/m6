@@ -893,8 +893,8 @@ function dfg_clock(array $s, array $away, ?int $me, int $now): array
     return $limit === null ? [null, null] : [max(0, $s['at'] + $limit - $now), $limit];
 }
 
-/** 返事に入れる中身。他人の手札は枚数だけ */
-function dfg_view(array $s, array $players, int $userId, int $now): array
+/** 返事に入れる中身。他人の手札は枚数だけ。$peek = 観戦者が全員の手札を見る（席にいる人には効かない） */
+function dfg_view(array $s, array $players, int $userId, int $now, bool $peek = false): array
 {
     $byUser = array_column($players, null, 'user_id');
     $host = dfg_host($players);
@@ -918,19 +918,11 @@ function dfg_view(array $s, array $players, int $userId, int $now): array
     $view = ['phase' => $s['phase'], 'member' => $me !== null, 'games' => $s['games'], 'game' => $s['game'] ?? 1, 'rules' => $s['rules'],
         'seats' => $seats, 'me' => $me, 'turn' => null, 'left' => null, 'limit' => null, 'hand' => [], 'playable' => [], 'can_pass' => false,
         'field' => null, 'last' => null, 'reversed' => false, 'ccw' => false, 'lock' => null, 'nlock' => false, 'todo' => null, 'swap' => null, 'got' => [], 'result' => null];
-    if ($wait || $me === null) {
+    if ($wait) {
         return $view;
     }
     [$view['left'], $view['limit']] = dfg_clock($s, dfg_away($s, $players), $me, $now);
     $view['turn'] = $s['turn'];
-    $view['hand'] = dfg_sort($s['hands'][$me]);
-    if ($s['phase'] === 'play' && $s['turn'] === $me && ($todo = dfg_todo($s, $me)) !== null) {
-        $view['todo'] = $todo;
-        $view['playable'] = $todo['type'] === 'bomb' ? [] : $view['hand'];
-    } elseif ($s['phase'] === 'play' && $s['turn'] === $me) {
-        $view['playable'] = array_values(array_unique(array_merge([], ...array_column(dfg_moves($s['hands'][$me], $s), 'cards'))));
-        $view['can_pass'] = $s['field'] !== null;
-    }
     if ($s['field'] !== null) {
         $view['field'] = ['cards' => $s['field']['cards'], 'by' => $s['field']['by']];
     }
@@ -939,6 +931,21 @@ function dfg_view(array $s, array $players, int $userId, int $now): array
     $view['ccw'] = $s['ccw'];
     $view['lock'] = $s['lock'];
     $view['nlock'] = $s['nlock'];
+    $view['result'] = $s['result'];
+    if ($me === null) { // 観戦
+        if ($peek) {
+            $view['hands'] = array_map('dfg_sort', $s['hands']);
+        }
+        return $view;
+    }
+    $view['hand'] = dfg_sort($s['hands'][$me]);
+    if ($s['phase'] === 'play' && $s['turn'] === $me && ($todo = dfg_todo($s, $me)) !== null) {
+        $view['todo'] = $todo;
+        $view['playable'] = $todo['type'] === 'bomb' ? [] : $view['hand'];
+    } elseif ($s['phase'] === 'play' && $s['turn'] === $me) {
+        $view['playable'] = array_values(array_unique(array_merge([], ...array_column(dfg_moves($s['hands'][$me], $s), 'cards'))));
+        $view['can_pass'] = $s['field'] !== null;
+    }
     if ($s['phase'] === 'swap') {
         $giver = array_key_exists($me, $s['swap']);
         $view['swap'] = ['give' => $giver ? 3 - $s['prev'][$me] : 0, 'done' => !$giver || $s['swap'][$me] !== null, 'cards' => $giver ? $view['hand'] : []];
@@ -946,7 +953,6 @@ function dfg_view(array $s, array $players, int $userId, int $now): array
     if ($s['phase'] === 'play') {
         $view['got'] = $s['got'][$me];
     }
-    $view['result'] = $s['result'];
     return $view + casino_abby_view($s, $userId);
 }
 

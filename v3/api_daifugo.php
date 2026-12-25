@@ -40,9 +40,9 @@ function dfg_fail(int $status, string $message): never
 }
 
 /** 返事を作る。$room = ['v' => …, 'state' => …] */
-function dfg_reply(PDO $pdo, int $roomId, array $room, array $players, int $userId, int $now): never
+function dfg_reply(PDO $pdo, int $roomId, array $room, array $players, int $userId, int $now, bool $peek = false): never
 {
-    $res = ['v' => $room['v'], 'id' => $roomId] + dfg_view($room['state'], $players, $userId, $now);
+    $res = ['v' => $room['v'], 'id' => $roomId] + dfg_view($room['state'], $players, $userId, $now, $peek);
     if ($res['member'] && $res['phase'] === 'end') {
         $res['ranking'] = ranking_payload($pdo, 'daifugo_month', 'daifugo_month', '', $userId);
     }
@@ -63,6 +63,17 @@ try {
             $state = json_decode($r['state'], true);
             $host = array_column($players, 'name', 'user_id')[dfg_host($players)] ?? '';
             $rooms[] = ['id' => (int)$r['room_id'], 'host' => $host, 'count' => count($players), 'games' => $state['games'], 'rules' => $state['rules']];
+        }
+        // 対戦中の部屋は観戦できる
+        $rows = $pdo->query('SELECT r.room_id, r.state FROM daifugo_room r
+            WHERE r.phase NOT IN (\'wait\', \'end\') AND EXISTS (SELECT 1 FROM daifugo_player p
+                WHERE p.room_id = r.room_id AND p.last_seen >= NOW() - INTERVAL ' . VERSUS_ALIVE_SEC . ' SECOND)
+            ORDER BY r.room_id DESC LIMIT 20')->fetchAll();
+        foreach ($rows as $r) {
+            $players = dfg_players($pdo, (int)$r['room_id']);
+            $state = json_decode($r['state'], true);
+            $rooms[] = ['id' => (int)$r['room_id'], 'host' => implode('・', array_column($players, 'name')), 'count' => count($players),
+                'games' => $state['games'], 'rules' => $state['rules'], 'playing' => true, 'mine' => in_array($userId, array_column($players, 'user_id'), true)];
         }
         api_ok(['rooms' => $rooms]);
     }
@@ -118,9 +129,6 @@ try {
         $room = dfg_room($pdo, $roomId, false) ?? dfg_fail(404, '部屋が見つかりません');
         $players = dfg_players($pdo, $roomId);
         $member = in_array($userId, array_column($players, 'user_id'), true);
-        if (!$member && $room['state']['phase'] !== 'wait') {
-            dfg_fail(403, 'この対戦には参加していません');
-        }
         // まずロックせずに調べ、進める手番が来ていたときだけロックして1手進める
         if ($member && $room['state']['phase'] !== 'wait' && dfg_step($room['state'], $now, dfg_away($room['state'], $players)) !== null) {
             $pdo->beginTransaction();
@@ -148,7 +156,7 @@ try {
             [$left] = dfg_clock($s, $away, array_search($userId, $s['seats'], true), $now);
             api_ok(['v' => $room['v'], 'left' => $left, 'away' => $away]);
         }
-        dfg_reply($pdo, $roomId, $room, $players, $userId, $now);
+        dfg_reply($pdo, $roomId, $room, $players, $userId, $now, ($body['peek'] ?? false) === true);
     }
 
     $cards = $body['cards'] ?? [];
