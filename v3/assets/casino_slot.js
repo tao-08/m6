@@ -199,6 +199,17 @@ const casinoSlot = (() => {
       filter.connect(sway).connect(gain).connect(out);
       [src, lfo].forEach((node) => { node.start(t); node.stop(t + sec + 0.05); });
     },
+    dice(vol) {
+      noise('bandpass', 4200, 0, 0.025, 0.8 * vol);
+      tone('triangle', 1900 + Math.random() * 500, 1500, 0, 0.05, 0.4 * vol);
+    },
+    lose() {
+      [392, 370, 349, 262].forEach((f, i) => tone('triangle', f, i === 3 ? f * 0.8 : f, i * 0.16, i === 3 ? 0.6 : 0.18, 0.28));
+    },
+    bust() {
+      tone('sawtooth', 330, 70, 0, 0.55, 0.22);
+      noise('lowpass', 500, 0, 0.3, 0.9);
+    },
     ballPin() {
       noise('bandpass', 3600, 0, 0.04, 0.9);
       tone('sine', 2100, 1800, 0, 0.09, 0.3);
@@ -381,9 +392,9 @@ const casinoSlot = (() => {
     coins = null;
   }
 
-  function burst(count, rain) {
+  function burst(count, rain, from = root) {
     clearCoins();
-    const box = root.getBoundingClientRect();
+    const box = from.getBoundingClientRect();
     if (!box.width || motion.reduced()) return;
     const canvas = document.createElement('canvas');
     canvas.className = 'casino-coins';
@@ -591,5 +602,5 @@ const casinoSlot = (() => {
     });
   }
 
-  return { init, spin, celebrate, countUp, play, soundOn: () => on, setSound };
+  return { init, spin, celebrate, countUp, burst, play, soundOn: () => on, setSound };
 })();

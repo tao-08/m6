@@ -20,8 +20,21 @@ const gameEnd = (() => {
   const main = document.querySelector('main');
   let layer = null;
   let timer = 0;
+  let carryTimer = 0;
+  let carry = null; // 帯に載せているアビー { held, el }
+
+  /** 帯の「+○」を左上の所持金へ飛ばす（app.js の abbyFly） */
+  function release() {
+    clearTimeout(carryTimer);
+    if (!carry) return;
+    const { held, el } = carry;
+    carry = null;
+    abbyFly(held, el.isConnected ? el.getBoundingClientRect() : null);
+    el.style.visibility = 'hidden';
+  }
 
   function clear() {
+    release();
     clearTimeout(timer);
     layer?.remove();
     layer = null;
@@ -30,6 +43,8 @@ const gameEnd = (() => {
 
   function show(kind, text, sub, ms) {
     clear();
+    const held = kind !== 'finish' ? abbyTake() : null;
+    if (held) ms = Math.max(ms, 1800); // 額が読めるように少し長く出す
     layer = document.createElement('div');
     layer.className = `game-end is-${kind}`;
     layer.setAttribute('aria-hidden', 'true');
@@ -42,6 +57,19 @@ const gameEnd = (() => {
       e.textContent = t;
       band.append(e);
     });
+    if (held) {
+      if (held.pt != null && !text.endsWith('点')) { // 点数が見出しに出ていれば重ねない
+        const pt = document.createElement('span');
+        pt.textContent = `${held.pt.toLocaleString()}pt`;
+        band.append(pt);
+      }
+      const el = document.createElement('span');
+      el.className = 'game-end__abby';
+      el.append(...abbyText(`+${held.n.toLocaleString()} アビー`));
+      band.append(el);
+      carry = { held, el };
+      carryTimer = setTimeout(release, ms * .83); // 帯が引き始めるところ
+    }
     layer.append(band);
     if (kind === 'win') layer.append(...Array.from({ length: PIECES }, confetti));
     if (kind === 'lose') main?.classList.add('is-game-end-shake');
@@ -62,6 +90,7 @@ const gameEnd = (() => {
 
   function result(kind, text, sub = '') {
     if (!motion.reduced()) show(kind, text, sub, RESULT_MS);
+    else if (abbyHeld) abbyFly(abbyTake());
   }
 
   return {

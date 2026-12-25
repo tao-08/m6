@@ -94,4 +94,4 @@ try {
     fail(500, config('debug') ? $e->getMessage() : '記録を保存できませんでした');
 }
 
-api_ok(['best' => $best, 'month_best' => $monthBest] + $rankings + casino_abby($abby));
+api_ok(['best' => $best, 'month_best' => $monthBest] + $rankings + casino_abby($abby, null, $score));

@@ -239,17 +239,90 @@ function abbyText(text) {
   });
 }
 
-/** ほかのゲームでもらったアビーを知らせる。同じ勝負の返事が何度届いても1回だけ */
-function abbyToast({ n, key }) {
+/** ほかのゲームでもらったアビーを知らせる。同じ勝負の返事が何度届いても1回だけ。
+ *  結果の帯（game_end.js）がある画面では、帯に「+○」を載せて、帯が引くときに飛ばす */
+let abbyHud = null;
+let abbyHeld = null; // 結果の帯がまだ引き取っていない分
+function abbyToast({ n, key, pt }) {
   try {
     if (sessionStorage.getItem('abby:' + key)) return;
     sessionStorage.setItem('abby:' + key, '1');
   } catch (e) { /* 保存できない設定 */ }
-  const toast = document.createElement('div');
-  toast.className = 'flash flash--success';
-  toast.setAttribute('role', 'status');
-  toast.append(...abbyText(`+${n.toLocaleString()} アビー`));
-  showToast(toast);
+  const held = { n, pt, cash: apiPost('api_casino.php', { action: 'state' }, '').then((r) => r.account.cash).catch(() => null) };
+  abbyHeld = held;
+  // 盤の演出が長いゲームは帯が後から出るので待つ。帯が出なければ、ここで出す
+  setTimeout(() => { if (abbyHeld === held) abbyFly(abbyTake()); }, typeof gameEnd === 'undefined' ? 0 : 8000);
+}
+
+function abbyTake() {
+  const held = abbyHeld;
+  abbyHeld = null;
+  return held;
+}
+
+/** 左上に所持金が下りてきて「+○」がそこへ飛び、数字が増える。from は帯の「+○」の位置。無ければ中央に出してから飛ばす。
+ *  画面の操作はさえぎらない。所持金が取れなければ通知だけ出す */
+async function abbyFly({ n, cash: pending }, from) {
+  const el = (cls, ...children) => {
+    const node = document.createElement('span');
+    node.className = cls;
+    node.append(...children);
+    return node;
+  };
+  const plus = `+${n.toLocaleString()} アビー`;
+  const cash = await pending;
+  if (cash === null) {
+    const toast = document.createElement('div');
+    toast.className = 'flash flash--success';
+    toast.setAttribute('role', 'status');
+    toast.append(...abbyText(plus));
+    showToast(toast);
+    return;
+  }
+  abbyHud?.remove();
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const amount = document.createElement('b');
+  amount.textContent = (still ? cash : cash - n).toLocaleString();
+  const wallet = el('abby-hud__wallet', el('abby-coin'), amount);
+  const chip = el('abby-hud__plus', ...abbyText(plus));
+  const hud = el('abby-hud', wallet, chip, el('abby-hud__sr', `${n.toLocaleString()} アビーをもらいました`));
+  hud.setAttribute('role', 'status');
+  if (from) {
+    chip.classList.add('is-plain');
+    chip.style.left = `${from.left + from.width / 2}px`;
+    chip.style.top = `${from.top + from.height / 2}px`;
+  }
+  abbyHud = hud;
+  document.body.append(hud);
+  if (hud.showPopover) { // 結果のポップアップより手前に出す
+    hud.popover = 'manual';
+    hud.showPopover();
+  }
+  const later = (ms, fn) => setTimeout(() => { if (abbyHud === hud) fn(); }, ms);
+  const wait = from ? 400 : 1100; // 帯から来たときは、所持金が下りてきたらすぐ飛ぶ
+  if (!still) {
+    later(wait, () => {
+      const start = chip.getBoundingClientRect();
+      const to = amount.getBoundingClientRect();
+      chip.style.transform = `translate(${to.left + to.width / 2 - start.left - start.width / 2}px, ${to.top + to.height / 2 - start.top - start.height / 2}px) scale(.5)`;
+      chip.classList.add('is-flying');
+    });
+    later(wait + 700, () => {
+      chip.remove();
+      amount.classList.add('is-new');
+      const t0 = performance.now();
+      const step = () => {
+        if (abbyHud !== hud) return;
+        const rest = 1 - Math.min(1, (performance.now() - t0) / 700);
+        amount.textContent = Math.round(cash - n * rest ** 3).toLocaleString();
+        if (rest) requestAnimationFrame(step);
+      };
+      step();
+      later(750, () => { amount.textContent = cash.toLocaleString(); });
+    });
+  }
+  later(still ? 2500 : wait + 2800, () => wallet.classList.add('is-leaving'));
+  later(still ? 2800 : wait + 3100, () => hud.remove());
 }
 
 /** 音を一瞬（ms）でフェードアウトしてから止める。フェード中に止め直す・鳴らし直すときは cancelFade で音量を戻す */

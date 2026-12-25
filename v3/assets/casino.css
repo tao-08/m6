@@ -72,7 +72,12 @@
   padding: 8px 12px; background: linear-gradient(#3a1230, #1f0a18); border: 2px solid var(--casino-gold); border-radius: var(--r-lg); box-shadow: 0 0 18px rgb(255 201 60 / .4), inset 0 0 18px rgb(255 201 60 / .12); }
 .casino-money { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 2px 16px; margin: 0; }
 .casino-money dt { font-size: var(--fs-2xs); color: var(--muted); }
-.casino-money dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
+.casino-money dd { display: flex; align-items: center; gap: 4px; margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
+.casino-money__cash b.is-new { animation: casino-pop .4s var(--ease-out); }
+/* 勝った額が所持金へ飛ぶ */
+.casino-fly { position: fixed; left: 0; top: 0; z-index: 101; display: flex; align-items: center; gap: 4px; color: var(--casino-gold); font-size: var(--fs-2xl); font-weight: 900; white-space: nowrap; text-shadow: 0 0 10px #000, 0 0 16px var(--casino-gold);
+  pointer-events: none; animation: casino-fly .7s cubic-bezier(.5, -.3, .8, .7) both; }
+@keyframes casino-fly { from { transform: translate(var(--x0), var(--y0)) translate(-50%, -50%) scale(1.2); } to { transform: translate(var(--x1), var(--y1)) translate(-50%, -50%) scale(.8); } }
 .casino-money__cash b { font-size: var(--fs-2xl); color: var(--casino-gold); text-shadow: 0 0 12px rgb(255 201 60 / .6); }
 .casino-money__debt dd { color: var(--danger); }
 .casino-wallet__acts { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -84,6 +89,7 @@
 .casino .tabs { position: relative; top: auto; margin: 0; border-color: var(--neon-pink); box-shadow: 0 0 12px rgb(255 61 139 / .45), inset 0 0 10px rgb(255 61 139 / .18); }
 .casino-tabs { justify-self: center; }
 .casino .tab { min-height: 44px; align-items: center; justify-content: center; }
+.casino-tabs .tab { padding-inline: clamp(6px, 10vw - 27px, 16px); }
 .casino-picker { display: grid; grid-template-columns: 1fr 1fr; width: 100%; border-radius: var(--r-lg); }
 .casino .tabs.casino-picker { z-index: 0; margin-bottom: 12px; }
 @media (min-width: 600px) { .casino-picker { grid-template-columns: repeat(3, 1fr); } }
@@ -94,13 +100,26 @@
 .casino-table .btn:not(.casino-go) { background: rgb(0 0 0 / .4); border-color: var(--neon-cyan); color: #e9fcff; box-shadow: 0 0 8px rgb(53 228 255 / .35); }
 .casino-game { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; justify-items: center; }
 .casino-bet { display: grid; justify-items: center; gap: 8px; }
-.casino-bet__field { width: min(220px, 100%); color: #fff; text-align: center; }
+.casino-bet__row { display: flex; align-items: flex-end; justify-content: center; gap: 8px; width: 100%; }
+.casino-bet__field { width: min(220px, 100%); margin: 0; color: #fff; text-align: center; }
 .casino-bet__chips, .casino-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.casino-result { min-height: 1.6em; margin: 0; font-size: var(--fs-xl); font-weight: 900; text-align: center; }
+/* 結果が2行になっても、参加報酬が付いても高さが変わらないように空けておく */
+.casino-result { min-height: 3.6em; margin: 0; font-size: var(--fs-xl); line-height: 1.25; font-weight: 900; text-align: center; }
 .casino-result.is-win { color: var(--casino-gold); text-shadow: 0 0 10px var(--casino-gold), 0 0 26px #ff8a00; animation: casino-win .5s var(--ease-out) 2; }
 @keyframes casino-win { from { transform: scale(1.18); } }
 .casino-play { display: block; font-size: var(--fs-sm); font-weight: 700; color: #fff; text-shadow: none; }
 .casino-sum { margin: 0; font-size: var(--fs-sm); text-align: center; }
+.casino-sum:empty::before { content: "\00a0"; }
+/* 始めるボタンと勝負中のボタンを同じ場所に重ね、隠れている側の高さも残す */
+.casino-actions--turn { display: grid; grid-template: auto / 1fr; width: 100%; max-width: 440px; }
+.casino-actions--turn .btn { grid-area: 1 / 1; padding-inline: 4px; }
+.casino-actions--turn .btn[hidden] { display: inline-flex !important; visibility: hidden; }
+.casino-actions--turn .btn[data-act$="start"], .casino-actions--turn .btn[data-act="bj-deal"] { grid-area: 1 / 1 / -1 / -1; place-self: center; padding-inline: 28px; }
+.casino-game[data-game="blackjack"] .casino-actions--turn { grid-template-columns: repeat(3, 1fr); }
+.casino-actions--turn .btn:is([data-move="stand"], [data-move="low"]) { grid-column: 2; }
+.casino-actions--turn .btn[data-move="double"] { grid-column: 3; }
+.casino-actions--hilo { grid-template: auto auto / 1fr 1fr; }
+.casino-actions--hilo .btn[data-move="cash"] { grid-area: 2 / 1 / 3 / -1; }
 
 /* スロット。赤い漆塗りの筐体に金の縁 */
 .casino-slot { display: grid; grid-template-columns: minmax(0, 1fr) 36px; align-items: center; gap: 6px 4px; width: 100%; max-width: 440px; padding: 6px; border: 4px solid transparent; border-radius: var(--r-lg);
@@ -141,6 +160,7 @@
 
 /* ルーレット */
 .casino-game > .casino-sound { z-index: 1; justify-self: end; margin-bottom: -48px; } /* 盤の角の空きに重ねる */
+.casino-game > .casino-sound:has(+ .casino-rule) { justify-self: start; }
 .casino-wheel { position: relative; width: min(340px, 100%); aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 4px var(--casino-gold), 0 0 28px rgb(255 201 60 / .5); }
 .casino-wheel canvas { display: block; width: 100%; height: 100%; scroll-margin: 240px 0 130px; } /* 上に残る所持金と、下のナビ・結果の行を避ける */
 .casino-wheel__num { position: absolute; inset: 35%; display: grid; place-items: center; border-radius: 50%; border: 3px solid var(--casino-gold); animation: casino-win .5s var(--ease-out);
@@ -164,8 +184,11 @@
   background: var(--casino-gold); color: #2a1d00; font-size: var(--fs-2xs); line-height: 1.5; pointer-events: none; }
 
 /* 札 */
-.casino-hand { display: grid; justify-items: center; gap: 6px; }
-.casino-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 100px; }
+.casino-hand { display: grid; justify-items: center; gap: 6px; width: 100%; }
+/* 枚数（--n）が増えて幅に収まらなくなったら、折り返さずに重ねる */
+.casino-cards { --w: 70px; --gap: 6px; display: flex; justify-content: center; width: 100%; min-height: 100px; }
+.casino-cards .casino-card { flex: none; }
+.casino-cards .casino-card + .casino-card { margin-left: min(var(--gap), calc((100% - var(--w) * var(--n)) / (var(--n) - 1))); }
 .casino-card { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 70px; height: 100px; overflow: hidden; border-radius: var(--r-sm);
   background: #fff; color: #17171b; font-size: var(--fs-2xl); line-height: 1.1; box-shadow: var(--shadow-sm); }
 .casino-card--back { background: #fff url("casino/card_back.webp") center / 100% 100%; }
@@ -174,8 +197,43 @@
 @keyframes casino-deal { from { opacity: 0; transform: translateY(-16px); } }
 .casino-cards--now { min-height: 170px; }
 .casino-cards--now .casino-card { width: 119px; height: 170px; border-radius: var(--r-md); }
-.casino-cards--past { min-height: 52px; gap: 4px; }
+.casino-cards--past { --w: 36px; --gap: 4px; min-height: 52px; }
 .casino-cards--past .casino-card { width: 36px; height: 52px; font-size: var(--fs-md); }
+
+/* 合計の数字。空のときも高さを残す */
+.casino-total { display: inline-block; min-width: 2.2em; margin-left: 6px; padding: 0 10px; border: 2px solid #fff3b0; border-radius: var(--r-full); background: linear-gradient(#ffe794, var(--casino-gold) 45%, #e08a12);
+  color: #2a1500; font-size: var(--fs-2xl); font-weight: 900; line-height: 1.35; text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 0 14px rgb(255 201 60 / .55); }
+.casino-total:empty { visibility: hidden; }
+.casino-total:empty::before { content: "\00a0"; }
+.casino-total.is-21 { box-shadow: 0 0 10px #fff, 0 0 30px 6px var(--casino-gold); }
+.casino-total.is-bust { border-color: #ff9aa8; background: linear-gradient(#ff5f78, var(--casino-red) 45%, #7d0c22); color: #fff; box-shadow: 0 0 20px rgb(255 60 90 / .8); }
+.casino-total.is-new { animation: casino-pop .4s var(--ease-out); }
+@keyframes casino-pop { from { transform: scale(.4); } 55% { transform: scale(1.35); } }
+.casino-cards { position: relative; }
+.casino-cards.is-bust { animation: casino-quake .5s linear; }
+.casino-cards.is-bust .casino-card { filter: brightness(.6) saturate(.7); transition: filter var(--t-slow); }
+@keyframes casino-quake { 15%, 55% { transform: translateX(-8px) rotate(-1deg); } 35%, 75% { transform: translateX(8px) rotate(1deg); } }
+.casino-cards.is-bust::after { content: "BUST"; position: absolute; z-index: 1; top: 50%; left: 50%; padding: 4px 18px; border: 3px solid currentColor; border-radius: var(--r-md);
+  background: rgb(20 4 12 / .85); color: #ff4d68; font: 400 var(--fs-3xl)/1.3 "Monoton", var(--font); white-space: nowrap; text-shadow: 0 0 12px currentColor; box-shadow: 0 0 24px currentColor; pointer-events: none;
+  animation: casino-stamp 1.7s var(--ease-out) both; }
+@keyframes casino-stamp { from { opacity: 0; transform: translate(-50%, -50%) rotate(-8deg) scale(2.4); } 18%, 78% { opacity: 1; transform: translate(-50%, -50%) rotate(-8deg); } to { opacity: 0; transform: translate(-50%, -50%) rotate(-8deg); } }
+
+/* 勝ち負けのカットイン。斜めの帯が右から入り、少し止まって左へ抜ける */
+.casino-cutin { --c: var(--casino-gold); position: fixed; inset: 0; z-index: 99; display: grid; align-items: center; overflow: hidden; pointer-events: none; }
+.casino-cutin.is-lose { --c: #7f8cff; }
+.casino-cutin__band { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 150px; margin-inline: -10vw; border-block: 4px solid var(--c); box-shadow: 0 0 40px var(--c);
+  background: repeating-linear-gradient(100deg, transparent 0 26px, rgb(255 255 255 / .09) 26px 32px) 0 0 / 200% 100%, linear-gradient(90deg, #4a0820, #c01238 50%, #4a0820);
+  animation: casino-cutin 1.7s both, casino-streak 1.7s linear; }
+.is-lose > .casino-cutin__band { background: repeating-linear-gradient(100deg, transparent 0 26px, rgb(255 255 255 / .05) 26px 32px) 0 0 / 200% 100%, linear-gradient(90deg, #05060f, #1d2350 50%, #05060f); }
+.casino-cutin__title { display: flex; white-space: pre; color: #fff; font-family: "Monoton", var(--font); font-weight: 400; line-height: 1.15; text-shadow: 0 0 10px var(--c), 0 0 30px var(--c); }
+.casino-cutin__title span { animation: casino-letter var(--t-slow) var(--ease-out) both; animation-delay: calc(var(--t-base) + var(--i) * .045s); }
+.is-lose .casino-cutin__title span { animation-name: casino-drop; }
+.casino-cutin__sub { color: #fff; font-size: var(--fs-2xl); font-weight: 900; text-shadow: 0 2px 6px #000; }
+@keyframes casino-cutin { from { transform: translateX(110%) skewY(-6deg); animation-timing-function: cubic-bezier(.1, .9, .2, 1); } 20% { transform: translateX(1.5%) skewY(-6deg); animation-timing-function: linear; }
+  80% { transform: translateX(-1.5%) skewY(-6deg); animation-timing-function: cubic-bezier(.7, 0, .9, .3); } to { transform: translateX(-110%) skewY(-6deg); } }
+@keyframes casino-streak { from { background-position: 0 0, 0 0; } to { background-position: 100% 0, 0 0; } }
+@keyframes casino-letter { from { opacity: 0; transform: scale(2.6); } }
+@keyframes casino-drop { from { opacity: 0; transform: translateY(-60px) rotate(18deg); } }
 
 /* マフ避け */
 .casino-muffs { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
@@ -188,17 +246,33 @@
 .casino-cell:has(img):not(.is-safe) { background: #ddd; }
 .casino-cell.is-hit:has(img) { background: var(--casino-red); outline: 3px solid var(--casino-gold); outline-offset: 1px; }
 .casino-cell:disabled, .casino-cell[aria-disabled="true"] { cursor: default; }
+.casino-cell.is-new { animation: casino-open var(--t-slow) var(--ease-out); }
+.casino-cell.is-new.is-hit { animation: casino-hit .5s var(--ease-out); }
+@keyframes casino-open { from { transform: perspective(300px) rotateY(90deg); } }
+@keyframes casino-hit { from { transform: perspective(300px) rotateY(90deg); } 35% { transform: scale(1.3) rotate(-8deg); } 60% { transform: scale(1.15) rotate(7deg); } 80% { transform: rotate(-4deg); } }
 
 /* チンチロ */
-.casino-dice { display: flex; gap: 10px; }
-.casino-die { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: center; width: 56px; height: 56px; padding: 7px;
-  background: #fff; border-radius: var(--r-md); box-shadow: var(--shadow-sm); }
-.casino-die i { width: 10px; height: 10px; border-radius: 50%; }
+.casino-bowl { position: relative; width: min(360px, 100%); }
+.casino-bowl canvas { display: block; width: 100%; aspect-ratio: 1.15; scroll-margin: 200px 0 260px; }
+.casino-bowl canvas.is-ready { touch-action: none; cursor: grab; }
+.casino-bowl canvas.is-ready:active { cursor: grabbing; }
+.casino-bowl__hint { position: absolute; inset: auto 0 4px; margin: 0 auto; width: fit-content; padding: 4px 14px; border-radius: var(--r-full); background: rgb(20 4 12 / .85); font-size: var(--fs-sm); font-weight: 700; pointer-events: none; }
+.casino-bowl__hint:empty { visibility: hidden; }
+.casino-bowl__turn { position: absolute; inset: 0 0 auto; margin: 0 auto; width: fit-content; padding: 2px 18px; border: 2px solid var(--casino-gold); border-radius: var(--r-full); background: rgb(20 4 12 / .85); font-size: var(--fs-xl); font-weight: 900; pointer-events: none; }
+.casino-bowl__turn:empty { visibility: hidden; }
+.casino-bowl__turn.is-hand { background: linear-gradient(#ffe794, var(--casino-gold) 45%, #e08a12); border-color: #fff3b0; color: #2a1500; animation: casino-pop .4s var(--ease-out); }
+.casino-throws .casino-hand { padding-block: 4px; border: 2px solid transparent; border-radius: var(--r-md); }
+.casino-throws .casino-hand.is-turn { border-color: var(--casino-gold); box-shadow: 0 0 12px rgb(255 201 60 / .6); }
+.casino-throws { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.casino-dice { display: flex; gap: 6px; }
+.casino-die { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: center; width: 34px; height: 34px; padding: 4px;
+  background: #fff; border-radius: var(--r-sm); box-shadow: var(--shadow-sm); }
+.casino-die i { width: 6px; height: 6px; border-radius: 50%; }
 .casino-die i.is-on { background: var(--casino-black); }
 .casino-die.is-rolling { animation: casino-shake var(--t-fast) linear infinite; }
 @keyframes casino-shake { 25% { transform: translateY(-6px) rotate(-12deg); } 75% { transform: translateY(2px) rotate(12deg); } }
 
-/* ショップ・持ち物 */
+/* ショップ・コレクション */
 .casino-head { margin: 16px 0 8px; font-size: var(--fs-xl); color: #eafdff; text-shadow: 0 0 6px var(--neon-cyan), 0 0 18px var(--neon-cyan); }
 .casino-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; list-style: none; margin: 0; padding: 0; }
 .card.casino-item { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 8px; text-align: center;
@@ -229,7 +303,8 @@
   .casino-sign::before, .casino-sign::after, .casino-table::before, .casino-table::after, .casino-sign__logo, .casino-result.is-win,
   .casino-slot.is-win, .casino-card.is-new, .casino-die.is-rolling { animation: none; }
   .casino-lever::before, .casino-lever::after { transition: none; }
-  .casino-wheel__num { animation: none; }
+  .casino-cards.is-bust::after { display: none; }
+  .casino-money__cash b.is-new, .casino-bowl__turn.is-hand, .casino-total.is-new, .casino-cards.is-bust, .casino-wheel__num, .casino-cell.is-new, .casino-cell.is-new.is-hit { animation: none; }
 }
 
 /* 遊び方の ⓘ。緑の卓の上なので白にする */

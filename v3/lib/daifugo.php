@@ -986,12 +986,14 @@ function dfg_save(PDO $pdo, int $roomId, array $room, array &$state): int
     if ($ended) {
         $gains = dfg_month_gains($state);
         $scores = [];
+        $points = [];
         foreach ($state['seats'] as $seat => $uid) {
             if ($uid !== null) {
+                $points[$uid] = (int)$state['points'][$seat];
                 $scores[$uid] = max(1, (int)round($state['points'][$seat] * (1 + 0.2 * $state['games']))); // 長い対戦ほど倍率が高い。0点でも最低額
             }
         }
-        $state['abby'] = casino_reward_many($pdo, 'daifugo', $scores);
+        $state['abby'] = casino_reward_many($pdo, 'daifugo', $scores, $points);
     }
     $pdo->prepare('UPDATE daifugo_room SET version = ?, phase = ?, state = ?, updated_at = NOW() WHERE room_id = ?')
         ->execute([$v, $state['phase'], json_encode($state, JSON_THROW_ON_ERROR), $roomId]);

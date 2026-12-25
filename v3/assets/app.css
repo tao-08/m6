@@ -173,6 +173,22 @@ a:hover { color: var(--accent); }
 /* アビーのコイン。文字と並べる（PHP は abby_coin()、JS は abbyText()） */
 .abby-coin { display: inline-block; flex: none; width: 1.2em; height: 1.2em; vertical-align: -.24em; background: url("abby.svg") center / contain no-repeat; }
 .abby-amount { white-space: nowrap; }
+/* ほかのゲームでアビーをもらったとき（app.js の abbyToast） */
+.abby-hud { position: fixed; inset: 0; z-index: 100; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; overflow: hidden; background: none; color: #fff; pointer-events: none; }
+.abby-hud::backdrop { background: none; }
+.abby-hud__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.abby-hud__wallet { position: absolute; top: max(68px, env(safe-area-inset-top)); left: 12px; display: flex; align-items: center; gap: 6px; padding: 8px 16px; border: 2px solid #ffc93c; border-radius: var(--r-full);
+  background: #1f0a18; font-size: var(--fs-xl); font-variant-numeric: tabular-nums; box-shadow: var(--shadow); animation: abby-hud-in var(--t-slow) var(--ease-out); transition: transform var(--t-slow), opacity var(--t-slow); }
+.abby-hud__wallet.is-leaving { transform: translateY(-200%); opacity: 0; }
+.abby-hud__wallet b { color: #ffc93c; }
+.abby-hud__wallet b.is-new { animation: abby-pop .4s var(--ease-out); }
+.abby-hud__plus { position: absolute; top: 40%; left: 50%; translate: -50% -50%; padding: 8px 28px; border-block: 4px solid #ffc93c; background: linear-gradient(90deg, #4a0820, #c01238 50%, #4a0820);
+  font-size: var(--fs-3xl); font-weight: 900; white-space: nowrap; box-shadow: 0 0 40px #ffc93c; animation: abby-pop .4s var(--ease-out); }
+.abby-hud__plus.is-plain { border-color: transparent; background: none; box-shadow: none; animation: none; color: #ffd45c; text-shadow: 0 2px 6px #000; }
+.abby-hud__plus.is-flying { border-color: transparent; background: none; box-shadow: none; text-shadow: 0 0 10px #000, 0 0 16px #ffc93c; transition: transform .7s cubic-bezier(.5, -.3, .8, .7); }
+@keyframes abby-hud-in { from { transform: translateY(-200%); opacity: 0; } }
+@keyframes abby-pop { from { scale: .4; } 55% { scale: 1.25; } }
+@media (prefers-reduced-motion: reduce) { .abby-hud__wallet, .abby-hud__plus { animation: none; transition: none; } }
 .icon--sm { font-size: 1em; }
 .inst-icon { width: 1.3em; height: 1.3em; margin: -.15em; flex: none; } /* 担当楽器のアイコン（lib/bootstrap.php の inst_icon）。2つ並べて1つ1つが小さいので大きめに描き、はみ出した分は margin で打ち消して行の高さを変えない */
 /* SVG のアイコン（フォントに無い形。studio.js の SVG_ICONS）。大きさは .icon の font-size に追従、色は currentColor */

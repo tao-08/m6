@@ -120,7 +120,7 @@ try {
                     'month_best' => $monthBest, 'mines' => array_keys($g['mines']), 'hit' => $hit];
             }
             $_SESSION['mines'] = $g;
-            api_ok(mines_view($pdo, $userId, $g, $new) + casino_abby($abby, $g['id']));
+            api_ok(mines_view($pdo, $userId, $g, $new) + casino_abby($abby, $g['id'], $g['result']['score'] ?? null));
 
         default:
             fail(400, '送信内容が正しくありません');

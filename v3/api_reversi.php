@@ -84,7 +84,7 @@ try {
                     'score' => $score, 'best' => $best, 'month_best' => $monthBest];
             }
             $_SESSION['reversi'] = $g;
-            api_ok(reversi_view($g, $userId) + ['steps' => $steps] + casino_abby($abby, $g['id']));
+            api_ok(reversi_view($g, $userId) + ['steps' => $steps] + casino_abby($abby, $g['id'], $g['result']['score'] ?? null));
 
         case 'state':
             api_ok(is_array($g) ? reversi_view($g, $userId) : ['view' => null]);

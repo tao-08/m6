@@ -186,7 +186,7 @@ function rvv_save(PDO $pdo, int $roomId, array $room, array $state): array
         foreach ($state['seats'] as $side => $uid) {
             $scores[$uid] = $side === $winner ? $score : 1; // 負けと引き分けは最低額
         }
-        $state['abby'] = casino_reward_many($pdo, 'reversi', $scores);
+        $state['abby'] = casino_reward_many($pdo, 'reversi', $scores, $winner === null || $score <= 0 ? [] : [$state['seats'][$winner] => $score]);
     }
     $v = $room['v'] + 1;
     $pdo->prepare('UPDATE reversi_room SET version = ?, phase = ?, state = ?, updated_at = NOW() WHERE room_id = ?')

@@ -4,6 +4,8 @@
   background: var(--text); color: var(--bg); animation: game-end-band var(--ms) var(--ease-out) both; }
 .game-end__band b { font-size: clamp(30px, 9vw, 72px); font-weight: 900; line-height: 1.15; animation: game-end-text var(--ms) var(--ease-out) both; }
 .game-end__band span { font-size: var(--fs-xl); font-weight: 800; }
+.game-end__band .game-end__abby { color: #ffd45c; font-size: var(--fs-3xl); font-weight: 900; text-shadow: 0 2px 6px rgb(0 0 0 / .6); }
+.game-end__band .game-end__abby span { font-size: inherit; font-weight: inherit; }
 .game-end.is-win .game-end__band { background: var(--accent); color: var(--on-accent); }
 .game-end.is-lose .game-end__band { background: #14131a; color: #ffb4bd; }
 .game-end.is-lose::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(0 0 0 / .6); animation: game-end-dim var(--ms) ease both; }

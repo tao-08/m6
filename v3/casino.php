@@ -37,7 +37,7 @@ $init = [
 $games = ['slot' => 'スロット', 'roulette' => 'ルーレット', 'blackjack' => 'ブラックジャック', 'hilo' => 'ハイ＆ロー', 'muff' => 'マフ避け', 'chinchiro' => 'チンチロ'];
 // ゲームの札に出す飾りの英字
 $signs = ['slot' => 'Slots', 'roulette' => 'Roulette', 'blackjack' => 'Blackjack', 'hilo' => 'High & Low', 'muff' => 'Big Muff', 'chinchiro' => 'Dice'];
-$mainTabs = ['games' => 'ゲーム', 'shop' => 'ショップ', 'inventory' => '持ち物', 'ranking' => 'ランキング'];
+$mainTabs = ['games' => 'ゲーム', 'shop' => 'ショップ', 'inventory' => 'コレクション', 'ranking' => 'ランキング'];
 $reds = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36];
 $spot = static function (string $kind, ?int $value, string $label, string $class = '', string $odds = ''): string {
     return '<button type="button" class="casino-spot ' . $class . '" data-act="place" data-kind="' . $kind . '" data-value="' . ($value ?? '')
@@ -86,13 +86,16 @@ render_header('アビーカジノ', 'tools');
             <?php endforeach; ?>
         </div>
         <div class="casino-table">
-            <div class="casino-bet" data-bet-box>
+            <div class="casino-bet">
+                <div class="casino-bet__row">
                 <label class="field casino-bet__field">賭け金
                     <input type="number" data-bet inputmode="numeric" min="100" max="1000000" step="1" value="100">
                 </label>
-                <div class="casino-bet__chips" role="group" aria-label="賭け金の選択">
-                    <?php foreach (['100' => '100', '1000' => '1,000', '10000' => '10,000', 'half' => '半分', 'all' => '全額'] as $v => $label): ?>
-                        <button type="button" class="btn" data-act="chip" data-chip="<?= h((string)$v) ?>"><?= h($label) ?></button>
+                <button type="button" class="btn" data-act="bet-clear" aria-label="賭け金をリセット" title="賭け金をリセット">C</button>
+                </div>
+                <div class="casino-bet__chips" role="group" aria-label="賭け金の追加">
+                    <?php foreach ([100, 1000, 10000] as $v): ?>
+                        <button type="button" class="btn" data-act="chip" data-chip="<?= $v ?>">+<?= number_format($v) ?></button>
                     <?php endforeach; ?>
                 </div>
             </div>
@@ -154,12 +157,12 @@ render_header('アビーカジノ', 'tools');
             </div>
 
             <div class="casino-game" data-game="blackjack" hidden>
+                <button type="button" class="icon-btn casino-sound" data-act="sound" aria-label="効果音" title="効果音" aria-pressed="true"><?= icon('volume_up') ?></button>
                 <button type="button" class="info-tip casino-rule" <?= tip_attr('合計が21に近いほうが勝ちです。21を超えると負けです。Aは1か11、絵札は10と数えます。ヒットは1枚引く、スタンドは引かずに勝負、ダブルは賭け金を2倍にして1枚だけ引きます。') ?> aria-label="ブラックジャックの説明"><?= icon('info') ?></button>
-                <div class="casino-hand"><span>ディーラー <b data-bj-dealer-total></b></span><div class="casino-cards" data-bj-dealer></div></div>
-                <div class="casino-hand"><span>自分 <b data-bj-player-total></b></span><div class="casino-cards" data-bj-player></div></div>
-                <p class="casino-sum" data-bj-bet hidden></p>
+                <div class="casino-hand"><span>ディーラー <b class="casino-total" data-bj-dealer-total></b></span><div class="casino-cards" data-bj-dealer></div></div>
+                <div class="casino-hand"><span>自分 <b class="casino-total" data-bj-player-total></b></span><div class="casino-cards" data-bj-player></div></div>
                 <p class="casino-result" data-result="blackjack" role="status"></p>
-                <div class="casino-actions">
+                <div class="casino-actions casino-actions--turn">
                     <button type="button" class="btn casino-go solo-big" data-act="bj-deal">配る</button>
                     <button type="button" class="btn casino-go solo-big" data-act="bj-move" data-move="hit">ヒット</button>
                     <button type="button" class="btn solo-big" data-act="bj-move" data-move="stand">スタンド</button>
@@ -168,12 +171,12 @@ render_header('アビーカジノ', 'tools');
             </div>
 
             <div class="casino-game" data-game="hilo" hidden>
+                <button type="button" class="icon-btn casino-sound" data-act="sound" aria-label="効果音" title="効果音" aria-pressed="true"><?= icon('volume_up') ?></button>
                 <button type="button" class="info-tip casino-rule" <?= tip_attr('次の札が今の札より上か下かを当てます。一番弱いのは2、一番強いのはAです。同じ数字は負けです。') ?> aria-label="ハイ＆ローの説明"><?= icon('info') ?></button>
                 <div class="casino-cards casino-cards--now" data-hl-card></div>
                 <div class="casino-cards casino-cards--past" data-hl-past aria-label="これまでの札"></div>
-                <p class="casino-sum" data-hl-bet hidden></p>
                 <p class="casino-result" data-result="hilo" role="status"></p>
-                <div class="casino-actions">
+                <div class="casino-actions casino-actions--turn casino-actions--hilo">
                     <button type="button" class="btn casino-go solo-big" data-act="hl-start">始める</button>
                     <button type="button" class="btn solo-big" data-act="hl-move" data-move="high">ハイ</button>
                     <button type="button" class="btn solo-big" data-act="hl-move" data-move="low">ロー</button>
@@ -182,6 +185,7 @@ render_header('アビーカジノ', 'tools');
             </div>
 
             <div class="casino-game" data-game="muff" hidden>
+                <button type="button" class="icon-btn casino-sound" data-act="sound" aria-label="効果音" title="効果音" aria-pressed="true"><?= icon('volume_up') ?></button>
                 <button type="button" class="info-tip casino-rule" <?= tip_attr('安全なマスを開けるほど倍率が上がり、Big Muff を開けると賭け金を失います。1マス以上開けると降りられます。倍率が1000倍に届くか、安全なマスをすべて開けると自動で降ります。') ?> aria-label="マフ避けの説明"><?= icon('info') ?></button>
                 <div class="casino-muffs" data-muffs>
                     <span aria-hidden="true">Big Muff</span>
@@ -196,20 +200,27 @@ render_header('アビーカジノ', 'tools');
                         <button type="button" class="casino-cell" data-act="mf-open" data-cell="<?= $i ?>"></button>
                     <?php endfor; ?>
                 </div>
-                <p class="casino-sum" data-mf-mult hidden></p>
-                <p class="casino-sum" data-mf-bet hidden></p>
+                <p class="casino-sum" data-mf-mult></p>
                 <p class="casino-result" data-result="muff" role="status"></p>
-                <div class="casino-actions">
+                <div class="casino-actions casino-actions--turn">
                     <button type="button" class="btn casino-go solo-big" data-act="mf-start">始める</button>
                     <button type="button" class="btn casino-go solo-big" data-act="mf-cash">降りる</button>
                 </div>
             </div>
 
             <div class="casino-game" data-game="chinchiro" hidden>
+                <button type="button" class="icon-btn casino-sound" data-act="sound" aria-label="効果音" title="効果音" aria-pressed="true"><?= icon('volume_up') ?></button>
                 <button type="button" class="info-tip casino-rule" <?= tip_attr('親、自分の順にサイコロ3つを振ります。役が出るまで3回振れます。強い順にピンゾロ、数字の大きいゾロ目、シゴロ、数字の大きい目、目なし、ヒフミです。2つそろうと残りの1つが目です。同じ強さは親の勝ちです。払い戻しはピンゾロが7倍、ゾロ目が3倍、ほかの勝ちが2倍です。') ?> aria-label="チンチロの説明"><?= icon('info') ?></button>
+                <div class="casino-bowl" data-bowl-box>
+                    <canvas data-bowl="<?= asset_url('assets/casino_dice.js') ?>" aria-hidden="true"></canvas>
+                    <p class="casino-bowl__turn" data-bowl-turn role="status"></p>
+                    <p class="casino-bowl__hint" data-bowl-hint role="status"></p>
+                </div>
+                <div class="casino-throws">
                 <?php foreach (['dealer' => '親', 'player' => '自分'] as $key => $label): ?>
                     <div class="casino-hand"><span><?= h($label) ?> <b data-cc-name="<?= h($key) ?>"></b></span><div class="casino-dice" data-cc-dice="<?= h($key) ?>"></div></div>
                 <?php endforeach; ?>
+                </div>
                 <p class="casino-result" data-result="chinchiro" role="status"></p>
                 <button type="button" class="btn casino-go solo-big" data-act="chinchiro">振る</button>
             </div>
@@ -218,7 +229,7 @@ render_header('アビーカジノ', 'tools');
 
     <section class="casino-pane" data-pane="shop" aria-label="ショップ" data-shop hidden></section>
 
-    <section class="casino-pane" data-pane="inventory" aria-label="持ち物" data-inventory hidden></section>
+    <section class="casino-pane" data-pane="inventory" aria-label="コレクション" data-inventory hidden></section>
 
     <section class="casino-pane" data-pane="ranking" aria-label="ランキング" hidden>
         <p class="casino-plate" aria-hidden="true">HIGH ROLLERS</p>
@@ -259,9 +270,9 @@ render_header('アビーカジノ', 'tools');
         </div>
     <?= sheet_close() ?>
 
-    <?= sheet_open('casino-who', '持ち物', true) ?>
+    <?= sheet_open('casino-who', 'コレクション', true) ?>
         <ul class="casino-who" data-who></ul>
-        <p class="muted" data-who-empty>持ち物がありません</p>
+        <p class="muted" data-who-empty>コレクションがありません</p>
     <?= sheet_close() ?>
 </div>
 <script src="<?= asset_url('assets/playing_cards.js') ?>" defer></script>

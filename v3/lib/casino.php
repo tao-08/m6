@@ -546,16 +546,16 @@ function casino_rate_html(string $game): string
         . (casino_double_game(date('Y-m-d')) === $game ? ' <span class="tag tag--mine label-inline">今日は2倍</span>' : '') . '</p>';
 }
 
-/** API の返事に足すキー。n = 0 なら何も足さない */
-function casino_abby(int $n, ?string $key = null): array
+/** API の返事に足すキー。n = 0 なら何も足さない。pt は画面に出すゲームの点数 */
+function casino_abby(int $n, ?string $key = null, ?int $pt = null): array
 {
-    return $n > 0 ? ['abby' => ['n' => $n, 'key' => $key ?? bin2hex(random_bytes(8))]] : [];
+    return $n > 0 ? ['abby' => ['n' => $n, 'key' => $key ?? bin2hex(random_bytes(8))] + ($pt === null ? [] : ['pt' => $pt])] : [];
 }
 
 /** 対戦の state に残した報酬（state['abby']）のうち、呼んだ本人の分だけ返す */
 function casino_abby_view(array $s, int $userId): array
 {
-    return casino_abby($s['abby']['by'][$userId] ?? 0, $s['abby']['key'] ?? null);
+    return casino_abby($s['abby']['by'][$userId] ?? 0, $s['abby']['key'] ?? null, $s['abby']['pt'][$userId] ?? null);
 }
 
 /* ---------------------------------------------------------------------
@@ -613,14 +613,14 @@ function casino_reward(PDO $pdo, int $userId, string $game, int $score): int
 }
 
 /** 対戦の報酬。[user_id => 点数] に応じて付けて、state['abby'] に入れる形を返す */
-function casino_reward_many(PDO $pdo, string $game, array $scores): array
+function casino_reward_many(PDO $pdo, string $game, array $scores, array $points = []): array
 {
     ksort($scores); // 口座のロックを user_id 順にする（デッドロック防止）
     $by = [];
     foreach ($scores as $userId => $score) {
         $by[$userId] = casino_reward($pdo, $userId, $game, $score);
     }
-    return ['key' => bin2hex(random_bytes(8)), 'by' => $by];
+    return ['key' => bin2hex(random_bytes(8)), 'by' => $by, 'pt' => $points];
 }
 
 /** [持ち物の id（CASINO_ITEMS の順）, 着けている id か null] を作る */

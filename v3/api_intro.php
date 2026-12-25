@@ -185,7 +185,7 @@ try {
             $abby = casino_reward($pdo, $userId, 'intro', $r['score']);
             $pdo->commit();
             unset($_SESSION['intro']);
-            api_ok(['finished' => true, 'best' => $best, 'month_best' => $monthBest] + $out + intro_rankings($pdo, $userId) + casino_abby($abby, $r['id']));
+            api_ok(['finished' => true, 'best' => $best, 'month_best' => $monthBest] + $out + intro_rankings($pdo, $userId) + casino_abby($abby, $r['id'], $r['score']));
 
         case 'broken':
             $r = intro_session_round($body);
