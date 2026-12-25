@@ -11,7 +11,8 @@
  *                              "ranking": [{rank,name,score,lines,level,me,fold}, …],  ← ベストスコア。記録のある全員
  *                              "mine": {rank,score,lines,level} | null,                ← 自分のベストスコアと順位
  *                              "month_ranking": […], "month_mine": {…} | null,         ← 今月（同じ形）
- *                              "last_month_top": {"score": 1234, "names": ["…"]} | null} ← 先月の1位（同点なら全員）
+ *                              "last_month_top": {"score": 1234, "names": ["…"]} | null, ← 先月の1位（同点なら全員）
+ *                              "abby": {n, key}}             ← もらったアビー。無いときはキーが無い
  *  エラー                 :  {"error": "..."}（400 / 401 / 405 / 500）
  *
  *  検証: score / lines / level はすべて整数。level は lines から決まる値と一致しなければ 400。
@@ -23,6 +24,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/api.php';
 require_once __DIR__ . '/lib/block.php';
+require_once __DIR__ . '/lib/casino.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -82,6 +84,7 @@ try {
             $monthBest = true;
         }
     }
+    $abby = casino_reward($pdo, $userId, intdiv($score, 10));
     $pdo->commit();
     $rankings = block_rankings($pdo, $userId);
 } catch (PDOException $e) {
@@ -91,4 +94,4 @@ try {
     fail(500, config('debug') ? $e->getMessage() : '記録を保存できませんでした');
 }
 
-api_ok(['best' => $best, 'month_best' => $monthBest] + $rankings);
+api_ok(['best' => $best, 'month_best' => $monthBest] + $rankings + casino_abby($abby));

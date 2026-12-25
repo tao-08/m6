@@ -12,7 +12,7 @@
  *    state {}                       → {view: view（opened は全部）か null}
  *  view = {game, level, w, h, mines: 地雷の数, seconds, over, opened: [[番号, 数字]…], result}
  *    result = 終わるまで null。{won, seconds, score, best, month_best, mines: [地雷の番号], hit}
- *    over のときはランキングも足す
+ *    over のときはランキングも足す。勝った返事には、もらったアビー abby: {n, key} も足す
  *  エラー: {"error": "..."}（400 / 401 / 405 / 500）。SQL はすべてプリペアドステートメント。
  * =====================================================================
  */
@@ -21,6 +21,7 @@ require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/api.php';
 require_once __DIR__ . '/lib/mines.php';
 require_once __DIR__ . '/lib/solo_game.php';
+require_once __DIR__ . '/lib/casino.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -102,17 +103,24 @@ try {
                 }
             }
             $won = $hit === null && mines_won($g['opened'], $w, $h, $count);
+            $abby = 0;
             if ($won || $hit !== null) {
                 $seconds = round($now - $g['started_at'], 1);
                 $score = $won ? mines_score($g['level'], $seconds) : 0;
                 // 保存に失敗したら、状態を進めずエラーにする（セッションはこのあとで書く）
-                [$best, $monthBest] = $won ? solo_save_best($pdo, 'mines', $userId, $score) : [false, false];
+                [$best, $monthBest] = [false, false];
+                if ($won) {
+                    $pdo->beginTransaction();
+                    [$best, $monthBest] = solo_save_best($pdo, 'mines', $userId, $score);
+                    $abby = casino_reward($pdo, $userId, intdiv($score, 2));
+                    $pdo->commit();
+                }
                 $g['over'] = true;
                 $g['result'] = ['won' => $won, 'seconds' => $seconds, 'score' => $score, 'best' => $best,
                     'month_best' => $monthBest, 'mines' => array_keys($g['mines']), 'hit' => $hit];
             }
             $_SESSION['mines'] = $g;
-            api_ok(mines_view($pdo, $userId, $g, $new));
+            api_ok(mines_view($pdo, $userId, $g, $new) + casino_abby($abby, $g['id']));
 
         default:
             fail(400, '送信内容が正しくありません');

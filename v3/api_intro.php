@@ -27,6 +27,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/api.php';
 require_once __DIR__ . '/lib/intro.php';
+require_once __DIR__ . '/lib/casino.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -179,9 +180,12 @@ try {
                 api_ok($out);
             }
             // 最後の問: ランキングに載るラウンドなら自己ベストを保存する（保存に失敗したら、状態を進めずエラーにする）
+            $pdo->beginTransaction();
             [$best, $monthBest] = $r['ranked'] ? intro_save_best($pdo, $userId, $r['score'], $r['correct']) : [false, false];
+            $abby = casino_reward($pdo, $userId, intdiv($r['score'], 2));
+            $pdo->commit();
             unset($_SESSION['intro']);
-            api_ok(['finished' => true, 'best' => $best, 'month_best' => $monthBest] + $out + intro_rankings($pdo, $userId));
+            api_ok(['finished' => true, 'best' => $best, 'month_best' => $monthBest] + $out + intro_rankings($pdo, $userId) + casino_abby($abby, $r['id']));
 
         case 'broken':
             $r = intro_session_round($body);

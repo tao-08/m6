@@ -11,6 +11,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/ranking.php';
 require_once __DIR__ . '/versus.php';
+require_once __DIR__ . '/casino.php';
 
 const DFG_RULES = ['yagiri' => true, 'kaidan' => true, 'spade3' => true, 'shibari' => false, 'back11' => false, 'miyako' => false,
     'skip5' => false, 'rev9' => false, 'suna' => false, 'nana7' => false, 'sute10' => false, 'kinshi' => false, 'kaidankaku' => false,
@@ -944,7 +945,7 @@ function dfg_view(array $s, array $players, int $userId, int $now): array
         $view['got'] = $s['got'][$me];
     }
     $view['result'] = $s['result'];
-    return $view;
+    return $view + casino_abby_view($s, $userId);
 }
 
 /* ---------------------------------------------------------------------
@@ -978,18 +979,29 @@ function dfg_room(PDO $pdo, int $roomId, bool $lock): ?array
     return $row ? ['v' => (int)$row['version'], 'state' => dfg_fill(json_decode($row['state'], true, 512, JSON_THROW_ON_ERROR))] : null;
 }
 
-/** ロックした部屋を書き戻す。end になったときだけ月間に足す（同じトランザクションで1回だけ）。新しい version を返す */
-function dfg_save(PDO $pdo, int $roomId, array $room, array $state): int
+/** ロックした部屋を書き戻す。end になったときだけ月間とアビーを足す（同じトランザクションで1回だけ）。新しい version を返す。$state には付けたアビーが入る */
+function dfg_save(PDO $pdo, int $roomId, array $room, array &$state): int
 {
     $v = $room['v'] + 1;
+    $ended = $state['phase'] === 'end' && $room['state']['phase'] !== 'end';
+    if ($ended) {
+        $gains = dfg_month_gains($state);
+        $amounts = [];
+        foreach ($state['seats'] as $uid) {
+            if ($uid !== null) {
+                $amounts[$uid] = 500 + 1500 * ($gains[$uid] ?? 0);
+            }
+        }
+        $state['abby'] = casino_reward_many($pdo, $amounts);
+    }
     $pdo->prepare('UPDATE daifugo_room SET version = ?, phase = ?, state = ?, updated_at = NOW() WHERE room_id = ?')
         ->execute([$v, $state['phase'], json_encode($state, JSON_THROW_ON_ERROR), $roomId]);
-    if ($state['phase'] === 'end' && $room['state']['phase'] !== 'end') {
+    if ($ended) {
         // 対戦中にアカウントが消えた人は飛ばす（SELECT が0行になる）
         $st = $pdo->prepare('INSERT INTO daifugo_month (user_id, month_start, score, updated_at)
             SELECT user_id, ?, ?, NOW() FROM user_account WHERE user_id = ?
             ON DUPLICATE KEY UPDATE score = daifugo_month.score + VALUES(score), updated_at = VALUES(updated_at)');
-        foreach (dfg_month_gains($state) as $uid => $n) {
+        foreach ($gains as $uid => $n) {
             $st->execute([ranking_month_start(), $n, $uid]);
         }
     }

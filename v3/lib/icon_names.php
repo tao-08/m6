@@ -43,6 +43,7 @@ return [
     'campaign',
     'cancel',
     'cards',
+    'casino',
     'category',
     'celebration',
     'chat_bubble',

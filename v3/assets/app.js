@@ -220,7 +220,17 @@ async function apiPost(url, body, fallback, opts) {
   const res = await postJson(url, body, opts);
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json.error || fallback);
+  if (json.abby) abbyToast(json.abby);
   return json;
+}
+
+/** ほかのゲームでもらったアビーを知らせる。同じ勝負の返事が何度届いても1回だけ */
+function abbyToast({ n, key }) {
+  try {
+    if (sessionStorage.getItem('abby:' + key)) return;
+    sessionStorage.setItem('abby:' + key, '1');
+  } catch (e) { /* 保存できない設定 */ }
+  flashToast(`+${n.toLocaleString()} アビー`);
 }
 
 /** 音を一瞬（ms）でフェードアウトしてから止める。フェード中に止め直す・鳴らし直すときは cancelFade で音量を戻す */

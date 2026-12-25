@@ -11,7 +11,7 @@
  *    state {}               … 今の対局 → view。無ければ {view: null}
  *    quit  {}               … 対局をやめる → {view: null}
  *  view = {game, level, n, board, legal, over, result: null | {black, white, outcome, score, best, month_best}}
- *    over のときは solo_rankings のキーも足す
+ *    over のときは solo_rankings のキーも足す。勝った返事には、もらったアビー abby: {n, key} も足す
  *  エラー: {"error": "..."}（400 / 401 / 405 / 500）
  * =====================================================================
  */
@@ -20,6 +20,7 @@ require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/api.php';
 require_once __DIR__ . '/lib/solo_game.php';
 require_once __DIR__ . '/lib/reversi.php';
+require_once __DIR__ . '/lib/casino.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -70,16 +71,20 @@ try {
             }
             [$g['board'], $steps, $g['over']] = rv_turn($g['board'], $g['level'], $at);
             $g['n']++;
+            $abby = 0;
             if ($g['over']) {
                 [$black, $white] = rv_count($g['board']);
                 $score = rv_score($g['level'], $black, $white);
                 // 保存に失敗したら、状態を進めずエラーにする
+                db()->beginTransaction();
                 [$best, $monthBest] = solo_save_best(db(), 'reversi', $userId, $score);
+                $abby = $black > $white ? casino_reward(db(), $userId, $score * 25) : 0;
+                db()->commit();
                 $g['result'] = ['black' => $black, 'white' => $white, 'outcome' => $black > $white ? 'win' : ($black < $white ? 'lose' : 'draw'),
                     'score' => $score, 'best' => $best, 'month_best' => $monthBest];
             }
             $_SESSION['reversi'] = $g;
-            api_ok(reversi_view($g, $userId) + ['steps' => $steps]);
+            api_ok(reversi_view($g, $userId) + ['steps' => $steps] + casino_abby($abby, $g['id']));
 
         case 'state':
             api_ok(is_array($g) ? reversi_view($g, $userId) : ['view' => null]);

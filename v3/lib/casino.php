@@ -1,0 +1,692 @@
+<?php
+/**
+ * =====================================================================
+ *  lib/casino.php — アビーカジノ。上は判定（DB に触らない）、下は DB
+ * =====================================================================
+ *  通貨はアビー。口座（casino_account）は最初に書き込むときに作る。行が無い人は初期値として見せる。
+ *  書き込みは必ず casino_tx（口座の行を FOR UPDATE してから残高を確かめる）か casino_reward を通す。
+ *  勝負の乱数は random_int。判定の関数は乱数の結果を引数で受け取る。
+ *  casino_month.score はカジノのゲームの賭け金と払い戻しの差し引き（ボーナス・借金・売買・ほかのゲームの報酬は入れない）。
+ *  札は {rank, suit: 0〜3}。ブラックジャックの rank は 1〜13、ハイ＆ローは 2〜14（A=14）。
+ * =====================================================================
+ */
+declare(strict_types=1);
+
+require_once __DIR__ . '/ranking.php';
+
+const CASINO_START = 10000;
+const CASINO_BONUS = 1000;
+const CASINO_LOAN = 10000;
+const CASINO_BET_MIN = 100;
+const CASINO_BET_MAX = 1000000;
+const CASINO_REWARD_MIN = 500;
+const CASINO_REWARD_MAX = 5000;
+const CASINO_REWARD_DAY = 30000;
+
+/** 絵柄 => [重み, 3つ揃いの倍率] */
+const CASINO_SLOT = ['pick' => [7, 4], 'stick' => [5, 10], 'mic' => [4, 18], 'muff' => [2, 75], 'strat' => [1, 300], 'centaur' => [1, 1000]];
+const CASINO_RED = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36];
+const CASINO_HL_RATE = 0.97;
+const CASINO_HL_WINS = 10;
+const CASINO_HL_MULT = 1000.0;
+
+/** id => [種類, 名前, 定価]。画面はこの順で出す */
+const CASINO_ITEMS = [
+    'ring'       => ['acc', 'シルバーリング', 20000],
+    'trophy'     => ['acc', 'トロフィー', 50000],
+    'sapphire'   => ['acc', 'サファイア', 250000],
+    'ruby'       => ['acc', 'ルビー', 300000],
+    'emerald'    => ['acc', 'エメラルド', 400000],
+    'crown'      => ['acc', '王冠', 500000],
+    'tiara'      => ['acc', 'ティアラ', 800000],
+    'diamond'    => ['acc', 'ダイヤモンド', 1000000],
+    'roadster'   => ['car', 'マツダ ロードスター', 3500000],
+    'gtr'        => ['car', '日産 GT-R', 14000000],
+    'porsche'    => ['car', 'ポルシェ 911', 18000000],
+    'ferrari'    => ['car', 'フェラーリ 296 GTB', 37000000],
+    'lambo'      => ['car', 'ランボルギーニ レヴエルト', 66000000],
+    'strat'      => ['inst', 'フェンダー ストラトキャスター', 250000],
+    'lespaul'    => ['inst', 'ギブソン レスポール', 400000],
+    'prs'        => ['inst', 'PRS カスタム24', 650000],
+    'steinway'   => ['inst', 'スタインウェイ D-274', 28000000],
+    'burst'      => ['inst', '1959年製 レスポール', 60000000],
+    'bd2'        => ['fx', 'BOSS ブルースドライバー', 14000],
+    'muff'       => ['fx', 'ビッグマフ', 15000],
+    'kemper'     => ['fx', 'ケンパー プロファイラー', 270000],
+    'centaur'    => ['fx', 'クロン ケンタウロス', 1000000],
+    'sigma'      => ['camera', 'シグマ 200-500mm F2.8', 2500000],
+    'rf1200'     => ['camera', 'キヤノン RF1200mm F8', 2900000],
+    'ef1200'     => ['camera', 'キヤノン EF1200mm F5.6', 70000000],
+    'neverfull'  => ['bag', 'ルイ・ヴィトン ネヴァーフル', 350000],
+    'matelasse'  => ['bag', 'シャネル マトラッセ', 1700000],
+    'birkin'     => ['bag', 'エルメス バーキン', 2000000],
+    'himalaya'   => ['bag', 'エルメス ヒマラヤ バーキン', 30000000],
+];
+
+/** 利用者に返すエラー。code は HTTP の状態 */
+class CasinoError extends RuntimeException
+{
+}
+
+function casino_fail(string $message = '送信内容が正しくありません', int $status = 400): never
+{
+    throw new CasinoError($message, $status);
+}
+
+function casino_is_bet(mixed $bet): bool
+{
+    return is_int($bet) && $bet >= CASINO_BET_MIN && $bet <= CASINO_BET_MAX;
+}
+
+/* ---------- スロット ---------- */
+
+function casino_slot_spin(): array
+{
+    $strip = [];
+    foreach (CASINO_SLOT as $id => [$weight]) {
+        array_push($strip, ...array_fill(0, $weight, $id));
+    }
+    return [$strip[random_int(0, count($strip) - 1)], $strip[random_int(0, count($strip) - 1)], $strip[random_int(0, count($strip) - 1)]];
+}
+
+/** 賭け金込みの払い戻し */
+function casino_slot_payout(array $reels, int $bet): int
+{
+    if (count(array_unique($reels)) === 1) {
+        return $bet * CASINO_SLOT[$reels[0]][1];
+    }
+    return count(array_keys($reels, 'pick', true)) === 2 ? $bet : 0;
+}
+
+/* ---------- ルーレット ---------- */
+
+/** 賭け方を調べて [{kind, value, amount}] にする。正しくなければ null */
+function casino_roulette_bets(mixed $raw): ?array
+{
+    if (!is_array($raw) || !array_is_list($raw) || count($raw) < 1 || count($raw) > 50) {
+        return null;
+    }
+    $out = [];
+    $sum = 0;
+    foreach ($raw as $b) {
+        $kind = is_array($b) ? ($b['kind'] ?? null) : null;
+        $value = is_array($b) ? ($b['value'] ?? null) : null;
+        $amount = is_array($b) ? ($b['amount'] ?? null) : null;
+        $ok = match ($kind) {
+            'number' => is_int($value) && $value >= 0 && $value <= 36,
+            'dozen' => is_int($value) && $value >= 1 && $value <= 3,
+            'red', 'black', 'odd', 'even', 'low', 'high' => $value === null,
+            default => false,
+        };
+        if (!$ok || !casino_is_bet($amount) || isset($out["$kind:$value"])) {
+            return null;
+        }
+        $out["$kind:$value"] = ['kind' => $kind, 'value' => $value, 'amount' => $amount];
+        $sum += $amount;
+    }
+    return $sum <= CASINO_BET_MAX ? array_values($out) : null;
+}
+
+/** [払い戻しの合計, 当たった賭けの添字] */
+function casino_roulette_payout(int $n, array $bets): array
+{
+    $payout = 0;
+    $wins = [];
+    $red = in_array($n, CASINO_RED, true);
+    foreach ($bets as $i => $b) {
+        $rate = match ($b['kind']) {
+            'number' => $n === $b['value'] ? 36 : 0,
+            'dozen' => $n > 0 && intdiv($n - 1, 12) + 1 === $b['value'] ? 3 : 0,
+            'red' => $red ? 2 : 0,
+            'black' => $n > 0 && !$red ? 2 : 0,
+            'odd' => $n % 2 === 1 ? 2 : 0,
+            'even' => $n > 0 && $n % 2 === 0 ? 2 : 0,
+            'low' => $n >= 1 && $n <= 18 ? 2 : 0,
+            'high' => $n >= 19 ? 2 : 0,
+        };
+        if ($rate > 0) {
+            $payout += $b['amount'] * $rate;
+            $wins[] = $i;
+        }
+    }
+    return [$payout, $wins];
+}
+
+/* ---------- ブラックジャック ---------- */
+
+function casino_bj_deck(): array
+{
+    $deck = [];
+    foreach (range(0, 3) as $suit) {
+        foreach (range(1, 13) as $rank) {
+            $deck[] = ['rank' => $rank, 'suit' => $suit];
+        }
+    }
+    for ($i = 51; $i > 0; $i--) { // shuffle() は予測できる乱数なので使わない
+        $j = random_int(0, $i);
+        [$deck[$i], $deck[$j]] = [$deck[$j], $deck[$i]];
+    }
+    return $deck;
+}
+
+function casino_bj_total(array $cards): int
+{
+    $total = 0;
+    $ace = false;
+    foreach ($cards as $c) {
+        $total += min(10, $c['rank']);
+        $ace = $ace || $c['rank'] === 1;
+    }
+    return $ace && $total <= 11 ? $total + 10 : $total;
+}
+
+function casino_bj_end(array $s, string $outcome): array
+{
+    $payout = match ($outcome) {
+        'blackjack' => intdiv($s['bet'] * 5, 2),
+        'win' => $s['bet'] * 2,
+        'push' => $s['bet'],
+        'lose' => 0,
+    };
+    return ['over' => true, 'outcome' => $outcome, 'payout' => $payout] + $s;
+}
+
+/** $deck の先頭から 人・ディーラー・人・ディーラー の順に配る */
+function casino_bj_deal(int $bet, array $deck): array
+{
+    $s = ['n' => 0, 'bet' => $bet, 'player' => [$deck[0], $deck[2]], 'dealer' => [$deck[1], $deck[3]], 'deck' => array_slice($deck, 4),
+        'over' => false, 'outcome' => null, 'payout' => 0];
+    $p = casino_bj_total($s['player']) === 21;
+    $d = casino_bj_total($s['dealer']) === 21;
+    return $p || $d ? casino_bj_end($s, $p && $d ? 'push' : ($p ? 'blackjack' : 'lose')) : $s;
+}
+
+/** ディーラーが引いて勝敗を決める */
+function casino_bj_stand(array $s): array
+{
+    while (casino_bj_total($s['dealer']) < 17) {
+        $s['dealer'][] = array_shift($s['deck']);
+    }
+    $p = casino_bj_total($s['player']);
+    $d = casino_bj_total($s['dealer']);
+    return casino_bj_end($s, $d > 21 || $p > $d ? 'win' : ($p === $d ? 'push' : 'lose'));
+}
+
+/** hit / stand / double の1手。できない手なら null */
+function casino_bj_act(array $s, string $move): ?array
+{
+    if ($s['over'] || !in_array($move, ['hit', 'stand', 'double'], true) || ($move === 'double' && count($s['player']) !== 2)) {
+        return null;
+    }
+    $s['n']++;
+    if ($move === 'stand') {
+        return casino_bj_stand($s);
+    }
+    if ($move === 'double') {
+        $s['bet'] *= 2;
+    }
+    $s['player'][] = array_shift($s['deck']);
+    $total = casino_bj_total($s['player']);
+    if ($total > 21) {
+        return casino_bj_end($s, 'lose');
+    }
+    return $move === 'double' || $total === 21 ? casino_bj_stand($s) : $s;
+}
+
+/** ブラウザに渡す形。山札と、進行中の伏せ札は入れない */
+function casino_bj_view(array $s): array
+{
+    return ['n' => $s['n'], 'bet' => $s['bet'], 'player' => $s['player'], 'dealer' => $s['over'] ? $s['dealer'] : [$s['dealer'][0]],
+        'player_total' => casino_bj_total($s['player']), 'dealer_total' => $s['over'] ? casino_bj_total($s['dealer']) : null,
+        'can_double' => !$s['over'] && count($s['player']) === 2, 'over' => $s['over'], 'outcome' => $s['outcome'], 'payout' => $s['payout']];
+}
+
+/* ---------- ハイ＆ロー ---------- */
+
+function casino_hl_card(): array
+{
+    return ['rank' => random_int(2, 14), 'suit' => random_int(0, 3)];
+}
+
+function casino_hl_start(int $bet, array $card): array
+{
+    return ['n' => 0, 'bet' => $bet, 'cards' => [$card], 'wins' => 0, 'odds' => 1.0, 'over' => false, 'outcome' => null, 'payout' => 0];
+}
+
+function casino_hl_prob(int $rank, string $side): float
+{
+    return ($side === 'high' ? 14 - $rank : $rank - 2) / 13;
+}
+
+/** 今の倍率（控除込み、上限あり） */
+function casino_hl_mult(array $s): float
+{
+    return min(CASINO_HL_MULT, CASINO_HL_RATE * $s['odds']);
+}
+
+/** 降りたときの払い戻し。1e-7 は浮動小数の誤差で1少なくならないように */
+function casino_hl_pot(array $s): int
+{
+    return $s['wins'] > 0 ? (int)floor($s['bet'] * casino_hl_mult($s) + 1e-7) : 0;
+}
+
+/** high / low（$card = 次の札）か cash の1手。できない手なら null */
+function casino_hl_act(array $s, string $move, ?array $card = null): ?array
+{
+    if ($s['over']) {
+        return null;
+    }
+    if ($move === 'cash') {
+        return $s['wins'] > 0 ? ['n' => $s['n'] + 1, 'over' => true, 'outcome' => 'cash', 'payout' => casino_hl_pot($s)] + $s : null;
+    }
+    if (($move !== 'high' && $move !== 'low') || $card === null) {
+        return null;
+    }
+    $rank = $s['cards'][count($s['cards']) - 1]['rank'];
+    $p = casino_hl_prob($rank, $move);
+    if ($p <= 0) {
+        return null;
+    }
+    $s['n']++;
+    $s['cards'][] = $card;
+    if ($move === 'high' ? $card['rank'] <= $rank : $card['rank'] >= $rank) {
+        return ['over' => true, 'outcome' => 'lose'] + $s;
+    }
+    $s['wins']++;
+    $s['odds'] /= $p;
+    if ($s['wins'] >= CASINO_HL_WINS || CASINO_HL_RATE * $s['odds'] >= CASINO_HL_MULT) {
+        return ['over' => true, 'outcome' => 'cash', 'payout' => casino_hl_pot($s)] + $s;
+    }
+    return $s;
+}
+
+function casino_hl_view(array $s): array
+{
+    $card = $s['cards'][count($s['cards']) - 1];
+    $side = static function (string $side) use ($s, $card): ?array {
+        $p = casino_hl_prob($card['rank'], $side);
+        return $s['over'] || $p <= 0 ? null : ['mult' => min(CASINO_HL_MULT, CASINO_HL_RATE * $s['odds'] / $p)];
+    };
+    return ['n' => $s['n'], 'bet' => $s['bet'], 'card' => $card, 'cards' => $s['cards'], 'wins' => $s['wins'], 'mult' => casino_hl_mult($s),
+        'pot' => $s['outcome'] === 'lose' ? 0 : casino_hl_pot($s), 'high' => $side('high'), 'low' => $side('low'),
+        'over' => $s['over'], 'outcome' => $s['outcome'], 'payout' => $s['payout']];
+}
+
+/* ---------- ほかのゲームの報酬 ---------- */
+
+/** 今日すでに $used もらっている人に実際に付ける額 */
+function casino_reward_amount(int $amount, int $used): int
+{
+    return $amount <= 0 ? 0 : max(0, min(max(CASINO_REWARD_MIN, min(CASINO_REWARD_MAX, $amount)), CASINO_REWARD_DAY - $used));
+}
+
+/** API の返事に足すキー。n = 0 なら何も足さない */
+function casino_abby(int $n, ?string $key = null): array
+{
+    return $n > 0 ? ['abby' => ['n' => $n, 'key' => $key ?? bin2hex(random_bytes(8))]] : [];
+}
+
+/** 対戦の state に残した報酬（state['abby']）のうち、呼んだ本人の分だけ返す */
+function casino_abby_view(array $s, int $userId): array
+{
+    return casino_abby($s['abby']['by'][$userId] ?? 0, $s['abby']['key'] ?? null);
+}
+
+/* ---------------------------------------------------------------------
+ *  ここから DB
+ * ------------------------------------------------------------------- */
+
+/** 口座が無ければ作り、行をロックして返す（トランザクションの中で呼ぶ）。user_account に無い人は null */
+function casino_lock(PDO $pdo, int $userId): ?array
+{
+    // INSERT IGNORE は重複時に共有ロックになり、同時の初回操作でデッドロックするので、排他ロックになる形にする
+    $pdo->prepare('INSERT INTO casino_account (user_id, cash, updated_at) SELECT user_id, ?, NOW() FROM user_account WHERE user_id = ?
+        ON DUPLICATE KEY UPDATE user_id = casino_account.user_id')->execute([CASINO_START, $userId]);
+    $st = $pdo->prepare('SELECT cash, debt, bonus_on, reward_on, reward_sum FROM casino_account WHERE user_id = ? FOR UPDATE');
+    $st->execute([$userId]);
+    return $st->fetch() ?: null;
+}
+
+/** ほかのゲームの報酬を付けて、付けた額を返す。呼び出し側のトランザクションがあればその中で動く。複数人には user_id の小さい順に呼ぶ */
+function casino_reward(PDO $pdo, int $userId, int $amount): int
+{
+    if ($amount <= 0) {
+        return 0;
+    }
+    $own = !$pdo->inTransaction();
+    if ($own) {
+        $pdo->beginTransaction();
+    }
+    try {
+        $acc = casino_lock($pdo, $userId);
+        $today = date('Y-m-d');
+        $used = $acc !== null && $acc['reward_on'] === $today ? (int)$acc['reward_sum'] : 0;
+        $n = $acc === null ? 0 : casino_reward_amount($amount, $used);
+        if ($n > 0) {
+            $pdo->prepare('UPDATE casino_account SET cash = cash + ?, reward_on = ?, reward_sum = ?, updated_at = NOW() WHERE user_id = ?')
+                ->execute([$n, $today, $used + $n, $userId]);
+        }
+        if ($own) {
+            $pdo->commit();
+        }
+        return $n;
+    } catch (Throwable $e) {
+        if ($own && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+}
+
+/** 対戦の報酬。[user_id => 額] を付けて、state['abby'] に入れる形を返す */
+function casino_reward_many(PDO $pdo, array $amounts): array
+{
+    ksort($amounts); // 口座のロックを user_id 順にする（デッドロック防止）
+    $by = [];
+    foreach ($amounts as $userId => $amount) {
+        $by[$userId] = casino_reward($pdo, $userId, $amount);
+    }
+    return ['key' => bin2hex(random_bytes(8)), 'by' => $by];
+}
+
+/** [持ち物の id（CASINO_ITEMS の順）, 着けている id か null] を作る */
+function casino_owned(array $rows): array
+{
+    $worn = array_column($rows, 'worn', 'item');
+    $items = array_values(array_intersect(array_keys(CASINO_ITEMS), array_keys($worn)));
+    $wear = array_keys(array_filter($worn));
+    return [$items, $wear[0] ?? null];
+}
+
+function casino_assets(array $items): int
+{
+    return array_sum(array_map(static fn($id) => CASINO_ITEMS[$id][2], $items));
+}
+
+/** 画面に返す口座。行が無い人は初期値 */
+function casino_account_view(PDO $pdo, int $userId): array
+{
+    $st = $pdo->prepare('SELECT cash, debt, bonus_on FROM casino_account WHERE user_id = ?');
+    $st->execute([$userId]);
+    $acc = $st->fetch() ?: ['cash' => CASINO_START, 'debt' => 0, 'bonus_on' => null];
+    $st = $pdo->prepare('SELECT item, worn FROM casino_item WHERE user_id = ?');
+    $st->execute([$userId]);
+    [$items, $wear] = casino_owned($st->fetchAll());
+    $cash = (int)$acc['cash'];
+    $debt = (int)$acc['debt'];
+    $assets = casino_assets($items);
+    return ['cash' => $cash, 'debt' => $debt, 'total' => $cash + $assets - $debt, 'assets' => $assets, 'items' => $items, 'wear' => $wear,
+        'bonus' => $acc['bonus_on'] !== date('Y-m-d'), 'borrow' => $cash < CASINO_BONUS];
+}
+
+/** 進行中の勝負の state。無ければ null */
+function casino_round(PDO $pdo, int $userId, string $game): ?array
+{
+    $st = $pdo->prepare('SELECT state FROM casino_round WHERE user_id = ? AND game = ?');
+    $st->execute([$userId, $game]);
+    $state = $st->fetchColumn();
+    return $state === false ? null : json_decode($state, true, 512, JSON_THROW_ON_ERROR);
+}
+
+function casino_rounds_view(PDO $pdo, int $userId): array
+{
+    $bj = casino_round($pdo, $userId, 'blackjack');
+    $hl = casino_round($pdo, $userId, 'hilo');
+    return ['blackjack' => $bj === null ? null : casino_bj_view($bj), 'hilo' => $hl === null ? null : casino_hl_view($hl)];
+}
+
+/**
+ * 口座をロックして $fn(&$acc) を実行し、残高を書き戻す。$acc['month'] を足したら月間の稼ぎに反映する。
+ * ロックしてから残高を確かめるので、同時に届いても二重に払わない
+ */
+function casino_tx(PDO $pdo, int $userId, callable $fn): array
+{
+    $pdo->beginTransaction();
+    try {
+        $acc = casino_lock($pdo, $userId) ?? casino_fail('ログインしてください', 401);
+        $acc['cash'] = (int)$acc['cash'];
+        $acc['debt'] = (int)$acc['debt'];
+        $out = $fn($acc);
+        $pdo->prepare('UPDATE casino_account SET cash = ?, debt = ?, bonus_on = ?, updated_at = NOW() WHERE user_id = ?')
+            ->execute([$acc['cash'], $acc['debt'], $acc['bonus_on'], $userId]);
+        if (isset($acc['month'])) {
+            $pdo->prepare('INSERT INTO casino_month (user_id, month_start, score, updated_at) VALUES (?, ?, ?, NOW())
+                ON DUPLICATE KEY UPDATE score = score + VALUES(score), updated_at = VALUES(updated_at)')
+                ->execute([$userId, ranking_month_start(), $acc['month']]);
+        }
+        $pdo->commit();
+        return $out;
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+}
+
+/** 賭け金を払う */
+function casino_pay(array &$acc, int $bet): void
+{
+    if ($bet > $acc['cash']) {
+        casino_fail('アビーが足りません');
+    }
+    $acc['cash'] -= $bet;
+    $acc['month'] = ($acc['month'] ?? 0) - $bet;
+}
+
+function casino_win(array &$acc, int $payout): void
+{
+    $acc['cash'] += $payout;
+    $acc['month'] = ($acc['month'] ?? 0) + $payout;
+}
+
+/** 勝負を保存する。終わっていれば払い戻して行を消す */
+function casino_keep(PDO $pdo, int $userId, string $game, array $s, array &$acc): void
+{
+    if ($s['over']) {
+        casino_win($acc, $s['payout']);
+        $pdo->prepare('DELETE FROM casino_round WHERE user_id = ? AND game = ?')->execute([$userId, $game]);
+        return;
+    }
+    $pdo->prepare('INSERT INTO casino_round (user_id, game, state, updated_at) VALUES (?, ?, ?, NOW())
+        ON DUPLICATE KEY UPDATE state = VALUES(state), updated_at = VALUES(updated_at)')
+        ->execute([$userId, $game, json_encode($s, JSON_THROW_ON_ERROR)]);
+}
+
+/** api_casino.php の1操作。返事のうち account 以外を返す。できなければ CasinoError */
+function casino_act(PDO $pdo, int $userId, array $body): array
+{
+    $action = $body['action'] ?? null;
+    switch ($action) {
+        case 'state':
+            return ['rounds' => casino_rounds_view($pdo, $userId)];
+
+        case 'rankings':
+            return ['rankings' => casino_rankings($pdo, $userId)];
+
+        case 'bonus':
+            return casino_tx($pdo, $userId, static function (array &$acc): array {
+                if ($acc['bonus_on'] === date('Y-m-d')) {
+                    casino_fail('受け取り済みです');
+                }
+                $acc['cash'] += CASINO_BONUS;
+                $acc['bonus_on'] = date('Y-m-d');
+                return [];
+            });
+
+        case 'borrow':
+            return casino_tx($pdo, $userId, static function (array &$acc): array {
+                if ($acc['cash'] >= CASINO_BONUS) {
+                    casino_fail('今は借りられません');
+                }
+                $acc['cash'] += CASINO_LOAN;
+                $acc['debt'] += CASINO_LOAN;
+                return [];
+            });
+
+        case 'repay':
+            $amount = $body['amount'] ?? null;
+            return casino_tx($pdo, $userId, static function (array &$acc) use ($amount): array {
+                if (!is_int($amount) || $amount < 1 || $amount > $acc['debt']) {
+                    casino_fail();
+                }
+                if ($amount > $acc['cash']) {
+                    casino_fail('アビーが足りません');
+                }
+                $acc['cash'] -= $amount;
+                $acc['debt'] -= $amount;
+                return [];
+            });
+
+        case 'buy':
+        case 'sell':
+            $item = $body['item'] ?? null;
+            if (!is_string($item) || !isset(CASINO_ITEMS[$item])) {
+                casino_fail();
+            }
+            return casino_tx($pdo, $userId, static function (array &$acc) use ($pdo, $userId, $item, $action): array {
+                $price = CASINO_ITEMS[$item][2];
+                $st = $pdo->prepare('SELECT 1 FROM casino_item WHERE user_id = ? AND item = ?');
+                $st->execute([$userId, $item]);
+                $has = (bool)$st->fetchColumn();
+                if ($action === 'buy') {
+                    if ($has) {
+                        casino_fail('すでに持っています');
+                    }
+                    if ($price > $acc['cash']) {
+                        casino_fail('アビーが足りません');
+                    }
+                    $acc['cash'] -= $price;
+                    $pdo->prepare('INSERT INTO casino_item (user_id, item, bought_at) VALUES (?, ?, NOW())')->execute([$userId, $item]);
+                } else {
+                    if (!$has) {
+                        casino_fail('持っていません');
+                    }
+                    $acc['cash'] += intdiv($price, 2);
+                    $pdo->prepare('DELETE FROM casino_item WHERE user_id = ? AND item = ?')->execute([$userId, $item]);
+                }
+                return [];
+            });
+
+        case 'wear':
+            $item = $body['item'] ?? null;
+            if ($item !== null && (!is_string($item) || (CASINO_ITEMS[$item][0] ?? null) !== 'acc')) {
+                casino_fail();
+            }
+            return casino_tx($pdo, $userId, static function () use ($pdo, $userId, $item): array {
+                if ($item !== null) {
+                    $st = $pdo->prepare('SELECT 1 FROM casino_item WHERE user_id = ? AND item = ?');
+                    $st->execute([$userId, $item]);
+                    if (!$st->fetchColumn()) {
+                        casino_fail('持っていません');
+                    }
+                }
+                $pdo->prepare('UPDATE casino_item SET worn = IF(item = ?, 1, 0) WHERE user_id = ?')->execute([$item, $userId]);
+                return [];
+            });
+
+        case 'slot':
+            $bet = $body['bet'] ?? null;
+            if (!casino_is_bet($bet)) {
+                casino_fail();
+            }
+            return casino_tx($pdo, $userId, static function (array &$acc) use ($bet): array {
+                casino_pay($acc, $bet);
+                $reels = casino_slot_spin();
+                $payout = casino_slot_payout($reels, $bet);
+                casino_win($acc, $payout);
+                return ['reels' => $reels, 'payout' => $payout];
+            });
+
+        case 'roulette':
+            $bets = casino_roulette_bets($body['bets'] ?? null) ?? casino_fail();
+            return casino_tx($pdo, $userId, static function (array &$acc) use ($bets): array {
+                casino_pay($acc, array_sum(array_column($bets, 'amount')));
+                $number = random_int(0, 36);
+                [$payout, $wins] = casino_roulette_payout($number, $bets);
+                casino_win($acc, $payout);
+                return ['number' => $number, 'payout' => $payout, 'wins' => $wins];
+            });
+
+        case 'blackjack':
+        case 'hilo':
+            $bet = $body['bet'] ?? null;
+            if (!casino_is_bet($bet)) {
+                casino_fail();
+            }
+            return casino_tx($pdo, $userId, static function (array &$acc) use ($pdo, $userId, $action, $bet): array {
+                if (casino_round($pdo, $userId, $action) !== null) {
+                    casino_fail('勝負の途中です', 409);
+                }
+                casino_pay($acc, $bet);
+                $s = $action === 'blackjack' ? casino_bj_deal($bet, casino_bj_deck()) : casino_hl_start($bet, casino_hl_card());
+                casino_keep($pdo, $userId, $action, $s, $acc);
+                return ['round' => $action === 'blackjack' ? casino_bj_view($s) : casino_hl_view($s)];
+            });
+
+        case 'blackjack_act':
+        case 'hilo_act':
+            $move = $body['move'] ?? null;
+            $n = $body['n'] ?? null;
+            if (!is_string($move) || !is_int($n)) {
+                casino_fail();
+            }
+            $game = $action === 'blackjack_act' ? 'blackjack' : 'hilo';
+            return casino_tx($pdo, $userId, static function (array &$acc) use ($pdo, $userId, $game, $move, $n): array {
+                $s = casino_round($pdo, $userId, $game);
+                if ($s === null || $s['n'] !== $n) {
+                    casino_fail('勝負が進んでいます', 409);
+                }
+                if ($game === 'blackjack') {
+                    $next = casino_bj_act($s, $move) ?? casino_fail();
+                    if ($next['bet'] > $s['bet']) { // ダブル
+                        casino_pay($acc, $next['bet'] - $s['bet']);
+                    }
+                } else {
+                    $next = casino_hl_act($s, $move, casino_hl_card()) ?? casino_fail();
+                }
+                casino_keep($pdo, $userId, $game, $next, $acc);
+                return ['round' => $game === 'blackjack' ? casino_bj_view($next) : casino_hl_view($next)];
+            });
+
+        default:
+            casino_fail();
+    }
+}
+
+/** 総資産（高い順・低い順）と、月間の稼ぎ（今月・1人の一番多い月）。月間はプラスの人だけ */
+function casino_rankings(PDO $pdo, int $userId): array
+{
+    $owned = [];
+    foreach ($pdo->query('SELECT user_id, item, worn FROM casino_item')->fetchAll() as $r) {
+        $owned[(int)$r['user_id']][] = $r;
+    }
+    $owned = array_map('casino_owned', $owned);
+    $st = $pdo->query('SELECT b.user_id, ' . ranking_name_cols() . ', b.cash, b.debt, b.updated_at
+        FROM casino_account b JOIN user_account u ON u.user_id = b.user_id ORDER BY b.updated_at, b.user_id');
+    $rows = [];
+    foreach ($st->fetchAll() as $r) {
+        $uid = (int)$r['user_id'];
+        $rows[] = ['user_id' => $uid, 'uid' => $uid, 'name' => $r['name'], 'real' => $r['real'],
+            'score' => (int)$r['cash'] + casino_assets($owned[$uid][0] ?? []) - (int)$r['debt']];
+    }
+    usort($rows, static fn($a, $b) => $b['score'] <=> $a['score']); // usort は同点の元の順を保つ
+    $total = ranking_rank_rows($rows, $userId);
+    usort($rows, static fn($a, $b) => $a['score'] <=> $b['score']);
+    $lists = [
+        'total' => $total,
+        'worst' => ranking_rank_rows($rows, $userId),
+        'month' => ranking_fetch($pdo, 'casino_month', 'b.user_id AS uid', ranking_month_start(), $userId)[0],
+        'best'  => ranking_fetch($pdo, 'casino_month', 'b.user_id AS uid', null, $userId)[0],
+    ];
+    foreach ($lists as &$list) {
+        foreach ($list as &$row) {
+            [$items, $wear] = $owned[$row['uid']] ?? [[], null];
+            unset($row['uid']);
+            $row += ['wear' => $wear, 'items' => $items];
+        }
+        unset($row);
+    }
+    unset($list);
+    return $lists + ['last_month_top' => ranking_last_top($pdo, 'casino_month')];
+}

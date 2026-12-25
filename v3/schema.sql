@@ -37,7 +37,7 @@ SET NAMES utf8mb4;
 -- まっさらな DB に流すと「Note: #1051 '〜' は不明な表です」が表の数だけ出るが、
 -- これは「消そうとした表が最初から無かった」というだけの“お知らせ”で、エラーではない。
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS reversi_chat, daifugo_chat, artist_name_skip, band_audio, band_audio_chapter, band_audio_unconfirmed, band_drive_file, band_survey_view_year, band_survey_viewer, band_video, board_thread_year, eat_hours_usage, eat_place, eat_report, eat_review, live_video, practice_pin, sched_google_calendar, sched_studio_short, sheet_template, sheet_template_venue, song_kana, song_link_chapter, song_link_shared_mark, special_content, special_view_year, studio, studio_discount, studio_equipment, studio_equipment_room, studio_need, studio_pack, studio_pack_discount, studio_pack_room, studio_plan, studio_rate, studio_rate_discount, studio_rate_room, studio_rental, studio_room, venue_equipment, venue_station, youtube_title, yt_drive_folder, yt_upload_video, studio_area_order, studio_history, reversi_player, reversi_room, daifugo_month, daifugo_player, daifugo_room, band_survey, sched_nav_cache, sched_google_event, sched_fix, sched_google, sched_travel, sched_ignore, sched_weekly, sched_poll_studio, sched_poll_member, sched_poll, sched_busy, sched_class, sched_profile, solo_best, intro_best, block_month_best, block_best, sheet_log, song_link_practice, song_link, song_part, song_work_primary, venue_image, song_catalog, song_tab_ai_usage, song_meta_image, song_tab_image, song_meta, song_tab_practice, song_tab_revision, song_tab, timetable_draft_presence, timetable_draft, band_image, notice_image, board_post_image, live_image, push_subscription, comment_like, comment_reply, comment, board_poll_vote, board_poll_option, board_thread_mute, board_notify_category, board_notify, board_report, board_post_like, board_post_reply, board_read, board_post, board_thread, board_category, notice_read, notice, notice_category, change_unit, change_op, inquiry, band_like, app_setting, login_attempt, track_preview, track_link_cache, album_link_cache,
+DROP TABLE IF EXISTS casino_round, casino_month, casino_item, casino_account, reversi_chat, daifugo_chat, artist_name_skip, band_audio, band_audio_chapter, band_audio_unconfirmed, band_drive_file, band_survey_view_year, band_survey_viewer, band_video, board_thread_year, eat_hours_usage, eat_place, eat_report, eat_review, live_video, practice_pin, sched_google_calendar, sched_studio_short, sheet_template, sheet_template_venue, song_kana, song_link_chapter, song_link_shared_mark, special_content, special_view_year, studio, studio_discount, studio_equipment, studio_equipment_room, studio_need, studio_pack, studio_pack_discount, studio_pack_room, studio_plan, studio_rate, studio_rate_discount, studio_rate_room, studio_rental, studio_room, venue_equipment, venue_station, youtube_title, yt_drive_folder, yt_upload_video, studio_area_order, studio_history, reversi_player, reversi_room, daifugo_month, daifugo_player, daifugo_room, band_survey, sched_nav_cache, sched_google_event, sched_fix, sched_google, sched_travel, sched_ignore, sched_weekly, sched_poll_studio, sched_poll_member, sched_poll, sched_busy, sched_class, sched_profile, solo_best, intro_best, block_month_best, block_best, sheet_log, song_link_practice, song_link, song_part, song_work_primary, venue_image, song_catalog, song_tab_ai_usage, song_meta_image, song_tab_image, song_meta, song_tab_practice, song_tab_revision, song_tab, timetable_draft_presence, timetable_draft, band_image, notice_image, board_post_image, live_image, push_subscription, comment_like, comment_reply, comment, board_poll_vote, board_poll_option, board_thread_mute, board_notify_category, board_notify, board_report, board_post_like, board_post_reply, board_read, board_post, board_thread, board_category, notice_read, notice, notice_category, change_unit, change_op, inquiry, band_like, app_setting, login_attempt, track_preview, track_link_cache, album_link_cache,
     check_dismiss, band_check_member, member_role, role, artist_alias, member_favorite_album, song_performer, song, track, band_member, live_break, band,
     artist, live_day, live, venue, instrument, user_account, member;
 SET FOREIGN_KEY_CHECKS = 1;
@@ -2258,4 +2258,51 @@ CREATE TABLE reversi_chat (
     KEY idx_reversi_chat_user (user_id),
     CONSTRAINT fk_reversi_chat_room FOREIGN KEY (room_id) REFERENCES reversi_room (room_id) ON UPDATE CASCADE ON DELETE CASCADE,
     CONSTRAINT fk_reversi_chat_user FOREIGN KEY (user_id) REFERENCES user_account (user_id) ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ---------------------------------------------------------------------
+--  アビーカジノ（casino.php。migrations/186）
+--  casino_account … 所持アビーと借金。最初に書き込むときに作る
+--  casino_item    … 持ち物（1人1点ずつ）。worn は着けているアクセサリー
+--  casino_month   … 部員ごと・月ごとのカジノのゲームの差し引き（マイナスあり）
+--  casino_round   … ブラックジャックとハイ＆ローの進行中の勝負
+-- ---------------------------------------------------------------------
+CREATE TABLE casino_account (
+    user_id    INT UNSIGNED    NOT NULL,
+    cash       BIGINT UNSIGNED NOT NULL,
+    debt       BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    bonus_on   DATE            NULL,             -- 毎日ボーナスを最後に受け取った日
+    reward_on  DATE            NULL,             -- reward_sum の日
+    reward_sum INT UNSIGNED    NOT NULL DEFAULT 0, -- その日のほかのゲームの報酬の合計
+    updated_at DATETIME        NOT NULL,
+    PRIMARY KEY (user_id),
+    CONSTRAINT fk_casino_account_user FOREIGN KEY (user_id) REFERENCES user_account (user_id) ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE casino_item (
+    user_id   INT UNSIGNED NOT NULL,
+    item      VARCHAR(20)  CHARACTER SET ascii NOT NULL,
+    worn      BOOLEAN      NOT NULL DEFAULT FALSE,
+    bought_at DATETIME     NOT NULL,
+    PRIMARY KEY (user_id, item),
+    CONSTRAINT fk_casino_item_account FOREIGN KEY (user_id) REFERENCES casino_account (user_id) ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE casino_month (
+    user_id     INT UNSIGNED NOT NULL,
+    month_start DATE         NOT NULL,
+    score       BIGINT       NOT NULL,
+    updated_at  DATETIME     NOT NULL,
+    PRIMARY KEY (user_id, month_start),
+    KEY idx_casino_month_score (month_start, score),
+    CONSTRAINT fk_casino_month_account FOREIGN KEY (user_id) REFERENCES casino_account (user_id) ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE casino_round (
+    user_id    INT UNSIGNED NOT NULL,
+    game       VARCHAR(10)  CHARACTER SET ascii NOT NULL,
+    state      TEXT         NOT NULL,
+    updated_at DATETIME     NOT NULL,
+    PRIMARY KEY (user_id, game),
+    CONSTRAINT fk_casino_round_account FOREIGN KEY (user_id) REFERENCES casino_account (user_id) ON UPDATE CASCADE ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

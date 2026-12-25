@@ -252,7 +252,10 @@ function intro_save_best(PDO $pdo, int $userId, int $score, int $correct): array
         return [false, false];
     }
     $month = ranking_month_start();
-    $pdo->beginTransaction();
+    $own = !$pdo->inTransaction(); // 呼び出し側のトランザクションがあれば、その中で保存する
+    if ($own) {
+        $pdo->beginTransaction();
+    }
     try {
         $st = $pdo->prepare('SELECT month_start, score FROM intro_best WHERE user_id = ? FOR UPDATE');
         $st->execute([$userId]);
@@ -275,7 +278,9 @@ function intro_save_best(PDO $pdo, int $userId, int $score, int $correct): array
                     score = IF(VALUES(score) > score, VALUES(score), score)')
                 ->execute([$userId, $month, $score, $correct]);
         }
-        $pdo->commit();
+        if ($own) {
+            $pdo->commit();
+        }
     } catch (PDOException $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();

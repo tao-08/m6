@@ -12,6 +12,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/reversi.php';
 require_once __DIR__ . '/solo_game.php';
 require_once __DIR__ . '/versus.php';
+require_once __DIR__ . '/casino.php';
 
 const RVV_HUMAN_MS = 60000;
 const RVV_AWAY_MS = 5000;
@@ -141,7 +142,7 @@ function rvv_view(array $s, array $players, int $userId, int $now): array
     if ($me !== $s['result']['winner']) {
         $view['result']['best'] = $view['result']['month_best'] = false;
     }
-    return $view;
+    return $view + casino_abby_view($s, $userId);
 }
 
 /* ---------------------------------------------------------------------
@@ -170,13 +171,22 @@ function rvv_room(PDO $pdo, int $roomId, bool $lock): ?array
 /** ロックした部屋を書き戻して、新しい部屋（v, state）を返す。終局したときだけ勝者の記録を入れる（同じトランザクションで1回だけ） */
 function rvv_save(PDO $pdo, int $roomId, array $room, array $state): array
 {
-    if ($state['phase'] === 'end' && $room['state']['phase'] !== 'end' && $state['result']['score'] > 0) {
-        $uid = $state['seats'][$state['result']['winner']];
-        $st = $pdo->prepare('SELECT 1 FROM user_account WHERE user_id = ?'); // 対戦中にアカウントが消えた人は記録しない
-        $st->execute([$uid]);
-        if ($st->fetchColumn()) {
-            [$state['result']['best'], $state['result']['month_best']] = solo_save_best($pdo, 'reversi', $uid, $state['result']['score']);
+    if ($state['phase'] === 'end' && $room['state']['phase'] !== 'end') {
+        $winner = $state['result']['winner'];
+        $score = $state['result']['score'];
+        if ($score > 0) {
+            $uid = $state['seats'][$winner];
+            $st = $pdo->prepare('SELECT 1 FROM user_account WHERE user_id = ?'); // 対戦中にアカウントが消えた人は記録しない
+            $st->execute([$uid]);
+            if ($st->fetchColumn()) {
+                [$state['result']['best'], $state['result']['month_best']] = solo_save_best($pdo, 'reversi', $uid, $score);
+            }
         }
+        $amounts = [];
+        foreach ($state['seats'] as $side => $uid) {
+            $amounts[$uid] = $side === $winner ? $score * 25 : CASINO_REWARD_MIN;
+        }
+        $state['abby'] = casino_reward_many($pdo, $amounts);
     }
     $v = $room['v'] + 1;
     $pdo->prepare('UPDATE reversi_room SET version = ?, phase = ?, state = ?, updated_at = NOW() WHERE room_id = ?')
