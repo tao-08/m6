@@ -8,6 +8,7 @@
  *    ice  → {iceServers} … 中継の接続情報（lib/turn.php の turn_ice）。中継が使えなければ空
  *    create {weapon, look} / join {weapon, look} / state / seat {seat} / weapon {weapon} / signal {to, data} → 部屋の内容（lib/toon_room.php の toon_room_view）
  *    level {level} / start / finish … 部屋を仕切る人だけ → 部屋の内容
+ *    result {match} … 勝った人が送る。アビーを付けて、部屋の内容に abby を足して返す
  *    leave → {ok}
  *  名前は受け取らない。名義、なければ本名を DB から引く。自分宛ての情報（inbox）を渡すのは state のときだけ。
  *  エラー: {"error": "..."}（400 / 401 / 403 / 404 / 405 / 409 / 500）
@@ -17,6 +18,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/api.php';
 require_once __DIR__ . '/lib/toon_room.php';
+require_once __DIR__ . '/lib/casino.php';
 require_once __DIR__ . '/lib/turn.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -43,7 +45,7 @@ $choice = static fn(string $key, array $allowed): string => in_array($in[$key] ?
 $look = static fn(): int => is_int($in['look'] ?? null) && $in['look'] >= 0 && $in['look'] < TOON_LOOKS ? $in['look'] : toon_fail(400);
 
 if (!is_string($token) || !preg_match('/^[0-9a-f]{32}$/D', $token)
-    || !in_array($action, ['list', 'ice', 'create', 'join', 'leave', 'state', 'seat', 'weapon', 'level', 'start', 'finish', 'signal'], true)) {
+    || !in_array($action, ['list', 'ice', 'create', 'join', 'leave', 'state', 'seat', 'weapon', 'level', 'start', 'finish', 'signal', 'result'], true)) {
     toon_fail(400);
 }
 $peer = substr(hash('sha256', $token), 0, 12); // token そのものは、ほかの人に見せない
@@ -121,6 +123,7 @@ try {
         toon_fail(409, '対戦中です');
     }
 
+    $abby = [];
     switch ($action) {
         case 'seat':
             $seat = $in['seat'] ?? null;
@@ -139,11 +142,18 @@ try {
             $next['level'] = $choice('level', array_keys(TOON_POINTS));
             break;
         case 'start':
-            $next = toon_start($next, $players);
+            $next = ['at' => microtime(true), 'cpu' => $next['level'], 'won' => null, 'paid' => []] + toon_start($next, $players);
             $nextPhase = 'play';
             break;
         case 'finish':
             $nextPhase = 'wait';
+            break;
+        case 'result':
+            $won = ($in['match'] ?? null) === $s['match'] ? toon_win($next, $peer, microtime(true)) : null;
+            if ($won !== null) {
+                [$pt, $next] = $won;
+                $abby = casino_abby(casino_reward($pdo, $userId, 'toon', $pt));
+            }
             break;
         case 'signal':
             $to = array_search($in['to'] ?? null, array_column($players, 'peer', 'user_id'), true);
@@ -168,7 +178,7 @@ try {
     $inbox = $action === 'state' ? toon_inbox($pdo, $roomId, $userId) : [];
     $players = toon_room_players($pdo, $roomId);
     $pdo->commit();
-    api_ok(toon_room_view($roomId, $nextPhase, $next, $players, $userId, $inbox));
+    api_ok(toon_room_view($roomId, $nextPhase, $next, $players, $userId, $inbox) + $abby);
 } catch (Throwable $e) {
     toon_fail(500, config('debug') ? $e->getMessage() : '処理できませんでした');
 }

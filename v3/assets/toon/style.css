@@ -113,6 +113,15 @@ kbd { font: inherit; display: inline-block; border: 1px solid #99a; border-botto
 #trophy svg { width: 28px; height: 28px; vertical-align: middle; }
 #levels small { font-size: 11px; font-weight: 400; }
 #points { font-weight: 700; color: #b45309; }
+.abby-plus { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 4px 0; font-size: 26px; font-weight: 900; color: #b45309; pointer-events: none; }
+.abby-plus img, .abby-wallet img { width: 1.1em; height: 1.1em; }
+.abby-plus.flying { z-index: 5; margin: 0; color: #ffd45c; text-shadow: 0 2px 6px #000; transition: transform .7s cubic-bezier(.5, -.3, .8, .7); }
+.abby-wallet { position: fixed; z-index: 4; left: calc(56px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border: 2px solid #ffc93c; border-radius: 999px; background: #1f0a18; color: #ffc93c; font-size: 18px; font-variant-numeric: tabular-nums; pointer-events: none; animation: wallet-in .3s ease-out; }
+.abby-rate { margin: 4px 0; font-size: 13px; font-weight: 700; }
+.abby-coin { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -.24em; background: url("../abby.svg") center / contain no-repeat; }
+.abby-rate .tag { margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #fff1e2; color: #b45309; }
+@keyframes wallet-in { from { transform: translateY(-200%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .abby-wallet { animation: none; } }
 #ranking .tabs { display: flex; gap: 6px; margin: 8px 0; }
 #ranking .tabs button { flex: 1; min-height: 40px; border: 3px solid #e4e1d8; border-radius: 10px; font-weight: 700; }
 #ranking .tabs button[aria-pressed="true"] { border-color: var(--a); background: #fff1e2; }

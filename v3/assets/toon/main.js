@@ -802,7 +802,10 @@ function finish() {
   $('kills').textContent = `倒した数 ${killed}`;
   $('vignette').style.opacity = 0;
   show('result');
-  if (!sync && state.result.winner === 1) points?.win();
+  if (state.result.winner === 1) {
+    if (sync) points?.reward(room.claim());
+    else points?.win();
+  }
   stageShow.end(state);
 }
 
@@ -1123,6 +1126,7 @@ async function setupOnline(api) {
       const seats = [0, 1, 2, 3].map((seat) => { const p = r.seats.find((s) => s.seat === seat); return { seat, human: !!p, weapon: p?.weapon ?? S.WEAPON_IDS[(r.seed + seat) % 4] }; });
       pickLevel(r.level);
       releaseAll();
+      points?.clear();
       newMatch(createSync({ seat: mine.seat, seats, stage: r.stage, seed: r.seed, match: r.match, send: (seat, data, safe) => links.send(idOf.get(seat), data, safe) }), [0, 1, 2, 3].map((seat) => r.seats.find((s) => s.seat === seat)), r.seed);
       for (const [seat, id] of idOf) sync.open(seat, links.isOpen(id));
       $('change').hidden = true;

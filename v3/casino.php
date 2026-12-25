@@ -247,17 +247,16 @@ render_header('アビーカジノ', 'tools');
     </section>
 
     <?= sheet_open('casino-rates', 'ほかのゲームでもらえるアビー', true) ?>
-        <p>上限なしのゲームを除いて、今日はあと <span class="abby-amount"><?= abby_coin() ?> <b><?= number_format(casino_reward_left(db(), $uid)) ?></b></span></p>
         <ul class="casino-rates">
             <?php $double = casino_double_game(date('Y-m-d')); ?>
             <?php foreach (casino_games() as $key => $g): ?>
                 <li>
                     <span><a href="<?= h($g['href']) ?>"><?= h($g['name']) ?></a><?php if ($key === $double): ?> <span class="tag tag--mine">今日は2倍</span><?php endif; ?></span>
-                    <span><?= casino_rate_text($g) ?><small class="muted"><?= $g['max'] === null ? '上限なし' : '最大 ' . number_format(min(CASINO_REWARD_DAY, $g['max'] * ($key === $double ? 2 : 1))) ?></small></span>
+                    <span><?= casino_rate_text($g) ?><small class="muted"><?= $g['max'] === null ? '上限なし' : '最大 ' . number_format($g['max'] * ($key === $double ? 2 : 1)) ?></small></span>
                 </li>
             <?php endforeach; ?>
         </ul>
-        <p>カジノの参加報酬は1分で <span class="abby-amount"><?= abby_coin() ?> <?= number_format(CASINO_PLAY_RATE * 60) ?></span>、1日 <?= number_format(CASINO_PLAY_DAY) ?> まで</p>
+        <p>カジノの参加報酬は1分で <span class="abby-amount"><?= abby_coin() ?> <?= number_format(CASINO_PLAY_RATE * 60) ?></span></p>
     <?= sheet_close() ?>
 
     <?= sheet_open('casino-repay', '返済', true) ?>

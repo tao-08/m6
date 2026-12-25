@@ -5,7 +5,7 @@
  * =====================================================================
  *  リクエスト（POST, JSON。CSRF は X-CSRF-Token ヘッダー）: {"action": "...", ...}
  *    start   {level: "easy"|"normal"|"hard"|"max"} … CPU 戦の開始を $_SESSION['toon'] に記録する → {game}
- *    win     {game} … 勝ち。1つの開始につき1回だけ受け付ける → {points} + ランキング
+ *    win     {game} … 勝ち。1つの開始につき1回だけ受け付ける → {points, abby} + ランキング
  *    ranking {}     → ランキング（lib/toon.php の toon_rankings）
  *  エラー: {"error": "..."}（400 / 401 / 405 / 500）。SQL はすべてプリペアドステートメント。
  * =====================================================================
@@ -14,6 +14,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/api.php';
 require_once __DIR__ . '/lib/toon.php';
+require_once __DIR__ . '/lib/casino.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -41,9 +42,12 @@ try {
             if ($points === null) {
                 fail(400, 'ポイントを記録できませんでした');
             }
-            toon_add($pdo, $userId, $points); // 失敗したら例外になり、開始の記録は残る
+            $pdo->beginTransaction(); // 失敗したら例外になり、開始の記録は残る
+            toon_add($pdo, $userId, $points);
+            $abby = casino_reward($pdo, $userId, 'toon', $points);
+            $pdo->commit();
             unset($_SESSION['toon']); // 同じ人の通信はセッションのロックで1つずつ進むので、二重には足されない
-            api_ok(['points' => $points] + toon_rankings($pdo, $userId));
+            api_ok(['points' => $points] + toon_rankings($pdo, $userId) + casino_abby($abby));
 
         case 'ranking':
             api_ok(toon_rankings($pdo, $userId));

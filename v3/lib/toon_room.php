@@ -42,6 +42,23 @@ function toon_start(array $s, array $players): array
         'seats' => array_map(static fn($p) => ['seat' => $p['seat'], 'id' => $p['peer'], 'name' => $p['name'], 'weapon' => $p['weapon'], 'look' => $p['look']], $players)] + $s;
 }
 
+/** 通信対戦の勝ちを受け付けて [点数, 次の state]。受け付けないときは null。
+ *  勝ったチームは端末が知らせるので、1試合につき先に届いた1チームだけ、1人1回まで。相手チームに人がいれば「つよい」と同じ点数
+ *  shortcut: 時間を待って嘘の勝ちを送る人は防げない（CPU 戦と同じ）。問題になったら、両チームの結果がそろうのを待つ */
+function toon_win(array $s, string $peer, float $now): ?array
+{
+    $seat = array_column($s['seats'], 'seat', 'id')[$peer] ?? null;
+    if ($seat === null || !isset($s['at']) || $now - $s['at'] < TOON_SECONDS || in_array($seat, $s['paid'], true)) {
+        return null;
+    }
+    $team = intdiv($seat, 2);
+    if (($s['won'] ?? $team) !== $team) {
+        return null;
+    }
+    $versus = array_filter($s['seats'], static fn($p) => intdiv($p['seat'], 2) !== $team);
+    return [TOON_POINTS[$versus ? 'hard' : $s['cpu']], ['won' => $team, 'paid' => [...$s['paid'], $seat]] + $s];
+}
+
 /** 画面に返す内容。user_id は返さない */
 function toon_room_view(int $roomId, string $phase, array $s, array $players, int $userId, array $inbox): array
 {

@@ -20,13 +20,11 @@ const CASINO_LOAN = 10000;
 const CASINO_BET_MIN = 100;
 const CASINO_BET_MAX = 1000000;
 const CASINO_REWARD_MIN = 100;
-const CASINO_REWARD_DAY = 30000;
 // 参加報酬。カジノの1勝負が終わるたびに、前の勝負からの秒数に応じて付ける（ほかのゲームの約2倍。連打しても増えない）
 const CASINO_PLAY_RATE = 18; // 1秒あたり
 const CASINO_PLAY_GAP = 30;  // 1勝負で数える秒数の上限
-const CASINO_PLAY_DAY = 60000;
 /** アビーがもらえるほかのゲーム。額は 点数 × rate を CASINO_REWARD_MIN〜max に丸める。pt と abby は画面に出す「○pt＝コイン○」（abby が空なら1アビー、pt が null なら順位で決まる）。
- *  max が null のゲームは上限なしで、CASINO_REWARD_DAY にも数えない。
+ *  max は1回の上限（null は上限なし）。1日の上限はない。
  *  短く終わるゲームほど、1分あたりの額が低くなるように決めている */
 const CASINO_GAMES = [
     'block' => ['name' => 'ブロックパズル', 'href' => 'block', 'rate' => 0.08, 'max' => null, 'pt' => '12.5', 'abby' => ''],
@@ -35,6 +33,7 @@ const CASINO_GAMES = [
     'reversi' => ['name' => 'リバーシ', 'href' => 'reversi', 'rate' => 1.2, 'max' => 10000, 'pt' => '5', 'abby' => '6'],
     'daifugo' => ['name' => '大富豪', 'href' => 'daifugo', 'rate' => 1, 'max' => 20000, 'pt' => '5', 'abby' => '6〜10'], // ゲーム数で決まる倍率は dfg_save が掛ける
     'gakkiya' => ['name' => '楽器屋バイト', 'href' => 'gakkiya', 'rate' => 1, 'max' => 3000, 'pt' => null, 'abby' => '500〜3,000'], // 点数 = GKY_ABBY の額
+    'toon' => ['name' => 'スプラッシュトゥーン', 'href' => 'music_toon', 'rate' => 300, 'max' => 4500, 'pt' => '1', 'abby' => '300'], // 点数 = TOON_POINTS。勝ちだけ
 ];
 
 /** 絵柄 => [重み, 3つ揃いの倍率] */
@@ -510,21 +509,20 @@ function casino_double_game(string $date): string
     return $keys[intdiv(strtotime($date . ' UTC'), 86400) % count($keys)];
 }
 
-/** 今日すでに $used もらっている人に実際に付ける額。点数が0以下なら0 */
-function casino_reward_amount(string $game, int $score, int $used, bool $double): int
+/** 点数に応じて付ける額。点数が0以下なら0 */
+function casino_reward_amount(string $game, int $score, bool $double): int
 {
     if ($score <= 0) {
         return 0;
     }
     $g = CASINO_GAMES[$game];
-    $n = max(CASINO_REWARD_MIN, min($g['max'] ?? PHP_INT_MAX, (int)floor($score * $g['rate'] + 1e-7))) * ($double ? 2 : 1);
-    return $g['max'] === null ? $n : max(0, min($n, CASINO_REWARD_DAY - $used));
+    return max(CASINO_REWARD_MIN, min($g['max'] ?? PHP_INT_MAX, (int)floor($score * $g['rate'] + 1e-7))) * ($double ? 2 : 1);
 }
 
-/** 前の勝負から $elapsed 秒で、今日すでに $used もらっている人の参加報酬 */
-function casino_play_amount(int $elapsed, int $used): int
+/** 前の勝負から $elapsed 秒の参加報酬 */
+function casino_play_amount(int $elapsed): int
 {
-    return max(0, min(max(0, min($elapsed, CASINO_PLAY_GAP)) * CASINO_PLAY_RATE, CASINO_PLAY_DAY - $used));
+    return max(0, min($elapsed, CASINO_PLAY_GAP)) * CASINO_PLAY_RATE;
 }
 
 /** アビーのコイン */
@@ -568,17 +566,9 @@ function casino_lock(PDO $pdo, int $userId): ?array
     // INSERT IGNORE は重複時に共有ロックになり、同時の初回操作でデッドロックするので、排他ロックになる形にする
     $pdo->prepare('INSERT INTO casino_account (user_id, cash, updated_at) SELECT user_id, ?, NOW() FROM user_account WHERE user_id = ?
         ON DUPLICATE KEY UPDATE user_id = casino_account.user_id')->execute([CASINO_START, $userId]);
-    $st = $pdo->prepare('SELECT cash, debt, bonus_on, reward_on, reward_sum, play_at, play_sum FROM casino_account WHERE user_id = ? FOR UPDATE');
+    $st = $pdo->prepare('SELECT cash, debt, bonus_on, play_at FROM casino_account WHERE user_id = ? FOR UPDATE');
     $st->execute([$userId]);
     return $st->fetch() ?: null;
-}
-
-/** 今日、ほかのゲームであといくらもらえるか */
-function casino_reward_left(PDO $pdo, int $userId): int
-{
-    $st = $pdo->prepare('SELECT reward_sum FROM casino_account WHERE user_id = ? AND reward_on = ?');
-    $st->execute([$userId, date('Y-m-d')]);
-    return max(0, CASINO_REWARD_DAY - (int)$st->fetchColumn());
 }
 
 /** ほかのゲーム（CASINO_GAMES のキー）の点数に応じた報酬を付けて、付けた額を返す。呼び出し側のトランザクションがあればその中で動く。複数人には user_id の小さい順に呼ぶ */
@@ -593,12 +583,9 @@ function casino_reward(PDO $pdo, int $userId, string $game, int $score): int
     }
     try {
         $acc = casino_lock($pdo, $userId);
-        $today = date('Y-m-d');
-        $used = $acc !== null && $acc['reward_on'] === $today ? (int)$acc['reward_sum'] : 0;
-        $n = $acc === null ? 0 : casino_reward_amount($game, $score, $used, casino_double_game($today) === $game);
+        $n = $acc === null ? 0 : casino_reward_amount($game, $score, casino_double_game(date('Y-m-d')) === $game);
         if ($n > 0) {
-            $pdo->prepare('UPDATE casino_account SET cash = cash + ?, reward_on = ?, reward_sum = ?, updated_at = NOW() WHERE user_id = ?')
-                ->execute([$n, $today, $used + (CASINO_GAMES[$game]['max'] === null ? 0 : $n), $userId]);
+            $pdo->prepare('UPDATE casino_account SET cash = cash + ?, updated_at = NOW() WHERE user_id = ?')->execute([$n, $userId]);
         }
         if ($own) {
             $pdo->commit();
@@ -693,8 +680,8 @@ function casino_tx(PDO $pdo, int $userId, callable $fn): array
         $acc['cash'] = (int)$acc['cash'];
         $acc['debt'] = (int)$acc['debt'];
         $out = $fn($acc);
-        $pdo->prepare('UPDATE casino_account SET cash = ?, debt = ?, bonus_on = ?, play_at = ?, play_sum = ?, updated_at = NOW() WHERE user_id = ?')
-            ->execute([$acc['cash'], $acc['debt'], $acc['bonus_on'], $acc['play_at'], $acc['play_sum'], $userId]);
+        $pdo->prepare('UPDATE casino_account SET cash = ?, debt = ?, bonus_on = ?, play_at = ?, updated_at = NOW() WHERE user_id = ?')
+            ->execute([$acc['cash'], $acc['debt'], $acc['bonus_on'], $acc['play_at'], $userId]);
         if (isset($acc['month'])) {
             $pdo->prepare('INSERT INTO casino_month (user_id, month_start, score, updated_at) VALUES (?, ?, ?, NOW())
                 ON DUPLICATE KEY UPDATE score = score + VALUES(score), updated_at = VALUES(updated_at)')
@@ -736,10 +723,8 @@ function casino_pay(array &$acc, int $bet): void
 function casino_win(array &$acc, int $payout): void
 {
     $now = time();
-    $used = date('Y-m-d', (int)$acc['play_at']) === date('Y-m-d', $now) ? (int)$acc['play_sum'] : 0;
-    $acc['play'] = casino_play_amount($now - (int)$acc['play_at'], $used);
+    $acc['play'] = casino_play_amount($now - (int)$acc['play_at']);
     $acc['play_at'] = $now;
-    $acc['play_sum'] = $used + $acc['play'];
     $acc['cash'] += $payout + $acc['play'];
     $acc['month'] = ($acc['month'] ?? 0) + $payout;
 }

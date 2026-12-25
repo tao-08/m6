@@ -10,6 +10,7 @@
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/toon.php';
+require_once __DIR__ . '/lib/casino.php';
 $user = require_login();
 $st = db()->prepare('SELECT COALESCE(game_name, name) FROM user_account WHERE user_id = ?');
 $st->execute([(int)$user['user_id']]);
@@ -112,6 +113,7 @@ foreach (['bot', 'character', 'layout', 'lobby', 'music', 'net', 'notes', 'point
       <button type="button" data-l="hard" aria-pressed="false">つよい <small><?= TOON_POINTS['hard'] ?>P</small></button>
       <button type="button" data-l="max" aria-pressed="false">さいきょう <small><?= TOON_POINTS['max'] ?>P</small></button>
     </div>
+    <?= casino_rate_html('toon') ?>
     <p id="unsupported" role="alert" hidden>この端末のブラウザでは遊べません。</p>
     <button type="button" class="main" id="go" disabled>始める</button>
     <button type="button" id="online" hidden>友だちと対戦</button>

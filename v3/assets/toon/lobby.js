@@ -345,6 +345,10 @@ export function createLobby({ api, weapon, look, onIce, onRoom, onSignal, onMatc
       poll(); // 送った直後の state を予約する（通信は順番に流れる）
       await sent;
     },
+    // 勝ったことを知らせる。返事の abby が付いたアビー
+    async claim() {
+      return room ? call('result', { room: room.id, match: lastMatch }) : null;
+    },
     async finish() {
       if (room && room.host === room.me) await act('finish');
     },

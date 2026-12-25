@@ -15,6 +15,14 @@ check('強さの名前と試合の長さはゲームとそろっている', [arr
     str_contains((string)file_get_contents(__DIR__ . '/../assets/toon/sim.js'), 'MATCH_TIME = ' . TOON_SECONDS . ';')], [[], true]);
 
 echo "スプラッシュトゥーンの通信対戦の部屋\n";
+$seat = static fn(int $n) => ['seat' => $n, 'id' => "p$n"];
+$solo = ['seats' => [$seat(0), $seat(1)], 'at' => 1000.0, 'cpu' => 'max', 'won' => null, 'paid' => []];
+$versus = ['seats' => [$seat(0), $seat(2)]] + $solo;
+[$pt, $paid] = toon_win($solo, 'p0', 1120.0);
+check('通信対戦の勝ち: 相手が CPU ならその強さ、人なら「つよい」', [$pt, toon_win($versus, 'p2', 1120.0)[0]], [15, 7]);
+check('通信対戦の勝ち: 味方は受け取れて、同じ人は1回だけ', [toon_win($paid, 'p1', 1120.0)[0], toon_win($paid, 'p0', 1120.0)], [15, null]);
+check('通信対戦の勝ち: 両チームは受け取れない', toon_win(toon_win($versus, 'p0', 1120.0)[1], 'p2', 1120.0), null);
+check('通信対戦の勝ち: 早すぎる・席にいない', [toon_win($solo, 'p0', 1119.0), toon_win($solo, 'x', 1120.0)], [null, null]);
 check('空いた席は、人の少ないチームから埋める', array_map('toon_free_seat', [[], [0], [0, 2], [0, 2, 3], [2], [0, 1, 2, 3]]), [0, 2, 1, 1, 0, null]);
 $people = [['user_id' => 7, 'peer' => 'p7', 'seat' => 1, 'weapon' => 'bass', 'look' => 8, 'name' => 'あ'], ['user_id' => 5, 'peer' => 'p5', 'seat' => 2, 'weapon' => 'drum', 'look' => 0, 'name' => 'い']];
 check('仕切る人がいなくなったら、席の順で次の人', [toon_host(5, $people), toon_host(9, $people)], [5, 7]);
