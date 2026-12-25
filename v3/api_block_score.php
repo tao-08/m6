@@ -84,7 +84,7 @@ try {
             $monthBest = true;
         }
     }
-    $abby = casino_reward($pdo, $userId, intdiv($score, 10));
+    $abby = casino_reward($pdo, $userId, 'block', $score);
     $pdo->commit();
     $rankings = block_rankings($pdo, $userId);
 } catch (PDOException $e) {

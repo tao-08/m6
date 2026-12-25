@@ -20,6 +20,8 @@ const RV_WEIGHTS = [
     100, -20, 10,  5,  5, 10, -20, 100,
 ];
 const RV_EXACT_EMPTIES = 8; // 強いは、空きがこれ以下なら最後まで読む
+const RV_MASTER_SEC = 0.5;  // 最強が1手に使う時間
+const RV_MASTER_EMPTIES = 12; // 最強は、空きがこれ以下なら最後まで読む（時間内に終わらなければ途中の深さの手）
 
 function rv_new_board(): array
 {
@@ -99,10 +101,10 @@ function rv_count(array $b): array
     return [$n[1] ?? 0, $n[2] ?? 0];
 }
 
-/** 勝ちなら 石の差 × 強さ。負け・引き分けは 0 */
+/** 勝ちなら 石の差 × 強さ × 100。負け・引き分けは 0 */
 function rv_score(int $level, int $black, int $white): int
 {
-    return max(0, $black - $white) * $level;
+    return max(0, $black - $white) * $level * 100;
 }
 
 /** $side から見た盤の良さ（位置の重み + 打てる場所の数の差） */
@@ -148,9 +150,161 @@ function rv_search(array $b, int $side, int $depth, int $alpha, int $beta, bool 
     return $alpha;
 }
 
-/** コンピューター（白）の手。打てる場所があるときに呼ぶ。$level: 1=弱い 2=普通 3=強い */
+/* ---------- 最強。盤を整数2つ（自分の石・相手の石。ビット i = マス i）で持つ ---------- */
+
+/** 右シフト。PHP の >> は符号ビットを引き延ばすので、その分を消す */
+function rv_shr(int $x, int $n): int
+{
+    return ($x >> $n) & (PHP_INT_MAX >> ($n - 1));
+}
+
+function rv_bits(int $x): int
+{
+    return substr_count(decbin($x), '1');
+}
+
+/** $me が打てるマス */
+function rv_bit_moves(int $me, int $op): int
+{
+    $out = 0;
+    foreach ([1 => $op & 0x7E7E7E7E7E7E7E7E, 7 => $op & 0x7E7E7E7E7E7E7E7E, 9 => $op & 0x7E7E7E7E7E7E7E7E, 8 => $op] as $n => $m) {
+        $keep = PHP_INT_MAX >> ($n - 1);
+        $l = $m & ($me << $n);
+        $r = $m & ($me >> $n) & $keep;
+        for ($i = 0; $i < 5 && ($l | $r); $i++) {
+            $l |= $m & ($l << $n);
+            $r |= $m & ($r >> $n) & $keep;
+        }
+        $out |= ($l << $n) | (($r >> $n) & $keep);
+    }
+    return $out & ~($me | $op);
+}
+
+/** $at（ビット）に打ったときに返る石 */
+function rv_bit_flips(int $me, int $op, int $at): int
+{
+    $out = 0;
+    foreach ([1 => $op & 0x7E7E7E7E7E7E7E7E, 7 => $op & 0x7E7E7E7E7E7E7E7E, 9 => $op & 0x7E7E7E7E7E7E7E7E, 8 => $op] as $n => $m) {
+        $line = 0;
+        for ($p = $at << $n; $p & $m; $p <<= $n) {
+            $line |= $p;
+        }
+        if ($p & $me) {
+            $out |= $line;
+        }
+        $line = 0;
+        for ($p = rv_shr($at, $n); $p & $m; $p = rv_shr($p, $n)) {
+            $line |= $p;
+        }
+        if ($p & $me) {
+            $out |= $line;
+        }
+    }
+    return $out;
+}
+
+/** [角のビット, 斜め隣, 縦横の隣2つ] を4隅ぶん */
+function rv_corners(): array
+{
+    static $c = null;
+    return $c ??= array_map(static fn($q) => [1 << $q[0], 1 << $q[1], (1 << $q[2]) | (1 << $q[3])],
+        [[0, 9, 1, 8], [7, 14, 6, 15], [56, 49, 57, 48], [63, 54, 62, 55]]);
+}
+
+/** $me から見た良さ。打てる場所の差と角。角の隣は、その角が空いている間だけ損とみなす */
+function rv_bit_eval(int $me, int $op): int
+{
+    $v = 10 * (rv_bits(rv_bit_moves($me, $op)) - rv_bits(rv_bit_moves($op, $me)));
+    foreach (rv_corners() as [$corner, $x, $c]) {
+        if ($me & $corner) {
+            $v += 120;
+        } elseif ($op & $corner) {
+            $v -= 120;
+        } else {
+            $v += (($op & $x ? 50 : 0) - ($me & $x ? 50 : 0)) + 15 * (rv_bits($op & $c) - rv_bits($me & $c));
+        }
+    }
+    return $v;
+}
+
+/** αβ 探索。$until（hrtime）を過ぎたら例外で抜ける */
+function rv_bit_search(int $me, int $op, int $depth, int $alpha, int $beta, int $until, bool $passed = false): int
+{
+    static $order = null; // 重みの高いマスから調べる
+    $order ??= array_map(static fn($i) => 1 << $i, rv_order(range(0, 63)));
+    if ($depth <= 0) {
+        return rv_bit_eval($me, $op);
+    }
+    if ($depth > 2 && hrtime(true) > $until) {
+        throw new RuntimeException('時間切れ');
+    }
+    $moves = rv_bit_moves($me, $op);
+    if ($moves === 0) {
+        return $passed ? (rv_bits($me) - rv_bits($op)) * 1000 : -rv_bit_search($op, $me, $depth, -$beta, -$alpha, $until, true);
+    }
+    $next = [];
+    $sort = [];
+    foreach ($order as $at) {
+        if ($moves & $at) {
+            $f = rv_bit_flips($me, $op, $at);
+            $next[] = [$op & ~$f, $me | $f | $at];
+            if ($depth > 3) { // 深い所では、相手の打てる場所が少なくなる手から調べる
+                $sort[] = rv_bits(rv_bit_moves($op & ~$f, $me | $f | $at));
+            }
+        }
+    }
+    if ($sort) {
+        asort($sort);
+        $next = array_map(static fn($i) => $next[$i], array_keys($sort));
+    }
+    foreach ($next as [$a, $b]) {
+        $v = -rv_bit_search($a, $b, $depth - 1, -$beta, -$alpha, $until);
+        if ($v >= $beta) {
+            return $v;
+        }
+        $alpha = max($alpha, $v);
+    }
+    return $alpha;
+}
+
+/** 最強の手。浅い読みから始めて、時間内に読み終えた一番深い読みの手を返す */
+function rv_master(array $b, array $moves, float $sec = RV_MASTER_SEC): int
+{
+    $until = hrtime(true) + (int)($sec * 1e9);
+    $me = $op = 0;
+    foreach ($b as $i => $s) {
+        $me |= $s === 2 ? 1 << $i : 0;
+        $op |= $s === 1 ? 1 << $i : 0;
+    }
+    $empties = count(array_keys($b, 0, true));
+    shuffle($moves); // 同じ良さの手は毎回変える
+    $moves = rv_order($moves);
+    try {
+        for ($depth = 2; $depth <= $empties; $depth = $depth >= 4 && $empties <= RV_MASTER_EMPTIES && $depth < $empties ? $empties : $depth + 1) {
+            $best = -1000000;
+            $top = $moves[0];
+            foreach ($moves as $at) {
+                $f = rv_bit_flips($me, $op, 1 << $at);
+                $v = -rv_bit_search($op & ~$f, $me | $f | (1 << $at), $depth - 1, -1000000, -$best, $until);
+                if ($v > $best) {
+                    $best = $v;
+                    $top = $at;
+                }
+            }
+            $moves = [$top, ...array_diff($moves, [$top])]; // 良かった手から調べると、次の深さが速い
+        }
+    } catch (RuntimeException) {
+        // 読み終えた深さまでの手を使う
+    }
+    return $moves[0];
+}
+
+/** コンピューター（白）の手。打てる場所があるときに呼ぶ。$level: 1=弱い 2=普通 3=強い 4=最強 */
 function rv_cpu(array $b, int $level): int
 {
+    if ($level === 4) {
+        return rv_master($b, rv_legal($b, 2));
+    }
     $moves = rv_legal($b, 2);
     if ($level === 1) {
         return $moves[random_int(0, count($moves) - 1)];

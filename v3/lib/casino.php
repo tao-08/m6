@@ -19,9 +19,18 @@ const CASINO_BONUS = 1000;
 const CASINO_LOAN = 10000;
 const CASINO_BET_MIN = 100;
 const CASINO_BET_MAX = 1000000;
-const CASINO_REWARD_MIN = 500;
-const CASINO_REWARD_MAX = 5000;
+const CASINO_REWARD_MIN = 100;
 const CASINO_REWARD_DAY = 30000;
+/** アビーがもらえるほかのゲーム。額は 点数 × rate を CASINO_REWARD_MIN〜max に丸める。text は画面に出す式。
+ *  短く終わるゲームほど、1分あたりの額が低くなるように決めている */
+const CASINO_GAMES = [
+    'block' => ['name' => 'ブロックパズル', 'href' => 'block', 'rate' => 0.08, 'max' => 10000, 'text' => '点数 × 0.08'],
+    'intro' => ['name' => 'イントロクイズ', 'href' => 'intro', 'rate' => 0.25, 'max' => 5000, 'text' => '点数 × 0.25'],
+    'mines' => ['name' => 'マフスイーパー', 'href' => 'mines', 'rate' => 0.1, 'max' => 10000, 'text' => '点数 × 0.1'],
+    'reversi' => ['name' => 'リバーシ', 'href' => 'reversi', 'rate' => 1.2, 'max' => 10000, 'text' => '点数 × 1.2'],
+    'daifugo' => ['name' => '大富豪', 'href' => 'daifugo', 'rate' => 1, 'max' => 20000, 'text' => '点数 × 1.2〜2'], // ゲーム数で決まる倍率は dfg_save が掛ける
+    'gakkiya' => ['name' => '楽器屋バイト', 'href' => 'gakkiya', 'rate' => 1, 'max' => 3000, 'text' => '順位で 500〜3,000'], // 点数 = GKY_ABBY の額
+];
 
 /** 絵柄 => [重み, 3つ揃いの倍率] */
 const CASINO_SLOT = ['pick' => [7, 4], 'stick' => [5, 10], 'mic' => [4, 18], 'muff' => [2, 75], 'strat' => [1, 300], 'centaur' => [1, 1000]];
@@ -449,10 +458,35 @@ function casino_cc_payout(array $dealer, array $player, int $bet): int
 
 /* ---------- ほかのゲームの報酬 ---------- */
 
-/** 今日すでに $used もらっている人に実際に付ける額 */
-function casino_reward_amount(int $amount, int $used): int
+/** 公開しているゲーム。楽器屋バイトの部員対戦は、lib/gakkiya.php が入ってから数える */
+function casino_games(): array
 {
-    return $amount <= 0 ? 0 : max(0, min(max(CASINO_REWARD_MIN, min(CASINO_REWARD_MAX, $amount)), CASINO_REWARD_DAY - $used));
+    return is_file(__DIR__ . '/gakkiya.php') ? CASINO_GAMES : array_diff_key(CASINO_GAMES, ['gakkiya' => 1]);
+}
+
+/** その日（Y-m-d）に2倍になるゲーム。毎日1つずつ順に回る */
+function casino_double_game(string $date): string
+{
+    $keys = array_keys(casino_games());
+    return $keys[intdiv(strtotime($date . ' UTC'), 86400) % count($keys)];
+}
+
+/** 今日すでに $used もらっている人に実際に付ける額。点数が0以下なら0 */
+function casino_reward_amount(string $game, int $score, int $used, bool $double): int
+{
+    if ($score <= 0) {
+        return 0;
+    }
+    $g = CASINO_GAMES[$game];
+    $n = max(CASINO_REWARD_MIN, min($g['max'], (int)floor($score * $g['rate'] + 1e-7)));
+    return max(0, min($double ? $n * 2 : $n, CASINO_REWARD_DAY - $used));
+}
+
+/** ゲームの開始画面に出す倍率 */
+function casino_rate_html(string $game): string
+{
+    return '<p class="small abby-rate">' . h(CASINO_GAMES[$game]['text']) . ' アビー'
+        . (casino_double_game(date('Y-m-d')) === $game ? ' <span class="tag tag--mine label-inline">今日は2倍</span>' : '') . '</p>';
 }
 
 /** API の返事に足すキー。n = 0 なら何も足さない */
@@ -482,10 +516,18 @@ function casino_lock(PDO $pdo, int $userId): ?array
     return $st->fetch() ?: null;
 }
 
-/** ほかのゲームの報酬を付けて、付けた額を返す。呼び出し側のトランザクションがあればその中で動く。複数人には user_id の小さい順に呼ぶ */
-function casino_reward(PDO $pdo, int $userId, int $amount): int
+/** 今日、ほかのゲームであといくらもらえるか */
+function casino_reward_left(PDO $pdo, int $userId): int
 {
-    if ($amount <= 0) {
+    $st = $pdo->prepare('SELECT reward_sum FROM casino_account WHERE user_id = ? AND reward_on = ?');
+    $st->execute([$userId, date('Y-m-d')]);
+    return max(0, CASINO_REWARD_DAY - (int)$st->fetchColumn());
+}
+
+/** ほかのゲーム（CASINO_GAMES のキー）の点数に応じた報酬を付けて、付けた額を返す。呼び出し側のトランザクションがあればその中で動く。複数人には user_id の小さい順に呼ぶ */
+function casino_reward(PDO $pdo, int $userId, string $game, int $score): int
+{
+    if ($score <= 0) {
         return 0;
     }
     $own = !$pdo->inTransaction();
@@ -496,7 +538,7 @@ function casino_reward(PDO $pdo, int $userId, int $amount): int
         $acc = casino_lock($pdo, $userId);
         $today = date('Y-m-d');
         $used = $acc !== null && $acc['reward_on'] === $today ? (int)$acc['reward_sum'] : 0;
-        $n = $acc === null ? 0 : casino_reward_amount($amount, $used);
+        $n = $acc === null ? 0 : casino_reward_amount($game, $score, $used, casino_double_game($today) === $game);
         if ($n > 0) {
             $pdo->prepare('UPDATE casino_account SET cash = cash + ?, reward_on = ?, reward_sum = ?, updated_at = NOW() WHERE user_id = ?')
                 ->execute([$n, $today, $used + $n, $userId]);
@@ -513,13 +555,13 @@ function casino_reward(PDO $pdo, int $userId, int $amount): int
     }
 }
 
-/** 対戦の報酬。[user_id => 額] を付けて、state['abby'] に入れる形を返す */
-function casino_reward_many(PDO $pdo, array $amounts): array
+/** 対戦の報酬。[user_id => 点数] に応じて付けて、state['abby'] に入れる形を返す */
+function casino_reward_many(PDO $pdo, string $game, array $scores): array
 {
-    ksort($amounts); // 口座のロックを user_id 順にする（デッドロック防止）
+    ksort($scores); // 口座のロックを user_id 順にする（デッドロック防止）
     $by = [];
-    foreach ($amounts as $userId => $amount) {
-        $by[$userId] = casino_reward($pdo, $userId, $amount);
+    foreach ($scores as $userId => $score) {
+        $by[$userId] = casino_reward($pdo, $userId, $game, $score);
     }
     return ['key' => bin2hex(random_bytes(8)), 'by' => $by];
 }

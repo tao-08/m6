@@ -49,6 +49,7 @@ render_header('大富豪', 'tools');
 <div id="dfg" class="dfg-app" data-room="<?= $roomId ?>" data-rules="<?= h(json_encode($rules, JSON_UNESCAPED_UNICODE)) ?>">
     <?php if (!$roomId): ?>
         <button type="button" class="btn btn--primary" data-sheet-open="dfg-create"><?= icon('add') ?> 部屋を作成</button>
+        <?= casino_rate_html('daifugo') ?>
         <ul class="dfg-rooms" id="dfg-rooms" aria-label="待機中の部屋"></ul>
         <p class="muted small" id="dfg-empty" hidden>待機中の部屋はありません</p>
     <?php endif; ?>

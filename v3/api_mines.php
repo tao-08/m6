@@ -112,7 +112,7 @@ try {
                 if ($won) {
                     $pdo->beginTransaction();
                     [$best, $monthBest] = solo_save_best($pdo, 'mines', $userId, $score);
-                    $abby = casino_reward($pdo, $userId, intdiv($score, 2));
+                    $abby = casino_reward($pdo, $userId, 'mines', $score);
                     $pdo->commit();
                 }
                 $g['over'] = true;

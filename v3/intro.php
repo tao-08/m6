@@ -13,6 +13,7 @@
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/intro.php';
+require_once __DIR__ . '/lib/casino.php';
 $user = require_login();
 
 $pdo = db();
@@ -49,6 +50,7 @@ render_header('イントロクイズ', 'tools');
                 <div><dt>ベスト</dt><dd data-mine="best"><?= intro_mine_html($rankingData['mine']) ?></dd></div>
             </dl>
             <button type="button" class="btn btn--primary intro-big intro-start" data-act="start"<?= $count < INTRO_MIN_SONGS ? ' disabled' : '' ?>><?= icon('play_arrow') ?> 開始</button>
+            <?= casino_rate_html('intro') ?>
             <!-- 範囲の小窓を開く。押すと小窓が開くだけなので操作ボタン扱い（data-tip は付けない） -->
             <button type="button" class="btn btn--ghost btn--sm intro-scope" data-act="scope" aria-haspopup="dialog">
                 <?= icon('tune') ?><span data-scope-label>すべて</span><span class="intro-scope__count"><span data-count><?= number_format($count) ?></span>曲</span>

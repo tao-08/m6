@@ -6,7 +6,7 @@
  *  盤と点数はサーバーが $_SESSION['reversi'] に持つ（ブラウザからは打つ場所だけを受け取る）。ルールは lib/reversi.php。
  *
  *  リクエスト（POST, JSON。CSRF は X-CSRF-Token ヘッダー）: {"action": "...", ...}
- *    start {level: 1|2|3}   … 対局を始める → view
+ *    start {level: 1|2|3|4}  … 対局を始める → view
  *    move  {game, n, at}    … 人が打つ（n = これまでの人の手数）→ view + steps
  *    state {}               … 今の対局 → view。無ければ {view: null}
  *    quit  {}               … 対局をやめる → {view: null}
@@ -52,7 +52,7 @@ try {
     switch ($body['action'] ?? null) {
         case 'start':
             $level = $body['level'] ?? null;
-            if (!in_array($level, [1, 2, 3], true)) {
+            if (!in_array($level, [1, 2, 3, 4], true)) {
                 fail(400, '送信内容が正しくありません');
             }
             $g = ['id' => bin2hex(random_bytes(16)), 'level' => $level, 'board' => rv_new_board(), 'n' => 0, 'over' => false, 'result' => null];
@@ -78,7 +78,7 @@ try {
                 // 保存に失敗したら、状態を進めずエラーにする
                 db()->beginTransaction();
                 [$best, $monthBest] = solo_save_best(db(), 'reversi', $userId, $score);
-                $abby = $black > $white ? casino_reward(db(), $userId, $score * 25) : 0;
+                $abby = $black > $white ? casino_reward(db(), $userId, 'reversi', $score) : 0;
                 db()->commit();
                 $g['result'] = ['black' => $black, 'white' => $white, 'outcome' => $black > $white ? 'win' : ($black < $white ? 'lose' : 'draw'),
                     'score' => $score, 'best' => $best, 'month_best' => $monthBest];

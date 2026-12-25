@@ -123,8 +123,16 @@ foreach (range(2, 14) as $r) {
 check('どの数字・側でも期待値 0.97', $worst < 0.00001, true);
 
 // ほかのゲームの報酬
-check('報酬: 0以下は0、500〜5000に丸める', array_map(static fn($a) => casino_reward_amount($a, 0), [-5, 0, 1, 500, 1234, 9000]), [0, 0, 500, 500, 1234, 5000]);
-check('報酬: 1日の残り枠で切る', [casino_reward_amount(5000, 28000), casino_reward_amount(100, 29900), casino_reward_amount(500, 30000), casino_reward_amount(500, 31000)], [2000, 100, 0, 0]);
+check('報酬: 0点以下は0、100〜上限に丸める', array_map(static fn($a) => casino_reward_amount('block', $a, 0, false), [-5, 0, 1, 40000, 1000000]), [0, 0, 100, 3200, 10000]);
+check('報酬: ゲームごとの倍率', [casino_reward_amount('intro', 6000, 0, false), casino_reward_amount('mines', 26667, 0, false), casino_reward_amount('reversi', 6000, 0, false),
+    casino_reward_amount('daifugo', 1, 0, false), casino_reward_amount('daifugo', 3600, 0, false), casino_reward_amount('daifugo', 30000, 0, false), casino_reward_amount('gakkiya', 3000, 0, false)], [1500, 2666, 7200, 100, 3600, 20000, 3000]);
+check('報酬: 2倍の日は丸めたあとに2倍', [casino_reward_amount('block', 1, 0, true), casino_reward_amount('block', 1000000, 0, true), casino_reward_amount('block', 1000000, 25000, true)], [200, 20000, 5000]);
+$cycle = array_map(static fn($i) => casino_double_game(date('Y-m-d', strtotime("2026-12-25 +$i day"))), range(0, count(casino_games()) - 1));
+sort($cycle);
+$gameKeys = array_keys(casino_games());
+sort($gameKeys);
+check('2倍のゲームは毎日替わり、ひと回りで全部に当たる', $cycle, $gameKeys);
+check('報酬: 1日の残り枠で切る', [casino_reward_amount('block', 90000, 28000, false), casino_reward_amount('block', 1, 29950, false), casino_reward_amount('block', 1, 30000, false), casino_reward_amount('block', 1, 31000, false)], [2000, 50, 0, 0]);
 check('報酬の返事は本人の分だけ', [casino_abby_view(['abby' => ['key' => 'k', 'by' => [10 => 500, 20 => 0]]], 10), casino_abby_view(['abby' => ['key' => 'k', 'by' => [10 => 500]]], 20),
     casino_abby_view([], 10), casino_abby(0, 'k')], [['abby' => ['n' => 500, 'key' => 'k']], [], [], []]);
 check('商品は29点で、スロットの絵柄 muff strat centaur を含む', [count(CASINO_ITEMS), isset(CASINO_ITEMS['muff'], CASINO_ITEMS['strat'], CASINO_ITEMS['centaur'])], [29, true]);

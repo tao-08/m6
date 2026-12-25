@@ -5,10 +5,10 @@ declare(strict_types=1);
 require_once __DIR__ . '/../lib/reversi_vs.php';
 
 echo "リバーシの対戦\n";
-check('強さ: 記録なし・N=1', [rvv_power(null, 0), rvv_power(null, 5), rvv_power(1, 1)], [4, 4, 6]);
-check('強さ: N=3', array_map(static fn($r) => rvv_power($r, 3), [1, 2, 3]), [6, 5, 4]);
-check('強さ: N=7 の境目', array_map(static fn($r) => rvv_power($r, 7), [3, 4, 5, 6]), [6, 5, 5, 4]);
-check('最弱の対人でもコンピューター戦の最強より高い', rvv_power(null, 0) > 3, true);
+check('強さ: 記録なし・N=1', [rvv_power(null, 0), rvv_power(null, 5), rvv_power(1, 1)], [5, 5, 7]);
+check('強さ: N=3', array_map(static fn($r) => rvv_power($r, 3), [1, 2, 3]), [7, 6, 5]);
+check('強さ: N=7 の境目', array_map(static fn($r) => rvv_power($r, 7), [3, 4, 5, 6]), [7, 6, 6, 5]);
+check('最弱の対人でもコンピューター戦の最強より高い', rvv_power(null, 0) > 4, true);
 
 $s = rvv_start([10 => 4, 20 => 6], 1000);
 check('開始の形', [$s['phase'], $s['turn'], $s['n'], $s['at'], $s['board'] === rv_new_board()], ['play', 1, 0, 1000, true]);
@@ -26,11 +26,11 @@ $passed = rvv_move(['board' => $board] + $s, 0, 2000);
 check('相手が打てなければパスして自分の番のまま', [$passed['phase'], $passed['turn'], $passed['pass']], ['play', 1, 2]);
 $end = rvv_move($passed, 58, 3000);
 check('両者とも打てなければ終局。点数は石の差 × 負けた側の強さ', [$end['phase'], $end['result']['winner'], $end['result']['reason'], $end['result']['score'],
-    $end['result']['score'] === ($end['result']['black'] - $end['result']['white']) * 6], ['end', 1, 'count', 36, true]);
+    $end['result']['score'] === ($end['result']['black'] - $end['result']['white']) * 600], ['end', 1, 'count', 3600, true]);
 
 $win = rvv_finish($after, 1, 'resign');   // 黒 4 白 1
 $lose = rvv_finish($after, 2, 'resign');
-check('降参: 勝っている側の勝ち・負けている側の勝ち（最低 1）', [$win['result']['score'], $lose['result']['score']], [18, 4]);
+check('降参: 勝っている側の勝ち・負けている側の勝ち（最低でも1石差）', [$win['result']['score'], $lose['result']['score']], [1800, 400]);
 check('引き分けは 0 点', rvv_finish($s, 0, 'count')['result']['score'], 0);
 
 $here = [1 => false, 2 => false];

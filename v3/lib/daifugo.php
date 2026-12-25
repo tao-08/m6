@@ -732,7 +732,7 @@ function dfg_finish(array $s): array
 {
     $result = [];
     foreach ($s['place'] as $seat => $place) {
-        $gain = 4 - $place;
+        $gain = (4 - $place) * 1000;
         $s['points'][$seat] += $gain;
         $result[] = ['seat' => $seat, 'place' => $place, 'gain' => $gain, 'points' => $s['points'][$seat]];
     }
@@ -747,14 +747,13 @@ function dfg_finish(array $s): array
     return ['phase' => $end ? 'end' : 'result', 'field' => null, 'turn' => null, 'result' => $result] + $s;
 }
 
-/** 対戦の結果から今月の score に足す数。[user_id => 自分より点数が低い席の数]（0 は入れない） */
+/** 対戦の結果から今月の score に足す数。[user_id => 点数の合計]（0 は入れない） */
 function dfg_month_gains(array $s): array
 {
     $out = [];
     foreach ($s['seats'] as $seat => $uid) {
-        $n = count(array_filter($s['points'], static fn($p) => $p < $s['points'][$seat]));
-        if ($uid !== null && $n > 0) {
-            $out[$uid] = $n;
+        if ($uid !== null && $s['points'][$seat] > 0) {
+            $out[$uid] = $s['points'][$seat];
         }
     }
     return $out;
@@ -986,13 +985,13 @@ function dfg_save(PDO $pdo, int $roomId, array $room, array &$state): int
     $ended = $state['phase'] === 'end' && $room['state']['phase'] !== 'end';
     if ($ended) {
         $gains = dfg_month_gains($state);
-        $amounts = [];
-        foreach ($state['seats'] as $uid) {
+        $scores = [];
+        foreach ($state['seats'] as $seat => $uid) {
             if ($uid !== null) {
-                $amounts[$uid] = 500 + 1500 * ($gains[$uid] ?? 0);
+                $scores[$uid] = max(1, (int)round($state['points'][$seat] * (1 + 0.2 * $state['games']))); // 長い対戦ほど倍率が高い。0点でも最低額
             }
         }
-        $state['abby'] = casino_reward_many($pdo, $amounts);
+        $state['abby'] = casino_reward_many($pdo, 'daifugo', $scores);
     }
     $pdo->prepare('UPDATE daifugo_room SET version = ?, phase = ?, state = ?, updated_at = NOW() WHERE room_id = ?')
         ->execute([$v, $state['phase'], json_encode($state, JSON_THROW_ON_ERROR), $roomId]);

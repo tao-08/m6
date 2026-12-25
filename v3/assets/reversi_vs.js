@@ -137,7 +137,7 @@
       const power = box.querySelector('[data-power]');
       power.hidden = me === null || side === me;
       power.textContent = `×${seat.power}`;
-      power.dataset.tip = `勝つと石の差×${seat.power}点`;
+      power.dataset.tip = `勝つと石の差×${seat.power * 100}点`;
       box.querySelector('[data-away]').hidden = !(playing && seat.away);
       box.querySelector('[data-count]').textContent = board.filter((s) => s === side).length;
       box.classList.toggle('is-turn', playing && cur.turn === side);

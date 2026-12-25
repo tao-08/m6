@@ -182,7 +182,7 @@ try {
             // 最後の問: ランキングに載るラウンドなら自己ベストを保存する（保存に失敗したら、状態を進めずエラーにする）
             $pdo->beginTransaction();
             [$best, $monthBest] = $r['ranked'] ? intro_save_best($pdo, $userId, $r['score'], $r['correct']) : [false, false];
-            $abby = casino_reward($pdo, $userId, intdiv($r['score'], 2));
+            $abby = casino_reward($pdo, $userId, 'intro', $r['score']);
             $pdo->commit();
             unset($_SESSION['intro']);
             api_ok(['finished' => true, 'best' => $best, 'month_best' => $monthBest] + $out + intro_rankings($pdo, $userId) + casino_abby($abby, $r['id']));

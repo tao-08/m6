@@ -13,6 +13,7 @@
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/block.php';
+require_once __DIR__ . '/lib/casino.php';
 $user = require_login();
 
 $rankingData = block_rankings(db(), (int)$user['user_id']); // ベストスコア・月間・先月の1位（partials/ranking_card.php が出す）
@@ -52,6 +53,7 @@ render_header('ブロックパズル', 'tools');
                 <!-- 開始前 / 一時停止 / ゲームオーバーの表示（JS が hidden を切り替える） -->
                 <div class="block-overlay" data-screen="ready">
                     <button type="button" class="btn btn--primary block-big" data-act="start"><?= icon('play_arrow') ?> 開始</button>
+                    <?= casino_rate_html('block') ?>
                 </div>
                 <div class="block-overlay" data-screen="paused" hidden>
                     <p class="block-overlay__title">一時停止</p>

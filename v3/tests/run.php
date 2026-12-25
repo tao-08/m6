@@ -1654,7 +1654,7 @@ check('♦3スタート: 交換後の持ち主から', dfg_act(dfg_act($sw, 0, '
 $s = dfg_deal(['game' => 2, 'games' => 3, 'rules' => $dfgOn, 'seats' => [null, null, null, null], 'points' => [0, 0, 0, 0], 'prev' => [1, 2, 3, 4]], 0);
 check('♦3スタート: 2ゲーム目も', [$s['phase'], in_array(26, $s['hands'][$s['turn']], true)], ['play', true]);
 $s = $dfgPlay($dfg([[10], [], [], [6, 7]], ['place' => [null, 1, 2, null]]), [10]);
-check('順位点と最下位', [$s['phase'], $s['points'], array_column($s['result'], 'gain')], ['result', [1, 3, 2, 0], [3, 2, 1, 0]]);
+check('順位点と最下位', [$s['phase'], $s['points'], array_column($s['result'], 'gain')], ['result', [1000, 3000, 2000, 0], [3000, 2000, 1000, 0]]);
 $s = $dfg($h, ['seats' => [1, 2, null, null]]);
 $aw = [false, false, false, false];
 check('時間切れ: 人は 30000ms（親は一番弱い1枚）', [dfg_step($s, 29999, $aw), dfg_step($s, 30000, $aw)['last']['cards']], [null, [0]]);
@@ -1662,7 +1662,7 @@ check('時間切れ: 離れた人は 5000ms', [dfg_step($s, 4999, [true] + $aw),
 check('人が全員離れていたら計り直すだけ', dfg_step($s, 99999, [true, true, false, false]), ['at' => 99999] + $s);
 $cpu = ['turn' => 2, 'rules' => ['skip5' => false, 'bomb12' => false] + $dfgOn] + $s; // CPU が親で出して、そのまま次の番になる
 check('CPU は 1500ms', [dfg_step($cpu, 1499, $aw), dfg_step($cpu, 1500, $aw)['turn']], [null, 3]);
-check('月間に足す数（CPU も数える・0 は書かない）', dfg_month_gains(['seats' => [7, 8, null, 9], 'points' => [9, 5, 5, 0]]), [7 => 3, 8 => 1]);
+check('月間に足す数（CPU と 0 点は書かない）', dfg_month_gains(['seats' => [7, 8, null, 9], 'points' => [9000, 5000, 5000, 0]]), [7 => 9000, 8 => 5000]);
 $dfgPl = [['user_id' => 1, 'seat' => 0, 'age' => 0, 'name' => 'a'], ['user_id' => 2, 'seat' => 1, 'age' => 40, 'name' => 'b']];
 $v = dfg_view($dfg([[0], [11], [24], [37]], ['seats' => [1, 2, null, null]]), $dfgPl, 1, 0);
 check('view: 自分の札だけ', [$v['hand'], array_column($v['seats'], 'count'), preg_match('/\b(11|24|37)\b/', json_encode([$v['hand'], $v['playable'], $v['field'], $v['last'], $v['swap'], $v['got'], $v['seats']]))], [[0], [1, 1, 1, 1], 0]);
@@ -1783,7 +1783,7 @@ check('エンペラー: 出せる組に入る', in_array($emp, array_column(dfg_
 // ---- 下剋上
 $low = ['prev' => [4, 1, 2, 3], 'game' => 2];
 $s = $dfgPlay($dfg([[10], [1, 2], [3, 4], [6, 7]], $low), [10]);
-check('下剋上: その場で終わり順位が逆（都落ちより優先）', [$s['phase'], $s['place'], $s['points'], $s['last']['note'], $s['hands'][1]], ['result', [1, 4, 3, 2], [3, 0, 1, 2], '下剋上', [1, 2]]);
+check('下剋上: その場で終わり順位が逆（都落ちより優先）', [$s['phase'], $s['place'], $s['points'], $s['last']['note'], $s['hands'][1]], ['result', [1, 4, 3, 2], [3000, 0, 1000, 2000], '下剋上', [1, 2]]);
 $s = $dfgPlay($dfg([[10], [], [3, 4], [6, 7]], ['prev' => [4, 3, 2, 1], 'place' => [null, 4, null, null]] + $low), [10]);
 check('下剋上: 先に付いた順位も上書き', $s['place'], [1, 2, 3, 4]);
 check('下剋上: 大貧民でなければ普通', $dfgPlay($dfg([[10], [1, 2], [3, 4], [6, 7]], ['prev' => [1, 4, 2, 3], 'game' => 2]), [10])['phase'], 'play');
@@ -1843,7 +1843,7 @@ for ($t = 0; $t < 100; $t++) {
             break;
         }
     }
-    if ($s === null || $s['phase'] !== 'end' || $s['game'] !== 5 || array_sum($s['points']) !== 30) {
+    if ($s === null || $s['phase'] !== 'end' || $s['game'] !== 5 || array_sum($s['points']) !== 30000) {
         $dfgBad++;
     }
 }

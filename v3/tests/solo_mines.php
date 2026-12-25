@@ -34,6 +34,6 @@ check('開き済みと地雷は開けない', mines_open([3 => true], 4, 3, [2 =
 check('勝ち', mines_won($new, 4, 3, 1), true);
 check('まだ勝ちでない', mines_won([2 => 1], 4, 3, 1), false);
 
-check('点数: 0 秒は満点', mines_score(1, 0), 1000);
-check('点数: par 秒は半分', mines_score(3, 600), 5000);
+check('点数: 0 秒は満点', mines_score(1, 0), 6000);
+check('点数: par 秒は半分', mines_score(3, 600), 100000);
 check('点数: 長くても 1 以上', mines_score(1, 1e9), 1);

@@ -3,13 +3,14 @@
  * =====================================================================
  *  reversi.php — 一人用リバーシ（tools.php から入る）
  * =====================================================================
- *  自分が黒で先手、相手はコンピューター（弱い・普通・強い）。勝つと 石の差 × 強さ が点数。
+ *  自分が黒で先手、相手はコンピューター（弱い・普通・強い・最強）。勝つと 石の差 × 強さ × 100 が点数。
  *  盤と点数は api_reversi.php、画面の動きは assets/reversi.js。ここでは枠とランキングを出すだけ（POST を受けない）。
  * =====================================================================
  */
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/solo_game.php';
+require_once __DIR__ . '/lib/casino.php';
 $user = require_login();
 
 $rankingData = solo_rankings(db(), 'reversi', (int)$user['user_id']);
@@ -26,11 +27,12 @@ render_header('リバーシ', 'tools');
         <?php $reversiTab = 'reversi'; require __DIR__ . '/partials/reversi_tabs.php'; ?>
         <div class="rv-setup" data-setup>
             <div class="tabs tabs--filter" role="radiogroup" aria-label="強さ">
-                <?php foreach ([1 => '弱い', 2 => '普通', 3 => '強い'] as $level => $label): ?>
+                <?php foreach ([1 => '弱い', 2 => '普通', 3 => '強い', 4 => '最強'] as $level => $label): ?>
                     <label class="tab"><input type="radio" name="level" value="<?= $level ?>"<?= $level === 2 ? ' checked' : '' ?>><?= h($label) ?></label>
                 <?php endforeach; ?>
             </div>
             <button type="button" class="btn btn--primary solo-big" data-act="start" disabled><?= icon('play_arrow') ?> 開始</button>
+            <?= casino_rate_html('reversi') ?>
         </div>
         <div class="solo-stats" data-stats hidden>
             <span class="rv-count" data-side="1"><span class="rv-chip rv-chip--black" aria-hidden="true"></span><span class="solo-sr">黒</span><span data-count>2</span></span>

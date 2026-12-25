@@ -2170,7 +2170,7 @@ CREATE TABLE eat_hours_usage (
 --  daifugo_room   … 部屋。state は対戦の状態の JSON。version は state が変わるたびに増える
 --  daifugo_player … 部屋にいる人（CPU は行を持たない）
 --  daifugo_chat   … 部屋の中の発言（migrations/183）
---  daifugo_month  … 部員ごと・月ごとの負かした人数の合計
+--  daifugo_month  … 部員ごと・月ごとの点数の合計
 -- ---------------------------------------------------------------------
 CREATE TABLE daifugo_room (
     room_id    INT UNSIGNED NOT NULL AUTO_INCREMENT,

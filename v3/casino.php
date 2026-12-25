@@ -53,6 +53,7 @@ render_header('アビーカジノ', 'tools');
             <div class="casino-money__debt" data-debt-box hidden><dt>借金</dt><dd data-debt></dd></div>
         </dl>
         <div class="casino-wallet__acts">
+            <button type="button" class="icon-btn icon-btn--lg" data-sheet-open="casino-rates" aria-label="ほかのゲームでもらえるアビー" title="ほかのゲームでもらえるアビー"><?= icon('info') ?></button>
             <button type="button" class="btn casino-go" data-act="bonus" hidden><?= icon('redeem') ?> ボーナス 1,000</button>
             <button type="button" class="btn" data-act="borrow" hidden>10,000 借りる</button>
             <button type="button" class="btn" data-act="repay-open" hidden>返済</button>
@@ -213,6 +214,19 @@ render_header('アビーカジノ', 'tools');
             <p class="game-ranking__last muted small" data-rank-last hidden></p>
         </div>
     </section>
+
+    <?= sheet_open('casino-rates', 'ほかのゲームでもらえるアビー', true) ?>
+        <p>今日はあと <b><?= number_format(casino_reward_left(db(), $uid)) ?></b> アビー</p>
+        <ul class="casino-rates">
+            <?php $double = casino_double_game(date('Y-m-d')); ?>
+            <?php foreach (casino_games() as $key => $g): ?>
+                <li>
+                    <span><a href="<?= h($g['href']) ?>"><?= h($g['name']) ?></a><?php if ($key === $double): ?> <span class="tag tag--mine">今日は2倍</span><?php endif; ?></span>
+                    <span><?= h($g['text']) ?><small class="muted">最大 <?= number_format(min(CASINO_REWARD_DAY, $g['max'] * ($key === $double ? 2 : 1))) ?></small></span>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    <?= sheet_close() ?>
 
     <?= sheet_open('casino-repay', '返済', true) ?>
         <label class="field">返済額

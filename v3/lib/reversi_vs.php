@@ -19,10 +19,10 @@ const RVV_AWAY_MS = 5000;
 const RVV_AWAY_SEC = 15;  // これより長く通信がなければ離席
 const RVV_ALIVE_SEC = 30; // これより長く通信がない人しかいない部屋は一覧に出さない
 
-/** 相手を倒したときの倍率。コンピューター戦（1〜3倍）より必ず高い */
-const RVV_POWERS = [4, 5, 6];
+/** 相手を倒したときの倍率。コンピューター戦（1〜4倍）より必ず高い */
+const RVV_POWERS = [5, 6, 7];
 
-/** 自己ベストの順位が上の 1/3 なら 6、2/3 なら 5、それ以外と記録なしは 4 */
+/** 自己ベストの順位が上の 1/3 なら 7、2/3 なら 6、それ以外と記録なしは 5 */
 function rvv_power(?int $rank, int $total): int
 {
     if ($rank === null) {
@@ -42,11 +42,11 @@ function rvv_start(array $powers, int $now): array
         'board' => rv_new_board(), 'turn' => 1, 'at' => $now, 'last' => null, 'pass' => null, 'n' => 0, 'start' => $now];
 }
 
-/** 終局。点数は勝った側だけ（石の差 × 負けた側の強さ）。降参では石の差が負でも最低 1 */
+/** 終局。点数は勝った側だけ（石の差 × 負けた側の強さ × 100）。降参では石の差が負でも最低 1 */
 function rvv_finish(array $s, int $winner, string $reason): array
 {
     [$black, $white] = rv_count($s['board']);
-    $score = $winner === 0 ? 0 : max(1, $winner === 1 ? $black - $white : $white - $black) * $s['power'][3 - $winner];
+    $score = $winner === 0 ? 0 : max(1, $winner === 1 ? $black - $white : $white - $black) * $s['power'][3 - $winner] * 100;
     $s['phase'] = 'end';
     $s['result'] = ['winner' => $winner, 'reason' => $reason, 'black' => $black, 'white' => $white,
         'score' => $score, 'best' => false, 'month_best' => false];
@@ -182,11 +182,11 @@ function rvv_save(PDO $pdo, int $roomId, array $room, array $state): array
                 [$state['result']['best'], $state['result']['month_best']] = solo_save_best($pdo, 'reversi', $uid, $score);
             }
         }
-        $amounts = [];
+        $scores = [];
         foreach ($state['seats'] as $side => $uid) {
-            $amounts[$uid] = $side === $winner ? $score * 25 : CASINO_REWARD_MIN;
+            $scores[$uid] = $side === $winner ? $score : 1; // 負けと引き分けは最低額
         }
-        $state['abby'] = casino_reward_many($pdo, $amounts);
+        $state['abby'] = casino_reward_many($pdo, 'reversi', $scores);
     }
     $v = $room['v'] + 1;
     $pdo->prepare('UPDATE reversi_room SET version = ?, phase = ?, state = ?, updated_at = NOW() WHERE room_id = ?')

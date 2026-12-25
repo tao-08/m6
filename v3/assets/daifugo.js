@@ -415,8 +415,8 @@
     const rows = [...cur.result].sort((a, b) => a.place - b.place).map((r) => el('li', `dfg-row${r.seat === cur.me ? ' is-me' : ''}`,
       el('b', '', `${r.place}位`),
       el('span', 'dfg-name', cur.seats[r.seat].name),
-      !end && el('span', 'muted small', `+${r.gain}`),
-      el('b', 'dfg-points', `${r.points}点`)));
+      !end && el('span', 'muted small', `+${r.gain.toLocaleString()}`),
+      el('b', 'dfg-points', `${r.points.toLocaleString()}点`)));
     const panel = el('div', 'card dfg-panel',
       el('h2', 'dfg-title', end ? '最終結果' : `ゲーム ${cur.game}/${cur.games}`),
       cur.last?.note === '下剋上' && el('span', 'dfg-tags', tag('下剋上', 'tag--plan')),

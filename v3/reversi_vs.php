@@ -10,6 +10,7 @@
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/solo_game.php';
+require_once __DIR__ . '/lib/casino.php';
 $user = require_login();
 
 $roomId = max(0, (int)filter_input(INPUT_GET, 'room', FILTER_VALIDATE_INT));
@@ -28,6 +29,7 @@ render_header('リバーシ', 'tools');
         <?php if (!$roomId): ?>
             <?php $reversiTab = 'reversi_vs'; require __DIR__ . '/partials/reversi_tabs.php'; ?>
             <button type="button" class="btn btn--primary solo-big rv-create" data-act="create"><?= icon('add') ?> 部屋を作成</button>
+            <?= casino_rate_html('reversi') ?>
             <ul class="rv-rooms" data-rooms aria-label="部屋"></ul>
             <p class="muted small rv-empty" data-empty hidden>部屋はありません</p>
         <?php else: ?>

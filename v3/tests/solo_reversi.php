@@ -22,9 +22,25 @@ $pass[2] = $pass[56] = 1;
 check('相手が打てなければパス', [array_column($steps, 'pass'), $over], [[2], false]);
 [, $steps, $over] = rv_turn(rv_put($pass, 1, 0), 1, 58);
 check('両者とも打てなければ終局', [count($steps), $over], [1, true]);
-check('点数（勝ち・負け・引き分け）', [rv_score(3, 40, 24), rv_score(3, 24, 40), rv_score(2, 32, 32)], [48, 0, 0]);
+check('点数（勝ち・負け・引き分け）', [rv_score(3, 40, 24), rv_score(3, 24, 40), rv_score(2, 32, 32)], [4800, 0, 0]);
 $after = rv_put($start, 1, 19);
-check('CPU の手はどの強さでも合法', array_map(static fn($l) => in_array(rv_cpu($after, $l), rv_legal($after, 2), true), [1, 2, 3]), [true, true, true]);
+check('CPU の手はどの強さでも合法', array_map(static fn($l) => in_array(rv_cpu($after, $l), rv_legal($after, 2), true), [1, 2, 3, 4]), [true, true, true, true]);
+// 最強の盤（ビット）の計算が、配列の計算と同じになる
+$same = true;
+for ($g = 0; $g < 5; $g++) {
+    for ($bb = rv_new_board(), $side = 1, $passes = 0; $passes < 2; $side = 3 - $side) {
+        [$me, $op] = array_map(static fn($s) => array_reduce(array_keys($bb, $s, true), static fn($x, $i) => $x | 1 << $i, 0), [$side, 3 - $side]);
+        $bits = static fn(array $list) => array_reduce($list, static fn($x, $i) => $x | 1 << $i, 0);
+        $legal = rv_legal($bb, $side);
+        $same = $same && rv_bit_moves($me, $op) === $bits($legal);
+        foreach ($legal as $at) {
+            $same = $same && rv_bit_flips($me, $op, 1 << $at) === $bits(rv_flips($bb, $side, $at));
+        }
+        $passes = $legal ? 0 : $passes + 1;
+        $bb = $legal ? rv_put($bb, $side, $legal[array_rand($legal)]) : $bb;
+    }
+}
+check('最強: ビットの計算が配列と一致', $same, true);
 
 // 1 局を最後まで（黒は弱い: 白黒を入れ替えて rv_cpu に打たせる）
 $b = $start;

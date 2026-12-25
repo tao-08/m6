@@ -21,7 +21,6 @@ require_once __DIR__ . '/lib/api.php';
 require_once __DIR__ . '/lib/intro.php'; // intro_points
 require_once __DIR__ . '/lib/chord.php';
 require_once __DIR__ . '/lib/solo_game.php';
-require_once __DIR__ . '/lib/casino.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -89,7 +88,6 @@ try {
     if ($out['finished']) { // 保存に失敗したら、状態を進めずエラーにする（セッションを書く前に保存する）
         db()->beginTransaction();
         [$out['best'], $out['month_best']] = solo_save_best(db(), 'chord', $userId, $r['score']);
-        $out += casino_abby(casino_reward(db(), $userId, intdiv($r['score'], 2)), $r['id']);
         db()->commit();
     }
     $r['last'] = ['q' => $i, 'out' => $out];
