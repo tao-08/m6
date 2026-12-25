@@ -34,6 +34,7 @@ $groups = [
     ],
     'サイト' => [
         ['admin_maintenance', 'build', 'メンテナンス'],
+        ['admin_cpu', 'monitoring', 'CPUの強さアンケート'],
     ],
     '一括処理' => [
         ['intro_previews', 'headphones', '試聴の一括調査'],

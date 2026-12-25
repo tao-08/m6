@@ -21,6 +21,13 @@ svg { fill: currentColor; }
 #mute { position: fixed; z-index: 3; right: calc(8px + env(safe-area-inset-right)); top: calc(8px + env(safe-area-inset-top)); width: 40px; height: 40px; border-radius: 50%; background: #fffc; }
 #mute svg { width: 24px; height: 24px; vertical-align: middle; }
 #mute .off, #mute[aria-pressed="true"] .on { display: none; }
+/* 観戦: 照準や体力は出さず、下に視点のボタンを並べる */
+body.watch :is(#cross, #charge, #mark, .gauge, #back) { display: none; }
+#watchbar { position: fixed; z-index: 3; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 8px; }
+#watchbar[hidden] { display: none; }
+#watchbar button { padding: 10px 16px; border: 0; border-radius: 999px; background: #fffc; color: var(--ink); font: inherit; font-weight: 700; white-space: nowrap; }
+#watchbar button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+#watchbar button:disabled { opacity: .5; }
 #mute[aria-pressed="true"] .off { display: inline; }
 
 #top { position: absolute; left: 50%; transform: translateX(-50%); top: calc(6px + env(safe-area-inset-top)); width: min(360px, 100% - 112px); text-align: center; }

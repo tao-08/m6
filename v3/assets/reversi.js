@@ -61,12 +61,18 @@
     if (v && v.over) showResult(v);
   }
 
+  let fbGame = null;
   function showResult(v) {
     const r = v.result;
     $('[data-title]').textContent = TITLES[r.outcome];
     $('[data-score]').textContent = r.outcome === 'win' ? Ranking.fmt(r.score) : '';
     $('[data-best]').textContent = Ranking.bestText(r);
     $('[data-rank]').textContent = Ranking.rankText(v);
+    if (v.game !== fbGame) { // 同じ対局を映し直しても、記録は1回
+      fbGame = v.game;
+      app.querySelector('.cpu-fb')?.remove();
+      $('[data-act="again"]').before(cpuMatch('reversi', v.level, r.outcome, `${r.black}-${r.white}`));
+    }
     if (rankBox) Ranking.render(rankBox, v);
   }
 

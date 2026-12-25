@@ -18,7 +18,7 @@ $shownName = (string)$st->fetchColumn(); // 名義、なければ本名
 
 // import の先にも ?v=更新時刻 を付ける。付けないと .htaccess の1年キャッシュで、直しても古いファイルが混ざる
 $imports = [];
-foreach (['bot', 'character', 'layout', 'lobby', 'music', 'net', 'notes', 'points', 'settings', 'show', 'sim', 'smooth', 'stage', 'stages', 'sync', 'vendor/three.core', 'vendor/three.module'] as $f) {
+foreach (['bot', 'character', 'layout', 'lobby', 'music', 'net', 'notes', 'points', 'settings', 'show', 'sim', 'smooth', 'stage', 'stages', 'sync', 'watch', 'vendor/three.core', 'vendor/three.module'] as $f) {
     $imports["./assets/toon/$f.js"] = './' . asset_url("assets/toon/$f.js");
 }
 ?>
@@ -35,6 +35,7 @@ foreach (['bot', 'character', 'layout', 'lobby', 'music', 'net', 'notes', 'point
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= asset_url('assets/toon/style.css') ?>">
+    <link rel="stylesheet" href="<?= asset_url('assets/cpu_match.css') ?>">
     <link rel="stylesheet" href="<?= asset_url('assets/toon/lobby.css') ?>">
     <script type="importmap"><?= json_encode(['imports' => $imports], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
 </head>
@@ -137,6 +138,12 @@ foreach (['bot', 'character', 'layout', 'lobby', 'music', 'net', 'notes', 'point
   </div>
 </section>
 
+<div id="watchbar" hidden>
+  <button type="button" id="watchTop" aria-pressed="false">真上から</button>
+  <button type="button" id="watchNext">次の人</button>
+  <button type="button" id="watchEnd">観戦を終える</button>
+</div>
+
 <section class="screen" id="ranking" hidden>
   <div class="panel">
     <h2>ランキング</h2>
@@ -188,6 +195,7 @@ foreach (['bot', 'character', 'layout', 'lobby', 'music', 'net', 'notes', 'point
   </div>
 </section>
 
+<script src="<?= asset_url('assets/cpu_match.js') ?>" defer></script>
 <script type="module" src="<?= asset_url('assets/toon/main.js') ?>"></script>
 </body>
 </html>

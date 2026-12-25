@@ -220,8 +220,9 @@
     await gameEnd.finish();
     ending = false;
     if (dead) return;
-    render();
     const mine = cur.phase === 'end' && cur.result.find((r) => r.seat === cur.me);
+    feedback = mine && cur.seats.some((s) => s.cpu) ? cpuMatch('daifugo', '', { 1: 'win', 4: 'lose' }[mine.place] || 'draw', `${mine.place}位 ${mine.points}点`) : null;
+    render();
     if (mine) gameEnd.result({ 1: 'win', 4: 'lose' }[mine.place] || 'draw', `${mine.place}位`);
   }
 
@@ -460,6 +461,7 @@
     return [el('div', 'card dfg-panel', ruleTags(cur.games, cur.rules, true), el('ul', 'dfg-rows', ...rows), actions)];
   }
 
+  let feedback = null; // この画面で終わりを見た CPU 戦のスライダー。描き直しても同じものを置く
   function resultView() {
     const end = cur.phase === 'end';
     const rows = [...cur.result].sort((a, b) => a.place - b.place).map((r) => el('li', `dfg-row${r.seat === cur.me ? ' is-me' : ''}`,
@@ -471,6 +473,7 @@
       el('h2', 'dfg-title', end ? '最終結果' : `ゲーム ${cur.game}/${cur.games}`),
       cur.last?.note === '下剋上' && el('span', 'dfg-tags', tag('下剋上', 'tag--plan')),
       el('ol', 'dfg-rows', ...rows));
+    if (end && feedback) panel.append(feedback);
     if (end) panel.append(el('div', 'dfg-actions', cur.member && button('again', 'btn btn--primary', () => act('again'), icon('restart_alt'), 'もう一度'), homeLink()));
     else panel.append(timeBar());
     return [panel];

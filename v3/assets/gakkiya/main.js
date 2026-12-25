@@ -392,6 +392,8 @@ function begin() {
   const styles = ['delivery', 'tackle', 'badge'], level = document.querySelector('#level input:checked').value;
   memories = [null, ...styles.map((_, i) => createMemory(seed + i + 1, styles[(i + (seed >>> 0)) % 3], level))];
   effects = []; shake = 0; countdown = 3; acc = 0;
+  cpuLevel = level;
+  document.querySelector('.cpu-fb')?.remove();
   releaseInput();
   document.activeElement?.blur();
   setMode('count');
@@ -410,10 +412,18 @@ function finish() {
   }));
   releaseInput();
   setMode('result');
+  askCpu(WATCH ? '' : cpuLevel, rank);
+}
+// CPU がいた試合だけ、強さの感想を聞く
+function askCpu(level, rank) {
+  if (!level || document.querySelector('.cpu-fb')) return; // 記録は1試合に1回
+  const result = rank[me] === 1 ? 'win' : rank[me] === 4 ? 'lose' : 'draw';
+  $('again').before(window.cpuMatch('gakkiya', level, result, `${rank[me]}位 ${game.players[me].money}円`));
 }
 // ---------- 対戦 ----------
 const LATE = 20000; // 開始からこれより後は、新しく試合を始めない
 let sent = false, ended = false;
+let cpuLevel = ''; // この試合の CPU の強さ。CPU がいなければ空
 
 function stopRoom(message) {
   net?.stop();
@@ -429,6 +439,7 @@ function onSync(res) {
     me = res.me;
     names = res.names.map((name, i) => (i === me ? 'あなた' : name ?? 'CPU'));
     session = new Session({ me, seed: res.seed, level: res.level, humans: res.names.map((n) => n !== null) });
+    cpuLevel = res.names.includes(null) ? res.level : '';
   }
   session.away = res.away;
   session.setHost(res.host, res.epoch);

@@ -45,7 +45,7 @@ $choice = static fn(string $key, array $allowed): string => in_array($in[$key] ?
 $look = static fn(): int => is_int($in['look'] ?? null) && $in['look'] >= 0 && $in['look'] < TOON_LOOKS ? $in['look'] : toon_fail(400);
 
 if (!is_string($token) || !preg_match('/^[0-9a-f]{32}$/D', $token)
-    || !in_array($action, ['list', 'ice', 'create', 'join', 'leave', 'state', 'seat', 'weapon', 'level', 'start', 'finish', 'signal', 'result'], true)) {
+    || !in_array($action, ['list', 'ice', 'create', 'join', 'leave', 'state', 'seat', 'weapon', 'level', 'start', 'finish', 'signal', 'result', 'watch', 'snap'], true)) {
     toon_fail(400);
 }
 $peer = substr(hash('sha256', $token), 0, 12); // token そのものは、ほかの人に見せない
@@ -76,6 +76,26 @@ try {
     }
 
     $roomId = is_string($in['room'] ?? null) && preg_match('/^[1-9][0-9]{0,8}$/D', $in['room']) ? (int)$in['room'] : toon_fail(400);
+    if ($action === 'watch' || $action === 'snap') { // 観戦。部屋を仕切る人が snap で状況を置き、部員はだれでも watch で受け取る
+        $st = $pdo->prepare('SELECT phase, state, watch_data, watched_at >= NOW() - INTERVAL 5 SECOND AS watched FROM toon_room WHERE room_id = ?');
+        $st->execute([$roomId]);
+        $r = $st->fetch() ?: toon_fail(404, '部屋がなくなりました');
+        $s = json_decode((string)$r['state'], true, 16, JSON_THROW_ON_ERROR);
+        if ($action === 'snap') {
+            if ($s['host'] !== $userId || $r['phase'] !== 'play') {
+                toon_fail(403, '送れません');
+            }
+            $data = $in['data'] ?? null;
+            if (is_string($data) && strlen($data) <= TOON_WATCH_BYTES) {
+                $pdo->prepare('UPDATE toon_room SET watch_data = ? WHERE room_id = ?')->execute([$data, $roomId]);
+            }
+            api_ok(['watched' => (bool)$r['watched']]);
+        }
+        $pdo->prepare('UPDATE toon_room SET watched_at = NOW() WHERE room_id = ? AND (watched_at IS NULL OR watched_at <= NOW() - INTERVAL 2 SECOND)')->execute([$roomId]);
+        api_ok(['phase' => $r['phase'], 'match' => $s['match'], 'stage' => $s['stage'], 'seed' => $s['seed'],
+            'seats' => array_map(static fn($p) => ['seat' => $p['seat'], 'name' => $p['name'], 'weapon' => $p['weapon'], 'look' => $p['look']], $s['seats']),
+            'data' => $r['phase'] === 'play' ? $r['watch_data'] : null]);
+    }
     if ($action === 'join') {
         $pdo->prepare('DELETE FROM toon_player WHERE user_id = ? AND room_id <> ?')->execute([$userId, $roomId]);
     }

@@ -85,5 +85,7 @@ render_header('大富豪', 'tools');
 <script src="<?= asset_url('assets/game_end.js') ?>" defer></script>
 <script src="<?= asset_url('assets/ranking.js') ?>" defer></script>
 <?php if ($roomId): ?><script src="<?= asset_url('assets/versus_chat.js') ?>" defer></script><?php endif; ?>
+<link rel="stylesheet" href="<?= asset_url('assets/cpu_match.css') ?>">
+<script src="<?= asset_url('assets/cpu_match.js') ?>" defer></script>
 <script src="<?= asset_url('assets/daifugo.js') ?>" defer></script>
 <?php render_footer();

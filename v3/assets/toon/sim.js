@@ -397,7 +397,7 @@ function beam(state, p, w) {
   if (victim) damage(state, victim, w.damage + (w.damageMax - w.damage) * charge, p);
 }
 
-function stepBullet(state, b) {
+export function stepBullet(state, b) {
   const w = WEAPONS[b.weapon];
   const { boxes, cellH, loft } = STAGES[state.stage];
   b.px = b.x; b.py = b.y; b.pz = b.z;

@@ -1880,6 +1880,9 @@ check('大富豪: 猶予のあとは 5 秒', [dfg_step($late, 104999, $gone), df
 unset($g['start']);
 check('大富豪: start の無い部屋は今までどおり', [dfg_step($g, 4999, $gone), dfg_step($g, 5000, $gone) !== null], [null, true]);
 
+require_once __DIR__ . '/../lib/cpu_match.php';
+check('CPU戦の記録: 決めた形だけ受け付ける', [cpu_match_valid('toon', 'max', 'win', '52%-38%'), cpu_match_valid('daifugo', '', 'draw', '2位'), cpu_match_valid('toon', 'x', 'win', ''), cpu_match_valid('mines', '', 'win', ''), cpu_match_valid('reversi', '2', 'x', ''), cpu_match_valid('reversi', '2', 'lose', str_repeat('a', 31))], [true, true, false, false, false, false]);
+
 require __DIR__ . '/solo_chord.php';
 require __DIR__ . '/solo_reversi.php';
 require __DIR__ . '/solo_reversi_vs.php';

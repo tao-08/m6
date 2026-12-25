@@ -6,6 +6,7 @@
 // ・どの端末でも自分は players[0]・チーム1。席 s の人は手元の番号 s ^ 自分の席 で、チーム2の端末は
 //   世界を180度回して持つ(ステージは点対称)。通信に載せるのは回す前の座標・席・チーム
 import * as S from './sim.js';
+import { packGrid } from './watch.js';
 
 const LAYER = S.NX * S.NZ, MS = S.DT * 1000;
 const EVERY = 3;      // 何刻みごとに送るか(20Hz)。通信量はほぼ回数で決まる
@@ -39,6 +40,7 @@ export function createSync({ seat, seats, stage, seed, match, send }) {
   }]));
   let t0 = null, go = null, tick = 0, since = null, beat = -Infinity, last = null, clock = 0;
   let marks = [], events = [], claims = [], past = [];
+  let shots = [], shotId = 0; // 観戦者に見せる、直近の撃った出来事
 
   const net = state.net = {
     owned: [true, false, false, false], by: 0, settled: false,
@@ -314,6 +316,8 @@ export function createSync({ seat, seats, stage, seed, match, send }) {
     all((p) => {
       p.queue = p.queue.filter((q) => { if (state.phase !== 'last' && q.tick > tick - p.delay) return true; play(q); return false; });
     });
+    for (const e of state.events) if (e.type === 'shot') shots.push({ ...outgoing(e), id: ++shotId });
+    if (shots.length > 40) shots = shots.slice(-40);
     if (state.phase === 'last') {
       last ??= clock;
       all((p) => say(p, { k: 'done', n: p.sent }, false));
@@ -321,8 +325,24 @@ export function createSync({ seat, seats, stage, seed, match, send }) {
     }
   }
 
+  /** 観戦者へ送る状況。席の順で、席0の端末から見た向きにそろえる */
+  function snapshot() {
+    const grid = new Uint8Array(CELLS);
+    for (let i = 0; i < CELLS; i++) if (state.grid[i]) grid[cell(i)] = side(state.grid[i]);
+    const [none, a, b] = state.counts, r = state.result;
+    return {
+      p: state.phase, c: round(state.countdown), t: round(state.time), g: packGrid(grid), n: flip ? [none, b, a] : [none, a, b], s: shots,
+      r: r && flip ? { winner: r.winner && 3 - r.winner, a: r.b, b: r.a } : r,
+      pl: [0, 1, 2, 3].map((s) => {
+        const p = state.players[local(s)];
+        return [round(p.x * sign), round(p.y), round(p.z * sign), round(p.vx * sign), round(p.vz * sign), round(wrap(p.yaw + turn)), round(p.pitch),
+          +p.alive | p.dive << 1 | p.submerged << 2 | p.grounded << 3 | (p.invuln > 0) << 4, Math.ceil(p.hp)];
+      }),
+    };
+  }
+
   return {
-    state, wait, due, rest, step, receive,
+    state, wait, due, rest, step, receive, snapshot,
     open(s, on) {
       const p = peers.get(s);
       if (!p) return;
