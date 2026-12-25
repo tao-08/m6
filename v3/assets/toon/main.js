@@ -1139,6 +1139,11 @@ async function setupOnline(api) {
   backToRoom = () => { room.finish(); leaveMatch(); $('start').hidden = true; room.show(); };
   $('online').hidden = false;
   $('online').addEventListener('click', () => { unlockAudio(); sideways(() => { $('start').hidden = true; room.open(); }); });
+  if (new URLSearchParams(location.search).has('room')) { // 「待機中」から戻ってきた。音は最初に触れたときに出せるようになる
+    $('start').hidden = true;
+    room.open();
+    addEventListener('pointerdown', unlockAudio, { once: true });
+  }
 }
 
 newMatch();

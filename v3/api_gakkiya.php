@@ -61,6 +61,7 @@ function gky_reply(PDO $pdo, int $roomId, array $s, array $players, int $me, int
         'msgs' => $msgs, 'result' => $s['result'] ?? null];
     if ($s['phase'] === 'end') {
         $res['ranking'] = ranking_payload($pdo, 'gakkiya_month', 'gakkiya_month', '', $userId);
+        $res += casino_abby_view($s, $userId);
     }
     api_ok($res);
 }
@@ -178,6 +179,9 @@ try {
             $room = gky_save($pdo, $roomId, $room, $s);
             $players = gky_players($pdo, $roomId);
             $pdo->commit();
+            // 開始できる人が画面を見ていなければ知らせる
+            versus_push('gakkiya', $roomId, array_values(array_intersect([gky_starter($players)], versus_away_users($players, $userId))), 'join',
+                array_column($players, 'name', 'user_id')[$userId] . 'が入室しました');
             gky_leave_waiting($pdo, $userId, $roomId);
         } else {
             $pdo->commit();

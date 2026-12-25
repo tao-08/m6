@@ -10,6 +10,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/versus.php';
+require_once __DIR__ . '/casino.php';
 
 const GKY_SEATS = 4;
 const GKY_LEVELS = ['easy' => 'よわい', 'normal' => 'ふつう', 'hard' => 'つよい'];
@@ -19,6 +20,7 @@ const GKY_RESULT_WAIT_MS = 10000; // 最初の結果からこれだけ待って�
 const GKY_MAX_MS = 300000;       // 開始からこれだけたったら記録せず終える
 const GKY_SEND_MAX = 6;
 const GKY_BODY_MAX = 8000;       // バイト
+const GKY_ABBY = [3000, 2000, 1000, 500]; // 金額の順位ごとのアビー
 
 /** 空いている最小の席。満席なら null */
 function gky_free_seat(array $taken): ?int
@@ -144,7 +146,7 @@ function gky_view(array $s, array $players, int $userId): array
         $me = $mine ? $p['seat'] : $me;
     }
     return ['phase' => $s['phase'], 'me' => $me, 'canStart' => $s['phase'] === 'wait' && $me !== null && $me === gky_starter($players),
-        'level' => $s['level'], 'seats' => $seats];
+        'level' => $s['level'], 'seats' => $seats] + casino_abby_view($s, $userId);
 }
 
 /* ---------------------------------------------------------------------
@@ -175,6 +177,15 @@ function gky_save(PDO $pdo, int $roomId, array $room, array $state): array
 {
     $v = $room['v'] + 1;
     $ended = $state['phase'] === 'end' && $room['state']['phase'] !== 'end';
+    if ($ended && $state['result']['counted']) {
+        $money = $state['result']['money'];
+        $amounts = [];
+        foreach (gky_players($pdo, $roomId) as $p) {
+            $mine = $money[$p['seat']];
+            $amounts[$p['user_id']] = GKY_ABBY[count(array_filter($money, static fn($n) => $n > $mine))];
+        }
+        $state['abby'] = casino_reward_many($pdo, 'gakkiya', $amounts);
+    }
     $pdo->prepare('UPDATE gakkiya_room SET version = ?, phase = ?, state = ?, updated_at = NOW() WHERE room_id = ?')
         ->execute([$v, $state['phase'], json_encode($state, JSON_THROW_ON_ERROR), $roomId]);
     if ($ended) {

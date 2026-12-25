@@ -113,7 +113,8 @@ export function createLobby({ api, weapon, look, onIce, onRoom, onSignal, onMatc
   const wait = el('p', { className: 'lb-note', textContent: '開始を待っています' });
   const roomPanel = el('div', { className: 'panel' },
     el('div', { className: 'lb-teams' }, ...teams),
-    weaponRow, levelRow, start, wait);
+    weaponRow, levelRow, start, wait,
+    el('a', { className: 'lb-away', href: 'tools?tab=game', textContent: '待機したまま戻る' }));
 
   const back = button({ className: 'lb-back' });
   back.setAttribute('aria-label', '戻る');
@@ -231,7 +232,7 @@ export function createLobby({ api, weapon, look, onIce, onRoom, onSignal, onMatc
     const at = epoch;
     try {
       if (room) {
-        const next = await call('state', { room: room.id });
+        const next = await call('state', { room: room.id, hidden: document.hidden });
         if (at === epoch) apply(next);
       } else {
         const { rooms } = await call('list');
@@ -310,7 +311,7 @@ export function createLobby({ api, weapon, look, onIce, onRoom, onSignal, onMatc
     none.hidden = true;
     panels();
     call('ice').then((r) => onIce(r.iceServers)).catch(() => {}); // 通信は順番に流れるので、部屋に入る前に届く。届かなければ直接つなぐ
-    const saved = load('sessionStorage', 'toon_room');
+    const saved = new URLSearchParams(location.search).get('room') || load('sessionStorage', 'toon_room');
     if (!room && saved) { // 再読み込み。まだ席があれば部屋に戻る
       const at = epoch;
       try {
@@ -318,17 +319,22 @@ export function createLobby({ api, weapon, look, onIce, onRoom, onSignal, onMatc
         if (at === epoch) { epoch++; mode = 'room'; apply(next); panels(); }
       } catch (e) {
         if (e.status) save('sessionStorage', 'toon_room', '');
+        // 通知や「待機中」から別のタブで開いた: 同じ部屋に入り直す
+        if (e.status === 403 && new URLSearchParams(location.search).has('room')) await enter('join', { room: saved });
       }
     }
     poll();
   }
 
-  addEventListener('pagehide', () => {
-    if (!room || room.phase === 'play') return; // 対戦中の再読み込みは同じ席に戻す
-    const body = JSON.stringify({ action: 'leave', token, room: room.id });
+  // ページを離れても退出しない。ほかのページでは versus_wait.js が待機を続け、続かなければ部屋の API が外す
+  addEventListener('pageshow', (e) => { if (e.persisted) poll(); });
+  // 画面を閉じる直前に、見ていないことを伝える（通知が届くように）
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) { poll(); return; }
+    if (room?.phase !== 'wait') return;
+    const body = JSON.stringify({ action: 'state', token, room: room.id, hidden: true });
     fetch(api, { method: 'POST', headers: HEADERS, body, keepalive: true }).catch(() => {});
   });
-  addEventListener('pageshow', (e) => { if (e.persisted) poll(); });
 
   return {
     open,

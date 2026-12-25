@@ -6,7 +6,7 @@
  *  リクエスト（POST, JSON。CSRF は X-CSRF-Token ヘッダー）: {"action": "...", "token": タブごとの乱数, "room": 部屋の番号, …}
  *    list → {rooms}
  *    ice  → {iceServers} … 中継の接続情報（lib/turn.php の turn_ice）。中継が使えなければ空
- *    create {weapon, look} / join {weapon, look} / state / seat {seat} / weapon {weapon} / signal {to, data} → 部屋の内容（lib/toon_room.php の toon_room_view）
+ *    create {weapon, look} / join {weapon, look} / state {hidden} / seat {seat} / weapon {weapon} / signal {to, data} → 部屋の内容（lib/toon_room.php の toon_room_view）
  *    level {level} / start / finish … 部屋を仕切る人だけ → 部屋の内容
  *    result {match} … 勝った人が送る。アビーを付けて、部屋の内容に abby を足して返す
  *    leave → {ok}
@@ -80,8 +80,11 @@ try {
     $pdo->beginTransaction();
     [$phase, $s] = toon_room_lock($pdo, $roomId) ?? toon_fail(404, '部屋がなくなりました');
     // 自分の時刻を先に進めてから、通信の切れた人を外す
-    $pdo->prepare('UPDATE toon_player SET last_seen = NOW() WHERE room_id = ? AND user_id = ? AND peer = ?')->execute([$roomId, $userId, $peer]);
-    $pdo->prepare('DELETE FROM toon_player WHERE room_id = ? AND last_seen < NOW() - INTERVAL ' . TOON_ALIVE_SEC[$phase] . ' SECOND')->execute([$roomId]);
+    $pdo->prepare('UPDATE toon_player SET last_seen = NOW(), hidden = ? WHERE room_id = ? AND user_id = ? AND peer = ?')
+        ->execute([(int)(($in['hidden'] ?? false) === true), $roomId, $userId, $peer]);
+    $keep = $phase === 'wait' ? versus_keep_sql() : (string)TOON_ALIVE_SEC['play'];
+    $pdo->prepare('DELETE p FROM toon_player p JOIN user_account u ON u.user_id = p.user_id WHERE p.room_id = ? AND p.last_seen < NOW() - INTERVAL ' . $keep . ' SECOND')->execute([$roomId]);
+    $notify = null; // 対戦の通知 [相手, 種類, 本文]。commit のあとに送る
     $players = toon_room_players($pdo, $roomId);
     $mine = array_column($players, 'peer', 'user_id')[$userId] ?? null;
 
@@ -96,6 +99,9 @@ try {
             }
             $seat = toon_free_seat(array_column($players, 'seat')) ?? toon_fail(409, '満席です');
             toon_player_add($pdo, $roomId, $userId, $peer, $seat, $weapon, $avatar);
+            // 仕切る人が画面を見ていなければ知らせる
+            $name = array_column(toon_room_players($pdo, $roomId), 'name', 'user_id')[$userId];
+            $notify = [array_values(array_intersect([toon_host($s['host'], $players)], versus_away_users($players, $userId))), 'join', $name . 'が入室しました'];
         } else { // 別のタブから入り直した。前のタブは次の通信で外れる
             $pdo->prepare('UPDATE toon_player SET peer = ?, weapon = ?, look = ?, last_seen = NOW() WHERE room_id = ? AND user_id = ?')
                 ->execute([$peer, $weapon, $avatar, $roomId, $userId]);
@@ -142,7 +148,8 @@ try {
             $next['level'] = $choice('level', array_keys(TOON_POINTS));
             break;
         case 'start':
-            $next = ['at' => microtime(true), 'cpu' => $next['level'], 'won' => null, 'paid' => []] + toon_start($next, $players);
+            $notify = [versus_away_users($players, $userId), 'start', '対戦が始まりました'];
+            $next = ['start' => (int)(microtime(true) * 1000), 'at' => microtime(true), 'cpu' => $next['level'], 'won' => null, 'paid' => []] + toon_start($next, $players);
             $nextPhase = 'play';
             break;
         case 'finish':
@@ -178,6 +185,9 @@ try {
     $inbox = $action === 'state' ? toon_inbox($pdo, $roomId, $userId) : [];
     $players = toon_room_players($pdo, $roomId);
     $pdo->commit();
+    if ($notify !== null) {
+        versus_push('toon', $roomId, ...$notify);
+    }
     api_ok(toon_room_view($roomId, $nextPhase, $next, $players, $userId, $inbox) + $abby);
 } catch (Throwable $e) {
     toon_fail(500, config('debug') ? $e->getMessage() : '処理できませんでした');

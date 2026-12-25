@@ -2254,6 +2254,7 @@ CREATE TABLE toon_player (
     weapon    VARCHAR(10)      CHARACTER SET ascii NOT NULL,
     look      TINYINT UNSIGNED NOT NULL,                     -- アバターの番号
     last_seen DATETIME         NOT NULL,
+    hidden    TINYINT(1)       NOT NULL DEFAULT 0,           -- 画面を見ていない（対戦の通知を送る相手）
     PRIMARY KEY (room_id, user_id),
     UNIQUE KEY uq_toon_player_seat (room_id, seat),
     KEY idx_toon_player_user (user_id),

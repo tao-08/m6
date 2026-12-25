@@ -17,6 +17,7 @@ const VERSUS_GAMES = [
     'daifugo' => ['大富豪', 'daifugo', 'daifugo', 4],
     'reversi' => ['リバーシ', 'reversi_vs', 'reversi', 2],
     'gakkiya' => ['たくさん稼げ！楽器屋バイト', 'gakkiya', 'gakkiya', 4],
+    'toon'    => ['スプラッシュトゥーン', 'music_toon', 'music_toon', 4],
 ];
 // 待機のトーストを出すページ（assets/versus_toast.js を読み込む）
 const VERSUS_TOAST_PAGES = ['block', 'intro', 'drum', 'chord', 'reversi', 'reversi_vs', 'mines', 'piano', 'daifugo', 'casino', 'gakkiya'];

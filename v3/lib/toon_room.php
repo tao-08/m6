@@ -10,12 +10,14 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/toon.php';
+require_once __DIR__ . '/versus.php'; // 対戦の通知と、待機を続ける秒数
 
 const TOON_SEATS = 4;
 const TOON_WEAPONS = ['guitar', 'bass', 'drum', 'keys'];         // assets/toon/sim.js の WEAPONS
 const TOON_STAGES = ['fes', 'house', 'studio', 'campus'];        // assets/toon/stages.js の STAGES
 const TOON_LOOKS = 10;                                           // assets/toon/settings.js の AVATARS の数
-const TOON_ALIVE_SEC = ['wait' => 15, 'play' => 60];             // これより長く通信がない人は外す。対戦中は、別のアプリを少し見ても戻れるように長い
+// これより長く通信がない人は外す。待機中は versus_keep_sql()（通知を受け取れる人は長く残す）。対戦中は、別のアプリを少し見ても戻れるように長い
+const TOON_ALIVE_SEC = ['play' => 60];
 const TOON_SIGNAL_BYTES = 16384;
 const TOON_SIGNAL_MAX = 100;                                     // 1人が受け取らずにためられる件数
 
@@ -89,11 +91,11 @@ function toon_room_save(PDO $pdo, int $roomId, string $phase, array $s): void
 /** 部屋にいる人（席順）。名前は名義、なければ本名 */
 function toon_room_players(PDO $pdo, int $roomId): array
 {
-    $st = $pdo->prepare('SELECT p.user_id, p.peer, p.seat, p.weapon, p.look, ' . ranking_name_cols() . '
+    $st = $pdo->prepare('SELECT p.user_id, p.peer, p.seat, p.weapon, p.look, p.hidden, TIMESTAMPDIFF(SECOND, p.last_seen, NOW()) AS age, ' . ranking_name_cols() . '
         FROM toon_player p JOIN user_account u ON u.user_id = p.user_id WHERE p.room_id = ? ORDER BY p.seat');
     $st->execute([$roomId]);
     return array_map(static fn($p) => ['user_id' => (int)$p['user_id'], 'peer' => (string)$p['peer'], 'seat' => (int)$p['seat'],
-        'weapon' => (string)$p['weapon'], 'look' => (int)$p['look'], 'name' => (string)$p['name']], $st->fetchAll());
+        'weapon' => (string)$p['weapon'], 'look' => (int)$p['look'], 'hidden' => (bool)$p['hidden'], 'age' => (int)$p['age'], 'name' => (string)$p['name']], $st->fetchAll());
 }
 
 function toon_player_add(PDO $pdo, int $roomId, int $userId, string $peer, int $seat, string $weapon, int $look): void
@@ -120,7 +122,7 @@ function toon_room_list(PDO $pdo): array
 {
     $rows = $pdo->query('SELECT r.room_id, r.phase, r.state, p.user_id, ' . ranking_name_cols() . '
         FROM toon_room r JOIN toon_player p ON p.room_id = r.room_id JOIN user_account u ON u.user_id = p.user_id
-        WHERE p.last_seen >= NOW() - INTERVAL IF(r.phase = \'wait\', ' . TOON_ALIVE_SEC['wait'] . ', ' . TOON_ALIVE_SEC['play'] . ') SECOND
+        WHERE p.last_seen >= NOW() - INTERVAL IF(r.phase = \'wait\', ' . versus_keep_sql() . ', ' . TOON_ALIVE_SEC['play'] . ') SECOND
         ORDER BY r.phase = \'wait\' DESC, r.room_id DESC, p.seat LIMIT 80')->fetchAll();
     $rooms = [];
     foreach ($rows as $r) {
