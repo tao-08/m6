@@ -98,7 +98,7 @@ form.tool-card .tool-card__body { flex: 1; }
 .std-float__body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 /* スマホ: 左下に「元に戻す / やり直す」（.undo-float）と、その上に「← 前のページ」（最大2つ）が積まれるので、さらに上に出す */
 @media (max-width: 760px) {
-  .std-float { bottom: calc(var(--fab-base) + var(--fab-undo) + var(--fab-back)); }
+  .std-float { bottom: calc(var(--fab-base) + var(--fab-undo) + var(--fab-back) + var(--fab-wait)); }
 }
 .std-float.no-anim { animation: none; }
 .std-float.is-leaving { animation: std-down var(--t-base) var(--ease-out) forwards; pointer-events: none; } /* 選択解除: フェードアウト */

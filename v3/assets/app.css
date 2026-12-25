@@ -1143,7 +1143,7 @@ span:is(.chapter-years__act, .chapter-years__state) { display: inline-flex; alig
 .yt-pick .btn { grid-column: 2; margin-left: 6px; }
 .table--yt td.num { white-space: nowrap; } /* 出順（2/10）を折り返さない */
 /* 未割り当ての動画: 画面の右下に浮かせる（左下は 戻る・元に戻す が使う） */
-.yt-float { position: fixed; right: 16px; bottom: var(--fab-base); z-index: 25; width: min(360px, calc(100vw - 32px)); max-height: 45vh; overflow: auto;
+.yt-float { position: fixed; right: 16px; bottom: calc(var(--fab-base) + var(--fab-wait)); z-index: 25; width: min(360px, calc(100vw - 32px)); max-height: 45vh; overflow: auto;
   background: var(--surface, #fff); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--shadow); padding: 8px 12px; }
 /* 0 本になったら、置いたまま下へ滑りながら透明にして消す（[hidden] の display: none !important では動きが付けられない。.undo-float と同じ） */
 .yt-float { transition: opacity var(--t-base) ease, translate var(--t-base) ease, visibility var(--t-base); }
@@ -1151,7 +1151,7 @@ span:is(.chapter-years__act, .chapter-years__state) { display: inline-flex; alig
 @starting-style { .yt-float { opacity: 0; translate: 0 12px; } }
 @media (prefers-reduced-motion: reduce) { .yt-float { transition: none; } }
 @media (max-width: 760px) { /* スマホは幅いっぱいで「← 前のページ」・↶↷ と重なるので、それらの上に積む（変数は上の「画面の下に浮く部品」） */
-  .yt-float { bottom: calc(var(--fab-base) + var(--fab-undo) + var(--fab-back)); max-height: 35vh; }
+  .yt-float { bottom: calc(var(--fab-base) + var(--fab-undo) + var(--fab-back) + var(--fab-wait)); max-height: 35vh; }
 }
 /* 開け閉めを滑らかに（::details-content と interpolate-size に対応したブラウザだけ。ほかは今までどおり一瞬で開く） */
 .yt-float { interpolate-size: allow-keywords; }
@@ -1468,6 +1468,29 @@ button.member-row-edit__label:hover, .member-row-edit.is-picking .member-row-edi
 /* アプリ通知（account.php）: チェックを均等な間隔で縦に並べる */
 .push-card, .push-card form { display: grid; gap: 14px; }
 .push-card .section-title { margin: 0; }
+/* 「対戦の通知」のボタン（partials/versus_push.php）。オンは赤。ツールのゲームのタブでは右下に浮かせる */
+.versus-push { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px 10px 12px; border: 1px solid var(--border); border-radius: var(--r-full); background: var(--surface); color: var(--muted); font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
+.versus-push input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: inherit; }
+.versus-push .icon { font-size: 20px; }
+.versus-push > span { display: inline-flex; }
+.versus-push:has(:checked) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.versus-push:not(:has(:checked)) .versus-push__on, .versus-push:has(:checked) .versus-push__off { display: none; }
+.versus-push:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.versus-push:has(:disabled) { color: color-mix(in srgb, var(--muted) 60%, var(--surface)); } /* 枠ごと透かすと、後ろの文字と重なって読めない */
+.versus-push:active { transform: scale(.97); }
+.versus-push-fab { position: fixed; right: 16px; bottom: var(--fab-base); z-index: 19; }
+.versus-push-fab .versus-push { box-shadow: var(--shadow); }
+/* 対戦の待機中に、ほかのページで右下に浮かせる（assets/versus_wait.js）。ページの右下のボタンがあれば、その上に積む */
+.versus-wait { position: fixed; right: 16px; bottom: calc(var(--fab-base) + var(--fab-right)); z-index: 26; display: grid; justify-items: end; gap: 8px; max-width: calc(100vw - 32px); }
+@media (max-width: 760px) { .versus-wait { bottom: calc(var(--fab-base) + max(var(--fab-right), var(--fab-undo) + var(--fab-back))); } } /* 長いゲーム名は「← 前のページ」まで届くので、その上に積む */
+.versus-wait__room { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 10px 16px 10px 12px; border: 1px solid var(--border); border-radius: var(--r-full); background: var(--surface); color: var(--text); box-shadow: var(--shadow); font-size: var(--fs-sm); font-weight: 700; }
+.versus-wait__room:hover { color: var(--text); text-decoration: none; }
+.versus-wait__room:active { transform: scale(.97); }
+.versus-wait__room .loading__spinner { flex: none; width: 18px; height: 18px; border-width: 2px; }
+.versus-wait__room .icon { flex: none; font-size: 20px; }
+.versus-wait__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.versus-wait__state { flex: none; }
+.versus-wait__room.is-started, .versus-wait__room.is-started:hover { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .push-card .check { transition: opacity var(--t-fast); }
 .push-card .check[inert] { opacity: .45; } /* アプリ通知オンが外れている間のグレーアウト */
 @media (display-mode: standalone) { .push-card__hint { display: none; } } /* インストール済み（ホーム画面から開いたとき）は案内不要 */
@@ -2671,14 +2694,18 @@ body.is-album-dragging, body.is-album-dragging * { cursor: grabbing !important; 
    マウスが使える端末では、乗っていないときは半透明（本文に重なっても読める）、乗ったら不透明
    スクロール中は透明度 70%（うっすら見える。.is-scrolling。JS が付け外し）。ただし PC で左の余白に入っているときは読む邪魔にならないので消さない */
 /* 画面の下に浮く部品は、下から ↶↷（.undo-float）→「← 前のページ」（.back-fabs）→ 選択中バー（.std-float）の順に、変数の足し算で積む
-   --fab-base = 一番下の高さ / --fab-undo・--fab-back = 出ている部品の高さ（無ければ 0）。部品を足すときはここに変数を足す */
+   --fab-base = 一番下の高さ / --fab-undo・--fab-back・--fab-wait（対戦の待機中）= 出ている部品の高さ（無ければ 0）。--fab-right = 右下のボタンの高さ。部品を足すときはここに変数を足す */
 /* .has-◯◯ は <html> のクラス（app_ui.js の ROOT_STATES）。html:has() / body:has() は、画面のどこが変わっても全体の見た目を計算し直して遅いので使わない */
-body { --fab-nav: 76px; --fab-lift: 74px; --fab-step: 52px; --fab-base: calc(16px + env(safe-area-inset-bottom)); --fab-undo: 0px; --fab-back: 0px; }
+body { --fab-nav: 76px; --fab-lift: 74px; --fab-step: 52px; --fab-base: calc(16px + env(safe-area-inset-bottom)); --fab-undo: 0px; --fab-back: 0px; --fab-wait: 0px; --fab-right: 0px; }
+.has-versus-wait body { --fab-wait: var(--fab-step); }
+.has-right-fab body { --fab-right: var(--fab-step); }
 .has-undo body { --fab-undo: var(--fab-step); }
 .has-back body { --fab-back: var(--fab-step); }
 .has-back2 body { --fab-back: calc(var(--fab-step) * 2); }
 @media (max-width: 760px) {
   body { --fab-base: calc(var(--fab-nav) + env(safe-area-inset-bottom)); } /* 画面下のタブバーの上 */
+  .has-right-fab-sp body { --fab-right: var(--fab-step); }
+  .has-right-fab2-sp body { --fab-right: calc(var(--fab-step) * 2); }
   .has-save body { --fab-base: calc(var(--fab-nav) + var(--fab-lift) + env(safe-area-inset-bottom)); } /* 保存ボタン（.sticky-actions）のさらに上 */
 }
 .back-fabs { position: fixed; left: 16px; bottom: calc(var(--fab-base) + var(--fab-undo)); z-index: 19; /* ヘッダー(20)より奥（上に重ならない）。本文の浮く部品(最大15)より手前 */
@@ -2696,7 +2723,7 @@ body { --fab-nav: 76px; --fab-lift: 74px; --fab-step: 52px; --fab-base: calc(16p
 /* スマホ（指で操作する画面）で文字を入力中（= キーボードが出ている）は、戻るボタンと下のナビを隠す（入力欄や候補に重なって邪魔なので）
    .has-typing は JS（app_ui.js の ROOT_STATES）が付ける。チェックボックスやボタンはキーボードが出ないので除く */
 @media (hover: none) and (pointer: coarse) {
-  .has-typing :is(.back-fabs, .nav) { display: none; } /* 戻るボタンと、一番下のナビ（.nav） */
+  .has-typing :is(.back-fabs, .versus-wait, .nav) { display: none; } /* 戻るボタンと、対戦の「待機中」と、一番下のナビ（.nav） */
 }
 .back-fab:hover { text-decoration: none; color: #1d3766; } /* リンク共通の a:hover の赤にしない */
 @media (any-hover: hover) {

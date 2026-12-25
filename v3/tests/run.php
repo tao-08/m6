@@ -1862,6 +1862,20 @@ check('チャット: 全角空白だけは送れない', versus_chat_text('　�
 check('チャット: 100文字まで', [versus_chat_text(str_repeat('あ', 100)), versus_chat_text(str_repeat('あ', 101))], [str_repeat('あ', 100), null]);
 check('チャット: 文字列以外・不正な UTF-8 は送れない', [versus_chat_text(1), versus_chat_text(['a']), versus_chat_text(null), versus_chat_text("\xff")], [null, null, null, null]);
 check('チャット: 送れる場面は全ゲーム分ある', array_keys(VERSUS_CHAT_PHASES), array_keys(VERSUS_GAMES));
+$vsKeep = static fn(string $phase, int $age) => count(versus_group([$vsRow(1, $phase, 1, $age) + ['keep' => 600]], 4));
+check('通知を受け取れる人の待機は10分（対戦中は30秒）', [$vsKeep('wait', 599), $vsKeep('wait', 601), $vsKeep('play', 31)], [1, 0, 0]);
+$vsMine = static fn(string $phase, int $age, int $hidden, ?int $start = null) => versus_mine_shown(['phase' => $phase, 'age' => $age, 'keep' => 30, 'hidden' => $hidden, 'start' => $start], 1000000);
+check('浮かせる待機中: 待機が切れたら出さない', [$vsMine('wait', 30, 0), $vsMine('wait', 31, 1)], [true, false]);
+check('浮かせる待機中: 始まった対戦は、開くまで・10分まで', [$vsMine('play', 99, 1, 400001), $vsMine('play', 0, 0, 400001), $vsMine('play', 0, 1, 400000)], [true, false, false]);
+$vsP = static fn(int $user, int $age, bool $hidden) => ['user_id' => $user, 'age' => $age, 'hidden' => $hidden];
+check('通知の相手: 本人と見ている人は除く', versus_away_users([$vsP(1, 99, true), $vsP(2, 0, false), $vsP(3, 0, true), $vsP(4, 16, false), $vsP(5, 15, false)], 1), [3, 4]);
+$g = ['turn' => 0] + dfg_start([1, 2, null, null], 1, DFG_RULES, 0);
+$gone = [true, false, false, false];
+check('大富豪: 離れた人も開始から60秒は待つ', [dfg_step($g, 59999, $gone), dfg_step($g, 60000, $gone) !== null], [null, true]);
+$late = ['at' => 100000] + $g;
+check('大富豪: 猶予のあとは 5 秒', [dfg_step($late, 104999, $gone), dfg_step($late, 105000, $gone) !== null], [null, true]);
+unset($g['start']);
+check('大富豪: start の無い部屋は今までどおり', [dfg_step($g, 4999, $gone), dfg_step($g, 5000, $gone) !== null], [null, true]);
 
 require __DIR__ . '/solo_chord.php';
 require __DIR__ . '/solo_reversi.php';

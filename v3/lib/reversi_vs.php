@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/reversi.php';
 require_once __DIR__ . '/solo_game.php';
+require_once __DIR__ . '/versus.php';
 
 const RVV_HUMAN_MS = 60000;
 const RVV_AWAY_MS = 5000;
@@ -37,7 +38,7 @@ function rvv_start(array $powers, int $now): array
         $uids = array_reverse($uids);
     }
     return ['phase' => 'play', 'seats' => [1 => $uids[0], 2 => $uids[1]], 'power' => [1 => $powers[$uids[0]], 2 => $powers[$uids[1]]],
-        'board' => rv_new_board(), 'turn' => 1, 'at' => $now, 'last' => null, 'pass' => null, 'n' => 0];
+        'board' => rv_new_board(), 'turn' => 1, 'at' => $now, 'last' => null, 'pass' => null, 'n' => 0, 'start' => $now];
 }
 
 /** 終局。点数は勝った側だけ（石の差 × 負けた側の強さ）。降参では石の差が負でも最低 1 */
@@ -74,7 +75,9 @@ function rvv_move(array $s, int $at, int $now): array
 /** 今の手番の制限時間。$away = [1 => 離れているか, 2 => …] */
 function rvv_limit(array $s, array $away): int
 {
-    return $away[$s['turn']] ? RVV_AWAY_MS : RVV_HUMAN_MS;
+    $limit = $away[$s['turn']] ? RVV_AWAY_MS : RVV_HUMAN_MS;
+    // 猶予はいる人にも同じ式（戻った瞬間に制限が縮んで、いきなり自動で打たれないように）
+    return isset($s['start']) ? max($limit, $s['start'] + VERSUS_GRACE_MS - $s['at']) : $limit;
 }
 
 /** 時間が来ていれば1手だけ進めた状態を返す。来ていなければ null。2人とも離れていれば時間を計り直す */
@@ -148,10 +151,11 @@ function rvv_view(array $s, array $players, int $userId, int $now): array
 /** 部屋の参加者を席順に。age = 最後に通信してからの秒数 */
 function rvv_players(PDO $pdo, int $roomId): array
 {
-    $st = $pdo->prepare('SELECT p.user_id, TIMESTAMPDIFF(SECOND, p.last_seen, NOW()) AS age, ' . ranking_name_cols() . '
+    $st = $pdo->prepare('SELECT p.user_id, TIMESTAMPDIFF(SECOND, p.last_seen, NOW()) AS age, p.hidden, ' . versus_keep_sql() . ' AS keep, ' . ranking_name_cols() . '
         FROM reversi_player p JOIN user_account u ON u.user_id = p.user_id WHERE p.room_id = ? ORDER BY p.seat');
     $st->execute([$roomId]);
-    return array_map(static fn($r) => ['user_id' => (int)$r['user_id'], 'age' => (int)$r['age'], 'name' => (string)$r['name']], $st->fetchAll());
+    return array_map(static fn($r) => ['user_id' => (int)$r['user_id'], 'age' => (int)$r['age'], 'name' => (string)$r['name'],
+        'hidden' => (bool)$r['hidden'], 'keep' => (int)$r['keep']], $st->fetchAll());
 }
 
 /** 部屋の行。$lock なら FOR UPDATE（書くときは必ず最初に部屋の行をロックする）。無ければ null */

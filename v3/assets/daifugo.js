@@ -105,6 +105,7 @@
   /* ---------- 部屋 ---------- */
   const offline = document.getElementById('dfg-offline');
   const rankWrap = document.getElementById('dfg-ranking-wrap');
+  const pushRow = document.getElementById('dfg-push'); // 「対戦の通知」。待機中だけ出す
   const sel = new Set();
   const bombSel = new Set(); // 12ボンバーで選んだ数字
   let cur = null;
@@ -206,6 +207,7 @@
     deadline = 0;
     offline.hidden = true;
     rankWrap.hidden = true;
+    pushRow.hidden = true;
     versusChat.show(false);
     app.replaceChildren(el('p', '', message), homeLink());
   }
@@ -215,7 +217,7 @@
     if (dead || inflight) return;
     inflight = true;
     try {
-      const res = await postJson(API, { action: 'state', room, v: cur ? cur.v : -1 });
+      const res = await postJson(API, { action: 'state', room, v: cur ? cur.v : -1, hidden: document.hidden });
       const json = await res.json().catch(() => null);
       if ([401, 403, 404].includes(res.status)) stop(json?.error || '部屋が見つかりません');
       else if (!res.ok || !json) throw new Error('state');
@@ -399,7 +401,9 @@
         }
       }, icon('content_copy'), '招待 URL'));
       if (humans.some((s) => s.me && s.host)) actions.append(button('start', 'btn btn--primary', () => act('start'), icon('play_arrow'), '開始'));
-      actions.append(button('leave', 'btn btn--ghost', () => act('leave'), '退出'));
+      const back = el('a', 'btn', icon('arrow_back'), '待機したまま戻る');
+      back.href = 'tools?tab=game';
+      actions.append(back, button('leave', 'btn btn--ghost', () => act('leave'), '退出'));
     } else {
       actions.append(button('join', 'btn btn--primary', () => act('join'), '参加'), homeLink());
     }
@@ -434,6 +438,8 @@
     const showRank = cur.phase === 'end' && !!cur.ranking;
     if (showRank && rankWrap.hidden) Ranking.render(rankWrap.firstElementChild, cur.ranking);
     rankWrap.hidden = !showRank;
+    if (cur.member && cur.phase === 'wait') versusJoined(`daifugo:${room}`, cur.seats.filter((s) => s && !s.me).map((s) => s.name));
+    pushRow.hidden = !(cur.member && cur.phase === 'wait');
     versusChat.show(cur.member && (cur.phase === 'wait' || cur.phase === 'end'));
   }
 
@@ -447,6 +453,10 @@
     requestAnimationFrame(tick);
   })();
 
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) { poll(); return; }
+    // アプリを閉じる直前に、見ていないことを伝える（始まったら通知が届くように）
+    if (!dead && cur?.phase === 'wait' && cur.member) postJson(API, { action: 'state', room, v: cur.v, hidden: true }, { keepalive: true }).catch(() => {});
+  });
   poll();
 })();

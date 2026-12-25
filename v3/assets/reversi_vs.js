@@ -117,9 +117,12 @@
       $('[data-act="leave"]').hidden = !cur.member;
       $('[data-act="join"]').hidden = cur.member;
       $('[data-wait-home]').hidden = cur.member;
+      $('[data-wait-back]').hidden = !cur.member;
+      if (cur.member) versusJoined(`reversi:${room}`, []);
       return;
     }
 
+    if (me !== null) versusJoined(`reversi:${room}`, [seats[3 - me].name]);
     const board = cur.board.slice();
     const sent = pending && pending.n === cur.n ? pending : null;
     if (sent) board[sent.at] = me;
@@ -180,7 +183,7 @@
     const full = refetch;
     refetch = false;
     try {
-      const res = await postJson(API, { action: 'state', room, v: cur && !full ? cur.v : -1 });
+      const res = await postJson(API, { action: 'state', room, v: cur && !full ? cur.v : -1, hidden: document.hidden });
       const json = await res.json().catch(() => null);
       if ([401, 403, 404].includes(res.status)) stop(json?.error || '部屋が見つかりません');
       else if (!res.ok || !json) throw new Error('state');
@@ -240,6 +243,10 @@
     if (!dead) requestAnimationFrame(tick);
   })();
 
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && cur?.phase !== 'end') poll(); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) { if (cur?.phase !== 'end') poll(); return; }
+    // アプリを閉じる直前に、見ていないことを伝える（始まったら通知が届くように）
+    if (!dead && cur?.phase === 'wait' && cur.member) postJson(API, { action: 'state', room, v: cur.v, hidden: true }, { keepalive: true }).catch(() => {});
+  });
   poll();
 })();

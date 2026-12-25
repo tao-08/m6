@@ -36,7 +36,13 @@ check('引き分けは 0 点', rvv_finish($s, 0, 'count')['result']['score'], 0)
 $here = [1 => false, 2 => false];
 check('時間切れ前は進めない', rvv_step($s, 1000 + 59999, $here), null);
 check('60 秒で1手', rvv_step($s, 61000, $here)['n'], 1);
-check('離席の人は 5 秒', [rvv_step($s, 5999, [1 => true, 2 => false]), rvv_step($s, 6000, [1 => true, 2 => false])['n']], [null, 1]);
+$gone = [1 => true, 2 => false];
+check('離れた人も開始から60秒は待つ', [rvv_step($s, 60999, $gone), rvv_step($s, 61000, $gone)['n']], [null, 1]);
+$late = ['at' => 100000] + $s;
+check('猶予のあとは、離席の人は 5 秒', [rvv_step($late, 104999, $gone), rvv_step($late, 105000, $gone)['n']], [null, 1]);
+$old = $s;
+unset($old['start']);
+check('start の無い部屋は今までどおり', [rvv_step($old, 5999, $gone), rvv_step($old, 6000, $gone)['n']], [null, 1]);
 $both = rvv_step($s, 999000, [1 => true, 2 => true]);
 check('2人とも離席なら打たずに時間を計り直す', [$both['n'], $both['at']], [0, 999000]);
 check('黒の代打ちは合法', in_array(rvv_step($s, 61000, $here)['last'], rv_legal($s['board'], 1), true), true);

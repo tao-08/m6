@@ -14,6 +14,8 @@
     <div class="modal__body">
         <h2 class="modal__title" id="a2hs-title">ホーム画面に追加する</h2>
         <p class="muted small">ホーム画面のアイコンから、アプリのように開けるようになります。</p>
+        <!-- 通知のスイッチから開いたときだけ出す -->
+        <p class="small" data-a2hs-push hidden>通知は、ホーム画面に追加したアプリで受け取れます。</p>
 
         <div class="a2hs__switch" role="tablist" aria-label="使っているブラウザ">
             <button type="button" class="a2hs__tab" role="tab" id="a2hs-tab-safari" aria-controls="a2hs-safari" aria-selected="true" data-a2hs-tab="safari">Safari<small>iPhone・iPad</small></button>
