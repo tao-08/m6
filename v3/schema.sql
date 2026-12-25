@@ -1772,7 +1772,7 @@ CREATE TABLE block_month_best (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- ---------------------------------------------------------------------
---  solo_best — 一人用ゲーム（chord.php・reversi.php・mines.php）の、ゲームごと・月ごとの自己ベスト（migrations/180）
+--  solo_best — 一人用ゲーム（chord.php・reversi.php・mines.php・crane.php）の、ゲームごと・月ごとの自己ベスト（migrations/180）
 -- ---------------------------------------------------------------------
 CREATE TABLE solo_best (
     game        VARCHAR(10)  CHARACTER SET ascii NOT NULL,
