@@ -83,7 +83,9 @@ try {
         $id = (int)$pdo->lastInsertId();
         $pdo->prepare('INSERT INTO reversi_player (room_id, user_id, seat, last_seen) VALUES (?, ?, 0, NOW())')->execute([$id, $userId]);
         $pdo->commit();
-        api_ok(['room' => $id]);
+        api_detach(['room' => $id]);
+        versus_recruit($pdo, 'reversi', $id, $userId);
+        exit;
     }
 
     if (!in_array($action, ['join', 'leave', 'state', 'move', 'resign'], true)) {

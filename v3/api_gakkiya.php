@@ -106,7 +106,9 @@ try {
         $id = (int)$pdo->lastInsertId();
         $pdo->prepare('INSERT INTO gakkiya_player (room_id, user_id, seat, last_seen) VALUES (?, ?, 0, NOW())')->execute([$id, $userId]);
         $pdo->commit();
-        api_ok(['room' => $id]);
+        api_detach(['room' => $id]);
+        versus_recruit($pdo, 'gakkiya', $id, $userId);
+        exit;
     }
 
     if (!in_array($action, ['state', 'join', 'leave', 'start', 'sync', 'result'], true)) {

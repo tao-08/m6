@@ -70,7 +70,9 @@ try {
         toon_player_add($pdo, $roomId, $userId, $peer, 0, $weapon, $avatar);
         $players = toon_room_players($pdo, $roomId);
         $pdo->commit();
-        api_ok(toon_room_view($roomId, 'wait', $s, $players, $userId, []));
+        api_detach(toon_room_view($roomId, 'wait', $s, $players, $userId, []));
+        versus_recruit($pdo, 'toon', $roomId, $userId);
+        exit;
     }
 
     $roomId = is_string($in['room'] ?? null) && preg_match('/^[1-9][0-9]{0,8}$/D', $in['room']) ? (int)$in['room'] : toon_fail(400);

@@ -100,7 +100,9 @@ try {
         $id = (int)$pdo->lastInsertId();
         $pdo->prepare('INSERT INTO daifugo_player (room_id, user_id, seat, last_seen) VALUES (?, ?, 0, NOW())')->execute([$id, $userId]);
         $pdo->commit();
-        api_ok(['room' => $id]);
+        api_detach(['room' => $id]);
+        versus_recruit($pdo, 'daifugo', $id, $userId);
+        exit;
     }
 
     if (!in_array($action, ['join', 'leave', 'start', 'state', 'swap', 'play', 'give', 'bomb', 'pass', 'again'], true)) {

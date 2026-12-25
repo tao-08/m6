@@ -37,6 +37,8 @@ function versus_chat_text(mixed $raw): ?string
 const VERSUS_KEEP_SEC = 600;  // 通知を受け取れる人の待機を続ける秒数
 const VERSUS_AWAY_SEC = 15;   // これより長く通信がなければ、画面を見ていないとみなして通知する
 const VERSUS_GRACE_MS = 60000; // 開始からこの時間は、通知を見て戻る人を待つ
+const VERSUS_RECRUIT_MIN = 15; // 募集の通知は、同じ人・同じゲームでこの分数に1回まで
+const VERSUS_RECRUIT_WAIT_SEC = 10; // 部屋を作ってこの秒数たっても待っていれば知らせる
 
 /** その人の待機を何秒続けるかの SQL 式（u は user_account の別名） */
 function versus_keep_sql(): string
@@ -66,6 +68,43 @@ function versus_push(string $game, int $roomId, array $userIds, string $kind, st
         'url'   => $page . '?room=' . $roomId,
         'tag'   => "versus-{$game}-{$roomId}-{$kind}",
     ], ['TTL' => VERSUS_KEEP_SEC, 'urgency' => 'high']));
+}
+
+/** 募集の通知を今送ってよいか。送ってよいなら、送った時刻を app_setting に残す（同時に呼ばれても1回だけ true） */
+function versus_recruit_due(PDO $pdo, string $game, int $userId): bool
+{
+    $st = $pdo->prepare('INSERT INTO app_setting (setting_key, setting_value) VALUES (?, \'1\')
+        ON DUPLICATE KEY UPDATE updated_at = IF(updated_at <= NOW() - INTERVAL ' . VERSUS_RECRUIT_MIN . ' MINUTE, NOW(), updated_at)');
+    $st->execute(["recruit:{$game}:{$userId}"]);
+    return $st->rowCount() > 0; // 追加は1、時刻を進めたら2、変えなければ0
+}
+
+/** 部屋を作ったことを、対戦の通知がオンのほかの人へ知らせる。部屋の作成を commit して、api_detach で返事を返したあとに呼ぶ */
+function versus_recruit(PDO $pdo, string $game, int $roomId, int $userId): void
+{
+    if (!push_enabled()) {
+        return;
+    }
+    try {
+        sleep(VERSUS_RECRUIT_WAIT_SEC);
+        $waiting = $pdo->prepare("SELECT 1 FROM {$game}_player p JOIN {$game}_room r ON r.room_id = p.room_id
+            WHERE p.room_id = ? AND p.user_id = ? AND r.phase = 'wait'");
+        $waiting->execute([$roomId, $userId]);
+        if (!$waiting->fetchColumn()) {
+            return; // すぐ出た・始まった
+        }
+        $st = $pdo->prepare('SELECT user_id FROM user_account WHERE push_versus = 1 AND user_id <> ?');
+        $st->execute([$userId]);
+        $to = $st->fetchAll(PDO::FETCH_COLUMN);
+        if (!$to || !versus_recruit_due($pdo, $game, $userId)) {
+            return;
+        }
+        $name = $pdo->prepare('SELECT COALESCE(game_name, name) FROM user_account WHERE user_id = ?');
+        $name->execute([$userId]);
+        versus_push($game, $roomId, $to, 'recruit', $name->fetchColumn() . 'が対戦相手を待っています');
+    } catch (Throwable $e) {
+        error_log('versus_recruit: ' . $e->getMessage()); // 通知が出せなくても、部屋は作れる
+    }
 }
 
 /** 自分の部屋1行を、浮かせる「待機中」に出すか。待機が切れた部屋・画面を開いた対戦・始まって10分を過ぎた対戦は出さない */
