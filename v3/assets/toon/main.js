@@ -10,6 +10,7 @@ import { createLayout } from './layout.js';
 import { createSmooth } from './smooth.js';
 import { RANGES, loadSettings, saveSettings } from './settings.js';
 import { createMusic } from './music.js';
+import { createPoints } from './points.js';
 
 const COLORS = [null, '#ff8a1f', '#2f6bff'];
 const $ = (id) => document.getElementById(id);
@@ -548,7 +549,7 @@ function releaseAll() {
 
 addEventListener('keydown', (e) => {
   // ロック解除と同じ Esc で再開しないよう、再開はボタンだけにする
-  if (e.code === 'Escape') { if (mode === 'play') pause(); else if (mode === 'settings') closeSettings(); return; }
+  if (e.code === 'Escape') { if (mode === 'play') pause(); else if (mode === 'settings') closeSettings(); else if (!$('ranking').hidden) closeRanking(); return; }
   if (mode !== 'play') return;
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) pad.jumpPress = true; }
   held.add(e.code);
@@ -751,12 +752,14 @@ function pickLevel(id) {
   level = id;
   for (const o of $('levels').querySelectorAll('button')) o.setAttribute('aria-pressed', o.dataset.l === id);
 }
+const points = createPoints({ root: $('ranking'), result: $('points') });
 function start(w = weapon, s = stage, l = level) {
   if (S.WEAPONS[w]) weapon = w;
   if (Object.hasOwn(LEVELS, l)) pickLevel(l);
   if (Object.hasOwn(STAGES, s)) pickStage(s);
   releaseAll();
   newMatch();
+  points?.start(level);
   acc = 0;
   show('play');
   document.activeElement?.blur();
@@ -770,6 +773,7 @@ function finish() {
   $('kills').textContent = `倒した数 ${killed}`;
   $('vignette').style.opacity = 0;
   show('result');
+  if (!sync && state.result.winner === 1) points?.win();
   stageShow.end(state);
 }
 
@@ -962,6 +966,12 @@ $('go').addEventListener('click', () => { unlockAudio(); sideways(() => { start(
 $('again').addEventListener('click', () => { unlockAudio(); if (sync) backToRoom(); else sideways(() => { start(); lockMouse(); }); });
 $('change').addEventListener('click', () => { newMatch(); show('menu'); $('go').focus(); });
 
+// ランキング。メニューの上に重ねるだけなので mode は変えない
+if (points) $('trophy').hidden = false;
+$('trophy').addEventListener('click', () => { $('start').hidden = true; $('ranking').hidden = false; $('ranked').focus(); points.open(); });
+function closeRanking() { $('ranking').hidden = true; $('start').hidden = false; $('trophy').focus(); }
+$('ranked').addEventListener('click', closeRanking);
+
 // 設定
 let settingsFrom = 'menu';
 function showQuality() {
@@ -996,6 +1006,7 @@ $('turn').addEventListener('click', () => { waiting = null; updateTurn(); });
 $('back').addEventListener('click', (e) => {
   if (mode === 'play') { e.preventDefault(); pause(); } // 試合中はまず一時停止
   else if (mode === 'settings') { e.preventDefault(); closeSettings(); }
+  else if (!$('ranking').hidden) { e.preventDefault(); closeRanking(); }
   else if (sync) { e.preventDefault(); room.leave(); }
 });
 $('resume').addEventListener('click', () => { unlockAudio(); sideways(resume); });

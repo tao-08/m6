@@ -2219,6 +2219,19 @@ CREATE TABLE daifugo_month (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- ---------------------------------------------------------------------
+--  toon_month — スプラッシュトゥーン（music_toon.php）の、部員ごと・月ごとの獲得ポイントの合計（migrations/187）
+-- ---------------------------------------------------------------------
+CREATE TABLE toon_month (
+    user_id     INT UNSIGNED NOT NULL,
+    month_start DATE         NOT NULL,
+    score       INT UNSIGNED NOT NULL,
+    updated_at  DATETIME     NOT NULL,
+    PRIMARY KEY (user_id, month_start),
+    KEY idx_toon_month_score (month_start, score),
+    CONSTRAINT fk_toon_month_user FOREIGN KEY (user_id) REFERENCES user_account (user_id) ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ---------------------------------------------------------------------
 --  リバーシの対戦（reversi_vs.php。migrations/181）
 --  reversi_room   … 部屋。state は対局の状態の JSON。version は state が変わるたびに増える
 --  reversi_player … 部屋にいる2人（観戦者は行を持たない）

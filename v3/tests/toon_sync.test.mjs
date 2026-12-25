@@ -1,4 +1,4 @@
-// ミュージックトゥーンの通信対戦の同期。4台分を1つのプロセスで動かし、遅れ・揺れ・欠けのある回線でつなぐ
+// スプラッシュトゥーンの通信対戦の同期。4台分を1つのプロセスで動かし、遅れ・揺れ・欠けのある回線でつなぐ
 // node v3/tests/toon_sync.test.mjs
 import assert from 'node:assert/strict';
 import * as S from '../assets/toon/sim.js';
