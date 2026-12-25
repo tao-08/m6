@@ -149,15 +149,21 @@ async function send(body) {
 }
 
 /* ---------- 操作 ---------- */
+let facing = 0;         // 矢印の向きの基準。0 = 正面、1 = 右横、-1 = 左横
 const held = new Map(); // ポインタ番号やキー → 向き
 
-/** 画面の上下左右を、いまのカメラから見た箱の向きにする */
+/** 画面の上下左右を、いまのカメラから見た箱の向きにする。押している間は基準を変えない */
 function steer() {
+  if (!held.size) {
+    const turn = view.az / (Math.PI / 180);
+    if (facing === 0 && Math.abs(turn) > 55) facing = Math.sign(turn);
+    else if (facing !== 0 && turn * facing < 35) facing = 0;
+  }
   const on = new Set(held.values());
   const h = on.has('right') - on.has('left');
   const v = on.has('down') - on.has('up');
-  sim.input.x = view.side ? v : h;
-  sim.input.z = view.side ? -h : v;
+  sim.input.x = facing ? v * facing : h;
+  sim.input.z = facing ? -h * facing : v;
 }
 
 function paintDirs() {
@@ -189,13 +195,70 @@ function drop() {
   dirty = true;
 }
 
+function paintCamera() {
+  const side = String(Math.abs(view.az) > Math.PI / 4);
+  if (cameraBtn.getAttribute('aria-pressed') !== side) cameraBtn.setAttribute('aria-pressed', side);
+}
+
 function toggleCamera() {
-  view.side = !view.side;
-  cameraBtn.setAttribute('aria-pressed', String(view.side));
-  dirty = true;
+  view.preset(Math.abs(view.az) <= Math.PI / 4);
+  paintCamera();
+}
+
+/** 箱の中の絵を指でのぞき込む: 1本でドラッグして回す、2本でつまんで拡大、続けて2回押すと元に戻る */
+function bindCamera() {
+  const fingers = new Map(); // ポインタ番号 → 位置
+  let tap = null;            // 動かさずに離したら「押した」とみなす候補
+  let lastTap = null;
+  const spread = () => {
+    const [a, b] = [...fingers.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || fingers.size >= 2) return;
+    canvas.setPointerCapture(e.pointerId);
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    tap = fingers.size === 1 ? { x: e.clientX, y: e.clientY, at: e.timeStamp } : null;
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const p = fingers.get(e.pointerId);
+    if (!p) return;
+    const before = fingers.size === 2 ? spread() : 0;
+    const dx = e.clientX - p.x;
+    const dy = e.clientY - p.y;
+    p.x = e.clientX;
+    p.y = e.clientY;
+    if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 8) tap = null;
+    if (fingers.size === 2) {
+      const after = spread();
+      if (before > 0 && after > 0) view.zoomBy(after / before);
+    } else {
+      // 横は画面の幅で約 180 度
+      const k = Math.PI / canvas.clientWidth;
+      view.orbit(-dx * k, dy * k * .7);
+      paintCamera();
+    }
+  });
+  const end = (e) => {
+    if (!fingers.delete(e.pointerId) || e.type !== 'pointerup' || !tap || e.timeStamp - tap.at > 300) return;
+    if (lastTap && e.timeStamp - lastTap.at < 400 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) {
+      view.reset();
+      paintCamera();
+      lastTap = null;
+    } else lastTap = { x: e.clientX, y: e.clientY, at: e.timeStamp };
+  };
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => canvas.addEventListener(t, end));
+  // ホイール（トラックパッドのつまむ操作は ctrlKey）。これ以上変えられない向きは、ページのスクロールに任せる
+  canvas.addEventListener('wheel', (e) => {
+    const px = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+    const changed = view.zoomBy(Math.exp(-px * (e.ctrlKey ? .01 : .0015)));
+    if (changed || e.ctrlKey) e.preventDefault();
+  }, { passive: false });
 }
 
 function bind() {
+  bindCamera();
   app.querySelectorAll('[data-dir]').forEach((b) => {
     b.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;

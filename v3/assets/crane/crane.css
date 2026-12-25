@@ -3,7 +3,8 @@
  *  箱の中は明るさの設定に関係なく同じ色なので、上に載せる文字の色も固定
  * ===================================================================== */
 .crane-stage { position: relative; width: 100%; height: min(125vw, 52svh, calc(100svh - 300px), 640px); min-height: 240px; overflow: hidden; border-radius: var(--r-lg); background: #ffdf9e; }
-.crane-stage canvas { display: block; width: 100%; height: 100%; }
+.crane-stage canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.crane-stage canvas:active { cursor: grabbing; }
 
 .crane-hud { position: absolute; inset: 12px 12px auto; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
 .crane-tries, .crane-score { display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 14px; border-radius: var(--r-full); background: #fff; color: #3a2430; }

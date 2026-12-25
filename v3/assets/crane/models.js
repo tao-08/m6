@@ -2,6 +2,7 @@
  *  assets/crane/models.js — 景品の見た目。外部のモデルは読まず、球や箱を色つきで1つの形にまとめる（1個 = ほぼ1回の描画）
  *  キャラクターはすべてこのゲームのためのオリジナル。正面は +z
  *  大きさは prizes.js の当たり判定に合わせる
+ *  ぬいぐるみ・紙袋はつや無し、箱・筒・キャンディ・カプセルはつや有り（映り込みは view.js が作って setEnvironment で渡す）
  * ===================================================================== */
 import * as THREE from '../toon/vendor/three.module.js';
 
@@ -33,10 +34,27 @@ function build(parts) {
   return out;
 }
 
-const ball = new THREE.SphereGeometry(1, 18, 12);  // 胴・頭などの大きい丸
-const small = new THREE.SphereGeometry(1, 8, 6);   // 手足・耳・おなかなどの小さい丸
+/** 形をつなげる。渡した順に材質の番号が付く */
+function join(list) {
+  const flat = list.map((g) => (g.index ? g.toNonIndexed() : g));
+  const out = new THREE.BufferGeometry();
+  for (const name of Object.keys(flat[0].attributes)) {
+    const size = flat[0].attributes[name].itemSize;
+    out.setAttribute(name, new THREE.Float32BufferAttribute(flat.flatMap((g) => [...g.attributes[name].array]), size));
+  }
+  let start = 0;
+  flat.forEach((g, i) => {
+    out.addGroup(start, g.attributes.position.count, i);
+    start += g.attributes.position.count;
+  });
+  return out;
+}
+
+const ball = new THREE.SphereGeometry(1, 20, 14);  // 胴・頭などの大きい丸
+const small = new THREE.SphereGeometry(1, 10, 7);  // 手足・耳・おなかなどの小さい丸
 const dot = new THREE.SphereGeometry(1, 6, 4);     // 目・斑点
-const cone = new THREE.ConeGeometry(1, 1, 8);
+const muzzle = new THREE.SphereGeometry(1, 16, 10);
+const cone = new THREE.ConeGeometry(1, 1, 10);
 const rod = new THREE.CylinderGeometry(1, 1, 1, 8);
 
 /** 角の丸い箱。半分の寸法で指定する */
@@ -56,6 +74,60 @@ function softBox(x, y, z, r, n = 5) {
   }
   return g;
 }
+
+/** 角を少し落とした箱（少ない面で縁に光が入る）。寸法は BoxGeometry と同じ全体の幅。絵の位置はずれない */
+export function bevelBox(w, h, d, r) {
+  const g = new THREE.BoxGeometry(w, h, d, 3, 3, 3);
+  const half = [w / 2, h / 2, d / 2];
+  const round = Math.min(r, ...half);
+  const { position, normal, uv } = g.attributes;
+  const AXES = [[2, 1], [2, 1], [0, 2], [0, 2], [0, 1], [0, 1]]; // 面ごとの u・v の軸
+  for (let i = 0; i < position.count; i++) {
+    const v = [position.getX(i), position.getY(i), position.getZ(i)]
+      .map((c, k) => (Math.abs(c) > half[k] * .9 ? c : Math.sign(c) * (half[k] - round)));
+    const core = v.map((c, k) => Math.max(round - half[k], Math.min(half[k] - round, c)));
+    const n = v.map((c, k) => c - core[k]);
+    const l = Math.hypot(...n) || 1;
+    normal.setXYZ(i, n[0] / l, n[1] / l, n[2] / l);
+    position.setXYZ(i, ...core.map((c, k) => c + (n[k] / l) * round));
+    const [ua, va] = AXES[Math.floor(i / 16)];
+    const fix = (t, k) => (t < .01 || t > .99 ? t : t < .5 ? round / (half[k] * 2) : 1 - round / (half[k] * 2));
+    uv.setXY(i, fix(uv.getX(i), ua), fix(uv.getY(i), va));
+  }
+  return g;
+}
+
+let environment = null;
+const shiny = [];
+/** つやのある材質。reflect = 映り込みの強さ */
+export function gloss(options, reflect = .4) {
+  const m = new THREE.MeshStandardMaterial({ ...options, envMap: environment, envMapIntensity: reflect });
+  shiny.push(m);
+  return m;
+}
+/** 映り込む景色を全部のつやのある材質に渡す */
+export function setEnvironment(texture) {
+  environment = texture;
+  shiny.forEach((m) => { m.envMap = texture; m.needsUpdate = true; });
+}
+
+/**
+ * おなかや耳の内側などの模様。体の表面に貼る楕円の面（縁がぎざぎざにならない）。
+ * a・b = 体の半径に対する横・縦の大きさ、cy = 中心の高さ。位置と倍率は下の体と同じにして使う（倍率は少しだけ大きく）
+ */
+function patch(a, b, cy = 0, around = 24, rings = 3) {
+  const g = new THREE.RingGeometry(0, 1, around, rings);
+  const { position, normal } = g.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i) * a;
+    const y = cy + position.getY(i) * b;
+    const z = Math.sqrt(Math.max(0, 1 - x * x - y * y));
+    position.setXYZ(i, x, y, z);
+    normal.setXYZ(i, x, y, z);
+  }
+  return g;
+}
+const over = (s) => s.map((v) => v * 1.012);
 
 /** 目・ほお・口。w = 目の間隔の半分 */
 const face = (y, z, w, size = .026, sleepy = false) => [
@@ -87,13 +159,13 @@ function printed(x, y, z, draw) {
     draw(ctx, name, cw * k, ch * k);
     ctx.restore();
   }
-  const g = new THREE.BoxGeometry(w, h, d);
+  const g = bevelBox(w, h, d, .014);
   const uv = g.attributes.uv;
   ['side', 'side', 'top', 'top', 'front', 'front'].forEach((name, f) => {
     const [cx, cy, cw, ch] = cells[name];
-    for (let i = f * 4; i < f * 4 + 4; i++) uv.setXY(i, ((cx + uv.getX(i) * cw) * k) / 512, 1 - ((cy + (1 - uv.getY(i)) * ch) * k) / 512);
+    for (let i = f * 16; i < f * 16 + 16; i++) uv.setXY(i, ((cx + uv.getX(i) * cw) * k) / 512, 1 - ((cy + (1 - uv.getY(i)) * ch) * k) / 512);
   });
-  return [g, new THREE.MeshLambertMaterial({ map: texture(canvas) })];
+  return [g, gloss({ map: texture(canvas), roughness: .4 })];
 }
 
 function texture(canvas) {
@@ -131,8 +203,8 @@ const MAKERS = {
   penguin: () => plush([
     [ball, '#6b4aa8', [0, -.08, 0], [.24, .245, .235]],
     [ball, '#6b4aa8', [0, .13, 0], [.175, .2, .17]],
-    [ball, '#fff6e6', [0, -.09, .045], [.185, .2, .205]],
-    [ball, '#fff6e6', [0, .115, .04], [.13, .12, .14]],
+    [patch(.68, .74, -.06, 28, 5), '#fff6e6', [0, -.08, 0], over([.24, .245, .235])],
+    [patch(.73, .58, -.08, 28, 5), '#fff6e6', [0, .13, 0], over([.175, .2, .17])],
     [cone, '#ffa127', [0, .09, .19], [.032, .06, .02], [Math.PI / 2, 0, 0]],
     ...face(.13, .168, .062),
     [cone, '#58b368', [0, .315, 0], [.12, .07, .12]],
@@ -161,19 +233,19 @@ const MAKERS = {
   // キノコ × クマ
   bear: () => plush([
     [ball, '#c98b54', [0, -.14, 0], [.185, .19, .175]],
-    [ball, '#f3d9b1', [0, -.15, .05], [.12, .13, .14]],
+    [patch(.6, .63, -.06, 28, 5), '#f3d9b1', [0, -.14, 0], over([.185, .19, .175])],
     [ball, '#c98b54', [0, .05, 0], [.205, .17, .195]],
     [new THREE.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), '#e8503a', [0, .09, 0], [.265, .25, .265]],
-    [rod, '#fbe7cd', [0, .09, 0], [.262, .012, .262]],
-    ...[[0, .34, 0, .07], [.17, .25, .1, .05], [-.16, .24, .13, .06], [.02, .22, .222, .045], [-.17, .24, -.12, .06], [.12, .26, -.16, .06]].map(([x, y, z, r]) => [dot, '#fff3dd', [x, y, z], [r, r * .6, r]]),
+    [new THREE.CylinderGeometry(1, .93, 1, 24), '#fbe7cd', [0, .084, 0], [.264, .016, .264]],
+    ...[[0, .34, 0, .07], [.17, .25, .1, .05], [-.16, .24, .13, .06], [.02, .22, .222, .045], [-.17, .24, -.12, .06], [.12, .26, -.16, .06]].map(([x, y, z, r]) => [small, '#fff3dd', [x, y, z], [r, r * .6, r]]),
     ...[-1, 1].flatMap((k) => [
       [small, '#c98b54', [k * .2, .28, 0], [.06, .06, .035]],
-      [small, '#f3b98c', [k * .2, .28, .02], [.034, .034, .024]],
+      [patch(.58, .58), '#f3b98c', [k * .2, .28, 0], over([.06, .06, .035])],
       [small, '#c98b54', [k * .17, -.09, .08], [.05, .08, .055], [0, 0, k * .6]],
       [small, '#c98b54', [k * .1, -.3, .08], [.065, .05, .08]],
-      [small, '#f3b98c', [k * .1, -.3, .147], [.034, .03, .018]],
+      [patch(.53, .6), '#f3b98c', [k * .1, -.3, .08], over([.065, .05, .08])],
     ]),
-    [small, '#f3d9b1', [0, -.005, .17], [.065, .048, .045]],
+    [muzzle, '#f3d9b1', [0, -.005, .17], [.065, .048, .045]],
     [dot, '#33222b', [0, .015, .21], [.02, .014, .012]],
     ...face(.045, .178, .085),
   ]),
@@ -183,7 +255,7 @@ const MAKERS = {
     [ball, '#e2b566', [0, .06, 0], [.18, .175, .165]],
     ...[-1, 1].flatMap((k) => [
       [small, '#e2b566', [k * .095, .3, 0], [.05, .14, .04], [0, 0, k * -.13]],
-      [small, '#ffb9a8', [k * .096, .3, .022], [.027, .1, .025], [0, 0, k * -.13]],
+      [patch(.56, .72), '#ffb9a8', [k * .095, .3, 0], over([.05, .14, .04]), [0, 0, k * -.13]],
       [small, '#e2b566', [k * .11, -.29, .09], [.065, .04, .09]],
       [small, '#d7a552', [k * .2, -.06, .08], [.045, .08, .05], [0, 0, k * .5]],
     ]),
@@ -257,16 +329,32 @@ const MAKERS = {
         c.restore();
       });
     });
-    const lid = new THREE.MeshLambertMaterial({ color: '#fff2c9' });
-    return [new THREE.CylinderGeometry(.11, .11, .54, 20), [new THREE.MeshLambertMaterial({ map: texture(canvas) }), lid, lid]];
+    const lid = gloss({ color: '#fff2c9', roughness: .3 });
+    // ふた・底のふちを少し丸める（側面・ふた・底の3つに分けて塗る）
+    const side = new THREE.CylinderGeometry(.11, .11, .52, 24, 1, true).rotateY(-Math.PI / 2);
+    const end = (k) => new THREE.LatheGeometry([[.11, .26], [.108, .267], [.102, .27], [0, .27]].map(([x, y]) => new THREE.Vector2(x, y)), 24).rotateX(k < 0 ? Math.PI : 0);
+    return [join([side, end(1), end(-1)]), [gloss({ map: texture(canvas), roughness: .4 }), lid, lid]];
   },
-  candy: () => plush([
-    [ball, (x, y, z) => (Math.floor(((Math.atan2(z, y) + Math.PI) / (Math.PI * 2)) * 8 + x * 1.2 + 8) % 2 ? '#ff5d8f' : '#fff4f0'), [0, 0, 0], .17],
-    ...[-1, 1].flatMap((k) => [
-      [new THREE.CylinderGeometry(.35, 1, 1, 9, 1, true), '#ff5d8f', [k * .235, 0, 0], [.105, .13, .105], [0, 0, k * Math.PI / 2]],
-      [new THREE.CylinderGeometry(.98, .3, .9, 9, 1), '#ffb1c8', [k * .24, 0, 0], [.1, .13, .1], [0, 0, k * -Math.PI / 2]],
-    ]),
-  ]),
+  candy: () => {
+    // 球の目を x 軸まわりにねじると、しまの境目が面の辺に沿ってなめらかになる
+    const TWIST = 1.3;
+    const sweet = new THREE.SphereGeometry(1, 32, 16).rotateZ(Math.PI / 2);
+    for (const a of [sweet.attributes.position, sweet.attributes.normal]) {
+      for (let i = 0; i < a.count; i++) {
+        const t = a === sweet.attributes.position ? a.getX(i) : sweet.attributes.position.getX(i);
+        const [c, n] = [Math.cos(t * TWIST), Math.sin(t * TWIST)];
+        a.setXYZ(i, a.getX(i), a.getY(i) * c - a.getZ(i) * n, a.getY(i) * n + a.getZ(i) * c);
+      }
+    }
+    const stripe = (x, y, z) => (Math.floor(((Math.atan2(z, y) - x * TWIST) / (Math.PI * 2)) * 8 + 16) % 2 ? '#ff4f86' : '#fff4f0');
+    return [build([
+      [sweet, stripe, [0, 0, 0], .17],
+      ...[-1, 1].flatMap((k) => [
+        [new THREE.CylinderGeometry(.35, 1, 1, 12, 1, true), '#ff4f86', [k * .235, 0, 0], [.105, .13, .105], [0, 0, k * Math.PI / 2]],
+        [new THREE.CylinderGeometry(.98, .3, .9, 12, 1), '#ff9fc0', [k * .24, 0, 0], [.1, .13, .1], [0, 0, k * -Math.PI / 2]],
+      ]),
+    ]), gloss({ vertexColors: true, roughness: .18 }, .55)];
+  },
   bag: () => {
     const strap = (z) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-.1, .2], [-.1, .33], [-.07, .4], [.07, .4], [.1, .33], [.1, .2]].map(([x, y]) => new THREE.Vector3(x, y, z))), 16, .014, 6);
     return plush([
@@ -284,22 +372,42 @@ const MAKERS = {
       [softBox(.057, .014, .004, .003, 1), '#5b3a1c', [-.006, .09, .112]],
     ]);
   },
-  donut: () => plush([
-    [new THREE.TorusGeometry(.2, .09, 12, 26), (x, y, z) => (z > -.012 + Math.sin(Math.atan2(y, x) * 7) * .016 ? '#ff8fb3' : '#e3a55c'), [0, 0, 0], 1, [-Math.PI / 2, 0, 0]],
-    ...Array.from({ length: 16 }, (_, i) => {
-      const a = i * .3927 + .2;
-      const r = .165 + (i % 3) * .035;
-      return Math.sin(a) > .75 ? null : [rod, ['#fff', '#ffe04d', '#6ad1ff', '#a6e36a'][i % 4], [Math.cos(a) * r, Math.sqrt(.0081 - (r - .2) ** 2) + .002, Math.sin(a) * r], [.008, .036, .008], [Math.PI / 2, 0, i * 1.7]];
-    }).filter(Boolean),
-    ...[-1, 1].map((k) => [dot, '#33222b', [k * .05, .09, .2], [.018, .01, .022]]),
-  ]),
+  donut: () => {
+    // クリームは生地の上にかぶせた別の面。波打つ縁がぎざぎざにならない
+    const icing = new THREE.PlaneGeometry(1, 1, 42, 6);
+    const { position, normal, uv } = icing.attributes;
+    for (let i = 0; i < position.count; i++) {
+      const a = uv.getX(i) * Math.PI * 2;
+      const from = .12 + Math.sin(a * 7) * .2;
+      const to = Math.PI - .25 - Math.sin(a * 5) * .18;
+      const b = to + (from - to) * uv.getY(i);
+      const n = [Math.cos(b) * Math.cos(a), Math.sin(b), Math.cos(b) * Math.sin(a)];
+      position.setXYZ(i, Math.cos(a) * .2 + n[0] * .094, n[1] * .094, Math.sin(a) * .2 + n[2] * .094);
+      normal.setXYZ(i, ...n);
+    }
+    return plush([
+      [new THREE.TorusGeometry(.2, .09, 12, 28), '#e3a55c', [0, 0, 0], 1, [-Math.PI / 2, 0, 0]],
+      [icing, '#ff8fb3'],
+      ...Array.from({ length: 16 }, (_, i) => {
+        const a = i * .3927 + .2;
+        const r = .165 + (i % 3) * .035;
+        return Math.sin(a) > .75 ? null : [rod, ['#fff', '#ffe04d', '#6ad1ff', '#a6e36a'][i % 4], [Math.cos(a) * r, Math.sqrt(.008836 - (r - .2) ** 2) + .002, Math.sin(a) * r], [.008, .036, .008], [Math.PI / 2, 0, i * 1.7]];
+      }).filter(Boolean),
+      ...[-1, 1].map((k) => [dot, '#33222b', [k * .05, .093, .2], [.018, .012, .022]]),
+    ]);
+  },
   capsule: () => {
-    const shine = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: '#fff1b8' });
-    return [build([
-      [ball, (x, y) => (y > 0 ? '#ffc91f' : '#fff6dc'), [0, 0, 0], .17],
-      [new THREE.TorusGeometry(.17, .012, 6, 28), '#e39a00', [0, 0, 0], 1, [Math.PI / 2, 0, 0]],
-      ...[0, 1, 2].map((i) => [dot, '#ffffff', [Math.sin(i * 2.09) * .125, .1, Math.cos(i * 2.09) * .125], .028]),
-    ]), shine];
+    // 上は金属の金色、下はつやのあるクリーム色
+    const half = (from) => new THREE.SphereGeometry(1, 28, 10, 0, Math.PI * 2, from, Math.PI / 2);
+    const top = build([
+      [half(0), '#ffc526', [0, 0, 0], .17],
+      [new THREE.TorusGeometry(.17, .013, 8, 32), '#e8a010', [0, 0, 0], 1, [Math.PI / 2, 0, 0]],
+    ]);
+    const bottom = build([[half(Math.PI / 2), '#fff3d0', [0, 0, 0], .17]]);
+    return [join([top, bottom]), [
+      gloss({ vertexColors: true, metalness: .85, roughness: .3 }, .75),
+      gloss({ vertexColors: true, roughness: .15 }, .5),
+    ]];
   },
 };
 
