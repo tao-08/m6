@@ -25,7 +25,7 @@ function weaponIcon(id) {
   return svg || el('span', { textContent: weaponName(id) });
 }
 
-export function createLobby({ api, weapon, onRoom, onSignal, onMatch, onLeave }) {
+export function createLobby({ api, weapon, look, onRoom, onSignal, onMatch, onLeave }) {
   // sessionStorage は窓ごと。同じ PC の別の窓は別人になる
   let token = load('sessionStorage', 'toon_token');
   if (!/^[0-9a-f]{32}$/.test(token)) {
@@ -268,7 +268,7 @@ export function createLobby({ api, weapon, onRoom, onSignal, onMatch, onLeave })
     const at = epoch;
     say();
     try {
-      const next = await call(action, { name, weapon: weapon(), ...extra });
+      const next = await call(action, { name, weapon: weapon(), look: look(), ...extra });
       if (at === epoch) { epoch++; mode = 'room'; apply(next); panels(); }
       else call('leave', { room: next.id }).catch(() => {}); // 入る前に画面を閉じた
     } catch (e) {

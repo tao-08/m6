@@ -37,6 +37,7 @@ foreach (['bot', 'character', 'layout', 'music', 'notes', 'points', 'settings', 
 <div id="flash"></div>
 
 <div id="hud" hidden>
+  <div id="names"></div>
   <div id="top">
     <div id="time">2:00</div>
     <div id="ratio" role="img" aria-label="塗った割合">
@@ -151,6 +152,7 @@ foreach (['bot', 'character', 'layout', 'music', 'notes', 'points', 'settings', 
 <section class="screen" id="settings" hidden>
   <div class="panel">
     <h2>設定</h2>
+    <div id="avatars" role="group" aria-label="アバター" data-faces="<?= asset_url('assets/toon/avatars.webp') ?>"></div>
     <div class="row"><span>グラフィック</span>
       <div id="quality" role="group" aria-label="グラフィック">
         <button type="button" data-q="high">高</button><button type="button" data-q="mid">中</button><button type="button" data-q="low">低</button>

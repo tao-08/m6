@@ -33,6 +33,7 @@ svg { fill: currentColor; }
 #pctA { left: 8px; }
 #pctB { right: 8px; }
 
+#names b { position: absolute; left: 0; top: 0; padding: 0 7px; border: 2px solid; border-radius: 9px; background: #fffd; font-size: 12px; line-height: 1.35; white-space: nowrap; }
 #cross, #mark { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
 #cross { width: 14px; height: 14px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #0008; }
 #charge { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: conic-gradient(#fff var(--p), #0005 0); -webkit-mask: radial-gradient(closest-side, #0000 70%, #000 72%); mask: radial-gradient(closest-side, #0000 70%, #000 72%); }
@@ -99,6 +100,11 @@ kbd { font: inherit; display: inline-block; border: 1px solid #99a; border-botto
 .row { display: grid; grid-template-columns: 7.5em 1fr 3.2em; align-items: center; gap: 10px; min-height: 44px; text-align: left; font-weight: 700; font-size: 14px; }
 .row input { width: 100%; height: 40px; accent-color: var(--a); }
 .row output { text-align: right; font-variant-numeric: tabular-nums; }
+#avatars { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin: 8px 0; }
+#avatars button { min-width: 0; padding: 0 0 2px; border: 3px solid #e4e1d8; border-radius: 10px; font-size: 11px; font-weight: 700; overflow: hidden; white-space: nowrap; }
+#avatars button[aria-pressed="true"] { border-color: var(--a); background: #fff1e2; }
+#avatars i { display: block; aspect-ratio: 1; background-size: 1000% 100%; }
+@media (max-width: 480px) { #avatars { grid-template-columns: repeat(5, 1fr); } }
 #quality { grid-column: 2 / 4; display: flex; gap: 6px; }
 #quality button { flex: 1; min-height: 40px; border: 3px solid #e4e1d8; border-radius: 10px; font-weight: 700; }
 #quality button[aria-pressed="true"] { border-color: var(--a); background: #fff1e2; }

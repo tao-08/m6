@@ -4,7 +4,7 @@ import { botInput } from '../assets/toon/bot.js';
 import { STAGES, STAGE_IDS as ALL_STAGES, LAYER, LOFT_LOW, build, topAt } from '../assets/toon/stages.js';
 import { noteGeometry } from '../assets/toon/notes.js';
 import { parse, place as placeButton, dragZone, zoneAt } from '../assets/toon/layout.js';
-import { parse as parseSettings } from '../assets/toon/settings.js';
+import { AVATARS, cast, parse as parseSettings } from '../assets/toon/settings.js';
 import { SONGS, render } from '../assets/toon/music.js';
 
 // node v3/tests/toon.test.mjs [ステージid…] [試験名の一部…]。-語 はその試験を除く。引数なしで全部
@@ -561,10 +561,20 @@ test('曲: 全会場にあり、小節の長さがそろい、音が割れず、
   assert(Math.max(...loud) / Math.min(...loud) < 1.3, String(loud));
 });
 
+test('アバター: 選んだ人はそのまま、CPU はだれとも重ならない', () => {
+  for (let seed = 0; seed < 30; seed++) for (let me = 0; me < AVATARS.length; me++) {
+    const all = cast([me, null, null, null], seed);
+    assert.equal(all[0], me);
+    assert.equal(new Set(all).size, 4);
+    assert(all.every((i) => AVATARS[i]));
+  }
+  assert.deepEqual(cast([3, 3, null, null], 0), [3, 3, 0, 1]); // 人どうしは同じでもよい
+});
+
 test('設定: 壊れた保存は最初の値になり、範囲の外は丸める', () => {
-  const first = { quality: 'mid', bgm: 50, se: 100, look: 100 };
-  for (const bad of [null, '', '{', '[]', '{"quality":"x","bgm":"1"}']) assert.deepEqual(parseSettings(bad, 'mid'), first);
-  assert.deepEqual(parseSettings('{"quality":"low","bgm":0,"se":999,"look":1}', 'mid'), { quality: 'low', bgm: 0, se: 100, look: 30 });
+  const first = { quality: 'mid', avatar: 0, bgm: 50, se: 100, look: 100 };
+  for (const bad of [null, '', '{', '[]', '{"quality":"x","bgm":"1","avatar":10}', '{"avatar":"length"}', '{"avatar":-1}']) assert.deepEqual(parseSettings(bad, 'mid'), first);
+  assert.deepEqual(parseSettings('{"quality":"low","avatar":9,"bgm":0,"se":999,"look":1}', 'mid'), { quality: 'low', avatar: 9, bgm: 0, se: 100, look: 30 });
 });
 
 test('ボタンの配置: 画面の外や上の表示には置けず、壊れた保存は捨てる', () => {

@@ -13,7 +13,7 @@ if (preg_match('#^/assets/(toon|favicons)/([^\x00]+)$#D', $path, $m)) {
     $file = $base === false ? false : realpath("$base/$m[2]");
     if ($file !== false && is_file($file) && str_starts_with($file, $base . DIRECTORY_SEPARATOR)) {
         $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
-        $types = ['js' => 'text/javascript; charset=utf-8', 'css' => 'text/css; charset=utf-8', 'json' => 'application/json'];
+        $types = ['js' => 'text/javascript; charset=utf-8', 'css' => 'text/css; charset=utf-8', 'json' => 'application/json', 'webp' => 'image/webp'];
         if ($m[1] === 'favicons') $types = ['png' => 'image/png'];
         $type = $types[$ext] ?? null;
         if ($type === null && str_starts_with($file, $base . DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR)) {

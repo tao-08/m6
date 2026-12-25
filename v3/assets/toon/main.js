@@ -8,7 +8,7 @@ import { noteGeometry, toonMaterial, outlineMaterial } from './notes.js';
 import { createShow } from './show.js';
 import { createLayout } from './layout.js';
 import { createSmooth } from './smooth.js';
-import { RANGES, loadSettings, saveSettings } from './settings.js';
+import { AVATARS, RANGES, cast, loadSettings, saveSettings } from './settings.js';
 import { createMusic } from './music.js';
 import { createPoints } from './points.js';
 
@@ -696,15 +696,44 @@ function humanInput() {
 // ---------- 試合の進行 ----------
 let shake = 0, markTime = 0, killed = 0;
 
-function newMatch(online = null) {
+let people = [], names = [];
+// 人物を作り直す。CPU 戦の名前は人物の名前
+function dress() {
+  if (!sync) names = people.map((i) => AVATARS[i]);
+  for (const a of actors) { scene.remove(a.object); a.dispose(); }
+  actors = state.players.map((p) => createCharacter({ look: people[p.index], team: p.team, weapon: p.weapon, colors: COLORS }));
+  for (const a of actors) scene.add(a.object);
+  tags.forEach((el, i) => { el.textContent = names[i + 1]; el.style.borderColor = COLORS[state.players[i + 1].team]; });
+}
+// 自分以外の頭の上の名前。敵は、体が見えているときだけ出す
+const tags = [1, 2, 3].map(() => $('names').appendChild(document.createElement('b')));
+const tagAt = new THREE.Vector3();
+function updateNames(alpha) {
+  if ($('hud').hidden) return;
+  camera.updateMatrixWorld();
+  const c = camera.position, solid = STAGES[state.stage].boxes.filter((b) => b.kind !== 'glass');
+  tags.forEach((el, i) => {
+    const p = state.players[i + 1];
+    const x = p.px + (p.x - p.px) * alpha, y = p.py + (p.y - p.py) * alpha, z = p.pz + (p.z - p.pz) * alpha;
+    const seen = p.alive && (p.team === 1 || (!p.submerged && [1.35, 0.7].some((h) => S.rayBoxes(solid, c.x, c.y, c.z, x, y + h, z) >= 1)));
+    tagAt.set(x, y + (p.submerged ? 0.5 : 1.8), z).project(camera);
+    el.hidden = !seen || tagAt.z > 1 || Math.abs(tagAt.x) > 1 || Math.abs(tagAt.y) > 1;
+    if (!el.hidden) el.style.transform = `translate(${(tagAt.x + 1) / 2 * innerWidth}px, ${(1 - tagAt.y) / 2 * innerHeight}px) translate(-50%, -100%)`;
+  });
+}
+
+function newMatch(online = null, seats = [], seed = 0) {
   sync = online;
   const w = S.WEAPON_IDS.indexOf(weapon);
   const id = (n) => S.WEAPON_IDS[(w + n) % S.WEAPON_IDS.length];
   state = online?.state ?? S.createMatch({ seed: (Math.random() * 2 ** 31) | 0, weapons: [weapon, id(1), weapon, id(2)], stage });
   useStage(state.stage);
-  for (const a of actors) { scene.remove(a.object); a.dispose(); }
-  actors = state.players.map((p) => createCharacter({ look: online ? online.seatOf(p.index) : p.index, team: p.team, weapon: p.weapon, colors: COLORS }));
-  for (const a of actors) scene.add(a.object);
+  if (online) {
+    const bySeat = cast([0, 1, 2, 3].map((seat) => seats[seat]?.look ?? null), seed);
+    people = state.players.map((p) => bySeat[online.seatOf(p.index)]);
+    names = state.players.map((p, i) => seats[online.seatOf(p.index)]?.name ?? AVATARS[people[i]]);
+  } else people = cast([settings.avatar, null, null, null], Math.floor(Math.random() * AVATARS.length));
+  dress();
   for (const o of parts) o.life = 0;
   for (const b of beams) b.life = 0;
   for (const o of waves) o.life = 0;
@@ -925,6 +954,7 @@ function frame(now) {
   if (stageShow.ending) $('hud').hidden = stageShow.hideHud;
   const moving = !halted && !stageShow.frozen;
   updateActors(alpha, moving ? dt : 0);
+  updateNames(alpha);
   updateShots(alpha, moving ? dt : 0);
   updatePaint();
   if (moving && !calm) stageTime = now / 1000;
@@ -974,6 +1004,28 @@ $('ranked').addEventListener('click', closeRanking);
 
 // 設定
 let settingsFrom = 'menu';
+AVATARS.forEach((name, i) => {
+  const b = document.createElement('button'), face = document.createElement('i');
+  b.type = 'button';
+  face.style.backgroundImage = `url(${$('avatars').dataset.faces})`;
+  face.style.backgroundPosition = `${i / (AVATARS.length - 1) * 100}% 0`;
+  b.append(face, name);
+  $('avatars').append(b);
+});
+function showAvatar() {
+  [...$('avatars').children].forEach((o, i) => o.setAttribute('aria-pressed', i === settings.avatar));
+}
+showAvatar();
+$('avatars').addEventListener('click', (e) => {
+  const i = [...$('avatars').children].indexOf(e.target.closest('button'));
+  if (i < 0 || i === settings.avatar) return;
+  settings.avatar = i;
+  showAvatar(); saveSettings(settings);
+  const other = people.indexOf(i);
+  if (other > 0) people[other] = people[0]; // その人物の CPU とは入れ替わる
+  people[0] = i;
+  dress();
+});
 function showQuality() {
   for (const o of $('quality').children) o.setAttribute('aria-pressed', o.dataset.q === settings.quality);
 }
@@ -991,7 +1043,7 @@ for (const [id, [min, max]] of Object.entries(RANGES)) {
   input.addEventListener('input', () => { settings[id] = +input.value; print(); applyVolume(); });
   input.addEventListener('change', () => { saveSettings(settings); if (id === 'se') sound('guitar'); });
 }
-for (const b of document.querySelectorAll('button.settings')) b.addEventListener('click', () => { unlockAudio(); settingsFrom = mode; show('settings'); });
+for (const b of document.querySelectorAll('button.settings')) b.addEventListener('click', () => { unlockAudio(); settingsFrom = mode; $('avatars').hidden = !!sync; show('settings'); });
 function closeSettings() {
   if (settingsFrom === 'menu' && msaa !== (settings.quality === 'high')) {
     location.search = new URLSearchParams({ weapon, stage, level });
@@ -1053,7 +1105,7 @@ async function setupOnline(api) {
   let seatOf = new Map(), idOf = new Map();
   const leaveMatch = () => { if (sync) newMatch(); show('menu'); };
   room = createLobby({
-    api, weapon: () => weapon,
+    api, weapon: () => weapon, look: () => settings.avatar,
     onRoom(r) {
       links ??= createLinks({
         me: r.me, signal: (to, data) => room.signal(to, data),
@@ -1070,7 +1122,7 @@ async function setupOnline(api) {
       const seats = [0, 1, 2, 3].map((seat) => { const p = r.seats.find((s) => s.seat === seat); return { seat, human: !!p, weapon: p?.weapon ?? S.WEAPON_IDS[(r.seed + seat) % 4] }; });
       pickLevel(r.level);
       releaseAll();
-      newMatch(createSync({ seat: mine.seat, seats, stage: r.stage, seed: r.seed, match: r.match, send: (seat, data, safe) => links.send(idOf.get(seat), data, safe) }));
+      newMatch(createSync({ seat: mine.seat, seats, stage: r.stage, seed: r.seed, match: r.match, send: (seat, data, safe) => links.send(idOf.get(seat), data, safe) }), [0, 1, 2, 3].map((seat) => r.seats.find((s) => s.seat === seat)), r.seed);
       for (const [seat, id] of idOf) sync.open(seat, links.isOpen(id));
       $('change').hidden = true;
       room.hide();

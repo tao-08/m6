@@ -35,7 +35,7 @@ function createBuilder() {
     const p = geo.attributes.position, n = geo.attributes.normal, t = geo.attributes.uv;
     const base = pos.length / 3;
     const c = new THREE.Color(o.color ?? '#ffffff');
-    const gloss = o.gloss ?? (o.color === SKIN ? -1 : 0);
+    const gloss = o.gloss ?? (o.color && SKINS.includes(o.color) ? -1 : 0);
     // 同じ位置の法線を平均しておくと、角で輪郭線が割れない
     const smooth = new Map();
     const key = (i) => `${p.getX(i).toFixed(4)},${p.getY(i).toFixed(4)},${p.getZ(i).toFixed(4)}`;
@@ -246,14 +246,21 @@ function crease(add, fit, color, points) {
   add(loft(rings, 4), { color, bone: torsoBone, outline: 0 });
 }
 
-// ---------- 4人の見た目 ----------
+// ---------- 10人の見た目 ----------
+// 名前は settings.js の AVATARS。body は服の型で、5人目からは最初の4人の型を使い回す
 const LOOKS = [
   { hair: '#2a2730', iris: ['#5b3416', '#c98a3c'], brow: '#1d1a22', pants: '#2b2b35', shoe: '#33323f', sole: '#f1ece2', puff: 1.1 },
   { hair: '#4d2c20', iris: ['#1f5a3a', '#78c678'], brow: '#3a2018', pants: '#2c3150', shoe: '#f3efe8', sole: '#c9b79a', puff: 1.07 },
   { hair: '#c3c6d2', iris: ['#4a2f6e', '#b08be0'], brow: '#8d90a0', pants: '#77706a', shoe: '#2d2a33', sole: '#e8e0cf', puff: 1.16 },
   { hair: '#d9bd84', iris: ['#7a2733', '#e0786a'], brow: '#9a7a48', pants: '#5d6675', shoe: '#6b4128', sole: '#2e2420', puff: 1.02 },
+  { body: 1, hair: '#e88fb4', iris: ['#1f5f7a', '#6fd0dc'], brow: '#b0607f', pants: '#4a3558', shoe: '#fbe3ea', sole: '#b98aa0', puff: 1.07 },
+  { body: 3, hair: '#c43d2c', iris: ['#4a3a10', '#e0b23c'], brow: '#7c2418', pants: '#33383f', shoe: '#2b2b30', sole: '#d8d2c4', puff: 1.02 },
+  { body: 2, hair: '#2f3f6e', iris: ['#2a3f8a', '#86a8f0'], brow: '#232f54', pants: '#e6dfd0', shoe: '#8a5a3c', sole: '#f1ece2', puff: 1.16 },
+  { body: 0, hair: '#30231f', iris: ['#3c2a1c', '#a8743c'], brow: '#241a16', pants: '#5a5f45', shoe: '#f3efe8', sole: '#3a3a40', puff: 1.1, skin: '#c78e66' },
+  { body: 2, alien: true, hair: '#8fd39a', iris: ['#111111', '#333333'], brow: '#8fd39a', pants: '#b9c0cf', shoe: '#7d86a0', sole: '#e6ecf5', puff: 1.08, skin: '#9fe0a8' },
+  { body: 2, hair: '#f1efea', iris: ['#4a4038', '#9a8a70'], brow: '#f4f2ee', pants: '#cfc4a8', shoe: '#8a6a44', sole: '#5a4028', puff: 1.12, skin: '#f0cba8' },
 ];
-const SKIN = '#ffe2c6', INK = '#2b2036';
+const SKIN = '#ffe2c6', SKINS = [SKIN, ...LOOKS.map((l) => l.skin)], INK = '#2b2036';
 
 // ---------- 絵 ----------
 function canvas(size) {
@@ -290,8 +297,8 @@ function faceTexture(look, first = 0) {
       blush.addColorStop(0, 'rgba(255,110,110,0.45)'); blush.addColorStop(1, 'rgba(255,110,110,0)');
       g.fillStyle = blush; g.fillRect(x + s * 40 - 45, 310, 90, 85);
       const hard = face === 2;
-      // 眉
-      line(g, L.brow, 11, () => {
+      // 眉。仙人は太く垂れる
+      if (!L.alien) line(g, L.brow, look === 9 ? 24 : 11, () => {
         const inner = hard ? 222 : face === 3 || face === 5 ? 188 : face === 4 || face === 6 ? 192 : 206;
         const outer = hard ? 196 : face === 3 || face === 5 ? 218 : face === 4 || face === 6 ? 192 : 204;
         g.moveTo(x - s * 36, inner); g.quadraticCurveTo(x, (inner + outer) / 2 - 12, x + s * 40, outer);
@@ -311,6 +318,15 @@ function faceTexture(look, first = 0) {
       }
       if (face === 3) {
         line(g, INK, 14, () => { g.moveTo(x + s * 34, y - 30); g.lineTo(x - s * 24, y); g.lineTo(x + s * 34, y + 28); });
+        continue;
+      }
+      if (L.alien) {
+        // 白目のない、つり上がった大きな目
+        g.save(); g.translate(x + s * 8, y - 6); g.rotate(-s * (hard ? 0.62 : 0.42));
+        oval(g, INK, 0, 0, 70, hard ? 34 : 50); oval(g, '#0d0a18', 0, 0, 62, hard ? 27 : 43);
+        g.restore();
+        oval(g, 'rgba(120,150,255,0.35)', x + s * 6, y + 20, 26, 11);
+        oval(g, '#ffffff', x - 12, y - 24, 13, 15); oval(g, '#ffffff', x + 20, y + 12, 6, 7);
         continue;
       }
       const top = hard ? y - 30 : y - 52;
@@ -363,7 +379,7 @@ function faceTexture(look, first = 0) {
 // 服の模様と木目。左上は白のまま残し、色だけの部品がそこを参照する
 const PRINT = [16, 80, 480, 480], WOOD = [512, 0, 512, 512], PATTERN = [0, 576, 512, 448];
 function atlasTexture(look, team) {
-  const [c, g] = canvas(1024);
+  const [c, g] = canvas(1024), kind = LOOKS[look].body ?? look;
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, 1024, 1024);
   g.save();
   g.translate(0, 64);
@@ -388,6 +404,38 @@ function atlasTexture(look, team) {
         for (let x = 20; x <= 492; x += 8) g.lineTo(x, y + Math.sin(x / 26) * 55 * Math.sin((x - 20) / 472 * Math.PI));
       });
     }
+  } else if (look === 4) {
+    // 大きな星と小さな星
+    const star = (x, y, r, color) => {
+      g.fillStyle = color; g.beginPath();
+      for (let i = 0; i < 10; i++) g.lineTo(x + Math.sin(i * Math.PI / 5) * r * (i % 2 ? 0.48 : 1), y - Math.cos(i * Math.PI / 5) * r * (i % 2 ? 0.48 : 1));
+      g.fill();
+    };
+    star(256, 262, 200, '#2b2036'); star(256, 262, 170, '#fff8ea'); star(420, 100, 60, '#fff8ea'); star(92, 410, 48, '#fff8ea');
+  } else if (look === 5) {
+    // 稲妻
+    g.lineJoin = 'round'; g.lineWidth = 34; g.strokeStyle = '#2b2036'; g.fillStyle = '#fff8ea';
+    g.beginPath(); for (const [x, y] of [[300, 40], [140, 280], [236, 280], [196, 470], [376, 210], [276, 210]]) g.lineTo(x, y);
+    g.closePath(); g.stroke(); g.fill();
+  } else if (look === 6) {
+    // 三日月と音符
+    g.fillStyle = '#fff8ea'; g.beginPath(); g.arc(236, 256, 180, 0.9, Math.PI * 1.9 - 0.35); g.arc(300, 214, 150, Math.PI * 1.62, 1.18, true); g.fill();
+    oval(g, '#2b2036', 330, 330, 34, 26); line(g, '#2b2036', 18, () => { g.moveTo(356, 326); g.lineTo(356, 190); g.quadraticCurveTo(400, 214, 398, 262); });
+  } else if (look === 7) {
+    // レコード
+    oval(g, '#2b2036', 256, 256, 200, 200);
+    for (const r of [170, 140, 112]) line(g, 'rgba(255,248,234,0.45)', 7, () => g.arc(256, 256, r, 0, Math.PI * 2));
+    oval(g, '#fff8ea', 256, 256, 80, 80); oval(g, '#2b2036', 256, 256, 16, 16);
+  } else if (look === 8) {
+    // 円盤と光
+    g.fillStyle = 'rgba(255,248,234,0.55)'; g.beginPath(); g.moveTo(190, 270); g.lineTo(322, 270); g.lineTo(420, 470); g.lineTo(92, 470); g.fill();
+    oval(g, '#2b2036', 256, 190, 100, 92); oval(g, '#9fe0ff', 256, 190, 80, 72);
+    oval(g, '#2b2036', 256, 250, 222, 66); oval(g, '#fff8ea', 256, 246, 200, 48);
+    for (let i = -2; i <= 2; i++) oval(g, '#2b2036', 256 + i * 72, 252 - Math.abs(i) * 4, 15, 13);
+  } else if (look === 9) {
+    line(g, '#fff8ea', 26, () => g.arc(256, 256, 205, 0.25, Math.PI * 2 - 0.1));
+    g.font = '900 270px "Yu Mincho", "Hiragino Mincho ProN", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#fff8ea'; g.fillText('仙', 256, 268);
   } else {
     // 開いた輪と三本線
     line(g, '#fff8ea', 38, () => g.arc(256, 260, 160, 0.7, Math.PI * 2 + 0.1));
@@ -409,13 +457,13 @@ function atlasTexture(look, team) {
   g.restore();
   g.save();
   g.translate(PATTERN[0], PATTERN[1]);
-  if (look === 1) {
+  if (kind === 1) {
     g.fillStyle = '#f6f1e6'; g.fillRect(0, 0, 512, 448);
     g.fillStyle = team; g.fillRect(0, 40, 512, 60); g.fillRect(0, 130, 512, 26);
     g.fillStyle = '#2c3150';
     for (let x = 0; x < 512; x += 64) { g.beginPath(); g.moveTo(x + 32, 190); g.lineTo(x + 56, 240); g.lineTo(x + 32, 290); g.lineTo(x + 8, 240); g.fill(); }
-  } else if (look === 3) {
-    g.fillStyle = LOOKS[3].pants; g.fillRect(0, 0, 512, 448);
+  } else if (kind === 3) {
+    g.fillStyle = LOOKS[look].pants; g.fillRect(0, 0, 512, 448);
     for (const [y, w, h] of [[120, 190, 55], [280, 150, 40]]) {
       oval(g, '#e8c6a8', 256, y, w, h);
       for (let i = -5; i <= 5; i++) line(g, '#dfe4ec', 7, () => { g.moveTo(256 - w, y + i * h / 6); g.quadraticCurveTo(256, y + i * h / 4, 256 + w, y + i * h / 7); });
@@ -471,18 +519,18 @@ function outlineMaterial() {
 
 // ---------- 体 ----------
 function buildBody(add, look, team) {
-  const L = LOOKS[look], puff = L.puff;
+  const L = LOOKS[look], puff = L.puff, kind = L.body ?? look, flesh = L.skin ?? SKIN;
   const cloth = team, white = '#f6f2ea';
   const dark = tone(team, 0.55), shade = tone(team, 0.72);
 
   // 胴。裾の上をたるませ、裾は絞る
-  const hem = look === 2 ? 0.585 : 0.605;
-  const slack = look === 3 ? 0.02 : 0.08;
+  const hem = kind === 2 ? 0.585 : 0.605;
+  const slack = kind === 3 ? 0.02 : 0.08;
   const fit = (y) => puff * (1 + slack * Math.exp(-(((y - hem - 0.062) / 0.028) ** 2))) * (y < hem + 0.034 ? 0.99 : 1);
   const ys = [0, 0.016, 0.033, 0.047, 0.062, 0.08, 0.105, 0.13].map((d) => hem + d).concat([0.775, 0.815, 0.85, 0.885, 0.92, 0.95, 0.978, 1.003, 1.027, 1.045, 1.06, 1.073, 1.084, 1.096]);
   add(loft(ys.map((y) => ({ p: v(0, y, table(ZO, y)), rx: table(RX, y) * fit(y), rz: table(RZ, y) * fit(y) })), 20), { color: cloth, bone: torsoBone });
-  if (look !== 3) torsoPatch(add, hem, hem + 0.033, -Math.PI, Math.PI, fit, { color: dark }, 28, 2);
-  torsoPatch(add, 0.73, look === 0 ? 0.945 : 0.995, Math.PI - 1.1, Math.PI + 1.1, fit, { rect: PRINT }, 14, 10);
+  if (kind !== 3) torsoPatch(add, hem, hem + 0.033, -Math.PI, Math.PI, fit, { color: dark }, 28, 2);
+  torsoPatch(add, 0.73, kind === 0 ? 0.945 : 0.995, Math.PI - 1.1, Math.PI + 1.1, fit, { rect: PRINT }, 14, 10);
   // わき腹と腰に寄るしわ
   for (const s of [-1, 1]) {
     crease(add, fit, shade, [[0.825, s * 2.55], [0.785, s * 2.1], [0.76, s * 1.65], [0.755, s * 1.2]]);
@@ -491,10 +539,10 @@ function buildBody(add, look, team) {
     crease(add, fit, shade, [[0.99, s * 1.5], [0.945, s * 1.25], [0.89, s * 1.15]]);
   }
   // ズボンの腰。上着の内側に収め、隠れる上面は作らない
-  const wide = look === 2 ? 1.06 : 1;
+  const wide = kind === 2 ? 1.06 : 1;
   add(loft([[0.555, 0.045, 0.036], [0.585, 0.088, 0.066], [0.645, 0.086, 0.064]].map(([y, rx, rz]) => ({ p: v(0, y, 0), rx: rx * wide, rz: rz * wide })), 16, undefined, [true, false]), { color: L.pants, bone: B.hips });
   // 首
-  add(cyl(v(0, 1.06, -0.002), v(0, 1.16, 0.004), 0.058, 0.054, 14, true), { color: SKIN, bone: B.neck });
+  add(cyl(v(0, 1.06, -0.002), v(0, 1.16, 0.004), 0.058, 0.054, 14, true), { color: flesh, bone: B.neck });
 
   for (const [s, S] of [[1, 'L'], [-1, 'R']]) {
     // 腕。肘は広い幅で曲げ、折れ目の輪郭線は細くする
@@ -502,18 +550,18 @@ function buildBody(add, look, team) {
     const joint = (at) => (p) => smoothstep(Math.abs(p.y - at), 0.025, 0.08);
     const arm = (list, color, o) => add(loft(list.map(([x, y, r]) => ({ p: v(s * x, y, 0), rx: r, rz: r })), 10), { color, bone: elbow, outlineAt: joint(0.81), ...o });
     const top = [[0.09, 1.045, 0.038], [0.118, 1.043, 0.058], [0.145, 1.032, 0.066], [0.165, 1.008, 0.065], [0.174, 0.975, 0.058]];
-    if (look === 3) {
+    if (kind === 3) {
       arm([[0.09, 1.045, 0.036], [0.12, 1.042, 0.054], [0.148, 1.028, 0.06], [0.166, 1.0, 0.056], [0.175, 0.97, 0.051]], white);
-      arm([[0.166, 0.99, 0.042], [0.183, 0.935, 0.041], [0.198, 0.875, 0.038], [0.208, 0.84, 0.035], [0.215, 0.81, 0.034], [0.221, 0.78, 0.036], [0.228, 0.73, 0.038], [0.24, 0.66, 0.032], [0.249, 0.59, 0.028]], SKIN);
+      arm([[0.166, 0.99, 0.042], [0.183, 0.935, 0.041], [0.198, 0.875, 0.038], [0.208, 0.84, 0.035], [0.215, 0.81, 0.034], [0.221, 0.78, 0.036], [0.228, 0.73, 0.038], [0.24, 0.66, 0.032], [0.249, 0.59, 0.028]], flesh);
       arm([[0.24, 0.655, 0.037], [0.244, 0.627, 0.038], [0.248, 0.598, 0.036]], s > 0 ? '#2b2036' : cloth);
     } else {
-      const big = look === 2 ? 1.2 : 1;
+      const big = kind === 2 ? 1.2 : 1;
       const sleeve = [[0.187, 0.92, 0.052], [0.199, 0.875, 0.049], [0.208, 0.84, 0.047], [0.215, 0.81, 0.047], [0.221, 0.78, 0.047], [0.229, 0.735, 0.048], [0.236, 0.695, 0.052], [0.241, 0.667, 0.056], [0.244, 0.648, 0.05], [0.247, 0.632, 0.039]];
-      arm([...top, ...sleeve.map(([x, y, r]) => [x, y, r * big])], look === 1 ? white : cloth);
-      arm([[0.245, 0.65, 0.04 * big], [0.248, 0.62, 0.039 * big], [0.25, 0.598, 0.034]], look === 1 ? cloth : dark);
+      arm([...top, ...sleeve.map(([x, y, r]) => [x, y, r * big])], kind === 1 ? white : cloth);
+      arm([[0.245, 0.65, 0.04 * big], [0.248, 0.62, 0.039 * big], [0.25, 0.598, 0.034]], kind === 1 ? cloth : dark);
     }
     // 手(親指と、まとめて丸めた指)
-    const w = bonePos('hand' + S), H = { color: SKIN, bone: B['hand' + S], outline: 0.6 };
+    const w = bonePos('hand' + S), H = { color: flesh, bone: B['hand' + S], outline: 0.6 };
     const at = (x, y, z) => v(w.x + s * x, w.y + y, w.z + z);
     add(loft([{ p: at(0, 0.012, 0), rx: 0.024, rz: 0.028 }, { p: at(0, -0.028, 0.002), rx: 0.029, rz: 0.042 }, { p: at(-0.004, -0.063, 0.002), rx: 0.029, rz: 0.044 }, { p: at(-0.023, -0.085, 0.002), rx: 0.021, rz: 0.04 }, { p: at(-0.039, -0.069, 0.002), rx: 0.012, rz: 0.032 }], 9), H);
     add(loft([{ p: at(-0.004, -0.008, 0.026), rx: 0.019, rz: 0.019 }, { p: at(-0.019, -0.036, 0.05), rx: 0.017, rz: 0.017 }, { p: at(-0.036, -0.054, 0.046), rx: 0.012, rz: 0.012 }], 8), H);
@@ -522,36 +570,36 @@ function buildBody(add, look, team) {
     const knee = (p) => (p.y > 0.52 ? [B.hips, B['leg' + S], smoothstep(0.66 - p.y, 0, 0.1)] : [B['leg' + S], B['shin' + S], smoothstep(0.435 - p.y, 0, 0.13)]);
     const AXIS = [[0.09, 0.095], [0.37, 0.09], [0.53, 0.08], [0.61, 0.066], [0.66, 0.056]];
     const leg = (list, o) => add(loft(list.map(([y, r]) => ({ p: v(s * table(AXIS, y), y, 0), rx: r, rz: r })), 10, undefined, [true, list[0][0] < 0.62]), { bone: knee, outlineAt: joint(0.37), ...o });
-    if (look === 1) {
+    if (kind === 1) {
       leg([[0.645, 0.052], [0.6, 0.064], [0.53, 0.07], [0.455, 0.069], [0.435, 0.072]], { color: L.pants });
-      leg([[0.455, 0.053], [0.41, 0.045], [0.37, 0.045], [0.33, 0.046], [0.29, 0.047]], { color: SKIN });
+      leg([[0.455, 0.053], [0.41, 0.045], [0.37, 0.045], [0.33, 0.046], [0.29, 0.047]], { color: flesh });
       leg([[0.31, 0.054], [0.27, 0.056], [0.23, 0.053], [0.16, 0.044], [0.09, 0.039]], { rect: PATTERN });
     } else {
-      const k = look === 2 ? [0.054, 0.069, 0.075, 0.072, 0.072, 0.073, 0.076, 0.08, 0.082, 0.062] : look === 0 ? [0.05, 0.061, 0.06, 0.054, 0.05, 0.049, 0.05, 0.049, 0.044, 0.041] : [0.05, 0.062, 0.062, 0.056, 0.052, 0.051, 0.053, 0.052, 0.05, 0.049];
-      leg([0.645, 0.6, 0.53, 0.46, 0.4, 0.37, 0.33, 0.26, look === 3 ? 0.2 : 0.17, look === 3 ? 0.17 : 0.09].map((y, i) => [y, k[i]]), { color: L.pants });
-      if (look === 3) add(surface(8, 8, (u, t) => {
+      const k = kind === 2 ? [0.054, 0.069, 0.075, 0.072, 0.072, 0.073, 0.076, 0.08, 0.082, 0.062] : kind === 0 ? [0.05, 0.061, 0.06, 0.054, 0.05, 0.049, 0.05, 0.049, 0.044, 0.041] : [0.05, 0.062, 0.062, 0.056, 0.052, 0.051, 0.053, 0.052, 0.05, 0.049];
+      leg([0.645, 0.6, 0.53, 0.46, 0.4, 0.37, 0.33, 0.26, kind === 3 ? 0.2 : 0.17, kind === 3 ? 0.17 : 0.09].map((y, i) => [y, k[i]]), { color: L.pants });
+      if (kind === 3) add(surface(8, 8, (u, t) => {
         const y = lerp(0.29, 0.48, t), a = (u - 0.5) * 2, r = table([[0.33, 0.054], [0.37, 0.052], [0.4, 0.053], [0.46, 0.057], [0.53, 0.063]], y);
         return v(s * table(AXIS, y) + Math.sin(a) * r, y, Math.cos(a) * r);
       }), { rect: PATTERN, bone: knee, outline: 0 });
     }
 
     // 靴。靴底を別の色で作る
-    const thick = look === 2 ? 0.058 : 0.032;
+    const thick = kind === 2 ? 0.058 : 0.032;
     const sx = s * 0.097, foot = { bone: B['foot' + S] };
     const shoe = (list, o) => add(loft(list.map(([z, y, rx, ry]) => ({ p: v(sx, y, z), rx: rx * 1.14, rz: ry, out: v(0, 1, 0) })), 11), { ...foot, ...o });
     shoe([[-0.072, thick / 2, 0.038, thick / 2], [-0.055, thick / 2, 0.058, thick / 2], [0.045, thick / 2, 0.064, thick / 2], [0.12, thick / 2 + 0.002, 0.058, thick / 2], [0.155, thick / 2 + 0.008, 0.03, thick * 0.3]], { color: L.sole });
     shoe([[-0.068, thick + 0.028, 0.032, 0.031], [-0.048, thick + 0.043, 0.052, 0.047], [0.01, thick + 0.047, 0.056, 0.05], [0.055, thick + 0.036, 0.056, 0.039], [0.095, thick + 0.022, 0.053, 0.027], [0.128, thick + 0.018, 0.046, 0.023], [0.148, thick + 0.012, 0.022, 0.013]], { color: L.shoe });
-    const boot = look === 3 ? 0.23 : look === 0 ? 0.18 : thick + 0.09;
-    add(loft([[thick + 0.03, 0.057, 0.062], [thick + 0.075, 0.05, 0.054], [boot, look === 3 ? 0.059 : 0.049, look === 3 ? 0.061 : 0.052]].map(([y, rx, rz]) => ({ p: v(sx, y, -0.006), rx, rz })), 10), { ...foot, color: L.shoe, bone: look === 3 ? knee : B['foot' + S] });
+    const boot = kind === 3 ? 0.23 : kind === 0 ? 0.18 : thick + 0.09;
+    add(loft([[thick + 0.03, 0.057, 0.062], [thick + 0.075, 0.05, 0.054], [boot, kind === 3 ? 0.059 : 0.049, kind === 3 ? 0.061 : 0.052]].map(([y, rx, rz]) => ({ p: v(sx, y, -0.006), rx, rz })), 10), { ...foot, color: L.shoe, bone: kind === 3 ? knee : B['foot' + S] });
     // かかとの当て布と靴ひも。背後から見える差し色
     add(block(v(sx, thick + 0.05, -0.07), 0.04, 0.056, 0.018, v(0.1, 0, 0)), { ...foot, color: cloth, outline: 0 });
-    add(cyl(v(sx - 0.029, thick + 0.084, 0.038), v(sx + 0.029, thick + 0.07, 0.068), 0.008), { ...foot, color: look === 1 ? cloth : white, outline: 0 });
-    if (look === 3) add(cyl(v(sx, 0.2, -0.006), v(sx, 0.235, -0.006), 0.064, 0.065, 14), { bone: knee, color: '#3a2a20' });
+    add(cyl(v(sx - 0.029, thick + 0.084, 0.038), v(sx + 0.029, thick + 0.07, 0.068), 0.008), { ...foot, color: kind === 1 ? cloth : white, outline: 0 });
+    if (kind === 3) add(cyl(v(sx, 0.2, -0.006), v(sx, 0.235, -0.006), 0.064, 0.065, 14), { bone: knee, color: '#3a2a20' });
   }
 
   // 服の飾り
   const chest = { bone: B.chest };
-  if (look === 0) {
+  if (kind === 0) {
     // 背中に垂れたフード
     add(loft([[1.093, -0.068, 0.082, 0.02], [1.07, -0.105, 0.114, 0.038], [1.043, -0.124, 0.118, 0.045], [1.012, -0.132, 0.11, 0.046], [0.978, -0.13, 0.086, 0.036], [0.95, -0.122, 0.055, 0.022], [0.93, -0.114, 0.018, 0.01]].map(([y, z, rx, rz]) => ({ p: v(0, y, z), rx, rz })), 18), { ...chest, color: cloth });
     add(new THREE.TorusGeometry(0.076, 0.022, 7, 20), { ...chest, color: dark, matrix: mat(v(0, 1.074, -0.012), v(Math.PI / 2 - 0.12, 0, 0), v(1, 1.02, 1)) });
@@ -559,16 +607,25 @@ function buildBody(add, look, team) {
       add(cyl(v(s * 0.035, 1.045, 0.102), v(s * 0.045, 0.9, 0.125), 0.006, 0.006, 5), { color: white, bone: (p) => [B.chest, B.cord, smoothstep(1.04 - p.y, 0, 0.08)], outline: 0 });
     }
     // 首のヘッドホン
-    add(new THREE.TorusGeometry(0.09, 0.013, 6, 22, Math.PI * 1.45), { ...chest, color: '#3a3a4a', matrix: mat(v(0, 1.085, 0.005), v(-Math.PI / 2 + 0.2, 0, -Math.PI * 0.225), v(1, 1, 1)) });
-    for (const s of [-1, 1]) {
+    if (look === 0) add(new THREE.TorusGeometry(0.09, 0.013, 6, 22, Math.PI * 1.45), { ...chest, color: '#3a3a4a', matrix: mat(v(0, 1.085, 0.005), v(-Math.PI / 2 + 0.2, 0, -Math.PI * 0.225), v(1, 1, 1)) });
+    if (look === 0) for (const s of [-1, 1]) {
       add(cyl(v(s * 0.064, 1.062, 0.078), v(s * 0.106, 1.06, 0.088), 0.038, 0.038, 14), { ...chest, color: '#3a3a4a', gloss: 2 });
       add(cyl(v(s * 0.102, 1.06, 0.087), v(s * 0.116, 1.06, 0.09), 0.023, 0.023, 10), { ...chest, color: white });
     }
-  } else if (look === 1) {
+  } else if (kind === 1) {
     add(new THREE.TorusGeometry(0.066, 0.018, 7, 20), { ...chest, color: white, matrix: mat(v(0, 1.08, 0), v(Math.PI / 2 - 0.15, 0, 0)) });
     torsoPatch(add, 0.64, 1.07, -0.035, 0.035, (y) => fit(y) * 1.015, { color: white }, 1, 16);
     torsoPatch(add, hem + 0.012, hem + 0.022, -Math.PI, Math.PI, (y) => fit(y) * 1.015, { color: white }, 28, 1);
-  } else if (look === 2) {
+  } else if (look === 9) {
+    // 合わせた襟、縄の帯、ひざ下までの衣
+    for (const s of [-1, 1]) add(surface(2, 14, (u, w) => onTorso(lerp(0.88, 1.08, w), s * lerp(0.1, 0.62, w) + (u - 0.5) * 0.16, (y) => fit(y) * 1.02, 0.004)), { color: white, bone: torsoBone, outline: 0 });
+    add(new THREE.TorusGeometry(0.07, 0.018, 7, 20), { ...chest, color: white, matrix: mat(v(0, 1.078, -0.004), v(Math.PI / 2 - 0.15, 0, 0)) });
+    const skirt = (p) => [B.hips, p.x > 0 ? B.legL : B.legR, 0.8 * smoothstep(0.66 - p.y, 0, 0.2) * smoothstep(Math.abs(p.x), 0, 0.09)];
+    add(loft([[0.7, 0.122, 0.096], [0.64, 0.142, 0.115], [0.55, 0.162, 0.138], [0.44, 0.18, 0.16], [0.34, 0.194, 0.176], [0.325, 0.186, 0.168]].map(([y, rx, rz]) => ({ p: v(0, y, 0), rx, rz })), 22), { color: cloth, bone: skirt });
+    add(loft([[0.362, 0.194, 0.176], [0.335, 0.2, 0.182]].map(([y, rx, rz]) => ({ p: v(0, y, 0), rx, rz })), 22, undefined, [false, false]), { color: dark, bone: skirt, outline: 0 });
+    add(new THREE.TorusGeometry(0.122, 0.014, 7, 26), { color: '#d9b45f', bone: B.hips, matrix: mat(v(0, 0.7, 0), v(Math.PI / 2, 0, 0), v(1.02, 0.82, 1)) });
+    for (const x of [-0.02, 0.025]) add(cyl(v(x, 0.7, -0.112), v(x * 2.2, 0.53, -0.158), 0.01, 0.012, 6), { color: '#d9b45f', bone: B.hips, outline: 0.6 });
+  } else if (kind === 2) {
     add(new THREE.TorusGeometry(0.074, 0.028, 8, 22), { ...chest, color: cloth, matrix: mat(v(0, 1.075, 0), v(Math.PI / 2 - 0.1, 0, 0)) });
   } else {
     torsoPatch(add, 0.61, 1.08, -0.3, 0.3, (y) => fit(y) * 1.012, { color: white }, 5, 18);
@@ -580,12 +637,12 @@ function buildBody(add, look, team) {
 
 // ---------- 頭と髪 ----------
 function buildHead(add, look) {
-  const L = LOOKS[look];
+  const L = LOOKS[look], flesh = L.skin ?? SKIN;
   const head = { bone: B.head };
-  add(surface(28, 20, (u, w) => onHead((u - 0.5) * Math.PI * 2, (w - 0.5) * Math.PI)), { ...head, color: SKIN });
-  for (const s of [-1, 1]) {
-    add(new THREE.TorusGeometry(0.028, 0.012, 6, 14), { ...head, color: SKIN, matrix: mat(v(s * 0.205, 1.335 + DROP, 0.005), v(0, s * 1.3, 0), v(1, 1.3, 1)) });
-    add(ball(v(s * 0.207, 1.335 + DROP, 0.003), 0.008, 0.024, 0.018, 6, 4), { ...head, color: '#f0b99c', outline: 0 });
+  add(surface(28, 20, (u, w) => onHead((u - 0.5) * Math.PI * 2, (w - 0.5) * Math.PI)), { ...head, color: flesh });
+  for (const s of L.alien ? [] : [-1, 1]) {
+    add(new THREE.TorusGeometry(0.028, 0.012, 6, 14), { ...head, color: flesh, matrix: mat(v(s * 0.205, 1.335 + DROP, 0.005), v(0, s * 1.3, 0), v(1, 1.3, 1)) });
+    add(ball(v(s * 0.207, 1.335 + DROP, 0.003), 0.008, 0.024, 0.018, 6, 4), { ...head, color: L.skin ? tone(L.skin, 0.8) : '#f0b99c', outline: 0 });
   }
   const color = L.hair, hair = { color };
   const cap = { color, gloss: 1, bone: B.head };
@@ -672,6 +729,141 @@ function buildHead(add, look) {
       add(cyl(v(s * 0.134, 1.345 + DROP, 0.215), v(s * 0.218, 1.35 + DROP, 0.03), 0.0045, 0.0045, 4), frame);
     }
     add(cyl(v(-0.03, 1.35 + DROP, 0.232), v(0.03, 1.35 + DROP, 0.232), 0.0045, 0.0045, 4), frame);
+  } else if (look === 4) {
+    shell(add, 1.065, HAIRLINE, cap);
+    // 前髪は片側へ流す
+    for (const [a, tip, w] of [[-0.7, 0.06, 0.044], [-0.42, 0.18, 0.05], [-0.14, 0.16, 0.052], [0.14, 0.24, 0.05], [0.4, 0.3, 0.046], [0.68, 0.12, 0.044]]) {
+      lock(add, [[0.3 + a * 0.3, 1.2, 0.05], [0.12 + a * 0.75, 0.75, 0.15], [a, tip + 0.12, 0.13], [a - 0.16, tip - 0.04, 0.08]], w, hair);
+    }
+    for (const s of [-1, 1]) {
+      lock(add, [[s * 0.95, 0.65, 0.08], [s * 1.1, 0.15, 0.13], [s * 1.12, -0.4, 0.09], [s * 0.95, -0.72, 0.12]], 0.034, hair);
+      // 後ろの真ん中で分け、左右の結び目へ集める
+      const at = s * 2.05, up = 0.42;
+      for (let i = 0; i < 8; i++) {
+        const e = 1.35 - i * 0.26, r = jitter(i + (s > 0 ? 3 : 50));
+        lock(add, [[s * (PI - 0.03), e, 0.04], [s * 2.75, lerp(e, up, 0.35), 0.1 + r * 0.02], [s * 2.35, lerp(e, up, 0.75), 0.12], [at, up, 0.09]], 0.036 + r * 0.01, { color: tone(color, 0.88 + r * 0.24) }, 0.024, 6);
+      }
+      const tie = onHead(at, up, 1.17), tail = (p) => [B.head, B.hairA, smoothstep(tie.y - p.y, 0.02, 0.3) * 0.8];
+      add(new THREE.TorusGeometry(0.04, 0.022, 8, 16), { color: '#fff4dc', bone: B.head, matrix: mat(tie, v(0.3, s * 1.1, 0)) });
+      const T = (x, y, z) => v(tie.x + s * x, tie.y + y, tie.z + z);
+      for (const [x, len, z, w, k] of [[0.1, 0.5, -0.03, 0.062, 1], [0.15, 0.42, 0.01, 0.046, 1.14], [0.06, 0.44, -0.07, 0.046, 0.9], [0.12, 0.34, -0.08, 0.042, 1.18], [0.17, 0.32, -0.03, 0.034, 0.94]]) {
+        strand(add, [T(0, 0, 0), T(0.07, 0.03, z * 0.4), T(x * 1.15, -len * 0.3, z), T(x, -len * 0.68, z * 1.2), T(x * 1.25, -len, z)], w, { color: tone(color, k), bone: tail }, w * 0.7, 9);
+      }
+    }
+  } else if (look === 5) {
+    shell(add, 1.065, HAIRLINE, cap);
+    // ヘアバンドから上を、後ろへ逆立てる
+    const band = [[0, 0.5], [1.3, 0.34], [2.2, 0.08], [PI, -0.02]], edge = (a) => table(band, Math.abs(Math.atan2(Math.sin(a), Math.cos(a))));
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * PI * 2 + 0.1, r = jitter(i + 11), e = edge(a) + 0.16;
+      lock(add, [[a, e, 0.02], [a + 0.05, e + 0.22, 0.2], [a + 0.12 * (r - 0.5), e + 0.4, 0.5 + r * 0.16]], 0.056 + r * 0.01, { color: tone(color, 0.86 + r * 0.26) }, 0.05, 6);
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * PI * 2, r = jitter(i + 31);
+      lock(add, [[a, 0.85, 0.05], [a, 1.02, 0.28], [a + PI * 0.04, 1.14, 0.62 + r * 0.16]], 0.056, { color: tone(color, 0.94 + r * 0.24) }, 0.054, 6);
+    }
+    lock(add, [[PI, 1.3, 0.04], [PI, 1.45, 0.3], [PI, 1.35, 0.72]], 0.056, hair, 0.056, 6);
+    // 前に落ちた1束と、もみあげ、えりあし
+    lock(add, [[0.2, 0.62, 0.04], [0.26, 0.42, 0.16], [0.12, 0.12, 0.13]], 0.034, hair);
+    for (const s of [-1, 1]) lock(add, [[s * 1.3, 0.35, 0.05], [s * 1.35, 0.02, 0.1], [s * 1.25, -0.35, 0.05]], 0.034, hair, 0.02);
+    mane(add, color, { from: 0.0, to: -0.68, count: 8, spread: 1.1, width: 0.036, lift: 0.08, flip: 0.12, seed: 90 });
+    add(loft(Array.from({ length: 33 }, (_, i) => {
+      const a = (i / 32 - 0.5) * PI * 2, e = edge(a);
+      return { p: onHead(a, e, 1.1), rx: 0.03, rz: 0.013, out: headPoint(a, e).normalize() };
+    }), 7, undefined, [false, false]), { color: '#f3ecda', bone: B.head, outline: 0.7 });
+    // 結び目の端
+    for (const [x, len] of [[0.05, 0.17], [-0.035, 0.13]]) {
+      const k = onHead(PI, -0.02, 1.13);
+      strand(add, [k, v(k.x + x, k.y - 0.03, k.z - 0.06), v(k.x + x * 1.6, k.y - len, k.z - 0.05)], 0.034, { color: '#f3ecda', gloss: 0, bone: (p) => [B.head, B.hairA, smoothstep(k.y - p.y, 0, 0.15) * 0.7] }, 0.01, 5);
+    }
+  } else if (look === 6) {
+    shell(add, 1.07, HAIRLINE, cap);
+    // まっすぐ切りそろえた前髪
+    for (let i = 0; i < 8; i++) {
+      const a = (i - 3.5) * 0.2;
+      lock(add, [[a * 0.4, 1.2, 0.05], [a * 0.85, 0.75, 0.13], [a, 0.36, 0.13], [a, 0.13 + jitter(i) * 0.03, 0.1]], 0.046, { color: tone(color, 0.95 + jitter(i + 5) * 0.16) }, 0.03);
+    }
+    // あごの高さで切った横の髪
+    for (const s of [-1, 1]) for (const a of [0.95, 1.2]) {
+      strand(add, [onHead(s * a, 0.7, 1.08), onHead(s * a, 0.1, 1.16), v(s * 0.212, 1.27, Math.cos(a) * 0.2), v(s * 0.2, 1.15, Math.cos(a) * 0.19)], 0.044, hair, 0.026, 6);
+    }
+    // 背中の中ほどまで届く直毛
+    const fall = (p) => (p.y > 1.26 ? [B.head, B.hairA, smoothstep(1.4 - p.y, 0, 0.16) * 0.6] : [B.hairA, B.hairB, smoothstep(1.26 - p.y, 0, 0.2)]);
+    for (const [n, spread, z, w, low] of [[11, 1.35, 0, 0.062, 0.8], [8, 1.0, -0.028, 0.06, 0.86]]) for (let i = 0; i < n; i++) {
+      const a = PI + (i / (n - 1) - 0.5) * 2 * spread, r = jitter(i + n * 7), x = Math.sin(a), c = Math.cos(a);
+      strand(add, [onHead(PI + (a - PI) * 0.6, 1.15, 1.08), onHead(a, 0.45, 1.13 - z), v(x * 0.235, 1.26, c * 0.225 + z), v(x * 0.2, 1.05, c * 0.13 - 0.1 + z), v(x * 0.17, low + r * 0.05, c * 0.1 - 0.12 + z)], w, { color: tone(color, 0.86 + r * 0.26), bone: fall }, w * 0.5, 9);
+    }
+    // 髪留め
+    const pin = onHead(0.86, 0.42, 1.17);
+    for (const [y, z] of [[0.014, 0.6], [-0.014, -0.6]]) add(block(v(pin.x, pin.y + y, pin.z), 0.062, 0.013, 0.014, v(0, 0.86, z)), { color: '#ffd34d', bone: B.head, outline: 0.5 });
+  } else if (look === 7) {
+    shell(add, 1.035, HAIRLINE, cap);
+    const rim = [[0, 0.52], [1.3, 0.36], [2.2, 0.12], [PI, 0.06]], edge = (a) => table(rim, Math.abs(Math.atan2(Math.sin(a), Math.cos(a))));
+    // 帽子の下から出る、短く巻いた髪
+    for (let i = 0; i < 15; i++) {
+      const a = 1.0 + (i / 14) * (PI * 2 - 2.0), r = jitter(i + 13), e = edge(a);
+      lock(add, [[a, e + 0.04, 0.04], [a + 0.05, e - 0.2, 0.13], [a - 0.05, e - 0.42 - r * 0.1, 0.09], [a + 0.12, e - 0.5 - r * 0.12, 0.15]], 0.042 + r * 0.01, { color: tone(color, 1 + r * 0.5) }, 0.032, 6);
+    }
+    for (const [a, tip] of [[-0.42, 0.3], [-0.14, 0.24], [0.16, 0.32], [0.42, 0.26]]) lock(add, [[a, 0.6, 0.03], [a + 0.05, 0.42, 0.14], [a + 0.12, tip, 0.09]], 0.036, hair, 0.024, 5);
+    // つばを後ろにかぶった帽子
+    const cloth = '#3f7a5c', brim = '#f3ecda', band = (p) => Math.abs(Math.atan2(p.x, p.z));
+    add(surface(36, 9, (u, w) => {
+      const a = (u - 0.5) * PI * 2, q = onHead(a, lerp(edge(a), PI / 2, w), 1.15);
+      q.y += 0.03 * w * w;
+      return q;
+    }), { color: cloth, colorAt: (p) => (band(p) < 0.75 ? brim : cloth), bone: B.head });
+    add(ball(v(0, HEAD.y + 0.275, 0.005), 0.02, 0.012, 0.02), { color: brim, bone: B.head });
+    add(loft([[-0.2, 0.012, 0.15], [-0.25, 0.008, 0.155], [-0.3, -0.004, 0.14], [-0.34, -0.018, 0.105], [-0.365, -0.028, 0.05]].map(([z, y, rx]) => ({ p: v(0, HEAD.y + y + 0.01, z), rx, rz: 0.012, out: v(0, 1, 0) })), 16), { color: brim, bone: B.head });
+    for (const s of [-1, 1]) add(new THREE.TorusGeometry(0.018, 0.005, 6, 14), { color: '#ffd34d', gloss: 2, bone: B.head, outline: 0.4, matrix: mat(v(s * 0.216, 1.27 + DROP, 0.004), v(0, s * 1.3, 0)) });
+  } else if (look === 8) {
+    // 上と後ろへふくらんだ頭
+    add(surface(30, 14, (u, w) => {
+      const a = (u - 0.5) * PI * 2, e = lerp(lerp(0.42, -0.35, (1 - Math.cos(a)) / 2), PI / 2, w), k = Math.sin(Math.min(1, w * 1.6) * PI / 2);
+      const q = headPoint(a, e, 1.012 + 0.13 * k);
+      return v(q.x, q.y * (1 + 0.22 * k), q.z - 0.03 * k).add(HEAD);
+    }), { ...head, color: flesh });
+    // 頭の斑点
+    for (const [a, e, k] of [[PI - 0.3, 0.75, 0.034], [PI + 0.35, 0.5, 0.026], [PI + 0.05, 0.28, 0.02], [PI - 0.75, 0.4, 0.024], [2.0, 0.9, 0.022], [-1.9, 0.8, 0.028]]) {
+      const n = headPoint(a, e, 1.142), c = v(n.x, n.y * 1.22, n.z - 0.03), g = new THREE.SphereGeometry(1, 10, 6);
+      g.applyQuaternion(new Quaternion()).applyMatrix4(new Matrix4().compose(c.clone().add(HEAD), new Quaternion().setFromUnitVectors(v(0, 1, 0), c.normalize()), v(k, 0.006, k)));
+      add(g, { ...head, color: tone(L.skin, 0.74), outline: 0 });
+    }
+    for (const s of [-1, 1]) {
+      const root = v(s * 0.07, HEAD.y + 0.27, -0.01), tip = v(s * 0.17, HEAD.y + 0.47, -0.05);
+      strand(add, [root, v(s * 0.075, HEAD.y + 0.36, -0.02), v(s * 0.11, HEAD.y + 0.44, -0.035), tip], 0.022, { color: tone(L.skin, 0.86), gloss: 0 }, 0.022, 7);
+      add(ball(tip, 0.036, 0.036, 0.036, 12, 9), { color: '#ffe14d', gloss: 2, bone: B.head });
+      // とがった耳
+      strand(add, [onHead(s * 1.5, 0.02, 0.98), onHead(s * 1.62, 0.12, 1.2), onHead(s * 1.75, 0.28, 1.5)], 0.05, { color: flesh, gloss: -1 }, 0.02, 5);
+    }
+  } else if (look === 9) {
+    // 額を広く出し、頭の上のまげへ引き上げる
+    const line = [[0, 0.78], [0.7, 0.62], [1.25, 0.2], [1.7, -0.02], [2.3, -0.55], [PI, -0.62]];
+    shell(add, 1.06, line, cap);
+    const knot = onHead(PI, 1.32, 1.1);
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * PI * 2, r = jitter(i + 21), low = table(line, Math.abs(Math.atan2(Math.sin(a), Math.cos(a)))) + 0.05;
+      const q = onHead(a, lerp(low, PI / 2, 0.45), 1.12);
+      strand(add, [onHead(a, low, 1.02), q, onHead(a, lerp(low, PI / 2, 0.8), 1.12), knot], 0.05, { color: tone(color, 0.86 + r * 0.14) }, 0.024, 6);
+    }
+    add(ball(v(knot.x, knot.y + 0.055, knot.z), 0.066, 0.06, 0.066, 14, 10), { color, gloss: 1, bone: B.head });
+    add(new THREE.TorusGeometry(0.046, 0.013, 7, 16), { color: '#8c3b40', bone: B.head, matrix: mat(v(knot.x, knot.y + 0.008, knot.z), v(PI / 2, 0, 0)) });
+    add(cyl(v(-0.13, knot.y + 0.045, knot.z - 0.01), v(0.13, knot.y + 0.075, knot.z - 0.01), 0.009, 0.007, 6), { color: '#8a5a30', bone: B.head, outline: 0.7 });
+    // 背中へ流れる髪
+    const fall = (p) => (p.y > 1.26 ? [B.head, B.hairA, smoothstep(1.4 - p.y, 0, 0.16) * 0.6] : [B.hairA, B.hairB, smoothstep(1.26 - p.y, 0, 0.2)]);
+    for (let i = 0; i < 12; i++) {
+      const a = PI + (i / 11 - 0.5) * 2.7, r = jitter(i + 77), x = Math.sin(a), c = Math.cos(a);
+      strand(add, [onHead(a, 0.35, 1.05), onHead(a, -0.1, 1.13), v(x * 0.225, 1.2, c * 0.2), v(x * 0.2, 1.02, c * 0.13 - 0.09), v(x * 0.16 + (r - 0.5) * 0.04, 0.82 + r * 0.1, c * 0.1 - 0.13)], 0.056, { color: tone(color, 0.84 + r * 0.16), bone: fall }, 0.03, 9);
+    }
+    // 口ひげと、胸まで届くあごひげ
+    const beard = (p) => [B.head, B.chest, smoothstep(1.16 - p.y, 0, 0.22) * 0.85];
+    for (const s of [-1, 1]) {
+      strand(add, [v(s * 0.012, 1.246, 0.222), v(s * 0.06, 1.24, 0.222), v(s * 0.1, 1.19, 0.2), v(s * 0.112, 1.09, 0.185)], 0.03, { color: '#ffffff', bone: beard }, 0.02, 7);
+      strand(add, [onHead(s * 1.28, 0.0, 1.03), onHead(s * 1.2, -0.35, 1.07), onHead(s * 0.85, -0.75, 1.1), v(s * 0.06, 1.06, 0.18)], 0.05, { color: tone(color, 0.94), bone: beard }, 0.03, 7);
+    }
+    for (let i = 0; i < 9; i++) {
+      const u = (i - 4) / 4, r = jitter(i + 61);
+      strand(add, [v(u * 0.085, 1.175 + Math.abs(u) * 0.03, 0.19 - Math.abs(u) * 0.045), v(u * 0.1, 1.1, 0.205 - Math.abs(u) * 0.03), v(u * 0.08, 0.99, 0.2), v(u * 0.035, 0.87 + Math.abs(u) * 0.05 + r * 0.03, 0.19)], 0.046, { color: tone(color, 0.88 + r * 0.14), bone: beard }, 0.03, 8);
+    }
   } else {
     // 横は刈り上げ。生え際は肌の色へなじませる
     const skin = new THREE.Color(SKIN), buzz = new THREE.Color('#9d7d58'), mixed = new THREE.Color(), rel = v();

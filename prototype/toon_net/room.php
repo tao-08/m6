@@ -119,8 +119,10 @@ if ($action === 'list') {
     ], $rooms))]);
 }
 
+/** アバターの番号（assets/toon/settings.js の AVATARS） */
+$look = is_int($in['look'] ?? null) && $in['look'] >= 0 && $in['look'] < 10 ? $in['look'] : 0;
 $newPlayer = static fn(int $seat, string $name, string $weapon) =>
-    ['id' => $me, 'seat' => $seat, 'name' => $name, 'weapon' => $weapon, 'seen' => microtime(true), 'inbox' => []];
+    ['id' => $me, 'seat' => $seat, 'name' => $name, 'weapon' => $weapon, 'look' => $look, 'seen' => microtime(true), 'inbox' => []];
 
 if ($action === 'create') {
     $name = playerName($in);
@@ -141,7 +143,7 @@ if ($action === 'join') {
     $name = playerName($in);
     $weapon = choice($in, 'weapon', WEAPONS);
     if ($member) {
-        $room['players'][$me] = ['name' => $name, 'weapon' => $weapon, 'seen' => microtime(true)] + $room['players'][$me];
+        $room['players'][$me] = ['name' => $name, 'weapon' => $weapon, 'look' => $look, 'seen' => microtime(true)] + $room['players'][$me];
     } else {
         if ($room['phase'] !== 'wait') fail(409, '対戦中です');
         if (count($room['players']) >= 4) fail(409, '満席です');
@@ -182,7 +184,7 @@ switch ($action) {
         $room['match']++;
         $room['stage'] = $stages[random_int(0, count($stages) - 1)];
         $room['seed'] = random_int(1, 2147483647);
-        $room['seats'] = array_map(static fn($p) => ['seat' => $p['seat'], 'id' => $p['id'], 'name' => $p['name'], 'weapon' => $p['weapon']], seated($room));
+        $room['seats'] = array_map(static fn($p) => ['seat' => $p['seat'], 'id' => $p['id'], 'name' => $p['name'], 'weapon' => $p['weapon'], 'look' => $p['look'] ?? 0], seated($room));
         break;
     case 'finish':
         $room['phase'] = 'wait';
