@@ -1861,7 +1861,7 @@ check('チャット: 前後の空白と改行・全角空白は空白1つ', vers
 check('チャット: 全角空白だけは送れない', versus_chat_text('　　'), null);
 check('チャット: 100文字まで', [versus_chat_text(str_repeat('あ', 100)), versus_chat_text(str_repeat('あ', 101))], [str_repeat('あ', 100), null]);
 check('チャット: 文字列以外・不正な UTF-8 は送れない', [versus_chat_text(1), versus_chat_text(['a']), versus_chat_text(null), versus_chat_text("\xff")], [null, null, null, null]);
-check('チャット: 送れる場面は全ゲーム分ある', array_keys(VERSUS_CHAT_PHASES), array_keys(VERSUS_GAMES));
+check('チャット: 送れる場面はチャットがあるゲーム分ある', array_keys(VERSUS_CHAT_PHASES), array_values(array_diff(array_keys(VERSUS_GAMES), ['gakkiya']))); // 楽器屋バイトにはチャットが無い
 $vsKeep = static fn(string $phase, int $age) => count(versus_group([$vsRow(1, $phase, 1, $age) + ['keep' => 600]], 4));
 check('通知を受け取れる人の待機は10分（対戦中は30秒）', [$vsKeep('wait', 599), $vsKeep('wait', 601), $vsKeep('play', 31)], [1, 0, 0]);
 $vsMine = static fn(string $phase, int $age, int $hidden, ?int $start = null) => versus_mine_shown(['phase' => $phase, 'age' => $age, 'keep' => 30, 'hidden' => $hidden, 'start' => $start], 1000000);
@@ -1880,8 +1880,10 @@ check('大富豪: start の無い部屋は今までどおり', [dfg_step($g, 499
 require __DIR__ . '/solo_chord.php';
 require __DIR__ . '/solo_reversi.php';
 require __DIR__ . '/solo_reversi_vs.php';
+require __DIR__ . '/solo_gakkiya.php';
 require __DIR__ . '/solo_mines.php';
 require __DIR__ . '/solo_casino.php';
+require __DIR__ . '/solo_toon.php';
 require __DIR__ . '/page_scripts.php';
 
 echo $failed ?"\n{$failed} 件失敗\n" : "\nすべて成功\n";

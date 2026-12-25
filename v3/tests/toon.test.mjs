@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import * as S from '../assets/toon/sim.js';
 import { botInput } from '../assets/toon/bot.js';
-import { STAGES, STAGE_IDS as ALL_STAGES } from '../assets/toon/stages.js';
+import { STAGES, STAGE_IDS as ALL_STAGES, LAYER, LOFT_LOW, build, topAt } from '../assets/toon/stages.js';
 import { noteGeometry } from '../assets/toon/notes.js';
-import { parse, place as placeButton } from '../assets/toon/layout.js';
+import { parse, place as placeButton, dragZone, zoneAt } from '../assets/toon/layout.js';
+import { AVATARS, cast, parse as parseSettings } from '../assets/toon/settings.js';
+import { SONGS, render } from '../assets/toon/music.js';
 
 // node v3/tests/toon.test.mjs [ステージid…] [試験名の一部…]。-語 はその試験を除く。引数なしで全部
 const args = process.argv.slice(2);
@@ -16,11 +18,21 @@ const test = (name, fn) => {
   fn();
   console.log('ok -', name);
 };
+// 武器や動きの試験の足場。会場の配置を変えても影響を受けない
+STAGES.plain = build('plain', {
+  name: '',
+  center: [['riser', -5, 5, -3, 3, 0, -1]],
+  half: [
+    ['stack', -6, -2, -12, -11, 0, -1], ['tower', 8, 10, -6, -2, -1, 0], ['tower', -16, -14, -17, -14, 1, 0],
+    ['case', -13, -9, -10, -6, 0, -1], ['sub', 8, 12, -15, -12, 0, -1], ['combo', 2, 6, -8.5, -7, 0, -1],
+  ],
+});
+STAGES.hill = build('hill', { name: '', center: [], half: [['ramp', -2, 2, -16, -10, 0, 1], ['deck', -2, 2, -10, -6, 0, 1], ['pit', 6, 10, -16, -10]] });
 const run = (state, seconds, inputs) => {
   for (let i = 0; i < Math.round(seconds / S.DT); i++) S.step(state, typeof inputs === 'function' ? inputs(state) : inputs);
 };
 const playing = (opts) => {
-  const s = S.createMatch(opts);
+  const s = S.createMatch({ stage: 'plain', ...opts });
   run(s, S.COUNTDOWN, []);
   assert.equal(s.phase, 'play');
   for (const p of s.players) p.invuln = 0;
@@ -48,7 +60,8 @@ const recount = (s) => {
   for (let i = 0; i < s.grid.length; i++) if (STAGES[s.stage].paintable[i]) c[s.grid[i]]++; else assert.equal(s.grid[i], 0);
   return c;
 };
-const inSolid = (s, p) => STAGES[s.stage].boxes.some((b) => p.y < b.h - 0.06
+const inSolid = (s, p) => STAGES[s.stage].boxes.some((b) => p.y < topAt(b, Math.max(b.x0, Math.min(b.x1, p.x)), Math.max(b.z0, Math.min(b.z1, p.z))) - (b.kind === 'ramp' || b.kind === 'loft' || p.ramp ? 0.31 : 0.06)
+  && p.y + S.HEIGHT > (b.low || 0) + 0.01
   && Math.hypot(p.x - Math.max(b.x0, Math.min(b.x1, p.x)), p.z - Math.max(b.z0, Math.min(b.z1, p.z))) < S.RADIUS - 0.02);
 const bots = (s) => s.players.map((p) => botInput(s, p.index, S.DT));
 
@@ -64,10 +77,10 @@ test('音符は400三角形以下で、最大寸法1・中心が原点', () => {
 
 test('どのステージも点対称で、台と壁が足り、高さと復活地点が正しい', () => {
   for (const id of STAGE_IDS) {
-    const { boxes } = STAGES[id];
-    for (const b of boxes) {
-      assert(boxes.some((o) => o.x0 === -b.x1 && o.x1 === -b.x0 && o.z0 === -b.z1 && o.z1 === -b.z0 && o.h === b.h), id + ' 点対称');
-      assert(b.h <= 1.1 || b.h >= 2.5, id + ' 高さ');
+    const { boxes, pits } = STAGES[id];
+    for (const b of [...boxes, ...pits]) {
+      assert([...boxes, ...pits].some((o) => o.x0 === -b.x1 && o.x1 === -b.x0 && o.z0 === -b.z1 && o.z1 === -b.z0 && o.h === b.h && o.y === b.y && (b.kind !== 'ramp' || (o.fx === -b.fx && o.fz === -b.fz))) || b.kind === 'pit', id + ' 点対称');
+      assert(b.kind === 'pit' || b.h <= 2.2 || b.h >= 2.5, id + ' 高さ');
     }
     assert(boxes.filter((b) => !S.isWall(b)).length >= 4, id + ' 台');
     assert(boxes.filter(S.isWall).length >= 4, id + ' 壁');
@@ -78,26 +91,60 @@ test('どのステージも点対称で、台と壁が足り、高さと復活�
 
 test('復活地点から塗れる全マスへ行ける', () => {
   for (const id of STAGE_IDS) {
-    const { boxes, paintable } = STAGES[id];
+    const { boxes, paintable, cellH, slope, loft } = STAGES[id];
     const W = S.HALF_X * 2, H = S.HALF_Z * 2;
+    // c が W*H 以上なら2階の層
+    const cell = (c) => S.cellIndex((c % W) + 0.5 - S.HALF_X, Math.floor((c % (W * H)) / W) + 0.5 - S.HALF_Z) + (c < W * H ? 0 : LAYER);
+    const stairs = (c) => c < W * H && boxes.some((b) => b.stairs && (c % W) + 0.5 - S.HALF_X >= b.x0 && (c % W) + 0.5 - S.HALF_X <= b.x1 && Math.floor(c / W) + 0.5 - S.HALF_Z >= b.z0 && Math.floor(c / W) + 0.5 - S.HALF_Z <= b.z1);
     // 1m格子。壁の中心が入るマスだけ通れない
     const open = (c) => {
+      if (c >= W * H) return !!paintable[cell(c)];
       const x = (c % W) + 0.5 - S.HALF_X, z = Math.floor(c / W) + 0.5 - S.HALF_Z;
-      return !boxes.some((b) => S.isWall(b) && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1);
+      return cellH[cell(c)] >= 0 && (cellH[cell(c)] < 2.5 || stairs(c)) && !boxes.some((b) => S.isWall(b) && x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1);
+    };
+    // 坂は歩き(階段は1mで約0.53)、台は跳んで登れる高さまで。降りるのは自由。2階へは階段だけで、縁から降りる
+    const climb = (a, b) => {
+      if (a >= W * H && b < W * H) return !paintable[cell(b) + LAYER];
+      if (a < W * H && b >= W * H && !stairs(a)) return false;
+      return cellH[cell(b)] - cellH[cell(a)] <= (stairs(a) || stairs(b) ? 0.55 : slope[cell(a)] || slope[cell(b)] ? 0.45 : 1.2);
     };
     const at = (x, z) => Math.floor(z + S.HALF_Z) * W + Math.floor(x + S.HALF_X);
+    const layers = loft ? 2 : 1;
     const seen = new Set([at(-3, -22)]);
     for (const c of seen) {
-      for (const n of [c % W ? c - 1 : -1, c % W < W - 1 ? c + 1 : -1, c - W, c + W]) if (n >= 0 && n < W * H && open(n)) seen.add(n);
+      const i = c % (W * H);
+      for (const m of [i % W ? i - 1 : -1, i % W < W - 1 ? i + 1 : -1, i - W, i + W]) {
+        if (m < 0 || m >= W * H) continue;
+        for (let n = m; n < W * H * layers; n += W * H) if (open(n) && climb(c, n)) seen.add(n);
+      }
     }
     let lost = 0;
-    for (let i = 0; i < paintable.length; i++) {
-      if (!paintable[i]) continue;
+    for (let k = 0; k < paintable.length; k++) {
+      if (!paintable[k]) continue;
+      const i = k % LAYER, up = k < LAYER ? 0 : W * H;
       const x = (i % S.NX + 0.5) * S.CELL - S.HALF_X, z = (Math.floor(i / S.NX) + 0.5) * S.CELL - S.HALF_Z;
-      if (open(at(x, z)) && !seen.has(at(x, z))) lost++;
+      if (open(at(x, z) + up) && !seen.has(at(x, z) + up)) lost++;
     }
     assert.equal(lost, 0, id);
+    if (loft) assert([...seen].some((c) => c >= W * H), id + ' 2階');
     for (const [x, z] of [[3, -22], [3, 22], [-3, 22]]) assert(seen.has(at(x, z)), id);
+  }
+});
+
+test('スタジオの壁と窓は、弾も塗りも通さない', () => {
+  for (const weapon of S.WEAPON_IDS) {
+    for (const x of [-1, -3.5]) { // 窓と壁
+      const s = playing({ stage: 'studio', weapons: [weapon, 'guitar', 'guitar', 'guitar'] });
+      s.players.forEach((p, i) => i && place(p, 14, 20));
+      place(s.players[0], x, -5.6);
+      for (let i = 0; i < 240; i++) S.step(s, [{ yaw: 0, pitch: -0.1, fire: weapon !== 'keys' || i % 90 < 80 }]);
+      const inside = (z0, z1) => s.grid.reduce((n, t, c) => {
+        const cx = (c % S.NX + 0.5) * S.CELL - S.HALF_X, cz = (Math.floor(c / S.NX) + 0.5) * S.CELL - S.HALF_Z;
+        return n + (t && Math.abs(cx - x) < 1.2 && cz > z0 && cz < z1 ? 1 : 0);
+      }, 0);
+      assert(inside(-7, -5) > 0, `${weapon} ${x} 手前`);
+      assert.equal(inside(-4.5, 0), 0, `${weapon} ${x} 向こう側`);
+    }
   }
 });
 
@@ -253,7 +300,7 @@ test('キーボードは満タンでも一撃にならず、台の上から下�
 
 test('高さ1.2mの台に乗れる', () => {
   const box = { x0: -2, x1: 2, z0: -14, z1: -12, h: 1.2 };
-  STAGES.tmp = { ...STAGES.fes, boxes: [...STAGES.fes.boxes, box] };
+  STAGES.tmp = { ...STAGES.plain, boxes: [...STAGES.plain.boxes, box] };
   const s = playing({ stage: 'tmp' });
   const p = s.players[0];
   place(p, 0, -16);
@@ -261,6 +308,80 @@ test('高さ1.2mの台に乗れる', () => {
   run(s, 0.5, [{ yaw: 0 }]);
   assert.equal(p.y, 1.2);
   delete STAGES.tmp;
+});
+
+test('坂は歩いて登り降りでき、上に立つと台の高さで、浮かない', () => {
+  const s = playing({ stage: 'hill' });
+  const p = s.players[0];
+  place(p, 0, -18);
+  let last = 0;
+  for (let i = 0; i < 120 && p.z < -8; i++) {
+    S.step(s, [{ yaw: 0, mz: 1 }]);
+    assert(p.y >= last && p.y - last < 0.11 && p.grounded, `登り ${p.z} ${p.y}`);
+    last = p.y;
+  }
+  assert.equal(p.y, 2.2);
+  for (let i = 0; i < 150 && p.z > -17; i++) {
+    S.step(s, [{ yaw: 0, mz: -1 }]);
+    assert(p.grounded, `下り ${p.z} ${p.y}`);
+  }
+  assert.equal(p.y, 0);
+  // 横からは壁になる
+  place(p, -5, -11);
+  run(s, 1, [{ yaw: 0, mx: -1 }]);
+  assert(p.x < -2 - S.RADIUS + 0.01 && p.y === 0, '坂の横');
+  // 坂の面も塗れて、弾は坂を抜けない
+  place(p, 0, -18); place(s.players[2], 0, -5);
+  run(s, 2, [{ yaw: 0, pitch: -0.05, fire: true }]);
+  assert.equal(painted(s, 0, -13), 1);
+  assert.equal(s.players[2].hp, 100);
+});
+
+test('階段で2階へ歩いて登れ、2階の下は跳んでも上へ抜けず歩いて通り抜けられる', () => {
+  const s = playing({ stage: 'house' });
+  const p = s.players[0];
+  place(p, 14.2, -16);
+  run(s, 1.8, [{ yaw: 0, mz: 1 }]);
+  assert(p.y === STAGES.house.boxes.find((b) => b.kind === 'loft').h && p.z > -9, `階段 ${p.y} ${p.z}`);
+  place(p, 12.2, -8);
+  let top = 0;
+  for (let i = 0; i < 150; i++) {
+    S.step(s, [{ yaw: 0, mz: 1, jump: true }]);
+    top = Math.max(top, p.y);
+    assert(Math.abs(p.x - 12.2) < 1e-6 && !inSolid(s, p), `はじかれた ${p.x} ${p.z}`);
+  }
+  assert(top > 1 && top <= LOFT_LOW - S.HEIGHT + 1e-6 && p.z > 4, `下をくぐる ${top} ${p.z}`);
+});
+
+test('2階の床は下から撃っても塗られず、2階で撃つと塗られて真下の床は塗られない', () => {
+  for (const weapon of S.WEAPON_IDS) {
+    const s = playing({ stage: 'house', weapons: [weapon, weapon, weapon, weapon] });
+    const p = s.players[0];
+    const painted = (from, to) => s.grid.slice(from, to).filter(Boolean).length;
+    place(p, 14, -5);
+    pull(s, 1, { yaw: 0, pitch: 0.9, fire: true });
+    run(s, 1, []);
+    assert.equal(painted(LAYER), 0, weapon + ' 下から');
+    const floor = painted(0, LAYER);
+    place(p, 14, -5, 3.2);
+    pull(s, 1.2, { yaw: 0, pitch: -0.4, fire: true });
+    run(s, 0.05, []);
+    assert(painted(LAYER) > 0 && painted(0, LAYER) === floor, weapon + ' 2階で');
+    assert.deepEqual(s.counts, recount(s));
+  }
+});
+
+test('穴に落ちると倒れ、誰の撃破にもならず、弾は塗らない', () => {
+  const s = playing({ stage: 'hill' });
+  const p = s.players[0];
+  place(p, 8, -18);
+  run(s, 1, [{ yaw: 0, mz: 1 }]);
+  assert(!p.alive && p.deaths === 1 && s.players.every((o) => o.kills === 0));
+  run(s, 4, []);
+  assert(p.alive && p.y === 0);
+  place(p, 8, -18);
+  run(s, 1, [{ yaw: 0, pitch: -0.3, fire: true }]);
+  assert.deepEqual(s.counts, recount(s));
 });
 
 test('ランダム入力でも場外・箱の中・NaN にならず、塗りの差分集計が一致する', () => {
@@ -277,7 +398,7 @@ test('ランダム入力でも場外・箱の中・NaN にならず、塗りの�
       for (const p of s.players) {
         assert([p.x, p.y, p.z, p.vx, p.vy, p.vz, p.hp, p.ink].every(Number.isFinite), 'NaN');
         if (!p.alive) continue;
-        assert(Math.abs(p.x) <= S.HALF_X && Math.abs(p.z) <= S.HALF_Z && p.y >= 0, '場外');
+        assert(Math.abs(p.x) <= S.HALF_X && Math.abs(p.z) <= S.HALF_Z && (p.y >= 0 || STAGES[stage].pits.length), '場外');
         assert(p.team === 1 ? p.z < S.SPAWN_Z : p.z > -S.SPAWN_Z, '相手の復活地点');
         assert(!inSolid(s, p), `${stage} 箱の中 ${p.x} ${p.y} ${p.z}`);
       }
@@ -413,6 +534,47 @@ test('CPU は よわい < ふつう < つよい < さいきょう の順に強�
 test('強さを省略した botInput は hard と同じ', () => {
   const play = (...level) => { const s = S.createMatch({ seed: 7, weapons: S.WEAPON_IDS }); run(s, 30, (st) => st.players.map((p) => botInput(st, p.index, S.DT, ...level))); return JSON.stringify([s.players, s.counts, s.rng]); };
   assert.equal(play(), play('hard'));
+});
+
+test('なぞる範囲: 最初は左右半分ずつ、端を引くと広がり、小さすぎず画面から出ず、壊れた保存は捨てる', () => {
+  assert.deepEqual([zoneAt({}, 0.49, 0.5), zoneAt({}, 0.5, 0.5)], ['zMove', 'zLook']);
+  const z = { x: 0.2, y: 0.2, w: 0.4, h: 0.6 }, near = (a, b) => { for (const k of ['x', 'y', 'w', 'h']) assert(Math.abs(a[k] - b[k]) < 1e-9, k + a[k]); };
+  assert.equal(zoneAt({ zMove: z, zLook: z }, 0.3, 0.3), 'zMove');
+  assert.equal(zoneAt({ zMove: z, zLook: z }, 0.1, 0.3), null);
+  near(dragZone(z, 'r', 0.1, 0.3), { x: 0.2, y: 0.2, w: 0.5, h: 0.6 });
+  near(dragZone(z, 'lt', 0.9, 0.9), { x: 0.45, y: 0.6, w: 0.15, h: 0.2 });
+  near(dragZone(z, '', 0.9, -0.9), { x: 0.6, y: 0, w: 0.4, h: 0.6 });
+  assert.deepEqual(parse('{"landscape":{"zMove":{"x":0.9,"y":0,"w":0.5,"h":9},"zLook":{"x":1}}}', []).landscape, { zMove: { x: 0.5, y: 0, w: 0.5, h: 1 } });
+});
+
+test('曲: 全会場にあり、小節の長さがそろい、音が割れず、大きさが近い', async () => {
+  const loud = [];
+  for (const id of ['fes', 'house', 'studio', 'campus']) {
+    const song = SONGS[id];
+    assert.equal(song.lead.length, song.chords.length, id);
+    for (const bar of song.lead) assert(bar.length === 8 && bar.every(Number.isFinite), id);
+    for (const part of ['kick', 'snare', 'hat', 'bass']) for (const row of song[part]) assert.equal(row.length, 16, id + part);
+    const data = await render(id);
+    assert(data.every((v) => Math.abs(v) < 1), id);
+    loud.push(Math.sqrt(data.reduce((sum, v) => sum + v * v, 0) / data.length));
+  }
+  assert(Math.max(...loud) / Math.min(...loud) < 1.3, String(loud));
+});
+
+test('アバター: 選んだ人はそのまま、CPU はだれとも重ならない', () => {
+  for (let seed = 0; seed < 30; seed++) for (let me = 0; me < AVATARS.length; me++) {
+    const all = cast([me, null, null, null], seed);
+    assert.equal(all[0], me);
+    assert.equal(new Set(all).size, 4);
+    assert(all.every((i) => AVATARS[i]));
+  }
+  assert.deepEqual(cast([3, 3, null, null], 0), [3, 3, 0, 1]); // 人どうしは同じでもよい
+});
+
+test('設定: 壊れた保存は最初の値になり、範囲の外は丸める', () => {
+  const first = { quality: 'mid', avatar: 0, bgm: 50, se: 100, look: 100 };
+  for (const bad of [null, '', '{', '[]', '{"quality":"x","bgm":"1","avatar":10}', '{"avatar":"length"}', '{"avatar":-1}']) assert.deepEqual(parseSettings(bad, 'mid'), first);
+  assert.deepEqual(parseSettings('{"quality":"low","avatar":9,"bgm":0,"se":999,"look":1}', 'mid'), { quality: 'low', avatar: 9, bgm: 0, se: 100, look: 30 });
 });
 
 test('ボタンの配置: 画面の外や上の表示には置けず、壊れた保存は捨てる', () => {

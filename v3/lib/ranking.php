@@ -1,7 +1,7 @@
 <?php
 /**
  * =====================================================================
- *  lib/ranking.php — 月間ランキングの共通部品（イントロクイズ lib/intro.php・ブロックパズル lib/block.php・大富豪 lib/daifugo.php）
+ *  lib/ranking.php — 月間ランキングの共通部品（イントロクイズ lib/intro.php・ブロックパズル lib/block.php・大富豪 lib/daifugo.php・楽器屋バイト gakkiya.php）
  * =====================================================================
  *  月は毎月1日 0 時（Asia/Tokyo。bootstrap で設定済み）で切り替わる。
  *  月ごとの表（intro_best・block_month_best）は month_start（その月の1日）を持つ。月が変わると新しい行になるので、

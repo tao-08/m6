@@ -140,6 +140,14 @@ return [
             'client_id'     => '',
             'client_secret' => '',
         ],
+        // 通信対戦の中継（lib/turn.php。Cloudflare Realtime の TURN）。端末どうしが直接つながらない回線で使う
+        //   Cloudflare の管理画面 → Realtime → TURN Server で作ると出る。月 1,000GB まで無料
+        //   空なら中継なし（直接つながる人どうしだけ対戦できる）
+        //   ※ secret はパスワードと同じ。人に見せない・git に入れない
+        'turn' => [
+            'key_id' => '',
+            'secret' => '',
+        ],
         // true: エラーの詳細を画面に出す（開発中だけ）
         'debug' => false,
     ],

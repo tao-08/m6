@@ -1,6 +1,6 @@
 <?php
 /**
- * partials/versus_push.php — 「対戦の通知」のボタン（tools.php のゲームのタブ・大富豪・リバーシの待機画面）
+ * partials/versus_push.php — 「対戦の通知」のボタン（tools.php のゲームのタブ・大富豪・リバーシ・楽器屋バイトの待機画面）
  *   オン・オフと、アプリ化の案内は assets/app_ui.js の setupPush。プッシュが使えないときは何も出さない。1ページに1つだけ置く
  */
 require_once __DIR__ . '/../lib/push.php';

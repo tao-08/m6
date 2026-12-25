@@ -3,10 +3,15 @@ import { botInput, createMemory } from './bot.js';
 import { INK, GOLD, ELECTRICS, GRETSCH, circle, box, drawGuitar, drawDrum } from './guitars.js';
 import { drawShelves } from './shelves.js';
 import * as sound from './sound.js';
+import { Session } from './session.js';
+import { Net, post } from './net.js';
 
 const COLORS = ['#d5493a', '#2f6fb5', '#4c8a3f', '#d99a1c'];
 const MARKS = ['●', '▲', '■', '◆'];
-const NAMES = ['あなた', 'CPU 1', 'CPU 2', 'CPU 3'];
+const ROOM = Number(document.body.dataset.room); // 0 なら1人で遊ぶ
+let names = ['あなた', 'CPU 1', 'CPU 2', 'CPU 3'];
+let me = 0; // 自分の席
+let session = null, net = null; // 対戦のときだけ
 const $ = (id) => document.getElementById(id);
 // 外周の壁はほとんど映さず、店内を大きく見せる
 const CROP = 0.7, VIEW_W = S.W - CROP * 2, VIEW_H = S.H - CROP * 2;
@@ -18,7 +23,7 @@ const floorLayer = document.createElement('canvas');
 
 let game = S.createGame({ seed: 1 });
 let memories = [];
-let mode = 'menu'; // menu | count | play | pause | result
+let mode = 'menu'; // menu | count | play | pause | result | room（対戦中）
 let resumeTo = 'play';
 let countdown = 0, acc = 0, last = 0, unit = 20, shake = 0, clock = 0;
 let effects = [];
@@ -87,7 +92,7 @@ function drawSlime(p, x, y) {
   const stunned = game.tick < p.stunUntil;
   ctx.save();
   ctx.translate(x, y);
-  if (p.index === 0) {
+  if (p.index === me) {
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.1;
     ctx.beginPath(); ctx.ellipse(0, 0.3, 0.56, 0.28, 0, 0, Math.PI * 2); ctx.stroke();
   }
@@ -119,6 +124,36 @@ function drawSlime(p, x, y) {
   ctx.restore();
 }
 
+function drawGuestBody(c, hop) {
+  c.fillStyle = '#8b7f9c';
+  c.beginPath();
+  c.moveTo(-0.5, 0.3);
+  c.bezierCurveTo(-0.5, -0.75 - hop, 0.5, -0.75 - hop, 0.5, 0.3);
+  c.bezierCurveTo(0.5, 0.55, -0.5, 0.55, -0.5, 0.3);
+  c.fill();
+  for (const x of [-0.16, 0.16]) { circle(c, x, -0.12 - hop, 0.12, '#fff'); circle(c, x, -0.12 - hop, 0.06, INK); }
+}
+function drawGuest(cam, wide) {
+  const { kind, side, until } = game.order;
+  if (!kind) return;
+  const { orderLead: lead, orderWait: wait } = S.RULES, opens = S.orderOpensIn(game);
+  // 受け取り始めるまでは、壁ぎわから入ってくる途中として薄く描く
+  const at = { x: S.GUESTS[side].x + (side ? 1 : -1) * opens / lead * 0.6, y: S.GUESTS[side].y }, hop = calm ? 0 : Math.abs(Math.sin(clock * 5)) * 0.12;
+  ctx.save();
+  ctx.globalAlpha = opens ? 0.55 : 1;
+  ctx.translate(at.x, at.y); drawGuestBody(ctx, hop);
+  ctx.restore();
+  // 拡大した画面ではお客さんが外に出るので、吹き出しは見える範囲に残す
+  const x = Math.max(cam + CROP + 1, Math.min(cam + CROP + wide - 1, at.x + (side ? -0.3 : 0.3))), y = at.y - 1.75;
+  const left = opens ? 1 - opens / lead : Math.max(0, (until - game.tick) * S.DT / (wait - lead));
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.moveTo(x - 0.25, y + 0.7); ctx.lineTo(x + 0.25, y + 0.7); ctx.lineTo(x + Math.max(-0.7, Math.min(0.7, at.x - x)), y + 1.05); ctx.fill();
+  box(ctx, x - 0.9, y - 0.8, 1.8, 1.55, '#fff', 0.25);
+  drawItem(ctx, { id: 0, kind, color: -1 }, x, y - 0.17, kind === 'drum' ? 1.2 : 0.95);
+  box(ctx, x - 0.7, y + 0.5, 1.4, 0.14, '#d9d0c4', 0.07);
+  if (left > 0.02) box(ctx, x - 0.7, y + 0.5, 1.4 * left, 0.14, opens ? '#a99f95' : left < 0.3 ? '#d5493a' : '#4c8a3f', 0.07);
+}
+
 function drawFloor() {
   const c = floorLayer.getContext('2d');
   const k = canvas.height / VIEW_H;
@@ -147,9 +182,15 @@ function drawFloor() {
   drawShelves(c, S.SHELVES);
 }
 
+// 描く位置。対戦では、通信で直した分をなめらかに寄せる
+function shown(p) {
+  const o = session?.off[p.index];
+  return o ? { x: p.x + o.x, y: p.y + o.y } : p;
+}
+
 function render() {
   const k = canvas.height / VIEW_H, wide = canvas.width / k;
-  const cam = Math.max(0, Math.min(VIEW_W - wide, game.players[0].x - CROP - wide / 2));
+  const cam = Math.max(0, Math.min(VIEW_W - wide, shown(game.players[me]).x - CROP - wide / 2));
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(floorLayer, -cam * k, 0);
   const jolt = calm ? 0 : shake * 0.25;
@@ -162,13 +203,15 @@ function render() {
   }
   if (game.badge.state === 'floor') drawBadge(ctx, game.badge.x, game.badge.y);
   for (const p of [...game.players].sort((a, b) => a.y - b.y)) {
-    drawSlime(p, p.x, p.y);
+    const at = shown(p);
+    drawSlime(p, at.x, at.y);
     if (p.item) {
       // 上の端では頭上に置けないので、店の内側の横へずらす
-      const up = (p.manager ? 1.4 : 1) + (p.item.kind === 'drum' ? 0 : 0.25), lift = Math.min(up, p.y - CROP - 0.6);
-      drawItem(ctx, p.item, p.x + (up - lift) * (p.x < S.W / 2 ? 1 : -1), p.y - lift, ITEM_SCALE * 0.85);
+      const up = (p.manager ? 1.4 : 1) + (p.item.kind === 'drum' ? 0 : 0.25), lift = Math.min(up, at.y - CROP - 0.6);
+      drawItem(ctx, p.item, at.x + (up - lift) * (at.x < S.W / 2 ? 1 : -1), at.y - lift, ITEM_SCALE * 0.85);
     }
   }
+  drawGuest(cam, wide);
   for (const e of effects) {
     ctx.globalAlpha = Math.min(1, e.life * 3);
     if (e.text) text(ctx, e.text, e.x, e.y - (1 - e.life) * (calm ? 0 : 1), e.size, e.color, '#fff');
@@ -194,13 +237,14 @@ function resize() {
 new ResizeObserver(resize).observe($('play'));
 
 // ---------- HUD ----------
-const chips = NAMES.map((name, i) => {
+const chips = names.map((_, i) => {
   const li = document.createElement('li');
   li.style.borderColor = COLORS[i];
-  const label = document.createElement('span'), money = document.createElement('b');
+  const label = document.createElement('span'), name = document.createElement('i'), rank = document.createElement('span'), money = document.createElement('b');
+  label.append(name, rank);
   li.append(label, money);
   $('scores').append(li);
-  return { label, money };
+  return { name, rank, money };
 });
 let held = null;
 
@@ -209,10 +253,11 @@ function updateHud() {
   $('time').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
   const rank = S.ranks(game);
   game.players.forEach((p, i) => {
-    chips[i].label.textContent = `${MARKS[i]}${i ? 'CPU' : 'あなた'} ${rank[i]}位`;
+    chips[i].name.textContent = MARKS[i] + (ROOM || i === me ? names[i] : 'CPU');
+    chips[i].rank.textContent = `${rank[i]}位`;
     chips[i].money.textContent = `${p.money}円`;
   });
-  const holding = !!game.players[0].item;
+  const holding = !!game.players[me].item;
   if (holding === held) return;
   held = holding;
   $('iThrow').toggleAttribute('hidden', !holding);
@@ -222,13 +267,14 @@ function updateHud() {
 
 function onEvent(e) {
   if (e.type === 'deliver') {
-    sound.play(e.amount >= S.RULES.price.special ? 'bonus' : 'coin', e.player === 0 ? 1 : 0.25);
-    const r = S.COUNTERS[e.player];
-    effects.push({ life: 1, x: r.x + r.w / 2, y: r.y + r.h / 2, text: `+${e.amount}`, size: 0.9, color: COLORS[e.player] });
+    sound.play(e.amount >= S.RULES.price.special ? 'bonus' : 'coin', e.player === me ? 1 : 0.25);
+    effects.push({ life: 1, x: e.x, y: e.y, text: `+${e.amount}`, size: 0.9, color: COLORS[e.player] });
   } else if (e.type === 'hit') {
-    sound.play(e.victim === 0 ? 'hurt' : 'hit', e.victim === 0 || e.by === 0 ? 1 : 0.25);
+    sound.play(e.victim === me ? 'hurt' : 'hit', e.victim === me || e.by === me ? 1 : 0.25);
     effects.push({ life: 0.5, x: e.x, y: e.y });
-    if (e.victim === 0 || e.by === 0) shake = 0.5;
+    if (e.victim === me || e.by === me) shake = 0.5;
+  } else if (e.type === 'order') {
+    sound.play('notice');
   } else if (e.type === 'badge' || e.type === 'special') {
     sound.play('notice');
     effects.push({ life: 1.5, x: S.CENTER.x, y: S.CENTER.y - 1.2, text: e.type === 'badge' ? '店長の証' : '特注品', size: 1, color: '#8a6a0a' });
@@ -238,8 +284,8 @@ function onEvent(e) {
 // 自分の動きと秒読みの音、BGM。前のコマとの違いから鳴らす（対戦では自分の動きの出来事が届かないため）
 let heard = {}, beat = '';
 function updateSound() {
-  const p = game.players[0], count = $('big').textContent, sec = Math.ceil(game.time);
-  const live = !game.over && mode === 'play';
+  const p = game.players[me], count = $('big').textContent, sec = Math.ceil(game.time);
+  const live = !game.over && (mode === 'play' || (mode === 'room' && !!session?.game && !count));
   if (live) {
     if (p.manager && !heard.manager) sound.play('crown');
     else if (p.item && heard.item === undefined) sound.play('pick');
@@ -274,7 +320,7 @@ function releaseInput() {
   $('action').classList.remove('held');
 }
 addEventListener('keydown', (e) => {
-  if (mode !== 'play' && mode !== 'count') return;
+  if (mode !== 'play' && mode !== 'count' && mode !== 'room') return;
   if (e.code === 'Space') {
     e.preventDefault();
     if (!e.repeat) pressed = true;
@@ -349,12 +395,12 @@ function begin() {
 }
 function finish() {
   const rank = S.ranks(game);
-  if (mode !== 'result') sound.play(rank[0] === 1 ? 'win' : 'lose');
+  if (mode !== 'result') sound.play(rank[me] === 1 ? 'win' : 'lose');
   $('ranking').replaceChildren(...[...game.players].sort((a, b) => b.money - a.money).map((p) => {
     const li = document.createElement('li');
     li.style.borderColor = COLORS[p.index];
     const name = document.createElement('span'), money = document.createElement('span');
-    name.textContent = `${rank[p.index]}位 ${MARKS[p.index]} ${NAMES[p.index]}`;
+    name.textContent = `${rank[p.index]}位 ${MARKS[p.index]} ${names[p.index]}`;
     money.textContent = `${p.money}円`;
     li.append(name, money);
     return li;
@@ -362,6 +408,76 @@ function finish() {
   releaseInput();
   setMode('result');
 }
+// ---------- 対戦 ----------
+const LATE = 20000; // 開始からこれより後は、新しく試合を始めない
+let sent = false, ended = false;
+
+function stopRoom(message) {
+  net.stop();
+  releaseInput();
+  setMode('stopped');
+  $('stopped').hidden = false;
+  $('stoppedText').textContent = message;
+}
+function onSync(res) {
+  if (res.phase === 'wait') { net.stop(); location.replace(`gakkiya?room=${ROOM}`); return; }
+  if (res.phase === 'end') { endRoom(res); return; }
+  if (!session) {
+    me = res.me;
+    names = res.names.map((name, i) => (i === me ? 'あなた' : name ?? 'CPU'));
+    session = new Session({ me, seed: res.seed, level: res.level, humans: res.names.map((n) => n !== null) });
+  }
+  session.away = res.away;
+  session.setHost(res.host, res.epoch);
+  // 途中で開き直した人は試合の状況を持っていないので、ほかの人に任せる
+  if (session.isHost && !session.game) {
+    if (res.age < LATE) session.begin();
+    else net.decline = true;
+  } else net.decline = false;
+}
+async function sendResult() {
+  if (sent || ended) return;
+  sent = true;
+  try {
+    onSync(await post({ action: 'result', room: ROOM, money: game.players.map((p) => p.money) }));
+  } catch {
+    setTimeout(() => { sent = false; sendResult(); }, 2000);
+  }
+}
+function endRoom(res) {
+  if (ended) return;
+  ended = true;
+  net.stop();
+  me = res.me;
+  names = res.names.map((name, i) => (i === me ? 'あなた' : name ?? 'CPU'));
+  if (res.result.money) game.players.forEach((p, i) => { p.money = res.result.money[i]; });
+  else if (!game.over) { stopRoom('試合は終了しました'); return; }
+  finish();
+  const mine = res.ranking.month_mine;
+  $('note').textContent = !res.result.counted ? '勝利数は記録されませんでした' : res.result.winners.includes(me) && mine ? `月間 ${mine.score}勝 ${mine.rank}位` : '';
+}
+function startRoom() {
+  setMode('room');
+  net = new Net({
+    room: ROOM, onSync,
+    onData: (seat, data) => session?.receive(seat, data).forEach(onEvent),
+    packet: (relay) => session?.packet(relay) ?? null,
+    onFail: (fails, e) => { if ([401, 403, 404].includes(e?.status)) stopRoom(e.message); },
+  });
+}
+function tickRoom() {
+  session.tick(myInput()).forEach(onEvent);
+  if (session.n % (session.isHost ? 3 : 2) === 0) net.flush();
+  if (!session.game) return;
+  game = session.game;
+  if (game.over && !sent) { finish(); sendResult(); }
+}
+function roomText() {
+  if (net.fails >= 3) return '通信できません';
+  if (!session?.game || session.waiting || (!session.isHost && session.n - session.heardHost > 120)) return '接続中';
+  return session.count > 0 ? String(Math.ceil(session.count / 60)) : '';
+}
+
 function pause() {
   releaseInput();
   if (mode !== 'play' && mode !== 'count') return;
@@ -410,6 +526,12 @@ function frame(now) {
     countdown -= dt;
     $('big').textContent = String(Math.max(1, Math.ceil(countdown)));
     if (countdown <= 0) { pressed = false; setMode('play'); }
+  } else if (ROOM && (mode === 'room' || mode === 'result')) {
+    // 結果を出したあとも、全員に届くまでホストは送り続ける
+    acc += dt;
+    while (acc >= S.DT) { acc -= S.DT; if (session && !ended) tickRoom(); }
+    const label = mode === 'room' ? roomText() : '';
+    if ($('big').textContent !== label) $('big').textContent = label;
   } else if (mode === 'play') {
     acc += dt;
     while (acc >= S.DT && !game.over) {
@@ -429,8 +551,10 @@ for (const icon of document.querySelectorAll('[data-icon]')) {
   icon.width = icon.height = 88;
   const c = icon.getContext('2d'), kind = icon.dataset.icon;
   c.setTransform(70, 0, 0, 70, 42, 46);
-  if (kind === 'badge') { c.scale(1.4, 1.4); drawBadge(c, 0, 0); }
+  if (kind === 'order') { c.translate(0, 0.05); drawGuestBody(c, 0); }
+  else if (kind === 'badge') { c.scale(1.4, 1.4); drawBadge(c, 0, 0); }
   else drawItem(c, { id: kind === 'other' ? 1 : 0, kind: kind === 'other' ? 'guitar' : kind, color: kind === 'other' ? 1 : kind === 'special' ? -1 : 0 }, 0, 0);
 }
 resize();
 requestAnimationFrame(frame);
+if (ROOM) startRoom();

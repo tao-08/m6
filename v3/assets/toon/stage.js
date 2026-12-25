@@ -1,5 +1,6 @@
 // ステージの見た目。当たり判定は stages.js の箱がそのまま正で、ここは形を合わせて飾るだけ。
 import * as THREE from './vendor/three.module.js';
+import { isWall, topAt } from './stages.js';
 
 const HX = 16, HZ = 24;
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -92,7 +93,7 @@ function cone(c, x, y, r) {
   disc(c, '#9a9fb6', x - r * 0.07, y - r * 0.07, r * 0.07);
 }
 
-function drawGear(atlas) {
+function drawGear(atlas, fes) {
   const add = atlas.add;
   add('grill4', 384, 208, (c, w, h) => {
     weave(c, w, h, '#24222b', '#37343f', '#17161d');
@@ -148,7 +149,7 @@ function drawGear(atlas) {
     fill(c, '#fff', 40, h - 16, 170, 5);
   });
   add('logoShizuku', 320, 48, (c, w, h) => text(c, 'SHIZUKU 120', w / 2, h / 2, '600 34px "Segoe UI", sans-serif', '#6fe0ee', w - 8));
-  add('logoKujira', 256, 56, (c, w, h) => text(c, 'KUJIRA', w / 2, h / 2, '900 44px "Arial Black", sans-serif', '#f4f6ff', w - 8));
+  add('logoAbbey', 256, 56, (c, w, h) => text(c, 'ABBEY', w / 2, h / 2, '900 44px "Arial Black", sans-serif', '#f4f6ff', w - 8));
   add('cloth', 128, 48, (c, w, h) => weave(c, w, h, '#24222b', '#37343f', '#17161d'));
   add('logoOdoro', 192, 48, (c, w, h) => {
     fill(c, '#d9dce8', 0, 0, w, h);
@@ -171,6 +172,11 @@ function drawGear(atlas) {
   add('vent', 256, 64, (c, w, h) => {
     fill(c, '#3b3a46', 0, 0, w, h);
     for (let x = 14; x < w - 14; x += 18) fill(c, '#0c0b12', x, 10, 9, h - 20);
+  });
+  // バスドラムの正面。文字と、音を抜く穴
+  add('kick', 192, 192, (c) => {
+    for (const [str, y, size] of fes ? [['ROCK IN', 62, 33], ['MEIJI FES.', 97, 30]] : [['ABBEY', 80, 40]]) text(c, str, 96, y, `900 ${size}px "Arial Black", sans-serif`, '#3b2a45', 164);
+    disc(c, '#3b3147', 132, 143, 25); disc(c, '#0d0a12', 132, 143, 20);
   });
   add('planks', 256, 192, (c, w, h) => {
     const r = seeded(7);
@@ -200,10 +206,22 @@ const THEME_ART = {
       text(c, '♪', 48, 82, 'bold 52px serif', '#8a74a8'); text(c, '★', 176, 82, 'bold 40px serif', '#7fae9c');
       fill(c, '#55506a', 0, 0, 7, h);
     });
+    add('hazard', 128, 48, (c, w, h) => {
+      fill(c, '#ffd400', 0, 0, w, h);
+      c.fillStyle = '#17131f';
+      for (const x of [-64, 0, 64]) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + 32, h); c.lineTo(x + 32 + h, 0); c.lineTo(x + h, 0); c.fill(); }
+    });
+    add('danger', 184, 160, (c, w, h) => {
+      const tri = (color, m) => { c.fillStyle = c.strokeStyle = color; c.lineWidth = 16; c.lineJoin = 'round'; c.beginPath(); c.moveTo(w / 2, 12 + m * 2); c.lineTo(w - 12 - m * 1.75, h - 12 - m); c.lineTo(12 + m * 1.75, h - 12 - m); c.closePath(); c.fill(); c.stroke(); };
+      tri('#17131f', 0); tri('#ffd400', 9);
+      c.fillStyle = '#17131f'; c.beginPath();
+      [[100, 42], [66, 98], [90, 98], [78, 140], [120, 82], [95, 82], [110, 42]].forEach(([x, y]) => c.lineTo(x, y));
+      c.fill();
+    });
     add('banner', 192, 384, (c, w, h) => {
       fill(c, '#5a3f7a', 0, 0, w, h); fill(c, '#f3e7ee', 12, 12, w - 24, h - 24); fill(c, '#5a3f7a', 20, 20, w - 40, h - 40);
       text(c, '♫', w / 2, 90, 'bold 100px serif', '#f3e7ee');
-      ['夕', '凪', 'F', 'E', 'S'].forEach((s, i) => text(c, s, w / 2, 165 + i * 43, 'bold 40px sans-serif', i < 2 ? '#f6d9a0' : '#f3e7ee'));
+      [['ROCK', 180, 50, '#f6d9a0'], ['IN', 225, 32, '#f3e7ee'], ['MEIJI', 270, 46, '#f6d9a0'], ['FES.', 322, 46, '#f3e7ee']].forEach(([str, y, size, color]) => text(c, str, w / 2, y, `900 ${size}px "Arial Black", sans-serif`, color, w - 52));
     });
     add('cloud', 384, 224, (c) => {
       const blobs = [[70, 165, 48], [125, 130, 62], [190, 90, 76], [255, 125, 66], [315, 165, 50], [190, 165, 60], [120, 175, 45], [260, 175, 45]];
@@ -230,21 +248,37 @@ const THEME_ART = {
     const posters = [
       ['夜更かし', 'ペンギン', '#f0d8ea', '#4a2c66'], ['MOCHI', 'ROCKETS', '#d8f08a', '#2a2438'],
       ['硝子の', '金魚', '#2a2438', '#ff8ad0'], ['SLEEPY', 'OWLS', '#efe9d6', '#2f6a5c'],
+      ['AvardiA', '', '#1d1636', '#f2cf7a'], ['Day Jack', '', '#ffb347', '#1f2a5a'],
     ];
     posters.forEach(([a, b, bg, fg], i) => add('poster' + i, 176, 240, (c, w, h) => {
       fill(c, bg, 0, 0, w, h);
       ring(c, fg, w / 2, 88, 52, 8);
-      text(c, ['♪', '★', '◆', '♫'][i], w / 2, 90, 'bold 64px serif', fg);
-      text(c, a, w / 2, 166, '900 34px sans-serif', fg, w - 16);
-      text(c, b, w / 2, 201, '900 34px sans-serif', fg, w - 16);
+      text(c, ['♪', '★', '◆', '♫', 'A', 'J'][i], w / 2, 90, 'bold 64px serif', fg);
+      if (b) {
+        text(c, a, w / 2, 166, '900 34px sans-serif', fg, w - 16);
+        text(c, b, w / 2, 201, '900 34px sans-serif', fg, w - 16);
+      } else text(c, a, w / 2, 184, i === 4 ? 'italic bold 44px serif' : '900 40px sans-serif', fg, w - 16);
       text(c, '12.24 LIVE', w / 2, 228, 'bold 15px sans-serif', fg);
     }));
-    add('neon', 384, 160, (c, w, h) => {
+    for (const [name, word, pink, lime] of [['neon', 'LIVE', '#ff4fc0', '#c8ff5a'], ['neonBar', 'BAR', '#ffb13d', '#4fe0ff']]) add(name, 384, 160, (c, w, h) => {
       fill(c, '#1c1228', 0, 0, w, h);
       c.font = '900 108px "Arial Rounded MT Bold", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
-      c.shadowColor = '#ff4fc0'; c.shadowBlur = 28;
-      for (const [color, width] of [['#ff4fc0', 14], ['#ffe6f7', 5]]) { c.strokeStyle = color; c.lineWidth = width; c.strokeText('LIVE', w / 2, h / 2 + 6); }
-      c.shadowColor = '#c8ff5a'; c.strokeStyle = '#d9ff8a'; c.lineWidth = 6; c.strokeRect(14, 14, w - 28, h - 28);
+      c.shadowColor = pink; c.shadowBlur = 28;
+      for (const [color, width] of [[pink, 14], ['#fff3e6', 5]]) { c.strokeStyle = color; c.lineWidth = width; c.strokeText(word, w / 2, h / 2 + 6); }
+      c.shadowColor = lime; c.strokeStyle = lime; c.lineWidth = 6; c.strokeRect(14, 14, w - 28, h - 28);
+    });
+    const menus = [
+      ['menuAlcohol', 'COCKTAIL', ['ジントニック', 'モスコミュール', 'カシスオレンジ', 'ハイボール'], 'SOUR', ['レモンサワー', 'グレープフルーツサワー', '巨峰サワー']],
+      ['menuSoft', 'BEER', ['生ビール', '瓶ビール'], 'SOFT DRINK', ['ジンジャーエール', 'コーラ', 'レモンスカッシュ', 'メロンソーダ', 'ウーロン茶']],
+    ];
+    for (const [name, head1, list1, head2, list2] of menus) add(name, 220, 300, (c, w, h) => {
+      fill(c, '#7a5236', 0, 0, w, h); fill(c, '#25302c', 9, 9, w - 18, h - 18);
+      let y = 32;
+      for (const [head, list] of [[head1, list1], [head2, list2]]) {
+        text(c, head, w / 2, y, '900 28px sans-serif', '#ffe9a8', w - 36);
+        list.forEach((t) => text(c, t, w / 2, y += 28, 'bold 21px sans-serif', '#f3f1e4', w - 36));
+        y += 36;
+      }
     });
   },
   studio(add) {
@@ -531,6 +565,42 @@ function stack(k, W, D) {
   }
 }
 
+// 高さをベースアンプ(2.6)にそろえたギターアンプ
+function half(k, W, D) {
+  for (const b of [k.solid, k.deco, k.glow]) b.matrix.scale(v3(1, 2.6 / 3, 1));
+  stack(k, W, D);
+}
+
+// 演奏者を向く床置きのスピーカー
+function monitor(k, W, D) {
+  const w = W - 0.03, z0 = -D / 2 + 0.16, z1 = D / 2;
+  k.solid.add(prism([[-D / 2, 0], [z1, 0], [z1, 0.12], [z0, 0.45], [-D / 2, 0.45]], w, 0.03), '#353442');
+  const at = (x, t) => v3(x, 0.12 + 0.33 * t + 0.008, z1 + (z0 - z1) * t + 0.008);
+  k.quad(at(-w * 0.44, 0.08), at(w * 0.44, 0.08), at(w * 0.44, 0.92), at(-w * 0.44, 0.92), '#ffffff', 'grillSub');
+  for (const s of [-1, 1]) handle(k, s * w / 2, s, 0.2, -0.08, 0.2);
+}
+
+// 3本足のスタンド。hub は足が開き始める高さ。ふつうは下半分、マイクは床の近く
+function tripod(k, x, z, h, hub = h * 0.48) {
+  const low = hub < 0.3, brace = low ? hub : hub / 3;
+  k.cyl(x, (h + brace) / 2, z, 0.02, h - brace, 'y', metal, 6);
+  k.cyl(x, hub, z, 0.042, 0.1, 'y', dark, 6);
+  for (let i = 0; i < 3; i++) {
+    const a = PI / 6 + i * PI * 2 / 3, at = (r, y) => v3(x + Math.cos(a) * r, y, z + Math.sin(a) * r);
+    k.bar(at(0.03, hub), at(0.36, 0.03), 0.032, metal);
+    if (!low) k.bar(at(0.01, brace), at(0.36 * 0.55, hub * 0.48), 0.02, metal); // 足を支える横棒
+    k.bar(at(0.33, 0.03), at(0.4, 0.03), 0.055, dark);
+  }
+}
+
+function micStand(k, x, y, z, yaw) {
+  k.place(x, z, yaw, y);
+  tripod(k, 0, 0, 1.34, 0.2);
+  k.bar(v3(0, 1.32, -0.05), v3(0, 1.46, 0.24), 0.03, metal);
+  k.bar(v3(0, 1.44, 0.2), v3(0, 1.5, 0.36), 0.05, dark);
+  k.shape(new THREE.SphereGeometry(0.055, 8, 6), '#8d90a0', 0, 1.51, 0.39);
+}
+
 function casters(k, x, w, D, y = 0.07) {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const cx = x + sx * (w / 2 - 0.16), cz = sz * (D / 2 - 0.16);
@@ -570,7 +640,7 @@ function bass(k, W, D) {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.cyl(x + sx * (w / 2 - 0.2), 0.02, sz * (D / 2 - 0.2), 0.08, 0.04, 'y', '#1b1a22', 6);
     k.panel(x, 1.02, zf + 0.007, w - 0.26, 1.82, 'grillBass');
     frame(k, x, 0.11, 1.93, w - 0.25, zf + 0.016, metal, 0.045);
-    k.panel(x, 1.02, zf + 0.022, 0.8, 0.175, 'logoKujira');
+    k.panel(x, 1.02, zf + 0.022, 0.8, 0.175, 'logoAbbey');
     k.box(x, 2.34, 0, w - 0.1, 0.52, D, '#454b5c', 0.07);
     const pw = w - 0.3;
     k.panel(x, 2.29, zf + 0.007, pw, 0.24, 'silverPanel');
@@ -689,6 +759,218 @@ function riser(k, W, D, style) {
       k.glow.add(new THREE.OctahedronGeometry(0.042).translate(p.x, p.y, p.z), i % 2 ? '#fff6d0' : '#ffffff');
     }
   }
+}
+
+// 坂。奥(+z)へ高くなる。面は塗れる板が別に乗る
+function ramp(k, W, D, H) {
+  const y = (z) => (z / D + 0.5) * H, a = -D / 2 + 0.03, b = D / 2;
+  k.shape(prism([[a, 0], [b, 0], [b, H - 0.03]], W - 0.08, 0.02), '#3b3147', 0, 0, 0);
+  const n = Math.max(2, Math.round(D / 1.5));
+  for (const s of [-1, 1]) {
+    const x = s * (W / 2 - 0.02);
+    k.bar(v3(x, 0.03, a), v3(x, H - 0.05, b), 0.09, '#6b5f7c');
+    k.bar(v3(x, 0.06, a), v3(x, 0.06, b), 0.05, metal);
+    for (let i = 1; i <= n; i++) {
+      const z = -D / 2 + i * D / n - (i === n ? 0.04 : 0);
+      k.bar(v3(x, 0, z), v3(x, y(z) - 0.05, z), 0.06, metal);
+      k.bar(v3(x, 0.06, z - D / n), v3(x, y(z) - 0.1, z), 0.035, metal);
+    }
+    for (let i = 0; i < D / 0.45; i++) {
+      const z = -D / 2 + 0.2 + i * 0.45;
+      k.glow.add(new THREE.OctahedronGeometry(0.042).translate(x + s * 0.05, y(z) - 0.03, z), i % 2 ? '#fff6d0' : '#ffffff');
+    }
+  }
+}
+
+// ライブハウスの階段。機材搬入用の金属の階段。斜面は塗れる板が別に乗るので、段は側面の骨組みで見せる
+function stairs(k, W, D, H) {
+  const y = (z) => (z / D + 0.5) * H, a = -D / 2 + 0.03, b = D / 2, n = 12, step = D / n;
+  // 当たり判定は詰まっているので、奥に暗い板を入れて向こうが素通りに見えないようにする
+  k.shape(prism([[a, 0], [b, 0], [b, H - 0.05]], W - 0.3, 0.02), '#241d30', 0, 0, 0);
+  for (const s of [-1, 1]) {
+    const x = s * (W / 2 - 0.05);
+    // 斜めのトラス桁
+    k.bar(v3(x, 0.04, a), v3(x, H - 0.06, b - 0.04), 0.09, metal, k.solid);
+    k.bar(v3(x, 0.04, -D / 2 + 1), v3(x, H - 0.6, b - 0.04), 0.07, metal, k.solid);
+    k.bar(v3(x, 0.04, a), v3(x, 0.04, b - 0.04), 0.07, metal, k.solid);
+    k.bar(v3(x, 0, b - 0.04), v3(x, H - 0.06, b - 0.04), 0.09, metal, k.solid);
+    for (let i = 2; i < n; i += 2) {
+      const z = -D / 2 + i * step;
+      k.bar(v3(x, 0.04, z), v3(x, y(z) - 0.08, z), 0.045, metal);
+      k.bar(v3(x, 0.04, z), v3(x, y(z + step * 2) - 0.6, Math.min(b - 0.04, z + step * 2)), 0.035, '#8d90a0');
+    }
+    // 踏み段と蹴上げの線
+    for (let i = 0; i < n; i++) {
+      const z = -D / 2 + i * step, x1 = x + s * 0.035;
+      if (i) k.bar(v3(x1, y(z), z), v3(x1, y(z), z + step), 0.045, '#eef0f8');
+      k.bar(v3(x1, y(z), z + step - 0.02), v3(x1, y(z + step) - 0.03, z + step - 0.02), 0.045, '#eef0f8');
+    }
+  }
+  // 塗りを隠さない細さの段の縁と、登り口の光る線
+  for (let i = 1; i < n; i++) {
+    const z = -D / 2 + i * step;
+    k.bar(v3(-W / 2 + 0.05, y(z) + 0.008, z), v3(W / 2 - 0.05, y(z) + 0.008, z), 0.022, '#8d90a0');
+  }
+  k.bar(v3(-W / 2, 0.025, -D / 2 - 0.02), v3(W / 2, 0.025, -D / 2 - 0.02), 0.05, '#b6ff4a', k.glow);
+}
+
+// ---------- 舞台の照明 ----------
+const STAGE_LIGHTS = ['#ff52b8', '#b6ff4a', '#ffe95a', '#c07aff'];
+const DOWN = v3(0, -1, 0);
+// 吊り下げるパーライト。at はパイプに掛ける所、dir は光の向き。戻り値は光の出る所
+function parLight(k, at, dir, color) {
+  const q = new THREE.Quaternion().setFromUnitVectors(DOWN, dir), c = at.clone().add(v3(0, -0.24, 0)), tip = c.clone().addScaledVector(dir, 0.19);
+  k.solid.add(new THREE.CylinderGeometry(0.11, 0.15, 0.32, 10).applyQuaternion(q).translate(c.x, c.y, c.z), '#1c1826');
+  k.deco.add(new THREE.CylinderGeometry(0.165, 0.165, 0.035, 10).applyQuaternion(q).translate(tip.x - dir.x * 0.03, tip.y - dir.y * 0.03, tip.z - dir.z * 0.03), '#8d90a0');
+  k.glow.add(new THREE.CircleGeometry(0.135, 10).rotateX(PI / 2).applyQuaternion(q).translate(tip.x, tip.y, tip.z), color);
+  k.bit(at.x, at.y, at.z, 0.13, 0.13, 0.13, '#1c1826'); // パイプをつかむ金具
+  k.bar(at, c, 0.035, metal);
+  return tip;
+}
+// トラスの側面に付ける横長のバーライト。d はトラスに沿う向き、out は外向き
+function barLight(k, at, d, out, color) {
+  k.bar(at.clone().addScaledVector(d, -0.55), at.clone().addScaledVector(d, 0.55), 0.13, '#1c1826', k.solid);
+  const yaw = Math.atan2(out.x, out.z);
+  for (let i = 0; i < 7; i++) {
+    const p = at.clone().addScaledVector(d, (i - 3) * 0.15).addScaledVector(out, 0.07);
+    k.glow.add(new THREE.CircleGeometry(0.05, 6).rotateY(yaw).translate(p.x, p.y, p.z), i % 2 ? '#ffffff' : color);
+  }
+}
+
+// ライブハウスの2階の床。照明用の四角トラスに足場板を載せる。座標はワールドのまま
+// 2.9m より下は人がくぐるので、縁に沿った細いパイプと斜材だけにする
+function loft(k, b, lofts, lamps) {
+  const w = b.x1 - b.x0, d = b.z1 - b.z0, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+  const alongX = w > d, len = Math.max(w, d), wide = Math.min(w, d);
+  // 長い向きに t、短い向きに u
+  const at = (t, y, u) => (alongX ? v3(cx + t, y, cz + u) : v3(cx + u, y, cz + t));
+  k.bit(cx, 3.135, cz, w, 0.11, d, '#453b5a');
+  k.bar(at(-len / 2, 3.04, 0), at(len / 2, 3.04, 0), 0.08, '#6c5e8c');
+  const n = Math.round(len / 1.5);
+  for (let i = 0; i <= n; i++) {
+    const t = (i / n - 0.5) * (len - 0.1);
+    k.bar(at(t, 3.03, -wide / 2 + 0.05), at(t, 3.03, wide / 2 - 0.05), 0.08, '#8d90a0');
+  }
+  for (const f of [-0.3, 0, 0.3]) {
+    const p = at(f * len, 2.99, 0);
+    k.cyl(p.x, p.y, p.z, 0.15, 0.16, 'y', '#1c1826', 8);
+    lamps.push({ at: v3(p.x, 2.905, p.z), dir: DOWN, len: 2.8, wide: 0.7, lens: true });
+  }
+  // 天井から吊るワイヤー。幅の狭い渡り廊下はカメラの目の前に来るので、南北に長い足場だけ
+  if (!alongX) for (const f of [-0.42, 0.42]) for (const s of [-1, 1]) k.bar(at(f * len, 3.19, s * (wide / 2 - 0.05)), at(f * len, 9, s * (wide / 2 - 0.05)), 0.014, '#8d90a0');
+
+  // 側面。隣の足場と接している区間は空ける
+  for (const [isX, c, s] of [[true, b.x0, -1], [true, b.x1, 1], [false, b.z0, -1], [false, b.z1, 1]]) {
+    let spans = [isX ? [b.z0, b.z1] : [b.x0, b.x1]];
+    for (const o of lofts) {
+      if ((isX ? (s > 0 ? o.x0 : o.x1) : (s > 0 ? o.z0 : o.z1)) !== c) continue;
+      const [u, v] = isX ? [o.z0, o.z1] : [o.x0, o.x1];
+      spans = spans.flatMap(([lo, hi]) => [[lo, Math.min(hi, u)], [Math.max(lo, v), hi]]).filter(([lo, hi]) => hi - lo > 0.01);
+    }
+    const p = (t, y, out) => (isX ? v3(c + s * out, y, t) : v3(t, y, c + s * out));
+    for (const [lo, hi] of spans) {
+      for (const y of [3.11, 2.6]) k.bar(p(lo, y, -0.04), p(hi, y, -0.04), 0.09, metal, k.solid);
+      const m = Math.ceil((hi - lo) / 0.75), step = (hi - lo) / m;
+      for (let i = 0; i < m; i++) k.bar(p(lo + i * step, i % 2 ? 3.08 : 2.63, -0.04), p(lo + (i + 1) * step, i % 2 ? 2.63 : 3.08, -0.04), 0.045, metal);
+      for (const t of [lo + 0.04, hi - 0.04]) k.bar(p(t, 2.6, -0.04), p(t, 3.11, -0.04), 0.07, metal);
+      // 灯体。壁に接した側には付けない
+      if (Math.abs(c) < (isX ? HX : HZ)) {
+        const count = Math.floor((hi - lo) / 1.5), out = isX ? v3(s, 0, 0) : v3(0, 0, s), along = isX ? v3(0, 0, 1) : v3(1, 0, 0);
+        for (let i = 0; i < count; i++) {
+          const t = lo + (hi - lo) * (i + 0.5) / count, color = STAGE_LIGHTS[(i + lamps.length) % 4];
+          if (i % 3 === 1) { barLight(k, p(t, 2.85, 0.07), along, out, color); continue; }
+          const dir = v3(0, -1, 0).addScaledVector(out, 0.55).addScaledVector(along, i % 2 ? 0.25 : -0.25).normalize();
+          lamps.push({ at: parLight(k, p(t, 2.6, 0.1), dir, color), dir, color, len: 1.7, wide: 0.5 });
+        }
+      }
+      // 上からも下からも縁がわかる光る線。塗る面(3.204)より上に出さない
+      k.bar(p(lo, 3.18, 0.012), p(hi, 3.18, 0.012), 0.04, '#ff8ad0', k.glow);
+    }
+  }
+}
+
+// 四角い縦のトラス。中は抜けて見えるが、太さは当たり判定どおり
+function pillar(k, W, D) {
+  const x = W / 2 - 0.045, z = D / 2 - 0.045, c = [[x, z], [x, -z], [-x, -z], [-x, z]];
+  k.box(0, 0.05, 0, W + 0.1, 0.1, D + 0.1, '#1c1826', 0.02);
+  c.forEach(([px, pz], i) => {
+    const [qx, qz] = c[(i + 1) % 4];
+    k.bar(v3(px, 0.1, pz), v3(px, 3.08, pz), 0.09, metal, k.solid);
+    for (let j = 0; j < 4; j++) {
+      const lo = 0.14 + j * 0.72, hi = lo + 0.72;
+      k.bar(v3(px, lo, pz), v3(qx, lo, qz), 0.045, metal);
+      k.bar(j % 2 ? v3(qx, lo, qz) : v3(px, lo, pz), j % 2 ? v3(px, hi, pz) : v3(qx, hi, qz), 0.04, '#8d90a0');
+    }
+  });
+}
+
+// 漏電した水路。縁のしま・立ちのぼる光・標識で、遠くからでも落ちると危ないとわかるようにする
+const WATER = -0.5;
+function pit(k, b) {
+  const c = [v3(b.x0, 0, b.z1), v3(b.x1, 0, b.z1), v3(b.x1, 0, b.z0), v3(b.x0, 0, b.z0)];
+  for (let i = 0; i < 4; i++) {
+    const p = c[i], q = c[(i + 1) % 4], len = p.distanceTo(q), n = Math.round(len);
+    const along = q.clone().sub(p).divideScalar(len), out = v3(along.z, 0, -along.x).negate();
+    // t は縁に沿った位置(m)、o は外へ出る幅
+    const at = (t, o, y) => p.clone().addScaledVector(along, t).addScaledVector(out, o).setY(y);
+    // 穴の内側から見える壁
+    k.quad(at(len, 0, WATER - 0.1), at(0, 0, WATER - 0.1), at(0, 0, 0), at(len, 0, 0), '#8a2350', undefined, k.glow);
+    for (let j = 0; j < n; j++) {
+      const a = len * j / n, d = len * (j + 1) / n;
+      k.quad(at(a, 0.4, 0.02), at(d, 0.4, 0.02), at(d, 0, 0.02), at(a, 0, 0.02), '#ffffff', 'hazard', k.glow);
+    }
+  }
+  // 標識は水の中に立て、歩く所をふさがない
+  const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2;
+  k.cyl(x, 0.1, z, 0.05, 1.3, 'y', '#3b3147');
+  for (const s of [0, PI]) k.panel(x, 1.05, z + Math.cos(s) * 0.06, 1.15, 1, 'danger', s, '#ffffff', k.glow);
+}
+function water(st, pits) {
+  if (!pits.length) return;
+  const mesh = (pos, material) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    st.add(new THREE.Mesh(g, material));
+  };
+  const t = { value: 0 };
+  const vertexShader = 'varying vec3 p; void main() { p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+  st.mats.water = new THREE.ShaderMaterial({
+    uniforms: { t },
+    vertexShader,
+    fragmentShader: `
+      uniform float t; varying vec3 p;
+      // 細い線を波打たせた稲妻。k を変えると別の筋になり、それぞれ明滅する
+      float bolt(vec2 q, float k) {
+        float s = floor(t * 9.0 + k * 3.0);
+        float y = sin(q.x * 2.3 + s * 1.7 + k) * 0.55 + sin(q.x * 6.1 - s * 2.9) * 0.22 + sin(q.x * 14.0 + s * 4.1) * 0.08;
+        float d = abs(mod(q.y + k * 1.1, 2.6) - 1.3 - y);
+        return (1.0 - smoothstep(0.02, 0.09, d)) * step(0.45, fract(sin(s * 12.9 + k * 78.2) * 43758.5));
+      }
+      void main() {
+        float a = sin(p.x * 2.1 + t * 0.9 + sin(p.z * 1.7 - t * 0.6) * 1.4) * sin(p.z * 2.6 - t * 0.7 + sin(p.x * 1.3 + t * 0.4) * 1.6);
+        vec3 c = mix(vec3(0.10, 0.0, 0.07), vec3(0.62, 0.01, 0.20), smoothstep(-0.6, 0.9, a));
+        c = mix(c, vec3(1.0, 0.88, 0.25), max(bolt(p.xz, 0.0), bolt(p.zx, 1.0)));
+        gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+  mesh(pits.flatMap((b) => [[b.x0, b.z1], [b.x1, b.z1], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z0], [b.x0, b.z0]].flatMap(([x, z]) => [x, WATER, z])), st.mats.water);
+  // 縁から立ちのぼる光
+  st.mats.danger = new THREE.ShaderMaterial({
+    uniforms: { t }, vertexShader, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    fragmentShader: `
+      uniform float t; varying vec3 p;
+      void main() {
+        float h = clamp(p.y / 0.9, 0.0, 1.0);
+        gl_FragColor = vec4(1.0, 0.05, 0.25, (1.0 - h) * (1.0 - h) * (0.45 + 0.2 * sin(t * 5.0)));
+        #include <colorspace_fragment>
+      }`,
+  });
+  mesh(pits.flatMap((b) => [[b.x0, b.z0], [b.x1, b.z0], [b.x1, b.z1], [b.x0, b.z1]].flatMap(([x, z], i, c) => {
+    const [u, w] = c[(i + 1) % 4];
+    return [x, 0, z, u, 0, w, u, 0.9, w, x, 0, z, u, 0.9, w, x, 0.9, z];
+  })), st.mats.danger);
+  st.tick.push((now) => { t.value = now; });
 }
 
 // ---------- キャンパス(学園祭) ----------
@@ -870,6 +1152,40 @@ function relief(k) {
 }
 
 // 石の縁の植え込み兼ベンチ。上面は塗れるので何も立てない
+// 石造りのテラス。下に濃い帯、上に縁石
+function terrace(k, W, D, H) {
+  k.box(0, H / 2, 0, W - 0.06, H - 0.02, D - 0.06, '#cbc3b4', 0.02);
+  eachSide(W, D, (at, len, yaw) => {
+    const slab = (y, h, off, color) => { const c = at(0, y, off), side = yaw === PI / 2 || yaw === -PI / 2; k.bit(c.x, c.y, c.z, side ? 0.08 : len, h, side ? len : 0.08, color); };
+    slab(0.16, 0.32, -0.03, '#a59d90');
+    slab(H - 0.12, 0.2, -0.02, '#efe9dc');
+    // 石の目地
+    for (const y of [0.32, 0.92, 1.5]) k.bar(at(-len / 2, y, -0.025), at(len / 2, y, -0.025), 0.025, '#a59d90');
+    const n = Math.round(len / 1.4);
+    for (let row = 0; row < 3; row++) for (let i = 0; i < n; i++) {
+      const t = -len / 2 + (i + (row % 2 ? 0.5 : 1)) * len / n;
+      if (t < len / 2 - 0.1) k.bar(at(t, [0.32, 0.92, 1.5][row], -0.025), at(t, [0.92, 1.5, H - 0.2][row], -0.025), 0.025, '#a59d90');
+    }
+  });
+}
+// 大階段。+z へ登る。当たり判定は坂なので、段は縁の線と側面で見せる
+function grandSteps(k, W, D, H) {
+  const n = 12, step = D / n, y = (z) => (z / D + 0.5) * H, a = -D / 2 + 0.03;
+  k.shape(prism([[a, 0], [D / 2, 0], [D / 2, H - 0.03]], W - 0.1, 0.02), '#cbc3b4', 0, 0, 0);
+  for (let i = 1; i < n; i++) {
+    const z = -D / 2 + i * step;
+    k.bar(v3(-W / 2 + 0.3, y(z) + 0.006, z), v3(W / 2 - 0.3, y(z) + 0.006, z), 0.035, '#8f8778');
+  }
+  for (const s of [-1, 1]) {
+    // 両わきの袖石と、側面の段の線
+    const x = s * (W / 2 - 0.14);
+    k.bar(v3(x, 0.02, a), v3(x, H - 0.02, D / 2), 0.2, '#efe9dc');
+    for (let i = 1; i < n; i++) {
+      const z = -D / 2 + i * step;
+      k.bar(v3(s * (W / 2 - 0.03), 0, z), v3(s * (W / 2 - 0.03), y(z) - 0.08, z), 0.025, '#a59d90');
+    }
+  }
+}
 function planter(k, W, D, i) {
   const r = seeded(100 + i);
   k.box(0, 0.15, 0, W, 0.3, D, '#bdb6a9', 0.03);
@@ -1015,20 +1331,30 @@ function beam(mat, length, radius, color, strength) {
 
 function drumKit(k, x, y, z, yaw) {
   k.place(x, z, yaw, y);
+  drums(k);
+}
+function drums(k) {
   const shell = '#8c3f7a', head = '#f1ece2';
   const drum = (dx, dy, dz, r, h, axis) => {
     k.cyl(dx, dy, dz, r, h, axis, shell, 12, k.solid);
     for (const s of [-1, 1]) k.cyl(dx + (axis === 'x' ? s * h / 2 : 0), dy + (axis === 'y' ? s * h / 2 : 0), dz + (axis === 'z' ? s * h / 2 : 0), r * 0.9, 0.03, axis, head, 12, k.deco);
   };
-  drum(0, 0.55, 0, 0.55, 0.6, 'z');
-  drum(-0.34, 1.3, -0.05, 0.25, 0.28, 'y');
-  drum(0.34, 1.3, -0.05, 0.25, 0.28, 'y');
-  drum(0.95, 0.62, -0.1, 0.36, 0.5, 'y');
-  drum(-0.9, 0.85, 0, 0.28, 0.18, 'y');
-  for (const [dx, h, tilt] of [[-1.35, 1.65, 0.2], [1.3, 1.85, -0.2], [-0.95, 1.2, 0]]) {
-    k.cyl(dx, h / 2, -0.15, 0.025, h, 'y', metal, 5);
-    k.shape(new THREE.CylinderGeometry(0.04, 0.4, 0.07, 12), gold, dx, h, -0.15, 0.15, 0, tilt);
+  // +z が客席。右利きの並びなので、客席から見て右にハイハット、左にフロアタム
+  drum(0, 0.55, 0.35, 0.55, 0.6, 'z');
+  k.panel(0, 0.55, 0.675, 0.96, 0.96, 'kick');
+  drum(0.3, 1.27, 0.15, 0.25, 0.26, 'y');
+  drum(-0.3, 1.27, 0.15, 0.25, 0.26, 'y');
+  drum(0.62, 0.78, -0.35, 0.28, 0.18, 'y');
+  tripod(k, 0.62, -0.35, 0.7);
+  drum(-0.85, 0.5, -0.4, 0.36, 0.5, 'y');
+  for (let i = 0; i < 3; i++) k.cyl(-0.85 + Math.cos(i * PI * 2 / 3) * 0.37, 0.25, -0.4 + Math.sin(i * PI * 2 / 3) * 0.37, 0.018, 0.5, 'y', metal, 5);
+  for (const [x, z, h, tilt] of [[1.2, 0.2, 1.7, 0.2], [-1.25, 0.1, 1.6, -0.2], [1.15, -0.4, 1.1, 0]]) {
+    tripod(k, x, z, h);
+    k.shape(new THREE.CylinderGeometry(0.04, 0.4, 0.07, 12), gold, x, h, z, -0.15, 0, tilt);
   }
+  // 椅子
+  tripod(k, 0, -0.85, 0.55);
+  k.cyl(0, 0.6, -0.85, 0.25, 0.12, 'y', dark, 12, k.solid);
 }
 
 // 人影の群れ。spots は [x, z, 向き, 足元の高さ]
@@ -1059,6 +1385,10 @@ const SCENES = {
     const { add, mats } = st, r = seeded(31);
     room(k, HX, HZ, 0, 1.5, 'wall', 4, 1.5);
     for (const [s, len] of [[1, HZ], [-1, HZ]]) for (let z = -len; z < len; z += 8) k.panel(s * (HX - 0.02), 1.54, z + 4, 8, 0.08, null, -s * PI / 2, '#6d5b86');
+
+    // マイクは細いので当たり判定を持たない
+    for (const s of [-1, 1]) for (const x of [-1, 1]) micStand(k, x, 2.2, s * 2.8, s < 0 ? 0 : PI);
+    k.place(0, 0, 0);
 
     // 高いトラス屋根とライト
     const truss = '#5a5470';
@@ -1197,20 +1527,22 @@ const SCENES = {
     let n = 0;
     for (const side of [0, 1]) {
       for (let z = -26; z <= 26; z += 6.5) {
-        for (let i = 0; i < 2; i++, n++) onWall(k, side, HW - 0.02 - i * 0.005, z + i * 1.5 + r() * 0.3, 3 + r() * 0.8, 1.35, 1.85, 'poster' + (n % 4));
+        for (let i = 0; i < 2; i++, n++) onWall(k, side, HW - 0.02 - i * 0.005, z + i * 1.5 + r() * 0.3, 3 + r() * 0.8, 1.35, 1.85, 'poster' + (n % 6));
       }
     }
-    for (const s of [-1, 1]) for (let x = -12; x <= 12; x += 6) k.panel(x + r(), 0.8 + r() * 0.2, s * (HZ - 0.02), 0.66, 0.9, 'poster' + (n++ % 4), s > 0 ? PI : 0);
+    for (const s of [-1, 1]) for (let x = -12; x <= 12; x += 6) k.panel(x + r(), 0.8 + r() * 0.2, s * (HZ - 0.02), 0.66, 0.9, 'poster' + (n++ % 6), s > 0 ? PI : 0);
     for (let i = 0; i < 70; i++) {
       const side = i % 2;
       k.glow.add(new THREE.CircleGeometry(0.09 + r() * 0.09, 3 + (i % 5)).rotateY(side ? PI / 2 : -PI / 2).translate(side ? -HX + 0.02 + r() * 0.004 : HX - 0.02 - r() * 0.004, 0.35 + r() * 0.95, -HZ + r() * HZ * 2), ['#d8679f', '#a9cf5c', '#cdbf5e', '#8d74c0', '#bfb8cc'][i % 5]);
     }
-    for (const side of [2, 3]) onWall(k, side, HL - 0.4, -9, 5.6, 7.2, 3, 'neon', k.glow);
+    onWall(k, 2, HL - 0.4, -9, 5.6, 7.2, 3, 'neon', k.glow);
     for (const side of [0, 1]) onWall(k, side, HW - 0.05, side ? 3 : -3, 5.9, 4.8, 2, 'neon', k.glow);
 
-    // 両端の舞台。奥にドラムと幕
-    for (const s of [-1, 1]) {
-      const yaw = s > 0 ? PI : 0;
+    barCounter(k, r, HW, HL);
+
+    // 青チーム側の舞台。奥に幕
+    {
+      const s = 1, yaw = PI;
       k.panel(0, 0.6, s * 29.4, HW * 2, 1.2, 'curtain', yaw);
       flat(k, -HW, HW, Math.min(s * 29.4, s * HL), Math.max(s * 29.4, s * HL), 1.2, '#5a4a68');
       for (let x = -14; x <= 14; x += 1.1) k.glow.add(new THREE.OctahedronGeometry(0.09).translate(x, 1.12, s * 29.35), '#fff3c8');
@@ -1219,14 +1551,31 @@ const SCENES = {
         const h = near ? 8 : 1.2;
         k.panel(x + 0.5, 7.9 - h / 2 + (near ? 0 : 0), s * (HL - 0.1 - (Math.round(x + 40) % 2) * 0.12), 1.02, h, 'curtain', yaw, '#c890c0', k.glow);
       }
-      drumKit(k, 0, 1.2, s * 31.6, yaw);
-      for (const x of [-5, 5]) {
-        k.place(x, s * 31.2, yaw, 1.2);
-        for (const [y, h] of [[0.6, 1.2], [1.82, 1.18], [2.75, 0.62]]) k.box(0, y, 0, 1.9, h, 0.8, '#2c2835', 0.07);
-        for (const y of [0.6, 1.82]) k.panel(0, y, 0.41, 1.7, 0.95, 'grill4');
-        k.panel(0, 2.75, 0.41, 0.9, 0.34, 'logoRaijin');
+      // 機材。x は客席から見て右、d は客席側への張り出し
+      const put = (x, d, turn = 0, y = 1.2) => k.place(-s * x, s * (31.6 - d), yaw + turn, y);
+      put(0, -0.7);
+      k.box(0, 0.25, 0, 3.6, 0.5, 2.7, '#2c2438', 0.04);
+      k.bit(0, 0.44, 1.36, 3.5, 0.05, 0.02, '#ff52b8', k.glow);
+      put(0, -0.6, 0, 1.7); drums(k);
+      put(-4.8, -1.2); stack(k, 3.8, 0.9);
+      put(4, -1.2); bass(k, 1.7, 0.9);
+      put(6.1, -1.1); combo(k, 1.8, 0.9);
+      for (const x of [-14, 14]) { put(x, 0.4); tower(k, 1.9, 1.2); put(x * 0.86, 0.6); sub(k, 1.6, 1.2); }
+      put(9, 0.5, 2.3); keyboard(k, 0.95, '#d8486a'); keyboard(k, 1.4, '#3f4f8c');
+      for (const [x, d, color, isBass] of [[-8, -0.6, '#e05a8a', false], [-9.1, -0.4, '#e9d9a0', false], [2.4, 0.5, '#3fa891', true]]) {
+        put(x, d); tripod(k, 0, -0.12, 0.7);
+        hangingGuitar(k, -s * x, 1.95, s * (31.6 - d), yaw, color, isBass, false);
       }
+      for (const x of [-4.8, 0, 4.6]) micStand(k, -s * x, 1.2, s * 30.6, yaw + PI);
+      for (const x of [-4.8, 0, 4.6, 8.6]) { put(x, 1.7, PI); monitor(k, 1.3, 0.8); }
       k.place(0, 0, 0);
+      // 舞台の照明
+      for (const y of [6.7, 7.2]) k.bar(v3(-15, y, s * 32.6), v3(15, y, s * 32.6), 0.09, '#6c5e8c');
+      for (let x = -14, i = 0; x <= 14; x += 2, i++) {
+        const dir = v3((i % 2 ? 0.3 : -0.3), -1, -s * 0.35).normalize(), color = STAGE_LIGHTS[i % 4];
+        k.bar(v3(x, 6.7, s * 32.6), v3(x + 1, 7.2, s * 32.6), 0.05, '#57496f');
+        st.lamps.push({ at: parLight(k, v3(x, 6.65, s * 32.6), dir, color), dir, color, len: 4.8, wide: 1 });
+      }
     }
 
     // 配管と照明バー
@@ -1234,7 +1583,7 @@ const SCENES = {
       k.cyl(x, 8.45, 0, rad, HL * 2 - 0.2, 'z', color, 10);
       for (let z = -30; z <= 30; z += 10) k.cyl(x, 8.45, z, rad + 0.05, 0.3, 'z', '#2b2438', 10);
     }
-    const colors = ['#ff52b8', '#b6ff4a', '#ffe95a', '#c07aff'];
+    const colors = STAGE_LIGHTS;
     n = 0;
     for (const z of [-27, -15, -3, 9, 21]) {
       k.bar(v3(-HW, 8.1, z), v3(HW, 8.1, z), 0.14, '#4a4260');
@@ -1275,6 +1624,25 @@ const SCENES = {
         g.rotateZ((j - 2) * 0.16).rotateX(i % 2 ? 0.22 : -0.22).translate(x, 7.62, z);
         rays.add(g, color, null, alphas);
       });
+    });
+    // 足場の裏の照明。光の筋は上のものと一緒にまとめる
+    st.lamps.forEach(({ at, dir, len, wide, lens, color: own }, i) => {
+      const color = own ?? colors[i % 4];
+      if (lens) k.glow.add(new THREE.CircleGeometry(0.12, 8).rotateX(PI / 2).translate(at.x, at.y, at.z), color);
+      const g = new THREE.ConeGeometry(wide, len, 8, 1, true).translate(0, -len / 2, 0).toNonIndexed();
+      const p = g.attributes.position, alphas = [];
+      for (let v = 0; v < p.count; v++) alphas.push(p.getY(v) > -0.1 ? 0.14 : 0);
+      rays.add(g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(DOWN, dir)).translate(at.x, at.y, at.z), color, null, alphas);
+    });
+    // 渡り廊下の下で首を振るムービングライト
+    [[-7.5, -1.7], [7.5, 1.7], [-1.5, 1.7], [1.5, -1.7]].forEach(([x, z], i) => {
+      k.box(x, 2.52, z, 0.34, 0.14, 0.26, '#1c1826', 0.03);
+      for (const dx of [-0.17, 0.17]) k.bit(x + dx, 2.3, z, 0.05, 0.36, 0.14, '#3a3250');
+      k.shape(new THREE.SphereGeometry(0.14, 8, 6), '#1c1826', x, 2.2, z);
+      const b = beam(mats.beam, 2.2, 0.55, colors[i], 0.4);
+      b.position.set(x, 2.2, z);
+      add(b);
+      st.tick.push((t) => b.rotation.set(Math.sin(t * 1.1 + i * 1.7) * 0.6, 0, Math.cos(t * 0.8 + i * 2.1) * 0.6));
     });
     add(new THREE.Mesh(rays.geometry(true), mats.beam));
 
@@ -1331,6 +1699,15 @@ const SCENES = {
     }
     for (const x of [-10.5, 0, 10.5]) k.box(x, TOP - 0.2, 0, 0.4, 0.35, HL * 2 - 0.1, '#dcb890', 0.05);
 
+    // 部屋の角のスピーカーと、録音ブースの録音中ランプ
+    for (const s of [-1, 1]) {
+      for (const [x0, x1, z0, z1] of [[-12, -5.5, -16, -9.5], [5, 12, -14.5, -8.5]]) {
+        for (const x of [x0 + 0.35, x1 - 0.35]) for (const z of [z0 + 0.35, z1 - 0.35]) cornerSpeaker(k, s * x, s * z, s * (x0 + x1) / 2, s * (z0 + z1) / 2);
+      }
+      for (const x of [-4.15, 4.15]) cornerSpeaker(k, x, s * 4.15, 0, 0);
+      k.panel(s * 4.55, 3.55, s * -5.04, 0.8, 0.36, 'rec', s > 0 ? PI : 0, '#ffffff', k.glow);
+    }
+
     // 左右の壁: 窓と吸音材と楽器
     for (const side of [0, 1]) {
       for (const z of [-20, -4, 12]) {
@@ -1367,10 +1744,7 @@ const SCENES = {
       // 場外に置く楽器と植物
       drumKit(k, -11 * s, 0, s * 29.2, yaw);
       k.place(10 * s, s * 29.3, yaw);
-      for (const x of [-1.1, 1.1]) k.bar(v3(x, 0, 0.3), v3(-x * 0.5, 0.9, -0.1), 0.08, dark);
-      k.box(0, 0.95, 0, 2.6, 0.18, 0.65, '#d8486a', 0.04);
-      for (let i = 0; i < 24; i++) k.bit(-1.15 + i * 0.1, 1.05, 0.1, 0.085, 0.03, 0.38, '#f6f3ec');
-      for (let i = 0; i < 23; i++) if (![2, 6].includes(i % 7)) k.bit(-1.1 + i * 0.1, 1.07, 0, 0.05, 0.04, 0.22, dark);
+      keyboard(k, 0.95, '#d8486a');
       for (const x of [-5, -3, 4, 6]) {
         k.place(x, s * 29.3, yaw);
         k.cyl(0, 0.6, 0, 0.03, 1.2, 'y', dark, 5);
@@ -1769,7 +2143,95 @@ const SCENES = {
   },
 };
 
-function hangingGuitar(k, x, y, z, yaw, color, isBass) {
+// 脚つきのキーボード。+z が弾く側
+function keyboard(k, y, color) {
+  for (const x of [-1.1, 1.1]) k.bar(v3(x, 0, 0.3), v3(-x * 0.5, y - 0.05, -0.1), 0.08, dark);
+  k.box(0, y, 0, 2.6, 0.18, 0.65, color, 0.04);
+  for (let i = 0; i < 24; i++) k.bit(-1.15 + i * 0.1, y + 0.1, 0.1, 0.085, 0.03, 0.38, '#f6f3ec');
+  for (let i = 0; i < 23; i++) if (![2, 6].includes(i % 7)) k.bit(-1.1 + i * 0.1, y + 0.12, 0, 0.05, 0.04, 0.22, dark);
+}
+
+// ライブハウスのバーカウンター。-z の端の壁に付ける
+function barCounter(k, r, HW, HL) {
+  const wood = '#7a4a34', oak = '#c98d58', amber = '#ffb13d', put = (x, d, y = 1.2) => k.place(x, d - HL, 0, y);
+  put(0, 0, 0);
+  k.panel(0, 0.6, 4.6, HW * 2, 1.2, null, 0, '#4a3040');
+  k.bit(0, 1.13, 4.62, HW * 2, 0.05, 0.03, amber, k.glow);
+  k.place(0, 0, 0);
+  flat(k, -HW, HW, -HL, 4.6 - HL, 1.2, '#6b4a48');
+
+  // カウンター
+  put(0, 2.5);
+  k.box(0, 0.52, 0, 15, 1.04, 0.8, wood, 0.05);
+  for (let x = -7; x <= 7; x += 1) k.bit(x, 0.52, 0.41, 0.86, 0.78, 0.03, '#8f5a3e');
+  k.box(0, 1.1, 0.06, 15.5, 0.13, 1.15, oak, 0.04);
+  k.bit(0, 1.0, 0.6, 15.2, 0.05, 0.03, amber, k.glow);
+  k.bar(v3(-7.4, 0.2, 0.62), v3(7.4, 0.2, 0.62), 0.06, gold);
+  // ビアサーバー、グラス、レジ
+  for (const x of [-3.2, 3.2]) {
+    k.box(x, 1.5, -0.1, 0.9, 0.16, 0.18, metal, 0.04);
+    for (const dx of [-0.3, 0.3]) k.cyl(x + dx, 1.32, -0.1, 0.05, 0.32, 'y', metal, 8);
+    for (const dx of [-0.3, 0, 0.3]) k.bit(x + dx, 1.68, 0, 0.07, 0.24, 0.07, dx ? '#2c2835' : '#d8486a');
+  }
+  for (let i = 0; i < 12; i++) {
+    const x = -6.6 + i * 1.2, tone = ['#ffd24a', '#ff7a6a', '#8fe08a', '#a9e4ff'][i % 4];
+    k.shape(new THREE.CylinderGeometry(0.085, 0.065, 0.24, 8), tone, x, 1.29, 0.32, 0, 0, 0, k.deco);
+  }
+  k.box(5.6, 1.4, 0, 0.6, 0.42, 0.45, '#3a3947', 0.04);
+  k.panel(5.6, 1.44, 0.235, 0.44, 0.24, null, 0, '#9be8c8', k.glow);
+
+  // 光る酒棚
+  put(0, 0.35);
+  k.box(0, 2.1, -0.15, 13.2, 3.9, 0.2, '#2c1c28', 0.04);
+  for (const x of [-6.6, -2.2, 2.2, 6.6]) k.box(x, 2.1, 0.1, 0.16, 3.9, 0.5, wood, 0.03);
+  const glass = ['#4fae6a', '#d98a3a', '#7ac4e8', '#c84a5e', '#e8d48a', '#8a6ad0', '#f2efe4'];
+  for (let row = 0; row < 4; row++) {
+    const y = 1 + row * 0.82;
+    k.box(0, y, 0.12, 13.2, 0.07, 0.46, oak, 0.02);
+    for (const x of [-4.4, 0, 4.4]) k.panel(x, y + 0.4, -0.04, 4.2, 0.7, null, 0, row % 2 ? '#c97a2e' : '#b8622e', k.glow);
+    if (row === 3) continue;
+    for (let x = -6.2; x <= 6.2; x += 0.36) {
+      if (Math.abs(Math.abs(x) - 2.2) < 0.2 || r() < 0.08) continue;
+      const h = 0.3 + r() * 0.14, color = glass[Math.floor(r() * 7)];
+      k.shape(new THREE.CylinderGeometry(0.09, 0.09, h, 7), color, x, y + 0.04 + h / 2, 0.16, 0, 0, 0, k.deco);
+      k.shape(new THREE.CylinderGeometry(0.03, 0.045, 0.16, 5), color, x, y + 0.12 + h, 0.16, 0, 0, 0, k.deco);
+    }
+  }
+  k.panel(0, 5.3, -0.2, 5.4, 2.25, 'neonBar', 0, '#ffffff', k.glow);
+  for (const x of [-9, 9]) k.panel(x, 2.6, -0.25, 2.2, 3, x < 0 ? 'menuAlcohol' : 'menuSoft', 0, '#ffffff', k.glow);
+  // 冷蔵庫
+  for (const x of [-11.8, 11.8]) {
+    k.box(x, 1.2, 0.2, 1.7, 2.4, 0.9, '#3a3947', 0.06);
+    k.panel(x, 1.25, 0.66, 1.4, 2, null, 0, '#bfeaf5', k.glow);
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) k.cyl(x - 0.55 + i * 0.22, 0.5 + j * 0.48, 0.7, 0.07, 0.3, 'y', glass[(i + j * 2) % 7], 6, k.deco);
+  }
+
+  // 椅子、立ち飲みの丸テーブル、つり下げ照明
+  const stool = (x, d) => {
+    put(x, d);
+    k.cyl(0, 0.4, 0, 0.045, 0.8, 'y', metal, 6);
+    k.cyl(0, 0.03, 0, 0.26, 0.05, 'y', metal, 10);
+    k.cyl(0, 0.84, 0, 0.25, 0.13, 'y', '#c8405e', 12, k.solid);
+  };
+  for (let x = -6.4; x <= 6.4; x += 1.6) stool(x, 3.75);
+  for (const x of [-17, -12.6, 12.6, 17]) {
+    put(x, 3);
+    k.cyl(0, 0.55, 0, 0.06, 1.1, 'y', metal, 6);
+    k.cyl(0, 0.03, 0, 0.36, 0.06, 'y', metal, 12);
+    k.cyl(0, 1.13, 0, 0.62, 0.08, 'y', oak, 16, k.solid);
+    k.cyl(0.2, 1.29, 0.1, 0.07, 0.24, 'y', '#ffd24a', 8, k.deco);
+    for (const dx of [-0.95, 0.95]) stool(x + dx, 3);
+  }
+  for (const x of [-17, -12.6, -6, -3, 0, 3, 6, 12.6, 17]) {
+    put(x, 3.1, 0);
+    k.bar(v3(0, 4.15, 0), v3(0, 9, 0), 0.03, dark);
+    k.shape(new THREE.ConeGeometry(0.36, 0.34, 10, 1, true), '#2c2835', 0, 4.05, 0);
+    k.shape(new THREE.SphereGeometry(0.15, 8, 6), '#ffe2a0', 0, 3.92, 0, 0, 0, 0, k.glow);
+  }
+  k.place(0, 0, 0);
+}
+
+function hangingGuitar(k, x, y, z, yaw, color, isBass, hook = true) {
   k.place(x, z, yaw, y);
   const s = new THREE.Shape();
   s.moveTo(0, -0.55);
@@ -1785,18 +2247,94 @@ function hangingGuitar(k, x, y, z, yaw, color, isBass) {
   k.bit(0, -0.08, 0.095, 0.24, 0.07, 0.015, '#f4f1ea');
   k.bit(0, -0.28, 0.095, 0.18, 0.08, 0.015, dark);
   k.bit(0, 0.3 + neck / 2 - 0.25, 0.098, 0.035, neck + 0.4, 0.008, '#e8e8f0');
-  k.bit(0, 1.55, -0.06, 0.3, 0.1, 0.1, '#6e5848');
+  if (hook) k.bit(0, 1.55, -0.06, 0.3, 0.1, 0.1, '#6e5848');
   k.place(0, 0, 0);
 }
 
-const GEAR = { stack, combo, bass, tower, sub, case: flightCase, planter, board, shrub, relief };
+// ---------- スタジオの仕切り ----------
+// 木の腰壁と白い壁。y0〜y1 を両面と左右の端に張る
+function boards(k, W, D, y0, y1, region, tile, color) {
+  const w = W / 2, d = D / 2;
+  wall(k, v3(-w, 0, d), v3(w, 0, d), y0, y1, region, tile, tile, color);
+  wall(k, v3(w, 0, -d), v3(-w, 0, -d), y0, y1, region, tile, tile, color);
+  wall(k, v3(w, 0, d), v3(w, 0, -d), y0, y1, region, tile, tile, color);
+  wall(k, v3(-w, 0, -d), v3(-w, 0, d), y0, y1, region, tile, tile, color);
+}
+function partition(k, W, D) {
+  k.box(0, 2, 0, W - 0.02, 3.99, D - 0.02, '#e9dcc6', 0.02);
+  boards(k, W, D, 0, 1.1, 'wall', 1.1);
+  k.bit(0, 1.14, 0, W + 0.04, 0.08, D + 0.04, '#8a6a50');
+  k.bit(0, 4, 0, W + 0.04, 0.1, D + 0.04, '#8a6a50');
+  // 吸音材
+  const n = Math.floor((W - 0.1) / 1.25);
+  for (let i = 0; i < n; i++) for (const s of [-1, 1]) k.panel((i - (n - 1) / 2) * 1.25, 2.55, s * (D / 2 + 0.012), 1.15, 1.7, 'foam', s > 0 ? 0 : PI);
+}
+// 1〜3.3m が窓。ガラスそのものは panes にためて最後にまとめて描く
+function studioWindow(k, W, D, i, panes) {
+  k.box(0, 0.5, 0, W, 1, D - 0.02, '#e9dcc6', 0.02);
+  boards(k, W, D, 0, 1, 'wall', 1);
+  k.box(0, 3.66, 0, W, 0.7, D - 0.02, '#e9dcc6', 0.02);
+  for (const y of [1.03, 3.3]) k.bit(0, y, 0, W, 0.09, D + 0.06, '#5a4336');
+  k.bit(0, 4, 0, W + 0.04, 0.1, D + 0.04, '#8a6a50');
+  const n = Math.max(1, Math.round(W / 1.7));
+  for (let j = 0; j <= n; j++) k.bit(-W / 2 + W * j / n + (j ? j === n ? -0.05 : 0 : 0.05), 2.16, 0, 0.1, 2.2, D * 0.5, '#5a4336');
+  // 面全体の淡い青と、斜めの映り込み
+  const pane = (x0, x1, lean, alpha) => {
+    const p = [[x0, 1.08], [x1, 1.08], [x1 + lean, 3.25], [x0, 1.08], [x1 + lean, 3.25], [x0 + lean, 3.25]];
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p.flatMap(([x, y]) => [x, y, 0]), 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(12).fill(0), 2));
+    g.computeVertexNormals();
+    panes.matrix.copy(k.solid.matrix);
+    panes.add(g, '#bfe6ff', null, new Array(6).fill(alpha));
+  };
+  pane(-W / 2, W / 2, 0, 0.13);
+  for (let j = 0; j < n; j++) {
+    const x = -W / 2 + W * (j + 0.12) / n;
+    pane(x, x + 0.22, 0.55, 0.16); pane(x + 0.34, x + 0.42, 0.55, 0.12);
+  }
+}
+// 録音卓。+z が操作する側
+function mixer(k, W, D) {
+  const w = W - 0.04, zf = D / 2, zb = -D / 2;
+  k.solid.add(prism([[zb, 0.72], [zf, 0.72], [zf, 0.86], [zb + 0.42, 1.08], [zb + 0.36, 1.4], [zb, 1.4]], w, 0.03), '#3a3f4c');
+  for (const s of [-1, 1]) k.box(s * (w / 2 - 0.09), 0.62, 0, 0.18, 1.24, D - 0.02, '#a8704a', 0.04);
+  k.box(0, 0.4, zb + 0.35, w - 0.4, 0.72, 0.6, '#2c2f3a', 0.04);
+  // 操作面は手前へ傾く。t は手前0〜奥1
+  const zAt = (t) => zf - 0.05 + (zb + 0.45 - zf) * t, yAt = (t) => 0.875 + 0.21 * t, n = Math.floor((w - 0.5) / 0.13);
+  for (let i = 0; i < n; i++) {
+    const x = (i - (n - 1) / 2) * 0.13;
+    k.bit(x, yAt(0.24), zAt(0.24), 0.018, 0.015, 0.26, '#14161c');
+    k.bit(x, yAt(0.24) + 0.02, zAt(0.1 + (i * 7 % 11) * 0.026), 0.07, 0.035, 0.05, i % 8 === 7 ? '#ff5a5a' : '#f1f3f6');
+    ['#ffd24a', '#5ac8ff', '#ff7ab0'].forEach((c, j) => k.bit(x, yAt(0.52 + j * 0.16) + 0.015, zAt(0.52 + j * 0.16), 0.06, 0.035, 0.06, c));
+    // 音量計
+    const h = 0.05 + (i * 5 % 7) * 0.022;
+    k.bit(x, 1.15 + h / 2, zb + 0.41, 0.07, h, 0.02, i * 5 % 7 > 5 ? '#ffb13d' : '#5fe08a', k.glow);
+  }
+  k.bit(0, 1.24, zb + 0.385, w - 0.45, 0.25, 0.012, '#14161c');
+}
+// 部屋の天井近くの角に付けるスピーカー。(tx, tz) の方を斜め下に向く。飾りだけで当たらない
+function cornerSpeaker(k, x, z, tx, tz) {
+  k.place(x, z, Math.atan2(tx - x, tz - z), 3.42);
+  k.bar(v3(0, 0.05, -0.36), v3(0, 0.05, 0), 0.07, dark);
+  for (const b of [k.solid, k.deco, k.glow]) b.matrix.multiply(new THREE.Matrix4().makeRotationX(0.42));
+  k.box(0, 0, 0.1, 0.46, 0.7, 0.4, '#2c2835', 0.05);
+  k.cyl(0, -0.1, 0.305, 0.17, 0.02, 'z', '#8d90a0', 14);
+  k.cyl(0, -0.1, 0.315, 0.13, 0.02, 'z', '#14121a', 14);
+  k.cyl(0, -0.1, 0.325, 0.05, 0.02, 'z', '#5a5d6c', 10);
+  k.cyl(0, 0.2, 0.305, 0.075, 0.02, 'z', '#8d90a0', 12);
+  k.cyl(0, 0.2, 0.315, 0.05, 0.02, 'z', '#14121a', 10);
+  k.bit(0.16, -0.29, 0.305, 0.03, 0.03, 0.01, '#5fe08a', k.glow);
+  k.place(0, 0, 0);
+}
+const GEAR = { wall: partition, glass: studioWindow, mixer, half, drums, monitor, stack, combo, bass, tower, sub, case: flightCase, planter, board, shrub, relief };
 const RISER_STYLE = { fes: 'planks', house: 'curtain', studio: 'planks' };
 
 export function createStage(stage, { paintMaterial, colors }) {
   const th = THEMES[stage.id];
   const object = new THREE.Group();
-  const atlas = createAtlas();
-  drawGear(atlas);
+  const atlas = createAtlas(2048, stage.id === 'house' ? 1280 : 1024);
+  drawGear(atlas, stage.id === 'fes');
   THEME_ART[stage.id]?.(atlas.add);
   const signs = stage.id === 'campus' ? createAtlas(1024, 2048) : null;
   if (signs) drawCampus(signs.add);
@@ -1833,17 +2371,26 @@ export function createStage(stage, { paintMaterial, colors }) {
     mats.sign = new THREE.MeshToonMaterial({ gradientMap: gradient, ...textured, map: signs.texture });
     mats.signSky = new THREE.MeshBasicMaterial({ ...textured, map: signs.texture, fog: false });
   }
-  const st = { add: (m) => object.add(m), mats, signs, tick: [] };
+  const st = { add: (m) => object.add(m), mats, signs, tick: [], lamps: [], panes: createBuilder(atlas, false) };
 
   // 箱に合わせた機材
   stage.boxes.forEach((b, i) => {
     const sx = b.x1 - b.x0, sz = b.z1 - b.z0, W = b.fz ? sx : sz, D = b.fz ? sz : sx;
-    kit.place((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, Math.atan2(b.fx, b.fz));
+    const at = (y) => kit.place((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, Math.atan2(b.fx, b.fz), y);
+    at(b.y);
     if (b.kind === 'riser') riser(kit, W, D, RISER_STYLE[stage.id]);
+    else if (b.kind === 'ramp') (b.stairs ? stairs : b.steps ? grandSteps : ramp)(kit, W, D, b.h);
+    else if (b.kind === 'loft') { kit.place(0, 0, 0); loft(kit, b, stage.boxes.filter((o) => o.kind === 'loft'), st.lamps); }
+    else if (b.kind === 'pillar') pillar(kit, W, D);
+    else if (b.kind === 'deck' && stage.id === 'campus') terrace(kit, W, D, b.h);
+    else if (b.kind === 'deck') for (let y = 0; y < b.h - 0.1; y += 1.1) { at(y); riser(kit, W, D, RISER_STYLE[stage.id]); }
     else if (b.kind === 'booth') stalls(kit, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, Math.atan2(b.fx, b.fz), W / 4);
-    else GEAR[b.kind](kit, W, D, i);
+    else GEAR[b.kind](kit, W, D, i, st.panes);
   });
   kit.place(0, 0, 0);
+
+  for (const b of stage.pits) pit(kit, b);
+  water(st, stage.pits);
 
   // 場外の地面と自陣の線
   for (const [x0, x1, z0, z1] of [[-60, -HX, -60, 60], [HX, 60, -60, 60], [-HX, HX, -60, -HZ], [-HX, HX, HZ, 60]]) flat(kit, x0, x1, z0, z1, -0.02, th.ground);
@@ -1858,16 +2405,29 @@ export function createStage(stage, { paintMaterial, colors }) {
   st.add(new THREE.Mesh(kit.deco.geometry(), mats.toon));
   st.add(new THREE.Mesh(kit.glow.geometry(), mats.basic));
   if (signs) st.add(new THREE.Mesh(kit.sign.geometry(), mats.sign));
+  if (stage.boxes.some((b) => b.kind === 'glass')) st.add(new THREE.Mesh(st.panes.geometry(true), mats.ray));
 
   // 塗れる面
   const sunDir = v3(...th.sunDir).normalize();
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(HX * 2, HZ * 2).rotateX(-PI / 2), paintMaterial(th.floor, sunDir, th.pattern));
-  st.add(floor);
-  const tops = createBuilder(atlas, false);
-  for (const b of stage.boxes) {
-    if (b.h >= 2.5) continue;
-    tops.add(new THREE.PlaneGeometry(b.x1 - b.x0, b.z1 - b.z0).rotateX(-PI / 2).translate((b.x0 + b.x1) / 2, b.h + 0.004, (b.z0 + b.z1) / 2), '#ffffff');
+  // 床は穴の縁で割って、穴の所だけ張らない
+  const floor = createBuilder(atlas, false);
+  const cuts = (half, lo, hi) => [...new Set([-half, half, ...stage.pits.flatMap((b) => [b[lo], b[hi]])])].sort((a, b) => a - b);
+  const xs = cuts(HX, 'x0', 'x1'), zs = cuts(HZ, 'z0', 'z1');
+  const inPit = (x, z) => stage.pits.some((b) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1);
+  for (let i = 1; i < xs.length; i++) for (let j = 1; j < zs.length; j++) {
+    const x = (xs[i - 1] + xs[i]) / 2, z = (zs[j - 1] + zs[j]) / 2;
+    if (!inPit(x, z)) floor.add(new THREE.PlaneGeometry(xs[i] - xs[i - 1], zs[j] - zs[j - 1]).rotateX(-PI / 2).translate(x, 0, z), '#ffffff');
   }
+  st.add(new THREE.Mesh(floor.geometry(), paintMaterial(th.floor, sunDir, th.pattern)));
+  const tops = createBuilder(atlas, false), lofts = createBuilder(atlas, false);
+  for (const b of stage.boxes) {
+    if (isWall(b)) continue;
+    const g = new THREE.PlaneGeometry(b.x1 - b.x0, b.z1 - b.z0).rotateX(-PI / 2).translate((b.x0 + b.x1) / 2, 0, (b.z0 + b.z1) / 2);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setY(i, topAt(b, p.getX(i), p.getZ(i)) + 0.004);
+    (b.kind === 'loft' ? lofts : tops).add(g, '#ffffff');
+  }
+  if (stage.loft) st.add(new THREE.Mesh(lofts.geometry(), paintMaterial(th.top, sunDir, 'grate', 1)));
   st.add(new THREE.Mesh(tops.geometry(), paintMaterial(th.top, sunDir, th.pattern)));
 
   // 足元のやわらかい影
@@ -1879,13 +2439,15 @@ export function createStage(stage, { paintMaterial, colors }) {
       alpha,
       points: corners.flatMap(([x, z], c) => Array.from({ length: 5 }, (_, i) => {
         const t = (c + i / 4) * PI / 2;
-        return v3(x + Math.sin(t) * o, 0.007, z + Math.cos(t) * o);
+        const px = x + Math.sin(t) * o, pz = z + Math.cos(t) * o;
+        // 水の上には影を出さない
+        return inPit(px, pz) ? v3(x, b.y + 0.007, z) : v3(px, b.y + 0.007, pz);
       })),
     }));
     const pos = [], alphas = [];
     const tri = (...list) => { for (const [p, alpha] of list) { pos.push(p.x, p.y, p.z); alphas.push(alpha); } };
     // 面取りや車輪のすき間から床が明るく見えないよう、真下も塗る
-    const [c0, c1, c2, c3] = corners.map(([x, z]) => [v3(x, 0.007, z), rings[0].alpha]);
+    const [c0, c1, c2, c3] = corners.map(([x, z]) => [v3(x, b.y + 0.007, z), rings[0].alpha]);
     tri(c0, c1, c2); tri(c0, c2, c3);
     for (let r = 0; r < 2; r++) {
       const [inner, outer] = [rings[r], rings[r + 1]];

@@ -1,7 +1,7 @@
 /* =====================================================================
  *  assets/versus_wait.js — 対戦の待機中に、ほかのページで「待機中」を浮かせる（partials/footer.php の [data-versus-wait]）
  *  開いている間は api_versus_mine.php を呼んで待機を続ける。始まったら表示が変わる。押すと部屋を開く
- *  待機の画面（reversi_vs.js・daifugo.js）も versusJoined を使う
+ *  待機の画面（reversi_vs.js・daifugo.js・gakkiya_lobby.js）も versusJoined を使う
  * ===================================================================== */
 
 /** 前に見たときから増えた人を「○○が入室しました」と知らせる。key = 'daifugo:12'、names = 自分以外の名前。初めて見る部屋では出さない */

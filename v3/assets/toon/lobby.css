@@ -1,0 +1,57 @@
+/* 通信対戦の部屋の画面。土台は style.css の .screen と .panel */
+body.lobby-open :is(#back, #start) { display: none; } /* 一覧の後ろにスタート画面が透けないようにする */
+.lobby { flex-direction: column; align-items: center; }
+.lobby .lb-back { position: fixed; z-index: 1; left: calc(8px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top)); width: 40px; height: 40px; border-radius: 50%; background: #fffc; display: grid; place-items: center; }
+.lb-back svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.lobby .panel { flex: none; }
+.lobby .panel > button { min-height: 40px; }
+.lobby button:disabled { cursor: default; }
+
+.lb-name { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; font-weight: 700; }
+.lb-name[hidden] { display: none; }
+.lb-name input { flex: 1; min-width: 0; min-height: 40px; padding: 4px 10px; font: inherit; font-size: 16px; border: 3px solid #e4e1d8; border-radius: 10px; user-select: text; -webkit-user-select: text; }
+.lb-rooms { display: grid; gap: 6px; }
+.lb-rooms button { display: flex; justify-content: space-between; gap: 8px; align-items: center; min-height: 40px; padding: 4px 12px; border: 3px solid #e4e1d8; border-radius: 10px; font-weight: 700; }
+.lb-rooms button:disabled { opacity: .5; }
+.lb-rooms span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-note { margin-top: 8px; min-height: 24px; font-size: 13px; }
+
+.lb-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lb-team { display: grid; align-content: start; gap: 6px; min-width: 0; padding: 6px; border-radius: 12px; border: 3px solid var(--a); }
+.lb-team.t2 { border-color: var(--b); }
+.lobby .lb-seat { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px; padding: 2px 6px; border: 3px solid #e4e1d8; border-radius: 10px; font-weight: 700; color: var(--ink); }
+.lobby .lb-seat.empty { border-style: dashed; color: #667; }
+.lobby .lb-seat.me { border-color: var(--ink); background: #fff1e2; box-shadow: 0 0 0 2px var(--ink); }
+.lb-icon { flex: none; width: 30px; height: 30px; }
+.lb-seat.empty .lb-icon { display: none; }
+.lb-seat.empty .lb-who { flex: 1; }
+.lb-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lobby svg { overflow: visible; }
+.lb-icon svg { width: 30px; height: 30px; }
+.lobby .cut { fill: #fff; }
+.lobby .me .cut, .lobby [aria-pressed="true"] .cut { fill: #fff1e2; }
+
+.lb-weapons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0; }
+.lb-weapons button { display: grid; place-items: center; min-height: 52px; padding: 2px; border: 3px solid #e4e1d8; border-radius: 12px; }
+.lb-weapons svg { width: 40px; height: 40px; }
+.lb-levels { display: flex; align-items: center; gap: 4px; }
+.lb-levels span { font-size: 13px; font-weight: 700; padding-right: 2px; }
+.lb-levels button { flex: 1 1 auto; min-height: 40px; padding: 4px 1px; border: 3px solid #e4e1d8; border-radius: 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.lb-weapons button[aria-pressed="true"], .lb-levels button[aria-pressed="true"] { border-color: var(--a); background: #fff1e2; }
+.lb-levels button:disabled:not([aria-pressed="true"]) { opacity: .45; }
+.lb-error { position: fixed; z-index: 1; left: 50%; transform: translateX(-50%); bottom: calc(8px + env(safe-area-inset-bottom)); width: max-content; max-width: 90%; padding: 4px 12px; border-radius: 8px; background: #fffef9; font-size: 13px; font-weight: 700; }
+
+@media (orientation: portrait) { .lb-teams { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .lobby { padding-top: calc(56px + env(safe-area-inset-top)); } }
+@media (max-height: 420px) {
+  .lobby .panel { padding: 8px; }
+  .lobby .panel > button { min-height: 32px; margin-top: 6px; }
+  .lobby .lb-seat { min-height: 34px; }
+  .lb-team { padding: 4px; gap: 4px; }
+  .lb-icon, .lb-icon svg { width: 24px; height: 24px; }
+  .lb-weapons { margin: 6px 0; }
+  .lb-weapons button { min-height: 38px; }
+  .lb-weapons svg { width: 30px; height: 30px; }
+  .lb-levels button, .lb-rooms button, .lb-name input { min-height: 32px; }
+  .lb-note { margin-top: 6px; min-height: 0; }
+}
