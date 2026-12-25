@@ -13,7 +13,7 @@ require_login();
 
 // import の先にも ?v=更新時刻 を付ける。付けないと .htaccess の1年キャッシュで、直しても古いファイルが混ざる
 $imports = [];
-foreach (['bot', 'character', 'layout', 'notes', 'show', 'sim', 'stage', 'stages', 'vendor/three.core', 'vendor/three.module'] as $f) {
+foreach (['bot', 'character', 'layout', 'music', 'notes', 'settings', 'show', 'sim', 'smooth', 'stage', 'stages', 'vendor/three.core', 'vendor/three.module'] as $f) {
     $imports["./assets/toon/$f.js"] = './' . asset_url("assets/toon/$f.js");
 }
 ?>
@@ -58,6 +58,8 @@ foreach (['bot', 'character', 'layout', 'notes', 'show', 'sim', 'stage', 'stages
 <p id="say" class="sr" aria-live="polite"></p>
 
 <div id="touch" hidden>
+  <div class="zone" id="zMove">移動</div>
+  <div class="zone" id="zLook">カメラ</div>
   <div id="stick" hidden><i></i></div>
   <button type="button" id="bFire" aria-label="撃つ"><svg viewBox="0 0 24 24"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></svg></button>
   <button type="button" id="bJump" aria-label="ジャンプ"><svg viewBox="0 0 24 24"><path d="M12 4l7 8h-4v8H9v-8H5z"/></svg></button>
@@ -105,10 +107,10 @@ foreach (['bot', 'character', 'layout', 'notes', 'show', 'sim', 'stage', 'stages
     <p id="unsupported" role="alert" hidden>この端末のブラウザでは遊べません。</p>
     <button type="button" class="main" id="go" disabled>始める</button>
     <button type="button" id="online" hidden>友だちと対戦</button>
-    <button type="button" class="arrange">ボタンの配置</button>
+    <button type="button" class="settings">設定</button>
     <dl class="keys fine">
       <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>移動</dd></div>
-      <div><dt><kbd>マウス</kbd></dt><dd>視点</dd></div>
+      <div><dt><kbd>マウス</kbd></dt><dd>カメラ</dd></div>
       <div><dt><kbd>左クリック</kbd></dt><dd>撃つ</dd></div>
       <div><dt><kbd>Space</kbd></dt><dd>ジャンプ</dd></div>
       <div><dt><kbd>Shift</kbd></dt><dd>潜る</dd></div>
@@ -116,7 +118,7 @@ foreach (['bot', 'character', 'layout', 'notes', 'show', 'sim', 'stage', 'stages
     </dl>
     <dl class="keys coarse">
       <div><dt><kbd>左側をなぞる</kbd></dt><dd>移動</dd></div>
-      <div><dt><kbd>右側をなぞる</kbd></dt><dd>視点</dd></div>
+      <div><dt><kbd>右側をなぞる</kbd></dt><dd>カメラ</dd></div>
       <div><dt><kbd>ボタン</kbd></dt><dd>撃つ・跳ぶ・潜る</dd></div>
     </dl>
   </div>
@@ -126,9 +128,27 @@ foreach (['bot', 'character', 'layout', 'notes', 'show', 'sim', 'stage', 'stages
   <div class="panel">
     <h2>一時停止</h2>
     <button type="button" class="main" id="resume">再開</button>
-    <button type="button" class="arrange">ボタンの配置</button>
+    <button type="button" class="settings">設定</button>
   </div>
 </section>
+
+<section class="screen" id="settings" hidden>
+  <div class="panel">
+    <h2>設定</h2>
+    <div class="row"><span>グラフィック</span>
+      <div id="quality" role="group" aria-label="グラフィック">
+        <button type="button" data-q="high">高</button><button type="button" data-q="mid">中</button><button type="button" data-q="low">低</button>
+      </div>
+    </div>
+    <label class="row"><span>BGM</span><input type="range" id="bgm"><output></output></label>
+    <label class="row"><span>効果音</span><input type="range" id="se"><output></output></label>
+    <label class="row"><span>カメラの速さ</span><input type="range" id="look"><output></output></label>
+    <button type="button" class="arrange">タッチ操作の配置</button>
+    <button type="button" class="main" id="settled">完了</button>
+  </div>
+</section>
+
+<div id="turn" role="alert" hidden><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="17" height="30" rx="3"/><path d="M29 41h10a3 3 0 0 0 3-3V28M30 12a12 12 0 0 1 10 9M41 14v7h-7"/></svg>横向きにしてください</div>
 
 <section class="screen" id="result" hidden>
   <h2 id="verdict" aria-hidden="true" hidden></h2>
@@ -136,7 +156,7 @@ foreach (['bot', 'character', 'layout', 'notes', 'show', 'sim', 'stage', 'stages
     <p id="score"><b class="a"></b><span>対</span><b class="b"></b></p>
     <p id="kills"></p>
     <button type="button" class="main" id="again">もう一度</button>
-    <button type="button" id="change">設定を変える</button>
+    <button type="button" id="change">メニューに戻る</button>
   </div>
 </section>
 

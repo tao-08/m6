@@ -7,6 +7,9 @@ import { createStage } from './stage.js';
 import { noteGeometry, toonMaterial, outlineMaterial } from './notes.js';
 import { createShow } from './show.js';
 import { createLayout } from './layout.js';
+import { createSmooth } from './smooth.js';
+import { RANGES, loadSettings, saveSettings } from './settings.js';
+import { createMusic } from './music.js';
 
 const COLORS = [null, '#ff8a1f', '#2f6bff'];
 const $ = (id) => document.getElementById(id);
@@ -16,18 +19,33 @@ const query = new URLSearchParams(location.search);
 const auto = query.get('auto') === '1';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-let weapon = 'guitar';
+let weapon = Object.hasOwn(S.WEAPONS, query.get('weapon')) ? query.get('weapon') : 'guitar';
 let stage = Object.hasOwn(STAGES, query.get('stage')) ? query.get('stage') : 'fes';
 let level = Object.hasOwn(LEVELS, query.get('level')) ? query.get('level') : 'normal';
-let mode = 'menu'; // menu | play | pause | arrange(ボタンの配置) | result(終わりの演出を含む)
+let mode = 'menu'; // menu | play | pause | settings | arrange(タッチ操作の配置) | result(終わりの演出を含む)
 let state;
 let sync = null; // 通信対戦の試合中だけ入る(sync.js)
 
 // ---------- 描画の土台 ----------
 const canvas = $('view');
-if (!document.createElement('canvas').getContext('webgl2')) $('unsupported').hidden = false;
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-let ratio = Math.min(devicePixelRatio, 1.5);
+const probe = document.createElement('canvas').getContext('webgl2');
+if (!probe) $('unsupported').hidden = false;
+// パソコンの内蔵 GPU は MSAA だけで描画時間が倍になるので、軽いなめらか処理に替える
+const gpu = probe ? probe.getParameter(probe.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? probe.RENDERER) : '';
+const light = !coarse && /Intel.*(HD|Iris|Graphics)|Radeon(\(TM\))? (Vega \d+ )?Graphics|Basic Render|SwiftShader/i.test(gpu);
+probe?.getExtension('WEBGL_lose_context')?.loseContext();
+const settings = loadSettings(light ? 'mid' : 'high');
+const msaa = settings.quality === 'high'; // 作った後では変えられないので、変えたときはメニューで読み込み直す
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: msaa, powerPreference: 'high-performance' });
+const smooth = createSmooth(renderer);
+// 画質ごとの細かさの上限と、重いときに自動で下げる限度
+const SHARP = { high: [1.5, 0.75], mid: [coarse ? 1.25 : 1, 0.75], low: [0.75, 0.6] };
+let ratio = 1;
+function applyQuality() {
+  ratio = Math.min(devicePixelRatio, SHARP[settings.quality][0]);
+  resize();
+}
+const WIDE = Math.tan(30 * Math.PI / 180) * 16 / 9; // 左右に見える広さ(16:9 で縦60度)
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 120);
 
@@ -35,11 +53,11 @@ function resize() {
   renderer.setPixelRatio(ratio);
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
-  camera.fov = camera.aspect < 1 ? 76 : 60;
+  camera.fov = Math.min(76, Math.atan(WIDE / camera.aspect) * 360 / Math.PI); // どの端末でも左右の広さをそろえて公平にする
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
-resize();
+applyQuality();
 
 // ---------- 塗り ----------
 // 上半分は2階の層
@@ -405,13 +423,23 @@ function updateShots(alpha, dt) {
 }
 
 // ---------- 効果音 ----------
-let audio = null, noise = null, muted = false;
+let audio = null, noise = null, muted = false, seOut = null, bgmOut = null, music = null;
+// 大きさは2乗にして、つまみの動きと聞こえ方をそろえる
+function applyVolume() {
+  if (!audio) return;
+  seOut.gain.value = (settings.se / 100) ** 2;
+  bgmOut.gain.value = muted ? 0 : 0.5 * (settings.bgm / 100) ** 2;
+}
 const lastPlayed = {};
 function unlockAudio() {
   if (!audio) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     audio = new AC();
+    seOut = audio.createGain(); seOut.connect(audio.destination);
+    bgmOut = audio.createGain(); bgmOut.connect(audio.destination);
+    applyVolume();
+    music = createMusic(audio, bgmOut);
     noise = audio.createBuffer(1, audio.sampleRate * 0.4, audio.sampleRate);
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -449,7 +477,7 @@ function sound(name, scale = 1) {
   const gain = audio.createGain();
   gain.gain.setValueAtTime(vol * scale, now);
   gain.gain.exponentialRampToValueAtTime(0.001, now + len);
-  gain.connect(audio.destination);
+  gain.connect(seOut);
   for (const ratio of chord) {
     let src, freq;
     if (type === 'noise') {
@@ -472,6 +500,7 @@ function sound(name, scale = 1) {
     src.stop(now + len);
   }
 }
+document.addEventListener('visibilitychange', () => { if (document.hidden) audio?.suspend(); else audio?.resume(); });
 // ための音は鳴らし続けて高さだけ変え、ためが消えたら止める
 let hum = null;
 function chargeSound(charge) {
@@ -483,7 +512,7 @@ function chargeSound(charge) {
   if (!hum) {
     hum = { osc: audio.createOscillator(), gain: audio.createGain() };
     hum.osc.type = 'triangle';
-    hum.osc.connect(hum.gain).connect(audio.destination);
+    hum.osc.connect(hum.gain).connect(seOut);
     hum.osc.start();
   }
   const now = audio.currentTime, full = charge >= 1;
@@ -501,6 +530,7 @@ let stickId = null, stickX = 0, stickY = 0;
 const looks = new Map(); // pointerId -> 直前の位置
 
 function look(dx, dy, sens) {
+  sens *= settings.look / 100;
   camYaw -= dx * sens;
   camPitch = clamp(camPitch - dy * sens, -0.9, 0.6);
 }
@@ -518,7 +548,7 @@ function releaseAll() {
 
 addEventListener('keydown', (e) => {
   // ロック解除と同じ Esc で再開しないよう、再開はボタンだけにする
-  if (e.code === 'Escape') { if (mode === 'play') pause(); return; }
+  if (e.code === 'Escape') { if (mode === 'play') pause(); else if (mode === 'settings') closeSettings(); return; }
   if (mode !== 'play') return;
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) pad.jumpPress = true; }
   held.add(e.code);
@@ -552,20 +582,21 @@ touch.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   const button = e.target.closest('button');
   (button || touch).setPointerCapture(e.pointerId);
-  if (mode === 'arrange') { layout.down(e, button); return; }
+  if (mode === 'arrange') { layout.down(e, button || e.target.closest('.zone')); return; }
+  const zone = layout.zone(e.clientX, e.clientY);
   if (button) {
     button.classList.add('held');
     if (button.id === 'bFire') { pad.fire = pad.firePress = true; looks.set(e.pointerId, { x: e.clientX, y: e.clientY }); }
     if (button.id === 'bJump') pad.jump = pad.jumpPress = true;
     if (button.id === 'bDive') pad.dive = true;
-  } else if (e.clientX < innerWidth / 2) {
+  } else if (zone === 'zMove') {
     if (stickId !== null) return;
     stickId = e.pointerId; stickX = e.clientX; stickY = e.clientY;
     const s = $('stick');
     s.hidden = false;
     s.style.left = stickX + 'px'; s.style.top = stickY + 'px';
     s.firstChild.style.transform = '';
-  } else looks.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  } else if (zone) looks.set(e.pointerId, { x: e.clientX, y: e.clientY });
 });
 touch.addEventListener('pointermove', (e) => {
   if (mode === 'arrange') { layout.move(e); return; }
@@ -684,15 +715,34 @@ function show(next) {
   const arrange = next === 'arrange';
   $('back').hidden = arrange || (next === 'play' && !coarse); // PC は Esc で一時停止できる
   $('mute').hidden = arrange;
+  $('settings').hidden = next !== 'settings';
   $('arrange').hidden = !arrange;
   mode = next;
   $('start').hidden = next !== 'menu';
   $('pause').hidden = next !== 'pause';
-  $('hud').hidden = next === 'menu' || arrange;
+  $('hud').hidden = next === 'menu' || next === 'settings' || arrange;
   touch.hidden = !(coarse && next === 'play') && !arrange;
   layout.edit(arrange); // 見えている大きさを測るので、出してから呼ぶ
   if (next !== 'play') { releaseAll(); if (document.pointerLockElement) document.exitPointerLock(); }
+  updateTurn();
 }
+// スマホの縦持ちは左右がほとんど見えないので、横向きになるまで始めない
+const upright = () => coarse && innerHeight > innerWidth;
+let waiting = null; // 横向きになったら始めること
+function updateTurn() {
+  $('turn').hidden = !(upright() && (waiting || mode === 'play'));
+}
+function sideways(run) {
+  if (!upright()) return run();
+  waiting = run;
+  updateTurn();
+  // できる端末では自動で横にする。iPhone などは手で回してもらう
+  document.documentElement.requestFullscreen?.().then(() => screen.orientation.lock('landscape')).catch(() => {});
+}
+addEventListener('resize', () => {
+  if (upright()) { if (mode === 'play' && !sync && !auto) pause(); } else if (waiting) { const run = waiting; waiting = null; run(); }
+  updateTurn();
+});
 function pickStage(id) {
   stage = id;
   for (const o of $('stages').children) o.setAttribute('aria-pressed', o.dataset.s === id);
@@ -850,7 +900,7 @@ function frame(now) {
       for (let n = Math.min(8, sync.due(now)); n > 0 && state.phase !== 'end'; n--) tickOnline();
       acc = sync.rest(now);
     }
-  } else if (mode === 'play') {
+  } else if (mode === 'play' && !(upright() && !auto)) {
     acc += Math.min(0.25, ms / 1000);
     let n = 0;
     while (acc >= S.DT && n < 5 && mode === 'play') { tick(); acc -= S.DT; n++; }
@@ -858,15 +908,15 @@ function frame(now) {
   }
   if (mode === 'play') {
     // 重い端末は解像度を一段ずつ下げる
-    slow = frameAvg > 22 ? slow + dt : 0;
-    if (slow > 2 && ratio > 0.75) { ratio = Math.max(0.75, ratio - 0.25); slow = 0; resize(); }
+    slow = frameAvg > 19 ? slow + dt : 0;
+    if (slow > 2 && ratio > SHARP[settings.quality][1]) { ratio = Math.max(SHARP[settings.quality][1], ratio - 0.25); slow = 0; resize(); }
   }
   const alpha = mode === 'play' || sync ? clamp(acc / S.DT, 0, 1) : 1;
   if (!stageShow.ending) {
     updateCamera(alpha, dt);
-    if (mode !== 'menu' && mode !== 'arrange') stageShow.intro(state);
+    if (mode === 'play' || mode === 'pause' || sync) stageShow.intro(state);
   }
-  const halted = !sync && (mode === 'pause' || mode === 'arrange');
+  const halted = !sync && (mode === 'pause' || mode === 'settings' || mode === 'arrange');
   stageShow.update(state, halted ? 0 : dt, mode === 'play');
   if (stageShow.ending) $('hud').hidden = stageShow.hideHud;
   const moving = !halted && !stageShow.frozen;
@@ -877,6 +927,8 @@ function frame(now) {
   st.update(stageTime);
   updateHud(dt);
   renderer.render(scene, camera);
+  if (settings.quality !== 'low' && !msaa) smooth();
+  music?.set(state.stage, mode === 'settings' || (state.phase === 'play' && (mode === 'play' || !!sync)), state.phase === 'count');
 }
 
 // ---------- 画面 ----------
@@ -894,6 +946,7 @@ for (const [id, { name }] of Object.entries(STAGES)) {
   $('stages').append(b);
 }
 pickStage(stage);
+for (const o of $('weapons').children) o.setAttribute('aria-pressed', o.dataset.w === weapon);
 $('stages').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || b.dataset.s === stage) return;
@@ -905,19 +958,50 @@ $('levels').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (b) pickLevel(b.dataset.l);
 });
-$('go').addEventListener('click', () => { unlockAudio(); start(); lockMouse(); });
-$('again').addEventListener('click', () => { unlockAudio(); if (sync) backToRoom(); else { start(); lockMouse(); } });
+$('go').addEventListener('click', () => { unlockAudio(); sideways(() => { start(); lockMouse(); }); });
+$('again').addEventListener('click', () => { unlockAudio(); if (sync) backToRoom(); else sideways(() => { start(); lockMouse(); }); });
 $('change').addEventListener('click', () => { newMatch(); show('menu'); $('go').focus(); });
-let arrangeFrom = 'menu';
-for (const b of document.querySelectorAll('button.arrange')) b.addEventListener('click', () => { arrangeFrom = mode; show('arrange'); });
-$('done').addEventListener('click', () => show(arrangeFrom));
+
+// 設定
+let settingsFrom = 'menu';
+function showQuality() {
+  for (const o of $('quality').children) o.setAttribute('aria-pressed', o.dataset.q === settings.quality);
+}
+showQuality();
+$('quality').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  settings.quality = b.dataset.q;
+  showQuality(); saveSettings(settings); applyQuality();
+});
+for (const [id, [min, max]] of Object.entries(RANGES)) {
+  const input = $(id), print = () => { input.nextElementSibling.textContent = input.value + '%'; };
+  Object.assign(input, { min, max, step: 5, value: settings[id] });
+  print();
+  input.addEventListener('input', () => { settings[id] = +input.value; print(); applyVolume(); });
+  input.addEventListener('change', () => { saveSettings(settings); if (id === 'se') sound('guitar'); });
+}
+for (const b of document.querySelectorAll('button.settings')) b.addEventListener('click', () => { unlockAudio(); settingsFrom = mode; show('settings'); });
+function closeSettings() {
+  if (settingsFrom === 'menu' && msaa !== (settings.quality === 'high')) {
+    location.search = new URLSearchParams({ weapon, stage, level });
+    return;
+  }
+  show(settingsFrom);
+}
+$('settled').addEventListener('click', closeSettings);
+document.querySelector('button.arrange').addEventListener('click', () => show('arrange'));
+$('done').addEventListener('click', () => show('settings'));
+$('turn').addEventListener('click', () => { waiting = null; updateTurn(); });
 $('back').addEventListener('click', (e) => {
   if (mode === 'play') { e.preventDefault(); pause(); } // 試合中はまず一時停止
+  else if (mode === 'settings') { e.preventDefault(); closeSettings(); }
   else if (sync) { e.preventDefault(); room.leave(); }
 });
-$('resume').addEventListener('click', () => { unlockAudio(); resume(); });
+$('resume').addEventListener('click', () => { unlockAudio(); sideways(resume); });
 $('mute').addEventListener('click', (e) => {
   muted = !muted;
+  applyVolume();
   e.currentTarget.setAttribute('aria-pressed', muted);
   e.currentTarget.blur();
 });
@@ -928,6 +1012,7 @@ window.__paint = {
   get state() { return state; },
   get fps() { return Math.round(1000 / frameAvg); },
   get info() { return renderer.info; },
+  get music() { return music?.playing; },
   get stage() { return state.stage; },
   start,
   // 確認用: 塗りと勝敗を作って終わりの演出だけ見る。winner は 1 / 2 / 0
@@ -985,7 +1070,7 @@ async function setupOnline(api) {
   });
   backToRoom = () => { room.finish(); leaveMatch(); $('start').hidden = true; room.show(); };
   $('online').hidden = false;
-  $('online').addEventListener('click', () => { unlockAudio(); $('start').hidden = true; room.open(); });
+  $('online').addEventListener('click', () => { unlockAudio(); sideways(() => { $('start').hidden = true; room.open(); }); });
 }
 
 newMatch();

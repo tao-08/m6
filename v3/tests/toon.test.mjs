@@ -3,7 +3,9 @@ import * as S from '../assets/toon/sim.js';
 import { botInput } from '../assets/toon/bot.js';
 import { STAGES, STAGE_IDS as ALL_STAGES, LAYER, LOFT_LOW, build, topAt } from '../assets/toon/stages.js';
 import { noteGeometry } from '../assets/toon/notes.js';
-import { parse, place as placeButton } from '../assets/toon/layout.js';
+import { parse, place as placeButton, dragZone, zoneAt } from '../assets/toon/layout.js';
+import { parse as parseSettings } from '../assets/toon/settings.js';
+import { SONGS, render } from '../assets/toon/music.js';
 
 // node v3/tests/toon.test.mjs [ステージid…] [試験名の一部…]。-語 はその試験を除く。引数なしで全部
 const args = process.argv.slice(2);
@@ -532,6 +534,37 @@ test('CPU は よわい < ふつう < つよい < さいきょう の順に強�
 test('強さを省略した botInput は hard と同じ', () => {
   const play = (...level) => { const s = S.createMatch({ seed: 7, weapons: S.WEAPON_IDS }); run(s, 30, (st) => st.players.map((p) => botInput(st, p.index, S.DT, ...level))); return JSON.stringify([s.players, s.counts, s.rng]); };
   assert.equal(play(), play('hard'));
+});
+
+test('なぞる範囲: 最初は左右半分ずつ、端を引くと広がり、小さすぎず画面から出ず、壊れた保存は捨てる', () => {
+  assert.deepEqual([zoneAt({}, 0.49, 0.5), zoneAt({}, 0.5, 0.5)], ['zMove', 'zLook']);
+  const z = { x: 0.2, y: 0.2, w: 0.4, h: 0.6 }, near = (a, b) => { for (const k of ['x', 'y', 'w', 'h']) assert(Math.abs(a[k] - b[k]) < 1e-9, k + a[k]); };
+  assert.equal(zoneAt({ zMove: z, zLook: z }, 0.3, 0.3), 'zMove');
+  assert.equal(zoneAt({ zMove: z, zLook: z }, 0.1, 0.3), null);
+  near(dragZone(z, 'r', 0.1, 0.3), { x: 0.2, y: 0.2, w: 0.5, h: 0.6 });
+  near(dragZone(z, 'lt', 0.9, 0.9), { x: 0.45, y: 0.6, w: 0.15, h: 0.2 });
+  near(dragZone(z, '', 0.9, -0.9), { x: 0.6, y: 0, w: 0.4, h: 0.6 });
+  assert.deepEqual(parse('{"landscape":{"zMove":{"x":0.9,"y":0,"w":0.5,"h":9},"zLook":{"x":1}}}', []).landscape, { zMove: { x: 0.5, y: 0, w: 0.5, h: 1 } });
+});
+
+test('曲: 全会場にあり、小節の長さがそろい、音が割れず、大きさが近い', async () => {
+  const loud = [];
+  for (const id of ['fes', 'house', 'studio', 'campus']) {
+    const song = SONGS[id];
+    assert.equal(song.lead.length, song.chords.length, id);
+    for (const bar of song.lead) assert(bar.length === 8 && bar.every(Number.isFinite), id);
+    for (const part of ['kick', 'snare', 'hat', 'bass']) for (const row of song[part]) assert.equal(row.length, 16, id + part);
+    const data = await render(id);
+    assert(data.every((v) => Math.abs(v) < 1), id);
+    loud.push(Math.sqrt(data.reduce((sum, v) => sum + v * v, 0) / data.length));
+  }
+  assert(Math.max(...loud) / Math.min(...loud) < 1.3, String(loud));
+});
+
+test('設定: 壊れた保存は最初の値になり、範囲の外は丸める', () => {
+  const first = { quality: 'mid', bgm: 50, se: 100, look: 100 };
+  for (const bad of [null, '', '{', '[]', '{"quality":"x","bgm":"1"}']) assert.deepEqual(parseSettings(bad, 'mid'), first);
+  assert.deepEqual(parseSettings('{"quality":"low","bgm":0,"se":999,"look":1}', 'mid'), { quality: 'low', bgm: 0, se: 100, look: 30 });
 });
 
 test('ボタンの配置: 画面の外や上の表示には置けず、壊れた保存は捨てる', () => {
