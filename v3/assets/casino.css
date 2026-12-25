@@ -203,7 +203,7 @@
 .casino-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; list-style: none; margin: 0; padding: 0; }
 .card.casino-item { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 8px; text-align: center;
   background: radial-gradient(circle at 50% 28%, rgb(255 226 160 / .34), transparent 58%), var(--surface); border-color: #8a3563; }
-.casino-item img { width: 100%; height: 120px; }
+.casino-item img { width: calc(100% + 16px); max-width: none; height: 120px; margin-inline: -8px; }
 .casino-item__name { flex: 1; font-weight: 700; font-size: var(--fs-sm); }
 .casino-item__price { font-variant-numeric: tabular-nums; }
 .casino-item .btn { width: 100%; }
