@@ -30,7 +30,7 @@ $init = [
     'rankings' => casino_rankings(db(), $uid),
     'items' => $items,
     'symbols' => array_map(static fn(string $id): array => ['id' => $id, 'name' => $symbols[$id], 'img' => htmlspecialchars_decode($symbolImg($id), ENT_QUOTES),
-        'weight' => CASINO_SLOT[$id][0]], array_keys($symbols)),
+        'weight' => 2], array_keys($symbols)),
     'safe_img' => $img('pick'), // マフ避けの安全なマス
     'muff_img' => htmlspecialchars_decode(asset_url('assets/big_muff.svg'), ENT_QUOTES),
 ];

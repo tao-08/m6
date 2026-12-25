@@ -36,9 +36,11 @@ const CASINO_GAMES = [
     'toon' => ['name' => 'スプラッシュトゥーン', 'href' => 'music_toon', 'rate' => 300, 'max' => 4500, 'pt' => '1', 'abby' => '300'], // 点数 = TOON_POINTS。勝ちだけ
 ];
 
-/** 絵柄 => [重み, 3つ揃いの倍率] */
-const CASINO_SLOT = ['cherry' => [13, 5], 'lemon' => [6, 18], 'watermelon' => [3, 45], 'bell' => [2, 70], 'rat' => [2, 100], 'sansamp' => [1, 150],
-    'bar' => [1, 300], 'dice' => [1, 400], 'seven' => [1, 777], 'abby' => [1, 1000]];
+/** 絵柄 => [10万回のうち3つ揃いになる回数, 倍率] */
+const CASINO_SLOT = ['cherry' => [4000, 5], 'lemon' => [2500, 7], 'watermelon' => [1200, 10], 'bell' => [600, 15], 'rat' => [350, 20], 'sansamp' => [200, 22],
+    'bar' => [100, 40], 'dice' => [42, 60], 'seven' => [5, 777], 'abby' => [3, 1000]];
+/** 10万回のうちチェリー2つ（賭け金が戻る）になる回数。戻る割合は合わせて 108% */
+const CASINO_SLOT_CHERRY2 = 24695;
 const CASINO_RED = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36];
 const CASINO_HL_RATE = 0.97;
 const CASINO_HL_WINS = 10;
@@ -133,11 +135,25 @@ function casino_is_bet(mixed $bet): bool
 
 function casino_slot_spin(): array
 {
-    $strip = [];
-    foreach (CASINO_SLOT as $id => [$weight]) {
-        array_push($strip, ...array_fill(0, $weight, $id));
+    // 先に当たりを抽選してから、その結果になる絵柄を並べる
+    $r = random_int(0, 99999);
+    foreach (CASINO_SLOT as $id => [$hits]) {
+        if ($r < $hits) {
+            return [$id, $id, $id];
+        }
+        $r -= $hits;
     }
-    return [$strip[random_int(0, count($strip) - 1)], $strip[random_int(0, count($strip) - 1)], $strip[random_int(0, count($strip) - 1)]];
+    $ids = array_keys(CASINO_SLOT);
+    if ($r < CASINO_SLOT_CHERRY2) {
+        $reels = ['cherry', 'cherry', 'cherry'];
+        $others = array_values(array_diff($ids, ['cherry']));
+        $reels[random_int(0, 2)] = $others[random_int(0, count($others) - 1)];
+        return $reels;
+    }
+    do { // はずれ
+        $reels = [$ids[random_int(0, count($ids) - 1)], $ids[random_int(0, count($ids) - 1)], $ids[random_int(0, count($ids) - 1)]];
+    } while (casino_slot_payout($reels, 1) > 0);
+    return $reels;
 }
 
 /** 賭け金込みの払い戻し */

@@ -6,20 +6,9 @@ require_once __DIR__ . '/../lib/casino.php';
 
 echo "アビーカジノ\n";
 
-// スロット: 重み通りに並べた 31 コマ × 3 リールの全 29791 通り
-$strip = [];
-foreach (CASINO_SLOT as $id => [$weight]) {
-    $strip = array_merge($strip, array_fill(0, $weight, $id));
-}
-$sum = 0;
-foreach ($strip as $a) {
-    foreach ($strip as $b) {
-        foreach ($strip as $c) {
-            $sum += casino_slot_payout([$a, $b, $c], 1);
-        }
-    }
-}
-check('スロット: 重みの合計と還元率', [count($strip), $sum], [31, 29201]);
+// スロット: 抽選の表から戻る割合を出す（10万回あたり）
+check('スロット: 戻る割合は108%', array_sum(array_map(static fn(array $s): int => $s[0] * $s[1], CASINO_SLOT)) + CASINO_SLOT_CHERRY2, 108000);
+check('スロット: 抽選の回数は10万以内', array_sum(array_column(CASINO_SLOT, 0)) + CASINO_SLOT_CHERRY2 < 100000, true);
 check('スロット: チェリー2つは等倍、ほかの2つは0', [casino_slot_payout(['cherry', 'bell', 'cherry'], 100), casino_slot_payout(['bell', 'bell', 'cherry'], 100)], [100, 0]);
 check('スロット: 引いた絵柄', array_diff(casino_slot_spin(), array_keys(CASINO_SLOT)), []);
 
