@@ -271,6 +271,7 @@ return [
     'steps',
     'sticky_note_2',
     'stop',
+    'storefront',
     'stream',
     'style',
     'subdirectory_arrow_right',

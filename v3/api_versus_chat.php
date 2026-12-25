@@ -23,8 +23,8 @@ $body = api_body();
 $game = $body['game'] ?? null;
 $roomId = $body['room'] ?? null;
 $after = $body['after'] ?? null;
-// $game は表の名前に使うので、VERSUS_GAMES のキーだけを通す
-if (!is_string($game) || !isset(VERSUS_GAMES[$game]) || !is_int($roomId) || !is_int($after) || $after < 0) {
+// $game は表の名前に使うので、チャットがあるゲーム（VERSUS_CHAT_PHASES のキー）だけを通す
+if (!is_string($game) || !isset(VERSUS_CHAT_PHASES[$game]) || !is_int($roomId) || !is_int($after) || $after < 0) {
     fail(400, '送信内容が正しくありません');
 }
 $send = array_key_exists('text', $body);

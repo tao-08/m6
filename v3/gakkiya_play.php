@@ -1,19 +1,22 @@
 <?php
 /**
  * =====================================================================
- *  gakkiya_play.php — たくさん稼げ！楽器屋バイト（CPU 3人と対戦するゲーム。tools.php から入る）
+ *  gakkiya_play.php — たくさん稼げ！楽器屋バイトの試合（gakkiya.php から入る）
  * =====================================================================
- *  画面全体を使うので、共通のヘッダーとフッターは出さない。表示するだけ（POST を受けない）。記録は残さない。
- *  assets/gakkiya/ … sim.js 試合の計算 / bot.js CPU / main.js 画面と操作 / guitars.js・shelves.js 絵 / sound.js 音
+ *  画面全体を使うので、共通のヘッダーとフッターは出さない。表示するだけ（POST を受けない）。
+ *  ?room= が無ければ CPU 3人と1人で遊ぶ（記録は残さない）。あれば部員どうしの対戦（api_gakkiya.php）。
+ *  assets/gakkiya/ … sim.js 試合の計算 / bot.js CPU / main.js 画面と操作 / session.js 対戦の進行 / net.js 対戦の通信 / guitars.js・shelves.js 絵 / sound.js 音
  * =====================================================================
  */
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_login();
 
+$roomId = max(0, (int)filter_input(INPUT_GET, 'room', FILTER_VALIDATE_INT));
+
 // import で読む JS にも更新時刻を付ける（.htaccess が JS を1年覚えさせるため）
 $imports = [];
-foreach (['sim', 'bot', 'guitars', 'shelves', 'sound'] as $name) {
+foreach (['sim', 'bot', 'guitars', 'shelves', 'sound', 'session', 'net'] as $name) {
     $imports["./assets/gakkiya/$name.js"] = './' . asset_url("assets/gakkiya/$name.js");
 }
 ?>
@@ -22,11 +25,12 @@ foreach (['sim', 'bot', 'guitars', 'shelves', 'sound'] as $name) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="csrf-token" content="<?= h(csrf_token()) ?>">
 <title>たくさん稼げ！楽器屋バイト | <?= h(APP_NAME) ?></title>
 <link rel="stylesheet" href="<?= asset_url('assets/gakkiya/game.css') ?>">
 <script type="importmap"><?= json_encode(['imports' => $imports], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
 </head>
-<body>
+<body data-room="<?= $roomId ?>">
 <div id="time" role="timer" aria-label="残り時間">2:00</div>
 
 <main id="play">
@@ -46,7 +50,7 @@ foreach (['sim', 'bot', 'guitars', 'shelves', 'sound'] as $name) {
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9z"/><path class="wave" d="M15 8.5a5 5 0 0 1 0 7M17.5 5.5a9 9 0 0 1 0 13"/><path class="cross" d="M15.5 9l6 6M21.5 9l-6 6"/></svg>
 </button>
 
-<section class="screen" id="start">
+<section class="screen" id="start"<?= $roomId ? ' hidden' : '' ?>>
   <div class="panel">
     <h1><span>たくさん稼げ！</span>楽器屋バイト</h1>
     <ul id="rules">
@@ -70,7 +74,7 @@ foreach (['sim', 'bot', 'guitars', 'shelves', 'sound'] as $name) {
       <label><input type="radio" name="side" value="right"><span>右</span></label>
     </fieldset>
     <button type="button" class="go" id="begin">はじめる</button>
-    <a class="sub" href="tools?tab=game">ツールへ戻る</a>
+    <a class="sub" href="gakkiya">トップへ戻る</a>
   </div>
 </section>
 
@@ -85,9 +89,17 @@ foreach (['sim', 'bot', 'guitars', 'shelves', 'sound'] as $name) {
   <div class="panel">
     <h2>結果</h2>
     <ol id="ranking"></ol>
-    <button type="button" class="go" id="again">もう一度</button>
-    <button type="button" class="sub" id="back">強さを選ぶ</button>
-    <a class="sub" href="tools?tab=game">ツールへ戻る</a>
+    <p id="note" role="status"></p>
+    <button type="button" class="go" id="again"<?= $roomId ? ' hidden' : '' ?>>もう一度</button>
+    <button type="button" class="sub" id="back"<?= $roomId ? ' hidden' : '' ?>>強さを選ぶ</button>
+    <a class="sub" href="gakkiya">トップへ戻る</a>
+  </div>
+</section>
+
+<section class="screen" id="stopped" hidden>
+  <div class="panel">
+    <h2 id="stoppedText"></h2>
+    <a class="sub" href="gakkiya">トップへ戻る</a>
   </div>
 </section>
 

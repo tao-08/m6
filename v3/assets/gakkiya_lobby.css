@@ -1,0 +1,8 @@
+/* =====================================================================
+ *  assets/gakkiya_lobby.css — たくさん稼げ！楽器屋バイトのトップと待機（gakkiya.php）。
+ *  共通部分は assets/solo_game.css、部屋の一覧と待機は assets/reversi.css
+ * ===================================================================== */
+.gky-seats { list-style: none; margin: 0; padding: 0; width: 100%; max-width: 320px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.gky-seats li { display: flex; justify-content: center; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--r-full); }
+.gky-seats li.is-mine { border-color: var(--accent); }
+#gakkiya-ranking .game-ranking__score::after { content: '勝'; }

@@ -16,9 +16,10 @@ require_once __DIR__ . '/push.php';
 const VERSUS_GAMES = [
     'daifugo' => ['大富豪', 'daifugo', 'daifugo', 4],
     'reversi' => ['リバーシ', 'reversi_vs', 'reversi', 2],
+    'gakkiya' => ['たくさん稼げ！楽器屋バイト', 'gakkiya', 'gakkiya', 4],
 ];
 // 待機のトーストを出すページ（assets/versus_toast.js を読み込む）
-const VERSUS_TOAST_PAGES = ['block', 'intro', 'drum', 'chord', 'reversi', 'reversi_vs', 'mines', 'piano', 'daifugo'];
+const VERSUS_TOAST_PAGES = ['block', 'intro', 'drum', 'chord', 'reversi', 'reversi_vs', 'mines', 'piano', 'daifugo', 'gakkiya'];
 const VERSUS_ALIVE_SEC = 30; // これより長く通信がない人は、いないとみなす
 // チャットを送れる場面。大富豪の対戦中は手札を教え合えるので除く
 const VERSUS_CHAT_PHASES = ['daifugo' => ['wait', 'end'], 'reversi' => ['play', 'end']];
