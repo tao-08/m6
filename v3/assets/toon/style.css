@@ -137,8 +137,8 @@ kbd { font: inherit; display: inline-block; border: 1px solid #99a; border-botto
 #ranking li span:nth-child(2) { overflow-wrap: anywhere; }
 #ranking li.me { background: #fff1e2; font-weight: 700; }
 #ranking li.none { display: block; text-align: center; }
-#score { display: flex; justify-content: center; align-items: baseline; gap: 12px; margin: 8px 0; }
-#score b { font-size: 34px; }
+#score { display: flex; justify-content: center; align-items: baseline; gap: 8px; margin: 8px 0; }
+#score b { font-size: 28px; }
 #score .a { color: var(--a); }
 #score .b { color: var(--b); }
 
@@ -194,7 +194,7 @@ kbd { font: inherit; display: inline-block; border: 1px solid #99a; border-botto
 #result.ready .panel { opacity: 1; transform: none; }
 #result button:disabled { cursor: default; }
 @media (orientation: portrait) { #result .panel { width: min(340px, 100%); margin: auto auto 0; } }
-@media (max-width: 700px) and (orientation: landscape) { #result .panel { width: 220px; } #score b { font-size: 26px; } }
+@media (max-width: 700px) and (orientation: landscape) { #result .panel { width: 220px; } #score b { font-size: 24px; } }
 @media (prefers-reduced-motion: reduce) {
   #cue.pop, #cue.go.pop, #final.pop, #verdict.pop, #flash.pop { animation: none; }
   #cue.go.pop { animation: away .1s .5s forwards; }
