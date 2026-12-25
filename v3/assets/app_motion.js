@@ -8,6 +8,7 @@
  *   motion.enter(el)                            … 足した要素を、高さとフェードで広げる
  *   motion.leave(el, { remove })                … 消す要素を、高さとフェードで縮める（Promise。remove: true で終わりに外す）
  *   motion.slide(els, { y, x, out, stagger })  … 要素を縦（x を渡すと横）に短く流しながら出す・消す（高さは変えない。Promise。out: true で消す。els は複数でも可。stagger = 1つごとの遅れ ms。表のセルなど数が多いときは 0）
+ *   motion.show(el, on, { y })                  … タブの中身・画面・結果など、hidden の切り替え。出るときだけふわっと出す（消えるのは即時。前から出ていれば動かさない）。中に position: fixed があるものは y: 0
  *   motion.settle(el)                           … この部品が付けた動きを止めて元に戻す（leave の fill を外すときなど）
  *   motion.height(box, change)                  … 中身が変わって枠の高さが変わるとき、高さを滑らせる
  *   motion.rise(el, change, pivot)                     … 下端が固定の枠（下から出るシート）の高さが変わるとき、レイアウトは先に確定して transform で上下に滑らせる（高さを毎フレーム動かさないので軽い）
@@ -119,6 +120,15 @@ const motion = (() => {
     }).finished.catch(() => {})));
   }
 
+  /** hidden を切り替え、新しく出たときだけふわっと出す。y: 0 は透明度だけ（transform は中の position: fixed の基準をずらすため） */
+  function show(el, on, { y = 6 } = {}) {
+    const appears = on && el.hidden;
+    el.hidden = !on;
+    if (!appears || reduced()) return;
+    settle(el);
+    el.animate([{ opacity: 0, ...(y && { transform: `translateY(${y}px)` }) }, {}], { id: TAG + '-show', duration: ms(), easing: ease() });
+  }
+
   /**
    * 下端が固定の枠（スマホの下から出るシート）の中身が変わって高さが変わるとき、上端を滑らせる。
    * change のあとのレイアウトを先に確定し、枠を「元の見た目の位置」から transform で戻す。
@@ -179,5 +189,5 @@ const motion = (() => {
     });
   }
 
-  return { flip, enter: enter_, leave, height, slide, rise, fall, settle, reduced, ms };
+  return { flip, enter: enter_, leave, height, slide, show, rise, fall, settle, reduced, ms };
 })();
