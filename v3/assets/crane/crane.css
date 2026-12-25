@@ -30,4 +30,14 @@
 .crane-drop .icon { font-size: 44px; }
 .crane-drop:active { box-shadow: inset 0 -3px 0 #a91d18; }
 .crane-drop:disabled { opacity: .45; cursor: default; }
+.crane-tools { display: flex; flex-direction: column; gap: 8px; }
+.crane-prizes { margin: 0; padding: 0; list-style: none; }
+.crane-prizes li { display: grid; grid-template-columns: 48px 1fr 20px 4.5em; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--border); }
+.crane-prizes li:last-child { border-bottom: 0; }
+.crane-prizes img { display: block; width: 48px; height: 48px; border-radius: var(--r-md); background: #fff; }
+.crane-prizes i { display: flex; justify-content: center; }
+.crane-moved { display: flex; }
+.crane-moved--up { color: var(--accent); }
+.crane-moved--down { color: var(--text-muted); }
+.crane-prizes b { text-align: right; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .crane-loading { animation-duration: 3s; } }

@@ -7,7 +7,7 @@
  *  ガラスより中には入れず、それより寄るときは画角を狭める。視界をふさぐ枠は隠す
  * ===================================================================== */
 import * as THREE from '../toon/vendor/three.module.js';
-import { prizeMesh, bevelBox, gloss, setEnvironment } from './models.js';
+import { prizeMesh, bevelBox, gloss, setEnvironment, THUMB_TURN } from './models.js';
 import { W, D, HOLE, LIP, TOP, FINGER, FINGER_W } from './sim.js';
 
 const BG = '#ffdf9e';
@@ -466,8 +466,10 @@ export function createView(canvas) {
     if (thumbs[id]) return thumbs[id];
     const alone = new THREE.Scene();
     const mesh = prizeMesh(id);
+    mesh.rotation.y = THUMB_TURN[id] ?? 0;
     mesh.geometry.computeBoundingSphere();
-    const { center, radius } = mesh.geometry.boundingSphere;
+    const { radius } = mesh.geometry.boundingSphere;
+    const center = mesh.geometry.boundingSphere.center.clone().applyEuler(mesh.rotation);
     const eye = new THREE.PerspectiveCamera(30, 1, .1, 20);
     const d = (radius / Math.sin((15 * Math.PI) / 180)) * 1.12; // 端に触れないように余白
     eye.position.set(center.x, center.y + d * .35, center.z + d * .94);

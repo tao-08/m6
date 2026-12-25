@@ -33,7 +33,7 @@ let ready;
 export const load = () => (ready ??= RAPIER.init());
 
 /** 再現できる乱数（mulberry32） */
-function random(seed) {
+export function random(seed) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) | 0;
@@ -69,7 +69,8 @@ function collider([kind, ...v]) {
     .setTranslation((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2).setRotation(alignY(bx - ax, by - ay, bz - az));
 }
 
-export function createSim(seed) {
+/** lineup = この回に置く景品の id の一覧（サーバーが選ぶ） */
+export function createSim(seed, lineup) {
   const rnd = random(seed);
   const world = new RAPIER.World({ x: 0, y: -14, z: 0 });
   world.timestep = DT;
@@ -138,7 +139,7 @@ export function createSim(seed) {
     body.setTranslation({ x, y: .5 + rnd() * 1.1, z }, true);
     body.setLinvel({ x: 0, y: 0, z: 0 }, true);
   };
-  const kinds = Object.entries(PRIZES).flatMap(([id, p]) => Array(p.stock).fill(id));
+  const kinds = [...lineup];
   for (let i = kinds.length - 1; i > 0; i--) {
     const j = Math.floor(rnd() * (i + 1));
     [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
@@ -253,7 +254,9 @@ export function createSim(seed) {
     world.step();
     prizes.forEach(({ body }) => {
       const t = body.translation();
-      if (t.y < 1 && t.x < HOLE.x + .1 && t.z > HOLE.z - .1 && i < 260) drop(body);
+      // 取り出し口に入ったものと、開いた爪に引っかかったものは落とし直す
+      const hooked = t.y > 1.7 && i >= 150 && i % 50 === 0;
+      if (i < 260 && ((t.y < 1 && t.x < HOLE.x + .1 && t.z > HOLE.z - .1) || hooked)) drop(body);
     });
   }
   settled = true;

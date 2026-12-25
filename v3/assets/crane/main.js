@@ -22,8 +22,9 @@ const triesBox = $('.crane-tries');
 const scoreBox = $('[data-score-now]');
 const tray = $('[data-tray]');
 const rankBox = document.getElementById('crane-ranking');
+const prizesBtn = $('[data-sheet-open="crane-prizes"]');
 const TRIES = Number(app.dataset.tries);
-const POINTS = JSON.parse(app.dataset.scores);
+const BASE = JSON.parse(app.dataset.base);
 const MAX_STEPS = 4;
 
 const post = (body) => apiPost('api_crane.php', body, '送信できませんでした');
@@ -31,6 +32,7 @@ const post = (body) => apiPost('api_crane.php', body, '送信できませんで�
 let view = null;
 let sim = null;
 let game = '';
+let points = {};     // この回の景品の点数（サーバーが決める）
 let tries = 0;
 let score = 0;
 let won = [];        // サーバーに送る景品の id
@@ -78,11 +80,12 @@ async function start() {
   gameEnd.clear();
   try {
     const res = await post({ action: 'start' });
-    const next = createSim(crypto.getRandomValues(new Uint32Array(1))[0]);
+    const next = createSim(crypto.getRandomValues(new Uint32Array(1))[0], res.lineup);
     view.attach(next);
     sim?.free();
     sim = next;
     game = res.game;
+    points = res.points;
     tries = TRIES;
     score = 0;
     won = [];
@@ -107,7 +110,7 @@ async function start() {
 function take(id) {
   won.push(id);
   tryWon.push(id);
-  score += POINTS[id];
+  score += points[id];
   scoreBox.textContent = Ranking.fmt(score);
   const li = document.createElement('li');
   const img = document.createElement('img');
@@ -115,8 +118,30 @@ function take(id) {
   img.alt = PRIZES[id].name;
   li.append(img);
   tray.append(li);
-  const points = tryWon.reduce((sum, i) => sum + POINTS[i], 0);
-  cutin = gameEnd.cutin('win', tryWon.map((i) => PRIZES[i].name).join('・'), `${points}点`);
+  const got = tryWon.reduce((sum, i) => sum + points[i], 0);
+  cutin = gameEnd.cutin('win', tryWon.map((i) => PRIZES[i].name).join('・'), `${got}点`);
+}
+
+/** この回の景品を、点数の高い順に並べる。基本の点数から動いたものには矢印 */
+function paintPrizes() {
+  const rows = Object.entries(points).sort((a, b) => b[1] - a[1]).map(([id, n]) => {
+    const li = document.createElement('li');
+    const img = document.createElement('img');
+    img.src = view.thumb(id);
+    img.alt = '';
+    const name = document.createElement('span');
+    name.textContent = PRIZES[id].name;
+    const value = document.createElement('b');
+    value.textContent = `${Ranking.fmt(n)}点`;
+    const moved = document.createElement('i');
+    if (Math.abs(n - BASE[id]) >= 10) {
+      moved.append(app.querySelector(`template[data-moved="${n > BASE[id] ? 'up' : 'down'}"]`).content.cloneNode(true));
+    }
+    li.append(img, name, moved, value);
+    return li;
+  });
+  $('[data-prizes]').replaceChildren(...rows);
+  dirty = true;
 }
 
 async function finish() {
@@ -276,6 +301,11 @@ function bind() {
   });
   controls.addEventListener('mousedown', (e) => e.preventDefault()); // 押したボタンに焦点を残さない（Space が下ろすのまま）
   againBtn.addEventListener('click', start);
+  // 開くのは共通の data-sheet-open。開いている間はアームを動かさない
+  prizesBtn.addEventListener('click', () => {
+    release();
+    paintPrizes();
+  });
   retryBtn.addEventListener('click', () => retry?.());
 
   const KEYS = {
@@ -283,7 +313,7 @@ function bind() {
     KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
   };
   document.addEventListener('keydown', (e) => {
-    if (over || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (over || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || app.querySelector('dialog[open]')) return;
     if (e.target.closest?.('input, textarea, select, dialog, [contenteditable]')) return;
     if (KEYS[e.code]) {
       e.preventDefault();

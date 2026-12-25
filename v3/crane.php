@@ -31,7 +31,7 @@ render_header('クレーンゲーム', 'tools');
 <script type="importmap"><?= json_encode(['imports' => $imports], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
 <h1 class="solo-sr">クレーンゲーム</h1>
 <div class="solo-layout">
-    <div class="solo-app" id="crane-app" data-tries="<?= CRANE_TRIES ?>" data-scores="<?= h(json_encode(array_map(static fn(array $p): int => $p[0], CRANE_PRIZES))) ?>">
+    <div class="solo-app" id="crane-app" data-tries="<?= CRANE_TRIES ?>" data-base="<?= h(json_encode(array_map(static fn(array $p): int => $p[0], CRANE_PRIZES))) ?>">
         <div class="crane-stage" data-stage aria-busy="true">
             <canvas data-view aria-label="クレーンゲームの箱の中" role="img"></canvas>
             <div class="crane-hud">
@@ -48,7 +48,10 @@ render_header('クレーンゲーム', 'tools');
                 <button type="button" data-dir="right" aria-label="右"><?= icon('arrow_forward') ?></button>
                 <button type="button" data-dir="down" aria-label="手前"><?= icon('arrow_downward') ?></button>
             </div>
-            <button type="button" class="icon-btn icon-btn--lg" data-act="camera" aria-pressed="false" aria-label="横から見る" title="横から見る"><?= icon('cameraswitch') ?></button>
+            <div class="crane-tools">
+                <button type="button" class="icon-btn icon-btn--lg" data-sheet-open="crane-prizes" aria-label="景品の点数" title="景品の点数"><?= icon('redeem') ?></button>
+                <button type="button" class="icon-btn icon-btn--lg" data-act="camera" aria-pressed="false" aria-label="横から見る" title="横から見る"><?= icon('cameraswitch') ?></button>
+            </div>
             <button type="button" class="crane-drop" data-act="drop" aria-label="アームを下ろす" disabled><?= icon('vertical_align_bottom') ?></button>
         </div>
         <p class="solo-error" data-error role="alert" hidden></p>
@@ -59,6 +62,11 @@ render_header('クレーンゲーム', 'tools');
             <p data-rank></p>
             <button type="button" class="btn btn--primary solo-big" data-act="again"><?= icon('restart_alt') ?> もう一度</button>
         </div>
+        <?= sheet_open('crane-prizes', '景品の点数', true) ?>
+        <ul class="crane-prizes" data-prizes></ul>
+        <?= sheet_close() ?>
+        <template data-moved="up"><span class="crane-moved crane-moved--up" role="img" aria-label="値上がり"><?= icon('arrow_upward') ?></span></template>
+        <template data-moved="down"><span class="crane-moved crane-moved--down" role="img" aria-label="値下がり"><?= icon('arrow_downward') ?></span></template>
     </div>
 
     <?php $rankingId = 'crane-ranking'; require __DIR__ . '/partials/ranking_card.php'; ?>

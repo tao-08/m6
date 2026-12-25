@@ -1,8 +1,24 @@
 // クレーンゲームの物理演算（assets/crane/sim.js）のテスト: node v3/tests/crane.test.mjs
 import assert from 'node:assert/strict';
-import { load, createSim, W, D, HOLE, HOME, REACH, LIP } from '../assets/crane/sim.js';
+import { PRIZES } from '../assets/crane/prizes.js';
+import { readFileSync } from 'node:fs';
+import { load, createSim as create, random, W, D, HOLE, HOME, REACH, LIP } from '../assets/crane/sim.js';
 
 await load();
+
+// 景品の組と数は lib/crane.php から読み、選び方は crane_lineup と同じ決まりを乱数の種でまねる
+const php = readFileSync(new URL('../lib/crane.php', import.meta.url), 'utf8');
+const groups = [...php.match(/CRANE_GROUPS = \[(.*?)\];/)[1].matchAll(/'(\w+)' => (\d+)/g)];
+const kinds = [...php.matchAll(/^\s*'(\w+)'\s+=> \[\d+, '(\w+)', [.\d]+\],/gm)];
+function lineup(seed) {
+  const rnd = random(seed * 7919 + 1);
+  return groups.flatMap(([, group, count]) => {
+    const pool = kinds.filter((k) => k[2] === group).flatMap((k) => [k[1], k[1]]);
+    return Array.from({ length: Number(count) }, () => pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
+  });
+}
+const createSim = (seed) => create(seed, lineup(seed));
+assert.deepEqual(kinds.map((k) => k[1]).sort(), Object.keys(PRIZES).sort());
 
 const clamp = (v) => Math.max(-1, Math.min(1, v));
 const inReach = (s) => assert.ok(Math.abs(s.pos.x) <= REACH.x && Math.abs(s.pos.z) <= REACH.z, `アームが範囲外 ${s.pos.x} ${s.pos.z}`);
@@ -16,6 +32,7 @@ function step(s) {
 // 始めは、取り出し口にも箱の外にも景品がない
 for (const seed of [1, 2, 3, 42, 1000]) {
   const s = createSim(seed);
+  assert.deepEqual(s.prizes.map((p) => p.id).sort(), lineup(seed).sort());
   for (const { id, body } of s.prizes) {
     const t = body.translation();
     assert.ok(!(t.x < HOLE.x && t.z > HOLE.z && t.y < LIP), `seed ${seed}: ${id} が取り出し口にある`);
