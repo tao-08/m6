@@ -54,6 +54,7 @@ render_header('大富豪', 'tools');
     <?php endif; ?>
 </div>
 
+<?php if ($roomId): ?><div class="dfg-push" id="dfg-push" hidden><?php require __DIR__ . '/partials/versus_push.php'; ?></div><?php endif; ?>
 <?php if ($roomId) { $chatGame = 'daifugo'; require __DIR__ . '/partials/versus_chat.php'; } ?>
 
 <div class="dfg-ranking" id="dfg-ranking-wrap"<?= $roomId ? ' hidden' : '' ?>>

@@ -10,6 +10,7 @@
  */
 declare(strict_types=1);
 require_once __DIR__ . '/ranking.php';
+require_once __DIR__ . '/versus.php';
 
 const DFG_RULES = ['yagiri' => true, 'kaidan' => true, 'spade3' => true, 'shibari' => false, 'back11' => false, 'miyako' => false,
     'skip5' => false, 'rev9' => false, 'suna' => false, 'nana7' => false, 'sute10' => false, 'kinshi' => false, 'kaidankaku' => false,
@@ -460,7 +461,7 @@ function dfg_cpu(array $s, int $seat): ?array
 /** 1対戦の始まりの状態。$uids は4席分（null = CPU） */
 function dfg_start(array $uids, int $games, array $rules, int $now): array
 {
-    return dfg_deal(['games' => $games, 'rules' => $rules, 'seats' => $uids, 'game' => 1, 'points' => [0, 0, 0, 0], 'prev' => null], $now);
+    return dfg_deal(['games' => $games, 'rules' => $rules, 'seats' => $uids, 'game' => 1, 'points' => [0, 0, 0, 0], 'prev' => null, 'start' => $now], $now);
 }
 
 function dfg_deal(array $s, int $now): array
@@ -803,7 +804,12 @@ function dfg_act(array $s, int $seat, string $action, array $cards, int $now): a
 /** その席の番の制限時間 */
 function dfg_limit(array $s, int $seat, array $away): int
 {
-    return $s['seats'][$seat] === null ? DFG_CPU_MS : ($away[$seat] ? DFG_AWAY_MS : DFG_HUMAN_MS);
+    if ($s['seats'][$seat] === null) {
+        return DFG_CPU_MS;
+    }
+    $limit = $away[$seat] ? DFG_AWAY_MS : DFG_HUMAN_MS;
+    // 猶予はいる人にも同じ式（戻った瞬間に制限が縮んで、いきなり自動で打たれないように）
+    return isset($s['start']) ? max($limit, $s['start'] + VERSUS_GRACE_MS - $s['at']) : $limit;
 }
 
 /**
@@ -948,10 +954,11 @@ function dfg_view(array $s, array $players, int $userId, int $now): array
 /** 部屋の参加者を席順に。age = 最後に通信してからの秒数 */
 function dfg_players(PDO $pdo, int $roomId): array
 {
-    $st = $pdo->prepare('SELECT p.user_id, p.seat, TIMESTAMPDIFF(SECOND, p.last_seen, NOW()) AS age, ' . ranking_name_cols() . '
+    $st = $pdo->prepare('SELECT p.user_id, p.seat, TIMESTAMPDIFF(SECOND, p.last_seen, NOW()) AS age, p.hidden, ' . versus_keep_sql() . ' AS keep, ' . ranking_name_cols() . '
         FROM daifugo_player p JOIN user_account u ON u.user_id = p.user_id WHERE p.room_id = ? ORDER BY p.seat');
     $st->execute([$roomId]);
-    return array_map(static fn($r) => ['user_id' => (int)$r['user_id'], 'seat' => (int)$r['seat'], 'age' => (int)$r['age'], 'name' => (string)$r['name']],
+    return array_map(static fn($r) => ['user_id' => (int)$r['user_id'], 'seat' => (int)$r['seat'], 'age' => (int)$r['age'], 'name' => (string)$r['name'],
+        'hidden' => (bool)$r['hidden'], 'keep' => (int)$r['keep']],
         $st->fetchAll());
 }
 

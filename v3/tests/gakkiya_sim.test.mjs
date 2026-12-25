@@ -193,6 +193,14 @@ for (let seed = 1; seed <= 8; seed++) match(seed);
   assert.equal(g.items[0].state, 'belt');
   assert.equal(g.players[0].item, null);
 }
+// 隅で動かない店長にも、離れた CPU が奪いに来る
+for (const level of ['easy', 'normal', 'hard']) {
+  const g = quiet(), m = createMemory(1, 'normal', level);
+  put(g.players[0], 1 + R, H - 1 - R); put(g.players[1], 15.5, 1.5);
+  crown(g, 0);
+  for (let i = 0; i < 25 / DT && g.players[0].manager; i++) step(g, [{}, botInput(g, 1, m), {}, {}], DT);
+  assert.equal(g.players[0].manager, false, level);
+}
 // カウンターは中央から同じ距離
 assert.equal(new Set(COUNTERS.map((c) => Math.hypot(c.x + c.w / 2 - CENTER.x, c.y + c.h / 2 - CENTER.y).toFixed(6))).size, 1);
 

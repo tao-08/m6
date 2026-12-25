@@ -5,7 +5,7 @@
  * =====================================================================
  *  リクエスト（POST, JSON）: {"action": "list" | "create" | "join" | "leave" | "state" | "move" | "resign", …}
  *    list → {rooms} / create → {room} / leave {room} → {ok} / join {room}・move {room, n, at}・resign {room} は state と同じ返事
- *    state {room, v}: v が今の version と同じなら {v, left, away} だけ（wait の部屋はいつもすべて返す）。観戦者も呼べる
+ *    state {room, v, hidden}: v が今の version と同じなら {v, left, away} だけ（wait の部屋はいつもすべて返す）。観戦者も呼べる
  *  エラー: {"error": "..."}（400 / 401 / 403 / 404 / 405 / 409 / 500）
  *  判定はすべてサーバーでする（lib/reversi_vs.php）。手番の時間切れは、参加者の state が届いたときに1手ずつ進める。
  * =====================================================================
@@ -51,9 +51,10 @@ function rvv_reply(PDO $pdo, int $roomId, array $room, array $players, int $user
 try {
     if ($action === 'list') {
         $st = $pdo->prepare('SELECT r.room_id, r.phase FROM reversi_room r JOIN reversi_player p ON p.room_id = r.room_id
+            JOIN user_account u ON u.user_id = p.user_id
             WHERE r.phase IN (\'wait\', \'play\')
             GROUP BY r.room_id, r.phase
-            HAVING SUM(p.last_seen >= NOW() - INTERVAL ' . RVV_ALIVE_SEC . ' SECOND) > 0 OR (r.phase = \'play\' AND SUM(p.user_id = ?) > 0)
+            HAVING SUM(p.last_seen >= NOW() - INTERVAL IF(r.phase = \'wait\', ' . versus_keep_sql() . ', ' . RVV_ALIVE_SEC . ') SECOND) > 0 OR (r.phase = \'play\' AND SUM(p.user_id = ?) > 0)
             ORDER BY r.phase = \'wait\' DESC, r.room_id DESC LIMIT 20');
         $st->execute([$userId]);
         $rooms = [];
@@ -89,7 +90,10 @@ try {
         rvv_fail(400, '送信内容が正しくありません');
     }
 
-    $touch = $pdo->prepare('UPDATE reversi_player SET last_seen = NOW() WHERE room_id = ? AND user_id = ? AND last_seen <= NOW() - INTERVAL 5 SECOND');
+    // hidden = 待機の画面を見ていない（通知を送る相手）。state 以外の操作は画面を見ている
+    $hidden = (int)($action === 'state' && ($body['hidden'] ?? false) === true);
+    $touch = $pdo->prepare('UPDATE reversi_player SET last_seen = NOW(), hidden = ?
+        WHERE room_id = ? AND user_id = ? AND (last_seen <= NOW() - INTERVAL 5 SECOND OR hidden <> ?)');
 
     if ($action === 'state') {
         $room = rvv_room($pdo, $roomId, false) ?? rvv_fail(404, '部屋が見つかりません');
@@ -107,7 +111,7 @@ try {
             $pdo->commit();
         }
         if ($member) {
-            $touch->execute([$roomId, $userId]);
+            $touch->execute([$hidden, $roomId, $userId, $hidden]);
             foreach ($players as &$p) {
                 if ($p['user_id'] === $userId) {
                     $p['age'] = 0;
@@ -124,23 +128,25 @@ try {
 
     $pdo->beginTransaction();
     $room = rvv_room($pdo, $roomId, true) ?? rvv_fail(404, '部屋が見つかりません');
-    $touch->execute([$roomId, $userId]);
+    $touch->execute([$hidden, $roomId, $userId, $hidden]);
     $players = rvv_players($pdo, $roomId);
     $member = in_array($userId, array_column($players, 'user_id'), true);
     $s = $room['state'];
     $joined = false;
+    $notify = [];
 
     if ($action === 'join') {
         if (!$member) {
             if ($s['phase'] !== 'wait') {
                 rvv_fail(409, '対戦は始まっています');
             }
-            if (!$players || $players[0]['age'] > RVV_ALIVE_SEC) {
+            if (!$players || $players[0]['age'] > $players[0]['keep']) {
                 rvv_fail(409, '募集は終了しています');
             }
             $pdo->prepare('INSERT INTO reversi_player (room_id, user_id, seat, last_seen) VALUES (?, ?, 1, NOW())')->execute([$roomId, $userId]);
             $room = rvv_save($pdo, $roomId, $room, rvv_start(rvv_powers($pdo, [$players[0]['user_id'], $userId]), $now));
             $joined = true;
+            $notify = versus_away_users($players, $userId);
         }
     } elseif (!$member) {
         rvv_fail(403, 'この対戦には参加していません');
@@ -173,6 +179,7 @@ try {
     $players = rvv_players($pdo, $roomId);
     $pdo->commit();
     if ($joined) {
+        versus_push('reversi', $roomId, $notify, 'start', array_column($players, 'name', 'user_id')[$userId] . 'との対戦が始まりました');
         rvv_drop_waiting($pdo, $userId);
     }
     rvv_reply($pdo, $roomId, $room, $players, $userId, $now);

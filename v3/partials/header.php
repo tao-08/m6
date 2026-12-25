@@ -176,6 +176,9 @@ $nav = [
     <?php if ($user && in_array(basename((string)($_SERVER['SCRIPT_NAME'] ?? ''), '.php'), VERSUS_TOAST_PAGES, true)): ?>
     <script src="<?= asset_url('assets/versus_toast.js') ?>" defer></script>
     <?php endif; ?>
+    <?php if ($user && !embed_mode()): ?>
+    <script src="<?= asset_url('assets/versus_wait.js') ?>" defer></script>
+    <?php endif; ?>
     <?php if ($fxMode !== 'off'): // 演出。app.js の「後」に動かす（defer は書いた順に動く） ?>
     <script src="<?= asset_url('assets/fx.js') ?>" defer></script>
     <?php endif; ?>

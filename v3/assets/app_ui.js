@@ -520,6 +520,10 @@ const ROOT_STATES = {
   'has-undo': '.undo-float:not([hidden])',
   'has-back': '.back-fabs:not(.back-fabs--ghost) .back-fab',
   'has-back2': '.back-fabs:not(.back-fabs--ghost) .back-fab ~ .back-fab',
+  'has-versus-wait': '.versus-wait:not([hidden])',
+  'has-right-fab': '.versus-push-fab:not([hidden]), .sinfo-reserve-fab, .tpl-preview-btn',
+  'has-right-fab-sp': '.compact-fab, .member-view-tabs', // スマホだけ右下に浮く
+  'has-right-fab2-sp': '.compact-fab--mix',
   'has-save': '.songs-form, .back-fabs--lift, .entry-save',
   'has-notice-tabs': '[data-notice-tabs]',
   'has-posts': '.board-posts',
@@ -1196,6 +1200,7 @@ function setupThemeToggle() {
  *   Android の Chrome は「インストールできる」と判断すると beforeinstallprompt を送ってくる
  *     → それを取っておいて「今すぐインストール」ボタンを出す（押すと Chrome のインストール画面がすぐ出る）
  * ------------------------------------------------------------------- */
+let openAddToHome = null; // 「ホーム画面に追加する」を開く（setupAddToHome が入れる。通知のスイッチからも使う）
 function setupAddToHome() {
   const dialog = document.querySelector('[data-a2hs-dialog]');
   if (!dialog) return;
@@ -1236,10 +1241,16 @@ function setupAddToHome() {
   // インストールが終わったら、もうメニューに出さない
   window.addEventListener('appinstalled', () => openers.forEach((btn) => { btn.hidden = true; }));
 
-  openers.forEach((btn) => btn.addEventListener('click', () => {
-    btn.closest('details')?.removeAttribute('open'); // 右上メニューは閉じておく
+  const pushNote = dialog.querySelector('[data-a2hs-push]');
+  const open = (fromPush = false) => {
+    pushNote.hidden = !fromPush;
     show(isSafari ? 'safari' : 'chrome');
     dialog.showModal();
+  };
+  openAddToHome = open;
+  openers.forEach((btn) => btn.addEventListener('click', () => {
+    btn.closest('details')?.removeAttribute('open'); // 右上メニューは閉じておく
+    open();
   }));
   dialog.querySelector('[data-a2hs-close]').addEventListener('click', () => dialog.close());
   // 外側（背景）をクリックしても閉じる。<dialog> 自体がクリックされた = 中身の外側
@@ -1251,7 +1262,7 @@ function setupAddToHome() {
   if (url.searchParams.get('a2hs') === '1' && !navigator.standalone) {
     url.searchParams.delete('a2hs');
     history.replaceState(null, '', url);
-    setTimeout(() => { show(isSafari ? 'safari' : 'chrome'); dialog.showModal(); }, 600);
+    setTimeout(() => open(), 600);
   }
 }
 
@@ -1288,10 +1299,20 @@ function setupPush() {
     box.disabled = true;
     box.checked = false;
     wrap.title = message;
+    wrap.addEventListener('click', () => flashToast(message, 'warn')); // スマホでは title が見えない
     syncPrefs();
   };
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
-    lock('ホーム画面に追加すると使えます');
+    // ブラウザで開いているだけ（主に iPhone の Safari）なら、押したときにホーム画面への追加を案内する
+    if (openAddToHome && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches) {
+      box.addEventListener('change', () => {
+        box.checked = false;
+        syncPrefs();
+        openAddToHome(true);
+      });
+      return;
+    }
+    lock('この端末では通知を使えません');
     return;
   }
   if (Notification.permission === 'denied') {
@@ -1309,10 +1330,13 @@ function setupPush() {
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || '保存できませんでした');
   };
 
+  // 「対戦の通知」（partials/versus_push.php）は、端末の登録に加えて人ごとの設定（'1' | '0'）を持つ
+  const versus = wrap.dataset.pushVersus;
+
   // いまの状態を反映（この端末がすでに購読していれば ON）
   navigator.serviceWorker.ready
     .then((reg) => reg.pushManager.getSubscription())
-    .then((sub) => { box.checked = sub !== null && Notification.permission === 'granted'; syncPrefs(); })
+    .then((sub) => { box.checked = sub !== null && Notification.permission === 'granted' && versus !== '0'; syncPrefs(); })
     .catch(() => {});
 
   box.addEventListener('change', async () => {
@@ -1327,6 +1351,9 @@ function setupPush() {
           || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(wrap.dataset.push) });
         const json = sub.toJSON();
         await post({ action: 'subscribe', endpoint: json.endpoint, p256dh: json.keys.p256dh, auth: json.keys.auth });
+        if (versus !== undefined) await post({ action: 'versus', on: true });
+      } else if (versus !== undefined) {
+        await post({ action: 'versus', on: false }); // 端末の登録は残す（ほかの通知が止まるため）
       } else {
         const sub = await reg.pushManager.getSubscription();
         if (sub) {

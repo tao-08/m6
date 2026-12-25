@@ -17,6 +17,7 @@
  *    ・重要なお知らせ（push_important。初期 ON）/ その他のお知らせ（push_notice。初期 ON）
  *      宛先つき（target_user_id）なら、その人の端末だけ。
  *    ・掲示板（push_board。初期 OFF）… 書き込んだときに board_push_post()。アプリ内の通知設定と同じ条件
+ *    ・対戦（push_versus。初期 ON。切り替えは tools.php のゲームのタブ）… versus_push()（lib/versus.php）
  *
  *  準備（本番）
  *    ・ライブラリ minishlink/web-push（composer で vendor/ に入れる。composer.json）
@@ -88,8 +89,9 @@ function push_endpoint_allowed(string $endpoint): bool
  *
  * @param array<int, array{subscription_id:int|string, endpoint:string, p256dh:string, auth:string}> $subs
  * @param array{title:string, body:string, url:string, tag:string} $payload
+ * @param array{TTL:int, urgency:string} $options 何もなければ、3日以内に端末がオンラインにならなければ諦める
  */
-function push_send(array $subs, array $payload): void
+function push_send(array $subs, array $payload, array $options = ['TTL' => 86400 * 3, 'urgency' => 'normal']): void
 {
     if ($subs === [] || !push_enabled()) {
         return;
@@ -112,7 +114,7 @@ function push_send(array $subs, array $payload): void
             $webPush->queueNotification(
                 Subscription::create(['endpoint' => $s['endpoint'], 'keys' => ['p256dh' => $s['p256dh'], 'auth' => $s['auth']]]),
                 $json,
-                ['TTL' => 86400 * 3, 'urgency' => 'normal'] // 3日以内に端末がオンラインにならなければ諦める
+                $options
             );
         }
         $gone = [];
@@ -170,12 +172,12 @@ function push_excerpt(string $text, int $width = 120): string
 
 /**
  * 通知を受け取る端末。$pref は受け取りの設定（user_account の列）で、これが ON の人の端末だけ返す。
- *   push_board … 掲示板 / push_important … 重要なお知らせ / push_notice … その他のお知らせ
+ *   push_board … 掲示板 / push_important … 重要なお知らせ / push_notice … その他のお知らせ / push_versus … 対戦
  * $userIds を渡すと、その人たちの端末だけに絞る（空配列なら誰にも送らない）。
  */
 function push_subscriptions(string $pref, ?array $userIds = null): array
 {
-    if (!in_array($pref, ['push_board', 'push_important', 'push_notice'], true)) {
+    if (!in_array($pref, ['push_board', 'push_important', 'push_notice', 'push_versus'], true)) {
         throw new InvalidArgumentException('不明な通知の種類: ' . $pref); // 列名を SQL に入れるので、決まったものだけ通す
     }
     $sql = "SELECT s.subscription_id, s.endpoint, s.p256dh, s.auth FROM push_subscription s

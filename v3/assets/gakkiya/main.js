@@ -2,6 +2,7 @@ import * as S from './sim.js';
 import { botInput, createMemory } from './bot.js';
 import { INK, GOLD, ELECTRICS, GRETSCH, circle, box, drawGuitar, drawDrum } from './guitars.js';
 import { drawShelves } from './shelves.js';
+import * as sound from './sound.js';
 
 const COLORS = ['#d5493a', '#2f6fb5', '#4c8a3f', '#d99a1c'];
 const MARKS = ['●', '▲', '■', '◆'];
@@ -221,14 +222,40 @@ function updateHud() {
 
 function onEvent(e) {
   if (e.type === 'deliver') {
+    sound.play(e.amount >= S.RULES.price.special ? 'bonus' : 'coin', e.player === 0 ? 1 : 0.25);
     const r = S.COUNTERS[e.player];
     effects.push({ life: 1, x: r.x + r.w / 2, y: r.y + r.h / 2, text: `+${e.amount}`, size: 0.9, color: COLORS[e.player] });
   } else if (e.type === 'hit') {
+    sound.play(e.victim === 0 ? 'hurt' : 'hit', e.victim === 0 || e.by === 0 ? 1 : 0.25);
     effects.push({ life: 0.5, x: e.x, y: e.y });
     if (e.victim === 0 || e.by === 0) shake = 0.5;
   } else if (e.type === 'badge' || e.type === 'special') {
+    sound.play('notice');
     effects.push({ life: 1.5, x: S.CENTER.x, y: S.CENTER.y - 1.2, text: e.type === 'badge' ? '店長の証' : '特注品', size: 1, color: '#8a6a0a' });
   }
+}
+
+// 自分の動きと秒読みの音、BGM。前のコマとの違いから鳴らす（対戦では自分の動きの出来事が届かないため）
+let heard = {}, beat = '';
+function updateSound() {
+  const p = game.players[0], count = $('big').textContent, sec = Math.ceil(game.time);
+  const live = !game.over && mode === 'play';
+  if (live) {
+    if (p.manager && !heard.manager) sound.play('crown');
+    else if (p.item && heard.item === undefined) sound.play('pick');
+    if (!p.item && heard.item !== undefined && game.items.some((o) => o.id === heard.item && o.state === 'air')) sound.play('toss');
+    if (p.dashing && !heard.dashing) sound.play('dash');
+  }
+  heard = { item: p.item?.id, manager: p.manager, dashing: p.dashing };
+
+  const now = /^\d$/.test(count) ? `count${count}` : !live ? '' : sec <= 10 ? `tick${sec}` : 'go';
+  if (now !== beat) {
+    if (now.startsWith('count')) sound.play('count');
+    else if (now.startsWith('tick')) sound.play('tick');
+    else if (now && beat.startsWith('count')) { sound.play('go'); sound.rewind(); }
+    beat = now;
+  }
+  sound.music(!live ? 0 : sec <= S.RULES.specialBefore ? 1.25 : 1);
 }
 
 // ---------- 入力 ----------
@@ -322,6 +349,7 @@ function begin() {
 }
 function finish() {
   const rank = S.ranks(game);
+  if (mode !== 'result') sound.play(rank[0] === 1 ? 'win' : 'lose');
   $('ranking').replaceChildren(...[...game.players].sort((a, b) => b.money - a.money).map((p) => {
     const li = document.createElement('li');
     li.style.borderColor = COLORS[p.index];
@@ -359,6 +387,10 @@ const showSide = () => { for (const input of sides) input.checked = input.value 
 showSide();
 addEventListener('pageshow', showSide);
 
+const showSound = () => $('sound').setAttribute('aria-pressed', String(sound.isOn()));
+showSound();
+$('sound').addEventListener('click', () => { sound.setOn(!sound.isOn()); showSound(); $('sound').blur(); });
+
 $('begin').addEventListener('click', begin);
 $('again').addEventListener('click', begin);
 $('back').addEventListener('click', () => { game = S.createGame({ seed: 1 }); effects = []; setMode('menu'); });
@@ -388,6 +420,7 @@ function frame(now) {
     if (game.over) finish();
   }
   updateHud();
+  updateSound();
   render();
   requestAnimationFrame(frame);
 }

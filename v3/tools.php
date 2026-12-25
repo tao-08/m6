@@ -7,8 +7,8 @@
  *    ・セッティングシート（白紙から）… setting_sheet.php を band なしで開く
  *  道具が増えたら、下の $tools に1行足すだけでカードが増える。
  *
- *  ここは表示するだけ（POST を受けない）ので CSRF 対策は不要。
- *  DB を読むのは「回答受付中のスタジオ割に、自分のバンドがあるか」だけ（あればカードを出す）。
+ *  このページは POST を受けない（対戦の通知のスイッチは api_push_subscribe.php が保存する）。
+ *  DB を読むのは、回答を待っている日程のカード・対戦の「待機中・対戦中」・対戦の通知の設定。
  * =====================================================================
  */
 declare(strict_types=1);
@@ -141,4 +141,5 @@ render_header('ツール', 'tools');
 </div>
 <?php endforeach; ?>
 <p class="muted small" data-tool-pane="useful"<?= $tab === 'useful' ? '' : ' hidden' ?>>登録済みのバンドのシートは、バンドのページの「セッティングシート作成」から作ると、メンバーと曲が最初から入ります。</p>
+<div class="versus-push-fab" data-tool-pane="game"<?= $tab === 'game' ? '' : ' hidden' ?>><?php require __DIR__ . '/partials/versus_push.php'; ?></div>
 <?php render_footer();

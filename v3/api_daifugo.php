@@ -5,7 +5,7 @@
  * =====================================================================
  *  リクエスト（POST, JSON）: {"action": "list" | "create" | "join" | "leave" | "start" | "state" | "swap" | "play" | "give" | "bomb" | "pass" | "again", …}
  *    create {games, rules} → {room} / leave {room} → {ok} / list → {rooms} / ほかは state と同じ返事
- *    state {room, v}: v が今の version と同じなら {v, left, away} だけ（wait の部屋はいつもすべて返す）
+ *    state {room, v, hidden}: v が今の version と同じなら {v, left, away} だけ（wait の部屋はいつもすべて返す）
  *  エラー: {"error": "..."}（400 / 401 / 403 / 404 / 405 / 409 / 500）
  *  判定はすべてサーバーでする（lib/daifugo.php）。他人の手札は返さない。
  *  手番の時間切れと CPU は、state が届いたときに1手ずつ進める。
@@ -52,9 +52,10 @@ function dfg_reply(PDO $pdo, int $roomId, array $room, array $players, int $user
 try {
     if ($action === 'list') {
         $rows = $pdo->query('SELECT r.room_id, r.state FROM daifugo_room r JOIN daifugo_player p ON p.room_id = r.room_id
+            JOIN user_account u ON u.user_id = p.user_id
             WHERE r.phase = \'wait\'
             GROUP BY r.room_id, r.state
-            HAVING COUNT(*) < 4 AND SUM(p.last_seen >= NOW() - INTERVAL ' . DFG_ALIVE_SEC . ' SECOND) > 0
+            HAVING COUNT(*) < 4 AND SUM(p.last_seen >= NOW() - INTERVAL ' . versus_keep_sql() . ' SECOND) > 0
             ORDER BY r.room_id DESC LIMIT 20')->fetchAll();
         $rooms = [];
         foreach ($rows as $r) {
@@ -106,7 +107,10 @@ try {
         dfg_fail(400, '送信内容が正しくありません');
     }
 
-    $touch = $pdo->prepare('UPDATE daifugo_player SET last_seen = NOW() WHERE room_id = ? AND user_id = ? AND last_seen <= NOW() - INTERVAL 5 SECOND');
+    // hidden = 待機の画面を見ていない（通知を送る相手）。state 以外の操作は画面を見ている
+    $hidden = (int)($action === 'state' && ($body['hidden'] ?? false) === true);
+    $touch = $pdo->prepare('UPDATE daifugo_player SET last_seen = NOW(), hidden = ?
+        WHERE room_id = ? AND user_id = ? AND (last_seen <= NOW() - INTERVAL 5 SECOND OR hidden <> ?)');
 
     if ($action === 'state') {
         $room = dfg_room($pdo, $roomId, false) ?? dfg_fail(404, '部屋が見つかりません');
@@ -127,7 +131,7 @@ try {
             $pdo->commit();
         }
         if ($member) {
-            $touch->execute([$roomId, $userId]);
+            $touch->execute([$hidden, $roomId, $userId, $hidden]);
             foreach ($players as &$p) {
                 if ($p['user_id'] === $userId) {
                     $p['age'] = 0;
@@ -153,10 +157,11 @@ try {
 
     $pdo->beginTransaction();
     $room = dfg_room($pdo, $roomId, true) ?? dfg_fail(404, '部屋が見つかりません');
-    $touch->execute([$roomId, $userId]);
+    $touch->execute([$hidden, $roomId, $userId, $hidden]);
     $players = dfg_players($pdo, $roomId);
     $member = in_array($userId, array_column($players, 'user_id'), true);
     $s = $room['state'];
+    $notify = null; // [相手, kind, 本文]。commit のあとに送る
 
     if ($action === 'leave') {
         if ($s['phase'] !== 'wait') {
@@ -179,6 +184,9 @@ try {
             $pdo->prepare('INSERT INTO daifugo_player (room_id, user_id, seat, last_seen) VALUES (?, ?, ?, NOW())')
                 ->execute([$roomId, $userId, min($free)]);
             $room['v'] = dfg_save($pdo, $roomId, $room, $s);
+            // ホストが画面を見ていなければ知らせる
+            $name = array_column(dfg_players($pdo, $roomId), 'name', 'user_id')[$userId];
+            $notify = [array_values(array_intersect([dfg_host($players)], versus_away_users($players, $userId))), 'join', $name . 'が入室しました'];
         }
     } elseif (!$member) {
         dfg_fail(403, 'この対戦には参加していません');
@@ -190,16 +198,19 @@ try {
             dfg_fail(400, '今は開始できません');
         }
         $uids = [];
+        $kept = [];
         $del = $pdo->prepare('DELETE FROM daifugo_player WHERE room_id = ? AND user_id = ?');
         $move = $pdo->prepare('UPDATE daifugo_player SET seat = ? WHERE room_id = ? AND user_id = ?');
         foreach ($players as $p) {
-            if ($p['age'] > DFG_ALIVE_SEC && $p['user_id'] !== $userId) {
+            if ($p['age'] > $p['keep'] && $p['user_id'] !== $userId) {
                 $del->execute([$roomId, $p['user_id']]);
             } else {
                 $move->execute([count($uids), $roomId, $p['user_id']]); // 席順に前へ詰めるので重ならない
                 $uids[] = $p['user_id'];
+                $kept[] = $p;
             }
         }
+        $notify = [versus_away_users($kept, $userId), 'start', '対戦が始まりました'];
         $next = dfg_start(array_pad($uids, 4, null), $s['games'], $s['rules'], $now);
         $room = ['v' => dfg_save($pdo, $roomId, $room, $next), 'state' => $next];
     } elseif ($action === 'again') {
@@ -218,6 +229,9 @@ try {
     }
     $players = dfg_players($pdo, $roomId);
     $pdo->commit();
+    if ($notify !== null) {
+        versus_push('daifugo', $roomId, ...$notify);
+    }
     dfg_reply($pdo, $roomId, $room, $players, $userId, $now);
 } catch (Throwable $e) {
     dfg_fail(500, config('debug') ? $e->getMessage() : '処理できませんでした');

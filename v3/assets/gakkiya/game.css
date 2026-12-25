@@ -26,6 +26,10 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #action svg { width: 56%; height: 56%; fill: var(--ink); }
 #action.held { background: #f0c9a8; }
 body.left #action { right: auto; left: calc(16px + env(safe-area-inset-left)); }
+#sound { position: fixed; z-index: 3; top: calc(6px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); width: 44px; height: 44px; border-radius: 50%; background: var(--paper); display: grid; place-items: center; touch-action: manipulation; }
+#sound svg { width: 26px; height: 26px; fill: var(--ink); }
+#sound .wave, #sound .cross { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+#sound[aria-pressed="false"] .wave, #sound[aria-pressed="true"] .cross { display: none; }
 @media (orientation: portrait) and (pointer: coarse) { #play { align-items: flex-start; } }
 
 /* 横長の画面では店内を縦いっぱいに広げ、左上に時間、左下に金額を置く */

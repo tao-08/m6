@@ -3,11 +3,12 @@
  * =====================================================================
  *  api_push_subscribe.php — この端末のプッシュ通知を 登録 / 解除 する API（JSON を返す）
  * =====================================================================
- *  board.php の通知設定のスイッチを押すと、JavaScript（assets/app_ui.js の setupPush）が fetch() で呼ぶ。
+ *  account.php の「アプリ通知オン」・「対戦の通知」（partials/versus_push.php）を押すと、JavaScript（assets/app_ui.js の setupPush）が fetch() で呼ぶ。
  *
  *  リクエスト（POST, JSON）:
  *    登録: {"action": "subscribe",   "endpoint": "https://...", "p256dh": "...", "auth": "..."}
  *    解除: {"action": "unsubscribe", "endpoint": "https://..."}
+ *    対戦の通知: {"action": "versus", "on": true | false}（端末の登録は変えない。user_account.push_versus）
  *  レスポンス（JSON）      :  {"ok": true}
  *  エラー                 :  {"error": "..."}（400 / 401 / 405 / 503）
  *
@@ -29,13 +30,25 @@ if (!push_enabled()) {
 
 $body = api_body();
 $action = is_array($body) && is_string($body['action'] ?? null) ? $body['action'] : '';
+$userId = (int)$user['user_id'];
+$pdo = db();
+if ($action === 'versus') {
+    if (!is_bool($body['on'] ?? null)) {
+        fail(400, '操作が正しくありません');
+    }
+    try {
+        $pdo->prepare('UPDATE user_account SET push_versus = ? WHERE user_id = ?')->execute([(int)$body['on'], $userId]);
+    } catch (PDOException $e) {
+        fail(500, config('debug') ? $e->getMessage() : '通知の設定を保存できませんでした');
+    }
+    echo json_encode(['ok' => true]);
+    exit;
+}
 $endpoint = is_array($body) && is_string($body['endpoint'] ?? null) ? $body['endpoint'] : '';
 if (!push_endpoint_allowed($endpoint)) {
     fail(400, '通知の送り先が正しくありません');
 }
-$userId = (int)$user['user_id'];
 $hash = hash('sha256', $endpoint);
-$pdo = db();
 
 try {
     if ($action === 'subscribe') {

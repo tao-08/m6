@@ -21,6 +21,9 @@ if (!empty($_SESSION['user'])) {
     require __DIR__ . '/tutorial.php';
     // 「ホーム画面に追加する」の説明。右上メニュー（スマホだけ）から開く
     require __DIR__ . '/add_to_home.php';
+    // 対戦の待機中に浮かせる「待機中」。中身は assets/versus_wait.js が作る
+    require_once __DIR__ . '/../lib/versus.php';
+    echo '<div class="versus-wait no-print" data-versus-wait="' . h(json_encode(versus_mine(db(), (int)$_SESSION['user']['user_id']), JSON_UNESCAPED_UNICODE)) . '" role="status" hidden></div>';
 }
 endif;
 ?>
