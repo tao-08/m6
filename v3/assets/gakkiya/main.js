@@ -33,7 +33,7 @@ let effects = [];
 function text(c, str, x, y, size, fill, stroke) {
   c.save();
   c.translate(x, y); c.scale(size / 32, size / 32);
-  c.font = '800 32px system-ui, sans-serif';
+  c.font = '800 32px Inter, "Noto Sans JP", system-ui, sans-serif'; // サイトの書体
   c.textAlign = 'center'; c.textBaseline = 'middle';
   if (stroke) { c.strokeStyle = stroke; c.lineWidth = 6; c.lineJoin = 'round'; c.strokeText(str, 0, 0); }
   c.fillStyle = fill; c.fillText(str, 0, 0);

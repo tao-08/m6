@@ -173,6 +173,8 @@ a:hover { color: var(--accent); }
 /* アビーのコイン。文字と並べる（PHP は abby_coin()、JS は abbyText()） */
 .abby-coin { display: inline-block; flex: none; width: 1.2em; height: 1.2em; vertical-align: -.24em; background: url("abby.svg") center / contain no-repeat; }
 .abby-amount { white-space: nowrap; }
+/* ゲームの開始画面のレート（casino_rate_html()）。暗い盤の上でも読めるように、色はテーマで変えない */
+.abby-chip { gap: 3px; padding: 0 12px; border: 1px solid #ffc93c; border-radius: var(--r-full); background: #1f0a18; color: #fff; font-weight: 800; white-space: nowrap; }
 /* ほかのゲームでアビーをもらったとき（app.js の abbyToast） */
 .abby-hud { position: fixed; inset: 0; z-index: 100; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; overflow: hidden; background: none; color: #fff; pointer-events: none; }
 .abby-hud::backdrop { background: none; }
@@ -3912,12 +3914,12 @@ button.ttb-m { cursor: pointer; text-decoration: underline dotted; }
  *   ・横の余白・文字サイズ・色は各クラスのまま。新しいラベルを作るときは、このリストに足す
  *   ・文中に置くラベルは .label-inline を足す（周りの文字サイズに追従して、行の中央に揃う）
  * ===================================================================== */
-:is(.part, .tag:not(.tag--flag), .se-mark, .check-badge, .job-state, .pill, .sch-step__ok, .survey-chip, .tt-v2 .tt-omnibus) {
+:is(.part, .tag:not(.tag--flag), .se-mark, .check-badge, .job-state, .pill, .sch-step__ok, .survey-chip, .tt-v2 .tt-omnibus, .abby-chip) {
   display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
   min-height: var(--label-h); line-height: 1;
   padding-top: max(1px, .1em) !important; padding-bottom: 0 !important;
 }
-.pill { min-height: var(--label-h-lg); }
+.pill, .abby-chip { min-height: var(--label-h-lg); }
 .tag:is(.tag--mix, .tag--play) { padding-top: 0 !important; } /* MIX の印は SVG で字面の偏りが無いので、日本語用の下げを打ち消す */
 /* 名前などのボタン状の .chip: 余白（padding・line-height）は自前のまま、中央揃えと最小高さだけ規格に合わせる。
    inline-flex は文字と子要素の間の空白を消すので、gap で補う */

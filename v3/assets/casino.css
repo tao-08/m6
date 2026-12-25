@@ -74,6 +74,10 @@
 .casino-money dt { font-size: var(--fs-2xs); color: var(--muted); }
 .casino-money dd { display: flex; align-items: center; gap: 4px; margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
 .casino-money__cash b.is-new { animation: casino-pop .4s var(--ease-out); }
+/* 払った額が所持金から落ちる */
+.casino-pay { position: fixed; left: 0; top: 0; z-index: 101; display: flex; align-items: center; gap: 4px; color: #ff8a9a; font-size: var(--fs-2xl); font-weight: 900; white-space: nowrap; text-shadow: 0 0 10px #000, 0 0 16px #000;
+  pointer-events: none; animation: casino-pay .9s ease-in both; }
+@keyframes casino-pay { from { transform: translate(var(--x), var(--y)) translate(-50%, -50%) scale(1.2); } 60% { opacity: 1; } to { transform: translate(var(--x), var(--y)) translate(-50%, 40px) scale(.9); opacity: 0; } }
 /* 勝った額が所持金へ飛ぶ */
 .casino-fly { position: fixed; left: 0; top: 0; z-index: 101; display: flex; align-items: center; gap: 4px; color: var(--casino-gold); font-size: var(--fs-2xl); font-weight: 900; white-space: nowrap; text-shadow: 0 0 10px #000, 0 0 16px var(--casino-gold);
   pointer-events: none; animation: casino-fly .7s cubic-bezier(.5, -.3, .8, .7) both; }

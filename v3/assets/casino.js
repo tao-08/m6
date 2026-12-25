@@ -33,6 +33,8 @@
 
   // 返事がないまま回り続けないように時間切れを付ける
   const post = (body) => {
+    // 賭け金を払う操作は、返事を待たずに所持金を減らして見せる（失敗したら run が取り直して戻す）
+    pay(body.bet ?? body.bets?.reduce((s, b) => s + b.amount, 0) ?? (body.move === 'double' ? rounds.blackjack.bet : 0));
     let timer;
     const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('送信できませんでした')), 15000); });
     return Promise.race([apiPost('api_casino.php', body, '送信できませんでした'), late]).finally(() => clearTimeout(timer));
@@ -54,6 +56,32 @@
   let cutAt = 0;
   let gain = 0; // 所持金にまだ足して見せていない払い戻し
   let counting = 0; // 所持金を描き直したら、前の数え上げは捨てる
+  /** 賭け金を払う: 音を鳴らし、「-○」を落としながら所持金を数え下げる */
+  function pay(amount) {
+    if (!amount || amount > account.cash) return;
+    casinoSlot.play('pay');
+    const cash = $('[data-cash]');
+    const to = account.cash - amount;
+    const run = ++counting;
+    if (motion.reduced()) { cash.textContent = fmt(to); return; }
+    const at = cash.getBoundingClientRect();
+    const chip = mkEl('span', 'casino-pay', '');
+    chip.setAttribute('aria-hidden', 'true');
+    chip.append(...abbyText(`-${fmt(amount)} アビー`));
+    chip.style.setProperty('--x', `${at.left + at.width / 2}px`);
+    chip.style.setProperty('--y', `${Math.min(innerHeight - 100, Math.max(80, at.bottom))}px`); // 所持金が画面の外でも見える所に出す
+    app.append(chip);
+    setTimeout(() => chip.remove(), 900);
+    const t0 = performance.now();
+    const step = () => {
+      if (run !== counting) return;
+      const rest = 1 - Math.min(1, (performance.now() - t0) / 500);
+      cash.textContent = fmt(Math.round(to + amount * rest ** 3));
+      if (rest) requestAnimationFrame(step);
+    };
+    step();
+    setTimeout(() => { if (run === counting) cash.textContent = fmt(to); }, 550); // 裏のタブでも正しい数字にする
+  }
   /** カットインの「+○」が所持金へ飛び、着いてから所持金の数字が増える。done() の直後に呼ぶ */
   function flyGain() {
     const amount = gain;

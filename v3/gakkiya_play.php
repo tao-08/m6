@@ -27,6 +27,9 @@ foreach (['sim', 'bot', 'guitars', 'shelves', 'sound', 'session', 'net'] as $nam
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="csrf-token" content="<?= h(csrf_token()) ?>">
 <title>たくさん稼げ！楽器屋バイト | <?= h(APP_NAME) ?></title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?= asset_url('assets/gakkiya/game.css') ?>">
 <script type="importmap"><?= json_encode(['imports' => $imports], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
 </head>

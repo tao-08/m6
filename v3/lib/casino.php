@@ -540,7 +540,7 @@ function casino_rate_text(array $g): string
 /** ゲームの開始画面に出す倍率 */
 function casino_rate_html(string $game): string
 {
-    return '<p class="small abby-rate">' . casino_rate_text(CASINO_GAMES[$game])
+    return '<p class="small abby-rate"><span class="abby-chip">' . casino_rate_text(CASINO_GAMES[$game]) . '</span>'
         . (casino_double_game(date('Y-m-d')) === $game ? ' <span class="tag tag--mine label-inline">今日は2倍</span>' : '') . '</p>';
 }
 

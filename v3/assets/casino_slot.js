@@ -174,6 +174,11 @@ const casinoSlot = (() => {
       const notes = [1047, 1319, 1568, 2093];
       for (let i = 0; i < count; i++) bell(notes[i % 4], i * 0.11, 0.7, 0.2);
     },
+    /** 支払いの「ちゃりーん」 */
+    pay() {
+      bell(2637, 0, 0.35, 0.16);
+      bell(3520, 0.09, 0.9, 0.18);
+    },
     coins(sec) {
       for (let t = 0; t < sec; t += 0.09) bell(2400 + Math.random() * 600, t, 0.12, 0.07);
     },

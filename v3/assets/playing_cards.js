@@ -56,9 +56,9 @@ const playingCardSvg = (() => {
     Q: 'M20 4C31 4 33 14 33 26S31 48 20 48S7 38 7 26S9 4 20 4ZM18 37L34 53',
     K: 'M10 4V50M3 4H17M3 50H17M32 4L11 31M18 23L32 50M25 4H38M26 50H39',
   };
-  // A だけはサイトのロゴの A
-  const mark = (name, suit) => (name === 'A' ? logoA(26, 38, 43, color(suit))
-    : `<path transform="translate(6 10) scale(.8 .95)" fill="none" stroke="${color(suit)}" stroke-width="7" d="${GLYPHS[name]}"/>`) + pip(suit, 22, 81, 28);
+  // A だけはサイトのロゴの A。角の丸みにかからないように内側へ置く（絵札の枠は x = 39 あたりから）
+  const mark = (name, suit) => (name === 'A' ? logoA(23, 42, 38, color(suit))
+    : `<path transform="translate(11 17) scale(.72 .9)" fill="none" stroke="${color(suit)}" stroke-width="7" d="${GLYPHS[name]}"/>`) + pip(suit, 25, 83, 26);
   const index = (name, suit) => both(mark(name, suit));
 
   // 絵札は assets/casino/court/（Dmitry Fomin の English pattern playing cards、CC0。数字と大きいスートを外して配色を変えた）
@@ -85,7 +85,7 @@ const playingCardSvg = (() => {
   return (rank, suit, small) => {
     const n = rank === 14 ? 1 : rank;
     const name = { 1: 'A', 11: 'J', 12: 'Q', 13: 'K' }[n] || String(n);
-    if (small) return `<svg viewBox="-10 0 64 100" aria-hidden="true">${mark(name, suit)}</svg>`;
+    if (small) return `<svg viewBox="-7 5 64 100" aria-hidden="true">${mark(name, suit)}</svg>`;
     const body = n === 1 ? ace(suit) : n > 10 ? court(n, suit) : PIPS[n].map(([x, y]) => pip(suit, x, y, n > 8 ? 54 : 58)).join('');
     return wrap(body + index(name, suit));
   };

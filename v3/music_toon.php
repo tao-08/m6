@@ -31,6 +31,9 @@ foreach (['bot', 'character', 'layout', 'lobby', 'music', 'net', 'notes', 'point
     <title>スプラッシュトゥーン | <?= h(APP_NAME) ?></title>
     <link rel="icon" href="assets/favicons/240.png?v=3" sizes="any">
     <link rel="apple-touch-icon" href="assets/favicons/apple-touch-icon.png?v=2" sizes="180x180">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= asset_url('assets/toon/style.css') ?>">
     <link rel="stylesheet" href="<?= asset_url('assets/toon/lobby.css') ?>">
     <script type="importmap"><?= json_encode(['imports' => $imports], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
@@ -108,10 +111,10 @@ foreach (['bot', 'character', 'layout', 'lobby', 'music', 'net', 'notes', 'point
     <div id="stages" role="group" aria-label="ステージ"></div>
     <div id="levels" role="group" aria-label="CPUの強さ">
       <span aria-hidden="true">CPU</span>
-      <button type="button" data-l="easy" aria-pressed="false">よわい <small><?= TOON_POINTS['easy'] ?>P</small></button>
-      <button type="button" data-l="normal" aria-pressed="true">ふつう <small><?= TOON_POINTS['normal'] ?>P</small></button>
-      <button type="button" data-l="hard" aria-pressed="false">つよい <small><?= TOON_POINTS['hard'] ?>P</small></button>
-      <button type="button" data-l="max" aria-pressed="false">さいきょう <small><?= TOON_POINTS['max'] ?>P</small></button>
+      <button type="button" data-l="easy" aria-pressed="false">よわい</button>
+      <button type="button" data-l="normal" aria-pressed="true">ふつう</button>
+      <button type="button" data-l="hard" aria-pressed="false">つよい</button>
+      <button type="button" data-l="max" aria-pressed="false">さいきょう</button>
     </div>
     <?= casino_rate_html('toon') ?>
     <p id="unsupported" role="alert" hidden>この端末のブラウザでは遊べません。</p>
