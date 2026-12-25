@@ -107,6 +107,7 @@ export class Session {
     for (const o of this.off) { o.x *= 0.85; o.y *= 0.85; }
     const mine = { x: Math.round(input.x * 100) / 100, y: Math.round(input.y * 100) / 100, action: input.action };
     if (this.isHost) return this.game ? this.tickHost(mine) : [];
+    if (this.me < 0) { if (this.game) this.predict(mine); return []; } // 観戦は入力を持たない
     this.seq++;
     this.pending.push({ seq: this.seq, input: mine });
     if (this.pending.length > MAX_PENDING) this.pending.shift();

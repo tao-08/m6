@@ -9,6 +9,8 @@
  *    state {room, hidden}・join {room}・start {room} → {phase, me, canStart, level, seats}（待機画面）
  *    sync {room, hidden, since, send:[{to, kind, body}]} → {phase, me, host, epoch, seed, level, age, names, away, msgs, result}（参加者だけ）
  *    result {room, money, since?} → sync と同じ返事
+ *    watch {room} → {phase, host, epoch, seed, level, age, names, away, data, result}（観戦。部員ならだれでも）
+ *    観戦者がいる間は sync の返事に watched が付き、ホストは watch に試合の状況を入れて送る
  *  エラー: {"error": "..."}（400 / 401 / 403 / 404 / 405 / 409 / 500）
  *  試合はホストの端末が進める。席・ホストの交代・結果の一致はサーバーで決める（lib/gakkiya.php）。
  * =====================================================================
@@ -59,6 +61,11 @@ function gky_reply(PDO $pdo, int $roomId, array $s, array $players, int $me, int
         'age' => $now - $s['start'], 'names' => $s['names'],
         'away' => array_map(static fn($name, $seat) => $name !== null && ($away[$seat] ?? true), $s['names'], array_keys($s['names'])),
         'msgs' => $msgs, 'result' => $s['result'] ?? null];
+    if ($s['phase'] === 'play' && $me === $s['host']) {
+        $st = $pdo->prepare('SELECT watched_at >= NOW() - INTERVAL 5 SECOND FROM gakkiya_room WHERE room_id = ?');
+        $st->execute([$roomId]);
+        $res['watched'] = (bool)$st->fetchColumn();
+    }
     if ($s['phase'] === 'end') {
         $res['ranking'] = ranking_payload($pdo, 'gakkiya_month', 'gakkiya_month', '', $userId);
         $res += casino_abby_view($s, $userId);
@@ -111,6 +118,23 @@ try {
         exit;
     }
 
+    if ($action === 'watch') {
+        $room = gky_room($pdo, $roomId, false) ?? gky_fail(404, '部屋が見つかりません');
+        $s = $room['state'];
+        if ($s['phase'] === 'wait') {
+            api_ok(['phase' => 'wait']);
+        }
+        $pdo->prepare('UPDATE gakkiya_room SET watched_at = NOW() WHERE room_id = ? AND (watched_at IS NULL OR watched_at <= NOW() - INTERVAL 2 SECOND)')
+            ->execute([$roomId]);
+        $st = $pdo->prepare('SELECT watch_data FROM gakkiya_room WHERE room_id = ?');
+        $st->execute([$roomId]);
+        $away = gky_away(gky_players($pdo, $roomId));
+        api_ok(['phase' => $s['phase'], 'host' => $s['host'], 'epoch' => $s['epoch'], 'seed' => $s['seed'], 'level' => $s['level'],
+            'age' => $now - $s['start'], 'names' => $s['names'],
+            'away' => array_map(static fn($name, $seat) => $name !== null && ($away[$seat] ?? true), $s['names'], array_keys($s['names'])),
+            'data' => $st->fetchColumn() ?: null, 'result' => $s['result'] ?? null]);
+    }
+
     if (!in_array($action, ['state', 'join', 'leave', 'start', 'sync', 'result'], true)) {
         gky_fail(400, '送信内容が正しくありません');
     }
@@ -144,6 +168,10 @@ try {
                 $st->execute([$roomId, $me, $to, $kind, $text]);
             }
             $pdo->commit();
+        }
+        $watch = $body['watch'] ?? null; // 観戦者に見せる状況。ホストだけが書ける
+        if (is_string($watch) && strlen($watch) <= GKY_BODY_MAX && $room['state']['phase'] === 'play' && $me === $room['state']['host']) {
+            $pdo->prepare('UPDATE gakkiya_room SET watch_data = ? WHERE room_id = ?')->execute([$watch, $roomId]);
         }
         // まずロックせずに調べ、終了かホストの交代があるときだけロックして読み直す
         if (gky_advance($room['state'], gky_away($players), $now) !== null) {

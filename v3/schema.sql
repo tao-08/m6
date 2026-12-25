@@ -2330,6 +2330,8 @@ CREATE TABLE gakkiya_room (
     phase      VARCHAR(10)  CHARACTER SET ascii NOT NULL,
     state      TEXT         NOT NULL,
     updated_at DATETIME     NOT NULL,
+    watch_data TEXT         NULL,     -- 観戦者に見せる試合の状況（ホストが送る）
+    watched_at DATETIME     NULL,     -- 観戦者が最後に見に来た時刻
     PRIMARY KEY (room_id),
     KEY idx_gakkiya_room_phase (phase, updated_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

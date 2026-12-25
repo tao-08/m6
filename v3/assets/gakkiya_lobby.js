@@ -32,7 +32,7 @@
         list.replaceChildren(...rooms.map((r) => {
           const a = el('a', `card rv-room${r.mine ? ' is-mine' : ''}`);
           a.href = `gakkiya?room=${Number(r.id)}`;
-          a.append(el('b', 'rv-name', r.names.join('、')), el('span', 'tag', r.phase === 'wait' ? '待機中' : '対戦中'));
+          a.append(el('b', 'rv-name', r.names.join('、')), el('span', 'tag', r.phase === 'wait' ? '待機中' : r.mine ? '対戦中' : '観戦'));
           const li = document.createElement('li');
           li.append(a);
           return li;
@@ -82,8 +82,7 @@
     if (dead) return;
     cur = res;
     if (res.phase !== 'wait') {
-      if (res.me === null) { stop('対戦は始まっています'); return; }
-      dead = true;
+      dead = true; // 参加していなければ観戦になる
       location.replace(`gakkiya_play?room=${room}`);
       return;
     }

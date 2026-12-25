@@ -80,9 +80,12 @@ export class Net {
     const relays = this.epoch ? this.targets().filter((i) => !this.open(i)) : [];
     const data = relays.length ? this.packet(true) : null;
     if (data) for (const to of relays) send.push({ to, kind: 'data', body: JSON.stringify(data) });
+    // shortcut: 観戦はサーバー経由で毎秒約4回。観戦者が増えて重くなったら、ホストから直接つなぐ
+    const view = this.watched && this.host === this.me ? this.packet(false) : null;
     let wait = 1500;
     try {
-      const res = await post({ action: 'sync', room: this.room, hidden: document.hidden || this.decline, since: this.since, send });
+      const res = await post({ action: 'sync', room: this.room, hidden: document.hidden || this.decline, since: this.since, send, watch: view && JSON.stringify(view) });
+      this.watched = !!res.watched;
       this.fails = 0;
       this.onFail(0);
       this.apply(res);
@@ -95,6 +98,7 @@ export class Net {
     if (this.stopped) return;
     // shortcut: 直接つながらない人がいる間は毎秒約4回サーバーを呼ぶ。中継サーバーも使えないときだけなので、これ以上は対策しない
     if (!this.fails && (this.out.size || this.targets().some((i) => !this.open(i)))) wait = 200;
+    else if (!this.fails && this.watched && this.host === this.me) wait = 250;
     this.timer = setTimeout(() => this.sync(), wait);
   }
 

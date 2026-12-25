@@ -27,6 +27,11 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #action { position: fixed; z-index: 1; width: 84px; height: 84px; right: calc(16px + env(safe-area-inset-right)); bottom: calc(var(--bar) + 8px + env(safe-area-inset-bottom)); opacity: .85; border-radius: 50%; background: var(--paper); border: 4px solid var(--accent); display: grid; place-items: center; }
 #action svg { width: 56%; height: 56%; fill: var(--ink); }
 #action.held { background: #f0c9a8; }
+/* 観戦: 操作を出さず、金額を押すとその人を追いかける */
+body.watch #action, body.watch #stick { display: none; }
+body.watch #scores li { cursor: pointer; }
+body.watch #scores li.follow { outline: 3px solid var(--ink); outline-offset: -3px; }
+#watching { position: fixed; z-index: 2; top: calc(8px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); padding: 6px 12px; border-radius: 999px; background: var(--paper); color: var(--ink); font-size: 13px; font-weight: 700; text-decoration: none; }
 body.left #action { right: auto; left: calc(16px + env(safe-area-inset-left)); }
 #sound { position: fixed; z-index: 3; top: calc(6px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); width: 44px; height: 44px; border-radius: 50%; background: var(--paper); display: grid; place-items: center; touch-action: manipulation; }
 #sound svg { width: 26px; height: 26px; fill: var(--ink); }

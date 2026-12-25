@@ -10,9 +10,15 @@
  */
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
-require_login();
+$user = require_login();
 
 $roomId = max(0, (int)filter_input(INPUT_GET, 'room', FILTER_VALIDATE_INT));
+$watch = false; // 参加していない部屋は観戦
+if ($roomId) {
+    $st = db()->prepare('SELECT 1 FROM gakkiya_player WHERE room_id = ? AND user_id = ?');
+    $st->execute([$roomId, (int)$user['user_id']]);
+    $watch = !$st->fetchColumn();
+}
 
 // import で読む JS にも更新時刻を付ける（.htaccess が JS を1年覚えさせるため）
 $imports = [];
@@ -33,8 +39,9 @@ foreach (['sim', 'bot', 'guitars', 'shelves', 'sound', 'session', 'net'] as $nam
 <link rel="stylesheet" href="<?= asset_url('assets/gakkiya/game.css') ?>">
 <script type="importmap"><?= json_encode(['imports' => $imports], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
 </head>
-<body data-room="<?= $roomId ?>">
+<body data-room="<?= $roomId ?>"<?= $watch ? ' data-watch="1"' : '' ?>>
 <div id="time" role="timer" aria-label="残り時間">2:00</div>
+<?php if ($watch): ?><a id="watching" href="gakkiya">観戦を終える</a><?php endif; ?>
 
 <main id="play">
   <canvas id="view" role="img" aria-label="楽器屋の店内"></canvas>

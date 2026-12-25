@@ -9,6 +9,7 @@ import { Net, post } from './net.js';
 const COLORS = ['#d5493a', '#2f6fb5', '#4c8a3f', '#d99a1c'];
 const MARKS = ['●', '▲', '■', '◆'];
 const ROOM = Number(document.body.dataset.room); // 0 なら1人で遊ぶ
+const WATCH = document.body.dataset.watch === '1'; // 観戦。me は追いかけて映す席
 let names = ['あなた', 'CPU 1', 'CPU 2', 'CPU 3'];
 let me = 0; // 自分の席
 let session = null, net = null; // 対戦のときだけ
@@ -244,6 +245,7 @@ const chips = names.map((_, i) => {
   label.append(name, rank);
   li.append(label, money);
   $('scores').append(li);
+  if (WATCH) li.addEventListener('click', () => { me = i; held = null; }); // 押した人を追いかける
   return { name, rank, money };
 });
 let held = null;
@@ -256,6 +258,7 @@ function updateHud() {
     chips[i].name.textContent = MARKS[i] + (ROOM || i === me ? names[i] : 'CPU');
     chips[i].rank.textContent = `${rank[i]}位`;
     chips[i].money.textContent = `${p.money}円`;
+    if (WATCH) chips[i].name.parentElement.parentElement.classList.toggle('follow', i === me);
   });
   const holding = !!game.players[me].item;
   if (holding === held) return;
@@ -340,7 +343,7 @@ $('action').addEventListener('pointerdown', (e) => {
   $('action').classList.add('held');
 });
 $('play').addEventListener('pointerdown', (e) => {
-  if (stick || e.pointerId === buttonId) return;
+  if (WATCH || stick || e.pointerId === buttonId) return;
   e.preventDefault();
   stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
   moveStick(e);
@@ -413,7 +416,7 @@ const LATE = 20000; // 開始からこれより後は、新しく試合を始め
 let sent = false, ended = false;
 
 function stopRoom(message) {
-  net.stop();
+  net?.stop();
   releaseInput();
   setMode('stopped');
   $('stopped').hidden = false;
@@ -448,11 +451,12 @@ function endRoom(res) {
   if (ended) return;
   ended = true;
   net.stop();
-  me = res.me;
-  names = res.names.map((name, i) => (i === me ? 'あなた' : name ?? 'CPU'));
+  if (!WATCH) me = res.me;
+  names = res.names.map((name, i) => (!WATCH && i === me ? 'あなた' : name ?? 'CPU'));
   if (res.result.money) game.players.forEach((p, i) => { p.money = res.result.money[i]; });
   else if (!game.over) { stopRoom('試合は終了しました'); return; }
   finish();
+  if (WATCH) return;
   const mine = res.ranking.month_mine;
   $('note').textContent = !res.result.counted ? '勝利数は記録されませんでした' : res.result.winners.includes(me) && mine ? `月間 ${mine.score}勝 ${mine.rank}位` : '';
 }
@@ -465,12 +469,42 @@ function startRoom() {
     onFail: (fails, e) => { if ([401, 403, 404].includes(e?.status)) stopRoom(e.message); },
   });
 }
+/** 観戦。ホストがサーバーに置いた状況を受け取って、続きを予測して映す */
+function startWatch() {
+  setMode('room');
+  document.body.classList.add('watch');
+  let stopped = false, seen = '';
+  net = { fails: 0, flush() {}, stop() { stopped = true; } };
+  const poll = async () => {
+    let wait = 250;
+    try {
+      const res = await post({ action: 'watch', room: ROOM });
+      net.fails = 0;
+      if (stopped) return;
+      if (res.phase === 'wait') { location.replace(`gakkiya?room=${ROOM}`); return; }
+      if (res.phase === 'end') { endRoom(res); return; }
+      names = res.names.map((name) => name ?? 'CPU');
+      if (!session) {
+        me = res.host;
+        session = new Session({ me: -1, seed: res.seed, level: res.level, humans: res.names.map((n) => n !== null) });
+      }
+      session.setHost(res.host, res.epoch);
+      if (res.data && res.data !== seen) { seen = res.data; session.receive(res.host, JSON.parse(res.data)).forEach(onEvent); }
+    } catch (e) {
+      if ([401, 403, 404].includes(e.status)) { stopRoom(e.message); return; }
+      net.fails++;
+      wait = 1000;
+    }
+    if (!stopped) setTimeout(poll, document.hidden ? 3000 : wait);
+  };
+  poll();
+}
 function tickRoom() {
   session.tick(myInput()).forEach(onEvent);
   if (session.n % (session.isHost ? 3 : 2) === 0) net.flush();
   if (!session.game) return;
   game = session.game;
-  if (game.over && !sent) { finish(); sendResult(); }
+  if (game.over && !sent) { finish(); if (WATCH) sent = true; else sendResult(); }
 }
 function roomText() {
   if (net.fails >= 3) return '通信できません';
@@ -557,4 +591,4 @@ for (const icon of document.querySelectorAll('[data-icon]')) {
 }
 resize();
 requestAnimationFrame(frame);
-if (ROOM) startRoom();
+if (ROOM) (WATCH ? startWatch : startRoom)();
