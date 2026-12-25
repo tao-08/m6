@@ -306,10 +306,11 @@ function rv_cpu(array $b, int $level): int
         return rv_master($b, rv_legal($b, 2));
     }
     $moves = rv_legal($b, 2);
-    if ($level === 1) {
+    // 普通は10手に3手をでたらめに打つ
+    if ($level === 1 || ($level === 2 && random_int(1, 10) <= 3)) {
         return $moves[random_int(0, count($moves) - 1)];
     }
-    $depth = $level === 2 ? 2 : 4;
+    $depth = $level === 2 ? 1 : 4;
     if ($level === 3 && count(array_keys($b, 0, true)) <= RV_EXACT_EMPTIES) {
         $depth = 64;
     }
