@@ -15,6 +15,7 @@
  *    muff {bet, muffs: 3|5|10}・muff_act {move: open, cell: 0〜24, n} / {move: cash, n} → round: MF
  *    chinchiro {bet}                   → dealer, player: {rolls, hand, point}, outcome: win|lose, payout
  *    rankings {}                       → rankings: {total, worst, month, best, last_month_top}
+ *  勝負が終わった返事には play（参加報酬の額）も入る
  *  account = {cash, debt, total, assets, items, wear, bonus, borrow}
  *  n = その勝負の手数。違う n と、進行中の勝負があるときの新規は 409
  *  エラー: {"error": "..."}（400 / 401 / 405 / 409 / 500）。SQL はすべてプリペアドステートメント。

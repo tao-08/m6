@@ -4,11 +4,11 @@
 --  **1回だけ流す**（2回流すと、点数がもう一度増える）
 --
 --  リバーシ         … 石の差 × 強さ × 100 になったので 100 倍
---  マフスイーパー   … 難しさは残っていないので、中級の増え方（4,000 → 40,000）の 10 倍
+--  マフスイーパー   … 難しさは残っていないので、中級の増え方（4,000 → 48,000）の 12 倍
 --  大富豪           … 負かした人数の合計から点数の合計になったので、1人を 1,000 点とする
 -- =====================================================================
 SET NAMES utf8mb4;
 
 UPDATE solo_best SET score = score * 100 WHERE game = 'reversi';
-UPDATE solo_best SET score = score * 10 WHERE game = 'mines';
+UPDATE solo_best SET score = score * 12 WHERE game = 'mines';
 UPDATE daifugo_month SET score = score * 1000;

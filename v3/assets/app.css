@@ -170,6 +170,9 @@ a:hover { color: var(--accent); }
   display: inline-block; vertical-align: -.22em; letter-spacing: normal; text-transform: none; white-space: nowrap; direction: ltr;
   -webkit-font-smoothing: antialiased; font-feature-settings: "liga"; user-select: none;
   font-variation-settings: "FILL" 0, "wght" 500, "GRAD" 0, "opsz" 24; }
+/* アビーのコイン。文字と並べる（PHP は abby_coin()、JS は abbyText()） */
+.abby-coin { display: inline-block; flex: none; width: 1.2em; height: 1.2em; vertical-align: -.24em; background: url("abby.svg") center / contain no-repeat; }
+.abby-amount { white-space: nowrap; }
 .icon--sm { font-size: 1em; }
 .inst-icon { width: 1.3em; height: 1.3em; margin: -.15em; flex: none; } /* 担当楽器のアイコン（lib/bootstrap.php の inst_icon）。2つ並べて1つ1つが小さいので大きめに描き、はみ出した分は margin で打ち消して行の高さを変えない */
 /* SVG のアイコン（フォントに無い形。studio.js の SVG_ICONS）。大きさは .icon の font-size に追従、色は currentColor */

@@ -6,7 +6,7 @@
  *  通貨はアビー。口座（casino_account）は最初に書き込むときに作る。行が無い人は初期値として見せる。
  *  書き込みは必ず casino_tx（口座の行を FOR UPDATE してから残高を確かめる）か casino_reward を通す。
  *  勝負の乱数は random_int。判定の関数は乱数の結果を引数で受け取る。
- *  casino_month.score はカジノのゲームの賭け金と払い戻しの差し引き（ボーナス・借金・売買・ほかのゲームの報酬は入れない）。
+ *  casino_month.score はカジノのゲームの賭け金と払い戻しの差し引き（ボーナス・借金・売買・参加報酬・ほかのゲームの報酬は入れない）。
  *  札は {rank, suit: 0〜3}。ブラックジャックの rank は 1〜13、ハイ＆ローは 2〜14（A=14）。
  * =====================================================================
  */
@@ -21,19 +21,25 @@ const CASINO_BET_MIN = 100;
 const CASINO_BET_MAX = 1000000;
 const CASINO_REWARD_MIN = 100;
 const CASINO_REWARD_DAY = 30000;
-/** アビーがもらえるほかのゲーム。額は 点数 × rate を CASINO_REWARD_MIN〜max に丸める。text は画面に出す式。
+// 参加報酬。カジノの1勝負が終わるたびに、前の勝負からの秒数に応じて付ける（ほかのゲームの約2倍。連打しても増えない）
+const CASINO_PLAY_RATE = 18; // 1秒あたり
+const CASINO_PLAY_GAP = 30;  // 1勝負で数える秒数の上限
+const CASINO_PLAY_DAY = 60000;
+/** アビーがもらえるほかのゲーム。額は 点数 × rate を CASINO_REWARD_MIN〜max に丸める。pt と abby は画面に出す「○pt＝コイン○」（abby が空なら1アビー、pt が null なら順位で決まる）。
+ *  max が null のゲームは上限なしで、CASINO_REWARD_DAY にも数えない。
  *  短く終わるゲームほど、1分あたりの額が低くなるように決めている */
 const CASINO_GAMES = [
-    'block' => ['name' => 'ブロックパズル', 'href' => 'block', 'rate' => 0.08, 'max' => 10000, 'text' => '点数 × 0.08'],
-    'intro' => ['name' => 'イントロクイズ', 'href' => 'intro', 'rate' => 0.25, 'max' => 5000, 'text' => '点数 × 0.25'],
-    'mines' => ['name' => 'マフスイーパー', 'href' => 'mines', 'rate' => 0.1, 'max' => 10000, 'text' => '点数 × 0.1'],
-    'reversi' => ['name' => 'リバーシ', 'href' => 'reversi', 'rate' => 1.2, 'max' => 10000, 'text' => '点数 × 1.2'],
-    'daifugo' => ['name' => '大富豪', 'href' => 'daifugo', 'rate' => 1, 'max' => 20000, 'text' => '点数 × 1.2〜2'], // ゲーム数で決まる倍率は dfg_save が掛ける
-    'gakkiya' => ['name' => '楽器屋バイト', 'href' => 'gakkiya', 'rate' => 1, 'max' => 3000, 'text' => '順位で 500〜3,000'], // 点数 = GKY_ABBY の額
+    'block' => ['name' => 'ブロックパズル', 'href' => 'block', 'rate' => 0.08, 'max' => null, 'pt' => '12.5', 'abby' => ''],
+    'intro' => ['name' => 'イントロクイズ', 'href' => 'intro', 'rate' => 0.25, 'max' => 5000, 'pt' => '4', 'abby' => ''],
+    'mines' => ['name' => 'マフスイーパー', 'href' => 'mines', 'rate' => 0.1, 'max' => 10000, 'pt' => '10', 'abby' => ''],
+    'reversi' => ['name' => 'リバーシ', 'href' => 'reversi', 'rate' => 1.2, 'max' => 10000, 'pt' => '5', 'abby' => '6'],
+    'daifugo' => ['name' => '大富豪', 'href' => 'daifugo', 'rate' => 1, 'max' => 20000, 'pt' => '5', 'abby' => '6〜10'], // ゲーム数で決まる倍率は dfg_save が掛ける
+    'gakkiya' => ['name' => '楽器屋バイト', 'href' => 'gakkiya', 'rate' => 1, 'max' => 3000, 'pt' => null, 'abby' => '500〜3,000'], // 点数 = GKY_ABBY の額
 ];
 
 /** 絵柄 => [重み, 3つ揃いの倍率] */
-const CASINO_SLOT = ['pick' => [7, 4], 'stick' => [5, 10], 'mic' => [4, 18], 'muff' => [2, 75], 'strat' => [1, 300], 'centaur' => [1, 1000]];
+const CASINO_SLOT = ['cherry' => [8, 6], 'lemon' => [5, 20], 'watermelon' => [3, 50], 'bell' => [2, 100], 'rat' => [2, 150], 'sansamp' => [2, 200],
+    'bar' => [1, 400], 'dice' => [1, 500], 'seven' => [1, 777], 'abby' => [1, 1000]];
 const CASINO_RED = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36];
 const CASINO_HL_RATE = 0.97;
 const CASINO_HL_WINS = 10;
@@ -47,33 +53,50 @@ const CASINO_CC_THROWS = 3;
 const CASINO_ITEMS = [
     'ring'       => ['acc', 'シルバーリング', 20000],
     'trophy'     => ['acc', 'トロフィー', 50000],
+    'chrome'     => ['acc', 'クロムハーツ リング', 100000],
     'sapphire'   => ['acc', 'サファイア', 250000],
     'ruby'       => ['acc', 'ルビー', 300000],
+    'neverfull'  => ['acc', 'ルイ・ヴィトン ネヴァーフル', 350000],
     'emerald'    => ['acc', 'エメラルド', 400000],
+    'bzero'      => ['acc', 'ブルガリ ビー・ゼロワン', 430000],
     'crown'      => ['acc', '王冠', 500000],
     'tiara'      => ['acc', 'ティアラ', 800000],
     'diamond'    => ['acc', 'ダイヤモンド', 1000000],
+    'matelasse'  => ['acc', 'シャネル マトラッセ', 1700000],
+    'birkin'     => ['acc', 'エルメス バーキン', 2000000],
+    'daytona'    => ['acc', 'ロレックス デイトナ', 2500000],
+    'himalaya'   => ['acc', 'エルメス ヒマラヤ バーキン', 30000000],
     'roadster'   => ['car', 'マツダ ロードスター', 3500000],
+    'porsche'    => ['car', 'ポルシェ ケイマンGT4', 10640000],
     'gtr'        => ['car', '日産 GT-R', 14000000],
-    'porsche'    => ['car', 'ポルシェ 911', 18000000],
     'ferrari'    => ['car', 'フェラーリ 296 GTB', 37000000],
     'lambo'      => ['car', 'ランボルギーニ レヴエルト', 66000000],
+    'junods'     => ['inst', 'ローランド JUNO-DS61', 90000],
     'strat'      => ['inst', 'フェンダー ストラトキャスター', 250000],
     'lespaul'    => ['inst', 'ギブソン レスポール', 400000],
+    'gretsch'    => ['inst', 'グレッチ 6120', 450000],
+    'fantom'     => ['inst', 'ローランド FANTOM 8 EX', 500000],
     'prs'        => ['inst', 'PRS カスタム24', 650000],
     'steinway'   => ['inst', 'スタインウェイ D-274', 28000000],
     'burst'      => ['inst', '1959年製 レスポール', 60000000],
+    'jc120'      => ['amp', 'ローランド JC-120', 138000],
+    'ac30'       => ['amp', 'VOX AC30', 160000],
+    'twin'       => ['amp', 'フェンダー ツインリバーブ', 350000],
+    'marshall'   => ['amp', 'マーシャル 1959', 500000],
+    'triamp'     => ['amp', 'ヒューズ＆ケトナー トライアンプ', 570000],
+    'matchless'  => ['amp', 'マッチレス DC-30', 671000],
     'bd2'        => ['fx', 'BOSS ブルースドライバー', 14000],
     'muff'       => ['fx', 'ビッグマフ', 15000],
+    'ts808'      => ['fx', 'アイバニーズ TS808 初期型', 200000],
     'kemper'     => ['fx', 'ケンパー プロファイラー', 270000],
+    'fuzzface'   => ['fx', 'ファズフェイス 初期型', 500000],
     'centaur'    => ['fx', 'クロン ケンタウロス', 1000000],
+    'sm58'       => ['camera', 'シュアー SM58', 17000],
+    'u87'        => ['camera', 'ノイマン U87', 510000],
+    'leica'      => ['camera', 'ライカ M11', 1600000],
     'sigma'      => ['camera', 'シグマ 200-500mm F2.8', 2500000],
     'rf1200'     => ['camera', 'キヤノン RF1200mm F8', 2900000],
     'ef1200'     => ['camera', 'キヤノン EF1200mm F5.6', 70000000],
-    'neverfull'  => ['bag', 'ルイ・ヴィトン ネヴァーフル', 350000],
-    'matelasse'  => ['bag', 'シャネル マトラッセ', 1700000],
-    'birkin'     => ['bag', 'エルメス バーキン', 2000000],
-    'himalaya'   => ['bag', 'エルメス ヒマラヤ バーキン', 30000000],
 ];
 
 /** 利用者に返すエラー。code は HTTP の状態 */
@@ -108,7 +131,7 @@ function casino_slot_payout(array $reels, int $bet): int
     if (count(array_unique($reels)) === 1) {
         return $bet * CASINO_SLOT[$reels[0]][1];
     }
-    return count(array_keys($reels, 'pick', true)) === 2 ? $bet : 0;
+    return count(array_keys($reels, 'cherry', true)) === 2 ? $bet : 0;
 }
 
 /* ---------- ルーレット ---------- */
@@ -478,14 +501,32 @@ function casino_reward_amount(string $game, int $score, int $used, bool $double)
         return 0;
     }
     $g = CASINO_GAMES[$game];
-    $n = max(CASINO_REWARD_MIN, min($g['max'], (int)floor($score * $g['rate'] + 1e-7)));
-    return max(0, min($double ? $n * 2 : $n, CASINO_REWARD_DAY - $used));
+    $n = max(CASINO_REWARD_MIN, min($g['max'] ?? PHP_INT_MAX, (int)floor($score * $g['rate'] + 1e-7))) * ($double ? 2 : 1);
+    return $g['max'] === null ? $n : max(0, min($n, CASINO_REWARD_DAY - $used));
+}
+
+/** 前の勝負から $elapsed 秒で、今日すでに $used もらっている人の参加報酬 */
+function casino_play_amount(int $elapsed, int $used): int
+{
+    return max(0, min(max(0, min($elapsed, CASINO_PLAY_GAP)) * CASINO_PLAY_RATE, CASINO_PLAY_DAY - $used));
+}
+
+/** アビーのコイン */
+function abby_coin(): string
+{
+    return '<span class="abby-coin" role="img" aria-label="アビー"></span>';
+}
+
+/** 「10pt＝コイン」の形。$g は CASINO_GAMES の1行 */
+function casino_rate_text(array $g): string
+{
+    return ($g['pt'] === null ? '順位で ' : h($g['pt']) . 'pt＝') . abby_coin() . ($g['abby'] === '' ? '' : ' ' . h($g['abby']));
 }
 
 /** ゲームの開始画面に出す倍率 */
 function casino_rate_html(string $game): string
 {
-    return '<p class="small abby-rate">' . h(CASINO_GAMES[$game]['text']) . ' アビー'
+    return '<p class="small abby-rate">' . casino_rate_text(CASINO_GAMES[$game])
         . (casino_double_game(date('Y-m-d')) === $game ? ' <span class="tag tag--mine label-inline">今日は2倍</span>' : '') . '</p>';
 }
 
@@ -511,7 +552,7 @@ function casino_lock(PDO $pdo, int $userId): ?array
     // INSERT IGNORE は重複時に共有ロックになり、同時の初回操作でデッドロックするので、排他ロックになる形にする
     $pdo->prepare('INSERT INTO casino_account (user_id, cash, updated_at) SELECT user_id, ?, NOW() FROM user_account WHERE user_id = ?
         ON DUPLICATE KEY UPDATE user_id = casino_account.user_id')->execute([CASINO_START, $userId]);
-    $st = $pdo->prepare('SELECT cash, debt, bonus_on, reward_on, reward_sum FROM casino_account WHERE user_id = ? FOR UPDATE');
+    $st = $pdo->prepare('SELECT cash, debt, bonus_on, reward_on, reward_sum, play_at, play_sum FROM casino_account WHERE user_id = ? FOR UPDATE');
     $st->execute([$userId]);
     return $st->fetch() ?: null;
 }
@@ -541,7 +582,7 @@ function casino_reward(PDO $pdo, int $userId, string $game, int $score): int
         $n = $acc === null ? 0 : casino_reward_amount($game, $score, $used, casino_double_game($today) === $game);
         if ($n > 0) {
             $pdo->prepare('UPDATE casino_account SET cash = cash + ?, reward_on = ?, reward_sum = ?, updated_at = NOW() WHERE user_id = ?')
-                ->execute([$n, $today, $used + $n, $userId]);
+                ->execute([$n, $today, $used + (CASINO_GAMES[$game]['max'] === null ? 0 : $n), $userId]);
         }
         if ($own) {
             $pdo->commit();
@@ -636,15 +677,15 @@ function casino_tx(PDO $pdo, int $userId, callable $fn): array
         $acc['cash'] = (int)$acc['cash'];
         $acc['debt'] = (int)$acc['debt'];
         $out = $fn($acc);
-        $pdo->prepare('UPDATE casino_account SET cash = ?, debt = ?, bonus_on = ?, updated_at = NOW() WHERE user_id = ?')
-            ->execute([$acc['cash'], $acc['debt'], $acc['bonus_on'], $userId]);
+        $pdo->prepare('UPDATE casino_account SET cash = ?, debt = ?, bonus_on = ?, play_at = ?, play_sum = ?, updated_at = NOW() WHERE user_id = ?')
+            ->execute([$acc['cash'], $acc['debt'], $acc['bonus_on'], $acc['play_at'], $acc['play_sum'], $userId]);
         if (isset($acc['month'])) {
             $pdo->prepare('INSERT INTO casino_month (user_id, month_start, score, updated_at) VALUES (?, ?, ?, NOW())
                 ON DUPLICATE KEY UPDATE score = score + VALUES(score), updated_at = VALUES(updated_at)')
                 ->execute([$userId, ranking_month_start(), $acc['month']]);
         }
         $pdo->commit();
-        return $out;
+        return isset($acc['play']) ? $out + ['play' => $acc['play']] : $out;
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
@@ -663,9 +704,15 @@ function casino_pay(array &$acc, int $bet): void
     $acc['month'] = ($acc['month'] ?? 0) - $bet;
 }
 
+/** 勝負の終わり。払い戻しと参加報酬を付ける（参加報酬は月間の稼ぎに入れない） */
 function casino_win(array &$acc, int $payout): void
 {
-    $acc['cash'] += $payout;
+    $now = time();
+    $used = date('Y-m-d', (int)$acc['play_at']) === date('Y-m-d', $now) ? (int)$acc['play_sum'] : 0;
+    $acc['play'] = casino_play_amount($now - (int)$acc['play_at'], $used);
+    $acc['play_at'] = $now;
+    $acc['play_sum'] = $used + $acc['play'];
+    $acc['cash'] += $payout + $acc['play'];
     $acc['month'] = ($acc['month'] ?? 0) + $payout;
 }
 

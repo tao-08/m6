@@ -17,11 +17,9 @@
   const MIN_BET = 100;
   const MAX_BET = 1000000;
   const MAX_SPOTS = 50;
-  const KINDS = { acc: 'アクセサリー', car: '車', inst: '楽器', fx: 'エフェクター', camera: 'カメラ', bag: 'バッグ' };
-  const SUITS = [['♠', 'スペード'], ['♥', 'ハート'], ['♦', 'ダイヤ'], ['♣', 'クラブ']];
+  const KINDS = { acc: 'アクセサリー', car: '車', inst: '楽器', amp: 'アンプ', fx: 'エフェクター', camera: '機材' };
+  const SUITS = ['スペード', 'ハート', 'ダイヤ', 'クラブ'];
   const FACES = { 1: 'A', 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
-  // ヨーロピアンルーレットの盤の並び
-  const WHEEL = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
 
   const init = JSON.parse(app.dataset.state);
   const items = new Map(init.items.map((x) => [x.id, x]));
@@ -33,12 +31,17 @@
   let rankKey = 'total';
   const placed = []; // 置いた順の [spot ボタン, 額]（1つ戻すため）
 
-  const post = (body) => apiPost('api_casino.php', body, '送信できませんでした');
-  const notice = (text) => { $('[data-notice]').textContent = text; };
+  // 返事がないまま回り続けないように時間切れを付ける
+  const post = (body) => {
+    let timer;
+    const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('送信できませんでした')), 15000); });
+    return Promise.race([apiPost('api_casino.php', body, '送信できませんでした'), late]).finally(() => clearTimeout(timer));
+  };
+  const notice = (text) => { $('[data-notice]').replaceChildren(...abbyText(text)); };
   const error = (text) => { $('[data-error]').textContent = text; };
   const result = (game, text, win = false) => {
     const p = $(`[data-result="${game}"]`);
-    p.textContent = text;
+    p.replaceChildren(...abbyText(text));
     p.classList.toggle('is-win', win);
   };
   const game = () => $('.casino-picker input:checked').value;
@@ -78,7 +81,7 @@
       else if (act === 'mf-open') off = !rounds.muff; // 開けたマスはフォーカスが残るよう aria-disabled にする
       else if (act === 'mf-cash') off = !mf?.pot;
       else if (act === 'buy') off = account.items.includes(item) || account.cash < items.get(item).price;
-      b.disabled = busy || off;
+      b.disabled = act !== 'sound' && (busy || off); // 音は回っている間も切り替えられる
     });
     $('[data-bet]').disabled = busy;
     $$('input[name="muffs"]').forEach((i) => { i.disabled = busy; });
@@ -102,6 +105,13 @@
     renderInventory();
   }
 
+  /** 飾りの英字の看板 */
+  function plate(text) {
+    const p = mkEl('p', 'casino-plate', text);
+    p.setAttribute('aria-hidden', 'true');
+    return p;
+  }
+
   function card(item, extra) {
     const li = mkEl('li', 'casino-item card', '');
     li.append(image(item.img, '', 96), mkEl('span', 'casino-item__name', item.name), ...extra);
@@ -109,12 +119,13 @@
   }
 
   function renderShop() {
-    $('[data-shop]').replaceChildren(...Object.entries(KINDS).flatMap(([kind, label]) => {
+    $('[data-shop]').replaceChildren(plate('SHOP'), ...Object.entries(KINDS).flatMap(([kind, label]) => {
       const list = mkEl('ul', 'casino-items', '');
       list.append(...init.items.filter((x) => x.kind === kind).map((x) => {
         const owned = account.items.includes(x.id);
         const short = !owned && account.cash < x.price;
-        const price = mkEl('span', 'casino-item__price', `${fmt(x.price)} アビー`);
+        const price = mkEl('span', 'casino-item__price', '');
+        price.append(...abbyText(`${fmt(x.price)} アビー`));
         const buy = owned ? mkEl('span', 'tag tag--ok casino-item__owned', '所持済み') : button('btn casino-go', '購入', 'buy', { item: x.id });
         if (!owned) buy.setAttribute('aria-label', `${x.name}を購入`);
         const li = card(x, [price, buy]);
@@ -130,13 +141,14 @@
     const own = init.items.filter((x) => account.items.includes(x.id));
     const box = $('[data-inventory]');
     if (!own.length) {
-      box.replaceChildren(mkEl('p', 'muted casino-empty', '持ち物がありません'), button('btn casino-empty', 'ショップを見る', 'to-shop'));
+      box.replaceChildren(plate('COLLECTION'), mkEl('p', 'muted casino-empty', '持ち物がありません'), button('btn casino-empty', 'ショップを見る', 'to-shop'));
       return;
     }
     const list = mkEl('ul', 'casino-items', '');
     list.append(...own.map((x) => {
       const half = Math.floor(x.price / 2);
-      const sell = button('btn', `売却 ${fmt(half)}`, 'sell', { item: x.id });
+      const sell = button('btn', '', 'sell', { item: x.id });
+      sell.append(...abbyText(`売却 ${fmt(half)} アビー`));
       sell.setAttribute('aria-label', `${x.name}を${fmt(half)}アビーで売却`);
       const extra = [sell];
       if (x.kind === 'acc') {
@@ -147,7 +159,7 @@
       }
       return card(x, extra);
     }));
-    box.replaceChildren(list);
+    box.replaceChildren(plate('COLLECTION'), list);
   }
 
   /* ---------- ランキング ---------- */
@@ -161,14 +173,16 @@
       name.append(mkEl('span', 'game-ranking__name', r.name + (r.real ? `（${r.real}）` : '')));
       const worn = items.get(r.wear);
       if (worn) name.append(image(worn.img, worn.name, 24));
-      li.append(mkEl('span', 'game-ranking__rank', String(r.rank)), name, mkEl('span', 'game-ranking__score', fmt(r.score)));
+      const score = mkEl('span', 'game-ranking__score', '');
+      score.append(...abbyText(`${fmt(r.score)} アビー`));
+      li.append(mkEl('span', 'game-ranking__rank', String(r.rank)), name, score);
       return li;
     }));
     $('[data-rank-empty]').hidden = rows.length > 0;
     $('[data-rank-toggle]').hidden = !rows.some((r) => r.fold);
     const top = rankings.last_month_top;
     const last = $('[data-rank-last]');
-    last.textContent = top ? `先月の1位: ${top.names.join('、')} ${fmt(top.score)}` : '';
+    last.replaceChildren(...abbyText(top ? `先月の1位: ${top.names.join('、')} ${fmt(top.score)} アビー` : ''));
     last.hidden = rankKey !== 'month' || !top;
   }
 
@@ -218,7 +232,14 @@
     }
   }
 
-  const done = (res) => { account = res.account; renderAccount(); };
+  const done = (res) => {
+    account = res.account;
+    renderAccount();
+    if (!res.play) return;
+    const play = mkEl('small', 'casino-play', '');
+    play.append(...abbyText(`参加報酬 +${fmt(res.play)} アビー`));
+    $(`[data-result="${game()}"]`).append(play);
+  };
 
   /** 賭け金の欄。範囲の外なら文言を出して null */
   function bet(room = maxBet()) {
@@ -229,35 +250,39 @@
   }
 
   /* ---------- スロット ---------- */
+  casinoSlot.init(init.symbols);
   const reels = [...$$('[data-reel]')];
-  const setReel = (img, id) => { img.src = symbols.get(id).img; img.alt = symbols.get(id).name; };
+  // レバーはキーボードの対象外なので、押してもフォーカスを移さない
+  $('.casino-lever').addEventListener('mousedown', (e) => e.preventDefault());
+
+  function showSound() {
+    const on = casinoSlot.soundOn();
+    $$('[data-act="sound"]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(on));
+      b.querySelector('.icon').textContent = on ? 'volume_up' : 'volume_off';
+    });
+  }
+  showSound();
 
   async function slot() {
     const amount = bet();
     if (amount === null) return;
     result('slot', '');
-    const timers = motion.reduced() ? [] : reels.map((img, i) => {
-      let n = i;
-      img.classList.add('is-spinning');
-      return setInterval(() => setReel(img, init.symbols[++n % init.symbols.length].id), 80);
-    });
-    const stop = (i) => { clearInterval(timers[i]); reels[i].classList.remove('is-spinning'); };
-    const before = reels.map((img) => [img.src, img.alt]);
+    const spin = casinoSlot.spin();
     let res;
     try {
       res = await post({ action: 'slot', bet: amount });
     } catch (e) {
-      reels.forEach((img, i) => { stop(i); [img.src, img.alt] = before[i]; });
+      await spin.cancel();
       throw e;
     }
-    for (let i = 0; i < reels.length; i++) {
-      await wait(i ? 450 : 700);
-      stop(i);
-      setReel(reels[i], res.reels[i]);
-    }
-    const names = res.reels.map((id) => symbols.get(id).name).join('、');
+    await spin.stop(res.reels);
+    const names = res.reels.map((id) => symbols.get(id).name);
+    reels.forEach((c, i) => c.setAttribute('aria-label', names[i]));
+    casinoSlot.celebrate(res.reels, res.payout, amount);
+    if (res.payout > amount) await casinoSlot.countUp($('[data-result="slot"]'), res.payout, amount);
     result('slot', `${res.payout ? `払い戻し ${fmt(res.payout)} アビー` : 'はずれ'}`, res.payout > amount);
-    $('[data-result="slot"]').append(mkEl('span', 'solo-sr', ` ${names}`));
+    $('[data-result="slot"]').append(mkEl('span', 'solo-sr', ` ${names.join('、')}`));
     done(res);
   }
 
@@ -291,14 +316,8 @@
     renderBets();
   }
 
-  const wheel = $('[data-wheel]');
-  const deg = 360 / WHEEL.length;
   const red = new Set(spots.filter((b) => b.dataset.kind === 'number' && b.classList.contains('is-red')).map((b) => Number(b.dataset.value)));
-  wheel.style.background = `conic-gradient(from ${-deg / 2}deg, ${WHEEL.map((n, i) => {
-    const color = n === 0 ? 'var(--casino-green)' : red.has(n) ? 'var(--casino-red)' : 'var(--casino-black)';
-    return `${color} ${i * deg}deg ${(i + 1) * deg}deg`;
-  }).join(', ')})`;
-  let turns = 0;
+  casinoRoulette.init(red);
 
   async function roulette() {
     const list = [...new Set(placed.map(([b]) => b))];
@@ -310,13 +329,12 @@
     const total = sum();
     const res = await post({ action: 'roulette', bets });
     const num = $('[data-wheel-num]');
-    num.textContent = '?';
-    num.className = 'casino-wheel__num';
-    turns += 5;
-    wheel.style.transform = `rotate(${turns * 360 - WHEEL.indexOf(res.number) * deg}deg)`; // 当たりの区画が真上に来る
-    await wait(3000);
+    num.hidden = true;
+    await casinoRoulette.spin(res.number);
     const color = res.number === 0 ? '' : red.has(res.number) ? '赤' : '黒';
     num.textContent = String(res.number);
+    num.hidden = false;
+    num.className = 'casino-wheel__num';
     num.classList.add(res.number === 0 ? 'is-green' : red.has(res.number) ? 'is-red' : 'is-black');
     spots.find((b) => b.dataset.kind === 'number' && Number(b.dataset.value) === res.number)?.classList.add('is-hit');
     res.wins.forEach((i) => list[i]?.classList.add('is-hit'));
@@ -327,19 +345,17 @@
   }
 
   /* ---------- 札 ---------- */
-  function playingCard(c) {
-    if (!c) {
-      const back = mkEl('span', 'casino-card casino-card--back', '');
-      back.setAttribute('role', 'img');
-      back.setAttribute('aria-label', '伏せた札');
-      return back;
-    }
-    const [mark, suit] = SUITS[c.suit];
-    const rank = FACES[c.rank] || String(c.rank);
-    const el = mkEl('span', 'casino-card' + (c.suit === 1 || c.suit === 2 ? ' casino-card--red' : ''), '');
+  /** small: これまでの札。小さいので数字とスートだけ */
+  function playingCard(c, small) {
+    const el = mkEl('span', 'casino-card', '');
     el.setAttribute('role', 'img');
-    el.setAttribute('aria-label', `${suit}の${rank}`);
-    el.append(mkEl('b', '', rank), mkEl('span', '', `${mark}︎`));
+    if (!c) {
+      el.setAttribute('aria-label', '伏せた札');
+      el.classList.add('casino-card--back');
+      return el;
+    }
+    el.setAttribute('aria-label', `${SUITS[c.suit]}の${FACES[c.rank] || c.rank}`);
+    el.innerHTML = playingCardSvg(c.rank, c.suit, small);
     return el;
   }
 
@@ -347,7 +363,7 @@
   function setCards(box, cards) {
     const old = [...box.children];
     box.replaceChildren(...cards.map((c, i) => {
-      const el = playingCard(c);
+      const el = playingCard(c, box.matches('.casino-cards--past'));
       if (old[i]?.getAttribute('aria-label') !== el.getAttribute('aria-label')) el.classList.add('is-new');
       return el;
     }));
@@ -364,7 +380,7 @@
     $('[data-bj-player-total]').textContent = r?.player_total ?? '';
     const live = !!active('blackjack');
     $('[data-bj-bet]').hidden = !live;
-    $('[data-bj-bet]').textContent = live ? `賭け金 ${fmt(r.bet)} アビー` : '';
+    $('[data-bj-bet]').replaceChildren(...abbyText(live ? `賭け金 ${fmt(r.bet)} アビー` : ''));
     $('[data-act="bj-deal"]').hidden = live;
     $$('[data-act="bj-move"]').forEach((b) => { b.hidden = !live; });
     result('blackjack', r?.over ? `${BJ_TEXT[r.outcome]}${r.payout ? ` 払い戻し ${fmt(r.payout)} アビー` : ''}` : '', r?.outcome === 'win' || r?.outcome === 'blackjack');
@@ -399,12 +415,12 @@
     setCards($('[data-hl-past]'), r ? r.cards.slice(0, -1) : []);
     const live = !!active('hilo');
     $('[data-hl-bet]').hidden = !live;
-    $('[data-hl-bet]').textContent = live ? `賭け金 ${fmt(r.bet)} アビー` : '';
+    $('[data-hl-bet]').replaceChildren(...abbyText(live ? `賭け金 ${fmt(r.bet)} アビー` : ''));
     $('[data-act="hl-start"]').hidden = live;
     $$('[data-act="hl-move"]').forEach((b) => {
       const { move } = b.dataset;
       b.hidden = !live;
-      if (move === 'cash') b.textContent = r?.pot ? `降りる ${fmt(r.pot)}` : '降りる';
+      if (move === 'cash') b.replaceChildren(...abbyText(r?.pot ? `降りる ${fmt(r.pot)} アビー` : '降りる'));
       else b.textContent = (move === 'high' ? 'ハイ' : 'ロー') + (r?.[move] ? ` ${r[move].mult.toFixed(2)}倍` : '');
     });
     result('hilo', r?.over ? (r.payout ? `払い戻し ${fmt(r.payout)} アビー` : 'はずれ') : '', r?.outcome === 'cash');
@@ -428,10 +444,10 @@
       const safe = !!r?.opened.includes(i);
       const muff = !!r?.mines?.includes(i);
       const hit = r?.hit === i;
-      const id = muff ? 'muff' : safe ? 'pick' : '';
-      if (b.dataset.shown !== id) {
-        b.dataset.shown = id;
-        b.replaceChildren(...(id ? [image(symbols.get(id).img, '', 36)] : []));
+      const img = muff ? init.muff_img : safe ? init.safe_img : '';
+      if (b.dataset.shown !== img) {
+        b.dataset.shown = img;
+        b.replaceChildren(...(img ? [image(img, '', 36)] : []));
       }
       b.classList.toggle('is-safe', safe);
       b.classList.toggle('is-hit', hit);
@@ -444,11 +460,11 @@
     $('[data-mf-mult]').hidden = !live;
     $('[data-mf-mult]').textContent = live ? `${r.opened.length ? `今 ${r.mult.toFixed(2)}倍 / ` : ''}次 ${r.next.toFixed(2)}倍` : '';
     $('[data-mf-bet]').hidden = !live;
-    $('[data-mf-bet]').textContent = live ? `賭け金 ${fmt(r.bet)} アビー` : '';
+    $('[data-mf-bet]').replaceChildren(...abbyText(live ? `賭け金 ${fmt(r.bet)} アビー` : ''));
     $('[data-act="mf-start"]').hidden = live;
     const cash = $('[data-act="mf-cash"]');
     cash.hidden = !live;
-    cash.textContent = r?.pot ? `降りる ${fmt(r.pot)}` : '降りる';
+    cash.replaceChildren(...abbyText(r?.pot ? `降りる ${fmt(r.pot)} アビー` : '降りる'));
     result('muff', r?.over ? (r.payout ? `払い戻し ${fmt(r.payout)} アビー` : 'はずれ') : '', r?.outcome === 'cash');
   }
 
@@ -513,6 +529,7 @@
   /* ---------- 操作 ---------- */
   const actions = {
     slot: () => run(slot),
+    sound: () => { casinoSlot.setSound(!casinoSlot.soundOn()); showSound(); },
     roulette: () => run(roulette),
     place,
     undo: () => { placed.pop(); renderBets(); },

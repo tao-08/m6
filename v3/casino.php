@@ -20,17 +20,23 @@ $items = [];
 foreach (CASINO_ITEMS as $id => [$kind, $name, $price]) {
     $items[] = ['id' => $id, 'kind' => $kind, 'name' => $name, 'price' => $price, 'img' => $img($id)];
 }
-// スロットの絵柄: id => [名前, 3つ揃いの倍率]
-$symbols = ['pick' => ['ピック', 4], 'stick' => ['スティック', 10], 'mic' => ['マイク', 18],
-    'muff' => ['ビッグマフ', 75], 'strat' => ['ストラトキャスター', 300], 'centaur' => ['ケンタウロス', 1000]];
+// スロットの絵柄: id => 名前。倍率は CASINO_SLOT
+$symbols = ['cherry' => 'チェリー', 'lemon' => 'レモン', 'watermelon' => 'スイカ', 'bell' => 'ベル', 'rat' => 'RAT', 'sansamp' => 'サンズアンプ',
+    'bar' => 'BAR', 'dice' => 'ダイス', 'seven' => '7', 'abby' => 'アビー'];
+$symbolImg = static fn(string $id): string => asset_url("assets/casino/slot/$id.svg");
 $init = [
     'account' => casino_account_view(db(), $uid),
     'rounds' => casino_rounds_view(db(), $uid),
     'rankings' => casino_rankings(db(), $uid),
     'items' => $items,
-    'symbols' => array_map(static fn(string $id): array => ['id' => $id, 'name' => $symbols[$id][0], 'img' => $img($id)], array_keys($symbols)),
+    'symbols' => array_map(static fn(string $id): array => ['id' => $id, 'name' => $symbols[$id], 'img' => htmlspecialchars_decode($symbolImg($id), ENT_QUOTES),
+        'weight' => CASINO_SLOT[$id][0]], array_keys($symbols)),
+    'safe_img' => $img('pick'), // マフ避けの安全なマス
+    'muff_img' => htmlspecialchars_decode(asset_url('assets/big_muff.svg'), ENT_QUOTES),
 ];
 $games = ['slot' => 'スロット', 'roulette' => 'ルーレット', 'blackjack' => 'ブラックジャック', 'hilo' => 'ハイ＆ロー', 'muff' => 'マフ避け', 'chinchiro' => 'チンチロ'];
+// ゲームの札に出す飾りの英字
+$signs = ['slot' => 'Slots', 'roulette' => 'Roulette', 'blackjack' => 'Blackjack', 'hilo' => 'High & Low', 'muff' => 'Big Muff', 'chinchiro' => 'Dice'];
 $mainTabs = ['games' => 'ゲーム', 'shop' => 'ショップ', 'inventory' => '持ち物', 'ranking' => 'ランキング'];
 $reds = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36];
 $spot = static function (string $kind, ?int $value, string $label, string $class = '', string $odds = ''): string {
@@ -43,19 +49,23 @@ render_header('アビーカジノ', 'tools');
 ?>
 <link rel="stylesheet" href="<?= asset_url('assets/ranking.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/solo_game.css') ?>">
+<!-- 看板の英字だけに使う書体 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Monoton&amp;family=Yellowtail&amp;display=swap">
 <link rel="stylesheet" href="<?= asset_url('assets/casino.css') ?>">
-<h1 class="solo-sr">アビーカジノ</h1>
+<!-- このページは明るさの設定に関係なく、いつも暗い配色で出す（設定は書き換えない） -->
+<script>document.documentElement.dataset.theme = 'dark'; document.querySelector('meta[name="theme-color"]').content = '#14060f';</script>
+<h1 class="casino-sign"><span class="casino-sign__welcome" aria-hidden="true">Welcome to Fabulous</span><span class="casino-sign__logo"><img src="<?= asset_url('assets/logo-abbey.png') ?>" alt="アビー" width="302" height="137"><img src="<?= asset_url('assets/casino/kajino.svg') ?>" alt="カジノ" width="380" height="137"></span></h1>
 <div class="casino" id="casino-app" data-state="<?= h(json_encode($init, JSON_UNESCAPED_UNICODE)) ?>">
     <div class="casino-wallet">
         <dl class="casino-money">
-            <div class="casino-money__cash"><dt>所持金</dt><dd><b data-cash></b> <small>アビー</small></dd></div>
-            <div><dt>総資産</dt><dd data-total></dd></div>
-            <div class="casino-money__debt" data-debt-box hidden><dt>借金</dt><dd data-debt></dd></div>
+            <div class="casino-money__cash"><dt>所持金</dt><dd><?= abby_coin() ?> <b data-cash></b></dd></div>
+            <div><dt>総資産</dt><dd><?= abby_coin() ?> <span data-total></span></dd></div>
+            <div class="casino-money__debt" data-debt-box hidden><dt>借金</dt><dd><?= abby_coin() ?> <span data-debt></span></dd></div>
         </dl>
         <div class="casino-wallet__acts">
             <button type="button" class="icon-btn icon-btn--lg" data-sheet-open="casino-rates" aria-label="ほかのゲームでもらえるアビー" title="ほかのゲームでもらえるアビー"><?= icon('info') ?></button>
-            <button type="button" class="btn casino-go" data-act="bonus" hidden><?= icon('redeem') ?> ボーナス 1,000</button>
-            <button type="button" class="btn" data-act="borrow" hidden>10,000 借りる</button>
+            <button type="button" class="btn casino-go" data-act="bonus" hidden><?= icon('redeem') ?> ボーナス <?= abby_coin() ?> 1,000</button>
+            <button type="button" class="btn" data-act="borrow" hidden><?= abby_coin() ?> 10,000 借りる</button>
             <button type="button" class="btn" data-act="repay-open" hidden>返済</button>
         </div>
         <p class="casino-notice" data-notice role="status"></p>
@@ -69,9 +79,10 @@ render_header('アビーカジノ', 'tools');
     </div>
 
     <section class="casino-pane" data-pane="games" aria-label="ゲーム">
+        <p class="casino-plate" aria-hidden="true">GAMES</p>
         <div class="tabs tabs--filter casino-picker" role="radiogroup" aria-label="ゲームの種類">
             <?php foreach ($games as $key => $label): ?>
-                <label class="tab"><input type="radio" name="game" value="<?= h($key) ?>"<?= $key === 'slot' ? ' checked' : '' ?>><?= h($label) ?></label>
+                <label class="tab"><input type="radio" name="game" value="<?= h($key) ?>"<?= $key === 'slot' ? ' checked' : '' ?>><span class="casino-neon" aria-hidden="true"><?= h($signs[$key]) ?></span><?= h($label) ?></label>
             <?php endforeach; ?>
         </div>
         <div class="casino-table">
@@ -87,28 +98,36 @@ render_header('アビーカジノ', 'tools');
             </div>
 
             <div class="casino-game" data-game="slot">
-                <div class="casino-reels">
-                    <?php foreach (['pick', 'stick', 'mic'] as $id): ?>
-                        <div class="casino-reel"><img src="<?= asset_url("assets/casino/$id.svg") ?>" alt="<?= h($symbols[$id][0]) ?>" width="96" height="96" data-reel></div>
-                    <?php endforeach; ?>
+                <div class="casino-slot" data-coin="<?= asset_url('assets/abby.svg') ?>">
+                    <div class="casino-slot__top" aria-hidden="true"><span data-slot-top>ABBEY SLOTS</span></div>
+                    <button type="button" class="icon-btn casino-sound" data-act="sound" aria-label="効果音" title="効果音" aria-pressed="true"><?= icon('volume_up') ?></button>
+                    <div class="casino-reels">
+                        <?php foreach (['seven', 'abby', 'seven'] as $id): ?>
+                            <div class="casino-reel"><canvas data-reel data-id="<?= h($id) ?>" role="img" aria-label="<?= h($symbols[$id]) ?>"></canvas></div>
+                        <?php endforeach; ?>
+                        <span class="casino-slot__line" aria-hidden="true"></span>
+                        <span class="casino-slot__glass" aria-hidden="true"></span>
+                    </div>
+                    <button type="button" class="casino-lever" data-act="slot" tabindex="-1" aria-hidden="true"></button>
                 </div>
                 <p class="casino-result" data-result="slot" role="status"></p>
                 <button type="button" class="btn casino-go solo-big" data-act="slot">回す</button>
                 <details class="casino-paytable">
                     <summary>配当表</summary>
                     <ul>
-                        <?php foreach ($symbols as $id => [$name, $rate]): ?>
-                            <li><span><?php for ($i = 0; $i < 3; $i++): ?><img src="<?= asset_url("assets/casino/$id.svg") ?>" alt="<?= $i === 0 ? h($name . '3つ') : '' ?>" width="28" height="28"><?php endfor; ?></span><b><?= number_format($rate) ?>倍</b></li>
+                        <?php foreach (array_reverse(CASINO_SLOT, true) as $id => [, $rate]): ?>
+                            <li><span><?php for ($i = 0; $i < 3; $i++): ?><img src="<?= $symbolImg($id) ?>" alt="<?= $i === 0 ? h($symbols[$id] . '3つ') : '' ?>" width="32" height="32"><?php endfor; ?></span><b><?= number_format($rate) ?>倍</b></li>
                         <?php endforeach; ?>
-                        <li><span><?php for ($i = 0; $i < 2; $i++): ?><img src="<?= asset_url('assets/casino/pick.svg') ?>" alt="<?= $i === 0 ? 'ピック2つ' : '' ?>" width="28" height="28"><?php endfor; ?></span><b>1倍</b></li>
+                        <li><span><?php for ($i = 0; $i < 2; $i++): ?><img src="<?= $symbolImg('cherry') ?>" alt="<?= $i === 0 ? 'チェリー2つ' : '' ?>" width="32" height="32"><?php endfor; ?></span><b>1倍</b></li>
                     </ul>
                 </details>
             </div>
 
             <div class="casino-game" data-game="roulette" hidden>
+                <button type="button" class="icon-btn casino-sound" data-act="sound" aria-label="効果音" title="効果音" aria-pressed="true"><?= icon('volume_up') ?></button>
                 <div class="casino-wheel" aria-hidden="true">
-                    <div class="casino-wheel__disc" data-wheel></div>
-                    <span class="casino-wheel__num" data-wheel-num>?</span>
+                    <canvas data-wheel></canvas>
+                    <span class="casino-wheel__num" data-wheel-num hidden></span>
                 </div>
                 <p class="casino-result" data-result="roulette" role="status"></p>
                 <div class="casino-board" role="group" aria-label="賭ける場所">
@@ -126,7 +145,7 @@ render_header('アビーカジノ', 'tools');
                     <?= $spot('odd', null, '奇数', 'casino-spot--third', '2倍') ?>
                     <?= $spot('high', null, '19〜36', 'casino-spot--third', '2倍') ?>
                 </div>
-                <p class="casino-sum">数字は36倍 / 合計 <b data-roulette-sum>0</b> アビー</p>
+                <p class="casino-sum">数字は36倍 / 合計 <?= abby_coin() ?> <b data-roulette-sum>0</b></p>
                 <div class="casino-actions">
                     <button type="button" class="btn" data-act="undo">1つ戻す</button>
                     <button type="button" class="btn" data-act="clear">すべて取り消す</button>
@@ -202,6 +221,7 @@ render_header('アビーカジノ', 'tools');
     <section class="casino-pane" data-pane="inventory" aria-label="持ち物" data-inventory hidden></section>
 
     <section class="casino-pane" data-pane="ranking" aria-label="ランキング" hidden>
+        <p class="casino-plate" aria-hidden="true">HIGH ROLLERS</p>
         <div class="game-ranking card casino-ranking">
             <div class="tabs game-ranking__tabs" role="tablist" aria-label="ランキングの種類">
                 <?php foreach (['total' => '総資産', 'worst' => 'ワースト', 'month' => '今月', 'best' => 'ベスト'] as $key => $label): ?>
@@ -216,16 +236,17 @@ render_header('アビーカジノ', 'tools');
     </section>
 
     <?= sheet_open('casino-rates', 'ほかのゲームでもらえるアビー', true) ?>
-        <p>今日はあと <b><?= number_format(casino_reward_left(db(), $uid)) ?></b> アビー</p>
+        <p>上限なしのゲームを除いて、今日はあと <span class="abby-amount"><?= abby_coin() ?> <b><?= number_format(casino_reward_left(db(), $uid)) ?></b></span></p>
         <ul class="casino-rates">
             <?php $double = casino_double_game(date('Y-m-d')); ?>
             <?php foreach (casino_games() as $key => $g): ?>
                 <li>
                     <span><a href="<?= h($g['href']) ?>"><?= h($g['name']) ?></a><?php if ($key === $double): ?> <span class="tag tag--mine">今日は2倍</span><?php endif; ?></span>
-                    <span><?= h($g['text']) ?><small class="muted">最大 <?= number_format(min(CASINO_REWARD_DAY, $g['max'] * ($key === $double ? 2 : 1))) ?></small></span>
+                    <span><?= casino_rate_text($g) ?><small class="muted"><?= $g['max'] === null ? '上限なし' : '最大 ' . number_format(min(CASINO_REWARD_DAY, $g['max'] * ($key === $double ? 2 : 1))) ?></small></span>
                 </li>
             <?php endforeach; ?>
         </ul>
+        <p>カジノの参加報酬は1分で <span class="abby-amount"><?= abby_coin() ?> <?= number_format(CASINO_PLAY_RATE * 60) ?></span>、1日 <?= number_format(CASINO_PLAY_DAY) ?> まで</p>
     <?= sheet_close() ?>
 
     <?= sheet_open('casino-repay', '返済', true) ?>
@@ -243,5 +264,8 @@ render_header('アビーカジノ', 'tools');
         <p class="muted" data-who-empty>持ち物がありません</p>
     <?= sheet_close() ?>
 </div>
+<script src="<?= asset_url('assets/playing_cards.js') ?>" defer></script>
+<script src="<?= asset_url('assets/casino_slot.js') ?>" defer></script>
+<script src="<?= asset_url('assets/casino_roulette.js') ?>" defer></script>
 <script src="<?= asset_url('assets/casino.js') ?>" defer></script>
 <?php render_footer();

@@ -17,6 +17,8 @@ CREATE TABLE casino_account (
     bonus_on   DATE            NULL,             -- 毎日ボーナスを最後に受け取った日
     reward_on  DATE            NULL,             -- reward_sum の日
     reward_sum INT UNSIGNED    NOT NULL DEFAULT 0, -- その日のほかのゲームの報酬の合計
+    play_at    INT UNSIGNED    NOT NULL DEFAULT 0, -- 参加報酬を最後に付けた時刻（UNIX 秒）
+    play_sum   INT UNSIGNED    NOT NULL DEFAULT 0, -- その日の参加報酬の合計
     updated_at DATETIME        NOT NULL,
     PRIMARY KEY (user_id),
     CONSTRAINT fk_casino_account_user FOREIGN KEY (user_id) REFERENCES user_account (user_id) ON UPDATE CASCADE ON DELETE CASCADE

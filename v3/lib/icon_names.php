@@ -317,6 +317,8 @@ return [
     'view_timeline',
     'visibility',
     'visibility_off',
+    'volume_off',
+    'volume_up',
     'warning',
     'web',
     'zoom_in',

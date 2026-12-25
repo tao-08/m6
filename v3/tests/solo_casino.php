@@ -6,7 +6,7 @@ require_once __DIR__ . '/../lib/casino.php';
 
 echo "アビーカジノ\n";
 
-// スロット: 重み通りに並べた 20 コマ × 3 リールの全 8000 通り
+// スロット: 重み通りに並べた 26 コマ × 3 リールの全 17576 通り
 $strip = [];
 foreach (CASINO_SLOT as $id => [$weight]) {
     $strip = array_merge($strip, array_fill(0, $weight, $id));
@@ -19,8 +19,8 @@ foreach ($strip as $a) {
         }
     }
 }
-check('スロット: 重みの合計と還元率', [count($strip), $sum], [20, 7585]);
-check('スロット: pick 2つは等倍、ほかの2つは0', [casino_slot_payout(['pick', 'mic', 'pick'], 100), casino_slot_payout(['mic', 'mic', 'pick'], 100)], [100, 0]);
+check('スロット: 重みの合計と還元率', [count($strip), $sum], [26, 16655]);
+check('スロット: チェリー2つは等倍、ほかの2つは0', [casino_slot_payout(['cherry', 'bell', 'cherry'], 100), casino_slot_payout(['bell', 'bell', 'cherry'], 100)], [100, 0]);
 check('スロット: 引いた絵柄', array_diff(casino_slot_spin(), array_keys(CASINO_SLOT)), []);
 
 // ルーレット: どの賭け方も 37 通りの合計が 36 倍
@@ -123,19 +123,22 @@ foreach (range(2, 14) as $r) {
 check('どの数字・側でも期待値 0.97', $worst < 0.00001, true);
 
 // ほかのゲームの報酬
-check('報酬: 0点以下は0、100〜上限に丸める', array_map(static fn($a) => casino_reward_amount('block', $a, 0, false), [-5, 0, 1, 40000, 1000000]), [0, 0, 100, 3200, 10000]);
+check('報酬: 0点以下は0、最低100、ブロックパズルは上限なし', array_map(static fn($a) => casino_reward_amount('block', $a, 0, false), [-5, 0, 1, 300000, 1000000]), [0, 0, 100, 24000, 80000]);
 check('報酬: ゲームごとの倍率', [casino_reward_amount('intro', 6000, 0, false), casino_reward_amount('mines', 26667, 0, false), casino_reward_amount('reversi', 6000, 0, false),
     casino_reward_amount('daifugo', 1, 0, false), casino_reward_amount('daifugo', 3600, 0, false), casino_reward_amount('daifugo', 30000, 0, false), casino_reward_amount('gakkiya', 3000, 0, false)], [1500, 2666, 7200, 100, 3600, 20000, 3000]);
-check('報酬: 2倍の日は丸めたあとに2倍', [casino_reward_amount('block', 1, 0, true), casino_reward_amount('block', 1000000, 0, true), casino_reward_amount('block', 1000000, 25000, true)], [200, 20000, 5000]);
+check('報酬: 2倍の日は丸めたあとに2倍', [casino_reward_amount('block', 1, 0, true), casino_reward_amount('intro', 1000000, 0, true), casino_reward_amount('intro', 1000000, 25000, true), casino_reward_amount('block', 1000000, 30000, true)], [200, 10000, 5000, 160000]);
 $cycle = array_map(static fn($i) => casino_double_game(date('Y-m-d', strtotime("2026-12-25 +$i day"))), range(0, count(casino_games()) - 1));
 sort($cycle);
 $gameKeys = array_keys(casino_games());
 sort($gameKeys);
 check('2倍のゲームは毎日替わり、ひと回りで全部に当たる', $cycle, $gameKeys);
-check('報酬: 1日の残り枠で切る', [casino_reward_amount('block', 90000, 28000, false), casino_reward_amount('block', 1, 29950, false), casino_reward_amount('block', 1, 30000, false), casino_reward_amount('block', 1, 31000, false)], [2000, 50, 0, 0]);
+check('報酬: 1日の残り枠で切る', [casino_reward_amount('intro', 90000, 28000, false), casino_reward_amount('intro', 1, 29950, false), casino_reward_amount('intro', 1, 30000, false), casino_reward_amount('intro', 1, 31000, false)], [2000, 50, 0, 0]);
 check('報酬の返事は本人の分だけ', [casino_abby_view(['abby' => ['key' => 'k', 'by' => [10 => 500, 20 => 0]]], 10), casino_abby_view(['abby' => ['key' => 'k', 'by' => [10 => 500]]], 20),
     casino_abby_view([], 10), casino_abby(0, 'k')], [['abby' => ['n' => 500, 'key' => 'k']], [], [], []]);
-check('商品は29点で、スロットの絵柄 muff strat centaur を含む', [count(CASINO_ITEMS), isset(CASINO_ITEMS['muff'], CASINO_ITEMS['strat'], CASINO_ITEMS['centaur'])], [29, true]);
+check('商品は46点で、fuzzface strat centaur を含む', [count(CASINO_ITEMS), isset(CASINO_ITEMS['fuzzface'], CASINO_ITEMS['strat'], CASINO_ITEMS['centaur'])], [46, true]);
+
+check('参加報酬: 秒数に応じ、1勝負は30秒分まで', array_map(static fn($s) => casino_play_amount($s, 0), [-5, 0, 5, 30, 9999]), [0, 0, 90, 540, 540]);
+check('参加報酬: 1日の上限', [casino_play_amount(30, 59900), casino_play_amount(30, 60000)], [100, 0]);
 
 // マフ避け
 foreach (CASINO_MUFF_COUNTS as $m) {

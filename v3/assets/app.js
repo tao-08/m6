@@ -224,13 +224,32 @@ async function apiPost(url, body, fallback, opts) {
   return json;
 }
 
+/** 文中の「1,000 アビー」を、コインと数字に置き換えた要素の並びにする */
+function abbyText(text) {
+  return text.split(/([-+]?[\d,.]+ アビー)/).map((part) => {
+    if (!part.endsWith(' アビー') || part === ' アビー') return part;
+    const box = document.createElement('span');
+    box.className = 'abby-amount';
+    const coin = document.createElement('span');
+    coin.className = 'abby-coin';
+    coin.setAttribute('role', 'img');
+    coin.setAttribute('aria-label', 'アビー');
+    box.append(coin, ' ' + part.slice(0, -4));
+    return box;
+  });
+}
+
 /** ほかのゲームでもらったアビーを知らせる。同じ勝負の返事が何度届いても1回だけ */
 function abbyToast({ n, key }) {
   try {
     if (sessionStorage.getItem('abby:' + key)) return;
     sessionStorage.setItem('abby:' + key, '1');
   } catch (e) { /* 保存できない設定 */ }
-  flashToast(`+${n.toLocaleString()} アビー`);
+  const toast = document.createElement('div');
+  toast.className = 'flash flash--success';
+  toast.setAttribute('role', 'status');
+  toast.append(...abbyText(`+${n.toLocaleString()} アビー`));
+  showToast(toast);
 }
 
 /** 音を一瞬（ms）でフェードアウトしてから止める。フェード中に止め直す・鳴らし直すときは cancelFade で音量を戻す */
