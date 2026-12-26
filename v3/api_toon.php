@@ -44,7 +44,7 @@ try {
             }
             $pdo->beginTransaction(); // 失敗したら例外になり、開始の記録は残る
             toon_add($pdo, $userId, $points);
-            $abby = casino_reward($pdo, $userId, 'toon', $points);
+            $abby = casino_reward($pdo, $userId, 'toon', casino_typical('toon', $_SESSION['toon']['level']));
             $pdo->commit();
             unset($_SESSION['toon']); // 同じ人の通信はセッションのロックで1つずつ進むので、二重には足されない
             api_ok(['points' => $points] + toon_rankings($pdo, $userId) + casino_abby($abby));

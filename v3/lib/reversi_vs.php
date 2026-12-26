@@ -50,9 +50,10 @@ function rvv_finish(array $s, int $winner, string $reason): array
     $s['phase'] = 'end';
     $s['result'] = ['winner' => $winner, 'reason' => $reason, 'black' => $black, 'white' => $white,
         'score' => $score, 'best' => false, 'month_best' => false];
-    // 最後まで打たない終局（降参など）は点数のまま。新しい式だと、始めてすぐの降参で上限近くもらえる
+    // 最後まで打たない終局（降参など）は石の差に比例。始めてすぐの降参で満額にならないように
     $s['result']['reward'] = $reason === 'count' && $winner !== 0
-        ? rv_reward_pt($s['power'][3 - $winner], abs($black - $white)) : $score;
+        ? casino_reversi_pt(2, abs($black - $white))
+        : ($winner === 0 ? 0 : min(casino_reversi_pt(2, max(1, abs($black - $white))), (int)round(casino_typical('reversi', 2) * max(1, abs($black - $white)) / 20)));
     return $s;
 }
 
@@ -63,6 +64,7 @@ function rvv_move(array $s, int $at, int $now): array
     $s['board'] = rv_put($s['board'], $side, $at);
     $s['last'] = $at;
     $s['pass'] = null;
+    $s['active'] = ($s['active'] ?? 0) + min(PLAY_IDLE_SEC * 1000, $now - $s['at']);
     $s['at'] = $now;
     $s['n']++;
     if (rv_legal($s['board'], 3 - $side)) {
@@ -184,6 +186,9 @@ function rvv_save(PDO $pdo, int $roomId, array $room, array $state): array
             if ($st->fetchColumn()) {
                 [$state['result']['best'], $state['result']['month_best']] = solo_save_best($pdo, 'reversi', $uid, $score);
             }
+        }
+        if ($state['result']['reason'] === 'count') {
+            play_log($pdo, 'reversi', 'vs', ($state['active'] ?? 0) / 1000);
         }
         $scores = [];
         foreach ($state['seats'] as $side => $uid) {

@@ -23,8 +23,6 @@ check('相手が打てなければパス', [array_column($steps, 'pass'), $over]
 [, $steps, $over] = rv_turn(rv_put($pass, 1, 0), 1, 58);
 check('両者とも打てなければ終局', [count($steps), $over], [1, true]);
 check('点数（勝ち・負け・引き分け）', [rv_score(3, 40, 24), rv_score(3, 24, 40), rv_score(2, 32, 32)], [4800, 0, 0]);
-check('アビーの元の点（20石差は点数と同じ・石の差の影響は小さい・負けは0）',
-    [rv_reward_pt(3, 20), rv_reward_pt(3, 2), rv_reward_pt(3, 30), rv_reward_pt(3, 0), rv_reward_pt(3, -5)], [rv_score(3, 42, 22), 4650, 6750, 0, 0]);
 $after = rv_put($start, 1, 19);
 check('CPU の手はどの強さでも合法', array_map(static fn($l) => in_array(rv_cpu($after, $l), rv_legal($after, 2), true), [1, 2, 3, 4]), [true, true, true, true]);
 // 普通: 黒丸の内側に打てればそこに、角が取れれば角に打つ

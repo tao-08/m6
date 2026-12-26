@@ -13,6 +13,8 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/ranking.php';
+require_once __DIR__ . '/mines.php';
+require_once __DIR__ . '/playtime.php';
 
 const CASINO_START = 10000;
 const CASINO_BONUS = 1000;
@@ -25,16 +27,47 @@ const CASINO_PLAY_RATE = 18; // 1秒あたり
 const CASINO_PLAY_GAP = 30;  // 1勝負で数える秒数の上限
 /** アビーがもらえるほかのゲーム。額は 点数 × rate を CASINO_REWARD_MIN〜max に丸める。pt と abby は画面に出す「○pt＝コイン○」（abby が空なら1アビー、pt が null なら順位で決まる）。
  *  max は1回の上限（null は上限なし）。1日の上限はない。
- *  短く終わるゲームほど、1分あたりの額が低くなるように決めている */
+ *  額は「ふつうの腕で CASINO_MINUTES 分遊ぶと 1分あたり CASINO_PER_MIN × 強さの倍率」になるように決めている */
 const CASINO_GAMES = [
-    'block' => ['name' => 'ブロックパズル', 'href' => 'block', 'rate' => 0.08, 'max' => null, 'pt' => '1', 'abby' => '0.08'],
-    'intro' => ['name' => 'イントロクイズ', 'href' => 'intro', 'rate' => 0.25, 'max' => 5000, 'pt' => '1', 'abby' => '0.25'],
-    'mines' => ['name' => 'マフスイーパー', 'href' => 'mines', 'rate' => 0.1, 'max' => 10000, 'pt' => '1', 'abby' => '0.1'],
-    'reversi' => ['name' => 'リバーシ', 'href' => 'reversi', 'rate' => 1.2, 'max' => 10000, 'pt' => null, 'label' => '勝ちで ', 'abby' => '600〜10,000'],
-    'daifugo' => ['name' => '大富豪', 'href' => 'daifugo', 'rate' => 1, 'max' => 20000, 'pt' => '1', 'abby' => '1.2〜2'], // ゲーム数で決まる倍率は dfg_save が掛ける
-    'gakkiya' => ['name' => '楽器屋バイト', 'href' => 'gakkiya', 'rate' => 1, 'max' => 3000, 'pt' => null, 'abby' => '500〜3,000'], // 点数 = GKY_ABBY の額
-    'toon' => ['name' => 'スプラッシュトゥーン', 'href' => 'music_toon', 'rate' => 300, 'max' => 4500, 'pt' => '1', 'abby' => '300'], // 点数 = TOON_POINTS。勝ちだけ
+    'block' => ['name' => 'ブロックパズル', 'href' => 'block', 'rate' => 0.18, 'max' => null, 'pt' => '1', 'abby' => '0.18'],
+    'intro' => ['name' => 'イントロクイズ', 'href' => 'intro', 'rate' => 0.3, 'max' => 5000, 'pt' => '1', 'abby' => '0.3'],
+    'mines' => ['name' => 'マフスイーパー', 'href' => 'mines', 'rate' => 1, 'max' => 60000, 'pt' => null, 'label' => 'クリアで ', 'abby' => '1,320〜33,000'], // 点数 = casino_mines_pt
+    'reversi' => ['name' => 'リバーシ', 'href' => 'reversi', 'rate' => 1, 'max' => 16000, 'pt' => null, 'label' => '勝ちで ', 'abby' => '2,000〜15,000'], // 点数 = casino_reversi_pt
+    'daifugo' => ['name' => '大富豪', 'href' => 'daifugo', 'rate' => 3, 'max' => 60000, 'pt' => '1', 'abby' => '3'],
+    'gakkiya' => ['name' => '楽器屋バイト', 'href' => 'gakkiya', 'rate' => 1, 'max' => 12000, 'pt' => null, 'abby' => '900〜11,000'], // 点数 = GKY_ABBY を強さに合わせた額
+    'toon' => ['name' => 'スプラッシュトゥーン', 'href' => 'music_toon', 'rate' => 1, 'max' => 6600, 'pt' => null, 'label' => '勝ちで ', 'abby' => '1,760〜6,600'], // 点数 = casino_typical。勝ちだけ
 ];
+
+const CASINO_PER_MIN = 1100;
+/** ゲーム1回の想定時間（分）。実際の時間は admin_playtime.php で見る */
+const CASINO_MINUTES = ['block' => 5, 'intro' => 1.5, 'mines' => [1 => 1.5, 2 => 5, 3 => 10], 'reversi' => 3, 'daifugo' => 4, 'gakkiya' => 3.5, 'toon' => 2];
+/** 強さの倍率。無いゲーム・強さは 1 */
+const CASINO_MULT = [
+    'mines' => [1 => 0.8, 2 => 1, 3 => 3],
+    'reversi' => [1 => 0.8, 2 => 1, 3 => 1.6, 4 => 3],
+    'gakkiya' => ['easy' => 0.8, 'normal' => 1, 'hard' => 1.6],
+    'toon' => ['easy' => 0.8, 'normal' => 1, 'hard' => 1.6, 'max' => 3],
+];
+
+/** ふつうの成績で1回遊んだときの額 */
+function casino_typical(string $game, int|string $level = ''): int
+{
+    $min = CASINO_MINUTES[$game];
+    return (int)round(CASINO_PER_MIN * (is_array($min) ? $min[$level] : $min) * (CASINO_MULT[$game][$level] ?? 1));
+}
+
+/** リバーシの勝ちの額。石の差の影響は小さくしてある（20石差で casino_typical と同じ） */
+function casino_reversi_pt(int $level, int $diff): int
+{
+    return $diff > 0 ? (int)round(casino_typical('reversi', $level) * ($diff + 60) / 80) : 0;
+}
+
+/** マインスイーパーの勝ちの額。想定時間でクリアすると casino_typical。点数と同じ形で、速いほど多い */
+function casino_mines_pt(int $level, float $seconds): int
+{
+    $par = MINES_LEVELS[$level]['par'];
+    return (int)round(casino_typical('mines', $level) * ($par + CASINO_MINUTES['mines'][$level] * 60) / ($par + max(0.0, $seconds)));
+}
 
 /** 絵柄 => [10万回のうち3つ揃いになる回数, 倍率] */
 const CASINO_SLOT = ['cherry' => [4000, 5], 'lemon' => [2500, 7], 'watermelon' => [1200, 10], 'bell' => [600, 15], 'rat' => [350, 20], 'sansamp' => [200, 22],

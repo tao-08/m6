@@ -685,12 +685,18 @@
       raf = requestAnimationFrame(frame);
     }
 
+    let lastInput = performance.now();
+    for (const type of ['keydown', 'pointerdown', 'pointermove']) {
+      document.addEventListener(type, () => { lastInput = performance.now(); }, { capture: true, passive: true });
+    }
+
     function frame(now) {
       raf = 0;
       if (state !== 'playing') return;
       const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); // 長く止まったあと一気に進まないよう、1 回で進めるのは 0.1 秒まで
       last = now;
       keyRepeat(dt);
+      if (now - lastInput < 20000) game.played = (game.played || 0) + dt; // 20秒を超える無操作は数えない（lib/playtime.php と同じ）
       game.update(dt, softKey);
       render();
       if (game.over) { finish(); return; }
@@ -738,7 +744,7 @@
       btnRetry.hidden = true;
       res.rank.textContent = '…';
       try {
-        const r = await post({ score: g.score, lines: g.lines, level: g.level });
+        const r = await post({ score: g.score, lines: g.lines, level: g.level, seconds: Math.round(g.played || 0) });
         if (g !== game || state !== 'over') { renderRanking(r); return; } // 送信中に再開始された
         res.best.textContent = Ranking.bestText(r);
         res.best.hidden = !res.best.textContent;

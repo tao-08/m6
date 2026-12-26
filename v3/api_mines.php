@@ -93,6 +93,7 @@ try {
             $now = microtime(true);
             $g['mines'] ??= mines_place($w, $h, $count, $cells[0]);
             $g['started_at'] ??= $now;
+            play_tick($g, $now);
             $new = mines_open($g['mines'], $w, $h, $g['opened'], $cells);
             $g['opened'] += $new;
             $hit = null;
@@ -112,7 +113,8 @@ try {
                 if ($won) {
                     $pdo->beginTransaction();
                     [$best, $monthBest] = solo_save_best($pdo, 'mines', $userId, $score);
-                    $abby = casino_reward($pdo, $userId, 'mines', $score);
+                    $abby = casino_reward($pdo, $userId, 'mines', casino_mines_pt($g['level'], $seconds));
+                    play_log($pdo, 'mines', $g['level'], $g['active']);
                     $pdo->commit();
                 }
                 $g['over'] = true;

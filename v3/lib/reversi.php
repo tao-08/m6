@@ -107,12 +107,6 @@ function rv_score(int $level, int $black, int $white): int
     return max(0, $black - $white) * $level * 100;
 }
 
-/** 勝ちのアビーの元になる点（アビー = これ × CASINO_GAMES の rate）。順位の点より石の差の影響が小さい。20石差で点数と同じ */
-function rv_reward_pt(int $level, int $diff): int
-{
-    return $diff > 0 ? ($diff + 60) * $level * 25 : 0;
-}
-
 /** $side から見た盤の良さ（位置の重み + 打てる場所の数の差） */
 function rv_eval(array $b, int $side): int
 {

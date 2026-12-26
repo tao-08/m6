@@ -5,7 +5,7 @@
  * =====================================================================
  *  ゲームオーバーになったら、JavaScript（assets/block.js）が fetch() で呼ぶ。
  *
- *  リクエスト（POST, JSON）:  {"score": 12345, "lines": 31, "level": 4}
+ *  リクエスト（POST, JSON）:  {"score": 12345, "lines": 31, "level": 4, "seconds": 240}
  *  レスポンス（JSON）      :  {"best": true,                     ← ベストスコア（月を問わない自己ベスト）を更新したか
  *                              "month_best": true,               ← 今月の自己ベストを更新したか
  *                              "ranking": [{rank,name,score,lines,level,me,fold}, …],  ← ベストスコア。記録のある全員
@@ -85,6 +85,9 @@ try {
         }
     }
     $abby = casino_reward($pdo, $userId, 'block', $score);
+    if (is_int($body['seconds'] ?? null)) { // 画面が数えた時間（一時停止は含まない）。平均を見るためだけに使う
+        play_log($pdo, 'block', '', $body['seconds']);
+    }
     $pdo->commit();
     $rankings = block_rankings($pdo, $userId);
 } catch (PDOException $e) {

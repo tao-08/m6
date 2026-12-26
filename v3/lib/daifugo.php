@@ -992,6 +992,9 @@ function dfg_save(PDO $pdo, int $roomId, array $room, array &$state): int
 {
     $v = $room['v'] + 1;
     $ended = $state['phase'] === 'end' && $room['state']['phase'] !== 'end';
+    if (isset($state['at'], $room['state']['at'])) { // 遊んでいた時間（ms）。手の間が空いた分は数えない
+        $state['active'] = ($state['active'] ?? 0) + min(PLAY_IDLE_SEC * 1000, max(0, $state['at'] - $room['state']['at']));
+    }
     if ($ended) {
         $gains = dfg_month_gains($state);
         $scores = [];
@@ -999,10 +1002,11 @@ function dfg_save(PDO $pdo, int $roomId, array $room, array &$state): int
         foreach ($state['seats'] as $seat => $uid) {
             if ($uid !== null) {
                 $points[$uid] = (int)$state['points'][$seat];
-                $scores[$uid] = max(1, (int)round($state['points'][$seat] * (1 + 0.2 * $state['games']))); // 長い対戦ほど倍率が高い。0点でも最低額
+                $scores[$uid] = max(1, (int)$state['points'][$seat]); // 0点でも最低額
             }
         }
         $state['abby'] = casino_reward_many($pdo, 'daifugo', $scores, $points);
+        play_log($pdo, 'daifugo', '', ($state['active'] ?? 0) / 1000 / $state['games']); // 1ゲームあたり
     }
     $pdo->prepare('UPDATE daifugo_room SET version = ?, phase = ?, state = ?, updated_at = NOW() WHERE room_id = ?')
         ->execute([$v, $state['phase'], json_encode($state, JSON_THROW_ON_ERROR), $roomId]);
