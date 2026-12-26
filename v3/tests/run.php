@@ -1611,7 +1611,7 @@ check('答えが空なら回す', gemini_decision_pick([], 3), null);
 
 echo "大富豪\n";
 require_once __DIR__ . '/../lib/daifugo.php';
-$dfgOn = array_merge(array_fill_keys(array_keys(DFG_RULES), true), ['yagiri_nokaidan' => false, 'kinshi_spade3' => false, 'blind' => false]);
+$dfgOn = array_merge(array_fill_keys(array_keys(DFG_RULES), true), ['yagiri_nokaidan' => false, 'kinshi_spade3' => false, 'blind' => false, 'start_loser' => false, 'start_renmei' => false]);
 // 札は「スート*13 + 強さ」。♠: 0=3, 1=4, 2=5, 5=8, 8=J, 12=2 / ♥は +13 / 52・53 = ジョーカー
 $dfg = static fn(array $hands, array $over = []) => $over + ['phase' => 'play', 'at' => 0, 'games' => 3, 'game' => 1, 'rules' => $dfgOn, 'seats' => [1, null, null, null],
     'hands' => $hands, 'points' => [0, 0, 0, 0], 'prev' => null, 'place' => [null, null, null, null], 'passed' => [false, false, false, false],
@@ -1621,7 +1621,7 @@ $h = [[0, 20], [1, 21], [2, 22], [3, 23]];
 check('組: ジョーカーは数字の代わり', dfg_combos([4, 52], true, false), [['type' => 'set', 'rank' => 4, 'n' => 2]]);
 check('組: ジョーカーだけは 13', dfg_combos([52, 53], true, false)[0]['rank'], 13);
 check('階段: 穴埋め', dfg_combos([2, 4, 52], true, false), [['type' => 'seq', 'rank' => 2, 'n' => 3]]);
-check('階段: 余りは強い側、端なら反対側、革命中は下へ', [dfg_combos([4, 5, 52], true, false)[0]['rank'], dfg_combos([11, 12, 52], true, false)[0]['rank'], dfg_combos([4, 5, 52], true, true)[0]['rank']], [4, 10, 3]);
+check('階段: 余りは強い側（一番強い札の外も可）、革命中は下へ', [dfg_combos([4, 5, 52], true, false)[0]['rank'], dfg_combos([11, 12, 52], true, false)[0]['rank'], dfg_combos([4, 5, 52], true, true)[0]['rank']], [4, 11, 3]);
 check('階段: 届かない・別スート・オフはだめ', [dfg_combos([0, 3, 52], true, false), dfg_combos([0, 1, 15], true, false), dfg_combos([0, 1, 2], false, false)], [[], [], []]);
 $f = $dfg($h, ['field' => ['cards' => [5], 'by' => 3, 'type' => 'set', 'rank' => 5, 'n' => 1]]);
 check('強さ: 上だけ・革命で逆・11バックで戻る', [dfg_judge([6], $f) !== null, dfg_judge([4], $f), dfg_judge([4], ['rev' => true] + $f) !== null, dfg_judge([4], ['rev' => true, 'back' => true] + $f)], [true, null, true, null]);
@@ -1719,6 +1719,23 @@ check('禁止上がり: ♠3の1枚と8を含む階段', [
 ], [true, false, false, false]);
 $s = dfg_deal(['games' => 1, 'rules' => ['blind' => true] + $dfgOn, 'seats' => [1, null, null, null], 'game' => 1, 'points' => [0, 0, 0, 0], 'prev' => null, 'start' => 0], 0);
 check('ブラインドカード: 13枚ずつ・ジョーカーは抜かない', [array_map('count', $s['hands']), count(array_intersect([52, 53], array_merge(...$s['hands'])))], [[13, 13, 13, 13], 2]);
+$top = static fn(array $cards, bool $rev = false) => dfg_top(dfg_combos($cards, true, $rev)[0], $rev);
+check('最強の組: A-2-JK・革命中の3-4-JK・ジョーカー2枚・6枚', [
+    $top([11, 12, 52]), $top([0, 1, 52], true), $top([52, 53]), $top([4, 17, 30, 43, 52, 53]), $top([10, 11, 12]), $top([4, 5, 52]),
+], [true, true, true, true, false, false]);
+$renmei = ['start_loser' => true, 'start_renmei' => true] + $dfgOn;
+check('ゲーム開始: 最初は最初の席、次から大貧民', [
+    dfg_starter(['rules' => $renmei, 'prev' => null, 'hands' => [[], [26], [], []]]), dfg_starter(['rules' => $renmei, 'prev' => [1, 2, 4, 3], 'hands' => [[26], [], [], []]]),
+    dfg_starter(['rules' => $dfgOn, 'prev' => null, 'hands' => [[], [26], [], []]]),
+], [0, 2, 1]);
+$sw4 = $dfg([[0, 1, 26], [3, 4, 6], [7, 8, 21], [10, 11, 52]], ['phase' => 'swap', 'seats' => [1, 2, 3, 4], 'prev' => [1, 2, 3, 4], 'swap' => [null, null, null, null], 'turn' => null]);
+check('交換: 下位は強い札しか渡せない', [dfg_act($sw4, 3, 'swap', [10, 52], 1), dfg_tribute([7, 8, 21], 1)], ['強い札から渡してください', [[], [8, 21]]]);
+foreach ([[0, [0, 1]], [1, [3]], [2, [21]], [3, [11, 52]]] as [$seat, $give]) {
+    $sw4 = dfg_act($sw4, $seat, 'swap', $give, 5);
+}
+check('交換: 下位が選んだマークを渡す', [$sw4['phase'], $sw4['got'][1], $sw4['sent'][2], $sw4['sent'][0], $sw4['got'][0]], ['play', [21], [21], [0, 1], [11, 52]]);
+$fx = dfg_fx([], ['type' => 'give', 'by' => 0, 'to' => 1, 'hits' => [0 => [5, 6]]])['fx'];
+check('渡した札の中身は本人と相手だけ', array_map(static fn($me) => dfg_fx_view($fx, $me)['cards'], [0, 1, 2, null]), [[5, 6], [5, 6], [], []]);
 // ---- 7渡し・10捨て
 $s = $dfgPlay($dfg([[4, 20, 21], ...$rest], ['seats' => [1, 2, null, null]]), [4]);
 check('7渡し: 選ぶのを待つ', [$s['turn'], $s['field']['cards'], $s['todo']['give'], $s['at'], $s['last']['note']], [0, [4], 1, 100, '7渡し']);
@@ -1732,7 +1749,7 @@ check('観戦: 手札は見るを選んだときだけ、席にいる人には�
 check('view: todo は本人だけ', [$v['todo'], $v['playable'], $v['can_pass'], $v2['todo']], [['type' => 'give', 'n' => 1], [20, 21], false, null]);
 $g = dfg_act($s, 0, 'give', [21], 200);
 check('7渡し: 次の人に渡して got に入る', [$g['hands'][0], $g['hands'][1], $g['got'][1], $g['turn'], $g['todo']], [[20], [1, 40, 21], [21], 1, null]);
-check('view: 渡した札は本人と相手にしか見えない', [dfg_view($g, $dfgPl, 2, 200)['got'], preg_match('/\b21\b/', json_encode(array_diff_key(dfg_view($g, $dfgPl, 1, 200), ['rules' => 0])))], [[21], 0]);
+check('view: 渡した札は本人と相手にしか見えない', [dfg_view($g, $dfgPl, 2, 200)['got'], preg_match('/\b21\b/', json_encode(array_diff_key(dfg_view($g, $dfgPl, 1, 200), ['rules' => 0, 'fx' => 0])))], [[21], 0]);
 $t = dfg_step($s, 30100, [false, false, false, false]);
 check('7渡し: 時間切れは弱い札を渡す', [dfg_step($s, 30099, [false, false, false, false]), $t['hands'][0], $t['turn']], [null, [21], 1]);
 $s = $dfgPlay($dfg([[4, 17, 20], ...$rest], ['passed' => [false, true, false, false]]), [4, 17]);
@@ -1859,7 +1876,7 @@ for ($t = 0; $t < 100; $t++) {
             break;
         }
     }
-    if ($s === null || $s['phase'] !== 'end' || $s['game'] !== 5 || array_sum($s['points']) !== 30000) {
+    if ($s === null || $s['phase'] !== 'end' || $s['game'] !== 5 || array_sum($s['points']) !== 31000) {
         $dfgBad++;
     }
 }

@@ -38,11 +38,14 @@ $rules = [
     'blind' => ['ブラインド', '2枚を伏せて抜き、残りを配ります。', false],
     'yagiri_nokaidan' => ['階段は8切りなし', '8を含む階段では場が流れません。', false],
     'kinshi_spade3' => ['♠3上がり禁止', '最後に♠3を1枚で出すと、最下位になります。', false],
+    'start_loser' => ['大貧民から開始', '♦3：毎ゲーム♦3の人から。大貧民：2ゲーム目から大貧民。連盟式：最初は部屋を作った人、次から大貧民。', false],
+    'start_renmei' => ['最初は作った人', '1ゲーム目は部屋を作った人から始めます。', false],
 ];
 // 3つから選ぶルール。キー => [上乗せのキー, 選択肢]
 $segments = [
-    'yagiri' => ['yagiri_nokaidan', ['なし', 'あり', '階段は除く']],
-    'kinshi' => ['kinshi_spade3', ['なし', 'あり', '♠3も禁止']],
+    'yagiri' => ['yagiri_nokaidan', ['なし', 'あり', '階段は除く'], '8切り'],
+    'kinshi' => ['kinshi_spade3', ['なし', 'あり', '♠3も禁止'], '禁止上がり'],
+    'start_loser' => ['start_renmei', ['♦3', '大貧民', '連盟式'], 'ゲーム開始'],
 ];
 
 render_header('大富豪', 'tools');
@@ -74,12 +77,12 @@ render_header('大富豪', 'tools');
 <?= sheet_open('dfg-create', '部屋を作成') ?>
 <form id="dfg-create-form">
     <div class="tabs tabs--filter" role="radiogroup" aria-label="ゲーム数">
-        <?php foreach ([1, 3, 5] as $n): ?>
+        <?php foreach (DFG_GAMES as $n): ?>
             <label class="tab"><input type="radio" name="games" value="<?= $n ?>"<?= $n === 3 ? ' checked' : '' ?>><?= $n ?>ゲーム</label>
         <?php endforeach; ?>
     </div>
-    <button type="button" class="btn btn--sm" data-preset="kaidan spade3 shibari miyako blind yagiri yagiri_nokaidan kinshi kinshi_spade3">連盟公式ルール</button>
-    <?php foreach ($segments as $key => [$extra, $choices]): [$label, $help, $on] = $rules[$key]; ?>
+    <button type="button" class="btn btn--sm" data-preset="kaidan spade3 shibari miyako blind yagiri yagiri_nokaidan kinshi kinshi_spade3 start_loser start_renmei" data-games="4">大富豪連盟公式ルール</button>
+    <?php foreach ($segments as $key => [$extra, $choices, $label]): [, $help, $on] = $rules[$key]; ?>
         <div class="dfg-seg">
             <span><?= h($label) ?></span>
             <button type="button" class="info-tip" <?= tip_attr($help) ?> aria-label="<?= h($label) ?>の説明"><?= icon('info') ?></button>
