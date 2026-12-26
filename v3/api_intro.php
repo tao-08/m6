@@ -121,6 +121,7 @@ try {
                 'current' => 0,
                 'score'   => 0,
                 'correct' => 0,
+                'seen'    => microtime(true),
                 'broken'  => 0,
                 'used'    => array_column($questions, 'key'), // 出した曲（差し替えで同じ曲を出さない）
             ];
@@ -140,6 +141,7 @@ try {
                 fail(400, '回答済みです');
             }
             $q['revealed_at'] ??= microtime(true); // 2 回目以降は記録し直さない（遅らせて有利にならないように）
+            play_tick($r, microtime(true));
             $choices = $q['choices'];
             unset($q);
             $_SESSION['intro'] = $r;
@@ -162,6 +164,7 @@ try {
             $source = $q['source'];
             $trackId = $q['track_id'];
             unset($q);
+            play_tick($r, microtime(true));
             $r['score'] += $points;
             $r['correct'] += $points > 0 ? 1 : 0;
             $out = [
@@ -183,6 +186,7 @@ try {
             $pdo->beginTransaction();
             [$best, $monthBest] = $r['ranked'] ? intro_save_best($pdo, $userId, $r['score'], $r['correct']) : [false, false];
             $abby = casino_reward($pdo, $userId, 'intro', $r['score']);
+            play_log($pdo, 'intro', '', $r['active']);
             $pdo->commit();
             unset($_SESSION['intro']);
             api_ok(['finished' => true, 'best' => $best, 'month_best' => $monthBest] + $out + intro_rankings($pdo, $userId) + casino_abby($abby, $r['id'], $r['score']));

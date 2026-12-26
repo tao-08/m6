@@ -55,7 +55,7 @@ try {
             if (!in_array($level, [1, 2, 3, 4], true)) {
                 fail(400, '送信内容が正しくありません');
             }
-            $g = ['id' => bin2hex(random_bytes(16)), 'level' => $level, 'board' => rv_new_board(), 'n' => 0, 'over' => false, 'result' => null];
+            $g = ['id' => bin2hex(random_bytes(16)), 'level' => $level, 'board' => rv_new_board(), 'n' => 0, 'over' => false, 'result' => null, 'seen' => microtime(true)];
             $_SESSION['reversi'] = $g;
             api_ok(reversi_view($g, $userId));
 
@@ -71,6 +71,7 @@ try {
             }
             [$g['board'], $steps, $g['over']] = rv_turn($g['board'], $g['level'], $at);
             $g['n']++;
+            play_tick($g, microtime(true));
             $abby = 0;
             if ($g['over']) {
                 [$black, $white] = rv_count($g['board']);
@@ -78,7 +79,8 @@ try {
                 // 保存に失敗したら、状態を進めずエラーにする
                 db()->beginTransaction();
                 [$best, $monthBest] = solo_save_best(db(), 'reversi', $userId, $score);
-                $abby = $black > $white ? casino_reward(db(), $userId, 'reversi', $score) : 0;
+                $abby = $black > $white ? casino_reward(db(), $userId, 'reversi', casino_reversi_pt($g['level'], $black - $white)) : 0;
+                play_log(db(), 'reversi', $g['level'], $g['active']);
                 db()->commit();
                 $g['result'] = ['black' => $black, 'white' => $white, 'outcome' => $black > $white ? 'win' : ($black < $white ? 'lose' : 'draw'),
                     'score' => $score, 'best' => $best, 'month_best' => $monthBest];

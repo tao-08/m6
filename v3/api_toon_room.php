@@ -181,7 +181,7 @@ try {
             $won = ($in['match'] ?? null) === $s['match'] ? toon_win($next, $peer, microtime(true)) : null;
             if ($won !== null) {
                 [$pt, $next] = $won;
-                $abby = casino_abby(casino_reward($pdo, $userId, 'toon', $pt));
+                $abby = casino_abby(casino_reward($pdo, $userId, 'toon', casino_typical('toon', array_search($pt, TOON_POINTS, true))));
             }
             break;
         case 'signal':

@@ -81,7 +81,10 @@ render_header('大富豪', 'tools');
             <label class="tab"><input type="radio" name="games" value="<?= $n ?>"<?= $n === 3 ? ' checked' : '' ?>><?= $n ?>ゲーム</label>
         <?php endforeach; ?>
     </div>
+    <div class="dfg-presets">
+    <button type="button" class="btn btn--sm" data-all>全選択</button>
     <button type="button" class="btn btn--sm" data-preset="kaidan spade3 shibari miyako blind yagiri yagiri_nokaidan kinshi kinshi_spade3 start_loser start_renmei" data-games="4">大富豪連盟公式ルール</button>
+    </div>
     <?php foreach ($segments as $key => [$extra, $choices, $label]): [, $help, $on] = $rules[$key]; ?>
         <div class="dfg-seg">
             <span><?= h($label) ?></span>

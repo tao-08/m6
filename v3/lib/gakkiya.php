@@ -182,9 +182,12 @@ function gky_save(PDO $pdo, int $roomId, array $room, array $state): array
         $amounts = [];
         foreach (gky_players($pdo, $roomId) as $p) {
             $mine = $money[$p['seat']];
-            $amounts[$p['user_id']] = GKY_ABBY[count(array_filter($money, static fn($n) => $n > $mine))];
+            $rank = count(array_filter($money, static fn($n) => $n > $mine));
+            // GKY_ABBY の比のまま、平均がその強さの casino_typical になる額にする
+            $amounts[$p['user_id']] = (int)round(GKY_ABBY[$rank] * casino_typical('gakkiya', $state['level']) * count(GKY_ABBY) / array_sum(GKY_ABBY));
         }
         $state['abby'] = casino_reward_many($pdo, 'gakkiya', $amounts);
+        play_log($pdo, 'gakkiya', $state['level'], (microtime(true) * 1000 - $state['start']) / 1000);
     }
     $pdo->prepare('UPDATE gakkiya_room SET version = ?, phase = ?, state = ?, updated_at = NOW() WHERE room_id = ?')
         ->execute([$v, $state['phase'], json_encode($state, JSON_THROW_ON_ERROR), $roomId]);
