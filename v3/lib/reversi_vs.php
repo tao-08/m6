@@ -50,6 +50,9 @@ function rvv_finish(array $s, int $winner, string $reason): array
     $s['phase'] = 'end';
     $s['result'] = ['winner' => $winner, 'reason' => $reason, 'black' => $black, 'white' => $white,
         'score' => $score, 'best' => false, 'month_best' => false];
+    // 最後まで打たない終局（降参など）は点数のまま。新しい式だと、始めてすぐの降参で上限近くもらえる
+    $s['result']['reward'] = $reason === 'count' && $winner !== 0
+        ? rv_reward_pt($s['power'][3 - $winner], abs($black - $white)) : $score;
     return $s;
 }
 
@@ -184,7 +187,7 @@ function rvv_save(PDO $pdo, int $roomId, array $room, array $state): array
         }
         $scores = [];
         foreach ($state['seats'] as $side => $uid) {
-            $scores[$uid] = $side === $winner ? $score : 1; // 負けと引き分けは最低額
+            $scores[$uid] = $side === $winner ? $state['result']['reward'] : 1; // 負けと引き分けは最低額
         }
         $state['abby'] = casino_reward_many($pdo, 'reversi', $scores, $winner === null || $score <= 0 ? [] : [$state['seats'][$winner] => $score]);
     }

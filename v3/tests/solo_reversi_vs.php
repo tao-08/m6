@@ -31,6 +31,8 @@ check('両者とも打てなければ終局。点数は石の差 × 負けた側
 $win = rvv_finish($after, 1, 'resign');   // 黒 4 白 1
 $lose = rvv_finish($after, 2, 'resign');
 check('降参: 勝っている側の勝ち・負けている側の勝ち（最低でも1石差）', [$win['result']['score'], $lose['result']['score']], [1800, 400]);
+check('アビー: 打ち切れば新しい式、降参は点数のまま', [$end['result']['reward'], $win['result']['reward']],
+    [rv_reward_pt(6, abs($end['result']['black'] - $end['result']['white'])), $win['result']['score']]);
 check('引き分けは 0 点', rvv_finish($s, 0, 'count')['result']['score'], 0);
 
 $here = [1 => false, 2 => false];

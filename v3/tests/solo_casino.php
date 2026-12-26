@@ -126,7 +126,7 @@ check('日替わりレート: 90〜110%で日ごとに変わる', [min($pcts), m
 check('日替わりレート: 丸めて上限をかけたあとに掛ける', [casino_reward_amount('intro', 6000, false, 110), casino_reward_amount('intro', 90000, true, 90)], [1650, 9000]);
 $rate = static fn(string $k, int $pct) => trim(strip_tags(casino_rate_text(CASINO_GAMES[$k], $pct)));
 check('日替わりレート: 表示はその日の数字', [$rate('block', 96), $rate('daifugo', 90), $rate('toon', 106), $rate('gakkiya', 99), $rate('reversi', 100)],
-    ['1pt＝ 0.077', '1pt＝ 1.08〜1.8', '1pt＝ 318', '順位で  495〜2,970', '1pt＝ 1.2']);
+    ['1pt＝ 0.077', '1pt＝ 1.08〜1.8', '1pt＝ 318', '順位で  495〜2,970', '勝ちで  600〜10,000']);
 check('報酬: 1日の上限はなく、1回の上限だけ', casino_reward_amount('intro', 90000, false), 5000);
 check('報酬の返事の点数', casino_abby_view(['abby' => ['key' => 'k', 'by' => [10 => 500], 'pt' => [10 => 42]]], 10), ['abby' => ['n' => 500, 'key' => 'k', 'pt' => 42]]);
 check('報酬の返事は本人の分だけ', [casino_abby_view(['abby' => ['key' => 'k', 'by' => [10 => 500, 20 => 0]]], 10), casino_abby_view(['abby' => ['key' => 'k', 'by' => [10 => 500]]], 20),

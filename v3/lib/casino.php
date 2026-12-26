@@ -30,7 +30,7 @@ const CASINO_GAMES = [
     'block' => ['name' => 'ブロックパズル', 'href' => 'block', 'rate' => 0.08, 'max' => null, 'pt' => '1', 'abby' => '0.08'],
     'intro' => ['name' => 'イントロクイズ', 'href' => 'intro', 'rate' => 0.25, 'max' => 5000, 'pt' => '1', 'abby' => '0.25'],
     'mines' => ['name' => 'マフスイーパー', 'href' => 'mines', 'rate' => 0.1, 'max' => 10000, 'pt' => '1', 'abby' => '0.1'],
-    'reversi' => ['name' => 'リバーシ', 'href' => 'reversi', 'rate' => 1.2, 'max' => 10000, 'pt' => '1', 'abby' => '1.2'],
+    'reversi' => ['name' => 'リバーシ', 'href' => 'reversi', 'rate' => 1.2, 'max' => 10000, 'pt' => null, 'label' => '勝ちで ', 'abby' => '600〜10,000'],
     'daifugo' => ['name' => '大富豪', 'href' => 'daifugo', 'rate' => 1, 'max' => 20000, 'pt' => '1', 'abby' => '1.2〜2'], // ゲーム数で決まる倍率は dfg_save が掛ける
     'gakkiya' => ['name' => '楽器屋バイト', 'href' => 'gakkiya', 'rate' => 1, 'max' => 3000, 'pt' => null, 'abby' => '500〜3,000'], // 点数 = GKY_ABBY の額
     'toon' => ['name' => 'スプラッシュトゥーン', 'href' => 'music_toon', 'rate' => 300, 'max' => 4500, 'pt' => '1', 'abby' => '300'], // 点数 = TOON_POINTS。勝ちだけ
@@ -575,7 +575,7 @@ function casino_rate_text(array $g, int $pct = 100): string
             return $v < 100 ? (string)round($v, 3) : number_format($v);
         }, $abby);
     }
-    return ($g['pt'] === null ? '順位で ' : h($g['pt']) . 'pt＝') . abby_coin() . ($abby === '' ? '' : ' ' . h($abby));
+    return ($g['pt'] === null ? ($g['label'] ?? '順位で ') : h($g['pt']) . 'pt＝') . abby_coin() . ($abby === '' ? '' : ' ' . h($abby));
 }
 
 /** ゲームの開始画面に出す倍率 */

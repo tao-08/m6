@@ -78,7 +78,7 @@ try {
                 // 保存に失敗したら、状態を進めずエラーにする
                 db()->beginTransaction();
                 [$best, $monthBest] = solo_save_best(db(), 'reversi', $userId, $score);
-                $abby = $black > $white ? casino_reward(db(), $userId, 'reversi', $score) : 0;
+                $abby = $black > $white ? casino_reward(db(), $userId, 'reversi', rv_reward_pt($g['level'], $black - $white)) : 0;
                 db()->commit();
                 $g['result'] = ['black' => $black, 'white' => $white, 'outcome' => $black > $white ? 'win' : ($black < $white ? 'lose' : 'draw'),
                     'score' => $score, 'best' => $best, 'month_best' => $monthBest];
