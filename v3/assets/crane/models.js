@@ -480,62 +480,60 @@ function can(r, h, map, lid) {
   return [join([side, end(1), end(-1)]), [gloss({ map, roughness: .35 }), lid, lid]];
 }
 
-/** 唐草模様。上下左右がつながる1枚。同じ太さの S 字のつるから、渦を上下に交互に出す */
+/* 唐草のつるの輪郭（512 四方の中の点）。1本は空白で区切り、始点が x・y 各2文字、あとは前の点との差が x・y 各1文字 */
+const KARAKUSA = 'JLI/eaaYbcWdZhXkXpfmuhlbnenigjbi G4I/eWka4i0euXrP3pygygzngSVbndkbgGeadgdmfzUtWiFeWcabbOWSUZOcXaZYaShVnVsangnjmljnembkdYddagchcomsmkofmenYkWgWaWYYYdXfS'
+  + 'kYlZpbvhrkrw0VqbsgvmrpmqiofnajagaeabcYfajeljpaeddiRnZncsgnjlkkohvbsQrSiTfSYQPXReWfBXLqViagUbXZaZeZhblfqlnlhmaihepamZhYfabdagWkRwOmVhFyKzUtczjspmxerZrY'
+  + 'lRhadaZebhXkajgeoillknhmdjbhYebaZXcVhWmbndqhsnsqoyj0bqXpPxqvfgdOUUfbPYSTUQcoJgReXaYYZVbTfYjWnawhsmppmqhlenXgZdZadahdmhoehabfYjZlapdriomkpgucrTtMrTrQ1T'
+  + 'cUfXkblcngpmqokoelZbXXfjbkdngqnjnfpemZpZjVhPZVTbTgChXmYxexWrQjQbMaaOVbYfUmTrcljikWkfpmmpfoXfSZWVcTjVrdqgrkzVpdpiskmlkohnekaeYabaieekZofnhmkkuawbmWmSjM'
+  + 'bSXWVZRgSiVsdqaoWiWcWZZadagYkdpinpknaikbpVkXdaacXgVnQpXyZue3j4qrhqdnwrrrlwesYlWfSaWbcYeYiejeoknoilajkdpalbiWfacZVeVkRpYqcrhvmsvjvf0e0mzmnsopjrepaoWjUd'
+  + 'SlToapiiYaaUiYreuYbWeUkbmflioklojldhYZZldqmjrdoZmZiYfUXbTkBdFjSnPpWrbtinklnirdqWlahcefdndjacXadZickctkponsksdpZlXiPbTRTSdVhVlVrZtdrSWUaWfTiVkZnaqbuZjX'
+  + 'hSaYVbSjQnXpcsgnkkkhnbpdgdWadZjcnhnkmvlodoakZhXdVXWUaVfQkVsbyl6JePiXjSoYgRZfdhaedcfchdnmtsmpfjhYwexlvtwf4m8bqZlMkUeLVUTbRfShZkaoapenikkjofoalWVbgbkelh'
+  + 'llnljthpblZlSdTXUiPdQZTPNdShRkTqSxYtgqkmmjpfnYnZgkZgbbZafZicmekhoknpnpipeqZmUfRcXSTGgGgYwYwcvhzLdPikYcUOZhnqrhoelKvT2MsWjYfXbaZgxtmuhzZtZprpnrirfsXmUg'
+  + 'WaVccYdZhckeokmmjoeiibpXkYgZccYgZjXmatZwc2i2vovhyemQiXlYqcuhzlwqwOuVwcuh5XwXpFuSiTfJVbZcUjUmaqdqinogndiZcbhclgnjmkjnimemclYiNnftZwRnQfMZRQTnXmflbmhjef'
+  + 'dVZYeZlbnfxWhYkZocohsnqokqhmdmZhbfaaZaebkfmdhedgblbneslnrgqYxWoQmZgWaTfQmbgg6g6rq6rU0c2XnUigqxftwrmvgqcnYkUfVdXaZYdagXkbojnkjmgjeibigllindoalXiYeYXcQi'
+  + 'TnU0Q8WjsmopkodoZgeKacahatVqSunvftYnVeObZYdZhamhqpnelVjYabXgXkTnYrXwa3owhpeqbuTsqxoc6h9dsVuSoPhYeZbZTgWnSpYnephmkklgmdkXabgdkfqonqhmdmakWfUYUTaQfSoVvc'
+  + '0m0rswm2fvZgtntvmncgYccajadaWeWsMyw4oc0kxtt2mnuhvbuWrRlWfTWeYhXnaqfgjblglklnjmejchVcXabWeXhWmarfsjptwokriudwTih0+wuYrdr DyI/PbNijNjN6HuXrc2gunositcsYr'
+  + 'UlWhXcbbeZgYlYnddninllogldkbfUZXYcThZkamdnewlvqpwlweuasTohupqinfkYefZiaZagXbWghPeVZRWVqTgSZUWbZgYianfmkonjmciXlhlqapTlLhXjOpKzegaPQHcVfUjTnVsapgqknrgp'
+  + 'doZkbfkVfbbdVjbphmlpwnpdpYlWhQbTUWWcMiSpXudwh0MjXjZmYpdmg0lrqpsjscnalVfZcaYbWkekgmooeiahUadUnSsXrdpjvvozg0c0b0 CeI/fZaWYaWdRlblcpin1geXienkkn BqI/dTXS'
+  + 'VWPYpbjYkbbMcecnfyUtaigrvipkutmv BLI/eaZXXbZfgupjbk JNHZgFgEcrftblUkVgXeUZZXeUjUlandpglilnfnTbbkflkqskndnYiWfYYVVaSfTmWudqkvlqrqwoxjue AzGvnYiVeXYX JN'
+  + 'GNgVRWaVfZlSlcsdgSWfSmQZZZYUbRgUjRoRqXrdqiominfoZpXidckaeZbcYganjulmrltfpbkbgPgQcbVZUeUhUnR1azi3n0lptrtncziqkpst JNF2fMdkflhm A8EWneqYmWhXdWZXWZTdfstl'
+  + 'mqfpaoajafgs AyEFjada JNDDgWUfWabZdViZmZoclhnnUjfolnqigOgOVcWhUnbnbthrmspotm BPCqnajafXcXZaVcRjfxtYpjjlViejgllomj JEBxpdgTSlUeadYZdZhWmXOgdpgpjplpnmql'
+  + 'qj BEBx7VpYnVwoxipeocoXkYgaSgZrTlPbWVTgcxWrOpPfgs I8BUmdjagbeaSggjbkfmjkkj A8BUmdjagbeaSgdlgskj HABTgdcccUUgfnknnk COBElcQgkj';
+const KARAKUSA_CODE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+/** 唐草模様。緑の地に、黒で縁取った白いつる。左右がつながる1枚 */
 function karakusa() {
+  const vines = new Path2D();
+  for (const line of KARAKUSA.split(' ')) {
+    const n = Array.from(line, (ch) => KARAKUSA_CODE.indexOf(ch));
+    let x = n[0] * 64 + n[1] - 64;
+    let y = n[2] * 64 + n[3] - 64;
+    const points = [[x, y]];
+    for (let i = 4; i < n.length; i += 2) points.push([x += n[i] - 32, y += n[i + 1] - 32]);
+    // 点と点の中間を通る曲線でつないで、角を出さない
+    const middle = (i) => [0, 1].map((k) => (points[i % points.length][k] + points[(i + 1) % points.length][k]) / 2);
+    vines.moveTo(...middle(0));
+    for (let i = 1; i <= points.length; i++) vines.quadraticCurveTo(...points[i % points.length], ...middle(i));
+    vines.closePath();
+  }
   const map = canvasOf(512, 512, (c) => {
-    c.fillStyle = '#1d7a43';
+    c.fillStyle = '#10684f';
     c.fillRect(0, 0, 512, 512);
-    c.strokeStyle = c.fillStyle = '#fbf3d5';
-    c.lineCap = c.lineJoin = 'round';
-    const curve = (n, at, width) => {
-      c.lineWidth = width;
-      c.beginPath();
-      for (let i = 0; i <= n; i++) c.lineTo(...at(i / n));
-      c.stroke();
-    };
-    /** (x, y) から向き heading へ出て、turn の向きに巻く渦。終わりは丸い玉 */
-    const spiral = (x, y, heading, turn, r, laps, width, shrink = .8) => {
-      const from = heading - turn * Math.PI / 2;
-      const cx = x - Math.cos(from) * r;
-      const cy = y - Math.sin(from) * r;
-      const at = (t) => {
-        const a = from + turn * t * laps * Math.PI * 2;
-        const d = r * (1 - shrink * t);
-        return [cx + Math.cos(a) * d, cy + Math.sin(a) * d];
-      };
-      curve(120, at, width);
-      circle(c, ...at(1), width * .7, '#fbf3d5');
-    };
-    const WAVE = 256;
-    const RISE = 26;
-    for (const dx of [-512, 0, 512]) {
-      for (const dy of [-512, 0, 512]) {
+    c.lineJoin = 'round';
+    c.lineWidth = 5.5;
+    c.strokeStyle = '#0c130f';
+    c.fillStyle = '#f7f7f1';
+    for (const paint of ['stroke', 'fill']) {
+      for (const dx of [-512, 0, 512]) {
         c.save();
-        c.translate(dx, dy);
-        for (const y of [128, 384]) {
-          const vine = (x) => y - RISE * Math.cos(((x - 64) / WAVE) * Math.PI * 2);
-          curve(160, (t) => [t * 512, vine(t * 512)], 15);
-          for (const x of [64, 320]) {
-            // 山から上へ、谷から下へ
-            spiral(x, y - RISE, 0, -1, 70, 2.15, 15);
-            spiral(x + WAVE / 2, y + RISE, 0, 1, 70, 2.15, 15);
-            // すき間の小さい巻きひげ（つるから茎を出して巻く）。下側は上側を半回転した形
-            for (const k of [1, -1]) {
-              const to = (dx, py) => [x + WAVE / 4 + k * (dx - WAVE / 4), y + k * (py - y)];
-              c.lineWidth = 12;
-              c.beginPath();
-              c.moveTo(...to(92, vine(x + 92)));
-              c.quadraticCurveTo(...to(90, y - 8), ...to(105, y - 30));
-              c.stroke();
-              spiral(...to(105, y - 30), -1.13 + (k < 0 ? Math.PI : 0), 1, 29, 1.2, 12, .6);
-            }
-          }
-        }
+        c.translate(dx, 0);
+        if (paint === 'stroke') c.stroke(vines);
+        else c.fill(vines, 'evenodd');
         c.restore();
       }
     }
   });
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.wrapS = THREE.RepeatWrapping;
   return map;
 }
 
@@ -579,7 +577,7 @@ function sheet(nu, nv, at) {
 /** 風呂敷で包んだ箱。横は1周がちょうど模様の整数倍で、縦は表面の長さに合わせる */
 function parcel() {
   const HALF = [.235, .15, .2];
-  const REPEAT = 4;
+  const REPEAT = 2;
   const NU = 44;
   const NV = 16;
   const round = (v, power) => Math.sign(v) * Math.abs(v) ** power;
@@ -611,7 +609,7 @@ function parcel() {
     const b = Math.PI / 2 - ((from + j) / 8) * Math.PI;
     const k = 1 + .09 * Math.sin(a * 3 + b * 4) * Math.cos(b);
     const [x, y, z] = [Math.sin(b) * .096 * k, Math.cos(b) * Math.sin(a) * .058 * k + .168, Math.cos(b) * Math.cos(a) * .086 * k];
-    return [x, y, z, ...(cap ? [z / tile + .1, y / tile] : [(i / 14) * 2, x / tile])];
+    return [x, y, z, ...(cap ? [z / tile + .1, y / tile] : [Math.abs(i / 14 - .5) * 1.2, x / tile + .5])];
   }));
 
   // 結んだ端の2枚: 外へしなって先が少し垂れる、厚みのある布
@@ -921,7 +919,6 @@ Object.assign(MAKERS, {
       c.restore();
       c.fillStyle = '#e9ecf2';
       c.fillRect(w * .06, h * .07, w * .88, h * .18);
-      label(c, 'ぶんぶん', w / 2, h * .63, w * .14, '#e2342d', '#fff');
     });
     return [join([cloth, build([
       ...[-.13, -.065, 0, .065, .13].map((x) => [new THREE.CylinderGeometry(.022, .025, .03, 12), '#2f2a3a', [x, .109, .13], 1, [Math.PI / 2, 0, 0]]),
