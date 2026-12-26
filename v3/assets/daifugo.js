@@ -84,6 +84,8 @@
 
     const form = document.getElementById('dfg-create-form');
     const STORE = 'dfgCreate'; // 前回の設定
+    // JS で選び直すと change が起きず、タブの赤い丸が残るので知らせる
+    const syncTabs = () => form.querySelectorAll('.tabs input:checked').forEach((i) => i.dispatchEvent(new Event('change', { bubbles: true })));
     // 3つから選ぶルール（値 0=なし 1=あり 2=上乗せあり）。キー => 上乗せのキー
     const EXTRA = Object.fromEntries([...form.querySelectorAll('[data-extra]')].map((g) => [g.querySelector('input').name, g.dataset.extra]));
     const boxes = () => Object.keys(RULES).filter((k) => !Object.values(EXTRA).includes(k));
@@ -100,11 +102,13 @@
       const saved = JSON.parse(localStorage.getItem(STORE));
       if ([1, 3, 4, 5].includes(saved?.games)) form.elements.games.value = String(saved.games);
       if (saved?.rules) setRules({ ...getRules(), ...saved.rules });
+      syncTabs();
     } catch { /* 覚えられなくても動く */ }
     form.querySelector('[data-preset]').addEventListener('click', (e) => {
       const on = e.currentTarget.dataset.preset.split(' ');
       setRules(Object.fromEntries(Object.keys(RULES).map((k) => [k, on.includes(k)])));
       form.elements.games.value = e.currentTarget.dataset.games;
+      syncTabs();
       form.dispatchEvent(new Event('change'));
     });
     const lockKaidan = () => { form.elements.kaidankaku.disabled = !form.elements.kaidan.checked; };
