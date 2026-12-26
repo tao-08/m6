@@ -481,27 +481,31 @@ function can(r, h, map, lid) {
 }
 
 /* 唐草のつるの輪郭（512 四方の中の点）。1本は空白で区切り、始点が x・y 各2文字、あとは前の点との差が x・y 各1文字 */
-const KARAKUSA = 'JLI/eaaYbcWdZhXkXpfmuhlbnenigjbi G4I/eWka4i0euXrP3pygygzngSVbndkbgGeadgdmfzUtWiFeWcabbOWSUZOcXaZYaShVnVsangnjmljnembkdYddagchcomsmkofmenYkWgWaWYYYdXfS'
-  + 'kYlZpbvhrkrw0VqbsgvmrpmqiofnajagaeabcYfajeljpaeddiRnZncsgnjlkkohvbsQrSiTfSYQPXReWfBXLqViagUbXZaZeZhblfqlnlhmaihepamZhYfabdagWkRwOmVhFyKzUtczjspmxerZrY'
-  + 'lRhadaZebhXkajgeoillknhmdjbhYebaZXcVhWmbndqhsnsqoyj0bqXpPxqvfgdOUUfbPYSTUQcoJgReXaYYZVbTfYjWnawhsmppmqhlenXgZdZadahdmhoehabfYjZlapdriomkpgucrTtMrTrQ1T'
-  + 'cUfXkblcngpmqokoelZbXXfjbkdngqnjnfpemZpZjVhPZVTbTgChXmYxexWrQjQbMaaOVbYfUmTrcljikWkfpmmpfoXfSZWVcTjVrdqgrkzVpdpiskmlkohnekaeYabaieekZofnhmkkuawbmWmSjM'
-  + 'bSXWVZRgSiVsdqaoWiWcWZZadagYkdpinpknaikbpVkXdaacXgVnQpXyZue3j4qrhqdnwrrrlwesYlWfSaWbcYeYiejeoknoilajkdpalbiWfacZVeVkRpYqcrhvmsvjvf0e0mzmnsopjrepaoWjUd'
-  + 'SlToapiiYaaUiYreuYbWeUkbmflioklojldhYZZldqmjrdoZmZiYfUXbTkBdFjSnPpWrbtinklnirdqWlahcefdndjacXadZickctkponsksdpZlXiPbTRTSdVhVlVrZtdrSWUaWfTiVkZnaqbuZjX'
-  + 'hSaYVbSjQnXpcsgnkkkhnbpdgdWadZjcnhnkmvlodoakZhXdVXWUaVfQkVsbyl6JePiXjSoYgRZfdhaedcfchdnmtsmpfjhYwexlvtwf4m8bqZlMkUeLVUTbRfShZkaoapenikkjofoalWVbgbkelh'
-  + 'llnljthpblZlSdTXUiPdQZTPNdShRkTqSxYtgqkmmjpfnYnZgkZgbbZafZicmekhoknpnpipeqZmUfRcXSTGgGgYwYwcvhzLdPikYcUOZhnqrhoelKvT2MsWjYfXbaZgxtmuhzZtZprpnrirfsXmUg'
-  + 'WaVccYdZhckeokmmjoeiibpXkYgZccYgZjXmatZwc2i2vovhyemQiXlYqcuhzlwqwOuVwcuh5XwXpFuSiTfJVbZcUjUmaqdqinogndiZcbhclgnjmkjnimemclYiNnftZwRnQfMZRQTnXmflbmhjef'
-  + 'dVZYeZlbnfxWhYkZocohsnqokqhmdmZhbfaaZaebkfmdhedgblbneslnrgqYxWoQmZgWaTfQmbgg6g6rq6rU0c2XnUigqxftwrmvgqcnYkUfVdXaZYdagXkbojnkjmgjeibigllindoalXiYeYXcQi'
-  + 'TnU0Q8WjsmopkodoZgeKacahatVqSunvftYnVeObZYdZhamhqpnelVjYabXgXkTnYrXwa3owhpeqbuTsqxoc6h9dsVuSoPhYeZbZTgWnSpYnephmkklgmdkXabgdkfqonqhmdmakWfUYUTaQfSoVvc'
-  + '0m0rswm2fvZgtntvmncgYccajadaWeWsMyw4oc0kxtt2mnuhvbuWrRlWfTWeYhXnaqfgjblglklnjmejchVcXabWeXhWmarfsjptwokriudwTih0+wuYrdr DyI/PbNijNjN6HuXrc2gunositcsYr'
-  + 'UlWhXcbbeZgYlYnddninllogldkbfUZXYcThZkamdnewlvqpwlweuasTohupqinfkYefZiaZagXbWghPeVZRWVqTgSZUWbZgYianfmkonjmciXlhlqapTlLhXjOpKzegaPQHcVfUjTnVsapgqknrgp'
-  + 'doZkbfkVfbbdVjbphmlpwnpdpYlWhQbTUWWcMiSpXudwh0MjXjZmYpdmg0lrqpsjscnalVfZcaYbWkekgmooeiahUadUnSsXrdpjvvozg0c0b0 CeI/fZaWYaWdRlblcpin1geXienkkn BqI/dTXS'
-  + 'VWPYpbjYkbbMcecnfyUtaigrvipkutmv BLI/eaZXXbZfgupjbk JNHZgFgEcrftblUkVgXeUZZXeUjUlandpglilnfnTbbkflkqskndnYiWfYYVVaSfTmWudqkvlqrqwoxjue AzGvnYiVeXYX JN'
-  + 'GNgVRWaVfZlSlcsdgSWfSmQZZZYUbRgUjRoRqXrdqiominfoZpXidckaeZbcYganjulmrltfpbkbgPgQcbVZUeUhUnR1azi3n0lptrtncziqkpst JNF2fMdkflhm A8EWneqYmWhXdWZXWZTdfstl'
-  + 'mqfpaoajafgs AyEFjada JNDDgWUfWabZdViZmZoclhnnUjfolnqigOgOVcWhUnbnbthrmspotm BPCqnajafXcXZaVcRjfxtYpjjlViejgllomj JEBxpdgTSlUeadYZdZhWmXOgdpgpjplpnmql'
-  + 'qj BEBx7VpYnVwoxipeocoXkYgaSgZrTlPbWVTgcxWrOpPfgs I8BUmdjagbeaSggjbkfmjkkj A8BUmdjagbeaSgdlgskj HABTgdcccUUgfnknnk COBElcQgkj';
+const KARAKUSA = 'JHIxbZeXkWpZgXaiZkaoeogrjojh HUIxiZeWbYZbWdZhYkaneshmijsgbbfZiZmcionjijflck GaIxiZgYcUZXKPhevWlejjw2igjeSIePfOaKhZnVhYfYcaabZeajdnjnkhncihhjfmdlYlXgbf'
+  + 'aadZgWjUlXvNkHjYqRrWyWnepgvkpnmriognbrYpWjTgacaYfahYkZkgijhqkjlhmciZfcbZZcXgZjbjcldtjrknmltlufqenbsQjengslmgifVZSbWKZWZaUaddeZlIfUdZZZWaYeXgWkZoctjslm'
+  + 'oknhldjdibeXcebhercidfcbfXjYnZneqhrmkoisduXsC0H5ZiVeXgZjckcnhnknmkkglcfaZdedhclbqgrpimgoenZqZkVhZfWcZbaZaTfUgDjalbybqbpXmWiSdQcZKQdZfXiYlYkdoemjilejak'
+  + 'fmkjlglcichaeZaZVdVkXqepi5emXshtkmkjlhneicfaddYgeblZrfmhlkkpgodsZqUnZiXgPcSXUUZQgRiXkcuaoZjbhYdXaabdbhajemhlmjodihhkdncjbjYhYdaZcXgXhZmUpXuZoeyfxj+quf'
+  + 'jjpvmlpmrgscoXiUdYcacdafahejfmklkgldkigpbnWkZgaeaaaUfXjRYibqblUhWdYaZVdThRbdfheph0ekcjNgRiLpZhYeXbddfXcgfnkoolshiigkawfuiot4i4j3fqaoSlYhSfLVSTbTeRgWlZ'
+  + 'oaodphlkkpgobnafXYdhdiekhjkmjiqiqclZkTfYYPfMdTaVSOdaeShQecdgble0ekciBgedgYZdipfnNvP2VpRoYgVdXZgpnkpjsg6WkgkhvtnisgocoWiWcVdcacZgdiemilkiqgildmalVjWcbZ'
+  + 'fWiXnYtZuctgohrlqmoonshvgnekciSjbjamcndthrkwnvgmcnTsYsdte6cpXtOrTmYiRgQbVaZZbSjUlZqcrhpoilfkdkXedgdkgllnlhlgldlajPjbyXoanXkaiYhXeVcXTSeahclbralfXaafak'
+  + 'dleqdnPobmcoholpmkpimekdjagbbacecidmchdbhZmbofojmllpgpcsYsRoWjafRbVgXjYgg4g3qq0rjkhlZ0Z0YmUjgxrwiqgndmWpgpmenbmXjWgXeYVPdbgdmfkhywskogqckckZiVdUbZXcVk'
+  + 'dkfkjkjhkfkbjgjilpgmdmZlWiXdaabTfUkUpUyT2YnimrllmilflcgeRbcddZjZyNkdlgrjpgqdpXiWfWdaadZgbmimmohkeiajYgXZcYgXjUnWrXtarg2mvgrcuVmf3ukmhqe0g1etapamYmZjah'
+  + 'TgZeadYTfUmRpXodpgnkllindmbgYccjgnmmmhndmaiZgWYUbdXdVgSnXtcykxortnuiserdkgijirkmmlnjlehefcXgdeaYcWiXnVlemhuqumlkjmfyjrqrynonkniofvemaqYmTlVfYcZZeXhXoZ'
+  + 'qfjkbnhjjklhleiXeZbaXeZgYjblcqgrjnrtkiskrrzumsgneo GMIxjcfTcZZaXeYiYkbndqhppgfXjZlbnemillhlcngj EeIxieiZgTcVYYVbLdScbdhbddchZldgfeWMTKdXfViSnUsYsgqkmo'
+  + 'jofodnZkaffchVdeXjcnimklnkpipbnYjTfYcVTWWeVhYiVpapdtfxdmZkNlYmZpemgrjvTxZubtaosgtDoUlcpkpssqjmhofhfWbaZdZfYjaldngpogjVkdkflhjkeq1ghWdWcaXZaZgeoblZiZea'
+  + 'ccbeZjelnrejbhbgZccbeahWoUsYpelhliuumqjoixijkgoajf0o4jmiomlqfrbp D4IxcYhZjamcngljijgoiikhkehdfacZbbZdXgYjancrhqjj BcIxnclYhVdYaZYcXgWjYnbpgsjqjhpgaWfa'
+  + 'hbmXmdlgmhmkilgnelbjXedhejgkji HXIJmdjbhadZaeahejgpeiZdebhXjZkbobvgqlmrhwijmfkbbRbXbZWaPbYcXXZTfagZlVnaqcogminmjnfnblcfbZZgdmlqmjoelcjckUeXVTUdQjXmapc'
+  + 'uhojorwimfmZpdnfrhmjlqjkn E8IJjcfVdWWRebhbmUfWbWZcZfZiblekjmkjlekYkfjikmglflblTlNiWjSnUpqhpaubzgnhplnnlritii IuIFoepalZjZhUfYcYYWdYienhspfFhPZ0djajViX'
+  + 'fWdbdWXcVgYiZlXncqgmhkkjnflchWedjiomknhmbkZhZdXYYWcXgUlXrdqirkrnnsoxmlssxhlgpcqWnWhVbcZfYjYmblflgljijhoapillhkdidiZgXbXYaXfWiYnbpgqipoppl A0H2lbiUdWaa'
+  + 'g/gi AyGflZiXeabZ JNF+gZUZZZbRjVkamcrfgVXgWjYgTbabaZaVcWgPkQoRsXteqkmmioglcoakaicfddiXfcbdbhdkgkioklljnipfpbmZgJcaabYcWeYhaiYmWtbpdqfqizlvlpnoupjkhofu'
+  + 'hnkoqr A5EHmfpamYjVdWZYXaVefhgntklminfnaqajZggm HoDbmemclbkYhagPkUnapfhceedfXjbmdrdkOcXjbkflimijljkgidfccaibngomjngndmclZkWgZdZacaeWhCfDkPoPdbiNfZdZba'
+  + 'BgcldngnhmnopjqfpYgshrdoejbhNVUddhZnthslljopnxgvf5hqkrkmpnpk JNC0gaXgXdYacYeWjYkaqcnglmfkXlimmlkghfgDWcXgVmamcsgqmsqotl BMCbncjafZcXabWdZgZjfjgosamglk'
+  + 'hlXlfjlojh H7CFodnajbiUgXdZZYXbakqmloitdoblZjbgcfeegcmbhceabeZjcrhmmnok F+BhpemeoZjbjYhWfadZWglsfsZpVlXfZbcYgXiblcmemhlkilcpgkjjlfkbhXeYcbceIgcicmemfo'
+  + 'ksqp CeBgoemdlbkZhYgYcYbbSgsrimgmeYebbcZdZgajaldngqkppn EMBbrboWkUeTdfZgjrdrdlbjWiYeabdYhZnZqflkirmijehcgccZceCgcmeohpjnllolmh BbBbrcpYlYoLXgYzcmZlXiX'
+  + 'fXadaeZkUWgengqmtllnkoi JNBagXXZdYfbkVWgelfnjsmp CjBWVgZafXhckcnfmkhkdlgkhilj BVBPqdnajWgZfdXghrcmciXecjgkij G+BNagdfbZhXnaionjijfl';
 const KARAKUSA_CODE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
-/** 唐草模様。緑の地に、黒で縁取った白いつる。左右がつながる1枚 */
+/** 唐草模様。緑の地に、生成りの細いつる。上下左右がつながる1枚 */
 function karakusa() {
   const vines = new Path2D();
   for (const line of KARAKUSA.split(' ')) {
@@ -516,24 +520,22 @@ function karakusa() {
     for (let i = 1; i <= points.length; i++) vines.quadraticCurveTo(...points[i % points.length], ...middle(i));
     vines.closePath();
   }
-  const map = canvasOf(512, 512, (c) => {
-    c.fillStyle = '#10684f';
-    c.fillRect(0, 0, 512, 512);
-    c.lineJoin = 'round';
-    c.lineWidth = 5.5;
-    c.strokeStyle = '#0c130f';
-    c.fillStyle = '#f7f7f1';
-    for (const paint of ['stroke', 'fill']) {
-      for (const dx of [-512, 0, 512]) {
+  const map = canvasOf(512, 484, (c) => {
+    c.fillStyle = '#3a7a40';
+    c.fillRect(0, 0, 512, 484);
+    c.fillStyle = '#f4f2e6';
+    for (const dx of [-512, 0, 512]) {
+      for (const dy of [-484, 0, 484]) {
         c.save();
-        c.translate(dx, 0);
-        if (paint === 'stroke') c.stroke(vines);
-        else c.fill(vines, 'evenodd');
+        c.translate(dx, dy);
+        c.fill(vines, 'evenodd');
         c.restore();
       }
     }
   });
-  map.wrapS = THREE.RepeatWrapping;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.anisotropy = 8;
+  map.repeat.y = 512 / 484; // 絵の高さが低い分、同じ大きさのまま縦に繰り返す
   return map;
 }
 
@@ -577,7 +579,7 @@ function sheet(nu, nv, at) {
 /** 風呂敷で包んだ箱。横は1周がちょうど模様の整数倍で、縦は表面の長さに合わせる */
 function parcel() {
   const HALF = [.235, .15, .2];
-  const REPEAT = 2;
+  const REPEAT = 5;
   const NU = 44;
   const NV = 16;
   const round = (v, power) => Math.sign(v) * Math.abs(v) ** power;
@@ -609,7 +611,7 @@ function parcel() {
     const b = Math.PI / 2 - ((from + j) / 8) * Math.PI;
     const k = 1 + .09 * Math.sin(a * 3 + b * 4) * Math.cos(b);
     const [x, y, z] = [Math.sin(b) * .096 * k, Math.cos(b) * Math.sin(a) * .058 * k + .168, Math.cos(b) * Math.cos(a) * .086 * k];
-    return [x, y, z, ...(cap ? [z / tile + .1, y / tile] : [Math.abs(i / 14 - .5) * 1.2, x / tile + .5])];
+    return [x, y, z, ...(cap ? [z / tile + .1, y / tile] : [Math.abs(i / 14 - .5) * 3, x / tile + .5])];
   }));
 
   // 結んだ端の2枚: 外へしなって先が少し垂れる、厚みのある布
