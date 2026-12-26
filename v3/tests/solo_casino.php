@@ -131,7 +131,7 @@ check('報酬: 1日の上限はなく、1回の上限だけ', casino_reward_amou
 check('報酬の返事の点数', casino_abby_view(['abby' => ['key' => 'k', 'by' => [10 => 500], 'pt' => [10 => 42]]], 10), ['abby' => ['n' => 500, 'key' => 'k', 'pt' => 42]]);
 check('報酬の返事は本人の分だけ', [casino_abby_view(['abby' => ['key' => 'k', 'by' => [10 => 500, 20 => 0]]], 10), casino_abby_view(['abby' => ['key' => 'k', 'by' => [10 => 500]]], 20),
     casino_abby_view([], 10), casino_abby(0, 'k')], [['abby' => ['n' => 500, 'key' => 'k']], [], [], []]);
-check('商品は62点で、fuzzface strat centaur を含む', [count(CASINO_ITEMS), isset(CASINO_ITEMS['fuzzface'], CASINO_ITEMS['strat'], CASINO_ITEMS['centaur'])], [62, true]);
+check('商品は71点で、fuzzface strat centaur を含む', [count(CASINO_ITEMS), isset(CASINO_ITEMS['fuzzface'], CASINO_ITEMS['strat'], CASINO_ITEMS['centaur'])], [71, true]);
 
 check('参加報酬: 秒数に応じ、1勝負は30秒分まで', array_map(static fn($s) => casino_play_amount($s), [-5, 0, 5, 30, 9999]), [0, 0, 90, 540, 540]);
 
