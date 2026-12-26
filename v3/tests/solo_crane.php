@@ -36,7 +36,7 @@ $tableSql = static function (string $file): string {
     preg_match('/CREATE TABLE crane_prize_stat \(.*?;/s', (string)file_get_contents(__DIR__ . "/../$file"), $m);
     return str_replace("\r", '', $m[0] ?? $file);
 };
-check('crane_prize_stat の定義が schema.sql と同じ', $tableSql('migrations/192_crane_prize_stat.sql'), $tableSql('schema.sql'));
+check('crane_prize_stat の定義が schema.sql と同じ', $tableSql('migrations/194_crane_prize_stat.sql'), $tableSql('schema.sql'));
 check('景品の id は表の列に入る長さ', array_filter(array_keys(CRANE_PRIZES), static fn(string $id): bool => strlen($id) > 12), []);
 
 check('組ごとの数は合計24', array_sum(CRANE_GROUPS), 24);

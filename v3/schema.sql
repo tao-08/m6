@@ -1788,7 +1788,7 @@ CREATE TABLE solo_best (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- ---------------------------------------------------------------------
---  crane_prize_stat — クレーンゲームの、月ごと・景品ごとの置いた数と取られた数（migrations/192）。
+--  crane_prize_stat — クレーンゲームの、月ごと・景品ごとの置いた数と取られた数（migrations/194）。
 --    prize は景品の id（lib/crane.php の CRANE_PRIZES）。コードの中の定数なので外部キーは無い
 -- ---------------------------------------------------------------------
 CREATE TABLE crane_prize_stat (
