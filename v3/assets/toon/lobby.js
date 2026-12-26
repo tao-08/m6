@@ -27,7 +27,7 @@ function weaponIcon(id) {
 }
 
 // 人の名前は端末から送らず、部屋の API が決める（名義、なければ本名）
-export function createLobby({ api, weapon, look, onIce, onRoom, onSignal, onMatch, onLeave }) {
+export function createLobby({ api, weapon, look, onIce, onRoom, onSignal, onMatch, onLeave, onWatch }) {
   // sessionStorage は窓ごと。同じ PC の別の窓は別人になる
   let token = load('sessionStorage', 'toon_token');
   if (!/^[0-9a-f]{32}$/.test(token)) {
@@ -74,7 +74,7 @@ export function createLobby({ api, weapon, look, onIce, onRoom, onSignal, onMatc
   });
   const rows = el('div', { className: 'lb-rooms' });
   const none = el('p', { className: 'lb-note', textContent: '待機中の部屋はありません', hidden: true });
-  const create = button({ className: 'main', textContent: '部屋を作る' });
+  const create = button({ className: 'main', textContent: '部屋を作成' });
   const listPanel = el('div', { className: 'panel' }, nameRow, rows, none, create);
 
   const seats = [0, 1, 2, 3].map((seat) => {
@@ -154,12 +154,13 @@ export function createLobby({ api, weapon, look, onIce, onRoom, onSignal, onMatc
       if (!node) {
         node = button({}, el('span'), el('span'));
         node.dataset.id = r.id;
-        node.addEventListener('click', () => enter('join', { room: r.id }));
+        node.addEventListener('click', () => (node.dataset.playing ? onWatch?.(r.id) : enter('join', { room: r.id })));
         rows.append(node);
       }
       node.children[0].textContent = r.host;
-      node.children[1].textContent = `${r.count}/4`;
-      node.disabled = !r.open;
+      node.dataset.playing = r.playing ? '1' : '';
+      node.children[1].textContent = r.playing ? '観戦' : `${r.count}/4`;
+      node.disabled = !r.open && !r.playing;
     }
     for (const node of old.values()) node.remove();
     none.hidden = list.length > 0;
@@ -358,6 +359,11 @@ export function createLobby({ api, weapon, look, onIce, onRoom, onSignal, onMatc
     async finish() {
       if (room && room.host === room.me) await act('finish');
     },
+    // 観戦者に見せる状況を送る。返事の watched は、観戦者がいるかどうか
+    async snap(data) {
+      return room && room.host === room.me ? call('snap', { room: room.id, data }) : null;
+    },
+    watch: (id) => call('watch', { room: id }),
     leave,
     get room() { return room; },
   };

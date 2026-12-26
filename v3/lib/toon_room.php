@@ -17,6 +17,7 @@ const TOON_WEAPONS = ['guitar', 'bass', 'drum', 'keys'];         // assets/toon/
 const TOON_STAGES = ['fes', 'house', 'studio', 'campus'];        // assets/toon/stages.js の STAGES
 const TOON_LOOKS = 10;                                           // assets/toon/settings.js の AVATARS の数
 // これより長く通信がない人は外す。待機中は versus_keep_sql()（通知を受け取れる人は長く残す）。対戦中は、別のアプリを少し見ても戻れるように長い
+const TOON_WATCH_BYTES = 30000; // 観戦者に見せる状況の上限
 const TOON_ALIVE_SEC = ['play' => 60];
 const TOON_SIGNAL_BYTES = 16384;
 const TOON_SIGNAL_MAX = 100;                                     // 1人が受け取らずにためられる件数
@@ -127,7 +128,7 @@ function toon_room_list(PDO $pdo): array
     $rooms = [];
     foreach ($rows as $r) {
         $id = (string)$r['room_id'];
-        $rooms[$id] ??= ['id' => $id, 'host' => (string)$r['name'], 'count' => 0, 'open' => $r['phase'] === 'wait'];
+        $rooms[$id] ??= ['id' => $id, 'host' => (string)$r['name'], 'count' => 0, 'open' => $r['phase'] === 'wait', 'playing' => $r['phase'] === 'play'];
         if (json_decode((string)$r['state'], true)['host'] === (int)$r['user_id']) {
             $rooms[$id]['host'] = (string)$r['name'];
         }

@@ -4,6 +4,7 @@ import { botInput, LEVELS } from './bot.js';
 import { createCharacter } from './character.js';
 import { STAGES } from './stages.js';
 import { createStage } from './stage.js';
+import { applySnapshot, SPAN } from './watch.js';
 import { noteGeometry, toonMaterial, outlineMaterial } from './notes.js';
 import { createShow } from './show.js';
 import { createLayout } from './layout.js';
@@ -26,6 +27,8 @@ let level = Object.hasOwn(LEVELS, query.get('level')) ? query.get('level') : 'no
 let mode = 'menu'; // menu | play | pause | settings | arrange(タッチ操作の配置) | result(終わりの演出を含む)
 let state;
 let sync = null; // 通信対戦の試合中だけ入る(sync.js)
+let cpuLevel = ''; // この試合の CPU の強さ。CPU がいなければ空
+let watch = null; // 観戦中だけ入る { follow: 追いかける席, top: 真上から, t: 状況を受けてからの秒 }
 
 // ---------- 描画の土台 ----------
 const canvas = $('view');
@@ -346,7 +349,7 @@ function updateLines(dt) {
   }
   const me = state.players[0];
   for (const p of state.players) {
-    if (mode === 'result' || p.team === me.team || !p.alive || !(p.charge > 0)) continue;
+    if (watch || mode === 'result' || p.team === me.team || !p.alive || !(p.charge > 0)) continue;
     const { x0, y0, z0, ex, ey, ez } = S.beamEnd(state, p, p.charge);
     along.set(x0, y0 - 0.1, z0);
     aimDir.set(ex, ey, ez).sub(along);
@@ -699,23 +702,24 @@ let shake = 0, markTime = 0, killed = 0;
 let people = [], names = [];
 // 人物を作り直す。CPU 戦の名前は人物の名前
 function dress() {
-  if (!sync) names = people.map((i) => AVATARS[i]);
+  if (!sync && !watch) names = people.map((i) => AVATARS[i]);
   for (const a of actors) { scene.remove(a.object); a.dispose(); }
   actors = state.players.map((p) => createCharacter({ look: people[p.index], team: p.team, weapon: p.weapon, colors: COLORS }));
   for (const a of actors) scene.add(a.object);
-  tags.forEach((el, i) => { el.textContent = names[i + 1]; el.style.borderColor = COLORS[state.players[i + 1].team]; });
+  tags.forEach((el, i) => { el.textContent = names[i]; el.style.borderColor = COLORS[state.players[i].team]; });
 }
 // 自分以外の頭の上の名前。敵は、体が見えているときだけ出す
-const tags = [1, 2, 3].map(() => $('names').appendChild(document.createElement('b')));
+const tags = [0, 1, 2, 3].map(() => $('names').appendChild(document.createElement('b')));
 const tagAt = new THREE.Vector3();
 function updateNames(alpha) {
   if ($('hud').hidden) return;
   camera.updateMatrixWorld();
   const c = camera.position, solid = STAGES[state.stage].boxes.filter((b) => b.kind !== 'glass');
   tags.forEach((el, i) => {
-    const p = state.players[i + 1];
+    const p = state.players[i];
+    if (i === 0 && !watch) { el.hidden = true; return; } // 自分の名前は出さない
     const x = p.px + (p.x - p.px) * alpha, y = p.py + (p.y - p.py) * alpha, z = p.pz + (p.z - p.pz) * alpha;
-    const seen = p.alive && (p.team === 1 || (!p.submerged && [1.35, 0.7].some((h) => S.rayBoxes(solid, c.x, c.y, c.z, x, y + h, z) >= 1)));
+    const seen = p.alive && (watch || p.team === 1 || (!p.submerged && [1.35, 0.7].some((h) => S.rayBoxes(solid, c.x, c.y, c.z, x, y + h, z) >= 1)));
     tagAt.set(x, y + (p.submerged ? 0.5 : 1.8), z).project(camera);
     el.hidden = !seen || tagAt.z > 1 || Math.abs(tagAt.x) > 1 || Math.abs(tagAt.y) > 1;
     if (!el.hidden) el.style.transform = `translate(${(tagAt.x + 1) / 2 * innerWidth}px, ${(1 - tagAt.y) / 2 * innerHeight}px) translate(-50%, -100%)`;
@@ -724,8 +728,11 @@ function updateNames(alpha) {
 
 function newMatch(online = null, seats = [], seed = 0) {
   sync = online;
+  watch = null;
+  document.body.classList.remove('watch');
   const w = S.WEAPON_IDS.indexOf(weapon);
   const id = (n) => S.WEAPON_IDS[(w + n) % S.WEAPON_IDS.length];
+  cpuLevel = !online || seats.filter(Boolean).length < 4 ? level : '';
   state = online?.state ?? S.createMatch({ seed: (Math.random() * 2 ** 31) | 0, weapons: [weapon, id(1), weapon, id(2)], stage });
   useStage(state.stage);
   if (online) {
@@ -766,7 +773,10 @@ function sideways(run) {
   if (!upright()) return run();
   waiting = run;
   updateTurn();
-  // できる端末では自動で横にする。iPhone などは手で回してもらう
+  landscape();
+}
+// できる端末では自動で横の全画面にする（指で触れた直後だけ効く）。iPhone などは手で回してもらう
+function landscape() {
   document.documentElement.requestFullscreen?.().then(() => screen.orientation.lock('landscape')).catch(() => {});
 }
 addEventListener('resize', () => {
@@ -802,6 +812,11 @@ function finish() {
   $('kills').textContent = `倒した数 ${killed}`;
   $('vignette').style.opacity = 0;
   show('result');
+  document.querySelector('.cpu-fb')?.remove();
+  if (cpuLevel) {
+    const { winner, a, b } = state.result;
+    $('again').before(window.cpuMatch('toon', cpuLevel, winner === 1 ? 'win' : winner === 2 ? 'lose' : 'draw', `${Math.round(a * 100)}%-${Math.round(b * 100)}%`));
+  }
   if (state.result.winner === 1) {
     if (sync) points?.reward(room.claim());
     else points?.win();
@@ -810,11 +825,11 @@ function finish() {
 }
 
 function handleEvents() {
-  const me = state.players[0];
+  const me = state.players[0], self = watch ? -1 : 0; // 観戦では、どの人も自分ではない
   for (const e of state.events) {
     if (e.type === 'shot') {
       const p = state.players[e.by];
-      const volume = e.by === 0 ? 1 : near(e.x, e.z) * 0.5;
+      const volume = e.by === self ? 1 : near(e.x, e.z) * 0.5;
       if (e.weapon === 'drum') {
         sound('snare', volume);
         if (e.beat === 0) { sound('kick', volume); sound('drum', volume); }
@@ -826,14 +841,14 @@ function handleEvents() {
       burstParts(e.x, e.y + 0.1, e.z, e.team, e.r > 0.5 ? 4 : 1, 4);
       if (e.r > 0.5) sound('splat', near(e.x, e.z));
     } else if (e.type === 'hit') {
-      if (e.by === 0) { markTime = 0.15; sound('hit'); }
-      if (e.target === 0) { shake = 0.12; sound('hurt'); }
+      if (e.by === self) { markTime = 0.15; sound('hit'); }
+      if (e.target === self) { shake = 0.12; sound('hurt'); }
     } else if (e.type === 'down') {
       const fell = e.by === e.target;
       burstParts(e.x, fell ? 0.1 : e.y + 0.9, e.z, state.players[e.by].team, 30, 8, 0, Math.PI, 0.18, 0.35, sixteenths);
-      sound('down', e.by === 0 || e.target === 0 ? 1 : near(e.x, e.z) * 0.6);
-      if (e.by === 0 && !fell) killed++;
-    } else if (e.type === 'respawn' && e.target === 0) {
+      sound('down', e.by === self || e.target === self ? 1 : near(e.x, e.z) * 0.6);
+      if (e.by === self && !fell) killed++;
+    } else if (e.type === 'respawn' && e.target === self) {
       camYaw = me.yaw; camPitch = -0.15;
     } else if (e.type === 'end') {
       finish();
@@ -863,7 +878,20 @@ function tick() {
 const CAM_BACK = 2.7; // 肩からカメラまで(m)
 let camHeight = 1.6;
 function updateCamera(alpha, dt) {
-  const p = state.players[0];
+  if (watch?.top) { // 真上から全体。横長の画面はステージの長い方を横にする
+    const wide = camera.aspect > 1, tan = Math.tan(camera.fov * Math.PI / 360);
+    const h = 1.12 * Math.max((wide ? 16 : 24) / tan, (wide ? 24 : 16) / (tan * camera.aspect));
+    camera.position.set(0, h, 0);
+    camera.up.set(wide ? 1 : 0, 0, wide ? 0 : 1);
+    camera.lookAt(0, 0, 0);
+    camera.up.set(0, 1, 0);
+    return;
+  }
+  const p = state.players[watch ? watch.follow : 0];
+  if (watch) { // 追いかける人の向きへ、なめらかに回る
+    camYaw += Math.atan2(Math.sin(p.yaw - camYaw), Math.cos(p.yaw - camYaw)) * Math.min(1, dt * 6);
+    camPitch = -0.15;
+  }
   const x = p.px + (p.x - p.px) * alpha, y = p.py + (p.y - p.py) * alpha, z = p.pz + (p.z - p.pz) * alpha;
   camHeight += ((p.submerged ? 1.15 : 1.65) - camHeight) * Math.min(1, dt * 10);
   const cp = Math.cos(camPitch);
@@ -902,7 +930,7 @@ function updateHud(dt) {
     const v = t <= 30 ? '？' : Math.round(state.counts[team] / STAGES[state.stage].paintableCount * 1000) / 10;
     set(key, v, () => { $('bar' + key).style.width = v === '？' ? 0 : v + '%'; $('pct' + key).textContent = v === '？' ? v : Math.round(v) + '%'; });
   }
-  set('hp', Math.ceil(p.hp), (v) => {
+  set('hp', watch ? 100 : Math.ceil(p.hp), (v) => {
     $('hp').firstChild.style.height = v + '%';
     $('vignette').style.opacity = mode === 'menu' ? 0 : (1 - v / 100) * 0.95;
   });
@@ -919,7 +947,9 @@ function updateHud(dt) {
   set('waiting', state.phase === 'count' && mode !== 'menu', (v) => { $('hud').classList.toggle('waiting', v); });
   markTime -= dt;
   set('mark', markTime > 0, (v) => { $('mark').hidden = !v; });
-  const big = state.phase === 'play' && !p.alive ? Math.ceil(p.respawn) : '';
+  const percent = (v) => Math.round(v * 100);
+  const big = watch ? (state.phase === 'end' && state.result ? `${percent(state.result.a)}% - ${percent(state.result.b)}%` : '')
+    : state.phase === 'play' && !p.alive ? Math.ceil(p.respawn) : '';
   set('big', big, (v) => { $('big').textContent = v; });
 }
 
@@ -931,7 +961,15 @@ function frame(now) {
   last = now;
   const dt = Math.min(0.1, ms / 1000);
   if (ms < 250) frameAvg += (ms - frameAvg) * 0.05;
-  if (sync && state.phase !== 'end') {
+  if (watch) {
+    watch.t += dt;
+    acc += Math.min(0.25, ms / 1000);
+    while (acc >= S.DT) { // 弾だけを手元で飛ばす。人と床は届いた状況のとおり
+      for (const b of state.bullets) if (b.active) S.stepBullet(state, b);
+      state.events.length = 0;
+      acc -= S.DT;
+    }
+  } else if (sync && state.phase !== 'end') {
     if (sync.wait(now)) {
       for (let n = Math.min(8, sync.due(now)); n > 0 && state.phase !== 'end'; n--) tickOnline();
       acc = sync.rest(now);
@@ -947,7 +985,7 @@ function frame(now) {
     slow = frameAvg > 19 ? slow + dt : 0;
     if (slow > 2 && ratio > SHARP[settings.quality][1]) { ratio = Math.max(SHARP[settings.quality][1], ratio - 0.25); slow = 0; resize(); }
   }
-  const alpha = mode === 'play' || sync ? clamp(acc / S.DT, 0, 1) : 1;
+  const alpha = watch ? clamp(watch.t / SPAN, 0, 1) : mode === 'play' || sync ? clamp(acc / S.DT, 0, 1) : 1;
   if (!stageShow.ending) {
     updateCamera(alpha, dt);
     if (mode === 'play' || mode === 'pause' || sync) stageShow.intro(state);
@@ -958,14 +996,14 @@ function frame(now) {
   const moving = !halted && !stageShow.frozen;
   updateActors(alpha, moving ? dt : 0);
   updateNames(alpha);
-  updateShots(alpha, moving ? dt : 0);
+  updateShots(watch ? clamp(acc / S.DT, 0, 1) : alpha, moving ? dt : 0);
   updatePaint();
   if (moving && !calm) stageTime = now / 1000;
   st.update(stageTime);
   updateHud(dt);
   renderer.render(scene, camera);
   if (settings.quality !== 'low' && !msaa) smooth();
-  music?.set(state.stage, mode === 'settings' || (state.phase === 'play' && (mode === 'play' || !!sync)), state.phase === 'count');
+  music?.set(state.stage, mode === 'settings' || (state.phase === 'play' && (mode === 'play' || mode === 'watch' || !!sync)), state.phase === 'count');
 }
 
 // ---------- 画面 ----------
@@ -1101,6 +1139,86 @@ window.__paint = {
   step(seconds) { for (let i = 0; i < Math.round(seconds / S.DT) && state.phase !== 'end'; i++) tick(); },
 };
 
+// ---------- 観戦 ----------
+/** 部屋を仕切る端末は、観戦者がいる間だけ状況を送る。いないときは、来たかどうかをときどき確かめる */
+async function feedWatchers() {
+  let wait = 3000;
+  if (sync && room?.room?.phase === 'play' && room.room.host === room.room.me) {
+    try {
+      if ((await room.snap(feedWatchers.on ? JSON.stringify({ m: room.room.match, ...sync.snapshot() }) : null))?.watched) { wait = 300; feedWatchers.on = true; }
+      else feedWatchers.on = false;
+    } catch { /* 次の回で送り直す */ }
+  }
+  setTimeout(feedWatchers, wait);
+}
+
+async function startWatch(id) {
+  const me = watch = { follow: 0, top: false, t: 0, id };
+  let match = null, memo = {}, seen = '';
+  $('watchTop').setAttribute('aria-pressed', 'false');
+  room.hide();
+  const poll = async () => {
+    if (watch !== me) return;
+    let wait = 300;
+    try {
+      const r = await room.watch(id);
+      if (watch !== me) return;
+      if (r.phase !== 'play' && match === null) { stopWatch(); return; }
+      if (match !== r.match && r.phase === 'play') {
+        match = r.match; memo = {}; seen = '';
+        const seat = (s) => r.seats.find((o) => o.seat === s);
+        state = S.createMatch({ seed: r.seed, stage: r.stage, weapons: [0, 1, 2, 3].map((s) => seat(s)?.weapon ?? S.WEAPON_IDS[(r.seed + s) % 4]) });
+        useStage(state.stage);
+        people = cast([0, 1, 2, 3].map((s) => seat(s)?.look ?? null), r.seed);
+        names = [0, 1, 2, 3].map((s) => seat(s)?.name ?? AVATARS[people[s]]);
+        dress();
+        for (const o of [...parts, ...beams, ...waves]) o.life = 0;
+        stageShow.reset();
+        acc = 0;
+      }
+      if (r.data && r.data !== seen) {
+        seen = r.data;
+        const snap = JSON.parse(r.data);
+        if (snap.m === match) {
+          for (const e of applySnapshot(state, snap, memo, clamp(me.t / SPAN, 0, 1))) {
+            state.players[e.by].sinceShot = 0;
+            if (e.weapon === 'drum') state.players[e.by].beat = e.beat;
+            S.ghostShot(state, e);
+            state.events.push(e);
+          }
+          me.t = 0;
+          handleEvents();
+        }
+      }
+    } catch (e) {
+      if (e.status === 404) { stopWatch(); return; }
+      wait = 1500;
+    }
+    setTimeout(poll, wait);
+  };
+  document.body.classList.add('watch');
+  $('watchbar').hidden = false;
+  show('watch');
+  await poll();
+}
+
+function stopWatch() {
+  if (!watch) return;
+  $('watchbar').hidden = true;
+  newMatch(); // watch を消して、手元の試合に戻す
+  show('menu');
+  $('start').hidden = true;
+  room.show();
+}
+$('watchTop').addEventListener('click', (e) => {
+  if (!watch) return;
+  watch.top = !watch.top;
+  e.currentTarget.setAttribute('aria-pressed', String(watch.top));
+  $('watchNext').disabled = watch.top;
+});
+$('watchNext').addEventListener('click', () => { if (watch) watch.follow = (watch.follow + 1) % 4; });
+$('watchEnd').addEventListener('click', stopWatch);
+
 // ---------- 通信対戦(部屋の API があるページだけ) ----------
 let room = null, links = null, backToRoom = null;
 async function setupOnline(api) {
@@ -1135,14 +1253,16 @@ async function setupOnline(api) {
       document.activeElement?.blur();
     },
     onLeave() { links?.close(); links = null; $('change').hidden = false; leaveMatch(); },
+    onWatch(id) { unlockAudio(); startWatch(id); },
   });
   backToRoom = () => { room.finish(); leaveMatch(); $('start').hidden = true; room.show(); };
   $('online').hidden = false;
+  feedWatchers();
   $('online').addEventListener('click', () => { unlockAudio(); sideways(() => { $('start').hidden = true; room.open(); }); });
-  if (new URLSearchParams(location.search).has('room')) { // 「待機中」から戻ってきた。音は最初に触れたときに出せるようになる
+  if (new URLSearchParams(location.search).has('room')) { // 「待機中」から戻ってきた。音と横の全画面は、最初に触れたときに戻す
     $('start').hidden = true;
     room.open();
-    addEventListener('pointerdown', unlockAudio, { once: true });
+    addEventListener('pointerup', () => { unlockAudio(); if (coarse) landscape(); }, { once: true });
   }
 }
 

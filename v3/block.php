@@ -127,7 +127,7 @@ $gestureRows = ['tapL' => '左半分タップ', 'tapR' => '右半分タップ', 
         <?php endfor; ?>
 
         <div class="form-actions">
-            <button type="button" class="btn btn--ghost btn--sm" data-set="reset"><?= icon('restart_alt') ?> 初期値に復元</button>
+            <button type="button" class="btn btn--ghost btn--sm" data-set="reset"><?= icon('restart_alt') ?> 初期値に戻す</button>
         </div>
     </div>
 </dialog>

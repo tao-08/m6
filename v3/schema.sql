@@ -2255,8 +2255,26 @@ CREATE TABLE toon_room (
     phase      VARCHAR(10)  CHARACTER SET ascii NOT NULL, -- 'wait' | 'play'
     state      TEXT         NOT NULL,
     updated_at DATETIME     NOT NULL,
+    watch_data TEXT         NULL,     -- 観戦者に見せる試合の状況（部屋を仕切る端末が送る）
+    watched_at DATETIME     NULL,     -- 観戦者が最後に見に来た時刻
     PRIMARY KEY (room_id),
     KEY idx_toon_room_phase (phase, updated_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- CPU 戦の結果と、CPU の強さの感想（1 よわすぎ 〜 5 つよすぎ。答えていない試合は NULL）
+CREATE TABLE cpu_match (
+    match_id   INT UNSIGNED     NOT NULL AUTO_INCREMENT,
+    user_id    INT UNSIGNED     NOT NULL,
+    game       VARCHAR(10)      CHARACTER SET ascii NOT NULL,
+    level      VARCHAR(10)      CHARACTER SET ascii NOT NULL,
+    result     VARCHAR(4)       CHARACTER SET ascii NOT NULL, -- win / lose / draw
+    detail     VARCHAR(30)      NOT NULL,                     -- 石の数・順位・金額など
+    rating     TINYINT UNSIGNED NULL,
+    created_at DATETIME         NOT NULL,
+    PRIMARY KEY (match_id),
+    KEY idx_cpu_match_game (game, level),
+    KEY idx_cpu_match_user (user_id),
+    CONSTRAINT fk_cpu_match_user FOREIGN KEY (user_id) REFERENCES user_account (user_id) ON UPDATE CASCADE ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE toon_player (
@@ -2388,7 +2406,7 @@ CREATE TABLE gakkiya_month (
 -- ---------------------------------------------------------------------
 --  アビーカジノ（casino.php。migrations/186）
 --  casino_account … 所持アビーと借金。最初に書き込むときに作る
---  casino_item    … 持ち物（1人1点ずつ）。worn は着けているアクセサリー
+--  casino_item    … 持ち物（1人1点ずつ）。worn は着けている持ち物（3つまで）
 --  casino_month   … 部員ごと・月ごとのカジノのゲームの差し引き（マイナスあり）
 --  casino_round   … ブラックジャックとハイ＆ローの進行中の勝負
 -- ---------------------------------------------------------------------

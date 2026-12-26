@@ -1,0 +1,7 @@
+/* CPU の強さのスライダー（assets/cpu_match.js）。app.css の無いゲーム画面でも使うので、色は周りに合わせる */
+.cpu-fb { display: grid; gap: .2em; width: min(18em, 100%); margin: .6em auto; font-size: .875em; font-weight: 700; text-align: center; }
+.cpu-fb__head b { display: block; }
+.cpu-fb input { width: 100%; margin: 0; accent-color: #d90f0f; }
+.cpu-fb__ends { display: flex; justify-content: space-between; font-size: .85em; opacity: .7; }
+.cpu-fb button { justify-self: center; padding: .25em 1.4em; border: 1px solid currentColor; border-radius: 100em; background: none; color: inherit; font: inherit; cursor: pointer; }
+.cpu-fb button:disabled { opacity: .5; cursor: default; }

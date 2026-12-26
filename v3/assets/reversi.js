@@ -39,11 +39,11 @@
 
   function showError(e) {
     // fetch 自体の失敗は TypeError（文が英語なので置きかえる）
-    $('[data-error-text]').textContent = e instanceof TypeError ? '通信できませんでした' : e.message;
+    $('[data-error-text]').textContent = e instanceof TypeError ? '通信できません' : e.message;
     $('[data-error]').hidden = false;
   }
 
-  const send = (body) => apiPost('api_reversi.php', body, '通信できませんでした');
+  const send = (body) => apiPost('api_reversi.php', body, '通信できません');
 
   /** サーバーの対局をそのまま映す。null なら開始前 */
   function show(v) {
@@ -61,12 +61,18 @@
     if (v && v.over) showResult(v);
   }
 
+  let fbGame = null;
   function showResult(v) {
     const r = v.result;
     $('[data-title]').textContent = TITLES[r.outcome];
     $('[data-score]').textContent = r.outcome === 'win' ? Ranking.fmt(r.score) : '';
     $('[data-best]').textContent = Ranking.bestText(r);
     $('[data-rank]').textContent = Ranking.rankText(v);
+    if (v.game !== fbGame) { // 同じ対局を映し直しても、記録は1回
+      fbGame = v.game;
+      app.querySelector('.cpu-fb')?.remove();
+      $('[data-act="again"]').before(cpuMatch('reversi', v.level, r.outcome, `${r.black}-${r.white}`));
+    }
     if (rankBox) Ranking.render(rankBox, v);
   }
 

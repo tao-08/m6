@@ -50,6 +50,8 @@ const CASINO_MUFF_COUNTS = [3, 5, 10];
 const CASINO_MUFF_MULT = 1000.0;
 const CASINO_CC_THROWS = 3;
 
+const CASINO_WEAR_MAX = 3; // 同時に着けられる持ち物の数
+
 /** id => [種類, 名前, 定価]。画面はこの順で出す */
 const CASINO_ITEMS = [
     'ring'       => ['acc', 'シルバーリング', 20000],
@@ -68,14 +70,6 @@ const CASINO_ITEMS = [
     'birkin'     => ['acc', 'Hermès Birkin', 2000000],
     'daytona'    => ['acc', 'Rolex Daytona', 2500000],
     'himalaya'   => ['acc', 'Hermès Himalaya Birkin', 30000000],
-    'sr400'      => ['car', 'ヤマハ SR400', 750000],
-    'tank'       => ['car', 'トヨタ タンク', 1840000],
-    'roadster'   => ['car', 'マツダ ロードスター', 3500000],
-    'odyssey'    => ['car', 'ホンダ オデッセイ', 5090000],
-    'porsche'    => ['car', 'Porsche Cayman GT4', 10640000],
-    'gtr'        => ['car', '日産 GT-R', 14000000],
-    'ferrari'    => ['car', 'Ferrari 296 GTB', 37000000],
-    'lambo'      => ['car', 'Lamborghini Revuelto', 66000000],
     'strat'      => ['inst', 'Fender Stratocaster', 250000],
     'jazzmaster' => ['inst', 'Fender Jazzmaster', 260000],
     'flyingv'    => ['inst', 'Gibson Flying V', 300000],
@@ -100,8 +94,15 @@ const CASINO_ITEMS = [
     'matchless'  => ['amp', 'Matchless DC-30', 671000],
     'bd2'        => ['fx', 'BOSS Blues Driver', 14000],
     'muff'       => ['fx', 'Big Muff', 15000],
+    'ms60b'      => ['fx', 'ZOOM MS-60B+', 15000],
+    'gt1'        => ['fx', 'BOSS GT-1', 20000],
+    'bc1x'       => ['fx', 'BOSS BC-1X', 22000],
+    'g6'         => ['fx', 'ZOOM G6', 30000],
     'mxrdi'      => ['fx', 'MXR Bass D.I.+', 33000],
+    'sansamp'    => ['fx', 'TECH21 SansAmp Bass Driver DI', 40000],
+    'm9'         => ['fx', 'Line 6 M9', 40000],
     'guvnor'     => ['fx', "Marshall Guv'nor 初期型", 40000],
+    'hxstomp'    => ['fx', 'Line 6 HX Stomp', 97000],
     'ts808'      => ['fx', 'Ibanez TS808 初期型', 200000],
     'kemper'     => ['fx', 'Kemper Profiler', 270000],
     'fuzzface'   => ['fx', 'Fuzz Face 初期型', 500000],
@@ -113,6 +114,16 @@ const CASINO_ITEMS = [
     'sigma'      => ['camera', 'Sigma 200-500mm F2.8', 2500000],
     'rf1200'     => ['camera', 'Canon RF1200mm F8', 2900000],
     'ef1200'     => ['camera', 'Canon EF1200mm F5.6', 70000000],
+    'sr400'      => ['car', 'ヤマハ SR400', 750000],
+    'spacia'     => ['car', 'スズキ スペーシア', 1740000],
+    'tank'       => ['car', 'トヨタ タンク', 1840000],
+    'copen'      => ['car', 'ダイハツ コペン', 2000000],
+    'roadster'   => ['car', 'マツダ ロードスター', 3500000],
+    'odyssey'    => ['car', 'ホンダ オデッセイ', 5090000],
+    'porsche'    => ['car', 'Porsche Cayman GT4', 10640000],
+    'gtr'        => ['car', '日産 GT-R', 14000000],
+    'ferrari'    => ['car', 'Ferrari 296 GTB', 37000000],
+    'lambo'      => ['car', 'Lamborghini Revuelto', 66000000],
     'admin'      => ['right', '管理者権限', 9999999999], // 権限は付けない。買うと管理者に申請が届く（casino_admin_request）
 ];
 
@@ -640,13 +651,12 @@ function casino_reward_many(PDO $pdo, string $game, array $scores, array $points
     return ['key' => bin2hex(random_bytes(8)), 'by' => $by, 'pt' => $points];
 }
 
-/** [持ち物の id（CASINO_ITEMS の順）, 着けている id か null] を作る */
+/** [持ち物の id, 着けている id]（どちらも CASINO_ITEMS の順）を作る */
 function casino_owned(array $rows): array
 {
     $worn = array_column($rows, 'worn', 'item');
     $items = array_values(array_intersect(array_keys(CASINO_ITEMS), array_keys($worn)));
-    $wear = array_keys(array_filter($worn));
-    return [$items, $wear[0] ?? null];
+    return [$items, array_values(array_filter($items, static fn($id) => (bool)$worn[$id]))];
 }
 
 function casino_assets(array $items): int
@@ -852,18 +862,21 @@ function casino_act(PDO $pdo, int $userId, array $body): array
 
         case 'wear':
             $item = $body['item'] ?? null;
-            if ($item !== null && (!is_string($item) || (CASINO_ITEMS[$item][0] ?? null) !== 'acc')) {
+            $on = $body['on'] ?? null;
+            if (!is_string($item) || !isset(CASINO_ITEMS[$item]) || !is_bool($on)) {
                 casino_fail();
             }
-            return casino_tx($pdo, $userId, static function () use ($pdo, $userId, $item): array {
-                if ($item !== null) {
-                    $st = $pdo->prepare('SELECT 1 FROM casino_item WHERE user_id = ? AND item = ?');
-                    $st->execute([$userId, $item]);
-                    if (!$st->fetchColumn()) {
-                        casino_fail('持っていません');
-                    }
+            return casino_tx($pdo, $userId, static function () use ($pdo, $userId, $item, $on): array {
+                $st = $pdo->prepare('SELECT item, worn FROM casino_item WHERE user_id = ?');
+                $st->execute([$userId]);
+                [$items, $wear] = casino_owned($st->fetchAll());
+                if (!in_array($item, $items, true)) {
+                    casino_fail('持っていません');
                 }
-                $pdo->prepare('UPDATE casino_item SET worn = IF(item = ?, 1, 0) WHERE user_id = ?')->execute([$item, $userId]);
+                if ($on && !in_array($item, $wear, true) && count($wear) >= CASINO_WEAR_MAX) {
+                    casino_fail('着けられるのは' . CASINO_WEAR_MAX . 'つまでです');
+                }
+                $pdo->prepare('UPDATE casino_item SET worn = ? WHERE user_id = ? AND item = ?')->execute([(int)$on, $userId, $item]);
                 return [];
             });
 
@@ -985,7 +998,7 @@ function casino_rankings(PDO $pdo, int $userId): array
     ];
     foreach ($lists as &$list) {
         foreach ($list as &$row) {
-            [$items, $wear] = $owned[$row['uid']] ?? [[], null];
+            [$items, $wear] = $owned[$row['uid']] ?? [[], []];
             unset($row['uid']);
             $row += ['wear' => $wear, 'items' => $items];
         }

@@ -231,7 +231,7 @@ try {
         $room = ['v' => dfg_save($pdo, $roomId, $room, $next), 'state' => $next];
     } else { // swap / play / give / bomb / pass
         $seat = $s['phase'] === 'wait' ? false : array_search($userId, $s['seats'], true);
-        $next = $seat === false ? '自分の番ではありません' : dfg_act($s, $seat, $action, $action === 'pass' ? [] : $cards, $now);
+        $next = $seat === false ? '自分の番ではありません' : dfg_act($s, $seat, $action, $action === 'pass' ? [] : $cards, $now, ($body['stairs'] ?? false) === true);
         if (is_string($next)) {
             dfg_fail(400, $next);
         }

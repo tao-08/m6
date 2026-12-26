@@ -158,7 +158,7 @@ render_header('アビーカジノ', 'tools');
 
             <div class="casino-game" data-game="blackjack" hidden>
                 <button type="button" class="icon-btn casino-sound" data-act="sound" aria-label="効果音" title="効果音" aria-pressed="true"><?= icon('volume_up') ?></button>
-                <button type="button" class="info-tip casino-rule" <?= tip_attr('合計が21に近いほうが勝ちです。21を超えると負けです。Aは1か11、絵札は10と数えます。ヒットは1枚引く、スタンドは引かずに勝負、ダブルは賭け金を2倍にして1枚だけ引きます。') ?> aria-label="ブラックジャックの説明"><?= icon('info') ?></button>
+                <button type="button" class="info-tip casino-rule" <?= tip_attr('合計が21に近いほうが勝ちです。21を超えると負けです。Aは1か11、絵札は10と数えます。ヒットは1枚引きます。スタンドは引かずに勝負します。ダブルは賭け金を2倍にして1枚だけ引きます。') ?> aria-label="ブラックジャックの説明"><?= icon('info') ?></button>
                 <div class="casino-hand"><span>ディーラー <b class="casino-total" data-bj-dealer-total></b></span><div class="casino-cards" data-bj-dealer></div></div>
                 <div class="casino-hand"><span>自分 <b class="casino-total" data-bj-player-total></b></span><div class="casino-cards" data-bj-player></div></div>
                 <p class="casino-result" data-result="blackjack" role="status"></p>
@@ -172,7 +172,7 @@ render_header('アビーカジノ', 'tools');
 
             <div class="casino-game" data-game="hilo" hidden>
                 <button type="button" class="icon-btn casino-sound" data-act="sound" aria-label="効果音" title="効果音" aria-pressed="true"><?= icon('volume_up') ?></button>
-                <button type="button" class="info-tip casino-rule" <?= tip_attr('次の札が今の札より上か下かを当てます。一番弱いのは2、一番強いのはAです。同じ数字は負けです。') ?> aria-label="ハイ＆ローの説明"><?= icon('info') ?></button>
+                <button type="button" class="info-tip casino-rule" <?= tip_attr('次の札が今の札より上か下かを当てます。最も弱いのは2、最も強いのはAです。同じ数字は負けです。') ?> aria-label="ハイ＆ローの説明"><?= icon('info') ?></button>
                 <div class="casino-cards casino-cards--now" data-hl-card></div>
                 <div class="casino-cards casino-cards--past" data-hl-past aria-label="これまでの札"></div>
                 <p class="casino-result" data-result="hilo" role="status"></p>
@@ -210,7 +210,7 @@ render_header('アビーカジノ', 'tools');
 
             <div class="casino-game" data-game="chinchiro" hidden>
                 <button type="button" class="icon-btn casino-sound" data-act="sound" aria-label="効果音" title="効果音" aria-pressed="true"><?= icon('volume_up') ?></button>
-                <button type="button" class="info-tip casino-rule" <?= tip_attr('親、自分の順にサイコロ3つを振ります。役が出るまで3回振れます。強い順にピンゾロ、数字の大きいゾロ目、シゴロ、数字の大きい目、目なし、ヒフミです。2つそろうと残りの1つが目です。同じ強さは親の勝ちです。払い戻しはピンゾロが7倍、ゾロ目が3倍、ほかの勝ちが2倍です。') ?> aria-label="チンチロの説明"><?= icon('info') ?></button>
+                <button type="button" class="info-tip casino-rule" <?= tip_attr('親、自分の順にサイコロ3つを振ります。役が出るまで3回振れます。強い順にピンゾロ、数字の大きいゾロ目、シゴロ、数字の大きい目、目なし、ヒフミです。2つそろうと残りの1つが目になります。同じ強さは親の勝ちです。払い戻しはピンゾロが7倍、ゾロ目が3倍、ほかの勝ちが2倍です。') ?> aria-label="チンチロの説明"><?= icon('info') ?></button>
                 <div class="casino-bowl" data-bowl-box>
                     <canvas data-bowl="<?= asset_url('assets/casino_dice.js') ?>" aria-hidden="true"></canvas>
                     <p class="casino-bowl__turn" data-bowl-turn role="status"></p>

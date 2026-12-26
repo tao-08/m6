@@ -204,7 +204,7 @@ try {
             if (gky_starter($players) === null) {
                 gky_fail(409, '募集は終了しています');
             }
-            $seat = gky_free_seat(array_column($players, 'seat')) ?? gky_fail(409, '満席です');
+            $seat = gky_free_seat(array_column($players, 'seat')) ?? gky_fail(409, '満員です');
             $pdo->prepare('INSERT INTO gakkiya_player (room_id, user_id, seat, last_seen) VALUES (?, ?, ?, NOW())')->execute([$roomId, $userId, $seat]);
             $room = gky_save($pdo, $roomId, $room, $s);
             $players = gky_players($pdo, $roomId);

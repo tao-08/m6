@@ -316,7 +316,7 @@ function rv_cpu(array $b, int $level): int
     if ($level === 1 || ($level === 2 && random_int(1, 10) <= 2)) {
         return $moves[random_int(0, count($moves) - 1)];
     }
-    $depth = $level === 2 ? 1 : 4;
+    $depth = $level === 2 ? 1 : 3;
     if ($level === 3 && count(array_keys($b, 0, true)) <= RV_EXACT_EMPTIES) {
         $depth = 64;
     }
