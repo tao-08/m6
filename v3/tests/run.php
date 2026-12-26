@@ -1702,10 +1702,12 @@ check('砂嵐: 革命中・しばり中・ジョーカー2枚', [
     dfg_judge([0, 13, 26], ['lock' => [1, 2, 3]] + $f) !== null,
     dfg_judge([0, 52, 53], $f)['suna'] ?? false,
 ], [true, true, true]);
-check('砂嵐: 階段の場・ルール切ではだめ', [
-    dfg_judge([0, 52, 53], ['field' => ['cards' => [5, 6, 7], 'by' => 3, 'type' => 'seq', 'rank' => 5, 'n' => 3]] + $f),
-    dfg_judge([0, 13, 26], ['rules' => ['suna' => false] + $dfgOn] + $f),
-], [null, null]);
+check('砂嵐: 1枚・2枚・階段の場にも出せる', [
+    dfg_judge([0, 13, 26], ['field' => ['cards' => [12], 'by' => 3, 'type' => 'set', 'rank' => 12, 'n' => 1]] + $f)['suna'] ?? false,
+    dfg_judge([0, 13, 26], ['field' => ['cards' => [12, 25], 'by' => 3, 'type' => 'set', 'rank' => 12, 'n' => 2]] + $f)['suna'] ?? false,
+    dfg_judge([0, 52, 53], ['field' => ['cards' => [5, 6, 7], 'by' => 3, 'type' => 'seq', 'rank' => 5, 'n' => 3]] + $f)['suna'] ?? false,
+], [true, true, true]);
+check('砂嵐: ルール切ではだめ', dfg_judge([0, 13, 26], ['rules' => ['suna' => false] + $dfgOn] + $f), null);
 // ---- 7渡し・10捨て
 $s = $dfgPlay($dfg([[4, 20, 21], ...$rest], ['seats' => [1, 2, null, null]]), [4]);
 check('7渡し: 選ぶのを待つ', [$s['turn'], $s['field']['cards'], $s['todo']['give'], $s['at'], $s['last']['note']], [0, [4], 1, 100, '7渡し']);

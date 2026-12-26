@@ -9,8 +9,8 @@
   const API = 'api_reversi_vs.php';
   const room = Number(app.dataset.room);
   const $ = (sel) => app.querySelector(sel);
-  const errorText = (e) => (e instanceof TypeError ? '通信できませんでした' : e.message);
-  const send = (body) => apiPost(API, body, '通信できませんでした');
+  const errorText = (e) => (e instanceof TypeError ? '通信できません' : e.message);
+  const send = (body) => apiPost(API, body, '通信できません');
   const el = (tag, cls, text) => {
     const e = document.createElement(tag);
     e.className = cls;

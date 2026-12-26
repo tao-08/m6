@@ -133,7 +133,7 @@ foreach (['bot', 'character', 'layout', 'lobby', 'music', 'net', 'notes', 'point
     <dl class="keys coarse">
       <div><dt><kbd>左側をなぞる</kbd></dt><dd>移動</dd></div>
       <div><dt><kbd>右側をなぞる</kbd></dt><dd>カメラ</dd></div>
-      <div><dt><kbd>ボタン</kbd></dt><dd>撃つ・跳ぶ・潜る</dd></div>
+      <div><dt><kbd>ボタン</kbd></dt><dd>撃つ・ジャンプ・潜る</dd></div>
     </dl>
   </div>
 </section>

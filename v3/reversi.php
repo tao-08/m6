@@ -3,7 +3,7 @@
  * =====================================================================
  *  reversi.php — 一人用リバーシ（tools.php から入る）
  * =====================================================================
- *  自分が黒で先手、相手はコンピューター（弱い・普通・強い・最強）。勝つと 石の差 × 強さ × 100 が点数。
+ *  自分が黒で先手、相手は CPU（よわい・ふつう・つよい・さいきょう）。勝つと 石の差 × 強さ × 100 が点数。
  *  盤と点数は api_reversi.php、画面の動きは assets/reversi.js。ここでは枠とランキングを出すだけ（POST を受けない）。
  * =====================================================================
  */
@@ -28,7 +28,7 @@ render_header('リバーシ', 'tools');
         <?php $reversiTab = 'reversi'; require __DIR__ . '/partials/reversi_tabs.php'; ?>
         <div class="rv-setup" data-setup>
             <div class="tabs tabs--filter" role="radiogroup" aria-label="強さ">
-                <?php foreach ([1 => '弱い', 2 => '普通', 3 => '強い', 4 => '最強'] as $level => $label): ?>
+                <?php foreach ([1 => 'よわい', 2 => 'ふつう', 3 => 'つよい', 4 => 'さいきょう'] as $level => $label): ?>
                     <label class="tab"><input type="radio" name="level" value="<?= $level ?>"<?= $level === 2 ? ' checked' : '' ?>><?= h($label) ?></label>
                 <?php endforeach; ?>
             </div>

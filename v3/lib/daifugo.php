@@ -95,8 +95,7 @@ function dfg_judge(array $cards, array $s): ?array
         return ['type' => 'set', 'rank' => 0, 'n' => 1, 'spade3' => true];
     }
     $natural = array_filter($cards, static fn($c) => $c < 52);
-    if ($s['rules']['suna'] && count($cards) === 3 && $natural && !array_filter($natural, static fn($c) => dfg_rank($c) !== 0)
-        && ($field === null || ($field['type'] === 'set' && $field['n'] === 3))) {
+    if ($s['rules']['suna'] && count($cards) === 3 && $natural && !array_filter($natural, static fn($c) => dfg_rank($c) !== 0)) {
         return ['type' => 'set', 'rank' => 0, 'n' => 3, 'suna' => true];
     }
     if ($s['lock'] !== null) {

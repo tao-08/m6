@@ -36,7 +36,7 @@
     a.href = 'daifugo';
     return a;
   };
-  const errorText = (e) => (e instanceof TypeError ? '通信に失敗しました' : e.message);
+  const errorText = (e) => (e instanceof TypeError ? '通信できません' : e.message);
 
   function ruleTags(games, rules, tips) {
     const on = Object.keys(RULES).filter((k) => rules[k]).map((k) => {
@@ -261,7 +261,7 @@
     if (busy || ending) return;
     busy = true;
     try {
-      const res = await apiPost(API, { action, room, ...extra }, '通信に失敗しました');
+      const res = await apiPost(API, { action, room, ...extra }, '通信できません');
       if (action === 'leave') { location.href = 'daifugo'; return; }
       if (action === 'play' || action === 'swap' || action === 'give') sel.clear();
       if (!apply(res)) render(); // ポーリングが先に同じ v を描いていても、選択の解除を反映する（描いた直後は動きが消えるので描き直さない）

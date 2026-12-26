@@ -74,7 +74,7 @@ export function createLobby({ api, weapon, look, onIce, onRoom, onSignal, onMatc
   });
   const rows = el('div', { className: 'lb-rooms' });
   const none = el('p', { className: 'lb-note', textContent: '待機中の部屋はありません', hidden: true });
-  const create = button({ className: 'main', textContent: '部屋を作る' });
+  const create = button({ className: 'main', textContent: '部屋を作成' });
   const listPanel = el('div', { className: 'panel' }, nameRow, rows, none, create);
 
   const seats = [0, 1, 2, 3].map((seat) => {
