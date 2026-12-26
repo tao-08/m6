@@ -74,3 +74,11 @@ h1 span { display: block; font-size: 20px; color: var(--accent); }
 .go:focus-visible, .sub:focus-visible { outline-color: var(--ink); }
 #ranking { margin: 10px 0; }
 #ranking li { display: flex; justify-content: space-between; gap: 8px; border-left: 8px solid; padding: 6px 10px; margin-top: 4px; background: #fff; border-radius: 6px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* 対戦でもらえたアビー（toon/points.js の fly） */
+.abby-plus { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 4px 0; font-size: 26px; font-weight: 900; color: #b45309; pointer-events: none; }
+.abby-plus img, .abby-wallet img { width: 1.1em; height: 1.1em; }
+.abby-plus.flying { z-index: 5; margin: 0; color: #ffd45c; text-shadow: 0 2px 6px #000; transition: transform .7s cubic-bezier(.5, -.3, .8, .7); }
+.abby-wallet { position: fixed; z-index: 4; left: calc(56px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border: 2px solid #ffc93c; border-radius: 999px; background: #1f0a18; color: #ffc93c; font-size: 18px; font-variant-numeric: tabular-nums; pointer-events: none; animation: wallet-in .3s ease-out; }
+@keyframes wallet-in { from { transform: translateY(-200%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .abby-wallet { animation: none; } }

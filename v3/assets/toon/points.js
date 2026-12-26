@@ -26,7 +26,7 @@ const el = (tag, props, ...children) => { const node = Object.assign(document.cr
 const coin = () => el('img', { src: 'assets/abby.svg', alt: 'アビー' });
 
 // 結果の欄に「+○」を出し、欄が出たら左上の所持金へ飛ばす。画面の操作はさえぎらない
-async function fly(result, n) {
+export async function fly(result, n) {
   const chip = el('span', { className: 'abby-plus' }, coin(), `+${n.toLocaleString('ja-JP')}`);
   result.after(chip);
   const state = await fetch('api_casino.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token }, body: '{"action":"state"}' })

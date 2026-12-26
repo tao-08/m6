@@ -5,6 +5,7 @@ import { drawShelves } from './shelves.js';
 import * as sound from './sound.js';
 import { Session } from './session.js';
 import { Net, post } from './net.js';
+import { fly } from '../toon/points.js';
 
 const COLORS = ['#d5493a', '#2f6fb5', '#4c8a3f', '#d99a1c'];
 const MARKS = ['●', '▲', '■', '◆'];
@@ -468,6 +469,10 @@ function endRoom(res) {
   else if (!game.over) { stopRoom('試合は終了しました'); return; }
   finish();
   if (WATCH) return;
+  if (res.abby) {
+    $('result').classList.add('ready'); // fly は結果の欄が出たことをこのクラスで知る
+    fly($('note'), res.abby.n);
+  }
   const mine = res.ranking.month_mine;
   $('note').textContent = !res.result.counted ? '勝利数は記録されませんでした' : res.result.winners.includes(me) && mine ? `月間 ${mine.score}勝 ${mine.rank}位` : '';
 }

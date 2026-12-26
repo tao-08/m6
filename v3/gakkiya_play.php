@@ -25,6 +25,7 @@ $imports = [];
 foreach (['sim', 'bot', 'guitars', 'shelves', 'sound', 'session', 'net'] as $name) {
     $imports["./assets/gakkiya/$name.js"] = './' . asset_url("assets/gakkiya/$name.js");
 }
+$imports['./assets/toon/points.js'] = './' . asset_url('assets/toon/points.js'); // アビーが所持金へ飛ぶ演出
 ?>
 <!doctype html>
 <html lang="ja">
