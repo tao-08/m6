@@ -25,6 +25,8 @@ check('景品の点数: みんなが下手でも変わらない', crane_points($
 check('景品の点数: みんなが上手でも変わらない', crane_points($record(10000, 1.6)), $base);
 $never = crane_points(['penguin' => [600, 0]] + $record(600, 1));
 check('景品の点数: 取られない景品は上がり、上限で止まる', $never['penguin'], (int)($base['penguin'] * CRANE_POINT_RANGE[1]));
+$half = crane_points(['mug' => [2000, (int)(2000 * CRANE_PRIZES['mug'][2] / 2)]] + $record(2000, 1));
+check('景品の点数: 見込みの半分しか取られない景品は2倍以上', $half['mug'] >= $base['mug'] * 2, true);
 $often = crane_points(['tofu' => [600, 240]] + $record(600, 1));
 check('景品の点数: よく取られる景品は下がる（下限あり）', $often['tofu'] < $base['tofu'] && $often['tofu'] >= $base['tofu'] * CRANE_POINT_RANGE[0], true);
 $few = crane_points(['penguin' => [2, 0]]);

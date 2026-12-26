@@ -54,9 +54,9 @@ const CRANE_PRIZES = [
     'capsule'   => [500, 'rare', 0.033],
 ];
 
-const CRANE_STAT_WEIGHT = 60; // 実際の記録が少ないうちは見込みに寄せる（置いた数にして何個分か）
-const CRANE_POINT_CURVE = .8; // 取られやすさの差を点数に反映する強さ
-const CRANE_POINT_RANGE = [.5, 2.5]; // 基本の点数の何倍まで動くか
+const CRANE_STAT_WEIGHT = 40; // 実際の記録が少ないうちは見込みに寄せる（置いた数にして何個分か）
+const CRANE_POINT_CURVE = 1.3; // 取られやすさの差を点数に反映する強さ
+const CRANE_POINT_RANGE = [.5, 5]; // 基本の点数の何倍まで動くか
 
 /** 1ゲームに置く景品の id の一覧を、組ごとの数だけ毎回ばらばらに選ぶ */
 function crane_lineup(): array
