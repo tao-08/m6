@@ -66,6 +66,20 @@ for (const seed of [1, 2, 3, 42, 1000]) {
   s.free();
 }
 
+// 壁ぎわでも、途中で止まらずに下りる
+for (const [x, z] of [[1, 0], [1, -1], [1, 1], [0, -1], [-1, -1], [-1, 0]]) {
+  const s = createSim(9);
+  Object.assign(s.input, { x, z });
+  for (let k = 0; k < 150; k++) step(s);
+  Object.assign(s.input, { x: 0, z: 0 });
+  s.drop();
+  while (s.phase === 'down') step(s);
+  const pile = Math.max(0, ...s.prizes.map((p) => p.body.translation())
+    .filter((t) => Math.hypot(t.x - s.pos.x, t.z - s.pos.z) < .9).map((t) => t.y));
+  assert.ok(s.pos.y < pile + .95, `壁ぎわ ${x},${z} の途中で止まった: ${s.pos.y}`);
+  s.free();
+}
+
 // 同じ乱数の種と同じ操作なら、同じ結果になる
 {
   const play = () => {

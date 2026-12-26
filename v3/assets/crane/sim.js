@@ -26,6 +26,8 @@ const SPEED = 1.15;
 const SQUEEZE = { open: [9, .5], close: [7, .5] }; // モーターの [強さ, 粘り]
 
 const G_WALL = 0x00010006;
+const G_SHELL = 0x00010002; // 景品だけに当たる壁
+const G_GUIDE = 0x00010004; // 爪だけに当たる壁
 const G_PRIZE = 0x00020007;
 const G_CLAW = 0x00040003; // 爪どうしは当たらない
 const G_LOOSE = 0x00020003; // 爪に当たらない景品
@@ -91,10 +93,18 @@ export function createSim(seed, lineup) {
   wall(.02, LIP / 2 + .1, hz, HOLE.x, LIP / 2 - .1, hcz);
   wall(hx, LIP / 2 + .1, .02, hcx, LIP / 2 - .1, HOLE.z);
   const tall = 3;
-  wall(T, tall, D + T * 2, -W - T, 0, 0);
-  wall(T, tall, D + T * 2, W + T, 0, 0);
-  wall(W + T * 2, tall, T, 0, 0, -D - T);
-  wall(W + T * 2, tall, T, 0, 0, D + T);
+  // 爪にはすべる壁にする。こすれると爪が開き、景品に当たったとみなして途中で止まるため
+  const side = (...v) => {
+    wall(...v).setCollisionGroups(G_SHELL);
+    const guide = wall(...v);
+    guide.setCollisionGroups(G_GUIDE);
+    guide.setFriction(0);
+    guide.setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min);
+  };
+  side(T, tall, D + T * 2, -W - T, 0, 0);
+  side(T, tall, D + T * 2, W + T, 0, 0);
+  side(W + T * 2, tall, T, 0, 0, -D - T);
+  side(W + T * 2, tall, T, 0, 0, D + T);
   wall(W + T, T, D + T, 0, -2 - T, 0); // 取り出し口の底
 
   // ---------- アーム ----------
