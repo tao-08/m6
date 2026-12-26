@@ -39,11 +39,11 @@
 
   function showError(e) {
     // fetch 自体の失敗は TypeError（文が英語なので置きかえる）
-    $('[data-error-text]').textContent = e instanceof TypeError ? '通信できませんでした' : e.message;
+    $('[data-error-text]').textContent = e instanceof TypeError ? '通信できません' : e.message;
     $('[data-error]').hidden = false;
   }
 
-  const send = (body) => apiPost('api_reversi.php', body, '通信できませんでした');
+  const send = (body) => apiPost('api_reversi.php', body, '通信できません');
 
   /** サーバーの対局をそのまま映す。null なら開始前 */
   function show(v) {

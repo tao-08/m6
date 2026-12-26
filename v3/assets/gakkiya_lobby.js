@@ -9,8 +9,8 @@
   const API = 'api_gakkiya.php';
   const room = Number(app.dataset.room);
   const $ = (sel) => app.querySelector(sel);
-  const errorText = (e) => (e instanceof TypeError ? '通信できませんでした' : e.message);
-  const send = (body) => apiPost(API, body, '通信できませんでした');
+  const errorText = (e) => (e instanceof TypeError ? '通信できません' : e.message);
+  const send = (body) => apiPost(API, body, '通信できません');
   const el = (tag, cls, text) => {
     const e = document.createElement(tag);
     e.className = cls;
@@ -97,7 +97,7 @@
     let text = '';
     if (member && count < 2) text = '対戦相手を待っています';
     else if (member && !res.canStart) text = '開始を待っています';
-    else if (!member && count === res.seats.length) text = '満席です';
+    else if (!member && count === res.seats.length) text = '満員です';
     if ($('[data-wait-text]').textContent !== text) $('[data-wait-text]').textContent = text;
     $('[data-act="join"]').hidden = member || count === res.seats.length;
     $('[data-act="start"]').hidden = !res.canStart;

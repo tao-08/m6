@@ -119,7 +119,7 @@ try {
             if ($phase !== 'wait') {
                 toon_fail(409, '対戦中です');
             }
-            $seat = toon_free_seat(array_column($players, 'seat')) ?? toon_fail(409, '満席です');
+            $seat = toon_free_seat(array_column($players, 'seat')) ?? toon_fail(409, '満員です');
             toon_player_add($pdo, $roomId, $userId, $peer, $seat, $weapon, $avatar);
             // 仕切る人が画面を見ていなければ知らせる
             $name = array_column(toon_room_players($pdo, $roomId), 'name', 'user_id')[$userId];
@@ -196,7 +196,7 @@ try {
             $st = $pdo->prepare('SELECT COUNT(*) FROM toon_signal WHERE room_id = ? AND to_user = ?');
             $st->execute([$roomId, $to]);
             if ((int)$st->fetchColumn() >= TOON_SIGNAL_MAX) {
-                toon_fail(409, '相手が受け取れません');
+                toon_fail(409, '通信できません');
             }
             $pdo->prepare('INSERT INTO toon_signal (room_id, from_user, to_user, body) VALUES (?, ?, ?, ?)')->execute([$roomId, $userId, $to, $data]);
             break;

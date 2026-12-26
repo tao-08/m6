@@ -67,12 +67,12 @@ foreach (['sim', 'bot', 'guitars', 'shelves', 'sound', 'session', 'net'] as $nam
     <ul id="rules">
       <li><canvas data-icon="guitar" role="img" aria-label="ギター"></canvas><b>300円</b></li>
       <li><canvas data-icon="drum" role="img" aria-label="ドラム"></canvas><b>600円</b></li>
-      <li><canvas data-icon="other" role="img" aria-label="他の人の荷物"></canvas><b>半額</b></li>
+      <li><canvas data-icon="other" role="img" aria-label="自分以外の印の荷物"></canvas><b>半額</b></li>
       <li><canvas data-icon="special" role="img" aria-label="特注品"></canvas><b>1000円</b></li>
       <li><canvas data-icon="order" aria-hidden="true"></canvas><b>注文<br>1.5倍</b></li>
       <li><canvas data-icon="badge" aria-hidden="true"></canvas><b>店長の証<br>時給×3</b></li>
     </ul>
-    <p>自分の印の荷物をカウンターへ。<br>自分以外の荷物を持ってくると半額もらえる。<br>お客さんに注文の楽器を届けると、誰の荷物でも1.5倍。<br>時給は毎秒10円。</p>
+    <p>自分の印の荷物をカウンターへ。<br>自分以外の印の荷物を持ってくると半額もらえる。<br>お客さんに注文の楽器を届けると、誰の荷物でも1.5倍。<br>時給は毎秒10円。</p>
     <p class="keys">移動 WASD・矢印・スティック<br>投げる・体当たり スペース・丸ボタン</p>
     <fieldset class="pick" id="level">
       <legend>CPUの強さ</legend>

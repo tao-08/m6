@@ -11,7 +11,7 @@ export async function post(body, opts = {}) {
     body: JSON.stringify(body), ...opts,
   });
   const json = await res.json().catch(() => null);
-  if (!res.ok || !json) throw Object.assign(new Error(json?.error || '通信できませんでした'), { status: res.status });
+  if (!res.ok || !json) throw Object.assign(new Error(json?.error || '通信できません'), { status: res.status });
   return json;
 }
 

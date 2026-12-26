@@ -36,6 +36,7 @@ const CASINO_GAMES = [
     'daifugo' => ['name' => '大富豪', 'href' => 'daifugo', 'rate' => 3, 'max' => 60000, 'pt' => '1', 'abby' => '3'],
     'gakkiya' => ['name' => '楽器屋バイト', 'href' => 'gakkiya', 'rate' => 1, 'max' => 12000, 'pt' => null, 'abby' => '900〜11,000'], // 点数 = GKY_ABBY を強さに合わせた額
     'toon' => ['name' => 'スプラッシュトゥーン', 'href' => 'music_toon', 'rate' => 1, 'max' => 6600, 'pt' => null, 'label' => '勝ちで ', 'abby' => '1,760〜6,600'], // 点数 = casino_typical。勝ちだけ
+    'crane' => ['name' => 'クレーンゲーム', 'href' => 'crane', 'rate' => 1.6, 'max' => 3000, 'pt' => '1', 'abby' => '1.6'],
 ];
 
 const CASINO_PER_MIN = 1100;

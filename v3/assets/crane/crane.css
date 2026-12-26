@@ -1,0 +1,55 @@
+/* =====================================================================
+ *  assets/crane/crane.css — クレーンゲーム（crane.php）。共通の見た目は assets/solo_game.css
+ *  箱の中は明るさの設定に関係なく同じ色なので、上に載せる文字の色も固定
+ * ===================================================================== */
+.crane-stage { position: relative; width: 100%; height: min(125vw, 52svh, calc(100svh - 336px), 640px); min-height: 240px; overflow: hidden; border-radius: var(--r-lg); background: #ffdf9e; }
+.crane-stage canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.crane-stage canvas:active { cursor: grabbing; }
+
+.crane-hud { position: absolute; inset: 12px 12px auto; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+.crane-tries, .crane-score { display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 14px; border-radius: var(--r-full); background: #fff; color: #3a2430; }
+.crane-score { font-size: var(--fs-xl); font-weight: 800; font-variant-numeric: tabular-nums; }
+.crane-tries i { width: 12px; height: 12px; border-radius: 50%; background: #e8dcd3; }
+.crane-tries i.is-on { background: #e2342d; }
+
+.crane-sound { position: absolute; top: 52px; right: 12px; width: 40px; height: 40px; border: 0; background: #fff; color: #3a2430; }
+
+.crane-tray { position: absolute; inset: auto 12px 10px; display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; pointer-events: none; }
+.crane-tray img { display: block; width: 44px; height: 44px; border-radius: var(--r-md); background: #fff; }
+
+/* 景品を入れ替える間、上から下りて箱を隠すシャッター */
+.crane-shutter { position: absolute; inset: 0; z-index: 2; visibility: hidden; transform: translateY(-100%);
+  border-bottom: 10px solid #6f757b; background: repeating-linear-gradient(180deg, #d3d7da 0, #b4babf 17px, #8d9499 20px 22px);
+  transition: transform var(--t-slow) var(--ease-out), visibility 0s var(--t-slow); }
+.crane-shutter.is-closed { visibility: visible; transform: none; transition: transform var(--t-slow) var(--ease-out); }
+
+.crane-loading { position: absolute; inset: 0; margin: auto; width: 40px; height: 40px; border: 4px solid #fff; border-top-color: #e2342d; border-radius: 50%; animation: crane-spin 1s linear infinite; }
+@keyframes crane-spin { to { transform: rotate(1turn); } }
+
+.crane-pad { display: flex; justify-content: space-between; align-items: center; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.crane-dpad { display: grid; grid-template-columns: repeat(3, 50px); grid-template-rows: repeat(3, 44px); }
+.crane-dpad button { display: grid; place-items: center; padding: 0; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); color: var(--text); cursor: pointer; touch-action: none; }
+.crane-dpad [data-dir="up"] { grid-area: 1 / 2; }
+.crane-dpad [data-dir="left"] { grid-area: 2 / 1; }
+.crane-dpad [data-dir="right"] { grid-area: 2 / 3; }
+.crane-dpad [data-dir="down"] { grid-area: 3 / 2; }
+.crane-dpad button.is-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.crane-drop { display: grid; place-items: center; width: 104px; height: 104px; padding: 0; border: 0; border-radius: 50%; background: #e2342d; box-shadow: inset 0 -8px 0 #a91d18; color: #fff; cursor: pointer; touch-action: none; }
+.crane-drop .icon { font-size: 44px; }
+.crane-drop:active { box-shadow: inset 0 -3px 0 #a91d18; }
+.crane-drop:disabled { opacity: .45; cursor: default; }
+.crane-tools { display: flex; flex-direction: column; gap: 8px; }
+.crane-prizes { margin: 0; padding: 0; list-style: none; }
+.crane-prizes li { display: grid; grid-template-columns: 48px 1fr 20px 4.5em; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--border); }
+.crane-prizes li:last-child { border-bottom: 0; }
+.crane-prizes img { display: block; width: 48px; height: 48px; border-radius: var(--r-md); background: #fff; }
+.crane-prizes i { display: flex; justify-content: center; }
+.crane-moved { display: flex; }
+.crane-moved--up { color: var(--accent); }
+.crane-moved--down { color: var(--text-muted); }
+.crane-prizes b { text-align: right; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+  .crane-loading { animation-duration: 3s; }
+  .crane-shutter { transform: none; opacity: 0; transition: opacity var(--t-base), visibility 0s var(--t-base); }
+  .crane-shutter.is-closed { opacity: 1; transition: opacity var(--t-base); }
+}

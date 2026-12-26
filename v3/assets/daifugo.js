@@ -36,7 +36,7 @@
     a.href = 'daifugo';
     return a;
   };
-  const errorText = (e) => (e instanceof TypeError ? '通信に失敗しました' : e.message);
+  const errorText = (e) => (e instanceof TypeError ? '通信できません' : e.message);
 
   function ruleTags(games, rules, tips) {
     const on = Object.keys(RULES).filter((k) => rules[k]).map((k) => {
@@ -84,21 +84,51 @@
 
     const form = document.getElementById('dfg-create-form');
     const STORE = 'dfgCreate'; // 前回の設定
+    // JS で選び直すと change が起きず、タブの赤い丸が残るので知らせる
+    const syncTabs = () => form.querySelectorAll('.tabs input:checked').forEach((i) => i.dispatchEvent(new Event('change', { bubbles: true })));
+    // 3つから選ぶルール（値 0=なし 1=あり 2=上乗せあり）。キー => 上乗せのキー
+    const EXTRA = Object.fromEntries([...form.querySelectorAll('[data-extra]')].map((g) => [g.querySelector('input').name, g.dataset.extra]));
+    const boxes = () => Object.keys(RULES).filter((k) => !Object.values(EXTRA).includes(k));
+    const getRules = () => Object.fromEntries(boxes().flatMap((k) => {
+      if (!EXTRA[k]) return [[k, form.elements[k].checked]];
+      const v = Number(form.elements[k].value);
+      return [[k, v > 0], [EXTRA[k], v === 2]];
+    }));
+    const setRules = (rules) => boxes().forEach((k) => {
+      if (!EXTRA[k]) form.elements[k].checked = !!rules[k];
+      else form.elements[k].value = !rules[k] ? '0' : rules[EXTRA[k]] ? '2' : '1';
+    });
     try {
       const saved = JSON.parse(localStorage.getItem(STORE));
-      if ([1, 3, 5].includes(saved?.games)) form.elements.games.value = String(saved.games);
-      Object.keys(RULES).forEach((k) => {
-        if (typeof saved?.rules?.[k] === 'boolean') form.elements[k].checked = saved.rules[k];
-      });
+      if ([1, 3, 4, 5].includes(saved?.games)) form.elements.games.value = String(saved.games);
+      if (saved?.rules) setRules({ ...getRules(), ...saved.rules });
+      syncTabs();
     } catch { /* 覚えられなくても動く */ }
+    // 全部ついていれば全部外す。3つから選ぶルールは真ん中（あり）。ゲーム開始はいつも ♦3
+    const all = form.querySelector('[data-all]');
+    const allOn = () => boxes().filter((k) => k !== 'start_loser').every((k) => (EXTRA[k] ? form.elements[k].value !== '0' : form.elements[k].checked));
+    all.addEventListener('click', () => {
+      const on = !allOn();
+      setRules(Object.fromEntries(Object.keys(RULES).map((k) => [k, on && k !== 'start_loser' && !Object.values(EXTRA).includes(k)])));
+      syncTabs();
+      form.dispatchEvent(new Event('change'));
+    });
+    form.querySelector('[data-preset]').addEventListener('click', (e) => {
+      const on = e.currentTarget.dataset.preset.split(' ');
+      setRules(Object.fromEntries(Object.keys(RULES).map((k) => [k, on.includes(k)])));
+      form.elements.games.value = e.currentTarget.dataset.games;
+      syncTabs();
+      form.dispatchEvent(new Event('change'));
+    });
     const lockKaidan = () => { form.elements.kaidankaku.disabled = !form.elements.kaidan.checked; };
-    form.addEventListener('change', lockKaidan);
-    lockKaidan();
+    const refresh = () => { lockKaidan(); all.textContent = allOn() ? '全解除' : '全選択'; };
+    form.addEventListener('change', refresh);
+    refresh();
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const submit = form.querySelector('[type="submit"]');
       submit.disabled = true;
-      const rules = Object.fromEntries(Object.keys(RULES).map((k) => [k, form.elements[k].checked]));
+      const rules = getRules();
       const games = Number(form.elements.games.value);
       try {
         const res = await apiPost(API, { action: 'create', games, rules }, '作成できませんでした');
@@ -196,15 +226,55 @@
     if (res.todo?.type !== 'bomb') bombSel.clear();
     const prev = cur;
     cur = res;
+    if (selecting()) cur.swap.must.forEach((c) => sel.add(c));
+    if (prev?.phase === 'swap' && res.phase === 'play' && res.sent?.length) showSwap(res.sent, res.got);
     markPassed(prev, res);
     if (prev && prev.phase !== 'end' && res.phase === 'end') { finish(prev); return true; } // 開いたときに終わっていた部屋では演出しない
     if (prev?.phase === 'end' && res.phase !== 'end') gameEnd.clear(); // もう一度
     const animate = !!prev && viewOf(prev) === tableView && viewOf(res) === tableView;
     if (animate) tagPlayed(prev, res);
     render(animate);
+    if (prev && res.fx && res.fx.k !== prev.fx?.k) showFx(res.fx);
     announce(prev, res);
     if (stuck(res)) setTimeout(() => { if (!dead && cur.v === res.v) act('pass'); }, AUTO_PASS_MS); // オートパス
     return true;
+  }
+
+  /** 交換した札を見せる。渡した札は上へ出て行き、受け取った札は上から入る。押すと閉じる */
+  function showSwap(sent, got) {
+    const row = (cls, label, cards) => el('div', `dfg-swapfx__row ${cls}`, el('b', '', label), el('div', 'dfg-swapfx__cards', ...cards.map((c) => face(el('span', ''), c))));
+    const box = el('button', 'dfg-swapfx', row('is-sent', '渡した札', sent), row('is-got-row', '受け取った札', got));
+    box.type = 'button';
+    const close = () => box.remove();
+    box.addEventListener('click', close);
+    document.body.append(box);
+    setTimeout(close, 3200);
+  }
+
+  /** 7渡し・10捨ては札が席から席（場の外）へ飛び、ボンバーは爆発して指定の札が散る。中身が見えない札は裏向き */
+  function showFx(fx) {
+    if (motion.reduced()) return;
+    const card = (c) => (c === undefined ? el('span', 'dfg-back') : face(el('span', ''), c));
+    const layer = el('div', `dfg-fx dfg-fx--${fx.type}`);
+    layer.setAttribute('aria-hidden', 'true');
+    if (fx.type === 'bomb') {
+      layer.append(el('span', 'dfg-fx__boom', icon('bomb')), el('b', 'dfg-fx__ranks', fx.ranks.map((r) => RANKS[r]).join('・')),
+        el('div', 'dfg-fx__cards', ...fx.cards.map(card)));
+    } else {
+      const spot = (seat) => app.querySelector(seat === cur.me ? '.dfg-hand' : `[data-seat="${seat}"]`)?.getBoundingClientRect();
+      const from = spot(fx.by);
+      const to = fx.type === 'give' ? spot(fx.to) : app.querySelector('.dfg-field')?.getBoundingClientRect();
+      if (!from || !to) return;
+      const x = (r) => r.left + r.width / 2;
+      const y = (r) => r.top + r.height / 2;
+      for (let i = 0; i < fx.n; i++) {
+        const fly = el('span', 'dfg-fx__fly', card(fx.cards[i]));
+        fly.style.cssText = `left:${x(from)}px;top:${y(from)}px;--dx:${x(to) - x(from)}px;--dy:${y(to) - y(from)}px;--i:${i}`;
+        layer.append(fly);
+      }
+    }
+    document.body.append(layer);
+    setTimeout(() => layer.remove(), 2000);
   }
 
   async function finish(prev) {
@@ -261,7 +331,7 @@
     if (busy || ending) return;
     busy = true;
     try {
-      const res = await apiPost(API, { action, room, ...extra }, '通信に失敗しました');
+      const res = await apiPost(API, { action, room, ...extra }, '通信できません');
       if (action === 'leave') { location.href = 'daifugo'; return; }
       if (action === 'play' || action === 'swap' || action === 'give') sel.clear();
       if (!apply(res)) render(); // ポーリングが先に同じ v を描いていても、選択の解除を反映する（描いた直後は動きが消えるので描き直さない）
@@ -296,16 +366,18 @@
 
   function handCard(c) {
     const swap = selecting();
+    const must = swap ? cur.swap.must : []; // 下位が必ず渡す札は、選んだまま外せない
     const b = face(button(`c${c}`, '', () => {
+      if (must.includes(c)) return;
       if (sel.has(c)) sel.delete(c);
       else {
         sel.add(c);
-        while (need() && sel.size > need()) sel.delete(sel.values().next().value); // 古い選択から外す
+        while (need() && sel.size > need()) sel.delete([...sel].find((x) => !must.includes(x))); // 古い選択から外す
       }
       render();
     }), c);
     b.dataset.fly = c;
-    b.disabled = cur.phase === 'swap' ? !swap : myTurn(cur) && !cur.playable.includes(c);
+    b.disabled = cur.phase === 'swap' ? !swap || !cur.swap.cards.includes(c) : myTurn(cur) && !cur.playable.includes(c);
     b.setAttribute('aria-pressed', String(sel.has(c)));
     if (cur.phase === 'play' && cur.got.includes(c)) {
       b.classList.add('is-got');
@@ -401,7 +473,11 @@
       pass.disabled = !cur.can_pass;
       const play = button('play', 'btn btn--primary', () => act('play', { cards: [...sel] }), '出す');
       play.disabled = !myTurn(cur) || !sel.size;
-      actions.append(pass, play);
+      // 場が空で数字1枚とジョーカー2枚は、3枚組か階段かを選ぶ
+      if (myTurn(cur) && !cur.field && cur.rules.kaidan && sel.size === 3 && [...sel].filter((c) => c >= 52).length === 2) {
+        play.textContent = '3枚組で出す';
+        actions.append(pass, play, button('stairs', 'btn btn--primary', () => act('play', { cards: [...sel], stairs: true }), '階段で出す'));
+      } else actions.append(pass, play);
     } else {
       actions.append(el('span', 'muted', '交換を待っています'));
     }

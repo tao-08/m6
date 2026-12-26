@@ -37,7 +37,7 @@ SET NAMES utf8mb4;
 -- まっさらな DB に流すと「Note: #1051 '〜' は不明な表です」が表の数だけ出るが、
 -- これは「消そうとした表が最初から無かった」というだけの“お知らせ”で、エラーではない。
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS casino_round, casino_month, casino_item, casino_account, gakkiya_signal, gakkiya_month, gakkiya_player, gakkiya_room, toon_signal, toon_player, toon_room, toon_month, reversi_chat, daifugo_chat, artist_name_skip, band_audio, band_audio_chapter, band_audio_unconfirmed, band_drive_file, band_survey_view_year, band_survey_viewer, band_video, board_thread_year, eat_hours_usage, eat_place, eat_report, eat_review, live_video, practice_pin, sched_google_calendar, sched_studio_short, sheet_template, sheet_template_venue, song_kana, song_link_chapter, song_link_shared_mark, special_content, special_view_year, studio, studio_discount, studio_equipment, studio_equipment_room, studio_need, studio_pack, studio_pack_discount, studio_pack_room, studio_plan, studio_rate, studio_rate_discount, studio_rate_room, studio_rental, studio_room, venue_equipment, venue_station, youtube_title, yt_drive_folder, yt_upload_video, studio_area_order, studio_history, reversi_player, reversi_room, daifugo_month, daifugo_player, daifugo_room, band_survey, sched_nav_cache, sched_google_event, sched_fix, sched_google, sched_travel, sched_ignore, sched_weekly, sched_poll_studio, sched_poll_member, sched_poll, sched_busy, sched_class, sched_profile, solo_best, intro_best, block_month_best, block_best, sheet_log, song_link_practice, song_link, song_part, song_work_primary, venue_image, song_catalog, song_tab_ai_usage, song_meta_image, song_tab_image, song_meta, song_tab_practice, song_tab_revision, song_tab, timetable_draft_presence, timetable_draft, band_image, notice_image, board_post_image, live_image, push_subscription, comment_like, comment_reply, comment, board_poll_vote, board_poll_option, board_thread_mute, board_notify_category, board_notify, board_report, board_post_like, board_post_reply, board_read, board_post, board_thread, board_category, notice_read, notice, notice_category, change_unit, change_op, inquiry, band_like, app_setting, login_attempt, track_preview, track_link_cache, album_link_cache,
+DROP TABLE IF EXISTS casino_round, casino_month, casino_item, casino_account, gakkiya_signal, gakkiya_month, gakkiya_player, gakkiya_room, toon_signal, toon_player, toon_room, toon_month, reversi_chat, daifugo_chat, artist_name_skip, band_audio, band_audio_chapter, band_audio_unconfirmed, band_drive_file, band_survey_view_year, band_survey_viewer, band_video, board_thread_year, eat_hours_usage, eat_place, eat_report, eat_review, live_video, practice_pin, sched_google_calendar, sched_studio_short, sheet_template, sheet_template_venue, song_kana, song_link_chapter, song_link_shared_mark, special_content, special_view_year, studio, studio_discount, studio_equipment, studio_equipment_room, studio_need, studio_pack, studio_pack_discount, studio_pack_room, studio_plan, studio_rate, studio_rate_discount, studio_rate_room, studio_rental, studio_room, venue_equipment, venue_station, youtube_title, yt_drive_folder, yt_upload_video, studio_area_order, studio_history, reversi_player, reversi_room, daifugo_month, daifugo_player, daifugo_room, band_survey, sched_nav_cache, sched_google_event, sched_fix, sched_google, sched_travel, sched_ignore, sched_weekly, sched_poll_studio, sched_poll_member, sched_poll, sched_busy, sched_class, sched_profile, crane_prize_stat, solo_best, intro_best, block_month_best, block_best, sheet_log, song_link_practice, song_link, song_part, song_work_primary, venue_image, song_catalog, song_tab_ai_usage, song_meta_image, song_tab_image, song_meta, song_tab_practice, song_tab_revision, song_tab, timetable_draft_presence, timetable_draft, band_image, notice_image, board_post_image, live_image, push_subscription, comment_like, comment_reply, comment, board_poll_vote, board_poll_option, board_thread_mute, board_notify_category, board_notify, board_report, board_post_like, board_post_reply, board_read, board_post, board_thread, board_category, notice_read, notice, notice_category, change_unit, change_op, inquiry, band_like, app_setting, login_attempt, track_preview, track_link_cache, album_link_cache,
     check_dismiss, band_check_member, member_role, role, artist_alias, member_favorite_album, song_performer, song, track, band_member, live_break, band,
     artist, live_day, live, venue, instrument, user_account, member;
 SET FOREIGN_KEY_CHECKS = 1;
@@ -1772,7 +1772,7 @@ CREATE TABLE block_month_best (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- ---------------------------------------------------------------------
---  solo_best — 一人用ゲーム（chord.php・reversi.php・mines.php）の、ゲームごと・月ごとの自己ベスト（migrations/180）
+--  solo_best — 一人用ゲーム（chord.php・reversi.php・mines.php・crane.php）の、ゲームごと・月ごとの自己ベスト（migrations/180）
 -- ---------------------------------------------------------------------
 CREATE TABLE solo_best (
     game        VARCHAR(10)  CHARACTER SET ascii NOT NULL,
@@ -1785,6 +1785,19 @@ CREATE TABLE solo_best (
     KEY idx_solo_user (user_id),
     CONSTRAINT fk_solo_user FOREIGN KEY (user_id) REFERENCES user_account (user_id)
         ON UPDATE CASCADE ON DELETE CASCADE                  -- アカウントが消えたら、その人の記録も消える
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ---------------------------------------------------------------------
+--  crane_prize_stat — クレーンゲームの、月ごと・景品ごとの置いた数と取られた数（migrations/194）。
+--    prize は景品の id（lib/crane.php の CRANE_PRIZES）。コードの中の定数なので外部キーは無い
+-- ---------------------------------------------------------------------
+CREATE TABLE crane_prize_stat (
+    month_start DATE         NOT NULL,
+    prize       VARCHAR(12)  CHARACTER SET ascii NOT NULL,
+    placed      INT UNSIGNED NOT NULL,
+    won         INT UNSIGNED NOT NULL,
+    PRIMARY KEY (month_start, prize),
+    CONSTRAINT chk_crane_stat_won CHECK (won <= placed)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- ---------------------------------------------------------------------

@@ -3,12 +3,14 @@
  * =====================================================================
  *  await gameEnd.finish(text)      … 「終了」などの帯。消えたら続きへ（結果欄はこのあとに出す）
  *  await gameEnd.cutin(kind, text, sub) … 途中経過の帯。見た目は result と同じで、アビーは載せない
+ *  gameEnd.hold(text)              … 呼び出し側が消すまで残る帯（待ち時間の知らせ）。戻り値の関数を呼ぶと帯が引く。
+ *                                    「動きを減らす」設定でも、動かさずに出す
  *  gameEnd.result(kind, text, sub) … 結果の帯。kind = win（紙吹雪）/ lose（暗転と揺れ）/ draw（帯だけ）
  *  gameEnd.score(r, score, ranked) … 点数を競うゲームの結果の帯。r（API の返事）が記録更新なら win、なければ点数を lose で出す。
  *                                    ranked = false（記録の対象外・送信に失敗）なら draw
  *  gameEnd.clear()                 … 次のゲームを始めるときに、残っている演出を消す
  *  操作はさえぎらない（pointer-events: none）。読み上げは各画面の結果欄に任せる。
- *  「動きを減らす」設定では何も出さず、finish もすぐ終わる。
+ *  「動きを減らす」設定では hold のほかは何も出さず、finish もすぐ終わる。
  *  呼ぶのは終わった瞬間だけ。再読み込みやポーリングで終わった状態を描くときは呼ばない。
  * ===================================================================== */
 const gameEnd = (() => {
@@ -94,8 +96,21 @@ const gameEnd = (() => {
     else if (abbyHeld) abbyFly(abbyTake());
   }
 
+  function hold(text) {
+    show('draw', text, '', 0, false);
+    const mine = layer;
+    clearTimeout(timer);
+    mine.classList.add('is-hold');
+    return () => {
+      if (layer !== mine) return;
+      mine.classList.add('is-leaving');
+      timer = setTimeout(clear, motion.reduced() ? 0 : mine.firstChild.getAnimations()[0]?.effect.getTiming().duration ?? 0);
+    };
+  }
+
   return {
     clear,
+    hold,
     result,
     cutin(kind, text, sub = '') {
       if (motion.reduced()) return Promise.resolve();

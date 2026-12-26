@@ -41,7 +41,7 @@ render_header('たくさん稼げ！楽器屋バイト', 'tools');
                 <button type="button" class="btn btn--primary solo-big" data-act="start" hidden>開始</button>
                 <?php require __DIR__ . '/partials/versus_push.php'; ?>
                 <a class="btn" href="tools?tab=game" data-wait-back hidden><?= icon('arrow_back') ?> 待機したまま戻る</a>
-                <button type="button" class="btn btn--ghost" data-act="leave" hidden>やめる</button>
+                <button type="button" class="btn btn--ghost" data-act="leave" hidden>退出</button>
                 <a class="btn btn--ghost" href="gakkiya" data-wait-home hidden>トップへ戻る</a>
             </div>
             <div class="rv-wait" data-stopped hidden>

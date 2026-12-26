@@ -41,15 +41,17 @@ $tools = [
     // イントロクイズ（ログインしていれば誰でも。点数は自己ベストだけ intro_best に残り、ランキングに出る）
     ['intro', 'headphones', 'イントロクイズ', 'サークルで演奏された曲を聴いて曲名を当てるクイズです。月間ランキングもあります。'],
     // 対戦できるゲーム（イントロの次にまとめて置く）。大富豪の月間の成績は daifugo_month、リバーシの一人用の点数は solo_best
-    ['daifugo', 'playing_cards', '大富豪', '4人で対戦できます。足りない分は CPU が入ります。', 'ベータ版'],
+    ['daifugo', 'playing_cards', '大富豪', '4人で対戦できます。人数が足りなければ CPU が入ります。', 'ベータ版'],
     ['gakkiya', 'storefront', 'たくさん稼げ！楽器屋バイト', '1人でも部員とも遊べます。月間ランキングもあります。', 'ベータ版'],
-    ['reversi', 'contrast', 'リバーシ', 'コンピューターや部員と対戦できます。月間ランキングもあります。', 'ベータ版'],
+    ['reversi', 'contrast', 'リバーシ', 'CPU や部員と対戦できます。月間ランキングもあります。', 'ベータ版'],
     // 楽器で床を塗り合う3Dゲーム（CPU と2対2。DB は使わない）
     ['music_toon', 'format_paint', 'スプラッシュトゥーン', 'ス◯ラトゥーン風のゲームです。', 'ベータ版'],
     // アビーを賭けて遊ぶゲームとショップ（casino.php）
     ['casino', 'casino', 'アビーカジノ', 'アビーを賭けてスロットやブラックジャックなどで遊べます。ショップとランキングもあります。', 'ベータ版'],
     // マフスイーパー（一人用。点数は自己ベストだけ solo_best に残り、ランキングに出る = lib/solo_game.php）
     ['mines', 'flag', 'マフスイーパー', 'マインスイーパーならぬマフスイーパーです。ビッグマフを避けてマスを開けます。月間ランキングもあります。', 'ベータ版'],
+    // 3Dのクレーンゲーム（一人用。物理演算はブラウザ = assets/crane/。点数は自己ベストだけ solo_best に残る）
+    ['crane', 'toys', 'クレーンゲーム', 'ぬいぐるみやお菓子をアームでつかみます。月間ランキングもあります。', 'ベータ版'],
     // クラシックのメロディーの練習（進み具合はブラウザだけに残る = piano.php）
     ['piano', 'piano', 'ピアノ', '有名なクラシックのメロディーを練習できます。', 'ベータ版'],
     // 画面のドラムセット（個人演奏とレッスン）。記録は端末の中だけで、DB は使わない
@@ -95,7 +97,7 @@ $tabOf = [
     'tt_builder' => 'admin', 'studio' => 'admin', 'sheet_templates' => 'admin', 'band_survey' => 'admin', 'setlist_jobs' => 'admin',
     'block' => 'game', 'intro' => 'game', 'drum' => 'game', 'daifugo' => 'game',
     'music_toon' => 'game', 'casino' => 'game',
-    'chord' => 'game', 'reversi' => 'game', 'mines' => 'game', 'piano' => 'game', 'gakkiya' => 'game',
+    'chord' => 'game', 'reversi' => 'game', 'mines' => 'game', 'piano' => 'game', 'gakkiya' => 'game', 'crane' => 'game',
 ];
 $grouped = array_fill_keys(array_keys($tabs), []);
 foreach ($tools as $t) {

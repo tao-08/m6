@@ -69,7 +69,7 @@ const versusChat = (() => {
       if (input.value === text) input.value = ''; // 送信中に書き足した文字は消さない
       add(messages, true);
     } catch (err) {
-      flashToast(err instanceof TypeError ? '通信できませんでした' : err.message, 'error');
+      flashToast(err instanceof TypeError ? '通信できません' : err.message, 'error');
     }
     sending = false;
   });
