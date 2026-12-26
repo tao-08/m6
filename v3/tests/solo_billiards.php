@@ -56,9 +56,13 @@ foreach ([30, 45, 60] as $cut) {
 }
 check('的球は、ガイドの線の向きに進む（誤差0.5°未満）', $worst < 0.5, true);
 $s = $table([0 => [300.0, 24.0], 9 => [300.0, 800.0]]);
-check('クッション沿いの球は、横のポケットに落ちない', bl_simulate($s['balls'], 0.0, 0.3)['balls'][0] !== null, true);
+check('クッション沿いの球は、横のポケットに落ちない', bl_simulate($s['balls'], 0.0, 0.17)['balls'][0] !== null, true);
 $s = $table([0 => [1000.0, 500.0], 9 => [300.0, 800.0]]);
-check('横のポケットへ向けて打てば落ちる', bl_simulate($s['balls'], -M_PI / 2, 0.3)['balls'][0], null);
+check('横のポケットへ向けて打てば落ちる', bl_simulate($s['balls'], -M_PI / 2, 0.17)['balls'][0], null);
+
+$s = $table([0 => [400.0, 400.0], 9 => [200.0, 200.0]]);
+$kinds = array_column(bl_simulate($s['balls'], atan2(-1, -1), 0.4, true)['sounds'], 1);
+check('音: 球 → ポケットの順に鳴る', [array_search(BL_SOUND_BALL, $kinds, true) < array_search(BL_SOUND_POCKET, $kinds, true), in_array(BL_SOUND_POCKET, $kinds, true)], [true, true]);
 
 $g = bl_new_game();
 check('打ち方の確認: 強さ・数でない値・台の外・ブレイクの線より先は断る', [

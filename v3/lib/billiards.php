@@ -21,12 +21,17 @@ const BL_POCKETS = [
     [0.0, 0.0, 62.0], [1000.0, 0.0, 46.0], [2000.0, 0.0, 62.0],
     [0.0, 1000.0, 62.0], [1000.0, 1000.0, 46.0], [2000.0, 1000.0, 62.0],
 ];
-const BL_MAX_SPEED = 4200.0;
+const BL_MAX_SPEED = 7500.0;
 const BL_FRICTION = 260.0;  // 一定の減速
 const BL_DRAG = 0.55;       // 速いほど大きい減速
 const BL_DT = 1 / 480;
 const BL_MAX_STEPS = 9600;  // 20 秒
-const BL_FRAME_STEPS = 16;  // 1 秒 30 コマ
+const BL_FRAME_STEPS = 8;   // 1 秒 60 コマ
+const BL_FPS = 60;
+/** 音の種類。並びは assets/billiards_table.js の SOUNDS と同じ */
+const BL_SOUND_BALL = 0;
+const BL_SOUND_CUSHION = 1;
+const BL_SOUND_POCKET = 2;
 const BL_HAND_NONE = 0;
 const BL_HAND_ANY = 1;      // どこにでも置ける
 const BL_HAND_HEAD = 2;     // ブレイク
@@ -104,7 +109,8 @@ function bl_spot(array $balls, float $x, float $y, int $ball): array
 /**
  * 手球を打って、全部の球が止まるまで進める
  * 返り値: balls = 打ったあとの位置 / first = 手球が最初に当てた番号（0 = なし）/ potted = 落ちた番号（落ちた順）/
- *         frames = $record のときだけ、コマごとの [x0, y0, x1, y1, …]（落ちた球は -1）
+ *         frames = $record のときだけ、コマごとの [x0, y0, x1, y1, …]（落ちた球は -1）/
+ *         sounds = $record のときだけ、当たった音の [コマ, BL_SOUND_*, 強さ 1〜100]
  */
 function bl_simulate(array $balls, float $angle, float $power, bool $record = false): array
 {
@@ -133,6 +139,15 @@ function bl_simulate(array $balls, float $angle, float $power, bool $record = fa
     if ($record) {
         $frames[] = $frame();
     }
+    // 同じコマの同じ種類は、一番強い音だけ残す
+    $sounds = [];
+    $step = 0;
+    $hit = static function (int $kind, float $v) use (&$sounds, &$step, $record): void {
+        if ($record && $v >= 60) {
+            $at = intdiv($step, BL_FRAME_STEPS);
+            $sounds["$at-$kind"] = [$at, $kind, max($sounds["$at-$kind"][2] ?? 1, min(100, (int)ceil($v / 40)))];
+        }
+    };
     $min = 4 * BL_R * BL_R;
     for ($step = 1; $step <= BL_MAX_STEPS; $step++) {
         $moving = false;
@@ -197,6 +212,7 @@ function bl_simulate(array $balls, float $angle, float $power, bool $record = fa
                 $rel = -($wx * $nx + $wy * $ny);
                 if ($rel > 0) {
                     $k = $rel * 0.98; // 反発 0.96
+                    $hit(BL_SOUND_BALL, $rel);
                     $vx[$i] -= $k * $nx;
                     $vy[$i] -= $k * $ny;
                     $vx[$j] += $k * $nx;
@@ -216,17 +232,20 @@ function bl_simulate(array $balls, float $angle, float $power, bool $record = fa
                         continue;
                     }
                     $potted[] = $i;
+                    $hit(BL_SOUND_POCKET, max(400.0, hypot($vx[$i], $vy[$i])));
                     unset($x[$i], $y[$i], $vx[$i], $vy[$i]);
                     continue 2;
                 }
             }
             if ($x[$i] < BL_R || $x[$i] > BL_W - BL_R) {
                 $x[$i] = max(BL_R, min(BL_W - BL_R, $x[$i]));
+                $hit(BL_SOUND_CUSHION, abs($vx[$i]));
                 $vx[$i] *= -0.78;
                 $vy[$i] *= 0.96;
             }
             if ($y[$i] < BL_R || $y[$i] > BL_H - BL_R) {
                 $y[$i] = max(BL_R, min(BL_H - BL_R, $y[$i]));
+                $hit(BL_SOUND_CUSHION, abs($vy[$i]));
                 $vy[$i] *= -0.78;
                 $vx[$i] *= 0.96;
             }
@@ -242,7 +261,7 @@ function bl_simulate(array $balls, float $angle, float $power, bool $record = fa
     for ($i = 0; $i <= 9; $i++) {
         $out[$i] = isset($x[$i]) ? [round($x[$i], 2), round($y[$i], 2)] : null;
     }
-    return ['balls' => $out, 'first' => $first, 'potted' => $potted, 'frames' => $frames];
+    return ['balls' => $out, 'first' => $first, 'potted' => $potted, 'frames' => $frames, 'sounds' => array_values($sounds)];
 }
 
 /**
@@ -303,7 +322,7 @@ function bl_apply(array $g, array $shot): array
     if (!$g['over'] && ($foul || !$r['potted'])) {
         $g['turn'] = 3 - $side;
     }
-    return [$g, ['side' => $side, 'frames' => $r['frames'], 'foul' => $foul]];
+    return [$g, ['side' => $side, 'frames' => $r['frames'], 'sounds' => $r['sounds'], 'power' => $shot['power'], 'foul' => $foul]];
 }
 
 /* ---------- CPU ---------- */
@@ -389,7 +408,7 @@ function bl_cpu(array $g, int $level): array
     $best = null;
     $rate = -1;
     foreach (array_slice(bl_candidates($g), 0, [1 => 2, 2 => 4, 3 => 6][$level]) as [$angle, $pos]) {
-        foreach ([0.4, 0.62, 0.85] as $power) {
+        foreach ([0.22, 0.35, 0.48] as $power) {
             $shot = ['angle' => $angle, 'power' => $power, 'cue' => $pos];
             $v = bl_rate($g, $shot);
             if ($v > $rate) {
@@ -403,7 +422,7 @@ function bl_cpu(array $g, int $level): array
     if ($rate < 1) { // 直接は狙えない: クッションを使って当たる向きを探す
         $start = random_int(0, 359);
         for ($i = 0; $i < 60; $i++) {
-            $shot = ['angle' => deg2rad(($start + $i * 6) % 360), 'power' => 0.55, 'cue' => $cue];
+            $shot = ['angle' => deg2rad(($start + $i * 6) % 360), 'power' => 0.31, 'cue' => $cue];
             $v = bl_rate($g, $shot);
             if ($v > $rate) {
                 [$best, $rate] = [$shot, $v];

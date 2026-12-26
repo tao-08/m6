@@ -2,7 +2,7 @@
  *  assets/game_end.js — ゲームが終わったときの演出（全ゲーム共通。見た目は game_end.css）
  * =====================================================================
  *  await gameEnd.finish(text)      … 「終了」などの帯。消えたら続きへ（結果欄はこのあとに出す）
- *  await gameEnd.cutin(kind, text, sub) … 途中経過の帯。見た目は result と同じで、アビーは載せない
+ *  await gameEnd.cutin(kind, text, sub) … 途中経過の帯。見た目は result と同じで、アビーは載せない。kind = turn（自分の番。赤い帯だけ）も使える
  *  gameEnd.hold(text)              … 呼び出し側が消すまで残る帯（待ち時間の知らせ）。戻り値の関数を呼ぶと帯が引く。
  *                                    「動きを減らす」設定でも、動かさずに出す
  *  gameEnd.result(kind, text, sub) … 結果の帯。kind = win（紙吹雪）/ lose（暗転と揺れ）/ draw（帯だけ）

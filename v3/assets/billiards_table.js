@@ -4,6 +4,7 @@
  *  台の座標（横 2000 × 縦 1000）の 100 を 1 とし、中心を原点に置く（x → x、y → z）
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
+import { createSound } from './billiards_sound.js';
 
 const W = 2000;
 const H = 1000;
@@ -13,6 +14,7 @@ const HEAD_X = 500;
 const POCKETS = [[0, 0, 62], [1000, 0, 46], [2000, 0, 62], [0, 1000, 62], [1000, 1000, 46], [2000, 1000, 62]];
 const COLORS = ['#f7f5ee', '#f2c200', '#1d4ed8', '#d21f1f', '#6b21a8', '#ea6a00', '#127a43', '#7f1d1d', '#111111', '#f2c200'];
 const GUIDE_BOUNCES = 2;
+const SOUNDS = ['ball', 'cushion', 'pocket']; // lib/billiards.php の BL_SOUND_* の順
 
 const wx = (x) => (x - W / 2) / 100;
 const wz = (y) => (y - H / 2) / 100;
@@ -99,6 +101,8 @@ window.BilliardsTable = (root, onShoot, onGuide) => {
   const guideBtn = $('[data-act="guide"]');
   const fullBtn = $('[data-act="full"]');
   const note = $('[data-note]');
+  const soundBtn = $('[data-act="sound"]');
+  const sfx = createSound();
 
   let renderer = null;
   try {
@@ -386,6 +390,13 @@ window.BilliardsTable = (root, onShoot, onGuide) => {
   fullBtn.addEventListener('click', () => { small = !small; applyFull(); });
   $('[data-act="camera"]').addEventListener('click', () => { view = view === 'aim' ? 'top' : 'aim'; request(); });
 
+  function paintSound() {
+    soundBtn.setAttribute('aria-pressed', String(sfx.on));
+    soundBtn.querySelector('.icon').textContent = sfx.on ? 'volume_up' : 'volume_off';
+  }
+  soundBtn.addEventListener('click', () => { sfx.toggle(); paintSound(); });
+  paintSound();
+
   function setGuide(on) {
     guide = on;
     guideBtn.setAttribute('aria-pressed', String(on));
@@ -458,19 +469,27 @@ window.BilliardsTable = (root, onShoot, onGuide) => {
       }
       request();
     },
-    /** frames（1 秒 30 コマ、コマ = [x0, y0, x1, y1, …]）を再生する。途中で set されたらそこで終わる */
-    play(frames) {
+    /** 効果音（billiards_sound.js の名前） */
+    sound: sfx.play,
+    /** 一打 {frames, sounds, power} を再生する（1 秒 60 コマ、コマ = [x0, y0, x1, y1, …]）。途中で set されたらそこで終わる */
+    play({ frames, sounds = [], power: strength = .5 }) {
       stopPlay();
       setAiming(false);
       rolling = true;
       const id = playing;
       const start = performance.now();
+      let heard = 0;
+      sfx.play('cue', strength);
       return new Promise((done) => {
         finishPlay = done;
         const step = (now) => {
           if (id !== playing) return;
-          const at = Math.max(0, (now - start) * .03);
+          const at = Math.max(0, (now - start) * .06);
           const i = Math.min(frames.length - 1, Math.floor(at));
+          for (; heard < sounds.length && sounds[heard][0] <= at; heard++) {
+            // 裏のタブから戻ったときに、たまった音を一度に鳴らさない
+            if (at - sounds[heard][0] < 12) sfx.play(SOUNDS[sounds[heard][1]], Math.sqrt(sounds[heard][2] / 100));
+          }
           const a = frames[i];
           const b = frames[Math.min(frames.length - 1, i + 1)];
           const t = Math.min(1, at - i);

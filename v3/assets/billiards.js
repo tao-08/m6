@@ -11,6 +11,7 @@
   const startBtn = $('[data-act="start"]');
   const tableBox = $('[data-table]');
   let view = null;
+  let side = 1;   // 最後に知らせた番
   let turnNo = 0; // 再生中にやめたら、続きを描かない
 
   const GUIDE_KEY = 'billiards-guide';
@@ -35,6 +36,7 @@
   let fbGame = null;
   /** サーバーの対局をそのまま映す。null なら開始前 */
   function show(v) {
+    if (v && v.game !== view?.game) side = v.turn;
     view = v;
     $('[data-setup]').hidden = !!v;
     $('[data-stats]').hidden = !v;
@@ -56,16 +58,31 @@
     }
   }
 
+  /** 番が変わったら帯で知らせる */
+  async function turnTo(next, foul) {
+    if (next === side) return;
+    side = next;
+    mark(next);
+    table.sound(foul ? 'foul' : next === 1 ? 'turn' : 'other');
+    if (foul && motion.reduced()) table.say('ファウル'); // 帯を出さない設定
+    await gameEnd.cutin(next === 1 ? 'turn' : 'draw', next === 1 ? 'あなたの番' : 'CPUの番', foul ? 'ファウル' : '');
+  }
+
   async function replay(v) {
     const id = ++turnNo;
+    let foul = false;
     for (const shot of v.shots) {
-      mark(shot.side);
-      await table.play(shot.frames);
+      await turnTo(shot.side, foul);
       if (id !== turnNo) return;
-      if (shot.foul) table.say('ファウル');
+      mark(shot.side);
+      await table.play(shot);
+      if (id !== turnNo) return;
+      foul = shot.foul;
     }
     // CPU の番が残っていれば、続きを打ってもらう
     if (!v.over && v.turn === 2) {
+      await turnTo(2, foul);
+      if (id !== turnNo) return;
       const next = await send({ action: 'cpu', game: v.game, n: v.n });
       if (id === turnNo) await replay(next);
       return;
@@ -74,6 +91,8 @@
     if (id !== turnNo) return;
     if (v.abby) abbyToast(v.abby);
     show(v);
+    if (!v.over) turnTo(1, foul); // 待たずに狙える
+    if (v.over) table.sound(v.winner === 1 ? 'win' : 'lose');
     if (v.over) gameEnd.result(v.winner === 1 ? 'win' : 'lose', $('[data-title]').textContent, '');
   }
 
@@ -111,6 +130,7 @@
     try {
       await send({ action: 'quit' });
       turnNo++;
+      gameEnd.clear();
       show(null);
     } catch (e) {
       showError(e);

@@ -85,6 +85,7 @@
   let dead = false;
   let fails = 0;
   let deadline = 0; // 残り時間が切れる時刻（performance.now() の値）
+  let turn = 0;     // 最後に知らせた番
   let ending = false; // 「終了」の演出中。結果欄はまだ出さない
 
   async function apply(res) {
@@ -102,13 +103,27 @@
       animating = true;
       const v = cur.v;
       render();
-      await table.play(shot.frames);
+      await table.play(shot);
       if (dead || (cur.v !== v && cur.shot?.n > shot.n)) return; // 次の一打の再生に任せる
       animating = false;
-      if (shot.foul) table.say('ファウル');
     }
     if (before === 'play' && cur.phase === 'end') finish(); // 開いたときに終わっていた対局では演出しない
-    else render();
+    else {
+      render();
+      if (cur.phase === 'play') turnTo(before !== undefined);
+    }
+  }
+
+  /** 番が変わったら帯で知らせる。開いた直後は出さない */
+  function turnTo(tell) {
+    if (cur.turn === turn) return;
+    turn = cur.turn;
+    if (!tell) return;
+    const why = !cur.foul ? '' : cur.shot ? 'ファウル' : '時間切れ';
+    if (why && motion.reduced()) table.say(why); // 帯を出さない設定
+    const mine = turn === cur.me;
+    table.sound(why ? 'foul' : mine ? 'turn' : 'other');
+    gameEnd.cutin(mine ? 'turn' : 'draw', mine ? 'あなたの番' : `${cur.seats[turn].name}の番`, why);
   }
 
   async function finish() {
@@ -119,6 +134,7 @@
     if (dead) return;
     render();
     const { winner } = cur.result;
+    table.sound(cur.me === null || winner === cur.me ? 'win' : 'lose');
     gameEnd.result(cur.me === null || winner === cur.me ? 'win' : 'lose', $('[data-title]').textContent, ''); // 観戦は勝った側を祝う
   }
 

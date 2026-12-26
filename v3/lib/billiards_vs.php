@@ -46,7 +46,7 @@ function blv_shot(array $s, array $shot, int $now): array
     $s['shot'] = ['n' => $s['n']] + $played;
     $s['active'] += min(PLAY_IDLE_SEC * 1000, max(0, $now - $s['at']));
     // 球が止まるまでは、次の人の持ち時間を減らさない
-    $s['at'] = $now + intdiv(count($played['frames']) * 1000, 30);
+    $s['at'] = $now + intdiv(count($played['frames']) * 1000, BL_FPS);
     return $s['over'] ? blv_finish($s, $s['winner'], 'nine') : $s;
 }
 
