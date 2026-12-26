@@ -23,7 +23,7 @@ const LOWEST = .74; // 爪の先が床に触れない高さ
 const OPEN = .62; // 開く角度
 const CLOSE = -.12;
 const SPEED = 1.15;
-const SQUEEZE = { open: [9, .5], close: [7, .5] }; // モーターの [強さ, 粘り]
+const SQUEEZE = { open: [9, .5], close: [4.2, .5] }; // モーターの [強さ, 粘り]
 
 const G_WALL = 0x00010006;
 const G_SHELL = 0x00010002; // 景品だけに当たる壁
@@ -194,12 +194,12 @@ export function createSim(seed, lineup) {
     if (phase === 'open') squeeze('open');
   }
 
-  /** 土台のすぐ下に景品があるか、爪が何かに乗って押し返されたか */
+  /** 土台のすぐ下に景品があるか、3本の爪がすべて押し返されたか（1本や2本が当たっただけなら、押しのけて下り続ける） */
   function touched() {
     const p = sim.pos;
     const below = [[0, 0], [.09, 0], [-.09, 0], [0, .09], [0, -.09]].some(([dx, dz]) =>
-      world.castRay(new RAPIER.Ray({ x: p.x + dx, y: p.y, z: p.z + dz }, { x: 0, y: -1, z: 0 }), .13, true, undefined, G_CLAW));
-    return below || fingers.some((f, i) => Math.abs(angle(f) - rest[i]) > .3);
+      world.castRay(new RAPIER.Ray({ x: p.x + dx, y: p.y, z: p.z + dz }, { x: 0, y: -1, z: 0 }), .08, true, undefined, G_CLAW));
+    return below || fingers.every((f, i) => Math.abs(angle(f) - rest[i]) > .4);
   }
 
   const group = (body, groups) => {

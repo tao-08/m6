@@ -80,6 +80,21 @@ for (const [x, z] of [[1, 0], [1, -1], [1, 1], [0, -1], [-1, -1], [-1, 0]]) {
   s.free();
 }
 
+// 爪の1本が景品に当たっても、止まらずに下まで下りる
+for (const yaw of [30, 150, 270]) {
+  const s = create(3, ['dice']);
+  Object.assign(s.input, { x: 1, z: -.4 });
+  for (let k = 0; k < 70; k++) step(s);
+  Object.assign(s.input, { x: 0, z: 0 });
+  for (let k = 0; k < 30; k++) step(s);
+  const a = (yaw * Math.PI) / 180;
+  s.prizes[0].body.setTranslation({ x: s.pos.x + Math.cos(a) * .45, y: .2, z: s.pos.z + Math.sin(a) * .45 }, true);
+  s.drop();
+  while (s.phase === 'down') step(s);
+  assert.ok(s.pos.y < .8, `爪が景品に当たって途中で止まった: ${s.pos.y}`);
+  s.free();
+}
+
 // 同じ乱数の種と同じ操作なら、同じ結果になる
 {
   const play = () => {
