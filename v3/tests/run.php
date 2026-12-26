@@ -1922,6 +1922,7 @@ require __DIR__ . '/solo_gakkiya.php';
 require __DIR__ . '/solo_mines.php';
 require __DIR__ . '/solo_casino.php';
 require __DIR__ . '/solo_toon.php';
+require __DIR__ . '/solo_crane.php';
 require __DIR__ . '/page_scripts.php';
 
 echo $failed ?"\n{$failed} 件失敗\n" : "\nすべて成功\n";

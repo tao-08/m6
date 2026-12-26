@@ -12,6 +12,14 @@
 .game-end i { position: absolute; top: -16px; width: 8px; height: 13px; border-radius: 2px; animation: game-end-fall 1.4s ease-in var(--delay) both; }
 .is-game-end-shake { animation: game-end-shake .5s linear; }
 
+/* 呼び出し側が消すまで残る帯（gameEnd.hold） */
+.game-end.is-hold .game-end__band { animation: game-end-in var(--t-slow) var(--ease-out) both; }
+.game-end.is-hold .game-end__band b { animation: none; }
+.game-end.is-hold.is-leaving .game-end__band { animation: game-end-out var(--t-base) var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .game-end.is-hold .game-end__band, .game-end.is-hold.is-leaving .game-end__band { animation: none; } }
+@keyframes game-end-in { from { transform: translateX(-100%); } }
+@keyframes game-end-out { to { transform: translateX(100%); } }
+
 @keyframes game-end-band {
   0% { transform: translateX(-100%); }
   18%, 85% { transform: none; }

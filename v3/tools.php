@@ -50,6 +50,8 @@ $tools = [
     ['casino', 'casino', 'アビーカジノ', 'アビーを賭けてスロットやブラックジャックなどで遊べます。ショップとランキングもあります。', 'ベータ版'],
     // マフスイーパー（一人用。点数は自己ベストだけ solo_best に残り、ランキングに出る = lib/solo_game.php）
     ['mines', 'flag', 'マフスイーパー', 'マインスイーパーならぬマフスイーパーです。ビッグマフを避けてマスを開けます。月間ランキングもあります。', 'ベータ版'],
+    // 3Dのクレーンゲーム（一人用。物理演算はブラウザ = assets/crane/。点数は自己ベストだけ solo_best に残る）
+    ['crane', 'toys', 'クレーンゲーム', 'ぬいぐるみやお菓子をアームでつかみます。月間ランキングもあります。', 'ベータ版'],
     // クラシックのメロディーの練習（進み具合はブラウザだけに残る = piano.php）
     ['piano', 'piano', 'ピアノ', '有名なクラシックのメロディーを練習できます。', 'ベータ版'],
     // 画面のドラムセット（個人演奏とレッスン）。記録は端末の中だけで、DB は使わない
@@ -95,7 +97,7 @@ $tabOf = [
     'tt_builder' => 'admin', 'studio' => 'admin', 'sheet_templates' => 'admin', 'band_survey' => 'admin', 'setlist_jobs' => 'admin',
     'block' => 'game', 'intro' => 'game', 'drum' => 'game', 'daifugo' => 'game',
     'music_toon' => 'game', 'casino' => 'game',
-    'chord' => 'game', 'reversi' => 'game', 'mines' => 'game', 'piano' => 'game', 'gakkiya' => 'game',
+    'chord' => 'game', 'reversi' => 'game', 'mines' => 'game', 'piano' => 'game', 'gakkiya' => 'game', 'crane' => 'game',
 ];
 $grouped = array_fill_keys(array_keys($tabs), []);
 foreach ($tools as $t) {
