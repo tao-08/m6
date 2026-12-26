@@ -183,7 +183,7 @@ $nav = [
     <script src="<?= asset_url('assets/fx.js') ?>" defer></script>
     <?php endif; ?>
 </head>
-<body<?= embed_mode() ? ' class="is-embed"' : '' ?>>
+<body<?= embed_mode() ? ' class="is-embed"' : '' ?><?= is_admin() ? ' data-admin' : '' ?>><?php // data-admin: 元の英文の理由を管理者にだけ足す（assets/app_songs.js） ?>
 <?php if (!embed_mode()): // 埋め込み表示（モーダルの <iframe> の中）ではナビを出さない ?>
 <header class="topbar">
     <?php if (is_preview()): // 一般ユーザー表示の帯（preview.php）。上に固定のヘッダーの中に置き、どの画面でも見えるようにする ?>
