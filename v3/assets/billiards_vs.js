@@ -148,7 +148,7 @@
 
     if (me !== null) versusJoined(`billiards:${room}`, [seats[3 - me].name]);
     table.guide(cur.guide, true);
-    table.active(playing);
+    table.active(playing || animating); // 決着の一打も全画面で見せる
     if (!animating) table.set(cur.balls, cur.hand, playing && cur.turn === me && sent !== cur.n);
 
     app.querySelectorAll('[data-side]').forEach((box) => {

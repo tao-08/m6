@@ -169,6 +169,9 @@ try {
         if (array_search($userId, $s['seats'], true) !== $s['turn']) {
             blv_fail(400, '自分の番ではありません');
         }
+        if ($now < $s['at'] - 500) { // at は前の一打の球が止まる時刻
+            blv_fail(400, '球が止まるまで打てません');
+        }
         $shot = bl_shot_input($s, $body['angle'] ?? null, $body['power'] ?? null, $body['cue'] ?? null) ?? blv_fail(400, '打てません');
         $room = blv_save($pdo, $roomId, $room, blv_shot($s, $shot, $now));
     }

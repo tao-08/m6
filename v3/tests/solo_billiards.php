@@ -35,6 +35,31 @@ $s = $table([0 => [200.0, 200.0], 1 => [1500.0, 700.0]]);
 [$after] = bl_apply($s, $toCorner($s));
 check('手球が落ちたらファウルで、台に戻る', [$after['foul'], bl_free($after['balls'], $after['balls'][0][0], $after['balls'][0][1], 0)], [true, true]);
 
+// 的球の進む向きが、接触点から決まる向き（ガイドの線）と合うか
+$worst = 0.0;
+foreach ([30, 45, 60] as $cut) {
+    foreach ([0.4, 0.7, 1.0] as $power) {
+        for ($k = 0; $k < 10; $k++) { // 当たるまでの距離を変えて、刻みとのずれ方を散らす
+            $len = 300 + $k * 7.3;
+            $n = deg2rad($cut);
+            $s = $table([0 => [400.0, 300.0], 1 => [400 + $len + 48 * cos($n), 300 + 48 * sin($n)]]);
+            $f = bl_simulate($s['balls'], 0.0, $power, true)['frames'];
+            foreach ($f as $c) { // 動き始めてすぐ（クッションに当たる前）の向き
+                $d = hypot($c[2] - $s['balls'][1][0], $c[3] - $s['balls'][1][1]);
+                if ($d > 150) {
+                    $worst = max($worst, abs(rad2deg(atan2($c[3] - $s['balls'][1][1], $c[2] - $s['balls'][1][0])) - $cut));
+                    break;
+                }
+            }
+        }
+    }
+}
+check('的球は、ガイドの線の向きに進む（誤差0.5°未満）', $worst < 0.5, true);
+$s = $table([0 => [300.0, 24.0], 9 => [300.0, 800.0]]);
+check('クッション沿いの球は、横のポケットに落ちない', bl_simulate($s['balls'], 0.0, 0.3)['balls'][0] !== null, true);
+$s = $table([0 => [1000.0, 500.0], 9 => [300.0, 800.0]]);
+check('横のポケットへ向けて打てば落ちる', bl_simulate($s['balls'], -M_PI / 2, 0.3)['balls'][0], null);
+
 $g = bl_new_game();
 check('打ち方の確認: 強さ・数でない値・台の外・ブレイクの線より先は断る', [
     bl_shot_input($g, 0, 0, null), bl_shot_input($g, 0, 1.5, null), bl_shot_input($g, 'a', 0.5, null), bl_shot_input($g, NAN, 0.5, null),

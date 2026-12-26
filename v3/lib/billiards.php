@@ -170,15 +170,31 @@ function bl_simulate(array $balls, float $angle, float $power, bool $record = fa
                 if ($i === 0 && $first === 0) {
                     $first = $j;
                 }
-                $d = sqrt($d2);
+                // 触れた瞬間まで戻して、そこの向きで速度を交換する（めり込んだ位置の向きを使うと、薄い当たりほどずれる）
+                $wx = $vx[$j] - $vx[$i];
+                $wy = $vy[$j] - $vy[$i];
+                $w2 = $wx * $wx + $wy * $wy;
+                $dw = $dx * $wx + $dy * $wy;
+                $back = 0.0;
+                if ($dw < 0) {
+                    $t = ($dw + sqrt($dw * $dw - $w2 * ($d2 - $min))) / $w2;
+                    $back = $t <= BL_DT ? $t : 0.0;
+                }
+                $x[$i] -= $vx[$i] * $back;
+                $y[$i] -= $vy[$i] * $back;
+                $x[$j] -= $vx[$j] * $back;
+                $y[$j] -= $vy[$j] * $back;
+                $dx = $x[$j] - $x[$i];
+                $dy = $y[$j] - $y[$i];
+                $d = sqrt($dx * $dx + $dy * $dy);
                 $nx = $dx / $d;
                 $ny = $dy / $d;
-                $push = (2 * BL_R - $d) / 2;
+                $push = max(0.0, (2 * BL_R - $d) / 2);
                 $x[$i] -= $nx * $push;
                 $y[$i] -= $ny * $push;
                 $x[$j] += $nx * $push;
                 $y[$j] += $ny * $push;
-                $rel = ($vx[$i] - $vx[$j]) * $nx + ($vy[$i] - $vy[$j]) * $ny;
+                $rel = -($wx * $nx + $wy * $ny);
                 if ($rel > 0) {
                     $k = $rel * 0.98; // 反発 0.96
                     $vx[$i] -= $k * $nx;
@@ -186,11 +202,19 @@ function bl_simulate(array $balls, float $angle, float $power, bool $record = fa
                     $vx[$j] += $k * $nx;
                     $vy[$j] += $k * $ny;
                 }
+                $x[$i] += $vx[$i] * $back;
+                $y[$i] += $vy[$i] * $back;
+                $x[$j] += $vx[$j] * $back;
+                $y[$j] += $vy[$j] * $back;
             }
         }
         foreach ($ids as $i) {
             foreach (BL_POCKETS as [$px, $py, $pr]) {
                 if (($x[$i] - $px) ** 2 + ($y[$i] - $py) ** 2 < $pr * $pr) {
+                    // 横のポケットは、口へ向かう球だけ落とす（クッション沿いに転がる球は通り過ぎる）
+                    if ($px === BL_W / 2 && ($py > 0 ? $vy[$i] : -$vy[$i]) <= 0.5 * abs($vx[$i])) {
+                        continue;
+                    }
                     $potted[] = $i;
                     unset($x[$i], $y[$i], $vx[$i], $vy[$i]);
                     continue 2;
@@ -393,12 +417,12 @@ function bl_cpu(array $g, int $level): array
     return $best;
 }
 
-/** CPU（手番の側）の番が終わるまで打たせる。[対局, 打った内容の一覧]。1回の返事を重くしないよう4打まで */
+/** CPU（手番の側）の番が終わるまで打たせる。[対局, 打った内容の一覧]。1回の返事を重くしないよう2打まで（続きは cpu で受け取る） */
 function bl_cpu_turn(array $g, int $level): array
 {
     $side = $g['turn'];
     $shots = [];
-    while (!$g['over'] && $g['turn'] === $side && count($shots) < 4) {
+    while (!$g['over'] && $g['turn'] === $side && count($shots) < 2) {
         [$g, $shots[]] = bl_apply($g, bl_cpu($g, $level));
     }
     return [$g, $shots];
