@@ -102,14 +102,14 @@ function dfg_top(array $combo, bool $reversed): bool
 }
 
 /** 今の場に出せるなら組の読み方、出せなければ null。出せる組の列挙と、送られた札の判定の両方がこれを使う */
-function dfg_judge(array $cards, array $s): ?array
+function dfg_judge(array $cards, array $s, bool $stairs = false): ?array
 {
     $field = $s['field'];
     if ($s['rules']['spade3'] && $cards === [0] && $field !== null && $field['n'] === 1 && $field['rank'] === 13) {
         return ['type' => 'set', 'rank' => 0, 'n' => 1, 'spade3' => true];
     }
     $natural = array_filter($cards, static fn($c) => $c < 52);
-    if ($s['rules']['suna'] && count($cards) === 3 && $natural && !array_filter($natural, static fn($c) => dfg_rank($c) !== 0)) {
+    if (!$stairs && $s['rules']['suna'] && count($cards) === 3 && $natural && !array_filter($natural, static fn($c) => dfg_rank($c) !== 0)) {
         return ['type' => 'set', 'rank' => 0, 'n' => 3, 'suna' => true];
     }
     if ($s['lock'] !== null) {
@@ -121,6 +121,9 @@ function dfg_judge(array $cards, array $s): ?array
     }
     $reversed = dfg_reversed($s);
     foreach (dfg_combos($cards, $s['rules']['kaidan'], $reversed, $s['rules']['emperor']) as $combo) {
+        if ($stairs && $combo['type'] !== 'seq') { // 場が空で、組でなく階段を選んだとき
+            continue;
+        }
         if ($field === null || ($combo['type'] === $field['type'] && $combo['n'] === $field['n']
             && dfg_power($combo['rank'], $reversed) > dfg_power($field['rank'], $reversed)
             && (!$s['nlock'] || $combo['rank'] === 13 || dfg_power($combo['rank'], $reversed) === dfg_power($field['rank'], $reversed) + 1))) {
@@ -868,7 +871,7 @@ function dfg_month_gains(array $s): array
 }
 
 /** 人が出す・パスする・交換の札や渡す札を選ぶ（bomb の $cards は数字）。できれば新しい状態、できなければ日本語の理由 */
-function dfg_act(array $s, int $seat, string $action, array $cards, int $now): array|string
+function dfg_act(array $s, int $seat, string $action, array $cards, int $now, bool $stairs = false): array|string
 {
     sort($cards);
     $mine = !array_diff($cards, $s['hands'][$seat] ?? []);
@@ -912,7 +915,7 @@ function dfg_act(array $s, int $seat, string $action, array $cards, int $now): a
     if ($action === 'pass') {
         return $s['field'] === null ? 'パスはできません' : dfg_pass($s, $seat, $now);
     }
-    $combo = $mine && $cards ? dfg_judge($cards, $s) : null;
+    $combo = $mine && $cards ? dfg_judge($cards, $s, $stairs) : null;
     return $combo === null ? '出せない組み合わせです' : dfg_play($s, $seat, $cards, $combo, $now);
 }
 

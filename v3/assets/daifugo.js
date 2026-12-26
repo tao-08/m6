@@ -459,7 +459,11 @@
       pass.disabled = !cur.can_pass;
       const play = button('play', 'btn btn--primary', () => act('play', { cards: [...sel] }), '出す');
       play.disabled = !myTurn(cur) || !sel.size;
-      actions.append(pass, play);
+      // 場が空で数字1枚とジョーカー2枚は、3枚組か階段かを選ぶ
+      if (myTurn(cur) && !cur.field && cur.rules.kaidan && sel.size === 3 && [...sel].filter((c) => c >= 52).length === 2) {
+        play.textContent = '3枚組で出す';
+        actions.append(pass, play, button('stairs', 'btn btn--primary', () => act('play', { cards: [...sel], stairs: true }), '階段で出す'));
+      } else actions.append(pass, play);
     } else {
       actions.append(el('span', 'muted', '交換を待っています'));
     }

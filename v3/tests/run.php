@@ -1736,6 +1736,8 @@ foreach ([[0, [0, 1]], [1, [3]], [2, [21]], [3, [11, 52]]] as [$seat, $give]) {
 check('交換: 下位が選んだマークを渡す', [$sw4['phase'], $sw4['got'][1], $sw4['sent'][2], $sw4['sent'][0], $sw4['got'][0]], ['play', [21], [21], [0, 1], [11, 52]]);
 $fx = dfg_fx([], ['type' => 'give', 'by' => 0, 'to' => 1, 'hits' => [0 => [5, 6]]])['fx'];
 check('渡した札の中身は本人と相手だけ', array_map(static fn($me) => dfg_fx_view($fx, $me)['cards'], [0, 1, 2, null]), [[5, 6], [5, 6], [], []]);
+$two = $dfg([[4, 52, 53, 20], [1], [2], [3]], ['rules' => ['suna' => false] + $dfgOn]);
+check('場が空のジョーカー2枚入りは、3枚組と階段を選べる', [dfg_judge([4, 52, 53], $two)['type'], dfg_judge([4, 52, 53], $two, true)['type'], dfg_act($two, 0, 'play', [4, 52, 53], 1, true)['field']['type'] ?? null], ['set', 'seq', 'seq']);
 // ---- 7渡し・10捨て
 $s = $dfgPlay($dfg([[4, 20, 21], ...$rest], ['seats' => [1, 2, null, null]]), [4]);
 check('7渡し: 選ぶのを待つ', [$s['turn'], $s['field']['cards'], $s['todo']['give'], $s['at'], $s['last']['note']], [0, [4], 1, 100, '7渡し']);
