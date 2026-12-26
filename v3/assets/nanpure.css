@@ -20,7 +20,10 @@
   user-select: none;
   -webkit-user-select: none;
 }
+/* メモモード中は外枠を赤くする */
+.nanpure-board.is-memo { border-color: var(--accent); box-shadow: var(--ring); }
 .nanpure-cell {
+  position: relative;
   aspect-ratio: 1;
   display: grid;
   place-items: center;
@@ -42,7 +45,9 @@
 .nanpure-cell.is-given { color: var(--text); font-weight: 900; }
 .nanpure-cell.is-peer { background: var(--surface-2); }
 .nanpure-cell.is-same, .nanpure-memos .is-same { background: color-mix(in srgb, var(--accent-2) 45%, var(--surface)); }
-.nanpure-cell.is-selected { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+.nanpure-cell.is-selected { background: var(--accent-soft); }
+/* 赤枠はメモの強調などの中身より前に重ねる */
+.nanpure-cell.is-selected::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 2px var(--accent); pointer-events: none; }
 .nanpure-cell.is-wrong { color: var(--danger); }
 .nanpure-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
@@ -72,6 +77,11 @@
 }
 .nanpure-pad.is-memo .nanpure-num { color: var(--muted); background: var(--surface-2); }
 .nanpure-pad .nanpure-num[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+/* 9 個そろった数字 */
+.nanpure-pad .nanpure-num:disabled { background: var(--surface-2); color: var(--muted); opacity: .4; cursor: default; }
+.nanpure-cell.is-pop, .nanpure-num.is-pop { animation: nanpure-pop .6s var(--ease-out); }
+@keyframes nanpure-pop { 40% { scale: 1.25; background: var(--accent-2); } }
 
 /* 長押し中の円。一周する時間は --hold（nanpure.js） */
 .nanpure-num svg { position: absolute; top: 50%; left: 50%; width: 52px; height: 52px; translate: -50% -50%; rotate: -90deg; pointer-events: none; visibility: hidden; }

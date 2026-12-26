@@ -10,7 +10,7 @@
   const app = document.getElementById('nanpure-app');
   if (!app) return;
 
-  const HOLD_MS = 800;
+  const HOLD_MS = 400;
   const SAVE_KEY = 'nanpure';
   const $ = (sel) => app.querySelector(sel);
   const board = $('[data-board]');
@@ -38,6 +38,8 @@
   let queue = Promise.resolve();
   let t0 = 0;
   let clock = 0;
+  const pending = new Set(); // 正誤の返事を待っている "マス:数字"（そろった数に入れない）
+  let done = new Set();    // 9 個そろった数字。null = 次の描画は演出なしで数え直す
 
   const cells = Array.from({ length: 81 }, (_, i) => {
     const b = document.createElement('button');
@@ -69,7 +71,82 @@
     });
   }
 
+  /* ---------- 効果音（オン・オフは端末に覚える） ---------- */
+  const SOUND_KEY = 'nanpure_sound';
+  const soundBtn = $('[data-act="sound"]');
+  let soundOn = true;
+  try { soundOn = localStorage.getItem(SOUND_KEY) !== 'off'; } catch (e) { /* 保存できない */ }
+  let audio = null;
+  /** 名前 => [波形, 音の間隔（秒）, 長さ（秒）, 周波数…] */
+  const SOUNDS = {
+    put: ['triangle', 0, .08, 660],
+    memo: ['sine', 0, .05, 990],
+    erase: ['sine', 0, .08, 330],
+    fixed: ['triangle', .06, .1, 660, 990],
+    wrong: ['sawtooth', .1, .16, 196, 147],
+    done: ['triangle', .07, .18, 784, 988, 1175, 1568],
+    win: ['triangle', .12, .3, 523, 659, 784, 1047, 784, 1047],
+    lose: ['sawtooth', .18, .25, 330, 262, 196, 131],
+  };
+
+  /** 音の出口。最初は指で押したときに呼ばないと鳴らない */
+  function unlock() {
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!soundOn || !Context) return null;
+    audio ||= new Context();
+    if (audio.state === 'suspended') audio.resume();
+    return audio;
+  }
+
+  function play(name) {
+    if (!unlock()) return;
+    const [type, gap, dur, ...notes] = SOUNDS[name];
+    notes.forEach((freq, i) => {
+      const t = audio.currentTime + i * gap;
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(type === 'sawtooth' ? .08 : .15, t);
+      gain.gain.exponentialRampToValueAtTime(.001, t + dur);
+      osc.connect(gain).connect(audio.destination);
+      osc.start(t);
+      osc.stop(t + dur);
+    });
+  }
+
+  function showSound() {
+    soundBtn.setAttribute('aria-pressed', String(soundOn));
+    soundBtn.querySelector('.icon').textContent = soundOn ? 'volume_up' : 'volume_off';
+  }
+
   /* ---------- 描画 ---------- */
+  /** 正しく 9 個そろった数字を灰色にして押せなくする。そろった瞬間は、その数字を光らせる */
+  function paintDone() {
+    const count = Array(10).fill(0);
+    if (g) {
+      for (let i = 0; i < 81; i++) {
+        const n = g.puzzle[i] || vals[i];
+        if (n && (g.puzzle[i] || (!wrong.has(`${i}:${n}`) && !pending.has(`${i}:${n}`)))) count[n]++;
+      }
+    }
+    const now = new Set(nums.map((b) => Number(b.dataset.n)).filter((n) => count[n] === 9));
+    const fresh = done ? [...now].filter((n) => !done.has(n)) : [];
+    done = now;
+    nums.forEach((b) => {
+      const n = Number(b.dataset.n);
+      b.disabled = done.has(n);
+      if (!fresh.includes(n)) b.classList.remove('is-pop');
+    });
+    if (!fresh.length || g.over) return; // クリアのときはクリアの演出だけ
+    play('done');
+    if (motion.reduced()) return;
+    fresh.forEach((n) => {
+      nums[n - 1].classList.add('is-pop');
+      cells.forEach((b, i) => { if ((g.puzzle[i] || vals[i]) === n) b.classList.add('is-pop'); });
+    });
+  }
+
   function paint() {
     // 強調する数字: 固定中はその数字（メモも）、それ以外は選んだマスの数字
     const mark = fixed || (g && selected !== null ? g.puzzle[selected] || vals[selected] : 0);
@@ -100,6 +177,9 @@
       }
       b.setAttribute('aria-label', `${row(i) + 1}行${col(i) + 1}列 ${state}`);
     });
+    paintDone();
+    if (done.has(fixed)) fixed = 0;
+    board.classList.toggle('is-memo', memoMode);
     pad.classList.toggle('is-memo', memoMode);
     nums.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.n) === fixed)));
     memoBtn.setAttribute('aria-pressed', String(memoMode));
@@ -147,6 +227,7 @@
       selected = null;
       fixed = 0;
     }
+    done = null;
     resultBox.hidden = true;
     gameEnd.clear();
     levels.querySelector(`input[value="${view.level}"]`).checked = true;
@@ -175,10 +256,12 @@
     enqueue(async () => {
       if (g.game !== game || g.over) return;
       const view = await post(cell === undefined ? { action: 'put', game, board: sent } : { action: 'put', game, board: sent, cell });
-      if (view.wrong) wrong.add(`${cell}:${sent[cell]}`);
+      if (cell !== undefined) pending.delete(`${cell}:${sent[cell]}`);
+      if (view.wrong) { wrong.add(`${cell}:${sent[cell]}`); play('wrong'); }
       apply(view);
       save();
       if (!view.over) return;
+      play(view.result.won ? 'win' : 'lose');
       if (view.result.won) gameEnd.result('win', 'クリア', $('[data-best]').textContent);
       else gameEnd.result('lose', 'GAME OVER');
     });
@@ -198,10 +281,12 @@
   function input(i, n) {
     if (!playing() || g.puzzle[i]) return;
     if (memoMode) {
-      if (!vals[i]) change(() => { memos[i] ^= 1 << n; });
+      if (!vals[i]) { change(() => { memos[i] ^= 1 << n; }); play('memo'); }
       return;
     }
     if (vals[i] === n) return;
+    pending.add(`${i}:${n}`);
+    play('put');
     change(() => {
       vals[i] = n;
       memos[i] = 0;
@@ -214,6 +299,7 @@
     const i = selected;
     if (!playing() || i === null || g.puzzle[i] || (!vals[i] && !memos[i])) return;
     change(() => { vals[i] = 0; memos[i] = 0; });
+    play('erase');
   }
 
   function travel(from, to) {
@@ -221,6 +307,7 @@
     to.push(snapshot());
     ({ vals, memos } = from.pop());
     paint();
+    play('erase');
     save();
     if (vals.every((n, i) => n || g.puzzle[i])) send(); // やり直しで埋まったときもクリアになる
   }
@@ -250,6 +337,7 @@
     skipClick = false;
     const b = e.target.closest('.nanpure-num');
     if (!b || e.button !== 0 || !playing()) return;
+    unlock();
     holding = b;
     b.classList.add('is-holding');
     timer = setTimeout(() => {
@@ -257,13 +345,14 @@
       skipClick = true; // 指を離したときの click で解除しない
       fixed = Number(b.dataset.n);
       paint();
+      play('fixed');
     }, HOLD_MS);
   });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => nums.forEach((b) => b.addEventListener(t, cancelHold)));
   pad.addEventListener('contextmenu', (e) => e.preventDefault());
 
   function pressNumber(n) {
-    if (!playing()) return;
+    if (!playing() || done?.has(n)) return;
     if (fixed) {
       fixed = fixed === n ? 0 : n;
       paint();
@@ -305,6 +394,7 @@
   /** 再読み込み・再送信: サーバーの状態を取り直す。盤が無ければ「はじめる」を出す */
   function sync() {
     failed = false;
+    pending.clear();
     errBox.hidden = true;
     retryBtn.hidden = true;
     enqueue(async () => {
@@ -329,8 +419,15 @@
     else if (act === 'redo') travel(redos, undos);
     else if (act === 'erase') erase();
     else if (act === 'memo') { memoMode = !memoMode; paint(); }
+    else if (act === 'sound') {
+      soundOn = !soundOn;
+      try { localStorage.setItem(SOUND_KEY, soundOn ? 'on' : 'off'); } catch (err) { /* 保存できない */ }
+      showSound();
+      play('put');
+    }
   });
 
+  showSound();
   paint();
   sync();
 })();
