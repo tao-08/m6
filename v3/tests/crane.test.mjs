@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { PRIZES } from '../assets/crane/prizes.js';
 import { readFileSync } from 'node:fs';
-import { load, createSim as create, random, W, D, HOLE, HOME, REACH, LIP } from '../assets/crane/sim.js';
+import { load, createSim as create, random, W, D, HOLE, HOME, REACH, LIP, TOP } from '../assets/crane/sim.js';
 
 await load();
 
@@ -111,6 +111,25 @@ for (const seed of [1, 2, 3, 42, 1000]) {
   const rate = got / tries;
   console.log(`取れた割合 ${got}/${tries}`);
   assert.ok(rate > .15 && rate < .75, `取れる割合が範囲外: ${rate}`);
+}
+
+// 開いた爪に景品が引っかかっても、次の回までに落ちる
+{
+  const s = createSim(5);
+  const p = s.prizes[0];
+  s.drop();
+  let k = 0;
+  while (s.phase !== 'open' && k++ < 2000) step(s);
+  const hold = { x: s.pos.x, y: TOP - .5, z: s.pos.z };
+  while (s.phase === 'open' && s.time < .6) {
+    p.body.setTranslation(hold, true);
+    p.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    step(s);
+  }
+  while (s.phase !== 'aim' && k++ < 2000) step(s);
+  assert.ok(!s.prizes.includes(p) || p.body.translation().y < TOP - 1, '景品が爪に残っている');
+  assert.ok(!p.loose);
+  s.free();
 }
 
 console.log('すべて成功');

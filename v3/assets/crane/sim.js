@@ -28,6 +28,7 @@ const SQUEEZE = { open: [9, .5], close: [7, .5] }; // モーターの [強さ, �
 const G_WALL = 0x00010006;
 const G_PRIZE = 0x00020007;
 const G_CLAW = 0x00040003; // 爪どうしは当たらない
+const G_LOOSE = 0x00020003; // 爪に当たらない景品
 
 let ready;
 export const load = () => (ready ??= RAPIER.init());
@@ -191,6 +192,21 @@ export function createSim(seed, lineup) {
     return below || fingers.some((f, i) => Math.abs(angle(f) - rest[i]) > .3);
   }
 
+  const group = (body, groups) => {
+    for (let i = 0; i < body.numColliders(); i++) body.collider(i).setCollisionGroups(groups);
+  };
+
+  /** 開いた爪に引っかかったままの景品は、爪に当たらなくして落とす */
+  function letGo() {
+    for (const p of prizes) {
+      const t = p.body.translation();
+      if (p.loose || t.y < TOP - 1 || p.body.linvel().y < -1 || Math.hypot(t.x - sim.pos.x, t.z - sim.pos.z) > .8) continue;
+      p.loose = true;
+      group(p.body, G_LOOSE);
+      p.body.wakeUp();
+    }
+  }
+
   const toward = (v, to, d) => (v < to ? Math.min(to, v + d) : Math.max(to, v - d));
 
   /** 1コマ（DT 秒）進める。取り出し口に落ちた景品の id を返す */
@@ -231,6 +247,7 @@ export function createSim(seed, lineup) {
     } else if (sim.phase === 'open' && sim.time > 1.8) {
       enter('aim');
     }
+    if (sim.phase === 'open' && sim.time > .6) letGo();
     hub.setNextKinematicTranslation(pos);
     world.step();
 
@@ -238,6 +255,10 @@ export function createSim(seed, lineup) {
     for (let i = prizes.length - 1; i >= 0; i--) {
       const { id, body } = prizes[i];
       const t = body.translation();
+      if (prizes[i].loose && t.y < TOP - 1.1) {
+        prizes[i].loose = false;
+        group(body, G_PRIZE);
+      }
       if (t.y < -1) {
         won.push(id);
         world.removeRigidBody(body);
