@@ -46,6 +46,8 @@ export function build(ctx) {
   const notes = (t, list, gap, vol, last = gap * 3) => list.forEach((f, i) => tone(t + i * gap, f, f, i === list.length - 1 ? last : gap * 1.6, vol));
   const thud = (t, vol) => { tone(t, 150, 62, .13, .5 * vol, 'sine'); noise(t, .07, .35 * vol, 'lowpass', 420); };
   const clack = (t, a, b) => [a, b].forEach((f, i) => { noise(t + i * .07, .03, .3, 'bandpass', f * 2); tone(t + i * .07, f, f * .9, .05, .16); });
+  /** シャッターのガラガラ。板が当たる音を、高さを変えながら並べる */
+  const rattle = (t, from, to) => Array.from({ length: 7 }, (_, i) => noise(t + i * .036, .03, .16, 'bandpass', from + ((to - from) * i) / 6));
   const chute = (t) => { tone(t, 880, 260, .26, .2, 'sine'); thud(t + .27, .7); };
 
   const SOUNDS = {
@@ -53,6 +55,8 @@ export function build(ctx) {
     close: (t) => clack(t, 900, 700),
     open: (t) => clack(t, 650, 950),
     thud,
+    shutterClose: (t) => { rattle(t, 1500, 700); thud(t + .27, .4); },
+    shutterOpen: (t) => rattle(t, 700, 1600),
     win: (t) => { chute(t); notes(t + .42, [523.3, 659.3, 784, 1046.5], .09, .26, .4); },
     gold: (t) => {
       chute(t);

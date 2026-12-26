@@ -18,6 +18,7 @@ const cameraBtn = $('[data-act="camera"]');
 const againBtn = $('[data-act="again"]');
 const retryBtn = $('[data-act="retry"]');
 const soundBtn = $('[data-act="sound"]');
+const shutter = $('[data-shutter]');
 const errBox = $('[data-error]');
 const resultBox = $('[data-result]');
 const triesBox = $('.crane-tries');
@@ -28,6 +29,7 @@ const prizesBtn = $('[data-sheet-open="crane-prizes"]');
 const TRIES = Number(app.dataset.tries);
 const BASE = JSON.parse(app.dataset.base);
 const MAX_STEPS = 4;
+const SWAP_MS = 1100; // 「景品入れ替え中…」を読める最短の時間
 const sfx = createSound();
 
 const post = (body) => apiPost('api_crane.php', body, '送信できませんでした');
@@ -75,6 +77,33 @@ function clearError() {
   retry = null;
 }
 
+/* ---------- 景品の入れ替え ---------- */
+/** シャッターを開け閉めし、動き終わるまで待つ */
+function slideShutter(closed) {
+  sfx.play(closed ? 'shutterClose' : 'shutterOpen');
+  shutter.classList.toggle('is-closed', closed);
+  return Promise.all(shutter.getAnimations().map((a) => a.finished)).catch(() => {});
+}
+
+const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
+const painted = () => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
+
+/** 帯を出してシャッターを閉じる。戻り値の関数で、読める時間がたってから帯を引いて開ける */
+async function closeStage() {
+  const dismiss = gameEnd.hold('景品入れ替え中…');
+  const readable = wait(SWAP_MS);
+  stage.setAttribute('aria-busy', 'true');
+  window.scrollTo({ top: 0, behavior: motion.reduced() ? 'auto' : 'smooth' });
+  await slideShutter(true);
+  await painted(); // 閉じた画面を描いてから、重い処理（createSim）に入る
+  return async () => {
+    await readable;
+    dismiss();
+    await slideShutter(false);
+    stage.setAttribute('aria-busy', 'false');
+  };
+}
+
 /* ---------- 1ゲーム ---------- */
 async function start() {
   if (starting) return;
@@ -83,8 +112,13 @@ async function start() {
   clearError();
   gameEnd.clear();
   sfx.hum(null);
+  release();
+  if (sim) paintDrop(); // 開くまで下ろせない
+  const request = post({ action: 'start' });
+  request.catch(() => {}); // 失敗は下の await で受ける（閉じている間に届いても未処理にしない）
+  const reopen = sim ? await closeStage() : null; // 最初の読み込みでは閉じない
   try {
-    const res = await post({ action: 'start' });
+    const res = await request;
     const next = createSim(crypto.getRandomValues(new Uint32Array(1))[0], res.lineup);
     view.attach(next);
     sim?.free();
@@ -95,7 +129,6 @@ async function start() {
     score = 0;
     won = [];
     tryWon = [];
-    over = false;
     endWait = 0;
     phase = 'aim';
     tray.replaceChildren();
@@ -103,8 +136,13 @@ async function start() {
     resultBox.hidden = true;
     controls.hidden = false;
     paintTries();
+    view.sync(sim, 0);
+    view.render(); // 開く前に、新しい箱を描いておく
+    await reopen?.();
+    over = false;
     dirty = true;
   } catch (e) {
+    await reopen?.();
     fail(e.message || '送信できませんでした', start);
   } finally {
     starting = false;
@@ -206,6 +244,7 @@ function paintDirs() {
 }
 
 function hold(key, dir) {
+  if (starting) return;
   held.set(key, dir);
   paintDirs();
 }
@@ -405,7 +444,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.1, Math.max(0, (now - last) / 1000));
   last = now;
-  if (!sim) return;
+  if (!sim || starting) return; // 入れ替え中は進めない
   steer();
 
   // 何も動いていないときは、計算も描画も止める（電池の節約）

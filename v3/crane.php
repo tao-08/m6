@@ -42,6 +42,7 @@ render_header('クレーンゲーム', 'tools');
             </div>
             <button type="button" class="icon-btn crane-sound" data-act="sound" aria-label="効果音" title="効果音" aria-pressed="true"><?= icon('volume_up') ?></button>
             <ul class="crane-tray" data-tray aria-label="取った景品"></ul>
+            <div class="crane-shutter" data-shutter aria-hidden="true"></div>
             <span class="crane-loading" data-loading role="status" aria-label="読み込み中"></span>
         </div>
         <div class="crane-pad" data-controls>

@@ -17,6 +17,12 @@
 .crane-tray { position: absolute; inset: auto 12px 10px; display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; pointer-events: none; }
 .crane-tray img { display: block; width: 44px; height: 44px; border-radius: var(--r-md); background: #fff; }
 
+/* 景品を入れ替える間、上から下りて箱を隠すシャッター */
+.crane-shutter { position: absolute; inset: 0; z-index: 2; visibility: hidden; transform: translateY(-100%);
+  border-bottom: 10px solid #6f757b; background: repeating-linear-gradient(180deg, #d3d7da 0, #b4babf 17px, #8d9499 20px 22px);
+  transition: transform var(--t-slow) var(--ease-out), visibility 0s var(--t-slow); }
+.crane-shutter.is-closed { visibility: visible; transform: none; transition: transform var(--t-slow) var(--ease-out); }
+
 .crane-loading { position: absolute; inset: 0; margin: auto; width: 40px; height: 40px; border: 4px solid #fff; border-top-color: #e2342d; border-radius: 50%; animation: crane-spin 1s linear infinite; }
 @keyframes crane-spin { to { transform: rotate(1turn); } }
 
@@ -42,4 +48,8 @@
 .crane-moved--up { color: var(--accent); }
 .crane-moved--down { color: var(--text-muted); }
 .crane-prizes b { text-align: right; font-variant-numeric: tabular-nums; }
-@media (prefers-reduced-motion: reduce) { .crane-loading { animation-duration: 3s; } }
+@media (prefers-reduced-motion: reduce) {
+  .crane-loading { animation-duration: 3s; }
+  .crane-shutter { transform: none; opacity: 0; transition: opacity var(--t-base), visibility 0s var(--t-base); }
+  .crane-shutter.is-closed { opacity: 1; transition: opacity var(--t-base); }
+}
