@@ -315,6 +315,7 @@
     const last = $('[data-rank-last]');
     last.replaceChildren(...abbyText(top ? `先月の1位: ${top.names.join('、')} ${fmt(top.score)} アビー` : ''));
     last.hidden = rankKey !== 'month' || !top;
+    $('[data-rank-note]').hidden = rankKey !== 'month' && rankKey !== 'best';
   }
 
   function showWho(row) {
@@ -827,9 +828,16 @@
           .catch(() => error('ランキングを取得できませんでした'));
       }
     } else if (rank) {
+      const keys = [...$$('[data-rank]')].map((t) => t.dataset.rank);
+      const dir = Math.sign(keys.indexOf(rank) - keys.indexOf(rankKey));
       rankKey = rank;
       selectTab($$('[data-rank]'), b);
       renderRanking();
+      // 右の項目へ移るときは右から、左へ戻るときは左から入る
+      if (dir) {
+        const shown = ['note', 'list', 'empty', 'last'].map((k) => $(`[data-rank-${k}]`)).filter((el) => !el.hidden);
+        motion.slide(shown, { x: 40 * dir, stagger: 0 });
+      }
     } else if (who !== undefined) {
       showWho(rankings[rankKey][Number(who)]);
     } else if (b.hasAttribute('data-rank-toggle')) {

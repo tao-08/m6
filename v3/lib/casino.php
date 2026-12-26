@@ -1005,7 +1005,7 @@ function casino_act(PDO $pdo, int $userId, array $body): array
     }
 }
 
-/** 総資産（高い順・低い順）と、月間の稼ぎ（今月・1人の一番多い月）。月間はプラスの人だけ */
+/** 総資産（高い順・低い順）と、月間の稼ぎ（今月・1人の一番多い月）。今月は負けの人も出し、ベストはプラスの人だけ */
 function casino_rankings(PDO $pdo, int $userId): array
 {
     $owned = [];
@@ -1027,7 +1027,7 @@ function casino_rankings(PDO $pdo, int $userId): array
     $lists = [
         'total' => $total,
         'worst' => ranking_rank_rows($rows, $userId),
-        'month' => ranking_fetch($pdo, 'casino_month', 'b.user_id AS uid', ranking_month_start(), $userId)[0],
+        'month' => ranking_fetch($pdo, 'casino_month', 'b.user_id AS uid', ranking_month_start(), $userId, true)[0],
         'best'  => ranking_fetch($pdo, 'casino_month', 'b.user_id AS uid', null, $userId)[0],
     ];
     foreach ($lists as &$list) {

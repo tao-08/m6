@@ -73,11 +73,11 @@ function ranking_name_cols(): string
  *   同点は先に出した人（updated_at が古い人）を上に、それでも同じなら user_id 順（並びを毎回同じにする）
  *   mine = 自分の行（rank, score, 追加の列）。記録が無ければ null
  */
-function ranking_fetch(PDO $pdo, string $table, string $cols, ?string $monthStart, int $userId): array
+function ranking_fetch(PDO $pdo, string $table, string $cols, ?string $monthStart, int $userId, bool $all = false): array
 {
     $st = $pdo->prepare('SELECT b.user_id, ' . ranking_name_cols() . ', b.score' . ($cols !== '' ? ", $cols" : '') . "
         FROM $table b JOIN user_account u ON u.user_id = b.user_id
-        WHERE b.score > 0" . ($monthStart !== null ? ' AND b.month_start = ?' : '') . '
+        WHERE " . ($all ? '1 = 1' : 'b.score > 0') . ($monthStart !== null ? ' AND b.month_start = ?' : '') . '
         ORDER BY b.score DESC, b.updated_at ASC, b.user_id ASC');
     $st->execute($monthStart !== null ? [$monthStart] : []);
     $rows = [];

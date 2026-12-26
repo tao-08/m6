@@ -239,6 +239,7 @@ render_header('アビーカジノ', 'tools');
                     <button type="button" class="tab<?= $key === 'total' ? ' is-active' : '' ?>" role="tab" aria-selected="<?= $key === 'total' ? 'true' : 'false' ?>" data-rank="<?= h($key) ?>"><?= h($label) ?></button>
                 <?php endforeach; ?>
             </div>
+            <p class="muted small" data-rank-note hidden>カジノの損益のみを集計</p>
             <ol class="game-ranking__list is-collapsed" data-rank-list></ol>
             <p class="game-ranking__empty muted small" data-rank-empty hidden>記録がありません</p>
             <button type="button" class="icon-btn game-ranking__toggle" data-rank-toggle aria-expanded="false" aria-label="すべて表示" title="すべて表示" hidden><?= icon('expand_more') ?></button>
