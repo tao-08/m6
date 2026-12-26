@@ -35,6 +35,14 @@ $rules = [
     'emperor' => ['エンペラー', 'マークが4種類とも違い、数字が続く4枚を出すと、革命になります。', false],
     'gekoku' => ['下剋上', '大貧民が1位で上がると、その場でゲームが終わり、全員の順位が逆になります。', false],
     'bomb12' => ['12ボンバー', 'Qを出した枚数だけ数字を指定し、全員がその数字の札を捨てます。', false],
+    'blind' => ['ブラインド', '2枚を伏せて抜き、残りを配ります。', false],
+    'yagiri_nokaidan' => ['階段は8切りなし', '8を含む階段では場が流れません。', false],
+    'kinshi_spade3' => ['♠3上がり禁止', '最後に♠3を1枚で出すと、最下位になります。', false],
+];
+// 3つから選ぶルール。キー => [上乗せのキー, 選択肢]
+$segments = [
+    'yagiri' => ['yagiri_nokaidan', ['なし', 'あり', '階段は除く']],
+    'kinshi' => ['kinshi_spade3', ['なし', 'あり', '♠3も禁止']],
 ];
 
 render_header('大富豪', 'tools');
@@ -70,8 +78,21 @@ render_header('大富豪', 'tools');
             <label class="tab"><input type="radio" name="games" value="<?= $n ?>"<?= $n === 3 ? ' checked' : '' ?>><?= $n ?>ゲーム</label>
         <?php endforeach; ?>
     </div>
+    <button type="button" class="btn btn--sm" data-preset="kaidan spade3 shibari miyako blind yagiri yagiri_nokaidan kinshi kinshi_spade3">連盟公式ルール</button>
+    <?php foreach ($segments as $key => [$extra, $choices]): [$label, $help, $on] = $rules[$key]; ?>
+        <div class="dfg-seg">
+            <span><?= h($label) ?></span>
+            <button type="button" class="info-tip" <?= tip_attr($help) ?> aria-label="<?= h($label) ?>の説明"><?= icon('info') ?></button>
+            <div class="tabs tabs--filter" role="radiogroup" aria-label="<?= h($label) ?>" data-extra="<?= h($extra) ?>">
+                <?php foreach ($choices as $v => $choice): ?>
+                    <label class="tab"><input type="radio" name="<?= h($key) ?>" value="<?= $v ?>"<?= $v === (int)$on ? ' checked' : '' ?>><?= h($choice) ?></label>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    <?php endforeach; ?>
     <div class="dfg-checks">
         <?php foreach ($rules as $key => [$label, $help, $on]): ?>
+            <?php if (isset($segments[$key]) || in_array($key, array_column($segments, 0), true)) continue; ?>
             <div class="dfg-check">
                 <label class="check"><input type="checkbox" name="<?= h($key) ?>"<?= $on ? ' checked' : '' ?>> <?= h($label) ?></label>
                 <button type="button" class="info-tip" <?= tip_attr($help) ?> aria-label="<?= h($label) ?>の説明"><?= icon('info') ?></button>

@@ -1611,7 +1611,7 @@ check('答えが空なら回す', gemini_decision_pick([], 3), null);
 
 echo "大富豪\n";
 require_once __DIR__ . '/../lib/daifugo.php';
-$dfgOn = array_fill_keys(array_keys(DFG_RULES), true);
+$dfgOn = array_merge(array_fill_keys(array_keys(DFG_RULES), true), ['yagiri_nokaidan' => false, 'kinshi_spade3' => false, 'blind' => false]);
 // 札は「スート*13 + 強さ」。♠: 0=3, 1=4, 2=5, 5=8, 8=J, 12=2 / ♥は +13 / 52・53 = ジョーカー
 $dfg = static fn(array $hands, array $over = []) => $over + ['phase' => 'play', 'at' => 0, 'games' => 3, 'game' => 1, 'rules' => $dfgOn, 'seats' => [1, null, null, null],
     'hands' => $hands, 'points' => [0, 0, 0, 0], 'prev' => null, 'place' => [null, null, null, null], 'passed' => [false, false, false, false],
@@ -1708,6 +1708,17 @@ check('砂嵐: 1枚・2枚・階段の場にも出せる', [
     dfg_judge([0, 52, 53], ['field' => ['cards' => [5, 6, 7], 'by' => 3, 'type' => 'seq', 'rank' => 5, 'n' => 3]] + $f)['suna'] ?? false,
 ], [true, true, true]);
 check('砂嵐: ルール切ではだめ', dfg_judge([0, 13, 26], ['rules' => ['suna' => false] + $dfgOn] + $f), null);
+// ---- 連盟公式ルール
+$seq8 = ['type' => 'seq', 'rank' => 4, 'n' => 3];
+$official = ['yagiri_nokaidan' => true, 'kinshi_spade3' => true] + $dfgOn;
+check('階段は8切りなし', [dfg_cuts([4, 5, 6], $seq8, $official), dfg_cuts([4, 5, 6], $seq8, $dfgOn), dfg_cuts([5], ['type' => 'set', 'rank' => 5, 'n' => 1], $official)], [false, true, true]);
+$one3 = ['type' => 'set', 'rank' => 0, 'n' => 1];
+check('禁止上がり: ♠3の1枚と8を含む階段', [
+    dfg_foul_cards([0], $one3, $official, false), dfg_foul_cards([0], $one3, $dfgOn, false), dfg_foul_cards([13], $one3, $official, false),
+    dfg_foul_cards([4, 5, 6], $seq8, $official, false),
+], [true, false, false, false]);
+$s = dfg_deal(['games' => 1, 'rules' => ['blind' => true] + $dfgOn, 'seats' => [1, null, null, null], 'game' => 1, 'points' => [0, 0, 0, 0], 'prev' => null, 'start' => 0], 0);
+check('ブラインドカード: 13枚ずつ・ジョーカーは抜かない', [array_map('count', $s['hands']), count(array_intersect([52, 53], array_merge(...$s['hands'])))], [[13, 13, 13, 13], 2]);
 // ---- 7渡し・10捨て
 $s = $dfgPlay($dfg([[4, 20, 21], ...$rest], ['seats' => [1, 2, null, null]]), [4]);
 check('7渡し: 選ぶのを待つ', [$s['turn'], $s['field']['cards'], $s['todo']['give'], $s['at'], $s['last']['note']], [0, [4], 1, 100, '7渡し']);

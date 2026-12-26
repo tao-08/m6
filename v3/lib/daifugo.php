@@ -15,7 +15,8 @@ require_once __DIR__ . '/casino.php';
 
 const DFG_RULES = ['yagiri' => true, 'kaidan' => true, 'spade3' => true, 'shibari' => false, 'back11' => false, 'miyako' => false,
     'skip5' => false, 'rev9' => false, 'suna' => false, 'nana7' => false, 'sute10' => false, 'kinshi' => false, 'kaidankaku' => false,
-    'kazu' => false, 'emperor' => false, 'gekoku' => false, 'bomb12' => false];
+    'kazu' => false, 'emperor' => false, 'gekoku' => false, 'bomb12' => false,
+    'yagiri_nokaidan' => false, 'kinshi_spade3' => false, 'blind' => false];
 const DFG_GAMES = [1, 3, 5];
 const DFG_CPU_MS = 1500;
 const DFG_CPU_GROUP = 0.15; // CPU の評価: 組が1つ残るごとの重み
@@ -214,9 +215,23 @@ function dfg_effects(array $s, array $cards, array $combo): array
         'bomb' => $bomb,
         'give' => $s['rules']['nana7'] ? dfg_count($cards, $combo, 4) : 0,
         'drop' => $s['rules']['sute10'] ? dfg_count($cards, $combo, 7) : 0,
-        // 8・ジョーカー・2（強さが逆なら3）
-        'foul' => $s['rules']['kinshi'] && ($bomb || array_intersect(array_map('dfg_rank', $cards), [5, 13, dfg_reversed($s) ? 0 : 12]) !== []),
+        'foul' => $s['rules']['kinshi'] && ($bomb || dfg_foul_cards($cards, $combo, $s['rules'], dfg_reversed($s))),
     ];
+}
+
+/** 8切りになる組か */
+function dfg_cuts(array $cards, array $combo, array $rules): bool
+{
+    return $rules['yagiri'] && !($rules['yagiri_nokaidan'] && $combo['type'] === 'seq') && in_array(5, array_map('dfg_rank', $cards), true);
+}
+
+/** 禁止上がりになる札を含むか: ジョーカー・2（強さが逆なら3）・8（8切りにならない階段は除く）・♠3の1枚 */
+function dfg_foul_cards(array $cards, array $combo, array $rules, bool $reversed): bool
+{
+    $ranks = array_map('dfg_rank', $cards);
+    return array_intersect($ranks, [13, $reversed ? 0 : 12]) !== []
+        || (in_array(5, $ranks, true) && !($rules['yagiri_nokaidan'] && $combo['type'] === 'seq'))
+        || ($rules['kinshi_spade3'] && array_values($cards) === [0]);
 }
 
 /**
@@ -243,7 +258,7 @@ function dfg_win(array $cards, array $combo, array $eye, bool $reversed, ?array 
 {
     $rules = $eye['rules'];
     $n = $combo['n'];
-    if ($n > $eye['most'] || isset($combo['suna']) || isset($combo['spade3']) || ($rules['yagiri'] && in_array(5, array_map('dfg_rank', $cards), true))
+    if ($n > $eye['most'] || isset($combo['suna']) || isset($combo['spade3']) || dfg_cuts($cards, $combo, $rules)
         || ($rules['suna'] && $combo['type'] === 'set' && $n === 3 && $combo['rank'] === 0)) {
         return 1.0;
     }
@@ -335,7 +350,7 @@ function dfg_cost(array $hand, array &$eye, bool $rev): float
                 $combo = ['type' => count(array_unique($ranks)) === 1 ? 'set' : 'seq', 'rank' => min($ranks), 'n' => count($g)];
                 $eye['memo'][$key] = [
                     1 - dfg_win($g, $combo, $eye, $rev),
-                    $rules['kinshi'] && (array_intersect($ranks, [5, 13, $rev ? 0 : 12]) !== [] || ($rules['bomb12'] && dfg_count($g, $combo, 9))),
+                    $rules['kinshi'] && (dfg_foul_cards($g, $combo, $rules, $rev) || ($rules['bomb12'] && dfg_count($g, $combo, 9))),
                     ($rules['nana7'] ? dfg_count($g, $combo, 4) : 0) + ($rules['sute10'] ? dfg_count($g, $combo, 7) : 0),
                 ];
             }
@@ -470,7 +485,13 @@ function dfg_start(array $uids, int $games, array $rules, int $now): array
 function dfg_deal(array $s, int $now): array
 {
     $deck = range(0, 53);
-    for ($i = 53; $i > 0; $i--) {
+    if ($s['rules']['blind']) { // ジョーカー以外の2枚を伏せて抜き、13枚ずつ配る
+        foreach ((array)array_rand(range(0, 51), 2) as $c) {
+            unset($deck[$c]);
+        }
+        $deck = array_values($deck);
+    }
+    for ($i = count($deck) - 1; $i > 0; $i--) {
         $j = random_int(0, $i);
         [$deck[$i], $deck[$j]] = [$deck[$j], $deck[$i]];
     }
@@ -494,15 +515,17 @@ function dfg_deal(array $s, int $now): array
     return dfg_swap_apply($s, $now);
 }
 
-/** ♦3 を持つ席。毎ゲームここから始める */
+/** ♦3 を持つ席。毎ゲームここから始める。♦3 が抜かれていたら ♣3、♥3 の順 */
 function dfg_diamond3(array $hands): int
 {
-    foreach ($hands as $seat => $hand) {
-        if (in_array(26, $hand, true)) {
-            break;
+    foreach ([26, 39, 13] as $three) {
+        foreach ($hands as $seat => $hand) {
+            if (in_array($three, $hand, true)) {
+                return $seat;
+            }
         }
     }
-    return $seat;
+    return 0;
 }
 
 /** 上位2人の札がそろっていれば交換して対戦へ */
@@ -585,7 +608,7 @@ function dfg_play(array $s, int $seat, array $cards, array $combo, int $now): ar
         $s['rev'] = !$s['rev'];
         $notes[] = $s['rev'] ? '革命' : '革命返し';
     }
-    if ($s['rules']['yagiri'] && in_array(5, $ranks, true)) {
+    if (dfg_cuts($cards, $combo, $s['rules'])) {
         $clear = true;
         $notes[] = '8切り';
     }

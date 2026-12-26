@@ -84,13 +84,28 @@
 
     const form = document.getElementById('dfg-create-form');
     const STORE = 'dfgCreate'; // 前回の設定
+    // 3つから選ぶルール（値 0=なし 1=あり 2=上乗せあり）。キー => 上乗せのキー
+    const EXTRA = Object.fromEntries([...form.querySelectorAll('[data-extra]')].map((g) => [g.querySelector('input').name, g.dataset.extra]));
+    const boxes = () => Object.keys(RULES).filter((k) => !Object.values(EXTRA).includes(k));
+    const getRules = () => Object.fromEntries(boxes().flatMap((k) => {
+      if (!EXTRA[k]) return [[k, form.elements[k].checked]];
+      const v = Number(form.elements[k].value);
+      return [[k, v > 0], [EXTRA[k], v === 2]];
+    }));
+    const setRules = (rules) => boxes().forEach((k) => {
+      if (!EXTRA[k]) form.elements[k].checked = !!rules[k];
+      else form.elements[k].value = !rules[k] ? '0' : rules[EXTRA[k]] ? '2' : '1';
+    });
     try {
       const saved = JSON.parse(localStorage.getItem(STORE));
       if ([1, 3, 5].includes(saved?.games)) form.elements.games.value = String(saved.games);
-      Object.keys(RULES).forEach((k) => {
-        if (typeof saved?.rules?.[k] === 'boolean') form.elements[k].checked = saved.rules[k];
-      });
+      if (saved?.rules) setRules({ ...getRules(), ...saved.rules });
     } catch { /* 覚えられなくても動く */ }
+    form.querySelector('[data-preset]').addEventListener('click', (e) => {
+      const on = e.currentTarget.dataset.preset.split(' ');
+      setRules(Object.fromEntries(Object.keys(RULES).map((k) => [k, on.includes(k)])));
+      form.dispatchEvent(new Event('change'));
+    });
     const lockKaidan = () => { form.elements.kaidankaku.disabled = !form.elements.kaidan.checked; };
     form.addEventListener('change', lockKaidan);
     lockKaidan();
@@ -98,7 +113,7 @@
       e.preventDefault();
       const submit = form.querySelector('[type="submit"]');
       submit.disabled = true;
-      const rules = Object.fromEntries(Object.keys(RULES).map((k) => [k, form.elements[k].checked]));
+      const rules = getRules();
       const games = Number(form.elements.games.value);
       try {
         const res = await apiPost(API, { action: 'create', games, rules }, '作成できませんでした');
