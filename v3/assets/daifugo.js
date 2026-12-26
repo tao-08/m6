@@ -104,6 +104,15 @@
       if (saved?.rules) setRules({ ...getRules(), ...saved.rules });
       syncTabs();
     } catch { /* 覚えられなくても動く */ }
+    // 全部ついていれば全部外す。3つから選ぶルールは真ん中（あり）。ゲーム開始はいつも ♦3
+    const all = form.querySelector('[data-all]');
+    const allOn = () => boxes().filter((k) => k !== 'start_loser').every((k) => (EXTRA[k] ? form.elements[k].value !== '0' : form.elements[k].checked));
+    all.addEventListener('click', () => {
+      const on = !allOn();
+      setRules(Object.fromEntries(Object.keys(RULES).map((k) => [k, on && k !== 'start_loser' && !Object.values(EXTRA).includes(k)])));
+      syncTabs();
+      form.dispatchEvent(new Event('change'));
+    });
     form.querySelector('[data-preset]').addEventListener('click', (e) => {
       const on = e.currentTarget.dataset.preset.split(' ');
       setRules(Object.fromEntries(Object.keys(RULES).map((k) => [k, on.includes(k)])));
@@ -112,8 +121,9 @@
       form.dispatchEvent(new Event('change'));
     });
     const lockKaidan = () => { form.elements.kaidankaku.disabled = !form.elements.kaidan.checked; };
-    form.addEventListener('change', lockKaidan);
-    lockKaidan();
+    const refresh = () => { lockKaidan(); all.textContent = allOn() ? '全解除' : '全選択'; };
+    form.addEventListener('change', refresh);
+    refresh();
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const submit = form.querySelector('[type="submit"]');

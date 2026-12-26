@@ -17,7 +17,7 @@ main.container:has(.dfg-app[data-room]:not([data-room="0"])) { padding-top: 8px;
 .dfg-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 8px; margin-top: 12px; }
 .dfg-check { display: flex; align-items: center; gap: 2px; }
 .dfg-check .check:has(:disabled) { opacity: .4; cursor: not-allowed; }
-#dfg-create-form > [data-preset] { display: flex; margin: 10px auto 0; }
+.dfg-presets { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
 #dfg-create-form .tabs { scrollbar-width: none; }
 #dfg-create-form > .tabs .tab { padding-inline: 12px; }
 .dfg-seg { display: flex; align-items: center; gap: 2px; margin-top: 8px; }
