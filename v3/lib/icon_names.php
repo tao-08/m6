@@ -65,6 +65,7 @@ return [
     'commit',
     'content_copy',
     'contrast',
+    'counter_9',
     'create',
     'crop_square',
     'crown',

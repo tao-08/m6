@@ -74,6 +74,12 @@ live ──< live_day ──< band >── band_member ──< member ── use
 名簿の「Key./その他」列は、セルごとにキーボード・コーラス・パーカッション・ヴァイオリン・サックス・その他から楽器を選べる。
 1つのセルに2人いて楽器が違うときは `村田侑斗、丸野友多郎(Sax)` のように名前の後ろに書く。
 
+## ビリヤード（billiards.php・billiards_vs.php）
+
+- 9ボール。球の動き・反則・CPU の打ち方はすべて PHP（`lib/billiards.php`）が計算し、画面（`assets/billiards_table.js`、three.js）は返ってきたコマを再生するだけ。勝つとアビーが付くので、ブラウザには勝敗を決めさせない
+- 対戦の部屋は `billiards_room` / `billiards_player` / `billiards_chat`（`migrations/196_billiards_room.sql`）。作りはリバーシの対戦と同じ
+- 跳ね返りガイドは、CPU 戦では画面のボタン、対戦では部屋を作る人が決める
+
 ## 集計（stats.php）
 
 - 個人: 最多出演 / 最多演奏曲数（曲が登録されていればその人が弾いた曲数、無ければバンドの曲数）/ 1日の最多掛け持ち / レパートリーの広さ / 楽器別出演数ランキング

@@ -16,14 +16,15 @@ require_once __DIR__ . '/push.php';
 const VERSUS_GAMES = [
     'daifugo' => ['大富豪', 'daifugo', 'daifugo', 4],
     'reversi' => ['リバーシ', 'reversi_vs', 'reversi', 2],
+    'billiards' => ['ビリヤード', 'billiards_vs', 'billiards', 2],
     'gakkiya' => ['たくさん稼げ！楽器屋バイト', 'gakkiya', 'gakkiya', 4],
     'toon'    => ['スプラッシュトゥーン', 'music_toon', 'music_toon', 4],
 ];
 // 待機のトーストを出すページ（assets/versus_toast.js を読み込む）
-const VERSUS_TOAST_PAGES = ['block', 'intro', 'drum', 'chord', 'reversi', 'reversi_vs', 'mines', 'piano', 'daifugo', 'casino', 'gakkiya', 'crane'];
+const VERSUS_TOAST_PAGES = ['block', 'intro', 'drum', 'chord', 'reversi', 'reversi_vs', 'billiards', 'billiards_vs', 'mines', 'piano', 'daifugo', 'casino', 'gakkiya', 'crane'];
 const VERSUS_ALIVE_SEC = 30; // これより長く通信がない人は、いないとみなす
 // チャットを送れる場面。大富豪の対戦中は手札を教え合えるので除く
-const VERSUS_CHAT_PHASES = ['daifugo' => ['wait', 'end'], 'reversi' => ['play', 'end']];
+const VERSUS_CHAT_PHASES = ['daifugo' => ['wait', 'end'], 'reversi' => ['play', 'end'], 'billiards' => ['play', 'end']];
 
 /** チャットの本文を整える。改行・制御文字・連続する空白は空白1つに。送れないもの（空・100文字超・文字列でない）は null */
 function versus_chat_text(mixed $raw): ?string
@@ -125,7 +126,12 @@ function versus_mine(PDO $pdo, int $userId): array
                 IF(r.phase = 'wait', NULL, JSON_VALUE(r.state, '$.start')) AS start
             FROM {$game}_player p JOIN {$game}_room r ON r.room_id = p.room_id JOIN user_account u ON u.user_id = p.user_id
             WHERE p.user_id = ? AND r.phase <> 'end' ORDER BY r.room_id");
-        $st->execute([$userId]);
+        try {
+            $st->execute([$userId]);
+        } catch (PDOException $e) {
+            error_log('versus_mine: ' . $e->getMessage());
+            continue;
+        }
         foreach ($st->fetchAll() as $row) {
             if (!versus_mine_shown($row, $now)) {
                 continue;
@@ -176,11 +182,16 @@ function versus_rooms(PDO $pdo): array
 {
     $out = [];
     foreach (VERSUS_GAMES as $game => [, , , $max]) {
-        $rows = $pdo->query("SELECT r.room_id, r.phase, p.user_id, TIMESTAMPDIFF(SECOND, p.last_seen, NOW()) AS age, " . versus_keep_sql() . " AS keep, " . ranking_name_cols() . "
+        try {
+            $rows = $pdo->query("SELECT r.room_id, r.phase, p.user_id, TIMESTAMPDIFF(SECOND, p.last_seen, NOW()) AS age, " . versus_keep_sql() . " AS keep, " . ranking_name_cols() . "
             FROM {$game}_room r JOIN {$game}_player p ON p.room_id = r.room_id JOIN user_account u ON u.user_id = p.user_id
             WHERE r.phase <> 'end' AND EXISTS (SELECT 1 FROM {$game}_player a WHERE a.room_id = r.room_id
                 AND a.last_seen >= NOW() - INTERVAL IF(r.phase = 'wait', " . VERSUS_KEEP_SEC . ", " . VERSUS_ALIVE_SEC . ") SECOND)
             ORDER BY r.room_id, p.seat")->fetchAll();
+        } catch (PDOException $e) {
+            error_log('versus_rooms: ' . $e->getMessage()); // 表をまだ流していないゲームは、飛ばして続ける
+            continue;
+        }
         $out[$game] = versus_group($rows, $max);
     }
     return $out;
