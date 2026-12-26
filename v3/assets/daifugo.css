@@ -18,8 +18,9 @@ main.container:has(.dfg-app[data-room]:not([data-room="0"])) { padding-top: 8px;
 .dfg-check { display: flex; align-items: center; gap: 2px; }
 .dfg-check .check:has(:disabled) { opacity: .4; cursor: not-allowed; }
 #dfg-create-form > [data-preset] { display: flex; margin: 10px auto 0; }
-.dfg-seg { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 4px 2px; margin-top: 10px; }
-.dfg-seg .tabs { grid-column: 1 / -1; margin: 0; }
+.dfg-seg { display: flex; align-items: center; gap: 2px; margin-top: 8px; }
+.dfg-seg .tabs { margin: 0 0 0 auto; padding: 2px; }
+.dfg-seg .tab { padding: 4px 10px; font-size: var(--fs-xs); }
 
 /* ----- 待機・結果 ----- */
 .dfg-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
