@@ -33,6 +33,7 @@ const CASINO_GAMES = [
     'intro' => ['name' => 'イントロクイズ', 'href' => 'intro', 'rate' => 0.3, 'pt' => '1', 'abby' => '0.3'],
     'mines' => ['name' => 'マフスイーパー', 'href' => 'mines', 'rate' => 1, 'pt' => null, 'label' => 'クリアで ', 'abby' => '1,320〜33,000'], // 点数 = casino_mines_pt
     'reversi' => ['name' => 'リバーシ', 'href' => 'reversi', 'rate' => 1, 'pt' => null, 'label' => '勝ちで ', 'abby' => '2,000〜15,000'], // 点数 = casino_reversi_pt
+    'nanpure' => ['name' => 'ナンプレ', 'href' => 'nanpure', 'rate' => 1, 'pt' => null, 'label' => 'クリアで ', 'abby' => '800〜50,000'], // 点数 = nanpure_score
     'billiards' => ['name' => 'ビリヤード', 'href' => 'billiards', 'rate' => 1, 'pt' => null, 'label' => '勝ちで ', 'abby' => '4,400〜8,800'], // 点数 = casino_typical
     'daifugo' => ['name' => '大富豪', 'href' => 'daifugo', 'rate' => 3, 'pt' => '1', 'abby' => '3'],
     'gakkiya' => ['name' => '楽器屋バイト', 'href' => 'gakkiya', 'rate' => 1, 'pt' => null, 'abby' => '900〜11,000'], // 点数 = GKY_ABBY を強さに合わせた額
@@ -42,7 +43,7 @@ const CASINO_GAMES = [
 
 const CASINO_PER_MIN = 1100;
 /** ゲーム1回の想定時間（分）。実際の時間は admin_playtime.php で見る */
-const CASINO_MINUTES = ['block' => 5, 'intro' => 1.5, 'mines' => [1 => 1.5, 2 => 5, 3 => 10], 'reversi' => 3, 'billiards' => 5, 'daifugo' => 4, 'gakkiya' => 3.5, 'toon' => 2];
+const CASINO_MINUTES = ['block' => 5, 'intro' => 1.5, 'mines' => [1 => 1.5, 2 => 5, 3 => 10], 'nanpure' => [1 => 2, 2 => 3, 3 => 6, 4 => 10, 5 => 15], 'reversi' => 3, 'billiards' => 5, 'daifugo' => 4, 'gakkiya' => 3.5, 'toon' => 2];
 /** 強さの倍率。無いゲーム・強さは 1 */
 const CASINO_MULT = [
     'mines' => [1 => 0.8, 2 => 1, 3 => 3],

@@ -1,0 +1,115 @@
+<?php
+/**
+ * =====================================================================
+ *  api_nanpure.php — ナンプレ（nanpure.php）の API（JSON を返す）
+ * =====================================================================
+ *  ★ 答えはブラウザに渡さない。問題・答え・残りのハートは $_SESSION['nanpure'] に持つ。
+ *    時間はサーバーの時計で、問題を作ったときから数える。メモと元に戻すはブラウザだけに持つ。
+ *
+ *  リクエスト（POST, JSON。CSRF は X-CSRF-Token ヘッダー）: {"action": "...", ...}
+ *    start {level: 1〜5}            → view
+ *    put   {game, board: [81], cell?} … cell の数字が違えばハートが減る（やり直しは cell を送らない）。
+ *                                     board が答えと同じならクリア → view + wrong
+ *    state {}                       → {view: view か null}
+ *  view = {game, level, puzzle, lives, seconds, over, result}
+ *    result = 終わるまで null。{won, seconds, score, best, month_best}
+ *    over のときはランキングも足す。勝った返事には、もらったアビー abby: {n, key} も足す
+ *  エラー: {"error": "..."}（400 / 401 / 405 / 500）。SQL はすべてプリペアドステートメント。
+ * =====================================================================
+ */
+declare(strict_types=1);
+require __DIR__ . '/lib/bootstrap.php';
+require_once __DIR__ . '/lib/api.php';
+require_once __DIR__ . '/lib/nanpure.php';
+require_once __DIR__ . '/lib/solo_game.php';
+require_once __DIR__ . '/lib/casino.php';
+require_once __DIR__ . '/lib/playtime.php';
+
+header('Content-Type: application/json; charset=utf-8');
+
+$user = api_user();
+
+/** ブラウザに渡すゲームの状態。答えは入れない */
+function nanpure_view(PDO $pdo, int $userId, array $g): array
+{
+    $view = [
+        'game'    => $g['id'],
+        'level'   => $g['level'],
+        'puzzle'  => $g['puzzle'],
+        'lives'   => $g['lives'],
+        'seconds' => $g['over'] ? $g['result']['seconds'] : round(microtime(true) - $g['started_at'], 1),
+        'over'    => $g['over'],
+        'result'  => $g['result'],
+    ];
+    return $g['over'] ? $view + solo_rankings($pdo, 'nanpure', $userId) : $view;
+}
+
+$body = api_body();
+if (!is_array($body)) {
+    fail(400, '送信内容が正しくありません');
+}
+$userId = (int)$user['user_id'];
+$pdo = db();
+
+try {
+    switch ($body['action'] ?? null) {
+        case 'start':
+            $level = $body['level'] ?? null;
+            if (!is_int($level) || !isset(NANPURE_LEVELS[$level])) {
+                fail(400, '送信内容が正しくありません');
+            }
+            [$puzzle, $solution] = nanpure_generate(NANPURE_LEVELS[$level]['clues']);
+            $g = ['id' => bin2hex(random_bytes(16)), 'level' => $level, 'puzzle' => $puzzle, 'solution' => $solution,
+                'lives' => NANPURE_LIVES, 'started_at' => microtime(true), 'over' => false, 'result' => null];
+            play_tick($g, $g['started_at']);
+            $_SESSION['nanpure'] = $g;
+            api_ok(nanpure_view($pdo, $userId, $g));
+
+        case 'state':
+            $g = $_SESSION['nanpure'] ?? null;
+            api_ok(['view' => $g === null ? null : nanpure_view($pdo, $userId, $g)]);
+
+        case 'put':
+            $g = $_SESSION['nanpure'] ?? null;
+            $id = $body['game'] ?? null;
+            if (!is_array($g) || !is_string($id) || !hash_equals($g['id'], $id) || $g['over']) {
+                fail(400, '最初からやり直してください');
+            }
+            $board = $body['board'] ?? null;
+            $cell = $body['cell'] ?? null;
+            if (!is_array($board) || !array_is_list($board) || count($board) !== 81
+                || array_filter($board, static fn($n) => !is_int($n) || $n < 0 || $n > 9)
+                || ($cell !== null && (!is_int($cell) || $cell < 0 || $cell > 80))) {
+                fail(400, '送信内容が正しくありません');
+            }
+            play_tick($g, microtime(true));
+            $wrong = $cell !== null && $board[$cell] !== 0 && $board[$cell] !== $g['solution'][$cell];
+            if ($wrong) {
+                $g['lives']--;
+            }
+            $won = $board === $g['solution'];
+            $abby = 0;
+            if ($won || $g['lives'] <= 0) {
+                $seconds = round(microtime(true) - $g['started_at'], 1);
+                $score = $won ? nanpure_score($g['level'], $seconds) : 0;
+                // 保存に失敗したら、状態を進めずエラーにする（セッションはこのあとで書く）
+                [$best, $monthBest] = [false, false];
+                if ($won) {
+                    $pdo->beginTransaction();
+                    [$best, $monthBest] = solo_save_best($pdo, 'nanpure', $userId, $score);
+                    $abby = casino_reward($pdo, $userId, 'nanpure', $score);
+                    $pdo->commit();
+                    play_log($pdo, 'nanpure', $g['level'], $g['active']);
+                }
+                $g['over'] = true;
+                $g['result'] = ['won' => $won, 'seconds' => $seconds, 'score' => $score, 'best' => $best, 'month_best' => $monthBest];
+            }
+            $_SESSION['nanpure'] = $g;
+            api_ok(nanpure_view($pdo, $userId, $g) + ['wrong' => $wrong] + casino_abby($abby, $g['id'], $g['result']['score'] ?? null));
+
+        default:
+            fail(400, '送信内容が正しくありません');
+    }
+} catch (PDOException $e) {
+    fail(500, config('debug') ? $e->getMessage() : '処理できませんでした');
+}

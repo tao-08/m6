@@ -1,0 +1,336 @@
+/* =====================================================================
+ *  assets/nanpure.js — ナンプレ（nanpure.php）の画面の動き
+ * =====================================================================
+ *  正誤とクリアの判定は api_nanpure.php。メモ・元に戻す・固定はブラウザだけに持ち、
+ *  盤は再読み込みしても残るように localStorage に入れる。
+ *  通信は 1 本の Promise の列に並べて順に送る（速く押しても入力を落とさない）。
+ * ===================================================================== */
+(() => {
+  'use strict';
+  const app = document.getElementById('nanpure-app');
+  if (!app) return;
+
+  const HOLD_MS = 800;
+  const SAVE_KEY = 'nanpure';
+  const $ = (sel) => app.querySelector(sel);
+  const board = $('[data-board]');
+  const pad = $('[data-pad]');
+  const levels = $('.nanpure-levels');
+  const errBox = $('[data-error]');
+  const retryBtn = $('[data-act="retry"]');
+  const startBtn = $('[data-act="start"]');
+  const memoBtn = $('[data-act="memo"]');
+  const resultBox = $('[data-result]');
+  const rankBox = document.getElementById('nanpure-ranking');
+  const nums = [...pad.querySelectorAll('.nanpure-num')];
+  const hearts = [...app.querySelectorAll('[data-lives] .icon')];
+
+  let g = null;            // いまの盤の view（始める前は null）
+  let vals = Array(81).fill(0);
+  let memos = Array(81).fill(0); // 1 マス = ビットの集まり（数字 n は 1 << n）
+  let wrong = new Set();   // 間違いと分かった "マス:数字"
+  let undos = [];
+  let redos = [];
+  let selected = null;
+  let memoMode = false;
+  let fixed = 0;           // 長押しで固定した数字（0 = 固定していない）
+  let failed = false;
+  let queue = Promise.resolve();
+  let t0 = 0;
+  let clock = 0;
+
+  const cells = Array.from({ length: 81 }, (_, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.i = String(i);
+    return b;
+  });
+  board.append(...cells);
+
+  const post = (body) => apiPost('api_nanpure.php', body, '送信できませんでした');
+  const level = () => Number(levels.querySelector('input:checked').value);
+  const playing = () => !!g && !g.over;
+  const row = (i) => Math.floor(i / 9);
+  const col = (i) => i % 9;
+  const isPeer = (a, b) => row(a) === row(b) || col(a) === col(b)
+    || (Math.floor(row(a) / 3) === Math.floor(row(b) / 3) && Math.floor(col(a) / 3) === Math.floor(col(b) / 3));
+
+  function enqueue(job) {
+    queue = queue.then(async () => {
+      if (failed) return;
+      try {
+        await job();
+      } catch (e) {
+        failed = true;
+        errBox.textContent = e.message || '送信できませんでした';
+        errBox.hidden = false;
+        retryBtn.hidden = false;
+      }
+    });
+  }
+
+  /* ---------- 描画 ---------- */
+  function paint() {
+    // 強調する数字: 固定中はその数字（メモも）、それ以外は選んだマスの数字
+    const mark = fixed || (g && selected !== null ? g.puzzle[selected] || vals[selected] : 0);
+    cells.forEach((b, i) => {
+      const given = g ? g.puzzle[i] : 0;
+      const n = given || vals[i];
+      const bad = !given && n > 0 && wrong.has(`${i}:${n}`);
+      b.className = 'nanpure-cell';
+      b.classList.toggle('is-given', given > 0);
+      b.classList.toggle('is-wrong', bad);
+      b.classList.toggle('is-same', n > 0 && n === mark);
+      b.classList.toggle('is-selected', i === selected);
+      b.classList.toggle('is-peer', selected !== null && i !== selected && isPeer(i, selected));
+      let state = n ? `${n}${bad ? ' 間違い' : ''}` : '空き';
+      if (!n && memos[i]) {
+        const box = document.createElement('span');
+        box.className = 'nanpure-memos';
+        const marked = [];
+        for (let m = 1; m <= 9; m++) {
+          const s = document.createElement('span');
+          if (memos[i] & (1 << m)) { s.textContent = String(m); marked.push(m); s.classList.toggle('is-same', m === fixed); }
+          box.append(s);
+        }
+        b.replaceChildren(box);
+        state = `メモ ${marked.join(' ')}`;
+      } else {
+        b.textContent = n ? String(n) : '';
+      }
+      b.setAttribute('aria-label', `${row(i) + 1}行${col(i) + 1}列 ${state}`);
+    });
+    pad.classList.toggle('is-memo', memoMode);
+    nums.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.n) === fixed)));
+    memoBtn.setAttribute('aria-pressed', String(memoMode));
+    const lives = g ? g.lives : hearts.length;
+    hearts.forEach((h, i) => h.classList.toggle('is-lost', i >= lives));
+    $('[data-lives]').setAttribute('aria-label', `残りのハート ${lives}`);
+    $('[data-act="undo"]').disabled = !playing() || !undos.length;
+    $('[data-act="redo"]').disabled = !playing() || !redos.length;
+    $('[data-act="erase"]').disabled = !playing();
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ game: g.game, vals, memos, wrong: [...wrong] }));
+    } catch (e) { /* 保存できない環境では、再読み込みで盤が戻るだけ */ }
+  }
+
+  function tick() {
+    $('[data-time]').textContent = String(Math.floor((performance.now() - t0) / 1000));
+  }
+
+  /** サーバーの返事（ハート・時間・終了）を反映する */
+  function apply(view) {
+    g = view;
+    clearInterval(clock);
+    t0 = performance.now() - view.seconds * 1000;
+    tick();
+    if (!view.over) clock = setInterval(tick, 250);
+    else showResult();
+    startBtn.hidden = true;
+    paint();
+  }
+
+  /** 別の盤に切り替える。同じゲームを取り直したときは、書いた内容を残す */
+  function build(view) {
+    if (!g || g.game !== view.game) {
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { /* 壊れていたら捨てる */ }
+      const same = saved && saved.game === view.game;
+      vals = same ? saved.vals : Array(81).fill(0);
+      memos = same ? saved.memos : Array(81).fill(0);
+      wrong = new Set(same ? saved.wrong : []);
+      undos = [];
+      redos = [];
+      selected = null;
+      fixed = 0;
+    }
+    resultBox.hidden = true;
+    gameEnd.clear();
+    levels.querySelector(`input[value="${view.level}"]`).checked = true;
+    levels.dispatchEvent(new Event('change')); // タブの丸を合わせる（app_ui.js の setupTabGlide）
+    apply(view);
+  }
+
+  function showResult() {
+    const r = g.result;
+    fixed = 0;
+    $('[data-title]').textContent = r.won ? 'クリア' : 'GAME OVER';
+    $('[data-score]').textContent = r.won ? Ranking.fmt(r.score) : '';
+    $('[data-seconds]').textContent = r.won ? `${r.seconds.toFixed(1)}秒` : '';
+    $('[data-best]').textContent = Ranking.bestText(r);
+    $('[data-rank]').textContent = Ranking.rankText(g);
+    resultBox.querySelectorAll('p').forEach((p) => { p.hidden = !p.textContent; });
+    motion.show(resultBox, true);
+    if (rankBox) Ranking.render(rankBox, g);
+  }
+
+  /* ---------- 盤の操作 ---------- */
+  /** 盤の内容を送る。cell を付けると、その数字の正誤も調べる */
+  function send(cell) {
+    const game = g.game;
+    const sent = vals.map((n, i) => g.puzzle[i] || n);
+    enqueue(async () => {
+      if (g.game !== game || g.over) return;
+      const view = await post(cell === undefined ? { action: 'put', game, board: sent } : { action: 'put', game, board: sent, cell });
+      if (view.wrong) wrong.add(`${cell}:${sent[cell]}`);
+      apply(view);
+      save();
+      if (!view.over) return;
+      if (view.result.won) gameEnd.result('win', 'クリア', $('[data-best]').textContent);
+      else gameEnd.result('lose', 'GAME OVER');
+    });
+  }
+
+  const snapshot = () => ({ vals: [...vals], memos: [...memos] });
+
+  /** いまの状態を「元に戻す」に積んでから書き換える */
+  function change(write) {
+    undos.push(snapshot());
+    redos = [];
+    write();
+    paint();
+    save();
+  }
+
+  function input(i, n) {
+    if (!playing() || g.puzzle[i]) return;
+    if (memoMode) {
+      if (!vals[i]) change(() => { memos[i] ^= 1 << n; });
+      return;
+    }
+    if (vals[i] === n) return;
+    change(() => {
+      vals[i] = n;
+      memos[i] = 0;
+      cells.forEach((_, j) => { if (isPeer(i, j)) memos[j] &= ~(1 << n); });
+    });
+    send(i);
+  }
+
+  function erase() {
+    const i = selected;
+    if (!playing() || i === null || g.puzzle[i] || (!vals[i] && !memos[i])) return;
+    change(() => { vals[i] = 0; memos[i] = 0; });
+  }
+
+  function travel(from, to) {
+    if (!playing() || !from.length) return;
+    to.push(snapshot());
+    ({ vals, memos } = from.pop());
+    paint();
+    save();
+    if (vals.every((n, i) => n || g.puzzle[i])) send(); // やり直しで埋まったときもクリアになる
+  }
+
+  board.addEventListener('click', (e) => {
+    const b = e.target.closest('.nanpure-cell');
+    if (!b || !g) return;
+    selected = Number(b.dataset.i);
+    paint();
+    if (fixed) input(selected, fixed);
+  });
+
+  /* ---------- 数字ボタン: 押すと入力、長押しで固定 ---------- */
+  let timer = 0;
+  let holding = null;
+  let skipClick = false;
+
+  function cancelHold() {
+    clearTimeout(timer);
+    holding?.classList.remove('is-holding');
+    holding = null;
+  }
+
+  pad.style.setProperty('--hold', `${HOLD_MS}ms`);
+  pad.addEventListener('pointerdown', (e) => {
+    cancelHold();
+    skipClick = false;
+    const b = e.target.closest('.nanpure-num');
+    if (!b || e.button !== 0 || !playing()) return;
+    holding = b;
+    b.classList.add('is-holding');
+    timer = setTimeout(() => {
+      cancelHold();
+      skipClick = true; // 指を離したときの click で解除しない
+      fixed = Number(b.dataset.n);
+      paint();
+    }, HOLD_MS);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => nums.forEach((b) => b.addEventListener(t, cancelHold)));
+  pad.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  function pressNumber(n) {
+    if (!playing()) return;
+    if (fixed) {
+      fixed = fixed === n ? 0 : n;
+      paint();
+    } else if (selected !== null) {
+      input(selected, n);
+    }
+  }
+
+  pad.addEventListener('click', (e) => {
+    const b = e.target.closest('.nanpure-num');
+    if (skipClick) { skipClick = false; return; }
+    if (b) pressNumber(Number(b.dataset.n));
+  });
+
+  app.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    skipClick = false;
+    if (e.key >= '1' && e.key <= '9') pressNumber(Number(e.key));
+    else if (e.key === 'Backspace' || e.key === 'Delete') erase();
+    else return;
+    e.preventDefault();
+  });
+
+  /* ---------- 開始・その他のボタン ---------- */
+  function start(lv) {
+    enqueue(async () => build(await post({ action: 'start', level: lv })));
+  }
+
+  /** 途中の盤を捨ててよいか聞いてから始める。やめたら難しさの表示を戻す */
+  async function restart(lv) {
+    if (playing() && !await askYesNo('今の盤をやめて、新しい問題を始めますか？')) {
+      levels.querySelector(`input[value="${g.level}"]`).checked = true;
+      levels.dispatchEvent(new Event('change'));
+      return;
+    }
+    start(lv);
+  }
+
+  /** 再読み込み・再送信: サーバーの状態を取り直す。盤が無ければ「はじめる」を出す */
+  function sync() {
+    failed = false;
+    errBox.hidden = true;
+    retryBtn.hidden = true;
+    enqueue(async () => {
+      const { view } = await post({ action: 'state' });
+      if (!view) { startBtn.hidden = false; paint(); return; }
+      build(view);
+      // 送れていなかった入力で盤が埋まっていれば、判定し直す
+      if (!view.over && vals.every((n, i) => n || view.puzzle[i])) send();
+    });
+  }
+
+  levels.addEventListener('change', (e) => {
+    if (e.target.name === 'level' && g) restart(Number(e.target.value));
+  });
+  app.addEventListener('click', (e) => {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'start') { startBtn.hidden = true; start(level()); }
+    else if (act === 'restart') restart(level());
+    else if (act === 'again') start(g.level);
+    else if (act === 'retry') sync();
+    else if (act === 'undo') travel(undos, redos);
+    else if (act === 'redo') travel(redos, undos);
+    else if (act === 'erase') erase();
+    else if (act === 'memo') { memoMode = !memoMode; paint(); }
+  });
+
+  paint();
+  sync();
+})();

@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/ranking.php';
 
-const SOLO_GAMES = ['chord', 'reversi', 'mines', 'crane'];
+const SOLO_GAMES = ['chord', 'reversi', 'mines', 'crane', 'nanpure'];
 
 /**
  * 自己ベストを保存する。[ベストスコアを更新したか, 今月の自己ベストを更新したか] を返す。0 点は記録しない

@@ -1,0 +1,71 @@
+<?php
+/**
+ * =====================================================================
+ *  nanpure.php — ナンプレ（tools.php から入る）
+ * =====================================================================
+ *  問題と判定は api_nanpure.php（答えはブラウザに渡らない）、画面の動きは assets/nanpure.js。
+ *  ここでは枠とランキングを出す。この画面自体は表示するだけ（POST を受けない）。
+ * =====================================================================
+ */
+declare(strict_types=1);
+require __DIR__ . '/lib/bootstrap.php';
+require_once __DIR__ . '/lib/nanpure.php';
+require_once __DIR__ . '/lib/solo_game.php';
+require_once __DIR__ . '/lib/casino.php';
+$user = require_login();
+
+$rankingData = solo_rankings(db(), 'nanpure', (int)$user['user_id']);
+
+render_header('ナンプレ', 'tools');
+?>
+<link rel="stylesheet" href="<?= asset_url('assets/ranking.css') ?>">
+<link rel="stylesheet" href="<?= asset_url('assets/game_end.css') ?>">
+<link rel="stylesheet" href="<?= asset_url('assets/solo_game.css') ?>">
+<link rel="stylesheet" href="<?= asset_url('assets/nanpure.css') ?>">
+<h1 class="solo-sr">ナンプレ</h1>
+<div class="solo-layout">
+    <div class="solo-app" id="nanpure-app">
+        <div class="tabs tabs--filter nanpure-levels" role="radiogroup" aria-label="難しさ">
+            <?php foreach (NANPURE_LEVELS as $n => $lv): ?>
+                <label class="tab"><input type="radio" name="level" value="<?= $n ?>"<?= $n === 2 ? ' checked' : '' ?>><?= h($lv['name']) ?></label>
+            <?php endforeach; ?>
+        </div>
+        <?= casino_rate_html('nanpure') ?>
+        <div class="solo-stats">
+            <span class="nanpure-lives" data-lives role="img" aria-label="残りのハート">
+                <?= str_repeat(icon('favorite'), NANPURE_LIVES) ?>
+            </span>
+            <span aria-label="経過秒"><?= icon('timer') ?><b data-time>0</b></span>
+            <button type="button" class="icon-btn icon-btn--lg" data-act="restart" aria-label="新しい問題" title="新しい問題"><?= icon('restart_alt') ?></button>
+        </div>
+        <div class="nanpure-board" data-board></div>
+        <button type="button" class="btn btn--primary solo-big" data-act="start" hidden>はじめる</button>
+        <div class="nanpure-tools">
+            <button type="button" class="icon-btn icon-btn--lg" data-act="undo" aria-label="元に戻す" title="元に戻す"><?= icon('undo') ?></button>
+            <button type="button" class="icon-btn icon-btn--lg" data-act="redo" aria-label="やり直す" title="やり直す"><?= icon('redo') ?></button>
+            <button type="button" class="icon-btn icon-btn--lg" data-act="erase" aria-label="消す" title="消す"><?= icon('ink_eraser') ?></button>
+            <button type="button" class="icon-btn icon-btn--lg nanpure-memo" data-act="memo" aria-pressed="false" aria-label="メモ" title="メモ"><?= icon('edit') ?></button>
+        </div>
+        <div class="nanpure-pad" data-pad>
+            <?php for ($n = 1; $n <= 9; $n++): ?>
+                <button type="button" class="nanpure-num" data-n="<?= $n ?>" aria-pressed="false"><?= $n ?><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16" pathLength="100"/></svg></button>
+            <?php endfor; ?>
+        </div>
+        <p class="solo-error" data-error hidden></p>
+        <button type="button" class="btn solo-big" data-act="retry" hidden><?= icon('restart_alt') ?> 再送信</button>
+        <div class="solo-result" data-result role="status" hidden>
+            <p class="solo-result__title" data-title></p>
+            <p class="solo-result__score" data-score></p>
+            <p data-seconds></p>
+            <p class="solo-result__best" data-best></p>
+            <p data-rank></p>
+            <button type="button" class="btn btn--primary solo-big" data-act="again"><?= icon('restart_alt') ?> もう一度</button>
+        </div>
+    </div>
+
+    <?php $rankingId = 'nanpure-ranking'; require __DIR__ . '/partials/ranking_card.php'; ?>
+</div>
+<script src="<?= asset_url('assets/ranking.js') ?>" defer></script>
+<script src="<?= asset_url('assets/game_end.js') ?>" defer></script>
+<script src="<?= asset_url('assets/nanpure.js') ?>" defer></script>
+<?php render_footer();
