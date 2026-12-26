@@ -34,6 +34,7 @@ const CASINO_GAMES = [
     'daifugo' => ['name' => '大富豪', 'href' => 'daifugo', 'rate' => 1, 'max' => 20000, 'pt' => '1', 'abby' => '1.2〜2'], // ゲーム数で決まる倍率は dfg_save が掛ける
     'gakkiya' => ['name' => '楽器屋バイト', 'href' => 'gakkiya', 'rate' => 1, 'max' => 3000, 'pt' => null, 'abby' => '500〜3,000'], // 点数 = GKY_ABBY の額
     'toon' => ['name' => 'スプラッシュトゥーン', 'href' => 'music_toon', 'rate' => 300, 'max' => 4500, 'pt' => '1', 'abby' => '300'], // 点数 = TOON_POINTS。勝ちだけ
+    'crane' => ['name' => 'クレーンゲーム', 'href' => 'crane', 'rate' => 1.6, 'max' => 3000, 'pt' => '1', 'abby' => '1.6'],
 ];
 
 /** 絵柄 => [10万回のうち3つ揃いになる回数, 倍率] */

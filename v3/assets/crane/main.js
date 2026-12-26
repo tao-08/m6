@@ -6,6 +6,7 @@
 import { load, createSim, DT } from './sim.js';
 import { createView } from './view.js';
 import { PRIZES } from './prizes.js';
+import { createSound } from './sound.js';
 
 const app = document.getElementById('crane-app');
 const $ = (sel) => app.querySelector(sel);
@@ -16,6 +17,7 @@ const dropBtn = $('[data-act="drop"]');
 const cameraBtn = $('[data-act="camera"]');
 const againBtn = $('[data-act="again"]');
 const retryBtn = $('[data-act="retry"]');
+const soundBtn = $('[data-act="sound"]');
 const errBox = $('[data-error]');
 const resultBox = $('[data-result]');
 const triesBox = $('.crane-tries');
@@ -26,6 +28,7 @@ const prizesBtn = $('[data-sheet-open="crane-prizes"]');
 const TRIES = Number(app.dataset.tries);
 const BASE = JSON.parse(app.dataset.base);
 const MAX_STEPS = 4;
+const sfx = createSound();
 
 const post = (body) => apiPost('api_crane.php', body, '送信できませんでした');
 
@@ -59,6 +62,7 @@ function paintDrop() {
 }
 
 function fail(message, again) {
+  sfx.hum(null);
   errBox.textContent = message;
   errBox.hidden = false;
   retry = again;
@@ -78,6 +82,7 @@ async function start() {
   againBtn.disabled = true;
   clearError();
   gameEnd.clear();
+  sfx.hum(null);
   try {
     const res = await post({ action: 'start' });
     const next = createSim(crypto.getRandomValues(new Uint32Array(1))[0], res.lineup);
@@ -92,6 +97,7 @@ async function start() {
     tryWon = [];
     over = false;
     endWait = 0;
+    phase = 'aim';
     tray.replaceChildren();
     scoreBox.textContent = '0';
     resultBox.hidden = true;
@@ -118,6 +124,7 @@ function take(id) {
   img.alt = PRIZES[id].name;
   li.append(img);
   tray.append(li);
+  sfx.play(id === 'capsule' ? 'gold' : 'win');
   const got = tryWon.reduce((sum, i) => sum + points[i], 0);
   cutin = gameEnd.cutin('win', tryWon.map((i) => PRIZES[i].name).join('・'), `${got}点`);
 }
@@ -146,6 +153,7 @@ function paintPrizes() {
 
 async function finish() {
   over = true;
+  sfx.hum(null);
   release();
   paintDrop();
   const body = { action: 'finish', game, prizes: [...won] };
@@ -171,6 +179,7 @@ async function send(body) {
   resultBox.hidden = false;
   if (rankBox) Ranking.render(rankBox, r);
   gameEnd.score(r, r.score);
+  if (r.score > 0) sfx.play('fanfare');
 }
 
 /* ---------- 操作 ---------- */
@@ -215,6 +224,7 @@ function drop() {
   tries--;
   tryWon = [];
   sim.drop();
+  sfx.play('press');
   paintTries();
   paintDrop();
   dirty = true;
@@ -228,6 +238,11 @@ function paintCamera() {
 function toggleCamera() {
   view.preset(Math.abs(view.az) <= Math.PI / 4);
   paintCamera();
+}
+
+function paintSound() {
+  soundBtn.setAttribute('aria-pressed', String(sfx.on));
+  soundBtn.querySelector('.icon').textContent = sfx.on ? 'volume_up' : 'volume_off';
 }
 
 /** 箱の中の絵を指でのぞき込む: 1本でドラッグして回す、2本でつまんで拡大、続けて2回押すと元に戻る */
@@ -299,6 +314,12 @@ function bind() {
     b.addEventListener('pointerdown', (e) => { if (e.button === 0) run(); });
     b.addEventListener('click', (e) => { if (e.detail === 0) run(); });
   });
+  soundBtn.addEventListener('click', () => {
+    sfx.set(!sfx.on);
+    paintSound();
+  });
+  soundBtn.addEventListener('mousedown', (e) => e.preventDefault()); // Space はアームを下ろすのまま
+  paintSound();
   controls.addEventListener('mousedown', (e) => e.preventDefault()); // 押したボタンに焦点を残さない（Space が下ろすのまま）
   againBtn.addEventListener('click', start);
   // 開くのは共通の data-sheet-open。開いている間はアームを動かさない
@@ -350,6 +371,36 @@ let endWait = 0;  // 最後の1回のあと、転がっている景品を待つ�
 let frames = 0;   // 画質を決めるために数えるコマ
 let spent = 0;
 
+/* ---------- 音 ---------- */
+let phase = 'aim';
+const fallSpeed = new WeakMap(); // 景品 → 1コマ前の縦の速さ
+
+/** 物理を1コマ進めたあとに、状態を見て音を出す（読むだけ）。返すのは鳴らし続ける音 [種類, 高さ] */
+function listen(before) {
+  const { pos } = sim;
+  if (sim.phase !== phase) {
+    if (sim.phase === 'close') sfx.play('close');
+    else if (sim.phase === 'open') sfx.play('open');
+    else if (phase === 'open' && !over && !tryWon.length) sfx.play('miss');
+    phase = sim.phase;
+  }
+  // 落ちてぶつかった音。始まってすぐの山の揺れは鳴らさない
+  for (const p of sim.prizes) {
+    const v = p.body.linvel().y;
+    const hit = v - (fallSpeed.get(p) ?? 0);
+    if (!over && tries < TRIES && fallSpeed.get(p) < -1 && hit > .9) sfx.play('thud', Math.min(1, hit / 4), .25);
+    fallSpeed.set(p, v);
+  }
+  if (phase === 'down') return ['down', 1];
+  const carry = (phase === 'up' || phase === 'back') && sim.prizes.some((p) => {
+    const t = p.body.translation();
+    return t.y > 1 && Math.hypot(t.x - pos.x, t.z - pos.z) < .45;
+  });
+  if (phase === 'up') return [carry ? 'carry' : 'up', 1];
+  const speed = Math.hypot(pos.x - before.x, pos.z - before.z) / DT;
+  return speed > .05 && !over ? ['move', (carry ? .85 : 1) * (.8 + .4 * Math.min(1, speed))] : [null];
+}
+
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.1, Math.max(0, (now - last) / 1000));
@@ -362,6 +413,7 @@ function frame(now) {
     || (!over && tries === 0) || sim.prizes.some((p) => !p.body.isSleeping());
   idle = busy ? 0 : idle + dt;
   if (idle > .5) {
+    sfx.hum(null);
     acc = 0;
     frames = 0;
     spent = 0;
@@ -370,14 +422,18 @@ function frame(now) {
 
   acc += dt;
   let steps = 0;
+  let sound = null;
   while (acc >= DT && steps < MAX_STEPS) {
+    const before = { x: sim.pos.x, z: sim.pos.z };
     const got = sim.step();
     if (!over) got.forEach(take);
+    sound = listen(before);
     if (!over && tries === 0 && sim.phase === 'aim') endWait += DT;
     acc -= DT;
     steps++;
   }
   if (steps === MAX_STEPS) acc = 0;
+  if (sound) sfx.hum(...sound);
   paintDrop();
   if (!over && endWait > .8) finish();
   if (!steps && !view.moving && !dirty) return;

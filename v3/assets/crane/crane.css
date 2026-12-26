@@ -2,7 +2,7 @@
  *  assets/crane/crane.css — クレーンゲーム（crane.php）。共通の見た目は assets/solo_game.css
  *  箱の中は明るさの設定に関係なく同じ色なので、上に載せる文字の色も固定
  * ===================================================================== */
-.crane-stage { position: relative; width: 100%; height: min(125vw, 52svh, calc(100svh - 300px), 640px); min-height: 240px; overflow: hidden; border-radius: var(--r-lg); background: #ffdf9e; }
+.crane-stage { position: relative; width: 100%; height: min(125vw, 52svh, calc(100svh - 336px), 640px); min-height: 240px; overflow: hidden; border-radius: var(--r-lg); background: #ffdf9e; }
 .crane-stage canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .crane-stage canvas:active { cursor: grabbing; }
 
@@ -11,6 +11,8 @@
 .crane-score { font-size: var(--fs-xl); font-weight: 800; font-variant-numeric: tabular-nums; }
 .crane-tries i { width: 12px; height: 12px; border-radius: 50%; background: #e8dcd3; }
 .crane-tries i.is-on { background: #e2342d; }
+
+.crane-sound { position: absolute; top: 52px; right: 12px; width: 40px; height: 40px; border: 0; background: #fff; color: #3a2430; }
 
 .crane-tray { position: absolute; inset: auto 12px 10px; display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; pointer-events: none; }
 .crane-tray img { display: block; width: 44px; height: 44px; border-radius: var(--r-md); background: #fff; }

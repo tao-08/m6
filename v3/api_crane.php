@@ -6,7 +6,8 @@
  *  リクエスト（POST, JSON。CSRF は X-CSRF-Token ヘッダー）: {"action": "...", ...}
  *    start  {}                          → {game, lineup: [この回に置く景品の id…], points: {id: 点数}}
  *    finish {game, prizes: [景品の id…]} → {score, best, month_best} とランキング
- *      同じゲームをもう一度送っても、記録は1回だけ（通信が切れたあとの再送信のため、前と同じ結果を返す）
+ *      同じゲームをもう一度送っても、記録と報酬は1回だけ（通信が切れたあとの再送信のため、前と同じ結果を返す）
+ *      アビーがもらえたときは abby: {n, key, pt}（lib/casino.php の casino_abby）も返す
  *  ゲームの id・始めた時刻・置いた景品・点数は $_SESSION['crane'] に持つ。点数は始めたときのもので計算する。
  *  景品の選び方と点数の決まりは lib/crane.php。景品ごとの置いた数と取られた数は crane_prize_stat（migrations/194）に足し、
  *  次のゲームの点数に使う。表がまだ無ければ基本の点数で遊べて、記録も保存できる。
@@ -18,6 +19,7 @@ require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/api.php';
 require_once __DIR__ . '/lib/crane.php';
 require_once __DIR__ . '/lib/solo_game.php';
+require_once __DIR__ . '/lib/casino.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -94,6 +96,7 @@ try {
                 try {
                     [$best, $monthBest] = solo_save_best($pdo, 'crane', $userId, $score);
                     crane_record($pdo, $g['lineup'], $body['prizes']);
+                    $abby = casino_reward($pdo, $userId, 'crane', $score);
                     $pdo->commit();
                 } catch (PDOException $e) {
                     if ($pdo->inTransaction()) {
@@ -101,7 +104,8 @@ try {
                     }
                     throw $e;
                 }
-                $_SESSION['crane']['result'] = $g['result'] = ['score' => $score, 'best' => $best, 'month_best' => $monthBest];
+                $_SESSION['crane']['result'] = $g['result'] = ['score' => $score, 'best' => $best, 'month_best' => $monthBest]
+                    + casino_abby($abby, $g['id'], $score);
             }
             api_ok($g['result'] + solo_rankings(db(), 'crane', $userId));
 
