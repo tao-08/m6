@@ -77,37 +77,49 @@
   let soundOn = true;
   try { soundOn = localStorage.getItem(SOUND_KEY) !== 'off'; } catch (e) { /* 保存できない */ }
   let audio = null;
-  /** 名前 => [波形, 音の間隔（秒）, 長さ（秒）, 周波数…] */
+  /**
+   * 名前 => [波形, 音量, 音の間隔（秒）, 長さ（秒）, 周波数…]
+   * 音量は聞こえる大きさがそろう値。音を変えるときは音量も合わせ直す。低い音はスマホで聞こえにくいので使わない
+   */
   const SOUNDS = {
-    put: ['triangle', 0, .08, 660],
-    memo: ['sine', 0, .05, 990],
-    erase: ['sine', 0, .08, 330],
-    fixed: ['triangle', .06, .1, 660, 990],
-    wrong: ['sawtooth', .1, .16, 196, 147],
-    done: ['triangle', .07, .18, 784, 988, 1175, 1568],
-    win: ['triangle', .12, .3, 523, 659, 784, 1047, 784, 1047],
-    lose: ['sawtooth', .18, .25, 330, 262, 196, 131],
+    put: ['triangle', .15, 0, .12, 660],
+    memo: ['triangle', .128, 0, .12, 880],
+    erase: ['triangle', .176, 0, .12, 523],
+    fixed: ['triangle', .094, .07, .12, 660, 990],
+    wrong: ['sawtooth', .143, .11, .18, 330, 247],
+    done: ['triangle', .064, .07, .18, 784, 988, 1175, 1568],
+    win: ['triangle', .073, .12, .3, 523, 659, 784, 1047, 784, 1047],
+    lose: ['sawtooth', .098, .18, .25, 523, 415, 330, 262],
   };
 
   /** 音の出口。最初は指で押したときに呼ばないと鳴らない */
   function unlock() {
     const Context = window.AudioContext || window.webkitAudioContext;
     if (!soundOn || !Context) return null;
-    audio ||= new Context();
+    if (!audio) {
+      audio = new Context();
+      // 無音が続くと出力が眠り、次の短い音の出だしが欠けて小さく聞こえるので、聞こえない音を流し続ける
+      const keep = audio.createOscillator();
+      const quiet = audio.createGain();
+      quiet.gain.value = .0001;
+      keep.connect(quiet).connect(audio.destination);
+      keep.start();
+    }
     if (audio.state === 'suspended') audio.resume();
     return audio;
   }
 
   function play(name) {
     if (!unlock()) return;
-    const [type, gap, dur, ...notes] = SOUNDS[name];
+    const [type, volume, gap, dur, ...notes] = SOUNDS[name];
     notes.forEach((freq, i) => {
-      const t = audio.currentTime + i * gap;
+      const t = audio.currentTime + .03 + i * gap; // 「今」にすると、処理の間に過ぎた分が欠ける
       const osc = audio.createOscillator();
       const gain = audio.createGain();
       osc.type = type;
       osc.frequency.value = freq;
-      gain.gain.setValueAtTime(type === 'sawtooth' ? .08 : .15, t);
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(volume, t + .005);
       gain.gain.exponentialRampToValueAtTime(.001, t + dur);
       osc.connect(gain).connect(audio.destination);
       osc.start(t);
@@ -311,6 +323,8 @@
     save();
     if (vals.every((n, i) => n || g.puzzle[i])) send(); // やり直しで埋まったときもクリアになる
   }
+
+  app.addEventListener('pointerdown', unlock); // 音が鳴る前に出口を起こしておく
 
   board.addEventListener('click', (e) => {
     const b = e.target.closest('.nanpure-cell');
