@@ -23,18 +23,18 @@ const CASINO_REWARD_MIN = 100;
 // 参加報酬。カジノの1勝負が終わるたびに、前の勝負からの秒数に応じて付ける（ほかのゲームの約2倍。連打しても増えない）
 const CASINO_PLAY_RATE = 18; // 1秒あたり
 const CASINO_PLAY_GAP = 30;  // 1勝負で数える秒数の上限
-/** アビーがもらえるほかのゲーム。額は 点数 × rate を CASINO_REWARD_MIN〜max に丸める。pt と abby は画面に出す「○pt＝コイン○」（abby が空なら1アビー、pt が null なら順位で決まる）。
- *  max は1回の上限（null は上限なし）。1日の上限はない。
+/** アビーがもらえるほかのゲーム。額は 点数 × rate（最低 CASINO_REWARD_MIN）。pt と abby は画面に出す「○pt＝コイン○」（abby が空なら1アビー、pt が null なら順位で決まる）。
+ *  1回の上限も1日の上限もない。
  *  短く終わるゲームほど、1分あたりの額が低くなるように決めている */
 const CASINO_GAMES = [
-    'block' => ['name' => 'ブロックパズル', 'href' => 'block', 'rate' => 0.08, 'max' => null, 'pt' => '1', 'abby' => '0.08'],
-    'intro' => ['name' => 'イントロクイズ', 'href' => 'intro', 'rate' => 0.25, 'max' => 5000, 'pt' => '1', 'abby' => '0.25'],
-    'mines' => ['name' => 'マフスイーパー', 'href' => 'mines', 'rate' => 0.1, 'max' => 10000, 'pt' => '1', 'abby' => '0.1'],
-    'reversi' => ['name' => 'リバーシ', 'href' => 'reversi', 'rate' => 1.2, 'max' => 10000, 'pt' => '1', 'abby' => '1.2'],
-    'daifugo' => ['name' => '大富豪', 'href' => 'daifugo', 'rate' => 1, 'max' => 20000, 'pt' => '1', 'abby' => '1.2〜2'], // ゲーム数で決まる倍率は dfg_save が掛ける
-    'gakkiya' => ['name' => '楽器屋バイト', 'href' => 'gakkiya', 'rate' => 1, 'max' => 3000, 'pt' => null, 'abby' => '500〜3,000'], // 点数 = GKY_ABBY の額
-    'toon' => ['name' => 'スプラッシュトゥーン', 'href' => 'music_toon', 'rate' => 300, 'max' => 4500, 'pt' => '1', 'abby' => '300'], // 点数 = TOON_POINTS。勝ちだけ
-    'crane' => ['name' => 'クレーンゲーム', 'href' => 'crane', 'rate' => 5, 'max' => 10000, 'pt' => '1', 'abby' => '5'],
+    'block' => ['name' => 'ブロックパズル', 'href' => 'block', 'rate' => 0.08, 'pt' => '1', 'abby' => '0.08'],
+    'intro' => ['name' => 'イントロクイズ', 'href' => 'intro', 'rate' => 0.25, 'pt' => '1', 'abby' => '0.25'],
+    'mines' => ['name' => 'マフスイーパー', 'href' => 'mines', 'rate' => 0.1, 'pt' => '1', 'abby' => '0.1'],
+    'reversi' => ['name' => 'リバーシ', 'href' => 'reversi', 'rate' => 1.2, 'pt' => '1', 'abby' => '1.2'],
+    'daifugo' => ['name' => '大富豪', 'href' => 'daifugo', 'rate' => 1, 'pt' => '1', 'abby' => '1.2〜2'], // ゲーム数で決まる倍率は dfg_save が掛ける
+    'gakkiya' => ['name' => '楽器屋バイト', 'href' => 'gakkiya', 'rate' => 1, 'pt' => null, 'abby' => '500〜3,000'], // 点数 = GKY_ABBY の額
+    'toon' => ['name' => 'スプラッシュトゥーン', 'href' => 'music_toon', 'rate' => 300, 'pt' => '1', 'abby' => '300'], // 点数 = TOON_POINTS。勝ちだけ
+    'crane' => ['name' => 'クレーンゲーム', 'href' => 'crane', 'rate' => 5, 'pt' => '1', 'abby' => '5'],
 ];
 
 /** 絵柄 => [10万回のうち3つ揃いになる回数, 倍率] */
@@ -550,7 +550,7 @@ function casino_reward_amount(string $game, int $score, bool $double, int $pct =
         return 0;
     }
     $g = CASINO_GAMES[$game];
-    $n = max(CASINO_REWARD_MIN, min($g['max'] ?? PHP_INT_MAX, (int)floor($score * $g['rate'] + 1e-7)));
+    $n = max(CASINO_REWARD_MIN, (int)floor($score * $g['rate'] + 1e-7));
     return intdiv($n * $pct, 100) * ($double ? 2 : 1);
 }
 

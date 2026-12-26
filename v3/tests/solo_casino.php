@@ -112,11 +112,11 @@ foreach (range(2, 14) as $r) {
 check('どの数字・側でも期待値 0.97', $worst < 0.00001, true);
 
 // ほかのゲームの報酬
-check('報酬: 0点以下は0、最低100、ブロックパズルは上限なし', array_map(static fn($a) => casino_reward_amount('block', $a, false), [-5, 0, 1, 300000, 1000000]), [0, 0, 100, 24000, 80000]);
+check('報酬: 0点以下は0、最低100', array_map(static fn($a) => casino_reward_amount('block', $a, false), [-5, 0, 1, 300000, 1000000]), [0, 0, 100, 24000, 80000]);
 check('報酬: ゲームごとの倍率', [casino_reward_amount('intro', 6000, false), casino_reward_amount('mines', 26667, false), casino_reward_amount('reversi', 6000, false),
-    casino_reward_amount('daifugo', 1, false), casino_reward_amount('daifugo', 3600, false), casino_reward_amount('daifugo', 30000, false), casino_reward_amount('gakkiya', 3000, false)], [1500, 2666, 7200, 100, 3600, 20000, 3000]);
-check('報酬: クレーンゲームは 5 倍、1回 10,000 まで', array_map(static fn($a) => casino_reward_amount('crane', $a, false), [0, 250, 2000, 3000]), [0, 1250, 10000, 10000]);
-check('報酬: 2倍の日は丸めたあとに2倍', [casino_reward_amount('block', 1, true), casino_reward_amount('intro', 1000000, true), casino_reward_amount('intro', 1000000, true), casino_reward_amount('block', 1000000, true)], [200, 10000, 10000, 160000]);
+    casino_reward_amount('daifugo', 1, false), casino_reward_amount('daifugo', 3600, false), casino_reward_amount('daifugo', 30000, false), casino_reward_amount('gakkiya', 3000, false)], [1500, 2666, 7200, 100, 3600, 30000, 3000]);
+check('報酬: クレーンゲームは 5 倍', array_map(static fn($a) => casino_reward_amount('crane', $a, false), [0, 250, 2000, 3000]), [0, 1250, 10000, 15000]);
+check('報酬: 2倍の日は丸めたあとに2倍', [casino_reward_amount('block', 1, true), casino_reward_amount('intro', 1000000, true), casino_reward_amount('intro', 1000000, true), casino_reward_amount('block', 1000000, true)], [200, 500000, 500000, 160000]);
 $cycle = array_map(static fn($i) => casino_double_game(date('Y-m-d', strtotime("2026-12-25 +$i day"))), range(0, count(casino_games()) - 1));
 sort($cycle);
 $gameKeys = array_keys(casino_games());
@@ -124,11 +124,11 @@ sort($gameKeys);
 check('2倍のゲームは毎日替わり、ひと回りで全部に当たる', $cycle, $gameKeys);
 $pcts = array_map(static fn($i) => casino_day_pct('block', date('Y-m-d', strtotime("2026-12-25 +$i day"))), range(0, 199));
 check('日替わりレート: 90〜110%で日ごとに変わる', [min($pcts), max($pcts), count(array_unique($pcts)) > 10], [90, 110, true]);
-check('日替わりレート: 丸めて上限をかけたあとに掛ける', [casino_reward_amount('intro', 6000, false, 110), casino_reward_amount('intro', 90000, true, 90)], [1650, 9000]);
+check('日替わりレート: 丸めたあとに掛ける', [casino_reward_amount('intro', 6000, false, 110), casino_reward_amount('intro', 90000, true, 90)], [1650, 40500]);
 $rate = static fn(string $k, int $pct) => trim(strip_tags(casino_rate_text(CASINO_GAMES[$k], $pct)));
 check('日替わりレート: 表示はその日の数字', [$rate('block', 96), $rate('daifugo', 90), $rate('toon', 106), $rate('gakkiya', 99), $rate('reversi', 100)],
     ['1pt＝ 0.077', '1pt＝ 1.08〜1.8', '1pt＝ 318', '順位で  495〜2,970', '1pt＝ 1.2']);
-check('報酬: 1日の上限はなく、1回の上限だけ', casino_reward_amount('intro', 90000, false), 5000);
+check('報酬: 1回の上限はない', array_map(static fn($k) => casino_reward_amount($k, 1000000, false) === (int)(1000000 * CASINO_GAMES[$k]['rate']), array_keys(CASINO_GAMES)), array_fill(0, count(CASINO_GAMES), true));
 check('報酬の返事の点数', casino_abby_view(['abby' => ['key' => 'k', 'by' => [10 => 500], 'pt' => [10 => 42]]], 10), ['abby' => ['n' => 500, 'key' => 'k', 'pt' => 42]]);
 check('報酬の返事は本人の分だけ', [casino_abby_view(['abby' => ['key' => 'k', 'by' => [10 => 500, 20 => 0]]], 10), casino_abby_view(['abby' => ['key' => 'k', 'by' => [10 => 500]]], 20),
     casino_abby_view([], 10), casino_abby(0, 'k')], [['abby' => ['n' => 500, 'key' => 'k']], [], [], []]);

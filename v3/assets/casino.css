@@ -319,4 +319,3 @@
 .casino-rates li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; border-top: 1px solid var(--border); }
 .casino-rates a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
 .casino-rates li > span:last-child { text-align: right; }
-.casino-rates small { display: block; }
