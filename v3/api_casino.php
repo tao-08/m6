@@ -7,7 +7,7 @@
  *
  *  リクエスト（POST, JSON。CSRF は X-CSRF-Token ヘッダー）: {"action": "...", ...}
  *    state {}                          → rounds: {blackjack: BJ|null, hilo: HL|null, muff: MF|null}
- *    bonus / borrow {}・repay {amount}・buy / sell {item}・wear {item|null}
+ *    bonus / borrow {}・repay {amount}・buy / sell {item}・wear {item, on}
  *    slot {bet}                        → reels: [id, id, id], payout
  *    roulette {bets: [{kind, value, amount}]} → number, payout, wins: [当たった bets の添字]
  *    blackjack {bet}・blackjack_act {move: hit|stand|double, n} → round: BJ

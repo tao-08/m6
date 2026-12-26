@@ -17,7 +17,7 @@
   const MIN_BET = 100;
   const MAX_BET = 1000000;
   const MAX_SPOTS = 50;
-  const KINDS = { acc: 'アクセサリー', car: '車', inst: '楽器', amp: 'アンプ', fx: 'エフェクター', camera: '機材', right: '権限' };
+  const KINDS = { acc: 'アクセサリー', inst: '楽器', amp: 'アンプ', fx: 'エフェクター', camera: '機材', car: '車', right: '権限' };
   const SUITS = ['スペード', 'ハート', 'ダイヤ', 'クラブ'];
   const FACES = { 1: 'A', 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
 
@@ -285,12 +285,10 @@
       sell.append(...abbyText(`売却 ${fmt(half)} アビー`));
       sell.setAttribute('aria-label', `${x.name}を${fmt(half)}アビーで売却`);
       const extra = [sell];
-      if (x.kind === 'acc') {
-        const on = account.wear === x.id;
-        const wear = button(on ? 'btn casino-go' : 'btn', on ? '外す' : '付ける', 'wear', { item: x.id });
-        wear.setAttribute('aria-label', `${x.name}を${on ? '外す' : '付ける'}`);
-        extra.unshift(wear);
-      }
+      const on = account.wear.includes(x.id);
+      const wear = button(on ? 'btn casino-go' : 'btn', on ? '外す' : '付ける', 'wear', { item: x.id });
+      wear.setAttribute('aria-label', `${x.name}を${on ? '外す' : '付ける'}`);
+      extra.unshift(wear);
       return card(x, extra);
     }));
     box.replaceChildren(plate('COLLECTION'), list);
@@ -305,8 +303,7 @@
       name.type = 'button';
       name.dataset.who = String(i);
       name.append(mkEl('span', 'game-ranking__name', r.name + (r.real ? `（${r.real}）` : '')));
-      const worn = items.get(r.wear);
-      if (worn) name.append(image(worn.img, worn.name, 24));
+      for (const worn of r.wear.map((id) => items.get(id))) name.append(image(worn.img, worn.name, 24));
       const score = mkEl('span', 'game-ranking__score', '');
       score.append(...abbyText(`${fmt(r.score)} アビー`));
       li.append(mkEl('span', 'game-ranking__rank', String(r.rank)), name, score);
@@ -801,7 +798,7 @@
         run(async () => { done(await post({ action: 'sell', item: x.id })); notice(`${x.name}を売却しました`); });
       }
     },
-    wear: (b) => run(async () => done(await post({ action: 'wear', item: account.wear === b.dataset.item ? null : b.dataset.item }))),
+    wear: (b) => run(async () => done(await post({ action: 'wear', item: b.dataset.item, on: !account.wear.includes(b.dataset.item) }))),
     'to-shop': () => $('[data-tab="shop"]').click(),
   };
 
