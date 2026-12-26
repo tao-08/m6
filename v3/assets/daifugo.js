@@ -316,7 +316,7 @@
       const json = await res.json().catch(() => null);
       if ([401, 403, 404].includes(res.status)) stop(json?.error || '部屋が見つかりません');
       else if (!res.ok || !json) throw new Error('state');
-      else if (!dead) { fails = 0; apply(json); }
+      else if (!dead) { fails = 0; if (json.abby) abbyToast(json.abby); apply(json); } // 相手の手で終局したときは、状態の確認で報酬が届く
     } catch {
       fails++;
     }
