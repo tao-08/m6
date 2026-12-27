@@ -48,7 +48,8 @@ const touched = new Set();
 
 const isHidden = (key, val) => (FaceParts.HIDDEN_SHAPES?.[key] || []).includes(val);
 const allowed = (key) => !((key === 'gtArm' || key === 'gtLine') && parts.gtShape === FaceParts.ACOUSTIC)
-  && !(key === 'baLine' && parts.baShape === FaceParts.VIOLIN);
+  && !(key === 'baLine' && parts.baShape === FaceParts.VIOLIN)
+  && !(key.endsWith('FHole') && !FaceParts.F_HOLES[`${key.slice(0, 2)}Shape`].includes(parts[`${key.slice(0, 2)}Shape`]));
 
 /* ----- 3D 表示（Three.js） ----- */
 let renderer = null;
@@ -255,6 +256,7 @@ function randomize() {
     [`${pre}Grain`]: pick(`${pre}Grain`),
     [`${pre}Natural`]: pick(`${pre}Natural`),
     [`${pre}Line`]: pick(`${pre}Line`),
+    [`${pre}FHole`]: pick(`${pre}FHole`),
   };
   if (pre === 'gt') changes.gtArm = pick('gtArm');
   setParts(changes);
@@ -377,6 +379,7 @@ function renderPanel() {
     ['Grain', '杢目'],
     ['Natural', 'ナチュラル'],
     ['Line', 'ライン'],
+    ['FHole', 'f字孔'],
     ...(pre === 'gt' ? [['Arm', 'アーム']] : []),
   ].filter(([name]) => allowed(pre + name)).map(([name, label]) => {
     const key = pre + name;
