@@ -11,7 +11,7 @@ import {
   INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES,
   METALS, GUARD_SHAPE_NAMES, NECK_SWATCHES, NECK_NAMES, HEAD_NAMES,
   BIND_SWATCHES, BIND_NAMES, KB_STAND_NAMES,
-  instrumentColorSwatches, instrumentColorOrder,
+  INSTRUMENT_BURST_SWATCHES, instrumentColorSwatches, instrumentColorOrder,
 } from './face_instrument_meta.js';
 
 const FaceParts = window.FaceParts;
@@ -337,7 +337,7 @@ function renderPanel() {
     chipGroup('ピックガード', `${pre}Guard`, GUARD_SHAPE_NAMES),
     swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES),
     swatchGroup('指板', `${pre}Neck`, NECK_SWATCHES, NECK_NAMES),
-    swatchGroup('ヘッド', `${pre}Head`, ['#d9ae72', FaceParts.INSTRUMENT_COLORS[parts[`${pre}Color`]], '#1f1c22'], HEAD_NAMES),
+    swatchGroup('ヘッド', `${pre}Head`, ['#d9ae72', INSTRUMENT_BURST_SWATCHES[parts[`${pre}Color`]] || FaceParts.INSTRUMENT_COLORS[parts[`${pre}Color`]], '#1f1c22'], HEAD_NAMES),
     swatchGroup('バインディング', `${pre}Bind`, BIND_SWATCHES, BIND_NAMES),
     swatchGroup('パーツの色', `${pre}Metal`, METALS.map((m) => m[0]), METALS.map((m) => m[1])),
     el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: '仕上げ・装備' }), el('div', { class: 'isim-toggles' }, ...toggles)),
