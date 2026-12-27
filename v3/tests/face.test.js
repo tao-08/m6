@@ -99,6 +99,29 @@ test('公園: ピクニックは食べ物の好きな人が先。ほかのこと
   assert.ok(plan.every((p) => p.action));
 });
 
+test('公園: 人数が少ない日は、ブランコとすべり台を先に使う', () => {
+  for (const n of [2, 3, 5, 8]) {
+    const plan = Rooms.parkPlan(range(n).map((key) => ({ key, likes: [] })), 'd');
+    assert.strictEqual(plan.filter((p) => p.action === 'swing' || p.action === 'slide').length, Math.min(3, n));
+    assert.ok(plan.filter((p) => p.action === 'picnic').length !== 1);
+  }
+});
+
+test('スタジオ: 定員までは1部屋、超える日はA・Bに分かれる', () => {
+  const roles = ['gt', 'vo', 'ba', 'dr', 'key', null];
+  const people = (n) => range(n).map((i) => ({ i, role: roles[i % (i % 2 ? 6 : 2)] }));
+  const cap = Rooms.CAPS.studio;
+  assert.strictEqual(Rooms.studios(people(cap), cap).length, 1);
+  for (const n of [cap + 1, cap + 2, cap * 2]) {
+    const [a, b] = Rooms.studios(people(n), cap);
+    assert.strictEqual(new Set([...a, ...b].map((p) => p.i)).size, n);
+    assert.strictEqual(a.length + b.length, n);
+    assert.ok(Math.abs(a.length - b.length) <= 1 && a.length <= cap && b.length > 1);
+    for (const role of roles.slice(0, 5)) assert.ok(Math.abs(a.filter((p) => p.role === role).length - b.filter((p) => p.role === role).length) <= 1, role);
+    assert.deepStrictEqual(Rooms.studios(people(n), cap), [a, b]);
+  }
+});
+
 test('公園: 1人なら座り、だれもいなければ何も無い。遊具は定員まで', () => {
   assert.strictEqual(Rooms.parkPlan([{ key: 1, likes: [] }], 'd')[0].action, 'picnic');
   assert.strictEqual(Rooms.parkPlan([{ key: 1, likes: [1] }], 'd')[0].action, 'leash');

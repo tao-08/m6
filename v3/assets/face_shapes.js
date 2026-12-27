@@ -46,7 +46,7 @@ export function builder(bones = null, deep = 0) {
         const f = i - (i % 3);
         at.set((p.getX(f) + p.getX(f + 1) + p.getX(f + 2)) / 3, (p.getY(f) + p.getY(f + 1) + p.getY(f + 2)) / 3, (p.getZ(f) + p.getZ(f + 1) + p.getZ(f + 2)) / 3);
       }
-      c.set(o.paint ? o.paint(at) : hex);
+      c.set(o.vertex ? o.vertex(i) : o.paint ? o.paint(at) : hex);
       const t = o.shade && deep ? Math.min(1, o.shade(p.getX(i), p.getY(i), p.getZ(i)) * deep) : 0;
       const warm = SHADE_TINT.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
       color.push(c.r * lerp(1, warm[0], t), c.g * lerp(1, warm[1], t), c.b * lerp(1, warm[2], t));

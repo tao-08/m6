@@ -12,7 +12,9 @@ import { createPerson, headPoint, shadowGeometry, shadowMaterial, SHADES, ROOM_S
 import { pose, disposeProps, STRIDE, SEAT } from './face_pose.js';
 import * as Items from './face_items.js';
 
-const MOODS = ['smile', 'blink', 'sleep', 'surprise'];
+const MOODS = ['smile', 'blink', 'sleep'];
+/** 動きごとに追加で用意する表情 */
+const EXTRA_MOODS = { vo: ['sing1', 'sing2', 'singShut'], picnic: ['sing1'] };
 const material = new THREE.MeshLambertMaterial({ vertexColors: true });
 
 /** 斜め上の1方向からの光。影の面は暖かい色の環境光だけが当たる（黒くしない） */
@@ -101,6 +103,17 @@ function parkScene(layout, cast, picnic) {
   tree(-x * 0.3, back - 2.0, 1.2);
   tree(x * 0.34, back - 1.8, 1.35);
   tree(x * 0.86, back - 0.4, 1.6);
+  // まわり: 横と後ろに木。手前は、はじめの向きでじゃまにならない低い茂み
+  const zc = (layout.z[0] + layout.z[1]) / 2;
+  const rz2 = (layout.z[1] - layout.z[0]) / 2;
+  for (let i = 0; i < 28; i++) {
+    const a = (i / 28) * PI * 2;
+    const px = Math.cos(a) * (x + 4.5 + (i % 3) * 0.8);
+    const pz = zc + Math.sin(a) * (rz2 + 4 + (i % 2) * 1.2);
+    if (pz < back + 1) continue;
+    if (Math.abs(px) > x + 3) tree(px, pz, 0.9 + (i % 3) * 0.2);
+    else s.ball(0.55, px, 0.15, pz, i % 2 ? '#6fb267' : '#7fc072', 0.8);
+  }
   for (let px = -14; px <= 14; px += 0.62) s.box(0.1, 0.55, 0.06, px, 0.27, back - 0.9, '#fffaf0');
   s.box(29, 0.07, 0.05, 0, 0.4, back - 0.92, '#fffaf0');
   // ベンチ（2人で座っても頭が重ならない長さ）
@@ -172,7 +185,7 @@ function swingSeat() {
  *  部屋
  * ========================================================= */
 /** 部屋の共通部分。actors を動かし、画角を合わせる */
-function room({ background, shade, warm = false, points, elevation }) {
+function room({ background, shade, warm = false, points, elevation, around = false }) {
   const screen = [1, 1]; // 画面の大きさ（押した所の判定に使う）
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(background);
@@ -181,6 +194,12 @@ function room({ background, shade, warm = false, points, elevation }) {
   const actors = [];
   const extras = []; // 動かない物と、まとめて捨てる物
   const angle = elevation * DEG;
+
+  /* 見る角度。外（around）はぐるりと回れる。室内は壁の裏が見えない範囲にする */
+  const limits = around ? { yaw: Infinity, low: 22 * DEG, high: 72 * DEG } : { yaw: 35 * DEG, low: Math.max(22, elevation - 16) * DEG, high: Math.min(72, elevation + 18) * DEG };
+  const orbit = { yaw: 0, pitch: angle };
+  const target = V();
+  let dist = 30;
 
   /* 撮影の拡大。部屋全体の画の中の一部を切り出すので、床の下や壁の外は映らない。x・y = 見ている中心（0〜1） */
   const lens = { k: 1, x: 0.5, y: 0.5, offset: 0 };
@@ -194,47 +213,69 @@ function room({ background, shade, warm = false, points, elevation }) {
     camera.updateMatrixWorld(true);
   }
 
+  const p = V();
+  /** 角度と距離でカメラを置き、points が画面のどこに来るかを返す */
+  function project(distance, yaw, pitch) {
+    const flat = Math.cos(pitch) * distance;
+    camera.position.set(target.x + Math.sin(yaw) * flat, target.y + Math.sin(pitch) * distance, target.z + Math.cos(yaw) * flat);
+    camera.lookAt(target);
+    camera.far = distance + 100;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(true);
+    let x = 0;
+    let low = Infinity;
+    let high = -Infinity;
+    for (const point of points) {
+      p.copy(point).project(camera);
+      x = Math.max(x, Math.abs(p.x));
+      low = Math.min(low, p.y);
+      high = Math.max(high, p.y);
+    }
+    return { x, low, high };
+  }
+  /** いまの角度に置き直す。距離は最初の角度で決めたまま（回しても大きさが変わらない） */
+  function place() {
+    camera.clearViewOffset();
+    const r = project(dist, orbit.yaw, orbit.pitch);
+    lens.offset = -(r.high + r.low) / 4 * screen[1];
+    aim();
+  }
   /** points がすべて画面に入る距離を探し、上下の余りをそろえる */
   function resize(width, height) {
     camera.aspect = width / height;
     camera.clearViewOffset();
-    const target = new THREE.Box3().setFromPoints(points).getCenter(V());
-    const p = V();
-    const project = (dist) => {
-      camera.position.set(0, target.y + Math.sin(angle) * dist, target.z + Math.cos(angle) * dist);
-      camera.lookAt(target);
-      camera.far = dist + 80;
-      camera.updateProjectionMatrix();
-      camera.updateMatrixWorld(true);
-      let x = 0;
-      let low = Infinity;
-      let high = -Infinity;
-      for (const point of points) {
-        p.copy(point).project(camera);
-        x = Math.max(x, Math.abs(p.x));
-        low = Math.min(low, p.y);
-        high = Math.max(high, p.y);
-      }
-      return { x, low, high };
-    };
+    new THREE.Box3().setFromPoints(points).getCenter(target);
+    screen[0] = width;
+    screen[1] = height;
     let near = 4;
     let far = 120;
     for (let i = 0; i < 24; i++) {
       const mid = (near + far) / 2;
-      const r = project(mid);
+      const r = project(mid, 0, angle);
       if (r.x > 0.98 || r.high - r.low > 1.96) near = mid;
       else far = mid;
     }
-    const r = project(far);
-    screen[0] = width;
-    screen[1] = height;
-    lens.offset = -(r.high + r.low) / 4 * height;
-    aim();
+    dist = far;
+    place();
   }
+  /** 角度を変える（ラジアン） */
+  function turn(yaw, pitch) {
+    orbit.yaw = Math.max(-limits.yaw, Math.min(limits.yaw, orbit.yaw + yaw));
+    orbit.pitch = Math.max(limits.low, Math.min(limits.high, orbit.pitch + pitch));
+    place();
+  }
+  /** 最初の角度と大きさに戻す */
+  function recenter() {
+    orbit.yaw = 0;
+    orbit.pitch = angle;
+    Object.assign(lens, { k: 1, x: 0.5, y: 0.5 });
+    place();
+  }
+  const moved = () => orbit.yaw !== 0 || orbit.pitch !== angle || lens.k > 1.001;
 
   /** 人物を1人足す。place = {x, y, z, yaw, action, o} */
   function add(entry, place, parent = scene) {
-    const person = createPerson(entry.parts, MOODS, { shade });
+    const person = createPerson(entry.parts, MOODS.concat(EXTRA_MOODS[place.action] || []), { shade });
     person.group.position.set(place.x || 0, place.y || 0, place.z || 0);
     person.group.rotation.y = place.yaw || 0;
     parent.add(person.group);
@@ -247,7 +288,7 @@ function room({ background, shade, warm = false, points, elevation }) {
   function act(actor, t, action, o = {}) {
     if (actor.called) return; // 呼ばれた人は after() で動かす
     const blink = (t + actor.i * 1.7) % 4.3 < 0.13;
-    pose(actor.person, action, t + actor.i * 0.9, { lookUp: angle * 0.45, mood: blink ? 'blink' : null, ...o });
+    pose(actor.person, action, t + actor.i * 0.9, { lookUp: orbit.pitch * 0.45, mood: blink ? 'blink' : null, ...o });
     // 影は、人が向きを変えても同じ側へ伸びる
     actor.person.shadow.rotation.y = -actor.person.group.rotation.y;
   }
@@ -259,7 +300,8 @@ function room({ background, shade, warm = false, points, elevation }) {
   const down = new THREE.Raycaster();
   /** その場所に家具が無いか（固定の物の上に立たない） */
   function clear(x, z) {
-    const solid = extras.filter((o) => o.isMesh && !o.material.transparent);
+    const solid = [];
+    for (const o of extras) o.traverse((m) => { if (m.isMesh && !m.material.transparent) solid.push(m); });
     return [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].every(([dx, dz]) => {
       down.set(V(x + dx, 6, z + dz), V(0, -1, 0));
       const hit = down.intersectObjects(solid, false)[0];
@@ -267,24 +309,40 @@ function room({ background, shade, warm = false, points, elevation }) {
     });
   }
   const at = V();
-  /** 画面に見えて、人や家具と重ならない立ち位置。手前ほど、中央ほど選ぶ */
+  /** 画面の中央寄りで、下の操作ボタンにかからず、人や家具と重ならない立ち位置 */
   function freeSpot(skip) {
     const taken = actors.filter((a) => a !== skip).map((a) => (a.called ? a.called.to : a.person.group.getWorldPosition(V())));
     const box = new THREE.Box3().setFromPoints(points);
+    // ほかの人の顔が画面のどこにあるか（手前の人に隠れる場所は避ける）
+    const faces = taken.map((q) => ({ p: V(q.x, 1.3, q.z).project(camera), far: V(q.x, 1.3, q.z).distanceTo(camera.position) }));
+    const hidden = (x, z) => {
+      const me = V(x, 1.3, z);
+      const far = me.distanceTo(camera.position);
+      me.project(camera);
+      return faces.filter((f) => f.far < far && Math.hypot((f.p.x - me.x) * screen[0] / screen[1], f.p.y - me.y) < 0.15).length;
+    };
     let best = null;
-    for (let z = box.max.z; z >= box.min.z; z -= 0.35) {
-      for (let x = box.min.x + 0.5; x <= box.max.x - 0.5; x += 0.35) {
+    for (let z = box.max.z + 3; z >= box.min.z; z -= 0.3) { // 部屋の手前の空いた床も使う
+      for (let x = box.min.x + 0.3; x <= box.max.x - 0.3; x += 0.3) {
         const feet = at.set(x, 0, z).project(camera);
-        if (Math.abs(feet.x) > 0.85 || feet.y < -0.9) continue;
-        if (at.set(x, 1.9, z).project(camera).y > 0.9) continue;
-        const gap = Math.min(3, ...taken.map((p) => Math.hypot(p.x - x, p.z - z)));
-        const score = Math.min(gap, 1.3) * 10 + z * 0.3 - Math.abs(x) * 0.15;
+        const fx = feet.x;
+        const fy = feet.y;
+        if (Math.abs(fx) > 0.62 || fy < -0.66) continue; // これより下は撮影のボタン
+        const top = at.set(x, 1.9, z).project(camera).y;
+        if (top > 0.75) continue;
+        const gap = Math.min(3, ...taken.map((q) => Math.hypot(q.x - x, q.z - z)));
+        const score = Math.min(gap, 1.1) * 4 - Math.abs(fx) * 3.5 - Math.abs((fy + top) / 2 + 0.05) * 2 + z * 0.15 - hidden(x, z) * 3; // 手前ほど隠れにくい
         if (gap > 0.55 && (!best || score > best.score) && clear(x, z)) best = { x, z, score };
       }
     }
     return best ? V(best.x, 0, best.z) : null;
   }
-  const edge = (to) => V((to.x < 0 ? -1 : 1) * (new THREE.Box3().setFromPoints(points).max.x + 2), 0, to.z + 0.4);
+  /** 画面の横の外（走って来る所・帰る所） */
+  const edge = (to) => {
+    const side = at.set(to.x, 0, to.z).project(camera).x < 0 ? -1 : 1;
+    const far = new THREE.Box3().setFromPoints(points).max.x + 3;
+    return V(to.x + Math.cos(orbit.yaw) * side * far, 0, to.z - Math.sin(orbit.yaw) * side * far);
+  };
   const go = (actor, to, leaving) => {
     const from = actor.person.group.getWorldPosition(V()).setY(0);
     actor.called = { ...actor.called, from, to, start: null, wait: 0, leaving }; // start は次に描くときに決める
@@ -333,18 +391,18 @@ function room({ background, shade, warm = false, points, elevation }) {
       group.position.lerpVectors(c.from, c.to, length ? moved / length : 1);
       const rest = passed - length / RUN;
       const running = passed >= 0 && rest < 0;
-      group.rotation.y = running ? Math.atan2(c.to.x - c.from.x, c.to.z - c.from.z) : 0;
+      group.rotation.y = running ? Math.atan2(c.to.x - c.from.x, c.to.z - c.from.z) : orbit.yaw;
       if (c.leaving && rest >= 0) { remove(actor); continue; }
       const action = running ? 'run' : passed < 0 ? 'stand' : rest < 2 ? 'wave' : c.pose;
       // 脚の振りは進んだ距離に合わせる
-      pose(actor.person, action, t + actor.i * 0.9, { lookUp: angle * 0.45, phase: moved / (STRIDE * 1.5) * PI });
+      pose(actor.person, action, t + actor.i * 0.9, { lookUp: orbit.pitch * 0.45, phase: moved / (STRIDE * 1.5) * PI });
       actor.person.shadow.rotation.y = -group.rotation.y;
     }
   }
 
   const head = V();
   return {
-    scene, camera, actors, extras, add, act, resize, angle, lens, aim, call, dismiss, after, calls,
+    scene, camera, actors, extras, add, act, resize, angle, orbit, lens, aim, turn, recenter, moved, call, dismiss, after, calls,
     /** 画面の中の位置（-1〜1）にいる人の entry */
     pick(x, y) {
       const ray = new THREE.Raycaster();
@@ -426,7 +484,7 @@ const MOVERS = ['walk', 'leash', 'run', 'furoshiki', 'bicycle'];
 function parkRoom(people, tall) {
   const layout = PARK[tall ? 'tall' : 'wide'];
   const [z0, z1] = layout.z;
-  const view = room({ background: '#cdebf7', shade: ROOM_SHADES.park, points: corners(layout.x, z0, z1, 3.5, 2.0), elevation: layout.elevation });
+  const view = room({ background: '#cdebf7', shade: ROOM_SHADES.park, points: corners(layout.x, z0, z1, 3.5, 2.0), elevation: layout.elevation, around: true });
   const picnic = people.filter((p) => p.action === 'picnic').length;
   const ground = parkScene(layout, SHADES[ROOM_SHADES.park].cast, picnic > 0);
   view.scene.add(ground);
@@ -537,27 +595,74 @@ function amp(s, x, y, z, ry) {
   s.add(box(0.5, 0.36, 0.02).translate(0, -0.04, 0.17).rotateY(ry).translate(x, y + 0.28, z), '#6d6878');
 }
 
+/* 縦長の画面では、前後に広く並んで画面を使う */
+const STUDIO_SPOTS = { dr: [0, -2.7, 0], key: [1.35, -1.2, -0.35], gt: [-1.45, 0.2, 0.3], ba: [1.45, 1.3, -0.3], vo: [-0.25, 2.4, 0] };
+const PARTS0 = FaceParts.normalize({});
+
+/** 部屋にいつもある機材。だれも使っていない楽器も置いておく */
+function gear(s, o, spots, roles) {
+  const [dx, dz] = spots.dr;
+  if (!roles.has('dr')) s.take(Items.createDrums(), o.x + dx, o.y, o.z + dz);
+  if (!roles.has('vo')) {
+    const [vx, vz] = spots.vo;
+    s.take(Items.createMicStand(), o.x + vx, o.y, o.z + vz + 0.53);
+    s.take(Items.createMic(), o.x + vx, o.y + 0.98, o.z + vz + 0.47);
+  }
+  if (!roles.has('key')) {
+    const [kx, kz, yaw] = spots.key;
+    const keys = Items.createKeyboard(PARTS0);
+    const { width } = keys.userData;
+    for (const [mesh, y] of [[keys, 0.6], [Items.createStand(PARTS0.kbStand, width, 0.57), 0]]) {
+      mesh.geometry.rotateY(yaw);
+      s.take(mesh, o.x + kx, o.y + y, o.z + kz + 0.35);
+    }
+  }
+  for (const role of ['gt', 'ba']) {
+    const [x, z] = spots[role];
+    const side = Math.sign(x);
+    const ax = o.x + side * 2.15;
+    const az = o.z + z - 1.0;
+    amp(s, ax, o.y, az, -side * 0.45);
+    // アンプから足元へのケーブル
+    const points = [V(ax, o.y + 0.04, az + 0.2), V(ax - side * 0.5, o.y + 0.03, az + 0.75), V(o.x + x * 0.55, o.y + 0.03, o.z + z + 0.2), V(o.x + x * 0.9, o.y + 0.03, o.z + z + 0.45)];
+    for (let i = 0; i + 1 < points.length; i++) s.rod(points[i], points[i + 1], 0.018, '#2b2b30');
+  }
+}
+
 /** bands = [[{person: entry, role}…]…]（FaceRooms.bands の結果） */
 function studioRoom(bands, tall) {
   const n = Math.max(1, bands.length);
-  const at = (i) => (tall ? { x: 0, y: (n - 1 - i) * 0.9, z: -(n - 1 - i) * 4.6 } : { x: (i - (n - 1) / 2) * 6.2, y: 0, z: 0 });
-  const half = tall ? 3.1 : n * 3.1;
-  const back = tall ? -(n - 1) * 4.6 - 2.7 : -2.7;
+  const spots = tall ? STUDIO_SPOTS : BAND_SPOTS;
+  const gap = 6.6;
+  const at = (i) => (tall ? { x: 0, y: (n - 1 - i) * 0.9, z: -(n - 1 - i) * gap } : { x: (i - (n - 1) / 2) * 6.2, y: 0, z: 0 });
+  const half = tall ? 2.55 : n * 3.1;
+  const back = tall ? -(n - 1) * gap - 3.6 : -2.7;
   const rise = tall ? (n - 1) * 0.9 : 0;
-  const view = room({ background: '#d9cfe0', shade: ROOM_SHADES.studio, points: corners(half, back, 2.3, 2.4 + rise, 2.0), elevation: tall ? 36 : 30 });
+  const view = room({ background: '#d9cfe0', shade: ROOM_SHADES.studio, points: corners(half, back, tall ? 3.1 : 2.3, 2.3 + rise, 1.9), elevation: tall ? 45 : 30 });
   const s = scenery();
   s.add(new THREE.PlaneGeometry(60, 60).rotateX(-PI / 2), '#b98d68');
-  const wall = back - 0.8;
-  s.box(half * 2 + 8, 5 + rise, 0.2, 0, (5 + rise) / 2, wall, '#8d86a8');
-  for (let x = -half - 2; x <= half + 2; x += 1.3) s.box(0.9, 1.6, 0.06, x, 2.3 + rise, wall + 0.13, Math.round(x / 1.3) % 2 ? '#6f6890' : '#a59ec0');
-  bands.forEach((members, i) => {
+  const wall = back - 0.5;
+  s.box(44, 10, 0.2, 0, 5, wall, '#8d86a8');
+  // 吸音パネル。山形の溝の向きを交互にする
+  for (let col = -4; col <= 4; col++) {
+    for (let row = 0; row < 2; row++) {
+      const x = col * 1.12;
+      const y = 1.3 + row * 1.12 + rise;
+      s.box(1.0, 1.0, 0.06, x, y, wall + 0.12, '#5b5478');
+      for (let k = -1.5; k <= 1.5; k++) {
+        if ((col + row) % 2) s.box(0.13, 0.9, 0.08, x + k * 0.23, y, wall + 0.17, '#6e678e');
+        else s.box(0.9, 0.13, 0.08, x, y + k * 0.23, wall + 0.17, '#6e678e');
+      }
+    }
+  }
+  (bands.length ? bands : [[]]).forEach((members, i) => {
     const o = at(i);
-    if (o.y) s.box(6.0, o.y, 4.3, o.x, o.y / 2, o.z - 0.1, '#a67c5b');
-    s.add(new THREE.BoxGeometry(5.4, 0.016, 3.6).translate(o.x, o.y + 0.008, o.z - 0.1), i % 2 ? '#7a5c8e' : '#9a4f5c');
+    if (o.y) s.box(5.6, o.y, 6.2, o.x, o.y / 2, o.z - 0.2, '#a67c5b');
+    s.add(new THREE.BoxGeometry(tall ? 4.4 : 5.4, 0.016, tall ? 5.6 : 3.6).translate(o.x, o.y + 0.008, o.z - 0.1), i % 2 ? '#7a5c8e' : '#9a4f5c');
+    gear(s, o, spots, new Set(members.map((m) => m.role)));
     for (const { person, role } of members) {
-      const [x, z, yaw] = BAND_SPOTS[role];
+      const [x, z, yaw] = spots[role];
       view.add(person, { x: o.x + x, y: o.y, z: o.z + z, yaw, action: role });
-      if (role === 'gt' || role === 'ba') amp(s, o.x + x * 1.38, o.y, o.z - 1.1, x < 0 ? 0.4 : -0.4);
       putLike(s, person.like, o.x + x + (x > 0 ? 0.62 : -0.62), o.y, o.z + z + 0.45);
     }
   });
@@ -582,14 +687,14 @@ function liveRoom({ band, crowd }, tall) {
     return { x, z, yaw: tall ? (x < 0 ? 2.1 : -2.1) : -1.05 };
   };
   const half = tall ? 3.4 : 7.2;
-  const front = tall ? Math.max(3, -0.4 + (rows - 1) * 1.65 + 0.7) : 3.2;
-  const view = room({ background: '#2d2745', shade: ROOM_SHADES.live, points: corners(half, center.z - 2.2, front, 2.6 + top, 2.0), elevation: tall ? 40 : 30 });
+  const front = tall ? Math.max(2.9, -0.4 + (rows - 1) * 1.65 + 0.5) : 3.2;
+  const view = room({ background: '#3a3160', shade: ROOM_SHADES.live, points: corners(tall ? 3.15 : half, center.z - 2.2, front, 3.0 + top, 1.7), elevation: tall ? 40 : 30 });
   const s = scenery();
   s.add(new THREE.PlaneGeometry(60, 60).rotateX(-PI / 2), '#4b4266');
   s.box(6.2, top, 4.3, center.x, top / 2, center.z - 0.1, '#7a5a48');
   s.box(6.2, 0.07, 0.07, center.x, top, center.z + 2.05, '#f1c232');
   const wall = center.z - 2.4;
-  s.box(half * 2 + 10, 6, 0.2, 0, 3, wall, '#453a66');
+  s.box(44, 10, 0.2, 0, 5, wall, '#453a66');
   for (let x = -2.9; x <= 2.9; x += 0.58) s.box(0.3, 3.6, 0.1, center.x + x, top + 1.8, wall + 0.14, '#a4485a');
   s.rod(V(center.x - 3.1, top + 3.4, center.z - 0.6), V(center.x + 3.1, top + 3.4, center.z - 0.6), 0.05, '#2b2b36');
   const beams = builder();
@@ -600,7 +705,7 @@ function liveRoom({ band, crowd }, tall) {
     beams.add(new THREE.ConeGeometry(0.75, 3.1, 16, 1, true).translate(x, top + 1.57, center.z - 0.6), c);
     s.add(new THREE.CircleGeometry(0.75, 20).rotateX(-PI / 2).translate(x, top + 0.006, center.z - 0.6), '#c9a88a');
   });
-  const beam = new THREE.Mesh(beams.build(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.11, depthWrite: false }));
+  const beam = new THREE.Mesh(beams.build(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.19, depthWrite: false }));
   view.scene.add(beam);
   view.extras.push(beam);
   for (const { person, role } of band) {
@@ -614,6 +719,17 @@ function liveRoom({ band, crowd }, tall) {
     view.add(person, { ...p, action: ['hop', 'cheer', 'wave', 'hop', 'stand'][i % 5] });
     putLike(s, person.like, p.x + 0.45, 0, p.z + 0.4);
   });
+  // 客が少ない日は、顔の無い影の観客を後ろ姿で足す（部員ではない）
+  for (let i = crowd.length; i < cols * 3; i++) {
+    const p = seat(i);
+    const h = 0.92 + ((i * 7) % 5) * 0.05;
+    const color = i % 2 ? '#211c38' : '#282142';
+    s.add(cylinder(0.17, 0.27, h * 0.75, V(p.x, h * 0.375, p.z), 12), color);
+    s.ball(0.3, p.x, h * 0.75 + 0.26, p.z, color);
+    if (i % 3 === 0) s.rod(V(p.x + 0.18, h * 0.6, p.z), V(p.x + 0.38, h + 0.4, p.z - 0.1), 0.055, color);
+  }
+  // ステージの上の電球
+  for (let x = -3; x <= 3; x += 0.5) s.ball(0.055, center.x + x, top + 3.55 + Math.abs(Math.sin(x * 2)) * 0.08, center.z - 0.6, ['#ffd45e', '#ff8fb4', '#7fd4ff'][Math.round(x * 2 + 6) % 3]);
   const fixed = s.build(0);
   view.scene.add(fixed);
   view.extras.push(fixed);
@@ -654,7 +770,7 @@ function secretRoom(people, tall, self) {
   const s = scenery();
   s.add(new THREE.PlaneGeometry(60, 60).rotateX(-PI / 2), '#8a6350');
   const wall = z0 - 0.3;
-  s.box(30, 6, 0.2, 0, 3, wall - 0.1, '#6e5a7c');
+  s.box(44, 9, 0.2, 0, 4.5, wall - 0.1, '#6e5a7c');
   // 夜空の窓
   const wy = 2.7;
   s.box(2.9, 1.9, 0.05, 0, wy, wall + 0.02, '#f4ead8');
@@ -709,18 +825,17 @@ function secretRoom(people, tall, self) {
 
 /* ----- ラーメン屋 ----- */
 const COUNTER = 0.68; // 丼を置く高さ
-/** 席。[x, z, 向き]。カウンターは左の壁ぎわ、右にテーブル */
-function ramenLayout(tall) {
-  const counter = tall ? { x: -2.15, z: [-4.0, -2.5, -1.0, 0.5, 2.0, 3.5] } : { x: -5.2, z: [-2.7, -1.2, 0.3, 1.8, 3.3] };
-  const tables = tall ? [[1.25, -3.3], [1.25, -0.3], [1.25, 2.7]] : [[-2.2, -1.8], [1.3, -1.8], [4.8, -1.8], [-0.4, 1.7], [3.1, 1.7]];
-  const stools = counter.z.map((z) => [counter.x + 0.72, z, -1.05]);
-  const pairs = tables.flatMap(([x, z]) => [[x - 0.82, z, 1.15], [x + 0.82, z, -1.15]]);
-  const backs = tables.map(([x, z]) => [x, z - 0.78, 0]);
-  const seats = [];
-  for (let i = 0; i < Math.max(stools.length, pairs.length); i++) seats.push(...[stools[i], pairs[i]].filter(Boolean));
-  seats.push(...backs);
-  seats.splice(16);
-  return { counter, tables, seats, half: tall ? 3.25 : 6.4, z: tall ? [-5.2, 4.6] : [-3.8, 4.0], elevation: tall ? 42 : 34, stand: tall ? [-0.4, 4.9, 0] : [6.0, 3.6, 0] };
+/**
+ * 席。[x, z, 向き]。手前のカウンター → 奥のカウンター → テーブルの順に座る（少ない日は手前だけになる）。
+ * 客はカウンターの向こうに座ってこちらを向くので、顔と丼が見える
+ */
+function ramenSeats(tall) {
+  const xs = tall ? [-0.55, 0.55, -1.65, 1.65] : [-0.55, 0.55, -1.65, 1.65, -2.75, 2.75];
+  const rows = [1.6, -0.7];
+  const tables = tall ? [[-1.15, -2.9], [1.15, -2.9], [-1.15, -4.9], [1.15, -4.9]] : [[-1.9, -3.0], [1.9, -3.0]];
+  const seats = rows.flatMap((z) => xs.map((x) => [x, z, 0]));
+  seats.push(...tables.flatMap(([x, z]) => [[x - 0.62, z, 1.1], [x + 0.62, z, -1.1]]));
+  return { rows, tables, seats: seats.slice(0, 16), perRow: xs.length, width: Math.abs(xs[xs.length - 1]) };
 }
 
 /** 店員。部員の顔とは違う作りの飾りの人 */
@@ -738,33 +853,38 @@ function shopkeeper() {
 
 /** people = [{parts, action}…] */
 function ramenRoom(people, tall) {
-  const layout = ramenLayout(tall);
-  const { half, counter } = layout;
-  const [z0, z1] = layout.z;
-  const view = room({ background: '#3b2620', shade: ROOM_SHADES.ramen, warm: true, points: corners(half, z0, z1, 2.6, 1.9), elevation: layout.elevation });
+  const layout = ramenSeats(tall);
+  const used = layout.seats.slice(0, Math.max(2, Math.min(people.length, layout.seats.length)));
+  const rows = layout.rows.slice(0, Math.ceil(used.length / layout.perRow));
+  const tables = layout.tables.slice(0, Math.max(0, Math.ceil((used.length - layout.perRow * 2) / 2)));
+  // 座っている席が入る大きさに寄せる
+  const half = Math.max(tall ? 1.9 : 3.2, ...used.map(([x]) => Math.abs(x) + 0.7));
+  const z0 = Math.min(...used.map(([, z]) => z)) - 1.1;
+  const z1 = rows[0] + 1.2;
+  const view = room({ background: '#3b2620', shade: ROOM_SHADES.ramen, warm: true, points: corners(half, z0, z1, 2.5, 1.1), elevation: tall ? 32 : 28 });
   const s = scenery();
   s.add(new THREE.PlaneGeometry(60, 60).rotateX(-PI / 2), '#8d6a4e');
-  const wall = z0 - 0.5;
-  s.box(30, 5, 0.2, 0, 2.5, wall - 0.1, '#e8d3ac');
-  s.box(30, 0.8, 0.05, 0, 0.4, wall + 0.02, '#7a4a32');
-  // のれん
-  s.rod(V(-2.0, 3.0, wall + 0.2), V(2.0, 3.0, wall + 0.2), 0.04, '#5a3a28');
+  const wall = z0 - 0.4;
+  s.box(44, 9, 0.2, 0, 4.5, wall - 0.1, '#e8d3ac');
+  s.box(44, 0.8, 0.05, 0, 0.4, wall + 0.02, '#7a4a32');
+  // のれんと提灯
+  s.rod(V(-1.7, 2.75, wall + 0.2), V(1.7, 2.75, wall + 0.2), 0.04, '#5a3a28');
   for (let i = 0; i < 4; i++) {
-    const x = -1.5 + i;
-    s.box(0.94, 0.95, 0.04, x, 2.5, wall + 0.18, '#b8362f');
-    s.ball(0.12, x, 2.52, wall + 0.2, '#fff2d8');
+    const x = -1.23 + i * 0.82;
+    s.box(0.77, 0.75, 0.04, x, 2.36, wall + 0.18, '#b8362f');
+    s.ball(0.1, x, 2.38, wall + 0.2, '#fff2d8');
   }
-  // 提灯
-  for (const x of [-half + 0.5, half - 0.5]) {
-    s.ball(0.34, x, 2.35, wall + 0.4, '#e0533a');
-    for (const y of [2.05, 2.65]) s.add(cylinder(0.17, 0.17, 0.08, V(x, y, wall + 0.4), 14), '#2b2226');
+  for (const x of [-half + 0.25, half - 0.25]) {
+    s.ball(0.3, x, 2.3, wall + 0.4, '#e0533a');
+    for (const y of [2.03, 2.57]) s.add(cylinder(0.15, 0.15, 0.08, V(x, y, wall + 0.4), 14), '#2b2226');
   }
-  // カウンター
-  const zs = counter.z;
-  const long = zs[zs.length - 1] - zs[0] + 1.5;
-  const mid = (zs[0] + zs[zs.length - 1]) / 2;
-  s.box(0.62, COUNTER - 0.06, long, counter.x, (COUNTER - 0.06) / 2, mid, '#8f5a36');
-  s.box(0.86, 0.08, long + 0.1, counter.x + 0.05, COUNTER - 0.04, mid, '#d9a869');
+  // 厨房の寸胴
+  const pots = [-half + 0.55, -half + 1.45].map((x) => [x, wall + 0.6]);
+  for (const [x, z] of pots) {
+    s.add(cylinder(0.4, 0.38, 0.9, V(x, 0.65, z), 20), '#aab0b8');
+    s.add(cylinder(0.36, 0.36, 0.02, V(x, 1.11, z), 20), '#d9a24e');
+    s.box(0.9, 0.2, 0.9, x, 0.1, z, '#4a4448');
+  }
   const chair = (x, z) => {
     s.add(cylinder(0.25, 0.25, 0.09, V(x, SOFA - 0.06, z), 16), '#c0453b');
     s.add(cylinder(0.05, 0.14, SOFA - 0.1, V(x, (SOFA - 0.1) / 2, z), 8), '#4a3a34');
@@ -773,54 +893,62 @@ function ramenRoom(people, tall) {
   const spice = (x, z) => {
     for (const [dx, c] of [[-0.08, '#c0453b'], [0.02, '#3a3430'], [0.12, '#e9dfc8']]) s.add(cylinder(0.04, 0.045, 0.14, V(x + dx, COUNTER + 0.07, z), 10), c);
   };
-  zs.forEach((z, i) => { glass(counter.x + 0.1, z - 0.45); if (i % 2) spice(counter.x - 0.15, z + 0.4); });
-  for (const [x, z] of layout.tables) {
-    s.add(cylinder(0.56, 0.56, 0.07, V(x, COUNTER - 0.04, z), 24), '#d9a869');
-    s.add(cylinder(0.08, 0.26, COUNTER - 0.08, V(x, (COUNTER - 0.08) / 2, z), 10), '#6b4a3a');
-    spice(x, z + 0.05);
-    glass(x + 0.2, z - 0.22);
+  // 横に長いカウンター
+  const long = layout.width * 2 + 1.1;
+  for (const z of rows) {
+    s.box(long, COUNTER - 0.06, 0.3, 0, (COUNTER - 0.06) / 2, z + 0.62, '#8f5a36');
+    s.box(long + 0.1, 0.08, 0.62, 0, COUNTER - 0.04, z + 0.52, '#d9a869');
+    spice(0, z + 0.62);
   }
-  // 厨房の寸胴
-  const px = counter.x - 0.85;
-  for (const z of [z0 + 0.4, z0 + 1.5]) {
-    s.add(cylinder(0.4, 0.38, 0.7, V(px, 0.55, z), 20), '#aab0b8');
-    s.add(cylinder(0.36, 0.36, 0.02, V(px, 0.91, z), 20), '#d9a24e');
-    s.box(0.95, 0.2, 0.95, px, 0.1, z, '#4a4448');
+  for (const [x, z] of tables) {
+    s.add(cylinder(0.5, 0.5, 0.07, V(x, COUNTER - 0.04, z), 24), '#d9a869');
+    s.add(cylinder(0.08, 0.26, COUNTER - 0.08, V(x, (COUNTER - 0.08) / 2, z), 10), '#6b4a3a');
+    spice(x, z - 0.2);
   }
   view.seats = layout.seats;
+  const steam = []; // 湯気を出す場所
   people.forEach((person, i) => {
     const waiting = i >= layout.seats.length;
-    const [x, z, yaw] = waiting ? layout.stand : layout.seats[i];
+    const [x, z, yaw] = waiting ? [half - 0.3, z1, 0] : layout.seats[i];
     if (!waiting) chair(x, z);
     const action = waiting ? 'stand' : person.action;
-    const o = waiting ? {} : { seat: SOFA, side: i % 2 ? -1 : 1 };
+    const o = waiting ? {} : { seat: SOFA, side: i % 2 ? -1 : 1, bowl: 1.55 };
     view.add(person, { x, z, yaw, action, o });
+    if (waiting) return;
+    /** 席の向きに合わせた、手前の位置 */
+    const near = (dx, dz) => [x + dx * Math.cos(yaw) + dz * Math.sin(yaw), z - dx * Math.sin(yaw) + dz * Math.cos(yaw)];
+    const eats = ['ramen', 'soup', 'gyoza'].includes(action);
+    const [bx, bz] = near(-0.17, 0.4);
+    if (action === 'talk') s.take(Items.createRamen(), bx, COUNTER, bz, 0, 1.55);
+    if (eats || action === 'talk') steam.push([bx, bz]);
+    glass(...near(0.4, 0.42));
   });
   const fixed = s.build(0);
   view.scene.add(fixed);
   view.extras.push(fixed);
   const chef = shopkeeper();
-  chef.position.set(counter.x - 0.75, 0, mid);
-  chef.rotation.y = 1.2;
+  const chefX = -half + 2.3;
+  chef.position.set(chefX, 0, wall + 0.55);
   view.scene.add(chef);
   view.extras.push(chef);
-  // 湯気
-  const puffs = Array.from({ length: 6 }, (_, i) => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.28, depthWrite: false }));
-    m.userData.i = i;
-    view.scene.add(m);
-    view.extras.push(m);
-    return m;
-  });
+  // 湯気（丼ごとに3つ、寸胴に3つ）。まとめて1回で描く
+  const places = steam.map(([x, z]) => [x, COUNTER + 0.22, z, 0.55]).concat(pots.map(([x, z]) => [x, 1.2, z, 1]));
+  const puffs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.2, depthWrite: false }), places.length * 3);
+  view.scene.add(puffs);
+  view.extras.push(puffs);
+  const m = new THREE.Matrix4();
   view.step = (t) => {
     for (const a of view.actors) view.act(a, t * (1 + (a.i % 3) * 0.05), a.place.action, a.place.o);
-    chef.position.z = mid + Math.sin(t * 0.5) * long * 0.25;
-    for (const m of puffs) {
-      const f = (t * 0.35 + m.userData.i / 3) % 1;
-      m.position.set(px + Math.sin(f * 6 + m.userData.i) * 0.1, 1.0 + f * 1.0, z0 + (m.userData.i % 2 ? 1.5 : 0.4));
-      m.scale.setScalar(0.5 + f);
-      m.material.opacity = 0.3 * (1 - f);
-    }
+    chef.position.x = chefX + Math.sin(t * 0.5) * 0.3;
+    places.forEach(([x, y, z, size], i) => {
+      for (let j = 0; j < 3; j++) {
+        const f = (t * 0.45 + j / 3 + i * 0.17) % 1;
+        const k = size * Math.sin(f * PI) * (0.6 + f * 0.5);
+        m.makeScale(k, k, k).setPosition(x + Math.sin(f * 7 + i) * 0.06, y + f * 0.55 * (0.6 + size), z);
+        puffs.setMatrixAt(i * 3 + j, m);
+      }
+    });
+    puffs.instanceMatrix.needsUpdate = true;
   };
   return view;
 }
@@ -832,6 +960,81 @@ export function createRoom(kind, data, tall, self) {
   if (kind === 'live') return liveRoom(data, tall);
   if (kind === 'ramen') return ramenRoom(data, tall);
   return secretRoom(data, tall, self);
+}
+
+/* =========================================================
+ *  見る角度の操作
+ * ========================================================= */
+/**
+ * el の上の指とマウスで部屋の見え方を変える。1本指と左ドラッグ = 回す、2本指と右ドラッグ = 平行移動、2本指の開閉とホイール = 拡大。
+ * view() = いまの部屋、changed() = 変えた後。free() が false の間は、ホイールをページのスクロールに使う
+ */
+export function orbitControls(el, view, changed, free = () => true) {
+  const fingers = new Map();
+  let travelled = 0;
+  const own = (e) => e.target === el || e.target.tagName === 'CANVAS';
+  const pan = (dx, dy) => { const { lens } = view(); lens.x -= dx / lens.k; lens.y -= dy / lens.k; view().aim(); };
+  /** 画面の (px, py)（0〜1）を動かさずに拡大する */
+  const zoom = (factor, px = 0.5, py = 0.5) => {
+    const { lens } = view();
+    const next = Math.min(4, Math.max(1, lens.k * factor));
+    lens.x += (px - 0.5) * (1 / lens.k - 1 / next);
+    lens.y += (py - 0.5) * (1 / lens.k - 1 / next);
+    lens.k = next;
+    view().aim();
+  };
+  const spread = () => { const [a, b] = [...fingers.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+  el.addEventListener('pointerdown', (e) => {
+    if (!view() || !own(e)) return;
+    if (!fingers.size) travelled = 0;
+    // 画面の端から始まる指は、戻る操作に残す
+    if (e.pointerType === 'touch' && !fingers.size && (e.clientX < 24 || e.clientX > window.innerWidth - 24)) return;
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey });
+  });
+  el.addEventListener('pointermove', (e) => {
+    const last = fingers.get(e.pointerId);
+    if (!last || !view()) return;
+    const rect = el.getBoundingClientRect();
+    const before = fingers.size === 2 ? spread() : null;
+    const dx = e.clientX - last.x;
+    const dy = e.clientY - last.y;
+    travelled += Math.hypot(dx, dy);
+    if (travelled < 8 && !before) return; // 押しただけのときは動かさない
+    if (!el.hasPointerCapture(e.pointerId)) el.setPointerCapture(e.pointerId);
+    fingers.set(e.pointerId, { ...last, x: e.clientX, y: e.clientY });
+    if (before) {
+      travelled = 99;
+      const after = spread();
+      pan((after.x - before.x) / rect.width, (after.y - before.y) / rect.height);
+      if (before.d > 0) zoom(after.d / before.d, (after.x - rect.left) / rect.width, (after.y - rect.top) / rect.height);
+    } else if (last.pan) pan(dx / rect.width, dy / rect.height);
+    else view().turn((-dx / rect.width) * PI, (dy / rect.height) * 1.6);
+    changed();
+  });
+  for (const type of ['pointerup', 'pointercancel']) el.addEventListener(type, (e) => fingers.delete(e.pointerId));
+  // 動かした後の click は、人を押したことにしない
+  el.addEventListener('click', (e) => { if (travelled >= 8 && own(e)) e.stopImmediatePropagation(); }, true);
+  el.addEventListener('contextmenu', (e) => { if (own(e)) e.preventDefault(); });
+  el.addEventListener('wheel', (e) => {
+    if (!view() || !own(e) || !(free() || e.ctrlKey)) return;
+    e.preventDefault();
+    const rect = el.getBoundingClientRect();
+    zoom(Math.exp(-e.deltaY / 400), (e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
+    changed();
+  }, { passive: false });
+  el.addEventListener('keydown', (e) => {
+    if (!view() || e.target !== el) return;
+    const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (arrow && e.shiftKey) pan(-arrow[0] * 0.1, -arrow[1] * 0.1);
+    else if (arrow) view().turn(arrow[0] * 0.2, -arrow[1] * 0.1);
+    else if (e.key === '+' || e.key === ';') zoom(1.25);
+    else if (e.key === '-') zoom(0.8);
+    else if (e.key === 'Home') view().recenter();
+    else return;
+    e.preventDefault();
+    changed();
+  });
+  return { zoom };
 }
 
 /* =========================================================
@@ -850,16 +1053,18 @@ function single(frame) {
   const camera = new THREE.PerspectiveCamera(22, 1, 0.1, 60);
   let current = frame;
   let size = [1, 1];
+  let tallHat = false; // 帽子をかぶっていると背が高くなる
   const resize = (width, height) => {
     size = [width, height];
     camera.aspect = width / height;
-    const [y, h, w] = FRAMES[current];
+    let [y, h, w] = FRAMES[current];
+    if (tallHat && (current === 'stand' || current === 'portrait' || current === 'hair')) { y += 0.11; h += 0.3; }
     const dist = Math.max(h, w / camera.aspect) / 2 / Math.tan(11 * DEG);
     camera.position.set(0, y + dist * 0.09, dist);
     camera.lookAt(0, y, 0);
     camera.updateProjectionMatrix();
   };
-  return { scene, camera, resize, setFrame(next) { current = next; resize(...size); } };
+  return { scene, camera, resize, setFrame(next) { current = next; resize(...size); }, setHat(on) { if (on !== tallHat) { tallHat = on; resize(...size); } } };
 }
 
 /** 1人を映す。view.turn = 回す角度（ラジアン）、view.action = 姿勢の名前。setPerson(parts) で作り直す */
@@ -871,13 +1076,14 @@ export function createPreview(frame = 'stand', detail = 1) {
   view.action = 'stand';
   /** 絵の準備ができてから入れ替える（顔の無い一瞬を出さない） */
   view.setPerson = (parts) => {
-    const next = createPerson(parts, ['blink', 'smile', 'surprise'], { shade: ROOM_SHADES.preview, detail });
+    const next = createPerson(parts, ['blink', 'smile'], { shade: ROOM_SHADES.preview, detail });
     pending = next;
     return next.ready.then(() => {
       if (pending !== next) { next.dispose(); return false; }
       if (person) { disposeProps(person); person.dispose(); }
       person = next;
       view.scene.add(next.group);
+      view.setHat(next.parts.hat > 0 && next.parts.hat < 5);
       return true;
     });
   };
@@ -901,9 +1107,9 @@ export function createThing(kind, parts, number) {
   lights(scene, ROOM_SHADES.preview);
   const camera = new THREE.PerspectiveCamera(22, 1, 0.01, 60);
   let object;
-  if (kind === 'like') object = number === 16 ? Items.createGuitar(parts) : LIKE_ITEMS[number]();
-  else if (kind === 'gt') object = Items.createGuitar(parts);
-  else if (kind === 'ba') object = Items.createBass(parts);
+  if (kind === 'like') object = number === 16 ? Items.createGuitar(parts, 2) : LIKE_ITEMS[number]();
+  else if (kind === 'gt') object = Items.createGuitar(parts, 2);
+  else if (kind === 'ba') object = Items.createBass(parts, 2);
   else if (kind === 'stand') object = Items.createStand(number, 0.86, 0.6);
   else object = Items.createKeyboard(parts);
   const turn = new THREE.Group();

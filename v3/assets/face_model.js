@@ -319,14 +319,15 @@ function dyedAt(dye, surface, front, back) {
   return (at) => {
     const deg = Math.atan2(at.x / RX, at.z / RZ) / DEG;
     const a = Math.abs(deg);
-    if (dye === 1) { // インナー: 耳の後ろと襟足の下の層
-      if (a < 56) return false;
-      const top = back.hang ? (a < 92 ? 1.3 : 1.14) : (a > 140 ? 1.3 : 1.24);
-      return at.y < top + tri(deg / 15) * 0.09;
+    if (dye === 1) { // インナー: 外側の層は元の色のまま。顔の横と、耳の後ろの裾だけのぞく（内側の面は別に塗る）
+      const end = surface.endAt(deg);
+      if (back.hang) return a > 57 && a < 92 && at.y < 1.34 + tri(deg / 9) * 0.1;
+      return a > 62 && at.y < end + 0.07 + tri(deg / 12) * 0.08;
     }
-    if (dye === 2) { // 毛先
-      const end = surface.endAt(clamp(deg, -180, 180));
-      return at.y < end + (HC.y + RY - end) * 0.33 + (tri(deg / 11) - 0.5) * 0.11;
+    if (dye === 2) { // 毛先: 長さの3分の1まで。毛束ごとに高さを変える
+      const end = surface.endAt(deg);
+      const lockHeight = tri(deg / 8.5 + Math.sin(deg * 0.31)) * 0.13;
+      return at.y < end + (HC.y + RY - end) * (0.12 + lockHeight);
     }
     // 根元: つむじのまわりと分け目
     const crown = HC.y + 0.34 + (tri(deg / 21) - 0.5) * 0.09 + Math.sin(deg * 0.09) * 0.02;
@@ -338,7 +339,7 @@ function dyedAt(dye, surface, front, back) {
 function hair(add, p, color, hat, dye, skin) {
   const front = FRONTS[p.hairFront];
   const back = BACKS[p.hairBack];
-  if (p.hairFront === 0 && p.hairBack === 0) return;
+  if (p.hairFront === 0 && p.hairBack === 0) return null;
   const head = { bone: 'head' };
   const light = FaceParts.mix(color, '#ffffff', 0.05);
   // 帽子の下は髪を薄くして、突き抜けないようにする
@@ -422,20 +423,21 @@ function hair(add, p, color, hat, dye, skin) {
     add(sphere(at, 0.165, 0.15, 0.165, 12, 9), color, head);
     add(tube(Array.from({ length: 10 }, (_, i) => at.clone().add(V(Math.cos(i / 10 * PI * 2) * 0.165, -0.02, Math.sin(i / 10 * PI * 2) * 0.165))), 0.018, true, 14), darker(color, 0.22), head);
   }
+  return surface;
 }
 
 /* ----- 帽子と髪かざり ----- */
 /** 頭の上半分をおおうドーム。low = 下の端の高さ、pad = 頭からの余裕 */
 const dome = (low, pad) => {
   const ry = RY + pad;
-  const rows = 6;
+  const rows = 14;
   const profile = Array.from({ length: rows + 1 }, (_, i) => {
     const y = lerp(low - HC.y, ry, i / rows);
     return [Math.max(0.001, Math.sqrt(Math.max(0, 1 - (y / ry) ** 2)) * (RX + pad)), HC.y + y];
   });
-  return lathe(profile, 24, (RZ + pad) / (RX + pad));
+  return lathe(profile, 32, (RZ + pad) / (RX + pad));
 };
-function hat(add, type, size, color) {
+function hat(add, type, size, color, surface) {
   // 帯や耳あてなどの色は、主な色に合わせる
   const [black, white, , , , red, pink, orange] = FaceParts.COLORS.hatColor;
   const warm = [red, pink, orange].includes(color);
@@ -457,16 +459,35 @@ function hat(add, type, size, color) {
     const visor = new THREE.CylinderGeometry(0.29, 0.29, 0.03, 20, 1, false, -PI / 2, PI).scale(1.05, 1, 0.85).rotateX(0.16).translate(0, 1.69, 0.43);
     put(visor, darker(color, 0.15));
     put(sphere(V(0, HC.y + RY + 0.1, 0), 0.04, 0.025), darker(color, 0.2));
-  } else if (type === 3) { // ヘッドホン
-    put(tube(Array.from({ length: 13 }, (_, i) => { const a = (i / 12 - 0.5) * PI; return V(Math.sin(a) * 0.55, HC.y + Math.cos(a) * 0.63, 0); }), 0.035, false, 24), color);
-    for (const s of [-1, 1]) {
-      put(sphere(V(s * 0.52, 1.3, 0), 0.085, 0.15, 0.13), color);
-      put(sphere(V(s * 0.575, 1.3, 0), 0.04, 0.09, 0.08), pad);
+  } else if (type === 3) { // ヘッドホン。バンドは髪の表面に沿わせ、耳あては耳に付ける
+    const over = [];
+    for (let i = 0; i <= 6; i++) over.push(surface(-90, (1 - i / 6) * 0.5));
+    for (let i = 1; i <= 6; i++) over.push(surface(90, (i / 6) * 0.5));
+    // 耳あての位置。耳を覆う長さの髪があれば、その表面に乗せる
+    const cup = (side) => {
+      let x = 0.468;
+      for (let t = 0.3; t <= 1; t += 0.05) {
+        const q = surface(side * 90, t);
+        if (Math.abs(q.y - 1.215) < 0.09) x = Math.max(x, Math.abs(q.x) + 0.01);
+      }
+      return side * x;
+    };
+    put(tube([V(cup(-1) * 1.05, 1.29, -0.005), ...over, V(cup(1) * 1.05, 1.29, -0.005)], 0.03, false, 40), color);
+    for (const side of [-1, 1]) {
+      put(sphere(V(cup(side), 1.215, -0.008), 0.06, 0.13, 0.11, 14, 10), color);
+      put(sphere(V(cup(side) + side * 0.047, 1.215, -0.008), 0.03, 0.08, 0.07), pad);
     }
-  } else if (type === 4) { // ニット帽
-    put(dome(1.66, 0.11), color);
-    put(ringAt(1.69, 0.5, (RZ + 0.11) / (RX + 0.11), 0.055), darker(color, 0.18));
-    put(sphere(V(0, HC.y + RY + 0.19, 0), 0.11, 0.11, 0.11, 10, 8), pom);
+  } else if (type === 4) { // ニット帽。後ろを下げてかぶり、折り返しは頭に沿わせる
+    const tilt = (g) => g.translate(-HC.x, -HC.y, -HC.z).rotateX(-0.2).translate(HC.x, HC.y, HC.z);
+    put(tilt(dome(1.6, 0.085)), color);
+    const ry = RY + 0.085;
+    const cuff = Array.from({ length: 7 }, (_, i) => {
+      const y = lerp(1.59, 1.73, i / 6);
+      const r = Math.sqrt(1 - ((y - HC.y) / ry) ** 2) * (RX + 0.085) + 0.018 * Math.sin((0.1 + i / 7.5) * PI);
+      return [r, y];
+    });
+    put(tilt(lathe(cuff, 32, (RZ + 0.085) / (RX + 0.085))), darker(color, 0.18));
+    put(tilt(sphere(V(0, HC.y + RY + 0.16, 0), 0.11, 0.11, 0.11, 12, 10)), pom);
   } else if (type === 5) { // リボン
     const at = around3(34, 34, 0.14);
     for (const s of [-1, 1]) put(new THREE.ConeGeometry(0.11, 0.2, 10).rotateZ(s * PI / 2).scale(1, 1, 0.55).translate(at.x + s * 0.1, at.y, at.z), color);
@@ -763,8 +784,12 @@ function buildPerson(data, moods, opts) {
   for (const s of [-1, 1]) onHead(sphere(V(s * 0.425, 1.21, -0.01), 0.055, 0.082, 0.05), skin, head);
   if (p.nose === 5 || p.nose === 8) onHead(sphere(headPoint(p.shape, Math.acos((1.127 - HC.y) / RYB), 0), 0.035, 0.03, 0.028), FaceParts.mix(skin, '#8a3a1c', 0.12), head);
   const covered = p.hat === 1 || p.hat === 2 || p.hat === 4;
-  hair(onHead, p, hairColor, covered, p.dye ? { kind: p.dye, color: C.hairColor[p.dyeColor] } : null, skin);
-  if (p.hat) hat(onHead, p.hat, p.hairFront === 20 ? 1.28 : 1, C.hatColor[p.hatColor]);
+  const hairTop = hair(onHead, p, hairColor, covered, p.dye ? { kind: p.dye, color: C.hairColor[p.dyeColor] } : null, skin);
+  // ヘッドホンのバンドを通す面。髪があれば髪の上、無ければ頭の上
+  const over = hairTop
+    ? (deg, t) => hairTop(deg, t, true, p.hairFront === 20 || FRONTS[p.hairFront].spiral ? 0.075 : 0.035)
+    : (deg, t) => V(Math.sin(t * PI / 2) * Math.sin(deg * DEG) * (RX + 0.035), HC.y + Math.cos(t * PI / 2) * (RY + 0.035), 0);
+  if (p.hat) hat(onHead, p.hat, p.hairFront === 20 && p.hat !== 3 ? 1.28 : 1, C.hatColor[p.hatColor], over);
   const through = p.glasses ? glasses(onHead, p, C.glassesColor[p.glassesColor], opts.detail > 1) : [];
   torso(add, p, skin, top, bottom);
   limbs(add, p, skin, top, bottom);
@@ -794,7 +819,7 @@ function buildPerson(data, moods, opts) {
   const lenses = [...new Set(through.map(([, m]) => m))].map((material) => {
     const list = through.filter(([, m]) => m === material).map(([g]) => g);
     const merged = builder();
-    for (const g of list) merged.add(g, '#ffffff', { up });
+    for (const g of list) merged.add(g, '#ffffff'); // 高さは face と同じ置き方で合う（up を足すと2回になる）
     const lens = new THREE.Mesh(merged.build(), material);
     lens.position.copy(face.position);
     lens.renderOrder = 2;
@@ -811,11 +836,12 @@ function buildPerson(data, moods, opts) {
   group.add(body, shadow);
 
   return {
-    group, body, held, bones, shadow, face, k, parts: p, props: {},
+    group, body, held, bones, shadow, face, lenses, mesh, k, parts: p, props: {},
     hand(side) {
       group.updateMatrixWorld(true);
       return bones[`fore${side}`].localToWorld(WRIST[side].clone().sub(REST[`fore${side}`]).add(V(0, -0.035, 0)).multiplyScalar(k));
     },
+    detail: opts.detail || 1,
     ready: Promise.all(Object.values(textures0).map((t) => t.ready)),
     setMood(mood) { faceMaterial.map = (textures0[mood || ''] || textures0['']).map; },
     dispose() {

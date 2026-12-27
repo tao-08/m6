@@ -1,0 +1,52 @@
+/* 顔メーカーの人形（assets/face_model.js）。node v3/tests/face_model.test.mjs */
+import assert from 'node:assert';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+globalThis.window = globalThis;
+globalThis.FaceParts = require('../assets/face_parts.js');
+// 顔の絵は画面が無いと描けないので、何もしない代わりを置く
+const stub = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => stub()), set: (t, k, v) => ((t[k] = v), true) });
+globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: stub }) };
+globalThis.Image = class { set src(v) { queueMicrotask(() => this.onload?.()); } decode() { return Promise.resolve(); } };
+globalThis.URL.createObjectURL ??= () => 'blob:x';
+
+const THREE = await import('../assets/toon/vendor/three.module.js');
+const { createPerson } = await import('../assets/face_model.js');
+const { pose } = await import('../assets/face_pose.js');
+
+/** 頂点の世界の位置。test(色) に合う点だけ（test が無ければ全部） */
+function points(mesh, test) {
+  const { position, color } = mesh.geometry.attributes;
+  const out = [];
+  const c = new THREE.Color();
+  for (let i = 0; i < position.count; i++) {
+    if (test && !test(c.fromBufferAttribute(color, i))) continue;
+    const v = new THREE.Vector3().fromBufferAttribute(position, i);
+    if (mesh.isSkinnedMesh) mesh.applyBoneTransform(i, v);
+    out.push(v.applyMatrix4(mesh.matrixWorld));
+  }
+  return out;
+}
+
+const gold = new THREE.Color(FaceParts.COLORS.glassesColor[4]);
+const isFrame = (c) => Math.abs(c.r - gold.r) + Math.abs(c.g - gold.g) + Math.abs(c.b - gold.b) < 0.02;
+let count = 0;
+for (const [name, extra] of [['立っている', {}], ['眼鏡を上へ大きく', { glassesY: -4, glassesSize: 4 }]]) {
+  const person = createPerson({ glasses: FaceParts.RIMLESS, glassesColor: 4, lens: 1, topColor: 0, bottomColor: 0, hairFront: 0, hairBack: 0, ...extra }, [], { detail: 2 });
+  for (const [action, t] of [['stand', 0], ['walk', 0.4], ['walk', 1.3]]) {
+    pose(person, action, t, {});
+    person.group.updateMatrixWorld(true);
+    // 左右の輪は、顔の中心より前にある。レンズは頭と同じ動きをする
+    // 頭の向きに左右されないように、頭の骨から見た位置で比べる
+    const toHead = person.bones.head.matrixWorld.clone().invert();
+    const centre = (list) => new THREE.Box3().setFromPoints(list.map((v) => v.applyMatrix4(toHead))).getCenter(new THREE.Vector3());
+    const lens = centre(person.lenses.flatMap((m) => points(m)));
+    const rim = centre(points(person.mesh, isFrame));
+    assert.ok(Math.abs(lens.x - rim.x) < 0.02 && Math.abs(lens.y - rim.y) < 0.02, `${name} ${action}: レンズ ${lens.x.toFixed(3)},${lens.y.toFixed(3)} 縁 ${rim.x.toFixed(3)},${rim.y.toFixed(3)}`);
+  }
+  person.dispose();
+  count++;
+  console.log(`  ok   眼鏡の縁とレンズの中心が合う（${name}）`);
+}
+console.log(`${count} 件成功`);

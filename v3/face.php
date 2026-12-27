@@ -62,9 +62,15 @@ render_header('顔メーカー', 'tools');
     <p class="face-error" data-error role="alert" hidden></p>
 
     <div data-screen="room">
-        <div class="face-stage" data-stage="room">
+        <div class="face-stage" data-stage="room" tabindex="0" role="group" aria-label="部屋">
+            <div class="tabs face-sides" data-sides hidden>
+                <button type="button" class="tab is-active" data-side="0" aria-pressed="true" aria-label="スタジオA">A</button>
+                <button type="button" class="tab" data-side="1" aria-pressed="false" aria-label="スタジオB">B</button>
+            </div>
+            <button type="button" class="icon-btn face-stage__reset" data-act="recenter" aria-label="最初の向きに戻す" title="最初の向きに戻す" hidden><?= icon('restart_alt') ?></button>
             <button type="button" class="icon-btn face-stage__camera" data-act="camera" aria-label="写真を撮る" title="写真を撮る" hidden><?= icon('photo_camera') ?></button>
             <button type="button" class="btn btn--primary face-stage__center" data-act="new" data-empty hidden><?= icon('add') ?> 顔を作る</button>
+            <button type="button" class="icon-btn face-stage__new" data-act="new" aria-label="作る" title="作る"><?= icon('add') ?></button>
             <button type="button" class="icon-btn face-stage__self" data-act="self" aria-label="自分の顔を作る" title="自分の顔を作る" hidden><?= icon('person_add') ?></button>
             <button type="button" class="icon-btn face-stage__next" data-act="next" aria-label="次の顔ぶれ" title="次の顔ぶれ" hidden><?= icon('chevron_right') ?></button>
         </div>
@@ -72,7 +78,7 @@ render_header('顔メーカー', 'tools');
     </div>
 
     <div data-screen="mine" hidden>
-        <div class="face-search"><input type="search" class="search" data-q maxlength="50" aria-label="名前で絞り込み" placeholder="名前"></div>
+        <div class="face-search"><input type="search" class="search" data-q maxlength="50" aria-label="名前で絞り込み" placeholder="名前"><button type="button" class="icon-btn face-search__new" data-act="new" aria-label="作る" title="作る"><?= icon('add') ?></button></div>
         <p class="muted small" data-count></p>
         <ul class="face-grid" data-mine></ul>
         <div class="face-more"><button type="button" class="icon-btn" data-act="more" aria-label="もっと見る" title="もっと見る" hidden><?= icon('expand_more') ?></button></div>
@@ -97,7 +103,8 @@ render_header('顔メーカー', 'tools');
 
 <div class="face-camera" data-camera hidden>
     <div class="face-camera__view" data-camera-view tabindex="0" role="group" aria-label="撮影範囲"></div>
-    <button type="button" class="icon-btn face-camera__close" data-camera-act="close" aria-label="閉じる" title="閉じる"><?= icon('close') ?></button>
+        <button type="button" class="icon-btn face-camera__reset" data-camera-act="recenter" aria-label="最初の向きに戻す" title="最初の向きに戻す" hidden><?= icon('restart_alt') ?></button>
+        <button type="button" class="icon-btn face-camera__close" data-camera-act="close" aria-label="閉じる" title="閉じる"><?= icon('close') ?></button>
     <button type="button" class="icon-btn face-camera__call" data-camera-act="call" aria-label="人を呼ぶ" title="人を呼ぶ"><?= icon('campaign') ?></button>
     <div class="face-camera__bar">
         <button type="button" class="icon-btn" data-camera-act="out" aria-label="縮小" title="縮小"><?= icon('zoom_out') ?></button>

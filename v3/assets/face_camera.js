@@ -11,7 +11,7 @@ const Photo = window.FacePhoto;
 const CALL_MAX = 6;
 const FRAME_NAMES = { none: '枠なし', white: '白', black: '黒', film: 'フィルム', ticket: 'チケット' };
 
-export function createCamera({ app, el, icon, api, stage, givePicture, nameOf, memberNames, view, index, secret, back }) {
+export function createCamera({ app, el, icon, api, stage, world, givePicture, nameOf, memberNames, view, index, secret, back, onClose }) {
   const $ = (selector) => app.querySelector(selector);
   const screen = $('[data-camera]');
   const viewBox = $('[data-camera-view]');
@@ -30,54 +30,18 @@ export function createCamera({ app, el, icon, api, stage, givePicture, nameOf, m
   let choice = { frame: 'none', mode: 'none' };
   let busy = false;
 
-  /* ----- 撮影範囲 ----- */
-  function move(k, x, y) {
-    const lens = view().lens;
-    lens.k = k;
-    lens.x = x;
-    lens.y = y;
-    view().aim();
+  /* ----- 角度と撮影範囲 ----- */
+  const recenterButton = $('[data-camera-act="recenter"]');
+  function changed() {
+    recenterButton.hidden = !view().moved();
     if (!stage.running) stage.render();
   }
-  /** 画面の (px, py)（0〜1）を動かさずに拡大する */
-  function zoom(factor, px = 0.5, py = 0.5) {
-    const { k, x, y } = view().lens;
-    const next = Math.min(4, Math.max(1, k * factor));
-    move(next, x + (px - 0.5) * (1 / k - 1 / next), y + (py - 0.5) * (1 / k - 1 / next));
-  }
-  const pan = (dx, dy) => { const { k, x, y } = view().lens; move(k, x - dx / k, y - dy / k); };
-
-  const fingers = new Map();
-  const spread = () => { const [a, b] = [...fingers.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
-  viewBox.addEventListener('pointerdown', (e) => { viewBox.setPointerCapture(e.pointerId); fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
-  viewBox.addEventListener('pointermove', (e) => {
-    const last = fingers.get(e.pointerId);
-    if (!last) return;
-    const rect = viewBox.getBoundingClientRect();
-    if (fingers.size === 2) {
-      const before = spread();
-      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      const after = spread();
-      pan((after.x - before.x) / rect.width, (after.y - before.y) / rect.height);
-      if (before.d > 0) zoom(after.d / before.d, (after.x - rect.left) / rect.width, (after.y - rect.top) / rect.height);
-    } else {
-      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      pan((e.clientX - last.x) / rect.width, (e.clientY - last.y) / rect.height);
-    }
-  });
-  for (const type of ['pointerup', 'pointercancel']) viewBox.addEventListener(type, (e) => fingers.delete(e.pointerId));
-  viewBox.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    const rect = viewBox.getBoundingClientRect();
-    zoom(Math.exp(-e.deltaY / 400), (e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
-  }, { passive: false });
+  const controls = world.orbitControls(viewBox, () => (screen.hidden ? null : view()), changed);
+  const zoom = (factor) => { controls.zoom(factor); changed(); };
+  function recenter() { view().recenter(); changed(); viewBox.focus({ preventScroll: true }); }
   screen.addEventListener('keydown', (e) => {
-    const step = { ArrowLeft: [0.1, 0], ArrowRight: [-0.1, 0], ArrowUp: [0, 0.1], ArrowDown: [0, -0.1] }[e.key];
-    if (step) pan(...step);
-    else if (e.key === '+' || e.key === ';') zoom(1.25);
-    else if (e.key === '-') zoom(0.8);
-    else if (e.key === 'Escape') close();
-    else return;
+    if (e.key !== 'Escape') return;
+    close();
     e.preventDefault();
   });
 
@@ -87,7 +51,7 @@ export function createCamera({ app, el, icon, api, stage, givePicture, nameOf, m
     screen.hidden = false;
     api_.open = true;
     stage.show(viewBox, view());
-    move(1, 0.5, 0.5);
+    changed(); // 部屋で変えた角度のまま撮る
     viewBox.focus({ preventScroll: true });
   }
   function close() {
@@ -96,8 +60,8 @@ export function createCamera({ app, el, icon, api, stage, givePicture, nameOf, m
     photo = null;
     api_.open = false;
     document.documentElement.classList.remove('face-shooting');
-    move(1, 0.5, 0.5);
     stage.show(back(), view());
+    onClose();
     $('[data-act="camera"]').focus({ preventScroll: true });
   }
 
@@ -284,7 +248,7 @@ export function createCamera({ app, el, icon, api, stage, givePicture, nameOf, m
   }
   search.addEventListener('input', showList);
 
-  const acts = { close, shoot, in: () => zoom(1.4), out: () => zoom(1 / 1.4), call: openCall, 'call-close': () => dialog.close() };
+  const acts = { close, shoot, recenter, in: () => zoom(1.4), out: () => zoom(1 / 1.4), call: openCall, 'call-close': () => dialog.close() };
   app.addEventListener('click', (e) => {
     const camera = e.target.closest('[data-camera-act]');
     if (camera) { acts[camera.dataset.cameraAct](); return; }

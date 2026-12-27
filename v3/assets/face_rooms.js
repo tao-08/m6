@@ -10,7 +10,7 @@
 
   const ROOMS = ['park', 'studio', 'live', 'ramen'];
   const CAPS = { park: 20, studio: 15, live: 25, ramen: 16, secret: 20 }; // 1部屋に出す数の上限
-  const TURNS = ['park', 'live', 'studio', 'ramen', 'park', 'live']; // この順にメンバーを1人ずつ配る
+  const TURNS = ['park', 'studio', 'live', 'ramen', 'park', 'studio', 'live', 'park']; // この順にメンバーを1人ずつ配る
   const BAND = 5;
   const ROLES = ['gt', 'dr', 'vo', 'ba', 'key']; // 人数が足りないときは左から埋める
 
@@ -59,6 +59,25 @@
     let items = list.slice(p * cap, (p + 1) * cap);
     if (pages > 1 && items.length < cap) items = items.concat(list.slice(0, cap - items.length));
     return { items, page: p, pages };
+  }
+
+  /**
+   * スタジオを分ける。people = [{role…}]。定員（cap）以下なら [people]、超える日は [A, B]。
+   * 人数をそろえ、パートごとに交互に配って、どちらもバンドの形にする
+   */
+  function studios(people, cap) {
+    if (people.length <= cap) return [people];
+    const out = [[], []];
+    const groups = [...ROLES, null].map((role) => people.filter((p) => (ROLES.includes(p.role) ? p.role : null) === role));
+    const count = (room, role) => room.filter((p) => p.role === role).length;
+    for (const group of groups) {
+      for (const person of group) {
+        const [a, b] = out;
+        const i = a.length !== b.length ? (a.length < b.length ? 0 : 1) : (count(a, person.role) <= count(b, person.role) ? 0 : 1);
+        out[i].push(person);
+      }
+    }
+    return out;
   }
 
   /**
@@ -129,10 +148,18 @@
     const order = shuffled(people.map((p) => p.key), `${date}&`).map((key) => people.findIndex((p) => p.key === key));
     const eaters = order.filter((i) => FOODS.includes(plan[i].like)).slice(0, PICNIC_MAX);
     const free = order.filter((i) => plan[i].like === 0);
+    // 人数が少ない日は、先にブランコとすべり台を使う
+    const few = people.length > 1 && people.length <= 8;
+    const players = few ? order.filter((i) => !eaters.includes(i)).sort((a, b) => Number(plan[a].like !== 0) - Number(plan[b].like !== 0)).slice(0, 3) : [];
+    players.forEach((i, n) => { plan[i].action = n === 1 ? 'slide' : 'swing'; });
+    const rest = free.filter((i) => !players.includes(i));
     const want = people.length === 1 ? 1 : Math.max(eaters.length, 3);
-    const seated = eaters.concat(free.slice(0, Math.max(0, want - eaters.length)));
+    let seats = eaters.concat(rest.slice(0, Math.max(0, want - eaters.length)));
+    if (few && seats.length < 2) seats = []; // 1人だけでは敷物を出さない
+    const seated = seats;
     seated.forEach((i, seat) => { plan[i].action = 'picnic'; plan[i].seat = seat; });
     const used = {};
+    for (const i of players) used[plan[i].action] = (used[plan[i].action] || 0) + 1;
     const take = (name) => {
       if (LIMITS[name] !== undefined && (used[name] || 0) >= LIMITS[name]) return false;
       used[name] = (used[name] || 0) + 1;
@@ -175,7 +202,7 @@
     return { ...out, items: me.concat(out.items) };
   }
 
-  const FaceRooms = { ROOMS, CAPS, ramenPlan, LIKE_ACTIONS, FOODS, assign, versionOf, pageOf, bands, stage, roleOf, likeOf, parkPlan, secretPage };
+  const FaceRooms = { ROOMS, CAPS, ramenPlan, LIKE_ACTIONS, FOODS, assign, versionOf, pageOf, studios, bands, stage, roleOf, likeOf, parkPlan, secretPage };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = FaceRooms;
   else root.FaceRooms = FaceRooms;

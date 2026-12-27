@@ -167,6 +167,7 @@ async function openRoom(name) {
   if (screen === 'editor' && !(await leaveEditor())) return;
   room = name;
   page = 0;
+  studioSide = 0;
   setRoomTab(name);
   showError('');
   if (name === 'mine') await showMine();
@@ -180,6 +181,7 @@ let index = null;      // api rooms の返事
 let roomView = null;
 let roomTall = false;
 let page = 0;
+let studioSide = 0;    // 0 = A、1 = B
 let ticket = 0;        // 後から始めた描き直しを勝たせる
 const tallOf = (width, height) => width < height * 1.1;
 
@@ -196,7 +198,7 @@ function lineup() {
   const { date, members, others } = index;
   const fans = members.filter((m) => index.ramen.includes(Rooms.versionOf(m.faces, date, m.m))).map((m) => m.m);
   const rooms = Rooms.assign(members.map((m) => m.m), date, others.map((o) => o.name), fans);
-  const keys = Rooms.pageOf(rooms[room], Rooms.CAPS[room], page);
+  const keys = Rooms.pageOf(rooms[room], Rooms.CAPS[room] * (room === 'studio' ? 2 : 1), page); // スタジオはA・Bの2部屋
   const byKey = new Map([...members.map((m) => [m.m, m]), ...others.map((o) => [o.name, o])]);
   return {
     page: keys.page,
@@ -232,8 +234,11 @@ async function roomData() {
     return { data: entries, entries, page: picked.page, pages: picked.pages, self: self ? FaceParts.normalize(self.parts) : null, noSelf: secret.ids.length > 0 && !self };
   }
   const { people, page: now, pages } = lineup();
-  const faces = await fetchFaces(people.map((p) => p.id));
-  const entries = people.filter((p) => faces.has(p.id)).map((p) => {
+  // スタジオは定員を超える日だけA・Bに分け、見ている方だけを描く
+  const sides = room === 'studio' ? Rooms.studios(people, Rooms.CAPS.studio) : [people];
+  const shown = sides[Math.min(studioSide, sides.length - 1)];
+  const faces = await fetchFaces(shown.map((p) => p.id));
+  const entries = shown.filter((p) => faces.has(p.id)).map((p) => {
     const face = faces.get(p.id);
     const parts = FaceParts.normalize(face.parts);
     return { face, parts, key: p.key, role: p.role, likes: likesOf(parts), like: Rooms.likeOf(likesOf(parts), date, p.key) };
@@ -251,7 +256,7 @@ async function roomData() {
     const { band, crowd } = Rooms.stage(entries.map((entry) => ({ entry, role: entry.role })));
     data = { band: band.map((m) => ({ person: m.person.entry, role: m.role })), crowd: crowd.map((m) => m.entry) };
   }
-  return { data, entries, page: now, pages };
+  return { data, entries, page: now, pages, sides: sides.length };
 }
 
 async function showRoom() {
@@ -267,6 +272,12 @@ async function showRoom() {
     const empty = !index.members.length && !index.others.length && room !== 'secret';
     $('[data-empty]').hidden = !empty;
     $('[data-act="next"]').hidden = result.pages < 2;
+    $('[data-sides]').hidden = !(result.sides > 1);
+    for (const tab of app.querySelectorAll('[data-side]')) {
+      const on = Number(tab.dataset.side) === Math.min(studioSide, (result.sides || 1) - 1);
+      tab.classList.toggle('is-active', on);
+      tab.setAttribute('aria-pressed', String(on));
+    }
     $('[data-act="self"]').hidden = !result.noSelf;
     $('[data-people]').replaceChildren(...result.entries.map((entry) => el('li', {}, el('button', {
       type: 'button', class: 'btn btn--ghost btn--sm', text: nameOf(entry.face), on: { click: () => openDetail(entry.face) },
@@ -280,10 +291,27 @@ async function showRoom() {
     roomView = next;
     stage.show(box, next);
     old?.dispose();
+    bindView(box);
+    viewChanged();
     app.dataset.shown = room;
   } catch (e) {
     if (now === ticket) showError(e.message);
   }
+}
+
+/* ----- 見る角度 ----- */
+let controlled = false;
+const pageScrolls = () => document.documentElement.scrollHeight > window.innerHeight + 60; // 少しのはみ出しは数えない
+function viewChanged() {
+  $('[data-act="recenter"]').hidden = !roomView?.moved();
+  if (stage && !stage.running) stage.render();
+}
+function bindView(box) {
+  // ページがスクロールする大きさのときは、縦の指はスクロールに残す
+  box.style.touchAction = pageScrolls() ? 'pan-y' : 'none';
+  if (controlled) return;
+  controlled = true;
+  world.orbitControls(box, () => (screen === 'room' && !camera?.open ? roomView : null), viewChanged, () => !pageScrolls());
 }
 
 /* ----- 写真 ----- */
@@ -292,13 +320,18 @@ async function openCamera() {
   if (!roomView || !stage) return;
   const { createCamera } = await import('./face_camera.js');
   camera ??= createCamera({
-    app, el, icon, api, stage, givePicture, nameOf, memberNames,
+    app, el, icon, api, stage, world, givePicture, nameOf, memberNames,
+    onClose: viewChanged,
     view: () => roomView,
     index: () => index,
     secret: () => room === 'secret',
     back: () => $('[data-stage="room"]'),
   });
   camera.start();
+}
+
+for (const tab of app.querySelectorAll('[data-side]')) {
+  tab.addEventListener('click', () => { studioSide = Number(tab.dataset.side); showRoom(); });
 }
 
 $('[data-stage="room"]').addEventListener('click', (e) => {
@@ -968,6 +1001,7 @@ const ACTS = {
   },
   next: () => { page++; showRoom(); },
   camera: () => openCamera(),
+  recenter: () => { roomView?.recenter(); viewChanged(); },
   more: moreMine,
   'more-versions': () => moreVersions().catch((e) => showError(e.message)),
   self: () => startEditor({ member: config.me }),

@@ -75,6 +75,10 @@
   const MOODS = {
     smile: { eye: 10, mouth: 2 },
     surprise: { eye: 16, mouth: 17, browY: -2 },
+    // 歌う顔。目と眉は本人のまま、口だけを開ける
+    sing1: { sing: 1 },
+    sing2: { sing: 2 },
+    singShut: { sing: 2, eye: 9 },
     angry: { eye: 8, mouth: 6, brow: 2, browRot: -3 },
     sad: { eye: 6, mouth: 6, browRot: 3 },
     sleep: { eye: 9, mouth: 15 },
@@ -207,6 +211,15 @@
     (c) => open('M -12 7 C -9 -8 9 -8 12 7 Q 0 3 -12 7 Z', c),
   ];
 
+  /** 口の形ごとの幅の半分（歌うときも本人の口の幅にする） */
+  const MOUTH_HALF = [12, 7, 12, 16, 7, 10, 10, 11, 11, 12, 11, 11, 10, 6, 12, 6, 17, 10, 12, 12];
+  /** 歌っている口。open = 1 は小さく、2 は中くらいに開ける */
+  function singMouth(width, open_, color) {
+    const h = open_ === 1 ? 7 : 12;
+    const w = width;
+    return open(`M ${-w} -2 Q 0 -4 ${w} -2 C ${n(w * 0.8)} ${h} ${n(-w * 0.8)} ${h} ${-w} -2 Z`, color) + ellipse(0, h - 5, n(w * 0.45), open_ === 1 ? 1.6 : 2.8, TONGUE);
+  }
+
   /* ----- ひげ。顔の座標のまま描く ----- */
   function beard(p) {
     if (p.beard === 0) return '';
@@ -285,7 +298,7 @@
       + beard(p)
       + `<g transform="translate(120 ${155 + p.noseY * 2.5}) scale(${n(1 + p.noseSize * 0.11)})">${NOSE_DRAW[p.nose](noseColor(p.skin))}</g>`
       + (p.beard === 5 ? ellipse(120, 171 + p.mouthY * 2.5, 20 * (1 + p.mouthSize * 0.09), 11, SKINS[p.skin]) : '')
-      + `<g transform="translate(120 ${171 + p.mouthY * 2.5}) scale(${n(1 + p.mouthSize * 0.09)} ${n((1 + p.mouthSize * 0.09) * (1 + p.mouthStretch * 0.16))})">${MOUTH_DRAW[p.mouth](mouthColor(p))}</g>`
+      + `<g transform="translate(120 ${171 + p.mouthY * 2.5}) scale(${n(1 + p.mouthSize * 0.09)} ${n((1 + p.mouthSize * 0.09) * (1 + p.mouthStretch * 0.16))})">${p.sing ? singMouth(MOUTH_HALF[p.mouth], p.sing, mouthColor(p)) : MOUTH_DRAW[p.mouth](mouthColor(p))}</g>`
       + (p.beard === 2 || p.beard === 3 ? beard(p) : '')
       + (p.glasses && p.lens === 2 ? '' : eyes(p)) // 黒いレンズの奥の目は描かない
       + mole(p)

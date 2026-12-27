@@ -67,7 +67,9 @@ function eat(person, what, t, o) {
   const k = person.bones;
   if (what === 'soup' || what === 'gyoza') { // 丼は置いたまま。れんげか箸を口へ運ぶ
     const bowl = V(-0.17, 0.57, 0.34);
-    show(person, 'ramen', Items.createRamen).position.copy(bowl);
+    const dish = show(person, 'ramen', Items.createRamen);
+    dish.position.copy(bowl);
+    dish.scale.setScalar(o.bowl || 1);
     reach(person, 'L', bowl.clone().add(V(-0.07, -0.05, -0.04)));
     const from = what === 'soup' ? bowl.clone().add(V(0.05, 0.13, 0)) : V(0.16, 0.6, 0.36);
     const at = from.clone().lerp(mouthAt(person).add(V(0.02, -0.02, 0.04)), bite);
@@ -80,7 +82,9 @@ function eat(person, what, t, o) {
     const noodle = what === 'ramen';
     k.head.rotation.x += bite * 0.16;
     const plate = V(-0.17, noodle ? 0.57 : 0.6, 0.34);
-    show(person, what, noodle ? Items.createRamen : Items.createCake).position.copy(plate);
+    const dish = show(person, what, noodle ? Items.createRamen : Items.createCake);
+    dish.position.copy(plate);
+    dish.scale.setScalar(noodle ? o.bowl || 1 : 1);
     reach(person, 'L', plate.clone().add(V(-0.07, -0.05, -0.04)));
     const hand = V(0.07, 0.69, 0.37).lerp(V(0.2, 0.82, 0.38), bite);
     const tip = plate.clone().add(V(0.04, 0.13, 0)).lerp(mouthAt(person), bite);
@@ -101,7 +105,7 @@ function eat(person, what, t, o) {
 
 /** ギター・ベースを抱える。弦をはじく手と、ネックを押さえる手を、その楽器の形に合わせる */
 function strings(person, bass, t) {
-  const m = show(person, bass ? 'ba' : 'gt', () => (bass ? Items.createBass : Items.createGuitar)(person.parts));
+  const m = show(person, bass ? 'ba' : 'gt', () => (bass ? Items.createBass : Items.createGuitar)(person.parts, person.detail));
   const tilt = 1.08;
   const at = V(-0.02, 0.53, 0.178 + m.userData.back); // 厚い胴でも体にめり込まない
   const front = m.userData.front;
@@ -290,7 +294,7 @@ export function pose(person, name, t, o = {}) {
     reach(person, 'L', V(-0.18, 0.64, 0.32));
     reach(person, 'R', V(0.18, 0.64, 0.32));
     k.head.rotation.x = 0.1;
-    mood = Math.sin(t * 0.9) > 0.85 ? 'surprise' : mood;
+    mood = Math.sin(t * 0.9) > 0.85 ? 'smile' : mood;
   }
   if (name === 'soccer') {
     const hit = Math.abs(Math.sin(t * 3.2));
@@ -342,7 +346,7 @@ export function pose(person, name, t, o = {}) {
       k.head.rotation.y = turn === 2 ? (o.side || 1) * 0.45 : 0;
       if (turn === 3) { k.head.rotation.x = -0.14; body.position.y += Math.abs(Math.sin(t * 9)) * 0.03; }
       reach(person, 'R', turn === 2 ? V(0.3, 0.72 + Math.sin(t * 6) * 0.03, 0.26) : V(0.12, 0.64, 0.24));
-      mood = turn === 3 || Math.sin(t * 9) > 0 ? 'smile' : 'surprise';
+      mood = turn === 3 || Math.sin(t * 9) > 0 ? 'smile' : 'sing1';
     }
   }
   if (name === 'guitar' || name === 'gt') strings(person, false, t);
@@ -369,7 +373,8 @@ export function pose(person, name, t, o = {}) {
     reach(person, 'R', V(0.04, 0.77, 0.4));
     k.head.rotation.z = Math.sin(t * 2) * 0.1;
     body.position.y = Math.abs(Math.sin(t * 3)) * 0.025;
-    mood = Math.sin(t * 7) > -0.2 ? 'surprise' : 'smile';
+    // 6秒歌って2秒休む。休みの間は本人の口。ときどき目を閉じる
+    if (t % 8 < 6) mood = Math.sin(t * 0.9) > 0.7 ? 'singShut' : Math.sin(t * 7) > 0 ? 'sing2' : 'sing1';
   }
   if (name !== 'sleep') k.head.rotation.x -= o.lookUp || 0; // 見下ろすカメラへ少し顔を上げる
   person.setMood(mood);
