@@ -88,6 +88,7 @@
 /* 9 個そろった数字 */
 .nanpure-pad .nanpure-num:disabled { background: var(--surface-2); color: var(--muted); opacity: .4; cursor: default; }
 .nanpure-cell.is-pop, .nanpure-num.is-pop { animation: nanpure-pop .6s var(--ease-out); }
+.nanpure-cell.is-pop { z-index: 1; } /* 大きくなった分と赤枠が、隣のマスに隠れないように */
 @keyframes nanpure-pop { 40% { scale: 1.25; background: var(--accent-2); } }
 
 /* クリアのボーナス: 残ったハートが 1 個ずつ出る */
