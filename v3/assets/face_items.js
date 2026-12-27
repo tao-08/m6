@@ -25,7 +25,7 @@ const circle = (r, x, y, z, segments = 16) => new THREE.CircleGeometry(r, segmen
  * ----- ギターとベースの胴の形 -----
  * 原点が胴の中心、+y がネックの側、-x が低い弦の側。pts = 輪郭（sharp なら角を残す）。
  * depth と chamfer はアコースティックの厚みと面取り、thickness は胴の前から後ろまで（無ければ THICKNESS）、arch 表面のふくらみ、binding 縁取り [色, 内側の大きさ]、holes 左右の穴、pickups [種類, y, x]、
- * bridge 弦を支える位置の y、neck 付け根の y、length ネックの長さ、knobs つまみ [x, y]、plate 大きいピックガード、guard1 小さいピックガード
+ * screws ネジ（SCREW_Z を参照）、bridge 弦を支える位置の y、neck 付け根の y、length ネックの長さ、knobs つまみ [x, y]、plate 大きいピックガード、guard1 小さいピックガード
  */
 const F_PLATE = [[-0.11, 0.09], [0.06, 0.1], [0.07, -0.01], [0.13, -0.07], [0.1, -0.14], [0.0, -0.13], [-0.08, -0.06], [-0.11, 0.0]];
 /*
@@ -234,16 +234,18 @@ const GUITARS = [
         ],
         slides: [[-116, -227.3, 16, 10], [112, -131, 16, 10], [112, -111.5, 16, 10], [112, -92, 16, 10]],
         rollers: [[-103.4, -187.8, 10, 25.6], [-103.4, -143, 10, 25.6]],
-        plateScrews: [[-124, -252], [-126.5, -222.3], [-89.5, -222.3], [-75.3, -217], [-80.8, -185.7], [-80.5, -119.7], [-94.6, -102.6],
-          [120, -143.5], [101, -125.7], [139, -125.7], [101, -106.7], [139, -106.7], [101, -87.7], [139, -87.7], [120, -69.5], [124.5, 34], [75, 68.5], [178, 157]],
-        guardScrews: [[-49.5, -209.3], [-87.5, -82.5], [-57.5, -110], [-66, -27.5], [-61.5, 27], [61, 57], [71, -156.5], [139, -166], [143, -61.5], [122, 12.5]],
+        screws: {
+          plate: [[-124, -252], [-126.5, -222.3], [-89.5, -222.3], [-75.3, -217], [-80.8, -185.7], [-80.5, -119.7], [-94.6, -102.6],
+            [120, -143.5], [101, -125.7], [139, -125.7], [101, -106.7], [139, -106.7], [101, -87.7], [139, -87.7], [120, -69.5], [124.5, 34], [75, 68.5], [178, 157]],
+          guard: [[-49.5, -209.3], [-87.5, -82.5], [-57.5, -110], [-66, -27.5], [-61.5, 27], [61, 57], [71, -156.5], [139, -166], [143, -61.5], [122, 12.5]],
+          tail: [[-22, 111], [22, 111], [-54, 171], [54, 171], [-51, 203.5], [51, 203.5]],
+        },
         pickups: [[-56.5, -148.4, 113, 28], [-56.5, -18, 113, 28]],
         bridge: [-54.5, 33.5, 109, 24.5],
         saddleSize: [7.4, 9.5, 10.1], // 弦ごとの駒の幅・高さ・間隔
         tailplate: 'M 0 100.6 C 44 100.6 63 137 63 174 C 63 190 60.5 207 53.5 211 C 45 215.6 20 217 0 217 C -20 217 -45 215.6 -53.5 211 C -60.5 207 -63 190 -63 174 C -63 137 -44 100.6 0 100.6 Z',
         tailEnd: 196,
         tailBar: [-42.5, 193, 85, 13],
-        tailScrews: [[-22, 111], [22, 111], [-54, 171], [54, 171], [-51, 203.5], [51, 203.5]],
         knobs: [[100, 51.5, 16.5], [132, 107, 16.5]],
         knobColor: '#2e3035',
         jack: [159, 138, 9.5, 9.5, 0],
@@ -890,6 +892,22 @@ const BURSTS = { 11: [[1, '#1c0f0a'], [0.85, '#983512'], [0.63, '#e6ad28']], 12:
 /** 金具の色（銀・金・黒）。黒は、黒い胴や濃い指板の上でも形が分かる明るさにする */
 const METALS = ['#c3c8d2', '#d2ab4c', '#55565f'];
 
+/*
+ * ----- ネジ -----
+ * 曲線の形の screws = { 部品: [[x, y]…] }。座標は形の絵と同じ。値は、胴の表から部品の上の面までの高さ
+ * guardSmall・guardLarge は、そのピックガードを選んだときだけ描く
+ */
+const SCREW_Z = { guard: 0.0128, guardSmall: 0.0128, guardLarge: 0.0128, plate: 0.0141, tail: 0.0066, pickup: 0.0166, cover: 0.0186, bridge: 0.0226, bridgePlate: 0.0116, control: 0.0126, jack: 0.0036 };
+/** 選んだ形とピックガードで見えるネジ [[x, y, 高さ]…] */
+function screwsOf(p, bass) {
+  const pre = bass ? 'ba' : 'gt';
+  const { curves } = (bass ? BASSES : GUITARS)[p[`${pre}Shape`]];
+  const guard = p[`${pre}Guard`];
+  const own = (guard === 2 && curves?.largeGuard) || (guard === 1 && curves?.smallGuard) || {};
+  const hidden = { guardSmall: guard !== 1, guardLarge: guard !== 2, tail: !bass && p.gtArm };
+  return Object.entries({ ...curves, ...own }.screws || {}).flatMap(([part, list]) => (hidden[part] ? [] : list.map(([x, y]) => [x, y, SCREW_Z[part]])));
+}
+
 /** ギターとベース。bass = true ならネックが長く、弦とつまみが少ない（5弦の形は5本） */
 function stringed(p, bass, detail = 1) {
   const pre = bass ? 'ba' : 'gt';
@@ -1130,11 +1148,11 @@ function stringed(p, bass, detail = 1) {
   if (c?.controlPath) b.add(new THREE.ExtrudeGeometry(curveShape(c.controlPath, c.scale), { depth: 0.01, bevelEnabled: false, curveSegments: detail > 1 ? 14 : 5 }).translate(0, 0, front + 0.002), metal);
   // 細かい部品は数が多いので、厚みのない面で置く（スマートフォンでも重くしない）
   const flatBox = ([x, y, w, h], z, hex) => b.add(new THREE.PlaneGeometry(w * u, h * u).translate((x + w / 2) * u, -(y + h / 2) * u, z), hex);
-  const screws = !bass && p.screws && hasScrews(p); // ネジは楽器シミュレーターで選んだときだけ。保存する項目ではない
-  const screw = (x, y, z) => {
-    b.add(circle(3.1 * u, x * u, -y * u, z, 8), darker(metal, 0.22));
-    flatBox([x - 2.1, y - 0.45, 4.2, 0.9], z + 0.0004, darker(metal, 0.5));
-  };
+  // ネジは楽器シミュレーターで選んだときだけ。保存する項目ではない
+  for (const [x, y, z] of p.screws && detail > 1 ? screwsOf(p, bass) : []) {
+    b.add(circle(3.1 * u, x * u, -y * u, front + z, 8), darker(metal, 0.22));
+    flatBox([x - 2.1, y - 0.45, 4.2, 0.9], front + z + 0.0004, darker(metal, 0.5));
+  }
   if (c?.plates) { // ピックガードと並ぶ金属の板。上の面は、ピックガードの縁の線より少し高くする
     const high = front + 0.0135;
     for (const d of c.plates) b.add(new THREE.ExtrudeGeometry(curveShape(d, c.scale), { depth: 0.012, bevelEnabled: false, curveSegments: detail > 1 ? 8 : 3 }).translate(0, 0, front + 0.0015), metal);
@@ -1148,8 +1166,6 @@ function stringed(p, bass, detail = 1) {
         flatBox([x, y, w, h], high + 0.0008, '#16161a');
         for (let i = 0; i < 5; i++) flatBox([x + w * 0.19, y + h * (0.13 + i * 0.16), w * 0.62, h * 0.1], high + 0.0014, '#5b5d65');
       }
-      for (const [x, y] of screws ? c.plateScrews : []) screw(x, y, high + 0.0006);
-      for (const [x, y] of screws ? c.guardScrews : []) screw(x, y, front + 0.0128);
     }
   }
   if (c?.toggle) {
@@ -1164,7 +1180,6 @@ function stringed(p, bass, detail = 1) {
   if (c?.tailplate && !(!bass && p.gtArm)) {
     b.add(new THREE.ExtrudeGeometry(curveShape(c.tailplate, c.scale), { depth: 0.006, bevelEnabled: false, curveSegments: detail > 1 ? 14 : 5 }).translate(0, 0, front), metal);
     if (c.tailBar && detail > 1) flatBox(c.tailBar, front + 0.0066, darker(metal, 0.18)); // 弦を掛ける棒
-    for (const [x, y] of (detail > 1 && screws && c.tailScrews) || []) screw(x, y, front + 0.0066);
   }
   if (detail > 1 && (!c?.switchesOnGuard || guard === 2)) for (const sw of c?.switches || []) capsule(sw, 0.01, front + 0.008, DARK);
   if (jack && (detail > 1 || jack[2] > 0.02)) {
@@ -1276,8 +1291,8 @@ function stringed(p, bass, detail = 1) {
   m.userData = { grip: (top - length * 0.42) * scale, strum: bridge + 0.065, front: front + 0.024, back: depth / 2 + thick };
   return m;
 }
-/** ネジを描けるギターか（形とピックガードの組み合わせで決まる） */
-export const hasScrews = (p) => p.gtGuard === 1 && Boolean(GUITARS[p.gtShape].curves?.smallGuard);
+/** 選んだ形とピックガードに、描けるネジがあるか */
+export const hasScrews = (p, bass = false) => screwsOf(p, bass).length > 0;
 /** detail = 2 は大きく映すとき（曲線と表の網目を細かくする） */
 export const createGuitar = (p, detail) => stringed(p, false, detail);
 export const createBass = (p, detail) => stringed(p, true, detail);

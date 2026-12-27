@@ -332,7 +332,7 @@ function renderPanel() {
     input.addEventListener('change', () => setParts({ [key]: input.checked ? 1 : 0 }));
     return el('label', { class: 'isim-toggle' }, input, el('span', { text: label }));
   });
-  if (pre === 'gt' && Items.hasScrews(parts)) {
+  if (Items.hasScrews(parts, pre === 'ba')) {
     const input = el('input', { type: 'checkbox' });
     input.checked = screws;
     input.addEventListener('change', () => { screws = input.checked; rebuildMesh(); });
