@@ -312,31 +312,81 @@ function spirals(add, surface, colors, opt, keep) {
   }
 }
 
-/* 染め分け。どこが2色目かを、面の中心の場所で決める */
-const tri = (v) => Math.abs((((v % 2) + 2) % 2) - 1); // 0〜1 を行き来するぎざぎざ
-function dyedAt(dye, surface, front, back) {
-  const part = front.part ?? 12;
-  return (at) => {
-    const deg = Math.atan2(at.x / RX, at.z / RZ) / DEG;
-    const a = Math.abs(deg);
-    if (dye === 1) { // インナー: 外側の層は元の色のまま。顔の横と、耳の後ろの裾だけのぞく（内側の面は別に塗る）
-      const end = surface.endAt(deg);
-      if (back.hang) return a > 57 && a < 92 && at.y < 1.34 + tri(deg / 9) * 0.1;
-      return a > 62 && at.y < end + 0.07 + tri(deg / 12) * 0.08;
-    }
-    if (dye === 2) { // 毛先: 長さの3分の1まで。毛束ごとに高さを変える
-      const end = surface.endAt(deg);
-      const lockHeight = tri(deg / 8.5 + Math.sin(deg * 0.31)) * 0.13;
-      return at.y < end + (HC.y + RY - end) * (0.12 + lockHeight);
-    }
-    // 根元: つむじのまわりと分け目
-    const crown = HC.y + 0.34 + (tri(deg / 21) - 0.5) * 0.09 + Math.sin(deg * 0.09) * 0.02;
-    return at.y > crown || (a < 80 && Math.abs(deg - part) < 14 + tri(at.y * 14) * 9 && at.y > 1.52);
-  };
+/*
+ * 染め分け。根元と毛先は、場所ごとの2色目の割合（0〜1）を頂点ごとに混ぜて、なだらかに変える。
+ * インナーは境目をはっきりさせ、境目で面を切り分ける（面の形のぎざぎざを出さない）
+ */
+const smooth01 = (v) => { const t = clamp(v, 0, 1); return t * t * (3 - 2 * t); };
+function dyeShape(dye, surface, front, back) {
+  const degOf = (at) => Math.atan2(at.x / RX, at.z / RZ) / DEG;
+  /* 毛先の高さ。ぎざぎざをならす */
+  const endAt = (deg) => [-16, -8, 0, 8, 16].reduce((sum, d) => sum + surface.endAt(((deg + d + 540) % 360) - 180), 0) / 5;
+  const top = HC.y + RY + 0.05;
+  if (dye === 1) { // インナー: 外側の層は元の色のまま。顔の横と、耳の後ろの裾だけのぞく（内側の面は別に塗る）。正なら2色目
+    return { inner: (at) => {
+      const deg = degOf(at);
+      const a = Math.abs(deg);
+      const wave = Math.sin(a * 0.14) * 0.025;
+      if (back.hang) return Math.min((a - 57) / 90, (92 - a) / 90, 1.39 + wave - at.y);
+      return Math.min((a - 62) / 90, endAt(deg) + 0.11 + wave - at.y);
+    } };
+  }
+  if (dye === 2) { // 毛先: 長さの3分の1ほど。境目は髪の長さの2割の幅でぼかす
+    return { amount: (at) => {
+      const deg = degOf(at);
+      const end = endAt(deg);
+      const length = top - end;
+      const limit = end + length * (0.3 + 0.025 * Math.sin(deg * 0.2));
+      return 1 - smooth01((at.y - limit) / (length * 0.2) + 0.5);
+    } };
+  }
+  // 根元: つむじから下へぼかす。分け目のある髪は、分け目に沿った細い帯も
+  const width = clamp((top - endAt(180)) * 0.2, 0.14, 0.22);
+  return { amount: (at) => {
+    const deg = degOf(at);
+    const crown = smooth01((at.y - (HC.y + 0.34 + 0.008 * Math.sin(deg * DEG * 14))) / width + 0.5);
+    if (front.part === undefined || Math.abs(deg) > 90) return crown;
+    const line = (1 - smooth01((Math.abs(deg - front.part) - 3) / 13)) * smooth01((at.y - 1.56) / 0.16);
+    return Math.max(crown, line);
+  } };
+}
+
+/** f が 0 になる所で三角形を切り分ける（2色の境目を面の形にしない） */
+function splitBy(geo, f) {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  if (!g.attributes.normal) g.computeVertexNormals();
+  const p = g.attributes.position;
+  const n = g.attributes.normal;
+  const position = [];
+  const normal = [];
+  const vertex = (i) => ({ at: V().fromBufferAttribute(p, i), n: V().fromBufferAttribute(n, i) });
+  const push = (...corners) => { for (const c of corners) { position.push(c.at.x, c.at.y, c.at.z); normal.push(c.n.x, c.n.y, c.n.z); } };
+  for (let i = 0; i + 2 < p.count; i += 3) {
+    const c = [vertex(i), vertex(i + 1), vertex(i + 2)];
+    const v = c.map((k) => f(k.at));
+    const lone = [0, 1, 2].find((k) => (v[k] > 0) !== (v[(k + 1) % 3] > 0) && (v[k] > 0) !== (v[(k + 2) % 3] > 0));
+    if (lone === undefined) { push(...c); continue; }
+    const [a, b, d] = [c[lone], c[(lone + 1) % 3], c[(lone + 2) % 3]];
+    const cross = (to, value) => {
+      const t = v[lone] / (v[lone] - value);
+      return { at: a.at.clone().lerp(to.at, t), n: a.n.clone().lerp(to.n, t).normalize() };
+    };
+    const ab = cross(b, v[(lone + 1) % 3]);
+    const ad = cross(d, v[(lone + 2) % 3]);
+    push(a, ab, ad);
+    push(ab, b, d);
+    push(ab, d, ad);
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+  if (g !== geo) g.dispose();
+  geo.dispose();
+  return out;
 }
 
 /** 髪を1人分足す。hat = 帽子が上をおおう。dye = null か {kind, color} */
-function hair(add, p, color, hat, dye, skin) {
+function hair(put, p, color, hat, dye, skin) {
   const front = FRONTS[p.hairFront];
   const back = BACKS[p.hairBack];
   if (p.hairFront === 0 && p.hairBack === 0) return null;
@@ -345,17 +395,20 @@ function hair(add, p, color, hat, dye, skin) {
   // 帽子の下は髪を薄くして、突き抜けないようにする
   const shape = hat ? { ...front, vol: Math.min(front.vol || 1, 0.5), rise: 0 } : front;
   const surface = hairSurface(shape, hat ? { ...back, thick: Math.min(back.thick || 1, 0.5) } : back);
-  const isDyed = dye && dyedAt(dye.kind, surface, front, back);
-  /** 色 hex の髪の置き方。染め分けるときは、2色目の所を塗り替える */
-  const look = (hex) => {
+  const dyed = dye && dyeShape(dye.kind, surface, front, back);
+  /** 色 hex の髪の置き方。染め分けるときは2色目を重ねる。amount = その部品だけの割合（結んだ束の毛先） */
+  const look = (hex, amount = dyed?.amount) => {
     if (!dye) return head;
     const other = hex === color ? dye.color : FaceParts.mix(dye.color, hex === light ? '#ffffff' : '#2a140e', hex === light ? 0.06 : 0.14);
-    return { ...head, paint: (at) => (isDyed(at) ? other : hex) };
+    if (dyed.inner) return { ...head, cut: dyed.inner, paint: (at) => (dyed.inner(at) > 0 ? other : hex) };
+    return { ...head, tint: (at) => { const t = amount(at); return t <= 0 ? hex : t >= 1 ? other : FaceParts.mix(hex, other, t); } };
   };
+  const add = (geo, hex, o) => put(o.cut ? splitBy(geo, o.cut) : geo, hex, o);
   const cols = front.fine ? 80 : front.part !== undefined ? 64 : 52;
-  const [outer, inner, edge] = hairShell(surface, cols, dye ? 22 : front.part !== undefined ? 16 : 12);
+  const [outer, inner, edge] = hairShell(surface, cols, dye ? 24 : front.part !== undefined ? 16 : 12);
   add(outer, color, look(color));
-  add(inner, color, dye?.kind === 1 ? { ...head, paint: (at) => (at.y < 1.6 ? dye.color : color) } : look(color));
+  const lining = (at) => 1.6 - at.y;
+  add(inner, color, dye?.kind === 1 ? { ...head, cut: lining, paint: (at) => (lining(at) > 0 ? dye.color : color) } : look(color));
   add(edge, color, look(color));
   if ((p.hairFront !== 1 || back.hang) && !front.spiral && !back.spiral && !hat) {
     for (const [d, w, a, z] of LOCKS) add(lock(surface, [d, w, a, back.hang ? Math.min(z, 0.99) : z]), light, look(light));
@@ -408,15 +461,18 @@ function hair(add, p, color, hat, dye, skin) {
     const side = V(Math.sin(d * DEG), 0, Math.cos(d * DEG));
     const root = around3(d, Math.acos(clamp((y - HC.y) / RY, -1, 1)) / DEG, 0.05);
     add(sphere(root, 0.075), darker(color, 0.25), head);
-    add(strand([root, root.clone().addScaledVector(side, 0.19).add(V(0, -0.04, 0)), root.clone().addScaledVector(side, 0.25).add(V(0, -len * 0.55, 0)), root.clone().addScaledVector(side, 0.17).add(V(0, -len, 0))], (v) => Math.sin(Math.min(1, v * 0.85 + 0.12) * PI) * r + 0.008), color, look(color));
+    // 束の毛先は、束の長さで決める
+    const tip = dye?.kind === 2 ? (at) => 1 - smooth01((at.y - (root.y - len * 0.65)) / (len * 0.25) + 0.5) : dyed?.amount;
+    add(strand([root, root.clone().addScaledVector(side, 0.19).add(V(0, -0.04, 0)), root.clone().addScaledVector(side, 0.25).add(V(0, -len * 0.55, 0)), root.clone().addScaledVector(side, 0.17).add(V(0, -len, 0))], (v) => Math.sin(Math.min(1, v * 0.85 + 0.12) * PI) * r + 0.008, 6, 14), color, look(color, tip));
   }
   for (const d of back.braid || []) {
     const root = around3(d, 108, 0.04);
+    const tip = dye?.kind === 2 ? (at) => 1 - smooth01((at.y - (root.y - 0.42)) / 0.18 + 0.5) : dyed?.amount;
     for (let i = 0; i < 6; i++) {
       const r = 0.098 - i * 0.008;
-      add(sphere(root.clone().add(V(Math.sin(d * DEG) * 0.045 * i * 0.5 + (i % 2 ? 0.016 : -0.016), -0.11 * i, 0.012 * i)), r, r * 0.85, r, 8, 6), i % 2 ? light : color, look(i % 2 ? light : color));
+      add(sphere(root.clone().add(V(Math.sin(d * DEG) * 0.045 * i * 0.5 + (i % 2 ? 0.016 : -0.016), -0.11 * i, 0.012 * i)), r, r * 0.85, r, 8, 6), i % 2 ? light : color, look(i % 2 ? light : color, tip));
     }
-    add(sphere(root.clone().add(V(Math.sin(d * DEG) * 0.135, -0.68, 0.07)), 0.045, 0.075, 0.045), color, look(color));
+    add(sphere(root.clone().add(V(Math.sin(d * DEG) * 0.135, -0.68, 0.07)), 0.045, 0.075, 0.045), color, look(color, tip));
   }
   for (const [d, theta] of back.buns || []) {
     const at = around3(d, theta, 0.17);

@@ -13,12 +13,21 @@ $base = face_parts_clean([]);
 check('顔: 足りない項目は初期値', [$base !== null, $base['shape'], $base['moleX']], [true, 0, 6]);
 check('顔: 知らない項目は捨てる', array_keys(face_parts_clean(['svg' => '<svg onload=x>', 'eye' => 3])), array_keys(FACE_FIELDS));
 check('顔: 整数でない・範囲の外は断る', [face_parts_clean(['eye' => '1']), face_parts_clean(['eye' => 1.0]), face_parts_clean(['eye' => 24]), face_parts_clean(['eye' => -1]), face_parts_clean('x')], [null, null, null, null, null]);
-$ac = face_parts_clean(['gtShape' => FACE_ACOUSTIC, 'gtArm' => 1, 'gtLine' => 1, 'baShape' => FACE_VIOLIN, 'baLine' => 1]);
-check('顔: 付けられない飾りは「なし」', [$ac['gtArm'], $ac['gtLine'], $ac['baLine']], [0, 0, 0]);
+$ac = face_parts_clean(['gtShape' => FACE_ACOUSTIC, 'gtArm' => 1, 'gtLine' => 1]);
+check('顔: 付けられない飾りは「なし」', [$ac['gtArm'], $ac['gtLine']], [0, 0]);
 $js = (string)file_get_contents(__DIR__ . '/../assets/face_parts.js');
-preg_match('/Bind: \[([0-9, ]+)\]\.includes\(i\)/', $js, $bg);
-preg_match('/Bind: i === (\d+) \? 2 : 0/', $js, $bb);
-check('顔: もとからフチのある形は PHP と JS で同じ', [json_decode('[' . ($bg[1] ?? '') . ']'), [(int)($bb[1] ?? -1)]], [FACE_BOUND_GT, FACE_BOUND_BA]);
+preg_match('/Bind: \{([0-9:, ]+)\}\[i\]/', $js, $bg);
+preg_match('/Bind: i === (\d+) \? (\d+) : 0/', $js, $bb);
+preg_match_all('/(\d+): (\d+)/', $bg[1] ?? '', $pairs);
+check('顔: もとからフチのある形は PHP と JS で同じ', [array_combine($pairs[1], array_map('intval', $pairs[2])), [(int)($bb[1] ?? -1) => (int)($bb[2] ?? 0)]], [FACE_BINDS_GT, FACE_BINDS_BA]);
+preg_match('/const HIDDEN_SHAPES = \{ gtShape: (\[[0-9, ]*\]), baShape: (\[[0-9, ]*\]) \};/', $js, $hidden);
+check('顔: 選べない形は PHP と JS で同じ', ['gtShape' => json_decode($hidden[1] ?? ''), 'baShape' => json_decode($hidden[2] ?? '')], FACE_HIDDEN);
+foreach (FACE_HIDDEN as $key => $shapes) {
+    foreach ($shapes as $shape) {
+        $kept = face_parts_clean([$key => $shape, 'eye' => 3], true);
+        check("顔: 選べない形は保存できない $key $shape", [face_parts_clean([$key => $shape]), $kept[$key], $kept['eye']], [null, FACE_FIELDS[$key][2], 3]);
+    }
+}
 $bound = face_parts_clean(['gtShape' => 2, 'baShape' => 1]);
 check('顔: フチの項目が無ければ形の初期値', [$bound['gtBind'], $bound['baBind'], face_parts_clean(['gtShape' => 2, 'gtBind' => 0])['gtBind'], face_parts_clean(['gtBind' => 4])], [2, 0, 0, null]);
 preg_match('/const SHORT_FRONTS = (\[.*?\]);/', $js, $sf);

@@ -27,7 +27,7 @@ export function builder(bones = null, deep = 0) {
   const skin = [];
   const index = [];
   const c = new THREE.Color();
-  /** geo を color で足す。o.bone = 骨の名前、o.paint(面の中心) = 面ごとの色、o.shade(x,y,z) = 影の濃さ 0〜1、o.scale と o.up = 大きさと上への移動、o.matrix = 置き場所 */
+  /** geo を color で足す。o.bone = 骨の名前、o.paint(面の中心) = 面ごとの色、o.tint(頂点の位置) = 頂点ごとの色、o.shade(x,y,z) = 影の濃さ 0〜1、o.scale と o.up = 大きさと上への移動、o.matrix = 置き場所 */
   function add(geo, hex, o = {}) {
     let g = geo;
     if (o.matrix) geo.applyMatrix4(o.matrix);
@@ -46,7 +46,7 @@ export function builder(bones = null, deep = 0) {
         const f = i - (i % 3);
         at.set((p.getX(f) + p.getX(f + 1) + p.getX(f + 2)) / 3, (p.getY(f) + p.getY(f + 1) + p.getY(f + 2)) / 3, (p.getZ(f) + p.getZ(f + 1) + p.getZ(f + 2)) / 3);
       }
-      c.set(o.vertex ? o.vertex(i) : o.paint ? o.paint(at) : hex);
+      c.set(o.vertex ? o.vertex(i) : o.tint ? o.tint(at.fromBufferAttribute(p, i)) : o.paint ? o.paint(at) : hex);
       const t = o.shade && deep ? Math.min(1, o.shade(p.getX(i), p.getY(i), p.getZ(i)) * deep) : 0;
       const warm = SHADE_TINT.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
       color.push(c.r * lerp(1, warm[0], t), c.g * lerp(1, warm[1], t), c.b * lerp(1, warm[2], t));

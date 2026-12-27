@@ -23,9 +23,9 @@
     "cheek": [0, 5, 0],
     "top": [0, 9, 0], "topColor": [0, 11, 5], "bottom": [0, 5, 0], "bottomColor": [0, 11, 4], "hat": [0, 6, 0], "hatColor": [0, 12, 3],
     "like1": [0, 16, 0], "like2": [0, 16, 0], "like3": [0, 16, 0],
-    "gtShape": [0, 12, 0], "gtColor": [0, 15, 3], "gtGuard": [0, 3, 2], "gtGuardColor": [0, 12, 2], "gtNeck": [0, 1, 0], "gtHead": [0, 2, 0],
+    "gtShape": [0, 12, 0], "gtColor": [0, 15, 3], "gtGuard": [0, 3, 2], "gtGuardColor": [0, 13, 2], "gtNeck": [0, 1, 0], "gtHead": [0, 2, 0],
     "gtGrain": [0, 1, 0], "gtArm": [0, 1, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 2, 0], "gtBind": [0, 3, 0],
-    "baShape": [0, 7, 0], "baColor": [0, 15, 4], "baGuard": [0, 3, 2], "baGuardColor": [0, 12, 1], "baNeck": [0, 1, 1], "baHead": [0, 2, 0],
+    "baShape": [0, 7, 0], "baColor": [0, 15, 4], "baGuard": [0, 3, 2], "baGuardColor": [0, 13, 1], "baNeck": [0, 1, 1], "baHead": [0, 2, 0],
     "baGrain": [0, 1, 0], "baLine": [0, 1, 0], "baMetal": [0, 2, 0], "baBind": [0, 3, 0],
     "kbShape": [0, 2, 0], "kbColor": [0, 11, 0], "kbPanel": [0, 11, 0], "kbStand": [0, 2, 0]
   };
@@ -40,11 +40,13 @@
    * ba の形: 0 ダブルカット, 1 左右がずれた形, 2 大きなピックガード, 3 バイオリン型, 4 長い角の5弦, 5 角ばった変形, 6 曲線の形, 7 角の丸いダブルカット
    */
   const SHAPE_DEFAULTS = {
-    gt: [2, 2, 1, 2, 2, 1, 2, 3, 2, 0, 1, 2, 1].map((Guard, i) => ({ Guard, Arm: i === 12 ? 1 : 0, Line: i === 11 ? 1 : 0, Head: i === 11 || [2, 5, 6].includes(i) ? 2 : 0, Neck: [1, 2, 3, 5, 6, 11, 12].includes(i) ? 1 : 0, Metal: i === 12 ? 1 : 0, Color: [3, 3, 15, 3, 3, 11, 3][i] ?? 3, GuardColor: i === 5 || i === 6 ? 1 : 2, Bind: [2, 5, 9, 10, 12].includes(i) ? 2 : 0 })),
-    ba: [2, 2, 2, 1, 0, 1, 0, 2].map((Guard, i) => ({ Guard, Line: 0, Head: i === 6 ? 1 : i === 7 ? 2 : 0, Neck: 1, Metal: i === 6 ? 2 : 0, Color: i < 2 ? 11 : i === 6 ? 12 : i === 7 ? 13 : 4, GuardColor: i < 2 ? 12 : i === 7 ? 2 : 1, Grain: i === 6 ? 1 : 0, Bind: i === 3 ? 2 : 0 })),
+    gt: [2, 2, 1, 2, 2, 1, 2, 2, 2, 0, 2, 2, 1].map((Guard, i) => ({ Guard, Arm: i === 12 ? 1 : 0, Line: i === 11 ? 1 : 0, Head: [2, 5, 6, 7, 11].includes(i) ? 2 : 0, Neck: [1, 2, 3, 5, 6, 7, 9, 10, 11, 12].includes(i) ? 1 : 0, Metal: i === 12 ? 1 : 0, Color: [3, 3, 15, 3, 3, 11, 3, 12, 3, 12, 10][i] ?? 3, GuardColor: { 5: 1, 6: 1, 7: 0, 9: 1, 10: 12 }[i] ?? 2, Grain: i === 9 ? 1 : 0, Bind: { 2: 2, 5: 2, 9: 2, 10: 3, 12: 2 }[i] || 0 })),
+    ba: [2, 2, 2, 1, 0, 1, 0, 2].map((Guard, i) => ({ Guard, Line: 0, Head: i === 6 ? 1 : i === 2 || i === 7 ? 2 : 0, Neck: 1, Metal: i === 6 ? 2 : 0, Color: [11, 11, 0, 4, 4, 4, 12, 13][i], GuardColor: [12, 12, 1, 1, 1, 1, 1, 2][i], Grain: i === 6 ? 1 : 0, Bind: i === 3 ? 2 : 0 })),
   };
   const ACOUSTIC = 10; // gtShape。アームとラインは付けられない
   const VIOLIN = 3;    // baShape。ラインは付けられない
+  // まだ描き直していない形。選べず、保存もできない（描き直したら、ここから外す）。lib/face.php の FACE_HIDDEN と同じ
+  const HIDDEN_SHAPES = { gtShape: [4, 8, 12], baShape: [3, 4, 5] };
   /* 短すぎて染め分けられない髪。前髪と後ろ髪の両方がここに入るときは、染め方を「なし」にする */
   const SHORT_FRONTS = [0, 1];
   const SHORT_BACKS = [0, 1, 21];
@@ -101,7 +103,7 @@
     for (const key in FIELDS) {
       const [min, max, def] = FIELDS[key];
       const v = data ? data[key] : undefined;
-      out[key] = Number.isInteger(v) && v >= min && v <= max ? v : def;
+      out[key] = Number.isInteger(v) && v >= min && v <= max && !HIDDEN_SHAPES[key]?.includes(v) ? v : def;
     }
     // フチは、項目が無い（前に保存した顔）なら形の初期値にする
     for (const pre of ['gt', 'ba']) if (!Number.isInteger(data?.[`${pre}Bind`])) out[`${pre}Bind`] = SHAPE_DEFAULTS[pre][out[`${pre}Shape`]].Bind;
@@ -320,6 +322,7 @@
       if (/(Y|Gap|Size|Rot|Stretch|X)$/.test(key)) p[key] = rand() < 0.8 ? def : Math.max(min, Math.min(max, def + int(-1, 1)));
       else p[key] = int(min, max);
     }
+    for (const [key, hidden] of Object.entries(HIDDEN_SHAPES)) p[key] = pick(Array.from({ length: FIELDS[key][1] + 1 }, (_, i) => i).filter((i) => !hidden.includes(i)));
     p.skin = often(0.85, [0, 1, 1, 2, 3], 'skin');
     p.hairFront = often(0.85, [3, 3, 4, 5, 6, 7, 8, 9, 12, 21, 22, 23, 24, 25, 27, 28, 29, 32], 'hairFront');
     p.hairBack = often(0.85, [0, 0, 1, 2, 4, 5, 6, 17, 17, 18, 20, 20, 22], 'hairBack');
@@ -354,7 +357,7 @@
     return normalize(p);
   }
 
-  const FaceParts = { RIMLESS, SILVER, CLEAR, HAT_DEFAULTS, dyeable, SHORT_FRONTS, SHORT_BACKS, HAIR_STYLES, FIELDS, COLORS, INSTRUMENT_COLORS, SHAPE_DEFAULTS, ACOUSTIC, VIOLIN, MOODS, FACE_BOX, counts: {
+  const FaceParts = { RIMLESS, SILVER, CLEAR, HAT_DEFAULTS, dyeable, SHORT_FRONTS, SHORT_BACKS, HAIR_STYLES, FIELDS, COLORS, INSTRUMENT_COLORS, SHAPE_DEFAULTS, HIDDEN_SHAPES, ACOUSTIC, VIOLIN, MOODS, FACE_BOX, counts: {
     skin: SKINS.length, brow: BROW_DRAW.length, eye: EYE_DRAW.length, nose: NOSE_DRAW.length, mouth: MOUTH_DRAW.length,
   }, mix, normalize, render, random };
 

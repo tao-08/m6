@@ -22,9 +22,11 @@ const FACE_SILVER = 6;
 const FACE_CLEAR = 7;
 const FACE_ACOUSTIC = 10;  // gtShape のアコースティック
 const FACE_VIOLIN = 3;     // baShape のバイオリン型
-// もとからフチのある形（送られた parts にフチの項目が無いときは、この形だけクリーム）
-const FACE_BOUND_GT = [2, 5, 9, 10, 12];
-const FACE_BOUND_BA = [3];
+// もとからフチのある形 [形 => フチの色]（送られた parts にフチの項目が無いときの初期値）
+const FACE_BINDS_GT = [2 => 2, 5 => 2, 9 => 2, 10 => 3, 12 => 2];
+const FACE_BINDS_BA = [3 => 2];
+// まだ描き直していない形。保存できない。assets/face_parts.js の HIDDEN_SHAPES と同じにする（tests/face.php が確かめる）
+const FACE_HIDDEN = ['gtShape' => [4, 8, 12], 'baShape' => [3, 4, 5]];
 
 /** 項目 => [最小, 最大, 初期値]。assets/face_parts.js の FIELDS と同じにする（tests/face.php が確かめる） */
 const FACE_FIELDS = [
@@ -40,16 +42,19 @@ const FACE_FIELDS = [
     'moleX' => [-12, 12, 6], 'moleY' => [-12, 12, 2], 'moleSize' => [-4, 4, 0], 'cheek' => [0, 5, 0],
     'top' => [0, 9, 0], 'topColor' => [0, 11, 5], 'bottom' => [0, 5, 0], 'bottomColor' => [0, 11, 4],
     'hat' => [0, 6, 0], 'hatColor' => [0, 12, 3], 'like1' => [0, 16, 0], 'like2' => [0, 16, 0], 'like3' => [0, 16, 0],
-    'gtShape' => [0, 12, 0], 'gtColor' => [0, 15, 3], 'gtGuard' => [0, 3, 2], 'gtGuardColor' => [0, 12, 2],
+    'gtShape' => [0, 12, 0], 'gtColor' => [0, 15, 3], 'gtGuard' => [0, 3, 2], 'gtGuardColor' => [0, 13, 2],
     'gtNeck' => [0, 1, 0], 'gtHead' => [0, 2, 0], 'gtGrain' => [0, 1, 0], 'gtArm' => [0, 1, 0],
     'gtLine' => [0, 1, 0], 'gtMetal' => [0, 2, 0], 'gtBind' => [0, 3, 0], 'baShape' => [0, 7, 0], 'baColor' => [0, 15, 4],
-    'baGuard' => [0, 3, 2], 'baGuardColor' => [0, 12, 1], 'baNeck' => [0, 1, 1], 'baHead' => [0, 2, 0],
+    'baGuard' => [0, 3, 2], 'baGuardColor' => [0, 13, 1], 'baNeck' => [0, 1, 1], 'baHead' => [0, 2, 0],
     'baGrain' => [0, 1, 0], 'baLine' => [0, 1, 0], 'baMetal' => [0, 2, 0], 'baBind' => [0, 3, 0], 'kbShape' => [0, 2, 0],
     'kbColor' => [0, 11, 0], 'kbPanel' => [0, 11, 0], 'kbStand' => [0, 2, 0],
 ];
 
-/** 送られた parts を検証する。知らないキーは捨て、足りないキーは初期値。整数でない・範囲の外なら null */
-function face_parts_clean(mixed $in): ?array
+/**
+ * 送られた parts を検証する。知らないキーは捨て、足りないキーは初期値。整数でない・範囲の外・選べない形なら null。
+ * $stored = 保存済みの値を読むとき。選べない形は初期値に置き換え、ほかの部品は残す
+ */
+function face_parts_clean(mixed $in, bool $stored = false): ?array
 {
     if (!is_array($in)) {
         return null;
@@ -59,6 +64,12 @@ function face_parts_clean(mixed $in): ?array
         $v = array_key_exists($key, $in) ? $in[$key] : $def;
         if (!is_int($v) || $v < $min || $v > $max) {
             return null;
+        }
+        if (in_array($v, FACE_HIDDEN[$key] ?? [], true)) {
+            if (!$stored) {
+                return null;
+            }
+            $v = $def;
         }
         $out[$key] = $v;
     }
@@ -72,9 +83,9 @@ function face_parts_clean(mixed $in): ?array
     if ($out['glasses'] === FACE_RIMLESS && $out['glassesColor'] === FACE_CLEAR) {
         $out['glassesColor'] = FACE_SILVER;
     }
-    foreach (['gt' => FACE_BOUND_GT, 'ba' => FACE_BOUND_BA] as $pre => $bound) {
+    foreach (['gt' => FACE_BINDS_GT, 'ba' => FACE_BINDS_BA] as $pre => $binds) {
         if (!array_key_exists("{$pre}Bind", $in)) {
-            $out["{$pre}Bind"] = in_array($out["{$pre}Shape"], $bound, true) ? 2 : 0;
+            $out["{$pre}Bind"] = $binds[$out["{$pre}Shape"]] ?? 0;
         }
     }
     if ($out['gtShape'] === FACE_ACOUSTIC) {
@@ -144,7 +155,7 @@ function face_rows(PDO $pdo, int $userId, string $where, array $params, string $
         'member' => $r['member_id'] === null ? null : (int)$r['member_id'],
         'name' => (string)($r['member_name'] ?? $r['name']),
         'nickname' => $r['nickname'] === null ? null : (string)$r['nickname'],
-        'parts' => face_parts_clean(json_decode((string)$r['parts'], true)) ?? face_parts_clean([]),
+        'parts' => face_parts_clean(json_decode((string)$r['parts'], true), true) ?? face_parts_clean([]),
         'author' => (string)$r['author'],
         'private' => (bool)$r['is_private'],
         'mine' => (int)$r['user_id'] === $userId,

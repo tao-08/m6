@@ -504,8 +504,10 @@ const LIKES = ['なし', '犬の散歩', '猫', 'ケーキ', '風呂敷', '寝�
 const INSTRUMENT_COLOR_NAMES = ['黒', '白', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '木', 'サンバースト', '深紅', '青緑', 'オレンジ', '赤のバースト'];
 const PICKGUARD_COLORS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#8a4b2a', '#e9b8a0',
   // べっ甲（まだら模様の見本）
-  'radial-gradient(circle at 30% 34%, #e0701f 0 11%, transparent 25%), radial-gradient(circle at 70% 64%, #17100c 0 13%, transparent 27%), radial-gradient(circle at 62% 24%, #17100c 0 9%, transparent 21%), radial-gradient(circle at 34% 74%, #e0701f 0 9%, transparent 23%), radial-gradient(circle at 48% 52%, #17100c 0 6%, transparent 16%), #5c140c'];
-const PICKGUARD_NAMES = ['白', '黒', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '茶', 'ベージュ', 'べっ甲'];
+  'radial-gradient(circle at 30% 34%, #e0701f 0 11%, transparent 25%), radial-gradient(circle at 70% 64%, #17100c 0 13%, transparent 27%), radial-gradient(circle at 62% 24%, #17100c 0 9%, transparent 21%), radial-gradient(circle at 34% 74%, #e0701f 0 9%, transparent 23%), radial-gradient(circle at 48% 52%, #17100c 0 6%, transparent 16%), #5c140c',
+  // ホワイトパール（淡いかけらの見本）
+  'radial-gradient(circle at 30% 32%, #c3cbd6 0 17%, transparent 19%), radial-gradient(circle at 70% 42%, #efccd4 0 16%, transparent 18%), radial-gradient(circle at 42% 70%, #cfd2d6 0 18%, transparent 20%), radial-gradient(circle at 68% 78%, #cddfef 0 13%, transparent 15%), radial-gradient(circle at 58% 16%, #d9dbde 0 12%, transparent 14%), #f8f7f4'];
+const PICKGUARD_NAMES = ['白', '黒', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '茶', 'ベージュ', 'べっ甲', 'ホワイトパール'];
 const METALS = [['#c3c8d2', '銀'], ['#d2ab4c', '金'], ['#55565f', '黒']];
 
 /** 調整の項目 [キーの後ろ, 名前] */
@@ -769,10 +771,10 @@ function renderGroup(group) {
     type: 'button', 'aria-pressed': String(parts[key] === value), 'aria-label': label, title: label, 'data-focus': `${key}-${value}`, 'data-key': key, 'data-value': value,
     on: { click: () => { closeUp = !!group.close; setParts({ [key]: value }); } }, ...extra,
   }, body);
-  const range = (key) => Array.from({ length: (group.list ? group.list.length : FaceParts.FIELDS[key][1] + 1) }, (_, i) => i);
+  const range = (key) => Array.from({ length: (group.list ? group.list.length : FaceParts.FIELDS[key][1] + 1) }, (_, i) => i).filter((i) => !FaceParts.HIDDEN_SHAPES[key]?.includes(i));
   if (group.type === 'thumbs') {
     return el('section', { class: 'face-group' }, head, el('div', { class: `face-options${group.frame.startsWith('thing:') || group.key === 'shape' ? ' face-options--inst' : ''}` },
-      ...range(group.key).map((v) => pressed(group.key, v, thumb(group, v), group.key.endsWith('Guard') && v === 0 ? 'なし' : `${group.title} ${v + 1}`, { class: 'face-option' }))));
+      ...range(group.key).map((v, at) => pressed(group.key, v, thumb(group, v), group.key.endsWith('Guard') && v === 0 ? 'なし' : `${group.title} ${at + 1}`, { class: 'face-option' }))));
   }
   if (group.type === 'styles') {
     return el('section', { class: 'face-group' }, head, el('div', { class: 'face-options' }, ...FaceParts.HAIR_STYLES.map(([hairFront, hairBack], i) => el('button', {
