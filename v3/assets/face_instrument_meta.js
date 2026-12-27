@@ -6,7 +6,7 @@
  *  ここや face_parts.js / face_items.js を変更すると両方に反映される。
  * ===================================================================== */
 export const INSTRUMENTS = [['gt', 'ギター'], ['ba', 'ベース'], ['kb', 'キーボード']];
-export const INSTRUMENT_COLOR_NAMES = ['黒', '白', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '木', 'サンバースト', '深紅', '青緑', 'オレンジ', '赤のバースト', '深い赤', 'アイスブルー'];
+export const INSTRUMENT_COLOR_NAMES = ['黒', '白', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '木', 'サンバースト', '深紅', '青緑', 'オレンジ', '赤のバースト', '深い赤', 'アイスブルー', 'ナチュラルイエロー', 'ナチュラル'];
 export const PICKGUARD_COLORS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#8a4b2a', '#e9b8a0',
   // べっ甲（まだら模様の見本）
   'radial-gradient(circle at 30% 34%, #e0701f 0 11%, transparent 25%), radial-gradient(circle at 70% 64%, #17100c 0 13%, transparent 27%), radial-gradient(circle at 62% 24%, #17100c 0 9%, transparent 21%), radial-gradient(circle at 34% 74%, #e0701f 0 9%, transparent 23%), radial-gradient(circle at 48% 52%, #17100c 0 6%, transparent 16%), #5c140c',

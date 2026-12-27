@@ -823,13 +823,16 @@ function stringed(p, bass, detail = 1) {
   const bindColor = [null, '#ffffff', body.binding?.[0] || '#f1e3bd', '#1b1b20'][bind];
   const bursts = BURSTS[index];
   const grain = p[`${pre}Grain`];
-  /** 胴の表の色。縁から中央へなめらかに変え、杢目は弦と交わる向きの細くやわらかい横じま */
+  const natural = p[`${pre}Natural`];
+  /** 胴の表の色。縁から中央へなめらかに変え、杢目は横じま、ナチュラルは縦に流れる木目を描く */
   const tone = new THREE.Color();
+  const woodTint = new THREE.Color('#7c5636');
   const stops = bursts && bursts.map(([, hex]) => new THREE.Color(hex));
   // 白やクリームのような明るい胴は、しまを弱くする
   const paint = new THREE.Color(color).convertLinearToSRGB();
   const strength = 0.299 * paint.r + 0.587 * paint.g + 0.114 * paint.b > 0.75 ? 0.25 : 1;
   const rows = detail > 1 ? 96 : 40; // 1m あたりのしまの数。引いた部屋は網目が粗いので、太く少なく
+  const cols = detail > 1 ? 120 : 52; // ナチュラル木目の縦すじの数
   const surfaceColor = (x, y) => {
     if (bursts) {
       const t = (toEdge(poly, x, y) - inner) / 0.1;
@@ -846,11 +849,25 @@ function stringed(p, bass, detail = 1) {
       const depth = strength * (0.12 + 0.88 * smooth((noise2(side * 38 + 3, Math.floor(phase) * 7.31) - 0.2) * 2));
       tone.multiplyScalar(1 + depth * Math.sign(wave) * Math.abs(wave) ** 0.7 * (wave > 0 ? 0.6 : 0.8));
     }
+    if (natural) {
+      // 縦方向に流れるアッシュ系の木目（ゆるい年輪のうねり＋細かい導管の筋）
+      const side = x + 0.011; // 中央から少しずらして自然な板取りに
+      const drift = 0.011 * Math.sin(y * 13 + side * 9) + 0.005 * (noise2(side * 16 + 4, y * 10 + 1) - 0.5);
+      const u = (side + drift) * cols;
+      const ring = 0.5 + 0.5 * Math.sin(u * PI * 0.55 + Math.cos(y * 8 + side * 14) * 1.15);
+      const fine = Math.pow(0.5 + 0.5 * Math.sin((side + drift * 0.7) * cols * 2.15 + noise2(side * 42, y * 18) * 1.6), 2.4);
+      const band = 0.5 + 0.5 * Math.sin(y * 6.5 + Math.abs(side) * 26);
+      const vein = (ring * 0.45 + fine * 0.4 + band * 0.15) * (0.55 + 0.45 * noise2(Math.floor(u) * 3.17, y * 12));
+      const amt = (0.06 + 0.22 * smooth((vein - 0.22) * 1.45)) * (strength < 0.5 ? 0.45 : 1);
+      tone.lerp(woodTint, amt);
+    }
     return tone.clone();
   };
   const height = body.arch ? (x, y) => rim + 0.001 + 0.004 * smooth((toEdge(poly, x, y) - inner) / 0.07) : () => rim + 0.001;
-  const fineness = detail > 1 ? (grain ? [0.01, 0.0034] : 0.0075) : grain ? [0.018, 0.008] : 0.015;
-  if (bursts || grain || body.arch || body.curves?.sideShade) topFace(b, poly, fineness, height, surfaceColor);
+  const fineness = detail > 1
+    ? (natural && grain ? [0.0038, 0.0038] : natural ? [0.0038, 0.01] : grain ? [0.01, 0.0034] : 0.0075)
+    : (natural && grain ? [0.0085, 0.0085] : natural ? [0.0085, 0.018] : grain ? [0.018, 0.008] : 0.015);
+  if (bursts || grain || natural || body.arch || body.curves?.sideShade) topFace(b, poly, fineness, height, surfaceColor);
   if (bind) {
     const points = bodyShape(body).getPoints(curve);
     b.add(band(points.map((v) => [v.x, v.y]), inner, rim + 0.0025), bindColor);

@@ -530,7 +530,7 @@ async function refresh() {
  *  作成画面
  * ========================================================= */
 const LIKES = ['なし', '犬の散歩', '猫', 'ケーキ', '風呂敷', '寝る', 'コーヒー', 'ラーメン', 'アイス', '読書', 'スマホ', 'カメラ', 'ゲーム機', 'サッカー', '自転車', '花', 'ギター'];
-import { INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, METALS } from './face_instrument_meta.js';
+import { INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, METALS, instrumentColorSwatches, instrumentColorOrder } from './face_instrument_meta.js';
 
 /** 調整の項目 [キーの後ろ, 名前] */
 const ADJUST = { Y: '上下', Gap: '間隔', Size: '大きさ', Rot: '角度', Stretch: '縦横', X: '左右' };
@@ -599,16 +599,20 @@ function instrumentGroups() {
   const pre = instrument;
   const names = INSTRUMENT_COLOR_NAMES;
   const colorList = (key) => FaceParts.INSTRUMENT_COLORS.slice(0, FaceParts.FIELDS[key][1] + 1);
-  const swatch = (key, title) => ({ ...colors(key, title, colorList(key)), names });
+  const isBody = pre !== 'kb';
+  const swatch = (key, title) => {
+    const raw = colorList(key);
+    return { ...colors(key, title, instrumentColorSwatches(raw, isBody)), names, order: instrumentColorOrder(raw.length, isBody) };
+  };
   const tabs = { type: 'sub', list: INSTRUMENTS, on: instrument, pick: (id) => { instrument = id; } };
   if (pre === 'kb') {
-    return [tabs, thumbs('kbShape', '形', 'thing:key'), swatch('kbColor', '色'), {
+    return [tabs, thumbs('kbShape', 'シェイプ', 'thing:key'), swatch('kbColor', '色'), {
       type: 'fine',
       groups: [swatch('kbPanel', 'パネル'), thumbs('kbStand', 'スタンド', 'thing:stand')],
     }];
   }
   const toggle = (name, title) => allowed(pre + name) && { type: 'toggle', key: pre + name, title };
-  return [tabs, thumbs(`${pre}Shape`, '形', `thing:${pre}`), swatch(`${pre}Color`, '色'), {
+  return [tabs, thumbs(`${pre}Shape`, 'シェイプ', `thing:${pre}`), swatch(`${pre}Color`, '色'), {
     type: 'fine',
     groups: [
       { type: 'thumbs', key: `${pre}Guard`, title: 'ピックガード', frame: `thing:${pre}`, close: true },
@@ -616,9 +620,9 @@ function instrumentGroups() {
       { ...colors(`${pre}Neck`, '指板', ['#d9ae72', '#4f332a']), names: ['明るい木', '濃い木'] },
       { ...colors(`${pre}Head`, 'ヘッド', ['#d9ae72', FaceParts.INSTRUMENT_COLORS[edit.parts[`${pre}Color`]], '#1f1c22']), names: ['木', '胴と同じ', '黒'] },
       // 「なし」の見本は斜めの線
-      { ...colors(`${pre}Bind`, 'フチ', ['linear-gradient(45deg, #fff 45%, #d13f3c 45% 55%, #fff 55%)', '#ffffff', '#f1e3bd', '#1b1b20']), names: ['なし', '白', 'クリーム', '黒'], close: true },
-      { ...colors(`${pre}Metal`, '金具', METALS.map((m) => m[0])), names: METALS.map((m) => m[1]), close: true },
-      toggle('Grain', '杢目'), toggle('Line', 'ライン'), pre === 'gt' && toggle('Arm', 'アーム'),
+      { ...colors(`${pre}Bind`, 'バインディング', ['linear-gradient(45deg, #fff 45%, #d13f3c 45% 55%, #fff 55%)', '#ffffff', '#f1e3bd', '#1b1b20']), names: ['なし', '白', 'クリーム', '黒'], close: true },
+      { ...colors(`${pre}Metal`, 'パーツの色', METALS.map((m) => m[0])), names: METALS.map((m) => m[1]), close: true },
+      toggle('Grain', '杢目'), toggle('Natural', 'ナチュラル'), toggle('Line', 'ライン'), pre === 'gt' && toggle('Arm', 'アーム'),
     ].filter(Boolean),
   }];
 }
@@ -840,10 +844,11 @@ function renderGroup(group) {
     })));
   }
   if (group.type === 'colors') {
+    const order = group.order || group.list.map((_, v) => v);
     return el('section', { class: 'face-group' }, head, el('div', { class: 'face-swatches' },
-      ...group.list.map((color, v) => {
+      ...order.map((v) => {
         const dot = el('span', { class: 'face-swatch__dot' });
-        dot.style.background = color;
+        dot.style.background = group.list[v];
         return pressed(group.key, v, dot, group.names?.[v] || `${group.title} ${v + 1}`, { class: 'face-swatch' });
       })));
   }

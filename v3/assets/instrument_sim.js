@@ -11,6 +11,7 @@ import {
   INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES,
   METALS, GUARD_SHAPE_NAMES, NECK_SWATCHES, NECK_NAMES, HEAD_NAMES,
   BIND_SWATCHES, BIND_NAMES, KB_STAND_NAMES,
+  instrumentColorSwatches, instrumentColorOrder,
 } from './face_instrument_meta.js';
 
 const FaceParts = window.FaceParts;
@@ -221,6 +222,7 @@ function randomize() {
     [`${pre}Bind`]: pick(`${pre}Bind`),
     [`${pre}Metal`]: pick(`${pre}Metal`),
     [`${pre}Grain`]: pick(`${pre}Grain`),
+    [`${pre}Natural`]: pick(`${pre}Natural`),
     [`${pre}Line`]: pick(`${pre}Line`),
   };
   if (pre === 'gt') changes.gtArm = pick('gtArm');
@@ -257,17 +259,18 @@ function renderTabs() {
   })));
 }
 
-function swatchGroup(title, key, list, names) {
+function swatchGroup(title, key, list, names, order = null) {
+  const ids = order || list.map((_, i) => i);
   return el('section', { class: 'isim-group' },
     el('h2', { class: 'isim-group__title', text: title }),
-    el('div', { class: 'isim-swatches' }, ...list.map((bg, i) => el('button', {
+    el('div', { class: 'isim-swatches' }, ...ids.map((i) => el('button', {
       type: 'button',
       class: 'isim-swatch',
       'aria-label': `${title}: ${names[i] || i}`,
       title: names[i] || String(i),
       'aria-pressed': String(parts[key] === i),
       on: { click: () => setParts({ [key]: i }) },
-    }, el('span', { class: 'isim-swatch__dot', style: `background:${bg}` }))))
+    }, el('span', { class: 'isim-swatch__dot', style: `background:${list[i]}` }))))
   );
 }
 
@@ -309,7 +312,7 @@ function renderPanel() {
   const colorList = (key) => FaceParts.INSTRUMENT_COLORS.slice(0, FaceParts.FIELDS[key][1] + 1);
   if (pre === 'kb') {
     panelEl.replaceChildren(
-      shapeGroup('形', 'kbShape'),
+      shapeGroup('シェイプ', 'kbShape'),
       swatchGroup('色', 'kbColor', colorList('kbColor'), INSTRUMENT_COLOR_NAMES),
       swatchGroup('パネル', 'kbPanel', colorList('kbPanel'), INSTRUMENT_COLOR_NAMES),
       chipGroup('スタンド', 'kbStand', KB_STAND_NAMES),
@@ -318,6 +321,7 @@ function renderPanel() {
   }
   const toggles = [
     ['Grain', '杢目'],
+    ['Natural', 'ナチュラル'],
     ['Line', 'ライン'],
     ...(pre === 'gt' ? [['Arm', 'アーム']] : []),
   ].filter(([name]) => allowed(pre + name)).map(([name, label]) => {
@@ -328,14 +332,14 @@ function renderPanel() {
     return el('label', { class: 'isim-toggle' }, input, el('span', { text: label }));
   });
   panelEl.replaceChildren(
-    shapeGroup('形', `${pre}Shape`),
-    swatchGroup('色', `${pre}Color`, colorList(`${pre}Color`), INSTRUMENT_COLOR_NAMES),
+    shapeGroup('シェイプ', `${pre}Shape`),
+    swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length, true)),
     chipGroup('ピックガード', `${pre}Guard`, GUARD_SHAPE_NAMES),
     swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES),
     swatchGroup('指板', `${pre}Neck`, NECK_SWATCHES, NECK_NAMES),
     swatchGroup('ヘッド', `${pre}Head`, ['#d9ae72', FaceParts.INSTRUMENT_COLORS[parts[`${pre}Color`]], '#1f1c22'], HEAD_NAMES),
-    swatchGroup('フチ', `${pre}Bind`, BIND_SWATCHES, BIND_NAMES),
-    swatchGroup('金具', `${pre}Metal`, METALS.map((m) => m[0]), METALS.map((m) => m[1])),
+    swatchGroup('バインディング', `${pre}Bind`, BIND_SWATCHES, BIND_NAMES),
+    swatchGroup('パーツの色', `${pre}Metal`, METALS.map((m) => m[0]), METALS.map((m) => m[1])),
     el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: '仕上げ・装備' }), el('div', { class: 'isim-toggles' }, ...toggles)),
   );
 }
