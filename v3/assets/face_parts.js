@@ -12,27 +12,65 @@
 
   // 項目と範囲 [最小, 最大, 初期値]。lib/face.php の FACE_FIELDS と同じ（tests/face.php が比べる）。JSON の書き方のまま直す
   const FIELDS = {
-    "shape": [0, 7, 0], "skin": [0, 7, 1], "hairFront": [0, 20, 3], "hairBack": [0, 16, 0], "hairColor": [0, 9, 1],
-    "brow": [0, 11, 1], "browColor": [0, 9, 1], "browY": [-4, 4, 0], "browGap": [-4, 4, 0], "browSize": [-4, 4, 0], "browRot": [-4, 4, 0], "browStretch": [-3, 3, 0],
+    "shape": [0, 7, 0], "skin": [0, 7, 1], "hairFront": [0, 32, 3], "hairBack": [0, 25, 0], "hairColor": [0, 16, 1], "dye": [0, 3, 0], "dyeColor": [0, 16, 4],
+    "brow": [0, 11, 1], "browColor": [0, 16, 1], "browY": [-4, 4, 0], "browGap": [-4, 4, 0], "browSize": [-4, 4, 0], "browRot": [-4, 4, 0], "browStretch": [-3, 3, 0],
     "eye": [0, 23, 0], "eyeColor": [0, 6, 0], "eyeY": [-4, 4, 0], "eyeGap": [-4, 4, 0], "eyeSize": [-4, 4, 0], "eyeRot": [-4, 4, 0], "eyeStretch": [-3, 3, 0],
     "nose": [0, 11, 1], "noseY": [-4, 4, 0], "noseSize": [-4, 4, 0],
     "mouth": [0, 19, 0], "mouthColor": [0, 5, 0], "mouthY": [-4, 4, 0], "mouthSize": [-4, 4, 0], "mouthStretch": [-3, 3, 0],
-    "beard": [0, 5, 0], "beardColor": [0, 9, 1], "beardY": [-4, 4, 0], "beardSize": [-4, 4, 0],
-    "glasses": [0, 7, 0], "glassesColor": [0, 5, 0], "glassesY": [-4, 4, 0], "glassesSize": [-4, 4, 0],
+    "beard": [0, 5, 0], "beardColor": [0, 16, 1], "beardY": [-4, 4, 0], "beardSize": [-4, 4, 0],
+    "glasses": [0, 7, 0], "glassesColor": [0, 7, 0], "lens": [0, 2, 0], "glassesY": [-4, 4, 0], "glassesSize": [-4, 4, 0],
     "mole": [0, 3, 0], "moleX": [-12, 12, 6], "moleY": [-12, 12, 2], "moleSize": [-4, 4, 0],
     "cheek": [0, 5, 0],
-    "top": [0, 9, 0], "topColor": [0, 11, 5], "bottom": [0, 5, 0], "bottomColor": [0, 11, 4], "hat": [0, 6, 0],
-    "like1": [0, 16, 0], "like2": [0, 16, 0], "like3": [0, 16, 0]
+    "top": [0, 9, 0], "topColor": [0, 11, 5], "bottom": [0, 5, 0], "bottomColor": [0, 11, 4], "hat": [0, 6, 0], "hatColor": [0, 12, 3],
+    "like1": [0, 16, 0], "like2": [0, 16, 0], "like3": [0, 16, 0],
+    "gtShape": [0, 12, 0], "gtColor": [0, 14, 3], "gtGuard": [0, 3, 2], "gtGuardColor": [0, 11, 2], "gtNeck": [0, 1, 0], "gtHead": [0, 2, 0],
+    "gtGrain": [0, 1, 0], "gtArm": [0, 1, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 2, 0],
+    "baShape": [0, 7, 0], "baColor": [0, 14, 4], "baGuard": [0, 3, 2], "baGuardColor": [0, 11, 1], "baNeck": [0, 1, 1], "baHead": [0, 2, 0],
+    "baGrain": [0, 1, 0], "baLine": [0, 1, 0], "baMetal": [0, 2, 0],
+    "kbShape": [0, 2, 0], "kbColor": [0, 11, 0], "kbPanel": [0, 11, 0], "kbStand": [0, 2, 0]
   };
 
   const LINE_W = 2.2;
+  /** 楽器の色。最後の2つは木の色と、中央から外へ濃くなる色（サンバースト） */
+  const INSTRUMENT_COLORS = ['#2b2b30', '#f4f2ee', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#b9783f', '#e0912f', '#96101f', '#2a7093', '#e0671f'];
+  /*
+   * 形ごとに合う楽器の初期値（形を選んだときに画面が入れる。利用者が自分で変えた項目は入れ替えない）。
+   * gt の形: 0 ダブルカット, 1 薄型の片側カット, 2 厚型の片側カット, 3 左右がずれた形, 4 小さめのずれた形, 5 箱に近い中空, 6 とがった2本角,
+   *          7 V 型, 8 角ばった変形, 9 丸みのあるダブルカット, 10 アコースティック, 11 短い角, 12 大きな箱型
+   * ba の形: 0 ダブルカット, 1 左右がずれた形, 2 大きなピックガード, 3 バイオリン型, 4 長い角の5弦, 5 角ばった変形, 6 曲線の形, 7 角の丸いダブルカット
+   */
+  const SHAPE_DEFAULTS = {
+    gt: [2, 1, 1, 2, 2, 1, 3, 3, 2, 0, 1, 2, 1].map((Guard, i) => ({ Guard, Arm: i === 12 ? 1 : 0, Line: i === 11 ? 1 : 0, Head: i === 11 ? 2 : 0, Neck: i === 11 || i === 12 ? 1 : 0, Metal: i === 12 ? 1 : 0 })),
+    ba: [2, 2, 2, 1, 0, 1, 0, 0].map((Guard, i) => ({ Guard, Line: 0, Head: i === 6 ? 1 : 0, Neck: 1, Metal: i === 6 ? 2 : 0 })),
+  };
+  const ACOUSTIC = 10; // gtShape。アームとラインは付けられない
+  const VIOLIN = 3;    // baShape。ラインは付けられない
+  /* 短すぎて染め分けられない髪。前髪と後ろ髪の両方がここに入るときは、染め方を「なし」にする */
+  const SHORT_FRONTS = [0, 1];
+  const SHORT_BACKS = [0, 1, 21];
+  const dyeable = (p) => !(SHORT_FRONTS.includes(p.hairFront) && SHORT_BACKS.includes(p.hairBack));
+  /** よくある髪型 [前髪, 後ろ髪]。マッシュ、センター分け、スパイラル、そのほかの順 */
+  const HAIR_STYLES = [
+    [21, 17], [22, 18], [23, 17], [24, 19],
+    [25, 20], [26, 22], [27, 21], [28, 20],
+    [29, 23], [30, 24], [31, 23], [32, 25],
+    [3, 0], [1, 0], [6, 2], [5, 9],
+  ];
   const SKINS = ['#ffe3c6', '#ffd6ae', '#f8c493', '#eaac7b', '#d49362', '#b4764a', '#8c5938', '#6b432d'];
-  const HAIRS = ['#2f2825', '#4f3729', '#7b4f2f', '#b98749', '#e4bd6e', '#b5513a', '#9b9ba2', '#e9e4da', '#4a699c', '#da7f9c'];
+  const HAIRS = ['#2f2825', '#4f3729', '#7b4f2f', '#b98749', '#e4bd6e', '#b5513a', '#9b9ba2', '#e9e4da', '#4a699c', '#da7f9c',
+    '#8d8074', '#c6a481', '#b92f3a', '#e8782c', '#46835f', '#7a54a6', '#232b47'];
   const EYES = ['#2b201d', '#6b4127', '#8a6a2c', '#35704f', '#35629c', '#636a7a', '#7e3350'];
   const MOUTHS = ['#9c4436', '#cf3f48', '#de6a85', '#d96d48', '#8c2d45', '#73402f'];
-  const GLASSES = ['#2f2a29', '#7c5130', '#bd403e', '#39609c', '#bd9334', '#939aa4'];
+  const GLASSES = ['#2f2a29', '#7c5130', '#bd403e', '#39609c', '#bd9334', '#939aa4', '#d3d7de', '#e4f0f2']; // 後ろの2つはシルバーとクリア
+  const RIMLESS = 7; // glasses。縁がないのでクリアは選べない
+  const SILVER = 6;
+  const CLEAR = 7;
+  /** 帽子の色: 黒 白 グレー ベージュ 茶 赤 ピンク オレンジ 黄 緑 青 紺 紫 */
+  const HATS = ['#35343c', '#f4f2ee', '#9a9aa4', '#e8c77d', '#8a5a3a', '#c4484a', '#e86f92', '#e8822f', '#f4c430', '#5a9457', '#4a86c8', '#3f5286', '#8660ae'];
+  /** 帽子の種類ごとの色の初期値（形を選んだときに画面が入れる） */
+  const HAT_DEFAULTS = [3, 3, 11, 0, 5, 6, 8];
   const CLOTHES = ['#3b3b42', '#f4f2ee', '#f2e6cc', '#8b939f', '#3b5176', '#6a99c8', '#709a5e', '#c5a478', '#d2534e', '#efb544', '#e794ae', '#8a6dba'];
-  const COLORS = { skin: SKINS, hairColor: HAIRS, browColor: HAIRS, beardColor: HAIRS, eyeColor: EYES, mouthColor: MOUTHS, glassesColor: GLASSES, topColor: CLOTHES, bottomColor: CLOTHES };
+  const COLORS = { hatColor: HATS, skin: SKINS, hairColor: HAIRS, browColor: HAIRS, beardColor: HAIRS, eyeColor: EYES, mouthColor: MOUTHS, glassesColor: GLASSES, topColor: CLOTHES, bottomColor: CLOTHES };
   /** 部屋で一時的に使う表情（保存しない） */
   const MOODS = {
     smile: { eye: 10, mouth: 2 },
@@ -61,6 +99,11 @@
       const v = data ? data[key] : undefined;
       out[key] = Number.isInteger(v) && v >= min && v <= max ? v : def;
     }
+    if (out.gtShape === ACOUSTIC) out.gtArm = out.gtLine = 0;
+    if (out.baShape === VIOLIN) out.baLine = 0;
+    if (!dyeable(out)) out.dye = 0;
+    if (!out.glasses) out.lens = 0;
+    if (out.glasses === RIMLESS && out.glassesColor === CLEAR) out.glassesColor = SILVER;
     return out;
   }
 
@@ -244,7 +287,7 @@
       + (p.beard === 5 ? ellipse(120, 171 + p.mouthY * 2.5, 20 * (1 + p.mouthSize * 0.09), 11, SKINS[p.skin]) : '')
       + `<g transform="translate(120 ${171 + p.mouthY * 2.5}) scale(${n(1 + p.mouthSize * 0.09)} ${n((1 + p.mouthSize * 0.09) * (1 + p.mouthStretch * 0.16))})">${MOUTH_DRAW[p.mouth](mouthColor(p))}</g>`
       + (p.beard === 2 || p.beard === 3 ? beard(p) : '')
-      + (p.glasses === 7 ? '' : eyes(p)) // サングラスの奥の目は描かない
+      + (p.glasses && p.lens === 2 ? '' : eyes(p)) // 黒いレンズの奥の目は描かない
       + mole(p)
       + pair(p, 'brow', () => BROW_DRAW[p.brow](browColor(p)), 114, 26);
     const size = opts.size ? ` width="${opts.size}" height="${opts.size}"` : '';
@@ -263,8 +306,10 @@
       else p[key] = int(min, max);
     }
     p.skin = often(0.85, [0, 1, 1, 2, 3], 'skin');
-    p.hairFront = often(0.85, [3, 3, 4, 5, 6, 7, 8, 9, 9, 10, 11, 12], 'hairFront');
-    p.hairBack = often(0.85, [0, 0, 0, 1, 2, 2, 4, 5, 6], 'hairBack');
+    p.hairFront = often(0.85, [3, 3, 4, 5, 6, 7, 8, 9, 12, 21, 22, 23, 24, 25, 27, 28, 29, 32], 'hairFront');
+    p.hairBack = often(0.85, [0, 0, 1, 2, 4, 5, 6, 17, 17, 18, 20, 20, 22], 'hairBack');
+    p.dye = rand() < 0.1 ? int(1, 3) : 0;
+    p.dyeColor = p.dye === 3 ? 0 : 4;
     p.hairColor = often(0.9, [0, 1, 1, 1, 2, 2, 3], 'hairColor');
     p.browColor = p.hairColor;
     p.beardColor = p.hairColor;
@@ -275,18 +320,25 @@
     p.mouth = often(0.85, [0, 0, 0, 1, 2, 3, 9], 'mouth');
     p.mouthColor = often(0.8, [0, 0, 2], 'mouthColor');
     p.cheek = rand() < 0.3 ? 1 : 0;
+    p.lens = rand() < 0.85 ? 0 : int(1, 2);
     if (rand() < 0.8) p.glasses = 0;
     if (rand() < 0.92) p.beard = 0;
     if (rand() < 0.9) p.mole = 0;
     if (rand() < 0.8) p.hat = 0;
+    if (rand() < 0.6) p.hatColor = HAT_DEFAULTS[p.hat];
     // 好きなもの: 1〜2こ。重ならないようにする
     p.like1 = int(1, FIELDS.like1[1]);
     p.like2 = rand() < 0.5 ? 0 : (p.like1 % FIELDS.like2[1]) + 1;
     p.like3 = 0;
-    return p;
+    // 楽器は形に合う初期値にする
+    for (const pre of ['gt', 'ba']) {
+      for (const [name, value] of Object.entries(SHAPE_DEFAULTS[pre][p[`${pre}Shape`]])) p[pre + name] = value;
+      p[`${pre}Grain`] = rand() < 0.2 ? 1 : 0;
+    }
+    return normalize(p);
   }
 
-  const FaceParts = { FIELDS, COLORS, MOODS, FACE_BOX, counts: {
+  const FaceParts = { RIMLESS, SILVER, CLEAR, HAT_DEFAULTS, dyeable, SHORT_FRONTS, SHORT_BACKS, HAIR_STYLES, FIELDS, COLORS, INSTRUMENT_COLORS, SHAPE_DEFAULTS, ACOUSTIC, VIOLIN, MOODS, FACE_BOX, counts: {
     skin: SKINS.length, brow: BROW_DRAW.length, eye: EYE_DRAW.length, nose: NOSE_DRAW.length, mouth: MOUTH_DRAW.length,
   }, mix, normalize, render, random };
 

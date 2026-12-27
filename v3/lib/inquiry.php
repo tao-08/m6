@@ -1,7 +1,46 @@
 <?php
 /**
- * 問い合わせのメール通知（contact.php・contact_guest.php で共通）
+ * 問い合わせの保存とメール通知（contact.php・contact_guest.php・api_face.php で共通）
  */
+
+const CONTACT_PER_HOUR = 5; // ログインしている人が1時間に送れる数（どの画面から送っても合わせて数える）
+
+/** 1行の入力。前後の空白を除いて1〜$max文字。改行などの制御文字は断る。だめなら null */
+function inquiry_line(mixed $in, int $max): ?string
+{
+    if (!is_string($in) || !mb_check_encoding($in, 'UTF-8')) {
+        return null;
+    }
+    $text = (string)preg_replace('/\A[\s\x{3000}]+|[\s\x{3000}]+\z/u', '', $in);
+    return $text === '' || mb_strlen($text) > $max || preg_match('/\p{Cc}/u', $text) ? null : $text;
+}
+
+/**
+ * ログインしている人の問い合わせを保存して、管理者にメールする。送りすぎなら保存せず false。
+ *   $user は require_login() / api_user() の戻り値。匿名なら user_id を残さない。
+ *   メールを送れなくても、保存できていれば true
+ */
+function inquiry_send(PDO $pdo, array $user, string $category, string $body, bool $anonymous): bool
+{
+    // 1時間より前のものは捨ててから数える。名前を出して送った分は DB でも数える（ログアウトでセッションを消されても効くように）
+    $recent = array_filter($_SESSION['contact_sent'] ?? [], fn($t) => $t > time() - 3600);
+    $st = $pdo->prepare('SELECT COUNT(*) FROM inquiry WHERE user_id = ? AND created_at > NOW() - INTERVAL 1 HOUR');
+    $st->execute([$user['user_id']]);
+    if (max(count($recent), (int)$st->fetchColumn()) >= CONTACT_PER_HOUR) {
+        return false;
+    }
+    $pdo->prepare('INSERT INTO inquiry (user_id, category, body) VALUES (?, ?, ?)')
+        ->execute([$anonymous ? null : $user['user_id'], $category, $body]);
+    $inquiryId = (int)$pdo->lastInsertId();
+    $recent[] = time();
+    $_SESSION['contact_sent'] = array_values($recent);
+
+    $sender = $anonymous ? '匿名' : "{$user['name']}（ログインID: {$user['login_id']}）";
+    if (send_inquiry_mail($pdo, $sender, $category, $body)) {
+        $pdo->prepare('UPDATE inquiry SET mailed = 1 WHERE inquiry_id = ?')->execute([$inquiryId]);
+    }
+    return true;
+}
 
 /**
  * 通知先を登録している管理者全員にメールを送る。1人以上に送れたら true

@@ -82,6 +82,14 @@ live ──< live_day ──< band >── band_member ──< member ── use
 - 勝ちのアビーは、自分の打数が少ないほど多い（`casino_billiards_pt`。12打で想定額、最大1.5倍）。対戦の降参にはこの増額を付けない
 - 跳ね返りガイドは、CPU 戦では画面のボタン、対戦では部屋を作る人が決める
 
+## 顔メーカー（face.php）
+- パーツを選んで3Dの顔を作る。作った顔は公園・スタジオ・ライブに出る。定義と検証は `lib/face.php`、API は `api_face.php`、絵と部屋は `assets/face_*.js`（three.js はトゥーンの `assets/toon/vendor/` を使う）
+- 表 `face`（`migrations/197_face.sql`）。だれの顔かは `member_id` か `name`（メンバー以外）のどちらか一方。絵は持たず、整数だけの `parts` を保存する
+- 非公開（`is_private`）の顔は、取り出す SQL の条件で作った本人以外に返さない。管理者も同じ
+- 上限は1人100体、同じ相手には10体（`FACE_MAX`・`FACE_PER_PERSON`）。上書きは作った人だけ。削除は作った人と、公開の顔は描かれた本人と管理者も
+- 好きなもののリクエストは問い合わせ（分類「要望」）に入る
+- 項目を足すときは `assets/face_parts.js` の `FIELDS` と `lib/face.php` の `FACE_FIELDS` を同時に直す（`tests/face.php` が比べる）。部屋の割り振りのテストは `node v3/tests/face.test.js`
+
 ## 集計（stats.php）
 
 - 個人: 最多出演 / 最多演奏曲数（曲が登録されていればその人が弾いた曲数、無ければバンドの曲数）/ 1日の最多掛け持ち / レパートリーの広さ / 楽器別出演数ランキング

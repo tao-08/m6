@@ -1,0 +1,36 @@
+<?php
+/** 顔メーカー（lib/face.php）の試験。run.php が読み込む */
+declare(strict_types=1);
+require_once __DIR__ . '/../lib/face.php';
+require_once __DIR__ . '/../lib/inquiry.php';
+
+echo "\n顔メーカー\n";
+
+preg_match('/const FIELDS = \{(.*?)\n  \};/s', (string)file_get_contents(__DIR__ . '/../assets/face_parts.js'), $m);
+check('顔: 項目と範囲は PHP と JS で同じ', json_decode('{' . rtrim(trim($m[1] ?? ''), ',') . '}', true), FACE_FIELDS);
+
+$base = face_parts_clean([]);
+check('顔: 足りない項目は初期値', [$base !== null, $base['shape'], $base['moleX']], [true, 0, 6]);
+check('顔: 知らない項目は捨てる', array_keys(face_parts_clean(['svg' => '<svg onload=x>', 'eye' => 3])), array_keys(FACE_FIELDS));
+check('顔: 整数でない・範囲の外は断る', [face_parts_clean(['eye' => '1']), face_parts_clean(['eye' => 1.0]), face_parts_clean(['eye' => 24]), face_parts_clean(['eye' => -1]), face_parts_clean('x')], [null, null, null, null, null]);
+$ac = face_parts_clean(['gtShape' => FACE_ACOUSTIC, 'gtArm' => 1, 'gtLine' => 1, 'baShape' => FACE_VIOLIN, 'baLine' => 1]);
+check('顔: 付けられない飾りは「なし」', [$ac['gtArm'], $ac['gtLine'], $ac['baLine']], [0, 0, 0]);
+$js = (string)file_get_contents(__DIR__ . '/../assets/face_parts.js');
+preg_match('/const SHORT_FRONTS = (\[.*?\]);/', $js, $sf);
+preg_match('/const SHORT_BACKS = (\[.*?\]);/', $js, $sb);
+check('顔: 染め分けられない髪は PHP と JS で同じ', [json_decode($sf[1] ?? '', true), json_decode($sb[1] ?? '', true)], [FACE_SHORT_FRONTS, FACE_SHORT_BACKS]);
+check('顔: 短すぎる髪の染め方は「なし」', [face_parts_clean(['hairFront' => 1, 'hairBack' => 21, 'dye' => 2])['dye'], face_parts_clean(['hairFront' => 1, 'hairBack' => 5, 'dye' => 2])['dye']], [0, 2]);
+$gl = face_parts_clean(['glasses' => FACE_RIMLESS, 'glassesColor' => FACE_CLEAR]);
+check('顔: リムレスのクリアはシルバー、眼鏡なしのレンズは透明', [$gl['glassesColor'], face_parts_clean(['lens' => 2])['lens']], [FACE_SILVER, 0]);
+$longest = array_map(static fn(array $f): int => strlen((string)$f[0]) > strlen((string)$f[1]) ? $f[0] : $f[1], FACE_FIELDS);
+check('顔: いちばん長い形でも列に収まる', strlen((string)json_encode($longest)) < 2000, true);
+
+check('顔: 名前は前後の空白を除いて20文字まで', [face_name_clean(' 　たろう　 '), face_name_clean(str_repeat('あ', 20)) !== null, face_name_clean(str_repeat('あ', 21)), face_name_clean(''), face_name_clean("a\nb"), face_name_clean(['a'])], ['たろう', true, null, null, null, null]);
+check('顔: ニックネームは空なら「なし」', [face_nickname_clean(null), face_nickname_clean(' 　'), face_nickname_clean(' れん '), face_nickname_clean(str_repeat('あ', 21)), face_nickname_clean("a\tb"), face_nickname_clean(3)], [null, null, 'れん', false, false, false]);
+check('顔: 名前の <script> と絵文字は文字のまま', [face_name_clean('<script>x</script>'), face_nickname_clean('ねこ🐱')], ['<script>x</script>', 'ねこ🐱']);
+check('顔: リクエストは1行で50文字まで', [inquiry_line(' ギター ', 50), inquiry_line(str_repeat('あ', 51), 50), inquiry_line("a\nb", 50)], ['ギター', null, null]);
+check('顔: 上限は全部で100体、同じ相手には10体', [FACE_MAX, FACE_PER_PERSON], [100, 10]);
+
+preg_match('/CREATE TABLE face \(.*?;/s', (string)file_get_contents(__DIR__ . '/../schema.sql'), $a);
+preg_match('/CREATE TABLE face \(.*?;/s', (string)file_get_contents(__DIR__ . '/../migrations/197_face.sql'), $b);
+check('顔: schema.sql と 197_face.sql の表は同じ', [isset($a[0]), $a[0] ?? ''], [true, $b[0] ?? null]);

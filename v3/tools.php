@@ -55,6 +55,8 @@ $tools = [
     ['crane', 'toys', 'クレーンゲーム', 'ぬいぐるみやお菓子をアームでつかみます。月間ランキングもあります。', 'ベータ版'],
     // ナンプレ（一人用。点数は自己ベストだけ solo_best に残り、ランキングに出る = lib/solo_game.php）
     ['nanpure', 'grid_on', 'ナンプレ', '5段階の難しさで遊べます。月間ランキングもあります。', 'ベータ版'],
+    // 顔を作って、公園・スタジオ・ライブの部屋で動かす（face.php）
+    ['face', 'face', '顔メーカー', 'パーツを選んで顔を作ります。作った顔は公園やスタジオ、ライブに登場します。', 'ベータ版'],
     // クラシックのメロディーの練習（進み具合はブラウザだけに残る = piano.php）
     ['piano', 'piano', 'ピアノ', '有名なクラシックのメロディーを練習できます。', 'ベータ版'],
     // 画面のドラムセット（個人演奏とレッスン）。記録は端末の中だけで、DB は使わない
@@ -100,7 +102,7 @@ $tabOf = [
     'tt_builder' => 'admin', 'studio' => 'admin', 'sheet_templates' => 'admin', 'band_survey' => 'admin', 'setlist_jobs' => 'admin',
     'block' => 'game', 'intro' => 'game', 'drum' => 'game', 'daifugo' => 'game',
     'music_toon' => 'game', 'casino' => 'game',
-    'chord' => 'game', 'reversi' => 'game', 'mines' => 'game', 'nanpure' => 'game', 'piano' => 'game', 'gakkiya' => 'game', 'crane' => 'game', 'billiards' => 'game',
+    'chord' => 'game', 'reversi' => 'game', 'mines' => 'game', 'nanpure' => 'game', 'piano' => 'game', 'gakkiya' => 'game', 'crane' => 'game', 'billiards' => 'game', 'face' => 'game',
 ];
 $grouped = array_fill_keys(array_keys($tabs), []);
 foreach ($tools as $t) {

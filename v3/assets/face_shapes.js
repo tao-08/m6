@@ -1,0 +1,157 @@
+/*
+ * =====================================================================
+ *  assets/face_shapes.js — 顔メーカーの3Dの形の道具（人物・持ち物・部屋で共通）
+ * =====================================================================
+ *  face_parts.js を先に読み込んでおく（window.FaceParts）。
+ * ===================================================================== */
+import * as THREE from './toon/vendor/three.module.js';
+
+export const FaceParts = window.FaceParts;
+export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+export const { clamp, lerp } = THREE.MathUtils;
+export const PI = Math.PI;
+export const DEG = PI / 180;
+
+/* 重なる所の影。黒を混ぜず、元の色を少し濃く暖かくする */
+const SHADE_TINT = [0.8, 0.66, 0.6];
+
+/* 人物と持ち物の共通の材質 */
+export const paint = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+export const meshOf = (b) => new THREE.Mesh(b.build(), paint);
+
+/* ----- 形をまとめる（描画の回数を増やさない） ----- */
+export function builder(bones = null, deep = 0) {
+  const position = [];
+  const normal = [];
+  const color = [];
+  const skin = [];
+  const index = [];
+  const c = new THREE.Color();
+  /** geo を color で足す。o.bone = 骨の名前、o.paint(面の中心) = 面ごとの色、o.shade(x,y,z) = 影の濃さ 0〜1、o.scale と o.up = 大きさと上への移動、o.matrix = 置き場所 */
+  function add(geo, hex, o = {}) {
+    let g = geo;
+    if (o.matrix) geo.applyMatrix4(o.matrix);
+    if (o.paint) { g = geo.index ? geo.toNonIndexed() : geo; }
+    if (!g.attributes.normal) g.computeVertexNormals();
+    const p = g.attributes.position;
+    const n = g.attributes.normal;
+    const base = position.length / 3;
+    const bone = bones ? bones.indexOf(o.bone) : 0;
+    const at = V();
+    for (let i = 0; i < p.count; i++) {
+      const k = o.scale || 1;
+      position.push(p.getX(i) * k, p.getY(i) * k + (o.up || 0), p.getZ(i) * k);
+      normal.push(n.getX(i), n.getY(i), n.getZ(i));
+      if (o.paint) {
+        const f = i - (i % 3);
+        at.set((p.getX(f) + p.getX(f + 1) + p.getX(f + 2)) / 3, (p.getY(f) + p.getY(f + 1) + p.getY(f + 2)) / 3, (p.getZ(f) + p.getZ(f + 1) + p.getZ(f + 2)) / 3);
+      }
+      c.set(o.paint ? o.paint(at) : hex);
+      const t = o.shade && deep ? Math.min(1, o.shade(p.getX(i), p.getY(i), p.getZ(i)) * deep) : 0;
+      const warm = SHADE_TINT.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      color.push(c.r * lerp(1, warm[0], t), c.g * lerp(1, warm[1], t), c.b * lerp(1, warm[2], t));
+      skin.push(bone);
+    }
+    if (g.index) for (const i of g.index.array) index.push(base + i);
+    else for (let i = 0; i < p.count; i++) index.push(base + i);
+    if (g !== geo) g.dispose();
+    geo.dispose();
+  }
+  function build() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+    if (bones) {
+      g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skin.flatMap((b) => [b, 0, 0, 0]), 4));
+      g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skin.flatMap(() => [1, 0, 0, 0]), 4));
+    }
+    g.setIndex(index);
+    return g;
+  }
+  return { add, build };
+}
+
+/* ----- 形の道具 ----- */
+/* 分割の細かさ。1人を大きく映すときだけ上げる（部屋の人は 1 のまま） */
+let fine = 1;
+export const setDetail = (k) => { fine = k; };
+export const sphere = (at, rx, ry = rx, rz = rx, w = 10, h = 8) => new THREE.SphereGeometry(1, w * fine, h * fine).scale(rx, ry, rz).translate(at.x, at.y, at.z);
+/** a から b への、両端が丸い筒。ra・rb は太さ */
+export function limb(a, b, ra, rb = ra, sides = 8) {
+  const len = a.distanceTo(b);
+  const pts = [];
+  const n = 3 * fine;
+  for (let i = 0; i <= n; i++) { const t = -PI / 2 + (PI / 2) * i / n; pts.push(new THREE.Vector2(Math.cos(t) * ra, Math.sin(t) * ra)); }
+  for (let i = 0; i <= n; i++) { const t = (PI / 2) * i / n; pts.push(new THREE.Vector2(Math.cos(t) * rb, len + Math.sin(t) * rb)); }
+  const g = new THREE.LatheGeometry(pts, sides * fine);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()));
+  return g.translate(a.x, a.y, a.z);
+}
+export const lathe = (profile, sides = 18, depth = 1, start = 0, length = PI * 2) =>
+  new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), sides * fine, start, length).scale(1, 1, depth);
+export const tube = (points, radius, closed = false, segments = 16) =>
+  new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, closed), segments * fine, radius, 4 * fine, closed);
+export const box = (x, y, z, at = V()) => new THREE.BoxGeometry(x, y, z).translate(at.x, at.y, at.z);
+export const darker = (hex, t = 0.2) => FaceParts.mix(hex, '#2a140e', t);
+
+/** 格子の点から面を作る。point(u, v)（0〜1） */
+export const grid = (nu, nv, point, uv = null) => {
+  const g = mesh(nu * fine, nv * fine, point, uv);
+  g.userData.across = nu * fine + 1; // 横に並ぶ点の数
+  return g;
+};
+function mesh(nu, nv, point, uv) {
+  const pos = [];
+  const uvs = [];
+  const idx = [];
+  for (let j = 0; j <= nv; j++) {
+    for (let i = 0; i <= nu; i++) {
+      const p = point(i / nu, j / nv);
+      pos.push(p.x, p.y, p.z);
+      if (uv) uvs.push(...uv(p));
+    }
+  }
+  for (let j = 0; j < nv; j++) {
+    for (let i = 0; i < nu; i++) {
+      const a = j * (nu + 1) + i;
+      idx.push(a, a + nu + 1, a + 1, a + 1, a + nu + 1, a + nu + 2);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+
+/** 太さが変わる束（髪の房・しっぽ）。points を通る曲線のまわりに、radius(0〜1) の太さで面を張る */
+export function strand(points, radius, sides = 8, steps = 12) {
+  const curve = new THREE.CatmullRomCurve3(points);
+  const rows = steps * fine;
+  const frames = curve.computeFrenetFrames(rows, false);
+  return mesh(sides * fine, rows, (u, v) => {
+    const i = Math.round(v * rows);
+    const a = u * PI * 2;
+    return curve.getPointAt(v).addScaledVector(frames.normals[i], Math.cos(a) * radius(v)).addScaledVector(frames.binormals[i], Math.sin(a) * radius(v));
+  }, null);
+}
+/** 平らな輪郭（[x, y] の並び）に厚みを付ける。smooth なら角を丸くつなぐ */
+export function outline(points, smooth) {
+  const shape = new THREE.Shape();
+  shape.moveTo(points[0][0], points[0][1]);
+  const rest = points.slice(1).concat([points[0]]).map(([x, y]) => new THREE.Vector2(x, y));
+  if (smooth) shape.splineThru(rest);
+  else rest.forEach((p) => shape.lineTo(p.x, p.y));
+  return shape;
+}
+export const slab = (shape, depth, z = 0, bevel = 0.008) => new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: fine, curveSegments: 4 * fine }).translate(0, 0, z - depth / 2);
+export const cylinder = (rt, rb, h, at = V(), sides = 12) => new THREE.CylinderGeometry(rt, rb, h, sides * fine).translate(at.x, at.y, at.z);
+/** a から b への丸い棒 */
+export function rod(a, b, r, sides = 6) {
+  const g = new THREE.CylinderGeometry(r, r, a.distanceTo(b), sides);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()));
+  return g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+}

@@ -1,0 +1,262 @@
+<?php
+/**
+ * =====================================================================
+ *  lib/face.php — 顔メーカー（face.php・api_face.php）の定義・検証・DB
+ * =====================================================================
+ *  顔は整数だけの parts で持つ。SVG や絵はブラウザから受け取らない（絵は assets/face_*.js が parts から作る）。
+ *  非公開の顔（is_private = 1）は作った本人にしか返さない。取り出す SQL の条件で除く。
+ * =====================================================================
+ */
+declare(strict_types=1);
+
+const FACE_MAX = 100;      // 1人が保存できる数（非公開も数える）
+const FACE_PER_PERSON = 10; // 1人が同じ相手（メンバーか、メンバー以外の同じ名前）に作れる数
+const FACE_PAGE = 24;      // 一覧を一度に返す数
+const FACE_FETCH_MAX = 30; // 一度に取り出せる数
+const FACE_NAME_MAX = 20;  // メンバー以外の名前とニックネームの長さ
+/* 短すぎて染め分けられない髪（assets/face_parts.js の SHORT_FRONTS・SHORT_BACKS と同じ） */
+const FACE_SHORT_FRONTS = [0, 1];
+const FACE_SHORT_BACKS = [0, 1, 21];
+const FACE_RIMLESS = 7;    // glasses のリムレス。クリアの縁は選べず、シルバーにする
+const FACE_SILVER = 6;
+const FACE_CLEAR = 7;
+const FACE_ACOUSTIC = 10;  // gtShape のアコースティック
+const FACE_VIOLIN = 3;     // baShape のバイオリン型
+
+/** 項目 => [最小, 最大, 初期値]。assets/face_parts.js の FIELDS と同じにする（tests/face.php が確かめる） */
+const FACE_FIELDS = [
+    'shape' => [0, 7, 0], 'skin' => [0, 7, 1], 'hairFront' => [0, 32, 3], 'hairBack' => [0, 25, 0],
+    'hairColor' => [0, 16, 1], 'dye' => [0, 3, 0], 'dyeColor' => [0, 16, 4], 'brow' => [0, 11, 1], 'browColor' => [0, 16, 1], 'browY' => [-4, 4, 0],
+    'browGap' => [-4, 4, 0], 'browSize' => [-4, 4, 0], 'browRot' => [-4, 4, 0], 'browStretch' => [-3, 3, 0],
+    'eye' => [0, 23, 0], 'eyeColor' => [0, 6, 0], 'eyeY' => [-4, 4, 0], 'eyeGap' => [-4, 4, 0],
+    'eyeSize' => [-4, 4, 0], 'eyeRot' => [-4, 4, 0], 'eyeStretch' => [-3, 3, 0], 'nose' => [0, 11, 1],
+    'noseY' => [-4, 4, 0], 'noseSize' => [-4, 4, 0], 'mouth' => [0, 19, 0], 'mouthColor' => [0, 5, 0],
+    'mouthY' => [-4, 4, 0], 'mouthSize' => [-4, 4, 0], 'mouthStretch' => [-3, 3, 0], 'beard' => [0, 5, 0],
+    'beardColor' => [0, 16, 1], 'beardY' => [-4, 4, 0], 'beardSize' => [-4, 4, 0], 'glasses' => [0, 7, 0],
+    'glassesColor' => [0, 7, 0], 'lens' => [0, 2, 0], 'glassesY' => [-4, 4, 0], 'glassesSize' => [-4, 4, 0], 'mole' => [0, 3, 0],
+    'moleX' => [-12, 12, 6], 'moleY' => [-12, 12, 2], 'moleSize' => [-4, 4, 0], 'cheek' => [0, 5, 0],
+    'top' => [0, 9, 0], 'topColor' => [0, 11, 5], 'bottom' => [0, 5, 0], 'bottomColor' => [0, 11, 4],
+    'hat' => [0, 6, 0], 'hatColor' => [0, 12, 3], 'like1' => [0, 16, 0], 'like2' => [0, 16, 0], 'like3' => [0, 16, 0],
+    'gtShape' => [0, 12, 0], 'gtColor' => [0, 14, 3], 'gtGuard' => [0, 3, 2], 'gtGuardColor' => [0, 11, 2],
+    'gtNeck' => [0, 1, 0], 'gtHead' => [0, 2, 0], 'gtGrain' => [0, 1, 0], 'gtArm' => [0, 1, 0],
+    'gtLine' => [0, 1, 0], 'gtMetal' => [0, 2, 0], 'baShape' => [0, 7, 0], 'baColor' => [0, 14, 4],
+    'baGuard' => [0, 3, 2], 'baGuardColor' => [0, 11, 1], 'baNeck' => [0, 1, 1], 'baHead' => [0, 2, 0],
+    'baGrain' => [0, 1, 0], 'baLine' => [0, 1, 0], 'baMetal' => [0, 2, 0], 'kbShape' => [0, 2, 0],
+    'kbColor' => [0, 11, 0], 'kbPanel' => [0, 11, 0], 'kbStand' => [0, 2, 0],
+];
+
+/** 送られた parts を検証する。知らないキーは捨て、足りないキーは初期値。整数でない・範囲の外なら null */
+function face_parts_clean(mixed $in): ?array
+{
+    if (!is_array($in)) {
+        return null;
+    }
+    $out = [];
+    foreach (FACE_FIELDS as $key => [$min, $max, $def]) {
+        $v = array_key_exists($key, $in) ? $in[$key] : $def;
+        if (!is_int($v) || $v < $min || $v > $max) {
+            return null;
+        }
+        $out[$key] = $v;
+    }
+    // 形によって付けられない飾りは「なし」にそろえる（face_parts.js の normalize と同じ）
+    if (in_array($out['hairFront'], FACE_SHORT_FRONTS, true) && in_array($out['hairBack'], FACE_SHORT_BACKS, true)) {
+        $out['dye'] = 0;
+    }
+    if ($out['glasses'] === 0) {
+        $out['lens'] = 0;
+    }
+    if ($out['glasses'] === FACE_RIMLESS && $out['glassesColor'] === FACE_CLEAR) {
+        $out['glassesColor'] = FACE_SILVER;
+    }
+    if ($out['gtShape'] === FACE_ACOUSTIC) {
+        $out['gtArm'] = $out['gtLine'] = 0;
+    }
+    if ($out['baShape'] === FACE_VIOLIN) {
+        $out['baLine'] = 0;
+    }
+    return $out;
+}
+
+/** メンバー以外の名前。前後の空白を除いて1〜FACE_NAME_MAX文字。改行などの制御文字は断る。だめなら null */
+function face_name_clean(mixed $in): ?string
+{
+    if (!is_string($in) || !mb_check_encoding($in, 'UTF-8')) {
+        return null;
+    }
+    $name = (string)preg_replace('/\A[\s\x{3000}]+|[\s\x{3000}]+\z/u', '', $in);
+    return $name === '' || mb_strlen($name) > FACE_NAME_MAX || preg_match('/\p{Cc}/u', $name) ? null : $name;
+}
+
+/** ニックネーム。null か空は「なし」。だめなら false */
+function face_nickname_clean(mixed $in): string|null|false
+{
+    if ($in === null) {
+        return null;
+    }
+    if (!is_string($in) || !mb_check_encoding($in, 'UTF-8')) {
+        return false;
+    }
+    if (preg_replace('/[\s\x{3000}]+/u', '', $in) === '') {
+        return null;
+    }
+    return face_name_clean($in) ?? false;
+}
+
+/** 表があるか（まだ migrations/197_face.sql を流していないサーバーでも画面を壊さない） */
+function face_ready(PDO $pdo): bool
+{
+    try {
+        $pdo->query('SELECT 1 FROM face LIMIT 1');
+        return true;
+    } catch (PDOException $e) {
+        if ($e->getCode() === '42S02') {
+            return false;
+        }
+        throw $e;
+    }
+}
+
+/** 本人に見える顔だけにする条件（利用者の番号を1つ渡す） */
+const FACE_VISIBLE = '(f.is_private = 0 OR f.user_id = ?)';
+
+/** 画面に渡す形の顔。$where と $order はコードの固定の文字列だけ（値は $params で渡す） */
+function face_rows(PDO $pdo, int $userId, string $where, array $params, string $order = 'f.face_id DESC', ?int $limit = null, int $offset = 0): array
+{
+    $st = $pdo->prepare('SELECT f.face_id, f.user_id, f.member_id, f.name, f.nickname, f.parts, f.is_private,
+            m.name AS member_name, COALESCE(u.game_name, u.name) AS author
+        FROM face f
+        JOIN user_account u ON u.user_id = f.user_id
+        LEFT JOIN member m ON m.member_id = f.member_id
+        WHERE ' . FACE_VISIBLE . " AND $where
+        ORDER BY $order" . ($limit === null ? '' : ' LIMIT ' . $limit . ' OFFSET ' . $offset));
+    $st->execute([$userId, ...$params]);
+    return array_map(static fn(array $r): array => [
+        'id' => (int)$r['face_id'],
+        'member' => $r['member_id'] === null ? null : (int)$r['member_id'],
+        'name' => (string)($r['member_name'] ?? $r['name']),
+        'nickname' => $r['nickname'] === null ? null : (string)$r['nickname'],
+        'parts' => face_parts_clean(json_decode((string)$r['parts'], true)) ?? face_parts_clean([]),
+        'author' => (string)$r['author'],
+        'private' => (bool)$r['is_private'],
+        'mine' => (int)$r['user_id'] === $userId,
+    ], $st->fetchAll(PDO::FETCH_ASSOC));
+}
+
+/** face_rows と同じ条件の数 */
+function face_count(PDO $pdo, int $userId, string $where, array $params): int
+{
+    $st = $pdo->prepare('SELECT COUNT(*) FROM face f LEFT JOIN member m ON m.member_id = f.member_id WHERE ' . FACE_VISIBLE . " AND $where");
+    $st->execute([$userId, ...$params]);
+    return (int)$st->fetchColumn();
+}
+
+/** 本人に見える顔を1つ。無い・見えないは null（区別しない） */
+function face_find(PDO $pdo, int $userId, int $faceId): ?array
+{
+    return face_rows($pdo, $userId, 'f.face_id = ?', [$faceId])[0] ?? null;
+}
+
+/**
+ * 部屋に出る人の一覧。公開の顔だけ。退会した人は出さない。
+ * 返り値: members = [{m, faces:[face_id], role}]（role = いちばん多く担当した楽器）、others = [{name, faces}]（メンバー以外）、
+ * nicks = {face_id: ニックネーム}、ramen = [face_id]
+ */
+function face_index(PDO $pdo): array
+{
+    $rows = $pdo->query('SELECT f.face_id, f.member_id, f.name, f.nickname, f.parts FROM face f
+        LEFT JOIN member m ON m.member_id = f.member_id
+        WHERE f.is_private = 0 AND (f.member_id IS NULL OR m.retired = 0)
+        ORDER BY f.face_id')->fetchAll(PDO::FETCH_ASSOC);
+    $members = [];
+    $others = [];
+    $nicks = [];
+    $ramen = [];
+    foreach ($rows as $r) {
+        if ($r['nickname'] !== null) {
+            $nicks[(int)$r['face_id']] = (string)$r['nickname'];
+        }
+        $p = json_decode((string)$r['parts'], true);
+        if (is_array($p) && in_array(7, [$p['like1'] ?? 0, $p['like2'] ?? 0, $p['like3'] ?? 0], true)) {
+            $ramen[] = (int)$r['face_id'];
+        }
+        if ($r['member_id'] === null) {
+            $others[(string)$r['name']][] = (int)$r['face_id'];
+        } else {
+            $members[(int)$r['member_id']][] = (int)$r['face_id'];
+        }
+    }
+    $roles = [];
+    if ($members) {
+        $in = implode(',', array_fill(0, count($members), '?'));
+        $st = $pdo->prepare("SELECT member_id, instrument_id FROM band_member WHERE member_id IN ($in)
+            GROUP BY member_id, instrument_id ORDER BY member_id, COUNT(*) DESC, instrument_id");
+        $st->execute(array_keys($members));
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $roles[(int)$r['member_id']] ??= (int)$r['instrument_id'];
+        }
+    }
+    return [
+        'nicks' => (object)$nicks, // face_id => ニックネーム（呼ぶ人を探すため）
+        'ramen' => $ramen,         // 好きなものがラーメンの顔
+        'members' => array_map(static fn(int $m, array $faces): array => ['m' => $m, 'faces' => $faces, 'role' => $roles[$m] ?? null], array_keys($members), $members),
+        // 数字だけの名前は配列のキーが int になるので文字に戻す
+        'others' => array_map(static fn($name, array $faces): array => ['name' => (string)$name, 'faces' => $faces], array_keys($others), $others),
+    ];
+}
+
+/**
+ * シークレットルーム: 自分の非公開の顔の番号すべてと、自分自身の1体。非公開の顔が無ければ空。
+ * 自分自身は、自分に紐づくメンバーの顔。非公開の中に自分の顔があればそれがそうなので足さない。
+ * 無ければ自分が作った版（新しい順）、それも無ければほかの人の公開の版
+ */
+function face_secret(PDO $pdo, int $userId, ?int $memberId): array
+{
+    $st = $pdo->prepare('SELECT face_id, member_id FROM face WHERE user_id = ? AND is_private = 1 ORDER BY face_id DESC');
+    $st->execute([$userId]);
+    $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+    if (!$rows) {
+        return ['ids' => [], 'self' => null];
+    }
+    $ids = array_map(static fn(array $r): int => (int)$r['face_id'], $rows);
+    if ($memberId === null) {
+        return ['ids' => $ids, 'self' => null];
+    }
+    foreach ($rows as $r) {
+        if ((int)$r['member_id'] === $memberId) {
+            return ['ids' => $ids, 'self' => (int)$r['face_id']];
+        }
+    }
+    $self = face_rows($pdo, $userId, 'f.member_id = ?', [$memberId], '(f.user_id = ' . $userId . ') DESC, f.face_id DESC', 1)[0]['id'] ?? null;
+    return ['ids' => $self === null ? $ids : [$self, ...$ids], 'self' => $self];
+}
+
+/**
+ * 新しい顔を保存して番号を返す。上限に当たったら 'all'（FACE_MAX）か 'person'（FACE_PER_PERSON）。
+ * 同時に送られても超えないように、利用者の行をロックしてから数える
+ */
+function face_create(PDO $pdo, int $userId, ?int $memberId, ?string $name, ?string $nickname, array $parts, bool $private): int|string
+{
+    $pdo->beginTransaction();
+    try {
+        $pdo->prepare('SELECT user_id FROM user_account WHERE user_id = ? FOR UPDATE')->execute([$userId]);
+        $same = $memberId !== null ? 'member_id = ?' : 'name = ?';
+        $st = $pdo->prepare("SELECT COUNT(*), COALESCE(SUM($same), 0) FROM face WHERE user_id = ? FOR UPDATE");
+        $st->execute([$memberId ?? $name, $userId]);
+        [$all, $person] = array_map('intval', $st->fetch(PDO::FETCH_NUM));
+        if ($all >= FACE_MAX || $person >= FACE_PER_PERSON) {
+            $pdo->rollBack();
+            return $all >= FACE_MAX ? 'all' : 'person';
+        }
+        $pdo->prepare('INSERT INTO face (user_id, member_id, name, nickname, parts, is_private) VALUES (?, ?, ?, ?, ?, ?)')
+            ->execute([$userId, $memberId, $name, $nickname, json_encode($parts), (int)$private]);
+        $id = (int)$pdo->lastInsertId();
+        $pdo->commit();
+        return $id;
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+}

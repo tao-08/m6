@@ -18,7 +18,6 @@ require __DIR__ . '/lib/inquiry.php';
 $user = require_login();
 $pdo = db();
 
-const CONTACT_PER_HOUR = 5;
 const CONTACT_CATEGORIES = ['要望', '不具合の報告', 'データの間違い', 'その他'];
 
 $category = '';
@@ -30,29 +29,13 @@ if (is_post()) {
     $body = trim((string)($_POST['body'] ?? ''));
     $anonymous = ($_POST['anonymous'] ?? '') === '1';
 
-    // 1時間より前のものは捨ててから数える。名前を出して送った分は DB でも数える（ログアウトでセッションを消されても効くように）
-    $recent = array_filter($_SESSION['contact_sent'] ?? [], fn($t) => $t > time() - 3600);
-    $st = $pdo->prepare('SELECT COUNT(*) FROM inquiry WHERE user_id = ? AND created_at > NOW() - INTERVAL 1 HOUR');
-    $st->execute([$user['user_id']]);
-    $sentCount = max(count($recent), (int)$st->fetchColumn());
-
     if (!in_array($category, CONTACT_CATEGORIES, true)) {
         flash('種類を選んでください', 'error');
     } elseif ($body === '' || mb_strlen($body) > 2000) {
         flash('内容は1〜2000文字で入力してください', 'error');
-    } elseif ($sentCount >= CONTACT_PER_HOUR) {
+    } elseif (!inquiry_send($pdo, $user, $category, $body, $anonymous)) {
         flash('送信回数が多すぎます。しばらくたってからもう一度送ってください', 'error');
     } else {
-        $pdo->prepare('INSERT INTO inquiry (user_id, category, body) VALUES (?, ?, ?)')
-            ->execute([$anonymous ? null : $user['user_id'], $category, $body]);
-        $inquiryId = (int)$pdo->lastInsertId();
-        $recent[] = time();
-        $_SESSION['contact_sent'] = array_values($recent);
-
-        $sender = $anonymous ? '匿名' : "{$user['name']}（ログインID: {$user['login_id']}）";
-        if (send_inquiry_mail($pdo, $sender, $category, $body)) {
-            $pdo->prepare('UPDATE inquiry SET mailed = 1 WHERE inquiry_id = ?')->execute([$inquiryId]);
-        }
         // 意図的な口調。直さない（ui-wording の対象外）
         flash('送信しました。お寄せいただきありがとうございます！');
         redirect('contact');

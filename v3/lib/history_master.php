@@ -47,7 +47,7 @@ const CHANGE_MASTERS = [
         // 統合（merge_members）で付け替わるものを全部持つ。song_performer は band_member を参照するので、後に入れる
         'rows' => ['member_role' => 'member_id', 'band_member' => 'member_id', 'band_check_member' => 'member_id', 'song_performer' => 'member_id',
             'member_favorite_album' => 'member_id'],
-        'ids' => ['user_account' => ['member_id', 'user_id']],
+        'ids' => ['user_account' => ['member_id', 'user_id'], 'face' => ['member_id', 'face_id']],
         'light' => ['member_role'], // 軽い記録（プロフィールの編集など）でも持つ付いているもの
         'restore' => true, // スケジュール・アンケートの閲覧など、統合で元から消えているものは戻らない
     ],
@@ -310,9 +310,16 @@ function change_master_snapshot(PDO $pdo, string $type, int $id, bool $light = f
         if ($light) {
             continue;
         }
-        $q = $pdo->prepare("SELECT `$idCol` FROM `$table` WHERE `$fk` = ? ORDER BY `$idCol`");
-        $q->execute([$id]);
-        $data[$table] = array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
+        try {
+            $q = $pdo->prepare("SELECT `$idCol` FROM `$table` WHERE `$fk` = ? ORDER BY `$idCol`");
+            $q->execute([$id]);
+            $data[$table] = array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
+        } catch (PDOException $e) {
+            if ($e->getCode() !== '42S02') { // まだ作っていない表（顔メーカー）
+                throw $e;
+            }
+            $data[$table] = [];
+        }
     }
     return $data;
 }
@@ -441,7 +448,8 @@ function change_master_diff(PDO $pdo, string $type, ?array $now, array $before):
         return $list ? count($list) . ' 件' : '';
     };
     foreach (array_keys(($def['rows'] ?? []) + ($def['ids'] ?? [])) as $table) {
-        if (!array_key_exists($table, $before)) {
+        // 顔は、非公開のものがあることも分からないように、数も出さない（元に戻すためだけに持つ）
+        if ($table === 'face' || !array_key_exists($table, $before)) {
             continue;
         }
         $add($type === 'member' && $table === 'member_role' ? '係' : CHANGE_MASTER_CHILD_LABELS[$table], $names($table, $now[$table] ?? []), $names($table, $before[$table]));

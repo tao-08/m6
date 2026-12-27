@@ -1,0 +1,160 @@
+/* 顔メーカー（face.php） */
+.face-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: -1px; }
+.face-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.face-rooms { margin: 0; position: static; min-width: 0; }
+.face-bar .btn { flex: none; }
+.face-error { color: var(--danger); font-size: var(--fs-sm); font-weight: 700; margin: 0 0 8px; }
+
+/* 3D を映す枠。中の canvas は枠いっぱいに広げる */
+.face-stage { position: relative; width: 100%; overflow: hidden; border-radius: var(--r-lg); background: var(--surface-2); }
+.face-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.face-stage[data-stage="room"] { height: 70vh; height: 70svh; min-height: 420px; max-height: 660px; cursor: pointer; }
+.face-stage__center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1; }
+.face-stage__next, .face-stage__self { position: absolute; right: 10px; bottom: 10px; z-index: 1; background: var(--surface); }
+.face-stage__self { right: 56px; }
+.face-flat { width: 100%; height: 100%; object-fit: contain; }
+
+/* 部屋にいる人の一覧。ふだんは隠し、キーボードで移ってきたときと 3D が使えないときに出す */
+.face-people { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.face-app:not(.is-flat) .face-people:not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.face-app.is-flat .face-stage[data-stage="room"] { height: auto; min-height: 120px; }
+
+.face-search { display: flex; margin-bottom: 8px; max-width: 320px; }
+.face-more { display: flex; justify-content: center; margin-top: 10px; }
+.face-card__nick { font-size: var(--fs-2xs); color: var(--muted); max-width: 100%; overflow-wrap: anywhere; }
+.face-detail__nick { font-size: var(--fs-sm); color: var(--muted); font-weight: 600; margin-left: 8px; }
+.face-options--inst { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+.face-options--inst .face-option img { width: 84px; height: 84px; }
+.face-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+.face-card { position: relative; display: grid; gap: 4px; align-content: start; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 6px; min-width: 0; }
+.face-card__open { display: grid; justify-items: center; gap: 2px; border: 0; background: none; padding: 0; font: inherit; color: inherit; min-width: 0; }
+button.face-card__open { cursor: pointer; }
+.face-card__open img { width: 100%; height: auto; aspect-ratio: 6 / 7; object-fit: contain; }
+.face-card__name { font-size: var(--fs-sm); font-weight: 800; max-width: 100%; overflow-wrap: anywhere; }
+.face-card__lock { position: absolute; top: 8px; right: 8px; color: var(--muted); }
+.face-card__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.face-detail { width: min(640px, calc(100vw - 24px)); max-height: 88dvh; overflow: auto; overscroll-behavior: contain; }
+.face-detail__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.face-detail__head .modal__title { margin: 0; overflow-wrap: anywhere; min-width: 0; }
+
+/* 作成画面: スマホは画面いっぱい。上にプレビュー、真ん中の一覧だけが縦に動き、下に保存 */
+.face-editor { display: grid; grid-template-rows: auto minmax(150px, 38%) auto minmax(0, 1fr) auto; grid-template-areas: "top" "view" "cats" "panel" "tools"; gap: 6px; }
+.face-editor__top { grid-area: top; display: flex; align-items: center; gap: 8px; }
+.face-editor__who { flex: 1; min-width: 0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.face-stage--preview { grid-area: view; min-height: 0; cursor: grab; touch-action: pan-y; }
+.face-cats { grid-area: cats; min-width: 0; }
+.face-cats__tabs { position: static; width: auto; margin: 0; box-shadow: none; scrollbar-width: none; }
+.face-panel { grid-area: panel; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+.face-panel > * { flex: none; }
+.face-tools { grid-area: tools; display: flex; align-items: center; gap: 8px; }
+.face-tools__save { flex: 1; min-height: 44px; justify-content: center; }
+.face-sub { width: max-content; max-width: 100%; margin: 0; position: static; box-shadow: none; }
+.face-group__title { font-size: var(--fs-xs); color: var(--muted); margin: 0 0 6px; }
+.face-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
+.face-options--like { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+.face-option { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 72px; padding: 2px; border: 2px solid var(--border); border-radius: var(--r-md); background: var(--surface); color: inherit; font: inherit; font-size: var(--fs-2xs); font-weight: 700; cursor: pointer; touch-action: manipulation; }
+.face-option img { width: 64px; height: 64px; object-fit: contain; }
+.face-option[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.face-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.face-swatch { width: 44px; height: 44px; padding: 4px; border: 2px solid transparent; border-radius: 50%; background: none; cursor: pointer; touch-action: manipulation; }
+.face-swatch[aria-pressed="true"] { border-color: var(--accent); }
+.face-swatch__dot { display: block; width: 100%; height: 100%; border-radius: 50%; border: 1px solid var(--border); }
+.face-step { display: flex; align-items: center; gap: 12px; user-select: none; -webkit-user-select: none; }
+.face-step__title { font-size: var(--fs-sm); font-weight: 700; min-width: 3.5em; }
+.face-step output { min-width: 2em; text-align: center; font-variant-numeric: tabular-nums; }
+.face-app .face-step .icon-btn { width: 72px; border-radius: var(--r-full); touch-action: manipulation; -webkit-touch-callout: none; }
+.face-toggle { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
+.face-toggle span { min-width: 4em; }
+.face-toggle input { width: 24px; height: 24px; accent-color: var(--accent); }
+.face-fine { margin: 0; }
+.face-fine__body { display: grid; gap: 14px; padding: 0 16px 16px; }
+
+.face-picture img { display: block; max-width: 100%; max-height: 60dvh; margin: 0 auto; -webkit-touch-callout: default; }
+.face-picture .btn { min-height: 44px; }
+
+/* 保存の画面。キーボードが出ても隠れないように上に寄せる */
+.face-save { margin-top: 6svh; max-height: 88svh; overflow: auto; }
+.face-who { display: grid; gap: 10px; }
+.face-who .field input { width: 100%; font-size: var(--fs-lg); }
+.face-who__other { justify-self: start; min-height: 44px; }
+.face-who__other[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+.face-save .form-actions .btn { min-height: 44px; min-width: 120px; justify-content: center; }
+.face-search input { font-size: var(--fs-lg); }
+
+/* 押す所は 44px 以上 */
+.face-app .icon-btn { width: 44px; height: 44px; }
+.face-app .tab { min-height: 44px; align-items: center; }
+.face-bar .btn, .face-people .btn { min-height: 44px; }
+
+@media (max-width: 899px) {
+  html.face-editing { overflow: hidden; overscroll-behavior: none; }
+  .face-editor:not([hidden]) { position: fixed; inset: 0; z-index: 40; height: 100dvh; background: var(--bg);
+    padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+  .face-bar { gap: 6px; }
+  .face-rooms .tab { padding: 8px 10px; flex: none; }
+  .face-rooms { scrollbar-width: none; }
+  .face-bar__new { width: 44px; padding: 0; justify-content: center; }
+  .face-bar__new span:not(.icon) { display: none; }
+  .face-stage[data-stage="room"] { height: calc(100svh - 200px); min-height: 360px; max-height: none; }
+  .face-cats__tabs { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); padding-right: 36px; }
+}
+
+/* 横持ちのスマホ: 左にプレビュー、右に選ぶ所 */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 899px) {
+  .face-editor:not([hidden]) { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "top cats" "view panel" "view panel" "tools panel"; }
+  .face-stage[data-stage="room"] { height: calc(100svh - 130px); min-height: 220px; }
+}
+
+@media (min-width: 900px) {
+  .face-editor:not([hidden]) { height: calc(100vh - 130px); min-height: 520px; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "top top" "view cats" "view panel" "tools panel"; column-gap: 18px; }
+  .face-cats__tabs { flex-wrap: wrap; overflow: visible; border-radius: var(--r-lg); }
+}
+.face-editor[hidden] { display: none; }
+
+/* ----- 写真 ----- */
+.face-stage__camera { position: absolute; right: 10px; top: 10px; z-index: 1; width: 44px; height: 44px; background: var(--surface); }
+html.face-shooting { overflow: hidden; overscroll-behavior: none; }
+.face-camera, .face-shot { position: fixed; left: 0; top: 0; z-index: 35; width: 100%; height: 100vh; height: 100dvh; background: var(--bg, #000); overscroll-behavior: contain; }
+.face-camera[hidden], .face-shot[hidden] { display: none; }
+.face-camera__view { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
+.face-camera__view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.face-camera__view.is-shot::after { content: ''; position: absolute; inset: 0; background: #fff; animation: face-shutter var(--t-slow) ease-out forwards; pointer-events: none; }
+@keyframes face-shutter { from { opacity: .9; } to { opacity: 0; } }
+.face-camera .icon-btn { width: 48px; height: 48px; background: var(--surface); }
+.face-camera__close { position: absolute; left: max(12px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); }
+.face-camera__call { position: absolute; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); }
+.face-camera__bar { position: absolute; left: 0; right: 0; bottom: max(16px, env(safe-area-inset-bottom)); display: flex; justify-content: center; align-items: center; gap: 28px; pointer-events: none; }
+.face-camera__bar > * { pointer-events: auto; }
+.face-camera__shutter { width: 72px; height: 72px; border-radius: var(--r-full); border: 4px solid #fff; background: var(--accent); color: #fff; box-shadow: var(--shadow); cursor: pointer; }
+.face-camera__shutter .icon { font-size: 30px; }
+
+.face-shot { display: flex; flex-direction: column; gap: 8px; box-sizing: border-box;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+.face-shot__preview { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+.face-shot__tools { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 480px; margin: 0 auto; }
+.face-shot__frames { display: flex; justify-content: center; gap: 8px; }
+.face-shot__frame { display: flex; align-items: center; justify-content: center; width: 56px; height: 64px; padding: 3px; border: 2px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); cursor: pointer; }
+.face-shot__frame[aria-pressed="true"] { border-color: var(--accent); }
+.face-shot__frame canvas { max-width: 100%; max-height: 100%; }
+.face-shot__names { position: static; margin: 0 auto; }
+.face-shot__names .tab { min-height: 44px; }
+.face-shot__comment { width: 100%; box-sizing: border-box; font-size: var(--fs-lg); resize: none; }
+.face-shot__note { margin: 0; text-align: center; color: var(--muted); font-size: var(--fs-xs); }
+.face-shot__actions { display: flex; gap: 12px; }
+.face-shot__actions .btn { flex: 1; min-height: 48px; justify-content: center; }
+.face-shot.is-typing .face-shot__frames, .face-shot.is-typing .face-shot__names { display: none; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .face-shot { flex-direction: row; }
+  .face-shot__preview { width: auto; height: 100%; }
+  .face-shot__tools { width: 320px; justify-content: center; overflow-y: auto; }
+  .face-shot__frame { width: 48px; height: 52px; }
+}
+.face-call { width: min(420px, calc(100vw - 24px)); max-height: 80dvh; }
+.face-call[open] { display: flex; flex-direction: column; gap: 10px; }
+.face-call input { font-size: var(--fs-lg); min-height: 44px; }
+.face-call__list { list-style: none; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; min-height: 0; height: 45dvh; display: flex; flex-direction: column; gap: 8px; }
+.face-call__item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 6px 12px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.face-call__item small { color: var(--muted); }
+.face-call__item[aria-pressed="true"] { border-color: var(--accent); }
+.face-call__mark { margin-left: auto; color: var(--accent); font-weight: 700; white-space: nowrap; }
+.face-call > .btn { min-height: 44px; }

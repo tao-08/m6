@@ -8,11 +8,13 @@
 (function (root) {
   'use strict';
 
-  const ROOMS = ['park', 'studio', 'live'];
-  const CAPS = { park: 20, studio: 15, live: 25 }; // 1部屋に出す数の上限
-  const TURNS = ['park', 'live', 'studio', 'park', 'live']; // この順にメンバーを1人ずつ配る
+  const ROOMS = ['park', 'studio', 'live', 'ramen'];
+  const CAPS = { park: 20, studio: 15, live: 25, ramen: 16, secret: 20 }; // 1部屋に出す数の上限
+  const TURNS = ['park', 'live', 'studio', 'ramen', 'park', 'live']; // この順にメンバーを1人ずつ配る
   const BAND = 5;
   const ROLES = ['gt', 'dr', 'vo', 'ba', 'key']; // 人数が足りないときは左から埋める
+
+  const ROLE_OF = { 1: 'vo', 2: 'gt', 3: 'ba', 4: 'dr', 5: 'key', 6: 'vo', 7: 'dr', 11: 'key', 13: 'key' }; // instrument_id → パート
 
   function hash(text) {
     let h = 2166136261;
@@ -26,14 +28,22 @@
   const shuffled = (keys, salt) => [...keys].sort((a, b) => hash(salt + a) - hash(salt + b) || String(a).localeCompare(String(b)));
 
   /**
-   * 部屋に分ける（1人は1つの部屋だけ）。{park: [key…], studio: [...], live: [...]}
-   * メンバー以外（names）は公園だけで、メンバーの後ろに並ぶ
+   * 部屋に分ける（1人は1つの部屋だけ）。{park: [key…], studio: [...], live: [...], ramen: [...]}
+   * fans（ラーメンが好きな人）は、上限の半分までラーメン屋へ先に入る。メンバー以外（names）は公園だけで、メンバーの後ろに並ぶ
    */
-  function assign(ids, date, names = []) {
-    const rooms = { park: [], studio: [], live: [] };
-    shuffled(ids, `${date}:`).forEach((id, i) => rooms[TURNS[i % TURNS.length]].push(id));
+  function assign(ids, date, names = [], fans = []) {
+    const rooms = { park: [], studio: [], live: [], ramen: [] };
+    rooms.ramen = shuffled(ids.filter((id) => fans.includes(id)), `${date}@`).slice(0, CAPS.ramen / 2);
+    shuffled(ids.filter((id) => !rooms.ramen.includes(id)), `${date}:`).forEach((id, i) => rooms[TURNS[i % TURNS.length]].push(id));
     rooms.park.push(...shuffled(names, `${date}:`));
     return rooms;
+  }
+
+  /** ラーメン屋の過ごし方。ラーメンが好きな人は麺をすすり、ほかの人は順に配る */
+  const RAMEN_ACTIONS = ['ramen', 'talk', 'soup', 'gyoza', 'ramen', 'wait'];
+  function ramenPlan(likes) {
+    let turn = 0;
+    return likes.map((like) => (like === 7 ? 'ramen' : RAMEN_ACTIONS[turn++ % RAMEN_ACTIONS.length]));
   }
 
   /** その人の版（face_id の一覧）から、その日に出す1つを選ぶ。key は member_id か名前 */
@@ -88,7 +98,84 @@
     return { band: [...picked].map(([role, person]) => ({ person, role })), crowd: others };
   }
 
-  const FaceRooms = { ROOMS, CAPS, assign, versionOf, pageOf, bands, stage };
+  /** instrument_id（いちばん多く担当した楽器）→ パート。ほかの楽器と出演なしは null */
+  const roleOf = (instrumentId) => ROLE_OF[instrumentId] || null;
+
+  /* ----- 公園の過ごし方。好きなものの番号 → 動き ----- */
+  const LIKE_ACTIONS = [null, 'leash', 'cat', 'cake', 'furoshiki', 'sleep', 'coffee', 'ramen', 'ice', 'read', 'phone', 'camera', 'game', 'soccer', 'bicycle', 'flower', 'guitar'];
+  const FOODS = [3, 6, 7, 8]; // ピクニックのシートで食べる・飲むもの
+  const PICNIC_MAX = 4;
+  /** 数に限りのある場所。いっぱいのときは次の候補にする */
+  const LIMITS = { swing: 2, slide: 1, bench: 2, sleep: 2 };
+  /** 好きなものが無い人の過ごし方（この順に配る） */
+  const PASTIMES = ['swing', 'slide', 'bench', 'walk', 'swing', 'bench', 'wave', 'walk', 'hop', 'stand', 'run'];
+
+  /** ベンチに座ったままできる過ごし方 */
+  const SITTABLE = ['read', 'phone', 'coffee', 'ice', 'game', 'camera'];
+
+  /** その日に使う好きなものを1つ選ぶ（無ければ 0） */
+  function likeOf(likes, date, key) {
+    const list = (likes || []).filter((n) => n > 0);
+    return list.length ? list[hash(`${date}!${key}`) % list.length] : 0;
+  }
+
+  /**
+   * 公園でだれが何をするか。people = [{key, likes: [番号…]}]。返り値は people と同じ順の [{action, like, seat}]。
+   * ピクニックは食べ物・飲み物が好きな人を先に座らせ、足りなければ好きなものが無い人で埋める（ほかのことをする人は座らせない）。
+   * 1人だけのときは、その人がほかのことをしないなら1人で座る。seat はシートの何番目か
+   */
+  function parkPlan(people, date) {
+    const plan = people.map((p) => ({ action: null, like: likeOf(p.likes, date, p.key), seat: null }));
+    const order = shuffled(people.map((p) => p.key), `${date}&`).map((key) => people.findIndex((p) => p.key === key));
+    const eaters = order.filter((i) => FOODS.includes(plan[i].like)).slice(0, PICNIC_MAX);
+    const free = order.filter((i) => plan[i].like === 0);
+    const want = people.length === 1 ? 1 : Math.max(eaters.length, 3);
+    const seated = eaters.concat(free.slice(0, Math.max(0, want - eaters.length)));
+    seated.forEach((i, seat) => { plan[i].action = 'picnic'; plan[i].seat = seat; });
+    const used = {};
+    const take = (name) => {
+      if (LIMITS[name] !== undefined && (used[name] || 0) >= LIMITS[name]) return false;
+      used[name] = (used[name] || 0) + 1;
+      return true;
+    };
+    let turn = 0;
+    for (const i of order) {
+      const p = plan[i];
+      if (p.action) continue;
+      if (p.like) {
+        const action = LIKE_ACTIONS[p.like];
+        p.action = take(action) ? action : 'floor';
+        continue;
+      }
+      for (let n = 0; n < PASTIMES.length && !p.action; n++) {
+        const name = PASTIMES[turn++ % PASTIMES.length];
+        if (take(name)) p.action = name;
+      }
+      p.action ||= 'stand';
+    }
+    // ベンチを空けない: 座ったままできることをしている人を先に、足りなければ立っている人を座らせる
+    for (const names of [SITTABLE, ['stand', 'wave', 'hop', 'run', 'walk']]) {
+      for (const i of order) {
+        if ((used.bench || 0) >= LIMITS.bench) break;
+        const p = plan[i];
+        if (p.bench || !names.includes(p.action)) continue;
+        if (SITTABLE.includes(p.action)) p.bench = true;
+        else p.action = 'bench';
+        used.bench = (used.bench || 0) + 1;
+      }
+    }
+    return plan;
+  }
+
+  /** シークレットルームの page 番目。自分自身（self = face_id）はどのページにも先頭で出る */
+  function secretPage(faces, self, cap, page) {
+    const me = faces.filter((f) => f.id === self);
+    const rest = faces.filter((f) => f.id !== self);
+    const out = pageOf(rest, cap - me.length, page);
+    return { ...out, items: me.concat(out.items) };
+  }
+
+  const FaceRooms = { ROOMS, CAPS, ramenPlan, LIKE_ACTIONS, FOODS, assign, versionOf, pageOf, bands, stage, roleOf, likeOf, parkPlan, secretPage };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = FaceRooms;
   else root.FaceRooms = FaceRooms;
