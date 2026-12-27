@@ -617,7 +617,6 @@ function sheet(ring) {
 
 /* ----- 体と服 ----- */
 const WHITE = '#f6f4ef';
-const SHOE = '#55403a';
 const LONG = [false, true, true, true, true, true, false, true, false, true]; // top ごとの袖の長さ
 const TORSO = [[0.001, 0.37], [0.19, 0.385], [0.202, 0.45], [0.19, 0.6], [0.168, 0.73], [0.135, 0.805], [0.07, 0.855], [0.001, 0.862]];
 
@@ -688,7 +687,64 @@ function torso(add, p, skin, top, bottom) {
   }
 }
 
-function limbs(add, p, skin, top, bottom) {
+/**
+ * 靴。足は (s * 0.098, 0.05, 0.028) を中心にした丸い形。
+ * p.shoe: 0 丸い靴, 1 スニーカー, 2 ハイカット, 3 ローファー, 4 ブーツ, 5 厚底, 6 ストラップの靴, 7 サンダル
+ */
+function shoe(add, p, side, s, color, skin) {
+  const o = { bone: `shin${side}` };
+  const x = s * 0.098;
+  const put = (g, hex) => add(g, hex, o);
+  const upper = (lift = 0, hex = color, k = 1) => put(sphere(V(x, 0.05 + lift, 0.028), 0.087 * k, 0.056 * k, 0.122 * k), hex);
+  /** 靴底。h = 厚み */
+  const sole = (h, hex, wide = 1) => put(new THREE.CylinderGeometry(1, 1, h, 20).scale(0.09 * wide, 1, 0.128 * wide).translate(x, h / 2 - 0.004, 0.028), hex);
+  /** 甲を横切る帯。z = 前後の位置、w = 太さ */
+  const band = (z, w, hex, lift = 0) => {
+    const k = Math.sqrt(Math.max(0, 1 - ((z - 0.028) / 0.122) ** 2));
+    put(tube(Array.from({ length: 9 }, (_, i) => V(x + Math.cos((i / 8) * PI) * 0.09 * k, 0.045 + lift + Math.sin((i / 8) * PI) * 0.058 * k, z)), w, false, 10), hex);
+  };
+  const cuff = (top, r, hex) => put(limb(V(s * 0.095, 0.07, -0.005), V(s * 0.095, top, 0), r, r * 0.98), hex);
+  const pale = color === '#f4f2ee' ? '#c9c6c0' : WHITE; // 白い靴でも線が見えるように
+  if (p.shoe === 1 || p.shoe === 2) {
+    sole(0.034, color === '#f4f2ee' ? '#dcd8d0' : WHITE, 1.04);
+    upper(0.01);
+    if (p.shoe === 2) {
+      cuff(0.15, 0.078, color);
+      put(sphere(V(x, 0.047, 0.108), 0.066, 0.036, 0.05), pale); // つま先のゴム
+    }
+    for (const z of [0.03, 0.062, 0.092]) put(limb(V(x - 0.03, 0.112 - (z - 0.03) * 0.42, z), V(x + 0.03, 0.112 - (z - 0.03) * 0.42, z), 0.0075), pale);
+  } else if (p.shoe === 3) {
+    sole(0.026, darker(color, 0.45), 1.02);
+    upper(0.004);
+    band(0.068, 0.013, darker(color, 0.3), 0.004);
+    put(box(0.034, 0.012, 0.018, V(x, 0.108, 0.07)), darker(color, 0.55));
+  } else if (p.shoe === 4) {
+    sole(0.03, darker(color, 0.5), 1.04);
+    upper(0.008);
+    cuff(0.235, 0.084, color);
+    put(tube(Array.from({ length: 12 }, (_, i) => V(s * 0.095 + Math.sin((i / 12) * PI * 2) * 0.083, 0.27, Math.cos((i / 12) * PI * 2) * 0.083)), 0.012, true), darker(color, 0.22));
+  } else if (p.shoe === 5) {
+    sole(0.075, darker(color, 0.4), 1.06);
+    upper(0.052);
+    band(0.06, 0.012, darker(color, 0.25), 0.052);
+  } else if (p.shoe === 6) {
+    upper(0, skin, 0.94);
+    // 甲のあいた、つま先とかかとだけの靴
+    put(new THREE.SphereGeometry(1, 14, 10, 0, PI * 2, PI * 0.42, PI * 0.58).scale(0.092, 0.06, 0.128).translate(x, 0.05, 0.028), color);
+    put(sphere(V(x, 0.052, 0.098), 0.07, 0.047, 0.056), color);
+    band(0.01, 0.011, color, 0.004);
+    put(sphere(V(x + s * 0.07, 0.085, 0.01), 0.013), '#d2ab4c');
+  } else if (p.shoe === 7) {
+    sole(0.03, darker(color, 0.35), 1.05);
+    upper(0.012, skin, 0.92);
+    band(0.082, 0.016, color, 0.008);
+    band(0.012, 0.016, color, 0.012);
+  } else {
+    upper();
+  }
+}
+
+function limbs(add, p, skin, top, bottom, shoes) {
   const sleeve = p.top === 7 ? WHITE : top;
   const skirt = p.bottom >= 3;
   for (const [side, s] of [['L', -1], ['R', 1]]) {
@@ -712,8 +768,8 @@ function limbs(add, p, skin, top, bottom) {
     add(limb(hip, knee, bare ? 0.062 : 0.083, bare ? 0.056 : 0.076 * wide), bare ? skin : bottom, { bone: `leg${side}` });
     if (p.bottom === 1) add(limb(hip, hip.clone().lerp(knee, 0.8), 0.084, 0.08), bottom, { bone: `leg${side}` });
     add(limb(knee, ankle, bare ? 0.056 : 0.076 * wide, bare ? 0.05 : 0.07 * wide), bare ? skin : bottom, { bone: `shin${side}` });
-    if (skirt) add(limb(V(s * 0.095, 0.12, 0), ankle, 0.056, 0.055), '#4a4450', { bone: `shin${side}` });
-    add(sphere(V(s * 0.098, 0.05, 0.028), 0.087, 0.056, 0.122), SHOE, { bone: `shin${side}` });
+    if (skirt && p.shoe !== 6 && p.shoe !== 7) add(limb(V(s * 0.095, 0.12, 0), ankle, 0.056, 0.055), '#4a4450', { bone: `shin${side}` }); // 靴下
+    shoe(add, p, side, s, shoes, skin);
   }
 }
 
@@ -848,7 +904,7 @@ function buildPerson(data, moods, opts) {
   if (p.hat) hat(onHead, p.hat, p.hairFront === 20 && p.hat !== 3 ? 1.28 : 1, C.hatColor[p.hatColor], over);
   const through = p.glasses ? glasses(onHead, p, C.glassesColor[p.glassesColor], opts.detail > 1) : [];
   torso(add, p, skin, top, bottom);
-  limbs(add, p, skin, top, bottom);
+  limbs(add, p, skin, top, bottom, C.shoeColor[p.shoeColor]);
 
   const bones = {};
   for (const [name, parent, at] of BONES) {

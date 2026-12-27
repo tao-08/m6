@@ -63,10 +63,7 @@ render_header('顔メーカー', 'tools');
 
     <div data-screen="room">
         <div class="face-stage" data-stage="room" tabindex="0" role="group" aria-label="部屋">
-            <div class="tabs face-sides" data-sides hidden>
-                <button type="button" class="tab is-active" data-side="0" aria-pressed="true" aria-label="スタジオA">A</button>
-                <button type="button" class="tab" data-side="1" aria-pressed="false" aria-label="スタジオB">B</button>
-            </div>
+            <div class="tabs face-sides" data-sides hidden></div>
             <button type="button" class="icon-btn face-stage__reset" data-act="recenter" aria-label="最初の向きに戻す" title="最初の向きに戻す" hidden><?= icon('restart_alt') ?></button>
             <button type="button" class="icon-btn face-stage__camera" data-act="camera" aria-label="写真を撮る" title="写真を撮る" hidden><?= icon('photo_camera') ?></button>
             <button type="button" class="btn btn--primary face-stage__center" data-act="new" data-empty hidden><?= icon('add') ?> 顔を作る</button>

@@ -21,7 +21,7 @@
     "glasses": [0, 7, 0], "glassesColor": [0, 7, 0], "lens": [0, 2, 0], "glassesY": [-4, 4, 0], "glassesSize": [-4, 4, 0],
     "mole": [0, 3, 0], "moleX": [-12, 12, 6], "moleY": [-12, 12, 2], "moleSize": [-4, 4, 0],
     "cheek": [0, 5, 0],
-    "top": [0, 9, 0], "topColor": [0, 11, 5], "bottom": [0, 5, 0], "bottomColor": [0, 11, 4], "hat": [0, 6, 0], "hatColor": [0, 12, 3],
+    "top": [0, 9, 0], "topColor": [0, 11, 5], "bottom": [0, 5, 0], "bottomColor": [0, 11, 4], "shoe": [0, 7, 0], "shoeColor": [0, 11, 0], "hat": [0, 6, 0], "hatColor": [0, 12, 3],
     "like1": [0, 16, 0], "like2": [0, 16, 0], "like3": [0, 16, 0],
     "gtShape": [0, 12, 0], "gtColor": [0, 15, 3], "gtGuard": [0, 3, 2], "gtGuardColor": [0, 13, 2], "gtNeck": [0, 1, 0], "gtHead": [0, 2, 0],
     "gtGrain": [0, 1, 0], "gtArm": [0, 1, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 2, 0], "gtBind": [0, 3, 0],
@@ -72,7 +72,9 @@
   /** 帽子の種類ごとの色の初期値（形を選んだときに画面が入れる） */
   const HAT_DEFAULTS = [3, 3, 11, 0, 5, 6, 8];
   const CLOTHES = ['#3b3b42', '#f4f2ee', '#f2e6cc', '#8b939f', '#3b5176', '#6a99c8', '#709a5e', '#c5a478', '#d2534e', '#efb544', '#e794ae', '#8a6dba'];
-  const COLORS = { hatColor: HATS, skin: SKINS, hairColor: HAIRS, browColor: HAIRS, beardColor: HAIRS, eyeColor: EYES, mouthColor: MOUTHS, glassesColor: GLASSES, topColor: CLOTHES, bottomColor: CLOTHES };
+  /** 靴の色: 茶 黒 白 グレー ベージュ 赤 ピンク 黄 緑 青 紺 紫 */
+  const SHOES = ['#55403a', '#35343c', '#f4f2ee', '#9a9aa4', '#d8b98a', '#c4484a', '#e794ae', '#efb544', '#5a9457', '#4a86c8', '#3f5286', '#8a6dba'];
+  const COLORS = { shoeColor: SHOES, hatColor: HATS, skin: SKINS, hairColor: HAIRS, browColor: HAIRS, beardColor: HAIRS, eyeColor: EYES, mouthColor: MOUTHS, glassesColor: GLASSES, topColor: CLOTHES, bottomColor: CLOTHES };
   /** 部屋で一時的に使う表情（保存しない） */
   const MOODS = {
     smile: { eye: 10, mouth: 2 },

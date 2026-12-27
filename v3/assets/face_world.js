@@ -7,7 +7,7 @@
  *  隠れている・画面の外では止める。prefers-reduced-motion では止まった姿にする。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
-import { V, PI, DEG, lerp, clamp, builder, box, rod, cylinder } from './face_shapes.js';
+import { FaceParts, V, PI, DEG, lerp, clamp, builder, box, rod, cylinder } from './face_shapes.js';
 import { createPerson, headPoint, shadowGeometry, shadowMaterial, SHADES, ROOM_SHADES, SUN } from './face_model.js';
 import { pose, disposeProps, STRIDE, SEAT } from './face_pose.js';
 import * as Items from './face_items.js';
@@ -66,28 +66,36 @@ function scenery() {
 /* =========================================================
  *  公園
  * ========================================================= */
-/** 置き場所。横長の画面と縦長の画面で、道の形と立つ場所を変える */
+/**
+ * 置き場所。横長の画面と縦長の画面で、道の形と立つ場所を変える。
+ * path = 自転車だけが通る道、walk = 歩く人が回る所（道の内側）。ほかの人と物は、どちらにもかからない所に置く
+ */
 const PARK = {
   wide: {
-    elevation: 34, x: 6.7, z: [-5.4, 4.7],
-    bench: [0, -4.1], swing: [-3.9, -4.6], slide: [3.6, -4.4], picnic: [0, -0.8], path: { rx: 5.3, rz: 2.9, cz: 0.3 },
-    sleep: [[-3.2, 1.2], [3.2, 1.2]],
-    spots: [[-6.3, 2.7], [6.3, -2.3], [-1.2, 1.9], [1.3, 1.9], [-6.3, -2.3], [6.3, 2.7], [0, 4.4], [-3.6, -0.5], [3.6, -0.5], [-3.3, 4.2], [3.3, 4.2], [-5.2, 4.5], [5.2, 4.5], [-2.0, -2.9], [2.0, -2.9], [0, 1.1]],
+    elevation: 34, x: 6.7, z: [-5.4, 5.0],
+    bench: [0, -4.1], swing: [-3.9, -4.6], slide: [3.6, -4.4], picnic: [0, 0.3], path: { rx: 5.3, rz: 2.9, cz: 0.3 }, walk: { rx: 3.9, rz: 1.95 },
+    sleep: [[-5.0, 5.0], [5.0, 5.0]],
+    spots: [[-1.1, 4.4], [1.1, 4.4], [-2.7, 4.5], [2.7, 4.5], [-6.4, 2.9], [6.4, 2.9], [-6.4, -2.4], [6.4, -2.4], [0, 5.2], [-6.6, 3.9], [6.6, 3.9], [-1.6, -3.7], [1.6, -3.7], [-1.9, 5.4], [1.9, 5.4], [6.6, -3.6]],
   },
   tall: {
-    elevation: 42, x: 3.35, z: [-8.2, 6.0],
-    // ブランコは左の奥、すべり台は右の手前。ベンチは右、ピクニックは左寄りの手前に離して置く
-    bench: [1.7, -1.7], swing: [-1.5, -7.2], slide: [0.8, -4.3], picnic: [-0.4, 1.7], path: { rx: 2.75, rz: 2.7, cz: 1.6 },
-    sleep: [[1.6, 4.9], [-1.8, -2.7]],
-    spots: [[2.5, 0.2], [-1.7, 5.3], [0.4, -2.2], [0.1, 5.5], [-2.6, -1.0], [2.6, -3.2], [-2.6, -4.4], [2.6, 3.9], [-2.6, 3.9], [2.5, -6.4], [0.9, -0.4], [-1.0, -0.6], [-2.6, -5.9], [1.3, 3.8], [-1.3, 4.0], [2.6, -5.2]],
+    elevation: 42, x: 3.35, z: [-8.2, 6.6],
+    // ブランコは左の奥、すべり台は右の手前。ピクニックは道の手前
+    bench: [1.7, -2.1], swing: [-1.5, -7.2], slide: [0.8, -4.5], picnic: [0, 5.5], path: { rx: 2.75, rz: 2.4, cz: 1.3 }, walk: { rx: 1.6, rz: 1.3 }, bed: true,
+    sleep: [[-2.2, -3.4], [2.2, -6.6]],
+    spots: [[-2.7, 4.3], [2.7, 4.3], [-0.2, -2.1], [-1.4, -2.1], [-2.7, -2.0], [2.8, 5.9], [-2.8, 5.9], [0.3, -5.9], [-2.7, -5.2], [1.3, -7.6], [2.9, -5.6], [-1.6, -5.6], [2.9, -7.9], [1.5, -5.6], [-0.4, -8.6], [2.0, -8.7]],
   },
 };
+/** (x, z) が道か歩く所にかかるか */
+const onLane = (layout, x, z, gap = 0.6) => [layout.path, { ...layout.path, ...layout.walk }].some(({ rx, rz, cz }) => {
+  for (let a = 0; a < PI * 2; a += PI / 36) if (Math.hypot(Math.cos(a) * rx - x, cz + Math.sin(a) * rz - z) < gap) return true;
+  return false;
+});
 const SWING = { top: 3.3, seat: 0.62, apart: 1.0, rope: 0.66 };
 const PICNIC_SEATS = [[-0.65, -0.75, 0.35], [0.65, -0.75, -0.35], [-1.75, 0.25, 1.15], [1.75, 0.25, -1.15]];
 
 function parkScene(layout, cast, picnic) {
   const s = scenery();
-  s.add(new THREE.CircleGeometry(48, 40).rotateX(-PI / 2), '#a9d489');
+  s.add(new THREE.CircleGeometry(75, 40).rotateX(-PI / 2), '#a9d489');
   const { rx, rz, cz } = layout.path;
   s.add(new THREE.RingGeometry(0.9, 1.1, 56).rotateX(-PI / 2).scale(rx, 1, rz).translate(0, 0.003, cz), '#ecd9b0');
   const tree = (x, z, k) => {
@@ -149,8 +157,8 @@ function parkScene(layout, cast, picnic) {
   if (picnic) {
     const [px, pz] = layout.picnic;
     const cell = 0.4;
-    for (let i = 0; i < 12; i++) {
-      for (let j = 0; j < 6; j++) s.box(cell, 0.012, cell, px - 2.2 + i * cell, 0.012, pz - 1.0 + j * cell, (i + j) % 2 ? '#fff6ee' : '#e8857a');
+    for (let i = 0; i < 10; i++) {
+      for (let j = 0; j < 6; j++) s.box(cell, 0.012, cell, px - 1.8 + i * cell, 0.012, pz - 1.0 + j * cell, (i + j) % 2 ? '#fff6ee' : '#e8857a');
     }
     s.box(0.42, 0.22, 0.3, px - 0.05, 0.13, pz - 0.02, '#b98350'); // かご
     s.add(new THREE.TorusGeometry(0.17, 0.022, 6, 14, PI).translate(px - 0.05, 0.24, pz - 0.02), '#8f6238');
@@ -159,6 +167,15 @@ function parkScene(layout, cast, picnic) {
     for (const [dx, dz] of [[-0.55, 0.3], [-0.32, 0.45]]) s.take(Items.createOnigiri(), px + dx, 0.08, pz + dz, 0.3);
     s.add(cylinder(0.26, 0.26, 0.02, V(px + 0.2, 0.03, pz + 0.45), 16), '#fffdf8');
     for (const dx of [0.08, 0.32]) s.take(Items.createSandwich(), px + dx, 0.1, pz + 0.45, dx * 2);
+  }
+  if (layout.bed) { // 道のまん中の花だん
+    s.add(cylinder(0.62, 0.66, 0.14, V(0, 0.07, cz), 24), '#c98f5c');
+    s.add(cylinder(0.55, 0.55, 0.03, V(0, 0.15, cz), 24), '#6b4a3a');
+    for (let i = 0; i < 22; i++) {
+      const r = 0.48 * Math.sqrt((i + 0.5) / 22);
+      const a = i * 2.4;
+      s.ball(0.085, Math.cos(a) * r, 0.22 + (i % 3) * 0.03, cz + Math.sin(a) * r, ['#ff9db8', '#ffd45e', '#ffffff', '#e8706a'][i % 4]);
+    }
   }
   // 花
   for (let i = 0; i < 70; i++) {
@@ -170,6 +187,29 @@ function parkScene(layout, cast, picnic) {
     s.ball(0.045, fx, 0.04, fz, ['#fff3a8', '#ffc2d4', '#ffffff', '#8cc473'][i % 4]);
   }
   return s.build(cast);
+}
+
+/** 空・雲・遠くの丘。低い角度で見たときの背景 */
+function farScene() {
+  const b = builder();
+  const sky = new THREE.SphereGeometry(100, 24, 12);
+  const low = '#e4f4f6';
+  b.add(sky, low, { tint: (at) => FaceParts.mix(low, '#7cc3ee', clamp(at.y / 60, 0, 1)) });
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * PI * 2;
+    const r = 11 + ((i * 7) % 5) * 1.6;
+    b.add(new THREE.SphereGeometry(r, 16, 8).scale(1.3, 0.42 + (i % 3) * 0.08, 0.7).rotateY(PI / 2 - a).translate(Math.cos(a) * 62, -1.2, Math.sin(a) * 62), ['#9ccf8c', '#8bc583', '#aed79a'][i % 3]);
+  }
+  for (let i = 0; i < 11; i++) {
+    const a = i * 0.571 + 0.2;
+    const y = 17 + ((i * 5) % 7) * 2.2;
+    for (const [d, h, r] of [[-3.4, 0, 2.4], [0, 0.8, 3.4], [3.6, 0, 2.6]]) {
+      b.add(new THREE.SphereGeometry(r, 12, 8).scale(1, 0.55, 0.6).translate(d, h, 0).rotateY(PI / 2 - a).translate(Math.cos(a) * 76, y, Math.sin(a) * 76), '#ffffff');
+    }
+  }
+  const mesh = new THREE.Mesh(b.build(), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  mesh.userData.far = true;
+  return mesh;
 }
 
 /** ブランコの座面と綱。原点は上の棒 */
@@ -184,8 +224,8 @@ function swingSeat() {
 /* =========================================================
  *  部屋
  * ========================================================= */
-/** 部屋の共通部分。actors を動かし、画角を合わせる */
-function room({ background, shade, warm = false, points, elevation, around = false }) {
+/** 部屋の共通部分。actors を動かし、画角を合わせる。level(x, z) = 床の高さ、keep(x, z) = 呼んだ人を立たせない所か */
+function room({ background, shade, warm = false, points, elevation, around = false, level = () => 0, keep = () => false }) {
   const screen = [1, 1]; // 画面の大きさ（押した所の判定に使う）
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(background);
@@ -193,35 +233,39 @@ function room({ background, shade, warm = false, points, elevation, around = fal
   const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 160);
   const actors = [];
   const extras = []; // 動かない物と、まとめて捨てる物
+  const down = new THREE.Raycaster();
+  /** 固定の物。透ける物と、遠くの景色（userData.far）は除く */
+  const solids = () => {
+    const list = [];
+    for (const o of extras) if (!o.userData.far) o.traverse((m) => { if (m.isMesh && !m.material.transparent) list.push(m); });
+    return list;
+  };
   const angle = elevation * DEG;
 
-  /* 見る角度。外（around）はぐるりと回れる。室内は壁の裏が見えない範囲にする */
-  const limits = around ? { yaw: Infinity, low: 22 * DEG, high: 72 * DEG } : { yaw: 35 * DEG, low: Math.max(22, elevation - 16) * DEG, high: Math.min(72, elevation + 18) * DEG };
+  /* 見る角度。外（around）はぐるりと回れる。室内は壁の裏が見えない範囲にする。下は地面の近くから見上げる所まで */
+  const limits = around ? { yaw: Infinity, low: -25 * DEG, high: 72 * DEG } : { yaw: 35 * DEG, low: -25 * DEG, high: Math.min(72, elevation + 18) * DEG };
   const orbit = { yaw: 0, pitch: angle };
+  const focus = { k: 1, x: 0, z: 0 }; // k = 近づく倍率、x・z = 見る点の、部屋の中心からのずれ
+  const center = V();
   const target = V();
+  const seen = { w: 1, h: 1 }; // 見る点の深さで画面に入る幅と高さ
   let dist = 30;
 
-  /* 撮影の拡大。部屋全体の画の中の一部を切り出すので、床の下や壁の外は映らない。x・y = 見ている中心（0〜1） */
-  const lens = { k: 1, x: 0.5, y: 0.5, offset: 0 };
-  function aim() {
-    const [w, h] = screen;
-    lens.k = Math.min(4, Math.max(1, lens.k));
-    const half = 0.5 / lens.k;
-    lens.x = Math.min(1 - half, Math.max(half, lens.x));
-    lens.y = Math.min(1 - half, Math.max(half, lens.y));
-    camera.setViewOffset(w, h, (lens.x - half) * w, lens.offset + (lens.y - half) * h, w / lens.k, h / lens.k);
-    camera.updateMatrixWorld(true);
-  }
-
+  const NEAR = 2.2; // 見る点にいちばん近づいたときの距離
   const p = V();
-  /** 角度と距離でカメラを置き、points が画面のどこに来るかを返す */
-  function project(distance, yaw, pitch) {
+  /** 角度と距離でカメラを置く */
+  function put(distance, yaw, pitch) {
     const flat = Math.cos(pitch) * distance;
-    camera.position.set(target.x + Math.sin(yaw) * flat, target.y + Math.sin(pitch) * distance, target.z + Math.cos(yaw) * flat);
+    camera.position.set(target.x + Math.sin(yaw) * flat, Math.max(0.15, target.y + Math.sin(pitch) * distance), target.z + Math.cos(yaw) * flat);
     camera.lookAt(target);
-    camera.far = distance + 100;
+    camera.far = distance + 130;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
+  }
+  /** 部屋の中心を見て、points が画面のどこに来るかを返す */
+  function project(distance, yaw, pitch) {
+    target.copy(center);
+    put(distance, yaw, pitch);
     let x = 0;
     let low = Infinity;
     let high = -Infinity;
@@ -233,18 +277,48 @@ function room({ background, shade, warm = false, points, elevation, around = fal
     }
     return { x, low, high };
   }
-  /** いまの角度に置き直す。距離は最初の角度で決めたまま（回しても大きさが変わらない） */
+  /** 外では、低い角度ほど近づいて広く写す（まわりの木にさえぎられない） */
+  const lowness = () => (around ? 1 - clamp((orbit.pitch / DEG - 4) / 20, 0, 1) : 0);
+  /** カメラが人や物の中にあるか */
+  function inside() {
+    const { x, y, z } = camera.position;
+    if (y > 2.6) return false;
+    if (actors.some((a) => { a.person.group.getWorldPosition(p); return Math.hypot(p.x - x, p.z - z) < 0.6 && y < p.y + 2; })) return true;
+    down.set(V(x, 8, z), V(0, -1, 0));
+    const hit = down.intersectObjects(solids(), false)[0];
+    return !!hit && hit.point.y > y - 0.1;
+  }
+  /** いまの角度・倍率・見る点に置き直す */
   function place() {
+    const low = lowness();
+    const box = new THREE.Box3().setFromPoints(points);
+    const base = lerp(dist, Math.min(dist, (box.max.z - box.min.z) / 2 + 3), low);
+    focus.k = clamp(focus.k, 1, Math.max(1, base / NEAR));
+    focus.x = clamp(focus.x, box.min.x - center.x, box.max.x - center.x);
+    focus.z = clamp(focus.z, box.min.z - center.z, box.max.z - center.z);
     camera.clearViewOffset();
-    const r = project(dist, orbit.yaw, orbit.pitch);
-    lens.offset = -(r.high + r.low) / 4 * screen[1];
-    aim();
+    camera.fov = lerp(26, 42, low);
+    // 近づくほど、部屋の中心の高さから人の顔の下の高さへ見る点を下ろす
+    const close = Math.max(low, clamp((focus.k - 1) / 1.5, 0, 1));
+    const r = project(base, orbit.yaw, orbit.pitch);
+    const offset = -(r.high + r.low) / 4 * screen[1] * (1 - close);
+    target.set(center.x + focus.x, 0, center.z + focus.z);
+    target.y = lerp(center.y, level(target.x, target.z) + 1, close);
+    let distance = base / focus.k;
+    orbit.pitch = Math.max(orbit.pitch, Math.asin(clamp((0.15 - target.y) / distance, -1, 0))); // 地面で止める
+    put(distance, orbit.yaw, orbit.pitch);
+    while (distance > 1.4 && inside()) { distance *= 0.9; put(distance, orbit.yaw, orbit.pitch); }
+    camera.setViewOffset(screen[0], screen[1], 0, offset, screen[0], screen[1]);
+    camera.updateMatrixWorld(true);
+    seen.h = 2 * distance * Math.tan(camera.fov * DEG / 2);
+    seen.w = seen.h * camera.aspect;
   }
   /** points がすべて画面に入る距離を探し、上下の余りをそろえる */
   function resize(width, height) {
     camera.aspect = width / height;
+    camera.fov = 26;
     camera.clearViewOffset();
-    new THREE.Box3().setFromPoints(points).getCenter(target);
+    new THREE.Box3().setFromPoints(points).getCenter(center);
     screen[0] = width;
     screen[1] = height;
     let near = 4;
@@ -260,18 +334,43 @@ function room({ background, shade, warm = false, points, elevation, around = fal
   }
   /** 角度を変える（ラジアン） */
   function turn(yaw, pitch) {
-    orbit.yaw = Math.max(-limits.yaw, Math.min(limits.yaw, orbit.yaw + yaw));
-    orbit.pitch = Math.max(limits.low, Math.min(limits.high, orbit.pitch + pitch));
+    orbit.yaw = clamp(orbit.yaw + yaw, -limits.yaw, limits.yaw);
+    orbit.pitch = clamp(orbit.pitch + pitch, limits.low, limits.high);
     place();
+  }
+  /** 見る点を地面に沿って動かす。dx・dy = 指の動き（画面の幅・高さを1とする） */
+  function pan(dx, dy) {
+    const right = -dx * seen.w;
+    const ahead = (dy * seen.h) / Math.max(0.35, Math.sin(orbit.pitch));
+    focus.x += Math.cos(orbit.yaw) * right - Math.sin(orbit.yaw) * ahead;
+    focus.z += -Math.sin(orbit.yaw) * right - Math.cos(orbit.yaw) * ahead;
+    place();
+  }
+  /** 画面の (px, py)（0〜1）へ近づく・離れる。離れるときは見る点を中心へ戻していく */
+  function zoom(factor, px = 0.5, py = 0.5) {
+    const before = focus.k;
+    const old = seen.w;
+    const from = { x: focus.x, z: focus.z };
+    focus.k *= factor;
+    place();
+    if (focus.k > before) {
+      const part = old / seen.w - 1;
+      pan(-(px - 0.5) * part, -(py - 0.5) * part);
+    } else if (before > 1) {
+      const rest = (focus.k - 1) / (before - 1);
+      focus.x = from.x * rest;
+      focus.z = from.z * rest;
+      place();
+    }
   }
   /** 最初の角度と大きさに戻す */
   function recenter() {
     orbit.yaw = 0;
     orbit.pitch = angle;
-    Object.assign(lens, { k: 1, x: 0.5, y: 0.5 });
+    Object.assign(focus, { k: 1, x: 0, z: 0 });
     place();
   }
-  const moved = () => orbit.yaw !== 0 || orbit.pitch !== angle || lens.k > 1.001;
+  const moved = () => orbit.yaw !== 0 || orbit.pitch !== angle || focus.k > 1.001 || Math.hypot(focus.x, focus.z) > 0.01;
 
   /** 人物を1人足す。place = {x, y, z, yaw, action, o} */
   function add(entry, place, parent = scene) {
@@ -297,12 +396,10 @@ function room({ background, shade, warm = false, points, elevation, around = fal
   const calls = [];
   const RUN = 3.2; // 1秒に進む距離
   const POSES = ['peace', 'hop', 'wave', 'cheer'];
-  const down = new THREE.Raycaster();
   /** その場所に家具が無いか（固定の物の上に立たない） */
   function clear(x, z) {
-    const solid = [];
-    for (const o of extras) o.traverse((m) => { if (m.isMesh && !m.material.transparent) solid.push(m); });
-    return [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].every(([dx, dz]) => {
+    const solid = solids();
+    return !keep(x, z) && [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].every(([dx, dz]) => {
       down.set(V(x + dx, 6, z + dz), V(0, -1, 0));
       const hit = down.intersectObjects(solid, false)[0];
       return !hit || hit.point.y < 0.15;
@@ -327,7 +424,7 @@ function room({ background, shade, warm = false, points, elevation, around = fal
         const feet = at.set(x, 0, z).project(camera);
         const fx = feet.x;
         const fy = feet.y;
-        if (Math.abs(fx) > 0.62 || fy < -0.66) continue; // これより下は撮影のボタン
+        if (feet.z > 1 || Math.abs(fx) > 0.62 || fy < -0.66) continue; // これより下は撮影のボタン
         const top = at.set(x, 1.9, z).project(camera).y;
         if (top > 0.75) continue;
         const gap = Math.min(3, ...taken.map((q) => Math.hypot(q.x - x, q.z - z)));
@@ -402,7 +499,7 @@ function room({ background, shade, warm = false, points, elevation, around = fal
 
   const head = V();
   return {
-    scene, camera, actors, extras, add, act, resize, angle, orbit, lens, aim, turn, recenter, moved, call, dismiss, after, calls,
+    scene, camera, actors, extras, add, act, resize, angle, orbit, focus, turn, pan, zoom, recenter, moved, call, dismiss, after, calls,
     /** 画面の中の位置（-1〜1）にいる人の entry */
     pick(x, y) {
       const ray = new THREE.Raycaster();
@@ -484,11 +581,12 @@ const MOVERS = ['walk', 'leash', 'run', 'furoshiki', 'bicycle'];
 function parkRoom(people, tall) {
   const layout = PARK[tall ? 'tall' : 'wide'];
   const [z0, z1] = layout.z;
-  const view = room({ background: '#cdebf7', shade: ROOM_SHADES.park, points: corners(layout.x, z0, z1, 3.5, 2.0), elevation: layout.elevation, around: true });
+  const view = room({ background: '#cdebf7', shade: ROOM_SHADES.park, points: corners(layout.x, z0, z1, 3.5, 2.0), elevation: layout.elevation, around: true, keep: (x, z) => onLane(layout, x, z) });
   const picnic = people.filter((p) => p.action === 'picnic').length;
   const ground = parkScene(layout, SHADES[ROOM_SHADES.park].cast, picnic > 0);
-  view.scene.add(ground);
-  view.extras.push(ground);
+  const far = farScene();
+  view.scene.add(ground, far);
+  view.extras.push(ground, far);
 
   const swings = [-1, 1].map((k) => {
     const pivot = new THREE.Group();
@@ -500,7 +598,8 @@ function parkRoom(people, tall) {
     return pivot;
   });
 
-  const movers = people.filter((p) => MOVERS.includes(p.action) && !p.bench).length;
+  const movers = people.filter((p) => MOVERS.includes(p.action) && !p.bench);
+  const bikes = movers.filter((p) => p.action === 'bicycle').length;
   const used = {};
   const next = (key) => (used[key] = (used[key] ?? -1) + 1);
   for (const entry of people) {
@@ -508,7 +607,7 @@ function parkRoom(people, tall) {
     const place = { action };
     let parent = view.scene;
     if (MOVERS.includes(action) && !entry.bench) {
-      place.lap = next('mover');
+      place.lap = next(action === 'bicycle' ? 'bike' : 'walker');
     } else if (action === 'swing') {
       const n = next('swing') % 2;
       parent = swings[n];
@@ -540,22 +639,24 @@ function parkRoom(people, tall) {
   }
 
   const hand = V();
-  const { rx, rz, cz } = layout.path;
-  const onPath = (a) => ({ x: Math.cos(a) * rx, z: cz + Math.sin(a) * rz });
+  const { path } = layout;
+  const lanes = { bike: { ...path, count: bikes, speed: 1.6 }, walk: { ...path, ...layout.walk, count: movers.length - bikes, speed: 1 } };
   view.step = (t) => {
     for (const actor of view.actors) {
       const { person, place } = actor;
       if (place.lap !== undefined) {
-        const angle = place.lap * (PI * 2 / movers) + t * 1.5 / (rx + rz) + 0.5;
-        const p = onPath(angle);
-        const q = onPath(angle + 0.02);
+        const { rx, rz, cz, count, speed } = lanes[place.action === 'bicycle' ? 'bike' : 'walk'];
+        const along = (a) => ({ x: Math.cos(a) * rx, z: cz + Math.sin(a) * rz });
+        const angle = place.lap * (PI * 2 / count) + t * 1.5 * speed / (rx + rz) + 0.5;
+        const p = along(angle);
+        const q = along(angle + 0.02);
         const yaw = Math.atan2(q.x - p.x, q.z - p.z);
         person.group.position.set(p.x, 0, p.z);
         person.group.rotation.y = yaw;
-        const phase = t * 1.16 / STRIDE * PI; // 進む速さに合わせて脚を振る
+        const phase = t * 1.16 * speed / STRIDE * PI; // 進む速さに合わせて脚を振る
         view.act(actor, t, place.action, { phase });
         if (actor.dog) {
-          const side = V(0.78, 0, 0.22).applyAxisAngle(V(0, 1, 0), yaw);
+          const side = V(0.2, 0, 0.78).applyAxisAngle(V(0, 1, 0), yaw);
           actor.dog.position.copy(person.group.position).add(side);
           actor.dog.rotation.y = yaw;
           actor.dog.userData.walk(phase * 1.5);
@@ -626,25 +727,20 @@ function gear(s, o, spots, roles) {
   }
 }
 
-/** bands = [[{person: entry, role, play, sing}…]…]（FaceRooms.bands の結果） */
-function studioRoom(bands, tall) {
-  const n = Math.max(1, bands.length);
+/** 1部屋に1組。band = [{person: entry, role, play, sing}…]（FaceRooms.bands の1つ） */
+function studioRoom(band, tall) {
   const spots = tall ? STUDIO_SPOTS : BAND_SPOTS;
-  const gap = 6.6;
-  const at = (i) => (tall ? { x: 0, y: (n - 1 - i) * 0.9, z: -(n - 1 - i) * gap } : { x: (i - (n - 1) / 2) * 6.2, y: 0, z: 0 });
-  const half = tall ? 2.55 : n * 3.1;
-  const back = tall ? -(n - 1) * gap - 3.6 : -2.7;
-  const rise = tall ? (n - 1) * 0.9 : 0;
-  const view = room({ background: '#d9cfe0', shade: ROOM_SHADES.studio, points: corners(half, back, tall ? 3.1 : 2.3, 2.3 + rise, 1.9), elevation: tall ? 45 : 30 });
+  const back = tall ? -3.6 : -2.7;
+  const view = room({ background: '#d9cfe0', shade: ROOM_SHADES.studio, points: corners(tall ? 2.45 : 3.1, back, tall ? 3.1 : 2.3, 2.3, 1.9), elevation: tall ? 36 : 28 });
   const s = scenery();
-  s.add(new THREE.PlaneGeometry(60, 60).rotateX(-PI / 2), '#b98d68');
+  s.add(new THREE.PlaneGeometry(140, 140).rotateX(-PI / 2), '#b98d68');
   const wall = back - 0.5;
-  s.box(44, 10, 0.2, 0, 5, wall, '#8d86a8');
+  s.box(100, 18, 0.2, 0, 9, wall, '#8d86a8');
   // 吸音パネル。山形の溝の向きを交互にする
   for (let col = -4; col <= 4; col++) {
     for (let row = 0; row < 2; row++) {
       const x = col * 1.12;
-      const y = 1.3 + row * 1.12 + rise;
+      const y = 1.3 + row * 1.12;
       s.box(1.0, 1.0, 0.06, x, y, wall + 0.12, '#5b5478');
       for (let k = -1.5; k <= 1.5; k++) {
         if ((col + row) % 2) s.box(0.13, 0.9, 0.08, x + k * 0.23, y, wall + 0.17, '#6e678e');
@@ -652,17 +748,13 @@ function studioRoom(bands, tall) {
       }
     }
   }
-  (bands.length ? bands : [[]]).forEach((members, i) => {
-    const o = at(i);
-    if (o.y) s.box(5.6, o.y, 6.2, o.x, o.y / 2, o.z - 0.2, '#a67c5b');
-    s.add(new THREE.BoxGeometry(tall ? 4.4 : 5.4, 0.016, tall ? 5.6 : 3.6).translate(o.x, o.y + 0.008, o.z - 0.1), i % 2 ? '#7a5c8e' : '#9a4f5c');
-    gear(s, o, spots, new Set(members.flatMap((m) => [m.role, m.play, ...(m.sing ? ['vo'] : [])])));
-    for (const { person, role, play, sing } of members) {
-      const [x, z, yaw] = spots[role];
-      view.add(person, { x: o.x + x, y: o.y, z: o.z + z, yaw, action: play, o: { sing } });
-      putLike(s, person.like, o.x + x + (x > 0 ? 0.62 : -0.62), o.y, o.z + z + 0.45);
-    }
-  });
+  s.add(new THREE.BoxGeometry(tall ? 4.4 : 5.4, 0.016, tall ? 5.6 : 3.6).translate(0, 0.008, -0.1), '#9a4f5c');
+  gear(s, { x: 0, y: 0, z: 0 }, spots, new Set(band.flatMap((m) => [m.role, m.play, ...(m.sing ? ['vo'] : [])])));
+  for (const { person, role, play, sing } of band) {
+    const [x, z, yaw] = spots[role];
+    view.add(person, { x, z, yaw, action: play, o: { sing } });
+    putLike(s, person.like, x + (x > 0 ? 0.62 : -0.62), 0, z + 0.45);
+  }
   const fixed = s.build(0);
   view.scene.add(fixed);
   view.extras.push(fixed);
@@ -685,13 +777,13 @@ function liveRoom({ band, crowd }, tall) {
   };
   const half = tall ? 3.4 : 7.2;
   const front = tall ? Math.max(2.9, -0.4 + (rows - 1) * 1.65 + 0.5) : 3.2;
-  const view = room({ background: '#3a3160', shade: ROOM_SHADES.live, points: corners(tall ? 3.15 : half, center.z - 2.2, front, 3.0 + top, 1.7), elevation: tall ? 40 : 30 });
+  const view = room({ background: '#3a3160', shade: ROOM_SHADES.live, points: corners(tall ? 3.15 : half, center.z - 2.2, front, 3.0 + top, 1.7), elevation: tall ? 40 : 30, level: (x, z) => (Math.abs(x - center.x) < 3.1 && z < center.z + 2.05 ? top : 0) });
   const s = scenery();
-  s.add(new THREE.PlaneGeometry(60, 60).rotateX(-PI / 2), '#4b4266');
+  s.add(new THREE.PlaneGeometry(140, 140).rotateX(-PI / 2), '#4b4266');
   s.box(6.2, top, 4.3, center.x, top / 2, center.z - 0.1, '#7a5a48');
   s.box(6.2, 0.07, 0.07, center.x, top, center.z + 2.05, '#f1c232');
   const wall = center.z - 2.4;
-  s.box(44, 10, 0.2, 0, 5, wall, '#453a66');
+  s.box(100, 18, 0.2, 0, 9, wall, '#453a66');
   for (let x = -2.9; x <= 2.9; x += 0.58) s.box(0.3, 3.6, 0.1, center.x + x, top + 1.8, wall + 0.14, '#a4485a');
   s.rod(V(center.x - 3.1, top + 3.4, center.z - 0.6), V(center.x + 3.1, top + 3.4, center.z - 0.6), 0.05, '#2b2b36');
   const beams = builder();
@@ -765,9 +857,9 @@ function secretRoom(people, tall, self) {
   const [z0, z1] = layout.z;
   const view = room({ background: '#231e38', shade: ROOM_SHADES.secret, warm: true, points: corners(half, z0, z1, 3.0, 2.0), elevation: layout.elevation });
   const s = scenery();
-  s.add(new THREE.PlaneGeometry(60, 60).rotateX(-PI / 2), '#8a6350');
+  s.add(new THREE.PlaneGeometry(140, 140).rotateX(-PI / 2), '#8a6350');
   const wall = z0 - 0.3;
-  s.box(44, 9, 0.2, 0, 4.5, wall - 0.1, '#6e5a7c');
+  s.box(100, 18, 0.2, 0, 9, wall - 0.1, '#6e5a7c');
   // 夜空の窓
   const wy = 2.7;
   s.box(2.9, 1.9, 0.05, 0, wy, wall + 0.02, '#f4ead8');
@@ -860,10 +952,10 @@ function ramenRoom(people, tall) {
   const z1 = rows[0] + 1.2;
   const view = room({ background: '#3b2620', shade: ROOM_SHADES.ramen, warm: true, points: corners(half, z0, z1, 2.5, 1.1), elevation: tall ? 32 : 28 });
   const s = scenery();
-  s.add(new THREE.PlaneGeometry(60, 60).rotateX(-PI / 2), '#8d6a4e');
+  s.add(new THREE.PlaneGeometry(140, 140).rotateX(-PI / 2), '#8d6a4e');
   const wall = z0 - 0.4;
-  s.box(44, 9, 0.2, 0, 4.5, wall - 0.1, '#e8d3ac');
-  s.box(44, 0.8, 0.05, 0, 0.4, wall + 0.02, '#7a4a32');
+  s.box(100, 18, 0.2, 0, 9, wall - 0.1, '#e8d3ac');
+  s.box(100, 0.8, 0.05, 0, 0.4, wall + 0.02, '#7a4a32');
   // のれんと提灯
   s.rod(V(-1.7, 2.75, wall + 0.2), V(1.7, 2.75, wall + 0.2), 0.04, '#5a3a28');
   for (let i = 0; i < 4; i++) {
@@ -963,23 +1055,13 @@ export function createRoom(kind, data, tall, self) {
  *  見る角度の操作
  * ========================================================= */
 /**
- * el の上の指とマウスで部屋の見え方を変える。1本指と左ドラッグ = 回す、2本指と右ドラッグ = 平行移動、2本指の開閉とホイール = 拡大。
+ * el の上の指とマウスで部屋の見え方を変える。1本指と左ドラッグ = 回す、2本指と右ドラッグ = 見る点を動かす、2本指の開閉とホイール = 近づく・離れる。
  * view() = いまの部屋、changed() = 変えた後。free() が false の間は、ホイールをページのスクロールに使う
  */
 export function orbitControls(el, view, changed, free = () => true) {
   const fingers = new Map();
   let travelled = 0;
   const own = (e) => e.target === el || e.target.tagName === 'CANVAS';
-  const pan = (dx, dy) => { const { lens } = view(); lens.x -= dx / lens.k; lens.y -= dy / lens.k; view().aim(); };
-  /** 画面の (px, py)（0〜1）を動かさずに拡大する */
-  const zoom = (factor, px = 0.5, py = 0.5) => {
-    const { lens } = view();
-    const next = Math.min(4, Math.max(1, lens.k * factor));
-    lens.x += (px - 0.5) * (1 / lens.k - 1 / next);
-    lens.y += (py - 0.5) * (1 / lens.k - 1 / next);
-    lens.k = next;
-    view().aim();
-  };
   const spread = () => { const [a, b] = [...fingers.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
   el.addEventListener('pointerdown', (e) => {
     if (!view() || !own(e)) return;
@@ -1002,9 +1084,9 @@ export function orbitControls(el, view, changed, free = () => true) {
     if (before) {
       travelled = 99;
       const after = spread();
-      pan((after.x - before.x) / rect.width, (after.y - before.y) / rect.height);
-      if (before.d > 0) zoom(after.d / before.d, (after.x - rect.left) / rect.width, (after.y - rect.top) / rect.height);
-    } else if (last.pan) pan(dx / rect.width, dy / rect.height);
+      view().pan((after.x - before.x) / rect.width, (after.y - before.y) / rect.height);
+      if (before.d > 0) view().zoom(after.d / before.d, (after.x - rect.left) / rect.width, (after.y - rect.top) / rect.height);
+    } else if (last.pan) view().pan(dx / rect.width, dy / rect.height);
     else view().turn((-dx / rect.width) * PI, (dy / rect.height) * 1.6);
     changed();
   });
@@ -1016,22 +1098,22 @@ export function orbitControls(el, view, changed, free = () => true) {
     if (!view() || !own(e) || !(free() || e.ctrlKey)) return;
     e.preventDefault();
     const rect = el.getBoundingClientRect();
-    zoom(Math.exp(-e.deltaY / 400), (e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
+    view().zoom(Math.exp(-e.deltaY / 400), (e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
     changed();
   }, { passive: false });
   el.addEventListener('keydown', (e) => {
     if (!view() || e.target !== el) return;
     const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-    if (arrow && e.shiftKey) pan(-arrow[0] * 0.1, -arrow[1] * 0.1);
+    if (arrow && e.shiftKey) view().pan(-arrow[0] * 0.1, -arrow[1] * 0.1);
     else if (arrow) view().turn(arrow[0] * 0.2, -arrow[1] * 0.1);
-    else if (e.key === '+' || e.key === ';') zoom(1.25);
-    else if (e.key === '-') zoom(0.8);
+    else if (e.key === '+' || e.key === ';') view().zoom(1.25);
+    else if (e.key === '-') view().zoom(0.8);
     else if (e.key === 'Home') view().recenter();
     else return;
     e.preventDefault();
     changed();
   });
-  return { zoom };
+  return { zoom: (factor) => view()?.zoom(factor) };
 }
 
 /* =========================================================
@@ -1042,7 +1124,7 @@ const FRAMES = {
   stand: [1.02, 2.25, 1.35], portrait: [1.4, 1.5, 1.35], head: [1.42, 1.35, 1.3], face: [1.3, 0.8, 0.95], body: [0.68, 1.05, 1.0],
   keys: [0.95, 2.05, 1.9], strings: [0.68, 0.85, 1.1], board: [0.66, 0.62, 1.15],
   eyes: [1.34, 0.56, 0.74], nose: [1.17, 0.42, 0.55], mouth: [1.06, 0.42, 0.55],
-  hair: [1.43, 1.56, 1.45], torso: [0.62, 0.72, 0.9], legs: [0.34, 0.72, 0.9],
+  hair: [1.43, 1.56, 1.45], torso: [0.62, 0.72, 0.9], legs: [0.34, 0.72, 0.9], feet: [0.12, 0.34, 0.5],
 };
 function single(frame) {
   const scene = new THREE.Scene();

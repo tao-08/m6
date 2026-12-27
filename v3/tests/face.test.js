@@ -143,19 +143,25 @@ test('公園: 人数が少ない日は、ブランコとすべり台を先に使
   }
 });
 
-test('スタジオ: 定員までは1部屋、超える日はA・Bに分かれる', () => {
-  const roles = ['gt', 'vo', 'ba', 'dr', 'key', null];
-  const people = (n) => range(n).map((i) => ({ i, role: roles[i % (i % 2 ? 6 : 2)] }));
-  const cap = Rooms.CAPS.studio;
-  assert.strictEqual(Rooms.studios(people(cap), cap).length, 1);
-  for (const n of [cap + 1, cap + 2, cap * 2]) {
-    const [a, b] = Rooms.studios(people(n), cap);
-    assert.strictEqual(new Set([...a, ...b].map((p) => p.i)).size, n);
-    assert.strictEqual(a.length + b.length, n);
-    assert.ok(Math.abs(a.length - b.length) <= 1 && a.length <= cap && b.length > 1);
-    for (const role of roles.slice(0, 5)) assert.ok(Math.abs(a.filter((p) => p.role === role).length - b.filter((p) => p.role === role).length) <= 1, role);
-    assert.deepStrictEqual(Rooms.studios(people(n), cap), [a, b]);
+test('スタジオ: 1部屋は5人までの1組で、人数はそろい、全員が1回だけ出る', () => {
+  const kinds = [[1, 2], [2], [3], [4], [5], [1], [1, 3], null, [1, 4]];
+  for (const n of range(62)) {
+    const people = playing(range(n).map((i) => kinds[(i * 7) % kinds.length]));
+    const bands = Rooms.bands(people);
+    assert.ok(bands.length >= Math.ceil(n / 5));
+    assert.strictEqual(new Set(bands.flat().map((m) => m.person.i)).size, n);
+    const sizes = bands.map((b) => b.length);
+    if (n) assert.ok(Math.max(...sizes) <= 5 && Math.max(...sizes) - Math.min(...sizes) <= 1, `${n}: ${sizes}`);
+    for (const band of bands) check(band);
+    assert.deepStrictEqual(Rooms.bands(people), bands);
   }
+  assert.deepStrictEqual([0, 1, 2, 25, 26, 27].map(Rooms.studioName), ['Ast', 'Bst', 'Cst', 'Zst', 'AAst', 'ABst']);
+});
+
+test('公園: 歩いて回る人と自転車は、道に入る数まで', () => {
+  const of = (like) => Rooms.parkPlan(range(20).map((key) => ({ key, likes: [like] })), 'd').map((p) => p.action);
+  assert.ok(of(1).filter((a) => ['walk', 'run', 'leash', 'furoshiki'].includes(a)).length <= 6);
+  assert.ok(of(14).filter((a) => a === 'bicycle').length <= 5);
 });
 
 test('公園: 1人なら座り、だれもいなければ何も無い。遊具は定員まで', () => {

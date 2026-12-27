@@ -9,7 +9,7 @@
   'use strict';
 
   const ROOMS = ['park', 'studio', 'live', 'ramen'];
-  const CAPS = { park: 20, studio: 15, live: 25, ramen: 16, secret: 20 }; // 1部屋に出す数の上限
+  const CAPS = { park: 20, live: 25, ramen: 16, secret: 20 }; // 1部屋に出す数の上限（スタジオは BAND）
   const TURNS = ['park', 'studio', 'live', 'ramen', 'park', 'studio', 'live', 'park']; // この順にメンバーを1人ずつ配る
   const BAND = 5;
   const ROLES = ['gt', 'dr', 'vo', 'ba', 'key']; // 人数が足りないときは左から埋める
@@ -62,25 +62,6 @@
     return { items, page: p, pages };
   }
 
-  /**
-   * スタジオを分ける。people = [{role…}]。定員（cap）以下なら [people]、超える日は [A, B]。
-   * 人数をそろえ、パートごとに交互に配って、どちらもバンドの形にする
-   */
-  function studios(people, cap) {
-    if (people.length <= cap) return [people];
-    const out = [[], []];
-    const groups = [...ROLES, null].map((role) => people.filter((p) => (ROLES.includes(p.role) ? p.role : null) === role));
-    const count = (room, role) => room.filter((p) => p.role === role).length;
-    for (const group of groups) {
-      for (const person of group) {
-        const [a, b] = out;
-        const i = a.length !== b.length ? (a.length < b.length ? 0 : 1) : (count(a, person.role) <= count(b, person.role) ? 0 : 1);
-        out[i].push(person);
-      }
-    }
-    return out;
-  }
-
   /*
    * 担当は {role: 立つ位置, play: 持つ楽器, sing: 歌うか}。
    * 弾きながら歌う人は、ギターなら中央のマイク（vo）の位置でギターを持ち、ほかは楽器の位置で歌って、その楽器と歌の両方の枠を使う
@@ -96,12 +77,8 @@
     return role && { role, play: role, sing: role === 'vo' };
   }
 
-  /**
-   * スタジオの組分け。people = [{role, play, sing}]（ふだんの担当が無ければ role は null）。組の人数はそろえ、同じ組に同じ楽器は置かない。
-   * ふだんの担当が空いている組に先に入れ、残りは空いているパートに回す。[[{person, role, play, sing}…]…]
-   */
-  function bands(people) {
-    const count = Math.ceil(people.length / BAND);
+  /** people を count 組に分ける。空いているパートが足りなければ null */
+  function split(people, count) {
     const sizes = Array.from({ length: count }, (_, i) => Math.floor(people.length / count) + (i < people.length % count ? 1 : 0));
     const out = sizes.map(() => []);
     const open = (test) => out.map((_, n) => n).filter((n) => out[n].length < sizes[n] && test(n)).sort((a, b) => out[a].length - out[b].length || a - b)[0];
@@ -113,13 +90,30 @@
       else out[i].push({ person, ...part });
     }
     for (const person of rest) {
-      let i = open((n) => spare(out[n], partOf(person)));
-      // 弾きながら歌う人が枠を2つ使って、どの組にも空きが無いときは、ほかの組か新しい組へ
-      if (i === undefined) i = out.findIndex((band) => spare(band, partOf(person)));
-      if (i < 0) i = out.push([]) - 1;
+      const i = open((n) => spare(out[n], partOf(person)));
+      if (i === undefined) return null;
       out[i].push({ person, ...spare(out[i], partOf(person)) });
     }
     return out;
+  }
+
+  /**
+   * スタジオの組分け。1組が1部屋で、5人まで。people = [{role, play, sing}]（ふだんの担当が無ければ role は null）。
+   * 組の人数はそろえ、同じ組に同じ楽器は置かない。ふだんの担当が空いている組に先に入れ、残りは空いているパートに回す。
+   * 弾きながら歌う人が枠を2つ使って入りきらないときは、組を増やして分け直す。[[{person, role, play, sing}…]…]
+   */
+  function bands(people) {
+    for (let count = Math.ceil(people.length / BAND); ; count++) {
+      const out = split(people, count);
+      if (out) return out;
+    }
+  }
+
+  /** i 番目のスタジオの名前（Ast, Bst, … Zst, AAst, …） */
+  function studioName(i) {
+    let name = '';
+    for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) name = String.fromCharCode(65 + ((n - 1) % 26)) + name;
+    return `${name}st`;
   }
 
   /** ライブのステージの1組と客席。ふだんの担当がそろうように選ぶ。{band: [{person, role, play, sing}…], crowd: [person…]} */
@@ -159,7 +153,8 @@
   const FOODS = [3, 6, 7, 8]; // ピクニックのシートで食べる・飲むもの
   const PICNIC_MAX = 4;
   /** 数に限りのある場所。いっぱいのときは次の候補にする */
-  const LIMITS = { swing: 2, slide: 1, bench: 2, sleep: 2 };
+  const LIMITS = { swing: 2, slide: 1, bench: 2, sleep: 2, lap: 6, bicycle: 5 };
+  const LAP = ['walk', 'run', 'leash', 'furoshiki']; // 公園を歩いて回る過ごし方。合わせて lap 人まで
   /** 好きなものが無い人の過ごし方（この順に配る） */
   const PASTIMES = ['swing', 'slide', 'bench', 'walk', 'swing', 'bench', 'wave', 'walk', 'hop', 'stand', 'run'];
 
@@ -194,7 +189,8 @@
     seated.forEach((i, seat) => { plan[i].action = 'picnic'; plan[i].seat = seat; });
     const used = {};
     for (const i of players) used[plan[i].action] = (used[plan[i].action] || 0) + 1;
-    const take = (name) => {
+    const take = (action) => {
+      const name = LAP.includes(action) ? 'lap' : action;
       if (LIMITS[name] !== undefined && (used[name] || 0) >= LIMITS[name]) return false;
       used[name] = (used[name] || 0) + 1;
       return true;
@@ -236,7 +232,7 @@
     return { ...out, items: me.concat(out.items) };
   }
 
-  const FaceRooms = { ROOMS, CAPS, ramenPlan, LIKE_ACTIONS, FOODS, assign, versionOf, pageOf, studios, bands, stage, partFor, likeOf, parkPlan, secretPage };
+  const FaceRooms = { ROOMS, CAPS, ramenPlan, LIKE_ACTIONS, FOODS, assign, versionOf, pageOf, bands, studioName, stage, partFor, likeOf, parkPlan, secretPage };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = FaceRooms;
   else root.FaceRooms = FaceRooms;

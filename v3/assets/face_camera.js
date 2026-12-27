@@ -48,7 +48,7 @@ export function createCamera({ app, el, icon, api, stage, world, givePicture, na
   /* ----- 開く・閉じる ----- */
   function start() {
     document.documentElement.classList.add('face-shooting');
-    screen.hidden = false;
+    motion.show(screen, true, { y: 0 });
     api_.open = true;
     stage.show(viewBox, view());
     changed(); // 部屋で変えた角度のまま撮る
@@ -88,7 +88,7 @@ export function createCamera({ app, el, icon, api, stage, world, givePicture, na
       }
       stage.show(null, null);
       screen.hidden = true;
-      shot.hidden = false;
+      motion.show(shot, true, { y: 12 });
       fitShot();
       thumbs();
       redraw();
@@ -99,7 +99,7 @@ export function createCamera({ app, el, icon, api, stage, world, givePicture, na
   function retake() {
     shot.hidden = true;
     photo = null;
-    screen.hidden = false;
+    motion.show(screen, true, { y: 0 });
     stage.show(viewBox, view());
     viewBox.focus({ preventScroll: true });
   }

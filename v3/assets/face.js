@@ -147,12 +147,13 @@ let screen = 'room';
 let room = 'park';
 function setScreen(next) {
   screen = next;
-  for (const name of ['room', 'mine', 'editor']) $(`[data-screen="${name}"]`).hidden = name !== next;
+  for (const name of ['room', 'mine', 'editor']) motion.show($(`[data-screen="${name}"]`), name === next, { y: 12 });
   $('[data-bar]').hidden = next === 'editor';
   document.documentElement.classList.toggle('face-editing', next === 'editor');
   if (next !== 'room') {
     roomView?.dispose();
     roomView = null;
+    if (stage) motion.settle(stage.canvas); // 部屋を出す途中で離れたときに、隠れたままにしない
     stage?.show(null, null);
   }
 }
@@ -165,13 +166,15 @@ function setRoomTab(name) {
 }
 async function openRoom(name) {
   if (screen === 'editor' && !(await leaveEditor())) return;
+  const order = [...app.querySelectorAll('[data-room]')].map((tab) => tab.dataset.room);
+  const dir = screen === 'room' ? Math.sign(order.indexOf(name) - order.indexOf(room)) : 0;
   room = name;
   page = 0;
   studioSide = 0;
   setRoomTab(name);
   showError('');
   if (name === 'mine') await showMine();
-  else await showRoom();
+  else await showRoom(dir);
 }
 
 /* =========================================================
@@ -181,7 +184,7 @@ let index = null;      // api rooms の返事
 let roomView = null;
 let roomTall = false;
 let page = 0;
-let studioSide = 0;    // 0 = A、1 = B
+let studioSide = 0;    // 0 = Ast、1 = Bst…
 let ticket = 0;        // 後から始めた描き直しを勝たせる
 const tallOf = (width, height) => width < height * 1.1;
 
@@ -198,7 +201,7 @@ function lineup() {
   const { date, members, others } = index;
   const fans = members.filter((m) => index.ramen.includes(Rooms.versionOf(m.faces, date, m.m))).map((m) => m.m);
   const rooms = Rooms.assign(members.map((m) => m.m), date, others.map((o) => o.name), fans);
-  const keys = Rooms.pageOf(rooms[room], Rooms.CAPS[room] * (room === 'studio' ? 2 : 1), page); // スタジオはA・Bの2部屋
+  const keys = Rooms.pageOf(rooms[room], Rooms.CAPS[room] ?? Infinity, page); // スタジオは全員を組に分けて、部屋を増やす
   const byKey = new Map([...members.map((m) => [m.m, m]), ...others.map((o) => [o.name, o])]);
   return {
     page: keys.page,
@@ -234,9 +237,10 @@ async function roomData() {
     return { data: entries, entries, page: picked.page, pages: picked.pages, self: self ? FaceParts.normalize(self.parts) : null, noSelf: secret.ids.length > 0 && !self };
   }
   const { people, page: now, pages } = lineup();
-  // スタジオは定員を超える日だけA・Bに分け、見ている方だけを描く
-  const sides = room === 'studio' ? Rooms.studios(people, Rooms.CAPS.studio) : [people];
-  const shown = sides[Math.min(studioSide, sides.length - 1)];
+  // スタジオは1部屋に1組。見ている部屋だけを描く
+  const bands = room === 'studio' ? Rooms.bands(people) : [];
+  studioSide = Math.max(0, Math.min(studioSide, bands.length - 1));
+  const shown = room === 'studio' ? (bands[studioSide] || []).map(({ person, ...part }) => ({ ...person, ...part })) : people;
   const faces = await fetchFaces(shown.map((p) => p.id));
   const entries = shown.filter((p) => faces.has(p.id)).map((p) => {
     const face = faces.get(p.id);
@@ -251,18 +255,19 @@ async function roomData() {
     const actions = Rooms.ramenPlan(entries.map((e) => e.like));
     data = entries.map((entry, i) => Object.assign(entry, { action: actions[i] }));
   } else if (room === 'studio') {
-    const member = (m) => ({ person: m.person.entry, role: m.role, play: m.play, sing: m.sing });
-    data = Rooms.bands(entries.map((entry) => ({ entry, role: entry.role, play: entry.play, sing: entry.sing }))).map((band) => band.map(member));
+    data = entries.map((entry) => ({ person: entry, role: entry.role, play: entry.play, sing: entry.sing }));
   } else if (room === 'live') {
     const { band, crowd } = Rooms.stage(entries.map((entry) => ({ entry, role: entry.role, play: entry.play, sing: entry.sing })));
     data = { band: band.map((m) => ({ person: m.person.entry, role: m.role, play: m.play, sing: m.sing })), crowd: crowd.map((m) => m.entry) };
   }
-  return { data, entries, page: now, pages, sides: sides.length };
+  return { data, entries, page: now, pages, sides: bands.length };
 }
 
-async function showRoom() {
+/** dir = 流れる向き（1 = 右のタブへ、-1 = 左のタブへ、0 = 向きなし） */
+async function showRoom(dir = 0) {
   const now = ++ticket;
   setScreen('room');
+  if (dir && roomView) motion.slide(stage.canvas, { x: -dir * 40, out: true });
   const box = $('[data-stage="room"]');
   try {
     if (!index) await loadIndex();
@@ -274,11 +279,7 @@ async function showRoom() {
     $('[data-empty]').hidden = !empty;
     $('[data-act="next"]').hidden = result.pages < 2;
     $('[data-sides]').hidden = !(result.sides > 1);
-    for (const tab of app.querySelectorAll('[data-side]')) {
-      const on = Number(tab.dataset.side) === Math.min(studioSide, (result.sides || 1) - 1);
-      tab.classList.toggle('is-active', on);
-      tab.setAttribute('aria-pressed', String(on));
-    }
+    showSides(result.sides || 0);
     $('[data-act="self"]').hidden = !result.noSelf;
     $('[data-people]').replaceChildren(...result.entries.map((entry) => el('li', {}, el('button', {
       type: 'button', class: 'btn btn--ghost btn--sm', text: nameOf(entry.face), on: { click: () => openDetail(entry.face) },
@@ -292,11 +293,16 @@ async function showRoom() {
     roomView = next;
     stage.show(box, next);
     old?.dispose();
+    motion.settle(stage.canvas);
+    if (dir) motion.slide(stage.canvas, { x: dir * 40 });
+    else if (!old) motion.slide(stage.canvas);
     bindView(box);
     viewChanged();
     app.dataset.shown = room;
   } catch (e) {
-    if (now === ticket) showError(e.message);
+    if (now !== ticket) return;
+    if (stage) motion.settle(stage.canvas);
+    showError(e.message);
   }
 }
 
@@ -331,8 +337,20 @@ async function openCamera() {
   camera.start();
 }
 
-for (const tab of app.querySelectorAll('[data-side]')) {
-  tab.addEventListener('click', () => { studioSide = Number(tab.dataset.side); showRoom(); });
+/** スタジオの部屋の切り替え */
+function showSides(count) {
+  const box = $('[data-sides]');
+  if (box.querySelectorAll('.tab').length !== count) {
+    box.querySelectorAll('.tab').forEach((tab) => tab.remove()); // 滑る丸（.tabs__glide）は残す
+    box.prepend(...Array.from({ length: count }, (_, i) => el('button', {
+      type: 'button', class: 'tab', 'data-side': i, text: Rooms.studioName(i), on: { click: () => { const dir = Math.sign(i - studioSide); studioSide = i; showRoom(dir); } },
+    })));
+  }
+  box.querySelectorAll('.tab').forEach((tab, i) => {
+    tab.classList.toggle('is-active', i === studioSide);
+    tab.setAttribute('aria-pressed', String(i === studioSide));
+    if (i === studioSide && !box.hidden) box.scrollLeft = tab.offsetLeft - (box.clientWidth - tab.offsetWidth) / 2;
+  });
 }
 
 $('[data-stage="room"]').addEventListener('click', (e) => {
@@ -519,6 +537,14 @@ const colors = (key, title, list) => ({ type: 'colors', key, title, list: list |
 
 const GLASSES_NAMES = ['黒', '茶', '赤', '青', '金', 'グレー', 'シルバー', 'クリア'];
 const HAT_COLOR_NAMES = ['黒', '白', 'グレー', 'ベージュ', '茶', '赤', 'ピンク', 'オレンジ', '黄', '緑', '青', '紺', '紫'];
+const SHOE_COLOR_NAMES = ['茶', '黒', '白', 'グレー', 'ベージュ', '赤', 'ピンク', '黄', '緑', '青', '紺', '紫'];
+const WEARS = [['top', '上'], ['bottom', '下'], ['shoe', '靴']];
+const WEAR_GROUPS = {
+  top: () => [thumbs('top', '形', 'torso'), colors('topColor', '色')],
+  bottom: () => [thumbs('bottom', '形', 'legs'), colors('bottomColor', '色')],
+  shoe: () => [thumbs('shoe', '形', 'feet'), { ...colors('shoeColor', '色'), names: SHOE_COLOR_NAMES }],
+};
+const INSTRUMENTS = [['gt', 'ギター'], ['ba', 'ベース'], ['kb', 'キーボード']];
 const CATEGORIES = [
   ['shape', '輪郭', () => [thumbs('shape', '形', 'face'), colors('skin', '肌')]],
   ['hair', '髪', () => [
@@ -541,7 +567,7 @@ const CATEGORIES = [
   ]],
   ['mole', 'ほくろ', () => [thumbs('mole', '形', 'face'), ...adjust('mole', 'X', 'Y', 'Size')]],
   ['cheek', 'ほお', () => [thumbs('cheek', '形', 'face')]],
-  ['clothes', '服', () => [thumbs('top', '上', 'torso'), colors('topColor', '上の色'), thumbs('bottom', '下', 'legs'), colors('bottomColor', '下の色')]],
+  ['clothes', '服', () => [{ type: 'sub', list: WEARS, on: wear, pick: (id) => { wear = id; } }, ...WEAR_GROUPS[wear]()]],
   ['hat', '帽子', () => [thumbs('hat', '帽子', 'hair'), ...(edit.parts.hat ? [{ ...colors('hatColor', '色'), names: HAT_COLOR_NAMES }] : [])]],
   ['like', '好きなもの', () => [{ type: 'likes', title: '好きなもの' }]],
   ['instrument', '楽器', () => instrumentGroups()],
@@ -550,6 +576,8 @@ const CATEGORIES = [
 let edit = null;   // 作成中の状態
 let category = 'shape';
 let instrument = 'gt';
+let wear = 'top';
+let turnTo = null; // 次に描くとき、項目を流す向き。from = 何番目の枠から（切り替えのタブは動かさない）
 let fineOpen = false;
 let preview = null;
 let generation = 0;
@@ -563,7 +591,7 @@ function instrumentGroups() {
   const names = INSTRUMENT_COLOR_NAMES;
   const colorList = (key) => FaceParts.INSTRUMENT_COLORS.slice(0, FaceParts.FIELDS[key][1] + 1);
   const swatch = (key, title) => ({ ...colors(key, title, colorList(key)), names });
-  const tabs = { type: 'sub' };
+  const tabs = { type: 'sub', list: INSTRUMENTS, on: instrument, pick: (id) => { instrument = id; } };
   if (pre === 'kb') {
     return [tabs, thumbs('kbShape', '形', 'thing:key'), swatch('kbColor', '色'), {
       type: 'fine',
@@ -681,7 +709,7 @@ function showPreview() {
 function renderCats() {
   $('[data-cats]').replaceChildren(el('div', { class: 'tabs face-cats__tabs' }, ...CATEGORIES.map(([id, title]) => el('button', {
     type: 'button', role: 'tab', class: `tab${id === category ? ' is-active' : ''}`, 'aria-selected': String(id === category), 'data-cat': id, text: title,
-    on: { click: () => { category = id; closeUp = false; if (preview) preview.turn = 0; update(); } },
+    on: { click: () => { turnTo = { dir: Math.sign(CATEGORIES.findIndex((c) => c[0] === id) - CATEGORIES.findIndex((c) => c[0] === category)), from: 0 }; category = id; closeUp = false; if (preview) preview.turn = 0; update(); } },
   }))));
 }
 
@@ -750,9 +778,9 @@ window.addEventListener('pointercancel', holdStop);
 function renderGroup(group) {
   const { parts } = edit;
   if (group.type === 'sub') {
-    return el('div', { class: 'tabs tabs--filter face-sub' }, ...[['gt', 'ギター'], ['ba', 'ベース'], ['kb', 'キーボード']].map(([id, title]) => el('button', {
-      type: 'button', class: `tab${id === instrument ? ' is-active' : ''}`, 'aria-pressed': String(id === instrument), 'data-focus': `sub-${id}`, text: title,
-      on: { click: () => { instrument = id; closeUp = false; update(); } },
+    return el('div', { class: 'tabs tabs--filter face-sub' }, ...group.list.map(([id, title]) => el('button', {
+      type: 'button', class: `tab${id === group.on ? ' is-active' : ''}`, 'aria-pressed': String(id === group.on), 'data-focus': `sub-${id}`, text: title,
+      on: { click: () => { turnTo = { dir: Math.sign(group.list.findIndex((t) => t[0] === id) - group.list.findIndex((t) => t[0] === group.on)), from: 1 }; group.pick(id); closeUp = false; update(); } },
     })));
   }
   if (group.type === 'fine') {
@@ -865,6 +893,8 @@ function renderPanel() {
   const groups = CATEGORIES.find((c) => c[0] === category)[2]();
   panel.replaceChildren(...groups.map(renderGroup).filter(Boolean));
   panel.scrollTop = changed ? 0 : scroll;
+  if (turnTo?.dir) motion.slide([...panel.children].slice(turnTo.from), { x: turnTo.dir * 28, stagger: 30 });
+  turnTo = null;
   if (focus) (focus === 'summary' ? $('summary', panel) : $(`[data-focus="${focus}"]`, panel))?.focus({ preventScroll: true });
 }
 
@@ -1007,7 +1037,7 @@ const ACTS = {
     if (room === 'mine') await showMine();
     else await showRoom();
   },
-  next: () => { page++; showRoom(); },
+  next: () => { page++; showRoom(1); },
   camera: () => openCamera(),
   recenter: () => { roomView?.recenter(); viewChanged(); },
   more: moreMine,
