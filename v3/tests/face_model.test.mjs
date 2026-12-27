@@ -49,4 +49,23 @@ for (const [name, extra] of [['立っている', {}], ['眼鏡を上へ大きく
   count++;
   console.log(`  ok   眼鏡の縁とレンズの中心が合う（${name}）`);
 }
+// ヘッドの色（木・胴と同じ・黒）は、選べる形のすべてで変わる
+const { createGuitar, createBass } = await import('../assets/face_items.js');
+for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
+  const [min, max] = FaceParts.FIELDS[`${pre}Shape`];
+  for (const color of [4, 11]) { // 単色と、縁から色が変わるもの
+    for (let shape = min; shape <= max; shape++) {
+      if (FaceParts.HIDDEN_SHAPES[`${pre}Shape`].includes(shape)) continue;
+      const looks = [0, 1, 2].map((head) => {
+        const item = create(FaceParts.normalize({ [`${pre}Shape`]: shape, [`${pre}Color`]: color, [`${pre}Head`]: head }), 1);
+        const colors = [];
+        item.traverse((m) => { if (m.isMesh) colors.push(m.geometry.attributes.color.array.join()); });
+        return colors.join();
+      });
+      assert.equal(new Set(looks).size, 3, `${pre}Shape ${shape} 色 ${color}: ヘッドの色が変わらない`);
+    }
+  }
+}
+count++;
+console.log('  ok   ヘッドの色を選べる（すべての形）');
 console.log(`${count} 件成功`);
