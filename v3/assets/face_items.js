@@ -167,8 +167,18 @@ const GUITARS = [
   { curves: {
       scale: 0.74,
       body: 'M -36 -230 C -40 -225 -43 -224 -48 -224 C -68 -224 -86 -245 -125 -245 C -160 -245 -182 -218 -182 -180 C -182 -135 -150 -105 -150 -62 C -150 0 -224 60 -224 148 C -224 215 -190 268 -125 277 C -85 283 -40 284 0 284 C 45 284 85 283 125 277 C 190 268 226 215 226 148 C 226 60 151 5 151 -65 C 151 -110 180 -135 180 -180 C 180 -214 166 -237 146 -237 C 115 -237 130 -157 66 -157 C 52 -157 42 -166 37 -179 Z',
-      guardLarge: 'M -38 -206 C -90 -200 -113 -115 -113 -50 C -113 -32 -110 -14 -107 -2 C -106 2 -104 4 -100 4 L -60 4 L -60 -8 C -60 -11 -58 -13 -55 -13 L 55 -13 C 58 -13 60 -11 60 -8 L 60 3 L 158 3 C 163 3 165 -1 163 -5 C 150 -28 142 -48 142 -68 C 142 -112 172 -138 172 -182 C 172 -212 162 -231 147 -231 C 122 -231 134 -149 67 -149 C 54 -149 44 -154 37 -163 Z',
-      guardSmall: 'M 50 -112 C 82 -118 112 -96 114 -62 C 116 -36 104 -14 88 -4 C 78 2 70 -4 68 -14 C 62 -30 50 -40 48 -62 C 46 -80 46 -98 50 -112 Z',
+      guardLarge: 'M -40 -200 C -64 -206 -88 -228 -120 -228 C -150 -228 -170 -206 -170 -174 C -170 -142 -144 -104 -118 -60 C -96 -22 -88 28 -88 78 C -88 94 -78 102 -62 102 L -54 102 L -54 90 L 54 90 L 54 102 C 72 102 80 112 80 138 C 80 188 96 234 128 252 C 154 266 190 244 202 200 C 214 162 202 116 180 70 C 162 32 138 0 136 -30 C 134 -58 150 -96 160 -124 C 168 -144 156 -158 136 -158 C 114 -158 94 -150 72 -150 C 56 -150 46 -156 40 -168 L 40 -172 L -40 -172 Z',
+      guardSmall: 'M -38 -206 C -90 -200 -113 -115 -113 -50 C -113 -32 -110 -14 -107 -2 C -106 2 -104 4 -100 4 L -60 4 L -60 -8 C -60 -11 -58 -13 -55 -13 L 55 -13 C 58 -13 60 -11 60 -8 L 60 3 L 158 3 C 163 3 165 -1 163 -5 C 150 -28 142 -48 142 -68 C 142 -112 172 -138 172 -182 C 172 -212 162 -231 147 -231 C 122 -231 134 -149 67 -149 C 54 -149 44 -154 37 -163 Z',
+      largeGuard: { // 大ピックガード時だけ差し替えるパーツ（ハム2基・コンパクトブリッジ・4ノブ・トグルスイッチ）
+        pickups: [[-56, -122, 112, 58, 0, 'slab'], [-56, 22, 112, 58, 0, 'slab']],
+        bridge: [-50, 94, 100, 52],
+        saddles: 120,
+        control: null,
+        switches: [],
+        knobs: [[126, 148, 18], [176, 126, 18], [126, 216, 18], [176, 192, 18]],
+        knobColor: '#2e3035',
+        toggle: { plate: [-138, -188, 9], plateColor: '#c7cdd1', ring: 5, ringColor: '#2e3035', knob: [-138, -188, 3.5], color: '#e8e5df' },
+      },
       pickups: [[-45, -136, 88, 17, 0, 'cover'], [-51, 11, 102, 24, 16, 'dark']],
       bridge: [-55, -9, 111, 131],
       bridgePlate: true, // 胴に貼る金属の板。弦は saddles の駒に掛かる
@@ -972,14 +982,21 @@ function stringed(p, bass, detail = 1) {
       b.add(box(0.032, 0.008, 0.006, V(s * 0.142, -0.012, front + 0.012)), '#1d1418');
     }
   }
+  const lg = guard === 2 && body.curves?.largeGuard;
+  const c = lg ? { ...body.curves, ...lg } : body.curves;
+  const u = c ? c.scale / 1000 : 0;
+  const knobs = lg ? lg.knobs.map(([x, y]) => [x * u, -y * u]) : body.knobs;
+  const pickups = lg ? lg.pickups.map((r) => { const x = (r[0] + r[2] / 2) * u; const y = -(r[1] + r[3] / 2) * u; return [r[5] || (r[3] < r[2] * 0.3 ? 'pill' : 'box'), y, x, r[2] * u, r[3] * u, -(r[4] || 0) * PI / 180]; }) : body.pickups;
+  const bridgeSize = lg ? { x: (lg.bridge[0] + lg.bridge[2] / 2) * u, y: -(lg.bridge[1] + lg.bridge[3] / 2) * u, w: lg.bridge[2] * u, h: lg.bridge[3] * u, turn: lg.bridge[4] || 0 } : body.bridgeSize;
+  const bridge = lg ? -(lg.saddles !== undefined ? lg.saddles : (lg.bridge[1] + lg.bridge[3] / 2)) * u : body.bridge;
   if (body.control) {
     const [x, y, w, h] = body.control;
     b.add(box(w, h, 0.004, V(x, y, front + 0.012)), metal);
   }
-  for (const [x, y] of body.knobs) {
-    b.add(new THREE.CylinderGeometry(0.016, 0.016, 0.018, 8).rotateX(PI / 2).translate(x, y, front + 0.022), body.curves?.knobColor || metal);
-    b.add(circle(0.008, x, y, front + 0.032, 8), body.curves?.knobTop ? metal : DARK);
-    if (body.curves?.knobRim) b.add(new THREE.CylinderGeometry(0.0185, 0.0185, 0.006, 10).rotateX(PI / 2).translate(x, y, front + 0.016), metal);
+  for (const [x, y] of knobs) {
+    b.add(new THREE.CylinderGeometry(0.016, 0.016, 0.018, 8).rotateX(PI / 2).translate(x, y, front + 0.022), c?.knobColor || metal);
+    b.add(circle(0.008, x, y, front + 0.032, 8), c?.knobTop ? metal : DARK);
+    if (c?.knobRim) b.add(new THREE.CylinderGeometry(0.0185, 0.0185, 0.006, 10).rotateX(PI / 2).translate(x, y, front + 0.016), metal);
   }
   if (body.lever) b.add(rod(V(body.lever[0], body.lever[1] + 0.02, front + 0.012), V(body.lever[0] + 0.008, body.lever[1] - 0.012, front + 0.03), 0.006), metal);
   // ストラップの留め具。胴の下の縁に付ける。下の中央がえぐれた形は、左の羽の先
@@ -987,8 +1004,6 @@ function stringed(p, bass, detail = 1) {
   const under = spans(poly, 0, 0.001)[0] ?? lowest[1];
   const [pinX, pinY] = under - lowest[1] > 0.02 ? poly.reduce((low, q) => (q[0] < 0 && q[1] < low[1] ? q : low), [0, Infinity]) : [0, under];
   b.add(sphere(V(pinX, pinY, 0), 0.014, 0.014, 0.014, 6, 4), metal);
-  const c = body.curves;
-  const u = c ? c.scale / 1000 : 0;
   /** 曲線の絵の四角 [左, 上, 幅, 高さ, 傾き] を、両端の丸い板にして置く */
   const capsule = ([x, y, w, h, turn = 0], deep, z, hex) => {
     const r = Math.min(w, h) * u / 2;
@@ -998,12 +1013,12 @@ function stringed(p, bass, detail = 1) {
     b.add(new THREE.ExtrudeGeometry(shape, { depth: deep, bevelEnabled: false, curveSegments: detail > 1 ? 10 : 4 }).rotateZ(-turn * PI / 180).translate((x + w / 2) * u, -(y + h / 2) * u, z), hex);
   };
   if (c?.bridgePlate) {
-    const s = body.bridgeSize;
+    const s = bridgeSize;
     b.add(box(s.w, s.h, 0.012, V(s.x, s.y, front + 0.005)), metal);
   }
   // ピックアップ
   const frame = body.frame || metal;
-  for (const [kind, y, x = 0, wide, tall, angle] of body.pickups) {
+  for (const [kind, y, x = 0, wide, tall, angle] of pickups) {
     const put = (w, h, c, z, dy = 0, turn = 0) => b.add(box(w, h, 0.008).rotateZ(turn).translate(x, y + dy, front + z), c);
     if (kind === 'pill') { // 1列。磁石の点が6つ
       const h = tall / 2;
@@ -1070,6 +1085,7 @@ function stringed(p, bass, detail = 1) {
       const [x, y, r] = c.toggle.plate;
       b.add(circle(r * u, x * u, -y * u, front + 0.0115, detail > 1 ? 20 : 10), c.toggle.plateColor || PICKGUARDS[p[`${pre}GuardColor`]]);
     }
+    if (c.toggle.ring) b.add(circle(c.toggle.ring * u, c.toggle.plate[0] * u, -c.toggle.plate[1] * u, front + 0.014, detail > 1 ? 16 : 8), c.toggle.ringColor || DARK);
     const [kx, ky, kr] = c.toggle.knob;
     b.add(sphere(V(kx * u, -ky * u, front + 0.018), kr * u, kr * u, kr * u, 8, 6), c.toggle.color || c.knobColor);
   }
@@ -1083,7 +1099,6 @@ function stringed(p, bass, detail = 1) {
     b.add(circle(ry * 0.45, x, y, front + (c?.controlPath ? 0.0135 : 0.005), 10), DARK);
   }
   // ブリッジと弦を留める所。アームを付けるときは置き換える
-  const bridge = body.bridge;
   const middle = spans(poly, 0, 0.001);
   const low = middle.length ? middle[0] : bridge - 0.08;
   let end = bridge;
