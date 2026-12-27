@@ -34,7 +34,7 @@ const CASINO_GAMES = [
     'mines' => ['name' => 'マフスイーパー', 'href' => 'mines', 'rate' => 1, 'pt' => null, 'label' => 'クリアで ', 'abby' => '1,320〜33,000'], // 点数 = casino_mines_pt
     'reversi' => ['name' => 'リバーシ', 'href' => 'reversi', 'rate' => 1, 'pt' => null, 'label' => '勝ちで ', 'abby' => '2,000〜15,000'], // 点数 = casino_reversi_pt
     'nanpure' => ['name' => 'ナンプレ', 'href' => 'nanpure', 'rate' => 1, 'pt' => null, 'label' => 'クリアで ', 'abby' => '800〜50,000'], // 点数 = nanpure_score
-    'billiards' => ['name' => 'ビリヤード', 'href' => 'billiards', 'rate' => 1, 'pt' => null, 'label' => '勝ちで ', 'abby' => '1,500〜7,920', 'tip' => '打数が少ないほど多い'], // 点数 = casino_billiards_pt
+    'billiards' => ['name' => 'ビリヤード', 'href' => 'billiards', 'rate' => 1, 'pt' => null, 'label' => '勝ちで ', 'abby' => '900〜12,375', 'tip' => '打数が少ないほど多い'], // 点数 = casino_billiards_pt
     'daifugo' => ['name' => '大富豪', 'href' => 'daifugo', 'rate' => 3, 'pt' => '1', 'abby' => '3'],
     'gakkiya' => ['name' => '楽器屋バイト', 'href' => 'gakkiya', 'rate' => 1, 'pt' => null, 'abby' => '900〜11,000'], // 点数 = GKY_ABBY を強さに合わせた額
     'toon' => ['name' => 'スプラッシュトゥーン', 'href' => 'music_toon', 'rate' => 1, 'pt' => null, 'label' => '勝ちで ', 'abby' => '1,760〜6,600'], // 点数 = casino_typical。勝ちだけ
@@ -48,7 +48,7 @@ const CASINO_MINUTES = ['block' => 5, 'intro' => 1.5, 'mines' => [1 => 1.5, 2 =>
 const CASINO_MULT = [
     'mines' => [1 => 0.8, 2 => 1, 3 => 3],
     'reversi' => [1 => 0.8, 2 => 1, 3 => 1.6, 4 => 3],
-    'billiards' => [1 => 0.8, 2 => 1, 3 => 1.6],
+    'billiards' => [1 => 0.5, 2 => 1, 3 => 2.5],
     'gakkiya' => ['easy' => 0.8, 'normal' => 1, 'hard' => 1.6],
     'toon' => ['easy' => 0.8, 'normal' => 1, 'hard' => 1.6, 'max' => 3],
 ];

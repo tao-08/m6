@@ -81,6 +81,7 @@ $players = [['user_id' => 10, 'age' => 0, 'name' => 'A'], ['user_id' => 20, 'age
 check('user_id を返さない', str_contains(json_encode(blv_view($v, $players, 99, 0)['seats']), '10'), false);
 
 check('報酬: 12打で想定額、少ないほど多く1.5倍まで', array_map(static fn($n) => casino_billiards_pt(2, $n), [1, 4, 12, 24]), [4950, 4950, 3300, 2200]);
+check('報酬: 強さごとの想定額', array_map(static fn($lv) => casino_billiards_pt($lv, 12), [1, 2, 3]), [1650, 3300, 8250]);
 $g = $table([0 => [400.0, 400.0], 9 => [200.0, 200.0]]);
 [$g] = bl_apply(['strokes' => [1 => 6, 2 => 9]] + $g, ['angle' => atan2(-1, -1), 'power' => 0.4, 'cue' => [400.0, 400.0]]);
 check('打数は打った側だけ数える', [$g['over'], $g['strokes']], [true, [1 => 7, 2 => 9]]);
