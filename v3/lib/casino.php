@@ -14,6 +14,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/ranking.php';
 require_once __DIR__ . '/mines.php';
+require_once __DIR__ . '/nanpure.php';
 require_once __DIR__ . '/playtime.php';
 
 const CASINO_START = 10000;
@@ -615,11 +616,34 @@ function casino_rate_text(array $g, int $pct = 100): string
     return ($g['pt'] === null ? ($g['label'] ?? '順位で ') : h($g['pt']) . 'pt＝') . abby_coin() . ($abby === '' ? '' : ' ' . h($abby));
 }
 
-/** ゲームの開始画面に出す倍率 */
-function casino_rate_html(string $game): string
+/** 難しさごとの目安の額（ふつうの成績でもらえる額。ナンプレはハートのボーナス前） */
+function casino_level_pt(string $game, int|string $level): int
 {
-    return '<p class="small abby-rate"><span class="abby-chip">' . casino_rate_text(CASINO_GAMES[$game], casino_day_pct($game, date('Y-m-d'))) . '</span>'
-        . (casino_double_game(date('Y-m-d')) === $game ? ' <span class="tag tag--mine label-inline">今日は2倍</span>' : '') . '</p>';
+    return $game === 'nanpure' ? NANPURE_LEVELS[$level]['ref'] : casino_typical($game, $level);
+}
+
+/**
+ * ゲームの開始画面に出す倍率。
+ * $level（最初に選んでいる難しさ）を渡すと、難しさごとの目安の額にして、選び直すと切り替える（assets/rate.js）。
+ * $selected は選ばれている難しさの要素を指す CSS セレクタ。値は value か data-l
+ */
+function casino_rate_html(string $game, int|string|null $level = null, string $selected = 'input[name="level"]:checked'): string
+{
+    $today = date('Y-m-d');
+    $pct = casino_day_pct($game, $today);
+    $double = casino_double_game($today) === $game ? ' <span class="tag tag--mine label-inline">今日は2倍</span>' : '';
+    if ($level === null) {
+        return '<p class="small abby-rate"><span class="abby-chip">' . casino_rate_text(CASINO_GAMES[$game], $pct) . '</span>' . $double . '</p>';
+    }
+    $bonus = $game === 'nanpure'
+        ? ' +' . icon('favorite') . 'ボーナス' : '';
+    $chips = '';
+    foreach (array_keys(CASINO_MULT[$game] ?? CASINO_MINUTES[$game]) as $lv) {
+        $text = casino_rate_text(['abby' => number_format(casino_level_pt($game, $lv))] + CASINO_GAMES[$game], $pct);
+        $chips .= '<span class="abby-chip" data-rate-level="' . h((string)$lv) . '"' . ($lv === $level ? '' : ' hidden') . '>' . $text . $bonus . '</span>';
+    }
+    return '<p class="small abby-rate" data-rate-from="' . h($selected) . '">' . $chips . $double . '</p>'
+        . '<script src="' . asset_url('assets/rate.js') . '" defer></script>';
 }
 
 /** API の返事に足すキー。n = 0 なら何も足さない。pt は画面に出すゲームの点数 */

@@ -33,7 +33,7 @@ render_header('リバーシ', 'tools');
                 <?php endforeach; ?>
             </div>
             <button type="button" class="btn btn--primary solo-big" data-act="start" disabled><?= icon('play_arrow') ?> 開始</button>
-            <?= casino_rate_html('reversi') ?>
+            <?= casino_rate_html('reversi', 2) ?>
         </div>
         <div class="solo-stats" data-stats hidden>
             <span class="rv-count" data-side="1"><span class="rv-chip rv-chip--black" aria-hidden="true"></span><span class="solo-sr">黒</span><span data-count>2</span></span>

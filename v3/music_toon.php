@@ -117,7 +117,7 @@ foreach (['bot', 'character', 'layout', 'lobby', 'music', 'net', 'notes', 'point
       <button type="button" data-l="hard" aria-pressed="false">つよい</button>
       <button type="button" data-l="max" aria-pressed="false">さいきょう</button>
     </div>
-    <?= casino_rate_html('toon') ?>
+    <?= casino_rate_html('toon', 'normal', '#levels [aria-pressed="true"]') ?>
     <p id="unsupported" role="alert" hidden>この端末のブラウザでは遊べません。</p>
     <button type="button" class="main" id="go" disabled>始める</button>
     <button type="button" id="online" hidden>友だちと対戦</button>

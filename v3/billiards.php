@@ -30,7 +30,7 @@ render_header('ビリヤード', 'tools');
                 <?php endforeach; ?>
             </div>
             <button type="button" class="btn btn--primary solo-big" data-act="start" disabled><?= icon('play_arrow') ?> 開始</button>
-            <?= casino_rate_html('billiards') ?>
+            <?= casino_rate_html('billiards', 2) ?>
         </div>
         <div class="solo-stats" data-stats hidden>
             <span class="rv-count" data-side="1">あなた</span>

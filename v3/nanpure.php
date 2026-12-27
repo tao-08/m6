@@ -30,7 +30,7 @@ render_header('ナンプレ', 'tools');
                 <label class="tab"><input type="radio" name="level" value="<?= $n ?>"<?= $n === 2 ? ' checked' : '' ?>><?= h($lv['name']) ?></label>
             <?php endforeach; ?>
         </div>
-        <?= casino_rate_html('nanpure') ?>
+        <?= casino_rate_html('nanpure', 2) ?>
         <div class="solo-stats">
             <span class="nanpure-lives" data-lives role="img" aria-label="残りのハート">
                 <?= str_repeat(icon('favorite'), NANPURE_LIVES) ?>

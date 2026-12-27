@@ -126,6 +126,7 @@ kbd { font: inherit; display: inline-block; border: 1px solid #99a; border-botto
 .abby-rate { margin: 4px 0; font-size: 13px; font-weight: 700; }
 .abby-coin { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -.24em; background: url("../abby.svg") center / contain no-repeat; }
 .abby-chip { display: inline-flex; align-items: center; gap: 3px; min-height: 24px; padding: 0 12px; border: 1px solid #ffc93c; border-radius: 999px; background: #1f0a18; color: #fff; }
+.abby-chip[hidden] { display: none; }
 .abby-rate .tag { margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #fff1e2; color: #b45309; }
 @keyframes wallet-in { from { transform: translateY(-200%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .abby-wallet { animation: none; } }
