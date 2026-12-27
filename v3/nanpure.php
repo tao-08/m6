@@ -45,7 +45,14 @@ render_header('ナンプレ', 'tools');
             <button type="button" class="icon-btn icon-btn--lg" data-act="redo" aria-label="やり直す" title="やり直す"><?= icon('redo') ?></button>
             <button type="button" class="icon-btn icon-btn--lg" data-act="erase" aria-label="消す" title="消す"><?= icon('ink_eraser') ?></button>
             <button type="button" class="icon-btn icon-btn--lg nanpure-memo" data-act="memo" aria-pressed="false" aria-label="メモ" title="メモ"><?= icon('edit') ?></button>
+            <button type="button" class="icon-btn icon-btn--lg" data-act="hint" aria-label="ヒント" title="ヒント"><?= icon('lightbulb') ?></button>
             <button type="button" class="icon-btn icon-btn--lg" data-act="sound" aria-label="効果音" title="効果音" aria-pressed="true"><?= icon('volume_up') ?></button>
+        </div>
+        <div class="nanpure-hint" data-hint role="status" hidden>
+            <p data-hint-text></p>
+            <button type="button" class="icon-btn" data-act="hint-back" aria-label="前へ" title="前へ"><?= icon('chevron_left') ?></button>
+            <span data-hint-page></span>
+            <button type="button" class="icon-btn" data-act="hint-next" aria-label="次へ" title="次へ"><?= icon('chevron_right') ?></button>
         </div>
         <div class="nanpure-pad" data-pad>
             <?php for ($n = 1; $n <= 9; $n++): ?>

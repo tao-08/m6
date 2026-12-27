@@ -157,6 +157,7 @@ return [
     'library_music',
     'light',
     'light_mode',
+    'lightbulb',
     'link',
     'link_off',
     'list',

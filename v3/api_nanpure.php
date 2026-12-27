@@ -10,8 +10,10 @@
  *    start {level: 1〜5}            → view
  *    put   {game, board: [81], cell?} … cell の数字が違えばハートが減る（やり直しは cell を送らない）。
  *                                     board が答えと同じならクリア → view + wrong
+ *    hint  {game, board: [81]}      … ハートを 1 個（残り 1 個なら 0.5 個）使って、次の 1 マスの考え方を出す（出ている間は使い直しても減らない） → view
  *    state {}                       → {view: view か null}
- *  view = {game, level, puzzle, lives, seconds, over, result}
+ *  view = {game, level, puzzle, lives, seconds, over, result, hint}
+ *    hint = null か {cell, n, steps: [{text, cells}]}。そのマスが正しく埋まると null
  *    result = 終わるまで null。{won, seconds, score, base, best, month_best}。base = ハートのボーナスを足す前の点数
  *    over のときはランキングも足す。勝った返事には、もらったアビー abby: {n, key} も足す
  *  エラー: {"error": "..."}（400 / 401 / 405 / 500）。SQL はすべてプリペアドステートメント。
@@ -40,6 +42,7 @@ function nanpure_view(PDO $pdo, int $userId, array $g): array
         'seconds' => $g['over'] ? $g['result']['seconds'] : round(microtime(true) - $g['started_at'], 1),
         'over'    => $g['over'],
         'result'  => $g['result'],
+        'hint'    => $g['hint'] ?? null,
     ];
     return $g['over'] ? $view + solo_rankings($pdo, 'nanpure', $userId) : $view;
 }
@@ -60,7 +63,7 @@ try {
             }
             [$puzzle, $solution] = nanpure_generate(NANPURE_LEVELS[$level]['clues']);
             $g = ['id' => bin2hex(random_bytes(16)), 'level' => $level, 'puzzle' => $puzzle, 'solution' => $solution,
-                'lives' => NANPURE_LIVES, 'started_at' => microtime(true), 'over' => false, 'result' => null];
+                'lives' => NANPURE_LIVES, 'started_at' => microtime(true), 'over' => false, 'result' => null, 'hint' => null];
             play_tick($g, $g['started_at']);
             $_SESSION['nanpure'] = $g;
             api_ok(nanpure_view($pdo, $userId, $g));
@@ -69,6 +72,7 @@ try {
             $g = $_SESSION['nanpure'] ?? null;
             api_ok(['view' => $g === null ? null : nanpure_view($pdo, $userId, $g)]);
 
+        case 'hint':
         case 'put':
             $g = $_SESSION['nanpure'] ?? null;
             $id = $body['game'] ?? null;
@@ -83,13 +87,32 @@ try {
                 fail(400, '送信内容が正しくありません');
             }
             play_tick($g, microtime(true));
+            if ($body['action'] === 'hint') {
+                if (($g['hint'] ?? null) === null) {
+                    if ($g['lives'] < 1) {
+                        fail(400, 'ハートが足りません');
+                    }
+                    $right = array_map(static fn($n, $s) => $n === $s ? $n : 0, $board, $g['solution']);
+                    $g['hint'] = nanpure_hint($right, $g['solution']) ?? fail(400, '送信内容が正しくありません');
+                    $g['lives'] -= $g['lives'] > 1 ? 1 : 0.5;
+                    $_SESSION['nanpure'] = $g;
+                }
+                api_ok(nanpure_view($pdo, $userId, $g));
+            }
             $wrong = $cell !== null && $board[$cell] !== 0 && $board[$cell] !== $g['solution'][$cell];
+            // ハートが 0 以下になる間違いで終了（ヒントでは 0 にならない）
+            $lost = false;
             if ($wrong) {
                 $g['lives']--;
+                $lost = $g['lives'] <= 0;
+                $g['lives'] = max(0, $g['lives']);
+            }
+            if (($g['hint'] ?? null) !== null && $board[$g['hint']['cell']] === $g['hint']['n']) {
+                $g['hint'] = null;
             }
             $won = $board === $g['solution'];
             $abby = 0;
-            if ($won || $g['lives'] <= 0) {
+            if ($won || $lost) {
                 $seconds = round(microtime(true) - $g['started_at'], 1);
                 $score = $won ? nanpure_score($g['level'], $seconds, $g['lives']) : 0;
                 // 保存に失敗したら、状態を進めずエラーにする（セッションはこのあとで書く）

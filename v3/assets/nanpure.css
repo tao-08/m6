@@ -6,6 +6,8 @@
 .nanpure-lives { color: var(--accent); }
 .nanpure-lives .icon { font-variation-settings: 'FILL' 1; }
 .nanpure-lives .icon.is-lost { color: var(--border); }
+/* 半分のハート */
+.nanpure-lives .icon.is-half, .nanpure-bonus .icon.is-half { background: linear-gradient(90deg, var(--accent) 50%, var(--border) 50%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 .nanpure-board {
   container-type: inline-size;
@@ -46,6 +48,11 @@
 .nanpure-cell.is-peer { background: var(--surface-2); }
 .nanpure-cell.is-same, .nanpure-memos .is-same { background: color-mix(in srgb, var(--accent-2) 45%, var(--surface)); }
 .nanpure-cell.is-selected { background: var(--accent-soft); }
+/* ヒントで見る場所と、答えのマス */
+.nanpure-cell.is-hint { background: color-mix(in srgb, var(--headliner) 18%, var(--surface)); }
+.nanpure-cell.is-hint-target { background: color-mix(in srgb, var(--headliner) 45%, var(--surface)); box-shadow: inset 0 0 0 3px var(--headliner); }
+.nanpure-hint { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.nanpure-hint p { flex-basis: 100%; margin: 0; text-align: center; font-weight: 700; }
 /* 赤枠はメモの強調などの中身より前に重ねる */
 .nanpure-cell.is-selected::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 2px var(--accent); pointer-events: none; }
 .nanpure-cell.is-wrong { color: var(--danger); }

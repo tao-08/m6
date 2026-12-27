@@ -39,6 +39,7 @@
   let fixed = 0;           // 長押しで固定した数字（0 = 固定していない）
   let failed = false;
   let bonusTimers = [];
+  let hintStep = 0;        // ヒントの何段目を見ているか
   let queue = Promise.resolve();
   let t0 = 0;
   let clock = 0;
@@ -193,6 +194,7 @@
       }
       b.setAttribute('aria-label', `${row(i) + 1}行${col(i) + 1}列 ${state}`);
     });
+    paintHint();
     paintDone();
     if (done.has(fixed)) fixed = 0;
     board.classList.toggle('is-memo', memoMode);
@@ -200,11 +202,40 @@
     nums.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.n) === fixed)));
     memoBtn.setAttribute('aria-pressed', String(memoMode));
     const lives = g ? g.lives : hearts.length;
-    hearts.forEach((h, i) => h.classList.toggle('is-lost', i >= lives));
+    hearts.forEach((h, i) => {
+      h.classList.toggle('is-lost', i >= lives);
+      h.classList.toggle('is-half', i < lives && i + 1 > lives);
+    });
     $('[data-lives]').setAttribute('aria-label', `残りのハート ${lives}`);
     $('[data-act="undo"]').disabled = !playing() || !undos.length;
     $('[data-act="redo"]').disabled = !playing() || !redos.length;
     $('[data-act="erase"]').disabled = !playing();
+  }
+
+  /** ヒントの説明と、盤で見る場所。最後の段は答えのマスを目立たせる */
+  function paintHint() {
+    const hint = playing() ? g.hint : null;
+    $('[data-hint]').hidden = !hint;
+    $('[data-act="hint"]').disabled = !playing() || !!hint || g.lives < 1;
+    if (!hint) return;
+    const last = hint.steps.length - 1;
+    const step = hint.steps[hintStep];
+    $('[data-hint-text]').textContent = step.text;
+    $('[data-hint-page]').textContent = `${hintStep + 1}/${last + 1}`;
+    $('[data-act="hint-back"]').disabled = hintStep === 0;
+    $('[data-act="hint-next"]').disabled = hintStep === last;
+    step.cells.forEach((i) => cells[i].classList.add(hintStep === last ? 'is-hint-target' : 'is-hint'));
+  }
+
+  /** ハートを使ってヒントをもらう。残り 1 個のときは半分だけ使う */
+  async function askHint() {
+    if (!playing() || g.hint || g.lives < 1 || !await askYesNo(`ハートを${g.lives > 1 ? 1 : 0.5}個使ってヒントを表示しますか？`)) return;
+    const game = g.game;
+    enqueue(async () => {
+      if (g.game !== game || g.over) return;
+      apply(await post({ action: 'hint', game, board: vals.map((n, i) => g.puzzle[i] || n) }));
+      $('[data-hint]').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
   }
 
   function save() {
@@ -219,6 +250,7 @@
 
   /** サーバーの返事（ハート・時間・終了）を反映する */
   function apply(view) {
+    if (view.hint?.cell !== g?.hint?.cell) hintStep = 0;
     g = view;
     clearInterval(clock);
     t0 = performance.now() - view.seconds * 1000;
@@ -261,9 +293,10 @@
     $('[data-seconds]').textContent = r.won ? `${r.seconds.toFixed(1)}秒` : '';
     $('[data-best]').textContent = Ranking.bestText(r);
     $('[data-rank]').textContent = Ranking.rankText(g);
-    $('[data-bonus]').replaceChildren(...hearts.slice(0, r.won ? g.lives : 0).map((h) => {
+    $('[data-bonus]').replaceChildren(...hearts.slice(0, r.won ? Math.ceil(g.lives) : 0).map((h, i) => {
       const icon = h.cloneNode(true);
       icon.classList.remove('is-lost');
+      icon.classList.toggle('is-half', i + 1 > g.lives);
       return icon;
     }));
     resultBox.querySelectorAll('p').forEach((p) => { p.hidden = !p.textContent; });
@@ -407,7 +440,7 @@
     cancelHold();
     skipClick = false;
     const b = e.target.closest('.nanpure-num');
-    if (!b || e.button !== 0 || !playing()) return;
+    if (!b || b.disabled || e.button !== 0 || !playing()) return;
     unlock();
     holding = b;
     b.classList.add('is-holding');
@@ -489,6 +522,9 @@
     else if (act === 'undo') travel(undos, redos);
     else if (act === 'redo') travel(redos, undos);
     else if (act === 'erase') erase();
+    else if (act === 'hint') askHint();
+    else if (act === 'hint-back') { hintStep--; paint(); }
+    else if (act === 'hint-next') { hintStep++; paint(); }
     else if (act === 'memo') { memoMode = !memoMode; paint(); }
     else if (act === 'sound') {
       soundOn = !soundOn;

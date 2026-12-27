@@ -32,3 +32,15 @@ check('点数: 目安ちょうど', [nanpure_score(2, 180), nanpure_score(5, 900
 check('点数: 0 秒は 2 倍', nanpure_score(4, 0), 20000);
 check('点数: 長くても 1 以上', nanpure_score(1, 1e9), 1);
 check('点数: ハートのボーナスは 1個 10%、2個 20%、ノーミス 35%', [nanpure_score(2, 180, 1), nanpure_score(2, 180, 2), nanpure_score(2, 180, 3)], [2200, 2400, 2700]);
+check('点数: 半分のハートは 5%', nanpure_score(2, 180, 0.5), 2100);
+
+// ヒントだけで最後まで埋められて、毎回正しい
+foreach (NANPURE_LEVELS as $level => $lv) {
+    [$board, $solution] = nanpure_generate($lv['clues']);
+    $ok = true;
+    while ($ok && ($hint = nanpure_hint($board, $solution)) !== null) {
+        $ok = $board[$hint['cell']] === 0 && $solution[$hint['cell']] === $hint['n'] && count($hint['steps']) >= 3;
+        $board[$hint['cell']] = $hint['n'];
+    }
+    check("ヒント: 難しさ $level は最後まで正しい", [$ok, $board === $solution], [true, true]);
+}
