@@ -995,7 +995,8 @@ function stringed(p, bass, detail = 1) {
     // 曲線の形の大・小は絵の曲線のまま使う。ほかは点を胴の内側へ寄せる
     const curve = body.curves && (guard === 2 ? body.curves.guardLarge : guard === 1 ? body.curves.guardSmall : null);
     const shape = curve ? curveShape(curve, body.curves.scale) : outline(guardPoints(body, guard), false);
-    b.add(new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: false, curveSegments: detail > 1 ? 14 : 5 }).translate(0, 0, front - 0.0015), PICKGUARDS[p[`${pre}GuardColor`]]);
+    const fine = guard === 1 && body.curves?.smallGuard ? [3, 8] : [5, 14]; // 曲線の点が多い形は、1本あたりを粗くする
+    b.add(new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: false, curveSegments: fine[detail > 1 ? 1 : 0] }).translate(0, 0, front - 0.0015), PICKGUARDS[p[`${pre}GuardColor`]]);
     // 模様と縁の線は、板の面から少し浮かせる（離れて見てもちらつかないように）
     const rimline = () => shape.getPoints(detail > 1 ? 12 : 6).map((v) => [v.x, v.y]);
     const guardIdx = p[`${pre}GuardColor`];
@@ -1119,22 +1120,24 @@ function stringed(p, bass, detail = 1) {
   }
   if (c?.control) capsule(c.control, 0.01, front, metal);
   if (c?.controlPath) b.add(new THREE.ExtrudeGeometry(curveShape(c.controlPath, c.scale), { depth: 0.01, bevelEnabled: false, curveSegments: detail > 1 ? 14 : 5 }).translate(0, 0, front + 0.002), metal);
+  // 細かい部品は数が多いので、厚みのない面で置く（スマートフォンでも重くしない）
+  const flatBox = ([x, y, w, h], z, hex) => b.add(new THREE.PlaneGeometry(w * u, h * u).translate((x + w / 2) * u, -(y + h / 2) * u, z), hex);
   const screw = (x, y, z) => {
-    b.add(circle(3.1 * u, x * u, -y * u, z, 10), darker(metal, 0.22));
-    b.add(box(4.2 * u, 0.9 * u, 0.0002, V(x * u, -y * u, z + 0.0003)), darker(metal, 0.5));
+    b.add(circle(3.1 * u, x * u, -y * u, z, 8), darker(metal, 0.22));
+    flatBox([x - 2.1, y - 0.45, 4.2, 0.9], z + 0.0004, darker(metal, 0.5));
   };
   if (c?.plates) { // ピックガードと並ぶ金属の板。上の面は、ピックガードの縁の線より少し高くする
     const high = front + 0.0135;
-    for (const d of c.plates) b.add(new THREE.ExtrudeGeometry(curveShape(d, c.scale), { depth: 0.012, bevelEnabled: false, curveSegments: detail > 1 ? 14 : 5 }).translate(0, 0, front + 0.0015), metal);
+    for (const d of c.plates) b.add(new THREE.ExtrudeGeometry(curveShape(d, c.scale), { depth: 0.012, bevelEnabled: false, curveSegments: detail > 1 ? 8 : 3 }).translate(0, 0, front + 0.0015), metal);
     if (detail > 1) {
       for (const sw of c.slides) { // 横に動かす切り替え。溝と、片側に寄せたつまみ
-        capsule(sw, 0.0008, high, DARK);
         const [x, y, w, h] = sw;
+        flatBox(sw, high + 0.0008, DARK);
         b.add(box(w * 0.42 * u, h * 0.7 * u, 0.005, V((x + w * 0.68) * u, -(y + h / 2) * u, high + 0.003)), '#4a4c53');
       }
       for (const [x, y, w, h] of c.rollers) { // 縦に回すつまみ。溝の中に刻みのある円盤の縁が見える
-        capsule([x, y, w, h], 0.0008, high, '#16161a');
-        for (let i = 0; i < 5; i++) b.add(box(w * 0.62 * u, h * 0.1 * u, 0.0015, V((x + w / 2) * u, -(y + h * (0.18 + i * 0.16)) * u, high + 0.001)), '#5b5d65');
+        flatBox([x, y, w, h], high + 0.0008, '#16161a');
+        for (let i = 0; i < 5; i++) flatBox([x + w * 0.19, y + h * (0.13 + i * 0.16), w * 0.62, h * 0.1], high + 0.0014, '#5b5d65');
       }
       for (const [x, y] of c.plateScrews) screw(x, y, high + 0.0006);
       for (const [x, y] of c.guardScrews) screw(x, y, front + 0.0128);
@@ -1151,7 +1154,7 @@ function stringed(p, bass, detail = 1) {
   }
   if (c?.tailplate && !(!bass && p.gtArm)) {
     b.add(new THREE.ExtrudeGeometry(curveShape(c.tailplate, c.scale), { depth: 0.006, bevelEnabled: false, curveSegments: detail > 1 ? 14 : 5 }).translate(0, 0, front), metal);
-    if (c.tailBar) capsule(c.tailBar, 0.004, front + 0.006, darker(metal, 0.18)); // 弦を掛ける棒
+    if (c.tailBar && detail > 1) flatBox(c.tailBar, front + 0.0066, darker(metal, 0.18)); // 弦を掛ける棒
     for (const [x, y] of (detail > 1 && c.tailScrews) || []) screw(x, y, front + 0.0066);
   }
   if (detail > 1 && (!c?.switchesOnGuard || guard === 2)) for (const sw of c?.switches || []) capsule(sw, 0.01, front + 0.008, DARK);
