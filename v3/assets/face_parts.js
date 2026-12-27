@@ -23,16 +23,16 @@
     "cheek": [0, 5, 0],
     "top": [0, 9, 0], "topColor": [0, 11, 5], "bottom": [0, 5, 0], "bottomColor": [0, 11, 4], "hat": [0, 6, 0], "hatColor": [0, 12, 3],
     "like1": [0, 16, 0], "like2": [0, 16, 0], "like3": [0, 16, 0],
-    "gtShape": [0, 12, 0], "gtColor": [0, 14, 3], "gtGuard": [0, 3, 2], "gtGuardColor": [0, 11, 2], "gtNeck": [0, 1, 0], "gtHead": [0, 2, 0],
-    "gtGrain": [0, 1, 0], "gtArm": [0, 1, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 2, 0],
-    "baShape": [0, 7, 0], "baColor": [0, 14, 4], "baGuard": [0, 3, 2], "baGuardColor": [0, 11, 1], "baNeck": [0, 1, 1], "baHead": [0, 2, 0],
-    "baGrain": [0, 1, 0], "baLine": [0, 1, 0], "baMetal": [0, 2, 0],
+    "gtShape": [0, 12, 0], "gtColor": [0, 15, 3], "gtGuard": [0, 3, 2], "gtGuardColor": [0, 12, 2], "gtNeck": [0, 1, 0], "gtHead": [0, 2, 0],
+    "gtGrain": [0, 1, 0], "gtArm": [0, 1, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 2, 0], "gtBind": [0, 3, 0],
+    "baShape": [0, 7, 0], "baColor": [0, 15, 4], "baGuard": [0, 3, 2], "baGuardColor": [0, 12, 1], "baNeck": [0, 1, 1], "baHead": [0, 2, 0],
+    "baGrain": [0, 1, 0], "baLine": [0, 1, 0], "baMetal": [0, 2, 0], "baBind": [0, 3, 0],
     "kbShape": [0, 2, 0], "kbColor": [0, 11, 0], "kbPanel": [0, 11, 0], "kbStand": [0, 2, 0]
   };
 
   const LINE_W = 2.2;
   /** 楽器の色。最後の2つは木の色と、中央から外へ濃くなる色（サンバースト） */
-  const INSTRUMENT_COLORS = ['#2b2b30', '#f4f2ee', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#b9783f', '#e0912f', '#96101f', '#2a7093', '#e0671f'];
+  const INSTRUMENT_COLORS = ['#2b2b30', '#f4f2ee', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#b9783f', '#e0912f', '#96101f', '#2a7093', '#e0671f', '#ec7a14'];
   /*
    * 形ごとに合う楽器の初期値（形を選んだときに画面が入れる。利用者が自分で変えた項目は入れ替えない）。
    * gt の形: 0 ダブルカット, 1 薄型の片側カット, 2 厚型の片側カット, 3 左右がずれた形, 4 小さめのずれた形, 5 箱に近い中空, 6 とがった2本角,
@@ -40,8 +40,8 @@
    * ba の形: 0 ダブルカット, 1 左右がずれた形, 2 大きなピックガード, 3 バイオリン型, 4 長い角の5弦, 5 角ばった変形, 6 曲線の形, 7 角の丸いダブルカット
    */
   const SHAPE_DEFAULTS = {
-    gt: [2, 1, 1, 2, 2, 1, 3, 3, 2, 0, 1, 2, 1].map((Guard, i) => ({ Guard, Arm: i === 12 ? 1 : 0, Line: i === 11 ? 1 : 0, Head: i === 11 ? 2 : 0, Neck: i === 11 || i === 12 ? 1 : 0, Metal: i === 12 ? 1 : 0 })),
-    ba: [2, 2, 2, 1, 0, 1, 0, 0].map((Guard, i) => ({ Guard, Line: 0, Head: i === 6 ? 1 : 0, Neck: 1, Metal: i === 6 ? 2 : 0 })),
+    gt: [2, 2, 1, 2, 2, 1, 2, 3, 2, 0, 1, 2, 1].map((Guard, i) => ({ Guard, Arm: i === 12 ? 1 : 0, Line: i === 11 ? 1 : 0, Head: i === 11 || [2, 5, 6].includes(i) ? 2 : 0, Neck: [1, 2, 3, 5, 6, 11, 12].includes(i) ? 1 : 0, Metal: i === 12 ? 1 : 0, Color: [3, 3, 15, 3, 3, 11, 3][i] ?? 3, GuardColor: i === 5 || i === 6 ? 1 : 2, Bind: [2, 5, 9, 10, 12].includes(i) ? 2 : 0 })),
+    ba: [2, 2, 2, 1, 0, 1, 0, 2].map((Guard, i) => ({ Guard, Line: 0, Head: i === 6 ? 1 : i === 7 ? 2 : 0, Neck: 1, Metal: i === 6 ? 2 : 0, Color: i < 2 ? 11 : i === 6 ? 12 : i === 7 ? 13 : 4, GuardColor: i < 2 ? 12 : i === 7 ? 2 : 1, Grain: i === 6 ? 1 : 0, Bind: i === 3 ? 2 : 0 })),
   };
   const ACOUSTIC = 10; // gtShape。アームとラインは付けられない
   const VIOLIN = 3;    // baShape。ラインは付けられない
@@ -103,6 +103,8 @@
       const v = data ? data[key] : undefined;
       out[key] = Number.isInteger(v) && v >= min && v <= max ? v : def;
     }
+    // フチは、項目が無い（前に保存した顔）なら形の初期値にする
+    for (const pre of ['gt', 'ba']) if (!Number.isInteger(data?.[`${pre}Bind`])) out[`${pre}Bind`] = SHAPE_DEFAULTS[pre][out[`${pre}Shape`]].Bind;
     if (out.gtShape === ACOUSTIC) out.gtArm = out.gtLine = 0;
     if (out.baShape === VIOLIN) out.baLine = 0;
     if (!dyeable(out)) out.dye = 0;
@@ -345,7 +347,8 @@
     p.like3 = 0;
     // 楽器は形に合う初期値にする
     for (const pre of ['gt', 'ba']) {
-      for (const [name, value] of Object.entries(SHAPE_DEFAULTS[pre][p[`${pre}Shape`]])) p[pre + name] = value;
+      for (const [name, value] of Object.entries(SHAPE_DEFAULTS[pre][p[`${pre}Shape`]])) if (name !== 'Color' && name !== 'GuardColor') p[pre + name] = value; // 色はおまかせのまま
+      if (rand() < 0.2) p[`${pre}Bind`] = int(0, 3);
       p[`${pre}Grain`] = rand() < 0.2 ? 1 : 0;
     }
     return normalize(p);

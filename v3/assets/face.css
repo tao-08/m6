@@ -94,6 +94,7 @@ button.face-card__open { cursor: pointer; }
   .face-bar { gap: 6px; }
   .face-rooms { width: 100%; justify-content: space-between; gap: 0; }
   .face-rooms .tab { padding: 8px 6px; flex: 1 0 auto; justify-content: center; font-size: var(--fs-xs); }
+  .face-rooms .tab[data-room="secret"] { min-width: 44px; }
   .face-rooms { scrollbar-width: none; }
   .face-bar .face-bar__new { display: none; }
   .face-stage[data-stage="room"] { height: calc(100svh - 200px); min-height: 360px; max-height: none; }

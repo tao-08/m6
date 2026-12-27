@@ -88,7 +88,10 @@ live ──< live_day ──< band >── band_member ──< member ── use
 - 非公開（`is_private`）の顔は、取り出す SQL の条件で作った本人以外に返さない。管理者も同じ
 - 上限は1人100体、同じ相手には10体（`FACE_MAX`・`FACE_PER_PERSON`）。上書きは作った人だけ。削除は作った人と、公開の顔は描かれた本人と管理者も
 - 好きなもののリクエストは問い合わせ（分類「要望」）に入る
-- 項目を足すときは `assets/face_parts.js` の `FIELDS` と `lib/face.php` の `FACE_FIELDS` を同時に直す（`tests/face.php` が比べる）。部屋の割り振りのテストは `node v3/tests/face.test.js`
+- 部屋は公園（すべり台・ブランコ・ピクニック）・スタジオ（人が多いと A・B）・ライブ・ラーメン屋・シークレット（非公開の顔と自分。非公開がある人にだけ出る）。指やマウスで見る角度と大きさを変えられる（`assets/face_world.js`・`face_rooms.js`）
+- 写真はブラウザの中だけで作り（`face_camera.js`・`face_photo.js`）、サーバーへ送らない
+- 楽器の形は `assets/face_items.js`。`curves` を持つ形は SVG の path をそのまま使う（胴は 1000 が 1）。ヘッドも `curves` に `head`・`pegs`・`buttons`・`nut` を足すと差し替わる
+- 項目を足すときは `assets/face_parts.js` の `FIELDS` と `lib/face.php` の `FACE_FIELDS` を同時に直す（`tests/face.php` が比べる）。部屋の割り振り・写真の構図・人物の組み立てのテストは `node v3/tests/face.test.js`・`face_photo.test.js`・`face_model.test.mjs`
 
 ## 集計（stats.php）
 

@@ -16,6 +16,11 @@ check('顔: 整数でない・範囲の外は断る', [face_parts_clean(['eye' =
 $ac = face_parts_clean(['gtShape' => FACE_ACOUSTIC, 'gtArm' => 1, 'gtLine' => 1, 'baShape' => FACE_VIOLIN, 'baLine' => 1]);
 check('顔: 付けられない飾りは「なし」', [$ac['gtArm'], $ac['gtLine'], $ac['baLine']], [0, 0, 0]);
 $js = (string)file_get_contents(__DIR__ . '/../assets/face_parts.js');
+preg_match('/Bind: \[([0-9, ]+)\]\.includes\(i\)/', $js, $bg);
+preg_match('/Bind: i === (\d+) \? 2 : 0/', $js, $bb);
+check('顔: もとからフチのある形は PHP と JS で同じ', [json_decode('[' . ($bg[1] ?? '') . ']'), [(int)($bb[1] ?? -1)]], [FACE_BOUND_GT, FACE_BOUND_BA]);
+$bound = face_parts_clean(['gtShape' => 2, 'baShape' => 1]);
+check('顔: フチの項目が無ければ形の初期値', [$bound['gtBind'], $bound['baBind'], face_parts_clean(['gtShape' => 2, 'gtBind' => 0])['gtBind'], face_parts_clean(['gtBind' => 4])], [2, 0, 0, null]);
 preg_match('/const SHORT_FRONTS = (\[.*?\]);/', $js, $sf);
 preg_match('/const SHORT_BACKS = (\[.*?\]);/', $js, $sb);
 check('顔: 染め分けられない髪は PHP と JS で同じ', [json_decode($sf[1] ?? '', true), json_decode($sb[1] ?? '', true)], [FACE_SHORT_FRONTS, FACE_SHORT_BACKS]);

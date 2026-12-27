@@ -501,8 +501,11 @@ async function refresh() {
  *  作成画面
  * ========================================================= */
 const LIKES = ['なし', '犬の散歩', '猫', 'ケーキ', '風呂敷', '寝る', 'コーヒー', 'ラーメン', 'アイス', '読書', 'スマホ', 'カメラ', 'ゲーム機', 'サッカー', '自転車', '花', 'ギター'];
-const INSTRUMENT_COLOR_NAMES = ['黒', '白', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '木', 'サンバースト', '深紅', '青緑', 'オレンジ'];
-const PICKGUARD_COLORS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#8a4b2a', '#e9b8a0'];
+const INSTRUMENT_COLOR_NAMES = ['黒', '白', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '木', 'サンバースト', '深紅', '青緑', 'オレンジ', '赤のバースト'];
+const PICKGUARD_COLORS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#8a4b2a', '#e9b8a0',
+  // べっ甲（まだら模様の見本）
+  'radial-gradient(circle at 30% 34%, #e0701f 0 11%, transparent 25%), radial-gradient(circle at 70% 64%, #17100c 0 13%, transparent 27%), radial-gradient(circle at 62% 24%, #17100c 0 9%, transparent 21%), radial-gradient(circle at 34% 74%, #e0701f 0 9%, transparent 23%), radial-gradient(circle at 48% 52%, #17100c 0 6%, transparent 16%), #5c140c'];
+const PICKGUARD_NAMES = ['白', '黒', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '茶', 'ベージュ', 'べっ甲'];
 const METALS = [['#c3c8d2', '銀'], ['#d2ab4c', '金'], ['#55565f', '黒']];
 
 /** 調整の項目 [キーの後ろ, 名前] */
@@ -569,9 +572,11 @@ function instrumentGroups() {
     type: 'fine',
     groups: [
       { type: 'thumbs', key: `${pre}Guard`, title: 'ピックガード', frame: `thing:${pre}`, close: true },
-      { ...colors(`${pre}GuardColor`, 'ピックガードの色', PICKGUARD_COLORS), close: true },
+      { ...colors(`${pre}GuardColor`, 'ピックガードの色', PICKGUARD_COLORS), names: PICKGUARD_NAMES, close: true },
       { ...colors(`${pre}Neck`, '指板', ['#d9ae72', '#4f332a']), names: ['明るい木', '濃い木'] },
       { ...colors(`${pre}Head`, 'ヘッド', ['#d9ae72', FaceParts.INSTRUMENT_COLORS[edit.parts[`${pre}Color`]], '#1f1c22']), names: ['木', '胴と同じ', '黒'] },
+      // 「なし」の見本は斜めの線
+      { ...colors(`${pre}Bind`, 'フチ', ['linear-gradient(45deg, #fff 45%, #d13f3c 45% 55%, #fff 55%)', '#ffffff', '#f1e3bd', '#1b1b20']), names: ['なし', '白', 'クリーム', '黒'], close: true },
       { ...colors(`${pre}Metal`, '金具', METALS.map((m) => m[0])), names: METALS.map((m) => m[1]), close: true },
       toggle('Grain', '杢目'), toggle('Line', 'ライン'), pre === 'gt' && toggle('Arm', 'アーム'),
     ].filter(Boolean),

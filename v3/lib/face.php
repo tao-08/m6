@@ -22,6 +22,9 @@ const FACE_SILVER = 6;
 const FACE_CLEAR = 7;
 const FACE_ACOUSTIC = 10;  // gtShape のアコースティック
 const FACE_VIOLIN = 3;     // baShape のバイオリン型
+// もとからフチのある形（送られた parts にフチの項目が無いときは、この形だけクリーム）
+const FACE_BOUND_GT = [2, 5, 9, 10, 12];
+const FACE_BOUND_BA = [3];
 
 /** 項目 => [最小, 最大, 初期値]。assets/face_parts.js の FIELDS と同じにする（tests/face.php が確かめる） */
 const FACE_FIELDS = [
@@ -37,11 +40,11 @@ const FACE_FIELDS = [
     'moleX' => [-12, 12, 6], 'moleY' => [-12, 12, 2], 'moleSize' => [-4, 4, 0], 'cheek' => [0, 5, 0],
     'top' => [0, 9, 0], 'topColor' => [0, 11, 5], 'bottom' => [0, 5, 0], 'bottomColor' => [0, 11, 4],
     'hat' => [0, 6, 0], 'hatColor' => [0, 12, 3], 'like1' => [0, 16, 0], 'like2' => [0, 16, 0], 'like3' => [0, 16, 0],
-    'gtShape' => [0, 12, 0], 'gtColor' => [0, 14, 3], 'gtGuard' => [0, 3, 2], 'gtGuardColor' => [0, 11, 2],
+    'gtShape' => [0, 12, 0], 'gtColor' => [0, 15, 3], 'gtGuard' => [0, 3, 2], 'gtGuardColor' => [0, 12, 2],
     'gtNeck' => [0, 1, 0], 'gtHead' => [0, 2, 0], 'gtGrain' => [0, 1, 0], 'gtArm' => [0, 1, 0],
-    'gtLine' => [0, 1, 0], 'gtMetal' => [0, 2, 0], 'baShape' => [0, 7, 0], 'baColor' => [0, 14, 4],
-    'baGuard' => [0, 3, 2], 'baGuardColor' => [0, 11, 1], 'baNeck' => [0, 1, 1], 'baHead' => [0, 2, 0],
-    'baGrain' => [0, 1, 0], 'baLine' => [0, 1, 0], 'baMetal' => [0, 2, 0], 'kbShape' => [0, 2, 0],
+    'gtLine' => [0, 1, 0], 'gtMetal' => [0, 2, 0], 'gtBind' => [0, 3, 0], 'baShape' => [0, 7, 0], 'baColor' => [0, 15, 4],
+    'baGuard' => [0, 3, 2], 'baGuardColor' => [0, 12, 1], 'baNeck' => [0, 1, 1], 'baHead' => [0, 2, 0],
+    'baGrain' => [0, 1, 0], 'baLine' => [0, 1, 0], 'baMetal' => [0, 2, 0], 'baBind' => [0, 3, 0], 'kbShape' => [0, 2, 0],
     'kbColor' => [0, 11, 0], 'kbPanel' => [0, 11, 0], 'kbStand' => [0, 2, 0],
 ];
 
@@ -68,6 +71,11 @@ function face_parts_clean(mixed $in): ?array
     }
     if ($out['glasses'] === FACE_RIMLESS && $out['glassesColor'] === FACE_CLEAR) {
         $out['glassesColor'] = FACE_SILVER;
+    }
+    foreach (['gt' => FACE_BOUND_GT, 'ba' => FACE_BOUND_BA] as $pre => $bound) {
+        if (!array_key_exists("{$pre}Bind", $in)) {
+            $out["{$pre}Bind"] = in_array($out["{$pre}Shape"], $bound, true) ? 2 : 0;
+        }
     }
     if ($out['gtShape'] === FACE_ACOUSTIC) {
         $out['gtArm'] = $out['gtLine'] = 0;
