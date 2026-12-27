@@ -91,7 +91,7 @@ try {
             $abby = 0;
             if ($won || $g['lives'] <= 0) {
                 $seconds = round(microtime(true) - $g['started_at'], 1);
-                $score = $won ? nanpure_score($g['level'], $seconds) : 0;
+                $score = $won ? nanpure_score($g['level'], $seconds, NANPURE_LIVES - $g['lives']) : 0;
                 // 保存に失敗したら、状態を進めずエラーにする（セッションはこのあとで書く）
                 [$best, $monthBest] = [false, false];
                 if ($won) {
