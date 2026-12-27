@@ -60,7 +60,7 @@ function bl_rack(): array
 
 function bl_new_game(): array
 {
-    return ['balls' => bl_rack(), 'turn' => 1, 'hand' => BL_HAND_HEAD, 'foul' => false, 'n' => 0, 'over' => false, 'winner' => 0];
+    return ['balls' => bl_rack(), 'turn' => 1, 'hand' => BL_HAND_HEAD, 'foul' => false, 'n' => 0, 'strokes' => [1 => 0, 2 => 0], 'over' => false, 'winner' => 0];
 }
 
 /** 台に残っている最小の番号。無ければ 0 */
@@ -306,6 +306,7 @@ function bl_apply(array $g, array $shot): array
     $side = $g['turn'];
     $g['balls'] = $r['balls'];
     $g['n']++;
+    $g['strokes'][$side] = ($g['strokes'][$side] ?? 0) + 1;
     $g['foul'] = $foul;
     if ($g['balls'][9] === null) {
         if (!$foul) {

@@ -79,6 +79,7 @@ live ──< live_day ──< band >── band_member ──< member ── use
 - 9ボール。球の動き・反則・CPU の打ち方はすべて PHP（`lib/billiards.php`）が計算し、画面（`assets/billiards_table.js`、three.js）は返ってきたコマを再生するだけ。勝つとアビーが付くので、ブラウザには勝敗を決めさせない
 - 対戦の部屋は `billiards_room` / `billiards_player` / `billiards_chat`（`migrations/196_billiards_room.sql`）。作りはリバーシの対戦と同じ
 - 音（`assets/billiards_sound.js`）は、PHP がコマと一緒に返す「当たった時刻・種類・強さ」に合わせて鳴らす
+- 勝ちのアビーは、自分の打数が少ないほど多い（`casino_billiards_pt`。12打で想定額、最大1.5倍）。対戦の降参にはこの増額を付けない
 - 跳ね返りガイドは、CPU 戦では画面のボタン、対戦では部屋を作る人が決める
 
 ## 集計（stats.php）

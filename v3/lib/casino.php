@@ -35,7 +35,7 @@ const CASINO_GAMES = [
     'mines' => ['name' => 'マフスイーパー', 'href' => 'mines', 'rate' => 1, 'pt' => null, 'label' => 'クリアで ', 'abby' => '1,320〜62,857'], // 点数 = casino_mines_pt
     'reversi' => ['name' => 'リバーシ', 'href' => 'reversi', 'rate' => 1, 'pt' => null, 'label' => '勝ちで ', 'abby' => '2,000〜15,000'], // 点数 = casino_reversi_pt
     'nanpure' => ['name' => 'ナンプレ', 'href' => 'nanpure', 'rate' => 1, 'pt' => null, 'label' => 'クリアで ', 'abby' => '800〜65,323'], // 点数 = nanpure_score
-    'billiards' => ['name' => 'ビリヤード', 'href' => 'billiards', 'rate' => 1, 'pt' => null, 'label' => '勝ちで ', 'abby' => '4,400〜8,800'], // 点数 = casino_typical
+    'billiards' => ['name' => 'ビリヤード', 'href' => 'billiards', 'rate' => 1, 'pt' => null, 'label' => '勝ちで ', 'abby' => '1,100〜12,375', 'tip' => '打数が少ないほど多い'], // 点数 = casino_billiards_pt
     'daifugo' => ['name' => '大富豪', 'href' => 'daifugo', 'rate' => 3, 'pt' => '1', 'abby' => '3'],
     'gakkiya' => ['name' => '楽器屋バイト', 'href' => 'gakkiya', 'rate' => 1, 'pt' => null, 'abby' => '900〜11,000'], // 点数 = GKY_ABBY を強さに合わせた額
     'toon' => ['name' => 'スプラッシュトゥーン', 'href' => 'music_toon', 'rate' => 1, 'pt' => null, 'label' => '勝ちで ', 'abby' => '1,760〜6,600'], // 点数 = casino_typical。勝ちだけ
@@ -44,12 +44,12 @@ const CASINO_GAMES = [
 
 const CASINO_PER_MIN = 1100;
 /** ゲーム1回の想定時間（分）。実際の時間は admin_playtime.php で見る */
-const CASINO_MINUTES = ['block' => 5, 'intro' => 1.5, 'mines' => [1 => 1.5, 2 => 5, 3 => 10], 'nanpure' => [1 => 2, 2 => 3, 3 => 6, 4 => 10, 5 => 15], 'reversi' => 3, 'billiards' => 5, 'daifugo' => 4, 'gakkiya' => 3.5, 'toon' => 2];
+const CASINO_MINUTES = ['block' => 5, 'intro' => 1.5, 'mines' => [1 => 1.5, 2 => 5, 3 => 10], 'nanpure' => [1 => 2, 2 => 3, 3 => 6, 4 => 10, 5 => 15], 'reversi' => 3, 'billiards' => 3, 'daifugo' => 4, 'gakkiya' => 3.5, 'toon' => 2];
 /** 強さの倍率。無いゲーム・強さは 1 */
 const CASINO_MULT = [
     'mines' => [1 => 0.8, 2 => 1, 3 => 3],
     'reversi' => [1 => 0.8, 2 => 1, 3 => 1.6, 4 => 3],
-    'billiards' => [1 => 0.8, 2 => 1, 3 => 1.6],
+    'billiards' => [1 => 0.5, 2 => 1, 3 => 2.5],
     'gakkiya' => ['easy' => 0.8, 'normal' => 1, 'hard' => 1.6],
     'toon' => ['easy' => 0.8, 'normal' => 1, 'hard' => 1.6, 'max' => 3],
 ];
@@ -72,6 +72,12 @@ function casino_mines_pt(int $level, float $seconds): int
 {
     $par = MINES_LEVELS[$level]['par'];
     return (int)round(casino_typical('mines', $level) * ($par + CASINO_MINUTES['mines'][$level] * 60) / ($par + max(0.0, $seconds)));
+}
+
+/** ビリヤードの勝ちの額。自分が 12 打で勝つと casino_typical。少ないほど多く、最大 1.5 倍（9番がまぐれで落ちた勝ちが大当たりにならないように） */
+function casino_billiards_pt(int $level, int $strokes): int
+{
+    return (int)round(casino_typical('billiards', $level) * min(1.5, 24 / (12 + max(0, $strokes))));
 }
 
 /** 絵柄 => [10万回のうち3つ揃いになる回数, 倍率] */
@@ -620,7 +626,7 @@ const CASINO_BEST_SECONDS = 30; // 表示する最大額は、この秒数でク
 
 /**
  * 難しさごとの額の幅 [下, 上]。同じなら固定額。
- * ナンプレとマフスイーパーは目安の時間〜CASINO_BEST_SECONDS 秒（ナンプレの上はノーミス）、リバーシは石の差 1〜64
+ * ナンプレとマフスイーパーは目安の時間〜CASINO_BEST_SECONDS 秒（ナンプレの上はノーミス）、リバーシは石の差 1〜64、ビリヤードは 24〜4 打
  */
 function casino_level_range(string $game, int|string $level): array
 {
@@ -628,6 +634,7 @@ function casino_level_range(string $game, int|string $level): array
         'nanpure' => [NANPURE_LEVELS[$level]['ref'], nanpure_score($level, CASINO_BEST_SECONDS, NANPURE_LIVES)],
         'mines' => [casino_typical($game, $level), casino_mines_pt($level, CASINO_BEST_SECONDS)],
         'reversi' => [casino_reversi_pt($level, 1), casino_reversi_pt($level, 64)],
+        'billiards' => [casino_billiards_pt($level, 24), casino_billiards_pt($level, 4)],
         default => [casino_typical($game, $level), casino_typical($game, $level)],
     };
 }
@@ -642,15 +649,16 @@ function casino_rate_html(string $game, int|string|null $level = null, string $s
     $today = date('Y-m-d');
     $pct = casino_day_pct($game, $today);
     $double = casino_double_game($today) === $game ? ' <span class="tag tag--mine label-inline">今日は2倍</span>' : '';
+    $tip = isset(CASINO_GAMES[$game]['tip']) ? ' ' . tip_attr(CASINO_GAMES[$game]['tip']) : '';
     if ($level === null) {
-        return '<p class="small abby-rate"><span class="abby-chip">' . casino_rate_text(CASINO_GAMES[$game], $pct) . '</span>' . $double . '</p>';
+        return '<p class="small abby-rate"><span class="abby-chip"' . $tip . '>' . casino_rate_text(CASINO_GAMES[$game], $pct) . '</span>' . $double . '</p>';
     }
     $chips = '';
     foreach (array_keys(CASINO_MULT[$game] ?? CASINO_MINUTES[$game]) as $lv) {
         [$min, $max] = casino_level_range($game, $lv);
         $range = number_format($min) . ($max === $min ? '' : '〜' . number_format($max));
         $text = casino_rate_text(['abby' => $range] + CASINO_GAMES[$game], $pct);
-        $chips .= '<span class="abby-chip" data-rate-level="' . h((string)$lv) . '"' . ($lv === $level ? '' : ' hidden') . '>' . $text . '</span>';
+        $chips .= '<span class="abby-chip"' . $tip . ' data-rate-level="' . h((string)$lv) . '"' . ($lv === $level ? '' : ' hidden') . '>' . $text . '</span>';
     }
     return '<p class="small abby-rate" data-rate-from="' . h($selected) . '">' . $chips . $double . '</p>'
         . '<script src="' . asset_url('assets/rate.js') . '" defer></script>';
