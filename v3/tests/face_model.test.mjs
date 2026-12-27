@@ -50,7 +50,7 @@ for (const [name, extra] of [['立っている', {}], ['眼鏡を上へ大きく
   console.log(`  ok   眼鏡の縁とレンズの中心が合う（${name}）`);
 }
 // ヘッドの色（木・胴と同じ・黒）は、選べる形のすべてで変わる
-const { createGuitar, createBass } = await import('../assets/face_items.js');
+const { createGuitar, createBass, hasScrews } = await import('../assets/face_items.js');
 for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
   const [min, max] = FaceParts.FIELDS[`${pre}Shape`];
   for (const color of [4, 11]) { // 単色と、縁から色が変わるもの
@@ -68,4 +68,13 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
 }
 count++;
 console.log('  ok   ヘッドの色を選べる（すべての形）');
+// ネジは楽器シミュレーターだけの項目。保存した見た目からは出ない
+const jm = { gtShape: 3, gtGuard: 1 };
+const size = (p) => createGuitar(p, 2).geometry.attributes.position.count;
+const plain = size(FaceParts.normalize(jm));
+assert.equal(size(FaceParts.normalize({ ...jm, screws: true })), plain, 'コレクションにネジが出る');
+assert.ok(size({ ...FaceParts.normalize(jm), screws: true }) > plain, 'ネジが描かれない');
+for (const other of [{ gtShape: 3, gtGuard: 2 }, { gtShape: 0, gtGuard: 1 }]) assert.equal(hasScrews(FaceParts.normalize(other)), false);
+count++;
+console.log('  ok   ネジはシミュレーターで選んだときだけ描く');
 console.log(`${count} 件成功`);
