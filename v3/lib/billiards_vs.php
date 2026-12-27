@@ -27,7 +27,7 @@ function blv_start(array $userIds, int $now, int $guide = 0): array
     return ['phase' => 'play', 'seats' => [1 => $userIds[0], 2 => $userIds[1]]] + bl_new_game() + ['at' => $now, 'start' => $now, 'shot' => null, 'active' => 0, 'guide' => $guide];
 }
 
-/** 終局。降参の報酬は打数に比例（始めてすぐの降参で満額にならないように） */
+/** 終局。9番を落とした勝ちは、打数が少ないほど多い。降参の報酬は打数に比例（始めてすぐの降参で満額にならないように） */
 function blv_finish(array $s, int $winner, string $reason): array
 {
     $full = casino_typical('billiards', 2);
@@ -35,7 +35,7 @@ function blv_finish(array $s, int $winner, string $reason): array
     $s['over'] = true;
     $s['winner'] = $winner;
     $s['result'] = ['winner' => $winner, 'reason' => $reason,
-        'reward' => $reason === 'nine' ? $full : min($full, (int)round($full * max(1, $s['n']) / 20))];
+        'reward' => $reason === 'nine' ? casino_billiards_pt(2, $s['strokes'][$winner]) : min($full, (int)round($full * max(1, $s['n']) / 20))];
     return $s;
 }
 

@@ -81,7 +81,7 @@ try {
             $abby = 0;
             if ($g['over']) {
                 db()->beginTransaction();
-                $abby = $g['winner'] === 1 ? casino_reward(db(), $userId, 'billiards', casino_typical('billiards', $g['level'])) : 0;
+                $abby = $g['winner'] === 1 ? casino_reward(db(), $userId, 'billiards', casino_billiards_pt($g['level'], $g['strokes'][1])) : 0;
                 play_log(db(), 'billiards', $g['level'], $g['active']);
                 db()->commit();
             }
