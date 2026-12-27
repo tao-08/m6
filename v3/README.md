@@ -91,7 +91,7 @@ live ──< live_day ──< band >── band_member ──< member ── use
 - 部屋は公園（すべり台・ブランコ・ピクニック）・スタジオ（1部屋に1組・5人まで。人数に合わせて Ast・Bst・Cst… と増える）・ライブ・ラーメン屋・シークレット（非公開の顔と自分。非公開がある人にだけ出る）。指やマウスで見る角度と位置を変えられ、地面の近くまで寄れる（`assets/face_world.js`・`face_rooms.js`）
 - 写真はブラウザの中だけで作り（`face_camera.js`・`face_photo.js`）、サーバーへ送らない
 - 楽器の形は `assets/face_items.js`。`curves` を持つ形は SVG の path をそのまま使う（胴は 1000 が 1）。ヘッドも `curves` に `head`・`pegs`・`buttons`・`nut` を足すと差し替わる
-- 楽器シミュレーター（`instrument_sim.php`）は同じ楽器を2つのモードで描く。デフォルメ = コレクションと同じ、リアル = 材質と照明（`assets/instrument_real.js`）を付け、ネジを常に描く。リアルの材質は `face_items.js` の `finishOf`（色 → 質感）と、胴の塗装に付ける `finish: 'body'` で決まる。部品の色を足したら `finishOf` も確かめる
+- 楽器シミュレーター（`instrument_sim.php`）は同じ楽器を2つのモードで描く。デフォルメ = コレクションと同じ、リアル = 材質と照明（`assets/instrument_real.js`）を付け、ネジを常に描く。リアルの材質は `face_items.js` の `finishOf`（色 → 質感）と、胴の塗装に付ける `finish: 'body'` で決まる。部品の色を足したら `finishOf` も確かめる。曲線の形に `real`（実物の写真で測った弦の長さ・フレットの数・ネックの幅、必要なら胴の輪郭）を書くと、リアルだけその寸法で描く
 - 項目を足すときは `assets/face_parts.js` の `FIELDS` と `lib/face.php` の `FACE_FIELDS` を同時に直す（`tests/face.php` が比べる）。部屋の割り振り・写真の構図・人物の組み立てのテストは `node v3/tests/face.test.js`・`face_photo.test.js`・`face_model.test.mjs`
 
 ## 集計（stats.php）
