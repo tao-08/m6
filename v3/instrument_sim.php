@@ -1,0 +1,49 @@
+<?php
+/**
+ * =====================================================================
+ *  instrument_sim.php — 楽器シミュレーター（tools.php から入る）
+ * =====================================================================
+ *  アビーコレクションの楽器定義（assets/face_parts.js・face_instrument_meta.js）と
+ *  3D描画（assets/face_items.js）をそのまま参照する単体のツール。
+ *  コレクション側の楽器を変更すると、このページにもそのまま反映される。
+ * =====================================================================
+ */
+declare(strict_types=1);
+require __DIR__ . '/lib/bootstrap.php';
+require_login();
+
+$imports = [];
+foreach (['face_shapes', 'face_items', 'face_instrument_meta', 'toon/vendor/three.core', 'toon/vendor/three.module'] as $f) {
+    $imports["./assets/$f.js"] = './' . htmlspecialchars_decode(asset_url("assets/$f.js"), ENT_QUOTES);
+}
+
+render_header('楽器シミュレーター', 'tools');
+?>
+<link rel="stylesheet" href="<?= asset_url('assets/instrument_sim.css') ?>">
+<script type="importmap"><?= json_encode(['imports' => $imports], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
+
+<nav class="crumbs"><a href="tools">ツール</a> / 楽器シミュレーター</nav>
+<h1 class="display display--sm">楽器シミュレーター</h1>
+
+<div class="isim" id="isim">
+    <div class="isim-stage" data-stage tabindex="0" role="group" aria-label="3Dプレビュー">
+        <button type="button" class="icon-btn isim-stage__reset" data-act="reset" aria-label="最初の向きに戻す" title="最初の向きに戻す" hidden><?= icon('restart_alt') ?></button>
+        <div class="isim-stage__tools">
+            <button type="button" class="icon-btn" data-act="zoom-out" aria-label="縮小" title="縮小"><?= icon('zoom_out') ?></button>
+            <button type="button" class="icon-btn" data-act="zoom-in" aria-label="拡大" title="拡大"><?= icon('zoom_in') ?></button>
+            <button type="button" class="icon-btn" data-act="random" aria-label="おまかせ" title="おまかせ"><?= icon('shuffle') ?></button>
+            <button type="button" class="icon-btn" data-act="png" aria-label="画像を保存" title="画像を保存"><?= icon('download') ?></button>
+        </div>
+    </div>
+
+    <div class="isim-controls">
+        <div class="tabs isim-tabs" data-tabs role="group" aria-label="楽器の種類"></div>
+        <div class="isim-panel" data-panel></div>
+    </div>
+</div>
+
+<p class="muted small isim-note">アビーコレクションと同じ楽器データを使って表示しています。</p>
+
+<script src="<?= asset_url('assets/face_parts.js') ?>"></script>
+<script type="module" src="<?= asset_url('assets/instrument_sim.js') ?>"></script>
+<?php render_footer();

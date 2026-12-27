@@ -894,9 +894,14 @@ function stringed(p, bass, detail = 1) {
     b.add(new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: false, curveSegments: detail > 1 ? 14 : 5 }).translate(0, 0, front - 0.0015), PICKGUARDS[p[`${pre}GuardColor`]]);
     // 模様と縁の線は、板の面から少し浮かせる（離れて見てもちらつかないように）
     const rimline = () => shape.getPoints(detail > 1 ? 12 : 6).map((v) => [v.x, v.y]);
-    const pattern = { [TORTOISE]: tortoise, [PEARL]: pearl }[p[`${pre}GuardColor`]];
+    const guardIdx = p[`${pre}GuardColor`];
+    const guardColor = PICKGUARDS[guardIdx];
+    const pattern = { [TORTOISE]: tortoise, [PEARL]: pearl }[guardIdx];
     if (pattern) topFace(b, shape.getPoints(detail > 1 ? 10 : 5).map((v) => [v.x, v.y]), detail > 1 ? 0.0055 : 0.014, () => front + 0.0114, pattern);
-    if (body.curves?.guardLine && p[`${pre}GuardColor`] === 1) b.add(band(rimline(), 0.0028, front + 0.0114), body.curves.guardLine);
+    // ボディとピックガードが同色のとき（白同士・模様付きは除く）、SG や ES-335 と同様に白い縁取りを付ける
+    const sameGuard = guardIdx !== TORTOISE && guardIdx !== PEARL && guardColor.toLowerCase() !== '#f4f2ee'
+      && (guardColor.toLowerCase() === color.toLowerCase() || (!BURSTS[index] && COLORS[index]?.toLowerCase() === guardColor.toLowerCase()));
+    if ((body.curves?.guardLine && guardIdx === 1) || sameGuard) b.add(band(rimline(), 0.0028, front + 0.0114), body.curves?.guardLine || '#f4f2ee');
     if (p[`${pre}GuardColor`] === PEARL) { // 縁の細い白と黒
       b.add(band(rimline(), 0.0038, front + 0.0118), '#ffffff');
       b.add(band(rimline(), 0.0015, front + 0.0121), '#2b2b30');

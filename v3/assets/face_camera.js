@@ -11,7 +11,7 @@ const Photo = window.FacePhoto;
 const CALL_MAX = 6;
 const FRAME_NAMES = { none: '枠なし', white: '白', black: '黒', film: 'フィルム', ticket: 'チケット' };
 
-export function createCamera({ app, el, icon, api, stage, world, givePicture, nameOf, memberNames, view, index, secret, back, onClose }) {
+export function createCamera({ app, el, icon, api, stage, world, givePicture, nameOf, memberNames, view, index, room, secret, back, onClose }) {
   const $ = (selector) => app.querySelector(selector);
   const screen = $('[data-camera]');
   const viewBox = $('[data-camera-view]');
@@ -191,11 +191,20 @@ export function createCamera({ app, el, icon, api, stage, world, givePicture, na
     }
     const nicks = (ids) => new Map(ids.filter((id) => all.nicks[id]).map((id) => [id, all.nicks[id]]));
     return [
-      ...all.members.map((m) => ({ key: m.m, name: memberNames.get(m.m) || '', ids: m.faces, nicks: nicks(m.faces) })),
-      ...all.others.map((o) => ({ key: o.name, name: o.name, ids: o.faces, nicks: nicks(o.faces) })),
+      ...all.members.map((m) => ({ key: m.m, name: memberNames.get(m.m) || '', ids: m.faces, nicks: nicks(m.faces), role: m.role })),
+      ...all.others.map((o) => ({ key: o.name, name: o.name, ids: o.faces, nicks: nicks(o.faces), role: null })),
     ];
   }
-  const actorOf = (key) => view().calls.find((a) => keyOf(a.entry.face) === key);
+  const actorOf = (key) => view().actors.find((a) => !a.called?.leaving && keyOf(a.entry.face) === key);
+  function instrumentFor(person) {
+    const current = room?.();
+    if (current !== 'studio' && current !== 'live') return null;
+    const part = Rooms.partFor(person.role);
+    if (part.play) return { play: part.play, sing: !!part.sing };
+    const used = new Set(view().actors.filter((a) => !a.called?.leaving).map((a) => a.called?.pose || a.place?.action));
+    const fallback = ['gt', 'ba', 'key', 'vo', 'dr'].find((role) => !used.has(role)) || 'gt';
+    return { play: fallback, sing: fallback === 'vo' };
+  }
   function showList() {
     const q = search.value.trim().toLowerCase();
     const hit = people.filter((p) => !q || [p.name, ...p.nicks.values()].some((t) => t.toLowerCase().includes(q)));
@@ -231,7 +240,7 @@ export function createCamera({ app, el, icon, api, stage, world, givePicture, na
       const parts = FaceParts.normalize(face.parts);
       const entry = { face, parts, like: 0 };
       dialog.close();
-      const actor = view().call(entry, (e) => keyOf(e.face) === person.key, stage.still);
+      const actor = view().call(entry, (e) => keyOf(e.face) === person.key, stage.still, instrumentFor(person));
       if (!actor) { flashToast('立てる場所がありません'); return; }
       await actor.person.ready;
       if (!stage.running) stage.render();
@@ -257,6 +266,6 @@ export function createCamera({ app, el, icon, api, stage, world, givePicture, na
     if (act === 'save') save();
   });
 
-  const api_ = { start, open: false };
+  const api_ = { start, openCall, open: false };
   return api_;
 }

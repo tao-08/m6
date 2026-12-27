@@ -275,6 +275,7 @@ async function showRoom(dir = 0) {
     if (now !== ticket || screen !== 'room') return;
     page = result.page;
     $('[data-act="camera"]').hidden = !stage;
+    $('[data-act="call"]').hidden = !stage;
     const empty = !index.members.length && !index.others.length && room !== 'secret';
     $('[data-empty]').hidden = !empty;
     $('[data-act="next"]').hidden = result.pages < 2;
@@ -323,18 +324,27 @@ function bindView(box) {
 
 /* ----- 写真 ----- */
 let camera = null;
-async function openCamera() {
-  if (!roomView || !stage) return;
+async function ensureCamera() {
+  if (!roomView || !stage) return null;
   const { createCamera } = await import('./face_camera.js');
   camera ??= createCamera({
     app, el, icon, api, stage, world, givePicture, nameOf, memberNames,
     onClose: viewChanged,
     view: () => roomView,
     index: () => index,
+    room: () => room,
     secret: () => room === 'secret',
     back: () => $('[data-stage="room"]'),
   });
-  camera.start();
+  return camera;
+}
+async function openCamera() {
+  const c = await ensureCamera();
+  if (c) c.start();
+}
+async function openCall() {
+  const c = await ensureCamera();
+  if (c) c.openCall();
 }
 
 /** スタジオの部屋の切り替え */
@@ -520,14 +530,7 @@ async function refresh() {
  *  作成画面
  * ========================================================= */
 const LIKES = ['なし', '犬の散歩', '猫', 'ケーキ', '風呂敷', '寝る', 'コーヒー', 'ラーメン', 'アイス', '読書', 'スマホ', 'カメラ', 'ゲーム機', 'サッカー', '自転車', '花', 'ギター'];
-const INSTRUMENT_COLOR_NAMES = ['黒', '白', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '木', 'サンバースト', '深紅', '青緑', 'オレンジ', '赤のバースト'];
-const PICKGUARD_COLORS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#8a4b2a', '#e9b8a0',
-  // べっ甲（まだら模様の見本）
-  'radial-gradient(circle at 30% 34%, #e0701f 0 11%, transparent 25%), radial-gradient(circle at 70% 64%, #17100c 0 13%, transparent 27%), radial-gradient(circle at 62% 24%, #17100c 0 9%, transparent 21%), radial-gradient(circle at 34% 74%, #e0701f 0 9%, transparent 23%), radial-gradient(circle at 48% 52%, #17100c 0 6%, transparent 16%), #5c140c',
-  // ホワイトパール（淡いかけらの見本）
-  'radial-gradient(circle at 30% 32%, #c3cbd6 0 17%, transparent 19%), radial-gradient(circle at 70% 42%, #efccd4 0 16%, transparent 18%), radial-gradient(circle at 42% 70%, #cfd2d6 0 18%, transparent 20%), radial-gradient(circle at 68% 78%, #cddfef 0 13%, transparent 15%), radial-gradient(circle at 58% 16%, #d9dbde 0 12%, transparent 14%), #f8f7f4'];
-const PICKGUARD_NAMES = ['白', '黒', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '茶', 'ベージュ', 'べっ甲', 'ホワイトパール'];
-const METALS = [['#c3c8d2', '銀'], ['#d2ab4c', '金'], ['#55565f', '黒']];
+import { INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, METALS } from './face_instrument_meta.js';
 
 /** 調整の項目 [キーの後ろ, 名前] */
 const ADJUST = { Y: '上下', Gap: '間隔', Size: '大きさ', Rot: '角度', Stretch: '縦横', X: '左右' };
@@ -546,7 +549,6 @@ const WEAR_GROUPS = {
   bottom: () => [colors('bottomColor', '色'), ...kinds('bottom', 'legs', [['パンツ', [0, 1, 2]], ['スカート', [6, 7, 8, 3, 4, 5]]])],
   shoe: () => [thumbs('shoe', '形', 'feet'), { ...colors('shoeColor', '色'), names: SHOE_COLOR_NAMES }],
 };
-const INSTRUMENTS = [['gt', 'ギター'], ['ba', 'ベース'], ['kb', 'キーボード']];
 const CATEGORIES = [
   ['shape', '輪郭', () => [thumbs('shape', '形', 'face'), colors('skin', '肌')]],
   ['hair', '髪', () => [
@@ -1046,6 +1048,7 @@ const ACTS = {
   },
   next: () => { page++; showRoom(1); },
   camera: () => openCamera(),
+  call: () => openCall(),
   recenter: () => { roomView?.recenter(); viewChanged(); },
   more: moreMine,
   'more-versions': () => moreVersions().catch((e) => showError(e.message)),

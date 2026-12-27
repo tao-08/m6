@@ -32,7 +32,7 @@ $config = [
     'members' => array_map(static fn(array $m): array => [(int)$m['member_id'], (string)$m['name']], $members),
 ];
 $imports = [];
-foreach (['face_shapes', 'face_model', 'face_items', 'face_pose', 'face_world', 'face_camera', 'toon/vendor/three.core', 'toon/vendor/three.module'] as $f) {
+foreach (['face_shapes', 'face_model', 'face_items', 'face_instrument_meta', 'face_pose', 'face_world', 'face_camera', 'toon/vendor/three.core', 'toon/vendor/three.module'] as $f) {
     $imports["./assets/$f.js"] = './' . htmlspecialchars_decode(asset_url("assets/$f.js"), ENT_QUOTES);
 }
 
@@ -65,6 +65,7 @@ render_header('アビーコレクション', 'tools');
         <div class="face-stage" data-stage="room" tabindex="0" role="group" aria-label="部屋">
             <div class="tabs face-sides" data-sides hidden></div>
             <button type="button" class="icon-btn face-stage__reset" data-act="recenter" aria-label="最初の向きに戻す" title="最初の向きに戻す" hidden><?= icon('restart_alt') ?></button>
+            <button type="button" class="icon-btn face-stage__call" data-act="call" aria-label="人を呼ぶ" title="人を呼ぶ" hidden><?= icon('campaign') ?></button>
             <button type="button" class="icon-btn face-stage__camera" data-act="camera" aria-label="写真を撮る" title="写真を撮る" hidden><?= icon('photo_camera') ?></button>
             <button type="button" class="btn btn--primary face-stage__center" data-act="new" data-empty hidden><?= icon('add') ?> 顔を作る</button>
             <button type="button" class="icon-btn face-stage__new" data-act="new" aria-label="作る" title="作る"><?= icon('add') ?></button>

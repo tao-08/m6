@@ -441,7 +441,8 @@ function room({ background, shade, warm = false, points, elevation, around = fal
     return V(to.x + Math.cos(orbit.yaw) * side * far, 0, to.z - Math.sin(orbit.yaw) * side * far);
   };
   const go = (actor, to, leaving) => {
-    const from = actor.person.group.getWorldPosition(V()).setY(0);
+    const from = actor.person.group.getWorldPosition(V());
+    if (!leaving) from.setY(0);
     actor.called = { ...actor.called, from, to, start: null, wait: 0, leaving }; // start は次に描くときに決める
   };
   function remove(actor) {
@@ -449,31 +450,36 @@ function room({ background, shade, warm = false, points, elevation, around = fal
     disposeProps(actor.person);
     actor.person.dispose();
   }
-  /** entry を呼ぶ。same(entry) が当てはまる人が部屋にいれば、その人が来る。still = 動きを出さない。返り値は actor（置けなければ null） */
-  function call(entry, same, still = false) {
+  /** entry を呼ぶ。same(entry) が当てはまる人が部屋にいれば、その人が来る。still = 動きを出さない。playInfo = {play, sing}。返り値は actor（置けなければ null） */
+  function call(entry, same, still = false, playInfo = null) {
     let actor = actors.find((a) => same(a.entry));
     const to = freeSpot(actor);
     if (!to) return null;
     const stood = !actor;
     if (stood) {
-      actor = add(entry, { x: edge(to).x, z: edge(to).z, action: 'run' });
+      actor = add(entry, { x: edge(to).x, z: edge(to).z, action: playInfo?.play || 'run', o: playInfo?.sing ? { sing: true } : undefined });
     } else {
       scene.attach(actor.person.group); // ブランコに乗っている人は降りる
       actor.person.group.position.y = 0;
       actor.person.group.rotation.set(0, actor.person.group.rotation.y, 0);
       if (actor.dog) actor.dog.visible = false;
+      if (actor.leash) actor.leash.visible = false;
     }
-    actor.called = { pose: POSES[calls.length % POSES.length] };
+    actor.called = { pose: playInfo?.play || POSES[calls.length % POSES.length], o: playInfo?.sing ? { sing: true } : {} };
     go(actor, to, false);
     if (!stood) actor.called.wait = 0.5; // 立ち上がってから走る
     if (still) actor.called.start = -1e4;
-    calls.push(actor);
+    if (!calls.includes(actor)) calls.push(actor);
     return actor;
   }
   function dismiss(actor, still = false) {
     const i = calls.indexOf(actor);
     if (i >= 0) calls.splice(i, 1);
+    if (actor.dog) actor.dog.visible = false;
+    if (actor.leash) actor.leash.visible = false;
     if (still) return remove(actor);
+    scene.attach(actor.person.group); // ブランコなど部屋の子にいる人を切り離す
+    actor.person.group.rotation.set(0, actor.person.group.rotation.y, 0);
     go(actor, edge(actor.person.group.position), true);
   }
   function after(t) {
@@ -492,7 +498,7 @@ function room({ background, shade, warm = false, points, elevation, around = fal
       if (c.leaving && rest >= 0) { remove(actor); continue; }
       const action = running ? 'run' : passed < 0 ? 'stand' : rest < 2 ? 'wave' : c.pose;
       // 脚の振りは進んだ距離に合わせる
-      pose(actor.person, action, t + actor.i * 0.9, { lookUp: orbit.pitch * 0.45, phase: moved / (STRIDE * 1.5) * PI });
+      pose(actor.person, action, t + actor.i * 0.9, { lookUp: orbit.pitch * 0.45, phase: moved / (STRIDE * 1.5) * PI, ...(running || passed < 0 || rest < 2 ? {} : c.o) });
       actor.person.shadow.rotation.y = -group.rotation.y;
     }
   }
@@ -643,6 +649,7 @@ function parkRoom(people, tall) {
   const lanes = { bike: { ...path, count: bikes, speed: 1.6 }, walk: { ...path, ...layout.walk, count: movers.length - bikes, speed: 1 } };
   view.step = (t) => {
     for (const actor of view.actors) {
+      if (actor.called) continue; // 呼ばれた人・帰る人は after() で動かす
       const { person, place } = actor;
       if (place.lap !== undefined) {
         const { rx, rz, cz, count, speed } = lanes[place.action === 'bicycle' ? 'bike' : 'walk'];

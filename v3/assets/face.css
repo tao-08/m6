@@ -114,7 +114,8 @@ button.face-card__open { cursor: pointer; }
 .face-editor[hidden] { display: none; }
 
 /* ----- 角度を戻すボタンと、スタジオの部屋の切り替え ----- */
-.face-app .face-stage__reset { position: absolute; right: 10px; top: 62px; z-index: 1; width: 44px; height: 44px; }
+.face-app .face-stage__call { position: absolute; right: 10px; top: 62px; z-index: 1; width: 44px; height: 44px; background: var(--surface); }
+.face-app .face-stage__reset { position: absolute; right: 10px; top: 114px; z-index: 1; width: 44px; height: 44px; }
 .face-app .face-sides { position: absolute; left: 10px; top: 10px; z-index: 1; margin: 0; width: auto; max-width: calc(100% - 74px); }
 .face-app .face-sides .tab { min-width: 44px; min-height: 44px; justify-content: center; }
 .face-app [hidden] { display: none !important; }

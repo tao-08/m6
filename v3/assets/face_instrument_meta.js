@@ -1,0 +1,23 @@
+/*
+ * =====================================================================
+ *  assets/face_instrument_meta.js — アビーコレクションの楽器UI定義（共有）
+ * =====================================================================
+ *  アビーコレクション（face.php）と楽器シミュレーター（instrument_sim.php）で共用する。
+ *  ここや face_parts.js / face_items.js を変更すると両方に反映される。
+ * ===================================================================== */
+export const INSTRUMENTS = [['gt', 'ギター'], ['ba', 'ベース'], ['kb', 'キーボード']];
+export const INSTRUMENT_COLOR_NAMES = ['黒', '白', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '木', 'サンバースト', '深紅', '青緑', 'オレンジ', '赤のバースト'];
+export const PICKGUARD_COLORS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#8a4b2a', '#e9b8a0',
+  // べっ甲（まだら模様の見本）
+  'radial-gradient(circle at 30% 34%, #e0701f 0 11%, transparent 25%), radial-gradient(circle at 70% 64%, #17100c 0 13%, transparent 27%), radial-gradient(circle at 62% 24%, #17100c 0 9%, transparent 21%), radial-gradient(circle at 34% 74%, #e0701f 0 9%, transparent 23%), radial-gradient(circle at 48% 52%, #17100c 0 6%, transparent 16%), #5c140c',
+  // ホワイトパール（淡いかけらの見本）
+  'radial-gradient(circle at 30% 32%, #c3cbd6 0 17%, transparent 19%), radial-gradient(circle at 70% 42%, #efccd4 0 16%, transparent 18%), radial-gradient(circle at 42% 70%, #cfd2d6 0 18%, transparent 20%), radial-gradient(circle at 68% 78%, #cddfef 0 13%, transparent 15%), radial-gradient(circle at 58% 16%, #d9dbde 0 12%, transparent 14%), #f8f7f4'];
+export const PICKGUARD_NAMES = ['白', '黒', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '茶', 'ベージュ', 'べっ甲', 'ホワイトパール'];
+export const METALS = [['#c3c8d2', '銀'], ['#d2ab4c', '金'], ['#55565f', '黒']];
+export const GUARD_SHAPE_NAMES = ['なし', '小', '大', '斜め'];
+export const NECK_SWATCHES = ['#d9ae72', '#4f332a'];
+export const NECK_NAMES = ['明るい木', '濃い木'];
+export const HEAD_NAMES = ['木', '胴と同じ', '黒'];
+export const BIND_SWATCHES = ['linear-gradient(45deg, #fff 45%, #d13f3c 45% 55%, #fff 55%)', '#ffffff', '#f1e3bd', '#1b1b20'];
+export const BIND_NAMES = ['なし', '白', 'クリーム', '黒'];
+export const KB_STAND_NAMES = ['X型', 'Z型', '木製'];

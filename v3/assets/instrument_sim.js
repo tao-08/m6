@@ -1,0 +1,397 @@
+/*
+ * =====================================================================
+ *  assets/instrument_sim.js — 楽器シミュレーター
+ * =====================================================================
+ *  アビーコレクションの FaceParts / face_instrument_meta.js / face_items.js を
+ *  そのまま読み込んで 3D 描画する。コレクション側を変更すればここにも反映される。
+ * ===================================================================== */
+import * as THREE from './toon/vendor/three.module.js';
+import * as Items from './face_items.js';
+import {
+  INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES,
+  METALS, GUARD_SHAPE_NAMES, NECK_SWATCHES, NECK_NAMES, HEAD_NAMES,
+  BIND_SWATCHES, BIND_NAMES, KB_STAND_NAMES,
+} from './face_instrument_meta.js';
+
+const FaceParts = window.FaceParts;
+const root = document.getElementById('isim');
+const stageEl = root.querySelector('[data-stage]');
+const tabsEl = root.querySelector('[data-tabs]');
+const panelEl = root.querySelector('[data-panel]');
+const resetBtn = root.querySelector('[data-act="reset"]');
+
+const el = (tag, attrs = {}, ...children) => {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === 'on') for (const [ev, fn] of Object.entries(v)) node.addEventListener(ev, fn);
+    else if (k === 'text') node.textContent = v;
+    else if (k === 'class') node.className = v;
+    else node.setAttribute(k, v === true ? '' : String(v));
+  }
+  for (const c of children) if (c) node.append(c);
+  return node;
+};
+
+let instrument = 'gt';
+let parts = FaceParts.normalize({});
+const touched = new Set();
+
+const isHidden = (key, val) => (FaceParts.HIDDEN_SHAPES?.[key] || []).includes(val);
+const allowed = (key) => !((key === 'gtArm' || key === 'gtLine') && parts.gtShape === FaceParts.ACOUSTIC)
+  && !(key === 'baLine' && parts.baShape === FaceParts.VIOLIN);
+
+/* ----- 3D 表示（Three.js） ----- */
+let renderer = null;
+let scene = null;
+let camera = null;
+let holder = null;
+let currentObj = null;
+const orbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
+const baseOrbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
+const thumbsCache = new Map();
+
+function initThree() {
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  } catch (e) {
+    console.error(e);
+    stageEl.append(el('p', { class: 'isim-stage__err', text: 'この環境では3D表示を利用できません。' }));
+    return false;
+  }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  stageEl.prepend(renderer.domElement);
+
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(34, 1, 0.05, 30);
+  const hemi = new THREE.HemisphereLight('#ffffff', '#b8b4c8', 1.15);
+  const key = new THREE.DirectionalLight('#fffaf0', 1.35);
+  key.position.set(1.8, 2.2, 3.0);
+  const fill = new THREE.DirectionalLight('#d8e6ff', 0.65);
+  fill.position.set(-2.0, 0.8, 1.5);
+  const back = new THREE.DirectionalLight('#ffffff', 0.5);
+  back.position.set(0, 1.2, -2.5);
+  scene.add(hemi, key, fill, back);
+
+  holder = new THREE.Group();
+  scene.add(holder);
+  resize();
+  return true;
+}
+
+function buildInstrument(kind, p, detail = 2) {
+  const group = new THREE.Group();
+  if (kind === 'kb') {
+    const kb = Items.createKeyboard(p);
+    const { width } = kb.userData;
+    kb.position.set(0, 0.58, 0);
+    group.add(kb);
+    if (!kb.userData.keytar) {
+      const stand = Items.createStand(p.kbStand, width, 0.55);
+      group.add(stand);
+    }
+    group.rotation.x = 0.2;
+  } else {
+    const mesh = (kind === 'ba' ? Items.createBass : Items.createGuitar)(p, detail);
+    group.add(mesh);
+  }
+  // 中心を原点にそろえる
+  group.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(group);
+  const center = box.getCenter(new THREE.Vector3());
+  group.position.sub(center);
+  const size = box.getSize(new THREE.Vector3());
+  group.userData.fit = Math.max(size.x, size.y, size.z, 0.5);
+  return group;
+}
+
+function rebuildMesh() {
+  if (!holder) return;
+  if (currentObj) {
+    holder.remove(currentObj);
+    Items.disposeItem(currentObj);
+  }
+  currentObj = buildInstrument(instrument, parts, 3);
+  holder.add(currentObj);
+  baseOrbit.dist = Math.max(0.9, currentObj.userData.fit * 2.15);
+  if (orbit.dist === 1.55) orbit.dist = baseOrbit.dist;
+  render();
+}
+
+function placeCamera() {
+  if (!camera) return;
+  const flat = Math.cos(orbit.pitch) * orbit.dist;
+  camera.position.set(Math.sin(orbit.yaw) * flat, Math.sin(orbit.pitch) * orbit.dist, Math.cos(orbit.yaw) * flat);
+  camera.lookAt(0, 0, 0);
+}
+
+function moved() {
+  return Math.abs(orbit.yaw - baseOrbit.yaw) > 0.01
+    || Math.abs(orbit.pitch - baseOrbit.pitch) > 0.01
+    || Math.abs(orbit.dist - baseOrbit.dist) > 0.05;
+}
+
+function render() {
+  if (!renderer) return;
+  placeCamera();
+  renderer.render(scene, camera);
+  resetBtn.hidden = !moved();
+}
+
+function resize() {
+  if (!renderer) return;
+  const w = Math.max(1, stageEl.clientWidth);
+  const h = Math.max(1, stageEl.clientHeight);
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  render();
+}
+
+function thumbUrl(kind, key, val) {
+  const id = `${kind}:${key}:${val}:${parts[`${kind}Color`]}`;
+  if (thumbsCache.has(id)) return thumbsCache.get(id);
+  if (!renderer) return null;
+  const tmpScene = new THREE.Scene();
+  tmpScene.add(new THREE.HemisphereLight('#ffffff', '#b8b4c8', 1.2));
+  const dl = new THREE.DirectionalLight('#fffaf0', 1.3);
+  dl.position.set(1.5, 1.8, 2.5);
+  tmpScene.add(dl);
+  const sample = { ...parts, [key]: val };
+  if (key.endsWith('Shape') && FaceParts.SHAPE_DEFAULTS?.[kind]?.[val]) {
+    for (const [n, v] of Object.entries(FaceParts.SHAPE_DEFAULTS[kind][val])) sample[kind + n] = v;
+  }
+  const obj = buildInstrument(kind, FaceParts.normalize(sample), 1);
+  tmpScene.add(obj);
+  const tmpCam = new THREE.PerspectiveCamera(34, 1, 0.05, 20);
+  const d = Math.max(0.8, obj.userData.fit * 2.2);
+  tmpCam.position.set(d * 0.12, d * 0.06, d);
+  tmpCam.lookAt(0, 0, 0);
+
+  const size = 128;
+  const prev = new THREE.Vector2();
+  renderer.getSize(prev);
+  const prevPR = renderer.getPixelRatio();
+  renderer.setPixelRatio(1);
+  renderer.setSize(size, size, false);
+  renderer.render(tmpScene, tmpCam);
+  const url = renderer.domElement.toDataURL('image/png');
+  renderer.setPixelRatio(prevPR);
+  renderer.setSize(prev.x, prev.y, false);
+  Items.disposeItem(obj);
+  thumbsCache.set(id, url);
+  return url;
+}
+
+/* ----- 状態変更 ----- */
+function setParts(changes, user = true) {
+  const next = { ...parts, ...changes };
+  for (const pre of ['gt', 'ba']) {
+    if (changes[`${pre}Shape`] === undefined) continue;
+    for (const [name, value] of Object.entries(FaceParts.SHAPE_DEFAULTS[pre][changes[`${pre}Shape`]])) {
+      if (!touched.has(pre + name)) next[pre + name] = value;
+    }
+  }
+  if (user) for (const k of Object.keys(changes)) touched.add(k);
+  parts = FaceParts.normalize(next);
+  rebuildMesh();
+  renderPanel();
+}
+
+function randomize() {
+  const pick = (key) => {
+    const [min, max] = FaceParts.FIELDS[key];
+    const pool = [];
+    for (let v = min; v <= max; v++) if (!isHidden(key, v)) pool.push(v);
+    return pool[Math.floor(Math.random() * pool.length)];
+  };
+  const pre = instrument;
+  if (pre === 'kb') {
+    setParts({ kbShape: pick('kbShape'), kbColor: pick('kbColor'), kbPanel: pick('kbPanel'), kbStand: pick('kbStand') });
+    return;
+  }
+  const changes = {
+    [`${pre}Shape`]: pick(`${pre}Shape`),
+    [`${pre}Color`]: pick(`${pre}Color`),
+    [`${pre}Guard`]: pick(`${pre}Guard`),
+    [`${pre}GuardColor`]: pick(`${pre}GuardColor`),
+    [`${pre}Neck`]: pick(`${pre}Neck`),
+    [`${pre}Head`]: pick(`${pre}Head`),
+    [`${pre}Bind`]: pick(`${pre}Bind`),
+    [`${pre}Metal`]: pick(`${pre}Metal`),
+    [`${pre}Grain`]: pick(`${pre}Grain`),
+    [`${pre}Line`]: pick(`${pre}Line`),
+  };
+  if (pre === 'gt') changes.gtArm = pick('gtArm');
+  setParts(changes);
+}
+
+function savePng() {
+  if (!renderer) return;
+  render();
+  const a = document.createElement('a');
+  a.download = `instrument_${instrument}.png`;
+  a.href = renderer.domElement.toDataURL('image/png');
+  a.click();
+}
+
+/* ----- UI 描画 ----- */
+function renderTabs() {
+  tabsEl.replaceChildren(...INSTRUMENTS.map(([id, label]) => el('button', {
+    type: 'button',
+    class: `tab${id === instrument ? ' is-active' : ''}`,
+    'aria-pressed': String(id === instrument),
+    text: label,
+    on: {
+      click: () => {
+        instrument = id;
+        thumbsCache.clear();
+        renderTabs();
+        rebuildMesh();
+        orbit.dist = baseOrbit.dist;
+        render();
+        renderPanel();
+      },
+    },
+  })));
+}
+
+function swatchGroup(title, key, list, names) {
+  return el('section', { class: 'isim-group' },
+    el('h2', { class: 'isim-group__title', text: title }),
+    el('div', { class: 'isim-swatches' }, ...list.map((bg, i) => el('button', {
+      type: 'button',
+      class: 'isim-swatch',
+      'aria-label': `${title}: ${names[i] || i}`,
+      title: names[i] || String(i),
+      'aria-pressed': String(parts[key] === i),
+      on: { click: () => setParts({ [key]: i }) },
+    }, el('span', { class: 'isim-swatch__dot', style: `background:${bg}` }))))
+  );
+}
+
+function chipGroup(title, key, names) {
+  const [min, max] = FaceParts.FIELDS[key];
+  const buttons = [];
+  for (let i = min; i <= max; i++) {
+    if (isHidden(key, i)) continue;
+    buttons.push(el('button', {
+      type: 'button',
+      class: 'isim-chip',
+      'aria-pressed': String(parts[key] === i),
+      text: names[i] || String(i + 1),
+      on: { click: () => setParts({ [key]: i }) },
+    }));
+  }
+  return el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: title }), el('div', { class: 'isim-chips' }, ...buttons));
+}
+
+function shapeGroup(title, key) {
+  const [min, max] = FaceParts.FIELDS[key];
+  const buttons = [];
+  for (let i = min; i <= max; i++) {
+    if (isHidden(key, i)) continue;
+    const url = thumbUrl(instrument, key, i);
+    buttons.push(el('button', {
+      type: 'button',
+      class: 'isim-thumb',
+      'aria-label': `${title} ${i + 1}`,
+      'aria-pressed': String(parts[key] === i),
+      on: { click: () => setParts({ [key]: i }) },
+    }, url ? el('img', { src: url, alt: '' }) : null, el('span', { text: `#${i + 1}` })));
+  }
+  return el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: title }), el('div', { class: 'isim-thumbs' }, ...buttons));
+}
+
+function renderPanel() {
+  const pre = instrument;
+  const colorList = (key) => FaceParts.INSTRUMENT_COLORS.slice(0, FaceParts.FIELDS[key][1] + 1);
+  if (pre === 'kb') {
+    panelEl.replaceChildren(
+      shapeGroup('形', 'kbShape'),
+      swatchGroup('色', 'kbColor', colorList('kbColor'), INSTRUMENT_COLOR_NAMES),
+      swatchGroup('パネル', 'kbPanel', colorList('kbPanel'), INSTRUMENT_COLOR_NAMES),
+      chipGroup('スタンド', 'kbStand', KB_STAND_NAMES),
+    );
+    return;
+  }
+  const toggles = [
+    ['Grain', '杢目'],
+    ['Line', 'ライン'],
+    ...(pre === 'gt' ? [['Arm', 'アーム']] : []),
+  ].filter(([name]) => allowed(pre + name)).map(([name, label]) => {
+    const key = pre + name;
+    const input = el('input', { type: 'checkbox' });
+    input.checked = Boolean(parts[key]);
+    input.addEventListener('change', () => setParts({ [key]: input.checked ? 1 : 0 }));
+    return el('label', { class: 'isim-toggle' }, input, el('span', { text: label }));
+  });
+  panelEl.replaceChildren(
+    shapeGroup('形', `${pre}Shape`),
+    swatchGroup('色', `${pre}Color`, colorList(`${pre}Color`), INSTRUMENT_COLOR_NAMES),
+    chipGroup('ピックガード', `${pre}Guard`, GUARD_SHAPE_NAMES),
+    swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES),
+    swatchGroup('指板', `${pre}Neck`, NECK_SWATCHES, NECK_NAMES),
+    swatchGroup('ヘッド', `${pre}Head`, ['#d9ae72', FaceParts.INSTRUMENT_COLORS[parts[`${pre}Color`]], '#1f1c22'], HEAD_NAMES),
+    swatchGroup('フチ', `${pre}Bind`, BIND_SWATCHES, BIND_NAMES),
+    swatchGroup('金具', `${pre}Metal`, METALS.map((m) => m[0]), METALS.map((m) => m[1])),
+    el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: '仕上げ・装備' }), el('div', { class: 'isim-toggles' }, ...toggles)),
+  );
+}
+
+/* ----- 回転・拡大縮小 ----- */
+const pointers = new Map();
+let lastPinch = 0;
+stageEl.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('button')) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  stageEl.setPointerCapture(e.pointerId);
+});
+stageEl.addEventListener('pointermove', (e) => {
+  const prev = pointers.get(e.pointerId);
+  if (!prev) return;
+  const dx = e.clientX - prev.x;
+  const dy = e.clientY - prev.y;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (lastPinch > 0 && d > 0) orbit.dist = Math.max(0.55, Math.min(4.0, orbit.dist * (lastPinch / d)));
+    lastPinch = d;
+  } else {
+    orbit.yaw -= dx * 0.01;
+    orbit.pitch = Math.max(-1.2, Math.min(1.2, orbit.pitch + dy * 0.01));
+  }
+  render();
+});
+const release = (e) => { pointers.delete(e.pointerId); if (pointers.size < 2) lastPinch = 0; };
+stageEl.addEventListener('pointerup', release);
+stageEl.addEventListener('pointercancel', release);
+stageEl.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  orbit.dist = Math.max(0.55, Math.min(4.0, orbit.dist * (e.deltaY > 0 ? 1.12 : 0.89)));
+  render();
+}, { passive: false });
+
+root.addEventListener('click', (e) => {
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  if (act === 'reset') { Object.assign(orbit, baseOrbit); render(); }
+  if (act === 'zoom-in') { orbit.dist = Math.max(0.55, orbit.dist / 1.25); render(); }
+  if (act === 'zoom-out') { orbit.dist = Math.min(4.0, orbit.dist * 1.25); render(); }
+  if (act === 'random') randomize();
+  if (act === 'png') savePng();
+});
+
+new ResizeObserver(resize).observe(stageEl);
+
+if (initThree()) {
+  renderTabs();
+  rebuildMesh();
+  orbit.dist = baseOrbit.dist;
+  render();
+  renderPanel();
+} else {
+  renderTabs();
+  renderPanel();
+}
