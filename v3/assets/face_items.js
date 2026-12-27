@@ -206,7 +206,7 @@ const GUITARS = [
       frets: 22,
       marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
       real: {
-        string: 856, frets: 22, neck: [57, 73], spread: 69,
+        string: 856, frets: 22, neck: [57, 73], spread: 69, holes: 0.945,
         body: 'M -36 -230 C -40 -225 -43 -224 -48 -224 C -68 -224 -86 -245 -125 -245 C -160 -245 -182 -218 -182 -180 C -182 -135 -150 -105 -150 -62 C -150 0 -209 62 -209 148 C -209 218 -178 268 -118 277 C -80 283 -40 284 0 284 C 40 284 80 283 118 277 C 178 268 210 218 210 148 C 210 62 151 5 151 -65 C 151 -110 180 -135 180 -180 C 180 -214 166 -237 146 -237 C 115 -237 130 -157 66 -157 C 52 -157 42 -166 37 -179 Z',
         guardLarge: 'M -40 -200 C -64 -206 -88 -228 -120 -228 C -150 -228 -170 -206 -170 -174 C -170 -142 -144 -104 -118 -60 C -96 -22 -88 28 -88 78 C -88 94 -78 102 -62 102 L -54 102 L -54 90 L 54 90 L 54 102 C 72 102 80 112 80 138 C 80 188 96 234 128 252 C 154 266 187 244 194 200 C 202 162 191 116 173 70 C 158 34 138 0 136 -30 C 134 -58 150 -96 160 -124 C 168 -144 156 -158 136 -158 C 114 -158 94 -150 72 -150 C 56 -150 46 -156 40 -168 L 40 -172 L -40 -172 Z',
       },
@@ -540,7 +540,7 @@ for (const body of [...GUITARS, ...BASSES]) if (body.curves) fromCurves(body);
 /**
  * リアルモードの形。curves.real = 実物の写真で測った値（絵の単位）
  * string 弦を支える位置から糸巻きの手前まで、frets フレットの数、neck ネックの幅 [糸巻き側, 胴側の端]、spread 弦を支える位置での弦の広がり。
- * body や guardLarge を書くと、その絵だけ差し替える
+ * body や guardLarge を書くと、その絵だけ差し替える。holes = 胴の幅を狭めたときに、f字孔を中央へ寄せる割合
  */
 const realBodies = new Map();
 function realBody(body) {
@@ -1037,7 +1037,7 @@ function stringed(p, bass, detail = 1) {
   if (holes) {
     const k = body.curves.scale;
     const z = front + 0.0028; // ふくらんだ胴でも、一番高い所より上に置く
-    for (const d of holes.paths) b.add(new THREE.ShapeGeometry(curveShape(d, k), detail > 1 ? 10 : 4).translate(0, 0, z), '#1a100c');
+    for (const d of holes.paths) b.add(new THREE.ShapeGeometry(curveShape(d, k), detail > 1 ? 10 : 4).scale(real?.holes || 1, 1, 1).translate(0, 0, z), '#1a100c');
     for (const [x, y, r] of holes.dots || []) b.add(circle(r * k / 1000, x * k / 1000, -y * k / 1000, z, 10), '#1a100c');
   }
   if (body.curves?.hole) { // 丸い穴と、まわりの細い輪
