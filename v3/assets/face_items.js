@@ -1130,6 +1130,7 @@ function stringed(p, bass, detail = 1) {
   if (c?.controlPath) b.add(new THREE.ExtrudeGeometry(curveShape(c.controlPath, c.scale), { depth: 0.01, bevelEnabled: false, curveSegments: detail > 1 ? 14 : 5 }).translate(0, 0, front + 0.002), metal);
   // 細かい部品は数が多いので、厚みのない面で置く（スマートフォンでも重くしない）
   const flatBox = ([x, y, w, h], z, hex) => b.add(new THREE.PlaneGeometry(w * u, h * u).translate((x + w / 2) * u, -(y + h / 2) * u, z), hex);
+  const screws = !bass && p.screws && hasScrews(p); // ネジは楽器シミュレーターで選んだときだけ。保存する項目ではない
   const screw = (x, y, z) => {
     b.add(circle(3.1 * u, x * u, -y * u, z, 8), darker(metal, 0.22));
     flatBox([x - 2.1, y - 0.45, 4.2, 0.9], z + 0.0004, darker(metal, 0.5));
@@ -1147,8 +1148,8 @@ function stringed(p, bass, detail = 1) {
         flatBox([x, y, w, h], high + 0.0008, '#16161a');
         for (let i = 0; i < 5; i++) flatBox([x + w * 0.19, y + h * (0.13 + i * 0.16), w * 0.62, h * 0.1], high + 0.0014, '#5b5d65');
       }
-      for (const [x, y] of c.plateScrews) screw(x, y, high + 0.0006);
-      for (const [x, y] of c.guardScrews) screw(x, y, front + 0.0128);
+      for (const [x, y] of screws ? c.plateScrews : []) screw(x, y, high + 0.0006);
+      for (const [x, y] of screws ? c.guardScrews : []) screw(x, y, front + 0.0128);
     }
   }
   if (c?.toggle) {
@@ -1163,7 +1164,7 @@ function stringed(p, bass, detail = 1) {
   if (c?.tailplate && !(!bass && p.gtArm)) {
     b.add(new THREE.ExtrudeGeometry(curveShape(c.tailplate, c.scale), { depth: 0.006, bevelEnabled: false, curveSegments: detail > 1 ? 14 : 5 }).translate(0, 0, front), metal);
     if (c.tailBar && detail > 1) flatBox(c.tailBar, front + 0.0066, darker(metal, 0.18)); // 弦を掛ける棒
-    for (const [x, y] of (detail > 1 && c.tailScrews) || []) screw(x, y, front + 0.0066);
+    for (const [x, y] of (detail > 1 && screws && c.tailScrews) || []) screw(x, y, front + 0.0066);
   }
   if (detail > 1 && (!c?.switchesOnGuard || guard === 2)) for (const sw of c?.switches || []) capsule(sw, 0.01, front + 0.008, DARK);
   if (jack && (detail > 1 || jack[2] > 0.02)) {
@@ -1275,6 +1276,8 @@ function stringed(p, bass, detail = 1) {
   m.userData = { grip: (top - length * 0.42) * scale, strum: bridge + 0.065, front: front + 0.024, back: depth / 2 + thick };
   return m;
 }
+/** ネジを描けるギターか（形とピックガードの組み合わせで決まる） */
+export const hasScrews = (p) => p.gtGuard === 1 && Boolean(GUITARS[p.gtShape].curves?.smallGuard);
 /** detail = 2 は大きく映すとき（曲線と表の網目を細かくする） */
 export const createGuitar = (p, detail) => stringed(p, false, detail);
 export const createBass = (p, detail) => stringed(p, true, detail);
