@@ -83,6 +83,16 @@
 .nanpure-cell.is-pop, .nanpure-num.is-pop { animation: nanpure-pop .6s var(--ease-out); }
 @keyframes nanpure-pop { 40% { scale: 1.25; background: var(--accent-2); } }
 
+/* クリアのボーナス: 残ったハートが 1 個ずつ出る */
+.nanpure-bonus { display: flex; gap: 8px; color: var(--accent); }
+.solo-result .nanpure-bonus[hidden] { display: none; }
+.nanpure-bonus .icon { font-size: var(--fs-3xl); font-variation-settings: 'FILL' 1; }
+.nanpure-bonus .icon.is-waiting { visibility: hidden; }
+.nanpure-bonus .icon.is-in { animation: nanpure-heart var(--t-slow) var(--ease-out); }
+.solo-result__score.is-pop { animation: nanpure-score var(--t-slow) var(--ease-out); }
+@keyframes nanpure-heart { from { opacity: 0; translate: 0 16px; scale: .3; } 60% { scale: 1.5; } }
+@keyframes nanpure-score { 40% { scale: 1.2; color: var(--accent); } }
+
 /* 長押し中の円。一周する時間は --hold（nanpure.js） */
 .nanpure-num svg { position: absolute; top: 50%; left: 50%; width: 52px; height: 52px; translate: -50% -50%; rotate: -90deg; pointer-events: none; visibility: hidden; }
 .nanpure-num circle { fill: none; stroke: var(--accent); stroke-width: 3; stroke-dasharray: 100; stroke-dashoffset: 100; }

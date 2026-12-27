@@ -2,7 +2,7 @@
  *  assets/nanpure.js — ナンプレ（nanpure.php）の画面の動き
  * =====================================================================
  *  正誤とクリアの判定は api_nanpure.php。メモ・元に戻す・固定はブラウザだけに持ち、
- *  盤は再読み込みしても残るように localStorage に入れる。
+ *  正解したマスは変えられない。 *  盤は再読み込みしても残るように localStorage に入れる。
  *  通信は 1 本の Promise の列に並べて順に送る（速く押しても入力を落とさない）。
  * ===================================================================== */
 (() => {
@@ -11,6 +11,8 @@
   if (!app) return;
 
   const HOLD_MS = 400;
+  const BONUS_WAIT_MS = 1300; // クリアの帯が引いてから、ハートのボーナスを足し始める
+  const BONUS_STEP_MS = 450;
   const SAVE_KEY = 'nanpure';
   const $ = (sel) => app.querySelector(sel);
   const board = $('[data-board]');
@@ -29,12 +31,14 @@
   let vals = Array(81).fill(0);
   let memos = Array(81).fill(0); // 1 マス = ビットの集まり（数字 n は 1 << n）
   let wrong = new Set();   // 間違いと分かった "マス:数字"
+  let solved = new Set();  // 正解と分かったマス。もう変えられない
   let undos = [];
   let redos = [];
   let selected = null;
   let memoMode = false;
   let fixed = 0;           // 長押しで固定した数字（0 = 固定していない）
   let failed = false;
+  let bonusTimers = [];
   let queue = Promise.resolve();
   let t0 = 0;
   let clock = 0;
@@ -205,7 +209,7 @@
 
   function save() {
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ game: g.game, vals, memos, wrong: [...wrong] }));
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ game: g.game, vals, memos, wrong: [...wrong], solved: [...solved] }));
     } catch (e) { /* 保存できない環境では、再読み込みで盤が戻るだけ */ }
   }
 
@@ -234,6 +238,7 @@
       vals = same ? saved.vals : Array(81).fill(0);
       memos = same ? saved.memos : Array(81).fill(0);
       wrong = new Set(same ? saved.wrong : []);
+      solved = new Set(same ? saved.solved : []);
       undos = [];
       redos = [];
       selected = null;
@@ -241,6 +246,7 @@
     }
     done = null;
     resultBox.hidden = true;
+    stopBonus();
     gameEnd.clear();
     levels.querySelector(`input[value="${view.level}"]`).checked = true;
     levels.dispatchEvent(new Event('change')); // タブの丸を合わせる（app_ui.js の setupTabGlide）
@@ -255,9 +261,40 @@
     $('[data-seconds]').textContent = r.won ? `${r.seconds.toFixed(1)}秒` : '';
     $('[data-best]').textContent = Ranking.bestText(r);
     $('[data-rank]').textContent = Ranking.rankText(g);
+    $('[data-bonus]').replaceChildren(...hearts.slice(0, r.won ? g.lives : 0).map((h) => {
+      const icon = h.cloneNode(true);
+      icon.classList.remove('is-lost');
+      return icon;
+    }));
     resultBox.querySelectorAll('p').forEach((p) => { p.hidden = !p.textContent; });
     motion.show(resultBox, true);
     if (rankBox) Ranking.render(rankBox, g);
+  }
+
+  function stopBonus() {
+    bonusTimers.forEach(clearTimeout);
+    bonusTimers = [];
+  }
+
+  /** ハートを 1 個ずつ出して、そのたびに点数を増やす。クリアした瞬間だけ呼ぶ */
+  function countBonus() {
+    stopBonus();
+    if (motion.reduced()) return;
+    const { base, score } = g.result;
+    const icons = [...$('[data-bonus]').children];
+    const box = $('[data-score]');
+    box.textContent = Ranking.fmt(base);
+    icons.forEach((h) => h.classList.add('is-waiting'));
+    resultBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    bonusTimers = icons.map((h, k) => setTimeout(() => {
+      h.classList.replace('is-waiting', 'is-in');
+      // 途中は 1 個につき 10%。最後はサーバーの点数（ノーミスは大きく跳ねる）
+      box.textContent = Ranking.fmt(k === icons.length - 1 ? score : Math.round(base * (10 + k + 1) / 10));
+      box.classList.remove('is-pop');
+      void box.offsetWidth; // 同じ動きを最初からやり直す
+      box.classList.add('is-pop');
+      play('memo');
+    }, BONUS_WAIT_MS + k * BONUS_STEP_MS));
   }
 
   /* ---------- 盤の操作 ---------- */
@@ -270,16 +307,35 @@
       const view = await post(cell === undefined ? { action: 'put', game, board: sent } : { action: 'put', game, board: sent, cell });
       if (cell !== undefined) pending.delete(`${cell}:${sent[cell]}`);
       if (view.wrong) { wrong.add(`${cell}:${sent[cell]}`); play('wrong'); }
+      else if (cell !== undefined) lock(cell, sent[cell]);
       apply(view);
       save();
       if (!view.over) return;
       play(view.result.won ? 'win' : 'lose');
-      if (view.result.won) gameEnd.result('win', 'クリア', $('[data-best]').textContent);
-      else gameEnd.result('lose', 'GAME OVER');
+      if (view.result.won) {
+        gameEnd.result('win', 'クリア', $('[data-best]').textContent);
+        countBonus();
+      } else gameEnd.result('lose', 'GAME OVER');
     });
   }
 
   const snapshot = () => ({ vals: [...vals], memos: [...memos] });
+
+  /** 正解したマスを固定する。元に戻す・やり直しでも変わらないように、履歴も書き換える */
+  function lock(i, n) {
+    solved.add(i);
+    [...undos, ...redos].forEach((s) => {
+      s.vals[i] = n;
+      s.memos[i] = 0;
+      cells.forEach((_, j) => { if (isPeer(i, j)) s.memos[j] &= ~(1 << n); });
+    });
+    // 書き換えて何も変わらなくなった履歴は捨てる
+    const now = snapshot();
+    const key = (s) => `${s.vals}/${s.memos}`;
+    const trim = (stack) => stack.filter((s, k) => key(s) !== key(stack[k + 1] ?? now));
+    undos = trim(undos);
+    redos = trim(redos);
+  }
 
   /** いまの状態を「元に戻す」に積んでから書き換える */
   function change(write) {
@@ -291,12 +347,13 @@
   }
 
   function input(i, n) {
-    if (!playing() || g.puzzle[i]) return;
+    if (!playing() || g.puzzle[i] || solved.has(i)) return;
     if (memoMode) {
       if (!vals[i]) { change(() => { memos[i] ^= 1 << n; }); play('memo'); }
       return;
     }
-    if (vals[i] === n) return;
+    // 返事を待っているマスは、正解かもしれないので書き換えない
+    if (vals[i] === n || pending.has(`${i}:${vals[i]}`)) return;
     pending.add(`${i}:${n}`);
     play('put');
     change(() => {
@@ -309,7 +366,7 @@
 
   function erase() {
     const i = selected;
-    if (!playing() || i === null || g.puzzle[i] || (!vals[i] && !memos[i])) return;
+    if (!playing() || i === null || g.puzzle[i] || solved.has(i) || pending.has(`${i}:${vals[i]}`) || (!vals[i] && !memos[i])) return;
     change(() => { vals[i] = 0; memos[i] = 0; });
     play('erase');
   }

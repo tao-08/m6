@@ -29,7 +29,7 @@ render_header('マフスイーパー', 'tools');
             <label class="tab"><input type="radio" name="level" value="2">中級</label>
             <label class="tab"><input type="radio" name="level" value="3">上級</label>
         </div>
-        <?= casino_rate_html('mines') ?>
+        <?= casino_rate_html('mines', 1) ?>
         <div class="solo-stats">
             <span aria-label="残りのビッグマフ"><?= icon('flag') ?><b data-left>0</b></span>
             <button type="button" class="icon-btn icon-btn--lg mines-flagmode" data-act="flagmode" aria-pressed="false" aria-label="旗を立てる" title="旗を立てる"><?= icon('flag') ?></button>

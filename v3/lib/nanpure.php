@@ -18,6 +18,8 @@ const NANPURE_LEVELS = [
     5 => ['name' => '鬼むず', 'clues' => 24, 'par' => 900, 'ref' => 25000],
 ];
 const NANPURE_LIVES = 3;
+const NANPURE_HEART_PERCENT = 10; // 残ったハート1個ごとに点数に足す割合
+const NANPURE_PERFECT_PERCENT = 35; // ノーミスのときだけ、合計でこの割合を足す
 
 /** 解の数を $limit まで数える。$solution には最初に見つけた解が入る。候補が少ないマスから、数字を乱順で試す */
 function nanpure_solve(array $board, int $limit, ?array &$solution = null): int
@@ -114,9 +116,10 @@ function nanpure_generate(int $clues): array
     return $best;
 }
 
-/** 目安ちょうどで ref、速いほど増えて最大 2 倍 */
-function nanpure_score(int $level, float $seconds): int
+/** 目安ちょうどで ref、速いほど増えて最大 2 倍。$hearts（残ったハート）の分を足す */
+function nanpure_score(int $level, float $seconds, int $hearts = 0): int
 {
     ['par' => $par, 'ref' => $ref] = NANPURE_LEVELS[$level];
-    return max(1, (int)round($ref * 2 * $par / ($par + max(0.0, $seconds))));
+    $rate = (100 + ($hearts === NANPURE_LIVES ? NANPURE_PERFECT_PERCENT : NANPURE_HEART_PERCENT * $hearts)) / 100;
+    return max(1, (int)round($ref * 2 * $par / ($par + max(0.0, $seconds)) * $rate));
 }

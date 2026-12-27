@@ -30,7 +30,7 @@ render_header('ナンプレ', 'tools');
                 <label class="tab"><input type="radio" name="level" value="<?= $n ?>"<?= $n === 2 ? ' checked' : '' ?>><?= h($lv['name']) ?></label>
             <?php endforeach; ?>
         </div>
-        <?= casino_rate_html('nanpure') ?>
+        <?= casino_rate_html('nanpure', 2) ?>
         <div class="solo-stats">
             <span class="nanpure-lives" data-lives role="img" aria-label="残りのハート">
                 <?= str_repeat(icon('favorite'), NANPURE_LIVES) ?>
@@ -56,6 +56,7 @@ render_header('ナンプレ', 'tools');
         <button type="button" class="btn solo-big" data-act="retry" hidden><?= icon('restart_alt') ?> 再送信</button>
         <div class="solo-result" data-result role="status" hidden>
             <p class="solo-result__title" data-title></p>
+            <p class="nanpure-bonus" data-bonus></p>
             <p class="solo-result__score" data-score></p>
             <p data-seconds></p>
             <p class="solo-result__best" data-best></p>

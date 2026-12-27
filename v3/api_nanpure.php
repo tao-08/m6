@@ -12,7 +12,7 @@
  *                                     board が答えと同じならクリア → view + wrong
  *    state {}                       → {view: view か null}
  *  view = {game, level, puzzle, lives, seconds, over, result}
- *    result = 終わるまで null。{won, seconds, score, best, month_best}
+ *    result = 終わるまで null。{won, seconds, score, base, best, month_best}。base = ハートのボーナスを足す前の点数
  *    over のときはランキングも足す。勝った返事には、もらったアビー abby: {n, key} も足す
  *  エラー: {"error": "..."}（400 / 401 / 405 / 500）。SQL はすべてプリペアドステートメント。
  * =====================================================================
@@ -91,7 +91,7 @@ try {
             $abby = 0;
             if ($won || $g['lives'] <= 0) {
                 $seconds = round(microtime(true) - $g['started_at'], 1);
-                $score = $won ? nanpure_score($g['level'], $seconds) : 0;
+                $score = $won ? nanpure_score($g['level'], $seconds, $g['lives']) : 0;
                 // 保存に失敗したら、状態を進めずエラーにする（セッションはこのあとで書く）
                 [$best, $monthBest] = [false, false];
                 if ($won) {
@@ -102,7 +102,7 @@ try {
                     play_log($pdo, 'nanpure', $g['level'], $g['active']);
                 }
                 $g['over'] = true;
-                $g['result'] = ['won' => $won, 'seconds' => $seconds, 'score' => $score, 'best' => $best, 'month_best' => $monthBest];
+                $g['result'] = ['won' => $won, 'seconds' => $seconds, 'score' => $score, 'base' => $won ? nanpure_score($g['level'], $seconds) : 0, 'best' => $best, 'month_best' => $monthBest];
             }
             $_SESSION['nanpure'] = $g;
             api_ok(nanpure_view($pdo, $userId, $g) + ['wrong' => $wrong] + casino_abby($abby, $g['id'], $g['result']['score'] ?? null));
