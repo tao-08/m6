@@ -1,4 +1,4 @@
-// 顔メーカーの定義と部屋の割り振り（assets/face_parts.js・face_rooms.js）。node tests/face.test.js
+// アビーコレクションの定義と部屋の割り振り（assets/face_parts.js・face_rooms.js）。node tests/face.test.js
 'use strict';
 const assert = require('node:assert');
 const Parts = require('../assets/face_parts.js');

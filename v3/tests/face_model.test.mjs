@@ -1,4 +1,4 @@
-/* 顔メーカーの人形（assets/face_model.js）。node v3/tests/face_model.test.mjs */
+/* アビーコレクションの人形（assets/face_model.js）。node v3/tests/face_model.test.mjs */
 import assert from 'node:assert';
 import { createRequire } from 'node:module';
 

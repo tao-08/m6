@@ -2503,7 +2503,7 @@ CREATE TABLE IF NOT EXISTS play_time (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- ---------------------------------------------------------------------
---  face — 顔メーカーで作った顔（face.php。migrations/197_face.sql）
+--  face — アビーコレクションで作った顔（face.php。migrations/197_face.sql）
 -- ---------------------------------------------------------------------
 CREATE TABLE face (
     face_id    INT UNSIGNED  NOT NULL AUTO_INCREMENT,

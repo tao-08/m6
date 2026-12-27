@@ -82,7 +82,7 @@ live ──< live_day ──< band >── band_member ──< member ── use
 - 勝ちのアビーは、自分の打数が少ないほど多い（`casino_billiards_pt`。12打で想定額、最大1.5倍）。対戦の降参にはこの増額を付けない
 - 跳ね返りガイドは、CPU 戦では画面のボタン、対戦では部屋を作る人が決める
 
-## 顔メーカー（face.php）
+## アビーコレクション（face.php）
 - パーツを選んで3Dの顔を作る。作った顔は公園・スタジオ・ライブに出る。定義と検証は `lib/face.php`、API は `api_face.php`、絵と部屋は `assets/face_*.js`（three.js はトゥーンの `assets/toon/vendor/` を使う）
 - 表 `face`（`migrations/197_face.sql`）。だれの顔かは `member_id` か `name`（メンバー以外）のどちらか一方。絵は持たず、整数だけの `parts` を保存する
 - 非公開（`is_private`）の顔は、取り出す SQL の条件で作った本人以外に返さない。管理者も同じ

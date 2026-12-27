@@ -1,10 +1,10 @@
 <?php
-/** 顔メーカー（lib/face.php）の試験。run.php が読み込む */
+/** アビーコレクション（lib/face.php）の試験。run.php が読み込む */
 declare(strict_types=1);
 require_once __DIR__ . '/../lib/face.php';
 require_once __DIR__ . '/../lib/inquiry.php';
 
-echo "\n顔メーカー\n";
+echo "\nアビーコレクション\n";
 
 preg_match('/const FIELDS = \{(.*?)\n  \};/s', (string)file_get_contents(__DIR__ . '/../assets/face_parts.js'), $m);
 check('顔: 項目と範囲は PHP と JS で同じ', json_decode('{' . rtrim(trim($m[1] ?? ''), ',') . '}', true), FACE_FIELDS);

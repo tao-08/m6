@@ -315,7 +315,7 @@ function change_master_snapshot(PDO $pdo, string $type, int $id, bool $light = f
             $q->execute([$id]);
             $data[$table] = array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
         } catch (PDOException $e) {
-            if ($e->getCode() !== '42S02') { // まだ作っていない表（顔メーカー）
+            if ($e->getCode() !== '42S02') { // まだ作っていない表（アビーコレクション）
                 throw $e;
             }
             $data[$table] = [];

@@ -1,4 +1,4 @@
-/* 顔メーカー（face.php） */
+/* アビーコレクション（face.php） */
 .face-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: -1px; }
 .face-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .face-rooms { margin: 0; position: static; min-width: 0; }

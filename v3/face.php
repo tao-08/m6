@@ -1,7 +1,7 @@
 <?php
 /**
  * =====================================================================
- *  face.php — 顔メーカー（tools.php から入る）
+ *  face.php — アビーコレクション（tools.php から入る）
  * =====================================================================
  *  パーツを選んで顔を作り、公園・スタジオ・ライブ・シークレットルームで動かす。
  *  ここは枠と名簿の候補を出すだけ（POST を受けない）。保存と取り出しは api_face.php、
@@ -36,10 +36,10 @@ foreach (['face_shapes', 'face_model', 'face_items', 'face_pose', 'face_world', 
     $imports["./assets/$f.js"] = './' . htmlspecialchars_decode(asset_url("assets/$f.js"), ENT_QUOTES);
 }
 
-render_header('顔メーカー', 'tools');
+render_header('アビーコレクション', 'tools');
 ?>
 <link rel="stylesheet" href="<?= asset_url('assets/face.css') ?>">
-<h1 class="face-sr">顔メーカー</h1>
+<h1 class="face-sr">アビーコレクション</h1>
 <?php if (!$ready): ?>
     <p class="card muted">準備中です</p>
 <?php render_footer(); exit; endif; ?>

@@ -1,4 +1,4 @@
-/* 顔メーカーの写真（assets/face_photo.js）。node v3/tests/face_photo.test.js */
+/* アビーコレクションの写真（assets/face_photo.js）。node v3/tests/face_photo.test.js */
 const assert = require('assert');
 const Photo = require('../assets/face_photo.js');
 

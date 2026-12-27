@@ -1,7 +1,7 @@
 <?php
 /**
  * =====================================================================
- *  api_face.php — 顔メーカー（face.php）の API（JSON を返す）
+ *  api_face.php — アビーコレクション（face.php）の API（JSON を返す）
  * =====================================================================
  *  リクエスト（POST, JSON。CSRF は X-CSRF-Token ヘッダー）: {"action": "...", ...}
  *    rooms   {}                                     … 部屋に出る人の一覧（公開の顔だけ）
@@ -172,7 +172,7 @@ try {
 
         case 'request':
             $text = inquiry_line($body['text'] ?? null, 50) ?? fail(400, '1〜50文字で入力してください');
-            $sent = inquiry_send($pdo, $user, '要望', '顔メーカーの好きなもの: ' . $text, false);
+            $sent = inquiry_send($pdo, $user, '要望', 'アビーコレクションの好きなもの: ' . $text, false);
             if (!$sent) {
                 fail(429, '送信回数が多すぎます。しばらくたってからもう一度送ってください');
             }

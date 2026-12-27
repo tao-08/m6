@@ -1,4 +1,4 @@
--- 顔メーカー（face.php）で作った顔
+-- アビーコレクション（face.php）で作った顔
 CREATE TABLE face (
     face_id    INT UNSIGNED  NOT NULL AUTO_INCREMENT,
     user_id    INT UNSIGNED  NOT NULL,                  -- 作った人

@@ -2310,7 +2310,7 @@ function merge_members(PDO $pdo, int $fromId, int $toId): void
         FROM member_favorite_album WHERE member_id = ?')->execute([$toId, $offset, $fromId]);
     // ↑ 重複で飛ばした行があると番号に隙間ができる（1,2,4…）が、表示は ORDER BY なので問題ない
 
-    // 顔メーカーの顔も統合先へ（表がまだ無いサーバーでは何もしない）
+    // アビーコレクションの顔も統合先へ（表がまだ無いサーバーでは何もしない）
     try {
         $pdo->prepare('UPDATE face SET member_id = ? WHERE member_id = ?')->execute([$toId, $fromId]);
     } catch (PDOException $e) {
