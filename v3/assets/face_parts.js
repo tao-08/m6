@@ -23,16 +23,16 @@
     "cheek": [0, 5, 0],
     "top": [0, 19, 0], "topColor": [0, 11, 5], "bottom": [0, 8, 0], "bottomColor": [0, 11, 4], "shoe": [0, 7, 0], "shoeColor": [0, 11, 0], "hat": [0, 6, 0], "hatColor": [0, 12, 3],
     "like1": [0, 16, 0], "like2": [0, 16, 0], "like3": [0, 16, 0],
-    "gtShape": [0, 12, 0], "gtColor": [0, 15, 3], "gtGuard": [0, 3, 2], "gtGuardColor": [0, 13, 2], "gtNeck": [0, 1, 0], "gtHead": [0, 2, 0],
+    "gtShape": [0, 12, 0], "gtColor": [0, 17, 3], "gtGuard": [0, 3, 2], "gtGuardColor": [0, 13, 2], "gtNeck": [0, 1, 0], "gtHead": [0, 2, 0],
     "gtGrain": [0, 1, 0], "gtArm": [0, 1, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 2, 0], "gtBind": [0, 3, 0],
-    "baShape": [0, 7, 0], "baColor": [0, 15, 4], "baGuard": [0, 3, 2], "baGuardColor": [0, 13, 1], "baNeck": [0, 1, 1], "baHead": [0, 2, 0],
+    "baShape": [0, 7, 0], "baColor": [0, 17, 4], "baGuard": [0, 3, 2], "baGuardColor": [0, 13, 1], "baNeck": [0, 1, 1], "baHead": [0, 2, 0],
     "baGrain": [0, 1, 0], "baLine": [0, 1, 0], "baMetal": [0, 2, 0], "baBind": [0, 3, 0],
     "kbShape": [0, 2, 0], "kbColor": [0, 11, 0], "kbPanel": [0, 11, 0], "kbStand": [0, 2, 0]
   };
 
   const LINE_W = 2.2;
   /** 楽器の色。最後の2つは木の色と、中央から外へ濃くなる色（サンバースト） */
-  const INSTRUMENT_COLORS = ['#2b2b30', '#f4f2ee', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#b9783f', '#e0912f', '#96101f', '#2a7093', '#e0671f', '#ec7a14'];
+  const INSTRUMENT_COLORS = ['#2b2b30', '#f4f2ee', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#b9783f', '#e0912f', '#96101f', '#2a7093', '#e0671f', '#ec7a14', '#6e1620', '#d7edf7'];
   /*
    * 形ごとに合う楽器の初期値（形を選んだときに画面が入れる。利用者が自分で変えた項目は入れ替えない）。
    * gt の形: 0 ダブルカット, 1 薄型の片側カット, 2 厚型の片側カット, 3 左右がずれた形, 4 小さめのずれた形, 5 箱に近い中空, 6 とがった2本角,

@@ -6,7 +6,7 @@
  *  ここや face_parts.js / face_items.js を変更すると両方に反映される。
  * ===================================================================== */
 export const INSTRUMENTS = [['gt', 'ギター'], ['ba', 'ベース'], ['kb', 'キーボード']];
-export const INSTRUMENT_COLOR_NAMES = ['黒', '白', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '木', 'サンバースト', '深紅', '青緑', 'オレンジ', '赤のバースト'];
+export const INSTRUMENT_COLOR_NAMES = ['黒', '白', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '木', 'サンバースト', '深紅', '青緑', 'オレンジ', '赤のバースト', '深い赤', 'アイスブルー'];
 export const PICKGUARD_COLORS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#8a4b2a', '#e9b8a0',
   // べっ甲（まだら模様の見本）
   'radial-gradient(circle at 30% 34%, #e0701f 0 11%, transparent 25%), radial-gradient(circle at 70% 64%, #17100c 0 13%, transparent 27%), radial-gradient(circle at 62% 24%, #17100c 0 9%, transparent 21%), radial-gradient(circle at 34% 74%, #e0701f 0 9%, transparent 23%), radial-gradient(circle at 48% 52%, #17100c 0 6%, transparent 16%), #5c140c',
@@ -21,3 +21,16 @@ export const HEAD_NAMES = ['木', '胴と同じ', '黒'];
 export const BIND_SWATCHES = ['linear-gradient(45deg, #fff 45%, #d13f3c 45% 55%, #fff 55%)', '#ffffff', '#f1e3bd', '#1b1b20'];
 export const BIND_NAMES = ['なし', '白', 'クリーム', '黒'];
 export const KB_STAND_NAMES = ['X型', 'Z型', '木製'];
+
+// バースト（グラデーション）の色見本。番号は FaceParts.INSTRUMENT_COLORS の保存値と同じ
+export const INSTRUMENT_BURST_SWATCHES = {
+  11: 'radial-gradient(circle, #e6ad28 0% 30%, #983512 65%, #1c0f0a 100%)', // サンバースト
+  12: 'radial-gradient(circle, #b3182a 0% 32%, #7a0d18 68%, #34070d 100%)', // 深紅
+  15: 'radial-gradient(circle, #f5c531 0% 25%, #ec7a14 52%, #cf2a16 78%, #6e0f10 100%)', // 赤のバースト
+};
+export const instrumentColorSwatches = (colors, isBody = true) => colors.map((c, i) => (isBody && INSTRUMENT_BURST_SWATCHES[i]) || c);
+export function instrumentColorOrder(len, isBody = true) {
+  const ids = Array.from({ length: len }, (_, i) => i);
+  if (!isBody) return ids;
+  return [...ids.filter((i) => !INSTRUMENT_BURST_SWATCHES[i]), ...ids.filter((i) => INSTRUMENT_BURST_SWATCHES[i])];
+}
