@@ -74,7 +74,13 @@ const size = (p) => createGuitar(p, 2).geometry.attributes.position.count;
 const plain = size(FaceParts.normalize(jm));
 assert.equal(size(FaceParts.normalize({ ...jm, screws: true })), plain, 'コレクションにネジが出る');
 assert.ok(size({ ...FaceParts.normalize(jm), screws: true }) > plain, 'ネジが描かれない');
-for (const other of [{ gtShape: 3, gtGuard: 2 }, { gtShape: 0, gtGuard: 1 }]) assert.equal(hasScrews(FaceParts.normalize(other)), false);
+// 1本 = 丸 10 頂点 + 溝 4 頂点
+for (const [gtShape, gtGuard, count] of [[3, 2, 0], [0, 2, 21], [1, 1, 15], [1, 2, 21]]) {
+  const p = FaceParts.normalize({ gtShape, gtGuard });
+  assert.equal(hasScrews(p), count > 0);
+  assert.equal(size({ ...p, screws: true }) - size(p), count * 14, `gtShape ${gtShape} gtGuard ${gtGuard}: ネジの数`);
+  assert.equal(size(FaceParts.normalize({ ...p, screws: true })), size(p), 'コレクションにネジが出る');
+}
 count++;
 console.log('  ok   ネジはシミュレーターで選んだときだけ描く');
 console.log(`${count} 件成功`);
