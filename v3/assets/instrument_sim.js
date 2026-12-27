@@ -37,6 +37,7 @@ const el = (tag, attrs = {}, ...children) => {
 let instrument = 'gt';
 let parts = FaceParts.normalize({});
 let screws = false; // このページだけの項目。コレクションには保存しない
+let fHoles = false; // 同上
 const touched = new Set();
 
 const isHidden = (key, val) => (FaceParts.HIDDEN_SHAPES?.[key] || []).includes(val);
@@ -114,7 +115,7 @@ function rebuildMesh() {
     holder.remove(currentObj);
     Items.disposeItem(currentObj);
   }
-  currentObj = buildInstrument(instrument, { ...parts, screws }, 3);
+  currentObj = buildInstrument(instrument, { ...parts, screws, fHoles }, 3);
   holder.add(currentObj);
   baseOrbit.dist = Math.max(0.9, currentObj.userData.fit * 2.15);
   if (orbit.dist === 1.55) orbit.dist = baseOrbit.dist;
@@ -337,6 +338,12 @@ function renderPanel() {
     input.checked = screws;
     input.addEventListener('change', () => { screws = input.checked; rebuildMesh(); });
     toggles.push(el('label', { class: 'isim-toggle' }, input, el('span', { text: 'ネジ' })));
+  }
+  if (Items.hasFHoles(parts, pre)) {
+    const input = el('input', { type: 'checkbox' });
+    input.checked = fHoles;
+    input.addEventListener('change', () => { fHoles = input.checked; rebuildMesh(); });
+    toggles.push(el('label', { class: 'isim-toggle' }, input, el('span', { text: 'f字孔' })));
   }
   panelEl.replaceChildren(
     shapeGroup('シェイプ', `${pre}Shape`),

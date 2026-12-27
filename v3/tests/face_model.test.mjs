@@ -50,7 +50,7 @@ for (const [name, extra] of [['立っている', {}], ['眼鏡を上へ大きく
   console.log(`  ok   眼鏡の縁とレンズの中心が合う（${name}）`);
 }
 // ヘッドの色（木・胴と同じ・黒）は、選べる形のすべてで変わる
-const { createGuitar, createBass, hasScrews } = await import('../assets/face_items.js');
+const { createGuitar, createBass, hasScrews, hasFHoles } = await import('../assets/face_items.js');
 for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
   const [min, max] = FaceParts.FIELDS[`${pre}Shape`];
   for (const color of [4, 11]) { // 単色と、縁から色が変わるもの
@@ -77,4 +77,20 @@ assert.ok(size({ ...FaceParts.normalize(jm), screws: true }) > plain, 'ネジが
 for (const other of [{ gtShape: 3, gtGuard: 2 }, { gtShape: 0, gtGuard: 1 }]) assert.equal(hasScrews(FaceParts.normalize(other)), false);
 count++;
 console.log('  ok   ネジはシミュレーターで選んだときだけ描く');
+// f字孔も楽器シミュレーターだけの項目。選べる形は決まっていて、低い弦の側に1つか、左右に2つ
+const withHoles = { gt: [0, 1, 2, 9], ba: [0, 1] };
+for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
+  const [min, max] = FaceParts.FIELDS[`${pre}Shape`];
+  const many = (p) => create(p, 1).geometry.attributes.position.count;
+  for (let shape = min; shape <= max; shape++) {
+    if (FaceParts.HIDDEN_SHAPES[`${pre}Shape`].includes(shape)) continue;
+    const look = FaceParts.normalize({ [`${pre}Shape`]: shape });
+    const can = withHoles[pre].includes(shape);
+    assert.equal(hasFHoles(look, pre), can, `${pre}Shape ${shape}: f字孔を選べる形が違う`);
+    assert.equal(many(FaceParts.normalize({ ...look, fHoles: true })), many(look), `${pre}Shape ${shape}: コレクションにf字孔が出る`);
+    assert.equal(many({ ...look, fHoles: true }) > many(look), can, `${pre}Shape ${shape}: f字孔の描き方が違う`);
+  }
+}
+count++;
+console.log('  ok   f字孔はシミュレーターで選んだときだけ描く');
 console.log(`${count} 件成功`);
