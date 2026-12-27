@@ -510,9 +510,39 @@ function hat(add, type, size, color, surface) {
     put(dome(1.7, 0.1), color);
     put(lathe([[0.4, 1.74], [0.56, 1.72], [0.7, 1.69], [0.71, 1.71], [0.56, 1.75], [0.4, 1.77]], 28, 0.95), color);
     put(ringAt(1.76, 0.475, 0.95, 0.032), band);
-  } else if (type === 2) { // キャップ
+  } else if (type === 2) { // キャップ（つばをドームの下端に沿って隙間なくつなぐ）
     put(dome(1.66, 0.095), color);
-    const visor = new THREE.CylinderGeometry(0.29, 0.29, 0.03, 20, 1, false, -PI / 2, PI).scale(1.05, 1, 0.85).rotateX(0.16).translate(0, 1.69, 0.43);
+    const ryC = RY + 0.095;
+    const edgeK = Math.sqrt(Math.max(0, 1 - ((1.66 - HC.y) / ryC) ** 2));
+    const rxE = (RX + 0.095) * edgeK;
+    const rzE = (RZ + 0.095) * edgeK;
+    const segs = 20, halfA = 1.08, thick = 0.028;
+    const pos = [], idx = [];
+    const ring = (row, topY) => {
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs * 2 - 1;
+        const a = u * halfA;
+        const sinA = Math.sin(a), cosA = Math.cos(a);
+        const ext = row ? 0.34 * Math.pow(Math.max(0, Math.cos(u * PI * 0.5)), 0.72) : -0.05;
+        const yBase = 1.66 + (row ? -0.045 - 0.055 * u * u : 0.015);
+        pos.push(sinA * (rxE + ext * 0.28), yBase + (topY ? thick * 0.5 : -thick * 0.5), cosA * (rzE + ext));
+      }
+    };
+    ring(0, true); ring(1, true); ring(0, false); ring(1, false);
+    const rowN = segs + 1;
+    const quadFace = (a, b, c, d) => { idx.push(a, b, c, a, c, d); };
+    for (let i = 0; i < segs; i++) {
+      quadFace(i, rowN + i, rowN + i + 1, i + 1); // 上面
+      quadFace(2 * rowN + i, 2 * rowN + i + 1, 3 * rowN + i + 1, 3 * rowN + i); // 下面
+      quadFace(rowN + i, 3 * rowN + i, 3 * rowN + i + 1, rowN + i + 1); // 外縁
+      quadFace(i, i + 1, 2 * rowN + i + 1, 2 * rowN + i); // 内縁
+    }
+    quadFace(0, 2 * rowN, 3 * rowN, rowN); // 左端
+    quadFace(segs, rowN + segs, 3 * rowN + segs, 2 * rowN + segs); // 右端
+    const visor = new THREE.BufferGeometry();
+    visor.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    visor.setIndex(idx);
+    visor.computeVertexNormals();
     put(visor, darker(color, 0.15));
     put(sphere(V(0, HC.y + RY + 0.1, 0), 0.04, 0.025), darker(color, 0.2));
   } else if (type === 3) { // ヘッドホン。バンドは髪の表面に沿わせ、耳あては耳に付ける
@@ -552,6 +582,13 @@ function hat(add, type, size, color, surface) {
     const at = around3(46, 48, 0.12);
     const points = Array.from({ length: 10 }, (_, i) => { const a = i / 10 * PI * 2; const r = i % 2 ? 0.05 : 0.11; return [Math.sin(a) * r, Math.cos(a) * r]; });
     put(slab(outline(points), 0.028).rotateX(-0.45).rotateY(0.6).translate(at.x, at.y, at.z), color);
+  } else if (type === 7) { // カチューシャ（髪の上を耳の後ろからぐるっと通す）
+    const band = [];
+    for (let i = 0; i <= 8; i++) band.push(surface(-90, (1 - i / 8) * 0.62));
+    for (let i = 1; i <= 8; i++) band.push(surface(90, (i / 8) * 0.62));
+    const g = tube(band.map((q) => V(q.x, q.y + 0.012, q.z + 0.05)), 0.028, false, 44);
+    g.translate(-HC.x, -HC.y, -HC.z).scale(1.0, 1.0, 1.05).translate(HC.x, HC.y, HC.z);
+    put(g, color);
   }
 }
 
@@ -1019,7 +1056,7 @@ function buildPerson(data, moods, opts) {
   const over = hairTop
     ? (deg, t) => hairTop(deg, t, true, p.hairFront === 20 || FRONTS[p.hairFront].spiral ? 0.075 : 0.035)
     : (deg, t) => V(Math.sin(t * PI / 2) * Math.sin(deg * DEG) * (RX + 0.035), HC.y + Math.cos(t * PI / 2) * (RY + 0.035), 0);
-  if (p.hat) hat(onHead, p.hat, p.hairFront === 20 && p.hat !== 3 ? 1.28 : 1, C.hatColor[p.hatColor], over);
+  if (p.hat) hat(onHead, p.hat, p.hairFront === 20 && p.hat !== 3 && p.hat !== 7 ? 1.28 : 1, C.hatColor[p.hatColor], over);
   const through = p.glasses ? glasses(onHead, p, C.glassesColor[p.glassesColor], opts.detail > 1) : [];
   torso(add, p, skin, top, bottom);
   limbs(add, p, skin, top, bottom, C.shoeColor[p.shoeColor]);
