@@ -44,3 +44,30 @@ foreach (NANPURE_LEVELS as $level => $lv) {
     }
     check("ヒント: 難しさ $level は最後まで正しい", [$ok, $board === $solution], [true, true]);
 }
+
+// 手筋は答えの数字を消さない
+$units = nanpure_units();
+$safe = true;
+for ($t = 0; $t < 20; $t++) {
+    [$board, $solution] = nanpure_generate(NANPURE_LEVELS[5]['clues']);
+    $cand = [];
+    foreach (array_keys($board, 0, true) as $i) {
+        $peers = array_merge(...array_column(array_filter($units, static fn($u) => in_array($i, $u[1], true)), 1));
+        $cand[$i] = array_values(array_diff(range(1, 9), array_map(static fn($j) => $board[$j], $peers)));
+    }
+    while ($list = nanpure_eliminations($cand, $units)) {
+        foreach ($list as $e) {
+            foreach ($e['remove'] as [$i, $n]) {
+                $safe = $safe && $solution[$i] !== $n;
+            }
+        }
+        $cand = nanpure_remove($cand, array_merge(...array_column($list, 'remove')));
+    }
+}
+check('ヒント: 手筋は答えを消さない', $safe, true);
+// 手筋ごとに、当てはまる形を作って確かめる（マス => 候補）
+$removes = static fn(array $cand, string $word) => array_values(array_filter(
+    array_map(static fn($e) => str_contains($e['text'], $word) ? $e['remove'] : null, nanpure_eliminations($cand, nanpure_units()))));
+check('ヒント: 隠れた 2 マスの組', in_array([[0, 3], [1, 4]], $removes([0 => [1, 2, 3], 1 => [1, 2, 4], 2 => [3, 4], 3 => [3, 4, 5], 4 => [3, 4, 5]], '同じ 2 マス'), true), true);
+check('ヒント: 3 マスの組', in_array([[3, 1]], $removes([0 => [1, 2], 1 => [2, 3], 2 => [1, 3], 3 => [1, 4]], '3 マスは候補'), true), true);
+check('ヒント: X-Wing', in_array([[18, 7], [23, 7]], $removes([0 => [7, 1], 5 => [7, 2], 9 * 4 => [7, 3], 9 * 4 + 5 => [7, 4], 18 => [7, 5], 23 => [7, 6]], '行目と5行目'), true), true);

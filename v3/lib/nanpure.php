@@ -161,56 +161,125 @@ function nanpure_single(array $cand, array $units): ?array
     return null;
 }
 
-/** 候補を減らせる手筋を全部挙げる。1 つ = ['text' => 説明, 'cells' => 見る場所, 'remove' => [[マス, 数字]]] */
+/** $items から $k 個を選ぶ組み合わせ */
+function nanpure_combos(array $items, int $k): array
+{
+    if ($k === 0) {
+        return [[]];
+    }
+    $out = [];
+    foreach (array_values($items) as $at => $item) {
+        foreach (nanpure_combos(array_slice($items, $at + 1), $k - 1) as $rest) {
+            $out[] = [$item, ...$rest];
+        }
+    }
+    return $out;
+}
+
+/**
+ * 候補を減らせる手筋を全部挙げる。やさしい順（重なり → 2 マスの組 → 3 マスの組 → X-Wing）。
+ * 1 つ = ['text' => 説明, 'cells' => 見る場所, 'remove' => [[マス, 数字]]]
+ */
 function nanpure_eliminations(array $cand, array $units): array
 {
     $found = [];
+    $add = static function (string $text, array $cells, array $remove) use (&$found): void {
+        if ($remove) {
+            $found[] = ['text' => $text, 'cells' => array_values($cells), 'remove' => $remove];
+        }
+    };
+    // $cells のうち候補に $digits を持つマスから、その数字を消す
+    $drop = static function (array $cells, array $digits) use ($cand): array {
+        $remove = [];
+        foreach ($cells as $i) {
+            foreach (array_intersect($cand[$i] ?? [], $digits) as $n) {
+                $remove[] = [$i, $n];
+            }
+        }
+        return $remove;
+    };
+    $places = static fn(array $cells, int $n) => array_values(array_filter($cells, static fn($i) => in_array($n, $cand[$i] ?? [], true)));
+
+    // この組で数字の入れる場所が、別の組との重なりに収まる → 別の組の残りから消せる
     foreach ($units as $a => [$name, $cells]) {
-        // この組で数字の入れる場所が、別の組との重なりに収まる → 別の組の残りから消せる
         for ($n = 1; $n <= 9; $n++) {
-            $at = array_values(array_filter($cells, static fn($i) => in_array($n, $cand[$i] ?? [], true)));
+            $at = $places($cells, $n);
             if (count($at) < 2) {
                 continue;
             }
             foreach ($units as $b => [$other, $otherCells]) {
-                if ($a === $b || array_diff($at, $otherCells)) {
+                if ($a !== $b && !array_diff($at, $otherCells)) {
+                    $add("{$name}の {$n} は{$other}との重なりにしか入りません。{$other}の残りのマスから {$n} を消せます", $at, $drop(array_diff($otherCells, $cells), [$n]));
+                }
+            }
+        }
+    }
+
+    foreach ([2, 3] as $k) {
+        foreach ($units as [$name, $cells]) {
+            // k マスの候補が合わせて k 個 → その数字は他のマスに入らない
+            $small = array_filter($cells, static fn($i) => count($cand[$i] ?? []) >= 2 && count($cand[$i]) <= $k);
+            foreach (nanpure_combos($small, $k) as $at) {
+                $digits = array_unique(array_merge(...array_map(static fn($i) => $cand[$i], $at)));
+                sort($digits);
+                if (count($digits) === $k) {
+                    $key = implode('・', $digits);
+                    $add("{$name}の {$k} マスは候補が {$key} だけです。{$name}の他のマスから {$key} を消せます", $at, $drop(array_diff($cells, $at), $digits));
+                }
+            }
+            // k 個の数字の入る場所が合わせて k マス → そのマスに他の数字は入らない
+            $few = array_filter(range(1, 9), static fn($n) => count($places($cells, $n)) >= 2 && count($places($cells, $n)) <= $k);
+            foreach (nanpure_combos($few, $k) as $digits) {
+                $at = array_unique(array_merge(...array_map(static fn($n) => $places($cells, $n), $digits)));
+                if (count($at) === $k) {
+                    $key = implode('・', $digits);
+                    $add("{$name}で {$key} が入るのは同じ {$k} マスだけです。この {$k} マスから他の候補を消せます", $at, $drop($at, array_diff(range(1, 9), $digits)));
+                }
+            }
+        }
+    }
+
+    // X-Wing: 2 つの行で数字の場所が同じ 2 列だけ → その 2 列の他の行から消せる（行と列を入れ替えても同じ）
+    foreach ([[9, 18], [18, 9]] as [$base, $cover]) { // nanpure_units() は 9〜17 が行、18〜26 が列
+        for ($n = 1; $n <= 9; $n++) {
+            foreach (nanpure_combos(range(0, 8), 2) as [$x, $y]) {
+                $p = $places($units[$base + $x][1], $n);
+                $q = $places($units[$base + $y][1], $n);
+                if (count($p) !== 2 || count($q) !== 2) {
                     continue;
                 }
-                $remove = [];
-                foreach (array_diff($otherCells, $cells) as $i) {
-                    if (in_array($n, $cand[$i] ?? [], true)) {
-                        $remove[] = [$i, $n];
-                    }
+                $lines = array_values(array_filter(range(0, 8), static fn($c) => (bool)array_intersect($units[$cover + $c][1], [...$p, ...$q])));
+                if (count($lines) !== 2) {
+                    continue;
                 }
-                if ($remove) {
-                    $found[] = ['text' => "{$name}の {$n} は{$other}との重なりにしか入りません。{$other}の残りのマスから {$n} を消せます", 'cells' => $at, 'remove' => $remove];
-                }
-            }
-        }
-        // 2 マスの候補が同じ 2 つ → その 2 つは他のマスに入らない
-        $pairs = [];
-        foreach ($cells as $i) {
-            if (count($cand[$i] ?? []) === 2) {
-                $pairs[implode('・', $cand[$i])][] = $i;
-            }
-        }
-        foreach ($pairs as $key => $at) {
-            if (count($at) !== 2) {
-                continue;
-            }
-            $digits = array_values($cand[$at[0]]);
-            $remove = [];
-            foreach (array_diff($cells, $at) as $i) {
-                foreach (array_intersect($cand[$i] ?? [], $digits) as $n) {
-                    $remove[] = [$i, $n];
-                }
-            }
-            if ($remove) {
-                $found[] = ['text' => "{$name}の 2 マスは候補が {$key} だけです。同じ組の他のマスから {$key} を消せます", 'cells' => $at, 'remove' => $remove];
+                [$c, $d] = [$units[$cover + $lines[0]], $units[$cover + $lines[1]]];
+                $from = "{$units[$base + $x][0]}と{$units[$base + $y][0]}";
+                $to = "{$c[0]}と{$d[0]}";
+                $add("{$from}で {$n} が入るのは、どちらも{$to}だけです。{$to}の他のマスから {$n} を消せます",
+                    [...$p, ...$q], $drop(array_diff([...$c[1], ...$d[1]], $p, $q), [$n]));
             }
         }
     }
     return $found;
+}
+
+/** $steps を順に当てた候補。どれかの根拠が成り立たなくなれば null */
+function nanpure_replay(array $cand, array $units, array $steps): ?array
+{
+    foreach ($steps as $step) {
+        $now = null;
+        foreach (nanpure_eliminations($cand, $units) as $e) {
+            if ($e['text'] === $step['text'] && $e['cells'] === $step['cells']) {
+                $now = $e;
+                break;
+            }
+        }
+        if ($now === null) {
+            return null;
+        }
+        $cand = nanpure_remove($cand, $now['remove']);
+    }
+    return $cand;
 }
 
 function nanpure_remove(array $cand, array $remove): array
@@ -268,10 +337,10 @@ function nanpure_hint(array $board, array $solution): ?array
     for ($k = count($used) - 1; $k >= 0; $k--) {
         $rest = $used;
         array_splice($rest, $k, 1);
-        $try = array_reduce($rest, static fn($c, $e) => nanpure_remove($c, $e['remove']), $start);
-        $fits = $unit
+        $try = nanpure_replay($start, $units, $rest);
+        $fits = $try !== null && ($unit
             ? array_values(array_filter($unit[1], static fn($j) => in_array($n, $try[$j] ?? [], true))) === [$i]
-            : $try[$i] === [$n];
+            : $try[$i] === [$n]);
         if ($fits) {
             $used = $rest;
         }
