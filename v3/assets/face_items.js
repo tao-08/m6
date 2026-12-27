@@ -1436,6 +1436,34 @@ export function createPhone() {
   b.add(sphere(V(-0.025, 0.055, 0.012), 0.014, 0.014, 0.006, 6, 4), '#14141a');
   return meshOf(b);
 }
+let duelCard = null;
+/** カードの材質。絵が届くまでは青い無地（地図の無い材質は真っ黒に写る） */
+function duelCardLook() {
+  if (!duelCard) {
+    const edge = new THREE.MeshStandardMaterial({ color: '#16161c', roughness: 0.5 });
+    const face = new THREE.MeshStandardMaterial({ color: '#1f2f86', roughness: 0.35, metalness: 0.05 });
+    const ready = new Promise((resolve) => {
+      new THREE.TextureLoader().load('assets/duel_masters.jpg', (map) => {
+        map.colorSpace = THREE.SRGBColorSpace;
+        map.anisotropy = 4;
+        face.map = map;
+        face.color.set('#ffffff');
+        face.needsUpdate = true;
+        resolve();
+      }, undefined, resolve);
+    });
+    duelCard = { materials: [edge, edge, edge, edge, face, face], ready };
+  }
+  return duelCard;
+}
+/** カードの絵が届いたら解決する。届かなくても止めない */
+export const duelCardReady = () => duelCardLook().ready;
+export function createDuelCard() {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.247, 0.345, 0.01), duelCardLook().materials);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
 export function createCamera() {
   const b = builder();
   b.add(box(0.25, 0.15, 0.09), '#3d3a42');
@@ -1608,7 +1636,7 @@ export function createSandwich() {
   return meshOf(b);
 }
 
-/* ----- 吹き出し（絵だけ）。note heart star laugh ----- */
+/* ----- 吹き出し（絵だけ）。note heart star laugh twitter ----- */
 const bubbles = new Map();
 export function createBubble(icon) {
   let material = bubbles.get(icon);
@@ -1643,6 +1671,13 @@ export function createBubble(icon) {
       c.beginPath();
       for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2 - PI / 2; const r = i % 2 ? 15 : 33; c.lineTo(64 + Math.cos(a) * r, 58 + Math.sin(a) * r); }
       c.fill();
+    } else if (icon === 'twitter') {
+      c.save();
+      c.fillStyle = '#1d9bf0';
+      c.translate(31, 24);
+      c.scale(2.75, 2.75);
+      c.fill(new Path2D('M23.953 4.57a10 10 0 01-2.825.775 4.958 4.958 0 002.163-2.723c-.951.555-2.005.959-3.127 1.184a4.92 4.92 0 00-8.384 4.482C7.69 8.095 4.067 6.13 1.64 3.162a4.822 4.822 0 00-.666 2.475c0 1.71.87 3.213 2.188 4.096a4.904 4.904 0 01-2.228-.616v.06a4.923 4.923 0 003.946 4.827 4.996 4.996 0 01-2.212.085 4.936 4.936 0 004.604 3.417 9.867 9.867 0 01-6.102 2.105c-.39 0-.779-.023-1.17-.067a13.995 13.995 0 007.557 2.209c9.053 0 13.998-7.496 13.998-13.985 0-.21 0-.42-.015-.63A9.935 9.935 0 0024 4.59z'));
+      c.restore();
     } else { // 笑い声の線
       c.strokeStyle = '#e8873a';
       c.lineWidth = 9;

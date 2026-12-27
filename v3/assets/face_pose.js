@@ -294,13 +294,32 @@ export function pose(person, name, t, o = {}) {
     reach(person, 'R', V(0.2, 0.6, 0.32));
     k.head.rotation.x = 0.12;
   }
-  if (name === 'phone') {
+  if (name === 'phone' || name === 'twitter') {
     const phone = show(person, 'phone', Items.createPhone);
     phone.position.set(0.13, 0.76, 0.36);
     phone.rotation.set(-0.3, -0.25, 0);
     reach(person, 'R', V(0.17, 0.69, 0.33));
     k.head.rotation.x = 0.1;
     mood = Math.sin(t * 0.8) > 0.8 ? 'smile' : mood;
+    if (name === 'twitter') {
+      const sprite = show(person, 'bubble-twitter', () => Items.createBubble('twitter'), 'group');
+      sprite.position.set(0.66, 1.98 + Math.sin(t * 4) * 0.02, 0.15); // 髪に重ならない所
+    }
+  }
+  if (name === 'duel') { // 胸の前から振り上げて、掲げたまま止める。t = 0 は掲げた姿（動きを減らす設定で見える姿）
+    const c = (t + 1.5) % 3.2;
+    const u = c < 0.7 ? 0 : c < 0.95 ? (c - 0.7) / 0.25 : c < 2.8 ? 1 : 1 - (c - 2.8) / 0.4;
+    const up = u * u * (3 - 2 * u);
+    const arc = Math.sin(up * PI);
+    const over = c > 0.95 && c < 1.3 ? Math.sin((c - 0.95) / 0.35 * PI) * 0.03 : 0;
+    const at = V(0.2, 0.6, 0.36).lerp(V(0.5, 1.02 + Math.sin(t * 1.6) * 0.02, 0.2), up).add(V(arc * 0.12, arc * 0.02 + over, 0));
+    reach(person, 'R', at);
+    const card = show(person, 'duel', Items.createDuelCard);
+    card.position.set(at.x + 0.045 + 0.045 * up, at.y + 0.165, at.z + 0.02);
+    card.rotation.set(-0.1, Math.sin(t * 1.2) * 0.1, -0.12 * up);
+    body.position.y += over * 1.5;
+    k.head.rotation.z = 0.05 * up;
+    mood = up > 0.5 && c < 2.4 ? 'smile' : mood;
   }
   if (name === 'camera') {
     const up = clamp(Math.sin(t * 1.2) * 2, 0, 1);
