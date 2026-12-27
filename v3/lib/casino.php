@@ -636,7 +636,7 @@ function casino_rate_html(string $game, int|string|null $level = null, string $s
         return '<p class="small abby-rate"><span class="abby-chip">' . casino_rate_text(CASINO_GAMES[$game], $pct) . '</span>' . $double . '</p>';
     }
     $bonus = $game === 'nanpure'
-        ? ' +' . icon('favorite') . 'ボーナス' : '';
+        ? ' +ボーナス' : '';
     $chips = '';
     foreach (array_keys(CASINO_MULT[$game] ?? CASINO_MINUTES[$game]) as $lv) {
         $text = casino_rate_text(['abby' => number_format(casino_level_pt($game, $lv))] + CASINO_GAMES[$game], $pct);
