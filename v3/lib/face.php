@@ -33,7 +33,7 @@ const FACE_FIELDS = [
     'shape' => [0, 7, 0], 'skin' => [0, 7, 1], 'hairFront' => [0, 32, 3], 'hairBack' => [0, 25, 0],
     'hairColor' => [0, 16, 1], 'dye' => [0, 3, 0], 'dyeColor' => [0, 16, 4], 'brow' => [0, 11, 1], 'browColor' => [0, 16, 1], 'browY' => [-4, 4, 0],
     'browGap' => [-4, 4, 0], 'browSize' => [-4, 4, 0], 'browRot' => [-4, 4, 0], 'browStretch' => [-3, 3, 0],
-    'eye' => [0, 48, 0], 'eyeColor' => [0, 6, 0], 'eyeY' => [-4, 4, 0], 'eyeGap' => [-4, 4, 0],
+    'eye' => [0, 63, 0], 'eyeColor' => [0, 6, 0], 'eyeY' => [-4, 4, 0], 'eyeGap' => [-4, 4, 0],
     'eyeSize' => [-4, 4, 0], 'eyeRot' => [-4, 4, 0], 'eyeStretch' => [-3, 3, 0], 'nose' => [0, 11, 1],
     'noseY' => [-4, 4, 0], 'noseSize' => [-4, 4, 0], 'mouth' => [0, 19, 0], 'mouthColor' => [0, 5, 0],
     'mouthY' => [-4, 4, 0], 'mouthSize' => [-4, 4, 0], 'mouthStretch' => [-3, 3, 0], 'beard' => [0, 5, 0],

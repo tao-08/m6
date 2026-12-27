@@ -12,7 +12,7 @@ check('顔: 項目と範囲は PHP と JS で同じ', json_decode('{' . rtrim(tr
 $base = face_parts_clean([]);
 check('顔: 足りない項目は初期値', [$base !== null, $base['shape'], $base['moleX']], [true, 0, 6]);
 check('顔: 知らない項目は捨てる', array_keys(face_parts_clean(['svg' => '<svg onload=x>', 'eye' => 3])), array_keys(FACE_FIELDS));
-check('顔: 整数でない・範囲の外は断る', [face_parts_clean(['eye' => '1']), face_parts_clean(['eye' => 1.0]), face_parts_clean(['eye' => 49]), face_parts_clean(['eye' => -1]), face_parts_clean('x')], [null, null, null, null, null]);
+check('顔: 整数でない・範囲の外は断る', [face_parts_clean(['eye' => '1']), face_parts_clean(['eye' => 1.0]), face_parts_clean(['eye' => 64]), face_parts_clean(['eye' => -1]), face_parts_clean('x')], [null, null, null, null, null]);
 $ac = face_parts_clean(['gtShape' => FACE_ACOUSTIC, 'gtArm' => 1, 'gtLine' => 1]);
 check('顔: 付けられない飾りは「なし」', [$ac['gtArm'], $ac['gtLine']], [0, 0]);
 $js = (string)file_get_contents(__DIR__ . '/../assets/face_parts.js');
