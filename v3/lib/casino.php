@@ -32,9 +32,9 @@ const CASINO_PLAY_GAP = 30;  // 1勝負で数える秒数の上限
 const CASINO_GAMES = [
     'block' => ['name' => 'ブロックパズル', 'href' => 'block', 'rate' => 0.18, 'pt' => '1', 'abby' => '0.18'],
     'intro' => ['name' => 'イントロクイズ', 'href' => 'intro', 'rate' => 0.3, 'pt' => '1', 'abby' => '0.3'],
-    'mines' => ['name' => 'マフスイーパー', 'href' => 'mines', 'rate' => 1, 'pt' => null, 'label' => 'クリアで ', 'abby' => '1,320〜33,000'], // 点数 = casino_mines_pt
+    'mines' => ['name' => 'マフスイーパー', 'href' => 'mines', 'rate' => 1, 'pt' => null, 'label' => 'クリアで ', 'abby' => '1,320〜62,857'], // 点数 = casino_mines_pt
     'reversi' => ['name' => 'リバーシ', 'href' => 'reversi', 'rate' => 1, 'pt' => null, 'label' => '勝ちで ', 'abby' => '2,000〜15,000'], // 点数 = casino_reversi_pt
-    'nanpure' => ['name' => 'ナンプレ', 'href' => 'nanpure', 'rate' => 1, 'pt' => null, 'label' => 'クリアで ', 'abby' => '880〜67,500'], // 点数 = nanpure_score
+    'nanpure' => ['name' => 'ナンプレ', 'href' => 'nanpure', 'rate' => 1, 'pt' => null, 'label' => 'クリアで ', 'abby' => '800〜65,323'], // 点数 = nanpure_score
     'billiards' => ['name' => 'ビリヤード', 'href' => 'billiards', 'rate' => 1, 'pt' => null, 'label' => '勝ちで ', 'abby' => '4,400〜8,800'], // 点数 = casino_typical
     'daifugo' => ['name' => '大富豪', 'href' => 'daifugo', 'rate' => 3, 'pt' => '1', 'abby' => '3'],
     'gakkiya' => ['name' => '楽器屋バイト', 'href' => 'gakkiya', 'rate' => 1, 'pt' => null, 'abby' => '900〜11,000'], // 点数 = GKY_ABBY を強さに合わせた額
@@ -616,15 +616,25 @@ function casino_rate_text(array $g, int $pct = 100): string
     return ($g['pt'] === null ? ($g['label'] ?? '順位で ') : h($g['pt']) . 'pt＝') . abby_coin() . ($abby === '' ? '' : ' ' . h($abby));
 }
 
-/** 難しさごとの目安の額（ふつうの成績でもらえる額。ナンプレはハートのボーナス前） */
-function casino_level_pt(string $game, int|string $level): int
+const CASINO_BEST_SECONDS = 30; // 表示する最大額は、この秒数でクリアしたときの額
+
+/**
+ * 難しさごとの額の幅 [下, 上]。同じなら固定額。
+ * ナンプレとマフスイーパーは目安の時間〜CASINO_BEST_SECONDS 秒（ナンプレの上はノーミス）、リバーシは石の差 1〜64
+ */
+function casino_level_range(string $game, int|string $level): array
 {
-    return $game === 'nanpure' ? NANPURE_LEVELS[$level]['ref'] : casino_typical($game, $level);
+    return match ($game) {
+        'nanpure' => [NANPURE_LEVELS[$level]['ref'], nanpure_score($level, CASINO_BEST_SECONDS, NANPURE_LIVES)],
+        'mines' => [casino_typical($game, $level), casino_mines_pt($level, CASINO_BEST_SECONDS)],
+        'reversi' => [casino_reversi_pt($level, 1), casino_reversi_pt($level, 64)],
+        default => [casino_typical($game, $level), casino_typical($game, $level)],
+    };
 }
 
 /**
  * ゲームの開始画面に出す倍率。
- * $level（最初に選んでいる難しさ）を渡すと、難しさごとの目安の額にして、選び直すと切り替える（assets/rate.js）。
+ * $level（最初に選んでいる難しさ）を渡すと、難しさごとの額の幅にして、選び直すと切り替える（assets/rate.js）。
  * $selected は選ばれている難しさの要素を指す CSS セレクタ。値は value か data-l
  */
 function casino_rate_html(string $game, int|string|null $level = null, string $selected = 'input[name="level"]:checked'): string
@@ -635,12 +645,12 @@ function casino_rate_html(string $game, int|string|null $level = null, string $s
     if ($level === null) {
         return '<p class="small abby-rate"><span class="abby-chip">' . casino_rate_text(CASINO_GAMES[$game], $pct) . '</span>' . $double . '</p>';
     }
-    $bonus = $game === 'nanpure'
-        ? ' +ボーナス' : '';
     $chips = '';
     foreach (array_keys(CASINO_MULT[$game] ?? CASINO_MINUTES[$game]) as $lv) {
-        $text = casino_rate_text(['abby' => number_format(casino_level_pt($game, $lv))] + CASINO_GAMES[$game], $pct);
-        $chips .= '<span class="abby-chip" data-rate-level="' . h((string)$lv) . '"' . ($lv === $level ? '' : ' hidden') . '>' . $text . $bonus . '</span>';
+        [$min, $max] = casino_level_range($game, $lv);
+        $range = number_format($min) . ($max === $min ? '' : '〜' . number_format($max));
+        $text = casino_rate_text(['abby' => $range] + CASINO_GAMES[$game], $pct);
+        $chips .= '<span class="abby-chip" data-rate-level="' . h((string)$lv) . '"' . ($lv === $level ? '' : ' hidden') . '>' . $text . '</span>';
     }
     return '<p class="small abby-rate" data-rate-from="' . h($selected) . '">' . $chips . $double . '</p>'
         . '<script src="' . asset_url('assets/rate.js') . '" defer></script>';
