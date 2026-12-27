@@ -178,7 +178,7 @@ function face_find(PDO $pdo, int $userId, int $faceId): ?array
 
 /**
  * 部屋に出る人の一覧。公開の顔だけ。退会した人は出さない。
- * 返り値: members = [{m, faces:[face_id], role}]（role = いちばん多く担当した楽器）、others = [{name, faces}]（メンバー以外）、
+ * 返り値: members = [{m, faces:[face_id], role}]（role = いちばん多い担当の組み合わせ [instrument_id…]）、others = [{name, faces}]（メンバー以外）、
  * nicks = {face_id: ニックネーム}、ramen = [face_id]
  */
 function face_index(PDO $pdo): array
@@ -208,11 +208,16 @@ function face_index(PDO $pdo): array
     $roles = [];
     if ($members) {
         $in = implode(',', array_fill(0, count($members), '?'));
-        $st = $pdo->prepare("SELECT member_id, instrument_id FROM band_member WHERE member_id IN ($in)
-            GROUP BY member_id, instrument_id ORDER BY member_id, COUNT(*) DESC, instrument_id");
+        // 1バンドごとの担当の組み合わせを作り、いちばん多い組み合わせを選ぶ。同じ回数なら新しいバンドの組み合わせ
+        $st = $pdo->prepare("SELECT t.member_id, t.combo FROM (
+                SELECT bm.member_id, bm.band_id, d.held_on, GROUP_CONCAT(bm.instrument_id ORDER BY bm.instrument_id) AS combo
+                FROM band_member bm JOIN band b ON b.band_id = bm.band_id JOIN live_day d ON d.live_day_id = b.live_day_id
+                WHERE bm.member_id IN ($in) GROUP BY bm.member_id, bm.band_id, d.held_on
+            ) t GROUP BY t.member_id, t.combo
+            ORDER BY t.member_id, COUNT(*) DESC, MAX(t.held_on) DESC, MAX(t.band_id) DESC");
         $st->execute(array_keys($members));
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
-            $roles[(int)$r['member_id']] ??= (int)$r['instrument_id'];
+            $roles[(int)$r['member_id']] ??= array_map('intval', explode(',', (string)$r['combo']));
         }
     }
     return [

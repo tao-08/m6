@@ -205,7 +205,7 @@ function lineup() {
     pages: keys.pages,
     people: keys.items.map((key) => {
       const person = byKey.get(key);
-      return { key, id: Rooms.versionOf(person.faces, date, key), role: Rooms.roleOf(person.role) };
+      return { key, id: Rooms.versionOf(person.faces, date, key), ...Rooms.partFor(person.role) };
     }),
   };
 }
@@ -241,7 +241,7 @@ async function roomData() {
   const entries = shown.filter((p) => faces.has(p.id)).map((p) => {
     const face = faces.get(p.id);
     const parts = FaceParts.normalize(face.parts);
-    return { face, parts, key: p.key, role: p.role, likes: likesOf(parts), like: Rooms.likeOf(likesOf(parts), date, p.key) };
+    return { face, parts, key: p.key, role: p.role, play: p.play, sing: p.sing, likes: likesOf(parts), like: Rooms.likeOf(likesOf(parts), date, p.key) };
   });
   let data = entries;
   if (room === 'park') {
@@ -251,10 +251,11 @@ async function roomData() {
     const actions = Rooms.ramenPlan(entries.map((e) => e.like));
     data = entries.map((entry, i) => Object.assign(entry, { action: actions[i] }));
   } else if (room === 'studio') {
-    data = Rooms.bands(entries.map((entry) => ({ entry, role: entry.role }))).map((band) => band.map((m) => ({ person: m.person.entry, role: m.role })));
+    const member = (m) => ({ person: m.person.entry, role: m.role, play: m.play, sing: m.sing });
+    data = Rooms.bands(entries.map((entry) => ({ entry, role: entry.role, play: entry.play, sing: entry.sing }))).map((band) => band.map(member));
   } else if (room === 'live') {
-    const { band, crowd } = Rooms.stage(entries.map((entry) => ({ entry, role: entry.role })));
-    data = { band: band.map((m) => ({ person: m.person.entry, role: m.role })), crowd: crowd.map((m) => m.entry) };
+    const { band, crowd } = Rooms.stage(entries.map((entry) => ({ entry, role: entry.role, play: entry.play, sing: entry.sing })));
+    data = { band: band.map((m) => ({ person: m.person.entry, role: m.role, play: m.play, sing: m.sing })), crowd: crowd.map((m) => m.entry) };
   }
   return { data, entries, page: now, pages, sides: sides.length };
 }

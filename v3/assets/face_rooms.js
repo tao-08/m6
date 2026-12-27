@@ -14,7 +14,8 @@
   const BAND = 5;
   const ROLES = ['gt', 'dr', 'vo', 'ba', 'key']; // 人数が足りないときは左から埋める
 
-  const ROLE_OF = { 1: 'vo', 2: 'gt', 3: 'ba', 4: 'dr', 5: 'key', 6: 'vo', 7: 'dr', 11: 'key', 13: 'key' }; // instrument_id → パート
+  const ROLE_OF = { 1: 'vo', 2: 'gt', 3: 'ba', 4: 'dr', 5: 'key', 7: 'dr', 11: 'key', 13: 'key' }; // instrument_id → パート
+  const CHORUS = 6;
 
   function hash(text) {
     let h = 2166136261;
@@ -80,45 +81,78 @@
     return out;
   }
 
+  /*
+   * 担当は {role: 立つ位置, play: 持つ楽器, sing: 歌うか}。
+   * 弾きながら歌う人は、ギターなら中央のマイク（vo）の位置でギターを持ち、ほかは楽器の位置で歌って、その楽器と歌の両方の枠を使う
+   */
+  const slots = (role, sing) => (sing && role !== 'vo' ? [role, 'vo'] : [role]);
+  const partOf = (person) => ({ role: person.role ?? null, play: person.play ?? person.role ?? null, sing: person.sing ?? person.role === 'vo' });
+  const taken = (band) => band.flatMap((m) => slots(m.role, m.sing));
+  const fits = (band, part) => ROLES.includes(part.role) && slots(part.role, part.sing).every((s) => !taken(band).includes(s));
+  /** ふだんの担当が入らない人は、同じ楽器を歌わずに弾くか、空いているパートに回す */
+  function spare(band, part) {
+    if (ROLES.includes(part.play) && part.play !== 'vo' && !taken(band).includes(part.play)) return { role: part.play, play: part.play, sing: false };
+    const role = ROLES.find((r) => !taken(band).includes(r));
+    return role && { role, play: role, sing: role === 'vo' };
+  }
+
   /**
-   * スタジオの組分け。people = [{role: ふだんの楽器か null…}]。組の人数はそろえ、同じ組に同じ楽器は置かない。
-   * ふだんの楽器が空いている組に先に入れ、残りは空いているパートに回す。[[{person, role}…]…]
+   * スタジオの組分け。people = [{role, play, sing}]（ふだんの担当が無ければ role は null）。組の人数はそろえ、同じ組に同じ楽器は置かない。
+   * ふだんの担当が空いている組に先に入れ、残りは空いているパートに回す。[[{person, role, play, sing}…]…]
    */
   function bands(people) {
     const count = Math.ceil(people.length / BAND);
     const sizes = Array.from({ length: count }, (_, i) => Math.floor(people.length / count) + (i < people.length % count ? 1 : 0));
     const out = sizes.map(() => []);
     const open = (test) => out.map((_, n) => n).filter((n) => out[n].length < sizes[n] && test(n)).sort((a, b) => out[a].length - out[b].length || a - b)[0];
-    const free = (i, role) => !out[i].some((m) => m.role === role);
     const rest = [];
     for (const person of people) {
-      const i = ROLES.includes(person.role) ? open((n) => free(n, person.role)) : undefined;
+      const part = partOf(person);
+      const i = open((n) => fits(out[n], part));
       if (i === undefined) rest.push(person);
-      else out[i].push({ person, role: person.role });
+      else out[i].push({ person, ...part });
     }
     for (const person of rest) {
-      const i = open(() => true);
-      out[i].push({ person, role: ROLES.find((role) => free(i, role)) });
+      let i = open((n) => spare(out[n], partOf(person)));
+      // 弾きながら歌う人が枠を2つ使って、どの組にも空きが無いときは、ほかの組か新しい組へ
+      if (i === undefined) i = out.findIndex((band) => spare(band, partOf(person)));
+      if (i < 0) i = out.push([]) - 1;
+      out[i].push({ person, ...spare(out[i], partOf(person)) });
     }
     return out;
   }
 
-  /** ライブのステージの1組と客席。ふだんの楽器がそろうように選ぶ。{band: [{person, role}…], crowd: [person…]} */
+  /** ライブのステージの1組と客席。ふだんの担当がそろうように選ぶ。{band: [{person, role, play, sing}…], crowd: [person…]} */
   function stage(people) {
-    const picked = new Map();
+    const band = [];
+    const used = new Set();
+    const put = (person, part) => { band.push({ person, ...part }); used.add(person); };
     for (const role of ROLES) {
-      const person = people.find((p) => p.role === role);
-      if (person) picked.set(role, person);
+      const person = people.find((p) => !used.has(p) && p.role === role && fits(band, partOf(p)));
+      if (person) put(person, partOf(person));
     }
-    const others = people.filter((p) => ![...picked.values()].includes(p));
+    // 空いたパートは、その楽器を弾く人から、いなければほかの人で埋める
     for (const role of ROLES) {
-      if (!picked.has(role) && others.length) picked.set(role, others.shift());
+      if (taken(band).includes(role)) continue;
+      const free = people.filter((p) => !used.has(p));
+      const person = free.find((p) => p.play === role) || free[0];
+      if (person) put(person, { role, play: role, sing: role === 'vo' });
     }
-    return { band: [...picked].map(([role, person]) => ({ person, role })), crowd: others };
+    return { band, crowd: people.filter((p) => !used.has(p)) };
   }
 
-  /** instrument_id（いちばん多く担当した楽器）→ パート。ほかの楽器と出演なしは null */
-  const roleOf = (instrumentId) => ROLE_OF[instrumentId] || null;
+  /**
+   * ふだんの担当の組み合わせ（instrument_id の並び）→ {role, play, sing}。コーラスは歌う人に数えない（コーラスだけの人はボーカル）。
+   * ほかの楽器と出演なしは null の担当
+   */
+  function partFor(ids) {
+    const list = ids || [];
+    const roles = list.filter((id) => id !== CHORUS).map((id) => ROLE_OF[id]).filter(Boolean);
+    const play = ['gt', 'ba', 'key', 'dr'].find((r) => roles.includes(r));
+    const vocal = roles.includes('vo') || (!play && list.includes(CHORUS));
+    if (!play) return { role: vocal ? 'vo' : null, play: vocal ? 'vo' : null, sing: vocal };
+    return { role: vocal && play === 'gt' ? 'vo' : play, play, sing: vocal };
+  }
 
   /* ----- 公園の過ごし方。好きなものの番号 → 動き ----- */
   const LIKE_ACTIONS = [null, 'leash', 'cat', 'cake', 'furoshiki', 'sleep', 'coffee', 'ramen', 'ice', 'read', 'phone', 'camera', 'game', 'soccer', 'bicycle', 'flower', 'guitar'];
@@ -202,7 +236,7 @@
     return { ...out, items: me.concat(out.items) };
   }
 
-  const FaceRooms = { ROOMS, CAPS, ramenPlan, LIKE_ACTIONS, FOODS, assign, versionOf, pageOf, studios, bands, stage, roleOf, likeOf, parkPlan, secretPage };
+  const FaceRooms = { ROOMS, CAPS, ramenPlan, LIKE_ACTIONS, FOODS, assign, versionOf, pageOf, studios, bands, stage, partFor, likeOf, parkPlan, secretPage };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = FaceRooms;
   else root.FaceRooms = FaceRooms;

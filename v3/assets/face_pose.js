@@ -143,6 +143,24 @@ function keyboard(person, t) {
 }
 
 /**
+ * 弾きながら歌う人のマイク。口の前に置き、スタンドの足は楽器に当たらない所から腕を伸ばす。
+ * 鍵盤は横、ドラムは後ろの横、ギターとベースは正面の先
+ */
+const MIC_BASES = { key: [-0.74, 0.42], dr: [0.48, -0.3], gt: [0, 0.62], ba: [0, 0.62] };
+function singer(person, play) {
+  let { mic } = person;
+  if (!mic) { // 体の揺れでマイクが動かないように、位置は最初に決める
+    const at = person.group.worldToLocal(person.body.localToWorld(mouthAt(person).multiplyScalar(person.k)));
+    mic = person.mic = at.add(V(0, -0.04, 0.1));
+  }
+  const [x, z] = MIC_BASES[play];
+  show(person, `micboom-${play}`, () => Items.createMicBoom(V(x, 0, z), mic), 'group');
+  show(person, 'mic', Items.createMic, 'group').position.copy(mic);
+}
+/** 歌う口。6秒歌って2秒休む。休みの間は本人の口。ときどき目を閉じる。それ以外は null */
+const singMood = (t) => (t % 8 < 6 ? (Math.sin(t * 0.9) > 0.7 ? 'singShut' : Math.sin(t * 7) > 0 ? 'sing2' : 'sing1') : null);
+
+/**
  * 姿勢を付ける。t = 秒、o.phase = 歩く・走る位相、o.mood = まばたきなどの表情、o.food = ピクニックで食べる物、o.side = 話し相手の向き（±1）
  * 名前: stand walk leash run furoshiki bicycle hop cheer wave sit floor swing slide climb sleep cake ramen ice coffee
  *       read phone camera game soccer flower cat guitar picnic gt ba key dr vo
@@ -377,8 +395,11 @@ export function pose(person, name, t, o = {}) {
     reach(person, 'R', V(0.04, 0.77, 0.4));
     k.head.rotation.z = Math.sin(t * 2) * 0.1;
     body.position.y = Math.abs(Math.sin(t * 3)) * 0.025;
-    // 6秒歌って2秒休む。休みの間は本人の口。ときどき目を閉じる
-    if (t % 8 < 6) mood = Math.sin(t * 0.9) > 0.7 ? 'singShut' : Math.sin(t * 7) > 0 ? 'sing2' : 'sing1';
+    mood = singMood(t) || mood;
+  }
+  if (o.sing && MIC_BASES[name]) {
+    singer(person, name);
+    mood = singMood(t) || o.mood;
   }
   if (name !== 'sleep') k.head.rotation.x -= o.lookUp || 0; // 見下ろすカメラへ少し顔を上げる
   person.setMood(mood);

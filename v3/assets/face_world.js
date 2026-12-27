@@ -275,7 +275,7 @@ function room({ background, shade, warm = false, points, elevation, around = fal
 
   /** 人物を1人足す。place = {x, y, z, yaw, action, o} */
   function add(entry, place, parent = scene) {
-    const person = createPerson(entry.parts, MOODS.concat(EXTRA_MOODS[place.action] || []), { shade });
+    const person = createPerson(entry.parts, MOODS.concat((place.o?.sing ? EXTRA_MOODS.vo : EXTRA_MOODS[place.action]) || []), { shade });
     person.group.position.set(place.x || 0, place.y || 0, place.z || 0);
     person.group.rotation.y = place.yaw || 0;
     parent.add(person.group);
@@ -581,8 +581,8 @@ function parkRoom(people, tall) {
   return view;
 }
 
-/** 1組ぶんの立ち位置 [x, z, 向き] */
-const BAND_SPOTS = { dr: [0, -1.5, 0], vo: [0, 1.25, 0], gt: [-1.85, 0.3, 0.3], ba: [1.85, 0.3, -0.3], key: [2.1, -1.55, -0.35] };
+/** 1組ぶんの立ち位置 [x, z, 向き]。画面に向かって左がベース、右がギター */
+const BAND_SPOTS = { dr: [0, -1.5, 0], vo: [0, 1.25, 0], gt: [1.85, 0.3, -0.3], ba: [-1.85, 0.3, 0.3], key: [2.1, -1.55, -0.35] };
 /** 床に置ける好きなもの [作る関数, 持ち上げる高さ]。スタジオとライブでは足元に置く */
 const PLACED = { 2: [Items.createCat, 0], 3: [Items.createCake, 0.01], 4: [Items.createBundle, 0.2], 6: [Items.createCoffee, 0.07], 13: [Items.createBall, 0.13], 15: [Items.createBouquet, 0.14] };
 function putLike(s, like, x, y, z) {
@@ -596,7 +596,7 @@ function amp(s, x, y, z, ry) {
 }
 
 /* 縦長の画面では、前後に広く並んで画面を使う */
-const STUDIO_SPOTS = { dr: [0, -2.7, 0], key: [1.35, -1.2, -0.35], gt: [-1.45, 0.2, 0.3], ba: [1.45, 1.3, -0.3], vo: [-0.25, 2.4, 0] };
+const STUDIO_SPOTS = { dr: [0, -2.7, 0], key: [1.35, -1.2, -0.35], gt: [1.45, 1.3, -0.3], ba: [-1.45, 0.2, 0.3], vo: [-0.25, 2.4, 0] };
 const PARTS0 = FaceParts.normalize({});
 
 /** 部屋にいつもある機材。だれも使っていない楽器も置いておく */
@@ -623,13 +623,10 @@ function gear(s, o, spots, roles) {
     const ax = o.x + side * 2.15;
     const az = o.z + z - 1.0;
     amp(s, ax, o.y, az, -side * 0.45);
-    // アンプから足元へのケーブル
-    const points = [V(ax, o.y + 0.04, az + 0.2), V(ax - side * 0.5, o.y + 0.03, az + 0.75), V(o.x + x * 0.55, o.y + 0.03, o.z + z + 0.2), V(o.x + x * 0.9, o.y + 0.03, o.z + z + 0.45)];
-    for (let i = 0; i + 1 < points.length; i++) s.rod(points[i], points[i + 1], 0.018, '#2b2b30');
   }
 }
 
-/** bands = [[{person: entry, role}…]…]（FaceRooms.bands の結果） */
+/** bands = [[{person: entry, role, play, sing}…]…]（FaceRooms.bands の結果） */
 function studioRoom(bands, tall) {
   const n = Math.max(1, bands.length);
   const spots = tall ? STUDIO_SPOTS : BAND_SPOTS;
@@ -659,21 +656,21 @@ function studioRoom(bands, tall) {
     const o = at(i);
     if (o.y) s.box(5.6, o.y, 6.2, o.x, o.y / 2, o.z - 0.2, '#a67c5b');
     s.add(new THREE.BoxGeometry(tall ? 4.4 : 5.4, 0.016, tall ? 5.6 : 3.6).translate(o.x, o.y + 0.008, o.z - 0.1), i % 2 ? '#7a5c8e' : '#9a4f5c');
-    gear(s, o, spots, new Set(members.map((m) => m.role)));
-    for (const { person, role } of members) {
+    gear(s, o, spots, new Set(members.flatMap((m) => [m.role, m.play, ...(m.sing ? ['vo'] : [])])));
+    for (const { person, role, play, sing } of members) {
       const [x, z, yaw] = spots[role];
-      view.add(person, { x: o.x + x, y: o.y, z: o.z + z, yaw, action: role });
+      view.add(person, { x: o.x + x, y: o.y, z: o.z + z, yaw, action: play, o: { sing } });
       putLike(s, person.like, o.x + x + (x > 0 ? 0.62 : -0.62), o.y, o.z + z + 0.45);
     }
   });
   const fixed = s.build(0);
   view.scene.add(fixed);
   view.extras.push(fixed);
-  view.step = (t) => { for (const a of view.actors) view.act(a, t, a.place.action); };
+  view.step = (t) => { for (const a of view.actors) view.act(a, t, a.place.action, a.place.o); };
   return view;
 }
 
-/** stage = {band: [{person, role}…], crowd: [entry…]}（FaceRooms.stage の結果） */
+/** stage = {band: [{person, role, play, sing}…], crowd: [entry…]}（FaceRooms.stage の結果） */
 function liveRoom({ band, crowd }, tall) {
   const top = tall ? 0.8 : 0.45;
   const center = tall ? { x: 0, z: -4.4 } : { x: -4.1, z: -0.3 };
@@ -708,9 +705,9 @@ function liveRoom({ band, crowd }, tall) {
   const beam = new THREE.Mesh(beams.build(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.19, depthWrite: false }));
   view.scene.add(beam);
   view.extras.push(beam);
-  for (const { person, role } of band) {
+  for (const { person, role, play, sing } of band) {
     const [x, z, yaw] = BAND_SPOTS[role];
-    view.add(person, { x: center.x + x, y: top, z: center.z + z, yaw: yaw + (tall ? 0 : 0.2), action: role });
+    view.add(person, { x: center.x + x, y: top, z: center.z + z, yaw: yaw + (tall ? 0 : 0.2), action: play, o: { sing } });
     if (role === 'gt' || role === 'ba') amp(s, center.x + x * 1.3, top, center.z - 1.2, x < 0 ? 0.4 : -0.4);
     putLike(s, person.like, center.x + x + (x > 0 ? 0.62 : -0.62), top, center.z + z + 0.45);
   }
@@ -733,7 +730,7 @@ function liveRoom({ band, crowd }, tall) {
   const fixed = s.build(0);
   view.scene.add(fixed);
   view.extras.push(fixed);
-  view.step = (t) => { for (const a of view.actors) view.act(a, t * (1 + (a.i % 3) * 0.04), a.place.action); };
+  view.step = (t) => { for (const a of view.actors) view.act(a, t * (1 + (a.i % 3) * 0.04), a.place.action, a.place.o); };
   return view;
 }
 

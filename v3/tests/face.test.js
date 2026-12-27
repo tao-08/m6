@@ -84,8 +84,44 @@ test('組分け: 5人以内で、同じ組に同じ楽器が無い', () => {
   assert.strictEqual(s.crowd.length, 20);
 });
 
-test('パート: 楽器の番号から決める', () => {
-  assert.deepStrictEqual([1, 2, 3, 4, 5, 9, undefined].map(Rooms.roleOf), ['vo', 'gt', 'ba', 'dr', 'key', null, null]);
+test('担当: 組み合わせごとの立つ位置・持つ楽器・歌うか', () => {
+  const part = (ids) => { const p = Rooms.partFor(ids); return [p.role, p.play, p.sing]; };
+  const cases = [
+    [[1], ['vo', 'vo', true]], [[2], ['gt', 'gt', false]], [[1, 2], ['vo', 'gt', true]], [[1, 3], ['ba', 'ba', true]],
+    [[1, 4], ['dr', 'dr', true]], [[1, 5], ['key', 'key', true]], [[2, 6], ['gt', 'gt', false]], [[6], ['vo', 'vo', true]],
+    [[1, 2, 6], ['vo', 'gt', true]], [[7], ['dr', 'dr', false]], [[9], [null, null, false]], [[1, 9], ['vo', 'vo', true]], [null, [null, null, false]],
+  ];
+  for (const [ids, want] of cases) assert.deepStrictEqual(part(ids), want, JSON.stringify(ids));
+});
+
+const playing = (list) => list.map((ids, i) => ({ i, ...Rooms.partFor(ids) }));
+const slotsOf = (band) => band.flatMap((m) => (m.sing && m.role !== 'vo' ? [m.role, 'vo'] : [m.role]));
+const check = (band) => assert.strictEqual(new Set(slotsOf(band)).size, slotsOf(band).length, JSON.stringify(slotsOf(band)));
+
+test('担当: ギターボーカルは中央で弾き、ギターの人は別に立てる', () => {
+  for (const make of [(p) => Rooms.bands(p)[0], (p) => Rooms.stage(p).band]) {
+    const band = make(playing([[1, 2], [2], [3], [4], [5]]));
+    check(band);
+    assert.deepStrictEqual(band.map((m) => `${m.role}:${m.play}:${m.sing}`).sort(), ['ba:ba:false', 'dr:dr:false', 'gt:gt:false', 'key:key:false', 'vo:gt:true']);
+  }
+});
+
+test('担当: ベースボーカルはベースと歌の両方の枠を使う', () => {
+  for (const make of [(p) => Rooms.bands(p)[0], (p) => Rooms.stage(p).band]) {
+    const band = make(playing([[1, 3], [2], [4], [5]]));
+    check(band);
+    assert.deepStrictEqual(band.map((m) => `${m.role}:${m.play}:${m.sing}`).sort(), ['ba:ba:true', 'dr:dr:false', 'gt:gt:false', 'key:key:false']);
+  }
+});
+
+test('担当: 歌う人や同じ楽器が重なっても、全員がどこかの組に入り、枠は重ならない', () => {
+  const people = playing([[1, 2], [1, 2], [1, 3], [1, 3], [1, 4], [1, 5], [1], [2], [3], null, [6], [1, 2]]);
+  const bands = Rooms.bands(people);
+  assert.strictEqual(bands.flat().length, people.length);
+  for (const band of bands) check(band);
+  const { band, crowd } = Rooms.stage(people);
+  check(band);
+  assert.strictEqual(band.length + crowd.length, people.length);
 });
 
 test('公園: ピクニックは食べ物の好きな人が先。ほかのことをする人は座らない', () => {

@@ -95,6 +95,13 @@ const FV_HEAD = {
   buttonColor: '#efe0a8',
   nut: [-21.5, -1.5, 43, 3.5],
 };
+// 左右に3つずつ。上の縁が片側へ斜めに流れる
+const PR_HEAD = {
+  head: 'M 21.5 0 C 22 -18 33 -28 35 -44 C 38 -68 31 -92 33 -116 C 34 -130 39 -138 36 -146 C 22 -147 8 -154 -8 -165 C -22 -175 -36 -180 -40 -168 C -41 -148 -31 -122 -32 -94 C -33 -60 -37 -44 -31 -30 C -26 -19 -22 -12 -21.5 0 Z',
+  pegs: [[-21, -128], [-21, -91], [-21, -54], [21, -116], [22, -83], [22, -50]],
+  buttons: [[-47, -130, 9.5, 7, 0], [-44, -93, 9.5, 7, 0], [-46, -56, 9.5, 7, 0], [46, -119, 9.5, 7, 0], [45, -85, 9.5, 7, 0], [47, -51, 9.5, 7, 0]],
+  nut: [-21.5, -1.5, 43, 3.5],
+};
 const AC_HEAD = {
   head: 'M 21.5 0 C 22 -10 33 -14 33 -24 L 36 -113 C 36 -116 35 -116 32 -116 C 15 -115 8 -113 0 -113 C -10 -113 -20 -115 -32 -115 C -35 -115 -36 -114 -36 -111 L -33 -24 C -33 -14 -22 -10 -21.5 0 Z',
   pegs: [[-21, -93], [-21, -63], [-21, -33], [20, -93], [20, -63], [20, -33]],
@@ -279,6 +286,7 @@ const GUITARS = [
       knobs: [[104, 12, 14], [141, 123, 14]],
       knobColor: '#d9a53a',
       toggle: { knob: [70, 155, 7], color: '#d5d7da' },
+      ...PR_HEAD,
       frets: 22,
       marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
     },
@@ -818,12 +826,10 @@ function stringed(p, bass, detail = 1) {
   /** 胴の表の色。縁から中央へなめらかに変え、杢目は弦と交わる向きの細くやわらかい横じま */
   const tone = new THREE.Color();
   const stops = bursts && bursts.map(([, hex]) => new THREE.Color(hex));
-  const stripe = new THREE.Color(color).lerp(new THREE.Color('#0c0402'), 0.85);
   // 白やクリームのような明るい胴は、しまを弱くする
   const paint = new THREE.Color(color).convertLinearToSRGB();
-  const strength = 0.299 * paint.r + 0.587 * paint.g + 0.114 * paint.b > 0.75 ? 0.14 : bursts ? 0.6 : 0.46;
-  const shine = new THREE.Color(color).offsetHSL(0, 0.04, 0.09);
-  const rows = detail > 1 ? 150 : 56; // 1m あたりのしまの数。引いた部屋は網目が粗いので、太く少なく
+  const strength = 0.299 * paint.r + 0.587 * paint.g + 0.114 * paint.b > 0.75 ? 0.25 : 1;
+  const rows = detail > 1 ? 96 : 40; // 1m あたりのしまの数。引いた部屋は網目が粗いので、太く少なく
   const surfaceColor = (x, y) => {
     if (bursts) {
       const t = (toEdge(poly, x, y) - inner) / 0.1;
@@ -832,17 +838,18 @@ function stringed(p, bass, detail = 1) {
       tone.lerpColors(stops[i], stops[i + 1], smooth(part - i));
     } else tone.set(color);
     if (grain) {
-      // 左右の中央で折れて斜めに流れる、とぎれとぎれの細い横じま
+      // 中央の継ぎ目で鏡写しの、少し波打つ細い横じま。長さと濃さは1本ずつ変える。色相は変えず、明るさだけ
       const side = Math.abs(x);
-      const flow = y - side * 0.22 + 0.0018 * Math.sin(side * 41 + y * 9);
-      const streak = noise2(side * 19, flow * rows) * 0.75 + noise2(side * 47 + 7, flow * rows * 0.53) * 0.25;
-      if (streak > 0.5) tone.lerp(stripe, smooth(Math.min(1, (streak - 0.5) * 4)) * strength * 1.3);
-      else tone.lerp(shine, smooth(Math.min(1, (0.5 - streak) * 4)) * strength * 0.8);
+      const flow = y - side * 0.2 + 0.0025 * Math.sin(side * 55 + y * 23);
+      const phase = flow * rows + (noise2(side * 24, flow * rows * 0.45) - 0.5) * 1.4;
+      const wave = Math.sin(phase * PI * 2);
+      const depth = strength * (0.12 + 0.88 * smooth((noise2(side * 38 + 3, Math.floor(phase) * 7.31) - 0.2) * 2));
+      tone.multiplyScalar(1 + depth * Math.sign(wave) * Math.abs(wave) ** 0.7 * (wave > 0 ? 0.6 : 0.8));
     }
     return tone.clone();
   };
   const height = body.arch ? (x, y) => rim + 0.001 + 0.004 * smooth((toEdge(poly, x, y) - inner) / 0.07) : () => rim + 0.001;
-  const fineness = detail > 1 ? (grain ? [0.012, 0.0036] : 0.0075) : grain ? [0.018, 0.008] : 0.015;
+  const fineness = detail > 1 ? (grain ? [0.01, 0.0034] : 0.0075) : grain ? [0.018, 0.008] : 0.015;
   if (bursts || grain || body.arch || body.curves?.sideShade) topFace(b, poly, fineness, height, surfaceColor);
   if (bind) {
     const points = bodyShape(body).getPoints(curve);
@@ -911,7 +918,11 @@ function stringed(p, bass, detail = 1) {
     if (body.curves?.knobRim) b.add(new THREE.CylinderGeometry(0.0185, 0.0185, 0.006, 10).rotateX(PI / 2).translate(x, y, front + 0.016), metal);
   }
   if (body.lever) b.add(rod(V(body.lever[0], body.lever[1] + 0.02, front + 0.012), V(body.lever[0] + 0.008, body.lever[1] - 0.012, front + 0.03), 0.006), metal);
-  b.add(sphere(V(0, spans(poly, 0, 0.001)[0] ?? Math.min(...poly.map(([, y]) => y)), 0), 0.014, 0.014, 0.014, 6, 4), metal); // ストラップの留め具
+  // ストラップの留め具。胴の下の縁に付ける。下の中央がえぐれた形は、左の羽の先
+  const lowest = poly.reduce((low, q) => (q[1] < low[1] ? q : low));
+  const under = spans(poly, 0, 0.001)[0] ?? lowest[1];
+  const [pinX, pinY] = under - lowest[1] > 0.02 ? poly.reduce((low, q) => (q[0] < 0 && q[1] < low[1] ? q : low), [0, Infinity]) : [0, under];
+  b.add(sphere(V(pinX, pinY, 0), 0.014, 0.014, 0.014, 6, 4), metal);
   const c = body.curves;
   const u = c ? c.scale / 1000 : 0;
   /** 曲線の絵の四角 [左, 上, 幅, 高さ, 傾き] を、両端の丸い板にして置く */
@@ -1197,6 +1208,15 @@ export function createMicStand() {
   const b = builder();
   b.add(cylinder(0.14, 0.15, 0.025, V(0, 0.012, 0), 16), DARK);
   b.add(rod(V(0, 0, 0), V(0, 0.92, -0.05), 0.012), METAL);
+  return meshOf(b);
+}
+/** 足元 base から立ち、上で tip（マイクの位置）へ腕を伸ばすスタンド */
+export function createMicBoom(base, tip) {
+  const b = builder();
+  const joint = V(base.x, tip.y - 0.12, base.z);
+  b.add(cylinder(0.11, 0.12, 0.025, V(base.x, 0.012, base.z), 16), DARK);
+  b.add(rod(base, joint, 0.012), METAL);
+  b.add(rod(joint, V(tip.x, tip.y - 0.11, tip.z + 0.02), 0.011), METAL);
   return meshOf(b);
 }
 export function createMic() {
