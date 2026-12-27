@@ -48,12 +48,18 @@ render_header('ナンプレ', 'tools');
             <button type="button" class="icon-btn icon-btn--lg" data-act="hint" aria-label="ヒント" title="ヒント"><?= icon('lightbulb') ?></button>
             <button type="button" class="icon-btn icon-btn--lg" data-act="sound" aria-label="効果音" title="効果音" aria-pressed="true"><?= icon('volume_up') ?></button>
         </div>
-        <div class="nanpure-hint" data-hint role="status" hidden>
-            <p data-hint-text></p>
-            <button type="button" class="icon-btn" data-act="hint-back" aria-label="前へ" title="前へ"><?= icon('chevron_left') ?></button>
-            <span data-hint-page></span>
-            <button type="button" class="icon-btn" data-act="hint-next" aria-label="次へ" title="次へ"><?= icon('chevron_right') ?></button>
-        </div>
+        <dialog class="modal nanpure-hint" data-hint aria-label="ヒント">
+            <div class="modal__body">
+                <div class="nanpure-mini" data-hint-board aria-hidden="true"></div>
+                <p data-hint-text aria-live="polite"></p>
+                <div class="nanpure-hint__nav">
+                    <button type="button" class="icon-btn icon-btn--lg" data-act="hint-back" aria-label="前へ" title="前へ"><?= icon('chevron_left') ?></button>
+                    <span data-hint-page></span>
+                    <button type="button" class="icon-btn icon-btn--lg" data-act="hint-next" aria-label="次へ" title="次へ"><?= icon('chevron_right') ?></button>
+                    <button type="button" class="icon-btn icon-btn--lg nanpure-hint__close" data-act="hint-close" aria-label="閉じる" title="閉じる"><?= icon('close') ?></button>
+                </div>
+            </div>
+        </dialog>
         <div class="nanpure-pad" data-pad>
             <?php for ($n = 1; $n <= 9; $n++): ?>
                 <button type="button" class="nanpure-num" data-n="<?= $n ?>" aria-pressed="false"><?= $n ?><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16" pathLength="100"/></svg></button>

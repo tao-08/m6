@@ -23,6 +23,14 @@
   const startBtn = $('[data-act="start"]');
   const memoBtn = $('[data-act="memo"]');
   const resultBox = $('[data-result]');
+  const hintBox = $('[data-hint]');
+  const mini = Array.from({ length: 81 }, () => document.createElement('div'));
+  // 説明の「○行○列」を数えなくて済むように、盤の上と左に番号を出す（nanpure.css）
+  mini.forEach((c, i) => {
+    if (i < 9) c.dataset.col = String(i + 1);
+    if (i % 9 === 0) c.dataset.row = String(i / 9 + 1);
+  });
+  $('[data-hint-board]').append(...mini);
   const rankBox = document.getElementById('nanpure-ranking');
   const nums = [...pad.querySelectorAll('.nanpure-num')];
   const hearts = [...app.querySelectorAll('[data-lives] .icon')];
@@ -212,12 +220,11 @@
     $('[data-act="erase"]').disabled = !playing();
   }
 
-  /** ヒントの説明と、盤で見る場所。最後の段は答えのマスを目立たせる */
+  /** ヒントの図解（モーダル）と、盤で見る場所。最後の段は答えのマスを目立たせる */
   function paintHint() {
     const hint = playing() ? g.hint : null;
-    $('[data-hint]').hidden = !hint;
-    $('[data-act="hint"]').disabled = !playing() || !!hint || g.lives < 1;
-    if (!hint) return;
+    $('[data-act="hint"]').disabled = !playing() || (!hint && g.lives < 1);
+    if (!hint) { if (hintBox.open) hintBox.close(); return; }
     const last = hint.steps.length - 1;
     const step = hint.steps[hintStep];
     $('[data-hint-text]').textContent = step.text;
@@ -225,6 +232,41 @@
     $('[data-act="hint-back"]').disabled = hintStep === 0;
     $('[data-act="hint-next"]').disabled = hintStep === last;
     step.cells.forEach((i) => cells[i].classList.add(hintStep === last ? 'is-hint-target' : 'is-hint'));
+    paintMini(hint, step);
+  }
+
+  /** 図解の盤。候補は小さい数字、消すものは取り消し線、入らないマスは × */
+  function paintMini(hint, step) {
+    const remove = step.remove || [];
+    mini.forEach((c, i) => {
+      const n = hint.board[i];
+      const cand = step.cand?.[i];
+      const cut = remove.filter((r) => r[0] === i).map((r) => r[1]);
+      c.className = '';
+      c.classList.toggle('is-look', step.cells.includes(i));
+      c.classList.toggle('is-cut', cut.length > 0 && !step.cells.includes(i));
+      c.classList.toggle('is-answer', !!step.answer && i === hint.cell);
+      if (step.answer && i === hint.cell) c.textContent = String(hint.n);
+      else if (cand) {
+        const box = document.createElement('span');
+        box.className = 'nanpure-mini__cand';
+        for (let m = 1; m <= 9; m++) {
+          const s = document.createElement('span');
+          if (cand.includes(m)) { s.textContent = String(m); s.classList.toggle('is-struck', cut.includes(m)); }
+          box.append(s);
+        }
+        c.replaceChildren(box);
+      } else {
+        const cross = step.cross?.includes(i);
+        c.textContent = n ? String(n) : (cross ? '×' : '');
+        c.classList.toggle('is-cross', !!cross);
+      }
+    });
+  }
+
+  function openHint() {
+    paint();
+    if (g.hint && !hintBox.open) hintBox.showModal();
   }
 
   /** ハートを使ってヒントをもらう。残り 1 個のときは半分だけ使う */
@@ -234,7 +276,8 @@
     enqueue(async () => {
       if (g.game !== game || g.over) return;
       apply(await post({ action: 'hint', game, board: vals.map((n, i) => g.puzzle[i] || n) }));
-      $('[data-hint]').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      hintStep = 0;
+      openHint();
     });
   }
 
@@ -471,8 +514,10 @@
     if (b) pressNumber(Number(b.dataset.n));
   });
 
+  hintBox.addEventListener('click', (e) => { if (e.target === hintBox) hintBox.close(); }); // 外側を押したら閉じる
+
   app.addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || hintBox.open) return;
     skipClick = false;
     if (e.key >= '1' && e.key <= '9') pressNumber(Number(e.key));
     else if (e.key === 'Backspace' || e.key === 'Delete') erase();
@@ -522,7 +567,8 @@
     else if (act === 'undo') travel(undos, redos);
     else if (act === 'redo') travel(redos, undos);
     else if (act === 'erase') erase();
-    else if (act === 'hint') askHint();
+    else if (act === 'hint') { if (g?.hint) openHint(); else askHint(); }
+    else if (act === 'hint-close') hintBox.close();
     else if (act === 'hint-back') { hintStep--; paint(); }
     else if (act === 'hint-next') { hintStep++; paint(); }
     else if (act === 'memo') { memoMode = !memoMode; paint(); }

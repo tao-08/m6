@@ -51,8 +51,26 @@
 /* ヒントで見る場所と、答えのマス */
 .nanpure-cell.is-hint { background: color-mix(in srgb, var(--headliner) 18%, var(--surface)); }
 .nanpure-cell.is-hint-target { background: color-mix(in srgb, var(--headliner) 45%, var(--surface)); box-shadow: inset 0 0 0 3px var(--headliner); }
-.nanpure-hint { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; font-variant-numeric: tabular-nums; }
-.nanpure-hint p { flex-basis: 100%; margin: 0; text-align: center; font-weight: 700; }
+/* ヒントの図解（モーダル） */
+.nanpure-hint .modal__body { display: grid; gap: 12px; }
+.nanpure-hint p { margin: 0; min-height: 4.8em; font-weight: 700; }
+.nanpure-hint__nav { display: flex; align-items: center; justify-content: center; gap: 12px; font-variant-numeric: tabular-nums; }
+.nanpure-hint__close { margin-left: auto; }
+.nanpure-mini { container-type: inline-size; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); border: 2px solid var(--text); margin: 14px 0 0 14px; }
+.nanpure-mini > [data-col]::before, .nanpure-mini > [data-row]::after { position: absolute; color: var(--muted); font: 600 var(--fs-2xs)/1 var(--font); }
+.nanpure-mini > [data-col]::before { content: attr(data-col); bottom: calc(100% + 5px); }
+.nanpure-mini > [data-row]::after { content: attr(data-row); right: calc(100% + 6px); }
+.nanpure-mini > div { position: relative; aspect-ratio: 1; display: grid; place-items: center; min-width: 0; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); font: 700 var(--fs-md)/1 var(--font); font-size: clamp(12px, 6cqw, 22px); }
+.nanpure-mini > div:nth-child(9n) { border-right: 0; }
+.nanpure-mini > div:nth-child(n+73) { border-bottom: 0; }
+.nanpure-mini > div:nth-child(3n):not(:nth-child(9n)) { border-right: 2px solid var(--text); }
+.nanpure-mini > div:nth-child(n+19):nth-child(-n+27), .nanpure-mini > div:nth-child(n+46):nth-child(-n+54) { border-bottom: 2px solid var(--text); }
+.nanpure-mini > .is-look { background: color-mix(in srgb, var(--headliner) 20%, var(--surface)); }
+.nanpure-mini > .is-cut { background: color-mix(in srgb, var(--danger) 14%, var(--surface)); }
+.nanpure-mini > .is-cross { color: var(--danger); }
+.nanpure-mini > .is-answer { background: var(--headliner); color: var(--surface); font-weight: 900; }
+.nanpure-mini__cand { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: center; width: 100%; height: 100%; font: 700 clamp(7px, 2.6cqw, 11px)/1 var(--font); }
+.nanpure-mini__cand .is-struck { color: var(--danger); text-decoration: line-through; }
 /* 赤枠はメモの強調などの中身より前に重ねる */
 .nanpure-cell.is-selected::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 2px var(--accent); pointer-events: none; }
 .nanpure-cell.is-wrong { color: var(--danger); }
