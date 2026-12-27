@@ -650,22 +650,39 @@ function torso(add, p, skin, top, bottom) {
     add(lathe(TORSO, 18, 0.76), WHITE, { bone });
     add(lathe(grow(1.07).slice(1, 7), 20, 0.8, 24 * DEG, 312 * DEG), top, { bone });
     for (const s of [-1, 1]) add(tube([V(s * 0.055, 0.855, 0.075), V(s * 0.085, 0.72, 0.148), V(s * 0.08, 0.56, 0.158), V(s * 0.084, 0.4, 0.162)], 0.016), darker(top, 0.25), { bone });
-  } else if (p.top === 14 || p.top === 16) { // カーディガン・テーラードジャケット
-    const jacket = p.top === 16;
-    const deep = jacket ? 0.6 : 0.66;
-    const k = jacket ? 1.09 : 1.06;
+  } else if (p.top === 14) { // カーディガン
+    const k = 1.06;
+    const deep = 0.66;
     const open = vest(add, top, k, deep, bone);
-    const trim = darker(top, jacket ? 0.22 : 0.16);
+    const trim = darker(top, 0.16);
+    for (const s of [-1, 1]) add(tube([0.845, 0.78, 0.72, deep + 0.01].map((y) => front(s * open(y), y, k, 0.006)), 0.013, false, 12), trim, { bone });
+    add(tube([deep + 0.01, 0.55, 0.47, 0.395].map((y) => front(0, y, k, 0.002)), 0.013, false, 10), trim, { bone });
+    for (const y of [0.63, 0.56, 0.49, 0.42]) add(sphere(front(0, y, k, 0.014), 0.014, 0.014, 0.007, 8, 5), darker(top, 0.5), { bone });
+  } else if (p.top === 16) { // テーラードジャケット。ボタンを留めずに羽織る
+    const k = 1.1;
+    const trim = darker(top, 0.24);
+    const gap = 25 * DEG;
+    /** 前の合わせの線。a = 正面からの角度 */
+    const edge = (y, a, out = 0) => { const r = bodyRadius(y) * k + out; return V(Math.sin(a) * r, y, Math.cos(a) * r * 0.8); };
+    add(lathe(TORSO, 18, 0.76), WHITE, { bone });
+    add(lathe(bodyRows(k, 0.365, 0.85, 8), 28, 0.8, gap, 310 * DEG), top, { bone });
     for (const s of [-1, 1]) {
-      const edge = [0.845, 0.78, 0.72, deep + 0.01].map((y) => front(s * open(y), y, k, 0.006));
-      if (jacket) { // えり
-        add(slab(outline([[0, 0.1], [s * 0.052, 0.03], [s * 0.03, 0.012], [s * 0.056, -0.004], [0, -0.13]]), 0.014).rotateX(-0.14).translate(s * 0.048, 0.735, 0.146), trim, { bone });
-        add(slab(outline([[-0.03, 0], [0.03, 0], [0.03, -0.012], [-0.03, -0.012]]), 0.012).translate(s * 0.105, 0.5, 0.135), trim, { bone }); // ポケット
-      }
-      add(tube(edge, jacket ? 0.011 : 0.013, false, 12), trim, { bone });
+      add(tube([0.845, 0.74, 0.62, 0.5, 0.37].map((y) => edge(y, s * gap)), 0.011, false, 14), trim, { bone });
+      // えり。合わせの線から外へ折り返し、途中に切れ込みを入れる
+      const lapel = [[0.84, 20], [0.765, 27], [0.752, 15], [0.735, 34], [0.67, 26], [0.545, 0]];
+      // 胴の丸みに沿うように、横にも縦にも細かく割る
+      const across = 6;
+      const rowsOf = lapel.slice(1).flatMap(([y1, d1], i) => [0, 0.34, 0.67].map((t) => [lerp(lapel[i][0], y1, t), lerp(lapel[i][1], d1, t)])).concat([lapel[lapel.length - 1]]);
+      const g = new THREE.BufferGeometry().setFromPoints(rowsOf.flatMap(([y, d]) => Array.from({ length: across + 1 }, (_, j) => edge(y, s * (gap + d * DEG * j / across), 0.013))));
+      const w = across + 1;
+      g.setIndex(rowsOf.slice(1).flatMap((_, i) => Array.from({ length: across }, (__, j) => {
+        const q = i * w + j;
+        return s > 0 ? [q, q + w, q + 1, q + 1, q + w, q + w + 1] : [q, q + 1, q + w, q + 1, q + w + 1, q + w];
+      }).flat()));
+      add(g, trim, { bone });
+      add(box(0.062, 0.016, 0.012).rotateY(s * 0.85).translate(...edge(0.5, s * 52 * DEG, 0.004).toArray()), trim, { bone }); // ポケット
     }
-    add(tube([deep + 0.01, 0.55, 0.47, 0.395].map((y) => front(0, y, k, 0.002)), jacket ? 0.005 : 0.013, false, 10), trim, { bone });
-    for (const y of jacket ? [0.565, 0.49] : [0.63, 0.56, 0.49, 0.42]) add(sphere(front(jacket ? 0.022 : 0, y, k, 0.014), 0.014, 0.014, 0.007, 8, 5), darker(top, 0.5), { bone });
+    for (const y of [0.54, 0.47]) add(sphere(edge(y, gap + 7 * DEG, 0.006), 0.014, 0.014, 0.009, 8, 5), darker(top, 0.55), { bone });
   } else if (p.top === 15) { // 前を開けた長いカーディガン
     add(lathe(TORSO, 18, 0.76), WHITE, { bone });
     add(lathe(grow(1.08).slice(2, 7), 24, 0.8, 26 * DEG, 308 * DEG), top, { bone });
