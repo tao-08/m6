@@ -593,7 +593,8 @@ let generation = 0;
 let dragging = false;
 let closeUp = false; // 金具やピックガードを選ぶ間は楽器に寄る
 
-const allowed = (key) => !((key === 'gtArm' || key === 'gtLine') && edit.parts.gtShape === FaceParts.ACOUSTIC) && !(key === 'baLine' && edit.parts.baShape === FaceParts.VIOLIN);
+const allowed = (key) => !((key === 'gtArm' || key === 'gtLine') && edit.parts.gtShape === FaceParts.ACOUSTIC) && !(key === 'baLine' && edit.parts.baShape === FaceParts.VIOLIN)
+  && !(key.endsWith('FHole') && !FaceParts.F_HOLES[`${key.slice(0, 2)}Shape`].includes(edit.parts[`${key.slice(0, 2)}Shape`]));
 
 function instrumentGroups() {
   const pre = instrument;
@@ -622,7 +623,7 @@ function instrumentGroups() {
       // 「なし」の見本は斜めの線
       { ...colors(`${pre}Bind`, 'バインディング', ['linear-gradient(45deg, #fff 45%, #d13f3c 45% 55%, #fff 55%)', '#ffffff', '#f1e3bd', '#1b1b20']), names: ['なし', '白', 'クリーム', '黒'], close: true },
       { ...colors(`${pre}Metal`, 'パーツの色', METALS.map((m) => m[0])), names: METALS.map((m) => m[1]), close: true },
-      toggle('Grain', '杢目'), toggle('Natural', 'ナチュラル'), toggle('Line', 'ライン'), pre === 'gt' && toggle('Arm', 'アーム'),
+      toggle('Grain', '杢目'), toggle('Natural', 'ナチュラル'), toggle('Line', 'ライン'), toggle('FHole', 'f字孔'), pre === 'gt' && toggle('Arm', 'アーム'),
     ].filter(Boolean),
   }];
 }

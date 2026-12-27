@@ -37,12 +37,12 @@ const el = (tag, attrs = {}, ...children) => {
 let instrument = 'gt';
 let parts = FaceParts.normalize({});
 let screws = false; // このページだけの項目。コレクションには保存しない
-let fHoles = false; // 同上
 const touched = new Set();
 
 const isHidden = (key, val) => (FaceParts.HIDDEN_SHAPES?.[key] || []).includes(val);
 const allowed = (key) => !((key === 'gtArm' || key === 'gtLine') && parts.gtShape === FaceParts.ACOUSTIC)
-  && !(key === 'baLine' && parts.baShape === FaceParts.VIOLIN);
+  && !(key === 'baLine' && parts.baShape === FaceParts.VIOLIN)
+  && !(key.endsWith('FHole') && !FaceParts.F_HOLES[`${key.slice(0, 2)}Shape`].includes(parts[`${key.slice(0, 2)}Shape`]));
 
 /* ----- 3D 表示（Three.js） ----- */
 let renderer = null;
@@ -115,7 +115,7 @@ function rebuildMesh() {
     holder.remove(currentObj);
     Items.disposeItem(currentObj);
   }
-  currentObj = buildInstrument(instrument, { ...parts, screws, fHoles }, 3);
+  currentObj = buildInstrument(instrument, { ...parts, screws }, 3);
   holder.add(currentObj);
   baseOrbit.dist = Math.max(0.9, currentObj.userData.fit * 2.15);
   if (orbit.dist === 1.55) orbit.dist = baseOrbit.dist;
@@ -226,6 +226,7 @@ function randomize() {
     [`${pre}Grain`]: pick(`${pre}Grain`),
     [`${pre}Natural`]: pick(`${pre}Natural`),
     [`${pre}Line`]: pick(`${pre}Line`),
+    [`${pre}FHole`]: pick(`${pre}FHole`),
   };
   if (pre === 'gt') changes.gtArm = pick('gtArm');
   setParts(changes);
@@ -335,6 +336,7 @@ function renderPanel() {
     ['Grain', '杢目'],
     ['Natural', 'ナチュラル'],
     ['Line', 'ライン'],
+    ['FHole', 'f字孔'],
     ...(pre === 'gt' ? [['Arm', 'アーム']] : []),
   ].filter(([name]) => allowed(pre + name)).map(([name, label]) => {
     const key = pre + name;
@@ -348,12 +350,6 @@ function renderPanel() {
     input.checked = screws;
     input.addEventListener('change', () => { screws = input.checked; rebuildMesh(); });
     toggles.push(el('label', { class: 'isim-toggle' }, input, el('span', { text: 'ネジ' })));
-  }
-  if (Items.hasFHoles(parts, pre)) {
-    const input = el('input', { type: 'checkbox' });
-    input.checked = fHoles;
-    input.addEventListener('change', () => { fHoles = input.checked; rebuildMesh(); });
-    toggles.push(el('label', { class: 'isim-toggle' }, input, el('span', { text: 'f字孔' })));
   }
   panelEl.replaceChildren(
     shapeGroup('シェイプ', `${pre}Shape`),

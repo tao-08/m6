@@ -277,7 +277,7 @@ const GUITARS = [
       scale: 0.73,
       body: 'M -34 -234 C -40 -214 -50 -208 -67 -208 C -104 -208 -96 -262 -130 -262 C -154 -262 -171 -234 -171 -200 C -171 -155 -134 -130 -134 -88 C -134 -42 -235 -5 -235 95 C -235 210 -125 293 0 293 C 125 293 238 210 238 93 C 238 -5 135 -48 135 -95 C 135 -132 170 -155 170 -202 C 170 -236 154 -264 128 -264 C 96 -264 106 -210 70 -210 C 50 -210 40 -216 33 -234 Z',
       // f の形の穴（胴の上、ピックガードの下）
-      soundHoles: {
+      fHoles: {
         paths: ['M -92 -51 C -112 -50 -122 -22 -127 -4 C -130 8 -137 14 -145 18 C -141 34 -142 52 -148 72 C -151 84 -157 92 -162 94 L -160 110 C -146 108 -142 84 -133 62 C -129 50 -124 42 -117 36 C -120 22 -120 8 -115 -10 C -111 -26 -104 -36 -94 -40 Z',
           'M 95 -51 C 115 -50 125 -22 130 -4 C 133 8 140 14 148 18 C 144 34 145 52 151 72 C 154 84 160 92 165 94 L 163 110 C 149 108 145 84 136 62 C 132 50 127 42 120 36 C 123 22 123 8 118 -10 C 114 -26 107 -36 97 -40 Z'],
         dots: [[-92, -44, 7], [-171, 103, 11], [95, -44, 7], [174, 103, 11]],
@@ -995,7 +995,7 @@ function stringed(p, bass, detail = 1) {
     b.add(circle(0.068, 0, 0.0, front + 0.009, 20), '#c9a06a');
     b.add(circle(0.056, 0, 0.0, front + 0.01, 20), DARK);
   }
-  const holes = body.curves?.soundHoles || (p.fHoles && body.curves?.fHoles); // fHoles は楽器シミュレーターで選んだときだけ。保存する項目ではない
+  const holes = p[`${pre}FHole`] && body.curves?.fHoles;
   if (holes) {
     const k = body.curves.scale;
     const z = front + 0.0028; // ふくらんだ胴でも、一番高い所より上に置く
@@ -1029,7 +1029,8 @@ function stringed(p, bass, detail = 1) {
     const sameGuard = guardIdx !== TORTOISE && guardIdx !== PEARL && guardColor.toLowerCase() !== '#f4f2ee'
       && (guardColor.toLowerCase() === color.toLowerCase() || (!BURSTS[index] && COLORS[index]?.toLowerCase() === guardColor.toLowerCase()));
     if ((body.curves?.guardLine && guardIdx === 1) || sameGuard) b.add(band(rimline(), 0.0028, front + 0.0114), body.curves?.guardLine || '#f4f2ee');
-    if (p[`${pre}GuardColor`] === PEARL) { // 縁の細い白と黒
+    if (guardIdx === TORTOISE) b.add(band(rimline(), 0.0028, front + 0.0118), '#f4f2ee'); // 縁の細い白
+    if (guardIdx === PEARL) { // 縁の細い白と黒
       b.add(band(rimline(), 0.0038, front + 0.0118), '#ffffff');
       b.add(band(rimline(), 0.0015, front + 0.0121), '#2b2b30');
     }
@@ -1289,8 +1290,8 @@ function stringed(p, bass, detail = 1) {
 }
 /** ネジを描けるギターか（形とピックガードの組み合わせで決まる） */
 export const hasScrews = (p) => p.gtGuard === 1 && Boolean(GUITARS[p.gtShape].curves?.smallGuard);
-/** f字孔のあり・なしを選べる形か。pre = 'gt' | 'ba' */
-export const hasFHoles = (p, pre) => Boolean((pre === 'ba' ? BASSES : GUITARS)[p[`${pre}Shape`]].curves?.fHoles);
+/** f字孔の絵がある形の番号（tests/face_model.test.mjs が FaceParts.F_HOLES と比べる）。pre = 'gt' | 'ba' */
+export const fHoleShapes = (pre) => (pre === 'ba' ? BASSES : GUITARS).flatMap((body, i) => (body.curves?.fHoles ? [i] : []));
 /** detail = 2 は大きく映すとき（曲線と表の網目を細かくする） */
 export const createGuitar = (p, detail) => stringed(p, false, detail);
 export const createBass = (p, detail) => stringed(p, true, detail);
