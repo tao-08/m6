@@ -116,6 +116,26 @@ function nanpure_generate(int $clues): array
     return $best;
 }
 
+/* 一時停止: 止まっている間は時間に数えない。$g はセッションのゲーム */
+function nanpure_elapsed(array $g, float $now): float
+{
+    return round(($g['paused_at'] ?? $now) - $g['started_at'], 1);
+}
+
+function nanpure_pause(array &$g, float $now): void
+{
+    $g['paused_at'] ??= $now;
+}
+
+function nanpure_resume(array &$g, float $now): void
+{
+    if (($g['paused_at'] ?? null) !== null) {
+        $g['started_at'] += $now - $g['paused_at'];
+        $g['paused_at'] = null;
+        $g['seen'] = $now; // 止まっていた分は、遊んだ時間にも入れない
+    }
+}
+
 /** 目安ちょうどで ref、速いほど増えて最大 2 倍。$hearts（残ったハート）の分を足す */
 function nanpure_score(int $level, float $seconds, float $hearts = 0): int
 {

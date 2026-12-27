@@ -46,6 +46,7 @@
   let memoMode = false;
   let fixed = 0;           // 長押しで固定した数字（0 = 固定していない）
   let failed = false;
+  let paused = false;
   let bonusTimers = [];
   let hintStep = 0;        // ヒントの何段目を見ているか
   let queue = Promise.resolve();
@@ -65,6 +66,7 @@
   const post = (body) => apiPost('api_nanpure.php', body, '送信できませんでした');
   const level = () => Number(levels.querySelector('input:checked').value);
   const playing = () => !!g && !g.over;
+  const active = () => playing() && !paused; // 盤を操作できる
   const row = (i) => Math.floor(i / 9);
   const col = (i) => i % 9;
   const isPeer = (a, b) => row(a) === row(b) || col(a) === col(b)
@@ -215,15 +217,23 @@
       h.classList.toggle('is-half', i < lives && i + 1 > lives);
     });
     $('[data-lives]').setAttribute('aria-label', `残りのハート ${lives}`);
-    $('[data-act="undo"]').disabled = !playing() || !undos.length;
-    $('[data-act="redo"]').disabled = !playing() || !redos.length;
-    $('[data-act="erase"]').disabled = !playing();
+    $('[data-act="undo"]').disabled = !active() || !undos.length;
+    $('[data-act="redo"]').disabled = !active() || !redos.length;
+    $('[data-act="erase"]').disabled = !active();
+    board.classList.toggle('is-paused', paused);
+    board.inert = paused;
+    $('[data-act="resume"]').hidden = !paused;
+    const pauseBtn = $('[data-act="pause"]');
+    pauseBtn.disabled = !playing();
+    pauseBtn.querySelector('.icon').textContent = paused ? 'play_arrow' : 'pause';
+    pauseBtn.title = paused ? '再開' : '一時停止';
+    pauseBtn.setAttribute('aria-label', pauseBtn.title);
   }
 
   /** ヒントの図解（モーダル）と、盤で見る場所。最後の段は答えのマスを目立たせる */
   function paintHint() {
-    const hint = playing() ? g.hint : null;
-    $('[data-act="hint"]').disabled = !playing() || (!hint && g.lives < 1);
+    const hint = active() ? g.hint : null;
+    $('[data-act="hint"]').disabled = !active() || (!hint && g.lives < 1);
     if (!hint) { if (hintBox.open) hintBox.close(); return; }
     const last = hint.steps.length - 1;
     const step = hint.steps[hintStep];
@@ -273,10 +283,10 @@
 
   /** ハートを使ってヒントをもらう。残り 1 個のときは半分だけ使う */
   async function askHint() {
-    if (!playing() || g.hint || g.lives < 1 || !await askYesNo(`ハートを${g.lives > 1 ? 1 : 0.5}個使ってヒントを表示しますか？`)) return;
+    if (!active() || g.hint || g.lives < 1 || !await askYesNo(`ハートを${g.lives > 1 ? 1 : 0.5}個使ってヒントを表示しますか？`)) return;
     const game = g.game;
     enqueue(async () => {
-      if (g.game !== game || g.over) return;
+      if (g.game !== game || !active()) return;
       apply(await post({ action: 'hint', game, board: vals.map((n, i) => g.puzzle[i] || n) }));
       hintStep = 0;
       openHint();
@@ -300,8 +310,8 @@
     clearInterval(clock);
     t0 = performance.now() - view.seconds * 1000;
     tick();
-    if (!view.over) clock = setInterval(tick, 250);
-    else showResult();
+    if (view.over) { paused = false; showResult(); }
+    else if (!paused) clock = setInterval(tick, 250);
     startBtn.hidden = true;
     paint();
   }
@@ -321,6 +331,7 @@
       selected = null;
       fixed = 0;
     }
+    paused = !!view.paused;
     done = null;
     resultBox.hidden = true;
     stopBonus();
@@ -375,6 +386,34 @@
     }, BONUS_WAIT_MS + k * BONUS_STEP_MS));
   }
 
+  /* ---------- 一時停止 ---------- */
+  /** 返事を待たずに隠す。ページを離れる途中でも届くように、列に並べず keepalive で送る */
+  function pause() {
+    if (!active()) return;
+    paused = true;
+    clearInterval(clock);
+    cancelHold();
+    paint();
+    const game = g.game;
+    apiPost('api_nanpure.php', { action: 'pause', game }, '', { keepalive: true })
+      .then((view) => { if (g.game === game && paused) apply(view); })
+      .catch(() => { /* 届かなければ時間は進むが、再開すれば正しい表示に戻る */ });
+  }
+
+  function resume() {
+    if (!paused) return;
+    const game = g.game;
+    enqueue(async () => {
+      if (g.game !== game || !paused) return;
+      const view = await post({ action: 'resume', game });
+      paused = false;
+      apply(view);
+    });
+  }
+
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  window.addEventListener('pagehide', pause);
+
   /* ---------- 盤の操作 ---------- */
   /** 盤の内容を送る。cell を付けると、その数字の正誤も調べる */
   function send(cell) {
@@ -425,7 +464,7 @@
   }
 
   function input(i, n) {
-    if (!playing() || g.puzzle[i] || solved.has(i)) return;
+    if (!active() || g.puzzle[i] || solved.has(i)) return;
     if (memoMode) {
       if (!vals[i]) { change(() => { memos[i] ^= 1 << n; }); play('memo'); }
       return;
@@ -444,13 +483,13 @@
 
   function erase() {
     const i = selected;
-    if (!playing() || i === null || g.puzzle[i] || solved.has(i) || pending.has(`${i}:${vals[i]}`) || (!vals[i] && !memos[i])) return;
+    if (!active() || i === null || g.puzzle[i] || solved.has(i) || pending.has(`${i}:${vals[i]}`) || (!vals[i] && !memos[i])) return;
     change(() => { vals[i] = 0; memos[i] = 0; });
     play('erase');
   }
 
   function travel(from, to) {
-    if (!playing() || !from.length) return;
+    if (!active() || !from.length) return;
     to.push(snapshot());
     ({ vals, memos } = from.pop());
     paint();
@@ -463,7 +502,7 @@
 
   board.addEventListener('click', (e) => {
     const b = e.target.closest('.nanpure-cell');
-    if (!b || !g) return;
+    if (!b || !g || paused) return;
     selected = Number(b.dataset.i);
     paint();
     if (fixed) input(selected, fixed);
@@ -485,7 +524,7 @@
     cancelHold();
     skipClick = false;
     const b = e.target.closest('.nanpure-num');
-    if (!b || b.disabled || e.button !== 0 || !playing()) return;
+    if (!b || b.disabled || e.button !== 0 || !active()) return;
     unlock();
     holding = b;
     b.classList.add('is-holding');
@@ -501,7 +540,7 @@
   pad.addEventListener('contextmenu', (e) => e.preventDefault());
 
   function pressNumber(n) {
-    if (!playing() || done?.has(n)) return;
+    if (!active() || done?.has(n)) return;
     if (fixed) {
       fixed = fixed === n ? 0 : n;
       paint();
@@ -571,6 +610,8 @@
     else if (act === 'erase') erase();
     else if (act === 'hint') { if (g?.hint) openHint(); else askHint(); }
     else if (act === 'hint-close') hintBox.close();
+    else if (act === 'pause') { if (paused) resume(); else pause(); }
+    else if (act === 'resume') resume();
     else if (act === 'hint-back') { hintStep--; paint(); }
     else if (act === 'hint-next') { hintStep++; paint(); }
     else if (act === 'memo') { memoMode = !memoMode; paint(); }

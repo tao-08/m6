@@ -89,3 +89,11 @@ for ($t = 0; $t < 20; $t++) {
     }
 }
 check('ヒント: 鬼むずでも消す数字は正しい', $safe, true);
+
+$g = ['started_at' => 100.0];
+nanpure_pause($g, 130.0);
+nanpure_pause($g, 150.0);
+check('一時停止: 止まっている間は時間が進まない', nanpure_elapsed($g, 500.0), 30.0);
+nanpure_resume($g, 190.0);
+nanpure_resume($g, 195.0);
+check('一時停止: 再開すると続きから数える', nanpure_elapsed($g, 200.0), 40.0);

@@ -36,9 +36,13 @@ render_header('ナンプレ', 'tools');
                 <?= str_repeat(icon('favorite'), NANPURE_LIVES) ?>
             </span>
             <span aria-label="経過秒"><?= icon('timer') ?><b data-time>0</b></span>
+            <button type="button" class="icon-btn icon-btn--lg" data-act="pause" aria-label="一時停止" title="一時停止"><?= icon('pause') ?></button>
             <button type="button" class="icon-btn icon-btn--lg" data-act="restart" aria-label="新しい問題" title="新しい問題"><?= icon('restart_alt') ?></button>
         </div>
-        <div class="nanpure-board" data-board></div>
+        <div class="nanpure-stage">
+            <div class="nanpure-board" data-board></div>
+            <button type="button" class="btn btn--primary solo-big" data-act="resume" hidden><?= icon('play_arrow') ?> 再開</button>
+        </div>
         <button type="button" class="btn btn--primary solo-big" data-act="start" hidden>はじめる</button>
         <div class="nanpure-tools">
             <button type="button" class="icon-btn icon-btn--lg" data-act="undo" aria-label="元に戻す" title="元に戻す"><?= icon('undo') ?></button>

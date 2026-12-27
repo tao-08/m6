@@ -22,6 +22,11 @@
   user-select: none;
   -webkit-user-select: none;
 }
+/* 一時停止中は盤を読めなくして、上に再開ボタンを重ねる */
+.nanpure-stage { display: grid; }
+.nanpure-stage > * { grid-area: 1 / 1; }
+.nanpure-stage > [data-act="resume"] { place-self: center; z-index: 2; }
+.nanpure-board.is-paused { filter: blur(12px); }
 /* メモモード中は外枠を赤くする */
 .nanpure-board.is-memo { border-color: var(--accent); box-shadow: var(--ring); }
 .nanpure-cell {

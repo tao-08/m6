@@ -11,8 +11,9 @@
  *    put   {game, board: [81], cell?} … cell の数字が違えばハートが減る（やり直しは cell を送らない）。
  *                                     board が答えと同じならクリア → view + wrong
  *    hint  {game, board: [81]}      … ハートを 1 個（残り 1 個なら 0.5 個）使って、次の 1 マスの考え方を出す（出ている間は使い直しても減らない） → view
+ *    pause {game} / resume {game}   … 時間を止める・動かす → view
  *    state {}                       → {view: view か null}
- *  view = {game, level, puzzle, lives, seconds, over, result, hint}
+ *  view = {game, level, puzzle, lives, seconds, over, result, hint, paused}
  *    hint = null か {cell, n, steps: [{text, cells}]}。そのマスが正しく埋まると null
  *    result = 終わるまで null。{won, seconds, score, base, best, month_best}。base = ハートのボーナスを足す前の点数
  *    over のときはランキングも足す。勝った返事には、もらったアビー abby: {n, key} も足す
@@ -39,7 +40,8 @@ function nanpure_view(PDO $pdo, int $userId, array $g): array
         'level'   => $g['level'],
         'puzzle'  => $g['puzzle'],
         'lives'   => $g['lives'],
-        'seconds' => $g['over'] ? $g['result']['seconds'] : round(microtime(true) - $g['started_at'], 1),
+        'seconds' => $g['over'] ? $g['result']['seconds'] : nanpure_elapsed($g, microtime(true)),
+        'paused'  => !$g['over'] && ($g['paused_at'] ?? null) !== null,
         'over'    => $g['over'],
         'result'  => $g['result'],
         'hint'    => $g['hint'] ?? null,
@@ -71,6 +73,24 @@ try {
         case 'state':
             $g = $_SESSION['nanpure'] ?? null;
             api_ok(['view' => $g === null ? null : nanpure_view($pdo, $userId, $g)]);
+
+        case 'pause':
+        case 'resume':
+            $g = $_SESSION['nanpure'] ?? null;
+            $id = $body['game'] ?? null;
+            if (!is_array($g) || !is_string($id) || !hash_equals($g['id'], $id)) {
+                fail(400, '最初からやり直してください');
+            }
+            if (!$g['over']) {
+                if ($body['action'] === 'pause') {
+                    play_tick($g, microtime(true));
+                    nanpure_pause($g, microtime(true));
+                } else {
+                    nanpure_resume($g, microtime(true));
+                }
+                $_SESSION['nanpure'] = $g;
+            }
+            api_ok(nanpure_view($pdo, $userId, $g));
 
         case 'hint':
         case 'put':
@@ -113,7 +133,7 @@ try {
             $won = $board === $g['solution'];
             $abby = 0;
             if ($won || $lost) {
-                $seconds = round(microtime(true) - $g['started_at'], 1);
+                $seconds = nanpure_elapsed($g, microtime(true));
                 $score = $won ? nanpure_score($g['level'], $seconds, $g['lives']) : 0;
                 // 保存に失敗したら、状態を進めずエラーにする（セッションはこのあとで書く）
                 [$best, $monthBest] = [false, false];
