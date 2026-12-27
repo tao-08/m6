@@ -50,7 +50,7 @@ for (const [name, extra] of [['立っている', {}], ['眼鏡を上へ大きく
   console.log(`  ok   眼鏡の縁とレンズの中心が合う（${name}）`);
 }
 // ヘッドの色（木・胴と同じ・黒）は、選べる形のすべてで変わる
-const { createGuitar, createBass, hasScrews } = await import('../assets/face_items.js');
+const { createGuitar, createBass, createKeyboard, hasScrews } = await import('../assets/face_items.js');
 for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
   const [min, max] = FaceParts.FIELDS[`${pre}Shape`];
   for (const color of [4, 11]) { // 単色と、縁から色が変わるもの
@@ -77,4 +77,15 @@ assert.ok(size({ ...FaceParts.normalize(jm), screws: true }) > plain, 'ネジが
 for (const other of [{ gtShape: 3, gtGuard: 2 }, { gtShape: 0, gtGuard: 1 }]) assert.equal(hasScrews(FaceParts.normalize(other)), false);
 count++;
 console.log('  ok   ネジはシミュレーターで選んだときだけ描く');
+// 質感（材質の区分）はリアルモードだけ。コレクションは材質1つで、描画の回数を増やさない
+for (const create of [createGuitar, createBass, createKeyboard]) {
+  const p = FaceParts.normalize({});
+  const [toon, real] = [create(p, 2).geometry, create({ ...p, real: true }, 2).geometry];
+  assert.equal(toon.groups.length, 0, 'コレクションの材質が分かれる');
+  assert.equal(toon.userData.finishes, undefined);
+  assert.ok(real.userData.finishes.includes('body') && real.userData.finishes.length <= 5, 'リアルの材質が分かれない');
+  assert.equal(real.groups.reduce((sum, g) => sum + g.count, 0), toon.index.count, 'リアルで面が増減する');
+}
+count++;
+console.log('  ok   リアルモードだけ材質を分ける');
 console.log(`${count} 件成功`);
