@@ -555,6 +555,51 @@ function band(poly, width, z) {
   return g;
 }
 
+/**
+ * フチの外側。胴の面取りと同じ断面をたどり、胴の一番外側まで色を付ける（外に胴の色を残さない）。
+ * points は胴の押し出しと同じ点、flare は外への広がり、thick は面取りの厚み、rim は表の面の高さ
+ */
+function bevelTrim(points, flare, thick, segments, rim) {
+  const pts = points.filter((p, i) => p.distanceTo(points[(i + points.length - 1) % points.length]) > 1e-6);
+  const n = pts.length;
+  const turn = THREE.ShapeUtils.area(pts) > 0 ? 1 : -1;
+  const normals = pts.map((a, i) => {
+    const d = pts[(i + 1) % n].clone().sub(a).normalize();
+    return new THREE.Vector2(d.y * turn, -d.x * turn); // 辺の外向き
+  });
+  const miters = pts.map((_, i) => {
+    const a = normals[(i + n - 1) % n];
+    const b = normals[i];
+    const v = a.clone().add(b).divideScalar(Math.max(0.05, 1 + a.dot(b)));
+    if (v.lengthSq() > 2) v.multiplyScalar(Math.sqrt(2 / v.lengthSq())); // とがった角は伸ばしすぎない
+    return v;
+  });
+  const rings = [];
+  for (let k = 0; k <= segments; k++) {
+    const t = k / segments * PI / 2;
+    rings.push([k ? flare * Math.sin(t) + 0.0008 : -0.0004, rim - thick + thick * Math.cos(t) + (k ? 0.0008 : 0.0026)]); // 内側は表の帯に少し重ねる
+  }
+  rings.push([flare + 0.0008, rim - thick - 0.0015]); // 側面の端まで
+  const at = (i, [off, z]) => V(pts[i].x + miters[i].x * off, pts[i].y + miters[i].y * off, z);
+  const list = [];
+  const triangle = (a, b, c, out) => {
+    const face = b.clone().sub(a).cross(c.clone().sub(a));
+    for (const v of face.dot(out) > 0 ? [a, b, c] : [a, c, b]) list.push(v.x, v.y, v.z);
+  };
+  for (let k = 0; k + 1 < rings.length; k++) {
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      const out = V(normals[i].x, normals[i].y, 1);
+      triangle(at(i, rings[k]), at(j, rings[k]), at(j, rings[k + 1]), out);
+      triangle(at(i, rings[k]), at(j, rings[k + 1]), at(i, rings[k + 1]), out);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
 const inside = (poly, x, y) => {
   let hit = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -616,13 +661,13 @@ function stringed(p, bass, detail = 1) {
   const poly = edge(body);
   const edgeColor = BURSTS[index] ? BURSTS[index][0][1] : color;
   const thick = body.chamfer?.[1] || (body.round ? 0.016 : 0.008); // 面取り
-  const flare = body.chamfer?.[0] || thick * 0.6;
-  if (body.curves) {
-    b.add(new THREE.ExtrudeGeometry(bodyShape(body), { depth, bevelEnabled: true, bevelSize: flare, bevelThickness: thick, bevelSegments: detail, curveSegments: detail > 1 ? 14 : 5 }).translate(0, 0, -depth / 2), edgeColor);
-  } else b.add(slab(bodyShape(body), depth, 0, thick), edgeColor);
+  const flare = body.chamfer?.[0] || thick * (body.curves ? 0.6 : 1); // 面取りが外へ広がる幅
+  const curve = detail > 1 ? 14 : 5;
+  b.add(new THREE.ExtrudeGeometry(bodyShape(body), { depth, bevelEnabled: true, bevelSize: flare, bevelThickness: thick, bevelSegments: detail, curveSegments: curve }).translate(0, 0, -depth / 2), edgeColor);
   // フチ: 0 = なし, 1 = 白, 2 = クリーム（もとからフチのある形はその色）, 3 = 黒
+  // 胴の一番外側から始め、表の面は inner だけ内側まで。ピックガードなどの部品より下に置く
   const bind = p[`${pre}Bind`];
-  const binding = !bind ? 0 : body.binding ? (1 - body.binding[1]) * 0.14 : 0.0055;
+  const inner = !bind ? 0 : Math.max(0.0025, (body.binding ? (1 - body.binding[1]) * 0.14 : 0.0055) - flare);
   const bindColor = [null, '#ffffff', body.binding?.[0] || '#f1e3bd', '#1b1b20'][bind];
   const bursts = BURSTS[index];
   const grain = p[`${pre}Grain`];
@@ -633,7 +678,7 @@ function stringed(p, bass, detail = 1) {
   const stripe = new THREE.Color(light ? '#ffffff' : '#1c0a04');
   const surfaceColor = (x, y) => {
     if (bursts) {
-      const t = (toEdge(poly, x, y) - binding) / 0.1;
+      const t = (toEdge(poly, x, y) - inner) / 0.1;
       const part = Math.max(0, Math.min(stops.length - 1.001, t * (stops.length - 1)));
       const i = Math.floor(part);
       tone.lerpColors(stops[i], stops[i + 1], smooth(part - i));
@@ -645,11 +690,13 @@ function stringed(p, bass, detail = 1) {
     }
     return tone.clone();
   };
-  const height = body.arch ? (x, y) => rim + 0.001 + 0.011 * smooth((toEdge(poly, x, y) - binding) / 0.07) : () => rim + 0.001;
+  const height = body.arch ? (x, y) => rim + 0.001 + 0.011 * smooth((toEdge(poly, x, y) - inner) / 0.07) : () => rim + 0.001;
   const fineness = detail > 1 ? 0.0075 : 0.015;
   if (bursts || grain || body.arch) topFace(b, poly, fineness, height, surfaceColor);
-  if (binding) {
-    b.add(band(body.curves ? curveShape(body.curves.outline, body.curves.scale).getPoints(detail > 1 ? 14 : 8).map((v) => [v.x, v.y]) : poly, binding, rim + 0.0025), bindColor);
+  if (bind) {
+    const points = bodyShape(body).getPoints(curve);
+    b.add(band(points.map((v) => [v.x, v.y]), inner, rim + 0.0025), bindColor);
+    b.add(bevelTrim(points, flare, thick, detail, rim), bindColor);
   }
   const shrink = (body.binding ? body.binding[1] : 1) * 0.95;
   const area = poly.map(([x, y]) => [x * shrink, y * shrink - (1 - shrink) * 0.015]);

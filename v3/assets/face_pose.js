@@ -103,18 +103,22 @@ function eat(person, what, t, o) {
   return bite > 0.95 ? 'smile' : o.mood;
 }
 
+/** 手に持つギター・ベースの大きさ */
+const HOLD = 1.2;
 /** ギター・ベースを抱える。弦をはじく手と、ネックを押さえる手を、その楽器の形に合わせる */
 function strings(person, bass, t) {
   const m = show(person, bass ? 'ba' : 'gt', () => (bass ? Items.createBass : Items.createGuitar)(person.parts, person.detail));
   const tilt = 1.08;
-  const at = V(-0.02, 0.53, 0.178 + m.userData.back); // 厚い胴でも体にめり込まない
-  const front = m.userData.front;
+  m.scale.setScalar(HOLD);
+  const { grip, strum, back } = m.userData;
+  const at = V(-0.02, 0.53, 0.178 + back * HOLD); // 厚い胴でも体にめり込まない
+  const front = m.userData.front * HOLD;
   m.position.copy(at);
   m.rotation.set(0, 0, -tilt);
   const along = (d, z) => at.clone().add(V(Math.sin(tilt) * d, Math.cos(tilt) * d, z));
   const beat = Math.sin(t * (bass ? 6 : 9));
-  reach(person, 'R', along(m.userData.grip + Math.sin(t * 1.3) * 0.02, front + 0.005).add(V(0, -0.01, 0)));
-  reach(person, 'L', along(m.userData.strum, front + 0.045).add(V(beat * 0.012, beat * 0.042, 0)));
+  reach(person, 'R', along(grip * HOLD + Math.sin(t * 1.3) * 0.02, front + 0.005).add(V(0, -0.01, 0)));
+  reach(person, 'L', along(strum * HOLD, front + 0.045).add(V(beat * 0.012, beat * 0.042, 0)));
   person.bones.head.rotation.z = Math.sin(t * 3) * 0.08;
   person.body.position.y = Math.abs(Math.sin(t * 3)) * 0.025;
 }
