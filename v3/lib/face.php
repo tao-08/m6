@@ -26,14 +26,14 @@ const FACE_VIOLIN = 3;     // baShape のバイオリン型
 const FACE_BINDS_GT = [2 => 2, 5 => 2, 9 => 2, 10 => 3, 12 => 2];
 const FACE_BINDS_BA = [3 => 2];
 // まだ描き直していない形。保存できない。assets/face_parts.js の HIDDEN_SHAPES と同じにする（tests/face.php が確かめる）
-const FACE_HIDDEN = ['gtShape' => [4, 8, 12], 'baShape' => [3, 4, 5]];
+const FACE_HIDDEN = ['gtShape' => [4, 12], 'baShape' => [3, 4, 5]];
 
 /** 項目 => [最小, 最大, 初期値]。assets/face_parts.js の FIELDS と同じにする（tests/face.php が確かめる） */
 const FACE_FIELDS = [
     'shape' => [0, 7, 0], 'skin' => [0, 7, 1], 'hairFront' => [0, 32, 3], 'hairBack' => [0, 25, 0],
     'hairColor' => [0, 16, 1], 'dye' => [0, 3, 0], 'dyeColor' => [0, 16, 4], 'brow' => [0, 11, 1], 'browColor' => [0, 16, 1], 'browY' => [-4, 4, 0],
     'browGap' => [-4, 4, 0], 'browSize' => [-4, 4, 0], 'browRot' => [-4, 4, 0], 'browStretch' => [-3, 3, 0],
-    'eye' => [0, 23, 0], 'eyeColor' => [0, 6, 0], 'eyeY' => [-4, 4, 0], 'eyeGap' => [-4, 4, 0],
+    'eye' => [0, 28, 0], 'eyeColor' => [0, 6, 0], 'eyeY' => [-4, 4, 0], 'eyeGap' => [-4, 4, 0],
     'eyeSize' => [-4, 4, 0], 'eyeRot' => [-4, 4, 0], 'eyeStretch' => [-3, 3, 0], 'nose' => [0, 11, 1],
     'noseY' => [-4, 4, 0], 'noseSize' => [-4, 4, 0], 'mouth' => [0, 19, 0], 'mouthColor' => [0, 5, 0],
     'mouthY' => [-4, 4, 0], 'mouthSize' => [-4, 4, 0], 'mouthStretch' => [-3, 3, 0], 'beard' => [0, 5, 0],

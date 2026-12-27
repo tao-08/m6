@@ -14,7 +14,7 @@
   const FIELDS = {
     "shape": [0, 7, 0], "skin": [0, 7, 1], "hairFront": [0, 32, 3], "hairBack": [0, 25, 0], "hairColor": [0, 16, 1], "dye": [0, 3, 0], "dyeColor": [0, 16, 4],
     "brow": [0, 11, 1], "browColor": [0, 16, 1], "browY": [-4, 4, 0], "browGap": [-4, 4, 0], "browSize": [-4, 4, 0], "browRot": [-4, 4, 0], "browStretch": [-3, 3, 0],
-    "eye": [0, 23, 0], "eyeColor": [0, 6, 0], "eyeY": [-4, 4, 0], "eyeGap": [-4, 4, 0], "eyeSize": [-4, 4, 0], "eyeRot": [-4, 4, 0], "eyeStretch": [-3, 3, 0],
+    "eye": [0, 28, 0], "eyeColor": [0, 6, 0], "eyeY": [-4, 4, 0], "eyeGap": [-4, 4, 0], "eyeSize": [-4, 4, 0], "eyeRot": [-4, 4, 0], "eyeStretch": [-3, 3, 0],
     "nose": [0, 11, 1], "noseY": [-4, 4, 0], "noseSize": [-4, 4, 0],
     "mouth": [0, 19, 0], "mouthColor": [0, 5, 0], "mouthY": [-4, 4, 0], "mouthSize": [-4, 4, 0], "mouthStretch": [-3, 3, 0],
     "beard": [0, 5, 0], "beardColor": [0, 16, 1], "beardY": [-4, 4, 0], "beardSize": [-4, 4, 0],
@@ -40,7 +40,7 @@
    * ba の形: 0 ダブルカット, 1 左右がずれた形, 2 大きなピックガード, 3 バイオリン型, 4 長い角の5弦, 5 角ばった変形, 6 曲線の形, 7 角の丸いダブルカット
    */
   const SHAPE_DEFAULTS = {
-    gt: [2, 2, 1, 2, 2, 1, 2, 2, 2, 0, 2, 2, 1].map((Guard, i) => ({ Guard, Arm: i === 12 ? 1 : 0, Line: i === 11 ? 1 : 0, Head: [2, 5, 6, 7, 11].includes(i) ? 2 : i === 9 ? 1 : 0, Neck: [1, 2, 3, 5, 6, 7, 9, 10, 11, 12].includes(i) ? 1 : 0, Metal: i === 12 ? 1 : 0, Color: [3, 3, 15, 3, 3, 11, 3, 12, 3, 12, 10][i] ?? 3, GuardColor: { 5: 1, 6: 1, 7: 0, 9: 1, 10: 12 }[i] ?? 2, Grain: i === 9 ? 1 : 0, Bind: { 2: 2, 5: 2, 9: 2, 10: 3, 12: 2 }[i] || 0 })),
+    gt: [2, 2, 1, 2, 2, 1, 2, 2, 2, 0, 2, 2, 1].map((Guard, i) => ({ Guard, Arm: i === 12 ? 1 : 0, Line: i === 11 ? 1 : 0, Head: [2, 5, 6, 7, 11].includes(i) ? 2 : i === 8 || i === 9 ? 1 : 0, Neck: [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12].includes(i) ? 1 : 0, Metal: i === 12 ? 1 : 0, Color: [3, 3, 15, 3, 3, 11, 3, 12, 0, 12, 10][i] ?? 3, GuardColor: { 5: 1, 6: 1, 7: 0, 8: 0, 9: 1, 10: 12 }[i] ?? 2, Grain: i === 9 ? 1 : 0, Bind: { 2: 2, 5: 2, 9: 2, 10: 3, 12: 2 }[i] || 0 })),
     ba: [2, 2, 2, 1, 0, 1, 0, 2].map((Guard, i) => ({ Guard, Line: 0, Head: i === 6 ? 1 : i === 2 || i === 7 ? 2 : 0, Neck: 1, Metal: i === 6 ? 2 : 0, Color: [11, 11, 0, 4, 4, 4, 12, 13][i], GuardColor: [12, 12, 1, 1, 1, 1, 1, 2][i], Grain: i === 6 ? 1 : 0, Bind: i === 3 ? 2 : 0 })),
   };
   const ACOUSTIC = 10; // gtShape。アームとラインは付けられない
@@ -52,7 +52,7 @@
   const DRESSES = [17, 18, 19]; // top。下（bottom）は使わない
   const VIOLIN = 3;    // baShape。ラインは付けられない
   // まだ描き直していない形。選べず、保存もできない（描き直したら、ここから外す）。lib/face.php の FACE_HIDDEN と同じ
-  const HIDDEN_SHAPES = { gtShape: [4, 8, 12], baShape: [3, 4, 5] };
+  const HIDDEN_SHAPES = { gtShape: [4, 12], baShape: [3, 4, 5] };
   /* 短すぎて染め分けられない髪。前髪と後ろ髪の両方がここに入るときは、染め方を「なし」にする */
   const SHORT_FRONTS = [0, 1];
   const SHORT_BACKS = [0, 1, 21];
@@ -162,6 +162,11 @@
     (c) => path('M 0 11 C -18 -1 -12 -14 -5 -11 C -2 -10 0 -7 0 -6 C 0 -7 2 -10 5 -11 C 12 -14 18 -1 0 11 Z', mix(c, '#e0345c', 0.65)),
     (c, s) => oval(c, 10, 13) + glint(-3, -5, 4, s) + glint(3.5, 1, 2, s) + glint(-2, 6, 1.6, s),
     (c, s) => oval(c, 8.5, 11, -1) + glint(-2.6, -5, 2.6, s) + lash('M 4 8 L 8 14 M -2 10 L -2 15 M 8 4 L 14 7', 2.6),
+    (c, s) => oval(c, 8.5, 11.5, 1) + glint(-2.6, -4, 2.8, s) + lash('M -7.5 -13.5 Q 0 -17.5 7.5 -13.5', 2.5),
+    (c, s) => path('M -13 2 C -5 -8 6 -8 13 -1 C 6 9 -5 9 -13 2 Z', '#fff', EYE_LINE, 2.6) + ellipse(0.5, 0.5, 5.2, 5.8, ink(c)) + glint(-1.6, -1.6, 1.6, s) + lash('M -13.5 1.5 C -5 -8.5 6.5 -8.5 14 -2', 4.2),
+    (c) => path('M -11 -3 L 11 -3 C 11 13 -11 13 -11 -3 Z', '#fff', EYE_LINE, 2.6) + ellipse(0, 2, 5.2, 5.5, ink(c)) + lash('M -13 -3.5 L 13 -3.5', 4.4),
+    (c, s) => oval(c, 9.5, 12.5) + path('M 0 -8 L 1.8 -2 L 7.5 0 L 1.8 2 L 0 8 L -1.8 2 L -7.5 0 L -1.8 -2 Z', '#fff') + glint(4.5, 6.5, 1.5, s),
+    (c, s) => path('M -11 2 C -5 -8 5 -8 11 -2 C 6 9.5 -5 9.5 -11 2 Z', '#fff', EYE_LINE, 2.4) + ellipse(0, 0.5, 5.5, 6.2, c) + ellipse(0, 0.5, 2.8, 3.2, ink(c)) + glint(-2, -2, 1.8, s) + lash('M -12 1 C -4 -10 7 -9 15 -8', 4.4),
   ];
 
   /* ----- 眉。右の眉（外側が +x） ----- */
