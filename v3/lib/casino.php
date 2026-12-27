@@ -33,7 +33,7 @@ const CASINO_GAMES = [
     'intro' => ['name' => 'イントロクイズ', 'href' => 'intro', 'rate' => 0.3, 'pt' => '1', 'abby' => '0.3'],
     'mines' => ['name' => 'マフスイーパー', 'href' => 'mines', 'rate' => 1, 'pt' => null, 'label' => 'クリアで ', 'abby' => '1,320〜33,000'], // 点数 = casino_mines_pt
     'reversi' => ['name' => 'リバーシ', 'href' => 'reversi', 'rate' => 1, 'pt' => null, 'label' => '勝ちで ', 'abby' => '2,000〜15,000'], // 点数 = casino_reversi_pt
-    'nanpure' => ['name' => 'ナンプレ', 'href' => 'nanpure', 'rate' => 1, 'pt' => null, 'label' => 'クリアで ', 'abby' => '800〜50,000'], // 点数 = nanpure_score
+    'nanpure' => ['name' => 'ナンプレ', 'href' => 'nanpure', 'rate' => 1, 'pt' => null, 'label' => 'クリアで ', 'abby' => '880〜67,500'], // 点数 = nanpure_score
     'billiards' => ['name' => 'ビリヤード', 'href' => 'billiards', 'rate' => 1, 'pt' => null, 'label' => '勝ちで ', 'abby' => '4,400〜8,800'], // 点数 = casino_typical
     'daifugo' => ['name' => '大富豪', 'href' => 'daifugo', 'rate' => 3, 'pt' => '1', 'abby' => '3'],
     'gakkiya' => ['name' => '楽器屋バイト', 'href' => 'gakkiya', 'rate' => 1, 'pt' => null, 'abby' => '900〜11,000'], // 点数 = GKY_ABBY を強さに合わせた額

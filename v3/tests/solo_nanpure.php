@@ -31,4 +31,4 @@ foreach (NANPURE_LEVELS as $level => $lv) {
 check('点数: 目安ちょうど', [nanpure_score(2, 180), nanpure_score(5, 900)], [2000, 25000]);
 check('点数: 0 秒は 2 倍', nanpure_score(4, 0), 20000);
 check('点数: 長くても 1 以上', nanpure_score(1, 1e9), 1);
-check('点数: ミス1回ごとに 20% 引く', [nanpure_score(2, 180, 1), nanpure_score(2, 180, 2)], [1600, 1200]);
+check('点数: ハートのボーナスは 1個 10%、2個 20%、ノーミス 35%', [nanpure_score(2, 180, 1), nanpure_score(2, 180, 2), nanpure_score(2, 180, 3)], [2200, 2400, 2700]);

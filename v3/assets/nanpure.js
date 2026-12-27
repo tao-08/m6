@@ -11,6 +11,8 @@
   if (!app) return;
 
   const HOLD_MS = 400;
+  const BONUS_WAIT_MS = 1300; // クリアの帯が引いてから、ハートのボーナスを足し始める
+  const BONUS_STEP_MS = 450;
   const SAVE_KEY = 'nanpure';
   const $ = (sel) => app.querySelector(sel);
   const board = $('[data-board]');
@@ -36,6 +38,7 @@
   let memoMode = false;
   let fixed = 0;           // 長押しで固定した数字（0 = 固定していない）
   let failed = false;
+  let bonusTimers = [];
   let queue = Promise.resolve();
   let t0 = 0;
   let clock = 0;
@@ -243,6 +246,7 @@
     }
     done = null;
     resultBox.hidden = true;
+    stopBonus();
     gameEnd.clear();
     levels.querySelector(`input[value="${view.level}"]`).checked = true;
     levels.dispatchEvent(new Event('change')); // タブの丸を合わせる（app_ui.js の setupTabGlide）
@@ -257,9 +261,40 @@
     $('[data-seconds]').textContent = r.won ? `${r.seconds.toFixed(1)}秒` : '';
     $('[data-best]').textContent = Ranking.bestText(r);
     $('[data-rank]').textContent = Ranking.rankText(g);
+    $('[data-bonus]').replaceChildren(...hearts.slice(0, r.won ? g.lives : 0).map((h) => {
+      const icon = h.cloneNode(true);
+      icon.classList.remove('is-lost');
+      return icon;
+    }));
     resultBox.querySelectorAll('p').forEach((p) => { p.hidden = !p.textContent; });
     motion.show(resultBox, true);
     if (rankBox) Ranking.render(rankBox, g);
+  }
+
+  function stopBonus() {
+    bonusTimers.forEach(clearTimeout);
+    bonusTimers = [];
+  }
+
+  /** ハートを 1 個ずつ出して、そのたびに点数を増やす。クリアした瞬間だけ呼ぶ */
+  function countBonus() {
+    stopBonus();
+    if (motion.reduced()) return;
+    const { base, score } = g.result;
+    const icons = [...$('[data-bonus]').children];
+    const box = $('[data-score]');
+    box.textContent = Ranking.fmt(base);
+    icons.forEach((h) => h.classList.add('is-waiting'));
+    resultBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    bonusTimers = icons.map((h, k) => setTimeout(() => {
+      h.classList.replace('is-waiting', 'is-in');
+      // 途中は 1 個につき 10%。最後はサーバーの点数（ノーミスは大きく跳ねる）
+      box.textContent = Ranking.fmt(k === icons.length - 1 ? score : Math.round(base * (10 + k + 1) / 10));
+      box.classList.remove('is-pop');
+      void box.offsetWidth; // 同じ動きを最初からやり直す
+      box.classList.add('is-pop');
+      play('memo');
+    }, BONUS_WAIT_MS + k * BONUS_STEP_MS));
   }
 
   /* ---------- 盤の操作 ---------- */
@@ -277,8 +312,10 @@
       save();
       if (!view.over) return;
       play(view.result.won ? 'win' : 'lose');
-      if (view.result.won) gameEnd.result('win', 'クリア', $('[data-best]').textContent);
-      else gameEnd.result('lose', 'GAME OVER');
+      if (view.result.won) {
+        gameEnd.result('win', 'クリア', $('[data-best]').textContent);
+        countBonus();
+      } else gameEnd.result('lose', 'GAME OVER');
     });
   }
 
