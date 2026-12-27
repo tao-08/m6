@@ -283,24 +283,32 @@ function renderMode() {
   }
 }
 
+/** タブのボタンは最初の1回だけ作る。作り直すと app_ui.js の setupTabGlide が足した赤い丸まで消える（クラスの付け替えは丸が自分で追う） */
 function renderTabs() {
-  tabsEl.replaceChildren(...INSTRUMENTS.map(([id, label]) => el('button', {
-    type: 'button',
-    class: `tab${id === instrument ? ' is-active' : ''}`,
-    'aria-pressed': String(id === instrument),
-    text: label,
-    on: {
-      click: () => {
-        instrument = id;
-        thumbsCache.clear();
-        renderTabs();
-        rebuildMesh();
-        orbit.dist = baseOrbit.dist;
-        render();
-        renderPanel();
+  if (!tabsEl.querySelector('.tab')) {
+    tabsEl.prepend(...INSTRUMENTS.map(([id, label]) => el('button', {
+      type: 'button',
+      class: 'tab',
+      'data-id': id,
+      text: label,
+      on: {
+        click: () => {
+          instrument = id;
+          thumbsCache.clear();
+          renderTabs();
+          rebuildMesh();
+          orbit.dist = baseOrbit.dist;
+          render();
+          renderPanel();
+        },
       },
-    },
-  })));
+    })));
+  }
+  for (const tab of tabsEl.querySelectorAll('.tab')) {
+    const on = tab.dataset.id === instrument;
+    tab.classList.toggle('is-active', on);
+    tab.setAttribute('aria-pressed', String(on));
+  }
 }
 
 function swatchGroup(title, key, list, names, order = null) {
@@ -337,6 +345,7 @@ function chipGroup(title, key, names) {
 function shapeGroup(title, key) {
   const [min, max] = FaceParts.FIELDS[key];
   const buttons = [];
+  const cached = thumbsCache.size;
   for (let i = min; i <= max; i++) {
     if (isHidden(key, i)) continue;
     const url = thumbUrl(instrument, key, i);
@@ -348,6 +357,7 @@ function shapeGroup(title, key) {
       on: { click: () => setParts({ [key]: i }) },
     }, url ? el('img', { src: url, alt: '' }) : null, el('span', { text: `#${i + 1}` })));
   }
+  if (thumbsCache.size > cached) render(); // 見本は本体と同じ canvas に描くので、描いたら本体を戻す
   return el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: title }), el('div', { class: 'isim-thumbs' }, ...buttons));
 }
 
