@@ -73,3 +73,19 @@ check('ヒント: 3 マスの組', in_array([[3, 1]], $removes([0 => [1, 2], 1 =
 check('ヒント: X-Wing', in_array([[18, 7], [23, 7]], $removes([0 => [7, 1], 5 => [7, 2], 9 * 4 => [7, 3], 9 * 4 + 5 => [7, 4], 18 => [7, 5], 23 => [7, 6]], '行目と5行目'), true), true);
 check('ヒント: XY-Wing は片方の翼しか見えないマスを消さない', in_array([[10, 3]], $removes([0 => [1, 2], 4 => [1, 3], 9 => [2, 3], 10 => [3, 4]], 'なら'), true), false);
 check('ヒント: XY-Wing は両方の翼から見えるマスを消す', in_array([[40, 3]], $removes([0 => [1, 2], 4 => [1, 3], 36 => [2, 3], 40 => [3, 4]], 'なら'), true), true);
+// 矛盾を追って消す数字も答えではなく、手筋が尽きても丸投げにしない
+$safe = true;
+$guess = 0;
+for ($t = 0; $t < 20; $t++) {
+    [$board, $solution] = nanpure_generate(NANPURE_LEVELS[5]['clues']);
+    while (($hint = nanpure_hint($board, $solution)) !== null) {
+        foreach ($hint['steps'] as $step) {
+            $guess += str_contains($step['text'], '仮に入れて');
+            foreach ($step['remove'] ?? [] as [$i, $n]) {
+                $safe = $safe && $solution[$i] !== $n;
+            }
+        }
+        $board[$hint['cell']] = $hint['n'];
+    }
+}
+check('ヒント: 鬼むずでも消す数字は正しい', $safe, true);

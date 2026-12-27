@@ -235,17 +235,19 @@
     paintMini(hint, step);
   }
 
-  /** 図解の盤。候補は小さい数字、消すものは取り消し線、入らないマスは × */
+  /** 図解の盤。候補は小さい数字、消すものは取り消し線、入らないマスは ×、仮に置いた数字はオレンジ */
   function paintMini(hint, step) {
     const remove = step.remove || [];
     mini.forEach((c, i) => {
-      const n = hint.board[i];
+      const trial = step.trial?.find((t) => t[0] === i)?.[1];
+      const n = hint.board[i] || trial;
       const cand = step.cand?.[i];
       const cut = remove.filter((r) => r[0] === i).map((r) => r[1]);
       c.className = '';
       c.classList.toggle('is-look', step.cells.includes(i));
       c.classList.toggle('is-cut', cut.length > 0 && !step.cells.includes(i));
       c.classList.toggle('is-answer', !!step.answer && i === hint.cell);
+      c.classList.toggle('is-trial', !!trial);
       if (step.answer && i === hint.cell) c.textContent = String(hint.n);
       else if (cand) {
         const box = document.createElement('span');

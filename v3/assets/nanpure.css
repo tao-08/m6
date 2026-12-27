@@ -68,6 +68,7 @@
 .nanpure-mini > .is-look { background: color-mix(in srgb, var(--headliner) 20%, var(--surface)); }
 .nanpure-mini > .is-cut { background: color-mix(in srgb, var(--danger) 14%, var(--surface)); }
 .nanpure-mini > .is-cross { color: var(--danger); }
+.nanpure-mini > .is-trial { background: color-mix(in srgb, var(--accent-2) 45%, var(--surface)); }
 .nanpure-mini > .is-answer { background: var(--headliner); color: var(--surface); font-weight: 900; }
 .nanpure-mini__cand { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: center; width: 100%; height: 100%; font: 700 clamp(7px, 2.6cqw, 11px)/1 var(--font); }
 .nanpure-mini__cand .is-struck { color: var(--danger); text-decoration: line-through; }

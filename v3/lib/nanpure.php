@@ -161,6 +161,139 @@ function nanpure_single(array $cand, array $units): ?array
     return null;
 }
 
+function nanpure_cell_name(int $i): string
+{
+    return (intdiv($i, 9) + 1) . '行' . ($i % 9 + 1) . '列';
+}
+
+/** マス => 同じ行・列・ブロックのマス（自分も含む） */
+function nanpure_peers(array $units): array
+{
+    static $peers = [];
+    if (!$peers) {
+        foreach ($units as [, $cells]) {
+            foreach ($cells as $i) {
+                $peers[$i] = ($peers[$i] ?? []) + array_fill_keys($cells, true);
+            }
+        }
+    }
+    return $peers;
+}
+
+/* ---------- 矛盾を追う: 1 マスを仮に決め、決まるマスを順にたどって行き詰まりを示す ---------- */
+
+/** $grid と $cand に数字を置く */
+function nanpure_place(array &$grid, array &$cand, array $peers, int $i, int $n): void
+{
+    $grid[$i] = $n;
+    unset($cand[$i]);
+    foreach ($peers[$i] as $j => $_) {
+        if (isset($cand[$j]) && in_array($n, $cand[$j], true)) {
+            $cand[$j] = array_values(array_diff($cand[$j], [$n]));
+        }
+    }
+}
+
+/** 行き詰まり。['text' => 説明, 'cells' => 場所] か null */
+function nanpure_conflict(array $grid, array $cand, array $units): ?array
+{
+    foreach ($cand as $i => $list) {
+        if (!$list) {
+            return ['text' => nanpure_cell_name($i) . 'に入る数字がなくなります', 'cells' => [$i]];
+        }
+    }
+    foreach ($units as [$name, $cells]) {
+        $has = [];
+        foreach ($cells as $i) {
+            if ($grid[$i] !== 0) {
+                $has[$grid[$i]] = true;
+            } else {
+                $has += array_fill_keys($cand[$i], true);
+            }
+        }
+        for ($n = 1; $n <= 9; $n++) {
+            if (!isset($has[$n])) {
+                return ['text' => "{$name}に {$n} が入る場所がなくなります", 'cells' => $cells];
+            }
+        }
+    }
+    return null;
+}
+
+/**
+ * $i を $v と仮定する。$moves が null なら決まるマスを順にたどり、あればその手だけをたどる。
+ * 行き詰まれば [手（[マス, 数字, 組の番号か null]）, 行き詰まり]、行き詰まらなければ null
+ */
+function nanpure_follow(array $grid, array $cand, array $units, int $i, int $v, ?array $moves = null): ?array
+{
+    $peers = nanpure_peers($units);
+    nanpure_place($grid, $cand, $peers, $i, $v);
+    $done = [];
+    while (true) {
+        if ($moves === null) {
+            if ($bad = nanpure_conflict($grid, $cand, $units)) {
+                return [$done, $bad];
+            }
+            $single = nanpure_single($cand, $units);
+            if ($single === null) {
+                return null;
+            }
+            [$c, $n, $unit] = $single;
+            $u = $unit === null ? null : array_search($unit, $units, true);
+        } else {
+            if (!$moves) {
+                $bad = nanpure_conflict($grid, $cand, $units);
+                return $bad ? [$done, $bad] : null;
+            }
+            [$c, $n, $u] = array_shift($moves);
+            $fits = isset($cand[$c]) && ($u === null
+                ? $cand[$c] === [$n]
+                : array_values(array_filter($units[$u][1], static fn($j) => in_array($n, $cand[$j] ?? [], true))) === [$c]);
+            if (!$fits) {
+                return null;
+            }
+        }
+        $done[] = [$c, $n, $u];
+        nanpure_place($grid, $cand, $peers, $c, $n);
+    }
+}
+
+/** 候補の少ないマスから試し、いちばん短い矛盾を「候補を消す手筋」にして返す。無ければ null */
+function nanpure_contradiction(array $board, array $cand, array $units): ?array
+{
+    $bySize = [];
+    foreach ($cand as $i => $list) {
+        $bySize[count($list)][] = $i;
+    }
+    ksort($bySize);
+    foreach ($bySize as $cells) {
+        $best = null;
+        foreach ($cells as $i) {
+            foreach ($cand[$i] as $v) {
+                $hit = nanpure_follow($board, $cand, $units, $i, $v);
+                if ($hit && ($best === null || count($hit[0]) < count($best[2]))) {
+                    $best = [$i, $v, $hit[0]];
+                }
+            }
+        }
+        if ($best === null) {
+            continue;
+        }
+        [$i, $v, $moves] = $best;
+        // 行き詰まりに関係のない手は外す
+        for ($k = count($moves) - 1; $k >= 0; $k--) {
+            $rest = $moves;
+            array_splice($rest, $k, 1);
+            if (nanpure_follow($board, $cand, $units, $i, $v, $rest)) {
+                $moves = $rest;
+            }
+        }
+        [, $bad] = nanpure_follow($board, $cand, $units, $i, $v, $moves);
+        return ['text' => '', 'cells' => [$i], 'remove' => [[$i, $v]], 'chain' => ['cell' => $i, 'n' => $v, 'moves' => $moves, 'bad' => $bad]];
+    }
+    return null;
+}
+
 /** $items から $k 個を選ぶ組み合わせ */
 function nanpure_combos(array $items, int $k): array
 {
@@ -177,7 +310,7 @@ function nanpure_combos(array $items, int $k): array
 }
 
 /**
- * 候補を減らせる手筋を全部挙げる。やさしい順（重なり → 2 マスの組 → 3 マスの組 → X-Wing → XY-Wing）。
+ * 候補を減らせる手筋を全部挙げる。やさしい順（重なり → 2 マスの組 → 3 マスの組 → X-Wing・Swordfish → XY-Wing → XYZ-Wing → XY チェーン）。
  * 1 つ = ['text' => 説明, 'cells' => 見る場所, 'remove' => [[マス, 数字]]]
  */
 function nanpure_eliminations(array $cand, array $units): array
@@ -239,37 +372,31 @@ function nanpure_eliminations(array $cand, array $units): array
         }
     }
 
-    // X-Wing: 2 つの行で数字の場所が同じ 2 列だけ → その 2 列の他の行から消せる（行と列を入れ替えても同じ）
-    foreach ([[9, 18], [18, 9]] as [$base, $cover]) { // nanpure_units() は 9〜17 が行、18〜26 が列
-        for ($n = 1; $n <= 9; $n++) {
-            foreach (nanpure_combos(range(0, 8), 2) as [$x, $y]) {
-                $p = $places($units[$base + $x][1], $n);
-                $q = $places($units[$base + $y][1], $n);
-                if (count($p) !== 2 || count($q) !== 2) {
-                    continue;
+    // X-Wing・Swordfish: k 個の行で数字の場所が同じ k 列に収まる → その列の他の行から消せる（行と列を入れ替えても同じ）
+    foreach ([2, 3] as $k) {
+        foreach ([[9, 18], [18, 9]] as [$base, $cover]) { // nanpure_units() は 9〜17 が行、18〜26 が列
+            for ($n = 1; $n <= 9; $n++) {
+                $few = array_filter(range(0, 8), static fn($x) => count($places($units[$base + $x][1], $n)) >= 2 && count($places($units[$base + $x][1], $n)) <= $k);
+                foreach (nanpure_combos($few, $k) as $picked) {
+                    $at = array_merge(...array_map(static fn($x) => $places($units[$base + $x][1], $n), $picked));
+                    $lines = array_values(array_filter(range(0, 8), static fn($c) => (bool)array_intersect($units[$cover + $c][1], $at)));
+                    if (count($lines) !== $k) {
+                        continue;
+                    }
+                    $from = implode('と', array_map(static fn($x) => $units[$base + $x][0], $picked));
+                    $to = implode('と', array_map(static fn($c) => $units[$cover + $c][0], $lines));
+                    $rest = array_diff(array_merge(...array_map(static fn($c) => $units[$cover + $c][1], $lines)), $at);
+                    $rest = array_diff($rest, array_merge(...array_map(static fn($x) => $units[$base + $x][1], $picked)));
+                    $add("{$from}で {$n} が入るのは、どれも{$to}の中だけです。{$to}の他のマスから {$n} を消せます", $at, $drop($rest, [$n]));
                 }
-                $lines = array_values(array_filter(range(0, 8), static fn($c) => (bool)array_intersect($units[$cover + $c][1], [...$p, ...$q])));
-                if (count($lines) !== 2) {
-                    continue;
-                }
-                [$c, $d] = [$units[$cover + $lines[0]], $units[$cover + $lines[1]]];
-                $from = "{$units[$base + $x][0]}と{$units[$base + $y][0]}";
-                $to = "{$c[0]}と{$d[0]}";
-                $add("{$from}で {$n} が入るのは、どちらも{$to}だけです。{$to}の他のマスから {$n} を消せます",
-                    [...$p, ...$q], $drop(array_diff([...$c[1], ...$d[1]], $p, $q), [$n]));
             }
         }
     }
 
     // XY-Wing: 軸 {x,y} と、軸が見える 2 マス {x,z}・{y,z} → 2 マスの両方から見えるマスに z は入らない
-    $peers = [];
-    foreach ($units as [, $cells]) {
-        foreach ($cells as $i) {
-            $peers[$i] = ($peers[$i] ?? []) + array_fill_keys($cells, true);
-        }
-    }
+    $peers = nanpure_peers($units);
     $pairCells = array_keys(array_filter($cand, static fn($list) => count($list) === 2));
-    $name = static fn(int $i) => (intdiv($i, 9) + 1) . '行' . ($i % 9 + 1) . '列';
+    $name = static fn(int $i) => nanpure_cell_name($i);
     foreach ($pairCells as $p) {
         $wings = array_filter($pairCells, static fn($i) => $i !== $p && isset($peers[$p][$i]) && count(array_intersect($cand[$i], $cand[$p])) === 1);
         foreach (nanpure_combos($wings, 2) as [$a, $b]) {
@@ -284,13 +411,61 @@ function nanpure_eliminations(array $cand, array $units): array
                 [$p, $a, $b], $drop($both, [$z]));
         }
     }
+
+    // XYZ-Wing: 軸 {x,y,z} と {x,z}・{y,z} → 3 マスすべてから見えるマスに z は入らない
+    foreach (array_keys(array_filter($cand, static fn($list) => count($list) === 3)) as $p) {
+        $wings = array_filter($pairCells, static fn($i) => isset($peers[$p][$i]) && !array_diff($cand[$i], $cand[$p]));
+        foreach (nanpure_combos($wings, 2) as [$a, $b]) {
+            $same = array_values(array_intersect($cand[$a], $cand[$b]));
+            if (count($same) !== 1) {
+                continue;
+            }
+            $z = $same[0];
+            $all = array_filter(array_keys($cand), static fn($i) => $i !== $p && $i !== $a && $i !== $b && isset($peers[$p][$i], $peers[$a][$i], $peers[$b][$i]));
+            $add("{$name($p)}・{$name($a)}・{$name($b)}のどれかは必ず {$z} になります。3 マスすべてと同じ行・列・ブロックにあるマスから {$z} を消せます",
+                [$p, $a, $b], $drop($all, [$z]));
+        }
+    }
+
+    // XY チェーン: 候補が 2 つのマスをたどり、始まりが z でなければ終わりが z → 両端から見えるマスに z は入らない
+    foreach ($pairCells as $first) {
+        foreach ($cand[$first] as $z) {
+            $walk = static function (array $path, int $out) use (&$walk, $cand, $peers, $pairCells, $z, $drop, $add, $name): void {
+                $end = $path[count($path) - 1];
+                foreach ($pairCells as $next) {
+                    if (!isset($peers[$end][$next]) || in_array($next, $path, true) || !in_array($out, $cand[$next], true)) {
+                        continue;
+                    }
+                    $new = array_values(array_diff($cand[$next], [$out]))[0];
+                    $chain = [...$path, $next];
+                    if ($new === $z && count($chain) >= 4 && $path[0] < $next) {
+                        $both = array_filter(array_keys($cand), static fn($i) => !in_array($i, $chain, true) && isset($peers[$chain[0]][$i], $peers[$next][$i]));
+                        $add("{$name($chain[0])}が {$z} でなければ、" . implode('、', array_map($name, array_slice($chain, 1, -1))) . "と順に決まり、{$name($next)}が {$z} になります。両端の両方と同じ行・列・ブロックにあるマスから {$z} を消せます",
+                            $chain, $drop($both, [$z]));
+                    }
+                    if (count($chain) < 6) {
+                        $walk($chain, $new);
+                    }
+                }
+            };
+            $walk([$first], array_values(array_diff($cand[$first], [$z]))[0]);
+        }
+    }
     return $found;
 }
 
 /** $steps を順に当てた候補。どれかの根拠が成り立たなくなれば null */
-function nanpure_replay(array $cand, array $units, array $steps): ?array
+function nanpure_replay(array $board, array $cand, array $units, array $steps): ?array
 {
     foreach ($steps as $step) {
+        if (isset($step['chain'])) {
+            ['cell' => $i, 'n' => $v, 'moves' => $moves] = $step['chain'];
+            if (!nanpure_follow($board, $cand, $units, $i, $v, $moves)) {
+                return null;
+            }
+            $cand = nanpure_remove($cand, $step['remove']);
+            continue;
+        }
         $now = null;
         foreach (nanpure_eliminations($cand, $units) as $e) {
             if ($e['text'] === $step['text'] && $e['cells'] === $step['cells']) {
@@ -314,11 +489,30 @@ function nanpure_remove(array $cand, array $remove): array
     return $cand;
 }
 
+/** 矛盾を追う手を、1 手ずつの段にする。trial = 仮に置いた数字 */
+function nanpure_chain_steps(array $board, array $units, array $chain): array
+{
+    ['cell' => $i, 'n' => $v, 'moves' => $moves, 'bad' => $bad] = $chain;
+    $start = nanpure_cell_name($i);
+    $trial = [[$i, $v]];
+    $steps = [['text' => "ここで {$start}が {$v} だと仮定して、先を調べます", 'cells' => [$i], 'trial' => $trial]];
+    foreach ($moves as [$c, $n, $u]) {
+        $trial[] = [$c, $n];
+        $where = nanpure_cell_name($c);
+        $steps[] = ['text' => $u === null ? "{$where}に入る数字は {$n} だけになります" : "{$units[$u][0]}で {$n} が入るのは{$where}だけになります",
+            'cells' => [$c], 'trial' => $trial];
+    }
+    $filled = array_column($trial, 0);
+    $steps[] = ['text' => "{$bad['text']}。だから{$start}は {$v} ではありません", 'cells' => $bad['cells'], 'trial' => $trial,
+        'cross' => array_values(array_filter($bad['cells'], static fn($j) => $board[$j] === 0 && !in_array($j, $filled, true)))];
+    return $steps;
+}
+
 /**
  * ['cell' => マス, 'n' => 数字, 'board' => 盤, 'steps' => [段, …]]。空きが無ければ null。
  * $board は正しい数字だけの盤。最後の段で数字を明かす。
  * 段 = ['text' => 説明, 'cells' => 見る場所] と、図に描くもの（あるときだけ）:
- *   cand = [マス => 候補], remove = [[マス, 消す数字]], cross = 数字が入らないマス, answer = true
+ *   cand = [マス => 候補], remove = [[マス, 消す数字]], cross = 数字が入らないマス, trial = [[マス, 仮の数字]], answer = true
  */
 function nanpure_hint(array $board, array $solution): ?array
 {
@@ -343,9 +537,13 @@ function nanpure_hint(array $board, array $solution): ?array
     }
     $start = $cand;
     $used = [];
-    while (!($single = nanpure_single($cand, $units)) && ($list = nanpure_eliminations($cand, $units))) {
-        $used[] = $list[0];
-        $cand = nanpure_remove($cand, $list[0]['remove']);
+    while (!($single = nanpure_single($cand, $units))) {
+        $e = nanpure_eliminations($cand, $units)[0] ?? nanpure_contradiction($board, $cand, $units);
+        if ($e === null) {
+            break;
+        }
+        $used[] = $e;
+        $cand = nanpure_remove($cand, $e['remove']);
     }
     $name = static fn(int $i) => (intdiv($i, 9) + 1) . '行' . ($i % 9 + 1) . '列';
     $done = static fn(int $i, int $n, array $steps) => ['cell' => $i, 'n' => $n, 'board' => $board, 'steps' => $steps];
@@ -364,7 +562,7 @@ function nanpure_hint(array $board, array $solution): ?array
     for ($k = count($used) - 1; $k >= 0; $k--) {
         $rest = $used;
         array_splice($rest, $k, 1);
-        $try = nanpure_replay($start, $units, $rest);
+        $try = nanpure_replay($board, $start, $units, $rest);
         $fits = $try !== null && ($unit
             ? array_values(array_filter($unit[1], static fn($j) => in_array($n, $try[$j] ?? [], true))) === [$i]
             : $try[$i] === [$n]);
@@ -375,6 +573,11 @@ function nanpure_hint(array $board, array $solution): ?array
     $steps = [['text' => ($unit ? $unit[0] : $name($i)) . 'に注目します', 'cells' => $unit ? $unit[1] : [$i]]];
     $now = $start;
     foreach ($used as $e) {
+        if (isset($e['chain'])) {
+            array_push($steps, ...nanpure_chain_steps($board, $units, $e['chain']));
+            $now = nanpure_remove($now, $e['remove']);
+            continue;
+        }
         $shown = array_unique(array_merge($e['cells'], array_column($e['remove'], 0)));
         $steps[] = ['text' => $e['text'], 'cells' => $e['cells'], 'cand' => array_intersect_key($now, array_flip($shown)),
             'remove' => array_values(array_filter($e['remove'], static fn($r) => in_array($r[1], $now[$r[0]], true)))];
@@ -393,7 +596,7 @@ function nanpure_hint(array $board, array $solution): ?array
             }
         }
         $gone = array_values(array_diff(range(1, 9), [$n]));
-        $steps[] = ['text' => '同じ行・列・ブロックにある数字を、候補から消していきます', 'cells' => array_merge([$i], array_values($peers)),
+        $steps[] = ['text' => '同じ行・列・ブロックにある数字' . ($used ? 'と、ここまでで消した数字' : '') . 'を、候補から消します', 'cells' => array_merge([$i], array_values($peers)),
             'cand' => [$i => range(1, 9)], 'remove' => array_map(static fn($d) => [$i, $d], $gone)];
         $steps[] = ['text' => "残る候補は {$n} だけです", 'cells' => [$i], 'answer' => true];
     }
