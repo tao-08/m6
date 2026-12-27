@@ -2,7 +2,7 @@
  *  assets/nanpure.js — ナンプレ（nanpure.php）の画面の動き
  * =====================================================================
  *  正誤とクリアの判定は api_nanpure.php。メモ・元に戻す・固定はブラウザだけに持ち、
- *  盤は再読み込みしても残るように localStorage に入れる。
+ *  正解したマスは変えられない。 *  盤は再読み込みしても残るように localStorage に入れる。
  *  通信は 1 本の Promise の列に並べて順に送る（速く押しても入力を落とさない）。
  * ===================================================================== */
 (() => {
@@ -29,6 +29,7 @@
   let vals = Array(81).fill(0);
   let memos = Array(81).fill(0); // 1 マス = ビットの集まり（数字 n は 1 << n）
   let wrong = new Set();   // 間違いと分かった "マス:数字"
+  let solved = new Set();  // 正解と分かったマス。もう変えられない
   let undos = [];
   let redos = [];
   let selected = null;
@@ -205,7 +206,7 @@
 
   function save() {
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ game: g.game, vals, memos, wrong: [...wrong] }));
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ game: g.game, vals, memos, wrong: [...wrong], solved: [...solved] }));
     } catch (e) { /* 保存できない環境では、再読み込みで盤が戻るだけ */ }
   }
 
@@ -234,6 +235,7 @@
       vals = same ? saved.vals : Array(81).fill(0);
       memos = same ? saved.memos : Array(81).fill(0);
       wrong = new Set(same ? saved.wrong : []);
+      solved = new Set(same ? saved.solved : []);
       undos = [];
       redos = [];
       selected = null;
@@ -270,6 +272,7 @@
       const view = await post(cell === undefined ? { action: 'put', game, board: sent } : { action: 'put', game, board: sent, cell });
       if (cell !== undefined) pending.delete(`${cell}:${sent[cell]}`);
       if (view.wrong) { wrong.add(`${cell}:${sent[cell]}`); play('wrong'); }
+      else if (cell !== undefined) lock(cell, sent[cell]);
       apply(view);
       save();
       if (!view.over) return;
@@ -281,6 +284,22 @@
 
   const snapshot = () => ({ vals: [...vals], memos: [...memos] });
 
+  /** 正解したマスを固定する。元に戻す・やり直しでも変わらないように、履歴も書き換える */
+  function lock(i, n) {
+    solved.add(i);
+    [...undos, ...redos].forEach((s) => {
+      s.vals[i] = n;
+      s.memos[i] = 0;
+      cells.forEach((_, j) => { if (isPeer(i, j)) s.memos[j] &= ~(1 << n); });
+    });
+    // 書き換えて何も変わらなくなった履歴は捨てる
+    const now = snapshot();
+    const key = (s) => `${s.vals}/${s.memos}`;
+    const trim = (stack) => stack.filter((s, k) => key(s) !== key(stack[k + 1] ?? now));
+    undos = trim(undos);
+    redos = trim(redos);
+  }
+
   /** いまの状態を「元に戻す」に積んでから書き換える */
   function change(write) {
     undos.push(snapshot());
@@ -291,12 +310,13 @@
   }
 
   function input(i, n) {
-    if (!playing() || g.puzzle[i]) return;
+    if (!playing() || g.puzzle[i] || solved.has(i)) return;
     if (memoMode) {
       if (!vals[i]) { change(() => { memos[i] ^= 1 << n; }); play('memo'); }
       return;
     }
-    if (vals[i] === n) return;
+    // 返事を待っているマスは、正解かもしれないので書き換えない
+    if (vals[i] === n || pending.has(`${i}:${vals[i]}`)) return;
     pending.add(`${i}:${n}`);
     play('put');
     change(() => {
@@ -309,7 +329,7 @@
 
   function erase() {
     const i = selected;
-    if (!playing() || i === null || g.puzzle[i] || (!vals[i] && !memos[i])) return;
+    if (!playing() || i === null || g.puzzle[i] || solved.has(i) || pending.has(`${i}:${vals[i]}`) || (!vals[i] && !memos[i])) return;
     change(() => { vals[i] = 0; memos[i] = 0; });
     play('erase');
   }
