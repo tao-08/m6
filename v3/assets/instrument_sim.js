@@ -41,7 +41,8 @@ const touched = new Set();
 
 const isHidden = (key, val) => (FaceParts.HIDDEN_SHAPES?.[key] || []).includes(val);
 const allowed = (key) => !((key === 'gtArm' || key === 'gtLine') && parts.gtShape === FaceParts.ACOUSTIC)
-  && !(key === 'baLine' && parts.baShape === FaceParts.VIOLIN);
+  && !(key === 'baLine' && parts.baShape === FaceParts.VIOLIN)
+  && !(key.endsWith('FHole') && !FaceParts.F_HOLES[`${key.slice(0, 2)}Shape`].includes(parts[`${key.slice(0, 2)}Shape`]));
 
 /* ----- 3D 表示（Three.js） ----- */
 let renderer = null;
@@ -225,6 +226,7 @@ function randomize() {
     [`${pre}Grain`]: pick(`${pre}Grain`),
     [`${pre}Natural`]: pick(`${pre}Natural`),
     [`${pre}Line`]: pick(`${pre}Line`),
+    [`${pre}FHole`]: pick(`${pre}FHole`),
   };
   if (pre === 'gt') changes.gtArm = pick('gtArm');
   setParts(changes);
@@ -287,12 +289,12 @@ function chipGroup(title, key, names) {
   const [min, max] = FaceParts.FIELDS[key];
   const buttons = [];
   for (let i = min; i <= max; i++) {
-    if (isHidden(key, i)) continue;
+    if (isHidden(key, i) || !names[i]) continue;
     buttons.push(el('button', {
       type: 'button',
       class: 'isim-chip',
       'aria-pressed': String(parts[key] === i),
-      text: names[i] || String(i + 1),
+      text: names[i],
       on: { click: () => setParts({ [key]: i }) },
     }));
   }
@@ -334,6 +336,7 @@ function renderPanel() {
     ['Grain', '杢目'],
     ['Natural', 'ナチュラル'],
     ['Line', 'ライン'],
+    ['FHole', 'f字孔'],
     ...(pre === 'gt' ? [['Arm', 'アーム']] : []),
   ].filter(([name]) => allowed(pre + name)).map(([name, label]) => {
     const key = pre + name;
@@ -351,7 +354,7 @@ function renderPanel() {
   panelEl.replaceChildren(
     shapeGroup('シェイプ', `${pre}Shape`),
     swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length, true)),
-    chipGroup('ピックガード', `${pre}Guard`, GUARD_SHAPE_NAMES),
+    chipGroup('ピックガード', `${pre}Guard`, pre === 'ba' && FaceParts.FULL_GUARD.includes(parts.baShape) ? ['なし', '', 'あり'] : GUARD_SHAPE_NAMES),
     swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES),
     swatchGroup('指板', `${pre}Neck`, NECK_SWATCHES, NECK_NAMES),
     swatchGroup('ヘッド', `${pre}Head`, ['#d9ae72', INSTRUMENT_BURST_SWATCHES[parts[`${pre}Color`]] || FaceParts.INSTRUMENT_COLORS[parts[`${pre}Color`]], '#1f1c22'], HEAD_NAMES),
