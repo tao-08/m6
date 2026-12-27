@@ -36,17 +36,34 @@ render_header('ナンプレ', 'tools');
                 <?= str_repeat(icon('favorite'), NANPURE_LIVES) ?>
             </span>
             <span aria-label="経過秒"><?= icon('timer') ?><b data-time>0</b></span>
+            <button type="button" class="icon-btn icon-btn--lg" data-act="pause" aria-label="一時停止" title="一時停止"><?= icon('pause') ?></button>
             <button type="button" class="icon-btn icon-btn--lg" data-act="restart" aria-label="新しい問題" title="新しい問題"><?= icon('restart_alt') ?></button>
         </div>
-        <div class="nanpure-board" data-board></div>
+        <div class="nanpure-stage">
+            <div class="nanpure-board" data-board></div>
+            <button type="button" class="btn btn--primary solo-big" data-act="resume" hidden><?= icon('play_arrow') ?> 再開</button>
+        </div>
         <button type="button" class="btn btn--primary solo-big" data-act="start" hidden>はじめる</button>
         <div class="nanpure-tools">
             <button type="button" class="icon-btn icon-btn--lg" data-act="undo" aria-label="元に戻す" title="元に戻す"><?= icon('undo') ?></button>
             <button type="button" class="icon-btn icon-btn--lg" data-act="redo" aria-label="やり直す" title="やり直す"><?= icon('redo') ?></button>
             <button type="button" class="icon-btn icon-btn--lg" data-act="erase" aria-label="消す" title="消す"><?= icon('ink_eraser') ?></button>
             <button type="button" class="icon-btn icon-btn--lg nanpure-memo" data-act="memo" aria-pressed="false" aria-label="メモ" title="メモ"><?= icon('edit') ?></button>
+            <button type="button" class="icon-btn icon-btn--lg" data-act="hint" aria-label="ヒント" title="ヒント"><?= icon('lightbulb') ?></button>
             <button type="button" class="icon-btn icon-btn--lg" data-act="sound" aria-label="効果音" title="効果音" aria-pressed="true"><?= icon('volume_up') ?></button>
         </div>
+        <dialog class="modal nanpure-hint" data-hint aria-label="ヒント">
+            <div class="modal__body">
+                <div class="nanpure-mini" data-hint-board aria-hidden="true"></div>
+                <p data-hint-text aria-live="polite"></p>
+                <div class="nanpure-hint__nav">
+                    <button type="button" class="icon-btn icon-btn--lg" data-act="hint-back" aria-label="前へ" title="前へ"><?= icon('chevron_left') ?></button>
+                    <span data-hint-page></span>
+                    <button type="button" class="icon-btn icon-btn--lg" data-act="hint-next" aria-label="次へ" title="次へ"><?= icon('chevron_right') ?></button>
+                    <button type="button" class="icon-btn icon-btn--lg nanpure-hint__close" data-act="hint-close" aria-label="閉じる" title="閉じる"><?= icon('close') ?></button>
+                </div>
+            </div>
+        </dialog>
         <div class="nanpure-pad" data-pad>
             <?php for ($n = 1; $n <= 9; $n++): ?>
                 <button type="button" class="nanpure-num" data-n="<?= $n ?>" aria-pressed="false"><?= $n ?><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16" pathLength="100"/></svg></button>

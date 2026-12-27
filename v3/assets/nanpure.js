@@ -23,6 +23,14 @@
   const startBtn = $('[data-act="start"]');
   const memoBtn = $('[data-act="memo"]');
   const resultBox = $('[data-result]');
+  const hintBox = $('[data-hint]');
+  const mini = Array.from({ length: 81 }, () => document.createElement('div'));
+  // 説明の「○行○列」を数えなくて済むように、盤の上と左に番号を出す（nanpure.css）
+  mini.forEach((c, i) => {
+    if (i < 9) c.dataset.col = String(i + 1);
+    if (i % 9 === 0) c.dataset.row = String(i / 9 + 1);
+  });
+  $('[data-hint-board]').append(...mini);
   const rankBox = document.getElementById('nanpure-ranking');
   const nums = [...pad.querySelectorAll('.nanpure-num')];
   const hearts = [...app.querySelectorAll('[data-lives] .icon')];
@@ -38,7 +46,9 @@
   let memoMode = false;
   let fixed = 0;           // 長押しで固定した数字（0 = 固定していない）
   let failed = false;
+  let paused = false;
   let bonusTimers = [];
+  let hintStep = 0;        // ヒントの何段目を見ているか
   let queue = Promise.resolve();
   let t0 = 0;
   let clock = 0;
@@ -56,6 +66,7 @@
   const post = (body) => apiPost('api_nanpure.php', body, '送信できませんでした');
   const level = () => Number(levels.querySelector('input:checked').value);
   const playing = () => !!g && !g.over;
+  const active = () => playing() && !paused; // 盤を操作できる
   const row = (i) => Math.floor(i / 9);
   const col = (i) => i % 9;
   const isPeer = (a, b) => row(a) === row(b) || col(a) === col(b)
@@ -193,6 +204,7 @@
       }
       b.setAttribute('aria-label', `${row(i) + 1}行${col(i) + 1}列 ${state}`);
     });
+    paintHint();
     paintDone();
     if (done.has(fixed)) fixed = 0;
     board.classList.toggle('is-memo', memoMode);
@@ -200,11 +212,85 @@
     nums.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.n) === fixed)));
     memoBtn.setAttribute('aria-pressed', String(memoMode));
     const lives = g ? g.lives : hearts.length;
-    hearts.forEach((h, i) => h.classList.toggle('is-lost', i >= lives));
+    hearts.forEach((h, i) => {
+      h.classList.toggle('is-lost', i >= lives);
+      h.classList.toggle('is-half', i < lives && i + 1 > lives);
+    });
     $('[data-lives]').setAttribute('aria-label', `残りのハート ${lives}`);
-    $('[data-act="undo"]').disabled = !playing() || !undos.length;
-    $('[data-act="redo"]').disabled = !playing() || !redos.length;
-    $('[data-act="erase"]').disabled = !playing();
+    $('[data-act="undo"]').disabled = !active() || !undos.length;
+    $('[data-act="redo"]').disabled = !active() || !redos.length;
+    $('[data-act="erase"]').disabled = !active();
+    board.classList.toggle('is-paused', paused);
+    board.inert = paused;
+    $('[data-act="resume"]').hidden = !paused;
+    const pauseBtn = $('[data-act="pause"]');
+    pauseBtn.disabled = !playing();
+    pauseBtn.querySelector('.icon').textContent = paused ? 'play_arrow' : 'pause';
+    pauseBtn.title = paused ? '再開' : '一時停止';
+    pauseBtn.setAttribute('aria-label', pauseBtn.title);
+  }
+
+  /** ヒントの図解（モーダル）と、盤で見る場所。最後の段は答えのマスを目立たせる */
+  function paintHint() {
+    const hint = active() ? g.hint : null;
+    $('[data-act="hint"]').disabled = !active() || (!hint && g.lives < 1);
+    if (!hint) { if (hintBox.open) hintBox.close(); return; }
+    const last = hint.steps.length - 1;
+    const step = hint.steps[hintStep];
+    $('[data-hint-text]').textContent = step.text;
+    $('[data-hint-page]').textContent = `${hintStep + 1}/${last + 1}`;
+    $('[data-act="hint-back"]').disabled = hintStep === 0;
+    $('[data-act="hint-next"]').disabled = hintStep === last;
+    step.cells.forEach((i) => cells[i].classList.add(hintStep === last ? 'is-hint-target' : 'is-hint'));
+    paintMini(hint, step);
+  }
+
+  /** 図解の盤。候補は小さい数字、消すものは取り消し線、入らないマスは ×、仮に置いた数字はオレンジ */
+  function paintMini(hint, step) {
+    const remove = step.remove || [];
+    mini.forEach((c, i) => {
+      const trial = step.trial?.find((t) => t[0] === i)?.[1];
+      const n = hint.board[i] || trial;
+      const cand = step.cand?.[i];
+      const cut = remove.filter((r) => r[0] === i).map((r) => r[1]);
+      c.className = '';
+      c.classList.toggle('is-look', step.cells.includes(i));
+      c.classList.toggle('is-cut', cut.length > 0 && !step.cells.includes(i));
+      c.classList.toggle('is-answer', !!step.answer && i === hint.cell);
+      c.classList.toggle('is-trial', !!trial);
+      if (step.answer && i === hint.cell) c.textContent = String(hint.n);
+      else if (cand) {
+        const box = document.createElement('span');
+        box.className = 'nanpure-mini__cand';
+        for (let m = 1; m <= 9; m++) {
+          const s = document.createElement('span');
+          if (cand.includes(m)) { s.textContent = String(m); s.classList.toggle('is-struck', cut.includes(m)); }
+          box.append(s);
+        }
+        c.replaceChildren(box);
+      } else {
+        const cross = step.cross?.includes(i);
+        c.textContent = n ? String(n) : (cross ? '×' : '');
+        c.classList.toggle('is-cross', !!cross);
+      }
+    });
+  }
+
+  function openHint() {
+    paint();
+    if (g.hint && !hintBox.open) hintBox.showModal();
+  }
+
+  /** ハートを使ってヒントをもらう。残り 1 個のときは半分だけ使う */
+  async function askHint() {
+    if (!active() || g.hint || g.lives < 1 || !await askYesNo(`ハートを${g.lives > 1 ? 1 : 0.5}個使ってヒントを表示しますか？`)) return;
+    const game = g.game;
+    enqueue(async () => {
+      if (g.game !== game || !active()) return;
+      apply(await post({ action: 'hint', game, board: vals.map((n, i) => g.puzzle[i] || n) }));
+      hintStep = 0;
+      openHint();
+    });
   }
 
   function save() {
@@ -219,12 +305,13 @@
 
   /** サーバーの返事（ハート・時間・終了）を反映する */
   function apply(view) {
+    if (view.hint?.cell !== g?.hint?.cell) hintStep = 0;
     g = view;
     clearInterval(clock);
     t0 = performance.now() - view.seconds * 1000;
     tick();
-    if (!view.over) clock = setInterval(tick, 250);
-    else showResult();
+    if (view.over) { paused = false; showResult(); }
+    else if (!paused) clock = setInterval(tick, 250);
     startBtn.hidden = true;
     paint();
   }
@@ -244,6 +331,7 @@
       selected = null;
       fixed = 0;
     }
+    paused = !!view.paused;
     done = null;
     resultBox.hidden = true;
     stopBonus();
@@ -261,9 +349,10 @@
     $('[data-seconds]').textContent = r.won ? `${r.seconds.toFixed(1)}秒` : '';
     $('[data-best]').textContent = Ranking.bestText(r);
     $('[data-rank]').textContent = Ranking.rankText(g);
-    $('[data-bonus]').replaceChildren(...hearts.slice(0, r.won ? g.lives : 0).map((h) => {
+    $('[data-bonus]').replaceChildren(...hearts.slice(0, r.won ? Math.ceil(g.lives) : 0).map((h, i) => {
       const icon = h.cloneNode(true);
       icon.classList.remove('is-lost');
+      icon.classList.toggle('is-half', i + 1 > g.lives);
       return icon;
     }));
     resultBox.querySelectorAll('p').forEach((p) => { p.hidden = !p.textContent; });
@@ -296,6 +385,34 @@
       play('memo');
     }, BONUS_WAIT_MS + k * BONUS_STEP_MS));
   }
+
+  /* ---------- 一時停止 ---------- */
+  /** 返事を待たずに隠す。ページを離れる途中でも届くように、列に並べず keepalive で送る */
+  function pause() {
+    if (!active()) return;
+    paused = true;
+    clearInterval(clock);
+    cancelHold();
+    paint();
+    const game = g.game;
+    apiPost('api_nanpure.php', { action: 'pause', game }, '', { keepalive: true })
+      .then((view) => { if (g.game === game && paused) apply(view); })
+      .catch(() => { /* 届かなければ時間は進むが、再開すれば正しい表示に戻る */ });
+  }
+
+  function resume() {
+    if (!paused) return;
+    const game = g.game;
+    enqueue(async () => {
+      if (g.game !== game || !paused) return;
+      const view = await post({ action: 'resume', game });
+      paused = false;
+      apply(view);
+    });
+  }
+
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  window.addEventListener('pagehide', pause);
 
   /* ---------- 盤の操作 ---------- */
   /** 盤の内容を送る。cell を付けると、その数字の正誤も調べる */
@@ -347,7 +464,7 @@
   }
 
   function input(i, n) {
-    if (!playing() || g.puzzle[i] || solved.has(i)) return;
+    if (!active() || g.puzzle[i] || solved.has(i)) return;
     if (memoMode) {
       if (!vals[i]) { change(() => { memos[i] ^= 1 << n; }); play('memo'); }
       return;
@@ -366,13 +483,13 @@
 
   function erase() {
     const i = selected;
-    if (!playing() || i === null || g.puzzle[i] || solved.has(i) || pending.has(`${i}:${vals[i]}`) || (!vals[i] && !memos[i])) return;
+    if (!active() || i === null || g.puzzle[i] || solved.has(i) || pending.has(`${i}:${vals[i]}`) || (!vals[i] && !memos[i])) return;
     change(() => { vals[i] = 0; memos[i] = 0; });
     play('erase');
   }
 
   function travel(from, to) {
-    if (!playing() || !from.length) return;
+    if (!active() || !from.length) return;
     to.push(snapshot());
     ({ vals, memos } = from.pop());
     paint();
@@ -385,7 +502,7 @@
 
   board.addEventListener('click', (e) => {
     const b = e.target.closest('.nanpure-cell');
-    if (!b || !g) return;
+    if (!b || !g || paused) return;
     selected = Number(b.dataset.i);
     paint();
     if (fixed) input(selected, fixed);
@@ -407,7 +524,7 @@
     cancelHold();
     skipClick = false;
     const b = e.target.closest('.nanpure-num');
-    if (!b || e.button !== 0 || !playing()) return;
+    if (!b || b.disabled || e.button !== 0 || !active()) return;
     unlock();
     holding = b;
     b.classList.add('is-holding');
@@ -423,7 +540,7 @@
   pad.addEventListener('contextmenu', (e) => e.preventDefault());
 
   function pressNumber(n) {
-    if (!playing() || done?.has(n)) return;
+    if (!active() || done?.has(n)) return;
     if (fixed) {
       fixed = fixed === n ? 0 : n;
       paint();
@@ -438,8 +555,10 @@
     if (b) pressNumber(Number(b.dataset.n));
   });
 
+  hintBox.addEventListener('click', (e) => { if (e.target === hintBox) hintBox.close(); }); // 外側を押したら閉じる
+
   app.addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || hintBox.open) return;
     skipClick = false;
     if (e.key >= '1' && e.key <= '9') pressNumber(Number(e.key));
     else if (e.key === 'Backspace' || e.key === 'Delete') erase();
@@ -489,6 +608,12 @@
     else if (act === 'undo') travel(undos, redos);
     else if (act === 'redo') travel(redos, undos);
     else if (act === 'erase') erase();
+    else if (act === 'hint') { if (g?.hint) openHint(); else askHint(); }
+    else if (act === 'hint-close') hintBox.close();
+    else if (act === 'pause') { if (paused) resume(); else pause(); }
+    else if (act === 'resume') resume();
+    else if (act === 'hint-back') { hintStep--; paint(); }
+    else if (act === 'hint-next') { hintStep++; paint(); }
     else if (act === 'memo') { memoMode = !memoMode; paint(); }
     else if (act === 'sound') {
       soundOn = !soundOn;
