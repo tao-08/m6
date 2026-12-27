@@ -664,11 +664,23 @@ function mesh2d(poly, size) {
   return out;
 }
 const smooth = (t) => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); };
-/** べっ甲の色。濃い赤茶の地に、橙と黒のまだら */
+/** べっ甲の色。ゆがませた細かい3層ノイズで、深い赤〜ワインレッド基調にわずかな琥珀の筋が混ざる質感を作る */
 function tortoise(x, y) {
-  const orange = Math.sin(x * 205 + Math.sin(y * 131) * 2.2) * Math.sin(y * 167 + Math.sin(x * 149) * 2.2);
-  const dark = Math.sin(x * 173 + 2 + Math.sin(y * 211) * 1.8) * Math.sin(y * 229 + 4 + Math.sin(x * 97) * 1.8);
-  return new THREE.Color(PICKGUARDS[TORTOISE]).lerp(new THREE.Color('#e0701f'), smooth((orange - 0.3) * 2.4)).lerp(new THREE.Color('#17100c'), smooth((dark - 0.3) * 2.5));
+  const sx = x * 105;
+  const sy = y * 105;
+  const wx = sx + (noise2(sx * 1.05 + 3.1, sy * 1.05 + 1.7) - 0.5) * 2.4 + (noise2(sx * 2.3 + 8.3, sy * 2.3 + 4.2) - 0.5) * 1.05;
+  const wy = sy + (noise2(sx * 1.05 + 11.4, sy * 1.05 + 6.9) - 0.5) * 2.4 + (noise2(sx * 2.3 + 2.7, sy * 2.3 + 9.5) - 0.5) * 1.05;
+  const n1 = noise2(wx * 0.85 + 1.4, wy * 0.85 + 5.2);
+  const n2 = noise2(wx * 1.95 + 9.1, wy * 1.95 + 3.7);
+  const n3 = noise2(wx * 3.6 + 4.3, wy * 3.6 + 12.6);
+  const open = noise2(wx * 0.55 + 17.2, wy * 0.55 + 6.8);
+  const v = n1 * 0.44 + n2 * 0.36 + n3 * 0.2 + Math.max(0, open - 0.65) * 0.38;
+  const c = new THREE.Color('#2b0606');
+  c.lerp(new THREE.Color('#580c0a'), smooth((v - 0.34) * 4.5));
+  c.lerp(new THREE.Color('#86160e'), smooth((v - 0.48) * 5.2));
+  c.lerp(new THREE.Color('#b22d12'), smooth((v - 0.62) * 6.5));
+  c.lerp(new THREE.Color('#e06819'), smooth((v - 0.72) * 8.5));
+  return c;
 }
 /** ホワイトパール: 大きさのそろわないかけら。いちばん近い点の色で塗り分ける */
 const FLAKES = ['#f8f7f4', '#d6d9de', '#dbe6f0', '#f2dce0', '#eceae6', '#ffffff'];
@@ -966,7 +978,10 @@ function stringed(p, bass, detail = 1) {
     const guardIdx = p[`${pre}GuardColor`];
     const guardColor = PICKGUARDS[guardIdx];
     const pattern = { [TORTOISE]: tortoise, [PEARL]: pearl }[guardIdx];
-    if (pattern) topFace(b, shape.getPoints(detail > 1 ? 10 : 5).map((v) => [v.x, v.y]), detail > 1 ? 0.0055 : 0.014, () => front + 0.0114, pattern);
+    if (pattern) {
+      const step = detail > 1 ? (guardIdx === TORTOISE ? 0.0028 : 0.0055) : 0.014;
+      topFace(b, shape.getPoints(detail > 1 ? 10 : 5).map((v) => [v.x, v.y]), step, () => front + 0.0114, pattern);
+    }
     // ボディとピックガードが同色のとき（白同士・模様付きは除く）、SG や ES-335 と同様に白い縁取りを付ける
     const sameGuard = guardIdx !== TORTOISE && guardIdx !== PEARL && guardColor.toLowerCase() !== '#f4f2ee'
       && (guardColor.toLowerCase() === color.toLowerCase() || (!BURSTS[index] && COLORS[index]?.toLowerCase() === guardColor.toLowerCase()));
