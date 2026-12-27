@@ -40,7 +40,7 @@ const FACE_FIELDS = [
     'beardColor' => [0, 16, 1], 'beardY' => [-4, 4, 0], 'beardSize' => [-4, 4, 0], 'glasses' => [0, 7, 0],
     'glassesColor' => [0, 7, 0], 'lens' => [0, 2, 0], 'glassesY' => [-4, 4, 0], 'glassesSize' => [-4, 4, 0], 'mole' => [0, 3, 0],
     'moleX' => [-12, 12, 6], 'moleY' => [-12, 12, 2], 'moleSize' => [-4, 4, 0], 'cheek' => [0, 5, 0],
-    'top' => [0, 9, 0], 'topColor' => [0, 11, 5], 'bottom' => [0, 5, 0], 'bottomColor' => [0, 11, 4],
+    'top' => [0, 19, 0], 'topColor' => [0, 11, 5], 'bottom' => [0, 8, 0], 'bottomColor' => [0, 11, 4],
     'shoe' => [0, 7, 0], 'shoeColor' => [0, 11, 0], 'hat' => [0, 6, 0], 'hatColor' => [0, 12, 3], 'like1' => [0, 16, 0], 'like2' => [0, 16, 0], 'like3' => [0, 16, 0],
     'gtShape' => [0, 12, 0], 'gtColor' => [0, 15, 3], 'gtGuard' => [0, 3, 2], 'gtGuardColor' => [0, 13, 2],
     'gtNeck' => [0, 1, 0], 'gtHead' => [0, 2, 0], 'gtGrain' => [0, 1, 0], 'gtArm' => [0, 1, 0],

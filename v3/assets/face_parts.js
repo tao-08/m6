@@ -21,7 +21,7 @@
     "glasses": [0, 7, 0], "glassesColor": [0, 7, 0], "lens": [0, 2, 0], "glassesY": [-4, 4, 0], "glassesSize": [-4, 4, 0],
     "mole": [0, 3, 0], "moleX": [-12, 12, 6], "moleY": [-12, 12, 2], "moleSize": [-4, 4, 0],
     "cheek": [0, 5, 0],
-    "top": [0, 9, 0], "topColor": [0, 11, 5], "bottom": [0, 5, 0], "bottomColor": [0, 11, 4], "shoe": [0, 7, 0], "shoeColor": [0, 11, 0], "hat": [0, 6, 0], "hatColor": [0, 12, 3],
+    "top": [0, 19, 0], "topColor": [0, 11, 5], "bottom": [0, 8, 0], "bottomColor": [0, 11, 4], "shoe": [0, 7, 0], "shoeColor": [0, 11, 0], "hat": [0, 6, 0], "hatColor": [0, 12, 3],
     "like1": [0, 16, 0], "like2": [0, 16, 0], "like3": [0, 16, 0],
     "gtShape": [0, 12, 0], "gtColor": [0, 15, 3], "gtGuard": [0, 3, 2], "gtGuardColor": [0, 13, 2], "gtNeck": [0, 1, 0], "gtHead": [0, 2, 0],
     "gtGrain": [0, 1, 0], "gtArm": [0, 1, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 2, 0], "gtBind": [0, 3, 0],
@@ -44,6 +44,12 @@
     ba: [2, 2, 2, 1, 0, 1, 0, 2].map((Guard, i) => ({ Guard, Line: 0, Head: i === 6 ? 1 : i === 2 || i === 7 ? 2 : 0, Neck: 1, Metal: i === 6 ? 2 : 0, Color: [11, 11, 0, 4, 4, 4, 12, 13][i], GuardColor: [12, 12, 1, 1, 1, 1, 1, 2][i], Grain: i === 6 ? 1 : 0, Bind: i === 3 ? 2 : 0 })),
   };
   const ACOUSTIC = 10; // gtShape。アームとラインは付けられない
+  /*
+   * top: 0 Tシャツ, 1 スウェット, 2 シャツ, 3 ジャケット, 4 しま, 5 パーカー, 6 ポロシャツ, 7 ベスト, 8 稲妻, 9 セーラー, 10 ポケット付き, 11 ふちの色が違うTシャツ,
+   *      12 縄編み, 13 タートルネック, 14 カーディガン, 15 長いカーディガン, 16 テーラードジャケット, 17 半袖のワンピース, 18 シャツのワンピース, 19 ジャンパースカート
+   * bottom: 0 パンツ, 1 短いパンツ, 2 太いパンツ, 3 スカート, 4 格子, 5 長いスカート, 6 短いスカート, 7 短いひだのスカート, 8 短い台形のスカート
+   */
+  const DRESSES = [17, 18, 19]; // top。下（bottom）は使わない
   const VIOLIN = 3;    // baShape。ラインは付けられない
   // まだ描き直していない形。選べず、保存もできない（描き直したら、ここから外す）。lib/face.php の FACE_HIDDEN と同じ
   const HIDDEN_SHAPES = { gtShape: [4, 8, 12], baShape: [3, 4, 5] };
@@ -359,7 +365,7 @@
     return normalize(p);
   }
 
-  const FaceParts = { RIMLESS, SILVER, CLEAR, HAT_DEFAULTS, dyeable, SHORT_FRONTS, SHORT_BACKS, HAIR_STYLES, FIELDS, COLORS, INSTRUMENT_COLORS, SHAPE_DEFAULTS, HIDDEN_SHAPES, ACOUSTIC, VIOLIN, MOODS, FACE_BOX, counts: {
+  const FaceParts = { DRESSES, RIMLESS, SILVER, CLEAR, HAT_DEFAULTS, dyeable, SHORT_FRONTS, SHORT_BACKS, HAIR_STYLES, FIELDS, COLORS, INSTRUMENT_COLORS, SHAPE_DEFAULTS, HIDDEN_SHAPES, ACOUSTIC, VIOLIN, MOODS, FACE_BOX, counts: {
     skin: SKINS.length, brow: BROW_DRAW.length, eye: EYE_DRAW.length, nose: NOSE_DRAW.length, mouth: MOUTH_DRAW.length,
   }, mix, normalize, render, random };
 

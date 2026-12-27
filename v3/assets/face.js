@@ -539,9 +539,11 @@ const GLASSES_NAMES = ['黒', '茶', '赤', '青', '金', 'グレー', 'シル�
 const HAT_COLOR_NAMES = ['黒', '白', 'グレー', 'ベージュ', '茶', '赤', 'ピンク', 'オレンジ', '黄', '緑', '青', '紺', '紫'];
 const SHOE_COLOR_NAMES = ['茶', '黒', '白', 'グレー', 'ベージュ', '赤', 'ピンク', '黄', '緑', '青', '紺', '紫'];
 const WEARS = [['top', '上'], ['bottom', '下'], ['shoe', '靴']];
+/** 種類ごとに見出しを付けて並べる。only = その見出しに出す番号 */
+const kinds = (key, frame, list) => list.map(([title, only]) => ({ ...thumbs(key, title, frame), only }));
 const WEAR_GROUPS = {
-  top: () => [thumbs('top', '形', 'torso'), colors('topColor', '色')],
-  bottom: () => [thumbs('bottom', '形', 'legs'), colors('bottomColor', '色')],
+  top: () => [colors('topColor', '色'), ...kinds('top', 'torso', [['Tシャツ', [0, 10, 11, 4, 8]], ['シャツ', [2, 6, 9]], ['ニット', [12, 13, 14, 15, 7]], ['スウェット', [1, 5]], ['ジャケット', [3, 16]], ['ワンピース', FaceParts.DRESSES]])],
+  bottom: () => [colors('bottomColor', '色'), ...kinds('bottom', 'legs', [['パンツ', [0, 1, 2]], ['スカート', [6, 7, 8, 3, 4, 5]]])],
   shoe: () => [thumbs('shoe', '形', 'feet'), { ...colors('shoeColor', '色'), names: SHOE_COLOR_NAMES }],
 };
 const INSTRUMENTS = [['gt', 'ギター'], ['ba', 'ベース'], ['kb', 'キーボード']];
@@ -567,7 +569,12 @@ const CATEGORIES = [
   ]],
   ['mole', 'ほくろ', () => [thumbs('mole', '形', 'face'), ...adjust('mole', 'X', 'Y', 'Size')]],
   ['cheek', 'ほお', () => [thumbs('cheek', '形', 'face')]],
-  ['clothes', '服', () => [{ type: 'sub', list: WEARS, on: wear, pick: (id) => { wear = id; } }, ...WEAR_GROUPS[wear]()]],
+  ['clothes', '服', () => {
+    // ワンピースのときは、下を選ばない
+    const list = WEARS.filter(([id]) => id !== 'bottom' || !FaceParts.DRESSES.includes(edit.parts.top));
+    if (!list.some(([id]) => id === wear)) wear = 'top';
+    return [{ type: 'sub', list, on: wear, pick: (id) => { wear = id; } }, ...WEAR_GROUPS[wear]()];
+  }],
   ['hat', '帽子', () => [thumbs('hat', '帽子', 'hair'), ...(edit.parts.hat ? [{ ...colors('hatColor', '色'), names: HAT_COLOR_NAMES }] : [])]],
   ['like', '好きなもの', () => [{ type: 'likes', title: '好きなもの' }]],
   ['instrument', '楽器', () => instrumentGroups()],
@@ -803,7 +810,7 @@ function renderGroup(group) {
   const range = (key) => Array.from({ length: (group.list ? group.list.length : FaceParts.FIELDS[key][1] + 1) }, (_, i) => i).filter((i) => !FaceParts.HIDDEN_SHAPES[key]?.includes(i));
   if (group.type === 'thumbs') {
     return el('section', { class: 'face-group' }, head, el('div', { class: `face-options${group.frame.startsWith('thing:') || group.key === 'shape' ? ' face-options--inst' : ''}` },
-      ...range(group.key).map((v, at) => pressed(group.key, v, thumb(group, v), group.key.endsWith('Guard') && v === 0 ? 'なし' : `${group.title} ${at + 1}`, { class: 'face-option' }))));
+      ...(group.only || range(group.key)).map((v, at) => pressed(group.key, v, thumb(group, v), group.key.endsWith('Guard') && v === 0 ? 'なし' : `${group.title} ${at + 1}`, { class: 'face-option' }))));
   }
   if (group.type === 'styles') {
     return el('section', { class: 'face-group' }, head, el('div', { class: 'face-options' }, ...FaceParts.HAIR_STYLES.map(([hairFront, hairBack], i) => el('button', {
