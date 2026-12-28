@@ -1134,22 +1134,37 @@ function backDetails(b, { pre, shapeIndex, poly, body, rim, front, neckHalf, col
     const dy = Math.max(bay.y0 - y, 0, y - bay.y1);
     return 1 - smooth(Math.hypot(dx, dy) / 0.004);
   };
+  const bolted = BOLT_ON[pre].includes(shapeIndex);
+  const [pw, ph] = pre === 'ba' ? [0.06, 0.078] : [0.056, 0.068]; // ネックプレート
+  const half = Math.max(neckHalf + 0.003, pw / 2 + 0.0065);
+  const end = Math.max(...Array.from({ length: 9 }, (_, i) => spans(poly, 0, half * (i / 4 - 1) * 0.98).at(-1) ?? -Infinity)); // 胴がネックの脇で一番上まで来る高さ
+  const foot = end - ph - 0.012;
+  /** ヒールのまわりは削らない（削ると、下のヒールが面から出る） */
+  const flatHeel = (x, y) => (bolted ? smooth(Math.hypot(Math.max(Math.abs(x) - half - 0.014, 0), Math.max(foot - y, 0)) / 0.02) : 1);
   if (contour || bay) { // 丸めた縁（shell）の内側を、削りと穴の形に沿って張る
-    const carve = (x, y) => Math.max(contour ? belly(x, y) : 0, sunk(x, y));
+    const carve = (x, y) => Math.max(contour ? belly(x, y) * flatHeel(x, y) : 0, sunk(x, y));
     const height = (x, y) => z0 - BACK_LAYER * (1 - carve(x, y));
     const paint = new THREE.Color(color);
-    topFace(b, backEdge, detail > 1 ? 0.004 : 0.012, height, (x, y) => (tint ? tint(x, y) : paint.clone()).multiplyScalar(1 - 0.3 * (contour ? belly(x, y) : 0)), 'body', [detail > 1 ? 0.009 : 0.014, (x, y) => bay && Math.hypot(Math.max(bay.x0 - x, 0, x - bay.x1), Math.max(bay.y0 - y, 0, y - bay.y1)) < 0.008 && sunk(x, y) < 1]); // 削った面は少し暗く見える。穴の縁は細かくして、ぎざぎざを枠の下に収める
+    topFace(b, backEdge, detail > 1 ? 0.004 : 0.012, height, (x, y) => (tint ? tint(x, y) : paint.clone()).multiplyScalar(1 - 0.3 * (contour ? belly(x, y) * flatHeel(x, y) : 0)), 'body', [detail > 1 ? 0.009 : 0.014, (x, y) => bay && Math.hypot(Math.max(bay.x0 - x, 0, x - bay.x1), Math.max(bay.y0 - y, 0, y - bay.y1)) < 0.008 && sunk(x, y) < 1]); // 削った面は少し暗く見える。穴の縁は細かくして、ぎざぎざを枠の下に収める
   }
   const flatBack = z0 - (contour || bay ? BACK_LAYER : 0);
-  if (BOLT_ON[pre].includes(shapeIndex)) { // ヒール: 胴の端をネックに直角にそろえ、ネックを受ける段を作る。その上に4本ネジのプレート
-    const bassPlate = pre === 'ba';
-    const [pw, ph] = bassPlate ? [0.06, 0.078] : [0.056, 0.068];
-    const half = neckHalf + 0.003;
-    const ends = [-half, 0, half].flatMap((x) => spans(poly, 0, x).slice(-1));
-    const end = Math.max(...ends); // 胴がネックの脇で一番上まで来る高さ
+  if (bolted) { // ヒール: 胴の端をネックに直角にそろえ、ネックを受ける段を作る。その上に4本ネジのプレート
     const zTop = front - 0.0192; // ネックの裏が乗る面
-    const block = outline([[-half, end - ph - 0.012], [half, end - ph - 0.012], [half, end], [-half, end]], false);
-    b.add(new THREE.ExtrudeGeometry(block, { depth: zTop - flatBack - 0.004, bevelEnabled: true, bevelSize: 0.001, bevelThickness: 0.002, bevelSegments: 2, curveSegments: 2 }).translate(0, 0, flatBack + 0.002), color, { finish: 'body' });
+    // 角を丸め、脇は胴のえぐれへ曲線でつなぐ
+    const [bevel, round, fillet] = [0.0045, 0.009, 0.014];
+    const side = (s) => { // 下から上へ [胴の中の下の角, えぐれとのつなぎ, 上の丸い角]
+      const at = spans(poly, 0, s * (half + fillet)).at(-1) ?? end;
+      const y = Math.max(foot + 0.004, Math.min(at, end - round - fillet));
+      return { low: [s * (half + fillet), y - 0.003], corner: [s * half, y], up: [s * half, y + fillet] };
+    };
+    const [left, right] = [side(-1), side(1)];
+    const block = new THREE.Shape().moveTo(-half, foot).lineTo(half, foot)
+      .lineTo(...right.low).quadraticCurveTo(...right.corner, ...right.up)
+      .lineTo(half, end - round).quadraticCurveTo(half, end, half - round, end)
+      .lineTo(-half + round, end).quadraticCurveTo(-half, end, -half, end - round)
+      .lineTo(...left.up).quadraticCurveTo(...left.corner, ...left.low).lineTo(-half, foot);
+    // 胴の裏の面よりわずかに奥へ置き、胴に重なる所は隠す
+    b.add(new THREE.ExtrudeGeometry(block, { depth: zTop - flatBack - bevel * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: detail > 1 ? 4 : 2, curveSegments: detail > 1 ? 8 : 3 }).translate(0, 0, flatBack + bevel + 0.0002), color, { finish: 'body' });
     const y = end - ph / 2 - 0.005;
     const cr = 0.006; // 角の丸み（約5mm）
     const [hw, hh] = [pw / 2 - cr, ph / 2 - cr];
