@@ -332,12 +332,12 @@ function chipGroup(title, key, names) {
   const [min, max] = FaceParts.FIELDS[key];
   const buttons = [];
   for (let i = min; i <= max; i++) {
-    if (isHidden(key, i)) continue;
+    if (isHidden(key, i) || !names[i]) continue;
     buttons.push(el('button', {
       type: 'button',
       class: 'isim-chip',
       'aria-pressed': String(parts[key] === i),
-      text: names[i] || String(i + 1),
+      text: names[i],
       on: { click: () => setParts({ [key]: i }) },
     }));
   }
@@ -388,7 +388,7 @@ function renderPanel() {
     input.addEventListener('change', () => setParts({ [key]: input.checked ? 1 : 0 }));
     return el('label', { class: 'isim-toggle' }, input, el('span', { text: label }));
   });
-  if (pre === 'gt' && !real && Items.hasScrews(parts)) {
+  if (!real && Items.hasScrews(parts, pre === 'ba')) {
     const input = el('input', { type: 'checkbox' });
     input.checked = screws;
     input.addEventListener('change', () => { screws = input.checked; rebuildMesh(); });
@@ -397,7 +397,7 @@ function renderPanel() {
   panelEl.replaceChildren(
     shapeGroup('シェイプ', `${pre}Shape`),
     swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length, true)),
-    chipGroup('ピックガード', `${pre}Guard`, GUARD_SHAPE_NAMES),
+    chipGroup('ピックガード', `${pre}Guard`, pre === 'ba' && FaceParts.FULL_GUARD.includes(parts.baShape) ? ['なし', '', 'あり'] : GUARD_SHAPE_NAMES),
     swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES),
     swatchGroup('指板', `${pre}Neck`, NECK_SWATCHES, NECK_NAMES),
     swatchGroup('ヘッド', `${pre}Head`, ['#d9ae72', INSTRUMENT_BURST_SWATCHES[parts[`${pre}Color`]] || FaceParts.INSTRUMENT_COLORS[parts[`${pre}Color`]], '#1f1c22'], HEAD_NAMES),

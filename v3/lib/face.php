@@ -28,6 +28,8 @@ const FACE_BINDS_BA = [3 => 2];
 // f字孔を付け外しできる形と、もとからf字孔のある形（parts に項目が無いときの初期値）。assets/face_parts.js と同じにする（tests/face.php が確かめる）
 const FACE_F_HOLES = ['gtShape' => [0, 1, 2, 5, 9], 'baShape' => [0, 1]];
 const FACE_F_HOLE_GT = 5;
+// ピックガードが「なし」と「あり」だけの baShape。小（1）と斜め（3）は「あり」（2）にそろえる。assets/face_parts.js と同じにする（tests/face.php が確かめる）
+const FACE_FULL_GUARD = [0, 1];
 // まだ描き直していない形。保存できない。assets/face_parts.js の HIDDEN_SHAPES と同じにする（tests/face.php が確かめる）
 const FACE_HIDDEN = ['gtShape' => [4, 12], 'baShape' => [3, 4, 5]];
 
@@ -90,6 +92,9 @@ function face_parts_clean(mixed $in, bool $stored = false): ?array
         if (!array_key_exists("{$pre}Bind", $in)) {
             $out["{$pre}Bind"] = $binds[$out["{$pre}Shape"]] ?? 0;
         }
+    }
+    if (in_array($out['baShape'], FACE_FULL_GUARD, true) && $out['baGuard'] !== 0) {
+        $out['baGuard'] = 2;
     }
     if (!array_key_exists('gtFHole', $in)) {
         $out['gtFHole'] = $out['gtShape'] === FACE_F_HOLE_GT ? 1 : 0;

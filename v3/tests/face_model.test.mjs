@@ -74,7 +74,15 @@ const size = (p) => createGuitar(p, 2).geometry.attributes.position.count;
 const plain = size(FaceParts.normalize(jm));
 assert.equal(size(FaceParts.normalize({ ...jm, screws: true })), plain, 'コレクションにネジが出る');
 assert.ok(size({ ...FaceParts.normalize(jm), screws: true }) > plain, 'ネジが描かれない');
-for (const other of [{ gtShape: 3, gtGuard: 2 }, { gtShape: 0, gtGuard: 1 }]) assert.equal(hasScrews(FaceParts.normalize(other)), false);
+// 1本 = 丸 10 頂点 + 溝 4 頂点
+for (const [pre, shape, guard, count] of [['gt', 6, 0, 0], ['gt', 3, 2, 37], ['gt', 6, 1, 9], ['gt', 0, 2, 23], ['gt', 1, 1, 17], ['gt', 1, 2, 24], ['ba', 0, 2, 22], ['ba', 0, 0, 9], ['ba', 1, 2, 26], ['ba', 1, 0, 16]]) {
+  const bass = pre === 'ba';
+  const many = (p) => (bass ? createBass : createGuitar)(p, 2).geometry.attributes.position.count;
+  const p = FaceParts.normalize({ [`${pre}Shape`]: shape, [`${pre}Guard`]: guard });
+  assert.equal(hasScrews(p, bass), count > 0);
+  assert.equal(many({ ...p, screws: true }) - many(p), count * 14, `${pre}Shape ${shape} ${pre}Guard ${guard}: ネジの数`);
+  assert.equal(many(FaceParts.normalize({ ...p, screws: true })), many(p), 'コレクションにネジが出る');
+}
 count++;
 console.log('  ok   ネジはシミュレーターで選んだときだけ描く');
 // 質感（材質の区分）はリアルモードだけ。コレクションは材質1つで、描画の回数を増やさない
