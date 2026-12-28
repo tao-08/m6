@@ -40,7 +40,7 @@ const FACE_FIELDS = [
     'browGap' => [-4, 4, 0], 'browSize' => [-4, 4, 0], 'browRot' => [-4, 4, 0], 'browStretch' => [-3, 3, 0],
     'eye' => [0, 63, 0], 'eyeColor' => [0, 6, 0], 'eyeY' => [-4, 4, 0], 'eyeGap' => [-4, 4, 0],
     'eyeSize' => [-4, 4, 0], 'eyeRot' => [-4, 4, 0], 'eyeStretch' => [-3, 3, 0], 'nose' => [0, 11, 1],
-    'noseY' => [-4, 4, 0], 'noseSize' => [-4, 4, 0], 'mouth' => [0, 19, 0], 'mouthColor' => [0, 5, 0],
+    'noseY' => [-4, 4, 0], 'noseSize' => [-4, 4, 0], 'mouth' => [0, 27, 0], 'mouthColor' => [0, 5, 0],
     'mouthY' => [-4, 4, 0], 'mouthSize' => [-4, 4, 0], 'mouthStretch' => [-3, 3, 0], 'beard' => [0, 5, 0],
     'beardColor' => [0, 16, 1], 'beardY' => [-4, 4, 0], 'beardSize' => [-4, 4, 0], 'glasses' => [0, 7, 0],
     'glassesColor' => [0, 7, 0], 'lens' => [0, 2, 0], 'glassesY' => [-4, 4, 0], 'glassesSize' => [-4, 4, 0], 'mole' => [0, 3, 0],

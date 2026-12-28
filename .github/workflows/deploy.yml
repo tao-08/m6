@@ -30,8 +30,11 @@ jobs:
       - uses: actions/checkout@v4
 
       # 失敗したらここで止まり、FTP デプロイまで進まない（ドライランでも実行する）
+      # GitHub の実行環境は PHP の Xdebug（デバッグ用の拡張）が最初から有効で、テストが数倍遅くなるので切る
       - name: テスト
         run: php v3/tests/run.php
+        env:
+          XDEBUG_MODE: 'off'
 
       # vendor/ は Git に入れていない（.gitignore）ので、ここで composer.lock どおりに入れて一緒に上げる
       # --no-dev … 開発用のパッケージは入れない
