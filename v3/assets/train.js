@@ -2,7 +2,7 @@
  *  assets/train.js — 電車の運転ゲーム（train.php）
  * =====================================================================
  *  前半（走り・点数）は画面に触らない純粋な関数。node の tests/train.test.js から読んで確かめる。
- *  後半は画面（描画と操作）。
+ *  後半は画面の操作と表示。眺めの描画は assets/train_view.js。
  *  ノッチ: -9 = 非常、-8〜-1 = ブレーキ、0 = 切、1〜5 = 加速
  * ===================================================================== */
 const TrainSim = (() => {
@@ -141,223 +141,8 @@ if (typeof document !== 'undefined') (() => {
     $('.train-hud--speed').classList.toggle('is-over', state.v * 3.6 > limitAt(state.pos) + 1);
   }
 
-  // ---- 眺め（奥行きのある描画。x = 線路の中心から右へ m、y = 地面からの高さ m、z = 前へ m） ----
-  const EYE = 2.6;
-  const FAR = 360;
-  const SEG = 6;
-  let W = 0;
-  let H = 0;
-  let bends = []; // z = i * SEG の位置の横ずれ（m）
-
-  const bendAt = (z) => {
-    const i = Math.max(0, z) / SEG;
-    const k = Math.min(bends.length - 2, Math.floor(i));
-    return bends[k] + (bends[k + 1] - bends[k]) * (i - k);
-  };
-  const P = (x, y, z) => {
-    const d = Math.max(1.5, z);
-    const f = W * 0.85;
-    return [W / 2 + f * (x + bendAt(z)) / d, H * 0.42 + f * (EYE - y) / d];
-  };
-  const poly = (color, pts) => {
-    g.fillStyle = color;
-    g.beginPath();
-    pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])));
-    g.closePath();
-    g.fill();
-  };
-  /** 線路に沿った帯（x1〜x2、高さ y） */
-  const strip = (color, x1, x2, y, z1, z2) => {
-    if (z2 <= 1.5 || z1 >= FAR) return;
-    const a = [];
-    const b = [];
-    for (let z = Math.max(1.5, z1); ; z = Math.min(z + SEG, z2, FAR)) {
-      a.push(P(x1, y, z));
-      b.push(P(x2, y, z));
-      if (z >= Math.min(z2, FAR)) break;
-    }
-    poly(color, [...a, ...b.reverse()]);
-  };
-  /** 正面を向いた四角（中心 x、下端 y） */
-  const box = (color, x, y, z, w, h) => poly(color, [P(x - w / 2, y, z), P(x + w / 2, y, z), P(x + w / 2, y + h, z), P(x - w / 2, y + h, z)]);
-  const textAt = (text, x, y, z, size, color) => {
-    const px = W * 0.85 * size / z;
-    if (px < 5) return;
-    g.fillStyle = color;
-    g.font = `900 ${px}px sans-serif`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(text, ...P(x, y, z));
-  };
-  const rand = (n) => { const v = Math.sin(n * 91.7) * 43758.5; return v - Math.floor(v); };
-
-  function sign(x, z, text, ring) {
-    box('#666a70', x, 0, z, 0.1, 2.2);
-    const [sx, sy] = P(x, 2.7, z);
-    const r = W * 0.85 * 0.6 / z;
-    g.fillStyle = '#fff';
-    g.strokeStyle = ring;
-    g.lineWidth = r * 0.25;
-    g.beginPath();
-    g.arc(sx, sy, r, 0, Math.PI * 2);
-    g.fill();
-    g.stroke();
-    textAt(text, x, 2.7, z, 0.6, '#14131a');
-  }
-
-  function station(name, from, to) {
-    const z1 = from - state.pos;
-    const z2 = to - state.pos;
-    if (z2 <= 1.5 || z1 >= FAR) return;
-    strip('#8d8a84', -2.2, -2.2, 0, z1, z2);
-    poly('#77736d', [P(-2.2, 0, Math.max(1.5, z1)), P(-2.2, 1, Math.max(1.5, z1)), P(-2.2, 1, z2), P(-2.2, 0, z2)]);
-    strip('#cfcbc2', -6.5, -2.2, 1, z1, z2);
-    strip('#f2c230', -2.8, -2.55, 1.01, z1, z2);
-    for (let s = to - 5; s > from; s -= 20) {
-      const z = s - state.pos;
-      if (z > 2 && z < FAR) {
-        box('#5b6470', -5.5, 1, z, 0.25, 2.8);
-        box('#3e4a5c', -4.6, 3.8, z, 3.6, 0.35);
-      }
-    }
-    const zs = from + (to - from) * 0.75 - state.pos;
-    if (zs > 3 && zs < FAR) {
-      box('#fff', -4.4, 1.9, zs, 3, 1);
-      box('#d90f0f', -4.4, 1.9, zs, 3, 0.16);
-      textAt(name, -4.4, 2.47, zs, 0.6, '#14131a');
-    }
-  }
-
-  function draw() {
-    // 曲がり具合を積み上げる
-    bends = [0];
-    for (let i = 1, x = 0, dx = 0; i <= FAR / SEG + 1; i++) {
-      dx = dx * 0.93 + curveAt(state.pos + i * SEG);
-      x += dx * SEG;
-      bends.push(x);
-    }
-    const [tunnelIn, tunnelOut] = LINE.tunnel;
-    if (state.pos >= tunnelIn && state.pos < tunnelOut) {
-      drawTunnel(tunnelOut - state.pos);
-      drawCab();
-      return;
-    }
-    const horizon = H * 0.42;
-    const sky = g.createLinearGradient(0, 0, 0, horizon);
-    sky.addColorStop(0, '#5ea6e6');
-    sky.addColorStop(1, '#d4ecfb');
-    g.fillStyle = sky;
-    g.fillRect(0, 0, W, horizon + 1);
-    // 遠くのビル。新宿に近いほど高い
-    const near = Math.max(0, 1 - state.pos / 1200);
-    for (let i = 0; i < 24; i++) {
-      const h = H * (0.025 + rand(i) * 0.07 + (i % 5 === 2 ? near * 0.22 : 0));
-      g.fillStyle = i % 2 ? '#8ea9c2' : '#a3bace';
-      g.fillRect(i * W / 24, horizon - h, W / 28, h);
-    }
-    g.fillStyle = '#7bb661';
-    g.fillRect(0, horizon, W, H - horizon);
-    drawTrack(FAR);
-
-    // 線路沿いの物は、遠い順に描く
-    const things = [];
-    const every = (gap, fn) => {
-      for (let k = Math.ceil((state.pos + 2) / gap); k * gap < state.pos + FAR; k++) fn(k, k * gap - state.pos);
-    };
-    every(14, (k, z) => {
-      const side = rand(k) < 0.5 ? -1 : 1;
-      const s = k * 14;
-      if (side < 0 && (s < 150 || s > LINE.stop - 190 || LINE.passing.some(([, at]) => Math.abs(s - at) < 110))) return; // ホームの側には置かない
-      const gaien = s > 1900 && s < tunnelIn; // 神宮外苑のあたりは緑が多い
-      const x = side * (9 + rand(k + 1) * 16);
-      things.push([z, () => {
-        if (rand(k + 2) < (gaien ? 0.92 : 0.3)) {
-          box('#6b4f36', x, 0, z, 0.5, 1.6);
-          poly('#3f7d45', [P(x - 2, 1.4, z), P(x + 2, 1.4, z), P(x, 6, z)]);
-        } else {
-          const w = 4 + rand(k + 3) * 3;
-          const h = 3 + rand(k + 4) * (s < 800 ? 14 : 5);
-          box(['#eadbc0', '#d9e2e8', '#e8c6b4', '#cfd8c2'][k % 4], x, 0, z, w, h);
-          poly('#7a4a44', [P(x - w / 2 - 0.4, h, z), P(x + w / 2 + 0.4, h, z), P(x, h + 1.8, z)]);
-          box('#51677c', x, 1, z, w * 0.5, 1);
-        }
-      }]);
-    });
-    every(40, (k, z) => things.push([z, () => {
-      box('#6f747b', 3.2, 0, z, 0.22, 6.5);
-      box('#6f747b', 2.2, 6, z, 2.1, 0.14);
-    }]));
-    const at = (s, fn) => {
-      const z = s - state.pos;
-      if (z > 2 && z < FAR) things.push([z, () => fn(z)]);
-    };
-    LINE.limits.slice(1).forEach(([from, limit], i) => {
-      at(from, (z) => sign(2.9, z, String(limit), limit < LINE.limits[i][1] ? '#d90f0f' : '#2563eb'));
-    });
-    [600, 400, 200, 100].forEach((m) => at(LINE.stop - m, (z) => sign(2.9, z, String(m), '#f39a3d')));
-    // 国立競技場
-    at(1550, (z) => {
-      box('#c9c4bb', 34, 0, z, 34, 9);
-      box('#8b6f55', 34, 9, z, 40, 1.4);
-      for (let i = -15; i <= 15; i += 5) box('#8d877d', 34 + i, 0, z, 0.8, 9);
-    });
-    // 御所トンネルの入口
-    at(tunnelIn, (z) => {
-      box('#8f8a80', 0, 0, z, 60, 9);
-      box('#3f7d45', 0, 9, z, 60, 3);
-      box('#15161a', 0, 0, z, 7, 5.6);
-    });
-    // 停止位置の目印。ぴったり止まると、運転席の少し先に見える
-    at(LINE.stop + 5, (z) => {
-      strip('#fff', -0.62, 0.62, 0.14, z, z + 0.3);
-      box('#444', 1.8, 0, z, 0.1, 0.9);
-      box('#d90f0f', 1.8, 0.9, z, 0.9, 0.9);
-      textAt('停', 1.8, 1.36, z, 0.6, '#fff');
-    });
-    // 駅も物と一緒に遠い順。トンネルの手前では、入口の向こうを描かない
-    const hidden = state.pos < tunnelIn ? tunnelIn - state.pos : Infinity;
-    [[LINE.to, LINE.stop - 150, LINE.stop + 12], ...LINE.passing.map(([name, at]) => [name, at - 100, at + 100]), [LINE.from, -20, 120]]
-      .forEach(([name, from, to]) => {
-        if (to > state.pos) things.push([Math.max(0, from - state.pos), () => station(name, from, to)]);
-      });
-    things.sort((a, b) => b[0] - a[0]);
-    things.forEach(([z, fn]) => { if (z <= hidden) fn(); });
-    drawCab();
-  }
-
-  const curveAt = (s) => (s > 250 && s < 420 ? 0.012 : s > 1100 && s < 1350 ? -0.014 : s > 2450 && s < 2750 ? 0.016 : 0);
-
-  function drawTrack(to) {
-    strip('#9b9388', -2.1, 2.1, 0, 0, to);
-    for (let s = Math.floor(state.pos / 0.9) * 0.9; s < state.pos + Math.min(70, to); s += 0.9) {
-      const z = s - state.pos;
-      if (z > 1.5) strip('#5d4a3a', -1.35, 1.35, 0.02, z, z + 0.3);
-    }
-    [-0.62, 0.55].forEach((x) => strip('#d8dde2', x, x + 0.07, 0.12, 0, to));
-  }
-
-  /** トンネルの中。out = 出口まで（m） */
-  function drawTunnel(out) {
-    g.fillStyle = '#15161a';
-    g.fillRect(0, 0, W, H);
-    if (out < FAR) box('#d4ecfb', 0, 0, out, 7, 5.6);
-    drawTrack(Math.min(FAR, out));
-    for (let s = Math.ceil((state.pos + 3) / 20) * 20; s < state.pos + Math.min(FAR, out); s += 20) {
-      const z = s - state.pos;
-      box('#34363d', -3.6, 0, z, 0.3, 5.6);
-      box('#34363d', 3.6, 0, z, 0.3, 5.6);
-      box('#34363d', 0, 5.4, z, 7.5, 0.3);
-      box('#ffe9a8', -3.2, 3, z, 0.5, 0.25);
-    }
-  }
-
-  function drawCab() {
-    // 運転台
-    poly('#232630', [[0, H], [0, H * 0.9], [W * 0.3, H * 0.86], [W * 0.7, H * 0.86], [W, H * 0.9], [W, H]]);
-    g.fillStyle = '#232630';
-    g.fillRect(0, 0, W * 0.015, H);
-    g.fillRect(W * 0.985, 0, W * 0.015, H);
-  }
+  const view = trainView(g, LINE);
+  const draw = () => view.draw(state.pos, state.t);
 
   function resize() {
     const r = canvas.getBoundingClientRect();
@@ -367,6 +152,7 @@ if (typeof document !== 'undefined') (() => {
     canvas.width = Math.round(W * d);
     canvas.height = Math.round(H * d);
     g.setTransform(d, 0, 0, d, 0, 0);
+    view.size(W, H);
     draw();
   }
 
