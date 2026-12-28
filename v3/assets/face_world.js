@@ -627,7 +627,7 @@ function parkRoom(people, tall) {
       else place.o = { seat: SEAT };
     } else if (action === 'picnic') {
       const [px, pz, yaw] = picnic === 1 ? [0, -0.75, 0] : PICNIC_SEATS[entry.seat % PICNIC_SEATS.length];
-      Object.assign(place, { x: layout.picnic[0] + px, z: layout.picnic[1] + pz, yaw, o: { food: { 3: 'cake', 6: 'coffee', 7: 'ramen', 8: 'ice' }[entry.like], side: px > 0 ? -1 : 1 } });
+      Object.assign(place, { x: layout.picnic[0] + px, z: layout.picnic[1] + pz, yaw, o: { food: { 3: 'cake', 6: 'coffee', 7: 'ramen', 8: 'ice', 19: 'tea' }[entry.like], side: px > 0 ? -1 : 1 } });
     } else if (action === 'sleep') {
       const [x, z] = layout.sleep[next('sleep') % layout.sleep.length];
       Object.assign(place, { x, z });
@@ -692,7 +692,7 @@ function parkRoom(people, tall) {
 /** 1組ぶんの立ち位置 [x, z, 向き]。画面に向かって左がベース、右がギター */
 const BAND_SPOTS = { dr: [0, -1.5, 0], vo: [0, 1.25, 0], gt: [1.85, 0.3, -0.3], ba: [-1.85, 0.3, 0.3], key: [2.1, -1.55, -0.35] };
 /** 床に置ける好きなもの [作る関数, 持ち上げる高さ]。スタジオとライブでは足元に置く */
-const PLACED = { 2: [Items.createCat, 0], 3: [Items.createCake, 0.01], 4: [Items.createBundle, 0.2], 6: [Items.createCoffee, 0.07], 13: [Items.createBall, 0.13], 15: [Items.createBouquet, 0.14] };
+const PLACED = { 2: [Items.createCat, 0], 3: [Items.createCake, 0.01], 4: [Items.createBundle, 0.2], 6: [Items.createCoffee, 0.07], 13: [Items.createBall, 0.13], 15: [Items.createBouquet, 0.14], 19: [Items.createTea, 0.06] };
 function putLike(s, like, x, y, z) {
   if (!PLACED[like]) return;
   const [make, lift] = PLACED[like];
@@ -851,7 +851,7 @@ const SECRET = {
 const SOFA = 0.42;
 /** 好きなものから、座る場所に合う過ごし方を決める */
 function secretAction(kind, like, i) {
-  const calm = { 2: 'cat', 3: 'cake', 6: 'coffee', 7: 'ramen', 8: 'ice', 9: 'read', 10: 'phone', 11: 'camera', 12: 'game', 15: 'flower', 16: 'guitar', 17: 'twitter', 18: 'duel' }[like];
+  const calm = { 2: 'cat', 3: 'cake', 6: 'coffee', 7: 'ramen', 8: 'ice', 9: 'read', 10: 'phone', 11: 'camera', 12: 'game', 15: 'flower', 16: 'guitar', 17: 'twitter', 18: 'duel', 19: 'tea' }[like];
   if (kind === 'stand') return calm && calm !== 'cat' ? calm : ['wave', 'stand', 'camera'][i % 3];
   if (kind === 'sofa') return calm && calm !== 'cat' ? calm : 'sit';
   return calm || ['floor', 'picnic'][i % 2];
@@ -1184,7 +1184,7 @@ export function createPreview(frame = 'stand', detail = 1) {
 }
 
 /** 好きなものの番号 → 見本の形（ギターはその人の楽器） */
-const LIKE_ITEMS = [null, Items.createDog, Items.createCat, Items.createCake, Items.createBundle, Items.createBed, Items.createCoffee, Items.createRamen, Items.createIce, Items.createBook, Items.createPhone, Items.createCamera, Items.createConsole, Items.createBall, Items.createBicycle, Items.createBouquet, null, null, null];
+const LIKE_ITEMS = [null, Items.createDog, Items.createCat, Items.createCake, Items.createBundle, Items.createBed, Items.createCoffee, Items.createRamen, Items.createIce, Items.createBook, Items.createPhone, Items.createCamera, Items.createConsole, Items.createBall, Items.createBicycle, Items.createBouquet, null, null, null, Items.createTea];
 const LIKE_TURN = { 5: -0.3, 9: 0, 10: 2.7, 14: -1.25 };
 
 /** 物を1つだけ映す。画面いっぱいに入る大きさに合わせる。kind = like | gt | ba | key | stand */
