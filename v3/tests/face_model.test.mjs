@@ -87,17 +87,19 @@ count++;
 console.log('  ok   ネジはシミュレーターで選んだときだけ描く');
 // 質感（材質の区分）はリアルモードだけ。コレクションは材質1つで、描画の回数を増やさない
 for (const create of [createGuitar, createBass, createKeyboard]) {
-  const p = FaceParts.normalize({ gtShape: 2, baShape: 6 }); // 実物の寸法も裏の部品も持たない形
+  const p = FaceParts.normalize({ gtShape: 5, baShape: 6 }); // 実物の寸法も裏の部品も持たない形
   const [toon, real] = [create(p, 2).geometry, create({ ...p, real: true }, 2).geometry];
   assert.equal(toon.groups.length, 0, 'コレクションの材質が分かれる');
   assert.equal(toon.userData.finishes, undefined);
   assert.ok(real.userData.finishes.includes('body') && real.userData.finishes.length <= 5, 'リアルの材質が分かれない');
-  assert.equal(real.groups.reduce((sum, g) => sum + g.count, 0), toon.index.count, 'リアルで面が増減する');
+  // リアルはネックの裏を丸め、裏の部品を足すので少し増える
+  const added = (real.groups.reduce((sum, g) => sum + g.count, 0) - toon.index.count) / 3;
+  assert.ok(added >= 0 && added < 2000, `リアルで面が増えすぎる（${added}）`);
 }
 count++;
 console.log('  ok   リアルモードだけ材質を分ける');
 // 裏の削りや部品が付く形は面が増える。スマートフォンで重くならない数（5万面）に収める
-for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { gtShape: 3 }], [createBass, { baShape: 0 }]]) {
+for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { gtShape: 3 }], [createBass, { baShape: 0 }], [createGuitar, { gtShape: 2 }]]) {
   const geometry = create({ ...FaceParts.normalize(parts), real: true }, 3).geometry;
   const faces = geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
   assert.ok(faces < 50000, `${JSON.stringify(parts)}: リアルの面が多すぎる（${faces}）`);
