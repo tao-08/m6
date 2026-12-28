@@ -1,5 +1,5 @@
 /* =====================================================================
- *  assets/train_view3d.js — 電車の運転ゲームの立体の眺め（新宿 → 代々木の最初の 750m）
+ *  assets/train_view3d.js — 電車の運転ゲームの立体の眺め（新宿 → 四ツ谷）
  * =====================================================================
  *  await trainView3d(canvas, LINE) で作る。size(W, H) のあと draw(pos, t) で 1 コマ描く。stats() は直前の描画の量。
  *  WebGL が使えない端末では例外になる。canvas は 2d で使い始めていないものを渡す。
@@ -39,7 +39,7 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
   // ---- 線路の曲がり（右 = 正、1/半径） ----
   const bend = curve([[62, 0], [92, -1 / 420], [150, -1 / 420], [190, 1 / 800], [250, 1 / 800], [285, 0], [330, -1 / 1100], [415, -1 / 1100],
     [460, 1 / 430], [635, 1 / 430], [682, -1 / 290], [800, -1 / 290], [860, 0],
-    [1520, 0], [1560, 1 / 380], [1650, 1 / 380], [1690, 0], [2550, 0], [2600, -1 / 400], [2800, -1 / 400], [2840, 0], [3420, 0], [3450, 1 / 420], [3520, 1 / 420], [3560, 0]]);
+    [1520, 0], [1560, 1 / 380], [1650, 1 / 380], [1690, 0], [2550, 0], [2600, -1 / 400], [2800, -1 / 400], [2840, 0], [3420, 0], [3450, -1 / 420], [3520, -1 / 420], [3560, 0]]);
   const path = [];
   for (let s = START - 40, X = 0, Z = 0, h = 0; s <= END + 60; s++) {
     path.push([X, Z, h]);
@@ -719,7 +719,7 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
     const right = both ? [...arc(x1, -1).reverse(), [s, x1, GROUND]] : [[s, x1, h]];
     tube('flat', [...left, ...right], 0.08, '#8c9aa3', 8);
     if (!both) tube('flat', [[s, x1, GROUND], [s, x1, h + 2]], 0.1, '#8c9aa3', 8);
-    for (const x of [0, 3.8]) hanger(s, x, h - 0.05);
+    for (const x of [0, rx(s)]) hanger(s, x, h - 0.05);
     for (const y of [1.6, 1.9]) box('fine', s - 0.16, s + 0.16, x0 - 0.16, x0 + 0.16, foot + y, foot + y + 0.05, '#d6dadb', { skip: 'uB' });
   };
   const concretePole = (s, x, h, foot = GROUND) => {
@@ -818,20 +818,24 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
   // ---- 960m から四ツ谷まで ----
   // 線路の脇。[から m, まで m, 種類, 色, 高さ m]（平面の眺めと同じ、前面展望の書き出し）
   const LEFT = [
-    [960, 1210, 'build', '#c8ced1', 20], [1210, 1400, 'build', '#8fa0aa', 18], [1400, 1470, 'trees'], [1470, 1600, 'behind', '#d2d8dc', 20],
-    [1600, 1630, 'build', '#c8bba8', 6], [1630, 1650, 'build', '#b85b38', 15], [1650, 1680, 'build', '#e0e2de', 9], [1680, 1720, 'build', '#a8947c', 12],
-    [1720, 1900, 'trees'], [1900, 1950, 'build', '#5fa6c7', 12], [1950, 2000, 'trees'], [2000, 2040, 'behind', '#8b7366', 14], [2040, 2080, 'build', '#d4c5b6', 10],
-    [2080, 2220, 'wall', '#7f7d76', 5], [2220, 2750, 'wall', '#3d444a', 5], [2750, 2870, 'trees'], [2870, 2940, 'build', '#e3e8ea', 9], [2940, 3040, 'trees'],
-    [3420, 3500, 'trees'], [3500, 3640, 'wall', '#777a78', 5], [3640, 4100, 'slope', '#8d918d', 3],
+    [960, 1080, 'build', '#c8ced1', 20], [1080, 1230, 'grove', '#5d7d38', 7], [1230, 1370, 'build', '#d9dcda', 12], [1436, 1590, 'build', '#d2d8dc', 11],
+    [1590, 1880, 'grove', '#587a35', 11], [1925, 1975, 'build', '#d8b9a8', 16], [1975, 2060, 'grove', '#5d7d38', 7],
+    [2060, 2306, 'ivy', '#b9b5a9', 7], [2396, 2450, 'wall', '#7f7d76', 5], [2450, 2610, 'grove', '#6b8a3c', 5, 2], [2610, 2750, 'wall', '#6c7176', 5],
+    [2750, 2870, 'grove', '#587a35', 8], [2870, 2925, 'build', '#e3e8ea', 9], [2925, 3036, 'grove', '#587a35', 9],
+    [3452, 3560, 'grove', '#5d7d38', 7], [3560, 4100, 'grove', '#587a35', 10],
   ];
   const RIGHT = [
-    [960, 1700, 'build', '#c4bfb4', 9], [1700, 2040, 'build', '#b8bdbf', 8], [2040, 2560, 'wall', '#6c7176', 5], [2560, 2700, 'behind', '#cfd5d8', 16],
-    [2700, 3040, 'wall', '#9aa0a3', 3], [3420, 4100, 'wall', '#b8b2a5', 6],
+    [1090, 1240, 'build', '#c4bfb4', 9], [1240, 1590, 'screen', '#c3cbd0', 3.4], [1590, 1850, 'build', '#b8bdbf', 8], [1850, 2300, 'grove', '#5d7d38', 8],
+    [2396, 2560, 'wall', '#6c7176', 5], [2560, 2700, 'behind', '#cfd5d8', 16], [2700, 2940, 'wall', '#9aa0a3', 3], [2940, 3040, 'wall', '#8f8a80', 6],
+    [3452, 4100, 'grove', '#5d7d38', 7],
   ];
   const [TUNNEL_IN, TUNNEL_OUT] = LINE.tunnel;
   const open = (q) => q < TUNNEL_IN - 4 || q >= TUNNEL_OUT + 4;
+  // 線路の上の覆い。[から m, まで m, 天井の高さ m]。信濃町の駅、四ツ谷の手前、丸ノ内線、四谷見附橋
+  const COVERS = [[2306, 2396, 6.5], [3424, 3452, 6.5], [3494, 3506, 6.7], [3546, 3568, 6.7]];
+  const covered = (q) => COVERS.some(([a, b]) => q > a - 3 && q < b + 3);
   const LOOKS = ['office', 'balcony', 'panel', 'glass'];
-  const lineside = (list, side) => list.forEach(([a, b, kind, color, h], n) => {
+  const lineside = (list, side) => list.forEach(([a, b, kind, color, h, flower = 0], n) => {
     const s1 = Math.min(b, END);
     if (a >= s1) return;
     const edge = (q) => (side < 0 ? -5.8 : rx(q) + 9);
@@ -841,14 +845,40 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
       ribbon('flat', a, s1, (q) => [edge(q), top], (q) => [edge(q) + side * 2, top + 0.1], rgb('#d4d3cc'), { step: 8 });
       weeds(a, s1, (q) => edge(q) - side * 2.2, (q) => edge(q) - side * 0.5, Math.floor((s1 - a) / 9), 0.8);
     }
-    if (kind === 'slope') {
-      ribbon('flat', a, s1, (q) => [edge(q), GROUND], (q) => [edge(q) + side * 5, 7], rgb(color), { step: 8 });
-      weeds(a, s1, (q) => edge(q) - side, (q) => edge(q) + side * 0.5, Math.floor((s1 - a) / 4), 1.2);
+    if (kind === 'grove') { // 線路ぎわの草と、茂った木の斜面。flower は黄色い花の割合
+      const far = (q) => (side < 0 ? -3.4 : rx(q) + (q > TUNNEL_OUT ? 7.6 : 7));
+      const shade = (k) => mul(rgb(color), k);
+      ribbon('ballast', a + 0.37, s1, (q) => [far(q), GROUND + 0.04], (q) => [far(q) + side * 3, 0.5], shade(1.5), { ul: 2.6, step: 10 }); // 砂利の絵を緑にして草地に見せる。始まりは切りのよい位置を避ける
+      ribbon('ballast', a + 0.37, s1, (q) => [far(q) + side * 3, 0.5], (q) => [far(q) + side * 9, h * 0.42], shade(1.2), { uw: 2, ul: 2.6, step: 10 });
+      weeds(a, s1, (q) => far(q) + side * 0.2, (q) => far(q) + side * 2.6, Math.floor((s1 - a) / 1.8), 0.9);
+      weeds(a, s1, (q) => far(q) - side * 0.5, (q) => far(q) + side * 0.3, Math.floor((s1 - a) / 3), 0.5); // 境目をぼかす
+      for (let q = a + 2, i = 0; q < s1 - 1; q += 4.2, i++) {
+        const r = rand(q);
+        plant(q, far(q) + side * (3.4 + r * 1.4), 0.1, 4.4, 2.6 + r * 1.6, i % 5 < flower ? 2 : 1, 0.9 + r * 0.15);
+        if (i % 2) plant(q, far(q) + side * (6.4 + r * 3), h * 0.12, h * 0.95, h * (0.8 + r * 0.35), 3, 0.78 + r * 0.24);
+      }
+      if (side < 0 || a < TUNNEL_IN) for (let q = a, i = 0; q < s1; q += 24, i++) tree(q + rand(q) * 9, far(q) + side * (12 + rand(i) * 4), h * 0.3, h * 0.9);
     }
-    if (kind === 'trees' || kind === 'slope') {
-      for (let q = a, i = 0; q < s1; q += 6, i++) tree(q + rand(q) * 3, side * (kind === 'trees' ? 8 : 15) + side * rand(q + 1) * 7 + (side > 0 ? rx(q) : 0), kind === 'trees' ? GROUND : 5, 5 + rand(i) * 4);
+    if (kind === 'ivy') { // 高いよう壁。上から木とつたが垂れる
+      ribbon('concrete', a, s1, (q) => [edge(q), GROUND], (q) => [edge(q) - 0.7, h], rgb(color), { ul: 9, step: 8 });
+      ribbon('flat', a, s1, (q) => [edge(q) + 0.9, 0.55], (q) => [edge(q) + 0.55, 0.62], rgb('#e4e4de'), { step: 8 }); // ケーブルの樋
+      ribbon('flat', a, s1, (q) => [edge(q) + 0.9, 0.2], (q) => [edge(q) + 0.9, 0.55], rgb('#b4b5ae'), { step: 8 });
+      weeds(a, s1, (q) => edge(q) + 1.1, (q) => edge(q) + 2.2, Math.floor((s1 - a) / 3), 0.9);
+      for (let q = a, i = 0; q < s1; q += 3.2, i++) {
+        const r = rand(q);
+        plant(q, edge(q) - 0.5, h - 1.4 - r * 1.6, 4, 3.4 + r, 1, 0.8 + r * 0.2);
+        if (i % 2) plant(q, edge(q) - 3 - r * 2, h - 0.6, 6.5, 6 + r * 3, 3, 0.8 + r * 0.2);
+      }
+    }
+    if (kind === 'screen') { // 道路の銀色の防音壁と、その奥の木
+      ribbon('panel', a, s1, (q) => [edge(q), 0.7], (q) => [edge(q), h], rgb(color), { ul: 6, step: 8 });
+      ribbon('concrete', a, s1, (q) => [edge(q) - 0.15, GROUND], (q) => [edge(q) - 0.15, 0.7], rgb('#a9a79e'), { ul: 6, step: 8 });
+      ribbon('flat', a, s1, (q) => [edge(q) - 0.1, h], (q) => [edge(q) + 0.2, h + 0.12], rgb('#eef1f2'), { step: 8 });
+      weeds(a, s1, (q) => edge(q) - 2, (q) => edge(q) - 0.5, Math.floor((s1 - a) / 4), 0.9);
+      for (let q = a; q < s1; q += 9) plant(q, edge(q) + 5 + rand(q) * 5, 0, 9, 8 + rand(q + 1) * 3, 3, 0.8);
     }
     if (kind === 'build' || kind === 'behind') {
+      if (kind === 'build') weeds(a, s1, (q) => edge(q) - side * 2.2, (q) => edge(q) - side * 0.2, Math.floor((s1 - a) / 2.5), 0.9);
       for (let q = a, i = n; q < s1 - 8; i++) {
         const len = Math.min(s1 - q, 14 + rand(q) * 16);
         const x = side < 0 ? edge(q) - 2 - (kind === 'behind' ? 6 : 0) - rand(i) * 3 : edge(q + len) + 1 + rand(i) * 3;
@@ -861,19 +891,128 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
   lineside(LEFT, -1);
   lineside(RIGHT, 1);
   for (let q = FAR_FROM, i = 0; q < END; q += 34, i++) { // 奥の街並み
-    if (!open(q)) continue;
+    if (!open(q) || q > TUNNEL_IN - 90 && q < TUNNEL_OUT) continue;
     const side = i % 2 ? 1 : -1;
     building(q, side * (48 + rand(i) * 46), 16 + rand(i + 0.1) * 14, 18, 16 + rand(i + 0.3) * 34, LOOKS[i % 4 === 2 ? 3 : i % 3], ['#b9cbdc', '#e2e6e8', '#d4d9dc', '#c9bfb4'][Math.floor(rand(i + 0.5) * 4)], { roof: false });
   }
-  // 線路をまたぐ橋
-  [[1605, '#9aa5ab'], [2090, '#9aa5ab'], [2140, '#a9b2b7'], [2905, '#3fa8e0'], [3440, '#8d7b6c']].forEach(([q, c]) => {
-    const right = rx(q) + 8;
-    for (const x of [-4.6, right]) box('flat', q, q + 1.6, x, x + 0.8, GROUND, 6.4, mul(rgb(c), 0.7), { skip: 'uB' });
-    box('flat', q - 1, q + 6, -14, right + 9, 6.4, 7.7, c, { skip: 'B' });
-    box('flat', q - 1.1, q - 1, -14, right + 9, 7.7, 8.7, mul(rgb(c), 1.15), { skip: 'uB' });
+
+  // 代々木の先の、段々に細くなる時計のある高いビル。位置は見え方に合わせた推測
+  {
+    const [q, x] = [1130, -52];
+    const c = '#b9bfc4';
+    const step = (w, y0, y1, look, k = 1) => box(look, q - w / 2, q + w / 2, x - w / 2, x + w / 2, y0, y1, mul(rgb(c), k), { u: 9, v: 14, step: 400, skip: 'u', topColor: '#a3a8ab' });
+    step(30, GROUND, 76, 'office'); step(31, 75, 77, 'flat', 1.08);
+    step(24, 77, 94, 'flat', 1.02); step(25, 93.4, 94.6, 'flat', 1.1);
+    step(17, 94.6, 104, 'office', 1.05); step(12, 104, 111, 'flat', 0.98); step(7, 111, 117, 'flat', 1.05); step(3, 117, 122, 'flat', 0.9);
+    tube('flat', [[q, x, 122], [q, x, 138]], 0.5, '#8d8378', 5);
+    for (let k = -2; k <= 2; k++) { // 縦の柱の筋
+      box('flat', q - 15.5, q - 15, x + k * 6 - 0.6, x + k * 6 + 0.6, 0, 76, mul(rgb(c), 1.12), { step: 400, skip: 'uB' });
+      box('flat', q + k * 6 - 0.6, q + k * 6 + 0.6, x + 15, x + 15.5, 0, 76, mul(rgb(c), 1.08), { step: 400, skip: 'u' });
+    }
+    // 文字盤。手前と線路の側
+    const face = (r, d, color) => [0, 1].forEach((right) => {
+      const p = Array.from({ length: 16 }, (_, i) => { const [m, y] = [Math.cos(i / 16 * 6.2832) * r, 85.5 + Math.sin(i / 16 * 6.2832) * r]; return right ? at(q + m, x + 12 + d, y) : at(q - 12 - d, x + m, y); });
+      for (let i = 1; i < 14; i += 2) quad('flat', q, [p[0], p[i], p[i + 1], p[i + 2] || p[15]], null, rgb(color));
+    });
+    face(7.3, 0.3, '#5f676e'); face(6.5, 0.6, '#f6f4ea');
+    const hand = (dx, dy, w) => { // 10 時 10 分ごろ
+      const n = Math.hypot(dx, dy);
+      const e = [-dy / n * w, dx / n * w];
+      const pts = [[-e[0], -e[1]], [e[0], e[1]], [dx + e[0], dy + e[1]], [dx - e[0], dy - e[1]]];
+      quad('flat', q, pts.map(([m, y]) => at(q - 13, x + m, 85.5 + y)), null, rgb('#2c3238'));
+      quad('flat', q, pts.map(([m, y]) => at(q + m, x + 13, 85.5 + y)), null, rgb('#2c3238'));
+    };
+    hand(-3, 1.9, 0.45); hand(4.5, 2.7, 0.32);
+  }
+
+  // 代々木の先の右の、窓の少ない大きな灰色の建物
+  building(1024, 20, 58, 30, 25, 'panel', '#9aa3ab');
+  for (let k = 0; k < 12; k++) box('flat', 1030 + (k % 6) * 8, 1033 + (k % 6) * 8, 19.9, 20.05, 13 + Math.floor(k / 6) * 5, 14.6 + Math.floor(k / 6) * 5, '#59646e', { skip: 'urB' });
+  // 千駄ヶ谷の手前の左。白い集合住宅と、煉瓦色の建物
+  building(1376, -9.5, 20, 12, 10.5, 'balcony', '#fbfaf6');
+  building(1402, -10.5, 28, 14, 11.5, 'panel', '#c8643a');
+  for (let f = 0; f < 3; f++) {
+    const y = 1 + f * 3.5;
+    for (let k = 0; k < 3; k++) {
+      box('flat', 1401.9, 1402, -13.6 - k * 3.8, -11.6 - k * 3.8, y + 0.4, y + 2.6, '#4d5b66', { skip: 'lrtuB' });
+      box('flat', 1405 + k * 8.4, 1410.4 + k * 8.4, -10.5, -9.2, y - 0.1, y + 0.1, '#8f4527');
+      box('flat', 1405.6 + k * 8.4, 1409.8 + k * 8.4, -10.45, -10.35, y + 0.1, y + 2.5, '#4d5b66', { skip: 'ltuB' });
+      for (const h of [0.5, 0.9, 1.3]) box('fine', 1405 + k * 8.4, 1410.4 + k * 8.4, -9.25, -9.2, y + h, y + h + 0.06, '#74808a', { skip: 'uB' });
+    }
+  }
+  // 千駄ヶ谷の先の左。色とりどりのベランダの白い集合住宅
+  {
+    const [q, x, tones] = [1888, -12.5, ['#d8574a', '#e5b93c', '#5aa564', '#3f8fc0', '#e08a3e', '#dfe4e4']];
+    building(q, x, 28, 13, 27, 'concrete', '#fafbf8');
+    for (let f = 0; f < 9; f++) {
+      const y = 1.6 + f * 2.8;
+      for (let k = 0; k < 6; k++) {
+        const c = tones[Math.floor(rand(f * 7 + k * 3.3) * 6)];
+        if (k < 3) {
+          box('flat', q - 0.12, q, x - 4.4 - k * 3.9, x - 1.6 - k * 3.9, y + 0.9, y + 2.3, '#66727c', { skip: 'lrtuB' });
+          if (k) box('flat', q - 1.1, q - 0.1, x - 4.8 - k * 3.9, x - 1.2 - k * 3.9, y - 0.1, y + 0.95, c, { skip: 'B' });
+        }
+        box('flat', q + 0.8 + k * 4.5, q + 4.4 + k * 4.5, x, x + 1.1, y - 0.1, y + 0.95, c, { skip: 'B' });
+        box('flat', q + 1.2 + k * 4.5, q + 4 + k * 4.5, x, x + 0.06, y + 0.95, y + 2.3, '#66727c', { skip: 'lftuB' });
+      }
+    }
+  }
+  building(1955, 34, 26, 22, 48, 'glass', '#a9c3d6');
+  building(2790, 40, 24, 24, 60, 'balcony', '#f4f6f6'); building(2850, -62, 22, 22, 56, 'balcony', '#fbfbf8'); building(2872, -84, 22, 22, 66, 'glass', '#8fb4d2');
+
+  // 千駄ヶ谷の手前で道をまたぐ、クリーム色の低い桁
+  for (const x of [-2.5, 1.9, 6]) {
+    box('flat', 1652, 1668, x - 0.12, x + 0.12, GROUND, 0.85, '#d9cfa6', { skip: 'u' });
+    for (let q = 1652; q <= 1668; q += 2) box('fine', q, q + 0.12, x - 0.28, x + 0.28, GROUND, 0.75, '#b9ad82', { skip: 'uB' });
+  }
+  // 線路をまたぐ橋。[手前 m, 奥行き m, 桁の下 m, 桁の高さ m, 色]
+  [[1985, 12, 6.6, 1.9, '#9aa5ab'], [2090, 6, 6.4, 1.3, '#a9b2b7'], [3012, 9, 6.2, 1.9, '#2fa4e4']].forEach(([q, deep, y, h, c]) => {
+    const right = rx(q) + 8.4;
+    const [x0, x1] = [-22, right + 16];
+    for (const x of [-5.4, right]) box('concrete', q + 0.6, q + deep - 0.6, x - 0.6, x + 0.6, GROUND, y, '#aaa79d', { u: 5, v: 6, skip: 'uB' });
+    box('flat', q, q + deep, x0, x1, y, y + h, c, { skip: '' });
+    box('flat', q - 0.3, q, x0, x1, y, y + 0.18, mul(rgb(c), 1.25)); box('flat', q - 0.3, q, x0, x1, y + h - 0.18, y + h, mul(rgb(c), 1.25));
+    for (let x = x0; x < x1; x += 2.2) box('fine', q - 0.2, q, x, x + 0.14, y + 0.18, y + h - 0.18, mul(rgb(c), 1.1), { skip: 'tuB' });
+    for (const k of [0.45, 0.8, 1.15]) box('flat', q, q + 0.08, x0, x1, y + h + k, y + h + k + 0.07, mul(rgb(c), 1.2), { skip: 'uB' });
+    for (let x = x0; x < x1; x += 4.4) box('flat', q, q + 0.12, x, x + 0.12, y + h, y + h + 1.2, mul(rgb(c), 1.2), { skip: 'uB' });
   });
-  // 架線の柱。2 本の線路と各駅停車の線路をまたぐ
-  for (let q = 990; q < END; q += 42) if (open(q)) truss(q, -3.4, rx(q) + 6.6, [0, rx(q), rx(q) + 4.2], '#a3afb5', 6.9);
+
+  // 覆い。下は暗く、梁と柱が並ぶ
+  COVERS.forEach(([a, b, y], n) => {
+    const [x0, x1] = [-7, n ? 24 : 34];
+    const c = ['#a4a8a8', '#8d8a84', '#a9aeb0', '#b9b0a0'][n];
+    ribbon('flat', a, b, [x0 - 12, y], [x1, y], rgb('#2c2e31'), { step: 8 });
+    ribbon('flat', a, b, [x0 - 12, y + 1.8], [x1, y + 1.8], rgb('#a9aaa6'), { step: 8 });
+    box('flat', a - 0.3, a, x0 - 12, x1, y - 0.2, y + 1.8, c); box('flat', b, b + 0.3, x0 - 12, x1, y - 0.2, y + 1.8, mul(rgb(c), 0.8));
+    box('flat', a - 0.4, a - 0.3, x0 - 12, x1, y + 0.55, y + 0.7, mul(rgb(c), 0.7), { skip: 'B' });
+    for (const k of [0.5, 1]) box('fine', a - 0.2, a - 0.12, x0 - 12, x1, y + 1.8 + k, y + 1.87 + k, '#d5d9d8', { skip: 'uB' });
+    for (let q = a + 1.5; q < b; q += 4.5) box('flat', q, q + 0.35, x0 - 2, x1, y - 0.35, y, '#4a4d50', { skip: 'tB' });
+    ribbon('concrete', a, b, [x0, GROUND], [x0, y], rgb(n === 1 ? '#77756f' : '#55565a'), { ul: 9 });
+    for (let q = a + 0.4; q < b - 0.5; q += n ? 6 : 9) {
+      const mid = rx(q) - (n === 1 ? 2.2 : -2.1);
+      if (n < 2) box('flat', q, q + 0.5, mid - 0.22, mid + 0.22, GROUND, y - 0.35, n ? '#d2d3cb' : '#6d7073', { skip: 'tuB' });
+      box('flat', q, q + 0.5, -4.9, -4.4, GROUND, y - 0.35, n ? '#9b9c97' : '#606366', { skip: 'tuB' });
+    }
+  });
+  // 信濃町の覆いの上。ガラスのビルと駅の建物
+  box('glass', 2318, 2350, -5, 19, 8.3, 40, '#b4cede', { u: 12, v: 13, step: 400, skip: 'u', topColor: '#97a5ad' });
+  box('flat', 2317.6, 2350.4, -5.3, 19.3, 40, 41, '#8da3b0', { step: 400 });
+  for (let y = 12.2; y < 40; y += 3.9) box('flat', 2317.8, 2318, -5, 19, y, y + 0.22, '#dbe7ee', { skip: 'uB' });
+  for (let x = -5; x < 19; x += 4) box('flat', 2317.7, 2318, x, x + 0.18, 8.3, 40, '#7d93a1', { skip: 'tuB' });
+  box('office', 2356, 2394, 1, 30, 8.3, 17, '#f1f1ec', { u: 12, v: 13, step: 400, skip: 'u', topColor: '#a7a9a7' });
+  box('flat', 2355, 2356, 1, 30, 11, 11.5, '#6f8794');
+  for (let x = -16; x <= -7; x += 4.5) plant(2309, x, 8, 7, 7 + rand(x) * 2, 3, 0.85);
+  for (let x = 22; x <= 34; x += 4) plant(2309, x, 7.6, 6.5, 6 + rand(x) * 3, 3, 0.88);
+  // 四ツ谷の橋の欄干の石の柱と灯り
+  for (const x of [-9, 1, 11, 21]) { box('flat', 3545.4, 3546.4, x, x + 0.9, 8.5, 10.6, '#cfc6b4', { skip: 'uB' }); tube('flat', [[3545.9, x + 0.45, 10.6], [3545.9, x + 0.45, 13]], 0.09, '#3d4a45', 5); box('flat', 3545.6, 3546.2, x + 0.15, x + 0.75, 13, 13.7, '#f2efdf'); }
+  signal(3454, 2.05, 3.2, 'green', GROUND);
+
+  // 架線の柱。信濃町までは丸い管、その先は組んだ梁
+  for (let q = 990; q < END; q += 42) {
+    if (!open(q) || covered(q)) continue;
+    if (q < 2200 || q > LINE.stop - 130) hoop(q, -2.75, rx(q) + 6.9, true, 7);
+    else truss(q, -3.4, rx(q) + 6.6, [0, rx(q), rx(q) + 4.2], '#a3afb5', 6.9);
+  }
   for (let q = 970; q < END; q += 37) if (open(q)) box('fine', q, q + 0.7, 1.7, 2.1, GROUND, 0.05, '#c9c8c0', { skip: 'uB' });
 
   // 駅。千駄ヶ谷と信濃町は各駅停車の右のホーム、四ツ谷は右の島式
@@ -883,12 +1022,28 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
       box('flat', q, q + 0.25, (edge + back) / 2 - 0.12, (edge + back) / 2 + 0.13, FLOOR, 4.5, '#7e8b8a', { skip: 'tuB' });
       lamp(q, edge + 1.5, 4.2);
     }
-    box('flat', a + 12, b - 8, edge + 0.6, back - 0.6, 4.6, 4.85, '#59677a', { skip: 'B' });
+    box('flat', a + 12, b - 8, edge + 0.6, back - 0.6, 4.6, 4.85, '#59677a', { skip: 'uB' });
+    ribbon('flat', a + 12, b - 8, [edge + 0.6, 4.6], [back - 0.6, 4.6], rgb('#b9b3a0'));  // 屋根の裏と、鉄の梁
+    ribbon('flat', a + 12, b - 8, [edge + 0.55, 4.45], [edge + 0.55, 4.9], rgb('#8f9a9c'));
+    for (let q = a + 14; q < b - 9; q += 4.5) box('fine', q, q + 0.14, edge + 0.7, back - 0.7, 4.38, 4.6, '#7b8278', { skip: 'tB' });
+    for (const x of [(edge + back) / 2 - 1.2, (edge + back) / 2 + 1.2]) box('fine', a + 12, b - 8, x, x + 0.12, 4.42, 4.6, '#8b9187', { skip: 'tB' });
     for (let q = a + 16, i = 0; q < b - 12; q += 7.5, i++) card(`man${i % 8}`, q + rand(q) * 4, edge + 1.3 + rand(q + 1) * 1.8, FLOOR, 0.62, 1.65, 0.95);
     for (const q of [a + 22, a + (b - a) * 0.7]) card(`st${name}`, q, edge + 1.9, FLOOR + 1.7, 2.6, 0.88);
   };
   LINE.passing.filter(([, q]) => q > FAR_FROM).forEach(([name, q]) => platform(name, q - 100, q + 100, rx(q) + 5.9, rx(q) + 10.4));
   platform(LINE.to, LINE.stop - 240, LINE.stop + 14, 1.65, 7.85);
+  if (LINE.stop < END) { // 四ツ谷のホームの、広告のない掲示板・緑の柵・赤と白の札
+    for (const q of [LINE.stop - 226, LINE.stop - 200, LINE.stop - 120, LINE.stop - 70]) { box('flat', q, q + 0.2, 5.1, 6.9, FLOOR + 0.5, FLOOR + 2.3, '#4f86a8'); box('flat', q - 0.03, q, 5.25, 6.75, FLOOR + 0.65, FLOOR + 2.15, '#eef1ee', { skip: 'uB' }); }
+    for (const q of [LINE.stop - 44, LINE.stop - 6]) {
+      for (let x = 4.2; x < 7.7; x += 0.22) box('fine', q, q + 0.05, x, x + 0.05, FLOOR + 0.1, FLOOR + 1.4, '#2f9a5c', { skip: 'tuB' });
+      for (const y of [0.1, 0.75, 1.4]) box('fine', q - 0.02, q + 0.06, 4.2, 7.7, FLOOR + y, FLOOR + y + 0.07, '#37ab68', { skip: 'uB' });
+      box('flat', q - 0.06, q - 0.03, 5.6, 6.3, FLOOR + 0.6, FLOOR + 1.3, '#f08a2c', { skip: 'uB' });
+    }
+    for (const q of [LINE.stop - 90, LINE.stop - 30]) for (let k = 0; k < 6; k++) box('fine', q, q + 0.06, 3.1, 3.7, 3.7 + k * 0.12, 3.82 + k * 0.12, k % 2 ? '#d8392c' : '#f5f4ee', { skip: 'tuB' });
+    // 左の土手の下の、白い板の囲いと建物
+    ribbon('panel', LINE.stop - 60, END, [-6.4, GROUND], [-6.4, 2.1], rgb('#dfe2e0'), { ul: 6 });
+    building(LINE.stop - 4, -9.5, 13, 8, 7.5, 'concrete', '#f3f3ef');
+  }
   [600, 400, 200, 100].forEach((m) => {
     const q = LINE.stop - m;
     tube('flat', [[q + 0.05, -2.12, GROUND], [q + 0.05, -2.12, 1.6]], 0.04, '#c9ccc9', 6);
@@ -897,14 +1052,31 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
 
   // 御所トンネル。坑口は 4 つ並び、内側は暗い壁と灯り
   if (END > TUNNEL_IN) {
-    const holes = [-5.6, 0, 3.8, 8];
     const front = TUNNEL_IN;
+    const wall = '#a39d90';
     let left = -40;
-    for (const x of holes) { box('concrete', front, front + 1.2, left, x - 1.75, GROUND, 5.6, '#8f8a80', { u: 6, v: 5, skip: 'B' }); left = x + 1.75; }
-    box('concrete', front, front + 1.2, left, 48, GROUND, 5.6, '#8f8a80', { u: 6, v: 5, skip: 'B' });
-    box('concrete', front, front + 1.2, -40, 48, 5.6, 9.2, '#8f8a80', { u: 6, v: 4, skip: 'B' });
-    box('flat', front - 0.3, front + 1.2, -12, 15, 5.6, 6.1, '#6f6a62');
-    for (let x = -36; x <= 46; x += 4) tree(front + 2 + rand(x) * 2, x, 9, 4 + rand(x + 1) * 3);
+    for (const x of [-5.6, 0, 3.8, 8]) { // 上の丸い坑口。隣の線の奥は闇
+      const [a, b] = [x - 1.75, x + 1.75];
+      const arch = (k) => { const w = k / 8 * Math.PI; return [x - Math.cos(w) * 1.75, 3.7 + Math.sin(w) * 1.75]; };
+      box('concrete', front, front + 1.2, left, a, GROUND, 5.6, wall, { u: 6, v: 5, skip: 'B' });
+      for (let k = 0; k < 8; k++) {
+        const [[xa, ya], [xb, yb]] = [arch(k), arch(k + 1)];
+        quad('concrete', front, [at(front, xa, ya), at(front, xb, yb), at(front, xb, 5.6), at(front, xa, 5.6)], [xa / 6, ya / 5, xb / 6, yb / 5, xb / 6, 1.12, xa / 6, 1.12], mul(rgb(wall), LIT.front));
+        quad('flat', front, [at(front, xa, ya), at(front, xb, yb), at(front + 1.2, xb, yb), at(front + 1.2, xa, ya)], null, mul(rgb(wall), 0.45));
+        const out = (px, py) => [x + (px - x) * 1.14, 3.7 + (py - 3.7) * 1.14];
+        quad('flat', front, [at(front - 0.06, xa, ya), at(front - 0.06, xb, yb), at(front - 0.06, ...out(xb, yb)), at(front - 0.06, ...out(xa, ya))], null, rgb('#c2bcae'));
+      }
+      if (x) quad('flat', front, [at(front + 1.2, x > 0 ? Math.max(a, 2.4) : a, GROUND), at(front + 1.2, b, GROUND), at(front + 1.2, b, 5.6), at(front + 1.2, x > 0 ? Math.max(a, 2.4) : a, 5.6)], null, rgb('#15171b'));
+      left = b;
+    }
+    box('concrete', front, front + 1.2, left, 48, GROUND, 5.6, wall, { u: 6, v: 5, skip: 'B' });
+    box('concrete', front, front + 1.2, -40, 48, 5.6, 8.4, wall, { u: 6, v: 4, skip: 'B' });
+    box('flat', front - 0.35, front + 1.2, -40, 48, 8.4, 8.8, '#b9b3a6');
+    ribbon('flat', front + 1, front + 14, [-46, 8.6], [52, 8.6], rgb('#4c6a2f'), { step: 13 });
+    for (let x = -44; x <= 50; x += 4.5) { // 御用地の森
+      plant(front + 3, x, 7.8, 7, 5 + rand(x) * 2, 1, 0.8);
+      plant(front + 6 + rand(x) * 4, x + 1, 8.4, 10, 9 + rand(x + 1) * 4, 3, 0.75 + rand(x + 2) * 0.25);
+    }
     for (const x of [-2.6, 2.4]) ribbon('flat', TUNNEL_IN, TUNNEL_OUT, [x, GROUND], [x, 5.8], rgb(x < 0 ? '#2b2e36' : '#23262d'), { step: 6 });
     ribbon('flat', TUNNEL_IN, TUNNEL_OUT, [-2.6, 5.8], [2.4, 5.8], rgb('#1b1d22'), { step: 6 });
     for (let q = TUNNEL_IN + 6; q < TUNNEL_OUT - 4; q += 14) {
