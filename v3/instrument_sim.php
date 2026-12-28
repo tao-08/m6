@@ -11,6 +11,9 @@
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_login();
+require_once __DIR__ . '/lib/instrument_favorite.php';
+// null = 表がまだ無いので、お気に入りを出さない
+$favorites = instrument_favorite_list(db(), (int)current_user()['user_id']);
 
 $imports = [];
 foreach (['face_shapes', 'face_items', 'face_instrument_meta', 'instrument_real', 'toon/vendor/three.core', 'toon/vendor/three.module'] as $f) {
@@ -25,7 +28,7 @@ render_header('楽器シミュレーター', 'tools');
 <nav class="crumbs"><a href="tools">ツール</a> / 楽器シミュレーター</nav>
 <h1 class="display display--sm">楽器シミュレーター</h1>
 
-<div class="isim" id="isim">
+<div class="isim" id="isim"<?php if ($favorites !== null): ?> data-favorites="<?= h(json_encode($favorites)) ?>"<?php endif; ?>>
     <div class="isim-stage" data-stage tabindex="0" role="group" aria-label="3Dプレビュー">
         <button type="button" class="icon-btn isim-stage__reset" data-act="reset" aria-label="最初の向きに戻す" title="最初の向きに戻す" hidden><?= icon('restart_alt') ?></button>
         <div class="tabs isim-stage__modes" data-modes role="group" aria-label="モード">
@@ -37,6 +40,9 @@ render_header('楽器シミュレーター', 'tools');
             <button type="button" class="icon-btn is-active" data-look="light" aria-pressed="true" aria-label="照明" title="照明"><?= icon('lightbulb') ?></button>
         </div>
         <div class="isim-stage__tools">
+            <?php if ($favorites !== null): ?>
+            <button type="button" class="icon-btn isim-fav" data-act="favorite" aria-pressed="false" aria-label="お気に入り" title="お気に入り"><?= icon('favorite') ?></button>
+            <?php endif; ?>
             <button type="button" class="icon-btn" data-act="zoom-out" aria-label="縮小" title="縮小"><?= icon('zoom_out') ?></button>
             <button type="button" class="icon-btn" data-act="zoom-in" aria-label="拡大" title="拡大"><?= icon('zoom_in') ?></button>
             <button type="button" class="icon-btn" data-act="random" aria-label="おまかせ" title="おまかせ"><?= icon('shuffle') ?></button>
@@ -45,6 +51,7 @@ render_header('楽器シミュレーター', 'tools');
     </div>
 
     <div class="isim-controls">
+        <div class="isim-favs" data-favs role="group" aria-label="お気に入り" hidden></div>
         <div class="tabs isim-tabs" data-tabs role="group" aria-label="楽器の種類"></div>
         <div class="isim-panel" data-panel></div>
     </div>

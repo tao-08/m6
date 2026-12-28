@@ -18,6 +18,8 @@
 .isim-stage__reset { position: absolute; right: 10px; top: 10px; z-index: 1; width: 44px; height: 44px; background: var(--surface); }
 .isim-stage__tools { position: absolute; right: 10px; bottom: 10px; z-index: 1; display: flex; gap: 6px; }
 .isim-stage__tools .icon-btn { width: 44px; height: 44px; background: var(--surface); }
+.isim-fav[aria-pressed="true"] { color: var(--accent); }
+.isim-fav[aria-pressed="true"] .icon { font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 24; }
 .isim-stage__modes { position: absolute; left: 10px; top: 10px; z-index: 1; margin: 0; }
 .isim-stage__looks { position: absolute; left: 10px; bottom: 10px; z-index: 1; display: grid; gap: 6px; }
 .isim-stage__looks[hidden] { display: none; }
@@ -63,6 +65,10 @@
 }
 .isim-thumb img { width: 64px; height: 64px; object-fit: contain; display: block; }
 .isim-thumb[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+
+.isim-favs { display: flex; gap: 8px; overflow-x: auto; }
+.isim-favs[hidden] { display: none; }
+.isim-favs .isim-thumb { flex: none; width: 76px; }
 
 .isim-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .isim-swatch {

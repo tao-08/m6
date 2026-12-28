@@ -24,6 +24,8 @@ const panelEl = root.querySelector('[data-panel]');
 const resetBtn = root.querySelector('[data-act="reset"]');
 const modeEl = root.querySelector('[data-modes]');
 const looksEl = root.querySelector('[data-looks]');
+const favsEl = root.querySelector('[data-favs]');
+const favBtn = root.querySelector('[data-act="favorite"]'); // 表が無いサーバーでは出ない
 
 const el = (tag, attrs = {}, ...children) => {
   const node = document.createElement(tag);
@@ -62,6 +64,7 @@ let realLook = null; // 初めてリアルにしたときに作る
 const orbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
 const baseOrbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
 const thumbsCache = new Map();
+const favThumbs = new Map();
 
 function initThree() {
   try {
@@ -182,17 +185,24 @@ function resize() {
 function thumbUrl(kind, key, val) {
   const id = `${kind}:${key}:${val}:${parts[`${kind}Color`]}`;
   if (thumbsCache.has(id)) return thumbsCache.get(id);
+  const sample = { ...parts, [key]: val };
+  if (key.endsWith('Shape') && FaceParts.SHAPE_DEFAULTS?.[kind]?.[val]) {
+    for (const [n, v] of Object.entries(FaceParts.SHAPE_DEFAULTS[kind][val])) sample[kind + n] = v;
+  }
+  const url = snapshot(kind, FaceParts.normalize(sample));
+  if (url) thumbsCache.set(id, url);
+  return url;
+}
+
+/** 本体と同じ canvas に小さく描いて画像にする。呼んだあとは render() で本体を戻す */
+function snapshot(kind, p) {
   if (!renderer) return null;
   const tmpScene = new THREE.Scene();
   tmpScene.add(new THREE.HemisphereLight('#ffffff', '#b8b4c8', 1.2));
   const dl = new THREE.DirectionalLight('#fffaf0', 1.3);
   dl.position.set(1.5, 1.8, 2.5);
   tmpScene.add(dl);
-  const sample = { ...parts, [key]: val };
-  if (key.endsWith('Shape') && FaceParts.SHAPE_DEFAULTS?.[kind]?.[val]) {
-    for (const [n, v] of Object.entries(FaceParts.SHAPE_DEFAULTS[kind][val])) sample[kind + n] = v;
-  }
-  const obj = buildInstrument(kind, FaceParts.normalize(sample), 1);
+  const obj = buildInstrument(kind, p, 1);
   tmpScene.add(obj);
   const tmpCam = new THREE.PerspectiveCamera(34, 1, 0.05, 20);
   const d = Math.max(0.8, obj.userData.fit * 2.2);
@@ -213,7 +223,6 @@ function thumbUrl(kind, key, val) {
   renderer.setPixelRatio(prevPR);
   renderer.setSize(prev.x, prev.y, false);
   Items.disposeItem(obj);
-  thumbsCache.set(id, url);
   return url;
 }
 
@@ -260,6 +269,95 @@ function randomize() {
   };
   if (pre === 'gt') changes.gtArm = pick('gtArm');
   setParts(changes);
+}
+
+/* ----- お気に入り ----- */
+let favorites = favBtn ? JSON.parse(root.dataset.favorites) : [];
+let favBusy = false;
+
+/** 今の楽器の組み合わせ（保存する形） */
+function currentCombo() {
+  const combo = Object.fromEntries(Object.keys(FaceParts.FIELDS).filter((k) => k.startsWith(instrument)).map((k) => [k, parts[k]]));
+  if (instrument !== 'kb') combo.screws = screws && Items.hasScrews(parts, instrument === 'ba') ? 1 : 0;
+  return combo;
+}
+
+const sameCombo = (fav, combo) => fav.kind === instrument && Object.keys(combo).every((k) => fav.parts[k] === combo[k]);
+
+function favThumb(fav) {
+  const id = JSON.stringify(fav);
+  if (!favThumbs.has(id)) {
+    const url = snapshot(fav.kind, { ...FaceParts.normalize(fav.parts), screws: Boolean(fav.parts.screws) });
+    if (!url) return null;
+    favThumbs.set(id, url);
+  }
+  return favThumbs.get(id);
+}
+
+/** 一覧を作り直す（登録・解除のあと） */
+function renderFavorites() {
+  if (!favBtn) return;
+  const cached = favThumbs.size;
+  const nodes = favorites.map((fav, i) => {
+    const label = INSTRUMENTS.find(([id]) => id === fav.kind)?.[1] || fav.kind;
+    const url = favThumb(fav);
+    return el('button', {
+      type: 'button',
+      class: 'isim-thumb',
+      'data-key': JSON.stringify(fav),
+      'aria-label': `お気に入り ${i + 1}: ${label}`,
+      title: label,
+      on: { click: () => applyFavorite(fav) },
+    }, url ? el('img', { src: url, alt: '' }) : el('span', { text: label }));
+  });
+  const first = !favsEl.children.length;
+  motion.flip({
+    items: () => [...favsEl.children],
+    key: (node) => node.dataset.key,
+    axis: 'x',
+    enter: first ? false : (node) => motion.slide([node], { y: 8 }),
+    change: () => { favsEl.replaceChildren(...nodes); favsEl.hidden = !nodes.length; },
+  });
+  if (favThumbs.size > cached) render();
+  markFavorite();
+}
+
+/** 今の組み合わせが登録済みかを、❤ と一覧に反映する */
+function markFavorite() {
+  if (!favBtn) return;
+  const combo = currentCombo();
+  let on = false;
+  [...favsEl.children].forEach((node, i) => {
+    const same = sameCombo(favorites[i], combo);
+    on ||= same;
+    node.setAttribute('aria-pressed', String(same));
+  });
+  favBtn.setAttribute('aria-pressed', String(on));
+}
+
+function applyFavorite(fav) {
+  if (instrument !== fav.kind) thumbsCache.clear();
+  instrument = fav.kind;
+  if (instrument !== 'kb') screws = Boolean(fav.parts.screws);
+  parts = FaceParts.normalize({ ...parts, ...fav.parts });
+  renderTabs();
+  rebuildMesh();
+  renderPanel();
+}
+
+async function toggleFavorite() {
+  if (favBusy) return;
+  favBusy = true;
+  const combo = currentCombo();
+  const on = !favorites.some((fav) => sameCombo(fav, combo));
+  try {
+    ({ favorites } = await apiPost('api_instrument_favorite.php', { kind: instrument, parts: combo, on }, 'お気に入りを保存できませんでした'));
+    renderFavorites();
+  } catch (e) {
+    alert(e.message);
+  } finally {
+    favBusy = false;
+  }
 }
 
 function savePng() {
@@ -364,6 +462,7 @@ function shapeGroup(title, key) {
 }
 
 function renderPanel() {
+  markFavorite();
   const pre = instrument;
   const colorList = (key) => FaceParts.INSTRUMENT_COLORS.slice(0, FaceParts.FIELDS[key][1] + 1);
   if (pre === 'kb') {
@@ -391,7 +490,7 @@ function renderPanel() {
   if (!real && Items.hasScrews(parts, pre === 'ba')) {
     const input = el('input', { type: 'checkbox' });
     input.checked = screws;
-    input.addEventListener('change', () => { screws = input.checked; rebuildMesh(); });
+    input.addEventListener('change', () => { screws = input.checked; rebuildMesh(); markFavorite(); });
     toggles.push(el('label', { class: 'isim-toggle' }, input, el('span', { text: 'ネジ' })));
   }
   panelEl.replaceChildren(
@@ -466,6 +565,7 @@ root.addEventListener('click', (e) => {
   if (act === 'zoom-out') { orbit.dist = Math.min(4.0, orbit.dist * 1.25); render(); }
   if (act === 'random') randomize();
   if (act === 'png') savePng();
+  if (act === 'favorite') toggleFavorite();
 });
 
 new ResizeObserver(resize).observe(stageEl);
@@ -476,7 +576,9 @@ if (initThree()) {
   orbit.dist = baseOrbit.dist;
   render();
   renderPanel();
+  renderFavorites();
 } else {
   renderTabs();
   renderPanel();
+  renderFavorites();
 }
