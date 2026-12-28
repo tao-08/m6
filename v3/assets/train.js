@@ -66,7 +66,7 @@ const TrainSim = (() => {
     return { overrun, error, late, stop, time, ride, penalty, shock: s.shock, eb: s.eb, over: s.over, total };
   }
 
-  return { LINE, NOTCH_MIN, NOTCH_MAX, create, step, limitAt, nextLimit };
+  return { LINE, NOTCH_MIN, NOTCH_MAX, OVERRUN_M, create, step, limitAt, nextLimit };
 })();
 
 if (typeof module !== 'undefined') module.exports = TrainSim;
@@ -75,7 +75,7 @@ if (typeof document !== 'undefined') (() => {
   'use strict';
   const app = document.getElementById('train-app');
   if (!app) return;
-  const { LINE, NOTCH_MIN, NOTCH_MAX, create, step, limitAt, nextLimit } = TrainSim;
+  const { LINE, NOTCH_MIN, NOTCH_MAX, OVERRUN_M, create, step, limitAt, nextLimit } = TrainSim;
   const $ = (q) => app.querySelector(q);
   const canvas = $('[data-view]');
   const g = canvas.getContext('2d');
@@ -138,7 +138,21 @@ if (typeof document !== 'undefined') (() => {
     if (next) $('[data-next]').textContent = `${Math.round(next[0] / 10) * 10}m先 ${next[1]}`;
     $('[data-speed]').textContent = Math.floor(state.v * 3.6);
     $('[data-limit]').textContent = limitAt(state.pos);
+    gauge(left);
     $('.train-hud--speed').classList.toggle('is-over', state.v * 3.6 > limitAt(state.pos) + 1);
+  }
+
+  /** 停止位置まで 100m を切ったら、cm 単位の目盛りを出す。近いほど大きく動く */
+  function gauge(left) {
+    const box = $('[data-gauge]');
+    box.hidden = left > 100;
+    $('.train-hud--dist').hidden = !box.hidden;
+    if (box.hidden) return;
+    const gap = Math.abs(left);
+    const text = gap < 1 ? `${Math.round(gap * 100)} cm` : `${gap.toFixed(gap < 10 ? 2 : 1)} m`;
+    $('[data-gap]').textContent = `${left < 0 ? '超過' : 'あと'} ${text}`;
+    $('[data-me]').style.left = `${left > 0 ? 80 - Math.sqrt(Math.min(1, left / 100)) * 80 : 80 + Math.sqrt(Math.min(1, -left / OVERRUN_M)) * 20}%`;
+    box.classList.toggle('is-just', gap <= 0.5);
   }
 
   const view = trainView(g, LINE);
@@ -171,7 +185,7 @@ if (typeof document !== 'undefined') (() => {
   async function finish(r) {
     running = false;
     $('[data-desk]').hidden = true;
-    await gameEnd.finish(r.overrun ? '通過' : '到着');
+    await gameEnd.finish(r.overrun ? '通過' : Math.abs(r.error) <= 0.5 ? 'ぴったり' : '到着');
     if (state.done !== r) return;
     const sec = r.late === 0 ? '定刻' : `${Math.abs(r.late)}秒${r.late > 0 ? '遅れ' : '早着'}`;
     const where = Math.abs(r.error) < 0.005 ? '0.00 m' : `${Math.abs(r.error).toFixed(2)} m ${r.error > 0 ? '超過' : '手前'}`;

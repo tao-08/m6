@@ -11,6 +11,16 @@
 .train-hud--speed b { font-size: var(--fs-3xl); min-width: 2.2ch; text-align: right; }
 .train-hud--next { bottom: 8px; right: 8px; font-size: var(--fs-lg); font-weight: 900; background: var(--danger); }
 .train-hud--next[hidden] { display: none; }
+/* 停止位置の合わせ込み。目印は左から 80% の所 */
+.train-gauge { position: absolute; top: 58px; left: 12%; right: 12%; display: grid; justify-items: center; gap: 12px; padding: 6px 10px 10px; border-radius: var(--r-md); background: rgb(0 0 0 / .6); color: #fff; font-variant-numeric: tabular-nums; pointer-events: none; }
+.train-gauge[hidden] { display: none; }
+.train-gauge b { font-size: var(--fs-2xl); font-weight: 900; line-height: 1.1; }
+.train-gauge__bar { position: relative; width: 100%; height: 6px; border-radius: var(--r-xs); background: rgb(255 255 255 / .3); }
+.train-gauge__bar i { position: absolute; font-style: normal; transform: translateX(-50%); }
+.train-gauge__goal { left: 80%; bottom: 4px; font-size: var(--fs-sm); line-height: 1; color: #ffd45c; }
+.train-gauge__me { top: -4px; width: 6px; height: 14px; border-radius: var(--r-xs); background: #fff; }
+.train-gauge.is-just { background: var(--ok); }
+.train-hud[hidden] { display: none; }
 .train-hud.is-over { background: var(--danger); }
 .train-limit { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 3px solid #d90f0f; background: #fff; color: #14131a; font-size: var(--fs-sm); font-weight: 900; }
 .train-start { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; background: rgb(0 0 0 / .45); color: #fff; }

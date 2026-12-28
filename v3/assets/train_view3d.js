@@ -230,6 +230,8 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
         if (d % 10) { text(String(Math.floor(d / 10)), w / 2, 36, 42, '#15161a'); fill('#15161a', 8, 63, w - 16, 3); text(String(d % 10), w / 2, 96, 54, '#15161a'); } else text(String(d / 10), w / 2, 64, 66, '#15161a');
       });
     }
+    put('realLimit', 128, 112, (w, h) => { fill('#3a3d42', 0, 0, w, h); fill('#fbfbf6', 6, 6, w - 12, h - 12); text('60', w / 2, h / 2 + 2, 76, '#15161a'); });
+    put('stop', 128, 128, (w, h) => { fill('#f7f6f0', 0, 0, w, h); fill('#d90f0f', 8, 8, w - 16, h - 16); text('停', w / 2, h / 2 + 4, 84, '#fff'); });
     put('notice', 96, 256, (w, h) => {
       fill('#f3b71c', 0, 0, w, h); fill('#fbe9b0', 8, 8, w - 16, 30); text('お知らせ', w / 2, 24, 18, '#5b2b0e');
       for (let y = 52; y < h - 10; y += 13) fill(y % 39 ? '#7b4a12' : '#c22f1c', 12, y, 40 + rnd() * 32, 6);
@@ -696,12 +698,12 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
   };
   /** 三角に組んだ梁の門 */
   const truss = (s, x0, x1, tracks, color = STEEL, top = 7.4) => {
-    for (const x of [x0, x1]) box('flat', s, s + 0.3, x - 0.15, x + 0.15, val(bank, s), top + 1.1, color, { skip: 'uB' });
-    for (const y of [top - 0.7, top]) for (const d of [0, 0.5]) box('flat', s + d, s + d + 0.08, x0, x1, y, y + 0.1, color, { skip: 'B', step: 1 });
+    for (const x of [x0, x1]) box('flat', s, s + 0.3, x - 0.09, x + 0.09, val(bank, s), top + 1.1, color, { skip: 'uB' });
+    for (const y of [top - 0.7, top]) for (const d of [0, 0.5]) box('flat', s + d, s + d + 0.08, x0, x1, y, y + 0.05, color, { skip: 'B', step: 1 });
     const c = mul(rgb(color), 0.8);
     for (let x = x0, k = 0; x < x1 - 0.1; x += 0.9, k++) {
       const [a, b] = k % 2 ? [top, top - 0.7] : [top - 0.7, top];
-      quad('fine', s, [at(s, x, a), at(s, x + 0.08, a), at(s, x + 0.98, b), at(s, x + 0.9, b)], null, c);
+      quad('fine', s, [at(s, x, a), at(s, x + 0.04, a), at(s, x + 0.94, b), at(s, x + 0.9, b)], null, c);
     }
     tracks.forEach((x) => hanger(s, x, top - 0.7));
   };
@@ -710,8 +712,8 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
     const arc = (x, d) => [0, 1, 2, 3, 4].map((k) => { const a = k / 4 * Math.PI / 2; return [s, x + d * 1.5 * (1 - Math.cos(a)), h - 1.5 + 1.5 * Math.sin(a)]; });
     const left = [[s, x0, foot], ...arc(x0, 1)];
     const right = both ? [...arc(x1, -1).reverse(), [s, x1, GROUND]] : [[s, x1, h]];
-    tube('flat', [...left, ...right], 0.13, '#8c9aa3', 8);
-    if (!both) tube('flat', [[s, x1, GROUND], [s, x1, h + 2]], 0.15, '#8c9aa3', 8);
+    tube('flat', [...left, ...right], 0.08, '#8c9aa3', 8);
+    if (!both) tube('flat', [[s, x1, GROUND], [s, x1, h + 2]], 0.1, '#8c9aa3', 8);
     for (const x of [0, 3.8]) hanger(s, x, h - 0.05);
     for (const y of [1.6, 1.9]) box('fine', s - 0.16, s + 0.16, x0 - 0.16, x0 + 0.16, foot + y, foot + y + 0.05, '#d6dadb', { skip: 'uB' });
   };
@@ -739,7 +741,7 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
         const sag = (j) => 5.35 + 0.75 * Math.pow(Math.abs(j / n * 2 - 1), 2);
         const roof = s < 84;
         wire(p(k, 5.1), p(k + 1, 5.1), 0.24);
-        if (!roof) { wire(p(k, sag(k)), p(k + 1, sag(k + 1)), 0.27); wire(p(k + 0.5, 5.1), p(k + 0.5, sag(k + 0.5)), 0.4); }
+        if (!roof) wire(p(k, sag(k)), p(k + 1, sag(k + 1)), 0.27);
       }
     }
   });
@@ -783,6 +785,15 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
     tube('flat', [[s + 0.05, -2.12, GROUND], [s + 0.05, -2.12, 2.5]], 0.045, '#c9ccc9', 6);
     card(`limit${from}`, s, -2.12, 1.55, 0.72, 0.84, s < 100 ? 0.92 : 1);
   });
+  // 代々木の手前で動画に写っていた「60」
+  tube('flat', [[700.05, -2.12, GROUND], [700.05, -2.12, 1.4]], 0.04, '#c9ccc9', 6);
+  card('realLimit', 700, -2.12, 1.2, 0.5, 0.44);
+  // 停止位置の目印。ぴったり止まると、運転席の少し先に見える
+  if (LINE.stop < RANGE) {
+    tube('flat', [[LINE.stop + 6.05, -1.9, GROUND], [LINE.stop + 6.05, -1.9, 1]], 0.04, '#444a4e', 6);
+    card('stop', LINE.stop + 6, -1.9, 0.95, 0.75, 0.75);
+    box('flat', LINE.stop + 6, LINE.stop + 6.3, -0.62, 0.62, 0, 0.03, '#f7f6f0', { skip: 'uB' });
+  }
   for (let d = 102; d >= 95; d--) { // 新宿を 10.3km とした距離標
     const s = (103 - d) * 100;
     const big = d % 10 === 0;
@@ -805,7 +816,7 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
   scene.fog = new THREE.Fog(0xffffff, 60, 400);
   const materials = {};
   Object.entries(LAYERS).forEach(([name, [opt]]) => {
-    materials[name] = name === 'wire' ? new THREE.LineBasicMaterial({ vertexColors: true }) : new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, ...opt });
+    materials[name] = name === 'wire' ? new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false }) : new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, ...opt });
   });
   const parts = [...store.values()].map((b) => {
     const geo = new THREE.BufferGeometry();

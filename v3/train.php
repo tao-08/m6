@@ -26,6 +26,10 @@ render_header('電車の運転', 'tools');
             <span><?= icon('flag') ?><span data-due aria-label="到着の時刻"></span></span>
         </div>
         <div class="train-hud train-hud--dist"><b data-dist aria-label="停止位置まで"></b></div>
+        <div class="train-gauge" data-gauge hidden>
+            <b data-gap></b>
+            <span class="train-gauge__bar" aria-hidden="true"><i class="train-gauge__goal">▼</i><i class="train-gauge__me" data-me></i></span>
+        </div>
         <div class="train-hud train-hud--speed">
             <span class="train-limit" data-limit aria-label="制限速度"></span>
             <b data-speed aria-label="速度"></b><small>km/h</small>
