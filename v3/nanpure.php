@@ -51,6 +51,7 @@ render_header('ナンプレ', 'tools');
             <span class="nanpure-lives" data-lives role="img" aria-label="残りのハート">
                 <?= str_repeat(icon('favorite'), NANPURE_LIVES) ?>
             </span>
+            <span class="tag tag--plan" data-study hidden>解説モード</span>
             <span aria-label="経過秒"><?= icon('timer') ?><b data-time>0</b></span>
             <button type="button" class="icon-btn icon-btn--lg" data-act="pause" aria-label="一時停止" title="一時停止"><?= icon('pause') ?></button>
             <button type="button" class="icon-btn icon-btn--lg" data-act="restart" aria-label="新しい問題" title="新しい問題"><?= icon('restart_alt') ?></button>
@@ -95,6 +96,7 @@ render_header('ナンプレ', 'tools');
             <p data-seconds></p>
             <p class="solo-result__best" data-best></p>
             <p data-rank></p>
+            <button type="button" class="btn solo-big" data-act="study" hidden><?= icon('lightbulb') ?> 解説モード</button>
             <button type="button" class="btn btn--primary solo-big" data-act="again"><?= icon('restart_alt') ?> もう一度</button>
         </div>
     </div>

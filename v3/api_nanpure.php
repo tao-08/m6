@@ -11,9 +11,10 @@
  *    put   {game, board: [81], cell?} … cell の数字が違えばハートが減る（やり直しは cell を送らない）。
  *                                     board が答えと同じならクリア → view + wrong
  *    hint  {game, board: [81]}      … ハートを 1 個（残り 1 個なら 0.5 個）使って、次の 1 マスの考え方を出す（出ている間は使い直しても減らない） → view
+ *    study {game}                   … ハートを使い切った盤を解説モードにする（ヒントは何度でも。点数・アビー・記録は付かない） → view
  *    pause {game} / resume {game}   … 時間を止める・動かす → view
  *    state {}                       → {view: view か null}
- *  view = {game, level, puzzle, lives, seconds, over, result, hint, paused}
+ *  view = {game, level, puzzle, lives, seconds, over, result, hint, paused, study}
  *    hint = null か {cell, n, steps: [{name, text, cells}]}。そのマスが正しく埋まると null
  *    result = 終わるまで null。{won, seconds, score, base, best, month_best}。base = ハートのボーナスを足す前の点数
  *    over のときはランキングも足す。勝った返事には、もらったアビー abby: {n, key} も足す
@@ -113,6 +114,7 @@ function nanpure_view(PDO $pdo, int $userId, array $g): array
         'over'     => $g['over'],
         'result'   => $g['result'],
         'hint'     => $g['hint'] ?? null,
+        'study'    => $g['study'] ?? false,
         'unlocked' => nanpure_unlocked_levels($pdo, $userId),
     ];
     return $g['over'] ? $view + nanpure_rankings($pdo, $userId) : $view;
@@ -164,6 +166,15 @@ try {
             }
             api_ok(nanpure_view($pdo, $userId, $g));
 
+        case 'study':
+            $g = $_SESSION['nanpure'] ?? null;
+            $id = $body['game'] ?? null;
+            if (!is_array($g) || !is_string($id) || !hash_equals($g['id'], $id) || !nanpure_enter_study($g, microtime(true))) {
+                fail(400, '最初からやり直してください');
+            }
+            $_SESSION['nanpure'] = $g;
+            api_ok(nanpure_view($pdo, $userId, $g));
+
         case 'hint':
         case 'put':
             $g = $_SESSION['nanpure'] ?? null;
@@ -179,14 +190,17 @@ try {
                 fail(400, '送信内容が正しくありません');
             }
             play_tick($g, microtime(true));
+            $study = $g['study'] ?? false;
             if ($body['action'] === 'hint') {
                 if (($g['hint'] ?? null) === null) {
-                    if ($g['lives'] < 1) {
+                    if (!$study && $g['lives'] < 1) {
                         fail(400, 'ハートが足りません');
                     }
                     $right = array_map(static fn($n, $s) => $n === $s ? $n : 0, $board, $g['solution']);
                     $g['hint'] = nanpure_hint($right, $g['solution']) ?? fail(400, '送信内容が正しくありません');
-                    $g['lives'] -= $g['lives'] > 1 ? 1 : 0.5;
+                    if (!$study) {
+                        $g['lives'] -= $g['lives'] > 1 ? 1 : 0.5;
+                    }
                     $_SESSION['nanpure'] = $g;
                 }
                 api_ok(nanpure_view($pdo, $userId, $g));
@@ -194,7 +208,7 @@ try {
             $wrong = $cell !== null && $board[$cell] !== 0 && $board[$cell] !== $g['solution'][$cell];
             // ハートが 0 以下になる間違いで終了（ヒントでは 0 にならない）
             $lost = false;
-            if ($wrong) {
+            if ($wrong && !$study) {
                 $g['lives']--;
                 $lost = $g['lives'] <= 0;
                 $g['lives'] = max(0, $g['lives']);
@@ -207,10 +221,10 @@ try {
             $unlockedExpert = false;
             if ($won || $lost) {
                 $seconds = nanpure_elapsed($g, microtime(true));
-                $score = $won ? nanpure_score($g['level'], $seconds, $g['lives']) : 0;
+                $score = $won && !$study ? nanpure_score($g['level'], $seconds, $g['lives']) : 0;
                 // 保存に失敗したら、状態を進めずエラーにする（セッションはこのあとで書く）
                 [$best, $monthBest] = [false, false];
-                if ($won) {
+                if ($won && !$study) {
                     $unlockedBefore = nanpure_unlocked_levels($pdo, $userId);
                     $pdo->beginTransaction();
                     [$soloBest, $monthBest] = solo_save_best($pdo, 'nanpure', $userId, $score);
@@ -223,7 +237,7 @@ try {
                     nanpure_mark_cleared($pdo, $userId, (int)$g['level']);
                 }
                 $g['over'] = true;
-                $g['result'] = ['won' => $won, 'seconds' => $seconds, 'score' => $score, 'base' => $won ? nanpure_score($g['level'], $seconds) : 0, 'best' => $best, 'month_best' => $monthBest];
+                $g['result'] = ['won' => $won, 'seconds' => $seconds, 'score' => $score, 'base' => $won && !$study ? nanpure_score($g['level'], $seconds) : 0, 'best' => $best, 'month_best' => $monthBest];
             }
             $_SESSION['nanpure'] = $g;
             api_ok(nanpure_view($pdo, $userId, $g) + ['wrong' => $wrong, 'unlocked_expert' => $unlockedExpert] + casino_abby($abby, $g['id'], $g['result']['score'] ?? null));

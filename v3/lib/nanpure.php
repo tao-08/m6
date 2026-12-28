@@ -598,6 +598,23 @@ function nanpure_resume(array &$g, float $now): void
     }
 }
 
+/**
+ * 解説モードに切り替える。ハートを使い切った盤（GAME OVER か、ヒントに足りない残り）だけ。切り替えたら true。
+ * 解説モードはヒントがいくらでも見られ、点数もアビーも記録も付かない
+ */
+function nanpure_enter_study(array &$g, float $now): bool
+{
+    if ($g['over'] ? $g['result']['won'] : $g['lives'] >= 1) {
+        return false;
+    }
+    if ($g['over']) {
+        [$g['started_at'], $g['paused_at']] = [$now - $g['result']['seconds'], null];
+        [$g['over'], $g['result']] = [false, null];
+    }
+    $g['study'] = true;
+    return true;
+}
+
 /** 目安ちょうどで ref、速いほど増えて最大 2 倍。$hearts（残ったハート）の分を足す */
 function nanpure_score(int $level, float $seconds, float $hearts = 0): int
 {
