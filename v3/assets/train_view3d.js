@@ -829,7 +829,7 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
   // 線路の脇。[から m, まで m, 種類, 色, 高さ m]（平面の眺めと同じ、前面展望の書き出し）
   const LEFT = [
     [960, 1080, 'build', '#c8ced1', 20], [1080, 1230, 'grove', '#5d7d38', 7], [1230, 1370, 'build', '#d9dcda', 12], [1436, 1590, 'build', '#d2d8dc', 11],
-    [1590, 1880, 'grove', '#587a35', 11], [1925, 1975, 'build', '#d8b9a8', 16], [1975, 2060, 'grove', '#5d7d38', 7],
+    [1590, 1780, 'grove', '#587a35', 11], [1780, 1880, 'grove', '#5d7d38', 2.5], [1925, 1975, 'build', '#d8b9a8', 16], [1975, 2060, 'grove', '#5d7d38', 7],
     [2060, 2306, 'ivy', '#b9b5a9', 7], [2396, 2450, 'wall', '#7f7d76', 5], [2450, 2610, 'grove', '#6b8a3c', 5, 2], [2610, 2750, 'wall', '#6c7176', 5],
     [2750, 2870, 'grove', '#587a35', 8], [2870, 2925, 'build', '#e3e8ea', 9], [2925, 3036, 'grove', '#587a35', 9],
     [3452, 3560, 'grove', '#5d7d38', 7], [3560, 4100, 'grove', '#587a35', 10],
@@ -918,16 +918,15 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
       for (let q = a; q < s1; q += 9) plant(q, edge(q) + 5 + rand(q) * 5, 0, 9, 8 + rand(q + 1) * 3, 3, 0.8);
     }
     if (kind === 'build' || kind === 'behind') {
-      if (kind === 'build') {
-        ribbon('concrete', a, s1, (q) => [edge(q) - side * 0.2, GROUND], (q) => [edge(q) - side * 0.2, 1.1], rgb('#b4b1a6'), { ul: 6, step: 8 });
-        ribbon('flat', a, s1, (q) => [edge(q) - side * 0.2, 1.1], (q) => [edge(q) + side * 2.6, 1.15], rgb('#8f8e84'), { step: 8 });
-        fence(a, s1, (q) => edge(q) - side * 1.9, GROUND, '#5f8a72');
-        weeds(a, s1, (q) => edge(q) - side * 1.8, (q) => edge(q) - side * 0.4, Math.floor((s1 - a) / 1.6), 1.1);
-        for (let q = a + 3; q < s1; q += 7) plant(q, edge(q) + side * (0.6 + rand(q) * 0.8), 1.05, 2.4, 1.4 + rand(q + 1) * 1.6, 1, 0.85);
+      if (kind === 'build') { // 映像では、草の細い帯と、建物の足もとの細い柵だけ
+        const foot = (q) => (side < 0 ? -4.5 : edge(q) - 0.3);
+        fence(a, s1, foot, GROUND, '#b4bcbc', 1);
+        weeds(a, s1, (q) => foot(q) - side * 1.6, (q) => foot(q) - side * 0.2, Math.floor((s1 - a) / 0.8), 0.9);
+        for (let q = a + 5; q < s1; q += 23) plant(q, foot(q) + side * 0.2, GROUND, 2.2, 1.8 + rand(q) * 1.4, 1, 0.85);
       }
       for (let q = a, i = n; q < s1 - 8; i++) {
         const len = Math.min(s1 - q, 14 + rand(q) * 16);
-        const x = side < 0 ? edge(q) - 1.4 - (kind === 'behind' ? 6 : 0) - rand(i) * 1.5 : edge(q + len) + 1 + rand(i) * 1.5;
+        const x = side < 0 ? (kind === 'build' ? -4.9 : edge(q) - 1.4) - (kind === 'behind' ? 6 : 0) - rand(i) * 1.5 : edge(q + len) + 1 + rand(i) * 1.5;
         const tall = h * (0.75 + rand(q + 2) * 0.5);
         building(q, x, len - 1.5, 9 + rand(q + 3) * 8, tall, LOOKS[i % 3], color);
         q += len;
