@@ -94,6 +94,23 @@ for ($t = 0; $t < 20; $t++) {
     }
 }
 check('ヒント: 鬼むずでも消す数字は正しい', $safe, true);
+[$board, $solution] = nanpure_generate(NANPURE_LEVELS[5]['clues']);
+$named = true;
+while (($hint = nanpure_hint($board, $solution)) !== null) {
+    foreach ($hint['steps'] as $step) {
+        $named = $named && ($step['name'] ?? '') !== '';
+    }
+    $board[$hint['cell']] = $hint['n'];
+}
+check('ヒント: どの段にも解法名がある', $named, true);
+
+$lost = ['over' => true, 'result' => ['won' => false, 'seconds' => 40.0], 'lives' => 0, 'started_at' => 100.0];
+check('解説モード: GAME OVER の盤を続きから開く', [nanpure_enter_study($lost, 500.0), $lost['over'], $lost['study'], nanpure_elapsed($lost, 510.0)], [true, false, true, 50.0]);
+$half = ['over' => false, 'result' => null, 'lives' => 0.5];
+check('解説モード: ハート半分でも入れる', nanpure_enter_study($half, 0.0), true);
+$alive = ['over' => false, 'result' => null, 'lives' => 1];
+$won = ['over' => true, 'result' => ['won' => true, 'seconds' => 1.0], 'lives' => 0.5];
+check('解説モード: ハートが残る盤とクリアした盤は入れない', [nanpure_enter_study($alive, 0.0), nanpure_enter_study($won, 0.0)], [false, false]);
 
 $g = ['started_at' => 100.0];
 nanpure_pause($g, 130.0);
