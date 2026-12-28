@@ -87,9 +87,9 @@ export function builder(bones = null, deep = 0, finishOf = null) {
   }
   /** いまの頂点の数。shift に渡して、そこから後に足した分を指す */
   const size = () => position.length / 3;
-  /** from より後の頂点を、高さ y に応じて奥へ dz(y) ずらす */
+  /** from より後の頂点を、高さ y と奥行き z に応じて奥へ dz(y, z) ずらす */
   function shift(from, dz) {
-    for (let i = from * 3; i < position.length; i += 3) position[i + 2] -= dz(position[i + 1]);
+    for (let i = from * 3; i < position.length; i += 3) position[i + 2] -= dz(position[i + 1], position[i + 2]);
   }
   return { add, build, size, shift };
 }
