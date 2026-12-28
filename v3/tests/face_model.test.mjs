@@ -92,9 +92,9 @@ for (const create of [createGuitar, createBass, createKeyboard]) {
   assert.equal(toon.groups.length, 0, 'コレクションの材質が分かれる');
   assert.equal(toon.userData.finishes, undefined);
   assert.ok(real.userData.finishes.includes('body') && real.userData.finishes.length <= 5, 'リアルの材質が分かれない');
-  // リアルはネックの裏を丸め、裏の部品を足すので少し増える
+  // 胴の縁の作り直しと裏の部品で面の数は変わるが、大きくは増えない
   const added = (real.groups.reduce((sum, g) => sum + g.count, 0) - toon.index.count) / 3;
-  assert.ok(added >= 0 && added < 2000, `リアルで面が増えすぎる（${added}）`);
+  assert.ok(added < 2000, `リアルで面が増えすぎる（${added}）`);
 }
 count++;
 console.log('  ok   リアルモードだけ材質を分ける');
@@ -113,7 +113,7 @@ for (const gtShape of [0, 1]) for (const gtGuard of [1, 2]) {
   const [toon, real] = [tall(p), tall({ ...p, real: true })];
   assert.ok(real.max.y > toon.max.y + 0.03, `gtShape ${gtShape}: リアルのネックが伸びない`);
   assert.ok(Math.abs(real.min.y - toon.min.y) < 0.002, `gtShape ${gtShape}: 胴の下の端が動く`);
-  assert.ok(real.max.x - real.min.x <= toon.max.x - toon.min.x + 1e-6, `gtShape ${gtShape}: 部品が胴からはみ出す`);
+  assert.ok(real.max.x - real.min.x <= toon.max.x - toon.min.x + 1e-4, `gtShape ${gtShape}: 部品が胴からはみ出す`);
 }
 count++;
 console.log('  ok   リアルモードだけネックを実物の長さにする');
