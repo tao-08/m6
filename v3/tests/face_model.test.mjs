@@ -117,6 +117,18 @@ for (const gtShape of [0, 1]) for (const gtGuard of [1, 2]) {
 }
 count++;
 console.log('  ok   リアルモードだけネックを実物の長さにする');
+// ほかの形も、リアルモードは全長と胴の幅の比が実物に近い（ギター 2.3〜3.3、ベース 2.9〜3.6）
+for (const [create, key, shapes, low, high] of [[createGuitar, 'gtShape', [2, 3, 5, 6, 7, 8, 9, 10, 11], 2.3, 3.3], [createBass, 'baShape', [0, 1, 2, 6, 7], 2.9, 3.6]]) {
+  for (const shape of shapes) {
+    const g = create({ ...FaceParts.normalize({ [key]: shape }), real: true }, 2).geometry;
+    g.computeBoundingBox();
+    const { min, max } = g.boundingBox;
+    const ratio = (max.y - min.y) / (max.x - min.x);
+    assert.ok(ratio > low && ratio < high, `${key} ${shape}: 全長と胴の幅の比が実物と違う（${ratio.toFixed(2)}）`);
+  }
+}
+count++;
+console.log('  ok   写真で測っていない形も、リアルモードはネックを実物の比にする');
 // f字孔: 付け外しできる形だけに描く。項目が無い（前に保存した顔）なら、もとから穴のある形だけに付く
 for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
   const shapeKey = `${pre}Shape`;
