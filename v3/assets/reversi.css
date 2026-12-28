@@ -11,7 +11,7 @@
 .rv-count.is-turn { border-color: var(--accent); }
 .rv-chip { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--border); }
 .rv-chip--black { background: var(--rv-black); }
-.rv-chip--white { background: var(--rv-white); }
+.rv-chip--white { background: var(--rv-white); border-color: var(--muted); }
 
 .rv-wrap { position: relative; width: 100%; max-width: 480px; justify-self: center; }
 .rv-board { position: relative; display: grid; grid-template: repeat(8, minmax(0, 1fr)) / repeat(8, minmax(0, 1fr)); gap: 1px; aspect-ratio: 1;
@@ -38,6 +38,35 @@
 .rv-pass { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; padding: 8px 20px; white-space: nowrap; pointer-events: none;
   border-radius: var(--r-full); background: var(--surface); color: var(--text); box-shadow: var(--shadow); font-weight: 800; }
 .rv-pass:empty { display: none; }
+
+/* ----- 一人用: 座標・トレーニング（待った・手の分析） ----- */
+#reversi-app .rv-wrap { display: grid; grid-template-columns: 16px minmax(0, 1fr); }
+.rv-axis { display: grid; place-items: center; color: var(--muted); font-size: var(--fs-2xs); line-height: 1.5; }
+.rv-axis--col { grid-column: 2; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.rv-axis--row { grid-template-rows: repeat(8, minmax(0, 1fr)); justify-items: start; }
+.rv-actions [aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.rv-review { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 8px 14px; align-items: start; padding: 12px; }
+.rv-review p { margin: 0; font-size: var(--fs-sm); }
+.rv-review__body { display: grid; gap: 4px; }
+.rv-review__head { display: flex; align-items: center; gap: 6px; font-weight: 800; }
+.rv-review__head > span { flex: 1; min-width: 0; }
+.rv-review__head .icon-btn:disabled { opacity: .4; cursor: default; }
+.rv-review .rv-review__grade { font-size: var(--fs-xl); font-weight: 900; }
+.rv-review__grade[data-grade="best"], .rv-review__grade[data-grade="good"] { color: var(--ok); }
+.rv-review__grade[data-grade="ok"] { color: var(--warn); }
+.rv-review__grade[data-grade="bad"] { color: var(--danger); }
+.rv-review__key { display: flex; flex-wrap: wrap; gap: 2px 10px; color: var(--muted); }
+.rv-review__key .is-mine::before, .rv-review__key .is-best::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 4px; border: 1px solid var(--border); }
+.rv-review__key .is-mine::before { background: var(--accent); }
+.rv-review__key .is-best::before { background: var(--accent-2); }
+.rv-review__total { grid-column: 1 / -1; color: var(--muted); }
+.rv-mini { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 1px; padding: 1px; aspect-ratio: 1; background: var(--rv-line); border-radius: var(--r-xs); }
+.rv-mini > span { display: grid; place-items: center; background: var(--rv-board); }
+.rv-mini > .is-mine { background: var(--accent); }
+.rv-mini > .is-best { background: var(--accent-2); }
+.rv-mini i { width: 78%; aspect-ratio: 1; border-radius: 50%; }
+.rv-mini .is-black { background: var(--rv-black); }
+.rv-mini .is-white { background: var(--rv-white); }
 
 /* 「コンピューター」「対戦」のタブ */
 .rv-tabs { justify-self: center; margin-bottom: 0; }
