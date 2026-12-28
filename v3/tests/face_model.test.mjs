@@ -79,7 +79,7 @@ count++;
 console.log('  ok   ネジはシミュレーターで選んだときだけ描く');
 // 質感（材質の区分）はリアルモードだけ。コレクションは材質1つで、描画の回数を増やさない
 for (const create of [createGuitar, createBass, createKeyboard]) {
-  const p = FaceParts.normalize({ gtShape: 2 }); // 実物の寸法を持たない形
+  const p = FaceParts.normalize({ gtShape: 2, baShape: 2 }); // 実物の寸法を持たない形
   const [toon, real] = [create(p, 2).geometry, create({ ...p, real: true }, 2).geometry];
   assert.equal(toon.groups.length, 0, 'コレクションの材質が分かれる');
   assert.equal(toon.userData.finishes, undefined);
@@ -89,13 +89,13 @@ for (const create of [createGuitar, createBass, createKeyboard]) {
 count++;
 console.log('  ok   リアルモードだけ材質を分ける');
 // 写真で測った形は、リアルモードだけネックが実物の長さになる
-for (const gtShape of [0, 1]) for (const gtGuard of [1, 2]) {
-  const p = FaceParts.normalize({ gtShape, gtGuard });
-  const tall = (o) => { const g = createGuitar(o, 2).geometry; g.computeBoundingBox(); return g.boundingBox; };
+for (const [pre, create, shape] of [['gt', createGuitar, 0], ['gt', createGuitar, 1], ['gt', createGuitar, 3], ['gt', createGuitar, 6], ['ba', createBass, 0], ['ba', createBass, 1]]) for (const guard of [1, 2]) {
+  const p = FaceParts.normalize({ [`${pre}Shape`]: shape, [`${pre}Guard`]: guard });
+  const tall = (o) => { const g = create(o, 2).geometry; g.computeBoundingBox(); return g.boundingBox; };
   const [toon, real] = [tall(p), tall({ ...p, real: true })];
-  assert.ok(real.max.y > toon.max.y + 0.03, `gtShape ${gtShape}: リアルのネックが伸びない`);
-  assert.ok(Math.abs(real.min.y - toon.min.y) < 0.002, `gtShape ${gtShape}: 胴の下の端が動く`);
-  assert.ok(real.max.x - real.min.x <= toon.max.x - toon.min.x + 1e-6, `gtShape ${gtShape}: 部品が胴からはみ出す`);
+  assert.ok(create({ ...p, real: true }, 2).userData.grip > create(p, 2).userData.grip + 0.01, `${pre}Shape ${shape}: リアルのネックが伸びない`);
+  assert.ok(Math.abs(real.min.y - toon.min.y) < 0.002, `${pre}Shape ${shape}: 胴の下の端が動く`);
+  assert.ok(real.max.x - real.min.x <= toon.max.x - toon.min.x + 1e-6, `${pre}Shape ${shape}: 部品が胴からはみ出す`);
 }
 count++;
 console.log('  ok   リアルモードだけネックを実物の長さにする');

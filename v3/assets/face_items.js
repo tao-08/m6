@@ -275,6 +275,7 @@ const GUITARS = [
       ...JM_HEAD,
       frets: 22,
       marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
+      real: { string: 851, pitch: 842, frets: 22, neck: [55, 72], spread: 67, headScaleY: 1.04 },
     },
     neck: 0.13 },
   { headShape: ST_HEAD, pts: [[0.005, -0.16], [0.11, -0.17], [0.14, -0.095], [0.11, -0.02], [0.105, 0.045], [0.125, 0.125], [0.075, 0.135], [0.04, 0.09], [-0.04, 0.095], [-0.085, 0.155], [-0.135, 0.14], [-0.12, 0.055], [-0.13, -0.015], [-0.13, -0.11], [-0.065, -0.145]],
@@ -322,6 +323,7 @@ const GUITARS = [
       frets: 22,
       marks: { shape: 'trapezoid', at: [3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
       ...LP_HEAD,
+      real: { string: 837, pitch: 852, frets: 22, neck: [57.5, 77], spread: 69, headScaleY: 1.03 },
     },
     thickness: 0.045, chamfer: [0.0055, 0.009], neck: 0.11 },
   { curves: {
@@ -423,6 +425,7 @@ const BASSES = [
       frets: 20,
       marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19], color: '#f4f2ee' },
       ...PB_HEAD,
+      real: { string: 1106, pitch: 1079, frets: 20, neck: [51, 77], spread: 70, headScaleY: 1.04 },
     } },
   { curves: {
       scale: 0.74,
@@ -441,6 +444,7 @@ const BASSES = [
       frets: 20,
       marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19], color: '#f4f2ee' },
       ...PB_HEAD,
+      real: { string: 1101, pitch: 1082, frets: 20, neck: [48, 78], spread: 70, headScaleY: 1.14 },
     } },
   { curves: {
       scale: 0.93,
@@ -539,8 +543,8 @@ function fromCurves(body) {
 for (const body of [...GUITARS, ...BASSES]) if (body.curves) fromCurves(body);
 /**
  * リアルモードの形。curves.real = 実物の写真で測った値（絵の単位）
- * string 弦を支える位置から糸巻きの手前まで、frets フレットの数、neck ネックの幅 [糸巻き側, 胴側の端]、spread 弦を支える位置での弦の広がり。
- * body や guardLarge を書くと、その絵だけ差し替える。holes = 胴の幅を狭めたときに、f字孔を中央へ寄せる割合
+ * string 弦を支える位置から糸巻きの手前まで、pitch フレットの間隔の元になる長さ（省くと string と同じ）、frets フレットの数、neck ネックの幅 [糸巻き側, 胴側の端]、spread 弦を支える位置での弦の広がり。
+ * body・guardLarge・headScaleY などを書くと、その値だけ差し替える。holes = 胴の幅を狭めたときに、f字孔を中央へ寄せる割合
  */
 const realBodies = new Map();
 function realBody(body) {
@@ -950,6 +954,7 @@ function stringed(p, bass, detail = 1) {
   const real = p.real && body.curves?.real;
   const unit = real ? body.curves.scale / 1000 : 0;
   const span = real ? real.string * unit : 0; // 弦の長さ（実物の割合）
+  const pitch = real ? (real.pitch || real.string) * unit : 0;
   const length = real ? body.bridge + span - base : body.length || (bass ? 0.5 : 0.36); // 付け根から糸巻きの手前まで
   const top = base + length;
   const rim = depth / 2 + thick; // 胴の表（面取りを含む）
@@ -1275,14 +1280,14 @@ function stringed(p, bass, detail = 1) {
   const width = real ? real.neck[0] * unit : strings === 5 ? 0.064 : 0.052;
   const grey = p[`${pre}Neck`] === 3 && detail > 1; // グレーブラウン指板の細い縦木目
   if (real) { // 実物の割合。ネックは胴へ向かって広がり、フレットの間は狭くなる
-    const reach = span * fretAt(real.frets);
+    const reach = pitch * fretAt(real.frets);
     const foot = top - reach - span * 0.012; // 指板の端
     const wide = (y) => width + (real.neck[1] * unit - width) * (top - y) / (top - foot);
     const taper = (low, high, trim, deep, z, hex) => b.add(new THREE.ExtrudeGeometry(outline([[-wide(low) / 2 + trim, low], [wide(low) / 2 - trim, low], [wide(high) / 2 - trim, high], [-wide(high) / 2 + trim, high]], false), { depth: deep, bevelEnabled: false }).translate(0, 0, z), hex);
-    taper(base, top, 0, 0.022, front - 0.019, MAPLE);
+    taper(Math.max(base, foot), top, 0, 0.022, front - 0.019, MAPLE); // 指板より下に木をはみ出させない
     taper(foot, top, 0.0005, 0.012, front + 0.003, board);
     if (grey) for (const dx of [-0.016, -0.007, 0.005, 0.014]) b.add(box(0.0022, top - foot - 0.004, 0.001, V(dx, (top + foot) / 2, front + 0.0152)), '#6f6158');
-    for (let i = 1; i <= real.frets; i++) { const y = top - span * fretAt(i); b.add(box(wide(y) - 0.001, 0.003, 0.003, V(0, y, front + 0.016)), '#c3c8d2'); }
+    for (let i = 1; i <= real.frets; i++) { const y = top - pitch * fretAt(i); b.add(box(wide(y) - 0.001, 0.003, 0.003, V(0, y, front + 0.016)), '#c3c8d2'); }
     if (body.curves.marks) fretMarks(b, body.curves, { top, length: reach, front, width: wide(top - span / 2), dot: span * 0.005 });
   } else {
     const over = c?.boardEnd ?? 0.04; // 指板がネックの付け根より下へ出る長さ
@@ -1335,7 +1340,7 @@ function stringed(p, bass, detail = 1) {
     const g = box(bass ? 0.0045 : 0.0028, top - end, 0.002, V(xs[i], (top + end) / 2, front + 0.024));
     if (real) { // 下の端だけ外へ寄せる
       const at = g.attributes.position;
-      for (let v = 0; v < at.count; v++) at.setX(v, xs[i] + (at.getX(v) - xs[i]) * 0.6 + (i - (strings - 1) / 2) * fan * Math.min(1, (top - at.getY(v)) / span));
+      for (let v = 0; v < at.count; v++) at.setX(v, xs[i] + (at.getX(v) - xs[i]) * 0.6 + (i - (strings - 1) / 2) * fan * (top - at.getY(v)) / span);
     }
     b.add(g, '#f4efe2', { finish: 'metal' });
   }
