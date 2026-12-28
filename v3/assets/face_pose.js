@@ -95,10 +95,10 @@ function eat(person, what, t, o) {
     tool.quaternion.setFromUnitVectors(V(0, 1, 0), tip.sub(tool.position).normalize());
     return bite > 0.95 ? 'smile' : o.mood;
   }
-  const drop = { ice: -0.2, coffee: -0.07, onigiri: -0.03, sandwich: -0.03 }[what];
+  const drop = { ice: -0.2, coffee: -0.07, tea: -0.04, onigiri: -0.03, sandwich: -0.03 }[what];
   const at = V(0.17, 0.62, 0.3).lerp(mouthAt(person).add(V(0.02, drop, 0.05)), bite);
   reach(person, 'R', at.clone().add(V(0.03, -0.02, -0.04)));
-  const make = { ice: Items.createIce, coffee: Items.createCoffee, onigiri: Items.createOnigiri, sandwich: Items.createSandwich }[what];
+  const make = { ice: Items.createIce, coffee: Items.createCoffee, tea: () => Items.createTea(false), onigiri: Items.createOnigiri, sandwich: Items.createSandwich }[what];
   show(person, what, make).position.copy(at);
   return bite > 0.95 ? 'smile' : o.mood;
 }
@@ -162,7 +162,7 @@ const singMood = (t) => (t % 8 < 6 ? (Math.sin(t * 0.9) > 0.7 ? 'singShut' : Mat
 
 /**
  * 姿勢を付ける。t = 秒、o.phase = 歩く・走る位相、o.mood = まばたきなどの表情、o.food = ピクニックで食べる物、o.side = 話し相手の向き（±1）
- * 名前: stand walk leash run furoshiki bicycle hop cheer wave sit floor swing slide climb sleep cake ramen ice coffee
+ * 名前: stand walk leash run furoshiki bicycle hop cheer wave sit floor swing slide climb sleep cake ramen ice coffee tea
  *       read phone camera game soccer flower cat guitar picnic gt ba key dr vo
  */
 export function pose(person, name, t, o = {}) {
@@ -267,7 +267,7 @@ export function pose(person, name, t, o = {}) {
     reach(person, 'R', V(0.1, 0.56, 0.18));
     mood = 'sleep';
   }
-  if (name === 'cake' || name === 'ice' || name === 'coffee' || name === 'ramen' || name === 'soup' || name === 'gyoza') mood = eat(person, name, t, o);
+  if (name === 'cake' || name === 'ice' || name === 'coffee' || name === 'tea' || name === 'ramen' || name === 'soup' || name === 'gyoza') mood = eat(person, name, t, o);
   if (name === 'talk') {
     const talk = Math.sin(t * 1.3);
     k.head.rotation.y = (o.side ?? 1) * (0.45 + talk * 0.12);
