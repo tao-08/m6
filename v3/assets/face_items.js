@@ -1086,7 +1086,11 @@ function screwsOf(p, bass) {
 const CONTOURED = { gt: [0, 3], ba: [0, 1, 2] }; // 削りのある形
 const BOLT_ON = { gt: [0, 1, 3], ba: [0, 1, 2, 7] }; // ネックプレートのある形（ネックスルーとセットネックは除く）
 const SPRINGS = { gt: [0], ba: [] };
+const LES_PAUL = 2;
+const GOLD_TOP = 20; // gtColor の番号
+const MAHOGANY = '#85381a';
 const BACK_LAYER = 0.009; // 裏の盛り（削りの深さ）
+const SCULPTED_THICKNESS = 0.049; // ストラトなどの胴の厚み。弦長 648mm の比で 45mm
 const FOREARM_DEPTH = 0.0045; // 表の肘の削りの深さ
 /** 低音弦側（長い角の側）と、くびれの高さ */
 function contourOf(poly) {
@@ -1117,9 +1121,9 @@ function springBay(body) {
   const u = body.curves.scale / 1000;
   const [, by, , bh] = body.curves.bridge;
   const y = -(by + bh / 2) * u;
-  return { x0: -0.031, x1: 0.031, y0: y - 0.1, y1: y + 0.012 };
+  return { x0: -0.035, x1: 0.035, y0: y - 0.014, y1: y + 0.098 }; // ブロックはブリッジの下、スプリングはネックの側へ伸びる
 }
-function backDetails(b, { pre, shapeIndex, poly, body, rim, color, metal, detail, contour, belly }) {
+function backDetails(b, { pre, shapeIndex, poly, body, rim, front, neckHalf, color, metal, detail, contour, belly, tint }) {
   const bay = SPRINGS[pre].includes(shapeIndex) ? springBay(body) : null;
   const z0 = -rim;
   const sunk = (x, y) => { // 穴の中は 1（胴の面まで削る）。まわりは 4mm でなだらかに
@@ -1132,23 +1136,28 @@ function backDetails(b, { pre, shapeIndex, poly, body, rim, color, metal, detail
     const carve = (x, y) => Math.max(contour ? belly(x, y) : 0, sunk(x, y), 1 - smooth(toEdge(poly, x, y) / 0.007));
     const height = (x, y) => z0 - BACK_LAYER * (1 - carve(x, y));
     const paint = new THREE.Color(color);
-    topFace(b, poly, detail > 1 ? 0.0058 : 0.012, height, (x, y) => paint.clone().multiplyScalar(1 - 0.3 * (contour ? belly(x, y) : 0)), 'body', [0.014, (x, y) => toEdge(poly, x, y) < 0.008 || (bay && sunk(x, y) > 0 && sunk(x, y) < 1)]); // 削った面は少し暗く見える
+    topFace(b, poly, detail > 1 ? 0.0062 : 0.012, height, (x, y) => (tint ? tint(x, y) : paint.clone()).multiplyScalar(1 - 0.3 * (contour ? belly(x, y) : 0)), 'body', [0.014, (x, y) => toEdge(poly, x, y) < 0.008 || (bay && sunk(x, y) > 0 && sunk(x, y) < 1)]); // 削った面は少し暗く見える
   }
   const flatBack = z0 - (contour || bay ? BACK_LAYER : 0);
-  const [topY] = spans(poly, 0, 0).slice(-1);
-  if (BOLT_ON[pre].includes(shapeIndex)) { // ネックプレート: 4本のネジ
+  if (BOLT_ON[pre].includes(shapeIndex)) { // ヒール: 胴の端をネックに直角にそろえ、ネックを受ける段を作る。その上に4本ネジのプレート
     const bassPlate = pre === 'ba';
-    const [pw, ph] = bassPlate ? [0.046, 0.07] : [0.038, 0.062];
-    const y = topY - ph * 0.3;
-    b.add(box(pw, ph, 0.0016, V(0, y, flatBack - 0.0008)), metal);
+    const [pw, ph] = bassPlate ? [0.06, 0.078] : [0.056, 0.068];
+    const half = neckHalf + 0.003;
+    const ends = [-half, 0, half].flatMap((x) => spans(poly, 0, x).slice(-1));
+    const end = Math.max(...ends); // 胴がネックの脇で一番上まで来る高さ
+    const zTop = front - 0.0192; // ネックの裏が乗る面
+    const block = outline([[-half, end - ph - 0.012], [half, end - ph - 0.012], [half, end], [-half, end]], false);
+    b.add(new THREE.ExtrudeGeometry(block, { depth: zTop - flatBack - 0.004, bevelEnabled: true, bevelSize: 0.001, bevelThickness: 0.002, bevelSegments: 2, curveSegments: 2 }).translate(0, 0, flatBack + 0.002), color, { finish: 'body' });
+    const y = end - ph / 2 - 0.005;
+    b.add(box(pw, ph, 0.002, V(0, y, flatBack - 0.001)), metal);
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
-      const sxp = sx * pw * 0.3;
-      const syp = y + sy * ph * 0.36;
-      b.add(new THREE.CylinderGeometry(0.0036, 0.0036, 0.0014, 10).rotateX(PI / 2).translate(sxp, syp, flatBack - 0.0023), darker(metal, 0.22));
-      b.add(box(0.0056, 0.0008, 0.0006, V(sxp, syp, flatBack - 0.0031)), darker(metal, 0.55));
+      const sxp = sx * pw * 0.37;
+      const syp = y + sy * ph * 0.4;
+      b.add(new THREE.CylinderGeometry(0.0046, 0.0052, 0.0018, 12).rotateX(PI / 2).translate(sxp, syp, flatBack - 0.0028), metal);
+      for (const [w, h] of [[0.0055, 0.0011], [0.0011, 0.0055]]) b.add(box(w, h, 0.0005, V(sxp, syp, flatBack - 0.0039)), darker(metal, 0.5));
     }
   }
-  if (bay && detail > 1) { // ふたを外したトレモロの裏: ブロックとスプリング
+  if (bay && detail > 1) { // ふたを外したトレモロの裏: 胴の端の側にブロック、ネックの側に爪。スプリングは爪へ向かってすぼまる
     const cx = (bay.x0 + bay.x1) / 2;
     const half = (bay.x1 - bay.x0) / 2;
     const floor = z0 - 0.0004;
@@ -1157,23 +1166,74 @@ function backDetails(b, { pre, shapeIndex, poly, body, rim, color, metal, detail
     const long = bay.y1 - bay.y0;
     for (const s of [-1, 1]) b.add(box(0.0055, long + 0.011, 0.0014, V(cx + s * (half + 0.0027), (bay.y0 + bay.y1) / 2, rimZ)), color, { finish: 'body' });
     for (const y of [bay.y0 - 0.0027, bay.y1 + 0.0027]) b.add(box(half * 2, 0.0055, 0.0014, V(cx, y, rimZ)), color, { finish: 'body' });
-    b.add(box(half * 2 - 0.002, bay.y1 - bay.y0 - 0.002, 0.0008, V(cx, (bay.y0 + bay.y1) / 2, floor)), '#2a1b15');
+    b.add(box(half * 2 - 0.002, long - 0.002, 0.0008, V(cx, (bay.y0 + bay.y1) / 2, floor)), '#a8703f'); // 塗っていない木
     const z = z0 - 0.0032;
-    b.add(box(0.05, 0.014, 0.005, V(cx, bay.y1 - 0.012, z)), '#c3c7c6'); // ブロック
-    b.add(box(0.05, 0.009, 0.005, V(cx, bay.y0 + 0.008, z)), '#c3c7c6'); // スプリングの爪
-    for (const sx of [-1, 1]) b.add(new THREE.CylinderGeometry(0.0034, 0.0034, 0.0016, 10).rotateX(PI / 2).translate(cx + sx * 0.018, bay.y0 + 0.008, z - 0.0034), darker(metal, 0.22));
-    const y0 = bay.y1 - 0.019;
-    const y1 = bay.y0 + 0.0125;
+    const steel = '#c3c7c6';
+    const block = bay.y0 + 0.012;
+    const claw = bay.y1 - 0.024;
+    b.add(box(0.062, 0.015, 0.005, V(cx, block, z)), steel); // ブロック
+    for (let i = -2; i <= 2; i++) b.add(circle(0.0026, cx + i * 0.012, block, z - 0.0027, 10), '#1a100c');
+    b.add(box(0.044, 0.008, 0.004, V(cx, claw, z)), steel); // 爪
+    for (const sx of [-1, 1]) { // 爪をネックの側の壁に留める長いネジ
+      b.add(rod(V(cx + sx * 0.015, claw, z), V(cx + sx * 0.015, bay.y1, z), 0.0022, 8), steel, { finish: 'metal' });
+      b.add(new THREE.CylinderGeometry(0.0034, 0.0034, 0.0016, 10).rotateX(PI / 2).translate(cx + sx * 0.015, claw, z - 0.0028), darker(metal, 0.22));
+    }
+    const y0 = claw - 0.008;
+    const y1 = block + 0.011;
     for (const sx of [-1, 0, 1]) { // 巻きごとの、少し斜めの針金。横から見たコイルの縞になる
+      const [xa, xb] = [cx + sx * 0.011, cx + sx * 0.022];
       const turns = 26;
       for (let i = 0; i < turns; i++) {
-        const y = lerp(y0, y1, (i + 0.5) / turns);
+        const t = (i + 0.5) / turns;
+        const x = lerp(xa, xb, t);
+        const y = lerp(y0, y1, t);
         const pitch = (y0 - y1) / turns;
-        b.add(rod(V(cx + sx * 0.0145 - 0.0036, y - pitch * 0.32, z + 0.0004), V(cx + sx * 0.0145 + 0.0036, y + pitch * 0.32, z + 0.0004), 0.0012, 5), '#d4d8dd', { finish: 'metal' });
+        b.add(rod(V(x - 0.0036, y - pitch * 0.32, z), V(x + 0.0036, y + pitch * 0.32, z), 0.0012, 5), '#d4d8dd', { finish: 'metal' });
       }
+      for (const [x, from, to] of [[xa, claw, y0], [xb, y1, block]]) b.add(rod(V(x, from, z), V(x, to, z), 0.0011, 5), steel, { finish: 'metal' }); // 両端の掛け金
     }
   }
 }
+
+/** レスポールの裏: ヒールの先の半月、丸いふた（切り替え）、大きいふた（つまみ）、上の縁のストラップの留め具 */
+function lesPaulBack(b, { poly, body, rim, front, neckHalf, joint, color, metal }) {
+  const u = body.curves.scale / 1000;
+  const cover = '#2a1712';
+  const z = -rim;
+  const screw = (x, y) => b.add(new THREE.CylinderGeometry(0.0032, 0.0032, 0.0012, 10).rotateX(PI / 2).translate(x, y, z - 0.0021), metal);
+  const [tx, ty, tr] = body.curves.toggle.plate;
+  b.add(new THREE.CylinderGeometry(tr * u * 1.25, tr * u * 1.25, 0.0016, 28).rotateX(PI / 2).translate(tx * u, -ty * u, z - 0.0008), cover, { finish: 'plastic' });
+  for (const a of [PI / 2, PI * 7 / 6, PI * 11 / 6]) screw(tx * u + Math.cos(a) * tr * u, -ty * u + Math.sin(a) * tr * u);
+  const lid = [[92, 62], [118, 40], [178, 50], [188, 70], [186, 182], [168, 200], [120, 190], [96, 150]].map(([x, y]) => [x * u, -y * u]);
+  b.add(new THREE.ExtrudeGeometry(outline(lid, true), { depth: 0.0016, bevelEnabled: false, curveSegments: 6 }).translate(0, 0, z - 0.0016), cover, { finish: 'plastic' });
+  for (const [x, y] of [[125, 52], [102, 105], [178, 118], [160, 188]]) screw(x * u, -y * u);
+  const cap = new THREE.Shape().moveTo(-neckHalf, joint).lineTo(neckHalf, joint).absellipse(0, joint, neckHalf, 0.015, 0, -PI, true);
+  b.add(new THREE.ExtrudeGeometry(cap, { depth: 0.004, bevelEnabled: false, curveSegments: 14 }).translate(0, 0, z - 0.0022), color, { finish: 'body' });
+  const px = -(neckHalf + 0.05);
+  const py = spans(poly, 0, px).at(-1);
+  if (py !== undefined) b.add(sphere(V(px, py + 0.006, 0), 0.01, 0.01, 0.01, 8, 6), metal);
+}
+
+/** リアルのネックの裏。指板の下を、丸みのある D 形の断面でつなぐ。wide(y) = 幅、top と low = 両端の高さ、z = 指板の下の面 */
+function roundNeck(wide, low, high, z, deep, sides = 12, steps = 1) { // deep は厚み。高さで変えるときは関数と分割数を渡す
+  const ring = (y) => Array.from({ length: sides + 1 }, (_, i) => {
+    const a = (i / sides) * PI;
+    const c = Math.cos(a);
+    return [Math.sign(c) * Math.abs(c) ** 0.8 * wide(y) / 2, y, z - (typeof deep === 'function' ? deep(y) : deep) * Math.sin(a) ** 0.6];
+  });
+  const rings = Array.from({ length: steps + 1 }, (_, i) => ring(lerp(low, high, i / steps)));
+  const list = [];
+  for (let k = 0; k < steps; k++) {
+    const [a, c] = [rings[k], rings[k + 1]];
+    for (let i = 0; i < sides; i++) list.push(...a[i], ...c[i + 1], ...c[i], ...a[i], ...a[i + 1], ...c[i + 1]);
+  }
+  for (const r of [rings[0], rings[steps]]) for (let i = 1; i < sides; i++) list.push(...r[0], ...r[i], ...r[i + 1]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
 /** ギターとベース。bass = true ならネックが長く、弦とつまみが少ない（5弦の形は5本） */
 function stringed(p, bass, detail = 1) {
   const pre = bass ? 'ba' : 'gt';
@@ -1184,8 +1244,10 @@ function stringed(p, bass, detail = 1) {
   const metal = METALS[p[`${pre}Metal`]];
   const b = builder(null, 0, p.real ? finishOf : null);
   // 胴の厚み。thick = 面取り（片側）、depth = 平らな側面。面取りの角度と深さは厚みに合わせて小さくする
-  const thick = body.chamfer?.[1] || (body.thickness > 0.07 ? 0.008 : 0.0065);
-  const depth = body.depth || (body.thickness || THICKNESS) - thick * 2;
+  // 削りのある形はリアルでは実物の厚み（45mm）にし、縁を大きく丸める。裏に盛る分（BACK_LAYER）は引いておく
+  const sculpted = p.real && CONTOURED[pre].includes(p[`${pre}Shape`]);
+  const thick = sculpted ? 0.009 : body.chamfer?.[1] || (body.thickness > 0.07 ? 0.008 : 0.0065);
+  const depth = sculpted ? SCULPTED_THICKNESS - BACK_LAYER - thick * 2 : body.depth || (body.thickness || THICKNESS) - thick * 2;
   const base = body.neck || 0.11;
   const real = p.real && body.curves?.real;
   const unit = real ? body.curves.scale / 1000 : 0;
@@ -1199,8 +1261,11 @@ function stringed(p, bass, detail = 1) {
   const contour = shaped ? contourOf(poly) : null;
   const carve = contour ? carves(poly, contour) : null;
   const forearmFL = contour && !p[`${pre}Bind`] ? FOREARM_DEPTH : 0; // 肘の削りの分だけ胴を薄くし、削っていない所は面を重ねて戻す
-  const edgeColor = BURSTS[index] ? BURSTS[index][0][1] : body.curves?.sideShade ? darker(color, 0.22) : color;
-  const flare = body.chamfer?.[0] || thick * (body.curves ? 0.6 : 1); // 面取りが外へ広がる幅
+  // レスポール（リアル）: サンバーストとゴールドトップは、裏・側面・ネックがマホガニー
+  const lp = p.real && !bass && p.gtShape === LES_PAUL;
+  const mahogany = lp && (BURSTS[index] || index === GOLD_TOP);
+  const edgeColor = mahogany ? MAHOGANY : BURSTS[index] ? BURSTS[index][0][1] : body.curves?.sideShade ? darker(color, 0.22) : color;
+  const flare = body.chamfer?.[0] || (sculpted ? 0.0065 : thick) * (body.curves ? 0.6 : 1); // 面取りが外へ広がる幅。丸みを深くしても幅は広げない
   const curve = detail > 1 ? 14 : 5;
   b.add(new THREE.ExtrudeGeometry(bodyShape(body), { depth: depth - forearmFL, bevelEnabled: true, bevelSize: flare, bevelThickness: thick, bevelSegments: detail, curveSegments: curve }).translate(0, 0, -depth / 2), edgeColor, { finish: 'body' });
   // フチ: 0 = なし, 1 = 白, 2 = クリーム（もとからフチのある形はその色）, 3 = 黒
@@ -1220,13 +1285,16 @@ function stringed(p, bass, detail = 1) {
   const strength = 0.299 * paint.r + 0.587 * paint.g + 0.114 * paint.b > 0.75 ? 0.25 : 1;
   const rows = detail > 1 ? 96 : 40; // 1m あたりのしまの数。引いた部屋は網目が粗いので、太く少なく
   const cols = detail > 1 ? 120 : 52; // ナチュラル木目の縦すじの数
+  /** サンバーストの色。縁から中央へ */
+  const burstAt = (x, y) => {
+    const t = (toEdge(poly, x, y) - inner) / 0.1;
+    const part = Math.max(0, Math.min(stops.length - 1.001, t * (stops.length - 1)));
+    const i = Math.floor(part);
+    return new THREE.Color().lerpColors(stops[i], stops[i + 1], smooth(part - i));
+  };
   const surfaceColor = (x, y) => {
-    if (bursts) {
-      const t = (toEdge(poly, x, y) - inner) / 0.1;
-      const part = Math.max(0, Math.min(stops.length - 1.001, t * (stops.length - 1)));
-      const i = Math.floor(part);
-      tone.lerpColors(stops[i], stops[i + 1], smooth(part - i));
-    } else tone.set(color);
+    if (bursts) tone.copy(burstAt(x, y));
+    else tone.set(color);
     if (grain) {
       // 中央の継ぎ目で鏡写しの、少し波打つ細い横じま。長さと濃さは1本ずつ変える。色相は変えず、明るさだけ
       const side = Math.abs(x);
@@ -1590,6 +1658,8 @@ function stringed(p, bass, detail = 1) {
     }
   }
   // ネックと指板
+  const neckFrom = b.size();
+  const neckWood = !lp ? MAPLE : mahogany ? MAHOGANY : color; // レスポールのネックは胴の裏と同じ色
   const board = [MAPLE, ROSE, '#ebd2a7', '#5a4a42'][p[`${pre}Neck`]] || MAPLE;
   const strings = bass ? body.strings || 4 : 6;
   const width = real ? real.neck[0] * unit : strings === 5 ? 0.064 : 0.052;
@@ -1599,14 +1669,16 @@ function stringed(p, bass, detail = 1) {
     const foot = top - reach - span * 0.012; // 指板の端
     const wide = (y) => width + (real.neck[1] * unit - width) * (top - y) / (top - foot);
     const taper = (low, high, trim, deep, z, hex) => b.add(new THREE.ExtrudeGeometry(outline([[-wide(low) / 2 + trim, low], [wide(low) / 2 - trim, low], [wide(high) / 2 - trim, high], [-wide(high) / 2 + trim, high]], false), { depth: deep, bevelEnabled: false }).translate(0, 0, z), hex);
-    taper(base, top, 0, 0.022, front - 0.019, MAPLE);
+    if (p.real) b.add(roundNeck(wide, base, top, front + 0.003, 0.022), MAPLE, { finish: 'wood' });
+    else taper(base, top, 0, 0.022, front - 0.019, MAPLE);
     taper(foot, top, 0.0005, 0.012, front + 0.003, board);
     if (grey) for (const dx of [-0.016, -0.007, 0.005, 0.014]) b.add(box(0.0022, top - foot - 0.004, 0.001, V(dx, (top + foot) / 2, front + 0.0152)), '#6f6158');
     for (let i = 1; i <= real.frets; i++) { const y = top - span * fretAt(i); b.add(box(wide(y) - 0.001, 0.003, 0.003, V(0, y, front + 0.016)), '#c3c8d2'); }
     if (body.curves.marks) fretMarks(b, body.curves, { top, length: reach, front, width: wide(top - span / 2), dot: span * 0.005 });
   } else {
     const over = c?.boardEnd ?? 0.04; // 指板がネックの付け根より下へ出る長さ
-    b.add(box(width, length, 0.022, V(0, base + length / 2, front - 0.008)), MAPLE);
+    if (p.real) b.add(roundNeck(() => width, base, top, front + 0.003, 0.022), neckWood, { finish: lp ? 'body' : 'wood' });
+    else b.add(box(width, length, 0.022, V(0, base + length / 2, front - 0.008)), MAPLE);
     b.add(box(width - 0.004, length + over, 0.012, V(0, base + (length - over) / 2, front + 0.009)), board);
     if (grey) {
       for (const dx of [-0.016, -0.007, 0.005, 0.014]) b.add(box(0.0022, length + over - 0.004, 0.001, V(dx, base + (length - over) / 2, front + 0.0152)), '#6f6158');
@@ -1615,6 +1687,8 @@ function stringed(p, bass, detail = 1) {
     for (let i = 1; i <= frets; i++) b.add(box(width - 0.004, 0.005, 0.003, V(0, top - length * i / (frets + 1), front + 0.016)), '#c3c8d2');
     if (body.curves?.marks) fretMarks(b, body.curves, { top, length, front, width });
   }
+  // ストラトとプレベの一枚物のメイプルネックは、裏の中央に濃い木の筋が入る
+  if (p.real && (bass ? p.baShape : p.gtShape) === 0 && board === MAPLE) b.add(box(0.006, top - base - 0.01, 0.0008, V(0, (top + base) / 2, front + 0.003 - 0.022 - 0.0002)), '#8a5a33', { finish: 'wood' });
   // ヘッドと糸巻き
   const headColor = [MAPLE, color, '#1f1c22'][p[`${pre}Head`]];
   const own = body.headShape || (body.curves?.head ? body.curves : null);
@@ -1655,8 +1729,10 @@ function stringed(p, bass, detail = 1) {
   const gap = real ? width * 0.82 / (strings - 1) : bass ? 0.012 : 0.0075; // 糸巻きの手前での弦の間
   const fan = real ? real.spread * unit / (strings - 1) - gap : 0; // 弦を支える位置までに広がる分
   const xs = Array.from({ length: strings }, (_, i) => (i - (strings - 1) / 2) * gap);
-  for (let i = 0; i < strings; i++) {
-    const g = box(bass ? 0.0045 : 0.0028, top - end, 0.002, V(xs[i], (top + end) / 2, front + 0.024));
+  // レスポールはネックが胴に対して後ろへ 4.5度、ヘッドはネックからさらに 13度倒れる
+  const pivot = base - (c?.boardEnd ?? 0.04);
+  for (let i = 0; i < strings; i++) for (const [from, to] of lp ? [[end, pivot], [pivot, top]] : [[end, top]]) {
+    const g = box(bass ? 0.0045 : 0.0028, to - from, 0.002, V(xs[i], (to + from) / 2, front + 0.024));
     if (real) { // 下の端だけ外へ寄せる
       const at = g.attributes.position;
       for (let v = 0; v < at.count; v++) at.setX(v, xs[i] + (at.getX(v) - xs[i]) * 0.6 + (i - (strings - 1) / 2) * fan * Math.min(1, (top - at.getY(v)) / span));
@@ -1664,7 +1740,17 @@ function stringed(p, bass, detail = 1) {
     b.add(g, '#f4efe2', { finish: 'metal' });
   }
   headStrings(b, posts, { top, front, oneSide: own?.oneSide, xs });
-  if (p.real) backDetails(b, { pre, shapeIndex: p[`${pre}Shape`], poly, body, rim, color: edgeColor, metal, detail, contour: shaped, belly: carve?.belly });
+  const joint = lp ? Math.max(...[-width / 2, 0, width / 2].flatMap((x) => spans(poly, 0, x).slice(-1))) : 0; // 胴がネックの付け根で一番上まで来る高さ
+  if (lp) {
+    const lean = (y) => Math.tan(4.5 * PI / 180) * Math.max(0, y - pivot) + Math.tan(13 * PI / 180) * Math.max(0, y - top);
+    // ヒール: 付け根に向かって胴の裏の高さまで厚くなる。角度で下がる分は引いておく
+    const full = front + 0.003 + rim - lean(joint);
+    const deep = (y) => 0.022 + (full - 0.022) * Math.max(0, 1 - (y - joint) / 0.07) ** 2.4;
+    b.add(roundNeck(() => width + 0.0006, joint - 0.001, joint + 0.07, front + 0.0028, deep, 12, 10), neckWood, { finish: 'body' });
+    b.shift(neckFrom, lean);
+  }
+  if (p.real) backDetails(b, { pre, shapeIndex: p[`${pre}Shape`], poly, body, rim, front, neckHalf: (real ? real.neck[1] * unit : width) / 2, color: edgeColor, metal, detail, contour: shaped, belly: carve?.belly, tint: bursts && burstAt });
+  if (lp) lesPaulBack(b, { poly, body, rim, front, neckHalf: width / 2, joint, color: edgeColor, metal });
   const m = meshOf(b);
   const scale = bass ? BASS_SCALE : 1;
   if (bass) m.geometry.scale(scale, scale, 1);
