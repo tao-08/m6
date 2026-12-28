@@ -6,13 +6,14 @@
  *  盤と点数はサーバーが $_SESSION['reversi'] に持つ（ブラウザからは打つ場所だけを受け取る）。ルールは lib/reversi.php。
  *
  *  リクエスト（POST, JSON。CSRF は X-CSRF-Token ヘッダー）: {"action": "...", ...}
- *    start {level: 1|2|3|4}  … 対局を始める → view
+ *    start {level: 1|2|3|4, training}  … 対局を始める（training = トレーニングで始める）→ view
  *    move  {game, n, at}    … 人が打つ（n = これまでの操作の回数。待ったも数える）→ view + steps
- *    undo  {game, n}        … 待った。人の最後の手の前に戻す。使った対局は点数もアビーも付かない → view
+ *    undo  {game, n}        … 待った。人の最後の手の前に戻す（トレーニングの対局だけ）→ view
+ *    training {game}        … 途中の対局をトレーニングにする。元には戻せない → view
  *    state {}               … 今の対局 → view。無ければ {view: null}
  *    quit  {}               … 対局をやめる → {view: null}
  *  view = {game, level, n, board, legal, log, practice, over, result: null | {black, white, outcome, score, best, month_best}}
- *    log = [[人が打つ前の盤（64 文字）, 打った番号], ...]、practice = 待ったを使ったか
+ *    log = [[人が打つ前の盤（64 文字）, 打った番号], ...]、practice = トレーニングにしたか（点数もアビーも付かない）
  *    over のときは solo_rankings のキーも足す。勝った返事には、もらったアビー abby: {n, key} も足す
  *  エラー: {"error": "..."}（400 / 401 / 405 / 500）
  * =====================================================================
@@ -59,7 +60,8 @@ try {
             if (!in_array($level, [1, 2, 3, 4], true)) {
                 fail(400, '送信内容が正しくありません');
             }
-            $g = ['id' => bin2hex(random_bytes(16)), 'level' => $level, 'board' => rv_new_board(), 'n' => 0, 'over' => false, 'result' => null, 'seen' => microtime(true)];
+            $g = ['id' => bin2hex(random_bytes(16)), 'level' => $level, 'board' => rv_new_board(), 'n' => 0, 'over' => false, 'result' => null, 'seen' => microtime(true),
+                'practice' => ($body['training'] ?? null) === true];
             $_SESSION['reversi'] = $g;
             api_ok(reversi_view($g, $userId));
 
@@ -93,6 +95,15 @@ try {
             }
             $_SESSION['reversi'] = $g;
             api_ok(reversi_view($g, $userId) + ['steps' => $steps] + casino_abby($abby, $g['id'], $g['result']['score'] ?? null));
+
+        case 'training':
+            $id = $body['game'] ?? null;
+            if (!is_array($g) || !is_string($id) || !hash_equals($g['id'], $id) || $g['over']) {
+                fail(400, '最初からやり直してください');
+            }
+            $g['practice'] = true;
+            $_SESSION['reversi'] = $g;
+            api_ok(reversi_view($g, $userId));
 
         case 'undo':
             $id = $body['game'] ?? null;

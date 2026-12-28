@@ -1,13 +1,12 @@
 /* =====================================================================
  *  assets/reversi_review.js — 一人用リバーシの「手の分析」の欄（reversi.js が使う。計算は reversi_analyze.js）
  * =====================================================================
- *  const review = ReversiReview(root);  review(log) … log = [[打つ前の盤（64 文字）, 打った番号], ...]
+ *  const review = ReversiReview(root);  review(log, on) … log = [[打つ前の盤（64 文字）, 打った番号], ...]、on = トレーニング中か（欄を出して分析する）
  *  結果は盤と手の組で覚えるので、待ったで手が減っても、同じ手を打ち直しても、そのまま使える
  * ===================================================================== */
 (() => {
   'use strict';
   const GRADES = { best: '最善手', good: '好手', ok: '惜しい', bad: '悪手', only: '打てる場所は1か所' };
-  const KEY = 'reversi-review';
   const name = (at) => 'ABCDEFGH'[at % 8] + (Math.floor(at / 8) + 1);
   const result = (n) => (n ? `${Math.abs(n)}石差で${n > 0 ? '勝ち' : '負け'}` : '引き分け');
 
@@ -25,7 +24,6 @@
 
   window.ReversiReview = (root) => {
     const $ = (sel) => root.querySelector(sel);
-    const toggle = $('[data-review-toggle]');
     const panel = $('[data-review]');
     const [prev, next] = [$('[data-review-prev]'), $('[data-review-next]')];
     const cells = Array.from({ length: 64 }, () => {
@@ -41,8 +39,7 @@
     let worker = null;
     let working = false;
     let failed = false;
-    let on = true;
-    try { on = localStorage.getItem(KEY) !== 'off'; } catch { /* 保存できない端末では毎回オン */ }
+    let on = false;
 
     const shown = () => (at < 0 || at >= log.length ? log.length - 1 : at);
 
@@ -71,8 +68,6 @@
     }
 
     function draw() {
-      toggle.setAttribute('aria-pressed', String(on));
-      toggle.classList.toggle('is-active', on);
       panel.hidden = !on || !log.length;
       if (panel.hidden) return;
       const i = shown();
@@ -98,16 +93,10 @@
 
     prev.addEventListener('click', () => { at = shown() - 1; draw(); pump(); });
     next.addEventListener('click', () => { at = shown() + 1; if (at >= log.length - 1) at = -1; draw(); pump(); });
-    toggle.addEventListener('click', () => {
-      on = !on;
-      try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* 今の画面だけに効く */ }
-      draw();
-      pump();
-    });
-
-    return (moves) => {
+    return (moves, enabled) => {
       if (moves.length !== log.length) at = -1;
       log = moves;
+      on = enabled;
       draw();
       pump();
     };

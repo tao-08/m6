@@ -342,15 +342,14 @@ function rv_log(array $g, int $at): array
     return $g;
 }
 
-/** 待った。人の最後の手の前に戻す。戻せなければ null。使った対局は記録の対象外（practice）になる */
+/** 待った。人の最後の手の前に戻す。戻せなければ null。できるのはトレーニング（practice。記録の対象外）にした対局だけ */
 function rv_undo(array $g): ?array
 {
-    if ($g['over'] || empty($g['log'])) {
+    if ($g['over'] || empty($g['practice']) || empty($g['log'])) {
         return null;
     }
     [$board] = array_pop($g['log']);
     $g['board'] = array_map('intval', str_split($board));
-    $g['practice'] = true;
     $g['n']++; // 手数は戻さない。戻すと、前に送った手が遅れて届いたときに通ってしまう
     return $g;
 }

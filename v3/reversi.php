@@ -32,6 +32,10 @@ render_header('リバーシ', 'tools');
                     <label class="tab"><input type="radio" name="level" value="<?= $level ?>"<?= $level === 2 ? ' checked' : '' ?>><?= h($label) ?></label>
                 <?php endforeach; ?>
             </div>
+            <div class="rv-actions" data-training-slot>
+                <button type="button" class="btn btn--sm" data-training aria-pressed="false"><?= icon('school') ?> トレーニング</button>
+                <span class="small muted" data-training-note hidden>記録・アビーなし</span>
+            </div>
             <button type="button" class="btn btn--primary solo-big" data-act="start" disabled><?= icon('play_arrow') ?> 開始</button>
             <?= casino_rate_html('reversi', 2) ?>
         </div>
@@ -49,7 +53,6 @@ render_header('リバーシ', 'tools');
         </div>
         <div class="rv-actions" data-play hidden>
             <button type="button" class="btn btn--sm" data-act="undo" disabled><?= icon('undo') ?> 待った</button>
-            <button type="button" class="btn btn--sm" data-review-toggle aria-pressed="true"><?= icon('insert_chart') ?> 手の分析</button>
         </div>
         <section class="card rv-review" data-review data-worker="<?= asset_url('assets/reversi_analyze.js') ?>" aria-label="手の分析" hidden>
             <div class="rv-mini" data-review-board aria-hidden="true"></div>

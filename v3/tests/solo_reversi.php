@@ -69,14 +69,15 @@ for ($passes = 0; $passes < 2; $side = 3 - $side) {
 }
 check('1 局が終局まで進む', [array_sum(rv_count($b)) <= 64, rv_legal($b, 1), rv_legal($b, 2)], [true, [], []]);
 
-// 待った: 人の最後の手の前に戻り、記録の対象外になる
-$g = ['board' => $start, 'n' => 0, 'over' => false];
+// 待った: トレーニングの対局だけ、人の最後の手の前に戻る
+$g = ['board' => $start, 'n' => 0, 'over' => false, 'practice' => true];
 check('待った: 打つ前は戻せない', rv_undo($g), null);
 $g = rv_log($g, 19);
 [$g['board']] = rv_turn($g['board'], 1, 19);
 $g['n']++;
 $undone = rv_undo($g);
-check('待った: 盤が戻り、操作の回数は進み、記録の対象外', [$undone['board'], $undone['log'], $undone['n'], $undone['practice']], [$start, [], 2, true]);
+check('待った: 盤が戻り、操作の回数は進む', [$undone['board'], $undone['log'], $undone['n'], $undone['practice']], [$start, [], 2, true]);
+check('待った: トレーニングでない対局は戻せない', rv_undo(['practice' => false] + $g), null);
 check('待った: 終局後は戻せない', rv_undo(['over' => true] + $g), null);
 // 手の分析（端末側）の重みが、CPU の重みとずれていない
 preg_match('/const WEIGHTS = \[(.*?)\];/s', (string)file_get_contents(__DIR__ . '/../assets/reversi_analyze.js'), $m);
