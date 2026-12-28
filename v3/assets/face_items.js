@@ -808,11 +808,20 @@ function toEdge(poly, x, y) {
   return Math.sqrt(best);
 }
 /** 輪郭の中を、一辺が size 以下の三角形に割る。隣り合う三角形は同じ辺を同じように割るので、すき間ができない */
-function mesh2d(poly, size) {
+function mesh2d(poly, size, rough = null) {
   const points = poly.filter(([x, y], i) => { const [px, py] = poly[(i + poly.length - 1) % poly.length]; return Math.hypot(x - px, y - py) > 1e-5; });
   const contour = points.map(([x, y]) => new THREE.Vector2(x, y));
   const out = [];
-  const long = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) > size;
+  // rough = [一番大きい一辺, 細かくする所か] を渡すと、その所にかかる辺だけ size まで割る。辺の両端だけで決めるので、すき間はできない
+  const near = (a, b) => {
+    const n = Math.ceil(Math.hypot(a[0] - b[0], a[1] - b[1]) / size);
+    for (let i = 0; i <= n; i++) if (rough[1](lerp(a[0], b[0], i / n), lerp(a[1], b[1], i / n))) return true;
+    return false;
+  };
+  const long = (a, b) => {
+    const l = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    return l > size && (!rough || l > rough[0] || near(a, b));
+  };
   const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   function split(a, b, c, depth) {
     const cut = [long(a, b), long(b, c), long(c, a)];
@@ -892,11 +901,12 @@ function noise2(x, y) {
   return top + (bottom - top) * smooth(y - gy);
 }
 /** 胴の表。height(x, y) = 高さ、color(x, y) = 色、finish = 質感 */
-function topFace(b, poly, size, height, color, finish = 'body') {
+function topFace(b, poly, size, height, color, finish = 'body', coarse = null) {
+  // coarse = [一辺, 細かくする所か] を渡すと、ほかの所は一辺まで粗くする（色が場所で変わらない面に使う）
   // size = [横, 縦] を渡すと、縦横で網目の細かさを変える（横じまは縦だけ細かくする）
   const [sx, sy] = Array.isArray(size) ? size : [size, size];
   const k = sx / sy;
-  const corners = mesh2d(poly.map(([x, y]) => [x, y * k]), sx).map(([x, y]) => [x, y / k]);
+  const corners = mesh2d(poly.map(([x, y]) => [x, y * k]), sx, coarse).map(([x, y]) => [x, y / k]);
   const position = new Float32Array(corners.length * 3);
   const normal = new Float32Array(corners.length * 3);
   const seen = new Map();
@@ -1122,7 +1132,7 @@ function backDetails(b, { pre, shapeIndex, poly, body, rim, color, metal, detail
     const carve = (x, y) => Math.max(contour ? belly(x, y) : 0, sunk(x, y), 1 - smooth(toEdge(poly, x, y) / 0.007));
     const height = (x, y) => z0 - BACK_LAYER * (1 - carve(x, y));
     const paint = new THREE.Color(color);
-    topFace(b, poly, detail > 1 ? 0.0042 : 0.012, height, (x, y) => paint.clone().multiplyScalar(1 - 0.3 * (contour ? belly(x, y) : 0)), 'body'); // 削った面は少し暗く見える
+    topFace(b, poly, detail > 1 ? 0.0058 : 0.012, height, (x, y) => paint.clone().multiplyScalar(1 - 0.3 * (contour ? belly(x, y) : 0)), 'body', [0.014, (x, y) => toEdge(poly, x, y) < 0.008 || (bay && sunk(x, y) > 0 && sunk(x, y) < 1)]); // 削った面は少し暗く見える
   }
   const flatBack = z0 - (contour || bay ? BACK_LAYER : 0);
   const [topY] = spans(poly, 0, 0).slice(-1);
@@ -1142,6 +1152,11 @@ function backDetails(b, { pre, shapeIndex, poly, body, rim, color, metal, detail
     const cx = (bay.x0 + bay.x1) / 2;
     const half = (bay.x1 - bay.x0) / 2;
     const floor = z0 - 0.0004;
+    // 穴の縁。高さの網目のぎざぎざを、まっすぐな枠で隠す
+    const rimZ = z0 - BACK_LAYER + 0.0004;
+    const long = bay.y1 - bay.y0;
+    for (const s of [-1, 1]) b.add(box(0.0055, long + 0.011, 0.0014, V(cx + s * (half + 0.0027), (bay.y0 + bay.y1) / 2, rimZ)), color, { finish: 'body' });
+    for (const y of [bay.y0 - 0.0027, bay.y1 + 0.0027]) b.add(box(half * 2, 0.0055, 0.0014, V(cx, y, rimZ)), color, { finish: 'body' });
     b.add(box(half * 2 - 0.002, bay.y1 - bay.y0 - 0.002, 0.0008, V(cx, (bay.y0 + bay.y1) / 2, floor)), '#2a1b15');
     const z = z0 - 0.0032;
     b.add(box(0.05, 0.014, 0.005, V(cx, bay.y1 - 0.012, z)), '#c3c7c6'); // ブロック
@@ -1240,7 +1255,7 @@ function stringed(p, bass, detail = 1) {
   const fineness = detail > 1
     ? (natural && grain ? [0.0038, 0.0038] : natural ? [0.0038, 0.01] : grain ? [0.01, 0.0034] : 0.0075)
     : (natural && grain ? [0.0085, 0.0085] : natural ? [0.0085, 0.018] : grain ? [0.018, 0.008] : 0.015);
-  if (bursts || grain || natural || body.arch || body.curves?.sideShade || forearmFL) topFace(b, poly, fineness, height, surfaceColor);
+  if (bursts || grain || natural || body.arch || body.curves?.sideShade || forearmFL) topFace(b, poly, fineness, height, surfaceColor, 'body', forearmFL && !bursts && !grain && !natural && !body.curves?.sideShade ? [0.014, (x, y) => toEdge(poly, x, y) < 0.008] : null);
   if (bind) {
     const points = bodyShape(body).getPoints(curve);
     b.add(band(points.map((v) => [v.x, v.y]), inner, rim + 0.0025), bindColor, { finish: 'body' });
