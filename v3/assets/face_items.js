@@ -1140,7 +1140,7 @@ function backDetails(b, { pre, shapeIndex, poly, body, rim, front, neckHalf, col
   const end = Math.max(...Array.from({ length: 9 }, (_, i) => spans(poly, 0, half * (i / 4 - 1) * 0.98).at(-1) ?? -Infinity)); // 胴がネックの脇で一番上まで来る高さ
   const foot = end - ph - 0.012;
   /** ヒールのまわりは削らない（削ると、下のヒールが面から出る） */
-  const flatHeel = (x, y) => (bolted ? smooth(Math.hypot(Math.max(Math.abs(x) - half - 0.014, 0), Math.max(foot - y, 0)) / 0.02) : 1);
+  const flatHeel = (x, y) => (bolted ? smooth(Math.hypot(Math.max(Math.abs(x) - half - 0.014, 0), Math.max(foot - y, 0)) / 0.06) : 1);
   if (contour || bay) { // 丸めた縁（shell）の内側を、削りと穴の形に沿って張る
     const carve = (x, y) => Math.max(contour ? belly(x, y) * flatHeel(x, y) : 0, sunk(x, y));
     const height = (x, y) => z0 - BACK_LAYER * (1 - carve(x, y));
