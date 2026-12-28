@@ -1035,80 +1035,96 @@ function screwsOf(p, bass) {
 }
 
 /*
- * ----- 胴の裏（リアルモードだけ） -----
- * 裏は -z の側。胴の裏の面から、削っていない所を3mm盛った板を重ね、削った所は穴にして段差を見せる。
- * ボルトオンの形（ストラト・テレキャスター・ジャズマスター）にネックプレート、ストラトにはトレモロのスプリングを付ける
+ * ----- 胴の削りとネックの裏（リアルモードだけ） -----
+ * 削りは、胴の面から盛った高さの変化として描く（腹の削り = 裏、肘の削り = 表）。ボルトオンの形にはネックプレートを付ける
+ * 低音弦側 = 長いほうの角の側。肘は表の低音弦側の縁、腹は裏の同じ側（裏から見ると反対の側）
  */
-const BOLT_ON = [0, 1, 3];
-const BELLY_CUT = [0, 3]; // 腹の当たる削りがある形
-const BACK_LAYER = 0.004;
-const BACK_SURFACE = BACK_LAYER + 0.0032; // 盛った板の、いちばん後ろの面までの距離
-/** 中心 (cx, cy)・半径 (rx, ry)・傾き tilt の楕円の点 */
-const oval = (cx, cy, rx, ry, tilt = 0, n = 36) => Array.from({ length: n }, (_, i) => {
-  const t = (i / n) * PI * 2;
-  const x = Math.cos(t) * rx;
-  const y = Math.sin(t) * ry;
-  return [cx + x * Math.cos(tilt) - y * Math.sin(tilt), cy + x * Math.sin(tilt) + y * Math.cos(tilt)];
-});
-function backDetails(b, { shapeIndex, poly, body, rim, color, metal, detail }) {
-  const u = (body.curves?.scale || 0) / 1000;
-  const [topY] = spans(poly, 0, 0).slice(-1);
-  const holes = [];
-  let belly = null;
-  if (BELLY_CUT.includes(shapeIndex)) {
-    // 下のふくらみの、弾く人の腹に当たる側。外へはみ出さないよう、輪郭の内側に収まるまで小さくする
-    let cut = oval(0.05, topY - 0.15, 0.1, 0.085, -0.5);
-    for (let i = 0; i < 20 && !cut.every(([x, y]) => inside(poly, x * 1.12, y * 1.0)); i++) cut = cut.map(([x, y]) => [x * 0.95 + 0.002, (y - (topY - 0.15)) * 0.95 + (topY - 0.15)]);
-    holes.push(cut);
-    belly = cut;
+const CONTOURED = { gt: [0, 3], ba: [0, 1, 2] }; // 削りのある形
+const BOLT_ON = { gt: [0, 1, 3], ba: [0, 1, 2, 7] }; // ネックプレートのある形（ネックスルーとセットネックは除く）
+const SPRINGS = { gt: [0], ba: [] };
+const BACK_LAYER = 0.009; // 裏の盛り（削りの深さ）
+const FOREARM_DEPTH = 0.0045; // 表の肘の削りの深さ
+/** 低音弦側（長い角の側）と、くびれの高さ */
+function contourOf(poly) {
+  const high = [-Infinity, -Infinity];
+  let topY = -Infinity;
+  let bottomY = Infinity;
+  for (const [x, y] of poly) { high[x > 0 ? 1 : 0] = Math.max(high[x > 0 ? 1 : 0], y); topY = Math.max(topY, y); bottomY = Math.min(bottomY, y); }
+  const length = topY - bottomY;
+  let waistY = topY - length * 0.4;
+  let narrow = Infinity;
+  for (let k = 0; k <= 24; k++) {
+    const y = topY - length * (0.25 + 0.3 * k / 24);
+    const at = spans(poly, 1, y);
+    if (at.length >= 2 && at[at.length - 1] - at[0] < narrow) { narrow = at[at.length - 1] - at[0]; waistY = y; }
   }
-  let cavity = null;
-  if (shapeIndex === 0 && body.curves?.bridge) {
-    const [bx, by, bw, bh] = body.curves.bridge;
-    const y = -(by + bh / 2) * u;
-    cavity = { x: 0, top: y + 0.012, bottom: y - 0.1, half: 0.031 };
-    holes.push([[-cavity.half, cavity.top], [cavity.half, cavity.top], [cavity.half, cavity.bottom], [-cavity.half, cavity.bottom]]);
-  }
+  return { side: high[1] > high[0] ? 1 : -1, topY, bottomY, waistY, length };
+}
+/** 肘の削り（表）と腹の削り（裏）の強さ 0〜1。低音弦側の縁から内側へ、なだらかに */
+function carves(poly, c) {
+  const near = (x, y) => smooth(c.side * x / 0.04);
+  const forearm = (x, y) => smooth(1 - Math.abs(y - (c.waistY - c.length * 0.2)) / (c.length * 0.26)) * smooth(1 - toEdge(poly, x, y) / 0.05) * near(x, y);
+  const belly = (x, y) => smooth(1 - Math.abs(y - (c.waistY - c.length * 0.1)) / (c.length * 0.34)) * smooth(1 - toEdge(poly, x, y) / 0.12) * near(x, y);
+  return { forearm, belly };
+}
+/** バネの穴（ストラト）。ブリッジの下 */
+function springBay(body) {
+  if (!body.curves?.bridge) return null;
+  const u = body.curves.scale / 1000;
+  const [, by, , bh] = body.curves.bridge;
+  const y = -(by + bh / 2) * u;
+  return { x0: -0.031, x1: 0.031, y0: y - 0.1, y1: y + 0.012 };
+}
+function backDetails(b, { pre, shapeIndex, poly, body, rim, color, metal, detail, contour, belly }) {
+  const bay = SPRINGS[pre].includes(shapeIndex) ? springBay(body) : null;
   const z0 = -rim;
-  if (holes.length) {
-    const shape = new THREE.Shape(poly.map(([x, y]) => new THREE.Vector2(x * 0.985, y)));
-    for (const h of holes) shape.holes.push(new THREE.Path(h.map(([x, y]) => new THREE.Vector2(x, y)).reverse()));
-    b.add(new THREE.ExtrudeGeometry(shape, { depth: BACK_LAYER, bevelEnabled: true, bevelSize: 0.0016, bevelThickness: 0.0016, bevelSegments: 1, curveSegments: 6 }).translate(0, 0, z0 - BACK_LAYER - 0.0016), color, { finish: 'body' });
+  const sunk = (x, y) => { // 穴の中は 1（胴の面まで削る）。まわりは 4mm でなだらかに
+    if (!bay) return 0;
+    const dx = Math.max(bay.x0 - x, 0, x - bay.x1);
+    const dy = Math.max(bay.y0 - y, 0, y - bay.y1);
+    return 1 - smooth(Math.hypot(dx, dy) / 0.004);
+  };
+  if (contour || bay) {
+    const carve = (x, y) => Math.max(contour ? belly(x, y) : 0, sunk(x, y), 1 - smooth(toEdge(poly, x, y) / 0.007));
+    const height = (x, y) => z0 - BACK_LAYER * (1 - carve(x, y));
+    const paint = new THREE.Color(color);
+    topFace(b, poly, detail > 1 ? 0.0042 : 0.012, height, (x, y) => paint.clone().multiplyScalar(1 - 0.3 * (contour ? belly(x, y) : 0)), 'body'); // 削った面は少し暗く見える
   }
-  const floor = z0 - 0.0004;
-  if (belly) b.add(flat(new THREE.Shape(belly.map(([x, y]) => new THREE.Vector2(x, y))), floor), darker(color, 0.14), { finish: 'body' }); // 削った面は少し暗く見える
-  if (BOLT_ON.includes(shapeIndex)) { // ネックプレート: 4本のネジと、細い刻印の線
-    const y = topY - 0.02;
-    const plateZ = z0 - (holes.length ? BACK_SURFACE : 0) - 0.0008;
-    b.add(box(0.038, 0.062, 0.0016, V(0, y, plateZ)), metal);
+  const flatBack = z0 - (contour || bay ? BACK_LAYER : 0);
+  const [topY] = spans(poly, 0, 0).slice(-1);
+  if (BOLT_ON[pre].includes(shapeIndex)) { // ネックプレート: 4本のネジ
+    const bassPlate = pre === 'ba';
+    const [pw, ph] = bassPlate ? [0.046, 0.07] : [0.038, 0.062];
+    const y = topY - ph * 0.3;
+    b.add(box(pw, ph, 0.0016, V(0, y, flatBack - 0.0008)), metal);
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
-      b.add(new THREE.CylinderGeometry(0.0036, 0.0036, 0.0014, 10).rotateX(PI / 2).translate(sx * 0.0115, y + sy * 0.0225, plateZ - 0.0012), darker(metal, 0.22));
-      b.add(box(0.0056, 0.0008, 0.0006, V(sx * 0.0115, y + sy * 0.0225, plateZ - 0.0021)), darker(metal, 0.55));
+      const sxp = sx * pw * 0.3;
+      const syp = y + sy * ph * 0.36;
+      b.add(new THREE.CylinderGeometry(0.0036, 0.0036, 0.0014, 10).rotateX(PI / 2).translate(sxp, syp, flatBack - 0.0023), darker(metal, 0.22));
+      b.add(box(0.0056, 0.0008, 0.0006, V(sxp, syp, flatBack - 0.0031)), darker(metal, 0.55));
     }
   }
-  if (cavity && detail > 1) { // ふたを外したトレモロの裏: ブロックとスプリング
-    const dark = '#2a1b15';
-    const cx = cavity.x;
-    b.add(box(cavity.half * 2 - 0.002, cavity.top - cavity.bottom - 0.002, 0.0008, V(cx, (cavity.top + cavity.bottom) / 2, floor)), dark);
-    const z = floor - 0.0026;
-    b.add(box(0.05, 0.014, 0.0045, V(cx, cavity.top - 0.012, z)), '#c3c7c6'); // ブロック
-    b.add(box(0.05, 0.009, 0.0045, V(cx, cavity.bottom + 0.008, z)), '#c3c7c6'); // スプリングの爪
-    for (const sx of [-1, 1]) b.add(new THREE.CylinderGeometry(0.0034, 0.0034, 0.0016, 10).rotateX(PI / 2).translate(sx * 0.018, cavity.bottom + 0.008, z - 0.0030), darker(metal, 0.22));
-    const y0 = cavity.top - 0.019;
-    const y1 = cavity.bottom + 0.0125;
-    for (const sx of [-1, 0, 1]) {
-      const pts = [];
-      const coils = 15;
-      for (let i = 0; i <= coils * 8; i++) {
-        const t = i / (coils * 8);
-        const a = t * coils * PI * 2;
-        pts.push(V(cx + sx * 0.013 + Math.sin(a) * 0.0022, lerp(y0, y1, t), z + Math.cos(a) * 0.0022));
+  if (bay && detail > 1) { // ふたを外したトレモロの裏: ブロックとスプリング
+    const cx = (bay.x0 + bay.x1) / 2;
+    const half = (bay.x1 - bay.x0) / 2;
+    const floor = z0 - 0.0004;
+    b.add(box(half * 2 - 0.002, bay.y1 - bay.y0 - 0.002, 0.0008, V(cx, (bay.y0 + bay.y1) / 2, floor)), '#2a1b15');
+    const z = z0 - 0.0032;
+    b.add(box(0.05, 0.014, 0.005, V(cx, bay.y1 - 0.012, z)), '#c3c7c6'); // ブロック
+    b.add(box(0.05, 0.009, 0.005, V(cx, bay.y0 + 0.008, z)), '#c3c7c6'); // スプリングの爪
+    for (const sx of [-1, 1]) b.add(new THREE.CylinderGeometry(0.0034, 0.0034, 0.0016, 10).rotateX(PI / 2).translate(cx + sx * 0.018, bay.y0 + 0.008, z - 0.0034), darker(metal, 0.22));
+    const y0 = bay.y1 - 0.019;
+    const y1 = bay.y0 + 0.0125;
+    for (const sx of [-1, 0, 1]) { // 巻きごとの、少し斜めの針金。横から見たコイルの縞になる
+      const turns = 26;
+      for (let i = 0; i < turns; i++) {
+        const y = lerp(y0, y1, (i + 0.5) / turns);
+        const pitch = (y0 - y1) / turns;
+        b.add(rod(V(cx + sx * 0.0145 - 0.0036, y - pitch * 0.32, z + 0.0004), V(cx + sx * 0.0145 + 0.0036, y + pitch * 0.32, z + 0.0004), 0.0012, 5), '#d4d8dd', { finish: 'metal' });
       }
-      b.add(tube(pts, 0.0009, false, 5), '#d4d8dd');
     }
   }
 }
-
 /** ギターとベース。bass = true ならネックが長く、弦とつまみが少ない（5弦の形は5本） */
 function stringed(p, bass, detail = 1) {
   const pre = bass ? 'ba' : 'gt';
@@ -1130,10 +1146,14 @@ function stringed(p, bass, detail = 1) {
   const rim = depth / 2 + thick; // 胴の表（面取りを含む）
   const front = rim + (body.arch ? 0.005 : 0);          // 部品をのせる面
   const poly = edge(body);
+  const shaped = p.real && CONTOURED[pre].includes(p[`${pre}Shape`]);
+  const contour = shaped ? contourOf(poly) : null;
+  const carve = contour ? carves(poly, contour) : null;
+  const forearmFL = contour && !p[`${pre}Bind`] ? FOREARM_DEPTH : 0; // 肘の削りの分だけ胴を薄くし、削っていない所は面を重ねて戻す
   const edgeColor = BURSTS[index] ? BURSTS[index][0][1] : body.curves?.sideShade ? darker(color, 0.22) : color;
   const flare = body.chamfer?.[0] || thick * (body.curves ? 0.6 : 1); // 面取りが外へ広がる幅
   const curve = detail > 1 ? 14 : 5;
-  b.add(new THREE.ExtrudeGeometry(bodyShape(body), { depth, bevelEnabled: true, bevelSize: flare, bevelThickness: thick, bevelSegments: detail, curveSegments: curve }).translate(0, 0, -depth / 2), edgeColor, { finish: 'body' });
+  b.add(new THREE.ExtrudeGeometry(bodyShape(body), { depth: depth - forearmFL, bevelEnabled: true, bevelSize: flare, bevelThickness: thick, bevelSegments: detail, curveSegments: curve }).translate(0, 0, -depth / 2), edgeColor, { finish: 'body' });
   // フチ: 0 = なし, 1 = 白, 2 = クリーム（もとからフチのある形はその色）, 3 = 黒
   // 胴の一番外側から始め、表の面は inner だけ内側まで。ピックガードなどの部品より下に置く
   const bind = p[`${pre}Bind`];
@@ -1181,11 +1201,12 @@ function stringed(p, bass, detail = 1) {
     }
     return tone.clone();
   };
-  const height = body.arch ? (x, y) => rim + 0.001 + 0.004 * smooth((toEdge(poly, x, y) - inner) / 0.07) : () => rim + 0.001;
+  const plainHeight = body.arch ? (x, y) => rim + 0.001 + 0.004 * smooth((toEdge(poly, x, y) - inner) / 0.07) : () => rim + 0.001;
+  const height = forearmFL ? (x, y) => plainHeight(x, y) - forearmFL * Math.max(carve.forearm(x, y), 1 - smooth(toEdge(poly, x, y) / 0.006)) : plainHeight;
   const fineness = detail > 1
     ? (natural && grain ? [0.0038, 0.0038] : natural ? [0.0038, 0.01] : grain ? [0.01, 0.0034] : 0.0075)
     : (natural && grain ? [0.0085, 0.0085] : natural ? [0.0085, 0.018] : grain ? [0.018, 0.008] : 0.015);
-  if (bursts || grain || natural || body.arch || body.curves?.sideShade) topFace(b, poly, fineness, height, surfaceColor);
+  if (bursts || grain || natural || body.arch || body.curves?.sideShade || forearmFL) topFace(b, poly, fineness, height, surfaceColor);
   if (bind) {
     const points = bodyShape(body).getPoints(curve);
     b.add(band(points.map((v) => [v.x, v.y]), inner, rim + 0.0025), bindColor, { finish: 'body' });
@@ -1557,7 +1578,7 @@ function stringed(p, bass, detail = 1) {
     b.add(g, '#f4efe2', { finish: 'metal' });
   }
   headStrings(b, posts, { top, front, oneSide: own?.oneSide, xs });
-  if (p.real && !bass) backDetails(b, { shapeIndex: p.gtShape, poly, body, rim, color: edgeColor, metal, detail });
+  if (p.real) backDetails(b, { pre, shapeIndex: p[`${pre}Shape`], poly, body, rim, color: edgeColor, metal, detail, contour: shaped, belly: carve?.belly });
   const m = meshOf(b);
   const scale = bass ? BASS_SCALE : 1;
   if (bass) m.geometry.scale(scale, scale, 1);
