@@ -124,20 +124,26 @@
     const refresh = () => { lockKaidan(); all.textContent = allOn() ? '全解除' : '全選択'; };
     form.addEventListener('change', refresh);
     refresh();
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const submit = form.querySelector('[type="submit"]');
-      submit.disabled = true;
+    // 1人で始めるは、部屋を作成の前回の設定（ゲーム数・ルール）のまま待機せず開始する
+    const soloBtn = document.getElementById('dfg-solo');
+    const create = async (solo) => {
+      const btns = [soloBtn, form.querySelector('[type="submit"]')];
+      btns.forEach((b) => { b.disabled = true; });
       const rules = getRules();
       const games = Number(form.elements.games.value);
       try {
-        const res = await apiPost(API, { action: 'create', games, rules }, '作成できませんでした');
+        const res = await apiPost(API, { action: 'create', games, rules, solo }, solo ? '開始できませんでした' : '作成できませんでした');
         try { localStorage.setItem(STORE, JSON.stringify({ games, rules })); } catch { /* 同上 */ }
         location.href = `daifugo?room=${Number(res.room)}`;
       } catch (err) {
-        submit.disabled = false;
+        btns.forEach((b) => { b.disabled = false; });
         flashToast(errorText(err), 'error');
       }
+    };
+    soloBtn.addEventListener('click', () => create(true));
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      create(false);
     });
     return;
   }

@@ -12,6 +12,7 @@ main.container:has(.dfg-app[data-room]:not([data-room="0"])) { padding-top: 8px;
 .dfg-name { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ----- トップ・作成 ----- */
+.dfg-top { display: flex; flex-wrap: wrap; gap: 8px; }
 .dfg-rooms, .dfg-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .card.dfg-room { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 12px 16px; }
 .dfg-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 8px; margin-top: 12px; }
