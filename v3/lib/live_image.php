@@ -89,11 +89,11 @@ function live_image_write(GdImage $src, int $max, string $dest, int $quality): v
 }
 
 /**
- * アップロードされた1枚を確かめて保存する。
- * @return array{file_name: string, taken_at: ?string}
+ * アップロードされた1枚を確かめて、見た目の向きに直した画像を返す（縮小・保存は呼び出し側。lib/quiz.php も使う）。
+ * @return array{0: GdImage, 1: ?string} 画像と撮影日時
  * ダメなら理由の文字列を投げる（RuntimeException）
  */
-function live_image_store(array $file): array
+function live_image_open(array $file): array
 {
     $err = $file['error'];
     if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE || $file['size'] > LIVE_IMAGE_MAX_BYTES) {
@@ -124,6 +124,17 @@ function live_image_store(array $file): array
             $src = $rot;
         }
     }
+    return [$src, $takenAt];
+}
+
+/**
+ * アップロードされた1枚を確かめて保存する。
+ * @return array{file_name: string, taken_at: ?string}
+ * ダメなら理由の文字列を投げる（RuntimeException）
+ */
+function live_image_store(array $file): array
+{
+    [$src, $takenAt] = live_image_open($file);
     if (!is_dir(LIVE_IMAGE_DIR) && !mkdir(LIVE_IMAGE_DIR, 0775, true)) {
         throw new RuntimeException('保存先のフォルダを作れませんでした');
     }
