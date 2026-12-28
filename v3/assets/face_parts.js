@@ -23,7 +23,7 @@
     "cheek": [0, 5, 0],
     "top": [0, 27, 0], "topColor": [0, 11, 5], "bottom": [0, 12, 0], "bottomColor": [0, 11, 4], "shoe": [0, 7, 0], "shoeColor": [0, 11, 0], "hat": [0, 7, 0], "hatColor": [0, 12, 3],
     "like1": [0, 19, 0], "like2": [0, 19, 0], "like3": [0, 19, 0],
-    "gtShape": [0, 12, 0], "gtColor": [0, 19, 3], "gtGuard": [0, 3, 2], "gtGuardColor": [0, 13, 2], "gtNeck": [0, 3, 0], "gtHead": [0, 2, 0],
+    "gtShape": [0, 12, 0], "gtColor": [0, 20, 3], "gtGuard": [0, 3, 2], "gtGuardColor": [0, 13, 2], "gtNeck": [0, 3, 0], "gtHead": [0, 2, 0],
     "gtGrain": [0, 1, 0], "gtNatural": [0, 1, 0], "gtArm": [0, 1, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 2, 0], "gtBind": [0, 3, 0], "gtFHole": [0, 1, 0],
     "baShape": [0, 7, 0], "baColor": [0, 19, 4], "baGuard": [0, 3, 2], "baGuardColor": [0, 13, 1], "baNeck": [0, 3, 1], "baHead": [0, 2, 0],
     "baGrain": [0, 1, 0], "baNatural": [0, 1, 0], "baLine": [0, 1, 0], "baMetal": [0, 2, 0], "baBind": [0, 3, 0], "baFHole": [0, 1, 0],
@@ -32,7 +32,7 @@
 
   const LINE_W = 2.2;
   /** 楽器の色。最後の2つは木の色と、中央から外へ濃くなる色（サンバースト） */
-  const INSTRUMENT_COLORS = ['#2b2b30', '#f4f2ee', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#b9783f', '#e0912f', '#96101f', '#2a7093', '#e0671f', '#ec7a14', '#6e1620', '#d7edf7', '#dfc27e', '#cbb08c'];
+  const INSTRUMENT_COLORS = ['#2b2b30', '#f4f2ee', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#b9783f', '#e0912f', '#96101f', '#2a7093', '#e0671f', '#ec7a14', '#6e1620', '#d7edf7', '#dfc27e', '#cbb08c', '#d3a02a'];
   /*
    * 形ごとに合う楽器の初期値（形を選んだときに画面が入れる。利用者が自分で変えた項目は入れ替えない）。
    * gt の形: 0 ダブルカット, 1 薄型の片側カット, 2 厚型の片側カット, 3 左右がずれた形, 4 小さめのずれた形, 5 箱に近い中空, 6 とがった2本角,
@@ -56,6 +56,8 @@
   const VIOLIN = 3;    // baShape。ラインは付けられない
   // f字孔を付け外しできる形（実物にf字孔のある型があるもの）。lib/face.php の FACE_F_HOLES と同じ
   const F_HOLES = { gtShape: [0, 1, 2, 5, 9], baShape: [0, 1] };
+  // ピックガードが「なし」と「あり」だけの baShape。小（1）と斜め（3）は「あり」（2）にそろえる。lib/face.php の FACE_FULL_GUARD と同じ
+  const FULL_GUARD = [0, 1];
   // まだ描き直していない形。選べず、保存もできない（描き直したら、ここから外す）。lib/face.php の FACE_HIDDEN と同じ
   const HIDDEN_SHAPES = { gtShape: [4, 12], baShape: [3, 4, 5] };
   /* 短すぎて染め分けられない髪。前髪と後ろ髪の両方がここに入るときは、染め方を「なし」にする */
@@ -126,6 +128,7 @@
     }
     if (out.gtShape === ACOUSTIC) out.gtArm = out.gtLine = 0;
     if (out.baShape === VIOLIN) out.baLine = 0;
+    if (FULL_GUARD.includes(out.baShape) && out.baGuard) out.baGuard = 2;
     if (!dyeable(out)) out.dye = 0;
     if (!out.glasses) out.lens = 0;
     if (out.glasses === RIMLESS && out.glassesColor === CLEAR) out.glassesColor = SILVER;
@@ -414,7 +417,7 @@
     return normalize(p);
   }
 
-  const FaceParts = { DRESSES, RIMLESS, SILVER, CLEAR, HAT_DEFAULTS, dyeable, SHORT_FRONTS, SHORT_BACKS, HAIR_STYLES, FIELDS, COLORS, INSTRUMENT_COLORS, SHAPE_DEFAULTS, HIDDEN_SHAPES, F_HOLES, ACOUSTIC, VIOLIN, MOODS, FACE_BOX, counts: {
+  const FaceParts = { DRESSES, RIMLESS, SILVER, CLEAR, HAT_DEFAULTS, dyeable, SHORT_FRONTS, SHORT_BACKS, HAIR_STYLES, FIELDS, COLORS, INSTRUMENT_COLORS, SHAPE_DEFAULTS, HIDDEN_SHAPES, F_HOLES, FULL_GUARD, ACOUSTIC, VIOLIN, MOODS, FACE_BOX, counts: {
     skin: SKINS.length, brow: BROW_DRAW.length, eye: EYE_DRAW.length, nose: NOSE_DRAW.length, mouth: MOUTH_DRAW.length,
   }, mix, normalize, render, random };
 

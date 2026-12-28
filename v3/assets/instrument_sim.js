@@ -4,9 +4,11 @@
  * =====================================================================
  *  アビーコレクションの FaceParts / face_instrument_meta.js / face_items.js を
  *  そのまま読み込んで 3D 描画する。コレクション側を変更すればここにも反映される。
+ *  デフォルメ = コレクションと同じ見た目、リアル = instrument_real.js の材質と照明で、ネジは常に描く。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
+import { createReal } from './instrument_real.js';
 import {
   INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES,
   METALS, GUARD_SHAPE_NAMES, NECK_SWATCHES, NECK_NAMES, HEAD_NAMES,
@@ -20,6 +22,8 @@ const stageEl = root.querySelector('[data-stage]');
 const tabsEl = root.querySelector('[data-tabs]');
 const panelEl = root.querySelector('[data-panel]');
 const resetBtn = root.querySelector('[data-act="reset"]');
+const modeEl = root.querySelector('[data-modes]');
+const looksEl = root.querySelector('[data-looks]');
 
 const el = (tag, attrs = {}, ...children) => {
   const node = document.createElement(tag);
@@ -36,7 +40,10 @@ const el = (tag, attrs = {}, ...children) => {
 
 let instrument = 'gt';
 let parts = FaceParts.normalize({});
-let screws = false; // このページだけの項目。コレクションには保存しない
+// ここから3つはこのページだけの項目。コレクションには保存しない
+let screws = false; // デフォルメのネジ。リアルでは常に描く
+let real = false;
+const looks = { gloss: true, light: true }; // リアルの光沢と照明
 const touched = new Set();
 
 const isHidden = (key, val) => (FaceParts.HIDDEN_SHAPES?.[key] || []).includes(val);
@@ -50,6 +57,8 @@ let scene = null;
 let camera = null;
 let holder = null;
 let currentObj = null;
+let toonLights = null;
+let realLook = null; // 初めてリアルにしたときに作る
 const orbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
 const baseOrbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
 const thumbsCache = new Map();
@@ -75,7 +84,8 @@ function initThree() {
   fill.position.set(-2.0, 0.8, 1.5);
   const back = new THREE.DirectionalLight('#ffffff', 0.5);
   back.position.set(0, 1.2, -2.5);
-  scene.add(hemi, key, fill, back);
+  toonLights = new THREE.Group().add(hemi, key, fill, back);
+  scene.add(toonLights);
 
   holder = new THREE.Group();
   scene.add(holder);
@@ -115,11 +125,28 @@ function rebuildMesh() {
     holder.remove(currentObj);
     Items.disposeItem(currentObj);
   }
-  currentObj = buildInstrument(instrument, { ...parts, screws }, 3);
+  currentObj = buildInstrument(instrument, { ...parts, real, screws: real || screws }, 3);
+  if (real) realLook.dress(currentObj);
   holder.add(currentObj);
   baseOrbit.dist = Math.max(0.9, currentObj.userData.fit * 2.15);
   if (orbit.dist === 1.55) orbit.dist = baseOrbit.dist;
   render();
+}
+
+/** デフォルメとリアルで、照明と色の出し方を切り替える */
+function applyLook() {
+  if (!renderer) return;
+  if (real && !realLook) {
+    realLook = createReal(renderer);
+    scene.add(...realLook.lights);
+  }
+  toonLights.visible = !real;
+  if (realLook) {
+    for (const light of realLook.lights) light.visible = real;
+    realLook.set(scene, looks);
+  }
+  scene.environment = real ? realLook.environment : null;
+  renderer.toneMapping = real ? THREE.NeutralToneMapping : THREE.NoToneMapping;
 }
 
 function placeCamera() {
@@ -176,10 +203,13 @@ function thumbUrl(kind, key, val) {
   const prev = new THREE.Vector2();
   renderer.getSize(prev);
   const prevPR = renderer.getPixelRatio();
+  const prevTone = renderer.toneMapping;
+  renderer.toneMapping = THREE.NoToneMapping; // 見本はどちらのモードでもデフォルメ
   renderer.setPixelRatio(1);
   renderer.setSize(size, size, false);
   renderer.render(tmpScene, tmpCam);
   const url = renderer.domElement.toDataURL('image/png');
+  renderer.toneMapping = prevTone;
   renderer.setPixelRatio(prevPR);
   renderer.setSize(prev.x, prev.y, false);
   Items.disposeItem(obj);
@@ -242,6 +272,19 @@ function savePng() {
 }
 
 /* ----- UI 描画 ----- */
+function renderMode() {
+  for (const b of modeEl.querySelectorAll('[data-mode]')) {
+    const on = (b.dataset.mode === 'real') === real;
+    b.classList.toggle('is-active', on);
+    b.setAttribute('aria-pressed', String(on));
+  }
+  looksEl.hidden = !real;
+  for (const b of looksEl.children) {
+    b.classList.toggle('is-active', looks[b.dataset.look]);
+    b.setAttribute('aria-pressed', String(looks[b.dataset.look]));
+  }
+}
+
 /** タブのボタンは最初の1回だけ作る。作り直すと app_ui.js の setupTabGlide が足した赤い丸まで消える（クラスの付け替えは丸が自分で追う） */
 function renderTabs() {
   if (!tabsEl.querySelector('.tab')) {
@@ -289,12 +332,12 @@ function chipGroup(title, key, names) {
   const [min, max] = FaceParts.FIELDS[key];
   const buttons = [];
   for (let i = min; i <= max; i++) {
-    if (isHidden(key, i)) continue;
+    if (isHidden(key, i) || !names[i]) continue;
     buttons.push(el('button', {
       type: 'button',
       class: 'isim-chip',
       'aria-pressed': String(parts[key] === i),
-      text: names[i] || String(i + 1),
+      text: names[i],
       on: { click: () => setParts({ [key]: i }) },
     }));
   }
@@ -345,7 +388,7 @@ function renderPanel() {
     input.addEventListener('change', () => setParts({ [key]: input.checked ? 1 : 0 }));
     return el('label', { class: 'isim-toggle' }, input, el('span', { text: label }));
   });
-  if (pre === 'gt' && Items.hasScrews(parts)) {
+  if (!real && Items.hasScrews(parts, pre === 'ba')) {
     const input = el('input', { type: 'checkbox' });
     input.checked = screws;
     input.addEventListener('change', () => { screws = input.checked; rebuildMesh(); });
@@ -354,7 +397,7 @@ function renderPanel() {
   panelEl.replaceChildren(
     shapeGroup('シェイプ', `${pre}Shape`),
     swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length, true)),
-    chipGroup('ピックガード', `${pre}Guard`, GUARD_SHAPE_NAMES),
+    chipGroup('ピックガード', `${pre}Guard`, pre === 'ba' && FaceParts.FULL_GUARD.includes(parts.baShape) ? ['なし', '', 'あり'] : GUARD_SHAPE_NAMES),
     swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES),
     swatchGroup('指板', `${pre}Neck`, NECK_SWATCHES, NECK_NAMES),
     swatchGroup('ヘッド', `${pre}Head`, ['#d9ae72', INSTRUMENT_BURST_SWATCHES[parts[`${pre}Color`]] || FaceParts.INSTRUMENT_COLORS[parts[`${pre}Color`]], '#1f1c22'], HEAD_NAMES),
@@ -397,6 +440,24 @@ stageEl.addEventListener('wheel', (e) => {
   orbit.dist = Math.max(0.55, Math.min(4.0, orbit.dist * (e.deltaY > 0 ? 1.12 : 0.89)));
   render();
 }, { passive: false });
+
+modeEl.addEventListener('click', (e) => {
+  const mode = e.target.closest('[data-mode]')?.dataset.mode;
+  if (!mode || (mode === 'real') === real) return;
+  real = !real;
+  applyLook();
+  renderMode();
+  rebuildMesh();
+  renderPanel();
+});
+looksEl.addEventListener('click', (e) => {
+  const look = e.target.closest('[data-look]')?.dataset.look;
+  if (!look) return;
+  looks[look] = !looks[look];
+  applyLook();
+  renderMode();
+  render();
+});
 
 root.addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]')?.dataset.act;

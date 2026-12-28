@@ -613,10 +613,11 @@ function instrumentGroups() {
     }];
   }
   const toggle = (name, title) => allowed(pre + name) && { type: 'toggle', key: pre + name, title };
+  const fullGuard = pre === 'ba' && FaceParts.FULL_GUARD.includes(edit.parts.baShape); // 「なし」と「あり」だけ
   return [tabs, thumbs(`${pre}Shape`, 'シェイプ', `thing:${pre}`), swatch(`${pre}Color`, '色'), {
     type: 'fine',
     groups: [
-      { type: 'thumbs', key: `${pre}Guard`, title: 'ピックガード', frame: `thing:${pre}`, close: true },
+      { type: 'thumbs', key: `${pre}Guard`, title: 'ピックガード', frame: `thing:${pre}`, close: true, ...(fullGuard ? { only: [0, 2], names: ['なし', 'あり'] } : {}) },
       { ...colors(`${pre}GuardColor`, 'ピックガードの色', PICKGUARD_COLORS), names: PICKGUARD_NAMES, close: true },
       { ...colors(`${pre}Neck`, '指板', NECK_SWATCHES), names: NECK_NAMES },
       { ...colors(`${pre}Head`, 'ヘッド', ['#d9ae72', INSTRUMENT_BURST_SWATCHES[edit.parts[`${pre}Color`]] || FaceParts.INSTRUMENT_COLORS[edit.parts[`${pre}Color`]], '#1f1c22']), names: ['木', '胴と同じ', '黒'] },
@@ -817,7 +818,7 @@ function renderGroup(group) {
   const range = (key) => Array.from({ length: (group.list ? group.list.length : FaceParts.FIELDS[key][1] + 1) }, (_, i) => i).filter((i) => !FaceParts.HIDDEN_SHAPES[key]?.includes(i));
   if (group.type === 'thumbs') {
     return el('section', { class: 'face-group' }, head, el('div', { class: `face-options${group.frame.startsWith('thing:') || group.key === 'shape' ? ' face-options--inst' : ''}` },
-      ...(group.only || range(group.key)).map((v, at) => pressed(group.key, v, thumb(group, v), group.key.endsWith('Guard') && v === 0 ? 'なし' : `${group.title} ${at + 1}`, { class: 'face-option' }))));
+      ...(group.only || range(group.key)).map((v, at) => pressed(group.key, v, thumb(group, v), group.names ? group.names[at] : group.key.endsWith('Guard') && v === 0 ? 'なし' : `${group.title} ${at + 1}`, { class: 'face-option' }))));
   }
   if (group.type === 'styles') {
     return el('section', { class: 'face-group' }, head, el('div', { class: 'face-options' }, ...FaceParts.HAIR_STYLES.map(([hairFront, hairBack], i) => el('button', {
