@@ -137,12 +137,17 @@ function nanpure_generate(int $clues, ?int $level = null): array
     $hard = 0;
     $maxTries = $level <= 2 ? 40 : 300;
     $deadline = microtime(true) + ($minHard > 0 ? 6 : 4); // 遅いサーバーでも届くように長めに取る。ふつうは 1 秒もかからない
+    $limit = $deadline + 14; // 矛盾追跡が要る難易度で、手筋が足りる盤がまだ無いときだけ、ここまで延ばす
     $digFloor = $level === 1 ? $clues : max(20, $clues - 12);
     $best = null;
     $bestRank = null;
     $leastExcess = 81;
 
-    for ($try = 0; $try < $maxTries && microtime(true) < $deadline; $try++) {
+    for ($try = 0; $try < $maxTries; $try++) {
+        $enough = $bestRank !== null && $bestRank[0] === 0 && $bestRank[1] === 0; // 控えが手筋の範囲に収まっている
+        if (microtime(true) >= ($minHard > 0 && !$enough ? $limit : $deadline)) {
+            break;
+        }
         $solution = null;
         nanpure_solve(array_fill(0, 81, 0), 1, $solution);
         $puzzle = $solution;
