@@ -8,14 +8,25 @@
  */
 declare(strict_types=1);
 
-/** clues = 最初に埋まっているマスの数、par = 目安の秒数、ref = 目安ちょうどで解いたときの点数 */
-// shortcut: 難しさは空きマスの数だけで決める。解き方の手筋で分けたくなったら、ソルバーで判定する
+/** 手筋の難しさ（低いほどやさしい）。nanpure_rate() が返す */
+const NANPURE_TIER_HIDDEN = 0;        // 隠れたシングル
+const NANPURE_TIER_NAKED = 1;         // 裸のシングル
+const NANPURE_TIER_LOCKED = 2;        // 重なり（ブロックと行・列の共通部分）
+const NANPURE_TIER_PAIR = 3;          // 2マスの組（隠れたペア・裸のペア）
+const NANPURE_TIER_TRIPLE = 4;        // 3マスの組（隠れたトリプル・裸のトリプル）
+const NANPURE_TIER_FISH = 5;          // X-Wing・Swordfish
+const NANPURE_TIER_CHAIN = 6;         // XY-Wing・XYZ-Wing・XYチェーン
+const NANPURE_TIER_CONTRADICTION = 7; // 矛盾追跡
+const NANPURE_TIER_GUESS = 8;         // 純粋な仮置き（どの難易度でも出さない）
+
+/** clues = 最初に埋まっているマスの目安、min_tier / max_tier = 必要な手筋の範囲、par = 目安の秒数、ref = 目安ちょうどで解いたときの点数 */
 const NANPURE_LEVELS = [
-    1 => ['name' => 'かんたん', 'clues' => 45, 'par' => 120, 'ref' => 800],
-    2 => ['name' => 'ふつう', 'clues' => 36, 'par' => 180, 'ref' => 2000],
-    3 => ['name' => 'ちょいむず', 'clues' => 32, 'par' => 360, 'ref' => 4000],
-    4 => ['name' => 'むずかしい', 'clues' => 28, 'par' => 600, 'ref' => 10000],
-    5 => ['name' => '鬼むず', 'clues' => 24, 'par' => 900, 'ref' => 25000],
+    1 => ['name' => 'かんたん',   'clues' => 45, 'min_tier' => NANPURE_TIER_HIDDEN, 'max_tier' => NANPURE_TIER_HIDDEN,        'par' => 120, 'ref' => 800],
+    2 => ['name' => 'ふつう',     'clues' => 36, 'min_tier' => NANPURE_TIER_NAKED,  'max_tier' => NANPURE_TIER_LOCKED,        'par' => 180, 'ref' => 2000],
+    3 => ['name' => 'ちょいむず', 'clues' => 32, 'min_tier' => NANPURE_TIER_LOCKED, 'max_tier' => NANPURE_TIER_PAIR,          'par' => 360, 'ref' => 4000],
+    4 => ['name' => 'むずかしい', 'clues' => 28, 'min_tier' => NANPURE_TIER_PAIR,   'max_tier' => NANPURE_TIER_CHAIN,         'par' => 600, 'ref' => 10000],
+    5 => ['name' => '鬼むず',     'clues' => 24, 'min_tier' => NANPURE_TIER_FISH,   'max_tier' => NANPURE_TIER_CONTRADICTION, 'par' => 900, 'ref' => 25000],
+    6 => ['name' => 'スーパーアルティメットエキスパート', 'clues' => 17, 'min_tier' => NANPURE_TIER_FISH, 'max_tier' => NANPURE_TIER_GUESS, 'par' => 1500, 'ref' => 60000, 'requires' => 5],
 ];
 const NANPURE_LIVES = 3;
 const NANPURE_HEART_PERCENT = 10; // 残ったハート1個ごとに点数に足す割合
@@ -85,35 +96,475 @@ function nanpure_solve(array $board, int $limit, ?array &$solution = null): int
     return $count;
 }
 
-/** [問題, 答え]。答えが1つのまま、$clues 個になるまで空ける（届かなければ作り直して、いちばん少ないもの） */
-function nanpure_generate(int $clues): array
+/**
+ * [問題, 答え]。答えが1つのまま、$clues 個になるまで空ける。
+ * $level を指定したときは、NANPURE_LEVELS[$level] の手筋範囲（min_tier〜max_tier）に収まる問題を選ぶ。
+ */
+function nanpure_generate(int $clues, ?int $level = null): array
 {
+    if ($level === 6) {
+        require_once __DIR__ . '/nanpure_min17.php';
+        return nanpure_min17_pick();
+    }
+    if ($level === null || !isset(NANPURE_LEVELS[$level])) {
+        $best = null;
+        $bestLeft = 82;
+        for ($try = 0; $try < 8 && $bestLeft > $clues; $try++) {
+            $solution = null;
+            nanpure_solve(array_fill(0, 81, 0), 1, $solution);
+            $puzzle = $solution;
+            $left = 81;
+            $order = range(0, 80);
+            shuffle($order);
+            foreach ($order as $i) {
+                if ($left <= $clues) {
+                    break;
+                }
+                $n = $puzzle[$i];
+                $puzzle[$i] = 0;
+                if (nanpure_solve($puzzle, 2) === 1) {
+                    $left--;
+                } else {
+                    $puzzle[$i] = $n;
+                }
+            }
+            if ($left < $bestLeft) {
+                [$best, $bestLeft] = [[$puzzle, $solution], $left];
+            }
+        }
+        return $best;
+    }
+
+    ['min_tier' => $minTier, 'max_tier' => $maxTier] = NANPURE_LEVELS[$level];
+    $maxTries = $level <= 2 ? 40 : 60;
+    $deadline = microtime(true) + 1.5;
+    $digFloor = $level === 1 ? $clues : max(22, $clues - 12);
     $best = null;
-    $bestLeft = 82;
-    for ($try = 0; $try < 8 && $bestLeft > $clues; $try++) {
+    $bestRank = null;
+
+    for ($try = 0; $try < $maxTries && microtime(true) < $deadline; $try++) {
         $solution = null;
         nanpure_solve(array_fill(0, 81, 0), 1, $solution);
         $puzzle = $solution;
         $left = 81;
         $order = range(0, 80);
         shuffle($order);
-        foreach ($order as $i) {
-            if ($left <= $clues) {
+        $tier = NANPURE_TIER_HIDDEN;
+        $checked = false;
+
+        foreach ($order as $pos => $i) {
+            if ($left <= $digFloor) {
                 break;
             }
             $n = $puzzle[$i];
             $puzzle[$i] = 0;
             if (nanpure_solve($puzzle, 2) === 1) {
                 $left--;
+                if ($left <= $clues && ($left === $clues || ($clues - $left) % 2 === 0)) {
+                    $tier = nanpure_rate($puzzle, $maxTier);
+                    $checked = true;
+                    if ($tier >= $minTier && $tier <= $maxTier) {
+                        return [$puzzle, $solution];
+                    }
+                    if ($tier > $maxTier) {
+                        break;
+                    }
+                }
             } else {
                 $puzzle[$i] = $n;
             }
         }
-        if ($left < $bestLeft) {
-            [$best, $bestLeft] = [[$puzzle, $solution], $left];
+        if (!$checked) {
+            $tier = nanpure_rate($puzzle, $maxTier);
+        }
+        if ($tier >= $minTier && $tier <= $maxTier) {
+            return [$puzzle, $solution];
+        }
+        $over = $tier > $maxTier ? 1 : 0;
+        $dist = $tier < $minTier ? ($minTier - $tier) : ($tier > $maxTier ? ($tier - $maxTier) : 0);
+        $rank = [$over, $dist, abs($left - $clues)];
+        if ($bestRank === null || $rank < $bestRank) {
+            [$best, $bestRank] = [[$puzzle, $solution], $rank];
         }
     }
     return $best;
+}
+
+/* ---------------------------------------------------------------------
+ *  難易度判定: ビットマスクで高速に手筋をたどり、必要な最大の手筋段階を返す
+ * ------------------------------------------------------------------- */
+
+function nanpure_bit_count(int $mask): int
+{
+    $count = 0;
+    while ($mask !== 0) {
+        $mask &= $mask - 1;
+        $count++;
+    }
+    return $count;
+}
+
+function nanpure_single_bit_digit(int $mask): int
+{
+    for ($n = 1; $n <= 9; $n++) {
+        if ($mask === (1 << $n)) {
+            return $n;
+        }
+    }
+    return 0;
+}
+
+/** ビットマスクの候補配列を、ヒント系関数が使う [マス => [数字, ...]] に変換する */
+function nanpure_cand_to_array(array $cand): array
+{
+    $out = [];
+    for ($i = 0; $i < 81; $i++) {
+        $m = $cand[$i];
+        if ($m === 0) {
+            continue;
+        }
+        $digits = [];
+        for ($n = 1; $n <= 9; $n++) {
+            if ($m & (1 << $n)) {
+                $digits[] = $n;
+            }
+        }
+        $out[$i] = $digits;
+    }
+    return $out;
+}
+
+/** 2マスの組・3マスの組（裸の組・隠れた組）で候補を消す。1つでも消えたら true */
+function nanpure_rate_tuples(array &$cand, array $unitCells, int $k): bool
+{
+    $changed = false;
+    foreach ($unitCells as $cells) {
+        $small = [];
+        foreach ($cells as $i) {
+            $c = nanpure_bit_count($cand[$i]);
+            if ($c >= 2 && $c <= $k) {
+                $small[] = $i;
+            }
+        }
+        foreach (nanpure_combos($small, $k) as $at) {
+            $union = 0;
+            foreach ($at as $i) {
+                $union |= $cand[$i];
+            }
+            if (nanpure_bit_count($union) === $k) {
+                foreach ($cells as $j) {
+                    if (!in_array($j, $at, true) && ($cand[$j] & $union)) {
+                        $cand[$j] &= ~$union;
+                        $changed = true;
+                    }
+                }
+            }
+        }
+
+        $few = [];
+        $places = [];
+        for ($n = 1; $n <= 9; $n++) {
+            $bit = 1 << $n;
+            $at = [];
+            foreach ($cells as $i) {
+                if ($cand[$i] & $bit) {
+                    $at[] = $i;
+                }
+            }
+            $places[$n] = $at;
+            $c = count($at);
+            if ($c >= 2 && $c <= $k) {
+                $few[] = $n;
+            }
+        }
+        foreach (nanpure_combos($few, $k) as $digits) {
+            $at = [];
+            $mask = 0;
+            foreach ($digits as $n) {
+                $mask |= 1 << $n;
+                foreach ($places[$n] as $i) {
+                    $at[$i] = true;
+                }
+            }
+            if (count($at) === $k) {
+                foreach (array_keys($at) as $j) {
+                    if ($cand[$j] & ~$mask) {
+                        $cand[$j] &= $mask;
+                        $changed = true;
+                    }
+                }
+            }
+        }
+    }
+    return $changed;
+}
+
+/** X-Wing（k=2）・Swordfish（k=3）で候補を消す。1つでも消えたら true */
+function nanpure_rate_fish(array &$cand, array $unitCells, int $k): bool
+{
+    $changed = false;
+    foreach ([[9, 18], [18, 9]] as [$base, $cover]) {
+        for ($n = 1; $n <= 9; $n++) {
+            $bit = 1 << $n;
+            $few = [];
+            $linePos = [];
+            for ($x = 0; $x < 9; $x++) {
+                $at = [];
+                foreach ($unitCells[$base + $x] as $i) {
+                    if ($cand[$i] & $bit) {
+                        $at[] = $i;
+                    }
+                }
+                $linePos[$x] = $at;
+                $c = count($at);
+                if ($c >= 2 && $c <= $k) {
+                    $few[] = $x;
+                }
+            }
+            foreach (nanpure_combos($few, $k) as $picked) {
+                $at = [];
+                foreach ($picked as $x) {
+                    foreach ($linePos[$x] as $i) {
+                        $at[$i] = true;
+                    }
+                }
+                $lines = [];
+                for ($c = 0; $c < 9; $c++) {
+                    foreach ($unitCells[$cover + $c] as $i) {
+                        if (isset($at[$i])) {
+                            $lines[] = $c;
+                            break;
+                        }
+                    }
+                }
+                if (count($lines) !== $k) {
+                    continue;
+                }
+                foreach ($lines as $c) {
+                    foreach ($unitCells[$cover + $c] as $j) {
+                        if (!isset($at[$j]) && ($cand[$j] & $bit)) {
+                            $cand[$j] &= ~$bit;
+                            $changed = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return $changed;
+}
+
+/**
+ * 盤を解くのに必要な最大の手筋段階（NANPURE_TIER_*）を返す。
+ * $maxTier を超える手筋が必要になった時点で打ち切ってその段階を返す。
+ */
+function nanpure_rate(array $board, int $maxTier = NANPURE_TIER_GUESS): int
+{
+    static $units = null;
+    static $unitCells = null;
+    static $peerCells = null;
+    if ($units === null) {
+        $units = nanpure_units();
+        $unitCells = array_column($units, 1);
+        $peers = nanpure_peers($units);
+        $peerCells = [];
+        for ($i = 0; $i < 81; $i++) {
+            $list = array_keys($peers[$i]);
+            $peerCells[$i] = array_values(array_filter($list, static fn($j) => $j !== $i));
+        }
+    }
+
+    $cand = array_fill(0, 81, 0);
+    for ($i = 0; $i < 81; $i++) {
+        if ($board[$i] !== 0) {
+            continue;
+        }
+        $used = 0;
+        foreach ($peerCells[$i] as $j) {
+            if ($board[$j] !== 0) {
+                $used |= 1 << $board[$j];
+            }
+        }
+        $cand[$i] = 0x3FE & ~$used;
+    }
+
+    $place = static function (int $i, int $n) use (&$board, &$cand, $peerCells): void {
+        $board[$i] = $n;
+        $cand[$i] = 0;
+        $bit = 1 << $n;
+        foreach ($peerCells[$i] as $j) {
+            $cand[$j] &= ~$bit;
+        }
+    };
+
+    $reached = NANPURE_TIER_HIDDEN;
+    while (true) {
+        $placed = false;
+        foreach ($unitCells as $cells) {
+            for ($n = 1; $n <= 9; $n++) {
+                $bit = 1 << $n;
+                $at = -1;
+                $hits = 0;
+                foreach ($cells as $i) {
+                    if ($cand[$i] & $bit) {
+                        $at = $i;
+                        $hits++;
+                        if ($hits > 1) {
+                            break;
+                        }
+                    }
+                }
+                if ($hits === 1) {
+                    $place($at, $n);
+                    $placed = true;
+                    break 2;
+                }
+            }
+        }
+        if ($placed) {
+            continue;
+        }
+
+        for ($i = 0; $i < 81; $i++) {
+            $m = $cand[$i];
+            if ($m !== 0 && ($m & ($m - 1)) === 0) {
+                if ($reached < NANPURE_TIER_NAKED) {
+                    $reached = NANPURE_TIER_NAKED;
+                }
+                if ($reached > $maxTier) {
+                    return $reached;
+                }
+                $place($i, nanpure_single_bit_digit($m));
+                $placed = true;
+                break;
+            }
+        }
+        if ($placed) {
+            continue;
+        }
+
+        $emptyLeft = false;
+        for ($i = 0; $i < 81; $i++) {
+            if ($board[$i] === 0) {
+                if ($cand[$i] === 0) {
+                    return NANPURE_TIER_GUESS;
+                }
+                $emptyLeft = true;
+            }
+        }
+        if (!$emptyLeft) {
+            return $reached;
+        }
+
+        if ($maxTier < NANPURE_TIER_LOCKED) {
+            return NANPURE_TIER_LOCKED;
+        }
+        $changed = false;
+        foreach ($unitCells as $a => $cells) {
+            for ($n = 1; $n <= 9; $n++) {
+                $bit = 1 << $n;
+                $at = [];
+                foreach ($cells as $i) {
+                    if ($cand[$i] & $bit) {
+                        $at[] = $i;
+                    }
+                }
+                if (count($at) < 2 || count($at) > 3) {
+                    continue;
+                }
+                foreach ($unitCells as $b => $other) {
+                    if ($a === $b || array_diff($at, $other)) {
+                        continue;
+                    }
+                    foreach ($other as $j) {
+                        if (($cand[$j] & $bit) && !in_array($j, $at, true)) {
+                            $cand[$j] &= ~$bit;
+                            $changed = true;
+                        }
+                    }
+                }
+            }
+        }
+        if ($changed) {
+            if ($reached < NANPURE_TIER_LOCKED) {
+                $reached = NANPURE_TIER_LOCKED;
+            }
+            continue;
+        }
+
+        if ($maxTier < NANPURE_TIER_PAIR) {
+            return NANPURE_TIER_PAIR;
+        }
+        if (nanpure_rate_tuples($cand, $unitCells, 2)) {
+            if ($reached < NANPURE_TIER_PAIR) {
+                $reached = NANPURE_TIER_PAIR;
+            }
+            continue;
+        }
+
+        if ($maxTier < NANPURE_TIER_TRIPLE) {
+            return NANPURE_TIER_TRIPLE;
+        }
+        if (nanpure_rate_tuples($cand, $unitCells, 3)) {
+            if ($reached < NANPURE_TIER_TRIPLE) {
+                $reached = NANPURE_TIER_TRIPLE;
+            }
+            continue;
+        }
+
+        if ($maxTier < NANPURE_TIER_FISH) {
+            return NANPURE_TIER_FISH;
+        }
+        if (nanpure_rate_fish($cand, $unitCells, 2) || nanpure_rate_fish($cand, $unitCells, 3)) {
+            if ($reached < NANPURE_TIER_FISH) {
+                $reached = NANPURE_TIER_FISH;
+            }
+            continue;
+        }
+
+        if ($maxTier < NANPURE_TIER_CHAIN) {
+            return NANPURE_TIER_CHAIN;
+        }
+        $candArr = nanpure_cand_to_array($cand);
+        $elims = nanpure_eliminations($candArr, $units);
+        if ($elims) {
+            $removed = false;
+            foreach ($elims[0]['remove'] as [$i, $n]) {
+                if ($cand[$i] & (1 << $n)) {
+                    $cand[$i] &= ~(1 << $n);
+                    $removed = true;
+                }
+            }
+            if ($removed) {
+                if ($reached < NANPURE_TIER_CHAIN) {
+                    $reached = NANPURE_TIER_CHAIN;
+                }
+                continue;
+            }
+        }
+
+        if ($maxTier < NANPURE_TIER_CONTRADICTION) {
+            return NANPURE_TIER_CONTRADICTION;
+        }
+        $contra = nanpure_contradiction($board, $candArr, $units);
+        if ($contra !== null) {
+            $removed = false;
+            foreach ($contra['remove'] as [$i, $n]) {
+                if ($cand[$i] & (1 << $n)) {
+                    $cand[$i] &= ~(1 << $n);
+                    $removed = true;
+                }
+            }
+            if ($removed) {
+                if ($reached < NANPURE_TIER_CONTRADICTION) {
+                    $reached = NANPURE_TIER_CONTRADICTION;
+                }
+                continue;
+            }
+        }
+
+        return NANPURE_TIER_GUESS;
+    }
 }
 
 /* 一時停止: 止まっている間は時間に数えない。$g はセッションのゲーム */

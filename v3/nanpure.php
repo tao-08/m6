@@ -14,7 +14,22 @@ require_once __DIR__ . '/lib/solo_game.php';
 require_once __DIR__ . '/lib/casino.php';
 $user = require_login();
 
-$rankingData = solo_rankings(db(), 'nanpure', (int)$user['user_id']);
+$userId = (int)$user['user_id'];
+$pdo = db();
+try {
+    $rankingData = solo_rankings($pdo, 'nanpure', $userId, 'nanpure_best');
+} catch (PDOException $e) {
+    error_log('nanpure_best: ' . $e->getMessage());
+    $rankingData = solo_rankings($pdo, 'nanpure', $userId);
+}
+$clearedLevels = [];
+try {
+    $st = $pdo->prepare('SELECT level FROM nanpure_clear WHERE user_id = ?');
+    $st->execute([$userId]);
+    $clearedLevels = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+} catch (PDOException $e) {
+    error_log('nanpure_clear: ' . $e->getMessage());
+}
 
 render_header('ナンプレ', 'tools');
 ?>
@@ -27,7 +42,8 @@ render_header('ナンプレ', 'tools');
     <div class="solo-app" id="nanpure-app">
         <div class="tabs tabs--filter nanpure-levels" role="radiogroup" aria-label="難しさ">
             <?php foreach (NANPURE_LEVELS as $n => $lv): ?>
-                <label class="tab"><input type="radio" name="level" value="<?= $n ?>"<?= $n === 2 ? ' checked' : '' ?>><?= h($lv['name']) ?></label>
+                <?php $locked = isset($lv['requires']) && !in_array($lv['requires'], $clearedLevels, true); ?>
+                <label class="tab"<?= isset($lv['requires']) ? ' data-requires="' . (int)$lv['requires'] . '"' : '' ?><?= $locked ? ' hidden' : '' ?>><input type="radio" name="level" value="<?= $n ?>"<?= $n === 2 ? ' checked' : '' ?>><?= h($lv['name']) ?></label>
             <?php endforeach; ?>
         </div>
         <?= casino_rate_html('nanpure', 2) ?>

@@ -32,21 +32,90 @@ header('Content-Type: application/json; charset=utf-8');
 
 $user = api_user();
 
+/** 遊べる難易度の一覧（条件つきの難易度は、先に指定の難易度をクリアした人だけ） */
+function nanpure_unlocked_levels(PDO $pdo, int $userId): array
+{
+    $cleared = [];
+    try {
+        $st = $pdo->prepare('SELECT level FROM nanpure_clear WHERE user_id = ?');
+        $st->execute([$userId]);
+        $cleared = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+    } catch (PDOException $e) {
+        error_log('nanpure_clear: ' . $e->getMessage());
+    }
+    $out = [];
+    foreach (NANPURE_LEVELS as $n => $lv) {
+        if (!isset($lv['requires']) || in_array($lv['requires'], $cleared, true)) {
+            $out[] = $n;
+        }
+    }
+    return $out;
+}
+
+/** クリアした難易度を記録する（表がまだ無い間もゲームは止めない） */
+function nanpure_mark_cleared(PDO $pdo, int $userId, int $level): void
+{
+    try {
+        $pdo->prepare('INSERT IGNORE INTO nanpure_clear (user_id, level, cleared_at) VALUES (?, ?, NOW())')
+            ->execute([$userId, $level]);
+    } catch (PDOException $e) {
+        error_log('nanpure_clear: ' . $e->getMessage());
+    }
+}
+
+/** ランキング（ベストスコアは nanpure_best、月間・先月の1位は solo_best）。表がまだ無い間は solo_best を使う */
+function nanpure_rankings(PDO $pdo, int $userId): array
+{
+    try {
+        return solo_rankings($pdo, 'nanpure', $userId, 'nanpure_best');
+    } catch (PDOException $e) {
+        error_log('nanpure_best: ' . $e->getMessage());
+        return solo_rankings($pdo, 'nanpure', $userId);
+    }
+}
+
+/** ベストスコアを nanpure_best に保存する。更新したら true、表がまだ無いときは null */
+function nanpure_save_alltime_best(PDO $pdo, int $userId, int $score): ?bool
+{
+    if ($score <= 0) {
+        return false;
+    }
+    try {
+        $month = ranking_month_start();
+        $st = $pdo->prepare('SELECT MAX(score) FROM nanpure_best WHERE user_id = ? FOR UPDATE');
+        $st->execute([$userId]);
+        $prev = (int)($st->fetchColumn() ?: 0);
+        $best = $score > $prev;
+        if ($best) {
+            $pdo->prepare('INSERT INTO nanpure_best (user_id, month_start, score, updated_at) VALUES (?, ?, ?, NOW())
+                ON DUPLICATE KEY UPDATE
+                    updated_at = IF(VALUES(score) > score, VALUES(updated_at), updated_at),
+                    score = GREATEST(score, VALUES(score))')
+                ->execute([$userId, $month, $score]);
+        }
+        return $best;
+    } catch (PDOException $e) {
+        error_log('nanpure_best: ' . $e->getMessage());
+        return null;
+    }
+}
+
 /** ブラウザに渡すゲームの状態。答えは入れない */
 function nanpure_view(PDO $pdo, int $userId, array $g): array
 {
     $view = [
-        'game'    => $g['id'],
-        'level'   => $g['level'],
-        'puzzle'  => $g['puzzle'],
-        'lives'   => $g['lives'],
-        'seconds' => $g['over'] ? $g['result']['seconds'] : nanpure_elapsed($g, microtime(true)),
-        'paused'  => !$g['over'] && ($g['paused_at'] ?? null) !== null,
-        'over'    => $g['over'],
-        'result'  => $g['result'],
-        'hint'    => $g['hint'] ?? null,
+        'game'     => $g['id'],
+        'level'    => $g['level'],
+        'puzzle'   => $g['puzzle'],
+        'lives'    => $g['lives'],
+        'seconds'  => $g['over'] ? $g['result']['seconds'] : nanpure_elapsed($g, microtime(true)),
+        'paused'   => !$g['over'] && ($g['paused_at'] ?? null) !== null,
+        'over'     => $g['over'],
+        'result'   => $g['result'],
+        'hint'     => $g['hint'] ?? null,
+        'unlocked' => nanpure_unlocked_levels($pdo, $userId),
     ];
-    return $g['over'] ? $view + solo_rankings($pdo, 'nanpure', $userId) : $view;
+    return $g['over'] ? $view + nanpure_rankings($pdo, $userId) : $view;
 }
 
 $body = api_body();
@@ -63,7 +132,10 @@ try {
             if (!is_int($level) || !isset(NANPURE_LEVELS[$level])) {
                 fail(400, '送信内容が正しくありません');
             }
-            [$puzzle, $solution] = nanpure_generate(NANPURE_LEVELS[$level]['clues']);
+            if (isset(NANPURE_LEVELS[$level]['requires']) && !in_array($level, nanpure_unlocked_levels($pdo, $userId), true)) {
+                fail(403, '鬼むずをクリアすると遊べます');
+            }
+            [$puzzle, $solution] = nanpure_generate(NANPURE_LEVELS[$level]['clues'], $level);
             $g = ['id' => bin2hex(random_bytes(16)), 'level' => $level, 'puzzle' => $puzzle, 'solution' => $solution,
                 'lives' => NANPURE_LIVES, 'started_at' => microtime(true), 'over' => false, 'result' => null, 'hint' => null];
             play_tick($g, $g['started_at']);
@@ -132,23 +204,29 @@ try {
             }
             $won = $board === $g['solution'];
             $abby = 0;
+            $unlockedExpert = false;
             if ($won || $lost) {
                 $seconds = nanpure_elapsed($g, microtime(true));
                 $score = $won ? nanpure_score($g['level'], $seconds, $g['lives']) : 0;
                 // 保存に失敗したら、状態を進めずエラーにする（セッションはこのあとで書く）
                 [$best, $monthBest] = [false, false];
                 if ($won) {
+                    $unlockedBefore = nanpure_unlocked_levels($pdo, $userId);
                     $pdo->beginTransaction();
-                    [$best, $monthBest] = solo_save_best($pdo, 'nanpure', $userId, $score);
+                    [$soloBest, $monthBest] = solo_save_best($pdo, 'nanpure', $userId, $score);
+                    $alltimeBest = nanpure_save_alltime_best($pdo, $userId, $score);
+                    $best = $alltimeBest ?? $soloBest;
                     $abby = casino_reward($pdo, $userId, 'nanpure', $score);
                     $pdo->commit();
                     play_log($pdo, 'nanpure', $g['level'], $g['active']);
+                    $unlockedExpert = (int)$g['level'] === 5 && !in_array(6, $unlockedBefore, true);
+                    nanpure_mark_cleared($pdo, $userId, (int)$g['level']);
                 }
                 $g['over'] = true;
                 $g['result'] = ['won' => $won, 'seconds' => $seconds, 'score' => $score, 'base' => $won ? nanpure_score($g['level'], $seconds) : 0, 'best' => $best, 'month_best' => $monthBest];
             }
             $_SESSION['nanpure'] = $g;
-            api_ok(nanpure_view($pdo, $userId, $g) + ['wrong' => $wrong] + casino_abby($abby, $g['id'], $g['result']['score'] ?? null));
+            api_ok(nanpure_view($pdo, $userId, $g) + ['wrong' => $wrong, 'unlocked_expert' => $unlockedExpert] + casino_abby($abby, $g['id'], $g['result']['score'] ?? null));
 
         default:
             fail(400, '送信内容が正しくありません');

@@ -307,6 +307,12 @@
   function apply(view) {
     if (view.hint?.cell !== g?.hint?.cell) hintStep = 0;
     g = view;
+    if (Array.isArray(view.unlocked)) {
+      levels.querySelectorAll('label[data-requires]').forEach((label) => {
+        const input = label.querySelector('input[name="level"]');
+        label.hidden = !view.unlocked.includes(Number(input.value));
+      });
+    }
     clearInterval(clock);
     t0 = performance.now() - view.seconds * 1000;
     tick();
@@ -430,7 +436,10 @@
       if (!view.over) return;
       play(view.result.won ? 'win' : 'lose');
       if (view.result.won) {
-        gameEnd.result('win', 'クリア', $('[data-best]').textContent);
+        const sub = view.unlocked_expert
+          ? 'スーパーアルティメットエキスパートが解放されました'
+          : $('[data-best]').textContent;
+        gameEnd.result('win', 'クリア', sub);
         countBonus();
       } else gameEnd.result('lose', 'GAME OVER');
     });

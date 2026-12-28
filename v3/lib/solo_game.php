@@ -55,11 +55,11 @@ function solo_save_best(PDO $pdo, string $game, int $userId, int $score): array
 }
 
 /** ランキング（ベストスコア・今月・先月の1位）。キーは lib/ranking.php の ranking_payload */
-function solo_rankings(PDO $pdo, string $game, int $userId): array
+function solo_rankings(PDO $pdo, string $game, int $userId, ?string $bestTable = null): array
 {
     if (!in_array($game, SOLO_GAMES, true)) { // 表の指定に直接入れるので、決まった名前だけ通す
         throw new InvalidArgumentException('unknown game');
     }
     $table = "(SELECT user_id, month_start, score, updated_at FROM solo_best WHERE game = '$game')";
-    return ranking_payload($pdo, $table, $table, '', $userId);
+    return ranking_payload($pdo, $bestTable ?? $table, $table, '', $userId);
 }
