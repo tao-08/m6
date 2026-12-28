@@ -1,7 +1,8 @@
 /* =====================================================================
  *  assets/quiz_play.js — 写真当てクイズの回答画面（quiz_play.php）
  *  写真は出題の前にすべて受け取ってメモリに持つ。出題のときはサーバーの「開始の時刻」に合わせて出す。
- *  班の回答は班で1つ。ほかの端末が打っている間は入力できない。
+ *  回答は端末ごと（ほかの端末が打っていても打てる）。通常は班で最後に打った内容、早押しは最初に送信した内容が班の回答。
+ *  上の棒は、状況を取りに行ったときの応答の速さ。
  * ===================================================================== */
 document.addEventListener('DOMContentLoaded', () => {
   const root = document.getElementById('quiz-play');
@@ -26,7 +27,10 @@ document.addEventListener('DOMContentLoaded', () => {
   let photoId = 0; // 入力欄がいま向いている写真
   let pending = null; // まだ届いていない入力
   let sending = false;
-  let typedAt = 0;
+  let queue = []; // まだ届いていない早押しの送信
+  let sent = 0; // この端末が送信した回数
+  let submitting = false;
+  let asked = 0; // 状況を取りに行っている最中なら、その開始時刻
 
   const serverNow = () => Date.now() + offset;
   const input = $('[data-input]');
@@ -51,6 +55,8 @@ document.addEventListener('DOMContentLoaded', () => {
   function leave() {
     player = null;
     data = null;
+    pending = null;
+    queue = [];
     write(null);
     clearTimeout(pollTimer);
     photos.forEach((url) => URL.revokeObjectURL(url));
@@ -117,12 +123,14 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!player || polling) return;
     polling = true;
     try {
-      const sent = Date.now();
+      const started = Date.now();
+      asked = started;
       const res = await api({ action: 'state', token: player.token, loaded: loadedCount() });
-      const rtt = Date.now() - sent;
+      const rtt = Date.now() - started;
+      signal(rtt);
       // 往復が短いときほど、時刻のずれを正確に測れる
       if (rtt <= bestRtt + 200) {
-        offset = res.now - (sent + rtt / 2);
+        offset = res.now - (started + rtt / 2);
         bestRtt = Math.min(bestRtt, rtt);
       }
       data = res;
@@ -136,10 +144,23 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
       $('[data-offline]').hidden = false;
+      signal(Infinity);
     }
+    asked = 0;
     polling = false;
     // 30台が同じ瞬間に聞きに来ないように、間隔を少しずらす
     pollTimer = setTimeout(poll, (data?.phase === 'question' ? 1000 : 2000) + Math.random() * 300);
+  }
+
+  /* ---- 電波（応答の速さを0〜6本で） ---- */
+  const LIMITS = [150, 300, 600, 1000, 2000]; // ミリ秒。これ以下なら 6, 5, 4, 3, 2 本。超えたら 1 本。届かなければ 0 本
+  function signal(ms) {
+    const i = LIMITS.findIndex((limit) => ms <= limit);
+    const level = ms === Infinity ? 0 : i < 0 ? 1 : 6 - i;
+    const box = $('[data-signal]');
+    box.dataset.level = level;
+    box.setAttribute('aria-label', `電波 ${level}/6`);
+    $('[data-ms]').textContent = ms === Infinity ? '圏外' : `${(ms / 1000).toFixed(1)}秒`;
   }
 
   /* ---- 表示 ---- */
@@ -171,24 +192,34 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!q) {
       photoId = 0;
       pending = null;
+      queue = [];
       return;
     }
     if (q.photo !== photoId || q.start !== Number(input.dataset.start)) { // 次の問題（同じ写真の出し直しを含む）
       photoId = q.photo;
       input.dataset.start = q.start;
       pending = null;
-      input.value = q.text;
-    } else if (pending === null && !sending && !(q.mine && Date.now() - typedAt < 3000) && input.value !== q.text) {
-      input.value = q.text; // ほかの端末の入力を映す
+      queue = [];
+      sent = q.sent;
+      input.value = q.mode === 'buzz' ? '' : q.draft;
     }
+    const buzz = q.mode === 'buzz';
+    $('[data-buzz]').hidden = !buzz;
+    $('[data-send]').hidden = !buzz;
+    $('[data-mine]').textContent = q.text ? `班の回答: ${q.text}` : '';
+    $('[data-others]').textContent = q.others.length ? `ほか: ${q.others.join(' / ')}` : '';
     $('[data-correct]').textContent = q.correct === undefined ? '' : `正解: ${q.correct}`;
-    $('[data-answers]').replaceChildren(...(q.answers || []).map((a) => mkNode('li', { class: 'card' },
-      mkNode('strong', { text: `${a.team}班` }), mkNode('span', { text: a.text || '無回答' }))));
+    $('[data-answers]').replaceChildren(...q.answers.map((a) => mkNode('li', { class: 'card' },
+      mkNode('strong', { text: `${a.team}班` }),
+      a.rank && mkNode('span', { class: 'tag', text: `${a.rank}着 ${(a.ms / 1000).toFixed(1)}秒` }),
+      mkNode('span', { text: a.text || '無回答' }),
+      a.others.length > 0 && mkNode('span', { class: 'muted small', text: `ほか: ${a.others.join(' / ')}` }))));
     tick();
   }
 
   /** 開始・締め切りは、通信を待たずにこの端末の時計（サーバーに合わせたもの）で切り替える */
   function tick() {
+    if (asked && Date.now() - asked > 2000) signal(Date.now() - asked); // 返事を待っている間も下げる
     const q = data?.q;
     if (!q) return;
     const now = serverNow();
@@ -202,23 +233,20 @@ document.addEventListener('DOMContentLoaded', () => {
     count.hidden = started && !!url;
     count.textContent = started ? '写真を受信中' : String(Math.ceil((q.start - now) / 1000));
     $('[data-timer]').textContent = !started ? '' : open ? `残り ${Math.ceil((q.end - now) / 1000)}秒` : '締め切り';
-    input.disabled = !open || q.locked;
-    $('[data-status]').textContent = open && q.locked ? 'ほかの人が入力中' : pending !== null ? '送信中' : '';
+    input.disabled = !open;
+    $('[data-send]').disabled = !open || sent >= 10;
+    $('[data-status]').textContent = pending !== null || queue.length ? '送信中' : '';
   }
 
-  /* ---- 回答の送信（打つたびに、前の送信が終わってから最新の内容だけ） ---- */
+  /* ---- 回答の送信（打っている内容は、前の送信が終わってから最新のものだけ） ---- */
   async function flush() {
     if (sending || pending === null || !player) return;
     sending = true;
     const text = pending;
     const photo = photoId;
     try {
-      const res = await api({ action: 'answer', token: player.token, photo, text });
+      await api({ action: 'answer', token: player.token, photo, text });
       if (pending === text) pending = null;
-      if (!res.accepted) { // ほかの端末が先に打っていた
-        pending = null;
-        input.value = res.text;
-      }
     } catch (err) {
       if (err.status === 409) pending = null; // 締め切り
     }
@@ -226,15 +254,48 @@ document.addEventListener('DOMContentLoaded', () => {
     tick();
     if (pending !== null) setTimeout(flush, 700);
   }
+
+  /** 早押しの送信。押した時刻を付けて、届くまで送り直す */
+  async function submitQueue() {
+    if (submitting || !queue.length || !player) return;
+    submitting = true;
+    const item = queue[0];
+    let done = false;
+    try {
+      await api({ action: 'submit', token: player.token, ...item });
+      done = true;
+    } catch (err) {
+      if (err.status >= 400 && err.status < 500) {
+        done = true;
+        flashToast(err.message, 'error');
+      }
+    }
+    if (done && queue[0] === item) queue.shift();
+    submitting = false;
+    tick();
+    if (queue.length) setTimeout(submitQueue, done ? 0 : 700);
+  }
+
   input.addEventListener('input', () => {
     pending = input.value;
-    typedAt = Date.now();
     flush();
   });
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) input.blur(); });
+  $('[data-form]').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (data?.q?.mode !== 'buzz') { input.blur(); return; }
+    if (!text || input.disabled || sent >= 10) return;
+    sent += 1;
+    queue.push({ photo: photoId, text, n: sent, at: Math.round(serverNow()) });
+    input.value = '';
+    pending = ''; // 打ちかけの表示を消す
+    submitQueue();
+    flush();
+  });
 
   $('[data-team]').addEventListener('change', async (e) => {
     pending = null;
+    queue = [];
     photoId = 0;
     try { await api({ action: 'team', token: player.token, team: Number(e.target.value) }); } catch (err) { flashToast(err.message, 'error'); }
     e.target.blur();

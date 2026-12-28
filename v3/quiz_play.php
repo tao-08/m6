@@ -29,6 +29,10 @@ render_header('写真当てクイズ', 'tools');
         <div class="quiz-bar">
             <label class="field quiz-bar__team"><span class="quiz-sr">班</span><select name="team" data-team data-native></select></label>
             <span class="muted small" data-loaded></span>
+            <span class="quiz-signal" data-signal role="img" aria-label="電波">
+                <span class="quiz-signal__bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                <span class="muted small" data-ms></span>
+            </span>
             <button type="button" class="btn btn--ghost btn--sm" data-leave>退出</button>
         </div>
 
@@ -44,9 +48,15 @@ render_header('写真当てクイズ', 'tools');
             <p class="quiz-timer" data-timer role="timer"></p>
             <img class="quiz-img" data-img alt="出題の写真" hidden>
             <p class="quiz-count" data-count hidden></p>
-            <label class="field quiz-answer"><span>班の回答</span>
-                <input type="text" data-input maxlength="100" autocomplete="off" enterkeyhint="done"></label>
+            <p class="center"><span class="tag" data-buzz hidden>早押し</span></p>
+            <form class="quiz-input" data-form>
+                <label class="field quiz-answer"><span>回答</span>
+                    <input type="text" data-input maxlength="100" autocomplete="off" enterkeyhint="send"></label>
+                <button type="submit" class="btn btn--primary" data-send hidden><?= icon('send') ?> 送信</button>
+            </form>
             <p class="muted small" data-status role="status"></p>
+            <p class="quiz-team-answer" data-mine></p>
+            <p class="muted small" data-others></p>
             <p class="quiz-correct" data-correct></p>
             <ul class="quiz-results" data-answers></ul>
         </div>

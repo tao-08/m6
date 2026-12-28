@@ -2537,9 +2537,10 @@ CREATE TABLE quiz (
     time_limit   SMALLINT UNSIGNED NOT NULL DEFAULT 30, -- 1問の秒数
     phase        ENUM('lobby','question','end') NOT NULL DEFAULT 'lobby',
     photo_id     INT UNSIGNED DEFAULT NULL,             -- 出題中の写真
+    mode         ENUM('normal','buzz') NOT NULL DEFAULT 'normal', -- 出題中の問題の形式（buzz = 早押し）
     start_ms     BIGINT       NOT NULL DEFAULT 0,
     end_ms       BIGINT       NOT NULL DEFAULT 0,
-    show_answers TINYINT(1)   NOT NULL DEFAULT 0,       -- 各班の回答を発表
+    show_answers SMALLINT UNSIGNED NOT NULL DEFAULT 0,  -- 回答を発表した班（n班 = 2^(n-1) の足し算）
     show_correct TINYINT(1)   NOT NULL DEFAULT 0,       -- 正解を発表
     played_at    DATETIME     DEFAULT NULL,             -- 最後に出題した日時（自動削除の起点）
     created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -2554,6 +2555,7 @@ CREATE TABLE quiz_photo (
     quiz_id   INT UNSIGNED NOT NULL,
     file_name CHAR(36)     NOT NULL,
     answer    VARCHAR(100) NOT NULL DEFAULT '',
+    played    TINYINT(1)   NOT NULL DEFAULT 0,          -- 出題済み
     PRIMARY KEY (photo_id),
     UNIQUE KEY uq_quiz_photo (quiz_id, photo_id),
     CONSTRAINT fk_quiz_photo_quiz FOREIGN KEY (quiz_id) REFERENCES quiz (quiz_id) ON DELETE CASCADE
@@ -2579,15 +2581,18 @@ CREATE TABLE quiz_player (
     CONSTRAINT fk_quiz_player_team FOREIGN KEY (quiz_id, team_no) REFERENCES quiz_team (quiz_id, team_no) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
--- 班の回答（班で1つ。班の全員が打てる）
+-- 回答。端末ごとに持つ（打っている間もほかの端末を止めない）
+--   n = 0 … 打っている途中の内容（通常の問題では、班で最後に打った内容が班の回答）
+--   n >= 1 … 早押しで送信した回答（班で最も早いものが班の回答。2つ目以降も残す）
 CREATE TABLE quiz_answer (
-    quiz_id   INT UNSIGNED     NOT NULL,
-    photo_id  INT UNSIGNED     NOT NULL,
-    team_no   TINYINT UNSIGNED NOT NULL,
-    body      VARCHAR(100)     NOT NULL,
-    editor    CHAR(64)         NOT NULL,                -- 最後に打った端末
-    edited_ms BIGINT           NOT NULL,
-    PRIMARY KEY (quiz_id, photo_id, team_no),
+    quiz_id    INT UNSIGNED     NOT NULL,
+    photo_id   INT UNSIGNED     NOT NULL,
+    team_no    TINYINT UNSIGNED NOT NULL,
+    token_hash CHAR(64)         NOT NULL,
+    n          TINYINT UNSIGNED NOT NULL,
+    body       VARCHAR(100)     NOT NULL,
+    at_ms      BIGINT           NOT NULL,
+    PRIMARY KEY (quiz_id, photo_id, team_no, token_hash, n),
     CONSTRAINT fk_quiz_answer_photo FOREIGN KEY (quiz_id, photo_id) REFERENCES quiz_photo (quiz_id, photo_id) ON DELETE CASCADE,
     CONSTRAINT fk_quiz_answer_team FOREIGN KEY (quiz_id, team_no) REFERENCES quiz_team (quiz_id, team_no) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

@@ -84,10 +84,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const closed = data.phase === 'question' && !running();
     $('[data-act="start"]').disabled = running() || !selected;
     $('[data-act="stop"]').disabled = !running();
-    $('[data-act="next"]').disabled = running() || data.photos.findIndex((p) => p.id === selected) >= data.photos.length - 1;
     $('[data-act="answers"]').disabled = !closed;
     $('[data-act="correct"]').disabled = !closed;
   }
+
+  const seconds = (ms) => `${(ms / 1000).toFixed(1)}秒`;
 
   function render() {
     const ids = data.photos.map((p) => p.id);
@@ -98,13 +99,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (picker.dataset.ids !== key) {
       picker.dataset.ids = key;
       picker.replaceChildren(...data.photos.map((p, i) => mkNode('button', {
-        type: 'button', class: 'quiz-pick', 'data-id': p.id, text: String(i + 1),
+        type: 'button', class: 'quiz-pick', 'data-id': p.id, 'aria-label': `写真${i + 1}`,
         onclick: () => { selected = p.id; render(); },
-      })));
+      }, mkNode('img', { src: p.url, alt: '' }))));
     }
     picker.querySelectorAll('button').forEach((b) => {
       b.setAttribute('aria-pressed', String(Number(b.dataset.id) === selected));
-      b.classList.toggle('is-live', data.phase === 'question' && Number(b.dataset.id) === data.photo);
+      b.classList.toggle('is-played', data.photos.some((p) => p.id === Number(b.dataset.id) && p.played));
     });
 
     const photo = data.photos.find((p) => p.id === selected);
@@ -113,17 +114,25 @@ document.addEventListener('DOMContentLoaded', () => {
     if (photo && img.getAttribute('src') !== photo.url) img.src = photo.url;
     $('[data-answer]').textContent = photo ? photo.answer : '写真がありません';
 
-    $('[data-teams]').replaceChildren(...data.teams.map((t) => mkNode('li', { class: `card quiz-team${t.ready ? ' is-ready' : ''}` },
+    const asking = data.phase === 'question';
+    const closed = asking && !running();
+    const teamsKey = JSON.stringify([data.teams, asking, closed, data.mode]);
+    if ($('[data-teams]').dataset.key !== teamsKey) {
+      $('[data-teams]').dataset.key = teamsKey;
+      $('[data-teams]').replaceChildren(...data.teams.map((t) => mkNode('li', { class: `card quiz-team${t.ready ? ' is-ready' : ''}` },
       mkNode('div', { class: 'quiz-team__head' },
         mkNode('strong', { text: `${t.no}班` }),
-        mkNode('span', { class: 'tag', text: t.ready ? '準備OK' : '準備中' }),
+        asking && t.rank ? mkNode('span', { class: 'tag', text: `${t.rank}着 ${seconds(t.ms)}` })
+          : mkNode('span', { class: 'tag', text: t.ready ? '準備OK' : '準備中' }),
         mkNode('span', { class: 'muted small', text: `受信 ${t.loaded}/${t.online}台` })),
-      data.phase === 'question' && mkNode('p', { class: 'quiz-team__text', text: t.text }),
-      data.phase === 'question' && t.typing && mkNode('span', { class: 'muted small', text: '入力中' }))));
-
-    for (const [act, on] of [['answers', data.showAnswers], ['correct', data.showCorrect]]) {
-      $(`[data-act="${act}"]`).setAttribute('aria-pressed', String(on));
+      asking && mkNode('p', { class: 'quiz-team__text', text: t.text }),
+      asking && t.others.length > 0 && mkNode('span', { class: 'muted small', text: `ほか: ${t.others.join(' / ')}` }),
+      asking && t.typing.length > 0 && mkNode('span', { class: 'muted small', text: data.mode === 'buzz' ? `入力中: ${t.typing.join(' / ')}` : '入力中' }),
+      closed && mkNode('button', { type: 'button', class: 'btn btn--sm', 'data-reveal': t.no, 'aria-pressed': String(t.shown), text: '発表' }))));
     }
+
+    $('[data-act="answers"]').setAttribute('aria-pressed', String(data.teams.every((t) => t.shown)));
+    $('[data-act="correct"]').setAttribute('aria-pressed', String(data.showCorrect));
     renderTimer();
   }
 
@@ -138,24 +147,29 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       return;
     }
+    const reveal = e.target.closest('[data-reveal]');
+    if (reveal) {
+      try {
+        await send('reveal', { what: 'answers', team: Number(reveal.dataset.reveal), on: reveal.getAttribute('aria-pressed') !== 'true' });
+      } catch (err) {
+        flashToast(err.message, 'error');
+      }
+      return;
+    }
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (!act || !data) return;
     try {
       if (act === 'start') {
         const waiting = data.teams.filter((t) => t.online && (!t.ready || t.loaded < t.online)).map((t) => `${t.no}班`);
         if (waiting.length && !window.confirm(`${waiting.join('・')}が準備中です。開始しますか？`)) return;
-        if (data.phase === 'question' && selected === data.photo && !window.confirm('回答を消して、もう一度出題しますか？')) return;
-        await send('start', { photo: selected });
+        if (data.photos.some((p) => p.id === selected && p.played) && !window.confirm('回答を消して、もう一度出題しますか？')) return;
+        await send('start', { photo: selected, mode: $('[name="mode"]:checked').value });
       } else if (act === 'stop') {
         await send('stop');
-      } else if (act === 'next') {
-        const i = data.photos.findIndex((p) => p.id === selected);
-        if (data.photos[i + 1]) selected = data.photos[i + 1].id;
-        render();
       } else if (act === 'end') {
         if (window.confirm('クイズを終了しますか？')) await send('end');
       } else {
-        await send('reveal', { what: act, on: !(act === 'answers' ? data.showAnswers : data.showCorrect) });
+        await send('reveal', { what: act, on: e.target.closest('[data-act]').getAttribute('aria-pressed') !== 'true' });
       }
     } catch (err) {
       flashToast(err.message, 'error');

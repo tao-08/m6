@@ -155,15 +155,18 @@ render_header('写真当てクイズ', 'tools');
         <ul class="quiz-teams" data-teams></ul>
         <div class="card quiz-stage">
             <p class="quiz-timer" data-timer role="timer"></p>
+            <div class="tabs tabs--filter quiz-mode">
+                <label class="tab"><input type="radio" name="mode" value="normal" checked>通常</label>
+                <label class="tab"><input type="radio" name="mode" value="buzz">早押し</label>
+            </div>
             <div class="quiz-picker" data-picker></div>
             <img class="quiz-img" data-img alt="" hidden>
             <p class="quiz-correct" data-answer></p>
             <div class="quiz-actions">
                 <button type="button" class="btn btn--primary" data-act="start"><?= icon('play_arrow') ?> 開始</button>
                 <button type="button" class="btn" data-act="stop"><?= icon('stop') ?> 締め切る</button>
-                <button type="button" class="btn" data-act="answers" aria-pressed="false">回答を発表</button>
+                <button type="button" class="btn" data-act="answers" aria-pressed="false">全班を発表</button>
                 <button type="button" class="btn" data-act="correct" aria-pressed="false">正解を発表</button>
-                <button type="button" class="btn" data-act="next"><?= icon('skip_next') ?> 次の写真</button>
                 <button type="button" class="btn btn--ghost" data-act="end">クイズを終了</button>
             </div>
         </div>

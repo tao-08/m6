@@ -10,7 +10,8 @@
  *    {"action":"join","code","team"}       → {token}
  *    {"action":"state","token","loaded"}   → 画面に出すものすべて
  *    {"action":"team","token","team"} / {"action":"ready","token","ready"}
- *    {"action":"answer","token","photo","text"} → {accepted, text}
+ *    {"action":"answer","token","photo","text"}          打っている途中の内容
+ *    {"action":"submit","token","photo","text","n","at"} 早押しの送信（n = この端末の何回目か、at = 押した時刻）
  * =====================================================================
  */
 declare(strict_types=1);
@@ -95,24 +96,26 @@ if ($action === 'ready') {
     api_ok(['ok' => true]);
 }
 
-if ($action === 'answer') {
+if ($action === 'answer' || $action === 'submit') {
     $photoId = $int('photo');
     if (!quiz_answer_open($quiz, $photoId, $now)) {
         fail(409, '締め切りました');
     }
     $text = quiz_text($body['text'] ?? null);
-    $pdo->beginTransaction();
-    // 行が無いうちの同時の送信も順番にするため、班の行に鍵をかける
-    $pdo->prepare('SELECT 1 FROM quiz_team WHERE quiz_id = ? AND team_no = ? FOR UPDATE')->execute([$quizId, $team]);
-    $row = quiz_answers($pdo, $quizId, $photoId)[$team] ?? null;
-    $accepted = !quiz_locked($row, $me, $now);
-    if ($accepted) {
-        $pdo->prepare('INSERT INTO quiz_answer (quiz_id, photo_id, team_no, body, editor, edited_ms) VALUES (?, ?, ?, ?, ?, ?)
-            ON DUPLICATE KEY UPDATE body = VALUES(body), editor = VALUES(editor), edited_ms = VALUES(edited_ms)')
-            ->execute([$quizId, $photoId, $team, $text, $me, $now]);
+    $n = 0;
+    $at = $now;
+    if ($action === 'submit') {
+        $n = $int('n');
+        if ($quiz['mode'] !== 'buzz' || $text === '' || $n < 1 || $n > QUIZ_SUBMITS_MAX) {
+            fail(400, '送信できません');
+        }
+        $at = quiz_pressed_at($int('at'), (int)$quiz['start_ms'], (int)$quiz['end_ms'], $now);
     }
-    $pdo->commit();
-    api_ok(['accepted' => $accepted, 'text' => $accepted ? $text : (string)$row['body']]);
+    // 打っている途中（n = 0）は上書き。送信（n >= 1）は、返事が届かず送り直されても1回だけ残す
+    $pdo->prepare('INSERT INTO quiz_answer (quiz_id, photo_id, team_no, token_hash, n, body, at_ms) VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE body = IF(n = 0, VALUES(body), body), at_ms = IF(n = 0, VALUES(at_ms), at_ms)')
+        ->execute([$quizId, $photoId, $team, $me, $n, $text, $at]);
+    api_ok(['ok' => true]);
 }
 
 if ($action !== 'state') {
@@ -138,20 +141,31 @@ $res = [
 
 $photoId = (int)$quiz['photo_id'];
 if ($quiz['phase'] === 'question' && ($no = array_search($photoId, array_column($res['photos'], 'id'), true)) !== false) {
-    $answers = quiz_answers($pdo, $quizId, $photoId);
-    $mine = $answers[$team] ?? null;
+    $byTeam = quiz_answers($pdo, $quizId, $photoId);
+    $answers = [];
+    foreach ($res['teams'] as $t) {
+        $answers[$t['no']] = quiz_team_answer($byTeam[$t['no']] ?? [], $quiz['mode'], $now);
+    }
+    $start = (int)$quiz['start_ms'];
+    $mine = array_values(array_filter($byTeam[$team] ?? [], static fn($r) => $r['token_hash'] === $me));
     $q = [
         'photo' => $photoId,
-        'no' => $no + 1,
-        'start' => (int)$quiz['start_ms'],
+        'mode' => $quiz['mode'],
+        'start' => $start,
         'end' => (int)$quiz['end_ms'],
-        'text' => (string)($mine['body'] ?? ''),
-        'mine' => $mine !== null && $mine['editor'] === $me,
-        'locked' => quiz_locked($mine, $me, $now),
+        'draft' => (string)(array_column($mine, 'body', 'n')[0] ?? ''),
+        'sent' => count(array_filter($mine, static fn($r) => (int)$r['n'] > 0)),
+        'text' => $answers[$team]['text'],
+        'others' => $answers[$team]['others'],
     ];
     // 正解とほかの班の回答は、出題者が発表するまで送らない
-    if ($quiz['show_answers']) {
-        $q['answers'] = array_map(static fn($t) => ['team' => $t['no'], 'text' => (string)($answers[$t['no']]['body'] ?? '')], $res['teams']);
+    $ranks = $quiz['mode'] === 'buzz' ? quiz_ranks($answers) : [];
+    $q['answers'] = [];
+    foreach ($answers as $no2 => $ans) {
+        if ((int)$quiz['show_answers'] & (1 << ($no2 - 1))) {
+            $q['answers'][] = ['team' => $no2, 'text' => $ans['text'], 'others' => $ans['others'],
+                'rank' => $ranks[$no2] ?? null, 'ms' => $ans['at'] === null ? null : $ans['at'] - $start];
+        }
     }
     if ($quiz['show_correct']) {
         $q['correct'] = $photos[$no]['answer'];

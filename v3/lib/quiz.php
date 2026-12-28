@@ -22,7 +22,8 @@ const QUIZ_LIMIT_MIN = 5;             // 1問の秒数
 const QUIZ_LIMIT_MAX = 600;
 const QUIZ_LEAD_MS = 4000;            // 「開始」を押してから写真が出るまで（全端末に伝わるのを待つ）
 const QUIZ_GRACE_MS = 3000;           // 締め切りのあと、送りかけの回答を受け付ける時間
-const QUIZ_LOCK_MS = 3000;            // ほかの端末が打っている間、上書きさせない時間
+const QUIZ_TYPING_MS = 3000;          // この時間内に打っていれば「入力中」
+const QUIZ_SUBMITS_MAX = 10;          // 早押しで1台が送れる回数
 const QUIZ_ONLINE_SEC = 15;           // これより長く通信がない端末は、いないとみなす
 const QUIZ_KEEP_PLAYED_DAYS = 7;      // 最後の出題からこの日数で削除
 const QUIZ_KEEP_UNPLAYED_DAYS = 30;   // 一度も出題していないクイズは、作ってからこの日数で削除
@@ -42,10 +43,38 @@ function quiz_closed(array $quiz, int $now): bool
     return $quiz['phase'] === 'question' && $now >= (int)$quiz['end_ms'];
 }
 
-/** ほかの端末が打っている最中か。$row = quiz_answer の行（まだ無ければ null） */
-function quiz_locked(?array $row, string $me, int $now): bool
+/**
+ * 班の回答をまとめる。$rows = その班の quiz_answer の行。
+ *   通常: 打った内容（n = 0）のうち、最後に打ったものが班の回答
+ *   早押し: 送信した回答（n >= 1）のうち、押すのが最も早かったものが班の回答
+ * @return array{text: string, at: ?int, others: list<string>, typing: list<string>}
+ */
+function quiz_team_answer(array $rows, string $mode, int $now): array
 {
-    return $row !== null && $row['editor'] !== $me && $now - (int)$row['edited_ms'] < QUIZ_LOCK_MS;
+    $list = array_values(array_filter($rows, static fn($r) => $r['body'] !== '' && ($mode === 'buzz') === ((int)$r['n'] > 0)));
+    usort($list, static fn($a, $b) => ($mode === 'buzz' ? 1 : -1) * ((int)$a['at_ms'] <=> (int)$b['at_ms']));
+    $first = $list[0] ?? null;
+    $others = array_column(array_slice($list, 1), 'body');
+    if ($mode !== 'buzz') { // 同じ内容を何台打っても1回だけ
+        $others = array_values(array_diff(array_unique($others), [$first['body'] ?? '']));
+    }
+    $typing = array_column(array_filter($rows, static fn($r) => (int)$r['n'] === 0 && $r['body'] !== '' && $now - (int)$r['at_ms'] < QUIZ_TYPING_MS), 'body');
+    return ['text' => (string)($first['body'] ?? ''), 'at' => $first ? (int)$first['at_ms'] : null,
+        'others' => $others, 'typing' => array_values($typing)];
+}
+
+/** 早押しの順位。team_no => 1, 2, …（送信していない班は入らない） */
+function quiz_ranks(array $teamAnswers): array
+{
+    $at = array_filter(array_map(static fn($a) => $a['at'], $teamAnswers), static fn($t) => $t !== null);
+    asort($at);
+    return array_combine(array_keys($at), $at ? range(1, count($at)) : []);
+}
+
+/** 早押しの「押した時刻」。電波が悪くて届くのが遅れても順番が変わらないように、端末の時計（サーバーに合わせたもの）を使う */
+function quiz_pressed_at(int $claimed, int $start, int $end, int $now): int
+{
+    return max($start, min($claimed > 0 ? $claimed : $now, $end, $now));
 }
 
 /** 回答の本文を整える。改行や連続する空白は空白1つに。100文字を超える分は切る */
@@ -90,7 +119,7 @@ function quiz_owned(PDO $pdo, int $quizId, int $userId): ?array
 
 function quiz_photos(PDO $pdo, int $quizId): array
 {
-    $st = $pdo->prepare('SELECT photo_id, file_name, answer FROM quiz_photo WHERE quiz_id = ? ORDER BY photo_id');
+    $st = $pdo->prepare('SELECT photo_id, file_name, answer, played FROM quiz_photo WHERE quiz_id = ? ORDER BY photo_id');
     $st->execute([$quizId]);
     return $st->fetchAll();
 }
@@ -142,14 +171,14 @@ function quiz_teams(PDO $pdo, int $quizId): array
     ], $st->fetchAll());
 }
 
-/** 出題中の写真への回答。team_no => 行 */
+/** 出題中の写真への回答。team_no => 行の一覧 */
 function quiz_answers(PDO $pdo, int $quizId, int $photoId): array
 {
-    $st = $pdo->prepare('SELECT team_no, body, editor, edited_ms FROM quiz_answer WHERE quiz_id = ? AND photo_id = ?');
+    $st = $pdo->prepare('SELECT team_no, token_hash, n, body, at_ms FROM quiz_answer WHERE quiz_id = ? AND photo_id = ? ORDER BY at_ms');
     $st->execute([$quizId, $photoId]);
     $by = [];
     foreach ($st as $r) {
-        $by[(int)$r['team_no']] = $r;
+        $by[(int)$r['team_no']][] = $r;
     }
     return $by;
 }
