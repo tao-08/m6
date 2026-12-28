@@ -67,7 +67,7 @@ render_header('電車の運転', 'tools');
     <div class="train-desk" data-desk>
         <div class="train-lever" data-lever role="slider" tabindex="0" aria-label="ハンドル" aria-orientation="vertical"></div>
         <div class="train-acts">
-            <button type="button" class="train-btn" data-do="checks">👉 喚呼</button>
+            <button type="button" class="train-btn" data-do="checks" hidden>👉 喚呼</button>
             <button type="button" class="train-btn" data-do="horns">📯 警笛</button>
         </div>
         <div class="train-buttons">

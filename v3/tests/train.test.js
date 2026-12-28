@@ -46,7 +46,8 @@ step(door, 1);
 assert.strictEqual(door.pos, 0);
 assert.strictEqual(door.bonus, -20);
 
-// 喚呼は手前の範囲で 1 回だけ
+// 喚呼は手前の範囲で 1 回だけ（今の区間では使わないので、ここで位置を入れる）
+LINE.checks.push(500);
 const call = create();
 assert.strictEqual(act(call, 'checks'), false);
 call.pos = LINE.checks[0] - 100;
