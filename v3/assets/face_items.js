@@ -14,7 +14,7 @@ const METAL = '#c3c8d2';
 const DARK = '#2c2a30';
 const MAPLE = '#d9ae72';
 const ROSE = '#4f332a';
-const PICKGUARDS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#8a4b2a', '#e9b8a0', '#5c140c', '#f4f3f0'];
+const PICKGUARDS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#8a4b2a', '#e9b8a0', '#5c140c', '#f4f3f0', null]; // null = 金具の色
 const TORTOISE = 12; // べっ甲。まだら模様を頂点の色で描く
 const THICKNESS = 0.052; // 胴の厚み（面取りを含む）
 const PEARL = 13;    // ホワイトパール。淡いかけらの模様を頂点の色で描く
@@ -470,9 +470,42 @@ const GUITARS = [
       knobs: [[105, 60, 15], [156, 154, 15], [176, 56, 7]],
     },
     frame: '#efe4c2', neck: 0.13, length: 0.34 },
-  { pts: [[0, -0.26], [0.17, -0.24], [0.235, -0.14], [0.2, -0.025], [0.14, 0.035], [0.15, 0.1], [0.145, 0.15], [0.1, 0.16], [0.052, 0.12], [0.036, 0.19], [-0.07, 0.21], [-0.16, 0.17], [-0.175, 0.095], [-0.14, 0.035], [-0.205, -0.025], [-0.235, -0.14], [-0.17, -0.24]],
-    binding: ['#f6ecd0', 0.89], holes: true, pickups: [['hum', 0.06], ['hum', -0.045]], bridge: -0.105, length: 0.37, trapeze: true, knobs: [[0.13, -0.11], [0.175, -0.1], [0.14, -0.17], [-0.14, 0.09]],
-    guard1: [[0.045, 0.075], [0.11, 0.06], [0.125, 0.0], [0.1, -0.055], [0.05, -0.035]] },
+  { curves: { // グレッチ G6120TG。輪郭と部品の位置は公式の正面写真から起こした
+      scale: 0.73,
+      body: 'M -30.5 -311.1 C -46 -325.7 -46.4 -314.1 -57.3 -313.5 C -68.3 -312.9 -83.4 -311.3 -96.4 -307.4 C -109.4 -303.6 -124.6 -297.7 -135.4 -290.4 C -146.2 -283 -154.3 -273.7 -161 -263.5 C -167.8 -253.4 -173.8 -242.2 -175.7 -229.4 C -177.5 -216.5 -175.3 -199.9 -172 -186.7 C -168.8 -173.4 -161.4 -162.3 -156.2 -150.1 C -150.9 -137.9 -142.1 -125.7 -140.3 -113.5 C -138.5 -101.3 -139.7 -88 -145.2 -76.9 C -150.7 -65.7 -161.4 -59.2 -173.2 -46.4 C -185 -33.5 -206.2 -15.9 -215.9 0 C -225.7 15.9 -228.5 32.1 -231.8 48.8 C -235.1 65.5 -235.9 81.3 -235.5 100 C -235.1 118.7 -234.8 140.7 -229.4 161 C -223.9 181.4 -215.1 203.7 -202.5 222 C -189.9 240.3 -172.4 257.8 -153.7 270.8 C -135 283.9 -112 292.8 -90.3 300.1 C -68.5 307.4 -41.5 312.1 -23.2 314.8 C -4.9 317.4 1.2 317.6 19.5 316 C 37.8 314.4 64.3 312.1 86.6 305 C 109 297.9 134.4 286.7 153.7 273.3 C 173 259.9 189.7 242.8 202.5 224.5 C 215.3 206.2 224.9 185.2 230.6 163.5 C 236.3 141.7 237.7 116.7 236.7 93.9 C 235.7 71.2 232.2 48.2 224.5 26.8 C 216.8 5.5 201.3 -17.5 190.3 -34.2 C 179.3 -50.8 165.9 -62.6 158.6 -73.2 C 151.3 -83.8 147.8 -89.5 146.4 -97.6 C 145 -105.7 146.4 -112.2 150.1 -122 C 153.7 -131.8 164.3 -142.7 168.4 -156.2 C 172.4 -169.6 175.1 -189.3 174.5 -202.5 C 173.8 -215.7 169.6 -226.5 164.7 -235.5 C 159.8 -244.4 152.7 -251.9 145.2 -256.2 C 137.7 -260.5 128.7 -261.9 119.6 -261.1 C 110.4 -260.3 101.3 -256 90.3 -251.3 C 79.3 -246.6 62.8 -237.3 53.7 -233 C 44.5 -228.8 49.4 -212.7 35.4 -225.7 Z',
+      // 中空の胴の f字孔。rim = 縁の白い線
+      fHoles: {
+        paths: ['M -178 99.6 L -178 90.8 L -176.3 85.3 L -171.5 80.3 L -168.4 78.8 L -165 78.4 L -156.8 79.3 L -151.8 83 L -148.8 88.9 L -147.8 99 L -138.1 86.2 L -131.6 72.7 L -127.2 55.1 L -126.6 42.3 L -129.3 25.3 L -135.8 7.5 L -135.8 1.8 L -132.3 -5.8 L -128.7 -16.1 L -120.5 -59.7 L -117.6 -68.5 L -113.8 -76.1 L -111 -79.9 L -103.9 -86 L -97.4 -88.9 L -89.8 -90.2 L -83.8 -90.2 L -77.5 -88.9 L -71.8 -84.7 L -69.5 -80.3 L -68.2 -75.5 L -68.2 -70.6 L -68.9 -67.5 L -72 -63.1 L -77 -60.8 L -84.4 -60.8 L -86.9 -61.6 L -91.5 -65.2 L -93.2 -67.9 L -94.5 -72.5 L -99.7 -64.8 L -104.8 -52.6 L -107.7 -36.8 L -107.7 -19.4 L -104.8 -3.5 L -99.1 13.3 L -99.1 18.8 L -104.8 31 L -107.7 39.8 L -112.9 69.8 L -115.9 81.8 L -118.8 89.3 L -124.1 99.4 L -130.8 108.2 L -136.2 113.3 L -142.1 116.4 L -149.9 117.9 L -157.7 117.7 L -163.1 116.2 L -167.5 114.1 L -174 108.4 L -176.3 104.9 Z',
+          'M 174.1 99.6 L 174.1 90.8 L 172.4 85.3 L 167.5 80.3 L 164.4 78.8 L 161 78.4 L 152.8 79.3 L 147.8 83 L 144.9 88.9 L 143.8 99 L 134.2 86.2 L 127.7 72.7 L 123.2 55.1 L 122.6 42.3 L 125.3 25.3 L 131.9 7.5 L 131.9 1.8 L 128.3 -5.8 L 124.7 -16.1 L 116.5 -59.7 L 113.6 -68.5 L 109.8 -76.1 L 107.1 -79.9 L 99.9 -86 L 93.4 -88.9 L 85.9 -90.2 L 79.8 -90.2 L 73.5 -88.9 L 67.8 -84.7 L 65.5 -80.3 L 64.3 -75.5 L 64.3 -70.6 L 64.9 -67.5 L 68 -63.1 L 73.1 -60.8 L 80.4 -60.8 L 82.9 -61.6 L 87.6 -65.2 L 89.2 -67.9 L 90.5 -72.5 L 95.7 -64.8 L 100.8 -52.6 L 103.7 -36.8 L 103.7 -19.4 L 100.8 -3.5 L 95.1 13.3 L 95.1 18.8 L 100.8 31 L 103.7 39.8 L 109 69.8 L 111.9 81.8 L 114.8 89.3 L 120.1 99.4 L 126.8 108.2 L 132.3 113.3 L 138.2 116.4 L 145.9 117.9 L 153.7 117.7 L 159.1 116.2 L 163.6 114.1 L 170.1 108.4 L 172.4 104.9 Z'],
+        rim: true,
+      },
+      guardLarge: 'M 52.5 0 C 50.8 -5.7 44.9 -17.3 42.7 -34.2 C 40.5 -51 40.1 -78.9 39 -101.3 C 38 -123.6 37 -147.8 36.6 -168.4 C 36.2 -188.9 36.6 -215.1 36.6 -224.5 C 41.5 -223.5 56.3 -223.1 65.9 -218.4 C 75.4 -213.7 87.6 -207.8 93.9 -196.4 C 100.2 -185 100 -165.3 103.7 -150.1 C 107.4 -134.8 110 -118.5 115.9 -104.9 C 121.8 -91.3 133.6 -81.1 139.1 -68.3 C 144.6 -55.5 147.4 -40.3 148.8 -28.1 C 150.3 -15.9 150.5 -3.7 147.6 4.9 C 144.8 13.4 138.1 20.3 131.8 23.2 C 125.5 26 117.9 25.8 109.8 22 C 101.7 18.1 92.5 3.7 83 0 C 73.4 -3.7 57.5 0 52.5 0 Z',
+      guardSmall: 'M 52.5 0 C 50.8 -5.7 44.9 -17.3 42.7 -34.2 C 40.5 -51 40.1 -78.9 39 -101.3 C 38 -123.6 37 -147.8 36.6 -168.4 C 36.2 -188.9 36.6 -215.1 36.6 -224.5 C 41.5 -223.5 56.3 -223.1 65.9 -218.4 C 75.4 -213.7 87.6 -207.8 93.9 -196.4 C 100.2 -185 100 -165.3 103.7 -150.1 C 107.4 -134.8 110 -118.5 115.9 -104.9 C 121.8 -91.3 133.6 -81.1 139.1 -68.3 C 144.6 -55.5 147.4 -40.3 148.8 -28.1 C 150.3 -15.9 150.5 -3.7 147.6 4.9 C 144.8 13.4 138.1 20.3 131.8 23.2 C 125.5 26 117.9 25.8 109.8 22 C 101.7 18.1 92.5 3.7 83 0 C 73.4 -3.7 57.5 0 52.5 0 Z',
+      pickups: [[-53.7, -58.6, 93.9, 48.8, 0, 'tron'], [-53.7, -173.2, 93.9, 51.2, 0, 'tron']],
+      bridge: [-74.7, 14.7, 149.9, 19.8],
+      posts: [[-44.6, 27.2], [45.8, 27.2]], // 駒の両端の高さ調整の輪
+      bigsby: { // 揺らす弦留め（B6）。アームを外すと台形の弦留めになる
+        plate: 'M -25.1 317.4 L -23.8 307.7 L -44.6 167.2 L -43.1 157.1 L -32.1 156.1 L -27 165.7 L -14.7 172.7 L 1.9 175.4 L 17.5 173 L 31.3 166.8 L 37.7 156.1 L 48.7 156.5 L 47.2 167.2 L 22.1 307.7 L 21.2 317.4 Z',
+        cut: 'M 0 228.3 L -4.2 225 L -30.3 182.2 L -27 178.9 L 1.3 196.2 L 30 179.3 L 31.3 183.3 L 4.3 225 Z',
+        hinge: [[-20.7, 313.0], [17.5, 313.0]],
+        boss: [[-39.8, 145.5], [45.0, 146.2]],
+        bar: [[-37.6, 145.5], [41.4, 145.5]],
+        pivot: [48.7, 122.0],
+        arm: 'M 55 131 L 70.2 118.4 L 80.4 101 L 88.3 72.7 L 92.8 33.4 L 92 -5.1 L 89.1 -38.7 L 84.7 -50.7 L 78.1 -55.8 L 71.5 -49.2 L 70.1 -36.3 L 75.9 -3.7 L 78.1 32.8 L 73.8 69.9 L 65.6 94.5 L 56.7 104.9 L 42.4 112.9 Z',
+      },
+      knobs: [[128.1, -197.6, 15], [97.6, 117.1, 15], [146.4, 165.9, 15], [200.1, 103.7, 15]],
+      knobTop: true,
+      toggle: { knob: [-102.5, -253.8, 9] },
+      head: 'M -14.1 0 C -15.1 -3.4 -16.9 -15.1 -20.1 -20.1 C -23.3 -25.1 -30 -26.1 -33.2 -30.1 C -36.3 -34.2 -38.4 -36.5 -39.2 -44.2 C -40 -51.9 -38.9 -65.3 -38.2 -76.4 C -37.5 -87.4 -34.5 -99.5 -35.2 -110.5 C -35.8 -121.6 -41 -137.3 -42.2 -142.7 C -40.9 -144.6 -41 -150.7 -34.2 -153.8 C -27.3 -156.8 -12.4 -160.8 -1 -160.8 C 10.4 -160.8 26.8 -156.8 34.2 -153.8 C 41.5 -150.7 41.7 -144.6 43.2 -142.7 C 42.2 -137.3 38.2 -121.6 37.2 -110.5 C 36.2 -99.5 37 -87.4 37.2 -76.4 C 37.4 -65.3 38.9 -51.9 38.2 -44.2 C 37.5 -36.5 36.2 -34.2 33.2 -30.1 C 30.1 -26.1 23.3 -25.1 20.1 -20.1 C 16.9 -15.1 15.1 -3.4 14.1 0 C 9.4 0 -9.4 0 -14.1 0 Z',
+      pegs: [[26.1, -64.3], [26.1, -93.5], [26.1, -123.6], [-27.1, -64.3], [-28.1, -93.5], [-28.1, -123.6]],
+      buttons: [[49.2, -63.3, 9, 8, 0], [50.2, -91.5, 9, 8, 0], [51.3, -120.6, 9, 8, 0], [-49.2, -63.3, 9, 8, 0], [-50.2, -91.5, 9, 8, 0], [-52.3, -120.6, 9, 8, 0]],
+      horseshoe: [0, -106, 9], // ヘッドの馬蹄の飾り [x, y, 半径]
+      nut: [-21.5, 0, 43, 4],
+      frets: 22,
+      marks: { shape: 'thumb', at: [1, 3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
+      real: { string: 758, frets: 22, neck: [52, 68], spread: 65 },
+    },
+    thickness: 0.072, arch: true, binding: ['#f1e3bd', 0.965], neck: 0.19, length: 0.32, trapeze: true },
 ];
 const BASSES = [
   { curves: {
@@ -747,7 +780,8 @@ function fretMarks(b, c, { top, length, front, width, dot = 0.0055 }) {
     const y = (place(n) + place(n - 1)) / 2;
     const z = front + 0.0175;
     const gap = place(n - 1) - place(n);
-    if (shape === 'dot') for (const x of n % 12 ? [0] : [-width * 0.22, width * 0.22]) b.add(circle(dot, x, y, z, 10), color);
+    if (shape === 'thumb') b.add(new THREE.CircleGeometry(Math.min(gap * 0.36, width * 0.2), 10, -Math.PI / 2, Math.PI).translate(-width / 2 + 0.001, y, z), color); // 低い弦の側の縁の半円
+    else if (shape === 'dot') for (const x of n % 12 ? [0] : [-width * 0.22, width * 0.22]) b.add(circle(dot, x, y, z, 10), color);
     else {
       // 台形は上下の辺がフレットと平行で左右対称。ボディ側の辺が少し短い
       const trapezoid = shape === 'trapezoid';
@@ -1387,6 +1421,9 @@ function stringed(p, bass, detail = 1) {
     const z = front + 0.0028; // ふくらんだ胴でも、一番高い所より上に置く
     for (const d of holes.paths) b.add(new THREE.ShapeGeometry(curveShape(d, k), detail > 1 ? 10 : 4).scale(real?.holes || 1, 1, 1).translate(0, 0, z), '#1a100c');
     for (const [x, y, r] of holes.dots || []) b.add(circle(r * k / 1000, x * k / 1000, -y * k / 1000, z, 10), '#1a100c');
+    if (holes.rim && bind) { // 穴の縁の線
+      for (const d of holes.paths) b.add(band(curveShape(d, k).getPoints(detail > 1 ? 6 : 3).map((v) => [v.x, v.y]), 0.0022, z + 0.0004), bindColor, { finish: 'body' });
+    }
   }
   if (body.curves?.hole) { // 丸い穴と、まわりの細い輪
     const k = body.curves.scale / 1000;
@@ -1396,35 +1433,29 @@ function stringed(p, bass, detail = 1) {
     b.add(new THREE.RingGeometry((rr - rw / 2) * k, (rr + rw / 2) * k, detail > 1 ? 40 : 16).translate(rx * k, -ry * k, rim + 0.0028), '#3b3f42');
   }
   const guard = p[`${pre}Guard`];
+  const guardPaint = PICKGUARDS[p[`${pre}GuardColor`]] || metal;
   if (guard) {
     // 曲線の形の大・小は絵の曲線のまま使う。ほかは点を胴の内側へ寄せる
     const curve = body.curves && (guard === 2 ? body.curves.guardLarge : guard === 1 ? body.curves.guardSmall : null);
     const shape = curve ? curveShape(curve, body.curves.scale) : outline(guardPoints(body, guard), false);
     const fine = guard === 1 && body.curves?.smallGuard ? [3, 8] : [5, 14]; // 曲線の点が多い形は、1本あたりを粗くする
-    b.add(new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: false, curveSegments: fine[detail > 1 ? 1 : 0] }).translate(0, 0, front - 0.0015), PICKGUARDS[p[`${pre}GuardColor`]]);
+    b.add(new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: false, curveSegments: fine[detail > 1 ? 1 : 0] }).translate(0, 0, front - 0.0015), guardPaint);
     // 模様と縁の線は、板の面から少し浮かせる（離れて見てもちらつかないように）
     const rimline = () => shape.getPoints(detail > 1 ? 12 : 6).map((v) => [v.x, v.y]);
     const guardIdx = p[`${pre}GuardColor`];
-    const guardColor = PICKGUARDS[guardIdx];
     const pattern = { [TORTOISE]: tortoise, [PEARL]: pearl }[guardIdx];
     if (pattern) {
       const step = detail > 1 ? (guardIdx === TORTOISE ? 0.0028 : 0.0055) : 0.014;
       topFace(b, shape.getPoints(detail > 1 ? 10 : 5).map((v) => [v.x, v.y]), step, () => front + 0.0114, pattern, guardIdx === PEARL ? 'pearl' : 'plastic');
     }
     // ボディとピックガードが同色のとき（白同士・模様付きは除く）、SG や ES-335 と同様に白い縁取りを付ける
-    const sameGuard = guardIdx !== TORTOISE && guardIdx !== PEARL && guardColor.toLowerCase() !== '#f4f2ee'
-      && (guardColor.toLowerCase() === color.toLowerCase() || (!BURSTS[index] && COLORS[index]?.toLowerCase() === guardColor.toLowerCase()));
+    const sameGuard = guardIdx !== TORTOISE && guardIdx !== PEARL && guardPaint.toLowerCase() !== '#f4f2ee'
+      && (guardPaint.toLowerCase() === color.toLowerCase() || (!BURSTS[index] && COLORS[index]?.toLowerCase() === guardPaint.toLowerCase()));
     if ((body.curves?.guardLine && guardIdx === 1) || sameGuard) b.add(band(rimline(), 0.0028, front + 0.0114), body.curves?.guardLine || '#f4f2ee');
     if (guardIdx === TORTOISE) b.add(band(rimline(), 0.0028, front + 0.0118), '#f4f2ee'); // 縁の細い白
     if (guardIdx === PEARL) { // 縁の細い白と黒
       b.add(band(rimline(), 0.0038, front + 0.0118), '#ffffff');
       b.add(band(rimline(), 0.0015, front + 0.0121), '#2b2b30');
-    }
-  }
-  if (body.holes) { // f の形の穴
-    for (const s of [-1, 1]) {
-      b.add(tube([V(s * 0.155, 0.04, front + 0.01), V(s * 0.135, 0.01, front + 0.01), V(s * 0.15, -0.04, front + 0.01), V(s * 0.128, -0.075, front + 0.01)], 0.008, false, 10), '#1d1418');
-      b.add(box(0.032, 0.008, 0.006, V(s * 0.142, -0.012, front + 0.012)), '#1d1418');
     }
   }
   const lg = (guard === 2 && body.curves?.largeGuard) || (guard === 1 && body.curves?.smallGuard);
@@ -1544,6 +1575,12 @@ function stringed(p, bass, detail = 1) {
       put(wide, tall, '#ebe3c5', 0.012);
       for (let i = 0; i < 6; i++) b.add(circle(0.0032, x + (i - 2.5) * wide * 0.13, y, front + 0.0165, 6), DARK);
     }
+    if (kind === 'tron') { // 金具の色の枠とふた。2列の磁石と、その間の抜き
+      put(wide, tall, darker(metal, 0.18), 0.012);
+      put(wide * 0.86, tall * 0.84, metal, 0.016);
+      put(wide * 0.7, tall * 0.1, DARK, 0.0165);
+      for (let i = 0; i < 12; i++) b.add(circle(0.0027, x + (i % 6 - 2.5) * wide * 0.12, y + (i < 6 ? 1 : -1) * tall * 0.25, front + 0.0205, 6), DARK);
+    }
     if (kind === 'box') { put(wide, tall, frame, 0.012); put(wide * 0.72, tall * 0.66, DARK, 0.016); for (const s of [-1, 1]) put(wide * 0.62, 0.005, metal, 0.02, s * tall * 0.16); }
     if (kind === 'single') put(0.086, 0.019, '#f4f1e6', 0.014);
     if (kind === 'slant') { put(0.105, 0.036, metal, 0.012, 0, -0.32); put(0.088, 0.022, DARK, 0.016, 0, -0.32); }
@@ -1553,7 +1590,6 @@ function stringed(p, bass, detail = 1) {
     if (kind === 'half') put(0.055, 0.032, DARK, 0.015);
     if (kind === 'big') { put(0.13, 0.072, metal, 0.012); put(0.11, 0.05, DARK, 0.016); }
     if (kind === 'soap') put(0.11, 0.036, DARK, 0.015);
-    if (kind === 'hum') { put(0.108, 0.058, frame, 0.012); put(0.09, 0.04, DARK, 0.016); put(0.078, 0.005, metal, 0.02, 0.009); put(0.078, 0.005, metal, 0.02, -0.009); }
   }
   if (c?.control) capsule(c.control, 0.01, front + (c.controlTop ? 0.004 : 0), metal);
   if (c?.controlPath) b.add(new THREE.ExtrudeGeometry(curveShape(c.controlPath, c.scale), { depth: 0.01, bevelEnabled: false, curveSegments: detail > 1 ? 14 : 5 }).translate(0, 0, front + 0.002), metal);
@@ -1582,11 +1618,11 @@ function stringed(p, bass, detail = 1) {
   if (c?.toggle && (!c.switchesOnGuard || guard === 2)) {
     if (c.toggle.plate) {
       const [x, y, r] = c.toggle.plate;
-      b.add(circle(r * u, x * u, -y * u, front + 0.0115, detail > 1 ? 20 : 10), c.toggle.plateColor || PICKGUARDS[p[`${pre}GuardColor`]]);
+      b.add(circle(r * u, x * u, -y * u, front + 0.0115, detail > 1 ? 20 : 10), c.toggle.plateColor || guardPaint);
     }
     if (c.toggle.ring) b.add(circle(c.toggle.ring * u, c.toggle.plate[0] * u, -c.toggle.plate[1] * u, front + 0.014, detail > 1 ? 16 : 8), c.toggle.ringColor || DARK);
     const [kx, ky, kr] = c.toggle.knob;
-    b.add(sphere(V(kx * u, -ky * u, front + 0.018), kr * u, kr * u, kr * u, 8, 6), c.toggle.color || c.knobColor);
+    b.add(sphere(V(kx * u, -ky * u, front + 0.018), kr * u, kr * u, kr * u, 8, 6), c.toggle.color || c.knobColor || metal);
   }
   if (c?.tailplate && !(!bass && p.gtArm)) {
     b.add(new THREE.ExtrudeGeometry(curveShape(c.tailplate, c.scale), { depth: 0.006, bevelEnabled: false, curveSegments: detail > 1 ? 14 : 5 }).translate(0, 0, front), metal);
@@ -1618,6 +1654,37 @@ function stringed(p, bass, detail = 1) {
   } else if (acoustic) {
     b.add(box(0.12, 0.028, 0.012, V(0, bridge, front + 0.012)), ROSE);
     for (let i = 0; i < 6; i++) b.add(sphere(V((i - 2.5) * 0.016, bridge - 0.006, front + 0.02), 0.005, 0.005, 0.005, 5, 4), metal);
+  } else if (c?.bigsby) { // 黒い台に載る金具の駒
+    const at = ([x, y], z) => V(x * u, -y * u, z);
+    const s = bridgeSize;
+    b.add(box(s.w, s.h, 0.01, V(0, bridge, front + 0.005)), '#1f1c22');
+    b.add(box((c.posts[1][0] - c.posts[0][0]) * u, s.h * 0.85, 0.008, V(0, bridge, front + 0.014)), metal);
+    for (const q of c.posts) b.add(cylinder(0.0075, 0.0075, 0.014, V(), 12).rotateX(PI / 2).translate(q[0] * u, -q[1] * u, front + 0.015), metal);
+    for (let i = 0; detail > 1 && i < 6; i++) b.add(box(0.0065, s.h, 0.005, V((i - 2.5) * 0.0105, bridge, front + 0.02)), darker(metal, 0.22));
+    if (p.gtArm) {
+      const g = c.bigsby;
+      // ピックガードと重なる所が見分けられるように、弦留めは少し明るくする
+      const bright = FaceParts.mix(metal, '#ffffff', 0.3);
+      const add = (geo, hex = bright) => b.add(geo, hex, { finish: 'metal' });
+      const plate = (d, deep, z, holes) => {
+        const shape = curveShape(d, c.scale);
+        if (holes) shape.holes.push(curveShape(holes, c.scale));
+        add(new THREE.ExtrudeGeometry(shape, { depth: deep, bevelEnabled: detail > 1, bevelSize: 0.0008, bevelThickness: 0.0012, bevelSegments: 1 }).translate(0, 0, z));
+      };
+      plate(g.plate, 0.005, front + 0.005, g.cut);
+      add(rod(at(g.hinge[0], front + 0.006), at(g.hinge[1], front + 0.006), 0.0045, 8));
+      for (const q of g.hinge) add(cylinder(0.0065, 0.0065, 0.014, at(q, front + 0.006), 10));
+      for (const q of g.boss) add(box(0.017, 0.023, 0.028, at(q, front + 0.015)));
+      add(rod(at(g.bar[0], front + 0.02), at(g.bar[1], front + 0.02), 0.0058, 12));
+      add(rod(at(g.boss[1], front + 0.02), at(g.pivot, front + 0.02), 0.006, 8)); // 腕の付け根の受け
+      add(cylinder(0.0105, 0.0105, 0.022, V(), 16).rotateX(PI / 2).translate(g.pivot[0] * u, -g.pivot[1] * u, front + 0.031));
+      add(circle(0.0055, g.pivot[0] * u, -g.pivot[1] * u, front + 0.0425, 12), metal);
+      plate(g.arm, 0.0045, front + 0.035);
+      end = -g.bar[0][1] * u;
+    } else {
+      end = bridge - 0.045;
+      b.add(flat(outline([[-0.024, end], [0.024, end], [0.045, low + 0.012], [-0.045, low + 0.012]]), front + 0.006), metal);
+    }
   } else if (!bass && p.gtArm) {
     const roller = Math.max(low + 0.045, bridge - 0.062);
     end = roller;
@@ -1712,6 +1779,10 @@ function stringed(p, bass, detail = 1) {
         return hTone.lerpColors(hStops[i], hStops[i + 1], smooth(part - i)).clone();
       });
     }
+  }
+  if (own?.horseshoe) {
+    const [x, y, r] = own.horseshoe.map((v) => v * width / own.nut[2]);
+    b.add(new THREE.TorusGeometry(r, r * 0.3, 4, detail > 1 ? 16 : 8, PI * 1.5).rotateZ(PI * 0.75).translate(x, top - y * (own.headScaleY || 1), front + 0.006), '#f4f2ee');
   }
   // 片側に並ぶ形は低い弦の側、左右に分かれる形は半分ずつ（5本は低い側を3つ）
   const posts = own ? own.pegs.map(([x, y]) => [x * width / own.nut[2], top - y * width / own.nut[2] * (own.headScaleY || 1)]) : [];
