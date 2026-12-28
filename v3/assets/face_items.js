@@ -1034,6 +1034,81 @@ function screwsOf(p, bass) {
   return Object.entries({ ...curves, ...own }.screws || {}).flatMap(([part, list]) => (hidden[part] ? [] : list.map(([x, y]) => [x, y, SCREW_Z[part === 'pickup' && !guard ? 'pickupLow' : part]])));
 }
 
+/*
+ * ----- 胴の裏（リアルモードだけ） -----
+ * 裏は -z の側。胴の裏の面から、削っていない所を3mm盛った板を重ね、削った所は穴にして段差を見せる。
+ * ボルトオンの形（ストラト・テレキャスター・ジャズマスター）にネックプレート、ストラトにはトレモロのスプリングを付ける
+ */
+const BOLT_ON = [0, 1, 3];
+const BELLY_CUT = [0, 3]; // 腹の当たる削りがある形
+const BACK_LAYER = 0.004;
+const BACK_SURFACE = BACK_LAYER + 0.0032; // 盛った板の、いちばん後ろの面までの距離
+/** 中心 (cx, cy)・半径 (rx, ry)・傾き tilt の楕円の点 */
+const oval = (cx, cy, rx, ry, tilt = 0, n = 36) => Array.from({ length: n }, (_, i) => {
+  const t = (i / n) * PI * 2;
+  const x = Math.cos(t) * rx;
+  const y = Math.sin(t) * ry;
+  return [cx + x * Math.cos(tilt) - y * Math.sin(tilt), cy + x * Math.sin(tilt) + y * Math.cos(tilt)];
+});
+function backDetails(b, { shapeIndex, poly, body, rim, color, metal, detail }) {
+  const u = (body.curves?.scale || 0) / 1000;
+  const [topY] = spans(poly, 0, 0).slice(-1);
+  const holes = [];
+  let belly = null;
+  if (BELLY_CUT.includes(shapeIndex)) {
+    // 下のふくらみの、弾く人の腹に当たる側。外へはみ出さないよう、輪郭の内側に収まるまで小さくする
+    let cut = oval(0.05, topY - 0.15, 0.1, 0.085, -0.5);
+    for (let i = 0; i < 20 && !cut.every(([x, y]) => inside(poly, x * 1.12, y * 1.0)); i++) cut = cut.map(([x, y]) => [x * 0.95 + 0.002, (y - (topY - 0.15)) * 0.95 + (topY - 0.15)]);
+    holes.push(cut);
+    belly = cut;
+  }
+  let cavity = null;
+  if (shapeIndex === 0 && body.curves?.bridge) {
+    const [bx, by, bw, bh] = body.curves.bridge;
+    const y = -(by + bh / 2) * u;
+    cavity = { x: 0, top: y + 0.012, bottom: y - 0.1, half: 0.031 };
+    holes.push([[-cavity.half, cavity.top], [cavity.half, cavity.top], [cavity.half, cavity.bottom], [-cavity.half, cavity.bottom]]);
+  }
+  const z0 = -rim;
+  if (holes.length) {
+    const shape = new THREE.Shape(poly.map(([x, y]) => new THREE.Vector2(x * 0.985, y)));
+    for (const h of holes) shape.holes.push(new THREE.Path(h.map(([x, y]) => new THREE.Vector2(x, y)).reverse()));
+    b.add(new THREE.ExtrudeGeometry(shape, { depth: BACK_LAYER, bevelEnabled: true, bevelSize: 0.0016, bevelThickness: 0.0016, bevelSegments: 1, curveSegments: 6 }).translate(0, 0, z0 - BACK_LAYER - 0.0016), color, { finish: 'body' });
+  }
+  const floor = z0 - 0.0004;
+  if (belly) b.add(flat(new THREE.Shape(belly.map(([x, y]) => new THREE.Vector2(x, y))), floor), darker(color, 0.14), { finish: 'body' }); // 削った面は少し暗く見える
+  if (BOLT_ON.includes(shapeIndex)) { // ネックプレート: 4本のネジと、細い刻印の線
+    const y = topY - 0.02;
+    const plateZ = z0 - (holes.length ? BACK_SURFACE : 0) - 0.0008;
+    b.add(box(0.038, 0.062, 0.0016, V(0, y, plateZ)), metal);
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+      b.add(new THREE.CylinderGeometry(0.0036, 0.0036, 0.0014, 10).rotateX(PI / 2).translate(sx * 0.0115, y + sy * 0.0225, plateZ - 0.0012), darker(metal, 0.22));
+      b.add(box(0.0056, 0.0008, 0.0006, V(sx * 0.0115, y + sy * 0.0225, plateZ - 0.0021)), darker(metal, 0.55));
+    }
+  }
+  if (cavity && detail > 1) { // ふたを外したトレモロの裏: ブロックとスプリング
+    const dark = '#2a1b15';
+    const cx = cavity.x;
+    b.add(box(cavity.half * 2 - 0.002, cavity.top - cavity.bottom - 0.002, 0.0008, V(cx, (cavity.top + cavity.bottom) / 2, floor)), dark);
+    const z = floor - 0.0026;
+    b.add(box(0.05, 0.014, 0.0045, V(cx, cavity.top - 0.012, z)), '#c3c7c6'); // ブロック
+    b.add(box(0.05, 0.009, 0.0045, V(cx, cavity.bottom + 0.008, z)), '#c3c7c6'); // スプリングの爪
+    for (const sx of [-1, 1]) b.add(new THREE.CylinderGeometry(0.0034, 0.0034, 0.0016, 10).rotateX(PI / 2).translate(sx * 0.018, cavity.bottom + 0.008, z - 0.0030), darker(metal, 0.22));
+    const y0 = cavity.top - 0.019;
+    const y1 = cavity.bottom + 0.0125;
+    for (const sx of [-1, 0, 1]) {
+      const pts = [];
+      const coils = 15;
+      for (let i = 0; i <= coils * 8; i++) {
+        const t = i / (coils * 8);
+        const a = t * coils * PI * 2;
+        pts.push(V(cx + sx * 0.013 + Math.sin(a) * 0.0022, lerp(y0, y1, t), z + Math.cos(a) * 0.0022));
+      }
+      b.add(tube(pts, 0.0009, false, 5), '#d4d8dd');
+    }
+  }
+}
+
 /** ギターとベース。bass = true ならネックが長く、弦とつまみが少ない（5弦の形は5本） */
 function stringed(p, bass, detail = 1) {
   const pre = bass ? 'ba' : 'gt';
@@ -1482,6 +1557,7 @@ function stringed(p, bass, detail = 1) {
     b.add(g, '#f4efe2', { finish: 'metal' });
   }
   headStrings(b, posts, { top, front, oneSide: own?.oneSide, xs });
+  if (p.real && !bass) backDetails(b, { shapeIndex: p.gtShape, poly, body, rim, color: edgeColor, metal, detail });
   const m = meshOf(b);
   const scale = bass ? BASS_SCALE : 1;
   if (bass) m.geometry.scale(scale, scale, 1);
