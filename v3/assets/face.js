@@ -529,7 +529,7 @@ async function refresh() {
 /* =========================================================
  *  作成画面
  * ========================================================= */
-const LIKES = ['なし', '犬の散歩', '猫', 'ケーキ', '風呂敷', '寝る', 'コーヒー', 'ラーメン', 'アイス', '読書', 'スマホ', 'カメラ', 'ゲーム機', 'サッカー', '自転車', '花', 'ギター', 'ツイッター', 'デュエルマスターズ'];
+const LIKES = ['なし', '犬の散歩', '猫', 'ケーキ', '風呂敷', '寝る', 'コーヒー', 'ラーメン', 'アイス', '読書', 'スマホ', 'カメラ', 'ゲーム機', 'サッカー', '自転車', '花', 'ギター', 'ツイッター', 'デュエルマスターズ', '紅茶'];
 import { INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, METALS, NECK_SWATCHES, NECK_NAMES, INSTRUMENT_BURST_SWATCHES, instrumentColorSwatches, instrumentColorOrder } from './face_instrument_meta.js';
 
 /** 調整の項目 [キーの後ろ, 名前] */
