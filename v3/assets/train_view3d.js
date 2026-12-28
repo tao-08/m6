@@ -314,10 +314,17 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
   };
   const NOUV = [0, 0, 0, 0, 0, 0, 0, 0];
   /** 4 点の面。col は 1 色か、点ごとの 4 色 */
+  // 屋根の下の暗さ。[から m, まで m, 明るさ]。信濃町の駅と御所トンネル
+  const SHADE = [[2296, 2504, 0.6], [LINE.tunnel[0] + 2, LINE.tunnel[1] - 6, 0.4]];
   const quad = (layer, s, pts, uv, col) => {
     const b = bucket(layer, s);
     const n = b.p.length / 3;
-    pts.forEach((p, k) => { b.p.push(...p); b.c.push(...(Array.isArray(col[0]) ? col[k] : col)); });
+    const k0 = layer === 'glow' ? 1 : (SHADE.find(([a, z]) => s >= a && s < z) || [0, 0, 1])[2];
+    pts.forEach((p, k) => {
+      const c = Array.isArray(col[0]) ? col[k] : col;
+      b.p.push(...p);
+      b.c.push(...(k0 < 1 && c[0] < 1 ? mul(c, k0) : c)); // 灯り（1 以上）は落とさない
+    });
     b.uv.push(...(uv || NOUV));
     b.i.push(n, n + 1, n + 2, n, n + 2, n + 3);
   };
@@ -423,9 +430,11 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
   const outer = curve([[60, 14.5], [300, 11], [500, 10.4], [575, 12.2]]);
   const rx = (q) => 3.8 + 5.7 * smooth(q, LINE.stop - 290, LINE.stop - 240);
   const dim = (s) => mix(0.4, 1, smooth(s, 72, 92)); // 新宿の屋根の下の暗さ
+  const island = (q) => Math.max(0, ...LINE.passing.filter(([, at]) => at > FAR_FROM).map(([, at]) => smooth(q, at - 150, at - 105) * (1 - smooth(q, at + 105, at + 150))));
+  const rx4 = (q) => rx(q) + 8.4 + 4 * island(q); // 4 本目（各駅停車の反対向き）。各駅停車の駅では島式ホームを挟む
   // [どこから, どこまで, x, 高さ, 明るさ]
   const TRACKS = [
-    [START, END, () => 0], [START, 240, rightX], [240, END, (s) => rx(s)], [880, END, (s) => rx(s) + 4.2],
+    [START, END, () => 0], [START, 240, rightX], [240, END, (s) => rx(s)], [880, END, (s) => rx(s) + 4.2], [880, END, rx4],
     [START, 205, () => -5.6], [205, 288, curve([[205, -5.6], [288, 0]])],                 // 左のホームの線路が合流
     [88, 168, curve([[60, 4.4], [168, 0]])],                                              // 右から合流
     [172, 236, curve([[172, 0], [236, 3.8]])],                                            // 右隣への渡り
@@ -737,7 +746,7 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
   for (const x of [-9.4, -8.6]) box('flat', 742, 742.12, x, x + 0.12, -1.7, 7.4, '#b3a58c', { skip: 'uB' });
   for (let y = -1; y < 7.2; y += 0.8) box('fine', 742, 742.1, -9.4, -8.5, y, y + 0.08, '#b3a58c', { skip: 'uB' });
   // 架線。吊るす線のたるみと、縦の細い線
-  const spans = [[0, START, END], [rx, 240, END], [(q) => rx(q) + 4.2, 880, END], [outer, 170, 540], [leftX, 350, 860, drop], [-10.6, 480, 860, drop], [rightX, 112, 240]];
+  const spans = [[0, START, END], [rx, 240, END], [(q) => rx(q) + 4.2, 880, END], [rx4, 880, END], [outer, 170, 540], [leftX, 350, 860, drop], [-10.6, 480, 860, drop], [rightX, 112, 240]];
   spans.forEach(([x, s0, s1, y = () => 0]) => {
     for (let s = s0; s < s1; s += 30) {
       const n = 6;
@@ -832,13 +841,13 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
   const [TUNNEL_IN, TUNNEL_OUT] = LINE.tunnel;
   const open = (q) => q < TUNNEL_IN - 4 || q >= TUNNEL_OUT + 4;
   // 線路の上の覆い。[から m, まで m, 天井の高さ m]。信濃町の駅、四ツ谷の手前、丸ノ内線、四谷見附橋
-  const COVERS = [[2306, 2396, 6.5], [3424, 3452, 6.5], [3494, 3506, 6.7], [3546, 3568, 6.7]];
+  const COVERS = [[2292, 2508, 6.5], [3424, 3452, 6.5], [3494, 3506, 6.7], [3546, 3568, 6.7]];
   const covered = (q) => COVERS.some(([a, b]) => q > a - 3 && q < b + 3);
   const LOOKS = ['office', 'balcony', 'panel', 'glass'];
   const lineside = (list, side) => list.forEach(([a, b, kind, color, h, flower = 0], n) => {
     const s1 = Math.min(b, END);
     if (a >= s1) return;
-    const edge = (q) => (side < 0 ? -5.8 : rx(q) + 9);
+    const edge = (q) => (side < 0 ? -5.8 : rx4(q) + 4.6);
     if (kind === 'wall' || kind === 'behind') {
       const top = kind === 'wall' ? h : 3;
       ribbon('concrete', a, s1, (q) => [edge(q), GROUND], (q) => [edge(q), top], rgb(kind === 'wall' ? color : '#8d8b84'), { ul: 9, step: 8 });
@@ -846,7 +855,7 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
       weeds(a, s1, (q) => edge(q) - side * 2.2, (q) => edge(q) - side * 0.5, Math.floor((s1 - a) / 9), 0.8);
     }
     if (kind === 'grove') { // 線路ぎわの草と、茂った木の斜面。flower は黄色い花の割合
-      const far = (q) => (side < 0 ? -3.4 : rx(q) + (q > TUNNEL_OUT ? 7.6 : 7));
+      const far = (q) => (side < 0 ? -3.4 : rx4(q) + (q > TUNNEL_OUT ? 3.4 : 2.8));
       const shade = (k) => mul(rgb(color), k);
       ribbon('ballast', a + 0.37, s1, (q) => [far(q), GROUND + 0.04], (q) => [far(q) + side * 3, 0.5], shade(1.5), { ul: 2.6, step: 10 }); // 砂利の絵を緑にして草地に見せる。始まりは切りのよい位置を避ける
       ribbon('ballast', a + 0.37, s1, (q) => [far(q) + side * 3, 0.5], (q) => [far(q) + side * 9, h * 0.42], shade(1.2), { uw: 2, ul: 2.6, step: 10 });
@@ -967,7 +976,7 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
   }
   // 線路をまたぐ橋。[手前 m, 奥行き m, 桁の下 m, 桁の高さ m, 色]
   [[1985, 12, 6.6, 1.9, '#9aa5ab'], [2090, 6, 6.4, 1.3, '#a9b2b7'], [3012, 9, 6.2, 1.9, '#2fa4e4']].forEach(([q, deep, y, h, c]) => {
-    const right = rx(q) + 8.4;
+    const right = rx4(q) + 3.4;
     const [x0, x1] = [-22, right + 16];
     for (const x of [-5.4, right]) box('concrete', q + 0.6, q + deep - 0.6, x - 0.6, x + 0.6, GROUND, y, '#aaa79d', { u: 5, v: 6, skip: 'uB' });
     box('flat', q, q + deep, x0, x1, y, y + h, c, { skip: '' });
@@ -988,6 +997,10 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
     for (const k of [0.5, 1]) box('fine', a - 0.2, a - 0.12, x0 - 12, x1, y + 1.8 + k, y + 1.87 + k, '#d5d9d8', { skip: 'uB' });
     for (let q = a + 1.5; q < b; q += 4.5) box('flat', q, q + 0.35, x0 - 2, x1, y - 0.35, y, '#4a4d50', { skip: 'tB' });
     ribbon('concrete', a, b, [x0, GROUND], [x0, y], rgb(n === 1 ? '#77756f' : '#55565a'), { ul: 9 });
+    if (!n) { // 信濃町は右も壁で、天井の灯りだけで明るい
+      ribbon('concrete', a, b, (q) => [rx4(q) + 3, GROUND], (q) => [rx4(q) + 3, y], rgb('#8d8a84'), { ul: 9 });
+      for (let q = a + 4; q < b - 3; q += 9) for (const x of [1.9, rx(q) + 6.3]) { box('flat', q, q + 2.6, x, x + 0.18, y - 0.45, y - 0.38, [1.1, 1.08, 0.98], { skip: 'B' }); glow(q + 1.3, x, y - 0.45, 0.7, [0.34, 0.32, 0.26]); }
+    }
     for (let q = a + 0.4; q < b - 0.5; q += n ? 6 : 9) {
       const mid = rx(q) - (n === 1 ? 2.2 : -2.1);
       if (n < 2) box('flat', q, q + 0.5, mid - 0.22, mid + 0.22, GROUND, y - 0.35, n ? '#d2d3cb' : '#6d7073', { skip: 'tuB' });
@@ -1010,8 +1023,8 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
   // 架線の柱。信濃町までは丸い管、その先は組んだ梁
   for (let q = 990; q < END; q += 42) {
     if (!open(q) || covered(q)) continue;
-    if (q < 2200 || q > LINE.stop - 130) hoop(q, -2.75, rx(q) + 6.9, true, 7);
-    else truss(q, -3.4, rx(q) + 6.6, [0, rx(q), rx(q) + 4.2], '#a3afb5', 6.9);
+    if (q < 2200 || q > LINE.stop - 130) hoop(q, -2.75, rx4(q) + 2.9, true, 7);
+    else truss(q, -3.4, rx4(q) + 2.4, [0, rx(q), rx(q) + 4.2, rx4(q)], '#a3afb5', 6.9);
   }
   for (let q = 970; q < END; q += 37) if (open(q)) box('fine', q, q + 0.7, 1.7, 2.1, GROUND, 0.05, '#c9c8c0', { skip: 'uB' });
 
@@ -1055,7 +1068,7 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
     const front = TUNNEL_IN;
     const wall = '#a39d90';
     let left = -40;
-    for (const x of [-5.6, 0, 3.8, 8]) { // 上の丸い坑口。隣の線の奥は闇
+    for (const x of [-5.6, 0, 3.8, 8, 12.2]) { // 上の丸い坑口。隣の線の奥は闇
       const [a, b] = [x - 1.75, x + 1.75];
       const arch = (k) => { const w = k / 8 * Math.PI; return [x - Math.cos(w) * 1.75, 3.7 + Math.sin(w) * 1.75]; };
       box('concrete', front, front + 1.2, left, a, GROUND, 5.6, wall, { u: 6, v: 5, skip: 'B' });

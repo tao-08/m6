@@ -64,6 +64,8 @@ const trainView = (g, LINE) => {
   const rx = (s) => 4.2 + 5.3 * Math.max(0, Math.min(1, Math.max((230 - s) / 80, (s - 3425) / 30)));
   const shade = (hex, k) => '#' + [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k))).toString(16).padStart(2, '0')).join('');
 
+  /** 4 本目の線路（各駅停車の反対向き）。各駅停車の駅では島式ホームを挟んで外へ */
+  const rx4 = (s) => rx(s) + 8.4 + 4 * Math.max(0, ...LINE.passing.map(([, p]) => Math.min(1, (150 - Math.abs(s - p)) / 45)));
   // ---- 遠いものほど空の色に寄せる ----
   const cache = new Map();
   const fog = (hex, z) => {
@@ -181,11 +183,11 @@ const trainView = (g, LINE) => {
     const steel = fog('#6f767e', z);
     box(steel, -3.3, 0, z, 0.22, 6.8);
     const r = rx(pos + z);
-    const right = r + 6.7;
+    const right = rx4(pos + z) + 2.5;
     box(steel, right, 0, z, 0.22, 6.8);
     box(steel, (right - 3.3) / 2, 6.3, z, right + 3.3, 0.16);
     box(steel, (right - 3.3) / 2, 6.75, z, right + 3.3, 0.08);
-    [0, r, r + 4.2].forEach((x) => box(steel, x, 5.3, z, 0.08, 1));
+    [0, r, r + 4.2, rx4(pos + z)].forEach((x) => box(steel, x, 5.3, z, 0.08, 1));
   }
 
   function signal(z) {
@@ -275,7 +277,7 @@ const trainView = (g, LINE) => {
   }
 
   function bridge(color, z) {
-    const r = rx(pos + z) + 7;
+    const r = rx4(pos + z) + 3;
     box(fog(shade(color, 0.7), z), -4.2, 0, z, 0.8, 6);
     box(fog(shade(color, 0.7), z), r, 0, z, 0.8, 6);
     box(fog(color, z), (r - 16) / 2, 6, z, r + 24, 1.4);
@@ -298,7 +300,7 @@ const trainView = (g, LINE) => {
   }
 
   function wires(to) {
-    [() => 0, rx, (s) => rx(s) + 4.2].forEach((x) => {
+    [() => 0, rx, (s) => rx(s) + 4.2, rx4].forEach((x) => {
       const zs = span(3, to);
       g.strokeStyle = 'rgba(45,48,55,.55)';
       g.lineWidth = 1;
@@ -362,7 +364,7 @@ const trainView = (g, LINE) => {
         const [, , kind, color, h] = zone;
         // 線路側の端。右は各駅停車の線路の外（代々木〜信濃町の駅はホームの分も空ける）
         const platform = side > 0 && LINE.passing.some(([, p]) => Math.abs(s - p) < 110);
-        const x = side < 0 ? (s < 240 || s > 3420 ? -8.5 : -10) : rx(s) + 4.2 + (platform ? 9 : 4);
+        const x = side < 0 ? (s < 240 || s > 3420 ? -8.5 : -10) : rx4(s) + (platform ? 2 : 4);
         const seed = k * 14 + (side < 0 ? 1 : 2);
         const solid = (dist, hex, y1, y2) => {
           if (end > 2) things.push([Math.max(2, end), () => wall(fog(hex, z), x + side * dist, y1, y2, z, end)]);
@@ -390,7 +392,7 @@ const trainView = (g, LINE) => {
       const cover = zoneAt(COVERS, s);
       if (cover && end > 2) {
         things.push([Math.max(2, z), () => {
-          strip(cover[2], -7, (d) => rx(pos + d) + 8, 6, z, end);
+          strip(cover[2], -7, (d) => rx4(pos + d) + 3, 6, z, end);
           if (z > 2) {
             box(fog(shade(cover[2], 0.8), z), -5.5, 0, z, 0.6, 6);
             box(fog(shade(cover[2], 0.8), z), (rx(s) + 1) / 2, 5.6, z, rx(s) + 15, 0.4);
@@ -459,6 +461,7 @@ const trainView = (g, LINE) => {
     strip(ground, -60, 60, -0.02, 0, FAR);
     // 目印は遠くからでも見える
     [[at(127), glassTower, 450], [at(62), tower, 750]].forEach(([s, fn, reach]) => { const z = s - pos; if (z > 8 && z < reach && z < hidden) fn(z); });
+    track((z) => rx4(pos + z), FAR, 35);
     track((z) => rx(pos + z) + 4.2, FAR, 45);
     track((z) => rx(pos + z), FAR, 55);
     track(0, FAR, 70);
@@ -488,7 +491,7 @@ const trainView = (g, LINE) => {
     const platforms = [
       [LINE.from, -20, 150, () => 2, () => rx(0) - 2, true], [LINE.from, -20, 130, () => -6, () => -10.5, false],
       [LINE.to, LINE.stop - 250, LINE.stop + 14, () => 2, () => rx(LINE.stop) - 2, true],
-      ...LINE.passing.map(([name, s]) => [name, s - 100, s + 100, () => rx(s) + 6.2, () => rx(s) + 10.8, false]),
+      ...LINE.passing.map(([name, s]) => [name, s - 100, s + 100, () => rx(s) + 5.9, () => rx(s) + 10.75, true]),
     ];
     platforms.forEach(([name, from, to, edge, back, island]) => {
       if (to > pos) things.push([Math.max(2.1, from - pos), () => station(name, from, to, edge(), back(), island)]);
