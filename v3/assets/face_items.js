@@ -1573,6 +1573,15 @@ export function createCoffee() {
   b.add(new THREE.TorusGeometry(0.04, 0.012, 6, 12).translate(0.086, 0, 0), '#f6f1ea');
   return meshOf(b);
 }
+/** 紅茶。ソーサー付きのカップ（手に持つときは saucer = false） */
+export function createTea(saucer = true) {
+  const b = builder();
+  b.add(new THREE.CylinderGeometry(0.06, 0.036, 0.075, 16), '#fbf7f0');
+  b.add(new THREE.CylinderGeometry(0.052, 0.052, 0.004, 16).translate(0, 0.037, 0), '#b8591f');
+  b.add(new THREE.TorusGeometry(0.026, 0.008, 6, 12).translate(0.066, 0.002, 0), '#fbf7f0');
+  if (saucer) b.add(new THREE.CylinderGeometry(0.1, 0.075, 0.012, 20).translate(0, -0.046, 0), '#fbf7f0');
+  return meshOf(b);
+}
 /** ひらいた本。紙の面が +z、原点は中央 */
 export function createBook() {
   const b = builder();
