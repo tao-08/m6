@@ -28,6 +28,7 @@ const NANPURE_LEVELS = [
     5 => ['name' => '鬼むず',     'clues' => 22, 'min_tier' => NANPURE_TIER_FISH,   'max_tier' => NANPURE_TIER_CONTRADICTION, 'par' => 900, 'ref' => 25000],
     6 => ['name' => 'スーパーアルティメットエキスパート', 'clues' => 17, 'min_tier' => NANPURE_TIER_FISH, 'max_tier' => NANPURE_TIER_GUESS, 'par' => 1500, 'ref' => 60000, 'requires' => 5],
 ];
+const NANPURE_CLUE_MARGIN = 2; // 目安のヒント数を、ここまでは超えてよい
 const NANPURE_LIVES = 3;
 const NANPURE_HEART_PERCENT = 10; // 残ったハート1個ごとに点数に足す割合
 const NANPURE_PERFECT_PERCENT = 35; // ノーミスのときだけ、合計でこの割合を足す
@@ -136,11 +137,12 @@ function nanpure_generate(int $clues, ?int $level = null): array
     }
 
     ['min_tier' => $minTier, 'max_tier' => $maxTier] = NANPURE_LEVELS[$level];
-    $maxTries = $level <= 2 ? 40 : 60;
-    $deadline = microtime(true) + 1.5;
+    $maxTries = $level <= 2 ? 40 : 300;
+    $deadline = microtime(true) + 4; // 遅いサーバーでも届くように長めに取る。ふつうは 1 秒もかからない
     $digFloor = $level === 1 ? $clues : max(20, $clues - 12);
     $best = null;
     $bestRank = null;
+    $leastExcess = 81;
 
     for ($try = 0; $try < $maxTries && microtime(true) < $deadline; $try++) {
         $solution = null;
@@ -174,10 +176,15 @@ function nanpure_generate(int $clues, ?int $level = null): array
                 $puzzle[$i] = $n;
             }
         }
+        // 空けきれずヒントが多く残った盤は選ばない。時間切れのときの控えとして、いちばん少ないものだけを残す
+        $excess = max(0, $left - $clues - NANPURE_CLUE_MARGIN);
+        if ($excess > 0 && $excess >= $leastExcess) {
+            continue;
+        }
         if (!$checked) {
             $tier = nanpure_rate($puzzle, $maxTier);
         }
-        if ($tier >= $minTier && $tier <= $maxTier) {
+        if ($excess === 0 && $tier >= $minTier && $tier <= $maxTier) {
             return [$puzzle, $solution];
         }
         $over = $tier > $maxTier ? 1 : 0;
@@ -185,6 +192,9 @@ function nanpure_generate(int $clues, ?int $level = null): array
         $rank = [$over, $dist, abs($left - $clues)];
         if ($bestRank === null || $rank < $bestRank) {
             [$best, $bestRank] = [[$puzzle, $solution], $rank];
+        }
+        if ($over === 0) {
+            $leastExcess = min($leastExcess, $excess);
         }
     }
     return $best;

@@ -25,7 +25,7 @@ foreach (NANPURE_LEVELS as $level => $lv) {
     $found = null;
     check("問題: 難しさ $level は正しい盤で、答えが1つ", [$ok, nanpure_solve($puzzle, 2, $found), $found === $solution], [true, 1, true]);
     // 鬼むず（24 個）は届かないことがあるので、少しの超過は許す
-    check("問題: 難しさ $level の空き", count(array_filter($puzzle)) <= $lv['clues'] + 2, true);
+    check("問題: 難しさ $level の空き", count(array_filter($puzzle)) <= $lv['clues'] + NANPURE_CLUE_MARGIN, true);
     $tier = nanpure_rate($puzzle, $lv['max_tier']);
     check("問題: 難しさ $level の手筋は上限以下", $tier <= $lv['max_tier'], true);
     if ($level === 6) {
