@@ -7,7 +7,14 @@
 set -euo pipefail
 
 dir="${1:?フォルダを指定してください}"
-esbuild="${ESBUILD:-npx --yes esbuild@0.25.10}"
+# esbuild は最初に一度だけ入れて使い回す（ファイルごとに npx を起動すると 1分ほど余計にかかる）
+esbuild="${ESBUILD:-}"
+if [ -z "$esbuild" ]; then
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "$tmp"' EXIT
+  npm install --prefix "$tmp" --no-save --no-audit --no-fund --silent esbuild@0.25.10
+  esbuild="$tmp/node_modules/.bin/esbuild"
+fi
 
 before=0
 after=0
