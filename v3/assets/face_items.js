@@ -1090,6 +1090,7 @@ const LES_PAUL = 2;
 const GOLD_TOP = 20; // gtColor の番号
 const MAHOGANY = '#85381a';
 const HEAD_JOIN = 0.04; // ヘッドの裏へつなぐ長さ
+const GUARD_DROP = 0.0073; // リアルでピックガードの上の面を下げる深さ（厚みは約3mmになる）
 const BACK_LAYER = 0.009; // 裏の盛り（削りの深さ）
 const SCULPTED_THICKNESS = 0.049; // ストラトなどの胴の厚み。弦長 648mm の比で 45mm
 const FOREARM_DEPTH = 0.013; // 表の肘の削りの深さ（縁で約12mm）
@@ -1279,6 +1280,33 @@ function lesPaulBack(b, { poly, body, rim, front, neckHalf, joint, color, metal 
   if (py !== undefined) b.add(sphere(V(px, py + 0.006, 0), 0.01, 0.01, 0.01, 8, 6), metal);
 }
 
+/** リアルのつまみ。断面 [半径の倍率, 高さ] を回して作る。z = 底の高さ */
+const KNOBS = {
+  skirt: [[1.18, 0], [1.18, 0.0028], [0.9, 0.0046], [0.8, 0.0152], [0.68, 0.0176], [0, 0.018]],
+  hat: [[1.12, 0], [1.14, 0.002], [0.88, 0.0052], [0.76, 0.0105], [0.84, 0.0162], [0.7, 0.018], [0, 0.018]],
+  knurled: [[1, 0], [1, 0.0022], [0.98, 0.0036], [0.98, 0.0148], [0.86, 0.0176], [0, 0.018]],
+};
+function realKnob(b, { kind, x, y, z, r, size, color, cap, line }) {
+  const knurl = kind === 'knurled';
+  let g = new THREE.LatheGeometry(KNOBS[kind].map(([w, h]) => new THREE.Vector2(w * r, h)), knurl ? 44 : 32);
+  if (knurl) { // 側面の半径を1つおきに引っ込めて、縦の刻みにする
+    const at = g.attributes.position;
+    for (let i = 0; i < at.count; i++) {
+      const row = i % KNOBS.knurled.length;
+      if ((row === 2 || row === 3) && Math.floor(i / KNOBS.knurled.length) % 2) { at.setX(i, at.getX(i) * 0.91); at.setZ(i, at.getZ(i) * 0.91); }
+    }
+    g = g.toNonIndexed();
+    g.computeVertexNormals();
+  }
+  b.add(g.rotateX(PI / 2).translate(x, y, z), color);
+  const top = z + 0.0182;
+  b.add(circle(r * Math.min(size, 0.66), x, y, top, 24), cap);
+  if (line) b.add(new THREE.PlaneGeometry(r * 0.1, r * 0.55).translate(0, r * 0.3, 0).rotateZ(0.5).translate(x, y, top + 0.0004), line);
+  if (kind === 'skirt') { // 裾の目盛り
+    for (let i = 0; i < 11; i++) b.add(new THREE.PlaneGeometry(r * 0.055, r * 0.17).translate(0, r * 1.03, 0.0043).rotateZ((i - 5) * 0.48).translate(x, y, z), '#4a4a50');
+  }
+}
+
 /** リアルのネックの裏。指板の下を、丸みのある D 形の断面でつなぐ。wide(y) = 幅、top と low = 両端の高さ、z = 指板の下の面 */
 function roundNeck(wide, low, high, z, deep, sides = 12, steps = 1) { // deep は厚み。高さで変えるときは関数と分割数を渡す
   const ring = (y) => Array.from({ length: sides + 1 }, (_, i) => {
@@ -1458,6 +1486,8 @@ function stringed(p, bass, detail = 1) {
   const guard = p[`${pre}Guard`];
   const guardPaint = PICKGUARDS[p[`${pre}GuardColor`]] || metal;
   let guardArea = []; // ピックガードの輪郭
+  const overGuard = (x, y) => guardArea.length > 0 && spans(guardArea, 0, x).filter((v) => v < y).length % 2 === 1;
+  const guardFrom = b.size();
   if (guard) {
     // 曲線の形の大・小は絵の曲線のまま使う。ほかは点を胴の内側へ寄せる
     const curve = body.curves && (guard === 2 ? body.curves.guardLarge : guard === 1 ? body.curves.guardSmall : null);
@@ -1483,6 +1513,7 @@ function stringed(p, bass, detail = 1) {
       b.add(band(rimline(), 0.0015, front + 0.0121), '#2b2b30');
     }
   }
+  if (p.real) b.shift(guardFrom, (y, z) => (z - front > 0.004 ? GUARD_DROP : 0)); // ピックガードは実物に近い厚みにする
   const lg = (guard === 2 && body.curves?.largeGuard) || (guard === 1 && body.curves?.smallGuard);
   const c = lg ? { ...body.curves, ...lg } : body.curves;
   const u = c ? c.scale / 1000 : 0;
@@ -1498,14 +1529,22 @@ function stringed(p, bass, detail = 1) {
   const look = c?.knobLook; // 実物の大きさで描くつまみ。top = 上の面の色（'metal' は金具の色）、size = その大きさ、line = 目印の線の色
   /** リアルのつまみを、下の面（ピックガード・金具の板・胴）まで下ろす深さ */
   const knobDrop = (x, y) => {
-    const on = guardArea.length && spans(guardArea, 0, x).filter((v) => v < y).length % 2 === 1;
+    const on = overGuard(x, y);
     const plate = c?.plates ? 0.0135 : c?.control ? (c.controlTop ? 0.014 : 0.01) : body.control || c?.controlPath ? 0.012 : null;
-    const under = on ? front + 0.0105 : plate !== null ? front + plate : plainHeight(x, y);
+    const under = on ? front + 0.0105 - GUARD_DROP : plate !== null ? front + plate : plainHeight(x, y);
     return Math.max(0, front + 0.013 - under + 0.0004);
   };
   for (const [x, y, r] of knobs) {
     const knobFrom = b.size();
     const lower = () => { if (p.real) { const d = knobDrop(x, y); b.shift(knobFrom, () => d); } };
+    if (p.real && detail > 1) { // 実物の形。ストラトは裾の広い樹脂、色の指定が無いものは刻みの付いた金属、ほかは帽子の形
+      const hex = (look ? c.knobColor : c?.knobColor) || metal;
+      const kind = hex === metal ? 'knurled' : !bass && p.gtShape === 0 ? 'skirt' : 'hat';
+      const cap = look ? (look.top === 'metal' ? darker(metal, 0.18) : look.top) : c?.knobTop ? metal : DARK;
+      realKnob(b, { kind, x, y, z: front + 0.013, r: look ? r : 0.016, size: look?.size ?? 0.5, color: hex, cap, line: look?.line });
+      lower();
+      continue;
+    }
     if (look) {
       const round = detail > 1 ? 18 : 8;
       b.add(new THREE.CylinderGeometry(r * 0.94, r, 0.018, round, 1, true).rotateX(PI / 2).translate(x, y, front + 0.022), c.knobColor || metal);
@@ -1542,12 +1581,6 @@ function stringed(p, bass, detail = 1) {
   }
   // ピックアップ
   const frame = body.frame || metal;
-  // リアルは薄くする。ピックガードがあればその上の出っぱりを半分に、無ければ胴の面まで下ろす
-  const pickupZ = (z) => {
-    if (!p.real) return z;
-    if (guard) return z - front <= 0.0105 ? z : front + 0.0105 + (z - front - 0.0105) * 0.5;
-    return z - front <= 0.0082 ? Math.min(z, front + 0.001) : front + 0.001 + (z - front - 0.008) * 0.6;
-  };
   const pickupFrom = b.size();
   for (const [kind, y, x = 0, wide, tall, angle, pole = 0] of pickups) { // pole = 磁石の列を中央から上へずらす量
     const put = (w, h, c, z, dy = 0, turn = 0) => b.add(box(w, h, 0.008).rotateZ(turn).translate(x, y + dy, front + z), c);
@@ -1634,15 +1667,16 @@ function stringed(p, bass, detail = 1) {
     if (kind === 'big') { put(0.13, 0.072, metal, 0.012); put(0.11, 0.05, DARK, 0.016); }
     if (kind === 'soap') put(0.11, 0.036, DARK, 0.015);
   }
-  if (p.real) b.shift(pickupFrom, (y, z) => z - pickupZ(z));
+  // 薄くしたピックガードに合わせて、ピックアップも下ろす（耳は胴の面に残す）
+  if (p.real) b.shift(pickupFrom, (y, z) => (z - front > 0.006 ? GUARD_DROP : 0));
+  const onGuardFrom = b.size();
   if (c?.control) capsule(c.control, 0.01, front + (c.controlTop ? 0.004 : 0), metal);
   if (c?.controlPath) b.add(new THREE.ExtrudeGeometry(curveShape(c.controlPath, c.scale), { depth: 0.01, bevelEnabled: false, curveSegments: detail > 1 ? 14 : 5 }).translate(0, 0, front + 0.002), metal);
   // 細かい部品は数が多いので、厚みのない面で置く（スマートフォンでも重くしない）
   const flatBox = ([x, y, w, h], z, hex) => b.add(new THREE.PlaneGeometry(w * u, h * u).translate((x + w / 2) * u, -(y + h / 2) * u, z), hex);
   // ネジは楽器シミュレーターで選んだときだけ。保存する項目ではない
   for (const [x, y, raw] of p.screws && detail > 1 ? screwsOf(p, bass) : []) {
-    const onPickup = p.real && (raw === SCREW_Z.pickup || raw === SCREW_Z.pickupLow);
-    const z = onPickup ? pickupZ(front + raw) - front + 0.0004 : raw;
+    const z = p.real && raw === SCREW_Z.pickup ? raw - GUARD_DROP : raw; // ピックアップのネジは上で下ろした分だけ下げる
     b.add(circle(3.1 * u, x * u, -y * u, front + z, 8), darker(metal, 0.22));
     flatBox([x - 2.1, y - 0.45, 4.2, 0.9], front + z + 0.0004, darker(metal, 0.5));
   }
@@ -1689,6 +1723,8 @@ function stringed(p, bass, detail = 1) {
       b.add(circle(hr * u, hx * u, -hy * u, front + 0.0042, 14), DARK);
     } else b.add(circle(ry * 0.45, x, y, front + (c?.controlPath || c?.plates ? 0.0135 : 0.005) + onPlate, 10), DARK);
   }
+  // ピックガードの上の部品（ネジ・切り替えなど）も一緒に下ろす
+  if (p.real) b.shift(onGuardFrom, (y, z, x) => (z - front > 0.006 && overGuard(x, y) ? GUARD_DROP : 0));
   // ブリッジと弦を留める所。アームを付けるときは置き換える
   const middle = spans(poly, 0, 0.001);
   const low = middle.length ? middle[0] : bridge - 0.08;
