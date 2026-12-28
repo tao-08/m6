@@ -1125,11 +1125,12 @@ function springBay(body) {
   const y = -(by + bh / 2) * u;
   return { x0: -0.035, x1: 0.035, y0: y - 0.014, y1: y + 0.098 }; // ブロックはブリッジの下、スプリングはネックの側へ伸びる
 }
+const HEEL_EDGE = 0.45; // ヒールの脇は、プレートが乗るように縁の丸みを小さくする
 const neckPlate = (pre) => (pre === 'ba' ? [0.06, 0.078] : [0.056, 0.068]);
 /** ボルトオンのヒール: 胴からネックの裏へ伸びる舌の寸法。flat はそのまわりで腹の削りを止める割合 */
 function heelOf(poly, pre, neckHalf) {
-  const [pw, ph] = neckPlate(pre);
-  const half = Math.max(neckHalf + 0.003, pw / 2 + 0.0065);
+  const [, ph] = neckPlate(pre);
+  const half = neckHalf; // ネックの横面と面をそろえる
   const end = Math.max(...Array.from({ length: 9 }, (_, i) => spans(poly, 0, half * (i / 4 - 1) * 0.98).at(-1) ?? -Infinity)); // 胴がネックの脇で一番上まで来る高さ
   const foot = end - ph - 0.012;
   const flat = (x, y) => smooth(Math.hypot(Math.max(Math.abs(x) - half - 0.014, 0), Math.max(foot - y, 0)) / 0.06);
@@ -1140,8 +1141,8 @@ function heelOf(poly, pre, neckHalf) {
  * gap はもとの付け根、tab は置きかえた点（どちらも同じ向き）
  */
 function heelOutline(points, { half, end }, flare) {
-  const [round, fillet] = [0.013, 0.02];
-  const side = half - flare / 2; // 縁の丸みの分だけ内側に置く
+  const [round, fillet] = [0.008, 0.02];
+  const side = half - flare * HEEL_EDGE; // 縁の丸みの分だけ内側に置く
   const reach = side + fillet;
   const n = points.length;
   const crossing = (x) => { // 縦線 x と輪郭が、一番上で交わる辺
@@ -1178,7 +1179,7 @@ function heelOutline(points, { half, end }, flare) {
     const tab = [...flank(from.at, s), ...flank(to.at, -s).reverse()];
     const rest = [];
     for (let i = (to.i + 1) % n; i !== (from.i + 1) % n; i = (i + 1) % n) rest.push(points[i]);
-    return { back: [...tab, ...rest], front: [from.at, ...gap, to.at, ...rest], gap: [from.at, ...gap, to.at], tab };
+    return { side, back: [...tab, ...rest], front: [from.at, ...gap, to.at, ...rest], gap: [from.at, ...gap, to.at], tab };
   }
   return null;
 }
@@ -1203,7 +1204,8 @@ function backDetails(b, { pre, shapeIndex, poly, body, rim, front, neckHalf, col
   }
   const flatBack = z0 - (contour || bay ? BACK_LAYER : 0);
   if (bolted) { // 4本ネジのプレート
-    const [pw, ph] = neckPlate(pre);
+    const [wide, ph] = neckPlate(pre);
+    const pw = Math.min(wide, heel.half * 1.76); // 実物と同じく、ネックより少し細い
     const y = heel.end - ph / 2 - 0.005;
     const cr = 0.006; // 角の丸み（約5mm）
     const [hw, hh] = [pw / 2 - cr, ph / 2 - cr];
@@ -1269,8 +1271,12 @@ function shell(b, outlinePoints, { flare, thick, depth, rim, drop, segments, col
     if (v.lengthSq() > 2) v.multiplyScalar(Math.sqrt(2 / v.lengthSq()));
     return v;
   });
+  const inside = belly ? 0.009 : 0; // 裏の丸みが輪郭より内側へ入る幅
   const paint = new THREE.Color(color);
   const tongue = new Set(heel?.tab);
+  /** 縁の丸みの大きさの割合。舌の脇は小さくして、胴の縁へなめらかに戻す */
+  const soft = (p) => (tongue.has(p) ? lerp(HEEL_EDGE, 1, smooth((Math.abs(p.x) - heel.side) / 0.02)) : 1);
+  const dip = (p) => inside * smooth((soft(p) - HEEL_EDGE) / (1 - HEEL_EDGE));
   /** 舌の上の面の高さ。ネックの裏で平らになり、胴へ向かって表の高さに戻る */
   const level = (p) => lerp(heel.floor, rim, smooth((Math.abs(p.x) - heel.half) / 0.016));
   const sill = (p) => (tongue.has(p) ? level(p) : Infinity);
@@ -1279,21 +1285,21 @@ function shell(b, outlinePoints, { flare, thick, depth, rim, drop, segments, col
   const normal = [];
   /** 輪を1本足す。offset = 輪郭から外へ出る幅。z と色は点ごと。tilt(p) = 断面の法線 [外向き, 前向き] */
   const ring = (offset, z, tilt, hue = () => paint) => pts.forEach((p, i) => {
-    const x = p.x + miters[i].x * offset;
-    const y = p.y + miters[i].y * offset;
+    const out2 = typeof offset === 'function' ? offset(p) : offset;
+    const x = p.x + miters[i].x * out2;
+    const y = p.y + miters[i].y * out2;
     position.push(x, y, z(x, y, p));
     colors.push(hue(x, y, p));
     const [out, up] = tilt(p);
     const l = Math.hypot(out, up) * (miters[i].length() || 1);
     normal.push(miters[i].x * out / l, miters[i].y * out / l, up / Math.hypot(out, up));
   });
-  for (let k = 0; k <= segments; k++) { const t = (k / segments) * PI / 2; ring(flare * Math.sin(t), (x, y, p) => Math.min(depth / 2 + thick * Math.cos(t) - (drop ? drop(p.x, p.y) : 0), sill(p)), () => [Math.sin(t) / flare, Math.cos(t) / thick]); }
-  const inside = belly ? 0.009 : 0; // 裏の丸みが輪郭より内側へ入る幅
+  for (let k = 0; k <= segments; k++) { const t = (k / segments) * PI / 2; ring((p) => flare * soft(p) * Math.sin(t), (x, y, p) => Math.min(depth / 2 + thick * Math.cos(t) - (drop ? drop(p.x, p.y) : 0), sill(p)), () => [Math.sin(t) / flare, Math.cos(t) / thick]); }
   const round = belly ? segments * 2 : segments;
   for (let k = 0; k <= round; k++) {
     const t = (k / round) * PI / 2;
     const layer = (p) => (belly ? BACK_LAYER * (1 - belly(p.x, p.y)) : 0);
-    ring(flare - (flare + inside) * (1 - Math.cos(t)), (x, y, p) => -depth / 2 - (thick + layer(p)) * Math.sin(t), (p) => [Math.cos(t) / (flare + inside), -Math.sin(t) / (thick + layer(p))],
+    ring((p) => flare * soft(p) - (flare * soft(p) + dip(p)) * (1 - Math.cos(t)), (x, y, p) => -depth / 2 - (thick + layer(p)) * Math.sin(t), (p) => [Math.cos(t) / (flare + inside), -Math.sin(t) / (thick + layer(p))],
       backColor ? (x, y, p) => backColor(p.x, p.y).multiplyScalar(1 - 0.3 * (belly ? belly(p.x, p.y) * Math.sin(t) : 0)) : (x, y, p) => paint.clone().multiplyScalar(1 - 0.3 * (belly ? belly(p.x, p.y) * Math.sin(t) : 0)));
   }
   const rings = position.length / 3 / n;
@@ -1328,7 +1334,7 @@ function shell(b, outlinePoints, { flare, thick, depth, rim, drop, segments, col
     make(heel.gap.flatMap((p) => [p.x, p.y, level(p), p.x, p.y, rim]), heel.gap.flatMap(() => [paint, paint]), heel.gap.slice(1).flatMap((_, i) => [i * 2, i * 2 + 2, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 1]));
   }
   if (!belly) cap(-rim, false);
-  return pts.map((p, i) => [p.x - miters[i].x * inside, p.y - miters[i].y * inside]);
+  return pts.map((p, i) => [p.x - miters[i].x * dip(p), p.y - miters[i].y * dip(p)]);
 }
 
 /** レスポールの裏: ヒールの先の半月、丸いふた（切り替え）、大きいふた（つまみ）、上の縁のストラップの留め具 */
@@ -1378,17 +1384,19 @@ function realKnob(b, { kind, x, y, z, r, size, color, cap, line }) {
 }
 
 /** リアルのネックの裏。指板の下を、丸みのある D 形の断面でつなぐ。wide(y) = 幅、top と low = 両端の高さ、z = 指板の下の面 */
-function roundNeck(wide, low, high, z, deep, sides = 12, steps = 1) { // deep は厚み。高さで変えるときは関数と分割数を渡す
+function roundNeck(wide, low, high, z, deep, sides = 12, steps = 1, square = () => 0) { // deep は厚み。高さで変えるときは関数と分割数を渡す。square は断面の角ばり 0〜1
   const ring = (y) => Array.from({ length: sides + 1 }, (_, i) => {
     const a = (i / sides) * PI;
     const c = Math.cos(a);
-    return [Math.sign(c) * Math.abs(c) ** 0.8 * wide(y) / 2, y, z - (typeof deep === 'function' ? deep(y) : deep) * Math.sin(a) ** 0.6];
+    const q = square(y);
+    return [Math.sign(c) * Math.abs(c) ** lerp(0.8, 0.02, q) * wide(y) / 2, y, z - (typeof deep === 'function' ? deep(y) : deep) * Math.sin(a) ** lerp(0.6, 0.02, q)];
   });
   const rings = Array.from({ length: steps + 1 }, (_, i) => ring(lerp(low, high, i / steps)));
   const list = [];
   for (let k = 0; k < steps; k++) {
     const [a, c] = [rings[k], rings[k + 1]];
-    for (let i = 0; i < sides; i++) list.push(...a[i], ...c[i + 1], ...c[i], ...a[i], ...a[i + 1], ...c[i + 1]);
+      for (let i = 0; i < sides; i++) list.push(...a[i], ...c[i + 1], ...c[i], ...a[i], ...a[i + 1], ...c[i + 1]);
+    list.push(...a[0], ...c[0], ...c[sides], ...a[0], ...c[sides], ...a[sides]); // 表
   }
   for (const r of [rings[0], rings[steps]]) for (let i = 1; i < sides; i++) list.push(...r[0], ...r[i], ...r[i + 1]);
   const g = new THREE.BufferGeometry();
@@ -1463,15 +1471,21 @@ function stringed(p, bass, detail = 1) {
     return new THREE.Color().lerpColors(stops[i], stops[i + 1], smooth(part - i));
   };
   let backEdge = null; // 削った裏の面の外周（リアル）
+  let heelHalf = null; // ボルトオンのヒールの半分の幅
+  if (p.real && BOLT_ON[pre].includes(p[`${pre}Shape`])) {
+    const [nut, most] = real ? real.neck.map((v) => v * unit) : Array(2).fill(body.strings === 5 ? 0.064 : 0.052);
+    const foot = real ? top - span * (fretAt(real.frets) + 0.012) : base;
+    const { end } = heelOf(poly, pre, most / 2);
+    heelHalf = (nut + (most - nut) * Math.min(1, (top - end) / (top - foot))) / 2 - 0.0001; // ネックはヘッドへ向かって細くなるので、胴の端の高さに合わせる
+  }
   let backTint = null; // サンバーストの裏の色（リアル）
   if (p.real) {
     const tint = BURSTS[index] && !mahogany;
     const points = bodyShape(body).getPoints(curve);
     if (THREE.ShapeUtils.isClockWise(points)) points.reverse();
     let heel = null;
-    if (BOLT_ON[pre].includes(p[`${pre}Shape`])) { // ヒールは胴とひと続きの形にする
-      const neckHalf = (real ? real.neck[1] * unit : (body.strings === 5 ? 0.064 : 0.052)) / 2;
-      const size = heelOf(poly, pre, neckHalf);
+    if (heelHalf) { // ヒールは胴とひと続きの形にする
+      const size = heelOf(poly, pre, heelHalf);
       const lines = heelOutline(points, size, flare);
       if (lines) heel = { ...lines, ...size, floor: front - 0.0192 };
     }
@@ -1906,7 +1920,13 @@ function stringed(p, bass, detail = 1) {
     if (p.real) { // ヘッドの手前で裏をなめらかに厚くして、ヘッドの裏の高さにつなぐ
       const join = top - HEAD_JOIN;
       const finish = { finish: lp ? 'body' : 'wood' };
-      b.add(roundNeck(wide, base, join, front + 0.003, 0.022), neckWood, finish);
+      if (heelHalf) { // 胴に差し込む所は角ばった断面にして、ヒールの脇と面をそろえる
+        const { end } = heelOf(poly, pre, heelHalf);
+        const ease = end + 0.035;
+        b.add(roundNeck(wide, foot, end, front + 0.003, 0.022, 12, 1, () => 1), neckWood, finish);
+        b.add(roundNeck(wide, end, ease, front + 0.003, 0.022, 12, 8, (y) => 1 - smooth((y - end) / 0.035)), neckWood, finish);
+        b.add(roundNeck(wide, ease, join, front + 0.003, 0.022), neckWood, finish);
+      } else b.add(roundNeck(wide, base, join, front + 0.003, 0.022), neckWood, finish);
       b.add(roundNeck(wide, join, top, front + 0.003, (y) => 0.022 + 0.0075 * smooth((y - join) / HEAD_JOIN), 12, 6), neckWood, finish);
     } else taper(base, top, 0, 0.022, front - 0.019, MAPLE);
     taper(foot, top, 0.0005, 0.012, front + 0.003, board);
@@ -1989,7 +2009,7 @@ function stringed(p, bass, detail = 1) {
     b.add(roundNeck((y) => neckAt(y) + 0.0006, joint - 0.001, joint + 0.07, front + 0.0028, deep, 12, 10), neckWood, { finish: 'body' });
     b.shift(neckFrom, lean);
   }
-  if (p.real) backDetails(b, { pre, shapeIndex: p[`${pre}Shape`], poly, body, rim, front, neckHalf: (real ? real.neck[1] * unit : width) / 2, color: edgeColor, metal, detail, contour: shaped, belly: carve?.belly, tint: backTint, backEdge });
+  if (p.real) backDetails(b, { pre, shapeIndex: p[`${pre}Shape`], poly, body, rim, front, neckHalf: heelHalf ?? (real ? real.neck[1] * unit : width) / 2, color: edgeColor, metal, detail, contour: shaped, belly: carve?.belly, tint: backTint, backEdge });
   if (lp) lesPaulBack(b, { poly, body, rim, front, neckHalf: neckAt(joint) / 2, joint, color: edgeColor, metal });
   const m = meshOf(b);
   const scale = bass ? BASS_SCALE : 1;
