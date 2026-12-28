@@ -718,7 +718,7 @@ function curveHead(b, c, { top, front, width, color, edgeColor, bursts, metal, d
   const at = (x, y) => [x * k, top - y * k * sy];
   const headShape = curveShape(c.head, k * 1000);
   const from = b.size();
-  const solid = (shape, depth, z, hex, o) => b.add(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: 0.002, bevelThickness: 0.003, bevelOffset: thin ? -0.002 : 0, bevelSegments: detail, curveSegments: detail > 1 ? 14 : 5 }).scale(1, sy, 1).translate(0, top, z), hex, o);
+  const solid = (shape, depth, z, hex, o) => b.add(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: 0.002, bevelThickness: 0.003, bevelOffset: thin || real ? -0.002 : 0, bevelSegments: detail, curveSegments: detail > 1 ? 14 : 5 }).scale(1, sy, 1).translate(0, top, z), hex, o);
   solid(headShape, thin ? 0.007 : real ? 0.012 : 0.022, front - (thin ? 0.008 : real ? 0.013 : 0.023), bursts ? edgeColor : color, { finish });
   if (bursts) {
     const hPoly = headShape.getPoints(detail > 1 ? 18 : 8).map((v) => [v.x, v.y * sy + top]);
@@ -1948,14 +1948,13 @@ function stringed(p, bass, detail = 1) {
         b.add(roundNeck(wide, end, ease, high, deep, 12, 8, square), neckWood, finish);
         b.add(roundNeck(wide, ease, join, high, SHAFT_DEEP), neckWood, finish);
       } else b.add(roundNeck(wide, base, join, high, shaft), neckWood, finish);
-            const flat = heelHalf ? (y) => 0.8 * smooth((y - top + 0.025) / 0.025) : undefined; // ヘッドの平らな裏へ、先だけ角を立てる
+            const flat = (y) => 0.8 * smooth((y - top + 0.025) / 0.025); // ヘッドの平らな裏へ、先だけ角を立てる
       b.add(roundNeck(wide, join, top, high, (y) => shaft, 12, heelHalf ? 8 : 6, flat), neckWood, finish);
       // ヘッドの下の端の丸みが溝に見えないように、少し重ねる
-      if (heelHalf) b.add(roundNeck(() => width - 0.0004, top, top + 0.011, front + 0.0062, shaft + 0.0002 - (high - front - 0.0062), 12, 1, () => 0.8), neckWood, finish);
-      if (heelHalf) { // ナットの先は、指板の下の高さから一段低いヘッドの面へ丸く下りる
-        const ramp = new THREE.Shape().moveTo(top, front).lineTo(top, high).quadraticCurveTo(top + 0.006, front + 0.0063, top + 0.03, front + 0.0062).lineTo(top + 0.03, front);
-        b.add(new THREE.ExtrudeGeometry(ramp, { depth: width, bevelEnabled: false, curveSegments: 6 }).translate(0, 0, -width / 2).applyMatrix4(new THREE.Matrix4().makeBasis(V(0, 1, 0), V(0, 0, 1), V(1, 0, 0))), neckWood, finish);
-      }
+      const face = front + (heelHalf ? 0.0062 : 0.0022); // ヘッドの面の高さ
+      // ナットの先は、指板の下の高さから一段低いヘッドの面へ丸く下りる
+      const ramp = new THREE.Shape().moveTo(top, face - 0.0052).lineTo(top, high).quadraticCurveTo(top + 0.006, face + 0.0001, top + 0.03, face).lineTo(top + 0.03, face - 0.0052);
+      b.add(new THREE.ExtrudeGeometry(ramp, { depth: width, bevelEnabled: false, curveSegments: 4 }).translate(0, 0, -width / 2).applyMatrix4(new THREE.Matrix4().makeBasis(V(0, 1, 0), V(0, 0, 1), V(1, 0, 0))), neckWood, finish);
     } else taper(base, top, 0, 0.022, front - 0.019, MAPLE);
     if (p.real) taper(foot, top, 0, BOARD_DEEP, front + 0.015 - BOARD_DEEP, board);
     else taper(foot, top, 0.0005, 0.012, front + 0.003, board);
@@ -1987,7 +1986,7 @@ function stringed(p, bass, detail = 1) {
   if (own) curveHead(b, own, { top, front, width, color: own.headColor === 'body' ? color : (own.woodColor && !p[`${pre}Head`]) ? own.woodColor : headColor, edgeColor, bursts: headBursts, metal, detail, finish: headIsBody ? 'body' : null, thin: Boolean(heelHalf), real: p.real });
   else {
     const hShape = curveShape(head.d, 1);
-    b.add(new THREE.ExtrudeGeometry(hShape, { depth: p.real ? 0.011 : 0.022, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.004, bevelSegments: detail, curveSegments: detail > 1 ? 14 : 5 }).translate(0, top, front - (p.real ? 0.012 : 0.023)), headBursts ? edgeColor : headColor, { finish: headIsBody ? 'body' : null });
+    b.add(new THREE.ExtrudeGeometry(hShape, { depth: p.real ? 0.011 : 0.022, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.004, bevelOffset: p.real ? -0.003 : 0, bevelSegments: detail, curveSegments: detail > 1 ? 14 : 5 }).translate(0, top, front - (p.real ? 0.012 : 0.023)), headBursts ? edgeColor : headColor, { finish: headIsBody ? 'body' : null });
     if (headBursts) {
       const hPoly = hShape.getPoints(detail > 1 ? 18 : 8).map((v) => [v.x, v.y + top]);
       const hStops = headBursts.map(([, hex]) => new THREE.Color(hex));
@@ -1999,6 +1998,13 @@ function stringed(p, bass, detail = 1) {
         return hTone.lerpColors(hStops[i], hStops[i + 1], smooth(part - i)).clone();
       });
     }
+  }
+  if (p.real && real) { // ヘッドの下の端の丸みが溝に見えないように、ヘッドの色で少し重ねる
+    const high = front + 0.015 - BOARD_DEEP;
+    const face = front + (heelHalf ? 0.0062 : 0.0022);
+    const shaft = heelHalf ? SHAFT_DEEP : HEAD_BACK;
+    const side = own ? (own.headColor === 'body' ? color : (own.woodColor && !p[`${pre}Head`]) ? own.woodColor : headColor) : headBursts ? edgeColor : headColor;
+    b.add(roundNeck(() => width - 0.0004, top, top + 0.007, face, shaft + 0.0002 - (high - face), 8, 1, () => 0.8), side, { finish: headIsBody || lp ? 'body' : 'wood' });
   }
   if (own?.horseshoe) {
     const [x, y, r] = own.horseshoe.map((v) => v * width / own.nut[2]);
@@ -2031,7 +2037,12 @@ function stringed(p, bass, detail = 1) {
   headStrings(b, posts, { top, front, oneSide: own?.oneSide, xs });
   const joint = lp ? Math.max(...[-width / 2, 0, width / 2].flatMap((x) => spans(poly, 0, x).slice(-1))) : 0; // 胴がネックの付け根で一番上まで来る高さ
   if (lp) {
-    const lean = (y) => Math.tan(4.5 * PI / 180) * Math.max(0, y - pivot) + Math.tan(13 * PI / 180) * Math.max(0, y - top);
+    const knee = 0.035; // この幅の曲線で、ネックの裏からヘッドの裏へ曲げる
+    const bend = (d) => (d >= knee ? d : d <= -knee ? 0 : (d + knee) ** 2 / (4 * knee));
+    const lean = (y, z = front) => {
+      const back = Math.max(0, Math.min(1, (front - z) / 0.012));
+      return Math.tan(4.5 * PI / 180) * Math.max(0, y - pivot) + Math.tan(13 * PI / 180) * lerp(Math.max(0, y - top), bend(y - top), back);
+    };
     // ヒール: 付け根に向かって胴の裏の高さまで厚くなる。角度で下がる分は引いておく
     const high = front + 0.015 - BOARD_DEEP;
     const full = high + rim - lean(joint);
