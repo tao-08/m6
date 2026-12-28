@@ -853,7 +853,8 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
     renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    camera.fov = 2 * Math.atan(h / 2 / (w * 0.85)) * 180 / Math.PI; // 平面の眺めと同じ画角
+    const f = Math.min(w, h * 1.5) * 0.85; // 横長の大画面で寄りすぎないように
+    camera.fov = 2 * Math.atan(h / 2 / f) * 180 / Math.PI; // 平面の眺めと同じ画角
     camera.updateProjectionMatrix();
     camera.projectionMatrix.elements[9] = -(1 - 2 * HORIZON);       // 地平線を少し上へ
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
@@ -861,7 +862,7 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
     const c = [];
     // 画面の割合（0〜1、下向き）で多角形を置く
     const shape = (hex, pts) => {
-      const q = pts.map(([x, y]) => [(x - 0.5) / 0.85, (HORIZON - y) * h / w / 0.85, -1]);
+      const q = pts.map(([x, y]) => [(x - 0.5) * w / f, (HORIZON - y) * h / f, -1]);
       for (let i = 2; i < q.length; i++) { p.push(...q[0], ...q[i - 1], ...q[i]); for (let k = 0; k < 3; k++) c.push(...rgb(hex)); }
     };
     shape('#232630', [[0.3, 0.86], [0.7, 0.86], [1, 0.9], [1, 1.01], [0, 1.01], [0, 0.9]]);

@@ -1,6 +1,6 @@
 // node v3/tests/train.test.js — 電車の運転の走りと点数（assets/train.js）
 const assert = require('assert');
-const { LINE, create, step, limitAt } = require('../assets/train.js');
+const { LINE, create, step, limitAt, ahead, act } = require('../assets/train.js');
 
 // 手本の運転: 制限より少し下を保ち、減速度に合わせて止める
 function drive({ brakeAt = 0.6, ease = true } = {}) {
@@ -27,13 +27,33 @@ assert(Math.abs(good.late) < 12, `時刻 ${good.late}`);
 assert(good.total >= 700, `点数 ${good.total}`);
 assert.strictEqual(good.penalty, 0);
 
-// 止めなければ通過
+// 加速し続けると非常停止装置が働き、持ち点が尽きて打ち切り
 const through = create();
-through.notch = 5;
-while (!through.done && through.t < 600) step(through, 0.02);
-assert(through.done.overrun);
+let tripped = false;
+while (!through.done && through.t < 900) {
+  if (!through.ats) through.notch = 5;
+  step(through, 0.02);
+  tripped = tripped || through.ats;
+}
+assert(tripped, '非常停止装置が働く');
 assert.strictEqual(through.done.total, 0);
 assert(through.done.penalty > 0, '速度超過を数える');
+
+// 出発の合図より前の加速は減点で、動かない
+const door = create(2.5);
+door.notch = 5;
+step(door, 1);
+assert.strictEqual(door.pos, 0);
+assert.strictEqual(door.bonus, -20);
+
+// 喚呼は手前の範囲で 1 回だけ
+const call = create();
+assert.strictEqual(act(call, 'checks'), false);
+call.pos = LINE.checks[0] - 100;
+assert.strictEqual(ahead(call, 'checks'), LINE.checks[0]);
+assert.strictEqual(act(call, 'checks'), true);
+assert.strictEqual(act(call, 'checks'), false);
+assert.strictEqual(call.bonus, 10);
 
 // 手前で止まっただけでは終わらず、加速し直せる
 const short = create();
@@ -42,5 +62,19 @@ while (short.pos < 100) step(short, 0.02);
 short.notch = -8;
 while (short.v > 0) step(short, 0.02);
 assert.strictEqual(short.done, null);
+
+// 画面側も読み込みで止まらない（宣言していない変数などを見つける。DOM は何でも受ける身代わり）
+const fs = require('node:fs');
+const fake = () => new Proxy(function () {}, {
+  get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : k === 'then' ? undefined : (k in t && k !== 'name' && k !== 'length' ? t[k] : (t[k] = fake()))),
+  apply: () => fake(),
+  construct: () => fake(),
+});
+const env = {
+  document: fake(), window: fake(), localStorage: fake(), screen: fake(), gameEnd: fake(),
+  trainView: () => ({ size() {}, draw() {} }), requestAnimationFrame() {}, setTimeout() {},
+  ResizeObserver: class { constructor(cb) { cb(); } observe() {} },
+};
+new Function(...Object.keys(env), fs.readFileSync(`${__dirname}/../assets/train.js`, 'utf8'))(...Object.values(env));
 
 console.log('ok', JSON.stringify(good));

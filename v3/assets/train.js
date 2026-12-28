@@ -16,13 +16,38 @@ const TrainSim = (() => {
     limits: [[0, 60], [500, 95], [2300, 75], [2900, 95], [3050, 65]], // [ここから, km/h]
     passing: [['代々木', 700], ['千駄ヶ谷', 1700], ['信濃町', 2400]],
     tunnel: [3040, 3420], // 御所トンネル
+    pass: [[1200, 80], [2650, 70]], // 定速ポイント [位置, km/h]
+    checks: [510, 1026, 1542, 2058, 2574, 3090], // 指差し喚呼をする信号の位置
+    horns: [900, 2850],    // 警笛を鳴らす位置
   };
   const NOTCH_MIN = -9;
   const NOTCH_MAX = 5;
   const OVERRUN_M = 40; // これを超えて過ぎたら、そこで終了
   const SHORT_M = 5;    // 手前この距離より内側で止まったら到着
 
-  const create = () => ({ t: 0, pos: 0, v: 0, notch: -4, brake: 0.6, eb: false, over: 0, shock: false, done: null });
+  const REACH = 150;    // 喚呼と警笛ができる手前の距離
+  const create = (door = 0) => ({ t: 0, pos: 0, v: 0, notch: -4, brake: 0.6, eb: false, over: 0, shock: false, done: null,
+    door, kept: 0, early: false, bonus: 0, life: 100, ats: false, jolt: 0, used: new Set(), events: [] });
+
+  /** 持ち点（life）を増減して、画面に出すできごとを積む。bonus = false は点数の集計が別にあるもの */
+  function give(s, text, pts, bonus = true) {
+    if (bonus) s.bonus += pts;
+    s.life = Math.max(0, Math.min(100, s.life + pts));
+    s.events.push({ text, pts });
+  }
+
+  /** 手前の範囲にある、まだ済んでいない喚呼・警笛の位置 */
+  function ahead(s, kind) {
+    const at = (LINE[kind] || []).find((p) => p > s.pos && p - s.pos <= REACH && !s.used.has(kind + p));
+    return at === undefined ? null : at;
+  }
+  function act(s, kind) {
+    const at = ahead(s, kind);
+    if (at === null || s.done) return false;
+    s.used.add(kind + at);
+    give(s, kind === 'checks' ? '喚呼よし' : 'ファーン', 10);
+    return true;
+  }
   const limitAt = (pos) => LINE.limits.reduce((v, [from, limit]) => (pos >= from ? limit : v), LINE.limits[0][1]);
   /** 300m 以内で制限が下がるなら [残り m, km/h] */
   const nextLimit = (pos) => {
@@ -33,7 +58,15 @@ const TrainSim = (() => {
   /** dt 秒だけ進める。止まって（または行き過ぎて）終わったら s.done に結果を入れる */
   function step(s, dt) {
     if (s.done) return s;
+    if (s.door > 0) { // ドアが閉まって知らせ灯がつくまでは、出発できない
+      s.door = Math.max(0, s.door - dt);
+      if (s.notch > 0 && !s.early) { s.early = true; give(s, '戸閉め前', -20); }
+      return s;
+    }
     s.t += dt;
+    if (s.ats && s.v * 3.6 <= limitAt(s.pos) - 10) s.ats = false;
+    if (!s.ats && s.v * 3.6 > limitAt(s.pos) + 10) { s.ats = true; give(s, '非常停止装置', -50); }
+    if (s.ats) s.notch = -8;
     if (s.notch === NOTCH_MIN) s.eb = s.eb || s.v > 0;
     // ブレーキは少し遅れて効く
     const target = s.notch === NOTCH_MIN ? 1.5 : Math.max(0, -s.notch) * 0.14;
@@ -44,10 +77,27 @@ const TrainSim = (() => {
     const was = s.v;
     s.v = Math.max(0, s.v + (power - s.brake - drag) * dt);
     s.pos += (was + s.v) / 2 * dt;
-    if (s.v * 3.6 > limitAt(s.pos) + 1) s.over += dt;
+    if (s.v * 3.6 > limitAt(s.pos) + 1) {
+      const sec = Math.floor(s.over);
+      s.over += dt;
+      if (Math.floor(s.over) > sec) give(s, '速度超過', -5, false);
+    }
+    // 急なブレーキは乗客がよろける
+    s.jolt = Math.max(0, s.jolt - dt);
+    if (!s.ats && s.jolt === 0 && s.brake > 0.95 && s.v > 8) { s.jolt = 6; give(s, '乗客「おっと！」', -10); }
+    const before = s.pos - (was + s.v) / 2 * dt;
+    (LINE.pass || []).forEach(([at, v]) => {
+      if (before < at && s.pos >= at) {
+        const ok = Math.abs(s.v * 3.6 - v) <= 2;
+        if (ok) s.kept += 1;
+        give(s, ok ? '定速ぴたり' : '定速ならず', ok ? 50 : 0);
+      }
+    });
+    (LINE.horns || []).forEach((at) => { if (before < at && s.pos >= at && !s.used.has(`horns${at}`)) give(s, '警笛なし', -10); });
 
     const past = s.pos - LINE.stop;
-    if (past > OVERRUN_M) s.done = score(s, true);
+    if (s.life === 0) s.done = score(s, true);
+    else if (past > OVERRUN_M) s.done = score(s, true);
     else if (s.v === 0 && past >= -SHORT_M && s.notch <= 0) {
       s.shock = was > 0 && s.brake > 0.5; // ブレーキを残したまま止まると揺れる
       s.done = score(s, false);
@@ -62,11 +112,11 @@ const TrainSim = (() => {
     const time = Math.round(Math.max(0, 300 - Math.max(0, Math.abs(late) - 3) * 10));
     const ride = Math.max(0, 200 - (s.shock ? 100 : 0) - (s.eb ? 100 : 0));
     const penalty = Math.round(s.over) * 20;
-    const total = overrun ? 0 : Math.max(0, stop + time + ride - penalty);
-    return { overrun, error, late, stop, time, ride, penalty, shock: s.shock, eb: s.eb, over: s.over, total };
+    const total = overrun ? 0 : Math.max(0, stop + time + ride - penalty + s.bonus);
+    return { overrun, dropped: s.life === 0, error, late, stop, time, ride, penalty, bonus: s.bonus, shock: s.shock, eb: s.eb, over: s.over, total };
   }
 
-  return { LINE, NOTCH_MIN, NOTCH_MAX, OVERRUN_M, create, step, limitAt, nextLimit };
+  return { LINE, NOTCH_MIN, NOTCH_MAX, OVERRUN_M, create, step, limitAt, nextLimit, ahead, act };
 })();
 
 if (typeof module !== 'undefined') module.exports = TrainSim;
@@ -75,7 +125,7 @@ if (typeof document !== 'undefined') (() => {
   'use strict';
   const app = document.getElementById('train-app');
   if (!app) return;
-  const { LINE, NOTCH_MIN, NOTCH_MAX, OVERRUN_M, create, step, limitAt, nextLimit } = TrainSim;
+  const { LINE, NOTCH_MIN, NOTCH_MAX, OVERRUN_M, create, step, limitAt, nextLimit, ahead, act } = TrainSim;
   const $ = (q) => app.querySelector(q);
   const canvas = $('[data-view]');
   const g = canvas.getContext('2d');
@@ -83,6 +133,14 @@ if (typeof document !== 'undefined') (() => {
   let state = create();
   let running = false;
   let last = 0;
+  let W = 0; // 眺めの大きさ（CSS の px）
+  let H = 0;
+
+  const stage = $('.train-stage');
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let weather = 'day';
+  let combo = 0;
+  try { combo = Number(localStorage.getItem('train-combo')) || 0; } catch { /* 保存できない端末では続けて数えない */ }
 
   // ---- ハンドル（上がブレーキ、下が加速） ----
   const notches = [];
@@ -107,7 +165,8 @@ if (typeof document !== 'undefined') (() => {
 
   const drag = (e) => {
     const r = lever.getBoundingClientRect();
-    setNotch(notches[Math.max(0, Math.min(notches.length - 1, Math.floor((e.clientY - r.top) / r.height * notches.length)))]);
+    const at = turned() ? (r.right - e.clientX) / r.width : (e.clientY - r.top) / r.height;
+    setNotch(notches[Math.max(0, Math.min(notches.length - 1, Math.floor(at * notches.length)))]);
   };
   lever.addEventListener('pointerdown', (e) => { lever.setPointerCapture(e.pointerId); drag(e); });
   lever.addEventListener('pointermove', (e) => { if (lever.hasPointerCapture(e.pointerId)) drag(e); });
@@ -120,6 +179,67 @@ if (typeof document !== 'undefined') (() => {
     act();
   });
 
+  // ---- 喚呼・警笛・天候・大画面 ----
+  app.querySelectorAll('[data-do]').forEach((b) => b.addEventListener('click', () => { if (running) act(state, b.dataset.do); }));
+  app.querySelectorAll('[data-weather]').forEach((b) => b.addEventListener('click', () => {
+    weather = b.dataset.weather;
+    stage.dataset.sky = weather;
+    app.querySelectorAll('[data-weather]').forEach((o) => o.classList.toggle('is-on', o === b));
+  }));
+  const big = () => app.classList.contains('is-big');
+  const turned = () => big() && window.matchMedia('(orientation: portrait)').matches;
+  async function setBig(on) {
+    app.classList.toggle('is-big', on);
+    document.body.classList.toggle('train-lock', on);
+    try {
+      if (on) { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); }
+      else if (document.fullscreenElement) await document.exitFullscreen();
+    } catch { /* 全画面や向きの固定ができない端末は、CSS で回して大きくする */ }
+    resize();
+  }
+  app.querySelectorAll('[data-act=big]').forEach((b) => b.addEventListener('click', () => setBig(!big())));
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && big()) setBig(false); });
+  window.addEventListener('resize', () => resize());
+
+  function pop({ text, pts }) {
+    const e = document.createElement('p');
+    e.textContent = pts ? `${text} ${pts > 0 ? '+' : '−'}${Math.abs(pts)}` : text;
+    e.className = pts > 0 ? 'is-good' : pts < 0 ? 'is-bad' : '';
+    $('[data-pops]').append(e);
+    setTimeout(() => e.remove(), 1600);
+  }
+
+  /** 走りの揺れ。速いほど小刻みに、ブレーキで前にのめる */
+  function shake(now) {
+    if (still.matches) return;
+    const v = state.v;
+    const amp = Math.min(1.6, v / 14);
+    const x = Math.sin(now / 53) * amp * 0.6;
+    const y = Math.sin(now / 37) * amp * 0.5 + (now % 900 < 90 ? amp : 0) + (v > 0.3 ? state.brake * 4 : 0) - (v > 0.3 && state.notch > 0 ? state.notch * 0.5 : 0);
+    canvas.style.transform = `translate(${x}px, ${y}px) scale(1.02)`;
+  }
+
+  // ---- 速度計 ----
+  const deg = (kmh) => -135 + Math.min(140, kmh) / 140 * 270;
+  let dial = '<circle cx="50" cy="50" r="48" class="face"/>';
+  for (let k = 0; k <= 140; k += 10) {
+    dial += `<line x1="50" y1="6" x2="50" y2="${k % 20 ? 10 : 13}" class="tick" transform="rotate(${deg(k)} 50 50)"/>`;
+    if (k % 40 === 0) {
+      const a = deg(k) * Math.PI / 180;
+      dial += `<text x="${50 + Math.sin(a) * 30}" y="${53 - Math.cos(a) * 30}">${k}</text>`;
+    }
+  }
+  dial += '<path d="M50 14 45 3h10z" class="mark" data-mark /><line x1="50" y1="58" x2="50" y2="12" class="needle" data-needle /><circle cx="50" cy="50" r="4" class="hub"/><text x="50" y="80" class="now" data-speed></text>';
+  $('[data-dial]').innerHTML = dial;
+
+  /** 目標の残り。喚呼・警笛・定速の 済んだ数 / 全部の数 */
+  function tasks() {
+    const done = (k) => [...state.used].filter((u) => u.startsWith(k)).length;
+    const rows = [['👉', done('checks'), (LINE.checks || []).length], ['📯', done('horns'), (LINE.horns || []).length], ['🎯', state.kept, (LINE.pass || []).length]];
+    const text = rows.filter((r) => r[2]).map(([i, n, all]) => `<li class="${n === all ? 'is-done' : ''}"><span>${i}</span>${n}/${all}</li>`).join('');
+    if ($('[data-tasks]').innerHTML !== text) $('[data-tasks]').innerHTML = text;
+  }
+
   // ---- 表示 ----
   const BASE = 10 * 3600; // 出発は 10:00:00
   const clock = (sec) => {
@@ -127,6 +247,7 @@ if (typeof document !== 'undefined') (() => {
     return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((n) => String(n).padStart(2, '0')).join(':');
   };
   $('[data-route]').textContent = `${LINE.from} → ${LINE.to}`;
+  $('[data-station]').textContent = LINE.to;
   $('[data-due]').textContent = clock(LINE.seconds);
 
   function hud() {
@@ -135,18 +256,39 @@ if (typeof document !== 'undefined') (() => {
     $('[data-dist]').textContent = Math.abs(left) < 10 ? `${left.toFixed(1)} m` : left < 1000 ? `${Math.round(left)} m` : `${(left / 1000).toFixed(1)} km`;
     const next = nextLimit(state.pos);
     $('[data-next]').hidden = !next;
-    if (next) $('[data-next]').textContent = `${Math.round(next[0] / 10) * 10}m先 ${next[1]}`;
-    $('[data-speed]').textContent = Math.floor(state.v * 3.6);
+    if (next) $('[data-next]').textContent = `制限 ${next[1]} まで ${Math.round(next[0] / 10) * 10}m`;
+    const kmh = Math.floor(state.v * 3.6);
+    $('[data-speed]').textContent = kmh;
+    $('[data-speed-text]').textContent = kmh;
+    $('[data-needle]').setAttribute('transform', `rotate(${deg(state.v * 3.6)} 50 50)`);
+    $('[data-mark]').setAttribute('transform', `rotate(${deg(limitAt(state.pos))} 50 50)`);
     $('[data-limit]').textContent = limitAt(state.pos);
+    const eta = Math.ceil(LINE.seconds - state.t);
+    $('[data-eta-label]').textContent = eta < 0 ? '遅れ' : '到着まで';
+    $('[data-eta]').textContent = `${Math.abs(eta)} 秒`;
+    $('.train-eta').classList.toggle('is-late', eta < 0);
+    $('[data-points]').textContent = state.bonus;
+    tasks();
     gauge(left);
-    $('.train-hud--speed').classList.toggle('is-over', state.v * 3.6 > limitAt(state.pos) + 1);
+    $('[data-life]').style.width = `${state.life}%`;
+    const door = $('[data-door]');
+    door.hidden = !(running && (state.door > 0 || state.t < 1.5));
+    door.textContent = state.door > 1 ? 'ドアが閉まります' : state.door > 0 ? 'ドア閉' : '● 出発進行';
+    door.classList.toggle('is-go', state.door === 0);
+    ['checks', 'horns'].forEach((k) => $(`[data-do=${k}]`).classList.toggle('is-on', running && ahead(state, k) !== null));
+    const pass = (LINE.pass || []).find(([at]) => at > state.pos && at - state.pos <= 300);
+    $('[data-pass]').hidden = !pass;
+    if (pass) $('[data-pass]').textContent = `定速 ${pass[1]} まで ${Math.round((pass[0] - state.pos) / 10) * 10}m`;
+    const horn = ahead(state, 'horns');
+    $('[data-horn]').hidden = horn === null;
+    stage.classList.toggle('is-ats', state.ats);
+    $('.train-dash').classList.toggle('is-over', state.v * 3.6 > limitAt(state.pos) + 1);
   }
 
   /** 停止位置まで 100m を切ったら、cm 単位の目盛りを出す。近いほど大きく動く */
   function gauge(left) {
     const box = $('[data-gauge]');
     box.hidden = left > 100;
-    $('.train-hud--dist').hidden = !box.hidden;
     if (box.hidden) return;
     const gap = Math.abs(left);
     const text = gap < 1 ? `${Math.round(gap * 100)} cm` : `${gap.toFixed(gap < 10 ? 2 : 1)} m`;
@@ -159,7 +301,7 @@ if (typeof document !== 'undefined') (() => {
   const draw = () => view.draw(state.pos, state.t);
 
   function resize() {
-    const r = canvas.getBoundingClientRect();
+    const r = { width: canvas.clientWidth, height: canvas.clientHeight }; // 回した大画面でも縦横が入れ替わらない
     const d = Math.min(2, window.devicePixelRatio || 1);
     W = r.width;
     H = r.height;
@@ -175,7 +317,11 @@ if (typeof document !== 'undefined') (() => {
     if (!running) return;
     let dt = Math.min(0.1, (now - last) / 1000); // タブを離れている間は進めない
     last = now;
+    const ats = state.ats;
     for (; dt > 0 && !state.done; dt -= 0.02) step(state, Math.min(0.02, dt));
+    if (ats !== state.ats || state.ats) setNotch(state.notch);
+    state.events.splice(0).forEach(pop);
+    shake(now);
     hud();
     draw();
     if (state.done) finish(state.done);
@@ -184,8 +330,16 @@ if (typeof document !== 'undefined') (() => {
 
   async function finish(r) {
     running = false;
+    canvas.style.transform = r.shock && !still.matches ? 'translateY(14px) scale(1.04)' : '';
+    setTimeout(() => { canvas.style.transform = ''; }, 250);
+    const just = !r.overrun && Math.abs(r.error) <= 0.5;
+    combo = just ? combo + 1 : 0;
+    try { localStorage.setItem('train-combo', combo); } catch { /* 上と同じ */ }
+    const chain = just ? Math.min(200, (combo - 1) * 50) : 0;
+    r.total += chain;
     $('[data-desk]').hidden = true;
-    await gameEnd.finish(r.overrun ? '通過' : Math.abs(r.error) <= 0.5 ? 'ぴったり' : '到着');
+    if (just) pop({ text: Math.abs(r.error) <= 0.05 ? '神停車！！' : 'ぴったり！', pts: 0 });
+    await gameEnd.finish(r.dropped ? '運転打ち切り' : r.overrun ? '通過' : Math.abs(r.error) <= 0.05 ? '神停車' : just ? 'ぴったり' : '到着');
     if (state.done !== r) return;
     const sec = r.late === 0 ? '定刻' : `${Math.abs(r.late)}秒${r.late > 0 ? '遅れ' : '早着'}`;
     const where = Math.abs(r.error) < 0.005 ? '0.00 m' : `${Math.abs(r.error).toFixed(2)} m ${r.error > 0 ? '超過' : '手前'}`;
@@ -193,6 +347,8 @@ if (typeof document !== 'undefined') (() => {
     if (r.shock) rows.push(['衝撃', 'あり']);
     if (r.eb) rows.push(['非常ブレーキ', '使用']);
     if (r.penalty) rows.push(['速度超過', `−${r.penalty}点`]);
+    if (r.bonus) rows.push(['走行中', `${r.bonus > 0 ? '+' : '−'}${Math.abs(r.bonus)}点`]);
+    if (chain) rows.push([`${combo}回連続`, `+${chain}点`]);
     $('[data-score]').textContent = `${r.total}点`;
     $('[data-detail]').replaceChildren(...rows.flatMap(([k, v]) => {
       const dt = document.createElement('dt');
@@ -210,6 +366,8 @@ if (typeof document !== 'undefined') (() => {
     gameEnd.clear();
     state = create();
     running = false;
+    canvas.style.transform = '';
+    $('[data-pops]').replaceChildren();
     $('[data-result]').hidden = true;
     $('[data-desk]').hidden = false;
     $('[data-start]').hidden = false;
@@ -219,6 +377,8 @@ if (typeof document !== 'undefined') (() => {
   }
 
   $('[data-act=start]').addEventListener('click', () => {
+    state = create(2.5);
+    setNotch(state.notch);
     $('[data-start]').hidden = true;
     running = true;
     last = performance.now();

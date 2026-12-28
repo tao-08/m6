@@ -85,10 +85,11 @@ const trainView = (g, LINE) => {
   };
   const P = (x, y, z) => {
     const d = Math.max(1.5, z);
-    const f = W * 0.85;
+    const f = focal();
     return [W / 2 + f * (x + bendAt(z)) / d, H * 0.42 + f * (EYE - y) / d];
   };
-  const px = (m, z) => W * 0.85 * m / Math.max(1.5, z);
+  const focal = () => Math.min(W, H * 1.5) * 0.85; // 横長の大画面で寄りすぎないように
+  const px = (m, z) => focal() * m / Math.max(1.5, z);
   const poly = (color, pts) => {
     g.fillStyle = color;
     g.beginPath();

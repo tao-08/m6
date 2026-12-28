@@ -22,26 +22,54 @@ render_header('電車の運転', 'tools');
     <div class="train-stage">
         <canvas data-view role="img" aria-label="運転席からの眺め"></canvas>
         <div class="train-hud train-hud--time">
+            <span class="train-station"><?= icon('flag') ?><span data-station></span></span>
             <b data-clock aria-label="現在の時刻"></b>
-            <span><?= icon('flag') ?><span data-due aria-label="到着の時刻"></span></span>
+            <span data-due aria-label="到着の時刻"></span>
         </div>
-        <div class="train-hud train-hud--dist"><b data-dist aria-label="停止位置まで"></b></div>
+        <div class="train-side">
+            <div class="train-hud train-hud--score"><b data-points aria-label="走行中の点数">0</b><small>点</small></div>
+            <ul class="train-hud train-tasks" data-tasks aria-label="目標"></ul>
+        </div>
         <div class="train-gauge" data-gauge hidden>
             <b data-gap></b>
             <span class="train-gauge__bar" aria-hidden="true"><i class="train-gauge__goal">▼</i><i class="train-gauge__me" data-me></i></span>
         </div>
-        <div class="train-hud train-hud--speed">
+        <div class="train-dash">
+            <svg class="train-dial" viewBox="0 0 100 100" data-dial aria-hidden="true"></svg>
             <span class="train-limit" data-limit aria-label="制限速度"></span>
-            <b data-speed aria-label="速度"></b><small>km/h</small>
+            <div class="train-readout">
+                <p class="train-dist"><small>停止位置まで</small><b data-dist></b></p>
+                <p class="train-eta"><small data-eta-label>到着まで</small><b data-eta></b></p>
+            </div>
         </div>
         <div class="train-hud train-hud--next" data-next hidden></div>
+        <b class="solo-sr" data-speed-text aria-label="速度"></b>
+        <div class="train-sky" aria-hidden="true"></div>
+        <span class="train-life" role="img" aria-label="持ち点"><i data-life></i></span>
+        <div class="train-chips">
+            <b data-pass hidden></b>
+            <b data-horn hidden>笛</b>
+        </div>
+        <div class="train-door" data-door hidden></div>
+        <div class="train-pops" data-pops aria-live="polite"></div>
+        <button type="button" class="train-zoom" data-act="big" aria-label="大画面" title="大画面">⛶</button>
         <div class="train-start" data-start>
             <p data-route></p>
+            <div class="train-weather" role="group" aria-label="天気と時間">
+                <button type="button" class="is-on" data-weather="day" aria-label="昼">☀️</button>
+                <button type="button" data-weather="dusk" aria-label="夕方">🌇</button>
+                <button type="button" data-weather="night" aria-label="夜">🌙</button>
+                <button type="button" data-weather="rain" aria-label="雨">🌧️</button>
+            </div>
             <button type="button" class="btn btn--primary solo-big" data-act="start"><?= icon('play_arrow') ?> 出発</button>
         </div>
     </div>
     <div class="train-desk" data-desk>
         <div class="train-lever" data-lever role="slider" tabindex="0" aria-label="ハンドル" aria-orientation="vertical"></div>
+        <div class="train-acts">
+            <button type="button" class="train-btn" data-do="checks">👉 喚呼</button>
+            <button type="button" class="train-btn" data-do="horns">📯 警笛</button>
+        </div>
         <div class="train-buttons">
             <button type="button" class="train-btn train-btn--brake" data-step="-1" aria-label="ブレーキを強める"><?= icon('keyboard_arrow_up') ?>ブレーキ</button>
             <button type="button" class="train-btn" data-act="neutral">切</button>
