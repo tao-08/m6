@@ -1,0 +1,35 @@
+/* 電車の運転（train.php）。色・角丸・文字サイズ・時間は app.css の :root のトークンを使う */
+.train-app { margin-inline: auto; }
+.train-stage { position: relative; border-radius: var(--r-lg); overflow: hidden; background: #8cc4ee; }
+.train-stage canvas { display: block; width: 100%; aspect-ratio: 4 / 3; }
+.train-hud { position: absolute; display: flex; padding: 6px 10px; border-radius: var(--r-md); background: rgb(0 0 0 / .55); color: #fff; font-variant-numeric: tabular-nums; line-height: 1.2; pointer-events: none; }
+.train-hud b { font-size: var(--fs-2xl); font-weight: 900; }
+.train-hud--time { top: 8px; left: 8px; flex-direction: column; font-size: var(--fs-sm); }
+.train-hud--time span { display: flex; align-items: center; gap: 4px; }
+.train-hud--dist { top: 8px; right: 8px; }
+.train-hud--speed { bottom: 8px; left: 8px; align-items: center; gap: 6px; }
+.train-hud--speed b { font-size: var(--fs-3xl); min-width: 2.2ch; text-align: right; }
+.train-hud--next { bottom: 8px; right: 8px; font-size: var(--fs-lg); font-weight: 900; background: var(--danger); }
+.train-hud--next[hidden] { display: none; }
+.train-hud.is-over { background: var(--danger); }
+.train-limit { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 3px solid #d90f0f; background: #fff; color: #14131a; font-size: var(--fs-sm); font-weight: 900; }
+.train-start { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; background: rgb(0 0 0 / .45); color: #fff; }
+.train-start p { margin: 0; font-size: var(--fs-2xl); font-weight: 900; }
+
+.train-desk { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; height: 270px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.train-lever { display: grid; grid-auto-rows: 1fr; gap: 2px; padding: 6px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); touch-action: none; cursor: pointer; min-height: 0; }
+.train-lever i { display: grid; place-items: center; border-radius: var(--r-xs); background: var(--surface-2); font-style: normal; font-size: var(--fs-2xs); font-weight: 800; line-height: 1; min-height: 0; }
+.train-lever i.is-on { color: #fff; }
+.train-lever i.is-on.is-brake { background: var(--headliner); }
+.train-lever i.is-on.is-eb { background: var(--danger); }
+.train-lever i.is-on.is-power { background: var(--ok); }
+.train-lever i.is-on.is-n { background: var(--text); color: var(--bg); }
+.train-buttons { display: grid; grid-template-rows: 1fr auto 1fr; gap: 8px; }
+.train-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; border: 0; border-radius: var(--r-lg); background: var(--surface-2); color: var(--text); font: inherit; font-weight: 800; min-height: 48px; cursor: pointer; touch-action: manipulation; }
+.train-btn--brake { background: var(--headliner); color: #fff; }
+.train-btn--power { background: var(--ok); color: #fff; }
+.train-btn:active { filter: brightness(.85); }
+
+.train-detail { display: grid; grid-template-columns: auto auto; gap: 2px 16px; margin: 0; text-align: left; font-variant-numeric: tabular-nums; }
+.train-detail dt { color: var(--muted); }
+.train-detail dd { margin: 0; text-align: right; font-weight: 800; }
