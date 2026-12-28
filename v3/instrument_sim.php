@@ -13,7 +13,7 @@ require __DIR__ . '/lib/bootstrap.php';
 require_login();
 
 $imports = [];
-foreach (['face_shapes', 'face_items', 'face_instrument_meta', 'toon/vendor/three.core', 'toon/vendor/three.module'] as $f) {
+foreach (['face_shapes', 'face_items', 'face_instrument_meta', 'instrument_real', 'toon/vendor/three.core', 'toon/vendor/three.module'] as $f) {
     $imports["./assets/$f.js"] = './' . htmlspecialchars_decode(asset_url("assets/$f.js"), ENT_QUOTES);
 }
 
@@ -28,6 +28,14 @@ render_header('楽器シミュレーター', 'tools');
 <div class="isim" id="isim">
     <div class="isim-stage" data-stage tabindex="0" role="group" aria-label="3Dプレビュー">
         <button type="button" class="icon-btn isim-stage__reset" data-act="reset" aria-label="最初の向きに戻す" title="最初の向きに戻す" hidden><?= icon('restart_alt') ?></button>
+        <div class="tabs isim-stage__modes" data-modes role="group" aria-label="モード">
+            <button type="button" class="tab is-active" data-mode="toon" aria-pressed="true">デフォルメ</button>
+            <button type="button" class="tab" data-mode="real" aria-pressed="false">リアル</button>
+        </div>
+        <div class="isim-stage__looks" data-looks hidden>
+            <button type="button" class="icon-btn is-active" data-look="gloss" aria-pressed="true" aria-label="光沢" title="光沢"><?= icon('flare') ?></button>
+            <button type="button" class="icon-btn is-active" data-look="light" aria-pressed="true" aria-label="照明" title="照明"><?= icon('lightbulb') ?></button>
+        </div>
         <div class="isim-stage__tools">
             <button type="button" class="icon-btn" data-act="zoom-out" aria-label="縮小" title="縮小"><?= icon('zoom_out') ?></button>
             <button type="button" class="icon-btn" data-act="zoom-in" aria-label="拡大" title="拡大"><?= icon('zoom_in') ?></button>

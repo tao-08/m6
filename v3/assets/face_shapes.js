@@ -19,15 +19,18 @@ const SHADE_TINT = [0.8, 0.66, 0.6];
 export const paint = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 export const meshOf = (b) => new THREE.Mesh(b.build(), paint);
 
-/* ----- 形をまとめる（描画の回数を増やさない） ----- */
-export function builder(bones = null, deep = 0) {
+/* ----- 形をまとめる（描画の回数を増やさない） -----
+ * finishOf(色) を渡すと、面を質感の名前ごとに分け、材質の並び順を geometry.userData.finishes に入れる（楽器シミュレーターのリアルモード）。
+ * 渡さなければ分けない */
+export function builder(bones = null, deep = 0, finishOf = null) {
   const position = [];
   const normal = [];
   const color = [];
   const skin = [];
   const index = [];
+  const faces = new Map(); // 質感の名前 → 面
   const c = new THREE.Color();
-  /** geo を color で足す。o.bone = 骨の名前、o.paint(面の中心) = 面ごとの色、o.tint(頂点の位置) = 頂点ごとの色、o.shade(x,y,z) = 影の濃さ 0〜1、o.scale と o.up = 大きさと上への移動、o.matrix = 置き場所 */
+  /** geo を color で足す。o.bone = 骨の名前、o.paint(面の中心) = 面ごとの色、o.tint(頂点の位置) = 頂点ごとの色、o.shade(x,y,z) = 影の濃さ 0〜1、o.scale と o.up = 大きさと上への移動、o.matrix = 置き場所、o.finish = 質感の名前（無ければ色から決める） */
   function add(geo, hex, o = {}) {
     let g = geo;
     if (o.matrix) geo.applyMatrix4(o.matrix);
@@ -52,8 +55,14 @@ export function builder(bones = null, deep = 0) {
       color.push(c.r * lerp(1, warm[0], t), c.g * lerp(1, warm[1], t), c.b * lerp(1, warm[2], t));
       skin.push(bone);
     }
-    if (g.index) for (const i of g.index.array) index.push(base + i);
-    else for (let i = 0; i < p.count; i++) index.push(base + i);
+    let into = index;
+    if (finishOf) {
+      const name = o.finish || finishOf(hex);
+      if (!faces.has(name)) faces.set(name, []);
+      into = faces.get(name);
+    }
+    if (g.index) for (const i of g.index.array) into.push(base + i);
+    else for (let i = 0; i < p.count; i++) into.push(base + i);
     if (g !== geo) g.dispose();
     geo.dispose();
   }
@@ -65,6 +74,13 @@ export function builder(bones = null, deep = 0) {
     if (bones) {
       g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skin.flatMap((b) => [b, 0, 0, 0]), 4));
       g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skin.flatMap(() => [1, 0, 0, 0]), 4));
+    }
+    if (finishOf) {
+      g.userData.finishes = [...faces.keys()];
+      [...faces.values()].forEach((list, i) => {
+        g.addGroup(index.length, list.length, i);
+        for (const v of list) index.push(v);
+      });
     }
     g.setIndex(index);
     return g;

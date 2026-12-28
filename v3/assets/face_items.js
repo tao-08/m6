@@ -170,6 +170,7 @@ const GUITARS = [
       ...ST_HEAD,
       frets: 22,
       marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#2b2b30' },
+      real: { string: 922, frets: 21, neck: [61, 78], spread: 75 },
     },
     neck: 0.12 },
   { curves: {
@@ -204,6 +205,11 @@ const GUITARS = [
       nut: [-21, 0, 42, 3.5],
       frets: 22,
       marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
+      real: {
+        string: 856, frets: 22, neck: [57, 73], spread: 69, holes: 0.945,
+        body: 'M -36 -230 C -40 -225 -43 -224 -48 -224 C -68 -224 -86 -245 -125 -245 C -160 -245 -182 -218 -182 -180 C -182 -135 -150 -105 -150 -62 C -150 0 -209 62 -209 148 C -209 218 -178 268 -118 277 C -80 283 -40 284 0 284 C 40 284 80 283 118 277 C 178 268 210 218 210 148 C 210 62 151 5 151 -65 C 151 -110 180 -135 180 -180 C 180 -214 166 -237 146 -237 C 115 -237 130 -157 66 -157 C 52 -157 42 -166 37 -179 Z',
+        guardLarge: 'M -40 -200 C -64 -206 -88 -228 -120 -228 C -150 -228 -170 -206 -170 -174 C -170 -142 -144 -104 -118 -60 C -96 -22 -88 28 -88 78 C -88 94 -78 102 -62 102 L -54 102 L -54 90 L 54 90 L 54 102 C 72 102 80 112 80 138 C 80 188 96 234 128 252 C 154 266 187 244 194 200 C 202 162 191 116 173 70 C 158 34 138 0 136 -30 C 134 -58 150 -96 160 -124 C 168 -144 156 -158 136 -158 C 114 -158 94 -150 72 -150 C 56 -150 46 -156 40 -168 L 40 -172 L -40 -172 Z',
+      },
     },
     neck: 0.11 },
   { curves: {
@@ -531,6 +537,23 @@ function fromCurves(body) {
   if (lever) body.lever = [lever[0] * u, -lever[1] * u];
 }
 for (const body of [...GUITARS, ...BASSES]) if (body.curves) fromCurves(body);
+/**
+ * リアルモードの形。curves.real = 実物の写真で測った値（絵の単位）
+ * string 弦を支える位置から糸巻きの手前まで、frets フレットの数、neck ネックの幅 [糸巻き側, 胴側の端]、spread 弦を支える位置での弦の広がり。
+ * body や guardLarge を書くと、その絵だけ差し替える。holes = 胴の幅を狭めたときに、f字孔を中央へ寄せる割合
+ */
+const realBodies = new Map();
+function realBody(body) {
+  if (!body.curves?.real) return body;
+  if (!realBodies.has(body)) {
+    const own = { ...body, curves: { ...body.curves, ...body.curves.real } };
+    fromCurves(own);
+    realBodies.set(body, own);
+  }
+  return realBodies.get(body);
+}
+/** 糸巻きの手前から n 番目のフレットまでの長さ（弦の長さを1とする） */
+const fretAt = (n) => 1 - 2 ** (-n / 12);
 
 /** 胴の輪郭。曲線の形は絵の曲線のまま、ほかは点をつなぐ */
 const bodyShape = (body) => (body.curves ? curveShape(body.curves.outline, body.curves.scale) : outline(body.pts, !body.sharp));
@@ -572,13 +595,13 @@ const BASS_HEADS = ['bassFour', 'bassFour', 'bassFour', 'bassTwo', 'bassTwo', 'b
  * 胴の curves の frets（フレットの数）と marks = { shape: 'dot' | 'block' | 'trapezoid', at: [3, 5, …], color } は、指板の印に使う
  */
 /** ナットの幅をネックの幅に合わせて、部品を置く */
-function curveHead(b, c, { top, front, width, color, edgeColor, bursts, metal, detail }) {
+function curveHead(b, c, { top, front, width, color, edgeColor, bursts, metal, detail, finish }) {
   const k = width / c.nut[2]; // 1mm の大きさ
   const sy = c.headScaleY || 1;
   const at = (x, y) => [x * k, top - y * k * sy];
   const headShape = curveShape(c.head, k * 1000);
-  const solid = (shape, depth, z, hex) => b.add(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: 0.002, bevelThickness: 0.003, bevelSegments: detail, curveSegments: detail > 1 ? 14 : 5 }).scale(1, sy, 1).translate(0, top, z), hex);
-  solid(headShape, 0.022, front - 0.023, bursts ? edgeColor : color);
+  const solid = (shape, depth, z, hex, o) => b.add(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: 0.002, bevelThickness: 0.003, bevelSegments: detail, curveSegments: detail > 1 ? 14 : 5 }).scale(1, sy, 1).translate(0, top, z), hex, o);
+  solid(headShape, 0.022, front - 0.023, bursts ? edgeColor : color, { finish });
   if (bursts) {
     const hPoly = headShape.getPoints(detail > 1 ? 18 : 8).map((v) => [v.x, v.y * sy + top]);
     const hStops = bursts.map(([, hex]) => new THREE.Color(hex));
@@ -628,19 +651,19 @@ function headStrings(b, posts, { top, front, xs, oneSide }) {
   const left = posts.filter(([x]) => x < 0).sort(near);
   const right = posts.filter(([x]) => x >= 0).sort((a, z) => near(z, a));
   (oneSide ? [...posts].sort(near) : [...left, ...(left.length ? right : right.reverse())]).slice(0, xs.length).forEach(([x, y], i) => {
-    b.add(rod(V(xs[i], top, front + 0.024), V(x, y, front + 0.008), 0.0012, 4), '#f4efe2');
+    b.add(rod(V(xs[i], top, front + 0.024), V(x, y, front + 0.008), 0.0012, 4), '#f4efe2', { finish: 'metal' });
   });
 }
 /** 指板の印。実際のフレットの並びの割合で置く */
-function fretMarks(b, c, { top, length, front, width }) {
+function fretMarks(b, c, { top, length, front, width, dot = 0.0055 }) {
   const { shape, at, color = '#f4efe2' } = c.marks;
-  const reach = 1 - 2 ** (-(c.frets || 22) / 12);
-  const place = (n) => top - length * (1 - 2 ** (-n / 12)) / reach;
+  const reach = fretAt(c.frets || 22);
+  const place = (n) => top - length * fretAt(n) / reach;
   for (const n of at) {
     const y = (place(n) + place(n - 1)) / 2;
     const z = front + 0.0175;
     const gap = place(n - 1) - place(n);
-    if (shape === 'dot') for (const x of n % 12 ? [0] : [-width * 0.22, width * 0.22]) b.add(circle(0.0055, x, y, z, 10), color);
+    if (shape === 'dot') for (const x of n % 12 ? [0] : [-width * 0.22, width * 0.22]) b.add(circle(dot, x, y, z, 10), color);
     else {
       // 台形は上下の辺がフレットと平行で左右対称。ボディ側の辺が少し短い
       const trapezoid = shape === 'trapezoid';
@@ -750,8 +773,8 @@ function noise2(x, y) {
   const bottom = at(gx, gy + 1) + (at(gx + 1, gy + 1) - at(gx, gy + 1)) * u;
   return top + (bottom - top) * smooth(y - gy);
 }
-/** 胴の表。height(x, y) = 高さ、color(x, y) = 色 */
-function topFace(b, poly, size, height, color) {
+/** 胴の表。height(x, y) = 高さ、color(x, y) = 色、finish = 質感 */
+function topFace(b, poly, size, height, color, finish = 'body') {
   // size = [横, 縦] を渡すと、縦横で網目の細かさを変える（横じまは縦だけ細かくする）
   const [sx, sy] = Array.isArray(size) ? size : [size, size];
   const k = sx / sy;
@@ -776,7 +799,7 @@ function topFace(b, poly, size, height, color) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(position, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
-  b.add(g, '#ffffff', { vertex: (i) => colors[i] });
+  b.add(g, '#ffffff', { vertex: (i) => colors[i], finish });
 }
 /**
  * 輪郭から width だけ内側までの帯（フチ）。辺ごとの四角と、角の扇を並べる。
@@ -900,19 +923,34 @@ const BURSTS = { 11: [[1, '#1c0f0a'], [0.85, '#983512'], [0.63, '#e6ad28']], 12:
 /** 金具の色（銀・金・黒）。黒は、黒い胴や濃い指板の上でも形が分かる明るさにする */
 const METALS = ['#c3c8d2', '#d2ab4c', '#55565f'];
 
+/*
+ * ----- 質感（楽器シミュレーターのリアルモード） -----
+ * p.real を付けると、面を body（胴の塗装）・metal・wood・matte・plastic に分ける。コレクションでは付けない。
+ * 胴の塗装は add の { finish: 'body' } で指定し、ほかは色から決める。材質は instrument_real.js
+ */
+const STEEL = ['#c3c8d2', '#c3c7c6', '#e4e8ee']; // フレット・板・駒
+const METAL_HEX = new Set([...STEEL, ...METALS, ...METALS.flatMap((m) => [0.18, 0.22, 0.25, 0.5].map((t) => darker(m, t)))]);
+const WOOD_HEX = new Set([MAPLE, ROSE, '#ebd2a7', '#5a4a42', '#6f6158', '#3a2523', '#35241f', '#a8703f']);
+const MATTE_HEX = new Set(['#1a100c', '#1d1210', '#1d1418']); // 穴の中
+const finishOf = (hex) => (METAL_HEX.has(hex) ? 'metal' : WOOD_HEX.has(hex) ? 'wood' : MATTE_HEX.has(hex) ? 'matte' : 'plastic');
+
 /** ギターとベース。bass = true ならネックが長く、弦とつまみが少ない（5弦の形は5本） */
 function stringed(p, bass, detail = 1) {
   const pre = bass ? 'ba' : 'gt';
-  const body = (bass ? BASSES : GUITARS)[p[`${pre}Shape`]];
+  const shape = (bass ? BASSES : GUITARS)[p[`${pre}Shape`]];
+  const body = p.real ? realBody(shape) : shape;
   const index = p[`${pre}Color`];
   const color = body.curves?.tones?.[index] || (BURSTS[index] ? BURSTS[index][1][1] : COLORS[index]);
   const metal = METALS[p[`${pre}Metal`]];
-  const b = builder();
+  const b = builder(null, 0, p.real ? finishOf : null);
   // 胴の厚み。thick = 面取り（片側）、depth = 平らな側面。面取りの角度と深さは厚みに合わせて小さくする
   const thick = body.chamfer?.[1] || (body.thickness > 0.07 ? 0.008 : 0.0065);
   const depth = body.depth || (body.thickness || THICKNESS) - thick * 2;
-  const length = body.length || (bass ? 0.5 : 0.36); // 付け根から糸巻きの手前まで
   const base = body.neck || 0.11;
+  const real = p.real && body.curves?.real;
+  const unit = real ? body.curves.scale / 1000 : 0;
+  const span = real ? real.string * unit : 0; // 弦の長さ（実物の割合）
+  const length = real ? body.bridge + span - base : body.length || (bass ? 0.5 : 0.36); // 付け根から糸巻きの手前まで
   const top = base + length;
   const rim = depth / 2 + thick; // 胴の表（面取りを含む）
   const front = rim + (body.arch ? 0.005 : 0);          // 部品をのせる面
@@ -920,7 +958,7 @@ function stringed(p, bass, detail = 1) {
   const edgeColor = BURSTS[index] ? BURSTS[index][0][1] : body.curves?.sideShade ? darker(color, 0.22) : color;
   const flare = body.chamfer?.[0] || thick * (body.curves ? 0.6 : 1); // 面取りが外へ広がる幅
   const curve = detail > 1 ? 14 : 5;
-  b.add(new THREE.ExtrudeGeometry(bodyShape(body), { depth, bevelEnabled: true, bevelSize: flare, bevelThickness: thick, bevelSegments: detail, curveSegments: curve }).translate(0, 0, -depth / 2), edgeColor);
+  b.add(new THREE.ExtrudeGeometry(bodyShape(body), { depth, bevelEnabled: true, bevelSize: flare, bevelThickness: thick, bevelSegments: detail, curveSegments: curve }).translate(0, 0, -depth / 2), edgeColor, { finish: 'body' });
   // フチ: 0 = なし, 1 = 白, 2 = クリーム（もとからフチのある形はその色）, 3 = 黒
   // 胴の一番外側から始め、表の面は inner だけ内側まで。ピックガードなどの部品より下に置く
   const bind = p[`${pre}Bind`];
@@ -975,19 +1013,19 @@ function stringed(p, bass, detail = 1) {
   if (bursts || grain || natural || body.arch || body.curves?.sideShade) topFace(b, poly, fineness, height, surfaceColor);
   if (bind) {
     const points = bodyShape(body).getPoints(curve);
-    b.add(band(points.map((v) => [v.x, v.y]), inner, rim + 0.0025), bindColor);
-    b.add(bevelTrim(points, flare, thick, detail, rim), bindColor);
+    b.add(band(points.map((v) => [v.x, v.y]), inner, rim + 0.0025), bindColor, { finish: 'body' });
+    b.add(bevelTrim(points, flare, thick, detail, rim), bindColor, { finish: 'body' });
   }
   const shrink = (body.binding ? body.binding[1] : 1) * 0.95;
   const area = poly.map(([x, y]) => [x * shrink, y * shrink - (1 - shrink) * 0.015]);
-  if (body.through) b.add(box(0.075, 0.34, 0.004, V(0, -0.075, front + 0.005)), darker(color, 0.3));
+  if (body.through) b.add(box(0.075, 0.34, 0.004, V(0, -0.075, front + 0.005)), darker(color, 0.3), { finish: 'body' });
   if (p[`${pre}Line`]) { // 中央を通る2本の線
     const c = index === 1 || index === 2 ? '#2b2b30' : '#f0e6c4';
     for (const x of [-0.02, 0.02]) {
       const y = spans(area, 0, x);
       if (y.length < 2) continue;
       const [low, high] = [y[0], y[y.length - 1]];
-      b.add(box(0.014, high - low, 0.002, V(x, (high + low) / 2, front + 0.0085)), c);
+      b.add(box(0.014, high - low, 0.002, V(x, (high + low) / 2, front + 0.0085)), c, { finish: 'body' });
     }
   }
   const acoustic = !bass && body.acoustic;
@@ -999,7 +1037,7 @@ function stringed(p, bass, detail = 1) {
   if (holes) {
     const k = body.curves.scale;
     const z = front + 0.0028; // ふくらんだ胴でも、一番高い所より上に置く
-    for (const d of holes.paths) b.add(new THREE.ShapeGeometry(curveShape(d, k), detail > 1 ? 10 : 4).translate(0, 0, z), '#1a100c');
+    for (const d of holes.paths) b.add(new THREE.ShapeGeometry(curveShape(d, k), detail > 1 ? 10 : 4).scale(real?.holes || 1, 1, 1).translate(0, 0, z), '#1a100c');
     for (const [x, y, r] of holes.dots || []) b.add(circle(r * k / 1000, x * k / 1000, -y * k / 1000, z, 10), '#1a100c');
   }
   if (body.curves?.hole) { // 丸い穴と、まわりの細い輪
@@ -1023,7 +1061,7 @@ function stringed(p, bass, detail = 1) {
     const pattern = { [TORTOISE]: tortoise, [PEARL]: pearl }[guardIdx];
     if (pattern) {
       const step = detail > 1 ? (guardIdx === TORTOISE ? 0.0028 : 0.0055) : 0.014;
-      topFace(b, shape.getPoints(detail > 1 ? 10 : 5).map((v) => [v.x, v.y]), step, () => front + 0.0114, pattern);
+      topFace(b, shape.getPoints(detail > 1 ? 10 : 5).map((v) => [v.x, v.y]), step, () => front + 0.0114, pattern, 'plastic');
     }
     // ボディとピックガードが同色のとき（白同士・模様付きは除く）、SG や ES-335 と同様に白い縁取りを付ける
     const sameGuard = guardIdx !== TORTOISE && guardIdx !== PEARL && guardColor.toLowerCase() !== '#f4f2ee'
@@ -1234,26 +1272,39 @@ function stringed(p, bass, detail = 1) {
   // ネックと指板
   const board = [MAPLE, ROSE, '#ebd2a7', '#5a4a42'][p[`${pre}Neck`]] || MAPLE;
   const strings = bass ? body.strings || 4 : 6;
-  const width = strings === 5 ? 0.064 : 0.052;
-  const over = c?.boardEnd ?? 0.04; // 指板がネックの付け根より下へ出る長さ
-  b.add(box(width, length, 0.022, V(0, base + length / 2, front - 0.008)), MAPLE);
-  b.add(box(width - 0.004, length + over, 0.012, V(0, base + (length - over) / 2, front + 0.009)), board);
-  if (p[`${pre}Neck`] === 3 && detail > 1) { // グレーブラウン指板の細い縦木目
-    for (const dx of [-0.016, -0.007, 0.005, 0.014]) b.add(box(0.0022, length + over - 0.004, 0.001, V(dx, base + (length - over) / 2, front + 0.0152)), '#6f6158');
+  const width = real ? real.neck[0] * unit : strings === 5 ? 0.064 : 0.052;
+  const grey = p[`${pre}Neck`] === 3 && detail > 1; // グレーブラウン指板の細い縦木目
+  if (real) { // 実物の割合。ネックは胴へ向かって広がり、フレットの間は狭くなる
+    const reach = span * fretAt(real.frets);
+    const foot = top - reach - span * 0.012; // 指板の端
+    const wide = (y) => width + (real.neck[1] * unit - width) * (top - y) / (top - foot);
+    const taper = (low, high, trim, deep, z, hex) => b.add(new THREE.ExtrudeGeometry(outline([[-wide(low) / 2 + trim, low], [wide(low) / 2 - trim, low], [wide(high) / 2 - trim, high], [-wide(high) / 2 + trim, high]], false), { depth: deep, bevelEnabled: false }).translate(0, 0, z), hex);
+    taper(base, top, 0, 0.022, front - 0.019, MAPLE);
+    taper(foot, top, 0.0005, 0.012, front + 0.003, board);
+    if (grey) for (const dx of [-0.016, -0.007, 0.005, 0.014]) b.add(box(0.0022, top - foot - 0.004, 0.001, V(dx, (top + foot) / 2, front + 0.0152)), '#6f6158');
+    for (let i = 1; i <= real.frets; i++) { const y = top - span * fretAt(i); b.add(box(wide(y) - 0.001, 0.003, 0.003, V(0, y, front + 0.016)), '#c3c8d2'); }
+    if (body.curves.marks) fretMarks(b, body.curves, { top, length: reach, front, width: wide(top - span / 2), dot: span * 0.005 });
+  } else {
+    const over = c?.boardEnd ?? 0.04; // 指板がネックの付け根より下へ出る長さ
+    b.add(box(width, length, 0.022, V(0, base + length / 2, front - 0.008)), MAPLE);
+    b.add(box(width - 0.004, length + over, 0.012, V(0, base + (length - over) / 2, front + 0.009)), board);
+    if (grey) {
+      for (const dx of [-0.016, -0.007, 0.005, 0.014]) b.add(box(0.0022, length + over - 0.004, 0.001, V(dx, base + (length - over) / 2, front + 0.0152)), '#6f6158');
+    }
+    const frets = bass ? 8 : 6;
+    for (let i = 1; i <= frets; i++) b.add(box(width - 0.004, 0.005, 0.003, V(0, top - length * i / (frets + 1), front + 0.016)), '#c3c8d2');
+    if (body.curves?.marks) fretMarks(b, body.curves, { top, length, front, width });
   }
-  const frets = bass ? 8 : 6;
-  for (let i = 1; i <= frets; i++) b.add(box(width - 0.004, 0.005, 0.003, V(0, top - length * i / (frets + 1), front + 0.016)), '#c3c8d2');
   // ヘッドと糸巻き
   const headColor = [MAPLE, color, '#1f1c22'][p[`${pre}Head`]];
   const own = body.headShape || (body.curves?.head ? body.curves : null);
   const headIsBody = own?.headColor === 'body' || p[`${pre}Head`] === 1;
   const headBursts = headIsBody && bursts ? bursts : null;
-  if (body.curves?.marks) fretMarks(b, body.curves, { top, length, front, width });
   const head = HEADS[(bass ? BASS_HEADS : GUITAR_HEADS)[p[`${pre}Shape`]]];
-  if (own) curveHead(b, own, { top, front, width, color: own.headColor === 'body' ? color : (own.woodColor && !p[`${pre}Head`]) ? own.woodColor : headColor, edgeColor, bursts: headBursts, metal, detail });
+  if (own) curveHead(b, own, { top, front, width, color: own.headColor === 'body' ? color : (own.woodColor && !p[`${pre}Head`]) ? own.woodColor : headColor, edgeColor, bursts: headBursts, metal, detail, finish: headIsBody ? 'body' : null });
   else {
     const hShape = curveShape(head.d, 1);
-    b.add(new THREE.ExtrudeGeometry(hShape, { depth: 0.022, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.004, bevelSegments: detail, curveSegments: detail > 1 ? 14 : 5 }).translate(0, top, front - 0.023), headBursts ? edgeColor : headColor);
+    b.add(new THREE.ExtrudeGeometry(hShape, { depth: 0.022, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.004, bevelSegments: detail, curveSegments: detail > 1 ? 14 : 5 }).translate(0, top, front - 0.023), headBursts ? edgeColor : headColor, { finish: headIsBody ? 'body' : null });
     if (headBursts) {
       const hPoly = hShape.getPoints(detail > 1 ? 18 : 8).map((v) => [v.x, v.y + top]);
       const hStops = headBursts.map(([, hex]) => new THREE.Color(hex));
@@ -1277,11 +1328,18 @@ function stringed(p, bass, detail = 1) {
       posts.push([s * head.post, top + first + i * step]);
     }
   }
+  const gap = real ? width * 0.82 / (strings - 1) : bass ? 0.012 : 0.0075; // 糸巻きの手前での弦の間
+  const fan = real ? real.spread * unit / (strings - 1) - gap : 0; // 弦を支える位置までに広がる分
+  const xs = Array.from({ length: strings }, (_, i) => (i - (strings - 1) / 2) * gap);
   for (let i = 0; i < strings; i++) {
-    const x = (i - (strings - 1) / 2) * (bass ? 0.012 : 0.0075);
-    b.add(box(bass ? 0.0045 : 0.0028, top - end, 0.002, V(x, (top + end) / 2, front + 0.024)), '#f4efe2');
+    const g = box(bass ? 0.0045 : 0.0028, top - end, 0.002, V(xs[i], (top + end) / 2, front + 0.024));
+    if (real) { // 下の端だけ外へ寄せる
+      const at = g.attributes.position;
+      for (let v = 0; v < at.count; v++) at.setX(v, xs[i] + (at.getX(v) - xs[i]) * 0.6 + (i - (strings - 1) / 2) * fan * Math.min(1, (top - at.getY(v)) / span));
+    }
+    b.add(g, '#f4efe2', { finish: 'metal' });
   }
-  headStrings(b, posts, { top, front, oneSide: own?.oneSide, xs: Array.from({ length: strings }, (_, i) => (i - (strings - 1) / 2) * (bass ? 0.012 : 0.0075)) });
+  headStrings(b, posts, { top, front, oneSide: own?.oneSide, xs });
   const m = meshOf(b);
   const scale = bass ? BASS_SCALE : 1;
   if (bass) m.geometry.scale(scale, scale, 1);
@@ -1309,10 +1367,10 @@ export function createKeyboard(p) {
   const type = KEYBOARDS[p.kbShape];
   const color = COLORS[p.kbColor];
   const panel = COLORS[p.kbPanel];
-  const b = builder();
+  const b = builder(null, 0, p.real ? finishOf : null);
   const { w, d, h } = type;
   // u = 弾く人から見て左（負）から右（正）。弾く人は -z の側に立つので x は逆向き
-  const put = (bw, bh, bd, u, y, z, c) => b.add(box(bw, bh, bd, V(-u, y, z)), c);
+  const put = (bw, bh, bd, u, y, z, c, finish) => b.add(box(bw, bh, bd, V(-u, y, z)), c, { finish });
   // 上から見た位置。x = 左の端 0 から右の端 1、y = 奥 0 から手前 1
   const U = (x) => (x - 0.5) * w;
   const Z = (y) => (0.5 - y) * d;
@@ -1326,8 +1384,8 @@ export function createKeyboard(p) {
     flat(x, lerp(from, to, pos), 0.012, 0.028, cap, 0.022, 0.016);
   };
   if (p.kbColor === SUNBURST) {
-    for (const [k, c] of [[1, '#4a2416'], [0.72, '#a4501f'], [0.42, '#e9a23b']]) put(w * k, h + (1 - k) * 0.004, d * (k + (1 - k) * 0.9), 0, 0, 0, c);
-  } else put(w, h, d, 0, 0, 0, color);
+    for (const [k, c] of [[1, '#4a2416'], [0.72, '#a4501f'], [0.42, '#e9a23b']]) put(w * k, h + (1 - k) * 0.004, d * (k + (1 - k) * 0.9), 0, 0, 0, c, 'body');
+  } else put(w, h, d, 0, 0, 0, color, 'body');
   const key = (type.to - type.from) * w / type.keys;
   const start = U(type.from);
   const span = type.keys * key;
@@ -1423,7 +1481,7 @@ export function createKeyboard(p) {
     for (let i = 0; i < 4; i++) put(0.03, 0.014, 0.026, w * 0.25 + i * 0.042, top + 0.016, back + 0.012, '#d9d6ce');
   }
   if (type.keytar) { // 左に持ち手
-    put(0.26, 0.04, 0.07, -w / 2 - 0.11, 0, 0.02, p.kbColor === SUNBURST ? '#a4501f' : color);
+    put(0.26, 0.04, 0.07, -w / 2 - 0.11, 0, 0.02, p.kbColor === SUNBURST ? '#a4501f' : color, 'body');
     b.add(sphere(V(w / 2 + 0.25, 0, 0.02), 0.04, 0.035, 0.045), panel);
   }
   const m = meshOf(b);
