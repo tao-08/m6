@@ -1161,7 +1161,7 @@ function stringed(p, bass, detail = 1) {
     const pattern = { [TORTOISE]: tortoise, [PEARL]: pearl }[guardIdx];
     if (pattern) {
       const step = detail > 1 ? (guardIdx === TORTOISE ? 0.0028 : 0.0055) : 0.014;
-      topFace(b, shape.getPoints(detail > 1 ? 10 : 5).map((v) => [v.x, v.y]), step, () => front + 0.0114, pattern, 'plastic');
+      topFace(b, shape.getPoints(detail > 1 ? 10 : 5).map((v) => [v.x, v.y]), step, () => front + 0.0114, pattern, guardIdx === PEARL ? 'pearl' : 'plastic');
     }
     // ボディとピックガードが同色のとき（白同士・模様付きは除く）、SG や ES-335 と同様に白い縁取りを付ける
     const sameGuard = guardIdx !== TORTOISE && guardIdx !== PEARL && guardColor.toLowerCase() !== '#f4f2ee'

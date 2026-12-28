@@ -8,7 +8,7 @@
 import * as THREE from './toon/vendor/three.module.js';
 
 /** 質感ごとの [粗さ, 金属らしさ] */
-const FINISHES = { body: [0.72, 0], metal: [0.24, 1], wood: [0.6, 0], plastic: [0.38, 0], matte: [1, 0] };
+const FINISHES = { body: [0.72, 0], metal: [0.24, 1], wood: [0.6, 0], plastic: [0.38, 0], matte: [1, 0], pearl: [0.22, 0.3] };
 const GLOSS = 0.04; // 胴の光沢がオンのときの粗さ
 
 /** 映り込む部屋の明るさ。上ほど明るい壁に、斜めの細長い照明 [中心, 太さの半分, 明るさ] を並べる */
@@ -38,7 +38,9 @@ export function createReal(renderer) {
 
   const materials = {};
   for (const [name, [roughness, metalness]] of Object.entries(FINISHES)) {
-    materials[name] = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness, metalness });
+    const params = { vertexColors: true, side: THREE.DoubleSide, roughness, metalness };
+    // パールは、深い透明の層と見る角度で変わる虹色の膜を重ねる
+    materials[name] = name === 'pearl' ? new THREE.MeshPhysicalMaterial({ ...params, clearcoat: 1, clearcoatRoughness: 0.08, iridescence: 1, iridescenceIOR: 1.7, iridescenceThicknessRange: [180, 520], sheen: 0.6, sheenColor: new THREE.Color('#dfe8ff') }) : new THREE.MeshStandardMaterial(params);
   }
   const lamp = new THREE.DirectionalLight('#fff6ea', 1);
   lamp.position.set(1.6, 2.4, 3.2);
