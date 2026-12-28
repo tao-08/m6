@@ -1,0 +1,73 @@
+/*
+ * =====================================================================
+ *  assets/instrument_real.js — 楽器シミュレーターのリアルモード（材質と照明）
+ * =====================================================================
+ *  face_items.js が p.real のときに分けた質感（geometry.userData.finishes）へ材質を割り当てる。
+ *  影と毎フレームの描画は使わない（スマートフォンでも重くしない）。アビーコレクションでは読み込まない。
+ * ===================================================================== */
+import * as THREE from './toon/vendor/three.module.js';
+
+/** 質感ごとの [粗さ, 金属らしさ] */
+const FINISHES = { body: [0.72, 0], metal: [0.2, 1], wood: [0.6, 0], plastic: [0.38, 0], matte: [1, 0], pearl: [0.22, 0.3] };
+const GLOSS = 0.04; // 胴の光沢がオンのときの粗さ
+
+/** 映り込む部屋の明るさ。上ほど明るい壁に、斜めの細長い照明 [中心, 太さの半分, 明るさ] を並べる */
+const STRIPS = [[-0.37, 0.022, 9], [-0.315, 0.004, 7], [0.2, 0.02, 7], [0.6, 0.03, 6], [-0.75, 0.03, 6]];
+function brightness({ x, y, z }) {
+  let v = 0.06 + 0.4 * ((y + 1) / 2) ** 1.5;
+  if (y > 0.75) v += 1.5 * THREE.MathUtils.smoothstep(y, 0.75, 0.9);
+  const across = x + y * 0.4;
+  for (const [at, half, power] of STRIPS) v += power * (1 - THREE.MathUtils.smoothstep(Math.abs(across - at), half, half + 0.01)) * (z > 0 ? 1 : 0.4);
+  return v;
+}
+/** 金属が映す部屋。平らな金具でも明暗の帯が出るように、正面にも細かい濃淡を付ける */
+const forMetal = (v) => 0.25 + 1.6 * (0.5 + 0.5 * Math.sin((v.x + v.y * 0.7) * 9 + 4.3)) ** 2 + (v.y > 0.75 ? 1 : 0);
+function studio(light = brightness) {
+  const g = new THREE.SphereGeometry(5, 256, 64);
+  const color = new Float32Array(g.attributes.position.count * 3);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < color.length / 3; i++) color.fill(Math.max(0.05, light(v.fromBufferAttribute(g.attributes.position, i).normalize())), i * 3, i * 3 + 3);
+  g.setAttribute('color', new THREE.BufferAttribute(color, 3));
+  return new THREE.Scene().add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+}
+
+export function createReal(renderer) {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const capture = (room) => {
+    const { texture } = pmrem.fromScene(room, 0, 0.1, 20);
+    room.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+    return texture;
+  };
+  const environment = capture(studio());
+  const metalRoom = capture(studio(forMetal));
+  pmrem.dispose();
+
+  const materials = {};
+  for (const [name, [roughness, metalness]] of Object.entries(FINISHES)) {
+    const params = { vertexColors: true, side: THREE.DoubleSide, roughness, metalness };
+    // パールは、深い透明の層と見る角度で変わる虹色の膜を重ねる
+    materials[name] = name === 'pearl' ? new THREE.MeshPhysicalMaterial({ ...params, clearcoat: 1, clearcoatRoughness: 0.08, iridescence: 1, iridescenceIOR: 1.7, iridescenceThicknessRange: [180, 520], sheen: 0.6, sheenColor: new THREE.Color('#dfe8ff') }) : new THREE.MeshStandardMaterial(params);
+  }
+  materials.metal.envMap = metalRoom;
+  const lamp = new THREE.DirectionalLight('#fff6ea', 1);
+  lamp.position.set(1.6, 2.4, 3.2);
+  return {
+    environment,
+    lights: [lamp],
+    /** 面ごとの材質を付ける */
+    dress(object) {
+      object.traverse((o) => {
+        if (!o.isMesh) return;
+        const names = o.geometry.userData.finishes;
+        o.material = names ? names.map((n) => materials[n]) : materials.plastic;
+      });
+    },
+    /** gloss = 胴の光沢、light = 照明 */
+    set(scene, { gloss, light }) {
+      materials.body.roughness = gloss ? GLOSS : FINISHES.body[0];
+      lamp.intensity = light ? 1.35 : 0;
+      scene.environmentIntensity = light ? 0.75 : 0.4;
+      materials.metal.envMapIntensity = light ? 1 : 0.6;
+    },
+  };
+}

@@ -31,10 +31,14 @@ foreach (FACE_HIDDEN as $key => $shapes) {
 $bound = face_parts_clean(['gtShape' => 2, 'baShape' => 1]);
 check('顔: フチの項目が無ければ形の初期値', [$bound['gtBind'], $bound['baBind'], face_parts_clean(['gtShape' => 2, 'gtBind' => 0])['gtBind'], face_parts_clean(['gtBind' => 4])], [2, 0, 0, null]);
 preg_match('/const F_HOLES = \{ gtShape: (\[[0-9, ]*\]), baShape: (\[[0-9, ]*\]) \};/', $js, $fh);
-preg_match('/FHole: i === (\d+) \? 1 : 0/', $js, $fd);
-check('顔: f字孔を付け外しできる形と初期値は PHP と JS で同じ', [['gtShape' => json_decode($fh[1] ?? ''), 'baShape' => json_decode($fh[2] ?? '')], (int)($fd[1] ?? -1)], [FACE_F_HOLES, FACE_F_HOLE_GT]);
+preg_match('/FHole: i === (\d+) \|\| i === (\d+) \? 1 : 0/', $js, $fd);
+check('顔: f字孔を付け外しできる形と初期値は PHP と JS で同じ', [['gtShape' => json_decode($fh[1] ?? ''), 'baShape' => json_decode($fh[2] ?? '')], [(int)($fd[1] ?? -1), (int)($fd[2] ?? -1)]], [FACE_F_HOLES, FACE_F_HOLE_GT]);
 $hole = static fn(array $in): int => face_parts_clean($in)['gtFHole'];
 check('顔: f字孔は項目が無ければ形の初期値、付けられない形は「なし」', [$hole(['gtShape' => 5]), $hole(['gtShape' => 0]), $hole(['gtShape' => 5, 'gtFHole' => 0]), $hole(['gtShape' => 0, 'gtFHole' => 1]), $hole(['gtShape' => 3, 'gtFHole' => 1]), face_parts_clean(['baShape' => 2, 'baFHole' => 1])['baFHole']], [1, 0, 0, 1, 0, 0]);
+preg_match('/const FULL_GUARD = (\[[0-9, ]*\]);/', $js, $full);
+check('顔: ピックガードが「あり」「なし」だけの形は PHP と JS で同じ', json_decode($full[1] ?? ''), FACE_FULL_GUARD);
+$guard = static fn(int $shape, int $v): int => face_parts_clean(['baShape' => $shape, 'baGuard' => $v], true)['baGuard'];
+check('顔: その形の小と斜めは「あり」、ほかの形はそのまま', [$guard(0, 0), $guard(0, 1), $guard(1, 2), $guard(1, 3), $guard(2, 1)], [0, 2, 2, 2, 1]);
 preg_match('/const SHORT_FRONTS = (\[.*?\]);/', $js, $sf);
 preg_match('/const SHORT_BACKS = (\[.*?\]);/', $js, $sb);
 check('顔: 染め分けられない髪は PHP と JS で同じ', [json_decode($sf[1] ?? '', true), json_decode($sb[1] ?? '', true)], [FACE_SHORT_FRONTS, FACE_SHORT_BACKS]);

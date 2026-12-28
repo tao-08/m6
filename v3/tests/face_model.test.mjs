@@ -50,7 +50,7 @@ for (const [name, extra] of [['立っている', {}], ['眼鏡を上へ大きく
   console.log(`  ok   眼鏡の縁とレンズの中心が合う（${name}）`);
 }
 // ヘッドの色（木・胴と同じ・黒）は、選べる形のすべてで変わる
-const { createGuitar, createBass, hasScrews, fHoleShapes } = await import('../assets/face_items.js');
+const { createGuitar, createBass, createKeyboard, hasScrews, fHoleShapes } = await import('../assets/face_items.js');
 for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
   const [min, max] = FaceParts.FIELDS[`${pre}Shape`];
   for (const color of [4, 11]) { // 単色と、縁から色が変わるもの
@@ -74,9 +74,49 @@ const size = (p) => createGuitar(p, 2).geometry.attributes.position.count;
 const plain = size(FaceParts.normalize(jm));
 assert.equal(size(FaceParts.normalize({ ...jm, screws: true })), plain, 'コレクションにネジが出る');
 assert.ok(size({ ...FaceParts.normalize(jm), screws: true }) > plain, 'ネジが描かれない');
-for (const other of [{ gtShape: 3, gtGuard: 2 }, { gtShape: 0, gtGuard: 1 }]) assert.equal(hasScrews(FaceParts.normalize(other)), false);
+// 1本 = 丸 10 頂点 + 溝 4 頂点
+for (const [pre, shape, guard, count] of [['gt', 6, 0, 0], ['gt', 3, 2, 37], ['gt', 6, 1, 9], ['gt', 0, 2, 23], ['gt', 1, 1, 17], ['gt', 1, 2, 24], ['ba', 0, 2, 22], ['ba', 0, 0, 9], ['ba', 1, 2, 26], ['ba', 1, 0, 16]]) {
+  const bass = pre === 'ba';
+  const many = (p) => (bass ? createBass : createGuitar)(p, 2).geometry.attributes.position.count;
+  const p = FaceParts.normalize({ [`${pre}Shape`]: shape, [`${pre}Guard`]: guard });
+  assert.equal(hasScrews(p, bass), count > 0);
+  assert.equal(many({ ...p, screws: true }) - many(p), count * 14, `${pre}Shape ${shape} ${pre}Guard ${guard}: ネジの数`);
+  assert.equal(many(FaceParts.normalize({ ...p, screws: true })), many(p), 'コレクションにネジが出る');
+}
 count++;
 console.log('  ok   ネジはシミュレーターで選んだときだけ描く');
+// 質感（材質の区分）はリアルモードだけ。コレクションは材質1つで、描画の回数を増やさない
+for (const create of [createGuitar, createBass, createKeyboard]) {
+  const p = FaceParts.normalize({ gtShape: 5, baShape: 6 }); // 実物の寸法も裏の部品も持たない形
+  const [toon, real] = [create(p, 2).geometry, create({ ...p, real: true }, 2).geometry];
+  assert.equal(toon.groups.length, 0, 'コレクションの材質が分かれる');
+  assert.equal(toon.userData.finishes, undefined);
+  assert.ok(real.userData.finishes.includes('body') && real.userData.finishes.length <= 5, 'リアルの材質が分かれない');
+  // 胴の縁の作り直しと裏の部品で面の数は変わるが、大きくは増えない
+  const added = (real.groups.reduce((sum, g) => sum + g.count, 0) - toon.index.count) / 3;
+  assert.ok(added < 2000, `リアルで面が増えすぎる（${added}）`);
+}
+count++;
+console.log('  ok   リアルモードだけ材質を分ける');
+// 裏の削りや部品が付く形は面が増える。スマートフォンで重くならない数（5万面）に収める
+for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { gtShape: 3 }], [createBass, { baShape: 0 }], [createGuitar, { gtShape: 2 }]]) {
+  const geometry = create({ ...FaceParts.normalize(parts), real: true }, 3).geometry;
+  const faces = geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
+  assert.ok(faces < 50000, `${JSON.stringify(parts)}: リアルの面が多すぎる（${faces}）`);
+}
+count++;
+console.log('  ok   リアルモードの面の数を抑える');
+// 写真で測った形は、リアルモードだけネックが実物の長さになる
+for (const gtShape of [0, 1]) for (const gtGuard of [1, 2]) {
+  const p = FaceParts.normalize({ gtShape, gtGuard });
+  const tall = (o) => { const g = createGuitar(o, 2).geometry; g.computeBoundingBox(); return g.boundingBox; };
+  const [toon, real] = [tall(p), tall({ ...p, real: true })];
+  assert.ok(real.max.y > toon.max.y + 0.03, `gtShape ${gtShape}: リアルのネックが伸びない`);
+  assert.ok(Math.abs(real.min.y - toon.min.y) < 0.002, `gtShape ${gtShape}: 胴の下の端が動く`);
+  assert.ok(real.max.x - real.min.x <= toon.max.x - toon.min.x + 1e-4, `gtShape ${gtShape}: 部品が胴からはみ出す`);
+}
+count++;
+console.log('  ok   リアルモードだけネックを実物の長さにする');
 // f字孔: 付け外しできる形だけに描く。項目が無い（前に保存した顔）なら、もとから穴のある形だけに付く
 for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
   const shapeKey = `${pre}Shape`;
@@ -87,7 +127,7 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
     if (FaceParts.HIDDEN_SHAPES[shapeKey].includes(shape)) continue;
     const [off, on] = [0, 1].map((hole) => many(FaceParts.normalize({ [shapeKey]: shape, [`${pre}FHole`]: hole })));
     assert.equal(on > off, FaceParts.F_HOLES[shapeKey].includes(shape), `${shapeKey} ${shape}: f字孔の付け外しが違う`);
-    assert.equal(many(FaceParts.normalize({ [shapeKey]: shape })), pre === 'gt' && shape === 5 ? on : off, `${shapeKey} ${shape}: 項目が無いときのf字孔が違う`);
+    assert.equal(many(FaceParts.normalize({ [shapeKey]: shape })), pre === 'gt' && [5, 12].includes(shape) ? on : off, `${shapeKey} ${shape}: 項目が無いときのf字孔が違う`);
   }
 }
 count++;

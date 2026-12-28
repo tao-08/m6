@@ -335,6 +335,25 @@ function rv_cpu(array $b, int $level): int
     return $picks[random_int(0, count($picks) - 1)];
 }
 
+/** 人が打つ前の盤と打った番号を、対局の記録に足す（待ったと分析に使う。盤は 64 文字にして小さく持つ） */
+function rv_log(array $g, int $at): array
+{
+    $g['log'][] = [implode('', $g['board']), $at];
+    return $g;
+}
+
+/** 待った。人の最後の手の前に戻す。戻せなければ null。できるのはトレーニング（practice。記録の対象外）にした対局だけ */
+function rv_undo(array $g): ?array
+{
+    if ($g['over'] || empty($g['practice']) || empty($g['log'])) {
+        return null;
+    }
+    [$board] = array_pop($g['log']);
+    $g['board'] = array_map('intval', str_split($board));
+    $g['n']++; // 手数は戻さない。戻すと、前に送った手が遅れて届いたときに通ってしまう
+    return $g;
+}
+
 /**
  * 人の手（打てる番号）と、続くコンピューターの手をまとめて進める。[盤, 手順, 終局したか] を返す。
  *   手順は {by, at, flips} か {pass: 打てない側}。人が打てない間はコンピューターが続けて打つ
