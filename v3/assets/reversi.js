@@ -18,6 +18,7 @@
   const passEl = $('[data-pass]');
   const startBtn = $('[data-act="start"]');
   const quitBtn = $('[data-act="quit"]');
+  const undoBtn = $('[data-act="undo"]');
   const rankBox = document.getElementById('reversi-ranking');
 
   let view = null;  // サーバーの今の対局
@@ -25,10 +26,12 @@
   let busy = false; // 送信中・再生中は盤を押せない
 
   const drawBoard = ReversiBoard(boardEl, play);
+  const review = ReversiReview(app);
 
   /** 盤と石の数を描く。turn = 手番（0 はなし）、last = 直前の手 */
   function draw(turn, last = -1) {
     drawBoard(board, view && !busy ? view.legal : [], last);
+    undoBtn.disabled = busy || !view || view.over || !view.log.length;
     app.querySelectorAll('[data-side]').forEach((el) => {
       const side = Number(el.dataset.side);
       el.querySelector('[data-count]').textContent = board.filter((s) => s === side).length;
@@ -53,6 +56,9 @@
     passEl.textContent = v && v.passText ? v.passText : '';
     $('[data-setup]').hidden = !!v;
     $('[data-stats]').hidden = !v;
+    $('[data-play]').hidden = !v;
+    undoBtn.hidden = !!v && v.over;
+    review(v ? v.log : []);
     quitBtn.hidden = !!v && v.over;
     startBtn.disabled = false;
     $('[data-error]').hidden = true;
@@ -65,13 +71,14 @@
   function showResult(v) {
     const r = v.result;
     $('[data-title]').textContent = TITLES[r.outcome];
-    $('[data-score]').textContent = r.outcome === 'win' ? Ranking.fmt(r.score) : '';
-    $('[data-best]').textContent = Ranking.bestText(r);
+    $('[data-score]').textContent = r.outcome === 'win' && !v.practice ? Ranking.fmt(r.score) : '';
+    $('[data-best]').textContent = v.practice ? '待ったを使ったため記録の対象外' : Ranking.bestText(r);
     $('[data-rank]').textContent = Ranking.rankText(v);
     if (v.game !== fbGame) { // 同じ対局を映し直しても、記録は1回
       fbGame = v.game;
       app.querySelector('.cpu-fb')?.remove();
-      $('[data-act="again"]').before(cpuMatch('reversi', v.level, r.outcome, `${r.black}-${r.white}`));
+      // 待ったを使うと勝ちやすいので、CPU の勝率には数えない
+      if (!v.practice) $('[data-act="again"]').before(cpuMatch('reversi', v.level, r.outcome, `${r.black}-${r.white}`));
     }
     if (rankBox) Ranking.render(rankBox, v);
   }
@@ -93,6 +100,7 @@
     quitBtn.disabled = true;
     passEl.textContent = '';
     $('[data-error]').hidden = true;
+    review([...view.log, [board.join(''), at]]); // 相手の手を待つ間に分析を始める
     board[at] = 1; // 返事を待たずに自分の石を置く
     draw(2, at);
     try {
@@ -139,6 +147,20 @@
     } catch (e) {
       showError(e);
     }
+  });
+  undoBtn.addEventListener('click', async () => {
+    if (busy || !view) return;
+    if (!view.practice && !(await askYesNo('待ったを使うと、この対局は記録の対象外です。使いますか？'))) return;
+    if (busy || !view) return;
+    busy = true;
+    quitBtn.disabled = true;
+    draw(1, view.last);
+    try {
+      show(await send({ action: 'undo', game: view.game, n: view.n }));
+    } catch (e) {
+      showError(e); // 手と同じく、再送信で取り直す
+    }
+    quitBtn.disabled = false;
   });
   $('[data-act="retry"]').addEventListener('click', () => sync(true));
   $('[data-act="again"]').addEventListener('click', () => { gameEnd.clear(); show(null); });
