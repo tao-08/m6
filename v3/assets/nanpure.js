@@ -217,6 +217,8 @@
       h.classList.toggle('is-half', i < lives && i + 1 > lives);
     });
     $('[data-lives]').setAttribute('aria-label', `残りのハート ${lives}`);
+    $('[data-lives]').hidden = !!g?.study;
+    $('[data-study]').hidden = !g?.study;
     $('[data-act="undo"]').disabled = !active() || !undos.length;
     $('[data-act="redo"]').disabled = !active() || !redos.length;
     $('[data-act="erase"]').disabled = !active();
@@ -233,10 +235,11 @@
   /** ヒントの図解（モーダル）と、盤で見る場所。最後の段は答えのマスを目立たせる */
   function paintHint() {
     const hint = active() ? g.hint : null;
-    $('[data-act="hint"]').disabled = !active() || (!hint && g.lives < 1);
+    $('[data-act="hint"]').disabled = !active();
     if (!hint) { if (hintBox.open) hintBox.close(); return; }
     const last = hint.steps.length - 1;
     const step = hint.steps[hintStep];
+    $('[data-hint-name]').textContent = step.name || '';
     $('[data-hint-text]').textContent = step.text;
     $('[data-hint-page]').textContent = `${hintStep + 1}/${last + 1}`;
     $('[data-act="hint-back"]').disabled = hintStep === 0;
@@ -281,15 +284,31 @@
     if (g.hint && !hintBox.open) hintBox.showModal();
   }
 
-  /** ハートを使ってヒントをもらう。残り 1 個のときは半分だけ使う */
+  /** ハートを使ってヒントをもらう。残り 1 個のときは半分だけ使う。解説モードはそのまま出し、使い切っていたら解説モードを勧める */
   async function askHint() {
-    if (!active() || g.hint || g.lives < 1 || !await askYesNo(`ハートを${g.lives > 1 ? 1 : 0.5}個使ってヒントを表示しますか？`)) return;
+    if (!active() || g.hint) return;
+    const toStudy = !g.study && g.lives < 1;
+    if (!g.study && !await askYesNo(toStudy ? '解説モードに切り替えますか？ポイントとアビーは獲得できません'
+      : `ハートを${g.lives > 1 ? 1 : 0.5}個使ってヒントを表示しますか？`)) return;
     const game = g.game;
     enqueue(async () => {
       if (g.game !== game || !active()) return;
+      if (toStudy) apply(await post({ action: 'study', game }));
       apply(await post({ action: 'hint', game, board: vals.map((n, i) => g.puzzle[i] || n) }));
       hintStep = 0;
       openHint();
+    });
+  }
+
+  /** GAME OVER の盤を解説モードで続ける */
+  function study() {
+    const game = g.game;
+    enqueue(async () => {
+      if (g.game !== game || !g.over) return;
+      const view = await post({ action: 'study', game });
+      resultBox.hidden = true;
+      gameEnd.clear();
+      apply(view);
     });
   }
 
@@ -351,11 +370,12 @@
     const r = g.result;
     fixed = 0;
     $('[data-title]').textContent = r.won ? 'クリア' : 'GAME OVER';
-    $('[data-score]').textContent = r.won ? Ranking.fmt(r.score) : '';
+    $('[data-score]').textContent = r.won && !g.study ? Ranking.fmt(r.score) : '';
     $('[data-seconds]').textContent = r.won ? `${r.seconds.toFixed(1)}秒` : '';
-    $('[data-best]').textContent = Ranking.bestText(r);
-    $('[data-rank]').textContent = Ranking.rankText(g);
-    $('[data-bonus]').replaceChildren(...hearts.slice(0, r.won ? Math.ceil(g.lives) : 0).map((h, i) => {
+    $('[data-best]').textContent = g.study ? '' : Ranking.bestText(r);
+    $('[data-rank]').textContent = g.study ? '' : Ranking.rankText(g);
+    $('[data-act="study"]').hidden = r.won;
+    $('[data-bonus]').replaceChildren(...hearts.slice(0, r.won && !g.study ? Math.ceil(g.lives) : 0).map((h, i) => {
       const icon = h.cloneNode(true);
       icon.classList.remove('is-lost');
       icon.classList.toggle('is-half', i + 1 > g.lives);
@@ -440,7 +460,7 @@
           ? 'スーパーアルティメットエキスパートが解放されました'
           : $('[data-best]').textContent;
         gameEnd.result('win', 'クリア', sub);
-        countBonus();
+        if (!view.study) countBonus();
       } else gameEnd.result('lose', 'GAME OVER');
     });
   }
@@ -613,6 +633,7 @@
     if (act === 'start') { startBtn.hidden = true; start(level()); }
     else if (act === 'restart') restart(level());
     else if (act === 'again') start(g.level);
+    else if (act === 'study') study();
     else if (act === 'retry') sync();
     else if (act === 'undo') travel(undos, redos);
     else if (act === 'redo') travel(redos, undos);
