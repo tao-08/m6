@@ -654,7 +654,9 @@ function sheet(ring) {
 
 /* ----- 体と服 ----- */
 const WHITE = '#f6f4ef';
-const LONG = [false, true, true, true, true, true, false, true, false, true, false, false, true, true, true, true, true, false, true, false]; // top ごとの袖の長さ
+const LONG = [false, true, true, true, true, true, false, true, false, true, false, false, true, true, true, true, true, false, true, false, true, true, true, true, true, false, false, false]; // top ごとの袖の長さ
+const SKIRTS = [3, 4, 5, 6, 7, 8, 10, 11]; // bottom のうちスカート
+const SHORT_SKIRTS = [6, 7, 8];
 const TORSO = [[0.001, 0.37], [0.19, 0.385], [0.202, 0.45], [0.19, 0.6], [0.168, 0.73], [0.135, 0.805], [0.07, 0.855], [0.001, 0.862]];
 
 /** TORSO を横に k 倍した輪郭 */
@@ -680,10 +682,122 @@ function dressSkirt(add, color, low, wide, pleats = 0) {
 /** ひだの明暗 */
 const pleat = (color) => (at) => (Math.floor(((Math.atan2(at.x, at.z / 0.82) + PI * 2) / (PI * 2)) * 40) % 2 ? darker(color, 0.16) : color);
 
+/** 胴の表面の点。a = 正面からの角度、k = 広げる倍率、out = 浮かせる量。腰から下は flare ずつ広がる */
+function surf(a, y, k, out = 0, flare = 0.06) {
+  const r = bodyRadius(Math.max(y, 0.45)) * k + Math.max(0, 0.45 - y) * flare + out;
+  return V(Math.sin(a) * r, y, Math.cos(a) * r * 0.8);
+}
+/** 胴に沿う布。角度 a0〜a1 の範囲で、高さ low(a) から high まで張る */
+const shell = (a0, a1, low, high, k, out = 0, nu = 36, nv = 10) => grid(nu, nv, (u, v) => { const a = lerp(a0, a1, u); return surf(a, lerp(low(a), high, v), k, out); });
+/** 胴の表面に沿う線。points は [角度（度）, 高さ] の並び */
+const seam = (points, k, out, r, segments = 16) => tube(points.map(([d, y]) => surf(d * DEG, y, k, out)), r, false, segments);
+/** 白に近い色かどうか（ふちや柄の色を選ぶ） */
+const pale = (hex) => { const c = new THREE.Color(hex); return c.r * 0.3 + c.g * 0.6 + c.b * 0.1 > 0.5; };
+
+/** 20〜27 の上 */
+function newTop(add, p, top) {
+  const bone = 'chest';
+  const hips = { bone: 'hips' };
+  const all = PI * 2;
+  if (p.top === 20) { // 肩の落ちた大きなシャツ。前を留める
+    const c = top;
+    const k = 1.14;
+    const low = (a) => 0.285 - 0.028 * Math.cos(a * 2);
+    add(shell(0, all, () => 0.44, 0.853, k), c, { bone });
+    add(shell(0, all, low, 0.456, k - 0.008), c, hips);
+    add(tube(Array.from({ length: 24 }, (_, i) => surf(i / 24 * all, low(i / 24 * all), k)), 0.008, true, 48), darker(c, 0.3), hips);
+    const line = FaceParts.mix(c, '#ffffff', 0.2);
+    add(seam([[0, 0.83], [0, 0.72], [0, 0.6], [0, 0.45]], k, 0.003, 0.007), line, { bone });
+    add(seam([[0, 0.452], [0, 0.38], [0, 0.262]], k, 0.003, 0.007), line, hips);
+    for (const y of [0.76, 0.68, 0.6, 0.52]) add(sphere(surf(0, y, k, 0.011), 0.012, 0.012, 0.007, 8, 5), '#b9bcc4', { bone });
+    add(sphere(surf(0, 0.38, k, 0.011), 0.012, 0.012, 0.007, 8, 5), '#b9bcc4', hips);
+    for (const s of [-1, 1]) add(slab(outline([[0, 0], [s * 0.115, -0.012], [s * 0.085, -0.095]]), 0.014).rotateX(-0.5).translate(s * 0.008, 0.85, 0.128), darker(c, 0.18), { bone });
+    add(lathe([[0.096, 0.828], [0.088, 0.872]], 20, 0.88), darker(c, 0.18), { bone });
+    add(seam([[26, 0.62], [40, 0.615], [54, 0.62]], k, 0.004, 0.006, 6), line, { bone }); // 胸のポケット
+  } else if (p.top === 21) { // 左右で丈の違う上着
+    const k = 1.11;
+    const low = (a) => 0.37 + 0.105 * Math.sin(a) - 0.02 * (1 - Math.cos(a));
+    add(lathe(TORSO, 18, 0.76), darker(top, 0.5), { bone });
+    add(shell(-PI, PI, () => 0.5, 0.852, k), top, { bone });
+    add(shell(-PI, PI, low, 0.516, k - 0.008), top, hips);
+    add(tube(Array.from({ length: 32 }, (_, i) => { const a = i / 32 * all; return surf(a, low(a), k); }), 0.01, true, 64), darker(top, 0.22), hips);
+    const zip = pale(top) ? '#55565e' : '#d5d8de';
+    add(seam([[26, 0.83], [12, 0.76], [-4, 0.66], [-22, 0.56], [-32, 0.5]], k, 0.004, 0.008), zip, { bone });
+    add(seam([[-32, 0.502], [-40, 0.43], [-46, 0.36], [-52, low(-52 * DEG)]], k, 0.004, 0.008), zip, hips);
+    // 片側だけの大きなえり
+    const tip = line([[-46, 0.755], [-16, 0.69], [26, 0.842]].map(([d, y]) => [d * DEG, y]));
+    add(shell(-46 * DEG, 26 * DEG, tip, 0.845, k, 0.009, 24, 8), darker(top, 0.26), { bone });
+    add(lathe([[0.098, 0.825], [0.094, 0.885]], 20, 0.88, 30 * DEG, 300 * DEG), darker(top, 0.18), { bone });
+  } else if (p.top === 22) { // 高いえりで前がファスナーの、短い上着
+    const k = 1.1;
+    const rib = darker(top, 0.24);
+    add(lathe(TORSO, 18, 0.76), WHITE, { bone });
+    add(shell(-PI, PI, () => 0.515, 0.852, k), top, { bone });
+    add(tube(Array.from({ length: 24 }, (_, i) => surf(i / 24 * all, 0.515, k, -0.002)), 0.022, true, 48), rib, { bone });
+    add(lathe([[0.096, 0.818], [0.104, 0.87], [0.11, 0.92]], 24, 0.9), top, { bone });
+    add(tube(Array.from({ length: 20 }, (_, i) => V(Math.sin(i / 20 * all) * 0.11, 0.92, Math.cos(i / 20 * all) * 0.099)), 0.008, true, 40), rib, { bone });
+    const zip = pale(top) ? '#6a6c75' : '#d5d8de';
+    add(tube([surf(0, 0.53, k, 0.004), surf(0, 0.62, k, 0.004), surf(0, 0.73, k, 0.004), surf(0, 0.8, k, 0.006), V(0, 0.83, 0.103), V(0, 0.915, 0.102)], 0.008, false, 24), zip, { bone });
+    add(box(0.016, 0.045, 0.008, V(0, 0.865, 0.11)), zip, { bone });
+    for (const s of [-1, 1]) add(seam([[s * 30, 0.66], [s * 52, 0.57]], k, 0.003, 0.007, 6), rib, { bone });
+  } else if (p.top === 23) { // えりのないツイード風の上着。ボタンを留めずに羽織る
+    const k = 1.1;
+    const gap = 23 * DEG;
+    const trim = pale(top) ? '#3a3a44' : '#f1ede2';
+    const low = () => 0.4;
+    add(lathe(TORSO, 18, 0.76), WHITE, { bone });
+    add(shell(gap, all - gap, low, 0.85, k), top, { bone });
+    const deg = gap / DEG;
+    for (const s of [-1, 1]) {
+      add(seam([0.84, 0.74, 0.62, 0.5, 0.403].map((y) => [s * deg, y]), k, 0.003, 0.012), trim, { bone });
+      add(seam([0.84, 0.74, 0.62, 0.5, 0.403].map((y) => [s * (deg + 9), y]), k, 0.004, 0.0045), trim, { bone });
+      for (const y of [0.655, 0.48]) add(seam([[s * 38, y], [s * 52, y], [s * 66, y]], k, 0.004, 0.008, 8), trim, { bone });
+    }
+    for (const y of [0.405, 0.842]) add(tube(Array.from({ length: 33 }, (_, i) => surf(lerp(gap, all - gap, i / 32), y, k, 0.002)), 0.012, false, 64), trim, { bone });
+    for (const y of [0.72, 0.62, 0.52]) add(sphere(surf(gap + 16 * DEG, y, k, 0.008), 0.015, 0.015, 0.011, 8, 5), '#d2ab4c', { bone });
+  } else if (p.top === 24) { // 首にリボンのあるブラウス
+    add(lathe(grow(1.025), 18, 0.77), top, { bone, shade: collar });
+    add(lathe([[0.086, 0.832], [0.08, 0.872]], 20, 0.88), top, { bone });
+    const ribbon = pale(top) ? '#8c2d45' : '#f4efe6';
+    const knot = front(0, 0.815, 1.025, 0.02);
+    for (const s of [-1, 1]) {
+      add(sphere(V(), 0.042, 0.022, 0.013).rotateZ(s * 0.38).rotateY(s * 0.3).translate(s * 0.043, 0.826, knot.z - 0.008), ribbon, { bone });
+      add(tube([knot.clone().add(V(s * 0.008, -0.008, 0)), front(s * 0.03, 0.75, 1.025, 0.014), front(s * 0.045, 0.675, 1.025, 0.012)], 0.012, false, 10), ribbon, { bone });
+    }
+    add(sphere(knot, 0.018, 0.019, 0.015), darker(ribbon, 0.12), { bone });
+    for (const y of [0.63, 0.56, 0.49]) add(sphere(front(0, y, 1.025, 0.002), 0.01, 0.01, 0.006, 8, 5), darker(top, 0.35), { bone });
+    add(tube(Array.from({ length: 16 }, (_, i) => surf(i / 16 * all, 0.412, 0.995, 0, 0)), 0.012, true, 32), darker(top, 0.14), { bone });
+  } else if (p.top === 25) { // 細いリブの半袖ニット
+    const n = 40;
+    const rib = darker(top, 0.13);
+    add(lathe(grow(1.03), n, 0.77), top, { bone, paint: (at) => (Math.floor((Math.atan2(at.x, at.z / 0.77) + all) % all / all * n) % 2 ? rib : top) });
+    add(lathe([[0.086, 0.828], [0.081, 0.874]], 24, 0.88), darker(top, 0.08), { bone });
+    add(tube(Array.from({ length: 20 }, (_, i) => surf(i / 20 * all, 0.41, 1.0, 0, 0)), 0.018, true, 40), darker(top, 0.16), { bone });
+  } else if (p.top === 26) { // 肩と袖の色が違うTシャツ
+    const body = pale(top) ? '#8b939f' : WHITE;
+    add(lathe(grow(1.025), 18, 0.77), body, { bone, shade: collar });
+    for (const s of [-1, 1]) {
+      // 首もとから脇へ、斜めに切り替える
+      const low = (a) => lerp(0.85, 0.69, step01(20 * DEG, 85 * DEG, PI / 2 - Math.abs(Math.abs(a) - PI / 2)));
+      add(shell(s * 20 * DEG, s * 160 * DEG, low, 0.853, 1.045, 0.001, 32, 6), top, { bone });
+    }
+    add(tube(Array.from({ length: 16 }, (_, i) => V(Math.sin(i / 16 * all) * 0.078, 0.85, Math.cos(i / 16 * all) * 0.066)), 0.017, true, 32), top, { bone });
+  } else { // 胸に丸い絵のあるTシャツ
+    add(lathe(grow(1.025), 18, 0.77), top, { bone, shade: collar });
+    const disc = (r, out) => grid(24, 3, (u, v) => front(Math.cos(u * all) * r * v, 0.655 + Math.sin(u * all) * r * v, 1.025, out));
+    add(disc(0.074, 0.005), pale(top) ? '#2f5fae' : '#f6f4ef', { bone });
+    add(disc(0.048, 0.008), '#e0671f', { bone });
+    add(disc(0.022, 0.011), '#f1c232', { bone });
+    add(tube(Array.from({ length: 16 }, (_, i) => V(Math.sin(i / 16 * all) * 0.078, 0.848, Math.cos(i / 16 * all) * 0.066)), 0.016, true, 32), darker(top, 0.2), { bone });
+    add(tube(Array.from({ length: 20 }, (_, i) => surf(i / 20 * all, 0.41, 0.995, 0, 0)), 0.012, true, 40), darker(top, 0.14), { bone });
+  }
+}
+
 function torso(add, p, skin, top, bottom) {
   const bone = 'chest';
   add(limb(V(0, 0.8, 0), V(0, 0.93, 0), 0.075), darker(skin, 0.08), { bone });
-  if (p.top === 3) { // ジャケット
+  if (p.top >= 20) newTop(add, p, top);
+  else if (p.top === 3) { // ジャケット
     add(lathe(TORSO, 18, 0.76), WHITE, { bone });
     add(lathe(grow(1.07).slice(1, 7), 20, 0.8, 24 * DEG, 312 * DEG), top, { bone });
     for (const s of [-1, 1]) add(tube([V(s * 0.055, 0.855, 0.075), V(s * 0.085, 0.72, 0.148), V(s * 0.08, 0.56, 0.158), V(s * 0.084, 0.4, 0.162)], 0.016), darker(top, 0.25), { bone });
@@ -778,7 +892,7 @@ function torso(add, p, skin, top, bottom) {
   } else if (p.top === 11 || p.top === 19) {
     add(ring(0.078, 0.848, 0.85, 0.018), p.top === 11 ? WHITE : '#d9d5cd', { bone });
     if (p.top === 11) add(ring(0.197, 0.41, 0.76, 0.014), WHITE, { bone });
-  } else {
+  } else if (p.top < 20) {
     add(ring(0.078, 0.848, 0.85, 0.016), p.top === 3 ? '#d9d5cd' : darker(top, 0.2), { bone });
     if (p.top !== 3 && !FaceParts.DRESSES.includes(p.top)) add(ring(p.top === 10 ? 0.21 : 0.197, 0.41, 0.76, 0.012), darker(top, 0.14), { bone });
   }
@@ -807,7 +921,7 @@ function torso(add, p, skin, top, bottom) {
       for (const y of [0.42, 0.33, 0.24]) add(sphere(V(0, y, lerp(0.262, 0.176, ((y - 0.17) / 0.36) ** 0.8) * 0.82 + 0.004), 0.015, 0.015, 0.008, 6, 4), darker(top, 0.4), hips);
     }
     add(lathe([[0.001, 0.31], [0.14, 0.33], [0.165, 0.385], [0.165, 0.43], [0.001, 0.44]], 18, 0.72), darker(top, 0.1), hips);
-  } else if (p.bottom >= 6) { // 短いスカート。中に同じ色の短いパンツをはく
+  } else if (SHORT_SKIRTS.includes(p.bottom)) { // 短いスカート。中に同じ色の短いパンツをはく
     const straight = p.bottom === 8;
     const low = 0.3;
     const wide = straight ? 0.215 : 0.275;
@@ -833,6 +947,23 @@ function torso(add, p, skin, top, bottom) {
     } : null;
     const profile = Array.from({ length: rows + 1 }, (_, i) => [lerp(long ? 0.25 : 0.29, 0.185, i / rows), lerp(low, 0.46, i / rows)]);
     add(lathe(profile, sides, 0.82), bottom, { ...hips, paint, shade: hem });
+  } else if (p.bottom === 10) { // 細身ですそが広がるスカート
+    add(lathe([[0.262, 0.105], [0.222, 0.14], [0.188, 0.19], [0.174, 0.245], [0.178, 0.32], [0.184, 0.39], [0.17, 0.46]], 36, 0.8), bottom, { ...hips, shade: hem });
+    add(ring(0.172, 0.455, 0.8, 0.01), darker(bottom, 0.22), hips);
+  } else if (p.bottom === 11) { // 細かいひだの長めのスカート
+    const n = 28;
+    const g = grid(n * 2, 8, (u, v) => {
+      // 1つおきに山と谷を作る
+      const a = u * PI * 2;
+      const fold = Math.abs((u * n) % 1 - 0.5) * 4 - 1;
+      const r = lerp(0.272, 0.17, v ** 0.7) * (1 + fold * 0.035 * (1 - v));
+      return V(Math.sin(a) * r, lerp(0.135, 0.46, v), Math.cos(a) * r * 0.82);
+    });
+    add(g, bottom, { ...hips, paint: (at) => (Math.floor(((Math.atan2(at.x, at.z / 0.82) + PI * 2) % (PI * 2)) / (PI * 2) * n * 2) % 2 ? darker(bottom, 0.14) : bottom) });
+    add(ring(0.172, 0.455, 0.8, 0.01), darker(bottom, 0.22), hips);
+  } else if (p.bottom === 9) { // ひだの入った太いパンツ
+    add(lathe([[0.001, 0.29], [0.16, 0.31], [0.205, 0.36], [0.2, 0.41], [0.183, 0.45], [0.001, 0.455]], 28, 0.74), bottom, { ...hips, shade: hem });
+    add(ring(0.184, 0.445, 0.75, 0.011), darker(bottom, 0.25), hips);
   } else {
     add(lathe([[0.001, 0.31], [0.14, 0.33], [0.178, 0.385], [0.178, 0.43], [0.001, 0.44]], 18, 0.72), bottom, { ...hips, shade: hem });
   }
@@ -898,12 +1029,20 @@ function shoe(add, p, side, s, color, skin) {
 function limbs(add, p, skin, top, bottom, shoes) {
   const sleeve = p.top === 7 || p.top === 19 ? WHITE : top;
   const dress = FaceParts.DRESSES.includes(p.top);
-  const skirt = dress || p.bottom >= 3;
+  const skirt = dress || SKIRTS.includes(p.bottom);
   for (const [side, s] of [['L', -1], ['R', 1]]) {
     const shoulder = REST[`arm${side}`];
     const elbow = REST[`fore${side}`];
     const wrist = WRIST[side];
-    if (LONG[p.top]) {
+    if (p.top === 20) { // 肩が落ちた太い袖。肩より下に切り替えがある
+      const c = top;
+      const drop = shoulder.clone().lerp(elbow, 0.36);
+      add(limb(shoulder.clone().add(V(-s * 0.03, -0.012, 0)), drop, 0.07, 0.07), c, { bone: `arm${side}` });
+      add(limb(drop, drop.clone().lerp(elbow, 0.1), 0.0715, 0.0715), FaceParts.mix(c, '#ffffff', 0.08), { bone: `arm${side}` });
+      add(limb(drop, elbow, 0.064, 0.066), c, { bone: `arm${side}` });
+      add(limb(elbow, elbow.clone().lerp(wrist, 0.82), 0.066, 0.064), c, { bone: `fore${side}` });
+      add(limb(elbow.clone().lerp(wrist, 0.86), wrist, 0.057, 0.055), darker(c, 0.2), { bone: `fore${side}` });
+    } else if (LONG[p.top]) {
       add(limb(shoulder.clone().add(V(-s * 0.025, -0.012, 0)), elbow, 0.052, 0.058), sleeve, { bone: `arm${side}` });
       add(limb(elbow, wrist, 0.058, 0.052), sleeve, { bone: `fore${side}` });
     } else {
@@ -912,17 +1051,43 @@ function limbs(add, p, skin, top, bottom, shoes) {
       add(limb(elbow, wrist, 0.046, 0.042), skin, { bone: `fore${side}` });
     }
     if (p.top === 11) add(limb(shoulder.clone().lerp(elbow, 0.6), shoulder.clone().lerp(elbow, 0.68), 0.064, 0.064), WHITE, { bone: `arm${side}` }); // 袖のふち
+    const at = (a, b, t) => a.clone().lerp(b, t);
+    if (p.top === 22 || p.top === 24) add(limb(at(elbow, wrist, 0.86), wrist, p.top === 22 ? 0.06 : 0.056, 0.056), p.top === 22 ? darker(top, 0.24) : darker(top, 0.12), { bone: `fore${side}` }); // そで口
+    if (p.top === 24) add(limb(at(elbow, wrist, 0.45), at(elbow, wrist, 0.8), 0.061, 0.068), top, { bone: `fore${side}` }); // ふくらんだ袖
+    if (p.top === 23) for (const t of [0.82, 0.93]) add(limb(at(elbow, wrist, t), at(elbow, wrist, t + 0.035), 0.0605, 0.0605), pale(top) ? '#3a3a44' : '#f1ede2', { bone: `fore${side}` });
+    if (p.top === 25) add(limb(at(shoulder, elbow, 0.5), at(shoulder, elbow, 0.62), 0.065, 0.065), darker(top, 0.14), { bone: `arm${side}` });
     if (p.top === 12 || p.top === 13) add(limb(elbow.clone().lerp(wrist, 0.86), wrist, 0.06, 0.057), darker(top, 0.1), { bone: `fore${side}` });
     add(sphere(wrist.clone().add(V(s * 0.008, -0.035, 0)), 0.058, 0.066, 0.052), skin, { bone: `fore${side}` });
     const hip = REST[`leg${side}`];
     const knee = REST[`shin${side}`];
     const ankle = V(s * 0.095, 0.08, 0);
     const wide = p.bottom === 2 ? 1.3 : 1;
-    if (dress || p.bottom >= 6) add(limb(hip, hip.clone().lerp(knee, 0.42), 0.082, 0.08), darker(dress ? top : bottom, 0.1), { bone: `leg${side}` }); // スカートの中の短いパンツ
+    if (dress || SHORT_SKIRTS.includes(p.bottom)) add(limb(hip, hip.clone().lerp(knee, 0.42), 0.082, 0.08), darker(dress ? top : bottom, 0.1), { bone: `leg${side}` }); // スカートの中の短いパンツ
     const bare = skirt || p.bottom === 1;
-    add(limb(hip, knee, bare ? 0.062 : 0.083, bare ? 0.056 : 0.076 * wide), bare ? skin : bottom, { bone: `leg${side}` });
-    if (p.bottom === 1 && !dress) add(limb(hip, hip.clone().lerp(knee, 0.8), 0.084, 0.08), bottom, { bone: `leg${side}` });
-    add(limb(knee, ankle, bare ? 0.056 : 0.076 * wide, bare ? 0.05 : 0.07 * wide), bare ? skin : bottom, { bone: `shin${side}` });
+    if (!dress && p.bottom === 9) { // ひだの入った太いパンツ。すそは床の近くまで
+      add(limb(hip, knee, 0.095, 0.098, 16), bottom, { bone: `leg${side}` });
+      const hemAt = V(s * 0.104, 0.038, 0.006);
+      const g = new THREE.CylinderGeometry(0.098, 0.114, knee.y - hemAt.y, 24, 1, true);
+      g.applyMatrix4(new THREE.Matrix4().makeShear(0, 0, (knee.x - hemAt.x) / (knee.y - hemAt.y), (knee.z - hemAt.z) / (knee.y - hemAt.y), 0, 0));
+      add(g.translate((knee.x + hemAt.x) / 2, (knee.y + hemAt.y) / 2, (knee.z + hemAt.z) / 2), bottom, { bone: `shin${side}` });
+      const fold = darker(bottom, 0.22);
+      for (const [dx, r] of [[0, 1], [s * 0.048, 0.86]]) {
+        add(limb(V(hip.x + dx, hip.y - 0.01, 0.094 * r), V(knee.x + dx, knee.y, 0.098 * r), 0.006), fold, { bone: `leg${side}` });
+        add(limb(V(knee.x + dx, knee.y, 0.098 * r), V(hemAt.x + dx, hemAt.y + 0.008, hemAt.z + 0.112 * r), 0.006), fold, { bone: `shin${side}` });
+      }
+    } else if (!dress && p.bottom === 12) { // 折り目のある細いパンツ
+      add(limb(hip, knee, 0.074, 0.062), bottom, { bone: `leg${side}` });
+      add(limb(knee, ankle, 0.062, 0.052), bottom, { bone: `shin${side}` });
+      const crease = pale(bottom) ? darker(bottom, 0.25) : FaceParts.mix(bottom, '#ffffff', 0.3);
+      for (const f of [-1, 1]) {
+        add(limb(V(hip.x, hip.y - 0.01, f * 0.072), V(knee.x, knee.y, f * 0.061), 0.0055), crease, { bone: `leg${side}` });
+        add(limb(V(knee.x, knee.y, f * 0.061), V(ankle.x, ankle.y + 0.012, f * 0.052), 0.0055), crease, { bone: `shin${side}` });
+      }
+    } else {
+      add(limb(hip, knee, bare ? 0.062 : 0.083, bare ? 0.056 : 0.076 * wide), bare ? skin : bottom, { bone: `leg${side}` });
+      if (p.bottom === 1 && !dress) add(limb(hip, hip.clone().lerp(knee, 0.8), 0.084, 0.08), bottom, { bone: `leg${side}` });
+      add(limb(knee, ankle, bare ? 0.056 : 0.076 * wide, bare ? 0.05 : 0.07 * wide), bare ? skin : bottom, { bone: `shin${side}` });
+    }
     if (skirt && p.shoe !== 6 && p.shoe !== 7) add(limb(V(s * 0.095, 0.12, 0), ankle, 0.056, 0.055), '#4a4450', { bone: `shin${side}` }); // 靴下
     shoe(add, p, side, s, shoes, skin);
   }

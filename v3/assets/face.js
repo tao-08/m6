@@ -545,8 +545,8 @@ const WEARS = [['top', '上'], ['bottom', '下'], ['shoe', '靴']];
 /** 種類ごとに見出しを付けて並べる。only = その見出しに出す番号 */
 const kinds = (key, frame, list) => list.map(([title, only]) => ({ ...thumbs(key, title, frame), only }));
 const WEAR_GROUPS = {
-  top: () => [colors('topColor', '色'), ...kinds('top', 'torso', [['Tシャツ', [0, 10, 11, 4, 8]], ['シャツ', [2, 6, 9]], ['ニット', [12, 13, 14, 15, 7]], ['スウェット', [1, 5]], ['ジャケット', [3, 16]], ['ワンピース', FaceParts.DRESSES]])],
-  bottom: () => [colors('bottomColor', '色'), ...kinds('bottom', 'legs', [['パンツ', [0, 1, 2]], ['スカート', [6, 7, 8, 3, 4, 5]]])],
+  top: () => [colors('topColor', '色'), ...kinds('top', 'torso', [['Tシャツ', [0, 10, 11, 4, 8, 26, 27]], ['シャツ', [2, 6, 9, 24, 20]], ['ニット', [12, 13, 14, 15, 7, 25]], ['スウェット', [1, 5]], ['ジャケット', [3, 16, 23, 22, 21]], ['ワンピース', FaceParts.DRESSES]])],
+  bottom: () => [colors('bottomColor', '色'), ...kinds('bottom', 'legs', [['パンツ', [0, 1, 2, 12, 9]], ['スカート', [6, 7, 8, 3, 4, 5, 11, 10]]])],
   shoe: () => [thumbs('shoe', '形', 'feet'), { ...colors('shoeColor', '色'), names: SHOE_COLOR_NAMES }],
 };
 const CATEGORIES = [
