@@ -71,6 +71,7 @@ render_header('ナンプレ', 'tools');
         <dialog class="modal nanpure-hint" data-hint aria-label="ヒント">
             <div class="modal__body">
                 <div class="nanpure-mini" data-hint-board aria-hidden="true"></div>
+                <span class="tag tag--plan" data-hint-name></span>
                 <p data-hint-text aria-live="polite"></p>
                 <div class="nanpure-hint__nav">
                     <button type="button" class="icon-btn icon-btn--lg" data-act="hint-back" aria-label="前へ" title="前へ"><?= icon('chevron_left') ?></button>

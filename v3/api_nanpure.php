@@ -14,7 +14,7 @@
  *    pause {game} / resume {game}   … 時間を止める・動かす → view
  *    state {}                       → {view: view か null}
  *  view = {game, level, puzzle, lives, seconds, over, result, hint, paused}
- *    hint = null か {cell, n, steps: [{text, cells}]}。そのマスが正しく埋まると null
+ *    hint = null か {cell, n, steps: [{name, text, cells}]}。そのマスが正しく埋まると null
  *    result = 終わるまで null。{won, seconds, score, base, best, month_best}。base = ハートのボーナスを足す前の点数
  *    over のときはランキングも足す。勝った返事には、もらったアビー abby: {n, key} も足す
  *  エラー: {"error": "..."}（400 / 401 / 405 / 500）。SQL はすべてプリペアドステートメント。

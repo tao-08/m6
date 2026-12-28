@@ -237,6 +237,7 @@
     if (!hint) { if (hintBox.open) hintBox.close(); return; }
     const last = hint.steps.length - 1;
     const step = hint.steps[hintStep];
+    $('[data-hint-name]').textContent = step.name || '';
     $('[data-hint-text]').textContent = step.text;
     $('[data-hint-page]').textContent = `${hintStep + 1}/${last + 1}`;
     $('[data-act="hint-back"]').disabled = hintStep === 0;

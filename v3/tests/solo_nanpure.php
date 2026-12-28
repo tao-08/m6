@@ -94,6 +94,15 @@ for ($t = 0; $t < 20; $t++) {
     }
 }
 check('ヒント: 鬼むずでも消す数字は正しい', $safe, true);
+[$board, $solution] = nanpure_generate(NANPURE_LEVELS[5]['clues']);
+$named = true;
+while (($hint = nanpure_hint($board, $solution)) !== null) {
+    foreach ($hint['steps'] as $step) {
+        $named = $named && ($step['name'] ?? '') !== '';
+    }
+    $board[$hint['cell']] = $hint['n'];
+}
+check('ヒント: どの段にも解法名がある', $named, true);
 
 $g = ['started_at' => 100.0];
 nanpure_pause($g, 130.0);
