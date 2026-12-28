@@ -209,14 +209,13 @@ if (typeof document !== 'undefined') (() => {
     setTimeout(() => e.remove(), 1600);
   }
 
-  /** 走りの揺れ。速いほど小刻みに、ブレーキで前にのめる */
-  function shake(now) {
+  /** ブレーキで前にのめる動き。細かい振動は画面酔いするので入れない */
+  let lean = 0;
+  function shake() {
     if (still.matches) return;
-    const v = state.v;
-    const amp = Math.min(1.6, v / 14);
-    const x = Math.sin(now / 53) * amp * 0.6;
-    const y = Math.sin(now / 37) * amp * 0.5 + (now % 900 < 90 ? amp : 0) + (v > 0.3 ? state.brake * 4 : 0) - (v > 0.3 && state.notch > 0 ? state.notch * 0.5 : 0);
-    canvas.style.transform = `translate(${x}px, ${y}px) scale(1.02)`;
+    const goal = state.v > 0.3 ? state.brake * 4 - Math.max(0, state.notch) * 0.5 : 0;
+    lean += (goal - lean) * 0.04;
+    canvas.style.transform = `translateY(${lean.toFixed(2)}px) scale(1.02)`;
   }
 
   // ---- 速度計 ----
@@ -321,7 +320,7 @@ if (typeof document !== 'undefined') (() => {
     for (; dt > 0 && !state.done; dt -= 0.02) step(state, Math.min(0.02, dt));
     if (ats !== state.ats || state.ats) setNotch(state.notch);
     state.events.splice(0).forEach(pop);
-    shake(now);
+    shake();
     hud();
     draw();
     if (state.done) finish(state.done);

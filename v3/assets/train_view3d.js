@@ -236,6 +236,7 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
     put('stop', 128, 128, (w, h) => { fill('#f7f6f0', 0, 0, w, h); fill('#d90f0f', 8, 8, w - 16, h - 16); text('停', w / 2, h / 2 + 4, 84, '#fff'); });
     for (const m of [600, 400, 200, 100]) put(`left${m}`, 128, 80, (w, h) => { fill('#3a3d42', 0, 0, w, h); fill('#f39a3d', 6, 6, w - 12, h - 12); text(String(m), w / 2, h / 2 + 2, 54, '#15161a'); });
     for (const [name] of [[LINE.to], ...LINE.passing]) put(`st${name}`, 236, 80, (w, h) => { fill('#f7f6f0', 0, 0, w, h); fill('#f07c24', 0, h - 16, w, 10); text(name, w / 2, 32, 44, '#15161a'); });
+    put('route4', 80, 80, (w, h) => { fill('#f7f6f0', 0, 0, w, h); fill('#1f7a4d', 6, 6, w - 12, h - 12); text('4', w / 2, h / 2 + 3, 56, '#fff'); });
     put('notice', 96, 256, (w, h) => {
       fill('#f3b71c', 0, 0, w, h); fill('#fbe9b0', 8, 8, w - 16, 30); text('お知らせ', w / 2, 24, 18, '#5b2b0e');
       for (let y = 52; y < h - 10; y += 13) fill(y % 39 ? '#7b4a12' : '#c22f1c', 12, y, 40 + rnd() * 32, 6);
@@ -834,9 +835,8 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
     [3452, 3560, 'grove', '#5d7d38', 7], [3560, 4100, 'grove', '#587a35', 10],
   ];
   const RIGHT = [
-    [1090, 1240, 'build', '#c4bfb4', 9], [1240, 1590, 'screen', '#c3cbd0', 3.4], [1590, 1850, 'build', '#b8bdbf', 8], [1850, 2300, 'grove', '#5d7d38', 8],
-    [2396, 2560, 'wall', '#6c7176', 5], [2560, 2700, 'behind', '#cfd5d8', 16], [2700, 2940, 'wall', '#9aa0a3', 3], [2940, 3040, 'wall', '#8f8a80', 6],
-    [3452, 4100, 'grove', '#5d7d38', 7],
+    [1090, 1170, 'build', '#c4bfb4', 9], [1170, 2292, 'express'], [2508, 2800, 'express'],
+    [2800, 2940, 'wall', '#9aa0a3', 3], [2940, 3040, 'wall', '#8f8a80', 6], [3452, 4100, 'grove', '#5d7d38', 7],
   ];
   const [TUNNEL_IN, TUNNEL_OUT] = LINE.tunnel;
   const open = (q) => q < TUNNEL_IN - 4 || q >= TUNNEL_OUT + 4;
@@ -879,6 +879,37 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
         if (i % 2) plant(q, edge(q) - 3 - r * 2, h - 0.6, 6.5, 6 + r * 3, 3, 0.8 + r * 0.2);
       }
     }
+    if (kind === 'express') { // 線路の右を並んで走る首都高。擁壁の上に道路と防音壁
+      const road = (q) => rx4(q) + 4.6;
+      ribbon('concrete', a, s1, (q) => [road(q), GROUND], (q) => [road(q), 2.4], rgb('#aaa79e'), { ul: 6, step: 8 });
+      ribbon('flat', a, s1, (q) => [road(q) - 0.25, 2.4], (q) => [road(q) - 0.25, 2.75], rgb('#d4d3cc'), { step: 8 });
+      ribbon('panel', a, s1, (q) => [road(q), 2.75], (q) => [road(q), 4.3], rgb('#b9c1c4'), { ul: 4, step: 8 });
+      ribbon('flat', a, s1, (q) => [road(q), 4.3], (q) => [road(q), 4.45], rgb('#e8ebec'), { step: 8 });
+      ribbon('flat', a, s1, (q) => [road(q), 2.6], (q) => [road(q) + 11, 2.6], rgb('#55575b'), { step: 8 });
+      ribbon('panel', a, s1, (q) => [road(q) + 11, 2.6], (q) => [road(q) + 11, 5], rgb('#c6cbcd'), { ul: 4, step: 8 });
+      weeds(a, s1, (q) => road(q) - 1.8, (q) => road(q) - 0.4, Math.floor((s1 - a) / 3), 0.8);
+      for (let q = a; q < s1; q += 2.6) box('fine', q, q + 0.14, road(q) - 0.06, road(q), 2.75, 4.4, '#8d969b', { skip: 'uB' });
+      for (let q = a + 12; q < s1; q += 34) {
+        const x = road(q) + 5.5;
+        tube('flat', [[q, x, 2.6], [q, x, 9.6]], 0.11, '#aab1b5', 5);
+        box('flat', q, q + 0.2, x - 1.8, x + 1.8, 9.5, 9.65, '#aab1b5', { skip: 'B' });
+        for (const d of [-1.8, 1.5]) box('flat', q - 0.1, q + 0.4, x + d, x + d + 0.4, 9.35, 9.5, '#eef0ea');
+      }
+      for (let q = a + 26, i = 0; q < s1 - 8; q += 55 + rand(q) * 30, i++) { // 走る車の屋根が壁の上に見える
+        const x = road(q) + (i % 2 ? 1.2 : 6.5);
+        const long = i % 3 === 0 ? 8 : 4;
+        box('flat', q, q + long, x, x + 2.3, 3, long > 4 ? 5.6 : 4.8, ['#e7e9e8', '#3c6ea8', '#b8bcc0', '#c2463a'][i % 4]);
+      }
+      for (let q = a + 60; q < s1 - 20; q += 420) { // 路線番号の標識
+        tube('flat', [[q, road(q) + 0.6, 2.6], [q, road(q) + 0.6, 5.4]], 0.07, '#8b9296', 5);
+        card('route4', q - 0.05, road(q) + 0.6, 5.3, 1.3, 1.3);
+      }
+      for (let q = a + 5, i = 0; q < s1 - 10; i++) {
+        const len = 16 + rand(q) * 16;
+        building(q, road(q) + 16 + rand(i) * 8, len - 2, 12, 12 + rand(q + 2) * 16, LOOKS[i % 3], ['#c4bfb4', '#b8bdbf', '#e2e6e8', '#d8b9a8'][i % 4]);
+        q += len;
+      }
+    }
     if (kind === 'screen') { // 道路の銀色の防音壁と、その奥の木
       ribbon('panel', a, s1, (q) => [edge(q), 0.7], (q) => [edge(q), h], rgb(color), { ul: 6, step: 8 });
       ribbon('concrete', a, s1, (q) => [edge(q) - 0.15, GROUND], (q) => [edge(q) - 0.15, 0.7], rgb('#a9a79e'), { ul: 6, step: 8 });
@@ -887,10 +918,16 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
       for (let q = a; q < s1; q += 9) plant(q, edge(q) + 5 + rand(q) * 5, 0, 9, 8 + rand(q + 1) * 3, 3, 0.8);
     }
     if (kind === 'build' || kind === 'behind') {
-      if (kind === 'build') weeds(a, s1, (q) => edge(q) - side * 2.2, (q) => edge(q) - side * 0.2, Math.floor((s1 - a) / 2.5), 0.9);
+      if (kind === 'build') {
+        ribbon('concrete', a, s1, (q) => [edge(q) - side * 0.2, GROUND], (q) => [edge(q) - side * 0.2, 1.1], rgb('#b4b1a6'), { ul: 6, step: 8 });
+        ribbon('flat', a, s1, (q) => [edge(q) - side * 0.2, 1.1], (q) => [edge(q) + side * 2.6, 1.15], rgb('#8f8e84'), { step: 8 });
+        fence(a, s1, (q) => edge(q) - side * 1.9, GROUND, '#5f8a72');
+        weeds(a, s1, (q) => edge(q) - side * 1.8, (q) => edge(q) - side * 0.4, Math.floor((s1 - a) / 1.6), 1.1);
+        for (let q = a + 3; q < s1; q += 7) plant(q, edge(q) + side * (0.6 + rand(q) * 0.8), 1.05, 2.4, 1.4 + rand(q + 1) * 1.6, 1, 0.85);
+      }
       for (let q = a, i = n; q < s1 - 8; i++) {
         const len = Math.min(s1 - q, 14 + rand(q) * 16);
-        const x = side < 0 ? edge(q) - 2 - (kind === 'behind' ? 6 : 0) - rand(i) * 3 : edge(q + len) + 1 + rand(i) * 3;
+        const x = side < 0 ? edge(q) - 1.4 - (kind === 'behind' ? 6 : 0) - rand(i) * 1.5 : edge(q + len) + 1 + rand(i) * 1.5;
         const tall = h * (0.75 + rand(q + 2) * 0.5);
         building(q, x, len - 1.5, 9 + rand(q + 3) * 8, tall, LOOKS[i % 3], color);
         q += len;
