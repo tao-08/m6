@@ -15,9 +15,12 @@
 }
 .isim-stage:active { cursor: grabbing; }
 .isim-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.isim-stage__reset { position: absolute; right: 10px; top: 10px; z-index: 1; width: 44px; height: 44px; background: var(--surface); }
+.isim-stage__full { position: absolute; right: 10px; top: 10px; z-index: 1; width: 44px; height: 44px; background: var(--surface); }
+.isim-stage__reset { position: absolute; right: 10px; top: 60px; z-index: 1; width: 44px; height: 44px; background: var(--surface); }
 .isim-stage__tools { position: absolute; right: 10px; bottom: 10px; z-index: 1; display: flex; gap: 6px; }
 .isim-stage__tools .icon-btn { width: 44px; height: 44px; background: var(--surface); }
+.isim-fav[aria-pressed="true"] { color: var(--accent); }
+.isim-fav[aria-pressed="true"] .icon { font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 24; }
 .isim-stage__modes { position: absolute; left: 10px; top: 10px; z-index: 1; margin: 0; }
 .isim-stage__looks { position: absolute; left: 10px; bottom: 10px; z-index: 1; display: grid; gap: 6px; }
 .isim-stage__looks[hidden] { display: none; }
@@ -64,6 +67,14 @@
 .isim-thumb img { width: 64px; height: 64px; object-fit: contain; display: block; }
 .isim-thumb[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
 
+.isim-favs { display: flex; gap: 8px; overflow-x: auto; }
+.isim-favs[hidden] { display: none; }
+.isim-fav-item { position: relative; flex: none; display: grid; }
+.isim-fav-item .isim-thumb { width: 92px; align-content: start; }
+.isim-fav-item__memo { max-width: 80px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.isim-fav-item__edit { position: absolute; right: 2px; top: 2px; background: var(--surface); }
+.isim-memo__actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; }
+
 .isim-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .isim-swatch {
   width: 40px;
@@ -86,3 +97,10 @@
   .isim { grid-template-columns: minmax(0, 6fr) minmax(300px, 5fr); align-items: start; gap: 18px; }
   .isim-stage { position: sticky; top: 76px; height: calc(100vh - 180px); max-height: 700px; }
 }
+
+/* 全画面（PC の sticky と高さの指定より後に置く）。安全領域の分は内側に寄せる */
+.isim .isim-stage.is-full { position: fixed; inset: 0; z-index: 2000; width: 100%; height: 100%; min-height: 0; max-height: none; border: 0; border-radius: 0; }
+.is-full .isim-stage__full, .is-full .isim-stage__modes { top: calc(10px + env(safe-area-inset-top)); }
+.is-full .isim-stage__reset { top: calc(60px + env(safe-area-inset-top)); }
+.is-full .isim-stage__tools, .is-full .isim-stage__looks { bottom: calc(10px + env(safe-area-inset-bottom)); }
+.isim-full { overflow: hidden; }
