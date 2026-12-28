@@ -117,7 +117,7 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
     if (FaceParts.HIDDEN_SHAPES[shapeKey].includes(shape)) continue;
     const [off, on] = [0, 1].map((hole) => many(FaceParts.normalize({ [shapeKey]: shape, [`${pre}FHole`]: hole })));
     assert.equal(on > off, FaceParts.F_HOLES[shapeKey].includes(shape), `${shapeKey} ${shape}: f字孔の付け外しが違う`);
-    assert.equal(many(FaceParts.normalize({ [shapeKey]: shape })), pre === 'gt' && shape === 5 ? on : off, `${shapeKey} ${shape}: 項目が無いときのf字孔が違う`);
+    assert.equal(many(FaceParts.normalize({ [shapeKey]: shape })), pre === 'gt' && [5, 12].includes(shape) ? on : off, `${shapeKey} ${shape}: 項目が無いときのf字孔が違う`);
   }
 }
 count++;

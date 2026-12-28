@@ -380,7 +380,7 @@ function renderPanel() {
     ['Natural', 'ナチュラル'],
     ['Line', 'ライン'],
     ['FHole', 'f字孔'],
-    ...(pre === 'gt' ? [['Arm', 'アーム']] : []),
+    ...(pre === 'gt' ? [['Arm', parts.gtShape === 12 ? 'ビグスビー' : 'アーム']] : []),
   ].filter(([name]) => allowed(pre + name)).map(([name, label]) => {
     const key = pre + name;
     const input = el('input', { type: 'checkbox' });
