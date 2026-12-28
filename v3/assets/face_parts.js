@@ -22,7 +22,7 @@
     "mole": [0, 3, 0], "moleX": [-12, 12, 6], "moleY": [-12, 12, 2], "moleSize": [-4, 4, 0],
     "cheek": [0, 5, 0],
     "top": [0, 27, 0], "topColor": [0, 11, 5], "bottom": [0, 12, 0], "bottomColor": [0, 11, 4], "shoe": [0, 7, 0], "shoeColor": [0, 11, 0], "hat": [0, 7, 0], "hatColor": [0, 12, 3],
-    "like1": [0, 18, 0], "like2": [0, 18, 0], "like3": [0, 18, 0],
+    "like1": [0, 19, 0], "like2": [0, 19, 0], "like3": [0, 19, 0],
     "gtShape": [0, 12, 0], "gtColor": [0, 20, 3], "gtGuard": [0, 3, 2], "gtGuardColor": [0, 13, 2], "gtNeck": [0, 3, 0], "gtHead": [0, 2, 0],
     "gtGrain": [0, 1, 0], "gtNatural": [0, 1, 0], "gtArm": [0, 1, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 2, 0], "gtBind": [0, 3, 0], "gtFHole": [0, 1, 0],
     "baShape": [0, 7, 0], "baColor": [0, 19, 4], "baGuard": [0, 3, 2], "baGuardColor": [0, 13, 1], "baNeck": [0, 3, 1], "baHead": [0, 2, 0],

@@ -26,10 +26,10 @@ foreach (NANPURE_LEVELS as $level => $lv) {
     check("問題: 難しさ $level は正しい盤で、答えが1つ", [$ok, nanpure_solve($puzzle, 2, $found), $found === $solution], [true, 1, true]);
     // 鬼むず（24 個）は届かないことがあるので、少しの超過は許す
     check("問題: 難しさ $level の空き", count(array_filter($puzzle)) <= $lv['clues'] + NANPURE_CLUE_MARGIN, true);
-    $tier = nanpure_rate($puzzle, $lv['max_tier']);
+    $tier = nanpure_rate($puzzle, $lv['max_tier'], $hard);
     check("問題: 難しさ $level の手筋は上限以下", $tier <= $lv['max_tier'], true);
     if ($level === 6) {
-        check('問題: 難しさ 6 は理論値最小の 17 ヒント', count(array_filter($puzzle)), 17);
+        check('問題: 難しさ 6 は矛盾追跡が要る', [$tier, $hard >= 1], [NANPURE_TIER_CONTRADICTION, true]); // 回数は、時間切れのとき目安に届かないことがある
     }
 }
 

@@ -19,14 +19,14 @@ const NANPURE_TIER_CHAIN = 6;         // XY-Wing・XYZ-Wing・XYチェーン
 const NANPURE_TIER_CONTRADICTION = 7; // 矛盾追跡
 const NANPURE_TIER_GUESS = 8;         // 純粋な仮置き（どの難易度でも出さない）
 
-/** clues = 最初に埋まっているマスの目安、min_tier / max_tier = 必要な手筋の範囲、par = 目安の秒数、ref = 目安ちょうどで解いたときの点数 */
+/** clues = 最初に埋まっているマスの目安、min_tier / max_tier = 必要な手筋の範囲、min_hard = 矛盾追跡が要る回数の下限、par = 目安の秒数、ref = 目安ちょうどで解いたときの点数 */
 const NANPURE_LEVELS = [
     1 => ['name' => 'かんたん',   'clues' => 45, 'min_tier' => NANPURE_TIER_HIDDEN, 'max_tier' => NANPURE_TIER_HIDDEN,        'par' => 120, 'ref' => 800],
     2 => ['name' => 'ふつう',     'clues' => 36, 'min_tier' => NANPURE_TIER_NAKED,  'max_tier' => NANPURE_TIER_LOCKED,        'par' => 180, 'ref' => 2000],
     3 => ['name' => 'ちょいむず', 'clues' => 32, 'min_tier' => NANPURE_TIER_LOCKED, 'max_tier' => NANPURE_TIER_PAIR,          'par' => 360, 'ref' => 4000],
     4 => ['name' => 'むずかしい', 'clues' => 24, 'min_tier' => NANPURE_TIER_PAIR,   'max_tier' => NANPURE_TIER_CHAIN,         'par' => 600, 'ref' => 10000],
     5 => ['name' => '鬼むず',     'clues' => 22, 'min_tier' => NANPURE_TIER_FISH,   'max_tier' => NANPURE_TIER_CONTRADICTION, 'par' => 900, 'ref' => 25000],
-    6 => ['name' => 'スーパーアルティメットエキスパート', 'clues' => 17, 'min_tier' => NANPURE_TIER_FISH, 'max_tier' => NANPURE_TIER_GUESS, 'par' => 1500, 'ref' => 60000, 'requires' => 5],
+    6 => ['name' => 'スーパーアルティメットエキスパート', 'clues' => 22, 'min_tier' => NANPURE_TIER_CONTRADICTION, 'max_tier' => NANPURE_TIER_CONTRADICTION, 'min_hard' => 2, 'par' => 1500, 'ref' => 60000, 'requires' => 5],
 ];
 const NANPURE_CLUE_MARGIN = 2; // 目安のヒント数を、ここまでは超えてよい
 const NANPURE_LIVES = 3;
@@ -103,10 +103,6 @@ function nanpure_solve(array $board, int $limit, ?array &$solution = null): int
  */
 function nanpure_generate(int $clues, ?int $level = null): array
 {
-    if ($level === 6) {
-        require_once __DIR__ . '/nanpure_min17.php';
-        return nanpure_min17_pick();
-    }
     if ($level === null || !isset(NANPURE_LEVELS[$level])) {
         $best = null;
         $bestLeft = 82;
@@ -137,8 +133,10 @@ function nanpure_generate(int $clues, ?int $level = null): array
     }
 
     ['min_tier' => $minTier, 'max_tier' => $maxTier] = NANPURE_LEVELS[$level];
+    $minHard = NANPURE_LEVELS[$level]['min_hard'] ?? 0;
+    $hard = 0;
     $maxTries = $level <= 2 ? 40 : 300;
-    $deadline = microtime(true) + 4; // 遅いサーバーでも届くように長めに取る。ふつうは 1 秒もかからない
+    $deadline = microtime(true) + ($minHard > 0 ? 6 : 4); // 遅いサーバーでも届くように長めに取る。ふつうは 1 秒もかからない
     $digFloor = $level === 1 ? $clues : max(20, $clues - 12);
     $best = null;
     $bestRank = null;
@@ -163,9 +161,9 @@ function nanpure_generate(int $clues, ?int $level = null): array
             if (nanpure_solve($puzzle, 2) === 1) {
                 $left--;
                 if ($left <= $clues && ($left === $clues || ($clues - $left) % 2 === 0)) {
-                    $tier = nanpure_rate($puzzle, $maxTier);
+                    $tier = nanpure_rate($puzzle, $maxTier, $hard);
                     $checked = true;
-                    if ($tier >= $minTier && $tier <= $maxTier) {
+                    if ($tier >= $minTier && $tier <= $maxTier && $hard >= $minHard) {
                         return [$puzzle, $solution];
                     }
                     if ($tier > $maxTier) {
@@ -182,14 +180,14 @@ function nanpure_generate(int $clues, ?int $level = null): array
             continue;
         }
         if (!$checked) {
-            $tier = nanpure_rate($puzzle, $maxTier);
+            $tier = nanpure_rate($puzzle, $maxTier, $hard);
         }
-        if ($excess === 0 && $tier >= $minTier && $tier <= $maxTier) {
+        if ($excess === 0 && $tier >= $minTier && $tier <= $maxTier && $hard >= $minHard) {
             return [$puzzle, $solution];
         }
         $over = $tier > $maxTier ? 1 : 0;
         $dist = $tier < $minTier ? ($minTier - $tier) : ($tier > $maxTier ? ($tier - $maxTier) : 0);
-        $rank = [$over, $dist, abs($left - $clues)];
+        $rank = [$over, $dist, max(0, $minHard - $hard), abs($left - $clues)];
         if ($bestRank === null || $rank < $bestRank) {
             [$best, $bestRank] = [[$puzzle, $solution], $rank];
         }
@@ -367,9 +365,11 @@ function nanpure_rate_fish(array &$cand, array $unitCells, int $k): bool
 /**
  * 盤を解くのに必要な最大の手筋段階（NANPURE_TIER_*）を返す。
  * $maxTier を超える手筋が必要になった時点で打ち切ってその段階を返す。
+ * $hard には、矛盾追跡を使った回数が入る。
  */
-function nanpure_rate(array $board, int $maxTier = NANPURE_TIER_GUESS): int
+function nanpure_rate(array $board, int $maxTier = NANPURE_TIER_GUESS, ?int &$hard = null): int
 {
+    $hard = 0;
     static $units = null;
     static $unitCells = null;
     static $peerCells = null;
@@ -566,6 +566,7 @@ function nanpure_rate(array $board, int $maxTier = NANPURE_TIER_GUESS): int
                 }
             }
             if ($removed) {
+                $hard++;
                 if ($reached < NANPURE_TIER_CONTRADICTION) {
                     $reached = NANPURE_TIER_CONTRADICTION;
                 }
