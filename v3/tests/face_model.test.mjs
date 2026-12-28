@@ -49,4 +49,47 @@ for (const [name, extra] of [['立っている', {}], ['眼鏡を上へ大きく
   count++;
   console.log(`  ok   眼鏡の縁とレンズの中心が合う（${name}）`);
 }
+// ヘッドの色（木・胴と同じ・黒）は、選べる形のすべてで変わる
+const { createGuitar, createBass, hasScrews, fHoleShapes } = await import('../assets/face_items.js');
+for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
+  const [min, max] = FaceParts.FIELDS[`${pre}Shape`];
+  for (const color of [4, 11]) { // 単色と、縁から色が変わるもの
+    for (let shape = min; shape <= max; shape++) {
+      if (FaceParts.HIDDEN_SHAPES[`${pre}Shape`].includes(shape)) continue;
+      const looks = [0, 1, 2].map((head) => {
+        const item = create(FaceParts.normalize({ [`${pre}Shape`]: shape, [`${pre}Color`]: color, [`${pre}Head`]: head }), 1);
+        const colors = [];
+        item.traverse((m) => { if (m.isMesh) colors.push(m.geometry.attributes.color.array.join()); });
+        return colors.join();
+      });
+      assert.equal(new Set(looks).size, 3, `${pre}Shape ${shape} 色 ${color}: ヘッドの色が変わらない`);
+    }
+  }
+}
+count++;
+console.log('  ok   ヘッドの色を選べる（すべての形）');
+// ネジは楽器シミュレーターだけの項目。保存した見た目からは出ない
+const jm = { gtShape: 3, gtGuard: 1 };
+const size = (p) => createGuitar(p, 2).geometry.attributes.position.count;
+const plain = size(FaceParts.normalize(jm));
+assert.equal(size(FaceParts.normalize({ ...jm, screws: true })), plain, 'コレクションにネジが出る');
+assert.ok(size({ ...FaceParts.normalize(jm), screws: true }) > plain, 'ネジが描かれない');
+for (const other of [{ gtShape: 3, gtGuard: 2 }, { gtShape: 0, gtGuard: 1 }]) assert.equal(hasScrews(FaceParts.normalize(other)), false);
+count++;
+console.log('  ok   ネジはシミュレーターで選んだときだけ描く');
+// f字孔: 付け外しできる形だけに描く。項目が無い（前に保存した顔）なら、もとから穴のある形だけに付く
+for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
+  const shapeKey = `${pre}Shape`;
+  assert.deepEqual(fHoleShapes(pre), FaceParts.F_HOLES[shapeKey], `${pre}: f字孔の絵がある形と、付け外しできる形が違う`);
+  const [min, max] = FaceParts.FIELDS[shapeKey];
+  const many = (p) => create(p, 1).geometry.attributes.position.count;
+  for (let shape = min; shape <= max; shape++) {
+    if (FaceParts.HIDDEN_SHAPES[shapeKey].includes(shape)) continue;
+    const [off, on] = [0, 1].map((hole) => many(FaceParts.normalize({ [shapeKey]: shape, [`${pre}FHole`]: hole })));
+    assert.equal(on > off, FaceParts.F_HOLES[shapeKey].includes(shape), `${shapeKey} ${shape}: f字孔の付け外しが違う`);
+    assert.equal(many(FaceParts.normalize({ [shapeKey]: shape })), pre === 'gt' && shape === 5 ? on : off, `${shapeKey} ${shape}: 項目が無いときのf字孔が違う`);
+  }
+}
+count++;
+console.log('  ok   f字孔は選べる形だけに付け外しでき、前に保存した顔は変わらない');
 console.log(`${count} 件成功`);

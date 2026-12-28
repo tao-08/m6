@@ -36,11 +36,13 @@ const el = (tag, attrs = {}, ...children) => {
 
 let instrument = 'gt';
 let parts = FaceParts.normalize({});
+let screws = false; // このページだけの項目。コレクションには保存しない
 const touched = new Set();
 
 const isHidden = (key, val) => (FaceParts.HIDDEN_SHAPES?.[key] || []).includes(val);
 const allowed = (key) => !((key === 'gtArm' || key === 'gtLine') && parts.gtShape === FaceParts.ACOUSTIC)
-  && !(key === 'baLine' && parts.baShape === FaceParts.VIOLIN);
+  && !(key === 'baLine' && parts.baShape === FaceParts.VIOLIN)
+  && !(key.endsWith('FHole') && !FaceParts.F_HOLES[`${key.slice(0, 2)}Shape`].includes(parts[`${key.slice(0, 2)}Shape`]));
 
 /* ----- 3D 表示（Three.js） ----- */
 let renderer = null;
@@ -113,7 +115,7 @@ function rebuildMesh() {
     holder.remove(currentObj);
     Items.disposeItem(currentObj);
   }
-  currentObj = buildInstrument(instrument, parts, 3);
+  currentObj = buildInstrument(instrument, { ...parts, screws }, 3);
   holder.add(currentObj);
   baseOrbit.dist = Math.max(0.9, currentObj.userData.fit * 2.15);
   if (orbit.dist === 1.55) orbit.dist = baseOrbit.dist;
@@ -224,6 +226,7 @@ function randomize() {
     [`${pre}Grain`]: pick(`${pre}Grain`),
     [`${pre}Natural`]: pick(`${pre}Natural`),
     [`${pre}Line`]: pick(`${pre}Line`),
+    [`${pre}FHole`]: pick(`${pre}FHole`),
   };
   if (pre === 'gt') changes.gtArm = pick('gtArm');
   setParts(changes);
@@ -239,24 +242,32 @@ function savePng() {
 }
 
 /* ----- UI 描画 ----- */
+/** タブのボタンは最初の1回だけ作る。作り直すと app_ui.js の setupTabGlide が足した赤い丸まで消える（クラスの付け替えは丸が自分で追う） */
 function renderTabs() {
-  tabsEl.replaceChildren(...INSTRUMENTS.map(([id, label]) => el('button', {
-    type: 'button',
-    class: `tab${id === instrument ? ' is-active' : ''}`,
-    'aria-pressed': String(id === instrument),
-    text: label,
-    on: {
-      click: () => {
-        instrument = id;
-        thumbsCache.clear();
-        renderTabs();
-        rebuildMesh();
-        orbit.dist = baseOrbit.dist;
-        render();
-        renderPanel();
+  if (!tabsEl.querySelector('.tab')) {
+    tabsEl.prepend(...INSTRUMENTS.map(([id, label]) => el('button', {
+      type: 'button',
+      class: 'tab',
+      'data-id': id,
+      text: label,
+      on: {
+        click: () => {
+          instrument = id;
+          thumbsCache.clear();
+          renderTabs();
+          rebuildMesh();
+          orbit.dist = baseOrbit.dist;
+          render();
+          renderPanel();
+        },
       },
-    },
-  })));
+    })));
+  }
+  for (const tab of tabsEl.querySelectorAll('.tab')) {
+    const on = tab.dataset.id === instrument;
+    tab.classList.toggle('is-active', on);
+    tab.setAttribute('aria-pressed', String(on));
+  }
 }
 
 function swatchGroup(title, key, list, names, order = null) {
@@ -293,6 +304,7 @@ function chipGroup(title, key, names) {
 function shapeGroup(title, key) {
   const [min, max] = FaceParts.FIELDS[key];
   const buttons = [];
+  const cached = thumbsCache.size;
   for (let i = min; i <= max; i++) {
     if (isHidden(key, i)) continue;
     const url = thumbUrl(instrument, key, i);
@@ -304,6 +316,7 @@ function shapeGroup(title, key) {
       on: { click: () => setParts({ [key]: i }) },
     }, url ? el('img', { src: url, alt: '' }) : null, el('span', { text: `#${i + 1}` })));
   }
+  if (thumbsCache.size > cached) render(); // 見本は本体と同じ canvas に描くので、描いたら本体を戻す
   return el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: title }), el('div', { class: 'isim-thumbs' }, ...buttons));
 }
 
@@ -323,6 +336,7 @@ function renderPanel() {
     ['Grain', '杢目'],
     ['Natural', 'ナチュラル'],
     ['Line', 'ライン'],
+    ['FHole', 'f字孔'],
     ...(pre === 'gt' ? [['Arm', 'アーム']] : []),
   ].filter(([name]) => allowed(pre + name)).map(([name, label]) => {
     const key = pre + name;
@@ -331,6 +345,12 @@ function renderPanel() {
     input.addEventListener('change', () => setParts({ [key]: input.checked ? 1 : 0 }));
     return el('label', { class: 'isim-toggle' }, input, el('span', { text: label }));
   });
+  if (pre === 'gt' && Items.hasScrews(parts)) {
+    const input = el('input', { type: 'checkbox' });
+    input.checked = screws;
+    input.addEventListener('change', () => { screws = input.checked; rebuildMesh(); });
+    toggles.push(el('label', { class: 'isim-toggle' }, input, el('span', { text: 'ネジ' })));
+  }
   panelEl.replaceChildren(
     shapeGroup('シェイプ', `${pre}Shape`),
     swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length, true)),

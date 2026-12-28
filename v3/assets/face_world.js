@@ -523,7 +523,7 @@ function room({ background, shade, warm = false, points, elevation, around = fal
       }
       return best;
     },
-    ready: () => Promise.all(actors.map((a) => a.person.ready)),
+    ready: () => Promise.all([...actors.map((a) => a.person.ready), actors.some((a) => a.place.action === 'duel') && Items.duelCardReady()]),
     dispose() {
       for (const a of actors) { disposeProps(a.person); a.person.dispose(); }
       for (const object of extras) Items.disposeItem(object);
@@ -851,7 +851,7 @@ const SECRET = {
 const SOFA = 0.42;
 /** 好きなものから、座る場所に合う過ごし方を決める */
 function secretAction(kind, like, i) {
-  const calm = { 2: 'cat', 3: 'cake', 6: 'coffee', 7: 'ramen', 8: 'ice', 9: 'read', 10: 'phone', 11: 'camera', 12: 'game', 15: 'flower', 16: 'guitar' }[like];
+  const calm = { 2: 'cat', 3: 'cake', 6: 'coffee', 7: 'ramen', 8: 'ice', 9: 'read', 10: 'phone', 11: 'camera', 12: 'game', 15: 'flower', 16: 'guitar', 17: 'twitter', 18: 'duel' }[like];
   if (kind === 'stand') return calm && calm !== 'cat' ? calm : ['wave', 'stand', 'camera'][i % 3];
   if (kind === 'sofa') return calm && calm !== 'cat' ? calm : 'sit';
   return calm || ['floor', 'picnic'][i % 2];
@@ -1184,7 +1184,7 @@ export function createPreview(frame = 'stand', detail = 1) {
 }
 
 /** 好きなものの番号 → 見本の形（ギターはその人の楽器） */
-const LIKE_ITEMS = [null, Items.createDog, Items.createCat, Items.createCake, Items.createBundle, Items.createBed, Items.createCoffee, Items.createRamen, Items.createIce, Items.createBook, Items.createPhone, Items.createCamera, Items.createConsole, Items.createBall, Items.createBicycle, Items.createBouquet, null];
+const LIKE_ITEMS = [null, Items.createDog, Items.createCat, Items.createCake, Items.createBundle, Items.createBed, Items.createCoffee, Items.createRamen, Items.createIce, Items.createBook, Items.createPhone, Items.createCamera, Items.createConsole, Items.createBall, Items.createBicycle, Items.createBouquet, null, null, null];
 const LIKE_TURN = { 5: -0.3, 9: 0, 10: 2.7, 14: -1.25 };
 
 /** 物を1つだけ映す。画面いっぱいに入る大きさに合わせる。kind = like | gt | ba | key | stand */

@@ -149,7 +149,7 @@
   }
 
   /* ----- 公園の過ごし方。好きなものの番号 → 動き ----- */
-  const LIKE_ACTIONS = [null, 'leash', 'cat', 'cake', 'furoshiki', 'sleep', 'coffee', 'ramen', 'ice', 'read', 'phone', 'camera', 'game', 'soccer', 'bicycle', 'flower', 'guitar'];
+  const LIKE_ACTIONS = [null, 'leash', 'cat', 'cake', 'furoshiki', 'sleep', 'coffee', 'ramen', 'ice', 'read', 'phone', 'camera', 'game', 'soccer', 'bicycle', 'flower', 'guitar', 'twitter', 'duel'];
   const FOODS = [3, 6, 7, 8]; // ピクニックのシートで食べる・飲むもの
   const PICNIC_MAX = 4;
   /** 数に限りのある場所。いっぱいのときは次の候補にする */
@@ -159,7 +159,7 @@
   const PASTIMES = ['swing', 'slide', 'bench', 'walk', 'swing', 'bench', 'wave', 'walk', 'hop', 'stand', 'run'];
 
   /** ベンチに座ったままできる過ごし方 */
-  const SITTABLE = ['read', 'phone', 'coffee', 'ice', 'game', 'camera'];
+  const SITTABLE = ['read', 'phone', 'twitter', 'duel', 'coffee', 'ice', 'game', 'camera'];
 
   /** その日に使う好きなものを1つ選ぶ（無ければ 0） */
   function likeOf(likes, date, key) {
