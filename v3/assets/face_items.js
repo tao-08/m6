@@ -717,7 +717,8 @@ function curveHead(b, c, { top, front, width, color, edgeColor, bursts, metal, d
   const sy = c.headScaleY || 1;
   const at = (x, y) => [x * k, top - y * k * sy];
   const headShape = curveShape(c.head, k * 1000);
-  const solid = (shape, depth, z, hex, o) => b.add(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: 0.002, bevelThickness: 0.003, bevelSegments: detail, curveSegments: detail > 1 ? 14 : 5 }).scale(1, sy, 1).translate(0, top, z), hex, o);
+  const from = b.size();
+  const solid = (shape, depth, z, hex, o) => b.add(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: 0.002, bevelThickness: 0.003, bevelOffset: thin ? -0.002 : 0, bevelSegments: detail, curveSegments: detail > 1 ? 14 : 5 }).scale(1, sy, 1).translate(0, top, z), hex, o);
   solid(headShape, thin ? 0.009 : 0.022, front - (thin ? 0.01 : 0.023), bursts ? edgeColor : color, { finish });
   if (bursts) {
     const hPoly = headShape.getPoints(detail > 1 ? 18 : 8).map((v) => [v.x, v.y * sy + top]);
@@ -757,6 +758,7 @@ function curveHead(b, c, { top, front, width, color, edgeColor, bursts, metal, d
   }
   for (const [x, y] of c.pegs) b.add(circle(0.0045, ...at(x, y), front + 0.005, 8), metal);
   if (thin && detail > 1) for (const [x, y] of c.pegs) b.add(box(0.014, 0.012, 0.007, V(...at(x, y), front - 0.0165)), metal); // 裏の糸巻きの箱
+  if (thin) b.shift(from, () => -HEAD_LIFT);
   const [x, y, w, h] = c.nut;
   b.add(box(w * k, h * k, 0.01, V(x * k + w * k / 2, top - (y + h / 2) * k, front + 0.017)), c.nutColor || '#f4efe2');
 }
@@ -1090,7 +1092,7 @@ const SPRINGS = { gt: [0], ba: [] };
 const LES_PAUL = 2;
 const GOLD_TOP = 20; // gtColor の番号
 const MAHOGANY = '#85381a';
-const HEAD_JOIN = 0.045; // ヘッドの裏へつなぐ長さ
+const HEAD_JOIN = 0.06; // ヘッドの裏へつなぐ長さ
 const GUARD_DROP = 0.0073; // リアルでピックガードの上の面を下げる深さ（厚みは約3mmになる）
 const BACK_LAYER = 0.009; // 裏の盛り（削りの深さ）
 const SCULPTED_THICKNESS = 0.049; // ストラトなどの胴の厚み。弦長 648mm の比で 45mm
@@ -1127,6 +1129,7 @@ function springBay(body) {
   return { x0: -0.035, x1: 0.035, y0: y - 0.014, y1: y + 0.098 }; // ブロックはブリッジの下、スプリングはネックの側へ伸びる
 }
 const BOARD_DEEP = 0.005; // 指板の厚み（約5mm）。ネックの木はその下まで
+const HEAD_LIFT = 0.004; // ボルトオンのヘッドの面は、指板の上の面から約9mm下げる
 const HEAD_BACK = 0.0265; // 部品の面から、ヘッドの裏までの深さ
 const HEEL_DEEP = 0.025; // ボルトオンのネックは、胴に差し込む所が厚く、ヘッドへ向かって薄くなる
 const SHAFT_DEEP = 0.017; // 指板の下の木の厚み
@@ -1937,9 +1940,13 @@ function stringed(p, bass, detail = 1) {
         b.add(roundNeck(wide, end, ease, high, deep, 12, 8, square), neckWood, finish);
         b.add(roundNeck(wide, ease, join, high, SHAFT_DEEP), neckWood, finish);
       } else b.add(roundNeck(wide, base, join, high, 0.022), neckWood, finish);
-      b.add(roundNeck(wide, join, top, high, (y) => shaft + (high - front + (heelHalf ? 0.012 : HEAD_BACK) - shaft) * smooth((y - join) / HEAD_JOIN), 12, 6), neckWood, finish);
+      const meet = heelHalf ? high - front + 0.009 : high - front + HEAD_BACK; // ヘッドの裏の深さ
+      const flat = heelHalf ? (y) => smooth((y - join) / HEAD_JOIN) ** 2 : undefined; // 角が段にならないように
+      b.add(roundNeck(wide, join, top, high, (y) => shaft + (meet - shaft) * smooth((y - join) / HEAD_JOIN), 12, heelHalf ? 8 : 6, flat), neckWood, finish);
+      // ヘッドの下の端の丸みが溝に見えないように、少し重ねる
+      if (heelHalf) b.add(roundNeck(() => width, top, top + 0.005, front + 0.0062, meet - (high - front - 0.0062), 12, 1, () => 1), neckWood, finish);
       if (heelHalf) { // ナットの先は、指板の下の高さから一段低いヘッドの面へ丸く下りる
-        const ramp = new THREE.Shape().moveTo(top, front).lineTo(top, high).quadraticCurveTo(top + 0.005, front + 0.0025, top + 0.026, front + 0.0022).lineTo(top + 0.026, front);
+        const ramp = new THREE.Shape().moveTo(top, front).lineTo(top, high).quadraticCurveTo(top + 0.006, front + 0.0063, top + 0.03, front + 0.0062).lineTo(top + 0.03, front);
         b.add(new THREE.ExtrudeGeometry(ramp, { depth: width, bevelEnabled: false, curveSegments: 6 }).translate(0, 0, -width / 2).applyMatrix4(new THREE.Matrix4().makeBasis(V(0, 1, 0), V(0, 0, 1), V(1, 0, 0))), neckWood, finish);
       }
     } else taper(base, top, 0, 0.022, front - 0.019, MAPLE);
