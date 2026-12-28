@@ -4,7 +4,7 @@
  *  api_daifugo.php — 大富豪の部屋と対戦の API（JSON を返す）
  * =====================================================================
  *  リクエスト（POST, JSON）: {"action": "list" | "create" | "join" | "leave" | "start" | "state" | "swap" | "play" | "give" | "bomb" | "pass" | "again", …}
- *    create {games, rules} → {room} / leave {room} → {ok} / list → {rooms} / ほかは state と同じ返事
+ *    create {games, rules, solo} → {room}（solo は待機せず CPU 3人と開始し、募集の通知も出さない） / leave {room} → {ok} / list → {rooms} / ほかは state と同じ返事
  *    state {room, v, hidden}: v が今の version と同じなら {v, left, away} だけ（wait の部屋はいつもすべて返す）
  *  エラー: {"error": "..."}（400 / 401 / 403 / 404 / 405 / 409 / 500）
  *  判定はすべてサーバーでする（lib/daifugo.php）。他人の手札は返さない。
@@ -93,6 +93,10 @@ try {
         if (!in_array($games, DFG_GAMES, true)) {
             dfg_fail(400, '送信内容が正しくありません');
         }
+        $solo = $body['solo'] ?? false;
+        if (!is_bool($solo)) {
+            dfg_fail(400, '送信内容が正しくありません');
+        }
         $pdo->exec('DELETE FROM daifugo_room WHERE updated_at < NOW() - INTERVAL 1 DAY');
         // ロックする前の読み取りはトランザクションの外で（中で読むと、そのあとも古い内容が見える）
         $st = $pdo->prepare('SELECT p.room_id FROM daifugo_player p JOIN daifugo_room r ON r.room_id = p.room_id
@@ -106,13 +110,18 @@ try {
                 dfg_remove($pdo, (int)$id, $room, $userId);
             }
         }
-        $pdo->prepare('INSERT INTO daifugo_room (version, phase, state, updated_at) VALUES (1, \'wait\', ?, NOW())')
-            ->execute([json_encode(['phase' => 'wait', 'games' => $games, 'rules' => $rules], JSON_THROW_ON_ERROR)]);
+        $state = $solo
+            ? dfg_start([$userId, null, null, null], $games, $rules, $now)
+            : ['phase' => 'wait', 'games' => $games, 'rules' => $rules];
+        $pdo->prepare('INSERT INTO daifugo_room (version, phase, state, updated_at) VALUES (1, ?, ?, NOW())')
+            ->execute([$state['phase'], json_encode($state, JSON_THROW_ON_ERROR)]);
         $id = (int)$pdo->lastInsertId();
         $pdo->prepare('INSERT INTO daifugo_player (room_id, user_id, seat, last_seen) VALUES (?, ?, 0, NOW())')->execute([$id, $userId]);
         $pdo->commit();
         api_detach(['room' => $id]);
-        versus_recruit($pdo, 'daifugo', $id, $userId);
+        if (!$solo) {
+            versus_recruit($pdo, 'daifugo', $id, $userId);
+        }
         exit;
     }
 

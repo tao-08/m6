@@ -3,7 +3,7 @@
  * =====================================================================
  *  daifugo.php — 大富豪（tools.php から入る対戦ゲーム）
  * =====================================================================
- *  ?room= が無ければトップ（部屋の作成・募集中の一覧・ランキング）、あれば部屋（待機 → 対戦 → 結果）。
+ *  ?room= が無ければトップ（1人で始める・部屋の作成・募集中の一覧・ランキング）、あれば部屋（待機 → 対戦 → 結果）。
  *  進行と判定はすべて api_daifugo.php。画面の描画は assets/daifugo.js。
  *  この画面自体は表示するだけ（POST を受けない）。
  * =====================================================================
@@ -59,7 +59,10 @@ render_header('大富豪', 'tools');
 <div class="dfg-offline" id="dfg-offline" role="status" hidden><?= icon('cloud_off') ?> 通信できません</div>
 <div id="dfg" class="dfg-app" data-room="<?= $roomId ?>" data-rules="<?= h(json_encode($rules, JSON_UNESCAPED_UNICODE)) ?>">
     <?php if (!$roomId): ?>
-        <button type="button" class="btn btn--primary" data-sheet-open="dfg-create"><?= icon('add') ?> 部屋を作成</button>
+        <div class="dfg-top">
+            <button type="button" class="btn btn--primary" id="dfg-solo"><?= icon('play_arrow') ?> 1人で始める</button>
+            <button type="button" class="btn" data-sheet-open="dfg-create"><?= icon('add') ?> 部屋を作成</button>
+        </div>
         <?= casino_rate_html('daifugo') ?>
         <ul class="dfg-rooms" id="dfg-rooms" aria-label="待機中の部屋"></ul>
         <p class="muted small" id="dfg-empty" hidden>待機中の部屋はありません</p>
