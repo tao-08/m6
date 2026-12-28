@@ -30,6 +30,7 @@ render_header('楽器シミュレーター', 'tools');
 
 <div class="isim" id="isim"<?php if ($favorites !== null): ?> data-favorites="<?= h(json_encode($favorites)) ?>"<?php endif; ?>>
     <div class="isim-stage" data-stage tabindex="0" role="group" aria-label="3Dプレビュー">
+        <button type="button" class="icon-btn isim-stage__full" data-act="full" aria-pressed="false" aria-label="全画面" title="全画面"><?= icon('fullscreen') ?></button>
         <button type="button" class="icon-btn isim-stage__reset" data-act="reset" aria-label="最初の向きに戻す" title="最初の向きに戻す" hidden><?= icon('restart_alt') ?></button>
         <div class="tabs isim-stage__modes" data-modes role="group" aria-label="モード">
             <button type="button" class="tab is-active" data-mode="toon" aria-pressed="true">デフォルメ</button>

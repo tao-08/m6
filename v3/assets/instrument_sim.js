@@ -22,6 +22,7 @@ const stageEl = root.querySelector('[data-stage]');
 const tabsEl = root.querySelector('[data-tabs]');
 const panelEl = root.querySelector('[data-panel]');
 const resetBtn = root.querySelector('[data-act="reset"]');
+const fullBtn = root.querySelector('[data-act="full"]');
 const modeEl = root.querySelector('[data-modes]');
 const looksEl = root.querySelector('[data-looks]');
 const favsEl = root.querySelector('[data-favs]');
@@ -157,6 +158,12 @@ function applyLook() {
 
 function placeCamera() {
   if (!camera) return;
+  // 横に長いキーボードは、縦長の画面だと左右が切れるので引いて映す
+  const zoom = instrument === 'kb' ? Math.min(1, camera.aspect / 0.9) : 1;
+  if (camera.zoom !== zoom) {
+    camera.zoom = zoom;
+    camera.updateProjectionMatrix();
+  }
   const flat = Math.cos(orbit.pitch) * orbit.dist;
   camera.position.set(Math.sin(orbit.yaw) * flat, Math.sin(orbit.pitch) * orbit.dist, Math.cos(orbit.yaw) * flat);
   camera.lookAt(0, 0, 0);
@@ -588,6 +595,23 @@ stageEl.addEventListener('wheel', (e) => {
   render();
 }, { passive: false });
 
+/* ----- 全画面 ----- */
+// 画面いっぱいに広げるのは CSS（iPhone は要素の全画面表示ができない）。できる端末ではブラウザのバーも隠し、戻る操作で閉じる
+function setFull(on) {
+  if (stageEl.classList.contains('is-full') === on) return;
+  stageEl.classList.toggle('is-full', on);
+  document.documentElement.classList.toggle('isim-full', on);
+  const label = on ? '全画面を終了' : '全画面';
+  fullBtn.setAttribute('aria-pressed', String(on));
+  fullBtn.setAttribute('aria-label', label);
+  fullBtn.title = label;
+  fullBtn.querySelector('.icon').textContent = on ? 'fullscreen_exit' : 'fullscreen';
+  if (on) stageEl.requestFullscreen?.().catch(() => {});
+  else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) setFull(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setFull(false); });
+
 modeEl.addEventListener('click', (e) => {
   const mode = e.target.closest('[data-mode]')?.dataset.mode;
   if (!mode || (mode === 'real') === real) return;
@@ -613,6 +637,7 @@ root.addEventListener('click', (e) => {
   if (act === 'zoom-out') { orbit.dist = Math.min(4.0, orbit.dist * 1.25); render(); }
   if (act === 'random') randomize();
   if (act === 'png') savePng();
+  if (act === 'full') setFull(!stageEl.classList.contains('is-full'));
   if (act === 'favorite') toggleFavorite();
 });
 
