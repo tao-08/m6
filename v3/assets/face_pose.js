@@ -61,6 +61,13 @@ export function disposeProps(person) {
 /** 口へ運ぶ動き（0 = 手元、1 = 口の前） */
 const biteAt = (t) => clamp(Math.sin(t * 2) * 1.8, 0, 1);
 
+/** 手に持つ紅茶は、小さく見えないように大きくする */
+function heldTea() {
+  const cup = Items.createTea(false);
+  cup.scale.setScalar(1.7);
+  return cup;
+}
+
 /* ----- 食べる・飲む。座っていても立っていても使う ----- */
 function eat(person, what, t, o) {
   const bite = biteAt(t);
@@ -95,10 +102,10 @@ function eat(person, what, t, o) {
     tool.quaternion.setFromUnitVectors(V(0, 1, 0), tip.sub(tool.position).normalize());
     return bite > 0.95 ? 'smile' : o.mood;
   }
-  const drop = { ice: -0.2, coffee: -0.07, tea: -0.04, onigiri: -0.03, sandwich: -0.03 }[what];
+  const drop = { ice: -0.2, coffee: -0.07, tea: -0.06, onigiri: -0.03, sandwich: -0.03 }[what];
   const at = V(0.17, 0.62, 0.3).lerp(mouthAt(person).add(V(0.02, drop, 0.05)), bite);
   reach(person, 'R', at.clone().add(V(0.03, -0.02, -0.04)));
-  const make = { ice: Items.createIce, coffee: Items.createCoffee, tea: () => Items.createTea(false), onigiri: Items.createOnigiri, sandwich: Items.createSandwich }[what];
+  const make = { ice: Items.createIce, coffee: Items.createCoffee, tea: heldTea, onigiri: Items.createOnigiri, sandwich: Items.createSandwich }[what];
   show(person, what, make).position.copy(at);
   return bite > 0.95 ? 'smile' : o.mood;
 }
