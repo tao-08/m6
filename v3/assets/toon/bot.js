@@ -8,6 +8,7 @@ import { LAYER, LOFT_LOW, STAGES, topAt } from './stages.js';
 // think + jitter: 考える間隔(秒) / react, strike: 見つけてから撃つまで(秒。strike はドラムの一打)
 // err, errPitch: 狙いのぶれ(max だけラジアン、ほかは倍率) / turn: 振り向き(rad/s) / hesitate: 撃つのをためらう割合
 // refill: インク切れの補充をやめる量(easy は塗り場所がないと棒立ちが長くなるので早めに戻る。max は別の判断)
+// hard は塗り判断(paintAim)だけ max と同じ。戦闘・立ち回り・反応は hard のまま
 // 武器の強さの調整は hard が基準
 export const LEVELS = {
   easy: { think: 0.35, jitter: 0.2, react: 0.7, strike: 0.6, err: 1.6, errPitch: 1.3, turn: 5, hesitate: 0.1, refill: 40 },
@@ -171,7 +172,7 @@ function ownAhead(state, p, yaw) {
 // 2階の会場では、ドラムは上下に離れた相手に届かないので追わない
 const outOfReach = (stage, p, e) => stage.loft && p.weapon === 'drum' && Math.abs(e.y - p.y) > 1.5;
 
-function think(state, p, m, lv) {
+function think(state, p, m, lv, level) {
   const stage = STAGES[state.stage], navH = navFor(stage);
   // ドラムは詰めるために遠めから、キーボードは最大射程まで相手を見る
   const sight = { drum: 9, keys: WEAPONS.keys.rangeMax }[p.weapon] ?? WEAPONS[p.weapon].range + 4;
@@ -199,7 +200,7 @@ function think(state, p, m, lv) {
     m.goal = pickGoal(state, p, m);
     m.goalAge = 0;
   }
-  if (p.weapon === 'keys' && target === null) m.paintYaw = bestLine(state, p, m);
+  if (p.weapon === 'keys' && target === null && level !== 'hard') m.paintYaw = bestLine(state, p, m);
   m.way = null;
   if (m.goal) {
     const route = findPath(navH, nodeAt(navH, p.x, p.z, p.y), goalNode(navH, m.goal));
@@ -207,6 +208,10 @@ function think(state, p, m, lv) {
       const next = route[Math.min(1, route.length - 1)];
       m.way = { x: navX(next), z: navZ(next), h: route.some((c, k) => k < 2 && (c >= N || navH.slope[c])) ? 0 : Math.max(navH[route[0]], navH[next]) };
     } else m.way = { x: m.goal.x, z: m.goal.z, h: 0 };
+  }
+  // hard だけ、進む向きを中心に一番塗れる向きと距離を選ぶ(ドラムは衝撃波で塗るので除く)
+  if (level === 'hard' && target === null && p.weapon !== 'drum') {
+    paintAim(state, p, m, m.way ? Math.atan2(m.way.x - p.x, m.way.z - p.z) : m.yaw);
   }
 }
 
@@ -275,7 +280,7 @@ function steer(input, m, dx, dz, wantYaw, wantPitch, turn, clip) {
   return input;
 }
 
-// ---------- ここから max だけ ----------
+// ---------- ここから max だけ(paintAim と worth は hard の塗り判断も使う) ----------
 
 // 相手を見る距離と、撃ち合うときに保つ距離(m)
 export const HARD = {
@@ -540,7 +545,7 @@ export function botInput(state, playerIndex, dt, level = 'hard') {
   const due = m.think <= 0;
   if (due) m.think = lv.think + rnd(m) * lv.jitter;
   if (level === 'max') return hardInput(state, p, m, dt, lv, input, due);
-  if (due) think(state, p, m, lv);
+  if (due) think(state, p, m, lv, level);
 
   let dx = 0, dz = 0;
   if (m.way) {
@@ -587,6 +592,15 @@ export function botInput(state, playerIndex, dt, level = 'hard') {
       dz = uz * toward + ux * 0.5 * m.strafe;
       const ready = p.charge >= need - 1e-9 && m.seen > lv.react && off < 0.1 && dist < w.range + (w.rangeMax - w.range) * p.charge + 0.5;
       input.fire = !ready;
+    } else if (!m.refill && level === 'hard') {
+      // 塗れる量が多い距離までためてから離す(max と同じ塗り判断)
+      if (m.paintScore > 1.5 || p.charge > 0) {
+        const need = Math.max(0.05, Math.min(1, (m.paintDist - w.range) / (w.rangeMax - w.range)));
+        wantYaw = m.paintYaw;
+        wantPitch = Math.atan2(m.paintRise, m.paintDist);
+        const spent = p.charge > 0 && p.charge >= (p.ink - w.ink) / (w.inkMax - w.ink) - 1e-9;
+        input.fire = !(p.charge >= need - 1e-9 && Math.abs(angle(wantYaw - m.yaw)) < 0.12) && !spent;
+      }
     } else if (!m.refill) {
       wantYaw = m.paintYaw ?? wantYaw;
       wantPitch = -0.06;
@@ -602,6 +616,13 @@ export function botInput(state, playerIndex, dt, level = 'hard') {
       dz = ez * toward + ex * 0.6 * m.strafe;
     }
     input.fire = m.seen > lv.react && dist < WEAPONS[p.weapon].range + 1 && off < 0.25;
+  } else if (!m.refill && level === 'hard') {
+    // 一番塗れる向きと距離を狙う(max と同じ塗り判断)。塗る所がなければ撃たずに進む
+    if (m.paintScore > 1) {
+      wantYaw = m.paintYaw;
+      wantPitch = Math.atan2(m.paintRise, m.paintDist);
+      input.fire = Math.abs(angle(wantYaw - m.yaw)) < 0.3;
+    }
   } else if (!m.refill) {
     // 移動しながら足元の先を塗る
     const c = floorCell(state, p, p.x + Math.sin(m.yaw) * 5, p.z + Math.cos(m.yaw) * 5);
