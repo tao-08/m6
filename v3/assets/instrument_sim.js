@@ -65,6 +65,9 @@ const orbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
 const baseOrbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
 const thumbsCache = new Map();
 const favThumbs = new Map();
+const favSheet = document.getElementById('isim-fav-sheet');
+const memoForm = document.getElementById('isim-memo');
+let editing = null; // シートで開いているお気に入り
 
 function initThree() {
   try {
@@ -284,8 +287,10 @@ function currentCombo() {
 
 const sameCombo = (fav, combo) => fav.kind === instrument && Object.keys(combo).every((k) => fav.parts[k] === combo[k]);
 
+const favKey = (fav) => JSON.stringify([fav.kind, fav.parts]);
+
 function favThumb(fav) {
-  const id = JSON.stringify(fav);
+  const id = favKey(fav);
   if (!favThumbs.has(id)) {
     const url = snapshot(fav.kind, { ...FaceParts.normalize(fav.parts), screws: Boolean(fav.parts.screws) });
     if (!url) return null;
@@ -301,14 +306,13 @@ function renderFavorites() {
   const nodes = favorites.map((fav, i) => {
     const label = INSTRUMENTS.find(([id]) => id === fav.kind)?.[1] || fav.kind;
     const url = favThumb(fav);
-    return el('button', {
-      type: 'button',
-      class: 'isim-thumb',
-      'data-key': JSON.stringify(fav),
-      'aria-label': `お気に入り ${i + 1}: ${label}`,
-      title: label,
-      on: { click: () => applyFavorite(fav) },
-    }, url ? el('img', { src: url, alt: '' }) : el('span', { text: label }));
+    const name = `お気に入り ${i + 1}: ${fav.memo || label}`;
+    return el('div', { class: 'isim-fav-item', 'data-key': favKey(fav) },
+      el('button', { type: 'button', class: 'isim-thumb', 'aria-label': name, title: label, on: { click: () => applyFavorite(fav) } },
+        url ? el('img', { src: url, alt: '' }) : el('span', { text: label }),
+        fav.memo ? el('span', { class: 'isim-fav-item__memo', text: fav.memo }) : null),
+      el('button', { type: 'button', class: 'icon-btn icon-btn--sm isim-fav-item__edit', 'aria-label': `${name}を編集`, title: '編集', on: { click: () => openFavorite(fav) } },
+        el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: 'edit' })));
   });
   const first = !favsEl.children.length;
   motion.flip({
@@ -330,7 +334,7 @@ function markFavorite() {
   [...favsEl.children].forEach((node, i) => {
     const same = sameCombo(favorites[i], combo);
     on ||= same;
-    node.setAttribute('aria-pressed', String(same));
+    node.firstElementChild.setAttribute('aria-pressed', String(same));
   });
   favBtn.setAttribute('aria-pressed', String(on));
 }
@@ -349,15 +353,59 @@ async function toggleFavorite() {
   if (favBusy) return;
   favBusy = true;
   const combo = currentCombo();
-  const on = !favorites.some((fav) => sameCombo(fav, combo));
+  const saved = favorites.find((fav) => sameCombo(fav, combo));
   try {
-    ({ favorites } = await apiPost('api_instrument_favorite.php', { kind: instrument, parts: combo, on }, 'お気に入りを保存できませんでした'));
-    renderFavorites();
-  } catch (e) {
-    alert(e.message);
+    // メモは消すと戻せないので、書いてあるときだけ確かめる
+    if (saved?.memo && !confirm('お気に入りを削除しますか？メモも消えます。')) return;
+    await setFavorite(instrument, combo, !saved);
   } finally {
     favBusy = false;
   }
+}
+
+async function setFavorite(kind, combo, on) {
+  try {
+    ({ favorites } = await apiPost('api_instrument_favorite.php', { kind, parts: combo, on }, 'お気に入りを保存できませんでした'));
+    renderFavorites();
+    return true;
+  } catch (e) {
+    alert(e.message);
+    return false;
+  }
+}
+
+/** メモ・呼び出し・削除のシートを開く */
+async function openFavorite(fav) {
+  await window.autoform?.flush(memoForm, { force: true }); // 前の保存が終わる前に欄を入れ替えない
+  editing = fav;
+  memoForm.elements.kind.value = fav.kind;
+  memoForm.elements.parts.value = JSON.stringify(fav.parts);
+  memoForm.elements.memo.value = fav.memo;
+  window.autoform?.resync(memoForm);
+  openSheet(favSheet);
+}
+
+if (memoForm) {
+  // 送った内容を一覧にも反映する（送っている間に次を開くことがあるので、送った値を控える）
+  let sent = null;
+  memoForm.autoformHooks = {
+    begin: () => { sent = { fav: editing, memo: memoForm.elements.memo.value.trim() }; },
+    after: () => {
+      sent.fav.memo = sent.memo;
+      renderFavorites();
+      return false;
+    },
+  };
+  favSheet.querySelector('[data-fav-load]').addEventListener('click', () => {
+    favSheet.close();
+    applyFavorite(editing);
+    stageEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+  favSheet.querySelector('[data-fav-delete]').addEventListener('click', async () => {
+    if (!confirm('このお気に入りを削除しますか？')) return;
+    await window.autoform?.flush(memoForm, { force: true });
+    if (await setFavorite(editing.kind, editing.parts, false)) favSheet.close();
+  });
 }
 
 function savePng() {

@@ -68,7 +68,11 @@
 
 .isim-favs { display: flex; gap: 8px; overflow-x: auto; }
 .isim-favs[hidden] { display: none; }
-.isim-favs .isim-thumb { flex: none; width: 76px; }
+.isim-fav-item { position: relative; flex: none; display: grid; }
+.isim-fav-item .isim-thumb { width: 92px; align-content: start; }
+.isim-fav-item__memo { max-width: 80px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.isim-fav-item__edit { position: absolute; right: 2px; top: 2px; background: var(--surface); }
+.isim-memo__actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; }
 
 .isim-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .isim-swatch {

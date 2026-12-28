@@ -57,6 +57,21 @@ render_header('楽器シミュレーター', 'tools');
     </div>
 </div>
 
+<?php if ($favorites !== null): ?>
+<?= sheet_open('isim-fav-sheet', 'お気に入り', true) ?>
+    <form method="post" action="api_instrument_favorite.php" class="isim-memo" id="isim-memo" data-autoform data-autoform-no-undo>
+        <?= csrf_field() ?>
+        <input type="hidden" name="kind">
+        <input type="hidden" name="parts">
+        <label class="field"><span>メモ</span><textarea name="memo" rows="3" maxlength="<?= INSTRUMENT_MEMO_MAX ?>"></textarea></label>
+    </form>
+    <div class="isim-memo__actions">
+        <button type="button" class="btn" data-fav-delete><?= icon('delete') ?> 削除</button>
+        <button type="button" class="btn btn--primary" data-fav-load><?= icon('edit') ?> 呼び出す</button>
+    </div>
+<?= sheet_close() ?>
+<?php endif; ?>
+
 <p class="muted small isim-note">アビーコレクションと同じ楽器データを使って表示しています。</p>
 
 <script src="<?= asset_url('assets/face_parts.js') ?>"></script>

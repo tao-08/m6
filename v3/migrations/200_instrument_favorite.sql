@@ -9,6 +9,7 @@ CREATE TABLE instrument_favorite (
     user_id    INT UNSIGNED NOT NULL,
     kind       CHAR(2)      CHARACTER SET ascii NOT NULL,
     parts      VARCHAR(400) CHARACTER SET ascii NOT NULL,
+    memo       VARCHAR(100) NOT NULL DEFAULT '',
     created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, kind, parts),
     CONSTRAINT fk_instrument_favorite_user FOREIGN KEY (user_id) REFERENCES user_account (user_id)
