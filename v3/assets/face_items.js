@@ -1138,7 +1138,7 @@ function backDetails(b, { pre, shapeIndex, poly, body, rim, front, neckHalf, col
     const carve = (x, y) => Math.max(contour ? belly(x, y) : 0, sunk(x, y));
     const height = (x, y) => z0 - BACK_LAYER * (1 - carve(x, y));
     const paint = new THREE.Color(color);
-    topFace(b, backEdge, detail > 1 ? 0.004 : 0.012, height, (x, y) => (tint ? tint(x, y) : paint.clone()).multiplyScalar(1 - 0.3 * (contour ? belly(x, y) : 0)), 'body', [detail > 1 ? 0.009 : 0.014, (x, y) => bay && sunk(x, y) > 0 && sunk(x, y) < 1]); // 削った面は少し暗く見える
+    topFace(b, backEdge, detail > 1 ? 0.004 : 0.012, height, (x, y) => (tint ? tint(x, y) : paint.clone()).multiplyScalar(1 - 0.3 * (contour ? belly(x, y) : 0)), 'body', [detail > 1 ? 0.009 : 0.014, (x, y) => bay && Math.hypot(Math.max(bay.x0 - x, 0, x - bay.x1), Math.max(bay.y0 - y, 0, y - bay.y1)) < 0.008 && sunk(x, y) < 1]); // 削った面は少し暗く見える。穴の縁は細かくして、ぎざぎざを枠の下に収める
   }
   const flatBack = z0 - (contour || bay ? BACK_LAYER : 0);
   if (BOLT_ON[pre].includes(shapeIndex)) { // ヒール: 胴の端をネックに直角にそろえ、ネックを受ける段を作る。その上に4本ネジのプレート
@@ -1151,7 +1151,10 @@ function backDetails(b, { pre, shapeIndex, poly, body, rim, front, neckHalf, col
     const block = outline([[-half, end - ph - 0.012], [half, end - ph - 0.012], [half, end], [-half, end]], false);
     b.add(new THREE.ExtrudeGeometry(block, { depth: zTop - flatBack - 0.004, bevelEnabled: true, bevelSize: 0.001, bevelThickness: 0.002, bevelSegments: 2, curveSegments: 2 }).translate(0, 0, flatBack + 0.002), color, { finish: 'body' });
     const y = end - ph / 2 - 0.005;
-    b.add(box(pw, ph, 0.002, V(0, y, flatBack - 0.001)), metal);
+    const cr = 0.006; // 角の丸み（約5mm）
+    const [hw, hh] = [pw / 2 - cr, ph / 2 - cr];
+    const plate = new THREE.Shape().absarc(hw, hh, cr, 0, PI / 2).absarc(-hw, hh, cr, PI / 2, PI).absarc(-hw, -hh, cr, PI, PI * 1.5).absarc(hw, -hh, cr, PI * 1.5, PI * 2);
+    b.add(new THREE.ExtrudeGeometry(plate, { depth: 0.002, bevelEnabled: false, curveSegments: 6 }).translate(0, y, flatBack - 0.002), metal);
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
       const sxp = sx * pw * 0.37;
       const syp = y + sy * ph * 0.4;
