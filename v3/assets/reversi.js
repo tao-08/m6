@@ -150,7 +150,7 @@
   });
   undoBtn.addEventListener('click', async () => {
     if (busy || !view) return;
-    if (!view.practice && !(await askYesNo('待ったを使うと、この対局は記録の対象外です。使いますか？'))) return;
+    if (!view.practice && !(await askYesNo('待ったを使うと、この対局は記録とアビーの対象外です。使いますか？'))) return;
     if (busy || !view) return;
     busy = true;
     quitBtn.disabled = true;

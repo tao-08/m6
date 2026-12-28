@@ -6,7 +6,7 @@
  * ===================================================================== */
 (() => {
   'use strict';
-  const GRADES = { best: '最善手', good: '好手', ok: 'おしい', bad: '悪手', only: '打てる場所は1つ' };
+  const GRADES = { best: '最善手', good: '好手', ok: '惜しい', bad: '悪手', only: '打てる場所は1か所' };
   const KEY = 'reversi-review';
   const name = (at) => 'ABCDEFGH'[at % 8] + (Math.floor(at / 8) + 1);
   const result = (n) => (n ? `${Math.abs(n)}石差で${n > 0 ? '勝ち' : '負け'}` : '引き分け');
