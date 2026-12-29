@@ -539,7 +539,7 @@ const GUITARS = [
       bridge: [-53, 25, 106, 53],
       jackPlate: [165, 248], // 胴の横の四角いジャックプレート
       knobs: [[96, 14, 14], [123, 134, 14]],
-      knobColor: '#1b1b20', knobGloss: true, // リアルは艶のある黒ノブ
+      knobColor: '#1b1b20', knobClear: true, // リアルは上が透明のノブ
       toggle: { at: [57, 160], color: '#1b1b20', nut: 'smooth' }, // ピックアップの切り替え。下のふくらみ
       miniSwitches: [[121, 90], [124, 66]], // つまみの間の小さい切り替え2つ
       ...PR_HEAD,
@@ -2937,11 +2937,79 @@ function realKnob(b, { kind, x, y, z, r, size, color, cap, line }) {
   }
 }
 
-/** 艶のある黒ノブ。丸い筒の上にクリア。質感 'gloss'（instrument_real.js） */
-function glossKnob(b, { x, y, z, r }) {
-  const profile = [[1.04, 0], [1.05, 0.0012], [1, 0.0028], [0.94, 0.0158], [0.9, 0.0173], [0.83, 0.018], [0.55, 0.0178], [0.3, 0.0172], [0, 0.017]];
-  const g = new THREE.LatheGeometry(profile.map(([w, h]) => new THREE.Vector2(w * r, h)), 40);
-  b.add(g.rotateX(PI / 2).translate(x, y, z), '#08080a', { finish: 'gloss' });
+/** 透明のノブの数字。false で出さない */
+const KNOB_NUMBERS = true;
+/** ブロック体の数字を線でなぞる点（幅1・高さ2の枠） */
+const DIGITS = [
+  [[[.25, 0], [.75, 0], [1, .35], [1, 1.65], [.75, 2], [.25, 2], [0, 1.65], [0, .35], [.25, 0]]],
+  [[[.15, 1.55], [.6, 2], [.6, 0]]],
+  [[[0, 1.65], [.25, 2], [.75, 2], [1, 1.65], [1, 1.3], [0, 0], [1, 0]]],
+  [[[0, 1.7], [.25, 2], [.75, 2], [1, 1.7], [1, 1.3], [.7, 1.05], [.35, 1.05]], [[.7, 1.05], [1, .75], [1, .3], [.75, 0], [.25, 0], [0, .3]]],
+  [[[.75, 0], [.75, 2], [0, .6], [1, .6]]],
+  [[[.95, 2], [.1, 2], [0, 1.1], [.25, 1.25], [.7, 1.25], [1, .9], [1, .35], [.7, 0], [.25, 0], [0, .3]]],
+  [[[.9, 1.75], [.7, 2], [.3, 2], [0, 1.6], [0, .35], [.25, 0], [.75, 0], [1, .35], [1, .85], [.75, 1.15], [.3, 1.15], [0, .85]]],
+  [[[0, 2], [1, 2], [.35, 0]]],
+  [[[.25, 1.05], [.05, 1.3], [.05, 1.75], [.3, 2], [.7, 2], [.95, 1.75], [.95, 1.3], [.75, 1.05], [.25, 1.05], [0, .75], [0, .3], [.25, 0], [.75, 0], [1, .3], [1, .75], [.75, 1.05]]],
+  [[[.1, .25], [.3, 0], [.7, 0], [1, .4], [1, 1.65], [.75, 2], [.25, 2], [0, 1.65], [0, 1.15], [.25, .85], [.7, .85], [1, 1.15]]],
+];
+/**
+ * 上が透明のスピードノブ（円柱形）。真っ黒な円錐台に、映り込みだけを足す透明の殻をかぶせる。
+ * 質感 'knobCore' と 'knobGlass' は instrument_real.js。寸法は裾の外の半径 R に対する [半径, 高さ]
+ */
+function clearKnob(b, { x, y, z, r }) {
+  const R = r * 1.14;
+  /** 断面を1区間ずつ回す。周りはなめらかに、断面の角は折れ目を残す */
+  const lathe = (profile, color, finish, tint) => {
+    for (let i = 1; i < profile.length; i++) {
+      const g = new THREE.LatheGeometry([profile[i - 1], profile[i]].map(([w, h]) => new THREE.Vector2(w * R, h * R)), 32);
+      b.add(g.rotateX(PI / 2).translate(x, y, z), color, { finish, tint: tint && ((at) => glint(at, tint(Math.hypot(at.x - x, at.y - y) / R, (at.z - z) / R))) });
+    }
+  };
+  /** 殻の色。黒は映り込みだけが出る。角の所だけ少し明るくする */
+  const glow = (v) => new THREE.Color().setRGB(v, v, v);
+  /** 照明の側（左上）を向くほど強く光る。反対側にも弱い照り返し */
+  const glint = (at, v) => {
+    const side = Math.cos(Math.atan2(at.y - y, at.x - x) - PI * 0.7);
+    const streak = Math.max(0, Math.sin(Math.atan2(at.y - y, at.x - x) * 5 + 1)) ** 8; // 縦の細い照り
+    return glow(v * (0.8 + 6 * Math.max(0, side) ** 6 + 3 * Math.max(0, -side) ** 8) + ((at.z - z) / R > 0.3 ? 0.09 * streak : 0));
+  };
+  const SHELL = [[1, 0, 0.04], [1, 0.04, 0.09], [0.975, 0.07, 0], [0.87, 0.32, 0], [0.85, 0.35, 0.07], [0.82, 0.92, 0.01], [0.8, 0.96, 0.09], [0.76, 1, 0.04], [0.64, 1, 0]];
+  lathe([[0.97, 0.015], [0.845, 0.32], [0.74, 0.33]], '#050506', 'knobCore'); // 黒い裾
+  lathe([[0.74, 0.33], [0, 0.33]], '#050506', 'knobCore'); // 底。胴ごしにボディーの色が透けないように塞ぐ
+  lathe([[0.5, 0.9], [0, 0.9]], '#050506', 'knobCore'); // 透明の下の黒い円板
+  if (KNOB_NUMBERS) {
+    const position = [];
+    const [wide, tall, thick] = [0.075, 0.068, 0.024];
+    for (let n = 0; n <= 10; n++) {
+      const a = -PI / 2 + (n - 5) * (PI / 6); // 30度おき。5 が手前
+      const text = String(n);
+      [...text].forEach((ch, i) => {
+        const left = (i - (text.length - 1) / 2) * wide * 1.7 - wide / 2;
+        for (const path of DIGITS[Number(ch)]) {
+          for (let k = 1; k < path.length; k++) {
+            const [[u0, v0], [u1, v1]] = [path[k - 1], path[k]].map(([px, py]) => [left + px * wide, py * tall]);
+            const half = thick / 2 / Math.hypot(u1 - u0, v1 - v0);
+            const [du, dv] = [(u1 - u0) * half, (v1 - v0) * half]; // 線の向きに太さの半分。両端を伸ばして継ぎ目を埋める
+            const corners = [[u0 - du + dv, v0 - dv - du], [u1 + du + dv, v1 + dv - du], [u1 + du - dv, v1 + dv + du], [u0 - du - dv, v0 - dv + du]];
+            for (const [u, v] of [0, 1, 2, 0, 2, 3].map((n) => corners[n])) {
+              const h = 0.085 + v * 0.92; // 黒い裾の斜面に沿わせて、少し浮かせる
+              const out = 0.97 - 0.41 * (h - 0.015) + 0.008 + u * u; // 丸い裾に沿わせる
+              position.push(x + (Math.cos(a) * out - Math.sin(a) * u) * R, y + (Math.sin(a) * out + Math.cos(a) * u) * R, z + h * R);
+            }
+          }
+        }
+      });
+    }
+    const digits = new THREE.BufferGeometry();
+    digits.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    digits.computeVertexNormals();
+    b.add(digits, '#f4f2ee', { finish: 'plastic' });
+  }
+  // 透明の胴は、うっすら白く濁らせる。ないと向こうの色だけになり、何も無く見える
+  lathe([[0.845, 0.35], [0.815, 0.92], [0.76, 0.985], [0.64, 0.99]], '#e4eaee', 'knobFrost');
+  lathe([[0.64, 0.995], [0.61, 0.975], [0.56, 0.955]], '#f4f8fa', 'knobFrost'); // 上の輪
+  lathe(SHELL.map(([w, h]) => [w, h]), '#000000', 'knobGlass', (w, h) => SHELL.reduce((best, [a, c, v]) => (Math.hypot(a - w, c - h) < best[0] ? [Math.hypot(a - w, c - h), v] : best), [0.06, 0])[1]);
+  lathe([[0.64, 1], [0.61, 0.985], [0.5, 0.965], [0.24, 0.95]], '#000000', 'knobGlass', (w) => (w > 0.55 && w < 0.63 ? 0.07 : w > 0.45 && w < 0.55 ? 0.035 : 0)); // 上の丸い輪とくぼみ
 }
 
 /** リアルのネックの裏。指板の下を、丸みのある D 形の断面でつなぐ。wide(y) = 幅、top と low = 両端の高さ、z = 指板の下の面 */
@@ -4004,7 +4072,7 @@ function stringed(p, bass, detail = 1) {
       const hex = (look ? c.knobColor : c?.knobColor) || metal;
       const kind = hex === metal ? 'knurled' : !bass && p.gtShape === 0 ? 'skirt' : 'hat';
       const cap = look ? (look.top === 'metal' ? darker(metal, 0.18) : look.top) : c?.knobTop ? metal : DARK;
-      if (c?.knobGloss) glossKnob(b, { x, y, z: front + 0.013, r: 0.016 });
+      if (c?.knobClear) clearKnob(b, { x, y, z: front + 0.013, r: 0.016 });
       else realKnob(b, { kind, x, y, z: front + 0.013, r: look ? r : 0.016, size: look?.size ?? 0.5, color: hex, cap, line: look?.line });
       lower();
       continue;
