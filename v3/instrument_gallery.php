@@ -29,7 +29,7 @@ if (is_post()) {
 $items = instrument_gallery(db());
 
 $imports = [];
-foreach (['instrument_build', 'face_shapes', 'face_items', 'instrument_surface', 'toon/vendor/three.core', 'toon/vendor/three.module'] as $f) {
+foreach (['instrument_build', 'face_shapes', 'face_items', 'instrument_real', 'instrument_surface', 'toon/vendor/three.core', 'toon/vendor/three.module'] as $f) {
     $imports["./assets/$f.js"] = './' . htmlspecialchars_decode(asset_url("assets/$f.js"), ENT_QUOTES);
 }
 
@@ -50,13 +50,20 @@ render_header('ギャラリー', 'tools');
     <ul class="igal__track">
         <?php foreach ($items as $it): ?>
         <li class="igal__item">
-            <img class="igal__img" alt="<?= h($it['name'] . 'の楽器') ?>" width="360" height="480">
-            <span class="igal__name"><?= h($it['name']) ?></span>
-            <?php if ($it['memo'] !== ''): ?><span class="igal__memo muted small"><?= h($it['memo']) ?></span><?php endif; ?>
+            <button type="button" class="igal__open">
+                <img class="igal__img" alt="<?= h($it['name'] . 'の楽器') ?>" width="360" height="480">
+                <span class="igal__name"><?= h($it['name']) ?></span>
+                <?php if ($it['memo'] !== ''): ?><span class="igal__memo muted small"><?= h($it['memo']) ?></span><?php endif; ?>
+            </button>
         </li>
         <?php endforeach; ?>
     </ul>
 </div>
+<?= sheet_open('igal-view', 'プレビュー', true) ?>
+    <div class="igal-view__stage" data-view-stage></div>
+    <p class="igal-view__memo muted small" data-view-memo></p>
+    <div class="form-actions"><a class="btn btn--primary btn--sm" href="instrument_sim" data-view-copy><?= icon('content_copy') ?> コピーして編集</a></div>
+<?= sheet_close() ?>
 <script type="importmap"><?= json_encode(['imports' => $imports], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
 <script src="<?= asset_url('assets/face_parts.js') ?>"></script>
 <script type="module" src="<?= asset_url('assets/instrument_gallery.js') ?>"></script>

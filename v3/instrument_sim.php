@@ -33,7 +33,7 @@ render_header('楽器シミュレーター', 'tools');
 <nav class="crumbs"><a href="tools?tab=game">ツール</a> / 楽器シミュレーター</nav>
 <h1 class="display display--sm">楽器シミュレーター</h1>
 <div class="toolbar">
-    <a class="btn btn--sm" href="instrument_gallery"><?= icon('museum') ?> ギャラリー</a>
+    <a class="btn btn--sm" href="instrument_gallery"><?= icon('account_balance') ?> ギャラリー</a>
     <?php require __DIR__ . '/partials/instrument_request.php'; ?>
 </div>
 
@@ -81,7 +81,7 @@ render_header('楽器シミュレーター', 'tools');
         <input type="hidden" name="exhibit" value="0">
         <div class="isim-exhibit">
             <label class="icon-btn isim-exhibit__lock" title="公開"><input type="checkbox" name="exhibit" value="1" aria-label="公開"><?= icon('lock', 'isim-exhibit__off') ?><?= icon('lock_open', 'isim-exhibit__on') ?></label>
-            <span class="icon icon--sm isim-exhibit__tip"<?= tip_attr('鍵を開けると、「ギャラリー」に名前とメモが公開されます') ?>>info</span>
+            <span class="icon icon--sm isim-exhibit__tip"<?= tip_attr('公開すると、「ギャラリー」に名前とメモが表示されます') ?>>info</span>
         </div>
         <?php endif; ?>
     </form>
