@@ -769,7 +769,8 @@ function thumbGroup(title, key, names, urlOf, order = null) {
 /* ----- ピックアップ ----- */
 const PICKUP_NAMES = ['標準', 'なし', 'シングル', 'ハム', 'P90', 'フィルタートロン', 'シングルサイズハム'];
 const PICKUP_TONE_NAMES = ['標準', '金属カバー', '黒', 'ゼブラ', '白', 'クリーム', '虹色'];
-const PICKUP_BASE_NAMES = ['標準', '黒', 'クリーム', '白', 'パーツの色'];
+const PICKUP_BASE_NAMES = ['標準', '黒', 'クリーム', '白', 'パーツの色', '金', '銀'];
+const PICKUP_BASE_ORDER = [0, 1, 2, 3, 5, 6, 4];
 const BASS_PICKUP_NAMES = ['標準', 'なし', 'スプリット', 'シングル', 'ハム', 'ソープバー'];
 const BASS_TONE_NAMES = ['標準', '金属カバー', '黒', '', '白', 'クリーム'];
 // もとから片方に無い形。「標準」と「なし」が同じなので「なし」にまとめる
@@ -787,7 +788,7 @@ function bassPickupGroups() {
 function pickupGroups() {
   if (instrument === 'ba') return bassPickupGroups();
   if (instrument !== 'gt') return [];
-  const base = FaceParts.hasPickupRing(parts) ? [chipGroup('ピックアップの土台', 'gtPuRing', PICKUP_BASE_NAMES)] : [];
+  const base = FaceParts.hasPickupRing(parts) ? [chipGroup('ピックアップの土台', 'gtPuRing', PICKUP_BASE_NAMES, PICKUP_BASE_ORDER)] : [];
   if (!FaceParts.PICKUP_SHAPES.includes(parts.gtShape)) return base;
   // センターが元からあるのはストラトだけ。ほかは「標準」と「なし」が同じ見た目なので「なし」にまとめる
   const noCenter = parts.gtShape !== 0;
