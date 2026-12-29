@@ -12,7 +12,7 @@ const vec4 = (r) => `vec4(${r.map((v) => v.toFixed(5)).join(', ')})`;
 
 /*
  * 木目。頂点を増やさず、材質が楽器の中の位置から描く。質感の名前の「:種類-濃さ-加工」は gtGrain・gtGrainDepth・gtAge の番号
- * 1 虎杢, 2 柾目, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢, 10 白縞虎杢, 11 大虎杢, 12 布袋柄。s = 木の幅の向き（側面は厚みで続ける）、y = ネックの向き。単位は m
+ * 1 虎杢, 2 柾目, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢, 10 白縞虎杢, 11 大虎杢, 12 布袋柄, 13 淡虎杢。s = 木の幅の向き（側面は厚みで続ける）、y = ネックの向き。単位は m
  */
 const GRAIN = `
 float gHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -52,6 +52,13 @@ float grain(vec3 p) {
 #elif GRAIN_KIND == 1
   float wave = 0.5 + 0.5 * sin(6.2832 * (y * 105.0 + abs(p.x) * 18.0 + 1.6 * gNoise(vec2(s * 32.0, y * 22.0))));
   return 1.06 - pores * 0.6 - 0.45 * wave * wave * (0.35 + 0.65 * gNoise(vec2(s * 40.0 + 7.0, y * 60.0)));
+#elif GRAIN_KIND == 13
+  // 染めていない虎杢。横にうねる柔らかい縞が、所々で途切れる。中央で鏡写し
+  float x = abs(p.x), side = p.x > 0.0 ? 9.0 : 0.0;
+  float a = y * 95.0 + x * 9.0 + 1.1 * gCloud(vec2(p.x * 14.0 + side, y * 16.0)) + 0.35 * gNoise(vec2(p.x * 70.0 + side, y * 40.0));
+  float band = smoothstep(-0.35, 1.0, sin(6.2832 * a)) * (1.0 - smoothstep(0.4, 1.0, fwidth(y * 95.0)));
+  float where = 0.25 + 0.75 * smoothstep(0.25, 0.75, gNoise(vec2(p.x * 20.0 + side, y * 34.0)));
+  return 1.08 - 0.36 * band * where - 0.2 * (gCloud(vec2(p.x * 9.0 + side, y * 40.0)) - 0.5) - pores * 0.4;
 #elif GRAIN_KIND == 4
   vec2 q = vec2(s * 60.0, y * 95.0); q += 1.3 * vec2(gNoise(q * 0.6 + 3.0), gNoise(q * 0.6 + 11.0));
   float cell = abs(sin(q.x * 1.57 + 0.8 * sin(q.y * 1.57)) * cos(q.y * 1.57));
@@ -70,7 +77,7 @@ float grain(vec3 p) {
   return 1.0;
 #endif
 }
-#if GRAIN_KIND > 5
+#if GRAIN_KIND > 5 && GRAIN_KIND < 13
 /* 染めた杢。明るい筋 1〜濃い筋 0。tilt = 見る角度。傾けると明暗の筋が動く */
 float dyed(vec3 p, float tilt) {
   float x = abs(p.x), y = p.y, side = p.x > 0.0 ? 9.0 : 0.0; // 中央で鏡写し。揺らぎは左右で変える
@@ -344,7 +351,7 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
     float pale = step(0.52, dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))); // 明るい塗装は黒い線
     diffuseColor.rgb = mix(diffuseColor.rgb, mix(${linear(G_TONES[1])}, ${linear(G_TONES[0])}, pale), (1.0 - smoothstep(-soft, soft, d)) * min(1.0, float(GRAIN_DEPTH)));
   }
-#elif GRAIN_KIND > 5
+#elif GRAIN_KIND > 5 && GRAIN_KIND < 13
   float tilt = look.y * 1.6 + look.x;
   float light = clamp(0.5 + (dyed(vWood, tilt) - 0.5) * GRAIN_DEPTH, 0.0, 1.0);
   vec3 dark = diffuseColor.rgb * diffuseColor.rgb * 0.7 + diffuseColor.rgb * 0.12;
