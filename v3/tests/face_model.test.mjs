@@ -200,7 +200,7 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
       const many = (v) => create({ ...FaceParts.normalize({ [`${pre}Shape`]: shape, [`${pre}Bind`]: 0, ...v }), real }, 1).geometry.attributes.position.count;
       const [off, on] = [0, 1].map((v) => many({ [`${pre}BindHead`]: v }));
       assert.ok(on > off, `${pre}Shape ${shape}: ヘッドのバインディングが付かない`);
-      assert.equal(many({}), pre === 'gt' && shape === 13 ? on : off, `${pre}Shape ${shape}: 項目が無いときのヘッドのバインディングが違う`);
+      assert.equal(many({}), pre === 'gt' && [11, 12, 13].includes(shape) ? on : off, `${pre}Shape ${shape}: 項目が無いときのヘッドのバインディングが違う`);
     }
   }
 }

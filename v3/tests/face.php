@@ -29,9 +29,9 @@ foreach (FACE_HIDDEN as $key => $shapes) {
     }
 }
 $bound = face_parts_clean(['gtShape' => 2, 'baShape' => 1]);
-preg_match('/BindHead: i === (\d+) \? 1 : 0/', $js, $bh);
+preg_match('/BindHead: \[([\d, ]+)\]\.includes\(i\)/', $js, $bh);
 $bindHead = static fn(array $in): int => face_parts_clean($in)['gtBindHead'];
-check('顔: ヘッドのフチの初期値は JS と PHP で同じで、選んだ値が勝つ', [(int)($bh[1] ?? -1), $bindHead(['gtShape' => FACE_BIND_HEAD_GT]), $bindHead(['gtShape' => FACE_BIND_HEAD_GT, 'gtBindHead' => 0]), $bindHead(['gtShape' => 2]), $bindHead(['gtShape' => 2, 'gtBindHead' => 1])], [FACE_BIND_HEAD_GT, 1, 0, 0, 1]);
+check('顔: ヘッドのフチの初期値は JS と PHP で同じで、選んだ値が勝つ', [array_map('intval', explode(',', $bh[1] ?? '')), array_map(static fn(int $s): int => $bindHead(['gtShape' => $s]), FACE_BIND_HEAD_GT), $bindHead(['gtShape' => 13, 'gtBindHead' => 0]), $bindHead(['gtShape' => 2]), $bindHead(['gtShape' => 2, 'gtBindHead' => 1])], [FACE_BIND_HEAD_GT, [1, 1, 1], 0, 0, 1]);
 preg_match_all('/Inlay: \{ ([0-9:, ]+) \}\[i\] \?\? 1, InlayColor: (?:i === (\d+) \? 1 : 0|0)/', $js, $il);
 $inlays = array_map(static function (string $s): array { preg_match_all('/(\d+): (\d+)/', $s, $m); return array_combine($m[1], array_map('intval', $m[2])); }, $il[1]);
 check('顔: もとのインレイは PHP と JS で同じ', [$inlays, $il[2][0] ?? null], [[FACE_INLAYS['gt'], FACE_INLAYS['ba']], (string)FACE_INLAY_BLACK_GT]);

@@ -25,7 +25,7 @@ const FACE_VIOLIN = 3;     // baShape のバイオリン型
 // もとからフチのある形 [形 => フチの色]（送られた parts にフチの項目が無いときの初期値）
 const FACE_BINDS_GT = [2 => 2, 5 => 2, 9 => 2, 10 => 3, 12 => 1];
 const FACE_BINDS_BA = [3 => 2];
-const FACE_BIND_HEAD_GT = 13; // もとからヘッドにもフチのある gtShape
+const FACE_BIND_HEAD_GT = [11, 12, 13]; // もとからヘッドにもフチのある gtShape
 // もとのインレイがドットでない形 [形 => インレイ] と、黒いインレイの gtShape（送られた parts に項目が無いときの初期値）
 const FACE_INLAYS = ['gt' => [2 => 2, 4 => 0, 6 => 2, 11 => 0, 12 => 4, 13 => 5], 'ba' => [3 => 0, 4 => 0, 5 => 0, 6 => 0]];
 const FACE_INLAY_BLACK_GT = 0;
@@ -109,7 +109,7 @@ function face_parts_clean(mixed $in, bool $stored = false): ?array
         $out['baGuard'] = 2;
     }
     if (!array_key_exists('gtBindHead', $in)) {
-        $out['gtBindHead'] = $out['gtShape'] === FACE_BIND_HEAD_GT ? 1 : 0;
+        $out['gtBindHead'] = in_array($out['gtShape'], FACE_BIND_HEAD_GT, true) ? 1 : 0;
     }
     if (!array_key_exists('gtInlayColor', $in)) {
         $out['gtInlayColor'] = $out['gtShape'] === FACE_INLAY_BLACK_GT ? 1 : 0;
