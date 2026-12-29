@@ -932,7 +932,7 @@ function bridgeNames(shape) {
   const gibson = [2, 5, 6, 7, 8].includes(shape);
   const fixed = { 1: '3連サドル', 12: '固定テールピース' }[shape] || ([0, 3, 9, 13].includes(shape) ? 'アームなし' : 'チューンOマチック');
   const arm = gibson ? 'フロイドローズ' : [3, 9].includes(shape) ? 'トレモロ' : 'シンクロ';
-  return [fixed, 'ビグスビー', arm, 'フロイドローズ', '6連サドル', 'チューンOマチック', shape === 9 ? 'ストップテール' : 'ラップアラウンド', 'ムスタング', 'バーブリッジ'];
+  return [fixed, 'ビグスビー', arm, 'フロイドローズ', '6連サドル', 'チューンOマチック', 'ラップアラウンド', 'ムスタング', 'バーブリッジ', 'ストップテール'];
 }
 
 function partSections(pre) {

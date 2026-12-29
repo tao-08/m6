@@ -1870,7 +1870,7 @@ function screwsOf(p, bass) {
   const own = (guard === 2 && curves?.largeGuard) || (guard === 1 && curves?.smallGuard) || {};
   const c = { ...curves, ...own };
   // 別のブリッジに替えると、元の駒と弦留めは無くなるので、そのネジも外す。ストラトの揺れる駒（2）は標準
-  const swapped = !bass && ([1, 3, 4, 5, 6, 7, 8].includes(p.gtArm) || (p.gtArm === 2 && !c.whammy && !c.tailplate && p.gtShape !== 0));
+  const swapped = !bass && ([1, 3, 4, 5, 6, 7, 8, 9].includes(p.gtArm) || (p.gtArm === 2 && !c.whammy && !c.tailplate && p.gtShape !== 0));
   const hidden = { guardSmall: guard !== 1, guardLarge: guard !== 2, tail: swapped && !([5, 7].includes(p.gtArm) && c.tailplate), bridge: swapped, bridgePlate: swapped };
   const gone = !curves ? [] : bass ? bassPlaces(p, c).flatMap((place) => place.rects.map((n) => c.pickups[n])) : replacedPickups(p, c);
   return Object.entries(c.screws || {}).flatMap(([part, list]) => (hidden[part] ? [] : list
@@ -2497,9 +2497,11 @@ const BRASS = '#c9a55c';
 function bridgeKind(p, c, body, bass) {
   if (c?.woodBridge) return 'pins';
   if (bass) return c?.saddleBoxes ? 'bassThread' : 'bassBlock';
-  if (p.gtArm === 6) return p.gtShape === 9 ? 'prsWrap' : 'wrap';
+  if (p.gtArm === 6) return 'wrap';
+  if (p.gtArm === 9) return 'prsWrap';
   if (p.gtArm === 7) return 'mustang';
   if (c?.bigsby) return 'rocker';
+  if (p.gtArm === 8) return 'bar';
   if (p.gtArm === 1 || p.gtArm === 5) return 'tom'; // ビグスビーやチューンOマチックは、駒の台を描く
   if (p.gtArm === 3) return 'floyd';
   if (p.gtArm === 4) return 'hard';
@@ -2735,14 +2737,14 @@ function detailedBridge(b, kind, c, p, at) {
       return [[yi, TOP], [low + 0.0004, 0.0198], [low - 0.0012, 0.012]];
     });
   }
-  if (kind === 'bar') { // グレッチのバーブリッジ。黒い木の台、ギザギザの丸い板の上に、筋の入った丸い棒が1本
+  if (kind === 'bar') { // バーブリッジ。グレッチは黒い木の台とギザギザの丸い板の上に、筋の入った丸い棒が1本
     const w = at.width || span + 0.028;
     const half = w / 2 + 0.024; // 台は棒より長く、端へ細くなる
     const wood = outline([[-half, y - 0.0045], [-half * 0.72, y - 0.0095], [half * 0.72, y - 0.0095], [half, y - 0.0045], [half, y + 0.0045], [half * 0.72, y + 0.0095], [-half * 0.72, y + 0.0095], [-half, y + 0.0045]], false);
-    b.add(new THREE.ExtrudeGeometry(wood, { depth: 0.0055, bevelEnabled: false }).translate(0, 0, f), '#241a19', { finish: 'matte' });
+    if (c?.bigsby) b.add(new THREE.ExtrudeGeometry(wood, { depth: 0.0055, bevelEnabled: false }).translate(0, 0, f), '#241a19', { finish: 'matte' });
     for (const side of [-1, 1]) {
       const x = side * w / 2;
-      t.stud(0.0082, x, y, f + 0.0055, f + 0.0085, metal, 24); // 高さを合わせる丸い板
+      t.stud(0.0082, x, y, f + (c?.bigsby ? 0.0055 : 0), f + 0.0085, metal, 24); // 高さを合わせる丸い板
       for (let k = 0; k < 24; k++) t.dot(0.0006, x + Math.cos(k * PI / 12) * 0.0075, y + Math.sin(k * PI / 12) * 0.0075, f + 0.0087, t.dim(0.45));
       t.stud(0.0044, x, y, f + 0.0085, f + 0.018, metal);
       t.add(sphere(V(x, y, f + 0.018), 0.0048, 0.0048, 0.0048, 16, 10));
@@ -3483,10 +3485,10 @@ function stringed(p, bass, detail = 1) {
         }
         reach([end + 0.0038, 0.009]);
       }
-    } else if (hw === 'tom' && c?.tailplate) {
+    } else if ((hw === 'tom' || hw === 'bar') && c?.tailplate) {
       end = -c.tailEnd * u;
       reach([end, 0.009]);
-    } else if (hw === 'tom') { // 後ろで弦を留める棒。形に位置が無ければ、駒から少し後ろ
+    } else if (hw === 'tom' || hw === 'bar') { // 後ろで弦を留める棒。形に位置が無ければ、駒から少し後ろ
       end = body.tail?.w ? body.tail.y : Math.max(low + 0.02, bridge - 0.045);
       stopTail(b, body.tail?.w ? body.tail.x : 0, end, front, spacing, count, metal);
       reach([end + 0.0055, 0.0115]); // 棒の手前の穴へ下りる
