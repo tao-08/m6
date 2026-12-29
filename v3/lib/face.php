@@ -55,7 +55,7 @@ const FACE_FIELDS = [
     'moleX' => [-12, 12, 6], 'moleY' => [-12, 12, 2], 'moleSize' => [-4, 4, 0], 'cheek' => [0, 5, 0],
     'top' => [0, 27, 0], 'topColor' => [0, 11, 5], 'bottom' => [0, 12, 0], 'bottomColor' => [0, 11, 4],
     'shoe' => [0, 7, 0], 'shoeColor' => [0, 11, 0], 'hat' => [0, 7, 0], 'hatColor' => [0, 12, 3], 'like1' => [0, 19, 0], 'like2' => [0, 19, 0], 'like3' => [0, 19, 0],
-    'gtShape' => [0, 13, 0], 'gtColor' => [0, 32, 3], 'gtGuard' => [0, 3, 2], 'gtGuardColor' => [0, 19, 2],
+    'gtShape' => [0, 13, 0], 'gtColor' => [0, 32, 3], 'gtBack' => [0, 33, 0], 'gtGuard' => [0, 3, 2], 'gtGuardColor' => [0, 19, 2],
     'gtNeck' => [0, 8, 0], 'gtHead' => [0, 10, 0], 'gtWood' => [0, 11, 0], 'gtGrain' => [0, 12, 0], 'gtGrainDepth' => [0, 2, 1], 'gtGrainBody' => [0, 1, 1], 'gtGrainHead' => [0, 1, 0], 'gtAge' => [0, 5, 0], 'gtArm' => [0, 1, 0],
     'gtLine' => [0, 1, 0], 'gtMetal' => [0, 3, 0], 'gtBind' => [0, 3, 0], 'gtBindBody' => [0, 1, 1], 'gtBindHead' => [0, 1, 0], 'gtInlay' => [0, 7, 1], 'gtInlayColor' => [0, 5, 0], 'gtFHole' => [0, 1, 0], 'baShape' => [0, 7, 0], 'baColor' => [0, 32, 4],
     'baGuard' => [0, 3, 2], 'baGuardColor' => [0, 19, 1], 'baNeck' => [0, 8, 1], 'baHead' => [0, 10, 0], 'baWood' => [0, 11, 0],

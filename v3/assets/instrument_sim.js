@@ -14,7 +14,7 @@ import { buildInstrument } from './instrument_build.js';
 import { toonSkins } from './instrument_surface.js';
 import { createStickers, SIZE } from './instrument_stickers.js';
 import {
-  INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
+  INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
   METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
   BIND_SWATCHES, BIND_NAMES, KB_STAND_NAMES, SHAPE_NAMES,
   instrumentColorSwatches, instrumentColorOrder,
@@ -669,6 +669,13 @@ function swatchGroup(title, key, list, names, order = null) {
   );
 }
 
+/** PRS の胴の裏の色。0 は表と同じ、n は色 n-1 */
+function backColorGroup() {
+  const solids = instrumentColorSwatches(FaceParts.INSTRUMENT_COLORS.slice(0, 33), true);
+  const front = INSTRUMENT_BURST_SWATCHES[parts.gtColor] || FaceParts.INSTRUMENT_COLORS[parts.gtColor];
+  return swatchGroup('ボディ裏', 'gtBack', [front, ...solids], ['表と同じ', ...INSTRUMENT_COLOR_NAMES]);
+}
+
 function partToggle(key, label) {
   const input = el('input', { type: 'checkbox' });
   input.checked = Boolean(parts[key]);
@@ -752,6 +759,7 @@ function renderPanel() {
   panelEl.replaceChildren(
     shapeGroup('シェイプ', `${pre}Shape`),
     swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length)),
+    ...(real && pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : []), // PRS の裏の色（リアルだけ見える）
     grain,
     ...(parts[`${pre}Grain`] ? [chipGroup('木目の濃さ', `${pre}GrainDepth`, GRAIN_DEPTH_NAMES)] : []),
     chipGroup('加工', `${pre}Age`, AGE_NAMES, AGE_ORDER),
