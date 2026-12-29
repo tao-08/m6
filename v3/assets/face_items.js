@@ -448,6 +448,8 @@ const GUITARS = [
       knobColor: '#d9a53a',
       toggle: { knob: [109, 54, 8], color: '#e8c04a' },
       jack: [96, 210, 9, 9, 0],
+      jackNut: true,
+      jackLift: 0.001,
       frets: 22,
       marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
       ...LP_HEAD,
@@ -477,6 +479,7 @@ const GUITARS = [
       boardEnd: 0.0215, // 前のピックアップが指板に隠れないよう、指板を短く止める
       toggle: { plate: [146, 96.5, 21.5], plateColor: '#18191b', ring: 11, ringColor: '#c7cdd1', knob: [146, 96.5, 8], color: '#e9dcc0' },
       jack: [97.5, 248, 10, 10, 0],
+      jackNut: true,
       frets: 22,
       marks: { shape: 'trapezoid', at: [3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
       ...LP_HEAD,
@@ -639,6 +642,7 @@ const BASSES = [
       knobs: [[152, 131, 12], [161, 198, 12]],
       knobLook: { top: 'metal', size: 0.8 },
       jack: [128, 252, 8.5, 8.5, 0],
+      jackNut: true,
       jackOnGuard: true,
       screws: {
         guardLarge: [[-60, -181], [144.5, -179], [51, -105], [144.5, -111.5], [-62, -45], [128, 21], [-83.5, 86], [2, 104], [90, 105], [170.5, 119.5], [137, 166], [171.5, 220], [111, 268.5]],
@@ -665,6 +669,7 @@ const BASSES = [
       knobColor: '#26262b',
       knobLook: { top: '#34343a', size: 0.7, line: '#f4f2ee' },
       jack: [177.5, 192.5, 8, 8, 0],
+      jackNut: true,
       jackShade: 0.22,
       screws: {
         guardLarge: [[-60.5, -187.5], [151, -182.5], [55.5, -112], [162, -108.5], [-52.5, -99], [-77.5, -34], [138.5, -37.5], [-24, 70.5], [62.5, 83], [124.5, 42.5]],
@@ -1575,6 +1580,15 @@ function plateJack(b, { centre, out }, metal) { // 板もネジもパーツの�
   add(post(7, 2.4, 6), metal);
   add(post(5.2, 3.2, 24), metal);
   add(new THREE.CircleGeometry(3.8 * MM, 20).translate(0, 0, top + 3.25 * MM), DARK);
+}
+function faceJack(b, at, metal) { // 表の面のジャック。座金の上の薄い六角ナットで本体を留める
+  const add = (geo, hex) => b.add(geo.translate(...at), hex, { finish: 'metal' });
+  const post = (r, high, sides, z) => new THREE.CylinderGeometry(r * MM, r * MM, high * MM, sides).rotateX(PI / 2).translate(0, 0, (z + high / 2) * MM);
+  add(post(8, 0.8, 28, 0), darker(metal, 0.12)); // 座金
+  add(post(7.3, 1.8, 6, 0.8), metal); // ナット（平らな面どうしで 12.6mm）
+  add(post(4.8, 0.8, 24, 2.6), metal); // ナットから出る差し込み口の筒
+  add(new THREE.RingGeometry(3.3 * MM, 4.2 * MM, 24).translate(0, 0, 3.45 * MM), darker(metal, 0.2));
+  add(new THREE.CircleGeometry(3.3 * MM, 24).translate(0, 0, 3.45 * MM), DARK);
 }
 /**
  * 輪郭から width だけ内側までの帯（フチ）。辺ごとの四角と、角の扇を並べる。
@@ -3168,7 +3182,12 @@ function stringed(p, bass, detail = 1) {
   if (side) cupJack(b, side, metal);
   if (plated) plateJack(b, plated, metal);
   if (well) well.draw(b, plainHeight(...well.hole[0]), metal);
-  else if (!plated && jack && (detail > 1 || jack[2] > 0.02)) {
+  else if (detail > 2 && c?.jackNut) {
+    const [x, y] = jack;
+    // 座金を置く面: 金属の板、ピックガード、胴の順に上
+    const top = c.controlPath ? front + 0.012 : c.jackOnGuard && guard ? front + 0.0114 : plainHeight(x, y) - 0.001 + (c.jackLift || 0); // 胴の面は plainHeight の 1mm 下
+    faceJack(b, [x, y, top], metal);
+  } else if (!plated && jack && (detail > 1 || jack[2] > 0.02)) {
     const [x, y, rx, ry, turn] = jack;
     const onPlate = c?.plates ? 0.0018 : c?.jackOnGuard && guard ? 0.0099 : 0;
     b.add(new THREE.CircleGeometry(1, detail > 1 ? 28 : 12).scale(rx, ry, 1).rotateZ(turn).translate(x, y, front + (c?.controlPath || c?.plates ? 0.0125 : 0.003) + onPlate), c?.jackColor || (onPlate || c?.jackShade ? darker(metal, 0.22) : metal));
