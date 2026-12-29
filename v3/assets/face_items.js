@@ -508,6 +508,7 @@ const GUITARS = [
       guardLarge: 'M 42 -184 C 50 -184 58 -190 66 -200 L 160 -298 C 168 -306 178 -304 182 -294 C 186 -284 182 -272 178 -258 L 86 4 C 84 10 80 14 72 14 L 42 14 L 42 -22 L -21 -22 L -21 -184 Z',
       pickups: [[-42, -184, 84, 53, 0, 'slab'], [-42, -75, 84, 53, 0, 'slab']],
       bridge: [-43, -11, 86, 16],
+      jackPlate: [125, 184, '#f4f2ee'], // 胴の横の四角いジャックプレート
       knobs: [[88, 39, 12], [75, 90, 12], [62, 141, 12]],
       knobColor: '#2e3035',
       toggle: { plate: [148, -255, 8], plateColor: '#c7c3bc', knob: [148, -255, 4.5], color: '#e8e5df' },
@@ -564,6 +565,7 @@ const GUITARS = [
       bridge: [-62, 72, 124, 18],
       tail: [-68, 128, 136, 24],
       ...RS_HEAD,
+      jackPlate: [155, 262], // 胴の横の四角いジャックプレート
       knobs: [[105, 60, 15], [156, 154, 15], [176, 56, 7]],
     },
     frame: '#efe4c2', neck: 0.13, length: 0.34 },
@@ -606,6 +608,7 @@ const GUITARS = [
       pickups: [[-54.5, -95, 109, 57, 0, 'open'], [-54.5, 6, 109, 57, 0, 'open']],
       bridge: [-51.5, 75, 104, 54],
       saddleSize: [10.4, 32, 12.8, -4],
+      jackPlate: [150, 230], // 胴の横の四角いジャックプレート
       knobs: [[105.5, 71, 13], [142, 159, 13]],
       scoops: [[-1, -283], [1, -206]], // カッタウェイの内側の斜めの面
       onBody: true, // 切り替えを胴に直接付ける
@@ -704,6 +707,7 @@ const BASSES = [
       guardSmall: 'M 48 -44 C 84 -52 112 -26 112 12 C 112 52 100 80 80 90 C 72 94 70 88 70 80 L 70 26 C 60 4 46 -14 48 -44 Z',
       pickups: [[-69, 27, 137, 44], [-69, 132, 137, 44]],
       bridge: [-54, 214, 109, 74],
+      jackPlate: [160, 262, 'metal'], // 胴の横の四角いジャックプレート
       knobs: [[121, 109, 12], [171, 147, 12], [101, 182, 12], [157, 200, 12], [140, 252, 12], [94, 252, 7]],
       ...TRBX_HEAD,
     },
@@ -1550,7 +1554,7 @@ function cupJack(b, { centre, out }, metal) {
   add(new THREE.CircleGeometry(3.4 * MM, 20).rotateX(-PI / 2).translate(0, -4.9 * MM, 0), DARK);
 }
 /** 胴の横の四角いジャックプレート（レスポール）。角の丸い板に、ネジ4本とナット */
-function plateJack(b, { centre, out }, metal) {
+function plateJack(b, { centre, out }, metal, color = '#efe4c4') { // color = 板の色。'metal' は金具の色
   const basis = new THREE.Matrix4().makeBasis(V(0, 0, 1).cross(out), V(0, 0, 1), out).setPosition(centre);
   const add = (geo, hex, finish = 'metal') => b.add(geo.applyMatrix4(basis), hex, { finish });
   const half = 16 * MM;
@@ -1558,7 +1562,7 @@ function plateJack(b, { centre, out }, metal) {
   const shape = new THREE.Shape();
   [[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(([sx, sy], i) => shape.absarc(sx * (half - round), sy * (half - round), round, i * PI / 2, (i + 1) * PI / 2));
   // 板は 2.4mm。胴の丸みですき間が出ないように、1.2mm は埋める
-  add(new THREE.ExtrudeGeometry(shape, { depth: 1.6 * MM, bevelEnabled: true, bevelSize: 0.4 * MM, bevelThickness: 0.4 * MM, bevelOffset: -0.4 * MM, bevelSegments: 2, curveSegments: 8 }).translate(0, 0, -0.8 * MM), '#efe4c4', 'plastic');
+  add(new THREE.ExtrudeGeometry(shape, { depth: 1.6 * MM, bevelEnabled: true, bevelSize: 0.4 * MM, bevelThickness: 0.4 * MM, bevelOffset: -0.4 * MM, bevelSegments: 2, curveSegments: 8 }).translate(0, 0, -0.8 * MM), color === 'metal' ? metal : color, color === 'metal' ? 'metal' : 'plastic');
   const top = 1.2 * MM;
   for (const [sx, sy] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
     const [x, y] = [sx * 11.5 * MM, sy * 11.5 * MM];
@@ -3161,7 +3165,7 @@ function stringed(p, bass, detail = 1) {
     for (const tip of c?.tips || []) capsule(tip, c.onBody ? 0.014 : 0.007, front + (c.onBody ? -0.003 : 0.019), tip[5]);
   }
   if (side) cupJack(b, side, metal);
-  if (plated) plateJack(b, plated, metal);
+  if (plated) plateJack(b, plated, metal, body.curves.jackPlate[2]);
   if (well) well.draw(b, plainHeight(...well.hole[0]), metal);
   else if (!plated && jack && (detail > 1 || jack[2] > 0.02)) {
     const [x, y, rx, ry, turn] = jack;
