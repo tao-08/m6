@@ -1113,12 +1113,12 @@ function neckToHead({ join, top, front, wide }) {
  * ナット（xs の位置）から各糸巻きの軸（[横, 高さ]）へ弦を張る。片側の形は近い軸から順に、
  * 左右に分かれる形は、外の弦ほどナットに近い軸へ
  */
-function headStrings(b, posts, { top, front, xs, oneSide }) {
+function headStrings(b, posts, { top, front, xs, oneSide, heights, radii }) {
   const near = (a, z) => a[1] - z[1];
   const left = posts.filter(([x]) => x < 0).sort(near);
   const right = posts.filter(([x]) => x >= 0).sort((a, z) => near(z, a));
   (oneSide ? [...posts].sort(near) : [...left, ...(left.length ? right : right.reverse())]).slice(0, xs.length).forEach(([x, y], i) => {
-    b.add(rod(V(xs[i], top, front + 0.024), V(x, y, front + 0.008), 0.0012, 4), '#f4efe2', { finish: 'metal' });
+    b.add(rod(V(xs[i], top, front + (heights?.[i] ?? 0.024)), V(x, y, front + 0.008), radii?.[i] ?? 0.0012, 4), '#f4efe2', { finish: 'metal' });
   });
 }
 const INLAYS = [null, 'dot', 'trapezoid', 'block', 'thumb', 'fin', 'diamond', 'bird']; // gtInlay・baInlay の番号 → 形
@@ -2486,11 +2486,11 @@ function bridgeTools(b, metal) {
 }
 const STAGGER = [-0.0032, -0.0018, -0.0006, -0.002, -0.001, 0]; // 音程を合わせた駒の並び（低い弦から）。太い弦ほど後ろ
 /** サドルから先の弦。crest = 駒の頂点、続く点 [y, z] を順に折れてつなぐ。wide = 弦の幅 */
-function strandTail(b, x, path, front, wide) {
+function strandTail(b, x, path, front, wide, thick = 0.002) {
   for (let i = 1; i < path.length; i++) {
     const [[y0, z0], [y1, z1]] = [path[i - 1], path[i]];
     const len = Math.hypot(y1 - y0, z1 - z0);
-    b.add(box(wide, len + 0.0012, 0.002).rotateX(Math.atan2(z0 - z1, y0 - y1)).translate(x, (y0 + y1) / 2, front + (z0 + z1) / 2), '#f4efe2', { finish: 'metal' });
+    b.add(box(wide, len + 0.0012, thick).rotateX(Math.atan2(z0 - z1, y0 - y1)).translate(x, (y0 + y1) / 2, front + (z0 + z1) / 2), '#f4efe2', { finish: 'metal' });
   }
 }
 /**
@@ -2586,7 +2586,7 @@ function detailedBridge(b, kind, c, p, at) {
     const top = s.y + s.h / 2;
     t.plate(w, top - low, 0.003, s.x, (top + low) / 2, f, f + 0.009);
     for (const side of [-1, 1]) t.block(0.0016, top - low - 0.003, side * (w / 2 - 0.0008), (top + low) / 2, f + 0.009, f + 0.0165);
-    t.block(w - 0.004, 0.0018, 0, low + 0.0009, f + 0.009, f + 0.0165);
+    t.block(w - 0.004, 0.0018, 0, low + 0.0009, f + 0.009, f + 0.02); // 後ろの立ち上がり。高さの中央を駒のネジが貫く
     const lean = (i) => (i - 1) * 0.0014; // 音程を合わせて少しずつずれる
     for (let i = 0; i < 3; i++) {
       const x = (i - 1) * step * 2;
@@ -2772,6 +2772,18 @@ function bigsby(b, { long, bridge, low, front, metal, detail, step = 0.0105 }) {
   return [Y(0.059), Y(0.034)];
 }
 
+/*
+ * ----- 弦の高さと太さ（寄って見るとき = 楽器シミュレーターとギャラリーの大きい表示） -----
+ * 高さは胴の面（front）から測る。弦はナットから駒までまっすぐ張り、ナットと最後のフレットの所の高さから駒の高さを決める
+ */
+const FRET_TOP = 0.0175; // フレットの頭
+const NUT_GAP = 0.0008; // ナットの所の、フレットと弦のすき間
+const FRET_GAP = 0.002; // 最後のフレットの所の、フレットと弦のすき間
+const BASS_FRET_GAP = 0.0028;
+const SADDLE_TOP = 0.023; // ブリッジの駒の上（下の detailedBridge の高さ）
+const SADDLE_MIN = 0.019; // これより下げると駒が胴に埋まる
+/** 弦の太さ。一番太い弦を1として、細いほうへ */
+const GAUGES = { 6: [1, 0.8, 0.62, 0.46, 0.37, 0.31], 4: [1, 0.81, 0.62, 0.43], 5: [1, 0.81, 0.65, 0.5, 0.35] };
 /** ギターとベース。bass = true ならネックが長く、弦とつまみが少ない（5弦の形は5本） */
 function stringed(p, bass, detail = 1) {
   const pre = bass ? 'ba' : 'gt';
@@ -3289,6 +3301,7 @@ function stringed(p, bass, detail = 1) {
     }
   }
   // ブリッジと弦を留める所。アームを付けるときは置き換える
+  const hardwareFrom = b.size();
   const middle = spans(poly, 0, 0.001);
   const low = middle.length ? middle[0] : bridge - 0.08;
   let end = bridge;
@@ -3415,6 +3428,42 @@ function stringed(p, bass, detail = 1) {
   const setHeel = lp || (p.real && !bass && [5, 6, 7, 8, PRS].includes(p.gtShape)); // 胴の裏の高さまでネックがなだらかに厚くなる形（レスポール、ES-335、SG、V、エクスプローラー、PRS）
   const neckSlope = setHeel ? Math.tan((NECK_ANGLES[p.gtShape] || 0) * PI / 180) : 0;
   const joint = setHeel ? Math.max(...[-0.015, 0, 0.015].flatMap((x) => spans(poly, 0, x).slice(-1))) : 0; // 胴がネックの付け根で一番上まで来る高さ
+  // 指板の端
+  const pivot = real ? top - span * fretAt(real.frets) - span * pastOf(real) : base - (c?.boardEnd ?? 0.04);
+  // レスポールと ES-335 の胴の下半分の厚み。raise(y) = 表の面が持ち上がる高さ
+  const thickBottom = detail > 2 && !bass && THICK_BOTTOM.includes(p.gtShape);
+  const ys = poly.map(([, y]) => y);
+  const [bottomY, topY] = [Math.min(...ys), Math.max(...ys)];
+  const [raiseStart, raiseLength] = [bottomY + (topY - bottomY) * 0.56, (topY - bottomY) * 0.34]; // 厚くし始める高さと、厚みが増えきるまでの長さ
+  const raise = (y) => {
+    if (!thickBottom) return 0;
+    const down = Math.max(0, Math.min(1, (raiseStart - y) / raiseLength));
+    return 8 * MM * down * down * (3 - 2 * down);
+  };
+  // 弦の高さ。nutLow と saddleLow は弦の下の面、lift はブリッジを上げ下げする量
+  let strung = null;
+  if (detail > 2 && paths) {
+    const nutLow = FRET_TOP + NUT_GAP - neckSlope * (top - pivot);
+    const atPivot = FRET_TOP + (bass ? BASS_FRET_GAP : FRET_GAP);
+    const straight = nutLow + (atPivot - nutLow) * (top - bridge) / (top - pivot);
+    const saddleLow = Math.max(straight, SADDLE_MIN + raise(bridge));
+    const lift = saddleLow - SADDLE_TOP - raise(bridge);
+    const wide = (bass ? 0.0045 : 0.0028) * (real ? 0.6 : 1); // 一番太い弦
+    const gauges = GAUGES[paths.length].map((g) => g * wide);
+    /** 高さ z の部品や弦を、ブリッジと一緒に上げ下げした高さ。胴の面に近い所ほど動かさない */
+    const lifted = (z) => z + lift * Math.max(0, Math.min(1, (z - front) / 0.012));
+    strung = { nutLow, saddleLow, lift, wide, gauges, lifted };
+    b.shift(hardwareFrom, (y, z) => z - lifted(z));
+    // ピックアップは、弦に当たらない高さまで低くする
+    const lineAt = (y) => saddleLow + (nutLow - saddleLow) * Math.max(0, y - bridge) / (top - bridge);
+    const reachX = (bass ? 0.04 : 0.032);
+    let squash = 1;
+    b.shift(pickupFrom, (y, z, x) => {
+      if (Math.abs(x) < reachX && y > bridge && z - front > 0.004) squash = Math.min(squash, (lineAt(y) - raise(y) - 0.0012) / (z - front));
+      return 0;
+    }, onGuardFrom);
+    b.shift(pickupFrom, (y, z) => Math.max(0, z - front) * (1 - Math.max(0.3, squash)), onGuardFrom);
+  }
   const neckFrom = b.size();
   const neckWood = neckColor(p, bass);
   const neckFinish = woodSkin(lp || (chosenNeck && !WOOD_HEX.has(chosenNeck)) ? 'body' : 'wood');
@@ -3551,17 +3600,20 @@ function stringed(p, bass, detail = 1) {
   const fan = real ? real.spread * unit / (strings - 1) - gap : 0; // 弦を支える位置までに広がる分
   const xs = Array.from({ length: strings }, (_, i) => (i - (strings - 1) / 2) * gap);
   // ヘッドは形ごとの角度でネックから後ろへ倒れる。レスポールと ES-335（リアル）はネックも胴に対して倒れる
-  const pivot = real ? top - span * fretAt(real.frets) - span * pastOf(real) : base - (c?.boardEnd ?? 0.04); // 指板の端
-  for (let i = 0; i < strings; i++) for (const [from, to] of neckSlope ? [[paths?.[i][0][0] ?? end, pivot], [pivot, top]] : [[paths?.[i][0][0] ?? end, top]]) {
-    const g = box(bass ? 0.0045 : 0.0028, to - from, 0.002, V(xs[i], (to + from) / 2, front + 0.024));
-    if (real) { // 下の端だけ外へ寄せる
-      const at = g.attributes.position;
-      for (let v = 0; v < at.count; v++) at.setX(v, xs[i] + (at.getX(v) - xs[i]) * 0.6 + (i - (strings - 1) / 2) * fan * Math.min(1, (top - at.getY(v)) / span));
+  if (!strung) { // 小さく映すときは、同じ太さの弦を同じ高さに張る
+    for (let i = 0; i < strings; i++) for (const [from, to] of neckSlope ? [[paths?.[i][0][0] ?? end, pivot], [pivot, top]] : [[paths?.[i][0][0] ?? end, top]]) {
+      const g = box(bass ? 0.0045 : 0.0028, to - from, 0.002, V(xs[i], (to + from) / 2, front + 0.024));
+      if (real) { // 下の端だけ外へ寄せる
+        const at = g.attributes.position;
+        for (let v = 0; v < at.count; v++) at.setX(v, xs[i] + (at.getX(v) - xs[i]) * 0.6 + (i - (strings - 1) / 2) * fan * Math.min(1, (top - at.getY(v)) / span));
+      }
+      b.add(g, '#f4efe2', { finish: 'metal' });
     }
-    b.add(g, '#f4efe2', { finish: 'metal' });
+    paths?.forEach((path, i) => strandTail(b, (i - (strings - 1) / 2) * spacing, path, front, at.wide));
+    headStrings(b, posts, { top, front, oneSide: own?.oneSide, xs });
+  } else { // ヘッド側の弦は、ネックと一緒に倒す
+    headStrings(b, posts, { top, front, oneSide: own?.oneSide, xs, heights: strung.gauges.map((g) => FRET_TOP + NUT_GAP + g / 2), radii: strung.gauges.map((g) => g / 2) });
   }
-  paths?.forEach((path, i) => strandTail(b, (i - (strings - 1) / 2) * spacing, path, front, at.wide));
-  headStrings(b, posts, { top, front, oneSide: own?.oneSide, xs });
   const headAngle = (HEAD_ANGLES[pre][p[`${pre}Shape`]] || 0) * PI / 180;
   if (neckSlope || headAngle) {
     const slope = Math.tan(headAngle) * (bass ? BASS_SCALE : 1); // ベースは後で x と y だけ大きくするので、先に足しておく
@@ -3580,18 +3632,28 @@ function stringed(p, bass, detail = 1) {
   if (setHeel && !lp && p.gtShape !== PRS) strapButton(b, 0, joint - 0.022, -rim, metal); // ES-335、SG、V、エクスプローラーは付け根のすぐ下
   if (p.real && !bass && p.gtShape === 8) explorerBack(b, { body, rim, metal });
   // レスポールと ES-335 は、胴の下半分を表へ緩やかに厚くする。部品と弦も一緒に持ち上げる（裏は動かさない）
-  if (detail > 2 && !bass && THICK_BOTTOM.includes(p.gtShape)) {
-    const ys = poly.map(([, y]) => y);
-    const [low, high] = [Math.min(...ys), Math.max(...ys)];
+  if (thickBottom) {
     const band = rim - 17 * MM; // 側面はここまでで伸ばす。横のジャックの穴と板は、形を変えずに動かす
-    const [start, length] = [low + (high - low) * 0.56, (high - low) * 0.34]; // 厚くし始める高さと、厚みが増えきるまでの長さ
-    b.refine(start - length, start, 0.022);
-    b.shift(0, (y, z) => {
-      const down = Math.max(0, Math.min(1, (start - y) / length));
-      const side = Math.max(0, Math.min(1, (z + rim) / (rim - band)));
-      return -8 * MM * down * down * (3 - 2 * down) * side;
-    });
+    b.refine(raiseStart - raiseLength, raiseStart, 0.022);
+    b.shift(0, (y, z) => -raise(y) * Math.max(0, Math.min(1, (z + rim) / (rim - band))));
   }
+  // 胴を持ち上げた後で、ナットから駒、駒から弦を留める所まで張る（途中で曲がらない）
+  strung?.gauges.forEach((wide, i) => {
+    const side = i - (strings - 1) / 2;
+    const [y0, z0] = paths[i][0];
+    // 駒の上は、弦の下の面をそろえる。太い弦ほど中心が高い
+    const tail = paths[i].map(([y, z]) => [y, strung.lifted(front + z + wide / 2 - 0.001) - front + raise(y)]);
+    const low = [y0, strung.lifted(front + z0 + wide / 2 - 0.001) - front + raise(y0)];
+    const nut = [top, strung.nutLow + wide / 2];
+    const len = Math.hypot(nut[0] - low[0], nut[1] - low[1]);
+    const g = box(wide / (real ? 0.6 : 1), len, wide).rotateX(Math.atan2(nut[1] - low[1], nut[0] - low[0])).translate(xs[i], (low[0] + nut[0]) / 2, front + (low[1] + nut[1]) / 2);
+    if (real) { // 下の端だけ外へ寄せる
+      const at = g.attributes.position;
+      for (let v = 0; v < at.count; v++) at.setX(v, xs[i] + (at.getX(v) - xs[i]) * 0.6 + side * fan * Math.min(1, (top - at.getY(v)) / span));
+    }
+    b.add(g, '#f4efe2', { finish: 'metal' });
+    strandTail(b, side * spacing, tail, front, wide, wide);
+  });
   const m = meshOf(b);
   const scale = bass ? BASS_SCALE : 1;
   if (bass) m.geometry.scale(scale, scale, 1);
