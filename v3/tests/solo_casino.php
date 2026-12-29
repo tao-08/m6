@@ -11,6 +11,11 @@ check('スロット: 戻る割合は108%', array_sum(array_map(static fn(array $
 check('スロット: 抽選の回数は10万以内', array_sum(array_column(CASINO_SLOT, 0)) + CASINO_SLOT_CHERRY2 < 100000, true);
 check('スロット: チェリー2つは等倍、ほかの2つは0', [casino_slot_payout(['cherry', 'bell', 'cherry'], 100), casino_slot_payout(['bell', 'bell', 'cherry'], 100)], [100, 0]);
 check('スロット: 引いた絵柄', array_diff(casino_slot_spin(), array_keys(CASINO_SLOT)), []);
+$slotMults = array_map(static fn(int $i): float => casino_slot_high_mult($i * CASINO_SLOT_HIGH_WINDOW), range(0, 999));
+$slotMultCounts = array_count_values(array_map('strval', $slotMults));
+check('スロット: 20分枠内は同じ倍率', casino_slot_high_mult(1200) === casino_slot_high_mult(2399), true);
+check('スロット: 倍率の候補は 1/1.5/2/5/8 のみ', array_diff(array_keys($slotMultCounts), ['1', '1.5', '2', '5', '8']), []);
+check('スロット: 1倍が最も多く約60%', ($slotMultCounts['1'] ?? 0) > 500 && ($slotMultCounts['1'] ?? 0) < 700, true);
 
 // ルーレット: どの賭け方も 37 通りの合計が 36 倍
 $kinds = [['red', null], ['black', null], ['odd', null], ['even', null], ['low', null], ['high', null], ['dozen', 1], ['dozen', 2], ['dozen', 3]];
@@ -142,7 +147,7 @@ check('日替わりレート: 90〜110%で日ごとに変わる', [min($pcts), m
 check('日替わりレート: 丸めたあとに掛ける', [casino_reward_amount('intro', 6000, false, 110), casino_reward_amount('intro', 90000, true, 90)], [1980, 48600]);
 $rate = static fn(string $k, int $pct) => trim(strip_tags(casino_rate_text(CASINO_GAMES[$k], $pct)));
 check('日替わりレート: 表示はその日の数字', [$rate('block', 96), $rate('daifugo', 90), $rate('toon', 106), $rate('gakkiya', 99), $rate('reversi', 100)],
-    ['1pt＝ 0.173', '1pt＝ 2.7', '勝ちで  1,866〜6,996', '順位で  891〜10,890', '勝ちで  2,000〜15,000']);
+    ['1pt＝ 0.173', '1pt＝ 2.7', '勝利で  2,226〜63,600', '順位で  891〜10,890', '勝利で  2,000〜15,000']);
 check('報酬: 1回の上限はない', array_map(static fn($k) => casino_reward_amount($k, 1000000, false) === (int)(1000000 * CASINO_GAMES[$k]['rate']), array_keys(CASINO_GAMES)), array_fill(0, count(CASINO_GAMES), true));
 check('報酬の返事の点数', casino_abby_view(['abby' => ['key' => 'k', 'by' => [10 => 500], 'pt' => [10 => 42]]], 10), ['abby' => ['n' => 500, 'key' => 'k', 'pt' => 42]]);
 check('報酬の返事は本人の分だけ', [casino_abby_view(['abby' => ['key' => 'k', 'by' => [10 => 500, 20 => 0]]], 10), casino_abby_view(['abby' => ['key' => 'k', 'by' => [10 => 500]]], 20),

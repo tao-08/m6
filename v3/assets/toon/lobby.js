@@ -353,8 +353,8 @@ export function createLobby({ api, weapon, look, onIce, onRoom, onSignal, onMatc
       await sent;
     },
     // 勝ったことを知らせる。返事の abby が付いたアビー
-    async claim() {
-      return room ? call('result', { room: room.id, match: lastMatch }) : null;
+    async claim(diff = 0) {
+      return room ? call('result', { room: room.id, match: lastMatch, diff }) : null;
     },
     async finish() {
       if (room && room.host === room.me) await act('finish');

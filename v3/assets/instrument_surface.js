@@ -12,7 +12,7 @@ const vec4 = (r) => `vec4(${r.map((v) => v.toFixed(5)).join(', ')})`;
 
 /*
  * 木目。頂点を増やさず、材質が楽器の中の位置から描く。質感の名前の「:種類-濃さ-加工」は gtGrain・gtGrainDepth・gtAge の番号
- * 1 虎杢, 2 柾目, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢, 10 白縞虎杢, 11 大虎杢, 12 布袋柄。s = 木の幅の向き（側面は厚みで続ける）、y = ネックの向き。単位は m
+ * 1 虎杢, 2 柾目, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢, 10 白縞虎杢, 11 大虎杢, 12 布袋柄, 13 淡虎杢。s = 木の幅の向き（側面は厚みで続ける）、y = ネックの向き。単位は m
  */
 const GRAIN = `
 float gHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -50,8 +50,16 @@ float grain(vec3 p) {
   float dark = gPores(vec2(s, y), vec2(0.0009, 0.010), 0.25 + 0.7 * band);
   return 1.04 - 0.3 * band - 0.1 * gCloud(vec2(s * 150.0, y * 12.0)) - dark * (0.14 + 0.55 * band);
 #elif GRAIN_KIND == 1
-  float wave = 0.5 + 0.5 * sin(6.2832 * (y * 105.0 + abs(p.x) * 18.0 + 1.6 * gNoise(vec2(s * 32.0, y * 22.0))));
+  float wave = 0.5 + 0.5 * sin(6.2832 * (y * 105.0 + sqrt(p.x * p.x + 0.0004) * 18.0 + 1.6 * gNoise(vec2(s * 32.0, y * 22.0))));
   return 1.06 - pores * 0.6 - 0.45 * wave * wave * (0.35 + 0.65 * gNoise(vec2(s * 40.0 + 7.0, y * 60.0)));
+#elif GRAIN_KIND == 13
+  // 染めていない虎杢。ほぼまっすぐな横縞が中央に集まり、側へ向かって消える。中央で鏡写し
+  float x = abs(p.x);
+  float a = y * 92.0 + x * 3.0 + 0.45 * gCloud(vec2(x * 14.0, y * 16.0)) + 0.9 * gNoise(vec2(y * 38.0, 0.0)); // 最後は縞の太さのむら
+  float band = smoothstep(-0.35, 1.0, sin(6.2832 * a)) * (1.0 - smoothstep(0.4, 1.0, fwidth(y * 92.0)));
+  float where = 0.3 + 0.7 * smoothstep(0.2, 0.75, gNoise(vec2(x * 18.0, y * 46.0)));
+  float centre = 1.0 - 0.9 * smoothstep(0.035, 0.135, x);
+  return 1.06 - 0.34 * band * where * centre - 0.12 * (gCloud(vec2(x * 9.0, y * 40.0)) - 0.5) - pores * 0.4;
 #elif GRAIN_KIND == 4
   vec2 q = vec2(s * 60.0, y * 95.0); q += 1.3 * vec2(gNoise(q * 0.6 + 3.0), gNoise(q * 0.6 + 11.0));
   float cell = abs(sin(q.x * 1.57 + 0.8 * sin(q.y * 1.57)) * cos(q.y * 1.57));
@@ -70,14 +78,14 @@ float grain(vec3 p) {
   return 1.0;
 #endif
 }
-#if GRAIN_KIND > 5
+#if GRAIN_KIND > 5 && GRAIN_KIND < 13
 /* 染めた杢。明るい筋 1〜濃い筋 0。tilt = 見る角度。傾けると明暗の筋が動く */
 float dyed(vec3 p, float tilt) {
-  float x = abs(p.x), y = p.y, side = p.x > 0.0 ? 9.0 : 0.0; // 中央で鏡写し。揺らぎは左右で変える
+  float x = sqrt(p.x * p.x + 0.00015), y = p.y, side = p.x > 0.0 ? 9.0 : 0.0; // 中央で鏡写し。合わせ目は丸めて線や尖りを出さない。side は縮み杢だけ
 #if GRAIN_KIND == 6
-  float a = y * 82.0 + x * 20.0 + 3.4 * gCloud(vec2(p.x * 19.0 + side, y * 15.0)) + 0.7 * gNoise(vec2(p.x * 85.0, y * 50.0));
+  float a = y * 82.0 + x * 20.0 + 3.4 * gCloud(vec2(x * 19.0, y * 15.0)) + 0.7 * gNoise(vec2(x * 85.0, y * 50.0));
   float wave = 0.5 + 0.5 * sin(6.2832 * a + tilt * 2.4);
-  return mix(0.5, smoothstep(0.08, 0.9, wave), 0.3 + 0.7 * smoothstep(0.15, 0.6, gNoise(vec2(p.x * 30.0 + side, y * 42.0)))) - 0.12 * gNoise(vec2(p.x * 380.0, y * 24.0));
+  return mix(0.5, smoothstep(0.08, 0.9, wave), 0.3 + 0.7 * smoothstep(0.15, 0.6, gNoise(vec2(x * 30.0, y * 42.0)))) - 0.12 * gNoise(vec2(x * 380.0, y * 24.0));
 #elif GRAIN_KIND == 7
   float a = y * 84.0 + 5.5 * gCloud(vec2(p.x * 17.0 + side, y * 10.0)) + 1.2 * gNoise(vec2(p.x * 75.0, y * 55.0));
   float crease = 1.0 - abs(sin(3.1416 * a + tilt * 1.6));
@@ -85,7 +93,7 @@ float dyed(vec3 p, float tilt) {
   return 0.9 - 0.6 * crease * where - 0.4 * smoothstep(0.35, 0.7, gCloud(vec2(p.x * 11.0, y * 7.0))) - 0.16 * gNoise(vec2(p.x * 300.0, y * 26.0));
 #elif GRAIN_KIND == 10
   // 胴を横切る細い縞。ほぼ平行な筋が細かく並び、1本ずつ明るさと切れ方が違う。地は中ほどの明るさで、明るい筋は白っぽい。中央で鏡写し
-  float along = y + x * 0.1 + 0.003 * gNoise(vec2(x * 22.0, y * 12.0)) + tilt * 0.0022;
+  float along = y + sqrt(x * x + 0.0004) * 0.1 + 0.003 * gNoise(vec2(x * 22.0, y * 12.0)) + tilt * 0.0022;
   float at = along * 112.0 + 1.3 * gNoise(vec2(along * 70.0, x * 7.0));
   float n = floor(at), wave = sin(6.2832 * at);
   float pale = smoothstep(0.25, 0.95, wave) * smoothstep(0.3, 0.72, gNoise(vec2(n * 7.31, x * 24.0)));
@@ -95,20 +103,20 @@ float dyed(vec3 p, float tilt) {
   return clamp(mix(light, 0.45, smoothstep(0.45, 1.0, fwidth(y * 112.0))), 0.0, 1.0); // 遠くでは平均の濃さ
 #elif GRAIN_KIND == 11
   // 胴を横切る太い縞。1本ずつ間隔と濃さが違い、途中で切れたり分かれたりする
-  float a = y * 78.0 + x * 12.0 + 1.9 * gCloud(vec2(p.x * 15.0 + side, y * 18.0)) + 0.5 * gNoise(vec2(p.x * 60.0 + side, y * 45.0));
+  float a = y * 78.0 + x * 12.0 + 1.9 * gCloud(vec2(x * 15.0, y * 18.0)) + 0.5 * gNoise(vec2(x * 60.0, y * 45.0));
   float band = 0.5 + 0.5 * sin(6.2832 * a + tilt * 2.4);
-  float strong = 0.2 + 0.8 * smoothstep(0.25, 0.75, gNoise(vec2(p.x * 22.0 + side, y * 100.0)));
-  return clamp(0.55 + (smoothstep(0.1, 0.9, band) - 0.55) * strong * 0.9 - 0.26 * gNoise(vec2(p.x * 340.0, y * 20.0)) + 0.12, 0.0, 1.0);
+  float strong = 0.2 + 0.8 * smoothstep(0.25, 0.75, gNoise(vec2(x * 22.0, y * 100.0)));
+  return clamp(0.55 + (smoothstep(0.1, 0.9, band) - 0.55) * strong * 0.9 - 0.26 * gNoise(vec2(x * 340.0, y * 20.0)) + 0.12, 0.0, 1.0);
 #elif GRAIN_KIND == 8
   float blot = gCloud(vec2(p.x * 24.0 + 1.6 * gNoise(vec2(p.x * 40.0, y * 50.0)), y * 40.0 + 1.6 * gNoise(vec2(p.x * 45.0 + 8.0, y * 60.0))) + tilt * 0.12);
   float streak = gCloud(vec2(p.x * 26.0, y * 150.0)), fibre = gNoise(vec2(p.x * 260.0, y * 18.0));
   float mass = smoothstep(0.44, 0.62, blot + 0.16 * (streak - 0.5) + 0.05 * (fibre - 0.5));
   return 0.97 - 0.62 * mass * (0.35 + 0.65 * streak) - 0.2 * smoothstep(0.35, 0.65, gCloud(vec2(p.x * 9.0 + 3.0, y * 16.0))) - 0.1 * fibre;
 #else
-  vec2 q = vec2(p.x * 34.0 + side, y * 62.0);
+  vec2 q = vec2(x * 34.0, y * 62.0);
   q += 0.9 * vec2(gNoise(q * 0.7 + 3.0), gNoise(q * 0.7 + 11.0));
   float lens = abs(sin(q.x * 1.57 + 1.1 * sin(q.y * 1.57)) * cos(q.y * 1.57));
-  float fine = 0.5 + 0.5 * sin(6.2832 * (y * 150.0 + 1.1 * gCloud(vec2(p.x * 20.0, y * 20.0))) + tilt * 3.0);
+  float fine = 0.5 + 0.5 * sin(6.2832 * (y * 150.0 + 1.1 * gCloud(vec2(x * 20.0, y * 20.0))) + tilt * 3.0);
   fine = mix(fine, 0.5, smoothstep(0.3, 0.8, fwidth(y * 150.0)));
   return clamp(0.15 + 0.6 * smoothstep(0.05, 0.6, lens + 0.12 * tilt) + 0.35 * fine, 0.0, 1.0);
 #endif
@@ -344,7 +352,7 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
     float pale = step(0.52, dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))); // 明るい塗装は黒い線
     diffuseColor.rgb = mix(diffuseColor.rgb, mix(${linear(G_TONES[1])}, ${linear(G_TONES[0])}, pale), (1.0 - smoothstep(-soft, soft, d)) * min(1.0, float(GRAIN_DEPTH)));
   }
-#elif GRAIN_KIND > 5
+#elif GRAIN_KIND > 5 && GRAIN_KIND < 13
   float tilt = look.y * 1.6 + look.x;
   float light = clamp(0.5 + (dyed(vWood, tilt) - 0.5) * GRAIN_DEPTH, 0.0, 1.0);
   vec3 dark = diffuseColor.rgb * diffuseColor.rgb * 0.7 + diffuseColor.rgb * 0.12;
