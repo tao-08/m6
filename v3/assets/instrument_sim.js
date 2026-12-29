@@ -331,15 +331,46 @@ function applyFavorite(fav) {
   renderPanel();
 }
 
+/* ----- 初回の吹き出し（端末ごとに1回だけ） ----- */
+const hints = new Map(); // key → 出ている吹き出し
+
+function closeHint(key) {
+  hints.get(key)?.remove();
+  hints.delete(key);
+}
+
+/** $place は吹き出しを DOM に入れる関数 */
+function showHint(key, text, place) {
+  try {
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, '1');
+  } catch { return; /* 覚えられない環境では出さない */ }
+  const node = el('div', { class: `push-hint isim-hint isim-hint--${key.split('-')[1]}`, role: 'status' },
+    el('span', { text }),
+    el('button', { type: 'button', class: 'push-hint__close', 'aria-label': '閉じる', on: { click: () => closeHint(key) } },
+      el('span', { class: 'icon', 'aria-hidden': 'true', text: 'close' })));
+  hints.set(key, node);
+  place(node);
+}
+
 async function toggleFavorite() {
   if (favBusy) return;
   favBusy = true;
+  closeHint('isim-fav-hint');
   const combo = currentCombo();
   const saved = favorites.find((fav) => sameCombo(fav, combo));
   try {
     // メモは消すと戻せないので、書いてあるときだけ確かめる
     if (saved?.memo && !confirm('お気に入りを削除しますか？メモも消えます。')) return;
-    await setFavorite(instrument, combo, !saved);
+    const done = await setFavorite(instrument, combo, !saved);
+    // 公開できるサーバー（項目に exhibit がある）で初めて登録したら、編集ボタンを案内する
+    if (done && !saved && favorites[0]?.exhibit !== undefined) {
+      showHint('isim-edit-hint', '公開・非公開の設定ができます', (node) => {
+        favsEl.before(node);
+        favsEl.scrollLeft = 0; // 登録したものは先頭
+        node.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      });
+    }
   } finally {
     favBusy = false;
   }
@@ -359,6 +390,7 @@ async function setFavorite(kind, combo, on) {
 /** メモ・呼び出し・削除のシートを開く */
 async function openFavorite(fav) {
   await window.autoform?.flush(memoForm, { force: true }); // 前の保存が終わる前に欄を入れ替えない
+  closeHint('isim-edit-hint');
   editing = fav;
   memoForm.elements.kind.value = fav.kind;
   memoForm.elements.parts.value = JSON.stringify(fav.parts);
@@ -628,6 +660,7 @@ if (initThree()) {
   render();
   renderPanel();
   renderFavorites();
+  if (favBtn) showHint('isim-fav-hint', '作った楽器を保存できます！', (node) => stageEl.append(node));
 } else {
   renderTabs();
   renderPanel();

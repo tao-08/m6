@@ -30,7 +30,7 @@ render_header('楽器シミュレーター', 'tools');
 <nav class="crumbs"><a href="tools?tab=game">ツール</a> / 楽器シミュレーター</nav>
 <h1 class="display display--sm">楽器シミュレーター</h1>
 <div class="toolbar">
-    <a class="btn btn--sm" href="instrument_gallery"><?= icon('museum') ?> 展示会</a>
+    <a class="btn btn--sm" href="instrument_gallery"><?= icon('museum') ?> みんなの楽器</a>
     <?php require __DIR__ . '/partials/instrument_request.php'; ?>
 </div>
 
@@ -74,8 +74,8 @@ render_header('楽器シミュレーター', 'tools');
         <?php if ($canExhibit): ?>
         <input type="hidden" name="exhibit" value="0">
         <div class="isim-exhibit">
-            <label class="icon-btn isim-exhibit__lock" title="展示"><input type="checkbox" name="exhibit" value="1" aria-label="展示"><?= icon('lock', 'isim-exhibit__off') ?><?= icon('lock_open', 'isim-exhibit__on') ?></label>
-            <span class="icon icon--sm isim-exhibit__tip"<?= tip_attr('鍵を開けると、展示会に名前とメモが表示されます') ?>>info</span>
+            <label class="icon-btn isim-exhibit__lock" title="公開"><input type="checkbox" name="exhibit" value="1" aria-label="公開"><?= icon('lock', 'isim-exhibit__off') ?><?= icon('lock_open', 'isim-exhibit__on') ?></label>
+            <span class="icon icon--sm isim-exhibit__tip"<?= tip_attr('鍵を開けると、「みんなの楽器」に名前とメモが公開されます') ?>>info</span>
         </div>
         <?php endif; ?>
     </form>

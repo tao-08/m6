@@ -1,9 +1,9 @@
 <?php
 /**
  * =====================================================================
- *  instrument_gallery.php — 楽器展示会（みんなが作った楽器が横に流れる）
+ *  instrument_gallery.php — みんなの楽器（公開された楽器が横に流れる）
  * =====================================================================
- *  楽器シミュレーターのお気に入りで「展示する」にしたものだけを出す。
+ *  楽器シミュレーターのお気に入りで鍵を開けた（公開にした）ものだけを出す。
  *  POST は楽器のリクエスト（partials/instrument_request.php）。問い合わせの「要望」として保存する。
  * =====================================================================
  */
@@ -33,20 +33,20 @@ foreach (['instrument_build', 'face_shapes', 'face_items', 'toon/vendor/three.co
     $imports["./assets/$f.js"] = './' . htmlspecialchars_decode(asset_url("assets/$f.js"), ENT_QUOTES);
 }
 
-render_header('楽器展示会', 'tools');
+render_header('みんなの楽器', 'tools');
 ?>
 <link rel="stylesheet" href="<?= asset_url('assets/instrument_gallery.css') ?>">
-<nav class="crumbs"><a href="tools?tab=game">ツール</a> / 楽器展示会</nav>
-<h1 class="display display--sm">楽器展示会</h1>
+<nav class="crumbs"><a href="tools?tab=game">ツール</a> / みんなの楽器</nav>
+<h1 class="display display--sm">みんなの楽器</h1>
 <div class="toolbar">
     <a class="btn btn--sm btn--primary" href="instrument_sim"><?= icon('music_note') ?> 作る</a>
     <?php require __DIR__ . '/partials/instrument_request.php'; ?>
 </div>
 
 <?php if (!$items): ?>
-<div class="empty card"><p class="empty__title">展示はまだありません</p></div>
+<div class="empty card"><p class="empty__title">公開された楽器はまだありません</p></div>
 <?php else: ?>
-<div class="igal" id="igal" tabindex="0" role="region" aria-label="展示中の楽器" data-items="<?= h(json_encode($items, JSON_UNESCAPED_UNICODE)) ?>">
+<div class="igal" id="igal" tabindex="0" role="region" aria-label="公開中の楽器" data-items="<?= h(json_encode($items, JSON_UNESCAPED_UNICODE)) ?>">
     <ul class="igal__track">
         <?php foreach ($items as $it): ?>
         <li class="igal__item">

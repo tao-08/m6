@@ -1,5 +1,5 @@
 -- =====================================================================
---  楽器展示会（instrument_gallery.php）。200_instrument_favorite.sql を流した DB に追加で流す。
+--  みんなの楽器（instrument_gallery.php）。200_instrument_favorite.sql を流した DB に追加で流す。
 --  （これから新しく作る人は schema.sql に含まれているので不要）
 -- =====================================================================
 SET NAMES utf8mb4;

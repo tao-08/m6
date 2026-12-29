@@ -1,4 +1,4 @@
-/* 楽器展示会（instrument_gallery.php） */
+/* みんなの楽器（instrument_gallery.php） */
 .igal { overflow-x: auto; border-radius: var(--r-lg); background: var(--surface-2); border: 1px solid var(--border); scrollbar-width: none; }
 .igal::-webkit-scrollbar { display: none; }
 .igal__track { display: flex; width: max-content; min-width: 100%; justify-content: center; margin: 0; padding: 20px 0; list-style: none; }
