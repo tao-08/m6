@@ -530,9 +530,10 @@ const GUITARS = [
       pickups: [[-60, -165, 120, 60, 0, 'ring'], [-60, -48, 120, 60, 0, 'ring']],
       bridge: [-53, 25, 106, 53],
       jackPlate: [165, 248], // 胴の横の四角いジャックプレート
-      knobs: [[104, 12, 14], [141, 123, 14]],
-      knobColor: '#d9a53a',
-      toggle: { knob: [70, 155, 7], color: '#d5d7da' },
+      knobs: [[96, 14, 14], [123, 134, 14]],
+      knobColor: '#1b1b20', knobLine: '#f4f2ee',
+      toggle: { knob: [57, 160, 9], lever: true }, // ピックアップの切り替え。下のふくらみ
+      miniSwitches: [[121, 90], [124, 66]], // つまみの間の小さい切り替え2つ
       ...PR_HEAD,
       frets: 22,
       marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
@@ -1566,11 +1567,15 @@ function cupJack(b, { centre, out }, metal) {
  * アーチトップの高さ。x = 0 を頂点に、その高さの胴の幅いっぱいへなめらかに下げ、縁でなじませる。
  * 幅は左右別に取り、くびれや角で急に変わらないようにならす
  */
-function archDome(poly, top, inner, run) {
+function archDome(poly, top, inner, run, carved) {
   // run がなければ中心が頂点の丸い山。あれば、縁から run の幅をほぼ直線で立ち上げ、内側は緩い天面にする（頂点は中心線のまま）
   const a = 0.3; // 斜面の両端を丸める割合
   const ramp = (t) => { const k = Math.max(0, Math.min(1, t)); return k < a ? k * k / (2 * a * (1 - a)) : k > 1 - a ? 1 - (1 - k) ** 2 / (2 * a * (1 - a)) : (k - a / 2) / (1 - a); };
-  const cross = run
+  // carved は、縁からすぐ立ち上げて、角の先も両側の縁から盛り上げる形
+  const rise = (d) => 1 - (1 - Math.max(0, Math.min(1, d / ARCH_CARVE))) ** 3;
+  const cross = carved
+    ? (u, d) => 0.6 * rise(d) + 0.4 * (1 - u * u) * smooth(d / 0.04)
+    : run
     ? (u, d) => 0.86 * ramp(d / run) + 0.14 * (1 - u * u) * smooth(d / 0.04)
     : (u, d) => (1 - u * u) ** 1.2 * smooth(d / ARCH_EDGE);
   const ys = poly.map(([, y]) => y);
@@ -1581,12 +1586,19 @@ function archDome(poly, top, inner, run) {
     const raw = Array.from({ length: ROWS + 1 }, (_, i) => Math.max(0.02, ...spans(poly, 1, low + step * (i + 0.001)).map((x) => x * side)));
     return raw.map((_, i) => { let sum = 0; for (let k = -6; k <= 6; k++) sum += raw[Math.max(0, Math.min(ROWS, i + k))]; return sum / 13; });
   });
+  // carved の縁からの距離。角の真ん中の折れ目がすじに見えないように、周りの4点とならす
+  const around = (x, y) => {
+    const d = toEdge(poly, x, y);
+    const r = Math.min(BLUR, d);
+    return (d + toEdge(poly, x + r, y) + toEdge(poly, x - r, y) + toEdge(poly, x, y + r) + toEdge(poly, x, y - r)) / 5 - inner;
+  };
   return (x, y) => {
     const t = Math.max(0, Math.min(ROWS - 0.001, (y - low) / step));
     const half = sides[x < 0 ? 0 : 1];
     const wide = lerp(half[Math.floor(t)], half[Math.floor(t) + 1], t % 1);
     const u = Math.min(1, Math.abs(x) / wide);
-    return top * cross(u, toEdge(poly, x, y) - inner) * (0.55 + 0.45 * smooth((y - low) / 0.11)) * (0.3 + 0.7 * smooth((high - y) / 0.12)); // 下の端と角の先は低くする
+    const height = top * cross(u, carved ? around(x, y) : toEdge(poly, x, y) - inner);
+    return carved ? height : height * (0.55 + 0.45 * smooth((y - low) / 0.11)) * (0.3 + 0.7 * smooth((high - y) / 0.12)); // 下の端と角の先は低くする
   };
 }
 /** 面の大きい板を、一辺が step 以下の三角形に割る。盛り上がりに沿って曲げる前に呼ぶ */
@@ -2013,8 +2025,10 @@ const SPRINGS = { gt: [0], ba: [] };
 const LES_PAUL = 2;
 const SG_NECK_END = 0.135; // SG の指板の端の高さ（ピックガードの上端）
 const THICK_BOTTOM = [LES_PAUL, 5]; // gtShape。胴の下半分が厚い形（レスポール、ES-335）
-const ARCHTOP = { [LES_PAUL]: 11, 5: 13, 12: 11 }; // 中心線の頂点が縁より高い分（mm）。gtShape
+const ARCHTOP = { [LES_PAUL]: 11, 5: 13, 9: 11, 12: 11 }; // 中心線の頂点が縁より高い分（mm）。gtShape
 const ARCH_EDGE = 0.055; // 縁でドームを平らな面へなじませる幅
+const ARCH_CARVE = 0.065; // PRS の削り出しが、縁から立ち上がりきる幅
+const BLUR = 0.012; // その距離をならす幅
 const ARCH_RAMP = { 12: 0.07 }; // 縁からこの幅をほぼ直線で立ち上げ、内側を緩い天面にする形。gtShape
 const FLOAT_GUARD = [LES_PAUL, 5, 12]; // gtShape。ピックガードを胴から浮かせて、金具で支える形
 const FLOAT_GAP = 0.0055; // 胴の中央でのすき間（約5mm）。縁へ向かって広がる
@@ -3387,13 +3401,13 @@ function stringed(p, bass, detail = 1) {
   // archAt = その場所の面が、もとの浅い丸み（plainHeight）から高くなる分。arched = 中央の高さ
   const archTop = detail > 2 && !bass ? (ARCHTOP[p.gtShape] || 0) * MM : 0;
   const arched = archTop ? archTop - 0.004 : 0;
-  const dome = archTop ? archDome(poly, archTop, inner, ARCH_RAMP[p.gtShape]) : null;
+  const dome = archTop ? archDome(poly, archTop, inner, ARCH_RAMP[p.gtShape], p.gtShape === PRS) : null;
   const archAt = (x, y) => (dome && spans(poly, 0, x).filter((v) => v < y).length % 2 === 1 ? dome(x, y) - (plainHeight(x, y) - rim - 0.001) : 0);
   const floating = detail > 2 && !bass && FLOAT_GUARD.includes(p.gtShape) && p.gtGuard > 0;
   const guardLift = floating ? arched + FLOAT_GAP : arched;
   const height = drop ? (x, y) => plainHeight(x, y) - drop(x, y) : arched ? (x, y) => plainHeight(x, y) + archAt(x, y) : plainHeight;
   // 網目の [横, 縦]。木目の細かい向きだけ細かくする
-  const fineness = dome ? 0.0085 : open && !drop ? (bursts ? 0.0095 : 0.012) : p.real && detail > 2 && !bass && p.gtShape === PRS ? 0.01 // 斜めの面とふたで増える分だけ、表を粗くする
+  const fineness = dome && p.gtShape !== PRS ? 0.0085 : open && !drop ? (bursts ? 0.0095 : 0.012) : p.real && detail > 2 && !bass && p.gtShape === PRS ? 0.01 // 斜めの面とふたで増える分だけ、表を粗くする
     : detail > 1 // 穴をあけると、穴のまわりの細長い面が多く割れるので粗くする
     ? GRAIN_MESH[1][drawn] : GRAIN_MESH[0][drawn];
   if (bursts || stained || grain || body.arch || body.curves?.sideShade || drop || open) topFace(b, poly, fineness, height, surfaceColor, faceSkin, drop && !bursts && !stained && !drawn && !body.curves?.sideShade ? [0.02, scoop ? (x, y) => { const d = scoop.crease(x, y); return d > -0.004 && d < 0.006; } : (x, y) => Math.abs(carve.crease(x, y) - 0.007) < 0.012] : open && !body.arch && !bursts && !stained && !drawn && !body.curves?.sideShade ? [0.03, () => false] : null, [...(open ? holes : []), ...(well ? [well.hole] : [])]);
@@ -3460,6 +3474,7 @@ function stringed(p, bass, detail = 1) {
   const guardPaint = PICKGUARDS[p[`${pre}GuardColor`]] || metal;
   let guardArea = []; // ピックガードの輪郭
   const overGuard = (x, y) => guardArea.length > 0 && spans(guardArea, 0, x).filter((v) => v < y).length % 2 === 1;
+  const draped = arched > 0 && !bass && p.gtShape === PRS; // ピックガードをドームに沿わせる形
   const guardFrom = b.size();
   if (guard) {
     const guardIdx = p[`${pre}GuardColor`];
@@ -3469,7 +3484,8 @@ function stringed(p, bass, detail = 1) {
     const curve = body.curves && (guard === 2 ? body.curves.guardLarge : guard === 1 ? body.curves.guardSmall : null);
     const shape = curve ? curveShape(curve, body.curves.scale) : outline(guardPoints(body, guard), false);
     const fine = guard === 1 && body.curves?.smallGuard ? [3, 8] : [5, 14]; // 曲線の点が多い形は、1本あたりを粗くする
-    b.add(new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: false, curveSegments: fine[detail > 1 ? 1 : 0] }).translate(0, 0, front - 0.0015), guardIdx === CLEAR_GUARD ? seen : guardPaint, { finish: guardSkin });
+    const plate = new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: false, curveSegments: fine[detail > 1 ? 1 : 0] }).translate(0, 0, front - 0.0015);
+    b.add(draped ? finer(plate, 0.02) : plate, guardIdx === CLEAR_GUARD ? seen : guardPaint, { finish: guardSkin });
     // 模様と縁の線は、板の面から少し浮かせる（離れて見てもちらつかないように）
     const rimline = () => shape.getPoints(detail > 1 ? 12 : 6).map((v) => [v.x, v.y]);
     guardArea = rimline();
@@ -3558,13 +3574,13 @@ function stringed(p, bass, detail = 1) {
   const knobsFrom = b.size();
   for (const [x, y, r] of knobs) {
     const knobFrom = b.size();
-    knobSpans.push([knobFrom, overGuard(x, y) ? guardLift : archAt(x, y)]);
+    knobSpans.push([knobFrom, overGuard(x, y) && !draped ? guardLift : archAt(x, y)]);
     const lower = () => { if (p.real) { const d = knobDrop(x, y); b.shift(knobFrom, () => d); } };
     if (p.real && detail > 1) { // 実物の形。ストラトは裾の広い樹脂、色の指定が無いものは刻みの付いた金属、ほかは帽子の形
       const hex = (look ? c.knobColor : c?.knobColor) || metal;
       const kind = hex === metal ? 'knurled' : !bass && p.gtShape === 0 ? 'skirt' : 'hat';
       const cap = look ? (look.top === 'metal' ? darker(metal, 0.18) : look.top) : c?.knobTop ? metal : DARK;
-      realKnob(b, { kind, x, y, z: front + 0.013, r: look ? r : 0.016, size: look?.size ?? 0.5, color: hex, cap, line: look?.line });
+      realKnob(b, { kind, x, y, z: front + 0.013, r: look ? r : 0.016, size: look?.size ?? 0.5, color: hex, cap, line: look?.line ?? c?.knobLine });
       lower();
       continue;
     }
@@ -3734,7 +3750,18 @@ function stringed(p, bass, detail = 1) {
       }
     }
   }
-  if (c?.toggle && (!c.switchesOnGuard || guard === 2)) {
+  /** 座金と、少し傾いた棒の切り替え。[x, y]、size は座金の半径、tip は先の色 */
+  const flick = ([x, y], size, tip) => {
+    const [px, py, z] = [x * u, -y * u, front + 0.0118];
+    const foot = V(px, py, front);
+    const end = V(px - size * 0.5, py + size * 0.9, front + size * 3.2);
+    b.add(new THREE.CylinderGeometry(size, size, 0.004, detail > 1 ? 6 : 5).rotateX(PI / 2).translate(px, py, z), metal);
+    b.add(rod(foot, end, size * 0.55), tip ? metal : darker(metal, 0.1));
+    b.add(sphere(end, size * 0.45, size * 0.45, size * 0.45, 10, 6), tip || metal);
+  };
+  if (detail > 1) for (const at of c?.miniSwitches || []) flick(at, 0.0054);
+  if (c?.toggle?.lever) flick(c.toggle.knob, c.toggle.knob[2] * u, '#1b1b20');
+  else if (c?.toggle && (!c.switchesOnGuard || guard === 2)) {
     if (c.toggle.plate) {
       const [x, y, r] = c.toggle.plate;
       b.add(circle(r * u, x * u, -y * u, front + 0.0115, detail > 1 ? 20 : 10), c.toggle.plateColor || guardPaint);
@@ -4169,11 +4196,11 @@ function stringed(p, bass, detail = 1) {
     const lift = (from, to, by) => b.shift(from, (y, z, x) => (onFace(z) ? -by(x, y, z) : 0), to);
     // 部品の底は胴の面まで届かせて、ドームとの間にすき間を作らない
     const seated = (x, y, z) => (z - front < 0.003 ? archAt(x, y) : arched);
-    lift(guardFrom, knobsFrom, () => guardLift);
+    lift(guardFrom, knobsFrom, draped ? (x, y) => archAt(x, y) : () => guardLift);
     knobSpans.forEach(([from, by], i) => lift(from, knobSpans[i + 1]?.[0] ?? knobsTo, () => by));
     lift(screwsTo, onGuardFrom, seated); // ピックアップ
     lift(pickupFrom, screwsTo, () => arched);
-    lift(onGuardFrom, hardwareFrom, (x, y) => (overGuard(x, y) ? guardLift : archAt(x, y)));
+    lift(onGuardFrom, hardwareFrom, (x, y) => (overGuard(x, y) && !draped ? guardLift : archAt(x, y)));
     // 駒から下（弦を留める側）は、胴の中央の面に沿って下ろす。縁の近くで弦留めが宙に浮かないように
     lift(hardwareFrom, neckFrom, (x, y, z) => (y < bridge || z - front < 0.003 ? archAt(y < bridge && z - front >= 0.003 ? 0 : x, y) : arched));
     // ネックとヘッドと弦。胴の中の裏側は動かさず、ヒールの下に段を作らない
