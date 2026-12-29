@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 return [
     'abc',
+    'account_balance',
     'add',
     'add_box',
     'add_circle',
@@ -191,7 +192,6 @@ return [
     'mouse',
     'move',
     'movie',
-    'museum',
     'music_note',
     'music_off',
     'my_location',

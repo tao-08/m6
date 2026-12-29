@@ -33,7 +33,7 @@ render_header('楽器シミュレーター', 'tools');
 <nav class="crumbs"><a href="tools?tab=game">ツール</a> / 楽器シミュレーター</nav>
 <h1 class="display display--sm">楽器シミュレーター</h1>
 <div class="toolbar">
-    <a class="btn btn--sm" href="instrument_gallery"><?= icon('museum') ?> ギャラリー</a>
+    <a class="btn btn--sm" href="instrument_gallery"><?= icon('account_balance') ?> ギャラリー</a>
     <?php require __DIR__ . '/partials/instrument_request.php'; ?>
 </div>
 
