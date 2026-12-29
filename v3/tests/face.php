@@ -20,8 +20,10 @@ preg_match('/Bind: \{([0-9:, ]+)\}\[i\]/', $js, $bg);
 preg_match('/Bind: i === (\d+) \? (\d+) : 0/', $js, $bb);
 preg_match_all('/(\d+): (\d+)/', $bg[1] ?? '', $pairs);
 check('顔: もとからフチのある形は PHP と JS で同じ', [array_combine($pairs[1], array_map('intval', $pairs[2])), [(int)($bb[1] ?? -1) => (int)($bb[2] ?? 0)]], [FACE_BINDS_GT, FACE_BINDS_BA]);
-preg_match('/const HIDDEN_SHAPES = \{ gtShape: (\[[0-9, ]*\]), baShape: (\[[0-9, ]*\]) \};/', $js, $hidden);
-check('顔: 選べない形は PHP と JS で同じ', ['gtShape' => json_decode($hidden[1] ?? ''), 'baShape' => json_decode($hidden[2] ?? '')], FACE_HIDDEN);
+preg_match('/const HIDDEN_SHAPES = \{(.*)\};/', $js, $hidden);
+preg_match_all('/(\w+): (\[[0-9, ]*\])/', $hidden[1] ?? '', $pairs);
+check('顔: 選べない形は PHP と JS で同じ', array_combine($pairs[1], array_map('json_decode', $pairs[2])), FACE_HIDDEN);
+check('顔: やめた斜めのピックガードは、保存済みなら初期値にする', face_parts_clean(['gtGuard' => 3, 'baGuard' => 3], true)['gtGuard'], 2);
 foreach (FACE_HIDDEN as $key => $shapes) {
     foreach ($shapes as $shape) {
         $kept = face_parts_clean([$key => $shape, 'eye' => 3], true);

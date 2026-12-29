@@ -90,7 +90,7 @@ const TrainSim = (() => {
       if (before < at && s.pos >= at) {
         const ok = Math.abs(s.v * 3.6 - v) <= 2;
         if (ok) s.kept += 1;
-        give(s, ok ? '定速ぴたり' : '定速ならず', ok ? 50 : 0);
+        give(s, ok ? '定速ちょうど' : '定速ならず', ok ? 50 : 0);
       }
     });
     (LINE.horns || []).forEach((at) => { if (before < at && s.pos >= at && !s.used.has(`horns${at}`)) give(s, '警笛なし', -10); });
@@ -231,7 +231,7 @@ if (typeof document !== 'undefined') (() => {
   /** 目標の残り。喚呼・警笛・定速の 済んだ数 / 全部の数 */
   function tasks() {
     const done = (k) => [...state.used].filter((u) => u.startsWith(k)).length;
-    const rows = [['👉', done('checks'), (LINE.checks || []).length], ['📯', done('horns'), (LINE.horns || []).length], ['🎯', state.kept, (LINE.pass || []).length]];
+    const rows = [['👉', done('checks'), (LINE.checks || []).length], ['警笛', done('horns'), (LINE.horns || []).length], ['🎯', state.kept, (LINE.pass || []).length]];
     const text = rows.filter((r) => r[2]).map(([i, n, all]) => `<li class="${n === all ? 'is-done' : ''}"><span>${i}</span>${n}/${all}</li>`).join('');
     if ($('[data-tasks]').innerHTML !== text) $('[data-tasks]').innerHTML = text;
   }
