@@ -430,8 +430,8 @@ const GUITARS = [
       body: 'M -34 -234 C -40 -214 -50 -208 -67 -208 C -104 -208 -96 -262 -130 -262 C -154 -262 -171 -234 -171 -200 C -171 -155 -134 -130 -134 -88 C -134 -42 -235 -5 -235 95 C -235 210 -125 293 0 293 C 125 293 238 210 238 93 C 238 -5 135 -48 135 -95 C 135 -132 170 -155 170 -202 C 170 -236 154 -264 128 -264 C 96 -264 106 -210 70 -210 C 50 -210 40 -216 33 -234 Z',
       // f の形の穴（胴の上、ピックガードの下）
       fHoles: {
-        paths: ['M -92 -51 C -112 -50 -122 -22 -127 -4 C -130 8 -137 14 -145 18 C -141 34 -142 52 -148 72 C -151 84 -157 92 -162 94 L -160 110 C -146 108 -142 84 -133 62 C -129 50 -124 42 -117 36 C -120 22 -120 8 -115 -10 C -111 -26 -104 -36 -94 -40 Z',
-          'M 95 -51 C 115 -50 125 -22 130 -4 C 133 8 140 14 148 18 C 144 34 145 52 151 72 C 154 84 160 92 165 94 L 163 110 C 149 108 145 84 136 62 C 132 50 127 42 120 36 C 123 22 123 8 118 -10 C 114 -26 107 -36 97 -40 Z'],
+        paths: ['M -92 -51 C -112 -50 -122 -22 -127 -4 C -130 8 -137 14 -145 18 C -141 34 -142 52 -148 72 C -151 84 -155 94 -166 97 L -169 112 C -153 114 -143 88 -133 62 C -129 50 -124 42 -117 36 C -120 22 -120 8 -115 -10 C -111 -26 -104 -36 -94 -40 Z',
+          'M 95 -51 C 115 -50 125 -22 130 -4 C 133 8 140 14 148 18 C 144 34 145 52 151 72 C 154 84 158 94 169 97 L 172 112 C 156 114 146 88 136 62 C 132 50 127 42 120 36 C 123 22 123 8 118 -10 C 114 -26 107 -36 97 -40 Z'],
         dots: [[-92, -44, 7], [-171, 103, 11], [95, -44, 7], [174, 103, 11]],
       },
       guardLarge: 'M 35 -216 C 46 -208 64 -209 73 -202 C 88 -190 82 -166 92 -143 C 106 -112 151 -60 151 -14 C 151 8 140 20 124 20 C 100 20 88 6 64 6 L -56 6 C -68 6 -74 0 -72 -12 C -66 -60 -70 -130 -70 -186 C -70 -196 -65 -202 -55 -202 L 32 -202 Z',
@@ -1985,18 +1985,6 @@ function strapButton(b, x, y, z, metal) {
   disc(0.0072, 0.0085, 0.0035, 0.0085, metal);
 }
 
-/** SG の裏: ネックの付け根を胴の裏の高さまで厚くする半円形のヒールと、そのすぐ下のストラップピン */
-function sgBack(b, { poly, rim, front, neckAt, neckWood, neckFinish, metal }) {
-  const joint = Math.max(...[-0.015, 0, 0.015].flatMap((x) => spans(poly, 0, x).slice(-1))); // 胴がネックの付け根で一番上まで来る高さ
-  const half = neckAt(joint) / 2 - 0.0005;
-  const cap = new THREE.Shape().moveTo(-half, joint - 0.006).lineTo(half, joint - 0.006).lineTo(half, joint + 0.006)
-    .bezierCurveTo(half, joint + 0.028, half * 0.55, joint + 0.038, 0, joint + 0.038)
-    .bezierCurveTo(-half * 0.55, joint + 0.038, -half, joint + 0.028, -half, joint + 0.006);
-  const under = front + 0.015 - BOARD_DEEP; // 指板の下の面
-  b.add(new THREE.ExtrudeGeometry(cap, { depth: under + rim, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -rim), neckWood, { finish: neckFinish });
-  strapButton(b, 0, joint - 0.026, -rim, metal);
-}
-
 /** レブスターの裏: 低い弦の反対側の下にある大きいふたと、上の角のストラップピン */
 function revstarBack(b, { body, rim, metal }) {
   const u = body.curves.scale / 1000;
@@ -2665,7 +2653,7 @@ function stringed(p, bass, detail = 1) {
   }
   if (c?.whammy && p.gtArm) b.add(tube(c.whammy.map(([x, y], i) => V(x * u, -y * u, front + [0.02, 0.031, 0.034, 0.036][i])), 0.0036, false, detail > 1 ? 14 : 6), metal);
   // ネックと指板
-  const setHeel = lp || (p.real && !bass && [5, 7, 8].includes(p.gtShape)); // 胴の裏の高さまでネックがなだらかに厚くなる形（レスポール、ES-335、V、エクスプローラー）
+  const setHeel = lp || (p.real && !bass && [5, 6, 7, 8].includes(p.gtShape)); // 胴の裏の高さまでネックがなだらかに厚くなる形（レスポール、ES-335、SG、V、エクスプローラー）
   const neckSlope = setHeel ? Math.tan((NECK_ANGLES[p.gtShape] || 0) * PI / 180) : 0;
   const joint = setHeel ? Math.max(...[-0.015, 0, 0.015].flatMap((x) => spans(poly, 0, x).slice(-1))) : 0; // 胴がネックの付け根で一番上まで来る高さ
   const neckFrom = b.size();
@@ -2709,11 +2697,17 @@ function stringed(p, bass, detail = 1) {
         b.add(roundNeck(wide, ease, top - HEAD_EASE, high, SHAFT_DEEP), neckWood, finish); // この先は curveHead でヘッドまでつなぐ
       } else {
         if (setHeel) { // ヒール: 付け根に向かって胴の裏の高さまで厚く、角ばった断面になる。ネックの角度で下がる分は引いておく
+          // レスポールのほかは、胴の裏の丸い縁がネックより出っ張らないように、縁の分だけ先まで厚いままにする
+          const lip = lp ? 0 : flare;
           const full = high + rim - neckSlope * (joint - foot);
-          const deep = (y) => HEAD_BACK + (full - HEAD_BACK) * Math.max(0, 1 - (y - joint) / LP_HEEL) ** 2.4;
-          b.add(roundNeck(wide, Math.min(base, foot), joint, high, HEAD_BACK), neckWood, finish);
-          const rows = [joint - 0.001, ...Array.from({ length: 15 }, (_, i) => joint + LP_HEEL * (i + 1) / 15), joint + LP_HEEL * 1.3, join];
-          b.add(roundNeck(wide, joint, join, high, deep, 12, rows, (y) => 0.7 * smooth(1 - (y - joint) / 0.04)), neckWood, finish);
+          // 胴の裏の面と重なってちらつかないように、胴の中はわずかに浅く、胴の外はわずかに深くする
+          const skim = (y) => (lp ? 0 : lerp(-0.0003, 0.0002, smooth((y - joint) / 0.001)));
+          const deep = (y) => HEAD_BACK + (full + skim(y) - HEAD_BACK) * Math.max(0, 1 - Math.max(0, y - joint - lip) / LP_HEEL) ** 2.4;
+          // 付け根が斜めの形は、低いほうの角まで厚くして段を作らない
+          const low = lp ? joint - 0.001 : Math.max(joint - 0.02, Math.min(...[-1, 1].map((s) => spans(poly, 0, s * wide(joint) * 0.48).at(-1) ?? joint))) - 0.001;
+          b.add(roundNeck(wide, Math.min(base, foot), low, high, HEAD_BACK), neckWood, finish);
+          const rows = [low, joint, joint + 0.001, joint + lip, ...Array.from({ length: 15 }, (_, i) => joint + lip + LP_HEEL * (i + 1) / 15), joint + lip + LP_HEEL * 1.3, join];
+          b.add(roundNeck(wide, low, join, high, deep, 12, rows, (y) => (lp ? 0.7 : 1) * smooth(1 - (y - joint - lip) / 0.04)), neckWood, finish);
         } else b.add(roundNeck(wide, Math.min(base, foot), join, high, HEAD_BACK), neckWood, finish); // 指板の端まで木を通して、下を空けない
         const flat = (y) => 0.8 * smooth((y - top + 0.025) / 0.025); // ヘッドの平らな裏へ、先だけ角を立てる
         b.add(roundNeck(wide, join, top, high, () => HEAD_BACK, 12, 6, flat), neckWood, finish);
@@ -2821,9 +2815,8 @@ function stringed(p, bass, detail = 1) {
   }
   if (p.real) backDetails(b, { skin: woodSkin('body', age), pre, shapeIndex: p[`${pre}Shape`], poly, body, rim, front, neckHalf: heelHalf ?? (real ? real.neck[1] * unit : width) / 2, color: edgeColor, metal, detail, contour: shaped, belly: carve?.belly, tint: backTint, backEdge });
   if (lp) lesPaulBack(b, { poly, body, rim, neckHalf: neckAt(joint) / 2, metal });
-  if (p.real && !bass && p.gtShape === 6) sgBack(b, { poly, rim, front, neckAt, neckWood, neckFinish, metal });
   if (p.real && !bass && p.gtShape === 11) revstarBack(b, { body, rim, metal });
-  if (setHeel && !lp) strapButton(b, 0, joint - 0.022, -rim, metal); // ES-335、V、エクスプローラーは付け根のすぐ下
+  if (setHeel && !lp) strapButton(b, 0, joint - 0.022, -rim, metal); // ES-335、SG、V、エクスプローラーは付け根のすぐ下
   if (p.real && !bass && p.gtShape === 8) explorerBack(b, { body, rim, metal });
   const m = meshOf(b);
   const scale = bass ? BASS_SCALE : 1;
