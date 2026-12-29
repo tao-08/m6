@@ -70,6 +70,8 @@ let stickers = null;
 let dressToon = null; // デフォルメに柄とステッカーの材質を付ける
 const orbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
 const baseOrbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
+const target = new THREE.Vector3(); // カメラが見ている点。移動すると楽器の中心からずれる
+let targetFor = null; // target を動かした楽器の種類
 const thumbsCache = new Map();
 const favThumbs = new Map();
 const favSheet = document.getElementById('isim-fav-sheet');
@@ -121,6 +123,9 @@ function rebuildMesh() {
   holder.add(currentObj);
   baseOrbit.dist = Math.max(0.9, currentObj.userData.fit * 2.15);
   if (orbit.dist === 1.55) orbit.dist = baseOrbit.dist;
+  if (targetFor !== instrument) target.set(0, 0, 0); // 別の楽器にしたら中心に戻す
+  targetFor = instrument;
+  target.clampLength(0, panLimit());
   render();
 }
 
@@ -149,14 +154,34 @@ function placeCamera() {
     camera.updateProjectionMatrix();
   }
   const flat = Math.cos(orbit.pitch) * orbit.dist;
-  camera.position.set(Math.sin(orbit.yaw) * flat, Math.sin(orbit.pitch) * orbit.dist, Math.cos(orbit.yaw) * flat);
-  camera.lookAt(0, 0, 0);
+  camera.position.set(Math.sin(orbit.yaw) * flat, Math.sin(orbit.pitch) * orbit.dist, Math.cos(orbit.yaw) * flat).add(target);
+  camera.lookAt(target);
+}
+
+/** 見る点を動かせる範囲。楽器の端が画面の中央に来る程度まで */
+const panLimit = () => (currentObj ? currentObj.userData.fit * 0.6 : 0);
+
+/** 画面上の移動量（px）だけ、楽器が指について動くようにカメラを平行移動する */
+function pan(dx, dy) {
+  if (!camera) return;
+  camera.updateMatrix();
+  const perPx = 2 * orbit.dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / camera.zoom / Math.max(1, stageEl.clientHeight);
+  target.addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0), -dx * perPx)
+    .addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1), dy * perPx)
+    .clampLength(0, panLimit());
+}
+
+function resetView() {
+  Object.assign(orbit, baseOrbit);
+  target.set(0, 0, 0);
+  render();
 }
 
 function moved() {
   return Math.abs(orbit.yaw - baseOrbit.yaw) > 0.01
     || Math.abs(orbit.pitch - baseOrbit.pitch) > 0.01
-    || Math.abs(orbit.dist - baseOrbit.dist) > 0.05;
+    || Math.abs(orbit.dist - baseOrbit.dist) > 0.05
+    || target.length() > 0.01;
 }
 
 function render() {
@@ -675,17 +700,23 @@ function renderPanel() {
   );
 }
 
-/* ----- 回転・拡大縮小 ----- */
+/* ----- 回転・移動・拡大縮小 ----- */
+// 回転: 1本指・左ドラッグ。移動: 2本指・右ドラッグ・ホイールボタンのドラッグ・Shift+ドラッグ。拡大縮小: ピンチ・ホイール
 const pointers = new Map();
 let lastPinch = 0;
+let pinched = false; // 2本指にしたら、全部の指が離れるまで回転させない
+const spread = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
 let dragged = null; // 動かしているステッカー
 stageEl.addEventListener('pointerdown', (e) => {
   if (e.target.closest('button')) return;
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const panning = e.button === 1 || e.button === 2 || e.shiftKey;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: panning });
   stageEl.setPointerCapture(e.pointerId);
-  // ステッカーを押したら選び、そのまま動かせる。2本目の指が来たら拡大縮小にする
+  // ステッカーを押したら選び、そのまま動かせる。2本目の指が来たら移動と拡大縮小にする
   dragged = null;
-  if (canStick() && pointers.size === 1) {
+  if (pointers.size > 1) pinched = true;
+  if (pointers.size === 2) lastPinch = spread(); // 最初の間隔を持っておかないと、2本指の移動で大きさが少し変わる
+  if (canStick() && pointers.size === 1 && !panning) {
     const at = touchAt(e);
     const hit = at && stickers.hit(at);
     if (hit) dragged = { sticker: hit, dx: hit.x - at.x, dy: hit.y - at.y };
@@ -697,25 +728,29 @@ stageEl.addEventListener('pointermove', (e) => {
   if (!prev) return;
   const dx = e.clientX - prev.x;
   const dy = e.clientY - prev.y;
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: prev.pan });
   if (pointers.size === 2) {
-    const [a, b] = [...pointers.values()];
-    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    const d = spread();
     if (lastPinch > 0 && d > 0) orbit.dist = Math.max(0.55, Math.min(4.0, orbit.dist * (lastPinch / d)));
     lastPinch = d;
+    pan(dx / 2, dy / 2); // 動いたのは片方の指なので、2本の中点の移動はその半分
   } else if (dragged) {
     const at = touchAt(e);
     if (at) stickers.change({ x: at.x + dragged.dx, y: at.y + dragged.dy, back: at.back }, false);
     return;
-  } else {
+  } else if (prev.pan) {
+    pan(dx, dy);
+  } else if (!pinched) {
     orbit.yaw -= dx * 0.01;
     orbit.pitch = Math.max(-1.2, Math.min(1.2, orbit.pitch + dy * 0.01));
   }
   render();
 });
-const release = (e) => { if (dragged) { stickers.change({}); dragged = null; } pointers.delete(e.pointerId); if (pointers.size < 2) lastPinch = 0; };
+const release = (e) => { if (dragged) { stickers.change({}); dragged = null; } pointers.delete(e.pointerId); if (pointers.size < 2) lastPinch = 0; if (!pointers.size) pinched = false; };
 stageEl.addEventListener('pointerup', release);
 stageEl.addEventListener('pointercancel', release);
+stageEl.addEventListener('contextmenu', (e) => e.preventDefault()); // 右ドラッグと長押しでメニューを出さない
+stageEl.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }); // ホイールボタンの自動スクロールを止める
 stageEl.addEventListener('wheel', (e) => {
   e.preventDefault();
   orbit.dist = Math.max(0.55, Math.min(4.0, orbit.dist * (e.deltaY > 0 ? 1.12 : 0.89)));
@@ -759,7 +794,7 @@ looksEl.addEventListener('click', (e) => {
 
 root.addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]')?.dataset.act;
-  if (act === 'reset') { Object.assign(orbit, baseOrbit); render(); }
+  if (act === 'reset') resetView();
   if (act === 'zoom-in') { orbit.dist = Math.max(0.55, orbit.dist / 1.25); render(); }
   if (act === 'zoom-out') { orbit.dist = Math.min(4.0, orbit.dist * 1.25); render(); }
   if (act === 'random') randomize();
