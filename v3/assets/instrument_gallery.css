@@ -1,0 +1,9 @@
+/* 楽器展示会（instrument_gallery.php） */
+.igal { overflow-x: auto; border-radius: var(--r-lg); background: var(--surface-2); border: 1px solid var(--border); scrollbar-width: none; }
+.igal::-webkit-scrollbar { display: none; }
+.igal__track { display: flex; width: max-content; min-width: 100%; justify-content: center; margin: 0; padding: 20px 0; list-style: none; }
+.igal__item { flex: none; display: grid; justify-items: center; align-content: start; gap: 4px; width: min(240px, 62vw); padding: 0 8px; }
+.igal__img { width: 100%; height: auto; aspect-ratio: 3 / 4; filter: drop-shadow(var(--shadow-sm)); }
+.igal__img:not([src]) { visibility: hidden; }
+.igal__name { font-weight: 800; font-size: var(--fs-sm); text-align: center; }
+.igal__memo { text-align: center; white-space: pre-line; overflow-wrap: anywhere; }

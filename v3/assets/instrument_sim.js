@@ -9,6 +9,7 @@
 import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
+import { buildInstrument } from './instrument_build.js';
 import {
   INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES,
   METALS, GUARD_SHAPE_NAMES, NECK_SWATCHES, NECK_NAMES, HEAD_NAMES,
@@ -98,32 +99,6 @@ function initThree() {
   scene.add(holder);
   resize();
   return true;
-}
-
-function buildInstrument(kind, p, detail = 2) {
-  const group = new THREE.Group();
-  if (kind === 'kb') {
-    const kb = Items.createKeyboard(p);
-    const { width } = kb.userData;
-    kb.position.set(0, 0.58, 0);
-    group.add(kb);
-    if (!kb.userData.keytar) {
-      const stand = Items.createStand(p.kbStand, width, 0.55);
-      group.add(stand);
-    }
-    group.rotation.x = 0.2;
-  } else {
-    const mesh = (kind === 'ba' ? Items.createBass : Items.createGuitar)(p, detail);
-    group.add(mesh);
-  }
-  // 中心を原点にそろえる
-  group.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(group);
-  const center = box.getCenter(new THREE.Vector3());
-  group.position.sub(center);
-  const size = box.getSize(new THREE.Vector3());
-  group.userData.fit = Math.max(size.x, size.y, size.z, 0.5);
-  return group;
 }
 
 function rebuildMesh() {
@@ -388,6 +363,8 @@ async function openFavorite(fav) {
   memoForm.elements.kind.value = fav.kind;
   memoForm.elements.parts.value = JSON.stringify(fav.parts);
   memoForm.elements.memo.value = fav.memo;
+  const exhibit = memoForm.querySelector('[type="checkbox"][name="exhibit"]');
+  if (exhibit) exhibit.checked = Boolean(fav.exhibit);
   window.autoform?.resync(memoForm);
   openSheet(favSheet);
 }
@@ -396,9 +373,10 @@ if (memoForm) {
   // 送った内容を一覧にも反映する（送っている間に次を開くことがあるので、送った値を控える）
   let sent = null;
   memoForm.autoformHooks = {
-    begin: () => { sent = { fav: editing, memo: memoForm.elements.memo.value.trim() }; },
+    begin: () => { sent = { fav: editing, memo: memoForm.elements.memo.value.trim(), exhibit: Boolean(memoForm.querySelector('[type="checkbox"][name="exhibit"]')?.checked) }; },
     after: () => {
       sent.fav.memo = sent.memo;
+      sent.fav.exhibit = sent.exhibit;
       renderFavorites();
       return false;
     },

@@ -191,6 +191,7 @@ return [
     'mouse',
     'move',
     'movie',
+    'museum',
     'music_note',
     'music_off',
     'my_location',

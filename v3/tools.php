@@ -55,6 +55,8 @@ $tools = [
     ['face', 'face', 'アビーコレクション', 'パーツを選んで顔を作ります。作った顔は公園やスタジオ、ライブに登場します。', 'ベータ版'],
     // アビーコレクションの楽器データと描画をそのまま参照する単体の3D楽器シミュレーター
     ['instrument_sim', 'music_note', '楽器シミュレーター', 'ギター・ベース・キーボードの形や色を自由に試せます。アビーコレクションの変更もそのまま反映されます。', 'ベータ版'],
+    // シミュレーターで「展示する」にした楽器が横に流れる
+    ['instrument_gallery', 'museum', '楽器展示会', 'みんなが作ったギターやベースを鑑賞できます。', 'ベータ版'],
     // マフスイーパー（一人用。点数は自己ベストだけ solo_best に残り、ランキングに出る = lib/solo_game.php）
     ['mines', 'flag', 'マフスイーパー', 'マインスイーパーならぬマフスイーパーです。ビッグマフを避けてマスを開けます。月間ランキングもあります。', 'ベータ版'],
     // 3Dのクレーンゲーム（一人用。物理演算はブラウザ = assets/crane/。点数は自己ベストだけ solo_best に残る）
@@ -106,6 +108,7 @@ $tabOf = [
     'tt_builder' => 'admin', 'studio' => 'admin', 'sheet_templates' => 'admin', 'band_survey' => 'admin', 'setlist_jobs' => 'admin',
     'block' => 'game', 'intro' => 'game', 'drum' => 'game', 'daifugo' => 'game',
     'music_toon' => 'game', 'casino' => 'game',
+    'instrument_sim' => 'game', 'instrument_gallery' => 'game',
     'chord' => 'game', 'reversi' => 'game', 'mines' => 'game', 'nanpure' => 'game', 'piano' => 'game', 'gakkiya' => 'game', 'crane' => 'game', 'billiards' => 'game', 'face' => 'game',
 ];
 $grouped = array_fill_keys(array_keys($tabs), []);

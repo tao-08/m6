@@ -104,3 +104,11 @@
 .is-full .isim-stage__reset { top: calc(60px + env(safe-area-inset-top)); }
 .is-full .isim-stage__tools, .is-full .isim-stage__looks { bottom: calc(10px + env(safe-area-inset-bottom)); }
 .isim-full { overflow: hidden; }
+
+.isim-exhibit { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.isim-exhibit__lock { position: relative; width: 44px; height: 44px; cursor: pointer; }
+.isim-exhibit__lock input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.isim-exhibit__lock:has(:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.isim-exhibit__lock:has(:focus-visible) { box-shadow: var(--ring); }
+.isim-exhibit__lock:has(:checked) .isim-exhibit__off, .isim-exhibit__lock:not(:has(:checked)) .isim-exhibit__on { display: none; }
+.isim-exhibit__tip { color: var(--muted); cursor: help; }

@@ -5,7 +5,7 @@
  * =====================================================================
  *  リクエスト（POST, JSON）:  {"kind": "gt", "parts": {"gtShape": 0, …, "screws": 0}, "on": true}
  *  レスポンス（JSON）      :  {"favorites": [{"kind": "gt", "parts": {…}}, …]}（本人の分。新しい順）
- *  メモの保存（data-autoform のフォーム）: POST kind, parts（JSON の文字列）, memo → 204
+ *  メモと展示の保存（data-autoform のフォーム）: POST kind, parts（JSON の文字列）, memo, exhibit（0/1） → 204
  *  エラー                 :  {"error": "..."}（400 / 401 / 405 / 409 = 上限）
  * =====================================================================
  */
@@ -33,6 +33,9 @@ if (autosave_requested($_SERVER)) {
     try {
         if (!instrument_favorite_memo(db(), $userId, $kind, $parts, $memo)) {
             autosave_fail('お気に入りが見つかりません');
+        }
+        if (isset($_POST['exhibit']) && instrument_exhibit_ready(db())) {
+            instrument_favorite_exhibit(db(), $userId, $kind, $parts, $_POST['exhibit'] === '1');
         }
     } catch (PDOException $e) {
         autosave_fail(config('debug') ? $e->getMessage() : 'メモを保存できませんでした');
