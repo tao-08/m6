@@ -746,7 +746,7 @@ const BASSES = [
         [[200, -160], [174, -124], [151, -97], [118, -60], [103, -20], [107, 22], [126, 59], [155, 88], [193, 113], [245, 137]],
       ],
       knobs: [[120, 106, 12], [170, 142.5, 12], [99, 177, 12], [156.5, 194.5, 12], [139, 248, 12]],
-      miniSwitches: [[93.5, 249]], // 小さい切り替え
+      miniSwitches: [[93.5, 249, 1.3]], // 小さい切り替え
       ...TRBX_HEAD,
     },
     softEdge: [0.005, 0.0145], frame: '#26262b', neck: 0.085 },
@@ -1792,10 +1792,10 @@ function plateJack(b, { centre, out }, metal) { // 板もネジもパーツの�
  * 切り替え（スイッチ）の部品。大きさはすべて mm。形は実物の写真から起こした。
  * at = 置く面の点、axis = 向き。返す道具は at から axis の向きに up だけ離して置く
  */
-function switchTools(b, at, metal, detail, sides = detail > 2 ? 28 : detail > 1 ? 14 : 7) {
+function switchTools(b, at, metal, detail, sides = detail > 2 ? 28 : detail > 1 ? 14 : 7, unit = MM) {
   const turnTo = (axis) => new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), axis);
   const UP = V(0, 0, 1);
-  const place = (geo, axis, up, hex, finish) => b.add(geo.scale(MM, MM, MM).applyQuaternion(turnTo(axis)).translate(at[0] + axis.x * up * MM, at[1] + axis.y * up * MM, at[2] + axis.z * up * MM), hex, { finish });
+  const place = (geo, axis, up, hex, finish) => b.add(geo.scale(unit, unit, unit).applyQuaternion(turnTo(axis)).translate(at[0] + axis.x * up * unit, at[1] + axis.y * up * unit, at[2] + axis.z * up * unit), hex, { finish });
   return {
     dark: darker(metal, 0.5),
     /** [半径, 高さ] を結んだ線を回した形。線の中は滑らか、線と線のあいだは角になる */
@@ -1869,8 +1869,9 @@ function toggleSwitch(b, at, { nut, tip, color, plate, plateColor, metal, detail
   t.bat(axis, 5.4, nut === 'round' ? [3, 3.9, 15.5] : [3.1, 4.1, 14], color);
 }
 /** 先に何も付かない小さい切り替え（PRS・TRBX）。金属の棒の先を丸める */
-function miniSwitch(b, at, { metal, detail }) {
-  const t = switchTools(b, at, metal, Math.min(detail, 2), detail > 2 ? 20 : 6);
+function miniSwitch(b, at, { size = 1, detail }) {
+  const metal = METALS[0]; // 棒は、選んだ金具の色によらず銀
+  const t = switchTools(b, at, metal, Math.min(detail, 2), detail > 2 ? 20 : 6, size * MM);
   t.turned([[[3.8, -1.5], [3.8, 1.4], [3.4, 1.8]]], { hex: BLACK_NUT }); // 台座は黒く丸い
   t.bowl(3.4, 2.7, 1.8, 1.3, BLACK_NUT);
   t.bat(V(-0.12, 0.24, 1).normalize(), 1, [0.9, 1.45, 8.6], metal, 'metal');
@@ -4232,7 +4233,7 @@ function stringed(p, bass, detail = 1) {
       draw(b, [x, y, seat(x, y)]);
     };
     if (c.toggle) put(c.toggle.at, (to, at) => toggleSwitch(to, at, { ...c.toggle, plate: (c.toggle.plate || 0) * u / MM, plateColor: c.toggle.plateColor || guardPaint, metal, detail }), (c.toggle.plate || 12) * u);
-    for (const spot of c.miniSwitches || []) put(spot, (to, at) => miniSwitch(to, at, { metal, detail }));
+    for (const spot of c.miniSwitches || []) put(spot, (to, at) => miniSwitch(to, at, { size: spot[2], detail }));
     (c.slots || []).forEach(([sx, sy, sw, sh, turn = 0], i) => {
       const [tx, ty, color, kind] = c.tips[i];
       const middle = [sx + sw / 2, sy + sh / 2];
