@@ -341,7 +341,11 @@ function randomize() {
     [`${pre}Line`]: pick(`${pre}Line`),
     [`${pre}FHole`]: pick(`${pre}FHole`),
   };
-  if (pre === 'gt') changes.gtArm = pick('gtArm');
+  if (pre === 'gt') {
+    changes.gtArm = pick('gtArm');
+    for (const key of ['gtPuF', 'gtPuC', 'gtPuR']) changes[key] = Math.random() < 0.3 ? pick(key) : 0;
+    changes.gtPuColor = pick('gtPuColor');
+  }
   setParts(changes);
 }
 
@@ -712,6 +716,22 @@ function thumbGroup(title, key, names, urlOf, order = null) {
   if (thumbsCache.size > cached) render(); // 見本は本体と同じ canvas に描くので、描いたら本体を戻す
   return el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: title }), el('div', { class: 'isim-thumbs' }, ...buttons));
 }
+/* ----- ピックアップ ----- */
+const PICKUP_NAMES = ['標準', 'なし', 'シングル', 'ハム', 'P90', 'フィルタートロン'];
+const PICKUP_TONE_NAMES = ['標準', '金属カバー', '黒', 'ゼブラ', '白', 'クリーム'];
+/** 位置ごとの種類。選べる形だけ出す */
+function pickupGroups() {
+  if (instrument !== 'gt' || !FaceParts.PICKUP_SHAPES.includes(parts.gtShape)) return [];
+  // センターが元からあるのはストラトだけ。ほかは「標準」と「なし」が同じ見た目なので「なし」にまとめる
+  const noCenter = parts.gtShape !== 0;
+  const groups = [['フロント', 'gtPuF'], ['センター', 'gtPuC'], ['リア', 'gtPuR']].map(([label, key]) => chipGroup(
+    `${label}ピックアップ`, key,
+    key === 'gtPuC' && noCenter ? PICKUP_NAMES.map((name, i) => (i === 0 ? 'なし' : i === 1 ? '' : name)) : PICKUP_NAMES,
+  ));
+  if ([parts.gtPuF, parts.gtPuC, parts.gtPuR].some((v) => v > 1)) groups.push(chipGroup('ピックアップの色', 'gtPuColor', PICKUP_TONE_NAMES));
+  return groups;
+}
+
 const shapeGroup = (title, key) => thumbGroup(title, key, SHAPE_NAMES[instrument], (i) => thumbUrl(instrument, key, i));
 
 function renderPanel() {
@@ -755,6 +775,7 @@ function renderPanel() {
     ...(parts[`${pre}Grain`] ? [chipGroup('木目の濃さ', `${pre}GrainDepth`, GRAIN_DEPTH_NAMES)] : []),
     chipGroup('加工', `${pre}Age`, AGE_NAMES, AGE_ORDER),
     ...(stickers ? [stickerGroup()] : []),
+    ...pickupGroups(),
     chipGroup('ピックガード', `${pre}Guard`, pre === 'ba' && FaceParts.FULL_GUARD.includes(parts.baShape) ? ['なし', '', 'あり'] : GUARD_SHAPE_NAMES),
     swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),
     swatchGroup('指板', `${pre}Neck`, NECK_SWATCHES, NECK_NAMES),

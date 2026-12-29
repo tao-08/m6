@@ -1537,6 +1537,46 @@ const MATTE_HEX = new Set(['#1a100c', '#1d1210', '#1d1418']); // 穴の中
 const finishOf = (hex) => (METAL_HEX.has(hex) ? 'metal' : WOOD_HEX.has(hex) ? 'wood' : MATTE_HEX.has(hex) ? 'matte' : 'plastic');
 
 /*
+ * ----- 選んだピックアップ -----
+ * gtPuF・gtPuC・gtPuR が 0 の位置は形のまま。2つの形の「センター」は、0 が「なし」
+ */
+const PICKUP_TYPES = [null, null, 'single', 'hum', 'p90', 'tron']; // gtPuF などの番号 → 種類
+const PICKUP_SIZES = { single: [0.078, 0.019], hum: [0.07, 0.038], p90: [0.085, 0.035], tron: [0.07, 0.037] }; // [幅, 高さ]
+const PICKUP_RINGS = { 2: '#f3e9cc', 6: DARK, 9: '#f3e9cc' }; // ハムの周りに枠を付ける形
+const PICKUP_BLACK_HUM = [0, 7, 13]; // 標準のハムがむき出しの黒になる形
+/** 曲線の絵の四角 [左, 上, 幅, 高さ, …] の並び（ネック側から）。2つの形はセンターが null */
+function pickupSlots(list, top) {
+  const sorted = [...list].sort((a, b) => top(a) - top(b));
+  return sorted.length === 3 ? sorted : [sorted[0], null, sorted[1]];
+}
+/**
+ * 選んだ位置の置き方。slots = [[中心x, 中心y, 高さ]（形のまま）か null]（ネック側から）、u = 絵の単位の長さ。
+ * ネック側の端は形のままより上に出さない（指板に重ねない）
+ */
+function pickupPlaces(p, slots) {
+  const chosen = [p.gtPuF, p.gtPuC, p.gtPuR];
+  if (!chosen.some(Boolean) || !FaceParts.PICKUP_SHAPES.includes(p.gtShape)) return null;
+  const [front, mid, rear] = slots;
+  const size = (i) => PICKUP_SIZES[PICKUP_TYPES[chosen[i]]];
+  const fy = size(0) ? Math.min(front[1], front[1] + front[2] / 2 - size(0)[1] / 2) : front[1];
+  const ys = [fy, (fy + rear[1]) / 2, rear[1]];
+  return chosen.map((type, i) => {
+    const slot = [front, mid, rear][i];
+    if (!type) return slot && { keep: true, y: slot[1] };
+    return { kind: PICKUP_TYPES[type], x: (front[0] + rear[0]) / 2, y: ys[i] };
+  });
+}
+/** 形のままの位置 [中心x, 中心y, 高さ]（ワールドの長さ） */
+const pickupSpot = (r, u) => r && [(r[0] + r[2] / 2) * u, -(r[1] + r[3] / 2) * u, r[3] * u];
+/** 選んだピックアップ1つ分のネジの位置 [x, y]。ハムの枠があるときは無し */
+function pickupScrewSpots(kind, x, y, ring) {
+  if (kind === 'hum' && ring) return [];
+  const [w] = PICKUP_SIZES[kind];
+  const at = kind === 'single' || kind === 'p90' ? w / 2 - 0.005 : w / 2 + 0.0045;
+  return [[x - at, y], [x + at, y]];
+}
+
+/*
  * ----- ネジ -----
  * 曲線の形の screws = { 部品: [[x, y]…] }。座標は形の絵と同じ。値は、胴の表から部品の上の面までの高さ
  * guardSmall・guardLarge は、そのピックガードを選んだときだけ描く。pickup はピックガードがあれば板の上、無ければ胴の上
@@ -1550,7 +1590,24 @@ function screwsOf(p, bass) {
   const guard = p[`${pre}Guard`];
   const own = (guard === 2 && curves?.largeGuard) || (guard === 1 && curves?.smallGuard) || {};
   const hidden = { guardSmall: guard !== 1, guardLarge: guard !== 2, tail: !bass && p.gtArm, bridge: !bass && p.gtArm };
-  return Object.entries({ ...curves, ...own }.screws || {}).flatMap(([part, list]) => (hidden[part] ? [] : list.map(([x, y]) => [x, y, SCREW_Z[part === 'pickup' && !guard ? 'pickupLow' : part]])));
+  const c = { ...curves, ...own };
+  const gone = bass || !curves ? [] : replacedPickups(p, c);
+  return Object.entries(c.screws || {}).flatMap(([part, list]) => (hidden[part] ? [] : list
+    .filter(([x, y]) => !gone.some(([l, t, w, h]) => x > l - 14 && x < l + w + 14 && y > t - 6 && y < t + h + 6))
+    .map(([x, y]) => [x, y, SCREW_Z[part === 'pickup' && !guard ? 'pickupLow' : part]])));
+}
+/** 選び直した位置の、形のままのピックアップと新しいピックアップの四角（絵の単位） */
+function replacedPickups(p, c) {
+  const u = c.scale / 1000;
+  const slots = pickupSlots(c.pickups, (r) => r[1]);
+  const places = pickupPlaces(p, slots.map((r) => pickupSpot(r, u)));
+  if (!places) return [];
+  return places.flatMap((place, i) => {
+    if (!place || place.keep) return [];
+    const [w, h] = (PICKUP_SIZES[place.kind] || [0, 0]).map((v) => v / u);
+    const now = place.kind ? [[place.x / u - w / 2, -place.y / u - h / 2, w, h]] : [];
+    return slots[i] ? [slots[i], ...now] : now;
+  });
 }
 
 /*
@@ -2352,6 +2409,23 @@ function stringed(p, bass, detail = 1) {
   const u = c ? c.scale / 1000 : 0;
   const knobs = lg ? c.knobs.map(([x, y, r]) => [x * u, -y * u, r * u]) : body.knobs;
   const pickups = lg ? c.pickups.map((r) => { const x = (r[0] + r[2] / 2) * u; const y = -(r[1] + r[3] / 2) * u; return [r[5] || (r[3] < r[2] * 0.3 ? 'pill' : 'box'), y, x, r[2] * u, r[3] * u, -(r[4] || 0) * PI / 180, (r[6] || 0) * u]; }) : body.pickups;
+  const places = !bass && c ? pickupPlaces(p, pickupSlots(c.pickups, (r) => r[1]).map((r) => pickupSpot(r, u))) : null;
+  // 選び直した位置は、形のままのものを外して、選んだ種類を置く
+  let puList = pickups;
+  const puNew = [];
+  if (places) {
+    const order = pickups.map((v, i) => i).sort((a, b) => pickups[b][1] - pickups[a][1]);
+    const slotOf = order.length === 3 ? order : [order[0], undefined, order[1]];
+    puList = places.flatMap((place, i) => (place?.keep ? [pickups[slotOf[i]]] : []));
+    const ys = places.filter((v) => v && (v.keep || v.kind)).map((v) => v.y);
+    places.forEach((place, i) => {
+      if (!place?.kind) return;
+      const near = Math.min(...ys.filter((v) => v !== place.y).map((v) => Math.abs(v - place.y)), 0.045);
+      // 斜めのシングルは、もとの傾きのまま
+      const turn = place.kind === 'single' && slotOf[i] !== undefined ? pickups[slotOf[i]][5] || 0 : 0;
+      puNew.push({ ...place, turn, ring: place.kind === 'hum' && PICKUP_RINGS[p.gtShape] ? { color: PICKUP_RINGS[p.gtShape], h: Math.max(PICKUP_SIZES.hum[1] + 0.002, near - 0.001) } : null });
+    });
+  }
   const bridgeSize = lg ? { x: (c.bridge[0] + c.bridge[2] / 2) * u, y: -(c.bridge[1] + c.bridge[3] / 2) * u, w: c.bridge[2] * u, h: c.bridge[3] * u, turn: c.bridge[4] || 0 } : body.bridgeSize;
   const jack = lg?.jack ? [lg.jack[0] * u, -lg.jack[1] * u, lg.jack[2] * u, lg.jack[3] * u, -lg.jack[4] * PI / 180] : body.jack;
   const bridge = lg ? -(lg.saddles !== undefined ? lg.saddles : (c.bridge[1] + c.bridge[3] / 2)) * u : body.bridge;
@@ -2415,7 +2489,7 @@ function stringed(p, bass, detail = 1) {
   // ピックアップ
   const frame = body.frame || metal;
   const pickupFrom = b.size();
-  for (const [kind, y, x = 0, wide, tall, angle, pole = 0] of pickups) { // pole = 磁石の列を中央から上へずらす量
+  for (const [kind, y, x = 0, wide, tall, angle, pole = 0] of puList) { // pole = 磁石の列を中央から上へずらす量
     const put = (w, h, c, z, dy = 0, turn = 0) => b.add(box(w, h, 0.008).rotateZ(turn).translate(x, y + dy, front + z), c);
     if (kind === 'pill') { // 1列。磁石の点が6つ
       const h = tall / 2;
@@ -2510,6 +2584,7 @@ function stringed(p, bass, detail = 1) {
     if (kind === 'big') { put(0.13, 0.072, metal, 0.012); put(0.11, 0.05, DARK, 0.016); }
     if (kind === 'soap') put(0.11, 0.036, DARK, 0.015);
   }
+  for (const pu of puNew) drawPickup(b, p, pu, { front, metal, detail, overGuard });
   // 薄くしたピックガードに合わせて、ピックアップも下ろす（耳は胴の面に残す）
   if (p.real) b.shift(pickupFrom, (y, z) => (z - front > 0.006 ? GUARD_DROP : 0));
   const onGuardFrom = b.size();
@@ -2818,6 +2893,59 @@ export const hasScrews = (p, bass = false) => screwsOf(p, bass).length > 0;
 /** f字孔の絵がある形の番号（tests/face_model.test.mjs が FaceParts.F_HOLES と比べる）。pre = 'gt' | 'ba' */
 export const fHoleShapes = (pre) => (pre === 'ba' ? BASSES : GUITARS).flatMap((body, i) => (body.curves?.fHoles ? [i] : []));
 /** detail = 2 は大きく映すとき（曲線と表の網目を細かくする） */
+/** 両端の丸い板。r = 角の丸み */
+function roundPlate(w, h, r, deep, x, y, z, turn = 0) {
+  const s = new THREE.Shape();
+  const [a, c] = [w / 2 - r, h / 2 - r];
+  s.absarc(a, c, r, 0, PI / 2).absarc(-a, c, r, PI / 2, PI).absarc(-a, -c, r, PI, PI * 1.5).absarc(a, -c, r, PI * 1.5, PI * 2);
+  return new THREE.ExtrudeGeometry(s, { depth: deep, bevelEnabled: false, curveSegments: 5 }).rotateZ(turn).translate(x, y, z);
+}
+/** 選んだ種類のピックアップ */
+function drawPickup(b, p, { kind, x, y, turn, ring }, { front, metal, detail, overGuard }) {
+  const [w, h] = PICKUP_SIZES[kind];
+  const auto = { single: 4, hum: PICKUP_BLACK_HUM.includes(p.gtShape) ? 2 : 1, p90: 5, tron: 1 }[kind];
+  const tone = p.gtPuColor || auto;
+  const hex = [null, metal, DARK, DARK, '#f4f2ee', '#efe4c2'][tone];
+  const cream = '#efe4c2';
+  const covered = tone === 1;
+  const mark = covered || tone >= 4 ? DARK : METAL; // 磁石の色
+  const dot = (dx, dy, z, r = 0.003) => b.add(circle(r, x + dx * Math.cos(turn) - dy * Math.sin(turn), y + dx * Math.sin(turn) + dy * Math.cos(turn), front + z, 6), mark);
+  const row = (dy, z) => { for (let i = 0; i < 6; i++) dot((i - 2.5) * w * 0.128, dy, z); };
+  if (ring) b.add(roundPlate(w + 0.01, ring.h, 0.006, 0.008, x, y, front + 0.006), ring.color);
+  if (kind === 'single') {
+    b.add(roundPlate(w, h, h / 2 - 0.0005, 0.008, x, y, front + 0.008, turn), hex);
+    row(0, 0.0165);
+  }
+  if (kind === 'p90') {
+    b.add(roundPlate(w, h, 0.007, 0.012, x, y, front + 0.008), hex);
+    row(0, 0.0205);
+  }
+  if (kind === 'hum') {
+    b.add(roundPlate(w, h, 0.004, 0.012, x, y, front + 0.008), hex);
+    if (covered) row(h * 0.24, 0.0205);
+    else { // むき出しの2列のコイル。ゼブラは片方がクリーム
+      const coils = tone === 3 ? [cream, DARK] : [hex, hex];
+      [1, -1].forEach((s, i) => {
+        b.add(roundPlate(w * 0.9, h * 0.4, h * 0.19, 0.004, x, y + s * h * 0.23, front + 0.018), coils[i]);
+        row(s * h * 0.23, 0.0225);
+      });
+    }
+  }
+  if (kind === 'tron') {
+    b.add(roundPlate(w, h, 0.006, 0.008, x, y, front + 0.008), covered ? darker(metal, 0.18) : hex);
+    b.add(box(w * 0.86, h * 0.84, 0.006, V(x, y, front + 0.018)), hex);
+    b.add(box(w * 0.7, h * 0.1, 0.001, V(x, y, front + 0.0212)), covered || tone >= 4 ? DARK : METAL);
+    row(h * 0.25, 0.0215);
+    row(-h * 0.25, 0.0215);
+  }
+  if (p.screws && detail > 1) for (const [sx, sy] of pickupScrewSpots(kind, x, y, ring)) {
+    const z = front + (kind === 'p90' ? 0.0205 : kind === 'single' ? 0.0167 : overGuard(sx, sy) ? 0.0127 : 0.0045); // 脇のネジは、板の上か胴の上
+    const slot = (w2, h2, c2) => b.add(new THREE.PlaneGeometry(w2, h2).translate(sx, sy, z + 0.0004), c2);
+    b.add(circle(0.0023, sx, sy, z, 8), darker(metal, 0.22));
+    slot(0.0031, 0.0007, darker(metal, 0.5));
+  }
+}
+
 export const createGuitar = (p, detail) => stringed(p, false, detail);
 export const createBass = (p, detail) => stringed(p, true, detail);
 
