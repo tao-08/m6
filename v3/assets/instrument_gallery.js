@@ -4,6 +4,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
 import { buildInstrument } from './instrument_build.js';
+import { createStickerView } from './instrument_stickers.js';
 
 const root = document.getElementById('igal');
 const track = root.querySelector('.igal__track');
@@ -22,15 +23,14 @@ function createViewer() {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
   const scene = new THREE.Scene();
-  // ステッカーは保存しないので、透明の板を渡す
-  const blank = new THREE.DataTexture(new Uint8Array(4), 1, 1);
-  blank.needsUpdate = true;
-  const look = createReal(renderer, { front: { value: blank }, back: { value: blank } });
+  const stickers = createStickerView();
+  const look = createReal(renderer, stickers.uniforms);
   scene.add(...look.lights);
   scene.environment = look.environment;
   look.set(scene, { gloss: true, light: true });
   const camera = new THREE.PerspectiveCamera(34, 3 / 4, 0.05, 30);
   let shown = null; // プレビューに出している楽器
+  let shownStickers = [];
 
   const build = (item, detail) => {
     const p = { ...window.FaceParts.normalize(item.parts), real: true, skins: true, screws: true };
@@ -59,10 +59,13 @@ function createViewer() {
 
   return {
     canvas: renderer.domElement,
+    /** 楽器のステッカーの画像を読み込む。描く前に呼ぶ */
+    load: (item) => stickers.load(item.stickers),
     /** 一覧の画像を作る。プレビュー中の楽器は隠して描き、呼んだ側で描き直す */
     shoot(item) {
       if (shown) shown.visible = false;
       const obj = build(item, 2);
+      stickers.set(item.stickers);
       renderer.setPixelRatio(1);
       renderer.setSize(360, 480, false);
       draw(0.12, 0.06, fit(obj, 3 / 4), 3 / 4);
@@ -73,6 +76,7 @@ function createViewer() {
     },
     show(item) {
       shown = build(item, 3);
+      shownStickers = item.stickers;
     },
     hide() {
       if (shown) drop(shown);
@@ -83,6 +87,7 @@ function createViewer() {
       if (!shown || !width || !height) return;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(width, height, false);
+      stickers.set(shownStickers); // 一覧の画像を作ると入れ替わる
       draw(yaw, pitch, fit(shown, width / height) / zoom, width / height);
     },
   };
@@ -110,11 +115,12 @@ track.addEventListener('click', (e) => {
   viewer.show(item);
   window.openSheet('igal-view');
   redraw();
+  viewer.load(item).then(redraw);
 });
 dialog.addEventListener('close', () => viewer?.hide());
 // シミュレーターに読み込ませる（このタブの中だけ。元の投稿は変わらない）
 dialog.querySelector('[data-view-copy]').addEventListener('click', () => {
-  try { sessionStorage.setItem('isim-copy', JSON.stringify({ kind: viewing.kind, parts: viewing.parts })); } catch { /* 使えない環境では何も読み込まれない */ }
+  try { sessionStorage.setItem('isim-copy', JSON.stringify({ kind: viewing.kind, parts: viewing.parts, stickers: viewing.stickers })); } catch { /* 使えない環境では何も読み込まれない */ }
 });
 new ResizeObserver(redraw).observe(stage);
 
@@ -201,8 +207,9 @@ still.addEventListener('change', layout);
 requestAnimationFrame(step);
 
 let i = 0;
-(function next() {
+(async function next() {
   if (!viewer || i >= items.length) return;
+  await viewer.load(items[i]);
   const url = viewer.shoot(items[i]);
   redraw();
   originals[i].querySelector('img').src = url;

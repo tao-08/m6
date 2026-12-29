@@ -106,7 +106,7 @@ function initThree() {
 
   holder = new THREE.Group();
   scene.add(holder);
-  stickers = createStickers(render, JSON.parse(root.dataset.stickers || '[]'));
+  stickers = createStickers(render, JSON.parse(root.dataset.stickers || '[]'), saveFavoriteStickers);
   dressToon = toonSkins(paint, stickers.uniforms);
   resize();
   return true;
@@ -417,6 +417,8 @@ function markFavorite() {
 function applyFavorite(fav) {
   if (instrument !== fav.kind) thumbsCache.clear();
   instrument = fav.kind;
+  // 保存の無い登録（stickers が無い）は、今貼ってあるものを残す
+  if (instrument !== 'kb' && fav.stickers) stickers?.load(instrument, fav.stickers);
   if (instrument !== 'kb') screws = Boolean(fav.parts.screws);
   parts = FaceParts.normalize({ ...parts, ...fav.parts });
   renderTabs();
@@ -466,7 +468,7 @@ async function toggleFavorite() {
   try {
     // メモは消すと戻せないので、書いてあるときだけ確かめる
     if (saved?.memo && !confirm('お気に入りを削除しますか？メモも消えます。')) return;
-    const done = await setFavorite(instrument, combo, !saved);
+    const done = await setFavorite(instrument, combo, !saved, instrument === 'kb' ? undefined : stickers?.list(instrument));
     // 公開できるサーバー（項目に exhibit がある）で初めて登録したら、編集ボタンを案内する
     if (done && !saved && favorites[0]?.exhibit !== undefined) {
       showHint('isim-edit-hint', '公開・非公開の設定ができます', (node) => {
@@ -480,15 +482,30 @@ async function toggleFavorite() {
   }
 }
 
-async function setFavorite(kind, combo, on) {
+async function setFavorite(kind, combo, on, placed) {
   try {
-    ({ favorites } = await apiPost('api_instrument_favorite.php', { kind, parts: combo, on }, 'お気に入りを保存できませんでした'));
+    ({ favorites } = await apiPost('api_instrument_favorite.php', { kind, parts: combo, on, stickers: placed }, 'お気に入りを保存できませんでした'));
     renderFavorites();
     return true;
   } catch (e) {
     alert(e.message);
     return false;
   }
+}
+
+let stickerQueue = Promise.resolve(); // 貼った順に送る
+
+/** 登録済みの楽器のステッカーを変えたら、登録の分も書き換える（ギャラリーに出る） */
+function saveFavoriteStickers(kind) {
+  if (!favBtn || kind !== instrument) return;
+  const fav = favorites.find((f) => sameCombo(f, currentCombo()));
+  if (!fav || fav.stickers === undefined) return; // 未登録・保存できないサーバー
+  const placed = stickers.list(kind);
+  if (JSON.stringify(placed) === JSON.stringify(fav.stickers)) return;
+  fav.stickers = placed;
+  const body = { kind, parts: fav.parts, stickers: placed };
+  stickerQueue = stickerQueue.then(() => apiPost('api_instrument_favorite.php', body, 'ステッカーを保存できませんでした'))
+    .catch((e) => { fav.stickers = null; alert(e.message); });
 }
 
 /** メモ・呼び出し・削除のシートを開く */

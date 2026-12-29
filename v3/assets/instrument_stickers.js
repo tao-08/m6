@@ -3,7 +3,7 @@
  *  assets/instrument_stickers.js — 楽器シミュレーターのステッカー
  * =====================================================================
  *  表と裏の絵（canvas）に貼った順に描き、instrument_surface.js が胴とピックガードに重ねる。
- *  貼った位置は、この端末の localStorage にだけ保存する。部員が追加した画像はサーバーにあり、全員が使える（api_instrument_sticker.php）。
+ *  貼った位置は、この端末の localStorage に保存する。お気に入りの楽器の分はサーバーにも保存し、ギャラリーに出す。部員が追加した画像はサーバーにあり、全員が使える（api_instrument_sticker.php）。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
 import { STICKER_AREA } from './instrument_surface.js';
@@ -31,8 +31,81 @@ const loadImage = (src) => new Promise((resolve, reject) => {
   img.src = src;
 });
 
-/** onDraw = 絵が変わったので描き直してほしいとき、shared = 部員が追加した画像（lib/instrument_sticker.php の一覧） */
-export function createStickers(onDraw, shared) {
+const sourceOf = (id) => (Object.hasOwn(BUILTIN, id) ? BUILTIN[id][1] : `instrument_sticker.php?id=${id.slice(1)}`);
+
+/** 胴に重ねる表と裏の絵 */
+function createSheets() {
+  const sides = [false, true].map((back) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = PIXELS;
+    const texture = new THREE.CanvasTexture(canvas);
+    Object.assign(texture, { colorSpace: THREE.SRGBColorSpace, premultiplyAlpha: true, anisotropy: 8 });
+    return { back, texture, context: canvas.getContext('2d') };
+  });
+  return {
+    uniforms: { front: { value: sides[0].texture }, back: { value: sides[1].texture } },
+    /** list を順に描く。imageOf は読み込み済みの画像を返す（まだなら null）。selected には枠を付ける */
+    paint(list, imageOf, selected = null) {
+      const scale = PIXELS / STICKER_AREA.size;
+      for (const { back, texture, context: c } of sides) {
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.clearRect(0, 0, PIXELS, PIXELS);
+        for (const s of list) {
+          const img = s.back === back && imageOf(s.image);
+          if (!img) continue;
+          const [w, h] = sizeOf(img, s.size).map((v) => v * scale);
+          // 裏は、裏から見た向きで描く
+          c.setTransform(1, 0, 0, 1, PIXELS / 2 + (s.x - STICKER_AREA.x) * scale * (back ? -1 : 1), PIXELS / 2 - (s.y - STICKER_AREA.y) * scale);
+          c.rotate(s.turn * Math.PI / 180);
+          c.drawImage(img, -w / 2, -h / 2, w, h);
+          if (s === selected) {
+            for (const [color, dash] of [['#ffffff', []], ['#e00000', [10, 8]]]) {
+              c.strokeStyle = color;
+              c.lineWidth = 3;
+              c.setLineDash(dash);
+              c.strokeRect(-w / 2 - 5, -h / 2 - 5, w + 10, h + 10);
+            }
+          }
+        }
+        texture.needsUpdate = true;
+      }
+    },
+  };
+}
+
+/** 長い辺を size にしたときの [幅, 高さ]（m） */
+const sizeOf = (img, size) => {
+  const [w, h] = img ? [img.naturalWidth || 1, img.naturalHeight || 1] : [1, 1];
+  return [w, h].map((v) => v * size / Math.max(w, h));
+};
+
+/** 保存されたステッカーを見せるだけの絵（ギャラリー）。無くなった画像は描かない */
+export function createStickerView() {
+  const sheets = createSheets();
+  const images = new Map(); // 画像の番号 → 読み込んだ Image
+  const loading = new Map();
+  let drawn = '[]';
+  return {
+    uniforms: sheets.uniforms,
+    /** 使う画像を読み込む */
+    load: (list) => Promise.all((list || []).map(({ image }) => {
+      if (!loading.has(image)) loading.set(image, loadImage(sourceOf(image)).then((img) => { images.set(image, img); }, () => {}));
+      return loading.get(image);
+    })),
+    /** 絵を list にする。変わらなければ描き直さない */
+    set(list) {
+      const ready = (list || []).filter((s) => images.has(s.image));
+      const next = JSON.stringify(ready);
+      if (next === drawn) return;
+      drawn = next;
+      sheets.paint(ready, (id) => images.get(id));
+    },
+  };
+}
+
+/** onDraw = 絵が変わったので描き直してほしいとき、shared = 部員が追加した画像（lib/instrument_sticker.php の一覧）、
+ *  onEdit = 利用者が貼る・動かす・はがすをしたとき */
+export function createStickers(onDraw, shared, onEdit = () => {}) {
   const images = new Map(); // 画像の番号 → Image（読み込み中は null）
   const state = { gt: [], ba: [] };
   let kind = 'gt';
@@ -48,15 +121,8 @@ export function createStickers(onDraw, shared) {
   } catch { /* 読めない保存は使わない */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* 保存できなくても貼れる */ } };
 
-  const sides = [false, true].map((back) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = PIXELS;
-    const texture = new THREE.CanvasTexture(canvas);
-    Object.assign(texture, { colorSpace: THREE.SRGBColorSpace, premultiplyAlpha: true, anisotropy: 8 });
-    return { back, texture, context: canvas.getContext('2d') };
-  });
+  const sheets = createSheets();
 
-  const sourceOf = (id) => (Object.hasOwn(BUILTIN, id) ? BUILTIN[id][1] : `instrument_sticker.php?id=${id.slice(1)}`);
   /** 一覧を入れ替える。無くなった画像は、貼ったものごと消す */
   function replaceShared(list) {
     shared = list;
@@ -73,37 +139,9 @@ export function createStickers(onDraw, shared) {
     return images.get(id);
   }
   /** 貼る大きさ [幅, 高さ]（m） */
-  const extent = (s) => {
-    const img = imageOf(s.image);
-    const [w, h] = img ? [img.naturalWidth || 1, img.naturalHeight || 1] : [1, 1];
-    return [w, h].map((v) => v * s.size / Math.max(w, h));
-  };
+  const extent = (s) => sizeOf(imageOf(s.image), s.size);
 
-  function draw(marked = true) {
-    const scale = PIXELS / STICKER_AREA.size;
-    for (const { back, texture, context: c } of sides) {
-      c.setTransform(1, 0, 0, 1, 0, 0);
-      c.clearRect(0, 0, PIXELS, PIXELS);
-      for (const s of state[kind]) {
-        const img = s.back === back && imageOf(s.image);
-        if (!img) continue;
-        const [w, h] = extent(s).map((v) => v * scale);
-        // 裏は、裏から見た向きで描く
-        c.setTransform(1, 0, 0, 1, PIXELS / 2 + (s.x - STICKER_AREA.x) * scale * (back ? -1 : 1), PIXELS / 2 - (s.y - STICKER_AREA.y) * scale);
-        c.rotate(s.turn * Math.PI / 180);
-        c.drawImage(img, -w / 2, -h / 2, w, h);
-        if (marked && s === selected) {
-          for (const [color, dash] of [['#ffffff', []], ['#e00000', [10, 8]]]) {
-            c.strokeStyle = color;
-            c.lineWidth = 3;
-            c.setLineDash(dash);
-            c.strokeRect(-w / 2 - 5, -h / 2 - 5, w + 10, h + 10);
-          }
-        }
-      }
-      texture.needsUpdate = true;
-    }
-  }
+  const draw = (marked = true) => sheets.paint(state[kind], imageOf, marked ? selected : null);
   let waiting = 0;
   function refresh() {
     cancelAnimationFrame(waiting);
@@ -112,7 +150,19 @@ export function createStickers(onDraw, shared) {
 
   return {
     /** 材質に渡す uniform */
-    uniforms: { front: { value: sides[0].texture }, back: { value: sides[1].texture } },
+    uniforms: sheets.uniforms,
+    /** 貼ってあるもの（保存する形） */
+    list: (of) => state[of].map(({ image, x, y, size, turn, back }) => {
+      const round = (v) => Math.round(v * 10000) / 10000;
+      return { image, x: round(x), y: round(y), size: round(size), turn: round(turn), back };
+    }),
+    /** 保存しておいた貼り方に入れ替える */
+    load(of, list) {
+      state[of] = clean(list);
+      selected = null;
+      save();
+      refresh();
+    },
     get selected() { return selected; },
     /** 選べる画像 [{ id, name, src, remove = 消すときに渡す番号（消せないものは無し） }…] */
     choices: () => [...Object.entries(BUILTIN).map(([id, [name, src]]) => ({ id, name, src })), ...shared.map((s) => ({ id: keyOf(s.id), name: `${s.name}の画像`, src: sourceOf(keyOf(s.id)), remove: s.removable ? s.id : null, mine: s.mine }))],
@@ -125,13 +175,19 @@ export function createStickers(onDraw, shared) {
       state[kind].push(selected);
       save();
       refresh();
+      onEdit(kind);
     },
-    change(values, done = true) { Object.assign(selected, values); if (done) save(); refresh(); },
+    change(values, done = true) {
+      Object.assign(selected, values);
+      refresh();
+      if (done) { save(); onEdit(kind); }
+    },
     remove() {
       state[kind] = state[kind].filter((s) => s !== selected);
       selected = null;
       save();
       refresh();
+      onEdit(kind);
     },
     /** その点にある一番上のステッカー */
     hit({ x, y, back }) {

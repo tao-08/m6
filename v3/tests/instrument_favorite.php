@@ -32,3 +32,9 @@ $small = instrument_sticker_shrink($wide);
 $alpha = static fn(int $x): int => imagecolorsforindex($small, imagecolorat($small, $x, 90))['alpha'];
 check('ステッカー: 長い辺を縮め、透明を残す', [imagesx($small), imagesy($small), $alpha(20), $alpha(360)], [INSTRUMENT_STICKER_SIDE, 192, 127, 0]);
 check('ステッカー: 小さい画像は広げない', imagesx(instrument_sticker_shrink(imagecreatetruecolor(50, 20))), 50);
+
+$one = ['image' => 's3', 'x' => 0.123456, 'y' => -0.1, 'size' => 0.09, 'turn' => -30, 'back' => true, 'extra' => 1];
+check('ステッカー: 保存する項目だけを丸めて残す', instrument_stickers_clean([$one]), [['image' => 's3', 'x' => 0.1235, 'y' => -0.1, 'size' => 0.09, 'turn' => -30.0, 'back' => true]]);
+check('ステッカー: 形がおかしければ断る', [instrument_stickers_clean('x'), instrument_stickers_clean(['a' => $one]), instrument_stickers_clean([['image' => '../a'] + $one]), instrument_stickers_clean([['x' => '1'] + $one])], [null, null, null, null]);
+check('ステッカー: 多すぎる分は古いものから捨てる', count(instrument_stickers_clean(array_fill(0, INSTRUMENT_PLACED_MAX + 5, $one))), INSTRUMENT_PLACED_MAX);
+check('ステッカー: 保存の無い登録は null、貼っていなければ空', [instrument_stickers_decode(null), instrument_stickers_decode('[]')], [null, []]);
