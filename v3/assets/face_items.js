@@ -1899,6 +1899,7 @@ const CONTOURED = { gt: [0, 3], ba: [0, 1, 2] }; // 削りのある形
 const BOLT_ON = { gt: [0, 1, 3, 13], ba: [0, 1, 2, 7] }; // ネックプレートのある形（ネックスルーとセットネックは除く）
 const SPRINGS = { gt: [0], ba: [] };
 const LES_PAUL = 2;
+const THICK_BOTTOM = [LES_PAUL, 5]; // gtShape。胴の下半分が厚い形（レスポール、ES-335）
 const PRS = 9; // gtShape。胴の裏の色（gtBack）を表と別に選べる
 const NECK_ANGLES = { 2: 4.5, 5: 3 }; // ネックが胴に対して後ろへ倒れる角度（度）。レスポールと ES-335。並びは gtShape
 // ヘッドがネックから後ろへ倒れる角度（度）。並びは gtShape / baShape の番号。0 にするとその形は真っすぐになる
@@ -3545,6 +3546,19 @@ function stringed(p, bass, detail = 1) {
   if (p.real && !bass && p.gtShape === 11) revstarBack(b, { body, rim, metal });
   if (setHeel && !lp) strapButton(b, 0, joint - 0.022, -rim, metal); // ES-335、SG、V、エクスプローラーは付け根のすぐ下
   if (p.real && !bass && p.gtShape === 8) explorerBack(b, { body, rim, metal });
+  // レスポールと ES-335 は、胴の下半分を表へ緩やかに厚くする。部品と弦も一緒に持ち上げる（裏は動かさない）
+  if (detail > 2 && !bass && THICK_BOTTOM.includes(p.gtShape)) {
+    const ys = poly.map(([, y]) => y);
+    const [low, high] = [Math.min(...ys), Math.max(...ys)];
+    const band = rim - 17 * MM; // 側面はここまでで伸ばす。横のジャックの穴と板は、形を変えずに動かす
+    const [start, length] = [low + (high - low) * 0.56, (high - low) * 0.34]; // 厚くし始める高さと、厚みが増えきるまでの長さ
+    b.refine(start - length, start, 0.022);
+    b.shift(0, (y, z) => {
+      const down = Math.max(0, Math.min(1, (start - y) / length));
+      const side = Math.max(0, Math.min(1, (z + rim) / (rim - band)));
+      return -8 * MM * down * down * (3 - 2 * down) * side;
+    });
+  }
   const m = meshOf(b);
   const scale = bass ? BASS_SCALE : 1;
   if (bass) m.geometry.scale(scale, scale, 1);
