@@ -52,7 +52,28 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
     const i = Math.floor(f);
     return [0, 1, 2].map((n) => mix(path[i][n], path[i + 1][n], f - i));
   };
-  const at = (s, x, y) => { const [X, Z, h] = center(s); return [X + Math.cos(h) * x, y, Z + Math.sin(h) * x]; };
+  // ---- 高さ。国土地理院の標高と地図の橋・盛土の区分からの概算 ----
+  const slope = (knots) => (s) => {
+    const i = knots.findIndex(([k]) => k >= s);
+    if (i === 0) return knots[0][1];
+    if (i < 0) return knots[knots.length - 1][1];
+    const [[a, va], [b, vb]] = [knots[i - 1], knots[i]];
+    return mix(va, vb, (s - a) / (b - a));
+  };
+  /** 線路の高さ（新宿 = 0）。代々木の先が高く、四ツ谷へ下る */
+  const rise = slope([[300, 0], [600, 2], [800, 3.1], [1000, 2.8], [1150, 1.6], [1350, -0.7], [1550, -2.8], [1700, -4.3], [1850, -6.4], [2050, -7.6], [2250, -8.8], [2500, -9.2], [2600, -9.7], [2900, -12.4], [3040, -13.2], [3200, -14.5], [3420, -16.8], [3700, -17]]);
+  // まわりの地面の高さ（線路から見て。負 = 線路が高い）。960m より手前は作り込んだ景色なので動かさない
+  const groundL = slope([[990, 0], [1030, -4], [1200, -4], [1300, -1.5], [1550, -0.5], [1750, -4], [1870, -4], [1960, -1.5], [2040, 4], [2280, 7], [2350, 0], [2510, 0], [2580, 2.5], [2660, -6], [2950, -6], [3010, 0]]);
+  const groundR = slope([[990, 0], [1060, -4.5], [1350, -4], [1450, -2], [1580, -4], [1850, -5], [1950, -2.5], [2550, -2], [2650, -6.5], [2930, -6], [3000, 0]]);
+  let flat = null; // 建物や木は傾けず、まとめて同じ高さだけ動かす
+  const terrain = (s, x) => {
+    if (s < 990) return 0;
+    if (x < -4.6) return groundL(s) * smooth(-x, 4.6, 8.5);
+    const edge = rx4(s) + 4;
+    return x > edge ? groundR(s) * smooth(x, edge, edge + 4) : 0;
+  };
+  const level = (value, fn) => { const prev = flat; flat = value; fn(); flat = prev; };
+  const at = (s, x, y) => { const [X, Z, h] = center(s); return [X + Math.cos(h) * x, y + rise(s) + (flat ?? terrain(s, x)), Z + Math.sin(h) * x]; };
 
   // ---- 絵（canvas） ----
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
@@ -404,10 +425,13 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
     const uv = [u0, 0.01, u1, 0.01, u1, 0.99, u0, 0.99];
     const [lo, hi] = [mul([1, 1, 0.95], k * 0.72), mul([1.12, 1.12, 1], k)];
     const a = rand(s * 3 + x) * 1.2 - 0.6;
+    const prev = flat;
+    flat = prev ?? terrain(s, x);
     for (const t of [a, a + 1.57]) {
       const [dx, ds] = [Math.cos(t) * w / 2, Math.sin(t) * w / 2];
       quad('leaf', s, [at(s - ds, x - dx, y), at(s + ds, x + dx, y), at(s + ds, x + dx, y + h), at(s - ds, x - dx, y + h)], uv, [lo, lo, hi, hi]);
     }
+    flat = prev;
   };
   const weeds = (s0, s1, x0, x1, n, size, y = GROUND) => {
     for (let i = 0; i < n; i++) {
@@ -611,11 +635,14 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
     const side = Math.sign(x);
     const [a, b] = side < 0 ? [x - deep, x] : [x, x + deep];
     const [u, v] = { glass: [12, 16], office: [12, 14], balcony: [14, 12.4], concrete: [9, 11], panel: [5, 30] }[look];
+    const prev = flat;
+    flat = prev ?? terrain(s + len / 2, (a + b) / 2);
     box(look, s, s + len, a, b, y, y + h, color, { u, v, step: 400, skip: 'u', topColor: '#a7a9a7', lit: shade });
-    if (!roof) return;
+    if (!roof) { flat = prev; return; }
     box('flat', s - 0.15, s + len + 0.15, a - 0.15, b + 0.15, y + h, y + h + 0.7, mul(rgb(color), 0.88), { step: 400, skip: 'u' });
     const m = (a + b) / 2;
     box('flat', s + len * 0.3, s + len * 0.6, m - deep * 0.2, m + deep * 0.2, y + h + 0.7, y + h + 3.4, '#c3c6c5', { skip: 'u', step: 400 });
+    flat = prev;
   };
   // 新宿の出口のまわり
   building(196, -26, 30, 26, 24, 'office', '#f1f3f3'); building(238, -30, 26, 22, 15, 'balcony', '#ffffff'); building(176, 30, 40, 30, 17, 'office', '#eef1f3');
@@ -881,7 +908,9 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
     }
     if (kind === 'express') { // 線路の右を並んで走る首都高。擁壁の上に道路と防音壁
       const road = (q) => rx4(q) + 4.6;
-      ribbon('concrete', a, s1, (q) => [road(q), GROUND], (q) => [road(q), 2.4], rgb('#aaa79e'), { ul: 6, step: 8 });
+      const prev = flat;
+      flat = 0;
+      ribbon('concrete', a, s1, (q) => [road(q), GROUND - 8], (q) => [road(q), 2.4], rgb('#aaa79e'), { ul: 6, step: 8 });
       ribbon('flat', a, s1, (q) => [road(q) - 0.25, 2.4], (q) => [road(q) - 0.25, 2.75], rgb('#d4d3cc'), { step: 8 });
       ribbon('panel', a, s1, (q) => [road(q), 2.75], (q) => [road(q), 4.3], rgb('#b9c1c4'), { ul: 4, step: 8 });
       ribbon('flat', a, s1, (q) => [road(q), 4.3], (q) => [road(q), 4.45], rgb('#e8ebec'), { step: 8 });
@@ -904,6 +933,7 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
         tube('flat', [[q, road(q) + 0.6, 2.6], [q, road(q) + 0.6, 5.4]], 0.07, '#8b9296', 5);
         card('route4', q - 0.05, road(q) + 0.6, 5.3, 1.3, 1.3);
       }
+      flat = prev;
       for (let q = a + 5, i = 0; q < s1 - 10; i++) {
         const len = 16 + rand(q) * 16;
         building(q, road(q) + 16 + rand(i) * 8, len - 2, 12, 12 + rand(q + 2) * 16, LOOKS[i % 3], ['#c4bfb4', '#b8bdbf', '#e2e6e8', '#d8b9a8'][i % 4]);
@@ -1010,8 +1040,23 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
     box('flat', 1652, 1668, x - 0.12, x + 0.12, GROUND, 0.85, '#d9cfa6', { skip: 'u' });
     for (let q = 1652; q <= 1668; q += 2) box('fine', q, q + 0.12, x - 0.28, x + 0.28, GROUND, 0.75, '#b9ad82', { skip: 'uB' });
   }
+  // 盛土ののり面と、道をまたぐ鉄橋の桁
+  const rows = [[990, 1100], [1100, 1350], [1350, 1600], [1600, 1850], [1850, 2040], [2040, 2300], [2640, 2960]];
+  rows.forEach(([a, b]) => [-1, 1].forEach((side) => {
+    const edge = (q) => (side < 0 ? -4.6 : rx4(q) + 4);
+    if ((side < 0 ? groundL : groundR)((a + b) / 2) > -1) return;
+    for (const [from, to, c] of [[0, 2, '#7d8a55'], [2, 4.2, '#66783f']]) ribbon('flat', a, b, (q) => [edge(q) + side * from, GROUND + 0.06], (q) => [edge(q) + side * to, GROUND + 0.06], rgb(c), { step: 10 });
+    weeds(a, b, (q) => edge(q) + side * 0.2, (q) => edge(q) + side * 3, Math.floor((b - a) / 6), 0.8);
+  }));
+  [[996, 1024], [1100, 1340], [1504, 1528], [1748, 1760], [1827, 1860], [2696, 2710], [2911, 2925]].forEach(([a, b]) => {
+    for (const x of [() => -3.7, (q) => rx4(q) + 2.2]) {
+      ribbon('flat', a, b, (q) => [x(q), GROUND], (q) => [x(q), 0.75], rgb('#6f8b80'), { step: 4 });
+      ribbon('flat', a, b, (q) => [x(q) - 0.12, 0.75], (q) => [x(q) + 0.12, 0.75], rgb('#a9bcb4'), { step: 4 });
+      for (let q = a; q <= b; q += 2) box('fine', q, q + 0.12, x(q) - 0.14, x(q) + 0.14, GROUND, 0.75, '#56706a', { skip: 'uB' });
+    }
+  });
   // 線路をまたぐ橋。[手前 m, 奥行き m, 桁の下 m, 桁の高さ m, 色]
-  [[1985, 12, 6.6, 1.9, '#9aa5ab'], [2090, 6, 6.4, 1.3, '#a9b2b7'], [3012, 9, 6.2, 1.9, '#2fa4e4']].forEach(([q, deep, y, h, c]) => {
+  [[1985, 12, 6.6, 1.9, '#9aa5ab'], [2090, 6, 6.4, 1.3, '#a9b2b7'], [3012, 9, 6.2, 1.9, '#2fa4e4']].forEach(([q, deep, y, h, c]) => level(0, () => {
     const right = rx4(q) + 3.4;
     const [x0, x1] = [-22, right + 16];
     for (const x of [-5.4, right]) box('concrete', q + 0.6, q + deep - 0.6, x - 0.6, x + 0.6, GROUND, y, '#aaa79d', { u: 5, v: 6, skip: 'uB' });
@@ -1020,10 +1065,10 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
     for (let x = x0; x < x1; x += 2.2) box('fine', q - 0.2, q, x, x + 0.14, y + 0.18, y + h - 0.18, mul(rgb(c), 1.1), { skip: 'tuB' });
     for (const k of [0.45, 0.8, 1.15]) box('flat', q, q + 0.08, x0, x1, y + h + k, y + h + k + 0.07, mul(rgb(c), 1.2), { skip: 'uB' });
     for (let x = x0; x < x1; x += 4.4) box('flat', q, q + 0.12, x, x + 0.12, y + h, y + h + 1.2, mul(rgb(c), 1.2), { skip: 'uB' });
-  });
+  }));
 
   // 覆い。下は暗く、梁と柱が並ぶ
-  COVERS.forEach(([a, b, y], n) => {
+  COVERS.forEach(([a, b, y], n) => level(0, () => {
     const [x0, x1] = [-7, n ? 24 : 34];
     const c = ['#a4a8a8', '#8d8a84', '#a9aeb0', '#b9b0a0'][n];
     ribbon('flat', a, b, [x0 - 12, y], [x1, y], rgb('#2c2e31'), { step: 8 });
@@ -1042,7 +1087,7 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
       if (n < 2) box('flat', q, q + 0.5, mid - 0.22, mid + 0.22, GROUND, y - 0.35, n ? '#d2d3cb' : '#6d7073', { skip: 'tuB' });
       box('flat', q, q + 0.5, -4.9, -4.4, GROUND, y - 0.35, n ? '#9b9c97' : '#606366', { skip: 'tuB' });
     }
-  });
+  }));
   // 信濃町の覆いの上。ガラスのビルと駅の建物
   box('glass', 2318, 2350, -5, 19, 8.3, 40, '#b4cede', { u: 12, v: 13, step: 400, skip: 'u', topColor: '#97a5ad' });
   box('flat', 2317.6, 2350.4, -5.3, 19.3, 40, 41, '#8da3b0', { step: 400 });
@@ -1210,9 +1255,9 @@ const trainView3d = async (canvas, LINE, moduleUrl) => {
   function draw(now, t) { // eslint-disable-line no-unused-vars
     const pos = clamp(now, -20, RANGE);
     const [X, Z] = center(pos);
-    camera.position.set(X, EYE, Z);
+    camera.position.set(X, EYE + rise(pos), Z);
     camera.rotation.set(0, -center(pos + 4)[2], 0);
-    sky.position.set(X, 0, Z);
+    sky.position.set(X, rise(pos), Z);
     const k = glare(pos);
     haze.setRGB(mix(0.85, 0.985, k), mix(0.925, 0.99, k), mix(0.975, 0.99, k));
     // トンネルの中は、かすみを闇の色にする
