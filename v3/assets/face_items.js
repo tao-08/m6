@@ -1870,8 +1870,8 @@ function screwsOf(p, bass) {
   const own = (guard === 2 && curves?.largeGuard) || (guard === 1 && curves?.smallGuard) || {};
   const c = { ...curves, ...own };
   // 別のブリッジに替えると、元の駒と弦留めは無くなるので、そのネジも外す。ストラトの揺れる駒（2）は標準
-  const swapped = !bass && ([1, 3, 4, 5, 6].includes(p.gtArm) || (p.gtArm === 2 && !c.whammy && !c.tailplate && p.gtShape !== 0));
-  const hidden = { guardSmall: guard !== 1, guardLarge: guard !== 2, tail: swapped && !(p.gtArm === 5 && c.tailplate), bridge: swapped, bridgePlate: swapped };
+  const swapped = !bass && ([1, 3, 4, 5, 6, 7, 8].includes(p.gtArm) || (p.gtArm === 2 && !c.whammy && !c.tailplate && p.gtShape !== 0));
+  const hidden = { guardSmall: guard !== 1, guardLarge: guard !== 2, tail: swapped && !([5, 7].includes(p.gtArm) && c.tailplate), bridge: swapped, bridgePlate: swapped };
   const gone = !curves ? [] : bass ? bassPlaces(p, c).flatMap((place) => place.rects.map((n) => c.pickups[n])) : replacedPickups(p, c);
   return Object.entries(c.screws || {}).flatMap(([part, list]) => (hidden[part] ? [] : list
     .filter(([x, y]) => (bass && !part.startsWith('pickup')) || !gone.some(([l, t, w, h]) => x > l - 14 && x < l + w + 14 && y > t - 6 && y < t + h + 6))
@@ -2497,7 +2497,8 @@ const BRASS = '#c9a55c';
 function bridgeKind(p, c, body, bass) {
   if (c?.woodBridge) return 'pins';
   if (bass) return c?.saddleBoxes ? 'bassThread' : 'bassBlock';
-  if (p.gtArm === 6) return 'wrap';
+  if (p.gtArm === 6) return p.gtShape === 9 ? 'prsWrap' : 'wrap';
+  if (p.gtArm === 7) return 'mustang';
   if (c?.bigsby) return 'rocker';
   if (p.gtArm === 1 || p.gtArm === 5) return 'tom'; // ビグスビーやチューンOマチックは、駒の台を描く
   if (p.gtArm === 3) return 'floyd';
@@ -2706,6 +2707,78 @@ function detailedBridge(b, kind, c, p, at) {
       t.barY(0.0019, 0.0018, x, y - 0.0078, f + 0.0148, metal, 10);
     }
     return xs.map(() => [[y, TOP], [y - 0.003, 0.0234]]);
+  }
+  if (kind === 'prsWrap') { // PRS のストップテール。弦は後ろから回り、段の付いた山（真ちゅう入り）で支える。両端の爪を大きい柱に掛ける
+    const post = span / 2 + 0.0148;
+    const low = y - 0.012;
+    t.block(post * 2 - 0.012, 0.0125, 0, y - 0.0048, f + 0.008, f + 0.0185);
+    t.barX(0.0035, post * 2 - 0.012, 0, low + 0.0035, f + 0.015, metal, 16); // 弦が回る丸い後ろの角
+    shadow(post * 2, 0.012, 0, y - 0.005, 0.0004);
+    for (const side of [-1, 1]) {
+      const x = side * post;
+      const cy = y - 0.0045;
+      // 端: 柱の内側は台とつながり、外側は爪になって柱を抱える
+      const ear = new THREE.Shape();
+      ear.moveTo(-0.0075, -0.0075).lineTo(0.0015, -0.0075).absarc(0.0015, 0, 0.0075, -PI / 2, PI / 2).lineTo(0.0005, 0.0075).lineTo(0.0005, 0.0038).absarc(0.0005, 0, 0.0038, PI / 2, -PI / 2, true).lineTo(-0.0075, -0.0038).closePath();
+      const lug = new THREE.ExtrudeGeometry(ear, { depth: 0.0095, bevelEnabled: true, bevelSize: 0.0007, bevelThickness: 0.0007, bevelOffset: -0.0007, bevelSegments: 2 });
+      if (side < 0) lug.rotateZ(PI);
+      t.add(lug.translate(x, cy, f + 0.0093));
+      t.stud(0.0036, x, cy, f, f + 0.019, t.dim(0.2));
+      t.stud(0.0066, x, cy, f + 0.019, f + 0.0225, metal, 24);
+      slotScrew(b, x, cy, f + 0.0227, 0.0055, t.dim(0.06), side * 0.9);
+    }
+    return xs.map((x, i) => {
+      const yi = y + STAGGER[i];
+      const wedge = outline([[yi - 0.0068, 0], [yi + 0.0016, 0], [yi + 0.0006, 0.0043], [yi - 0.001, 0.0043]], false);
+      t.add(new THREE.ExtrudeGeometry(wedge, { depth: step * 0.94, bevelEnabled: false }).rotateX(PI / 2).rotateZ(PI / 2).translate(x - step * 0.47, 0, f + 0.0185));
+      t.block(0.0017, 0.0022, x, yi - 0.0002, f + 0.022, f + 0.0229, brass);
+      return [[yi, TOP], [low + 0.0004, 0.0198], [low - 0.0012, 0.012]];
+    });
+  }
+  if (kind === 'bar') { // グレッチのバーブリッジ。黒い木の台、ギザギザの丸い板の上に、筋の入った丸い棒が1本
+    const w = at.width || span + 0.028;
+    const half = w / 2 + 0.024; // 台は棒より長く、端へ細くなる
+    const wood = outline([[-half, y - 0.0045], [-half * 0.72, y - 0.0095], [half * 0.72, y - 0.0095], [half, y - 0.0045], [half, y + 0.0045], [half * 0.72, y + 0.0095], [-half * 0.72, y + 0.0095], [-half, y + 0.0045]], false);
+    b.add(new THREE.ExtrudeGeometry(wood, { depth: 0.0055, bevelEnabled: false }).translate(0, 0, f), '#241a19', { finish: 'matte' });
+    for (const side of [-1, 1]) {
+      const x = side * w / 2;
+      t.stud(0.0082, x, y, f + 0.0055, f + 0.0085, metal, 24); // 高さを合わせる丸い板
+      for (let k = 0; k < 24; k++) t.dot(0.0006, x + Math.cos(k * PI / 12) * 0.0075, y + Math.sin(k * PI / 12) * 0.0075, f + 0.0087, t.dim(0.45));
+      t.stud(0.0044, x, y, f + 0.0085, f + 0.018, metal);
+      t.add(sphere(V(x, y, f + 0.018), 0.0048, 0.0048, 0.0048, 16, 10));
+      t.stud(0.0019, x, y, f + 0.022, f + 0.0245, t.dim(0.1), 10); // 上に出たネジ
+    }
+    t.barX(0.0048, w, 0, y, f + 0.018, metal, 20);
+    for (let i = 0; i <= strings; i++) t.barX(0.0049, 0.0007, (i - strings / 2) * step, y, f + 0.018, t.dim(0.4), 20);
+    return xs.map(() => [[y, TOP]]);
+  }
+  if (kind === 'mustang') { // ムスタング型。溝を切った丸い筒の駒が6つ。前後の反った壁の間に並び、後ろの壁のネジで前後を合わせる
+    const w = Math.max(s ? s.w : 0, span + 0.033);
+    const front2 = y + 0.0085;
+    const back = y - 0.0125;
+    t.plate(w, front2 - back, 0.0095, 0, (front2 + back) / 2, f + 0.005, f + 0.0095);
+    shadow(span + step, 0.016, 0, y - 0.002, 0.0097);
+    for (const [at2, high] of [[front2, 0.0072], [back + 0.0018, 0.0058]]) { // 中ほどが高い壁
+      const half = w / 2 - 0.006;
+      const wall = new THREE.Shape();
+      wall.moveTo(-half - 0.003, 0).lineTo(half + 0.003, 0).quadraticCurveTo(half * 0.82, high, half * 0.55, high).lineTo(-half * 0.55, high).quadraticCurveTo(-half * 0.82, high, -half - 0.003, 0);
+      t.add(new THREE.ExtrudeGeometry(wall, { depth: 0.0018, bevelEnabled: false, curveSegments: 8 }).rotateX(PI / 2).translate(0, at2, f + 0.0095));
+    }
+    for (const side of [-1, 1]) { // 高さを合わせる柱の穴
+      const x = side * (w / 2 - 0.0055);
+      t.stud(0.0033, x, y - 0.002, f, f + 0.0102, t.dim(0.12));
+      t.dot(0.0019, x, y - 0.002, f + 0.0104, DARK);
+    }
+    return xs.map((x, i) => {
+      const yi = y + STAGGER[i];
+      const wide = step * 0.94;
+      t.barX(0.0047, wide, x, yi, f + 0.018, metal, 18);
+      for (const d of [-0.3, 0.3]) t.barX(0.0049, 0.0007, x + d * wide, yi, f + 0.018, t.dim(0.3), 18); // 弦の溝の両わきの筋
+      t.barX(0.0049, 0.0011, x, yi, f + 0.018, t.dim(0.45), 18);
+      t.screw(x, yi - 0.0042, back - 0.0004, f + 0.0138);
+      t.barY(0.0012, 0.005, x, yi + 0.006, f + 0.0138, t.dim(0.15)); // 駒を抜けたネジの先
+      return [[yi, TOP], [yi - 0.0036, 0.0222]];
+    });
   }
   if (kind === 'wrap') { // 駒と弦留めが1本になった棒。弦は後ろの穴から入り、上を回る
     const w = span + 0.03;
@@ -3385,8 +3458,8 @@ function stringed(p, bass, detail = 1) {
     });
   } else if (hw === 'rocker') { // 黒い木の台に載る駒の台
     const t = bridgeTools(b, metal);
-    t.plate(bridgeSize.w, bridgeSize.h, 0.002, 0, bridge, front, front + 0.0055, '#1f1c22');
-    paths = detailedBridge(b, 'tom', c, p, { ...at, size: null, width: (c.posts[1][0] - c.posts[0][0]) * u });
+    if (p.gtArm !== 8) t.plate(bridgeSize.w, bridgeSize.h, 0.002, 0, bridge, front, front + 0.0055, '#1f1c22');
+    paths = detailedBridge(b, p.gtArm === 8 ? 'bar' : 'tom', c, p, { ...at, size: null, width: (c.posts[1][0] - c.posts[0][0]) * u });
     end = armOrTrapeze();
     if (p.gtArm) reach([end + 0.001, 0.0265], [end - 0.0045, 0.0245], [end - 0.0068, 0.02]); // 軸の上を越えて巻く
     else reach([end, 0.0075]);
@@ -3396,7 +3469,7 @@ function stringed(p, bass, detail = 1) {
       const [shaft, press] = bigsby(b, { long: !FENDER_SHAPES.includes(p.gtShape), bridge, low, front, metal, detail, step: spacing });
       end = shaft;
       reach([press, 0.0154], [shaft + 0.001, 0.0252], [shaft - 0.0048, 0.0225], [shaft - 0.0072, 0.018]); // 手前の軸の下をくぐり、奥の軸に巻く
-    } else if (hw === 'offset' || (hw === 'tom' && p.gtShape === 3)) { // ジャズマスターは、駒を替えても後ろの弦留めを使う
+    } else if (hw === 'offset' || hw === 'mustang' || (hw === 'tom' && p.gtShape === 3)) { // ジャズマスターは、駒を替えても後ろの弦留めを使う
       if (c?.tailplate) { // 弦を留める棒と、板の上の部品
         const t = bridgeTools(b, metal);
         end = -c.tailEnd * u;
@@ -3468,7 +3541,7 @@ function stringed(p, bass, detail = 1) {
       b.add(rod(V(-0.058, end, front + 0.018), V(0.058, end, front + 0.018), 0.012), metal);
     }
   }
-  if (!bass && p.gtArm !== 1 && FaceParts.hasArm(p)) { // ビグスビーの腕は本体と一緒に描く
+  if (!bass && ![1, 8].includes(p.gtArm) && FaceParts.hasArm(p)) { // ビグスビーの腕は本体と一緒に描く
     if (c?.whammy) { // 形ごとの受けに差すアーム
       const line = c.whammy.map(([x, y, z]) => V(x * u, -y * u, front + z));
       drawArm(b, line, metal, c.whammyTip, detail);
