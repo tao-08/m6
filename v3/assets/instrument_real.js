@@ -10,8 +10,8 @@ import { MARBLE_KINDS, surface } from './instrument_surface.js';
 
 /** 質感ごとの [粗さ, 金属らしさ] */
 const FINISHES = { body: [0.72, 0], metal: [0.2, 1], wood: [0.6, 0], plastic: [0.38, 0], matte: [1, 0], guard: [0.38, 0] };
-const GLOSS = 0.07; // 胴の光沢がオンのときの粗さ
-const SHINE = 0.22; // 塗装に映る細長い照明の明るさ。金具に対する割合
+const GLOSS = 0.055; // 胴の光沢がオンのときの粗さ
+const SHINE = 0.3; // 塗装に映る細長い照明の明るさ。金具に対する割合
 /** メタリック塗装。下の金属の粒は鈍く光り、上のクリアがくっきり映す */
 const METALLIC = { metalness: 0.35, roughness: 0.4, clearcoatRoughness: 0.08 };
 
