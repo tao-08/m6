@@ -2196,7 +2196,7 @@ function strandTail(b, x, path, front, wide) {
   }
 }
 /**
- * ブリッジを描く。at = { bridge: 弦を支える y, size: 台の大きさと位置, width: 駒の台の柱の間, step: 弦の間, strings, front, metal, screws, wide: 弦の幅, plain: 駒をそろえて並べる }
+ * ブリッジを描く。at = { bridge: 弦を支える y, size: 台の大きさと位置, width: 駒の台の柱の間, step: 弦の間, strings, front, metal, screws, wide: 弦の幅 }
  * 弦ごとに、駒の頂点から弦を留める所までの道 [[y, z], …] を返す（z は胴の面から）
  */
 function detailedBridge(b, kind, c, p, at) {
@@ -2353,21 +2353,17 @@ function detailedBridge(b, kind, c, p, at) {
   for (const side of [-1, 1]) slotScrew(b, side * w / 2, tilt(side * w / 2), f + 0.0163, 0.0028, t.dim(0.12), 0.3 * side);
   return xs.map((x, i) => {
     const yi = tilt(x);
-    const crest = at.plain ? 0.0008 : STAGGER[i] * 0.8 + 0.0016; // 駒は台の窓の中で前後する
-    t.block(step * 0.8, 0.0115, x, yi, f + 0.016, f + (at.plain ? 0.0195 : 0.0166), t.dim(at.plain ? 0.3 : 0.5)); // 駒の入る窓
-    if (at.plain) t.block(step * 0.66, 0.0075, x, yi + crest, f + 0.0195, f + 0.0215);
-    else { // 山形の駒と、前後を合わせる細いネジ
-      t.barY(0.0008, 0.011, x, yi, f + 0.0178, t.dim(0.1), 6);
-      b.add(new THREE.ExtrudeGeometry(outline([[-0.0034, 0], [0.0034, 0], [0.0007, 0.0063], [-0.0007, 0.0063]], false), { depth: step * 0.68, bevelEnabled: false }).rotateX(PI / 2).rotateZ(PI / 2).translate(x - step * 0.34, yi + crest, f + 0.0166), metal, { finish: 'metal' });
-    }
-    if (at.plain) t.barX(0.0016, step * 0.66, x, yi + crest, f + 0.0214);
-    t.barY(0.0021, 0.003, x, yi - 0.0068, f + (at.plain ? 0.012 : 0.0145), t.dim(0.08), 10); // ネジの頭
-    if (at.plain) t.dot(0.0009, x, yi - 0.0062, f + 0.0163, t.dim(0.45));
+    const crest = STAGGER[i] * 0.8 + 0.0016; // 駒は台の窓の中で前後する
+    t.block(step * 0.8, 0.0115, x, yi, f + 0.016, f + 0.0166, t.dim(0.5)); // 駒の入る窓
+    // 山形の駒と、前後を合わせる細いネジ
+    t.barY(0.0008, 0.011, x, yi, f + 0.0178, t.dim(0.1), 6);
+    b.add(new THREE.ExtrudeGeometry(outline([[-0.0034, 0], [0.0034, 0], [0.0007, 0.0063], [-0.0007, 0.0063]], false), { depth: step * 0.68, bevelEnabled: false }).rotateX(PI / 2).rotateZ(PI / 2).translate(x - step * 0.34, yi + crest, f + 0.0166), metal, { finish: 'metal' });
+    t.barY(0.0021, 0.003, x, yi - 0.0068, f + 0.0145, t.dim(0.08), 10); // ネジの頭
     return [[yi + crest, TOP]];
   });
 }
 /** 弦の端を引っ掛ける、丸みのある棒の板（両端を柱で留める） */
-function stopTail(b, x, y, front, step, strings, metal, plain) {
+function stopTail(b, x, y, front, step, strings, metal) {
   const t = bridgeTools(b, metal);
   const span = step * (strings - 1);
   const w = span + 0.036;
@@ -2381,8 +2377,8 @@ function stopTail(b, x, y, front, step, strings, metal, plain) {
   }
   for (let i = 0; i < strings; i++) { // 弦の端の玉。穴の中に収まる
     const sx = x + (i - (strings - 1) / 2) * step;
-    if (!plain) t.barY(0.0027, 0.0006, sx, y - 0.0101, front + 0.0115, DARK, 12);
-    t.barY(plain ? 0.0022 : 0.0018, plain ? 0.004 : 0.0008, sx, y - (plain ? 0.01 : 0.0102), front + (plain ? 0.013 : 0.0115), BRASS, 10);
+    t.barY(0.0027, 0.0006, sx, y - 0.0101, front + 0.0115, DARK, 12);
+    t.barY(0.0018, 0.0008, sx, y - 0.0102, front + 0.0115, BRASS, 10);
   }
 }
 
@@ -2391,7 +2387,7 @@ const FENDER_SHAPES = [0, 1, 3]; // gtShape。短いビグスビーを付ける�
  * ビグスビー。弦の下の2本の軸を左右の台で支え、右の台からアームを出す。
  * long = false は胴に載る短い形、true は胴の端の蝶番まで板が伸びる形。文字は入れず、黒い地だけ描く。戻り値は弦を留める軸と、弦を押さえる軸の高さ
  */
-function bigsby(b, { long, bridge, low, front, metal, detail }) {
+function bigsby(b, { long, bridge, low, front, metal, detail, step = 0.0105 }) {
   const bright = FaceParts.mix(metal, '#ffffff', 0.3); // ピックガードと重なる所が見分けられるように、少し明るくする
   const add = (geo, hex = bright) => b.add(geo, hex, { finish: 'metal' });
   const k = Math.min(1, Math.max(0.6, (bridge - low - 0.006) / (long ? 0.11 : 0.095))); // 胴の下の端が近い形は縦に詰める
@@ -2403,7 +2399,7 @@ function bigsby(b, { long, bridge, low, front, metal, detail }) {
   for (const s of [-1, 1]) slab([[s * 0.044, Y(0.022)], [s * 0.061, Y(0.022)], [s * 0.063, Y(0.07)], [s * 0.044, Y(0.07)]], 0.02, front + 0.004);
   add(rod(V(-W, Y(0.034), front + 0.024), V(W, Y(0.034), front + 0.024), 0.0075, 14)); // 弦を押さえる軸
   add(rod(V(-W, Y(0.059), front + 0.018), V(W, Y(0.059), front + 0.018), 0.0062, 14)); // 弦を留める軸
-  for (let i = 0; detail > 1 && i < 6; i++) disk(0.0022, 0.004, (i - 2.5) * 0.0105, Y(0.059), front + 0.0245, darker(metal, 0.35));
+  for (let i = 0; detail > 1 && i < 6; i++) disk(0.0022, 0.004, (i - 2.5) * step, Y(0.059), front + 0.0245, darker(metal, 0.35));
   for (const s of [-1, 1]) disk(0.005, 0.005, s * W, Y(0.034), front + 0.0265);
   const black = '#1b1b1f';
   if (long) {
@@ -2931,8 +2927,7 @@ function stringed(p, bass, detail = 1) {
   // 弦を支える位置での弦の間は、下の弦の計算と同じ
   const count = bass ? body.strings || 4 : 6;
   const spacing = real ? real.spread * unit / (count - 1) : bass ? 0.012 : 0.0075;
-  const plain = !bass && p.gtShape === 2; // レスポールは弦をまっすぐ留める所まで渡す
-  const at = { bridge, size: c?.saddleBoxes || c?.bridge ? bridgeSize : null, step: spacing, strings: count, front, metal, screws: p.screws, wide: (bass ? 0.0045 : 0.0028) * (real ? 0.6 : 1), plain };
+  const at = { bridge, size: c?.saddleBoxes || c?.bridge ? bridgeSize : null, step: spacing, strings: count, front, metal, screws: p.screws, wide: (bass ? 0.0045 : 0.0028) * (real ? 0.6 : 1) };
   let paths = null; // 弦ごとの、駒の頂点から留める所までの道 [[y, z], …]
   const reach = (...points) => { for (const path of paths) path.push(...points); };
   if (hw === 'pins') { // 木の台、斜めの白いサドル、弦を留めるピン
@@ -2961,7 +2956,7 @@ function stringed(p, bass, detail = 1) {
   } else if (hw) {
     paths = detailedBridge(b, hw, c, p, at);
     if (!bass && p.gtArm && !c?.whammy) {
-      const [shaft, press] = bigsby(b, { long: !FENDER_SHAPES.includes(p.gtShape), bridge, low, front, metal, detail });
+      const [shaft, press] = bigsby(b, { long: !FENDER_SHAPES.includes(p.gtShape), bridge, low, front, metal, detail, step: spacing });
       end = shaft;
       reach([press, 0.0154], [shaft + 0.001, 0.0252], [shaft - 0.0048, 0.0225], [shaft - 0.0072, 0.018]); // 手前の軸の下をくぐり、奥の軸に巻く
     } else if (hw === 'offset') {
@@ -2983,10 +2978,9 @@ function stringed(p, bass, detail = 1) {
       reach([end, 0.009]);
     } else if (hw === 'tom') { // 後ろで弦を留める棒。形に位置が無ければ、駒から少し後ろ
       end = body.tail?.w ? body.tail.y : Math.max(low + 0.02, bridge - 0.045);
-      stopTail(b, body.tail?.w ? body.tail.x : 0, end, front, spacing, count, metal, plain);
+      stopTail(b, body.tail?.w ? body.tail.x : 0, end, front, spacing, count, metal);
       reach([end + 0.0055, 0.0115]); // 棒の手前の穴へ下りる
     }
-    if (plain) paths = null;
   } else if (c?.woodBridge) { // 木の台と白いサドル
     b.add(new THREE.ExtrudeGeometry(curveShape(c.woodBridge, c.scale), { depth: 0.01, bevelEnabled: false, curveSegments: detail > 1 ? 12 : 4 }).translate(0, 0, front), '#35241f');
     const [x1, y1, x2, y2] = c.saddle.map((v) => v * c.scale / 1000);
