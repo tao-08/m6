@@ -232,7 +232,7 @@
     $('[data-debt]').textContent = fmt(account.debt);
     $('[data-debt-box]').hidden = !account.debt;
     $('[data-act="bonus"]').hidden = !account.bonus;
-    $('[data-act="borrow"]').hidden = !account.borrow;
+    $('[data-act="borrow-open"]').hidden = !account.borrow;
     $('[data-act="repay-open"]').hidden = !(account.debt > 0 && account.cash > 0);
     if (typedBet === null && !active(game())) clampBet();
     renderShop();
@@ -770,8 +770,20 @@
     'mf-cash': () => run(() => muff({ action: 'muff_act', move: 'cash', n: rounds.muff.n })),
     chinchiro: () => (throwNow ? throwNow() : run(chinchiro)),
     bonus: () => run(async () => { done(await post({ action: 'bonus' })); notice('ボーナスを受け取りました'); }),
-    borrow: async () => {
-      if (await askYesNo('10,000 アビーを借りますか？')) run(async () => { done(await post({ action: 'borrow' })); notice('10,000 アビーを借りました'); });
+    'borrow-open': () => {
+      const input = $('[data-borrow]');
+      input.max = String(account.borrow);
+      input.value = '';
+      $('[data-borrow-max]').textContent = fmt(account.borrow);
+      document.getElementById('casino-borrow').showModal();
+    },
+    'borrow-all': () => { $('[data-borrow]').value = $('[data-borrow]').max; },
+    borrow: () => {
+      const input = $('[data-borrow]');
+      const amount = Number(input.value);
+      if (!Number.isInteger(amount) || amount < Number(input.min) || amount > Number(input.max)) { input.reportValidity(); input.focus(); return; }
+      document.getElementById('casino-borrow').close();
+      run(async () => { done(await post({ action: 'borrow', amount })); notice(`${fmt(amount)} アビーを借りました`); });
     },
     'repay-open': () => {
       const input = $('[data-repay]');
