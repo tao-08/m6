@@ -2840,8 +2840,30 @@ function stopTail(b, x, y, front, step, strings, metal) {
 }
 
 const FLOYD_SHAPES = [2, 5, 6, 7, 8]; // gtShape。アームを付けるとフロイドローズ型になる形（レスポール、ES-335、SG、V、エクスプローラー）
-// アームの通り道 [受けから高い弦の側, ネックの側, 表の面からの高さ]（mm）。写真の形
-const ARM_PATH = [[0, 0, 9], [2, 4, 22], [5, 11, 33], [9, 22, 38], [20, 65, 39], [29, 125, 40], [30, 135, 41], [30, 183, 46]];
+// アームの角の点 [受けから高い弦の側, ネックの側, 表の面からの高さ]（mm）。写真の形: ほぼ直角に立ち上がり、カクッと折れて伸び、途中でもう一度ゆるく上へ折れる
+const ARM_PATH = [[0, 0, 9], [0, 1.5, 27], [12, 74, 40], [23, 146, 68]];
+const ARM_BENDS = [6, 14]; // その間の角の丸み（mm）
+/** 角の丸い棒のアーム。真っすぐな所は1区切りで描き、面を増やさない。tip は先にかぶせる、中ほどの太い持ち手の色 */
+function drawBentArm(b, points, metal, tip, detail) {
+  const fine = detail > 1;
+  const [r, sides] = [0.0029, fine ? 10 : 6];
+  const pipe = (curve, steps) => b.add(new THREE.TubeGeometry(curve, steps, r, sides, false), metal, { finish: 'metal' });
+  const toward = (a, c, far) => a.clone().add(c.clone().sub(a).normalize().multiplyScalar(far));
+  let from = points[0];
+  ARM_BENDS.forEach((bend, i) => {
+    const corner = points[i + 1];
+    const [start, stop] = [toward(corner, from, bend * MM), toward(corner, points[i + 2], bend * MM)];
+    pipe(new THREE.LineCurve3(from, start), 1);
+    pipe(new THREE.QuadraticBezierCurve3(start, corner, stop), fine ? [7, 4][i] : 2);
+    from = stop;
+  });
+  const end = points[points.length - 1];
+  pipe(new THREE.LineCurve3(from, end), 1);
+  if (!tip) { b.add(sphere(end, r, r, r, 10, 6), metal); return; }
+  const grip = [[0, 0], [0.0036, 0], [0.0049, 0.011], [0.0047, 0.016], [0.0037, 0.0265], [0.0024, 0.0292], [0, 0.03]].map((q) => new THREE.Vector2(...q));
+  const way = end.clone().sub(points[points.length - 2]).normalize();
+  b.add(new THREE.LatheGeometry(grip, fine ? 12 : 6).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), way)).translate(...toward(end, points[points.length - 2], 0.027)), tip);
+}
 /** 揺らす駒のアーム。tip があれば、最後の2点の間に持ち手をかぶせる */
 function drawArm(b, line, metal, tip, detail) {
   b.add(tube(line, 0.0031, false, detail > 1 ? 24 : 6), metal, { finish: 'metal' });
@@ -3649,12 +3671,12 @@ function stringed(p, bass, detail = 1) {
     if (c?.whammy) { // 形ごとの受けに差すアーム
       const line = c.whammy.map(([x, y, z], i) => V(x * u, -y * u, front + z - (i === 0 && c.tailplate ? tailDrop : 0))); // 根元は薄くした板に合わせる
       drawArm(b, line, metal, c.whammyTip, detail);
-    } else { // 駒の高い弦の側の受けに差す。胴から起き上がり、曲がって胴と平行にネックの側へ伸びる
+    } else { // 駒の高い弦の側の受けに差す。胴からほぼ直角に立ち上がり、折れてネックの側へ伸びる
       const [x0, y0] = [(bridgeSize?.w ?? spacing * (count - 1) + 0.022) / 2 + 0.005, bridge - 0.015];
       b.add(box(0.012, 0.012, 0.009, V(x0 - 0.005, y0, front + 0.0045)), metal);
       b.add(cylinder(0.0052, 0.0052, 0.012, V(), 14).rotateX(PI / 2).translate(x0, y0, front + 0.008), darker(metal, 0.18));
       const line = ARM_PATH.map(([x, y, z]) => V(x0 + x * MM, y0 + y * MM, front + z * MM));
-      drawArm(b, line, metal, p.gtShape <= 1 ? '#f2f0ea' : null, detail); // ストラトとテレは白い持ち手
+      drawBentArm(b, line, metal, p.gtShape <= 1 ? '#f2f0ea' : null, detail); // ストラトとテレは白い持ち手
     }
   }
   // ネックと指板
