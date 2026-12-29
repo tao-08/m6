@@ -30,6 +30,13 @@ foreach (FACE_HIDDEN as $key => $shapes) {
         check("顔: 選べない形は保存できない $key $shape", [face_parts_clean([$key => $shape]), $kept[$key], $kept['eye']], [null, FACE_FIELDS[$key][2], 3]);
     }
 }
+preg_match('/const PICKUP_SHAPES = (\[[0-9, ]*\]);/', $js, $pu);
+check('顔: ピックアップを選べる形は PHP と JS で同じ', json_decode($pu[1] ?? ''), FACE_PICKUP_GT);
+$puOf = static fn(array $in): array => array_values(array_intersect_key(face_parts_clean($in), array_flip(['gtPuF', 'gtPuC', 'gtPuR', 'gtPuColor'])));
+check('顔: ピックアップは選べる形だけ残し、位置を選ばなければ色も戻す', [$puOf(['gtShape' => 7, 'gtPuF' => 3, 'gtPuC' => 3, 'gtPuR' => 3, 'gtPuColor' => 2]), $puOf(['gtShape' => 8, 'gtPuF' => 3, 'gtPuColor' => 2]), $puOf(['gtShape' => 0, 'gtPuColor' => 2])], [[3, 3, 3, 2], [0, 0, 0, 0], [0, 0, 0, 0]]);
+require_once __DIR__ . '/../lib/instrument_favorite.php';
+$longest = instrument_favorite_clean('gt', ['gtGuard' => 2] + array_map(static fn(array $f): int => $f[1], array_filter(FACE_FIELDS, static fn(string $k): bool => str_starts_with($k, 'gt'), ARRAY_FILTER_USE_KEY)) + ['screws' => 1]);
+check('顔: お気に入りの保存文字列は列の長さ（VARCHAR(400)）に収まる', $longest !== null && strlen(json_encode($longest)) <= 400, true);
 $bound = face_parts_clean(['gtShape' => 2, 'baShape' => 1]);
 preg_match('/BindHead: \[([\d, ]+)\]\.includes\(i\)/', $js, $bh);
 $bindHead = static fn(array $in): int => face_parts_clean($in)['gtBindHead'];
