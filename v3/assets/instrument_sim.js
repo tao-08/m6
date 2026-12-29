@@ -717,8 +717,8 @@ function thumbGroup(title, key, names, urlOf, order = null) {
   return el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: title }), el('div', { class: 'isim-thumbs' }, ...buttons));
 }
 /* ----- ピックアップ ----- */
-const PICKUP_NAMES = ['標準', 'なし', 'シングル', 'ハム', 'P90', 'フィルタートロン'];
-const PICKUP_TONE_NAMES = ['標準', '金属カバー', '黒', 'ゼブラ', '白', 'クリーム'];
+const PICKUP_NAMES = ['標準', 'なし', 'シングル', 'ハム', 'P90', 'フィルタートロン', 'シングルサイズハム'];
+const PICKUP_TONE_NAMES = ['標準', '金属カバー', '黒', 'ゼブラ', '白', 'クリーム', '虹色'];
 /** 位置ごとの種類。選べる形だけ出す */
 function pickupGroups() {
   if (instrument !== 'gt' || !FaceParts.PICKUP_SHAPES.includes(parts.gtShape)) return [];
