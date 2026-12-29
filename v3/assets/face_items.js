@@ -3745,7 +3745,7 @@ function stringed(p, bass, detail = 1) {
     // 後で全体を arched だけ持ち上げるので、胴の面やピックガードに付くネジは差を足しておく
     const onTop = [SCREW_Z.pickup, SCREW_Z.ring, SCREW_Z.bridge, SCREW_Z.tail].includes(raw) || raw === 0.0093;
     const follow = raw === SCREW_Z.tail ? archAt(0, -y * u) - arched : onTop ? 0 : (raw === SCREW_Z.guard ? guardLift : archAt(x * u, -y * u)) - arched;
-    if (c?.ringScrews && raw === SCREW_Z.guard) { slotScrew(b, x * u, -y * u, front + z - sink + follow, 0.0019, darker(metal, 0.18), 1.4); continue; }
+    if (c?.ringScrews && raw === SCREW_Z.guard) { slotScrew(b, x * u, -y * u, front + z - sink + follow, 0.0019, darker(metal, 0.18), 1.4, detail > 2 ? 20 : 8); continue; }
     b.add(circle(3.1 * u, x * u, -y * u, front + z - sink + follow, 8), darker(metal, 0.22));
     flatBox([x - 2, y - 0.32, 4, 0.64], front + z - sink + follow + 0.0004, darker(metal, 0.36));
   }
@@ -4301,12 +4301,12 @@ function openCoils(b, x, y, w, h, z, coils, [screw, slug], side, detail) {
   });
 }
 /**
- * フィルタートロン。厚みのある金属の箱の天面を、上下2本の溝と中央の縦線をつないだ形にくり抜き、3mm 低い黒い底に6本ずつのネジを少し飛び出させる。
- * 金属の部品は角を丸め、丸みの所を暗くする。下に薄い台座を敷き、screws なら台座の四隅のネジも描く
+ * フィルタートロン。厚みのある金属の箱の天面を、上下2本の溝と中央の縦線をつないだ形にくり抜き、1mm 低い黒い底に6本ずつのネジを少し飛び出させる。
+ * 金属の部品は角を滑らかに丸め、丸みに沿ってだんだん暗くする。下に薄い台座を敷き、screws なら台座の四隅のネジも描く
  */
 function filterTron(b, x, y, w, h, front, hex, screws, metal, detail, finish, base) {
   const [bw, bh] = [w + 0.014, h + 0.004];
-  const soft = 0.0009; // 縁の丸み
+  const soft = 0.0011; // 縁の丸み
   const fine = detail > 2;
   const rect = (wide, tall, r) => {
     const [a, c] = [wide / 2 - r, tall / 2 - r];
@@ -4327,28 +4327,53 @@ function filterTron(b, x, y, w, h, front, hex, screws, metal, detail, finish, ba
     }
     return path.closePath();
   };
-  // 丸い縁を暗い色で作り、天面だけ地の色をかぶせる
+  // 縁は丸みの下ほど暗くなるように頂点ごとに色を混ぜ、天面は地の色をかぶせる
   const edged = (wide, tall, r, z0, z1, color, extra, open) => {
     const shape = rect(wide, tall, r);
     if (open) shape.holes.push(slot(0));
-    b.add(new THREE.ExtrudeGeometry(shape, { depth: z1 - z0 - soft * 2, bevelEnabled: true, bevelSize: soft, bevelOffset: -soft, bevelThickness: soft, bevelSegments: fine ? 3 : 1, curveSegments: fine ? 6 : 3 }).translate(x, y, z0 + soft), darker(color, 0.45), extra);
+    const round = smoothNormals(new THREE.ExtrudeGeometry(shape, { depth: z1 - z0 - soft * 2, bevelEnabled: true, bevelSize: soft, bevelOffset: -soft, bevelThickness: soft, bevelSegments: fine ? 5 : 1, curveSegments: fine ? 9 : 3 }).translate(x, y, z0 + soft));
+    const [dark, light] = [new THREE.Color(darker(color, 0.45)), new THREE.Color(color)];
+    b.add(round, color, { ...extra, tint: (at) => dark.clone().lerp(light, smooth((at.z - (z1 - soft)) / soft)) });
     const top = rect(wide - soft * 2, tall - soft * 2, r - soft);
     if (open) top.holes.push(slot(soft));
-    b.add(new THREE.ShapeGeometry(top, fine ? 6 : 3).translate(x, y, z1 + 0.00005), color, extra);
+    b.add(new THREE.ShapeGeometry(top, fine ? 9 : 3).translate(x, y, z1 + 0.00005), color, extra);
   };
   edged(bw, bh, 0.006, front + 0.005, front + 0.008, base || darker(metal, 0.25));
   b.add(roundPlate(w - 0.001, h - 0.001, 0.0075, 0.0105, x, y, front + 0.008), darker(hex, 0.18), finish);
-  b.add(new THREE.PlaneGeometry(w * 0.88, h * 0.8).translate(x, y, front + 0.01855), '#19181c'); // 溝の底
+  b.add(new THREE.PlaneGeometry(w * 0.88, h * 0.8).translate(x, y, front + 0.0205), '#19181c'); // 溝の底
   edged(w, h, 0.008, front + 0.0185, front + 0.0215, hex, finish, true);
   for (const s of [-1, 1]) {
     for (let i = 0; i < 6; i++) {
       const [px, py] = [x + (i - 2.5) * w * 0.132, y + s * h * 0.25];
-      b.add(cylinder(0.0027, 0.0027, 0.0038, V(), detail > 1 ? 10 : 6).rotateX(PI / 2).translate(px, py, front + 0.0204), darker(metal, 0.3));
-      slotScrew(b, px, py, front + 0.0224, 0.0027, metal, 0.5 + i * 0.7 + s, detail > 1 ? 10 : 6);
+      // 頭は角を丸めた円柱。側面から天面まで滑らかにつながる回転体にする
+      const round = fine ? 24 : 8;
+      const head = [[0.0027, 0.0185], [0.0027, 0.0218], [0.00262, 0.02212], [0.00238, 0.02236], [0.00205, 0.02245], [0, 0.02245]].map((q) => new THREE.Vector2(...q));
+      b.add(new THREE.LatheGeometry(head, round).rotateX(PI / 2).translate(px, py, front), metal);
+      b.add(new THREE.PlaneGeometry(0.0041, 0.00065).rotateZ(0.5 + i * 0.7 + s).translate(px, py, front + 0.02252), darker(metal, 0.25), { finish: 'metal' });
     }
   }
-  if (detail > 1) for (const s of [-1, 1]) slotScrew(b, x + s * (w / 2 - 0.0038), y, front + 0.0217, 0.0015, darker(metal, 0.18), 1.5);
-  if (screws) for (const sx of [-1, 1]) for (const sy of [-1, 1]) slotScrew(b, x + sx * (bw / 2 - 0.0035), y + sy * (bh / 2 - 0.0035), front + 0.0083, 0.0017, darker(metal, 0.18), sx * sy * 0.8);
+  if (detail > 1) for (const s of [-1, 1]) slotScrew(b, x + s * (w / 2 - 0.0038), y, front + 0.0217, 0.0015, darker(metal, 0.18), 1.5, fine ? 20 : 8);
+  if (screws) for (const sx of [-1, 1]) for (const sy of [-1, 1]) slotScrew(b, x + sx * (bw / 2 - 0.0035), y + sy * (bh / 2 - 0.0035), front + 0.0083, 0.0017, darker(metal, 0.18), sx * sy * 0.8, fine ? 20 : 8);
+}
+/** 同じ位置の頂点の向きを、角度の近いものどうしで平均して、丸みを滑らかに見せる */
+function smoothNormals(g) {
+  const p = g.attributes.position;
+  const n = g.attributes.normal;
+  const key = (i) => `${Math.round(p.getX(i) * 1e6)},${Math.round(p.getY(i) * 1e6)},${Math.round(p.getZ(i) * 1e6)}`;
+  const flats = Array.from({ length: p.count }, (_, i) => V().fromBufferAttribute(n, i));
+  const at = new Map();
+  for (let i = 0; i < p.count; i++) {
+    const k = key(i);
+    if (!at.has(k)) at.set(k, []);
+    at.get(k).push(flats[i]);
+  }
+  for (let i = 0; i < p.count; i++) {
+    const sum = V();
+    for (const other of at.get(key(i))) if (other.dot(flats[i]) > 0.5) sum.add(other);
+    sum.normalize();
+    n.setXYZ(i, sum.x, sum.y, sum.z);
+  }
+  return g;
 }
 /** 選んだ種類のピックアップ */
 function drawPickup(b, p, { kind, x, y, turn, ring, side }, { front, metal, detail, overGuard }) {
