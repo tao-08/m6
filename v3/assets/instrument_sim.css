@@ -38,6 +38,7 @@
 .isim-panel { scroll-margin-top: 130px; display: grid; gap: 14px; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
 .isim-group { display: grid; gap: 6px; }
 .isim-group__head { display: flex; align-items: center; gap: 12px; }
+.isim-group__actions { display: flex; align-items: center; gap: 12px; }
 .isim-group__title { margin: 0; font-size: var(--fs-xs); font-weight: 700; color: var(--muted); }
 .isim-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .isim-chip {

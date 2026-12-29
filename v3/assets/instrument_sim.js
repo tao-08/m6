@@ -52,7 +52,8 @@ let instrument = 'gt';
 let section = 'shape'; // 設定のタブ（キーボードは項目が少ないので分けない）
 // 開いた直後はノーマル仕様
 let parts = FaceParts.normalize({ ...standardParts('gt', 0), ...standardParts('ba', 0) });
-// ここから3つはこのページだけの項目。コレクションには保存しない
+// ここから4つはこのページだけの項目。コレクションには保存しない
+const lefty = { gt: false, ba: false }; // 左利き
 let screws = false; // デフォルメのネジ。リアルでは常に描く
 let real = false;
 const looks = { gloss: true, light: true }; // リアルの光沢と照明
@@ -120,7 +121,7 @@ function rebuildMesh() {
   if (!holder) return;
   if (currentObj) holder.remove(currentObj);
   currentObj = builtObject();
-  if (instrument !== 'kb') stickers.show(instrument);
+  if (instrument !== 'kb') stickers.show(instrument, lefty[instrument]);
   holder.add(currentObj);
   baseOrbit.dist = Math.max(0.9, currentObj.userData.fit * 2.15);
   if (orbit.dist === 1.55) orbit.dist = baseOrbit.dist;
@@ -132,11 +133,11 @@ function rebuildMesh() {
 
 /** 今の楽器の 3D モデル。種類ごとに直前の1本を残し、同じ組み合わせなら作り直さない（切り替えを軽くする） */
 function builtObject() {
-  const key = JSON.stringify([real, screws, currentCombo()]);
+  const key = JSON.stringify([real, screws, currentCombo()]); // 左利きは組み合わせに含まれる
   const kept = built.get(instrument);
   if (kept?.key === key) return kept.obj;
   if (kept) Items.disposeItem(kept.obj);
-  const obj = buildInstrument(instrument, { ...parts, real, skins: true, screws: real || screws }, 3);
+  const obj = buildInstrument(instrument, { ...parts, lefty: lefty[instrument], real, skins: true, screws: real || screws }, 3);
   if (real) realLook.dress(obj);
   else dressToon(obj);
   built.set(instrument, { key, obj });
@@ -270,7 +271,8 @@ function drawThumbs() {
 
 /** シェイプの見本。ノーマル仕様の姿を描く */
 function shapeThumb(kind, shape) {
-  return thumbImg(`${kind}:${shape}`, () => snapshot(kind, FaceParts.normalize(standardParts(kind, shape)), kind === 'kb' ? null : -Math.PI / 4));
+  const left = Boolean(lefty[kind]);
+  return thumbImg(`${kind}:${shape}:${left}`, () => snapshot(kind, { ...FaceParts.normalize(standardParts(kind, shape)), lefty: left }, kind === 'kb' ? null : (left ? 1 : -1) * Math.PI / 4));
 }
 
 /** 木目の見本。今の色で塗った板に描く。黒や白では柄が見えないので木の色にする */
@@ -421,17 +423,19 @@ let favBusy = false;
 function currentCombo() {
   const combo = Object.fromEntries(Object.keys(FaceParts.FIELDS).filter((k) => k.startsWith(instrument)).map((k) => [k, parts[k]]));
   if (instrument !== 'kb') combo.screws = screws && Items.hasScrews(parts, instrument === 'ba') ? 1 : 0;
+  if (lefty[instrument]) combo.lefty = 1; // 右利きでは付けない（前に保存した分と同じ形のまま）
   return combo;
 }
 
-const sameCombo = (fav, combo) => fav.kind === instrument && Object.keys(combo).every((k) => fav.parts[k] === combo[k]);
+const sameCombo = (fav, combo) => fav.kind === instrument && Boolean(fav.parts.lefty) === Boolean(combo.lefty)
+  && Object.keys(combo).every((k) => fav.parts[k] === combo[k]);
 
 const favKey = (fav) => JSON.stringify([fav.kind, fav.parts]);
 
 function favThumb(fav) {
   const id = favKey(fav);
   if (!favThumbs.has(id)) {
-    const url = snapshot(fav.kind, { ...FaceParts.normalize(fav.parts), screws: Boolean(fav.parts.screws) });
+    const url = snapshot(fav.kind, { ...FaceParts.normalize(fav.parts), screws: Boolean(fav.parts.screws), lefty: Boolean(fav.parts.lefty) });
     if (!url) return null;
     favThumbs.set(id, url);
   }
@@ -482,7 +486,10 @@ function applyFavorite(fav) {
   instrument = fav.kind;
   // 保存の無い登録（stickers が無い）は、今貼ってあるものを残す
   if (instrument !== 'kb' && fav.stickers) stickers?.load(instrument, fav.stickers);
-  if (instrument !== 'kb') screws = Boolean(fav.parts.screws);
+  if (instrument !== 'kb') {
+    screws = Boolean(fav.parts.screws);
+    lefty[instrument] = Boolean(fav.parts.lefty);
+  }
   parts = FaceParts.normalize({ ...parts, ...fav.parts });
   renderTabs();
   rebuildMesh();
@@ -835,12 +842,21 @@ function pickupGroups() {
 
 const shapeGroup = (title, key) => thumbGroup(title, key, SHAPE_NAMES[instrument], (i) => shapeThumb(instrument, i));
 
-/** シェイプの欄。見出しの横にノーマル仕様へ戻すボタンを置く */
+/** 左利きの切り替え。弾く人に合わせるものなので、シェイプを変えてもリセットしても残る */
+function leftyToggle() {
+  const input = el('input', { type: 'checkbox' });
+  input.checked = lefty[instrument];
+  input.addEventListener('change', () => { lefty[instrument] = input.checked; rebuildMesh(); renderPanel(); });
+  return el('label', { class: 'isim-toggle' }, input, el('span', { text: 'レフティ' }));
+}
+
+/** シェイプの欄。見出しの横に左利きの切り替えと、ノーマル仕様へ戻すボタンを置く */
 function shapeSection(key) {
   const group = shapeGroup('シェイプ', key);
   const reset = el('button', { type: 'button', class: 'btn btn--sm', disabled: isStandard(), on: { click: resetParts } },
     el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: 'restart_alt' }), 'リセット');
-  group.firstChild.replaceWith(el('div', { class: 'isim-group__head' }, group.firstChild.cloneNode(true), reset));
+  const actions = instrument === 'kb' ? reset : el('div', { class: 'isim-group__actions' }, leftyToggle(), reset);
+  group.firstChild.replaceWith(el('div', { class: 'isim-group__head' }, group.firstChild.cloneNode(true), actions));
   return group;
 }
 
