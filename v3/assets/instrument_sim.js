@@ -334,6 +334,8 @@ function optionThumb(key, val, focus) {
   const own = THUMB_KEYS[name.startsWith('Pu') ? 'Pu' : name];
   const changes = Object.fromEntries(own.map((n) => [pre + n, parts[pre + n]]).filter(([, v]) => v !== undefined));
   if (name === 'PuColor' || name === 'PuRing') for (const n of ['PuF', 'PuC', 'PuR']) if (parts[pre + n] !== undefined) changes[pre + n] = parts[pre + n];
+  // ピックガードは、選ぶ欄のほかでは外して写す（白い部品が紛れない）
+  if (name !== 'Guard') changes[`${pre}Guard`] = 0;
   const p = FaceParts.normalize({ ...standardParts(pre, parts[`${pre}Shape`]), ...changes, [key]: val });
   return thumbImg(`option:${focus}:${JSON.stringify(Object.entries(p).filter(([k]) => k.startsWith(pre)))}`, () => closeup(pre, p, focus));
 }
@@ -880,9 +882,9 @@ function pickupGroups() {
   return [...groups, ...base];
 }
 
-/** 寄った見本で選ぶ欄。小さめに並べる */
+/** 寄った見本で選ぶ欄。小さめに並べる。focus は選択肢の番号で変えるときは関数 */
 function optionGroup(title, key, names, focus, order = null) {
-  const group = thumbGroup(title, key, names, (i) => optionThumb(key, i, focus), order);
+  const group = thumbGroup(title, key, names, (i) => optionThumb(key, i, typeof focus === 'function' ? focus(i) : focus), order);
   group.classList.add('isim-small');
   return group;
 }
@@ -1005,6 +1007,9 @@ function bridgeNames(shape) {
   return [fixed, 'ビグスビー', arm, 'フロイドローズ', '6連サドル', 'チューンOマチック', 'ラップアラウンド', 'ムスタング', 'バーブリッジ', 'ストップテール', 'マエストロ'];
 }
 
+/** ブリッジの見本の写し方。胴の後ろまで伸びるビグスビー（グレッチのバーブリッジはビグスビーと組）とマエストロは引き、ほかは駒に寄る */
+const bridgeFocus = (i) => (i === 1 || i === 10 || (i === 8 && parts.gtShape === 12) ? ['bridge', 0.2, -0.025] : ['bridge', 0.12, -0.012]);
+
 function partSections(pre) {
   const toggles = [
     ['Line', 'ライン'],
@@ -1022,7 +1027,7 @@ function partSections(pre) {
     optionGroup('ピックガード', `${pre}Guard`, guardNames, ['body', 0.48], guardNames === guard.names ? guard.order : null),
     swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),
     swatchGroup('パーツの色', `${pre}Metal`, METALS.map((m) => m[0]), METALS.map((m) => m[1])),
-    ...(pre === 'gt' && allowed('gtArm') ? [optionGroup('ブリッジ', 'gtArm', bridgeNames(parts.gtShape), ['bridge', 0.2, -0.025], FaceParts.BRIDGES[parts.gtShape])] : []),
+    ...(pre === 'gt' && allowed('gtArm') ? [optionGroup('ブリッジ', 'gtArm', bridgeNames(parts.gtShape), bridgeFocus, FaceParts.BRIDGES[parts.gtShape])] : []),
     el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: '仕上げ・装備' }), el('div', { class: 'isim-toggles' }, ...toggles)),
   ];
 }
