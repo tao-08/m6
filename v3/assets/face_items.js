@@ -2313,6 +2313,22 @@ function lesPaulBack(b, { poly, body, rim, neckHalf, metal }) {
   if (py !== undefined) b.add(sphere(V(px, py + 0.006, 0), 0.01, 0.01, 0.01, 8, 6), metal);
 }
 
+/** PRS の裏の黒いふた2枚（バネと、つまみの配線）。ビグスビーを付けるときは、バネのふたは無い */
+function prsBack(b, { body, rim, metal, trem }) {
+  const u = body.curves.scale / 1000;
+  const lid = (points, screws, color = '#141416', lift = 0) => {
+    b.add(new THREE.ExtrudeGeometry(outline(points.map(([x, y]) => [x * u, -y * u]), false), { depth: 0.0016, bevelEnabled: false }).translate(0, 0, -rim - 0.0016 - lift), color, { finish: 'plastic' });
+    for (const [x, y] of screws) b.add(new THREE.CylinderGeometry(0.0032, 0.0032, 0.0012, 10).rotateX(PI / 2).translate(x * u, -y * u, -rim - 0.0021), metal);
+  };
+  if (trem) {
+    lid([[61, -91], [57, -93], [-29, -93], [-33, -91], [-36, -88], [-33, 91], [-31, 96], [-27, 98], [83, 98], [87, 96], [89, 91], [64, -84], [63, -88]], [[53, -85], [-22, -85], [82, 89], [-29, 89]]);
+    lid([[34, 36], [37, 40], [37, 47], [34, 51], [-10, 51], [-13, 47], [-13, 40], [-10, 36]], [], '#4a4a50', 0.0004); // 弦を通す穴の窓
+    for (let i = 0; i < 6; i++) b.add(new THREE.CylinderGeometry(0.0022, 0.0022, 0.001, 8).rotateX(PI / 2).translate((-5 + i * 7) * u, -43.5 * u, -rim - 0.0036), metal);
+  }
+  lid([[132, -27], [111, -26], [99, -18], [95, -4], [96, 24], [107, 95], [103, 111], [66, 147], [61, 162], [66, 182], [79, 188], [95, 184], [178, 136], [185, 126], [184, 110], [160, 49], [144, -15], [140, -23]],
+    [[120, -20], [179, 120], [74, 174]]);
+}
+
 /** 胴の裏から後ろへ出るストラップピン。z = 胴の裏の面 */
 function strapButton(b, x, y, z, metal) {
   const disc = (r0, r1, deep, at, hex) => b.add(new THREE.CylinderGeometry(r0, r1, deep, 16).rotateX(PI / 2).translate(x, y, z - at), hex);
@@ -3558,6 +3574,7 @@ function stringed(p, bass, detail = 1) {
   }
   if (p.real) backDetails(b, { skin: woodSkin('body', age), pre, shapeIndex: p[`${pre}Shape`], poly, body, rim, front, neckHalf: heelHalf ?? (real ? real.neck[1] * unit : width) / 2, color: edgeColor, metal, detail, contour: shaped, belly: carve?.belly, tint: backTint, backEdge });
   if (lp) lesPaulBack(b, { poly, body, rim, neckHalf: neckAt(joint) / 2, metal });
+  if (!bass && p.gtShape === PRS) prsBack(b, { body, rim, metal, trem: p.gtArm !== 1 });
   if (p.real && !bass && p.gtShape === 11) revstarBack(b, { body, rim, metal });
   if (setHeel && !lp && p.gtShape !== PRS) strapButton(b, 0, joint - 0.022, -rim, metal); // ES-335、SG、V、エクスプローラーは付け根のすぐ下
   if (p.real && !bass && p.gtShape === 8) explorerBack(b, { body, rim, metal });
