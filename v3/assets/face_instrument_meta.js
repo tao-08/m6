@@ -61,10 +61,10 @@ export function headChoices(FaceParts, parts, pre, neck) {
 }
 export const BIND_SWATCHES = ['linear-gradient(45deg, #fff 45%, #d13f3c 45% 55%, #fff 55%)', '#ffffff', '#f1e3bd', '#1b1b20'];
 export const BIND_NAMES = ['なし', '白', 'クリーム', '黒'];
-/** 形の名前（楽器シミュレーター）。番号は gtShape・baShape。空は選べない形。\u200B は折り返してよい所 */
+/** 形の名前（楽器シミュレーター）。番号は gtShape・baShape。空は選べない形 */
 export const SHAPE_NAMES = {
-  gt: ['ストラト\u200Bキャスター', 'テレキャスター デラックス', 'レスポール', 'ジャズマスター', '', 'ES-335', 'SG', 'フライングV', 'エクスプローラー', 'PRS カスタム24', 'ドレッドノート', 'ヤマハ レブスター', 'グレッチ G6120', 'ジャクソン ディンキー'],
-  ba: ['プレシジョンベース', 'ジャズベース', 'スティングレイ', '', '', '', 'ヤマハ TRBX', 'ヤマハ BB'],
+  gt: ['Stratocaster', 'Telecaster Deluxe', 'Les Paul', 'Jazzmaster', '', 'ES-335', 'SG', 'Flying V', 'Explorer', 'PRS Custom 24', 'Dreadnought', 'Yamaha Revstar', 'Gretsch G6120', 'Jackson Dinky'],
+  ba: ['Precision Bass', 'Jazz Bass', 'StingRay', '', '', '', 'Yamaha TRBX', 'Yamaha BB'],
   kb: [],
 };
 
