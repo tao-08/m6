@@ -1086,6 +1086,16 @@ function curveHead(b, c, { top, front, width, face, color, edgeColor, paint, met
   const [x, y, w, h] = c.nut;
   b.add(box(w * k, h * k, nutTop - 0.012, V(x * k + w * k / 2, top - (y + h / 2) * k, front + (nutTop + 0.012) / 2)), c.nutColor || '#f4efe2');
 }
+/** バインディングの丸みで、隣の面となめらかにつなぐ角度の上限。これより鋭い角は、角のまま残す */
+const CREASE = Math.cos(PI / 4);
+/** 単位ベクトルの並び（辺や断面の区間の法線）の、i 番目から見た j 番目との境目の法線 */
+function blend(list, i, j) {
+  const [a, b] = [list[i], list[j]];
+  if (!b || a[0] * b[0] + a[1] * b[1] < CREASE) return a;
+  const l = Math.hypot(a[0] + b[0], a[1] + b[1]);
+  return [(a[0] + b[0]) / l, (a[1] + b[1]) / l];
+}
+
 /**
  * ヘッドのバインディング。表の縁に沿う細い線と、その外側の横の面。poly = 輪郭（ナットが高さ 0）、height(y) = 表の面の高さ、
  * out = 面取りで輪郭より外へ出る幅
@@ -1095,24 +1105,30 @@ function headBinding(poly, { top, height, out }) {
   const turn = THREE.ShapeUtils.area(points.map(([x, y]) => new THREE.Vector2(x, y))) > 0 ? 1 : -1;
   const normals = points.map(([x, y], i) => { const [cx, cy] = points[(i + 1) % points.length]; const l = Math.hypot(cx - x, cy - y); return [(cy - y) / l * turn, -(cx - x) / l * turn]; }); // 辺の外向き
   const list = [];
-  const quad = (a, b, c, d) => { for (const v of turn > 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c]) list.push(...v); };
+  const normal = [];
+  const quad = (corners, tilts) => { for (const i of turn > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { list.push(...corners[i]); normal.push(...tilts[i]); } };
+  const n = points.length;
+  /** 表の面の傾き */
+  const face = (y) => { const d = (height(Math.max(0, y) + 0.0005) - height(Math.max(0, y))) / 0.0005; const l = Math.hypot(d, 1); return [0, -d / l, 1 / l]; };
   const rows = points.map(([x, y], i) => {
     const [a, b] = [normals.at(i - 1), normals[i]];
     const m = [a[0] + b[0], a[1] + b[1]];
     const k = 2 / Math.max(0.5, m[0] ** 2 + m[1] ** 2); // とがった先でも伸ばしすぎない
     const at = (d, z) => [x + m[0] * k * d, top + y + m[1] * k * d, z];
     const z = height(Math.max(0, y));
-    return { y, inner: at(-HEAD_BIND, z), outer: at(out + 0.0002, z), under: at(out + 0.0002, z - 0.0034) };
+    return { y, up: face(y), inner: at(-HEAD_BIND, z), outer: at(out + 0.0002, z), under: at(out + 0.0002, z - 0.0034) };
   });
   rows.forEach((a, i) => {
-    const b = rows[(i + 1) % rows.length];
+    const j = (i + 1) % n;
+    const b = rows[j];
     if (a.y < 1e-4 && b.y < 1e-4) return; // ナットの辺
-    quad(a.inner, a.outer, b.outer, b.inner);
-    quad(a.outer, a.under, b.under, b.outer);
+    const [from, to] = [[...blend(normals, i, (i + n - 1) % n), 0], [...blend(normals, i, j), 0]];
+    quad([a.inner, a.outer, b.outer, b.inner], [a.up, a.up, b.up, b.up]);
+    quad([a.outer, a.under, b.under, b.outer], [from, from, to, to]);
   });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
-  g.computeVertexNormals();
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
   return g;
 }
 /**
@@ -1966,22 +1982,33 @@ function bevelTrim(points, flare, thick, segments, rim, lift = 0.0025, tall = 0.
   }
   rings.push([flare + 0.0008, rim - thick - tall]); // 側面の端まで
   const at = (i, [off, z]) => V(pts[i].x + miters[i].x * off, pts[i].y + miters[i].y * off, z);
+  // 法線は胴の丸みと同じく、輪郭に沿う向きと断面の向きの両方をなめらかにつなぐ。三角形ごとの法線だと面の境目が見える
+  const sides = normals.map((v) => [v.x, v.y]);
+  const steps = rings.slice(1).map(([off, z], k) => { const l = Math.hypot(off - rings[k][0], z - rings[k][1]); return [(rings[k][1] - z) / l, (off - rings[k][0]) / l]; }); // 断面の区間の法線 [外向き, 前向き]
   const list = [];
-  const triangle = (a, b, c, out) => {
+  const normal = [];
+  const triangle = (corners, out) => {
+    const [a, b, c] = corners.map(([v]) => v);
     const face = b.clone().sub(a).cross(c.clone().sub(a));
-    for (const v of face.dot(out) > 0 ? [a, b, c] : [a, c, b]) list.push(v.x, v.y, v.z);
+    for (const [v, tilt] of face.dot(out) > 0 ? corners : [corners[0], corners[2], corners[1]]) {
+      list.push(v.x, v.y, v.z);
+      normal.push(tilt.x, tilt.y, tilt.z);
+    }
   };
   for (let k = 0; k + 1 < rings.length; k++) {
+    const profile = [blend(steps, k, k - 1), blend(steps, k, k + 1)];
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
+      const along = [blend(sides, i, (i + n - 1) % n), blend(sides, i, j)];
+      const corner = (end, row) => [at(end ? j : i, rings[k + row]), V(along[end][0] * profile[row][0], along[end][1] * profile[row][0], profile[row][1]).normalize()];
       const out = V(normals[i].x, normals[i].y, 1);
-      triangle(at(i, rings[k]), at(j, rings[k]), at(j, rings[k + 1]), out);
-      triangle(at(i, rings[k]), at(j, rings[k + 1]), at(i, rings[k + 1]), out);
+      triangle([corner(0, 0), corner(1, 0), corner(1, 1)], out);
+      triangle([corner(0, 0), corner(1, 1), corner(0, 1)], out);
     }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
-  g.computeVertexNormals();
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
   return g;
 }
 
@@ -3670,7 +3697,8 @@ function stringed(p, bass, detail = 1) {
   const edgeColor = stained || backWood ? stained || backWood : !p.real && !bass && p.gtShape === LES_PAUL && chosenNeck ? chosenNeck : BURSTS[index] ? BURSTS[index][0][1] : body.curves?.sideShade ? darker(color, 0.22) : color;
   const flare = plump?.[0] || crisp?.[0] || body.chamfer?.[0] || (sculpted ? 0.0065 : thick) * (body.curves ? 0.6 : 1); // 面取りが外へ広がる幅。丸みを深くしても幅は広げない
   // レスポールと ES-335 はフチが、PRS はえぐれの斜めの面が目立つので、大きく映すときは曲線を細かく割る（少ないと角ばって見える）
-  const curve = detail > 2 && !bass && [...THICK_BOTTOM, PRS].includes(p.gtShape) ? 24 : detail > 1 ? (p.real ? 10 : 14) : 5;
+  // バインディングは明るい色で輪郭の折れが目立つので、付けたときも細かく割る
+  const curve = detail > 2 && !bass && [...THICK_BOTTOM, PRS].includes(p.gtShape) ? 24 : detail > 2 && bind ? 16 : detail > 1 ? (p.real ? 10 : 14) : 5;
   // 胴の横の差し込み口。jackSide = 穴をあけて丸いカップ、jackPlate = 表に付ける四角い板
   const onSide = (spot) => (detail > 2 && spot ? sideJack(poly, [spot[0] * body.curves.scale / 1000, -spot[1] * body.curves.scale / 1000], flare) : null);
   const side = onSide(body.curves?.jackSide);
