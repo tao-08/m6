@@ -269,6 +269,11 @@ const GUITARS = [
       toggle: { plate: [-108, -220, 23], knob: [-105, -220, 7] }, // 切り替え。丸い板はピックガードと同じ色
       frets: 22,
       marks: { shape: 'trapezoid', at: [3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
+      // リアルは、胴の付け根をネックの幅いっぱいの角にして、カッタウェイへまっすぐ下ろす。寸法は実物（幅330mm・弦長628mm・ナット43mm）の比
+      real: {
+        string: 844.9, frets: 22, neck: [57.9, 76.7], spread: 70,
+        body: 'M -32 -307 C -115 -307 -160 -262 -160 -210 C -160 -165 -121 -140 -121 -98 C -121 -45 -218 5 -218 112 C -218 215 -115 292 3 292 C 125 292 226 215 226 110 C 226 5 124 -45 124 -105 C 124 -142 159 -165 159 -212 C 159 -230 154 -246 144 -246 C 122 -246 122 -209 90 -209 C 58 -209 34 -226 33 -262 L 32 -306 Z',
+      },
       ...LP_HEAD,
     },
     thickness: 0.055, arch: true, binding: ['#f1e3bd', 0.964], neck: 0.17, length: 0.32 },
@@ -1174,6 +1179,8 @@ const CONTOURED = { gt: [0, 3], ba: [0, 1, 2] }; // 削りのある形
 const BOLT_ON = { gt: [0, 1, 3], ba: [0, 1, 2, 7] }; // ネックプレートのある形（ネックスルーとセットネックは除く）
 const SPRINGS = { gt: [0], ba: [] };
 const LES_PAUL = 2;
+const LP_ANGLE = 4.5 * PI / 180; // ネックが胴に対して後ろへ倒れる角度
+const LP_HEEL = 0.06; // ヒールが胴から立ち上がる長さ
 const GOLD_TOP = 20; // gtColor の番号
 const MAHOGANY = '#85381a';
 const HEAD_JOIN = 0.06; // ネックスルーとセットネックで、ヘッドの裏へつなぐ長さ
@@ -1452,8 +1459,8 @@ function shell(b, outlinePoints, { flare, thick, depth, rim, drop, segments, col
   return pts.map((p, i) => [p.x - miters[i].x * dip(p), p.y - miters[i].y * dip(p)]);
 }
 
-/** レスポールの裏: ヒールの先の半月、丸いふた（切り替え）、大きいふた（つまみ）、上の縁のストラップの留め具 */
-function lesPaulBack(b, { poly, body, rim, front, neckHalf, joint, color, metal }) {
+/** レスポールの裏: 丸いふた（切り替え）、大きいふた（つまみ）、上の縁のストラップの留め具 */
+function lesPaulBack(b, { poly, body, rim, neckHalf, metal }) {
   const u = body.curves.scale / 1000;
   const cover = '#2a1712';
   const z = -rim;
@@ -1464,8 +1471,6 @@ function lesPaulBack(b, { poly, body, rim, front, neckHalf, joint, color, metal 
   const lid = [[92, 62], [118, 40], [178, 50], [188, 70], [186, 182], [168, 200], [120, 190], [96, 150]].map(([x, y]) => [x * u, -y * u]);
   b.add(new THREE.ExtrudeGeometry(outline(lid, true), { depth: 0.0016, bevelEnabled: false, curveSegments: 6 }).translate(0, 0, z - 0.0016), cover, { finish: 'plastic' });
   for (const [x, y] of [[125, 52], [102, 105], [178, 118], [160, 188]]) screw(x * u, -y * u);
-  const cap = new THREE.Shape().moveTo(-neckHalf, joint).lineTo(neckHalf, joint).absellipse(0, joint, neckHalf, 0.015, 0, -PI, true);
-  b.add(new THREE.ExtrudeGeometry(cap, { depth: 0.004, bevelEnabled: false, curveSegments: 14 }).translate(0, 0, z - 0.0022), color, { finish: 'body' });
   const px = -(neckHalf + 0.05);
   const py = spans(poly, 0, px).at(-1);
   if (py !== undefined) b.add(sphere(V(px, py + 0.006, 0), 0.01, 0.01, 0.01, 8, 6), metal);
@@ -1506,7 +1511,9 @@ function roundNeck(wide, low, high, z, deep, sides = 12, steps = 1, square = () 
     const q = square(y);
     return [Math.sign(c) * Math.abs(c) ** lerp(0.8, 0.02, q) * wide(y) / 2, y, z - (typeof deep === 'function' ? deep(y) : deep) * Math.sin(a) ** lerp(0.6, 0.02, q)];
   });
-  const rings = Array.from({ length: steps + 1 }, (_, i) => ring(lerp(low, high, i / steps)));
+  const rows = Array.isArray(steps) ? steps : Array.from({ length: steps + 1 }, (_, i) => lerp(low, high, i / steps)); // 輪を置く高さの並びを渡すと、細かさを場所で変えられる
+  steps = rows.length - 1;
+  const rings = rows.map(ring);
   const list = rings.flat(2); // 裏の面は頂点を共有して、なめらかに光らせる
   const index = [];
   const n = sides + 1;
@@ -1534,7 +1541,7 @@ function roundNeck(wide, low, high, z, deep, sides = 12, steps = 1, square = () 
  */
 const REAL_SIZES = {
   gt: {
-    2: [330, 628, 22, 43, 57, 52], 3: [355, 648, 21, 42, 56, 56], 5: [406, 628, 22, 43, 57, 52], 6: [330, 628, 22, 43, 57, 52],
+    3: [355, 648, 21, 42, 56, 56], 5: [406, 628, 22, 43, 57, 52], 6: [330, 628, 22, 43, 57, 52],
     7: [410, 628, 22, 43, 57, 52], 8: [380, 628, 22, 43, 57, 52], 9: [330, 635, 22, 43, 57, 52], 10: [397, 645, 20, 43, 55, 56], 11: [350, 628, 22, 43, 57, 52],
   },
   ba: { 0: [330, 864, 20, 41, 63, 57], 1: [345, 864, 20, 38, 63, 57], 2: [330, 864, 21, 41, 63, 57], 6: [330, 864, 24, 40, 64, 54], 7: [320, 864, 21, 38, 62, 54] },
@@ -2029,6 +2036,7 @@ function stringed(p, bass, detail = 1) {
     }
   }
   // ネックと指板
+  const joint = lp ? Math.max(...[-0.015, 0, 0.015].flatMap((x) => spans(poly, 0, x).slice(-1))) : 0; // 胴がネックの付け根で一番上まで来る高さ
   const neckFrom = b.size();
   const neckWood = !lp ? MAPLE : mahogany ? MAHOGANY : color; // レスポールのネックは胴の裏と同じ色
   const board = [MAPLE, ROSE, '#ebd2a7', '#5a4a42'][p[`${pre}Neck`]] || MAPLE;
@@ -2053,7 +2061,13 @@ function stringed(p, bass, detail = 1) {
         b.add(roundNeck(wide, end, ease, high, deep, 12, 8, square), neckWood, finish);
         b.add(roundNeck(wide, ease, top - HEAD_EASE, high, SHAFT_DEEP), neckWood, finish); // この先は curveHead でヘッドまでつなぐ
       } else {
-        b.add(roundNeck(wide, base, join, high, HEAD_BACK), neckWood, finish);
+        if (lp) { // ヒール: 付け根に向かって胴の裏の高さまで厚く、角ばった断面になる。ネックの角度で下がる分は引いておく
+          const full = high + rim - Math.tan(LP_ANGLE) * (joint - foot);
+          const deep = (y) => HEAD_BACK + (full - HEAD_BACK) * Math.max(0, 1 - (y - joint) / LP_HEEL) ** 2.4;
+          b.add(roundNeck(wide, base, joint, high, HEAD_BACK), neckWood, finish);
+          const rows = [joint - 0.001, ...Array.from({ length: 15 }, (_, i) => joint + LP_HEEL * (i + 1) / 15), joint + LP_HEEL * 1.3, join];
+          b.add(roundNeck(wide, joint, join, high, deep, 12, rows, (y) => 0.7 * smooth(1 - (y - joint) / 0.04)), neckWood, finish);
+        } else b.add(roundNeck(wide, base, join, high, HEAD_BACK), neckWood, finish);
         const flat = (y) => 0.8 * smooth((y - top + 0.025) / 0.025); // ヘッドの平らな裏へ、先だけ角を立てる
         b.add(roundNeck(wide, join, top, high, () => HEAD_BACK, 12, 6, flat), neckWood, finish);
         // ヘッドの下の端の丸みが溝に見えないように、少し重ねる
@@ -2148,23 +2162,17 @@ function stringed(p, bass, detail = 1) {
     b.add(g, '#f4efe2', { finish: 'metal' });
   }
   headStrings(b, posts, { top, front, oneSide: own?.oneSide, xs });
-  const joint = lp ? Math.max(...[-width / 2, 0, width / 2].flatMap((x) => spans(poly, 0, x).slice(-1))) : 0; // 胴がネックの付け根で一番上まで来る高さ
   if (lp) {
     const knee = 0.035; // この幅の曲線で、ネックの裏からヘッドの裏へ曲げる
     const bend = (d) => (d >= knee ? d : d <= -knee ? 0 : (d + knee) ** 2 / (4 * knee));
     const lean = (y, z = front) => {
       const back = Math.max(0, Math.min(1, (front - z) / 0.012));
-      return Math.tan(4.5 * PI / 180) * Math.max(0, y - pivot) + Math.tan(13 * PI / 180) * lerp(Math.max(0, y - top), bend(y - top), back);
+      return Math.tan(LP_ANGLE) * Math.max(0, y - pivot) + Math.tan(13 * PI / 180) * lerp(Math.max(0, y - top), bend(y - top), back);
     };
-    // ヒール: 付け根に向かって胴の裏の高さまで厚くなる。角度で下がる分は引いておく
-    const high = front + 0.015 - BOARD_DEEP;
-    const full = high + rim - lean(joint);
-    const deep = (y) => HEAD_BACK + (full - HEAD_BACK) * Math.max(0, 1 - (y - joint) / 0.07) ** 2.4;
-    b.add(roundNeck((y) => neckAt(y) + 0.0006, joint - 0.001, joint + 0.07, high - 0.0002, deep, 12, 10), neckWood, { finish: 'body' });
     b.shift(neckFrom, lean);
   }
   if (p.real) backDetails(b, { pre, shapeIndex: p[`${pre}Shape`], poly, body, rim, front, neckHalf: heelHalf ?? (real ? real.neck[1] * unit : width) / 2, color: edgeColor, metal, detail, contour: shaped, belly: carve?.belly, tint: backTint, backEdge });
-  if (lp) lesPaulBack(b, { poly, body, rim, front, neckHalf: neckAt(joint) / 2, joint, color: edgeColor, metal });
+  if (lp) lesPaulBack(b, { poly, body, rim, neckHalf: neckAt(joint) / 2, metal });
   const m = meshOf(b);
   const scale = bass ? BASS_SCALE : 1;
   if (bass) m.geometry.scale(scale, scale, 1);
