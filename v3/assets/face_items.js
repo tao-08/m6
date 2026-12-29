@@ -705,9 +705,15 @@ const BASSES = [
       pickups: [[-49, 103, 90, 46, 0, 'twin']],
       controlPath: 'M 91 78 C 91 70 97 67 105 68 C 130 75 143 110 143 145 C 143 195 100 233 72 233 C 62 233 58 227 61 219 C 66 205 101 190 101 140 C 101 110 91 98 91 78 Z',
       bridge: [-46, 195, 93, 57],
+      saddles: 211, // 弦を支える高さ
+      // リアルのブリッジ。写真の輪郭から起こした、下がすぼまる板と、下の端の厚い出っ張り
+      bridgeBase: 'M -41 195 L 41 195 C 45.5 195 47 198 47.4 203 C 48.2 208 48.6 213 48.2 218 C 47.2 226 45.6 233 44 241 L -44 241 C -45.6 233 -47.2 226 -48.2 218 C -48.6 213 -48.2 208 -47.4 203 C -47 198 -45.5 195 -41 195 Z',
+      bridgeLip: 'M -44.6 238 L 44.6 238 L 44.8 243 C 44.6 246.5 42.8 247.8 39 248.6 C 26 251 13 252 0 252 C -13 252 -26 251 -39 248.6 C -42.8 247.8 -44.6 246.5 -44.8 243 Z',
+      bridgePosts: [42, 210], // 両端の丸い柱の位置
       jackPlate: [115, 225], // 胴の横の四角いジャックプレート
       knobs: [[108, 90, 10], [122, 135, 10], [111, 180, 10], [80, 216, 10]],
       knobColor: '#8e9197',
+      knobDome: 8.6, // リアルは、上が丸い金属の筒のつまみ（半径）
       frets: 22,
       marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
       ...SR_HEAD,
@@ -2756,6 +2762,7 @@ function explorerBack(b, { body, rim, metal }) {
 const KNOBS = {
   skirt: [[1.18, 0], [1.18, 0.0028], [0.9, 0.0046], [0.8, 0.0152], [0.68, 0.0176], [0, 0.018]],
   hat: [[1.12, 0], [1.14, 0.002], [0.88, 0.0052], [0.76, 0.0105], [0.84, 0.0162], [0.7, 0.018], [0, 0.018]],
+  dome: [[1, 0], [1, 0.014], [0.985, 0.0152], [0.94, 0.0162], [0.86, 0.0168], [0.6, 0.0174], [0.3, 0.0177], [0, 0.0178]],
   knurled: [[1, 0], [1, 0.0022], [0.98, 0.0036], [0.98, 0.0148], [0.86, 0.0176], [0, 0.018]],
 };
 function realKnob(b, { kind, x, y, z, r, size, color, cap, line }) {
@@ -2771,6 +2778,7 @@ function realKnob(b, { kind, x, y, z, r, size, color, cap, line }) {
     g.computeVertexNormals();
   }
   b.add(g.rotateX(PI / 2).translate(x, y, z), color);
+  if (kind === 'dome') return;
   const top = z + 0.0182;
   b.add(circle(r * Math.min(size, 0.66), x, y, top, 24), cap);
   if (line) b.add(new THREE.PlaneGeometry(r * 0.1, r * 0.55).translate(0, r * 0.3, 0).rotateZ(0.5).translate(x, y, top + 0.0004), line);
@@ -3009,12 +3017,27 @@ function detailedBridge(b, kind, c, p, at) {
     const w = s ? s.w : span + 0.03;
     const top = Math.max(s ? s.y + s.h / 2 : y, y + 0.012);
     const low = Math.min(s ? s.y - s.h / 2 : y, y - 0.028);
-    const wall = low + (heavy ? 0.0085 : 0.0024); // 後ろの立ち上がりの手前の面
-    t.plate(w, top - low, heavy ? 0.005 : 0.003, 0, (top + low) / 2, f, f + 0.009);
-    if (heavy) {
+    const wall = c?.bridgeLip ? -238 * c.scale / 1000 : low + (heavy ? 0.0085 : 0.0024); // 後ろの立ち上がりの手前の面
+    const own = c?.bridgeBase ? c.scale / 1000 : 0; // 板の輪郭があるブリッジ（スティングレイ）
+    if (own) {
+      const slab = (d, high, bevel) => t.add(smoothNormals(new THREE.ExtrudeGeometry(curveShape(d, c.scale), { depth: high - bevel, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 4, curveSegments: 16 }).translate(0, 0, f)));
+      slab(c.bridgeBase, 0.009, 0.0008);
+      slab(c.bridgeLip, 0.0178, 0.0018);
+      const [px, py] = c.bridgePosts.map((v) => v * own);
+      for (const side of [-1, 1]) {
+        t.stud(0.0041, side * px, -py, f + 0.009, f + 0.0205, metal, 20);
+        t.dot(0.0015, side * px, -py, f + 0.0207, DARK);
+      }
+      for (let i = 1; i < strings; i++) { // 弦の間で板を留めるネジ
+        const x = (xs[i - 1] + xs[i]) / 2;
+        t.stud(0.0031, x, -232.5 * own, f + 0.009, f + 0.0102, brass, 16);
+        for (const [cw, ch] of [[0.0034, 0.0008], [0.0008, 0.0034]]) t.block(cw, ch, x, -232.5 * own, f + 0.0102, f + 0.0104, darker(brass, 0.6));
+      }
+    } else t.plate(w, top - low, heavy ? 0.005 : 0.003, 0, (top + low) / 2, f, f + 0.009);
+    if (heavy && !own) {
       t.block(w - 0.004, 0.0045, 0, wall - 0.00225, f + 0.009, f + 0.0172);
       t.barX(0.0041, w - 0.004, 0, wall - 0.0044, f + 0.0131, metal, 16); // 丸く下りる後ろの面
-    } else t.block(w - 0.003, 0.0024, 0, low + 0.0012, f + 0.009, f + 0.0175);
+    } else if (!own) t.block(w - 0.003, 0.0024, 0, low + 0.0012, f + 0.009, f + 0.0175);
     const wide = heavy ? Math.min(step * 0.86, 0.0185) : Math.min(step * 0.8, 0.0165);
     return xs.map((x, i) => {
       const yi = y + [-0.003, -0.0015, 0, 0.0012, 0.002][i];
@@ -3029,7 +3052,7 @@ function detailedBridge(b, kind, c, p, at) {
       for (const d of [-0.36, 0.36]) t.stud(0.0013, x + d * wide, yi - (square ? 0.005 : 0), f + 0.0195, f + (square ? 0.0212 : 0.0238), t.dim(0.3), 8);
       t.screw(x + aside, yi - (square ? 0.011 : 0.0055), wall + (heavy ? 0.0008 : -0.0032), f + 0.013);
       t.barY(0.001, 0.006, x + aside, yi + 0.008, f + 0.013, t.dim(0.15));
-      if (heavy && !square) { // 板の穴へ落ちて、胴の裏へ抜ける
+      if (heavy && !square && !own) { // 板の穴へ落ちて、胴の裏へ抜ける
         const hole = Math.max(yi - 0.0155, wall + 0.0035);
         t.stud(0.0036, x, hole, f + 0.009, f + 0.0094, t.dim(0.15), 14);
         t.dot(0.0026, x, hole, f + 0.0096, DARK);
@@ -3813,6 +3836,11 @@ function stringed(p, bass, detail = 1) {
     knobSpans.push([knobFrom, overGuard(x, y) ? guardLift : archAt(x, y)]);
     const lower = () => { if (p.real) { const d = knobDrop(x, y); b.shift(knobFrom, () => d); } };
     if (p.real && detail > 1) { // 実物の形。ストラトは裾の広い樹脂、色の指定が無いものは刻みの付いた金属、ほかは帽子の形
+      if (c?.knobDome) {
+        realKnob(b, { kind: 'dome', x, y, z: front + 0.013, r: c.knobDome * u, color: metal });
+        lower();
+        continue;
+      }
       const hex = (look ? c.knobColor : c?.knobColor) || metal;
       const kind = hex === metal ? 'knurled' : !bass && p.gtShape === 0 ? 'skirt' : 'hat';
       const cap = look ? (look.top === 'metal' ? darker(metal, 0.18) : look.top) : c?.knobTop ? metal : DARK;
