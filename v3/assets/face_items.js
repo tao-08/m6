@@ -4356,8 +4356,8 @@ function drawPickup(b, p, { kind, x, y, turn, ring, side }, { front, metal, deta
   const row = (dy, z) => { for (let i = 0; i < 6; i++) dot((i - 2.5) * w * 0.128, dy, z); };
   if (ring) pickupRing(b, x, y, kind === 'p90' ? 0.098 : 0.09, ring.h, front + 0.004, ring.color, screws, metal);
   if (kind === 'single' && covered) { // 金属のカバーは、磁石の見えない筒形（リップスティック）
-    b.add(coverPlate(w, h, h / 2 - 0.0005, 0.0075, 0.0025, 0.003, x, y, front + 0.008, turn), darker(metal, 0.18)); // 縁を丸め、上を少し膨らませる
-    b.add(coverPlate(w - 0.004, h - 0.005, h / 2 - 0.003, 0.0014, 0, 0.003, x, y, front + 0.018, turn), metal);
+    b.add(coverPlate(w, h, h / 2 - 0.0005, 0.0075, 0.0025, 0.002, x, y, front + 0.008, turn), darker(metal, 0.18)); // 縁を丸め、上を少し膨らませる
+    b.add(coverPlate(w - 0.004, h - 0.005, h / 2 - 0.003, 0.0014, 0, 0.002, x, y, front + 0.018, turn), metal);
   } else if (kind === 'single') {
     b.add(roundPlate(w, h, h / 2 - 0.0005, 0.008, x, y, front + 0.008, turn), hex);
     for (let i = 0; i < 6; i++) {
