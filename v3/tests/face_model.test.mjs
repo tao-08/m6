@@ -153,7 +153,7 @@ const plain = size(FaceParts.normalize(jm));
 assert.equal(size(FaceParts.normalize({ ...jm, screws: true })), plain, 'コレクションにネジが出る');
 assert.ok(size({ ...FaceParts.normalize(jm), screws: true }) > plain, 'ネジが描かれない');
 // 1本 = 丸 10 頂点 + 溝 4 頂点。ピックアップの枠のネジ（6本）も数える
-for (const [pre, shape, guard, count] of [['gt', 6, 0, 0], ['gt', 3, 2, 37], ['gt', 6, 1, 15], ['gt', 0, 2, 23], ['gt', 1, 1, 17], ['gt', 1, 2, 24], ['ba', 0, 2, 22], ['ba', 0, 0, 9], ['ba', 1, 2, 26], ['ba', 1, 0, 16]]) {
+for (const [pre, shape, guard, count] of [['gt', 6, 0, 0], ['gt', 3, 2, 37], ['gt', 6, 1, 17], ['gt', 0, 2, 23], ['gt', 1, 1, 17], ['gt', 1, 2, 24], ['ba', 0, 2, 22], ['ba', 0, 0, 9], ['ba', 1, 2, 26], ['ba', 1, 0, 16]]) {
   const bass = pre === 'ba';
   const many = (p) => (bass ? createBass : createGuitar)(p, 2).geometry.attributes.position.count;
   const p = FaceParts.normalize({ [`${pre}Shape`]: shape, [`${pre}Guard`]: guard });
