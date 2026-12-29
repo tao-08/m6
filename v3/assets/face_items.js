@@ -1970,18 +1970,6 @@ function strapButton(b, x, y, z, metal) {
   disc(0.0072, 0.0085, 0.0035, 0.0085, metal);
 }
 
-/** SG の裏: ネックの付け根を胴の裏の高さまで厚くする半円形のヒールと、そのすぐ下のストラップピン */
-function sgBack(b, { poly, rim, front, neckAt, neckWood, neckFinish, metal }) {
-  const joint = Math.max(...[-0.015, 0, 0.015].flatMap((x) => spans(poly, 0, x).slice(-1))); // 胴がネックの付け根で一番上まで来る高さ
-  const half = neckAt(joint) / 2 - 0.0005;
-  const cap = new THREE.Shape().moveTo(-half, joint - 0.006).lineTo(half, joint - 0.006).lineTo(half, joint + 0.006)
-    .bezierCurveTo(half, joint + 0.028, half * 0.55, joint + 0.038, 0, joint + 0.038)
-    .bezierCurveTo(-half * 0.55, joint + 0.038, -half, joint + 0.028, -half, joint + 0.006);
-  const under = front + 0.015 - BOARD_DEEP; // 指板の下の面
-  b.add(new THREE.ExtrudeGeometry(cap, { depth: under + rim, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -rim), neckWood, { finish: neckFinish });
-  strapButton(b, 0, joint - 0.026, -rim, metal);
-}
-
 /** レブスターの裏: 低い弦の反対側の下にある大きいふたと、上の角のストラップピン */
 function revstarBack(b, { body, rim, metal }) {
   const u = body.curves.scale / 1000;
@@ -2648,7 +2636,7 @@ function stringed(p, bass, detail = 1) {
   }
   if (c?.whammy && p.gtArm) b.add(tube(c.whammy.map(([x, y], i) => V(x * u, -y * u, front + [0.02, 0.031, 0.034, 0.036][i])), 0.0036, false, detail > 1 ? 14 : 6), metal);
   // ネックと指板
-  const setHeel = lp || (p.real && !bass && [5, 7, 8].includes(p.gtShape)); // 胴の裏の高さまでネックがなだらかに厚くなる形（レスポール、ES-335、V、エクスプローラー）
+  const setHeel = lp || (p.real && !bass && [5, 6, 7, 8].includes(p.gtShape)); // 胴の裏の高さまでネックがなだらかに厚くなる形（レスポール、ES-335、SG、V、エクスプローラー）
   const neckSlope = setHeel ? Math.tan((NECK_ANGLES[p.gtShape] || 0) * PI / 180) : 0;
   const joint = setHeel ? Math.max(...[-0.015, 0, 0.015].flatMap((x) => spans(poly, 0, x).slice(-1))) : 0; // 胴がネックの付け根で一番上まで来る高さ
   const neckFrom = b.size();
@@ -2691,11 +2679,17 @@ function stringed(p, bass, detail = 1) {
         b.add(roundNeck(wide, ease, top - HEAD_EASE, high, SHAFT_DEEP), neckWood, finish); // この先は curveHead でヘッドまでつなぐ
       } else {
         if (setHeel) { // ヒール: 付け根に向かって胴の裏の高さまで厚く、角ばった断面になる。ネックの角度で下がる分は引いておく
+          // レスポールのほかは、胴の裏の丸い縁がネックより出っ張らないように、縁の分だけ先まで厚いままにする
+          const lip = lp ? 0 : flare;
           const full = high + rim - neckSlope * (joint - foot);
-          const deep = (y) => HEAD_BACK + (full - HEAD_BACK) * Math.max(0, 1 - (y - joint) / LP_HEEL) ** 2.4;
-          b.add(roundNeck(wide, Math.min(base, foot), joint, high, HEAD_BACK), neckWood, finish);
-          const rows = [joint - 0.001, ...Array.from({ length: 15 }, (_, i) => joint + LP_HEEL * (i + 1) / 15), joint + LP_HEEL * 1.3, join];
-          b.add(roundNeck(wide, joint, join, high, deep, 12, rows, (y) => 0.7 * smooth(1 - (y - joint) / 0.04)), neckWood, finish);
+          // 胴の裏の面と重なってちらつかないように、胴の中はわずかに浅く、胴の外はわずかに深くする
+          const skim = (y) => (lp ? 0 : lerp(-0.0003, 0.0002, smooth((y - joint) / 0.001)));
+          const deep = (y) => HEAD_BACK + (full + skim(y) - HEAD_BACK) * Math.max(0, 1 - Math.max(0, y - joint - lip) / LP_HEEL) ** 2.4;
+          // 付け根が斜めの形は、低いほうの角まで厚くして段を作らない
+          const low = lp ? joint - 0.001 : Math.max(joint - 0.02, Math.min(...[-1, 1].map((s) => spans(poly, 0, s * wide(joint) * 0.48).at(-1) ?? joint))) - 0.001;
+          b.add(roundNeck(wide, Math.min(base, foot), low, high, HEAD_BACK), neckWood, finish);
+          const rows = [low, joint, joint + 0.001, joint + lip, ...Array.from({ length: 15 }, (_, i) => joint + lip + LP_HEEL * (i + 1) / 15), joint + lip + LP_HEEL * 1.3, join];
+          b.add(roundNeck(wide, low, join, high, deep, 12, rows, (y) => (lp ? 0.7 : 1) * smooth(1 - (y - joint - lip) / 0.04)), neckWood, finish);
         } else b.add(roundNeck(wide, Math.min(base, foot), join, high, HEAD_BACK), neckWood, finish); // 指板の端まで木を通して、下を空けない
         const flat = (y) => 0.8 * smooth((y - top + 0.025) / 0.025); // ヘッドの平らな裏へ、先だけ角を立てる
         b.add(roundNeck(wide, join, top, high, () => HEAD_BACK, 12, 6, flat), neckWood, finish);
@@ -2803,9 +2797,8 @@ function stringed(p, bass, detail = 1) {
   }
   if (p.real) backDetails(b, { skin: woodSkin('body', age), pre, shapeIndex: p[`${pre}Shape`], poly, body, rim, front, neckHalf: heelHalf ?? (real ? real.neck[1] * unit : width) / 2, color: edgeColor, metal, detail, contour: shaped, belly: carve?.belly, tint: backTint, backEdge });
   if (lp) lesPaulBack(b, { poly, body, rim, neckHalf: neckAt(joint) / 2, metal });
-  if (p.real && !bass && p.gtShape === 6) sgBack(b, { poly, rim, front, neckAt, neckWood, neckFinish, metal });
   if (p.real && !bass && p.gtShape === 11) revstarBack(b, { body, rim, metal });
-  if (setHeel && !lp) strapButton(b, 0, joint - 0.022, -rim, metal); // ES-335、V、エクスプローラーは付け根のすぐ下
+  if (setHeel && !lp) strapButton(b, 0, joint - 0.022, -rim, metal); // ES-335、SG、V、エクスプローラーは付け根のすぐ下
   if (p.real && !bass && p.gtShape === 8) explorerBack(b, { body, rim, metal });
   const m = meshOf(b);
   const scale = bass ? BASS_SCALE : 1;
