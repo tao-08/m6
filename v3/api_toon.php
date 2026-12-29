@@ -42,9 +42,10 @@ try {
             if ($points === null) {
                 fail(400, 'ポイントを記録できませんでした');
             }
+            $diff = isset($body['diff']) && is_numeric($body['diff']) ? max(0.0, min(100.0, (float)$body['diff'])) : 0.0;
             $pdo->beginTransaction(); // 失敗したら例外になり、開始の記録は残る
             toon_add($pdo, $userId, $points);
-            $abby = casino_reward($pdo, $userId, 'toon', casino_typical('toon', $_SESSION['toon']['level']));
+            $abby = casino_reward($pdo, $userId, 'toon', casino_toon_pt($_SESSION['toon']['level'], $diff));
             $pdo->commit();
             unset($_SESSION['toon']); // 同じ人の通信はセッションのロックで1つずつ進むので、二重には足されない
             api_ok(['points' => $points] + toon_rankings($pdo, $userId) + casino_abby($abby));

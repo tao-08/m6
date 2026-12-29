@@ -93,11 +93,11 @@ export function createPoints({ root, result }) {
       clear();
       game = post({ action: 'start', level }).catch(() => null);
     },
-    async win() {
+    async win(diff = 0) {
       const mine = game;
       let text, abby;
       try {
-        const data = await post({ action: 'win', game: (await mine)?.game });
+        const data = await post({ action: 'win', game: (await mine)?.game, diff });
         text = `+${data.points}P 月間 ${data.month_mine.rank}位`;
         abby = data.abby;
       } catch { text = 'ポイントを記録できませんでした'; }

@@ -33,18 +33,18 @@ const CASINO_GAMES = [
     'block' => ['name' => 'ブロックパズル', 'href' => 'block', 'rate' => 0.18, 'pt' => '1', 'abby' => '0.18'],
     'intro' => ['name' => 'イントロクイズ', 'href' => 'intro', 'rate' => 0.3, 'pt' => '1', 'abby' => '0.3'],
     'mines' => ['name' => 'マフスイーパー', 'href' => 'mines', 'rate' => 1, 'pt' => null, 'label' => 'クリアで ', 'abby' => '1,320〜62,857'], // 点数 = casino_mines_pt
-    'reversi' => ['name' => 'リバーシ', 'href' => 'reversi', 'rate' => 1, 'pt' => null, 'label' => '勝ちで ', 'abby' => '2,000〜15,000'], // 点数 = casino_reversi_pt
-    'nanpure' => ['name' => 'ナンプレ', 'href' => 'nanpure', 'rate' => 1, 'pt' => null, 'label' => 'クリアで ', 'abby' => '800〜65,323'], // 点数 = nanpure_score
-    'billiards' => ['name' => 'ビリヤード', 'href' => 'billiards', 'rate' => 1, 'pt' => null, 'label' => '勝ちで ', 'abby' => '1,100〜12,375', 'tip' => '打数が少ないほど多い'], // 点数 = casino_billiards_pt
+    'reversi' => ['name' => 'リバーシ', 'href' => 'reversi', 'rate' => 1, 'pt' => null, 'label' => '勝利で ', 'abby' => '2,000〜15,000'], // 点数 = casino_reversi_pt
+    'nanpure' => ['name' => 'ナンプレ', 'href' => 'nanpure', 'rate' => 1, 'pt' => null, 'label' => 'クリアで ', 'abby' => '800〜158,824'], // 点数 = nanpure_score
+    'billiards' => ['name' => 'ビリヤード', 'href' => 'billiards', 'rate' => 1, 'pt' => null, 'label' => '勝利で ', 'abby' => '1,100〜12,375', 'tip' => '打数が少ないほど多い'], // 点数 = casino_billiards_pt
     'daifugo' => ['name' => '大富豪', 'href' => 'daifugo', 'rate' => 3, 'pt' => '1', 'abby' => '3'],
     'gakkiya' => ['name' => '楽器屋バイト', 'href' => 'gakkiya', 'rate' => 1, 'pt' => null, 'abby' => '900〜11,000'], // 点数 = GKY_ABBY を強さに合わせた額
-    'toon' => ['name' => 'スプラッシュトゥーン', 'href' => 'music_toon', 'rate' => 1, 'pt' => null, 'label' => '勝ちで ', 'abby' => '1,760〜6,600'], // 点数 = casino_typical。勝ちだけ
+    'toon' => ['name' => 'スプラッシュトゥーン', 'href' => 'music_toon', 'rate' => 1, 'pt' => null, 'label' => '勝利で ', 'abby' => '2,100〜60,000', 'tip' => '面積差0.1%ごとに+10〜40'], // 点数 = casino_toon_pt。勝ちだけ
     'crane' => ['name' => 'クレーンゲーム', 'href' => 'crane', 'rate' => 5, 'pt' => '1', 'abby' => '5'],
 ];
 
 const CASINO_PER_MIN = 1100;
 /** ゲーム1回の想定時間（分）。実際の時間は admin_playtime.php で見る */
-const CASINO_MINUTES = ['block' => 5, 'intro' => 1.5, 'mines' => [1 => 1.5, 2 => 5, 3 => 10], 'nanpure' => [1 => 2, 2 => 3, 3 => 6, 4 => 10, 5 => 15], 'reversi' => 3, 'billiards' => 3, 'daifugo' => 4, 'gakkiya' => 3.5, 'toon' => 2];
+const CASINO_MINUTES = ['block' => 5, 'intro' => 1.5, 'mines' => [1 => 1.5, 2 => 5, 3 => 10], 'nanpure' => [1 => 2, 2 => 3, 3 => 6, 4 => 10, 5 => 15, 6 => 25], 'reversi' => 3, 'billiards' => 3, 'daifugo' => 4, 'gakkiya' => 3.5, 'toon' => 2];
 /** 強さの倍率。無いゲーム・強さは 1 */
 const CASINO_MULT = [
     'mines' => [1 => 0.8, 2 => 1, 3 => 3],
@@ -59,6 +59,16 @@ function casino_typical(string $game, int|string $level = ''): int
 {
     $min = CASINO_MINUTES[$game];
     return (int)round(CASINO_PER_MIN * (is_array($min) ? $min[$level] : $min) * (CASINO_MULT[$game][$level] ?? 1));
+}
+
+const CASINO_TOON_ABBY = ['easy' => 2100, 'normal' => 3700, 'hard' => 7000, 'max' => 50000];
+const CASINO_TOON_BONUS_PER_TENTH = ['easy' => 10, 'normal' => 20, 'hard' => 30, 'max' => 40]; // 相手を上回った面積 0.1% ごとの加算アビー
+
+/** スプラッシュトゥーンの勝ちの額。基本額に、相手を上回った面積 0.1% ごとの加算アビーを足す */
+function casino_toon_pt(string $level, float $diffPct = 0.0): int
+{
+    $tenths = (int)floor(max(0.0, min(100.0, $diffPct)) * 10 + 1e-7);
+    return CASINO_TOON_ABBY[$level] + $tenths * CASINO_TOON_BONUS_PER_TENTH[$level];
 }
 
 /** リバーシの勝ちの額。石の差の影響は小さくしてある（20石差で casino_typical と同じ） */
@@ -188,15 +198,34 @@ function casino_is_bet(mixed $bet): bool
 
 /* ---------- スロット ---------- */
 
-function casino_slot_spin(): array
+const CASINO_SLOT_HIGH_WINDOW = 1200; // スイカ以上の倍率を切り替える間隔（20分）
+const CASINO_SLOT_HIGH_LOW = ['cherry', 'lemon']; // これ以外の絵柄（スイカ以上）に倍率を掛ける
+
+/** 現在の 20 分枠でのスイカ以上の当選倍率（1 が 60%、1.5・2・5・8 が各 10%） */
+function casino_slot_high_mult(?int $now = null): float
+{
+    $bucket = intdiv($now ?? time(), CASINO_SLOT_HIGH_WINDOW);
+    $roll = (int)(sprintf('%u', crc32('casino_slot_high:' . $bucket)) % 10);
+    return match ($roll) {
+        6 => 1.5,
+        7 => 2.0,
+        8 => 5.0,
+        9 => 8.0,
+        default => 1.0,
+    };
+}
+
+function casino_slot_spin(?int $now = null): array
 {
     // 先に当たりを抽選してから、その結果になる絵柄を並べる
+    $mult = casino_slot_high_mult($now);
     $r = random_int(0, 99999);
     foreach (CASINO_SLOT as $id => [$hits]) {
-        if ($r < $hits) {
+        $w = in_array($id, CASINO_SLOT_HIGH_LOW, true) ? $hits : (int)round($hits * $mult);
+        if ($r < $w) {
             return [$id, $id, $id];
         }
-        $r -= $hits;
+        $r -= $w;
     }
     $ids = array_keys(CASINO_SLOT);
     if ($r < CASINO_SLOT_CHERRY2) {
@@ -635,6 +664,7 @@ function casino_level_range(string $game, int|string $level): array
         'mines' => [casino_typical($game, $level), casino_mines_pt($level, CASINO_BEST_SECONDS)],
         'reversi' => [casino_reversi_pt($level, 1), casino_reversi_pt($level, 64)],
         'billiards' => [casino_billiards_pt($level, 24), casino_billiards_pt($level, 4)],
+        'toon' => [casino_toon_pt((string)$level, 0.0), casino_toon_pt((string)$level, 25.0)],
         default => [casino_typical($game, $level), casino_typical($game, $level)],
     };
 }

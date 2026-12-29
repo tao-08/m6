@@ -818,8 +818,9 @@ function finish() {
     $('again').before(window.cpuMatch('toon', cpuLevel, winner === 1 ? 'win' : winner === 2 ? 'lose' : 'draw', `${Math.round(a * 100)}%-${Math.round(b * 100)}%`));
   }
   if (state.result.winner === 1) {
-    if (sync) points?.reward(room.claim());
-    else points?.win();
+    const diff = Math.max(0, (state.result.a - state.result.b) * 100);
+    if (sync) points?.reward(room.claim(diff));
+    else points?.win(diff);
   }
   stageShow.end(state);
 }
