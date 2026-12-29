@@ -170,9 +170,35 @@ vec2 ageWorn(vec3 p, vec3 n) {
   return vec2(wood, (1.0 - smoothstep(0.0008, 0.0026, d)) * (1.0 - wood));
 #endif
 }`;
-/** マーブル模様のピックガード。流した絵の具のような筋。1 白とグレー, 2 赤紫 */
+/** マーブル模様のピックガード。流した絵の具のような筋。1 白とグレー, 2 赤紫, 3 ホワイトパール（貝のような、向きのそろわない細い筋の入ったかけら） */
+export const MARBLE_KINDS = { 16: 1, 17: 2, 13: 3 }; // ピックガードの色の番号 → 模様
 const MARBLE = `
-vec3 marble(vec2 p, out float shine) {
+#if MARBLE_KIND == 3
+vec3 marble(vec2 p, vec3 look, out float shine) {
+  shine = 0.0;
+  vec2 q = p * vec2(125.0, 105.0);
+  q += 1.5 * vec2(gCloud(p * 70.0), gCloud(p * 70.0 + 19.0)) + 0.35 * vec2(gNoise(p * 420.0), gNoise(p * 420.0 + 27.0));
+  vec2 c = floor(q), at = vec2(0.0), id = vec2(0.0);
+  float near = 9.0, next = 9.0;
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+    vec2 k = c + vec2(float(i), float(j)), r = q - k - vec2(gHash(k + 1.0), gHash(k + 5.0));
+    float turn = gHash(k + 8.0) * 3.1416, d = length(vec2(dot(r, vec2(cos(turn), sin(turn))) * 0.6, dot(r, vec2(-sin(turn), cos(turn))) * 1.25)) + 0.25 * gHash(k + 3.0);
+    if (d < near) { next = near; near = d; at = r; id = k; } else next = min(next, d);
+  }
+  // かけらごとに筋の向きが違い、その向きと見る角度で明るさが変わる
+  float turn = gHash(id + 8.0) * 3.1416 + 0.5 * (gNoise(q * 1.3) - 0.5);
+  vec2 dir = vec2(cos(turn), sin(turn));
+  float across = dot(at, vec2(-dir.y, dir.x)), sway = gNoise(vec2(dot(at, dir) * 1.6, across * 2.0) + id);
+  float line = mix(gNoise(vec2(across * 16.0 + sway * 3.0, dot(at, dir) * 1.2) + id * 3.0), 0.5, smoothstep(0.4, 1.1, fwidth(q.x) * 16.0));
+  float tilt = dot(look.xy, vec2(-dir.y, dir.x));
+  float glow = 0.5 + 0.5 * sin(tilt * 7.0 + gHash(id + 11.0) * 6.2832 + (sway - 0.5) * 2.6 + across * 1.8);
+  float light = clamp(0.12 + 0.66 * glow + 0.62 * (line - 0.5) + 0.16 * (gHash(id + 17.0) - 0.5), 0.0, 1.0);
+  vec3 c3 = mix(vec3(0.36, 0.38, 0.40), vec3(0.88, 0.88, 0.865), smoothstep(-0.1, 1.0, light));
+  c3 *= mix(vec3(1.0), gHash(id + 14.0) > 0.5 ? vec3(1.0, 0.985, 0.95) : vec3(0.96, 0.985, 1.0), 0.8);
+  return c3 * (1.0 - 0.1 * (1.0 - smoothstep(0.0, 0.10, next - near)));
+}
+#else
+vec3 marble(vec2 p, vec3 look, out float shine) {
   vec2 q = vec2(p.x * 44.0 + p.y * 9.0, p.y * 20.0);
   q += 2.2 * vec2(gCloud(q * 0.6), gCloud(q * 0.6 + 23.0));
   q += 1.5 * vec2(gCloud(q * 1.4 + 9.0), gCloud(q * 1.4 + 51.0));
@@ -185,7 +211,8 @@ vec3 marble(vec2 p, out float shine) {
   vec3 c = mix(vec3(0.022, 0.004, 0.014), vec3(0.17, 0.018, 0.075), smoothstep(0.36, 0.56, flow));
   return mix(c, vec3(0.42, 0.13, 0.27), 0.5 * smoothstep(0.75, 1.0, vein) * smoothstep(0.42, 0.6, flow));
 #endif
-}`;
+}
+#endif`;
 
 /** ステッカーの絵が覆う胴の範囲（m）。中心 [x, y] と一辺 */
 export const STICKER_AREA = { x: 0, y: 0, size: 0.6 };
@@ -213,7 +240,7 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0 }, 
   if (dot(face, look) < 0.0) face = -face; // 裏の面にも表向きの法線を持つ胴がある。見えている側に向ける
 #if MARBLE_KIND > 0
   float shine;
-  diffuseColor.rgb = marble(vWood.xy, shine) * (0.85 + 0.35 * shine * (0.5 + 0.5 * sin(look.y * 5.0 + look.x * 4.0 + vWood.y * 60.0)));
+  diffuseColor.rgb = marble(vWood.xy, look, shine) * (MARBLE_KIND == 3 ? 1.0 : 0.85 + 0.35 * shine * (0.5 + 0.5 * sin(look.y * 5.0 + look.x * 4.0 + vWood.y * 60.0)));
 #endif
 #if GRAIN_KIND > 5
   float tilt = look.y * 1.6 + look.x;
@@ -282,8 +309,8 @@ export function toonSkins(base, stickers) {
   const make = (name) => {
     const [part, spec] = name.split(':');
     if (name === 'guard:18') return Object.assign(base.clone(), { side: THREE.FrontSide, transparent: true, opacity: 0.45, depthWrite: false });
-    if (part === 'guard') return surface(base.clone(), { marble: spec ? Number(spec) - 15 : 0 }, stickers);
-    if (part === 'body' || part === 'pearl' || spec) {
+    if (part === 'guard') return surface(base.clone(), { marble: MARBLE_KINDS[spec] ?? 0 }, stickers);
+    if (part === 'body' || spec) {
       const [kind, depth, age] = (spec || '0-1-0').split('-').map(Number);
       return surface(base.clone(), { kind, depth, age }, stickers);
     }

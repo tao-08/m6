@@ -1000,9 +1000,9 @@ const marble = (index) => {
   };
 };
 /** ホワイトパール: 大きさのそろわないかけら。いちばん近い点の色で塗り分ける */
-const FLAKES = ['#f8f7f4', '#d6d9de', '#dbe6f0', '#f2dce0', '#eceae6', '#ffffff'];
+const FLAKES = ['#f4f4f1', '#cfd2d4', '#e2e5e6', '#dcdad5', '#ebebe8', '#ffffff'];
 function pearl(x, y) {
-  const size = 0.022;
+  const size = 0.016;
   const gx = Math.floor(x / size);
   const gy = Math.floor(y / size);
   const noise = (a, b, n) => { const v = Math.sin(a * 127.1 + b * 311.7 + n * 74.7) * 43758.5453; return v - Math.floor(v); };
@@ -1796,7 +1796,7 @@ function stringed(p, bass, detail = 1) {
   const guardFrom = b.size();
   if (guard) {
     const guardIdx = p[`${pre}GuardColor`];
-    const guardSkin = guardIdx > 15 ? `guard:${guardIdx}` : guardPaint === metal ? 'metal' : 'guard';
+    const guardSkin = guardIdx > 15 || (skins && guardIdx === PEARL) ? `guard:${guardIdx}` : guardPaint === metal ? 'metal' : 'guard';
     const seen = `#${new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.3).getHexString()}`; // デフォルメの透明アクリル。胴の色を淡くする
     // 曲線の形の大・小は絵の曲線のまま使う。ほかは点を胴の内側へ寄せる
     const curve = body.curves && (guard === 2 ? body.curves.guardLarge : guard === 1 ? body.curves.guardSmall : null);
@@ -1806,10 +1806,10 @@ function stringed(p, bass, detail = 1) {
     // 模様と縁の線は、板の面から少し浮かせる（離れて見てもちらつかないように）
     const rimline = () => shape.getPoints(detail > 1 ? 12 : 6).map((v) => [v.x, v.y]);
     guardArea = rimline();
-    const pattern = { [TORTOISE]: tortoise, [TORTOISE_PLAIN]: tortoise, [PEARL]: pearl, ...(skins ? {} : { 16: marble(16), 17: marble(17), ...(bursts ? { [CLEAR_GUARD]: (x, y) => burstAt(x, y).lerp(new THREE.Color('#ffffff'), 0.3) } : {}) }) }[guardIdx]; // 質感を分けたときは材質が描く
+    const pattern = { [TORTOISE]: tortoise, [TORTOISE_PLAIN]: tortoise, ...(skins ? {} : { [PEARL]: pearl, 16: marble(16), 17: marble(17), ...(bursts ? { [CLEAR_GUARD]: (x, y) => burstAt(x, y).lerp(new THREE.Color('#ffffff'), 0.3) } : {}) }) }[guardIdx]; // 質感を分けたときは材質が描く
     if (pattern) {
       const step = detail > 1 ? (pattern === tortoise ? 0.0028 : guardIdx === 16 || guardIdx === 17 ? 0.0036 : 0.0055) : 0.014;
-      topFace(b, shape.getPoints(detail > 1 ? 10 : 5).map((v) => [v.x, v.y]), step, () => front + 0.0114, pattern, guardIdx === PEARL ? 'pearl' : 'guard');
+      topFace(b, shape.getPoints(detail > 1 ? 10 : 5).map((v) => [v.x, v.y]), step, () => front + 0.0114, pattern, 'guard');
     }
     // ボディとピックガードが同色のとき（白同士・模様付きは除く）、SG や ES-335 と同様に白い縁取りを付ける
     const sameGuard = !pattern && guardIdx < 16 && guardPaint.toLowerCase() !== '#f4f2ee'

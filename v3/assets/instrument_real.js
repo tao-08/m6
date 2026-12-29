@@ -6,10 +6,10 @@
  *  影と毎フレームの描画は使わない（スマートフォンでも重くしない）。アビーコレクションでは読み込まない。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
-import { surface } from './instrument_surface.js';
+import { MARBLE_KINDS, surface } from './instrument_surface.js';
 
 /** 質感ごとの [粗さ, 金属らしさ] */
-const FINISHES = { body: [0.72, 0], metal: [0.2, 1], wood: [0.6, 0], plastic: [0.38, 0], matte: [1, 0], pearl: [0.22, 0.3], guard: [0.38, 0] };
+const FINISHES = { body: [0.72, 0], metal: [0.2, 1], wood: [0.6, 0], plastic: [0.38, 0], matte: [1, 0], guard: [0.38, 0] };
 const GLOSS = 0.04; // 胴の光沢がオンのときの粗さ
 
 /** 映り込む部屋の明るさ。上ほど明るい壁に、斜めの細長い照明 [中心, 太さの半分, 明るさ] を並べる */
@@ -47,11 +47,10 @@ export function createReal(renderer, stickers) {
   const materials = {};
   for (const [name, [roughness, metalness]] of Object.entries(FINISHES)) {
     const params = { vertexColors: true, side: THREE.DoubleSide, roughness, metalness };
-    // パールは、深い透明の層と見る角度で変わる虹色の膜を重ねる
-    materials[name] = name === 'pearl' ? new THREE.MeshPhysicalMaterial({ ...params, clearcoat: 1, clearcoatRoughness: 0.08, iridescence: 1, iridescenceIOR: 1.7, iridescenceThicknessRange: [180, 520], sheen: 0.6, sheenColor: new THREE.Color('#dfe8ff') }) : new THREE.MeshStandardMaterial(params);
+    materials[name] = new THREE.MeshStandardMaterial(params);
   }
   materials.metal.envMap = metalRoom;
-  for (const name of ['body', 'guard', 'pearl']) surface(materials[name], {}, stickers);
+  for (const name of ['body', 'guard']) surface(materials[name], {}, stickers);
   // 透明アクリル。下の胴が透ける
   materials['guard:18'] = new THREE.MeshPhysicalMaterial({ color: '#eef6fa', side: THREE.FrontSide, roughness: 0.05, transparent: true, opacity: 0.22, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.03 });
   let bodyRoughness = FINISHES.body[0];
@@ -63,7 +62,7 @@ export function createReal(renderer, stickers) {
     const made = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: base === 'body' ? bodyRoughness : roughness, metalness });
     if (base === 'guard') {
       Object.assign(made, { roughness: 0.14, metalness: 0.12 });
-      return materials[name] = surface(made, { marble: Number(spec) - 15 }, stickers);
+      return materials[name] = surface(made, { marble: MARBLE_KINDS[spec] }, stickers);
     }
     const [kind, depth, age] = spec.split('-').map(Number);
     return materials[name] = surface(made, { kind, depth, age }, stickers);

@@ -13,7 +13,7 @@ export const PICKGUARD_COLORS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2
   // べっ甲。縁をわずかに残して、白い輪を重ねる
   `radial-gradient(circle closest-side, transparent 76%, #f4f2ee 78% 89%, transparent 91%), ${TORTOISE_SWATCH}`,
   // ホワイトパール（淡いかけらの見本）
-  'radial-gradient(circle at 30% 32%, #c3cbd6 0 17%, transparent 19%), radial-gradient(circle at 70% 42%, #efccd4 0 16%, transparent 18%), radial-gradient(circle at 42% 70%, #cfd2d6 0 18%, transparent 20%), radial-gradient(circle at 68% 78%, #cddfef 0 13%, transparent 15%), radial-gradient(circle at 58% 16%, #d9dbde 0 12%, transparent 14%), #f8f7f4',
+  'conic-gradient(from 20deg at 34% 38%, #ffffff 0 14%, #c4c8cb 0 31%, #eeeeeb 0 52%, #d6d8d9 0 70%, transparent 0), conic-gradient(from 200deg at 66% 64%, #d0d3d5 0 18%, #ffffff 0 36%, #bfc4c8 0 50%, #f3f3f0 0 68%, transparent 0), #e4e6e6',
   // パーツと同じ色（金・銀の見本）
   'linear-gradient(135deg, #d2ab4c 0 50%, #c3c8d2 50%)',
   TORTOISE_SWATCH,
