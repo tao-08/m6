@@ -16,13 +16,15 @@ import { createStickers, SIZE } from './instrument_stickers.js';
 import {
   INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
   METALS, GUARD_SHAPE_NAMES, NECK_SWATCHES, NECK_NAMES, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, AGE_NAMES, AGE_ORDER,
-  BIND_SWATCHES, BIND_NAMES, KB_STAND_NAMES,
+  BIND_SWATCHES, BIND_NAMES, KB_STAND_NAMES, SHAPE_NAMES,
   instrumentColorSwatches, instrumentColorOrder,
 } from './face_instrument_meta.js';
 
 const FaceParts = window.FaceParts;
 const root = document.getElementById('isim');
 const stageEl = root.querySelector('[data-stage]');
+const slotEl = root.querySelector('[data-slot]');
+const foldBtn = root.querySelector('[data-act="fold"]');
 const tabsEl = root.querySelector('[data-tabs]');
 const panelEl = root.querySelector('[data-panel]');
 const resetBtn = root.querySelector('[data-act="reset"]');
@@ -208,13 +210,13 @@ function thumbUrl(kind, key, val) {
   if (key.endsWith('Shape') && FaceParts.SHAPE_DEFAULTS?.[kind]?.[val]) {
     for (const [n, v] of Object.entries(FaceParts.SHAPE_DEFAULTS[kind][val])) sample[kind + n] = v;
   }
-  const url = snapshot(kind, FaceParts.normalize(sample));
+  const url = snapshot(kind, FaceParts.normalize(sample), kind === 'kb' ? null : -Math.PI / 4);
   if (url) thumbsCache.set(id, url);
   return url;
 }
 
-/** 本体と同じ canvas に小さく描いて画像にする。呼んだあとは render() で本体を戻す */
-function snapshot(kind, p) {
+/** 本体と同じ canvas に小さく描いて画像にする。呼んだあとは render() で本体を戻す。tilt を渡すと、傾けて枠いっぱいに写す */
+function snapshot(kind, p, tilt = null) {
   if (!renderer) return null;
   const tmpScene = new THREE.Scene();
   tmpScene.add(new THREE.HemisphereLight('#ffffff', '#b8b4c8', 1.2));
@@ -222,13 +224,25 @@ function snapshot(kind, p) {
   dl.position.set(1.5, 1.8, 2.5);
   tmpScene.add(dl);
   const obj = buildInstrument(kind, p, 1);
-  tmpScene.add(obj);
   const tmpCam = new THREE.PerspectiveCamera(34, 1, 0.05, 20);
-  const d = Math.max(0.8, obj.userData.fit * 2.2);
-  tmpCam.position.set(d * 0.12, d * 0.06, d);
-  tmpCam.lookAt(0, 0, 0);
+  if (tilt === null) {
+    tmpScene.add(obj);
+    const d = Math.max(0.8, obj.userData.fit * 2.2);
+    tmpCam.position.set(d * 0.12, d * 0.06, d);
+    tmpCam.lookAt(0, 0, 0);
+  } else {
+    const turned = new THREE.Group().add(obj);
+    turned.rotation.z = tilt;
+    tmpScene.add(turned);
+    const box = new THREE.Box3().setFromObject(turned, true);
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    const d = Math.max(size.x, size.y) * 0.54 / Math.tan(THREE.MathUtils.degToRad(tmpCam.fov / 2)) + size.z / 2;
+    tmpCam.position.set(center.x, center.y, center.z + d);
+    tmpCam.lookAt(center);
+  }
 
-  const size = 128;
+  const size = tilt === null ? 128 : 256;
   const prev = new THREE.Vector2();
   renderer.getSize(prev);
   const prevPR = renderer.getPixelRatio();
@@ -466,7 +480,7 @@ if (memoForm) {
   favSheet.querySelector('[data-fav-load]').addEventListener('click', () => {
     favSheet.close();
     applyFavorite(editing);
-    stageEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    (narrow.matches ? slotEl : stageEl).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
   favSheet.querySelector('[data-fav-delete]').addEventListener('click', async () => {
     if (!confirm('このお気に入りを削除しますか？')) return;
@@ -649,13 +663,14 @@ function shapeGroup(title, key) {
   for (let i = min; i <= max; i++) {
     if (isHidden(key, i)) continue;
     const url = thumbUrl(instrument, key, i);
+    const name = SHAPE_NAMES[instrument][i] || `#${i + 1}`;
     buttons.push(el('button', {
       type: 'button',
       class: 'isim-thumb',
-      'aria-label': `${title} ${i + 1}`,
+      'aria-label': `${title}: ${name}`,
       'aria-pressed': String(parts[key] === i),
       on: { click: () => setParts({ [key]: i }) },
-    }, url ? el('img', { src: url, alt: '' }) : null, el('span', { text: `#${i + 1}` })));
+    }, url ? el('img', { src: url, alt: '' }) : null, el('span', { text: name })));
   }
   if (thumbsCache.size > cached) render(); // 見本は本体と同じ canvas に描くので、描いたら本体を戻す
   return el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: title }), el('div', { class: 'isim-thumbs' }, ...buttons));
@@ -768,6 +783,32 @@ stageEl.addEventListener('wheel', (e) => {
   render();
 }, { passive: false });
 
+/* ----- スマホの小窓 ----- */
+const narrow = matchMedia('(max-width: 899px)'); // instrument_sim.css の小窓と同じ幅
+const FOLD_KEY = 'isim-mini-folded';
+let folded = false;
+try { folded = localStorage.getItem(FOLD_KEY) === '1'; } catch { /* 覚えられない環境では開いた状態 */ }
+
+function renderFold() {
+  stageEl.classList.toggle('is-folded', folded);
+  const label = folded ? 'プレビューを開く' : 'プレビューをたたむ';
+  foldBtn.setAttribute('aria-expanded', String(!folded));
+  foldBtn.setAttribute('aria-label', label);
+  foldBtn.title = label;
+  foldBtn.querySelector('.icon').textContent = folded ? 'preview' : 'keyboard_arrow_up';
+}
+
+function setMini(on) {
+  if (stageEl.classList.contains('is-mini') === on) return;
+  slotEl.style.height = on ? `${stageEl.offsetHeight}px` : ''; // 小窓にする前の高さを残して、下の項目が動かないようにする
+  stageEl.classList.toggle('is-mini', on);
+}
+
+// ステージの下端がヘッダーの下 120px より上に出たら小窓にする
+new IntersectionObserver(([entry]) => setMini(narrow.matches && !entry.isIntersecting && entry.boundingClientRect.top < 0), { rootMargin: '-180px 0px 0px 0px' }).observe(slotEl);
+narrow.addEventListener('change', () => { if (!narrow.matches) setMini(false); });
+renderFold();
+
 /* ----- 全画面 ----- */
 // 画面いっぱいに広げるのは CSS（iPhone は要素の全画面表示ができない）。できる端末ではブラウザのバーも隠し、戻る操作で閉じる
 function setFull(on) {
@@ -810,6 +851,11 @@ root.addEventListener('click', (e) => {
   if (act === 'zoom-out') { orbit.dist = Math.min(4.0, orbit.dist * 1.25); render(); }
   if (act === 'random') randomize();
   if (act === 'png') savePng();
+  if (act === 'fold') {
+    folded = !folded;
+    try { localStorage.setItem(FOLD_KEY, folded ? '1' : '0'); } catch { /* 同上 */ }
+    renderFold();
+  }
   if (act === 'full') setFull(!stageEl.classList.contains('is-full'));
   if (act === 'favorite') toggleFavorite();
 });
