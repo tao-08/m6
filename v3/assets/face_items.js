@@ -1636,7 +1636,7 @@ function drawBassPickup(b, p, { kind, x, y, w = BASS_PICKUP_SIZES[kind][0], h = 
   plate(w, h, x, y);
   if (kind === 'mm') { // 太い磁石が2列。左右の耳で留める
     for (const s of [-1, 1]) ear(x + s * (w / 2 + 0.002), y, s);
-    for (let i = 0; !covered && i < 8; i++) dot(x + (i % 4 - 1.5) * w * 0.22, y + (i < 4 ? 1 : -1) * h * 0.23, 0.0058);
+    for (let i = 0; !covered && i < 8; i++) dot(x + (i % 4 - 1.5) * w * 0.22, y + (i < 4 ? 1 : -1) * h * 0.23, 0.0038);
     return;
   }
   for (const s of [-1, 1]) screw(x + s * (w / 2 - 0.005), y, s); // ソープバー。両端のネジで留める
@@ -2620,11 +2620,12 @@ function stringed(p, bass, detail = 1) {
       for (let i = 0; i < 6; i++) b.add(circle(0.0028, x + (i - 2.5) * wide * 0.13, y, front + 0.0205, 6), metal);
     }
     if (kind === 'twin') drawBassPickup(b, { ...p, baPuColor: 0 }, { kind: 'mm', x, y, w: wide + 0.008, h: tall }, { front, metal, detail }); // StingRay のハム
-    if (kind === 'block') { // BB。金具の色の枠に黒いピックアップ、中央に1本の磁石
-      b.add(roundPlate(wide + 0.009, tall + 0.008, 0.005, 0.008, x, y, front + 0.008), metal);
-      b.add(roundPlate(wide, tall, tall * 0.3, 0.0016, x, y, front + 0.0162), '#18171b');
-      b.add(roundPlate(wide * 0.72, 0.0042, 0.002, 0.0008, x, y, front + 0.0176), darker(metal, 0.18));
-      if (p.screws && detail > 1) for (const [sx, sy] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) slotScrew(b, x + sx * (wide / 2 + 0.0015), y + sy * (tall / 2 + 0.001), front + 0.0182, 0.0018, metal, sx + sy, 8);
+    if (kind === 'block') { // BB。金具の色の枠に黒いピックアップ、中央に1本の磁石。左右の2つが重ならないよう、枠は四角の内側に収める
+      const h = tall - 0.0016;
+      b.add(roundPlate(wide, h, 0.004, 0.008, x, y, front + 0.008), metal);
+      b.add(roundPlate(wide - 0.008, h - 0.007, (h - 0.007) * 0.3, 0.0016, x, y, front + 0.0162), '#18171b');
+      b.add(roundPlate(wide * 0.64, 0.0036, 0.0016, 0.0008, x, y, front + 0.0176), darker(metal, 0.18));
+      if (p.screws && detail > 1) for (const sx of [-1, 1]) slotScrew(b, x + sx * (wide / 2 - 0.0022), y, front + 0.0182, 0.0018, metal, sx, 8);
     }
     if (kind === 'offset') { // 金属のカバー。磁石は、低い弦の3つが上、高い弦の3つが下
       b.add(roundPlate(wide, tall, 0.004, 0.01, x, y, front + 0.008), darker(metal, 0.2));
