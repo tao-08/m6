@@ -634,7 +634,9 @@ function instrumentGroups() {
       { ...colors(`${pre}Bind`, 'バインディング', ['linear-gradient(45deg, #fff 45%, #d13f3c 45% 55%, #fff 55%)', '#ffffff', '#f1e3bd', '#1b1b20']), names: ['なし', '白', 'クリーム', '黒'], close: true },
       ...(edit.parts[`${pre}Bind`] ? [toggle('BindBody', 'ボディのバインディング'), toggle('BindHead', 'ヘッドのバインディング')] : []),
       { ...colors(`${pre}Metal`, 'パーツの色', METALS.map((m) => m[0])), names: METALS.map((m) => m[1]), close: true },
-      toggle('Line', 'ライン'), toggle('FHole', 'f字孔'), pre === 'gt' && toggle('Arm', edit.parts.gtShape === 12 ? 'ビグスビー' : 'アーム'),
+      toggle('Line', 'ライン'), toggle('FHole', 'f字孔'), pre === 'gt' && toggle('Arm', edit.parts.gtShape === 12 ? 'ビグスビー' : 'アーム') && {
+        ...toggle('Arm', edit.parts.gtShape === 12 ? 'ビグスビー' : 'アーム'), on: FaceParts.hasArm(edit.parts), value: FaceParts.armBridge(edit.parts.gtShape),
+      },
     ].filter(Boolean),
   }];
 }
@@ -865,10 +867,10 @@ function renderGroup(group) {
       })));
   }
   if (group.type === 'toggle') {
-    const on = parts[group.key] === 1;
+    const on = group.on ?? parts[group.key] === 1;
     return el('section', { class: 'face-group face-group--row' }, el('label', { class: 'face-toggle' },
       el('span', { text: group.title }),
-      el('input', { type: 'checkbox', role: 'switch', 'data-focus': group.key, 'data-key': group.key, checked: on, on: { change: (e) => { closeUp = true; setParts({ [group.key]: e.target.checked ? 1 : 0 }); } } })));
+      el('input', { type: 'checkbox', role: 'switch', 'data-focus': group.key, 'data-key': group.key, checked: on, on: { change: (e) => { closeUp = true; setParts({ [group.key]: e.target.checked ? (group.value ?? 1) : 0 }); } } })));
   }
   if (group.type === 'step') {
     const [min, max] = FaceParts.FIELDS[group.key];

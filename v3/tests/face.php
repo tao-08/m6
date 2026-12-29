@@ -16,6 +16,10 @@ check('顔: 整数でない・範囲の外は断る', [face_parts_clean(['eye' =
 $ac = face_parts_clean(['gtShape' => FACE_ACOUSTIC, 'gtArm' => 1, 'gtLine' => 1]);
 check('顔: 付けられない飾りは「なし」', [$ac['gtArm'], $ac['gtLine']], [0, 0]);
 $js = (string)file_get_contents(__DIR__ . '/../assets/face_parts.js');
+preg_match('/const BRIDGES = \[(.*?)\n  \];/s', $js, $br);
+check('顔: 形ごとのブリッジは PHP と JS で同じ', json_decode('[' . rtrim(trim($br[1] ?? ''), ',') . ']', true), FACE_BRIDGES);
+$bridgeOf = static fn(int $shape, int $v): int => face_parts_clean(['gtShape' => $shape, 'gtArm' => $v])['gtArm'];
+check('顔: 付かないブリッジは、形に合うアームか固定の駒にする', [$bridgeOf(13, 1), $bridgeOf(12, 2), $bridgeOf(11, 2), $bridgeOf(5, 4), $bridgeOf(0, 6), $bridgeOf(2, 3), $bridgeOf(3, 5)], [2, 1, 1, 2, 2, 2, 5]);
 preg_match('/Bind: \{([0-9:, ]+)\}\[i\]/', $js, $bg);
 preg_match('/Bind: i === (\d+) \? (\d+) : 0/', $js, $bb);
 preg_match_all('/(\d+): (\d+)/', $bg[1] ?? '', $pairs);

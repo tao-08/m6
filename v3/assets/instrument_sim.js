@@ -401,7 +401,8 @@ function randomize() {
     [`${pre}FHole`]: pick(`${pre}FHole`),
   };
   if (pre === 'gt') {
-    changes.gtArm = pick('gtArm');
+    const bridges = FaceParts.BRIDGES[changes.gtShape];
+    changes.gtArm = bridges[Math.floor(Math.random() * bridges.length)];
     for (const key of ['gtPuF', 'gtPuC', 'gtPuR']) changes[key] = Math.random() < 0.3 ? pick(key) : 0;
     changes.gtPuColor = pick('gtPuColor');
     changes.gtPuRing = Math.random() < 0.3 ? pick('gtPuRing') : 0;
@@ -926,6 +927,14 @@ function neckSections(pre) {
   ];
 }
 
+/** ブリッジの名前（gtArm の番号順）。同じ番号でも形で実物の呼び名が違う */
+function bridgeNames(shape) {
+  const gibson = [2, 5, 6, 7, 8].includes(shape);
+  const fixed = { 1: '3連サドル', 12: '固定テールピース' }[shape] || ([0, 3, 9, 13].includes(shape) ? 'アームなし' : 'チューンOマチック');
+  const arm = gibson ? 'フロイドローズ' : [3, 9].includes(shape) ? 'トレモロ' : 'シンクロ';
+  return [fixed, 'ビグスビー', arm, 'フロイドローズ', '6連サドル', 'チューンOマチック', 'ラップアラウンド'];
+}
+
 function partSections(pre) {
   const toggles = [
     ['Line', 'ライン'],
@@ -943,8 +952,7 @@ function partSections(pre) {
     pre === 'ba' && FaceParts.FULL_GUARD.includes(parts.baShape) ? chipGroup('ピックガード', 'baGuard', ['なし', '', 'あり']) : chipGroup('ピックガード', `${pre}Guard`, guard.names, guard.order),
     swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),
     swatchGroup('パーツの色', `${pre}Metal`, METALS.map((m) => m[0]), METALS.map((m) => m[1])),
-    // グレッチはビグスビー、ジャクソンはアームだけ
-    ...(pre === 'gt' && allowed('gtArm') ? [chipGroup('アーム', 'gtArm', ['なし', parts.gtShape === 13 ? '' : 'ビグスビー', parts.gtShape === 12 ? '' : 'アーム'])] : []),
+    ...(pre === 'gt' && allowed('gtArm') ? [chipGroup('ブリッジ', 'gtArm', bridgeNames(parts.gtShape), FaceParts.BRIDGES[parts.gtShape])] : []),
     el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: '仕上げ・装備' }), el('div', { class: 'isim-toggles' }, ...toggles)),
   ];
 }
