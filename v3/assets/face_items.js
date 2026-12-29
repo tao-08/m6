@@ -712,20 +712,27 @@ const BASS_HEADS = ['bassFour', 'bassFour', 'bassFour', 'bassTwo', 'bassTwo', 'b
  * 胴の curves の frets（フレットの数）と marks = { shape: 'dot' | 'block' | 'trapezoid', at: [3, 5, …], color } は、指板の印に使う
  */
 /** ナットの幅をネックの幅に合わせて、部品を置く */
-function curveHead(b, c, { top, front, width, color, edgeColor, bursts, metal, detail, finish, thin, real }) { // thin はボルトオンの薄い板のヘッド（リアル）。real はネックの裏と同じ高さの裏にする
+function curveHead(b, c, { top, front, width, color, edgeColor, bursts, metal, detail, finish, neck, real }) { // neck はボルトオンのネック（リアル）。ヘッドは一段後ろにずれた平らな板になる。real だけなら、ネックの裏と同じ高さの裏にする
+  const thin = Boolean(neck);
   const k = width / c.nut[2]; // 1mm の大きさ
   const sy = c.headScaleY || 1;
   const at = (x, y) => [x * k, top - y * k * sy];
   const headShape = curveShape(c.head, k * 1000);
   const from = b.size();
   const solid = (shape, depth, z, hex, o) => b.add(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: 0.002, bevelThickness: 0.003, bevelOffset: thin || real ? -0.002 : 0, bevelSegments: detail, curveSegments: detail > 1 ? 14 : 5 }).scale(1, sy, 1).translate(0, top, z), hex, o);
-  solid(headShape, thin ? 0.007 : real ? 0.012 : 0.022, front - (thin ? 0.008 : real ? 0.013 : 0.023), bursts ? edgeColor : color, { finish });
+  const join = thin && headJoin(headShape.getPoints(14).map((v) => [v.x, v.y * sy]));
+  if (thin) {
+    solid(join.plate(sy), HEAD_THICK - 0.006, front + HEAD_FACE + 0.003 - HEAD_THICK, bursts ? edgeColor : color, { finish });
+    const [wood, rest] = neckToHead({ join, top, front, wide: neck.wide });
+    b.add(wood, neck.color, { finish: neck.finish });
+    b.add(rest, bursts ? edgeColor : color, { finish: finish || 'wood' });
+  } else solid(headShape, real ? 0.012 : 0.022, front - (real ? 0.013 : 0.023), bursts ? edgeColor : color, { finish });
   if (bursts) {
     const hPoly = headShape.getPoints(detail > 1 ? 18 : 8).map((v) => [v.x, v.y * sy + top]);
     const hStops = bursts.map(([, hex]) => new THREE.Color(hex));
     const hTone = new THREE.Color();
     const hFine = detail > 1 ? 0.005 : 0.01;
-    topFace(b, hPoly, hFine, () => front + 0.0026, (x, y) => {
+    topFace(b, hPoly, hFine, (x, y) => (thin ? join.face(y - top, front) + 0.0006 : front + 0.0026), (x, y) => {
       const t = Math.min(1, toEdge(hPoly, x, y) / 0.028);
       const part = Math.max(0, Math.min(hStops.length - 1.001, t * (hStops.length - 1)));
       const i = Math.floor(part);
@@ -733,20 +740,21 @@ function curveHead(b, c, { top, front, width, color, edgeColor, bursts, metal, d
     });
   }
   const knob = c.buttonColor || metal;
+  const back = thin ? 0.005 : 0; // 薄い板のヘッドでは、つまみは裏の面より後ろに付く
   /* つまみから近い軸へ細い棒を渡す */
   const stem = (x, y) => {
     const [px, py] = c.pegs.reduce((best, p) => (Math.hypot(p[0] - x, p[1] - y) < Math.hypot(best[0] - x, best[1] - y) ? p : best));
-    b.add(rod(V(...at(x, y), front - 0.012), V(...at(px, py), front - 0.012), c.stemRadius || 0.0022, c.stemRadius ? 8 : 4), metal);
+    b.add(rod(V(...at(x, y), front - 0.012 - back), V(...at(px, py), front - 0.012 - back), c.stemRadius || 0.0022, c.stemRadius ? 8 : 4), metal);
   };
   for (const button of c.buttons || []) {
     if (typeof button === 'string') {
-      solid(curveShape(button, k * 1000), 0.008, front - 0.016, knob);
+      solid(curveShape(button, k * 1000), 0.008, front - 0.016 - back, knob);
       const n = button.match(/-?[\d.]+/g).map(Number);
       const mean = (odd) => { const v = n.filter((_, i) => i % 2 === odd); return (Math.min(...v) + Math.max(...v)) / 2; };
       stem(mean(0), mean(1));
     } else {
       const [x, y, rx, ry, turn] = button;
-      solid(new THREE.Shape().absellipse(x * k, -y * k, rx * k, ry * k, 0, PI * 2, false, -turn * PI / 180), 0.008, front - 0.016, knob);
+      solid(new THREE.Shape().absellipse(x * k, -y * k, rx * k, ry * k, 0, PI * 2, false, -turn * PI / 180), 0.008, front - 0.016 - back, knob);
       stem(x, y);
     }
   }
@@ -756,11 +764,87 @@ function curveHead(b, c, { top, front, width, color, edgeColor, bursts, metal, d
     b.add(new THREE.ShapeGeometry(shape, 6).translate(0, top, front + 0.0045), '#f4f2ee');
     b.add(new THREE.ShapeGeometry(shape, 6).scale(0.78, 0.9, 1).translate(0, top + 0.026 * k / 0.0012 * 0.1, front + 0.005), '#1a1a1d');
   }
-  for (const [x, y] of c.pegs) b.add(circle(0.0045, ...at(x, y), front + 0.005, 8), metal);
-  if (thin && detail > 1) for (const [x, y] of c.pegs) b.add(box(0.014, 0.012, 0.007, V(...at(x, y), front - 0.0145)), metal); // 裏の糸巻きの箱
-  if (thin) b.shift(from, () => -HEAD_LIFT);
+  if (thin) for (const [x, y] of c.pegs) { // 弦を巻く軸と、裏の糸巻きの箱
+    b.add(rod(V(...at(x, y), front), V(...at(x, y), front + 0.012), 0.0032, 8), metal);
+    if (detail > 1) b.add(box(0.014, 0.012, 0.007, V(...at(x, y), front + HEAD_FACE - HEAD_THICK - 0.0035)), metal);
+  } else for (const [x, y] of c.pegs) b.add(circle(0.0045, ...at(x, y), front + 0.005, 8), metal);
   const [x, y, w, h] = c.nut;
   b.add(box(w * k, h * k, 0.01, V(x * k + w * k / 2, top - (y + h / 2) * k, front + 0.017)), c.nutColor || '#f4efe2');
+}
+/**
+ * ボルトオンのヘッドの付け根。ヘッドの輪郭（ナットが高さ 0）から、ネックとつなぐ区間の終わり（end）を決める。
+ * face(y) = 表の面の高さ、sides(y) = 輪郭の左右、plate = その先の平らな板の輪郭
+ */
+function headJoin(poly) {
+  const sides = (y) => { const at = spans(poly, 1, Math.max(y, 1e-5)); return [at[0], at.at(-1)]; };
+  let end = 0.01;
+  const steep = (y) => sides(y).some((x, i) => Math.abs(x - sides(y - 0.001)[i]) > 0.0013); // 輪郭が横へ張り出す所の手前まで
+  while (end < HEAD_RISE && !steep(end + 0.001)) end += 0.001;
+  const flat = end - 0.003; // 板と重ねる所は平らにする
+  return {
+    end, flat, sides,
+    face: (y, front) => front + HEAD_FACE + (0.015 - BOARD_DEEP - HEAD_FACE) * Math.max(0, 1 - Math.max(0, y) / flat) ** 2,
+    plate: (sy) => {
+      const cut = [];
+      poly.forEach(([x, y], i) => {
+        const [px, py] = poly.at(i - 1);
+        if ((y > flat) !== (py > flat)) cut.push([px + (x - px) * (flat - py) / (y - py), flat]);
+        if (y > flat) cut.push([x, y]);
+      });
+      return new THREE.Shape(cut.map(([x, y]) => new THREE.Vector2(x, y / sy)));
+    },
+  };
+}
+/**
+ * ボルトオンのネックからヘッドへのつなぎ。丸い断面から角のある平らな断面へ変えながら、裏は S 字に、
+ * 表はナットの先からえぐるように、一段後ろへ下げる。[ナットまで（木の色）, その先（ヘッドの色）] を返す
+ */
+function neckToHead({ join, top, front, wide }) {
+  const high = front + 0.015 - BOARD_DEEP; // ネックの木の上の面
+  const rear = front + HEAD_FACE - HEAD_THICK;
+  const HALF = 6;
+  const before = [0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => lerp(-HEAD_EASE, 0, t));
+  const after = Array.from({ length: 8 }, (_, i) => join.flat * (i / 7) ** 1.3);
+  const rows = [...before, ...after, join.end];
+  const backs = [];
+  const fronts = [];
+  for (const y of rows) {
+    const q = smooth((y + HEAD_EASE) / (join.flat + HEAD_EASE));
+    const [left, right] = y <= 0 ? [-wide(top + y) / 2, wide(top + y) / 2] : join.sides(y);
+    const mid = (left + right) / 2;
+    const half = (right - left) / 2;
+    const face = y <= 0 ? high : join.face(y, front);
+    const deep = lerp(SHAFT_DEEP, high - rear, q);
+    const low = high - deep;
+    const lip = Math.max(0, y / join.flat) ** 0.5; // 表の縁の面取り。ナットの所では無い
+    const soft = [Math.min(1, lip) * 0.002, Math.min(1, lip) * 0.003];
+    const square = [[half, face - soft[1]], [half, (face + low) / 2], [half, low + 0.003], [half - 0.0006, low + 0.0009], [half - 0.002, low], [half / 2, low], [0, low]];
+    const ring = [];
+    for (let i = 0; i <= HALF * 2; i++) {
+      const [sx, sz] = square[i > HALF ? HALF * 2 - i : i];
+      const a = (i / (HALF * 2)) * PI;
+      const c = Math.cos(a);
+      const s = i > HALF ? -1 : 1;
+      const round = [half * Math.sign(c) * Math.abs(c) ** 0.8, high - deep * Math.sin(a) ** 0.6];
+      ring.push([mid + (i === HALF ? 0 : lerp(round[0], s * sx, q)), top + y, i % (HALF * 2) ? lerp(round[1], sz, q) : face - soft[1]]);
+    }
+    backs.push(ring);
+    fronts.push([[left, soft[1]], [left + soft[0] * 0.3, soft[1] * 0.3], [left + soft[0], 0], [right - soft[0], 0], [right - soft[0] * 0.3, soft[1] * 0.3], [right, soft[1]]].map(([x, d]) => [x, top + y, face - d]));
+  }
+  const nut = before.length - 1;
+  const list = [...backs.flat(2), ...fronts.flat(2)];
+  const parts = [[], []];
+  const strip = (base, n, k) => { for (let i = 0; i < n - 1; i++) { const a = base + k * n + i; parts[k < nut ? 0 : 1].push(a, a + n + 1, a + n, a, a + 1, a + n + 1); } };
+  for (let k = 0; k < rows.length - 1; k++) {
+    strip(0, HALF * 2 + 1, k);
+    if (k >= nut) strip(backs.length * (HALF * 2 + 1), 6, k);
+  }
+  // 面の向きは全体で計算してから、色で2つに分ける（境目に筋を出さない）
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
+  g.setIndex(parts.flat());
+  g.computeVertexNormals();
+  return parts.map((index) => g.clone().setIndex(index));
 }
 /**
  * ナット（xs の位置）から各糸巻きの軸（[横, 高さ]）へ弦を張る。片側の形は近い軸から順に、
@@ -1092,7 +1176,7 @@ const SPRINGS = { gt: [0], ba: [] };
 const LES_PAUL = 2;
 const GOLD_TOP = 20; // gtColor の番号
 const MAHOGANY = '#85381a';
-const HEAD_JOIN = 0.06; // ヘッドの裏へつなぐ長さ
+const HEAD_JOIN = 0.06; // ネックスルーとセットネックで、ヘッドの裏へつなぐ長さ
 const GUARD_DROP = 0.0073; // リアルでピックガードの上の面を下げる深さ（厚みは約3mmになる）
 const BACK_LAYER = 0.009; // 裏の盛り（削りの深さ）
 const SCULPTED_THICKNESS = 0.049; // ストラトなどの胴の厚み。弦長 648mm の比で 45mm
@@ -1130,7 +1214,10 @@ function springBay(body) {
 }
 const BOARD_DEEP = 0.005; // 指板の厚み（約5mm）。ネックの木はその下まで
 const BOARD_SAG = 0.005; // ボルトオンの指板の端の張り出し（約5mm）
-const HEAD_LIFT = 0.004; // ボルトオンのヘッドの面は、指板の上の面から約9mm下げる
+const HEAD_THICK = 0.0155; // ボルトオンのヘッドの板の厚み（ネックは指板を含めて22mm）
+const HEAD_FACE = 0.0035; // ボルトオンのヘッドの表の面の高さ。指板の上の面から11.5mm下、裏はネックの裏より5mm後ろになる
+const HEAD_EASE = 0.026; // ボルトオンのネックの裏が、ナットの手前で後ろへ下がり始める長さ
+const HEAD_RISE = 0.024; // ナットの先で、ヘッドの平らな面になるまでの長さの上限
 const HEAD_BACK = 0.026; // ネックスルーとセットネックの、指板の下の木の厚み。ヘッドの裏もこの高さ
 const HEEL_DEEP = 0.025; // ボルトオンのネックは、胴に差し込む所が厚く、ヘッドへ向かって薄くなる
 const SHAFT_DEEP = 0.017; // 指板の下の木の厚み
@@ -1938,7 +2025,6 @@ function stringed(p, bass, detail = 1) {
     if (p.real) { // ヘッドの手前で裏をなめらかに厚くして、ヘッドの裏の高さにつなぐ
       const join = top - HEAD_JOIN;
       const finish = { finish: lp ? 'body' : 'wood' };
-      const shaft = heelHalf ? SHAFT_DEEP : HEAD_BACK;
       const high = front + 0.015 - BOARD_DEEP; // ネックの木の上の面
       if (heelHalf) { // 胴に差し込む所は厚く角ばった断面にして、そこから指板の側へなだらかに薄く丸くする
         const { end } = heelOf(poly, pre, heelHalf);
@@ -1947,15 +2033,17 @@ function stringed(p, bass, detail = 1) {
         const ease = end + HEEL_FLARE;
         b.add(roundNeck(wide, foot, end, high, HEEL_DEEP, 12, 1, () => 1), neckWood, finish);
         b.add(roundNeck(wide, end, ease, high, deep, 12, 8, square), neckWood, finish);
-        b.add(roundNeck(wide, ease, join, high, SHAFT_DEEP), neckWood, finish);
-      } else b.add(roundNeck(wide, base, join, high, shaft), neckWood, finish);
-            const flat = (y) => 0.8 * smooth((y - top + 0.025) / 0.025); // ヘッドの平らな裏へ、先だけ角を立てる
-      b.add(roundNeck(wide, join, top, high, (y) => shaft, 12, heelHalf ? 8 : 6, flat), neckWood, finish);
-      // ヘッドの下の端の丸みが溝に見えないように、少し重ねる
-      const face = front + (heelHalf ? 0.0062 : 0.0022); // ヘッドの面の高さ
-      // ナットの先は、指板の下の高さから一段低いヘッドの面へ丸く下りる
-      const ramp = new THREE.Shape().moveTo(top, face - 0.0052).lineTo(top, high).quadraticCurveTo(top + 0.006, face + 0.0001, top + 0.03, face).lineTo(top + 0.03, face - 0.0052);
-      b.add(new THREE.ExtrudeGeometry(ramp, { depth: width, bevelEnabled: false, curveSegments: 4 }).translate(0, 0, -width / 2).applyMatrix4(new THREE.Matrix4().makeBasis(V(0, 1, 0), V(0, 0, 1), V(1, 0, 0))), neckWood, finish);
+        b.add(roundNeck(wide, ease, top - HEAD_EASE, high, SHAFT_DEEP), neckWood, finish); // この先は curveHead でヘッドまでつなぐ
+      } else {
+        b.add(roundNeck(wide, base, join, high, HEAD_BACK), neckWood, finish);
+        const flat = (y) => 0.8 * smooth((y - top + 0.025) / 0.025); // ヘッドの平らな裏へ、先だけ角を立てる
+        b.add(roundNeck(wide, join, top, high, () => HEAD_BACK, 12, 6, flat), neckWood, finish);
+        // ヘッドの下の端の丸みが溝に見えないように、少し重ねる
+        const face = front + 0.0022; // ヘッドの面の高さ
+        // ナットの先は、指板の下の高さから一段低いヘッドの面へ丸く下りる
+        const ramp = new THREE.Shape().moveTo(top, face - 0.0052).lineTo(top, high).quadraticCurveTo(top + 0.006, face + 0.0001, top + 0.03, face).lineTo(top + 0.03, face - 0.0052);
+        b.add(new THREE.ExtrudeGeometry(ramp, { depth: width, bevelEnabled: false, curveSegments: 4 }).translate(0, 0, -width / 2).applyMatrix4(new THREE.Matrix4().makeBasis(V(0, 1, 0), V(0, 0, 1), V(1, 0, 0))), neckWood, finish);
+      }
     } else taper(base, top, 0, 0.022, front - 0.019, MAPLE);
     if (p.real && heelHalf) { // ボルトオンの指板は、胴の側の端が少し丸く張り出す。下のネックの木も同じ形にする
       const half = wide(foot) / 2;
@@ -1991,7 +2079,7 @@ function stringed(p, bass, detail = 1) {
   const headIsBody = own?.headColor === 'body' || p[`${pre}Head`] === 1;
   const headBursts = headIsBody && bursts ? bursts : null;
   const head = HEADS[(bass ? BASS_HEADS : GUITAR_HEADS)[p[`${pre}Shape`]]];
-  if (own) curveHead(b, own, { top, front, width, color: own.headColor === 'body' ? color : (own.woodColor && !p[`${pre}Head`]) ? own.woodColor : headColor, edgeColor, bursts: headBursts, metal, detail, finish: headIsBody ? 'body' : null, thin: Boolean(heelHalf), real: p.real });
+  if (own) curveHead(b, own, { top, front, width, color: own.headColor === 'body' ? color : (own.woodColor && !p[`${pre}Head`]) ? own.woodColor : headColor, edgeColor, bursts: headBursts, metal, detail, finish: headIsBody ? 'body' : null, neck: heelHalf && { wide: neckAt, color: neckWood, finish: 'wood' }, real: p.real });
   else {
     const hShape = curveShape(head.d, 1);
     b.add(new THREE.ExtrudeGeometry(hShape, { depth: p.real ? 0.011 : 0.022, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.004, bevelOffset: p.real ? -0.003 : 0, bevelSegments: detail, curveSegments: detail > 1 ? 14 : 5 }).translate(0, top, front - (p.real ? 0.012 : 0.023)), headBursts ? edgeColor : headColor, { finish: headIsBody ? 'body' : null });
@@ -2007,12 +2095,11 @@ function stringed(p, bass, detail = 1) {
       });
     }
   }
-  if (p.real && real) { // ヘッドの下の端の丸みが溝に見えないように、ヘッドの色で少し重ねる
+  if (p.real && real && !heelHalf) { // ヘッドの下の端の丸みが溝に見えないように、ヘッドの色で少し重ねる
     const high = front + 0.015 - BOARD_DEEP;
-    const face = front + (heelHalf ? 0.0062 : 0.0022);
-    const shaft = heelHalf ? SHAFT_DEEP : HEAD_BACK;
+    const face = front + 0.0022;
     const side = own ? (own.headColor === 'body' ? color : (own.woodColor && !p[`${pre}Head`]) ? own.woodColor : headColor) : headBursts ? edgeColor : headColor;
-    b.add(roundNeck(() => width - 0.0004, top, top + 0.007, face, shaft + 0.0002 - (high - face), 8, 1, () => 0.8), side, { finish: headIsBody || lp ? 'body' : 'wood' });
+    b.add(roundNeck(() => width - 0.0004, top, top + 0.007, face, HEAD_BACK + 0.0002 - (high - face), 8, 1, () => 0.8), side, { finish: headIsBody || lp ? 'body' : 'wood' });
   }
   if (own?.horseshoe) {
     const [x, y, r] = own.horseshoe.map((v) => v * width / own.nut[2]);
