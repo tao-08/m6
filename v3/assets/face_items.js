@@ -1113,6 +1113,7 @@ function holeOutlines({ paths, dots = [] }, k, squeeze, detail) {
     return [...simplify(path.slice(0, half + 1), fine).slice(0, -1), ...simplify([...path.slice(half), path[0]], fine).slice(0, -1)];
   });
 }
+const PAINT_LIFT = 0.0004; // 胴の表に塗った線や絵を、ちらつかない分だけ上に置く
 /** あけた穴の中。板の厚みの断面と、奥の暗がり。height(x, y) = 胴の表の高さ、plate = 断面の木の色 */
 function holePocket(b, outline, height, plate) {
   const wall = (upper, lower, color) => {
@@ -1126,7 +1127,7 @@ function holePocket(b, outline, height, plate) {
     g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
     b.add(g, color, { finish: 'matte' });
   };
-  wall(0, 0.004, plate);
+  wall(-PAINT_LIFT, 0.004, plate); // 縁の線の高さから
   wall(0.004, 0.016, '#0d0806');
   topFace(b, outline, 1, (x, y) => height(x, y) - 0.016, () => new THREE.Color('#0d0806'), 'matte');
 }
@@ -1852,12 +1853,18 @@ function stringed(p, bass, detail = 1) {
   }
   for (const outline of holes) {
     if (open) holePocket(b, outline, height, '#a9835a');
-    else topFace(b, outline, 0.006, (x, y) => height(x, y) + 0.0005, () => new THREE.Color('#1a100c'), 'matte'); // 胴の表に沿わせる
+    else topFace(b, outline, 0.006, (x, y) => height(x, y) + PAINT_LIFT, () => new THREE.Color('#1a100c'), 'matte'); // 胴の表に沿わせる
   }
   if (fHoles?.rim && bind) for (const outline of holes) { // 穴の縁の線
-    const line = band(outline, 0.0022, 0);
-    const { position } = line.attributes;
-    for (let i = 0; i < position.count; i++) position.setZ(i, height(position.getX(i), position.getY(i)) + 0.0009);
+    const line = band(outline, -0.0022, 0); // 穴の外側へ。穴の上に張り出すと浮いて見える
+    const { position, normal } = line.attributes;
+    const e = 0.001;
+    for (let i = 0; i < position.count; i++) { // 高さも光の当たり方も胴の表にそろえ、塗った線に見せる
+      const [x, y] = [position.getX(i), position.getY(i)];
+      position.setZ(i, height(x, y) + PAINT_LIFT);
+      const n = V(height(x - e, y) - height(x + e, y), height(x, y - e) - height(x, y + e), 2 * e).normalize();
+      normal.setXYZ(i, n.x, n.y, n.z);
+    }
     b.add(line, bindColor, { finish: 'body' });
   }
   if (body.curves?.hole) { // 丸い穴と、まわりの細い輪
