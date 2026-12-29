@@ -29,10 +29,21 @@ foreach (FACE_HIDDEN as $key => $shapes) {
     }
 }
 $bound = face_parts_clean(['gtShape' => 2, 'baShape' => 1]);
+preg_match('/BindHead: i === (\d+) \? 1 : 0/', $js, $bh);
+$bindHead = static fn(array $in): int => face_parts_clean($in)['gtBindHead'];
+check('顔: ヘッドのフチの初期値は JS と PHP で同じで、選んだ値が勝つ', [(int)($bh[1] ?? -1), $bindHead(['gtShape' => FACE_BIND_HEAD_GT]), $bindHead(['gtShape' => FACE_BIND_HEAD_GT, 'gtBindHead' => 0]), $bindHead(['gtShape' => 2]), $bindHead(['gtShape' => 2, 'gtBindHead' => 1])], [FACE_BIND_HEAD_GT, 1, 0, 0, 1]);
+preg_match_all('/Inlay: \{ ([0-9:, ]+) \}\[i\] \?\? 1, InlayColor: (?:i === (\d+) \? 1 : 0|0)/', $js, $il);
+$inlays = array_map(static function (string $s): array { preg_match_all('/(\d+): (\d+)/', $s, $m); return array_combine($m[1], array_map('intval', $m[2])); }, $il[1]);
+check('顔: もとのインレイは PHP と JS で同じ', [$inlays, $il[2][0] ?? null], [[FACE_INLAYS['gt'], FACE_INLAYS['ba']], (string)FACE_INLAY_BLACK_GT]);
+$inlay = static function (array $in): array { $p = face_parts_clean($in); return [$p['gtInlay'], $p['gtInlayColor']]; };
+check('顔: インレイの項目が無ければ形の初期値、選んだ値が勝つ', [$inlay(['gtShape' => 0]), $inlay(['gtShape' => 2]), $inlay(['gtShape' => 2, 'gtInlay' => 0, 'gtInlayColor' => 3])], [[1, 1], [2, 0], [0, 3]]);
 check('顔: フチの項目が無ければ形の初期値', [$bound['gtBind'], $bound['baBind'], face_parts_clean(['gtShape' => 2, 'gtBind' => 0])['gtBind'], face_parts_clean(['gtBind' => 4])], [2, 0, 0, null]);
 preg_match('/const F_HOLES = \{ gtShape: (\[[0-9, ]*\]), baShape: (\[[0-9, ]*\]) \};/', $js, $fh);
 preg_match('/FHole: i === (\d+) \|\| i === (\d+) \? 1 : 0/', $js, $fd);
 check('顔: f字孔を付け外しできる形と初期値は PHP と JS で同じ', [['gtShape' => json_decode($fh[1] ?? ''), 'baShape' => json_decode($fh[2] ?? '')], [(int)($fd[1] ?? -1), (int)($fd[2] ?? -1)]], [FACE_F_HOLES, FACE_F_HOLE_GT]);
+preg_match('/const NATURAL_GRAIN = (\d+);/', $js, $ng);
+$grain = static fn(array $in): int => face_parts_clean($in)['gtGrain'];
+check('顔: 前の「ナチュラル」は木目に引き継ぎ、杢目があれば杢目を残す', [(int)($ng[1] ?? -1), $grain(['gtNatural' => 1]), $grain(['gtNatural' => 1, 'gtGrain' => 1]), $grain(['gtNatural' => 0]), face_parts_clean(['baNatural' => 1])['baGrain']], [FACE_NATURAL_GRAIN, 2, 1, 0, 2]);
 $hole = static fn(array $in): int => face_parts_clean($in)['gtFHole'];
 check('顔: f字孔は項目が無ければ形の初期値、付けられない形は「なし」', [$hole(['gtShape' => 5]), $hole(['gtShape' => 0]), $hole(['gtShape' => 5, 'gtFHole' => 0]), $hole(['gtShape' => 0, 'gtFHole' => 1]), $hole(['gtShape' => 3, 'gtFHole' => 1]), face_parts_clean(['baShape' => 2, 'baFHole' => 1])['baFHole']], [1, 0, 0, 1, 0, 0]);
 preg_match('/const FULL_GUARD = (\[[0-9, ]*\]);/', $js, $full);

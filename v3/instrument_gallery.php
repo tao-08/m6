@@ -29,7 +29,7 @@ if (is_post()) {
 $items = instrument_gallery(db());
 
 $imports = [];
-foreach (['instrument_build', 'face_shapes', 'face_items', 'toon/vendor/three.core', 'toon/vendor/three.module'] as $f) {
+foreach (['instrument_build', 'face_shapes', 'face_items', 'instrument_surface', 'toon/vendor/three.core', 'toon/vendor/three.module'] as $f) {
     $imports["./assets/$f.js"] = './' . htmlspecialchars_decode(asset_url("assets/$f.js"), ENT_QUOTES);
 }
 

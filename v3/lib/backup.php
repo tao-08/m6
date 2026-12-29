@@ -97,7 +97,7 @@ function backup_dump(PDO $pdo, callable $out): void
 }
 
 /** ファイルのバックアップに入れるフォルダ（v3/ からの相対パス）。storage/drive_cache はドライブから取り直せるので入れない */
-const BACKUP_FILE_DIRS = ['storage/live_images', 'assets/sheets/uploads'];
+const BACKUP_FILE_DIRS = ['storage/live_images', 'storage/stickers', 'assets/sheets/uploads'];
 
 /**
  * BACKUP_FILE_DIRS の中身を tar（ustar）にして $out(文字列) に少しずつ渡す。展開は v3/ で tar -xzf

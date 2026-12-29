@@ -1,6 +1,8 @@
 /* ギャラリー（instrument_gallery.php）。楽器を画像にして、横にゆっくり流す。触っている間は止まる */
 import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
+import { paint } from './face_shapes.js';
+import { toonSkins } from './instrument_surface.js';
 import { buildInstrument } from './instrument_build.js';
 
 const root = document.getElementById('igal');
@@ -25,9 +27,14 @@ function createShooter() {
   light.position.set(1.5, 1.8, 2.5);
   scene.add(light);
   const camera = new THREE.PerspectiveCamera(34, 3 / 4, 0.05, 20);
+  // 木目・加工・柄はシミュレーターと同じ描き方。ステッカーは保存しないので、透明の板を渡す
+  const blank = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+  blank.needsUpdate = true;
+  const dress = toonSkins(paint, { front: { value: blank }, back: { value: blank } });
   return (item) => {
-    const p = { ...window.FaceParts.normalize(item.parts), screws: Boolean(item.parts.screws) };
+    const p = { ...window.FaceParts.normalize(item.parts), skins: true, screws: Boolean(item.parts.screws) };
     const obj = buildInstrument(item.kind, p, 2);
+    dress(obj);
     scene.add(obj);
     const { size } = obj.userData;
     const d = Math.max(size.y / 0.57, size.x / 0.43, 0.8) + size.z / 2;
