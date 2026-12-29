@@ -1992,7 +1992,8 @@ function chosenNeckColor(p, pre) {
 }
 const NECK_BODY = 11; // gtWood・baWood の番号
 const HEAD_JOIN = 0.06; // ネックスルーとセットネックで、ヘッドの裏へつなぐ長さ
-const GUARD_DROP = 0.0073; // リアルでピックガードの上の面を下げる深さ（厚みは約3mmになる）
+const GUARD_DROP = 0.0085; // リアルでピックガードの上の面を下げる深さ（厚みは約2mmになる）
+const PLATE_TOP = 0.0032; // リアルの金属の板の上の面の高さ。ピックガードの模様より少し高い
 const BACK_LAYER = 0.014; // 裏の盛り（削りの深さ）
 const SCULPTED_THICKNESS = 0.049; // ストラトなどの胴の厚み。弦長 648mm の比で 45mm
 const FOREARM_DEPTH = 0.016; // 表の肘の削りの深さ（角で約15mm）
@@ -3103,14 +3104,35 @@ function stringed(p, bass, detail = 1) {
   const bridge = lg ? -(lg.saddles !== undefined ? lg.saddles : (c.bridge[1] + c.bridge[3] / 2)) * u : body.bridge;
   if (body.control) {
     const [x, y, w, h] = body.control;
-    b.add(box(w, h, 0.004, V(x, y, front + 0.012)), metal);
+    b.add(box(w, h, p.real ? PLATE_TOP : 0.004, V(x, y, front + (p.real ? PLATE_TOP / 2 : 0.012))), metal);
   }
   const look = c?.knobLook; // 実物の大きさで描くつまみ。top = 上の面の色（'metal' は金具の色）、size = その大きさ、line = 目印の線の色
+  // 金属の板。[形, 傾き, x, y]
+  const capsuleShape = ([, , w, h]) => {
+    const r = Math.min(w, h) * u / 2;
+    const half = Math.abs(h - w) * u / 2;
+    const tall = h > w;
+    return new THREE.Shape().absarc(tall ? 0 : half, tall ? half : 0, r, tall ? 0 : -PI / 2, tall ? PI : PI / 2).absarc(tall ? 0 : -half, tall ? -half : 0, r, tall ? PI : PI / 2, tall ? PI * 2 : PI * 1.5);
+  };
+  const place = ([x, y, w, h, turn = 0]) => [-turn * PI / 180, (x + w / 2) * u, -(y + h / 2) * u];
+  const metalPlates = [
+    ...(c?.control ? [[capsuleShape(c.control), ...place(c.control)]] : []),
+    ...[c?.controlPath, ...(c?.plates || [])].filter(Boolean).map((d) => [curveShape(d, c.scale), 0, 0, 0]),
+  ];
+  const plateAreas = metalPlates.map(([shape, turn, x, y]) => shape.getPoints(8).map((v) => [v.x * Math.cos(turn) - v.y * Math.sin(turn) + x, v.x * Math.sin(turn) + v.y * Math.cos(turn) + y]));
+  const overPlate = (x, y) => plateAreas.some((area) => spans(area, 0, x).filter((v) => v < y).length % 2 === 1);
+  const tailDrop = p.real ? 0.006 - PLATE_TOP : 0; // 弦を留める金属の板を薄くした分。板の上の部品と弦も下げる
+  // 板の上に描く部品は、この高さの板に合わせて置いてある
+  const plateHigh = c?.plates ? 0.0135 : c?.control ? (c.controlTop ? 0.014 : 0.01) : c?.controlPath ? 0.012 : null;
+  /** 金属の板を置く。back から high まで。リアルは薄くする */
+  const addPlate = ([shape, turn, x, y], back, high, segments) => {
+    const [from, to] = p.real ? [0.0015, PLATE_TOP] : [back, high];
+    b.add(new THREE.ExtrudeGeometry(shape, { depth: to - from, bevelEnabled: false, curveSegments: segments }).rotateZ(turn).translate(x, y, front + from), metal);
+  };
   /** リアルのつまみを、下の面（ピックガード・金具の板・胴）まで下ろす深さ */
   const knobDrop = (x, y) => {
     const on = overGuard(x, y);
-    const plate = c?.plates ? 0.0135 : c?.control ? (c.controlTop ? 0.014 : 0.01) : body.control || c?.controlPath ? 0.012 : null;
-    const under = on ? front + 0.0105 - GUARD_DROP : plate !== null ? front + plate : plainHeight(x, y);
+    const under = overPlate(x, y) ? front + PLATE_TOP : on ? front + 0.0105 - GUARD_DROP : plateHigh !== null || body.control ? front + PLATE_TOP : plainHeight(x, y);
     return Math.max(0, front + 0.013 - under + 0.0004);
   };
   for (const [x, y, r] of knobs) {
@@ -3262,8 +3284,8 @@ function stringed(p, bass, detail = 1) {
   // 薄くしたピックガードに合わせて、ピックアップも下ろす（耳は胴の面に残す）
   if (p.real) b.shift(pickupFrom, (y, z) => (z - front > 0.006 ? GUARD_DROP : 0));
   const onGuardFrom = b.size();
-  if (c?.control) capsule(c.control, 0.01, front + (c.controlTop ? 0.004 : 0), metal);
-  if (c?.controlPath) b.add(new THREE.ExtrudeGeometry(curveShape(c.controlPath, c.scale), { depth: 0.01, bevelEnabled: false, curveSegments: detail > 1 ? 14 : 5 }).translate(0, 0, front + 0.002), metal);
+  if (c?.control) addPlate(metalPlates[0], c.controlTop ? 0.004 : 0, plateHigh, detail > 1 ? 10 : 4);
+  if (c?.controlPath) addPlate(metalPlates[c.control ? 1 : 0], 0.002, 0.012, detail > 1 ? 14 : 5);
   // 細かい部品は数が多いので、厚みのない面で置く（スマートフォンでも重くしない）
   const flatBox = ([x, y, w, h], z, hex) => b.add(new THREE.PlaneGeometry(w * u, h * u).translate((x + w / 2) * u, -(y + h / 2) * u, z), hex);
   // ネジは楽器シミュレーターで選んだときだけ。保存する項目ではない
@@ -3271,12 +3293,13 @@ function stringed(p, bass, detail = 1) {
     if (hw && raw === SCREW_Z.bridge) continue; // 駒の台のネジは、ブリッジと一緒に描く
     if (hw && raw === SCREW_Z.bridgePlate) raw = 0.0093; // 寄って見るときの薄い板に合わせる
     const z = raw === SCREW_Z.onBody ? plainHeight(x * u, -y * u) - front + raw : p.real && (raw === SCREW_Z.pickup || raw === SCREW_Z.ring) ? raw - GUARD_DROP : raw; // ピックアップのネジは上で下ろした分だけ下げる
-    b.add(circle(3.1 * u, x * u, -y * u, front + z, 8), darker(metal, 0.22));
-    flatBox([x - 2, y - 0.32, 4, 0.64], front + z + 0.0004, darker(metal, 0.36));
+    const sink = p.real && raw === SCREW_Z.guard ? 0.0011 : raw === SCREW_Z.tail ? tailDrop : 0; // 薄い板の上で浮かないように
+    b.add(circle(3.1 * u, x * u, -y * u, front + z - sink, 8), darker(metal, 0.22));
+    flatBox([x - 2, y - 0.32, 4, 0.64], front + z - sink + 0.0004, darker(metal, 0.36));
   }
   if (c?.plates) { // ピックガードと並ぶ金属の板。上の面は、ピックガードの縁の線より少し高くする
     const high = front + 0.0135;
-    for (const d of c.plates) b.add(new THREE.ExtrudeGeometry(curveShape(d, c.scale), { depth: 0.012, bevelEnabled: false, curveSegments: detail > 1 ? 8 : 3 }).translate(0, 0, front + 0.0015), metal);
+    for (const plate of metalPlates.slice(-c.plates.length)) addPlate(plate, 0.0015, high, detail > 1 ? 8 : 3);
     if (detail > 1) {
       for (const sw of c.slides) { // 横に動かす切り替え。溝と、片側に寄せたつまみ
         const [x, y, w, h] = sw;
@@ -3299,8 +3322,8 @@ function stringed(p, bass, detail = 1) {
     b.add(sphere(V(kx * u, -ky * u, front + 0.018), kr * u, kr * u, kr * u, 8, 6), c.toggle.color || c.knobColor || metal);
   }
   if (c?.tailplate && !(!bass && p.gtArm === 1)) {
-    b.add(new THREE.ExtrudeGeometry(curveShape(c.tailplate, c.scale), { depth: 0.006, bevelEnabled: false, curveSegments: detail > 1 ? 14 : 5 }).translate(0, 0, front), metal);
-    if (c.tailBar && detail > 1) flatBox(c.tailBar, front + 0.0066, darker(metal, 0.18)); // 弦を掛ける棒
+    b.add(new THREE.ExtrudeGeometry(curveShape(c.tailplate, c.scale), { depth: 0.006 - tailDrop, bevelEnabled: false, curveSegments: detail > 1 ? 14 : 5 }).translate(0, 0, front), metal);
+    if (c.tailBar && detail > 1) flatBox(c.tailBar, front - tailDrop + 0.0066, darker(metal, 0.18)); // 弦を掛ける棒
   }
   if (detail > 1 && (!c?.switchesOnGuard || guard === 2)) for (const sw of c?.switches || []) capsule(sw, 0.01, front + 0.008, sw[5] || DARK);
   if (detail > 1 && (!c?.switchesOnGuard || guard === 2)) { // 細い溝と、その中を動くつまみ
@@ -3325,8 +3348,8 @@ function stringed(p, bass, detail = 1) {
       b.add(circle(hr * u, hx * u, -hy * u, front + 0.0042, 14), DARK);
     } else b.add(circle(ry * 0.45, x, y, front + (c?.controlPath || c?.plates ? 0.0135 : 0.005) + onPlate, 10), DARK);
   }
-  // ピックガードの上の部品（ネジ・切り替えなど）も一緒に下ろす
-  if (p.real) b.shift(onGuardFrom, (y, z, x) => (z - front > 0.006 && overGuard(x, y) ? GUARD_DROP : 0));
+  // ピックガードや金属の板の上の部品（ネジ・切り替えなど）も一緒に下ろす
+  if (p.real) b.shift(onGuardFrom, (y, z, x) => (z - front <= 0.006 ? 0 : overPlate(x, y) ? plateHigh - PLATE_TOP : overGuard(x, y) ? GUARD_DROP : 0));
   /** グレッチの弦留め。アームを付けるとビグスビー、外すと台形の板。弦を留める高さを返す */
   function armOrTrapeze() {
     const at = ([x, y], z) => V(x * u, -y * u, z);
@@ -3399,20 +3422,21 @@ function stringed(p, bass, detail = 1) {
     } else if (hw === 'offset' || (hw === 'tom' && p.gtShape === 3)) { // ジャズマスターは、駒を替えても後ろの弦留めを使う
       if (c?.tailplate) { // 弦を留める棒と、板の上の部品
         const t = bridgeTools(b, metal);
+        const top = front - tailDrop;
         end = -c.tailEnd * u;
         const long = spacing * (count - 1) + 0.02;
-        t.block(long, 0.004, 0, end + 0.0045, front + 0.006, front + 0.0066, '#16161a'); // 弦の入る溝
-        t.block(long, 0.008, 0, end - 0.002, front + 0.006, front + 0.0125);
-        t.barX(0.0046, long, 0, end - 0.0012, front + 0.0125, metal, 16);
+        t.block(long, 0.004, 0, end + 0.0045, top + 0.006, top + 0.0066, '#16161a'); // 弦の入る溝
+        t.block(long, 0.008, 0, end - 0.002, top + 0.006, top + 0.0125);
+        t.barX(0.0046, long, 0, end - 0.0012, top + 0.0125, metal, 16);
         for (const [x, y, r] of [[-0.024, 147, 0.0055], [0.022, 143, 0.0062]]) { // 止めるボタンと、アームの差し込み口
-          t.stud(r, x, -y * u, front + 0.006, front + 0.0085, t.dim(0.12));
-          t.dot(r * 0.5, x, -y * u, front + 0.0087, DARK);
+          t.stud(r, x, -y * u, top + 0.006, top + 0.0085, t.dim(0.12));
+          t.dot(r * 0.5, x, -y * u, top + 0.0087, DARK);
         }
-        reach([end + 0.0038, 0.009]);
+        reach([end + 0.0038, 0.009 - tailDrop]);
       }
     } else if (hw === 'tom' && c?.tailplate) {
       end = -c.tailEnd * u;
-      reach([end, 0.009]);
+      reach([end, 0.009 - tailDrop]);
     } else if (hw === 'tom') { // 後ろで弦を留める棒。形に位置が無ければ、駒から少し後ろ
       end = body.tail?.w ? body.tail.y : Math.max(low + 0.02, bridge - 0.045);
       stopTail(b, body.tail?.w ? body.tail.x : 0, end, front, spacing, count, metal);
@@ -3470,7 +3494,7 @@ function stringed(p, bass, detail = 1) {
   }
   if (!bass && p.gtArm !== 1 && FaceParts.hasArm(p)) { // ビグスビーの腕は本体と一緒に描く
     if (c?.whammy) { // 形ごとの受けに差すアーム
-      const line = c.whammy.map(([x, y, z]) => V(x * u, -y * u, front + z));
+      const line = c.whammy.map(([x, y, z], i) => V(x * u, -y * u, front + z - (i === 0 && c.tailplate ? tailDrop : 0))); // 根元は薄くした板に合わせる
       drawArm(b, line, metal, c.whammyTip, detail);
     } else { // 駒の高い弦の側の受けに差す。胴から起き上がり、曲がって胴と平行にネックの側へ伸びる
       const [x0, y0] = [(bridgeSize?.w ?? spacing * (count - 1) + 0.022) / 2 + 0.005, bridge - 0.015];
