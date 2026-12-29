@@ -4154,7 +4154,10 @@ function stringed(p, bass, detail = 1) {
       const back = Math.max(0, Math.min(1, (front - z) / 0.012));
       return neckSlope * Math.max(0, y - pivot) + slope * lerp(Math.max(0, y - top), bend(y - top), back);
     };
-    b.shift(neckFrom, lean);
+    // 倒したヘッドは、厚みの向き（先端の縁、横の面、糸巻きの軸）もヘッドの面に垂直にする。表の面の見た目は変えない
+    const total = headAngle ? neckSlope + Math.tan(headAngle) : 0;
+    const square = total / (1 + total * total) / (bass ? BASS_SCALE : 1); // ベースは後で y だけ大きくなる
+    b.shift(neckFrom, lean, undefined, (y, z) => square * (front - z) * Math.max(0, Math.min(1, (y - top) / knee)));
   }
   const backFrom = b.size();
   if (p.real) backDetails(b, { skin: woodSkin('body', age), pre, shapeIndex: p[`${pre}Shape`], poly, body, rim, front, neckHalf: heelHalf ?? (real ? real.neck[1] * unit : width) / 2, color: edgeColor, metal, detail, contour: shaped, belly: carve?.belly, tint: backTint, backEdge });
