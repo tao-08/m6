@@ -1,8 +1,8 @@
-/* ギャラリー（instrument_gallery.php）。楽器を画像にして、横にゆっくり流す。触っている間は止まる */
+/* ギャラリー（instrument_gallery.php）。楽器をリアルモードの画像にして、横にゆっくり流す。触っている間は止まる。
+ * 押すと、回して見られるプレビューを開く */
 import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
-import { paint } from './face_shapes.js';
-import { toonSkins } from './instrument_surface.js';
+import { createReal } from './instrument_real.js';
 import { buildInstrument } from './instrument_build.js';
 
 const root = document.getElementById('igal');
@@ -10,8 +10,8 @@ const track = root.querySelector('.igal__track');
 const items = JSON.parse(root.dataset.items);
 const originals = [...track.children];
 
-/* ----- 画像にする（canvas は画面に出さず、1本ずつ描く） ----- */
-function createShooter() {
+/* ----- 3D（canvas は1つ。画像づくりとプレビューで使い回す） ----- */
+function createViewer() {
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -19,34 +19,132 @@ function createShooter() {
     console.error(e);
     return null;
   }
-  renderer.setSize(360, 480, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.NeutralToneMapping;
   const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight('#ffffff', '#b8b4c8', 1.2));
-  const light = new THREE.DirectionalLight('#fffaf0', 1.3);
-  light.position.set(1.5, 1.8, 2.5);
-  scene.add(light);
-  const camera = new THREE.PerspectiveCamera(34, 3 / 4, 0.05, 20);
-  // 木目・加工・柄はシミュレーターと同じ描き方。ステッカーは保存しないので、透明の板を渡す
+  // ステッカーは保存しないので、透明の板を渡す
   const blank = new THREE.DataTexture(new Uint8Array(4), 1, 1);
   blank.needsUpdate = true;
-  const dress = toonSkins(paint, { front: { value: blank }, back: { value: blank } });
-  return (item) => {
-    const p = { ...window.FaceParts.normalize(item.parts), skins: true, screws: Boolean(item.parts.screws) };
-    const obj = buildInstrument(item.kind, p, 2);
-    dress(obj);
+  const look = createReal(renderer, { front: { value: blank }, back: { value: blank } });
+  scene.add(...look.lights);
+  scene.environment = look.environment;
+  look.set(scene, { gloss: true, light: true });
+  const camera = new THREE.PerspectiveCamera(34, 3 / 4, 0.05, 30);
+  let shown = null; // プレビューに出している楽器
+
+  const build = (item, detail) => {
+    const p = { ...window.FaceParts.normalize(item.parts), real: true, skins: true, screws: true };
+    const obj = buildInstrument(item.kind, p, detail);
+    look.dress(obj);
     scene.add(obj);
-    const { size } = obj.userData;
-    const d = Math.max(size.y / 0.57, size.x / 0.43, 0.8) + size.z / 2;
-    camera.position.set(d * 0.12, d * 0.06, d);
-    camera.lookAt(0, 0, 0);
-    renderer.render(scene, camera);
-    const url = renderer.domElement.toDataURL('image/png');
+    return obj;
+  };
+  const drop = (obj) => {
     scene.remove(obj);
     Items.disposeItem(obj);
-    return url;
+  };
+  /** 全体が収まる距離 */
+  const fit = (obj, aspect) => {
+    const { size } = obj.userData;
+    return Math.max(size.y / 0.57, size.x / (0.57 * aspect), 0.8) + size.z / 2;
+  };
+  const draw = (yaw, pitch, dist, aspect) => {
+    camera.aspect = aspect;
+    camera.updateProjectionMatrix();
+    const flat = Math.cos(pitch) * dist;
+    camera.position.set(Math.sin(yaw) * flat, Math.sin(pitch) * dist, Math.cos(yaw) * flat);
+    camera.lookAt(0, 0, 0);
+    renderer.render(scene, camera);
+  };
+
+  return {
+    canvas: renderer.domElement,
+    /** 一覧の画像を作る。プレビュー中の楽器は隠して描き、呼んだ側で描き直す */
+    shoot(item) {
+      if (shown) shown.visible = false;
+      const obj = build(item, 2);
+      renderer.setPixelRatio(1);
+      renderer.setSize(360, 480, false);
+      draw(0.12, 0.06, fit(obj, 3 / 4), 3 / 4);
+      const url = renderer.domElement.toDataURL('image/png');
+      drop(obj);
+      if (shown) shown.visible = true;
+      return url;
+    },
+    show(item) {
+      shown = build(item, 3);
+    },
+    hide() {
+      if (shown) drop(shown);
+      shown = null;
+    },
+    /** プレビューを描く。zoom が大きいほど近い */
+    render(yaw, pitch, zoom, width, height) {
+      if (!shown || !width || !height) return;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(width, height, false);
+      draw(yaw, pitch, fit(shown, width / height) / zoom, width / height);
+    },
   };
 }
+
+const viewer = createViewer();
+
+/* ----- プレビュー ----- */
+const dialog = document.getElementById('igal-view');
+const stage = dialog.querySelector('[data-view-stage]');
+const view = { yaw: 0.25, pitch: 0.1, zoom: 1 };
+let viewing = null; // プレビュー中の楽器
+const redraw = () => { if (dialog.open) viewer.render(view.yaw, view.pitch, view.zoom, stage.clientWidth, stage.clientHeight); };
+const zoomBy = (rate) => { view.zoom = Math.max(0.6, Math.min(3, view.zoom * rate)); };
+
+track.addEventListener('click', (e) => {
+  const node = e.target.closest('.igal__item');
+  if (!node || !viewer) return;
+  const item = items[[...track.children].indexOf(node) % items.length];
+  viewing = item;
+  dialog.querySelector('.modal__title').textContent = item.name;
+  dialog.querySelector('[data-view-memo]').textContent = item.memo;
+  Object.assign(view, { yaw: 0.25, pitch: 0.1, zoom: 1 });
+  stage.append(viewer.canvas);
+  viewer.show(item);
+  window.openSheet('igal-view');
+  redraw();
+});
+dialog.addEventListener('close', () => viewer?.hide());
+// シミュレーターに読み込ませる（このタブの中だけ。元の投稿は変わらない）
+dialog.querySelector('[data-view-copy]').addEventListener('click', () => {
+  try { sessionStorage.setItem('isim-copy', JSON.stringify({ kind: viewing.kind, parts: viewing.parts })); } catch { /* 使えない環境では何も読み込まれない */ }
+});
+new ResizeObserver(redraw).observe(stage);
+
+const pointers = new Map();
+stage.addEventListener('pointerdown', (e) => {
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  stage.setPointerCapture(e.pointerId);
+});
+stage.addEventListener('pointermove', (e) => {
+  const prev = pointers.get(e.pointerId);
+  if (!prev) return;
+  const other = [...pointers].find(([id]) => id !== e.pointerId)?.[1];
+  if (other) { // 2本指は拡大・縮小
+    const before = Math.hypot(prev.x - other.x, prev.y - other.y);
+    if (before > 0) zoomBy(Math.hypot(e.clientX - other.x, e.clientY - other.y) / before);
+  } else {
+    view.yaw -= (e.clientX - prev.x) * 0.01;
+    view.pitch = Math.max(-1.2, Math.min(1.2, view.pitch + (e.clientY - prev.y) * 0.01));
+  }
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  redraw();
+});
+const lift = (e) => pointers.delete(e.pointerId);
+stage.addEventListener('pointerup', lift);
+stage.addEventListener('pointercancel', lift);
+stage.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  zoomBy(e.deltaY > 0 ? 0.89 : 1.12);
+  redraw();
+}, { passive: false });
 
 /* ----- 流す ----- */
 let copies = [];
@@ -67,6 +165,7 @@ function layout() {
   copies = originals.map((node) => {
     const copy = node.cloneNode(true);
     copy.setAttribute('aria-hidden', 'true');
+    copy.querySelector('button').tabIndex = -1;
     return copy;
   });
   track.append(...copies);
@@ -77,7 +176,7 @@ function step(now) {
   const dt = last === null ? 0 : Math.min(now - last, 100);
   last = now;
   if (loop) {
-    if (held || now < resumeAt || root.matches(':focus-visible')) {
+    if (held || dialog.open || now < resumeAt || root.matches(':focus-within')) {
       pos = root.scrollLeft % loop; // 手で送った位置から続ける
     } else {
       pos = (pos + dt * 0.04) % loop;
@@ -101,11 +200,11 @@ new ResizeObserver(layout).observe(root);
 still.addEventListener('change', layout);
 requestAnimationFrame(step);
 
-const shoot = createShooter();
 let i = 0;
 (function next() {
-  if (!shoot || i >= items.length) return;
-  const url = shoot(items[i]);
+  if (!viewer || i >= items.length) return;
+  const url = viewer.shoot(items[i]);
+  redraw();
   originals[i].querySelector('img').src = url;
   if (copies[i]) copies[i].querySelector('img').src = url;
   i += 1;
