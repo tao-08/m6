@@ -82,8 +82,8 @@ export function guardChoices(pre, shape) {
 
 // バースト（グラデーション）の色見本。番号は FaceParts.INSTRUMENT_COLORS の保存値と同じ
 export const INSTRUMENT_BURST_SWATCHES = {
-  11: 'radial-gradient(circle, #eaa61c 0% 22%, #cc6a10 45%, #8c1c10 66%, #2b0b08 86%, #120b09 100%)', // サンバースト
-  36: 'radial-gradient(circle, #f2b222 0% 22%, #d68e12 45%, #86400c 66%, #35160e 86%, #160d0c 100%)', // 2トーンサンバースト
+  11: 'radial-gradient(circle, #eaa61c 0% 22%, #cc6a10 45%, #8c1c10 66%, #761a0e 86%, #120b09 100%)', // サンバースト
+  36: 'radial-gradient(circle, #f2b222 0% 22%, #d68e12 45%, #86400c 66%, #773710 86%, #160d0c 100%)', // 2トーンサンバースト
   12: 'radial-gradient(circle, #b3182a 0% 32%, #7a0d18 68%, #34070d 100%)', // 深紅
   15: 'radial-gradient(circle, #f5c531 0% 25%, #ec7a14 52%, #cf2a16 78%, #6e0f10 100%)', // 赤のバースト
   21: 'radial-gradient(circle, #959a84 0% 28%, #33485a 68%, #121c2b 100%)',
