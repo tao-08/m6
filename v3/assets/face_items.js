@@ -2841,9 +2841,9 @@ function stopTail(b, x, y, front, step, strings, metal) {
 }
 
 const FLOYD_SHAPES = [2, 5, 6, 7, 8]; // gtShape。アームを付けるとフロイドローズ型になる形（レスポール、ES-335、SG、V、エクスプローラー）
-// アームの角の点 [受けから高い弦の側, ネックの側, 表の面からの高さ]（mm）。写真の形: ほぼ直角に立ち上がり、カクッと折れて伸び、途中でもう一度ゆるく上へ折れる
-const ARM_PATH = [[0, 0, 9], [0, 1.5, 27], [12, 74, 40], [23, 146, 68]];
-const ARM_BENDS = [6, 14]; // その間の角の丸み（mm）
+// アームの角の点 [受けから高い弦の側, ネックの側, 表の面からの高さ]（mm）。写真の形: ほぼ直角に立ち上がり、カクッと折れて伸び、途中でほぼ水平のまま低い弦の側へ20度折れる
+const ARM_PATH = [[0, 0, 9], [0, 1.5, 27], [13.4, 82, 37], [1.6, 145, 40]];
+const ARM_BENDS = [7, 9]; // その間の角の丸み（mm）
 /** 角の丸い棒のアーム。真っすぐな所は1区切りで描き、面を増やさない。tip は先にかぶせる、中ほどの太い持ち手の色 */
 function drawBentArm(b, points, metal, tip, detail) {
   const fine = detail > 1;
@@ -2861,9 +2861,9 @@ function drawBentArm(b, points, metal, tip, detail) {
   const end = points[points.length - 1];
   pipe(new THREE.LineCurve3(from, end), 1);
   if (!tip) { b.add(sphere(end, r, r, r, 10, 6), metal); return; }
-  const grip = [[0, 0], [0.0036, 0], [0.0049, 0.011], [0.0047, 0.016], [0.0037, 0.0265], [0.0024, 0.0292], [0, 0.03]].map((q) => new THREE.Vector2(...q));
+  const grip = [[0, 0], [0.0036, 0], [0.0048, 0.011], [0.0048, 0.018], [0.0038, 0.03], [0.0025, 0.0333], [0, 0.0342]].map((q) => new THREE.Vector2(...q));
   const way = end.clone().sub(points[points.length - 2]).normalize();
-  b.add(new THREE.LatheGeometry(grip, fine ? 12 : 6).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), way)).translate(...toward(end, points[points.length - 2], 0.027)), tip);
+  b.add(new THREE.LatheGeometry(grip, fine ? 12 : 6).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), way)).translate(...toward(end, points[points.length - 2], 0.031)), tip);
 }
 /** 揺らす駒のアーム。tip があれば、最後の2点の間に持ち手をかぶせる */
 function drawArm(b, line, metal, tip, detail) {
