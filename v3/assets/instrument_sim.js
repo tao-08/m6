@@ -14,7 +14,7 @@ import { buildInstrument } from './instrument_build.js';
 import { toonSkins } from './instrument_surface.js';
 import { createStickers, SIZE } from './instrument_stickers.js';
 import {
-  INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
+  INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
   METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
   BIND_SWATCHES, BIND_NAMES, KB_STAND_NAMES, SHAPE_NAMES,
   instrumentColorSwatches, instrumentColorOrder,
@@ -48,7 +48,8 @@ const el = (tag, attrs = {}, ...children) => {
 };
 
 let instrument = 'gt';
-let parts = FaceParts.normalize({});
+// 開いた直後はノーマル仕様
+let parts = FaceParts.normalize({ ...standardParts('gt', 0), ...standardParts('ba', 0) });
 // ここから3つはこのページだけの項目。コレクションには保存しない
 let screws = false; // デフォルメのネジ。リアルでは常に描く
 let real = false;
@@ -203,14 +204,32 @@ function resize() {
   render();
 }
 
-function thumbUrl(kind, key, val) {
-  const id = `${kind}:${key}:${val}:${parts[`${kind}Color`]}`;
+/** シェイプごとのノーマル仕様。返すのはその種類の項目だけ */
+function standardParts(kind, shape) {
+  const data = { [`${kind}Shape`]: shape };
+  for (const [name, value] of Object.entries(FaceParts.SHAPE_DEFAULTS[kind]?.[shape] || {})) data[kind + name] = value;
+  const all = FaceParts.normalize(data);
+  return Object.fromEntries(Object.keys(FaceParts.FIELDS)
+    .filter((key) => key.startsWith(kind) && /[A-Z]/.test(key[kind.length]))
+    .map((key) => [key, all[key]]));
+}
+
+const isStandard = () => (real || !screws)
+  && Object.entries(standardParts(instrument, parts[`${instrument}Shape`])).every(([key, value]) => parts[key] === value);
+
+/** 今のシェイプのノーマル仕様に戻す。貼ったステッカーは残す */
+function resetParts() {
+  const standard = standardParts(instrument, parts[`${instrument}Shape`]);
+  for (const key of Object.keys(standard)) touched.delete(key);
+  screws = false;
+  setParts(standard, false);
+}
+
+/** シェイプの見本。ノーマル仕様の姿を描く */
+function thumbUrl(kind, shape) {
+  const id = `${kind}:${shape}`;
   if (thumbsCache.has(id)) return thumbsCache.get(id);
-  const sample = { ...parts, [key]: val };
-  if (key.endsWith('Shape') && FaceParts.SHAPE_DEFAULTS?.[kind]?.[val]) {
-    for (const [n, v] of Object.entries(FaceParts.SHAPE_DEFAULTS[kind][val])) sample[kind + n] = v;
-  }
-  const url = snapshot(kind, FaceParts.normalize(sample), kind === 'kb' ? null : -Math.PI / 4);
+  const url = snapshot(kind, FaceParts.normalize(standardParts(kind, shape)), kind === 'kb' ? null : -Math.PI / 4);
   if (url) thumbsCache.set(id, url);
   return url;
 }
@@ -296,7 +315,7 @@ function shoot(scene, camera, size) {
 function setParts(changes, user = true) {
   const next = { ...parts, ...changes };
   for (const pre of ['gt', 'ba']) {
-    if (changes[`${pre}Shape`] === undefined) continue;
+    if (!user || changes[`${pre}Shape`] === undefined) continue;
     for (const [name, value] of Object.entries(FaceParts.SHAPE_DEFAULTS[pre][changes[`${pre}Shape`]])) {
       if (!touched.has(pre + name)) next[pre + name] = value;
     }
@@ -337,6 +356,7 @@ function randomize() {
     [`${pre}GrainDepth`]: pick(`${pre}GrainDepth`),
     [`${pre}GrainBody`]: 1,
     [`${pre}GrainHead`]: pick(`${pre}GrainHead`),
+    [`${pre}Metallic`]: Math.random() < 0.25 ? 1 : 0,
     [`${pre}Age`]: Math.random() < 0.25 ? pick(`${pre}Age`) : 0,
     [`${pre}Line`]: pick(`${pre}Line`),
     [`${pre}FHole`]: pick(`${pre}FHole`),
@@ -690,6 +710,13 @@ function swatchGroup(title, key, list, names, order = null) {
   );
 }
 
+/** PRS の胴の裏の色。0 は表と同じ、n は色 n-1 */
+function backColorGroup() {
+  const solids = instrumentColorSwatches(FaceParts.INSTRUMENT_COLORS.slice(0, FaceParts.FIELDS.gtBack[1]), true);
+  const front = INSTRUMENT_BURST_SWATCHES[parts.gtColor] || FaceParts.INSTRUMENT_COLORS[parts.gtColor];
+  return swatchGroup('ボディ裏', 'gtBack', [front, ...solids], ['表と同じ', ...INSTRUMENT_COLOR_NAMES]);
+}
+
 function partToggle(key, label) {
   const input = el('input', { type: 'checkbox' });
   input.checked = Boolean(parts[key]);
@@ -749,7 +776,16 @@ function pickupGroups() {
   return groups;
 }
 
-const shapeGroup = (title, key) => thumbGroup(title, key, SHAPE_NAMES[instrument], (i) => thumbUrl(instrument, key, i));
+const shapeGroup = (title, key) => thumbGroup(title, key, SHAPE_NAMES[instrument], (i) => thumbUrl(instrument, i));
+
+/** シェイプの欄。見出しの横にノーマル仕様へ戻すボタンを置く */
+function shapeSection(key) {
+  const group = shapeGroup('シェイプ', key);
+  const reset = el('button', { type: 'button', class: 'btn btn--sm', disabled: isStandard(), on: { click: resetParts } },
+    el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: 'restart_alt' }), 'リセット');
+  group.firstChild.replaceWith(el('div', { class: 'isim-group__head' }, group.firstChild.cloneNode(true), reset));
+  return group;
+}
 
 function renderPanel() {
   markFavorite();
@@ -757,7 +793,7 @@ function renderPanel() {
   const colorList = (key) => FaceParts.INSTRUMENT_COLORS.slice(0, FaceParts.FIELDS[key][1] + 1);
   if (pre === 'kb') {
     panelEl.replaceChildren(
-      shapeGroup('シェイプ', 'kbShape'),
+      shapeSection('kbShape'),
       swatchGroup('色', 'kbColor', colorList('kbColor'), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList('kbColor').length)),
       swatchGroup('パネル', 'kbPanel', colorList('kbPanel'), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList('kbPanel').length)),
       chipGroup('スタンド', 'kbStand', KB_STAND_NAMES),
@@ -772,7 +808,7 @@ function renderPanel() {
   if (!real && Items.hasScrews(parts, pre === 'ba')) {
     const input = el('input', { type: 'checkbox' });
     input.checked = screws;
-    input.addEventListener('change', () => { screws = input.checked; rebuildMesh(); markFavorite(); });
+    input.addEventListener('change', () => { screws = input.checked; rebuildMesh(); renderPanel(); });
     toggles.push(el('label', { class: 'isim-toggle' }, input, el('span', { text: 'ネジ' })));
   }
   const backToo = pre === 'gt' && parts.gtShape === 2; // レスポールは胴の裏も同じ色
@@ -786,9 +822,12 @@ function renderPanel() {
   for (const [group, name] of [[grain, `${pre}Grain`], [binding, `${pre}Bind`]]) { // 付ける場所
     if (parts[name]) group.append(el('div', { class: 'isim-toggles', role: 'group' }, partToggle(`${name}Body`, 'ボディ'), partToggle(`${name}Head`, 'ヘッド')));
   }
+  const color = swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length));
+  color.append(el('div', { class: 'isim-toggles', role: 'group' }, partToggle(`${pre}Metallic`, 'メタリック')));
   panelEl.replaceChildren(
-    shapeGroup('シェイプ', `${pre}Shape`),
-    swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length)),
+    shapeSection(`${pre}Shape`),
+    color,
+    ...(real && pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : []), // PRS の裏の色（リアルだけ見える）
     grain,
     ...(parts[`${pre}Grain`] ? [chipGroup('木目の濃さ', `${pre}GrainDepth`, GRAIN_DEPTH_NAMES)] : []),
     chipGroup('加工', `${pre}Age`, AGE_NAMES, AGE_ORDER),
