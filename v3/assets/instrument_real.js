@@ -58,6 +58,9 @@ export function createReal(renderer, stickers) {
   for (const name of ['body', 'guard']) surface(materials[name], {}, stickers);
   // 透明アクリル。下の胴が透ける
   materials['guard:18'] = new THREE.MeshPhysicalMaterial({ color: '#eef6fa', side: THREE.FrontSide, roughness: 0.05, transparent: true, opacity: 0.22, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.03 });
+  // ノブの透明な樹脂
+  materials.clear = new THREE.MeshPhysicalMaterial({ color: '#eef4f8', side: THREE.FrontSide, roughness: 0.6, transparent: true, opacity: 0.4, depthWrite: false, clearcoat: 0.4, clearcoatRoughness: 0.35, envMap: paintRoom });
+  materials.clearEdge = new THREE.MeshStandardMaterial({ color: '#f4fafd', roughness: 0.6, transparent: true, opacity: 0.07, depthWrite: false });
   let bodyRoughness = FINISHES.body[0];
   let glossy = true;
   let intensity = 1;
