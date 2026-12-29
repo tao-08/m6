@@ -1129,6 +1129,7 @@ function springBay(body) {
   return { x0: -0.035, x1: 0.035, y0: y - 0.014, y1: y + 0.098 }; // ブロックはブリッジの下、スプリングはネックの側へ伸びる
 }
 const BOARD_DEEP = 0.005; // 指板の厚み（約5mm）。ネックの木はその下まで
+const BOARD_SAG = 0.005; // ボルトオンの指板の端の張り出し（約5mm）
 const HEAD_LIFT = 0.004; // ボルトオンのヘッドの面は、指板の上の面から約9mm下げる
 const HEAD_BACK = 0.026; // ネックスルーとセットネックの、指板の下の木の厚み。ヘッドの裏もこの高さ
 const HEEL_DEEP = 0.025; // ボルトオンのネックは、胴に差し込む所が厚く、ヘッドへ向かって薄くなる
@@ -1956,7 +1957,14 @@ function stringed(p, bass, detail = 1) {
       const ramp = new THREE.Shape().moveTo(top, face - 0.0052).lineTo(top, high).quadraticCurveTo(top + 0.006, face + 0.0001, top + 0.03, face).lineTo(top + 0.03, face - 0.0052);
       b.add(new THREE.ExtrudeGeometry(ramp, { depth: width, bevelEnabled: false, curveSegments: 4 }).translate(0, 0, -width / 2).applyMatrix4(new THREE.Matrix4().makeBasis(V(0, 1, 0), V(0, 0, 1), V(1, 0, 0))), neckWood, finish);
     } else taper(base, top, 0, 0.022, front - 0.019, MAPLE);
-    if (p.real) taper(foot, top, 0, BOARD_DEEP, front + 0.015 - BOARD_DEEP, board);
+    if (p.real && heelHalf) { // ボルトオンの指板は、胴の側の端が少し丸く張り出す。下のネックの木も同じ形にする
+      const half = wide(foot) / 2;
+      const end = (shape) => shape.moveTo(-half, foot).quadraticCurveTo(0, foot - BOARD_SAG * 2, half, foot);
+      const round = (shape, depth, z, hex) => b.add(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, z), hex);
+      const high = front + 0.015 - BOARD_DEEP;
+      round(end(new THREE.Shape()).lineTo(wide(top) / 2, top).lineTo(-wide(top) / 2, top), BOARD_DEEP, high, board);
+      round(end(new THREE.Shape()), HEEL_DEEP, high - HEEL_DEEP, neckWood);
+    } else if (p.real) taper(foot, top, 0, BOARD_DEEP, front + 0.015 - BOARD_DEEP, board);
     else taper(foot, top, 0.0005, 0.012, front + 0.003, board);
     if (grey) for (const dx of [-0.016, -0.007, 0.005, 0.014]) b.add(box(0.0022, top - foot - 0.004, 0.001, V(dx, (top + foot) / 2, front + 0.0152)), '#6f6158');
     for (let i = 1; i <= real.frets; i++) { const y = top - span * fretAt(i); b.add(box(wide(y) - 0.001, 0.003, 0.003, V(0, y, front + 0.016)), '#c3c8d2'); }
