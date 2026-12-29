@@ -5,7 +5,7 @@
  *  形はすべてコードで作る。楽器はどのメーカーの形もまねない一般的な形にする。
  *  楽器の色と形は parts の gt* / ba* / kb*（assets/face_parts.js）。
  * ===================================================================== */
-import { G_PATTERN, G_RECTS, G_TONES } from './face_instrument_meta.js';
+import { G_RECTS, G_TONES } from './face_instrument_meta.js';
 import * as THREE from './toon/vendor/three.module.js';
 import { FaceParts, V, PI, lerp, paint, meshOf, builder, sphere, limb, lathe, tube, box, grid, darker, outline, slab, cylinder, rod } from './face_shapes.js';
 
@@ -1580,8 +1580,8 @@ const BOARD_BINDS = { 2: '#f1e3bd', 5: '#f1e3bd', 6: '#f1e3bd', 7: '#f1e3bd', 8:
 const BOARD_BIND = 0.0018; // その幅（約2mm）
 // 頂点の色で木目を描く面の網目 [引いた絵, 大きい絵]。並びは木目の番号
 const GRAIN_MESH = [
-  [0.015, [0.018, 0.008], [0.0085, 0.018], [0.0085, 0.014], [0.0095, 0.0095], [0.0085, 0.0085], [0.014, 0.0075], [0.012, 0.0075], [0.01, 0.0085], [0.012, 0.0075], [0.012, 0.005], [0.012, 0.005]],
-  [0.0075, [0.01, 0.0034], [0.0036, 0.0075], [0.0038, 0.0065], [0.005, 0.005], [0.0038, 0.0038], [0.007, 0.0034], [0.006, 0.0036], [0.005, 0.004], [0.006, 0.0036], [0.006, 0.0032], [0.006, 0.0032]],
+  [0.015, [0.018, 0.008], [0.0085, 0.018], [0.0085, 0.014], [0.0095, 0.0095], [0.0085, 0.0085], [0.014, 0.0075], [0.012, 0.0075], [0.01, 0.0085], [0.012, 0.0075], [0.012, 0.005], [0.012, 0.005], [0.007, 0.007]],
+  [0.0075, [0.01, 0.0034], [0.0036, 0.0075], [0.0038, 0.0065], [0.005, 0.005], [0.0038, 0.0038], [0.007, 0.0034], [0.006, 0.0036], [0.005, 0.004], [0.006, 0.0036], [0.006, 0.0032], [0.006, 0.0032], [0.0035, 0.0035]],
 ];
 const HEAD_BIND = 0.0018; // ヘッドのフチの幅
 const LP_BACKS = { 11: MAHOGANY, 12: '#7a0d18', 15: '#b0162a', [GOLD_TOP]: MAHOGANY }; // 表と裏で色が違う胴の、裏・側面・ネックの色。番号は gtColor。ほかは表と同じ色
@@ -2180,12 +2180,11 @@ function stringed(p, bass, detail = 1) {
   const headGrain = p[`${pre}GrainHead`] ? p[`${pre}Grain`] : 0; // ヘッドの表
   const grainDepth = p[`${pre}GrainDepth`] ?? 1;
   const age = p[`${pre}Age`]; // 使い込んだ加工。胴の塗装だけに付ける（リアル）
-  const gPattern = index === G_PATTERN;
-  const stained = gPattern ? G_TONES[0] : STAINS[index]; // 表だけに柄がある色。裏と側面はこの色
-  const faceSkin = skins && (grain || age || stained) ? `body:${grain}-${grainDepth}-${age}${stained ? (gPattern ? '-2' : '-1') : ''}` : 'body'; // 胴の表
+  const stained = STAINS[index];
+  const faceSkin = skins && (grain || age || stained) ? `body:${grain}-${grainDepth}-${age}${stained ? '-1' : ''}` : 'body'; // 胴の表
   const woodKind = FaceParts.WOOD_GRAINS.includes(grain) ? grain : 0;
   const woodSkin = (finish, worn = 0) => { // 胴の裏と側面・ネック
-    const kind = woodKind || (stained && !gPattern && finish === 'body' ? FaceParts.WOOD_GRAINS[0] : 0); // 染めていない裏は木目を見せる
+    const kind = woodKind || (stained && finish === 'body' ? FaceParts.WOOD_GRAINS[0] : 0); // 染めていない裏は木目を見せる
     return skins && (kind || worn) ? `${finish}:${kind}-${grainDepth}-${worn}` : finish;
   };
   const backWood = lp && (chosenNeck || LP_BACKS[index]);
@@ -2251,7 +2250,9 @@ function stringed(p, bass, detail = 1) {
       const depth = deep * (pale ? 0.25 : 1) * (0.12 + 0.88 * smooth((noise2(side * 38 + 3, Math.floor(phase) * 7.31) - 0.2) * 2));
       tone.multiplyScalar(1 + depth * Math.sign(wave) * Math.abs(wave) ** 0.7 * (wave > 0 ? 0.6 : 0.8));
     }
-    if (kind > 5) tone.multiplyScalar(1.12 - 0.62 * Math.min(1.3, deep * FIGURES[kind](x, y)));
+    if (kind === 12) { // 布袋柄。濃さは線の濃さ
+      if (G_RECTS.some(([l, low, r, high]) => x >= l && x <= r && y >= low && y <= high)) tone.lerp(new THREE.Color(G_TONES[pale ? 0 : 1]), Math.min(1, deep));
+    } else if (kind > 5) tone.multiplyScalar(1.12 - 0.62 * Math.min(1.3, deep * FIGURES[kind](x, y)));
     else if (kind > 1) tone.lerp(woodTint, Math.min(0.9, (pale ? 0.3 : 0.5) * deep * FIGURES[kind](x, y)));
     return tone;
   };
@@ -2261,7 +2262,6 @@ function stringed(p, bass, detail = 1) {
     else if (stained) {
       const inside = smooth((toEdge(poly, x, y) - bindWidth) / 0.04);
       if (skins) tone.setScalar(inside); // 材質には縁からの近さだけを渡す
-      else if (gPattern) tone.set(G_TONES[G_RECTS.some(([l, low, r, high]) => x >= l && x <= r && y >= low && y <= high) ? 1 : 0]);
       else tone.copy(stainAt(x, y)).multiplyScalar(0.45 + 0.55 * inside);
     } else tone.set(color);
     drawGrain(tone, x, y, drawn, pale);
@@ -2270,7 +2270,7 @@ function stringed(p, bass, detail = 1) {
   const plainHeight = body.arch ? (x, y) => rim + 0.001 + 0.004 * smooth((toEdge(poly, x, y) - inner) / 0.07) : () => rim + 0.001;
   const height = drop ? (x, y) => plainHeight(x, y) - drop(x, y) : plainHeight;
   // 網目の [横, 縦]。木目の細かい向きだけ細かくする
-  const fineness = gPattern && !skins ? (detail > 1 ? 0.0035 : 0.007) : open && !drop ? (bursts ? 0.0095 : 0.012) : detail > 1 // 穴をあけると、穴のまわりの細長い面が多く割れるので粗くする
+  const fineness = open && !drop ? (bursts ? 0.0095 : 0.012) : detail > 1 // 穴をあけると、穴のまわりの細長い面が多く割れるので粗くする
     ? GRAIN_MESH[1][drawn] : GRAIN_MESH[0][drawn];
   if (bursts || stained || grain || body.arch || body.curves?.sideShade || drop || open) topFace(b, poly, fineness, height, surfaceColor, faceSkin, drop && !bursts && !stained && !drawn && !body.curves?.sideShade ? [0.02, scoop ? (x, y) => { const d = scoop.crease(x, y); return d > -0.004 && d < 0.006; } : (x, y) => Math.abs(carve.crease(x, y) - 0.007) < 0.012] : open && !body.arch && !bursts && !stained && !drawn && !body.curves?.sideShade ? [0.03, () => false] : null, open ? holes : []);
   if (bind) {

@@ -6,7 +6,7 @@
  *  ここや face_parts.js / face_items.js を変更すると両方に反映される。
  * ===================================================================== */
 export const INSTRUMENTS = [['gt', 'ギター'], ['ba', 'ベース'], ['kb', 'キーボード']];
-export const INSTRUMENT_COLOR_NAMES = ['黒', '白', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '木', 'サンバースト', '深紅', '青緑', 'オレンジ', '赤のバースト', '深い赤', 'アイスブルー', 'ナチュラルイエロー', 'ナチュラル', 'ゴールドトップ', 'チャコールバースト', 'ティールバースト', 'ローズバースト', 'インディゴバースト', 'メイプル', 'マホガニー', 'ウォルナット', 'ローズウッド', 'TVイエロー', 'チェリー', '藍染め', 'ターコイズ', '布袋柄'];
+export const INSTRUMENT_COLOR_NAMES = ['黒', '白', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '木', 'サンバースト', '深紅', '青緑', 'オレンジ', '赤のバースト', '深い赤', 'アイスブルー', 'ナチュラルイエロー', 'ナチュラル', 'ゴールドトップ', 'チャコールバースト', 'ティールバースト', 'ローズバースト', 'インディゴバースト', 'メイプル', 'マホガニー', 'ウォルナット', 'ローズウッド', 'TVイエロー', 'チェリー', '藍染め', 'ターコイズ'];
 // べっ甲の見本（深い赤・ワインレッド基調にわずかな琥珀が混ざるまだら模様）
 const TORTOISE_SWATCH = 'radial-gradient(ellipse 18% 15% at 24% 30%, #e06819 0 18%, #b22d12 44%, #86160e 70%, transparent 88%), radial-gradient(ellipse 26% 20% at 68% 64%, #86160e 0 28%, #580c0a 62%, transparent 86%), radial-gradient(ellipse 22% 18% at 60% 24%, #b22d12 0 24%, #580c0a 60%, transparent 84%), radial-gradient(ellipse 24% 20% at 34% 74%, #2b0606 0 38%, transparent 74%), radial-gradient(ellipse 28% 22% at 50% 50%, #580c0a 0 42%, transparent 76%), #2b0606';
 export const PICKGUARD_COLORS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#8a4b2a', '#e9b8a0',
@@ -33,8 +33,8 @@ export const NECK_NAMES = ['明るい木', '濃い木', '薄い木', 'グレー�
 export const INLAY_NAMES = ['なし', 'ドット', '台形', 'ブロック', '半円', 'シャークフィン', 'ダイヤ', 'バード'];
 export const INLAY_SWATCHES = ['#f4f2ee', '#2b2b30', '#f0dfb4', PICKGUARD_COLORS[13], PICKGUARD_COLORS[19], '#d2ab4c'];
 export const INLAY_COLOR_NAMES = ['白', '黒', 'クリーム', 'ホワイトパール', 'オーロラパール', '金'];
-export const GRAIN_NAMES = ['なし', '虎杢', 'ナチュラル', '板目', 'キルト', 'バーズアイ', '波杢', '縮み杢', '斑杢', 'さざ波杢', '白縞虎杢', '大虎杢'];
-export const GRAIN_ORDER = [0, 2, 3, 1, 11, 10, 4, 5, 6, 7, 8, 9]; // 裏とネックにも出るものを先に並べる
+export const GRAIN_NAMES = ['なし', '虎杢', 'ナチュラル', '板目', 'キルト', 'バーズアイ', '波杢', '縮み杢', '斑杢', 'さざ波杢', '白縞虎杢', '大虎杢', '布袋柄'];
+export const GRAIN_ORDER = [0, 2, 3, 1, 11, 10, 4, 5, 6, 7, 8, 9, 12]; // 裏とネックにも出るものを先に並べる
 export const AGE_NAMES = ['なし', 'ウェザーチェック', 'エイジド・ライト', 'エイジド・ヘビー', 'エイジド・スーパーヘビー', 'ラメ'];
 export const AGE_ORDER = [0, 5, 1, 2, 3, 4];
 export const GRAIN_DEPTH_NAMES = ['薄め', '標準', '濃いめ'];
@@ -88,11 +88,10 @@ export const INSTRUMENT_BURST_SWATCHES = {
   24: 'radial-gradient(circle, #9da0cd 0% 28%, #3b4d9f 68%, #161f5c 100%)',
   32: 'radial-gradient(circle, #24a68c 0% 28%, #12776a 68%, #08463f 100%)', // ターコイズ
   31: 'repeating-linear-gradient(65deg, #1d3557 0 14%, #46708f 20%, #b99b62 25%, #2c4a63 31% 40%)', // 藍染め
-  33: 'linear-gradient(#f3f1dd 0 0) 50% 30% / 70% 3px no-repeat, linear-gradient(#f3f1dd 0 0) 30% 50% / 3px 70% no-repeat, linear-gradient(#f3f1dd 0 0) 60% 70% / 55% 3px no-repeat, linear-gradient(#f3f1dd 0 0) 72% 60% / 3px 50% no-repeat, #101012', // 布袋柄
 };
 export const instrumentColorSwatches = (colors, isBody = true) => colors.map((c, i) => (isBody && INSTRUMENT_BURST_SWATCHES[i]) || c);
 /*
- * 布袋柄（gtColor・baColor の 33）。黒い胴の白い線を、正面写真の画素で並べた長方形 [左, 上, 右, 下]。胴の端で切れる線は外まで延ばしてある
+ * 布袋柄（gtGrain・baGrain の 12）。胴の白い線を、正面写真の画素で並べた長方形 [左, 上, 右, 下]。胴の端で切れる線は外まで延ばしてある
  */
 const G_PX = [
   [193, 40, 217, 220], [240, 40, 264, 153], [240, 127, 308, 153], [287, 127, 308, 268], [100, 192, 260, 213], [238, 187, 260, 240], [100, 240, 308, 268], [238, 240, 259, 556],
@@ -103,8 +102,7 @@ const G_PX = [
   [660, 395, 692, 627], [660, 597, 820, 627], [625, 653, 820, 683], [625, 653, 652, 940],
   [615, 0, 640, 207], [567, 200, 800, 233], [563, 70, 590, 313], [517, 183, 543, 378], [540, 287, 700, 313],
 ];
-export const G_PATTERN = 33;
-export const G_TONES = ['#101012', '#f3f1dd']; // 地と線
+export const G_TONES = ['#101012', '#f3f1dd']; // 線の色。明るい塗装には黒、それ以外は白
 /** 上の長方形を、胴の表の位置（m、y は上が正）の [左, 下, 右, 上] にしたもの */
 export const G_RECTS = G_PX.map(([l, t, r, b]) => [(l - 410) * 0.000546, (860 - b) * 0.000546 - 0.2102, (r - 410) * 0.000546, (860 - t) * 0.000546 - 0.2102].map((v) => Number(v.toFixed(5))));
 
@@ -115,6 +113,5 @@ export const INSTRUMENT_COLOR_ORDER = [
   0, 1, 2, 7, 20, 14, 3, 30, 16, 8, 9, 4, 5, 17, 13, 6, // 黒、白、クリーム、黄、金、オレンジ、赤、ピンク、紫、青、緑
   29, 18, 19, 25, 10, 26, 27, 28, // 木（薄い→濃い）
   11, 15, 12, 23, 24, 31, 32, 22, 21, // バースト（暖色→寒色）
-  33, // 柄
 ];
 export const instrumentColorOrder = (len) => INSTRUMENT_COLOR_ORDER.filter((i) => i < len);

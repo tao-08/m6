@@ -12,7 +12,7 @@ const vec4 = (r) => `vec4(${r.map((v) => v.toFixed(5)).join(', ')})`;
 
 /*
  * 木目。頂点を増やさず、材質が楽器の中の位置から描く。質感の名前の「:種類-濃さ-加工」は gtGrain・gtGrainDepth・gtAge の番号
- * 1 虎杢, 2 柾目, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢, 10 白縞虎杢, 11 大虎杢。s = 木の幅の向き（側面は厚みで続ける）、y = ネックの向き。単位は m
+ * 1 虎杢, 2 柾目, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢, 10 白縞虎杢, 11 大虎杢, 12 布袋柄。s = 木の幅の向き（側面は厚みで続ける）、y = ネックの向き。単位は m
  */
 const GRAIN = `
 float gHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -141,19 +141,7 @@ vec2 glitter(vec3 p, vec3 look) {
   return mix(max(near, fine * 0.8), max(far, near * 0.8), level - base);
 }
 #endif
-#if STAIN_KIND == 2
-/* 布袋柄。黒地に、白い長方形を重ねて線にする */
-vec3 stain(vec3 p, float inside) {
-  const vec4 bars[${G_RECTS.length}] = vec4[${G_RECTS.length}](${G_RECTS.map(vec4).join(', ')});
-  float d = 1.0;
-  for (int i = 0; i < ${G_RECTS.length}; i++) {
-    vec2 q = max(bars[i].xy - p.xy, p.xy - bars[i].zw);
-    d = min(d, max(q.x, q.y));
-  }
-  float soft = max(fwidth(p.x) + fwidth(p.y), 0.0002) * 0.5;
-  return mix(${linear(G_TONES[1])}, ${linear(G_TONES[0])}, smoothstep(-soft, soft, d));
-}
-#elif STAIN_KIND > 0
+#if STAIN_KIND > 0
 /* 藍で染めた木。中央で鏡写し。写真のとおり、斜めの継ぎ目の上は横へ流れる筋、下はブリッジを囲む弧に、地の木の色が残る。inside = 縁 0〜内側 1 */
 vec3 stain(vec3 p, float inside) {
   float x = abs(p.x), y = p.y, side = p.x > 0.0 ? 9.0 : 0.0;
@@ -344,7 +332,19 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
 #if STAIN_KIND > 0
   diffuseColor.rgb = stain(vWood, diffuseColor.r);
 #endif
-#if GRAIN_KIND > 5
+#if GRAIN_KIND == 12
+  {
+    const vec4 bars[${G_RECTS.length}] = vec4[${G_RECTS.length}](${G_RECTS.map(vec4).join(', ')});
+    float d = 1.0;
+    for (int i = 0; i < ${G_RECTS.length}; i++) {
+      vec2 q = max(bars[i].xy - vWood.xy, vWood.xy - bars[i].zw);
+      d = min(d, max(q.x, q.y));
+    }
+    float soft = max(fwidth(vWood.x) + fwidth(vWood.y), 0.0002) * 0.5;
+    float pale = step(0.52, dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))); // 明るい塗装は黒い線
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(${linear(G_TONES[1])}, ${linear(G_TONES[0])}, pale), (1.0 - smoothstep(-soft, soft, d)) * min(1.0, float(GRAIN_DEPTH)));
+  }
+#elif GRAIN_KIND > 5
   float tilt = look.y * 1.6 + look.x;
   float light = clamp(0.5 + (dyed(vWood, tilt) - 0.5) * GRAIN_DEPTH, 0.0, 1.0);
   vec3 dark = diffuseColor.rgb * diffuseColor.rgb * 0.7 + diffuseColor.rgb * 0.12;

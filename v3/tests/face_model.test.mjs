@@ -92,7 +92,7 @@ console.log('  ok   ネックの色を選べる');
 // 木目: 種類と濃さで変わる。リアルの虎杢・キルト・バーズアイは胴の表だけ、ナチュラルと板目は裏とネックにも出る
 {
   const look = (o) => { const { position, color } = createGuitar(FaceParts.normalize(o), 1).geometry.attributes; return position.count + color.array.join(); };
-  assert.equal(new Set([...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((gtGrain) => look({ gtGrain })), ...[0, 2].map((gtGrainDepth) => look({ gtGrain: 3, gtGrainDepth }))]).size, 14, '木目が変わらない');
+  assert.equal(new Set([...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((gtGrain) => look({ gtGrain })), ...[0, 2].map((gtGrainDepth) => look({ gtGrain: 3, gtGrainDepth }))]).size, 15, '木目が変わらない');
   assert.equal(FaceParts.normalize({ gtNatural: 1 }).gtGrain, 2, '前のナチュラルを引き継がない');
   assert.equal(FaceParts.normalize({ gtNatural: 1, gtGrain: 1 }).gtGrain, 1);
   for (const gtGrain of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
