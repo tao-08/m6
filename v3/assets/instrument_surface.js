@@ -92,15 +92,19 @@ float dyed(vec3 p, float tilt) {
   float where = smoothstep(0.25, 0.65, gCloud(vec2(p.x * 30.0 + 4.0, y * 24.0)));
   return 0.9 - 0.6 * crease * where - 0.4 * smoothstep(0.35, 0.7, gCloud(vec2(p.x * 11.0, y * 7.0))) - 0.16 * gNoise(vec2(p.x * 300.0, y * 26.0));
 #elif GRAIN_KIND == 10
-  // 胴を横切る細い縞。ほぼ平行な筋が細かく並び、1本ずつ明るさと切れ方が違う。地は中ほどの明るさで、明るい筋は白っぽい。中央で鏡写し
-  float along = y + sqrt(x * x + 0.0004) * 0.1 + 0.003 * gNoise(vec2(x * 22.0, y * 12.0)) + tilt * 0.0022;
-  float at = along * 112.0 + 1.3 * gNoise(vec2(along * 70.0, x * 7.0));
-  float n = floor(at), wave = sin(6.2832 * at);
-  float pale = smoothstep(0.25, 0.95, wave) * smoothstep(0.3, 0.72, gNoise(vec2(n * 7.31, x * 24.0)));
-  float deep = smoothstep(0.1, 0.95, -wave) * smoothstep(0.2, 0.7, gNoise(vec2(n * 3.17 + 40.0, x * 19.0)));
-  float thin = gNoise(vec2(along * 330.0 + 31.0, x * 28.0)) - 0.5;
-  float light = 0.4 + 0.62 * pale - 0.4 * deep + 0.24 * thin - 0.1 * gNoise(vec2(p.x * 330.0, y * 26.0));
-  return clamp(mix(light, 0.45, smoothstep(0.45, 1.0, fwidth(y * 112.0))), 0.0, 1.0); // 遠くでは平均の濃さ
+  // 胴を横切る、長くてほぼまっすぐな細い縞。太さと間隔のむらがあり、淡い筋と濃い筋が重なる。中央で貼り合わせた鏡写しで、細い筋と明るさは左右で少し違う
+  float right = p.x > 0.0 ? 1.0 : 0.0;
+  float along = y + x * 0.04 + 0.0035 * (gNoise(vec2(x * 17.0, y * 11.0)) - 0.5) + 0.0016 * (gNoise(vec2(x * 55.0, y * 40.0)) - 0.5) + tilt * 0.0022;
+  float wave = sin(6.2832 * (along * 112.0 + 1.2 * gNoise(vec2(x * 4.0, along * 48.0)))) * (0.5 + 0.5 * gNoise(vec2(x * 15.0 + 47.0, along * 65.0)));
+  float wide = gNoise(vec2(x * 8.0 + 3.0, along * 140.0));                       // 縞の濃淡
+  float mid = gNoise(vec2(x * 14.0 + 11.0 + right * 7.0, along * 270.0));        // 細い筋
+  float thin = gNoise(vec2(x * 30.0 + 29.0 + right * 13.0, along * 540.0));      // 糸のような筋
+  float streak = 0.42 * wave + 0.5 * (wide - 0.5) + 0.62 * (mid - 0.5) + 0.42 * (thin - 0.5);
+  float light = 0.6 + 0.82 * streak
+    + 0.34 * (gCloud(vec2(x * 11.0 + right * 3.0, y * 16.0)) - 0.5)             // 淡いまだら
+    + right * 0.09 - 0.045                                                      // 貼り合わせた左右の差
+    - 0.14 * (gNoise(vec2(p.x * 700.0, y * 130.0)) - 0.5);                      // 木の導管
+  return clamp(mix(light, 0.58, smoothstep(0.55, 1.2, fwidth(y * 125.0))), 0.0, 1.0); // 遠くでは平均の濃さ
 #elif GRAIN_KIND == 11
   // 胴を横切る太い縞。1本ずつ間隔と濃さが違い、途中で切れたり分かれたりする
   float a = y * 78.0 + x * 12.0 + 1.9 * gCloud(vec2(x * 15.0, y * 18.0)) + 0.5 * gNoise(vec2(x * 60.0, y * 45.0));
@@ -362,7 +366,7 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
   vec2 grit = vWood.xy * 1100.0;
   float seed = gHash(floor(grit)), glint = pow(0.5 + 0.5 * sin(seed * 60.0 + (look.x + look.y * 1.3) * 45.0), 24.0) * step(0.62, seed) * (1.0 - smoothstep(0.2, 0.5, length(fract(grit) - 0.5)));
   glint = mix(glint, 0.05, smoothstep(0.7, 1.8, fwidth(grit.x)));
-  diffuseColor.rgb += (diffuseColor.rgb + 0.05) * glint * 1.8 * (0.35 + light);
+  diffuseColor.rgb += (diffuseColor.rgb + 0.05) * glint * (GRAIN_KIND == 10 ? 0.3 : 1.8) * (0.35 + light); // 白縞虎杢は粒を目立たせない
 #elif GRAIN_KIND > 0
   float pale = 1.0 - 0.5 * smoothstep(0.55, 0.8, dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))); // 白のような明るい塗装は弱くする
   diffuseColor.rgb *= pow(vec3(max(0.1, 1.0 - (1.0 - grain(vWood)) * GRAIN_DEPTH * pale)), vec3(1.0, 1.25, 1.5));
