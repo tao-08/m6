@@ -531,7 +531,7 @@ const GUITARS = [
       bridge: [-53, 25, 106, 53],
       jackPlate: [165, 248], // 胴の横の四角いジャックプレート
       knobs: [[96, 14, 14], [123, 134, 14]],
-      knobColor: '#1b1b20', knobLine: '#f4f2ee',
+      knobColor: '#1b1b20', knobClear: true, // リアルは上が透明の黒ノブ
       toggle: { knob: [57, 160, 9], lever: true }, // ピックアップの切り替え。下のふくらみ
       miniSwitches: [[121, 90], [124, 66]], // つまみの間の小さい切り替え2つ
       ...PR_HEAD,
@@ -2565,6 +2565,49 @@ function realKnob(b, { kind, x, y, z, r, size, color, cap, line }) {
   }
 }
 
+/** 7本の線で描く数字。[左, 下, 右, 上]（幅1・高さ2の枠） */
+const DIGIT_BARS = [[0, 2, 1, 2], [1, 1, 1, 2], [1, 0, 1, 1], [0, 0, 1, 0], [0, 0, 0, 1], [0, 1, 0, 2], [0, 1, 1, 1]];
+const DIGITS = ['012345', '12', '01346', '01236', '1256', '02356', '023456', '012', '0123456', '012356'];
+/**
+ * 上が透明の黒ノブ（10角形）。黒い裾に白い数字、中に黒い円板、真ん中に透明の刻みの軸。
+ * 透明の所は質感 'clear'（instrument_real.js）
+ */
+function clearKnob(b, { x, y, z, r }) {
+  const lathe = (profile, sides, color, finish) => {
+    const g = new THREE.LatheGeometry(profile.map(([w, h]) => new THREE.Vector2(w * r, h)), sides).toNonIndexed();
+    g.computeVertexNormals(); // 面ごとに光らせて、角をはっきり出す
+    b.add(g.rotateX(PI / 2).translate(x, y, z), color, { finish });
+  };
+  lathe([[1.14, 0], [0.86, 0.0066], [0.6, 0.0068], [0, 0.0068]], 10, '#0b0b0d', 'plastic'); // 数字を載せる黒い裾
+  lathe([[0.62, 0.0112], [0, 0.0112]], 24, '#0b0b0d', 'plastic'); // 透明の下に見える黒い円板
+  const position = [];
+  const far = 1.08 * r; // 数字の下の端
+  const slope = 0.0066 / (0.28 * r);
+  const [wide, tall, thick] = [0.075 * r, 0.075 * r, 0.026 * r];
+  for (let n = 0; n <= 10; n++) {
+    const turn = -PI / 2 + (n - 5) * 0.5; // 5 が手前
+    const text = String(n);
+    [...text].forEach((ch, i) => {
+      const left = (i - (text.length - 1) / 2) * wide * 1.6 - wide / 2;
+      for (const bar of DIGITS[Number(ch)]) {
+        const [x0, y0, x1, y1] = DIGIT_BARS[Number(bar)];
+        const [u0, v0, u1, v1] = [left + x0 * wide - thick / 2, y0 * tall - thick / 2, left + x1 * wide + thick / 2, y1 * tall + thick / 2];
+        for (const [u, v] of [[u0, v0], [u1, v0], [u1, v1], [u0, v0], [u1, v1], [u0, v1]]) {
+          const out = far - v;
+          const a = turn + u / out;
+          position.push(x + Math.cos(a) * out, y + Math.sin(a) * out, z + (1.14 * r - out) * slope + 0.0003);
+        }
+      }
+    });
+  }
+  const digits = new THREE.BufferGeometry();
+  digits.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  digits.computeVertexNormals();
+  b.add(digits, '#f4f2ee', { finish: 'plastic' });
+  lathe([[1.17, 0], [1.17, 0.0016], [0.88, 0.0076], [0.8, 0.009], [0.8, 0.0164], [0.68, 0.0186], [0.56, 0.0186], [0.5, 0.0154], [0.26, 0.0154]], 10, '#eef4f8', 'clear');
+  lathe([[0.27, 0.0112], [0.27, 0.0202], [0.2, 0.0214], [0, 0.0214]], 14, '#f4f8fc', 'clear');
+}
+
 /** リアルのネックの裏。指板の下を、丸みのある D 形の断面でつなぐ。wide(y) = 幅、top と low = 両端の高さ、z = 指板の下の面 */
 function roundNeck(wide, low, high, z, deep, sides = 12, steps = 1, square = () => 0) { // deep は厚み。高さで変えるときは関数と分割数を渡す。square は断面の角ばり 0〜1
   const ring = (y) => Array.from({ length: sides + 1 }, (_, i) => {
@@ -3580,7 +3623,8 @@ function stringed(p, bass, detail = 1) {
       const hex = (look ? c.knobColor : c?.knobColor) || metal;
       const kind = hex === metal ? 'knurled' : !bass && p.gtShape === 0 ? 'skirt' : 'hat';
       const cap = look ? (look.top === 'metal' ? darker(metal, 0.18) : look.top) : c?.knobTop ? metal : DARK;
-      realKnob(b, { kind, x, y, z: front + 0.013, r: look ? r : 0.016, size: look?.size ?? 0.5, color: hex, cap, line: look?.line ?? c?.knobLine });
+      if (c?.knobClear) clearKnob(b, { x, y, z: front + 0.013, r: 0.016 });
+      else realKnob(b, { kind, x, y, z: front + 0.013, r: look ? r : 0.016, size: look?.size ?? 0.5, color: hex, cap, line: look?.line });
       lower();
       continue;
     }
