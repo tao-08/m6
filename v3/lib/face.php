@@ -25,6 +25,7 @@ const FACE_VIOLIN = 3;     // baShape のバイオリン型
 // もとからフチのある形 [形 => フチの色]（送られた parts にフチの項目が無いときの初期値）
 const FACE_BINDS_GT = [2 => 2, 5 => 2, 9 => 2, 10 => 3, 12 => 1];
 const FACE_BINDS_BA = [3 => 2];
+const FACE_BIND_HEAD_GT = 13; // もとからヘッドにもフチのある gtShape
 // f字孔を付け外しできる形と、もとからf字孔のある形（parts に項目が無いときの初期値）。assets/face_parts.js と同じにする（tests/face.php が確かめる）
 const FACE_F_HOLES = ['gtShape' => [0, 1, 2, 5, 9, 12], 'baShape' => [0, 1]];
 const FACE_F_HOLE_GT = [5, 12];
@@ -48,11 +49,11 @@ const FACE_FIELDS = [
     'moleX' => [-12, 12, 6], 'moleY' => [-12, 12, 2], 'moleSize' => [-4, 4, 0], 'cheek' => [0, 5, 0],
     'top' => [0, 27, 0], 'topColor' => [0, 11, 5], 'bottom' => [0, 12, 0], 'bottomColor' => [0, 11, 4],
     'shoe' => [0, 7, 0], 'shoeColor' => [0, 11, 0], 'hat' => [0, 7, 0], 'hatColor' => [0, 12, 3], 'like1' => [0, 19, 0], 'like2' => [0, 19, 0], 'like3' => [0, 19, 0],
-    'gtShape' => [0, 12, 0], 'gtColor' => [0, 31, 3], 'gtGuard' => [0, 3, 2], 'gtGuardColor' => [0, 19, 2],
-    'gtNeck' => [0, 3, 0], 'gtHead' => [0, 3, 0], 'gtWood' => [0, 8, 0], 'gtGrain' => [0, 9, 0], 'gtGrainDepth' => [0, 2, 1], 'gtAge' => [0, 4, 0], 'gtArm' => [0, 1, 0],
-    'gtLine' => [0, 1, 0], 'gtMetal' => [0, 2, 0], 'gtBind' => [0, 3, 0], 'gtFHole' => [0, 1, 0], 'baShape' => [0, 7, 0], 'baColor' => [0, 31, 4],
+    'gtShape' => [0, 13, 0], 'gtColor' => [0, 31, 3], 'gtGuard' => [0, 3, 2], 'gtGuardColor' => [0, 19, 2],
+    'gtNeck' => [0, 3, 0], 'gtHead' => [0, 3, 0], 'gtWood' => [0, 8, 0], 'gtGrain' => [0, 9, 0], 'gtGrainDepth' => [0, 2, 1], 'gtAge' => [0, 5, 0], 'gtArm' => [0, 1, 0],
+    'gtLine' => [0, 1, 0], 'gtMetal' => [0, 2, 0], 'gtBind' => [0, 3, 0], 'gtBindHead' => [0, 1, 0], 'gtFHole' => [0, 1, 0], 'baShape' => [0, 7, 0], 'baColor' => [0, 31, 4],
     'baGuard' => [0, 3, 2], 'baGuardColor' => [0, 19, 1], 'baNeck' => [0, 3, 1], 'baHead' => [0, 2, 0], 'baWood' => [0, 8, 0],
-    'baGrain' => [0, 9, 0], 'baGrainDepth' => [0, 2, 1], 'baAge' => [0, 4, 0], 'baLine' => [0, 1, 0], 'baMetal' => [0, 2, 0], 'baBind' => [0, 3, 0], 'baFHole' => [0, 1, 0], 'kbShape' => [0, 2, 0],
+    'baGrain' => [0, 9, 0], 'baGrainDepth' => [0, 2, 1], 'baAge' => [0, 5, 0], 'baLine' => [0, 1, 0], 'baMetal' => [0, 2, 0], 'baBind' => [0, 3, 0], 'baBindHead' => [0, 1, 0], 'baFHole' => [0, 1, 0], 'kbShape' => [0, 2, 0],
     'kbColor' => [0, 11, 0], 'kbPanel' => [0, 11, 0], 'kbStand' => [0, 2, 0],
 ];
 
@@ -100,6 +101,9 @@ function face_parts_clean(mixed $in, bool $stored = false): ?array
     }
     if (in_array($out['baShape'], FACE_FULL_GUARD, true) && $out['baGuard'] !== 0) {
         $out['baGuard'] = 2;
+    }
+    if (!array_key_exists('gtBindHead', $in)) {
+        $out['gtBindHead'] = $out['gtShape'] === FACE_BIND_HEAD_GT ? 1 : 0;
     }
     if (!array_key_exists('gtFHole', $in)) {
         $out['gtFHole'] = in_array($out['gtShape'], FACE_F_HOLE_GT, true) ? 1 : 0;

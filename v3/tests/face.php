@@ -29,6 +29,9 @@ foreach (FACE_HIDDEN as $key => $shapes) {
     }
 }
 $bound = face_parts_clean(['gtShape' => 2, 'baShape' => 1]);
+preg_match('/BindHead: i === (\d+) \? 1 : 0/', $js, $bh);
+$bindHead = static fn(array $in): int => face_parts_clean($in)['gtBindHead'];
+check('顔: ヘッドのフチの初期値は JS と PHP で同じで、選んだ値が勝つ', [(int)($bh[1] ?? -1), $bindHead(['gtShape' => FACE_BIND_HEAD_GT]), $bindHead(['gtShape' => FACE_BIND_HEAD_GT, 'gtBindHead' => 0]), $bindHead(['gtShape' => 2]), $bindHead(['gtShape' => 2, 'gtBindHead' => 1])], [FACE_BIND_HEAD_GT, 1, 0, 0, 1]);
 check('顔: フチの項目が無ければ形の初期値', [$bound['gtBind'], $bound['baBind'], face_parts_clean(['gtShape' => 2, 'gtBind' => 0])['gtBind'], face_parts_clean(['gtBind' => 4])], [2, 0, 0, null]);
 preg_match('/const F_HOLES = \{ gtShape: (\[[0-9, ]*\]), baShape: (\[[0-9, ]*\]) \};/', $js, $fh);
 preg_match('/FHole: i === (\d+) \|\| i === (\d+) \? 1 : 0/', $js, $fd);

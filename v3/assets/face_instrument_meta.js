@@ -32,7 +32,8 @@ export const NECK_SWATCHES = ['#d9ae72', '#4f332a', '#ebd2a7', '#5a4a42'];
 export const NECK_NAMES = ['明るい木', '濃い木', '薄い木', 'グレーブラウン'];
 export const GRAIN_NAMES = ['なし', '虎杢', 'ナチュラル', '板目', 'キルト', 'バーズアイ', '波杢', '縮み杢', '斑杢', 'さざ波杢'];
 export const GRAIN_ORDER = [0, 2, 3, 1, 4, 5, 6, 7, 8, 9]; // 裏とネックにも出るものを先に並べる
-export const AGE_NAMES = ['なし', 'ウェザーチェック', 'エイジド・ライト', 'エイジド・ヘビー', 'エイジド・スーパーヘビー'];
+export const AGE_NAMES = ['なし', 'ウェザーチェック', 'エイジド・ライト', 'エイジド・ヘビー', 'エイジド・スーパーヘビー', 'ラメ'];
+export const AGE_ORDER = [0, 5, 1, 2, 3, 4];
 export const GRAIN_DEPTH_NAMES = ['薄め', '標準', '濃いめ'];
 /*
  * ネックとヘッドの選択肢（{ list 見本, names, order }）。neck = 今のネックの色

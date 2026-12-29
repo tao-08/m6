@@ -94,6 +94,33 @@ float dyed(vec3 p, float tilt) {
 #endif
 }
 #endif
+#if GLITTER > 0
+/*
+ * 粒のラメ。粒ごとに向きが違い、見る角度で光る粒が入れ替わる。返り値 = [地の明るさ, 光る量]
+ * 粒の大きさは約1mm。離れて見ると画面の点より細かくなるので、見える大きさまで粗い粒へ切り替える
+ */
+vec2 glitterAt(vec3 p, vec3 look, float freq) {
+  // 面の向きごとに2方向だけを見る。側面は厚みの向きも使う
+  vec3 n = abs(normalize(vFace));
+  vec2 q = (n.z > 0.6 ? p.xy : n.x > n.y ? p.yz : p.xz) * freq, c = floor(q), id = c;
+  float near = 9.0;
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+    vec2 k = c + vec2(float(i), float(j));
+    float d = length(q - k - vec2(gHash(k + 1.3), gHash(k + 7.9)));
+    if (d < near) { near = d; id = k; }
+  }
+  float a = gHash(id + 13.1), b = gHash(id + 29.7), d = gHash(id + 41.3);
+  float shine = pow(0.5 + 0.5 * sin(dot(look, vec3(cos(a * 6.2832), sin(a * 6.2832), 0.4)) * (12.0 + 12.0 * b) + d * 6.2832), 9.0);
+  return vec2(0.42 + 0.72 * b, shine * (1.0 - smoothstep(0.35, 0.65, near)) * (0.35 + 0.95 * a));
+}
+vec2 glitter(vec3 p, vec3 look) {
+  float pixel = max(length(dFdx(p)), length(dFdy(p)));
+  float level = clamp(log2(max(1.0, pixel * 2400.0)), 0.0, 3.0), base = floor(level);
+  vec2 near = glitterAt(p, look, 1000.0 / exp2(base)), far = glitterAt(p + 0.37, look, 500.0 / exp2(base));
+  vec2 fine = glitterAt(p + 0.71, look, 1700.0 / exp2(base));
+  return mix(max(near, fine * 0.8), max(far, near * 0.8), level - base);
+}
+#endif
 #if STAIN_KIND > 0
 /* 藍で染めた木。中央で鏡写し。写真のとおり、斜めの継ぎ目の上は横へ流れる筋、下はブリッジを囲む弧に、地の木の色が残る。inside = 縁 0〜内側 1 */
 vec3 stain(vec3 p, float inside) {
@@ -260,9 +287,11 @@ export const STICKER_AREA = { x: 0, y: 0, size: 0.6 };
  * kind・depth = 木目の種類と濃さ、age = 加工、marble = ピックガードの模様、stain = 藍染め、stickers = { front, back }（uniform）
  */
 export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, stain = 0 }, stickers) {
-  const key = `${material.type}-${kind}-${depth}-${age}-${marble}-${stain}`;
+  const glitter = age === 5 ? 1 : 0; // 「ラメ」は加工の1つとして選ぶが、使い込んだ加工とは別に描く
+  if (glitter) age = 0;
+  const key = `${material.type}-${kind}-${depth}-${age}-${marble}-${stain}-${glitter}`;
   material.customProgramCacheKey = () => key;
-  Object.assign(material.defines ??= {}, { GRAIN_KIND: kind, GRAIN_DEPTH: window.FaceParts.GRAIN_DEPTHS[depth].toFixed(2), AGE_KIND: age, MARBLE_KIND: marble, STAIN_KIND: stain });
+  Object.assign(material.defines ??= {}, { GRAIN_KIND: kind, GRAIN_DEPTH: window.FaceParts.GRAIN_DEPTHS[depth].toFixed(2), AGE_KIND: age, MARBLE_KIND: marble, STAIN_KIND: stain, GLITTER: glitter });
   const { x, y, size } = STICKER_AREA;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.stickerFront = stickers.front;
@@ -297,6 +326,11 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
 #elif GRAIN_KIND > 0
   float pale = 1.0 - 0.5 * smoothstep(0.55, 0.8, dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))); // 白のような明るい塗装は弱くする
   diffuseColor.rgb *= pow(vec3(max(0.1, 1.0 - (1.0 - grain(vWood)) * GRAIN_DEPTH * pale)), vec3(1.0, 1.25, 1.5));
+#endif
+#if GLITTER > 0
+  vec2 flakes = glitter(vWood, look);
+  float lit = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+  diffuseColor.rgb = diffuseColor.rgb * flakes.x + (diffuseColor.rgb * 1.6 + 0.35 + 0.35 * lit) * flakes.y;
 #endif
 #if AGE_KIND > 0
   diffuseColor.rgb *= vec3(0.98, 0.93, 0.82); // 焼けたクリア塗装

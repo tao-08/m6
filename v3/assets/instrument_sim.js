@@ -14,7 +14,7 @@ import { toonSkins } from './instrument_surface.js';
 import { createStickers, SIZE } from './instrument_stickers.js';
 import {
   INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
-  METALS, GUARD_SHAPE_NAMES, NECK_SWATCHES, NECK_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, AGE_NAMES,
+  METALS, GUARD_SHAPE_NAMES, NECK_SWATCHES, NECK_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, AGE_NAMES, AGE_ORDER,
   BIND_SWATCHES, BIND_NAMES, KB_STAND_NAMES,
   instrumentColorSwatches, instrumentColorOrder,
 } from './face_instrument_meta.js';
@@ -281,6 +281,7 @@ function randomize() {
     [`${pre}Head`]: pick(`${pre}Head`),
     [`${pre}Wood`]: Math.random() < 0.3 ? pick(`${pre}Wood`) : 0,
     [`${pre}Bind`]: pick(`${pre}Bind`),
+    [`${pre}BindHead`]: pick(`${pre}BindHead`),
     [`${pre}Metal`]: pick(`${pre}Metal`),
     [`${pre}Grain`]: Math.random() < 0.5 ? pick(`${pre}Grain`) : 0,
     [`${pre}GrainDepth`]: pick(`${pre}GrainDepth`),
@@ -570,6 +571,13 @@ function swatchGroup(title, key, list, names, order = null) {
   );
 }
 
+function partToggle(key, label) {
+  const input = el('input', { type: 'checkbox' });
+  input.checked = Boolean(parts[key]);
+  input.addEventListener('change', () => setParts({ [key]: input.checked ? 1 : 0 }));
+  return el('label', { class: 'isim-toggle' }, input, el('span', { text: label }));
+}
+
 function chipGroup(title, key, names, order = null) {
   const [min, max] = FaceParts.FIELDS[key];
   const buttons = [];
@@ -622,13 +630,7 @@ function renderPanel() {
     ['Line', 'ライン'],
     ['FHole', 'f字孔'],
     ...(pre === 'gt' ? [['Arm', parts.gtShape === 12 ? 'ビグスビー' : 'アーム']] : []),
-  ].filter(([name]) => allowed(pre + name)).map(([name, label]) => {
-    const key = pre + name;
-    const input = el('input', { type: 'checkbox' });
-    input.checked = Boolean(parts[key]);
-    input.addEventListener('change', () => setParts({ [key]: input.checked ? 1 : 0 }));
-    return el('label', { class: 'isim-toggle' }, input, el('span', { text: label }));
-  });
+  ].filter(([name]) => allowed(pre + name)).map(([name, label]) => partToggle(pre + name, label));
   if (!real && Items.hasScrews(parts, pre === 'ba')) {
     const input = el('input', { type: 'checkbox' });
     input.checked = screws;
@@ -639,19 +641,21 @@ function renderPanel() {
   const standard = Items.neckColor({ ...parts, real, [`${pre}Wood`]: 0 }, pre === 'ba');
   const necks = neckChoices(FaceParts, parts[`${pre}Wood`], standard, backToo);
   const heads = headChoices(FaceParts, parts, pre, Items.neckColor({ ...parts, real }, pre === 'ba'));
+  const binding = swatchGroup('バインディング', `${pre}Bind`, BIND_SWATCHES, BIND_NAMES);
+  binding.append(el('div', { class: 'isim-toggles' }, partToggle(`${pre}BindHead`, 'ヘッド')));
   panelEl.replaceChildren(
     shapeGroup('シェイプ', `${pre}Shape`),
     swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length)),
     chipGroup('木目', `${pre}Grain`, GRAIN_NAMES, GRAIN_ORDER),
     ...(parts[`${pre}Grain`] ? [chipGroup('木目の濃さ', `${pre}GrainDepth`, GRAIN_DEPTH_NAMES)] : []),
-    chipGroup('加工', `${pre}Age`, AGE_NAMES),
+    chipGroup('加工', `${pre}Age`, AGE_NAMES, AGE_ORDER),
     ...(stickers ? [stickerGroup()] : []),
     chipGroup('ピックガード', `${pre}Guard`, pre === 'ba' && FaceParts.FULL_GUARD.includes(parts.baShape) ? ['なし', '', 'あり'] : GUARD_SHAPE_NAMES),
     swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),
     swatchGroup('指板', `${pre}Neck`, NECK_SWATCHES, NECK_NAMES),
     swatchGroup(backToo ? 'ネック・ボディ裏' : 'ネック', `${pre}Wood`, necks.list, necks.names, necks.order),
     swatchGroup('ヘッド', `${pre}Head`, heads.list, heads.names, heads.order),
-    swatchGroup('バインディング', `${pre}Bind`, BIND_SWATCHES, BIND_NAMES),
+    binding,
     swatchGroup('パーツの色', `${pre}Metal`, METALS.map((m) => m[0]), METALS.map((m) => m[1])),
     el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: '仕上げ・装備' }), el('div', { class: 'isim-toggles' }, ...toggles)),
   );

@@ -191,6 +191,22 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
 count++;
 console.log('  ok   f字孔は選べる形だけに付け外しでき、前に保存した顔は変わらない');
 
+// ヘッドのバインディング: 胴のバインディングと別に、どの形でも付け外しできる。前に保存した楽器には付かない
+for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
+  const [min, max] = FaceParts.FIELDS[`${pre}Shape`];
+  for (let shape = min; shape <= max; shape++) {
+    if (FaceParts.HIDDEN_SHAPES[`${pre}Shape`].includes(shape)) continue;
+    for (const real of [false, true]) {
+      const many = (v) => create({ ...FaceParts.normalize({ [`${pre}Shape`]: shape, [`${pre}Bind`]: 0, ...v }), real }, 1).geometry.attributes.position.count;
+      const [off, on] = [0, 1].map((v) => many({ [`${pre}BindHead`]: v }));
+      assert.ok(on > off, `${pre}Shape ${shape}: ヘッドのバインディングが付かない`);
+      assert.equal(many({}), pre === 'gt' && shape === 13 ? on : off, `${pre}Shape ${shape}: 項目が無いときのヘッドのバインディングが違う`);
+    }
+  }
+}
+count++;
+console.log('  ok   ヘッドのバインディングは胴と別に付け外しでき、前に保存した楽器は変わらない');
+
 const { INSTRUMENT_COLOR_ORDER, INSTRUMENT_COLOR_NAMES } = await import('../assets/face_instrument_meta.js');
 const colorIds = FaceParts.INSTRUMENT_COLORS.map((_, i) => i);
 assert.deepEqual([...INSTRUMENT_COLOR_ORDER].sort((a, b) => a - b), colorIds, '並び順に抜けか重なりがある');

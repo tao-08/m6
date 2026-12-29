@@ -629,6 +629,7 @@ function instrumentGroups() {
       { ...colors(`${pre}Head`, 'ヘッド', heads.list), names: heads.names, order: heads.order },
       // 「なし」の見本は斜めの線
       { ...colors(`${pre}Bind`, 'バインディング', ['linear-gradient(45deg, #fff 45%, #d13f3c 45% 55%, #fff 55%)', '#ffffff', '#f1e3bd', '#1b1b20']), names: ['なし', '白', 'クリーム', '黒'], close: true },
+      toggle('BindHead', 'ヘッドのバインディング'),
       { ...colors(`${pre}Metal`, 'パーツの色', METALS.map((m) => m[0])), names: METALS.map((m) => m[1]), close: true },
       toggle('Line', 'ライン'), toggle('FHole', 'f字孔'), pre === 'gt' && toggle('Arm', edit.parts.gtShape === 12 ? 'ビグスビー' : 'アーム'),
     ].filter(Boolean),
