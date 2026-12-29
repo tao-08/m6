@@ -21,9 +21,7 @@
 .isim-stage__tools .icon-btn { width: 44px; height: 44px; background: var(--surface); }
 .isim-fav[aria-pressed="true"] { color: var(--accent); }
 .isim-fav[aria-pressed="true"] .icon { font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 24; }
-.isim-stage__modes { position: absolute; left: 10px; top: 10px; z-index: 1; margin: 0; }
 .isim-stage__looks { position: absolute; left: 10px; bottom: 10px; z-index: 1; display: grid; gap: 6px; }
-.isim-stage__looks[hidden] { display: none; }
 .isim-stage__looks .icon-btn { width: 44px; height: 44px; background: var(--surface); }
 .isim-stage__err { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; color: var(--muted); font-size: var(--fs-sm); text-align: center; }
 
@@ -34,7 +32,7 @@
 .isim-sections { margin: 0; width: 100%; box-sizing: border-box; position: static; scrollbar-width: none; }
 .isim-sections[hidden], .isim-sections .tab[hidden] { display: none; }
 .isim-sections .tab { flex: 1 0 auto; justify-content: center; padding-inline: 8px; }
-.isim-tabs .tab, .isim-stage__modes .tab, .isim-sections .tab { min-height: 44px; align-items: center; }
+.isim-tabs .tab, .isim-sections .tab { min-height: 44px; align-items: center; }
 /* スマホ: 6つのタブを横に送らずに並べる */
 @media (max-width: 480px) { .isim-sections .tab { padding-inline: 3px; font-size: var(--fs-2xs); } }
 .isim-panel { scroll-margin-top: 130px; display: grid; gap: 14px; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
@@ -112,8 +110,7 @@
 
 /* 全画面（PC の sticky と高さの指定より後に置く）。安全領域の分は内側に寄せる */
 .isim .isim-stage.is-full { position: fixed; inset: 0; z-index: 2000; width: 100%; height: 100%; min-height: 0; max-height: none; border: 0; border-radius: 0; }
-.is-full .isim-stage__full, .is-full .isim-stage__modes { top: calc(10px + env(safe-area-inset-top)); }
-.is-full .isim-stage__reset { top: calc(60px + env(safe-area-inset-top)); }
+.is-full .isim-stage__full, .is-full .is-full .isim-stage__reset { top: calc(60px + env(safe-area-inset-top)); }
 .is-full .isim-stage__tools, .is-full .isim-stage__looks { bottom: calc(10px + env(safe-area-inset-bottom)); }
 .isim-full { overflow: hidden; }
 
