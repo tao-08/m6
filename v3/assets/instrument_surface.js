@@ -8,7 +8,7 @@ import * as THREE from './toon/vendor/three.module.js';
 
 /*
  * 木目。頂点を増やさず、材質が楽器の中の位置から描く。質感の名前の「:種類-濃さ-加工」は gtGrain・gtGrainDepth・gtAge の番号
- * 1 虎杢, 2 柾目, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢。s = 木の幅の向き（側面は厚みで続ける）、y = ネックの向き。単位は m
+ * 1 虎杢, 2 柾目, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢, 10 大虎杢。s = 木の幅の向き（側面は厚みで続ける）、y = ネックの向き。単位は m
  */
 const GRAIN = `
 float gHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -79,6 +79,12 @@ float dyed(vec3 p, float tilt) {
   float crease = 1.0 - abs(sin(3.1416 * a + tilt * 1.6));
   float where = smoothstep(0.25, 0.65, gCloud(vec2(p.x * 30.0 + 4.0, y * 24.0)));
   return 0.9 - 0.6 * crease * where - 0.4 * smoothstep(0.35, 0.7, gCloud(vec2(p.x * 11.0, y * 7.0))) - 0.16 * gNoise(vec2(p.x * 300.0, y * 26.0));
+#elif GRAIN_KIND == 10
+  // 胴を横切る太い縞。1本ずつ間隔と濃さが違い、途中で切れたり分かれたりする
+  float a = y * 78.0 + x * 12.0 + 1.9 * gCloud(vec2(p.x * 15.0 + side, y * 18.0)) + 0.5 * gNoise(vec2(p.x * 60.0 + side, y * 45.0));
+  float band = 0.5 + 0.5 * sin(6.2832 * a + tilt * 2.4);
+  float strong = 0.2 + 0.8 * smoothstep(0.25, 0.75, gNoise(vec2(p.x * 22.0 + side, y * 100.0)));
+  return clamp(0.55 + (smoothstep(0.1, 0.9, band) - 0.55) * strong * 0.9 - 0.26 * gNoise(vec2(p.x * 340.0, y * 20.0)) + 0.12, 0.0, 1.0);
 #elif GRAIN_KIND == 8
   float blot = gCloud(vec2(p.x * 24.0 + 1.6 * gNoise(vec2(p.x * 40.0, y * 50.0)), y * 40.0 + 1.6 * gNoise(vec2(p.x * 45.0 + 8.0, y * 60.0))) + tilt * 0.12);
   float streak = gCloud(vec2(p.x * 26.0, y * 150.0)), fibre = gNoise(vec2(p.x * 260.0, y * 18.0));

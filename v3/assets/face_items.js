@@ -1141,9 +1141,9 @@ function fretMarks(target, c, { shape, at, color, finish }, { top, length, front
     const y = (place(n) + place(n - 1)) / 2;
     const z = front + 0.0175;
     const gap = place(n - 1) - place(n);
-    if (shape === 'bird') { // 指板の幅と、フレットの間の両方に収まる大きさにする
+    if (shape === 'bird') { // 実物の写真の比率（指板の幅に対して鳥の幅は 2〜6割）。フレットの間からは出さない
       const bird = BIRDS[BIRD_FRETS.indexOf(n)];
-      const s = Math.min(width * 0.9 / 140, gap * 0.9 / bird.long);
+      const s = Math.min(half(y) * 2 * 0.0047, gap * 0.8 / bird.long);
       b.add(flat(new THREE.Shape(bird.points.map(([along, across]) => new THREE.Vector2(across * s, y + along * s))), z), color);
     } else if (shape === 'thumb') b.add(new THREE.CircleGeometry(Math.min(gap * 0.36, width * 0.2), 10, -Math.PI / 2, Math.PI).translate(-half(y), y, z), color); // 低い弦の側の縁の半円
     else if (shape === 'dot') for (const x of n % 12 ? [0] : [-width * 0.22, width * 0.22]) b.add(circle(dot, x, y, z, 10), color);
@@ -1520,9 +1520,10 @@ function guardPoints(body, type) {
 const BURSTS = { 11: [[1, '#1c0f0a'], [0.85, '#983512'], [0.63, '#e6ad28']], 12: [[1, '#34070d'], [0.9, '#7a0d18'], [0.68, '#b3182a']],
   15: [[1, '#6e0f10'], [0.9, '#cf2a16'], [0.75, '#ec7a14'], [0.55, '#f5c531']],
   21: [[1, '#121c2b'], [0.85, '#33485a'], [0.6, '#959a84']], 22: [[1, '#10293a'], [0.85, '#1f6288'], [0.6, '#3f8dab']],
-  23: [[1, '#9c2632'], [0.85, '#cb6468'], [0.6, '#dfa198']], 24: [[1, '#161f5c'], [0.85, '#3b4d9f'], [0.6, '#9da0cd']] };
-/** 金具の色（銀・金・黒）。黒は、黒い胴や濃い指板の上でも形が分かる明るさにする */
-const METALS = ['#c3c8d2', '#d2ab4c', '#55565f'];
+  23: [[1, '#9c2632'], [0.85, '#cb6468'], [0.6, '#dfa198']], 24: [[1, '#161f5c'], [0.85, '#3b4d9f'], [0.6, '#9da0cd']],
+  32: [[1, '#08463f'], [0.88, '#12776a'], [0.62, '#24a68c']] };
+/** 金具の色（銀・金・黒・ベージュ）。黒は、黒い胴や濃い指板の上でも形が分かる明るさにする */
+const METALS = ['#c3c8d2', '#d2ab4c', '#55565f', '#e2d5bb'];
 
 /*
  * ----- 質感（楽器シミュレーターのリアルモード） -----
@@ -1531,7 +1532,7 @@ const METALS = ['#c3c8d2', '#d2ab4c', '#55565f'];
  */
 const STEEL = ['#c3c8d2', '#c3c7c6', '#e4e8ee']; // フレット・板・駒
 const METAL_HEX = new Set([...STEEL, ...METALS, ...METALS.flatMap((m) => [0.18, 0.22, 0.25, 0.5].map((t) => darker(m, t)))]);
-const WOOD_HEX = new Set([MAPLE, ROSE, '#ebd2a7', '#5a4a42', '#6f6158', '#3a2523', '#35241f', '#a8703f', ...FaceParts.NECK_WOODS]);
+const WOOD_HEX = new Set([MAPLE, ROSE, '#ebd2a7', '#5a4a42', '#6f6158', '#3a2523', '#35241f', '#a8703f', ...FaceParts.NECK_WOODS, ...FaceParts.NECK_COLORS.slice(9)]); // 9 から後ろは追加した木の色
 const MATTE_HEX = new Set(['#1a100c', '#1d1210', '#1d1418']); // 穴の中
 const finishOf = (hex) => (METAL_HEX.has(hex) ? 'metal' : WOOD_HEX.has(hex) ? 'wood' : MATTE_HEX.has(hex) ? 'matte' : 'plastic');
 
@@ -1577,12 +1578,12 @@ const BOARD_BINDS = { 2: '#f1e3bd', 5: '#f1e3bd', 6: '#f1e3bd', 7: '#f1e3bd', 8:
 const BOARD_BIND = 0.0018; // その幅（約2mm）
 // 頂点の色で木目を描く面の網目 [引いた絵, 大きい絵]。並びは木目の番号
 const GRAIN_MESH = [
-  [0.015, [0.018, 0.008], [0.0085, 0.018], [0.0085, 0.014], [0.0095, 0.0095], [0.0085, 0.0085], [0.014, 0.0075], [0.012, 0.0075], [0.01, 0.0085], [0.012, 0.0075]],
-  [0.0075, [0.01, 0.0034], [0.0036, 0.0075], [0.0038, 0.0065], [0.005, 0.005], [0.0038, 0.0038], [0.007, 0.0034], [0.006, 0.0036], [0.005, 0.004], [0.006, 0.0036]],
+  [0.015, [0.018, 0.008], [0.0085, 0.018], [0.0085, 0.014], [0.0095, 0.0095], [0.0085, 0.0085], [0.014, 0.0075], [0.012, 0.0075], [0.01, 0.0085], [0.012, 0.0075], [0.012, 0.005]],
+  [0.0075, [0.01, 0.0034], [0.0036, 0.0075], [0.0038, 0.0065], [0.005, 0.005], [0.0038, 0.0038], [0.007, 0.0034], [0.006, 0.0036], [0.005, 0.004], [0.006, 0.0036], [0.006, 0.0032]],
 ];
 const HEAD_BIND = 0.0018; // ヘッドのフチの幅
 const LP_BACKS = { 11: MAHOGANY, 12: '#7a0d18', 15: '#b0162a', [GOLD_TOP]: MAHOGANY }; // 表と裏で色が違う胴の、裏・側面・ネックの色。番号は gtColor。ほかは表と同じ色
-/** デフォルメの胴の表に描く木目の濃さ 0〜1。2 ナチュラル, 3 板目, 4 キルト, 5 バーズアイ, 6〜9 染めた杢。形は instrument_surface.jsと合わせる */
+/** デフォルメの胴の表に描く木目の濃さ 0〜1。2 ナチュラル, 3 板目, 4 キルト, 5 バーズアイ, 6〜10 染めた杢。形は instrument_surface.jsと合わせる */
 /*
  * 藍と木の色が混ざる染め（gtColor・baColor の番号 → 裏と側面の木の色）。表だけを染め、縁ほど藍を濃くする。
  * 柄は材質が描く（instrument_surface.js）。材質が柄を描かないコレクションでは、頂点の色で大まかに描く
@@ -1623,6 +1624,11 @@ const FIGURES = {
   9: (x, y) => {
     const [u, v] = [x * 34 + 0.9 * noise2(x * 24 + 5, y * 43 + 25), y * 62 + 0.9 * noise2(x * 24 + 15, y * 43 + 35)];
     return 1 - smooth(Math.abs(Math.sin(u * 1.57 + 1.1 * Math.sin(v * 1.57)) * Math.cos(v * 1.57)) / 0.6);
+  },
+  10: (x, y) => {
+    const side = Math.abs(x);
+    const wave = Math.sin((y * 78 + side * 12 + 1.9 * noise2(x * 13 + 5, y * 14 + 45)) * PI * 2);
+    return 0.5 - 0.5 * wave * (0.35 + 0.65 * noise2(x * 16 + 25, y * 75 + 15));
   },
 };
 /** ネックの色。レスポール（リアル）は胴の裏も同じ色で、標準は胴の色に合わせる */
