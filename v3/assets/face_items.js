@@ -1900,6 +1900,7 @@ const CONTOURED = { gt: [0, 3], ba: [0, 1, 2] }; // 削りのある形
 const BOLT_ON = { gt: [0, 1, 3, 13], ba: [0, 1, 2, 7] }; // ネックプレートのある形（ネックスルーとセットネックは除く）
 const SPRINGS = { gt: [0], ba: [] };
 const LES_PAUL = 2;
+const SG_NECK_END = 0.135; // SG の指板の端の高さ（ピックガードの上端）
 const THICK_BOTTOM = [LES_PAUL, 5]; // gtShape。胴の下半分が厚い形（レスポール、ES-335）
 const PRS = 9; // gtShape。胴の裏の色（gtBack）を表と別に選べる
 const NECK_ANGLES = { 2: 4.5, 5: 3 }; // ネックが胴に対して後ろへ倒れる角度（度）。レスポールと ES-335。並びは gtShape
@@ -3446,6 +3447,8 @@ function stringed(p, bass, detail = 1) {
   const neckSlope = setHeel ? Math.tan((NECK_ANGLES[p.gtShape] || 0) * PI / 180) : 0;
   const joint = setHeel ? Math.max(...[-0.015, 0, 0.015].flatMap((x) => spans(poly, 0, x).slice(-1))) : 0; // 胴がネックの付け根で一番上まで来る高さ
   const neckFrom = b.size();
+  // SG は、ネックを指板の端（ピックガードの上端）で終える。胴の付け根まで木を伸ばすと、ピックガードに重なる
+  const shortNeck = detail > 2 && !bass && p.gtShape === 6;
   const neckWood = neckColor(p, bass);
   const neckFinish = woodSkin(lp || (chosenNeck && !WOOD_HEX.has(chosenNeck)) ? 'body' : 'wood');
   const headWood = FaceParts.NECK_COLORS[FaceParts.HEAD_WOODS[p[`${pre}Head`] - 4]]; // 選んだ木の色のヘッド
@@ -3495,7 +3498,7 @@ function stringed(p, bass, detail = 1) {
           const deep = (y) => HEAD_BACK + (block ? 0 : full + skim(y) - HEAD_BACK) * Math.max(0, 1 - Math.max(0, y - joint - lip) / LP_HEEL) ** 2.4;
           // 付け根が斜めの形は、低いほうの角まで厚くして段を作らない
           const low = lp ? joint - 0.001 : Math.max(joint - 0.02, Math.min(...[-1, 1].map((s) => spans(poly, 0, s * wide(joint) * 0.48).at(-1) ?? joint))) - 0.001;
-          b.add(roundNeck(wide, Math.min(base, foot), low, high, HEAD_BACK), neckWood, finish);
+          b.add(roundNeck(wide, shortNeck ? foot : Math.min(base, foot), low, high, HEAD_BACK), neckWood, finish);
           const rows = [low, joint, joint + 0.001, joint + lip, ...Array.from({ length: 15 }, (_, i) => joint + lip + LP_HEEL * (i + 1) / 15), joint + lip + LP_HEEL * 1.3, join];
           b.add(roundNeck(wide, low, join, high, deep, 12, rows, (y) => (block ? 0 : lp ? 0.7 : 1) * smooth(1 - (y - joint - lip) / 0.04)), neckWood, finish);
           if (block) { // PRS: ネックの裏から段になって出る、先の丸い塊
@@ -3536,16 +3539,17 @@ function stringed(p, bass, detail = 1) {
     for (let i = 1; i <= real.frets; i++) { const y = top - span * fretAt(i); b.add(box(wide(y) - 0.001, 0.003, 0.003, V(0, y, front + 0.016)), '#c3c8d2'); }
     if (inlay) fretMarks(b, { ...body.curves, frets: real.frets }, inlay, { top, length: reach, front, width: wide(top - span / 2), dot: span * 0.005, half: (y) => wide(y) / 2 - (boardEdge ? BOARD_BIND : 0.0005) });
   } else {
-    const over = c?.boardEnd ?? 0.04; // 指板がネックの付け根より下へ出る長さ
+    const over = shortNeck ? base - SG_NECK_END : c?.boardEnd ?? 0.04; // 指板がネックの付け根より下へ出る長さ
+    const start = shortNeck ? base - over : base; // ネックの木の下の端
     if (p.real) b.add(roundNeck(() => width, base - over, top, front + 0.003, 0.022), neckWood, { finish: neckFinish });
-    else b.add(box(width, length, 0.022, V(0, base + length / 2, front - 0.008)), neckWood, { finish: neckFinish });
+    else b.add(box(width, top - start, 0.022, V(0, (top + start) / 2, front - 0.008)), neckWood, { finish: neckFinish });
     b.add(box(width - 0.004, length + over, 0.012, V(0, base + (length - over) / 2, front + 0.009)), board);
     if (grey) {
       for (const dx of [-0.016, -0.007, 0.005, 0.014]) b.add(box(0.0022, length + over - 0.004, 0.001, V(dx, base + (length - over) / 2, front + 0.0152)), '#6f6158');
     }
     const frets = bass ? 8 : 6;
-    for (let i = 1; i <= frets; i++) b.add(box(width - 0.004, 0.005, 0.003, V(0, top - length * i / (frets + 1), front + 0.016)), '#c3c8d2');
-    if (inlay) fretMarks(b, body.curves, inlay, { top, length, front, width });
+    for (let i = 1; i <= frets; i++) b.add(box(width - 0.004, 0.005, 0.003, V(0, top - (top - start) * i / (frets + 1), front + 0.016)), '#c3c8d2');
+    if (inlay) fretMarks(b, body.curves, inlay, { top, length: top - start, front, width }); // SG は指板が短いぶん、インレイとフレットも詰める
   }
   /** 高さ y でのネックの幅 */
   const neckAt = (y) => (real ? width + (real.neck[1] * unit - width) * (top - y) / (top - (top - span * fretAt(real.frets) - span * pastOf(real))) : width);
