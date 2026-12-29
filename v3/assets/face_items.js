@@ -1544,7 +1544,7 @@ const finishOf = (hex) => (METAL_HEX.has(hex) ? 'metal' : WOOD_HEX.has(hex) ? 'w
  */
 const PICKUP_TYPES = [null, null, 'single', 'hum', 'p90', 'tron', 'rail']; // gtPuF などの番号 → 種類
 const PICKUP_SIZES = { single: [0.078, 0.019], hum: [0.07, 0.038], p90: [0.085, 0.035], tron: [0.07, 0.037], rail: [0.082, 0.02] }; // [幅, 高さ]
-const PICKUP_RINGS = { 2: '#f3e9cc', 6: DARK, 9: '#f3e9cc' }; // ハムの周りに枠を付ける形
+const PICKUP_RINGS = { 2: '#f3e9cc', 6: DARK, 9: '#f3e9cc', 11: '#f3e9cc' }; // ハムの周りに枠を付ける形
 const PICKUP_BLACK_HUM = [0, 7, 13]; // 標準のハムがむき出しの黒になる形
 /** 曲線の絵の四角 [左, 上, 幅, 高さ, …] の並び（ネック側から）。2つの形はセンターが null */
 function pickupSlots(list, top) {

@@ -38,7 +38,7 @@ const FACE_F_HOLE_GT = [5, 12];
 // ピックガードが「なし」と「あり」だけの baShape。小（1）と斜め（3）は「あり」（2）にそろえる。assets/face_parts.js と同じにする（tests/face.php が確かめる）
 const FACE_FULL_GUARD = [0, 1];
 const FACE_NATURAL_GRAIN = 2; // gtGrain・baGrain の「ナチュラル」
-const FACE_PICKUP_GT = [0, 1, 2, 3, 6, 7, 9, 13]; // ピックアップを選べる gtShape。assets/face_parts.js の PICKUP_SHAPES と同じ
+const FACE_PICKUP_GT = [0, 1, 2, 3, 6, 7, 9, 11, 13]; // ピックアップを選べる gtShape。assets/face_parts.js の PICKUP_SHAPES と同じ
 // まだ描き直していない形と、やめたピックガード。保存できない。assets/face_parts.js の HIDDEN_SHAPES と同じにする（tests/face.php が確かめる）
 const FACE_HIDDEN = ['gtShape' => [4], 'baShape' => [3, 4, 5], 'gtGuard' => [3], 'baGuard' => [3]];
 
