@@ -924,7 +924,7 @@ function headPainter({ bursts, hex, grain, draw, pale, finish, detail }) {
     const t = Math.min(1, toEdge(poly, x, y) / 0.028);
     const part = Math.max(0, Math.min(stops.length - 1.001, t * (stops.length - 1)));
     const i = Math.floor(part);
-    tone.lerpColors(stops[i], stops[i + 1], smooth(part - i));
+    tone.lerpColors(stops[i], stops[i + 1], stops.length > 3 ? part - i : smooth(part - i));
     return draw(tone, x, y, grain, pale).clone();
   }, finish);
   paint.burst = Boolean(bursts);
@@ -1725,8 +1725,9 @@ function guardPoints(body, type) {
     return [px, py];
   });
 }
-/** 中央ほど明るい色（サンバーストと深紅）[大きさ, 色]。先頭が縁の色 */
-const BURSTS = { 11: [[1, '#1c0f0a'], [0.85, '#983512'], [0.63, '#e6ad28']], 12: [[1, '#34070d'], [0.9, '#7a0d18'], [0.68, '#b3182a']],
+/** 中央ほど明るい色（サンバーストと深紅）[大きさ, 色]。先頭が縁の色。4色以上は等間隔の色を直線でつなぐ（色ごとに緩めると縞に見える） */
+const BURSTS = { 11: [[1, '#120b09'], [0.9, '#2b0b08'], [0.8, '#8c1c10'], [0.7, '#cc6a10'], [0.6, '#eaa61c']],
+  36: [[1, '#160d0c'], [0.9, '#35160e'], [0.8, '#86400c'], [0.7, '#d68e12'], [0.6, '#f2b222']], 12: [[1, '#34070d'], [0.9, '#7a0d18'], [0.68, '#b3182a']],
   15: [[1, '#6e0f10'], [0.9, '#cf2a16'], [0.75, '#ec7a14'], [0.55, '#f5c531']],
   21: [[1, '#121c2b'], [0.85, '#33485a'], [0.6, '#959a84']], 22: [[1, '#10293a'], [0.85, '#1f6288'], [0.6, '#3f8dab']],
   23: [[1, '#9c2632'], [0.85, '#cb6468'], [0.6, '#dfa198']], 24: [[1, '#161f5c'], [0.85, '#3b4d9f'], [0.6, '#9da0cd']],
@@ -1923,7 +1924,7 @@ const GRAIN_MESH = [
   [0.0075, [0.01, 0.0034], [0.0036, 0.0075], [0.0038, 0.0065], [0.005, 0.005], [0.0038, 0.0038], [0.007, 0.0034], [0.006, 0.0036], [0.005, 0.004], [0.006, 0.0036], [0.006, 0.0032], [0.006, 0.0032], [0.0035, 0.0035]],
 ];
 const HEAD_BIND = 0.0018; // ヘッドのフチの幅
-const LP_BACKS = { 11: MAHOGANY, 12: '#7a0d18', 15: '#b0162a', [GOLD_TOP]: MAHOGANY }; // 表と裏で色が違う胴の、裏・側面・ネックの色。番号は gtColor。ほかは表と同じ色
+const LP_BACKS = { 11: MAHOGANY, 36: MAHOGANY, 12: '#7a0d18', 15: '#b0162a', [GOLD_TOP]: MAHOGANY }; // 表と裏で色が違う胴の、裏・側面・ネックの色。番号は gtColor。ほかは表と同じ色
 /** デフォルメの胴の表に描く木目の濃さ 0〜1。2 ナチュラル, 3 板目, 4 キルト, 5 バーズアイ, 6〜11 染めた杢。形は instrument_surface.jsと合わせる */
 /*
  * 藍と木の色が混ざる染め（gtColor・baColor の番号 → 裏と側面の木の色）。表だけを染め、縁ほど藍を濃くする。
@@ -2840,7 +2841,7 @@ function stringed(p, bass, detail = 1) {
   const shape = (bass ? BASSES : GUITARS)[p[`${pre}Shape`]];
   const body = p.real ? realBody(shape) : shape;
   const index = p[`${pre}Color`];
-  const color = body.curves?.tones?.[index] || (BURSTS[index] ? BURSTS[index][1][1] : COLORS[index]);
+  const color = body.curves?.tones?.[index] || (BURSTS[index] ? BURSTS[index][Math.floor(BURSTS[index].length / 2)][1] : COLORS[index]);
   const metal = METALS[p[`${pre}Metal`]];
   const skins = p.real || p.skins; // 面を質感ごとに分け、木目・加工・ピックガードの柄を材質が描く。skins だけならデフォルメの形のまま
   const b = builder(null, 0, skins ? finishOf : null);
@@ -2900,7 +2901,7 @@ function stringed(p, bass, detail = 1) {
     const t = (toEdge(around, x, y) - bindWidth) / 0.1;
     const part = Math.max(0, Math.min(stops.length - 1.001, t * (stops.length - 1)));
     const i = Math.floor(part);
-    return new THREE.Color().lerpColors(stops[i], stops[i + 1], smooth(part - i));
+    return new THREE.Color().lerpColors(stops[i], stops[i + 1], stops.length > 3 ? part - i : smooth(part - i));
   };
   let backEdge = null; // 削った裏の面の外周（リアル）
   let heelHalf = null; // ボルトオンのヒールの半分の幅
@@ -3910,7 +3911,7 @@ export function createKeyboard(p) {
     flat(x, lerp(from, to, pos), 0.012, 0.028, cap, 0.022, 0.016);
   };
   if (p.kbColor === SUNBURST) {
-    for (const [k, c] of [[1, '#4a2416'], [0.72, '#a4501f'], [0.42, '#e9a23b']]) put(w * k, h + (1 - k) * 0.004, d * (k + (1 - k) * 0.9), 0, 0, 0, c, 'body');
+    for (const [k, c] of [[1, '#2b0b08'], [0.72, '#8c1c10'], [0.42, '#eaa61c']]) put(w * k, h + (1 - k) * 0.004, d * (k + (1 - k) * 0.9), 0, 0, 0, c, 'body');
   } else put(w, h, d, 0, 0, 0, color, 'body');
   const key = (type.to - type.from) * w / type.keys;
   const start = U(type.from);
