@@ -1564,6 +1564,66 @@ function cupJack(b, { centre, out }, metal) {
   add(post(5, -10, -5, 24), darker(metal, 0.18));
   add(new THREE.CircleGeometry(3.4 * MM, 20).rotateX(-PI / 2).translate(0, -4.9 * MM, 0), DARK);
 }
+/** 面の大きい板を、一辺が step 以下の三角形に割る。盛り上がりに沿って曲げる前に呼ぶ */
+function finer(geo, step) {
+  const flat = geo.index ? geo.toNonIndexed() : geo;
+  const [position, normal] = ['position', 'normal'].map((name) => flat.attributes[name].array);
+  const out = [[], []];
+  const split = (tri) => {
+    const long = [0, 1, 2].map((i) => Math.hypot(...[0, 1, 2].map((k) => tri[i][k] - tri[(i + 1) % 3][k])));
+    const i = long.indexOf(Math.max(...long));
+    if (long[i] <= step) { for (const v of tri) { out[0].push(...v.slice(0, 3)); out[1].push(...v.slice(3)); } return; }
+    const [from, to, other] = [tri[i], tri[(i + 1) % 3], tri[(i + 2) % 3]];
+    const middle = from.map((v, k) => (v + to[k]) / 2);
+    split([from, middle, other]);
+    split([middle, to, other]);
+  };
+  for (let i = 0; i < position.length; i += 9) split([0, 3, 6].map((j) => [...position.slice(i + j, i + j + 3), ...normal.slice(i + j, i + j + 3)]));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(out[0], 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(out[1], 3));
+  return g;
+}
+/** 浮かせたピックガードを支える L 字の金具。高い弦の側で胴の縁に一番近い所から、側面へ下ろしてネジで留める */
+function guardBracket(b, { area, poly, wall, under, rim, metal }) {
+  const ys = area.map(([, y]) => y);
+  const middle = (Math.min(...ys) + Math.max(...ys)) / 2;
+  let spot = null;
+  area.forEach(([x, y], i) => {
+    const [nx, ny] = area[(i + 1) % area.length];
+    for (let t = 0; t < 1; t += 0.1) {
+      const [px, py] = [lerp(x, nx, t), lerp(y, ny, t)];
+      if (px < 0.04 || py > middle) continue;
+      const d = toEdge(poly, px, py);
+      if (!spot || d < spot.d) spot = { x: px, y: py, d };
+    }
+  });
+  if (!spot) return;
+  // 胴の輪郭の上で一番近い点
+  let edge = null;
+  poly.forEach(([x, y], i) => {
+    const [nx, ny] = poly[(i + 1) % poly.length];
+    const t = Math.max(0, Math.min(1, ((spot.x - x) * (nx - x) + (spot.y - y) * (ny - y)) / ((nx - x) ** 2 + (ny - y) ** 2 || 1)));
+    const q = [lerp(x, nx, t), lerp(y, ny, t)];
+    const d = Math.hypot(q[0] - spot.x, q[1] - spot.y);
+    if (!edge || d < edge.d) edge = { q, d };
+  });
+  const [dx, dy] = [(edge.q[0] - spot.x) / edge.d, (edge.q[1] - spot.y) / edge.d];
+  const angle = Math.atan2(dy, dx);
+  const [wide, thick] = [0.011, 0.0018];
+  const inset = 0.012; // ピックガードの下へ入る長さ
+  const out = edge.d + wall + thick / 2; // 側面の外側まで
+  const at = (s, z) => V(spot.x + dx * s, spot.y + dy * s, z);
+  const add = (geo, hex) => b.add(geo, hex, { finish: 'metal' });
+  const top = under - thick / 2;
+  const bottom = rim - 0.022;
+  add(box(out + inset, wide, thick).rotateZ(angle).translate(...at((out - inset) / 2, top).toArray()), metal);
+  add(box(thick, wide, top - bottom).rotateZ(angle).translate(...at(out, (top + bottom) / 2).toArray()), metal);
+  add(new THREE.CylinderGeometry(wide / 2, wide / 2, thick, 16).rotateZ(PI / 2).rotateZ(angle).translate(...at(out, bottom).toArray()), metal); // 丸い先
+  const head = (s, hex, r) => add(new THREE.CylinderGeometry(r, r, 0.0012, 14).rotateZ(PI / 2).rotateZ(angle).translate(...at(s, bottom + 0.002).toArray()), hex);
+  head(out + thick / 2 + 0.0005, darker(metal, 0.25), 0.0036);
+  add(new THREE.PlaneGeometry(0.0055, 0.0011).rotateX(PI / 2).rotateZ(angle + PI / 2).translate(...at(out + thick / 2 + 0.0013, bottom + 0.002).toArray()), darker(metal, 0.55));
+}
 /** 胴の横の四角いジャックプレート（レスポール）。角の丸い板に、ネジ4本とナット */
 function plateJack(b, { centre, out }, metal) { // 板もネジもパーツの色
   const basis = new THREE.Matrix4().makeBasis(V(0, 0, 1).cross(out), V(0, 0, 1), out).setPosition(centre);
@@ -1902,6 +1962,10 @@ const SPRINGS = { gt: [0], ba: [] };
 const LES_PAUL = 2;
 const SG_NECK_END = 0.135; // SG の指板の端の高さ（ピックガードの上端）
 const THICK_BOTTOM = [LES_PAUL, 5]; // gtShape。胴の下半分が厚い形（レスポール、ES-335）
+const ARCHTOP = { 5: 9, 12: 12 }; // 表の中央が盛り上がる高さ（mm）。gtShape。ES-335 とグレッチ
+const ARCH_RUN = 0.085; // 縁から盛り上がりきるまでの幅
+const FLOAT_GUARD = [LES_PAUL, 5, 12]; // gtShape。ピックガードを胴から浮かせて、金具で支える形
+const FLOAT_GAP = 0.0055; // 胴の中央でのすき間（約5mm）。縁へ向かって広がる
 const PRS = 9; // gtShape。胴の裏の色（gtBack）を表と別に選べる
 const NECK_ANGLES = { 2: 4.5, 5: 3 }; // ネックが胴に対して後ろへ倒れる角度（度）。レスポールと ES-335。並びは gtShape
 // ヘッドがネックから後ろへ倒れる角度（度）。並びは gtShape / baShape の番号。0 にするとその形は真っすぐになる
@@ -2984,7 +3048,12 @@ function stringed(p, bass, detail = 1) {
     return tone.clone();
   };
   const plainHeight = body.arch ? (x, y) => rim + 0.001 + 0.004 * smooth((toEdge(poly, x, y) - inner) / 0.07) : () => rim + 0.001;
-  const height = drop ? (x, y) => plainHeight(x, y) - drop(x, y) : plainHeight;
+  // アーチトップ。archAt = その場所の盛り上がり。縁は平らなまま、内側へ緩やかに高くする。胴に載る部品は後で同じだけ持ち上げる
+  const arched = detail > 2 && !bass ? (ARCHTOP[p.gtShape] || 0) * MM : 0;
+  const archAt = (x, y) => (arched && spans(poly, 0, x).filter((v) => v < y).length % 2 === 1 ? arched * smooth((toEdge(poly, x, y) - inner - 0.004) / ARCH_RUN) : 0);
+  const floating = detail > 2 && !bass && FLOAT_GUARD.includes(p.gtShape) && p.gtGuard > 0;
+  const guardLift = floating ? arched + FLOAT_GAP : arched;
+  const height = drop ? (x, y) => plainHeight(x, y) - drop(x, y) : arched ? (x, y) => plainHeight(x, y) + archAt(x, y) : plainHeight;
   // 網目の [横, 縦]。木目の細かい向きだけ細かくする
   const fineness = open && !drop ? (bursts ? 0.0095 : 0.012) : p.real && detail > 2 && !bass && p.gtShape === PRS ? 0.01 // 斜めの面とふたで増える分だけ、表を粗くする
     : detail > 1 // 穴をあけると、穴のまわりの細長い面が多く割れるので粗くする
@@ -3008,7 +3077,9 @@ function stringed(p, bass, detail = 1) {
       const y = spans(area, 0, x);
       if (y.length < 2) continue;
       const [low, high] = [y[0], y[y.length - 1]];
-      b.add(box(0.014, high - low, 0.002, V(x, (high + low) / 2, front + 0.0085)), c, { finish: 'body' });
+      const line = arched ? new THREE.BoxGeometry(0.014, high - low, 0.002, 1, 32).translate(x, (high + low) / 2, front + 0.0085) : box(0.014, high - low, 0.002, V(x, (high + low) / 2, front + 0.0085));
+      for (let v = 0, at = line.attributes.position; arched && v < at.count; v++) at.setZ(v, at.getZ(v) + archAt(at.getX(v), at.getY(v)));
+      b.add(line, c, { finish: 'body' });
     }
   }
   const acoustic = !bass && body.acoustic;
@@ -3127,7 +3198,8 @@ function stringed(p, bass, detail = 1) {
   /** 金属の板を置く。back から high まで。リアルは薄くする */
   const addPlate = ([shape, turn, x, y], back, high, segments) => {
     const [from, to] = p.real ? [0.0015, PLATE_TOP] : [back, high];
-    b.add(new THREE.ExtrudeGeometry(shape, { depth: to - from, bevelEnabled: false, curveSegments: segments }).rotateZ(turn).translate(x, y, front + from), metal);
+    const plate = new THREE.ExtrudeGeometry(shape, { depth: to - from, bevelEnabled: false, curveSegments: segments }).rotateZ(turn).translate(x, y, front + from);
+    b.add(arched ? finer(plate, 0.02) : plate, metal);
   };
   /** リアルのつまみを、下の面（ピックガード・金具の板・胴）まで下ろす深さ */
   const knobDrop = (x, y) => {
@@ -3135,8 +3207,11 @@ function stringed(p, bass, detail = 1) {
     const under = overPlate(x, y) ? front + PLATE_TOP : on ? front + 0.0105 - GUARD_DROP : plateHigh !== null || body.control ? front + PLATE_TOP : plainHeight(x, y);
     return Math.max(0, front + 0.013 - under + 0.0004);
   };
+  const knobSpans = []; // [始め, 終わり, 持ち上げる高さ]
+  const knobsFrom = b.size();
   for (const [x, y, r] of knobs) {
     const knobFrom = b.size();
+    knobSpans.push([knobFrom, overGuard(x, y) ? guardLift : archAt(x, y)]);
     const lower = () => { if (p.real) { const d = knobDrop(x, y); b.shift(knobFrom, () => d); } };
     if (p.real && detail > 1) { // 実物の形。ストラトは裾の広い樹脂、色の指定が無いものは刻みの付いた金属、ほかは帽子の形
       const hex = (look ? c.knobColor : c?.knobColor) || metal;
@@ -3160,6 +3235,7 @@ function stringed(p, bass, detail = 1) {
     if (c?.knobRim) b.add(new THREE.CylinderGeometry(0.0185, 0.0185, 0.006, 10).rotateX(PI / 2).translate(x, y, front + 0.016), metal);
     lower();
   }
+  const knobsTo = b.size();
   if (body.lever) b.add(rod(V(body.lever[0], body.lever[1] + 0.02, front + 0.012), V(body.lever[0] + 0.008, body.lever[1] - 0.012, front + 0.03), 0.006), metal);
   // ストラップの留め具。胴の下の縁に付ける。下の中央がえぐれた形は、左の羽の先
   const lowest = poly.reduce((low, q) => (q[1] < low[1] ? q : low));
@@ -3294,9 +3370,13 @@ function stringed(p, bass, detail = 1) {
     if (hw && raw === SCREW_Z.bridgePlate) raw = 0.0093; // 寄って見るときの薄い板に合わせる
     const z = raw === SCREW_Z.onBody ? plainHeight(x * u, -y * u) - front + raw : p.real && (raw === SCREW_Z.pickup || raw === SCREW_Z.ring) ? raw - GUARD_DROP : raw; // ピックアップのネジは上で下ろした分だけ下げる
     const sink = p.real && raw === SCREW_Z.guard ? 0.0011 : raw === SCREW_Z.tail ? tailDrop : 0; // 薄い板の上で浮かないように
-    b.add(circle(3.1 * u, x * u, -y * u, front + z - sink, 8), darker(metal, 0.22));
-    flatBox([x - 2, y - 0.32, 4, 0.64], front + z - sink + 0.0004, darker(metal, 0.36));
+    // 後で全体を arched だけ持ち上げるので、胴の面やピックガードに付くネジは差を足しておく
+    const onTop = [SCREW_Z.pickup, SCREW_Z.ring, SCREW_Z.bridge, SCREW_Z.tail].includes(raw) || raw === 0.0093;
+    const follow = onTop ? 0 : (raw === SCREW_Z.guard ? guardLift : archAt(x * u, -y * u)) - arched;
+    b.add(circle(3.1 * u, x * u, -y * u, front + z - sink + follow, 8), darker(metal, 0.22));
+    flatBox([x - 2, y - 0.32, 4, 0.64], front + z - sink + follow + 0.0004, darker(metal, 0.36));
   }
+  const screwsTo = b.size();
   if (c?.plates) { // ピックガードと並ぶ金属の板。上の面は、ピックガードの縁の線より少し高くする
     const high = front + 0.0135;
     for (const plate of metalPlates.slice(-c.plates.length)) addPlate(plate, 0.0015, high, detail > 1 ? 8 : 3);
@@ -3716,12 +3796,27 @@ function stringed(p, bass, detail = 1) {
     };
     b.shift(neckFrom, lean);
   }
+  const backFrom = b.size();
   if (p.real) backDetails(b, { skin: woodSkin('body', age), pre, shapeIndex: p[`${pre}Shape`], poly, body, rim, front, neckHalf: heelHalf ?? (real ? real.neck[1] * unit : width) / 2, color: edgeColor, metal, detail, contour: shaped, belly: carve?.belly, tint: backTint, backEdge });
   if (lp) lesPaulBack(b, { poly, body, rim, neckHalf: neckAt(joint) / 2, metal });
   if (!bass && p.gtShape === PRS) prsBack(b, { body, rim, metal, detail, trem: [0, 2, 3].includes(p.gtArm), holes: { y: bridge - 0.0085, xs: Array.from({ length: 6 }, (_, i) => (i - 2.5) * spacing) } }); // 弦の穴は、表の駒の弦が入る穴の真裏
   if (p.real && !bass && p.gtShape === 11) revstarBack(b, { body, rim, metal });
   if (setHeel && !lp && p.gtShape !== PRS) strapButton(b, 0, joint - 0.022, -rim, metal); // ES-335、SG、V、エクスプローラーは付け根のすぐ下
   if (p.real && !bass && p.gtShape === 8) explorerBack(b, { body, rim, metal });
+  // アーチトップと浮かせたピックガード。胴の上の部品を、盛り上がりの分だけ持ち上げる（側面と裏は動かさない）
+  if (arched || floating) {
+    const onFace = (z) => z > rim - 0.004;
+    const lift = (from, to, by) => b.shift(from, (y, z, x) => (onFace(z) ? -by(x, y) : 0), to);
+    lift(guardFrom, knobsFrom, () => guardLift);
+    knobSpans.forEach(([from, by], i) => lift(from, knobSpans[i + 1]?.[0] ?? knobsTo, () => by));
+    lift(screwsTo, onGuardFrom, () => arched); // ピックアップ
+    lift(pickupFrom, screwsTo, () => arched);
+    lift(onGuardFrom, hardwareFrom, (x, y) => (overGuard(x, y) ? guardLift : archAt(x, y)));
+    lift(hardwareFrom, neckFrom, () => arched);
+    // ネックとヘッドと弦。胴の中の裏側は動かさず、ヒールの下に段を作らない
+    b.shift(neckFrom, (y, z) => -arched * Math.max(Math.max(0, Math.min(1, (z + rim) / rim)), smooth((y - topY) / 0.05)), backFrom);
+  }
+  if (floating) guardBracket(b, { area: guardArea, poly, wall: flare, under: front - 0.0015 + guardLift, rim, metal });
   // レスポールと ES-335 は、胴の下半分を表へ緩やかに厚くする。部品と弦も一緒に持ち上げる（裏は動かさない）
   if (thickBottom) {
     const band = rim - 17 * MM; // 側面はここまでで伸ばす。横のジャックの穴と板は、形を変えずに動かす
