@@ -2538,6 +2538,7 @@ CREATE TABLE instrument_favorite (
     parts      VARCHAR(400) CHARACTER SET ascii NOT NULL,
     memo       VARCHAR(100) NOT NULL DEFAULT '',
     exhibited_at DATETIME   NULL DEFAULT NULL,      -- 「ギャラリー」に公開した日時（migrations/202_instrument_exhibit.sql）
+    stickers   TEXT         CHARACTER SET ascii NULL DEFAULT NULL, -- 貼ったステッカーの JSON（migrations/204_instrument_favorite_stickers.sql）
     created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, kind, parts),
     KEY idx_instrument_favorite_exhibited (exhibited_at),

@@ -4,7 +4,7 @@
  *  lib/instrument_favorite.php — 楽器シミュレーターのお気に入りの検証と DB
  * =====================================================================
  *  楽器の部品はアビーコレクションの顔と同じ項目なので、検証は face_parts_clean（lib/face.php）を使う。
- *  保存するのは、その楽器の項目（gt…・ba…・kb…）と、ネジの有無だけ。
+ *  保存するのは、その楽器の項目（gt…・ba…・kb…）と、ネジの有無。貼ったステッカーは別の列（stickers）に持つ。
  * =====================================================================
  */
 declare(strict_types=1);
@@ -13,6 +13,7 @@ require_once __DIR__ . '/face.php';
 const INSTRUMENT_FAVORITE_MAX = 50; // 1人が登録できる数
 const INSTRUMENT_KINDS = ['gt', 'ba', 'kb'];
 const INSTRUMENT_MEMO_MAX = 100;
+const INSTRUMENT_PLACED_MAX = 40; // 1つの楽器に保存するステッカーの数
 
 /** 保存する形（キーの順が固定の配列）にそろえる。種類や値がおかしければ null。$stored は face_parts_clean と同じ */
 function instrument_favorite_clean(mixed $kind, mixed $in, bool $stored = false): ?array
@@ -30,6 +31,65 @@ function instrument_favorite_clean(mixed $kind, mixed $in, bool $stored = false)
         $out['screws'] = $screws;
     }
     return $out;
+}
+
+/** 貼ったステッカー（assets/instrument_stickers.js の形）。多すぎる分は古いものから捨てる。形がおかしければ null */
+function instrument_stickers_clean(mixed $in): ?array
+{
+    if (!is_array($in) || !array_is_list($in)) {
+        return null;
+    }
+    $out = [];
+    foreach (array_slice($in, -INSTRUMENT_PLACED_MAX) as $s) {
+        $image = is_array($s) ? ($s['image'] ?? null) : null;
+        if (!is_string($image) || !preg_match('/\A[a-z0-9]{1,12}\z/', $image)) {
+            return null;
+        }
+        $row = ['image' => $image];
+        foreach (['x', 'y', 'size', 'turn'] as $k) {
+            $v = $s[$k] ?? null;
+            if ((!is_int($v) && !is_float($v)) || !is_finite((float)$v) || abs($v) > 360) {
+                return null;
+            }
+            $row[$k] = round((float)$v, 4);
+        }
+        $out[] = $row + ['back' => (bool)($s['back'] ?? false)];
+    }
+    return $out;
+}
+
+/** ステッカーを保存する列があるか（migrations/204 を流す前のサーバーでは false） */
+function instrument_stickers_ready(PDO $pdo): bool
+{
+    try {
+        $pdo->query('SELECT stickers FROM instrument_favorite LIMIT 0');
+    } catch (PDOException $e) {
+        if (in_array($e->getCode(), ['42S02', '42S22'], true)) {
+            return false;
+        }
+        throw $e;
+    }
+    return true;
+}
+
+/** 保存した文字列を戻す。保存していない（この機能より前の登録）・壊れていれば null */
+function instrument_stickers_decode(mixed $json): ?array
+{
+    return is_string($json) ? instrument_stickers_clean(json_decode($json, true)) : null;
+}
+
+/** 貼ったステッカーを書き換える。その組み合わせが登録に無ければ false */
+function instrument_favorite_stickers(PDO $pdo, int $userId, string $kind, array $parts, array $stickers): bool
+{
+    $st = $pdo->prepare('UPDATE instrument_favorite SET stickers = ? WHERE user_id = ? AND kind = ? AND parts = ?');
+    $found = false;
+    foreach (instrument_favorite_rows($pdo, $userId) as $r) {
+        if ($r['kind'] === $kind && $r['parts'] === $parts) {
+            $st->execute([json_encode($stickers), $userId, $kind, $r['raw']]);
+            $found = true;
+        }
+    }
+    return $found;
 }
 
 /** メモ。前後の空白を除き、改行は \n にそろえる。空でもよい。長すぎる・文字でないものは null */
@@ -70,8 +130,15 @@ function instrument_favorite_list(PDO $pdo, int $userId): ?array
         throw $e;
     }
     $exhibited = instrument_exhibited_raws($pdo, $userId);
+    $stickers = null; // 列が無ければ null のまま（画面は保存しない）
+    if (instrument_stickers_ready($pdo)) {
+        $st = $pdo->prepare('SELECT CONCAT(kind, parts), stickers FROM instrument_favorite WHERE user_id = ?');
+        $st->execute([$userId]);
+        $stickers = $st->fetchAll(PDO::FETCH_KEY_PAIR);
+    }
     return array_map(static fn(array $r): array => ['kind' => $r['kind'], 'parts' => $r['parts'], 'memo' => $r['memo']]
-        + ($exhibited === null ? [] : ['exhibit' => isset($exhibited[$r['kind'] . $r['raw']])]), $rows);
+        + ($exhibited === null ? [] : ['exhibit' => isset($exhibited[$r['kind'] . $r['raw']])])
+        + ($stickers === null ? [] : ['stickers' => instrument_stickers_decode($stickers[$r['kind'] . $r['raw']] ?? null)]), $rows);
 }
 
 /** 展示に使う列があるか（migrations/202 を流す前のサーバーでは false） */
@@ -119,7 +186,8 @@ function instrument_gallery(PDO $pdo): array
     if (!instrument_exhibit_ready($pdo)) {
         return [];
     }
-    $rows = $pdo->query('SELECT f.kind, f.parts, f.memo, COALESCE(u.game_name, u.name) AS name
+    $stickers = instrument_stickers_ready($pdo) ? 'f.stickers' : 'NULL';
+    $rows = $pdo->query('SELECT f.kind, f.parts, f.memo, ' . $stickers . ' AS stickers, COALESCE(u.game_name, u.name) AS name
         FROM instrument_favorite f JOIN user_account u ON u.user_id = f.user_id
         WHERE f.exhibited_at IS NOT NULL ORDER BY f.exhibited_at DESC, f.user_id, f.kind, f.parts
         LIMIT ' . INSTRUMENT_GALLERY_MAX)->fetchAll(PDO::FETCH_ASSOC);
@@ -127,14 +195,15 @@ function instrument_gallery(PDO $pdo): array
     foreach ($rows as $r) {
         $parts = instrument_favorite_clean($r['kind'], json_decode((string)$r['parts'], true), true);
         if ($parts !== null) {
-            $out[] = ['kind' => $r['kind'], 'parts' => $parts, 'memo' => (string)$r['memo'], 'name' => (string)$r['name']];
+            $out[] = ['kind' => $r['kind'], 'parts' => $parts, 'memo' => (string)$r['memo'], 'name' => (string)$r['name'],
+                'stickers' => instrument_stickers_decode($r['stickers'])];
         }
     }
     return $out;
 }
 
-/** 登録する（$on）・外す。上限で登録できなければ false。$parts は instrument_favorite_clean の戻り値 */
-function instrument_favorite_set(PDO $pdo, int $userId, string $kind, array $parts, bool $on): bool
+/** 登録する（$on）・外す。上限で登録できなければ false。$parts は instrument_favorite_clean、$stickers は instrument_stickers_clean の戻り値 */
+function instrument_favorite_set(PDO $pdo, int $userId, string $kind, array $parts, bool $on, ?array $stickers = null): bool
 {
     // 項目が後から増えると保存した文字列と変わるので、そろえ直した形どうしで比べる
     $rows = instrument_favorite_rows($pdo, $userId);
@@ -154,6 +223,9 @@ function instrument_favorite_set(PDO $pdo, int $userId, string $kind, array $par
     }
     $pdo->prepare('INSERT IGNORE INTO instrument_favorite (user_id, kind, parts) VALUES (?, ?, ?)')
         ->execute([$userId, $kind, json_encode($parts)]);
+    if ($stickers !== null && instrument_stickers_ready($pdo)) {
+        instrument_favorite_stickers($pdo, $userId, $kind, $parts, $stickers);
+    }
     return true;
 }
 

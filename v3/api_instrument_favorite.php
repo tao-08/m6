@@ -4,6 +4,8 @@
  *  api_instrument_favorite.php — 楽器シミュレーターのお気に入りを登録する / 外す API（JSON を返す）
  * =====================================================================
  *  リクエスト（POST, JSON）:  {"kind": "gt", "parts": {"gtShape": 0, …, "screws": 0}, "on": true}
+ *                             登録に "stickers": [...] を付けると、貼ったステッカーも保存する
+ *  ステッカーの保存       :  {"kind": "gt", "parts": {…}, "stickers": [...]}（"on" なし）
  *  レスポンス（JSON）      :  {"favorites": [{"kind": "gt", "parts": {…}}, …]}（本人の分。新しい順）
  *  メモと展示の保存（data-autoform のフォーム）: POST kind, parts（JSON の文字列）, memo, exhibit（0/1） → 204
  *  エラー                 :  {"error": "..."}（400 / 401 / 405 / 409 = 上限）
@@ -47,13 +49,18 @@ $body = api_body();
 $kind = $body['kind'] ?? null;
 $parts = instrument_favorite_clean($kind, $body['parts'] ?? null);
 $on = $body['on'] ?? null;
-if ($parts === null || !is_bool($on)) {
+$stickers = isset($body['stickers']) ? instrument_stickers_clean($body['stickers']) : null;
+if ($parts === null || (isset($body['stickers']) && $stickers === null) || (!is_bool($on) && ($on !== null || $stickers === null))) {
     fail(400, '送信内容が正しくありません');
 }
 
 $pdo = db();
 try {
-    if (!instrument_favorite_set($pdo, $userId, $kind, $parts, $on)) {
+    if ($on === null) {
+        if (instrument_stickers_ready($pdo) && !instrument_favorite_stickers($pdo, $userId, $kind, $parts, $stickers)) {
+            fail(404, 'お気に入りが見つかりません');
+        }
+    } elseif (!instrument_favorite_set($pdo, $userId, $kind, $parts, $on, $stickers)) {
         fail(409, 'お気に入りは' . INSTRUMENT_FAVORITE_MAX . '件までです');
     }
     $favorites = instrument_favorite_list($pdo, $userId) ?? [];
