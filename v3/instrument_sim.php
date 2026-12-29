@@ -12,11 +12,13 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_login();
 require_once __DIR__ . '/lib/instrument_favorite.php';
+require_once __DIR__ . '/lib/instrument_sticker.php';
 // null = 表がまだ無いので、お気に入りを出さない
 $favorites = instrument_favorite_list(db(), (int)current_user()['user_id']);
+$stickers = instrument_sticker_list(db(), (int)current_user()['user_id'], is_admin()); // null = 表がまだ無いので、画像を追加させない
 
 $imports = [];
-foreach (['face_shapes', 'face_items', 'face_instrument_meta', 'instrument_real', 'toon/vendor/three.core', 'toon/vendor/three.module'] as $f) {
+foreach (['face_shapes', 'face_items', 'face_instrument_meta', 'instrument_real', 'instrument_surface', 'instrument_stickers', 'toon/vendor/three.core', 'toon/vendor/three.module'] as $f) {
     $imports["./assets/$f.js"] = './' . htmlspecialchars_decode(asset_url("assets/$f.js"), ENT_QUOTES);
 }
 
@@ -28,7 +30,7 @@ render_header('楽器シミュレーター', 'tools');
 <nav class="crumbs"><a href="tools">ツール</a> / 楽器シミュレーター</nav>
 <h1 class="display display--sm">楽器シミュレーター</h1>
 
-<div class="isim" id="isim"<?php if ($favorites !== null): ?> data-favorites="<?= h(json_encode($favorites)) ?>"<?php endif; ?>>
+<div class="isim" id="isim"<?php if ($favorites !== null): ?> data-favorites="<?= h(json_encode($favorites)) ?>"<?php endif; ?><?php if ($stickers !== null): ?> data-stickers="<?= h(json_encode($stickers)) ?>" data-sticker-max="<?= INSTRUMENT_STICKER_MAX ?>"<?php endif; ?>>
     <div class="isim-stage" data-stage tabindex="0" role="group" aria-label="3Dプレビュー">
         <button type="button" class="icon-btn isim-stage__full" data-act="full" aria-pressed="false" aria-label="全画面" title="全画面"><?= icon('fullscreen') ?></button>
         <button type="button" class="icon-btn isim-stage__reset" data-act="reset" aria-label="最初の向きに戻す" title="最初の向きに戻す" hidden><?= icon('restart_alt') ?></button>

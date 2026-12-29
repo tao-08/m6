@@ -6,9 +6,10 @@
  *  影と毎フレームの描画は使わない（スマートフォンでも重くしない）。アビーコレクションでは読み込まない。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
+import { MARBLE_KINDS, surface } from './instrument_surface.js';
 
 /** 質感ごとの [粗さ, 金属らしさ] */
-const FINISHES = { body: [0.72, 0], metal: [0.2, 1], wood: [0.6, 0], plastic: [0.38, 0], matte: [1, 0], pearl: [0.22, 0.3] };
+const FINISHES = { body: [0.72, 0], metal: [0.2, 1], wood: [0.6, 0], plastic: [0.38, 0], matte: [1, 0], guard: [0.38, 0] };
 const GLOSS = 0.04; // 胴の光沢がオンのときの粗さ
 
 /** 映り込む部屋の明るさ。上ほど明るい壁に、斜めの細長い照明 [中心, 太さの半分, 明るさ] を並べる */
@@ -31,7 +32,8 @@ function studio(light = brightness) {
   return new THREE.Scene().add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
 }
 
-export function createReal(renderer) {
+/** stickers = 胴とピックガードに重ねる絵の uniform { front, back } */
+export function createReal(renderer, stickers) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const capture = (room) => {
     const { texture } = pmrem.fromScene(room, 0, 0.1, 20);
@@ -45,10 +47,26 @@ export function createReal(renderer) {
   const materials = {};
   for (const [name, [roughness, metalness]] of Object.entries(FINISHES)) {
     const params = { vertexColors: true, side: THREE.DoubleSide, roughness, metalness };
-    // パールは、深い透明の層と見る角度で変わる虹色の膜を重ねる
-    materials[name] = name === 'pearl' ? new THREE.MeshPhysicalMaterial({ ...params, clearcoat: 1, clearcoatRoughness: 0.08, iridescence: 1, iridescenceIOR: 1.7, iridescenceThicknessRange: [180, 520], sheen: 0.6, sheenColor: new THREE.Color('#dfe8ff') }) : new THREE.MeshStandardMaterial(params);
+    materials[name] = new THREE.MeshStandardMaterial(params);
   }
   materials.metal.envMap = metalRoom;
+  for (const name of ['body', 'guard']) surface(materials[name], {}, stickers);
+  // 透明アクリル。下の胴が透ける
+  materials['guard:18'] = new THREE.MeshPhysicalMaterial({ color: '#eef6fa', side: THREE.FrontSide, roughness: 0.05, transparent: true, opacity: 0.22, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.03 });
+  let bodyRoughness = FINISHES.body[0];
+  /** 質感の名前から材質を返す。木目の付いたものは初めて使うときに作る */
+  const materialOf = (name) => {
+    if (materials[name]) return materials[name];
+    const [base, spec] = name.split(':');
+    const [roughness, metalness] = FINISHES[base];
+    const made = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: base === 'body' ? bodyRoughness : roughness, metalness });
+    if (base === 'guard') {
+      Object.assign(made, { roughness: 0.14, metalness: 0.12 });
+      return materials[name] = surface(made, { marble: MARBLE_KINDS[spec] }, stickers);
+    }
+    const [kind, depth, age, stain] = spec.split('-').map(Number);
+    return materials[name] = surface(made, { kind, depth, age, stain }, stickers);
+  };
   const lamp = new THREE.DirectionalLight('#fff6ea', 1);
   lamp.position.set(1.6, 2.4, 3.2);
   return {
@@ -59,12 +77,13 @@ export function createReal(renderer) {
       object.traverse((o) => {
         if (!o.isMesh) return;
         const names = o.geometry.userData.finishes;
-        o.material = names ? names.map((n) => materials[n]) : materials.plastic;
+        o.material = names ? names.map(materialOf) : materials.plastic;
       });
     },
     /** gloss = 胴の光沢、light = 照明 */
     set(scene, { gloss, light }) {
-      materials.body.roughness = gloss ? GLOSS : FINISHES.body[0];
+      bodyRoughness = gloss ? GLOSS : FINISHES.body[0];
+      for (const [name, m] of Object.entries(materials)) if (name.startsWith('body')) m.roughness = bodyRoughness;
       lamp.intensity = light ? 1.35 : 0;
       scene.environmentIntensity = light ? 0.75 : 0.4;
       materials.metal.envMapIntensity = light ? 1 : 0.6;
