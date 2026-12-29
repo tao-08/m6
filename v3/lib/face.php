@@ -38,9 +38,9 @@ const FACE_F_HOLE_GT = [5, 12];
 // ピックガードが「なし」と「あり」だけの baShape。小（1）と斜め（3）は「あり」（2）にそろえる。assets/face_parts.js と同じにする（tests/face.php が確かめる）
 const FACE_FULL_GUARD = [0, 1];
 const FACE_NATURAL_GRAIN = 2; // gtGrain・baGrain の「ナチュラル」
-// まだ描き直していない形。保存できない。assets/face_parts.js の HIDDEN_SHAPES と同じにする（tests/face.php が確かめる）
 const FACE_PICKUP_GT = [0, 1, 2, 3, 6, 7, 9, 13]; // ピックアップを選べる gtShape。assets/face_parts.js の PICKUP_SHAPES と同じ
-const FACE_HIDDEN = ['gtShape' => [4], 'baShape' => [3, 4, 5]];
+// まだ描き直していない形と、やめたピックガード。保存できない。assets/face_parts.js の HIDDEN_SHAPES と同じにする（tests/face.php が確かめる）
+const FACE_HIDDEN = ['gtShape' => [4], 'baShape' => [3, 4, 5], 'gtGuard' => [3], 'baGuard' => [3]];
 
 /** 項目 => [最小, 最大, 初期値]。assets/face_parts.js の FIELDS と同じにする（tests/face.php が確かめる） */
 const FACE_FIELDS = [
@@ -57,10 +57,10 @@ const FACE_FIELDS = [
     'top' => [0, 27, 0], 'topColor' => [0, 11, 5], 'bottom' => [0, 12, 0], 'bottomColor' => [0, 11, 4],
     'shoe' => [0, 7, 0], 'shoeColor' => [0, 11, 0], 'hat' => [0, 7, 0], 'hatColor' => [0, 12, 3], 'like1' => [0, 19, 0], 'like2' => [0, 19, 0], 'like3' => [0, 19, 0],
     'gtShape' => [0, 13, 0], 'gtColor' => [0, 32, 3], 'gtGuard' => [0, 3, 2], 'gtGuardColor' => [0, 19, 2],
-    'gtNeck' => [0, 3, 0], 'gtHead' => [0, 3, 0], 'gtWood' => [0, 10, 0], 'gtGrain' => [0, 10, 0], 'gtGrainDepth' => [0, 2, 1], 'gtGrainBody' => [0, 1, 1], 'gtGrainHead' => [0, 1, 0], 'gtAge' => [0, 5, 0], 'gtArm' => [0, 1, 0],
+    'gtNeck' => [0, 8, 0], 'gtHead' => [0, 10, 0], 'gtWood' => [0, 11, 0], 'gtGrain' => [0, 12, 0], 'gtGrainDepth' => [0, 2, 1], 'gtGrainBody' => [0, 1, 1], 'gtGrainHead' => [0, 1, 0], 'gtAge' => [0, 5, 0], 'gtArm' => [0, 1, 0],
     'gtLine' => [0, 1, 0], 'gtMetal' => [0, 3, 0], 'gtBind' => [0, 3, 0], 'gtBindBody' => [0, 1, 1], 'gtBindHead' => [0, 1, 0], 'gtInlay' => [0, 7, 1], 'gtInlayColor' => [0, 5, 0], 'gtFHole' => [0, 1, 0], 'gtPuF' => [0, 6, 0], 'gtPuC' => [0, 6, 0], 'gtPuR' => [0, 6, 0], 'gtPuColor' => [0, 6, 0], 'baShape' => [0, 7, 0], 'baColor' => [0, 32, 4],
-    'baGuard' => [0, 3, 2], 'baGuardColor' => [0, 19, 1], 'baNeck' => [0, 3, 1], 'baHead' => [0, 2, 0], 'baWood' => [0, 10, 0],
-    'baGrain' => [0, 10, 0], 'baGrainDepth' => [0, 2, 1], 'baGrainBody' => [0, 1, 1], 'baGrainHead' => [0, 1, 0], 'baAge' => [0, 5, 0], 'baLine' => [0, 1, 0], 'baMetal' => [0, 3, 0], 'baBind' => [0, 3, 0], 'baBindBody' => [0, 1, 1], 'baBindHead' => [0, 1, 0], 'baInlay' => [0, 7, 1], 'baInlayColor' => [0, 5, 0], 'baFHole' => [0, 1, 0], 'kbShape' => [0, 2, 0],
+    'baGuard' => [0, 3, 2], 'baGuardColor' => [0, 19, 1], 'baNeck' => [0, 8, 1], 'baHead' => [0, 10, 0], 'baWood' => [0, 11, 0],
+    'baGrain' => [0, 12, 0], 'baGrainDepth' => [0, 2, 1], 'baGrainBody' => [0, 1, 1], 'baGrainHead' => [0, 1, 0], 'baAge' => [0, 5, 0], 'baLine' => [0, 1, 0], 'baMetal' => [0, 3, 0], 'baBind' => [0, 3, 0], 'baBindBody' => [0, 1, 1], 'baBindHead' => [0, 1, 0], 'baInlay' => [0, 7, 1], 'baInlayColor' => [0, 5, 0], 'baFHole' => [0, 1, 0], 'kbShape' => [0, 2, 0],
     'kbColor' => [0, 11, 0], 'kbPanel' => [0, 11, 0], 'kbStand' => [0, 2, 0],
 ];
 

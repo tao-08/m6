@@ -20,8 +20,10 @@ preg_match('/Bind: \{([0-9:, ]+)\}\[i\]/', $js, $bg);
 preg_match('/Bind: i === (\d+) \? (\d+) : 0/', $js, $bb);
 preg_match_all('/(\d+): (\d+)/', $bg[1] ?? '', $pairs);
 check('顔: もとからフチのある形は PHP と JS で同じ', [array_combine($pairs[1], array_map('intval', $pairs[2])), [(int)($bb[1] ?? -1) => (int)($bb[2] ?? 0)]], [FACE_BINDS_GT, FACE_BINDS_BA]);
-preg_match('/const HIDDEN_SHAPES = \{ gtShape: (\[[0-9, ]*\]), baShape: (\[[0-9, ]*\]) \};/', $js, $hidden);
-check('顔: 選べない形は PHP と JS で同じ', ['gtShape' => json_decode($hidden[1] ?? ''), 'baShape' => json_decode($hidden[2] ?? '')], FACE_HIDDEN);
+preg_match('/const HIDDEN_SHAPES = \{(.*)\};/', $js, $hidden);
+preg_match_all('/(\w+): (\[[0-9, ]*\])/', $hidden[1] ?? '', $pairs);
+check('顔: 選べない形は PHP と JS で同じ', array_combine($pairs[1], array_map('json_decode', $pairs[2])), FACE_HIDDEN);
+check('顔: やめた斜めのピックガードは、保存済みなら初期値にする', face_parts_clean(['gtGuard' => 3, 'baGuard' => 3], true)['gtGuard'], 2);
 foreach (FACE_HIDDEN as $key => $shapes) {
     foreach ($shapes as $shape) {
         $kept = face_parts_clean([$key => $shape, 'eye' => 3], true);
@@ -33,7 +35,7 @@ check('顔: ピックアップを選べる形は PHP と JS で同じ', json_dec
 $puOf = static fn(array $in): array => array_values(array_intersect_key(face_parts_clean($in), array_flip(['gtPuF', 'gtPuC', 'gtPuR', 'gtPuColor'])));
 check('顔: ピックアップは選べる形だけ残し、位置を選ばなければ色も戻す', [$puOf(['gtShape' => 7, 'gtPuF' => 3, 'gtPuC' => 3, 'gtPuR' => 3, 'gtPuColor' => 2]), $puOf(['gtShape' => 8, 'gtPuF' => 3, 'gtPuColor' => 2]), $puOf(['gtShape' => 0, 'gtPuColor' => 2])], [[3, 3, 3, 2], [0, 0, 0, 0], [0, 0, 0, 0]]);
 require_once __DIR__ . '/../lib/instrument_favorite.php';
-$longest = instrument_favorite_clean('gt', array_map(static fn(array $f): int => $f[1], array_filter(FACE_FIELDS, static fn(string $k): bool => str_starts_with($k, 'gt'), ARRAY_FILTER_USE_KEY)) + ['screws' => 1]);
+$longest = instrument_favorite_clean('gt', ['gtGuard' => 2] + array_map(static fn(array $f): int => $f[1], array_filter(FACE_FIELDS, static fn(string $k): bool => str_starts_with($k, 'gt'), ARRAY_FILTER_USE_KEY)) + ['screws' => 1]);
 check('顔: お気に入りの保存文字列は列の長さ（VARCHAR(400)）に収まる', $longest !== null && strlen(json_encode($longest)) <= 400, true);
 $bound = face_parts_clean(['gtShape' => 2, 'baShape' => 1]);
 preg_match('/BindHead: \[([\d, ]+)\]\.includes\(i\)/', $js, $bh);

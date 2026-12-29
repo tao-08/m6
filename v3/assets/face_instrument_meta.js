@@ -27,14 +27,15 @@ export const PICKGUARD_COLORS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2
 export const PICKGUARD_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 13, 19, 16, 17, 18, 14];
 export const PICKGUARD_NAMES = ['白', '黒', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '茶', 'ベージュ', 'べっ甲・白バインディング', 'ホワイトパール', 'パーツと同じ', 'べっ甲', 'ホワイトマーブル', 'ワインマーブル', '透明', 'オーロラパール'];
 export const METALS = [['#c3c8d2', '銀'], ['#d2ab4c', '金'], ['#55565f', '黒'], ['#e2d5bb', 'ベージュ']];
-export const GUARD_SHAPE_NAMES = ['なし', '小', '大', '斜め'];
-export const NECK_SWATCHES = ['#d9ae72', '#4f332a', '#ebd2a7', '#5a4a42'];
-export const NECK_NAMES = ['明るい木', '濃い木', '薄い木', 'グレーブラウン'];
+export const GUARD_SHAPE_NAMES = ['なし', '小', '大'];
+export const NECK_SWATCHES = ['#d9ae72', '#4f332a', '#ebd2a7', '#5a4a42', '#a8703f', '#dca366', '#965a2e', '#7c5233', '#241d1b']; // FaceParts.BOARD_COLORS と同じ
+export const NECK_NAMES = ['明るい木', '濃い木', '薄い木', 'グレーブラウン', 'ローステッドメイプル', 'ライトナチュラル', 'ダークナチュラル', 'パーフェロー', 'エボニー'];
+export const NECK_ORDER = [2, 0, 5, 4, 6, 7, 1, 3, 8]; // 明るい順
 export const INLAY_NAMES = ['なし', 'ドット', '台形', 'ブロック', '半円', 'シャークフィン', 'ダイヤ', 'バード'];
 export const INLAY_SWATCHES = ['#f4f2ee', '#2b2b30', '#f0dfb4', PICKGUARD_COLORS[13], PICKGUARD_COLORS[19], '#d2ab4c'];
 export const INLAY_COLOR_NAMES = ['白', '黒', 'クリーム', 'ホワイトパール', 'オーロラパール', '金'];
-export const GRAIN_NAMES = ['なし', '虎杢', 'ナチュラル', '板目', 'キルト', 'バーズアイ', '波杢', '縮み杢', '斑杢', 'さざ波杢', '白縞虎杢'];
-export const GRAIN_ORDER = [0, 2, 3, 1, 10, 4, 5, 6, 7, 8, 9]; // 裏とネックにも出るものを先に並べる
+export const GRAIN_NAMES = ['なし', '虎杢', 'ナチュラル', '板目', 'キルト', 'バーズアイ', '波杢', '縮み杢', '斑杢', 'さざ波杢', '白縞虎杢', '大虎杢', '布袋柄'];
+export const GRAIN_ORDER = [0, 2, 3, 1, 11, 10, 4, 5, 6, 7, 8, 9, 12]; // 裏とネックにも出るものを先に並べる
 export const AGE_NAMES = ['なし', 'ウェザーチェック', 'エイジド・ライト', 'エイジド・ヘビー', 'エイジド・スーパーヘビー', 'ラメ'];
 export const AGE_ORDER = [0, 5, 1, 2, 3, 4];
 export const GRAIN_DEPTH_NAMES = ['薄め', '標準', '濃いめ'];
@@ -42,33 +43,42 @@ export const GRAIN_DEPTH_NAMES = ['薄め', '標準', '濃いめ'];
  * ネックとヘッドの選択肢（{ list 見本, names, order }）。neck = 今のネックの色
  * 標準が木（レスポールのリアル以外）のときは、標準とメイプルが同じ色なので1つにまとめる
  */
-export function neckChoices(FaceParts, value, neck, own) {
+export function neckChoices(FaceParts, value, neck, own, color) {
   return {
-    list: FaceParts.NECK_COLORS.map((c) => c || neck),
-    names: [own ? '標準' : 'メイプル', 'メイプル', 'ナチュラル', 'マホガニー', 'ウォルナット', 'ローズウッド', 'TVイエロー', 'チェリー', '黒', 'ライトナチュラル', 'ダークナチュラル'],
-    order: [0, 1, 9, 2, 10, 3, 4, 5, 6, 7, 8].filter((i) => own || i !== (value === 1 ? 0 : 1)),
+    list: FaceParts.NECK_COLORS.map((c, i) => (i === 11 ? INSTRUMENT_BURST_SWATCHES[color] || FaceParts.INSTRUMENT_COLORS[color] : c || neck)),
+    names: [own ? '標準' : 'メイプル', 'メイプル', 'ナチュラル', 'マホガニー', 'ウォルナット', 'ローズウッド', 'TVイエロー', 'チェリー', '黒', 'ライトナチュラル', 'ダークナチュラル', 'ボディと同じ'],
+    order: [0, 1, 9, 2, 10, 3, 4, 5, 6, 7, 8, 11].filter((i) => own || i !== (value === 1 ? 0 : 1)),
   };
 }
 /** アコースティックの 0 は濃い木で、3 がネックと同じ。ほかの形はどちらもネックと同じなので1つにまとめる */
 export function headChoices(FaceParts, parts, pre, neck) {
   const dark = pre === 'gt' && parts.gtShape === FaceParts.ACOUSTIC;
   const color = parts[`${pre}Color`];
+  const woods = FaceParts.HEAD_WOODS; // 4 から後ろの木の色
+  const after = woods.map((_, i) => i + 4);
   return {
-    list: [dark ? '#3a2523' : neck, INSTRUMENT_BURST_SWATCHES[color] || FaceParts.INSTRUMENT_COLORS[color], '#1f1c22', neck],
-    names: [dark ? '濃い木' : 'ネックと同じ', 'ボディと同じ', '黒', 'ネックと同じ'],
-    order: dark ? [3, 0, 1, 2] : [parts[`${pre}Head`] === 3 ? 3 : 0, 1, 2],
+    list: [dark ? '#3a2523' : neck, INSTRUMENT_BURST_SWATCHES[color] || FaceParts.INSTRUMENT_COLORS[color], '#1f1c22', neck, ...woods.map((i) => FaceParts.NECK_COLORS[i])],
+    names: [dark ? '濃い木' : 'ネックと同じ', 'ボディと同じ', '黒', 'ネックと同じ', 'メイプル', 'ナチュラル', 'ライトナチュラル', 'ダークナチュラル', 'マホガニー', 'ウォルナット', 'ローズウッド'],
+    order: [...(dark ? [3, 0] : [parts[`${pre}Head`] === 3 ? 3 : 0]), ...after, 1, 2],
   };
 }
 export const BIND_SWATCHES = ['linear-gradient(45deg, #fff 45%, #d13f3c 45% 55%, #fff 55%)', '#ffffff', '#f1e3bd', '#1b1b20'];
 export const BIND_NAMES = ['なし', '白', 'クリーム', '黒'];
 /** 形の名前（楽器シミュレーター）。番号は gtShape・baShape。空は選べない形 */
 export const SHAPE_NAMES = {
-  gt: ['Stratocaster', 'Telecaster Deluxe', 'Les Paul', 'Jazzmaster', '', 'ES-335', 'SG', 'Flying V', 'Explorer', 'PRS Custom 24', 'Dreadnought', 'Yamaha Revstar', 'Gretsch G6120', 'Jackson Dinky'],
+  gt: ['Stratocaster', 'Telecaster', 'Les Paul', 'Jazzmaster / Jaguar', '', 'ES-335', 'SG', 'Flying V', 'Explorer', 'PRS Custom 24', 'Dreadnought', 'Yamaha Revstar', 'Gretsch G6120', 'Jackson Dinky'],
   ba: ['Precision Bass', 'Jazz Bass', 'StingRay', '', '', '', 'Yamaha TRBX', 'Yamaha BB'],
   kb: [],
 };
 
 export const KB_STAND_NAMES = ['X型', 'Z型', '木製'];
+
+/** ピックガードの欄の名前と並び（楽器シミュレーター）。番号は 0 なし, 1 小, 2 大。テレキャスターとジャズマスターは、大小が別のモデルになる */
+export function guardChoices(pre, shape) {
+  if (pre === 'gt' && shape === 1) return { names: ['なし', 'Normal', 'Deluxe'] };
+  if (pre === 'gt' && shape === 3) return { names: ['なし', 'Jaguar', 'Jazzmaster'], order: [0, 2, 1] };
+  return { names: GUARD_SHAPE_NAMES };
+}
 
 // バースト（グラデーション）の色見本。番号は FaceParts.INSTRUMENT_COLORS の保存値と同じ
 export const INSTRUMENT_BURST_SWATCHES = {
@@ -83,6 +93,22 @@ export const INSTRUMENT_BURST_SWATCHES = {
   31: 'repeating-linear-gradient(65deg, #1d3557 0 14%, #46708f 20%, #b99b62 25%, #2c4a63 31% 40%)', // 藍染め
 };
 export const instrumentColorSwatches = (colors, isBody = true) => colors.map((c, i) => (isBody && INSTRUMENT_BURST_SWATCHES[i]) || c);
+/*
+ * 布袋柄（gtGrain・baGrain の 12）。胴の白い線を、正面写真の画素で並べた長方形 [左, 上, 右, 下]。胴の端で切れる線は外まで延ばしてある
+ */
+const G_PX = [
+  [193, 40, 217, 220], [240, 40, 264, 153], [240, 127, 308, 153], [287, 127, 308, 268], [100, 192, 260, 213], [238, 187, 260, 240], [100, 240, 308, 268], [238, 240, 259, 556],
+  [200, 313, 436, 340], [410, 303, 436, 357], [287, 357, 450, 385], [287, 357, 310, 556], [180, 383, 202, 515], [100, 487, 202, 515], [193, 530, 308, 556], [193, 530, 214, 607],
+  [237, 550, 259, 607], [100, 583, 259, 609], [193, 607, 215, 713], [100, 637, 243, 663], [220, 637, 245, 693], [193, 693, 405, 717], [300, 650, 322, 693], [300, 650, 450, 676],
+  [222, 717, 243, 940], [300, 717, 323, 940], [383, 697, 405, 860], [383, 722, 503, 750], [322, 765, 503, 790], [383, 810, 503, 837], [477, 733, 503, 940],
+  [400, 350, 543, 378], [503, 350, 528, 593], [533, 400, 557, 492], [503, 567, 557, 593], [535, 567, 560, 730], [400, 647, 560, 672], [400, 707, 557, 733],
+  [660, 395, 692, 627], [660, 597, 820, 627], [625, 653, 820, 683], [625, 653, 652, 940],
+  [615, 0, 640, 207], [567, 200, 800, 233], [563, 70, 590, 313], [517, 183, 543, 378], [540, 287, 700, 313],
+];
+export const G_TONES = ['#101012', '#f3f1dd']; // 線の色。明るい塗装には黒、それ以外は白
+/** 上の長方形を、胴の表の位置（m、y は上が正）の [左, 下, 右, 上] にしたもの */
+export const G_RECTS = G_PX.map(([l, t, r, b]) => [(l - 410) * 0.000546, (860 - b) * 0.000546 - 0.2102, (r - 410) * 0.000546, (860 - t) * 0.000546 - 0.2102].map((v) => Number(v.toFixed(5))));
+
 /*
  * 色を並べる順（白黒→暖色→寒色→木→バースト）。保存しているのは番号なので、INSTRUMENT_COLORS は並べ替えずに末尾へ足し、見せる順はここで変える
  */
