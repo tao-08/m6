@@ -940,7 +940,7 @@ function curveHead(b, c, { top, front, width, face, color, edgeColor, paint, met
   const button = (shape) => {
     const thick = bass ? 0.003 : 0.007; // ベースは板のように薄い
     const bevel = thick * 0.3;
-    b.add(new THREE.ExtrudeGeometry(shape, { depth: thick - bevel * 2, bevelEnabled: true, bevelSize: Math.min(0.002, bevel), bevelThickness: bevel, bevelOffset: -Math.min(0.002, bevel), bevelSegments: detail, curveSegments: detail > 1 ? 14 : 5 }).scale(1, sy, 1).translate(0, top, level - thick / 2 + bevel), knob);
+    b.add(new THREE.ExtrudeGeometry(shape, { depth: thick - bevel * 2, bevelEnabled: true, bevelSize: Math.min(0.002, bevel), bevelThickness: bevel, bevelOffset: -Math.min(0.002, bevel), bevelSegments: detail, curveSegments: detail > 1 ? 10 : 5 }).scale(1, sy, 1).translate(0, top, level - thick / 2 + bevel), knob);
   };
   /* つまみから近い軸へ細い棒を渡し、薄い板のヘッドでは裏の糸巻きの箱を棒の向きに合わせて置く */
   const stem = (x, y) => {
@@ -1881,7 +1881,7 @@ function backDetails(b, { skin, pre, shapeIndex, poly, body, rim, front, neckHal
     const carve = (x, y) => Math.max(contour ? belly(x, y) * flatHeel(x, y) : 0, sunk(x, y));
     const height = (x, y) => z0 - BACK_LAYER * (1 - carve(x, y));
     const paint = new THREE.Color(color);
-    topFace(b, backEdge, detail > 1 ? 0.004 : 0.012, height, (x, y) => (tint ? tint(x, y) : paint.clone()).multiplyScalar(1 - 0.15 * (contour ? belly(x, y) * flatHeel(x, y) : 0)), skin, [detail > 1 ? 0.009 : 0.014, (x, y) => (contour && belly(x, y) > 0 && belly(x, y) < 0.16) || (bay && Math.hypot(Math.max(bay.x0 - x, 0, x - bay.x1), Math.max(bay.y0 - y, 0, y - bay.y1)) < 0.008 && sunk(x, y) < 1)]); // 削った面は少し暗く見える。削りの折れ目と穴の縁は細かくして、ぎざぎざを出さない
+    topFace(b, backEdge, detail > 1 ? 0.004 : 0.012, height, (x, y) => (tint ? tint(x, y) : paint.clone()).multiplyScalar(1 - 0.15 * (contour ? belly(x, y) * flatHeel(x, y) : 0)), skin, [detail > 1 ? 0.0095 : 0.014, (x, y) => (contour && belly(x, y) > 0 && belly(x, y) < 0.16) || (bay && Math.hypot(Math.max(bay.x0 - x, 0, x - bay.x1), Math.max(bay.y0 - y, 0, y - bay.y1)) < 0.008 && sunk(x, y) < 1)]); // 削った面は少し暗く見える。削りの折れ目と穴の縁は細かくして、ぎざぎざを出さない
   }
   const flatBack = z0 - (contour || bay ? BACK_LAYER : 0);
   if (bolted) { // 4本ネジのプレート
@@ -2181,8 +2181,8 @@ function bridgeTools(b, metal) {
       if (len <= 0.002) return;
       this.barY(0.0009, len, x, (y0 + y1) / 2, z, dim(0.15), 6);
       const coils = Math.floor((len - 0.003) / 0.0022);
-      for (let i = 0; i < coils; i++) this.barY(0.0019, 0.0011, x, y0 - 0.0015 - i * 0.0022, z, i % 2 ? metal : dim(0.1), 8);
-      this.barY(0.0024, 0.0024, x, y1, z, metal, 10);
+      for (let i = 0; i < coils; i++) this.barY(0.0019, 0.0011, x, y0 - 0.0015 - i * 0.0022, z, i % 2 ? metal : dim(0.1), 6);
+      this.barY(0.0024, 0.0024, x, y1, z, metal, 8);
     },
   };
 }
@@ -2223,13 +2223,13 @@ function detailedBridge(b, kind, c, p, at) {
       const high = block ? 0.0205 : 0.0172;
       const back = yi - 0.0145;
       t.block(wide, 0.0052, x, yi, f + 0.009, f + 0.0205);
-      t.barX(0.0026, wide, x, yi, f + 0.0204);
+      t.barX(0.0026, wide, x, yi, f + 0.0204, metal, 8);
       for (const d of [-1, 1]) {
         t.block(rail, yi - back, x + d * (wide - rail) / 2, (yi + back) / 2, f + 0.0094, f + high);
-        t.stud(0.0011, x + d * wide * 0.33, yi + (block ? -0.0036 : 0.0004), f + high, f + (block ? 0.0212 : 0.0238), t.dim(0.2), 8); // 高さ調整のネジ
+        t.stud(0.0011, x + d * wide * 0.33, yi + (block ? -0.0036 : 0.0004), f + high, f + (block ? 0.0212 : 0.0238), t.dim(0.2), 6); // 高さ調整のネジ
       }
       if (block) t.block(wide, 0.0036, x, back + 0.0018, f + 0.0094, f + high);
-      else t.barX(0.0034, wide, x, back + 0.002, f + 0.0146); // 曲げた鋼の折り目
+      else t.barX(0.0034, wide, x, back + 0.002, f + 0.0146, metal, 8); // 曲げた鋼の折り目
       t.screw(x, back - 0.0005, low - 0.0008, f + 0.0135);
     }
     if (block) for (const d of [-1, 1]) { // 両端の2本の柱で支える
