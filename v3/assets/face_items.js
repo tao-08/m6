@@ -1178,9 +1178,9 @@ const GOLD_TOP = 20; // gtColor の番号
 const MAHOGANY = '#85381a';
 const HEAD_JOIN = 0.06; // ネックスルーとセットネックで、ヘッドの裏へつなぐ長さ
 const GUARD_DROP = 0.0073; // リアルでピックガードの上の面を下げる深さ（厚みは約3mmになる）
-const BACK_LAYER = 0.009; // 裏の盛り（削りの深さ）
+const BACK_LAYER = 0.014; // 裏の盛り（削りの深さ）
 const SCULPTED_THICKNESS = 0.049; // ストラトなどの胴の厚み。弦長 648mm の比で 45mm
-const FOREARM_DEPTH = 0.013; // 表の肘の削りの深さ（縁で約12mm）
+const FOREARM_DEPTH = 0.016; // 表の肘の削りの深さ（角で約15mm）
 /** 低音弦側（長い角の側）と、くびれの高さ */
 function contourOf(poly) {
   const high = [-Infinity, -Infinity];
@@ -1197,12 +1197,29 @@ function contourOf(poly) {
   }
   return { side: high[1] > high[0] ? 1 : -1, topY, bottomY, waistY, length };
 }
-/** 肘の削り（表）と腹の削り（裏）の強さ 0〜1。低音弦側の縁から内側へ、なだらかに */
-function carves(poly, c) {
-  const near = (x, y) => smooth(c.side * x / 0.04);
-  const forearm = (x, y) => smooth((1 - Math.abs(y - (c.waistY - c.length * 0.2)) / (c.length * 0.28)) * 1.6) * Math.max(0, 1 - toEdge(poly, x, y) / 0.085) * near(x, y); // 縁へ向かって斜めに薄くなる
-  const belly = (x, y) => smooth(1 - Math.abs(y - (c.waistY - c.length * 0.1)) / (c.length * 0.34)) * smooth(1 - toEdge(poly, x, y) / 0.12) * near(x, y);
-  return { forearm, belly };
+/** 折れ目から d だけ入った所の深さ。折れ目は幅 soft で少し丸め、その先は平らな斜面にする */
+const planed = (d, soft) => (d <= 0 ? 0 : d < soft ? d * d / (2 * soft) : d - soft / 2);
+/**
+ * 肘の削り（表）と腹の削り（裏）の強さ 0〜1。どちらも低音弦側
+ * 肘: くびれの下の脇から胴の端の中央へ斜めに引いた線の外側を、角へ向かって平らに落とす。crease = その線からの距離
+ * 腹: くびれを中心に、角（つの）から胴の下側まで弓なりの線の外側をえぐる
+ */
+function carves(poly, c, foot) { // foot = 折れ目が胴の端に着く横の位置
+  const from = V(c.side * Math.max(...spans(poly, 1, lerp(c.waistY, c.bottomY, 0.36)).map((x) => c.side * x)), lerp(c.waistY, c.bottomY, 0.36), 0);
+  const to = V(c.side * foot, spans(poly, 0, c.side * foot)[0], 0);
+  const along = to.clone().sub(from).normalize();
+  const crease = (x, y) => c.side * ((x - from.x) * -along.y + (y - from.y) * along.x);
+  const reach = planed(Math.max(...poly.map(([x, y]) => crease(x, y))), 0.014);
+  const forearm = (x, y) => Math.min(1, planed(crease(x, y), 0.014) / reach);
+  const wide = 0.074; // くびれでの腹の削りの幅
+  const middle = c.waistY - c.length * 0.02;
+  const belly = (x, y) => {
+    const t = (y - middle) / (c.length * (y > middle ? 0.3 : 0.36));
+    if (Math.abs(t) >= 1 || c.side * x <= 0) return 0;
+    const side = Math.max(...spans(poly, 1, y).map((v) => c.side * v)); // 外側の縁
+    return Math.min(1, planed(wide * (1 - t * t) - (side - c.side * x), 0.016) / planed(wide, 0.016));
+  };
+  return { forearm, belly, crease };
 }
 /** バネの穴（ストラト）。ブリッジの下 */
 function springBay(body) {
@@ -1297,7 +1314,7 @@ function backDetails(b, { pre, shapeIndex, poly, body, rim, front, neckHalf, col
     const carve = (x, y) => Math.max(contour ? belly(x, y) * flatHeel(x, y) : 0, sunk(x, y));
     const height = (x, y) => z0 - BACK_LAYER * (1 - carve(x, y));
     const paint = new THREE.Color(color);
-    topFace(b, backEdge, detail > 1 ? 0.004 : 0.012, height, (x, y) => (tint ? tint(x, y) : paint.clone()).multiplyScalar(1 - 0.3 * (contour ? belly(x, y) * flatHeel(x, y) : 0)), 'body', [detail > 1 ? 0.009 : 0.014, (x, y) => bay && Math.hypot(Math.max(bay.x0 - x, 0, x - bay.x1), Math.max(bay.y0 - y, 0, y - bay.y1)) < 0.008 && sunk(x, y) < 1]); // 削った面は少し暗く見える。穴の縁は細かくして、ぎざぎざを枠の下に収める
+    topFace(b, backEdge, detail > 1 ? 0.004 : 0.012, height, (x, y) => (tint ? tint(x, y) : paint.clone()).multiplyScalar(1 - 0.15 * (contour ? belly(x, y) * flatHeel(x, y) : 0)), 'body', [detail > 1 ? 0.009 : 0.014, (x, y) => (contour && belly(x, y) > 0 && belly(x, y) < 0.16) || (bay && Math.hypot(Math.max(bay.x0 - x, 0, x - bay.x1), Math.max(bay.y0 - y, 0, y - bay.y1)) < 0.008 && sunk(x, y) < 1)]); // 削った面は少し暗く見える。削りの折れ目と穴の縁は細かくして、ぎざぎざを出さない
   }
   const flatBack = z0 - (contour || bay ? BACK_LAYER : 0);
   if (bolted) { // 4本ネジのプレート
@@ -1396,8 +1413,9 @@ function shell(b, outlinePoints, { flare, thick, depth, rim, drop, segments, col
   for (let k = 0; k <= round; k++) {
     const t = (k / round) * PI / 2;
     const layer = (p) => (belly ? BACK_LAYER * (1 - belly(p.x, p.y)) : 0);
-    ring((p) => flare * soft(p) - (flare * soft(p) + dip(p)) * (1 - Math.cos(t)), (x, y, p) => -depth / 2 - (thick + layer(p)) * Math.sin(t), (p) => [Math.cos(t) / (flare + inside), -Math.sin(t) / (thick + layer(p))],
-      backColor ? (x, y, p) => backColor(p.x, p.y).multiplyScalar(1 - 0.3 * (belly ? belly(p.x, p.y) * Math.sin(t) : 0)) : (x, y, p) => paint.clone().multiplyScalar(1 - 0.3 * (belly ? belly(p.x, p.y) * Math.sin(t) : 0)));
+    const bend = (p) => thick + layer(p) * 0.64; // 丸みの高さ。残りは側面をまっすぐ伸ばす
+    ring((p) => flare * soft(p) - (flare * soft(p) + dip(p)) * (1 - Math.cos(t)), (x, y, p) => -depth / 2 - (thick + layer(p) - bend(p)) - bend(p) * Math.sin(t), (p) => [Math.cos(t) / (flare + inside), -Math.sin(t) / bend(p)],
+      backColor ? (x, y, p) => backColor(p.x, p.y).multiplyScalar(1 - 0.15 * (belly ? belly(p.x, p.y) * Math.sin(t) : 0)) : (x, y, p) => paint.clone().multiplyScalar(1 - 0.15 * (belly ? belly(p.x, p.y) * Math.sin(t) : 0)));
   }
   const rings = position.length / 3 / n;
   const index = [];
@@ -1557,7 +1575,7 @@ function stringed(p, bass, detail = 1) {
   const poly = edge(body);
   const shaped = p.real && CONTOURED[pre].includes(p[`${pre}Shape`]);
   const contour = shaped ? contourOf(poly) : null;
-  const carve = contour ? carves(poly, contour) : null;
+  const carve = contour ? carves(poly, contour, bass ? 0.055 : 0.028) : null;
   const drop = contour && !p[`${pre}Bind`] ? (x, y) => FOREARM_DEPTH * carve.forearm(x, y) : null; // 肘の削りで表が下がる深さ（フチのある胴は平らなまま）
   // レスポール（リアル）: サンバーストとゴールドトップは、裏・側面・ネックがマホガニー
   const lp = p.real && !bass && p.gtShape === LES_PAUL;
@@ -1645,7 +1663,7 @@ function stringed(p, bass, detail = 1) {
   const fineness = detail > 1
     ? (natural && grain ? [0.0038, 0.0038] : natural ? [0.0038, 0.01] : grain ? [0.01, 0.0034] : 0.0075)
     : (natural && grain ? [0.0085, 0.0085] : natural ? [0.0085, 0.018] : grain ? [0.018, 0.008] : 0.015);
-  if (bursts || grain || natural || body.arch || body.curves?.sideShade || drop) topFace(b, poly, fineness, height, surfaceColor, 'body', drop && !bursts && !grain && !natural && !body.curves?.sideShade ? [0.02, (x, y) => carve.forearm(x, y) > 0] : null);
+  if (bursts || grain || natural || body.arch || body.curves?.sideShade || drop) topFace(b, poly, fineness, height, surfaceColor, 'body', drop && !bursts && !grain && !natural && !body.curves?.sideShade ? [0.02, (x, y) => Math.abs(carve.crease(x, y) - 0.007) < 0.012] : null);
   if (bind) {
     const points = bodyShape(body).getPoints(curve);
     b.add(band(points.map((v) => [v.x, v.y]), inner, rim + 0.0025), bindColor, { finish: 'body' });
