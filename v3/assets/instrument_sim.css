@@ -31,8 +31,11 @@
 
 .isim-controls { display: grid; gap: 12px; align-content: start; min-width: 0; }
 .isim-tabs { margin: 0; position: static; width: max-content; max-width: 100%; }
-.isim-tabs .tab, .isim-stage__modes .tab { min-height: 44px; align-items: center; }
-.isim-panel { display: grid; gap: 14px; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
+.isim-sections { margin: 0; width: 100%; box-sizing: border-box; position: static; scrollbar-width: none; }
+.isim-sections[hidden] { display: none; }
+.isim-sections .tab { flex: 1 0 auto; justify-content: center; padding-inline: 8px; }
+.isim-tabs .tab, .isim-stage__modes .tab, .isim-sections .tab { min-height: 44px; align-items: center; }
+.isim-panel { scroll-margin-top: 130px; display: grid; gap: 14px; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
 .isim-group { display: grid; gap: 6px; }
 .isim-group__head { display: flex; align-items: center; gap: 12px; }
 .isim-group__title { margin: 0; font-size: var(--fs-xs); font-weight: 700; color: var(--muted); }
@@ -114,6 +117,7 @@
 @media (min-width: 900px) {
   .isim-slot { display: contents; }
   .isim { grid-template-columns: minmax(0, 6fr) minmax(300px, 5fr); align-items: start; gap: 18px; }
+  .isim-sections { position: sticky; top: 70px; } /* 長い項目を見ている間も切り替えられる */
   .isim-stage { position: sticky; top: 76px; height: calc(100vh - 180px); max-height: 700px; }
 }
 
