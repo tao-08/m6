@@ -2741,12 +2741,13 @@ function detailedBridge(b, kind, c, p, at) {
   if (kind === 'bar') { // バーブリッジ。グレッチは黒い木の台とギザギザの丸い板の上に、溝を切った丸い棒が1本
     const w = at.width || span + 0.028;
     const half = w / 2 + 0.024; // 台は棒より長い。真上からは長方形、横からは両端の薄い所から反った弧で高くなる山の形。中ほどの下は切り欠く
-    const base = c?.bigsby ? 0.0078 : 0;
-    const wood = new THREE.Shape().moveTo(-half, 0).lineTo(-half * 0.6, 0).lineTo(-half * 0.56, 0.0022).lineTo(half * 0.56, 0.0022).lineTo(half * 0.6, 0).lineTo(half, 0).lineTo(half, 0.0012)
+    const base = 0.0106; // 台の高さ。丸い板の上の面が、棒の下に触れる
+    const wood = new THREE.Shape().moveTo(-half, 0).lineTo(-half * 0.6, 0).lineTo(-half * 0.56, 0.003).lineTo(half * 0.56, 0.003).lineTo(half * 0.6, 0).lineTo(half, 0).lineTo(half, 0.0012)
       .quadraticCurveTo(half * 0.8, 0.0018, half * 0.66, base).lineTo(-half * 0.66, base).quadraticCurveTo(-half * 0.8, 0.0018, -half, 0.0012).closePath();
-    if (base) b.add(new THREE.ExtrudeGeometry(wood, { depth: 0.018, bevelEnabled: false, curveSegments: 12 }).rotateX(PI / 2).translate(0, y + 0.009, f), '#241a19', { finish: 'matte' });
+    if (c?.bigsby) b.add(new THREE.ExtrudeGeometry(wood, { depth: 0.018, bevelEnabled: false, curveSegments: 12 }).rotateX(PI / 2).translate(0, y + 0.009, f), '#241a19', { finish: 'matte' });
     for (const side of [-1, 1]) {
       const x = side * w / 2;
+      if (!c?.bigsby) t.stud(0.0056, x, y, f, f + base, t.dim(0.12), 20); // 木の台が無い形は、胴に立てた柱
       t.stud(0.0082, x, y, f + base, f + base + 0.0028, metal, 24); // 高さを合わせる丸い板
       for (let k = 0; k < 24; k++) t.dot(0.0006, x + Math.cos(k * PI / 12) * 0.0075, y + Math.sin(k * PI / 12) * 0.0075, f + base + 0.003, t.dim(0.45));
       t.stud(0.0044, x, y, f + base + 0.0028, f + 0.018, metal);
