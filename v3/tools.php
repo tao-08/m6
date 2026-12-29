@@ -104,14 +104,13 @@ foreach (!empty(current_user()['member_id']) ? sched_todo_polls(db(), (int)curre
 }
 
 // タブ: 行き先 => タブ。ここに無いツールは「便利ツール」に入る
-$tabs = ['data' => 'データ', 'useful' => '便利ツール', 'admin' => '運営ツール', 'game' => 'ゲーム'];
+$tabs = ['data' => 'データ', 'useful' => '便利ツール', 'admin' => '運営ツール', 'battle' => '対戦', 'solo' => '一人用', 'instrument' => '楽器'];
 $tabOf = [
     'songs' => 'data', 'venue_list' => 'data', 'studio_list' => 'data', 'eat' => 'data', 'special' => 'data',
     'tt_builder' => 'admin', 'studio' => 'admin', 'sheet_templates' => 'admin', 'band_survey' => 'admin', 'setlist_jobs' => 'admin',
-    'block' => 'game', 'intro' => 'game', 'drum' => 'game', 'daifugo' => 'game',
-    'music_toon' => 'game', 'casino' => 'game',
-    'instrument_sim' => 'game', 'instrument_gallery' => 'game',
-    'chord' => 'game', 'reversi' => 'game', 'mines' => 'game', 'nanpure' => 'game', 'piano' => 'game', 'gakkiya' => 'game', 'crane' => 'game', 'billiards' => 'game', 'face' => 'game', 'train' => 'game',
+    'daifugo' => 'battle', 'gakkiya' => 'battle', 'billiards' => 'battle', 'reversi' => 'battle', 'music_toon' => 'battle',
+    'block' => 'solo', 'intro' => 'solo', 'mines' => 'solo', 'nanpure' => 'solo', 'crane' => 'solo', 'train' => 'solo', 'casino' => 'solo', 'face' => 'solo',
+    'instrument_sim' => 'instrument', 'instrument_gallery' => 'instrument', 'piano' => 'instrument', 'drum' => 'instrument', 'chord' => 'instrument',
 ];
 $grouped = array_fill_keys(array_keys($tabs), []);
 foreach ($tools as $t) {
@@ -158,5 +157,5 @@ render_header('ツール', 'tools');
 </div>
 <?php endforeach; ?>
 <p class="muted small" data-tool-pane="useful"<?= $tab === 'useful' ? '' : ' hidden' ?>>登録済みのバンドのシートは、バンドのページの「セッティングシート作成」から作ると、メンバーと曲が最初から入ります。</p>
-<div class="versus-push-fab" data-tool-pane="game"<?= $tab === 'game' ? '' : ' hidden' ?>><?php require __DIR__ . '/partials/versus_push.php'; ?></div>
+<div class="versus-push-fab" data-tool-pane="battle"<?= $tab === 'battle' ? '' : ' hidden' ?>><?php require __DIR__ . '/partials/versus_push.php'; ?></div>
 <?php render_footer();

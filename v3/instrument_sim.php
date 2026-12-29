@@ -30,7 +30,7 @@ render_header('楽器シミュレーター', 'tools');
 <link rel="stylesheet" href="<?= asset_url('assets/instrument_sim.css') ?>">
 <script type="importmap"><?= json_encode(['imports' => $imports], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
 
-<nav class="crumbs"><a href="tools?tab=game">ツール</a> / 楽器シミュレーター</nav>
+<nav class="crumbs"><a href="tools?tab=instrument">ツール</a> / 楽器シミュレーター</nav>
 <h1 class="display display--sm">楽器シミュレーター</h1>
 <div class="toolbar">
     <a class="btn btn--sm" href="instrument_gallery"><?= icon('account_balance') ?> ギャラリー</a>
