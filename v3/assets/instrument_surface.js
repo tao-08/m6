@@ -5,6 +5,10 @@
  *  木目・使い込んだ加工・ピックガードの模様・ステッカーを、材質のシェーダーで描く。リアルは instrument_real.js から、デフォルメは toonSkins で使う。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
+import { G_RECTS, G_TONES } from './face_instrument_meta.js';
+
+const linear = (hex) => `vec3(${new THREE.Color(hex).toArray().map((v) => v.toFixed(4)).join(', ')})`;
+const vec4 = (r) => `vec4(${r.map((v) => v.toFixed(5)).join(', ')})`;
 
 /*
  * 木目。頂点を増やさず、材質が楽器の中の位置から描く。質感の名前の「:種類-濃さ-加工」は gtGrain・gtGrainDepth・gtAge の番号
@@ -137,7 +141,19 @@ vec2 glitter(vec3 p, vec3 look) {
   return mix(max(near, fine * 0.8), max(far, near * 0.8), level - base);
 }
 #endif
-#if STAIN_KIND > 0
+#if STAIN_KIND == 2
+/* 布袋柄。黒地に、白い長方形を重ねて線にする */
+vec3 stain(vec3 p, float inside) {
+  const vec4 bars[${G_RECTS.length}] = vec4[${G_RECTS.length}](${G_RECTS.map(vec4).join(', ')});
+  float d = 1.0;
+  for (int i = 0; i < ${G_RECTS.length}; i++) {
+    vec2 q = max(bars[i].xy - p.xy, p.xy - bars[i].zw);
+    d = min(d, max(q.x, q.y));
+  }
+  float soft = max(fwidth(p.x) + fwidth(p.y), 0.0002) * 0.5;
+  return mix(${linear(G_TONES[1])}, ${linear(G_TONES[0])}, smoothstep(-soft, soft, d));
+}
+#elif STAIN_KIND > 0
 /* 藍で染めた木。中央で鏡写し。写真のとおり、斜めの継ぎ目の上は横へ流れる筋、下はブリッジを囲む弧に、地の木の色が残る。inside = 縁 0〜内側 1 */
 vec3 stain(vec3 p, float inside) {
   float x = abs(p.x), y = p.y, side = p.x > 0.0 ? 9.0 : 0.0;
