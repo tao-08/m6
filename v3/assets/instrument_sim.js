@@ -378,18 +378,29 @@ function closeHint(key) {
   hints.delete(key);
 }
 
-/** $place は吹き出しを DOM に入れる関数 */
+/** $place は吹き出しを DOM に入れる関数。出したら吹き出しを返し、出さなかったら null */
 function showHint(key, text, place) {
   try {
-    if (localStorage.getItem(key)) return;
+    if (localStorage.getItem(key)) return null;
     localStorage.setItem(key, '1');
-  } catch { return; /* 覚えられない環境では出さない */ }
+  } catch { return null; /* 覚えられない環境では出さない */ }
   const node = el('div', { class: `push-hint isim-hint isim-hint--${key.split('-')[1]}`, role: 'status' },
     el('span', { text }),
     el('button', { type: 'button', class: 'push-hint__close', 'aria-label': '閉じる', on: { click: () => closeHint(key) } },
       el('span', { class: 'icon', 'aria-hidden': 'true', text: 'close' })));
   hints.set(key, node);
   place(node);
+  return node;
+}
+
+/** 初めて開いたときの案内。操作 → お気に入りの順に、1つずつ出す */
+function showStartHints() {
+  const favHint = () => { if (favBtn) showHint('isim-fav-hint', '作った楽器を保存できます！', (node) => stageEl.append(node)); };
+  const touchDevice = matchMedia('(pointer: coarse)').matches;
+  const text = touchDevice ? '1本指で回転\n2本指で移動\nピンチで拡大・縮小' : 'ドラッグで回転\n右ドラッグで移動\nホイールで拡大・縮小';
+  const ops = showHint('isim-ops-hint', text, (node) => stageEl.append(node));
+  if (ops) ops.querySelector('button').addEventListener('click', favHint);
+  else favHint();
 }
 
 async function toggleFavorite() {
@@ -812,7 +823,7 @@ if (initThree()) {
   render();
   renderPanel();
   renderFavorites();
-  if (favBtn) showHint('isim-fav-hint', '作った楽器を保存できます！', (node) => stageEl.append(node));
+  showStartHints();
 } else {
   renderTabs();
   renderPanel();

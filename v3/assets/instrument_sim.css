@@ -115,6 +115,10 @@
 
 /* 初回の吹き出し（見た目は app.css の .push-hint） */
 .isim-hint { z-index: 2; }
+/* 操作の案内。下のボタンの上の中央 */
+.isim-hint--ops { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); width: max-content; margin: 0; white-space: pre-line; cursor: auto; }
+.isim-hint--ops::after { content: none; }
+.is-full .isim-hint--ops, .is-full .isim-hint--fav { bottom: calc(64px + env(safe-area-inset-bottom)); }
 /* ❤ の上。右端から並ぶボタン5つのうち左端が ❤ なので、三角をそこに合わせる */
 .isim-hint--fav { position: absolute; right: 10px; bottom: 64px; justify-content: space-between; min-width: 244px; margin: 0; cursor: auto; }
 .isim-hint--fav::after { left: auto; right: 216px; margin: 0; }
