@@ -415,9 +415,7 @@ const GUITARS = [
       knobLook: { top: 'metal', size: 0.42 },
       jack: [167, 145.5, 10.5, 10.5, 0],
       jackNut: true,
-      // 弦留めの板の受けに差すアーム [x, y, 表の面からの高さ]。先は白い持ち手
-      whammy: [[29.7, 143, 0.008], [45, 112, 0.03], [76, 36, 0.038], [82, 8, 0.039], [95, -60, 0.042], [102, -105, 0.043]],
-      whammyTip: '#f2f0ea',
+      whammy: 143, // 弦留めの板の、アームの受けの y。x は高い弦のすぐ外
       jackOnGuard: true,
       screws: {
         guardLarge: [[-123, -244.5], [-48, -215], [-119, -211.5], [-81.5, -211.5], [-71.5, -181], [-108, -148.5], [-71, -92], [-77.5, -55], [-62, 48], [71.5, 73], [70.5, -153], [139.5, -164.5], [145.5, -65.5], [126, 43.5], [154.5, 103.5], [129, 135], [185.5, 161.5]],
@@ -2846,6 +2844,7 @@ function stopTail(b, x, y, front, step, strings, metal) {
 const FLOYD_SHAPES = [2, 5, 6, 7, 8]; // gtShape。アームを付けるとフロイドローズ型になる形（レスポール、ES-335、SG、V、エクスプローラー）
 // アームの角の点 [受けから高い弦の側, ネックの側, 表の面からの高さ]（mm）。写真の形: ほぼ直角に立ち上がり、カクッと折れて伸び、途中でほぼ水平のまま低い弦の側へ15度折れて、先は弦と平行になる
 const ARM_PATH = [[0, 0, 9], [0, 1.5, 27], [23.8, 90.4, 37], [23.8, 145, 40]];
+const ARM_PATH_PLATE = [[0, 0, 4], [0, 1.5, 43], [27.5, 104, 46], [27.5, 167, 48]]; // 後ろの弦留めの板に差すアーム（ジャズマスター）。弦の横を抜けて、高い所で折れる
 const ARM_BENDS = [7, 9]; // その間の角の丸み（mm）
 /** 角の丸い棒のアーム。真っすぐな所は1区切りで描き、面を増やさない。tip は先にかぶせる、中ほどの太い持ち手の色 */
 function drawBentArm(b, points, metal, tip, detail) {
@@ -2867,13 +2866,6 @@ function drawBentArm(b, points, metal, tip, detail) {
   const grip = [[0, 0], [0.0036, 0], [0.0048, 0.011], [0.0048, 0.018], [0.0038, 0.03], [0.0025, 0.0333], [0, 0.0342]].map((q) => new THREE.Vector2(...q));
   const way = end.clone().sub(points[points.length - 2]).normalize();
   b.add(new THREE.LatheGeometry(grip, fine ? 12 : 6).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), way)).translate(...toward(end, points[points.length - 2], 0.031)), tip);
-}
-/** 揺らす駒のアーム。tip があれば、最後の2点の間に持ち手をかぶせる */
-function drawArm(b, line, metal, tip, detail) {
-  b.add(tube(line, 0.0031, false, detail > 1 ? 24 : 6), metal, { finish: 'metal' });
-  const [from, to] = line.slice(-2);
-  if (tip) b.add(rod(from, to, 0.0047, detail > 1 ? 14 : 6), tip);
-  b.add(sphere(to, ...Array(3).fill(tip ? 0.0047 : 0.0031), 10, 8), tip || metal);
 }
 const FENDER_SHAPES = [0, 1, 3]; // gtShape。短いビグスビーを付ける形。ほかは蝶番のある長い形
 const BIGSBY_SHAFT_Z = 0.021; // 2本の軸のビグスビーで、弦を留める軸の高さ
@@ -3661,6 +3653,7 @@ function stringed(p, bass, detail = 1) {
   const count = bass ? body.strings || 4 : 6;
   const spacing = real ? real.spread * unit / (count - 1) : bass ? 0.012 : 0.0075;
   const at = { bridge, size: c?.saddleBoxes || c?.bridge ? bridgeSize : null, step: spacing, strings: count, front, metal, screws: p.screws, wide: (bass ? 0.0045 : 0.0028) * (real ? 0.6 : 1) };
+  const plateArmX = spacing * (count - 1) / 2 + 0.0068; // 板に差すアームの x。まっすぐ立てても一番高い弦に当たらない位置
   let paths = null; // 弦ごとの、駒の頂点から留める所までの道 [[y, z], …]
   const reach = (...points) => { for (const path of paths) path.push(...points); };
   if (hw === 'pins') { // 木の台、斜めの白いサドル、弦を留めるピン
@@ -3704,7 +3697,7 @@ function stringed(p, bass, detail = 1) {
         t.block(long, 0.004, 0, end + 0.0045, top + 0.006, top + 0.0066, '#16161a'); // 弦の入る溝
         t.block(long, 0.008, 0, end - 0.002, top + 0.006, top + 0.0125);
         t.barX(0.0046, long, 0, end - 0.0012, top + 0.0125, metal, 16);
-        for (const [x, y, r] of [[-0.024, 147, 0.0055], [0.022, 143, 0.0062]]) { // 止めるボタンと、アームの差し込み口
+        for (const [x, y, r] of [[-0.024, 147, 0.0055], [plateArmX, 143, 0.0062]]) { // 止めるボタンと、アームの差し込み口
           t.stud(r, x, -y * u, top + 0.006, top + 0.0085, t.dim(0.12));
           t.dot(r * 0.5, x, -y * u, top + 0.0087, DARK);
         }
@@ -3773,8 +3766,9 @@ function stringed(p, bass, detail = 1) {
   }
   if (!bass && ![1, 8, 10].includes(p.gtArm) && FaceParts.hasArm(p)) { // ビグスビーとマエストロの腕は本体と一緒に描く
     if (c?.whammy) { // 形ごとの受けに差すアーム
-      const line = c.whammy.map(([x, y, z], i) => V(x * u, -y * u, front + z - (i === 0 && c.tailplate ? tailDrop : 0))); // 根元は薄くした板に合わせる
-      drawArm(b, line, metal, c.whammyTip, detail);
+      const [y0, plate] = [-c.whammy * u, front + 0.006 - tailDrop];
+      b.add(cylinder(0.0046, 0.0046, 0.007, V(), 14).rotateX(PI / 2).translate(plateArmX, y0, plate + 0.0035), darker(metal, 0.18));
+      drawBentArm(b, ARM_PATH_PLATE.map(([x, y, z]) => V(plateArmX + x * MM, y0 + y * MM, front + z * MM)), metal, '#f2f0ea', detail);
     } else { // 駒の高い弦の側の受けに差す。胴からほぼ直角に立ち上がり、折れてネックの側へ伸びる
       const [x0, y0] = [(bridgeSize?.w ?? spacing * (count - 1) + 0.022) / 2 + 0.005, bridge - 0.015];
       b.add(box(0.012, 0.012, 0.009, V(x0 - 0.005, y0, front + 0.0045)), metal);
