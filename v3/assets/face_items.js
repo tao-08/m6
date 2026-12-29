@@ -3804,6 +3804,7 @@ function stringed(p, bass, detail = 1) {
   if (setHeel && !lp && p.gtShape !== PRS) strapButton(b, 0, joint - 0.022, -rim, metal); // ES-335、SG、V、エクスプローラーは付け根のすぐ下
   if (p.real && !bass && p.gtShape === 8) explorerBack(b, { body, rim, metal });
   // アーチトップと浮かせたピックガード。胴の上の部品を、盛り上がりの分だけ持ち上げる（側面と裏は動かさない）
+  const along = (y) => (y < bridge ? archAt(0, y) : arched);
   if (arched || floating) {
     const onFace = (z) => z > rim - 0.004;
     const lift = (from, to, by) => b.shift(from, (y, z, x) => (onFace(z) ? -by(x, y) : 0), to);
@@ -3813,7 +3814,6 @@ function stringed(p, bass, detail = 1) {
     lift(pickupFrom, screwsTo, () => arched);
     lift(onGuardFrom, hardwareFrom, (x, y) => (overGuard(x, y) ? guardLift : archAt(x, y)));
     // 駒から下（弦を留める側）は、胴の中央の面に沿って下ろす。縁の近くで弦留めが宙に浮かないように
-    const along = (y) => (y < bridge ? archAt(0, y) : arched);
     lift(hardwareFrom, neckFrom, (x, y) => along(y));
     // ネックとヘッドと弦。胴の中の裏側は動かさず、ヒールの下に段を作らない
     b.shift(neckFrom, (y, z) => -along(y) * Math.max(Math.max(0, Math.min(1, (z + rim) / rim)), smooth((y - topY) / 0.05)), backFrom);
@@ -3830,9 +3830,9 @@ function stringed(p, bass, detail = 1) {
     const side = i - (strings - 1) / 2;
     const [y0, z0] = paths[i][0];
     // 駒の上は、弦の下の面をそろえる。太い弦ほど中心が高い
-    const tail = paths[i].map(([y, z]) => [y, strung.lifted(front + z + wide / 2 - 0.001) - front + raise(y)]);
-    const low = [y0, strung.lifted(front + z0 + wide / 2 - 0.001) - front + raise(y0)];
-    const nut = [top, strung.nutLow + wide / 2];
+    const tail = paths[i].map(([y, z]) => [y, strung.lifted(front + z + wide / 2 - 0.001) - front + raise(y) + along(y)]);
+    const low = [y0, strung.lifted(front + z0 + wide / 2 - 0.001) - front + raise(y0) + along(y0)];
+    const nut = [top, strung.nutLow + wide / 2 + arched]; // アーチトップはネックごと持ち上げた分を足す
     const len = Math.hypot(nut[0] - low[0], nut[1] - low[1]);
     const g = box(wide / (real ? 0.6 : 1), len, wide).rotateX(Math.atan2(nut[1] - low[1], nut[0] - low[0])).translate(xs[i], (low[0] + nut[0]) / 2, front + (low[1] + nut[1]) / 2);
     if (real) { // 下の端だけ外へ寄せる
