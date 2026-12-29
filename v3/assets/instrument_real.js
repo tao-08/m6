@@ -58,8 +58,14 @@ export function createReal(renderer, stickers) {
   for (const name of ['body', 'guard']) surface(materials[name], {}, stickers);
   // 透明アクリル。下の胴が透ける
   materials['guard:18'] = new THREE.MeshPhysicalMaterial({ color: '#eef6fa', side: THREE.FrontSide, roughness: 0.05, transparent: true, opacity: 0.22, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.03 });
-  // クリアをかけた黒いノブ
-  materials.gloss = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05, envMap: paintRoom });
+  // 透明のノブ。中の黒は照明を受けると灰色に浮くので、光を受けない色にする
+  materials.knobCore = new THREE.MeshBasicMaterial({ color: '#050506', side: THREE.DoubleSide });
+  // 外の透明な殻。色は足さず、映り込みだけを重ねる。背景の透け具合（alpha）は変えない
+  materials.knobGlass = new THREE.MeshPhysicalMaterial({
+    vertexColors: true, roughness: 0.04, ior: 1.5, transparent: true, depthWrite: false, envMap: environment, envMapIntensity: 0.7,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+  });
+  materials.knobFrost = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, transparent: true, opacity: 0.3, depthWrite: false, envMap: paintRoom });
   let bodyRoughness = FINISHES.body[0];
   let glossy = true;
   let intensity = 1;
