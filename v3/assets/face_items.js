@@ -1723,19 +1723,19 @@ function guardPoints(body, type) {
     return [px, py];
   });
 }
-/** 中央ほど明るい色。先頭が縁の色。3色は等間隔。4色以上は [位置 0〜1, 色] で、直線でつなぐ（色ごとに緩めると縞に見える） */
+/** 中央ほど明るい色。先頭が縁の色。先頭が 0 の色は [位置 0〜1, 色] で、直線でつなぐ（色ごとに緩めると縞に見える）。ほかは等間隔 */
 const BURSTS = { 11: [[0, '#130b09'], [0.14, '#200b08'], [0.3, '#5a130b'], [0.46, '#98220f'], [0.7, '#cc6a10'], [1, '#eaa61c']],
   36: [[0, '#160d0c'], [0.14, '#23100b'], [0.3, '#47190c'], [0.46, '#78340c'], [0.7, '#c98210'], [1, '#f2b222']],
   37: [[0, '#b05a40'], [0.25, '#c06c4a'], [0.5, '#d68652'], [0.75, '#eca860'], [1, '#fac470']],
   12: [[1, '#34070d'], [0.9, '#7a0d18'], [0.68, '#b3182a']],
-  15: [[1, '#6e0f10'], [0.9, '#cf2a16'], [0.75, '#ec7a14'], [0.55, '#f5c531']],
+  15: [[0, '#5c090b'], [0.14, '#78100f'], [0.3, '#a81a13'], [0.46, '#d23716'], [0.7, '#ec7c14'], [1, '#f5c531']],
   21: [[1, '#121c2b'], [0.85, '#33485a'], [0.6, '#959a84']], 22: [[1, '#10293a'], [0.85, '#1f6288'], [0.6, '#3f8dab']],
   23: [[1, '#9c2632'], [0.85, '#cb6468'], [0.6, '#dfa198']], 24: [[1, '#161f5c'], [0.85, '#3b4d9f'], [0.6, '#9da0cd']],
   32: [[1, '#08463f'], [0.88, '#12776a'], [0.62, '#24a68c']] };
 /** 縁から中央への割合 t の色。marks は BURSTS の1色ぶん、stops はその色（THREE.Color） */
 function burstMix(out, marks, stops, t) {
   const k = Math.max(0, Math.min(1, t));
-  if (marks.length > 3) {
+  if (marks[0][0] === 0) {
     let i = 0;
     while (i < marks.length - 2 && k > marks[i + 1][0]) i++;
     return out.lerpColors(stops[i], stops[i + 1], (k - marks[i][0]) / (marks[i + 1][0] - marks[i][0]));
@@ -3210,7 +3210,7 @@ function stringed(p, bass, detail = 1) {
   const burstAt = (x, y, around = poly) => {
     let d = toEdge(around, x, y) - bindWidth;
     // くびれは黒を細くする。実物の吹き付けは、胴のへこんだ所で色が縁の近くまで出る
-    if (bursts.length > 3) d += Math.min(0.012, 0.4 * Math.max(0, toEdge(hullOf(around), x, y) - toEdge(around, x, y)));
+    if (bursts[0][0] === 0) d += Math.min(0.012, 0.4 * Math.max(0, toEdge(hullOf(around), x, y) - toEdge(around, x, y)));
     return burstMix(new THREE.Color(), bursts, stops, d / 0.1);
   };
   let backEdge = null; // 削った裏の面の外周（リアル）
