@@ -48,7 +48,8 @@ const el = (tag, attrs = {}, ...children) => {
 };
 
 let instrument = 'gt';
-let parts = FaceParts.normalize({});
+// 開いた直後はノーマル仕様
+let parts = FaceParts.normalize({ ...standardParts('gt', 0), ...standardParts('ba', 0) });
 // ここから3つはこのページだけの項目。コレクションには保存しない
 let screws = false; // デフォルメのネジ。リアルでは常に描く
 let real = false;
