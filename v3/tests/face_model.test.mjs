@@ -87,6 +87,11 @@ const behind = (gtWood) => { // 胴の裏の色
 };
 const cherry = new THREE.Color(FaceParts.NECK_COLORS[7]).getHexString();
 assert.ok(behind(7).has(cherry) && !behind(0).has(cherry), 'レスポールの裏の色が変わらない');
+{ // PRS の裏は表と別の色を選べる（gtBack は 表と同じ 0、色 n-1 は n）
+  const backOf = (gtBack) => { const { position, color } = createGuitar({ ...FaceParts.normalize({ gtShape: 9, gtColor: 3, gtBack }), real: true }, 1).geometry.attributes; const seen = new Set(); for (let i = 0; i < position.count; i++) if (position.getY(i) < -0.1 && position.getZ(i) < -0.02) seen.add(new THREE.Color().fromBufferAttribute(color, i).getHexString()); return seen; };
+  const blue = new THREE.Color(FaceParts.INSTRUMENT_COLORS[4]).getHexString();
+  assert.ok(backOf(5).has(blue) && !backOf(0).has(blue), 'PRS の裏の色が選べない');
+}
 count++;
 console.log('  ok   ネックの色を選べる');
 // 木目: 種類と濃さで変わる。リアルの虎杢・キルト・バーズアイは胴の表だけ、ナチュラルと板目は裏とネックにも出る
