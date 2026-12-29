@@ -1642,8 +1642,16 @@ const FIGURES = {
 export function neckColor(p, bass) {
   const pre = bass ? 'ba' : 'gt';
   const standard = p.real && !bass && p.gtShape === LES_PAUL ? LP_BACKS[p.gtColor] || COLORS[p.gtColor] : MAPLE;
-  return FaceParts.NECK_COLORS[p[`${pre}Wood`]] || standard;
+  return chosenNeckColor(p, pre) || standard;
 }
+/** 自分で選んだネックの色。「ボディと同じ」は胴の縁の色（サンバーストは縁、表だけの柄は裏の色） */
+function chosenNeckColor(p, pre) {
+  const wood = p[`${pre}Wood`];
+  if (wood !== NECK_BODY) return FaceParts.NECK_COLORS[wood];
+  const color = p[`${pre}Color`];
+  return BURSTS[color]?.[0][1] ?? STAINS[color] ?? FaceParts.INSTRUMENT_COLORS[color];
+}
+const NECK_BODY = 11; // gtWood・baWood の番号
 const HEAD_JOIN = 0.06; // ネックスルーとセットネックで、ヘッドの裏へつなぐ長さ
 const GUARD_DROP = 0.0073; // リアルでピックガードの上の面を下げる深さ（厚みは約3mmになる）
 const BACK_LAYER = 0.014; // 裏の盛り（削りの深さ）
@@ -2174,7 +2182,7 @@ function stringed(p, bass, detail = 1) {
   const drop = scoop ? scoop.drop : contour && !bind ? (x, y) => FOREARM_DEPTH * carve.forearm(x, y) : null; // 肘の削りで表が下がる深さ（フチのある胴は平らなまま）
   // レスポール（リアル）: サンバーストとゴールドトップは、裏・側面・ネックがマホガニー
   const lp = p.real && !bass && p.gtShape === LES_PAUL;
-  const chosenNeck = FaceParts.NECK_COLORS[p[`${pre}Wood`]]; // 自分で選んだネックの色
+  const chosenNeck = chosenNeckColor(p, pre);
   // 木目。リアルは材質が描くので、種類と濃さの番号を質感の名前に付ける。デフォルメは胴の表の頂点の色で描く
   const grain = p[`${pre}GrainBody`] ? p[`${pre}Grain`] : 0; // 胴とネック
   const headGrain = p[`${pre}GrainHead`] ? p[`${pre}Grain`] : 0; // ヘッドの表

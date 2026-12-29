@@ -740,7 +740,7 @@ function renderPanel() {
   }
   const backToo = pre === 'gt' && parts.gtShape === 2; // レスポールは胴の裏も同じ色
   const standard = Items.neckColor({ ...parts, real, [`${pre}Wood`]: 0 }, pre === 'ba');
-  const necks = neckChoices(FaceParts, parts[`${pre}Wood`], standard, backToo);
+  const necks = neckChoices(FaceParts, parts[`${pre}Wood`], standard, backToo, parts[`${pre}Color`]);
   const heads = headChoices(FaceParts, parts, pre, Items.neckColor({ ...parts, real }, pre === 'ba'));
   const guard = guardChoices(pre, parts[`${pre}Shape`]);
   const binding = swatchGroup('バインディング', `${pre}Bind`, BIND_SWATCHES, BIND_NAMES);

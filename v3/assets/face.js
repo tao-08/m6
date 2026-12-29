@@ -614,8 +614,8 @@ function instrumentGroups() {
   }
   const toggle = (name, title) => allowed(pre + name) && { type: 'toggle', key: pre + name, title };
   const maple = FaceParts.NECK_WOODS[0];
-  const necks = neckChoices(FaceParts, edit.parts[`${pre}Wood`], maple, false);
-  const heads = headChoices(FaceParts, edit.parts, pre, FaceParts.NECK_COLORS[edit.parts[`${pre}Wood`]] || maple);
+  const necks = neckChoices(FaceParts, edit.parts[`${pre}Wood`], maple, false, edit.parts[`${pre}Color`]);
+  const heads = headChoices(FaceParts, edit.parts, pre, necks.list[edit.parts[`${pre}Wood`]] || maple);
   const fullGuard = pre === 'ba' && FaceParts.FULL_GUARD.includes(edit.parts.baShape); // 「なし」と「あり」だけ
   return [tabs, thumbs(`${pre}Shape`, 'シェイプ', `thing:${pre}`), swatch(`${pre}Color`, '色'), {
     type: 'fine',

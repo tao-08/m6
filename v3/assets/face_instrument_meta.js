@@ -42,11 +42,11 @@ export const GRAIN_DEPTH_NAMES = ['薄め', '標準', '濃いめ'];
  * ネックとヘッドの選択肢（{ list 見本, names, order }）。neck = 今のネックの色
  * 標準が木（レスポールのリアル以外）のときは、標準とメイプルが同じ色なので1つにまとめる
  */
-export function neckChoices(FaceParts, value, neck, own) {
+export function neckChoices(FaceParts, value, neck, own, color) {
   return {
-    list: FaceParts.NECK_COLORS.map((c) => c || neck),
-    names: [own ? '標準' : 'メイプル', 'メイプル', 'ナチュラル', 'マホガニー', 'ウォルナット', 'ローズウッド', 'TVイエロー', 'チェリー', '黒', 'ライトナチュラル', 'ダークナチュラル'],
-    order: [0, 1, 9, 2, 10, 3, 4, 5, 6, 7, 8].filter((i) => own || i !== (value === 1 ? 0 : 1)),
+    list: FaceParts.NECK_COLORS.map((c, i) => (i === 11 ? INSTRUMENT_BURST_SWATCHES[color] || FaceParts.INSTRUMENT_COLORS[color] : c || neck)),
+    names: [own ? '標準' : 'メイプル', 'メイプル', 'ナチュラル', 'マホガニー', 'ウォルナット', 'ローズウッド', 'TVイエロー', 'チェリー', '黒', 'ライトナチュラル', 'ダークナチュラル', 'ボディと同じ'],
+    order: [0, 1, 9, 2, 10, 3, 4, 5, 6, 7, 8, 11].filter((i) => own || i !== (value === 1 ? 0 : 1)),
   };
 }
 /** アコースティックの 0 は濃い木で、3 がネックと同じ。ほかの形はどちらもネックと同じなので1つにまとめる */
