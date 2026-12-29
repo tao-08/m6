@@ -17,11 +17,11 @@ const METALLIC = { metalness: 0.35, roughness: 0.4, clearcoatRoughness: 0.08 };
 
 /** 映り込む部屋の明るさ。上ほど明るい壁に、斜めの細長い照明 [中心, 太さの半分, 明るさ] を並べる */
 const STRIPS = [[-0.37, 0.022, 9], [-0.315, 0.004, 7], [0.2, 0.02, 7], [0.6, 0.03, 6], [-0.75, 0.03, 6]];
-function brightness({ x, y, z }, strip = 1) {
+function brightness({ x, y }, strip = 1) {
   let v = 0.06 + 0.4 * ((y + 1) / 2) ** 1.5;
   if (y > 0.75) v += 1.5 * THREE.MathUtils.smoothstep(y, 0.75, 0.9);
   const across = x + y * 0.4;
-  for (const [at, half, power] of STRIPS) v += strip * power * (1 - THREE.MathUtils.smoothstep(Math.abs(across - at), half, half + 0.01)) * (z > 0 ? 1 : 0.4);
+  for (const [at, half, power] of STRIPS) v += strip * power * (1 - THREE.MathUtils.smoothstep(Math.abs(across - at), half, half + 0.01));
   return v;
 }
 /** 金属が映す部屋。平らな金具でも明暗の帯が出るように、正面にも細かい濃淡を付ける */
@@ -82,11 +82,15 @@ export function createReal(renderer, stickers) {
     }
     return materials[name] = surface(made, { kind, depth, age, stain, metallic }, stickers);
   };
-  const lamp = new THREE.DirectionalLight('#fff6ea', 1);
-  lamp.position.set(1.6, 2.4, 3.2);
+  // 裏に回しても同じ明るさになるように、前と後ろの対称な位置から照らす
+  const lamps = [1, -1].map((side) => {
+    const lamp = new THREE.DirectionalLight('#fff6ea', 1);
+    lamp.position.set(1.6 * side, 2.4, 3.2 * side);
+    return lamp;
+  });
   return {
     environment,
-    lights: [lamp],
+    lights: lamps,
     /** 面ごとの材質を付ける */
     dress(object) {
       object.traverse((o) => {
@@ -107,7 +111,7 @@ export function createReal(renderer, stickers) {
         if (m.isMeshPhysicalMaterial) m.clearcoat = gloss ? 1 : 0;
         else m.roughness = bodyRoughness;
       }
-      lamp.intensity = light ? 1.35 : 0;
+      for (const lamp of lamps) lamp.intensity = light ? 1.35 : 0;
       scene.environmentIntensity = intensity;
       materials.metal.envMapIntensity = light ? 1 : 0.6;
     },
