@@ -50,6 +50,8 @@ preg_match('/const WOOD_GRAINS = (\[[\d, ]+\]);/', $js, $wg);
 check('顔: フチと木目の引き継ぎの表は PHP と JS で同じ', [array_map('intval', explode(',', $bo[1] ?? '')), json_decode($bc[1] ?? ''), json_decode($wg[1] ?? '')], [FACE_BIND_HEAD_ONLY_GT, FACE_BIND_HEAD_CREAM_GT, FACE_WOOD_GRAINS]);
 preg_match_all('/Inlay: \{ ([0-9:, ]+) \}\[i\] \?\? 1, InlayColor: (?:i === (\d+) \? 1 : 0|0)/', $js, $il);
 $inlays = array_map(static function (string $s): array { preg_match_all('/(\d+): (\d+)/', $s, $m); return array_combine($m[1], array_map('intval', $m[2])); }, $il[1]);
+unset($inlays[0][9]); // PRS の鳥は新しく選んだときだけで、保存済みの補完には使わない
+check('顔: インレイを保存していない PRS はドットのまま', face_parts_clean(['gtShape' => 9])['gtInlay'], 1);
 check('顔: もとのインレイは PHP と JS で同じ', [$inlays, $il[2][0] ?? null], [[FACE_INLAYS['gt'], FACE_INLAYS['ba']], (string)FACE_INLAY_BLACK_GT]);
 $inlay = static function (array $in): array { $p = face_parts_clean($in); return [$p['gtInlay'], $p['gtInlayColor']]; };
 check('顔: インレイの項目が無ければ形の初期値、選んだ値が勝つ', [$inlay(['gtShape' => 0]), $inlay(['gtShape' => 2]), $inlay(['gtShape' => 2, 'gtInlay' => 0, 'gtInlayColor' => 3])], [[1, 1], [2, 0], [0, 3]]);
