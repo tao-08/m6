@@ -840,15 +840,33 @@ function renderFold() {
   foldBtn.querySelector('.icon').textContent = folded ? 'preview' : 'keyboard_arrow_up';
 }
 
-function setMini(on) {
-  if (stageEl.classList.contains('is-mini') === on) return;
-  slotEl.style.height = on ? `${stageEl.offsetHeight}px` : ''; // 小窓にする前の高さを残して、下の項目が動かないようにする
-  stageEl.classList.toggle('is-mini', on);
+let miniWanted = false;
+/** 小窓の出し入れ。右から流して出し、流して消す。now は動かさずにすぐ戻す */
+function setMini(on, now = false) {
+  if (miniWanted === on && !now) return;
+  miniWanted = on;
+  motion.settle(stageEl);
+  if (on) {
+    if (!stageEl.classList.contains('is-mini')) {
+      slotEl.style.height = `${stageEl.offsetHeight}px`; // 小窓にする前の高さを残して、下の項目が動かないようにする
+      stageEl.classList.add('is-mini');
+    }
+    motion.slide(stageEl, { x: 40 });
+    return;
+  }
+  const restore = () => {
+    if (miniWanted) return; // 消している間にまた小窓になった
+    motion.settle(stageEl);
+    slotEl.style.height = '';
+    stageEl.classList.remove('is-mini');
+  };
+  if (now || !stageEl.classList.contains('is-mini')) restore();
+  else motion.slide(stageEl, { x: 40, out: true }).then(restore);
 }
 
 // ステージの下端がヘッダーの下 120px より上に出たら小窓にする
 new IntersectionObserver(([entry]) => setMini(narrow.matches && !entry.isIntersecting && entry.boundingClientRect.top < 0), { rootMargin: '-180px 0px 0px 0px' }).observe(slotEl);
-narrow.addEventListener('change', () => { if (!narrow.matches) setMini(false); });
+narrow.addEventListener('change', () => { if (!narrow.matches) setMini(false, true); });
 renderFold();
 
 /* ----- 全画面 ----- */
@@ -897,6 +915,8 @@ root.addEventListener('click', (e) => {
     folded = !folded;
     try { localStorage.setItem(FOLD_KEY, folded ? '1' : '0'); } catch { /* 同上 */ }
     renderFold();
+    motion.settle(stageEl);
+    motion.slide(stageEl, { x: 24 });
   }
   if (act === 'full') setFull(!stageEl.classList.contains('is-full'));
   if (act === 'favorite') toggleFavorite();

@@ -102,7 +102,7 @@
 
 /* スマホ: 下にスクロールしてステージが隠れたら、右上の小窓にする（たためる） */
 @media (max-width: 899px) {
-  .isim .isim-stage.is-mini { position: fixed; top: calc(68px + env(safe-area-inset-top)); right: 8px; z-index: 19; width: 140px; height: 220px; min-height: 0; box-shadow: var(--shadow-pop); }
+  .isim .isim-stage.is-mini { position: fixed; top: calc(68px + env(safe-area-inset-top)); right: 8px; z-index: 19; width: 176px; height: 272px; min-height: 0; box-shadow: var(--shadow-pop); }
   .isim .isim-stage.is-mini > :not(canvas, .isim-stage__fold) { display: none; }
   .isim-stage.is-mini .isim-stage__fold { display: grid; position: absolute; right: 4px; top: 4px; z-index: 1; width: 32px; height: 32px; background: var(--surface); }
   .isim .isim-stage.is-mini.is-folded { width: 46px; height: 46px; border-radius: 50%; }
