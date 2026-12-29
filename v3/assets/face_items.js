@@ -3599,14 +3599,24 @@ function stringed(p, bass, detail = 1) {
     b.add(geo.translate(from.x, from.y, from.z), hex);
   };
   /** 溝を動くレバー。薄い金属の刃の先に、つまみをかぶせる。dir はレバーが倒れている向き */
-  const leverSwitch = (x, y, z, [dx, dy], r, long, hex, flare = 0.62) => {
+  const leverSwitch = (x, y, z, [dx, dy], r, long, hex) => {
     const foot = V(x - dx * 0.002, y - dy * 0.002, z);
     const neck = V(x + dx * 0.001, y + dy * 0.001, z + 0.008);
     const blade = new THREE.BoxGeometry(0.0014, 0.005, neck.distanceTo(foot)) // 刃の広い面は溝の向き;
     blade.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), neck.clone().sub(foot).normalize()));
     blade.rotateZ(Math.atan2(dy, dx) - PI / 2);
     b.add(blade.translate((foot.x + neck.x) / 2, (foot.y + neck.y) / 2, (foot.z + neck.z) / 2), metal);
-    switchTip(neck, V(neck.x + dx * long * 0.35, neck.y + dy * long * 0.35, neck.z + long * 0.94), r, hex, flare);
+    switchTip(neck, V(neck.x + dx * long * 0.35, neck.y + dy * long * 0.35, neck.z + long * 0.94), r, hex, 0.62);
+  };
+  /** テレキャスターのレバー。丸い軸の先に、頭の平らな筒と、その上の小さい段 */
+  const hatSwitch = (x, y, z, [dx, dy], r, long, hex) => {
+    const foot = V(x - dx * 0.002, y - dy * 0.002, z);
+    const lean = V(dx * 0.3, dy * 0.3, 1).normalize();
+    const out = (d) => foot.clone().addScaledVector(lean, d);
+    const seg = detail > 1 ? 14 : 6;
+    b.add(rod(foot, out(0.0095), 0.0017, detail > 1 ? 8 : 5), metal, { finish: 'metal' });
+    b.add(rod(out(0.0085), out(0.0085 + long * 0.82), r, seg), hex);
+    b.add(rod(out(0.0085 + long * 0.82), out(0.0085 + long), r * 0.66, seg), hex);
   };
   if (body.lever) { // 胴に直接付くレバー
     const [x, y] = body.lever;
@@ -3835,8 +3845,8 @@ function stringed(p, bass, detail = 1) {
       const along = ((x + w / 2) * u - ox) * dir[0] + (-(y + h / 2) * u - oy) * dir[1];
       const [cx, cy] = [ox + dir[0] * along, oy + dir[1] * along]; // レバーは溝の上に立つ
       const z = c.onBody ? plainHeight(cx, cy) : front + (c.controlTop ? 0.0146 : 0.0128);
-      // テレキャスター（幅の広い先っぽ）は樽の形、ほかは先細
-      leverSwitch(cx, cy, z, dir, w * u * 0.46, h * u * 0.95, hex, w > 12 ? 1.1 : 0.62);
+      if (w > 12) hatSwitch(cx, cy, z, dir, w * u * 0.46, h * u * 0.85, hex); // テレキャスター（幅の広い先っぽ）
+      else leverSwitch(cx, cy, z, dir, w * u * 0.46, h * u * 0.95, hex);
     }
   }
   for (const [mx, my] of c?.miniSwitches || []) { // 先に何も付かない小さい切り替え。先は丸い
