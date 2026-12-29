@@ -2898,7 +2898,7 @@ function roundPlate(w, h, r, deep, x, y, z, turn = 0) {
   const s = new THREE.Shape();
   const [a, c] = [w / 2 - r, h / 2 - r];
   s.absarc(a, c, r, 0, PI / 2).absarc(-a, c, r, PI / 2, PI).absarc(-a, -c, r, PI, PI * 1.5).absarc(a, -c, r, PI * 1.5, PI * 2);
-  return new THREE.ExtrudeGeometry(s, { depth: deep, bevelEnabled: false, curveSegments: 5 }).rotateZ(turn).translate(x, y, z);
+  return new THREE.ExtrudeGeometry(s, { depth: deep, bevelEnabled: false, curveSegments: 3 }).rotateZ(turn).translate(x, y, z);
 }
 /** 選んだ種類のピックアップ */
 function drawPickup(b, p, { kind, x, y, turn, ring }, { front, metal, detail, overGuard }) {
