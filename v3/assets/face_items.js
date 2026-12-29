@@ -508,7 +508,7 @@ const GUITARS = [
       guardLarge: 'M 42 -184 C 50 -184 58 -190 66 -200 L 160 -298 C 168 -306 178 -304 182 -294 C 186 -284 182 -272 178 -258 L 86 4 C 84 10 80 14 72 14 L 42 14 L 42 -22 L -21 -22 L -21 -184 Z',
       pickups: [[-42, -184, 84, 53, 0, 'slab'], [-42, -75, 84, 53, 0, 'slab']],
       bridge: [-43, -11, 86, 16],
-      jackPlate: [125, 184, '#f4f2ee'], // 胴の横の四角いジャックプレート
+      jackPlate: [125, 184], // 胴の横の四角いジャックプレート
       knobs: [[88, 39, 12], [75, 90, 12], [62, 141, 12]],
       knobColor: '#2e3035',
       toggle: { plate: [148, -255, 8], plateColor: '#c7c3bc', knob: [148, -255, 4.5], color: '#e8e5df' },
@@ -707,7 +707,7 @@ const BASSES = [
       guardSmall: 'M 48 -44 C 84 -52 112 -26 112 12 C 112 52 100 80 80 90 C 72 94 70 88 70 80 L 70 26 C 60 4 46 -14 48 -44 Z',
       pickups: [[-69, 27, 137, 44], [-69, 132, 137, 44]],
       bridge: [-54, 214, 109, 74],
-      jackPlate: [160, 262, 'metal'], // 胴の横の四角いジャックプレート
+      jackPlate: [160, 262], // 胴の横の四角いジャックプレート
       knobs: [[121, 109, 12], [171, 147, 12], [101, 182, 12], [157, 200, 12], [140, 252, 12], [94, 252, 7]],
       ...TRBX_HEAD,
     },
@@ -719,6 +719,7 @@ const BASSES = [
       guardSmall: 'M 36 -101 C 46 -93 58 -88 73 -88 C 100 -88 122 -104 131 -132 C 133 -138 138 -137 138 -130 C 136 -100 114 -72 114 -42 C 114 -14 126 8 141 29 C 143 31 144 34 142 36 L 53 71 L 53 52 L 36 52 Z',
       pickups: [[-56, 17, 69, 34, 0, 'block'], [-14, 51, 68, 33, 0, 'block'], [-60, 133, 116, 24, 0, 'block']],
       bridge: [-48, 208, 94, 53],
+      jackPlate: [145, 245], // 胴の横の四角いジャックプレート
       knobs: [[148, 109, 12], [143, 173, 12], [111, 228, 12]],
       knobColor: '#3a3a3f',
       knobRim: true, // 細い金具の縁
@@ -1554,7 +1555,7 @@ function cupJack(b, { centre, out }, metal) {
   add(new THREE.CircleGeometry(3.4 * MM, 20).rotateX(-PI / 2).translate(0, -4.9 * MM, 0), DARK);
 }
 /** 胴の横の四角いジャックプレート（レスポール）。角の丸い板に、ネジ4本とナット */
-function plateJack(b, { centre, out }, metal, color = '#efe4c4') { // color = 板の色。'metal' は金具の色
+function plateJack(b, { centre, out }, metal) { // 板もネジもパーツの色
   const basis = new THREE.Matrix4().makeBasis(V(0, 0, 1).cross(out), V(0, 0, 1), out).setPosition(centre);
   const add = (geo, hex, finish = 'metal') => b.add(geo.applyMatrix4(basis), hex, { finish });
   const half = 16 * MM;
@@ -1562,11 +1563,11 @@ function plateJack(b, { centre, out }, metal, color = '#efe4c4') { // color = �
   const shape = new THREE.Shape();
   [[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(([sx, sy], i) => shape.absarc(sx * (half - round), sy * (half - round), round, i * PI / 2, (i + 1) * PI / 2));
   // 板は 2.4mm。胴の丸みですき間が出ないように、1.2mm は埋める
-  add(new THREE.ExtrudeGeometry(shape, { depth: 1.6 * MM, bevelEnabled: true, bevelSize: 0.4 * MM, bevelThickness: 0.4 * MM, bevelOffset: -0.4 * MM, bevelSegments: 2, curveSegments: 8 }).translate(0, 0, -0.8 * MM), color === 'metal' ? metal : color, color === 'metal' ? 'metal' : 'plastic');
+  add(new THREE.ExtrudeGeometry(shape, { depth: 1.6 * MM, bevelEnabled: true, bevelSize: 0.4 * MM, bevelThickness: 0.4 * MM, bevelOffset: -0.4 * MM, bevelSegments: 2, curveSegments: 8 }).translate(0, 0, -0.8 * MM), metal);
   const top = 1.2 * MM;
   for (const [sx, sy] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
     const [x, y] = [sx * 11.5 * MM, sy * 11.5 * MM];
-    add(new THREE.CylinderGeometry(2.4 * MM, 2.8 * MM, 0.9 * MM, 14).rotateX(PI / 2).translate(x, y, top + 0.45 * MM), metal);
+    add(new THREE.CylinderGeometry(2.4 * MM, 2.8 * MM, 0.9 * MM, 14).rotateX(PI / 2).translate(x, y, top + 0.45 * MM), darker(metal, 0.18));
     for (const turn of [0.6, 0.6 + PI / 2]) add(new THREE.PlaneGeometry(3.4 * MM, 0.7 * MM).rotateZ(turn).translate(x, y, top + 0.95 * MM), darker(metal, 0.5));
   }
   const post = (r, high, sides) => new THREE.CylinderGeometry(r * MM, r * MM, high * MM, sides).rotateX(PI / 2).translate(0, 0, top + high * MM / 2);
@@ -3165,7 +3166,7 @@ function stringed(p, bass, detail = 1) {
     for (const tip of c?.tips || []) capsule(tip, c.onBody ? 0.014 : 0.007, front + (c.onBody ? -0.003 : 0.019), tip[5]);
   }
   if (side) cupJack(b, side, metal);
-  if (plated) plateJack(b, plated, metal, body.curves.jackPlate[2]);
+  if (plated) plateJack(b, plated, metal);
   if (well) well.draw(b, plainHeight(...well.hole[0]), metal);
   else if (!plated && jack && (detail > 1 || jack[2] > 0.02)) {
     const [x, y, rx, ry, turn] = jack;
