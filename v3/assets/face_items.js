@@ -1203,6 +1203,9 @@ const LP_ANGLE = 4.5 * PI / 180; // ネックが胴に対して後ろへ倒れ�
 const LP_HEEL = 0.06; // ヒールが胴から立ち上がる長さ
 const GOLD_TOP = 20; // gtColor の番号
 const MAHOGANY = '#85381a';
+// 指板の横のフチの色（リアル）。番号は gtShape。ギブソン系はクリーム、グレッチは白
+const BOARD_BINDS = { 2: '#f1e3bd', 5: '#f1e3bd', 6: '#f1e3bd', 7: '#f1e3bd', 8: '#f1e3bd', 12: '#ffffff' };
+const BOARD_BIND = 0.0018; // その幅（約2mm）
 const LP_BACKS = { 11: MAHOGANY, 12: '#7a0d18', 15: '#b0162a', [GOLD_TOP]: MAHOGANY }; // 表と裏で色が違う胴の、裏・側面・ネックの色。番号は gtColor。ほかは表と同じ色
 const HEAD_JOIN = 0.06; // ネックスルーとセットネックで、ヘッドの裏へつなぐ長さ
 const GUARD_DROP = 0.0073; // リアルでピックガードの上の面を下げる深さ（厚みは約3mmになる）
@@ -2114,7 +2117,15 @@ function stringed(p, bass, detail = 1) {
       const high = front + 0.015 - BOARD_DEEP;
       round(end(new THREE.Shape()).lineTo(wide(top) / 2, top).lineTo(-wide(top) / 2, top), BOARD_DEEP, high, board);
       round(end(new THREE.Shape()), HEEL_DEEP, high - HEEL_DEEP, neckWood);
-    } else if (p.real) taper(foot, top, 0, BOARD_DEEP, front + 0.015 - BOARD_DEEP, board);
+    } else if (p.real) {
+      const edge = bass ? null : BOARD_BINDS[p.gtShape];
+      const under = front + 0.015 - BOARD_DEEP;
+      taper(edge ? foot + BOARD_BIND : foot, top, edge ? BOARD_BIND : 0, BOARD_DEEP, under, board);
+      if (edge) { // 両脇と胴の側の端を、ひと続きの細い板で囲む
+        const [low, high, t] = [wide(foot) / 2, wide(top) / 2, BOARD_BIND];
+        b.add(new THREE.ExtrudeGeometry(outline([[-low, foot], [low, foot], [high, top], [high - t, top], [low - t, foot + t], [t - low, foot + t], [t - high, top], [-high, top]], false), { depth: BOARD_DEEP, bevelEnabled: false }).translate(0, 0, under), edge);
+      }
+    }
     else taper(foot, top, 0.0005, 0.012, front + 0.003, board);
     if (grey) for (const dx of [-0.016, -0.007, 0.005, 0.014]) b.add(box(0.0022, top - foot - 0.004, 0.001, V(dx, (top + foot) / 2, front + 0.0152)), '#6f6158');
     for (let i = 1; i <= real.frets; i++) { const y = top - span * fretAt(i); b.add(box(wide(y) - 0.001, 0.003, 0.003, V(0, y, front + 0.016)), '#c3c8d2'); }
