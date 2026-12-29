@@ -1003,6 +1003,7 @@ stageEl.addEventListener('pointermove', (e) => {
     pan(dx, dy);
   } else if (!pinched) {
     orbit.yaw -= dx * 0.01;
+    target.applyAxisAngle(camera.up, -dx * 0.01); // 移動したあとも、横回転の軸は楽器の中心のまま
     orbit.pitch = Math.max(-1.2, Math.min(1.2, orbit.pitch + dy * 0.01));
   }
   render();
