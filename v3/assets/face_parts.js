@@ -57,7 +57,7 @@
    * ba の形: 0 ダブルカット, 1 左右がずれた形, 2 大きなピックガード, 3 バイオリン型, 4 長い角の5弦, 5 角ばった変形, 6 曲線の形, 7 角の丸いダブルカット
    */
   const SHAPE_DEFAULTS = {
-    gt: [2, 2, 1, 2, 2, 1, 2, 2, 2, 0, 2, 2, 1, 0].map((Guard, i) => ({ Guard, Arm: i > 11 ? 1 : 0, Line: i === 11 ? 1 : 0, Head: [2, 5, 6, 7, 11, 13].includes(i) ? 2 : [8, 9, 12].includes(i) ? 1 : 0, Neck: [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13].includes(i) ? 1 : 0, Metal: { 12: 1, 13: 2 }[i] || 0, Color: [3, 3, 15, 3, 3, 11, 3, 12, 0, 12, 10, 3, 14, 4][i], GuardColor: { 5: 1, 6: 1, 7: 0, 8: 0, 9: 1, 10: 12, 12: 14 }[i] ?? 2, Grain: i === 9 ? 1 : 0, Bind: { 2: 2, 5: 2, 9: 2, 10: 3, 11: 2, 12: 1, 13: 1 }[i] || 0, BindBody: [11, 13].includes(i) ? 0 : 1, BindHead: [11, 12, 13].includes(i) ? 1 : 0, Inlay: { 2: 2, 4: 0, 6: 2, 11: 0, 12: 4, 13: 5 }[i] ?? 1, InlayColor: i === 0 ? 1 : 0, FHole: i === 5 || i === 12 ? 1 : 0 })),
+    gt: [2, 2, 1, 2, 2, 1, 2, 2, 2, 0, 2, 2, 1, 0].map((Guard, i) => ({ Guard, Arm: i > 11 ? 1 : 0, Line: i === 11 ? 1 : 0, Head: [2, 5, 6, 7, 11, 13].includes(i) ? 2 : [8, 9, 12].includes(i) ? 1 : 0, Neck: [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13].includes(i) ? 1 : 0, Metal: { 12: 1, 13: 2 }[i] || 0, Color: [3, 3, 15, 3, 3, 11, 3, 12, 0, 12, 10, 3, 14, 4][i], GuardColor: { 5: 1, 6: 1, 7: 0, 8: 0, 9: 1, 10: 12, 12: 14 }[i] ?? 2, Grain: i === 9 ? 1 : 0, Bind: { 2: 2, 5: 2, 9: 2, 10: 3, 11: 2, 12: 1, 13: 1 }[i] || 0, BindBody: [11, 13].includes(i) ? 0 : 1, BindHead: [11, 12, 13].includes(i) ? 1 : 0, Inlay: { 2: 2, 4: 0, 6: 2, 9: 7, 11: 0, 12: 4, 13: 5 }[i] ?? 1, InlayColor: i === 0 ? 1 : 0, FHole: i === 5 || i === 12 ? 1 : 0 })),
     ba: [2, 2, 2, 1, 0, 1, 0, 2].map((Guard, i) => ({ Guard, Line: 0, Head: i === 6 ? 1 : i === 2 || i === 7 ? 2 : 0, Neck: 1, Metal: i === 6 ? 2 : 0, Color: [11, 11, 0, 4, 4, 4, 12, 13][i], GuardColor: [12, 12, 1, 1, 1, 1, 1, 2][i], Grain: i === 6 ? 1 : 0, Bind: i === 3 ? 2 : 0, BindBody: 1, BindHead: 0, Inlay: { 3: 0, 4: 0, 5: 0, 6: 0 }[i] ?? 1, InlayColor: 0, FHole: 0 })),
   };
   const ACOUSTIC = 10; // gtShape。アームとラインは付けられない
@@ -142,6 +142,8 @@
       const shape = out[`${pre}Shape`];
       // フチ・インレイ・f字孔は、項目が無い（前に保存した顔）なら形の初期値にする
       for (const name of ['Bind', 'BindHead', 'Inlay', 'InlayColor', 'FHole']) if (!Number.isInteger(data?.[pre + name])) out[pre + name] = SHAPE_DEFAULTS[pre][shape][name];
+      // PRS（gtShape 9）の鳥は、選んだときの初期値だけ。前に保存した楽器はドットのまま（lib/face.php の FACE_INLAYS には入れない）
+      if (pre === 'gt' && shape === 9 && !Number.isInteger(data?.gtInlay)) out.gtInlay = 1;
       // バインディングの色がボディとヘッドで共通になる前は、ボディが「なし」でもヘッドに形ごとの色で付いた
       if (!Number.isInteger(data?.[`${pre}BindBody`])) {
         const headOnly = !out[`${pre}Bind`] && out[`${pre}BindHead`];
