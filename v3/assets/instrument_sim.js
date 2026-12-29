@@ -925,6 +925,20 @@ root.addEventListener('click', (e) => {
 
 new ResizeObserver(resize).observe(stageEl);
 
+/** ギャラリーの「コピーして編集」で渡された楽器を、リアルモードで開く */
+function openCopy() {
+  let copy = null;
+  try {
+    copy = JSON.parse(sessionStorage.getItem('isim-copy'));
+    sessionStorage.removeItem('isim-copy');
+  } catch { /* 読めなければ初めの楽器のまま */ }
+  if (!copy?.parts || !INSTRUMENTS.some(([id]) => id === copy.kind)) return;
+  modeEl.querySelector('[data-mode="real"]').click();
+  applyFavorite(copy);
+  orbit.dist = baseOrbit.dist;
+  render();
+}
+
 if (initThree()) {
   renderTabs();
   rebuildMesh();
@@ -932,6 +946,7 @@ if (initThree()) {
   render();
   renderPanel();
   renderFavorites();
+  openCopy();
   showStartHints();
 } else {
   renderTabs();
