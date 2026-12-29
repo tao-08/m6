@@ -1870,10 +1870,10 @@ function toggleSwitch(b, at, { nut, tip, color, plate, plateColor, metal, detail
 }
 /** 先に何も付かない小さい切り替え（PRS・TRBX）。金属の棒の先を丸める */
 function miniSwitch(b, at, { size = 1, detail }) {
-  const metal = METALS[0]; // 棒は、選んだ金具の色によらず銀
+  const metal = METALS[0]; // 棒も台座も、選んだ金具の色によらず銀
   const t = switchTools(b, at, metal, Math.min(detail, 2), detail > 2 ? 20 : 6, size * MM);
-  t.turned([[[3.8, -1.5], [3.8, 1.4], [3.4, 1.8]]], { hex: BLACK_NUT }); // 台座は黒く丸い
-  t.bowl(3.4, 2.7, 1.8, 1.3, BLACK_NUT);
+  t.turned([[[3.8, -1.5], [3.8, 1.4], [3.4, 1.8]]]); // 丸い台座
+  t.bowl(3.4, 2.7, 1.8, 1.3);
   t.bat(V(-0.12, 0.24, 1).normalize(), 1, [0.9, 1.45, 8.6], metal, 'metal');
 }
 /** 溝を動くレバー。軸と先っぽは1本の直線に並ぶ。dir = 溝の向き、tilt = その向きへの倒れ、kind = 'hat'（テレキャスター）・'flat'（レブスター）・なし（ストラト） */
