@@ -444,11 +444,10 @@ const GUITARS = [
       bridge: [-50, -18, 104, 20, -3],
       tail: [-56, 31, 117, 18],
       rounded: true,
-      jackPlate: [170, 245], // 胴の横の四角いジャックプレート
       knobs: [[183, 61, 15], [125, 106, 15], [204, 133, 15], [148, 181, 15]],
       knobColor: '#d9a53a',
       toggle: { knob: [109, 54, 8], color: '#e8c04a' },
-      jack: [89, 225, 9, 9, 0],
+      jack: [96, 210, 9, 9, 0],
       frets: 22,
       marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
       ...LP_HEAD,
