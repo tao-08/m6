@@ -1564,6 +1564,27 @@ function cupJack(b, { centre, out }, metal) {
   add(post(5, -10, -5, 24), darker(metal, 0.18));
   add(new THREE.CircleGeometry(3.4 * MM, 20).rotateX(-PI / 2).translate(0, -4.9 * MM, 0), DARK);
 }
+/**
+ * アーチトップの高さ。x = 0 を頂点に、その高さの胴の幅いっぱいへなめらかに下げ、縁でなじませる。
+ * 幅は左右別に取り、くびれや角で急に変わらないようにならす
+ */
+function archDome(poly, top, inner) {
+  const ys = poly.map(([, y]) => y);
+  const [low, high] = [Math.min(...ys), Math.max(...ys)];
+  const ROWS = 96;
+  const step = (high - low) / ROWS;
+  const sides = [-1, 1].map((side) => {
+    const raw = Array.from({ length: ROWS + 1 }, (_, i) => Math.max(0.02, ...spans(poly, 1, low + step * (i + 0.001)).map((x) => x * side)));
+    return raw.map((_, i) => { let sum = 0; for (let k = -6; k <= 6; k++) sum += raw[Math.max(0, Math.min(ROWS, i + k))]; return sum / 13; });
+  });
+  return (x, y) => {
+    const t = Math.max(0, Math.min(ROWS - 0.001, (y - low) / step));
+    const half = sides[x < 0 ? 0 : 1];
+    const wide = lerp(half[Math.floor(t)], half[Math.floor(t) + 1], t % 1);
+    const u = Math.min(1, Math.abs(x) / wide);
+    return top * (1 - u * u) ** 1.2 * smooth((toEdge(poly, x, y) - inner) / ARCH_EDGE) * (0.55 + 0.45 * smooth((y - low) / 0.11)) * (0.3 + 0.7 * smooth((high - y) / 0.12)); // 下の端と角の先は低くする
+  };
+}
 /** 面の大きい板を、一辺が step 以下の三角形に割る。盛り上がりに沿って曲げる前に呼ぶ */
 function finer(geo, step) {
   const flat = geo.index ? geo.toNonIndexed() : geo;
@@ -1962,8 +1983,8 @@ const SPRINGS = { gt: [0], ba: [] };
 const LES_PAUL = 2;
 const SG_NECK_END = 0.135; // SG の指板の端の高さ（ピックガードの上端）
 const THICK_BOTTOM = [LES_PAUL, 5]; // gtShape。胴の下半分が厚い形（レスポール、ES-335）
-const ARCHTOP = { 5: 9, 12: 12 }; // 表の中央が盛り上がる高さ（mm）。gtShape。ES-335 とグレッチ
-const ARCH_RUN = 0.085; // 縁から盛り上がりきるまでの幅
+const ARCHTOP = { [LES_PAUL]: 11, 5: 13, 12: 16 }; // 中心線の頂点が縁より高い分（mm）。gtShape
+const ARCH_EDGE = 0.032; // 縁でドームを平らな面へなじませる幅
 const FLOAT_GUARD = [LES_PAUL, 5, 12]; // gtShape。ピックガードを胴から浮かせて、金具で支える形
 const FLOAT_GAP = 0.0055; // 胴の中央でのすき間（約5mm）。縁へ向かって広がる
 const PRS = 9; // gtShape。胴の裏の色（gtBack）を表と別に選べる
@@ -3048,9 +3069,12 @@ function stringed(p, bass, detail = 1) {
     return tone.clone();
   };
   const plainHeight = body.arch ? (x, y) => rim + 0.001 + 0.004 * smooth((toEdge(poly, x, y) - inner) / 0.07) : () => rim + 0.001;
-  // アーチトップ。archAt = その場所の盛り上がり。縁は平らなまま、内側へ緩やかに高くする。胴に載る部品は後で同じだけ持ち上げる
-  const arched = detail > 2 && !bass ? (ARCHTOP[p.gtShape] || 0) * MM : 0;
-  const archAt = (x, y) => (arched && spans(poly, 0, x).filter((v) => v < y).length % 2 === 1 ? arched * smooth((toEdge(poly, x, y) - inner - 0.004) / ARCH_RUN) : 0);
+  // アーチトップ。中心線が頂点の、左右へなめらかに下がるドーム。胴に載る部品は後で持ち上げる
+  // archAt = その場所の面が、もとの浅い丸み（plainHeight）から高くなる分。arched = 中央の高さ
+  const archTop = detail > 2 && !bass ? (ARCHTOP[p.gtShape] || 0) * MM : 0;
+  const arched = archTop ? archTop - 0.004 : 0;
+  const dome = archTop ? archDome(poly, archTop, inner) : null;
+  const archAt = (x, y) => (dome && spans(poly, 0, x).filter((v) => v < y).length % 2 === 1 ? dome(x, y) - (plainHeight(x, y) - rim - 0.001) : 0);
   const floating = detail > 2 && !bass && FLOAT_GUARD.includes(p.gtShape) && p.gtGuard > 0;
   const guardLift = floating ? arched + FLOAT_GAP : arched;
   const height = drop ? (x, y) => plainHeight(x, y) - drop(x, y) : arched ? (x, y) => plainHeight(x, y) + archAt(x, y) : plainHeight;
@@ -3807,14 +3831,16 @@ function stringed(p, bass, detail = 1) {
   const along = (y) => (y < bridge ? archAt(0, y) : arched);
   if (arched || floating) {
     const onFace = (z) => z > rim - 0.004;
-    const lift = (from, to, by) => b.shift(from, (y, z, x) => (onFace(z) ? -by(x, y) : 0), to);
+    const lift = (from, to, by) => b.shift(from, (y, z, x) => (onFace(z) ? -by(x, y, z) : 0), to);
+    // 部品の底は胴の面まで届かせて、ドームとの間にすき間を作らない
+    const seated = (x, y, z) => (z - front < 0.003 ? archAt(x, y) : arched);
     lift(guardFrom, knobsFrom, () => guardLift);
     knobSpans.forEach(([from, by], i) => lift(from, knobSpans[i + 1]?.[0] ?? knobsTo, () => by));
-    lift(screwsTo, onGuardFrom, () => arched); // ピックアップ
+    lift(screwsTo, onGuardFrom, seated); // ピックアップ
     lift(pickupFrom, screwsTo, () => arched);
     lift(onGuardFrom, hardwareFrom, (x, y) => (overGuard(x, y) ? guardLift : archAt(x, y)));
     // 駒から下（弦を留める側）は、胴の中央の面に沿って下ろす。縁の近くで弦留めが宙に浮かないように
-    lift(hardwareFrom, neckFrom, (x, y) => along(y));
+    lift(hardwareFrom, neckFrom, (x, y, z) => (y < bridge || z - front < 0.003 ? archAt(y < bridge && z - front >= 0.003 ? 0 : x, y) : arched));
     // ネックとヘッドと弦。胴の中の裏側は動かさず、ヒールの下に段を作らない
     b.shift(neckFrom, (y, z) => -along(y) * Math.max(Math.max(0, Math.min(1, (z + rim) / rim)), smooth((y - topY) / 0.05)), backFrom);
   }
