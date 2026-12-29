@@ -107,7 +107,7 @@
 
 /* ステッカー */
 .isim-tip { cursor: help; vertical-align: middle; }
-.isim-stickers { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+.isim-stickers { max-height: 304px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
 .isim-sticker { position: relative; display: grid; }
 .isim-sticker__add { display: grid; place-items: center; width: 100%; height: 64px; padding: 8px; border: 1px solid var(--border); border-radius: var(--r-md); background: #8e8e96; cursor: pointer; }
 .isim-sticker__add img { width: 100%; height: 46px; object-fit: contain; display: block; }

@@ -11,7 +11,7 @@ import * as Items from './face_items.js';
 import { paint } from './face_shapes.js';
 import { createReal } from './instrument_real.js';
 import { toonSkins } from './instrument_surface.js';
-import { createStickers, OWN_MAX, SIZE } from './instrument_stickers.js';
+import { createStickers, SIZE } from './instrument_stickers.js';
 import {
   INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
   METALS, GUARD_SHAPE_NAMES, NECK_SWATCHES, NECK_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, AGE_NAMES,
@@ -101,7 +101,7 @@ function initThree() {
 
   holder = new THREE.Group();
   scene.add(holder);
-  stickers = createStickers(render);
+  stickers = createStickers(render, JSON.parse(root.dataset.stickers || '[]'));
   dressToon = toonSkins(paint, stickers.uniforms);
   resize();
   return true;
@@ -480,9 +480,13 @@ async function uploadSticker(input) {
   }
 }
 
+const STICKER_MAX = Number(root.dataset.stickerMax || 0); // 1人が追加できる数。0 = 追加できないサーバー
+const STICKER_TIP = STICKER_MAX ? '追加した画像は部員全員が使えます' : '貼った位置はこの端末に保存します';
 function stickerGroup() {
   const choices = stickers.choices();
   const { selected } = stickers;
+  const scrolled = panelEl.querySelector('.isim-stickers')?.scrollTop; // 描き直しても一覧の位置を保つ
+  if (scrolled) requestAnimationFrame(() => { panelEl.querySelector('.isim-stickers')?.scrollTo(0, scrolled); });
   const file = el('input', { type: 'file', accept: 'image/*', hidden: true, on: { change: () => uploadSticker(file) } });
   const slide = (label, key, min, max, step) => {
     const input = el('input', { type: 'range', min, max, step, value: selected[key], on: {
@@ -492,16 +496,16 @@ function stickerGroup() {
     return el('label', { class: 'isim-slide' }, el('span', { text: label }), input);
   };
   return el('section', { class: 'isim-group' },
-    el('h2', { class: 'isim-group__title' }, 'ステッカー ', el('span', { class: 'icon icon--sm isim-tip', role: 'img', 'aria-label': 'この端末にだけ保存します', 'data-tip': 'この端末にだけ保存します', text: 'info' })),
+    el('h2', { class: 'isim-group__title' }, 'ステッカー ', el('span', { class: 'icon icon--sm isim-tip', role: 'img', 'aria-label': STICKER_TIP, 'data-tip': STICKER_TIP, text: 'info' })),
     el('div', { class: 'isim-stickers' },
-      ...choices.map(([id, name, src, own]) => el('div', { class: 'isim-sticker' },
-        el('button', { type: 'button', class: 'isim-sticker__add', 'aria-label': `${name}を貼る`, title: name, on: { click: () => stick(id) } }, el('img', { src, alt: '' })),
-        own && el('button', { type: 'button', class: 'icon-btn icon-btn--sm isim-sticker__del', 'aria-label': `${name}を削除`, title: '削除', on: { click: () => {
-          if (!confirm('この画像を削除しますか？貼ったステッカーも消えます。')) return;
-          stickers.forget(id);
+      ...choices.map(({ id, name, src, remove }) => el('div', { class: 'isim-sticker' },
+        el('button', { type: 'button', class: 'isim-sticker__add', 'aria-label': `${name}を貼る`, title: name, on: { click: () => stick(id) } }, el('img', { src, alt: '', loading: 'lazy' })),
+        remove && el('button', { type: 'button', class: 'icon-btn icon-btn--sm isim-sticker__del', 'aria-label': `${name}を削除`, title: '削除', on: { click: async () => {
+          if (!confirm('この画像を削除しますか？全員のステッカーから消えます。')) return;
+          try { await stickers.forget(remove); } catch (e) { alert(e.message); }
           renderPanel();
         } } }, el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: 'close' })))),
-      choices.filter((c) => c[3]).length < OWN_MAX && el('button', { type: 'button', class: 'isim-sticker__add isim-sticker__add--new', 'aria-label': '画像を追加', title: '画像を追加', on: { click: () => file.click() } }, el('span', { class: 'icon', 'aria-hidden': 'true', text: 'add_photo_alternate' }))),
+      choices.filter((c) => c.mine).length < STICKER_MAX && el('button', { type: 'button', class: 'isim-sticker__add isim-sticker__add--new', 'aria-label': '画像を追加', title: '画像を追加', on: { click: () => file.click() } }, el('span', { class: 'icon', 'aria-hidden': 'true', text: 'add_photo_alternate' }))),
     file,
     selected && el('div', { class: 'isim-sticker-edit' },
       slide('大きさ', 'size', SIZE.min, SIZE.max, 0.002),

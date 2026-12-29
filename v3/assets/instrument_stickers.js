@@ -3,15 +3,14 @@
  *  assets/instrument_stickers.js — 楽器シミュレーターのステッカー
  * =====================================================================
  *  表と裏の絵（canvas）に貼った順に描き、instrument_surface.js が胴とピックガードに重ねる。
- *  貼った位置と自分の画像は、この端末の localStorage にだけ保存する（サーバーには送らない）。
+ *  貼った位置は、この端末の localStorage にだけ保存する。部員が追加した画像はサーバーにあり、全員が使える（api_instrument_sticker.php）。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
 import { STICKER_AREA } from './instrument_surface.js';
 
 const KEY = 'isim-stickers';
 const PIXELS = 1536;     // 絵の一辺
-const OWN_SIDE = 384;    // 自分の画像の長い辺
-export const OWN_MAX = 12;
+const SEND_SIDE = 768;   // 送る画像の長い辺（保存するときにサーバーがさらに縮める）
 export const SIZE = { min: 0.02, max: 0.24, start: 0.09 }; // 長い辺の長さ（m）
 /** 初めから選べるもの { 番号: [名前, 画像] }。番号は保存するので変えない */
 export const BUILTIN = {
@@ -32,21 +31,22 @@ const loadImage = (src) => new Promise((resolve, reject) => {
   img.src = src;
 });
 
-/** onDraw = 絵が変わったので描き直してほしいとき */
-export function createStickers(onDraw) {
+/** onDraw = 絵が変わったので描き直してほしいとき、shared = 部員が追加した画像（lib/instrument_sticker.php の一覧） */
+export function createStickers(onDraw, shared) {
   const images = new Map(); // 画像の番号 → Image（読み込み中は null）
-  const state = { gt: [], ba: [], own: {} };
+  const state = { gt: [], ba: [] };
   let kind = 'gt';
   let selected = null;
 
-  const clean = (list) => (Array.isArray(list) ? list : []).filter((s) => s && (Object.hasOwn(BUILTIN, s.image) || Object.hasOwn(state.own, s.image))
+  const keyOf = (id) => `s${id}`; // 貼ったものに保存する画像の番号
+  const isShared = (image) => shared.some((s) => keyOf(s.id) === image);
+  const clean = (list) => (Array.isArray(list) ? list : []).filter((s) => s && (Object.hasOwn(BUILTIN, s.image) || isShared(s.image))
     && [s.x, s.y, s.size, s.turn].every(Number.isFinite)).map(({ image, x, y, size, turn, back }) => ({ image, x, y, size, turn, back: Boolean(back) }));
   try {
     const saved = JSON.parse(localStorage.getItem(KEY)) || {};
-    for (const [id, src] of Object.entries(saved.own || {})) if (/^data:image\/(png|webp|jpeg);base64,/.test(src)) state.own[id] = src;
     for (const k of ['gt', 'ba']) state[k] = clean(saved[k]);
   } catch { /* 読めない保存は使わない */ }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch { return false; } };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* 保存できなくても貼れる */ } };
 
   const sides = [false, true].map((back) => {
     const canvas = document.createElement('canvas');
@@ -56,7 +56,15 @@ export function createStickers(onDraw) {
     return { back, texture, context: canvas.getContext('2d') };
   });
 
-  const sourceOf = (id) => (Object.hasOwn(BUILTIN, id) ? BUILTIN[id][1] : state.own[id]);
+  const sourceOf = (id) => (Object.hasOwn(BUILTIN, id) ? BUILTIN[id][1] : `instrument_sticker.php?id=${id.slice(1)}`);
+  /** 一覧を入れ替える。無くなった画像は、貼ったものごと消す */
+  function replaceShared(list) {
+    shared = list;
+    for (const k of ['gt', 'ba']) state[k] = clean(state[k]);
+    selected = null;
+    save();
+    refresh();
+  }
   function imageOf(id) {
     if (!images.has(id)) {
       images.set(id, null);
@@ -106,8 +114,8 @@ export function createStickers(onDraw) {
     /** 材質に渡す uniform */
     uniforms: { front: { value: sides[0].texture }, back: { value: sides[1].texture } },
     get selected() { return selected; },
-    /** 選べる画像 [[番号, 名前, 画像, 自分の画像か]…] */
-    choices: () => [...Object.entries(BUILTIN).map(([id, [name, src]]) => [id, name, src, false]), ...Object.entries(state.own).map(([id, src], i) => [id, `画像 ${i + 1}`, src, true])],
+    /** 選べる画像 [{ id, name, src, remove = 消すときに渡す番号（消せないものは無し） }…] */
+    choices: () => [...Object.entries(BUILTIN).map(([id, [name, src]]) => ({ id, name, src })), ...shared.map((s) => ({ id: keyOf(s.id), name: `${s.name}の画像`, src: sourceOf(keyOf(s.id)), remove: s.removable ? s.id : null, mine: s.mine }))],
     show(next) { if (kind !== next) { kind = next; selected = null; } refresh(); },
     /** 枠を付けずに描く（画像の保存用） */
     plain(shoot) { draw(false); shoot(); draw(); onDraw(); },
@@ -135,36 +143,41 @@ export function createStickers(onDraw) {
         return Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) <= w / 2 && Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) <= h / 2;
       }) || null;
     },
-    /** 画像を縮めて加える。番号を返す */
+    /** 画像を縮めてサーバーに加える。番号を返す */
     async upload(file) {
-      const url = URL.createObjectURL(file);
-      try {
-        const img = await loadImage(url);
-        const [w, h] = [img.naturalWidth || OWN_SIDE, img.naturalHeight || OWN_SIDE];
-        const k = Math.min(1, OWN_SIDE / Math.max(w, h));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(w * k));
-        canvas.height = Math.max(1, Math.round(h * k));
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        const id = `own${Date.now().toString(36)}`;
-        state.own[id] = canvas.toDataURL('image/webp', 0.9);
-        if (save()) return id;
-        delete state.own[id];
-        throw new Error('画像を保存できませんでした。使わない画像を削除してください。');
-      } catch (e) {
-        throw e instanceof Error ? e : new Error('この画像は読み込めません。');
-      } finally {
-        URL.revokeObjectURL(url);
-      }
+      const body = new FormData();
+      body.append('image', await shrink(file), 'sticker');
+      const { id, stickers } = await send({ body });
+      replaceShared(stickers);
+      return keyOf(id);
     },
-    /** 自分の画像を、貼ったものごと消す */
-    forget(id) {
-      delete state.own[id];
-      images.delete(id);
-      for (const k of ['gt', 'ba']) state[k] = state[k].filter((s) => s.image !== id);
-      if (selected?.image === id) selected = null;
-      save();
-      refresh();
+    /** 追加した画像を消す。全員の一覧から無くなる */
+    async forget(id) {
+      const { stickers } = await send({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ remove: id }) });
+      replaceShared(stickers);
     },
   };
+}
+
+async function send({ headers, body }) {
+  const res = await fetch('api_instrument_sticker.php', { method: 'POST', headers: { ...headers, 'X-CSRF-Token': csrfToken() }, body });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error || '画像を保存できませんでした');
+  return json;
+}
+
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await loadImage(url).catch(() => { throw new Error('この画像は読み込めません'); });
+    const [w, h] = [img.naturalWidth || SEND_SIDE, img.naturalHeight || SEND_SIDE];
+    const k = Math.min(1, SEND_SIDE / Math.max(w, h));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(w * k));
+    canvas.height = Math.max(1, Math.round(h * k));
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    return await new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('この画像は読み込めません'))), 'image/png'));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }

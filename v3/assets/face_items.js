@@ -21,7 +21,7 @@ const THICKNESS = 0.052; // 胴の厚み（面取りを含む）
 const MARBLES = { 16: ['#4c4c55', '#f2f2f5'], 17: ['#260a1c', '#8e2f58'] }; // マーブル。流れた絵の具のような模様の [濃い色, 淡い色]
 const CLEAR_GUARD = 18; // 透明アクリル
 const PEARL = 13;    // ホワイトパール。淡いかけらの模様を頂点の色で描く
-const AURORA = 19;   // オーロラパール。虹色の帯が流れる白
+const AURORA = 19;   // オーロラパール。虹色に光る細かい粒
 const flat = (shape, z) => new THREE.ShapeGeometry(shape, 4).translate(0, 0, z);
 const circle = (r, x, y, z, segments = 16) => new THREE.CircleGeometry(r, segments).translate(x, y, z);
 
@@ -1002,8 +1002,8 @@ const marble = (index) => {
 };
 /** ホワイトパール: 大きさのそろわないかけら。いちばん近い点の色で塗り分ける */
 const FLAKES = ['#f4f4f1', '#cfd2d4', '#e2e5e6', '#dcdad5', '#ebebe8', '#ffffff'];
-function pearl(x, y) {
-  const size = 0.016;
+const pearl = (x, y) => flake(x, y, 0.016, FLAKES);
+function flake(x, y, size, colors) {
   const gx = Math.floor(x / size);
   const gy = Math.floor(y / size);
   const noise = (a, b, n) => { const v = Math.sin(a * 127.1 + b * 311.7 + n * 74.7) * 43758.5453; return v - Math.floor(v); };
@@ -1012,17 +1012,14 @@ function pearl(x, y) {
   for (let i = gx - 1; i <= gx + 1; i++) {
     for (let j = gy - 1; j <= gy + 1; j++) {
       const d = Math.hypot((i + noise(i, j, 1)) * size - x, (j + noise(i, j, 2)) * size - y) * (0.7 + noise(i, j, 3));
-      if (d < best) { best = d; pick = Math.floor(noise(i, j, 4) * FLAKES.length); }
+      if (d < best) { best = d; pick = Math.floor(noise(i, j, 4) * colors.length); }
     }
   }
-  return new THREE.Color(FLAKES[pick]);
+  return new THREE.Color(colors[pick]);
 }
-/** オーロラパール: 白に、ゆがんだ虹色の帯を淡く重ねる */
-function aurora(x, y) {
-  const n = noise2(x * 26 + 2 * noise2(x * 18, y * 18), y * 17 + 2 * noise2(x * 18 + 23, y * 18 + 23)) * 3.2;
-  const wave = (shift) => 0.5 + 0.5 * Math.cos(2 * PI * (n + shift));
-  return new THREE.Color(0.74 + 0.22 * wave(0), 0.76 + 0.18 * wave(0.36), 0.78 + 0.18 * wave(0.62));
-}
+/** オーロラパール: 小さい粒ごとに淡い虹色を付ける */
+const RAINBOW = ['#f3d3e2', '#d3efe4', '#d5def6', '#f6ecd0', '#f7f6f4', '#e2d5f1', '#cfe8f2'];
+const aurora = (x, y) => flake(x, y, 0.011, RAINBOW);
 /** 格子の乱数をなめらかにつないだ値（0〜1） */
 function noise2(x, y) {
   const gx = Math.floor(x);
