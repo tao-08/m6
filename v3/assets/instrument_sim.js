@@ -10,7 +10,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
 import {
-  INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES,
+  INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
   METALS, GUARD_SHAPE_NAMES, NECK_SWATCHES, NECK_NAMES, HEAD_NAMES,
   BIND_SWATCHES, BIND_NAMES, KB_STAND_NAMES,
   INSTRUMENT_BURST_SWATCHES, instrumentColorSwatches, instrumentColorOrder,
@@ -552,7 +552,7 @@ function renderPanel() {
     shapeGroup('シェイプ', `${pre}Shape`),
     swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length, true)),
     chipGroup('ピックガード', `${pre}Guard`, pre === 'ba' && FaceParts.FULL_GUARD.includes(parts.baShape) ? ['なし', '', 'あり'] : GUARD_SHAPE_NAMES),
-    swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES),
+    swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),
     swatchGroup('指板', `${pre}Neck`, NECK_SWATCHES, NECK_NAMES),
     swatchGroup('ヘッド', `${pre}Head`, ['#d9ae72', INSTRUMENT_BURST_SWATCHES[parts[`${pre}Color`]] || FaceParts.INSTRUMENT_COLORS[parts[`${pre}Color`]], '#1f1c22'], HEAD_NAMES),
     swatchGroup('バインディング', `${pre}Bind`, BIND_SWATCHES, BIND_NAMES),

@@ -14,8 +14,9 @@ const METAL = '#c3c8d2';
 const DARK = '#2c2a30';
 const MAPLE = '#d9ae72';
 const ROSE = '#4f332a';
-const PICKGUARDS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#8a4b2a', '#e9b8a0', '#5c140c', '#f4f3f0', null]; // null = 金具の色
-const TORTOISE = 12; // べっ甲。まだら模様を頂点の色で描く
+const PICKGUARDS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#8a4b2a', '#e9b8a0', '#5c140c', '#f4f3f0', null, '#5c140c']; // null = 金具の色
+const TORTOISE = 12; // べっ甲。まだら模様を頂点の色で描き、縁に細い白を入れる
+const TORTOISE_PLAIN = 15; // 縁の白が無いべっ甲
 const THICKNESS = 0.052; // 胴の厚み（面取りを含む）
 const PEARL = 13;    // ホワイトパール。淡いかけらの模様を頂点の色で描く
 const flat = (shape, z) => new THREE.ShapeGeometry(shape, 4).translate(0, 0, z);
@@ -1738,13 +1739,13 @@ function stringed(p, bass, detail = 1) {
     const rimline = () => shape.getPoints(detail > 1 ? 12 : 6).map((v) => [v.x, v.y]);
     guardArea = rimline();
     const guardIdx = p[`${pre}GuardColor`];
-    const pattern = { [TORTOISE]: tortoise, [PEARL]: pearl }[guardIdx];
+    const pattern = { [TORTOISE]: tortoise, [TORTOISE_PLAIN]: tortoise, [PEARL]: pearl }[guardIdx];
     if (pattern) {
-      const step = detail > 1 ? (guardIdx === TORTOISE ? 0.0028 : 0.0055) : 0.014;
+      const step = detail > 1 ? (pattern === tortoise ? 0.0028 : 0.0055) : 0.014;
       topFace(b, shape.getPoints(detail > 1 ? 10 : 5).map((v) => [v.x, v.y]), step, () => front + 0.0114, pattern, guardIdx === PEARL ? 'pearl' : 'plastic');
     }
     // ボディとピックガードが同色のとき（白同士・模様付きは除く）、SG や ES-335 と同様に白い縁取りを付ける
-    const sameGuard = guardIdx !== TORTOISE && guardIdx !== PEARL && guardPaint.toLowerCase() !== '#f4f2ee'
+    const sameGuard = !pattern && guardPaint.toLowerCase() !== '#f4f2ee'
       && (guardPaint.toLowerCase() === color.toLowerCase() || (!BURSTS[index] && COLORS[index]?.toLowerCase() === guardPaint.toLowerCase()));
     if ((body.curves?.guardLine && guardIdx === 1) || sameGuard) b.add(band(rimline(), 0.0028, front + 0.0114), body.curves?.guardLine || '#f4f2ee');
     if (guardIdx === TORTOISE) b.add(band(rimline(), 0.0028, front + 0.0118), '#f4f2ee'); // 縁の細い白
