@@ -2097,7 +2097,7 @@ function heelOf(poly, pre, neckHalf) {
 }
 /**
  * 輪郭のネックの付け根を、ヒールの舌の形に置きかえる。角を丸め、脇は胴のえぐれへ曲線でつなぐ。
- * gap はもとの付け根、tab は置きかえた点（どちらも同じ向き）
+ * outline は置きかえた後の輪郭、tab は置きかえた点
  */
 function heelOutline(points, { half, end }, flare) {
   const [round, fillet] = [0.008, 0.02];
@@ -2138,7 +2138,7 @@ function heelOutline(points, { half, end }, flare) {
     const tab = [...flank(from.at, s), ...flank(to.at, -s).reverse()];
     const rest = [];
     for (let i = (to.i + 1) % n; i !== (from.i + 1) % n; i = (i + 1) % n) rest.push(points[i]);
-    return { side, back: [...tab, ...rest], front: [from.at, ...gap, to.at, ...rest], gap: [from.at, ...gap, to.at], tab };
+    return { side, outline: [...tab, ...rest], tab };
   }
   return null;
 }
@@ -2236,9 +2236,6 @@ function shell(b, outlinePoints, { finish = 'body', flare, thick, depth, rim, dr
   /** 縁の丸みの大きさの割合。舌の脇は小さくして、胴の縁へなめらかに戻す */
   const soft = (p) => (tongue.has(p) ? lerp(HEEL_EDGE, 1, smooth((Math.abs(p.x) - heel.side) / 0.02)) : 1);
   const dip = (p) => inside * smooth((soft(p) - HEEL_EDGE) / (1 - HEEL_EDGE));
-  /** 舌の上の面の高さ。ネックの裏で平らになり、胴へ向かって表の高さに戻る */
-  const level = (p) => lerp(heel.floor, rim, smooth((Math.abs(p.x) - heel.half) / 0.016));
-  const sill = (p) => (tongue.has(p) ? level(p) : Infinity);
   const position = [];
   const colors = [];
   const normal = [];
@@ -2253,7 +2250,7 @@ function shell(b, outlinePoints, { finish = 'body', flare, thick, depth, rim, dr
     const l = Math.hypot(out, up) * (miters[i].length() || 1);
     normal.push(miters[i].x * out / l, miters[i].y * out / l, up / Math.hypot(out, up));
   });
-  for (let k = 0; k <= segments; k++) { const t = (k / segments) * PI / 2; ring((p) => flare * soft(p) * Math.sin(t), (x, y, p) => Math.min(depth / 2 + thick * Math.cos(t) - (drop ? drop(p.x, p.y) : 0), sill(p)), () => [Math.sin(t) / flare, Math.cos(t) / thick]); }
+  for (let k = 0; k <= segments; k++) { const t = (k / segments) * PI / 2; ring((p) => flare * soft(p) * Math.sin(t), (x, y, p) => depth / 2 + thick * Math.cos(t) - (drop ? drop(p.x, p.y) : 0), () => [Math.sin(t) / flare, Math.cos(t) / thick]); }
   const round = belly ? segments * 2 : segments;
   for (let k = 0; k <= round; k++) {
     const t = (k / round) * PI / 2;
@@ -2291,17 +2288,9 @@ function shell(b, outlinePoints, { finish = 'body', flare, thick, depth, rim, dr
     return ccw === up ? [i, j, k] : [i, k, j];
   }));
   if (!drop && !open) { // 肘を削る胴と、f字孔をあける胴（open）の表は topFace が全面を張る
-    if (cut.length) b.add(flatFace(heel?.front || pts, cut, rim), paint, { finish });
-    else cap(rim, true, heel?.front);
-  }
-  if (heel) { // 舌の上の面と、その奥の胴の壁。ネックの下に隠れる
-    const area = [...heel.gap, ...[...heel.tab].reverse()];
-    const faces = THREE.ShapeUtils.triangulateShape(area, []);
-    make(area.flatMap((p) => [p.x, p.y, level(p)]), area.map(() => paint), faces.flatMap(([i, j, k]) => {
-      const ccw = (area[j].x - area[i].x) * (area[k].y - area[i].y) - (area[j].y - area[i].y) * (area[k].x - area[i].x) > 0;
-      return ccw ? [i, j, k] : [i, k, j];
-    }));
-    make(heel.gap.flatMap((p) => [p.x, p.y, level(p), p.x, p.y, rim]), heel.gap.flatMap(() => [paint, paint]), heel.gap.slice(1).flatMap((_, i) => [i * 2, i * 2 + 2, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 1]));
+    // ヒールの舌は表も輪郭どおりに張る。舌の上はネックに隠れる
+    if (cut.length) b.add(flatFace(pts, cut, rim), paint, { finish });
+    else cap(rim, true);
   }
   if (!belly) cap(-rim, false);
   return pts.map((p, i) => [p.x - miters[i].x * dip(p), p.y - miters[i].y * dip(p)]);
@@ -2808,14 +2797,14 @@ function stringed(p, bass, detail = 1) {
     if (heelHalf) { // ヒールは胴とひと続きの形にする
       const size = heelOf(poly, pre, heelHalf);
       const lines = heelOutline(points, size, flare);
-      if (lines) heel = { ...lines, ...size, floor: front + 0.015 - BOARD_DEEP - HEEL_DEEP - 0.0002 };
+      if (lines) heel = { ...lines, ...size };
     }
     const belly = !shaped ? null : heel ? (x, y) => carve.belly(x, y) * heel.flat(x, y) : carve.belly;
-    const around = heel ? heel.back.map((v) => [v.x, v.y]) : poly;
+    const around = heel ? heel.outline.map((v) => [v.x, v.y]) : poly;
     if (tint) backTint = (x, y) => burstAt(x, y, around);
     const backPick = !bass && p.gtShape === PRS && p.gtBack ? p.gtBack - 1 : -1; // PRS の裏だけ別の色（表と同じなら 0）
     if (backPick >= 0) { const hex = BURSTS[backPick]?.[0][1] ?? STAINS[backPick] ?? FaceParts.INSTRUMENT_COLORS[backPick]; backTint = () => new THREE.Color(hex); }
-    backEdge = shell(b, heel?.back || points, { finish: woodSkin('body', age), flare, thick, depth, rim, drop, segments: detail, color: edgeColor, belly, backColor: backTint, heel, open, cut: well ? [well.hole] : [], side });
+    backEdge = shell(b, heel?.outline || points, { finish: woodSkin('body', age), flare, thick, depth, rim, drop, segments: detail, color: edgeColor, belly, backColor: backTint, heel, open, cut: well ? [well.hole] : [], side });
   } else {
     let solid = new THREE.ExtrudeGeometry(bodyShape(body), { depth, bevelEnabled: true, bevelSize: flare, bevelThickness: thick, bevelSegments: detail, curveSegments: curve }).translate(0, 0, -depth / 2);
     if (well) solid = withoutFront(solid, rim);
