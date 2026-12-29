@@ -3028,8 +3028,6 @@ function maestro(b, { bridge, low, front, metal, detail, step = 0.0105, arm: px 
     add(cylinder(0.002, 0.002, 0.0034, V(), 12).rotateZ(PI / 2).translate(x, Y(47.4), Z(12)), BRASS);
     for (const d of [-0.0008, 0.0008]) add(new THREE.TorusGeometry(0.0022, 0.0004, 5, 12).rotateY(PI / 2).translate(x + d, Y(47.4), Z(12)), darker(metal, 0.05));
   }
-  // 板バネの下の、灰色のフェルト
-  if (fine) for (const x of [left + 0.001, right - 0.001]) b.add(cylinder(0.0085, 0.0085, 0.0028, V(), 18).rotateX(PI / 2).translate(x, Y(47), Z(0.1)), '#77797d');
   // ふたの前の帯。ゆるく上る平らな面の後ろに、2段の筋が付く
   const band = [[58.9, 6.3], [59.5, 7.9], [73, 9.9], [73.5, 9], [74.6, 9.2], [75.1, 8.1], [76.4, 8.2], [76.9, 7], [76.9, 1], [75, 1], [74, 6.4], [60, 5.8]].map(([d, h]) => new THREE.Vector2(Y(d), Z(h)));
   add(new THREE.ExtrudeGeometry(new THREE.Shape(band), { depth: right - left, bevelEnabled: false }).rotateX(PI / 2).rotateZ(PI / 2).translate(left, 0, 0));
