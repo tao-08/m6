@@ -591,7 +591,7 @@ const GUITARS = [
       bridge: [-74.7, 14.7, 149.9, 19.8],
       posts: [[-44.6, 27.2], [45.8, 27.2]], // 駒の両端の高さ調整の輪
       bigsby: { // 揺らす弦留め（B6）。アームを外すと台形の弦留めになる
-        plate: 'M -25.1 317.4 L -23.8 307.7 L -44.6 167.2 L -43.1 157.1 L -32.1 156.1 L -27 165.7 L -14.7 172.7 L 1.9 175.4 L 17.5 173 L 31.3 166.8 L 37.7 156.1 L 48.7 156.5 L 47.2 167.2 L 22.1 307.7 L 21.2 317.4 Z',
+        plate: 'M -25.1 317.4 L -23.8 307.7 L -44.6 167.2 L -43.1 157.1 L -32.1 156.1 C -27.5 169 -13 175.4 2.5 175.4 C 18 175.4 33 169 37.7 156.1 L 48.7 156.5 L 47.2 167.2 L 22.1 307.7 L 21.2 317.4 Z',
         cut: 'M 0 228.3 L -4.2 225 L -30.3 182.2 L -27 178.9 L 1.3 196.2 L 30 179.3 L 31.3 183.3 L 4.3 225 Z',
         hinge: [[-20.7, 313.0], [17.5, 313.0]],
         boss: [[-39.8, 145.5], [45.0, 146.2]],
@@ -2740,14 +2740,16 @@ function detailedBridge(b, kind, c, p, at) {
   }
   if (kind === 'bar') { // バーブリッジ。グレッチは黒い木の台とギザギザの丸い板の上に、溝を切った丸い棒が1本
     const w = at.width || span + 0.028;
-    const half = w / 2 + 0.024; // 台は棒より長い。真上からは長方形で、両端は斜めに下がり、中ほどの下が切り欠いてある
-    const wood = outline([[-half, 0], [-half * 0.6, 0], [-half * 0.5, 0.002], [half * 0.5, 0.002], [half * 0.6, 0], [half, 0], [half, 0.0016], [half * 0.74, 0.0055], [-half * 0.74, 0.0055], [-half, 0.0016]], false);
-    if (c?.bigsby) b.add(new THREE.ExtrudeGeometry(wood, { depth: 0.018, bevelEnabled: false }).rotateX(PI / 2).translate(0, y + 0.009, f), '#241a19', { finish: 'matte' });
+    const half = w / 2 + 0.024; // 台は棒より長い。真上からは長方形、横からは両端の薄い所から反った弧で高くなる山の形。中ほどの下は切り欠く
+    const base = c?.bigsby ? 0.0078 : 0;
+    const wood = new THREE.Shape().moveTo(-half, 0).lineTo(-half * 0.6, 0).lineTo(-half * 0.56, 0.0022).lineTo(half * 0.56, 0.0022).lineTo(half * 0.6, 0).lineTo(half, 0).lineTo(half, 0.0012)
+      .quadraticCurveTo(half * 0.8, 0.0018, half * 0.66, base).lineTo(-half * 0.66, base).quadraticCurveTo(-half * 0.8, 0.0018, -half, 0.0012).closePath();
+    if (base) b.add(new THREE.ExtrudeGeometry(wood, { depth: 0.018, bevelEnabled: false, curveSegments: 12 }).rotateX(PI / 2).translate(0, y + 0.009, f), '#241a19', { finish: 'matte' });
     for (const side of [-1, 1]) {
       const x = side * w / 2;
-      t.stud(0.0082, x, y, f + (c?.bigsby ? 0.0055 : 0), f + 0.0085, metal, 24); // 高さを合わせる丸い板
-      for (let k = 0; k < 24; k++) t.dot(0.0006, x + Math.cos(k * PI / 12) * 0.0075, y + Math.sin(k * PI / 12) * 0.0075, f + 0.0087, t.dim(0.45));
-      t.stud(0.0044, x, y, f + 0.0085, f + 0.018, metal);
+      t.stud(0.0082, x, y, f + base, f + base + 0.0028, metal, 24); // 高さを合わせる丸い板
+      for (let k = 0; k < 24; k++) t.dot(0.0006, x + Math.cos(k * PI / 12) * 0.0075, y + Math.sin(k * PI / 12) * 0.0075, f + base + 0.003, t.dim(0.45));
+      t.stud(0.0044, x, y, f + base + 0.0028, f + 0.018, metal);
       t.add(sphere(V(x, y, f + 0.018), 0.0048, 0.0048, 0.0048, 16, 10));
       t.stud(0.0019, x, y, f + 0.022, f + 0.0245, t.dim(0.1), 10); // 上に出たネジ
     }
@@ -2848,53 +2850,111 @@ function drawArm(b, line, metal, tip, detail) {
   b.add(sphere(to, ...Array(3).fill(tip ? 0.0047 : 0.0031), 10, 8), tip || metal);
 }
 const FENDER_SHAPES = [0, 1, 3]; // gtShape。短いビグスビーを付ける形。ほかは蝶番のある長い形
+/** 2つの円 [x, y, 半径] を包む、丸みのある形 */
+function linkShape([x1, y1, r1], [x2, y2, r2]) {
+  const turn = Math.atan2(y2 - y1, x2 - x1);
+  const open = Math.acos((r1 - r2) / Math.hypot(x2 - x1, y2 - y1));
+  return new THREE.Shape().absarc(x1, y1, r1, turn + open, turn - open + PI * 2).absarc(x2, y2, r2, turn - open, turn + open).closePath();
+}
 /**
- * ビグスビー。弦の下の2本の軸を左右の台で支え、右の台からアームを出す。
+ * ビグスビーの軸まわり。写真の形: 角を丸めた筒の軸受けが左右にあり、右（高い弦の側）は前へ伸びてばねを受ける。
+ * ばねの上の板は軸の右の端とつながり、その上でアームが回る
+ * left・right = 軸受けの中心の x、y・z = 軸の位置、r・wide = 軸受けの半径と幅、pivot = アームの軸の [x, y]、armZ = アームの下の面の高さ
+ */
+function bigsbyShaft(b, { left, right, y, z, r, wide, bar, pivot: [px, py], front, armZ, pins, bright, metal, detail }) {
+  const add = (geo, hex = bright) => b.add(geo, hex, { finish: 'metal' });
+  const fine = detail > 2;
+  const round = fine ? 24 : 12;
+  const block = (shape, deep, at) => add(new THREE.ExtrudeGeometry(shape, { depth: deep, bevelEnabled: fine, bevelSize: 0.0008, bevelOffset: -0.0008, bevelThickness: 0.0008, bevelSegments: 2, curveSegments: fine ? 12 : 5 }).translate(0, 0, at));
+  const disk = (radius, z0, z1, hex) => add(cylinder(radius, radius, z1 - z0, V(), round).rotateX(PI / 2).translate(px, py, (z0 + z1) / 2), hex);
+  const soft = Math.min(0.0032, wide * 0.3); // 縁の丸み
+  const edge = [0, 0.5, 1].map((t) => [Math.sin(t * PI / 2) * soft, (1 - Math.cos(t * PI / 2)) * soft]);
+  const profile = [[0, -wide / 2], ...edge.map(([out, up]) => [r - soft + out, up - wide / 2]), ...edge.map(([out, up]) => [r - soft + out, wide / 2 - up]).reverse(), [0, wide / 2]].map((q) => new THREE.Vector2(...q));
+  const outer = right + wide / 2 + 0.0045; // 軸の右の端。ここでばねの上の板とつながる
+  for (const x of [left, right]) add(new THREE.LatheGeometry(profile, round).rotateZ(PI / 2).translate(x, y, z));
+  add(rod(V(left - wide / 2 - 0.0022, y, z), V(outer, y, z), bar, fine ? 18 : 10), darker(metal, 0.08));
+  if (detail > 1) add(cylinder(r * 0.62, r * 0.62, 0.0008, V(), round).rotateZ(PI / 2).translate(left - wide / 2 - 0.0002, y, z), darker(metal, 0.4)); // 軸を止める輪
+  if (detail > 1) for (const x of pins) add(rod(V(x, y - bar * 0.5, z + bar * 0.6), V(x, y - bar * 0.9, z + bar + 0.0032), 0.0009, 6), darker(metal, 0.35)); // 弦の玉を掛けるピン
+  // ばねの受け
+  const cup = z + 0.001;
+  block(linkShape([right, y, Math.min(wide / 2, 0.0058)], [px, py, 0.0088]), cup - front - 0.0085, front + 0.0085);
+  disk(0.0066, cup, cup + 0.0006, darker(metal, 0.45));
+  if (fine) for (let i = 0; i < 5; i++) add(new THREE.TorusGeometry(0.0062, 0.0011, 6, 18).translate(px, py, lerp(cup + 0.0012, armZ - 0.0062, i / 4)), darker(metal, 0.05));
+  else disk(0.0062, cup, armZ - 0.005, darker(metal, 0.2));
+  disk(0.003, cup, armZ, darker(metal, 0.3));
+  // ばねの上の板と、軸の端へ下りる板
+  block(linkShape([outer, y, 0.0045], [px, py, 0.0092]), 0.0048, armZ - 0.005);
+  add(new THREE.ExtrudeGeometry(linkShape([y, z, bar + 0.0018], [y, armZ - 0.0048, 0.0045]), { depth: 0.0045, bevelEnabled: false, curveSegments: fine ? 10 : 4 }).rotateX(PI / 2).rotateZ(PI / 2).translate(outer - 0.00225, 0, 0)); // [y, z] の形を x の向きに厚くする
+}
+/** アームの付け根の丸い頭 */
+function bigsbyCap(add, [px, py], z, metal) {
+  const disk = (r, z0, z1, hex) => add(cylinder(r, r, z1 - z0, V(), 24).rotateX(PI / 2).translate(px, py, (z0 + z1) / 2), hex);
+  disk(0.0098, z, z + 0.0052);
+  disk(0.0102, z - 0.0004, z + 0.0004, darker(metal, 0.4));
+  disk(0.0046, z + 0.0052, z + 0.0068, metal);
+}
+/**
+ * ビグスビー。左右の丸い軸受けで軸を支え、右の軸受けからアームを出す。前には弦を押さえる軸がある。
  * long = false は胴に載る短い形、true は胴の端の蝶番まで板が伸びる形。文字は入れず、黒い地だけ描く。戻り値は弦を留める軸と、弦を押さえる軸の高さ
  */
 function bigsby(b, { long, bridge, low, front, metal, detail, step = 0.0105 }) {
   const bright = FaceParts.mix(metal, '#ffffff', 0.3); // ピックガードと重なる所が見分けられるように、少し明るくする
   const add = (geo, hex = bright) => b.add(geo, hex, { finish: 'metal' });
+  const fine = detail > 2;
   const k = Math.min(1, Math.max(0.6, (bridge - low - 0.006) / (long ? 0.11 : 0.095))); // 胴の下の端が近い形は縦に詰める
   const Y = (dy) => bridge - dy * k; // dy = 駒から胴の端へ向かう距離
-  const shape = (pts) => new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
-  const slab = (pts, deep, z, hex) => add(new THREE.ExtrudeGeometry(shape(pts), { depth: deep, bevelEnabled: detail > 1, bevelSize: 0.0012, bevelThickness: 0.0015, bevelSegments: 2 }).translate(0, 0, z), hex);
-  const disk = (r, h, x, y, z, hex) => add(cylinder(r, r, h, V(), 16).rotateX(PI / 2).translate(x, y, z), hex);
-  const W = 0.052; // 左右の台の中心
-  for (const s of [-1, 1]) slab([[s * 0.044, Y(0.022)], [s * 0.061, Y(0.022)], [s * 0.063, Y(0.07)], [s * 0.044, Y(0.07)]], 0.02, front + 0.004);
-  add(rod(V(-W, Y(0.034), front + 0.024), V(W, Y(0.034), front + 0.024), 0.0075, 14)); // 弦を押さえる軸
-  add(rod(V(-W, Y(0.059), front + 0.018), V(W, Y(0.059), front + 0.018), 0.0062, 14)); // 弦を留める軸
-  for (let i = 0; detail > 1 && i < 6; i++) disk(0.0022, 0.004, (i - 2.5) * step, Y(0.059), front + 0.0245, darker(metal, 0.35));
-  for (const s of [-1, 1]) disk(0.005, 0.005, s * W, Y(0.034), front + 0.0265);
-  const black = '#1b1b1f';
-  if (long) {
-    const tail = low + 0.022; // 蝶番の位置
-    const top = Y(0.066);
-    const at = (t) => lerp(top, tail, t);
-    for (const s of [-1, 1]) slab([[s * 0.043, top], [s * 0.063, top], [s * 0.046, at(0.35)], [s * 0.026, at(1)], [s * 0.012, at(1)], [s * 0.024, at(0.45)]], 0.005, front + 0.004);
-    add(flat(shape([[-0.043, top - 0.004], [0.043, top - 0.004], [0.024, at(0.45)], [0.013, at(0.97)], [-0.013, at(0.97)], [-0.024, at(0.45)]]), front + 0.0075), black);
-    add(rod(V(-0.028, tail - 0.004, front + 0.008), V(0.028, tail - 0.004, front + 0.008), 0.0055, 10)); // 蝶番
-    slab([[-0.024, tail - 0.008], [0.024, tail - 0.008], [0.016, low + 0.003], [-0.016, low + 0.003]], 0.004, front + 0.003);
-  } else {
-    slab([[-0.063, Y(0.068)], [-0.044, Y(0.068)], [-0.026, Y(0.076)], [0.026, Y(0.076)], [0.044, Y(0.068)], [0.063, Y(0.068)], [0.056, Y(0.084)], [0.036, Y(0.095)], [-0.036, Y(0.095)], [-0.056, Y(0.084)]], 0.006, front + 0.004);
-    add(flat(shape([[-0.038, Y(0.08)], [0.038, Y(0.08)], [0.044, Y(0.084)], [0.032, Y(0.091)], [-0.032, Y(0.091)], [-0.044, Y(0.084)]]), front + 0.012), black);
-    if (detail > 1) for (const s of [-1, 1]) disk(0.0036, 0.004, s * 0.052, Y(0.078), front + 0.011, darker(metal, 0.3));
+  const cast = (shape, deep, z, hex) => add(new THREE.ExtrudeGeometry(shape, { depth: deep, bevelEnabled: detail > 1, bevelSize: 0.0012, bevelOffset: -0.0012, bevelThickness: 0.0015, bevelSegments: 2, curveSegments: fine ? 14 : 5 }).translate(0, 0, z), hex);
+  const slab = (pts, deep, z, hex) => cast(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), deep, z, hex);
+  const badge = (shape, z) => b.add(new THREE.ShapeGeometry(shape, fine ? 10 : 4).translate(0, 0, z), '#1b1b1f');
+  const screw = (x, y, z) => { if (detail > 1) slotScrew(b, x, y, z, 0.0028, darker(metal, 0.15), x * 40 + y * 90); };
+  const [press, shaft] = [Y(0.034), Y(0.059)];
+  const pivot = [0.062, Y(0.032)];
+  const [W, wide, R] = [0.0505, 0.0125, 0.0108];
+  bigsbyShaft(b, { left: -W, right: W, y: shaft, z: front + 0.018, r: R, wide, bar: 0.0062, pivot, front, armZ: front + 0.04, pins: Array.from({ length: 6 }, (_, i) => (i - 2.5) * step), bright, metal, detail });
+  // 弦を押さえる軸と、軸受けから前へ伸びてそれを支える腕
+  for (const s of [-1, 1]) add(new THREE.ExtrudeGeometry(linkShape([shaft, front + 0.018, 0.0082], [press, front + 0.024, 0.0078]), { depth: 0.0066, bevelEnabled: fine, bevelSize: 0.001, bevelOffset: -0.001, bevelThickness: 0.001, bevelSegments: 2, curveSegments: fine ? 12 : 5 }).rotateX(PI / 2).rotateZ(PI / 2).translate(s * 0.048 - 0.0033, 0, 0));
+  add(rod(V(-0.0525, press, front + 0.024), V(0.0525, press, front + 0.024), 0.0062, fine ? 18 : 12), darker(metal, 0.05));
+  if (long) { // 蝶番へ向かって細くなる板。軸の側の縁は U の字にくぼむ
+    const hinge = low + 0.019;
+    const deep = shaft - hinge;
+    const dip = Math.min(0.021, deep * 0.34);
+    const at = (t) => hinge + deep * t;
+    cast(new THREE.Shape().moveTo(0.019, hinge).bezierCurveTo(0.026, at(0.42), 0.047, at(0.6), 0.0565, shaft - 0.001).lineTo(0.0445, shaft - 0.001)
+      .bezierCurveTo(0.043, shaft - dip * 0.8, 0.026, shaft - dip, 0, shaft - dip).bezierCurveTo(-0.026, shaft - dip, -0.043, shaft - dip * 0.8, -0.0445, shaft - 0.001)
+      .lineTo(-0.0565, shaft - 0.001).bezierCurveTo(-0.047, at(0.6), -0.026, at(0.42), -0.019, hinge).closePath(), 0.0055, front + 0.0045);
+    const [top, bottom] = [shaft - dip - 0.0055, hinge + Math.min(0.009, deep * 0.16)];
+    const tall = top - bottom;
+    if (tall > 0.008) badge(new THREE.Shape().moveTo(0, bottom).bezierCurveTo(0.011, bottom, 0.0135, bottom + tall * 0.12, 0.016, bottom + tall * 0.42).bezierCurveTo(0.019, bottom + tall * 0.68, 0.032, top - 0.001, 0.0265, top).quadraticCurveTo(0, top - 0.0035, -0.0265, top)
+      .bezierCurveTo(-0.032, top - 0.001, -0.019, bottom + tall * 0.68, -0.016, bottom + tall * 0.42).bezierCurveTo(-0.0135, bottom + tall * 0.12, -0.011, bottom, 0, bottom), front + 0.0118);
+    // 蝶番: 板とつながる中ほどと、胴に留める側の両端
+    const pin = (x0, x1, r, hex) => add(rod(V(x0, hinge - 0.002, front + 0.0075), V(x1, hinge - 0.002, front + 0.0075), r, fine ? 16 : 10), hex);
+    pin(-0.0125, 0.0125, 0.0052);
+    for (const s of [-1, 1]) pin(s * 0.0132, s * 0.0235, 0.0052);
+    pin(-0.0245, 0.0245, 0.0026, darker(metal, 0.35));
+    const foot = low + 0.002;
+    cast(new THREE.Shape().moveTo(-0.0235, hinge - 0.003).lineTo(0.0235, hinge - 0.003).quadraticCurveTo(0.018, foot, 0.009, foot).lineTo(-0.009, foot).quadraticCurveTo(-0.018, foot, -0.0235, hinge - 0.003), 0.0025, front + 0.0025);
+    for (const s of [-1, 1]) screw(s * 0.0125, (hinge + foot) / 2 - 0.001, front + 0.0068);
+  } else { // 胴に載る馬蹄形の板
+    const end = Y(0.097);
+    const deep = shaft - end;
+    cast(new THREE.Shape().moveTo(0.0565, shaft).bezierCurveTo(0.0635, shaft - deep * 0.45, 0.049, end, 0.026, end).lineTo(-0.026, end).bezierCurveTo(-0.049, end, -0.0635, shaft - deep * 0.45, -0.0565, shaft)
+      .lineTo(-0.0445, shaft).bezierCurveTo(-0.041, shaft - deep * 0.34, -0.03, shaft - deep * 0.4, 0, shaft - deep * 0.4).bezierCurveTo(0.03, shaft - deep * 0.4, 0.041, shaft - deep * 0.34, 0.0445, shaft).closePath(), 0.0055, front + 0.0045);
+    const [top, bottom] = [shaft - deep * 0.53, end + deep * 0.13];
+    badge(new THREE.Shape().moveTo(-0.03, top).lineTo(0.03, top).bezierCurveTo(0.038, top, 0.035, bottom, 0.024, bottom).lineTo(-0.024, bottom).bezierCurveTo(-0.035, bottom, -0.038, top, -0.03, top), front + 0.0118);
+    for (const s of [-1, 1]) screw(s * 0.0465, shaft - deep * 0.52, front + 0.0118);
   }
-  // アーム: ばねの上の丸い軸から、ネックの側へ反って伸びる平たい棒
-  const [px, py] = [0.06, Y(0.034)];
-  for (let i = 0; detail > 1 && i < 3; i++) disk(0.0085, 0.0028, px, py, front + 0.027 + i * 0.004, darker(metal, 0.2)); // ばね
-  disk(0.006, 0.02, px, py, front + 0.03);
-  const line = [[0, -0.004, 0.0095], [0.014, 0.012, 0.0075], [0.028, 0.034, 0.0055], [0.037, 0.062, 0.0048], [0.039, 0.09, 0.0052], [0.034, 0.112, 0.0068], [0.031, 0.122, 0.004]];
-  const side = (s) => line.map(([x, y, half], i) => {
-    const [ax, ay] = line[Math.max(0, i - 1)];
-    const [bx, by] = line[Math.min(line.length - 1, i + 1)];
-    const len = Math.hypot(bx - ax, by - ay);
-    return [px + x - s * half * (by - ay) / len, py + y + s * half * (bx - ax) / len];
+  // アーム: 丸い頭から、ネックの側へ反って伸びる平たい棒
+  const [px, py] = pivot;
+  const curve = new THREE.CatmullRomCurve3([[0, -0.004, 0.0088], [0.014, 0.012, 0.0072], [0.028, 0.034, 0.0055], [0.037, 0.062, 0.0048], [0.039, 0.09, 0.0052], [0.034, 0.112, 0.0062], [0.031, 0.122, 0.0045]].map((q) => V(...q))); // z は幅の半分
+  const line = curve.getPoints(fine ? 28 : 10);
+  const side = (s) => line.map(({ x, y, z: half }, i) => {
+    const [from, to] = [line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)]];
+    const len = Math.hypot(to.x - from.x, to.y - from.y);
+    return [px + x - s * half * (to.y - from.y) / len, py + y + s * half * (to.x - from.x) / len];
   });
-  slab([...side(-1), ...side(1).reverse()], 0.003, front + 0.04);
-  disk(0.0105, 0.005, px, py, front + 0.044);
-  disk(0.005, 0.004, px, py, front + 0.048, metal);
-  return [Y(0.059), Y(0.034)];
+  slab([...side(-1), ...side(1).reverse()], 0.003, front + 0.0408);
+  bigsbyCap(add, pivot, front + 0.0405, metal);
+  return [shaft, press];
 }
 
 /*
@@ -3439,14 +3499,20 @@ function stringed(p, bass, detail = 1) {
         add(new THREE.ExtrudeGeometry(shape, { depth: deep, bevelEnabled: detail > 1, bevelSize: 0.0008, bevelThickness: 0.0012, bevelSegments: 1 }).translate(0, 0, z));
       };
       plate(g.plate, 0.005, front + 0.005, g.cut);
-      add(rod(at(g.hinge[0], front + 0.006), at(g.hinge[1], front + 0.006), 0.0045, 8));
-      for (const q of g.hinge) add(cylinder(0.0065, 0.0065, 0.014, at(q, front + 0.006), 10));
-      for (const q of g.boss) add(box(hw ? 0.012 : 0.017, 0.023, 0.028, at(q, front + 0.015).add(V(hw ? Math.sign(q[0]) * 0.0025 : 0, 0, 0)))); // 寄って見るときは、端の弦に触れないよう細くする
-      add(rod(at(g.bar[0], front + 0.02), at(g.bar[1], front + 0.02), 0.0058, 12));
-      add(rod(at(g.boss[1], front + 0.02), at(g.pivot, front + 0.02), 0.006, 8)); // 腕の付け根の受け
-      add(cylinder(0.0105, 0.0105, 0.022, V(), 16).rotateX(PI / 2).translate(g.pivot[0] * u, -g.pivot[1] * u, front + 0.031));
-      add(circle(0.0055, g.pivot[0] * u, -g.pivot[1] * u, front + 0.0425, 12), metal);
-      plate(g.arm, 0.0045, front + 0.035);
+      const [[x0, y0], [x1]] = g.hinge.map(([x, y]) => [x * u, -y * u]);
+      const pin = (from, to, r, hex) => add(rod(V(from, y0, front + 0.0075), V(to, y0, front + 0.0075), r, detail > 2 ? 16 : 8), hex);
+      pin(x0 + 0.0052, x1 - 0.0052, 0.0052); // 蝶番
+      pin(x0 - 0.0045, x0 + 0.0045, 0.0052);
+      pin(x1 - 0.0045, x1 + 0.0045, 0.0052);
+      pin(x0 - 0.0055, x1 + 0.0055, 0.0026, darker(metal, 0.35));
+      const pivot = [g.pivot[0] * u + 0.0045, -g.pivot[1] * u + 0.002];
+      const [left, right] = g.boss.map(([x]) => x * u + Math.sign(x) * 0.0028); // 端の弦に触れないよう、少し外へ
+      const spread = spacing * (count - 1);
+      bigsbyShaft(b, { left, right, y: -g.bar[0][1] * u, z: front + 0.02, r: 0.0104, wide: 0.0112, bar: 0.0058, pivot, front, armZ: front + 0.037, pins: Array.from({ length: 6 }, (_, i) => (i / 5 - 0.5) * spread), bright, metal, detail });
+      const loop = curveShape(g.arm, c.scale).getPoints(1).slice(0, -1).map((v) => V(v.x + 0.0045, v.y + 0.002, 0));
+      const smooth = new THREE.CatmullRomCurve3(loop, true).getPoints(detail > 2 ? 60 : 24).slice(0, -1);
+      add(new THREE.ExtrudeGeometry(new THREE.Shape(smooth.map((v) => new THREE.Vector2(v.x, v.y))), { depth: 0.003, bevelEnabled: detail > 1, bevelSize: 0.0008, bevelThickness: 0.0012, bevelSegments: 2 }).translate(0, 0, front + 0.0385));
+      bigsbyCap(add, pivot, front + 0.0378, metal);
       return -g.bar[0][1] * u;
     } else {
       const end = bridge - 0.045;
