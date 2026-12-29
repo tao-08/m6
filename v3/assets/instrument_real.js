@@ -10,15 +10,18 @@ import { MARBLE_KINDS, surface } from './instrument_surface.js';
 
 /** 質感ごとの [粗さ, 金属らしさ] */
 const FINISHES = { body: [0.72, 0], metal: [0.2, 1], wood: [0.6, 0], plastic: [0.38, 0], matte: [1, 0], guard: [0.38, 0] };
-const GLOSS = 0.04; // 胴の光沢がオンのときの粗さ
+const GLOSS = 0.07; // 胴の光沢がオンのときの粗さ
+const SHINE = 0.22; // 塗装に映る細長い照明の明るさ。金具に対する割合
+/** メタリック塗装。下の金属の粒は鈍く光り、上のクリアがくっきり映す */
+const METALLIC = { metalness: 0.35, roughness: 0.4, clearcoatRoughness: 0.08 };
 
 /** 映り込む部屋の明るさ。上ほど明るい壁に、斜めの細長い照明 [中心, 太さの半分, 明るさ] を並べる */
 const STRIPS = [[-0.37, 0.022, 9], [-0.315, 0.004, 7], [0.2, 0.02, 7], [0.6, 0.03, 6], [-0.75, 0.03, 6]];
-function brightness({ x, y, z }) {
+function brightness({ x, y, z }, strip = 1) {
   let v = 0.06 + 0.4 * ((y + 1) / 2) ** 1.5;
   if (y > 0.75) v += 1.5 * THREE.MathUtils.smoothstep(y, 0.75, 0.9);
   const across = x + y * 0.4;
-  for (const [at, half, power] of STRIPS) v += power * (1 - THREE.MathUtils.smoothstep(Math.abs(across - at), half, half + 0.01)) * (z > 0 ? 1 : 0.4);
+  for (const [at, half, power] of STRIPS) v += strip * power * (1 - THREE.MathUtils.smoothstep(Math.abs(across - at), half, half + 0.01)) * (z > 0 ? 1 : 0.4);
   return v;
 }
 /** 金属が映す部屋。平らな金具でも明暗の帯が出るように、正面にも細かい濃淡を付ける */
@@ -42,6 +45,7 @@ export function createReal(renderer, stickers) {
   };
   const environment = capture(studio());
   const metalRoom = capture(studio(forMetal));
+  const paintRoom = capture(studio((v) => brightness(v, SHINE)));
   pmrem.dispose();
 
   const materials = {};
@@ -49,23 +53,31 @@ export function createReal(renderer, stickers) {
     const params = { vertexColors: true, side: THREE.DoubleSide, roughness, metalness };
     materials[name] = new THREE.MeshStandardMaterial(params);
   }
+  materials.body.envMap = paintRoom;
   materials.metal.envMap = metalRoom;
   for (const name of ['body', 'guard']) surface(materials[name], {}, stickers);
   // 透明アクリル。下の胴が透ける
   materials['guard:18'] = new THREE.MeshPhysicalMaterial({ color: '#eef6fa', side: THREE.FrontSide, roughness: 0.05, transparent: true, opacity: 0.22, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.03 });
   let bodyRoughness = FINISHES.body[0];
+  let glossy = true;
+  let intensity = 1;
   /** 質感の名前から材質を返す。木目の付いたものは初めて使うときに作る */
   const materialOf = (name) => {
     if (materials[name]) return materials[name];
     const [base, spec] = name.split(':');
     const [roughness, metalness] = FINISHES[base];
-    const made = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: base === 'body' ? bodyRoughness : roughness, metalness });
+    const params = { vertexColors: true, side: THREE.DoubleSide, roughness, metalness };
     if (base === 'guard') {
-      Object.assign(made, { roughness: 0.14, metalness: 0.12 });
-      return materials[name] = surface(made, { marble: MARBLE_KINDS[spec] }, stickers);
+      Object.assign(params, { roughness: 0.14, metalness: 0.12 });
+      return materials[name] = surface(new THREE.MeshStandardMaterial(params), { marble: MARBLE_KINDS[spec] }, stickers);
     }
-    const [kind, depth, age, stain] = spec.split('-').map(Number);
-    return materials[name] = surface(made, { kind, depth, age, stain }, stickers);
+    const [kind, depth, age, stain, metallic] = spec.split('-').map(Number);
+    const made = metallic ? new THREE.MeshPhysicalMaterial({ ...params, ...METALLIC, clearcoat: glossy ? 1 : 0 }) : new THREE.MeshStandardMaterial(params);
+    if (base === 'body') {
+      Object.assign(made, { envMap: paintRoom, envMapIntensity: intensity * 1.15 });
+      if (!metallic) made.roughness = bodyRoughness;
+    }
+    return materials[name] = surface(made, { kind, depth, age, stain, metallic }, stickers);
   };
   const lamp = new THREE.DirectionalLight('#fff6ea', 1);
   lamp.position.set(1.6, 2.4, 3.2);
@@ -83,9 +95,17 @@ export function createReal(renderer, stickers) {
     /** gloss = 胴の光沢、light = 照明 */
     set(scene, { gloss, light }) {
       bodyRoughness = gloss ? GLOSS : FINISHES.body[0];
-      for (const [name, m] of Object.entries(materials)) if (name.startsWith('body')) m.roughness = bodyRoughness;
+      glossy = gloss;
+      intensity = light ? 0.75 : 0.4;
+      const paint = intensity * 1.15; // 照明の帯を暗くした分、塗装の明るさを戻す
+      for (const [name, m] of Object.entries(materials)) {
+        if (!name.startsWith('body')) continue;
+        m.envMapIntensity = paint; // 自分の映り込み先を持つので、scene の明るさは届かない
+        if (m.isMeshPhysicalMaterial) m.clearcoat = gloss ? 1 : 0;
+        else m.roughness = bodyRoughness;
+      }
       lamp.intensity = light ? 1.35 : 0;
-      scene.environmentIntensity = light ? 0.75 : 0.4;
+      scene.environmentIntensity = intensity;
       materials.metal.envMapIntensity = light ? 1 : 0.6;
     },
   };

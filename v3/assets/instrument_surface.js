@@ -306,12 +306,12 @@ export const STICKER_AREA = { x: 0, y: 0, size: 0.6 };
  * 材質に、木目・加工・マーブル模様・ステッカーを描き足す。面は増やさない。
  * kind・depth = 木目の種類と濃さ、age = 加工、marble = ピックガードの模様、stain = 藍染め、stickers = { front, back }（uniform）
  */
-export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, stain = 0 }, stickers) {
+export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, stain = 0, metallic = 0 }, stickers) {
   const glitter = age === 5 ? 1 : 0; // 「ラメ」は加工の1つとして選ぶが、使い込んだ加工とは別に描く
   if (glitter) age = 0;
-  const key = `${material.type}-${kind}-${depth}-${age}-${marble}-${stain}-${glitter}`;
+  const key = `${material.type}-${kind}-${depth}-${age}-${marble}-${stain}-${glitter}-${metallic}`;
   material.customProgramCacheKey = () => key;
-  Object.assign(material.defines ??= {}, { GRAIN_KIND: kind, GRAIN_DEPTH: window.FaceParts.GRAIN_DEPTHS[depth].toFixed(2), AGE_KIND: age, MARBLE_KIND: marble, STAIN_KIND: stain, GLITTER: glitter });
+  Object.assign(material.defines ??= {}, { GRAIN_KIND: kind, GRAIN_DEPTH: window.FaceParts.GRAIN_DEPTHS[depth].toFixed(2), AGE_KIND: age, MARBLE_KIND: marble, STAIN_KIND: stain, GLITTER: glitter, METALLIC: metallic });
   const { x, y, size } = STICKER_AREA;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.stickerFront = stickers.front;
@@ -358,6 +358,20 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
 #elif GRAIN_KIND > 0
   float pale = 1.0 - 0.5 * smoothstep(0.55, 0.8, dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))); // 白のような明るい塗装は弱くする
   diffuseColor.rgb *= pow(vec3(max(0.1, 1.0 - (1.0 - grain(vWood)) * GRAIN_DEPTH * pale)), vec3(1.0, 1.25, 1.5));
+#endif
+#if METALLIC > 0
+  {
+    // 正面から見える所は明るく、回り込む所は深く沈む。細かい金属の粒は、引いた絵では消える
+    float facing = clamp(dot(face, look), 0.0, 1.0);
+    vec2 grit = (vWood.xy + vWood.z * 0.7) * 1000.0;
+    float seed = gHash(floor(grit)), near = 1.0 - smoothstep(0.7, 2.2, max(fwidth(grit.x), fwidth(grit.y)));
+    float spark = step(0.82, seed) * (0.5 + 0.5 * sin(seed * 90.0 + (look.x + look.y * 1.3) * 30.0));
+    diffuseColor.rgb *= mix(0.55, 1.4, facing * facing) * (1.0 + (seed - 0.5) * 0.5 * near);
+    // 胴の丸みに沿った、にじんだ照り。見る向きで動く
+    float band = (vWood.x * 0.8 + vWood.y * 0.6) + 0.07 - look.x * 0.14 - look.y * 0.1;
+    diffuseColor.rgb += (diffuseColor.rgb * 1.3 + 0.012) * exp(-band * band / 0.0028);
+    diffuseColor.rgb += (diffuseColor.rgb + 0.03) * spark * 0.8 * near;
+  }
 #endif
 #if GLITTER > 0
   vec2 flakes = glitter(vWood, look);
@@ -418,8 +432,8 @@ export function toonSkins(base, stickers) {
     if (name === 'guard:18') return Object.assign(base.clone(), { side: THREE.FrontSide, transparent: true, opacity: 0.45, depthWrite: false });
     if (part === 'guard') return surface(base.clone(), { marble: MARBLE_KINDS[spec] ?? 0 }, stickers);
     if (part === 'body' || spec) {
-      const [kind, depth, age, stain] = (spec || '0-1-0').split('-').map(Number);
-      return surface(base.clone(), { kind, depth, age, stain }, stickers);
+      const [kind, depth, age, stain, metallic] = (spec || '0-1-0').split('-').map(Number);
+      return surface(base.clone(), { kind, depth, age, stain, metallic }, stickers);
     }
     return base;
   };
