@@ -622,6 +622,7 @@ function instrumentGroups() {
     groups: [
       { type: 'thumbs', key: `${pre}Grain`, title: '木目', frame: `thing:${pre}`, close: true, only: GRAIN_ORDER, names: GRAIN_ORDER.map((i) => GRAIN_NAMES[i]) },
       edit.parts[`${pre}Grain`] && { type: 'thumbs', key: `${pre}GrainDepth`, title: '木目の濃さ', frame: `thing:${pre}`, close: true, only: [0, 1, 2], names: GRAIN_DEPTH_NAMES },
+      ...(edit.parts[`${pre}Grain`] ? [toggle('GrainBody', 'ボディの木目'), toggle('GrainHead', 'ヘッドの木目')] : []),
       { type: 'thumbs', key: `${pre}Guard`, title: 'ピックガード', frame: `thing:${pre}`, close: true, ...(fullGuard ? { only: [0, 2], names: ['なし', 'あり'] } : {}) },
       { ...colors(`${pre}GuardColor`, 'ピックガードの色', PICKGUARD_COLORS), names: PICKGUARD_NAMES, order: PICKGUARD_ORDER, close: true },
       { ...colors(`${pre}Neck`, '指板', NECK_SWATCHES), names: NECK_NAMES },
@@ -631,7 +632,7 @@ function instrumentGroups() {
       { ...colors(`${pre}Head`, 'ヘッド', heads.list), names: heads.names, order: heads.order },
       // 「なし」の見本は斜めの線
       { ...colors(`${pre}Bind`, 'バインディング', ['linear-gradient(45deg, #fff 45%, #d13f3c 45% 55%, #fff 55%)', '#ffffff', '#f1e3bd', '#1b1b20']), names: ['なし', '白', 'クリーム', '黒'], close: true },
-      toggle('BindHead', 'ヘッドのバインディング'),
+      ...(edit.parts[`${pre}Bind`] ? [toggle('BindBody', 'ボディのバインディング'), toggle('BindHead', 'ヘッドのバインディング')] : []),
       { ...colors(`${pre}Metal`, 'パーツの色', METALS.map((m) => m[0])), names: METALS.map((m) => m[1]), close: true },
       toggle('Line', 'ライン'), toggle('FHole', 'f字孔'), pre === 'gt' && toggle('Arm', edit.parts.gtShape === 12 ? 'ビグスビー' : 'アーム'),
     ].filter(Boolean),

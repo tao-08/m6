@@ -8,7 +8,7 @@ import * as THREE from './toon/vendor/three.module.js';
 
 /*
  * 木目。頂点を増やさず、材質が楽器の中の位置から描く。質感の名前の「:種類-濃さ-加工」は gtGrain・gtGrainDepth・gtAge の番号
- * 1 虎杢, 2 柾目, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢。s = 木の幅の向き（側面は厚みで続ける）、y = ネックの向き。単位は m
+ * 1 虎杢, 2 柾目, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢, 10 白縞虎杢。s = 木の幅の向き（側面は厚みで続ける）、y = ネックの向き。単位は m
  */
 const GRAIN = `
 float gHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -79,6 +79,16 @@ float dyed(vec3 p, float tilt) {
   float crease = 1.0 - abs(sin(3.1416 * a + tilt * 1.6));
   float where = smoothstep(0.25, 0.65, gCloud(vec2(p.x * 30.0 + 4.0, y * 24.0)));
   return 0.9 - 0.6 * crease * where - 0.4 * smoothstep(0.35, 0.7, gCloud(vec2(p.x * 11.0, y * 7.0))) - 0.16 * gNoise(vec2(p.x * 300.0, y * 26.0));
+#elif GRAIN_KIND == 10
+  // 胴を横切る細い縞。ほぼ平行な筋が細かく並び、1本ずつ明るさと切れ方が違う。地は中ほどの明るさで、明るい筋は白っぽい。中央で鏡写し
+  float along = y + x * 0.1 + 0.003 * gNoise(vec2(x * 22.0, y * 12.0)) + tilt * 0.0022;
+  float at = along * 112.0 + 1.3 * gNoise(vec2(along * 70.0, x * 7.0));
+  float n = floor(at), wave = sin(6.2832 * at);
+  float pale = smoothstep(0.25, 0.95, wave) * smoothstep(0.3, 0.72, gNoise(vec2(n * 7.31, x * 24.0)));
+  float deep = smoothstep(0.1, 0.95, -wave) * smoothstep(0.2, 0.7, gNoise(vec2(n * 3.17 + 40.0, x * 19.0)));
+  float thin = gNoise(vec2(along * 330.0 + 31.0, x * 28.0)) - 0.5;
+  float light = 0.4 + 0.62 * pale - 0.4 * deep + 0.24 * thin - 0.1 * gNoise(vec2(p.x * 330.0, y * 26.0));
+  return clamp(mix(light, 0.45, smoothstep(0.45, 1.0, fwidth(y * 112.0))), 0.0, 1.0); // 遠くでは平均の濃さ
 #elif GRAIN_KIND == 8
   float blot = gCloud(vec2(p.x * 24.0 + 1.6 * gNoise(vec2(p.x * 40.0, y * 50.0)), y * 40.0 + 1.6 * gNoise(vec2(p.x * 45.0 + 8.0, y * 60.0))) + tilt * 0.12);
   float streak = gCloud(vec2(p.x * 26.0, y * 150.0)), fibre = gNoise(vec2(p.x * 260.0, y * 18.0));
@@ -195,10 +205,10 @@ vec2 ageWorn(vec3 p, vec3 n) {
   float z = abs(n.z), rough = gCloud(p.xy * 26.0 + p.z * 40.0), fine = gCloud(p.xy * 130.0 + p.z * 90.0);
   float corner = smoothstep(0.12, 0.45, z) * (1.0 - smoothstep(0.8, 0.985, z));
   vec2 c = floor(p.xy * 34.0), f = fract(p.xy * 34.0);
-  float dent = step(AGE_KIND == 2 ? 0.9 : AGE_KIND == 3 ? 0.84 : 0.6, gHash(c + 3.0)) * step(0.9, z) * (1.0 - smoothstep(AGE_KIND == 2 ? 0.05 : 0.01, AGE_KIND == 2 ? 0.16 : 0.11, length((f - 0.3 - 0.4 * vec2(gHash(c + 5.0), gHash(c + 8.0))) * vec2(1.0, 0.5 + gHash(c + 1.0))) + (AGE_KIND == 2 ? 0.12 : 0.4) * (fine - 0.5)));
+  float dent = step(AGE_KIND == 2 ? 0.78 : AGE_KIND == 3 ? 0.84 : 0.6, gHash(c + 3.0)) * step(0.9, z) * (1.0 - smoothstep(AGE_KIND == 2 ? 0.05 : 0.01, AGE_KIND == 2 ? 0.16 : 0.11, length((f - 0.3 - 0.4 * vec2(gHash(c + 5.0), gHash(c + 8.0))) * vec2(1.0, 0.5 + gHash(c + 1.0))) + (AGE_KIND == 2 ? 0.12 : 0.4) * (fine - 0.5)));
 #if AGE_KIND == 2
   float v = corner * 0.5 + (rough - 0.5) * 0.95 + (fine - 0.5) * 0.3;
-  return vec2(max(smoothstep(0.42, 0.47, v), dent), 0.0);
+  return vec2(max(smoothstep(0.25, 0.30, v), dent), 0.0);
 #else
   // 木の目に沿って縦に裂けた輪郭にする
   float tear = 0.022 * (gCloud(vec2(p.x * 75.0, p.y * 20.0) + p.z * 30.0) - 0.5) + 0.011 * (gCloud(vec2(p.x * 420.0, p.y * 60.0)) - 0.5) + 0.006 * (fine - 0.5);

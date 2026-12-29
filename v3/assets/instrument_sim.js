@@ -16,13 +16,15 @@ import { createStickers, SIZE } from './instrument_stickers.js';
 import {
   INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
   METALS, GUARD_SHAPE_NAMES, NECK_SWATCHES, NECK_NAMES, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, AGE_NAMES, AGE_ORDER,
-  BIND_SWATCHES, BIND_NAMES, KB_STAND_NAMES,
+  BIND_SWATCHES, BIND_NAMES, KB_STAND_NAMES, SHAPE_NAMES,
   instrumentColorSwatches, instrumentColorOrder,
 } from './face_instrument_meta.js';
 
 const FaceParts = window.FaceParts;
 const root = document.getElementById('isim');
 const stageEl = root.querySelector('[data-stage]');
+const slotEl = root.querySelector('[data-slot]');
+const foldBtn = root.querySelector('[data-act="fold"]');
 const tabsEl = root.querySelector('[data-tabs]');
 const panelEl = root.querySelector('[data-panel]');
 const resetBtn = root.querySelector('[data-act="reset"]');
@@ -70,6 +72,8 @@ let stickers = null;
 let dressToon = null; // デフォルメに柄とステッカーの材質を付ける
 const orbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
 const baseOrbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
+const target = new THREE.Vector3(); // カメラが見ている点。移動すると楽器の中心からずれる
+let targetFor = null; // target を動かした楽器の種類
 const thumbsCache = new Map();
 const favThumbs = new Map();
 const favSheet = document.getElementById('isim-fav-sheet');
@@ -121,6 +125,9 @@ function rebuildMesh() {
   holder.add(currentObj);
   baseOrbit.dist = Math.max(0.9, currentObj.userData.fit * 2.15);
   if (orbit.dist === 1.55) orbit.dist = baseOrbit.dist;
+  if (targetFor !== instrument) target.set(0, 0, 0); // 別の楽器にしたら中心に戻す
+  targetFor = instrument;
+  target.clampLength(0, panLimit());
   render();
 }
 
@@ -149,14 +156,34 @@ function placeCamera() {
     camera.updateProjectionMatrix();
   }
   const flat = Math.cos(orbit.pitch) * orbit.dist;
-  camera.position.set(Math.sin(orbit.yaw) * flat, Math.sin(orbit.pitch) * orbit.dist, Math.cos(orbit.yaw) * flat);
-  camera.lookAt(0, 0, 0);
+  camera.position.set(Math.sin(orbit.yaw) * flat, Math.sin(orbit.pitch) * orbit.dist, Math.cos(orbit.yaw) * flat).add(target);
+  camera.lookAt(target);
+}
+
+/** 見る点を動かせる範囲。楽器の端が画面の中央に来る程度まで */
+const panLimit = () => (currentObj ? currentObj.userData.fit * 0.6 : 0);
+
+/** 画面上の移動量（px）だけ、楽器が指について動くようにカメラを平行移動する */
+function pan(dx, dy) {
+  if (!camera) return;
+  camera.updateMatrix();
+  const perPx = 2 * orbit.dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / camera.zoom / Math.max(1, stageEl.clientHeight);
+  target.addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0), -dx * perPx)
+    .addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1), dy * perPx)
+    .clampLength(0, panLimit());
+}
+
+function resetView() {
+  Object.assign(orbit, baseOrbit);
+  target.set(0, 0, 0);
+  render();
 }
 
 function moved() {
   return Math.abs(orbit.yaw - baseOrbit.yaw) > 0.01
     || Math.abs(orbit.pitch - baseOrbit.pitch) > 0.01
-    || Math.abs(orbit.dist - baseOrbit.dist) > 0.05;
+    || Math.abs(orbit.dist - baseOrbit.dist) > 0.05
+    || target.length() > 0.01;
 }
 
 function render() {
@@ -183,13 +210,41 @@ function thumbUrl(kind, key, val) {
   if (key.endsWith('Shape') && FaceParts.SHAPE_DEFAULTS?.[kind]?.[val]) {
     for (const [n, v] of Object.entries(FaceParts.SHAPE_DEFAULTS[kind][val])) sample[kind + n] = v;
   }
-  const url = snapshot(kind, FaceParts.normalize(sample));
+  const url = snapshot(kind, FaceParts.normalize(sample), kind === 'kb' ? null : -Math.PI / 4);
   if (url) thumbsCache.set(id, url);
   return url;
 }
 
-/** 本体と同じ canvas に小さく描いて画像にする。呼んだあとは render() で本体を戻す */
-function snapshot(kind, p) {
+/** 木目の見本。今の色で塗った板に描く。黒や白では柄が見えないので木の色にする */
+function grainThumbUrl(key, val) {
+  if (!renderer) return null;
+  const depth = parts[`${key}Depth`];
+  const own = new THREE.Color(FaceParts.INSTRUMENT_COLORS[parts[`${instrument}Color`]]);
+  const { r, g, b } = own.clone().convertLinearToSRGB();
+  const bright = 0.299 * r + 0.587 * g + 0.114 * b;
+  const color = bright < 0.25 || bright > 0.75 ? new THREE.Color('#c98a4b') : own;
+  const id = `grain:${val}:${depth}:${color.getHexString()}`;
+  if (thumbsCache.has(id)) return thumbsCache.get(id);
+  const geometry = new THREE.PlaneGeometry(0.2, 0.2);
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(Array(4).fill(color.toArray()).flat(), 3));
+  geometry.addGroup(0, 6, 0);
+  geometry.userData.finishes = [`body:${val}-${depth}-0`];
+  const board = new THREE.Mesh(geometry);
+  dressToon(board);
+  const scene = new THREE.Scene().add(new THREE.HemisphereLight('#ffffff', '#b8b4c8', 1.2), board);
+  const light = new THREE.DirectionalLight('#fffaf0', 1.3);
+  light.position.set(1.5, 1.8, 2.5);
+  scene.add(light);
+  const camera = new THREE.PerspectiveCamera(20, 1, 0.05, 5);
+  camera.position.z = 0.1 / Math.tan(THREE.MathUtils.degToRad(10));
+  const url = shoot(scene, camera, 256);
+  geometry.dispose();
+  thumbsCache.set(id, url);
+  return url;
+}
+
+/** 本体と同じ canvas に小さく描いて画像にする。呼んだあとは render() で本体を戻す。tilt を渡すと、傾けて枠いっぱいに写す */
+function snapshot(kind, p, tilt = null) {
   if (!renderer) return null;
   const tmpScene = new THREE.Scene();
   tmpScene.add(new THREE.HemisphereLight('#ffffff', '#b8b4c8', 1.2));
@@ -197,13 +252,31 @@ function snapshot(kind, p) {
   dl.position.set(1.5, 1.8, 2.5);
   tmpScene.add(dl);
   const obj = buildInstrument(kind, p, 1);
-  tmpScene.add(obj);
   const tmpCam = new THREE.PerspectiveCamera(34, 1, 0.05, 20);
-  const d = Math.max(0.8, obj.userData.fit * 2.2);
-  tmpCam.position.set(d * 0.12, d * 0.06, d);
-  tmpCam.lookAt(0, 0, 0);
+  if (tilt === null) {
+    tmpScene.add(obj);
+    const d = Math.max(0.8, obj.userData.fit * 2.2);
+    tmpCam.position.set(d * 0.12, d * 0.06, d);
+    tmpCam.lookAt(0, 0, 0);
+  } else {
+    const turned = new THREE.Group().add(obj);
+    turned.rotation.z = tilt;
+    tmpScene.add(turned);
+    const box = new THREE.Box3().setFromObject(turned, true);
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    const d = Math.max(size.x, size.y) * 0.54 / Math.tan(THREE.MathUtils.degToRad(tmpCam.fov / 2)) + size.z / 2;
+    tmpCam.position.set(center.x, center.y, center.z + d);
+    tmpCam.lookAt(center);
+  }
 
-  const size = 128;
+  const url = shoot(tmpScene, tmpCam, tilt === null ? 128 : 256);
+  Items.disposeItem(obj);
+  return url;
+}
+
+/** 本体と同じ canvas に size 四方で描いた画像 */
+function shoot(scene, camera, size) {
   const prev = new THREE.Vector2();
   renderer.getSize(prev);
   const prevPR = renderer.getPixelRatio();
@@ -211,12 +284,11 @@ function snapshot(kind, p) {
   renderer.toneMapping = THREE.NoToneMapping; // 見本はどちらのモードでもデフォルメ
   renderer.setPixelRatio(1);
   renderer.setSize(size, size, false);
-  renderer.render(tmpScene, tmpCam);
+  renderer.render(scene, camera);
   const url = renderer.domElement.toDataURL('image/png');
   renderer.toneMapping = prevTone;
   renderer.setPixelRatio(prevPR);
   renderer.setSize(prev.x, prev.y, false);
-  Items.disposeItem(obj);
   return url;
 }
 
@@ -256,12 +328,15 @@ function randomize() {
     [`${pre}Head`]: pick(`${pre}Head`),
     [`${pre}Wood`]: Math.random() < 0.3 ? pick(`${pre}Wood`) : 0,
     [`${pre}Bind`]: pick(`${pre}Bind`),
+    [`${pre}BindBody`]: pick(`${pre}BindBody`),
     [`${pre}BindHead`]: pick(`${pre}BindHead`),
     [`${pre}Inlay`]: pick(`${pre}Inlay`),
     [`${pre}InlayColor`]: pick(`${pre}InlayColor`),
     [`${pre}Metal`]: pick(`${pre}Metal`),
     [`${pre}Grain`]: Math.random() < 0.5 ? pick(`${pre}Grain`) : 0,
     [`${pre}GrainDepth`]: pick(`${pre}GrainDepth`),
+    [`${pre}GrainBody`]: 1,
+    [`${pre}GrainHead`]: pick(`${pre}GrainHead`),
     [`${pre}Age`]: Math.random() < 0.25 ? pick(`${pre}Age`) : 0,
     [`${pre}Line`]: pick(`${pre}Line`),
     [`${pre}FHole`]: pick(`${pre}FHole`),
@@ -353,18 +428,29 @@ function closeHint(key) {
   hints.delete(key);
 }
 
-/** $place は吹き出しを DOM に入れる関数 */
+/** $place は吹き出しを DOM に入れる関数。出したら吹き出しを返し、出さなかったら null */
 function showHint(key, text, place) {
   try {
-    if (localStorage.getItem(key)) return;
+    if (localStorage.getItem(key)) return null;
     localStorage.setItem(key, '1');
-  } catch { return; /* 覚えられない環境では出さない */ }
+  } catch { return null; /* 覚えられない環境では出さない */ }
   const node = el('div', { class: `push-hint isim-hint isim-hint--${key.split('-')[1]}`, role: 'status' },
     el('span', { text }),
     el('button', { type: 'button', class: 'push-hint__close', 'aria-label': '閉じる', on: { click: () => closeHint(key) } },
       el('span', { class: 'icon', 'aria-hidden': 'true', text: 'close' })));
   hints.set(key, node);
   place(node);
+  return node;
+}
+
+/** 初めて開いたときの案内。操作 → お気に入りの順に、1つずつ出す */
+function showStartHints() {
+  const favHint = () => { if (favBtn) showHint('isim-fav-hint', '作った楽器を保存できます！', (node) => stageEl.append(node)); };
+  const touchDevice = matchMedia('(pointer: coarse)').matches;
+  const text = touchDevice ? '1本指で回転\n2本指で移動\nピンチで拡大・縮小' : 'ドラッグで回転\n右ドラッグで移動\nホイールで拡大・縮小';
+  const ops = showHint('isim-ops-hint', text, (node) => stageEl.append(node));
+  if (ops) ops.querySelector('button').addEventListener('click', favHint);
+  else favHint();
 }
 
 async function toggleFavorite() {
@@ -430,7 +516,7 @@ if (memoForm) {
   favSheet.querySelector('[data-fav-load]').addEventListener('click', () => {
     favSheet.close();
     applyFavorite(editing);
-    stageEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    (narrow.matches ? slotEl : stageEl).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
   favSheet.querySelector('[data-fav-delete]').addEventListener('click', async () => {
     if (!confirm('このお気に入りを削除しますか？')) return;
@@ -606,24 +692,27 @@ function chipGroup(title, key, names, order = null) {
   return el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: title }), el('div', { class: 'isim-chips' }, ...buttons));
 }
 
-function shapeGroup(title, key) {
+/** 見本の絵と名前で選ぶ。urlOf(番号) = 見本の画像 */
+function thumbGroup(title, key, names, urlOf, order = null) {
   const [min, max] = FaceParts.FIELDS[key];
   const buttons = [];
   const cached = thumbsCache.size;
-  for (let i = min; i <= max; i++) {
+  for (const i of order || Array.from({ length: max - min + 1 }, (_, n) => min + n)) {
     if (isHidden(key, i)) continue;
-    const url = thumbUrl(instrument, key, i);
+    const url = urlOf(i);
+    const name = names[i] || `#${i + 1}`;
     buttons.push(el('button', {
       type: 'button',
       class: 'isim-thumb',
-      'aria-label': `${title} ${i + 1}`,
+      'aria-label': `${title}: ${name}`,
       'aria-pressed': String(parts[key] === i),
       on: { click: () => setParts({ [key]: i }) },
-    }, url ? el('img', { src: url, alt: '' }) : null, el('span', { text: `#${i + 1}` })));
+    }, url ? el('img', { src: url, alt: '' }) : null, el('span', { text: name })));
   }
   if (thumbsCache.size > cached) render(); // 見本は本体と同じ canvas に描くので、描いたら本体を戻す
   return el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: title }), el('div', { class: 'isim-thumbs' }, ...buttons));
 }
+const shapeGroup = (title, key) => thumbGroup(title, key, SHAPE_NAMES[instrument], (i) => thumbUrl(instrument, key, i));
 
 function renderPanel() {
   markFavorite();
@@ -641,7 +730,7 @@ function renderPanel() {
   const toggles = [
     ['Line', 'ライン'],
     ['FHole', 'f字孔'],
-    ...(pre === 'gt' ? [['Arm', parts.gtShape === 12 ? 'ビグスビー' : 'アーム']] : []),
+    ...(pre === 'gt' ? [['Arm', parts.gtShape === 13 ? 'アーム' : 'ビグスビー']] : []),
   ].filter(([name]) => allowed(pre + name)).map(([name, label]) => partToggle(pre + name, label));
   if (!real && Items.hasScrews(parts, pre === 'ba')) {
     const input = el('input', { type: 'checkbox' });
@@ -654,11 +743,15 @@ function renderPanel() {
   const necks = neckChoices(FaceParts, parts[`${pre}Wood`], standard, backToo);
   const heads = headChoices(FaceParts, parts, pre, Items.neckColor({ ...parts, real }, pre === 'ba'));
   const binding = swatchGroup('バインディング', `${pre}Bind`, BIND_SWATCHES, BIND_NAMES);
-  binding.append(el('div', { class: 'isim-toggles' }, partToggle(`${pre}BindHead`, 'ヘッド')));
+  const grain = thumbGroup('木目', `${pre}Grain`, GRAIN_NAMES, (i) => grainThumbUrl(`${pre}Grain`, i), GRAIN_ORDER);
+  grain.classList.add('isim-grains');
+  for (const [group, name] of [[grain, `${pre}Grain`], [binding, `${pre}Bind`]]) { // 付ける場所
+    if (parts[name]) group.append(el('div', { class: 'isim-toggles', role: 'group' }, partToggle(`${name}Body`, 'ボディ'), partToggle(`${name}Head`, 'ヘッド')));
+  }
   panelEl.replaceChildren(
     shapeGroup('シェイプ', `${pre}Shape`),
     swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length)),
-    chipGroup('木目', `${pre}Grain`, GRAIN_NAMES, GRAIN_ORDER),
+    grain,
     ...(parts[`${pre}Grain`] ? [chipGroup('木目の濃さ', `${pre}GrainDepth`, GRAIN_DEPTH_NAMES)] : []),
     chipGroup('加工', `${pre}Age`, AGE_NAMES, AGE_ORDER),
     ...(stickers ? [stickerGroup()] : []),
@@ -675,17 +768,23 @@ function renderPanel() {
   );
 }
 
-/* ----- 回転・拡大縮小 ----- */
+/* ----- 回転・移動・拡大縮小 ----- */
+// 回転: 1本指・左ドラッグ。移動: 2本指・右ドラッグ・ホイールボタンのドラッグ・Shift+ドラッグ。拡大縮小: ピンチ・ホイール
 const pointers = new Map();
 let lastPinch = 0;
+let pinched = false; // 2本指にしたら、全部の指が離れるまで回転させない
+const spread = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
 let dragged = null; // 動かしているステッカー
 stageEl.addEventListener('pointerdown', (e) => {
   if (e.target.closest('button')) return;
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const panning = e.button === 1 || e.button === 2 || e.shiftKey;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: panning });
   stageEl.setPointerCapture(e.pointerId);
-  // ステッカーを押したら選び、そのまま動かせる。2本目の指が来たら拡大縮小にする
+  // ステッカーを押したら選び、そのまま動かせる。2本目の指が来たら移動と拡大縮小にする
   dragged = null;
-  if (canStick() && pointers.size === 1) {
+  if (pointers.size > 1) pinched = true;
+  if (pointers.size === 2) lastPinch = spread(); // 最初の間隔を持っておかないと、2本指の移動で大きさが少し変わる
+  if (canStick() && pointers.size === 1 && !panning) {
     const at = touchAt(e);
     const hit = at && stickers.hit(at);
     if (hit) dragged = { sticker: hit, dx: hit.x - at.x, dy: hit.y - at.y };
@@ -697,30 +796,78 @@ stageEl.addEventListener('pointermove', (e) => {
   if (!prev) return;
   const dx = e.clientX - prev.x;
   const dy = e.clientY - prev.y;
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: prev.pan });
   if (pointers.size === 2) {
-    const [a, b] = [...pointers.values()];
-    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    const d = spread();
     if (lastPinch > 0 && d > 0) orbit.dist = Math.max(0.55, Math.min(4.0, orbit.dist * (lastPinch / d)));
     lastPinch = d;
+    pan(dx / 2, dy / 2); // 動いたのは片方の指なので、2本の中点の移動はその半分
   } else if (dragged) {
     const at = touchAt(e);
     if (at) stickers.change({ x: at.x + dragged.dx, y: at.y + dragged.dy, back: at.back }, false);
     return;
-  } else {
+  } else if (prev.pan) {
+    pan(dx, dy);
+  } else if (!pinched) {
     orbit.yaw -= dx * 0.01;
     orbit.pitch = Math.max(-1.2, Math.min(1.2, orbit.pitch + dy * 0.01));
   }
   render();
 });
-const release = (e) => { if (dragged) { stickers.change({}); dragged = null; } pointers.delete(e.pointerId); if (pointers.size < 2) lastPinch = 0; };
+const release = (e) => { if (dragged) { stickers.change({}); dragged = null; } pointers.delete(e.pointerId); if (pointers.size < 2) lastPinch = 0; if (!pointers.size) pinched = false; };
 stageEl.addEventListener('pointerup', release);
 stageEl.addEventListener('pointercancel', release);
+stageEl.addEventListener('contextmenu', (e) => e.preventDefault()); // 右ドラッグと長押しでメニューを出さない
+stageEl.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }); // ホイールボタンの自動スクロールを止める
 stageEl.addEventListener('wheel', (e) => {
   e.preventDefault();
   orbit.dist = Math.max(0.55, Math.min(4.0, orbit.dist * (e.deltaY > 0 ? 1.12 : 0.89)));
   render();
 }, { passive: false });
+
+/* ----- スマホの小窓 ----- */
+const narrow = matchMedia('(max-width: 899px)'); // instrument_sim.css の小窓と同じ幅
+const FOLD_KEY = 'isim-mini-folded';
+let folded = false;
+try { folded = localStorage.getItem(FOLD_KEY) === '1'; } catch { /* 覚えられない環境では開いた状態 */ }
+
+function renderFold() {
+  stageEl.classList.toggle('is-folded', folded);
+  const label = folded ? 'プレビューを開く' : 'プレビューをたたむ';
+  foldBtn.setAttribute('aria-expanded', String(!folded));
+  foldBtn.setAttribute('aria-label', label);
+  foldBtn.title = label;
+  foldBtn.querySelector('.icon').textContent = folded ? 'preview' : 'keyboard_arrow_up';
+}
+
+let miniWanted = false;
+/** 小窓の出し入れ。右から流して出し、流して消す。now は動かさずにすぐ戻す */
+function setMini(on, now = false) {
+  if (miniWanted === on && !now) return;
+  miniWanted = on;
+  motion.settle(stageEl);
+  if (on) {
+    if (!stageEl.classList.contains('is-mini')) {
+      slotEl.style.height = `${stageEl.offsetHeight}px`; // 小窓にする前の高さを残して、下の項目が動かないようにする
+      stageEl.classList.add('is-mini');
+    }
+    motion.slide(stageEl, { x: 40 });
+    return;
+  }
+  const restore = () => {
+    if (miniWanted) return; // 消している間にまた小窓になった
+    motion.settle(stageEl);
+    slotEl.style.height = '';
+    stageEl.classList.remove('is-mini');
+  };
+  if (now || !stageEl.classList.contains('is-mini')) restore();
+  else motion.slide(stageEl, { x: 40, out: true }).then(restore);
+}
+
+// ステージの下端がヘッダーの下 120px より上に出たら小窓にする
+new IntersectionObserver(([entry]) => setMini(narrow.matches && !entry.isIntersecting && entry.boundingClientRect.top < 0), { rootMargin: '-180px 0px 0px 0px' }).observe(slotEl);
+narrow.addEventListener('change', () => { if (!narrow.matches) setMini(false, true); });
+renderFold();
 
 /* ----- 全画面 ----- */
 // 画面いっぱいに広げるのは CSS（iPhone は要素の全画面表示ができない）。できる端末ではブラウザのバーも隠し、戻る操作で閉じる
@@ -759,11 +906,18 @@ looksEl.addEventListener('click', (e) => {
 
 root.addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]')?.dataset.act;
-  if (act === 'reset') { Object.assign(orbit, baseOrbit); render(); }
+  if (act === 'reset') resetView();
   if (act === 'zoom-in') { orbit.dist = Math.max(0.55, orbit.dist / 1.25); render(); }
   if (act === 'zoom-out') { orbit.dist = Math.min(4.0, orbit.dist * 1.25); render(); }
   if (act === 'random') randomize();
   if (act === 'png') savePng();
+  if (act === 'fold') {
+    folded = !folded;
+    try { localStorage.setItem(FOLD_KEY, folded ? '1' : '0'); } catch { /* 同上 */ }
+    renderFold();
+    motion.settle(stageEl);
+    motion.slide(stageEl, { x: 24 });
+  }
   if (act === 'full') setFull(!stageEl.classList.contains('is-full'));
   if (act === 'favorite') toggleFavorite();
 });
@@ -777,7 +931,7 @@ if (initThree()) {
   render();
   renderPanel();
   renderFavorites();
-  if (favBtn) showHint('isim-fav-hint', '作った楽器を保存できます！', (node) => stageEl.append(node));
+  showStartHints();
 } else {
   renderTabs();
   renderPanel();

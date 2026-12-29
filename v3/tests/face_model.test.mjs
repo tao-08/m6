@@ -92,7 +92,7 @@ console.log('  ok   ネックの色を選べる');
 // 木目: 種類と濃さで変わる。リアルの虎杢・キルト・バーズアイは胴の表だけ、ナチュラルと板目は裏とネックにも出る
 {
   const look = (o) => { const { position, color } = createGuitar(FaceParts.normalize(o), 1).geometry.attributes; return position.count + color.array.join(); };
-  assert.equal(new Set([...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((gtGrain) => look({ gtGrain })), ...[0, 2].map((gtGrainDepth) => look({ gtGrain: 3, gtGrainDepth }))]).size, 12, '木目が変わらない');
+  assert.equal(new Set([...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((gtGrain) => look({ gtGrain })), ...[0, 2].map((gtGrainDepth) => look({ gtGrain: 3, gtGrainDepth }))]).size, 13, '木目が変わらない');
   assert.equal(FaceParts.normalize({ gtNatural: 1 }).gtGrain, 2, '前のナチュラルを引き継がない');
   assert.equal(FaceParts.normalize({ gtNatural: 1, gtGrain: 1 }).gtGrain, 1);
   for (const gtGrain of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
@@ -111,6 +111,29 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) for (con
   assert.ok(dyed.includes('body:0-1-0-1') && dyed.includes('body:2-1-0') && dyed.includes('wood'), '藍染めの質感が違う');
   const { color } = createGuitar(FaceParts.normalize({ gtColor: 31 }), 1).geometry.attributes;
   assert.ok(new Set(color.array).size > 200, '藍染めの柄が出ない');
+}
+{ // 木目とバインディングは、ボディとヘッドを別に付け外しできる。前に保存した楽器は同じ見た目に引き継ぐ
+  const { WOOD_GRAINS, normalize } = FaceParts;
+  for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
+    const finishes = (o) => create({ ...normalize({ [`${pre}Grain`]: 1, [`${pre}Head`]: 1, ...o }), real: true }, 1).geometry.userData.finishes;
+    const faces = (o) => { // 木目の付く範囲 [胴, ヘッド]
+      const { position, color } = create(normalize({ [`${pre}Grain`]: 7, [`${pre}Head`]: 1, [`${pre}Color`]: 3, ...o }), 1).geometry.attributes;
+      const tones = [new Set(), new Set()];
+      for (let i = 0; i < position.count; i++) if (position.getY(i) < 0 || position.getY(i) > 0.5) tones[position.getY(i) < 0 ? 0 : 1].add(new THREE.Color().fromBufferAttribute(color, i).getHexString());
+      return tones.map((t) => t.size > 40);
+    };
+    for (const body of [0, 1]) for (const head of [0, 1]) {
+      const o = { [`${pre}GrainBody`]: body, [`${pre}GrainHead`]: head };
+      assert.deepEqual(faces(o), [body === 1, head === 1], `${pre} 木目 ${body}${head}: 付く場所が違う`);
+      assert.equal(finishes(o).includes('body:1-1-0'), body + head > 0, `${pre} 木目 ${body}${head}: リアルの質感が違う`);
+    }
+    const count = (o) => create(normalize({ [`${pre}Bind`]: 1, ...o }), 1).geometry.attributes.position.count;
+    const [none, body, head, both] = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([b, h]) => count({ [`${pre}BindBody`]: b, [`${pre}BindHead`]: h }));
+    assert.ok(body > none && head > none && both - none === body - none + head - none, `${pre}: バインディングの付く場所が違う`);
+  }
+  const old = (o) => { const p = normalize(o); return [p.gtBind, p.gtBindBody, p.gtBindHead, p.gtGrainBody, p.gtGrainHead]; };
+  assert.deepEqual([old({ gtShape: 13, gtBind: 0, gtBindHead: 1 }), old({ gtShape: 6, gtBind: 0, gtBindHead: 1 }), old({ gtShape: 2, gtBind: 3, gtBindHead: 1 }), old({ gtShape: 11 })], [[1, 0, 1, 1, 0], [2, 0, 1, 1, 0], [3, 1, 1, 1, 0], [2, 0, 1, 1, 0]]);
+  assert.deepEqual([{ gtGrain: WOOD_GRAINS[0] }, { gtGrain: 2, gtHead: 1 }, { gtGrain: 1 }, { gtShape: 10, gtGrain: 3 }, { gtGrain: 2, gtGrainHead: 0 }].map((o) => old(o)[4]), [1, 0, 0, 0, 0]);
 }
 count++;
 console.log('  ok   木目の種類と濃さを選べる');
@@ -140,7 +163,7 @@ for (const create of [createGuitar, createBass, createKeyboard]) {
   assert.ok(real.userData.finishes.includes('body') && real.userData.finishes.length <= 6, 'リアルの材質が分かれない');
   // 胴の縁の作り直しと裏の部品で面の数は変わるが、大きくは増えない
   const added = (real.groups.reduce((sum, g) => sum + g.count, 0) - toon.index.count) / 3;
-  assert.ok(added < 2000, `リアルで面が増えすぎる（${added}）`);
+  assert.ok(added < 2100, `リアルで面が増えすぎる（${added}）`);
 }
 count++;
 console.log('  ok   リアルモードだけ材質を分ける');
@@ -200,7 +223,7 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
       const many = (v) => create({ ...FaceParts.normalize({ [`${pre}Shape`]: shape, [`${pre}Bind`]: 0, ...v }), real }, 1).geometry.attributes.position.count;
       const [off, on] = [0, 1].map((v) => many({ [`${pre}BindHead`]: v }));
       assert.ok(on > off, `${pre}Shape ${shape}: ヘッドのバインディングが付かない`);
-      assert.equal(many({}), pre === 'gt' && shape === 13 ? on : off, `${pre}Shape ${shape}: 項目が無いときのヘッドのバインディングが違う`);
+      assert.equal(many({}), pre === 'gt' && [11, 12, 13].includes(shape) ? on : off, `${pre}Shape ${shape}: 項目が無いときのヘッドのバインディングが違う`);
     }
   }
 }
