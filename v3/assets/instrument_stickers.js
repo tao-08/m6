@@ -21,6 +21,8 @@ export const BUILTIN = {
   twitter: ['Twitter', 'assets/stickers/twitter.svg'],
   android: ['Android', 'assets/stickers/android.svg'],
   handle: ['取扱注意', 'assets/stickers/handle.webp'],
+  kuroji: ['黒字', 'assets/stickers/kuroji.webp'],
+  r171: ['イナイチ171', 'assets/stickers/171.webp'],
 };
 
 const loadImage = (src) => new Promise((resolve, reject) => {
