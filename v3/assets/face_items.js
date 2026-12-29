@@ -2738,11 +2738,11 @@ function detailedBridge(b, kind, c, p, at) {
       return [[yi, TOP], [low + 0.0004, 0.0198], [low - 0.0012, 0.012]];
     });
   }
-  if (kind === 'bar') { // バーブリッジ。グレッチは黒い木の台とギザギザの丸い板の上に、筋の入った丸い棒が1本
+  if (kind === 'bar') { // バーブリッジ。グレッチは黒い木の台とギザギザの丸い板の上に、溝を切った丸い棒が1本
     const w = at.width || span + 0.028;
-    const half = w / 2 + 0.024; // 台は棒より長く、端へ細くなる
-    const wood = outline([[-half, y - 0.0045], [-half * 0.72, y - 0.0095], [half * 0.72, y - 0.0095], [half, y - 0.0045], [half, y + 0.0045], [half * 0.72, y + 0.0095], [-half * 0.72, y + 0.0095], [-half, y + 0.0045]], false);
-    if (c?.bigsby) b.add(new THREE.ExtrudeGeometry(wood, { depth: 0.0055, bevelEnabled: false }).translate(0, 0, f), '#241a19', { finish: 'matte' });
+    const half = w / 2 + 0.024; // 台は棒より長い。真上からは長方形で、両端は斜めに下がり、中ほどの下が切り欠いてある
+    const wood = outline([[-half, 0], [-half * 0.6, 0], [-half * 0.5, 0.002], [half * 0.5, 0.002], [half * 0.6, 0], [half, 0], [half, 0.0016], [half * 0.74, 0.0055], [-half * 0.74, 0.0055], [-half, 0.0016]], false);
+    if (c?.bigsby) b.add(new THREE.ExtrudeGeometry(wood, { depth: 0.018, bevelEnabled: false }).rotateX(PI / 2).translate(0, y + 0.009, f), '#241a19', { finish: 'matte' });
     for (const side of [-1, 1]) {
       const x = side * w / 2;
       t.stud(0.0082, x, y, f + (c?.bigsby ? 0.0055 : 0), f + 0.0085, metal, 24); // 高さを合わせる丸い板
@@ -2752,7 +2752,7 @@ function detailedBridge(b, kind, c, p, at) {
       t.stud(0.0019, x, y, f + 0.022, f + 0.0245, t.dim(0.1), 10); // 上に出たネジ
     }
     t.barX(0.0048, w, 0, y, f + 0.018, metal, 20);
-    for (let i = 0; i <= strings; i++) t.barX(0.0049, 0.0007, (i - strings / 2) * step, y, f + 0.018, t.dim(0.4), 20);
+    for (const x of xs) t.barX(0.0049, 0.0011, x, y, f + 0.018, t.dim(0.4), 20); // 弦が通る溝は6本
     return xs.map(() => [[y, TOP]]);
   }
   if (kind === 'mustang') { // ムスタング型。溝を切った丸い筒の駒が6つ。前後の反った壁の間に並び、後ろの壁のネジで前後を合わせる
