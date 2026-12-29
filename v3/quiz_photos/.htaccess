@@ -1,0 +1,10 @@
+# 写真当てクイズの写真（lib/quiz.php）。名前は推測できない乱数。
+# 受け取りが一斉に重なっても PHP の同時実行数を使わないように、Apache がそのまま配る。一覧は出さない。画像以外は返さない
+Options -Indexes
+<FilesMatch "^(?![0-9a-f]{32}\.jpg$).*$">
+    Require all denied
+</FilesMatch>
+<IfModule mod_headers.c>
+    Header set X-Robots-Tag "noindex, nofollow"
+    Header set Cache-Control "private, max-age=86400"
+</IfModule>

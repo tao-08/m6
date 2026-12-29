@@ -16,23 +16,23 @@
     "brow": [0, 11, 1], "browColor": [0, 16, 1], "browY": [-4, 4, 0], "browGap": [-4, 4, 0], "browSize": [-4, 4, 0], "browRot": [-4, 4, 0], "browStretch": [-3, 3, 0],
     "eye": [0, 63, 0], "eyeColor": [0, 6, 0], "eyeY": [-4, 4, 0], "eyeGap": [-4, 4, 0], "eyeSize": [-4, 4, 0], "eyeRot": [-4, 4, 0], "eyeStretch": [-3, 3, 0],
     "nose": [0, 11, 1], "noseY": [-4, 4, 0], "noseSize": [-4, 4, 0],
-    "mouth": [0, 19, 0], "mouthColor": [0, 5, 0], "mouthY": [-4, 4, 0], "mouthSize": [-4, 4, 0], "mouthStretch": [-3, 3, 0],
+    "mouth": [0, 27, 0], "mouthColor": [0, 5, 0], "mouthY": [-4, 4, 0], "mouthSize": [-4, 4, 0], "mouthStretch": [-3, 3, 0],
     "beard": [0, 5, 0], "beardColor": [0, 16, 1], "beardY": [-4, 4, 0], "beardSize": [-4, 4, 0],
     "glasses": [0, 7, 0], "glassesColor": [0, 7, 0], "lens": [0, 2, 0], "glassesY": [-4, 4, 0], "glassesSize": [-4, 4, 0],
     "mole": [0, 3, 0], "moleX": [-12, 12, 6], "moleY": [-12, 12, 2], "moleSize": [-4, 4, 0],
     "cheek": [0, 5, 0],
     "top": [0, 27, 0], "topColor": [0, 11, 5], "bottom": [0, 12, 0], "bottomColor": [0, 11, 4], "shoe": [0, 7, 0], "shoeColor": [0, 11, 0], "hat": [0, 7, 0], "hatColor": [0, 12, 3],
-    "like1": [0, 18, 0], "like2": [0, 18, 0], "like3": [0, 18, 0],
-    "gtShape": [0, 12, 0], "gtColor": [0, 19, 3], "gtGuard": [0, 3, 2], "gtGuardColor": [0, 13, 2], "gtNeck": [0, 3, 0], "gtHead": [0, 2, 0],
+    "like1": [0, 19, 0], "like2": [0, 19, 0], "like3": [0, 19, 0],
+    "gtShape": [0, 12, 0], "gtColor": [0, 20, 3], "gtGuard": [0, 3, 2], "gtGuardColor": [0, 14, 2], "gtNeck": [0, 3, 0], "gtHead": [0, 2, 0],
     "gtGrain": [0, 1, 0], "gtNatural": [0, 1, 0], "gtArm": [0, 1, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 2, 0], "gtBind": [0, 3, 0], "gtFHole": [0, 1, 0],
-    "baShape": [0, 7, 0], "baColor": [0, 19, 4], "baGuard": [0, 3, 2], "baGuardColor": [0, 13, 1], "baNeck": [0, 3, 1], "baHead": [0, 2, 0],
+    "baShape": [0, 7, 0], "baColor": [0, 19, 4], "baGuard": [0, 3, 2], "baGuardColor": [0, 14, 1], "baNeck": [0, 3, 1], "baHead": [0, 2, 0],
     "baGrain": [0, 1, 0], "baNatural": [0, 1, 0], "baLine": [0, 1, 0], "baMetal": [0, 2, 0], "baBind": [0, 3, 0], "baFHole": [0, 1, 0],
     "kbShape": [0, 2, 0], "kbColor": [0, 11, 0], "kbPanel": [0, 11, 0], "kbStand": [0, 2, 0]
   };
 
   const LINE_W = 2.2;
   /** 楽器の色。最後の2つは木の色と、中央から外へ濃くなる色（サンバースト） */
-  const INSTRUMENT_COLORS = ['#2b2b30', '#f4f2ee', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#b9783f', '#e0912f', '#96101f', '#2a7093', '#e0671f', '#ec7a14', '#6e1620', '#d7edf7', '#dfc27e', '#cbb08c'];
+  const INSTRUMENT_COLORS = ['#2b2b30', '#f4f2ee', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#b9783f', '#e0912f', '#96101f', '#2a7093', '#e0671f', '#ec7a14', '#6e1620', '#d7edf7', '#dfc27e', '#cbb08c', '#d3a02a'];
   /*
    * 形ごとに合う楽器の初期値（形を選んだときに画面が入れる。利用者が自分で変えた項目は入れ替えない）。
    * gt の形: 0 ダブルカット, 1 薄型の片側カット, 2 厚型の片側カット, 3 左右がずれた形, 4 小さめのずれた形, 5 箱に近い中空, 6 とがった2本角,
@@ -40,7 +40,7 @@
    * ba の形: 0 ダブルカット, 1 左右がずれた形, 2 大きなピックガード, 3 バイオリン型, 4 長い角の5弦, 5 角ばった変形, 6 曲線の形, 7 角の丸いダブルカット
    */
   const SHAPE_DEFAULTS = {
-    gt: [2, 2, 1, 2, 2, 1, 2, 2, 2, 0, 2, 2, 1].map((Guard, i) => ({ Guard, Arm: i === 12 ? 1 : 0, Line: i === 11 ? 1 : 0, Head: [2, 5, 6, 7, 11].includes(i) ? 2 : i === 8 || i === 9 ? 1 : 0, Neck: [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12].includes(i) ? 1 : 0, Metal: i === 12 ? 1 : 0, Color: [3, 3, 15, 3, 3, 11, 3, 12, 0, 12, 10][i] ?? 3, GuardColor: { 5: 1, 6: 1, 7: 0, 8: 0, 9: 1, 10: 12 }[i] ?? 2, Grain: i === 9 ? 1 : 0, Bind: { 2: 2, 5: 2, 9: 2, 10: 3, 12: 2 }[i] || 0, FHole: i === 5 ? 1 : 0 })),
+    gt: [2, 2, 1, 2, 2, 1, 2, 2, 2, 0, 2, 2, 1].map((Guard, i) => ({ Guard, Arm: i === 12 ? 1 : 0, Line: i === 11 ? 1 : 0, Head: [2, 5, 6, 7, 11].includes(i) ? 2 : [8, 9, 12].includes(i) ? 1 : 0, Neck: [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12].includes(i) ? 1 : 0, Metal: i === 12 ? 1 : 0, Color: [3, 3, 15, 3, 3, 11, 3, 12, 0, 12, 10, 3, 14][i], GuardColor: { 5: 1, 6: 1, 7: 0, 8: 0, 9: 1, 10: 12, 12: 14 }[i] ?? 2, Grain: i === 9 ? 1 : 0, Bind: { 2: 2, 5: 2, 9: 2, 10: 3, 12: 1 }[i] || 0, FHole: i === 5 || i === 12 ? 1 : 0 })),
     ba: [2, 2, 2, 1, 0, 1, 0, 2].map((Guard, i) => ({ Guard, Line: 0, Head: i === 6 ? 1 : i === 2 || i === 7 ? 2 : 0, Neck: 1, Metal: i === 6 ? 2 : 0, Color: [11, 11, 0, 4, 4, 4, 12, 13][i], GuardColor: [12, 12, 1, 1, 1, 1, 1, 2][i], Grain: i === 6 ? 1 : 0, Bind: i === 3 ? 2 : 0, FHole: 0 })),
   };
   const ACOUSTIC = 10; // gtShape。アームとラインは付けられない
@@ -55,9 +55,11 @@
   const DRESSES = [17, 18, 19]; // top。下（bottom）は使わない
   const VIOLIN = 3;    // baShape。ラインは付けられない
   // f字孔を付け外しできる形（実物にf字孔のある型があるもの）。lib/face.php の FACE_F_HOLES と同じ
-  const F_HOLES = { gtShape: [0, 1, 2, 5, 9], baShape: [0, 1] };
+  const F_HOLES = { gtShape: [0, 1, 2, 5, 9, 12], baShape: [0, 1] };
+  // ピックガードが「なし」と「あり」だけの baShape。小（1）と斜め（3）は「あり」（2）にそろえる。lib/face.php の FACE_FULL_GUARD と同じ
+  const FULL_GUARD = [0, 1];
   // まだ描き直していない形。選べず、保存もできない（描き直したら、ここから外す）。lib/face.php の FACE_HIDDEN と同じ
-  const HIDDEN_SHAPES = { gtShape: [4, 12], baShape: [3, 4, 5] };
+  const HIDDEN_SHAPES = { gtShape: [4], baShape: [3, 4, 5] };
   /* 短すぎて染め分けられない髪。前髪と後ろ髪の両方がここに入るときは、染め方を「なし」にする */
   const SHORT_FRONTS = [0, 1];
   const SHORT_BACKS = [0, 1, 21];
@@ -126,6 +128,7 @@
     }
     if (out.gtShape === ACOUSTIC) out.gtArm = out.gtLine = 0;
     if (out.baShape === VIOLIN) out.baLine = 0;
+    if (FULL_GUARD.includes(out.baShape) && out.baGuard) out.baGuard = 2;
     if (!dyeable(out)) out.dye = 0;
     if (!out.glasses) out.lens = 0;
     if (out.glasses === RIMLESS && out.glassesColor === CLEAR) out.glassesColor = SILVER;
@@ -270,10 +273,26 @@
     (c) => open('M 0 -8 C 11 -8 10 12 0 12 C -10 12 -11 -8 0 -8 Z', c) + ellipse(0, 7, 5, 3, TONGUE),
     (c) => path('M -10 -4 Q 0 -8 10 -4 Q 12 7 0 8 Q -12 7 -10 -4 Z', c) + line('M -9 0 L 9 0', mix(c, '#ffffff', 0.4), 2),
     (c) => open('M -12 7 C -9 -8 9 -8 12 7 Q 0 3 -12 7 Z', c),
+    // 20: D むにっと猫口
+    (c) => line('M -13 -1 Q -6.5 6 0 -0.5 Q 6.5 6 13 -1', c, 3.4),
+    // 21: F あむっ（丸開き）
+    (c) => open('M -10 -2 C -4 -6 4 -6 10 -2 C 11 10.5 -11 10.5 -10 -2 Z', c) + ellipse(0, 4.8, 5.6, 3.0, TONGUE),
+    // 22: J うすめ微笑みリップ
+    (c) => path('M -13 -1.5 C -7 -4 -2.5 -3.5 0 -1.2 C 2.5 -3.5 7 -4 13 -1.5 C 6.5 6.2 -6.5 6.2 -13 -1.5 Z', c) + line('M -12 -1.4 Q 0 2.6 12 -1.4', mix(c, '#2a0a0a', 0.38), 1.5),
+    // 23: K 下唇だけナチュラル
+    (c) => ellipse(0, 3.0, 7.5, 2.6, mix(c, '#ffffff', 0.38)) + line('M -11 -0.5 Q 0 1.8 11 -0.5', mix(c, '#2a0a0a', 0.3), 2.4),
+    // 24: L ふっくらM字リップ
+    (c) => path('M -12.5 -1 C -7 -5.8 -2.5 -5.5 0 -2.6 C 2.5 -5.5 7 -5.8 12.5 -1 C 6 7.2 -6 7.2 -12.5 -1 Z', c) + line('M -11.8 -0.8 C -5 1.8 5 1.8 11.8 -0.8', mix(c, '#2a0a0a', 0.38), 1.7) + line('M -3.5 4 Q 0 4.6 3.5 4', mix(c, '#ffffff', 0.55), 1.2),
+    // 25: M ぽってり小さめ唇
+    (c) => path('M -8.5 0 C -5 -5.5 -2 -5.5 0 -3 C 2 -5.5 5 -5.5 8.5 0 C 5.5 6.8 -5.5 6.8 -8.5 0 Z', c) + line('M -7.8 0.2 Q 0 1 7.8 0.2', mix(c, '#2a0a0a', 0.38), 1.6),
+    // 26: N すまし横長リップ
+    (c) => path('M -14 0.2 C -8 -3 -2 -3.2 0 -1.8 C 2 -3.2 8 -3 14 0.2 C 7 3.8 -7 3.8 -14 0.2 Z', c) + line('M -13 0.2 L 13 0.2', mix(c, '#2a0a0a', 0.38), 1.5),
+    // 27: AA 微笑み＋外側えくぼ弧
+    (c) => line('M -13 -2 Q 0 6 13 -2', c, 3.6) + line('M -16.5 -5.5 Q -19 -2 -16 1.5', c, 2.3) + line('M 16.5 -5.5 Q 19 -2 16 1.5', c, 2.3),
   ];
 
   /** 口の形ごとの幅の半分（歌うときも本人の口の幅にする） */
-  const MOUTH_HALF = [12, 7, 12, 16, 7, 10, 10, 11, 11, 12, 11, 11, 10, 6, 12, 6, 17, 10, 12, 12];
+  const MOUTH_HALF = [12, 7, 12, 16, 7, 10, 10, 11, 11, 12, 11, 11, 10, 6, 12, 6, 17, 10, 12, 12, 13, 11, 13, 11, 13, 9, 14, 18];
   /** 歌っている口。open = 1 は小さく、2 は中くらいに開ける */
   function singMouth(width, open_, color) {
     const h = open_ === 1 ? 7 : 12;
@@ -414,7 +433,7 @@
     return normalize(p);
   }
 
-  const FaceParts = { DRESSES, RIMLESS, SILVER, CLEAR, HAT_DEFAULTS, dyeable, SHORT_FRONTS, SHORT_BACKS, HAIR_STYLES, FIELDS, COLORS, INSTRUMENT_COLORS, SHAPE_DEFAULTS, HIDDEN_SHAPES, F_HOLES, ACOUSTIC, VIOLIN, MOODS, FACE_BOX, counts: {
+  const FaceParts = { DRESSES, RIMLESS, SILVER, CLEAR, HAT_DEFAULTS, dyeable, SHORT_FRONTS, SHORT_BACKS, HAIR_STYLES, FIELDS, COLORS, INSTRUMENT_COLORS, SHAPE_DEFAULTS, HIDDEN_SHAPES, F_HOLES, FULL_GUARD, ACOUSTIC, VIOLIN, MOODS, FACE_BOX, counts: {
     skin: SKINS.length, brow: BROW_DRAW.length, eye: EYE_DRAW.length, nose: NOSE_DRAW.length, mouth: MOUTH_DRAW.length,
   }, mix, normalize, render, random };
 

@@ -91,6 +91,7 @@ live ──< live_day ──< band >── band_member ──< member ── use
 - 部屋は公園（すべり台・ブランコ・ピクニック）・スタジオ（1部屋に1組・5人まで。人数に合わせて Ast・Bst・Cst… と増える）・ライブ・ラーメン屋・シークレット（非公開の顔と自分。非公開がある人にだけ出る）。指やマウスで見る角度と位置を変えられ、地面の近くまで寄れる（`assets/face_world.js`・`face_rooms.js`）
 - 写真はブラウザの中だけで作り（`face_camera.js`・`face_photo.js`）、サーバーへ送らない
 - 楽器の形は `assets/face_items.js`。`curves` を持つ形は SVG の path をそのまま使う（胴は 1000 が 1）。ヘッドも `curves` に `head`・`pegs`・`buttons`・`nut` を足すと差し替わる
+- 楽器シミュレーター（`instrument_sim.php`）は同じ楽器を2つのモードで描く。デフォルメ = コレクションと同じ、リアル = 材質と照明（`assets/instrument_real.js`）を付け、ネジを常に描く。リアルの材質は `face_items.js` の `finishOf`（色 → 質感）と、胴の塗装に付ける `finish: 'body'` で決まる。部品の色を足したら `finishOf` も確かめる。曲線の形に `real`（実物の写真で測った弦の長さ・フレットの数・ネックの幅、必要なら胴の輪郭）を書くと、リアルだけその寸法で描く
 - 項目を足すときは `assets/face_parts.js` の `FIELDS` と `lib/face.php` の `FACE_FIELDS` を同時に直す（`tests/face.php` が比べる）。部屋の割り振り・写真の構図・人物の組み立てのテストは `node v3/tests/face.test.js`・`face_photo.test.js`・`face_model.test.mjs`
 
 ## 集計（stats.php）
@@ -232,3 +233,12 @@ PowerShell には `bash` が無いので、Git の bash を場所を書いて呼
 - 止まったかどうかは、Actions タブ → YouTube upload が赤くなっているかで見る。替えたあとは試しに1本送って確かめる
 
 機能の一覧・PDF 対応・コードを読む順番は v2 の README と同じ。v3 だけの追加は `artist.php`（アーティスト別の歴代コピー一覧・表記ゆれの統合）。
+
+## 写真当てクイズ（quiz.php・quiz_play.php）
+
+- 合宿の班対抗クイズ。出題者は部員（`quiz.php`）、回答する端末はログインなし（`quiz_play.php`、参加コード6桁）
+- 本番に出す前に `migrations/201_photo_quiz.sql` を本番 DB で流す
+- 回答は端末ごとに持つ。通常は班で最後に打った内容、早押しは班で最初に送信した内容が班の回答（2つ目以降も残す）。早押しの順番は、届いた順ではなく押した時刻（端末の時計をサーバーに合わせたもの）で決める
+- 電波が悪くても写真がそろって出るように、写真は出題の前に全端末へ配り、出題では開始の時刻だけを伝える。通信はポーリング（出題中1秒、待機中2秒）
+- 写真は `quiz_photos/` に乱数の名前で置き、Apache がそのまま配る。30台が一斉に受け取っても PHP の同時実行数の上限（10）に当たらないようにするため。URL を知っていればログインなしで開ける
+- 写真は、最後の出題から7日（出題していないクイズは作成から30日）で自動削除。バックアップには入らない

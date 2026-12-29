@@ -26,10 +26,10 @@ foreach (NANPURE_LEVELS as $level => $lv) {
     check("問題: 難しさ $level は正しい盤で、答えが1つ", [$ok, nanpure_solve($puzzle, 2, $found), $found === $solution], [true, 1, true]);
     // 鬼むず（24 個）は届かないことがあるので、少しの超過は許す
     check("問題: 難しさ $level の空き", count(array_filter($puzzle)) <= $lv['clues'] + NANPURE_CLUE_MARGIN, true);
-    $tier = nanpure_rate($puzzle, $lv['max_tier']);
+    $tier = nanpure_rate($puzzle, $lv['max_tier'], $hard);
     check("問題: 難しさ $level の手筋は上限以下", $tier <= $lv['max_tier'], true);
     if ($level === 6) {
-        check('問題: 難しさ 6 は理論値最小の 17 ヒント', count(array_filter($puzzle)), 17);
+        check('問題: 難しさ 6 は矛盾追跡が要る', [$tier, $hard >= 1], [NANPURE_TIER_CONTRADICTION, true]); // 回数は、時間切れのとき目安に届かないことがある
     }
 }
 
@@ -94,6 +94,23 @@ for ($t = 0; $t < 20; $t++) {
     }
 }
 check('ヒント: 鬼むずでも消す数字は正しい', $safe, true);
+[$board, $solution] = nanpure_generate(NANPURE_LEVELS[5]['clues']);
+$named = true;
+while (($hint = nanpure_hint($board, $solution)) !== null) {
+    foreach ($hint['steps'] as $step) {
+        $named = $named && ($step['name'] ?? '') !== '';
+    }
+    $board[$hint['cell']] = $hint['n'];
+}
+check('ヒント: どの段にも解法名がある', $named, true);
+
+$lost = ['over' => true, 'result' => ['won' => false, 'seconds' => 40.0], 'lives' => 0, 'started_at' => 100.0];
+check('解説モード: GAME OVER の盤を続きから開く', [nanpure_enter_study($lost, 500.0), $lost['over'], $lost['study'], nanpure_elapsed($lost, 510.0)], [true, false, true, 50.0]);
+$half = ['over' => false, 'result' => null, 'lives' => 0.5];
+check('解説モード: ハート半分でも入れる', nanpure_enter_study($half, 0.0), true);
+$alive = ['over' => false, 'result' => null, 'lives' => 1];
+$won = ['over' => true, 'result' => ['won' => true, 'seconds' => 1.0], 'lives' => 0.5];
+check('解説モード: ハートが残る盤とクリアした盤は入れない', [nanpure_enter_study($alive, 0.0), nanpure_enter_study($won, 0.0)], [false, false]);
 
 $g = ['started_at' => 100.0];
 nanpure_pause($g, 130.0);

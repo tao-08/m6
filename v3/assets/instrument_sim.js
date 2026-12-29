@@ -4,9 +4,11 @@
  * =====================================================================
  *  アビーコレクションの FaceParts / face_instrument_meta.js / face_items.js を
  *  そのまま読み込んで 3D 描画する。コレクション側を変更すればここにも反映される。
+ *  デフォルメ = コレクションと同じ見た目、リアル = instrument_real.js の材質と照明で、ネジは常に描く。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
+import { createReal } from './instrument_real.js';
 import {
   INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES,
   METALS, GUARD_SHAPE_NAMES, NECK_SWATCHES, NECK_NAMES, HEAD_NAMES,
@@ -20,6 +22,11 @@ const stageEl = root.querySelector('[data-stage]');
 const tabsEl = root.querySelector('[data-tabs]');
 const panelEl = root.querySelector('[data-panel]');
 const resetBtn = root.querySelector('[data-act="reset"]');
+const fullBtn = root.querySelector('[data-act="full"]');
+const modeEl = root.querySelector('[data-modes]');
+const looksEl = root.querySelector('[data-looks]');
+const favsEl = root.querySelector('[data-favs]');
+const favBtn = root.querySelector('[data-act="favorite"]'); // 表が無いサーバーでは出ない
 
 const el = (tag, attrs = {}, ...children) => {
   const node = document.createElement(tag);
@@ -36,7 +43,10 @@ const el = (tag, attrs = {}, ...children) => {
 
 let instrument = 'gt';
 let parts = FaceParts.normalize({});
-let screws = false; // このページだけの項目。コレクションには保存しない
+// ここから3つはこのページだけの項目。コレクションには保存しない
+let screws = false; // デフォルメのネジ。リアルでは常に描く
+let real = false;
+const looks = { gloss: true, light: true }; // リアルの光沢と照明
 const touched = new Set();
 
 const isHidden = (key, val) => (FaceParts.HIDDEN_SHAPES?.[key] || []).includes(val);
@@ -50,9 +60,15 @@ let scene = null;
 let camera = null;
 let holder = null;
 let currentObj = null;
+let toonLights = null;
+let realLook = null; // 初めてリアルにしたときに作る
 const orbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
 const baseOrbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
 const thumbsCache = new Map();
+const favThumbs = new Map();
+const favSheet = document.getElementById('isim-fav-sheet');
+const memoForm = document.getElementById('isim-memo');
+let editing = null; // シートで開いているお気に入り
 
 function initThree() {
   try {
@@ -75,7 +91,8 @@ function initThree() {
   fill.position.set(-2.0, 0.8, 1.5);
   const back = new THREE.DirectionalLight('#ffffff', 0.5);
   back.position.set(0, 1.2, -2.5);
-  scene.add(hemi, key, fill, back);
+  toonLights = new THREE.Group().add(hemi, key, fill, back);
+  scene.add(toonLights);
 
   holder = new THREE.Group();
   scene.add(holder);
@@ -115,15 +132,38 @@ function rebuildMesh() {
     holder.remove(currentObj);
     Items.disposeItem(currentObj);
   }
-  currentObj = buildInstrument(instrument, { ...parts, screws }, 3);
+  currentObj = buildInstrument(instrument, { ...parts, real, screws: real || screws }, 3);
+  if (real) realLook.dress(currentObj);
   holder.add(currentObj);
   baseOrbit.dist = Math.max(0.9, currentObj.userData.fit * 2.15);
   if (orbit.dist === 1.55) orbit.dist = baseOrbit.dist;
   render();
 }
 
+/** デフォルメとリアルで、照明と色の出し方を切り替える */
+function applyLook() {
+  if (!renderer) return;
+  if (real && !realLook) {
+    realLook = createReal(renderer);
+    scene.add(...realLook.lights);
+  }
+  toonLights.visible = !real;
+  if (realLook) {
+    for (const light of realLook.lights) light.visible = real;
+    realLook.set(scene, looks);
+  }
+  scene.environment = real ? realLook.environment : null;
+  renderer.toneMapping = real ? THREE.NeutralToneMapping : THREE.NoToneMapping;
+}
+
 function placeCamera() {
   if (!camera) return;
+  // 横に長いキーボードは、縦長の画面だと左右が切れるので引いて映す
+  const zoom = instrument === 'kb' ? Math.min(1, camera.aspect / 0.9) : 1;
+  if (camera.zoom !== zoom) {
+    camera.zoom = zoom;
+    camera.updateProjectionMatrix();
+  }
   const flat = Math.cos(orbit.pitch) * orbit.dist;
   camera.position.set(Math.sin(orbit.yaw) * flat, Math.sin(orbit.pitch) * orbit.dist, Math.cos(orbit.yaw) * flat);
   camera.lookAt(0, 0, 0);
@@ -155,17 +195,24 @@ function resize() {
 function thumbUrl(kind, key, val) {
   const id = `${kind}:${key}:${val}:${parts[`${kind}Color`]}`;
   if (thumbsCache.has(id)) return thumbsCache.get(id);
+  const sample = { ...parts, [key]: val };
+  if (key.endsWith('Shape') && FaceParts.SHAPE_DEFAULTS?.[kind]?.[val]) {
+    for (const [n, v] of Object.entries(FaceParts.SHAPE_DEFAULTS[kind][val])) sample[kind + n] = v;
+  }
+  const url = snapshot(kind, FaceParts.normalize(sample));
+  if (url) thumbsCache.set(id, url);
+  return url;
+}
+
+/** 本体と同じ canvas に小さく描いて画像にする。呼んだあとは render() で本体を戻す */
+function snapshot(kind, p) {
   if (!renderer) return null;
   const tmpScene = new THREE.Scene();
   tmpScene.add(new THREE.HemisphereLight('#ffffff', '#b8b4c8', 1.2));
   const dl = new THREE.DirectionalLight('#fffaf0', 1.3);
   dl.position.set(1.5, 1.8, 2.5);
   tmpScene.add(dl);
-  const sample = { ...parts, [key]: val };
-  if (key.endsWith('Shape') && FaceParts.SHAPE_DEFAULTS?.[kind]?.[val]) {
-    for (const [n, v] of Object.entries(FaceParts.SHAPE_DEFAULTS[kind][val])) sample[kind + n] = v;
-  }
-  const obj = buildInstrument(kind, FaceParts.normalize(sample), 1);
+  const obj = buildInstrument(kind, p, 1);
   tmpScene.add(obj);
   const tmpCam = new THREE.PerspectiveCamera(34, 1, 0.05, 20);
   const d = Math.max(0.8, obj.userData.fit * 2.2);
@@ -176,14 +223,16 @@ function thumbUrl(kind, key, val) {
   const prev = new THREE.Vector2();
   renderer.getSize(prev);
   const prevPR = renderer.getPixelRatio();
+  const prevTone = renderer.toneMapping;
+  renderer.toneMapping = THREE.NoToneMapping; // 見本はどちらのモードでもデフォルメ
   renderer.setPixelRatio(1);
   renderer.setSize(size, size, false);
   renderer.render(tmpScene, tmpCam);
   const url = renderer.domElement.toDataURL('image/png');
+  renderer.toneMapping = prevTone;
   renderer.setPixelRatio(prevPR);
   renderer.setSize(prev.x, prev.y, false);
   Items.disposeItem(obj);
-  thumbsCache.set(id, url);
   return url;
 }
 
@@ -232,6 +281,140 @@ function randomize() {
   setParts(changes);
 }
 
+/* ----- お気に入り ----- */
+let favorites = favBtn ? JSON.parse(root.dataset.favorites) : [];
+let favBusy = false;
+
+/** 今の楽器の組み合わせ（保存する形） */
+function currentCombo() {
+  const combo = Object.fromEntries(Object.keys(FaceParts.FIELDS).filter((k) => k.startsWith(instrument)).map((k) => [k, parts[k]]));
+  if (instrument !== 'kb') combo.screws = screws && Items.hasScrews(parts, instrument === 'ba') ? 1 : 0;
+  return combo;
+}
+
+const sameCombo = (fav, combo) => fav.kind === instrument && Object.keys(combo).every((k) => fav.parts[k] === combo[k]);
+
+const favKey = (fav) => JSON.stringify([fav.kind, fav.parts]);
+
+function favThumb(fav) {
+  const id = favKey(fav);
+  if (!favThumbs.has(id)) {
+    const url = snapshot(fav.kind, { ...FaceParts.normalize(fav.parts), screws: Boolean(fav.parts.screws) });
+    if (!url) return null;
+    favThumbs.set(id, url);
+  }
+  return favThumbs.get(id);
+}
+
+/** 一覧を作り直す（登録・解除のあと） */
+function renderFavorites() {
+  if (!favBtn) return;
+  const cached = favThumbs.size;
+  const nodes = favorites.map((fav, i) => {
+    const label = INSTRUMENTS.find(([id]) => id === fav.kind)?.[1] || fav.kind;
+    const url = favThumb(fav);
+    const name = `お気に入り ${i + 1}: ${fav.memo || label}`;
+    return el('div', { class: 'isim-fav-item', 'data-key': favKey(fav) },
+      el('button', { type: 'button', class: 'isim-thumb', 'aria-label': name, title: label, on: { click: () => applyFavorite(fav) } },
+        url ? el('img', { src: url, alt: '' }) : el('span', { text: label }),
+        fav.memo ? el('span', { class: 'isim-fav-item__memo', text: fav.memo }) : null),
+      el('button', { type: 'button', class: 'icon-btn icon-btn--sm isim-fav-item__edit', 'aria-label': `${name}を編集`, title: '編集', on: { click: () => openFavorite(fav) } },
+        el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: 'edit' })));
+  });
+  const first = !favsEl.children.length;
+  motion.flip({
+    items: () => [...favsEl.children],
+    key: (node) => node.dataset.key,
+    axis: 'x',
+    enter: first ? false : (node) => motion.slide([node], { y: 8 }),
+    change: () => { favsEl.replaceChildren(...nodes); favsEl.hidden = !nodes.length; },
+  });
+  if (favThumbs.size > cached) render();
+  markFavorite();
+}
+
+/** 今の組み合わせが登録済みかを、❤ と一覧に反映する */
+function markFavorite() {
+  if (!favBtn) return;
+  const combo = currentCombo();
+  let on = false;
+  [...favsEl.children].forEach((node, i) => {
+    const same = sameCombo(favorites[i], combo);
+    on ||= same;
+    node.firstElementChild.setAttribute('aria-pressed', String(same));
+  });
+  favBtn.setAttribute('aria-pressed', String(on));
+}
+
+function applyFavorite(fav) {
+  if (instrument !== fav.kind) thumbsCache.clear();
+  instrument = fav.kind;
+  if (instrument !== 'kb') screws = Boolean(fav.parts.screws);
+  parts = FaceParts.normalize({ ...parts, ...fav.parts });
+  renderTabs();
+  rebuildMesh();
+  renderPanel();
+}
+
+async function toggleFavorite() {
+  if (favBusy) return;
+  favBusy = true;
+  const combo = currentCombo();
+  const saved = favorites.find((fav) => sameCombo(fav, combo));
+  try {
+    // メモは消すと戻せないので、書いてあるときだけ確かめる
+    if (saved?.memo && !confirm('お気に入りを削除しますか？メモも消えます。')) return;
+    await setFavorite(instrument, combo, !saved);
+  } finally {
+    favBusy = false;
+  }
+}
+
+async function setFavorite(kind, combo, on) {
+  try {
+    ({ favorites } = await apiPost('api_instrument_favorite.php', { kind, parts: combo, on }, 'お気に入りを保存できませんでした'));
+    renderFavorites();
+    return true;
+  } catch (e) {
+    alert(e.message);
+    return false;
+  }
+}
+
+/** メモ・呼び出し・削除のシートを開く */
+async function openFavorite(fav) {
+  await window.autoform?.flush(memoForm, { force: true }); // 前の保存が終わる前に欄を入れ替えない
+  editing = fav;
+  memoForm.elements.kind.value = fav.kind;
+  memoForm.elements.parts.value = JSON.stringify(fav.parts);
+  memoForm.elements.memo.value = fav.memo;
+  window.autoform?.resync(memoForm);
+  openSheet(favSheet);
+}
+
+if (memoForm) {
+  // 送った内容を一覧にも反映する（送っている間に次を開くことがあるので、送った値を控える）
+  let sent = null;
+  memoForm.autoformHooks = {
+    begin: () => { sent = { fav: editing, memo: memoForm.elements.memo.value.trim() }; },
+    after: () => {
+      sent.fav.memo = sent.memo;
+      renderFavorites();
+      return false;
+    },
+  };
+  favSheet.querySelector('[data-fav-load]').addEventListener('click', () => {
+    favSheet.close();
+    applyFavorite(editing);
+    stageEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+  favSheet.querySelector('[data-fav-delete]').addEventListener('click', async () => {
+    if (!confirm('このお気に入りを削除しますか？')) return;
+    await window.autoform?.flush(memoForm, { force: true });
+    if (await setFavorite(editing.kind, editing.parts, false)) favSheet.close();
+  });
+}
+
 function savePng() {
   if (!renderer) return;
   render();
@@ -242,6 +425,19 @@ function savePng() {
 }
 
 /* ----- UI 描画 ----- */
+function renderMode() {
+  for (const b of modeEl.querySelectorAll('[data-mode]')) {
+    const on = (b.dataset.mode === 'real') === real;
+    b.classList.toggle('is-active', on);
+    b.setAttribute('aria-pressed', String(on));
+  }
+  looksEl.hidden = !real;
+  for (const b of looksEl.children) {
+    b.classList.toggle('is-active', looks[b.dataset.look]);
+    b.setAttribute('aria-pressed', String(looks[b.dataset.look]));
+  }
+}
+
 /** タブのボタンは最初の1回だけ作る。作り直すと app_ui.js の setupTabGlide が足した赤い丸まで消える（クラスの付け替えは丸が自分で追う） */
 function renderTabs() {
   if (!tabsEl.querySelector('.tab')) {
@@ -289,12 +485,12 @@ function chipGroup(title, key, names) {
   const [min, max] = FaceParts.FIELDS[key];
   const buttons = [];
   for (let i = min; i <= max; i++) {
-    if (isHidden(key, i)) continue;
+    if (isHidden(key, i) || !names[i]) continue;
     buttons.push(el('button', {
       type: 'button',
       class: 'isim-chip',
       'aria-pressed': String(parts[key] === i),
-      text: names[i] || String(i + 1),
+      text: names[i],
       on: { click: () => setParts({ [key]: i }) },
     }));
   }
@@ -321,6 +517,7 @@ function shapeGroup(title, key) {
 }
 
 function renderPanel() {
+  markFavorite();
   const pre = instrument;
   const colorList = (key) => FaceParts.INSTRUMENT_COLORS.slice(0, FaceParts.FIELDS[key][1] + 1);
   if (pre === 'kb') {
@@ -337,7 +534,7 @@ function renderPanel() {
     ['Natural', 'ナチュラル'],
     ['Line', 'ライン'],
     ['FHole', 'f字孔'],
-    ...(pre === 'gt' ? [['Arm', 'アーム']] : []),
+    ...(pre === 'gt' ? [['Arm', parts.gtShape === 12 ? 'ビグスビー' : 'アーム']] : []),
   ].filter(([name]) => allowed(pre + name)).map(([name, label]) => {
     const key = pre + name;
     const input = el('input', { type: 'checkbox' });
@@ -345,16 +542,16 @@ function renderPanel() {
     input.addEventListener('change', () => setParts({ [key]: input.checked ? 1 : 0 }));
     return el('label', { class: 'isim-toggle' }, input, el('span', { text: label }));
   });
-  if (pre === 'gt' && Items.hasScrews(parts)) {
+  if (!real && Items.hasScrews(parts, pre === 'ba')) {
     const input = el('input', { type: 'checkbox' });
     input.checked = screws;
-    input.addEventListener('change', () => { screws = input.checked; rebuildMesh(); });
+    input.addEventListener('change', () => { screws = input.checked; rebuildMesh(); markFavorite(); });
     toggles.push(el('label', { class: 'isim-toggle' }, input, el('span', { text: 'ネジ' })));
   }
   panelEl.replaceChildren(
     shapeGroup('シェイプ', `${pre}Shape`),
     swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length, true)),
-    chipGroup('ピックガード', `${pre}Guard`, GUARD_SHAPE_NAMES),
+    chipGroup('ピックガード', `${pre}Guard`, pre === 'ba' && FaceParts.FULL_GUARD.includes(parts.baShape) ? ['なし', '', 'あり'] : GUARD_SHAPE_NAMES),
     swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES),
     swatchGroup('指板', `${pre}Neck`, NECK_SWATCHES, NECK_NAMES),
     swatchGroup('ヘッド', `${pre}Head`, ['#d9ae72', INSTRUMENT_BURST_SWATCHES[parts[`${pre}Color`]] || FaceParts.INSTRUMENT_COLORS[parts[`${pre}Color`]], '#1f1c22'], HEAD_NAMES),
@@ -398,6 +595,41 @@ stageEl.addEventListener('wheel', (e) => {
   render();
 }, { passive: false });
 
+/* ----- 全画面 ----- */
+// 画面いっぱいに広げるのは CSS（iPhone は要素の全画面表示ができない）。できる端末ではブラウザのバーも隠し、戻る操作で閉じる
+function setFull(on) {
+  if (stageEl.classList.contains('is-full') === on) return;
+  stageEl.classList.toggle('is-full', on);
+  document.documentElement.classList.toggle('isim-full', on);
+  const label = on ? '全画面を終了' : '全画面';
+  fullBtn.setAttribute('aria-pressed', String(on));
+  fullBtn.setAttribute('aria-label', label);
+  fullBtn.title = label;
+  fullBtn.querySelector('.icon').textContent = on ? 'fullscreen_exit' : 'fullscreen';
+  if (on) stageEl.requestFullscreen?.().catch(() => {});
+  else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) setFull(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setFull(false); });
+
+modeEl.addEventListener('click', (e) => {
+  const mode = e.target.closest('[data-mode]')?.dataset.mode;
+  if (!mode || (mode === 'real') === real) return;
+  real = !real;
+  applyLook();
+  renderMode();
+  rebuildMesh();
+  renderPanel();
+});
+looksEl.addEventListener('click', (e) => {
+  const look = e.target.closest('[data-look]')?.dataset.look;
+  if (!look) return;
+  looks[look] = !looks[look];
+  applyLook();
+  renderMode();
+  render();
+});
+
 root.addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'reset') { Object.assign(orbit, baseOrbit); render(); }
@@ -405,6 +637,8 @@ root.addEventListener('click', (e) => {
   if (act === 'zoom-out') { orbit.dist = Math.min(4.0, orbit.dist * 1.25); render(); }
   if (act === 'random') randomize();
   if (act === 'png') savePng();
+  if (act === 'full') setFull(!stageEl.classList.contains('is-full'));
+  if (act === 'favorite') toggleFavorite();
 });
 
 new ResizeObserver(resize).observe(stageEl);
@@ -415,7 +649,9 @@ if (initThree()) {
   orbit.dist = baseOrbit.dist;
   render();
   renderPanel();
+  renderFavorites();
 } else {
   renderTabs();
   renderPanel();
+  renderFavorites();
 }

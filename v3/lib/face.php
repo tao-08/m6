@@ -23,13 +23,15 @@ const FACE_CLEAR = 7;
 const FACE_ACOUSTIC = 10;  // gtShape のアコースティック
 const FACE_VIOLIN = 3;     // baShape のバイオリン型
 // もとからフチのある形 [形 => フチの色]（送られた parts にフチの項目が無いときの初期値）
-const FACE_BINDS_GT = [2 => 2, 5 => 2, 9 => 2, 10 => 3, 12 => 2];
+const FACE_BINDS_GT = [2 => 2, 5 => 2, 9 => 2, 10 => 3, 12 => 1];
 const FACE_BINDS_BA = [3 => 2];
 // f字孔を付け外しできる形と、もとからf字孔のある形（parts に項目が無いときの初期値）。assets/face_parts.js と同じにする（tests/face.php が確かめる）
-const FACE_F_HOLES = ['gtShape' => [0, 1, 2, 5, 9], 'baShape' => [0, 1]];
-const FACE_F_HOLE_GT = 5;
+const FACE_F_HOLES = ['gtShape' => [0, 1, 2, 5, 9, 12], 'baShape' => [0, 1]];
+const FACE_F_HOLE_GT = [5, 12];
+// ピックガードが「なし」と「あり」だけの baShape。小（1）と斜め（3）は「あり」（2）にそろえる。assets/face_parts.js と同じにする（tests/face.php が確かめる）
+const FACE_FULL_GUARD = [0, 1];
 // まだ描き直していない形。保存できない。assets/face_parts.js の HIDDEN_SHAPES と同じにする（tests/face.php が確かめる）
-const FACE_HIDDEN = ['gtShape' => [4, 12], 'baShape' => [3, 4, 5]];
+const FACE_HIDDEN = ['gtShape' => [4], 'baShape' => [3, 4, 5]];
 
 /** 項目 => [最小, 最大, 初期値]。assets/face_parts.js の FIELDS と同じにする（tests/face.php が確かめる） */
 const FACE_FIELDS = [
@@ -38,17 +40,17 @@ const FACE_FIELDS = [
     'browGap' => [-4, 4, 0], 'browSize' => [-4, 4, 0], 'browRot' => [-4, 4, 0], 'browStretch' => [-3, 3, 0],
     'eye' => [0, 63, 0], 'eyeColor' => [0, 6, 0], 'eyeY' => [-4, 4, 0], 'eyeGap' => [-4, 4, 0],
     'eyeSize' => [-4, 4, 0], 'eyeRot' => [-4, 4, 0], 'eyeStretch' => [-3, 3, 0], 'nose' => [0, 11, 1],
-    'noseY' => [-4, 4, 0], 'noseSize' => [-4, 4, 0], 'mouth' => [0, 19, 0], 'mouthColor' => [0, 5, 0],
+    'noseY' => [-4, 4, 0], 'noseSize' => [-4, 4, 0], 'mouth' => [0, 27, 0], 'mouthColor' => [0, 5, 0],
     'mouthY' => [-4, 4, 0], 'mouthSize' => [-4, 4, 0], 'mouthStretch' => [-3, 3, 0], 'beard' => [0, 5, 0],
     'beardColor' => [0, 16, 1], 'beardY' => [-4, 4, 0], 'beardSize' => [-4, 4, 0], 'glasses' => [0, 7, 0],
     'glassesColor' => [0, 7, 0], 'lens' => [0, 2, 0], 'glassesY' => [-4, 4, 0], 'glassesSize' => [-4, 4, 0], 'mole' => [0, 3, 0],
     'moleX' => [-12, 12, 6], 'moleY' => [-12, 12, 2], 'moleSize' => [-4, 4, 0], 'cheek' => [0, 5, 0],
     'top' => [0, 27, 0], 'topColor' => [0, 11, 5], 'bottom' => [0, 12, 0], 'bottomColor' => [0, 11, 4],
-    'shoe' => [0, 7, 0], 'shoeColor' => [0, 11, 0], 'hat' => [0, 7, 0], 'hatColor' => [0, 12, 3], 'like1' => [0, 18, 0], 'like2' => [0, 18, 0], 'like3' => [0, 18, 0],
-    'gtShape' => [0, 12, 0], 'gtColor' => [0, 19, 3], 'gtGuard' => [0, 3, 2], 'gtGuardColor' => [0, 13, 2],
+    'shoe' => [0, 7, 0], 'shoeColor' => [0, 11, 0], 'hat' => [0, 7, 0], 'hatColor' => [0, 12, 3], 'like1' => [0, 19, 0], 'like2' => [0, 19, 0], 'like3' => [0, 19, 0],
+    'gtShape' => [0, 12, 0], 'gtColor' => [0, 20, 3], 'gtGuard' => [0, 3, 2], 'gtGuardColor' => [0, 14, 2],
     'gtNeck' => [0, 3, 0], 'gtHead' => [0, 2, 0], 'gtGrain' => [0, 1, 0], 'gtNatural' => [0, 1, 0], 'gtArm' => [0, 1, 0],
     'gtLine' => [0, 1, 0], 'gtMetal' => [0, 2, 0], 'gtBind' => [0, 3, 0], 'gtFHole' => [0, 1, 0], 'baShape' => [0, 7, 0], 'baColor' => [0, 19, 4],
-    'baGuard' => [0, 3, 2], 'baGuardColor' => [0, 13, 1], 'baNeck' => [0, 3, 1], 'baHead' => [0, 2, 0],
+    'baGuard' => [0, 3, 2], 'baGuardColor' => [0, 14, 1], 'baNeck' => [0, 3, 1], 'baHead' => [0, 2, 0],
     'baGrain' => [0, 1, 0], 'baNatural' => [0, 1, 0], 'baLine' => [0, 1, 0], 'baMetal' => [0, 2, 0], 'baBind' => [0, 3, 0], 'baFHole' => [0, 1, 0], 'kbShape' => [0, 2, 0],
     'kbColor' => [0, 11, 0], 'kbPanel' => [0, 11, 0], 'kbStand' => [0, 2, 0],
 ];
@@ -91,8 +93,11 @@ function face_parts_clean(mixed $in, bool $stored = false): ?array
             $out["{$pre}Bind"] = $binds[$out["{$pre}Shape"]] ?? 0;
         }
     }
+    if (in_array($out['baShape'], FACE_FULL_GUARD, true) && $out['baGuard'] !== 0) {
+        $out['baGuard'] = 2;
+    }
     if (!array_key_exists('gtFHole', $in)) {
-        $out['gtFHole'] = $out['gtShape'] === FACE_F_HOLE_GT ? 1 : 0;
+        $out['gtFHole'] = in_array($out['gtShape'], FACE_F_HOLE_GT, true) ? 1 : 0;
     }
     foreach (['gt', 'ba'] as $pre) {
         if (!in_array($out["{$pre}Shape"], FACE_F_HOLES["{$pre}Shape"], true)) {
