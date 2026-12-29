@@ -1868,9 +1868,9 @@ function screwsOf(p, bass) {
   const guard = p[`${pre}Guard`];
   const own = (guard === 2 && curves?.largeGuard) || (guard === 1 && curves?.smallGuard) || {};
   const c = { ...curves, ...own };
-  // ビグスビー（1）と、板の無い形へのアーム（2）は、元の弦留めを置き換えるので、そのネジも外す
-  const swapped = !bass && (p.gtArm === 1 || (p.gtArm === 2 && !c.whammy && !c.tailplate));
-  const hidden = { guardSmall: guard !== 1, guardLarge: guard !== 2, tail: swapped, bridge: swapped, bridgePlate: swapped };
+  // 別のブリッジに替えると、元の駒と弦留めは無くなるので、そのネジも外す。ストラトの揺れる駒（2）は標準
+  const swapped = !bass && ([1, 3, 4, 5, 6].includes(p.gtArm) || (p.gtArm === 2 && !c.whammy && !c.tailplate && p.gtShape !== 0));
+  const hidden = { guardSmall: guard !== 1, guardLarge: guard !== 2, tail: swapped && !(p.gtArm === 5 && c.tailplate), bridge: swapped, bridgePlate: swapped };
   const gone = !curves ? [] : bass ? bassPlaces(p, c).flatMap((place) => place.rects.map((n) => c.pickups[n])) : replacedPickups(p, c);
   return Object.entries(c.screws || {}).flatMap(([part, list]) => (hidden[part] ? [] : list
     .filter(([x, y]) => (bass && !part.startsWith('pickup')) || !gone.some(([l, t, w, h]) => x > l - 14 && x < l + w + 14 && y > t - 6 && y < t + h + 6))
@@ -2432,8 +2432,11 @@ const BRASS = '#c9a55c';
 function bridgeKind(p, c, body, bass) {
   if (c?.woodBridge) return 'pins';
   if (bass) return c?.saddleBoxes ? 'bassThread' : 'bassBlock';
+  if (p.gtArm === 6) return 'wrap';
   if (c?.bigsby) return 'rocker';
-  if (p.gtArm === 1) return 'tom'; // ビグスビーを付ける形は、駒だけを描く
+  if (p.gtArm === 1 || p.gtArm === 5) return 'tom'; // ビグスビーやチューンOマチックは、駒の台を描く
+  if (p.gtArm === 3) return 'floyd';
+  if (p.gtArm === 4) return 'hard';
   if (p.gtArm === 2 && FLOYD_SHAPES.includes(p.gtShape)) return 'floyd';
   const arm = p.gtArm === 2; // 後ろで弦を留める形は、アームを付けると揺れる駒に替わる
   if (c?.rounded || p.gtShape === 8) return arm ? 'trem' : 'tom';
@@ -2639,6 +2642,18 @@ function detailedBridge(b, kind, c, p, at) {
     }
     return xs.map(() => [[y, TOP], [y - 0.003, 0.0234]]);
   }
+  if (kind === 'wrap') { // 駒と弦留めが1本になった棒。弦は後ろの穴から入り、上を回る
+    const w = span + 0.03;
+    t.plate(w, 0.014, 0.0068, 0, y - 0.0055, f + 0.008, f + 0.019);
+    t.barX(0.0022, span + 0.008, 0, y, f + 0.0208);
+    for (const side of [-1, 1]) {
+      const x = side * (w / 2 - 0.0055);
+      t.stud(0.0042, x, y - 0.0055, f, f + 0.008, t.dim(0.2));
+      t.stud(0.0046, x, y - 0.0055, f + 0.019, f + 0.022);
+      slotScrew(b, x, y - 0.0055, f + 0.0222, 0.0032, t.dim(0.1), 1.57);
+    }
+    return xs.map(() => [[y, TOP], [y - 0.0128, 0.0208], [y - 0.0134, 0.012]]);
+  }
   // tom: 両端のダイヤルで高さを合わせる駒の台
   const w = at.width || span + 0.028;
   const turn = -(s?.turn || 0) * PI / 180;
@@ -2681,7 +2696,7 @@ function stopTail(b, x, y, front, step, strings, metal) {
   }
 }
 
-const FLOYD_SHAPES = [2, 5]; // gtShape。アームを付けるとフロイドローズ型になる形（レスポール、ES-335）
+const FLOYD_SHAPES = [2, 5, 6, 7, 8]; // gtShape。アームを付けるとフロイドローズ型になる形（レスポール、ES-335、SG、V、エクスプローラー）
 // アームの通り道 [受けから高い弦の側, ネックの側, 表の面からの高さ]（mm）。写真の形
 const ARM_PATH = [[0, 0, 9], [2, 4, 22], [5, 11, 33], [9, 22, 38], [20, 65, 39], [29, 125, 40], [30, 135, 41], [30, 183, 46]];
 /** 揺らす駒のアーム。tip があれば、最後の2点の間に持ち手をかぶせる */
@@ -3295,7 +3310,7 @@ function stringed(p, bass, detail = 1) {
       const [shaft, press] = bigsby(b, { long: !FENDER_SHAPES.includes(p.gtShape), bridge, low, front, metal, detail, step: spacing });
       end = shaft;
       reach([press, 0.0154], [shaft + 0.001, 0.0252], [shaft - 0.0048, 0.0225], [shaft - 0.0072, 0.018]); // 手前の軸の下をくぐり、奥の軸に巻く
-    } else if (hw === 'offset') {
+    } else if (hw === 'offset' || (hw === 'tom' && p.gtShape === 3)) { // ジャズマスターは、駒を替えても後ろの弦留めを使う
       if (c?.tailplate) { // 弦を留める棒と、板の上の部品
         const t = bridgeTools(b, metal);
         end = -c.tailEnd * u;
@@ -3367,7 +3382,7 @@ function stringed(p, bass, detail = 1) {
       b.add(rod(V(-0.058, end, front + 0.018), V(0.058, end, front + 0.018), 0.012), metal);
     }
   }
-  if (!bass && p.gtArm === 2) {
+  if (!bass && p.gtArm !== 1 && FaceParts.hasArm(p)) { // ビグスビーの腕は本体と一緒に描く
     if (c?.whammy) { // 形ごとの受けに差すアーム
       const line = c.whammy.map(([x, y, z]) => V(x * u, -y * u, front + z));
       drawArm(b, line, metal, c.whammyTip, detail);
