@@ -11,9 +11,9 @@ import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
 import {
   INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
-  METALS, GUARD_SHAPE_NAMES, NECK_SWATCHES, NECK_NAMES, HEAD_NAMES,
+  METALS, GUARD_SHAPE_NAMES, NECK_SWATCHES, NECK_NAMES, neckChoices, headChoices,
   BIND_SWATCHES, BIND_NAMES, KB_STAND_NAMES,
-  INSTRUMENT_BURST_SWATCHES, instrumentColorSwatches, instrumentColorOrder,
+  instrumentColorSwatches, instrumentColorOrder,
 } from './face_instrument_meta.js';
 
 const FaceParts = window.FaceParts;
@@ -270,6 +270,7 @@ function randomize() {
     [`${pre}GuardColor`]: pick(`${pre}GuardColor`),
     [`${pre}Neck`]: pick(`${pre}Neck`),
     [`${pre}Head`]: pick(`${pre}Head`),
+    [`${pre}Wood`]: Math.random() < 0.3 ? pick(`${pre}Wood`) : 0,
     [`${pre}Bind`]: pick(`${pre}Bind`),
     [`${pre}Metal`]: pick(`${pre}Metal`),
     [`${pre}Grain`]: pick(`${pre}Grain`),
@@ -548,13 +549,18 @@ function renderPanel() {
     input.addEventListener('change', () => { screws = input.checked; rebuildMesh(); markFavorite(); });
     toggles.push(el('label', { class: 'isim-toggle' }, input, el('span', { text: 'ネジ' })));
   }
+  const backToo = real && pre === 'gt' && parts.gtShape === 2; // レスポールは胴の裏も同じ色
+  const standard = Items.neckColor({ ...parts, real, [`${pre}Wood`]: 0 }, pre === 'ba');
+  const necks = neckChoices(FaceParts, parts[`${pre}Wood`], standard, backToo);
+  const heads = headChoices(FaceParts, parts, pre, Items.neckColor({ ...parts, real }, pre === 'ba'));
   panelEl.replaceChildren(
     shapeGroup('シェイプ', `${pre}Shape`),
     swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length, true)),
     chipGroup('ピックガード', `${pre}Guard`, pre === 'ba' && FaceParts.FULL_GUARD.includes(parts.baShape) ? ['なし', '', 'あり'] : GUARD_SHAPE_NAMES),
     swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),
     swatchGroup('指板', `${pre}Neck`, NECK_SWATCHES, NECK_NAMES),
-    swatchGroup('ヘッド', `${pre}Head`, ['#d9ae72', INSTRUMENT_BURST_SWATCHES[parts[`${pre}Color`]] || FaceParts.INSTRUMENT_COLORS[parts[`${pre}Color`]], '#1f1c22'], HEAD_NAMES),
+    swatchGroup(backToo ? 'ネック・ボディ裏' : 'ネック', `${pre}Wood`, necks.list, necks.names, necks.order),
+    swatchGroup('ヘッド', `${pre}Head`, heads.list, heads.names, heads.order),
     swatchGroup('バインディング', `${pre}Bind`, BIND_SWATCHES, BIND_NAMES),
     swatchGroup('パーツの色', `${pre}Metal`, METALS.map((m) => m[0]), METALS.map((m) => m[1])),
     el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: '仕上げ・装備' }), el('div', { class: 'isim-toggles' }, ...toggles)),

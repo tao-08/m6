@@ -68,6 +68,27 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
 }
 count++;
 console.log('  ok   ヘッドの色を選べる（すべての形）');
+// ネックの色は、標準（と同じ色のメイプル）のほかはすべて違う。リアルのレスポールは胴の裏も変わる
+for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
+  const key = `${pre}Wood`;
+  const ids = Array.from({ length: FaceParts.FIELDS[key][1] + 1 }, (_, i) => i);
+  assert.equal(ids.length, FaceParts.NECK_COLORS.length, `${key}: 範囲と色の数が違う`);
+  for (const real of [false, true]) {
+    const looks = ids.map((i) => create({ ...FaceParts.normalize({ [key]: i }), real }, 1).geometry.attributes.color.array.join());
+    assert.equal(looks[0], looks[1], `${key}: 標準がメイプルではない`);
+    assert.equal(new Set(looks).size, ids.length - 1, `${key}: 色が変わらない`);
+  }
+}
+const behind = (gtWood) => { // 胴の裏の色
+  const { position, color } = createGuitar({ ...FaceParts.normalize({ gtShape: 2, gtColor: 3, gtWood }), real: true }, 1).geometry.attributes;
+  const seen = new Set();
+  for (let i = 0; i < position.count; i++) if (position.getY(i) < -0.1 && position.getZ(i) < -0.02) seen.add(new THREE.Color().fromBufferAttribute(color, i).getHexString());
+  return seen;
+};
+const cherry = new THREE.Color(FaceParts.NECK_COLORS[7]).getHexString();
+assert.ok(behind(7).has(cherry) && !behind(0).has(cherry), 'レスポールの裏の色が変わらない');
+count++;
+console.log('  ok   ネックの色を選べる');
 // ネジは楽器シミュレーターだけの項目。保存した見た目からは出ない
 const jm = { gtShape: 3, gtGuard: 1 };
 const size = (p) => createGuitar(p, 2).geometry.attributes.position.count;

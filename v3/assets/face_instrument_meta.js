@@ -24,7 +24,27 @@ export const METALS = [['#c3c8d2', '銀'], ['#d2ab4c', '金'], ['#55565f', '黒'
 export const GUARD_SHAPE_NAMES = ['なし', '小', '大', '斜め'];
 export const NECK_SWATCHES = ['#d9ae72', '#4f332a', '#ebd2a7', '#5a4a42'];
 export const NECK_NAMES = ['明るい木', '濃い木', '薄い木', 'グレーブラウン'];
-export const HEAD_NAMES = ['木', '胴と同じ', '黒'];
+/*
+ * ネックとヘッドの選択肢（{ list 見本, names, order }）。neck = 今のネックの色
+ * 標準が木（レスポールのリアル以外）のときは、標準とメイプルが同じ色なので1つにまとめる
+ */
+export function neckChoices(FaceParts, value, neck, own) {
+  return {
+    list: FaceParts.NECK_COLORS.map((c) => c || neck),
+    names: [own ? '標準' : 'メイプル', 'メイプル', 'ナチュラル', 'マホガニー', 'ウォルナット', 'ローズウッド', 'TVイエロー', 'チェリー', '黒'],
+    order: FaceParts.NECK_COLORS.map((_, i) => i).filter((i) => own || i !== (value === 1 ? 0 : 1)),
+  };
+}
+/** アコースティックの 0 は濃い木で、3 がネックと同じ。ほかの形はどちらもネックと同じなので1つにまとめる */
+export function headChoices(FaceParts, parts, pre, neck) {
+  const dark = pre === 'gt' && parts.gtShape === FaceParts.ACOUSTIC;
+  const color = parts[`${pre}Color`];
+  return {
+    list: [dark ? '#3a2523' : neck, INSTRUMENT_BURST_SWATCHES[color] || FaceParts.INSTRUMENT_COLORS[color], '#1f1c22', neck],
+    names: [dark ? '濃い木' : 'ネックと同じ', 'ボディと同じ', '黒', 'ネックと同じ'],
+    order: dark ? [3, 0, 1, 2] : [parts[`${pre}Head`] === 3 ? 3 : 0, 1, 2],
+  };
+}
 export const BIND_SWATCHES = ['linear-gradient(45deg, #fff 45%, #d13f3c 45% 55%, #fff 55%)', '#ffffff', '#f1e3bd', '#1b1b20'];
 export const BIND_NAMES = ['なし', '白', 'クリーム', '黒'];
 export const KB_STAND_NAMES = ['X型', 'Z型', '木製'];
