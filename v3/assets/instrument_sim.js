@@ -215,6 +215,34 @@ function thumbUrl(kind, key, val) {
   return url;
 }
 
+/** 木目の見本。今の色で塗った板に描く。黒や白では柄が見えないので木の色にする */
+function grainThumbUrl(key, val) {
+  if (!renderer) return null;
+  const depth = parts[`${key}Depth`];
+  const own = new THREE.Color(FaceParts.INSTRUMENT_COLORS[parts[`${instrument}Color`]]);
+  const { r, g, b } = own.clone().convertLinearToSRGB();
+  const bright = 0.299 * r + 0.587 * g + 0.114 * b;
+  const color = bright < 0.25 || bright > 0.75 ? new THREE.Color('#c98a4b') : own;
+  const id = `grain:${val}:${depth}:${color.getHexString()}`;
+  if (thumbsCache.has(id)) return thumbsCache.get(id);
+  const geometry = new THREE.PlaneGeometry(0.2, 0.2);
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(Array(4).fill(color.toArray()).flat(), 3));
+  geometry.addGroup(0, 6, 0);
+  geometry.userData.finishes = [`body:${val}-${depth}-0`];
+  const board = new THREE.Mesh(geometry);
+  dressToon(board);
+  const scene = new THREE.Scene().add(new THREE.HemisphereLight('#ffffff', '#b8b4c8', 1.2), board);
+  const light = new THREE.DirectionalLight('#fffaf0', 1.3);
+  light.position.set(1.5, 1.8, 2.5);
+  scene.add(light);
+  const camera = new THREE.PerspectiveCamera(20, 1, 0.05, 5);
+  camera.position.z = 0.1 / Math.tan(THREE.MathUtils.degToRad(10));
+  const url = shoot(scene, camera, 256);
+  geometry.dispose();
+  thumbsCache.set(id, url);
+  return url;
+}
+
 /** 本体と同じ canvas に小さく描いて画像にする。呼んだあとは render() で本体を戻す。tilt を渡すと、傾けて枠いっぱいに写す */
 function snapshot(kind, p, tilt = null) {
   if (!renderer) return null;
@@ -242,7 +270,13 @@ function snapshot(kind, p, tilt = null) {
     tmpCam.lookAt(center);
   }
 
-  const size = tilt === null ? 128 : 256;
+  const url = shoot(tmpScene, tmpCam, tilt === null ? 128 : 256);
+  Items.disposeItem(obj);
+  return url;
+}
+
+/** 本体と同じ canvas に size 四方で描いた画像 */
+function shoot(scene, camera, size) {
   const prev = new THREE.Vector2();
   renderer.getSize(prev);
   const prevPR = renderer.getPixelRatio();
@@ -250,12 +284,11 @@ function snapshot(kind, p, tilt = null) {
   renderer.toneMapping = THREE.NoToneMapping; // 見本はどちらのモードでもデフォルメ
   renderer.setPixelRatio(1);
   renderer.setSize(size, size, false);
-  renderer.render(tmpScene, tmpCam);
+  renderer.render(scene, camera);
   const url = renderer.domElement.toDataURL('image/png');
   renderer.toneMapping = prevTone;
   renderer.setPixelRatio(prevPR);
   renderer.setSize(prev.x, prev.y, false);
-  Items.disposeItem(obj);
   return url;
 }
 
@@ -295,12 +328,15 @@ function randomize() {
     [`${pre}Head`]: pick(`${pre}Head`),
     [`${pre}Wood`]: Math.random() < 0.3 ? pick(`${pre}Wood`) : 0,
     [`${pre}Bind`]: pick(`${pre}Bind`),
+    [`${pre}BindBody`]: pick(`${pre}BindBody`),
     [`${pre}BindHead`]: pick(`${pre}BindHead`),
     [`${pre}Inlay`]: pick(`${pre}Inlay`),
     [`${pre}InlayColor`]: pick(`${pre}InlayColor`),
     [`${pre}Metal`]: pick(`${pre}Metal`),
     [`${pre}Grain`]: Math.random() < 0.5 ? pick(`${pre}Grain`) : 0,
     [`${pre}GrainDepth`]: pick(`${pre}GrainDepth`),
+    [`${pre}GrainBody`]: 1,
+    [`${pre}GrainHead`]: pick(`${pre}GrainHead`),
     [`${pre}Age`]: Math.random() < 0.25 ? pick(`${pre}Age`) : 0,
     [`${pre}Line`]: pick(`${pre}Line`),
     [`${pre}FHole`]: pick(`${pre}FHole`),
@@ -656,14 +692,15 @@ function chipGroup(title, key, names, order = null) {
   return el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: title }), el('div', { class: 'isim-chips' }, ...buttons));
 }
 
-function shapeGroup(title, key) {
+/** 見本の絵と名前で選ぶ。urlOf(番号) = 見本の画像 */
+function thumbGroup(title, key, names, urlOf, order = null) {
   const [min, max] = FaceParts.FIELDS[key];
   const buttons = [];
   const cached = thumbsCache.size;
-  for (let i = min; i <= max; i++) {
+  for (const i of order || Array.from({ length: max - min + 1 }, (_, n) => min + n)) {
     if (isHidden(key, i)) continue;
-    const url = thumbUrl(instrument, key, i);
-    const name = SHAPE_NAMES[instrument][i] || `#${i + 1}`;
+    const url = urlOf(i);
+    const name = names[i] || `#${i + 1}`;
     buttons.push(el('button', {
       type: 'button',
       class: 'isim-thumb',
@@ -675,6 +712,7 @@ function shapeGroup(title, key) {
   if (thumbsCache.size > cached) render(); // 見本は本体と同じ canvas に描くので、描いたら本体を戻す
   return el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: title }), el('div', { class: 'isim-thumbs' }, ...buttons));
 }
+const shapeGroup = (title, key) => thumbGroup(title, key, SHAPE_NAMES[instrument], (i) => thumbUrl(instrument, key, i));
 
 function renderPanel() {
   markFavorite();
@@ -705,11 +743,15 @@ function renderPanel() {
   const necks = neckChoices(FaceParts, parts[`${pre}Wood`], standard, backToo);
   const heads = headChoices(FaceParts, parts, pre, Items.neckColor({ ...parts, real }, pre === 'ba'));
   const binding = swatchGroup('バインディング', `${pre}Bind`, BIND_SWATCHES, BIND_NAMES);
-  binding.append(el('div', { class: 'isim-toggles' }, partToggle(`${pre}BindHead`, 'ヘッド')));
+  const grain = thumbGroup('木目', `${pre}Grain`, GRAIN_NAMES, (i) => grainThumbUrl(`${pre}Grain`, i), GRAIN_ORDER);
+  grain.classList.add('isim-grains');
+  for (const [group, name] of [[grain, `${pre}Grain`], [binding, `${pre}Bind`]]) { // 付ける場所
+    if (parts[name]) group.append(el('div', { class: 'isim-toggles', role: 'group' }, partToggle(`${name}Body`, 'ボディ'), partToggle(`${name}Head`, 'ヘッド')));
+  }
   panelEl.replaceChildren(
     shapeGroup('シェイプ', `${pre}Shape`),
     swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length)),
-    chipGroup('木目', `${pre}Grain`, GRAIN_NAMES, GRAIN_ORDER),
+    grain,
     ...(parts[`${pre}Grain`] ? [chipGroup('木目の濃さ', `${pre}GrainDepth`, GRAIN_DEPTH_NAMES)] : []),
     chipGroup('加工', `${pre}Age`, AGE_NAMES, AGE_ORDER),
     ...(stickers ? [stickerGroup()] : []),

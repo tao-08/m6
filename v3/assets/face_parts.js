@@ -24,9 +24,9 @@
     "top": [0, 27, 0], "topColor": [0, 11, 5], "bottom": [0, 12, 0], "bottomColor": [0, 11, 4], "shoe": [0, 7, 0], "shoeColor": [0, 11, 0], "hat": [0, 7, 0], "hatColor": [0, 12, 3],
     "like1": [0, 19, 0], "like2": [0, 19, 0], "like3": [0, 19, 0],
     "gtShape": [0, 13, 0], "gtColor": [0, 31, 3], "gtGuard": [0, 3, 2], "gtGuardColor": [0, 19, 2], "gtNeck": [0, 3, 0], "gtHead": [0, 3, 0], "gtWood": [0, 8, 0],
-    "gtGrain": [0, 9, 0], "gtGrainDepth": [0, 2, 1], "gtAge": [0, 5, 0], "gtArm": [0, 1, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 2, 0], "gtBind": [0, 3, 0], "gtBindHead": [0, 1, 0], "gtInlay": [0, 6, 1], "gtInlayColor": [0, 5, 0], "gtFHole": [0, 1, 0],
+    "gtGrain": [0, 9, 0], "gtGrainDepth": [0, 2, 1], "gtGrainBody": [0, 1, 1], "gtGrainHead": [0, 1, 0], "gtAge": [0, 5, 0], "gtArm": [0, 1, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 2, 0], "gtBind": [0, 3, 0], "gtBindBody": [0, 1, 1], "gtBindHead": [0, 1, 0], "gtInlay": [0, 6, 1], "gtInlayColor": [0, 5, 0], "gtFHole": [0, 1, 0],
     "baShape": [0, 7, 0], "baColor": [0, 31, 4], "baGuard": [0, 3, 2], "baGuardColor": [0, 19, 1], "baNeck": [0, 3, 1], "baHead": [0, 2, 0], "baWood": [0, 8, 0],
-    "baGrain": [0, 9, 0], "baGrainDepth": [0, 2, 1], "baAge": [0, 5, 0], "baLine": [0, 1, 0], "baMetal": [0, 2, 0], "baBind": [0, 3, 0], "baBindHead": [0, 1, 0], "baInlay": [0, 6, 1], "baInlayColor": [0, 5, 0], "baFHole": [0, 1, 0],
+    "baGrain": [0, 9, 0], "baGrainDepth": [0, 2, 1], "baGrainBody": [0, 1, 1], "baGrainHead": [0, 1, 0], "baAge": [0, 5, 0], "baLine": [0, 1, 0], "baMetal": [0, 2, 0], "baBind": [0, 3, 0], "baBindBody": [0, 1, 1], "baBindHead": [0, 1, 0], "baInlay": [0, 6, 1], "baInlayColor": [0, 5, 0], "baFHole": [0, 1, 0],
     "kbShape": [0, 2, 0], "kbColor": [0, 11, 0], "kbPanel": [0, 11, 0], "kbStand": [0, 2, 0]
   };
 
@@ -36,6 +36,7 @@
     '#d9ae72', '#85381a', '#6b4a30', '#4a2a22', '#dfbd62', '#a00212', // 25〜30 は NECK_COLORS と同じ色（メイプル、マホガニー、ウォルナット、ローズウッド、TVイエロー、チェリー）
     '#2c4a63']; // 31 は藍と木の色が混ざる染め
   // 木目（gtGrain・baGrain）: 0 なし, 1 虎杢, 2 ナチュラル（柾目）, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢（6〜9 は染めて光る杢）。濃さ（GrainDepth）: 0 薄め, 1 標準, 2 濃いめ
+  // GrainBody・GrainHead、BindBody・BindHead は、選んだ木目とバインディングをボディ・ヘッドに付けるか
   const NATURAL_GRAIN = 2;
   const WOOD_GRAINS = [2, 3]; // 胴の表だけでなく、裏とネックにも出る木目
   // 指板のインレイ（gtInlay・baInlay）: 0 なし, 1 ドット, 2 台形, 3 ブロック, 4 半円, 5 シャークフィン, 6 ダイヤ。色（InlayColor）: 0 白, 1 黒, 2 クリーム, 3 ホワイトパール, 4 オーロラパール, 5 金
@@ -50,8 +51,8 @@
    * ba の形: 0 ダブルカット, 1 左右がずれた形, 2 大きなピックガード, 3 バイオリン型, 4 長い角の5弦, 5 角ばった変形, 6 曲線の形, 7 角の丸いダブルカット
    */
   const SHAPE_DEFAULTS = {
-    gt: [2, 2, 1, 2, 2, 1, 2, 2, 2, 0, 2, 2, 1, 0].map((Guard, i) => ({ Guard, Arm: i > 11 ? 1 : 0, Line: i === 11 ? 1 : 0, Head: [2, 5, 6, 7, 11, 13].includes(i) ? 2 : [8, 9, 12].includes(i) ? 1 : 0, Neck: [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13].includes(i) ? 1 : 0, Metal: { 12: 1, 13: 2 }[i] || 0, Color: [3, 3, 15, 3, 3, 11, 3, 12, 0, 12, 10, 3, 14, 4][i], GuardColor: { 5: 1, 6: 1, 7: 0, 8: 0, 9: 1, 10: 12, 12: 14 }[i] ?? 2, Grain: i === 9 ? 1 : 0, Bind: { 2: 2, 5: 2, 9: 2, 10: 3, 12: 1 }[i] || 0, BindHead: [11, 12, 13].includes(i) ? 1 : 0, Inlay: { 2: 2, 4: 0, 6: 2, 11: 0, 12: 4, 13: 5 }[i] ?? 1, InlayColor: i === 0 ? 1 : 0, FHole: i === 5 || i === 12 ? 1 : 0 })),
-    ba: [2, 2, 2, 1, 0, 1, 0, 2].map((Guard, i) => ({ Guard, Line: 0, Head: i === 6 ? 1 : i === 2 || i === 7 ? 2 : 0, Neck: 1, Metal: i === 6 ? 2 : 0, Color: [11, 11, 0, 4, 4, 4, 12, 13][i], GuardColor: [12, 12, 1, 1, 1, 1, 1, 2][i], Grain: i === 6 ? 1 : 0, Bind: i === 3 ? 2 : 0, BindHead: 0, Inlay: { 3: 0, 4: 0, 5: 0, 6: 0 }[i] ?? 1, InlayColor: 0, FHole: 0 })),
+    gt: [2, 2, 1, 2, 2, 1, 2, 2, 2, 0, 2, 2, 1, 0].map((Guard, i) => ({ Guard, Arm: i > 11 ? 1 : 0, Line: i === 11 ? 1 : 0, Head: [2, 5, 6, 7, 11, 13].includes(i) ? 2 : [8, 9, 12].includes(i) ? 1 : 0, Neck: [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13].includes(i) ? 1 : 0, Metal: { 12: 1, 13: 2 }[i] || 0, Color: [3, 3, 15, 3, 3, 11, 3, 12, 0, 12, 10, 3, 14, 4][i], GuardColor: { 5: 1, 6: 1, 7: 0, 8: 0, 9: 1, 10: 12, 12: 14 }[i] ?? 2, Grain: i === 9 ? 1 : 0, Bind: { 2: 2, 5: 2, 9: 2, 10: 3, 11: 2, 12: 1, 13: 1 }[i] || 0, BindBody: [11, 13].includes(i) ? 0 : 1, BindHead: [11, 12, 13].includes(i) ? 1 : 0, Inlay: { 2: 2, 4: 0, 6: 2, 11: 0, 12: 4, 13: 5 }[i] ?? 1, InlayColor: i === 0 ? 1 : 0, FHole: i === 5 || i === 12 ? 1 : 0 })),
+    ba: [2, 2, 2, 1, 0, 1, 0, 2].map((Guard, i) => ({ Guard, Line: 0, Head: i === 6 ? 1 : i === 2 || i === 7 ? 2 : 0, Neck: 1, Metal: i === 6 ? 2 : 0, Color: [11, 11, 0, 4, 4, 4, 12, 13][i], GuardColor: [12, 12, 1, 1, 1, 1, 1, 2][i], Grain: i === 6 ? 1 : 0, Bind: i === 3 ? 2 : 0, BindBody: 1, BindHead: 0, Inlay: { 3: 0, 4: 0, 5: 0, 6: 0 }[i] ?? 1, InlayColor: 0, FHole: 0 })),
   };
   const ACOUSTIC = 10; // gtShape。アームとラインは付けられない
   /*
@@ -69,6 +70,7 @@
   // ピックガードが「なし」と「あり」だけの baShape。小（1）と斜め（3）は「あり」（2）にそろえる。lib/face.php の FACE_FULL_GUARD と同じ
   const FULL_GUARD = [0, 1];
   // まだ描き直していない形。選べず、保存もできない（描き直したら、ここから外す）。lib/face.php の FACE_HIDDEN と同じ
+  const BIND_HEAD_CREAM = [2, 5, 6, 7, 8, 11]; // 前に保存したヘッドだけのバインディングがクリームの gtShape。ほかは白
   const HIDDEN_SHAPES = { gtShape: [4], baShape: [3, 4, 5] };
   /* 短すぎて染め分けられない髪。前髪と後ろ髪の両方がここに入るときは、染め方を「なし」にする */
   const SHORT_FRONTS = [0, 1];
@@ -134,8 +136,16 @@
       const shape = out[`${pre}Shape`];
       // フチ・インレイ・f字孔は、項目が無い（前に保存した顔）なら形の初期値にする
       for (const name of ['Bind', 'BindHead', 'Inlay', 'InlayColor', 'FHole']) if (!Number.isInteger(data?.[pre + name])) out[pre + name] = SHAPE_DEFAULTS[pre][shape][name];
+      // バインディングの色がボディとヘッドで共通になる前は、ボディが「なし」でもヘッドに形ごとの色で付いた
+      if (!Number.isInteger(data?.[`${pre}BindBody`])) {
+        const headOnly = !out[`${pre}Bind`] && out[`${pre}BindHead`];
+        if (headOnly) out[`${pre}Bind`] = pre === 'gt' && BIND_HEAD_CREAM.includes(shape) ? 2 : 1;
+        out[`${pre}BindBody`] = headOnly ? 0 : Number.isInteger(data?.[`${pre}Bind`]) ? 1 : SHAPE_DEFAULTS[pre][shape].BindBody;
+      }
       // 木目が1つの項目になる前の「ナチュラル」を引き継ぐ。杢目も付いていたら杢目を残す
       if (data?.[`${pre}Natural`] === 1 && !out[`${pre}Grain`]) out[`${pre}Grain`] = NATURAL_GRAIN;
+      // ヘッドの木目を選べる前は、ナチュラルと板目が木の色のヘッドにも出ていた
+      if (!Number.isInteger(data?.[`${pre}GrainHead`])) out[`${pre}GrainHead`] = WOOD_GRAINS.includes(out[`${pre}Grain`]) && (out[`${pre}Head`] === 3 || (!out[`${pre}Head`] && !(pre === 'gt' && shape === ACOUSTIC))) ? 1 : 0;
       if (!F_HOLES[`${pre}Shape`].includes(shape)) out[`${pre}FHole`] = 0;
     }
     if (out.gtShape === ACOUSTIC) out.gtArm = out.gtLine = 0;
@@ -444,6 +454,8 @@
       p[`${pre}Grain`] = rand() < 0.2 ? 1 : 0;
       p[`${pre}Wood`] = 0;
       p[`${pre}GrainDepth`] = 1;
+      p[`${pre}GrainBody`] = 1;
+      p[`${pre}GrainHead`] = 0;
       p[`${pre}Age`] = 0;
     }
     return normalize(p);
