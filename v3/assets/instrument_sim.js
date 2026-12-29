@@ -930,7 +930,6 @@ function partSections(pre) {
   const toggles = [
     ['Line', 'ライン'],
     ['FHole', 'f字孔'],
-    ...(pre === 'gt' ? [['Arm', parts.gtShape === 13 ? 'アーム' : 'ビグスビー']] : []),
   ].filter(([name]) => allowed(pre + name)).map(([name, label]) => partToggle(pre + name, label));
   if (!real && Items.hasScrews(parts, pre === 'ba')) {
     const input = el('input', { type: 'checkbox' });
@@ -944,6 +943,8 @@ function partSections(pre) {
     pre === 'ba' && FaceParts.FULL_GUARD.includes(parts.baShape) ? chipGroup('ピックガード', 'baGuard', ['なし', '', 'あり']) : chipGroup('ピックガード', `${pre}Guard`, guard.names, guard.order),
     swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),
     swatchGroup('パーツの色', `${pre}Metal`, METALS.map((m) => m[0]), METALS.map((m) => m[1])),
+    // グレッチはビグスビー、ジャクソンはアームだけ
+    ...(pre === 'gt' && allowed('gtArm') ? [chipGroup('アーム', 'gtArm', ['なし', parts.gtShape === 13 ? '' : 'ビグスビー', parts.gtShape === 12 ? '' : 'アーム'])] : []),
     el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: '仕上げ・装備' }), el('div', { class: 'isim-toggles' }, ...toggles)),
   ];
 }

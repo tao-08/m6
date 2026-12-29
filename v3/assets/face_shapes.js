@@ -91,7 +91,41 @@ export function builder(bones = null, deep = 0, finishOf = null) {
   function shift(from, dz) {
     for (let i = from * 3; i < position.length; i += 3) position[i + 2] -= dz(position[i + 1], position[i + 2], position[i]);
   }
-  return { add, build, size, shift };
+  /**
+   * y が from から to の帯にかかる辺を、縦の長さが step 以下になるまで割る。場所で曲げる前に呼ぶ（大きな面のままだと、曲げた面を突き抜ける）。
+   * 割るかは辺だけで決まるので、隣の三角形とすき間は開かない
+   */
+  function refine(from, to, step) {
+    const middles = new Map();
+    const middle = (i, j) => {
+      const key = i < j ? `${i}:${j}` : `${j}:${i}`;
+      if (!middles.has(key)) {
+        for (const [list, n] of [[position, 3], [normal, 3], [color, 3]]) for (let k = 0; k < n; k++) list.push((list[i * n + k] + list[j * n + k]) / 2);
+        skin.push(skin[i]);
+        middles.set(key, size() - 1);
+      }
+      return middles.get(key);
+    };
+    const long = (i, j) => {
+      const [a, c] = [position[i * 3 + 1], position[j * 3 + 1]];
+      const tall = Math.abs(a - c);
+      return tall > step && Math.max(a, c) > from && Math.min(a, c) < to ? tall : 0;
+    };
+    const split = (out, a, c, d) => {
+      const tall = [long(a, c), long(c, d), long(d, a)];
+      const most = Math.max(...tall);
+      if (!most) { out.push(a, c, d); return; }
+      const [i, j, k] = [[a, c, d], [c, d, a], [d, a, c]][tall.indexOf(most)];
+      const m = middle(i, j);
+      split(out, i, m, k);
+      split(out, m, j, k);
+    };
+    for (const list of finishOf ? faces.values() : [index]) {
+      const old = list.splice(0);
+      for (let i = 0; i < old.length; i += 3) split(list, old[i], old[i + 1], old[i + 2]);
+    }
+  }
+  return { add, build, size, shift, refine };
 }
 
 /* ----- 形の道具 ----- */
