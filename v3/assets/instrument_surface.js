@@ -53,12 +53,13 @@ float grain(vec3 p) {
   float wave = 0.5 + 0.5 * sin(6.2832 * (y * 105.0 + abs(p.x) * 18.0 + 1.6 * gNoise(vec2(s * 32.0, y * 22.0))));
   return 1.06 - pores * 0.6 - 0.45 * wave * wave * (0.35 + 0.65 * gNoise(vec2(s * 40.0 + 7.0, y * 60.0)));
 #elif GRAIN_KIND == 13
-  // 染めていない虎杢。横にうねる柔らかい縞が、所々で途切れる。中央で鏡写し
+  // 染めていない虎杢。ほぼまっすぐな横縞が中央に集まり、側へ向かって消える。中央で鏡写し
   float x = abs(p.x), side = p.x > 0.0 ? 9.0 : 0.0;
-  float a = y * 95.0 + x * 9.0 + 1.1 * gCloud(vec2(p.x * 14.0 + side, y * 16.0)) + 0.35 * gNoise(vec2(p.x * 70.0 + side, y * 40.0));
-  float band = smoothstep(-0.35, 1.0, sin(6.2832 * a)) * (1.0 - smoothstep(0.4, 1.0, fwidth(y * 95.0)));
-  float where = 0.25 + 0.75 * smoothstep(0.25, 0.75, gNoise(vec2(p.x * 20.0 + side, y * 34.0)));
-  return 1.08 - 0.36 * band * where - 0.2 * (gCloud(vec2(p.x * 9.0 + side, y * 40.0)) - 0.5) - pores * 0.4;
+  float a = y * 92.0 + x * 3.0 + 0.45 * gCloud(vec2(p.x * 14.0 + side, y * 16.0)) + 0.9 * gNoise(vec2(y * 38.0, side)); // 最後は縞の太さのむら
+  float band = smoothstep(-0.35, 1.0, sin(6.2832 * a)) * (1.0 - smoothstep(0.4, 1.0, fwidth(y * 92.0)));
+  float where = 0.3 + 0.7 * smoothstep(0.2, 0.75, gNoise(vec2(p.x * 18.0 + side, y * 46.0)));
+  float centre = 1.0 - 0.9 * smoothstep(0.035, 0.135, x);
+  return 1.06 - 0.34 * band * where * centre - 0.12 * (gCloud(vec2(p.x * 9.0 + side, y * 40.0)) - 0.5) - pores * 0.4;
 #elif GRAIN_KIND == 4
   vec2 q = vec2(s * 60.0, y * 95.0); q += 1.3 * vec2(gNoise(q * 0.6 + 3.0), gNoise(q * 0.6 + 11.0));
   float cell = abs(sin(q.x * 1.57 + 0.8 * sin(q.y * 1.57)) * cos(q.y * 1.57));

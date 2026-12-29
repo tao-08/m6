@@ -1994,8 +1994,8 @@ const FIGURES = {
     return 0.5 - 0.5 * wave * (0.35 + 0.65 * noise2(x * 16 + 25, y * 75 + 15));
   },
   13: (x, y) => {
-    const wave = Math.sin((y * 95 + Math.abs(x) * 9 + 1.6 * noise2(x * 14 + 3, y * 16 + 33)) * PI * 2);
-    return (0.2 + 0.3 * smooth((wave + 0.2) / 1.2)) * (0.3 + 0.7 * noise2(x * 20 + 63, y * 34 + 17));
+    const wave = Math.sin((y * 92 + Math.abs(x) * 3 + 0.45 * noise2(x * 14 + 3, y * 16 + 33)) * PI * 2);
+    return (0.2 + 0.3 * smooth((wave + 0.2) / 1.2) * (1 - 0.9 * smooth((Math.abs(x) - 0.035) / 0.1))) * (0.3 + 0.7 * noise2(x * 18 + 63, y * 46 + 17));
   },
   10: (x, y) => {
     const along = y + Math.abs(x) * 0.1;
