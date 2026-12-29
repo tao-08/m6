@@ -1538,7 +1538,7 @@ const CONTOURED = { gt: [0, 3], ba: [0, 1, 2] }; // 削りのある形
 const BOLT_ON = { gt: [0, 1, 3, 13], ba: [0, 1, 2, 7] }; // ネックプレートのある形（ネックスルーとセットネックは除く）
 const SPRINGS = { gt: [0], ba: [] };
 const LES_PAUL = 2;
-const LP_ANGLE = 4.5 * PI / 180; // ネックが胴に対して後ろへ倒れる角度
+const NECK_ANGLES = { 2: 4.5, 5: 3 }; // ネックが胴に対して後ろへ倒れる角度（度）。レスポールと ES-335。並びは gtShape
 // ヘッドがネックから後ろへ倒れる角度（度）。並びは gtShape / baShape の番号。0 にするとその形は真っすぐになる
 const HEAD_ANGLES = {
   //   0  1   2  3  4   5   6   7   8   9  10  11  12  13
@@ -2619,7 +2619,8 @@ function stringed(p, bass, detail = 1) {
   }
   if (c?.whammy && p.gtArm) b.add(tube(c.whammy.map(([x, y], i) => V(x * u, -y * u, front + [0.02, 0.031, 0.034, 0.036][i])), 0.0036, false, detail > 1 ? 14 : 6), metal);
   // ネックと指板
-  const setHeel = lp || (p.real && !bass && [7, 8].includes(p.gtShape)); // 胴の裏の高さまでネックがなだらかに厚くなる形（レスポール、V、エクスプローラー）
+  const setHeel = lp || (p.real && !bass && [5, 7, 8].includes(p.gtShape)); // 胴の裏の高さまでネックがなだらかに厚くなる形（レスポール、ES-335、V、エクスプローラー）
+  const neckSlope = setHeel ? Math.tan((NECK_ANGLES[p.gtShape] || 0) * PI / 180) : 0;
   const joint = setHeel ? Math.max(...[-0.015, 0, 0.015].flatMap((x) => spans(poly, 0, x).slice(-1))) : 0; // 胴がネックの付け根で一番上まで来る高さ
   const neckFrom = b.size();
   const neckWood = neckColor(p, bass);
@@ -2661,7 +2662,7 @@ function stringed(p, bass, detail = 1) {
         b.add(roundNeck(wide, ease, top - HEAD_EASE, high, SHAFT_DEEP), neckWood, finish); // この先は curveHead でヘッドまでつなぐ
       } else {
         if (setHeel) { // ヒール: 付け根に向かって胴の裏の高さまで厚く、角ばった断面になる。ネックの角度で下がる分は引いておく
-          const full = high + rim - (lp ? Math.tan(LP_ANGLE) * (joint - foot) : 0);
+          const full = high + rim - neckSlope * (joint - foot);
           const deep = (y) => HEAD_BACK + (full - HEAD_BACK) * Math.max(0, 1 - (y - joint) / LP_HEEL) ** 2.4;
           b.add(roundNeck(wide, Math.min(base, foot), joint, high, HEAD_BACK), neckWood, finish);
           const rows = [joint - 0.001, ...Array.from({ length: 15 }, (_, i) => joint + LP_HEEL * (i + 1) / 15), joint + LP_HEEL * 1.3, join];
@@ -2749,9 +2750,9 @@ function stringed(p, bass, detail = 1) {
   const gap = real ? width * 0.82 / (strings - 1) : bass ? 0.012 : 0.0075; // 糸巻きの手前での弦の間
   const fan = real ? real.spread * unit / (strings - 1) - gap : 0; // 弦を支える位置までに広がる分
   const xs = Array.from({ length: strings }, (_, i) => (i - (strings - 1) / 2) * gap);
-  // ヘッドは形ごとの角度でネックから後ろへ倒れる。レスポール（リアル）はネックも胴に対して 4.5度倒れる
+  // ヘッドは形ごとの角度でネックから後ろへ倒れる。レスポールと ES-335（リアル）はネックも胴に対して倒れる
   const pivot = real ? top - span * fretAt(real.frets) - span * 0.012 : base - (c?.boardEnd ?? 0.04); // 指板の端
-  for (let i = 0; i < strings; i++) for (const [from, to] of lp ? [[end, pivot], [pivot, top]] : [[end, top]]) {
+  for (let i = 0; i < strings; i++) for (const [from, to] of neckSlope ? [[end, pivot], [pivot, top]] : [[end, top]]) {
     const g = box(bass ? 0.0045 : 0.0028, to - from, 0.002, V(xs[i], (to + from) / 2, front + 0.024));
     if (real) { // 下の端だけ外へ寄せる
       const at = g.attributes.position;
@@ -2761,13 +2762,13 @@ function stringed(p, bass, detail = 1) {
   }
   headStrings(b, posts, { top, front, oneSide: own?.oneSide, xs });
   const headAngle = (HEAD_ANGLES[pre][p[`${pre}Shape`]] || 0) * PI / 180;
-  if (lp || headAngle) {
+  if (neckSlope || headAngle) {
     const slope = Math.tan(headAngle) * (bass ? BASS_SCALE : 1); // ベースは後で x と y だけ大きくするので、先に足しておく
     const knee = 0.035; // この幅の曲線で、ネックの裏からヘッドの裏へ曲げる
     const bend = (d) => (d >= knee ? d : d <= -knee ? 0 : (d + knee) ** 2 / (4 * knee));
     const lean = (y, z = front) => {
       const back = Math.max(0, Math.min(1, (front - z) / 0.012));
-      return (lp ? Math.tan(LP_ANGLE) * Math.max(0, y - pivot) : 0) + slope * lerp(Math.max(0, y - top), bend(y - top), back);
+      return neckSlope * Math.max(0, y - pivot) + slope * lerp(Math.max(0, y - top), bend(y - top), back);
     };
     b.shift(neckFrom, lean);
   }
@@ -2775,7 +2776,7 @@ function stringed(p, bass, detail = 1) {
   if (lp) lesPaulBack(b, { poly, body, rim, neckHalf: neckAt(joint) / 2, metal });
   if (p.real && !bass && p.gtShape === 6) sgBack(b, { poly, rim, front, neckAt, neckWood, neckFinish, metal });
   if (p.real && !bass && p.gtShape === 11) revstarBack(b, { body, rim, metal });
-  if (setHeel && !lp) strapButton(b, 0, joint - 0.022, -rim, metal); // V とエクスプローラーは付け根のすぐ下
+  if (setHeel && !lp) strapButton(b, 0, joint - 0.022, -rim, metal); // ES-335、V、エクスプローラーは付け根のすぐ下
   if (p.real && !bass && p.gtShape === 8) explorerBack(b, { body, rim, metal });
   const m = meshOf(b);
   const scale = bass ? BASS_SCALE : 1;
