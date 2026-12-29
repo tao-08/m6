@@ -195,10 +195,10 @@ vec2 ageWorn(vec3 p, vec3 n) {
   float z = abs(n.z), rough = gCloud(p.xy * 26.0 + p.z * 40.0), fine = gCloud(p.xy * 130.0 + p.z * 90.0);
   float corner = smoothstep(0.12, 0.45, z) * (1.0 - smoothstep(0.8, 0.985, z));
   vec2 c = floor(p.xy * 34.0), f = fract(p.xy * 34.0);
-  float dent = step(AGE_KIND == 2 ? 0.9 : AGE_KIND == 3 ? 0.84 : 0.6, gHash(c + 3.0)) * step(0.9, z) * (1.0 - smoothstep(AGE_KIND == 2 ? 0.05 : 0.01, AGE_KIND == 2 ? 0.16 : 0.11, length((f - 0.3 - 0.4 * vec2(gHash(c + 5.0), gHash(c + 8.0))) * vec2(1.0, 0.5 + gHash(c + 1.0))) + (AGE_KIND == 2 ? 0.12 : 0.4) * (fine - 0.5)));
+  float dent = step(AGE_KIND == 2 ? 0.78 : AGE_KIND == 3 ? 0.84 : 0.6, gHash(c + 3.0)) * step(0.9, z) * (1.0 - smoothstep(AGE_KIND == 2 ? 0.05 : 0.01, AGE_KIND == 2 ? 0.16 : 0.11, length((f - 0.3 - 0.4 * vec2(gHash(c + 5.0), gHash(c + 8.0))) * vec2(1.0, 0.5 + gHash(c + 1.0))) + (AGE_KIND == 2 ? 0.12 : 0.4) * (fine - 0.5)));
 #if AGE_KIND == 2
   float v = corner * 0.5 + (rough - 0.5) * 0.95 + (fine - 0.5) * 0.3;
-  return vec2(max(smoothstep(0.42, 0.47, v), dent), 0.0);
+  return vec2(max(smoothstep(0.25, 0.30, v), dent), 0.0);
 #else
   // 木の目に沿って縦に裂けた輪郭にする
   float tear = 0.022 * (gCloud(vec2(p.x * 75.0, p.y * 20.0) + p.z * 30.0) - 0.5) + 0.011 * (gCloud(vec2(p.x * 420.0, p.y * 60.0)) - 0.5) + 0.006 * (fine - 0.5);
