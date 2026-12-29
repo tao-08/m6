@@ -21,7 +21,7 @@ const THICKNESS = 0.052; // 胴の厚み（面取りを含む）
 const MARBLES = { 16: ['#4c4c55', '#f2f2f5'], 17: ['#260a1c', '#8e2f58'] }; // マーブル。流れた絵の具のような模様の [濃い色, 淡い色]
 const CLEAR_GUARD = 18; // 透明アクリル
 const PEARL = 13;    // ホワイトパール。淡いかけらの模様を頂点の色で描く
-const AURORA = 19;   // オーロラパール。虹色に光る細かい粒
+const AURORA = 19;   // オーロラパール。白い細かい粒が淡い虹色に光る
 const flat = (shape, z) => new THREE.ShapeGeometry(shape, 4).translate(0, 0, z);
 const circle = (r, x, y, z, segments = 16) => new THREE.CircleGeometry(r, segments).translate(x, y, z);
 
@@ -926,9 +926,10 @@ function toEdge(poly, x, y) {
   return Math.sqrt(best);
 }
 /** 輪郭の中を、一辺が size 以下の三角形に割る。隣り合う三角形は同じ辺を同じように割るので、すき間ができない */
-function mesh2d(poly, size, rough = null) {
-  const points = poly.filter(([x, y], i) => { const [px, py] = poly[(i + poly.length - 1) % poly.length]; return Math.hypot(x - px, y - py) > 1e-5; });
-  const contour = points.map(([x, y]) => new THREE.Vector2(x, y));
+function mesh2d(poly, size, rough = null, holes = []) {
+  const outer = poly.filter(([x, y], i) => { const [px, py] = poly[(i + poly.length - 1) % poly.length]; return Math.hypot(x - px, y - py) > 1e-5; });
+  const points = [...outer, ...holes.flat()];
+  const flat = (list) => list.map(([x, y]) => new THREE.Vector2(x, y));
   const out = [];
   // rough = [一番大きい一辺, 細かくする所か] を渡すと、その所にかかる辺だけ size まで割る。辺の両端だけで決めるので、すき間はできない
   const near = (a, b) => {
@@ -965,7 +966,7 @@ function mesh2d(poly, size, rough = null) {
     const qr = mid(q, r);
     next(pq, q, qr); next(p, pq, qr); next(p, qr, r);
   }
-  for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(contour, [])) {
+  for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(flat(outer), holes.map(flat))) {
     let [a, b, c] = [points[i], points[j], points[k]];
     if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) < 0) [b, c] = [c, b];
     split(a, b, c, 0);
@@ -1018,7 +1019,7 @@ function flake(x, y, size, colors) {
   return new THREE.Color(colors[pick]);
 }
 /** オーロラパール: 小さい粒ごとに淡い虹色を付ける */
-const RAINBOW = ['#f3d3e2', '#d3efe4', '#d5def6', '#f6ecd0', '#f7f6f4', '#e2d5f1', '#cfe8f2'];
+const RAINBOW = ['#f5e8ee', '#e8f3ee', '#e8ecf6', '#f6f1e4', '#f8f7f5', '#ffffff', '#dfe3e6'];
 const aurora = (x, y) => flake(x, y, 0.011, RAINBOW);
 /** 格子の乱数をなめらかにつないだ値（0〜1） */
 function noise2(x, y) {
@@ -1031,12 +1032,13 @@ function noise2(x, y) {
   return top + (bottom - top) * smooth(y - gy);
 }
 /** 胴の表。height(x, y) = 高さ、color(x, y) = 色、finish = 質感 */
-function topFace(b, poly, size, height, color, finish = 'body', coarse = null) {
+function topFace(b, poly, size, height, color, finish = 'body', coarse = null, holes = []) {
+  // holes = 面にあける穴の輪郭
   // coarse = [一辺, 細かくする所か] を渡すと、ほかの所は一辺まで粗くする（色が場所で変わらない面に使う）
   // size = [横, 縦] を渡すと、縦横で網目の細かさを変える（横じまは縦だけ細かくする）
   const [sx, sy] = Array.isArray(size) ? size : [size, size];
   const k = sx / sy;
-  const corners = mesh2d(poly.map(([x, y]) => [x, y * k]), sx, coarse).map(([x, y]) => [x, y / k]);
+  const corners = mesh2d(poly.map(([x, y]) => [x, y * k]), sx, coarse, holes.map((hole) => hole.map(([x, y]) => [x, y * k]))).map(([x, y]) => [x, y / k]);
   const position = new Float32Array(corners.length * 3);
   const normal = new Float32Array(corners.length * 3);
   const seen = new Map();
@@ -1058,6 +1060,75 @@ function topFace(b, poly, size, height, color, finish = 'body', coarse = null) {
   g.setAttribute('position', new THREE.BufferAttribute(position, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
   b.add(g, '#ffffff', { vertex: (i) => colors[i], finish });
+}
+/** 点を間引く。もとの線から tolerance より離れない */
+function simplify(list, tolerance) {
+  if (list.length < 3) return list;
+  const [a, b] = [list[0], list.at(-1)];
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  let far = 0;
+  let at = 0;
+  list.forEach(([x, y], i) => {
+    const d = l > 1e-9 ? Math.abs((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) / l : Math.hypot(x - a[0], y - a[1]);
+    if (d > far) { far = d; at = i; }
+  });
+  return far <= tolerance ? [a, b] : [...simplify(list.slice(0, at + 1), tolerance).slice(0, -1), ...simplify(list.slice(at), tolerance)];
+}
+/** f字孔の輪郭。先の丸は、つながっていれば1つの形にまとめる（穴どうしが重なると面を張れない）。k = 絵の縮尺、squeeze = 中央へ寄せる割合 */
+function holeOutlines({ paths, dots = [] }, k, squeeze, detail) {
+  const inside = (poly, [x, y]) => poly.reduce((hit, [ax, ay], i) => { const [bx, by] = poly[(i + 1) % poly.length]; return (ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax ? !hit : hit; }, false);
+  const list = paths.map((d) => {
+    const points = curveShape(d, k).getPoints(detail > 1 ? 8 : 4).map((v) => [v.x * squeeze, v.y]);
+    return points.flatMap((a, i) => { // 丸との境が分かるように細かく割る
+      const b = points[(i + 1) % points.length];
+      const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.001);
+      return Array.from({ length: n }, (_, j) => [lerp(a[0], b[0], j / n), lerp(a[1], b[1], j / n)]);
+    });
+  });
+  for (const [dx, dy, dr] of dots) {
+    const [x, y, r] = [dx * k * squeeze / 1000, -dy * k / 1000, dr * k / 1000];
+    const on = (t) => [x + r * Math.cos(t), y + r * Math.sin(t)];
+    const covered = (q) => Math.hypot(q[0] - x, q[1] - y) < r;
+    const i = list.findIndex((path) => path.some(covered));
+    if (i < 0) { list.push(Array.from({ length: 14 }, (_, j) => on(j / 7 * PI))); continue; }
+    const path = list[i];
+    // 丸の外に残る、一番長い続き
+    let best = [];
+    path.forEach((q, from) => {
+      if (covered(q) || !covered(path[(from + path.length - 1) % path.length])) return;
+      const run = [];
+      for (let j = 0; j < path.length && !covered(path[(from + j) % path.length]); j++) run.push(path[(from + j) % path.length]);
+      if (run.length > best.length) best = run;
+    });
+    const angle = ([qx, qy]) => Math.atan2(qy - y, qx - x);
+    const start = angle(best.at(-1));
+    const ahead = ((angle(best[0]) - start) % (2 * PI) + 2 * PI) % (2 * PI);
+    const turn = inside(path, on(start + ahead / 2)) ? ahead - 2 * PI : ahead; // 輪郭の外を回る向き
+    const n = Math.ceil(Math.abs(turn) / 0.45);
+    list[i] = [...best, ...Array.from({ length: n - 1 }, (_, j) => on(start + turn * (j + 1) / n))];
+  }
+  const fine = detail > 1 ? 0.00012 : 0.0005;
+  return list.map((path) => {
+    const half = path.length >> 1;
+    return [...simplify(path.slice(0, half + 1), fine).slice(0, -1), ...simplify([...path.slice(half), path[0]], fine).slice(0, -1)];
+  });
+}
+/** あけた穴の中。板の厚みの断面と、奥の暗がり。height(x, y) = 胴の表の高さ、plate = 断面の木の色 */
+function holePocket(b, outline, height, plate) {
+  const wall = (upper, lower, color) => {
+    const list = [];
+    outline.forEach(([x, y], i) => {
+      const [nx, ny] = outline[(i + 1) % outline.length];
+      const [h, nh] = [height(x, y), height(nx, ny)];
+      list.push(x, y, h - upper, nx, ny, nh - upper, nx, ny, nh - lower, x, y, h - upper, nx, ny, nh - lower, x, y, h - lower);
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
+    b.add(g, color, { finish: 'matte' });
+  };
+  wall(0, 0.004, plate);
+  wall(0.004, 0.016, '#0d0806');
+  topFace(b, outline, 1, (x, y) => height(x, y) - 0.016, () => new THREE.Color('#0d0806'), 'matte');
 }
 /**
  * 輪郭から width だけ内側までの帯（フチ）。辺ごとの四角と、角の扇を並べる。
@@ -1463,7 +1534,7 @@ function backDetails(b, { skin, pre, shapeIndex, poly, body, rim, front, neckHal
  * リアルの胴の外側。輪郭に沿った輪を前から後ろへ並べ、法線をなめらかにして、丸い縁と側面を作る。
  * belly（腹の削り）がある形は、裏を内側へ丸く盛り上げ、その内側の面は backDetails が張る。戻り値はその外周
  */
-function shell(b, outlinePoints, { finish = 'body', flare, thick, depth, rim, drop, segments, color, belly, backColor, heel }) {
+function shell(b, outlinePoints, { finish = 'body', flare, thick, depth, rim, drop, segments, color, belly, backColor, heel, open }) {
   const pts = outlinePoints.filter((p, i) => p.distanceTo(outlinePoints[(i + outlinePoints.length - 1) % outlinePoints.length]) > 1e-5);
   if (THREE.ShapeUtils.isClockWise(pts)) pts.reverse();
   const n = pts.length;
@@ -1527,7 +1598,7 @@ function shell(b, outlinePoints, { finish = 'body', flare, thick, depth, rim, dr
     const ccw = (list[j].x - list[i].x) * (list[k].y - list[i].y) - (list[j].y - list[i].y) * (list[k].x - list[i].x) > 0;
     return ccw === up ? [i, j, k] : [i, k, j];
   }));
-  if (!drop) cap(rim, true, heel?.front); // 肘を削る胴の表は topFace が全面を張る
+  if (!drop && !open) cap(rim, true, heel?.front); // 肘を削る胴と、f字孔をあける胴（open）の表は topFace が全面を張る
   if (heel) { // 舌の上の面と、その奥の胴の壁。ネックの下に隠れる
     const area = [...heel.gap, ...[...heel.tab].reverse()];
     const faces = THREE.ShapeUtils.triangulateShape(area, []);
@@ -1700,6 +1771,9 @@ function stringed(p, bass, detail = 1) {
     const { end } = heelOf(poly, pre, most / 2);
     heelHalf = (nut + (most - nut) * Math.min(1, (top - end) / (top - foot))) / 2 - 0.0001; // ネックはヘッドへ向かって細くなるので、胴の端の高さに合わせる
   }
+  const fHoles = p[`${pre}FHole`] && body.curves?.fHoles;
+  const holes = fHoles ? holeOutlines(fHoles, body.curves.scale, real?.holes || 1, detail) : [];
+  const open = p.real && holes.length > 0; // リアルは実際に穴をあける
   let backTint = null; // サンバーストの裏の色（リアル）
   if (p.real) {
     const tint = BURSTS[index] && !backWood;
@@ -1714,7 +1788,7 @@ function stringed(p, bass, detail = 1) {
     const belly = !shaped ? null : heel ? (x, y) => carve.belly(x, y) * heel.flat(x, y) : carve.belly;
     const around = heel ? heel.back.map((v) => [v.x, v.y]) : poly;
     if (tint) backTint = (x, y) => burstAt(x, y, around);
-    backEdge = shell(b, heel?.back || points, { finish: woodSkin('body', age), flare, thick, depth, rim, drop, segments: detail, color: edgeColor, belly, backColor: backTint, heel });
+    backEdge = shell(b, heel?.back || points, { finish: woodSkin('body', age), flare, thick, depth, rim, drop, segments: detail, color: edgeColor, belly, backColor: backTint, heel, open });
   } else b.add(new THREE.ExtrudeGeometry(bodyShape(body), { depth, bevelEnabled: true, bevelSize: flare, bevelThickness: thick, bevelSegments: detail, curveSegments: curve }).translate(0, 0, -depth / 2), edgeColor, { finish: woodSkin('body', age) });
   // フチ: 0 = なし, 1 = 白, 2 = クリーム（もとからフチのある形はその色）, 3 = 黒
   // 胴の一番外側から始め、表の面は inner だけ内側まで。ピックガードなどの部品より下に置く
@@ -1750,10 +1824,10 @@ function stringed(p, bass, detail = 1) {
   const plainHeight = body.arch ? (x, y) => rim + 0.001 + 0.004 * smooth((toEdge(poly, x, y) - inner) / 0.07) : () => rim + 0.001;
   const height = drop ? (x, y) => plainHeight(x, y) - drop(x, y) : plainHeight;
   // 網目の [横, 縦]。木目の細かい向きだけ細かくする
-  const fineness = detail > 1
+  const fineness = open && !drop ? (bursts ? 0.0095 : 0.012) : detail > 1 // 穴をあけると、穴のまわりの細長い面が多く割れるので粗くする
     ? [0.0075, [0.01, 0.0034], [0.0036, 0.0075], [0.0038, 0.0065], [0.005, 0.005], [0.0038, 0.0038], [0.007, 0.0034], [0.006, 0.0036], [0.005, 0.004], [0.006, 0.0036]][drawn]
     : [0.015, [0.018, 0.008], [0.0085, 0.018], [0.0085, 0.014], [0.0095, 0.0095], [0.0085, 0.0085], [0.014, 0.0075], [0.012, 0.0075], [0.01, 0.0085], [0.012, 0.0075]][drawn];
-  if (bursts || grain || body.arch || body.curves?.sideShade || drop) topFace(b, poly, fineness, height, surfaceColor, faceSkin, drop && !bursts && !drawn && !body.curves?.sideShade ? [0.02, (x, y) => Math.abs(carve.crease(x, y) - 0.007) < 0.012] : null);
+  if (bursts || grain || body.arch || body.curves?.sideShade || drop || open) topFace(b, poly, fineness, height, surfaceColor, faceSkin, drop && !bursts && !drawn && !body.curves?.sideShade ? [0.02, (x, y) => Math.abs(carve.crease(x, y) - 0.007) < 0.012] : open && !body.arch && !bursts && !drawn && !body.curves?.sideShade ? [0.03, () => false] : null, open ? holes : []);
   if (bind) {
     const points = bodyShape(body).getPoints(curve);
     b.add(band(points.map((v) => [v.x, v.y]), inner, rim + 0.0025), bindColor, { finish: 'body' });
@@ -1776,15 +1850,15 @@ function stringed(p, bass, detail = 1) {
     b.add(circle(0.068, 0, 0.0, front + 0.009, 20), '#c9a06a');
     b.add(circle(0.056, 0, 0.0, front + 0.01, 20), DARK);
   }
-  const holes = p[`${pre}FHole`] && body.curves?.fHoles;
-  if (holes) {
-    const k = body.curves.scale;
-    const z = front + 0.0028; // ふくらんだ胴でも、一番高い所より上に置く
-    for (const d of holes.paths) b.add(new THREE.ShapeGeometry(curveShape(d, k), detail > 1 ? 10 : 4).scale(real?.holes || 1, 1, 1).translate(0, 0, z), '#1a100c');
-    for (const [x, y, r] of holes.dots || []) b.add(circle(r * k / 1000, x * k / 1000, -y * k / 1000, z, 10), '#1a100c');
-    if (holes.rim && bind) { // 穴の縁の線
-      for (const d of holes.paths) b.add(band(curveShape(d, k).getPoints(detail > 1 ? 6 : 3).map((v) => [v.x, v.y]), 0.0022, z + 0.0004), bindColor, { finish: 'body' });
-    }
+  for (const outline of holes) {
+    if (open) holePocket(b, outline, height, '#a9835a');
+    else topFace(b, outline, 0.006, (x, y) => height(x, y) + 0.0005, () => new THREE.Color('#1a100c'), 'matte'); // 胴の表に沿わせる
+  }
+  if (fHoles?.rim && bind) for (const outline of holes) { // 穴の縁の線
+    const line = band(outline, 0.0022, 0);
+    const { position } = line.attributes;
+    for (let i = 0; i < position.count; i++) position.setZ(i, height(position.getX(i), position.getY(i)) + 0.0009);
+    b.add(line, bindColor, { finish: 'body' });
   }
   if (body.curves?.hole) { // 丸い穴と、まわりの細い輪
     const k = body.curves.scale / 1000;
