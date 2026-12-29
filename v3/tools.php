@@ -59,6 +59,8 @@ $tools = [
     ['instrument_gallery', 'museum', 'ギャラリー', 'みんなが作ったギターやベースを鑑賞できます。', 'ベータ版'],
     // マフスイーパー（一人用。点数は自己ベストだけ solo_best に残り、ランキングに出る = lib/solo_game.php）
     ['mines', 'flag', 'マフスイーパー', 'マインスイーパーならぬマフスイーパーです。ビッグマフを避けてマスを開けます。月間ランキングもあります。', 'ベータ版'],
+    // 中央線快速の新宿 → 四ツ谷を運転する（一人用。記録は残さず、DB は使わない = train.php）
+    ['train', 'train', '電車の運転', '新宿から四ツ谷まで運転して、時刻どおりに停止位置へ止めます。', 'ベータ版'],
     // 3Dのクレーンゲーム（一人用。物理演算はブラウザ = assets/crane/。点数は自己ベストだけ solo_best に残る）
     ['crane', 'toys', 'クレーンゲーム', 'ぬいぐるみやお菓子をアームでつかみます。月間ランキングもあります。', 'ベータ版'],
     // ナンプレ（一人用。点数は自己ベストだけ solo_best に残り、ランキングに出る = lib/solo_game.php）
@@ -109,7 +111,7 @@ $tabOf = [
     'block' => 'game', 'intro' => 'game', 'drum' => 'game', 'daifugo' => 'game',
     'music_toon' => 'game', 'casino' => 'game',
     'instrument_sim' => 'game', 'instrument_gallery' => 'game',
-    'chord' => 'game', 'reversi' => 'game', 'mines' => 'game', 'nanpure' => 'game', 'piano' => 'game', 'gakkiya' => 'game', 'crane' => 'game', 'billiards' => 'game', 'face' => 'game',
+    'chord' => 'game', 'reversi' => 'game', 'mines' => 'game', 'nanpure' => 'game', 'piano' => 'game', 'gakkiya' => 'game', 'crane' => 'game', 'billiards' => 'game', 'face' => 'game', 'train' => 'game',
 ];
 $grouped = array_fill_keys(array_keys($tabs), []);
 foreach ($tools as $t) {
