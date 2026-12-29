@@ -4,7 +4,7 @@
  *  lib/instrument_favorite.php — 楽器シミュレーターのお気に入りの検証と DB
  * =====================================================================
  *  楽器の部品はアビーコレクションの顔と同じ項目なので、検証は face_parts_clean（lib/face.php）を使う。
- *  保存するのは、その楽器の項目（gt…・ba…・kb…）と、ネジの有無。貼ったステッカーは別の列（stickers）に持つ。
+ *  保存するのは、その楽器の項目（gt…・ba…・kb…）と、ネジの有無。左利きのときだけ lefty = 1 を足す。貼ったステッカーは別の列（stickers）に持つ。
  * =====================================================================
  */
 declare(strict_types=1);
@@ -22,13 +22,17 @@ function instrument_favorite_clean(mixed $kind, mixed $in, bool $stored = false)
         return null;
     }
     $screws = $in['screws'] ?? 0;
+    $lefty = $in['lefty'] ?? 0;
     $parts = face_parts_clean(array_filter($in, static fn($k): bool => str_starts_with((string)$k, $kind), ARRAY_FILTER_USE_KEY), $stored);
-    if ($parts === null || ($screws !== 0 && $screws !== 1)) {
+    if ($parts === null || ($screws !== 0 && $screws !== 1) || ($lefty !== 0 && $lefty !== 1)) {
         return null;
     }
     $out = array_filter($parts, static fn(string $k): bool => str_starts_with($k, $kind), ARRAY_FILTER_USE_KEY);
     if ($kind !== 'kb') {
         $out['screws'] = $screws;
+        if ($lefty === 1) { // 右利きでは足さない（前に保存した文字列と同じ形のまま）
+            $out['lefty'] = 1;
+        }
     }
     return $out;
 }

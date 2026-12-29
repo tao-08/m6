@@ -31,9 +31,10 @@ function createViewer() {
   const camera = new THREE.PerspectiveCamera(34, 3 / 4, 0.05, 30);
   let shown = null; // プレビューに出している楽器
   let shownStickers = [];
+  let shownLefty = false;
 
   const build = (item, detail) => {
-    const p = { ...window.FaceParts.normalize(item.parts), real: true, skins: true, screws: true };
+    const p = { ...window.FaceParts.normalize(item.parts), lefty: Boolean(item.parts.lefty), real: true, skins: true, screws: true };
     const obj = buildInstrument(item.kind, p, detail);
     look.dress(obj);
     scene.add(obj);
@@ -65,7 +66,7 @@ function createViewer() {
     shoot(item) {
       if (shown) shown.visible = false;
       const obj = build(item, 2);
-      stickers.set(item.stickers);
+      stickers.set(item.stickers, Boolean(item.parts.lefty));
       renderer.setPixelRatio(1);
       renderer.setSize(360, 480, false);
       draw(0.12, 0.06, fit(obj, 3 / 4), 3 / 4);
@@ -77,6 +78,7 @@ function createViewer() {
     show(item) {
       shown = build(item, 3);
       shownStickers = item.stickers;
+      shownLefty = Boolean(item.parts.lefty);
     },
     hide() {
       if (shown) drop(shown);
@@ -87,7 +89,7 @@ function createViewer() {
       if (!shown || !width || !height) return;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(width, height, false);
-      stickers.set(shownStickers); // 一覧の画像を作ると入れ替わる
+      stickers.set(shownStickers, shownLefty); // 一覧の画像を作ると入れ替わる
       draw(yaw, pitch, fit(shown, width / height) / zoom, width / height);
     },
   };

@@ -9,6 +9,7 @@ $gt = instrument_favorite_clean('gt', ['gtShape' => 2, 'baShape' => 1, 'eye' => 
 check('楽器: その楽器の項目とネジだけを残す', [count(array_filter(array_keys($gt), static fn(string $k): bool => !str_starts_with($k, 'gt'))), $gt['gtShape'], $gt['screws']], [1, 2, 1]);
 check('楽器: キーボードにはネジが無い', array_keys(instrument_favorite_clean('kb', ['screws' => 1])), ['kbShape', 'kbColor', 'kbPanel', 'kbStand']);
 check('楽器: 種類・値がおかしければ断る', [instrument_favorite_clean('dr', []), instrument_favorite_clean('gt', 'x'), instrument_favorite_clean('gt', ['gtShape' => 99]), instrument_favorite_clean('gt', ['gtShape' => 4]), instrument_favorite_clean('gt', ['screws' => '1'])], [null, null, null, null, null]);
+check('楽器: 左利きのときだけ lefty を残す', [instrument_favorite_clean('gt', ['lefty' => 1])['lefty'] ?? null, array_key_exists('lefty', instrument_favorite_clean('gt', ['lefty' => 0])), array_key_exists('lefty', instrument_favorite_clean('kb', ['lefty' => 1])), instrument_favorite_clean('ba', ['lefty' => '1'])], [1, false, false, null]);
 $longest = 0;
 foreach (INSTRUMENT_KINDS as $kind) {
     $p = [];
@@ -17,7 +18,7 @@ foreach (INSTRUMENT_KINDS as $kind) {
             $p[$key] = $max;
         }
     }
-    $longest = max($longest, strlen((string)json_encode($p + ['screws' => 1])));
+    $longest = max($longest, strlen((string)json_encode($p + ['screws' => 1, 'lefty' => 1])));
 }
 check('楽器: 保存する文字列は列の幅（400）に収まる', $longest <= 400, true);
 check('楽器: メモは前後の空白を除き、改行は残す', [instrument_memo_clean("  赤\r\nライブ用\u{3000}"), instrument_memo_clean('')], ["赤\nライブ用", '']);
