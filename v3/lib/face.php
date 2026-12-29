@@ -26,6 +26,9 @@ const FACE_VIOLIN = 3;     // baShape のバイオリン型
 const FACE_BINDS_GT = [2 => 2, 5 => 2, 9 => 2, 10 => 3, 12 => 1];
 const FACE_BINDS_BA = [3 => 2];
 const FACE_BIND_HEAD_GT = 13; // もとからヘッドにもフチのある gtShape
+// もとのインレイがドットでない形 [形 => インレイ] と、黒いインレイの gtShape（送られた parts に項目が無いときの初期値）
+const FACE_INLAYS = ['gt' => [2 => 2, 4 => 0, 6 => 2, 11 => 0, 12 => 4, 13 => 5], 'ba' => [3 => 0, 4 => 0, 5 => 0, 6 => 0]];
+const FACE_INLAY_BLACK_GT = 0;
 // f字孔を付け外しできる形と、もとからf字孔のある形（parts に項目が無いときの初期値）。assets/face_parts.js と同じにする（tests/face.php が確かめる）
 const FACE_F_HOLES = ['gtShape' => [0, 1, 2, 5, 9, 12], 'baShape' => [0, 1]];
 const FACE_F_HOLE_GT = [5, 12];
@@ -51,9 +54,9 @@ const FACE_FIELDS = [
     'shoe' => [0, 7, 0], 'shoeColor' => [0, 11, 0], 'hat' => [0, 7, 0], 'hatColor' => [0, 12, 3], 'like1' => [0, 19, 0], 'like2' => [0, 19, 0], 'like3' => [0, 19, 0],
     'gtShape' => [0, 13, 0], 'gtColor' => [0, 31, 3], 'gtGuard' => [0, 3, 2], 'gtGuardColor' => [0, 19, 2],
     'gtNeck' => [0, 3, 0], 'gtHead' => [0, 3, 0], 'gtWood' => [0, 8, 0], 'gtGrain' => [0, 9, 0], 'gtGrainDepth' => [0, 2, 1], 'gtAge' => [0, 5, 0], 'gtArm' => [0, 1, 0],
-    'gtLine' => [0, 1, 0], 'gtMetal' => [0, 2, 0], 'gtBind' => [0, 3, 0], 'gtBindHead' => [0, 1, 0], 'gtFHole' => [0, 1, 0], 'baShape' => [0, 7, 0], 'baColor' => [0, 31, 4],
+    'gtLine' => [0, 1, 0], 'gtMetal' => [0, 2, 0], 'gtBind' => [0, 3, 0], 'gtBindHead' => [0, 1, 0], 'gtInlay' => [0, 6, 1], 'gtInlayColor' => [0, 5, 0], 'gtFHole' => [0, 1, 0], 'baShape' => [0, 7, 0], 'baColor' => [0, 31, 4],
     'baGuard' => [0, 3, 2], 'baGuardColor' => [0, 19, 1], 'baNeck' => [0, 3, 1], 'baHead' => [0, 2, 0], 'baWood' => [0, 8, 0],
-    'baGrain' => [0, 9, 0], 'baGrainDepth' => [0, 2, 1], 'baAge' => [0, 5, 0], 'baLine' => [0, 1, 0], 'baMetal' => [0, 2, 0], 'baBind' => [0, 3, 0], 'baBindHead' => [0, 1, 0], 'baFHole' => [0, 1, 0], 'kbShape' => [0, 2, 0],
+    'baGrain' => [0, 9, 0], 'baGrainDepth' => [0, 2, 1], 'baAge' => [0, 5, 0], 'baLine' => [0, 1, 0], 'baMetal' => [0, 2, 0], 'baBind' => [0, 3, 0], 'baBindHead' => [0, 1, 0], 'baInlay' => [0, 6, 1], 'baInlayColor' => [0, 5, 0], 'baFHole' => [0, 1, 0], 'kbShape' => [0, 2, 0],
     'kbColor' => [0, 11, 0], 'kbPanel' => [0, 11, 0], 'kbStand' => [0, 2, 0],
 ];
 
@@ -94,6 +97,9 @@ function face_parts_clean(mixed $in, bool $stored = false): ?array
         if (!array_key_exists("{$pre}Bind", $in)) {
             $out["{$pre}Bind"] = $binds[$out["{$pre}Shape"]] ?? 0;
         }
+        if (!array_key_exists("{$pre}Inlay", $in)) {
+            $out["{$pre}Inlay"] = FACE_INLAYS[$pre][$out["{$pre}Shape"]] ?? 1;
+        }
         // 木目が1つの項目になる前の「ナチュラル」を引き継ぐ（face_parts.js の normalize と同じ）
         if (($in["{$pre}Natural"] ?? 0) === 1 && $out["{$pre}Grain"] === 0) {
             $out["{$pre}Grain"] = FACE_NATURAL_GRAIN;
@@ -104,6 +110,9 @@ function face_parts_clean(mixed $in, bool $stored = false): ?array
     }
     if (!array_key_exists('gtBindHead', $in)) {
         $out['gtBindHead'] = $out['gtShape'] === FACE_BIND_HEAD_GT ? 1 : 0;
+    }
+    if (!array_key_exists('gtInlayColor', $in)) {
+        $out['gtInlayColor'] = $out['gtShape'] === FACE_INLAY_BLACK_GT ? 1 : 0;
     }
     if (!array_key_exists('gtFHole', $in)) {
         $out['gtFHole'] = in_array($out['gtShape'], FACE_F_HOLE_GT, true) ? 1 : 0;

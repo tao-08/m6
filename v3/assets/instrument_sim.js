@@ -14,7 +14,7 @@ import { toonSkins } from './instrument_surface.js';
 import { createStickers, SIZE } from './instrument_stickers.js';
 import {
   INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
-  METALS, GUARD_SHAPE_NAMES, NECK_SWATCHES, NECK_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, AGE_NAMES, AGE_ORDER,
+  METALS, GUARD_SHAPE_NAMES, NECK_SWATCHES, NECK_NAMES, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, AGE_NAMES, AGE_ORDER,
   BIND_SWATCHES, BIND_NAMES, KB_STAND_NAMES,
   instrumentColorSwatches, instrumentColorOrder,
 } from './face_instrument_meta.js';
@@ -282,6 +282,8 @@ function randomize() {
     [`${pre}Wood`]: Math.random() < 0.3 ? pick(`${pre}Wood`) : 0,
     [`${pre}Bind`]: pick(`${pre}Bind`),
     [`${pre}BindHead`]: pick(`${pre}BindHead`),
+    [`${pre}Inlay`]: pick(`${pre}Inlay`),
+    [`${pre}InlayColor`]: pick(`${pre}InlayColor`),
     [`${pre}Metal`]: pick(`${pre}Metal`),
     [`${pre}Grain`]: Math.random() < 0.5 ? pick(`${pre}Grain`) : 0,
     [`${pre}GrainDepth`]: pick(`${pre}GrainDepth`),
@@ -653,6 +655,8 @@ function renderPanel() {
     chipGroup('ピックガード', `${pre}Guard`, pre === 'ba' && FaceParts.FULL_GUARD.includes(parts.baShape) ? ['なし', '', 'あり'] : GUARD_SHAPE_NAMES),
     swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),
     swatchGroup('指板', `${pre}Neck`, NECK_SWATCHES, NECK_NAMES),
+    chipGroup('インレイ', `${pre}Inlay`, INLAY_NAMES),
+    ...(parts[`${pre}Inlay`] ? [swatchGroup('インレイの色', `${pre}InlayColor`, INLAY_SWATCHES, INLAY_COLOR_NAMES)] : []),
     swatchGroup(backToo ? 'ネック・ボディ裏' : 'ネック', `${pre}Wood`, necks.list, necks.names, necks.order),
     swatchGroup('ヘッド', `${pre}Head`, heads.list, heads.names, heads.order),
     binding,

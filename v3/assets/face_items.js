@@ -759,7 +759,7 @@ const BASS_HEADS = ['bassFour', 'bassFour', 'bassFour', 'bassTwo', 'bassTwo', 'b
  *   nut       ナット [左, 上, 幅, 高さ]
  *   nutColor  ナットの色。無ければ白
  *   headColor 'body' なら胴と同じ色、無ければ選んだ色
- * 胴の curves の frets（フレットの数）と marks = { shape: 'dot' | 'block' | 'trapezoid', at: [3, 5, …], color } は、指板の印に使う
+ * 胴の curves の frets（フレットの数）と marks = { shape: 'dot' | 'block' | 'trapezoid', at: [3, 5, …], color }  は、もとのインレイの形と位置
  */
 /** ネックスルーとセットネックの、ナットの先の丸い下り坂の高さ。y = ナットからの距離。形は stringed の ramp と同じ */
 function nutSlope(y) {
@@ -947,10 +947,24 @@ function headStrings(b, posts, { top, front, xs, oneSide }) {
     b.add(rod(V(xs[i], top, front + 0.024), V(x, y, front + 0.008), 0.0012, 4), '#f4efe2', { finish: 'metal' });
   });
 }
-/** 指板の印。実際のフレットの並びの割合で置く */
-function fretMarks(b, c, { top, length, front, width, dot = 0.0055 }) {
-  const { shape, at, color = '#f4efe2' } = c.marks;
-  const reach = fretAt(c.frets || 22);
+const INLAYS = [null, 'dot', 'trapezoid', 'block', 'thumb', 'fin', 'diamond']; // gtInlay・baInlay の番号 → 形
+const INLAY_COLORS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#f1f0ec', '#f1eef0', '#d2ab4c']; // InlayColor の番号 → 色
+const INLAY_PEARLS = { 3: PEARL, 4: AURORA }; // 柄はピックガードと同じ材質で描く
+const EDGE_INLAYS = ['block', 'thumb', 'fin']; // 1フレットにも入る形
+/** 選んだインレイ（形・位置・色・質感）。形ごとの位置と白の色味は curves の marks に合わせる */
+function inlayOf(p, pre, curves, skins) {
+  const shape = INLAYS[p[`${pre}Inlay`]];
+  if (!shape) return null;
+  const own = curves?.marks;
+  const color = p[`${pre}InlayColor`];
+  const last = Math.max(...(own?.at || [curves?.frets ? curves.frets - 1 : 21]));
+  const at = own?.shape === shape ? own.at : [1, 3, 5, 7, 9, 12, 15, 17, 19, 21].filter((n) => n <= last && (n > 1 || EDGE_INLAYS.includes(shape)));
+  return { shape, at, color: color === 0 && own?.color !== INLAY_COLORS[1] && own?.color || INLAY_COLORS[color], finish: skins && INLAY_PEARLS[color] ? `guard:${INLAY_PEARLS[color]}` : skins && color === 5 ? 'metal' : undefined };
+}
+/** 指板のインレイ。実際のフレットの並びの割合で置く */
+function fretMarks(target, c, { shape, at, color, finish }, { top, length, front, width, dot = 0.0055 }) {
+  const b = { add: (g, hex) => target.add(g, hex, finish && { finish }) };
+  const reach = fretAt(c?.frets || 22);
   const place = (n) => top - length * fretAt(n) / reach;
   for (const n of at) {
     const y = (place(n) + place(n - 1)) / 2;
@@ -962,6 +976,9 @@ function fretMarks(b, c, { top, length, front, width, dot = 0.0055 }) {
       const [low, high] = [y - gap * 0.36, y + gap * 0.36];
       const fin = new THREE.Shape().moveTo(-width * 0.44, high).lineTo(-width * 0.44, low + gap * 0.12).quadraticCurveTo(-width * 0.1, low + gap * 0.06, width * 0.4, low).quadraticCurveTo(-width * 0.1, y + gap * 0.02, -width * 0.44, high);
       b.add(new THREE.ShapeGeometry(fin, 6).translate(0, 0, z), color);
+    } else if (shape === 'diamond') {
+      const [w, h] = [width * 0.2, Math.min(gap * 0.36, width * 0.34)];
+      b.add(flat(new THREE.Shape([[0, y - h], [w, y], [0, y + h], [-w, y]].map(([x, yy]) => new THREE.Vector2(x, yy))), z), color);
     } else {
       // 台形は上下の辺がフレットと平行で左右対称。ボディ側の辺が少し短い
       const trapezoid = shape === 'trapezoid';
@@ -2346,6 +2363,7 @@ function stringed(p, bass, detail = 1) {
   const headFinish = headIsBody ? glitter : headHex === neckWood ? neckFinish : null; // 黒のヘッドは、ナットの先の斜面だけが光って見えないように艶を抑える
   const headFace = p.real && (lp || headEdge !== neckWood) && { edge: headEdge, finish: headFinish }; // ヘッドは表だけを塗り、横と裏はネックと同じ色（リアル）
   const headBack = p.real ? neckFinish : headIsBody ? glitter : null; // その横と裏の質感
+  const inlay = inlayOf(p, pre, body.curves, skins);
   const board = [MAPLE, ROSE, '#ebd2a7', '#5a4a42'][p[`${pre}Neck`]] || MAPLE;
   const strings = bass ? body.strings || 4 : 6;
   const width = real ? real.neck[0] * unit : strings === 5 ? 0.064 : 0.052;
@@ -2403,7 +2421,7 @@ function stringed(p, bass, detail = 1) {
     else taper(foot, top, 0.0005, 0.012, front + 0.003, board);
     if (grey) for (const dx of [-0.016, -0.007, 0.005, 0.014]) b.add(box(0.0022, top - foot - 0.004, 0.001, V(dx, (top + foot) / 2, front + 0.0152)), '#6f6158');
     for (let i = 1; i <= real.frets; i++) { const y = top - span * fretAt(i); b.add(box(wide(y) - 0.001, 0.003, 0.003, V(0, y, front + 0.016)), '#c3c8d2'); }
-    if (body.curves.marks) fretMarks(b, body.curves, { top, length: reach, front, width: wide(top - span / 2), dot: span * 0.005 });
+    if (inlay) fretMarks(b, body.curves, inlay, { top, length: reach, front, width: wide(top - span / 2), dot: span * 0.005 });
   } else {
     const over = c?.boardEnd ?? 0.04; // 指板がネックの付け根より下へ出る長さ
     if (p.real) b.add(roundNeck(() => width, base - over, top, front + 0.003, 0.022), neckWood, { finish: neckFinish });
@@ -2414,7 +2432,7 @@ function stringed(p, bass, detail = 1) {
     }
     const frets = bass ? 8 : 6;
     for (let i = 1; i <= frets; i++) b.add(box(width - 0.004, 0.005, 0.003, V(0, top - length * i / (frets + 1), front + 0.016)), '#c3c8d2');
-    if (body.curves?.marks) fretMarks(b, body.curves, { top, length, front, width });
+    if (inlay) fretMarks(b, body.curves, inlay, { top, length, front, width });
   }
   /** 高さ y でのネックの幅 */
   const neckAt = (y) => (real ? width + (real.neck[1] * unit - width) * (top - y) / (top - (top - span * fretAt(real.frets) - span * 0.012)) : width);

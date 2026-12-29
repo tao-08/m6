@@ -207,7 +207,30 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
 count++;
 console.log('  ok   ヘッドのバインディングは胴と別に付け外しでき、前に保存した楽器は変わらない');
 
-const { INSTRUMENT_COLOR_ORDER, INSTRUMENT_COLOR_NAMES } = await import('../assets/face_instrument_meta.js');
+// インレイ: どの形でも、形と色を別に選べる
+const { INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, INSTRUMENT_COLOR_ORDER, INSTRUMENT_COLOR_NAMES } = await import('../assets/face_instrument_meta.js');
+for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
+  assert.deepEqual([INLAY_NAMES.length, INLAY_SWATCHES.length, INLAY_COLOR_NAMES.length], [FaceParts.FIELDS[`${pre}Inlay`][1] + 1, FaceParts.FIELDS[`${pre}InlayColor`][1] + 1, FaceParts.FIELDS[`${pre}InlayColor`][1] + 1], 'インレイの名前か見本の数が違う');
+  for (let shape = 0; shape <= FaceParts.FIELDS[`${pre}Shape`][1]; shape++) {
+    if (FaceParts.HIDDEN_SHAPES[`${pre}Shape`].includes(shape)) continue;
+    for (const real of [false, true]) {
+      const make = (inlay, color) => create({ ...FaceParts.normalize({ [`${pre}Shape`]: shape, [`${pre}Inlay`]: inlay, [`${pre}InlayColor`]: color }), real }, 1).geometry.attributes;
+      const none = make(0, 0).position.count;
+      for (let i = 1; i < INLAY_NAMES.length; i++) {
+        const { position } = make(i, 0);
+        assert.ok(position.count > none, `${pre}Shape ${shape}: ${INLAY_NAMES[i]}のインレイが付かない`);
+        assert.ok(!position.array.some(Number.isNaN), `${pre}Shape ${shape}: ${INLAY_NAMES[i]}のインレイの位置が壊れている`);
+      }
+      const [white, black] = [0, 1].map((c) => make(3, c));
+      assert.equal(white.position.count, black.position.count, `${pre}Shape ${shape}: 色でインレイの形が変わる`);
+      if (!real) assert.notDeepEqual([...white.color.array], [...black.color.array], `${pre}Shape ${shape}: インレイの色が変わらない`);
+    }
+  }
+}
+count++;
+console.log('  ok   インレイはどの形でも、形と色を別に選べる');
+
+
 const colorIds = FaceParts.INSTRUMENT_COLORS.map((_, i) => i);
 assert.deepEqual([...INSTRUMENT_COLOR_ORDER].sort((a, b) => a - b), colorIds, '並び順に抜けか重なりがある');
 assert.equal(INSTRUMENT_COLOR_NAMES.length, colorIds.length, '色の名前の数が違う');
