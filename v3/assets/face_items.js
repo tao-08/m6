@@ -317,7 +317,7 @@ const GUITARS = [
       frets: 22,
       marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
       real: {
-        string: 856, frets: 22, neck: [57, 73], spread: 69, holes: 0.945,
+        string: 856, frets: 21, past: 0.002, neck: [57, 73], spread: 69, holes: 0.945, // past = 指板が最後のフレットから先へ出る長さ（弦長に対する割合）
         body: 'M -36 -230 C -40 -225 -43 -224 -48 -224 C -68 -224 -86 -245 -125 -245 C -160 -245 -182 -218 -182 -180 C -182 -135 -150 -105 -150 -62 C -150 0 -209 62 -209 148 C -209 218 -178 268 -118 277 C -80 283 -40 284 0 284 C 40 284 80 283 118 277 C 178 268 210 218 210 148 C 210 62 151 5 151 -65 C 151 -110 180 -135 180 -180 C 180 -214 166 -237 146 -237 C 115 -237 130 -157 66 -157 C 52 -157 42 -166 37 -179 Z',
         guardLarge: 'M -14 -206 L -32.3 -215.7 C -35.8 -215.2 -46.1 -211.8 -53.1 -212.5 C -60.1 -213.2 -67.3 -217.2 -74.3 -220.0 C -81.4 -222.8 -88.0 -227.3 -95.6 -229.4 C -103.2 -231.5 -112.6 -233.1 -120.0 -232.8 C -127.4 -232.6 -134.5 -231.4 -140.2 -227.9 C -145.8 -224.4 -150.7 -218.5 -154.0 -211.9 C -157.2 -205.3 -159.4 -196.9 -159.7 -188.3 C -160.1 -179.8 -159.4 -170.5 -156.1 -160.5 C -152.9 -150.6 -146.7 -142.0 -140.2 -128.5 C -133.6 -114.9 -123.5 -92.5 -116.8 -79.3 C -110.1 -66.1 -104.4 -59.7 -99.8 -49.4 C -95.2 -39.0 -91.8 -28.3 -89.2 -17.3 C -86.7 -6.3 -85.2 6.2 -84.5 16.9 C -83.8 27.6 -85.8 39.4 -85.0 46.8 C -84.1 54.3 -82.5 57.9 -79.7 61.8 C -76.8 65.7 -72.7 68.6 -68.0 70.4 C -63.2 72.1 -53.8 72.0 -51.0 72.3 L -51.0 72.3 L 38.2 72.1 L 38.3 72.0 C 41.0 72.9 49.3 74.1 54.4 77.2 C 59.5 80.3 64.6 84.9 68.9 90.7 C 73.2 96.5 77.2 104.3 80.0 112.0 C 82.9 119.7 84.8 127.3 86.1 136.7 C 87.3 146.0 87.8 159.1 87.4 168.1 C 86.9 177.1 84.0 186.8 83.4 190.6 L 83.4 190.6 C 84.9 194.7 88.0 207.2 92.3 215.3 C 96.6 223.3 102.6 231.7 109.0 238.9 C 115.4 246.0 127.1 255.1 130.7 258.4 L 130.7 258.4 C 135.4 255.3 150.4 247.9 159.2 240.0 C 168.1 232.0 177.4 222.0 183.8 210.8 C 190.2 199.6 195.1 185.3 197.6 172.6 C 200.1 159.9 199.9 147.5 198.9 134.4 C 197.9 121.3 195.2 107.1 191.6 94.0 C 187.9 80.9 182.5 69.0 177.1 55.9 C 171.7 42.8 165.2 28.5 159.2 15.4 C 153.3 2.3 145.3 -11.5 141.4 -22.7 C 137.4 -34.0 135.9 -41.1 135.6 -51.9 C 135.2 -62.8 136.7 -76.8 139.1 -87.8 C 141.6 -98.9 146.7 -109.2 150.3 -118.2 C 153.9 -127.1 160.1 -135.7 161.0 -141.7 C 161.9 -147.7 158.8 -151.0 155.9 -154.1 C 153.0 -157.1 149.0 -159.3 143.6 -160.1 C 138.2 -161.0 131.3 -160.6 123.5 -159.2 C 115.7 -157.9 105.3 -153.8 96.8 -151.8 C 88.2 -149.8 79.7 -147.3 72.2 -147.3 C 64.8 -147.3 57.9 -149.6 52.1 -151.8 C 46.4 -154.1 40.1 -159.3 37.6 -160.8 L 14 -150 Z',
         largeGuard: { // デラックスの写真で測った位置
@@ -780,6 +780,7 @@ function realBody(body) {
 }
 /** 糸巻きの手前から n 番目のフレットまでの長さ（弦の長さを1とする） */
 const fretAt = (n) => 1 - 2 ** (-n / 12);
+const pastOf = (real) => real.past ?? 0.012;
 
 /** 胴の輪郭。曲線の形は絵の曲線のまま、ほかは点をつなぐ */
 const bodyShape = (body) => (body.curves ? curveShape(body.curves.outline, body.curves.scale) : outline(body.pts, !body.sharp));
@@ -2198,7 +2199,7 @@ function stringed(p, bass, detail = 1) {
   let heelHalf = null; // ボルトオンのヒールの半分の幅
   if (p.real && BOLT_ON[pre].includes(p[`${pre}Shape`])) {
     const [nut, most] = real ? real.neck.map((v) => v * unit) : Array(2).fill(body.strings === 5 ? 0.064 : 0.052);
-    const foot = real ? top - span * (fretAt(real.frets) + 0.012) : base;
+    const foot = real ? top - span * (fretAt(real.frets) + pastOf(real)) : base;
     const { end } = heelOf(poly, pre, most / 2);
     heelHalf = (nut + (most - nut) * Math.min(1, (top - end) / (top - foot))) / 2 - 0.0001; // ネックはヘッドへ向かって細くなるので、胴の端の高さに合わせる
   }
@@ -2674,7 +2675,7 @@ function stringed(p, bass, detail = 1) {
   const grey = p[`${pre}Neck`] === 3 && detail > 1; // グレーブラウン指板の細い縦木目
   if (real) { // 実物の割合。ネックは胴へ向かって広がり、フレットの間は狭くなる
     const reach = span * fretAt(real.frets);
-    const foot = top - reach - span * 0.012; // 指板の端
+    const foot = top - reach - span * pastOf(real); // 指板の端
     const wide = (y) => width + (real.neck[1] * unit - width) * (top - y) / (top - foot);
     const taper = (low, high, trim, deep, z, hex, finish) => b.add(new THREE.ExtrudeGeometry(outline([[-wide(low) / 2 + trim, low], [wide(low) / 2 - trim, low], [wide(high) / 2 - trim, high], [-wide(high) / 2 + trim, high]], false), { depth: deep, bevelEnabled: false }).translate(0, 0, z), hex, { finish });
     if (p.real) { // ヘッドの手前で裏をなめらかに厚くして、ヘッドの裏の高さにつなぐ
@@ -2725,7 +2726,7 @@ function stringed(p, bass, detail = 1) {
     else taper(foot, top, 0.0005, 0.012, front + 0.003, board);
     if (grey) for (const dx of [-0.016, -0.007, 0.005, 0.014]) b.add(box(0.0022, top - foot - 0.004, 0.001, V(dx, (top + foot) / 2, front + 0.0152)), '#6f6158');
     for (let i = 1; i <= real.frets; i++) { const y = top - span * fretAt(i); b.add(box(wide(y) - 0.001, 0.003, 0.003, V(0, y, front + 0.016)), '#c3c8d2'); }
-    if (inlay) fretMarks(b, body.curves, inlay, { top, length: reach, front, width: wide(top - span / 2), dot: span * 0.005, half: (y) => wide(y) / 2 - (boardEdge ? BOARD_BIND : 0.0005) });
+    if (inlay) fretMarks(b, { ...body.curves, frets: real.frets }, inlay, { top, length: reach, front, width: wide(top - span / 2), dot: span * 0.005, half: (y) => wide(y) / 2 - (boardEdge ? BOARD_BIND : 0.0005) });
   } else {
     const over = c?.boardEnd ?? 0.04; // 指板がネックの付け根より下へ出る長さ
     if (p.real) b.add(roundNeck(() => width, base - over, top, front + 0.003, 0.022), neckWood, { finish: neckFinish });
@@ -2739,7 +2740,7 @@ function stringed(p, bass, detail = 1) {
     if (inlay) fretMarks(b, body.curves, inlay, { top, length, front, width });
   }
   /** 高さ y でのネックの幅 */
-  const neckAt = (y) => (real ? width + (real.neck[1] * unit - width) * (top - y) / (top - (top - span * fretAt(real.frets) - span * 0.012)) : width);
+  const neckAt = (y) => (real ? width + (real.neck[1] * unit - width) * (top - y) / (top - (top - span * fretAt(real.frets) - span * pastOf(real))) : width);
   // ストラトとプレベの一枚物のメイプルネックは、裏の中央に濃い木の筋が入る
   if (p.real && (bass ? p.baShape : p.gtShape) === 0 && board === MAPLE && neckWood === MAPLE) b.add(box(0.006, top - HEAD_JOIN - base - 0.005, 0.0008, V(0, (top - HEAD_JOIN + base) / 2, front + 0.015 - BOARD_DEEP - SHAFT_DEEP - 0.0002)), '#8a5a33', { finish: 'wood' });
   // ヘッドと糸巻き
@@ -2780,7 +2781,7 @@ function stringed(p, bass, detail = 1) {
   const fan = real ? real.spread * unit / (strings - 1) - gap : 0; // 弦を支える位置までに広がる分
   const xs = Array.from({ length: strings }, (_, i) => (i - (strings - 1) / 2) * gap);
   // ヘッドは形ごとの角度でネックから後ろへ倒れる。レスポールと ES-335（リアル）はネックも胴に対して倒れる
-  const pivot = real ? top - span * fretAt(real.frets) - span * 0.012 : base - (c?.boardEnd ?? 0.04); // 指板の端
+  const pivot = real ? top - span * fretAt(real.frets) - span * pastOf(real) : base - (c?.boardEnd ?? 0.04); // 指板の端
   for (let i = 0; i < strings; i++) for (const [from, to] of neckSlope ? [[end, pivot], [pivot, top]] : [[end, top]]) {
     const g = box(bass ? 0.0045 : 0.0028, to - from, 0.002, V(xs[i], (to + from) / 2, front + 0.024));
     if (real) { // 下の端だけ外へ寄せる
