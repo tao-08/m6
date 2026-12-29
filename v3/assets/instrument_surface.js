@@ -96,8 +96,9 @@ float dyed(vec3 p, float tilt) {
 #endif
 `;
 /*
- * 使い込んだ加工。1 ウェザーチェック（塗装の細かいひび）, 2 エイジド・ライト（縁の擦れと小さな傷）, 3 エイジド・ヘビー（広い塗装はげとひび）
- * n = 面の向き。角の丸みは向きから見分ける
+ * 使い込んだ加工。1 ウェザーチェック（塗装の長いひび）, 2 エイジド・ライト（縁の擦れと小さな傷）,
+ * 3 エイジド・ヘビー（弾き込んだジャズマスターの写真に合わせた、角・肘・くびれの塗装はげと細かい網目のひび）, 4 エイジド・スーパーヘビー（塗装が半分以上はげる）
+ * n = 面の向き。角の丸みは向きから見分ける。はげる場所は胴の中の位置（m）で決める
  */
 const AGE = `
 float ageCracks(vec3 p) {
@@ -109,19 +110,65 @@ float ageCracks(vec3 p) {
   float across = (1.0 - smoothstep(thin * 0.4, thin, abs(fract(w) - 0.5))) * smoothstep(0.6, 0.66, gNoise(vec2(p.y * 16.0 + jd * 5.7, jd * 2.3)));
   return max(line, across) * min(1.0, 0.03 / thick + 0.35);
 }
-float ageWorn(vec3 p, vec3 n) {
+// 太さの変わる線分までの距離。内側が負
+float ageStroke(vec2 p, vec2 a, vec2 b, float ra, float rb) {
+  vec2 d = b - a; float t = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0);
+  return length(p - a - d * t) - mix(ra, rb, t);
+}
+// 網目の細かいひび。升ごとの点の境目
+float ageCraze(vec2 p) {
+  vec2 q = p * 330.0 + 1.2 * vec2(gNoise(p * 160.0), gNoise(p * 160.0 + 40.0)), c = floor(q);
+  float a = 9.0, b = 9.0;
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+    vec2 k = c + vec2(float(i), float(j));
+    float d = length(q - k - vec2(gHash(k + 2.0), gHash(k + 6.0)));
+    if (d < a) { b = a; a = d; } else b = min(b, d);
+  }
+  return mix(1.0 - smoothstep(0.03, 0.16, b - a), 0.2, smoothstep(0.3, 0.9, fwidth(q.x)));
+}
+// 表の、手や肘でこすれて下の色が透ける所
+float ageRub(vec3 p, vec3 n) {
+  float d = ageStroke(p.xy, vec2(-0.082, 0.02), vec2(-0.075, -0.11), 0.03, 0.045);
+  return step(0.3, n.z) * (1.0 - smoothstep(-0.03, 0.03, d + 0.05 * (gCloud(p.xy * 30.0) - 0.5)));
+}
+// 返り値 x = 木肌の見える量, y = はげた縁に残る下塗りの量
+vec2 ageWorn(vec3 p, vec3 n) {
   float z = abs(n.z), rough = gCloud(p.xy * 26.0 + p.z * 40.0), fine = gCloud(p.xy * 130.0 + p.z * 90.0);
   float corner = smoothstep(0.12, 0.45, z) * (1.0 - smoothstep(0.8, 0.985, z));
   vec2 c = floor(p.xy * 34.0), f = fract(p.xy * 34.0);
-  float dent = step(AGE_KIND == 3 ? 0.8 : 0.9, gHash(c + 3.0)) * step(0.9, z) * (1.0 - smoothstep(0.05, 0.16, length((f - 0.3 - 0.4 * vec2(gHash(c + 5.0), gHash(c + 8.0))) * vec2(1.0, 0.5 + gHash(c + 1.0))) + 0.12 * (fine - 0.5)));
-#if AGE_KIND == 3
-  float arm = step(0.0, n.z) * (1.0 - smoothstep(0.02, 0.1, length((p.xy - vec2(-0.13, -0.13)) * vec2(1.0, 0.7))));
-  float belly = step(n.z, 0.0) * (1.0 - smoothstep(0.03, 0.12, length((p.xy - vec2(-0.03, -0.05)) * vec2(1.0, 0.8))));
-  float v = corner * 0.62 + arm * 0.62 + belly * 0.5 + (rough - 0.5) * 0.95 + (fine - 0.5) * 0.3;
-#else
+  float dent = step(AGE_KIND == 2 ? 0.9 : AGE_KIND == 3 ? 0.84 : 0.6, gHash(c + 3.0)) * step(0.9, z) * (1.0 - smoothstep(AGE_KIND == 2 ? 0.05 : 0.01, AGE_KIND == 2 ? 0.16 : 0.11, length((f - 0.3 - 0.4 * vec2(gHash(c + 5.0), gHash(c + 8.0))) * vec2(1.0, 0.5 + gHash(c + 1.0))) + (AGE_KIND == 2 ? 0.12 : 0.4) * (fine - 0.5)));
+#if AGE_KIND == 2
   float v = corner * 0.5 + (rough - 0.5) * 0.95 + (fine - 0.5) * 0.3;
+  return vec2(max(smoothstep(0.42, 0.47, v), dent), 0.0);
+#else
+  // 木の目に沿って縦に裂けた輪郭にする
+  float tear = 0.022 * (gCloud(vec2(p.x * 75.0, p.y * 20.0) + p.z * 30.0) - 0.5) + 0.011 * (gCloud(vec2(p.x * 420.0, p.y * 60.0)) - 0.5) + 0.006 * (fine - 0.5);
+  float d = 1.0;
+  if (n.z > -0.3) {
+    d = min(ageStroke(p.xy, vec2(-0.112, 0.18), vec2(-0.080, 0.058), 0.017, 0.013), ageStroke(p.xy, vec2(-0.064, 0.182), vec2(-0.040, 0.172), 0.006, 0.006));
+    d = min(d, ageStroke(p.xy, vec2(-0.120, 0.045), vec2(-0.158, -0.055), 0.005, 0.009));
+    d = min(d, ageStroke(p.xy, vec2(0.128, 0.070), vec2(0.116, 0.015), 0.005, 0.003));
+    d = min(d, min(ageStroke(p.xy, vec2(-0.057, -0.068), vec2(-0.057, -0.086), 0.005, 0.004), ageStroke(p.xy, vec2(-0.045, -0.068), vec2(-0.045, -0.096), 0.005, 0.003)));
+    d = min(d, ageStroke(p.xy, vec2(0.038, 0.137), vec2(0.044, 0.133), 0.003, 0.002));
+  } else {
+    d = min(ageStroke(p.xy, vec2(-0.045, -0.02), vec2(-0.015, -0.07), 0.022, 0.028), ageStroke(p.xy, vec2(-0.118, 0.06), vec2(-0.140, -0.02), 0.008, 0.006));
+  }
+#if AGE_KIND == 4
+  if (n.z > -0.3) {
+    d = min(d, ageStroke(p.xy, vec2(-0.105, 0.17), vec2(-0.100, 0.03), 0.040, 0.030));
+    d = min(d, ageStroke(p.xy, vec2(-0.105, 0.01), vec2(-0.095, -0.13), 0.040, 0.060));
+    d = min(d, ageStroke(p.xy, vec2(-0.05, -0.17), vec2(0.06, -0.18), 0.030, 0.022));
+    d = min(d, ageStroke(p.xy, vec2(0.125, 0.16), vec2(0.120, 0.02), 0.014, 0.012));
+  } else d = min(d, ageStroke(p.xy, vec2(-0.05, 0.10), vec2(-0.01, -0.12), 0.050, 0.085));
+  d += 0.10 * (gCloud(p.xy * vec2(34.0, 17.0) + p.z * 40.0) - 0.47); // 塗装の島を残す
+  d -= 0.028 * corner;
+#else
+  d = min(d, 0.03 - 0.024 * corner - 0.045 * (rough - 0.5)); // 縁の欠け
 #endif
-  return max(smoothstep(0.42, 0.47, v), dent);
+  d += tear;
+  float wood = max(1.0 - smoothstep(-0.0006, 0.0006, d), dent);
+  return vec2(wood, (1.0 - smoothstep(0.0008, 0.0026, d)) * (1.0 - wood));
+#endif
 }`;
 /** マーブル模様のピックガード。流した絵の具のような筋。1 白とグレー, 2 赤紫 */
 const MARBLE = `
@@ -163,6 +210,7 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0 }, 
       .replace('#include <color_fragment>', `#include <color_fragment>
 {
   vec3 face = normalize(vFace), look = normalize(vLook);
+  if (dot(face, look) < 0.0) face = -face; // 裏の面にも表向きの法線を持つ胴がある。見えている側に向ける
 #if MARBLE_KIND > 0
   float shine;
   diffuseColor.rgb = marble(vWood.xy, shine) * (0.85 + 0.35 * shine * (0.5 + 0.5 * sin(look.y * 5.0 + look.x * 4.0 + vWood.y * 60.0)));
@@ -184,15 +232,36 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0 }, 
 #endif
 #if AGE_KIND > 0
   diffuseColor.rgb *= vec3(0.98, 0.93, 0.82); // 焼けたクリア塗装
-#if AGE_KIND != 2
+#if AGE_KIND == 1 || AGE_KIND == 4
   float crack = ageCracks(vWood);
   float bright = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
   diffuseColor.rgb = mix(diffuseColor.rgb, bright < 0.06 ? diffuseColor.rgb + 0.1 : diffuseColor.rgb * 0.35, crack * 0.8);
 #endif
-#if AGE_KIND != 1
-  worn = ageWorn(vWood, face);
-  float fibre = gNoise(vec2(vWood.x * 420.0 + vWood.z * 250.0, vWood.y * 14.0));
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50, 0.30, 0.135) * (0.7 + 0.45 * fibre), worn);
+#if AGE_KIND > 2
+  float rub = ageRub(vWood, face), craze = ageCraze(vWood.xy);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.45 + vec3(0.17, 0.066, 0.012), rub * (0.45 + 0.5 * gCloud(vWood.xy * vec2(60.0, 34.0))));
+  diffuseColor.rgb *= 1.0 - 0.5 * craze * rub;
+  // 浅いひっかき傷
+  vec2 bend = vWood.xy + 0.02 * vec2(gNoise(vWood.xy * 14.0), gNoise(vWood.xy * 14.0 + 30.0));
+  float scratch = max(gPores(mat2(0.86, 0.5, -0.5, 0.86) * bend, vec2(0.0011, 0.034), 0.035), gPores(mat2(0.34, 0.94, -0.94, 0.34) * bend, vec2(0.0010, 0.026), 0.03))
+    * step(0.9, abs(face.z)) * smoothstep(0.42, 0.62, gCloud(vWood.xy * 17.0 + 60.0));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.24, 0.10), 0.45 * scratch);
+#endif
+#if AGE_KIND > 1
+  vec2 wear = ageWorn(vWood, face);
+  worn = wear.x;
+  float along = vWood.x + vWood.z * 0.6;
+  float fibre = gNoise(vec2(along * 420.0, vWood.y * 14.0));
+#if AGE_KIND == 2
+  vec3 bare = vec3(0.50, 0.30, 0.135) * (0.7 + 0.45 * fibre);
+#else
+  float year = fract(along * 150.0 + 2.6 * gCloud(vec2(along * 14.0, vWood.y * 6.0)));
+  vec3 bare = vec3(0.64, 0.385, 0.18) * (0.82 + 0.26 * fibre) * (1.0 - 0.32 * smoothstep(0.72, 0.94, year) * (1.0 - smoothstep(0.96, 1.0, year)));
+  float dirt = smoothstep(0.42, 0.7, gCloud(vWood.xy * vec2(95.0, 11.0) + 13.0));
+  bare = mix(bare, bare * vec3(0.55, 0.47, 0.40), dirt * (AGE_KIND == 4 ? 0.75 : 0.3)); // しみ込んだ汚れ
+#endif
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50, 0.255, 0.045), wear.y * 0.8);
+  diffuseColor.rgb = mix(diffuseColor.rgb, bare, worn);
 #endif
 #endif
   vec2 at = (vWood.xy - vec2(${x.toFixed(3)}, ${y.toFixed(3)})) / ${size.toFixed(3)} + 0.5;
