@@ -22,15 +22,34 @@ float gNoise(vec2 p) {
   return mix(mix(gHash(i), gHash(i + vec2(1.0, 0.0)), f.x), mix(gHash(i + vec2(0.0, 1.0)), gHash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 float gFine(vec2 p) { return smoothstep(0.55, 0.9, gNoise(p)) * (1.0 - smoothstep(0.4, 1.2, fwidth(p.x))); } // 遠くで細かすぎる筋は消す
+float gCloud(vec2 p) { return 0.55 * gNoise(p) + 0.3 * gNoise(p * 2.1 + 17.0) + 0.15 * gNoise(p * 4.3 + 41.0); }
+// 導管。列ごとにずれた短い線。size = [列の幅, 線の間隔]、many = 線のある割合。遠くで細かすぎるときは平均の濃さにする
+float gPores(vec2 p, vec2 size, float many) {
+  vec2 q = p / size;
+  float col = floor(q.x);
+  q.y += gHash(vec2(col, 3.7)) * 19.0;
+  float id = gHash(vec2(col, floor(q.y)) + 0.5);
+  float reach = 0.15 + 0.35 * fract(id * 7.0);
+  float dash = step(id, many) * (0.4 + 0.6 * fract(id * 31.0)) * (1.0 - smoothstep(reach * 0.6, reach, abs(fract(q.y) - 0.5))) * (1.0 - smoothstep(0.2, 0.5, abs(fract(q.x) - 0.5)));
+  return mix(dash, many * 0.22, smoothstep(0.6, 1.5, fwidth(q.x)));
+}
 float grain(vec3 p) {
   float s = p.x + p.z * 0.6 + 0.004 * gNoise(vec2(p.y * 7.0, 1.0)), y = p.y;
   float pores = 0.22 * gFine(vec2(s * 1100.0, y * 45.0)) + 0.14 * gFine(vec2(s * 420.0, y * 9.0));
-#if GRAIN_KIND == 2
-  return 1.0 - pores * 1.3 - 0.3 * smoothstep(0.35, 0.85, gNoise(vec2(s * 230.0, y * 2.5))) - 0.12 * gNoise(vec2(s * 45.0, y * 1.5));
-#elif GRAIN_KIND == 3
-  float r = length(vec2(s, (y + 0.32) * 0.1)) + 0.006 * gNoise(vec2(s * 25.0, y * 5.0));
-  float t = fract(r * 115.0);
-  return 1.0 - pores * 0.8 - 0.42 * smoothstep(0.1, 0.85, t) * (1.0 - smoothstep(0.88, 1.0, t));
+#if GRAIN_KIND == 2 // マホガニーのような、短い導管と淡い帯
+  float w = s + 0.014 * gCloud(vec2(s * 6.0, y * 3.5)) + 0.05 * y;
+  float cloud = gCloud(vec2(w * 26.0, y * 2.6));
+  float many = 0.25 + 0.5 * cloud;
+  return 1.06 - 0.26 * smoothstep(0.3, 0.75, cloud) - 0.2 * gCloud(vec2(w * 150.0, y * 9.0))
+    - 0.26 * gPores(vec2(w, y), vec2(0.0007, 0.012), many) - 0.2 * gPores(vec2(w + 0.3, y), vec2(0.0012, 0.026), many * 0.6);
+#elif GRAIN_KIND == 3 // 中心のずれた山形の年輪。輪ごとに濃さが違い、濃い所に導管が集まる
+  float w = s - 0.02 + 0.05 * (gCloud(vec2(s * 5.0, y * 4.0)) - 0.5);
+  float up = y + 0.2, rise = 0.095 * (1.0 - exp(-abs(up) * 3.6));
+  float ring = length(vec2(w, rise)) * 95.0 + 1.5 * gCloud(vec2(s * 16.0, y * 6.0)) + 0.35 * gNoise(vec2(s * 90.0, y * 22.0));
+  float t = fract(ring), power = 0.35 + 0.65 * gHash(vec2(floor(ring), 1.0));
+  float band = smoothstep(0.15, 0.8, t) * (1.0 - smoothstep(0.86, 1.0, t)) * power;
+  float dark = gPores(vec2(s, y), vec2(0.0009, 0.010), 0.25 + 0.7 * band);
+  return 1.04 - 0.3 * band - 0.1 * gCloud(vec2(s * 150.0, y * 12.0)) - dark * (0.14 + 0.55 * band);
 #elif GRAIN_KIND == 1
   float wave = 0.5 + 0.5 * sin(6.2832 * (y * 105.0 + abs(p.x) * 18.0 + 1.6 * gNoise(vec2(s * 32.0, y * 22.0))));
   return 1.06 - pores * 0.6 - 0.45 * wave * wave * (0.35 + 0.65 * gNoise(vec2(s * 40.0 + 7.0, y * 60.0)));

@@ -1211,11 +1211,18 @@ const MAHOGANY = '#85381a';
 const BOARD_BINDS = { 2: '#f1e3bd', 5: '#f1e3bd', 6: '#f1e3bd', 7: '#f1e3bd', 8: '#f1e3bd', 12: '#ffffff' };
 const BOARD_BIND = 0.0018; // その幅（約2mm）
 const LP_BACKS = { 11: MAHOGANY, 12: '#7a0d18', 15: '#b0162a', [GOLD_TOP]: MAHOGANY }; // 表と裏で色が違う胴の、裏・側面・ネックの色。番号は gtColor。ほかは表と同じ色
-/** デフォルメの胴の表に描く木目の濃さ 0〜1。3 板目, 4 キルト, 5 バーズアイ。形は instrument_real.js の材質と合わせる */
+/** デフォルメの胴の表に描く木目の濃さ 0〜1。2 ナチュラル, 3 板目, 4 キルト, 5 バーズアイ。形は instrument_real.js の材質と合わせる */
 const FIGURES = {
+  2: (x, y) => {
+    const w = x + 0.014 * noise2(x * 6 + 60, y * 3.5 + 60) + 0.05 * y;
+    const cloud = 0.65 * noise2(w * 26 + 80, y * 2.6 + 80) + 0.35 * noise2(w * 60 + 40, y * 6 + 40);
+    return 0.45 * smooth((cloud - 0.3) / 0.45) + 0.75 * smooth((noise2(w * 190 + 90, y * 38 + 90) - 0.5) / 0.35) * (0.3 + 0.7 * cloud);
+  },
   3: (x, y) => {
-    const t = ((Math.hypot(x + 0.004 * noise2(y * 7, 1), (y + 0.32) * 0.1) + 0.006 * noise2(x * 25 + 9, y * 5 + 9)) * 80) % 1;
-    return smooth(Math.min(1, t / 0.8)) * (1 - smooth(Math.max(0, t - 0.85) / 0.15));
+    const w = x - 0.02 + 0.05 * (noise2(x * 5 + 50, y * 4 + 50) - 0.5);
+    const ring = Math.hypot(w, 0.095 * (1 - Math.exp(-Math.abs(y + 0.2) * 3.6))) * 60 + 1.4 * noise2(x * 16 + 70, y * 6 + 70);
+    const t = ring % 1;
+    return (0.45 + 0.55 * noise2(Math.floor(ring) * 5.3, 3)) * smooth((t - 0.15) / 0.6) * (1 - smooth((t - 0.82) / 0.18));
   },
   4: (x, y) => {
     const [u, v] = [x * 42 + 1.3 * noise2(x * 25 + 5, y * 40 + 5), y * 62 + 1.3 * noise2(x * 25 + 15, y * 40 + 15)];
@@ -1697,7 +1704,6 @@ function stringed(p, bass, detail = 1) {
   const deep = FaceParts.GRAIN_DEPTHS[grainDepth];
   const strength = pale ? 0.25 : 1;
   const rows = detail > 1 ? 96 : 40; // 1m あたりのしまの数。引いた部屋は網目が粗いので、太く少なく
-  const cols = detail > 1 ? 120 : 52; // ナチュラル木目の縦すじの数
   const surfaceColor = (x, y) => {
     if (bursts) tone.copy(burstAt(x, y));
     else tone.set(color);
@@ -1710,26 +1716,14 @@ function stringed(p, bass, detail = 1) {
       const depth = deep * strength * (0.12 + 0.88 * smooth((noise2(side * 38 + 3, Math.floor(phase) * 7.31) - 0.2) * 2));
       tone.multiplyScalar(1 + depth * Math.sign(wave) * Math.abs(wave) ** 0.7 * (wave > 0 ? 0.6 : 0.8));
     }
-    if (drawn === 2) {
-      // 縦方向に流れるアッシュ系の木目（ゆるい年輪のうねり＋細かい導管の筋）
-      const side = x + 0.011; // 中央から少しずらして自然な板取りに
-      const drift = 0.011 * Math.sin(y * 13 + side * 9) + 0.005 * (noise2(side * 16 + 4, y * 10 + 1) - 0.5);
-      const u = (side + drift) * cols;
-      const ring = 0.5 + 0.5 * Math.sin(u * PI * 0.55 + Math.cos(y * 8 + side * 14) * 1.15);
-      const fine = Math.pow(0.5 + 0.5 * Math.sin((side + drift * 0.7) * cols * 2.15 + noise2(side * 42, y * 18) * 1.6), 2.4);
-      const band = 0.5 + 0.5 * Math.sin(y * 6.5 + Math.abs(side) * 26);
-      const vein = (ring * 0.45 + fine * 0.4 + band * 0.15) * (0.55 + 0.45 * noise2(Math.floor(u) * 3.17, y * 12));
-      const amt = (0.06 + 0.22 * smooth((vein - 0.22) * 1.45)) * (pale ? 0.45 : 1);
-      tone.lerp(woodTint, amt * deep);
-    }
-    if (drawn > 2) tone.lerp(woodTint, Math.min(0.9, (pale ? 0.3 : 0.5) * deep * FIGURES[drawn](x, y)));
+    if (drawn > 1) tone.lerp(woodTint, Math.min(0.9, (pale ? 0.3 : 0.5) * deep * FIGURES[drawn](x, y)));
     return tone.clone();
   };
   const plainHeight = body.arch ? (x, y) => rim + 0.001 + 0.004 * smooth((toEdge(poly, x, y) - inner) / 0.07) : () => rim + 0.001;
   const height = drop ? (x, y) => plainHeight(x, y) - drop(x, y) : plainHeight;
   // 網目の [横, 縦]。木目の細かい向きだけ細かくする
   const fineness = detail > 1
-    ? [0.0075, [0.01, 0.0034], [0.0038, 0.01], [0.0038, 0.008], [0.005, 0.005], [0.0038, 0.0038]][drawn]
+    ? [0.0075, [0.01, 0.0034], [0.0036, 0.0075], [0.0038, 0.0065], [0.005, 0.005], [0.0038, 0.0038]][drawn]
     : [0.015, [0.018, 0.008], [0.0085, 0.018], [0.0085, 0.014], [0.0095, 0.0095], [0.0085, 0.0085]][drawn];
   if (bursts || grain || body.arch || body.curves?.sideShade || drop) topFace(b, poly, fineness, height, surfaceColor, faceSkin, drop && !bursts && !drawn && !body.curves?.sideShade ? [0.02, (x, y) => Math.abs(carve.crease(x, y) - 0.007) < 0.012] : null);
   if (bind) {
