@@ -4,7 +4,7 @@
  *  train.php — 電車の運転ゲーム（tools.php から入る）
  * =====================================================================
  *  中央線快速の新宿 → 四ツ谷を運転して、時刻どおりに停止位置へ止める。
- *  走りと点数は assets/train.js、眺めの描画は assets/train_view.js。ここでは枠だけを出す。
+ *  走りと点数は assets/train.js、眺めの描画は assets/train_view3d.js（描けない端末は train_view.js）。ここでは枠だけを出す。
  *  記録は残さない（POST を受けない・DB を使わない）。
  * =====================================================================
  */
@@ -20,7 +20,7 @@ render_header('電車の運転', 'tools');
 <h1 class="solo-sr">電車の運転</h1>
 <div class="solo-app train-app" id="train-app">
     <div class="train-stage">
-        <canvas data-view role="img" aria-label="運転席からの眺め"></canvas>
+        <canvas data-view data-three="<?= asset_url('assets/toon/vendor/three.module.js') ?>" role="img" aria-label="運転席からの眺め"></canvas>
         <div class="train-hud train-hud--time">
             <span class="train-station"><?= icon('flag') ?><span data-station></span></span>
             <b data-clock aria-label="現在の時刻"></b>
@@ -84,5 +84,6 @@ render_header('電車の運転', 'tools');
 </div>
 <script src="<?= asset_url('assets/game_end.js') ?>" defer></script>
 <script src="<?= asset_url('assets/train_view.js') ?>" defer></script>
+<script src="<?= asset_url('assets/train_view3d.js') ?>" defer></script>
 <script src="<?= asset_url('assets/train.js') ?>" defer></script>
 <?php render_footer();

@@ -127,14 +127,11 @@ if (typeof document !== 'undefined') (() => {
   if (!app) return;
   const { LINE, NOTCH_MIN, NOTCH_MAX, OVERRUN_M, create, step, limitAt, nextLimit, ahead, act } = TrainSim;
   const $ = (q) => app.querySelector(q);
-  const canvas = $('[data-view]');
-  const g = canvas.getContext('2d');
+  let canvas = $('[data-view]');
   const lever = $('[data-lever]');
   let state = create();
   let running = false;
   let last = 0;
-  let W = 0; // 眺めの大きさ（CSS の px）
-  let H = 0;
 
   const stage = $('.train-stage');
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -296,19 +293,51 @@ if (typeof document !== 'undefined') (() => {
     box.classList.toggle('is-just', gap <= 0.5);
   }
 
-  const view = trainView(g, LINE);
-  const draw = () => view.draw(state.pos, state.t);
+  // ---- 眺め。立体（train_view3d.js）を使い、描けない端末では平面（train_view.js）にする ----
+  let view = null; // 読み込みが終わるまでは null
+  const draw = () => view?.draw(state.pos, state.t);
 
   function resize() {
-    const r = { width: canvas.clientWidth, height: canvas.clientHeight }; // 回した大画面でも縦横が入れ替わらない
-    const d = Math.min(2, window.devicePixelRatio || 1);
-    W = r.width;
-    H = r.height;
-    canvas.width = Math.round(W * d);
-    canvas.height = Math.round(H * d);
-    g.setTransform(d, 0, 0, d, 0, 0);
-    view.size(W, H);
+    // clientWidth は、回した大画面でも縦横が入れ替わらない
+    view?.size(canvas.clientWidth, canvas.clientHeight);
     draw();
+  }
+
+  function ready(v) {
+    view = v;
+    $('[data-act=start]').disabled = false;
+    resize();
+  }
+
+  function flat() {
+    // 一度立体で使った canvas は 2d で使えないので、取り替える
+    const fresh = canvas.cloneNode();
+    canvas.replaceWith(fresh);
+    canvas = fresh;
+    const g = canvas.getContext('2d');
+    const v = trainView(g, LINE);
+    ready({
+      size(w, h) {
+        const d = Math.min(2, window.devicePixelRatio || 1);
+        canvas.width = Math.round(w * d);
+        canvas.height = Math.round(h * d);
+        g.setTransform(d, 0, 0, d, 0, 0);
+        v.size(w, h);
+      },
+      draw: v.draw,
+    });
+  }
+
+  async function load() {
+    $('[data-act=start]').disabled = true;
+    try {
+      const v = await trainView3d(canvas, LINE, new URL(canvas.dataset.three, document.baseURI).href);
+      // 描画の機能が途中で失われたら、平面に替える
+      canvas.addEventListener('webglcontextlost', flat, { once: true });
+      ready(v);
+    } catch {
+      flat();
+    }
   }
 
   // ---- 進行 ----
@@ -384,6 +413,7 @@ if (typeof document !== 'undefined') (() => {
     requestAnimationFrame(frame);
   });
   $('[data-act=again]').addEventListener('click', () => { reset(); app.scrollIntoView({ block: 'start' }); });
-  new ResizeObserver(resize).observe(canvas);
+  new ResizeObserver(resize).observe(stage);
   reset();
+  load();
 })();
