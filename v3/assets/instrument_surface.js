@@ -92,16 +92,21 @@ float dyed(vec3 p, float tilt) {
   float where = smoothstep(0.25, 0.65, gCloud(vec2(p.x * 30.0 + 4.0, y * 24.0)));
   return 0.9 - 0.6 * crease * where - 0.4 * smoothstep(0.35, 0.7, gCloud(vec2(p.x * 11.0, y * 7.0))) - 0.16 * gNoise(vec2(p.x * 300.0, y * 26.0));
 #elif GRAIN_KIND == 10
-  // 胴を横切る、長くてほぼまっすぐな細い縞。太さと間隔のむらがあり、淡い筋と濃い筋が重なる。中央で貼り合わせた鏡写しで、細い筋と明るさは左右で少し違う
+  // 胴を横切る、長くてほぼまっすぐな細い縞。太さと間隔はふぞろいで、糸のような筋が多く混じる。中央で貼り合わせた鏡写しで、細い筋と明るさは左右で少し違う
   float right = p.x > 0.0 ? 1.0 : 0.0;
-  float along = y + x * 0.04 + 0.0035 * (gNoise(vec2(x * 17.0, y * 11.0)) - 0.5) + 0.0016 * (gNoise(vec2(x * 55.0, y * 40.0)) - 0.5) + tilt * 0.0022;
-  float wave = sin(6.2832 * (along * 112.0 + 1.2 * gNoise(vec2(x * 4.0, along * 48.0)))) * (0.5 + 0.5 * gNoise(vec2(x * 15.0 + 47.0, along * 65.0)));
-  float wide = gNoise(vec2(x * 8.0 + 3.0, along * 140.0));                       // 縞の濃淡
-  float mid = gNoise(vec2(x * 14.0 + 11.0 + right * 7.0, along * 270.0));        // 細い筋
-  float thin = gNoise(vec2(x * 30.0 + 29.0 + right * 13.0, along * 540.0));      // 糸のような筋
-  float streak = 0.42 * wave + 0.5 * (wide - 0.5) + 0.62 * (mid - 0.5) + 0.42 * (thin - 0.5);
-  float light = 0.6 + 0.82 * streak
-    + 0.34 * (gCloud(vec2(x * 11.0 + right * 3.0, y * 16.0)) - 0.5)             // 淡いまだら
+  float along = y + x * 0.04 + 0.0036 * (gNoise(vec2(x * 17.0, y * 11.0)) - 0.5) + 0.0016 * (gNoise(vec2(x * 55.0, y * 40.0)) - 0.5) + tilt * 0.0022;
+  float uneven = along + 0.006 * (gNoise(vec2(x * 5.0 + 19.0, along * 45.0)) - 0.5); // 縞の間隔のむら
+  float wave = sin(6.2832 * (uneven * 112.0 + 1.4 * gNoise(vec2(x * 4.0, along * 48.0)))) * (0.2 + 0.95 * gNoise(vec2(x * 17.0 + 47.0, along * 75.0)));
+  float wide = gNoise(vec2(x * 10.0 + 3.0, uneven * 140.0));                     // 縞の濃淡
+  float mid = gNoise(vec2(x * 16.0 + 11.0 + right * 7.0, uneven * 270.0));       // 細い筋
+  float thin = gNoise(vec2(x * 32.0 + 29.0 + right * 13.0, along * 540.0));      // 糸のような筋
+  float fine = (1.0 - smoothstep(0.03, 0.2, abs(gNoise(vec2(x * 21.0 + 61.0 + right * 5.0, along * 410.0)) - 0.5)))
+    * smoothstep(0.25, 0.6, gNoise(vec2(x * 26.0 + 83.0, along * 130.0)));         // ところどころに走る、ごく細い線
+  float gleam = (1.0 - smoothstep(0.04, 0.2, abs(gNoise(vec2(x * 19.0 + 97.0 + right * 9.0, along * 370.0)) - 0.5)))
+    * smoothstep(0.32, 0.65, gNoise(vec2(x * 23.0 + 5.0, along * 120.0)));
+  float streak = 0.38 * wave + 0.6 * (wide - 0.5) + 0.7 * (mid - 0.5) + 0.55 * (thin - 0.5);
+  float light = 0.6 + 0.82 * streak - 0.31 * fine + 0.32 * gleam
+    + 0.44 * (gCloud(vec2(x * 13.0 + right * 3.0, y * 21.0)) - 0.5)             // 淡いまだら
     + right * 0.09 - 0.045                                                      // 貼り合わせた左右の差
     - 0.14 * (gNoise(vec2(p.x * 700.0, y * 130.0)) - 0.5);                      // 木の導管
   return clamp(mix(light, 0.58, smoothstep(0.55, 1.2, fwidth(y * 125.0))), 0.0, 1.0); // 遠くでは平均の濃さ
