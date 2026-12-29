@@ -15,7 +15,7 @@ import { toonSkins } from './instrument_surface.js';
 import { createStickers, SIZE } from './instrument_stickers.js';
 import {
   INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
-  METALS, GUARD_SHAPE_NAMES, NECK_SWATCHES, NECK_NAMES, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, AGE_NAMES, AGE_ORDER,
+  METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
   BIND_SWATCHES, BIND_NAMES, KB_STAND_NAMES, SHAPE_NAMES,
   instrumentColorSwatches, instrumentColorOrder,
 } from './face_instrument_meta.js';
@@ -740,8 +740,9 @@ function renderPanel() {
   }
   const backToo = pre === 'gt' && parts.gtShape === 2; // レスポールは胴の裏も同じ色
   const standard = Items.neckColor({ ...parts, real, [`${pre}Wood`]: 0 }, pre === 'ba');
-  const necks = neckChoices(FaceParts, parts[`${pre}Wood`], standard, backToo);
+  const necks = neckChoices(FaceParts, parts[`${pre}Wood`], standard, backToo, parts[`${pre}Color`]);
   const heads = headChoices(FaceParts, parts, pre, Items.neckColor({ ...parts, real }, pre === 'ba'));
+  const guard = guardChoices(pre, parts[`${pre}Shape`]);
   const binding = swatchGroup('バインディング', `${pre}Bind`, BIND_SWATCHES, BIND_NAMES);
   const grain = thumbGroup('木目', `${pre}Grain`, GRAIN_NAMES, (i) => grainThumbUrl(`${pre}Grain`, i), GRAIN_ORDER);
   grain.classList.add('isim-grains');
@@ -755,9 +756,9 @@ function renderPanel() {
     ...(parts[`${pre}Grain`] ? [chipGroup('木目の濃さ', `${pre}GrainDepth`, GRAIN_DEPTH_NAMES)] : []),
     chipGroup('加工', `${pre}Age`, AGE_NAMES, AGE_ORDER),
     ...(stickers ? [stickerGroup()] : []),
-    chipGroup('ピックガード', `${pre}Guard`, pre === 'ba' && FaceParts.FULL_GUARD.includes(parts.baShape) ? ['なし', '', 'あり'] : GUARD_SHAPE_NAMES),
+    pre === 'ba' && FaceParts.FULL_GUARD.includes(parts.baShape) ? chipGroup('ピックガード', 'baGuard', ['なし', '', 'あり']) : chipGroup('ピックガード', `${pre}Guard`, guard.names, guard.order),
     swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),
-    swatchGroup('指板', `${pre}Neck`, NECK_SWATCHES, NECK_NAMES),
+    swatchGroup('指板', `${pre}Neck`, NECK_SWATCHES, NECK_NAMES, NECK_ORDER),
     chipGroup('インレイ', `${pre}Inlay`, INLAY_NAMES),
     ...(parts[`${pre}Inlay`] ? [swatchGroup('インレイの色', `${pre}InlayColor`, INLAY_SWATCHES, INLAY_COLOR_NAMES)] : []),
     swatchGroup(backToo ? 'ネック・ボディ裏' : 'ネック', `${pre}Wood`, necks.list, necks.names, necks.order),

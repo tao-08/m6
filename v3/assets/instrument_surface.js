@@ -5,10 +5,14 @@
  *  木目・使い込んだ加工・ピックガードの模様・ステッカーを、材質のシェーダーで描く。リアルは instrument_real.js から、デフォルメは toonSkins で使う。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
+import { G_RECTS, G_TONES } from './face_instrument_meta.js';
+
+const linear = (hex) => `vec3(${new THREE.Color(hex).toArray().map((v) => v.toFixed(4)).join(', ')})`;
+const vec4 = (r) => `vec4(${r.map((v) => v.toFixed(5)).join(', ')})`;
 
 /*
  * 木目。頂点を増やさず、材質が楽器の中の位置から描く。質感の名前の「:種類-濃さ-加工」は gtGrain・gtGrainDepth・gtAge の番号
- * 1 虎杢, 2 柾目, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢, 10 白縞虎杢。s = 木の幅の向き（側面は厚みで続ける）、y = ネックの向き。単位は m
+ * 1 虎杢, 2 柾目, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢, 10 白縞虎杢, 11 大虎杢, 12 布袋柄。s = 木の幅の向き（側面は厚みで続ける）、y = ネックの向き。単位は m
  */
 const GRAIN = `
 float gHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -89,6 +93,12 @@ float dyed(vec3 p, float tilt) {
   float thin = gNoise(vec2(along * 330.0 + 31.0, x * 28.0)) - 0.5;
   float light = 0.4 + 0.62 * pale - 0.4 * deep + 0.24 * thin - 0.1 * gNoise(vec2(p.x * 330.0, y * 26.0));
   return clamp(mix(light, 0.45, smoothstep(0.45, 1.0, fwidth(y * 112.0))), 0.0, 1.0); // 遠くでは平均の濃さ
+#elif GRAIN_KIND == 11
+  // 胴を横切る太い縞。1本ずつ間隔と濃さが違い、途中で切れたり分かれたりする
+  float a = y * 78.0 + x * 12.0 + 1.9 * gCloud(vec2(p.x * 15.0 + side, y * 18.0)) + 0.5 * gNoise(vec2(p.x * 60.0 + side, y * 45.0));
+  float band = 0.5 + 0.5 * sin(6.2832 * a + tilt * 2.4);
+  float strong = 0.2 + 0.8 * smoothstep(0.25, 0.75, gNoise(vec2(p.x * 22.0 + side, y * 100.0)));
+  return clamp(0.55 + (smoothstep(0.1, 0.9, band) - 0.55) * strong * 0.9 - 0.26 * gNoise(vec2(p.x * 340.0, y * 20.0)) + 0.12, 0.0, 1.0);
 #elif GRAIN_KIND == 8
   float blot = gCloud(vec2(p.x * 24.0 + 1.6 * gNoise(vec2(p.x * 40.0, y * 50.0)), y * 40.0 + 1.6 * gNoise(vec2(p.x * 45.0 + 8.0, y * 60.0))) + tilt * 0.12);
   float streak = gCloud(vec2(p.x * 26.0, y * 150.0)), fibre = gNoise(vec2(p.x * 260.0, y * 18.0));
@@ -322,7 +332,19 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
 #if STAIN_KIND > 0
   diffuseColor.rgb = stain(vWood, diffuseColor.r);
 #endif
-#if GRAIN_KIND > 5
+#if GRAIN_KIND == 12
+  {
+    const vec4 bars[${G_RECTS.length}] = vec4[${G_RECTS.length}](${G_RECTS.map(vec4).join(', ')});
+    float d = 1.0;
+    for (int i = 0; i < ${G_RECTS.length}; i++) {
+      vec2 q = max(bars[i].xy - vWood.xy, vWood.xy - bars[i].zw);
+      d = min(d, max(q.x, q.y));
+    }
+    float soft = max(fwidth(vWood.x) + fwidth(vWood.y), 0.0002) * 0.5;
+    float pale = step(0.52, dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))); // 明るい塗装は黒い線
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(${linear(G_TONES[1])}, ${linear(G_TONES[0])}, pale), (1.0 - smoothstep(-soft, soft, d)) * min(1.0, float(GRAIN_DEPTH)));
+  }
+#elif GRAIN_KIND > 5
   float tilt = look.y * 1.6 + look.x;
   float light = clamp(0.5 + (dyed(vWood, tilt) - 0.5) * GRAIN_DEPTH, 0.0, 1.0);
   vec3 dark = diffuseColor.rgb * diffuseColor.rgb * 0.7 + diffuseColor.rgb * 0.12;
