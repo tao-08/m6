@@ -95,28 +95,34 @@ float dyed(vec3 p, float tilt) {
 }
 #endif
 #if STAIN_KIND > 0
-/* 藍で染めた木。中央で鏡写しに、斜めに流れる筋へ地の木の色が残る。inside = 縁 0〜内側 1 */
+/* 藍で染めた木。中央で鏡写し。写真のとおり、斜めの継ぎ目の上は横へ流れる筋、下はブリッジを囲む弧に、地の木の色が残る。inside = 縁 0〜内側 1 */
 vec3 stain(vec3 p, float inside) {
   float x = abs(p.x), y = p.y, side = p.x > 0.0 ? 9.0 : 0.0;
-  vec2 q = vec2(x * 7.0, y * 7.0);
-  float v = y + x * mix(0.62, 0.10, smoothstep(-0.08, 0.10, y)) + 0.05 * (gCloud(q + 3.0) - 0.5) + 0.006 * gNoise(vec2(x * 60.0 + side, y * 45.0)) + 0.0022 * gNoise(vec2(x * 210.0, y * 120.0));
-  float broad = gCloud(vec2(v * 34.0, x * 11.0 + 5.0)), streak = gCloud(vec2(v * 120.0, x * 24.0 + side)), thin = gCloud(vec2(v * 420.0, x * 38.0 + side));
-  float fleck = gNoise(p.xy * 1100.0), cross = gNoise(vec2(p.x * 420.0, y * 60.0)), cloud = gCloud(vec2(x * 24.0 + side, y * 30.0));
-  // 藍の濃淡。濃い藍、鋼のような青、灰色がかった青緑
-  vec3 c = mix(vec3(0.010, 0.017, 0.030), vec3(0.042, 0.082, 0.146), smoothstep(0.30, 0.60, 0.4 * broad + 0.35 * streak + 0.25 * cloud));
-  c = mix(c, vec3(0.140, 0.205, 0.232), smoothstep(0.46, 0.70, 0.35 * streak + 0.35 * thin + 0.3 * cloud) * 0.8);
-  c = mix(c, vec3(0.066, 0.078, 0.078) * (0.55 + 1.1 * streak), 0.75 * smoothstep(0.38, 0.60, gCloud(q * 1.7 + 40.0) + 0.12 * smoothstep(0.02, -0.12, y)));
-  // 染まらずに残った木の色。広くかすれた所と、細く鋭い筋
-  float zone = smoothstep(0.34, 0.60, gCloud(vec2(v * 20.0 + 20.0, x * 14.0)) + 0.08 * (1.0 - smoothstep(0.02, 0.12, x)));
-  float haze = smoothstep(0.42, 0.72, 0.35 * streak + 0.25 * thin + 0.2 * cloud + 0.2 * fleck + 0.16 * (zone - 0.5));
-  float thread = smoothstep(0.80, 0.97, 1.0 - abs(2.0 * gCloud(vec2(v * 105.0 + 30.0, x * 17.0 + side)) - 1.0)) * smoothstep(0.35, 0.6, gNoise(vec2(x * 40.0 + side, v * 60.0)));
-  vec3 timber = mix(vec3(0.210, 0.130, 0.048), vec3(0.460, 0.345, 0.165), 0.3 + 0.7 * thin);
-  c = mix(c, timber, haze * (0.22 + 0.58 * zone) * (0.45 + 0.55 * inside));
-  c = mix(c, timber * 1.05, thread * (0.15 + 0.6 * zone));
-  // 木の色の間に走る焦げ茶の筋
-  float burnt = smoothstep(0.54, 0.66, gCloud(vec2(v * 150.0 + 60.0, x * 16.0 + side))) * smoothstep(0.3, 0.7, zone) * (1.0 - smoothstep(0.06, 0.13, x));
-  c = mix(c, vec3(0.022, 0.011, 0.005), 0.75 * burnt);
-  c *= 0.78 + 0.30 * cross + 0.30 * (fleck - 0.5);
+  float fleck = gNoise(p.xy * 1100.0), hair = gNoise(vec2(p.x * 520.0, y * 70.0));
+  vec3 navy = vec3(0.008, 0.016, 0.034), blue = vec3(0.034, 0.080, 0.155), steel = vec3(0.115, 0.180, 0.225), slate = vec3(0.055, 0.070, 0.070);
+  vec3 tan1 = vec3(0.245, 0.155, 0.058), tan2 = vec3(0.480, 0.365, 0.180), burn = vec3(0.022, 0.011, 0.005);
+  // s = 継ぎ目からの高さ。v = 筋を横切る向き、u = 筋に沿う向き
+  float s = y + 0.084 + 0.58 * x + 0.010 * (gCloud(vec2(x * 30.0 + side, 2.0)) - 0.5);
+  float low = 1.0 - smoothstep(-0.003, 0.004, s);
+  float up = y + x * mix(0.58, -0.10, smoothstep(0.0, 0.17, s)) + 0.024 * (gCloud(vec2(x * 12.0 + side, y * 10.0)) - 0.5);
+  float arc = length(vec2(x + 0.012, (y + 0.105) * 0.62)) + 0.045 * (gCloud(vec2(x * 13.0 + side, y * 13.0)) - 0.5);
+  float v = mix(up, arc, low), u = mix(x, atan(x + 0.012, -(y + 0.105)) * 0.10, low);
+  v += 0.0022 * gNoise(vec2(u * 140.0 + side, v * 160.0));
+  float band = gCloud(vec2(v * mix(62.0, 48.0, low), u * 12.0 + 4.0)), f1 = 1.0 - abs(2.0 * gNoise(vec2(v * 190.0 + 4.0, u * 17.0 + side)) - 1.0), thin = gCloud(vec2(v * 430.0, u * 32.0 + side));
+  float patchy = gCloud(vec2(x * 19.0 + side, y * 21.0 + 6.0));
+  vec3 c = mix(navy, blue, smoothstep(0.30, 0.60, 0.6 * band + 0.4 * patchy));
+  c = mix(c, steel, 0.8 * smoothstep(0.44, 0.68, 0.35 * band + 0.35 * thin + 0.3 * patchy));
+  c = mix(c, vec3(0.080, 0.100, 0.098) * (0.45 + 1.1 * band), 0.75 * smoothstep(0.35, 0.62, gCloud(vec2(x * 9.0, y * 10.0) + 40.0) + 0.16 * low)); // 尾側は灰色がかる
+  // 木の色: 上は腰からピックガードの脇に集まる筋、下は弧に沿ったかすれ
+  float waist = (1.0 - smoothstep(0.05, 0.16, x)) * (1.0 - 0.5 * smoothstep(0.06, 0.13, y));
+  float where = smoothstep(0.36, 0.60, gCloud(vec2(v * 30.0 + 20.0, u * 15.0 + 3.0)) + 0.13 * waist - 0.03);
+  float line = smoothstep(0.70, 0.96, f1) * smoothstep(0.30, 0.60, gNoise(vec2(u * 45.0 + side, v * 80.0)));
+  float haze = smoothstep(0.42, 0.72, 0.4 * band + 0.35 * thin + 0.25 * fleck);
+  float seam = (1.0 - smoothstep(0.0, 0.0035, abs(s - 0.002))) * smoothstep(0.03, 0.06, x) * smoothstep(0.25, 0.6, gNoise(vec2(x * 60.0 + side, 1.0)));
+  c = mix(c, mix(tan1, tan2, thin), clamp(line * (0.12 + 0.68 * where) * (1.0 - 0.45 * low) + haze * where * mix(0.55, 0.62, low) + 0.55 * seam, 0.0, 0.9));
+  float dark = smoothstep(0.66, 0.92, 1.0 - abs(2.0 * gNoise(vec2(v * 240.0 + 77.0, u * 19.0 + side)) - 1.0));
+  c = mix(c, burn, dark * 0.85 * where * waist * (1.0 - low));
+  c *= 0.74 + 0.32 * hair + 0.32 * (fleck - 0.5);
   return mix(c * vec3(0.36, 0.48, 0.64), c, inside); // 縁は濃い藍
 }
 #endif
