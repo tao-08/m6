@@ -37,7 +37,7 @@ foreach (FACE_HIDDEN as $key => $shapes) {
 preg_match('/const PICKUP_SHAPES = (\[[0-9, ]*\]);/', $js, $pu);
 check('顔: ピックアップを選べる形は PHP と JS で同じ', json_decode($pu[1] ?? ''), FACE_PICKUP_GT);
 $puOf = static fn(array $in): array => array_values(array_intersect_key(face_parts_clean($in), array_flip(['gtPuF', 'gtPuC', 'gtPuR', 'gtPuColor'])));
-check('顔: ピックアップは選べる形だけ残し、位置を選ばなければ色も戻す', [$puOf(['gtShape' => 7, 'gtPuF' => 3, 'gtPuC' => 3, 'gtPuR' => 3, 'gtPuColor' => 2]), $puOf(['gtShape' => 8, 'gtPuF' => 3, 'gtPuColor' => 2]), $puOf(['gtShape' => 0, 'gtPuColor' => 2])], [[3, 3, 3, 2], [0, 0, 0, 0], [0, 0, 0, 0]]);
+check('顔: ピックアップは選べる形だけ残し、位置を選ばなければ色も戻す', [$puOf(['gtShape' => 7, 'gtPuF' => 3, 'gtPuC' => 3, 'gtPuR' => 3, 'gtPuColor' => 2]), $puOf(['gtShape' => 5, 'gtPuF' => 3, 'gtPuColor' => 2]), $puOf(['gtShape' => 0, 'gtPuColor' => 2])], [[3, 3, 3, 2], [0, 0, 0, 0], [0, 0, 0, 0]]);
 preg_match('/const PICKUP_RING_SHAPES = (\[[0-9, ]*\]);/', $js, $ringShapes);
 preg_match('/const PICKUP_RING_TYPES = (\[[0-9, ]*\]);/', $js, $ringTypes);
 check('顔: 土台の色を持てる形と種類は PHP と JS で同じ', [json_decode($ringShapes[1] ?? ''), json_decode($ringTypes[1] ?? '')], [FACE_PICKUP_RING_GT, FACE_PICKUP_RING_TYPES]);
@@ -46,7 +46,7 @@ preg_match('/const PICKUP_SHAPES_BA = (\[[0-9, ]*\]);/', $js, $puBa);
 check('顔: ピックアップを選べるベースの形は PHP と JS で同じ', json_decode($puBa[1] ?? ''), FACE_PICKUP_BA);
 $puBaOf = static fn(array $in): array => array_values(array_intersect_key(face_parts_clean($in), array_flip(['baPuF', 'baPuR', 'baPuColor'])));
 check('顔: ベースも位置を選ばなければ色を戻す', [$puBaOf(['baShape' => 0, 'baPuR' => 3, 'baPuColor' => 4]), $puBaOf(['baShape' => 0, 'baPuColor' => 4])], [[0, 3, 4], [0, 0, 0]]);
-check('顔: 土台の色は土台があるときだけ残す', [$ringOf(['gtShape' => 2]), $ringOf(['gtShape' => 0]), $ringOf(['gtShape' => 0, 'gtPuF' => 3]), $ringOf(['gtShape' => 8, 'gtPuF' => 3])], [2, 0, 2, 0]);
+check('顔: 土台の色は土台があるときだけ残す', [$ringOf(['gtShape' => 2]), $ringOf(['gtShape' => 0]), $ringOf(['gtShape' => 0, 'gtPuF' => 3]), $ringOf(['gtShape' => 10, 'gtPuF' => 3])], [2, 0, 2, 0]);
 require_once __DIR__ . '/../lib/instrument_favorite.php';
 $longest = instrument_favorite_clean('gt', ['gtGuard' => 2] + array_map(static fn(array $f): int => $f[1], array_filter(FACE_FIELDS, static fn(string $k): bool => str_starts_with($k, 'gt'), ARRAY_FILTER_USE_KEY)) + ['screws' => 1]);
 check('顔: お気に入りの保存文字列は列の長さ（VARCHAR(400)）に収まる', $longest !== null && strlen(json_encode($longest)) <= 400, true);

@@ -36,7 +36,7 @@ foreach (['instrument_build', 'face_shapes', 'face_items', 'instrument_real', 'i
 render_header('ギャラリー', 'tools');
 ?>
 <link rel="stylesheet" href="<?= asset_url('assets/instrument_gallery.css') ?>">
-<nav class="crumbs"><a href="tools?tab=game">ツール</a> / ギャラリー</nav>
+<nav class="crumbs"><a href="tools?tab=game&amp;sub=instrument">ツール</a> / ギャラリー</nav>
 <h1 class="display display--sm">ギャラリー</h1>
 <div class="toolbar">
     <a class="btn btn--sm btn--primary" href="instrument_sim"><?= icon('music_note') ?> 作る</a>

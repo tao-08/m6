@@ -24,7 +24,7 @@
     "top": [0, 27, 0], "topColor": [0, 11, 5], "bottom": [0, 12, 0], "bottomColor": [0, 11, 4], "shoe": [0, 7, 0], "shoeColor": [0, 11, 0], "hat": [0, 7, 0], "hatColor": [0, 12, 3],
     "like1": [0, 19, 0], "like2": [0, 19, 0], "like3": [0, 19, 0],
     "gtShape": [0, 13, 0], "gtColor": [0, 37, 3], "gtBack": [0, 38, 0], "gtGuard": [0, 3, 2], "gtGuardColor": [0, 19, 2], "gtNeck": [0, 8, 0], "gtHead": [0, 10, 0], "gtWood": [0, 11, 0],
-    "gtGrain": [0, 13, 0], "gtGrainDepth": [0, 2, 1], "gtGrainBody": [0, 1, 1], "gtGrainHead": [0, 1, 0], "gtMetallic": [0, 1, 0], "gtAge": [0, 5, 0], "gtArm": [0, 6, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 3, 0], "gtBind": [0, 3, 0], "gtBindBody": [0, 1, 1], "gtBindHead": [0, 1, 0], "gtInlay": [0, 7, 1], "gtInlayColor": [0, 5, 0], "gtFHole": [0, 1, 0], "gtPuF": [0, 6, 0], "gtPuC": [0, 6, 0], "gtPuR": [0, 6, 0], "gtPuColor": [0, 6, 0], "gtPuRing": [0, 6, 0],
+    "gtGrain": [0, 13, 0], "gtGrainDepth": [0, 2, 1], "gtGrainBody": [0, 1, 1], "gtGrainHead": [0, 1, 0], "gtMetallic": [0, 1, 0], "gtAge": [0, 5, 0], "gtArm": [0, 10, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 3, 0], "gtBind": [0, 3, 0], "gtBindBody": [0, 1, 1], "gtBindHead": [0, 1, 0], "gtInlay": [0, 7, 1], "gtInlayColor": [0, 5, 0], "gtFHole": [0, 1, 0], "gtPuF": [0, 6, 0], "gtPuC": [0, 6, 0], "gtPuR": [0, 6, 0], "gtPuColor": [0, 6, 0], "gtPuRing": [0, 6, 0],
     "baShape": [0, 7, 0], "baColor": [0, 37, 4], "baGuard": [0, 3, 2], "baGuardColor": [0, 19, 1], "baNeck": [0, 8, 1], "baHead": [0, 10, 0], "baWood": [0, 11, 0],
     "baGrain": [0, 13, 0], "baGrainDepth": [0, 2, 1], "baGrainBody": [0, 1, 1], "baGrainHead": [0, 1, 0], "baMetallic": [0, 1, 0], "baAge": [0, 5, 0], "baLine": [0, 1, 0], "baMetal": [0, 3, 0], "baBind": [0, 3, 0], "baBindBody": [0, 1, 1], "baBindHead": [0, 1, 0], "baInlay": [0, 7, 1], "baInlayColor": [0, 5, 0], "baFHole": [0, 1, 0], "baPuF": [0, 5, 0], "baPuR": [0, 5, 0], "baPuColor": [0, 5, 0],
     "kbShape": [0, 2, 0], "kbColor": [0, 11, 0], "kbPanel": [0, 11, 0], "kbStand": [0, 2, 0]
@@ -63,15 +63,16 @@
    */
   /*
    * ブリッジ一式（項目の名前は gtArm のまま）。0 形の固定の駒（アームなし）, 1 ビグスビー, 2 形に合う揺れるブリッジ（レスポールなどはフロイドローズ型）,
-   * 3 フロイドローズ, 4 テレの6連サドル, 5 チューンOマチック, 6 ラップアラウンド。
+   * 3 フロイドローズ, 4 テレの6連サドル, 5 チューンOマチック, 6 ラップアラウンド,
+   * 7 ムスタング型, 8 バーブリッジ（グレッチはビグスビーと組）, 9 段の付いたストップテール, 10 マエストロ。
    * 形ごとに、実物か現実的な改造で付けられるものだけ。先頭がその形の標準。lib/face.php の FACE_BRIDGES と同じ
    */
   const BRIDGES = [
-    [2, 0, 1, 3], [0, 4, 1, 2, 3], [0, 6, 1, 2], [2, 0, 5, 1], [0], [0, 1, 2], [0, 6, 1, 2],
-    [0, 1, 2], [0, 1, 2], [2, 0, 5, 1, 3], [0], [0, 6, 1], [1, 0], [2, 0, 3],
+    [2, 0, 1, 3], [0, 4, 1, 2, 3], [0, 6, 9, 8, 1, 10, 2], [2, 7, 0, 5, 1], [0], [0, 6, 9, 8, 1, 10, 2], [0, 6, 9, 8, 1, 10, 2],
+    [0, 6, 9, 8, 1, 10, 2], [0, 6, 9, 8, 1, 2], [2, 0, 9, 5, 1, 3], [0], [0, 6, 9, 8, 1, 10], [1, 8, 0], [2, 0, 3],
   ];
-  /** アームの付くブリッジか。ジャズマスター（3）は、チューンOマチックにしても後ろの揺れる弦留めを残す */
-  const hasArm = (p) => [1, 2, 3].includes(p.gtArm) || (p.gtArm === 5 && p.gtShape === 3);
+  /** アームの付くブリッジか。ジャズマスター（3）は、駒だけを替えても後ろの揺れる弦留めを残す */
+  const hasArm = (p) => [1, 2, 3, 7, 10].includes(p.gtArm) || (p.gtArm === 5 && p.gtShape === 3) || (p.gtArm === 8 && p.gtShape === 12);
   /** コレクションでアームを付けるときのブリッジ */
   const armBridge = (shape) => [2, 1].find((v) => BRIDGES[shape].includes(v)) || 0;
   const SHAPE_DEFAULTS = {
@@ -93,10 +94,10 @@
   // f字孔を付け外しできる形（実物にf字孔のある型があるもの）。lib/face.php の FACE_F_HOLES と同じ
   // ピックアップを選べる形（lib/face.php の FACE_PICKUP_GT と同じ）。gtPuF・gtPuC・gtPuR（フロント・センター・リア）: 0 形のまま, 1 なし, 2 シングル, 3 ハム, 4 P90, 5 フィルタートロン, 6 シングルサイズのハム
   // gtPuColor（選んだピックアップの色）: 0 種類ごとの標準, 1 金属カバー, 2 黒, 3 ゼブラ, 4 白, 5 クリーム, 6 虹色（ハムとフィルタートロンのカバー）
-  const PICKUP_SHAPES = [0, 1, 2, 3, 6, 7, 9, 11, 13];
+  const PICKUP_SHAPES = [0, 1, 2, 3, 6, 7, 8, 9, 11, 13];
   // gtPuRing（ピックアップの土台の色）: 0 形のまま, 1 黒, 2 クリーム, 3 白, 4 パーツの色, 5 金, 6 銀。
   // 土台が元からある形（枠・台座）か、土台が付く種類（ハム・P90・フィルタートロン）を選んだときだけ持つ
-  const PICKUP_RING_SHAPES = [2, 5, 6, 9, 11, 12, 13];
+  const PICKUP_RING_SHAPES = [2, 5, 6, 7, 8, 9, 11, 12, 13];
   const PICKUP_RING_TYPES = [3, 4, 5];
   const hasPickupRing = (p) => PICKUP_RING_SHAPES.includes(p.gtShape) || [p.gtPuF, p.gtPuC, p.gtPuR].some((v) => PICKUP_RING_TYPES.includes(v));
   // ベースでピックアップを選べる形（lib/face.php の FACE_PICKUP_BA と同じ）。baPuF・baPuR（フロント・リア）: 0 形のまま, 1 なし, 2 スプリット, 3 シングル, 4 ハム, 5 ソープバー
