@@ -1,4 +1,4 @@
-/* 楽器1本の 3D モデルを組み立てる。楽器シミュレーターとみんなの楽器で使う */
+/* 楽器1本の 3D モデルを組み立てる。楽器シミュレーターとギャラリーで使う */
 import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
 

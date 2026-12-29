@@ -111,7 +111,7 @@ function instrument_favorite_exhibit(PDO $pdo, int $userId, string $kind, array 
     }
 }
 
-const INSTRUMENT_GALLERY_MAX = 60; // 「みんなの楽器」に流す数（新しく公開した順）
+const INSTRUMENT_GALLERY_MAX = 60; // 「ギャラリー」に流す数（新しく公開した順）
 
 /** 展示中の楽器。名前は名義（game_name）があれば名義。列が無ければ空 */
 function instrument_gallery(PDO $pdo): array

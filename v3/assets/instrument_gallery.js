@@ -1,4 +1,4 @@
-/* みんなの楽器（instrument_gallery.php）。楽器を画像にして、横にゆっくり流す。触っている間は止まる */
+/* ギャラリー（instrument_gallery.php）。楽器を画像にして、横にゆっくり流す。触っている間は止まる */
 import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
 import { buildInstrument } from './instrument_build.js';

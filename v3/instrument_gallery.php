@@ -1,7 +1,7 @@
 <?php
 /**
  * =====================================================================
- *  instrument_gallery.php — みんなの楽器（公開された楽器が横に流れる）
+ *  instrument_gallery.php — ギャラリー（公開された楽器が横に流れる）
  * =====================================================================
  *  楽器シミュレーターのお気に入りで鍵を開けた（公開にした）ものだけを出す。
  *  POST は楽器のリクエスト（partials/instrument_request.php）。問い合わせの「要望」として保存する。
@@ -33,11 +33,11 @@ foreach (['instrument_build', 'face_shapes', 'face_items', 'toon/vendor/three.co
     $imports["./assets/$f.js"] = './' . htmlspecialchars_decode(asset_url("assets/$f.js"), ENT_QUOTES);
 }
 
-render_header('みんなの楽器', 'tools');
+render_header('ギャラリー', 'tools');
 ?>
 <link rel="stylesheet" href="<?= asset_url('assets/instrument_gallery.css') ?>">
-<nav class="crumbs"><a href="tools?tab=game">ツール</a> / みんなの楽器</nav>
-<h1 class="display display--sm">みんなの楽器</h1>
+<nav class="crumbs"><a href="tools?tab=game">ツール</a> / ギャラリー</nav>
+<h1 class="display display--sm">ギャラリー</h1>
 <div class="toolbar">
     <a class="btn btn--sm btn--primary" href="instrument_sim"><?= icon('music_note') ?> 作る</a>
     <?php require __DIR__ . '/partials/instrument_request.php'; ?>
