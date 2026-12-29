@@ -2236,11 +2236,13 @@ function stringed(p, bass, detail = 1) {
   const grainDepth = p[`${pre}GrainDepth`] ?? 1;
   const age = p[`${pre}Age`]; // 使い込んだ加工。胴の塗装だけに付ける（リアル）
   const stained = STAINS[index];
-  const faceSkin = skins && (grain || age || stained) ? `body:${grain}-${grainDepth}-${age}${stained ? '-1' : ''}` : 'body'; // 胴の表
+  const metallic = p[`${pre}Metallic`] || 0; // メタリック塗装。木の色のままの裏には付けない
+  const faceSkin = skins && (grain || age || stained || metallic) ? `body:${grain}-${grainDepth}-${age}${stained || metallic ? `-${stained ? 1 : 0}` : ''}${metallic ? '-1' : ''}` : 'body'; // 胴の表
   const woodKind = FaceParts.WOOD_GRAINS.includes(grain) ? grain : 0;
   const woodSkin = (finish, worn = 0) => { // 胴の裏と側面・ネック
     const kind = woodKind || (stained && finish === 'body' ? FaceParts.WOOD_GRAINS[0] : 0); // 染めていない裏は木目を見せる
-    return skins && (kind || worn) ? `${finish}:${kind}-${grainDepth}-${worn}` : finish;
+    const metal = finish === 'body' && !stained && !(lp && (chosenNeck || LP_BACKS[index])) ? metallic : 0;
+    return skins && (kind || worn || metal) ? `${finish}:${kind}-${grainDepth}-${worn}${metal ? '-0-1' : ''}` : finish;
   };
   const backWood = lp && (chosenNeck || LP_BACKS[index]);
   const edgeColor = stained || backWood ? stained || backWood : !p.real && !bass && p.gtShape === LES_PAUL && chosenNeck ? chosenNeck : BURSTS[index] ? BURSTS[index][0][1] : body.curves?.sideShade ? darker(color, 0.22) : color;

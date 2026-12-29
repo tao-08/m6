@@ -356,6 +356,7 @@ function randomize() {
     [`${pre}GrainDepth`]: pick(`${pre}GrainDepth`),
     [`${pre}GrainBody`]: 1,
     [`${pre}GrainHead`]: pick(`${pre}GrainHead`),
+    [`${pre}Metallic`]: Math.random() < 0.25 ? 1 : 0,
     [`${pre}Age`]: Math.random() < 0.25 ? pick(`${pre}Age`) : 0,
     [`${pre}Line`]: pick(`${pre}Line`),
     [`${pre}FHole`]: pick(`${pre}FHole`),
@@ -694,7 +695,7 @@ function swatchGroup(title, key, list, names, order = null) {
 
 /** PRS の胴の裏の色。0 は表と同じ、n は色 n-1 */
 function backColorGroup() {
-  const solids = instrumentColorSwatches(FaceParts.INSTRUMENT_COLORS.slice(0, 34), true);
+  const solids = instrumentColorSwatches(FaceParts.INSTRUMENT_COLORS.slice(0, FaceParts.FIELDS.gtBack[1]), true);
   const front = INSTRUMENT_BURST_SWATCHES[parts.gtColor] || FaceParts.INSTRUMENT_COLORS[parts.gtColor];
   return swatchGroup('ボディ裏', 'gtBack', [front, ...solids], ['表と同じ', ...INSTRUMENT_COLOR_NAMES]);
 }
@@ -804,9 +805,11 @@ function renderPanel() {
   for (const [group, name] of [[grain, `${pre}Grain`], [binding, `${pre}Bind`]]) { // 付ける場所
     if (parts[name]) group.append(el('div', { class: 'isim-toggles', role: 'group' }, partToggle(`${name}Body`, 'ボディ'), partToggle(`${name}Head`, 'ヘッド')));
   }
+  const color = swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length));
+  color.append(el('div', { class: 'isim-toggles', role: 'group' }, partToggle(`${pre}Metallic`, 'メタリック')));
   panelEl.replaceChildren(
     shapeSection(`${pre}Shape`),
-    swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length)),
+    color,
     ...(real && pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : []), // PRS の裏の色（リアルだけ見える）
     grain,
     ...(parts[`${pre}Grain`] ? [chipGroup('木目の濃さ', `${pre}GrainDepth`, GRAIN_DEPTH_NAMES)] : []),
