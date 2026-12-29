@@ -20,10 +20,12 @@ export const PICKGUARD_COLORS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2
   // マーブル2色と透明アクリル
   'radial-gradient(ellipse 60% 16% at 30% 30%, #55555e 0 30%, transparent 80%), radial-gradient(ellipse 50% 12% at 70% 55%, #3f3f48 0 25%, transparent 80%), radial-gradient(ellipse 55% 14% at 38% 78%, #7b7b85 0 30%, transparent 80%), #f2f2f5',
   'radial-gradient(ellipse 60% 16% at 30% 30%, #b14a78 0 20%, transparent 80%), radial-gradient(ellipse 50% 14% at 70% 58%, #16050f 0 30%, transparent 80%), radial-gradient(ellipse 55% 12% at 36% 80%, #8e2f58 0 30%, transparent 80%), #4a1230',
-  'linear-gradient(135deg, #ffffff 0 18%, transparent 18% 30%, #ffffff 30% 36%, transparent 36%), #d3e4ec'];
+  'linear-gradient(135deg, #ffffff 0 18%, transparent 18% 30%, #ffffff 30% 36%, transparent 36%), #d3e4ec',
+  // オーロラパール
+  'linear-gradient(125deg, #f6f4f1 0 12%, #f0cfdd 24%, #f8f6f2 36%, #bfe3dc 50%, #f4f3f0 62%, #c9cdf0 76%, #f7f1e4 90%)'];
 // 並べる順。番号は保存した値なので変えず、後から足した白の無いべっ甲をべっ甲の隣に置く
-export const PICKGUARD_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 13, 16, 17, 18, 14];
-export const PICKGUARD_NAMES = ['白', '黒', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '茶', 'ベージュ', 'べっ甲・白バインディング', 'ホワイトパール', 'パーツと同じ', 'べっ甲', 'ホワイトマーブル', 'ワインマーブル', '透明'];
+export const PICKGUARD_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 13, 19, 16, 17, 18, 14];
+export const PICKGUARD_NAMES = ['白', '黒', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '茶', 'ベージュ', 'べっ甲・白バインディング', 'ホワイトパール', 'パーツと同じ', 'べっ甲', 'ホワイトマーブル', 'ワインマーブル', '透明', 'オーロラパール'];
 export const METALS = [['#c3c8d2', '銀'], ['#d2ab4c', '金'], ['#55565f', '黒']];
 export const GUARD_SHAPE_NAMES = ['なし', '小', '大', '斜め'];
 export const NECK_SWATCHES = ['#d9ae72', '#4f332a', '#ebd2a7', '#5a4a42'];

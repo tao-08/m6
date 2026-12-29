@@ -14,13 +14,14 @@ const METAL = '#c3c8d2';
 const DARK = '#2c2a30';
 const MAPLE = '#d9ae72';
 const ROSE = '#4f332a';
-const PICKGUARDS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#8a4b2a', '#e9b8a0', '#5c140c', '#f4f3f0', null, '#5c140c', '#d9dade', '#5a1a3c', '#e3eaee']; // null = 金具の色
+const PICKGUARDS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#8a4b2a', '#e9b8a0', '#5c140c', '#f4f3f0', null, '#5c140c', '#d9dade', '#5a1a3c', '#e3eaee', '#eceae8']; // null = 金具の色
 const TORTOISE = 12; // べっ甲。まだら模様を頂点の色で描き、縁に細い白を入れる
 const TORTOISE_PLAIN = 15; // 縁の白が無いべっ甲
 const THICKNESS = 0.052; // 胴の厚み（面取りを含む）
 const MARBLES = { 16: ['#4c4c55', '#f2f2f5'], 17: ['#260a1c', '#8e2f58'] }; // マーブル。流れた絵の具のような模様の [濃い色, 淡い色]
 const CLEAR_GUARD = 18; // 透明アクリル
 const PEARL = 13;    // ホワイトパール。淡いかけらの模様を頂点の色で描く
+const AURORA = 19;   // オーロラパール。虹色の帯が流れる白
 const flat = (shape, z) => new THREE.ShapeGeometry(shape, 4).translate(0, 0, z);
 const circle = (r, x, y, z, segments = 16) => new THREE.CircleGeometry(r, segments).translate(x, y, z);
 
@@ -1016,6 +1017,12 @@ function pearl(x, y) {
   }
   return new THREE.Color(FLAKES[pick]);
 }
+/** オーロラパール: 白に、ゆがんだ虹色の帯を淡く重ねる */
+function aurora(x, y) {
+  const n = noise2(x * 26 + 2 * noise2(x * 18, y * 18), y * 17 + 2 * noise2(x * 18 + 23, y * 18 + 23)) * 3.2;
+  const wave = (shift) => 0.5 + 0.5 * Math.cos(2 * PI * (n + shift));
+  return new THREE.Color(0.74 + 0.22 * wave(0), 0.76 + 0.18 * wave(0.36), 0.78 + 0.18 * wave(0.62));
+}
 /** 格子の乱数をなめらかにつないだ値（0〜1） */
 function noise2(x, y) {
   const gx = Math.floor(x);
@@ -1806,9 +1813,9 @@ function stringed(p, bass, detail = 1) {
     // 模様と縁の線は、板の面から少し浮かせる（離れて見てもちらつかないように）
     const rimline = () => shape.getPoints(detail > 1 ? 12 : 6).map((v) => [v.x, v.y]);
     guardArea = rimline();
-    const pattern = { [TORTOISE]: tortoise, [TORTOISE_PLAIN]: tortoise, ...(skins ? {} : { [PEARL]: pearl, 16: marble(16), 17: marble(17), ...(bursts ? { [CLEAR_GUARD]: (x, y) => burstAt(x, y).lerp(new THREE.Color('#ffffff'), 0.3) } : {}) }) }[guardIdx]; // 質感を分けたときは材質が描く
+    const pattern = { [TORTOISE]: tortoise, [TORTOISE_PLAIN]: tortoise, ...(skins ? {} : { [PEARL]: pearl, [AURORA]: aurora, 16: marble(16), 17: marble(17), ...(bursts ? { [CLEAR_GUARD]: (x, y) => burstAt(x, y).lerp(new THREE.Color('#ffffff'), 0.3) } : {}) }) }[guardIdx]; // 質感を分けたときは材質が描く
     if (pattern) {
-      const step = detail > 1 ? (pattern === tortoise ? 0.0028 : guardIdx === 16 || guardIdx === 17 ? 0.0036 : 0.0055) : 0.014;
+      const step = detail > 1 ? (pattern === tortoise ? 0.0028 : [16, 17, AURORA].includes(guardIdx) ? 0.0036 : 0.0055) : 0.014;
       topFace(b, shape.getPoints(detail > 1 ? 10 : 5).map((v) => [v.x, v.y]), step, () => front + 0.0114, pattern, 'guard');
     }
     // ボディとピックガードが同色のとき（白同士・模様付きは除く）、SG や ES-335 と同様に白い縁取りを付ける
@@ -1817,7 +1824,7 @@ function stringed(p, bass, detail = 1) {
     if ((body.curves?.guardLine && guardIdx === 1) || sameGuard) b.add(band(rimline(), 0.0028, front + 0.0114), body.curves?.guardLine || '#f4f2ee');
     if (guardIdx === TORTOISE) b.add(band(rimline(), 0.0028, front + 0.0118), '#f4f2ee'); // 縁の細い白
     if (guardIdx === CLEAR_GUARD) b.add(band(rimline(), 0.0016, front + 0.0118), '#f7fbfd', { finish: 'plastic' }); // 光る縁
-    if (guardIdx === PEARL) { // 縁の細い白と黒
+    if (guardIdx === PEARL || guardIdx === AURORA) { // 縁の細い白と黒
       b.add(band(rimline(), 0.0038, front + 0.0118), '#ffffff');
       b.add(band(rimline(), 0.0015, front + 0.0121), '#2b2b30');
     }

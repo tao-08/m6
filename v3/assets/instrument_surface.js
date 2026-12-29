@@ -170,8 +170,8 @@ vec2 ageWorn(vec3 p, vec3 n) {
   return vec2(wood, (1.0 - smoothstep(0.0008, 0.0026, d)) * (1.0 - wood));
 #endif
 }`;
-/** マーブル模様のピックガード。流した絵の具のような筋。1 白とグレー, 2 赤紫, 3 ホワイトパール（貝のような、向きのそろわない細い筋の入ったかけら） */
-export const MARBLE_KINDS = { 16: 1, 17: 2, 13: 3 }; // ピックガードの色の番号 → 模様
+/** マーブル模様のピックガード。流した絵の具のような筋。1 白とグレー, 2 赤紫, 3 ホワイトパール（貝のような、向きのそろわない細い筋の入ったかけら）, 4 オーロラパール（虹色の帯が流れる白） */
+export const MARBLE_KINDS = { 16: 1, 17: 2, 13: 3, 19: 4 }; // ピックガードの色の番号 → 模様
 const MARBLE = `
 #if MARBLE_KIND == 3
 vec3 marble(vec2 p, vec3 look, out float shine) {
@@ -196,6 +196,20 @@ vec3 marble(vec2 p, vec3 look, out float shine) {
   vec3 c3 = mix(vec3(0.36, 0.38, 0.40), vec3(0.88, 0.88, 0.865), smoothstep(-0.1, 1.0, light));
   c3 *= mix(vec3(1.0), gHash(id + 14.0) > 0.5 ? vec3(1.0, 0.985, 0.95) : vec3(0.96, 0.985, 1.0), 0.8);
   return c3 * (1.0 - 0.1 * (1.0 - smoothstep(0.0, 0.10, next - near)));
+}
+#elif MARBLE_KIND == 4
+vec3 marble(vec2 p, vec3 look, out float shine) {
+  shine = 0.0;
+  vec2 q = vec2(p.x * 30.0 + p.y * 10.0, p.y * 19.0);
+  q += 2.4 * vec2(gCloud(q * 0.55), gCloud(q * 0.55 + 23.0)) + 0.5 * vec2(gCloud(q * 2.2 + 7.0), gCloud(q * 2.2 + 37.0));
+  float fold = gCloud(q * vec2(1.3, 0.8)), sway = dot(look.xy, vec2(0.8, 1.1));
+  // 折り重なった層。境目で明るさが切り替わり、傾けると帯が流れる
+  float bands = fold * 9.0 + sway * 1.3, layer = fract(bands), row = gHash(vec2(floor(bands), 2.0));
+  float fine = mix(gNoise(vec2(fold * 150.0, dot(q, vec2(0.6, 1.0)) * 1.5)), 0.5, smoothstep(0.4, 1.2, fwidth(fold) * 150.0));
+  float light = 0.5 + 0.5 * smoothstep(0.0, 0.85, layer) * (1.0 - smoothstep(0.93, 1.0, layer)) + 0.22 * (row - 0.5) + 0.2 * (fine - 0.5);
+  vec3 hue = 0.5 + 0.5 * cos(6.2832 * (fold * 3.4 + row * 0.35 + sway * 0.55 + vec3(0.0, 0.36, 0.62)));
+  vec3 c = mix(vec3(0.46, 0.48, 0.52), vec3(0.90, 0.89, 0.87), clamp(light, 0.0, 1.0));
+  return c * mix(vec3(1.0), 0.52 + 0.62 * hue, 0.62 * smoothstep(0.25, 0.6, gCloud(q * 0.9 + 50.0)));
 }
 #else
 vec3 marble(vec2 p, vec3 look, out float shine) {
@@ -240,7 +254,7 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0 }, 
   if (dot(face, look) < 0.0) face = -face; // 裏の面にも表向きの法線を持つ胴がある。見えている側に向ける
 #if MARBLE_KIND > 0
   float shine;
-  diffuseColor.rgb = marble(vWood.xy, look, shine) * (MARBLE_KIND == 3 ? 1.0 : 0.85 + 0.35 * shine * (0.5 + 0.5 * sin(look.y * 5.0 + look.x * 4.0 + vWood.y * 60.0)));
+  diffuseColor.rgb = marble(vWood.xy, look, shine) * (MARBLE_KIND > 2 ? 1.0 : 0.85 + 0.35 * shine * (0.5 + 0.5 * sin(look.y * 5.0 + look.x * 4.0 + vWood.y * 60.0)));
 #endif
 #if GRAIN_KIND > 5
   float tilt = look.y * 1.6 + look.x;
