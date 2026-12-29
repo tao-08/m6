@@ -2391,14 +2391,10 @@ function shell(b, outlinePoints, { finish = 'body', flare, thick, depth, rim, dr
     const lean = z < slantFrom ? out * ((backPts[i].x - p.x) * m.x + (backPts[i].y - p.y) * m.y) / (slantFrom + rim) : 0;
     normal.push(...V(m.x * out, m.y * out, up + lean).normalize().toArray());
   };
-  // 裏だけ別の色のとき、斜めにつなぐ所（コンター）は、折り返しの線から先を裏の色にする
-  const folded = new Set(behind && backColor ? pts.filter((p, i) => p.distanceTo(backPts[i]) > 0.002) : []);
-  const foldHue = (x, y, p) => (folded.has(p) ? backColor(p.x, p.y) : paint);
+  // 表の縁の丸み（フチ）は、斜めにつなぐ所（コンター）でも表の色のまま
   for (let k = 0; k <= segments; k++) {
     const t = (k / segments) * PI / 2;
-    const add = (hue) => ring((p) => flare * soft(p) * Math.sin(t), (x, y, p) => depth / 2 + thick * Math.cos(t) - (drop ? drop(p.x, p.y) : 0), () => [Math.sin(t) / flare, Math.cos(t) / thick], hue);
-    add(k ? foldHue : undefined);
-    if (!k && folded.size) add(foldHue); // 同じ所にもう1本置いて、色の境をくっきりさせる
+    ring((p) => flare * soft(p) * Math.sin(t), (x, y, p) => depth / 2 + thick * Math.cos(t) - (drop ? drop(p.x, p.y) : 0), () => [Math.sin(t) / flare, Math.cos(t) / thick]);
   }
   if (behind && backColor) ring(flare, () => depth / 2, () => [1, 0], backColor); // 裏だけ別の色のときは、側面も裏の色にして、表の縁で色を分ける
   const round = belly ? segments * 2 : segments;
