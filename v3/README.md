@@ -92,7 +92,7 @@ live ──< live_day ──< band >── band_member ──< member ── use
 - 写真はブラウザの中だけで作り（`face_camera.js`・`face_photo.js`）、サーバーへ送らない
 - 楽器の形は `assets/face_items.js`。`curves` を持つ形は SVG の path をそのまま使う（胴は 1000 が 1）。ヘッドも `curves` に `head`・`pegs`・`buttons`・`nut` を足すと差し替わる
 - 楽器シミュレーターのステッカーは、部員が追加した画像を全員で使う（1人12枚、消せるのは本人と管理者）。画像は `storage/stickers/`、表は `instrument_sticker`。本番に出したら `migrations/203_instrument_sticker.sql` を流す（流すまでは「画像を追加」が出ない）。貼った位置は端末に保存し、お気に入りの楽器の分は `instrument_favorite.stickers` にも保存してギャラリーに出す（`migrations/204_instrument_favorite_stickers.sql` を流すまでは出ない）
-- 楽器シミュレーター（`instrument_sim.php`）は同じ楽器を2つのモードで描く。デフォルメ = コレクションと同じ、リアル = 材質と照明（`assets/instrument_real.js`）を付け、ネジを常に描く。リアルの材質は `face_items.js` の `finishOf`（色 → 質感）と、胴の塗装に付ける `finish: 'body'` で決まる。部品の色を足したら `finishOf` も確かめる。曲線の形に `real`（実物の写真で測った弦の長さ・フレットの数・ネックの幅、必要なら胴の輪郭）を書くと、リアルだけその寸法で描く
+- 楽器シミュレーター（`instrument_sim.php`）はコレクションと同じ楽器データを、リアル表示（`p.real`。材質と照明は `assets/instrument_real.js`、ネジは常に描く）で描く。材質は `face_items.js` の `finishOf`（色 → 質感）と、胴の塗装に付ける `finish: 'body'` で決まる。部品の色を足したら `finishOf` も確かめる。曲線の形に `real`（実物の写真で測った弦の長さ・フレットの数・ネックの幅、必要なら胴の輪郭）を書くと、コレクションでは使わずシミュレーターだけその寸法で描く
 - 項目を足すときは `assets/face_parts.js` の `FIELDS` と `lib/face.php` の `FACE_FIELDS` を同時に直す（`tests/face.php` が比べる）。部屋の割り振り・写真の構図・人物の組み立てのテストは `node v3/tests/face.test.js`・`face_photo.test.js`・`face_model.test.mjs`
 
 ## 集計（stats.php）

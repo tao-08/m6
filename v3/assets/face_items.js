@@ -746,7 +746,7 @@ const BASSES = [
         [[200, -160], [174, -124], [151, -97], [118, -60], [103, -20], [107, 22], [126, 59], [155, 88], [193, 113], [245, 137]],
       ],
       knobs: [[120, 106, 12], [170, 142.5, 12], [99, 177, 12], [156.5, 194.5, 12], [139, 248, 12]],
-      miniSwitches: [[93.5, 249]], // 小さい切り替え
+      miniSwitches: [[93.5, 249, 1.3]], // 小さい切り替え
       ...TRBX_HEAD,
     },
     softEdge: [0.005, 0.0145], frame: '#26262b', neck: 0.085 },
@@ -1792,10 +1792,10 @@ function plateJack(b, { centre, out }, metal) { // 板もネジもパーツの�
  * 切り替え（スイッチ）の部品。大きさはすべて mm。形は実物の写真から起こした。
  * at = 置く面の点、axis = 向き。返す道具は at から axis の向きに up だけ離して置く
  */
-function switchTools(b, at, metal, detail, sides = detail > 2 ? 28 : detail > 1 ? 14 : 7) {
+function switchTools(b, at, metal, detail, sides = detail > 2 ? 28 : detail > 1 ? 14 : 7, unit = MM) {
   const turnTo = (axis) => new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), axis);
   const UP = V(0, 0, 1);
-  const place = (geo, axis, up, hex, finish) => b.add(geo.scale(MM, MM, MM).applyQuaternion(turnTo(axis)).translate(at[0] + axis.x * up * MM, at[1] + axis.y * up * MM, at[2] + axis.z * up * MM), hex, { finish });
+  const place = (geo, axis, up, hex, finish) => b.add(geo.scale(unit, unit, unit).applyQuaternion(turnTo(axis)).translate(at[0] + axis.x * up * unit, at[1] + axis.y * up * unit, at[2] + axis.z * up * unit), hex, { finish });
   return {
     dark: darker(metal, 0.5),
     /** [半径, 高さ] を結んだ線を回した形。線の中は滑らか、線と線のあいだは角になる */
@@ -1869,10 +1869,11 @@ function toggleSwitch(b, at, { nut, tip, color, plate, plateColor, metal, detail
   t.bat(axis, 5.4, nut === 'round' ? [3, 3.9, 15.5] : [3.1, 4.1, 14], color);
 }
 /** 先に何も付かない小さい切り替え（PRS・TRBX）。金属の棒の先を丸める */
-function miniSwitch(b, at, { metal, detail }) {
-  const t = switchTools(b, at, metal, Math.min(detail, 2), detail > 2 ? 20 : 6);
-  t.turned([[[3.8, -1.5], [3.8, 1.4], [3.4, 1.8]]], { hex: BLACK_NUT }); // 台座は黒く丸い
-  t.bowl(3.4, 2.7, 1.8, 1.3, BLACK_NUT);
+function miniSwitch(b, at, { size = 1, detail }) {
+  const metal = METALS[0]; // 棒も台座も、選んだ金具の色によらず銀
+  const t = switchTools(b, at, metal, Math.min(detail, 2), detail > 2 ? 20 : 6, size * MM);
+  t.turned([[[3.8, -1.5], [3.8, 1.4], [3.4, 1.8]]]); // 丸い台座
+  t.bowl(3.4, 2.7, 1.8, 1.3);
   t.bat(V(-0.12, 0.24, 1).normalize(), 1, [0.9, 1.45, 8.6], metal, 'metal');
 }
 /** 溝を動くレバー。軸と先っぽは1本の直線に並ぶ。dir = 溝の向き、tilt = その向きへの倒れ、kind = 'hat'（テレキャスター）・'flat'（レブスター）・なし（ストラト） */
@@ -4236,7 +4237,7 @@ function stringed(p, bass, detail = 1) {
       draw(b, [x, y, seat(x, y)]);
     };
     if (c.toggle) put(c.toggle.at, (to, at) => toggleSwitch(to, at, { ...c.toggle, plate: (c.toggle.plate || 0) * u / MM, plateColor: c.toggle.plateColor || guardPaint, metal, detail }), (c.toggle.plate || 12) * u);
-    for (const spot of c.miniSwitches || []) put(spot, (to, at) => miniSwitch(to, at, { metal, detail }));
+    for (const spot of c.miniSwitches || []) put(spot, (to, at) => miniSwitch(to, at, { size: spot[2], detail }));
     (c.slots || []).forEach(([sx, sy, sw, sh, turn = 0], i) => {
       const [tx, ty, color, kind] = c.tips[i];
       const middle = [sx + sw / 2, sy + sh / 2];
@@ -4717,11 +4718,62 @@ export const hasScrews = (p, bass = false) => screwsOf(p, bass).length > 0 || (!
 export const fHoleShapes = (pre) => (pre === 'ba' ? BASSES : GUITARS).flatMap((body, i) => (body.curves?.fHoles ? [i] : []));
 /** detail = 2 は大きく映すとき（曲線と表の網目を細かくする） */
 /** 両端の丸い板。r = 角の丸み */
-function roundPlate(w, h, r, deep, x, y, z, turn = 0) {
+function roundPlate(w, h, r, deep, x, y, z, turn = 0, bevel = 0) {
+  // bevel は縁の丸み。外側の大きさ（w, h）は変えず、形を bevel 分だけ内側に縮めてから丸める
+  const [bw, bh, br] = [w - bevel * 2, h - bevel * 2, Math.max(0.0005, r - bevel)];
   const s = new THREE.Shape();
-  const [a, c] = [w / 2 - r, h / 2 - r];
-  s.absarc(a, c, r, 0, PI / 2).absarc(-a, c, r, PI / 2, PI).absarc(-a, -c, r, PI, PI * 1.5).absarc(a, -c, r, PI * 1.5, PI * 2);
-  return new THREE.ExtrudeGeometry(s, { depth: deep, bevelEnabled: false, curveSegments: 3 }).rotateZ(turn).translate(x, y, z);
+  const [a, c] = [bw / 2 - br, bh / 2 - br];
+  s.absarc(a, c, br, 0, PI / 2).absarc(-a, c, br, PI / 2, PI).absarc(-a, -c, br, PI, PI * 1.5).absarc(a, -c, br, PI * 1.5, PI * 2);
+  if (!bevel) return new THREE.ExtrudeGeometry(s, { depth: deep, bevelEnabled: false, curveSegments: 3 }).rotateZ(turn).translate(x, y, z);
+  // 丸みの分は前後に出るので、下の面が z に来るように送る（上の面は deep + 2 × bevel）
+  return new THREE.ExtrudeGeometry(s, { depth: deep, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: 0, bevelSegments: 6, curveSegments: 8 }).rotateZ(turn).translate(x, y, z + bevel);
+}
+/** 縁を丸め、上を少し膨らませた板。中を含む面のあるメッシュ（ExtrudeGeometry は中に点が無く膨らまないため）。
+ *  bevel: 縁の丸み（外の大きさは変えない）。dome: 中心の膨らみ。底は開いたまま */
+function coverPlate(w, h, r, deep, bevel, dome, x, y, z, turn = 0) {
+  const K = 6, S = bevel ? 6 : 0, J = 8; // 角の分割、縁の分割、上の段
+  const A = w / 2, B = h / 2, R = Math.min(r, A, B);
+  const outline = (i) => { // 外側から i だけ内側へ寄せた角丸の輪郭（K 点ずつ、角 4 つ）
+    const a = Math.max(A - i, 0.0005), bb = Math.max(B - i, 0.0005), rr = Math.max(Math.min(R - i, a, bb), 0.0003);
+    const cx = a - rr, cy = bb - rr, pts = [];
+    for (const [sx, sy, a0] of [[1, 1, 0], [-1, 1, PI / 2], [-1, -1, PI], [1, -1, PI * 1.5]]) {
+      for (let k = 0; k < K; k++) { const ang = a0 + (k / K) * PI / 2; pts.push([sx * cx + Math.cos(ang) * rr, sy * cy + Math.sin(ang) * rr]); }
+    }
+    return pts;
+  };
+  const rings = []; // 各段 = [{ pts: [[x,y]...] | null, z }]
+  rings.push({ ring: outline(0), z: 0 }); // 底
+  rings.push({ ring: outline(0), z: deep });
+  for (let s = 1; s <= S; s++) { // 縁の丸み（1/4 円）
+    const a = (s / S) * PI / 2;
+    rings.push({ ring: outline(bevel - bevel * Math.cos(a)), z: deep + bevel * Math.sin(a) });
+  }
+  const span = Math.min(A, B) - bevel - 0.0002;
+  for (let j = 1; j < J; j++) { // 上の膨らみ（縁は top、中心に向かって dome 分だけ上がる）
+    const f = j / J;
+    rings.push({ ring: outline(bevel + f * span), z: deep + bevel + dome * Math.sin(f * PI / 2) });
+  }
+  const N = K * 4, pos = [];
+  for (const { ring, z: rz } of rings) for (const [px, py] of ring) pos.push([px, py, rz]);
+  const center = pos.length; pos.push([0, 0, deep + bevel + dome]);
+  const idx = [];
+  const ringCount = rings.length;
+  for (let i = 0; i < ringCount - 1; i++) {
+    for (let k = 0; k < N; k++) {
+      const k2 = (k + 1) % N;
+      const a = i * N + k, bb = i * N + k2, c = (i + 1) * N + k, d = (i + 1) * N + k2;
+      idx.push(a, bb, c, bb, d, c);
+    }
+  }
+  const last = (ringCount - 1) * N;
+  for (let k = 0; k < N; k++) idx.push(last + k, last + (k + 1) % N, center);
+  const g = new THREE.BufferGeometry();
+  const arr = new Float32Array(pos.length * 3);
+  pos.forEach(([px, py, pz], i) => { arr.set([px, py, pz], i * 3); });
+  g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g.rotateZ(turn).translate(x, y, z);
 }
 const RAINBOW_COVER = ['#c95fb4', '#d9d44a', '#4fd1a6', '#2fc4d8', '#5a7fd6', '#b45cc4']; // 虹色のカバー。左から右へ
 /** すり割りのネジの頭（ポールピースと枠のネジ） */
@@ -4860,8 +4912,8 @@ function drawPickup(b, p, { kind, x, y, turn, ring, side }, { front, metal, deta
   const row = (dy, z) => { for (let i = 0; i < 6; i++) dot((i - 2.5) * w * 0.128, dy, z); };
   if (ring) pickupRing(b, x, y, kind === 'p90' ? 0.098 : 0.09, ring.h, front + 0.004, ring.color, screws, metal);
   if (kind === 'single' && covered) { // 金属のカバーは、磁石の見えない筒形（リップスティック）
-    b.add(roundPlate(w, h, h / 2 - 0.0005, 0.01, x, y, front + 0.008, turn), darker(metal, 0.18));
-    b.add(roundPlate(w - 0.004, h - 0.005, h / 2 - 0.003, 0.0014, x, y, front + 0.018, turn), metal);
+    b.add(coverPlate(w, h, h / 2 - 0.0005, 0.0075, 0.0025, 0.002, x, y, front + 0.008, turn), darker(metal, 0.18)); // 縁を丸め、上を少し膨らませる
+    b.add(coverPlate(w - 0.004, h - 0.005, h / 2 - 0.003, 0.0014, 0, 0.002, x, y, front + 0.018, turn), metal);
   } else if (kind === 'single') {
     b.add(roundPlate(w, h, h / 2 - 0.0005, 0.008, x, y, front + 0.008, turn), hex);
     for (let i = 0; i < 6; i++) {

@@ -2,7 +2,7 @@
  * =====================================================================
  *  assets/instrument_surface.js — 楽器シミュレーターの塗装の表面
  * =====================================================================
- *  木目・使い込んだ加工・ピックガードの模様・ステッカーを、材質のシェーダーで描く。リアルは instrument_real.js から、デフォルメは toonSkins で使う。
+ *  木目・使い込んだ加工・ピックガードの模様・ステッカーを、材質のシェーダーで描く。instrument_real.js の材質に重ねる。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
 import { G_RECTS, G_TONES } from './face_instrument_meta.js';
@@ -438,23 +438,4 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.7, worn);');
   };
   return material;
-}
-
-/** デフォルメの材質。base = コレクションと同じ材質。塗装とピックガードにだけ柄を描く */
-export function toonSkins(base, stickers) {
-  const materials = {};
-  const make = (name) => {
-    const [part, spec] = name.split(':');
-    if (name === 'guard:18') return Object.assign(base.clone(), { side: THREE.FrontSide, transparent: true, opacity: 0.45, depthWrite: false });
-    if (part === 'guard') return surface(base.clone(), { marble: MARBLE_KINDS[spec] ?? 0 }, stickers);
-    if (part === 'body' || spec) {
-      const [kind, depth, age, stain, metallic] = (spec || '0-1-0').split('-').map(Number);
-      return surface(base.clone(), { kind, depth, age, stain, metallic }, stickers);
-    }
-    return base;
-  };
-  return (object) => object.traverse((o) => {
-    const names = o.isMesh && o.geometry.userData.finishes;
-    if (names) o.material = names.map((name) => (materials[name] ??= make(name)));
-  });
 }
