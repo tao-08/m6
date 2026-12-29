@@ -1626,9 +1626,9 @@ const FIGURES = {
     return 1 - smooth(Math.abs(Math.sin(u * 1.57 + 1.1 * Math.sin(v * 1.57)) * Math.cos(v * 1.57)) / 0.6);
   },
   10: (x, y) => {
-    const side = Math.abs(x);
-    const wave = Math.sin((y * 78 + side * 12 + 1.9 * noise2(x * 13 + 5, y * 14 + 45)) * PI * 2);
-    return 0.5 - 0.5 * wave * (0.35 + 0.65 * noise2(x * 16 + 25, y * 75 + 15));
+    const along = y + Math.abs(x) * 0.1;
+    const wave = Math.sin(along * 112 * PI * 2);
+    return 0.5 - 0.5 * wave * (0.35 + 0.65 * noise2(Math.floor(along * 112) * 7.31, Math.abs(x) * 24 + 15));
   },
 };
 /** ネックの色。レスポール（リアル）は胴の裏も同じ色で、標準は胴の色に合わせる */
