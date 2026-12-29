@@ -386,7 +386,7 @@ const GUITARS = [
       marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
       ...LP_HEAD,
     },
-    thickness: 0.087, binding: ['#f1e3bd', 0.95], neck: 0.13 },
+    thickness: 0.05, binding: ['#f1e3bd', 0.95], backBinding: true, neck: 0.13 }, // 胴の厚みは実物の約44mm。フチは裏にも回る
   { curves: {
       scale: 0.74,
       body: 'M -38 -212 C -44 -190 -60 -173 -82 -173 C -104 -173 -115 -192 -114 -214 C -113 -228 -107 -240 -109 -248 C -111 -252 -116 -251 -121 -249 C -156 -236 -178 -180 -178 -127 C -178 -75 -148 -45 -148 -2 C -148 50 -216 85 -216 155 C -216 245 -140 293 0 293 C 140 293 216 245 216 155 C 216 90 145 50 145 -2 C 145 -42 174 -78 174 -127 C 174 -175 150 -220 124 -229 C 119 -230 117 -227 118 -222 C 120 -195 104 -173 74 -173 C 54 -173 42 -190 36 -212 Z',
@@ -1288,6 +1288,21 @@ function bevelTrim(points, flare, thick, segments, rim) {
   return g;
 }
 
+/** 前後を裏返す。面の向きが保たれるように、三角形の頂点の順も入れ替える */
+function mirrorZ(geometry) {
+  const g = geometry.index ? geometry.toNonIndexed() : geometry;
+  for (const { array, itemSize } of Object.values(g.attributes)) {
+    for (let i = 0; i < array.length; i += itemSize * 3) {
+      for (let n = 0; n < itemSize; n++) [array[i + itemSize + n], array[i + itemSize * 2 + n]] = [array[i + itemSize * 2 + n], array[i + itemSize + n]];
+    }
+  }
+  for (const name of ['position', 'normal']) {
+    const attr = g.getAttribute(name);
+    if (attr) for (let i = 0; i < attr.count; i++) attr.setZ(i, -attr.getZ(i));
+  }
+  return g;
+}
+
 const inside = (poly, x, y) => {
   let hit = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -1967,6 +1982,10 @@ function stringed(p, bass, detail = 1) {
     const points = bodyShape(body).getPoints(curve);
     b.add(band(points.map((v) => [v.x, v.y]), inner, rim + 0.0025), bindColor, { finish: 'body' });
     b.add(bevelTrim(points, flare, thick, detail, rim), bindColor, { finish: 'body' });
+    if (body.backBinding) { // 裏のフチは表を前後に裏返して作る
+      b.add(mirrorZ(band(points.map((v) => [v.x, v.y]), inner, rim + 0.0025)), bindColor, { finish: 'body' });
+      b.add(mirrorZ(bevelTrim(points, flare, thick, detail, rim)), bindColor, { finish: 'body' });
+    }
   }
   const shrink = (body.binding ? body.binding[1] : 1) * 0.95;
   const area = poly.map(([x, y]) => [x * shrink, y * shrink - (1 - shrink) * 0.015]);
