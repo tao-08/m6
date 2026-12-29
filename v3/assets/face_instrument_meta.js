@@ -86,7 +86,7 @@ export const INSTRUMENT_BURST_SWATCHES = {
   36: 'radial-gradient(circle, #f2b222 0% 22%, #c98210 40%, #78340c 56%, #47190c 68%, #23100b 84%, #160d0c 100%)', // 2トーンサンバースト
   37: 'radial-gradient(circle, #f0b256 0% 30%, #de8c48 62%, #c06c48 100%)', // フェイデッドバースト
   12: 'radial-gradient(circle, #b3182a 0% 32%, #7a0d18 68%, #34070d 100%)', // 深紅
-  15: 'radial-gradient(circle, #f5c531 0% 25%, #ec7a14 52%, #cf2a16 78%, #6e0f10 100%)', // 赤のバースト
+  15: 'radial-gradient(circle, #f5c531 0% 22%, #ec7c14 40%, #d23716 56%, #a81a13 68%, #78100f 84%, #5c090b 100%)', // 赤のバースト
   21: 'radial-gradient(circle, #959a84 0% 28%, #33485a 68%, #121c2b 100%)',
   22: 'radial-gradient(circle, #3f8dab 0% 28%, #1f6288 68%, #10293a 100%)',
   23: 'radial-gradient(circle, #dfa198 0% 28%, #cb6468 68%, #9c2632 100%)',
