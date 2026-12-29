@@ -44,8 +44,9 @@ function createSheets() {
   });
   return {
     uniforms: { front: { value: sides[0].texture }, back: { value: sides[1].texture } },
-    /** list を順に描く。imageOf は読み込み済みの画像を返す（まだなら null）。selected には枠を付ける */
-    paint(list, imageOf, selected = null) {
+    /** list を順に描く。imageOf は読み込み済みの画像を返す（まだなら null）。selected には枠を付ける。
+     *  flip（左利き）は楽器ごと鏡像にするので、画像が鏡文字にならないように先に裏返して描く */
+    paint(list, imageOf, selected = null, flip = false) {
       const scale = PIXELS / STICKER_AREA.size;
       for (const { back, texture, context: c } of sides) {
         c.setTransform(1, 0, 0, 1, 0, 0);
@@ -56,7 +57,8 @@ function createSheets() {
           const [w, h] = sizeOf(img, s.size).map((v) => v * scale);
           // 裏は、裏から見た向きで描く
           c.setTransform(1, 0, 0, 1, PIXELS / 2 + (s.x - STICKER_AREA.x) * scale * (back ? -1 : 1), PIXELS / 2 - (s.y - STICKER_AREA.y) * scale);
-          c.rotate(s.turn * Math.PI / 180);
+          c.rotate((flip ? -s.turn : s.turn) * Math.PI / 180);
+          if (flip) c.scale(-1, 1);
           c.drawImage(img, -w / 2, -h / 2, w, h);
           if (s === selected) {
             for (const [color, dash] of [['#ffffff', []], ['#e00000', [10, 8]]]) {
@@ -93,12 +95,12 @@ export function createStickerView() {
       return loading.get(image);
     })),
     /** 絵を list にする。変わらなければ描き直さない */
-    set(list) {
+    set(list, flip = false) {
       const ready = (list || []).filter((s) => images.has(s.image));
-      const next = JSON.stringify(ready);
+      const next = JSON.stringify(flip ? [ready, 'lefty'] : ready);
       if (next === drawn) return;
       drawn = next;
-      sheets.paint(ready, (id) => images.get(id));
+      sheets.paint(ready, (id) => images.get(id), null, flip);
     },
   };
 }
@@ -109,6 +111,7 @@ export function createStickers(onDraw, shared, onEdit = () => {}) {
   const images = new Map(); // 画像の番号 → Image（読み込み中は null）
   const state = { gt: [], ba: [] };
   let kind = 'gt';
+  let flipped = false; // 左利き
   let selected = null;
 
   const keyOf = (id) => `s${id}`; // 貼ったものに保存する画像の番号
@@ -141,7 +144,7 @@ export function createStickers(onDraw, shared, onEdit = () => {}) {
   /** 貼る大きさ [幅, 高さ]（m） */
   const extent = (s) => sizeOf(imageOf(s.image), s.size);
 
-  const draw = (marked = true) => sheets.paint(state[kind], imageOf, marked ? selected : null);
+  const draw = (marked = true) => sheets.paint(state[kind], imageOf, marked ? selected : null, flipped);
   let waiting = 0;
   function refresh() {
     cancelAnimationFrame(waiting);
@@ -166,7 +169,7 @@ export function createStickers(onDraw, shared, onEdit = () => {}) {
     get selected() { return selected; },
     /** 選べる画像 [{ id, name, src, remove = 消すときに渡す番号（消せないものは無し） }…] */
     choices: () => [...Object.entries(BUILTIN).map(([id, [name, src]]) => ({ id, name, src })), ...shared.map((s) => ({ id: keyOf(s.id), name: `${s.name}の画像`, src: sourceOf(keyOf(s.id)), remove: s.removable ? s.id : null, mine: s.mine }))],
-    show(next) { if (kind !== next) { kind = next; selected = null; } refresh(); },
+    show(next, flip = false) { if (kind !== next) { kind = next; selected = null; } flipped = flip; refresh(); },
     /** 枠を付けずに描く（画像の保存用） */
     plain(shoot) { draw(false); shoot(); draw(); onDraw(); },
     select(s) { if (selected !== s) { selected = s; refresh(); } },
@@ -195,7 +198,7 @@ export function createStickers(onDraw, shared, onEdit = () => {}) {
         if (s.back !== back) return false;
         const [w, h] = extent(s);
         const [dx, dy] = [(x - s.x) * (back ? -1 : 1), s.y - y];
-        const a = -s.turn * Math.PI / 180;
+        const a = (flipped ? s.turn : -s.turn) * Math.PI / 180;
         return Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) <= w / 2 && Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) <= h / 2;
       }) || null;
     },

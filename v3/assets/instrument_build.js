@@ -16,6 +16,7 @@ export function buildInstrument(kind, p, detail = 2) {
     group.rotation.x = 0.2;
   } else {
     const mesh = (kind === 'ba' ? Items.createBass : Items.createGuitar)(p, detail);
+    if (p.lefty) mesh.scale.x = -1; // 左利きは右利きの鏡像。弦の並びも胴もつまみも入れ替わる
     group.add(mesh);
   }
   // 中心を原点にそろえる

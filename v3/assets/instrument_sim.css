@@ -32,27 +32,16 @@
 .isim-controls { display: grid; gap: 12px; align-content: start; min-width: 0; }
 .isim-tabs { margin: 0; position: static; width: max-content; max-width: 100%; }
 .isim-sections { margin: 0; width: 100%; box-sizing: border-box; position: static; scrollbar-width: none; }
-.isim-sections[hidden] { display: none; }
+.isim-sections[hidden], .isim-sections .tab[hidden] { display: none; }
 .isim-sections .tab { flex: 1 0 auto; justify-content: center; padding-inline: 8px; }
 .isim-tabs .tab, .isim-stage__modes .tab, .isim-sections .tab { min-height: 44px; align-items: center; }
+/* スマホ: 6つのタブを横に送らずに並べる */
+@media (max-width: 480px) { .isim-sections .tab { padding-inline: 3px; font-size: var(--fs-2xs); } }
 .isim-panel { scroll-margin-top: 130px; display: grid; gap: 14px; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
 .isim-group { display: grid; gap: 6px; }
 .isim-group__head { display: flex; align-items: center; gap: 12px; }
+.isim-group__actions { display: flex; align-items: center; gap: 12px; }
 .isim-group__title { margin: 0; font-size: var(--fs-xs); font-weight: 700; color: var(--muted); }
-.isim-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.isim-chip {
-  min-height: 40px;
-  padding: 6px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  color: inherit;
-  font: inherit;
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  cursor: pointer;
-}
-.isim-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .isim-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
 .isim-thumb {
   display: grid;
@@ -73,9 +62,9 @@
 .isim-thumb img { width: 64px; height: 64px; object-fit: contain; display: block; }
 .isim-thumbs .isim-thumb { align-content: start; text-align: center; line-height: 1.3; }
 .isim-thumbs .isim-thumb img { width: 100%; max-width: 128px; height: auto; aspect-ratio: 1; }
-/* 木目の見本は模様だけなので小さく並べる */
-.isim-grains .isim-thumbs { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
-.isim-grains .isim-thumb img { border-radius: var(--r-sm); }
+/* 木目と部品の見本は小さく並べる */
+.isim-grains .isim-thumbs, .isim-small .isim-thumbs { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+.isim-grains .isim-thumb img, .isim-small .isim-thumb img { border-radius: var(--r-sm); }
 .isim-thumb[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
 
 .isim-favs { display: flex; gap: 8px; overflow-x: auto; }
