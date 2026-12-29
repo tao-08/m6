@@ -4,14 +4,12 @@
  * =====================================================================
  *  アビーコレクションの FaceParts / face_instrument_meta.js / face_items.js を
  *  そのまま読み込んで 3D 描画する。コレクション側を変更すればここにも反映される。
- *  デフォルメ = コレクションと同じ形（柄と加工は instrument_surface.js が描く）、リアル = instrument_real.js の材質と照明で、ネジは常に描く。
+ *  形は p.real で実物に寄せ、材質と照明は instrument_real.js。ネジは常に描く。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
-import { paint } from './face_shapes.js';
 import { createReal } from './instrument_real.js';
 import { buildInstrument } from './instrument_build.js';
-import { toonSkins } from './instrument_surface.js';
 import { createStickers, SIZE } from './instrument_stickers.js';
 import {
   INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
@@ -30,7 +28,6 @@ const panelEl = root.querySelector('[data-panel]');
 const sectionsEl = root.querySelector('[data-sections]');
 const resetBtn = root.querySelector('[data-act="reset"]');
 const fullBtn = root.querySelector('[data-act="full"]');
-const modeEl = root.querySelector('[data-modes]');
 const looksEl = root.querySelector('[data-looks]');
 const favsEl = root.querySelector('[data-favs]');
 const favBtn = root.querySelector('[data-act="favorite"]'); // 表が無いサーバーでは出ない
@@ -52,11 +49,9 @@ let instrument = 'gt';
 let section = 'shape'; // 設定のタブ（キーボードは項目が少ないので分けない）
 // 開いた直後はノーマル仕様
 let parts = FaceParts.normalize({ ...standardParts('gt', 0), ...standardParts('ba', 0) });
-// ここから4つはこのページだけの項目。コレクションには保存しない
+// ここから2つはこのページだけの項目。コレクションには保存しない
 const lefty = { gt: false, ba: false }; // 左利き
-let screws = false; // デフォルメのネジ。リアルでは常に描く
-let real = false;
-const looks = { gloss: true, light: true }; // リアルの光沢と照明
+const looks = { gloss: true, light: true }; // 光沢と照明
 const touched = new Set();
 
 const isHidden = (key, val) => (FaceParts.HIDDEN_SHAPES?.[key] || []).includes(val);
@@ -66,16 +61,14 @@ const allowed = (key) => !((key === 'gtArm' || key === 'gtLine') && parts.gtShap
 
 /* ----- 3D 表示（Three.js） ----- */
 let renderer = null;
-let scene = null;
+let mainScene = null;
 let camera = null;
 let holder = null;
 let currentObj = null;
 const built = new Map(); // 種類 → { key, obj }
-let toonLights = null;
-let realLook = null; // 初めてリアルにしたときに作る
+let realLook = null; // 材質と照明
 let stickers = null;
-let dressToon = null; // デフォルメに柄とステッカーの材質を付ける
-let dressThumb = null; // 見本用。ステッカーは写さない
+let noSticker = null; // 見本用の空の絵
 const orbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
 const baseOrbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
 const target = new THREE.Vector3(); // カメラが見ている点。移動すると楽器の中心からずれる
@@ -98,25 +91,18 @@ function initThree() {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   stageEl.prepend(renderer.domElement);
 
-  scene = new THREE.Scene();
+  mainScene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(34, 1, 0.05, 30);
-  const hemi = new THREE.HemisphereLight('#ffffff', '#b8b4c8', 1.15);
-  const key = new THREE.DirectionalLight('#fffaf0', 1.35);
-  key.position.set(1.8, 2.2, 3.0);
-  const fill = new THREE.DirectionalLight('#d8e6ff', 0.65);
-  fill.position.set(-2.0, 0.8, 1.5);
-  const back = new THREE.DirectionalLight('#ffffff', 0.5);
-  back.position.set(0, 1.2, -2.5);
-  toonLights = new THREE.Group().add(hemi, key, fill, back);
-  scene.add(toonLights);
-
   holder = new THREE.Group();
-  scene.add(holder);
+  mainScene.add(holder);
   stickers = createStickers(render, JSON.parse(root.dataset.stickers || '[]'), saveFavoriteStickers);
-  dressToon = toonSkins(paint, stickers.uniforms);
-  const none = { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) };
-  none.value.needsUpdate = true;
-  dressThumb = toonSkins(paint, { front: none, back: none });
+  noSticker = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+  noSticker.needsUpdate = true;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  realLook = createReal(renderer, stickers.uniforms);
+  mainScene.add(...realLook.lights);
+  mainScene.environment = realLook.environment;
+  realLook.set(mainScene, looks);
   resize();
   return true;
 }
@@ -137,31 +123,14 @@ function rebuildMesh() {
 
 /** 今の楽器の 3D モデル。種類ごとに直前の1本を残し、同じ組み合わせなら作り直さない（切り替えを軽くする） */
 function builtObject() {
-  const key = JSON.stringify([real, screws, currentCombo()]); // 左利きは組み合わせに含まれる
+  const key = JSON.stringify(currentCombo()); // 左利きは組み合わせに含まれる
   const kept = built.get(instrument);
   if (kept?.key === key) return kept.obj;
   if (kept) Items.disposeItem(kept.obj);
-  const obj = buildInstrument(instrument, { ...parts, lefty: lefty[instrument], real, skins: true, screws: real || screws }, 3);
-  if (real) realLook.dress(obj);
-  else dressToon(obj);
+  const obj = buildInstrument(instrument, { ...parts, lefty: lefty[instrument], real: true, screws: true }, 3);
+  realLook.dress(obj);
   built.set(instrument, { key, obj });
   return obj;
-}
-
-/** デフォルメとリアルで、照明と色の出し方を切り替える */
-function applyLook() {
-  if (!renderer) return;
-  if (real && !realLook) {
-    realLook = createReal(renderer, stickers.uniforms);
-    scene.add(...realLook.lights);
-  }
-  toonLights.visible = !real;
-  if (realLook) {
-    for (const light of realLook.lights) light.visible = real;
-    realLook.set(scene, looks);
-  }
-  scene.environment = real ? realLook.environment : null;
-  renderer.toneMapping = real ? THREE.NeutralToneMapping : THREE.NoToneMapping;
 }
 
 function placeCamera() {
@@ -206,7 +175,7 @@ function moved() {
 function render() {
   if (!renderer) return;
   placeCamera();
-  renderer.render(scene, camera);
+  renderer.render(mainScene, camera);
   resetBtn.hidden = !moved();
 }
 
@@ -230,14 +199,12 @@ function standardParts(kind, shape) {
     .map((key) => [key, all[key]]));
 }
 
-const isStandard = () => (real || !screws)
-  && Object.entries(standardParts(instrument, parts[`${instrument}Shape`])).every(([key, value]) => parts[key] === value);
+const isStandard = () => Object.entries(standardParts(instrument, parts[`${instrument}Shape`])).every(([key, value]) => parts[key] === value);
 
 /** 今のシェイプのノーマル仕様に戻す。貼ったステッカーは残す */
 function resetParts() {
   const standard = standardParts(instrument, parts[`${instrument}Shape`]);
   for (const key of Object.keys(standard)) touched.delete(key);
-  screws = false;
   setParts(standard, false);
 }
 
@@ -306,14 +273,11 @@ function drawGrain(val, depth, color) {
   geometry.addGroup(0, 6, 0);
   geometry.userData.finishes = [`body:${val}-${depth}-0`];
   const board = new THREE.Mesh(geometry);
-  dressThumb(board);
-  const scene = new THREE.Scene().add(new THREE.HemisphereLight('#ffffff', '#b8b4c8', 1.2), board);
-  const light = new THREE.DirectionalLight('#fffaf0', 1.3);
-  light.position.set(1.5, 1.8, 2.5);
-  scene.add(light);
+  realLook.dress(board);
+  const scene = new THREE.Scene().add(board);
   const camera = new THREE.PerspectiveCamera(20, 1, 0.05, 5);
   camera.position.z = 0.1 / Math.tan(THREE.MathUtils.degToRad(10));
-  const url = shoot(scene, camera, 256);
+  const url = shoot(scene, camera, 256, false); // 板は映り込みで柄が隠れないようにする
   geometry.dispose();
   return url;
 }
@@ -345,20 +309,17 @@ function optionThumb(key, val, focus) {
 /** 楽器の一部を正面から写す */
 function closeup(kind, p, [spot, width, at = 0]) {
   if (!renderer) return null;
-  // 細かさは写す所で変える（ブリッジの部品は 3 でないと描かれない。全身と指板は粗くてよく、速い）。
-  // 指板はリアルの形で作る（デフォルメはフレットが少なく、インレイに重なる）
-  const obj = buildInstrument(kind, { ...p, skins: true, real: spot === 'neck' }, { bridge: 3, pickups: 2 }[spot] || 1);
-  dressThumb(obj);
+  // 細かさは写す所で変える（ブリッジの部品は 3 でないと描かれない。全身と指板は粗くてよく、速い）
+  const obj = buildInstrument(kind, { ...p, real: true, screws: true }, { bridge: 3, pickups: 2 }[spot] || 1);
+  realLook.dress(obj);
   const mesh = obj.children[0];
   const { spots } = mesh.userData;
   const y = spot === 'pickups' ? spots.pickups[at] : spots[spot] + at;
   const center = obj.position.clone().add(mesh.position).add(new THREE.Vector3(0, y, 0));
   const half = width / 2;
   const camera = new THREE.OrthographicCamera(-half, half, half, -half, 0.05, 5);
-  const lights = toonLights.clone(); // デフォルメの本体と同じ照明（リアルを見ている間は本体の分を消している）
-  lights.visible = true;
   camera.position.set(center.x, center.y, 1);
-  const url = shoot(new THREE.Scene().add(lights, obj), camera, 192);
+  const url = shoot(new THREE.Scene().add(obj), camera, 192);
   Items.disposeItem(obj);
   return url;
 }
@@ -367,11 +328,8 @@ function closeup(kind, p, [spot, width, at = 0]) {
 function snapshot(kind, p, tilt = null) {
   if (!renderer) return null;
   const tmpScene = new THREE.Scene();
-  tmpScene.add(new THREE.HemisphereLight('#ffffff', '#b8b4c8', 1.2));
-  const dl = new THREE.DirectionalLight('#fffaf0', 1.3);
-  dl.position.set(1.5, 1.8, 2.5);
-  tmpScene.add(dl);
-  const obj = buildInstrument(kind, p, 1);
+  const obj = buildInstrument(kind, { ...p, real: true, screws: true }, 1);
+  realLook.dress(obj);
   const tmpCam = new THREE.PerspectiveCamera(34, 1, 0.05, 20);
   if (tilt === null) {
     tmpScene.add(obj);
@@ -395,20 +353,25 @@ function snapshot(kind, p, tilt = null) {
   return url;
 }
 
-/** 本体と同じ canvas に size 四方で描いた画像 */
-function shoot(scene, camera, size) {
+/** 本体と同じ canvas に size 四方で描いた画像。照明は本体と同じで、ステッカーは写さない */
+function shoot(scene, camera, size, gloss = true) {
+  const { front, back } = stickers.uniforms;
+  const placed = [front.value, back.value];
+  front.value = back.value = noSticker;
+  realLook.set(scene, { gloss, light: true });
+  scene.add(...realLook.lights.map((light) => light.clone()));
+  scene.environment = realLook.environment;
   const prev = new THREE.Vector2();
   renderer.getSize(prev);
   const prevPR = renderer.getPixelRatio();
-  const prevTone = renderer.toneMapping;
-  renderer.toneMapping = THREE.NoToneMapping; // 見本はどちらのモードでもデフォルメ
   renderer.setPixelRatio(1);
   renderer.setSize(size, size, false);
   renderer.render(scene, camera);
   const url = renderer.domElement.toDataURL('image/png');
-  renderer.toneMapping = prevTone;
   renderer.setPixelRatio(prevPR);
   renderer.setSize(prev.x, prev.y, false);
+  [front.value, back.value] = placed;
+  realLook.set(mainScene, looks); // 材質は本体と共通なので戻す
   return url;
 }
 
@@ -482,7 +445,6 @@ let favBusy = false;
 /** 今の楽器の組み合わせ（保存する形） */
 function currentCombo() {
   const combo = Object.fromEntries(Object.keys(FaceParts.FIELDS).filter((k) => k.startsWith(instrument)).map((k) => [k, parts[k]]));
-  if (instrument !== 'kb') combo.screws = screws && Items.hasScrews(parts, instrument === 'ba') ? 1 : 0;
   if (lefty[instrument]) combo.lefty = 1; // 右利きでは付けない（前に保存した分と同じ形のまま）
   return combo;
 }
@@ -495,7 +457,7 @@ const favKey = (fav) => JSON.stringify([fav.kind, fav.parts]);
 function favThumb(fav) {
   const id = favKey(fav);
   if (!favThumbs.has(id)) {
-    const url = snapshot(fav.kind, { ...FaceParts.normalize(fav.parts), screws: Boolean(fav.parts.screws), lefty: Boolean(fav.parts.lefty) });
+    const url = snapshot(fav.kind, { ...FaceParts.normalize(fav.parts), lefty: Boolean(fav.parts.lefty) });
     if (!url) return null;
     favThumbs.set(id, url);
   }
@@ -546,10 +508,7 @@ function applyFavorite(fav) {
   instrument = fav.kind;
   // 保存の無い登録（stickers が無い）は、今貼ってあるものを残す
   if (instrument !== 'kb' && fav.stickers) stickers?.load(instrument, fav.stickers);
-  if (instrument !== 'kb') {
-    screws = Boolean(fav.parts.screws);
-    lefty[instrument] = Boolean(fav.parts.lefty);
-  }
+  if (instrument !== 'kb') lefty[instrument] = Boolean(fav.parts.lefty);
   parts = FaceParts.normalize({ ...parts, ...fav.parts });
   renderTabs();
   rebuildMesh();
@@ -598,7 +557,7 @@ async function toggleFavorite() {
   try {
     // メモは消すと戻せないので、書いてあるときだけ確かめる
     if (saved?.memo && !confirm('お気に入りを削除しますか？メモも消えます。')) return;
-    const done = await setFavorite(instrument, combo, !saved, instrument === 'kb' ? undefined : stickers?.list(instrument));
+    const done = await setFavorite(instrument, saved?.parts ?? combo, !saved, instrument === 'kb' ? undefined : stickers?.list(instrument));
     // 公開できるサーバー（項目に exhibit がある）で初めて登録したら、編集ボタンを案内する
     if (done && !saved && favorites[0]?.exhibit !== undefined) {
       showHint('isim-edit-hint', '公開・非公開の設定ができます', (node) => {
@@ -764,13 +723,7 @@ function stickerGroup() {
 }
 
 /* ----- UI 描画 ----- */
-function renderMode() {
-  for (const b of modeEl.querySelectorAll('[data-mode]')) {
-    const on = (b.dataset.mode === 'real') === real;
-    b.classList.toggle('is-active', on);
-    b.setAttribute('aria-pressed', String(on));
-  }
-  looksEl.hidden = !real;
+function renderLooks() {
   for (const b of looksEl.children) {
     b.classList.toggle('is-active', looks[b.dataset.look]);
     b.setAttribute('aria-pressed', String(looks[b.dataset.look]));
@@ -987,7 +940,7 @@ function bodySections(pre, colorList) {
   color.append(el('div', { class: 'isim-toggles', role: 'group' }, partToggle(`${pre}Metallic`, 'メタリック')));
   return [
     color,
-    ...(real && pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : []), // PRS の裏の色（リアルだけ見える）
+    ...(pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : []), // PRS の裏の色
     grain,
     ...(parts[`${pre}Grain`] ? [depthGroup(pre)] : []),
     optionGroup('加工', `${pre}Age`, AGE_NAMES, ['body', 0.48], AGE_ORDER),
@@ -1003,9 +956,9 @@ function depthGroup(pre) {
 
 function neckSections(pre) {
   const backToo = pre === 'gt' && parts.gtShape === 2; // レスポールは胴の裏も同じ色
-  const standard = Items.neckColor({ ...parts, real, [`${pre}Wood`]: 0 }, pre === 'ba');
+  const standard = Items.neckColor({ ...parts, real: true, [`${pre}Wood`]: 0 }, pre === 'ba');
   const necks = neckChoices(FaceParts, parts[`${pre}Wood`], standard, backToo, parts[`${pre}Color`]);
-  const heads = headChoices(FaceParts, parts, pre, Items.neckColor({ ...parts, real }, pre === 'ba'));
+  const heads = headChoices(FaceParts, parts, pre, Items.neckColor({ ...parts, real: true }, pre === 'ba'));
   return [
     swatchGroup('指板', `${pre}Neck`, NECK_SWATCHES, NECK_NAMES, NECK_ORDER),
     optionGroup('インレイ', `${pre}Inlay`, INLAY_NAMES, ['neck', 0.075]),
@@ -1031,12 +984,6 @@ function partSections(pre) {
     ['Line', 'ライン'],
     ['FHole', 'f字孔'],
   ].filter(([name]) => allowed(pre + name)).map(([name, label]) => partToggle(pre + name, label));
-  if (!real && Items.hasScrews(parts, pre === 'ba')) {
-    const input = el('input', { type: 'checkbox' });
-    input.checked = screws;
-    input.addEventListener('change', () => { screws = input.checked; rebuildMesh(); renderPanel(); });
-    toggles.push(el('label', { class: 'isim-toggle' }, input, el('span', { text: 'ネジ' })));
-  }
   const guard = guardChoices(pre, parts[`${pre}Shape`]);
   const guardNames = pre === 'ba' && FaceParts.FULL_GUARD.includes(parts.baShape) ? ['なし', '', 'あり'] : guard.names;
   return [
@@ -1171,21 +1118,12 @@ function setFull(on) {
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) setFull(false); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setFull(false); });
 
-modeEl.addEventListener('click', (e) => {
-  const mode = e.target.closest('[data-mode]')?.dataset.mode;
-  if (!mode || (mode === 'real') === real) return;
-  real = !real;
-  applyLook();
-  renderMode();
-  rebuildMesh();
-  renderPanel();
-});
 looksEl.addEventListener('click', (e) => {
   const look = e.target.closest('[data-look]')?.dataset.look;
   if (!look) return;
   looks[look] = !looks[look];
-  applyLook();
-  renderMode();
+  realLook?.set(mainScene, looks);
+  renderLooks();
   render();
 });
 
@@ -1209,7 +1147,7 @@ root.addEventListener('click', (e) => {
 
 new ResizeObserver(resize).observe(stageEl);
 
-/** ギャラリーの「コピーして編集」で渡された楽器を、リアルモードで開く */
+/** ギャラリーの「コピーして編集」で渡された楽器を開く */
 function openCopy() {
   let copy = null;
   try {
@@ -1217,7 +1155,6 @@ function openCopy() {
     sessionStorage.removeItem('isim-copy');
   } catch { /* 読めなければ初めの楽器のまま */ }
   if (!copy?.parts || !INSTRUMENTS.some(([id]) => id === copy.kind)) return;
-  modeEl.querySelector('[data-mode="real"]').click();
   applyFavorite(copy);
   orbit.dist = baseOrbit.dist;
   render();

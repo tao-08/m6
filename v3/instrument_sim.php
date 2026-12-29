@@ -43,11 +43,7 @@ render_header('楽器シミュレーター', 'tools');
         <button type="button" class="icon-btn isim-stage__fold" data-act="fold" aria-expanded="true" aria-label="プレビューをたたむ" title="プレビューをたたむ"><?= icon('keyboard_arrow_up') ?></button>
         <button type="button" class="icon-btn isim-stage__full" data-act="full" aria-pressed="false" aria-label="全画面" title="全画面"><?= icon('fullscreen') ?></button>
         <button type="button" class="icon-btn isim-stage__reset" data-act="reset" aria-label="最初の向きに戻す" title="最初の向きに戻す" hidden><?= icon('restart_alt') ?></button>
-        <div class="tabs isim-stage__modes" data-modes role="group" aria-label="モード">
-            <button type="button" class="tab is-active" data-mode="toon" aria-pressed="true">デフォルメ</button>
-            <button type="button" class="tab" data-mode="real" aria-pressed="false">リアル</button>
-        </div>
-        <div class="isim-stage__looks" data-looks hidden>
+        <div class="isim-stage__looks" data-looks>
             <button type="button" class="icon-btn is-active" data-look="gloss" aria-pressed="true" aria-label="光沢" title="光沢"><?= icon('flare') ?></button>
             <button type="button" class="icon-btn is-active" data-look="light" aria-pressed="true" aria-label="照明" title="照明"><?= icon('lightbulb') ?></button>
         </div>
