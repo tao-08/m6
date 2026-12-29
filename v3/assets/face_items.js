@@ -1546,7 +1546,7 @@ const PICKUP_TYPES = [null, null, 'single', 'hum', 'p90', 'tron', 'rail']; // gt
 const PICKUP_SIZES = { single: [0.078, 0.019], hum: [0.07, 0.038], p90: [0.085, 0.035], tron: [0.07, 0.037], rail: [0.082, 0.02] }; // [幅, 高さ]
 const PICKUP_RINGS = { 2: '#f3e9cc', 6: DARK, 9: '#f3e9cc', 11: '#f3e9cc' }; // ハムの周りに枠を付ける形
 const PICKUP_BLACK_HUM = [0, 7, 13]; // 標準のハムがむき出しの黒になる形
-const PICKUP_BASE_COLORS = [null, DARK, '#f3e9cc', '#f4f2ee']; // gtPuRing の番号 → 土台の色。4 はパーツの色
+const PICKUP_BASE_COLORS = [null, DARK, '#f3e9cc', '#f4f2ee', null, '#d2ab4c', METAL]; // gtPuRing の番号 → 土台の色。4 はパーツの色。金と銀はパーツの金・銀と同じ色（リアルで金属に見せる）
 /** 選んだ土台の色。形のままなら null */
 const pickupBase = (p, metal) => (p.gtPuRing === 4 ? metal : PICKUP_BASE_COLORS[p.gtPuRing] || null);
 /** 曲線の絵の四角 [左, 上, 幅, 高さ, …] の並び（ネック側から）。2つの形はセンターが null */
