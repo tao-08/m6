@@ -348,6 +348,9 @@ const GUITARS = [
       guardLarge: 'M 40 -222 C 50 -210 66 -206 75 -200 C 81 -196 83 -190 85 -182 C 96 -140 132 -58 149 -14 C 155 2 148 20 132 20 C 108 20 84 18 60 18 L -64 18 C -76 18 -82 10 -80 -4 C -74 -60 -78 -130 -78 -188 C -78 -198 -72 -204 -62 -204 L 36 -204 Z',
       guardSmall: 'M 40 -222 C 50 -210 66 -206 75 -200 C 81 -196 83 -190 85 -182 C 96 -140 132 -58 149 -14 C 155 2 148 20 132 20 C 108 20 84 13 60 12 L 55 12.5 C 58.6 12.5 61.5 9.6 61.5 6 L 61.5 -43 C 61.5 -46.6 58.6 -49.5 55 -49.5 L 40 -49.5 L 40 -130.5 L 55 -130.5 C 58.6 -130.5 61.5 -133.4 61.5 -137 L 61.5 -186 C 61.5 -189.6 58.6 -192.5 55 -192.5 L 40 -192.5 Z',
       pickups: [[-61, -192, 122, 61, 0, 'ring'], [-61, -49, 122, 61, 0, 'ring']],
+      screws: { guardSmall: [[49.3, -202.8], [112.9, -23.1]] }, // 写真で測ったピックガードの2本
+      ringScrews: true, // ピックガードのネジは、ピックアップの枠と同じ大きさ
+      bracket: [[112.9, -23.1], [144.8, -48.5]], // ピックガードの金具は、下のネジから伸ばした直線の上
       bridge: [-62, 26, 123, 20, -2.5], // 5つ目は傾き
       tail: [-69, 82, 137, 23],
       rounded: true, // 弦の台（bridge・tail）の両端を丸くする
@@ -1609,8 +1612,23 @@ function finer(geo, step) {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(out[1], 3));
   return g;
 }
+/** from から toward へ向かう半直線が、多角形の辺と最初に交わる点 */
+function rayHit(poly, [fx, fy], [tx, ty]) {
+  const [rx, ry] = [tx - fx, ty - fy];
+  let best = null;
+  poly.forEach(([x, y], i) => {
+    const [nx, ny] = poly[(i + 1) % poly.length];
+    const [sx, sy] = [nx - x, ny - y];
+    const det = rx * sy - ry * sx;
+    if (!det) return;
+    const t = ((x - fx) * sy - (y - fy) * sx) / det;
+    const v = ((x - fx) * ry - (y - fy) * rx) / det;
+    if (t > 0 && v >= 0 && v <= 1 && (!best || t < best.t)) best = { t, x: fx + rx * t, y: fy + ry * t };
+  });
+  return best;
+}
 /** 浮かせたピックガードを支える L 字の金具。高い弦の側で胴の縁に一番近い所から、側面へ下ろしてネジで留める */
-function guardBracket(b, { area, poly, wall, under, rim, metal }) {
+function guardBracket(b, { area, poly, wall, under, rim, metal, line }) {
   const ys = area.map(([, y]) => y);
   const middle = (Math.min(...ys) + Math.max(...ys)) / 2;
   let spot = null;
@@ -1623,6 +1641,7 @@ function guardBracket(b, { area, poly, wall, under, rim, metal }) {
       if (!spot || d < spot.d) spot = { x: px, y: py, d };
     }
   });
+  if (line) spot = rayHit(area, ...line) || spot; // 金具の向きが決まっている形は、その直線とピックガードの縁の交点
   if (!spot) return;
   // 胴の輪郭の上で一番近い点
   let edge = null;
@@ -1633,6 +1652,10 @@ function guardBracket(b, { area, poly, wall, under, rim, metal }) {
     const d = Math.hypot(q[0] - spot.x, q[1] - spot.y);
     if (!edge || d < edge.d) edge = { q, d };
   });
+  if (line) {
+    const hit = rayHit(poly, ...line);
+    if (hit) edge = { q: [hit.x, hit.y], d: Math.hypot(hit.x - spot.x, hit.y - spot.y) };
+  }
   const [dx, dy] = [(edge.q[0] - spot.x) / edge.d, (edge.q[1] - spot.y) / edge.d];
   const angle = Math.atan2(dy, dx);
   const [wide, thick] = [0.011, 0.0018];
@@ -3719,6 +3742,7 @@ function stringed(p, bass, detail = 1) {
     // 後で全体を arched だけ持ち上げるので、胴の面やピックガードに付くネジは差を足しておく
     const onTop = [SCREW_Z.pickup, SCREW_Z.ring, SCREW_Z.bridge, SCREW_Z.tail].includes(raw) || raw === 0.0093;
     const follow = raw === SCREW_Z.tail ? archAt(0, -y * u) - arched : onTop ? 0 : (raw === SCREW_Z.guard ? guardLift : archAt(x * u, -y * u)) - arched;
+    if (c?.ringScrews && raw === SCREW_Z.guard) { slotScrew(b, x * u, -y * u, front + z - sink + follow, 0.0019, darker(metal, 0.18), 1.4); continue; }
     b.add(circle(3.1 * u, x * u, -y * u, front + z - sink + follow, 8), darker(metal, 0.22));
     flatBox([x - 2, y - 0.32, 4, 0.64], front + z - sink + follow + 0.0004, darker(metal, 0.36));
   }
@@ -4183,7 +4207,7 @@ function stringed(p, bass, detail = 1) {
     // ネックとヘッドと弦。胴の中の裏側は動かさず、ヒールの下に段を作らない
     b.shift(neckFrom, (y, z) => -along(y) * Math.max(Math.max(0, Math.min(1, (z + rim) / rim)), smooth((y - topY) / 0.05)), backFrom);
   }
-  if (floating) guardBracket(b, { area: guardArea, poly, wall: flare, under: front - 0.0015 + guardLift, rim, metal });
+  if (floating) guardBracket(b, { area: guardArea, poly, wall: flare, under: front - 0.0015 + guardLift, rim, metal, line: guard === 1 && c?.bracket?.map(([x, y]) => [x * u, -y * u]) });
   // レスポールと ES-335 は、胴の下半分を表へ緩やかに厚くする。部品と弦も一緒に持ち上げる（裏は動かさない）
   if (thickBottom) {
     const band = rim - 17 * MM; // 側面はここまでで伸ばす。横のジャックの穴と板は、形を変えずに動かす
