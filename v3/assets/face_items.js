@@ -918,10 +918,7 @@ function headPainter({ bursts, hex, grain, draw, pale, finish, detail }) {
   const tone = new THREE.Color();
   const mesh = grain ? GRAIN_MESH[detail > 1 ? 1 : 0][grain] : detail > 1 ? 0.005 : 0.01;
   const paint = (b, poly, height) => topFace(b, poly, mesh, height, (x, y) => {
-    const t = Math.min(1, toEdge(poly, x, y) / 0.028);
-    const part = Math.max(0, Math.min(stops.length - 1.001, t * (stops.length - 1)));
-    const i = Math.floor(part);
-    tone.lerpColors(stops[i], stops[i + 1], smooth(part - i));
+    burstMix(tone, bursts || [[0, hex], [1, hex]], stops, toEdge(poly, x, y) / 0.028);
     return draw(tone, x, y, grain, pale).clone();
   }, finish);
   paint.burst = Boolean(bursts);
@@ -1726,12 +1723,37 @@ function guardPoints(body, type) {
     return [px, py];
   });
 }
-/** 中央ほど明るい色（サンバーストと深紅）[大きさ, 色]。先頭が縁の色 */
-const BURSTS = { 11: [[1, '#1c0f0a'], [0.85, '#983512'], [0.63, '#e6ad28']], 12: [[1, '#34070d'], [0.9, '#7a0d18'], [0.68, '#b3182a']],
+/** 中央ほど明るい色。先頭が縁の色。3色は等間隔。4色以上は [位置 0〜1, 色] で、直線でつなぐ（色ごとに緩めると縞に見える） */
+const BURSTS = { 11: [[0, '#130b09'], [0.14, '#200b08'], [0.3, '#5a130b'], [0.46, '#98220f'], [0.7, '#cc6a10'], [1, '#eaa61c']],
+  36: [[0, '#160d0c'], [0.14, '#23100b'], [0.3, '#47190c'], [0.46, '#78340c'], [0.7, '#c98210'], [1, '#f2b222']],
+  37: [[0, '#b05a40'], [0.25, '#c06c4a'], [0.5, '#d68652'], [0.75, '#eca860'], [1, '#fac470']],
+  12: [[1, '#34070d'], [0.9, '#7a0d18'], [0.68, '#b3182a']],
   15: [[1, '#6e0f10'], [0.9, '#cf2a16'], [0.75, '#ec7a14'], [0.55, '#f5c531']],
   21: [[1, '#121c2b'], [0.85, '#33485a'], [0.6, '#959a84']], 22: [[1, '#10293a'], [0.85, '#1f6288'], [0.6, '#3f8dab']],
   23: [[1, '#9c2632'], [0.85, '#cb6468'], [0.6, '#dfa198']], 24: [[1, '#161f5c'], [0.85, '#3b4d9f'], [0.6, '#9da0cd']],
   32: [[1, '#08463f'], [0.88, '#12776a'], [0.62, '#24a68c']] };
+/** 縁から中央への割合 t の色。marks は BURSTS の1色ぶん、stops はその色（THREE.Color） */
+function burstMix(out, marks, stops, t) {
+  const k = Math.max(0, Math.min(1, t));
+  if (marks.length > 3) {
+    let i = 0;
+    while (i < marks.length - 2 && k > marks[i + 1][0]) i++;
+    return out.lerpColors(stops[i], stops[i + 1], (k - marks[i][0]) / (marks[i + 1][0] - marks[i][0]));
+  }
+  const part = Math.min(stops.length - 1.001, k * (stops.length - 1));
+  const i = Math.floor(part);
+  return out.lerpColors(stops[i], stops[i + 1], smooth(part - i));
+}
+const hulls = new WeakMap(); // 輪郭 → くびれをまたぐ外周（凸包）
+function hullOf(poly) {
+  if (!hulls.has(poly)) {
+    const points = [...poly].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const half = (list) => list.reduce((h, v) => { while (h.length > 1 && cross(h[h.length - 2], h[h.length - 1], v) <= 0) h.pop(); h.push(v); return h; }, []).slice(0, -1);
+    hulls.set(poly, [...half(points), ...half([...points].reverse())]);
+  }
+  return hulls.get(poly);
+}
 /** 金具の色（銀・金・黒・ベージュ）。黒は、黒い胴や濃い指板の上でも形が分かる明るさにする */
 const METALS = ['#c3c8d2', '#d2ab4c', '#55565f', '#e2d5bb'];
 
@@ -1925,7 +1947,7 @@ const GRAIN_MESH = [
   [0.0075, [0.01, 0.0034], [0.0036, 0.0075], [0.0038, 0.0065], [0.005, 0.005], [0.0038, 0.0038], [0.007, 0.0034], [0.006, 0.0036], [0.005, 0.004], [0.006, 0.0036], [0.006, 0.0032], [0.006, 0.0032], [0.0035, 0.0035]],
 ];
 const HEAD_BIND = 0.0018; // ヘッドのフチの幅
-const LP_BACKS = { 11: MAHOGANY, 12: '#7a0d18', 15: '#b0162a', [GOLD_TOP]: MAHOGANY }; // 表と裏で色が違う胴の、裏・側面・ネックの色。番号は gtColor。ほかは表と同じ色
+const LP_BACKS = { 11: MAHOGANY, 36: MAHOGANY, 37: MAHOGANY, 12: '#7a0d18', 15: '#b0162a', [GOLD_TOP]: MAHOGANY }; // 表と裏で色が違う胴の、裏・側面・ネックの色。番号は gtColor。ほかは表と同じ色
 /** デフォルメの胴の表に描く木目の濃さ 0〜1。2 ナチュラル, 3 板目, 4 キルト, 5 バーズアイ, 6〜11 染めた杢。形は instrument_surface.jsと合わせる */
 /*
  * 藍と木の色が混ざる染め（gtColor・baColor の番号 → 裏と側面の木の色）。表だけを染め、縁ほど藍を濃くする。
@@ -1972,6 +1994,10 @@ const FIGURES = {
     const side = Math.abs(x);
     const wave = Math.sin((y * 78 + side * 12 + 1.9 * noise2(x * 13 + 5, y * 14 + 45)) * PI * 2);
     return 0.5 - 0.5 * wave * (0.35 + 0.65 * noise2(x * 16 + 25, y * 75 + 15));
+  },
+  13: (x, y) => {
+    const wave = Math.sin((y * 92 + Math.abs(x) * 3 + 0.45 * noise2(x * 14 + 3, y * 16 + 33)) * PI * 2);
+    return (0.2 + 0.3 * smooth((wave + 0.2) / 1.2) * (1 - 0.9 * smooth((Math.abs(x) - 0.035) / 0.1))) * (0.3 + 0.7 * noise2(x * 18 + 63, y * 46 + 17));
   },
   10: (x, y) => {
     const along = y + Math.abs(x) * 0.1;
@@ -3125,7 +3151,7 @@ function stringed(p, bass, detail = 1) {
   const shape = (bass ? BASSES : GUITARS)[p[`${pre}Shape`]];
   const body = p.real ? realBody(shape) : shape;
   const index = p[`${pre}Color`];
-  const color = body.curves?.tones?.[index] || (BURSTS[index] ? BURSTS[index][1][1] : COLORS[index]);
+  const color = body.curves?.tones?.[index] || (BURSTS[index] ? BURSTS[index][Math.floor(BURSTS[index].length / 2)][1] : COLORS[index]);
   const metal = METALS[p[`${pre}Metal`]];
   const skins = p.real || p.skins; // 面を質感ごとに分け、木目・加工・ピックガードの柄を材質が描く。skins だけならデフォルメの形のまま
   const b = builder(null, 0, skins ? finishOf : null);
@@ -3182,10 +3208,10 @@ function stringed(p, bass, detail = 1) {
   const stops = bursts && bursts.map(([, hex]) => new THREE.Color(hex));
   /** サンバーストの色。縁から中央へ */
   const burstAt = (x, y, around = poly) => {
-    const t = (toEdge(around, x, y) - bindWidth) / 0.1;
-    const part = Math.max(0, Math.min(stops.length - 1.001, t * (stops.length - 1)));
-    const i = Math.floor(part);
-    return new THREE.Color().lerpColors(stops[i], stops[i + 1], smooth(part - i));
+    let d = toEdge(around, x, y) - bindWidth;
+    // くびれは黒を細くする。実物の吹き付けは、胴のへこんだ所で色が縁の近くまで出る
+    if (bursts.length > 3) d += Math.min(0.012, 0.4 * Math.max(0, toEdge(hullOf(around), x, y) - toEdge(around, x, y)));
+    return burstMix(new THREE.Color(), bursts, stops, d / 0.1);
   };
   let backEdge = null; // 削った裏の面の外周（リアル）
   let heelHalf = null; // ボルトオンのヒールの半分の幅
@@ -4212,7 +4238,7 @@ export function createKeyboard(p) {
     flat(x, lerp(from, to, pos), 0.012, 0.028, cap, 0.022, 0.016);
   };
   if (p.kbColor === SUNBURST) {
-    for (const [k, c] of [[1, '#4a2416'], [0.72, '#a4501f'], [0.42, '#e9a23b']]) put(w * k, h + (1 - k) * 0.004, d * (k + (1 - k) * 0.9), 0, 0, 0, c, 'body');
+    for (const [k, c] of [[1, '#2b0b08'], [0.72, '#8c1c10'], [0.42, '#eaa61c']]) put(w * k, h + (1 - k) * 0.004, d * (k + (1 - k) * 0.9), 0, 0, 0, c, 'body');
   } else put(w, h, d, 0, 0, 0, color, 'body');
   const key = (type.to - type.from) * w / type.keys;
   const start = U(type.from);
