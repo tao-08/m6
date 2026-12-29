@@ -730,7 +730,7 @@ function renderPanel() {
   const toggles = [
     ['Line', 'ライン'],
     ['FHole', 'f字孔'],
-    ...(pre === 'gt' ? [['Arm', parts.gtShape === 12 ? 'ビグスビー' : 'アーム']] : []),
+    ...(pre === 'gt' ? [['Arm', parts.gtShape === 13 ? 'アーム' : 'ビグスビー']] : []),
   ].filter(([name]) => allowed(pre + name)).map(([name, label]) => partToggle(pre + name, label));
   if (!real && Items.hasScrews(parts, pre === 'ba')) {
     const input = el('input', { type: 'checkbox' });
