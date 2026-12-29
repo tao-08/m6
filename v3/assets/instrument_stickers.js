@@ -1,0 +1,168 @@
+/*
+ * =====================================================================
+ *  assets/instrument_stickers.js — 楽器シミュレーターのステッカー
+ * =====================================================================
+ *  表と裏の絵（canvas）に貼った順に描き、instrument_surface.js が胴とピックガードに重ねる。
+ *  貼った位置と自分の画像は、この端末の localStorage にだけ保存する（サーバーには送らない）。
+ * ===================================================================== */
+import * as THREE from './toon/vendor/three.module.js';
+import { STICKER_AREA } from './instrument_surface.js';
+
+const KEY = 'isim-stickers';
+const PIXELS = 1536;     // 絵の一辺
+const OWN_SIDE = 384;    // 自分の画像の長い辺
+export const OWN_MAX = 12;
+export const SIZE = { min: 0.02, max: 0.24, start: 0.09 }; // 長い辺の長さ（m）
+/** 初めから選べるもの { 番号: [名前, 画像] }。番号は保存するので変えない */
+export const BUILTIN = {
+  logo: ['Abbey Road', 'assets/logo-abbey.png'],
+  a: ['A', 'assets/logo-a.svg'],
+  apple: ['Apple', 'assets/stickers/apple.svg'],
+  twitter: ['Twitter', 'assets/stickers/twitter.svg'],
+  android: ['Android', 'assets/stickers/android.svg'],
+  handle: ['取扱注意', 'assets/stickers/handle.webp'],
+};
+
+const loadImage = (src) => new Promise((resolve, reject) => {
+  const img = new Image();
+  img.onload = () => resolve(img);
+  img.onerror = reject;
+  img.src = src;
+});
+
+/** onDraw = 絵が変わったので描き直してほしいとき */
+export function createStickers(onDraw) {
+  const images = new Map(); // 画像の番号 → Image（読み込み中は null）
+  const state = { gt: [], ba: [], own: {} };
+  let kind = 'gt';
+  let selected = null;
+
+  const clean = (list) => (Array.isArray(list) ? list : []).filter((s) => s && (Object.hasOwn(BUILTIN, s.image) || Object.hasOwn(state.own, s.image))
+    && [s.x, s.y, s.size, s.turn].every(Number.isFinite)).map(({ image, x, y, size, turn, back }) => ({ image, x, y, size, turn, back: Boolean(back) }));
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY)) || {};
+    for (const [id, src] of Object.entries(saved.own || {})) if (/^data:image\/(png|webp|jpeg);base64,/.test(src)) state.own[id] = src;
+    for (const k of ['gt', 'ba']) state[k] = clean(saved[k]);
+  } catch { /* 読めない保存は使わない */ }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch { return false; } };
+
+  const sides = [false, true].map((back) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = PIXELS;
+    const texture = new THREE.CanvasTexture(canvas);
+    Object.assign(texture, { colorSpace: THREE.SRGBColorSpace, premultiplyAlpha: true, anisotropy: 8 });
+    return { back, texture, context: canvas.getContext('2d') };
+  });
+
+  const sourceOf = (id) => (Object.hasOwn(BUILTIN, id) ? BUILTIN[id][1] : state.own[id]);
+  function imageOf(id) {
+    if (!images.has(id)) {
+      images.set(id, null);
+      loadImage(sourceOf(id)).then((img) => { images.set(id, img); refresh(); }, () => {});
+    }
+    return images.get(id);
+  }
+  /** 貼る大きさ [幅, 高さ]（m） */
+  const extent = (s) => {
+    const img = imageOf(s.image);
+    const [w, h] = img ? [img.naturalWidth || 1, img.naturalHeight || 1] : [1, 1];
+    return [w, h].map((v) => v * s.size / Math.max(w, h));
+  };
+
+  function draw(marked = true) {
+    const scale = PIXELS / STICKER_AREA.size;
+    for (const { back, texture, context: c } of sides) {
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.clearRect(0, 0, PIXELS, PIXELS);
+      for (const s of state[kind]) {
+        const img = s.back === back && imageOf(s.image);
+        if (!img) continue;
+        const [w, h] = extent(s).map((v) => v * scale);
+        // 裏は、裏から見た向きで描く
+        c.setTransform(1, 0, 0, 1, PIXELS / 2 + (s.x - STICKER_AREA.x) * scale * (back ? -1 : 1), PIXELS / 2 - (s.y - STICKER_AREA.y) * scale);
+        c.rotate(s.turn * Math.PI / 180);
+        c.drawImage(img, -w / 2, -h / 2, w, h);
+        if (marked && s === selected) {
+          for (const [color, dash] of [['#ffffff', []], ['#e00000', [10, 8]]]) {
+            c.strokeStyle = color;
+            c.lineWidth = 3;
+            c.setLineDash(dash);
+            c.strokeRect(-w / 2 - 5, -h / 2 - 5, w + 10, h + 10);
+          }
+        }
+      }
+      texture.needsUpdate = true;
+    }
+  }
+  let waiting = 0;
+  function refresh() {
+    cancelAnimationFrame(waiting);
+    waiting = requestAnimationFrame(() => { draw(); onDraw(); });
+  }
+
+  return {
+    /** 材質に渡す uniform */
+    uniforms: { front: { value: sides[0].texture }, back: { value: sides[1].texture } },
+    get selected() { return selected; },
+    /** 選べる画像 [[番号, 名前, 画像, 自分の画像か]…] */
+    choices: () => [...Object.entries(BUILTIN).map(([id, [name, src]]) => [id, name, src, false]), ...Object.entries(state.own).map(([id, src], i) => [id, `画像 ${i + 1}`, src, true])],
+    show(next) { if (kind !== next) { kind = next; selected = null; } refresh(); },
+    /** 枠を付けずに描く（画像の保存用） */
+    plain(shoot) { draw(false); shoot(); draw(); onDraw(); },
+    select(s) { if (selected !== s) { selected = s; refresh(); } },
+    add(image, { x, y, back }) {
+      selected = { image, x, y, back, size: SIZE.start, turn: 0 };
+      state[kind].push(selected);
+      save();
+      refresh();
+    },
+    change(values, done = true) { Object.assign(selected, values); if (done) save(); refresh(); },
+    remove() {
+      state[kind] = state[kind].filter((s) => s !== selected);
+      selected = null;
+      save();
+      refresh();
+    },
+    /** その点にある一番上のステッカー */
+    hit({ x, y, back }) {
+      return state[kind].findLast((s) => {
+        if (s.back !== back) return false;
+        const [w, h] = extent(s);
+        const [dx, dy] = [(x - s.x) * (back ? -1 : 1), s.y - y];
+        const a = -s.turn * Math.PI / 180;
+        return Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) <= w / 2 && Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) <= h / 2;
+      }) || null;
+    },
+    /** 画像を縮めて加える。番号を返す */
+    async upload(file) {
+      const url = URL.createObjectURL(file);
+      try {
+        const img = await loadImage(url);
+        const [w, h] = [img.naturalWidth || OWN_SIDE, img.naturalHeight || OWN_SIDE];
+        const k = Math.min(1, OWN_SIDE / Math.max(w, h));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(w * k));
+        canvas.height = Math.max(1, Math.round(h * k));
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        const id = `own${Date.now().toString(36)}`;
+        state.own[id] = canvas.toDataURL('image/webp', 0.9);
+        if (save()) return id;
+        delete state.own[id];
+        throw new Error('画像を保存できませんでした。使わない画像を削除してください。');
+      } catch (e) {
+        throw e instanceof Error ? e : new Error('この画像は読み込めません。');
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    },
+    /** 自分の画像を、貼ったものごと消す */
+    forget(id) {
+      delete state.own[id];
+      images.delete(id);
+      for (const k of ['gt', 'ba']) state[k] = state[k].filter((s) => s.image !== id);
+      if (selected?.image === id) selected = null;
+      save();
+      refresh();
+    },
+  };
+}

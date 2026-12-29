@@ -92,15 +92,19 @@ console.log('  ok   ネックの色を選べる');
 // 木目: 種類と濃さで変わる。リアルの虎杢・キルト・バーズアイは胴の表だけ、ナチュラルと板目は裏とネックにも出る
 {
   const look = (o) => { const { position, color } = createGuitar(FaceParts.normalize(o), 1).geometry.attributes; return position.count + color.array.join(); };
-  assert.equal(new Set([...[0, 1, 2, 3, 4, 5].map((gtGrain) => look({ gtGrain })), ...[0, 2].map((gtGrainDepth) => look({ gtGrain: 3, gtGrainDepth }))]).size, 8, '木目が変わらない');
+  assert.equal(new Set([...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((gtGrain) => look({ gtGrain })), ...[0, 2].map((gtGrainDepth) => look({ gtGrain: 3, gtGrainDepth }))]).size, 12, '木目が変わらない');
   assert.equal(FaceParts.normalize({ gtNatural: 1 }).gtGrain, 2, '前のナチュラルを引き継がない');
   assert.equal(FaceParts.normalize({ gtNatural: 1, gtGrain: 1 }).gtGrain, 1);
-  for (const gtGrain of [1, 2, 3, 4, 5]) {
+  for (const gtGrain of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
     const { finishes } = createGuitar({ ...FaceParts.normalize({ gtGrain }), real: true }, 1).geometry.userData;
-    assert.ok(finishes.includes(`body:${gtGrain}-1`), `木目 ${gtGrain}: 胴の表に出ない`);
-    assert.equal(finishes.includes(`wood:${gtGrain}-1`), [2, 3].includes(gtGrain), `木目 ${gtGrain}: ネックの木目が違う`);
+    assert.ok(finishes.includes(`body:${gtGrain}-1-0`), `木目 ${gtGrain}: 胴の表に出ない`);
+    assert.equal(finishes.includes(`wood:${gtGrain}-1-0`), [2, 3].includes(gtGrain), `木目 ${gtGrain}: ネックの木目が違う`);
     assert.equal(finishes.includes('body'), ![2, 3].includes(gtGrain), `木目 ${gtGrain}: 胴の裏の木目が違う`);
   }
+}
+for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) for (const age of [1, 2, 3]) { // 加工は胴だけに付く
+  const { finishes } = create({ ...FaceParts.normalize({ [`${pre}Age`]: age }), real: true }, 1).geometry.userData;
+  assert.ok(finishes.includes(`body:0-1-${age}`) && finishes.includes('wood'), `${pre} 加工 ${age}`);
 }
 count++;
 console.log('  ok   木目の種類と濃さを選べる');
@@ -127,7 +131,7 @@ for (const create of [createGuitar, createBass, createKeyboard]) {
   const [toon, real] = [create(p, 2).geometry, create({ ...p, real: true }, 2).geometry];
   assert.equal(toon.groups.length, 0, 'コレクションの材質が分かれる');
   assert.equal(toon.userData.finishes, undefined);
-  assert.ok(real.userData.finishes.includes('body') && real.userData.finishes.length <= 5, 'リアルの材質が分かれない');
+  assert.ok(real.userData.finishes.includes('body') && real.userData.finishes.length <= 6, 'リアルの材質が分かれない');
   // 胴の縁の作り直しと裏の部品で面の数は変わるが、大きくは増えない
   const added = (real.groups.reduce((sum, g) => sum + g.count, 0) - toon.index.count) / 3;
   assert.ok(added < 2000, `リアルで面が増えすぎる（${added}）`);

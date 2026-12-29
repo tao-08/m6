@@ -4,14 +4,17 @@
  * =====================================================================
  *  アビーコレクションの FaceParts / face_instrument_meta.js / face_items.js を
  *  そのまま読み込んで 3D 描画する。コレクション側を変更すればここにも反映される。
- *  デフォルメ = コレクションと同じ見た目、リアル = instrument_real.js の材質と照明で、ネジは常に描く。
+ *  デフォルメ = コレクションと同じ形（柄と加工は instrument_surface.js が描く）、リアル = instrument_real.js の材質と照明で、ネジは常に描く。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
+import { paint } from './face_shapes.js';
 import { createReal } from './instrument_real.js';
+import { toonSkins } from './instrument_surface.js';
+import { createStickers, OWN_MAX, SIZE } from './instrument_stickers.js';
 import {
   INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
-  METALS, GUARD_SHAPE_NAMES, NECK_SWATCHES, NECK_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES,
+  METALS, GUARD_SHAPE_NAMES, NECK_SWATCHES, NECK_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, AGE_NAMES,
   BIND_SWATCHES, BIND_NAMES, KB_STAND_NAMES,
   instrumentColorSwatches, instrumentColorOrder,
 } from './face_instrument_meta.js';
@@ -62,6 +65,8 @@ let holder = null;
 let currentObj = null;
 let toonLights = null;
 let realLook = null; // 初めてリアルにしたときに作る
+let stickers = null;
+let dressToon = null; // デフォルメに柄とステッカーの材質を付ける
 const orbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
 const baseOrbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
 const thumbsCache = new Map();
@@ -96,6 +101,8 @@ function initThree() {
 
   holder = new THREE.Group();
   scene.add(holder);
+  stickers = createStickers(render);
+  dressToon = toonSkins(paint, stickers.uniforms);
   resize();
   return true;
 }
@@ -132,8 +139,10 @@ function rebuildMesh() {
     holder.remove(currentObj);
     Items.disposeItem(currentObj);
   }
-  currentObj = buildInstrument(instrument, { ...parts, real, screws: real || screws }, 3);
+  currentObj = buildInstrument(instrument, { ...parts, real, skins: true, screws: real || screws }, 3);
   if (real) realLook.dress(currentObj);
+  else dressToon(currentObj);
+  if (instrument !== 'kb') stickers.show(instrument);
   holder.add(currentObj);
   baseOrbit.dist = Math.max(0.9, currentObj.userData.fit * 2.15);
   if (orbit.dist === 1.55) orbit.dist = baseOrbit.dist;
@@ -144,7 +153,7 @@ function rebuildMesh() {
 function applyLook() {
   if (!renderer) return;
   if (real && !realLook) {
-    realLook = createReal(renderer);
+    realLook = createReal(renderer, stickers.uniforms);
     scene.add(...realLook.lights);
   }
   toonLights.visible = !real;
@@ -275,6 +284,7 @@ function randomize() {
     [`${pre}Metal`]: pick(`${pre}Metal`),
     [`${pre}Grain`]: Math.random() < 0.5 ? pick(`${pre}Grain`) : 0,
     [`${pre}GrainDepth`]: pick(`${pre}GrainDepth`),
+    [`${pre}Age`]: Math.random() < 0.25 ? pick(`${pre}Age`) : 0,
     [`${pre}Line`]: pick(`${pre}Line`),
     [`${pre}FHole`]: pick(`${pre}FHole`),
   };
@@ -418,11 +428,85 @@ if (memoForm) {
 
 function savePng() {
   if (!renderer) return;
-  render();
-  const a = document.createElement('a');
-  a.download = `instrument_${instrument}.png`;
-  a.href = renderer.domElement.toDataURL('image/png');
-  a.click();
+  const shoot = () => {
+    render();
+    const a = document.createElement('a');
+    a.download = `instrument_${instrument}.png`;
+    a.href = renderer.domElement.toDataURL('image/png');
+    a.click();
+  };
+  if (stickers) stickers.plain(shoot);
+  else shoot();
+}
+
+/* ----- ステッカー ----- */
+const canStick = () => instrument !== 'kb';
+const raycaster = new THREE.Raycaster();
+/** 光線が当たる胴の点 { x, y, back }（楽器の中の位置）。外れたら null */
+function touch() {
+  const [hit] = raycaster.intersectObject(currentObj, true);
+  if (!hit) return null;
+  const { x, y, z } = hit.object.worldToLocal(hit.point.clone());
+  return { x, y, back: z < 0 };
+}
+function touchAt(e) {
+  const box = renderer.domElement.getBoundingClientRect();
+  raycaster.setFromCamera(new THREE.Vector2((e.clientX - box.left) / box.width * 2 - 1, 1 - (e.clientY - box.top) / box.height * 2), camera);
+  return touch();
+}
+/** 見えている側の、胴のある所に貼る */
+function stick(image) {
+  const back = Math.cos(orbit.yaw) < 0;
+  const mesh = currentObj.children[0];
+  mesh.updateWorldMatrix(true, false);
+  const spots = [[-0.08, -0.13], [-0.1, -0.09], [0, -0.17], [0, -0.1], [0, 0]];
+  const [x, y] = spots.find(([sx, sy]) => {
+    const from = mesh.localToWorld(new THREE.Vector3(sx, sy, back ? -1 : 1));
+    raycaster.set(from, mesh.localToWorld(new THREE.Vector3(sx, sy, 0)).sub(from).normalize());
+    return touch()?.back === back;
+  }) || spots.at(-1);
+  stickers.add(image, { x, y, back });
+  renderPanel();
+}
+
+async function uploadSticker(input) {
+  const [file] = input.files;
+  input.value = '';
+  if (!file) return;
+  try {
+    stick(await stickers.upload(file));
+  } catch (e) {
+    alert(e.message);
+  }
+}
+
+function stickerGroup() {
+  const choices = stickers.choices();
+  const { selected } = stickers;
+  const file = el('input', { type: 'file', accept: 'image/*', hidden: true, on: { change: () => uploadSticker(file) } });
+  const slide = (label, key, min, max, step) => {
+    const input = el('input', { type: 'range', min, max, step, value: selected[key], on: {
+      input: () => stickers.change({ [key]: Number(input.value) }, false),
+      change: () => stickers.change({ [key]: Number(input.value) }),
+    } });
+    return el('label', { class: 'isim-slide' }, el('span', { text: label }), input);
+  };
+  return el('section', { class: 'isim-group' },
+    el('h2', { class: 'isim-group__title' }, 'ステッカー ', el('span', { class: 'icon icon--sm isim-tip', role: 'img', 'aria-label': 'この端末にだけ保存します', 'data-tip': 'この端末にだけ保存します', text: 'info' })),
+    el('div', { class: 'isim-stickers' },
+      ...choices.map(([id, name, src, own]) => el('div', { class: 'isim-sticker' },
+        el('button', { type: 'button', class: 'isim-sticker__add', 'aria-label': `${name}を貼る`, title: name, on: { click: () => stick(id) } }, el('img', { src, alt: '' })),
+        own && el('button', { type: 'button', class: 'icon-btn icon-btn--sm isim-sticker__del', 'aria-label': `${name}を削除`, title: '削除', on: { click: () => {
+          if (!confirm('この画像を削除しますか？貼ったステッカーも消えます。')) return;
+          stickers.forget(id);
+          renderPanel();
+        } } }, el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: 'close' })))),
+      choices.filter((c) => c[3]).length < OWN_MAX && el('button', { type: 'button', class: 'isim-sticker__add isim-sticker__add--new', 'aria-label': '画像を追加', title: '画像を追加', on: { click: () => file.click() } }, el('span', { class: 'icon', 'aria-hidden': 'true', text: 'add_photo_alternate' }))),
+    file,
+    selected && el('div', { class: 'isim-sticker-edit' },
+      slide('大きさ', 'size', SIZE.min, SIZE.max, 0.002),
+      slide('角度', 'turn', -180, 180, 1),
+      el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'ステッカーをはがす', title: 'はがす', on: { click: () => { stickers.remove(); renderPanel(); } } }, el('span', { class: 'icon', 'aria-hidden': 'true', text: 'delete' }))));
 }
 
 /* ----- UI 描画 ----- */
@@ -547,7 +631,7 @@ function renderPanel() {
     input.addEventListener('change', () => { screws = input.checked; rebuildMesh(); markFavorite(); });
     toggles.push(el('label', { class: 'isim-toggle' }, input, el('span', { text: 'ネジ' })));
   }
-  const backToo = real && pre === 'gt' && parts.gtShape === 2; // レスポールは胴の裏も同じ色
+  const backToo = pre === 'gt' && parts.gtShape === 2; // レスポールは胴の裏も同じ色
   const standard = Items.neckColor({ ...parts, real, [`${pre}Wood`]: 0 }, pre === 'ba');
   const necks = neckChoices(FaceParts, parts[`${pre}Wood`], standard, backToo);
   const heads = headChoices(FaceParts, parts, pre, Items.neckColor({ ...parts, real }, pre === 'ba'));
@@ -556,6 +640,8 @@ function renderPanel() {
     swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length, true)),
     chipGroup('木目', `${pre}Grain`, GRAIN_NAMES, GRAIN_ORDER),
     ...(parts[`${pre}Grain`] ? [chipGroup('木目の濃さ', `${pre}GrainDepth`, GRAIN_DEPTH_NAMES)] : []),
+    chipGroup('加工', `${pre}Age`, AGE_NAMES),
+    ...(stickers ? [stickerGroup()] : []),
     chipGroup('ピックガード', `${pre}Guard`, pre === 'ba' && FaceParts.FULL_GUARD.includes(parts.baShape) ? ['なし', '', 'あり'] : GUARD_SHAPE_NAMES),
     swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),
     swatchGroup('指板', `${pre}Neck`, NECK_SWATCHES, NECK_NAMES),
@@ -570,10 +656,19 @@ function renderPanel() {
 /* ----- 回転・拡大縮小 ----- */
 const pointers = new Map();
 let lastPinch = 0;
+let dragged = null; // 動かしているステッカー
 stageEl.addEventListener('pointerdown', (e) => {
   if (e.target.closest('button')) return;
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   stageEl.setPointerCapture(e.pointerId);
+  // ステッカーを押したら選び、そのまま動かせる。2本目の指が来たら拡大縮小にする
+  dragged = null;
+  if (canStick() && pointers.size === 1) {
+    const at = touchAt(e);
+    const hit = at && stickers.hit(at);
+    if (hit) dragged = { sticker: hit, dx: hit.x - at.x, dy: hit.y - at.y };
+    if (hit !== stickers.selected) { stickers.select(hit); renderPanel(); }
+  }
 });
 stageEl.addEventListener('pointermove', (e) => {
   const prev = pointers.get(e.pointerId);
@@ -586,13 +681,17 @@ stageEl.addEventListener('pointermove', (e) => {
     const d = Math.hypot(a.x - b.x, a.y - b.y);
     if (lastPinch > 0 && d > 0) orbit.dist = Math.max(0.55, Math.min(4.0, orbit.dist * (lastPinch / d)));
     lastPinch = d;
+  } else if (dragged) {
+    const at = touchAt(e);
+    if (at) stickers.change({ x: at.x + dragged.dx, y: at.y + dragged.dy, back: at.back }, false);
+    return;
   } else {
     orbit.yaw -= dx * 0.01;
     orbit.pitch = Math.max(-1.2, Math.min(1.2, orbit.pitch + dy * 0.01));
   }
   render();
 });
-const release = (e) => { pointers.delete(e.pointerId); if (pointers.size < 2) lastPinch = 0; };
+const release = (e) => { if (dragged) { stickers.change({}); dragged = null; } pointers.delete(e.pointerId); if (pointers.size < 2) lastPinch = 0; };
 stageEl.addEventListener('pointerup', release);
 stageEl.addEventListener('pointercancel', release);
 stageEl.addEventListener('wheel', (e) => {

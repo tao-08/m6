@@ -16,7 +16,7 @@ require_once __DIR__ . '/lib/instrument_favorite.php';
 $favorites = instrument_favorite_list(db(), (int)current_user()['user_id']);
 
 $imports = [];
-foreach (['face_shapes', 'face_items', 'face_instrument_meta', 'instrument_real', 'toon/vendor/three.core', 'toon/vendor/three.module'] as $f) {
+foreach (['face_shapes', 'face_items', 'face_instrument_meta', 'instrument_real', 'instrument_surface', 'instrument_stickers', 'toon/vendor/three.core', 'toon/vendor/three.module'] as $f) {
     $imports["./assets/$f.js"] = './' . htmlspecialchars_decode(asset_url("assets/$f.js"), ENT_QUOTES);
 }
 

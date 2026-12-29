@@ -104,3 +104,15 @@
 .is-full .isim-stage__reset { top: calc(60px + env(safe-area-inset-top)); }
 .is-full .isim-stage__tools, .is-full .isim-stage__looks { bottom: calc(10px + env(safe-area-inset-bottom)); }
 .isim-full { overflow: hidden; }
+
+/* ステッカー */
+.isim-tip { cursor: help; vertical-align: middle; }
+.isim-stickers { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+.isim-sticker { position: relative; display: grid; }
+.isim-sticker__add { display: grid; place-items: center; width: 100%; height: 64px; padding: 8px; border: 1px solid var(--border); border-radius: var(--r-md); background: #8e8e96; cursor: pointer; }
+.isim-sticker__add img { width: 100%; height: 46px; object-fit: contain; display: block; }
+.isim-sticker__add--new { background: var(--surface-2); color: var(--muted); }
+.isim-sticker__del { position: absolute; right: 2px; top: 2px; background: var(--surface); }
+.isim-sticker-edit { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: center; }
+.isim-slide { display: grid; gap: 2px; min-width: 0; font-size: var(--fs-xs); font-weight: 700; }
+.isim-slide input { width: 100%; min-width: 0; height: 32px; margin: 0; accent-color: var(--accent); }
