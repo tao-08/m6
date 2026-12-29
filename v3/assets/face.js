@@ -603,7 +603,7 @@ function instrumentGroups() {
   const isBody = pre !== 'kb';
   const swatch = (key, title) => {
     const raw = colorList(key);
-    return { ...colors(key, title, instrumentColorSwatches(raw, isBody)), names, order: instrumentColorOrder(raw.length, isBody) };
+    return { ...colors(key, title, instrumentColorSwatches(raw, isBody)), names, order: instrumentColorOrder(raw.length) };
   };
   const tabs = { type: 'sub', list: INSTRUMENTS, on: instrument, pick: (id) => { instrument = id; } };
   if (pre === 'kb') {

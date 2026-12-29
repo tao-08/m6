@@ -612,8 +612,8 @@ function renderPanel() {
   if (pre === 'kb') {
     panelEl.replaceChildren(
       shapeGroup('シェイプ', 'kbShape'),
-      swatchGroup('色', 'kbColor', colorList('kbColor'), INSTRUMENT_COLOR_NAMES),
-      swatchGroup('パネル', 'kbPanel', colorList('kbPanel'), INSTRUMENT_COLOR_NAMES),
+      swatchGroup('色', 'kbColor', colorList('kbColor'), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList('kbColor').length)),
+      swatchGroup('パネル', 'kbPanel', colorList('kbPanel'), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList('kbPanel').length)),
       chipGroup('スタンド', 'kbStand', KB_STAND_NAMES),
     );
     return;
@@ -641,7 +641,7 @@ function renderPanel() {
   const heads = headChoices(FaceParts, parts, pre, Items.neckColor({ ...parts, real }, pre === 'ba'));
   panelEl.replaceChildren(
     shapeGroup('シェイプ', `${pre}Shape`),
-    swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length, true)),
+    swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length)),
     chipGroup('木目', `${pre}Grain`, GRAIN_NAMES, GRAIN_ORDER),
     ...(parts[`${pre}Grain`] ? [chipGroup('木目の濃さ', `${pre}GrainDepth`, GRAIN_DEPTH_NAMES)] : []),
     chipGroup('加工', `${pre}Age`, AGE_NAMES),

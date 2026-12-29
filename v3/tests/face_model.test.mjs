@@ -184,4 +184,12 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
 }
 count++;
 console.log('  ok   f字孔は選べる形だけに付け外しでき、前に保存した顔は変わらない');
+
+const { INSTRUMENT_COLOR_ORDER, INSTRUMENT_COLOR_NAMES } = await import('../assets/face_instrument_meta.js');
+const colorIds = FaceParts.INSTRUMENT_COLORS.map((_, i) => i);
+assert.deepEqual([...INSTRUMENT_COLOR_ORDER].sort((a, b) => a - b), colorIds, '並び順に抜けか重なりがある');
+assert.equal(INSTRUMENT_COLOR_NAMES.length, colorIds.length, '色の名前の数が違う');
+for (const key of ['gtColor', 'baColor']) assert.equal(FaceParts.FIELDS[key][1], colorIds.length - 1, `${key}: 選べる色の数が違う`);
+count++;
+console.log('  ok   楽器の色は、並び順・名前・選べる数がそろっている');
 console.log(`${count} 件成功`);
