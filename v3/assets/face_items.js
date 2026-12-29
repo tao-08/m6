@@ -553,7 +553,8 @@ const GUITARS = [
       body: 'M 0 -196 L -40 -222 C -90 -210 -124 -236 -153 -271 C -174 -256 -186 -230 -184 -200 C -180 -156 -151 -126 -151 -80 C -151 -34 -202 -2 -224 58 C -238 96 -238 138 -222 180 C -198 246 -124 316 0 316 C 124 316 200 246 224 180 C 240 136 240 88 222 42 C 200 -14 150 -40 150 -88 C 150 -122 177 -148 177 -180 C 177 -196 171 -206 161 -214 C 130 -178 82 -172 42 -190 Z',
       guardLarge: 'M 42 -180 C 84 -160 130 -166 161 -198 C 169 -188 171 -176 168 -164 C 161 -138 141 -120 141 -88 C 141 -60 150 -42 161 -26 L 66 24 L 46 -40 Z',
       guardSmall: 'M -90 -88 C -120 -84 -140 -64 -144 -38 C -146 -12 -134 14 -116 30 C -100 4 -88 -30 -86 -60 C -85 -74 -86 -84 -90 -88 Z',
-      pickups: [[-67, -153, 134, 64], [-67, -15, 134, 64]],
+      pickups: [[-67, -149, 134, 64], [-67, -15, 134, 64]], // 前は指板の端に潜らない位置
+      past: 0.002, // 指板が最後のフレットから先へ出る長さ（弦長に対する割合）
       bridge: [-62, 72, 124, 18],
       tail: [-68, 128, 136, 24],
       ...RS_HEAD,
@@ -1500,13 +1501,12 @@ function spans(poly, axis, v) {
   }
   return out.sort((x, y) => x - y);
 }
-/** 小さいピックガードと、斜めの板の形（専用の形が無いもの） */
+/** 小さいピックガードの形（専用の形が無いもの） */
 const SMALL = [[0.035, 0.07], [0.095, 0.035], [0.11, -0.04], [0.07, -0.09], [0.035, -0.05]];
-const SLANT = [[-0.09, 0.1], [0.02, 0.1], [0.13, -0.06], [0.11, -0.12], [0.04, -0.06]];
 /** ピックガードの点。胴からはみ出す点は、板の中心へ向かって胴の内側まで縮める */
 function guardPoints(body, type) {
   const poly = edge(body).map(([x, y]) => [x * 0.95, y * 0.95]);
-  const points = type === 2 ? body.plate || body.guard1 || SMALL : type === 1 ? body.guard1 || SMALL : SLANT;
+  const points = type === 2 ? body.plate || body.guard1 || SMALL : body.guard1 || SMALL;
   let cx = points.reduce((s, p) => s + p[0], 0) / points.length;
   let cy = points.reduce((s, p) => s + p[1], 0) / points.length;
   if (!inside(poly, cx, cy)) [cx, cy] = [0, body.bridge + 0.05];
@@ -2081,7 +2081,7 @@ function realNeck(pre, shapeIndex, body) {
   const [wide, scale, frets, nut, end, spread] = size;
   const xs = edge(body).map(([x]) => x);
   const k = (Math.max(...xs) - Math.min(...xs)) / wide / (body.curves.scale / 1000); // 1mm が絵でいくつか
-  return { string: scale * k, frets, neck: [nut * k, end * k], spread: spread * k };
+  return { string: scale * k, frets, neck: [nut * k, end * k], spread: spread * k, past: body.curves.past };
 }
 
 const FENDER_SHAPES = [0, 1, 3]; // gtShape。短いビグスビーを付ける形。ほかは蝶番のある長い形

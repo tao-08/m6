@@ -254,12 +254,6 @@ count++;
 console.log('  ok   インレイはどの形でも、形と色を別に選べる');
 
 
-{ // 楽器シミュレーターの選択肢は、すべて英語の表記がある
-  const m = await import('../assets/face_instrument_meta.js');
-  const names = [...m.INSTRUMENT_COLOR_NAMES, ...m.PICKGUARD_NAMES, ...m.METALS.map((x) => x[1]), ...m.NECK_NAMES, ...m.INLAY_NAMES, ...m.INLAY_COLOR_NAMES, ...m.GRAIN_NAMES, ...m.AGE_NAMES, ...m.GRAIN_DEPTH_NAMES, ...m.BIND_NAMES, ...m.KB_STAND_NAMES,
-    ...m.neckChoices(FaceParts, 0, '#000', true).names, ...m.headChoices(FaceParts, FaceParts.normalize({}), 'gt', '#000').names];
-  assert.deepEqual(names.filter((n) => !(n in m.SIM_NAMES)), [], '英語の表記が無い');
-}
 const colorIds = FaceParts.INSTRUMENT_COLORS.map((_, i) => i);
 assert.deepEqual([...INSTRUMENT_COLOR_ORDER].sort((a, b) => a - b), colorIds, '並び順に抜けか重なりがある');
 assert.equal(INSTRUMENT_COLOR_NAMES.length, colorIds.length, '色の名前の数が違う');

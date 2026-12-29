@@ -27,7 +27,7 @@ export const PICKGUARD_COLORS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2
 export const PICKGUARD_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 13, 19, 16, 17, 18, 14];
 export const PICKGUARD_NAMES = ['白', '黒', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '茶', 'ベージュ', 'べっ甲・白バインディング', 'ホワイトパール', 'パーツと同じ', 'べっ甲', 'ホワイトマーブル', 'ワインマーブル', '透明', 'オーロラパール'];
 export const METALS = [['#c3c8d2', '銀'], ['#d2ab4c', '金'], ['#55565f', '黒'], ['#e2d5bb', 'ベージュ']];
-export const GUARD_SHAPE_NAMES = ['なし', '小', '大', '斜め'];
+export const GUARD_SHAPE_NAMES = ['なし', '小', '大'];
 export const NECK_SWATCHES = ['#d9ae72', '#4f332a', '#ebd2a7', '#5a4a42'];
 export const NECK_NAMES = ['明るい木', '濃い木', '薄い木', 'グレーブラウン'];
 export const INLAY_NAMES = ['なし', 'ドット', '台形', 'ブロック', '半円', 'シャークフィン', 'ダイヤ', 'バード'];
@@ -70,31 +70,11 @@ export const SHAPE_NAMES = {
 
 export const KB_STAND_NAMES = ['X型', 'Z型', '木製'];
 
-/*
- * 楽器シミュレーターの選択肢の英語表記。上の名前はアビーコレクションと共用なので、そこは日本語のまま、シミュレーターで置き換える
- */
-export const SIM_NAMES = {
-  黒: 'Black', 白: 'White', クリーム: 'Cream', 赤: 'Red', 青: 'Blue', 水色: 'Light Blue', 緑: 'Green', 黄: 'Yellow', ピンク: 'Pink', 紫: 'Purple', 茶: 'Brown', 木: 'Wood',
-  サンバースト: 'Sunburst', 深紅: 'Crimson Burst', 青緑: 'Teal', オレンジ: 'Orange', 赤のバースト: 'Cherry Sunburst', 深い赤: 'Deep Red', アイスブルー: 'Ice Blue',
-  ナチュラルイエロー: 'Natural Yellow', ナチュラル: 'Natural', ゴールドトップ: 'Gold Top', チャコールバースト: 'Charcoal Burst', ティールバースト: 'Teal Burst', ローズバースト: 'Rose Burst', インディゴバースト: 'Indigo Burst',
-  メイプル: 'Maple', マホガニー: 'Mahogany', ウォルナット: 'Walnut', ローズウッド: 'Rosewood', TVイエロー: 'TV Yellow', チェリー: 'Cherry', 藍染め: 'Indigo Dye', ターコイズ: 'Turquoise',
-  'べっ甲・白バインディング': 'Bound Tortoise', ホワイトパール: 'White Pearl', パーツと同じ: 'Match Hardware', べっ甲: 'Tortoise', ホワイトマーブル: 'White Marble', ワインマーブル: 'Wine Marble', 透明: 'Clear', オーロラパール: 'Aurora Pearl',
-  ベージュ: 'Beige', 銀: 'Chrome', 金: 'Gold',
-  明るい木: 'Light Wood', 濃い木: 'Dark Wood', 薄い木: 'Pale Wood', グレーブラウン: 'Grey Brown',
-  なし: 'None', ドット: 'Dot', 台形: 'Trapezoid', ブロック: 'Block', 半円: 'Half Moon', シャークフィン: 'Shark Fin', ダイヤ: 'Diamond', バード: 'Bird',
-  虎杢: 'Flame', 板目: 'Flat Sawn', キルト: 'Quilt', バーズアイ: "Bird's Eye", 波杢: 'Wave Flame', 縮み杢: 'Curly', 斑杢: 'Spalted', さざ波杢: 'Ripple', 白縞虎杢: 'Pale Flame',
-  ウェザーチェック: 'Weather Check', 'エイジド・ライト': 'Light Relic', 'エイジド・ヘビー': 'Heavy Relic', 'エイジド・スーパーヘビー': 'Super Heavy Relic', ラメ: 'Sparkle',
-  薄め: 'Light', 標準: 'Standard', 濃いめ: 'Deep', ライトナチュラル: 'Light Natural', ダークナチュラル: 'Dark Natural',
-  ネックと同じ: 'Match Neck', ボディと同じ: 'Match Body',
-  X型: 'X Stand', Z型: 'Z Stand', 木製: 'Wooden', あり: 'On',
-  ライン: 'Line', f字孔: 'F-Hole', アーム: 'Tremolo Arm', ビグスビー: 'Bigsby', ネジ: 'Screws', ボディ: 'Body', ヘッド: 'Headstock',
-};
-export const simName = (name) => SIM_NAMES[name] ?? name;
-/** ピックガードの欄の名前と並び（楽器シミュレーター）。番号は 0 なし, 1 小, 2 大, 3 斜め。テレキャスターとジャズマスターは、大小が別のモデルになる */
+/** ピックガードの欄の名前と並び（楽器シミュレーター）。番号は 0 なし, 1 小, 2 大。テレキャスターとジャズマスターは、大小が別のモデルになる */
 export function guardChoices(pre, shape) {
-  if (pre === 'gt' && shape === 1) return { names: ['None', 'Normal', 'Deluxe', 'Slant'] };
-  if (pre === 'gt' && shape === 3) return { names: ['None', 'Jaguar', 'Jazzmaster', 'Slant'], order: [0, 2, 1, 3] };
-  return { names: ['None', 'Small', 'Large', 'Slant'] };
+  if (pre === 'gt' && shape === 1) return { names: ['なし', 'Normal', 'Deluxe'] };
+  if (pre === 'gt' && shape === 3) return { names: ['なし', 'Jaguar', 'Jazzmaster'], order: [0, 2, 1] };
+  return { names: GUARD_SHAPE_NAMES };
 }
 
 // バースト（グラデーション）の色見本。番号は FaceParts.INSTRUMENT_COLORS の保存値と同じ

@@ -71,9 +71,9 @@
   const F_HOLES = { gtShape: [0, 1, 2, 5, 9, 12], baShape: [0, 1] };
   // ピックガードが「なし」と「あり」だけの baShape。小（1）と斜め（3）は「あり」（2）にそろえる。lib/face.php の FACE_FULL_GUARD と同じ
   const FULL_GUARD = [0, 1];
-  // まだ描き直していない形。選べず、保存もできない（描き直したら、ここから外す）。lib/face.php の FACE_HIDDEN と同じ
+  // まだ描き直していない形と、やめたピックガード（3 = 斜め）。選べず、保存もできない（描き直したら、ここから外す）。lib/face.php の FACE_HIDDEN と同じ
   const BIND_HEAD_CREAM = [2, 5, 6, 7, 8, 11]; // 前に保存したヘッドだけのバインディングがクリームの gtShape。ほかは白
-  const HIDDEN_SHAPES = { gtShape: [4], baShape: [3, 4, 5] };
+  const HIDDEN_SHAPES = { gtShape: [4], baShape: [3, 4, 5], gtGuard: [3], baGuard: [3] };
   /* 短すぎて染め分けられない髪。前髪と後ろ髪の両方がここに入るときは、染め方を「なし」にする */
   const SHORT_FRONTS = [0, 1];
   const SHORT_BACKS = [0, 1, 21];

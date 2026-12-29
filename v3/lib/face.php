@@ -38,8 +38,8 @@ const FACE_F_HOLE_GT = [5, 12];
 // ピックガードが「なし」と「あり」だけの baShape。小（1）と斜め（3）は「あり」（2）にそろえる。assets/face_parts.js と同じにする（tests/face.php が確かめる）
 const FACE_FULL_GUARD = [0, 1];
 const FACE_NATURAL_GRAIN = 2; // gtGrain・baGrain の「ナチュラル」
-// まだ描き直していない形。保存できない。assets/face_parts.js の HIDDEN_SHAPES と同じにする（tests/face.php が確かめる）
-const FACE_HIDDEN = ['gtShape' => [4], 'baShape' => [3, 4, 5]];
+// まだ描き直していない形と、やめたピックガード。保存できない。assets/face_parts.js の HIDDEN_SHAPES と同じにする（tests/face.php が確かめる）
+const FACE_HIDDEN = ['gtShape' => [4], 'baShape' => [3, 4, 5], 'gtGuard' => [3], 'baGuard' => [3]];
 
 /** 項目 => [最小, 最大, 初期値]。assets/face_parts.js の FIELDS と同じにする（tests/face.php が確かめる） */
 const FACE_FIELDS = [
