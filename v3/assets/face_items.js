@@ -2989,8 +2989,8 @@ function bigsby(b, { long, bridge, low, front, metal, detail, step = 0.0105 }) {
 }
 
 /**
- * マエストロ（板バネの揺れる弦留め）。写真の形: ふたの帯から反って下りた板バネが、ネックの側で折り返して平たい板を支える。
- * 板の後ろには、弦の溝がある段と、その下の丸い桟が並び、弦の玉はそこに掛かる。板の高い弦の側はアームの柱まで伸びる。
+ * マエストロ（板バネの揺れる弦留め）。写真の形: ふたの帯から一度下りた板バネが、ネックの側へ反り上がり、上の平たい板の裏にぴったり重なる。
+ * 板の後ろの縁はなだらかに一段折れて下がり、そこの溝に弦の玉が掛かる。板の高い弦の側はアームの柱まで伸びる。
  * ふたは箱形で竪琴の彫りが入り、両脇のネジで留まる。文字は入れない。戻り値は弦を掛ける段の高さ
  */
 function maestro(b, { bridge, low, front, metal, detail, step = 0.0105, arm: px = 0.059 }) { // arm = アームの軸の x
@@ -3009,37 +3009,29 @@ function maestro(b, { bridge, low, front, metal, detail, step = 0.0105, arm: px 
     });
     add(new THREE.ExtrudeGeometry(new THREE.Shape([...side(1), ...side(-1).reverse()]), { depth: x1 - x0, bevelEnabled: false }).rotateX(PI / 2).rotateZ(PI / 2).translate(x0, 0, 0), hex);
   };
-  const arc = (y, z, radius, from, to, steps) => Array.from({ length: steps + 1 }, (_, i) => { const a = lerp(from, to, i / steps); return [y + Math.cos(a) * radius, z + Math.sin(a) * radius]; });
-  const n = fine ? 8 : 4;
   const dark = darker(metal, 0.45);
   const [left, right] = [-0.039, 0.041];
   const py = Y(32); // アームの柱
-  // 板バネ: ふたの帯の前の縁から反って下り、胴に沿って前へ伸び、折り返して板の裏に付く
-  const fold = Y(26.5);
-  sheet([[Y(58.8), Z(9)], [Y(56.8), Z(6.6)], [Y(54), Z(4.5)], [Y(50.5), Z(2.9)], [Y(46), Z(2.1)], ...arc(fold, Z(7.6), 0.0055, -PI / 2, PI / 2, n), [Y(38), Z(13.1)]], 0.0013, left + 0.0012, right - 0.0012);
+  // 板バネ: ふたの帯の前で一番低く、ネックの側へ反り上がって、板の裏に重なる
+  sheet([[59.4, 7], [58.4, 5], [57, 4.1], [55, 3.9], [52.5, 4.4], [49.5, 5.7], [46.5, 7.7], [43.5, 9.8], [40.5, 11.5], [37.5, 12.5], [34, 12.9], [20.2, 12.9]].map(([d, h]) => [Y(d), Z(h)]), 0.0013, left + 0.0003, right - 0.0008);
   // 平たい板。前の角は丸く、高い弦の側は一段細くなって柱を囲む
   const [near, step1, far, out] = [Y(19.5), Y(23.5), Y(41), px + 0.0078];
   const plate = new THREE.Shape().moveTo(left, far).lineTo(left, near - 0.003).quadraticCurveTo(left, near, left + 0.003, near).lineTo(right - 0.0005, near).lineTo(right + 0.0035, step1)
     .lineTo(out - 0.007, step1).quadraticCurveTo(out, step1, out, py).quadraticCurveTo(out, far, out - 0.007, far).closePath();
   add(new THREE.ExtrudeGeometry(plate, { depth: 0.0013, bevelEnabled: fine, bevelSize: 0.0005, bevelOffset: -0.0005, bevelThickness: 0.0004, bevelSegments: 1, curveSegments: fine ? 6 : 3 }).translate(0, 0, Z(13.7)));
-  // 弦の溝がある段と、その下の桟。溝の所で切れる
-  const [x0, x1] = [left + 0.0008, right - 0.0008];
+  // 板の後ろの縁。なだらかに折れて下がる。弦の溝の所で切れる
   const cuts = fine ? Array.from({ length: 6 }, (_, i) => (i - 2.5) * step) : [];
-  const pieces = [x0, ...cuts.flatMap((x) => [x - 0.0012, x + 0.0012]), x1];
-  add(box(x1 - x0, far - Y(45.8), 0.0018, V((x0 + x1) / 2, (far + Y(45.8)) / 2, Z(12.9))), dark); // 溝の底
-  for (let i = 0; i < pieces.length; i += 2) {
-    const [from, to] = [pieces[i], pieces[i + 1]];
-    add(roundPlate(to - from, Y(41.7) - Y(46), 0.0006, 0.0024, (from + to) / 2, (Y(41.7) + Y(46)) / 2, Z(12.2)));
-    add(rod(V(from, Y(46.9), Z(11)), V(to, Y(46.9), Z(11)), 0.0017, fine ? 10 : 6), darker(bright, 0.08));
-  }
+  const pieces = [left + 0.0004, ...cuts.flatMap((x) => [x - 0.0012, x + 0.0012]), right - 0.0004];
+  const lip = [[40, 14.6], [41, 14.5], [41.9, 14], [42.8, 13.4], [43.8, 13.1], [46.2, 12.9], [47.3, 12.5], [48, 11.6], [48.2, 10.4]].map(([d, h]) => [Y(d), Z(h)]);
+  for (let i = 0; i < pieces.length; i += 2) sheet(lip, 0.0015, pieces[i], pieces[i + 1]);
   for (const x of cuts) { // 弦の玉。段の後ろに掛かり、弦が巻き付いて見える
     add(cylinder(0.002, 0.002, 0.0034, V(), 12).rotateZ(PI / 2).translate(x, Y(47.4), Z(12)), BRASS);
     for (const d of [-0.0008, 0.0008]) add(new THREE.TorusGeometry(0.0022, 0.0004, 5, 12).rotateY(PI / 2).translate(x + d, Y(47.4), Z(12)), darker(metal, 0.05));
   }
   // 板バネの下の、灰色のフェルト
-  if (fine) for (const x of [left + 0.001, right - 0.001]) b.add(cylinder(0.0085, 0.0085, 0.0018, V(), 18).rotateX(PI / 2).translate(x, Y(47), Z(0.6)), '#77797d');
-  // ふたの前の帯。平らな面の後ろに、2段の筋が付く
-  const band = [[58.5, 8.2], [59.2, 9.9], [73, 9.9], [73.5, 9], [74.6, 9.2], [75.1, 8.1], [76.4, 8.2], [76.9, 7], [76.9, 1], [75, 1], [74, 6.4], [60, 7.6]].map(([d, h]) => new THREE.Vector2(Y(d), Z(h)));
+  if (fine) for (const x of [left + 0.001, right - 0.001]) b.add(cylinder(0.0085, 0.0085, 0.0028, V(), 18).rotateX(PI / 2).translate(x, Y(47), Z(0.1)), '#77797d');
+  // ふたの前の帯。ゆるく上る平らな面の後ろに、2段の筋が付く
+  const band = [[58.9, 6.3], [59.5, 7.9], [73, 9.9], [73.5, 9], [74.6, 9.2], [75.1, 8.1], [76.4, 8.2], [76.9, 7], [76.9, 1], [75, 1], [74, 6.4], [60, 5.8]].map(([d, h]) => new THREE.Vector2(Y(d), Z(h)));
   add(new THREE.ExtrudeGeometry(new THREE.Shape(band), { depth: right - left, bevelEnabled: false }).rotateX(PI / 2).rotateZ(PI / 2).translate(left, 0, 0));
   // ふた。胴の端へ細くなる箱で、縁で折れて側面へ回る
   const [lid, wideTop, wideEnd, end] = [Y(79), 0.0385, 0.031, low + 0.0012];
@@ -3723,7 +3715,7 @@ function stringed(p, bass, detail = 1) {
       reach([press, 0.0154], [shaft + 0.001, BIGSBY_SHAFT_Z + 0.0072], [shaft - 0.0048, BIGSBY_SHAFT_Z + 0.0045], [shaft - 0.0072, BIGSBY_SHAFT_Z]); // 手前の軸の下をくぐり、奥の軸に巻く
     } else if (p.gtArm === 10) { // 弦は駒から段の溝までまっすぐ下り、段の後ろに掛かる
       end = maestro(b, { bridge, low, front, metal, detail, step: spacing, arm: lp ? 0.0545 : undefined }); // レスポールは、つまみに当たらないよう少し内側
-      reach([end + 0.0028, 0.0174], [end - 0.0025, 0.0156], [end - 0.0042, 0.012]);
+      reach([end + 0.0028, 0.0174], [end - 0.0022, 0.0152], [end - 0.0042, 0.012]);
     } else if (hw === 'offset' || hw === 'mustang' || (hw === 'tom' && p.gtShape === 3)) { // ジャズマスターは、駒を替えても後ろの弦留めを使う
       if (c?.tailplate) { // 弦を留める棒と、板の上の部品
         const t = bridgeTools(b, metal);
