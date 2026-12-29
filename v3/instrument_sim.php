@@ -15,10 +15,13 @@ require_once __DIR__ . '/lib/instrument_favorite.php';
 require_once __DIR__ . '/lib/instrument_sticker.php';
 // null = 表がまだ無いので、お気に入りを出さない
 $favorites = instrument_favorite_list(db(), (int)current_user()['user_id']);
+// false = 展示の列がまだ無い（migrations/202 の前）ので「展示する」を出さない
+$canExhibit = instrument_exhibit_ready(db());
+
 $stickers = instrument_sticker_list(db(), (int)current_user()['user_id'], is_admin()); // null = 表がまだ無いので、画像を追加させない
 
 $imports = [];
-foreach (['face_shapes', 'face_items', 'face_instrument_meta', 'instrument_real', 'instrument_surface', 'instrument_stickers', 'toon/vendor/three.core', 'toon/vendor/three.module'] as $f) {
+foreach (['instrument_build', 'face_shapes', 'face_items', 'face_instrument_meta', 'instrument_real', 'instrument_surface', 'instrument_stickers', 'toon/vendor/three.core', 'toon/vendor/three.module'] as $f) {
     $imports["./assets/$f.js"] = './' . htmlspecialchars_decode(asset_url("assets/$f.js"), ENT_QUOTES);
 }
 
@@ -27,8 +30,12 @@ render_header('楽器シミュレーター', 'tools');
 <link rel="stylesheet" href="<?= asset_url('assets/instrument_sim.css') ?>">
 <script type="importmap"><?= json_encode(['imports' => $imports], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
 
-<nav class="crumbs"><a href="tools">ツール</a> / 楽器シミュレーター</nav>
+<nav class="crumbs"><a href="tools?tab=game">ツール</a> / 楽器シミュレーター</nav>
 <h1 class="display display--sm">楽器シミュレーター</h1>
+<div class="toolbar">
+    <a class="btn btn--sm" href="instrument_gallery"><?= icon('museum') ?> ギャラリー</a>
+    <?php require __DIR__ . '/partials/instrument_request.php'; ?>
+</div>
 
 <div class="isim" id="isim"<?php if ($favorites !== null): ?> data-favorites="<?= h(json_encode($favorites)) ?>"<?php endif; ?><?php if ($stickers !== null): ?> data-stickers="<?= h(json_encode($stickers)) ?>" data-sticker-max="<?= INSTRUMENT_STICKER_MAX ?>"<?php endif; ?>>
     <div class="isim-stage" data-stage tabindex="0" role="group" aria-label="3Dプレビュー">
@@ -67,6 +74,13 @@ render_header('楽器シミュレーター', 'tools');
         <input type="hidden" name="kind">
         <input type="hidden" name="parts">
         <label class="field"><span>メモ</span><textarea name="memo" rows="3" maxlength="<?= INSTRUMENT_MEMO_MAX ?>"></textarea></label>
+        <?php if ($canExhibit): ?>
+        <input type="hidden" name="exhibit" value="0">
+        <div class="isim-exhibit">
+            <label class="icon-btn isim-exhibit__lock" title="公開"><input type="checkbox" name="exhibit" value="1" aria-label="公開"><?= icon('lock', 'isim-exhibit__off') ?><?= icon('lock_open', 'isim-exhibit__on') ?></label>
+            <span class="icon icon--sm isim-exhibit__tip"<?= tip_attr('鍵を開けると、「ギャラリー」に名前とメモが公開されます') ?>>info</span>
+        </div>
+        <?php endif; ?>
     </form>
     <div class="isim-memo__actions">
         <button type="button" class="btn" data-fav-delete><?= icon('delete') ?> 削除</button>

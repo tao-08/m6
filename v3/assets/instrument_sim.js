@@ -10,6 +10,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
 import { paint } from './face_shapes.js';
 import { createReal } from './instrument_real.js';
+import { buildInstrument } from './instrument_build.js';
 import { toonSkins } from './instrument_surface.js';
 import { createStickers, SIZE } from './instrument_stickers.js';
 import {
@@ -105,32 +106,6 @@ function initThree() {
   dressToon = toonSkins(paint, stickers.uniforms);
   resize();
   return true;
-}
-
-function buildInstrument(kind, p, detail = 2) {
-  const group = new THREE.Group();
-  if (kind === 'kb') {
-    const kb = Items.createKeyboard(p);
-    const { width } = kb.userData;
-    kb.position.set(0, 0.58, 0);
-    group.add(kb);
-    if (!kb.userData.keytar) {
-      const stand = Items.createStand(p.kbStand, width, 0.55);
-      group.add(stand);
-    }
-    group.rotation.x = 0.2;
-  } else {
-    const mesh = (kind === 'ba' ? Items.createBass : Items.createGuitar)(p, detail);
-    group.add(mesh);
-  }
-  // 中心を原点にそろえる
-  group.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(group);
-  const center = box.getCenter(new THREE.Vector3());
-  group.position.sub(center);
-  const size = box.getSize(new THREE.Vector3());
-  group.userData.fit = Math.max(size.x, size.y, size.z, 0.5);
-  return group;
 }
 
 function rebuildMesh() {
@@ -370,15 +345,46 @@ function applyFavorite(fav) {
   renderPanel();
 }
 
+/* ----- 初回の吹き出し（端末ごとに1回だけ） ----- */
+const hints = new Map(); // key → 出ている吹き出し
+
+function closeHint(key) {
+  hints.get(key)?.remove();
+  hints.delete(key);
+}
+
+/** $place は吹き出しを DOM に入れる関数 */
+function showHint(key, text, place) {
+  try {
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, '1');
+  } catch { return; /* 覚えられない環境では出さない */ }
+  const node = el('div', { class: `push-hint isim-hint isim-hint--${key.split('-')[1]}`, role: 'status' },
+    el('span', { text }),
+    el('button', { type: 'button', class: 'push-hint__close', 'aria-label': '閉じる', on: { click: () => closeHint(key) } },
+      el('span', { class: 'icon', 'aria-hidden': 'true', text: 'close' })));
+  hints.set(key, node);
+  place(node);
+}
+
 async function toggleFavorite() {
   if (favBusy) return;
   favBusy = true;
+  closeHint('isim-fav-hint');
   const combo = currentCombo();
   const saved = favorites.find((fav) => sameCombo(fav, combo));
   try {
     // メモは消すと戻せないので、書いてあるときだけ確かめる
     if (saved?.memo && !confirm('お気に入りを削除しますか？メモも消えます。')) return;
-    await setFavorite(instrument, combo, !saved);
+    const done = await setFavorite(instrument, combo, !saved);
+    // 公開できるサーバー（項目に exhibit がある）で初めて登録したら、編集ボタンを案内する
+    if (done && !saved && favorites[0]?.exhibit !== undefined) {
+      showHint('isim-edit-hint', '公開・非公開の設定ができます', (node) => {
+        favsEl.before(node);
+        favsEl.scrollLeft = 0; // 登録したものは先頭
+        node.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      });
+    }
   } finally {
     favBusy = false;
   }
@@ -398,10 +404,13 @@ async function setFavorite(kind, combo, on) {
 /** メモ・呼び出し・削除のシートを開く */
 async function openFavorite(fav) {
   await window.autoform?.flush(memoForm, { force: true }); // 前の保存が終わる前に欄を入れ替えない
+  closeHint('isim-edit-hint');
   editing = fav;
   memoForm.elements.kind.value = fav.kind;
   memoForm.elements.parts.value = JSON.stringify(fav.parts);
   memoForm.elements.memo.value = fav.memo;
+  const exhibit = memoForm.querySelector('[type="checkbox"][name="exhibit"]');
+  if (exhibit) exhibit.checked = Boolean(fav.exhibit);
   window.autoform?.resync(memoForm);
   openSheet(favSheet);
 }
@@ -410,9 +419,10 @@ if (memoForm) {
   // 送った内容を一覧にも反映する（送っている間に次を開くことがあるので、送った値を控える）
   let sent = null;
   memoForm.autoformHooks = {
-    begin: () => { sent = { fav: editing, memo: memoForm.elements.memo.value.trim() }; },
+    begin: () => { sent = { fav: editing, memo: memoForm.elements.memo.value.trim(), exhibit: Boolean(memoForm.querySelector('[type="checkbox"][name="exhibit"]')?.checked) }; },
     after: () => {
       sent.fav.memo = sent.memo;
+      sent.fav.exhibit = sent.exhibit;
       renderFavorites();
       return false;
     },
@@ -767,6 +777,7 @@ if (initThree()) {
   render();
   renderPanel();
   renderFavorites();
+  if (favBtn) showHint('isim-fav-hint', '作った楽器を保存できます！', (node) => stageEl.append(node));
 } else {
   renderTabs();
   renderPanel();
