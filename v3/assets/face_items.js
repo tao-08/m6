@@ -1099,10 +1099,29 @@ function headStrings(b, posts, { top, front, xs, oneSide }) {
     b.add(rod(V(xs[i], top, front + 0.024), V(x, y, front + 0.008), 0.0012, 4), '#f4efe2', { finish: 'metal' });
   });
 }
-const INLAYS = [null, 'dot', 'trapezoid', 'block', 'thumb', 'fin', 'diamond']; // gtInlay・baInlay の番号 → 形
+const INLAYS = [null, 'dot', 'trapezoid', 'block', 'thumb', 'fin', 'diamond', 'bird']; // gtInlay・baInlay の番号 → 形
 const INLAY_COLORS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#f1f0ec', '#f1eef0', '#d2ab4c']; // InlayColor の番号 → 色
 const INLAY_PEARLS = { 3: PEARL, 4: AURORA }; // 柄はピックガードと同じ材質で描く
 const EDGE_INLAYS = ['block', 'thumb', 'fin']; // 1フレットにも入る形
+// 鳥（PRS）の輪郭。3・5・7・9・12・15・17・19・21 フレットの順。[指板に沿ってナット側へ, 高い弦の側へ] の絵の座標で、頭は胴の側を向く
+const BIRD_FRETS = [3, 5, 7, 9, 12, 15, 17, 19, 21];
+const BIRDS = [
+  '1383 34 1386 38 1372 60 1364 84 1384 95 1414 96 1414 106 1384 108 1372 112 1380 132 1392 155 1376 146 1353 112 1342 106 1343 98 1356 90 1353 78 1364 58', // ハヤブサ
+  '1165 28 1171 30 1163 66 1164 102 1206 108 1208 117 1180 116 1176 124 1194 138 1213 147 1190 145 1166 134 1156 122 1138 118 1125 121 1127 110 1137 104 1142 80 1150 50', // ハイイロチュウヒ
+  '990 58 988 66 974 94 984 108 1007 109 1007 116 976 115 962 118 950 110 938 106 922 117 922 112 936 96 944 91 952 96 958 92 960 76 966 72 972 76', // ハチドリ
+  '791 37 778 46 764 66 766 100 806 108 806 112 788 113 802 117 800 121 772 116 756 120 760 142 750 136 736 118 728 124 723 122 728 108 733 101 746 97 738 76 742 66 766 48', // アジサシ
+  '562 30 575 28 582 42 590 70 590 90 618 95 619 104 606 108 590 108 588 134 579 162 566 164 561 150 562 120 566 102 557 96 557 90 564 86 561 60', // クーパーハイタカ
+  '429 47 431 52 426 68 429 90 440 100 460 108 444 109 454 118 452 122 437 114 428 118 429 147 424 148 414 126 409 106 398 88 406 83 414 90 417 74 415 62', // トビ
+  '325 70 318 88 310 106 303 112 306 128 300 126 292 128 296 112 290 96 289 84 280 82 280 77 288 76 295 68 300 74 307 68 310 78', // スズメ
+  '195 66 198 68 190 84 192 96 212 100 209 105 192 108 189 122 183 118 180 108 172 104 172 99 180 97 182 84', // ウミツバメ
+  '84 66 90 66 90 74 96 66 100 68 101 88 100 108 104 131 96 128 90 128 85 122 86 116 78 112 79 104 84 96', // 降り立つタカ
+].map((text) => {
+  const n = text.split(' ').map(Number);
+  const points = Array.from({ length: n.length / 2 }, (_, i) => [n[i * 2], n[i * 2 + 1]]);
+  const [xs, ys] = [points.map((q) => q[0]), points.map((q) => q[1])];
+  const mid = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+  return { long: Math.max(...xs) - Math.min(...xs), points: points.map(([x, y]) => [x - mid[0], y - mid[1]]) };
+});
 /** 選んだインレイ（形・位置・色・質感）。形ごとの位置と白の色味は curves の marks に合わせる */
 function inlayOf(p, pre, curves, skins) {
   const shape = INLAYS[p[`${pre}Inlay`]];
@@ -1110,7 +1129,7 @@ function inlayOf(p, pre, curves, skins) {
   const own = curves?.marks;
   const color = p[`${pre}InlayColor`];
   const last = Math.max(...(own?.at || [curves?.frets ? curves.frets - 1 : 21]));
-  const at = own?.shape === shape ? own.at : [1, 3, 5, 7, 9, 12, 15, 17, 19, 21].filter((n) => n <= last && (n > 1 || EDGE_INLAYS.includes(shape)));
+  const at = shape === 'bird' ? BIRD_FRETS.filter((n) => n <= last) : own?.shape === shape ? own.at : [1, 3, 5, 7, 9, 12, 15, 17, 19, 21].filter((n) => n <= last && (n > 1 || EDGE_INLAYS.includes(shape)));
   return { shape, at, color: color === 0 && own?.color !== INLAY_COLORS[1] && own?.color || INLAY_COLORS[color], finish: skins && INLAY_PEARLS[color] ? `guard:${INLAY_PEARLS[color]}` : skins && color === 5 ? 'metal' : undefined };
 }
 /** 指板のインレイ。実際のフレットの並びの割合で置く */
@@ -1122,7 +1141,11 @@ function fretMarks(target, c, { shape, at, color, finish }, { top, length, front
     const y = (place(n) + place(n - 1)) / 2;
     const z = front + 0.0175;
     const gap = place(n - 1) - place(n);
-    if (shape === 'thumb') b.add(new THREE.CircleGeometry(Math.min(gap * 0.36, width * 0.2), 10, -Math.PI / 2, Math.PI).translate(-half(y), y, z), color); // 低い弦の側の縁の半円
+    if (shape === 'bird') { // 指板の幅と、フレットの間の両方に収まる大きさにする
+      const bird = BIRDS[BIRD_FRETS.indexOf(n)];
+      const s = Math.min(width * 0.9 / 140, gap * 0.9 / bird.long);
+      b.add(flat(new THREE.Shape(bird.points.map(([along, across]) => new THREE.Vector2(across * s, y + along * s))), z), color);
+    } else if (shape === 'thumb') b.add(new THREE.CircleGeometry(Math.min(gap * 0.36, width * 0.2), 10, -Math.PI / 2, Math.PI).translate(-half(y), y, z), color); // 低い弦の側の縁の半円
     else if (shape === 'dot') for (const x of n % 12 ? [0] : [-width * 0.22, width * 0.22]) b.add(circle(dot, x, y, z, 10), color);
     else if (shape === 'fin') { // サメのひれ。低い弦の側が広く、高い弦の側の、胴に近いフレットの角へとがる
       const [low, high] = [y - gap * 0.36, y + gap * 0.36];
