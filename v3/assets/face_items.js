@@ -1583,6 +1583,67 @@ function pickupScrewSpots(kind, x, y) {
 }
 
 /*
+ * ----- ベースの選んだピックアップ -----
+ * baPuF・baPuR が 0 の位置は形のまま。BASS_SLOTS = 形 => [フロント, リア]。数字の並びは pickups の何番目を使うか、
+ * 数だけの位置は元は何も無い所で、その中心の高さ（絵の単位）
+ */
+const BASS_SLOTS = { 0: [[0, 1], 150], 1: [[0], [1]], 2: [34, [0]], 6: [[0], [1]], 7: [[0, 1], [2]] };
+const BASS_PICKUP_TYPES = [null, null, 'split', 'jazz', 'mm', 'soap'];
+const BASS_PICKUP_SIZES = { split: [0.09, 0.054], jazz: [0.091, 0.02], mm: [0.078, 0.036], soap: [0.1, 0.033] }; // [幅, 高さ]
+/** 選び直した位置。[{ rects: 外す pickups の番号, kind: 置く種類（なしは undefined）, x, y }]。形のままの位置は含めない */
+function bassPlaces(p, c) {
+  const slots = BASS_SLOTS[p.baShape];
+  if (!slots || !c) return [];
+  const u = c.scale / 1000;
+  return [p.baPuF, p.baPuR].flatMap((type, i) => {
+    if (!type) return [];
+    const rects = typeof slots[i] === 'number' ? [] : slots[i];
+    const list = rects.map((n) => c.pickups[n]);
+    const mid = (a, size) => (Math.min(...list.map((r) => r[a])) + Math.max(...list.map((r) => r[a] + r[size]))) / 2 * u;
+    const x = list.length ? mid(0, 2) : 0;
+    const y = list.length ? -mid(1, 3) : -slots[i] * u;
+    return [{ rects, kind: BASS_PICKUP_TYPES[type], x, y }];
+  });
+}
+/** 選んだベースのピックアップ1つ。色の番号は gtPuColor と同じ */
+function drawBassPickup(b, p, { kind, x, y }, { front, metal, detail }) {
+  const black = '#18171b';
+  const hex = [black, metal, black, black, '#f4f2ee', '#e6dec3'][p.baPuColor];
+  const pole = p.baPuColor === 0 || p.baPuColor === 2 ? metal : DARK;
+  const [w, h] = BASS_PICKUP_SIZES[kind];
+  const plate = (pw, ph, px, py) => b.add(roundPlate(pw, ph, Math.min(pw, ph) * 0.16, 0.01, px, py, front + 0.008), hex);
+  const dot = (px, py) => b.add(circle(0.0026, px, py, front + 0.0185, detail > 1 ? 8 : 6), pole);
+  const screw = (px, py, turn) => { if (p.screws && detail > 1) slotScrew(b, px, py, front + 0.0188, 0.0022, metal, turn, 10); };
+  const covered = p.baPuColor === 1;
+  if (kind === 'split') { // 左右にずれた2つ。低い弦の側がネック寄り
+    for (const s of [-1, 1]) {
+      const cx = x + s * 0.0215;
+      const cy = y - s * 0.0135;
+      plate(0.042, 0.026, cx, cy);
+      for (let i = 0; !covered && i < 4; i++) dot(cx + (i - 1.5) * 0.0095, cy);
+      for (const e of [-1, 1]) {
+        b.add(circle(0.0055, cx + e * 0.0225, cy, front + 0.018, 12), hex);
+        screw(cx + e * 0.0225, cy, 0.4 + e + s);
+      }
+    }
+    return;
+  }
+  plate(w, h, x, y);
+  if (kind === 'jazz') {
+    for (let i = 0; !covered && i < 8; i++) dot(x + (i - 3.5) * w * 0.115 + (i % 2 ? -1 : 1) * 0.0012, y);
+    for (const [dx, dy] of [[-0.21, 0.5], [0.21, 0.5], [-0.21, -0.5], [0.21, -0.5]]) {
+      b.add(circle(0.0055, x + dx * w, y + dy * h, front + 0.018, 12), hex);
+      screw(x + dx * w, y + dy * h, dx * 7 + dy);
+    }
+    return;
+  }
+  // ハムは2列の太い磁石、ソープバーはふた付きで四隅にネジ
+  for (let i = 0; kind === 'mm' && !covered && i < 8; i++) b.add(circle(0.0045, x + (i % 4 - 1.5) * w * 0.21, y + (i < 4 ? 1 : -1) * h * 0.22, front + 0.0185, detail > 1 ? 12 : 6), pole);
+  const corners = kind === 'soap' ? [[-1, 1], [1, 1], [-1, -1], [1, -1]] : [[-1, 0], [1, 0]];
+  for (const [sx, sy] of corners) screw(x + sx * (w / 2 - 0.0055), y + sy * (h / 2 - 0.0055), sx + sy);
+}
+
+/*
  * ----- ネジ -----
  * 曲線の形の screws = { 部品: [[x, y]…] }。座標は形の絵と同じ。値は、胴の表から部品の上の面までの高さ
  * guardSmall・guardLarge は、そのピックガードを選んだときだけ描く。pickup はピックガードがあれば板の上、無ければ胴の上
@@ -1597,9 +1658,9 @@ function screwsOf(p, bass) {
   const own = (guard === 2 && curves?.largeGuard) || (guard === 1 && curves?.smallGuard) || {};
   const hidden = { guardSmall: guard !== 1, guardLarge: guard !== 2, tail: !bass && p.gtArm, bridge: !bass && p.gtArm };
   const c = { ...curves, ...own };
-  const gone = bass || !curves ? [] : replacedPickups(p, c);
+  const gone = !curves ? [] : bass ? bassPlaces(p, c).flatMap((place) => place.rects.map((n) => c.pickups[n])) : replacedPickups(p, c);
   return Object.entries(c.screws || {}).flatMap(([part, list]) => (hidden[part] ? [] : list
-    .filter(([x, y]) => !gone.some(([l, t, w, h]) => x > l - 14 && x < l + w + 14 && y > t - 6 && y < t + h + 6))
+    .filter(([x, y]) => (bass && !part.startsWith('pickup')) || !gone.some(([l, t, w, h]) => x > l - 14 && x < l + w + 14 && y > t - 6 && y < t + h + 6))
     .map(([x, y]) => [x, y, SCREW_Z[part === 'pickup' && !guard ? 'pickupLow' : part]])));
 }
 /** 選び直した位置の、形のままのピックアップと新しいピックアップの四角（絵の単位） */
@@ -2504,6 +2565,11 @@ function stringed(p, bass, detail = 1) {
     const s = bridgeSize;
     b.add(box(s.w, s.h, 0.012, V(s.x, s.y, front + 0.005)), metal);
   }
+  const bassNew = bass ? bassPlaces(p, c) : [];
+  if (bassNew.length) {
+    const gone = new Set(bassNew.flatMap((place) => place.rects));
+    puList = pickups.filter((v, i) => !gone.has(i));
+  }
   // ピックアップ
   const ringColor = bass ? null : pickupBase(p, metal);
   const frame = ringColor || body.frame || metal;
@@ -2598,6 +2664,7 @@ function stringed(p, bass, detail = 1) {
     if (kind === 'soap') put(0.11, 0.036, DARK, 0.015);
   }
   for (const pu of puNew) drawPickup(b, p, pu, { front, metal, detail, overGuard });
+  for (const pu of bassNew) if (pu.kind) drawBassPickup(b, p, pu, { front, metal, detail });
   // 薄くしたピックガードに合わせて、ピックアップも下ろす（耳は胴の面に残す）
   if (p.real) b.shift(pickupFrom, (y, z) => (z - front > 0.006 ? GUARD_DROP : 0));
   const onGuardFrom = b.size();

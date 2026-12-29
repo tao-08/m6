@@ -368,6 +368,9 @@ function randomize() {
     for (const key of ['gtPuF', 'gtPuC', 'gtPuR']) changes[key] = Math.random() < 0.3 ? pick(key) : 0;
     changes.gtPuColor = pick('gtPuColor');
     changes.gtPuRing = Math.random() < 0.3 ? pick('gtPuRing') : 0;
+  } else {
+    for (const key of ['baPuF', 'baPuR']) changes[key] = Math.random() < 0.3 ? pick(key) : 0;
+    changes.baPuColor = pick('baPuColor');
   }
   setParts(changes);
 }
@@ -767,8 +770,22 @@ function thumbGroup(title, key, names, urlOf, order = null) {
 const PICKUP_NAMES = ['標準', 'なし', 'シングル', 'ハム', 'P90', 'フィルタートロン', 'シングルサイズハム'];
 const PICKUP_TONE_NAMES = ['標準', '金属カバー', '黒', 'ゼブラ', '白', 'クリーム', '虹色'];
 const PICKUP_BASE_NAMES = ['標準', '黒', 'クリーム', '白', 'パーツの色'];
+const BASS_PICKUP_NAMES = ['標準', 'なし', 'スプリット', 'シングル', 'ハム', 'ソープバー'];
+const BASS_TONE_NAMES = ['標準', '金属カバー', '黒', '', '白', 'クリーム'];
+// もとから片方に無い形。「標準」と「なし」が同じなので「なし」にまとめる
+const BASS_EMPTY = { baPuF: [2], baPuR: [0] };
+function bassPickupGroups() {
+  if (!FaceParts.PICKUP_SHAPES_BA.includes(parts.baShape)) return [];
+  const groups = [['フロント', 'baPuF'], ['リア', 'baPuR']].map(([label, key]) => chipGroup(
+    `${label}ピックアップ`, key,
+    BASS_EMPTY[key].includes(parts.baShape) ? BASS_PICKUP_NAMES.map((name, i) => (i === 0 ? 'なし' : i === 1 ? '' : name)) : BASS_PICKUP_NAMES,
+  ));
+  if (parts.baPuF > 1 || parts.baPuR > 1) groups.push(chipGroup('ピックアップの色', 'baPuColor', BASS_TONE_NAMES));
+  return groups;
+}
 /** 位置ごとの種類。選べる形だけ出す */
 function pickupGroups() {
+  if (instrument === 'ba') return bassPickupGroups();
   if (instrument !== 'gt') return [];
   const base = FaceParts.hasPickupRing(parts) ? [chipGroup('ピックアップの土台', 'gtPuRing', PICKUP_BASE_NAMES)] : [];
   if (!FaceParts.PICKUP_SHAPES.includes(parts.gtShape)) return base;
