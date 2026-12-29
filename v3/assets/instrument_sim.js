@@ -15,7 +15,7 @@ import { toonSkins } from './instrument_surface.js';
 import { createStickers, SIZE } from './instrument_stickers.js';
 import {
   INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
-  METALS, GUARD_SHAPE_NAMES, NECK_SWATCHES, NECK_NAMES, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, AGE_NAMES, AGE_ORDER,
+  METALS, NECK_SWATCHES, NECK_NAMES, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, simName, guardChoices, AGE_NAMES, AGE_ORDER,
   BIND_SWATCHES, BIND_NAMES, KB_STAND_NAMES, SHAPE_NAMES,
   instrumentColorSwatches, instrumentColorOrder,
 } from './face_instrument_meta.js';
@@ -661,8 +661,8 @@ function swatchGroup(title, key, list, names, order = null) {
     el('div', { class: 'isim-swatches' }, ...ids.map((i) => el('button', {
       type: 'button',
       class: 'isim-swatch',
-      'aria-label': `${title}: ${names[i] || i}`,
-      title: names[i] || String(i),
+      'aria-label': `${title}: ${simName(names[i] || i)}`,
+      title: simName(names[i] || String(i)),
       'aria-pressed': String(parts[key] === i),
       on: { click: () => setParts({ [key]: i }) },
     }, el('span', { class: 'isim-swatch__dot', style: `background:${list[i]}` }))))
@@ -673,7 +673,7 @@ function partToggle(key, label) {
   const input = el('input', { type: 'checkbox' });
   input.checked = Boolean(parts[key]);
   input.addEventListener('change', () => setParts({ [key]: input.checked ? 1 : 0 }));
-  return el('label', { class: 'isim-toggle' }, input, el('span', { text: label }));
+  return el('label', { class: 'isim-toggle' }, input, el('span', { text: simName(label) }));
 }
 
 function chipGroup(title, key, names, order = null) {
@@ -685,7 +685,7 @@ function chipGroup(title, key, names, order = null) {
       type: 'button',
       class: 'isim-chip',
       'aria-pressed': String(parts[key] === i),
-      text: names[i],
+      text: simName(names[i]),
       on: { click: () => setParts({ [key]: i }) },
     }));
   }
@@ -700,7 +700,7 @@ function thumbGroup(title, key, names, urlOf, order = null) {
   for (const i of order || Array.from({ length: max - min + 1 }, (_, n) => min + n)) {
     if (isHidden(key, i)) continue;
     const url = urlOf(i);
-    const name = names[i] || `#${i + 1}`;
+    const name = simName(names[i] || `#${i + 1}`);
     buttons.push(el('button', {
       type: 'button',
       class: 'isim-thumb',
@@ -736,12 +736,13 @@ function renderPanel() {
     const input = el('input', { type: 'checkbox' });
     input.checked = screws;
     input.addEventListener('change', () => { screws = input.checked; rebuildMesh(); markFavorite(); });
-    toggles.push(el('label', { class: 'isim-toggle' }, input, el('span', { text: 'ネジ' })));
+    toggles.push(el('label', { class: 'isim-toggle' }, input, el('span', { text: simName('ネジ') })));
   }
   const backToo = pre === 'gt' && parts.gtShape === 2; // レスポールは胴の裏も同じ色
   const standard = Items.neckColor({ ...parts, real, [`${pre}Wood`]: 0 }, pre === 'ba');
   const necks = neckChoices(FaceParts, parts[`${pre}Wood`], standard, backToo);
   const heads = headChoices(FaceParts, parts, pre, Items.neckColor({ ...parts, real }, pre === 'ba'));
+  const guard = guardChoices(pre, parts[`${pre}Shape`]);
   const binding = swatchGroup('バインディング', `${pre}Bind`, BIND_SWATCHES, BIND_NAMES);
   const grain = thumbGroup('木目', `${pre}Grain`, GRAIN_NAMES, (i) => grainThumbUrl(`${pre}Grain`, i), GRAIN_ORDER);
   grain.classList.add('isim-grains');
@@ -755,7 +756,7 @@ function renderPanel() {
     ...(parts[`${pre}Grain`] ? [chipGroup('木目の濃さ', `${pre}GrainDepth`, GRAIN_DEPTH_NAMES)] : []),
     chipGroup('加工', `${pre}Age`, AGE_NAMES, AGE_ORDER),
     ...(stickers ? [stickerGroup()] : []),
-    chipGroup('ピックガード', `${pre}Guard`, pre === 'ba' && FaceParts.FULL_GUARD.includes(parts.baShape) ? ['なし', '', 'あり'] : GUARD_SHAPE_NAMES),
+    pre === 'ba' && FaceParts.FULL_GUARD.includes(parts.baShape) ? chipGroup('ピックガード', 'baGuard', ['なし', '', 'あり']) : chipGroup('ピックガード', `${pre}Guard`, guard.names, guard.order),
     swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),
     swatchGroup('指板', `${pre}Neck`, NECK_SWATCHES, NECK_NAMES),
     chipGroup('インレイ', `${pre}Inlay`, INLAY_NAMES),

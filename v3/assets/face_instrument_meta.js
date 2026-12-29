@@ -63,12 +63,39 @@ export const BIND_SWATCHES = ['linear-gradient(45deg, #fff 45%, #d13f3c 45% 55%,
 export const BIND_NAMES = ['なし', '白', 'クリーム', '黒'];
 /** 形の名前（楽器シミュレーター）。番号は gtShape・baShape。空は選べない形 */
 export const SHAPE_NAMES = {
-  gt: ['Stratocaster', 'Telecaster Deluxe', 'Les Paul', 'Jazzmaster', '', 'ES-335', 'SG', 'Flying V', 'Explorer', 'PRS Custom 24', 'Dreadnought', 'Yamaha Revstar', 'Gretsch G6120', 'Jackson Dinky'],
+  gt: ['Stratocaster', 'Telecaster', 'Les Paul', 'Jazzmaster / Jaguar', '', 'ES-335', 'SG', 'Flying V', 'Explorer', 'PRS Custom 24', 'Dreadnought', 'Yamaha Revstar', 'Gretsch G6120', 'Jackson Dinky'],
   ba: ['Precision Bass', 'Jazz Bass', 'StingRay', '', '', '', 'Yamaha TRBX', 'Yamaha BB'],
   kb: [],
 };
 
 export const KB_STAND_NAMES = ['X型', 'Z型', '木製'];
+
+/*
+ * 楽器シミュレーターの選択肢の英語表記。上の名前はアビーコレクションと共用なので、そこは日本語のまま、シミュレーターで置き換える
+ */
+export const SIM_NAMES = {
+  黒: 'Black', 白: 'White', クリーム: 'Cream', 赤: 'Red', 青: 'Blue', 水色: 'Light Blue', 緑: 'Green', 黄: 'Yellow', ピンク: 'Pink', 紫: 'Purple', 茶: 'Brown', 木: 'Wood',
+  サンバースト: 'Sunburst', 深紅: 'Crimson Burst', 青緑: 'Teal', オレンジ: 'Orange', 赤のバースト: 'Cherry Sunburst', 深い赤: 'Deep Red', アイスブルー: 'Ice Blue',
+  ナチュラルイエロー: 'Natural Yellow', ナチュラル: 'Natural', ゴールドトップ: 'Gold Top', チャコールバースト: 'Charcoal Burst', ティールバースト: 'Teal Burst', ローズバースト: 'Rose Burst', インディゴバースト: 'Indigo Burst',
+  メイプル: 'Maple', マホガニー: 'Mahogany', ウォルナット: 'Walnut', ローズウッド: 'Rosewood', TVイエロー: 'TV Yellow', チェリー: 'Cherry', 藍染め: 'Indigo Dye', ターコイズ: 'Turquoise',
+  'べっ甲・白バインディング': 'Bound Tortoise', ホワイトパール: 'White Pearl', パーツと同じ: 'Match Hardware', べっ甲: 'Tortoise', ホワイトマーブル: 'White Marble', ワインマーブル: 'Wine Marble', 透明: 'Clear', オーロラパール: 'Aurora Pearl',
+  ベージュ: 'Beige', 銀: 'Chrome', 金: 'Gold',
+  明るい木: 'Light Wood', 濃い木: 'Dark Wood', 薄い木: 'Pale Wood', グレーブラウン: 'Grey Brown',
+  なし: 'None', ドット: 'Dot', 台形: 'Trapezoid', ブロック: 'Block', 半円: 'Half Moon', シャークフィン: 'Shark Fin', ダイヤ: 'Diamond', バード: 'Bird',
+  虎杢: 'Flame', 板目: 'Flat Sawn', キルト: 'Quilt', バーズアイ: "Bird's Eye", 波杢: 'Wave Flame', 縮み杢: 'Curly', 斑杢: 'Spalted', さざ波杢: 'Ripple', 白縞虎杢: 'Pale Flame',
+  ウェザーチェック: 'Weather Check', 'エイジド・ライト': 'Light Relic', 'エイジド・ヘビー': 'Heavy Relic', 'エイジド・スーパーヘビー': 'Super Heavy Relic', ラメ: 'Sparkle',
+  薄め: 'Light', 標準: 'Standard', 濃いめ: 'Deep', ライトナチュラル: 'Light Natural', ダークナチュラル: 'Dark Natural',
+  ネックと同じ: 'Match Neck', ボディと同じ: 'Match Body',
+  X型: 'X Stand', Z型: 'Z Stand', 木製: 'Wooden', あり: 'On',
+  ライン: 'Line', f字孔: 'F-Hole', アーム: 'Tremolo Arm', ビグスビー: 'Bigsby', ネジ: 'Screws', ボディ: 'Body', ヘッド: 'Headstock',
+};
+export const simName = (name) => SIM_NAMES[name] ?? name;
+/** ピックガードの欄の名前と並び（楽器シミュレーター）。番号は 0 なし, 1 小, 2 大, 3 斜め。テレキャスターとジャズマスターは、大小が別のモデルになる */
+export function guardChoices(pre, shape) {
+  if (pre === 'gt' && shape === 1) return { names: ['None', 'Normal', 'Deluxe', 'Slant'] };
+  if (pre === 'gt' && shape === 3) return { names: ['None', 'Jaguar', 'Jazzmaster', 'Slant'], order: [0, 2, 1, 3] };
+  return { names: ['None', 'Small', 'Large', 'Slant'] };
+}
 
 // バースト（グラデーション）の色見本。番号は FaceParts.INSTRUMENT_COLORS の保存値と同じ
 export const INSTRUMENT_BURST_SWATCHES = {
