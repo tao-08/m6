@@ -106,6 +106,12 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) for (con
   const { finishes } = create({ ...FaceParts.normalize({ [`${pre}Age`]: age }), real: true }, 1).geometry.userData;
   assert.ok(finishes.includes(`body:0-1-${age}`) && finishes.includes('wood'), `${pre} 加工 ${age}`);
 }
+{ // 藍染めは胴の表だけを染め、コレクションでは頂点の色で描く
+  const dyed = createGuitar({ ...FaceParts.normalize({ gtColor: 31 }), real: true }, 1).geometry.userData.finishes;
+  assert.ok(dyed.includes('body:0-1-0-1') && dyed.includes('body:2-1-0') && dyed.includes('wood'), '藍染めの質感が違う');
+  const { color } = createGuitar(FaceParts.normalize({ gtColor: 31 }), 1).geometry.attributes;
+  assert.ok(new Set(color.array).size > 200, '藍染めの柄が出ない');
+}
 count++;
 console.log('  ok   木目の種類と濃さを選べる');
 // ネジは楽器シミュレーターだけの項目。保存した見た目からは出ない

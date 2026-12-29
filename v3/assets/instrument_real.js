@@ -64,8 +64,8 @@ export function createReal(renderer, stickers) {
       Object.assign(made, { roughness: 0.14, metalness: 0.12 });
       return materials[name] = surface(made, { marble: MARBLE_KINDS[spec] }, stickers);
     }
-    const [kind, depth, age] = spec.split('-').map(Number);
-    return materials[name] = surface(made, { kind, depth, age }, stickers);
+    const [kind, depth, age, stain] = spec.split('-').map(Number);
+    return materials[name] = surface(made, { kind, depth, age, stain }, stickers);
   };
   const lamp = new THREE.DirectionalLight('#fff6ea', 1);
   lamp.position.set(1.6, 2.4, 3.2);

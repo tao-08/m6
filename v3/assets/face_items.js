@@ -1301,6 +1301,18 @@ const BOARD_BINDS = { 2: '#f1e3bd', 5: '#f1e3bd', 6: '#f1e3bd', 7: '#f1e3bd', 8:
 const BOARD_BIND = 0.0018; // その幅（約2mm）
 const LP_BACKS = { 11: MAHOGANY, 12: '#7a0d18', 15: '#b0162a', [GOLD_TOP]: MAHOGANY }; // 表と裏で色が違う胴の、裏・側面・ネックの色。番号は gtColor。ほかは表と同じ色
 /** デフォルメの胴の表に描く木目の濃さ 0〜1。2 ナチュラル, 3 板目, 4 キルト, 5 バーズアイ, 6〜9 染めた杢。形は instrument_surface.jsと合わせる */
+/*
+ * 藍と木の色が混ざる染め（gtColor・baColor の番号 → 裏と側面の木の色）。表だけを染め、縁ほど藍を濃くする。
+ * 柄は材質が描く（instrument_surface.js）。材質が柄を描かないコレクションでは、頂点の色で大まかに描く
+ */
+const STAINS = { 31: '#7d5231' };
+const STAIN_TONES = ['#14263f', '#2c4a63', '#4a6c7d', '#a98d58'].map((c) => new THREE.Color(c));
+const stainAt = (x, y) => {
+  const v = y + Math.abs(x) * 0.5;
+  const n = 0.65 * noise2(v * 46 + 9, Math.abs(x) * 14 + 5) + 0.35 * noise2(v * 110 + 40, x * 30 + 40);
+  const t = Math.max(0, Math.min(2.999, (n - 0.15) * 4.2));
+  return STAIN_TONES[Math.floor(t)].clone().lerp(STAIN_TONES[Math.floor(t) + 1], smooth(t % 1));
+};
 const FIGURES = {
   2: (x, y) => {
     const w = x + 0.014 * noise2(x * 6 + 60, y * 3.5 + 60) + 0.05 * y;
@@ -1747,11 +1759,15 @@ function stringed(p, bass, detail = 1) {
   const grain = p[`${pre}Grain`];
   const grainDepth = p[`${pre}GrainDepth`] ?? 1;
   const age = p[`${pre}Age`]; // 使い込んだ加工。胴の塗装だけに付ける（リアル）
-  const faceSkin = skins && (grain || age) ? `body:${grain}-${grainDepth}-${age}` : 'body'; // 胴の表
+  const stained = STAINS[index];
+  const faceSkin = skins && (grain || age || stained) ? `body:${grain}-${grainDepth}-${age}${stained ? '-1' : ''}` : 'body'; // 胴の表
   const woodKind = FaceParts.WOOD_GRAINS.includes(grain) ? grain : 0;
-  const woodSkin = (finish, worn = 0) => (skins && (woodKind || worn) ? `${finish}:${woodKind}-${grainDepth}-${worn}` : finish); // 胴の裏と側面・ネック
+  const woodSkin = (finish, worn = 0) => { // 胴の裏と側面・ネック
+    const kind = woodKind || (stained && finish === 'body' ? FaceParts.WOOD_GRAINS[0] : 0); // 染めていない裏は木目を見せる
+    return skins && (kind || worn) ? `${finish}:${kind}-${grainDepth}-${worn}` : finish;
+  };
   const backWood = lp && (chosenNeck || LP_BACKS[index]);
-  const edgeColor = backWood ? backWood : !p.real && !bass && p.gtShape === LES_PAUL && chosenNeck ? chosenNeck : BURSTS[index] ? BURSTS[index][0][1] : body.curves?.sideShade ? darker(color, 0.22) : color;
+  const edgeColor = stained || backWood ? stained || backWood : !p.real && !bass && p.gtShape === LES_PAUL && chosenNeck ? chosenNeck : BURSTS[index] ? BURSTS[index][0][1] : body.curves?.sideShade ? darker(color, 0.22) : color;
   const flare = body.chamfer?.[0] || (sculpted ? 0.0065 : thick) * (body.curves ? 0.6 : 1); // 面取りが外へ広がる幅。丸みを深くしても幅は広げない
   const curve = detail > 1 ? (p.real ? 10 : 14) : 5;
   const bindWidth = p[`${pre}Bind`] ? Math.max(0.0025, (body.binding ? (1 - body.binding[1]) * 0.14 : 0.0055) - flare) : 0; // 表のフチが内側へ入る幅
@@ -1808,7 +1824,11 @@ function stringed(p, bass, detail = 1) {
   const rows = detail > 1 ? 96 : 40; // 1m あたりのしまの数。引いた部屋は網目が粗いので、太く少なく
   const surfaceColor = (x, y) => {
     if (bursts) tone.copy(burstAt(x, y));
-    else tone.set(color);
+    else if (stained) {
+      const inside = smooth((toEdge(poly, x, y) - bindWidth) / 0.04);
+      if (skins) tone.setScalar(inside); // 材質には縁からの近さだけを渡す
+      else tone.copy(stainAt(x, y)).multiplyScalar(0.45 + 0.55 * inside);
+    } else tone.set(color);
     if (drawn === 1) {
       // 中央の継ぎ目で鏡写しの、少し波打つ細い横じま。長さと濃さは1本ずつ変える。色相は変えず、明るさだけ
       const side = Math.abs(x);
@@ -1828,7 +1848,7 @@ function stringed(p, bass, detail = 1) {
   const fineness = open && !drop ? (bursts ? 0.0095 : 0.012) : detail > 1 // 穴をあけると、穴のまわりの細長い面が多く割れるので粗くする
     ? [0.0075, [0.01, 0.0034], [0.0036, 0.0075], [0.0038, 0.0065], [0.005, 0.005], [0.0038, 0.0038], [0.007, 0.0034], [0.006, 0.0036], [0.005, 0.004], [0.006, 0.0036]][drawn]
     : [0.015, [0.018, 0.008], [0.0085, 0.018], [0.0085, 0.014], [0.0095, 0.0095], [0.0085, 0.0085], [0.014, 0.0075], [0.012, 0.0075], [0.01, 0.0085], [0.012, 0.0075]][drawn];
-  if (bursts || grain || body.arch || body.curves?.sideShade || drop || open) topFace(b, poly, fineness, height, surfaceColor, faceSkin, drop && !bursts && !drawn && !body.curves?.sideShade ? [0.02, (x, y) => Math.abs(carve.crease(x, y) - 0.007) < 0.012] : open && !body.arch && !bursts && !drawn && !body.curves?.sideShade ? [0.03, () => false] : null, open ? holes : []);
+  if (bursts || stained || grain || body.arch || body.curves?.sideShade || drop || open) topFace(b, poly, fineness, height, surfaceColor, faceSkin, drop && !bursts && !stained && !drawn && !body.curves?.sideShade ? [0.02, (x, y) => Math.abs(carve.crease(x, y) - 0.007) < 0.012] : open && !body.arch && !bursts && !stained && !drawn && !body.curves?.sideShade ? [0.03, () => false] : null, open ? holes : []);
   if (bind) {
     const points = bodyShape(body).getPoints(curve);
     b.add(band(points.map((v) => [v.x, v.y]), inner, rim + 0.0025), bindColor, { finish: 'body' });

@@ -94,6 +94,32 @@ float dyed(vec3 p, float tilt) {
 #endif
 }
 #endif
+#if STAIN_KIND > 0
+/* 藍で染めた木。中央で鏡写しに、斜めに流れる筋へ地の木の色が残る。inside = 縁 0〜内側 1 */
+vec3 stain(vec3 p, float inside) {
+  float x = abs(p.x), y = p.y, side = p.x > 0.0 ? 9.0 : 0.0;
+  vec2 q = vec2(x * 7.0, y * 7.0);
+  float v = y + x * mix(0.62, 0.10, smoothstep(-0.08, 0.10, y)) + 0.05 * (gCloud(q + 3.0) - 0.5) + 0.006 * gNoise(vec2(x * 60.0 + side, y * 45.0)) + 0.0022 * gNoise(vec2(x * 210.0, y * 120.0));
+  float broad = gCloud(vec2(v * 34.0, x * 11.0 + 5.0)), streak = gCloud(vec2(v * 120.0, x * 24.0 + side)), thin = gCloud(vec2(v * 420.0, x * 38.0 + side));
+  float fleck = gNoise(p.xy * 1100.0), cross = gNoise(vec2(p.x * 420.0, y * 60.0)), cloud = gCloud(vec2(x * 24.0 + side, y * 30.0));
+  // 藍の濃淡。濃い藍、鋼のような青、灰色がかった青緑
+  vec3 c = mix(vec3(0.010, 0.017, 0.030), vec3(0.042, 0.082, 0.146), smoothstep(0.30, 0.60, 0.4 * broad + 0.35 * streak + 0.25 * cloud));
+  c = mix(c, vec3(0.140, 0.205, 0.232), smoothstep(0.46, 0.70, 0.35 * streak + 0.35 * thin + 0.3 * cloud) * 0.8);
+  c = mix(c, vec3(0.066, 0.078, 0.078) * (0.55 + 1.1 * streak), 0.75 * smoothstep(0.38, 0.60, gCloud(q * 1.7 + 40.0) + 0.12 * smoothstep(0.02, -0.12, y)));
+  // 染まらずに残った木の色。広くかすれた所と、細く鋭い筋
+  float zone = smoothstep(0.34, 0.60, gCloud(vec2(v * 20.0 + 20.0, x * 14.0)) + 0.08 * (1.0 - smoothstep(0.02, 0.12, x)));
+  float haze = smoothstep(0.42, 0.72, 0.35 * streak + 0.25 * thin + 0.2 * cloud + 0.2 * fleck + 0.16 * (zone - 0.5));
+  float thread = smoothstep(0.80, 0.97, 1.0 - abs(2.0 * gCloud(vec2(v * 105.0 + 30.0, x * 17.0 + side)) - 1.0)) * smoothstep(0.35, 0.6, gNoise(vec2(x * 40.0 + side, v * 60.0)));
+  vec3 timber = mix(vec3(0.210, 0.130, 0.048), vec3(0.460, 0.345, 0.165), 0.3 + 0.7 * thin);
+  c = mix(c, timber, haze * (0.22 + 0.58 * zone) * (0.45 + 0.55 * inside));
+  c = mix(c, timber * 1.05, thread * (0.15 + 0.6 * zone));
+  // 木の色の間に走る焦げ茶の筋
+  float burnt = smoothstep(0.54, 0.66, gCloud(vec2(v * 150.0 + 60.0, x * 16.0 + side))) * smoothstep(0.3, 0.7, zone) * (1.0 - smoothstep(0.06, 0.13, x));
+  c = mix(c, vec3(0.022, 0.011, 0.005), 0.75 * burnt);
+  c *= 0.78 + 0.30 * cross + 0.30 * (fleck - 0.5);
+  return mix(c * vec3(0.36, 0.48, 0.64), c, inside); // 縁は濃い藍
+}
+#endif
 `;
 /*
  * 使い込んだ加工。1 ウェザーチェック（塗装の長いひび）, 2 エイジド・ライト（縁の擦れと小さな傷）,
@@ -225,12 +251,12 @@ export const STICKER_AREA = { x: 0, y: 0, size: 0.6 };
 
 /**
  * 材質に、木目・加工・マーブル模様・ステッカーを描き足す。面は増やさない。
- * kind・depth = 木目の種類と濃さ、age = 加工、marble = ピックガードの模様、stickers = { front, back }（uniform）
+ * kind・depth = 木目の種類と濃さ、age = 加工、marble = ピックガードの模様、stain = 藍染め、stickers = { front, back }（uniform）
  */
-export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0 }, stickers) {
-  const key = `${material.type}-${kind}-${depth}-${age}-${marble}`;
+export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, stain = 0 }, stickers) {
+  const key = `${material.type}-${kind}-${depth}-${age}-${marble}-${stain}`;
   material.customProgramCacheKey = () => key;
-  Object.assign(material.defines ??= {}, { GRAIN_KIND: kind, GRAIN_DEPTH: window.FaceParts.GRAIN_DEPTHS[depth].toFixed(2), AGE_KIND: age, MARBLE_KIND: marble });
+  Object.assign(material.defines ??= {}, { GRAIN_KIND: kind, GRAIN_DEPTH: window.FaceParts.GRAIN_DEPTHS[depth].toFixed(2), AGE_KIND: age, MARBLE_KIND: marble, STAIN_KIND: stain });
   const { x, y, size } = STICKER_AREA;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.stickerFront = stickers.front;
@@ -247,6 +273,9 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0 }, 
 #if MARBLE_KIND > 0
   float shine;
   diffuseColor.rgb = marble(vWood.xy, look, shine) * (MARBLE_KIND > 2 ? 1.0 : 0.85 + 0.35 * shine * (0.5 + 0.5 * sin(look.y * 5.0 + look.x * 4.0 + vWood.y * 60.0)));
+#endif
+#if STAIN_KIND > 0
+  diffuseColor.rgb = stain(vWood, diffuseColor.r);
 #endif
 #if GRAIN_KIND > 5
   float tilt = look.y * 1.6 + look.x;
@@ -317,8 +346,8 @@ export function toonSkins(base, stickers) {
     if (name === 'guard:18') return Object.assign(base.clone(), { side: THREE.FrontSide, transparent: true, opacity: 0.45, depthWrite: false });
     if (part === 'guard') return surface(base.clone(), { marble: MARBLE_KINDS[spec] ?? 0 }, stickers);
     if (part === 'body' || spec) {
-      const [kind, depth, age] = (spec || '0-1-0').split('-').map(Number);
-      return surface(base.clone(), { kind, depth, age }, stickers);
+      const [kind, depth, age, stain] = (spec || '0-1-0').split('-').map(Number);
+      return surface(base.clone(), { kind, depth, age, stain }, stickers);
     }
     return base;
   };
