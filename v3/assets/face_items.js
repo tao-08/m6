@@ -1753,6 +1753,7 @@ const finishOf = (hex) => (METAL_HEX.has(hex) ? 'metal' : WOOD_HEX.has(hex) ? 'w
 const PICKUP_TYPES = [null, null, 'single', 'hum', 'p90', 'tron', 'rail']; // gtPuF などの番号 → 種類
 const PICKUP_SIZES = { single: [0.078, 0.019], hum: [0.07, 0.038], p90: [0.085, 0.035], tron: [0.07, 0.037], rail: [0.082, 0.02] }; // [幅, 高さ]
 const PICKUP_RINGS = { 2: '#f3e9cc', 6: DARK, 7: DARK, 8: DARK, 9: '#f3e9cc', 11: '#f3e9cc' }; // ハムの周りに枠を付ける形
+const PICKUP_HUM_SHAPES = [2, 6, 7, 8, 9, 11, 13]; // もともとハムの付く形。シングルの大きさのものは、ハムの穴をふさぐ板にはめる
 const PICKUP_BLACK_HUM = [0, 13]; // 標準のハムがむき出しの黒になる形
 const PICKUP_BASE_COLORS = [null, DARK, '#f3e9cc', '#f4f2ee', null, '#d2ab4c', METAL]; // gtPuRing の番号 → 土台の色。4 はパーツの色。金と銀はパーツの金・銀と同じ色（リアルで金属に見せる）
 /** 選んだ土台の色。形のままなら null */
@@ -3300,7 +3301,13 @@ function stringed(p, bass, detail = 1) {
       const y = spans(area, 0, x);
       if (y.length < 2) continue;
       const [low, high] = [y[0], y[y.length - 1]];
-      b.add(box(0.014, high - low, 0.002, V(x, (high + low) / 2, front + 0.0085)), c, { finish: 'body' });
+      if (p.real) { // 塗装の線なので、胴の表に沿わせる。浮かせると低くしたピックアップの上に重なる
+        const line = new THREE.PlaneGeometry(0.014, high - low, 2, 24).translate(x, (high + low) / 2, 0);
+        const at = line.attributes.position;
+        for (let v = 0; v < at.count; v++) at.setZ(v, height(at.getX(v), at.getY(v)) + PAINT_LIFT + 0.0005);
+        line.computeVertexNormals();
+        b.add(line, c, { finish: 'body' });
+      } else b.add(box(0.014, high - low, 0.002, V(x, (high + low) / 2, front + 0.0085)), c, { finish: 'body' });
     }
   }
   const acoustic = !bass && body.acoustic;
@@ -3385,10 +3392,11 @@ function stringed(p, bass, detail = 1) {
       // 斜めのシングルは、もとの傾きのまま
       const turn = (place.kind === 'single' || place.kind === 'rail') && slotOf[i] !== undefined ? pickups[slotOf[i]][5] || 0 : 0;
       const covered = p.gtPuColor === 1 || p.gtPuColor === 6 || (!p.gtPuColor && !PICKUP_BLACK_HUM.includes(p.gtShape));
-      const base = place.kind === 'hum' || place.kind === 'p90' ? pickupBase(p, metal) : null; // 色を選んだら枠を付ける
-      const framed = base || (place.kind === 'hum' && (covered || PICKUP_RINGS[p.gtShape]));
+      const small = (place.kind === 'single' || place.kind === 'rail') && PICKUP_HUM_SHAPES.includes(p.gtShape);
+      const base = place.kind === 'hum' || place.kind === 'p90' || small ? pickupBase(p, metal) : null; // 色を選んだら枠を付ける
+      const framed = base || small || (place.kind === 'hum' && (covered || PICKUP_RINGS[p.gtShape]));
       const side = place.y <= Math.min(...ys) ? -1 : 1; // ネジの列は、リアだけブリッジ側
-      puNew.push({ ...place, turn, side, ring: framed ? { color: base || PICKUP_RINGS[p.gtShape] || DARK, h: Math.max(PICKUP_SIZES.hum[1] + 0.002, near - 0.001) } : null });
+      puNew.push({ ...place, turn, side, ring: framed ? { color: base || (small && metal) || PICKUP_RINGS[p.gtShape] || DARK, h: Math.max(PICKUP_SIZES.hum[1] + 0.002, near - 0.001) } : null });
     });
   }
   const bridgeSize = lg ? { x: (c.bridge[0] + c.bridge[2] / 2) * u, y: -(c.bridge[1] + c.bridge[3] / 2) * u, w: c.bridge[2] * u, h: c.bridge[3] * u, turn: c.bridge[4] || 0 } : body.bridgeSize;
@@ -4076,9 +4084,10 @@ function pickupRing(b, x, y, w, h, z, hex, screws, metal) {
   b.add(roundPlate(w, h, 0.0045, 0.008, x, y, z), hex);
   if (!screws) return;
   const top = z + 0.0083;
+  const tone = darker(metal, hex === metal ? 0.45 : 0.18); // 金属の板の上では、ネジを濃くして見分ける
   for (const sx of [-1, 1]) {
-    for (const sy of [-1, 1]) slotScrew(b, x + sx * (w / 2 - 0.0038), y + sy * (h / 2 - 0.0038), top, 0.0016, darker(metal, 0.18), sx * sy * 0.8);
-    slotScrew(b, x + sx * (w / 2 - 0.0042), y, top, 0.0019, darker(metal, 0.18), 1.4);
+    for (const sy of [-1, 1]) slotScrew(b, x + sx * (w / 2 - 0.0038), y + sy * (h / 2 - 0.0038), top, 0.0016, tone, sx * sy * 0.8);
+    slotScrew(b, x + sx * (w / 2 - 0.0042), y, top, 0.0019, tone, 1.4);
   }
 }
 /** シングルの磁石の頭。面から少し出た丸い棒で、まわりに影の輪を付ける */
