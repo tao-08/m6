@@ -3372,7 +3372,7 @@ function stringed(p, bass, detail = 1) {
     const sink = p.real && raw === SCREW_Z.guard ? 0.0011 : raw === SCREW_Z.tail ? tailDrop : 0; // 薄い板の上で浮かないように
     // 後で全体を arched だけ持ち上げるので、胴の面やピックガードに付くネジは差を足しておく
     const onTop = [SCREW_Z.pickup, SCREW_Z.ring, SCREW_Z.bridge, SCREW_Z.tail].includes(raw) || raw === 0.0093;
-    const follow = onTop ? 0 : (raw === SCREW_Z.guard ? guardLift : archAt(x * u, -y * u)) - arched;
+    const follow = raw === SCREW_Z.tail ? archAt(0, -y * u) - arched : onTop ? 0 : (raw === SCREW_Z.guard ? guardLift : archAt(x * u, -y * u)) - arched;
     b.add(circle(3.1 * u, x * u, -y * u, front + z - sink + follow, 8), darker(metal, 0.22));
     flatBox([x - 2, y - 0.32, 4, 0.64], front + z - sink + follow + 0.0004, darker(metal, 0.36));
   }
@@ -3812,9 +3812,11 @@ function stringed(p, bass, detail = 1) {
     lift(screwsTo, onGuardFrom, () => arched); // ピックアップ
     lift(pickupFrom, screwsTo, () => arched);
     lift(onGuardFrom, hardwareFrom, (x, y) => (overGuard(x, y) ? guardLift : archAt(x, y)));
-    lift(hardwareFrom, neckFrom, () => arched);
+    // 駒から下（弦を留める側）は、胴の中央の面に沿って下ろす。縁の近くで弦留めが宙に浮かないように
+    const along = (y) => (y < bridge ? archAt(0, y) : arched);
+    lift(hardwareFrom, neckFrom, (x, y) => along(y));
     // ネックとヘッドと弦。胴の中の裏側は動かさず、ヒールの下に段を作らない
-    b.shift(neckFrom, (y, z) => -arched * Math.max(Math.max(0, Math.min(1, (z + rim) / rim)), smooth((y - topY) / 0.05)), backFrom);
+    b.shift(neckFrom, (y, z) => -along(y) * Math.max(Math.max(0, Math.min(1, (z + rim) / rim)), smooth((y - topY) / 0.05)), backFrom);
   }
   if (floating) guardBracket(b, { area: guardArea, poly, wall: flare, under: front - 0.0015 + guardLift, rim, metal });
   // レスポールと ES-335 は、胴の下半分を表へ緩やかに厚くする。部品と弦も一緒に持ち上げる（裏は動かさない）
