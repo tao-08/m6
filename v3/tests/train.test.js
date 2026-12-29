@@ -1,0 +1,81 @@
+// node v3/tests/train.test.js — 電車の運転の走りと点数（assets/train.js）
+const assert = require('assert');
+const { LINE, create, step, limitAt, ahead, act } = require('../assets/train.js');
+
+// 手本の運転: 制限より少し下を保ち、減速度に合わせて止める
+function drive({ brakeAt = 0.6, ease = true } = {}) {
+  const s = create();
+  while (!s.done && s.t < 600) {
+    const left = LINE.stop - s.pos;
+    // 先の制限に間に合う速さ（km/h）
+    const limit = Math.min(limitAt(s.pos), ...LINE.limits.filter(([from]) => from > s.pos).map(([from, v]) => Math.sqrt((v / 3.6) ** 2 + 0.8 * (from - s.pos)) * 3.6)) - 3;
+    const need = s.v * s.v / (2 * Math.max(0.3, left - s.v * 0.4)); // 要る減速度
+    if (need > brakeAt || left < 30) s.notch = -Math.max(1, Math.min(8, Math.round(need / 0.14)));
+    else if (s.v * 3.6 > limit + 1) s.notch = -6;
+    else s.notch = s.v * 3.6 < limit - 2 ? 5 : 0;
+    if (ease && left < 2 && s.v < 1) s.notch = -2;
+    if (s.v === 0 && left > 5) s.notch = 1;
+    step(s, 0.02);
+  }
+  return s.done;
+}
+
+const good = drive();
+assert(good && !good.overrun, '手本の運転で到着できる');
+assert(Math.abs(good.error) < 3, `停止位置 ${good.error}`);
+assert(Math.abs(good.late) < 12, `時刻 ${good.late}`);
+assert(good.total >= 700, `点数 ${good.total}`);
+assert.strictEqual(good.penalty, 0);
+
+// 加速し続けると非常停止装置が働き、持ち点が尽きて打ち切り
+const through = create();
+let tripped = false;
+while (!through.done && through.t < 900) {
+  if (!through.ats) through.notch = 5;
+  step(through, 0.02);
+  tripped = tripped || through.ats;
+}
+assert(tripped, '非常停止装置が働く');
+assert.strictEqual(through.done.total, 0);
+assert(through.done.penalty > 0, '速度超過を数える');
+
+// 出発の合図より前の加速は減点で、動かない
+const door = create(2.5);
+door.notch = 5;
+step(door, 1);
+assert.strictEqual(door.pos, 0);
+assert.strictEqual(door.bonus, -20);
+
+// 喚呼は手前の範囲で 1 回だけ（今の区間では使わないので、ここで位置を入れる）
+LINE.checks.push(500);
+const call = create();
+assert.strictEqual(act(call, 'checks'), false);
+call.pos = LINE.checks[0] - 100;
+assert.strictEqual(ahead(call, 'checks'), LINE.checks[0]);
+assert.strictEqual(act(call, 'checks'), true);
+assert.strictEqual(act(call, 'checks'), false);
+assert.strictEqual(call.bonus, 10);
+
+// 手前で止まっただけでは終わらず、加速し直せる
+const short = create();
+short.notch = 3;
+while (short.pos < 100) step(short, 0.02);
+short.notch = -8;
+while (short.v > 0) step(short, 0.02);
+assert.strictEqual(short.done, null);
+
+// 画面側も読み込みで止まらない（宣言していない変数などを見つける。DOM は何でも受ける身代わり）
+const fs = require('node:fs');
+const fake = () => new Proxy(function () {}, {
+  get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : k === 'then' ? undefined : (k in t && k !== 'name' && k !== 'length' ? t[k] : (t[k] = fake()))),
+  apply: () => fake(),
+  construct: () => fake(),
+});
+const env = {
+  document: fake(), window: fake(), localStorage: fake(), screen: fake(), gameEnd: fake(),
+  trainView: () => ({ size() {}, draw() {} }), trainView3d: () => new Promise(() => {}), URL, requestAnimationFrame() {}, setTimeout() {},
+  ResizeObserver: class { constructor(cb) { cb(); } observe() {} },
+};
+new Function(...Object.keys(env), fs.readFileSync(`${__dirname}/../assets/train.js`, 'utf8'))(...Object.values(env));
+
+console.log('ok', JSON.stringify(good));
