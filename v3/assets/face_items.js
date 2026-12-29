@@ -1211,6 +1211,23 @@ const MAHOGANY = '#85381a';
 const BOARD_BINDS = { 2: '#f1e3bd', 5: '#f1e3bd', 6: '#f1e3bd', 7: '#f1e3bd', 8: '#f1e3bd', 12: '#ffffff' };
 const BOARD_BIND = 0.0018; // その幅（約2mm）
 const LP_BACKS = { 11: MAHOGANY, 12: '#7a0d18', 15: '#b0162a', [GOLD_TOP]: MAHOGANY }; // 表と裏で色が違う胴の、裏・側面・ネックの色。番号は gtColor。ほかは表と同じ色
+/** デフォルメの胴の表に描く木目の濃さ 0〜1。3 板目, 4 キルト, 5 バーズアイ。形は instrument_real.js の材質と合わせる */
+const FIGURES = {
+  3: (x, y) => {
+    const t = ((Math.hypot(x + 0.004 * noise2(y * 7, 1), (y + 0.32) * 0.1) + 0.006 * noise2(x * 25 + 9, y * 5 + 9)) * 80) % 1;
+    return smooth(Math.min(1, t / 0.8)) * (1 - smooth(Math.max(0, t - 0.85) / 0.15));
+  },
+  4: (x, y) => {
+    const [u, v] = [x * 42 + 1.3 * noise2(x * 25 + 5, y * 40 + 5), y * 62 + 1.3 * noise2(x * 25 + 15, y * 40 + 15)];
+    return 1 - smooth(Math.min(1, Math.abs(Math.sin(u * 1.57 + 0.8 * Math.sin(v * 1.57)) * Math.cos(v * 1.57)) / 0.75));
+  },
+  5: (x, y) => {
+    const [u, v] = [x * 55, y * 48];
+    const [i, j] = [Math.floor(u), Math.floor(v)];
+    const n = noise2(i * 7.3 + 100, j * 5.7 + 100);
+    return n < 0.4 ? 0 : 1 - smooth(Math.min(1, Math.max(0, Math.hypot(u - i - 0.25 - 0.5 * noise2(i * 3.1 + 50, j * 9.7 + 50), v - j - 0.2 - 0.6 * noise2(i * 9.1 + 70, j * 4.3 + 70)) - 0.1) / 0.22));
+  },
+};
 /** ネックの色。レスポール（リアル）は胴の裏も同じ色で、標準は胴の色に合わせる */
 export function neckColor(p, bass) {
   const pre = bass ? 'ba' : 'gt';
@@ -1338,7 +1355,7 @@ function heelOutline(points, { half, end }, flare) {
   }
   return null;
 }
-function backDetails(b, { pre, shapeIndex, poly, body, rim, front, neckHalf, color, metal, detail, contour, belly, tint, backEdge }) {
+function backDetails(b, { skin, pre, shapeIndex, poly, body, rim, front, neckHalf, color, metal, detail, contour, belly, tint, backEdge }) {
   const bay = SPRINGS[pre].includes(shapeIndex) ? springBay(body) : null;
   const z0 = -rim;
   const sunk = (x, y) => { // 穴の中は 1（胴の面まで削る）。まわりは 4mm でなだらかに
@@ -1355,7 +1372,7 @@ function backDetails(b, { pre, shapeIndex, poly, body, rim, front, neckHalf, col
     const carve = (x, y) => Math.max(contour ? belly(x, y) * flatHeel(x, y) : 0, sunk(x, y));
     const height = (x, y) => z0 - BACK_LAYER * (1 - carve(x, y));
     const paint = new THREE.Color(color);
-    topFace(b, backEdge, detail > 1 ? 0.004 : 0.012, height, (x, y) => (tint ? tint(x, y) : paint.clone()).multiplyScalar(1 - 0.15 * (contour ? belly(x, y) * flatHeel(x, y) : 0)), 'body', [detail > 1 ? 0.009 : 0.014, (x, y) => (contour && belly(x, y) > 0 && belly(x, y) < 0.16) || (bay && Math.hypot(Math.max(bay.x0 - x, 0, x - bay.x1), Math.max(bay.y0 - y, 0, y - bay.y1)) < 0.008 && sunk(x, y) < 1)]); // 削った面は少し暗く見える。削りの折れ目と穴の縁は細かくして、ぎざぎざを出さない
+    topFace(b, backEdge, detail > 1 ? 0.004 : 0.012, height, (x, y) => (tint ? tint(x, y) : paint.clone()).multiplyScalar(1 - 0.15 * (contour ? belly(x, y) * flatHeel(x, y) : 0)), skin, [detail > 1 ? 0.009 : 0.014, (x, y) => (contour && belly(x, y) > 0 && belly(x, y) < 0.16) || (bay && Math.hypot(Math.max(bay.x0 - x, 0, x - bay.x1), Math.max(bay.y0 - y, 0, y - bay.y1)) < 0.008 && sunk(x, y) < 1)]); // 削った面は少し暗く見える。削りの折れ目と穴の縁は細かくして、ぎざぎざを出さない
   }
   const flatBack = z0 - (contour || bay ? BACK_LAYER : 0);
   if (bolted) { // 4本ネジのプレート
@@ -1380,8 +1397,8 @@ function backDetails(b, { pre, shapeIndex, poly, body, rim, front, neckHalf, col
     // 穴の縁。高さの網目のぎざぎざを、まっすぐな枠で隠す
     const rimZ = z0 - BACK_LAYER + 0.0004;
     const long = bay.y1 - bay.y0;
-    for (const s of [-1, 1]) b.add(box(0.0055, long + 0.011, 0.0014, V(cx + s * (half + 0.0027), (bay.y0 + bay.y1) / 2, rimZ)), color, { finish: 'body' });
-    for (const y of [bay.y0 - 0.0027, bay.y1 + 0.0027]) b.add(box(half * 2, 0.0055, 0.0014, V(cx, y, rimZ)), color, { finish: 'body' });
+    for (const s of [-1, 1]) b.add(box(0.0055, long + 0.011, 0.0014, V(cx + s * (half + 0.0027), (bay.y0 + bay.y1) / 2, rimZ)), color, { finish: skin });
+    for (const y of [bay.y0 - 0.0027, bay.y1 + 0.0027]) b.add(box(half * 2, 0.0055, 0.0014, V(cx, y, rimZ)), color, { finish: skin });
     b.add(box(half * 2 - 0.002, long - 0.002, 0.0008, V(cx, (bay.y0 + bay.y1) / 2, floor)), '#a8703f'); // 塗っていない木
     const z = z0 - 0.0032;
     const steel = '#c3c7c6';
@@ -1415,7 +1432,7 @@ function backDetails(b, { pre, shapeIndex, poly, body, rim, front, neckHalf, col
  * リアルの胴の外側。輪郭に沿った輪を前から後ろへ並べ、法線をなめらかにして、丸い縁と側面を作る。
  * belly（腹の削り）がある形は、裏を内側へ丸く盛り上げ、その内側の面は backDetails が張る。戻り値はその外周
  */
-function shell(b, outlinePoints, { flare, thick, depth, rim, drop, segments, color, belly, backColor, heel }) {
+function shell(b, outlinePoints, { finish = 'body', flare, thick, depth, rim, drop, segments, color, belly, backColor, heel }) {
   const pts = outlinePoints.filter((p, i) => p.distanceTo(outlinePoints[(i + outlinePoints.length - 1) % outlinePoints.length]) > 1e-5);
   if (THREE.ShapeUtils.isClockWise(pts)) pts.reverse();
   const n = pts.length;
@@ -1470,7 +1487,7 @@ function shell(b, outlinePoints, { flare, thick, depth, rim, drop, segments, col
     g.setIndex(list);
     if (normals) g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
     else g.computeVertexNormals();
-    b.add(g, '#ffffff', { vertex: (i) => hues[i], finish: 'body' });
+    b.add(g, '#ffffff', { vertex: (i) => hues[i], finish });
   };
   make(position, colors, index, normal);
   // 表と裏の面。縁の丸みとは頂点を分けて、境の折れ目を残す
@@ -1622,6 +1639,11 @@ function stringed(p, bass, detail = 1) {
   // レスポール（リアル）: サンバーストとゴールドトップは、裏・側面・ネックがマホガニー
   const lp = p.real && !bass && p.gtShape === LES_PAUL;
   const chosenNeck = FaceParts.NECK_COLORS[p[`${pre}Wood`]]; // 自分で選んだネックの色
+  // 木目。リアルは材質が描くので、種類と濃さの番号を質感の名前に付ける。デフォルメは胴の表の頂点の色で描く
+  const grain = p[`${pre}Grain`];
+  const grainDepth = p[`${pre}GrainDepth`] ?? 1;
+  const faceSkin = p.real && grain ? `body:${grain}-${grainDepth}` : 'body'; // 胴の表
+  const woodSkin = (finish) => (p.real && FaceParts.WOOD_GRAINS.includes(grain) ? `${finish}:${grain}-${grainDepth}` : finish); // 胴の裏と側面・ネック
   const backWood = lp && (chosenNeck || LP_BACKS[index]);
   const edgeColor = backWood ? backWood : BURSTS[index] ? BURSTS[index][0][1] : body.curves?.sideShade ? darker(color, 0.22) : color;
   const flare = body.chamfer?.[0] || (sculpted ? 0.0065 : thick) * (body.curves ? 0.6 : 1); // 面取りが外へ広がる幅。丸みを深くしても幅は広げない
@@ -1658,36 +1680,37 @@ function stringed(p, bass, detail = 1) {
     const belly = !shaped ? null : heel ? (x, y) => carve.belly(x, y) * heel.flat(x, y) : carve.belly;
     const around = heel ? heel.back.map((v) => [v.x, v.y]) : poly;
     if (tint) backTint = (x, y) => burstAt(x, y, around);
-    backEdge = shell(b, heel?.back || points, { flare, thick, depth, rim, drop, segments: detail, color: edgeColor, belly, backColor: backTint, heel });
+    backEdge = shell(b, heel?.back || points, { finish: woodSkin('body'), flare, thick, depth, rim, drop, segments: detail, color: edgeColor, belly, backColor: backTint, heel });
   } else b.add(new THREE.ExtrudeGeometry(bodyShape(body), { depth, bevelEnabled: true, bevelSize: flare, bevelThickness: thick, bevelSegments: detail, curveSegments: curve }).translate(0, 0, -depth / 2), edgeColor, { finish: 'body' });
   // フチ: 0 = なし, 1 = 白, 2 = クリーム（もとからフチのある形はその色）, 3 = 黒
   // 胴の一番外側から始め、表の面は inner だけ内側まで。ピックガードなどの部品より下に置く
   const bind = p[`${pre}Bind`];
   const inner = bindWidth;
   const bindColor = [null, '#ffffff', body.binding?.[0] || '#f1e3bd', '#1b1b20'][bind];
-  const grain = p[`${pre}Grain`];
-  const natural = p[`${pre}Natural`];
+  const drawn = p.real ? 0 : grain; // 頂点の色で描く木目
   /** 胴の表の色。縁から中央へなめらかに変え、杢目は横じま、ナチュラルは縦に流れる木目を描く */
   const tone = new THREE.Color();
   const woodTint = new THREE.Color('#7c5636');
   // 白やクリームのような明るい胴は、しまを弱くする
   const paint = new THREE.Color(color).convertLinearToSRGB();
-  const strength = 0.299 * paint.r + 0.587 * paint.g + 0.114 * paint.b > 0.75 ? 0.25 : 1;
+  const pale = 0.299 * paint.r + 0.587 * paint.g + 0.114 * paint.b > 0.75;
+  const deep = FaceParts.GRAIN_DEPTHS[grainDepth];
+  const strength = pale ? 0.25 : 1;
   const rows = detail > 1 ? 96 : 40; // 1m あたりのしまの数。引いた部屋は網目が粗いので、太く少なく
   const cols = detail > 1 ? 120 : 52; // ナチュラル木目の縦すじの数
   const surfaceColor = (x, y) => {
     if (bursts) tone.copy(burstAt(x, y));
     else tone.set(color);
-    if (grain) {
+    if (drawn === 1) {
       // 中央の継ぎ目で鏡写しの、少し波打つ細い横じま。長さと濃さは1本ずつ変える。色相は変えず、明るさだけ
       const side = Math.abs(x);
       const flow = y - side * 0.2 + 0.0025 * Math.sin(side * 55 + y * 23);
       const phase = flow * rows + (noise2(side * 24, flow * rows * 0.45) - 0.5) * 1.4;
       const wave = Math.sin(phase * PI * 2);
-      const depth = strength * (0.12 + 0.88 * smooth((noise2(side * 38 + 3, Math.floor(phase) * 7.31) - 0.2) * 2));
+      const depth = deep * strength * (0.12 + 0.88 * smooth((noise2(side * 38 + 3, Math.floor(phase) * 7.31) - 0.2) * 2));
       tone.multiplyScalar(1 + depth * Math.sign(wave) * Math.abs(wave) ** 0.7 * (wave > 0 ? 0.6 : 0.8));
     }
-    if (natural) {
+    if (drawn === 2) {
       // 縦方向に流れるアッシュ系の木目（ゆるい年輪のうねり＋細かい導管の筋）
       const side = x + 0.011; // 中央から少しずらして自然な板取りに
       const drift = 0.011 * Math.sin(y * 13 + side * 9) + 0.005 * (noise2(side * 16 + 4, y * 10 + 1) - 0.5);
@@ -1696,17 +1719,19 @@ function stringed(p, bass, detail = 1) {
       const fine = Math.pow(0.5 + 0.5 * Math.sin((side + drift * 0.7) * cols * 2.15 + noise2(side * 42, y * 18) * 1.6), 2.4);
       const band = 0.5 + 0.5 * Math.sin(y * 6.5 + Math.abs(side) * 26);
       const vein = (ring * 0.45 + fine * 0.4 + band * 0.15) * (0.55 + 0.45 * noise2(Math.floor(u) * 3.17, y * 12));
-      const amt = (0.06 + 0.22 * smooth((vein - 0.22) * 1.45)) * (strength < 0.5 ? 0.45 : 1);
-      tone.lerp(woodTint, amt);
+      const amt = (0.06 + 0.22 * smooth((vein - 0.22) * 1.45)) * (pale ? 0.45 : 1);
+      tone.lerp(woodTint, amt * deep);
     }
+    if (drawn > 2) tone.lerp(woodTint, Math.min(0.9, (pale ? 0.3 : 0.5) * deep * FIGURES[drawn](x, y)));
     return tone.clone();
   };
   const plainHeight = body.arch ? (x, y) => rim + 0.001 + 0.004 * smooth((toEdge(poly, x, y) - inner) / 0.07) : () => rim + 0.001;
   const height = drop ? (x, y) => plainHeight(x, y) - drop(x, y) : plainHeight;
+  // 網目の [横, 縦]。木目の細かい向きだけ細かくする
   const fineness = detail > 1
-    ? (natural && grain ? [0.0038, 0.0038] : natural ? [0.0038, 0.01] : grain ? [0.01, 0.0034] : 0.0075)
-    : (natural && grain ? [0.0085, 0.0085] : natural ? [0.0085, 0.018] : grain ? [0.018, 0.008] : 0.015);
-  if (bursts || grain || natural || body.arch || body.curves?.sideShade || drop) topFace(b, poly, fineness, height, surfaceColor, 'body', drop && !bursts && !grain && !natural && !body.curves?.sideShade ? [0.02, (x, y) => Math.abs(carve.crease(x, y) - 0.007) < 0.012] : null);
+    ? [0.0075, [0.01, 0.0034], [0.0038, 0.01], [0.0038, 0.008], [0.005, 0.005], [0.0038, 0.0038]][drawn]
+    : [0.015, [0.018, 0.008], [0.0085, 0.018], [0.0085, 0.014], [0.0095, 0.0095], [0.0085, 0.0085]][drawn];
+  if (bursts || grain || body.arch || body.curves?.sideShade || drop) topFace(b, poly, fineness, height, surfaceColor, faceSkin, drop && !bursts && !drawn && !body.curves?.sideShade ? [0.02, (x, y) => Math.abs(carve.crease(x, y) - 0.007) < 0.012] : null);
   if (bind) {
     const points = bodyShape(body).getPoints(curve);
     b.add(band(points.map((v) => [v.x, v.y]), inner, rim + 0.0025), bindColor, { finish: 'body' });
@@ -2075,16 +2100,16 @@ function stringed(p, bass, detail = 1) {
   const joint = lp ? Math.max(...[-0.015, 0, 0.015].flatMap((x) => spans(poly, 0, x).slice(-1))) : 0; // 胴がネックの付け根で一番上まで来る高さ
   const neckFrom = b.size();
   const neckWood = neckColor(p, bass);
-  const neckFinish = lp || (chosenNeck && !WOOD_HEX.has(chosenNeck)) ? 'body' : 'wood';
+  const neckFinish = woodSkin(lp || (chosenNeck && !WOOD_HEX.has(chosenNeck)) ? 'body' : 'wood');
   const headColor = [neckWood, color, '#1f1c22', neckWood][p[`${pre}Head`]];
   const own = body.headShape || (body.curves?.head ? body.curves : null);
   const headIsBody = own?.headColor === 'body' || p[`${pre}Head`] === 1;
   const headBursts = headIsBody && bursts ? bursts : null;
   const headHex = own?.headColor === 'body' ? color : (own?.woodColor && !p[`${pre}Head`]) ? own.woodColor : headColor; // ヘッドの色
   const headEdge = headBursts ? headBursts[0][1] : headHex; // ヘッドの縁とナットの先の色。サンバーストは縁の色
-  const headFinish = headIsBody || (headHex === neckWood && neckFinish === 'body') ? 'body' : null; // 黒のヘッドは、ナットの先の斜面だけが光って見えないように艶を抑える
+  const headFinish = headIsBody ? 'body' : headHex === neckWood ? neckFinish : null; // 黒のヘッドは、ナットの先の斜面だけが光って見えないように艶を抑える
   const headFace = p.real && (lp || headEdge !== neckWood) && { edge: headEdge, finish: headFinish }; // ヘッドは表だけを塗り、横と裏はネックと同じ色（リアル）
-  const headBack = p.real && neckFinish === 'body' ? 'body' : headFace ? 'wood' : headIsBody ? 'body' : null; // その横と裏の質感
+  const headBack = p.real ? neckFinish : headIsBody ? 'body' : null; // その横と裏の質感
   const board = [MAPLE, ROSE, '#ebd2a7', '#5a4a42'][p[`${pre}Neck`]] || MAPLE;
   const strings = bass ? body.strings || 4 : 6;
   const width = real ? real.neck[0] * unit : strings === 5 ? 0.064 : 0.052;
@@ -2222,7 +2247,7 @@ function stringed(p, bass, detail = 1) {
     };
     b.shift(neckFrom, lean);
   }
-  if (p.real) backDetails(b, { pre, shapeIndex: p[`${pre}Shape`], poly, body, rim, front, neckHalf: heelHalf ?? (real ? real.neck[1] * unit : width) / 2, color: edgeColor, metal, detail, contour: shaped, belly: carve?.belly, tint: backTint, backEdge });
+  if (p.real) backDetails(b, { skin: woodSkin('body'), pre, shapeIndex: p[`${pre}Shape`], poly, body, rim, front, neckHalf: heelHalf ?? (real ? real.neck[1] * unit : width) / 2, color: edgeColor, metal, detail, contour: shaped, belly: carve?.belly, tint: backTint, backEdge });
   if (lp) lesPaulBack(b, { poly, body, rim, neckHalf: neckAt(joint) / 2, metal });
   const m = meshOf(b);
   const scale = bass ? BASS_SCALE : 1;

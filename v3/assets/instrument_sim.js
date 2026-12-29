@@ -11,7 +11,7 @@ import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
 import {
   INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
-  METALS, GUARD_SHAPE_NAMES, NECK_SWATCHES, NECK_NAMES, neckChoices, headChoices,
+  METALS, GUARD_SHAPE_NAMES, NECK_SWATCHES, NECK_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES,
   BIND_SWATCHES, BIND_NAMES, KB_STAND_NAMES,
   instrumentColorSwatches, instrumentColorOrder,
 } from './face_instrument_meta.js';
@@ -273,8 +273,8 @@ function randomize() {
     [`${pre}Wood`]: Math.random() < 0.3 ? pick(`${pre}Wood`) : 0,
     [`${pre}Bind`]: pick(`${pre}Bind`),
     [`${pre}Metal`]: pick(`${pre}Metal`),
-    [`${pre}Grain`]: pick(`${pre}Grain`),
-    [`${pre}Natural`]: pick(`${pre}Natural`),
+    [`${pre}Grain`]: Math.random() < 0.5 ? pick(`${pre}Grain`) : 0,
+    [`${pre}GrainDepth`]: pick(`${pre}GrainDepth`),
     [`${pre}Line`]: pick(`${pre}Line`),
     [`${pre}FHole`]: pick(`${pre}FHole`),
   };
@@ -482,10 +482,10 @@ function swatchGroup(title, key, list, names, order = null) {
   );
 }
 
-function chipGroup(title, key, names) {
+function chipGroup(title, key, names, order = null) {
   const [min, max] = FaceParts.FIELDS[key];
   const buttons = [];
-  for (let i = min; i <= max; i++) {
+  for (const i of order || Array.from({ length: max - min + 1 }, (_, n) => min + n)) {
     if (isHidden(key, i) || !names[i]) continue;
     buttons.push(el('button', {
       type: 'button',
@@ -531,8 +531,6 @@ function renderPanel() {
     return;
   }
   const toggles = [
-    ['Grain', '杢目'],
-    ['Natural', 'ナチュラル'],
     ['Line', 'ライン'],
     ['FHole', 'f字孔'],
     ...(pre === 'gt' ? [['Arm', parts.gtShape === 12 ? 'ビグスビー' : 'アーム']] : []),
@@ -556,6 +554,8 @@ function renderPanel() {
   panelEl.replaceChildren(
     shapeGroup('シェイプ', `${pre}Shape`),
     swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length, true)),
+    chipGroup('木目', `${pre}Grain`, GRAIN_NAMES, GRAIN_ORDER),
+    ...(parts[`${pre}Grain`] ? [chipGroup('木目の濃さ', `${pre}GrainDepth`, GRAIN_DEPTH_NAMES)] : []),
     chipGroup('ピックガード', `${pre}Guard`, pre === 'ba' && FaceParts.FULL_GUARD.includes(parts.baShape) ? ['なし', '', 'あり'] : GUARD_SHAPE_NAMES),
     swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),
     swatchGroup('指板', `${pre}Neck`, NECK_SWATCHES, NECK_NAMES),

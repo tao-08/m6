@@ -89,6 +89,21 @@ const cherry = new THREE.Color(FaceParts.NECK_COLORS[7]).getHexString();
 assert.ok(behind(7).has(cherry) && !behind(0).has(cherry), 'レスポールの裏の色が変わらない');
 count++;
 console.log('  ok   ネックの色を選べる');
+// 木目: 種類と濃さで変わる。リアルの虎杢・キルト・バーズアイは胴の表だけ、ナチュラルと板目は裏とネックにも出る
+{
+  const look = (o) => { const { position, color } = createGuitar(FaceParts.normalize(o), 1).geometry.attributes; return position.count + color.array.join(); };
+  assert.equal(new Set([...[0, 1, 2, 3, 4, 5].map((gtGrain) => look({ gtGrain })), ...[0, 2].map((gtGrainDepth) => look({ gtGrain: 3, gtGrainDepth }))]).size, 8, '木目が変わらない');
+  assert.equal(FaceParts.normalize({ gtNatural: 1 }).gtGrain, 2, '前のナチュラルを引き継がない');
+  assert.equal(FaceParts.normalize({ gtNatural: 1, gtGrain: 1 }).gtGrain, 1);
+  for (const gtGrain of [1, 2, 3, 4, 5]) {
+    const { finishes } = createGuitar({ ...FaceParts.normalize({ gtGrain }), real: true }, 1).geometry.userData;
+    assert.ok(finishes.includes(`body:${gtGrain}-1`), `木目 ${gtGrain}: 胴の表に出ない`);
+    assert.equal(finishes.includes(`wood:${gtGrain}-1`), [2, 3].includes(gtGrain), `木目 ${gtGrain}: ネックの木目が違う`);
+    assert.equal(finishes.includes('body'), ![2, 3].includes(gtGrain), `木目 ${gtGrain}: 胴の裏の木目が違う`);
+  }
+}
+count++;
+console.log('  ok   木目の種類と濃さを選べる');
 // ネジは楽器シミュレーターだけの項目。保存した見た目からは出ない
 const jm = { gtShape: 3, gtGuard: 1 };
 const size = (p) => createGuitar(p, 2).geometry.attributes.position.count;

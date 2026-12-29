@@ -30,6 +30,7 @@ const FACE_F_HOLES = ['gtShape' => [0, 1, 2, 5, 9, 12], 'baShape' => [0, 1]];
 const FACE_F_HOLE_GT = [5, 12];
 // ピックガードが「なし」と「あり」だけの baShape。小（1）と斜め（3）は「あり」（2）にそろえる。assets/face_parts.js と同じにする（tests/face.php が確かめる）
 const FACE_FULL_GUARD = [0, 1];
+const FACE_NATURAL_GRAIN = 2; // gtGrain・baGrain の「ナチュラル」
 // まだ描き直していない形。保存できない。assets/face_parts.js の HIDDEN_SHAPES と同じにする（tests/face.php が確かめる）
 const FACE_HIDDEN = ['gtShape' => [4], 'baShape' => [3, 4, 5]];
 
@@ -48,10 +49,10 @@ const FACE_FIELDS = [
     'top' => [0, 27, 0], 'topColor' => [0, 11, 5], 'bottom' => [0, 12, 0], 'bottomColor' => [0, 11, 4],
     'shoe' => [0, 7, 0], 'shoeColor' => [0, 11, 0], 'hat' => [0, 7, 0], 'hatColor' => [0, 12, 3], 'like1' => [0, 19, 0], 'like2' => [0, 19, 0], 'like3' => [0, 19, 0],
     'gtShape' => [0, 12, 0], 'gtColor' => [0, 20, 3], 'gtGuard' => [0, 3, 2], 'gtGuardColor' => [0, 15, 2],
-    'gtNeck' => [0, 3, 0], 'gtHead' => [0, 3, 0], 'gtWood' => [0, 8, 0], 'gtGrain' => [0, 1, 0], 'gtNatural' => [0, 1, 0], 'gtArm' => [0, 1, 0],
+    'gtNeck' => [0, 3, 0], 'gtHead' => [0, 3, 0], 'gtWood' => [0, 8, 0], 'gtGrain' => [0, 5, 0], 'gtGrainDepth' => [0, 2, 1], 'gtArm' => [0, 1, 0],
     'gtLine' => [0, 1, 0], 'gtMetal' => [0, 2, 0], 'gtBind' => [0, 3, 0], 'gtFHole' => [0, 1, 0], 'baShape' => [0, 7, 0], 'baColor' => [0, 19, 4],
     'baGuard' => [0, 3, 2], 'baGuardColor' => [0, 15, 1], 'baNeck' => [0, 3, 1], 'baHead' => [0, 2, 0], 'baWood' => [0, 8, 0],
-    'baGrain' => [0, 1, 0], 'baNatural' => [0, 1, 0], 'baLine' => [0, 1, 0], 'baMetal' => [0, 2, 0], 'baBind' => [0, 3, 0], 'baFHole' => [0, 1, 0], 'kbShape' => [0, 2, 0],
+    'baGrain' => [0, 5, 0], 'baGrainDepth' => [0, 2, 1], 'baLine' => [0, 1, 0], 'baMetal' => [0, 2, 0], 'baBind' => [0, 3, 0], 'baFHole' => [0, 1, 0], 'kbShape' => [0, 2, 0],
     'kbColor' => [0, 11, 0], 'kbPanel' => [0, 11, 0], 'kbStand' => [0, 2, 0],
 ];
 
@@ -91,6 +92,10 @@ function face_parts_clean(mixed $in, bool $stored = false): ?array
     foreach (['gt' => FACE_BINDS_GT, 'ba' => FACE_BINDS_BA] as $pre => $binds) {
         if (!array_key_exists("{$pre}Bind", $in)) {
             $out["{$pre}Bind"] = $binds[$out["{$pre}Shape"]] ?? 0;
+        }
+        // 木目が1つの項目になる前の「ナチュラル」を引き継ぐ（face_parts.js の normalize と同じ）
+        if (($in["{$pre}Natural"] ?? 0) === 1 && $out["{$pre}Grain"] === 0) {
+            $out["{$pre}Grain"] = FACE_NATURAL_GRAIN;
         }
     }
     if (in_array($out['baShape'], FACE_FULL_GUARD, true) && $out['baGuard'] !== 0) {

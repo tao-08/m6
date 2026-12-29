@@ -24,6 +24,9 @@ export const METALS = [['#c3c8d2', '銀'], ['#d2ab4c', '金'], ['#55565f', '黒'
 export const GUARD_SHAPE_NAMES = ['なし', '小', '大', '斜め'];
 export const NECK_SWATCHES = ['#d9ae72', '#4f332a', '#ebd2a7', '#5a4a42'];
 export const NECK_NAMES = ['明るい木', '濃い木', '薄い木', 'グレーブラウン'];
+export const GRAIN_NAMES = ['なし', '虎杢', 'ナチュラル', '板目', 'キルト', 'バーズアイ'];
+export const GRAIN_ORDER = [0, 2, 3, 1, 4, 5]; // 裏とネックにも出るものを先に並べる
+export const GRAIN_DEPTH_NAMES = ['薄め', '標準', '濃いめ'];
 /*
  * ネックとヘッドの選択肢（{ list 見本, names, order }）。neck = 今のネックの色
  * 標準が木（レスポールのリアル以外）のときは、標準とメイプルが同じ色なので1つにまとめる
