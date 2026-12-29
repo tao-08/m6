@@ -74,6 +74,7 @@ let toonLights = null;
 let realLook = null; // 初めてリアルにしたときに作る
 let stickers = null;
 let dressToon = null; // デフォルメに柄とステッカーの材質を付ける
+let dressThumb = null; // 見本用。ステッカーは写さない
 const orbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
 const baseOrbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
 const target = new THREE.Vector3(); // カメラが見ている点。移動すると楽器の中心からずれる
@@ -112,6 +113,9 @@ function initThree() {
   scene.add(holder);
   stickers = createStickers(render, JSON.parse(root.dataset.stickers || '[]'), saveFavoriteStickers);
   dressToon = toonSkins(paint, stickers.uniforms);
+  const none = { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) };
+  none.value.needsUpdate = true;
+  dressThumb = toonSkins(paint, { front: none, back: none });
   resize();
   return true;
 }
@@ -245,11 +249,23 @@ let thumbTimer = 0;
 function thumbImg(id, draw) {
   const img = el('img', { src: thumbsCache.get(id) || BLANK, alt: '' });
   if (renderer && !thumbsCache.has(id)) {
-    thumbJobs.push({ id, draw, img });
-    thumbTimer ||= setTimeout(drawThumbs, 30);
+    thumbWaiting.set(img, { id, draw, img });
+    thumbSeen.observe(img);
   }
   return img;
 }
+
+// 画面に近づいた見本から描く
+const thumbWaiting = new Map();
+const thumbSeen = new IntersectionObserver((entries) => {
+  for (const { isIntersecting, target: img } of entries) {
+    if (!isIntersecting) continue;
+    thumbSeen.unobserve(img);
+    thumbJobs.push(thumbWaiting.get(img));
+    thumbWaiting.delete(img);
+  }
+  if (thumbJobs.length) thumbTimer ||= setTimeout(drawThumbs, 30);
+}, { rootMargin: '200px' });
 
 function drawThumbs() {
   const start = performance.now();
@@ -274,8 +290,7 @@ function shapeThumb(kind, shape) {
 }
 
 /** 木目の見本。今の色で塗った板に描く。黒や白では柄が見えないので木の色にする */
-function grainThumb(key, val) {
-  const depth = parts[`${key}Depth`];
+function grainThumb(key, val, depth = parts[`${key}Depth`]) {
   const own = new THREE.Color(FaceParts.INSTRUMENT_COLORS[parts[`${instrument}Color`]]);
   const { r, g, b } = own.clone().convertLinearToSRGB();
   const bright = 0.299 * r + 0.587 * g + 0.114 * b;
@@ -289,7 +304,7 @@ function drawGrain(val, depth, color) {
   geometry.addGroup(0, 6, 0);
   geometry.userData.finishes = [`body:${val}-${depth}-0`];
   const board = new THREE.Mesh(geometry);
-  dressToon(board);
+  dressThumb(board);
   const scene = new THREE.Scene().add(new THREE.HemisphereLight('#ffffff', '#b8b4c8', 1.2), board);
   const light = new THREE.DirectionalLight('#fffaf0', 1.3);
   light.position.set(1.5, 1.8, 2.5);
@@ -298,6 +313,49 @@ function drawGrain(val, depth, color) {
   camera.position.z = 0.1 / Math.tan(THREE.MathUtils.degToRad(10));
   const url = shoot(scene, camera, 256);
   geometry.dispose();
+  return url;
+}
+
+/*
+ * 選択肢の見本。ノーマル仕様に、見え方が変わる今の項目だけを足して、その選択肢を付けた姿を描く
+ * （ほかの項目を変えても描き直さない）。focus = 寄る所 [spots の名前, 写す幅(m), ピックアップの位置 | 高さのずれ]
+ */
+const THUMB_KEYS = {
+  Age: ['Color', 'Grain', 'GrainDepth', 'GrainBody', 'Metallic', 'Guard', 'GuardColor', 'Metal'],
+  Inlay: ['Neck', 'InlayColor'],
+  Guard: ['Color', 'GuardColor', 'Metal'],
+  Arm: ['Color', 'Guard', 'GuardColor', 'Metal'],
+  Pu: ['Color', 'Guard', 'GuardColor', 'Metal', 'PuColor', 'PuRing'],
+};
+
+function optionThumb(key, val, focus) {
+  const pre = instrument;
+  const name = key.slice(2);
+  const own = THUMB_KEYS[name.startsWith('Pu') ? 'Pu' : name];
+  const changes = Object.fromEntries(own.map((n) => [pre + n, parts[pre + n]]).filter(([, v]) => v !== undefined));
+  if (name === 'PuColor' || name === 'PuRing') for (const n of ['PuF', 'PuC', 'PuR']) if (parts[pre + n] !== undefined) changes[pre + n] = parts[pre + n];
+  const p = FaceParts.normalize({ ...standardParts(pre, parts[`${pre}Shape`]), ...changes, [key]: val });
+  return thumbImg(`option:${focus}:${JSON.stringify(Object.entries(p).filter(([k]) => k.startsWith(pre)))}`, () => closeup(pre, p, focus));
+}
+
+/** 楽器の一部を正面から写す */
+function closeup(kind, p, [spot, width, at = 0]) {
+  if (!renderer) return null;
+  // 細かさは写す所で変える（ブリッジの部品は 3 でないと描かれない。全身と指板は粗くてよく、速い）。
+  // 指板はリアルの形で作る（デフォルメはフレットが少なく、インレイに重なる）
+  const obj = buildInstrument(kind, { ...p, skins: true, real: spot === 'neck' }, { bridge: 3, pickups: 2 }[spot] || 1);
+  dressThumb(obj);
+  const mesh = obj.children[0];
+  const { spots } = mesh.userData;
+  const y = spot === 'pickups' ? spots.pickups[at] : spots[spot] + at;
+  const center = obj.position.clone().add(mesh.position).add(new THREE.Vector3(0, y, 0));
+  const half = width / 2;
+  const camera = new THREE.OrthographicCamera(-half, half, half, -half, 0.05, 5);
+  const lights = toonLights.clone(); // デフォルメの本体と同じ照明（リアルを見ている間は本体の分を消している）
+  lights.visible = true;
+  camera.position.set(center.x, center.y, 1);
+  const url = shoot(new THREE.Scene().add(lights, obj), camera, 192);
+  Items.disposeItem(obj);
   return url;
 }
 
@@ -766,28 +824,13 @@ function partToggle(key, label) {
   return el('label', { class: 'isim-toggle' }, input, el('span', { text: label }));
 }
 
-function chipGroup(title, key, names, order = null) {
-  const [min, max] = FaceParts.FIELDS[key];
-  const buttons = [];
-  for (const i of order || Array.from({ length: max - min + 1 }, (_, n) => min + n)) {
-    if (isHidden(key, i) || !names[i]) continue;
-    buttons.push(el('button', {
-      type: 'button',
-      class: 'isim-chip',
-      'aria-pressed': String(parts[key] === i),
-      text: names[i],
-      on: { click: () => setParts({ [key]: i }) },
-    }));
-  }
-  return el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: title }), el('div', { class: 'isim-chips' }, ...buttons));
-}
-
 /** 見本の絵と名前で選ぶ。imgOf(番号) = 見本の <img> */
 function thumbGroup(title, key, names, imgOf, order = null) {
   const [min, max] = FaceParts.FIELDS[key];
   const buttons = [];
   for (const i of order || Array.from({ length: max - min + 1 }, (_, n) => min + n)) {
     if (isHidden(key, i)) continue;
+    if (names[i] === '') continue; // 形に無い選択肢
     const name = names[i] || `#${i + 1}`;
     buttons.push(el('button', {
       type: 'button',
@@ -810,27 +853,38 @@ const BASS_TONE_NAMES = ['標準', '金属カバー', '黒', '', '白', 'クリ�
 const BASS_EMPTY = { baPuF: [2], baPuR: [0] };
 function bassPickupGroups() {
   if (!FaceParts.PICKUP_SHAPES_BA.includes(parts.baShape)) return [];
-  const groups = [['フロント', 'baPuF'], ['リア', 'baPuR']].map(([label, key]) => chipGroup(
+  const groups = [['フロント', 'baPuF', 0], ['リア', 'baPuR', 1]].map(([label, key, at]) => optionGroup(
     `${label}ピックアップ`, key,
     BASS_EMPTY[key].includes(parts.baShape) ? BASS_PICKUP_NAMES.map((name, i) => (i === 0 ? 'なし' : i === 1 ? '' : name)) : BASS_PICKUP_NAMES,
+    ['pickups', 0.12, at],
   ));
-  if (parts.baPuF > 1 || parts.baPuR > 1) groups.push(chipGroup('ピックアップの色', 'baPuColor', BASS_TONE_NAMES));
+  if (parts.baPuF > 1 || parts.baPuR > 1) groups.push(optionGroup('ピックアップの色', 'baPuColor', BASS_TONE_NAMES, ['pickups', 0.12, parts.baPuR > 1 ? 1 : 0]));
   return groups;
 }
 /** 位置ごとの種類。選べる形だけ出す */
 function pickupGroups() {
   if (instrument === 'ba') return bassPickupGroups();
   if (instrument !== 'gt') return [];
-  const base = FaceParts.hasPickupRing(parts) ? [chipGroup('ピックアップの土台', 'gtPuRing', PICKUP_BASE_NAMES, PICKUP_BASE_ORDER)] : [];
+  // 色と土台の見本は、選んだピックアップのある位置（無ければリア）を写す
+  const shown = [2, 0, 1].find((i) => [parts.gtPuF, parts.gtPuC, parts.gtPuR][i] > 1) ?? 2;
+  const base = FaceParts.hasPickupRing(parts) ? [optionGroup('ピックアップの土台', 'gtPuRing', PICKUP_BASE_NAMES, ['pickups', 0.12, shown], PICKUP_BASE_ORDER)] : [];
   if (!FaceParts.PICKUP_SHAPES.includes(parts.gtShape)) return base;
   // センターが元からあるのはストラトだけ。ほかは「標準」と「なし」が同じ見た目なので「なし」にまとめる
   const noCenter = parts.gtShape !== 0;
-  const groups = [['フロント', 'gtPuF'], ['センター', 'gtPuC'], ['リア', 'gtPuR']].map(([label, key]) => chipGroup(
+  const groups = [['フロント', 'gtPuF'], ['センター', 'gtPuC'], ['リア', 'gtPuR']].map(([label, key], at) => optionGroup(
     `${label}ピックアップ`, key,
     key === 'gtPuC' && noCenter ? PICKUP_NAMES.map((name, i) => (i === 0 ? 'なし' : i === 1 ? '' : name)) : PICKUP_NAMES,
+    ['pickups', 0.12, at],
   ));
-  if ([parts.gtPuF, parts.gtPuC, parts.gtPuR].some((v) => v > 1)) groups.push(chipGroup('ピックアップの色', 'gtPuColor', PICKUP_TONE_NAMES));
+  if ([parts.gtPuF, parts.gtPuC, parts.gtPuR].some((v) => v > 1)) groups.push(optionGroup('ピックアップの色', 'gtPuColor', PICKUP_TONE_NAMES, ['pickups', 0.12, shown]));
   return [...groups, ...base];
+}
+
+/** 寄った見本で選ぶ欄。小さめに並べる */
+function optionGroup(title, key, names, focus, order = null) {
+  const group = thumbGroup(title, key, names, (i) => optionThumb(key, i, focus), order);
+  group.classList.add('isim-small');
+  return group;
 }
 
 const shapeGroup = (title, key) => thumbGroup(title, key, SHAPE_NAMES[instrument], (i) => shapeThumb(instrument, i));
@@ -846,6 +900,8 @@ function shapeSection(key) {
 
 function renderPanel() {
   markFavorite();
+  thumbSeen.disconnect(); // 作り直す前の欄の順番待ちは捨てる
+  thumbWaiting.clear();
   const pre = instrument;
   const colorList = (key) => FaceParts.INSTRUMENT_COLORS.slice(0, FaceParts.FIELDS[key][1] + 1);
   renderSections();
@@ -854,17 +910,20 @@ function renderPanel() {
       shapeSection('kbShape'),
       swatchGroup('色', 'kbColor', colorList('kbColor'), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList('kbColor').length)),
       swatchGroup('パネル', 'kbPanel', colorList('kbPanel'), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList('kbPanel').length)),
-      chipGroup('スタンド', 'kbStand', KB_STAND_NAMES),
+      thumbGroup('スタンド', 'kbStand', KB_STAND_NAMES, (i) => {
+        const p = { ...parts, kbStand: i };
+        return thumbImg(`stand:${p.kbShape}:${p.kbColor}:${p.kbPanel}:${i}`, () => snapshot('kb', p));
+      }),
     );
     return;
   }
-  const groups = { shape: shapeSections, body: bodySections, neck: neckSections, parts: partSections, sticker: () => [stickerGroup()] };
+  const groups = { shape: shapeSections, body: bodySections, neck: neckSections, parts: partSections, pickup: pickupGroups, sticker: () => [stickerGroup()] };
   panelEl.replaceChildren(...groups[section](pre, colorList));
 }
 
 /* ----- 設定のタブ ----- */
 // 見えているタブの項目だけを作る（見本の絵は、そのタブを開いたときに描く）
-const SECTIONS = [['shape', 'シェイプ'], ['body', 'ボディ'], ['neck', 'ネック'], ['parts', 'パーツ'], ['sticker', 'ステッカー']];
+const SECTIONS = [['shape', 'シェイプ'], ['body', 'ボディ'], ['neck', 'ネック'], ['parts', 'パーツ'], ['pickup', 'ピックアップ'], ['sticker', 'ステッカー']];
 
 function renderSections() {
   if (!sectionsEl.querySelector('.tab')) { // ボタンは1回だけ作る（renderTabs と同じ理由）
@@ -877,7 +936,12 @@ function renderSections() {
     })));
   }
   sectionsEl.hidden = instrument === 'kb';
+  // ピックアップを選べない形では、タブを出さない
+  const noPickup = instrument !== 'kb' && !(instrument === 'ba' ? FaceParts.PICKUP_SHAPES_BA.includes(parts.baShape)
+    : FaceParts.PICKUP_SHAPES.includes(parts.gtShape) || FaceParts.hasPickupRing(parts));
+  if (noPickup && section === 'pickup') section = 'parts';
   for (const tab of sectionsEl.querySelectorAll('.tab')) {
+    tab.hidden = noPickup && tab.dataset.id === 'pickup';
     const on = tab.dataset.id === section;
     tab.classList.toggle('is-active', on);
     tab.setAttribute('aria-pressed', String(on));
@@ -907,10 +971,16 @@ function bodySections(pre, colorList) {
     color,
     ...(real && pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : []), // PRS の裏の色（リアルだけ見える）
     grain,
-    ...(parts[`${pre}Grain`] ? [chipGroup('木目の濃さ', `${pre}GrainDepth`, GRAIN_DEPTH_NAMES)] : []),
-    chipGroup('加工', `${pre}Age`, AGE_NAMES, AGE_ORDER),
+    ...(parts[`${pre}Grain`] ? [depthGroup(pre)] : []),
+    optionGroup('加工', `${pre}Age`, AGE_NAMES, ['body', 0.48], AGE_ORDER),
     binding,
   ];
+}
+
+function depthGroup(pre) {
+  const group = thumbGroup('木目の濃さ', `${pre}GrainDepth`, GRAIN_DEPTH_NAMES, (i) => grainThumb(`${pre}Grain`, parts[`${pre}Grain`], i));
+  group.classList.add('isim-small');
+  return group;
 }
 
 function neckSections(pre) {
@@ -920,7 +990,7 @@ function neckSections(pre) {
   const heads = headChoices(FaceParts, parts, pre, Items.neckColor({ ...parts, real }, pre === 'ba'));
   return [
     swatchGroup('指板', `${pre}Neck`, NECK_SWATCHES, NECK_NAMES, NECK_ORDER),
-    chipGroup('インレイ', `${pre}Inlay`, INLAY_NAMES),
+    optionGroup('インレイ', `${pre}Inlay`, INLAY_NAMES, ['neck', 0.075]),
     ...(parts[`${pre}Inlay`] ? [swatchGroup('インレイの色', `${pre}InlayColor`, INLAY_SWATCHES, INLAY_COLOR_NAMES)] : []),
     swatchGroup(backToo ? 'ネック・ボディ裏' : 'ネック', `${pre}Wood`, necks.list, necks.names, necks.order),
     swatchGroup('ヘッド', `${pre}Head`, heads.list, heads.names, heads.order),
@@ -947,12 +1017,12 @@ function partSections(pre) {
     toggles.push(el('label', { class: 'isim-toggle' }, input, el('span', { text: 'ネジ' })));
   }
   const guard = guardChoices(pre, parts[`${pre}Shape`]);
+  const guardNames = pre === 'ba' && FaceParts.FULL_GUARD.includes(parts.baShape) ? ['なし', '', 'あり'] : guard.names;
   return [
-    ...pickupGroups(),
-    pre === 'ba' && FaceParts.FULL_GUARD.includes(parts.baShape) ? chipGroup('ピックガード', 'baGuard', ['なし', '', 'あり']) : chipGroup('ピックガード', `${pre}Guard`, guard.names, guard.order),
+    optionGroup('ピックガード', `${pre}Guard`, guardNames, ['body', 0.48], guardNames === guard.names ? guard.order : null),
     swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),
     swatchGroup('パーツの色', `${pre}Metal`, METALS.map((m) => m[0]), METALS.map((m) => m[1])),
-    ...(pre === 'gt' && allowed('gtArm') ? [chipGroup('ブリッジ', 'gtArm', bridgeNames(parts.gtShape), FaceParts.BRIDGES[parts.gtShape])] : []),
+    ...(pre === 'gt' && allowed('gtArm') ? [optionGroup('ブリッジ', 'gtArm', bridgeNames(parts.gtShape), ['bridge', 0.2, -0.025], FaceParts.BRIDGES[parts.gtShape])] : []),
     el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: '仕上げ・装備' }), el('div', { class: 'isim-toggles' }, ...toggles)),
   ];
 }
