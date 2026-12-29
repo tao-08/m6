@@ -2565,6 +2565,8 @@ function realKnob(b, { kind, x, y, z, r, size, color, cap, line }) {
   }
 }
 
+/** 透明の黒ノブの数字は、いまは出さない。true で出る */
+const KNOB_NUMBERS = false;
 /** 7本の線で描く数字。[左, 下, 右, 上]（幅1・高さ2の枠） */
 const DIGIT_BARS = [[0, 2, 1, 2], [1, 1, 1, 2], [1, 0, 1, 1], [0, 0, 1, 0], [0, 0, 0, 1], [0, 1, 0, 2], [0, 1, 1, 1]];
 const DIGITS = ['012345', '12', '01346', '01236', '1256', '02356', '023456', '012', '0123456', '012356'];
@@ -2578,13 +2580,13 @@ function clearKnob(b, { x, y, z, r }) {
     g.computeVertexNormals(); // 面ごとに光らせて、角をはっきり出す
     b.add(g.rotateX(PI / 2).translate(x, y, z), color, { finish });
   };
-  lathe([[1.14, 0], [0.86, 0.0066], [0.6, 0.0068], [0, 0.0068]], 10, '#0b0b0d', 'plastic'); // 数字を載せる黒い裾
-  lathe([[0.62, 0.0112], [0, 0.0112]], 24, '#0b0b0d', 'plastic'); // 透明の下に見える黒い円板
+  lathe([[1.14, 0], [0.86, 0.0066], [0.74, 0.0068]], 10, '#050506', 'matte'); // 黒い裾
+  lathe([[0.44, 0.0112], [0, 0.0112]], 24, '#050506', 'matte'); // 透明の下に見える黒い円板
   const position = [];
   const far = 1.08 * r; // 数字の下の端
   const slope = 0.0066 / (0.28 * r);
   const [wide, tall, thick] = [0.075 * r, 0.075 * r, 0.026 * r];
-  for (let n = 0; n <= 10; n++) {
+  for (let n = 0; n <= 10 && KNOB_NUMBERS; n++) {
     const turn = -PI / 2 + (n - 5) * 0.5; // 5 が手前
     const text = String(n);
     [...text].forEach((ch, i) => {
@@ -2603,9 +2605,21 @@ function clearKnob(b, { x, y, z, r }) {
   const digits = new THREE.BufferGeometry();
   digits.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   digits.computeVertexNormals();
-  b.add(digits, '#f4f2ee', { finish: 'plastic' });
-  lathe([[1.17, 0], [1.17, 0.0016], [0.88, 0.0076], [0.8, 0.009], [0.8, 0.0164], [0.68, 0.0186], [0.56, 0.0186], [0.5, 0.0154], [0.26, 0.0154]], 10, '#eef4f8', 'clear');
-  lathe([[0.27, 0.0112], [0.27, 0.0202], [0.2, 0.0214], [0, 0.0214]], 14, '#f4f8fc', 'clear');
+  if (KNOB_NUMBERS) b.add(digits, '#f4f2ee', { finish: 'plastic' });
+  lathe([[1.17, 0], [1.17, 0.0016], [0.88, 0.0076], [0.8, 0.009], [0.8, 0.0184], [0.68, 0.0208], [0.56, 0.0208], [0.5, 0.0174], [0.26, 0.0174]], 10, '#eef4f8', 'clear');
+  // 透明の角で光る線。これがないと透明の所が見えない
+  const edge = (w, h, sides = 10) => b.add(new THREE.TorusGeometry(w * r, 0.011 * r, 3, sides).rotateZ(PI / 2).translate(x, y, z + h), '#f4fafd', { finish: 'clearEdge' }); // LatheGeometry と角の向きをそろえる
+  edge(1.17, 0.0016);
+  edge(0.8, 0.0184);
+  edge(0.56, 0.0208);
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * PI * 2 - PI / 2;
+    const at = (w, h) => V(x + Math.cos(a) * w * r, y + Math.sin(a) * w * r, z + h);
+    const [px, py, pz] = at(0.8, 0.0137).toArray(); // 縦の角。面の数を抑えるため、3角の筒
+    b.add(new THREE.CylinderGeometry(0.009 * r, 0.009 * r, 0.0094, 3, 1, true).rotateX(PI / 2).translate(px, py, pz), '#f4fafd', { finish: 'clearEdge' });
+  }
+  edge(0.27, 0.0224, 14);
+  lathe([[0.27, 0.0112], [0.27, 0.0224], [0.2, 0.0236], [0, 0.0236]], 14, '#f4f8fc', 'clear');
 }
 
 /** リアルのネックの裏。指板の下を、丸みのある D 形の断面でつなぐ。wide(y) = 幅、top と low = 両端の高さ、z = 指板の下の面 */
