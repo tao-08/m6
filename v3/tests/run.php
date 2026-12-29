@@ -1925,7 +1925,9 @@ require __DIR__ . '/solo_toon.php';
 require __DIR__ . '/solo_crane.php';
 require __DIR__ . '/solo_billiards.php';
 require __DIR__ . '/solo_nanpure.php';
+require __DIR__ . '/solo_quiz.php';
 require __DIR__ . '/face.php';
+require __DIR__ . '/instrument_favorite.php';
 require __DIR__ . '/page_scripts.php';
 
 echo $failed ?"\n{$failed} 件失敗\n" : "\nすべて成功\n";

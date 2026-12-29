@@ -32,6 +32,10 @@ render_header('リバーシ', 'tools');
                     <label class="tab"><input type="radio" name="level" value="<?= $level ?>"<?= $level === 2 ? ' checked' : '' ?>><?= h($label) ?></label>
                 <?php endforeach; ?>
             </div>
+            <div class="rv-actions" data-training-slot>
+                <button type="button" class="btn btn--sm" data-training aria-pressed="false"><?= icon('school') ?> トレーニング</button>
+                <span class="small muted" data-training-note hidden>記録・アビーなし</span>
+            </div>
             <button type="button" class="btn btn--primary solo-big" data-act="start" disabled><?= icon('play_arrow') ?> 開始</button>
             <?= casino_rate_html('reversi', 2) ?>
         </div>
@@ -41,10 +45,29 @@ render_header('リバーシ', 'tools');
             <button type="button" class="icon-btn" data-act="quit" aria-label="やめる" title="やめる"><?= icon('close') ?></button>
         </div>
         <div class="rv-wrap">
+            <div class="rv-axis rv-axis--col" aria-hidden="true"><?php foreach (range('A', 'H') as $c): ?><span><?= $c ?></span><?php endforeach; ?></div>
+            <div class="rv-axis rv-axis--row" aria-hidden="true"><?php foreach (range(1, 8) as $r): ?><span><?= $r ?></span><?php endforeach; ?></div>
             <!-- マスは assets/reversi.js が作る -->
             <div class="rv-board" data-board></div>
             <p class="rv-pass" data-pass role="status"></p>
         </div>
+        <div class="rv-actions" data-play hidden>
+            <button type="button" class="btn btn--sm" data-act="undo" disabled><?= icon('undo') ?> 待った</button>
+        </div>
+        <section class="card rv-review" data-review data-worker="<?= asset_url('assets/reversi_analyze.js') ?>" aria-label="手の分析" hidden>
+            <div class="rv-mini" data-review-board aria-hidden="true"></div>
+            <div class="rv-review__body">
+                <div class="rv-review__head">
+                    <span data-review-title></span>
+                    <button type="button" class="icon-btn" data-review-prev aria-label="前の手" title="前の手"><?= icon('chevron_left') ?></button>
+                    <button type="button" class="icon-btn" data-review-next aria-label="次の手" title="次の手"><?= icon('chevron_right') ?></button>
+                </div>
+                <p class="rv-review__grade" data-review-grade role="status"></p>
+                <p data-review-reason></p>
+                <p class="rv-review__key"><span class="is-mine">自分</span><span class="is-best" data-review-best>おすすめ</span><span data-review-depth></span></p>
+            </div>
+            <p class="rv-review__total" data-review-total></p>
+        </section>
         <p class="solo-error" data-error role="alert" hidden><span data-error-text></span><button type="button" class="btn btn--sm" data-act="retry"><?= icon('restart_alt') ?> 再送信</button></p>
         <div class="solo-result" data-result role="status" hidden>
             <p class="solo-result__title" data-title></p>
@@ -60,6 +83,7 @@ render_header('リバーシ', 'tools');
 <script src="<?= asset_url('assets/ranking.js') ?>" defer></script>
 <script src="<?= asset_url('assets/game_end.js') ?>" defer></script>
 <script src="<?= asset_url('assets/reversi_board.js') ?>" defer></script>
+<script src="<?= asset_url('assets/reversi_review.js') ?>" defer></script>
 <script src="<?= asset_url('assets/cpu_match.js') ?>" defer></script>
 <script src="<?= asset_url('assets/reversi.js') ?>" defer></script>
 <?php render_footer();

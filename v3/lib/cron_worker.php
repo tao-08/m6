@@ -28,6 +28,12 @@ try {
 } catch (Throwable $e) {
     error_log("cron push: " . $e->getMessage()); // 通知が失敗しても解析は止めない
 }
+try {
+    require_once __DIR__ . '/quiz.php';
+    quiz_purge(db()); // 期限の切れた写真当てクイズ（顔写真）を消す
+} catch (Throwable $e) {
+    error_log('cron quiz: ' . $e->getMessage()); // 表がまだ無いときも、解析は止めない
+}
 if (!is_dir(ytdlp_dir())) {
     @mkdir(ytdlp_dir(), 0700, true);
 }

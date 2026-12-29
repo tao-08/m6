@@ -50,7 +50,7 @@ for (const [name, extra] of [['立っている', {}], ['眼鏡を上へ大きく
   console.log(`  ok   眼鏡の縁とレンズの中心が合う（${name}）`);
 }
 // ヘッドの色（木・胴と同じ・黒）は、選べる形のすべてで変わる
-const { createGuitar, createBass, hasScrews, fHoleShapes } = await import('../assets/face_items.js');
+const { createGuitar, createBass, createKeyboard, hasScrews, fHoleShapes } = await import('../assets/face_items.js');
 for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
   const [min, max] = FaceParts.FIELDS[`${pre}Shape`];
   for (const color of [4, 11]) { // 単色と、縁から色が変わるもの
@@ -68,15 +68,145 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
 }
 count++;
 console.log('  ok   ヘッドの色を選べる（すべての形）');
+// ネックの色は、標準（と同じ色のメイプル）のほかはすべて違う。リアルのレスポールは胴の裏も変わる
+for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
+  const key = `${pre}Wood`;
+  const ids = Array.from({ length: FaceParts.FIELDS[key][1] + 1 }, (_, i) => i);
+  assert.equal(ids.length, FaceParts.NECK_COLORS.length, `${key}: 範囲と色の数が違う`);
+  for (const real of [false, true]) {
+    const looks = ids.map((i) => create({ ...FaceParts.normalize({ [key]: i }), real }, 1).geometry.attributes.color.array.join());
+    assert.equal(looks[0], looks[1], `${key}: 標準がメイプルではない`);
+    assert.equal(new Set(looks).size, ids.length - 1, `${key}: 色が変わらない`);
+  }
+}
+const behind = (gtWood) => { // 胴の裏の色
+  const { position, color } = createGuitar({ ...FaceParts.normalize({ gtShape: 2, gtColor: 3, gtWood }), real: true }, 1).geometry.attributes;
+  const seen = new Set();
+  for (let i = 0; i < position.count; i++) if (position.getY(i) < -0.1 && position.getZ(i) < -0.02) seen.add(new THREE.Color().fromBufferAttribute(color, i).getHexString());
+  return seen;
+};
+const cherry = new THREE.Color(FaceParts.NECK_COLORS[7]).getHexString();
+assert.ok(behind(7).has(cherry) && !behind(0).has(cherry), 'レスポールの裏の色が変わらない');
+{ // PRS の裏は表と別の色を選べる（gtBack は 表と同じ 0、色 n-1 は n）
+  const backOf = (gtBack) => { const { position, color } = createGuitar({ ...FaceParts.normalize({ gtShape: 9, gtColor: 3, gtBack }), real: true }, 1).geometry.attributes; const seen = new Set(); for (let i = 0; i < position.count; i++) if (position.getY(i) < -0.1 && position.getZ(i) < -0.02) seen.add(new THREE.Color().fromBufferAttribute(color, i).getHexString()); return seen; };
+  const blue = new THREE.Color(FaceParts.INSTRUMENT_COLORS[4]).getHexString();
+  assert.ok(backOf(5).has(blue) && !backOf(0).has(blue), 'PRS の裏の色が選べない');
+}
+count++;
+console.log('  ok   ネックの色を選べる');
+// 木目: 種類と濃さで変わる。リアルの虎杢・キルト・バーズアイは胴の表だけ、ナチュラルと板目は裏とネックにも出る
+{
+  const look = (o) => { const { position, color } = createGuitar(FaceParts.normalize(o), 1).geometry.attributes; return position.count + color.array.join(); };
+  assert.equal(new Set([...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((gtGrain) => look({ gtGrain })), ...[0, 2].map((gtGrainDepth) => look({ gtGrain: 3, gtGrainDepth }))]).size, 15, '木目が変わらない');
+  assert.equal(FaceParts.normalize({ gtNatural: 1 }).gtGrain, 2, '前のナチュラルを引き継がない');
+  assert.equal(FaceParts.normalize({ gtNatural: 1, gtGrain: 1 }).gtGrain, 1);
+  for (const gtGrain of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+    const { finishes } = createGuitar({ ...FaceParts.normalize({ gtGrain }), real: true }, 1).geometry.userData;
+    assert.ok(finishes.includes(`body:${gtGrain}-1-0`), `木目 ${gtGrain}: 胴の表に出ない`);
+    assert.equal(finishes.includes(`wood:${gtGrain}-1-0`), [2, 3].includes(gtGrain), `木目 ${gtGrain}: ネックの木目が違う`);
+    assert.equal(finishes.includes('body'), ![2, 3].includes(gtGrain), `木目 ${gtGrain}: 胴の裏の木目が違う`);
+  }
+}
+for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) for (const age of [1, 2, 3, 4]) { // 加工は胴だけに付く
+  const { finishes } = create({ ...FaceParts.normalize({ [`${pre}Age`]: age }), real: true }, 1).geometry.userData;
+  assert.ok(finishes.includes(`body:0-1-${age}`) && finishes.includes('wood'), `${pre} 加工 ${age}`);
+}
+for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) { // メタリックは胴だけに付く
+  const { finishes } = create({ ...FaceParts.normalize({ [`${pre}Metallic`]: 1 }), real: true }, 1).geometry.userData;
+  assert.ok(finishes.includes('body:0-1-0-0-1') && !finishes.includes('body') && finishes.includes('wood'), `${pre} メタリック`);
+}
+{ // 藍染めは胴の表だけを染め、コレクションでは頂点の色で描く
+  const dyed = createGuitar({ ...FaceParts.normalize({ gtColor: 31 }), real: true }, 1).geometry.userData.finishes;
+  assert.ok(dyed.includes('body:0-1-0-1') && dyed.includes('body:2-1-0') && dyed.includes('wood'), '藍染めの質感が違う');
+  const { color } = createGuitar(FaceParts.normalize({ gtColor: 31 }), 1).geometry.attributes;
+  assert.ok(new Set(color.array).size > 200, '藍染めの柄が出ない');
+}
+{ // 木目とバインディングは、ボディとヘッドを別に付け外しできる。前に保存した楽器は同じ見た目に引き継ぐ
+  const { WOOD_GRAINS, normalize } = FaceParts;
+  for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
+    const finishes = (o) => create({ ...normalize({ [`${pre}Grain`]: 1, [`${pre}Head`]: 1, ...o }), real: true }, 1).geometry.userData.finishes;
+    const faces = (o) => { // 木目の付く範囲 [胴, ヘッド]
+      const { position, color } = create(normalize({ [`${pre}Grain`]: 7, [`${pre}Head`]: 1, [`${pre}Color`]: 3, ...o }), 1).geometry.attributes;
+      const tones = [new Set(), new Set()];
+      for (let i = 0; i < position.count; i++) if (position.getY(i) < 0 || position.getY(i) > 0.5) tones[position.getY(i) < 0 ? 0 : 1].add(new THREE.Color().fromBufferAttribute(color, i).getHexString());
+      return tones.map((t) => t.size > 40);
+    };
+    for (const body of [0, 1]) for (const head of [0, 1]) {
+      const o = { [`${pre}GrainBody`]: body, [`${pre}GrainHead`]: head };
+      assert.deepEqual(faces(o), [body === 1, head === 1], `${pre} 木目 ${body}${head}: 付く場所が違う`);
+      assert.equal(finishes(o).includes('body:1-1-0'), body + head > 0, `${pre} 木目 ${body}${head}: リアルの質感が違う`);
+    }
+    const count = (o) => create(normalize({ [`${pre}Bind`]: 1, ...o }), 1).geometry.attributes.position.count;
+    const [none, body, head, both] = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([b, h]) => count({ [`${pre}BindBody`]: b, [`${pre}BindHead`]: h }));
+    assert.ok(body > none && head > none && both - none === body - none + head - none, `${pre}: バインディングの付く場所が違う`);
+  }
+  const old = (o) => { const p = normalize(o); return [p.gtBind, p.gtBindBody, p.gtBindHead, p.gtGrainBody, p.gtGrainHead]; };
+  assert.deepEqual([old({ gtShape: 13, gtBind: 0, gtBindHead: 1 }), old({ gtShape: 6, gtBind: 0, gtBindHead: 1 }), old({ gtShape: 2, gtBind: 3, gtBindHead: 1 }), old({ gtShape: 11 })], [[1, 0, 1, 1, 0], [2, 0, 1, 1, 0], [3, 1, 1, 1, 0], [2, 0, 1, 1, 0]]);
+  assert.deepEqual([{ gtGrain: WOOD_GRAINS[0] }, { gtGrain: 2, gtHead: 1 }, { gtGrain: 1 }, { gtShape: 10, gtGrain: 3 }, { gtGrain: 2, gtGrainHead: 0 }].map((o) => old(o)[4]), [1, 0, 0, 0, 0]);
+}
+count++;
+console.log('  ok   木目の種類と濃さを選べる');
 // ネジは楽器シミュレーターだけの項目。保存した見た目からは出ない
 const jm = { gtShape: 3, gtGuard: 1 };
 const size = (p) => createGuitar(p, 2).geometry.attributes.position.count;
 const plain = size(FaceParts.normalize(jm));
 assert.equal(size(FaceParts.normalize({ ...jm, screws: true })), plain, 'コレクションにネジが出る');
 assert.ok(size({ ...FaceParts.normalize(jm), screws: true }) > plain, 'ネジが描かれない');
-for (const other of [{ gtShape: 3, gtGuard: 2 }, { gtShape: 0, gtGuard: 1 }]) assert.equal(hasScrews(FaceParts.normalize(other)), false);
+// 1本 = 丸 10 頂点 + 溝 4 頂点。ピックアップの枠のネジ（6本）も数える
+for (const [pre, shape, guard, count] of [['gt', 6, 0, 0], ['gt', 3, 2, 37], ['gt', 6, 1, 17], ['gt', 0, 2, 23], ['gt', 1, 1, 17], ['gt', 1, 2, 24], ['ba', 0, 2, 22], ['ba', 0, 0, 9], ['ba', 1, 2, 26], ['ba', 1, 0, 16]]) {
+  const bass = pre === 'ba';
+  const many = (p) => (bass ? createBass : createGuitar)(p, 2).geometry.attributes.position.count;
+  const p = FaceParts.normalize({ [`${pre}Shape`]: shape, [`${pre}Guard`]: guard });
+  assert.equal(hasScrews(p, bass), count > 0);
+  assert.equal(many({ ...p, screws: true }) - many(p), count * 14, `${pre}Shape ${shape} ${pre}Guard ${guard}: ネジの数`);
+  assert.equal(many(FaceParts.normalize({ ...p, screws: true })), many(p), 'コレクションにネジが出る');
+}
 count++;
 console.log('  ok   ネジはシミュレーターで選んだときだけ描く');
+// 質感（材質の区分）はリアルモードだけ。コレクションは材質1つで、描画の回数を増やさない
+for (const create of [createGuitar, createBass, createKeyboard]) {
+  const p = FaceParts.normalize({ gtShape: 5, baShape: 6 }); // 実物の寸法も裏の部品も持たない形
+  const [toon, real] = [create(p, 2).geometry, create({ ...p, real: true }, 2).geometry];
+  assert.equal(toon.groups.length, 0, 'コレクションの材質が分かれる');
+  assert.equal(toon.userData.finishes, undefined);
+  assert.ok(real.userData.finishes.includes('body') && real.userData.finishes.length <= 6, 'リアルの材質が分かれない');
+  // 胴の縁の作り直しと裏の部品で面の数は変わるが、大きくは増えない
+  const added = (real.groups.reduce((sum, g) => sum + g.count, 0) - toon.index.count) / 3;
+  assert.ok(added < 2100, `リアルで面が増えすぎる（${added}）`);
+}
+count++;
+console.log('  ok   リアルモードだけ材質を分ける');
+// 裏の削りや部品が付く形は面が増える。スマートフォンで重くならない数（5万面）に収める
+for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { gtShape: 3 }], [createBass, { baShape: 0 }], [createGuitar, { gtShape: 2 }], [createGuitar, { gtShape: 9 }]]) {
+  const geometry = create({ ...FaceParts.normalize(parts), real: true }, 3).geometry;
+  const faces = geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
+  assert.ok(faces < 50000, `${JSON.stringify(parts)}: リアルの面が多すぎる（${faces}）`);
+}
+count++;
+console.log('  ok   リアルモードの面の数を抑える');
+// 写真で測った形は、リアルモードだけネックが実物の長さになる
+for (const gtShape of [0, 1]) for (const gtGuard of [1, 2]) {
+  const p = FaceParts.normalize({ gtShape, gtGuard });
+  const tall = (o) => { const g = createGuitar(o, 2).geometry; g.computeBoundingBox(); return g.boundingBox; };
+  const [toon, real] = [tall(p), tall({ ...p, real: true })];
+  assert.ok(real.max.y > toon.max.y + 0.03, `gtShape ${gtShape}: リアルのネックが伸びない`);
+  assert.ok(Math.abs(real.min.y - toon.min.y) < 0.002, `gtShape ${gtShape}: 胴の下の端が動く`);
+  assert.ok(real.max.x - real.min.x <= toon.max.x - toon.min.x + 1e-4, `gtShape ${gtShape}: 部品が胴からはみ出す`);
+}
+count++;
+console.log('  ok   リアルモードだけネックを実物の長さにする');
+// ほかの形も、リアルモードは全長と胴の幅の比が実物に近い（ギター 2.3〜3.3、ベース 2.9〜3.6）
+for (const [create, key, shapes, low, high] of [[createGuitar, 'gtShape', [2, 3, 5, 6, 7, 8, 9, 10, 11], 2.3, 3.3], [createBass, 'baShape', [0, 1, 2, 6, 7], 2.9, 3.6]]) {
+  for (const shape of shapes) {
+    const g = create({ ...FaceParts.normalize({ [key]: shape }), real: true }, 2).geometry;
+    g.computeBoundingBox();
+    const { min, max } = g.boundingBox;
+    const ratio = (max.y - min.y) / (max.x - min.x);
+    assert.ok(ratio > low && ratio < high, `${key} ${shape}: 全長と胴の幅の比が実物と違う（${ratio.toFixed(2)}）`);
+  }
+}
+count++;
+console.log('  ok   写真で測っていない形も、リアルモードはネックを実物の比にする');
 // f字孔: 付け外しできる形だけに描く。項目が無い（前に保存した顔）なら、もとから穴のある形だけに付く
 for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
   const shapeKey = `${pre}Shape`;
@@ -87,9 +217,56 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
     if (FaceParts.HIDDEN_SHAPES[shapeKey].includes(shape)) continue;
     const [off, on] = [0, 1].map((hole) => many(FaceParts.normalize({ [shapeKey]: shape, [`${pre}FHole`]: hole })));
     assert.equal(on > off, FaceParts.F_HOLES[shapeKey].includes(shape), `${shapeKey} ${shape}: f字孔の付け外しが違う`);
-    assert.equal(many(FaceParts.normalize({ [shapeKey]: shape })), pre === 'gt' && shape === 5 ? on : off, `${shapeKey} ${shape}: 項目が無いときのf字孔が違う`);
+    assert.equal(many(FaceParts.normalize({ [shapeKey]: shape })), pre === 'gt' && [5, 12].includes(shape) ? on : off, `${shapeKey} ${shape}: 項目が無いときのf字孔が違う`);
   }
 }
 count++;
 console.log('  ok   f字孔は選べる形だけに付け外しでき、前に保存した顔は変わらない');
+
+// ヘッドのバインディング: 胴のバインディングと別に、どの形でも付け外しできる。前に保存した楽器には付かない
+for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
+  const [min, max] = FaceParts.FIELDS[`${pre}Shape`];
+  for (let shape = min; shape <= max; shape++) {
+    if (FaceParts.HIDDEN_SHAPES[`${pre}Shape`].includes(shape)) continue;
+    for (const real of [false, true]) {
+      const many = (v) => create({ ...FaceParts.normalize({ [`${pre}Shape`]: shape, [`${pre}Bind`]: 0, ...v }), real }, 1).geometry.attributes.position.count;
+      const [off, on] = [0, 1].map((v) => many({ [`${pre}BindHead`]: v }));
+      assert.ok(on > off, `${pre}Shape ${shape}: ヘッドのバインディングが付かない`);
+      assert.equal(many({}), pre === 'gt' && [11, 12, 13].includes(shape) ? on : off, `${pre}Shape ${shape}: 項目が無いときのヘッドのバインディングが違う`);
+    }
+  }
+}
+count++;
+console.log('  ok   ヘッドのバインディングは胴と別に付け外しでき、前に保存した楽器は変わらない');
+
+// インレイ: どの形でも、形と色を別に選べる
+const { INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, INSTRUMENT_COLOR_ORDER, INSTRUMENT_COLOR_NAMES } = await import('../assets/face_instrument_meta.js');
+for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
+  assert.deepEqual([INLAY_NAMES.length, INLAY_SWATCHES.length, INLAY_COLOR_NAMES.length], [FaceParts.FIELDS[`${pre}Inlay`][1] + 1, FaceParts.FIELDS[`${pre}InlayColor`][1] + 1, FaceParts.FIELDS[`${pre}InlayColor`][1] + 1], 'インレイの名前か見本の数が違う');
+  for (let shape = 0; shape <= FaceParts.FIELDS[`${pre}Shape`][1]; shape++) {
+    if (FaceParts.HIDDEN_SHAPES[`${pre}Shape`].includes(shape)) continue;
+    for (const real of [false, true]) {
+      const make = (inlay, color) => create({ ...FaceParts.normalize({ [`${pre}Shape`]: shape, [`${pre}Inlay`]: inlay, [`${pre}InlayColor`]: color }), real }, 1).geometry.attributes;
+      const none = make(0, 0).position.count;
+      for (let i = 1; i < INLAY_NAMES.length; i++) {
+        const { position } = make(i, 0);
+        assert.ok(position.count > none, `${pre}Shape ${shape}: ${INLAY_NAMES[i]}のインレイが付かない`);
+        assert.ok(!position.array.some(Number.isNaN), `${pre}Shape ${shape}: ${INLAY_NAMES[i]}のインレイの位置が壊れている`);
+      }
+      const [white, black] = [0, 1].map((c) => make(3, c));
+      assert.equal(white.position.count, black.position.count, `${pre}Shape ${shape}: 色でインレイの形が変わる`);
+      if (!real) assert.notDeepEqual([...white.color.array], [...black.color.array], `${pre}Shape ${shape}: インレイの色が変わらない`);
+    }
+  }
+}
+count++;
+console.log('  ok   インレイはどの形でも、形と色を別に選べる');
+
+
+const colorIds = FaceParts.INSTRUMENT_COLORS.map((_, i) => i);
+assert.deepEqual([...INSTRUMENT_COLOR_ORDER].sort((a, b) => a - b), colorIds, '並び順に抜けか重なりがある');
+assert.equal(INSTRUMENT_COLOR_NAMES.length, colorIds.length, '色の名前の数が違う');
+for (const key of ['gtColor', 'baColor']) assert.equal(FaceParts.FIELDS[key][1], colorIds.length - 1, `${key}: 選べる色の数が違う`);
+count++;
+console.log('  ok   楽器の色は、並び順・名前・選べる数がそろっている');
 console.log(`${count} 件成功`);

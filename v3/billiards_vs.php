@@ -39,7 +39,7 @@ render_header('ビリヤード', 'tools');
                 <span class="loading__spinner" data-spin aria-hidden="true"></span>
                 <button type="button" class="btn btn--primary solo-big" data-act="join">対戦する</button>
                 <?php require __DIR__ . '/partials/versus_push.php'; ?>
-                <a class="btn" href="tools?tab=game" data-wait-back hidden><?= icon('arrow_back') ?> 待機したまま戻る</a>
+                <a class="btn" href="tools?tab=game&amp;sub=battle" data-wait-back hidden><?= icon('arrow_back') ?> 待機したまま戻る</a>
                 <button type="button" class="btn btn--ghost" data-act="leave">退出</button>
                 <a class="btn btn--ghost" href="billiards_vs" data-wait-home>トップへ戻る</a>
             </div>

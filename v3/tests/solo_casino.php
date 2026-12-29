@@ -50,6 +50,12 @@ check('ルーレット: 同じ賭け方2つ・合計超過・0点・51点', [
 check('賭け金の検証', array_map('casino_is_bet', ['100', 100.0, -100, 99, 1000001, null, 100, 1000000]),
     [false, false, false, false, false, false, true, true]);
 
+// 借金: 合計は総資産の10倍まで・1000万まで。総資産が少なくても10万まで
+check('借りられる残り', [
+    casino_loan_room(500, 0, 0), casino_loan_room(0, 100000, 0), casino_loan_room(0, 40000, 0),
+    casino_loan_room(0, 0, 250000), casino_loan_room(0, 500000, 1000000), casino_loan_room(0, 0, 60000000), casino_loan_room(0, 20000000, 0),
+], [100000, 0, 60000, 2500000, 4500000, 10000000, 0]);
+
 // ブラックジャック
 $cards = static fn(int ...$ranks) => array_map(static fn($r) => ['rank' => $r, 'suit' => 0], $ranks);
 check('合計: A は 11 か 1', array_map(static fn($r) => casino_bj_total($cards(...$r)),

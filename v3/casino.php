@@ -65,7 +65,7 @@ render_header('アビーカジノ', 'tools');
         <div class="casino-wallet__acts">
             <button type="button" class="icon-btn icon-btn--lg" data-sheet-open="casino-rates" aria-label="ほかのゲームでもらえるアビー" title="ほかのゲームでもらえるアビー"><?= icon('info') ?></button>
             <button type="button" class="btn casino-go" data-act="bonus" hidden><?= icon('redeem') ?> ボーナス <?= abby_coin() ?> 1,000</button>
-            <button type="button" class="btn" data-act="borrow" hidden><?= abby_coin() ?> 10,000 借りる</button>
+            <button type="button" class="btn" data-act="borrow-open" hidden>借りる</button>
             <button type="button" class="btn" data-act="repay-open" hidden>返済</button>
         </div>
         <p class="casino-notice" data-notice role="status"></p>
@@ -258,6 +258,17 @@ render_header('アビーカジノ', 'tools');
             <?php endforeach; ?>
         </ul>
         <p>カジノの参加報酬は1分で <span class="abby-amount"><?= abby_coin() ?> <?= number_format(CASINO_PLAY_RATE * 60) ?></span></p>
+    <?= sheet_close() ?>
+
+    <?= sheet_open('casino-borrow', '借りる', true) ?>
+        <label class="field">借りる額
+            <input type="number" data-borrow inputmode="numeric" min="<?= CASINO_LOAN_MIN ?>" step="1">
+        </label>
+        <p class="muted">上限 <?= abby_coin() ?> <span data-borrow-max></span></p>
+        <div class="form-actions">
+            <button type="button" class="btn" data-act="borrow-all">上限額</button>
+            <button type="button" class="btn btn--primary" data-act="borrow">借りる</button>
+        </div>
     <?= sheet_close() ?>
 
     <?= sheet_open('casino-repay', '返済', true) ?>

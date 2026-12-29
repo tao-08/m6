@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 return [
     'abc',
+    'account_balance',
     'add',
     'add_box',
     'add_circle',
@@ -108,6 +109,7 @@ return [
     'fit_screen',
     'flag',
     'flag_check',
+    'flare',
     'folder_open',
     'format_list_numbered',
     'format_paint',

@@ -529,8 +529,8 @@ async function refresh() {
 /* =========================================================
  *  作成画面
  * ========================================================= */
-const LIKES = ['なし', '犬の散歩', '猫', 'ケーキ', '風呂敷', '寝る', 'コーヒー', 'ラーメン', 'アイス', '読書', 'スマホ', 'カメラ', 'ゲーム機', 'サッカー', '自転車', '花', 'ギター', 'ツイッター', 'デュエルマスターズ'];
-import { INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, METALS, NECK_SWATCHES, NECK_NAMES, INSTRUMENT_BURST_SWATCHES, instrumentColorSwatches, instrumentColorOrder } from './face_instrument_meta.js';
+const LIKES = ['なし', '犬の散歩', '猫', 'ケーキ', '風呂敷', '寝る', 'コーヒー', 'ラーメン', 'アイス', '読書', 'スマホ', 'カメラ', 'ゲーム機', 'サッカー', '自転車', '花', 'ギター', 'ツイッター', 'デュエルマスターズ', '紅茶'];
+import { INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER, METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, instrumentColorSwatches, instrumentColorOrder } from './face_instrument_meta.js';
 
 /** 調整の項目 [キーの後ろ, 名前] */
 const ADJUST = { Y: '上下', Gap: '間隔', Size: '大きさ', Rot: '角度', Stretch: '縦横', X: '左右' };
@@ -545,8 +545,8 @@ const WEARS = [['top', '上'], ['bottom', '下'], ['shoe', '靴']];
 /** 種類ごとに見出しを付けて並べる。only = その見出しに出す番号 */
 const kinds = (key, frame, list) => list.map(([title, only]) => ({ ...thumbs(key, title, frame), only }));
 const WEAR_GROUPS = {
-  top: () => [colors('topColor', '色'), ...kinds('top', 'torso', [['Tシャツ', [0, 10, 11, 4, 8]], ['シャツ', [2, 6, 9]], ['ニット', [12, 13, 14, 15, 7]], ['スウェット', [1, 5]], ['ジャケット', [3, 16]], ['ワンピース', FaceParts.DRESSES]])],
-  bottom: () => [colors('bottomColor', '色'), ...kinds('bottom', 'legs', [['パンツ', [0, 1, 2]], ['スカート', [6, 7, 8, 3, 4, 5]]])],
+  top: () => [colors('topColor', '色'), ...kinds('top', 'torso', [['Tシャツ', [0, 10, 11, 4, 8, 26, 27]], ['シャツ', [2, 6, 9, 24, 20]], ['ニット', [12, 13, 14, 15, 7, 25]], ['スウェット', [1, 5]], ['ジャケット', [3, 16, 23, 22, 21]], ['ワンピース', FaceParts.DRESSES]])],
+  bottom: () => [colors('bottomColor', '色'), ...kinds('bottom', 'legs', [['パンツ', [0, 1, 2, 12, 9]], ['スカート', [6, 7, 8, 3, 4, 5, 11, 10]]])],
   shoe: () => [thumbs('shoe', '形', 'feet'), { ...colors('shoeColor', '色'), names: SHOE_COLOR_NAMES }],
 };
 const CATEGORIES = [
@@ -603,7 +603,7 @@ function instrumentGroups() {
   const isBody = pre !== 'kb';
   const swatch = (key, title) => {
     const raw = colorList(key);
-    return { ...colors(key, title, instrumentColorSwatches(raw, isBody)), names, order: instrumentColorOrder(raw.length, isBody) };
+    return { ...colors(key, title, instrumentColorSwatches(raw, isBody)), names, order: instrumentColorOrder(raw.length) };
   };
   const tabs = { type: 'sub', list: INSTRUMENTS, on: instrument, pick: (id) => { instrument = id; } };
   if (pre === 'kb') {
@@ -613,17 +613,30 @@ function instrumentGroups() {
     }];
   }
   const toggle = (name, title) => allowed(pre + name) && { type: 'toggle', key: pre + name, title };
+  const maple = FaceParts.NECK_WOODS[0];
+  const necks = neckChoices(FaceParts, edit.parts[`${pre}Wood`], maple, false, edit.parts[`${pre}Color`]);
+  const heads = headChoices(FaceParts, edit.parts, pre, necks.list[edit.parts[`${pre}Wood`]] || maple);
+  const fullGuard = pre === 'ba' && FaceParts.FULL_GUARD.includes(edit.parts.baShape); // 「なし」と「あり」だけ
   return [tabs, thumbs(`${pre}Shape`, 'シェイプ', `thing:${pre}`), swatch(`${pre}Color`, '色'), {
     type: 'fine',
     groups: [
-      { type: 'thumbs', key: `${pre}Guard`, title: 'ピックガード', frame: `thing:${pre}`, close: true },
-      { ...colors(`${pre}GuardColor`, 'ピックガードの色', PICKGUARD_COLORS), names: PICKGUARD_NAMES, close: true },
-      { ...colors(`${pre}Neck`, '指板', NECK_SWATCHES), names: NECK_NAMES },
-      { ...colors(`${pre}Head`, 'ヘッド', ['#d9ae72', INSTRUMENT_BURST_SWATCHES[edit.parts[`${pre}Color`]] || FaceParts.INSTRUMENT_COLORS[edit.parts[`${pre}Color`]], '#1f1c22']), names: ['木', '胴と同じ', '黒'] },
+      { type: 'thumbs', key: `${pre}Grain`, title: '木目', frame: `thing:${pre}`, close: true, only: GRAIN_ORDER, names: GRAIN_ORDER.map((i) => GRAIN_NAMES[i]) },
+      edit.parts[`${pre}Grain`] && { type: 'thumbs', key: `${pre}GrainDepth`, title: '木目の濃さ', frame: `thing:${pre}`, close: true, only: [0, 1, 2], names: GRAIN_DEPTH_NAMES },
+      ...(edit.parts[`${pre}Grain`] ? [toggle('GrainBody', 'ボディの木目'), toggle('GrainHead', 'ヘッドの木目')] : []),
+      { type: 'thumbs', key: `${pre}Guard`, title: 'ピックガード', frame: `thing:${pre}`, close: true, ...(fullGuard ? { only: [0, 2], names: ['なし', 'あり'] } : {}) },
+      { ...colors(`${pre}GuardColor`, 'ピックガードの色', PICKGUARD_COLORS), names: PICKGUARD_NAMES, order: PICKGUARD_ORDER, close: true },
+      { ...colors(`${pre}Neck`, '指板', NECK_SWATCHES), names: NECK_NAMES, order: NECK_ORDER },
+      { type: 'thumbs', key: `${pre}Inlay`, title: 'インレイ', frame: `thing:${pre}`, names: INLAY_NAMES, only: INLAY_NAMES.map((_, i) => i) },
+      edit.parts[`${pre}Inlay`] && { ...colors(`${pre}InlayColor`, 'インレイの色', INLAY_SWATCHES), names: INLAY_COLOR_NAMES },
+      { ...colors(`${pre}Wood`, 'ネック', necks.list), names: necks.names, order: necks.order },
+      { ...colors(`${pre}Head`, 'ヘッド', heads.list), names: heads.names, order: heads.order },
       // 「なし」の見本は斜めの線
       { ...colors(`${pre}Bind`, 'バインディング', ['linear-gradient(45deg, #fff 45%, #d13f3c 45% 55%, #fff 55%)', '#ffffff', '#f1e3bd', '#1b1b20']), names: ['なし', '白', 'クリーム', '黒'], close: true },
+      ...(edit.parts[`${pre}Bind`] ? [toggle('BindBody', 'ボディのバインディング'), toggle('BindHead', 'ヘッドのバインディング')] : []),
       { ...colors(`${pre}Metal`, 'パーツの色', METALS.map((m) => m[0])), names: METALS.map((m) => m[1]), close: true },
-      toggle('Grain', '杢目'), toggle('Natural', 'ナチュラル'), toggle('Line', 'ライン'), toggle('FHole', 'f字孔'), pre === 'gt' && toggle('Arm', 'アーム'),
+      toggle('Line', 'ライン'), toggle('FHole', 'f字孔'), pre === 'gt' && toggle('Arm', edit.parts.gtShape === 12 ? 'ビグスビー' : 'アーム') && {
+        ...toggle('Arm', edit.parts.gtShape === 12 ? 'ビグスビー' : 'アーム'), on: FaceParts.hasArm(edit.parts), value: FaceParts.armBridge(edit.parts.gtShape),
+      },
     ].filter(Boolean),
   }];
 }
@@ -817,7 +830,7 @@ function renderGroup(group) {
   const range = (key) => Array.from({ length: (group.list ? group.list.length : FaceParts.FIELDS[key][1] + 1) }, (_, i) => i).filter((i) => !FaceParts.HIDDEN_SHAPES[key]?.includes(i));
   if (group.type === 'thumbs') {
     return el('section', { class: 'face-group' }, head, el('div', { class: `face-options${group.frame.startsWith('thing:') || group.key === 'shape' ? ' face-options--inst' : ''}` },
-      ...(group.only || range(group.key)).map((v, at) => pressed(group.key, v, thumb(group, v), group.key.endsWith('Guard') && v === 0 ? 'なし' : `${group.title} ${at + 1}`, { class: 'face-option' }))));
+      ...(group.only || range(group.key)).map((v, at) => pressed(group.key, v, thumb(group, v), group.names ? group.names[at] : group.key.endsWith('Guard') && v === 0 ? 'なし' : `${group.title} ${at + 1}`, { class: 'face-option' }))));
   }
   if (group.type === 'styles') {
     return el('section', { class: 'face-group' }, head, el('div', { class: 'face-options' }, ...FaceParts.HAIR_STYLES.map(([hairFront, hairBack], i) => el('button', {
@@ -854,10 +867,10 @@ function renderGroup(group) {
       })));
   }
   if (group.type === 'toggle') {
-    const on = parts[group.key] === 1;
+    const on = group.on ?? parts[group.key] === 1;
     return el('section', { class: 'face-group face-group--row' }, el('label', { class: 'face-toggle' },
       el('span', { text: group.title }),
-      el('input', { type: 'checkbox', role: 'switch', 'data-focus': group.key, 'data-key': group.key, checked: on, on: { change: (e) => { closeUp = true; setParts({ [group.key]: e.target.checked ? 1 : 0 }); } } })));
+      el('input', { type: 'checkbox', role: 'switch', 'data-focus': group.key, 'data-key': group.key, checked: on, on: { change: (e) => { closeUp = true; setParts({ [group.key]: e.target.checked ? (group.value ?? 1) : 0 }); } } })));
   }
   if (group.type === 'step') {
     const [min, max] = FaceParts.FIELDS[group.key];

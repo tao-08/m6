@@ -16,45 +16,99 @@
     "brow": [0, 11, 1], "browColor": [0, 16, 1], "browY": [-4, 4, 0], "browGap": [-4, 4, 0], "browSize": [-4, 4, 0], "browRot": [-4, 4, 0], "browStretch": [-3, 3, 0],
     "eye": [0, 63, 0], "eyeColor": [0, 6, 0], "eyeY": [-4, 4, 0], "eyeGap": [-4, 4, 0], "eyeSize": [-4, 4, 0], "eyeRot": [-4, 4, 0], "eyeStretch": [-3, 3, 0],
     "nose": [0, 11, 1], "noseY": [-4, 4, 0], "noseSize": [-4, 4, 0],
-    "mouth": [0, 19, 0], "mouthColor": [0, 5, 0], "mouthY": [-4, 4, 0], "mouthSize": [-4, 4, 0], "mouthStretch": [-3, 3, 0],
+    "mouth": [0, 27, 0], "mouthColor": [0, 5, 0], "mouthY": [-4, 4, 0], "mouthSize": [-4, 4, 0], "mouthStretch": [-3, 3, 0],
     "beard": [0, 5, 0], "beardColor": [0, 16, 1], "beardY": [-4, 4, 0], "beardSize": [-4, 4, 0],
     "glasses": [0, 7, 0], "glassesColor": [0, 7, 0], "lens": [0, 2, 0], "glassesY": [-4, 4, 0], "glassesSize": [-4, 4, 0],
     "mole": [0, 3, 0], "moleX": [-12, 12, 6], "moleY": [-12, 12, 2], "moleSize": [-4, 4, 0],
     "cheek": [0, 5, 0],
-    "top": [0, 19, 0], "topColor": [0, 11, 5], "bottom": [0, 8, 0], "bottomColor": [0, 11, 4], "shoe": [0, 7, 0], "shoeColor": [0, 11, 0], "hat": [0, 7, 0], "hatColor": [0, 12, 3],
-    "like1": [0, 18, 0], "like2": [0, 18, 0], "like3": [0, 18, 0],
-    "gtShape": [0, 12, 0], "gtColor": [0, 19, 3], "gtGuard": [0, 3, 2], "gtGuardColor": [0, 13, 2], "gtNeck": [0, 3, 0], "gtHead": [0, 2, 0],
-    "gtGrain": [0, 1, 0], "gtNatural": [0, 1, 0], "gtArm": [0, 1, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 2, 0], "gtBind": [0, 3, 0], "gtFHole": [0, 1, 0],
-    "baShape": [0, 7, 0], "baColor": [0, 19, 4], "baGuard": [0, 3, 2], "baGuardColor": [0, 13, 1], "baNeck": [0, 3, 1], "baHead": [0, 2, 0],
-    "baGrain": [0, 1, 0], "baNatural": [0, 1, 0], "baLine": [0, 1, 0], "baMetal": [0, 2, 0], "baBind": [0, 3, 0], "baFHole": [0, 1, 0],
+    "top": [0, 27, 0], "topColor": [0, 11, 5], "bottom": [0, 12, 0], "bottomColor": [0, 11, 4], "shoe": [0, 7, 0], "shoeColor": [0, 11, 0], "hat": [0, 7, 0], "hatColor": [0, 12, 3],
+    "like1": [0, 19, 0], "like2": [0, 19, 0], "like3": [0, 19, 0],
+    "gtShape": [0, 13, 0], "gtColor": [0, 37, 3], "gtBack": [0, 38, 0], "gtGuard": [0, 3, 2], "gtGuardColor": [0, 19, 2], "gtNeck": [0, 8, 0], "gtHead": [0, 10, 0], "gtWood": [0, 11, 0],
+    "gtGrain": [0, 13, 0], "gtGrainDepth": [0, 2, 1], "gtGrainBody": [0, 1, 1], "gtGrainHead": [0, 1, 0], "gtMetallic": [0, 1, 0], "gtAge": [0, 5, 0], "gtArm": [0, 10, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 3, 0], "gtBind": [0, 3, 0], "gtBindBody": [0, 1, 1], "gtBindHead": [0, 1, 0], "gtInlay": [0, 7, 1], "gtInlayColor": [0, 5, 0], "gtFHole": [0, 1, 0], "gtPuF": [0, 6, 0], "gtPuC": [0, 6, 0], "gtPuR": [0, 6, 0], "gtPuColor": [0, 6, 0], "gtPuRing": [0, 6, 0],
+    "baShape": [0, 7, 0], "baColor": [0, 37, 4], "baGuard": [0, 3, 2], "baGuardColor": [0, 19, 1], "baNeck": [0, 8, 1], "baHead": [0, 10, 0], "baWood": [0, 11, 0],
+    "baGrain": [0, 13, 0], "baGrainDepth": [0, 2, 1], "baGrainBody": [0, 1, 1], "baGrainHead": [0, 1, 0], "baMetallic": [0, 1, 0], "baAge": [0, 5, 0], "baLine": [0, 1, 0], "baMetal": [0, 3, 0], "baBind": [0, 3, 0], "baBindBody": [0, 1, 1], "baBindHead": [0, 1, 0], "baInlay": [0, 7, 1], "baInlayColor": [0, 5, 0], "baFHole": [0, 1, 0], "baPuF": [0, 5, 0], "baPuR": [0, 5, 0], "baPuColor": [0, 5, 0],
     "kbShape": [0, 2, 0], "kbColor": [0, 11, 0], "kbPanel": [0, 11, 0], "kbStand": [0, 2, 0]
   };
 
   const LINE_W = 2.2;
   /** 楽器の色。最後の2つは木の色と、中央から外へ濃くなる色（サンバースト） */
-  const INSTRUMENT_COLORS = ['#2b2b30', '#f4f2ee', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#b9783f', '#e0912f', '#96101f', '#2a7093', '#e0671f', '#ec7a14', '#6e1620', '#d7edf7', '#dfc27e', '#cbb08c'];
+  const INSTRUMENT_COLORS = ['#2b2b30', '#f4f2ee', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#b9783f', '#e0912f', '#96101f', '#2a7093', '#e0671f', '#ec7a14', '#6e1620', '#d7edf7', '#dfc27e', '#cbb08c', '#d3a02a', '#5a6a70', '#1f6288', '#cb6468', '#5a68b0',
+    '#d9ae72', '#85381a', '#6b4a30', '#4a2a22', '#dfbd62', '#a00212', // 25〜30 は NECK_COLORS と同じ色（メイプル、マホガニー、ウォルナット、ローズウッド、TVイエロー、チェリー）
+    '#2c4a63', // 31 は藍と木の色が混ざる染め
+    '#1a8f7b', // 32 ターコイズ
+    '#50c878', // 33 エメラルドグリーン
+    '#2f524c', // 34 シャーウッドグリーン
+    '#93ccb8', // 35 シーフォーム
+    '#eaa61c', // 36 2トーンサンバースト
+    '#e8a050']; // 37 フェイデッドバースト
+  // 木目（gtGrain・baGrain）: 0 なし, 1 虎杢, 2 ナチュラル（柾目）, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢, 10 白縞虎杢, 11 大虎杢, 12 布袋柄（6〜11 は染めて光る杢）。濃さ（GrainDepth）: 0 薄め, 1 標準, 2 濃いめ
+  // GrainBody・GrainHead、BindBody・BindHead は、選んだ木目とバインディングをボディ・ヘッドに付けるか
+  const NATURAL_GRAIN = 2;
+  const WOOD_GRAINS = [2, 3]; // 胴の表だけでなく、裏とネックにも出る木目
+  // 指板のインレイ（gtInlay・baInlay）: 0 なし, 1 ドット, 2 台形, 3 ブロック, 4 半円, 5 シャークフィン, 6 ダイヤ, 7 バード。色（InlayColor）: 0 白, 1 黒, 2 クリーム, 3 ホワイトパール, 4 オーロラパール, 5 金
+  const GRAIN_DEPTHS = [0.55, 1, 1.5];
+  // ネックの色（gtWood・baWood）。0 は形ごとの標準、木の後ろに塗装が続く
+  const NECK_WOODS = ['#d9ae72', '#bc7b44', '#85381a', '#6b4a30', '#4a2a22']; // メイプル、ナチュラル、マホガニー、ウォルナット、ローズウッド
+  const NECK_NATURALS = ['#dca366', '#965a2e']; // 明るめと暗めのナチュラル。保存は番号なので末尾に置く
+  // 指板の色（gtNeck・baNeck）。4 から後ろはローステッドメイプル、ライトナチュラル、ダークナチュラル、パーフェロー、エボニー
+  const BOARD_COLORS = ['#d9ae72', '#4f332a', '#ebd2a7', '#5a4a42', '#a8703f', '#dca366', '#965a2e', '#7c5233', '#241d1b'];
+  // ヘッドの色（gtHead・baHead）の 4 から後ろは木の色。NECK_COLORS の番号
+  const HEAD_WOODS = [1, 2, 9, 10, 3, 4, 5];
+  const NECK_COLORS = [null, ...NECK_WOODS, '#dfbd62', '#a00212', '#1f1c22', ...NECK_NATURALS, null]; // TVイエロー、チェリー、黒。最後の 11 はボディの色
   /*
    * 形ごとに合う楽器の初期値（形を選んだときに画面が入れる。利用者が自分で変えた項目は入れ替えない）。
    * gt の形: 0 ダブルカット, 1 薄型の片側カット, 2 厚型の片側カット, 3 左右がずれた形, 4 小さめのずれた形, 5 箱に近い中空, 6 とがった2本角,
-   *          7 V 型, 8 角ばった変形, 9 丸みのあるダブルカット, 10 アコースティック, 11 短い角, 12 大きな箱型
+   *          7 V 型, 8 角ばった変形, 9 丸みのあるダブルカット, 10 アコースティック, 11 短い角, 12 大きな箱型, 13 角の細いダブルカット
    * ba の形: 0 ダブルカット, 1 左右がずれた形, 2 大きなピックガード, 3 バイオリン型, 4 長い角の5弦, 5 角ばった変形, 6 曲線の形, 7 角の丸いダブルカット
    */
+  /*
+   * ブリッジ一式（項目の名前は gtArm のまま）。0 形の固定の駒（アームなし）, 1 ビグスビー, 2 形に合う揺れるブリッジ（レスポールなどはフロイドローズ型）,
+   * 3 フロイドローズ, 4 テレの6連サドル, 5 チューンOマチック, 6 ラップアラウンド,
+   * 7 ムスタング型, 8 バーブリッジ（グレッチはビグスビーと組）, 9 段の付いたストップテール, 10 マエストロ。
+   * 形ごとに、実物か現実的な改造で付けられるものだけ。先頭がその形の標準。lib/face.php の FACE_BRIDGES と同じ
+   */
+  const BRIDGES = [
+    [2, 0, 1, 3], [0, 4, 1, 2, 3], [0, 6, 9, 8, 1, 10, 2], [2, 7, 0, 5, 1], [0], [0, 6, 9, 8, 1, 10, 2], [0, 6, 9, 8, 1, 10, 2],
+    [0, 6, 9, 8, 1, 10, 2], [0, 6, 9, 8, 1, 2], [2, 0, 9, 5, 1, 3], [0], [0, 6, 9, 8, 1, 10], [1, 8, 0], [2, 0, 3],
+  ];
+  /** アームの付くブリッジか。ジャズマスター（3）は、駒だけを替えても後ろの揺れる弦留めを残す */
+  const hasArm = (p) => [1, 2, 3, 7, 10].includes(p.gtArm) || (p.gtArm === 5 && p.gtShape === 3) || (p.gtArm === 8 && p.gtShape === 12);
+  /** コレクションでアームを付けるときのブリッジ */
+  const armBridge = (shape) => [2, 1].find((v) => BRIDGES[shape].includes(v)) || 0;
   const SHAPE_DEFAULTS = {
-    gt: [2, 2, 1, 2, 2, 1, 2, 2, 2, 0, 2, 2, 1].map((Guard, i) => ({ Guard, Arm: i === 12 ? 1 : 0, Line: i === 11 ? 1 : 0, Head: [2, 5, 6, 7, 11].includes(i) ? 2 : i === 8 || i === 9 ? 1 : 0, Neck: [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12].includes(i) ? 1 : 0, Metal: i === 12 ? 1 : 0, Color: [3, 3, 15, 3, 3, 11, 3, 12, 0, 12, 10][i] ?? 3, GuardColor: { 5: 1, 6: 1, 7: 0, 8: 0, 9: 1, 10: 12 }[i] ?? 2, Grain: i === 9 ? 1 : 0, Bind: { 2: 2, 5: 2, 9: 2, 10: 3, 12: 2 }[i] || 0, FHole: i === 5 ? 1 : 0 })),
-    ba: [2, 2, 2, 1, 0, 1, 0, 2].map((Guard, i) => ({ Guard, Line: 0, Head: i === 6 ? 1 : i === 2 || i === 7 ? 2 : 0, Neck: 1, Metal: i === 6 ? 2 : 0, Color: [11, 11, 0, 4, 4, 4, 12, 13][i], GuardColor: [12, 12, 1, 1, 1, 1, 1, 2][i], Grain: i === 6 ? 1 : 0, Bind: i === 3 ? 2 : 0, FHole: 0 })),
+    gt: [2, 1, 1, 2, 2, 1, 2, 2, 2, 0, 2, 2, 1, 0].map((Guard, i) => ({ Guard, Arm: BRIDGES[i][0], Line: i === 11 ? 1 : 0, Head: [2, 5, 6, 7, 9, 11, 13].includes(i) ? 2 : [8, 9, 12].includes(i) ? 1 : 0, Neck: [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13].includes(i) ? 1 : 0, Metal: { 12: 1, 13: 2 }[i] || 0, Color: [11, 3, 15, 0, 3, 3, 0, 26, 10, 6, 10, 13, 14, 4][i], GuardColor: { 0: 0, 1: 0, 3: 0, 5: 1, 6: 1, 7: 0, 8: 0, 9: 1, 10: 12, 12: 14 }[i] ?? 2, Grain: { 5: 2, 7: 2, 8: 2, 9: 10 }[i] ?? 0, GrainHead: 0, Wood: i === 9 ? 5 : 0, Bind: { 2: 2, 5: 2, 9: 2, 10: 3, 11: 2, 12: 1, 13: 1 }[i] || 0, BindBody: [11, 13].includes(i) ? 0 : 1, BindHead: [11, 12, 13].includes(i) ? 1 : 0, Inlay: { 2: 2, 4: 0, 6: 2, 9: 7, 11: 0, 12: 4, 13: 5 }[i] ?? 1, InlayColor: i === 0 ? 1 : 0, FHole: i === 5 || i === 12 ? 1 : 0, PuF: { 3: 4, 9: 3, 11: 3 }[i] ?? 0, PuC: 0, PuR: { 3: 4, 9: 3, 11: 3 }[i] ?? 0, PuColor: i === 9 ? 2 : 0, PuRing: 0 })),
+    ba: [2, 2, 2, 1, 0, 1, 0, 2].map((Guard, i) => ({ Guard, Line: 0, Head: i === 6 ? 1 : i === 2 || i === 7 ? 2 : 0, Neck: 1, Metal: i === 6 ? 2 : 0, Color: [11, 18, 0, 4, 4, 4, 12, 1][i], GuardColor: [12, 1, 1, 1, 1, 1, 1, 1][i], Grain: { 1: 2, 6: 1 }[i] ?? 0, GrainHead: 0, Wood: 0, Bind: i === 3 ? 2 : 0, BindBody: 1, BindHead: 0, Inlay: { 3: 0, 4: 0, 5: 0, 6: 0 }[i] ?? 1, InlayColor: 0, FHole: 0 })),
   };
+  SHAPE_DEFAULTS.gt[9].Bind = 0; // PRS は選んだときはバインディングなし。前に保存した楽器は下の normalize でクリームのまま
   const ACOUSTIC = 10; // gtShape。アームとラインは付けられない
   /*
    * top: 0 Tシャツ, 1 スウェット, 2 シャツ, 3 ジャケット, 4 しま, 5 パーカー, 6 ポロシャツ, 7 ベスト, 8 稲妻, 9 セーラー, 10 ポケット付き, 11 ふちの色が違うTシャツ,
-   *      12 縄編み, 13 タートルネック, 14 カーディガン, 15 長いカーディガン, 16 テーラードジャケット, 17 半袖のワンピース, 18 シャツのワンピース, 19 ジャンパースカート
-   * bottom: 0 パンツ, 1 短いパンツ, 2 太いパンツ, 3 スカート, 4 格子, 5 長いスカート, 6 短いスカート, 7 短いひだのスカート, 8 短い台形のスカート
+   *      12 縄編み, 13 タートルネック, 14 カーディガン, 15 長いカーディガン, 16 テーラードジャケット, 17 半袖のワンピース, 18 シャツのワンピース, 19 ジャンパースカート,
+   *      20 肩の落ちた大きなシャツ, 21 左右で丈の違う上着, 22 高いえりの短い上着, 23 ツイード風の上着, 24 リボンのブラウス, 25 リブの半袖ニット,
+   *      26 袖の色が違うTシャツ, 27 丸い絵のTシャツ
+   * bottom: 0 パンツ, 1 短いパンツ, 2 太いパンツ, 3 スカート, 4 格子, 5 長いスカート, 6 短いスカート, 7 短いひだのスカート, 8 短い台形のスカート,
+   *         9 ひだの入った太いパンツ, 10 すそが広がる細身のスカート, 11 細かいひだのスカート, 12 折り目のある細いパンツ
    */
   const DRESSES = [17, 18, 19]; // top。下（bottom）は使わない
   const VIOLIN = 3;    // baShape。ラインは付けられない
   // f字孔を付け外しできる形（実物にf字孔のある型があるもの）。lib/face.php の FACE_F_HOLES と同じ
-  const F_HOLES = { gtShape: [0, 1, 2, 5, 9], baShape: [0, 1] };
-  // まだ描き直していない形。選べず、保存もできない（描き直したら、ここから外す）。lib/face.php の FACE_HIDDEN と同じ
-  const HIDDEN_SHAPES = { gtShape: [4, 12], baShape: [3, 4, 5] };
+  // ピックアップを選べる形（lib/face.php の FACE_PICKUP_GT と同じ）。gtPuF・gtPuC・gtPuR（フロント・センター・リア）: 0 形のまま, 1 なし, 2 シングル, 3 ハム, 4 P90, 5 フィルタートロン, 6 シングルサイズのハム
+  // gtPuColor（選んだピックアップの色）: 0 種類ごとの標準, 1 金属カバー, 2 黒, 3 ゼブラ, 4 白, 5 クリーム, 6 虹色（ハムとフィルタートロンのカバー）
+  const PICKUP_SHAPES = [0, 1, 2, 3, 6, 7, 8, 9, 11, 13];
+  // gtPuRing（ピックアップの土台の色）: 0 形のまま, 1 黒, 2 クリーム, 3 白, 4 パーツの色, 5 金, 6 銀。
+  // 土台が元からある形（枠・台座）か、土台が付く種類（ハム・P90・フィルタートロン）を選んだときだけ持つ
+  const PICKUP_RING_SHAPES = [2, 5, 6, 7, 8, 9, 11, 12, 13];
+  const PICKUP_RING_TYPES = [3, 4, 5];
+  const hasPickupRing = (p) => PICKUP_RING_SHAPES.includes(p.gtShape) || [p.gtPuF, p.gtPuC, p.gtPuR].some((v) => PICKUP_RING_TYPES.includes(v));
+  // ベースでピックアップを選べる形（lib/face.php の FACE_PICKUP_BA と同じ）。baPuF・baPuR（フロント・リア）: 0 形のまま, 1 なし, 2 スプリット, 3 シングル, 4 ハム, 5 ソープバー
+  // baPuColor（選んだピックアップの色）: gtPuColor と同じ番号。3 と 6 は使わない
+  const PICKUP_SHAPES_BA = [0, 1, 2, 6, 7];
+  const F_HOLES = { gtShape: [0, 1, 2, 5, 9, 12], baShape: [0, 1] };
+  // ピックガードが「なし」と「あり」だけの baShape。小（1）と斜め（3）は「あり」（2）にそろえる。lib/face.php の FACE_FULL_GUARD と同じ
+  const FULL_GUARD = [0, 1];
+  // まだ描き直していない形と、やめたピックガード（3 = 斜め）。選べず、保存もできない（描き直したら、ここから外す）。lib/face.php の FACE_HIDDEN と同じ
+  const BIND_HEAD_CREAM = [2, 5, 6, 7, 8, 11]; // 前に保存したヘッドだけのバインディングがクリームの gtShape。ほかは白
+  const HIDDEN_SHAPES = { gtShape: [4], baShape: [3, 4, 5], gtGuard: [3], baGuard: [3] };
   /* 短すぎて染め分けられない髪。前髪と後ろ髪の両方がここに入るときは、染め方を「なし」にする */
   const SHORT_FRONTS = [0, 1];
   const SHORT_BACKS = [0, 1, 21];
@@ -117,12 +171,33 @@
     }
     for (const pre of ['gt', 'ba']) {
       const shape = out[`${pre}Shape`];
-      // フチとf字孔は、項目が無い（前に保存した顔）なら形の初期値にする
-      for (const name of ['Bind', 'FHole']) if (!Number.isInteger(data?.[pre + name])) out[pre + name] = SHAPE_DEFAULTS[pre][shape][name];
+      // フチ・インレイ・f字孔は、項目が無い（前に保存した顔）なら形の初期値にする
+      for (const name of ['Bind', 'BindHead', 'Inlay', 'InlayColor', 'FHole']) if (!Number.isInteger(data?.[pre + name])) out[pre + name] = SHAPE_DEFAULTS[pre][shape][name];
+      if (pre === 'gt' && shape === 9 && !Number.isInteger(data?.gtBind)) out.gtBind = 2;
+      // PRS（gtShape 9）の鳥は、選んだときの初期値だけ。前に保存した楽器はドットのまま（lib/face.php の FACE_INLAYS には入れない）
+      if (pre === 'gt' && shape === 9 && !Number.isInteger(data?.gtInlay)) out.gtInlay = 1;
+      // バインディングの色がボディとヘッドで共通になる前は、ボディが「なし」でもヘッドに形ごとの色で付いた
+      if (!Number.isInteger(data?.[`${pre}BindBody`])) {
+        const headOnly = !out[`${pre}Bind`] && out[`${pre}BindHead`];
+        if (headOnly) out[`${pre}Bind`] = pre === 'gt' && BIND_HEAD_CREAM.includes(shape) ? 2 : 1;
+        out[`${pre}BindBody`] = headOnly ? 0 : Number.isInteger(data?.[`${pre}Bind`]) ? 1 : SHAPE_DEFAULTS[pre][shape].BindBody;
+      }
+      // 木目が1つの項目になる前の「ナチュラル」を引き継ぐ。杢目も付いていたら杢目を残す
+      if (data?.[`${pre}Natural`] === 1 && !out[`${pre}Grain`]) out[`${pre}Grain`] = NATURAL_GRAIN;
+      // ヘッドの木目を選べる前は、ナチュラルと板目が木の色のヘッドにも出ていた
+      if (!Number.isInteger(data?.[`${pre}GrainHead`])) out[`${pre}GrainHead`] = WOOD_GRAINS.includes(out[`${pre}Grain`]) && (out[`${pre}Head`] === 3 || (!out[`${pre}Head`] && !(pre === 'gt' && shape === ACOUSTIC))) ? 1 : 0;
       if (!F_HOLES[`${pre}Shape`].includes(shape)) out[`${pre}FHole`] = 0;
     }
+    if (!PICKUP_SHAPES.includes(out.gtShape)) out.gtPuF = out.gtPuC = out.gtPuR = 0;
+    if (!out.gtPuF && !out.gtPuC && !out.gtPuR) out.gtPuColor = 0;
+    if (!hasPickupRing(out)) out.gtPuRing = 0;
+    if (!PICKUP_SHAPES_BA.includes(out.baShape)) out.baPuF = out.baPuR = 0;
+    if (!out.baPuF && !out.baPuR) out.baPuColor = 0;
     if (out.gtShape === ACOUSTIC) out.gtArm = out.gtLine = 0;
+    // その形に付かないブリッジは、揺れるものなら形に合うアームへ、ほかは標準の固定の駒へ
+    if (!BRIDGES[out.gtShape].includes(out.gtArm)) out.gtArm = out.gtArm ? armBridge(out.gtShape) : 0;
     if (out.baShape === VIOLIN) out.baLine = 0;
+    if (FULL_GUARD.includes(out.baShape) && out.baGuard) out.baGuard = 2;
     if (!dyeable(out)) out.dye = 0;
     if (!out.glasses) out.lens = 0;
     if (out.glasses === RIMLESS && out.glassesColor === CLEAR) out.glassesColor = SILVER;
@@ -267,10 +342,26 @@
     (c) => open('M 0 -8 C 11 -8 10 12 0 12 C -10 12 -11 -8 0 -8 Z', c) + ellipse(0, 7, 5, 3, TONGUE),
     (c) => path('M -10 -4 Q 0 -8 10 -4 Q 12 7 0 8 Q -12 7 -10 -4 Z', c) + line('M -9 0 L 9 0', mix(c, '#ffffff', 0.4), 2),
     (c) => open('M -12 7 C -9 -8 9 -8 12 7 Q 0 3 -12 7 Z', c),
+    // 20: D むにっと猫口
+    (c) => line('M -13 -1 Q -6.5 6 0 -0.5 Q 6.5 6 13 -1', c, 3.4),
+    // 21: F あむっ（丸開き）
+    (c) => open('M -10 -2 C -4 -6 4 -6 10 -2 C 11 10.5 -11 10.5 -10 -2 Z', c) + ellipse(0, 4.8, 5.6, 3.0, TONGUE),
+    // 22: J うすめ微笑みリップ
+    (c) => path('M -13 -1.5 C -7 -4 -2.5 -3.5 0 -1.2 C 2.5 -3.5 7 -4 13 -1.5 C 6.5 6.2 -6.5 6.2 -13 -1.5 Z', c) + line('M -12 -1.4 Q 0 2.6 12 -1.4', mix(c, '#2a0a0a', 0.38), 1.5),
+    // 23: K 下唇だけナチュラル
+    (c) => ellipse(0, 3.0, 7.5, 2.6, mix(c, '#ffffff', 0.38)) + line('M -11 -0.5 Q 0 1.8 11 -0.5', mix(c, '#2a0a0a', 0.3), 2.4),
+    // 24: L ふっくらM字リップ
+    (c) => path('M -12.5 -1 C -7 -5.8 -2.5 -5.5 0 -2.6 C 2.5 -5.5 7 -5.8 12.5 -1 C 6 7.2 -6 7.2 -12.5 -1 Z', c) + line('M -11.8 -0.8 C -5 1.8 5 1.8 11.8 -0.8', mix(c, '#2a0a0a', 0.38), 1.7) + line('M -3.5 4 Q 0 4.6 3.5 4', mix(c, '#ffffff', 0.55), 1.2),
+    // 25: M ぽってり小さめ唇
+    (c) => path('M -8.5 0 C -5 -5.5 -2 -5.5 0 -3 C 2 -5.5 5 -5.5 8.5 0 C 5.5 6.8 -5.5 6.8 -8.5 0 Z', c) + line('M -7.8 0.2 Q 0 1 7.8 0.2', mix(c, '#2a0a0a', 0.38), 1.6),
+    // 26: N すまし横長リップ
+    (c) => path('M -14 0.2 C -8 -3 -2 -3.2 0 -1.8 C 2 -3.2 8 -3 14 0.2 C 7 3.8 -7 3.8 -14 0.2 Z', c) + line('M -13 0.2 L 13 0.2', mix(c, '#2a0a0a', 0.38), 1.5),
+    // 27: AA 微笑み＋外側えくぼ弧
+    (c) => line('M -13 -2 Q 0 6 13 -2', c, 3.6) + line('M -16.5 -5.5 Q -19 -2 -16 1.5', c, 2.3) + line('M 16.5 -5.5 Q 19 -2 16 1.5', c, 2.3),
   ];
 
   /** 口の形ごとの幅の半分（歌うときも本人の口の幅にする） */
-  const MOUTH_HALF = [12, 7, 12, 16, 7, 10, 10, 11, 11, 12, 11, 11, 10, 6, 12, 6, 17, 10, 12, 12];
+  const MOUTH_HALF = [12, 7, 12, 16, 7, 10, 10, 11, 11, 12, 11, 11, 10, 6, 12, 6, 17, 10, 12, 12, 13, 11, 13, 11, 13, 9, 14, 18];
   /** 歌っている口。open = 1 は小さく、2 は中くらいに開ける */
   function singMouth(width, open_, color) {
     const h = open_ === 1 ? 7 : 12;
@@ -406,12 +497,20 @@
     for (const pre of ['gt', 'ba']) {
       for (const [name, value] of Object.entries(SHAPE_DEFAULTS[pre][p[`${pre}Shape`]])) if (name !== 'Color' && name !== 'GuardColor') p[pre + name] = value; // 色はおまかせのまま
       if (rand() < 0.2) p[`${pre}Bind`] = int(0, 3);
+      if (rand() < 0.2) p[`${pre}BindHead`] = int(0, 1);
       p[`${pre}Grain`] = rand() < 0.2 ? 1 : 0;
+      p[`${pre}Wood`] = 0;
+      p[`${pre}GrainDepth`] = 1;
+      p[`${pre}GrainBody`] = 1;
+      p[`${pre}GrainHead`] = 0;
+      p[`${pre}Age`] = 0;
     }
+    p.baPuF = p.baPuR = p.baPuColor = 0;
+    p.gtPuF = p.gtPuC = p.gtPuR = p.gtPuColor = p.gtPuRing = 0; // ピックアップは形のまま
     return normalize(p);
   }
 
-  const FaceParts = { DRESSES, RIMLESS, SILVER, CLEAR, HAT_DEFAULTS, dyeable, SHORT_FRONTS, SHORT_BACKS, HAIR_STYLES, FIELDS, COLORS, INSTRUMENT_COLORS, SHAPE_DEFAULTS, HIDDEN_SHAPES, F_HOLES, ACOUSTIC, VIOLIN, MOODS, FACE_BOX, counts: {
+  const FaceParts = { hasPickupRing, DRESSES, RIMLESS, SILVER, CLEAR, HAT_DEFAULTS, dyeable, SHORT_FRONTS, SHORT_BACKS, HAIR_STYLES, FIELDS, COLORS, INSTRUMENT_COLORS, NECK_WOODS, NECK_COLORS, BOARD_COLORS, HEAD_WOODS, WOOD_GRAINS, GRAIN_DEPTHS, SHAPE_DEFAULTS, BRIDGES, hasArm, armBridge, HIDDEN_SHAPES, F_HOLES, PICKUP_SHAPES, PICKUP_SHAPES_BA, FULL_GUARD, ACOUSTIC, VIOLIN, MOODS, FACE_BOX, counts: {
     skin: SKINS.length, brow: BROW_DRAW.length, eye: EYE_DRAW.length, nose: NOSE_DRAW.length, mouth: MOUTH_DRAW.length,
   }, mix, normalize, render, random };
 

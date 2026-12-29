@@ -1,0 +1,130 @@
+/* 電車の運転（train.php）。色・角丸・文字サイズ・時間は app.css の :root のトークンを使う */
+.train-app { margin-inline: auto; }
+.train-stage { position: relative; border-radius: var(--r-lg); overflow: hidden; background: #8cc4ee; }
+.train-stage canvas { display: block; width: 100%; aspect-ratio: 4 / 3; }
+.train-hud { position: absolute; display: flex; padding: 6px 10px; border-radius: var(--r-md); background: rgb(0 0 0 / .55); color: #fff; font-variant-numeric: tabular-nums; line-height: 1.2; pointer-events: none; }
+.train-hud b { font-size: var(--fs-2xl); font-weight: 900; }
+.train-hud--time { top: 8px; left: 8px; flex-direction: column; font-size: var(--fs-sm); }
+.train-hud--time span { display: flex; align-items: center; gap: 4px; }
+.train-station { display: flex; align-items: center; gap: 4px; font-weight: 900; }
+.train-side { position: absolute; top: 8px; right: 8px; display: grid; justify-items: end; gap: 4px; pointer-events: none; }
+.train-side .train-hud { position: static; }
+.train-hud--score { align-items: baseline; gap: 2px; }
+.train-tasks { flex-direction: column; margin: 0; list-style: none; font-size: var(--fs-sm); font-weight: 800; }
+.train-tasks span { margin-right: 6px; }
+.train-tasks .is-done { color: #ffd45c; }
+.train-hud--next { bottom: 96px; left: 8px; font-size: var(--fs-sm); font-weight: 900; background: var(--danger); }
+.train-hud--next[hidden] { display: none; }
+/* 下の計器盤。速度計・制限・停止位置・到着 */
+.train-dash { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: rgb(14 16 26 / .82); border-top: 2px solid #ffd45c; color: #fff; font-variant-numeric: tabular-nums; pointer-events: none; }
+.train-dash.is-over { border-top-color: var(--danger); background: rgb(120 10 20 / .85); }
+.train-dial { width: 82px; height: 82px; flex: none; }
+.train-dial .face { fill: #f4f2ea; }
+.train-dial .tick { stroke: #14131a; stroke-width: 1.6; }
+.train-dial text { fill: #14131a; font-size: var(--fs-2xs); font-weight: 800; text-anchor: middle; }
+.train-dial .now { font-size: var(--fs-lg); font-weight: 900; }
+.train-dial .mark { fill: #d90f0f; }
+.train-dial .needle { stroke: #d90f0f; stroke-width: 2.6; stroke-linecap: round; }
+.train-dial .hub { fill: #14131a; }
+.train-readout { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.train-readout p { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0; padding: 2px 10px; border-radius: var(--r-xs); white-space: nowrap; }
+.train-readout small { font-size: var(--fs-xs); font-weight: 800; }
+.train-dist { background: #ffd45c; color: #14131a; }
+.train-dist b { font-size: var(--fs-3xl); font-weight: 900; line-height: 1.1; }
+.train-eta { background: #000; }
+.train-eta b { font-size: var(--fs-xl); font-weight: 900; }
+.train-eta.is-late { color: #ff8f99; }
+.train-app.is-big .train-dial { width: 104px; height: 104px; }
+.train-app.is-big .train-readout { max-width: 340px; margin-left: auto; }
+.train-app.is-big .train-hud--next { bottom: 120px; }
+
+/* 停止位置の合わせ込み。目印は左から 80% の所 */
+.train-gauge { position: absolute; top: 46%; left: 12%; right: 12%; display: grid; justify-items: center; gap: 12px; padding: 6px 10px 10px; border-radius: var(--r-md); background: rgb(0 0 0 / .6); color: #fff; font-variant-numeric: tabular-nums; pointer-events: none; }
+.train-gauge[hidden] { display: none; }
+.train-gauge b { font-size: var(--fs-2xl); font-weight: 900; line-height: 1.1; }
+.train-gauge__bar { position: relative; width: 100%; height: 6px; border-radius: var(--r-xs); background: rgb(255 255 255 / .3); }
+.train-gauge__bar i { position: absolute; font-style: normal; transform: translateX(-50%); }
+.train-gauge__goal { left: 80%; bottom: 4px; font-size: var(--fs-sm); line-height: 1; color: #ffd45c; }
+.train-gauge__me { top: -4px; width: 6px; height: 14px; border-radius: var(--r-xs); background: #fff; }
+.train-gauge.is-just { background: var(--ok); }
+.train-hud[hidden] { display: none; }
+.train-limit { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 3px solid #d90f0f; background: #fff; color: #14131a; font-size: var(--fs-sm); font-weight: 900; }
+.train-start { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; background: rgb(0 0 0 / .45); color: #fff; }
+.train-start p { margin: 0; font-size: var(--fs-2xl); font-weight: 900; }
+
+.train-desk { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; gap: 12px; height: 330px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.train-lever { display: grid; grid-auto-rows: 1fr; gap: 2px; padding: 6px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); touch-action: none; cursor: pointer; min-height: 0; }
+.train-lever i { display: grid; place-items: center; border-radius: var(--r-xs); background: var(--surface-2); font-style: normal; font-size: var(--fs-2xs); font-weight: 800; line-height: 1; min-height: 0; }
+.train-lever i.is-on { color: #fff; }
+.train-lever i.is-on.is-brake { background: var(--headliner); }
+.train-lever i.is-on.is-eb { background: var(--danger); }
+.train-lever i.is-on.is-power { background: var(--ok); }
+.train-lever i.is-on.is-n { background: var(--text); color: var(--bg); }
+.train-buttons { display: grid; grid-template-rows: 1fr auto 1fr; gap: 8px; }
+.train-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; border: 0; border-radius: var(--r-lg); background: var(--surface-2); color: var(--text); font: inherit; font-weight: 800; min-height: 48px; cursor: pointer; touch-action: manipulation; }
+.train-btn--brake { background: var(--headliner); color: #fff; }
+.train-btn--power { background: var(--ok); color: #fff; }
+.train-btn:active { filter: brightness(.85); }
+
+.train-detail { display: grid; grid-template-columns: auto auto; gap: 2px 16px; margin: 0; text-align: left; font-variant-numeric: tabular-nums; }
+.train-detail dt { color: var(--muted); }
+.train-detail dd { margin: 0; text-align: right; font-weight: 800; }
+
+.train-lever { grid-row: 1 / 3; }
+.train-acts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.train-acts [hidden] { display: none; }
+.train-acts .train-btn.is-on { background: #ffd45c; color: #14131a; }
+
+/* 持ち点・予告・出発の合図・できごと */
+.train-life { position: absolute; top: 0; left: 0; right: 0; height: 5px; background: rgb(0 0 0 / .4); }
+.train-life i { display: block; height: 100%; width: 100%; background: var(--ok); }
+.train-chips { position: absolute; right: 8px; bottom: 96px; display: grid; justify-items: end; gap: 4px; pointer-events: none; }
+.train-chips b { padding: 4px 10px; border-radius: var(--r-md); background: #ffd45c; color: #14131a; font-size: var(--fs-sm); }
+.train-chips b[hidden], .train-door[hidden] { display: none; }
+.train-door { position: absolute; left: 50%; bottom: 28%; transform: translateX(-50%); padding: 6px 16px; border-radius: var(--r-md); background: rgb(0 0 0 / .7); color: #fff; font-weight: 900; white-space: nowrap; pointer-events: none; }
+.train-door.is-go { background: var(--ok); }
+.train-pops { position: absolute; left: 0; right: 0; top: 28%; display: grid; justify-items: center; gap: 4px; pointer-events: none; }
+.train-pops p { margin: 0; padding: 2px 12px; border-radius: var(--r-md); background: rgb(0 0 0 / .7); color: #fff; font-size: var(--fs-xl); font-weight: 900; animation: train-pop 1.6s var(--ease-out) both; }
+.train-pops p.is-good { color: #ffd45c; }
+.train-pops p.is-bad { color: #ff8f99; }
+@keyframes train-pop { 0% { opacity: 0; transform: scale(1.6); } 12%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-24px); } }
+.train-stage.is-ats { box-shadow: inset 0 0 0 4px var(--danger); }
+.train-stage.is-ats canvas { filter: sepia(.4) hue-rotate(-30deg); }
+
+/* 天気と時間。眺めの上に色を重ねる（表示の枠より下） */
+.train-sky { position: absolute; inset: 0; pointer-events: none; }
+.train-hud, .train-side, .train-dash, .train-gauge, .train-life, .train-chips, .train-door, .train-pops, .train-zoom, .train-start { z-index: 1; }
+[data-sky="dusk"] .train-sky { background: linear-gradient(#ff8a3d, #ffc27a 55%, #8a5a6a); mix-blend-mode: multiply; }
+[data-sky="night"] .train-sky { background: radial-gradient(60% 45% at 50% 72%, #b9b6a0, #25315f 60%, #111a3c); mix-blend-mode: multiply; }
+[data-sky="rain"] .train-sky { background: repeating-linear-gradient(100deg, transparent 0 13px, rgb(255 255 255 / .28) 13px 14px, transparent 14px 29px), rgb(60 72 92 / .4); background-size: 100% 100%, auto; animation: train-rain .5s linear infinite; }
+@keyframes train-rain { to { background-position: -30px 160px, 0 0; } }
+@media (prefers-reduced-motion: reduce) { [data-sky="rain"] .train-sky, .train-pops p { animation: none; } }
+.train-weather { display: flex; gap: 8px; }
+.train-weather button { width: 44px; height: 44px; border: 2px solid transparent; border-radius: var(--r-md); background: rgb(255 255 255 / .18); font-size: var(--fs-2xl); cursor: pointer; }
+.train-weather button.is-on { border-color: #fff; background: rgb(255 255 255 / .4); }
+.train-zoom { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: 40px; height: 34px; border: 0; border-radius: var(--r-md); background: rgb(0 0 0 / .55); color: #fff; font-size: var(--fs-xl); cursor: pointer; }
+.train-start { z-index: 2; }
+.train-zoom { z-index: 3; }
+
+/* 大画面: 画面いっぱいに横向き。縦に持っているときは 90 度回す */
+.train-lock { overflow: hidden; }
+.train-app.is-big { position: fixed; inset: 0; z-index: 200; max-width: none; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) 210px; grid-template-rows: minmax(0, 1fr); gap: 6px; padding: 6px; background: #000; }
+.train-app.is-big .train-stage { height: 100%; }
+.train-app.is-big .train-stage canvas { height: 100%; aspect-ratio: auto; }
+.train-app.is-big .train-desk { height: 100%; min-height: 0; gap: 6px; grid-template-columns: 70px 1fr; }
+.train-app.is-big .train-acts { grid-auto-flow: row; }
+.train-app.is-big .solo-result { position: absolute; inset: 0; z-index: 4; align-content: center; overflow-y: auto; background: var(--bg); color: var(--text); }
+.train-app.is-big [hidden] { display: none; }
+.train-lock .game-end { z-index: 300; }
+@media (orientation: portrait) {
+  .train-app.is-big { inset: auto; top: 0; left: 100vw; width: 100vh; height: 100vw; width: 100dvh; height: 100dvw; transform: rotate(90deg); transform-origin: top left; }
+}
+
+/* 縦持ちの通常表示: 眺めを正方形にして広く取り、計器盤は小さめ */
+.train-app:not(.is-big) .train-stage canvas { aspect-ratio: 1 / 1; }
+@media (max-width: 480px) {
+  .train-app:not(.is-big) .train-dial { width: 70px; height: 70px; }
+  .train-app:not(.is-big) .train-limit { width: 30px; height: 30px; }
+  .train-app:not(.is-big) .train-dist b { font-size: var(--fs-2xl); }
+  .train-app:not(.is-big) .train-eta b { font-size: var(--fs-lg); }
+}

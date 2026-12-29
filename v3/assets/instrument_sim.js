@@ -4,22 +4,36 @@
  * =====================================================================
  *  アビーコレクションの FaceParts / face_instrument_meta.js / face_items.js を
  *  そのまま読み込んで 3D 描画する。コレクション側を変更すればここにも反映される。
+ *  デフォルメ = コレクションと同じ形（柄と加工は instrument_surface.js が描く）、リアル = instrument_real.js の材質と照明で、ネジは常に描く。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
+import { paint } from './face_shapes.js';
+import { createReal } from './instrument_real.js';
+import { buildInstrument } from './instrument_build.js';
+import { toonSkins } from './instrument_surface.js';
+import { createStickers, SIZE } from './instrument_stickers.js';
 import {
-  INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES,
-  METALS, GUARD_SHAPE_NAMES, NECK_SWATCHES, NECK_NAMES, HEAD_NAMES,
-  BIND_SWATCHES, BIND_NAMES, KB_STAND_NAMES,
-  INSTRUMENT_BURST_SWATCHES, instrumentColorSwatches, instrumentColorOrder,
+  INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
+  METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
+  BIND_SWATCHES, BIND_NAMES, KB_STAND_NAMES, SHAPE_NAMES,
+  instrumentColorSwatches, instrumentColorOrder,
 } from './face_instrument_meta.js';
 
 const FaceParts = window.FaceParts;
 const root = document.getElementById('isim');
 const stageEl = root.querySelector('[data-stage]');
+const slotEl = root.querySelector('[data-slot]');
+const foldBtn = root.querySelector('[data-act="fold"]');
 const tabsEl = root.querySelector('[data-tabs]');
 const panelEl = root.querySelector('[data-panel]');
+const sectionsEl = root.querySelector('[data-sections]');
 const resetBtn = root.querySelector('[data-act="reset"]');
+const fullBtn = root.querySelector('[data-act="full"]');
+const modeEl = root.querySelector('[data-modes]');
+const looksEl = root.querySelector('[data-looks]');
+const favsEl = root.querySelector('[data-favs]');
+const favBtn = root.querySelector('[data-act="favorite"]'); // 表が無いサーバーでは出ない
 
 const el = (tag, attrs = {}, ...children) => {
   const node = document.createElement(tag);
@@ -35,8 +49,13 @@ const el = (tag, attrs = {}, ...children) => {
 };
 
 let instrument = 'gt';
-let parts = FaceParts.normalize({});
-let screws = false; // このページだけの項目。コレクションには保存しない
+let section = 'shape'; // 設定のタブ（キーボードは項目が少ないので分けない）
+// 開いた直後はノーマル仕様
+let parts = FaceParts.normalize({ ...standardParts('gt', 0), ...standardParts('ba', 0) });
+// ここから3つはこのページだけの項目。コレクションには保存しない
+let screws = false; // デフォルメのネジ。リアルでは常に描く
+let real = false;
+const looks = { gloss: true, light: true }; // リアルの光沢と照明
 const touched = new Set();
 
 const isHidden = (key, val) => (FaceParts.HIDDEN_SHAPES?.[key] || []).includes(val);
@@ -50,9 +69,20 @@ let scene = null;
 let camera = null;
 let holder = null;
 let currentObj = null;
+const built = new Map(); // 種類 → { key, obj }
+let toonLights = null;
+let realLook = null; // 初めてリアルにしたときに作る
+let stickers = null;
+let dressToon = null; // デフォルメに柄とステッカーの材質を付ける
 const orbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
 const baseOrbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
+const target = new THREE.Vector3(); // カメラが見ている点。移動すると楽器の中心からずれる
+let targetFor = null; // target を動かした楽器の種類
 const thumbsCache = new Map();
+const favThumbs = new Map();
+const favSheet = document.getElementById('isim-fav-sheet');
+const memoForm = document.getElementById('isim-memo');
+let editing = null; // シートで開いているお気に入り
 
 function initThree() {
   try {
@@ -75,64 +105,97 @@ function initThree() {
   fill.position.set(-2.0, 0.8, 1.5);
   const back = new THREE.DirectionalLight('#ffffff', 0.5);
   back.position.set(0, 1.2, -2.5);
-  scene.add(hemi, key, fill, back);
+  toonLights = new THREE.Group().add(hemi, key, fill, back);
+  scene.add(toonLights);
 
   holder = new THREE.Group();
   scene.add(holder);
+  stickers = createStickers(render, JSON.parse(root.dataset.stickers || '[]'), saveFavoriteStickers);
+  dressToon = toonSkins(paint, stickers.uniforms);
   resize();
   return true;
 }
 
-function buildInstrument(kind, p, detail = 2) {
-  const group = new THREE.Group();
-  if (kind === 'kb') {
-    const kb = Items.createKeyboard(p);
-    const { width } = kb.userData;
-    kb.position.set(0, 0.58, 0);
-    group.add(kb);
-    if (!kb.userData.keytar) {
-      const stand = Items.createStand(p.kbStand, width, 0.55);
-      group.add(stand);
-    }
-    group.rotation.x = 0.2;
-  } else {
-    const mesh = (kind === 'ba' ? Items.createBass : Items.createGuitar)(p, detail);
-    group.add(mesh);
-  }
-  // 中心を原点にそろえる
-  group.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(group);
-  const center = box.getCenter(new THREE.Vector3());
-  group.position.sub(center);
-  const size = box.getSize(new THREE.Vector3());
-  group.userData.fit = Math.max(size.x, size.y, size.z, 0.5);
-  return group;
-}
-
 function rebuildMesh() {
   if (!holder) return;
-  if (currentObj) {
-    holder.remove(currentObj);
-    Items.disposeItem(currentObj);
-  }
-  currentObj = buildInstrument(instrument, { ...parts, screws }, 3);
+  if (currentObj) holder.remove(currentObj);
+  currentObj = builtObject();
+  if (instrument !== 'kb') stickers.show(instrument);
   holder.add(currentObj);
   baseOrbit.dist = Math.max(0.9, currentObj.userData.fit * 2.15);
   if (orbit.dist === 1.55) orbit.dist = baseOrbit.dist;
+  if (targetFor !== instrument) target.set(0, 0, 0); // 別の楽器にしたら中心に戻す
+  targetFor = instrument;
+  target.clampLength(0, panLimit());
   render();
+}
+
+/** 今の楽器の 3D モデル。種類ごとに直前の1本を残し、同じ組み合わせなら作り直さない（切り替えを軽くする） */
+function builtObject() {
+  const key = JSON.stringify([real, screws, currentCombo()]);
+  const kept = built.get(instrument);
+  if (kept?.key === key) return kept.obj;
+  if (kept) Items.disposeItem(kept.obj);
+  const obj = buildInstrument(instrument, { ...parts, real, skins: true, screws: real || screws }, 3);
+  if (real) realLook.dress(obj);
+  else dressToon(obj);
+  built.set(instrument, { key, obj });
+  return obj;
+}
+
+/** デフォルメとリアルで、照明と色の出し方を切り替える */
+function applyLook() {
+  if (!renderer) return;
+  if (real && !realLook) {
+    realLook = createReal(renderer, stickers.uniforms);
+    scene.add(...realLook.lights);
+  }
+  toonLights.visible = !real;
+  if (realLook) {
+    for (const light of realLook.lights) light.visible = real;
+    realLook.set(scene, looks);
+  }
+  scene.environment = real ? realLook.environment : null;
+  renderer.toneMapping = real ? THREE.NeutralToneMapping : THREE.NoToneMapping;
 }
 
 function placeCamera() {
   if (!camera) return;
+  // 横に長いキーボードは、縦長の画面だと左右が切れるので引いて映す
+  const zoom = instrument === 'kb' ? Math.min(1, camera.aspect / 0.9) : 1;
+  if (camera.zoom !== zoom) {
+    camera.zoom = zoom;
+    camera.updateProjectionMatrix();
+  }
   const flat = Math.cos(orbit.pitch) * orbit.dist;
-  camera.position.set(Math.sin(orbit.yaw) * flat, Math.sin(orbit.pitch) * orbit.dist, Math.cos(orbit.yaw) * flat);
-  camera.lookAt(0, 0, 0);
+  camera.position.set(Math.sin(orbit.yaw) * flat, Math.sin(orbit.pitch) * orbit.dist, Math.cos(orbit.yaw) * flat).add(target);
+  camera.lookAt(target);
+}
+
+/** 見る点を動かせる範囲。楽器の端が画面の中央に来る程度まで */
+const panLimit = () => (currentObj ? currentObj.userData.fit * 0.6 : 0);
+
+/** 画面上の移動量（px）だけ、楽器が指について動くようにカメラを平行移動する */
+function pan(dx, dy) {
+  if (!camera) return;
+  camera.updateMatrix();
+  const perPx = 2 * orbit.dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / camera.zoom / Math.max(1, stageEl.clientHeight);
+  target.addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0), -dx * perPx)
+    .addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1), dy * perPx)
+    .clampLength(0, panLimit());
+}
+
+function resetView() {
+  Object.assign(orbit, baseOrbit);
+  target.set(0, 0, 0);
+  render();
 }
 
 function moved() {
   return Math.abs(orbit.yaw - baseOrbit.yaw) > 0.01
     || Math.abs(orbit.pitch - baseOrbit.pitch) > 0.01
-    || Math.abs(orbit.dist - baseOrbit.dist) > 0.05;
+    || Math.abs(orbit.dist - baseOrbit.dist) > 0.05
+    || target.length() > 0.01;
 }
 
 function render() {
@@ -152,38 +215,138 @@ function resize() {
   render();
 }
 
-function thumbUrl(kind, key, val) {
-  const id = `${kind}:${key}:${val}:${parts[`${kind}Color`]}`;
-  if (thumbsCache.has(id)) return thumbsCache.get(id);
+/** シェイプごとのノーマル仕様。返すのはその種類の項目だけ */
+function standardParts(kind, shape) {
+  const data = { [`${kind}Shape`]: shape };
+  for (const [name, value] of Object.entries(FaceParts.SHAPE_DEFAULTS[kind]?.[shape] || {})) data[kind + name] = value;
+  const all = FaceParts.normalize(data);
+  return Object.fromEntries(Object.keys(FaceParts.FIELDS)
+    .filter((key) => key.startsWith(kind) && /[A-Z]/.test(key[kind.length]))
+    .map((key) => [key, all[key]]));
+}
+
+const isStandard = () => (real || !screws)
+  && Object.entries(standardParts(instrument, parts[`${instrument}Shape`])).every(([key, value]) => parts[key] === value);
+
+/** 今のシェイプのノーマル仕様に戻す。貼ったステッカーは残す */
+function resetParts() {
+  const standard = standardParts(instrument, parts[`${instrument}Shape`]);
+  for (const key of Object.keys(standard)) touched.delete(key);
+  screws = false;
+  setParts(standard, false);
+}
+
+/* 見本の絵は描くのが重いので、先に画面を出してから少しずつ描く */
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const thumbJobs = [];
+let thumbTimer = 0;
+
+/** 見本の <img>。描いてあればすぐ出し、まだなら draw() で描く順番待ちにする */
+function thumbImg(id, draw) {
+  const img = el('img', { src: thumbsCache.get(id) || BLANK, alt: '' });
+  if (renderer && !thumbsCache.has(id)) {
+    thumbJobs.push({ id, draw, img });
+    thumbTimer ||= setTimeout(drawThumbs, 30);
+  }
+  return img;
+}
+
+function drawThumbs() {
+  const start = performance.now();
+  let drew = false;
+  while (thumbJobs.length && performance.now() - start < 30) {
+    const { id, draw, img } = thumbJobs.shift();
+    if (!img.isConnected) continue; // 欄を作り直したあとの、古い順番待ち
+    if (!thumbsCache.has(id)) {
+      const url = draw();
+      drew = true;
+      if (url) thumbsCache.set(id, url);
+    }
+    img.src = thumbsCache.get(id) || BLANK;
+  }
+  if (drew) render(); // 見本は本体と同じ canvas に描くので、描いたら本体を戻す
+  thumbTimer = thumbJobs.length ? setTimeout(drawThumbs, 0) : 0;
+}
+
+/** シェイプの見本。ノーマル仕様の姿を描く */
+function shapeThumb(kind, shape) {
+  return thumbImg(`${kind}:${shape}`, () => snapshot(kind, FaceParts.normalize(standardParts(kind, shape)), kind === 'kb' ? null : -Math.PI / 4));
+}
+
+/** 木目の見本。今の色で塗った板に描く。黒や白では柄が見えないので木の色にする */
+function grainThumb(key, val) {
+  const depth = parts[`${key}Depth`];
+  const own = new THREE.Color(FaceParts.INSTRUMENT_COLORS[parts[`${instrument}Color`]]);
+  const { r, g, b } = own.clone().convertLinearToSRGB();
+  const bright = 0.299 * r + 0.587 * g + 0.114 * b;
+  const color = bright < 0.25 || bright > 0.75 ? new THREE.Color('#c98a4b') : own;
+  return thumbImg(`grain:${val}:${depth}:${color.getHexString()}`, () => drawGrain(val, depth, color));
+}
+
+function drawGrain(val, depth, color) {
+  const geometry = new THREE.PlaneGeometry(0.2, 0.2);
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(Array(4).fill(color.toArray()).flat(), 3));
+  geometry.addGroup(0, 6, 0);
+  geometry.userData.finishes = [`body:${val}-${depth}-0`];
+  const board = new THREE.Mesh(geometry);
+  dressToon(board);
+  const scene = new THREE.Scene().add(new THREE.HemisphereLight('#ffffff', '#b8b4c8', 1.2), board);
+  const light = new THREE.DirectionalLight('#fffaf0', 1.3);
+  light.position.set(1.5, 1.8, 2.5);
+  scene.add(light);
+  const camera = new THREE.PerspectiveCamera(20, 1, 0.05, 5);
+  camera.position.z = 0.1 / Math.tan(THREE.MathUtils.degToRad(10));
+  const url = shoot(scene, camera, 256);
+  geometry.dispose();
+  return url;
+}
+
+/** 本体と同じ canvas に小さく描いて画像にする。呼んだあとは render() で本体を戻す。tilt を渡すと、傾けて枠いっぱいに写す */
+function snapshot(kind, p, tilt = null) {
   if (!renderer) return null;
   const tmpScene = new THREE.Scene();
   tmpScene.add(new THREE.HemisphereLight('#ffffff', '#b8b4c8', 1.2));
   const dl = new THREE.DirectionalLight('#fffaf0', 1.3);
   dl.position.set(1.5, 1.8, 2.5);
   tmpScene.add(dl);
-  const sample = { ...parts, [key]: val };
-  if (key.endsWith('Shape') && FaceParts.SHAPE_DEFAULTS?.[kind]?.[val]) {
-    for (const [n, v] of Object.entries(FaceParts.SHAPE_DEFAULTS[kind][val])) sample[kind + n] = v;
-  }
-  const obj = buildInstrument(kind, FaceParts.normalize(sample), 1);
-  tmpScene.add(obj);
+  const obj = buildInstrument(kind, p, 1);
   const tmpCam = new THREE.PerspectiveCamera(34, 1, 0.05, 20);
-  const d = Math.max(0.8, obj.userData.fit * 2.2);
-  tmpCam.position.set(d * 0.12, d * 0.06, d);
-  tmpCam.lookAt(0, 0, 0);
+  if (tilt === null) {
+    tmpScene.add(obj);
+    const d = Math.max(0.8, obj.userData.fit * 2.2);
+    tmpCam.position.set(d * 0.12, d * 0.06, d);
+    tmpCam.lookAt(0, 0, 0);
+  } else {
+    const turned = new THREE.Group().add(obj);
+    turned.rotation.z = tilt;
+    tmpScene.add(turned);
+    const box = new THREE.Box3().setFromObject(turned, true);
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    const d = Math.max(size.x, size.y) * 0.54 / Math.tan(THREE.MathUtils.degToRad(tmpCam.fov / 2)) + size.z / 2;
+    tmpCam.position.set(center.x, center.y, center.z + d);
+    tmpCam.lookAt(center);
+  }
 
-  const size = 128;
+  const url = shoot(tmpScene, tmpCam, tilt === null ? 128 : 256);
+  Items.disposeItem(obj);
+  return url;
+}
+
+/** 本体と同じ canvas に size 四方で描いた画像 */
+function shoot(scene, camera, size) {
   const prev = new THREE.Vector2();
   renderer.getSize(prev);
   const prevPR = renderer.getPixelRatio();
+  const prevTone = renderer.toneMapping;
+  renderer.toneMapping = THREE.NoToneMapping; // 見本はどちらのモードでもデフォルメ
   renderer.setPixelRatio(1);
   renderer.setSize(size, size, false);
-  renderer.render(tmpScene, tmpCam);
+  renderer.render(scene, camera);
   const url = renderer.domElement.toDataURL('image/png');
+  renderer.toneMapping = prevTone;
   renderer.setPixelRatio(prevPR);
   renderer.setSize(prev.x, prev.y, false);
-  Items.disposeItem(obj);
-  thumbsCache.set(id, url);
   return url;
 }
 
@@ -191,7 +354,7 @@ function thumbUrl(kind, key, val) {
 function setParts(changes, user = true) {
   const next = { ...parts, ...changes };
   for (const pre of ['gt', 'ba']) {
-    if (changes[`${pre}Shape`] === undefined) continue;
+    if (!user || changes[`${pre}Shape`] === undefined) continue;
     for (const [name, value] of Object.entries(FaceParts.SHAPE_DEFAULTS[pre][changes[`${pre}Shape`]])) {
       if (!touched.has(pre + name)) next[pre + name] = value;
     }
@@ -221,27 +384,332 @@ function randomize() {
     [`${pre}GuardColor`]: pick(`${pre}GuardColor`),
     [`${pre}Neck`]: pick(`${pre}Neck`),
     [`${pre}Head`]: pick(`${pre}Head`),
+    [`${pre}Wood`]: Math.random() < 0.3 ? pick(`${pre}Wood`) : 0,
     [`${pre}Bind`]: pick(`${pre}Bind`),
+    [`${pre}BindBody`]: pick(`${pre}BindBody`),
+    [`${pre}BindHead`]: pick(`${pre}BindHead`),
+    [`${pre}Inlay`]: pick(`${pre}Inlay`),
+    [`${pre}InlayColor`]: pick(`${pre}InlayColor`),
     [`${pre}Metal`]: pick(`${pre}Metal`),
-    [`${pre}Grain`]: pick(`${pre}Grain`),
-    [`${pre}Natural`]: pick(`${pre}Natural`),
+    [`${pre}Grain`]: Math.random() < 0.5 ? pick(`${pre}Grain`) : 0,
+    [`${pre}GrainDepth`]: pick(`${pre}GrainDepth`),
+    [`${pre}GrainBody`]: 1,
+    [`${pre}GrainHead`]: pick(`${pre}GrainHead`),
+    [`${pre}Metallic`]: Math.random() < 0.25 ? 1 : 0,
+    [`${pre}Age`]: Math.random() < 0.25 ? pick(`${pre}Age`) : 0,
     [`${pre}Line`]: pick(`${pre}Line`),
     [`${pre}FHole`]: pick(`${pre}FHole`),
   };
-  if (pre === 'gt') changes.gtArm = pick('gtArm');
+  if (pre === 'gt') {
+    const bridges = FaceParts.BRIDGES[changes.gtShape];
+    changes.gtArm = bridges[Math.floor(Math.random() * bridges.length)];
+    for (const key of ['gtPuF', 'gtPuC', 'gtPuR']) changes[key] = Math.random() < 0.3 ? pick(key) : 0;
+    changes.gtPuColor = pick('gtPuColor');
+    changes.gtPuRing = Math.random() < 0.3 ? pick('gtPuRing') : 0;
+  } else {
+    for (const key of ['baPuF', 'baPuR']) changes[key] = Math.random() < 0.3 ? pick(key) : 0;
+    changes.baPuColor = pick('baPuColor');
+  }
   setParts(changes);
+}
+
+/* ----- お気に入り ----- */
+let favorites = favBtn ? JSON.parse(root.dataset.favorites) : [];
+let favBusy = false;
+
+/** 今の楽器の組み合わせ（保存する形） */
+function currentCombo() {
+  const combo = Object.fromEntries(Object.keys(FaceParts.FIELDS).filter((k) => k.startsWith(instrument)).map((k) => [k, parts[k]]));
+  if (instrument !== 'kb') combo.screws = screws && Items.hasScrews(parts, instrument === 'ba') ? 1 : 0;
+  return combo;
+}
+
+const sameCombo = (fav, combo) => fav.kind === instrument && Object.keys(combo).every((k) => fav.parts[k] === combo[k]);
+
+const favKey = (fav) => JSON.stringify([fav.kind, fav.parts]);
+
+function favThumb(fav) {
+  const id = favKey(fav);
+  if (!favThumbs.has(id)) {
+    const url = snapshot(fav.kind, { ...FaceParts.normalize(fav.parts), screws: Boolean(fav.parts.screws) });
+    if (!url) return null;
+    favThumbs.set(id, url);
+  }
+  return favThumbs.get(id);
+}
+
+/** 一覧を作り直す（登録・解除のあと） */
+function renderFavorites() {
+  if (!favBtn) return;
+  const cached = favThumbs.size;
+  const nodes = favorites.map((fav, i) => {
+    const label = INSTRUMENTS.find(([id]) => id === fav.kind)?.[1] || fav.kind;
+    const url = favThumb(fav);
+    const name = `お気に入り ${i + 1}: ${fav.memo || label}`;
+    return el('div', { class: 'isim-fav-item', 'data-key': favKey(fav) },
+      el('button', { type: 'button', class: 'isim-thumb', 'aria-label': name, title: label, on: { click: () => applyFavorite(fav) } },
+        url ? el('img', { src: url, alt: '' }) : el('span', { text: label }),
+        fav.memo ? el('span', { class: 'isim-fav-item__memo', text: fav.memo }) : null),
+      el('button', { type: 'button', class: 'icon-btn icon-btn--sm isim-fav-item__edit', 'aria-label': `${name}を編集`, title: '編集', on: { click: () => openFavorite(fav) } },
+        el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: 'edit' })));
+  });
+  const first = !favsEl.children.length;
+  motion.flip({
+    items: () => [...favsEl.children],
+    key: (node) => node.dataset.key,
+    axis: 'x',
+    enter: first ? false : (node) => motion.slide([node], { y: 8 }),
+    change: () => { favsEl.replaceChildren(...nodes); favsEl.hidden = !nodes.length; },
+  });
+  if (favThumbs.size > cached) render();
+  markFavorite();
+}
+
+/** 今の組み合わせが登録済みかを、❤ と一覧に反映する */
+function markFavorite() {
+  if (!favBtn) return;
+  const combo = currentCombo();
+  let on = false;
+  [...favsEl.children].forEach((node, i) => {
+    const same = sameCombo(favorites[i], combo);
+    on ||= same;
+    node.firstElementChild.setAttribute('aria-pressed', String(same));
+  });
+  favBtn.setAttribute('aria-pressed', String(on));
+}
+
+function applyFavorite(fav) {
+  instrument = fav.kind;
+  // 保存の無い登録（stickers が無い）は、今貼ってあるものを残す
+  if (instrument !== 'kb' && fav.stickers) stickers?.load(instrument, fav.stickers);
+  if (instrument !== 'kb') screws = Boolean(fav.parts.screws);
+  parts = FaceParts.normalize({ ...parts, ...fav.parts });
+  renderTabs();
+  rebuildMesh();
+  renderPanel();
+}
+
+/* ----- 初回の吹き出し（端末ごとに1回だけ） ----- */
+const hints = new Map(); // key → 出ている吹き出し
+
+function closeHint(key) {
+  hints.get(key)?.remove();
+  hints.delete(key);
+}
+
+/** $place は吹き出しを DOM に入れる関数。出したら吹き出しを返し、出さなかったら null */
+function showHint(key, text, place) {
+  try {
+    if (localStorage.getItem(key)) return null;
+    localStorage.setItem(key, '1');
+  } catch { return null; /* 覚えられない環境では出さない */ }
+  const node = el('div', { class: `push-hint isim-hint isim-hint--${key.split('-')[1]}`, role: 'status' },
+    el('span', { text }),
+    el('button', { type: 'button', class: 'push-hint__close', 'aria-label': '閉じる', on: { click: () => closeHint(key) } },
+      el('span', { class: 'icon', 'aria-hidden': 'true', text: 'close' })));
+  hints.set(key, node);
+  place(node);
+  return node;
+}
+
+/** 初めて開いたときの案内。操作 → お気に入りの順に、1つずつ出す */
+function showStartHints() {
+  const favHint = () => { if (favBtn) showHint('isim-fav-hint', '作った楽器を保存できます！', (node) => stageEl.append(node)); };
+  const touchDevice = matchMedia('(pointer: coarse)').matches;
+  const text = touchDevice ? '1本指で回転\n2本指で移動\nピンチで拡大・縮小' : 'ドラッグで回転\n右ドラッグで移動\nホイールで拡大・縮小';
+  const ops = showHint('isim-ops-hint', text, (node) => stageEl.append(node));
+  if (ops) ops.querySelector('button').addEventListener('click', favHint);
+  else favHint();
+}
+
+async function toggleFavorite() {
+  if (favBusy) return;
+  favBusy = true;
+  closeHint('isim-fav-hint');
+  const combo = currentCombo();
+  const saved = favorites.find((fav) => sameCombo(fav, combo));
+  try {
+    // メモは消すと戻せないので、書いてあるときだけ確かめる
+    if (saved?.memo && !confirm('お気に入りを削除しますか？メモも消えます。')) return;
+    const done = await setFavorite(instrument, combo, !saved, instrument === 'kb' ? undefined : stickers?.list(instrument));
+    // 公開できるサーバー（項目に exhibit がある）で初めて登録したら、編集ボタンを案内する
+    if (done && !saved && favorites[0]?.exhibit !== undefined) {
+      showHint('isim-edit-hint', '公開・非公開の設定ができます', (node) => {
+        favsEl.before(node);
+        favsEl.scrollLeft = 0; // 登録したものは先頭
+        node.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      });
+    }
+  } finally {
+    favBusy = false;
+  }
+}
+
+async function setFavorite(kind, combo, on, placed) {
+  try {
+    ({ favorites } = await apiPost('api_instrument_favorite.php', { kind, parts: combo, on, stickers: placed }, 'お気に入りを保存できませんでした'));
+    renderFavorites();
+    return true;
+  } catch (e) {
+    alert(e.message);
+    return false;
+  }
+}
+
+let stickerQueue = Promise.resolve(); // 貼った順に送る
+
+/** 登録済みの楽器のステッカーを変えたら、登録の分も書き換える（ギャラリーに出る） */
+function saveFavoriteStickers(kind) {
+  if (!favBtn || kind !== instrument) return;
+  const fav = favorites.find((f) => sameCombo(f, currentCombo()));
+  if (!fav || fav.stickers === undefined) return; // 未登録・保存できないサーバー
+  const placed = stickers.list(kind);
+  if (JSON.stringify(placed) === JSON.stringify(fav.stickers)) return;
+  fav.stickers = placed;
+  const body = { kind, parts: fav.parts, stickers: placed };
+  stickerQueue = stickerQueue.then(() => apiPost('api_instrument_favorite.php', body, 'ステッカーを保存できませんでした'))
+    .catch((e) => { fav.stickers = null; alert(e.message); });
+}
+
+/** メモ・呼び出し・削除のシートを開く */
+async function openFavorite(fav) {
+  await window.autoform?.flush(memoForm, { force: true }); // 前の保存が終わる前に欄を入れ替えない
+  closeHint('isim-edit-hint');
+  editing = fav;
+  memoForm.elements.kind.value = fav.kind;
+  memoForm.elements.parts.value = JSON.stringify(fav.parts);
+  memoForm.elements.memo.value = fav.memo;
+  const exhibit = memoForm.querySelector('[type="checkbox"][name="exhibit"]');
+  if (exhibit) exhibit.checked = Boolean(fav.exhibit);
+  window.autoform?.resync(memoForm);
+  openSheet(favSheet);
+}
+
+if (memoForm) {
+  // 送った内容を一覧にも反映する（送っている間に次を開くことがあるので、送った値を控える）
+  let sent = null;
+  memoForm.autoformHooks = {
+    begin: () => { sent = { fav: editing, memo: memoForm.elements.memo.value.trim(), exhibit: Boolean(memoForm.querySelector('[type="checkbox"][name="exhibit"]')?.checked) }; },
+    after: () => {
+      sent.fav.memo = sent.memo;
+      sent.fav.exhibit = sent.exhibit;
+      renderFavorites();
+      return false;
+    },
+  };
+  favSheet.querySelector('[data-fav-load]').addEventListener('click', () => {
+    favSheet.close();
+    applyFavorite(editing);
+    (narrow.matches ? slotEl : stageEl).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+  favSheet.querySelector('[data-fav-delete]').addEventListener('click', async () => {
+    if (!confirm('このお気に入りを削除しますか？')) return;
+    await window.autoform?.flush(memoForm, { force: true });
+    if (await setFavorite(editing.kind, editing.parts, false)) favSheet.close();
+  });
 }
 
 function savePng() {
   if (!renderer) return;
-  render();
-  const a = document.createElement('a');
-  a.download = `instrument_${instrument}.png`;
-  a.href = renderer.domElement.toDataURL('image/png');
-  a.click();
+  const shoot = () => {
+    render();
+    const a = document.createElement('a');
+    a.download = `instrument_${instrument}.png`;
+    a.href = renderer.domElement.toDataURL('image/png');
+    a.click();
+  };
+  if (stickers) stickers.plain(shoot);
+  else shoot();
+}
+
+/* ----- ステッカー ----- */
+const canStick = () => instrument !== 'kb';
+const raycaster = new THREE.Raycaster();
+/** 光線が当たる胴の点 { x, y, back }（楽器の中の位置）。外れたら null */
+function touch() {
+  const [hit] = raycaster.intersectObject(currentObj, true);
+  if (!hit) return null;
+  const { x, y, z } = hit.object.worldToLocal(hit.point.clone());
+  return { x, y, back: z < 0 };
+}
+function touchAt(e) {
+  const box = renderer.domElement.getBoundingClientRect();
+  raycaster.setFromCamera(new THREE.Vector2((e.clientX - box.left) / box.width * 2 - 1, 1 - (e.clientY - box.top) / box.height * 2), camera);
+  return touch();
+}
+/** 見えている側の、胴のある所に貼る */
+function stick(image) {
+  const back = Math.cos(orbit.yaw) < 0;
+  const mesh = currentObj.children[0];
+  mesh.updateWorldMatrix(true, false);
+  const spots = [[-0.08, -0.13], [-0.1, -0.09], [0, -0.17], [0, -0.1], [0, 0]];
+  const [x, y] = spots.find(([sx, sy]) => {
+    const from = mesh.localToWorld(new THREE.Vector3(sx, sy, back ? -1 : 1));
+    raycaster.set(from, mesh.localToWorld(new THREE.Vector3(sx, sy, 0)).sub(from).normalize());
+    return touch()?.back === back;
+  }) || spots.at(-1);
+  stickers.add(image, { x, y, back });
+  renderPanel();
+}
+
+async function uploadSticker(input) {
+  const [file] = input.files;
+  input.value = '';
+  if (!file) return;
+  try {
+    stick(await stickers.upload(file));
+  } catch (e) {
+    alert(e.message);
+  }
+}
+
+const STICKER_MAX = Number(root.dataset.stickerMax || 0); // 1人が追加できる数。0 = 追加できないサーバー
+const STICKER_TIP = STICKER_MAX ? '追加した画像は部員全員が使えます' : '貼った位置はこの端末に保存します';
+function stickerGroup() {
+  const choices = stickers.choices();
+  const { selected } = stickers;
+  const scrolled = panelEl.querySelector('.isim-stickers')?.scrollTop; // 描き直しても一覧の位置を保つ
+  if (scrolled) requestAnimationFrame(() => { panelEl.querySelector('.isim-stickers')?.scrollTo(0, scrolled); });
+  const file = el('input', { type: 'file', accept: 'image/*', hidden: true, on: { change: () => uploadSticker(file) } });
+  const slide = (label, key, min, max, step) => {
+    const input = el('input', { type: 'range', min, max, step, value: selected[key], on: {
+      input: () => stickers.change({ [key]: Number(input.value) }, false),
+      change: () => stickers.change({ [key]: Number(input.value) }),
+    } });
+    return el('label', { class: 'isim-slide' }, el('span', { text: label }), input);
+  };
+  return el('section', { class: 'isim-group' },
+    el('h2', { class: 'isim-group__title' }, 'ステッカー ', el('span', { class: 'icon icon--sm isim-tip', role: 'img', 'aria-label': STICKER_TIP, 'data-tip': STICKER_TIP, text: 'info' })),
+    el('div', { class: 'isim-stickers' },
+      ...choices.map(({ id, name, src, remove }) => el('div', { class: 'isim-sticker' },
+        el('button', { type: 'button', class: 'isim-sticker__add', 'aria-label': `${name}を貼る`, title: name, on: { click: () => stick(id) } }, el('img', { src, alt: '', loading: 'lazy' })),
+        remove && el('button', { type: 'button', class: 'icon-btn icon-btn--sm isim-sticker__del', 'aria-label': `${name}を削除`, title: '削除', on: { click: async () => {
+          if (!confirm('この画像を削除しますか？全員のステッカーから消えます。')) return;
+          try { await stickers.forget(remove); } catch (e) { alert(e.message); }
+          renderPanel();
+        } } }, el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: 'close' })))),
+      choices.filter((c) => c.mine).length < STICKER_MAX && el('button', { type: 'button', class: 'isim-sticker__add isim-sticker__add--new', 'aria-label': '画像を追加', title: '画像を追加', on: { click: () => file.click() } }, el('span', { class: 'icon', 'aria-hidden': 'true', text: 'add_photo_alternate' }))),
+    file,
+    selected && el('div', { class: 'isim-sticker-edit' },
+      slide('大きさ', 'size', SIZE.min, SIZE.max, 0.002),
+      slide('角度', 'turn', -180, 180, 1),
+      el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'ステッカーをはがす', title: 'はがす', on: { click: () => { stickers.remove(); renderPanel(); } } }, el('span', { class: 'icon', 'aria-hidden': 'true', text: 'delete' }))));
 }
 
 /* ----- UI 描画 ----- */
+function renderMode() {
+  for (const b of modeEl.querySelectorAll('[data-mode]')) {
+    const on = (b.dataset.mode === 'real') === real;
+    b.classList.toggle('is-active', on);
+    b.setAttribute('aria-pressed', String(on));
+  }
+  looksEl.hidden = !real;
+  for (const b of looksEl.children) {
+    b.classList.toggle('is-active', looks[b.dataset.look]);
+    b.setAttribute('aria-pressed', String(looks[b.dataset.look]));
+  }
+}
+
 /** タブのボタンは最初の1回だけ作る。作り直すと app_ui.js の setupTabGlide が足した赤い丸まで消える（クラスの付け替えは丸が自分で追う） */
 function renderTabs() {
   if (!tabsEl.querySelector('.tab')) {
@@ -253,7 +721,6 @@ function renderTabs() {
       on: {
         click: () => {
           instrument = id;
-          thumbsCache.clear();
           renderTabs();
           rebuildMesh();
           orbit.dist = baseOrbit.dist;
@@ -285,129 +752,384 @@ function swatchGroup(title, key, list, names, order = null) {
   );
 }
 
-function chipGroup(title, key, names) {
+/** PRS の胴の裏の色。0 は表と同じ、n は色 n-1 */
+function backColorGroup() {
+  const solids = instrumentColorSwatches(FaceParts.INSTRUMENT_COLORS.slice(0, FaceParts.FIELDS.gtBack[1]), true);
+  const front = INSTRUMENT_BURST_SWATCHES[parts.gtColor] || FaceParts.INSTRUMENT_COLORS[parts.gtColor];
+  return swatchGroup('ボディ裏', 'gtBack', [front, ...solids], ['表と同じ', ...INSTRUMENT_COLOR_NAMES]);
+}
+
+function partToggle(key, label) {
+  const input = el('input', { type: 'checkbox' });
+  input.checked = Boolean(parts[key]);
+  input.addEventListener('change', () => setParts({ [key]: input.checked ? 1 : 0 }));
+  return el('label', { class: 'isim-toggle' }, input, el('span', { text: label }));
+}
+
+function chipGroup(title, key, names, order = null) {
   const [min, max] = FaceParts.FIELDS[key];
   const buttons = [];
-  for (let i = min; i <= max; i++) {
-    if (isHidden(key, i)) continue;
+  for (const i of order || Array.from({ length: max - min + 1 }, (_, n) => min + n)) {
+    if (isHidden(key, i) || !names[i]) continue;
     buttons.push(el('button', {
       type: 'button',
       class: 'isim-chip',
       'aria-pressed': String(parts[key] === i),
-      text: names[i] || String(i + 1),
+      text: names[i],
       on: { click: () => setParts({ [key]: i }) },
     }));
   }
   return el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: title }), el('div', { class: 'isim-chips' }, ...buttons));
 }
 
-function shapeGroup(title, key) {
+/** 見本の絵と名前で選ぶ。imgOf(番号) = 見本の <img> */
+function thumbGroup(title, key, names, imgOf, order = null) {
   const [min, max] = FaceParts.FIELDS[key];
   const buttons = [];
-  const cached = thumbsCache.size;
-  for (let i = min; i <= max; i++) {
+  for (const i of order || Array.from({ length: max - min + 1 }, (_, n) => min + n)) {
     if (isHidden(key, i)) continue;
-    const url = thumbUrl(instrument, key, i);
+    const name = names[i] || `#${i + 1}`;
     buttons.push(el('button', {
       type: 'button',
       class: 'isim-thumb',
-      'aria-label': `${title} ${i + 1}`,
+      'aria-label': `${title}: ${name}`,
       'aria-pressed': String(parts[key] === i),
       on: { click: () => setParts({ [key]: i }) },
-    }, url ? el('img', { src: url, alt: '' }) : null, el('span', { text: `#${i + 1}` })));
+    }, renderer ? imgOf(i) : null, el('span', { text: name })));
   }
-  if (thumbsCache.size > cached) render(); // 見本は本体と同じ canvas に描くので、描いたら本体を戻す
   return el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: title }), el('div', { class: 'isim-thumbs' }, ...buttons));
+}
+/* ----- ピックアップ ----- */
+const PICKUP_NAMES = ['標準', 'なし', 'シングル', 'ハム', 'P90', 'フィルタートロン', 'シングルサイズハム'];
+const PICKUP_TONE_NAMES = ['標準', '金属カバー', '黒', 'ゼブラ', '白', 'クリーム', '虹色'];
+const PICKUP_BASE_NAMES = ['標準', '黒', 'クリーム', '白', 'パーツの色', '金', '銀'];
+const PICKUP_BASE_ORDER = [0, 1, 2, 3, 5, 6, 4];
+const BASS_PICKUP_NAMES = ['標準', 'なし', 'スプリット', 'シングル', 'ハム', 'ソープバー'];
+const BASS_TONE_NAMES = ['標準', '金属カバー', '黒', '', '白', 'クリーム'];
+// もとから片方に無い形。「標準」と「なし」が同じなので「なし」にまとめる
+const BASS_EMPTY = { baPuF: [2], baPuR: [0] };
+function bassPickupGroups() {
+  if (!FaceParts.PICKUP_SHAPES_BA.includes(parts.baShape)) return [];
+  const groups = [['フロント', 'baPuF'], ['リア', 'baPuR']].map(([label, key]) => chipGroup(
+    `${label}ピックアップ`, key,
+    BASS_EMPTY[key].includes(parts.baShape) ? BASS_PICKUP_NAMES.map((name, i) => (i === 0 ? 'なし' : i === 1 ? '' : name)) : BASS_PICKUP_NAMES,
+  ));
+  if (parts.baPuF > 1 || parts.baPuR > 1) groups.push(chipGroup('ピックアップの色', 'baPuColor', BASS_TONE_NAMES));
+  return groups;
+}
+/** 位置ごとの種類。選べる形だけ出す */
+function pickupGroups() {
+  if (instrument === 'ba') return bassPickupGroups();
+  if (instrument !== 'gt') return [];
+  const base = FaceParts.hasPickupRing(parts) ? [chipGroup('ピックアップの土台', 'gtPuRing', PICKUP_BASE_NAMES, PICKUP_BASE_ORDER)] : [];
+  if (!FaceParts.PICKUP_SHAPES.includes(parts.gtShape)) return base;
+  // センターが元からあるのはストラトだけ。ほかは「標準」と「なし」が同じ見た目なので「なし」にまとめる
+  const noCenter = parts.gtShape !== 0;
+  const groups = [['フロント', 'gtPuF'], ['センター', 'gtPuC'], ['リア', 'gtPuR']].map(([label, key]) => chipGroup(
+    `${label}ピックアップ`, key,
+    key === 'gtPuC' && noCenter ? PICKUP_NAMES.map((name, i) => (i === 0 ? 'なし' : i === 1 ? '' : name)) : PICKUP_NAMES,
+  ));
+  if ([parts.gtPuF, parts.gtPuC, parts.gtPuR].some((v) => v > 1)) groups.push(chipGroup('ピックアップの色', 'gtPuColor', PICKUP_TONE_NAMES));
+  return [...groups, ...base];
+}
+
+const shapeGroup = (title, key) => thumbGroup(title, key, SHAPE_NAMES[instrument], (i) => shapeThumb(instrument, i));
+
+/** シェイプの欄。見出しの横にノーマル仕様へ戻すボタンを置く */
+function shapeSection(key) {
+  const group = shapeGroup('シェイプ', key);
+  const reset = el('button', { type: 'button', class: 'btn btn--sm', disabled: isStandard(), on: { click: resetParts } },
+    el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: 'restart_alt' }), 'リセット');
+  group.firstChild.replaceWith(el('div', { class: 'isim-group__head' }, group.firstChild.cloneNode(true), reset));
+  return group;
 }
 
 function renderPanel() {
+  markFavorite();
   const pre = instrument;
   const colorList = (key) => FaceParts.INSTRUMENT_COLORS.slice(0, FaceParts.FIELDS[key][1] + 1);
+  renderSections();
   if (pre === 'kb') {
     panelEl.replaceChildren(
-      shapeGroup('シェイプ', 'kbShape'),
-      swatchGroup('色', 'kbColor', colorList('kbColor'), INSTRUMENT_COLOR_NAMES),
-      swatchGroup('パネル', 'kbPanel', colorList('kbPanel'), INSTRUMENT_COLOR_NAMES),
+      shapeSection('kbShape'),
+      swatchGroup('色', 'kbColor', colorList('kbColor'), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList('kbColor').length)),
+      swatchGroup('パネル', 'kbPanel', colorList('kbPanel'), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList('kbPanel').length)),
       chipGroup('スタンド', 'kbStand', KB_STAND_NAMES),
     );
     return;
   }
-  const toggles = [
-    ['Grain', '杢目'],
-    ['Natural', 'ナチュラル'],
-    ['Line', 'ライン'],
-    ['FHole', 'f字孔'],
-    ...(pre === 'gt' ? [['Arm', 'アーム']] : []),
-  ].filter(([name]) => allowed(pre + name)).map(([name, label]) => {
-    const key = pre + name;
-    const input = el('input', { type: 'checkbox' });
-    input.checked = Boolean(parts[key]);
-    input.addEventListener('change', () => setParts({ [key]: input.checked ? 1 : 0 }));
-    return el('label', { class: 'isim-toggle' }, input, el('span', { text: label }));
-  });
-  if (pre === 'gt' && Items.hasScrews(parts)) {
-    const input = el('input', { type: 'checkbox' });
-    input.checked = screws;
-    input.addEventListener('change', () => { screws = input.checked; rebuildMesh(); });
-    toggles.push(el('label', { class: 'isim-toggle' }, input, el('span', { text: 'ネジ' })));
-  }
-  panelEl.replaceChildren(
-    shapeGroup('シェイプ', `${pre}Shape`),
-    swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length, true)),
-    chipGroup('ピックガード', `${pre}Guard`, GUARD_SHAPE_NAMES),
-    swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES),
-    swatchGroup('指板', `${pre}Neck`, NECK_SWATCHES, NECK_NAMES),
-    swatchGroup('ヘッド', `${pre}Head`, ['#d9ae72', INSTRUMENT_BURST_SWATCHES[parts[`${pre}Color`]] || FaceParts.INSTRUMENT_COLORS[parts[`${pre}Color`]], '#1f1c22'], HEAD_NAMES),
-    swatchGroup('バインディング', `${pre}Bind`, BIND_SWATCHES, BIND_NAMES),
-    swatchGroup('パーツの色', `${pre}Metal`, METALS.map((m) => m[0]), METALS.map((m) => m[1])),
-    el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: '仕上げ・装備' }), el('div', { class: 'isim-toggles' }, ...toggles)),
-  );
+  const groups = { shape: shapeSections, body: bodySections, neck: neckSections, parts: partSections, sticker: () => [stickerGroup()] };
+  panelEl.replaceChildren(...groups[section](pre, colorList));
 }
 
-/* ----- 回転・拡大縮小 ----- */
+/* ----- 設定のタブ ----- */
+// 見えているタブの項目だけを作る（見本の絵は、そのタブを開いたときに描く）
+const SECTIONS = [['shape', 'シェイプ'], ['body', 'ボディ'], ['neck', 'ネック'], ['parts', 'パーツ'], ['sticker', 'ステッカー']];
+
+function renderSections() {
+  if (!sectionsEl.querySelector('.tab')) { // ボタンは1回だけ作る（renderTabs と同じ理由）
+    sectionsEl.prepend(...SECTIONS.filter(([id]) => id !== 'sticker' || stickers).map(([id, label]) => el('button', {
+      type: 'button',
+      class: 'tab',
+      'data-id': id,
+      text: label,
+      on: { click: () => showSection(id) },
+    })));
+  }
+  sectionsEl.hidden = instrument === 'kb';
+  for (const tab of sectionsEl.querySelectorAll('.tab')) {
+    const on = tab.dataset.id === section;
+    tab.classList.toggle('is-active', on);
+    tab.setAttribute('aria-pressed', String(on));
+  }
+}
+
+function showSection(id) {
+  if (section === id) return;
+  section = id;
+  renderPanel();
+  // 下まで見てから切り替えたときは、新しいタブの先頭へ戻る
+  if (panelEl.getBoundingClientRect().top < 70) panelEl.scrollIntoView({ block: 'start' });
+}
+
+const shapeSections = (pre) => [shapeSection(`${pre}Shape`)];
+
+function bodySections(pre, colorList) {
+  const binding = swatchGroup('バインディング', `${pre}Bind`, BIND_SWATCHES, BIND_NAMES);
+  const grain = thumbGroup('木目', `${pre}Grain`, GRAIN_NAMES, (i) => grainThumb(`${pre}Grain`, i), GRAIN_ORDER);
+  grain.classList.add('isim-grains');
+  for (const [group, name] of [[grain, `${pre}Grain`], [binding, `${pre}Bind`]]) { // 付ける場所
+    if (parts[name]) group.append(el('div', { class: 'isim-toggles', role: 'group' }, partToggle(`${name}Body`, 'ボディ'), partToggle(`${name}Head`, 'ヘッド')));
+  }
+  const color = swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length));
+  color.append(el('div', { class: 'isim-toggles', role: 'group' }, partToggle(`${pre}Metallic`, 'メタリック')));
+  return [
+    color,
+    ...(real && pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : []), // PRS の裏の色（リアルだけ見える）
+    grain,
+    ...(parts[`${pre}Grain`] ? [chipGroup('木目の濃さ', `${pre}GrainDepth`, GRAIN_DEPTH_NAMES)] : []),
+    chipGroup('加工', `${pre}Age`, AGE_NAMES, AGE_ORDER),
+    binding,
+  ];
+}
+
+function neckSections(pre) {
+  const backToo = pre === 'gt' && parts.gtShape === 2; // レスポールは胴の裏も同じ色
+  const standard = Items.neckColor({ ...parts, real, [`${pre}Wood`]: 0 }, pre === 'ba');
+  const necks = neckChoices(FaceParts, parts[`${pre}Wood`], standard, backToo, parts[`${pre}Color`]);
+  const heads = headChoices(FaceParts, parts, pre, Items.neckColor({ ...parts, real }, pre === 'ba'));
+  return [
+    swatchGroup('指板', `${pre}Neck`, NECK_SWATCHES, NECK_NAMES, NECK_ORDER),
+    chipGroup('インレイ', `${pre}Inlay`, INLAY_NAMES),
+    ...(parts[`${pre}Inlay`] ? [swatchGroup('インレイの色', `${pre}InlayColor`, INLAY_SWATCHES, INLAY_COLOR_NAMES)] : []),
+    swatchGroup(backToo ? 'ネック・ボディ裏' : 'ネック', `${pre}Wood`, necks.list, necks.names, necks.order),
+    swatchGroup('ヘッド', `${pre}Head`, heads.list, heads.names, heads.order),
+  ];
+}
+
+/** ブリッジの名前（gtArm の番号順）。同じ番号でも形で実物の呼び名が違う */
+function bridgeNames(shape) {
+  const gibson = [2, 5, 6, 7, 8].includes(shape);
+  const fixed = { 1: '3連サドル', 12: '固定テールピース' }[shape] || ([0, 3, 9, 13].includes(shape) ? 'アームなし' : 'チューンOマチック');
+  const arm = gibson ? 'フロイドローズ' : [3, 9].includes(shape) ? 'トレモロ' : 'シンクロ';
+  return [fixed, 'ビグスビー', arm, 'フロイドローズ', '6連サドル', 'チューンOマチック', 'ラップアラウンド', 'ムスタング', 'バーブリッジ', 'ストップテール', 'マエストロ'];
+}
+
+function partSections(pre) {
+  const toggles = [
+    ['Line', 'ライン'],
+    ['FHole', 'f字孔'],
+  ].filter(([name]) => allowed(pre + name)).map(([name, label]) => partToggle(pre + name, label));
+  if (!real && Items.hasScrews(parts, pre === 'ba')) {
+    const input = el('input', { type: 'checkbox' });
+    input.checked = screws;
+    input.addEventListener('change', () => { screws = input.checked; rebuildMesh(); renderPanel(); });
+    toggles.push(el('label', { class: 'isim-toggle' }, input, el('span', { text: 'ネジ' })));
+  }
+  const guard = guardChoices(pre, parts[`${pre}Shape`]);
+  return [
+    ...pickupGroups(),
+    pre === 'ba' && FaceParts.FULL_GUARD.includes(parts.baShape) ? chipGroup('ピックガード', 'baGuard', ['なし', '', 'あり']) : chipGroup('ピックガード', `${pre}Guard`, guard.names, guard.order),
+    swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),
+    swatchGroup('パーツの色', `${pre}Metal`, METALS.map((m) => m[0]), METALS.map((m) => m[1])),
+    ...(pre === 'gt' && allowed('gtArm') ? [chipGroup('ブリッジ', 'gtArm', bridgeNames(parts.gtShape), FaceParts.BRIDGES[parts.gtShape])] : []),
+    el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: '仕上げ・装備' }), el('div', { class: 'isim-toggles' }, ...toggles)),
+  ];
+}
+
+/* ----- 回転・移動・拡大縮小 ----- */
+// 回転: 1本指・左ドラッグ。移動: 2本指・右ドラッグ・ホイールボタンのドラッグ・Shift+ドラッグ。拡大縮小: ピンチ・ホイール
 const pointers = new Map();
 let lastPinch = 0;
+let pinched = false; // 2本指にしたら、全部の指が離れるまで回転させない
+const spread = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+let dragged = null; // 動かしているステッカー
 stageEl.addEventListener('pointerdown', (e) => {
   if (e.target.closest('button')) return;
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const panning = e.button === 1 || e.button === 2 || e.shiftKey;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: panning });
   stageEl.setPointerCapture(e.pointerId);
+  // ステッカーを押したら選び、そのまま動かせる。2本目の指が来たら移動と拡大縮小にする
+  dragged = null;
+  if (pointers.size > 1) pinched = true;
+  if (pointers.size === 2) lastPinch = spread(); // 最初の間隔を持っておかないと、2本指の移動で大きさが少し変わる
+  if (canStick() && pointers.size === 1 && !panning) {
+    const at = touchAt(e);
+    const hit = at && stickers.hit(at);
+    if (hit) dragged = { sticker: hit, dx: hit.x - at.x, dy: hit.y - at.y };
+    if (hit !== stickers.selected) {
+      stickers.select(hit);
+      if (hit) section = 'sticker'; // 大きさと角度の欄を出す
+      renderPanel();
+    }
+  }
 });
 stageEl.addEventListener('pointermove', (e) => {
   const prev = pointers.get(e.pointerId);
   if (!prev) return;
   const dx = e.clientX - prev.x;
   const dy = e.clientY - prev.y;
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: prev.pan });
   if (pointers.size === 2) {
-    const [a, b] = [...pointers.values()];
-    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    const d = spread();
     if (lastPinch > 0 && d > 0) orbit.dist = Math.max(0.55, Math.min(4.0, orbit.dist * (lastPinch / d)));
     lastPinch = d;
-  } else {
+    pan(dx / 2, dy / 2); // 動いたのは片方の指なので、2本の中点の移動はその半分
+  } else if (dragged) {
+    const at = touchAt(e);
+    if (at) stickers.change({ x: at.x + dragged.dx, y: at.y + dragged.dy, back: at.back }, false);
+    return;
+  } else if (prev.pan) {
+    pan(dx, dy);
+  } else if (!pinched) {
     orbit.yaw -= dx * 0.01;
     orbit.pitch = Math.max(-1.2, Math.min(1.2, orbit.pitch + dy * 0.01));
   }
   render();
 });
-const release = (e) => { pointers.delete(e.pointerId); if (pointers.size < 2) lastPinch = 0; };
+const release = (e) => { if (dragged) { stickers.change({}); dragged = null; } pointers.delete(e.pointerId); if (pointers.size < 2) lastPinch = 0; if (!pointers.size) pinched = false; };
 stageEl.addEventListener('pointerup', release);
 stageEl.addEventListener('pointercancel', release);
+stageEl.addEventListener('contextmenu', (e) => e.preventDefault()); // 右ドラッグと長押しでメニューを出さない
+stageEl.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }); // ホイールボタンの自動スクロールを止める
 stageEl.addEventListener('wheel', (e) => {
   e.preventDefault();
   orbit.dist = Math.max(0.55, Math.min(4.0, orbit.dist * (e.deltaY > 0 ? 1.12 : 0.89)));
   render();
 }, { passive: false });
 
+/* ----- スマホの小窓 ----- */
+const narrow = matchMedia('(max-width: 899px)'); // instrument_sim.css の小窓と同じ幅
+const FOLD_KEY = 'isim-mini-folded';
+let folded = false;
+try { folded = localStorage.getItem(FOLD_KEY) === '1'; } catch { /* 覚えられない環境では開いた状態 */ }
+
+function renderFold() {
+  stageEl.classList.toggle('is-folded', folded);
+  const label = folded ? 'プレビューを開く' : 'プレビューをたたむ';
+  foldBtn.setAttribute('aria-expanded', String(!folded));
+  foldBtn.setAttribute('aria-label', label);
+  foldBtn.title = label;
+  foldBtn.querySelector('.icon').textContent = folded ? 'preview' : 'keyboard_arrow_up';
+}
+
+let miniWanted = false;
+/** 小窓の出し入れ。右から流して出し、流して消す。now は動かさずにすぐ戻す */
+function setMini(on, now = false) {
+  if (miniWanted === on && !now) return;
+  miniWanted = on;
+  motion.settle(stageEl);
+  if (on) {
+    if (!stageEl.classList.contains('is-mini')) {
+      slotEl.style.height = `${stageEl.offsetHeight}px`; // 小窓にする前の高さを残して、下の項目が動かないようにする
+      stageEl.classList.add('is-mini');
+    }
+    motion.slide(stageEl, { x: 40 });
+    return;
+  }
+  const restore = () => {
+    if (miniWanted) return; // 消している間にまた小窓になった
+    motion.settle(stageEl);
+    slotEl.style.height = '';
+    stageEl.classList.remove('is-mini');
+  };
+  if (now || !stageEl.classList.contains('is-mini')) restore();
+  else motion.slide(stageEl, { x: 40, out: true }).then(restore);
+}
+
+// ステージの下端がヘッダーの下 120px より上に出たら小窓にする
+new IntersectionObserver(([entry]) => setMini(narrow.matches && !entry.isIntersecting && entry.boundingClientRect.top < 0), { rootMargin: '-180px 0px 0px 0px' }).observe(slotEl);
+narrow.addEventListener('change', () => { if (!narrow.matches) setMini(false, true); });
+renderFold();
+
+/* ----- 全画面 ----- */
+// 画面いっぱいに広げるのは CSS（iPhone は要素の全画面表示ができない）。できる端末ではブラウザのバーも隠し、戻る操作で閉じる
+function setFull(on) {
+  if (stageEl.classList.contains('is-full') === on) return;
+  stageEl.classList.toggle('is-full', on);
+  document.documentElement.classList.toggle('isim-full', on);
+  const label = on ? '全画面を終了' : '全画面';
+  fullBtn.setAttribute('aria-pressed', String(on));
+  fullBtn.setAttribute('aria-label', label);
+  fullBtn.title = label;
+  fullBtn.querySelector('.icon').textContent = on ? 'fullscreen_exit' : 'fullscreen';
+  if (on) stageEl.requestFullscreen?.().catch(() => {});
+  else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) setFull(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setFull(false); });
+
+modeEl.addEventListener('click', (e) => {
+  const mode = e.target.closest('[data-mode]')?.dataset.mode;
+  if (!mode || (mode === 'real') === real) return;
+  real = !real;
+  applyLook();
+  renderMode();
+  rebuildMesh();
+  renderPanel();
+});
+looksEl.addEventListener('click', (e) => {
+  const look = e.target.closest('[data-look]')?.dataset.look;
+  if (!look) return;
+  looks[look] = !looks[look];
+  applyLook();
+  renderMode();
+  render();
+});
+
 root.addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]')?.dataset.act;
-  if (act === 'reset') { Object.assign(orbit, baseOrbit); render(); }
+  if (act === 'reset') resetView();
   if (act === 'zoom-in') { orbit.dist = Math.max(0.55, orbit.dist / 1.25); render(); }
   if (act === 'zoom-out') { orbit.dist = Math.min(4.0, orbit.dist * 1.25); render(); }
   if (act === 'random') randomize();
   if (act === 'png') savePng();
+  if (act === 'fold') {
+    folded = !folded;
+    try { localStorage.setItem(FOLD_KEY, folded ? '1' : '0'); } catch { /* 同上 */ }
+    renderFold();
+    motion.settle(stageEl);
+    motion.slide(stageEl, { x: 24 });
+  }
+  if (act === 'full') setFull(!stageEl.classList.contains('is-full'));
+  if (act === 'favorite') toggleFavorite();
 });
 
 new ResizeObserver(resize).observe(stageEl);
+
+/** ギャラリーの「コピーして編集」で渡された楽器を、リアルモードで開く */
+function openCopy() {
+  let copy = null;
+  try {
+    copy = JSON.parse(sessionStorage.getItem('isim-copy'));
+    sessionStorage.removeItem('isim-copy');
+  } catch { /* 読めなければ初めの楽器のまま */ }
+  if (!copy?.parts || !INSTRUMENTS.some(([id]) => id === copy.kind)) return;
+  modeEl.querySelector('[data-mode="real"]').click();
+  applyFavorite(copy);
+  orbit.dist = baseOrbit.dist;
+  render();
+}
 
 if (initThree()) {
   renderTabs();
@@ -415,7 +1137,11 @@ if (initThree()) {
   orbit.dist = baseOrbit.dist;
   render();
   renderPanel();
+  renderFavorites();
+  openCopy();
+  showStartHints();
 } else {
   renderTabs();
   renderPanel();
+  renderFavorites();
 }

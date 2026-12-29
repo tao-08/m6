@@ -19,15 +19,16 @@ const NANPURE_TIER_CHAIN = 6;         // XY-Wing・XYZ-Wing・XYチェーン
 const NANPURE_TIER_CONTRADICTION = 7; // 矛盾追跡
 const NANPURE_TIER_GUESS = 8;         // 純粋な仮置き（どの難易度でも出さない）
 
-/** clues = 最初に埋まっているマスの目安、min_tier / max_tier = 必要な手筋の範囲、par = 目安の秒数、ref = 目安ちょうどで解いたときの点数 */
+/** clues = 最初に埋まっているマスの目安、min_tier / max_tier = 必要な手筋の範囲、min_hard = 矛盾追跡が要る回数の下限、par = 目安の秒数、ref = 目安ちょうどで解いたときの点数 */
 const NANPURE_LEVELS = [
     1 => ['name' => 'かんたん',   'clues' => 45, 'min_tier' => NANPURE_TIER_HIDDEN, 'max_tier' => NANPURE_TIER_HIDDEN,        'par' => 120, 'ref' => 800],
     2 => ['name' => 'ふつう',     'clues' => 36, 'min_tier' => NANPURE_TIER_NAKED,  'max_tier' => NANPURE_TIER_LOCKED,        'par' => 180, 'ref' => 2000],
     3 => ['name' => 'ちょいむず', 'clues' => 32, 'min_tier' => NANPURE_TIER_LOCKED, 'max_tier' => NANPURE_TIER_PAIR,          'par' => 360, 'ref' => 4000],
     4 => ['name' => 'むずかしい', 'clues' => 24, 'min_tier' => NANPURE_TIER_PAIR,   'max_tier' => NANPURE_TIER_CHAIN,         'par' => 600, 'ref' => 10000],
     5 => ['name' => '鬼むず',     'clues' => 22, 'min_tier' => NANPURE_TIER_FISH,   'max_tier' => NANPURE_TIER_CONTRADICTION, 'par' => 900, 'ref' => 25000],
-    6 => ['name' => 'スーパーアルティメットエキスパート', 'clues' => 17, 'min_tier' => NANPURE_TIER_FISH, 'max_tier' => NANPURE_TIER_GUESS, 'par' => 1500, 'ref' => 60000, 'requires' => 5],
+    6 => ['name' => 'スーパーアルティメットエキスパート', 'clues' => 22, 'min_tier' => NANPURE_TIER_CONTRADICTION, 'max_tier' => NANPURE_TIER_CONTRADICTION, 'min_hard' => 2, 'par' => 1500, 'ref' => 60000, 'requires' => 5],
 ];
+const NANPURE_CLUE_MARGIN = 2; // 目安のヒント数を、ここまでは超えてよい
 const NANPURE_LIVES = 3;
 const NANPURE_HEART_PERCENT = 10; // 残ったハート1個ごとに点数に足す割合
 const NANPURE_PERFECT_PERCENT = 35; // ノーミスのときだけ、合計でこの割合を足す
@@ -102,10 +103,6 @@ function nanpure_solve(array $board, int $limit, ?array &$solution = null): int
  */
 function nanpure_generate(int $clues, ?int $level = null): array
 {
-    if ($level === 6) {
-        require_once __DIR__ . '/nanpure_min17.php';
-        return nanpure_min17_pick();
-    }
     if ($level === null || !isset(NANPURE_LEVELS[$level])) {
         $best = null;
         $bestLeft = 82;
@@ -136,13 +133,21 @@ function nanpure_generate(int $clues, ?int $level = null): array
     }
 
     ['min_tier' => $minTier, 'max_tier' => $maxTier] = NANPURE_LEVELS[$level];
-    $maxTries = $level <= 2 ? 40 : 60;
-    $deadline = microtime(true) + 1.5;
+    $minHard = NANPURE_LEVELS[$level]['min_hard'] ?? 0;
+    $hard = 0;
+    $maxTries = $level <= 2 ? 40 : 300;
+    $deadline = microtime(true) + ($minHard > 0 ? 6 : 4); // 遅いサーバーでも届くように長めに取る。ふつうは 1 秒もかからない
+    $limit = $deadline + 14; // 矛盾追跡が要る難易度で、手筋が足りる盤がまだ無いときだけ、ここまで延ばす
     $digFloor = $level === 1 ? $clues : max(20, $clues - 12);
     $best = null;
     $bestRank = null;
+    $leastExcess = 81;
 
-    for ($try = 0; $try < $maxTries && microtime(true) < $deadline; $try++) {
+    for ($try = 0; $try < $maxTries; $try++) {
+        $enough = $bestRank !== null && $bestRank[0] === 0 && $bestRank[1] === 0; // 控えが手筋の範囲に収まっている
+        if (microtime(true) >= ($minHard > 0 && !$enough ? $limit : $deadline)) {
+            break;
+        }
         $solution = null;
         nanpure_solve(array_fill(0, 81, 0), 1, $solution);
         $puzzle = $solution;
@@ -161,9 +166,9 @@ function nanpure_generate(int $clues, ?int $level = null): array
             if (nanpure_solve($puzzle, 2) === 1) {
                 $left--;
                 if ($left <= $clues && ($left === $clues || ($clues - $left) % 2 === 0)) {
-                    $tier = nanpure_rate($puzzle, $maxTier);
+                    $tier = nanpure_rate($puzzle, $maxTier, $hard);
                     $checked = true;
-                    if ($tier >= $minTier && $tier <= $maxTier) {
+                    if ($tier >= $minTier && $tier <= $maxTier && $hard >= $minHard) {
                         return [$puzzle, $solution];
                     }
                     if ($tier > $maxTier) {
@@ -174,17 +179,25 @@ function nanpure_generate(int $clues, ?int $level = null): array
                 $puzzle[$i] = $n;
             }
         }
-        if (!$checked) {
-            $tier = nanpure_rate($puzzle, $maxTier);
+        // 空けきれずヒントが多く残った盤は選ばない。時間切れのときの控えとして、いちばん少ないものだけを残す
+        $excess = max(0, $left - $clues - NANPURE_CLUE_MARGIN);
+        if ($excess > 0 && $excess >= $leastExcess) {
+            continue;
         }
-        if ($tier >= $minTier && $tier <= $maxTier) {
+        if (!$checked) {
+            $tier = nanpure_rate($puzzle, $maxTier, $hard);
+        }
+        if ($excess === 0 && $tier >= $minTier && $tier <= $maxTier && $hard >= $minHard) {
             return [$puzzle, $solution];
         }
         $over = $tier > $maxTier ? 1 : 0;
         $dist = $tier < $minTier ? ($minTier - $tier) : ($tier > $maxTier ? ($tier - $maxTier) : 0);
-        $rank = [$over, $dist, abs($left - $clues)];
+        $rank = [$over, $dist, max(0, $minHard - $hard), abs($left - $clues)];
         if ($bestRank === null || $rank < $bestRank) {
             [$best, $bestRank] = [[$puzzle, $solution], $rank];
+        }
+        if ($over === 0) {
+            $leastExcess = min($leastExcess, $excess);
         }
     }
     return $best;
@@ -357,9 +370,11 @@ function nanpure_rate_fish(array &$cand, array $unitCells, int $k): bool
 /**
  * 盤を解くのに必要な最大の手筋段階（NANPURE_TIER_*）を返す。
  * $maxTier を超える手筋が必要になった時点で打ち切ってその段階を返す。
+ * $hard には、矛盾追跡を使った回数が入る。
  */
-function nanpure_rate(array $board, int $maxTier = NANPURE_TIER_GUESS): int
+function nanpure_rate(array $board, int $maxTier = NANPURE_TIER_GUESS, ?int &$hard = null): int
 {
+    $hard = 0;
     static $units = null;
     static $unitCells = null;
     static $peerCells = null;
@@ -556,6 +571,7 @@ function nanpure_rate(array $board, int $maxTier = NANPURE_TIER_GUESS): int
                 }
             }
             if ($removed) {
+                $hard++;
                 if ($reached < NANPURE_TIER_CONTRADICTION) {
                     $reached = NANPURE_TIER_CONTRADICTION;
                 }
@@ -585,6 +601,23 @@ function nanpure_resume(array &$g, float $now): void
         $g['paused_at'] = null;
         $g['seen'] = $now; // 止まっていた分は、遊んだ時間にも入れない
     }
+}
+
+/**
+ * 解説モードに切り替える。ハートを使い切った盤（GAME OVER か、ヒントに足りない残り）だけ。切り替えたら true。
+ * 解説モードはヒントがいくらでも見られ、点数もアビーも記録も付かない
+ */
+function nanpure_enter_study(array &$g, float $now): bool
+{
+    if ($g['over'] ? $g['result']['won'] : $g['lives'] >= 1) {
+        return false;
+    }
+    if ($g['over']) {
+        [$g['started_at'], $g['paused_at']] = [$now - $g['result']['seconds'], null];
+        [$g['over'], $g['result']] = [false, null];
+    }
+    $g['study'] = true;
+    return true;
 }
 
 /** 目安ちょうどで ref、速いほど増えて最大 2 倍。$hearts（残ったハート）の分を足す */
@@ -787,9 +820,9 @@ function nanpure_combos(array $items, int $k): array
 function nanpure_eliminations(array $cand, array $units): array
 {
     $found = [];
-    $add = static function (string $text, array $cells, array $remove) use (&$found): void {
+    $add = static function (string $tech, string $text, array $cells, array $remove) use (&$found): void {
         if ($remove) {
-            $found[] = ['text' => $text, 'cells' => array_values($cells), 'remove' => $remove];
+            $found[] = ['name' => $tech, 'text' => $text, 'cells' => array_values($cells), 'remove' => $remove];
         }
     };
     // $cells のうち候補に $digits を持つマスから、その数字を消す
@@ -813,7 +846,7 @@ function nanpure_eliminations(array $cand, array $units): array
             }
             foreach ($units as $b => [$other, $otherCells]) {
                 if ($a !== $b && !array_diff($at, $otherCells)) {
-                    $add("{$name}の {$n} は{$other}との重なりにしか入りません。{$other}の残りのマスから {$n} を消せます", $at, $drop(array_diff($otherCells, $cells), [$n]));
+                    $add('重なり', "{$name}の {$n} は{$other}との重なりにしか入りません。{$other}の残りのマスから {$n} を消せます", $at, $drop(array_diff($otherCells, $cells), [$n]));
                 }
             }
         }
@@ -828,7 +861,7 @@ function nanpure_eliminations(array $cand, array $units): array
                 sort($digits);
                 if (count($digits) === $k) {
                     $key = implode('・', $digits);
-                    $add("{$name}の {$k} マスは候補が {$key} だけです。{$name}の他のマスから {$key} を消せます", $at, $drop(array_diff($cells, $at), $digits));
+                    $add($k === 2 ? '裸のペア' : '裸のトリプル', "{$name}の {$k} マスは候補が {$key} だけです。{$name}の他のマスから {$key} を消せます", $at, $drop(array_diff($cells, $at), $digits));
                 }
             }
             // k 個の数字の入る場所が合わせて k マス → そのマスに他の数字は入らない
@@ -837,7 +870,7 @@ function nanpure_eliminations(array $cand, array $units): array
                 $at = array_unique(array_merge(...array_map(static fn($n) => $places($cells, $n), $digits)));
                 if (count($at) === $k) {
                     $key = implode('・', $digits);
-                    $add("{$name}で {$key} が入るのは同じ {$k} マスだけです。この {$k} マスから他の候補を消せます", $at, $drop($at, array_diff(range(1, 9), $digits)));
+                    $add($k === 2 ? '隠れたペア' : '隠れたトリプル', "{$name}で {$key} が入るのは同じ {$k} マスだけです。この {$k} マスから他の候補を消せます", $at, $drop($at, array_diff(range(1, 9), $digits)));
                 }
             }
         }
@@ -858,7 +891,7 @@ function nanpure_eliminations(array $cand, array $units): array
                     $to = implode('と', array_map(static fn($c) => $units[$cover + $c][0], $lines));
                     $rest = array_diff(array_merge(...array_map(static fn($c) => $units[$cover + $c][1], $lines)), $at);
                     $rest = array_diff($rest, array_merge(...array_map(static fn($x) => $units[$base + $x][1], $picked)));
-                    $add("{$from}で {$n} が入るのは、どれも{$to}の中だけです。{$to}の他のマスから {$n} を消せます", $at, $drop($rest, [$n]));
+                    $add($k === 2 ? 'X-Wing' : 'Swordfish', "{$from}で {$n} が入るのは、どれも{$to}の中だけです。{$to}の他のマスから {$n} を消せます", $at, $drop($rest, [$n]));
                 }
             }
         }
@@ -878,7 +911,7 @@ function nanpure_eliminations(array $cand, array $units): array
                 continue;
             }
             $both = array_filter(array_keys($cand), static fn($i) => $i !== $p && $i !== $a && $i !== $b && isset($peers[$a][$i], $peers[$b][$i]));
-            $add("{$name($p)}が {$x} なら{$name($a)}が、{$y} なら{$name($b)}が {$z} になります。この 2 マスの両方と同じ行・列・ブロックにあるマスから {$z} を消せます",
+            $add('XY-Wing', "{$name($p)}が {$x} なら{$name($a)}が、{$y} なら{$name($b)}が {$z} になります。この 2 マスの両方と同じ行・列・ブロックにあるマスから {$z} を消せます",
                 [$p, $a, $b], $drop($both, [$z]));
         }
     }
@@ -893,7 +926,7 @@ function nanpure_eliminations(array $cand, array $units): array
             }
             $z = $same[0];
             $all = array_filter(array_keys($cand), static fn($i) => $i !== $p && $i !== $a && $i !== $b && isset($peers[$p][$i], $peers[$a][$i], $peers[$b][$i]));
-            $add("{$name($p)}・{$name($a)}・{$name($b)}のどれかは必ず {$z} になります。3 マスすべてと同じ行・列・ブロックにあるマスから {$z} を消せます",
+            $add('XYZ-Wing', "{$name($p)}・{$name($a)}・{$name($b)}のどれかは必ず {$z} になります。3 マスすべてと同じ行・列・ブロックにあるマスから {$z} を消せます",
                 [$p, $a, $b], $drop($all, [$z]));
         }
     }
@@ -911,7 +944,7 @@ function nanpure_eliminations(array $cand, array $units): array
                     $chain = [...$path, $next];
                     if ($new === $z && count($chain) >= 4 && $path[0] < $next) {
                         $both = array_filter(array_keys($cand), static fn($i) => !in_array($i, $chain, true) && isset($peers[$chain[0]][$i], $peers[$next][$i]));
-                        $add("{$name($chain[0])}が {$z} でなければ、" . implode('、', array_map($name, array_slice($chain, 1, -1))) . "と順に決まり、{$name($next)}が {$z} になります。両端の両方と同じ行・列・ブロックにあるマスから {$z} を消せます",
+                        $add('XYチェーン', "{$name($chain[0])}が {$z} でなければ、" . implode('、', array_map($name, array_slice($chain, 1, -1))) . "と順に決まり、{$name($next)}が {$z} になります。両端の両方と同じ行・列・ブロックにあるマスから {$z} を消せます",
                             $chain, $drop($both, [$z]));
                     }
                     if (count($chain) < 6) {
@@ -982,7 +1015,7 @@ function nanpure_chain_steps(array $board, array $units, array $chain): array
 /**
  * ['cell' => マス, 'n' => 数字, 'board' => 盤, 'steps' => [段, …]]。空きが無ければ null。
  * $board は正しい数字だけの盤。最後の段で数字を明かす。
- * 段 = ['text' => 説明, 'cells' => 見る場所] と、図に描くもの（あるときだけ）:
+ * 段 = ['name' => 解法名, 'text' => 説明, 'cells' => 見る場所] と、図に描くもの（あるときだけ）:
  *   cand = [マス => 候補], remove = [[マス, 消す数字]], cross = 数字が入らないマス, trial = [[マス, 仮の数字]], answer = true
  */
 function nanpure_hint(array $board, array $solution): ?array
@@ -1022,11 +1055,11 @@ function nanpure_hint(array $board, array $solution): ?array
         // shortcut: ここより難しい手筋は持たず、仮置きとして案内する。増やすなら nanpure_eliminations に足す
         uasort($cand, static fn($a, $b) => count($a) <=> count($b));
         $i = array_key_first($cand);
-        return $done($i, $solution[$i], [
+        return $done($i, $solution[$i], array_map(static fn($s) => ['name' => '仮置き'] + $s, [
             ['text' => "{$name($i)}に注目します", 'cells' => [$i]],
             ['text' => '候補は ' . implode('・', $cand[$i]) . ' です。1 つを仮に入れて進め、行き詰まったら戻します', 'cells' => [$i], 'cand' => [$i => $cand[$i]]],
             ['text' => "正しいのは {$solution[$i]} です", 'cells' => [$i], 'answer' => true],
-        ]);
+        ]));
     }
     [$i, $n, $unit] = $single;
     // 答えに必要のない手筋は外す
@@ -1041,24 +1074,27 @@ function nanpure_hint(array $board, array $solution): ?array
             $used = $rest;
         }
     }
-    $steps = [['text' => ($unit ? $unit[0] : $name($i)) . 'に注目します', 'cells' => $unit ? $unit[1] : [$i]]];
+    $last = $unit ? '隠れたシングル' : '裸のシングル';
+    // 最初の段には、答えまでに使う解法を順に並べる
+    $all = implode('・', array_unique([...array_map(static fn($e) => isset($e['chain']) ? '矛盾追跡' : $e['name'], $used), $last]));
+    $steps = [['name' => $all, 'text' => ($unit ? $unit[0] : $name($i)) . 'に注目します', 'cells' => $unit ? $unit[1] : [$i]]];
     $now = $start;
     foreach ($used as $e) {
         if (isset($e['chain'])) {
-            array_push($steps, ...nanpure_chain_steps($board, $units, $e['chain']));
+            array_push($steps, ...array_map(static fn($s) => ['name' => '矛盾追跡'] + $s, nanpure_chain_steps($board, $units, $e['chain'])));
             $now = nanpure_remove($now, $e['remove']);
             continue;
         }
         $shown = array_unique(array_merge($e['cells'], array_column($e['remove'], 0)));
-        $steps[] = ['text' => $e['text'], 'cells' => $e['cells'], 'cand' => array_intersect_key($now, array_flip($shown)),
+        $steps[] = ['name' => $e['name'], 'text' => $e['text'], 'cells' => $e['cells'], 'cand' => array_intersect_key($now, array_flip($shown)),
             'remove' => array_values(array_filter($e['remove'], static fn($r) => in_array($r[1], $now[$r[0]], true)))];
         $now = nanpure_remove($now, $e['remove']);
     }
     if ($unit) {
-        $steps[] = ['text' => "{$unit[0]}に {$n} が入るマスを探します。行・列・ブロックに {$n} があるマス" . ($used ? 'と、消したマス' : '') . 'は除きます',
+        $steps[] = ['name' => $last, 'text' => "{$unit[0]}に {$n} が入るマスを探します。行・列・ブロックに {$n} があるマス" . ($used ? 'と、消したマス' : '') . 'は除きます',
             'cells' => array_merge($unit[1], array_keys($board, $n, true)),
             'cross' => array_values(array_filter($unit[1], static fn($j) => $j !== $i && $board[$j] === 0))];
-        $steps[] = ['text' => "{$n} が入るのは{$name($i)}だけです", 'cells' => [$i], 'answer' => true];
+        $steps[] = ['name' => $last, 'text' => "{$n} が入るのは{$name($i)}だけです", 'cells' => [$i], 'answer' => true];
     } else {
         $peers = [];
         foreach ($units as [, $cells]) {
@@ -1067,9 +1103,9 @@ function nanpure_hint(array $board, array $solution): ?array
             }
         }
         $gone = array_values(array_diff(range(1, 9), [$n]));
-        $steps[] = ['text' => '同じ行・列・ブロックにある数字' . ($used ? 'と、ここまでで消した数字' : '') . 'を、候補から消します', 'cells' => array_merge([$i], array_values($peers)),
+        $steps[] = ['name' => $last, 'text' => '同じ行・列・ブロックにある数字' . ($used ? 'と、ここまでで消した数字' : '') . 'を、候補から消します', 'cells' => array_merge([$i], array_values($peers)),
             'cand' => [$i => range(1, 9)], 'remove' => array_map(static fn($d) => [$i, $d], $gone)];
-        $steps[] = ['text' => "残る候補は {$n} だけです", 'cells' => [$i], 'answer' => true];
+        $steps[] = ['name' => $last, 'text' => "残る候補は {$n} だけです", 'cells' => [$i], 'answer' => true];
     }
     return $done($i, $n, $steps);
 }

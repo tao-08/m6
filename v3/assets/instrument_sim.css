@@ -15,16 +15,29 @@
 }
 .isim-stage:active { cursor: grabbing; }
 .isim-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.isim-stage__reset { position: absolute; right: 10px; top: 10px; z-index: 1; width: 44px; height: 44px; background: var(--surface); }
+.isim-stage__full { position: absolute; right: 10px; top: 10px; z-index: 1; width: 44px; height: 44px; background: var(--surface); }
+.isim-stage__reset { position: absolute; right: 10px; top: 60px; z-index: 1; width: 44px; height: 44px; background: var(--surface); }
 .isim-stage__tools { position: absolute; right: 10px; bottom: 10px; z-index: 1; display: flex; gap: 6px; }
 .isim-stage__tools .icon-btn { width: 44px; height: 44px; background: var(--surface); }
+.isim-fav[aria-pressed="true"] { color: var(--accent); }
+.isim-fav[aria-pressed="true"] .icon { font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 24; }
+.isim-stage__modes { position: absolute; left: 10px; top: 10px; z-index: 1; margin: 0; }
+.isim-stage__looks { position: absolute; left: 10px; bottom: 10px; z-index: 1; display: grid; gap: 6px; }
+.isim-stage__looks[hidden] { display: none; }
+.isim-stage__looks .icon-btn { width: 44px; height: 44px; background: var(--surface); }
 .isim-stage__err { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; color: var(--muted); font-size: var(--fs-sm); text-align: center; }
+
+.isim-stage__fold { display: none; }
 
 .isim-controls { display: grid; gap: 12px; align-content: start; min-width: 0; }
 .isim-tabs { margin: 0; position: static; width: max-content; max-width: 100%; }
-.isim-tabs .tab { min-height: 44px; align-items: center; }
-.isim-panel { display: grid; gap: 14px; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
+.isim-sections { margin: 0; width: 100%; box-sizing: border-box; position: static; scrollbar-width: none; }
+.isim-sections[hidden] { display: none; }
+.isim-sections .tab { flex: 1 0 auto; justify-content: center; padding-inline: 8px; }
+.isim-tabs .tab, .isim-stage__modes .tab, .isim-sections .tab { min-height: 44px; align-items: center; }
+.isim-panel { scroll-margin-top: 130px; display: grid; gap: 14px; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
 .isim-group { display: grid; gap: 6px; }
+.isim-group__head { display: flex; align-items: center; gap: 12px; }
 .isim-group__title { margin: 0; font-size: var(--fs-xs); font-weight: 700; color: var(--muted); }
 .isim-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .isim-chip {
@@ -40,7 +53,7 @@
   cursor: pointer;
 }
 .isim-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
-.isim-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+.isim-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
 .isim-thumb {
   display: grid;
   justify-items: center;
@@ -58,7 +71,20 @@
   cursor: pointer;
 }
 .isim-thumb img { width: 64px; height: 64px; object-fit: contain; display: block; }
+.isim-thumbs .isim-thumb { align-content: start; text-align: center; line-height: 1.3; }
+.isim-thumbs .isim-thumb img { width: 100%; max-width: 128px; height: auto; aspect-ratio: 1; }
+/* 木目の見本は模様だけなので小さく並べる */
+.isim-grains .isim-thumbs { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+.isim-grains .isim-thumb img { border-radius: var(--r-sm); }
 .isim-thumb[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+
+.isim-favs { display: flex; gap: 8px; overflow-x: auto; }
+.isim-favs[hidden] { display: none; }
+.isim-fav-item { position: relative; flex: none; display: grid; }
+.isim-fav-item .isim-thumb { width: 92px; align-content: start; }
+.isim-fav-item__memo { max-width: 80px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.isim-fav-item__edit { position: absolute; right: 2px; top: 2px; background: var(--surface); }
+.isim-memo__actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; }
 
 .isim-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .isim-swatch {
@@ -78,7 +104,59 @@
 .isim-toggle input { width: 20px; height: 20px; accent-color: var(--accent); }
 .isim-note { margin: 12px 0 0; }
 
+/* スマホ: 下にスクロールしてステージが隠れたら、右上の小窓にする（たためる） */
+@media (max-width: 899px) {
+  .isim .isim-stage.is-mini { position: fixed; top: calc(68px + env(safe-area-inset-top)); right: 8px; z-index: 19; width: 176px; height: 272px; min-height: 0; box-shadow: var(--shadow-pop); }
+  .isim .isim-stage.is-mini > :not(canvas, .isim-stage__fold) { display: none; }
+  .isim-stage.is-mini .isim-stage__fold { display: grid; position: absolute; right: 4px; top: 4px; z-index: 1; width: 32px; height: 32px; background: var(--surface); }
+  .isim .isim-stage.is-mini.is-folded { width: 46px; height: 46px; border-radius: 50%; }
+  .is-mini.is-folded canvas { visibility: hidden; }
+  .isim-stage.is-mini.is-folded .isim-stage__fold { inset: 0; width: 100%; height: 100%; border: 0; }
+}
+
 @media (min-width: 900px) {
+  .isim-slot { display: contents; }
   .isim { grid-template-columns: minmax(0, 6fr) minmax(300px, 5fr); align-items: start; gap: 18px; }
+  .isim-sections { position: sticky; top: 70px; } /* 長い項目を見ている間も切り替えられる */
   .isim-stage { position: sticky; top: 76px; height: calc(100vh - 180px); max-height: 700px; }
 }
+
+/* 全画面（PC の sticky と高さの指定より後に置く）。安全領域の分は内側に寄せる */
+.isim .isim-stage.is-full { position: fixed; inset: 0; z-index: 2000; width: 100%; height: 100%; min-height: 0; max-height: none; border: 0; border-radius: 0; }
+.is-full .isim-stage__full, .is-full .isim-stage__modes { top: calc(10px + env(safe-area-inset-top)); }
+.is-full .isim-stage__reset { top: calc(60px + env(safe-area-inset-top)); }
+.is-full .isim-stage__tools, .is-full .isim-stage__looks { bottom: calc(10px + env(safe-area-inset-bottom)); }
+.isim-full { overflow: hidden; }
+
+.isim-exhibit { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.isim-exhibit__lock { position: relative; width: 44px; height: 44px; cursor: pointer; }
+.isim-exhibit__lock input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.isim-exhibit__lock:has(:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.isim-exhibit__lock:has(:focus-visible) { box-shadow: var(--ring); }
+.isim-exhibit__lock:has(:checked) .isim-exhibit__off, .isim-exhibit__lock:not(:has(:checked)) .isim-exhibit__on { display: none; }
+.isim-exhibit__tip { color: var(--muted); cursor: help; }
+
+/* 初回の吹き出し（見た目は app.css の .push-hint） */
+.isim-hint { z-index: 2; }
+/* 操作の案内。下のボタンの上の中央 */
+.isim-hint--ops { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); width: max-content; margin: 0; white-space: pre-line; cursor: auto; }
+.isim-hint--ops::after { content: none; }
+.is-full .isim-hint--ops, .is-full .isim-hint--fav { bottom: calc(64px + env(safe-area-inset-bottom)); }
+/* ❤ の上。右端から並ぶボタン5つのうち左端が ❤ なので、三角をそこに合わせる */
+.isim-hint--fav { position: absolute; right: 10px; bottom: 64px; justify-content: space-between; min-width: 244px; margin: 0; cursor: auto; }
+.isim-hint--fav::after { left: auto; right: 216px; margin: 0; }
+/* お気に入りの一覧の上。先頭の ✎ を指す */
+.isim-hint--edit { margin: 0; }
+.isim-hint--edit::after { left: 74px; }
+
+/* ステッカー */
+.isim-tip { cursor: help; vertical-align: middle; }
+.isim-stickers { max-height: 304px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+.isim-sticker { position: relative; display: grid; }
+.isim-sticker__add { display: grid; place-items: center; width: 100%; height: 64px; padding: 8px; border: 1px solid var(--border); border-radius: var(--r-md); background: #8e8e96; cursor: pointer; }
+.isim-sticker__add img { width: 100%; height: 46px; object-fit: contain; display: block; }
+.isim-sticker__add--new { background: var(--surface-2); color: var(--muted); }
+.isim-sticker__del { position: absolute; right: 2px; top: 2px; background: var(--surface); }
+.isim-sticker-edit { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: center; }
+.isim-slide { display: grid; gap: 2px; min-width: 0; font-size: var(--fs-xs); font-weight: 700; }
+.isim-slide input { width: 100%; min-width: 0; height: 32px; margin: 0; accent-color: var(--accent); }

@@ -40,6 +40,8 @@ $tools = [
     ['block', 'grid_view', 'ブロックパズル', 'テ◯リスができます。月間ランキング付き。'],
     // イントロクイズ（ログインしていれば誰でも。点数は自己ベストだけ intro_best に残り、ランキングに出る）
     ['intro', 'headphones', 'イントロクイズ', 'サークルで演奏された曲を聴いて曲名を当てるクイズです。月間ランキングもあります。'],
+    // 合宿の班対抗クイズ。回答する端末はログインなしで quiz_play.php から入る
+    ['quiz', 'photo_camera', '写真当てクイズ', '写真を全員の端末に一斉に表示して、班ごとに回答します。'],
     // 対戦できるゲーム（イントロの次にまとめて置く）。大富豪の月間の成績は daifugo_month、リバーシの一人用の点数は solo_best
     ['daifugo', 'playing_cards', '大富豪', '4人で対戦できます。人数が足りなければ CPU が入ります。', 'ベータ版'],
     ['gakkiya', 'storefront', 'たくさん稼げ！楽器屋バイト', '1人でも部員とも遊べます。月間ランキングもあります。', 'ベータ版'],
@@ -53,8 +55,12 @@ $tools = [
     ['face', 'face', 'アビーコレクション', 'パーツを選んで顔を作ります。作った顔は公園やスタジオ、ライブに登場します。', 'ベータ版'],
     // アビーコレクションの楽器データと描画をそのまま参照する単体の3D楽器シミュレーター
     ['instrument_sim', 'music_note', '楽器シミュレーター', 'ギター・ベース・キーボードの形や色を自由に試せます。アビーコレクションの変更もそのまま反映されます。', 'ベータ版'],
+    // シミュレーターで公開（鍵を開ける）にした楽器が横に流れる
+    ['instrument_gallery', 'account_balance', 'ギャラリー', 'みんなが作ったギターやベースを鑑賞できます。', 'ベータ版'],
     // マフスイーパー（一人用。点数は自己ベストだけ solo_best に残り、ランキングに出る = lib/solo_game.php）
     ['mines', 'flag', 'マフスイーパー', 'マインスイーパーならぬマフスイーパーです。ビッグマフを避けてマスを開けます。月間ランキングもあります。', 'ベータ版'],
+    // 中央線快速の新宿 → 四ツ谷を運転する（一人用。記録は残さず、DB は使わない = train.php）
+    ['train', 'train', '電車シミュレーター', '新宿から四ツ谷まで運転して、時刻どおりに停止位置へ止めます。', 'ベータ版'],
     // 3Dのクレーンゲーム（一人用。物理演算はブラウザ = assets/crane/。点数は自己ベストだけ solo_best に残る）
     ['crane', 'toys', 'クレーンゲーム', 'ぬいぐるみやお菓子をアームでつかみます。月間ランキングもあります。', 'ベータ版'],
     // ナンプレ（一人用。点数は自己ベストだけ solo_best に残り、ランキングに出る = lib/solo_game.php）
@@ -99,12 +105,17 @@ foreach (!empty(current_user()['member_id']) ? sched_todo_polls(db(), (int)curre
 
 // タブ: 行き先 => タブ。ここに無いツールは「便利ツール」に入る
 $tabs = ['data' => 'データ', 'useful' => '便利ツール', 'admin' => '運営ツール', 'game' => 'ゲーム'];
+// ゲームタブの中の小タブ: 行き先 => 小タブ（tools?tab=game&sub=…）
+$subTabs = ['battle' => '対戦', 'solo' => '一人用', 'instrument' => '楽器'];
+$subOf = ['daifugo' => 'battle', 'gakkiya' => 'battle', 'billiards' => 'battle', 'reversi' => 'battle', 'music_toon' => 'battle',
+    'block' => 'solo', 'intro' => 'solo', 'mines' => 'solo', 'nanpure' => 'solo', 'crane' => 'solo', 'train' => 'solo', 'casino' => 'solo', 'face' => 'solo',
+    'instrument_sim' => 'instrument', 'instrument_gallery' => 'instrument', 'piano' => 'instrument', 'drum' => 'instrument', 'chord' => 'instrument'];
 $tabOf = [
     'songs' => 'data', 'venue_list' => 'data', 'studio_list' => 'data', 'eat' => 'data', 'special' => 'data',
     'tt_builder' => 'admin', 'studio' => 'admin', 'sheet_templates' => 'admin', 'band_survey' => 'admin', 'setlist_jobs' => 'admin',
-    'block' => 'game', 'intro' => 'game', 'drum' => 'game', 'daifugo' => 'game',
-    'music_toon' => 'game', 'casino' => 'game',
-    'chord' => 'game', 'reversi' => 'game', 'mines' => 'game', 'nanpure' => 'game', 'piano' => 'game', 'gakkiya' => 'game', 'crane' => 'game', 'billiards' => 'game', 'face' => 'game',
+    'daifugo' => 'game', 'gakkiya' => 'game', 'billiards' => 'game', 'reversi' => 'game', 'music_toon' => 'game',
+    'block' => 'game', 'intro' => 'game', 'mines' => 'game', 'nanpure' => 'game', 'crane' => 'game', 'train' => 'game', 'casino' => 'game', 'face' => 'game',
+    'instrument_sim' => 'game', 'instrument_gallery' => 'game', 'piano' => 'game', 'drum' => 'game', 'chord' => 'game',
 ];
 $grouped = array_fill_keys(array_keys($tabs), []);
 foreach ($tools as $t) {
@@ -112,6 +123,10 @@ foreach ($tools as $t) {
 }
 $grouped = array_filter($grouped); // 中身が無いタブは出さない
 $tab = (string)($_GET['tab'] ?? '');
+$sub = (string)($_GET['sub'] ?? '');
+if (!isset($subTabs[$sub])) {
+    $sub = 'battle';
+}
 if (!isset($grouped[$tab])) {
     $tab = (string)array_key_first($grouped);
 }
@@ -138,8 +153,15 @@ render_header('ツール', 'tools');
     <?php endforeach; ?>
 </nav>
 <?php foreach ($grouped as $k => $list): ?>
+<?php if ($k === 'game'): ?>
+<nav class="tabs tabs--static" aria-label="ゲームの種類" data-tool-pane="game"<?= $k === $tab ? '' : ' hidden' ?>>
+    <?php foreach ($subTabs as $sk => $sl): ?>
+        <a class="tab<?= $sk === $sub ? ' is-active' : '' ?>" href="tools?tab=game&amp;sub=<?= h($sk) ?>"<?= $sk === $sub ? ' aria-current="page"' : '' ?>><?= h($sl) ?></a>
+    <?php endforeach; ?>
+</nav>
+<?php endif; ?>
 <div class="tool-list" data-tool-pane="<?= h($k) ?>"<?= $k === $tab ? '' : ' hidden' ?>>
-    <?php foreach ($list as $t): [$href, $ic, $name, $desc] = $t; $tag = $t[4] ?? null; ?>
+    <?php foreach ($list as $t): [$href, $ic, $name, $desc] = $t; $tag = $t[4] ?? null; if ($k === 'game' && ($subOf[$t[0]] ?? '') !== $sub) continue; ?>
         <a class="card tool-card" href="<?= h($href) ?>">
             <span class="tool-card__icon"><?= icon($ic) ?></span>
             <span class="tool-card__body">
@@ -151,5 +173,5 @@ render_header('ツール', 'tools');
 </div>
 <?php endforeach; ?>
 <p class="muted small" data-tool-pane="useful"<?= $tab === 'useful' ? '' : ' hidden' ?>>登録済みのバンドのシートは、バンドのページの「セッティングシート作成」から作ると、メンバーと曲が最初から入ります。</p>
-<div class="versus-push-fab" data-tool-pane="game"<?= $tab === 'game' ? '' : ' hidden' ?>><?php require __DIR__ . '/partials/versus_push.php'; ?></div>
+<div class="versus-push-fab" data-tool-pane="game"<?= $tab === 'game' && $sub === 'battle' ? '' : ' hidden' ?>><?php require __DIR__ . '/partials/versus_push.php'; ?></div>
 <?php render_footer();

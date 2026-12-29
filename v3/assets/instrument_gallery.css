@@ -1,0 +1,15 @@
+/* ギャラリー（instrument_gallery.php） */
+.igal { overflow-x: auto; border-radius: var(--r-lg); background: var(--surface-2); border: 1px solid var(--border); scrollbar-width: none; }
+.igal::-webkit-scrollbar { display: none; }
+.igal__track { display: flex; width: max-content; min-width: 100%; justify-content: center; margin: 0; padding: 20px 0; list-style: none; }
+.igal__item { flex: none; display: grid; justify-items: center; align-content: start; gap: 4px; width: min(240px, 62vw); padding: 0 8px; }
+.igal__open { display: grid; justify-items: center; gap: 4px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.igal__img { width: 100%; height: auto; aspect-ratio: 3 / 4; filter: drop-shadow(var(--shadow-sm)); }
+.igal__img:not([src]) { visibility: hidden; }
+.igal__name { font-weight: 800; font-size: var(--fs-sm); text-align: center; }
+.igal__memo { text-align: center; white-space: pre-line; overflow-wrap: anywhere; }
+.igal-view__stage { position: relative; height: 62svh; max-height: 560px; border-radius: var(--r-lg); background: var(--surface-2); overflow: hidden; touch-action: none; cursor: grab; }
+.igal-view__stage:active { cursor: grabbing; }
+.igal-view__stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.igal-view__memo { margin: 8px 0 0; text-align: center; white-space: pre-line; overflow-wrap: anywhere; }
+.igal-view__memo:empty { display: none; }

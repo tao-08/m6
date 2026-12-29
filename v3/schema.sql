@@ -37,7 +37,7 @@ SET NAMES utf8mb4;
 -- まっさらな DB に流すと「Note: #1051 '〜' は不明な表です」が表の数だけ出るが、
 -- これは「消そうとした表が最初から無かった」というだけの“お知らせ”で、エラーではない。
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS billiards_chat, billiards_player, billiards_room, casino_round, casino_month, casino_item, casino_account, gakkiya_signal, gakkiya_month, gakkiya_player, gakkiya_room, toon_signal, toon_player, toon_room, toon_month, reversi_chat, daifugo_chat, artist_name_skip, band_audio, band_audio_chapter, band_audio_unconfirmed, band_drive_file, band_survey_view_year, band_survey_viewer, band_video, board_thread_year, eat_hours_usage, eat_place, eat_report, eat_review, live_video, practice_pin, sched_google_calendar, sched_studio_short, sheet_template, sheet_template_venue, song_kana, song_link_chapter, song_link_shared_mark, special_content, special_view_year, studio, studio_discount, studio_equipment, studio_equipment_room, studio_need, studio_pack, studio_pack_discount, studio_pack_room, studio_plan, studio_rate, studio_rate_discount, studio_rate_room, studio_rental, studio_room, venue_equipment, venue_station, youtube_title, yt_drive_folder, yt_upload_video, studio_area_order, studio_history, reversi_player, reversi_room, daifugo_month, daifugo_player, daifugo_room, band_survey, sched_nav_cache, sched_google_event, sched_fix, sched_google, sched_travel, sched_ignore, sched_weekly, sched_poll_studio, sched_poll_member, sched_poll, sched_busy, sched_class, sched_profile, crane_prize_stat, solo_best, intro_best, block_month_best, block_best, sheet_log, song_link_practice, song_link, song_part, song_work_primary, venue_image, song_catalog, song_tab_ai_usage, song_meta_image, song_tab_image, song_meta, song_tab_practice, song_tab_revision, song_tab, timetable_draft_presence, timetable_draft, band_image, notice_image, board_post_image, live_image, push_subscription, comment_like, comment_reply, comment, board_poll_vote, board_poll_option, board_thread_mute, board_notify_category, board_notify, board_report, board_post_like, board_post_reply, board_read, board_post, board_thread, board_category, notice_read, notice, notice_category, change_unit, change_op, inquiry, band_like, app_setting, login_attempt, track_preview, track_link_cache, album_link_cache,
+DROP TABLE IF EXISTS instrument_sticker, instrument_favorite, billiards_chat, billiards_player, billiards_room, casino_round, casino_month, casino_item, casino_account, gakkiya_signal, gakkiya_month, gakkiya_player, gakkiya_room, toon_signal, toon_player, toon_room, toon_month, reversi_chat, daifugo_chat, artist_name_skip, band_audio, band_audio_chapter, band_audio_unconfirmed, band_drive_file, band_survey_view_year, band_survey_viewer, band_video, board_thread_year, eat_hours_usage, eat_place, eat_report, eat_review, live_video, practice_pin, sched_google_calendar, sched_studio_short, sheet_template, sheet_template_venue, song_kana, song_link_chapter, song_link_shared_mark, special_content, special_view_year, studio, studio_discount, studio_equipment, studio_equipment_room, studio_need, studio_pack, studio_pack_discount, studio_pack_room, studio_plan, studio_rate, studio_rate_discount, studio_rate_room, studio_rental, studio_room, venue_equipment, venue_station, youtube_title, yt_drive_folder, yt_upload_video, studio_area_order, studio_history, reversi_player, reversi_room, daifugo_month, daifugo_player, daifugo_room, band_survey, sched_nav_cache, sched_google_event, sched_fix, sched_google, sched_travel, sched_ignore, sched_weekly, sched_poll_studio, sched_poll_member, sched_poll, sched_busy, sched_class, sched_profile, crane_prize_stat, solo_best, intro_best, block_month_best, block_best, sheet_log, song_link_practice, song_link, song_part, song_work_primary, venue_image, song_catalog, song_tab_ai_usage, song_meta_image, song_tab_image, song_meta, song_tab_practice, song_tab_revision, song_tab, timetable_draft_presence, timetable_draft, band_image, notice_image, board_post_image, live_image, push_subscription, comment_like, comment_reply, comment, board_poll_vote, board_poll_option, board_thread_mute, board_notify_category, board_notify, board_report, board_post_like, board_post_reply, board_read, board_post, board_thread, board_category, notice_read, notice, notice_category, change_unit, change_op, inquiry, band_like, app_setting, login_attempt, track_preview, track_link_cache, album_link_cache,
     check_dismiss, band_check_member, member_role, role, artist_alias, member_favorite_album, song_performer, song, track, band_member, live_break, band,
     artist, live_day, live, venue, instrument, user_account, member;
 SET FOREIGN_KEY_CHECKS = 1;
@@ -2526,4 +2526,106 @@ CREATE TABLE face (
     CONSTRAINT fk_face_member FOREIGN KEY (member_id) REFERENCES member (member_id)
         ON DELETE CASCADE,
     CONSTRAINT chk_face_person CHECK ((member_id IS NULL) <> (name IS NULL))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ---------------------------------------------------------------------
+--  instrument_favorite — 楽器シミュレーターのお気に入り（migrations/200_instrument_favorite.sql）
+--    parts は整数だけの JSON（lib/instrument_favorite.php）。同じ組み合わせは主キーで1行だけ
+-- ---------------------------------------------------------------------
+CREATE TABLE instrument_favorite (
+    user_id    INT UNSIGNED NOT NULL,
+    kind       CHAR(2)      CHARACTER SET ascii NOT NULL,
+    parts      VARCHAR(400) CHARACTER SET ascii NOT NULL,
+    memo       VARCHAR(100) NOT NULL DEFAULT '',
+    exhibited_at DATETIME   NULL DEFAULT NULL,      -- 「ギャラリー」に公開した日時（migrations/202_instrument_exhibit.sql）
+    stickers   TEXT         CHARACTER SET ascii NULL DEFAULT NULL, -- 貼ったステッカーの JSON（migrations/204_instrument_favorite_stickers.sql）
+    created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, kind, parts),
+    KEY idx_instrument_favorite_exhibited (exhibited_at),
+    CONSTRAINT fk_instrument_favorite_user FOREIGN KEY (user_id) REFERENCES user_account (user_id)
+        ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ---------------------------------------------------------------------
+--  instrument_sticker — 楽器シミュレーターに部員が追加したステッカー（migrations/203_instrument_sticker.sql）
+--    画像は storage/stickers/ に置く（lib/instrument_sticker.php）
+-- ---------------------------------------------------------------------
+CREATE TABLE instrument_sticker (
+    sticker_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id    INT UNSIGNED NOT NULL,
+    file_name  CHAR(21)     CHARACTER SET ascii NOT NULL,
+    created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (sticker_id),
+    KEY idx_instrument_sticker_user (user_id),
+    CONSTRAINT fk_instrument_sticker_user FOREIGN KEY (user_id) REFERENCES user_account (user_id)
+        ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ===== 写真当てクイズ（quiz.php・quiz_play.php） =====
+CREATE TABLE quiz (
+    quiz_id      INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    code         CHAR(6)      NOT NULL,                 -- 参加コード
+    host_user_id INT UNSIGNED NOT NULL,
+    title        VARCHAR(50)  NOT NULL,
+    time_limit   SMALLINT UNSIGNED NOT NULL DEFAULT 30, -- 1問の秒数
+    phase        ENUM('lobby','question','end') NOT NULL DEFAULT 'lobby',
+    photo_id     INT UNSIGNED DEFAULT NULL,             -- 出題中の写真
+    mode         ENUM('normal','buzz') NOT NULL DEFAULT 'normal', -- 出題中の問題の形式（buzz = 早押し）
+    start_ms     BIGINT       NOT NULL DEFAULT 0,
+    end_ms       BIGINT       NOT NULL DEFAULT 0,
+    show_answers SMALLINT UNSIGNED NOT NULL DEFAULT 0,  -- 回答を発表した班（n班 = 2^(n-1) の足し算）
+    show_correct TINYINT(1)   NOT NULL DEFAULT 0,       -- 正解を発表
+    played_at    DATETIME     DEFAULT NULL,             -- 最後に出題した日時（自動削除の起点）
+    created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (quiz_id),
+    UNIQUE KEY uq_quiz_code (code),
+    CONSTRAINT fk_quiz_host FOREIGN KEY (host_user_id) REFERENCES user_account (user_id)
+        ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE quiz_photo (
+    photo_id  INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    quiz_id   INT UNSIGNED NOT NULL,
+    file_name CHAR(36)     NOT NULL,
+    answer    VARCHAR(100) NOT NULL DEFAULT '',
+    played    TINYINT(1)   NOT NULL DEFAULT 0,          -- 出題済み
+    PRIMARY KEY (photo_id),
+    UNIQUE KEY uq_quiz_photo (quiz_id, photo_id),
+    CONSTRAINT fk_quiz_photo_quiz FOREIGN KEY (quiz_id) REFERENCES quiz (quiz_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE quiz_team (
+    quiz_id INT UNSIGNED     NOT NULL,
+    team_no TINYINT UNSIGNED NOT NULL,
+    ready   TINYINT(1)       NOT NULL DEFAULT 0,        -- 準備OK
+    PRIMARY KEY (quiz_id, team_no),
+    CONSTRAINT fk_quiz_team_quiz FOREIGN KEY (quiz_id) REFERENCES quiz (quiz_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- 参加している端末。ログインしないので、端末ごとの合言葉のハッシュで見分ける
+CREATE TABLE quiz_player (
+    quiz_id    INT UNSIGNED      NOT NULL,
+    token_hash CHAR(64)          NOT NULL,
+    team_no    TINYINT UNSIGNED  NOT NULL,
+    loaded     SMALLINT UNSIGNED NOT NULL DEFAULT 0,    -- 受け取った写真の枚数
+    last_seen  DATETIME          NOT NULL,
+    PRIMARY KEY (quiz_id, token_hash),
+    KEY idx_quiz_player_token (token_hash),
+    CONSTRAINT fk_quiz_player_team FOREIGN KEY (quiz_id, team_no) REFERENCES quiz_team (quiz_id, team_no) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- 回答。端末ごとに持つ（打っている間もほかの端末を止めない）
+--   n = 0 … 打っている途中の内容（通常の問題では、班で最後に打った内容が班の回答）
+--   n >= 1 … 早押しで送信した回答（班で最も早いものが班の回答。2つ目以降も残す）
+CREATE TABLE quiz_answer (
+    quiz_id    INT UNSIGNED     NOT NULL,
+    photo_id   INT UNSIGNED     NOT NULL,
+    team_no    TINYINT UNSIGNED NOT NULL,
+    token_hash CHAR(64)         NOT NULL,
+    n          TINYINT UNSIGNED NOT NULL,
+    body       VARCHAR(100)     NOT NULL,
+    at_ms      BIGINT           NOT NULL,
+    PRIMARY KEY (quiz_id, photo_id, team_no, token_hash, n),
+    CONSTRAINT fk_quiz_answer_photo FOREIGN KEY (quiz_id, photo_id) REFERENCES quiz_photo (quiz_id, photo_id) ON DELETE CASCADE,
+    CONSTRAINT fk_quiz_answer_team FOREIGN KEY (quiz_id, team_no) REFERENCES quiz_team (quiz_id, team_no) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

@@ -19,7 +19,10 @@ require_once __DIR__ . '/playtime.php';
 
 const CASINO_START = 10000;
 const CASINO_BONUS = 1000;
-const CASINO_LOAN = 10000;
+const CASINO_LOAN_MIN = 1000;      // 1回に借りる額の下限
+const CASINO_LOAN_MAX = 10000000;  // 借金の合計の上限
+const CASINO_LOAN_RATE = 10;       // 借金の合計は総資産の10倍まで
+const CASINO_LOAN_FLOOR = 100000;  // 総資産が少なくても、借金の合計がここまでは借りられる
 const CASINO_BET_MIN = 100;
 const CASINO_BET_MAX = 1000000;
 const CASINO_REWARD_MIN = 100;
@@ -773,6 +776,13 @@ function casino_assets(array $items): int
     return array_sum(array_map(static fn($id) => CASINO_ITEMS[$id][2], $items));
 }
 
+/** あといくら借りられるか。総資産（所持金＋持ち物−借金）で決めるので、借りても買っても上限は増えない */
+function casino_loan_room(int $cash, int $debt, int $assets): int
+{
+    $limit = max(CASINO_LOAN_FLOOR, ($cash + $assets - $debt) * CASINO_LOAN_RATE);
+    return max(0, min(CASINO_LOAN_MAX, $limit) - $debt);
+}
+
 /** 画面に返す口座。行が無い人は初期値 */
 function casino_account_view(PDO $pdo, int $userId): array
 {
@@ -785,8 +795,10 @@ function casino_account_view(PDO $pdo, int $userId): array
     $cash = (int)$acc['cash'];
     $debt = (int)$acc['debt'];
     $assets = casino_assets($items);
+    $room = casino_loan_room($cash, $debt, $assets);
     return ['cash' => $cash, 'debt' => $debt, 'total' => $cash + $assets - $debt, 'assets' => $assets, 'items' => $items, 'wear' => $wear,
-        'bonus' => $acc['bonus_on'] !== date('Y-m-d'), 'borrow' => $cash < CASINO_BONUS];
+        'bonus' => $acc['bonus_on'] !== date('Y-m-d'), // borrow は、いま借りられる上限（0 なら借りられない）
+        'borrow' => $cash < CASINO_BONUS && $room >= CASINO_LOAN_MIN ? $room : 0];
 }
 
 /** 進行中の勝負の state。無ければ null */
@@ -913,12 +925,19 @@ function casino_act(PDO $pdo, int $userId, array $body): array
             });
 
         case 'borrow':
-            return casino_tx($pdo, $userId, static function (array &$acc): array {
+            $amount = $body['amount'] ?? null;
+            return casino_tx($pdo, $userId, static function (array &$acc) use ($pdo, $userId, $amount): array {
                 if ($acc['cash'] >= CASINO_BONUS) {
                     casino_fail('今は借りられません');
                 }
-                $acc['cash'] += CASINO_LOAN;
-                $acc['debt'] += CASINO_LOAN;
+                $st = $pdo->prepare('SELECT item, worn FROM casino_item WHERE user_id = ?');
+                $st->execute([$userId]);
+                $assets = casino_assets(casino_owned($st->fetchAll())[0]);
+                if (!is_int($amount) || $amount < CASINO_LOAN_MIN || $amount > casino_loan_room($acc['cash'], $acc['debt'], $assets)) {
+                    casino_fail();
+                }
+                $acc['cash'] += $amount;
+                $acc['debt'] += $amount;
                 return [];
             });
 
