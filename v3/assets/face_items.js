@@ -4228,7 +4228,7 @@ function roundPlate(w, h, r, deep, x, y, z, turn = 0, bevel = 0) {
   s.absarc(a, c, br, 0, PI / 2).absarc(-a, c, br, PI / 2, PI).absarc(-a, -c, br, PI, PI * 1.5).absarc(a, -c, br, PI * 1.5, PI * 2);
   if (!bevel) return new THREE.ExtrudeGeometry(s, { depth: deep, bevelEnabled: false, curveSegments: 3 }).rotateZ(turn).translate(x, y, z);
   // 丸みの分は前後に出るので、下の面が z に来るように送る（上の面は deep + 2 × bevel）
-  return new THREE.ExtrudeGeometry(s, { depth: deep, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: 0, bevelSegments: 3, curveSegments: 3 }).rotateZ(turn).translate(x, y, z + bevel);
+  return new THREE.ExtrudeGeometry(s, { depth: deep, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: 0, bevelSegments: 6, curveSegments: 8 }).rotateZ(turn).translate(x, y, z + bevel);
 }
 const RAINBOW_COVER = ['#c95fb4', '#d9d44a', '#4fd1a6', '#2fc4d8', '#5a7fd6', '#b45cc4']; // 虹色のカバー。左から右へ
 /** すり割りのネジの頭（ポールピースと枠のネジ） */
