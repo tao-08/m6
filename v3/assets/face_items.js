@@ -532,7 +532,8 @@ const GUITARS = [
       jackPlate: [165, 248], // 胴の横の四角いジャックプレート
       knobs: [[104, 12, 14], [141, 123, 14]],
       knobColor: '#d9a53a',
-      toggle: { knob: [70, 155, 7], color: '#d5d7da' },
+      toggle: { knob: [70, 155, 7], color: '#1b1b20', lever: 'hex' },
+      miniSwitches: [[127, 77], [120, 55]], // つまみの間の小さい切り替え2つ
       ...PR_HEAD,
       frets: 22,
       marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
@@ -3836,6 +3837,14 @@ function stringed(p, bass, detail = 1) {
       // テレキャスター（幅の広い先っぽ）は樽の形、ほかは先細
       leverSwitch(cx, cy, z, dir, w * u * 0.46, h * u * 0.95, hex, w > 12 ? 1.1 : 0.62);
     }
+  }
+  for (const [mx, my] of c?.miniSwitches || []) { // 先に何も付かない小さい切り替え。先は丸い
+    const [x, y] = [mx * u, -my * u];
+    const z = switchBase(x, y);
+    const end = V(x - 0.0015, y + 0.0028, z + 0.0105);
+    b.add(new THREE.CylinderGeometry(0.0036, 0.0036, 0.0022, detail > 1 ? 6 : 5).rotateX(PI / 2).translate(x, y, z + 0.0016), metal, { finish: 'metal' });
+    b.add(rod(V(x, y, z + 0.0025), end, 0.0014, detail > 1 ? 8 : 5), metal, { finish: 'metal' });
+    b.add(sphere(end, 0.0016, 0.0016, 0.0016, 8, 6), metal, { finish: 'metal' });
   }
   if (side) cupJack(b, side, metal);
   if (plated) plateJack(b, plated, metal);
