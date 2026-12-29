@@ -12,12 +12,12 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_login();
 
-render_header('電車の運転', 'tools');
+render_header('電車シミュレーター', 'tools');
 ?>
 <link rel="stylesheet" href="<?= asset_url('assets/game_end.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/solo_game.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/train.css') ?>">
-<h1 class="solo-sr">電車の運転</h1>
+<h1 class="solo-sr">電車シミュレーター</h1>
 <div class="solo-app train-app" id="train-app">
     <div class="train-stage">
         <canvas data-view data-three="<?= asset_url('assets/toon/vendor/three.module.js') ?>" role="img" aria-label="運転席からの眺め"></canvas>
@@ -68,7 +68,7 @@ render_header('電車の運転', 'tools');
         <div class="train-lever" data-lever role="slider" tabindex="0" aria-label="ハンドル" aria-orientation="vertical"></div>
         <div class="train-acts">
             <button type="button" class="train-btn" data-do="checks" hidden>👉 喚呼</button>
-            <button type="button" class="train-btn" data-do="horns">📯 警笛</button>
+            <button type="button" class="train-btn" data-do="horns">警笛</button>
         </div>
         <div class="train-buttons">
             <button type="button" class="train-btn train-btn--brake" data-step="-1" aria-label="ブレーキを強める"><?= icon('keyboard_arrow_up') ?>ブレーキ</button>
