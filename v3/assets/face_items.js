@@ -4573,7 +4573,13 @@ function stringed(p, bass, detail = 1) {
   const m = meshOf(b);
   const scale = bass ? BASS_SCALE : 1;
   if (bass) m.geometry.scale(scale, scale, 1);
-  m.userData = { grip: (top - length * 0.42) * scale, strum: bridge + 0.065, front: front + 0.024, back: depth / 2 + thick };
+  // 楽器シミュレーターの見本が寄って写す所（高さだけ）。neck は7フレットの印の所、pickups はネック側から
+  const bassSlots = bass && c && BASS_SLOTS[p.baShape];
+  const slotY = bassSlots ? bassSlots.map((s) => (typeof s === 'number' ? -s * u : -(c.pickups[s[0]][1] + c.pickups[s[0]][3] / 2) * u))
+    : !bass && c ? pickupSlots(c.pickups, (r) => r[1]).map((r) => r && -(r[1] + r[3] / 2) * u) : [];
+  const spots = { bridge: bridge * scale, neck: (top - (real ? span : length / fretAt(body.curves?.frets || 22)) * fretAt(6.5)) * scale, body: (lowest[1] + base) / 2 * scale,
+    pickups: slotY.map((y, i) => (places?.[i]?.y ?? y ?? (slotY[0] + slotY.at(-1)) / 2) * scale) };
+  m.userData = { grip: (top - length * 0.42) * scale, strum: bridge + 0.065, front: front + 0.024, back: depth / 2 + thick, spots };
   return m;
 }
 /** 選んだ形とピックガードに、描けるネジがあるか */
