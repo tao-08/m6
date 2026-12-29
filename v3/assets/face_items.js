@@ -4230,6 +4230,22 @@ function roundPlate(w, h, r, deep, x, y, z, turn = 0, bevel = 0) {
   // 丸みの分は前後に出るので、下の面が z に来るように送る（上の面は deep + 2 × bevel）
   return new THREE.ExtrudeGeometry(s, { depth: deep, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: 0, bevelSegments: 6, curveSegments: 8 }).rotateZ(turn).translate(x, y, z + bevel);
 }
+/** 上を少し膨らませた板（曲面）。dome は中心の高さ。縁は動かさない */
+function domePlate(w, h, r, deep, x, y, z, turn = 0, bevel = 0, dome = 0) {
+  const g = roundPlate(w, h, r, deep, 0, 0, 0, 0, bevel);
+  if (dome) {
+    const p = g.attributes.position;
+    const mid = bevel + deep / 2; // 上の面だけ持ち上げる
+    for (let i = 0; i < p.count; i++) {
+      const zz = p.getZ(i);
+      if (zz <= mid) continue;
+      const u = Math.min(1, (p.getX(i) / (w / 2)) ** 2 + (p.getY(i) / (h / 2)) ** 2);
+      p.setZ(i, zz + dome * (1 - u));
+    }
+    g.computeVertexNormals();
+  }
+  return g.rotateZ(turn).translate(x, y, z);
+}
 const RAINBOW_COVER = ['#c95fb4', '#d9d44a', '#4fd1a6', '#2fc4d8', '#5a7fd6', '#b45cc4']; // 虹色のカバー。左から右へ
 /** すり割りのネジの頭（ポールピースと枠のネジ） */
 function slotScrew(b, x, y, z, r, hex, turn = 0.6, seg = 8) {
@@ -4309,8 +4325,8 @@ function drawPickup(b, p, { kind, x, y, turn, ring, side }, { front, metal, deta
   const row = (dy, z) => { for (let i = 0; i < 6; i++) dot((i - 2.5) * w * 0.128, dy, z); };
   if (ring) pickupRing(b, x, y, kind === 'p90' ? 0.098 : 0.09, ring.h, front + 0.004, ring.color, screws, metal);
   if (kind === 'single' && covered) { // 金属のカバーは、磁石の見えない筒形（リップスティック）
-    b.add(roundPlate(w, h, h / 2 - 0.0005, 0.005, x, y, front + 0.008, turn, 0.0025), darker(metal, 0.18)); // 縁を丸める（上の面は今まで通り front + 0.018）
-    b.add(roundPlate(w - 0.004, h - 0.005, h / 2 - 0.003, 0.0014, x, y, front + 0.018, turn), metal);
+    b.add(domePlate(w, h, h / 2 - 0.0005, 0.005, x, y, front + 0.008, turn, 0.0025, 0.003), darker(metal, 0.18)); // 縁を丸め、上を少し膨らませる
+    b.add(domePlate(w - 0.004, h - 0.005, h / 2 - 0.003, 0.0014, x, y, front + 0.018, turn, 0, 0.003), metal);
   } else if (kind === 'single') {
     b.add(roundPlate(w, h, h / 2 - 0.0005, 0.008, x, y, front + 0.008, turn), hex);
     for (let i = 0; i < 6; i++) {
