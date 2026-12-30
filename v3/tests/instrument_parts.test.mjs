@@ -96,6 +96,19 @@ for (const pre of ['gt', 'ba'].filter((_, i) => !step || i === step - 1)) {
   }
   console.log(`  ok   部品: ${pre} のすべての選択肢とすべての形を描ける`);
 }
+// 編集画面の欄は5つまで（全部で6つまでなら、すべて）。選んでいる物は必ず出る
+for (const pre of ['gt', 'ba']) for (let shape = 0; shape <= range(`${pre}Shape`); shape++) {
+  if (hidden(`${pre}Shape`, shape)) continue;
+  const lists = { Peg: meta.PEG_NAMES[pre].map((_, i) => i), PegButton: meta.PEG_BUTTON_NAMES[pre].map((_, i) => i), Knob: meta.KNOB_ORDER, Nut: meta.NUT_NAMES.map((_, i) => i), Bridge: meta.BASS_BRIDGE_NAMES.map((_, i) => i), ...(pre === 'gt' && { Arm: FaceParts.BRIDGES[shape] }) };
+  for (const [name, i] of Object.entries(meta.SAME_AS_STANDARD[pre][shape] || {})) assert.equal(hash(make(pre, shape, { [`${pre}${name}`]: i })), hash(make(pre, shape)), `${pre}${shape} ${name}: ${i} は標準と違う見た目`);
+  for (const [name, all] of Object.entries(lists)) for (const chosen of all) {
+    const list = meta.featured(pre, shape, name, all, chosen);
+    assert.equal(list.length, all.length > 6 ? 5 : all.length, `${pre}${shape} ${name}: 並ぶ数`);
+    assert.equal(new Set(list).size, list.length);
+    assert.ok(list.includes(chosen) && list.every((i) => all.includes(i)), `${pre}${shape} ${name}: 選んだ ${chosen} が出ない`);
+    if (name !== 'Arm') assert.ok(list.includes(0), `${pre}${shape} ${name}: 標準が出ない`);
+  }
+}
 // 小さいヘッドに大きい板の糸巻きは付かない
 assert.deepEqual(pegsFor('ba', { pegs: [[-11, -59], [-11, -113], [13, -98], [13, -52]] }), [0, 2, 3]);
 // コレクションの人形（デフォルメ）は変わらない
