@@ -75,7 +75,7 @@ const trainNakano = (() => {
     const [a, b] = [left(s), right(s)];
     const kind = (d) => (s > -700 || boxed(s) || Math.abs(d) < 0.5 ? 'wall' : 'grass');
     const out = [[-200, l, 'road']];
-    if (s > -860 && s <= -640) out.push([F1(s) - 3, FH(s), 'grass'], [F2(s) + 3, FH(s), 'stone'], [a, 0, 'grass']);
+    if (s > -860 && s <= -640) out.push([F1(s) - 3, FH(s), 'road'], [F2(s) + 3, FH(s), 'stone'], [a, 0, 'stone']); // 貨物線との間は芝でなく砂利
     else out.push([a - lean(l, s) - 0.05, l, 'road'], [a, 0, kind(l)]);
     out.push([-1.6, 0, 'stone'], [b, 0, 'stone'], [b + lean(g, s) + 0.05, g, kind(g)], [200, g, 'road']);
     cuts.set(s, out);
@@ -406,5 +406,5 @@ const trainNakano = (() => {
     });
   };
 
-  return { FROM, TO, COVERS, TUNNELS: [], TAKEN, TRACKS: { nr: [RR, NONE], ne: [E, NONE], nw: [W, NONE], ny1: [Y1, YH], ny2: [Y2, YH] }, bend, rise, terrain, cut, span, R: RR, build };
+  return { FROM, TO, COVERS, TUNNELS: [], TAKEN, TRACKS: { nr: [RR, NONE], ne: [E, NONE], nw: [W, NONE], ny1: [Y1, YH], ny2: [Y2, YH], nf: [F2, FH] }, bend, rise, terrain, cut, span, R: RR, build };
 })();

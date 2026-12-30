@@ -95,7 +95,7 @@ const trainEast = (() => {
     // 右
     const rh = RH(s);
     const q = [];
-    if (s < 3800) { const f = Math.max(r + 2.4, e - 2.3); q.push([r + 2.3, 0, 'stone'], [f + 0.4, lh, 'grass'], [w + 2.4, lh, 'stone']); edge = w + 2.4; } else if (over1) { edge = r + 2.9; q.push([edge, 0, 'stone']); } else if (over2 || (s >= 6860 && s < 7250 && lh > 0.05)) { edge = r + 2.4; q.push([2.65, 0, 'stone'], [2.7, rh, 'wall'], [edge, rh, 'stone']); } else { edge = (s > 5990 && s < 6345 ? 5.6 : 2.4) + r; q.push([edge, 0, 'stone']); }
+    if (s < 3800) { const f = Math.max(r + 2.4, e - 2.3); q.push([r + 2.3, 0, 'stone'], [f + 0.4, lh, 'grass'], [w + 2.4, lh, 'stone']); edge = w + 2.4; } else if (over1) { edge = r + 2.9; q.push([edge, 0, 'stone']); } else if (over2 || (s >= 6860 && s < 7250 && lh > 0.05)) { edge = r + 2.4; q.push([2.65, 0, 'stone'], [2.7, rh, 'wall'], [edge, rh, 'stone']); } else { edge = (s > 6225 && s < 6345 ? 5.6 : 2.4) + r; q.push([edge, 0, 'stone']); }
     if (s >= 7835) { edge = 2.7; q.length = 0; q.push([edge, 0, 'stone']); if (lh > 0.05 && s < 7950) { edge = r + 2.4; q.push([2.8, lh, 'wall'], [edge, lh, 'stone']); } }
     const [a, b] = [R1(s) - y0, R2(s) - y0];
     const from = q[q.length - 1][1];
@@ -264,8 +264,8 @@ const trainEast = (() => {
       track(3690, 8300, R, RH, false, 0.006);
       track(3690, 8040, E, LH, false, 0.012);
       track(3690, 8040, W, LH, false, 0.018);
-      track(6010, 6336, (s) => R(s) + 4.6, NONE, false, 0.012);
-      track(5985, 6012, cross(5985, 6012, R, (s) => R(s) + 4.6), NONE, false, 0.02);
+      track(6255, 6336, (s) => R(s) + 4.6, NONE, false, 0.012); // 右の保線の線路。映像では渡り板の先から首都高の下まで
+      track(6230, 6257, cross(6230, 6257, R, (s) => R(s) + 4.6), NONE, false, 0.02);
       track(7482, 7512, cross(7482, 7512, NONE, W), NONE, false, 0.022); // 御茶ノ水の手前の渡り
       track(7492, 7526, cross(7492, 7526, R, W), NONE, false, 0.026);
       track(7476, 7508, cross(7476, 7508, W, R), NONE, false, 0.03);
@@ -280,7 +280,7 @@ const trainEast = (() => {
         if (q > 3890) arch(q + 4, E(q) - 2.2, Math.min(W(q) + 2.1, -2.9), LH(q), [E(q), W(q)]);
         else if (q < 3790) arch(q + 4, E(q) - 2.3, W(q) + 2.3, LH(q), [E(q), W(q)]);
       });
-      each(5846, 6860, 41, (q) => { if (q < 6290 || q > 6345) truss(q, E(q) - 2.7, R(q) + (q < 6345 && q > 5985 ? 7 : 2.8), [E(q), W(q), 0, R(q)]); });
+      each(5846, 6860, 41, (q) => { if (q < 6290 || q > 6345) truss(q, E(q) - 2.7, R(q) + (q < 6345 && q > 6230 ? 7 : 2.8), [E(q), W(q), 0, R(q)]); });
       each(7036, 7550, 39, (q) => arch(q, -2.7, R(q) + 2.9, 0, [0, E(q), W(q), R(q)].map((x) => x), 7 + LH(q) * 0.5, [0, LH(q) * 0.5]));
       each(7846, 8290, 40, (q) => arch(q, -2.6, 2.7, 0, [0]));
       // 線路の間に立つ細い柱
@@ -483,7 +483,7 @@ const trainEast = (() => {
         each(5742, 5850, 4.5, (q) => { const r = rand(q); plant(q, foot(q) + 1.2 + r * 1.6, crown(q) - 1.6, 5, 4 + r * 2, r > 0.5 ? 3 : 1, 0.84 + r * 0.16); }); // 壁の上の茂み
       }
       // 高架の縁
-      for (const [a, b, f, c] of [[5800, 6515, (q) => E(q) - 2.5, '#c2beb2'], [6746, 6850, (q) => E(q) - 2.5, '#c2beb2'], [5852, 5992, (q) => R(q) + 2.5, '#c2beb2'], [6345, 6850, (q) => R(q) + 2.5, '#b9b6ab']]) {
+      for (const [a, b, f, c] of [[5800, 6515, (q) => E(q) - 2.5, '#c2beb2'], [6746, 6850, (q) => E(q) - 2.5, '#c2beb2'], [5852, 6232, (q) => R(q) + 2.5, '#c2beb2'], [6345, 6850, (q) => R(q) + 2.5, '#b9b6ab']]) {
         const top = (q) => mix(GROUND + 0.1, 0.95, clamp(Math.min(a === 5852 || a === 6746 ? 9 : q - a, b - q) / 9, 0, 1)); // 端は地面へ下ろす
         rib('concrete', a, b, (q) => [f(q), GROUND], (q) => [f(q), top(q)], rgb(c), { ul: 8, step: 4.5 });
         rib('flat', a, b, (q) => [f(q) - 0.12, top(q)], (q) => [f(q) + 0.12, top(q)], rgb('#dedbd0'), { step: 4.5 });
@@ -496,7 +496,7 @@ const trainEast = (() => {
       }
     });
     // 線路を渡る板
-    zero(() => { for (const s of [5976, 7545, 7660]) if (on(s, s + 6)) for (const [a, b] of [[-1.7, -0.68], [-0.42, 0.42], [0.68, 1.7], [2.2, 3.2]]) box('flat', s, s + 6, a, b, -0.2, -0.02, '#8f918f', { skip: 'uB' }); });
+    zero(() => { for (const s of [6204, 7545, 7660]) if (on(s, s + 6)) for (const [a, b] of [[-1.7, -0.68], [-0.42, 0.42], [0.68, 1.7], [2.2, 3.2]]) box('flat', s, s + 6, a, b, -0.2, -0.02, '#8f918f', { skip: 'uB' }); });
     // 飯田橋の先の、柵の付いた線路の間
     zero(() => each(6100, 6300, 3, (q) => { box('fine', q, q + 0.08, -2.44, -2.36, GROUND, 0.9, '#b98a3a', { skip: 'uB' }); box('fine', q, q + 3, -2.42, -2.38, 0.6, 0.68, '#b98a3a', { skip: 'uB', step: 3 }); }));
 
