@@ -375,6 +375,7 @@ function room({ background, shade, warm = false, points, elevation, around = fal
     const person = createPerson(entry.parts, MOODS.concat((place.o?.sing ? EXTRA_MOODS.vo : EXTRA_MOODS[place.action]) || []), { shade });
     person.group.position.set(place.x || 0, place.y || 0, place.z || 0);
     person.group.rotation.y = place.yaw || 0;
+    person.kit = view.kit; // ドラムの色。呼ばれた人も部屋の色でたたく
     parent.add(person.group);
     const actor = { person, entry, place, i: actors.length };
     actors.push(actor);
@@ -884,6 +885,7 @@ function studioRoom({ band, side }, tall) {
   const back = tall ? -3.6 : -2.7;
   const view = room({ background: '#d9cfe0', shade: ROOM_SHADES.studio, points: corners(tall ? 2.45 : 3.1, back, tall ? 3.1 : 2.3, 2.3, 1.9), elevation: tall ? 36 : 28 });
   const s = scenery();
+  view.kit = look.kit;
   Items.buildStudio(s, look, back - 0.5, tall
     ? { door: -1.45, clock: -0.5, board: 0.45, speakers: [-2.35, 2.2] }
     : { door: -2.3, clock: -1.3, rack: -1.25, board: 1.0, stools: -3.35, speakers: [-3.2, 2.5] }, spots.dr);
@@ -895,7 +897,7 @@ function studioRoom({ band, side }, tall) {
   gear(s, { x: 0, y: 0, z: 0 }, spots, new Set(band.flatMap((m) => [m.role, ...(singsWithGuitar(m) ? [] : [m.play]), ...(m.sing ? ['vo'] : [])])), look, tall ? 2.15 : 2.75);
   for (const { person, role, play, sing } of band) {
     const [x, z, yaw] = spots[role];
-    view.add(person, { x, z, yaw, action: play, o: { sing, kit: look.kit } });
+    view.add(person, { x, z, yaw, action: play, o: { sing } });
     putLike(s, person.like, x + (x > 0 ? 0.62 : -0.62), 0, z + 0.45);
   }
   const fixed = s.build(0);

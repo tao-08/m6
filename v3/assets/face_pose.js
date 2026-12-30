@@ -402,7 +402,7 @@ export function pose(person, name, t, o = {}) {
   if (name === 'key') keyboard(person, t);
   if (name === 'dr') {
     sit(SEAT - 0.3 * size, 0.45, 1.4);
-    show(person, 'drums', () => Items.createDrums(o.kit), 'group');
+    show(person, 'drums', () => Items.createDrums(person.kit), 'group');
     for (const [side, s] of [['L', -1], ['R', 1]]) {
       const hit = Math.max(0, Math.sin(t * 7 + (s > 0 ? PI : 0)));
       const hand = V(s * 0.3, 0.66 + hit * 0.12, 0.28);
