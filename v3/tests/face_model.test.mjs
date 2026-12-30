@@ -509,4 +509,34 @@ count++;
 assert.deepStrictEqual([['gt', 2, 1, 2], ['gt', 8, 2, 0], ['gt', 16, 2, 0], ['ba', 0, 4, 1]].map((v) => pliesOf(...v)), [null, null, null, null]);
 assert.deepStrictEqual([['gt', 0, 2, 0], ['gt', 6, 1, 1], ['ba', 2, 2, 1]].map((v) => pliesOf(...v).filter(([, hex]) => hex).length), [1, 3, 1]);
 console.log('  ok   ピックガードの縁は、実物どおりの層になる');
+const { stage, unstage } = await import('../assets/instrument_making.js');
+const { buildInstrument } = await import('../assets/instrument_build.js');
+{ // 組み立てモード: どの形も、部品の名前で切り分けたものを足すと元の形に戻り、胴の中は数の位置だけでできている
+  const hidden = { gt: FaceParts.HIDDEN_SHAPES.gtShape || [], ba: FaceParts.HIDDEN_SHAPES.baShape || [] };
+  for (const pre of ['gt', 'ba']) for (let shape = 0; shape <= FaceParts.FIELDS[`${pre}Shape`][1]; shape++) {
+    if (hidden[pre].includes(shape)) continue;
+    const label = `${pre}${shape}`;
+    const defaults = Object.fromEntries(Object.entries(FaceParts.SHAPE_DEFAULTS[pre][shape]).map(([k, v]) => [pre + k, v]));
+    const parts = FaceParts.normalize({ ...defaults, [`${pre}Shape`]: shape });
+    const obj = buildInstrument(pre, { ...parts, real: true, screws: true, making: true, bareWood: '#cbb08c' }, 3);
+    const source = obj.children[0];
+    const { names } = source.geometry.userData.parts;
+    for (const need of ['body', 'neck', 'bridge', 'string']) assert.ok(names.includes(need), `${label}: 部品 ${need} が無い`);
+    const { inside } = source.userData;
+    if (shape !== FaceParts.ACOUSTIC || pre === 'ba') {
+      assert.ok(inside.route || inside.rear, `${label}: 電装の穴が無い`);
+      for (const need of ['pot', 'wire', 'jack', 'shaft']) assert.ok(names.includes(need), `${label}: 電装 ${need} が無い`);
+    }
+    for (const [hole, set] of Object.entries(inside)) for (const g of [set.mask, set.walls, set.frame].filter(Boolean)) {
+      assert.ok(g.attributes.position.array.every(Number.isFinite), `${label}: ${hole} の位置が数でない`);
+    }
+    stage(obj, { show: names, cavity: [] });
+    const drawn = obj.children[1].children.reduce((sum, m) => sum + m.geometry.index.count, 0);
+    assert.strictEqual(drawn, source.geometry.index.count, `${label}: 切り分けで面が増減した`);
+    unstage(obj);
+    assert.ok(obj.children.length === 1 && source.visible && source.geometry.attributes.position, `${label}: 元の形に戻らない`);
+  }
+}
+count++;
+console.log('  ok   組み立てモードの部品と胴の中は、どの形でもそろっている');
 console.log(`${count} 件成功`);

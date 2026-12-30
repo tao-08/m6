@@ -7,7 +7,7 @@
  *  普段の編集中の楽器とは別に持ち、行き来しても互いに変わらない。どちらも isim-state に保存する（instrument_sim.js）。
  *  3D の途中の姿と動きは instrument_making.js。選ぶ欄は instrument_sim.js の部品（sim.groups）を使う。
  * ===================================================================== */
-import { createMover, stage, unstage } from './instrument_making.js';
+import { boundsOf, createMover, slice, stage, unstage } from './instrument_making.js';
 import { INSTRUMENT_BURST_SWATCHES } from './face_instrument_meta.js';
 
 const { FaceParts } = window;
@@ -58,6 +58,12 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
   const acoustic = () => pre() === 'gt' && value('Shape') === FaceParts.ACOUSTIC;
   const inside = () => sim.object()?.children[0].userData.inside || {};
 
+  /** 胴の範囲。3D を作り直すまで覚えておく */
+  function bodyBox() {
+    const mesh = sim.object().children[0];
+    return mesh.userData.bodyBox ||= boundsOf(slice(mesh.geometry, (name) => name === 'body'));
+  }
+
   /** 今の形で通る工程 */
   function route() {
     const rear = Boolean(inside().rear);
@@ -84,14 +90,15 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     return { show: show.filter((name) => !(closed && INNARDS.includes(name)) && !(knobs && !bare && name === 'shaft')), cavity };
   }
 
-  /** 工程ごとの見る所 { spot: 高さの名前, dx・dy ずらす分(m), w・h 写す広さ(m), yaw, pitch }。behind = 裏から */
+  /** 工程ごとの見る所 { spot: 高さの名前（または y）, dx・dy ずらす分(m), w・h 写す広さ(m), yaw, pitch }。behind = 裏から */
   function viewOf(id, behind = false) {
     const whole = { spot: null, w: 0.46, h: 1.14 };
-    const body = { spot: 'body', dy: 0.05, w: 0.46, h: inside().hollow ? 0.68 : 0.58 };
+    const { min, max } = bodyBox();
+    const body = { y: (min.y + max.y) / 2, w: (max.x - min.x) * 1.22, h: (max.y - min.y) * 1.16 };
     const view = {
       body, neck: whole, paint: whole, finish: whole,
       peg: { spot: 'peg', dx: 0.02, w: 0.27, h: 0.28 },
-      wiring: body, cover: body, bridge: { spot: 'bridge', w: 0.34, h: 0.42 }, knob: { ...body, h: 0.5 },
+      wiring: body, cover: body, bridge: { spot: 'bridge', w: 0.34, h: 0.42 }, knob: body,
     }[id];
     return { yaw: behind ? Math.PI - 0.25 : 0.25, pitch: 0.12, ...view };
   }
@@ -289,7 +296,9 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       mover.skip();
       if (names.includes('Shape')) {
         change();
-        mover.attach(sim.object(), [{ names: ['body'], ...state() }], state());
+        const view = viewOf('body');
+        sim.home(view);
+        mover.attach(sim.object(), [{ names: ['body'], view, ...state() }], { ...state(), view });
       } else if (flying.length) {
         change();
         const { show, cavity } = state();
