@@ -364,8 +364,8 @@ function stringed(p, bass, detail = 1) {
     if (open) holePocket(b, outline, height, '#a9835a');
     else topFace(b, outline, 0.006, (x, y) => height(x, y) + PAINT_LIFT, () => new THREE.Color('#1a100c'), 'matte'); // 胴の表に沿わせる
   }
-  b.part('bind');
-  if (fHoles?.rim && chosenBind) for (const outline of holes) { // 穴の縁の線
+  b.part(painted ? 'drawn' : 'bind'); // 描いた穴は、フチを付けなくても残る
+  if (fHoles?.rim && (chosenBind || painted)) for (const outline of holes) { // 穴の縁の線
     const line = holeRim(outline, 0.0022); // 穴の外側へ。穴の上に張り出すと浮いて見える
     const { position, normal } = line.attributes;
     const e = 0.001;
@@ -375,7 +375,7 @@ function stringed(p, bass, detail = 1) {
       const n = V(height(x - e, y) - height(x + e, y), height(x, y - e) - height(x, y + e), 2 * e).normalize();
       normal.setXYZ(i, n.x, n.y, n.z);
     }
-    b.add(line, ...bindTone(0));
+    b.add(line, ...(chosenBind ? bindTone(0) : ['#efece2', { finish: 'body' }]));
   }
   b.part('body');
   if (body.curves?.hole) { // 丸い穴と、まわりの細い輪

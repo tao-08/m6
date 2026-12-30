@@ -14,7 +14,7 @@ import { effectOf, effectsOn, sound } from './instrument_effects.js';
 import { INSTRUMENT_BURST_SWATCHES } from './face_instrument_meta.js';
 import spray from './instrument_fx_spray.js';
 import { FITS, fitOf } from './guitar_choice.js';
-import { BOLT_ON, GLITTER } from './guitar_rules.js';
+import { BOLT_ON, GLITTER, PRS } from './guitar_rules.js';
 import { FIVE_OF } from './guitar_shapes.js';
 
 const { FaceParts } = window;
@@ -54,10 +54,12 @@ const STEPS = [
  * 工程の順番。工場の記録と写真で確かめた順で、普段の編集のタブの分け方とは関係ない。
  * ネックは単体で仕上げてから胴に付ける。選ぶ物の無い工程は、動きが終わると次へ進む（go）。
  *   bolt = ネックをボルトで留める形。別々に塗り、ペグまで付けたネックを留めてから、ピックガードとブリッジを付ける。ナットは塗る前、ピンは電装の前（Fender の公式写真と見学の写真）
- *   gibson = 接着してから塗る。ナットは塗る前に付け、塗ったあとはペグ → 電装（Gibson の工場の記録）
+ *   gibson = 接着してから塗る。ナットは塗る前。塗ったあとはペグ → ピン → 電装とノブ → ブリッジと弦（Gibson USA の工場見学の動画）
+ *   prs = 接着してから塗る。ピン → ペグ → ブリッジ → 電装 → ナット → 弦（PRS 公式の組み立ての動画。ノブの前後は未確認）
  *   rick = 接着してから塗る。ペグ・ブリッジ・ナットを付けてから電装（4003 の工場の写真。ナットがブリッジのあとなのは、低い解像度の写真1枚から）
  *   acoustic = 別々に塗ってから接着し、そのあとフレット → ブリッジ → ナット → ペグ（Yamaha の説明と、島村楽器の掛川工場の見学）
- *   set = そのほかの接着の形。PRS は接着してから塗ることだけ確かめた。グレッチと、塗ったあとの細かい前後は未確認
+ *   set = そのほかの接着の形。グレッチは、接着してから塗り、ペグ・ブリッジ・電装を付ける（カスタムショップの見学の動画）。ナットとピンの前後は未確認
+ * バインディングは、ネックを付ける前の白木の胴に巻く（グレッチと Gibson の動画）。描いた f字孔（drawn）は塗装のうちなので、胴を塗るまで出さない。
  * つまみがピックガードやコントロールプレートに付く形は、ピックガードを先に選び、電装を板に組んでから胴に載せる（own.board）。
  *   pickups = ピックアップも板に付く形（ストラト）。ピックガード → 電装 → 取り付け
  *   pots = ピックアップは胴に付く形（ジャズマスター、テレキャスター）。取り付けの中で、胴にピックアップを付ける → 板を載せる
@@ -68,12 +70,13 @@ const PAINTING = ['grain', 'paint', 'age'];
 const HARDWARE = ['wiring', 'cover', 'bridge', 'knob'];
 const ORDERS = {
   bolt: ['body', 'bind', ...PAINTING, ...NECK_WORK, 'nut', 'varnish', 'peg', 'join', 'pin', ...HARDWARE, 'finish', 'done'],
-  gibson: ['body', 'bind', ...NECK_WORK, 'join', 'nut', ...PAINTING, 'peg', ...HARDWARE, 'pin', 'finish', 'done'],
+  gibson: ['body', 'bind', ...NECK_WORK, 'join', 'nut', ...PAINTING, 'peg', 'pin', 'wiring', 'cover', 'knob', 'bridge', 'finish', 'done'],
+  prs: ['body', 'bind', ...NECK_WORK, 'join', ...PAINTING, 'pin', 'peg', 'bridge', 'wiring', 'cover', 'knob', 'nut', 'finish', 'done'],
   rick: ['body', 'bind', ...NECK_WORK, 'join', ...PAINTING, 'peg', 'bridge', 'nut', 'wiring', 'cover', 'knob', 'pin', 'finish', 'done'],
   acoustic: ['body', 'bind', ...PAINTING, 'neck', 'board', 'inlay', 'varnish', 'join', 'fret', ...HARDWARE, 'nut', 'peg', 'pin', 'finish', 'done'],
-  set: ['body', 'bind', ...NECK_WORK, 'join', ...PAINTING, 'nut', 'peg', ...HARDWARE, 'pin', 'finish', 'done'],
+  set: ['body', 'bind', ...NECK_WORK, 'join', ...PAINTING, 'nut', 'peg', 'bridge', 'wiring', 'cover', 'knob', 'pin', 'finish', 'done'],
 };
-const MAKERS = { gibson: { gt: [2, 5, 6, 7, 8, 21, 22], ba: [] }, rick: { gt: [16, 17, 18, 19], ba: [12, 13] }, acoustic: { gt: [FaceParts.ACOUSTIC], ba: [] } };
+const MAKERS = { gibson: { gt: [2, 5, 6, 7, 8, 21, 22], ba: [] }, prs: { gt: [PRS], ba: [] }, rick: { gt: [16, 17, 18, 19], ba: [12, 13] }, acoustic: { gt: [FaceParts.ACOUSTIC], ba: [] } };
 const [PICKUP, KNOBS] = [['pickup', 'coil'], ['knob', 'tip']];
 const BOLTED = { gt: BOLT_ON.gt, ba: [...BOLT_ON.ba, 6] }; // TRBX は板を使わず、4本のボルトで直に留める
 
@@ -158,20 +161,23 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
   };
 
   /* ----- 途中の姿 ----- */
+  /** 空洞の胴の電装は、表の板を外して見せる。そのとき、板に付いた物も一緒に外す */
+  const onTop = (id) => (id === 'wiring' && inside().hollow ? ['bridge', 'drawn'] : []);
   /** 工程 id を終えた姿 { show, cavity }。neck = 胴に付ける前のネックだけの姿 */
   function stateAt(id, neck = alone(id)) {
     const n = stepIndex(id);
     if (onBench(id)) return { show: id === 'cover' ? ['guard'] : loaded(id), cavity: [], bench: true };
     const shut = stepIndex(shutAt());
     const loose = n < stepIndex('join'); // まだネックが付いていない
-    const show = order().slice(0, n + 1).filter((step) => (neck ? alone(step) : !loose || !alone(step))).flatMap(addsOf);
+    const drawn = own.painted[pre()] && n >= stepIndex('paint') ? ['drawn'] : [];
+    const show = order().slice(0, n + 1).filter((step) => (neck ? alone(step) : !loose || !alone(step))).flatMap(addsOf).concat(neck ? [] : drawn);
     const closed = n >= shut && !isOff(value('Off'), 'Guard');
     const none = missing(sim.parts(), pre());
     if (neck) return { show: show.filter((name) => !none.hide.includes(name)), cavity: show.includes('peg') && !none.cavity.includes('head') ? [] : ['head'] };
     const knobs = n >= stepIndex('knob');
     const cavity = [show.includes('neck') && (!show.includes('peg') || none.cavity.includes('head')) && 'head', loose && 'pocket', (n < stepIndex('bridge') || none.cavity.includes('bridge')) && 'bridge', !closed && 'route', n < shut && 'rear', id === 'wiring' && !closed && 'hollow'].filter(Boolean);
     const bare = bareKnobs();
-    return { show: show.filter((name) => !none.hide.includes(name) && !(!closed && n >= shut && name === 'moat') && !(closed && INNARDS.includes(name)) && !(knobs && !bare && name === 'shaft')), cavity };
+    return { show: show.filter((name) => !none.hide.includes(name) && !onTop(id).includes(name) && !(!closed && n >= shut && name === 'moat') && !(closed && INNARDS.includes(name)) && !(knobs && !bare && name === 'shaft')), cavity };
   }
 
   /** 工程ごとの見る所 { spot: 高さの名前（または y）, dx・dy ずらす分(m), w・h 写す広さ(m), yaw, pitch }。behind = 裏から */
@@ -208,7 +214,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     const group = [];
     const push = (names, view, cavity = held.cavity, still = []) => { // still = 動かさずに見せる部品
       const earlier = group.flatMap((g) => g.names);
-      group.push({ names, view, cavity, show: [...held.show, ...earlier, ...names, ...still] });
+      group.push({ names, view, cavity, show: [...held.show.filter((name) => !onTop(id).includes(name)), ...earlier, ...names, ...still] });
     };
     if (onBench(id)) {
       const parts = { cover: [['guard']], wiring: [...(boarded() === 'pickups' ? [PICKUP] : []), ['pot', 'switch', 'jack', 'shaft', 'wire']], knob: [KNOBS] }[id];
