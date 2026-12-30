@@ -159,6 +159,7 @@ if (typeof document !== 'undefined') (() => {
   let state = create(0, line.legs[0]);
   let running = false;
   let last = 0;
+  const sound = trainSound($('[data-act=mute]'));
 
   const stage = $('.train-stage');
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -204,7 +205,11 @@ if (typeof document !== 'undefined') (() => {
   });
 
   // ---- 喚呼・警笛・天候・大画面 ----
-  app.querySelectorAll('[data-do]').forEach((b) => b.addEventListener('click', () => { if (running) act(state, b.dataset.do); }));
+  app.querySelectorAll('[data-do]').forEach((b) => b.addEventListener('click', () => {
+    if (!running) return;
+    act(state, b.dataset.do);
+    if (b.dataset.do === 'horns') sound.event('horn');
+  }));
   app.querySelectorAll('[data-weather]').forEach((b) => b.addEventListener('click', () => {
     weather = b.dataset.weather;
     stage.dataset.sky = weather;
@@ -432,6 +437,7 @@ if (typeof document !== 'undefined') (() => {
     for (; dt > 0 && !state.done; dt -= 0.02) step(state, Math.min(0.02, dt));
     if (ats !== state.ats || state.ats) setNotch(state.notch);
     state.events.splice(0).forEach(pop);
+    sound.frame(state, state.line);
     shake();
     hud();
     draw();
@@ -465,6 +471,7 @@ if (typeof document !== 'undefined') (() => {
   }
 
   function run() {
+    sound.start();
     running = true;
     last = performance.now();
     requestAnimationFrame(frame);
@@ -475,6 +482,7 @@ if (typeof document !== 'undefined') (() => {
 
   async function finish(r) {
     running = false;
+    sound.event(r.overrun ? 'halt' : 'arrive');
     canvas.style.transform = r.shock && !still.matches ? 'translateY(14px) scale(1.04)' : '';
     setTimeout(() => { canvas.style.transform = ''; }, 250);
     const just = !r.overrun && Math.abs(r.error) <= 0.5;
@@ -528,6 +536,7 @@ if (typeof document !== 'undefined') (() => {
   /** 結果を閉じて、運転席に戻す */
   function clear() {
     gameEnd.clear();
+    sound.stop();
     running = false;
     $('[data-pops]').replaceChildren();
     $('[data-result]').hidden = true;
