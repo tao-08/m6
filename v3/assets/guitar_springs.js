@@ -70,7 +70,7 @@ function drawLid(b, y0, back, { color, finish }, metal, detail) {
   for (let i = 0; i < 6; i++) shape.holes.push(new THREE.Path().absarc((i - 2.5) * STEP * MM, 0, LID.hole * MM, 0, PI * 2, true));
   // 縁を斜めに落とした板
   b.add(new THREE.ExtrudeGeometry(shape, { depth: (LID.thick - 0.8) * MM, bevelEnabled: true, bevelSize: 0.8 * MM, bevelThickness: 0.8 * MM, bevelOffset: -0.8 * MM, bevelSegments: 1, curveSegments: fine ? 10 : 5 }).translate(0, y0, back - (LID.thick - 0.8) * MM), color, { finish });
-  const turned = { add: (geo, ...rest) => b.add(geo.rotateX(PI), ...rest) }; // 表向きの部品を裏へ返す
+  const turned = { ...b, add: (geo, ...rest) => b.add(geo.rotateX(PI), ...rest) }; // 表向きの部品を裏へ返す
   COVER_HOLES.forEach(([x, y], i) => domeScrew(turned, x * MM, -(y0 + y * MM), (LID.thick - 0.1) * MM - back, 2.9 * MM, metal, 0.4 + i * 1.1, detail));
 }
 

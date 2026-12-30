@@ -3,6 +3,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import { PI, lerp, darker, V } from './face_shapes.js';
 import { roundPlate, finer } from './guitar_geometry.js';
 import { MM } from './guitar_rules.js';
+import { fastener } from './guitar_screws.js';
 
 const BORE = 3.2; // 穴の半径（mm）
 /**
@@ -151,8 +152,8 @@ export function plateJack(b, { centre, out }, metal, color = null) { // 板も�
   const top = 1.2 * MM;
   for (const [sx, sy] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
     const [x, y] = [sx * 11.5 * MM, sy * 11.5 * MM];
-    add(new THREE.CylinderGeometry(2.4 * MM, 2.8 * MM, 0.9 * MM, 14).rotateX(PI / 2).translate(x, y, top + 0.45 * MM), darker(metal, 0.18));
-    for (const turn of [0.6, 0.6 + PI / 2]) add(new THREE.PlaneGeometry(3.4 * MM, 0.7 * MM).rotateZ(turn).translate(x, y, top + 0.95 * MM), darker(metal, 0.5));
+    add(new THREE.CylinderGeometry(2.4 * MM, 2.8 * MM, 0.9 * MM, 14).rotateX(PI / 2).translate(x, y, top + 0.45 * MM), fastener(b, darker(metal, 0.18)));
+    for (const turn of [0.6, 0.6 + PI / 2]) add(new THREE.PlaneGeometry(3.4 * MM, 0.7 * MM).rotateZ(turn).translate(x, y, top + 0.95 * MM), darker(fastener(b, metal), 0.5));
   }
   socket((geo, hex, finish, more) => b.add(geo.applyMatrix4(basis), hex, { finish, ...more }), metal, { from: 1.2, nut: 2.2, high: 5 });
 }
@@ -186,8 +187,8 @@ export function longJack(b, { centre, out }, metal, { long, wide, at: spots, rou
   const post = (r, high, sides, x) => new THREE.CylinderGeometry(r * MM, r * MM, high * MM, sides).rotateX(PI / 2).translate(x, 0, top + fall(x) + high * MM / 2);
   for (const d of [-1, 1]) {
     const x = d * (long / 2 - 5) * MM;
-    add(post(2.6, 0.9, 12, x), darker(metal, 0.2));
-    for (const turn of [0.5, 0.5 + PI / 2]) add(new THREE.PlaneGeometry(3.4 * MM, 0.7 * MM).rotateZ(turn).translate(x, 0, top + fall(x) + 0.95 * MM), darker(metal, 0.5));
+    add(post(2.6, 0.9, 12, x), fastener(b, darker(metal, 0.2)));
+    for (const turn of [0.5, 0.5 + PI / 2]) add(new THREE.PlaneGeometry(3.4 * MM, 0.7 * MM).rotateZ(turn).translate(x, 0, top + fall(x) + 0.95 * MM), darker(fastener(b, metal), 0.5));
   }
   for (const spot of spots) {
     const x = spot * MM;

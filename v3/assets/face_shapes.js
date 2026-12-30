@@ -178,7 +178,7 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
       for (let i = 0; i < old.length; i += 3) split(list, old[i], old[i + 1], old[i + 2]);
     }
   }
-  return { add, part, weld, crown, build, size, shift, refine };
+  return { add, part, partNow: () => names[current], weld, crown, build, size, shift, refine };
 }
 
 /* ----- 形の道具 ----- */
