@@ -2301,7 +2301,7 @@ function screwsOf(p, bass) {
   const own = (guard === 2 && curves?.largeGuard) || (guard === 1 && curves?.smallGuard) || {};
   const c = { ...curves, ...own };
   // 別のブリッジに替えると、元の駒と弦留めは無くなるので、そのネジも外す。ストラトの揺れる駒（2）は標準
-  const swapped = !bass && ([1, 3, 4, 5, 6, 7, 8, 9, 10].includes(p.gtArm) || (p.gtArm === 2 && !c.whammy && !c.tailplate && p.gtShape !== 0));
+  const swapped = !bass && ([1, 3, 4, 5, 6, 7, 8, 9, 10, 11].includes(p.gtArm) || (p.gtArm === 2 && !c.whammy && !c.tailplate && p.gtShape !== 0));
   const hidden = { guardSmall: guard !== 1, guardLarge: guard !== 2, tail: swapped && !([5, 7].includes(p.gtArm) && c.tailplate), bridge: swapped, bridgePlate: swapped && !(!bass && c.bridgeLip), ring: !bass && p.gtPuRing === PICKUP_BASE_NONE }; // テレキャスターのリアの板は残るので、ネジも残す
   const gone = !curves ? [] : bass ? bassPlaces(p, c).flatMap((place) => place.rects.map((n) => c.pickups[n])) : replacedPickups(p, c);
   return Object.entries(c.screws || {}).flatMap(([part, list]) => (hidden[part] ? [] : list
@@ -3131,6 +3131,7 @@ function bridgeKind(p, c, body, bass) {
   if (bass) return c?.saddleBoxes ? 'bassThread' : 'bassBlock';
   if (p.gtArm === 6) return 'wrap';
   if (p.gtArm === 9) return 'prsWrap';
+  if (p.gtArm === 11) return 'lockWrap';
   if (p.gtArm === 7) return 'mustang';
   if (c?.bigsby) return 'rocker';
   if (p.gtArm === 8) return 'bar';
@@ -3383,6 +3384,41 @@ function detailedBridge(b, kind, c, p, at) {
       t.add(new THREE.ExtrudeGeometry(wedge, { depth: step * 0.94, bevelEnabled: false }).rotateX(PI / 2).rotateZ(PI / 2).translate(x - step * 0.47, 0, f + 0.0185));
       t.block(0.0017, 0.0022, x, yi - 0.0002, f + 0.022, f + 0.0229, brass);
       return [[yi, TOP], [low + 0.0004, 0.0198], [low - 0.0012, 0.012]];
+    });
+  }
+  if (kind === 'lockWrap') { // ロッキングバーブリッジ。弦は尻の面の穴から入り、6つに分かれた山を越える。丸い端を大きい頭の柱で締める
+    const post = span / 2 + 0.0148;
+    const inner = span / 2 + step * 0.5;
+    const tail = y - 0.0125;
+    const cy = y - 0.0015;
+    t.block(inner * 2, 0.022, 0, cy, f + 0.008, f + 0.016);
+    for (const side of [-1, 1]) {
+      const x = side * post;
+      // 端は外が丸い板。尻の側に、柱へ掛ける切り欠きがある
+      const ear = new THREE.Shape().moveTo(inner, tail).lineTo(post - 0.0038, tail).lineTo(post - 0.0038, cy).absarc(post, cy, 0.0038, PI, 0, true)
+        .lineTo(post + 0.0038, tail).quadraticCurveTo(post + 0.0105, tail + 0.001, post + 0.0105, cy).quadraticCurveTo(post + 0.0105, y + 0.0095, post + 0.001, y + 0.0095).lineTo(inner, y + 0.0095).closePath();
+      const geo = new THREE.ExtrudeGeometry(ear, { depth: 0.0095, bevelEnabled: true, bevelSize: 0.0007, bevelThickness: 0.0007, bevelOffset: -0.0007, bevelSegments: 2, curveSegments: 12 });
+      if (side < 0) { // 左の端は左右を裏返す。裏返すと面の向きが逆になるので、頂点の順も戻す
+        geo.scale(-1, 1, 1);
+        for (const at2 of Object.values(geo.attributes)) for (let i = 0; i < at2.count; i += 3) for (let k = 0; k < at2.itemSize; k++) {
+          const a = at2.array[(i + 1) * at2.itemSize + k];
+          at2.array[(i + 1) * at2.itemSize + k] = at2.array[(i + 2) * at2.itemSize + k];
+          at2.array[(i + 2) * at2.itemSize + k] = a;
+        }
+      }
+      t.add(geo.translate(0, 0, f + 0.0093));
+      t.stud(0.0036, x, cy, f, f + 0.019, t.dim(0.2));
+      t.stud(0.0078, x, cy, f + 0.019, f + 0.0232, metal, 28);
+      slotScrew(b, x, cy, f + 0.0234, 0.0068, metal, PI / 2 + side * 0.15, 28);
+    }
+    return xs.map((x, i) => {
+      const yi = y + STAGGER[i];
+      const hump = outline([[yi + 0.0048, 0.0155], [yi + 0.0012, 0.0228], [yi - 0.0012, 0.0228], [tail, 0.0182], [tail, 0.0155]], false);
+      t.add(new THREE.ExtrudeGeometry(hump, { depth: step * 0.9, bevelEnabled: false }).rotateX(PI / 2).rotateZ(PI / 2).translate(x - step * 0.45, 0, f));
+      t.barY(0.0019, 0.0012, x, tail - 0.0002, f + 0.0125, DARK, 12); // 尻の面の弦の穴
+      t.stud(0.0019, x, y + 0.0075, f + 0.016, f + 0.0172, brass, 12); // 手前の段のネジ
+      t.dot(0.0008, x, y + 0.0075, f + 0.0174, DARK);
+      return [[yi, TOP], [tail - 0.0004, 0.0196], [tail - 0.0006, 0.0128]];
     });
   }
   if (kind === 'bar') { // バーブリッジ。グレッチは黒い木の台とギザギザの丸い板の上に、溝を切った丸い棒が1本
@@ -4297,7 +4333,7 @@ function stringed(p, bass, detail = 1) {
       }
     }
   }
-  if (c?.tailplate && !(!bass && p.gtArm === 1)) {
+  if (c?.tailplate && !(!bass && [1, 11].includes(p.gtArm))) { // ビグスビーとバーブリッジBは、元の弦留めの板を外す
     b.add(new THREE.ExtrudeGeometry(curveShape(c.tailplate, c.scale), { depth: 0.006 - tailDrop, bevelEnabled: false, curveSegments: detail > 1 ? 14 : 5 }).translate(0, 0, front), metal);
     if (c.tailBar && detail > 1) flatBox(c.tailBar, front - tailDrop + 0.0066, darker(metal, 0.18)); // 弦を掛ける棒
   }
