@@ -79,6 +79,24 @@ export function guardArt(b, list, u, z, detail, skins) {
     b.add(g, color, { finish: 'plastic' });
   });
 }
+/** 積層のピックガードの縁に見える、白・黒・白の線。line = 縁の点の並び（板の内側は進む向きの右か左。side で選ぶ）、z = 板の上 */
+export function guardPlies(b, line, z, side) {
+  for (const [i, [from, to, color]] of [[0, 0.0011, '#f4f2ee'], [0.0011, 0.002, '#1b1a1e'], [0.002, 0.0029, '#f4f2ee']].entries()) {
+    const position = line.flatMap(([x, y], n) => {
+      const unit = (a, c) => { const l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1; return [(c[0] - a[0]) / l, (c[1] - a[1]) / l]; };
+      const [p, q] = [line[Math.max(0, n - 1)], line[Math.min(line.length - 1, n + 1)]];
+      const [d, e] = [n ? unit(p, [x, y]) : unit([x, y], q), n < line.length - 1 ? unit([x, y], q) : unit(p, [x, y])];
+      const [mx, my] = [-(d[1] + e[1]) / 2 * side, (d[0] + e[0]) / 2 * side];
+      const k = 1 / Math.max(0.3, mx * mx + my * my); // 角でも線の幅を保つ
+      return [x + mx * k * from, y + my * k * from, z + i * 0.0001, x + mx * k * to, y + my * k * to, z + i * 0.0001];
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(line.flatMap(() => [0, 0, 1, 0, 0, 1]), 3));
+    g.setIndex(line.slice(1).flatMap((_, n) => (side > 0 ? [n * 2, n * 2 + 2, n * 2 + 1, n * 2 + 1, n * 2 + 2, n * 2 + 3] : [n * 2, n * 2 + 1, n * 2 + 2, n * 2 + 1, n * 2 + 3, n * 2 + 2])));
+    b.add(g, color, { finish: 'plastic' });
+  }
+}
 /** 小さいピックガードの形（専用の形が無いもの） */
 const SMALL = [[0.035, 0.07], [0.095, 0.035], [0.11, -0.04], [0.07, -0.09], [0.035, -0.05]];
 /** ピックガードの点。胴からはみ出す点は、板の中心へ向かって胴の内側まで縮める */
