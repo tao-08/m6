@@ -78,7 +78,7 @@ export function fretMarks(target, c, { shape, at, color, finish }, { top, length
 }
 /**
  * 指板の横の点。低い弦の側だけに付き、12・24 フレットは2つ。インレイの形や有無とは関係なく、どの楽器にも付く
- * under = 指板の横の色（フチがあればフチの色）。明るい横には黒、暗い横には白。wide(y) = 指板の幅、z = 横の面の中央の高さ
+ * under = 指板の横の色（フチがあればフチの色）。明るい横には黒、暗い横には白。wide(y) = 指板の幅、z = 点の高さ
  */
 export function sideDots(b, { top, span, frets, wide, z, under, radius }) {
   const { r, g, b: blue } = new THREE.Color(under).convertLinearToSRGB();

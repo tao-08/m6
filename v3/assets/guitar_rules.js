@@ -37,8 +37,9 @@ export const LP_HEEL = 0.06; // ヒールが胴から立ち上がる長さ
 export const GOLD_TOP = 20; // gtColor の番号
 export const GLITTER = 5; // gtAge・baAge の「ラメ」
 export const MAHOGANY = '#85381a';
-// 指板の横のフチの色（リアル）。番号は gtShape。ギブソン系はクリーム、グレッチは白
-export const BOARD_BINDS = { 2: '#f1e3bd', 5: '#f1e3bd', 6: '#f1e3bd', 7: '#f1e3bd', 8: '#f1e3bd', 12: '#ffffff', 13: '#ffffff', 17: '#ffffff', 18: '#ffffff', 19: '#ffffff' };
+// 指板の横のフチの色（リアル）。番号は gtShape。レスポール・ES-335・SG・レブスターはクリーム、グレッチなどは白。フライングVとエクスプローラーの実物にはフチが無い
+export const BOARD_BINDS = { 2: '#f1e3bd', 5: '#f1e3bd', 6: '#f1e3bd', 11: '#f1e3bd', 12: '#ffffff', 13: '#ffffff', 17: '#ffffff', 18: '#ffffff', 19: '#ffffff' };
+export const SEAM_DOTS = { gt: [0, 1, 3, 14], ba: [0, 1, 8, 9] }; // 横の点が指板とネックの継ぎ目にまたがる形（フェンダー）
 export const BOARD_BIND = 0.0018; // その幅（約2mm）
 /* 材質が描くネックと指板の木目の番号。実物の写真に合わせて樹種ごとに描き分ける */
 export const NECK_KIND = 14; // メイプル
