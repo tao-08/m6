@@ -85,6 +85,8 @@ function paper(model) {
   c.fillStyle = ink;
   write('Abbeyroad', 640, 134, 40, 700, 5);
   write('.online', 640, 182, 40, 700, 5);
+  write('Created by', 640, 274, 28, 700, 3); // 穴から見える所
+  write('Keigo Taoda', 640, 322, 44, 800, 3);
   c.lineWidth = 4;
   for (const [name, value, y] of [['MODEL NO.', model, 388], ['SERIAL NO.', '1969', 486]]) {
     write(name, 150, y, 36, 800, 3);
