@@ -216,7 +216,7 @@ export function piecesOf(geometry, name, apart = SPLIT.includes(name)) {
   });
   return parts.reverse(); // 上から順に付ける
 }
-const SPLIT = ['peg', 'knob', 'tip', 'pickup', 'pot', 'shaft', 'pin', 'lid'];
+const SPLIT = ['peg', 'knob', 'tip', 'pickup', 'pot', 'switch', 'shaft', 'pin', 'lid', 'screw'];
 
 /** 途中の姿をやめて、元の1つの形に戻す */
 export function unstage(obj) {

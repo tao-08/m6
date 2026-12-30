@@ -806,7 +806,7 @@ function stringed(p, bass, detail = 1) {
   // ネジは楽器シミュレーターで選んだときだけ。保存する項目ではない
   for (let [x, y, raw, holdsPickup] of p.screws && detail > 1 ? screwsOf(p, bass, detail) : []) {
     if (hw && raw === SCREW_Z.bridge) continue; // 駒の台のネジは、ブリッジと一緒に描く
-    b.part(holdsPickup || [SCREW_Z.pickup, SCREW_Z.pickupLow, SCREW_Z.ring].includes(raw) ? 'pickup' : [SCREW_Z.tail, SCREW_Z.bridge, SCREW_Z.bridgePlate].includes(raw) ? 'bridge' : raw === SCREW_Z.jack ? 'jack' : 'guard');
+    b.part(holdsPickup || [SCREW_Z.pickup, SCREW_Z.pickupLow, SCREW_Z.ring].includes(raw) ? 'pickup' : [SCREW_Z.tail, SCREW_Z.bridge, SCREW_Z.bridgePlate].includes(raw) ? 'bridge' : raw === SCREW_Z.jack ? 'jack' : 'screw'); // 板を留めるネジは、板を胴に載せたあとに締める
     if (hw && raw === SCREW_Z.bridgePlate) raw = 0.0093; // 寄って見るときの薄い板に合わせる
     const z = raw === SCREW_Z.onBody ? plainHeight(x * u, -y * u) - front + raw : p.real && (raw === SCREW_Z.pickup || raw === SCREW_Z.ring) ? raw - GUARD_DROP : raw; // ピックアップのネジは上で下ろした分だけ下げる
     const sink = p.real && raw === SCREW_Z.guard ? 0.0011 : raw === SCREW_Z.tail ? tailDrop : 0; // 薄い板の上で浮かないように
@@ -827,6 +827,7 @@ function stringed(p, bass, detail = 1) {
   if (c?.plates) { // ピックガードと並ぶ金属の板。上の面は、ピックガードの縁の線より少し高くする
     const high = front + 0.0135;
     for (const plate of metalPlates.slice(-c.plates.length)) addPlate(plate, 0.0015, high, detail > 1 ? 8 : 3);
+    b.part('switch'); // 切り替えとつまみは、電装の仲間
     if (p.real && detail > 1) { // 実物の形
       c.slides.forEach(([x, y, w, h], i) => slideSwitch(b, [(x + w / 2) * u, -(y + h / 2) * u, high], { size: [w * u / MM, h * u / MM], side: i === 1 || i === 3 ? -1 : 1, k: MM, rim: darker(metal, 0.3), detail }));
       for (const [x, y, w, h] of c.rollers) rollerWheel(b, [(x + w / 2) * u, -(y + h / 2) * u, high], { size: [w * u / MM, h * u / MM], k: MM, rim: darker(metal, 0.3), color: '#6b6d74', finish: 'metal', detail });
@@ -847,8 +848,9 @@ function stringed(p, bass, detail = 1) {
     b.add(smoothExtrude(curveShape(c.tailplate, c.scale), { depth: 0.006 - tailDrop, bevelEnabled: false, curveSegments: detail > 1 ? 14 : 5 }).translate(0, 0, front), tailMetal);
     if (c.tailBar && detail > 1) flatBox(c.tailBar, front - tailDrop + 0.0066, darker(tailMetal, 0.18)); // 弦を掛ける棒
   }
-  b.part('guard');
-  if (detail > 1 && (!c?.switchesOnGuard || guard === 2)) for (const sw of c?.switches || []) {
+  b.part('switch');
+  const slots = detail > 1 && (!c?.switchesOnGuard || guard === 2) ? c?.switches || [] : [];
+  for (const sw of slots) {
     if (!p.real) { capsule(sw, 0.01, front + 0.008, sw[5] || DARK); continue; }
     const [x, y, w, h] = sw; // 横長はプリセットの切り替え、縦長は回すつまみ
     const mark = p[`${pre}GuardColor`];
@@ -1747,7 +1749,9 @@ function stringed(p, bass, detail = 1) {
       const size = bass ? scale : 1;
       const round = (v, r) => roundRect(v.x, v.y, r * 2 * MM, r * 2 * MM, r * MM, 0, 6);
       const socket = !(side || plated || well) && jack && { x: jack[0], y: jack[1] };
-      const bored = [...controls.filter((v) => BORES[v.kind]).map((v) => round(v, BORES[v.kind])), ...(socket && on(rings, socket) ? [round(socket, 4.7)] : [])];
+      const bored = [...controls.filter((v) => BORES[v.kind]).map((v) => round(v, BORES[v.kind])), ...(socket && on(rings, socket) ? [round(socket, 4.7)] : []),
+        ...controls.filter((v) => v.kind === 'slide').map((v) => roundRect(v.x, v.y, 4.5 * MM, 15 * MM, 1 * MM, 0, 3)),
+        ...[...(c.plates ? [...c.slides, ...c.rollers] : []), ...slots].map(([x, y, w, h]) => roundRect((x + w / 2) * u, -(y + h / 2) * u, w * u * 0.86, h * u * 0.86, 0.6 * MM, 0, 3))];
       const guarded = guardArea.length > 2 && controls.every((v) => on([guardArea], v));
       const sized = (list) => list.map((ring) => ring.map(([x, y]) => [x * size, y * size]));
       carry = {
@@ -1764,7 +1768,7 @@ export const hasScrews = (p, bass = false) => screwsOf(p, bass).length > 0 || (!
   [p.gtPuF, p.gtPuC, p.gtPuR].some((v) => v > 1) || (GUITARS[p.gtShape].curves?.pickups || []).some((r) => ['ring', 'ringd', 'bare'].includes(r[5]))));
 /** ヘッドの無い形か */
 export const isHeadless = (shape) => FaceParts.HEADLESS_GT.includes(shape);
-/** 板に開いている、部品を通す丸い穴の半径（mm）。ここに無い、レバーと横に動かす切り替えの細長い穴は、板の絵にある */
+/** 板に開いている、部品を通す丸い穴の半径（mm）。ここに無いレバーの細長い穴は、板の絵にある */
 const BORES = { pot: 4.7, toggle: 6, mini: 3.2 };
 
 /** f字孔の絵がある形の番号（tests/face_model.test.mjs が FaceParts.F_HOLES と比べる）。pre = 'gt' | 'ba' */
