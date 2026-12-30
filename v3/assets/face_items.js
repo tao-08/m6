@@ -1534,15 +1534,48 @@ function fretMarks(target, c, { shape, at, color, finish }, { top, length, front
 }
 
 /* ----- 胴の表。細かい網目にして、頂点の色でぼかしと木目を出す ----- */
-/** 点から輪郭（折れ線）までの距離 */
+/*
+ * 点から輪郭（折れ線）までの距離。胴の表は頂点ごとに何度も測るので、辺を続きの束に分けて囲む四角を覚え、
+ * 四角が今の一番近い距離より遠い束は飛ばす（結果は全部の辺を調べたときと同じ）。輪郭は、一度測ったら書き換えない
+ */
+const EDGE_RUN = 12;
+const edgeRuns = new WeakMap(); // 輪郭 → { boxes: [左, 下, 右, 上, …], last: 前に一番近かった束 }
+function runsOf(poly) {
+  let runs = edgeRuns.get(poly);
+  if (runs) return runs;
+  const boxes = [];
+  for (let from = 0; from < poly.length; from += EDGE_RUN) {
+    let [left, low, right, high] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = from - 1; i < Math.min(from + EDGE_RUN, poly.length); i++) {
+      const [x, y] = poly[(i + poly.length) % poly.length];
+      [left, low, right, high] = [Math.min(left, x), Math.min(low, y), Math.max(right, x), Math.max(high, y)];
+    }
+    boxes.push(left, low, right, high);
+  }
+  edgeRuns.set(poly, (runs = { boxes, last: 0 }));
+  return runs;
+}
 function toEdge(poly, x, y) {
+  const runs = runsOf(poly);
+  const { boxes, last } = runs;
   let best = Infinity;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [ax, ay] = poly[j];
-    const dx = poly[i][0] - ax;
-    const dy = poly[i][1] - ay;
-    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
-    best = Math.min(best, (x - ax - dx * t) ** 2 + (y - ay - dy * t) ** 2);
+  const look = (run) => {
+    const end = Math.min((run + 1) * EDGE_RUN, poly.length);
+    for (let i = run * EDGE_RUN; i < end; i++) {
+      const [ax, ay] = poly[i ? i - 1 : poly.length - 1];
+      const dx = poly[i][0] - ax;
+      const dy = poly[i][1] - ay;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      const d = (x - ax - dx * t) ** 2 + (y - ay - dy * t) ** 2;
+      if (d < best) { best = d; runs.last = run; }
+    }
+  };
+  if (last * 4 < boxes.length) look(last); // 隣の頂点は近いので、先に調べると飛ばせる束が増える
+  for (let run = 0; run * 4 < boxes.length; run++) {
+    if (run === last) continue;
+    const dx = Math.max(boxes[run * 4] - x, 0, x - boxes[run * 4 + 2]);
+    const dy = Math.max(boxes[run * 4 + 1] - y, 0, y - boxes[run * 4 + 3]);
+    if (dx * dx + dy * dy < best) look(run);
   }
   return Math.sqrt(best);
 }
@@ -1695,7 +1728,7 @@ function topFace(b, poly, size, height, color, finish = 'body', coarse = null, h
   const seen = new Map();
   const colors = []; // 頂点の順
   corners.forEach(([x, y], i) => {
-    const key = `${x.toFixed(5)},${y.toFixed(5)}`;
+    const key = Math.round(x * 1e5) * 1e7 + Math.round(y * 1e5); // 0.01mm で同じ点
     let v = seen.get(key);
     if (!v) {
       const e = 0.004;
@@ -2345,6 +2378,16 @@ function spans(poly, axis, v) {
   }
   return out.sort((x, y) => x - y);
 }
+/** 点が輪郭の中か（spans で下にある端を数えるのと同じ。頂点ごとに呼ぶので、並べ替えない） */
+function underLine(poly, x, y) {
+  let odd = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i];
+    const b = poly[j];
+    if ((a[0] > x) !== (b[0] > x) && a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]) < y) odd = !odd;
+  }
+  return odd;
+}
 /** 小さいピックガードの形（専用の形が無いもの） */
 const SMALL = [[0.035, 0.07], [0.095, 0.035], [0.11, -0.04], [0.07, -0.09], [0.035, -0.05]];
 /** ピックガードの点。胴からはみ出す点は、板の中心へ向かって胴の内側まで縮める */
@@ -2728,7 +2771,7 @@ function facets(poly, lines, k, { depth, wide, flat }) {
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
       near = Math.min(near, Math.hypot(x - ax - dx * t, y - ay - dy * t));
     }
-    return spans(areas[i], 0, x).filter((v) => v < y).length % 2 ? near : -near;
+    return underLine(areas[i], x, y) ? near : -near;
   }));
   return {
     crease,
@@ -2779,7 +2822,11 @@ function scoops(poly, list, k, { width, depth }) {
     for (let i = 1; i < line.length; i++) reach.push(reach[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
     return { line, reach, full: where === 'outer' ? 0.4 : 0.7, size: where === 'inner' ? 0.6 : 1 };
   });
+  let lastX;
+  let lastY;
+  let lastDepth;
   const depthAt = (x, y) => { // 折れ目から内側へ入った距離（外なら負）と、そこの幅
+    if (x === lastX && y === lastY) return lastDepth;
     let best = [-1, 1];
     for (const { line, reach, full, size } of edges) {
       let near = Infinity;
@@ -2788,12 +2835,14 @@ function scoops(poly, list, k, { width, depth }) {
         const [ax, ay] = line[i - 1];
         const [dx, dy] = [line[i][0] - ax, line[i][1] - ay];
         const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
-        const d = Math.hypot(x - ax - dx * t, y - ay - dy * t);
+        const d = (x - ax - dx * t) ** 2 + (y - ay - dy * t) ** 2;
         if (d < near) { near = d; at = lerp(reach[i - 1], reach[i], t) / reach.at(-1); }
       }
       const wide = width * size * Math.sin(PI * Math.min(1, at)) ** full;
+      near = Math.sqrt(near);
       if (wide - near > best[0]) best = [wide - near, wide];
     }
+    [lastX, lastY, lastDepth] = [x, y, best];
     return best;
   };
   return { drop: (x, y) => depth * Math.max(0, depthAt(x, y)[0]) / width, crease: (x, y) => depthAt(x, y)[0] };
@@ -4656,7 +4705,7 @@ function stringed(p, bass, detail = 1) {
   const archTop = detail > 2 && !bass ? (ARCHTOP[p.gtShape] || 0) * MM : 0;
   const arched = archTop ? archTop - 0.004 : 0;
   const dome = archTop ? archDome(poly, archTop, inner, ARCH_RAMP[p.gtShape], p.gtShape === PRS) : null;
-  const archAt = (x, y) => (dome && spans(poly, 0, x).filter((v) => v < y).length % 2 === 1 ? dome(x, y) - (plainHeight(x, y) - rim - 0.001) : 0);
+  const archAt = (x, y) => (dome && underLine(poly, x, y) ? dome(x, y) - (plainHeight(x, y) - rim - 0.001) : 0);
   const floating = detail > 2 && !bass && FLOAT_GUARD.includes(p.gtShape) && p.gtGuard > 0;
   const guardLift = floating ? arched + FLOAT_GAP : arched;
   const height = drop ? (x, y) => plainHeight(x, y) - drop(x, y) : arched ? (x, y) => plainHeight(x, y) + archAt(x, y) : plainHeight;
@@ -4747,7 +4796,7 @@ function stringed(p, bass, detail = 1) {
   const guard = p[`${pre}Guard`];
   const guardPaint = PICKGUARDS[p[`${pre}GuardColor`]] || metal;
   let guardArea = []; // ピックガードの輪郭
-  const overGuard = (x, y) => guardArea.length > 0 && spans(guardArea, 0, x).filter((v) => v < y).length % 2 === 1;
+  const overGuard = (x, y) => guardArea.length > 0 && underLine(guardArea, x, y);
   const draped = arched > 0 && !bass && p.gtShape === PRS; // ピックガードをドームに沿わせる形
   const guardFrom = b.size();
   if (guard) {
@@ -4834,7 +4883,7 @@ function stringed(p, bass, detail = 1) {
     ...[c?.controlPath, ...(c?.plates || [])].filter(Boolean).map((d) => [curveShape(d, c.scale), 0, 0, 0]),
   ];
   const plateAreas = metalPlates.map(([shape, turn, x, y]) => shape.getPoints(8).map((v) => [v.x * Math.cos(turn) - v.y * Math.sin(turn) + x, v.x * Math.sin(turn) + v.y * Math.cos(turn) + y]));
-  const overPlate = (x, y) => plateAreas.some((area) => spans(area, 0, x).filter((v) => v < y).length % 2 === 1);
+  const overPlate = (x, y) => plateAreas.some((area) => underLine(area, x, y));
   const tailDrop = p.real ? 0.006 - PLATE_TOP : 0; // 弦を留める金属の板を薄くした分。板の上の部品と弦も下げる
   // 板の上に描く部品は、この高さの板に合わせて置いてある
   const plateHigh = c?.plates ? 0.0135 : c?.control ? (c.controlTop ? 0.014 : 0.01) : c?.controlPath ? 0.012 : null;
