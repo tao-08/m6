@@ -6,6 +6,7 @@
  *
  *  胴の穴は、胴の面をくり抜かずに見せる。描く順は次のとおり。
  *    1. 胴  2. 穴のふたの形に印（ステンシル）を付ける  3. 印の所の奥行きだけを消す  4. 印の所に穴の中を描く  5. ほかの部品
+ *  ネックの差し込み口だけは、横からも見えるので、胴の面を切り取った形に替える（guitar_pocket.js）。
  *  印は、胴の手前にふたが見えている所にしか付かないので、裏から見たときに透けることはない。ネックの穴は 5 のあとに同じことをする。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
@@ -44,12 +45,13 @@ const clear = new THREE.ShaderMaterial({
   fragmentShader: 'void main() { gl_FragColor = vec4(0.0); gl_FragDepth = 1.0; }',
 });
 const bare = new THREE.MeshStandardMaterial({ ...marked, vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, stencilFunc: THREE.EqualStencilFunc });
+const wood = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
 /** 抜けた穴の先。背景を透かす */
 const see = new THREE.MeshBasicMaterial({ ...marked, color: 0, transparent: true, opacity: 0, blending: THREE.NoBlending, side: THREE.DoubleSide, stencilFunc: THREE.EqualStencilFunc });
 const glass = new THREE.MeshStandardMaterial({ color: '#d9b98a', roughness: 0.3, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
 
-/** 部品の名前で切り分けた形。頂点は元の形と共有し、面だけを選ぶ。keep(名前) */
-export function slice(geometry, keep) {
+/** 部品の名前で切り分けた形。頂点は元の形と共有し、面だけを選ぶ。keep(名前)、gone = 出さない面の番号 */
+export function slice(geometry, keep, gone = null) {
   const { names, owner } = geometry.userData.parts;
   const wanted = names.map((name) => keep(name));
   const from = geometry.index.array;
@@ -58,10 +60,20 @@ export function slice(geometry, keep) {
   for (const [name, attribute] of Object.entries(geometry.attributes)) g.setAttribute(name, attribute);
   for (const { start, count, materialIndex } of geometry.groups) {
     const at = list.length;
-    for (let i = start; i < start + count; i += 3) if (wanted[owner[from[i]]]) list.push(from[i], from[i + 1], from[i + 2]);
+    for (let i = start; i < start + count; i += 3) if (wanted[owner[from[i]]] && !gone?.has(i)) list.push(from[i], from[i + 1], from[i + 2]);
     if (list.length > at) g.addGroup(at, list.length - at, materialIndex);
   }
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(list), 1));
+  g.userData.finishes = geometry.userData.finishes;
+  return g;
+}
+
+/** 同じ頂点を使う、別の形（片付けるときに、もとの形の頂点を残すため） */
+function share(geometry) {
+  const g = new THREE.BufferGeometry();
+  for (const [name, attribute] of Object.entries(geometry.attributes)) g.setAttribute(name, attribute);
+  g.setIndex(geometry.index);
+  for (const { start, count, materialIndex } of geometry.groups) g.addGroup(start, count, materialIndex);
   g.userData.finishes = geometry.userData.finishes;
   return g;
 }
@@ -88,7 +100,23 @@ const own = (geometry, material, order) => {
  * flying = そのうち、動かすために別々の形にする部品の名前。返すのは、動かす形の一覧 [{ name, mesh, center }]。
  * 前の姿は片付ける。元の形（obj.children[0]）は見えなくするだけで、当たり判定と位置に使う
  */
-export function stage(obj, { show, cavity, flying = [] }) {
+/** 胴に載せる前に、板（ピックガードとコントロールプレート）に組む部品 */
+export const LOADED = ['guard', 'pickup', 'coil', 'pot', 'switch', 'jack', 'shaft', 'wire', 'knob', 'tip'];
+/** その部品が板に付くか。(名前, 形) */
+function carriedBy({ rings, pickups }) {
+  return (name, geometry) => {
+    if (name === 'guard' || name === 'wire') return true;
+    if (!LOADED.includes(name) || !pickups && (name === 'pickup' || name === 'coil')) return false;
+    const { x, y } = boundsOf(geometry).getCenter(new THREE.Vector3());
+    return rings.some((ring) => ring.reduce((inside, [ax, ay], i) => { const [bx, by] = ring.at(i - 1); return (ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax ? !inside : inside; }, false));
+  };
+}
+
+/**
+ * bench = 胴を出さず、板とそこに付く部品だけを見せる。
+ * load = 'rest' は flying のうち胴に直に付くものだけを、'board' は板に付くものだけを動かす（残りは、rest では出さず、board では付いた所に出す）
+ */
+export function stage(obj, { show, cavity, flying = [], bench = false, load = null }) {
   const source = obj.children[0];
   unstage(obj);
   source.visible = false;
@@ -96,6 +124,7 @@ export function stage(obj, { show, cavity, flying = [] }) {
   group.name = 'making';
   group.scale.copy(source.scale);
   group.position.copy(source.position);
+  if (cavity.includes('hollow')) cavity = cavity.filter((name) => !source.userData.inside?.[name]?.through); // 表の板を外して見せる間は、板に抜いた穴は要らない
   const wanted = new Set(show);
   for (const name of flying) wanted.delete(name);
   const add = (geometry, order) => {
@@ -104,25 +133,39 @@ export function stage(obj, { show, cavity, flying = [] }) {
     group.add(mesh);
     return mesh;
   };
-  add(slice(source.geometry, (name) => name === 'body' && wanted.has(name)), ORDER.body);
+  const carried = (bench || load) && carriedBy(source.userData.carry);
+  if (bench) for (const name of [...wanted]) { // 板に付かない部品は出さない
+    for (const geometry of piecesOf(source.geometry, name)) if (carried(name, geometry)) add(geometry, ORDER.parts);
+    wanted.delete(name);
+  }
+  const pocket = cavity.includes('pocket') && wanted.has('body') && source.userData.inside?.pocket;
+  add(slice(source.geometry, (name) => name === 'body' && wanted.has(name), pocket?.body?.userData.gone), ORDER.body);
+  if (pocket?.body) { // 差し込み口だけは、胴を切り取った形に替える（guitar_pocket.js）
+    add(share(pocket.body), ORDER.body);
+    group.add(own(pocket.open, wood, ORDER.body));
+  }
   add(slice(source.geometry, (name) => name !== 'body' && wanted.has(name)), ORDER.parts);
-  for (const name of cavity) {
+  for (const name of wanted.has('body') && !wanted.has('jack') ? [...cavity, 'bore'] : cavity) { // bore = 胴の横の差し込み口の穴
     if (name === 'head') continue; // ネックの穴は、ネックを描いたあと
     const set = source.userData.inside?.[name];
-    if (!set) continue;
+    if (!set?.mask) continue;
     group.add(own(set.mask, mark, ORDER.mark), own(set.mask, clear, ORDER.clear), own(set.walls, bare, ORDER.inside));
     if (set.frame) group.add(own(set.frame, bare, ORDER.inside));
     if (name === 'hollow') group.add(own(set.mask, glass, ORDER.glass));
   }
-  const movers = flying.flatMap((name) => piecesOf(source.geometry, name).map((geometry) => ({
-    name, mesh: add(geometry, ORDER.parts), center: boundsOf(geometry).getCenter(new THREE.Vector3()),
-  })));
+  const movers = flying.flatMap((name) => piecesOf(source.geometry, name).flatMap((geometry) => {
+    const moves = !carried || carried(name, geometry) === (load !== 'rest');
+    if (!moves && load !== 'board') return [];
+    const mesh = add(geometry, ORDER.parts);
+    return moves ? [{ name, mesh, center: boundsOf(geometry).getCenter(new THREE.Vector3()) }] : [];
+  }));
   const head = cavity.includes('head') && source.userData.inside?.head;
   if (head) {
     const holder = movers.find(({ name }) => name === 'neck')?.mesh || group; // 飛んでくるネックと一緒に動かす
     holder.add(own(head.mask, mark, ORDER.headMark), own(head.mask, clear, ORDER.headClear), own(head.walls, bare, ORDER.head), own(head.see, see, ORDER.see));
   }
   group.userData.show = [...wanted];
+  group.userData.bench = bench;
   obj.add(group);
   return movers;
 }

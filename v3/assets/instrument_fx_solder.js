@@ -58,7 +58,8 @@ export default {
     const front = right > left === fx.props.scale.x > 0;
     const out = front ? 1 : -1;
     const inside = fx.props.parent.children[0].userData.inside ?? {};
-    const open = opening((front ? ['route', 'hollow'] : ['rear']).map((name) => inside[name]?.mask).filter(Boolean));
+    const bench = fx.props.parent.children.some((o) => o.userData.bench); // 胴に載せる前なので、隠れる所が無い
+    const open = bench ? () => true : opening((front ? ['route', 'hollow'] : ['rear']).map((name) => inside[name]?.mask).filter(Boolean));
     // 端子とポットの缶の上の、丸いはんだ。見えている側で、穴から見えるものだけ
     const [round, least, most] = front ? [80, 2.9, 3.9] : [100, 5, 7]; // guitar_inside.js の pot() の丸（面の数と、mm の大きさ）
     const blobs = clusters(pots.geometry).filter(({ faces, size: { x, y } }) => {
