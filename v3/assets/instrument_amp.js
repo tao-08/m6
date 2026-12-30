@@ -20,11 +20,13 @@ const { PI, exp, log, sqrt, atan, abs, max, min } = Math;
  *   EL34  250V・−12.2V で 100mA、μ(g2g1) 11（Philips のデータシート）
  *   EL84  250V・−7.3V で 48mA、μ(g2g1) 19（Philips のデータシート）
  *   12AT7 250V・−2V で 10mA、μ 60 ／ 12AY7 250V・−4V で 3mA、μ 44 ／ 12BH7 250V・−10.5V で 11.5mA、μ 16.5
+ *   12AU7 250V・−8.5V で 10.5mA、μ 17（12DW7 の片側。JJ のデータシート）
  */
 export const TUBES = {
   '12AX7': { mu: 100, ex: 1.4, kg1: 1060, kp: 600, kvb: 300 },
   '12AT7': { mu: 60, ex: 1.35, kg1: 591, kp: 300, kvb: 300 },
   '12AY7': { mu: 44, ex: 1.4, kg1: 1511, kp: 300, kvb: 300 },
+  '12AU7': { mu: 17, ex: 1.35, kg1: 2387, kp: 90, kvb: 300 },
   '12BH7': { mu: 16.5, ex: 1.35, kg1: 1481, kp: 120, kvb: 300 },
   '6L6GC': { mu: 8.7, ex: 1.35, kg1: 1460, kg2: 4500, kp: 48, kvb: 12 },
   6550: { mu: 7.9, ex: 1.35, kg1: 890, kg2: 4800, kp: 60, kvb: 24 },
@@ -443,18 +445,19 @@ function splitter(rate, { tube, b = 400, rp1 = 82e3, rp2 = 100e3, rk = 470, cin 
 }
 
 /* ----- SVT の出力管の手前 -----
- * 12AX7 の増幅と、板とカソードから逆向きの2つを取り出す位相反転（ここに帰還が戻る）→ 12BH7 の増幅 → 12BH7 のカソードフォロワ → 6550 のグリッド。
- * 値は回路図のもの。フォロワは電流を流せるので、出力管のグリッドに電流が流れてもつぶれにくい。bias = 図の「BIAS CONTROL」の分
+ * 12DW7（片側が 12AX7、もう片側が 12AU7 と同じ真空管）の増幅（ここに帰還が戻る）と、板とカソードから逆向きの2つを取り出す位相反転 → 12BH7 の増幅 → 12BH7 のカソードフォロワ → 6550 のグリッド。
+ * 値は回路図のもの。図の真空管の名前は 12AX7 だが、位相反転の電圧（280V・95V = 5.5mA）は 12AX7 では流れない電流で、もともと使われていた 12DW7 と合う。
+ * 釣り合いのつまみ（15kΩ）は、図の電圧になる 6kΩ に固定。フォロワは電流を流せるので、出力管のグリッドに電流が流れてもつぶれにくい。bias = 図の「BIAS CONTROL」の分
  * 前半の節点: 1 グリッド, 2 板, 3 カソード, 4 帰還が戻る所, 5 位相反転のグリッド, 6 板, 7 カソード, 8 抵抗の継ぎ目, 9・10 出口
  * 後半の節点（2つ同じ物）: 1 グリッド, 2 板, 3 カソード, 4 フォロワのグリッド, 5 その板, 6 そのカソード, 7 出力管のグリッド
  */
 export function svtDriver(rate, { bias = -73 } = {}) {
   const head = new Circuit(10, [
     ['V', 1, 1e3, 0, 'in'], ['T', 1, 2, 3], ['V', 2, 220e3, 362], ['R', 3, 4, 2.2e3], ['R', 4, 0, 220], ['V', 4, 47e3, 0, 'nfb'], ['C', 1, 2, 1.7e-12],
-    ['C', 2, 5, 0.1e-6], ['C', 2, 0, 120e-12], ['R', 5, 8, 1e6], ['T', 5, 6, 7], ['V', 6, 15e3, 362], ['R', 7, 8, 1e3], ['R', 8, 0, 14e3],
+    ['C', 2, 5, 0.1e-6], ['C', 2, 0, 120e-12], ['R', 5, 8, 1e6], ['T', 5, 6, 7, '12AU7'], ['V', 6, 15e3, 362], ['R', 7, 8, 1e3], ['R', 8, 0, 16e3],
     ['C', 6, 9, 0.1e-6], ['C', 7, 10, 0.1e-6], ['R', 9, 0, 470e3], ['R', 10, 0, 470e3],
   ], rate);
-  head.settle([-1.5, 200, -1.5, 180]);
+  head.settle([-1.5, 200, -5, 185]);
   const input = head.source('in'), back = head.source('nfb');
   head.watch(back);
   const half = () => {
@@ -591,29 +594,31 @@ const CONES = {
   p10r: [['shelf', 1160, 0.7, -9], ['low', 6725, 0.72], ['low', 9415, 0.6], ['peak', 1805, 3.2, -11.5], ['peak', 405, 2, -5.2], ['peak', 3928, 1.4, 10], ['peak', 2009, 2.3, 9.5]],
 };
 /*
- * スピーカーと箱。fs = 箱に入れないときの共振（Hz）、vas = コーンのばねと同じ硬さの空気の量（L）、vb = 箱の中の1本あたりの空気の量（L）、
- * radius = コーンの半径（m）、path = 裏に出た音が前へ回り込む道のり（m）、wide = 箱の幅（m）、back = 実物の箱（open = 背面開放、closed = 密閉）、
+ * スピーカーと箱。fs = 箱に入れないときの共振（Hz）、vas = コーンのばねと同じ硬さの空気の量（L）、
+ * radius = コーンの半径（m）、size = 箱の外側の幅・高さ・奥行き（m）、count = スピーカーの本数、back = 実物の箱（open = 背面開放、closed = 密閉）、
  * eddy = コイルの渦電流の抵抗。
  * ohm・re は並列にした全体の値。Twin = Jensen C12N、Bassman = P10R（どちらも公表のインピーダンスのグラフに合わせた）、JCM800 = Celestion G12M、
  * AC30 = Celestion Blue（公表は re と fs だけ）、SVT = Eminence Legend B810（公表値。グラフは無いので、同じ 10 インチの P10R に上限 5.1kHz を足した）、
- * JC = 公表値が見つからないので C12N で代用。vb・path・wide と、上に無い値は推定
+ * JC = 公表値が見つからないので C12N で代用。上に無い値は推定
+ * 箱の大きさは販売店・メーカーの公表値。JC・Twin・Bassman の開放は実物写真（JC 5台、Twin 2台、Bassman 3台）、AC30 の開放・JCM800（1960）と SVT の密閉は製品の説明で確かめた
  */
 const CAB = {
-  fender: { back: 'open', ohm: 4, lp: 30, re: 3.75, le: 0.48e-3, eddy: 11.4, res: 18.4, fs: 107, q: 6.2, vas: 22.6, vb: 35, radius: 0.13, wide: 0.66, path: 0.6, cone: CONES.c12n },
-  marshall: { back: 'closed', ohm: 8, lp: 25, re: 6.7, le: 0.84e-3, eddy: 50, res: 45, fs: 75, q: 6, vas: 45, vb: 42, radius: 0.13, wide: 0.75, path: 0.74, cone: CONES.g12m },
-  vox: { back: 'open', ohm: 8, lp: 25, re: 6.4, le: 0.84e-3, eddy: 50, res: 45, fs: 75, q: 6, vas: 45, vb: 40, radius: 0.13, wide: 0.7, path: 0.62, cone: CONES.blue },
-  bassman: { back: 'open', ohm: 2, lp: 30, re: 1.87, le: 0.14e-3, eddy: 4.1, res: 23.8, fs: 96, q: 22, vas: 27.4, vb: 17, radius: 0.105, wide: 0.6, path: 0.56, cone: CONES.p10r },
-  svt: { back: 'closed', ohm: 4, lp: 40, re: 3.44, le: 0.34e-3, eddy: 8, res: 70, fs: 52, q: 13.9, vas: 66.4, vb: 33, radius: 0.105, wide: 0.66, path: 0.74, cone: [...CONES.p10r, ['low', 5100, 0.7]] },
-  jc: { back: 'open', ohm: 8, lp: 100, re: 7.5, le: 0.96e-3, eddy: 22.8, res: 36.8, fs: 85, q: 6.2, vas: 35, vb: 50, radius: 0.13, wide: 0.76, path: 0.66, cone: CONES.c12n },
+  fender: { back: 'open', ohm: 4, lp: 30, re: 3.75, le: 0.48e-3, eddy: 11.4, res: 18.4, fs: 107, q: 6.2, vas: 22.6, radius: 0.13, size: [0.673, 0.505, 0.267], count: 2, cone: CONES.c12n },
+  marshall: { back: 'closed', ohm: 8, lp: 25, re: 6.7, le: 0.84e-3, eddy: 50, res: 45, fs: 75, q: 6, vas: 45, radius: 0.13, size: [0.77, 0.755, 0.365], count: 4, cone: CONES.g12m },
+  vox: { back: 'open', ohm: 8, lp: 25, re: 6.4, le: 0.84e-3, eddy: 50, res: 45, fs: 75, q: 6, vas: 45, radius: 0.13, size: [0.69, 0.515, 0.26], count: 2, cone: CONES.blue },
+  bassman: { back: 'open', ohm: 2, lp: 30, re: 1.87, le: 0.14e-3, eddy: 4.1, res: 23.8, fs: 96, q: 22, vas: 27.4, radius: 0.105, size: [0.597, 0.568, 0.27], count: 4, cone: CONES.p10r },
+  svt: { back: 'closed', ohm: 4, lp: 40, re: 3.44, le: 0.34e-3, eddy: 8, res: 70, fs: 52, q: 13.9, vas: 66.4, radius: 0.105, size: [0.66, 1.219, 0.406], count: 8, cone: [...CONES.p10r, ['low', 5100, 0.7]] },
+  jc: { back: 'open', ohm: 8, lp: 100, re: 7.5, le: 0.96e-3, eddy: 22.8, res: 36.8, fs: 107, q: 6.2, vas: 22.6, radius: 0.13, size: [0.76, 0.56, 0.28], count: 2, cone: CONES.c12n },
 };
 /** 実物の箱の形 */
 export const backOf = (kind) => CAB[kind].back;
 /**
- * 箱に入れたときのスピーカー。密閉は中の空気がばねになって、共振の高さと鋭さが √(1 + vas/vb) 倍になる
- * （電気の部品では、コーンのばねのコイルが 1/(1 + vas/vb) になる）。開放は空気を閉じ込めないので、そのまま
+ * 箱に入れたときのスピーカー。密閉は中の空気がばねになって、共振の高さと鋭さが √(1 + vas/箱の空気) 倍になる
+ * （電気の部品では、コーンのばねのコイルが 1/(1 + vas/箱の空気) になる）。開放は空気を閉じ込めないので、そのまま
  */
 export function boxed(cab, back) {
-  const stiff = back === 'closed' ? sqrt(1 + cab.vas / cab.vb) : 1, q = cab.q * stiff;
+  const [w, h, d] = cab.size, air = (w - 0.036) * (h - 0.036) * (d - 0.066) * 1000 / cab.count; // 1本あたりの空気（L）。板は 18mm、前のネットの奥まりは 30mm（推定）
+  const stiff = back === 'closed' ? sqrt(1 + cab.vas / air) : 1, q = cab.q * stiff;
   const loss = 1 / (1 + q / (back === 'closed' ? 8 : 15)); // 箱のすき間や板が吸う分（密閉の箱でよくある値。開放は推定）
   return { ...cab, fs: cab.fs * stiff, q: q * loss, res: cab.res * loss };
 }
@@ -650,7 +655,7 @@ export const AMPS = {
     stages: [{}, { rp: 47e3, rk: 4.7e3, ck: 0, cc: 10e-9, pot: 1e6, linear: true, stop: 1e3 }, { middle: true }],
     splitter: { svt: true },
     power: { tube: '6550', pairs: 3, b: 660, screen: 350, bias: -47, raa: 1900, flux: 3, sag: { r: 25, c: 80e-6 } },
-    level: 0.987,
+    level: 1.053,
   },
   bassman: {
     name: 'Bassman', bass: true, knobs: { gain: 0.6, bass: 0.55, mid: 0.6, treble: 0.5, master: 0.6 },
@@ -681,12 +686,13 @@ function cabinet(rate, cab, back) {
   // グラフは真正面の値。高い音は前へ細く飛ぶので、正面から20°ずれた所で聞くと小さくなる
   //（半径 a の丸い板の式 2J1(x)/x、x = 2πfa sin20°/343 を、6dB の段で近似した）
   chain.push(biquad(rate, 'shelf', 286 / cab.radius, 0.7, 6));
-  chain.push(biquad(rate, 'high', 30, 0.7), biquad(rate, 'shelf', 115 / cab.wide, 0.7, -3)); // 箱の幅より長い波は後ろへも広がり、前では小さい（床の反射で半分戻る）
+  chain.push(biquad(rate, 'high', 30, 0.7), biquad(rate, 'shelf', 115 / cab.size[0], 0.7, -3)); // 箱の幅より長い波は後ろへも広がり、前では小さい（床の反射で半分戻る）
   if (back === 'open') {
     // コーンの裏の音は逆向きで、箱の縁を回って少し遅れて前に届き、打ち消す。波の短い高い音は回り込みにくい
-    const line = new Float32Array(max(1, Math.round(cab.path / 343 * rate))), shadow = lowPass(rate, 500);
+    const path = cab.size[0] / 2 + cab.size[2]; // 裏の音が箱の横を回って前に来る道のり（m）
+    const line = new Float32Array(max(1, Math.round(path / 343 * rate))), shadow = lowPass(rate, 500);
     let at = 0;
-    const far = 1 / (1 + cab.path); // 1m 離れて聞く。裏の音は path だけ遠い
+    const far = 1 / (1 + path); // 1m 離れて聞く。裏の音は、その分だけ遠い
     chain.push((x) => { const late = line[at]; line[at] = x; at = (at + 1) % line.length; return x - far * shadow(late); });
   }
   return (x) => { for (let i = 0; i < chain.length; i++) x = chain[i](x); return x; };

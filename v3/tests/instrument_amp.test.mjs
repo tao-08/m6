@@ -78,8 +78,8 @@ assert.ok(tube.power.supply < before - 5, `電源が下がらない: ${before} �
 console.log('  ok   アンプ: 大きい音で電源の電圧が下がる');
 
 /* 箱: 密閉は空気のばねで共振が上がる。背面開放は裏の音が回り込むので、低い音の出方が変わる */
-near(boxed({ fs: 75, q: 4, vas: 45, vb: 45 }, 'closed').fs, 75 * Math.SQRT2, 0.001, '密閉の共振');
-assert.equal(boxed({ fs: 75, q: 4, vas: 45, vb: 45 }, 'open').fs, 75);
+near(boxed({ fs: 75, q: 4, vas: 45, size: [0.536, 0.536, 0.426], count: 2 }, 'closed').fs, 75 * Math.SQRT2, 0.001, '密閉の共振');
+assert.equal(boxed({ fs: 75, q: 4, vas: 45, size: [0.536, 0.536, 0.426], count: 2 }, 'open').fs, 75);
 for (const kind of Object.keys(AMPS)) {
   const at = (back, f) => level(play(kind, { back }, 0.02, { f }), f);
   const widest = Math.max(...[40, 80, 120, 200, 300].map((f) => Math.abs(20 * Math.log10(at('closed', f) / at('open', f)))));
@@ -123,7 +123,7 @@ console.log('  ok   アンプ: 低い音が出すぎない');
 /* 直結の真空管: 音が無いときの電圧が、回路図に書いてある値と合う */
 {
   const { head, halves } = svtDriver(RATE);
-  near(head.x[2], 207, 0.1, 'SVT の1段目の板'); near(halves[0].c.x[2], 159, 0.1, 'SVT の 12BH7 の板'); near(halves[0].c.x[6], -47, 0.1, 'SVT の出力管のグリッド');
+  near(head.x[2], 207, 0.1, 'SVT の1段目の板'); near(head.x[6], 280, 0.1, 'SVT の位相反転の板'); near(head.x[7], 95, 0.15, 'SVT の位相反転のカソード'); near(halves[0].c.x[2], 159, 0.1, 'SVT の 12BH7 の板'); near(halves[0].c.x[6], -47, 0.1, 'SVT の出力管のグリッド');
   for (const [kind, volts] of [['marshall', 170], ['bassman', 180]]) {
     const { circuit } = gainStage(RATE, { ...AMPS[kind].stages.at(-1), tone: AMPS[kind].tone });
     near(circuit.x[2], volts, 0.12, `${kind} のフォロワのグリッド`);
