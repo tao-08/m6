@@ -31,6 +31,8 @@ function createViewer() {
   let shown = null; // プレビューに出している楽器
   let shownStickers = [];
   let shownLefty = false;
+  let kind = null; // プレビューに出している楽器の種類
+  const origin = new THREE.Vector3();
 
   const build = (item, detail) => {
     const p = { ...window.FaceParts.normalize(item.parts), lefty: Boolean(item.parts.lefty), real: true, skins: true, screws: true };
@@ -48,16 +50,50 @@ function createViewer() {
     const { size } = obj.userData;
     return Math.max(size.y / 0.57, size.x / (0.57 * aspect), 0.8) + size.z / 2;
   };
-  const draw = (yaw, pitch, dist, aspect) => {
+  const draw = (yaw, pitch, dist, aspect, target = origin) => {
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
     const flat = Math.cos(pitch) * dist;
-    camera.position.set(Math.sin(yaw) * flat, Math.sin(pitch) * dist, Math.cos(yaw) * flat);
-    camera.lookAt(0, 0, 0);
+    camera.position.set(Math.sin(yaw) * flat, Math.sin(pitch) * dist, Math.cos(yaw) * flat).add(target);
+    camera.lookAt(target);
     renderer.render(scene, camera);
   };
 
+  /* 移動と拡大縮小は楽器シミュレーター（instrument_sim.js）と同じ動き。view.zoom は全体が収まる距離に対する倍率 */
+  const FAR = 4;
+  const zoomTo = (view, dist, base) => {
+    view.zoom = base / Math.max(kind === 'kb' ? 0.55 : 0.2, Math.min(Math.max(FAR, base), dist));
+  };
+  /** 見る点を、視線に沿って楽器の厚みの中央の面へ戻す（見た目は変わらない。次に傾けたときに楽器が飛ばないように） */
+  const settle = (view, base) => {
+    if (kind === 'kb') return; // 鍵盤は寝かせて置くので、この面には無い
+    const { yaw, pitch, target } = view;
+    const ahead = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+    if (Math.abs(ahead.z) < 0.3) return;
+    const by = -target.z / ahead.z;
+    if (Math.abs(by) < 1e-6) return;
+    target.addScaledVector(ahead, by);
+    zoomTo(view, base / view.zoom + by, base);
+  };
+
   return {
+    /** rate が 1 より大きいと遠ざかる */
+    zoomBy(view, rate, width, height) {
+      if (!shown) return;
+      const base = fit(shown, width / height);
+      zoomTo(view, base / view.zoom * rate, base);
+    },
+    /** 画面上の移動量（px）だけ、楽器が指について動くようにカメラを平行移動する */
+    pan(view, dx, dy, width, height) {
+      if (!shown || !height) return;
+      const base = fit(shown, width / height);
+      const perPx = 2 * (base / view.zoom) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / height;
+      camera.updateMatrix();
+      view.target.addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0), -dx * perPx)
+        .addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1), dy * perPx)
+        .clampLength(0, shown.userData.fit * 0.6);
+      settle(view, base);
+    },
     canvas: renderer.domElement,
     /** 楽器のステッカーの画像を読み込む。描く前に呼ぶ */
     load: (item) => stickers.load(item.stickers),
@@ -76,6 +112,7 @@ function createViewer() {
       return url;
     },
     show(item) {
+      kind = item.kind;
       shown = build(item, 3);
       shownStickers = item.stickers;
       shownLefty = Boolean(item.parts.lefty);
@@ -84,14 +121,14 @@ function createViewer() {
       if (shown) drop(shown);
       shown = null;
     },
-    /** プレビューを描く。zoom が大きいほど近い */
-    render(yaw, pitch, zoom, looks, width, height) {
+    /** プレビューを描く */
+    render({ yaw, pitch, zoom, target }, looks, width, height) {
       if (!shown || !width || !height) return;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(width, height, false);
       stickers.set(shownStickers, shownLefty); // 一覧の画像を作ると入れ替わる
       look.set(scene, looks);
-      draw(yaw, pitch, fit(shown, width / height) / zoom, width / height);
+      draw(yaw, pitch, fit(shown, width / height) / zoom, width / height, target);
     },
   };
 }
@@ -101,11 +138,23 @@ const viewer = createViewer();
 /* ----- プレビュー ----- */
 const dialog = document.getElementById('igal-view');
 const stage = dialog.querySelector('[data-view-stage]');
-const view = { yaw: 0.25, pitch: 0.1, zoom: 1 };
+const view = { yaw: 0.25, pitch: 0.1, zoom: 1, target: new THREE.Vector3() };
+const resetBtn = stage.querySelector('[data-view-reset]');
 const looks = { gloss: true, light: true }; // 光沢と照明（切り替えは全画面の間だけ出る）
 let viewing = null; // プレビュー中の楽器
-const redraw = () => { if (dialog.open) viewer.render(view.yaw, view.pitch, view.zoom, looks, stage.clientWidth, stage.clientHeight); };
-const zoomBy = (rate) => { view.zoom = Math.max(0.6, Math.min(3, view.zoom * rate)); };
+const homePitch = () => (viewing?.kind === 'kb' ? 0.45 : 0.1);
+const resetView = () => {
+  Object.assign(view, { yaw: 0.25, pitch: homePitch(), zoom: 1 });
+  view.target.set(0, 0, 0);
+};
+const redraw = () => {
+  if (!dialog.open) return;
+  viewer.render(view, looks, stage.clientWidth, stage.clientHeight);
+  resetBtn.hidden = Math.abs(view.yaw - 0.25) <= 0.01 && Math.abs(view.pitch - homePitch()) <= 0.01
+    && Math.abs(view.zoom - 1) <= 0.03 && view.target.length() <= 0.01;
+};
+const zoomBy = (rate) => viewer.zoomBy(view, rate, stage.clientWidth, stage.clientHeight);
+const pan = (dx, dy) => viewer.pan(view, dx, dy, stage.clientWidth, stage.clientHeight);
 
 track.addEventListener('click', (e) => {
   const node = e.target.closest('.igal__item');
@@ -114,7 +163,7 @@ track.addEventListener('click', (e) => {
   viewing = item;
   dialog.querySelector('.modal__title').textContent = item.name;
   dialog.querySelector('[data-view-memo]').textContent = item.memo;
-  Object.assign(view, { yaw: 0.25, pitch: item.kind === 'kb' ? 0.45 : 0.1, zoom: 1 });
+  resetView();
   stage.append(viewer.canvas);
   viewer.show(item);
   window.openSheet('igal-view');
@@ -123,8 +172,12 @@ track.addEventListener('click', (e) => {
 });
 dialog.addEventListener('close', () => {
   setFull(false);
+  pointers.clear();
+  lastPinch = 0;
+  pinched = false;
   viewer?.hide();
 });
+resetBtn.addEventListener('click', () => { resetView(); redraw(); });
 // シミュレーターに読み込ませる（このタブの中だけ。元の投稿は変わらない）
 dialog.querySelector('[data-view-copy]').addEventListener('click', () => {
   try { sessionStorage.setItem('isim-copy', JSON.stringify({ kind: viewing.kind, parts: viewing.parts, stickers: viewing.stickers })); } catch { /* 使えない環境では何も読み込まれない */ }
@@ -167,32 +220,51 @@ stage.querySelector('[data-view-looks]').addEventListener('click', (e) => {
   redraw();
 });
 
+/* ----- 回転・移動・拡大縮小 ----- */
+// 回転: 1本指・左ドラッグ。移動: 2本指・右ドラッグ・ホイールボタンのドラッグ・Shift+ドラッグ。拡大縮小: ピンチ・ホイール
 const pointers = new Map();
+let lastPinch = 0;
+let pinched = false; // 2本指にしたら、全部の指が離れるまで回転させない
+const spread = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
 stage.addEventListener('pointerdown', (e) => {
   if (e.target.closest('button')) return; // つかむとボタンのクリックが届かない
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: e.button === 1 || e.button === 2 || e.shiftKey });
   stage.setPointerCapture(e.pointerId);
+  if (pointers.size > 1) pinched = true;
+  if (pointers.size === 2) lastPinch = spread();
 });
 stage.addEventListener('pointermove', (e) => {
   const prev = pointers.get(e.pointerId);
   if (!prev) return;
-  const other = [...pointers].find(([id]) => id !== e.pointerId)?.[1];
-  if (other) { // 2本指は拡大・縮小
-    const before = Math.hypot(prev.x - other.x, prev.y - other.y);
-    if (before > 0) zoomBy(Math.hypot(e.clientX - other.x, e.clientY - other.y) / before);
-  } else {
-    view.yaw -= (e.clientX - prev.x) * 0.01;
-    view.pitch = Math.max(-1.2, Math.min(1.2, view.pitch + (e.clientY - prev.y) * 0.01));
+  const dx = e.clientX - prev.x;
+  const dy = e.clientY - prev.y;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: prev.pan });
+  if (pointers.size === 2) {
+    const d = spread();
+    if (lastPinch > 0 && d > 0) zoomBy(lastPinch / d);
+    lastPinch = d;
+    pan(dx / 2, dy / 2); // 動いたのは片方の指なので、2本の中点の移動はその半分
+  } else if (prev.pan) {
+    pan(dx, dy);
+  } else if (!pinched) {
+    view.yaw -= dx * 0.01;
+    view.target.applyAxisAngle(new THREE.Vector3(0, 1, 0), -dx * 0.01); // 移動したあとも、横回転の軸は楽器の中心のまま
+    view.pitch = Math.max(-1.2, Math.min(1.2, view.pitch + dy * 0.01));
   }
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   redraw();
 });
-const lift = (e) => pointers.delete(e.pointerId);
+const lift = (e) => {
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) lastPinch = 0;
+  if (!pointers.size) pinched = false;
+};
 stage.addEventListener('pointerup', lift);
 stage.addEventListener('pointercancel', lift);
+stage.addEventListener('contextmenu', (e) => e.preventDefault()); // 右ドラッグと長押しでメニューを出さない
+stage.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }); // ホイールボタンの自動スクロールを止める
 stage.addEventListener('wheel', (e) => {
   e.preventDefault();
-  zoomBy(e.deltaY > 0 ? 0.89 : 1.12);
+  zoomBy(e.deltaY > 0 ? 1.12 : 0.89);
   redraw();
 }, { passive: false });
 
