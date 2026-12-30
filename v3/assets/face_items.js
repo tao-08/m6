@@ -632,6 +632,7 @@ const GUITARS = [
       jackPlate: [190, 243], // 胴の横の四角いジャックプレート
       heelCap: [24, 15], // ネックの付け根の裏のふた [半分の幅, 胴から出る長さ]
       strapAt: -65, // 肩のストラップピンの横の位置
+      knobRound: true, // 真ん中だけに細かいひし形の刻みがある、平らな円柱のつまみ
       knobs: [[128.1, -197.6, 15], [97.6, 117.1, 15], [146.4, 165.9, 15], [200.1, 103.7, 15]],
       knobTop: true,
       toggle: { at: [-102.5, -253.8], nut: 'round', tip: 'metal' }, // 先も刻みのある金属
@@ -3180,6 +3181,40 @@ const KNOBS = {
   dome: [[1, 0], [1, 0.014], [0.985, 0.0152], [0.94, 0.0162], [0.86, 0.0168], [0.6, 0.0174], [0.3, 0.0177], [0, 0.0178]],
   knurled: [[1, 0], [1, 0.0022], [0.98, 0.0036], [0.98, 0.0148], [0.86, 0.0176], [0, 0.018]],
 };
+/** グレッチの金属のつまみ。上と下はつるりとした円柱で、間の帯だけに細かいひし形の刻みがある。横に、留めるネジが1つ */
+function diamondKnob(b, { x, y, z, color, detail }) {
+  const fine = detail > 2;
+  const [r, tall] = [11.5 * MM, 14 * MM];
+  const [low, high] = [tall * 0.29, tall * 0.76]; // 刻みの帯
+  const add = (g, hex = color) => b.add(g.rotateX(PI / 2).translate(x, y, z), hex, { finish: 'metal' });
+  const lathe = (line) => add(new THREE.LatheGeometry(line.map(([w, h]) => new THREE.Vector2(w, h)), fine ? 48 : 20));
+  const deep = 0.3 * MM;
+  lathe([[r, 0], [r, low], [r - deep, low + deep]]);
+  lathe([[r - deep, high - deep], [r, high], [r, tall - 0.5 * MM], [r - 0.15 * MM, tall - 0.15 * MM], [r - 0.5 * MM, tall]]);
+  lathe([[r - 0.5 * MM, tall], [0, tall]]);
+  if (!fine) { lathe([[r - deep, low + deep], [r - deep, high - deep]]); return; } // 小さく見せるときは刻みを省く
+  // 山と谷を互い違いに並べると、ひし形の刻みになる
+  const [around, rows] = [80, 9];
+  const at = (i, j) => {
+    const a = i / around * PI * 2;
+    const out = r + (j === 0 || j === rows ? -deep : (i + j) % 2 ? 0.12 * MM : -deep);
+    return [Math.sin(a) * out, low + (high - low) * j / rows, Math.cos(a) * out];
+  };
+  const list = [];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < around; i++) {
+    const [p, q, s, t] = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
+    if ((i + j) % 2) list.push(...p, ...q, ...t, ...q, ...s, ...t); // 対角線は谷どうしを結ぶ
+    else list.push(...p, ...q, ...s, ...p, ...s, ...t);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
+  g.computeVertexNormals();
+  add(g, darker(color, 0.06));
+  const screw = (geo, out, hex) => add(geo.translate(0, low + 0.6 * MM, r + out * MM).rotateY(0.6), hex);
+  screw(new THREE.CircleGeometry(1.9 * MM, 14), 0.16, '#1b1b1f');
+  screw(new THREE.CircleGeometry(1.6 * MM, 14), 0.22, color);
+  screw(new THREE.PlaneGeometry(0.45 * MM, 3 * MM).rotateZ(0.4), 0.28, '#1b1b1f');
+}
 function realKnob(b, { kind, x, y, z, r, size, color, cap, line }) {
   const knurl = kind === 'knurled';
   let g = new THREE.LatheGeometry(KNOBS[kind].map(([w, h]) => new THREE.Vector2(w * r, h)), knurl ? 44 : 32);
@@ -4500,6 +4535,11 @@ function stringed(p, bass, detail = 1) {
     knobSpans.push([knobFrom, overGuard(x, y) && !draped ? guardLift : archAt(x, y)]);
     const lower = () => { if (p.real) { const d = knobDrop(x, y); b.shift(knobFrom, () => d); } };
     if (p.real && detail > 1) { // 実物の形。ストラトは裾の広い樹脂、色の指定が無いものは刻みの付いた金属、ほかは帽子の形
+      if (c?.knobRound) {
+        diamondKnob(b, { x, y, z: front + 0.013, color: metal, detail });
+        lower();
+        continue;
+      }
       if (c?.knobDome) {
         realKnob(b, { kind: 'dome', x, y, z: front + 0.013, r: c.knobDome * u, color: metal });
         lower();
