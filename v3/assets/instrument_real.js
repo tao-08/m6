@@ -155,14 +155,13 @@ export function createReal(renderer, stickers) {
   for (const name of ['body', 'guard']) surface(materials[name], {}, stickers);
   // 透明アクリル。下の胴が透ける
   materials['guard:18'] = new THREE.MeshPhysicalMaterial({ color: '#eef6fa', side: THREE.FrontSide, roughness: 0.05, transparent: true, opacity: 0.22, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.03 });
-  // 透明のノブ。中の黒は照明を受けると灰色に浮くので、光を受けない色にする
-  materials.knobCore = new THREE.MeshBasicMaterial({ color: '#050506', side: THREE.DoubleSide });
-  // 外の透明な殻。色は足さず、映り込みだけを重ねる。背景の透け具合（alpha）は変えない
+  // 透明なノブの殻。色は足さず、映り込みだけを重ねる。背景の透け具合（alpha）は変えない
   materials.knobGlass = new THREE.MeshPhysicalMaterial({
-    vertexColors: true, roughness: 0.04, ior: 1.5, transparent: true, depthWrite: false, envMap: environment, envMapIntensity: 0.7,
+    vertexColors: true, roughness: 0.1, ior: 1.5, transparent: true, depthWrite: false, envMap: environment, envMapIntensity: 0.55,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   });
-  materials.knobFrost = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, transparent: true, opacity: 0.3, depthWrite: false, envMap: paintRoom });
+  // 殻の内側に塗った色。艶は殻が出すので、鈍くする
+  materials.knobPaint = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.3, envMap: paintRoom });
   materials.bore = boreMaterial();
   // ノブの樹脂。下に塗った金の粉や黒を、つやのある透明な層ごしに見せる
   materials.knob = new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.38, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06, envMap: paintRoom });

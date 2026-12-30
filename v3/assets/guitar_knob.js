@@ -4,7 +4,7 @@ import { darker, PI, box, V } from './face_shapes.js';
 import { circle } from './guitar_geometry.js';
 import { METAL } from './guitar_paint.js';
 import { MM } from './guitar_rules.js';
-import { DIGITS, strokes, lettering } from './guitar_knob_print.js';
+import { strokes, lettering } from './guitar_knob_print.js';
 
 /** リアルのつまみ。断面 [半径の倍率, 高さ] を回して作る。z = 底の高さ */
 const KNOBS = {
@@ -251,65 +251,67 @@ export function shapedKnob(b, kind, { x, y, z, r, metal, detail, hex, cap, line 
   b.add(circle(r * 0.52, x, y, z + 0.0158, 24), cap || hex, cap === METAL ? { finish: 'metal' } : undefined);
   if (line) b.add(box(r * 0.1, r * 0.42, 0.0006, V(0, r * 0.68, 0)).translate(x, y, z + 0.0158), line);
 }
-/** 透明のノブの数字。false で出さない */
-const KNOB_NUMBERS = true;
 /**
- * 上が透明のスピードノブ（円柱形）。真っ黒な円錐台に、映り込みだけを足す透明の殻をかぶせる。
- * 質感 'knobCore' と 'knobGlass' は instrument_real.js。寸法は裾の外の半径 R に対する [半径, 高さ]
+ * 透明な樹脂のスピードノブ（PRS）。内側から色と数字を塗った、すそ広がりの低い円すい台。長さは実物の mm。
+ * 透明な殻（'knobGlass'。映り込みだけを足す）の内側に、塗った面を置く。上の厚い透明の層ごしに、内側の数字が上の面にも見える
+ * hex = 内側に塗った色、well = 軸の周りのくぼみと軸の頭を見せる（金。黒は平らな円板）
  */
-export function clearKnob(b, { x, y, z, r, lefty }) {
-  const R = r * 1.14;
-  /** 断面を1区間ずつ回す。周りはなめらかに、断面の角は折れ目を残す */
-  const lathe = (profile, color, finish, tint) => {
-    for (let i = 1; i < profile.length; i++) {
-      const g = new THREE.LatheGeometry([profile[i - 1], profile[i]].map(([w, h]) => new THREE.Vector2(w * R, h * R)), 32);
-      b.add(g.rotateX(PI / 2).translate(x, y, z), color, { finish, tint: tint && ((at) => glint(at, tint(Math.hypot(at.x - x, at.y - y) / R, (at.z - z) / R))) });
-    }
-  };
-  /** 殻の色。黒は映り込みだけが出る。角の所だけ少し明るくする */
-  const glow = (v) => new THREE.Color().setRGB(v, v, v);
-  /** 照明の側（左上）を向くほど強く光る。反対側にも弱い照り返し */
-  const glint = (at, v) => {
-    const side = Math.cos(Math.atan2(at.y - y, at.x - x) - PI * 0.7);
-    const streak = Math.max(0, Math.sin(Math.atan2(at.y - y, at.x - x) * 5 + 1)) ** 8; // 縦の細い照り
-    return glow(v * (0.8 + 6 * Math.max(0, side) ** 6 + 3 * Math.max(0, -side) ** 8) + ((at.z - z) / R > 0.3 ? 0.09 * streak : 0));
-  };
-  const SHELL = [[1, 0, 0.04], [1, 0.04, 0.09], [0.975, 0.07, 0], [0.87, 0.32, 0], [0.85, 0.35, 0.07], [0.82, 0.92, 0.01], [0.8, 0.96, 0.09], [0.76, 1, 0.04], [0.64, 1, 0]];
-  lathe([[0.97, 0.015], [0.845, 0.32], [0.74, 0.33]], '#050506', 'knobCore'); // 黒い裾
-  lathe([[0.74, 0.33], [0, 0.33]], '#050506', 'knobCore'); // 底。胴ごしにボディーの色が透けないように塞ぐ
-  lathe([[0.5, 0.9], [0, 0.9]], '#050506', 'knobCore'); // 透明の下の黒い円板
-  if (KNOB_NUMBERS) {
-    const position = [];
-    const [wide, tall, thick] = [0.075, 0.068, 0.024];
-    for (let n = 0; n <= 10; n++) {
-      const a = -PI / 2 + (n - 5) * (PI / 6); // 30度おき。5 が手前
-      const text = String(n);
-      [...text].forEach((ch, i) => {
-        const left = (i - (text.length - 1) / 2) * wide * 1.7 - wide / 2;
-        for (const path of DIGITS[Number(ch)]) {
-          for (let k = 1; k < path.length; k++) {
-            const [[u0, v0], [u1, v1]] = [path[k - 1], path[k]].map(([px, py]) => [left + px * wide, py * tall]);
-            const half = thick / 2 / Math.hypot(u1 - u0, v1 - v0);
-            const [du, dv] = [(u1 - u0) * half, (v1 - v0) * half]; // 線の向きに太さの半分。両端を伸ばして継ぎ目を埋める
-            const corners = [[u0 - du + dv, v0 - dv - du], [u1 + du + dv, v1 + dv - du], [u1 + du - dv, v1 + dv + du], [u0 - du - dv, v0 - dv + du]];
-            for (const [u, v] of [0, 1, 2, 0, 2, 3].map((n) => corners[n])) {
-              const h = 0.085 + v * 0.92; // 黒い裾の斜面に沿わせて、少し浮かせる
-              const out = 0.97 - 0.41 * (h - 0.015) + 0.008 + u * u; // 丸い裾に沿わせる
-              position.push(x + (Math.cos(a) * out - Math.sin(a) * u) * R, y + (Math.sin(a) * out + Math.cos(a) * u) * R, z + h * R);
-            }
-          }
-        }
-      });
-    }
-    const digits = new THREE.BufferGeometry();
-    digits.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-    if (lefty) digits.translate(-x, 0, 0).scale(-1, 1, 1).translate(x, 0, 0); // 楽器ごと裏返して描かれるので、先に裏返しておく
-    digits.computeVertexNormals();
-    b.add(digits, '#f4f2ee', { finish: 'plastic' });
+const SPEED = { base: 12.9, top: 11.5, tall: 12.4, slab: 1.3, wall: 0.12, disc: 7 };
+export function speedKnob(b, { hex = '#0b0b0d', ink = '#efece2', well = false, ...at }) {
+  const put = placer(b, at);
+  const { base, top, tall, slab, wall, disc } = SPEED;
+  const side = (z) => base + (top - base) * z / tall; // 外の面の半径
+  const roof = tall - slab; // 上の面に透けて見える輪の高さ。透明の層は約3mmだが、屈折で浅く見える分だけ上げる
+  const inner = (z) => side(z) - wall;
+  const paint = (line, sides = 30) => put(lathed(line, sides), hex, 'knobPaint');
+  paint([[inner(0.3), 0.3], [inner(tall - 3.3), tall - 3.3]]);
+  put(lathed([[inner(tall - 3.3), tall - 3.3], [inner(tall - 0.4), tall - 0.4]], 30), darker(hex, 0.3), 'knobPaint'); // 透明の層の横。奥が暗く透ける
+  put(lathed([[inner(roof), roof], [disc, roof]], 30), darker(hex, 0.35), 'knobPaint');
+  if (well) { // 丸い土手、くぼみ、軸の頭
+    paint([[disc, roof], [disc - 0.5, roof + 0.55], [disc - 1.3, roof + 0.8], [disc - 2.2, roof + 0.5], [disc - 2.7, roof - 0.6], [disc - 2.9, roof - 3.8]], 28);
+    put(lathed([[disc - 2.9, roof - 3.8], [2.9, roof - 3.8]], 28), darker(hex, 0.45), 'knobPaint');
+    paint([[2.9, roof - 3.8], [2.9, roof - 0.9], [2.5, roof - 0.25], [1.4, roof + 0.1], [0, roof + 0.2]], 20);
+  } else { // 透明の層の中へ盛り上がる、平らな円板
+    paint([[disc, roof], [disc, tall - 0.75], [disc - 0.35, tall - 0.5]]);
+    paint([[disc - 0.35, tall - 0.5], [0, tall - 0.5]]);
   }
-  // 透明の胴は、うっすら白く濁らせる。ないと向こうの色だけになり、何も無く見える
-  lathe([[0.845, 0.35], [0.815, 0.92], [0.76, 0.985], [0.64, 0.99]], '#e4eaee', 'knobFrost');
-  lathe([[0.64, 0.995], [0.61, 0.975], [0.56, 0.955]], '#f4f8fa', 'knobFrost'); // 上の輪
-  lathe(SHELL.map(([w, h]) => [w, h]), '#000000', 'knobGlass', (w, h) => SHELL.reduce((best, [a, c, v]) => (Math.hypot(a - w, c - h) < best[0] ? [Math.hypot(a - w, c - h), v] : best), [0.06, 0])[1]);
-  lathe([[0.64, 1], [0.61, 0.985], [0.5, 0.965], [0.24, 0.95]], '#000000', 'knobGlass', (w) => (w > 0.55 && w < 0.63 ? 0.07 : w > 0.45 && w < 0.55 ? 0.035 : 0)); // 上の丸い輪とくぼみ
+  // 側面の数字。外から読む向きで、10 と 0 の間を空ける。数字の下に短い目盛り、数字の間に長い目盛り
+  const step = PI / 6;
+  const angle = (n) => -PI / 2 + (n + 1) * step;
+  const [lean, rise] = [(top - base) / Math.hypot(top - base, tall), tall / Math.hypot(top - base, tall)];
+  const onSide = (a0) => (u, v) => { // v = 斜面に沿った高さ
+    const r = inner(0) + lean * v + 0.06;
+    const a = a0 + u / r;
+    return [Math.cos(a) * r * MM, Math.sin(a) * r * MM, rise * v * MM];
+  };
+  // 上の面に透けて見える数字。天井の輪に、頭を中心へ向けて置く
+  const onRoof = (a0) => (u, v) => {
+    const r = inner(roof) - 0.25 - v;
+    const a = a0 + u / r;
+    return [Math.cos(a) * r * MM, Math.sin(a) * r * MM, (roof + 0.05) * MM];
+  };
+  const faint = FaceParts.mix(ink, hex, 0.3);
+  /** 折れ線の角を丸める。丸い書体に寄せる。まっすぐな所に増えた点は捨てる */
+  const round = (paths, times) => (times ? round(paths.map((path) => {
+    const closed = path[0][0] === path.at(-1)[0] && path[0][1] === path.at(-1)[1];
+    const cut = path.slice(1).flatMap((q, i) => [[0.75, 0.25], [0.25, 0.75]].map(([k, l]) => [path[i][0] * k + q[0] * l, path[i][1] * k + q[1] * l]));
+    const line = closed ? [...cut, cut[0]] : [path[0], ...cut, path.at(-1)];
+    return line.filter((q, i) => {
+      const [a, c] = [line[i - 1], line[i + 1]];
+      return !a || !c || Math.abs((q[0] - a[0]) * (c[1] - q[1]) - (q[1] - a[1]) * (c[0] - q[0])) > 0.02 * Math.hypot(q[0] - a[0], q[1] - a[1]) * Math.hypot(c[0] - q[0], c[1] - q[1]);
+    });
+  }), times - 1) : paths);
+  for (let n = 0; n <= 10; n++) {
+    put.ink(strokes(round(lettering(String(n), 3.3, 0.58), 2), 0.42, (u, v) => onSide(angle(n))(u, v + 2.6)), ink);
+    put.ink(strokes([[[0, 0.45], [0, 1.75]]], 0.4, onSide(angle(n))), ink);
+    if (n < 10) put.ink(strokes([[[0, 0.45], [0, 3.5]]], 0.4, onSide(angle(n + 0.5))), ink);
+    put.ink(strokes(round(lettering(String(n), 2.1, 0.58), 1), 0.3, (u, v) => onRoof(angle(n))(u, v + 0.95)), faint);
+    put.ink(strokes([[[0, 0], [0, 0.7]]], 0.3, onRoof(angle(n))), faint);
+    if (n < 10) put.ink(strokes([[[0, 0], [0, 1.5]]], 0.3, onRoof(angle(n + 0.5))), faint);
+  }
+  // 透明な殻。角は細い面で落とす
+  const glass = (line) => put(lathed(line, 36), '#000000', 'knobGlass');
+  glass([[base, 0.15], [side(tall - 0.3), tall - 0.3]]);
+  glass([[side(tall - 0.3), tall - 0.3], [top - 0.3, tall]]);
+  glass([[top - 0.3, tall], [0, tall]]);
 }
