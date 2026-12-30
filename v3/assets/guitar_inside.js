@@ -457,8 +457,28 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
   const t = electronics(b, detail);
   const mount = (v) => (hollow ? surf(v.x, v.y) - 5 * MM : front.includes(v) ? Math.min(v.z - 1.4 * MM, surf(v.x, v.y) - 0.4 * MM) : roof);
   const room = (v) => Math.min(1, (mount(v) - back - 5 * MM) / (31 * MM)); // 薄い胴では、裏へ突き抜けない長さに縮める
+  const TURNS = [2.4, 0.5, -0.9, 1.6, 3.4];
+  // ポットの向き。3本の端子が穴の中に収まり、隣の部品に当たらない角度のうち、もとの角度に近いもの
+  const facing = (v, first) => {
+    const rooms = hollow ? [] : holes.filter((h) => (front.includes(v) ? h.side === 1 && h.deep > 20 * MM && !['pocket', 'bridge'].includes(h.group) : h.inside)).map((h) => h.ring);
+    if (!rooms.length) return first;
+    const score = (turn) => [-5.6, 0, 5.6].reduce((sum, dx) => {
+      const [c, s] = [Math.cos(turn), Math.sin(turn)];
+      const [x, y] = [v.x + (dx * c + 18.6 * s) * MM, v.y + (dx * s - 18.6 * c) * MM];
+      const gap = Math.max(0, ...rooms.map((ring) => (underLine(ring, x, y) ? toEdge(ring, x, y) : 0))); // 壁までのあき
+      const near = Math.min(...controls.filter((o) => o !== v).map((o) => Math.hypot(o.x - x, o.y - y)), 1);
+      return sum + Math.min(1, gap / (3.5 * MM)) - (near < 15 * MM ? 0.6 : 0);
+    }, 0);
+    let best = [first, score(first)];
+    for (let k = 1; k <= 18; k++) for (const side of [1, -1]) {
+      const turn = first + side * k * PI / 18;
+      const got = score(turn);
+      if (got > best[1] + 0.01) best = [turn, got];
+    }
+    return best[0];
+  };
   controls.forEach((v, i) => {
-    const turn = v.dir ? Math.atan2(v.dir[1], v.dir[0]) - PI / 2 : [2.4, 0.5, -0.9, 1.6, 3.4][i % 5];
+    const turn = v.dir ? Math.atan2(v.dir[1], v.dir[0]) - PI / 2 : (v.kind === 'pot' ? facing(v, TURNS[i % 5]) : TURNS[i % 5]);
     t.squash = v.kind === 'pot' ? 1 : room(v);
     t[v.kind](v.x, v.y, mount(v), turn);
   });
