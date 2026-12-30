@@ -303,10 +303,52 @@ const trainLocal = (() => {
     }
   };
 
+  /** 千駄ケ谷。西行きのホームは左。右は使われていない島式ホームの裏の、灰色の高い板の壁。at はホームの中ほど */
+  const sendagaya = (k, at0) => {
+    const { GROUND, FLOOR, box, ribbon, plant, level, rgb, rand, rx3, rx4 } = k;
+    const [a, b] = [at0 - 100, at0 + 100];
+    const { stand } = trainEast.tools(k, a - 1, b + 1);
+    level(0, () => {
+      stand('千駄ケ谷', a, b, (q) => rx4(q) + 1.62, (q) => rx4(q) + 6.6, { roof: [a + 12, b - 3], gates: [['old']], people: 0.4, y: 4.7 });
+      // 右の古いホーム。線路に向いた側は板の壁、上は古い屋根
+      const [l, r] = [(q) => rx3(q) + 1.7, (q) => rx4(q) - 2.6];
+      ribbon('panel', a - 34, b - 8, (q) => [r(q), GROUND], (q) => [r(q), 3.1], rgb('#a9a7a2'), { ul: 1.6 });
+      ribbon('flat', a - 34, b - 8, (q) => [r(q) - 0.14, 3.1], (q) => [r(q) + 0.05, 3.14], rgb('#d5d4cf'));
+      ribbon('flat', a, b - 8, (q) => [l(q), FLOOR], (q) => [r(q), FLOOR], rgb('#c9c5b8'));
+      ribbon('concrete', a, b - 8, (q) => [l(q), FLOOR], (q) => [l(q), GROUND], rgb('#8a857b'), { ul: 3 });
+      box('flat', b - 8.2, b - 8, l(b), r(b), GROUND, 3.1, '#b6b3ab', {});
+      for (let q = a + 26; q < b - 12; q += 9) box('flat', q, q + 0.25, (l(q) + r(q)) / 2 - 0.12, (l(q) + r(q)) / 2 + 0.12, FLOOR, 4.7, '#8b7f74', { skip: 'tu' });
+      ribbon('flat', a + 22, b - 10, (q) => [l(q) - 0.2, 4.9], (q) => [r(q) + 0.35, 4.7], rgb('#6f665d'));
+      ribbon('flat', a + 22, b - 10, (q) => [l(q) - 0.2, 5.1], (q) => [r(q) + 0.35, 4.95], rgb('#7d8790'));
+      ribbon('flat', a + 22, b - 10, (q) => [r(q) + 0.35, 4.65], (q) => [r(q) + 0.35, 5], rgb('#a59a8f'));
+      for (let q = a - 60; q < a - 4; q += 3.4) plant(q, rx4(q) + 3.6 + rand(q) * 1.6, GROUND, 2.6, 1.6 + rand(q + 1) * 1.6, 1, 0.92); // 停車位置の先の草
+    });
+  };
+  /** 左の首都高の壁を隠す茂みと、低いよう壁。信濃町の前後 */
+  const banks = (k) => {
+    const { GROUND, plant, ribbon, level, rgb, rand, rx4, road } = k;
+    level(0, () => {
+      for (const [a, b] of [[1880, 2284]]) {
+        const x = (q) => Math.min(rx4(q) + 3.1, road(q) - 1.4);
+        ribbon('concrete', a, b, (q) => [x(q), GROUND], (q) => [x(q), 1.05], rgb('#a5a196'), { ul: 6 });
+        ribbon('flat', a, b, (q) => [x(q), 1.05], (q) => [x(q) + 0.4, 1.05], rgb('#c9c6bb'));
+        for (let q = a, i = 0; q < b; q += 2.4, i++) {
+          const r = rand(q);
+          plant(q, x(q) + 0.9 + r * 0.5, 0.7, 3.6, 2.8 + r * 1.6, i % 9 ? 1 : 2, 0.82 + r * 0.16);
+          if (i % 2) plant(q + 1, x(q) + 1.8 + r, 1.4, 5.6, 4.6 + r * 2.4, 3, 0.7 + r * 0.2);
+        }
+      }
+      for (let q = 2560, i = 0; q < 2800; q += 2.8, i++) { // 信濃町の手前。柵の足もとの草木
+        const r = rand(q);
+        plant(q, Math.min(rx4(q) + 3.9, road(q) - 0.5) + r * 0.5, GROUND, 3, 1.5 + r * 1.9, 1, 0.84 + r * 0.16);
+      }
+    });
+  };
+
   // ホームが進む向きの左にある駅。停止位置の札を、ホームの無い右に立てる
-  const LEFT_DOOR = ['御茶ノ水', '水道橋'];
+  const LEFT_DOOR = ['御茶ノ水', '水道橋', '千駄ケ谷', '代々木'];
   // 信号機の位置。区間ごとに 2〜3 基。実際の位置ではない
-  const SIGNALS = [8346, 8052, 7566, 7230, 6800, 6440, 6060, 5790, 5440, 5000, 4600, 4270, 3960];
+  const SIGNALS = [8346, 8052, 7566, 7230, 6800, 6440, 6060, 5790, 5440, 5000, 4600, 4270, 3960, 3440, 2960, 2580, 2240, 1880, 1540, 1180, 880, 540, 250];
   /** 西行きの標識と信号。線路の左に立てる */
   const signs = (k, legs) => {
     const { GROUND, tube, card, box, signal, level, rx4, EAST } = k;
@@ -329,5 +371,5 @@ const trainLocal = (() => {
     });
   };
 
-  return { signs, gosho, yotsuya, woods, FROM, AKIBA, bend, rise, terrain, blocked, span, river, W, E, M, R, RH, build };
+  return { signs, gosho, yotsuya, woods, sendagaya, banks, FROM, AKIBA, bend, rise, terrain, blocked, span, river, W, E, M, R, RH, build };
 })();

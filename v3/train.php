@@ -105,6 +105,7 @@ render_header('電車シミュレーター', 'tools');
 <script src="<?= asset_url('assets/train_view.js') ?>" defer></script>
 <script src="<?= asset_url('assets/train_view3d_east.js') ?>" defer></script>
 <script src="<?= asset_url('assets/train_view3d_local.js') ?>" defer></script>
+<script src="<?= asset_url('assets/train_view3d_yoyogi.js') ?>" defer></script>
 <script src="<?= asset_url('assets/train_view3d_tokyo.js') ?>" defer></script>
 <script src="<?= asset_url('assets/train_view3d_nakano.js') ?>" defer></script>
 <script src="<?= asset_url('assets/train_view3d_city_data.js') ?>" defer></script>
