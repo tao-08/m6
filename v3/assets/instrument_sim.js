@@ -37,7 +37,7 @@ const resetBtn = root.querySelector('[data-act="reset"]');
 const fullBtn = root.querySelector('[data-act="full"]');
 const looksEl = root.querySelector('[data-looks]');
 const favsEl = root.querySelector('[data-favs]');
-const makeBtn = root.querySelector('[data-act="make"]');
+const WORKSHOP = root.dataset.workshop !== undefined; // 楽器工房（instrument_workshop.php）
 const soundBtn = root.querySelector('[data-act="sound"]'); // 組み立ての動きの音
 const favBtn = root.querySelector('[data-act="favorite"]'); // 表が無いサーバーでは出ない
 
@@ -86,7 +86,7 @@ const baseOrbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
 const pitchOf = (kind) => (kind === 'kb' ? 0.45 : 0.1);
 const target = new THREE.Vector3(); // カメラが見ている点。移動すると楽器の中心からずれる
 const home = new THREE.Vector3(); // 「最初の向き」で見る点。組み立てでは工程ごとに違う
-let steps = null; // 1から組み立てる（instrument_steps.js）
+let steps = null; // 楽器工房の工程（instrument_steps.js）
 let targetFor = null; // target を動かした楽器の種類
 const thumbsCache = new Map();
 const favThumbs = new Map();
@@ -750,7 +750,7 @@ function showHint(key, text, place) {
 
 /** 初めて開いたときの案内。操作 → お気に入りの順に、1つずつ出す */
 function showStartHints() {
-  const favHint = () => { if (favBtn) showHint('isim-fav-hint', '作った楽器を保存できます！', (node) => stageEl.append(node)); };
+  const favHint = () => { if (favBtn && !WORKSHOP) showHint('isim-fav-hint', '作った楽器を保存できます！', (node) => stageEl.append(node)); };
   const touchDevice = matchMedia('(pointer: coarse)').matches;
   const text = touchDevice ? '1本指で回転\n2本指で移動\nピンチで拡大・縮小' : 'ドラッグで回転\n右ドラッグで移動\nホイールで拡大・縮小';
   const ops = showHint('isim-ops-hint', text, (node) => stageEl.append(node));
@@ -1205,6 +1205,7 @@ function renderPanel() {
   const pre = instrument;
   renderSections();
   steps?.renderNav();
+  tabsEl.hidden = Boolean(steps?.on) && !steps.first; // 楽器工房では、ギターかベースかを最初の工程で選ぶ
   root.classList.toggle('is-done', Boolean(steps?.last));
   if (steps?.on) {
     replacePanel(steps.panel());
@@ -1515,7 +1516,7 @@ function guardGroups(pre) {
 }
 const metalGroup = (pre) => swatchGroup('パーツの色', `${pre}Metal`, METALS.map((m) => m[0]), METALS.map((m) => m[1]));
 
-/* ----- 1から組み立てる（instrument_steps.js）に渡す欄 ----- */
+/* ----- 楽器工房の工程（instrument_steps.js）に渡す欄 ----- */
 const stepGroups = {
   shape() {
     const group = shapeGroup('シェイプ', `${instrument}Shape`);
@@ -1597,7 +1598,6 @@ function startSteps() {
       redraw(mode = false) {
         if (mode) {
           root.classList.toggle('is-making', steps.on);
-          makeBtn.setAttribute('aria-pressed', String(steps.on));
           renderTabs();
           rebuildMesh();
           if (!steps.on) {
@@ -1757,7 +1757,6 @@ root.addEventListener('click', (e) => {
   if (act === 'zoom-in') { zoomTo(orbit.dist / 1.25); render(); }
   if (act === 'zoom-out') { zoomTo(orbit.dist * 1.25); render(); }
   if (act === 'random') randomize();
-  if (act === 'make') { closeHint('isim-fav-hint'); steps?.toggle(); }
   if (act === 'sound') { sound.on = !sound.on; sound.wake(); showSound(); }
   if (act === 'png') savePng();
   if (act === 'fold') {
@@ -1776,11 +1775,17 @@ new ResizeObserver(resize).observe(stageEl);
 /* ----- 編集中の楽器 ----- */
 // ページを離れても続きから始められるように、この端末に覚えておく（ステッカーは instrument_stickers.js が保存する）
 const STATE_KEY = 'isim-state';
+let saved = false; // このページで1度は保存したか
 
 function saveState() {
   try {
     const now = steps ? packed() : { instrument, section, parts, lefty, touched: [...touched] };
-    localStorage.setItem(STATE_KEY, JSON.stringify(steps ? steps.save(now) : now));
+    const last = JSON.parse(localStorage.getItem(STATE_KEY));
+    let next = steps ? steps.save(now) : { ...now, making: false, draft: last?.draft, build: last?.build };
+    // 別のタブの楽器工房（シミュレーター）が後から保存していたら、そちらの分は新しい方を残す
+    if (steps && saved && last && Boolean(last.making) !== WORKSHOP) next = WORKSHOP ? { ...last, making: true, draft: next.draft, build: next.build } : { ...next, draft: last.draft, build: last.build };
+    localStorage.setItem(STATE_KEY, JSON.stringify(next));
+    saved = true;
   } catch { /* 覚えられない環境では毎回ノーマル仕様 */ }
 }
 
@@ -1792,7 +1797,6 @@ function restoreState() {
   const draft = steps?.restore(saved);
   unpack({ ...(draft || saved), stickers: null });
   root.classList.toggle('is-making', Boolean(steps?.on));
-  makeBtn.setAttribute('aria-pressed', String(Boolean(steps?.on)));
 }
 
 /** ギャラリーの「編集」で渡された楽器を開く。マイギャラリーからなら上書きもできる */
@@ -1816,17 +1820,21 @@ function openCopy() {
 if (initThree()) {
   startSteps();
   restoreState();
-  renderTabs();
-  rebuildMesh();
+  if (steps.on !== WORKSHOP) { // 前に開いていたのが、もう一方のページ
+    steps.toggle();
+    saveState();
+  } else {
+    renderTabs();
+    rebuildMesh();
+  }
   if (steps.on) steps.enter();
   else orbit.dist = baseOrbit.dist;
   render();
   renderPanel();
   renderFavorites();
-  openCopy();
+  if (!WORKSHOP) openCopy();
   showStartHints();
 } else {
-  makeBtn.hidden = true;
   restoreState();
   if (section === 'sticker') section = 'shape'; // 3D が出ないとステッカーは使えない
   renderTabs();

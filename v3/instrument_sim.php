@@ -1,7 +1,7 @@
 <?php
 /**
  * =====================================================================
- *  instrument_sim.php — 楽器シミュレーター（tools.php から入る）
+ *  instrument_sim.php — 楽器シミュレーター（tools.php から入る）。楽器工房（instrument_workshop.php）もこの画面を使う
  * =====================================================================
  *  アビーコレクションの楽器定義（assets/face_parts.js・face_instrument_meta.js）と
  *  3D描画（assets/face_items.js）をそのまま参照する単体のツール。
@@ -10,7 +10,8 @@
  */
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
-require_login();
+$workshop ??= false; // true = 楽器工房。今は管理者だけが使える
+$workshop ? require_admin() : require_login();
 require_once __DIR__ . '/lib/instrument_favorite.php';
 require_once __DIR__ . '/lib/instrument_modules.php';
 require_once __DIR__ . '/lib/instrument_sticker.php';
@@ -21,20 +22,26 @@ $canExhibit = instrument_exhibit_ready(db());
 
 $stickers = instrument_sticker_list(db(), (int)current_user()['user_id'], is_admin()); // null = 表がまだ無いので、画像を追加させない
 
-render_header('楽器シミュレーター', 'tools');
+$title = $workshop ? '楽器工房' : '楽器シミュレーター';
+render_header($title, 'tools');
 ?>
 <link rel="stylesheet" href="<?= asset_url('assets/instrument_sim.css') ?>">
 <script type="importmap"><?= instrument_import_map(['instrument_build', 'instrument_real', 'instrument_knob', 'instrument_cut', 'instrument_surface', 'instrument_stickers', 'instrument_stage', 'instrument_making', 'instrument_steps', 'instrument_effects',
     ...array_map(static fn (string $path): string => basename($path, '.js'), glob(__DIR__ . '/assets/instrument_fx_*.js'))]) ?></script>
 
-<nav class="crumbs"><a href="tools?tab=game&amp;sub=instrument">ツール</a> / 楽器シミュレーター</nav>
-<h1 class="display display--sm">楽器シミュレーター</h1>
+<nav class="crumbs"><a href="tools?tab=game&amp;sub=instrument">ツール</a> / <?= h($title) ?></nav>
+<h1 class="display display--sm"><?= h($title) ?></h1>
 <div class="toolbar">
     <a class="btn btn--sm" href="instrument_gallery"><?= icon('account_balance') ?> ギャラリー</a>
+    <?php if ($workshop): ?>
+    <a class="btn btn--sm" href="instrument_sim"><?= icon('music_note') ?> 楽器シミュレーター</a>
+    <?php elseif (is_admin()): ?>
+    <a class="btn btn--sm" href="instrument_workshop"><?= icon('handyman') ?> 楽器工房</a>
+    <?php endif; ?>
     <?php require __DIR__ . '/partials/instrument_request.php'; ?>
 </div>
 
-<div class="isim" id="isim"<?php if ($favorites !== null): ?> data-favorites="<?= h(json_encode($favorites)) ?>"<?php endif; ?><?php if ($stickers !== null): ?> data-stickers="<?= h(json_encode($stickers)) ?>" data-sticker-max="<?= INSTRUMENT_STICKER_MAX ?>"<?php endif; ?>>
+<div class="isim" id="isim"<?= $workshop ? ' data-workshop' : '' ?><?php if ($favorites !== null): ?> data-favorites="<?= h(json_encode($favorites)) ?>"<?php endif; ?><?php if ($stickers !== null): ?> data-stickers="<?= h(json_encode($stickers)) ?>" data-sticker-max="<?= INSTRUMENT_STICKER_MAX ?>"<?php endif; ?>>
     <div class="isim-slot" data-slot><?php /* スマホで小窓にしている間、元の場所の高さを保つ */ ?>
     <div class="isim-stage" data-stage tabindex="0" role="group" aria-label="3Dプレビュー">
         <button type="button" class="icon-btn isim-stage__fold" data-act="fold" aria-expanded="true" aria-label="プレビューをたたむ" title="プレビューをたたむ"><?= icon('keyboard_arrow_up') ?></button>
@@ -65,11 +72,14 @@ render_header('楽器シミュレーター', 'tools');
             <button type="button" class="icon-btn icon-btn--sm" data-editing-end aria-label="編集を終了" title="編集を終了"><?= icon('close') ?></button>
         </div>
         <div class="isim-favs" data-favs role="group" aria-label="お気に入り" hidden></div>
-        <div class="isim-kinds">
-            <div class="tabs isim-tabs" data-tabs role="group" aria-label="楽器の種類"></div>
-            <button type="button" class="btn btn--sm isim-make" data-act="make" aria-pressed="false"><?= icon('handyman') ?> 1から組み立てる</button>
+        <div class="tabs isim-tabs" data-tabs role="group" aria-label="楽器の種類"></div>
+        <div class="isim-progress" data-steps hidden>
+            <div class="isim-progress__names" aria-hidden="true"><div class="isim-progress__track" data-step-names></div></div>
+            <div class="isim-progress__foot">
+                <div class="isim-progress__bar" data-step-bar role="progressbar" aria-label="工程" aria-valuemin="1"></div>
+                <span class="muted small" data-step-count></span>
+            </div>
         </div>
-        <div class="tabs isim-sections isim-steps" data-steps role="group" aria-label="工程" hidden></div>
         <div class="isim-step-nav" data-step-nav hidden></div>
         <div class="tabs isim-sections" data-sections role="group" aria-label="設定の種類" hidden></div>
         <div class="isim-panel" data-panel></div>
