@@ -1,8 +1,6 @@
 /* 組み立てモードの加工の動き: 木地の研磨と、導管を埋める目止め。書き方は instrument_effects.js */
 import { bodyView, clearOver, filmOn, noiseOf, restOn, smooth, specksOf, strokes, within } from './instrument_fx_film.js';
 
-const BARE = 3; // BodyFinish。塗っていない胴はマット
-const WOODS = [18, 19, 25, 26, 27, 28]; // 木材のままの色（instrument_steps.js の WOODS）
 /** 荒い木地を磨く → 目止めを塗って、斜めにこすり取る → 乾いた目止めを磨いて落とす（ミリ秒） */
 const [SAND, FILL, LEVEL, END] = [1500, 3000, 4500, 4800];
 const BLOCK = [66, 122, 34]; // 当て木 [横, 縦, 高さ]（mm）
@@ -17,8 +15,9 @@ float saw = 0.5 + 0.5 * sin(at.y * 1.9 + fxNoise(at * 0.06) * 5.0);
 diffuseColor.rgb *= 1.0 - rawness * (1.0 - film.b) * (0.1 + 0.16 * saw * fxNoise(at * vec2(0.05, 0.4)));
 vec2 way = vec2(at.x * ${Math.cos(SLANT).toFixed(3)} + at.y * ${Math.sin(SLANT).toFixed(3)}, at.y * ${Math.cos(SLANT).toFixed(3)} - at.x * ${Math.sin(SLANT).toFixed(3)});
 float smear = fxNoise(vec2(way.x * 0.35, way.y * 0.025)) * 0.65 + 0.35 * fxNoise(vec2(way.x * 1.1, way.y * 0.05));
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.215, 0.115), min(0.94, film.g * (0.38 + 0.75 * smear)));
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.73, 0.60), min(0.8, film.r * (0.12 + 0.72 * grain)));`,
+vec3 wood = diffuseColor.rgb; // 粉も目止めも、その木の色に寄る
+diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.30, 0.205, 0.105), wood * 0.75, 0.5), min(0.94, film.g * (0.38 + 0.75 * smear)));
+diffuseColor.rgb = mix(diffuseColor.rgb, mix(wood, vec3(0.86, 0.78, 0.64), 0.55), min(0.8, film.r * (0.12 + 0.72 * grain)));`,
   rough: 'roughnessFactor = mix(roughnessFactor, 0.42, film.g * 0.7);',
 };
 
@@ -56,9 +55,8 @@ function cardOf({ THREE, MM }) {
 export default {
   id: 'sand',
   play(fx) {
-    const { MM, THREE, from, pre } = fx;
-    const painted = fx.painted ?? !(from[`${pre}BodyFinish`] === BARE && WOODS.includes(from[`${pre}Color`]));
-    if (painted) return null; // 塗った後に戻ってきたとき
+    const { MM, THREE } = fx;
+    if (fx.painted) return null; // 塗った後に戻ってきたとき
     const rawness = { value: 0 };
     const film = filmOn(fx, { ...LOOK, uniforms: { rawness } });
     if (!film) return null;

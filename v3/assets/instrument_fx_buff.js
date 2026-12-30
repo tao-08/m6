@@ -22,29 +22,39 @@ function wheelOf({ THREE, MM }) {
   const spin = new THREE.Group();
   tool.add(spin);
   const [radius, wide] = WHEEL;
-  const cotton = new THREE.MeshStandardMaterial({ color: '#efe8d6', roughness: 1, side: THREE.DoubleSide, vertexColors: true });
+  const cotton = new THREE.MeshStandardMaterial({ color: '#f6f2e8', roughness: 1, side: THREE.DoubleSide, vertexColors: true });
   const step = wide / SHEETS;
   const tint = new THREE.Color();
   for (let n = 0; n < SHEETS; n++) {
     const x = (n - (SHEETS - 1) / 2) * step;
     // 1枚の断面。縁はふくらみ、間に溝ができる
-    const sheet = new THREE.LatheGeometry([[17, -1.6], [30, -2.6], [radius * 0.7, -step * 0.3], [radius * 0.93, -step * 0.47], [radius * 0.99, -step * 0.3], [radius, 0], [radius * 0.99, step * 0.3], [radius * 0.93, step * 0.47], [radius * 0.7, step * 0.3], [30, 2.6], [17, 1.6]].map(([r, y]) => new THREE.Vector2(r, y)), 72);
+    const sheet = new THREE.LatheGeometry([[17, -1.6], [30, -2.6], [radius * 0.7, -step * 0.45], [radius * 0.955, -step * 0.5], [radius * 0.99, -step * 0.42], [radius, -step * 0.2], [radius, step * 0.2], [radius * 0.99, step * 0.42], [radius * 0.955, step * 0.5], [radius * 0.7, step * 0.45], [30, 2.6], [17, 1.6]].map(([r, y]) => new THREE.Vector2(r, y)), 72);
     const at = sheet.attributes.position;
     const color = new Float32Array(at.count * 3);
     for (let i = 0; i < at.count; i++) {
       const [a, r] = [Math.atan2(at.getX(i), at.getZ(i)), Math.hypot(at.getX(i), at.getZ(i))];
       const out = (r - 17) / (radius - 17);
       const pleat = Math.sin(a * 18 + n * 1.7) * 0.6 + Math.sin(a * 31 + n) * 0.4; // 布のひだと、ほつれた縁
-      const k = 1 + pleat * 0.018 * out;
+      const k = 1 + (Math.sin(a * 47 + n * 5) * Math.sin(a * 29 + n)) * 0.012 * out ** 4;
       at.setXYZ(i, at.getX(i) * k, at.getY(i) + pleat * 1.3 * (1 - out) * out * 4, at.getZ(i) * k);
       const side = Math.abs(at.getY(i)) / (step / 2);
-      tint.setScalar(0.9 + pleat * 0.1 - 0.22 * smooth(side - 0.35) * out);
+      tint.setScalar(0.94 + pleat * 0.06 * (1 - out ** 4) - 0.12 * smooth((side - 0.8) * 4) * out);
       color.set([tint.r, tint.g, tint.b * 0.97], i * 3);
     }
     sheet.setAttribute('color', new THREE.BufferAttribute(color, 3));
     sheet.computeVertexNormals();
     spin.add(new THREE.Mesh(sheet.rotateZ(Math.PI / 2).translate(x, 0, 0).scale(MM, MM, MM), cotton));
   }
+  // 縁からほつれた糸
+  const threads = [];
+  for (let i = 0; i < 420; i++) {
+    const [a, r, x] = [Math.random() * Math.PI * 2, radius * (1.01 + Math.random() * 0.055), (Math.random() - 0.5) * wide * 1.02];
+    const b = a + (Math.random() - 0.5) * 0.06;
+    threads.push(x, Math.cos(a) * radius * 0.98, Math.sin(a) * radius * 0.98, x + (Math.random() - 0.5) * 3, Math.cos(b) * r, Math.sin(b) * r);
+  }
+  const fringe = new THREE.BufferGeometry();
+  fringe.setAttribute('position', new THREE.Float32BufferAttribute(threads.map((v) => v * MM), 3));
+  spin.add(new THREE.LineSegments(fringe, new THREE.LineBasicMaterial({ color: '#e6dfcd', transparent: true, opacity: 0.75 })));
   const steel = new THREE.MeshStandardMaterial({ color: '#c5cad2', metalness: 0.9, roughness: 0.28 });
   const add = (geometry) => spin.add(new THREE.Mesh(geometry.rotateZ(Math.PI / 2).scale(MM, MM, MM), steel));
   add(new THREE.CylinderGeometry(8, 8, wide + 46, 20)); // 軸

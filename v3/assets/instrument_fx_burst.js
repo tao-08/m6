@@ -138,7 +138,7 @@ export default {
       const [x, y] = lap(0.36 + k * 1.02); // 右下から1周し、少し重ねる
       const [dx, dy] = [x - centre[0], y - centre[1]];
       const far = Math.hypot(dx, dy) || 1;
-      return { x, y, side: [dx / far * 0.42, dy / far * 0.42] }; // 外から斜めに吹く
+      return { x, y, side: [dx / far * 0.2, dy / far * 0.42] }; // 外から斜めに吹く
     };
     const spans = [[0, CENTRE], [CENTRE, MIDDLE], [MIDDLE, RIM]];
     const size = [[70, 58], [56, 56], [54, 54]];
@@ -152,6 +152,7 @@ export default {
           const steps = 8;
           for (let i = 1; i <= steps; i++) {
             const k = within(past + (t - past) * i / steps, start + 60, stop - 90);
+            if (k <= 0 || k >= 1) continue;
             const { x, y } = aimAt(stage, k);
             film.add(stage, x, y, size[stage].map((v) => v * MM), Math.min(0.5, (t - past) / steps / 26), { soft: true });
           }
@@ -166,7 +167,7 @@ export default {
         tool.lookAt(fx.props.localToWorld(mouth.clone().add(back)));
         const change = Math.min(smooth((t - start) / 110), smooth((stop - t) / 90)); // 色を替える間は引っ込める
         tool.scale.setScalar(Math.max(0.001, change));
-        tool.visible = t < RIM;
+        tool.visible = t < RIM && change > 0.25;
         paint.color.copy(paints[stage]);
         const firing = change > 0.9;
         if (firing) {
