@@ -306,6 +306,17 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
 count++;
 console.log('  ok   ヘッドのバインディングは胴と別に付け外しでき、前に保存した楽器は変わらない');
 
+// テールピースの「標準」: 選べる番号だけを並べ、最初に付いているものを必ず含む
+const { STANDARD_BRIDGES } = await import('../assets/face_instrument_meta.js');
+FaceParts.BRIDGES.forEach((bridges, shape) => {
+  if (FaceParts.HIDDEN_SHAPES.gtShape.includes(shape) || shape === 10) return;
+  const list = STANDARD_BRIDGES[shape];
+  assert.ok(list?.every((v) => bridges.includes(v)), `gtShape ${shape}: 標準のブリッジに、選べない番号がある`);
+  assert.ok(list.includes(FaceParts.SHAPE_DEFAULTS.gt[shape].Arm), `gtShape ${shape}: 最初のブリッジが標準に無い`);
+});
+count++;
+console.log('  ok   テールピースの標準は、選べるものだけで、最初に付くものを含む');
+
 // インレイ: どの形でも、形と色を別に選べる
 const { INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, INSTRUMENT_COLOR_ORDER, INSTRUMENT_COLOR_NAMES } = await import('../assets/face_instrument_meta.js');
 for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {

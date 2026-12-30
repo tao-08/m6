@@ -15,7 +15,7 @@ import {
   INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
   METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
   BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES, SHAPE_FAMILIES, familyOf, stringPairOf,
-  instrumentColorSwatches, instrumentColorOrder,
+  instrumentColorSwatches, instrumentColorOrder, STANDARD_BRIDGES,
 } from './face_instrument_meta.js';
 
 const FaceParts = window.FaceParts;
@@ -1064,17 +1064,17 @@ const bridgeFocus = (i) => {
   return ['bridge', [14, 15, 17].includes(i) ? 0.16 : 0.12, i === 15 ? -0.03 : -0.012];
 };
 
-/** 弦を留める部品のタブ。胴の後ろに別に付くものと、駒と一体か定番のものに分けて並べる。選べるのは全体で1つ */
+/** 弦を留める部品のタブ。そのモデルに実際にあるものと、ほかに分けて並べる。選べるのは全体で1つ */
 function tailSections() {
   const shape = parts.gtShape;
   const all = allowed('gtArm') ? FaceParts.BRIDGES[shape] : [];
-  const apart = (i) => i === 1 || i === 10 || i >= 12 || (i === 0 && [12, 16, 17, 18, 19].includes(shape));
+  const standard = STANDARD_BRIDGES[shape].filter((i) => all.includes(i));
   const names = bridgeNames(shape);
   const group = (title, list) => (list.length ? [optionGroup(title, 'gtArm', names, bridgeFocus, list)] : []);
   return [
     swatchGroup('テールピースの色', 'gtTail', [METALS[parts.gtMetal][0], ...METALS.map((m) => m[0])], ['パーツと同じ', ...METALS.map((m) => m[1])]),
-    ...group('テールピース', all.filter(apart)),
-    ...group('ブリッジ', all.filter((i) => !apart(i))),
+    ...group('標準', standard),
+    ...group('その他', all.filter((i) => !standard.includes(i))),
   ];
 }
 
