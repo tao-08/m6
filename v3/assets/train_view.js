@@ -14,7 +14,7 @@ const trainView = (g, LINE) => {
   const SKY = [200, 226, 244];
   const [TUNNEL_IN, TUNNEL_OUT] = LINE.tunnel || [Infinity, Infinity];
   // [動画の秒, 新宿からの m]。駅とトンネルを目印に、間は比例で割る
-  const MARKS = LINE.start || back ? [[0, 0], [9000, 9000]] : [[0, 0], [36, 700], [102, 1700], [136, 2400], [170, 3040], [196, 3420], [226, 3700], [260, 4200]];
+  const MARKS = LINE.start || LINE.back ? [[0, 0], [9000, 9000]] : [[0, 0], [36, 700], [102, 1700], [136, 2400], [170, 3040], [196, 3420], [226, 3700], [260, 4200]];
   const at = (sec) => {
     const i = Math.max(1, MARKS.findIndex(([t]) => t >= sec));
     const [[t1, s1], [t2, s2]] = [MARKS[i - 1], MARKS[i]];
@@ -269,12 +269,13 @@ const trainView = (g, LINE) => {
         circle(fog('#e8c09a', at), sx, sy, px(0.2, at));
       }
     }
-    const zs = from + (to - from) * 0.7 - pos;
-    if (zs > 3 && zs < FAR) {
-      const x = edge + side * 2;
-      box('#fff', x, 2, zs, 3, 1.1);
-      box('#f07c24', x, 2, zs, 3, 0.2);
-      textAt(name, x, 2.65, zs, 0.62, '#14131a');
+    for (let s = to - 30; s > from + 15; s -= 36) { // 屋根からつった駅名標。線路と平行なので、板の面だけ
+      const z = s - pos;
+      const x = edge + side * 2.4;
+      wall('#2b2c2e', x, 3.44, 4.17, z - 0.06, z + 2.76);
+      wall('#f8f9f6', x, 3.5, 4.11, z, z + 2.7);
+      wall('#008c45', x, 3.66, 3.8, z, z + 2.7);
+      wall(back ? '#ffd400' : '#f15a22', x, 3.66, 3.8, z + 1.28, z + 1.42);
     }
   }
 

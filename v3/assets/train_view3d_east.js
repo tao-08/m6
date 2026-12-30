@@ -131,7 +131,7 @@ const trainEast = (() => {
 
   /** 線路・柱・ホームなど、線路に沿うものを lo〜hi m に作る道具。四ツ谷から先の景色はどれもこれで作る */
   const tools = (k, lo, hi) => {
-    const { GROUND, FLOOR, at, box, ribbon, tube, quad, card, wire, rgb, mul, rand, val, level, deck, gate, lamp, guard, barrier, tip } = k;
+    const { GROUND, FLOOR, at, box, ribbon, tube, quad, card, wire, rgb, mul, rand, val, level, deck, gate, lamp, guard, barrier, tip, hung } = k;
     const on = (a, b) => b > lo && a < hi;
     const rib = (layer, a, b, p, q, c, o) => { if (on(a, b)) ribbon(layer, Math.max(a, lo), Math.min(b, hi), p, q, c, o); };
     const each = (a, b, step, fn) => { for (let q = a, i = 0; q < b; q += step, i++) if (q >= lo && q < hi) fn(q, i); };
@@ -216,8 +216,9 @@ const trainEast = (() => {
 
     /** 線路に沿うホーム。a・b は端の x の関数。gates は a 側と b 側のホームドア（形と線の色）
      *   use は電車が停まる範囲。その外は端として、黄色い線・人・ホームドアを置かずに柵で仕切る
+     *   lines は駅名標の a 側と b 側の面。[線, その側の電車が東へ進むなら 1、西なら -1]
      *   walk は電車が停まらない通路（飯田橋の旧ホーム）。両側を柵でふさぎ、人は真ん中を歩く */
-    const stand = (name, s0, s1, a, b, { roof = [s0 + 10, s1 - 8], gates = [], post = '#8b9691', people = 0.6, y = 4.6, face = 1, use = [s0 + 4, s1 - 4], walk = null } = {}) => {
+    const stand = (name, s0, s1, a, b, { roof = [s0 + 10, s1 - 8], gates = [], post = '#8b9691', people = 0.6, y = 4.6, lines = [['JB', 1], ['JB', -1]], use = [s0 + 4, s1 - 4], walk = null } = {}) => {
       if (!on(s0, s1)) return;
       const mid = (q) => (a(q) + b(q)) / 2;
       const [u0, u1] = use;
@@ -247,7 +248,7 @@ const trainEast = (() => {
       for (const f of [(q) => a(q) - 0.5, (q) => b(q) + 0.5]) rib('flat', roof[0], roof[1], (q) => [f(q), y - 0.05], (q) => [f(q), y + 0.5], rgb('#d4d8d6'));
       gates.forEach((g, i) => { if (g) gate(u0, u1, i ? b : a, i ? -1 : 1, ...g); });
       each(u0 + 6, u1 - 6, 6.5 / people, (q, i) => card(`man${(i * 3 + 1) % 8}`, q + rand(q) * 3, mix(a(q), b(q), 0.3 + rand(q + 1) * 0.5), FLOOR, 0.62, 1.66, 0.95));
-      for (const q of [u0 + 16, u0 + (u1 - u0) * 0.55, u1 - 22]) if (q >= lo && q < hi) card(`st${name}`, q, mix(a(q), b(q), face > 0 ? 0.68 : 0.32), FLOOR + 1.75, 2.4, 0.82);
+      each(roof[0] + 1 + 8 + 2.8, roof[1] - 6, 40, (q) => { if (q > u0 && q + 3 < u1) hung(name, q, mid(q), y - 0.02, lines); }); // 柱と柱の間
     };
     const between = (f, d) => (q) => f(q) + d;
     return { on, rib, each, zero, land, track, NONE, cross, hang, arch, truss, slab, under, stand, between };
@@ -538,8 +539,8 @@ const trainEast = (() => {
 
     // ---- 水道橋。左は各駅停車の駅で、手前は骨組み、奥は明るい板壁 ----
     if (on(6500, 6760)) zero(() => {
-      stand('水道橋', 6521, 6743, (q) => W(q) + 1.62, () => -3.4, { roof: [6522, 6742], gates: [['old']], people: 0.3 });
-      stand('水道橋', 6521, 6743, (q) => E(q) - 7, (q) => E(q) - 1.62, { roof: [6522, 6742], gates: [null, ['old']], people: 0.5 });
+      stand('水道橋', 6521, 6743, (q) => W(q) + 1.62, () => -3.4, { roof: [6522, 6742], gates: [['old']], people: 0.3, lines: [['JB', -1], ['JB', -1]] });
+      stand('水道橋', 6521, 6743, (q) => E(q) - 7, (q) => E(q) - 1.62, { roof: [6522, 6742], gates: [null, ['old']], people: 0.5, lines: [['JB', 1], ['JB', 1]] });
       const x = -3.1;
       rib('panel', 6548, 6640, [x, 0.3], [x, 5.2], rgb('#b9b6a8'), { ul: 6 });
       rib('panel', 6640, 6744, [x, 0.1], [x, 5.5], rgb('#dcdcd3'), { ul: 9 });
@@ -639,8 +640,8 @@ const trainEast = (() => {
       const S = LINE.stop;
       deck(Math.max(lo, 7604), Math.min(hi, 7626), edge, (q) => mix(3.6, inner(q), (q - 7604) / 22), 0.95, true);
       guard(Math.max(lo, 7604.3), 7626, () => 1.92);
-      stand('御茶ノ水', 7626, 7833, edge, inner, { roof: [7612, 7822], gates: [['slit', RAPID], ['old']], people: 1.5, y: 4.7, post: '#d7d2c2' });
-      stand('御茶ノ水', 7626, 7833, (q) => W(q) + 1.62, (q) => R(q) - 1.62, { roof: [7630, 7800], gates: [['old'], ['slit', RAPID]], people: 0.8, y: 4.7 });
+      stand('御茶ノ水', 7626, 7833, edge, inner, { roof: [7612, 7822], gates: [['slit', RAPID], ['old']], people: 1.5, y: 4.7, post: '#d7d2c2', lines: [['JC', 1], ['JB', 1]] });
+      stand('御茶ノ水', 7626, 7833, (q) => W(q) + 1.62, (q) => R(q) - 1.62, { roof: [7630, 7800], gates: [['old'], ['slit', RAPID]], people: 0.8, y: 4.7, lines: [['JB', -1], ['JC', -1]] });
       rib('concrete', 7590, 7836, (q) => [R(q) + 2.9, GROUND], (q) => [R(q) + 2.9, 6.4], rgb('#8f8b81'), { ul: 9 });
       // 線路とホームをおおう人工地盤と、その上の黒い駅ビル（2025 年に全面開業）
       const [ga, gb] = [7598, 7742];

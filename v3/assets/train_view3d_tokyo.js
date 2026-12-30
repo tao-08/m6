@@ -383,9 +383,9 @@ const trainTokyo = (() => {
       const gates = [['old'], ['old']];
       const cream = '#cfc9b4';
       // 5・6 番線。ホームドアはまだない（2028 年度末までの予定）
-      stand('神田', 8788, 9037, between(NONE, 1.62), between(R, -1.62), { roof: [8796, 9016], people: 1.1, post: cream, use: [8816, KANDA + 4] });
-      stand('神田', 8846, 9058, between(Y1, 1.62), between(K1, -1.62), { roof: [8850, 9050], gates, people: 0.4, post: cream, use: [8850, 9054] });
-      stand('神田', 8790, 9002, between(K2, 1.62), between(Y2, -1.62), { roof: [8796, 8996], gates, people: 0.3, post: cream, use: [8794, 8998] });
+      stand('神田', 8788, 9037, between(NONE, 1.62), between(R, -1.62), { roof: [8796, 9016], people: 1.1, post: cream, use: [8816, KANDA + 4], lines: [['JC', 1], ['JC', -1]] });
+      stand('神田', 8846, 9058, between(Y1, 1.62), between(K1, -1.62), { roof: [8850, 9050], gates, people: 0.4, post: cream, use: [8850, 9054], lines: [['JY', 1], ['JK', 1]] });
+      stand('神田', 8790, 9002, between(K2, 1.62), between(Y2, -1.62), { roof: [8796, 8996], gates, people: 0.3, post: cream, use: [8794, 8998], lines: [['JK', -1], ['JY', -1]] });
       each(8800, 9012, 24, (q) => { for (let i = 0; i < 6; i++) box('fine', q - 0.02, q, 3.4, 4.1, 3.2 + i * 0.13, 3.33 + i * 0.13, i % 2 ? '#d8472f' : '#f4f2ea', { skip: 'tuB' }); }); // 柱の赤と白の札
       // ホームの先の、灰色の鉄骨の囲い
       const [a, b] = [KANDA + 5, 9042];
@@ -437,7 +437,7 @@ const trainTokyo = (() => {
     if (on(9900, 10400)) zero(() => {
       const [s0, s1] = [10022, 10272];
       const [a, b] = [(q) => T2(q) + 1.62, () => -1.62];
-      stand('東京', s0, s1, a, b, { roof: [s0 + 4, s1 - 4], people: 1.6, y: 4.9, post: '#b9bcb6', use: [s0 + 8, TOKYO + 6], face: -1 });
+      stand('東京', s0, s1, a, b, { roof: [s0 + 4, s1 - 4], people: 1.6, y: 4.9, post: '#b9bcb6', use: [s0 + 8, TOKYO + 6], lines: [['JC', -1], ['JC', -1]] });
       // 線路の上まで張り出す、丸みのある黒っぽい屋根。縁に灯りの列
       const bulge = (d, y) => (q) => [b(q) + d, y];
       const hull = [[-2.4, 4.6], [-1, 4.7], [0.2, 5.1], [0.9, 5.8], [1, 6.5]];

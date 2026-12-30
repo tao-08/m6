@@ -75,6 +75,26 @@ short.notch = -8;
 while (short.v > 0) step(short, 0.02);
 assert.strictEqual(short.done, null);
 
+// 次に通過する駅は、過ぎたら次へ移り、停車駅の前ではなくなる
+const { nextPass } = require('../assets/train.js');
+assert.strictEqual(nextPass(0)[0], '代々木');
+assert.strictEqual(nextPass(700)[0], '千駄ヶ谷');
+assert.strictEqual(nextPass(2400), undefined);
+
+// 駅名標。停まる駅と通過する駅は、路線の並びのとなりの駅まで名前と番号がある
+const sign = require('../assets/train_view3d_sign.js');
+LINES.forEach((l) => l.legs.forEach((leg) => {
+  const line = l.back ? 'JB' : 'JC';
+  const spots = [[leg.from, line], [leg.to, line], ...leg.passing.map(([n]) => [n, 'JB'])];
+  spots.forEach(([name, code]) => {
+    const near = sign.around(name, code);
+    assert(near, `${name} が ${code} の並びにある`);
+    near.filter(Boolean).forEach(([n]) => assert(sign.STATIONS[n], `${n} の読み`));
+  });
+}));
+assert.deepStrictEqual(sign.around('四ツ谷', 'JC').map(([n]) => n), ['新宿', '四ツ谷', '御茶ノ水']);
+assert.deepStrictEqual(sign.around('千駄ヶ谷', 'JB').map(([n]) => n), ['代々木', '千駄ケ谷', '信濃町']);
+
 // 停止位置の目盛り: 停止線は近づくほど ◀ に寄り、目盛りは広がる
 const { gaugeScale, GAUGE_M } = require('../assets/train.js');
 let prev = { offset: Infinity, px: 0 };
@@ -100,5 +120,13 @@ const env = {
   ResizeObserver: class { constructor(cb) { cb(); } observe() {} },
 };
 new Function(...Object.keys(env), fs.readFileSync(`${__dirname}/../assets/train.js`, 'utf8'))(...Object.values(env));
+
+// 立体で描けない端末の平面の眺めも、どの区間でも作れて描ける
+const flat = new Function('g', 'LINE', `${fs.readFileSync(`${__dirname}/../assets/train_view.js`, 'utf8')}; return trainView(g, LINE);`);
+LINES.forEach((l) => l.legs.forEach((leg) => {
+  const v = flat(fake(), leg);
+  v.size(640, 400);
+  [leg.start, (leg.start + leg.stop) / 2, leg.stop - 60].forEach((pos) => v.draw(pos, 36000));
+}));
 
 console.log('ok', JSON.stringify(good));

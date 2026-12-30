@@ -28,7 +28,8 @@ render_header('電車シミュレーター', 'tools');
     <div class="train-stage">
         <canvas data-view data-three="<?= asset_url('assets/toon/vendor/three.module.js') ?>" role="img" aria-label="運転席からの眺め"></canvas>
         <div class="train-hud train-hud--time">
-            <span class="train-station"><?= icon('flag') ?><span data-station></span></span>
+            <span class="train-station"><small>停車</small><b data-station></b></span>
+            <span class="train-station train-station--by" data-by hidden><small>通過</small><b data-by-name></b><i data-by-dist></i></span>
             <b data-clock aria-label="現在の時刻"></b>
             <span data-due aria-label="到着の時刻"></span>
         </div>
@@ -103,6 +104,7 @@ render_header('電車シミュレーター', 'tools');
 </div>
 <script src="<?= asset_url('assets/game_end.js') ?>" defer></script>
 <script src="<?= asset_url('assets/train_view.js') ?>" defer></script>
+<script src="<?= asset_url('assets/train_view3d_sign.js') ?>" defer></script>
 <script src="<?= asset_url('assets/train_view3d_east.js') ?>" defer></script>
 <script src="<?= asset_url('assets/train_view3d_local.js') ?>" defer></script>
 <script src="<?= asset_url('assets/train_view3d_tokyo.js') ?>" defer></script>
