@@ -18,7 +18,7 @@ import { inlayOf, fretMarks, sideDots, SEAM_DOTS } from './guitar_inlay.js';
 import { neckHoles } from './guitar_neck_holes.js';
 import { jackWell, cupJack, longJack, plateJack, sideJack, faceJack, socket } from './guitar_jack.js';
 import { clearKnob, realKnob, knurledKnob, shapedKnob, printedKnob, flutedKnob, rimmedKnob } from './guitar_knob.js';
-import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, ACTIONS, NECK_SINK, BOARD_RISE, DEEP_POCKET, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, depthAt, boardEnd, boardPlate, fretWire } from './guitar_neck.js';
+import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, ACTIONS, NECK_SINK, boardRise, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, depthAt, boardEnd, boardPlate, fretWire } from './guitar_neck.js';
 import { BURSTS, burstOf, COLORS, METALS, finishOf, isOil, oilTint, STAINS, LP_BACKS, PICKGUARDS, WOOD_HEX, MAPLE, burstMix, FIGURES, noise2, stainAt, DARK, TORTOISE, TORTOISE_PLAIN, GOLD_GUARD, PEARL, CLEAR_GUARD, tortoise, pearl, AURORA, aurora, marble, METAL, MARBLES, ROSE } from './guitar_paint.js';
 import { earTab, PICKUP_BASE_NONE, BASS_PICKUP_HIGH, bassPlaces, replacedPickups, pickupPlaces, pickupSlots, pickupBase, BASS_SLOTS, pickupSpot, PICKUP_BLACK_HUM, PICKUP_HUM_SHAPES, PICKUP_RINGS, PICKUP_SIZES, pickupScrewSpots, drawBassPickup, filterTron, tronBase, drawTrbxPickup, rickPickup, coveredPickup, magnet, openCoils, pickupRing, coveredHum, earedCover, drawPickup, moat, openPlate, poleHole, lid } from './guitar_pickup.js';
 import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, THICK_BOTTOM, PICKUPS_ON_GUARD, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, HEAD_BLEND, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, LP_BOARD_DEEP, NECK_THICK, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, NECK_BODY, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_ROLL, BOARD_CORNER, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, BOARD_KINDS, MAHOGANY_KIND, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
@@ -1203,7 +1203,8 @@ function stringed(p, bass, detail = 1) {
   let strung = null;
   const strings5 = body.strings === 5;
   const mm = real ? span / (bass ? 864 : 648) : MM;
-  const sink = !p.real || detail < 3 || !paths ? 0 : real && DEEP_POCKET[pre].includes(p[`${pre}Shape`]) ? 0.015 - BOARD_RISE * mm : NECK_SINK;
+  const rise = real ? boardRise(pre, p[`${pre}Shape`]) : null;
+  const sink = !p.real || detail < 3 || !paths ? 0 : rise ? 0.015 - rise * mm : NECK_SINK;
   if (detail > 2 && paths) {
     // 弦ごとに、ナットと12フレットの所の弦高（ACTIONS）を通るまっすぐな線を引き、駒の高さを決める。太い弦ほど高い
     const [thick, thin, nutThick, nutThin] = ACTIONS[bass ? 'bass' : p.gtShape === FaceParts.ACOUSTIC ? 'acoustic' : 'electric'];
