@@ -3,7 +3,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import { darker, PI, box, V } from './face_shapes.js';
 import { circle } from './guitar_geometry.js';
 import { METAL } from './guitar_paint.js';
-import { MM, LENS, LENS_BOX } from './guitar_rules.js';
+import { MM, LENS, CUT, LENS_BOX } from './guitar_rules.js';
 import { strokes, lettering } from './guitar_knob_print.js';
 
 /** リアルのつまみ。断面 [半径の倍率, 高さ] を回して作る。z = 底の高さ */
@@ -259,8 +259,18 @@ export function clearKnob(b, { x, y, z, paint, turn = 0, lefty }) {
   const { base, top, tall, soft } = LENS;
   const line = [[base, 0], [top, tall - soft], [top - soft * 0.3, tall - soft * 0.3], [top - soft, tall], [0, tall]];
   const g = lathed(line, 64);
+  addLens(b, g, { x, y, z, turn, lefty, finish: `lens:${paint}` });
+}
+function addLens(b, g, { x, y, z, turn, lefty, finish }) {
   const { position, normal } = g.attributes;
   const spots = Array.from({ length: position.count }, (_, i) => new THREE.Color().setRGB(...[0, 1, 2].map((k) => position.getComponent(i, k) / MM / LENS_BOX + (k < 2 ? 0.5 : 0))));
   for (let i = 0; i < normal.count; i++) normal.setXYZ(i, Math.cos(PI / 2 + turn), Math.sin(PI / 2 + turn), lefty ? 0.5 : 0);
-  b.add(g.translate(x, y, z), '#050506', { finish: `lens:${paint}`, vertex: (i) => spots[i] });
+  b.add(g.translate(x, y, z), '#050506', { finish, vertex: (i) => spots[i] });
+}
+/** 角ばった透明のノブ（12面）。under = ノブの下の色 #rrggbb。透き通っているので、胴やピックガードの色が見える。描き方は instrument_cut.js */
+export function cutKnob(b, { x, y, z, turn = 0, lefty, under = '#8c8a86' }) {
+  const { base, waist, top, bend, tall, soft } = CUT;
+  const line = [[base, 0], [waist, bend], [top, tall - soft], [top - soft, tall], [0, tall]].map(([r, h]) => new THREE.Vector2(r * MM, h * MM));
+  const g = new THREE.LatheGeometry(line, 12).rotateX(PI / 2).rotateZ(turn + PI / 12); // 数字の向きに面の中央を合わせる
+  addLens(b, g, { x, y, z, turn, lefty, finish: `lens:cut${under}` });
 }
