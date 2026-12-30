@@ -37,10 +37,10 @@ export function inlayOf(p, pre, curves, skins) {
   const last = Math.max(...(own?.at || [curves?.frets ? curves.frets - 1 : 21]));
   const full = shape === 'fin' && own?.full; // 指板の幅いっぱいの三角（リッケンバッカー）
   const at = shape === 'bird' ? BIRD_FRETS.filter((n) => n <= last) : own?.shape === shape ? own.at : [1, 3, 5, 7, 9, 12, 15, 17, 19, 21].filter((n) => n <= last && (n > 1 || EDGE_INLAYS.includes(shape)));
-  return { shape: full ? 'triangle' : shape, at, color: color === 0 && own?.color !== INLAY_COLORS[1] && own?.color || INLAY_COLORS[color], finish: skins && INLAY_PEARLS[color] ? `guard:${INLAY_PEARLS[color]}` : skins && color === 5 ? 'metal' : undefined };
+  return { shape: full ? 'triangle' : shape, at, color: color === 0 && own?.color !== INLAY_COLORS[1] && own?.color || INLAY_COLORS[color], dots: shape === 'dot' && own?.dots, finish: skins && INLAY_PEARLS[color] ? `guard:${INLAY_PEARLS[color]}` : skins && color === 5 ? 'metal' : undefined };
 }
 /** 指板のインレイ。実際のフレットの並びの割合で置く */
-export function fretMarks(target, c, { shape, at, color, finish }, { top, length, front, width, dot = 0.0055, half = () => width / 2 - 0.002 }) { // half(y) = 指板の幅の半分
+export function fretMarks(target, c, { shape, at, color, finish, dots }, { top, length, front, width, dot = 0.0055, half = () => width / 2 - 0.002 }) { // half(y) = 指板の幅の半分
   const b = { add: (g, hex) => target.add(g, hex, finish && { finish }) };
   const reach = fretAt(c?.frets || 22);
   const place = (n) => top - length * fretAt(n) / reach;
@@ -53,8 +53,10 @@ export function fretMarks(target, c, { shape, at, color, finish }, { top, length
       const s = Math.min(half(y) * 2 * 0.0047, gap * 0.8 / bird.long);
       b.add(flat(new THREE.Shape(bird.points.map(([along, across]) => new THREE.Vector2(across * s, y + along * s))), z), color);
     } else if (shape === 'thumb') b.add(new THREE.CircleGeometry(Math.min(gap * 0.36, width * 0.2), 10, -Math.PI / 2, Math.PI).translate(-half(y), y, z), color); // 低い弦の側の縁の半円
-    else if (shape === 'dot') for (const x of n % 12 ? [0] : [-width * 0.22, width * 0.22]) b.add(circle(dot, x, y, z, 10), color);
-    else if (shape === 'triangle') { // 指板の端から端まで。胴に近いフレットに沿い、高い弦の側へ細くなる
+    else if (shape === 'dot') {
+      if (dots) for (const x of n % 12 ? dots.slice(0, 1) : dots) b.add(circle(dot * 0.6, x * half(y) * 2, y, z, 10), color); // 低い弦の側へ寄った小さい点
+      else for (const x of n % 12 ? [0] : [-width * 0.22, width * 0.22]) b.add(circle(dot, x, y, z, 10), color);
+    } else if (shape === 'triangle') { // 指板の端から端まで。胴に近いフレットに沿い、高い弦の側へ細くなる
       const [low, side] = [y - gap / 2 + 0.0014, half(y) - 0.0006];
       const [thick, slim] = [Math.min(gap - 0.0036, 0.006 + gap * 0.5), 0.0024 + gap * 0.1];
       b.add(flat(new THREE.Shape([[-side, low], [side, low], [side, low + slim], [-side, low + thick]].map(([x, yy]) => new THREE.Vector2(x, yy))), z), color);

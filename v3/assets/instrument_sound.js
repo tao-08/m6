@@ -36,7 +36,7 @@ export const isAcoustic = (p, pre) => pre === 'gt' && p.gtShape === FaceParts.AC
 // ボディの木。並びは gtShape・baShape（5弦は4弦と同じ）。アコースティックは横と裏
 const STANDARD_BODY = {
   gt: ['alder', 'ash', 'mahogany', 'alder', 'alder', 'maple', 'mahogany', 'mahogany', 'mahogany', 'mahogany', 'rosewood', 'mahogany', 'maple', 'basswood', 'alder', 'alder', 'maple', 'maple', 'maple', 'maple', 'basswood', 'mahogany', 'mahogany', 'maple', 'maple'],
-  ba: ['alder', 'alder', 'ash', 'maple', 'alder', 'alder', 'mahogany', 'alder', null, null, null, null, 'maple', 'maple'],
+  ba: ['alder', 'alder', 'ash', 'maple', 'alder', 'alder', 'alder', 'alder', null, null, null, null, 'maple', 'maple'],
 };
 const MAHOGANY_NECKS = [LES_PAUL, ES_335, 6, 7, 8, 9, FaceParts.ACOUSTIC, 11, ...SPECIALS]; // gtShape
 const NECK_WOODS = { 1: 'maple', 2: 'maple', 3: 'mahogany', 4: 'walnut', 5: 'rosewood', 6: 'mahogany', 7: 'mahogany', 9: 'maple', 10: 'roasted' }; // gtWood・baWood の番号。黒・ボディと同じは、形の標準
