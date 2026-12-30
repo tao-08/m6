@@ -9,6 +9,7 @@
 import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
+import { NECK_KIND, NECK_KINDS, BOARD_KINDS, woodCuts } from './guitar_rules.js';
 import { buildInstrument } from './instrument_build.js';
 import { createStickers, SIZE } from './instrument_stickers.js';
 import {
@@ -275,11 +276,13 @@ function grainThumb(key, val, depth = parts[`${key}Depth`]) {
   return thumbImg(`grain:${val}:${depth}:${color.getHexString()}`, () => drawGrain(val, depth, color));
 }
 
-function drawGrain(val, depth, color) {
+const drawGrain = (val, depth, color) => drawFinish(`body:${val}-${depth}-0`, color);
+
+function drawFinish(finish, color) {
   const geometry = new THREE.PlaneGeometry(0.2, 0.2);
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(Array(4).fill(color.toArray()).flat(), 3));
   geometry.addGroup(0, 6, 0);
-  geometry.userData.finishes = [`body:${val}-${depth}-0`];
+  geometry.userData.finishes = [finish];
   const board = new THREE.Mesh(geometry);
   realLook.dress(board);
   const scene = new THREE.Scene().add(board);
@@ -460,15 +463,21 @@ function randomize() {
 let favorites = favBtn ? JSON.parse(root.dataset.favorites) : [];
 let favBusy = false;
 
+/** 標準のときは保存しない項目と、その値（lib/instrument_favorite.php と同じ） */
+const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain']
+  .filter((name) => FaceParts.FIELDS[kind + name]).map((name) => [kind + name, FaceParts.FIELDS[kind + name][2]]));
+
 /** 今の楽器の組み合わせ（保存する形） */
 function currentCombo() {
   const combo = Object.fromEntries(Object.keys(FaceParts.FIELDS).filter((k) => k.startsWith(instrument)).map((k) => [k, parts[k]]));
+  for (const [key, value] of Object.entries(optionalDefaults(instrument))) if (combo[key] === value) delete combo[key];
   if (lefty[instrument]) combo.lefty = 1; // 右利きでは付けない（前に保存した分と同じ形のまま）
   return combo;
 }
 
 const sameCombo = (fav, combo) => fav.kind === instrument && Boolean(fav.parts.lefty) === Boolean(combo.lefty)
-  && Object.keys(combo).every((k) => fav.parts[k] === combo[k]);
+  && Object.keys(combo).every((k) => fav.parts[k] === combo[k])
+  && Object.entries(optionalDefaults(instrument)).every(([k, v]) => (fav.parts[k] ?? v) === (combo[k] ?? v));
 
 const favKey = (fav) => JSON.stringify([fav.kind, fav.parts]);
 
@@ -527,7 +536,7 @@ function applyFavorite(fav) {
   // 保存の無い登録（stickers が無い）は、今貼ってあるものを残す
   if (instrument !== 'kb' && fav.stickers) stickers?.load(instrument, fav.stickers);
   if (instrument !== 'kb') lefty[instrument] = Boolean(fav.parts.lefty);
-  parts = FaceParts.normalize({ ...parts, ...fav.parts });
+  parts = FaceParts.normalize({ ...parts, ...optionalDefaults(fav.kind), ...fav.parts });
   renderTabs();
   rebuildMesh();
   renderPanel();
@@ -1036,17 +1045,31 @@ function depthGroup(pre) {
   return group;
 }
 
+/** ネックと指板の木目の濃さ。なし と3段階 */
+function woodDepthGroup(title, key, kind, color, cut) {
+  const group = thumbGroup(title, key, ['なし', ...GRAIN_DEPTH_NAMES], (i) => {
+    const finish = i ? `wood:${kind}-${i - 1}-0-0-0-0-${cut}` : 'wood';
+    return thumbImg(`wood:${finish}:${color.getHexString()}`, () => drawFinish(finish, color));
+  });
+  group.classList.add('isim-small');
+  return group;
+}
+
 const noHead = (pre) => pre === 'gt' && Items.isHeadless(parts.gtShape);
 function neckSections(pre) {
   const backToo = pre === 'gt' && parts.gtShape === 2; // レスポールは胴の裏も同じ色
   const standard = Items.neckColor({ ...parts, real: true, [`${pre}Wood`]: 0 }, pre === 'ba');
   const necks = neckChoices(FaceParts, parts[`${pre}Wood`], standard, backToo, parts[`${pre}Color`]);
   const heads = headChoices(FaceParts, parts, pre, Items.neckColor({ ...parts, real: true }, pre === 'ba'));
+  const cuts = woodCuts(parts, pre);
+  const neckHex = Items.neckColor({ ...parts, real: true }, pre === 'ba');
   return [
     swatchGroup('指板', `${pre}Neck`, NECK_SWATCHES, NECK_NAMES, NECK_ORDER),
+    woodDepthGroup('指板の木目', `${pre}BoardGrain`, BOARD_KINDS[parts[`${pre}Neck`]] ?? NECK_KIND, new THREE.Color(FaceParts.BOARD_COLORS[parts[`${pre}Neck`]]), cuts.board),
     optionGroup('インレイ', `${pre}Inlay`, INLAY_NAMES, ['neck', 0.075]),
     ...(parts[`${pre}Inlay`] ? [swatchGroup('インレイの色', `${pre}InlayColor`, INLAY_SWATCHES, INLAY_COLOR_NAMES)] : []),
     swatchGroup(backToo ? 'ネック・ボディ裏' : 'ネック', `${pre}Wood`, necks.list, necks.names, necks.order),
+    woodDepthGroup('ネックの木目', `${pre}NeckGrain`, NECK_KINDS[neckHex] || NECK_KIND, new THREE.Color(neckHex), cuts.neck),
     ...(noHead(pre) ? [] : [swatchGroup('ヘッド', `${pre}Head`, heads.list, heads.names, heads.order)]),
   ];
 }

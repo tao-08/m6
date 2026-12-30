@@ -107,13 +107,15 @@ console.log('  ok   ネックの色を選べる');
     assert.equal(finishes.includes('body'), ![2, 3].includes(gtGrain), `木目 ${gtGrain}: 胴の裏の木目が違う`);
   }
 }
+// 木の部品の質感。木目の種類の番号が付いても、加工（3つ目の数）は付かない
+const plainWood = (finishes) => finishes.some((f) => f.startsWith('wood')) && finishes.every((f) => !f.startsWith('wood:') || f.split('-')[2] === '0');
 for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) for (const age of [1, 2, 3, 4]) { // 加工は胴だけに付く
   const { finishes } = create({ ...FaceParts.normalize({ [`${pre}Age`]: age }), real: true }, 1).geometry.userData;
-  assert.ok(finishes.includes(`body:0-1-${age}`) && finishes.includes('wood'), `${pre} 加工 ${age}`);
+  assert.ok(finishes.includes(`body:0-1-${age}`) && plainWood(finishes), `${pre} 加工 ${age}`);
 }
 for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) { // メタリックは胴だけに付く
   const { finishes } = create({ ...FaceParts.normalize({ [`${pre}Metallic`]: 1 }), real: true }, 1).geometry.userData;
-  assert.ok(finishes.includes('body:0-1-0-0-1') && !finishes.includes('body') && finishes.includes('wood'), `${pre} メタリック`);
+  assert.ok(finishes.includes('body:0-1-0-0-1') && !finishes.includes('body') && plainWood(finishes), `${pre} メタリック`);
 }
 { // 藍染めは胴の表だけを染め、コレクションでは頂点の色で描く
   const dyed = createGuitar({ ...FaceParts.normalize({ gtColor: 31 }), real: true }, 1).geometry.userData.finishes;
