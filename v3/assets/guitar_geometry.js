@@ -478,9 +478,9 @@ export function roundPlate(w, h, r, deep, x, y, z, turn = 0, bevel = 0) {
   const s = new THREE.Shape();
   const [a, c] = [bw / 2 - br, bh / 2 - br];
   s.absarc(a, c, br, 0, PI / 2).absarc(-a, c, br, PI / 2, PI).absarc(-a, -c, br, PI, PI * 1.5).absarc(a, -c, br, PI * 1.5, PI * 2);
-  if (!bevel) return new THREE.ExtrudeGeometry(s, { depth: deep, bevelEnabled: false, curveSegments: 3 }).rotateZ(turn).translate(x, y, z);
+  if (!bevel) return smoothExtrude(s, { depth: deep, bevelEnabled: false, curveSegments: 3 }).rotateZ(turn).translate(x, y, z);
   // 丸みの分は前後に出るので、下の面が z に来るように送る（上の面は deep + 2 × bevel）
-  return new THREE.ExtrudeGeometry(s, { depth: deep, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: 0, bevelSegments: 6, curveSegments: 8 }).rotateZ(turn).translate(x, y, z + bevel);
+  return smoothExtrude(s, { depth: deep, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: 0, bevelSegments: 6, curveSegments: 8 }).rotateZ(turn).translate(x, y, z + bevel);
 }
 /** 縁を丸め、上を少し膨らませた板。中を含む面のあるメッシュ（ExtrudeGeometry は中に点が無く膨らまないため）。
  *  bevel: 縁の丸み（外の大きさは変えない）。dome: 中心の膨らみ。底は開いたまま */
@@ -529,6 +529,8 @@ export function coverPlate(w, h, r, deep, bevel, dome, x, y, z, turn = 0) {
   g.computeVertexNormals();
   return g.rotateZ(turn).translate(x, y, z);
 }
+/** 押し出した形。平らな面はそのままに、側面の向きだけを平均して、カーブが段に見えないようにする（三角形は増えない） */
+export const smoothExtrude = (shape, options) => smoothNormals(new THREE.ExtrudeGeometry(shape, options), true);
 /** 同じ位置の頂点の向きを、角度の近いものどうしで平均して、丸みを滑らかに見せる */
 export function smoothNormals(g, flat = false) { // flat = 前と後ろの平らな面の光り方は変えない
   const p = g.attributes.position;
