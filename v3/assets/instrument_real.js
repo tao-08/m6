@@ -84,13 +84,13 @@ export function createReal(renderer, stickers) {
       Object.assign(params, { roughness: 0.14, metalness: 0.12 });
       return materials[name] = surface(new THREE.MeshStandardMaterial(params), { marble: MARBLE_KINDS[spec] }, stickers);
     }
-    const [kind, depth, age, stain, metallic] = spec.split('-').map(Number);
+    const [kind, depth, age, stain, metallic, under, cut] = spec.split('-').map(Number);
     const made = metallic ? new THREE.MeshPhysicalMaterial({ ...params, ...(metallic === 2 ? GOLD : METALLIC), clearcoat: glossy ? 1 : 0 }) : new THREE.MeshStandardMaterial(params);
     if (base === 'body') {
       Object.assign(made, { envMap: paintRoom, envMapIntensity: intensity * 1.15 });
       if (!metallic) made.roughness = bodyRoughness;
     }
-    return materials[name] = surface(made, { kind, depth, age, stain, metallic }, stickers);
+    return materials[name] = surface(made, { kind, depth, age, stain, metallic, under, cut }, stickers);
   };
   // 裏に回しても同じ明るさになるように、前と後ろの対称な位置から照らす
   const lamps = [1, -1].map((side) => {

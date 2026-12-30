@@ -52,7 +52,7 @@ check('顔: 枠を外せない形は PHP と JS で同じ', json_decode($fixedRi
 check('顔: 枠を外せない形は「なし」を持てない', array_map(static fn(int $s): int => face_parts_clean(['gtShape' => $s, 'gtPuRing' => 7])['gtPuRing'], FACE_FIXED_RING_GT), [0, 0]);
 require_once __DIR__ . '/../lib/instrument_favorite.php';
 $longest = instrument_favorite_clean('gt', ['gtGuard' => 2] + array_map(static fn(array $f): int => $f[1], array_filter(FACE_FIELDS, static fn(string $k): bool => str_starts_with($k, 'gt'), ARRAY_FILTER_USE_KEY)) + ['screws' => 1, 'lefty' => 1]);
-check('顔: お気に入りの保存文字列は列の長さ（VARCHAR(400)）に収まる', $longest !== null && strlen(json_encode($longest)) <= 400, true);
+check('顔: お気に入りの保存文字列は列の長さ（VARCHAR(600)）に収まる', $longest !== null && strlen(json_encode($longest)) <= 600, true);
 $bound = face_parts_clean(['gtShape' => 2, 'baShape' => 1]);
 preg_match('/BindHead: \[([\d, ]+)\]\.includes\(i\)/', $js, $bh);
 $bindHead = static fn(array $in): int => face_parts_clean($in)['gtBindHead'];
@@ -78,6 +78,9 @@ check('顔: バインディングは種類と色をまとめた番号で、色�
 preg_match('/const F_HOLES = \{ gtShape: (\[[0-9, ]*\]), baShape: (\[[0-9, ]*\]) \};/', $js, $fh);
 preg_match('/FHole: (\[[0-9, ]*\])\.includes\(i\) \? 1 : 0/', $js, $fd);
 check('顔: f字孔を付け外しできる形と初期値は PHP と JS で同じ', [['gtShape' => json_decode($fh[1] ?? ''), 'baShape' => json_decode($fh[2] ?? '')], json_decode($fd[1] ?? '')], [FACE_F_HOLES, FACE_F_HOLE_GT]);
+preg_match('/const LID_GT = (\[[0-9, ]*\]);/', $js, $lg);
+$lid = static fn(array $in): int => face_parts_clean($in)['gtLid'];
+check('顔: 裏蓋を付けられる形は PHP と JS で同じで、ほかの形と項目の無い保存は「なし」', [json_decode($lg[1] ?? ''), $lid(['gtShape' => 0, 'gtLid' => 1]), $lid(['gtShape' => 0]), $lid(['gtShape' => 1, 'gtLid' => 1])], [FACE_LID_GT, 1, 0, 0]);
 preg_match('/const NATURAL_GRAIN = (\d+);/', $js, $ng);
 $grain = static fn(array $in): int => face_parts_clean($in)['gtGrain'];
 check('顔: 前の「ナチュラル」は木目に引き継ぎ、杢目があれば杢目を残す', [(int)($ng[1] ?? -1), $grain(['gtNatural' => 1]), $grain(['gtNatural' => 1, 'gtGrain' => 1]), $grain(['gtNatural' => 0]), face_parts_clean(['baNatural' => 1])['baGrain']], [FACE_NATURAL_GRAIN, 2, 1, 0, 2]);

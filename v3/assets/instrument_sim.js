@@ -9,6 +9,7 @@
 import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
+import { NECK_KIND, NECK_KINDS, BOARD_KINDS, woodCuts } from './guitar_rules.js';
 import { buildInstrument } from './instrument_build.js';
 import { createStickers, SIZE } from './instrument_stickers.js';
 import {
@@ -57,6 +58,7 @@ const touched = new Set();
 const isHidden = (key, val) => (FaceParts.HIDDEN_SHAPES?.[key] || []).includes(val);
 const allowed = (key) => !(key === 'gtArm' && FaceParts.BRIDGES[parts.gtShape].length < 2) && !((key === 'gtArm' || key === 'gtLine') && parts.gtShape === FaceParts.ACOUSTIC)
   && !(key === 'baLine' && parts.baShape === FaceParts.VIOLIN)
+  && !(key.endsWith('Lid') && !(key === 'gtLid' && FaceParts.LID_GT.includes(parts.gtShape)))
   && !(key.endsWith('FHole') && !FaceParts.F_HOLES[`${key.slice(0, 2)}Shape`].includes(parts[`${key.slice(0, 2)}Shape`]));
 
 /* ----- 3D 表示（Three.js） ----- */
@@ -278,11 +280,13 @@ function grainThumb(key, val, depth = parts[`${key}Depth`]) {
   return thumbImg(`grain:${val}:${depth}:${color.getHexString()}`, () => drawGrain(val, depth, color));
 }
 
-function drawGrain(val, depth, color) {
+const drawGrain = (val, depth, color) => drawFinish(`body:${val}-${depth}-0`, color);
+
+function drawFinish(finish, color) {
   const geometry = new THREE.PlaneGeometry(0.2, 0.2);
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(Array(4).fill(color.toArray()).flat(), 3));
   geometry.addGroup(0, 6, 0);
-  geometry.userData.finishes = [`body:${val}-${depth}-0`];
+  geometry.userData.finishes = [finish];
   const board = new THREE.Mesh(geometry);
   realLook.dress(board);
   const scene = new THREE.Scene().add(board);
@@ -391,15 +395,22 @@ function shoot(scene, camera, size, gloss = true) {
 }
 
 /* ----- 状態変更 ----- */
+/** 同じモデルの4弦と5弦の切り替えか。別のシェイプにするのと違い、色や部品は標準に戻さない */
+const onlyStrings = (pre, changes) => Boolean(stringPairOf(pre, parts[`${pre}Shape`])?.includes(changes[`${pre}Shape`]));
+
 function setParts(changes, user = true) {
   const next = { ...parts, ...changes };
   for (const pre of ['gt', 'ba']) {
-    if (!user || changes[`${pre}Shape`] === undefined) continue;
+    if (!user || changes[`${pre}Shape`] === undefined || onlyStrings(pre, changes)) continue;
     for (const [name, value] of Object.entries(FaceParts.SHAPE_DEFAULTS[pre][changes[`${pre}Shape`]])) {
       if (!touched.has(pre + name)) next[pre + name] = value;
     }
   }
   FaceParts.settleGuard(next, parts, changes, touched);
+  // 5弦に無い型（’51）から移るとピックガードが標準の型になる。色も標準のままだったなら、その型の色にする
+  if (onlyStrings('ba', changes) && next.baGuard !== parts.baGuard && parts.baGuardColor === FaceParts.guardColorOf('ba', parts.baShape, parts.baGuard)) {
+    next.baGuardColor = FaceParts.guardColorOf('ba', next.baShape, next.baGuard);
+  }
   if (user) for (const k of Object.keys(changes)) touched[FaceParts.carries(k, changes[k]) ? 'add' : 'delete'](k);
   parts = FaceParts.normalize(next);
   thumbHold = performance.now() + THUMB_WAIT;
@@ -449,6 +460,7 @@ function randomize() {
     const bridges = FaceParts.BRIDGES[changes.gtShape];
     changes.gtArm = bridges[Math.floor(Math.random() * bridges.length)];
     for (const key of ['gtPuF', 'gtPuC', 'gtPuR']) changes[key] = Math.random() < 0.3 ? pick(key) : 0;
+    changes.gtLid = pick('gtLid');
     changes.gtPuColor = pick('gtPuColor');
     changes.gtPuRing = Math.random() < 0.3 ? pick('gtPuRing') : 0;
   } else {
@@ -462,15 +474,21 @@ function randomize() {
 let favorites = favBtn ? JSON.parse(root.dataset.favorites) : [];
 let favBusy = false;
 
+/** 標準のときは保存しない項目と、その値（lib/instrument_favorite.php と同じ） */
+const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain', 'Lid']
+  .filter((name) => FaceParts.FIELDS[kind + name]).map((name) => [kind + name, FaceParts.FIELDS[kind + name][2]]));
+
 /** 今の楽器の組み合わせ（保存する形） */
 function currentCombo() {
   const combo = Object.fromEntries(Object.keys(FaceParts.FIELDS).filter((k) => k.startsWith(instrument)).map((k) => [k, parts[k]]));
+  for (const [key, value] of Object.entries(optionalDefaults(instrument))) if (combo[key] === value) delete combo[key];
   if (lefty[instrument]) combo.lefty = 1; // 右利きでは付けない（前に保存した分と同じ形のまま）
   return combo;
 }
 
 const sameCombo = (fav, combo) => fav.kind === instrument && Boolean(fav.parts.lefty) === Boolean(combo.lefty)
-  && Object.keys(combo).every((k) => fav.parts[k] === combo[k]);
+  && Object.keys(combo).every((k) => fav.parts[k] === combo[k])
+  && Object.entries(optionalDefaults(instrument)).every(([k, v]) => (fav.parts[k] ?? v) === (combo[k] ?? v));
 
 const favKey = (fav) => JSON.stringify([fav.kind, fav.parts]);
 
@@ -529,7 +547,7 @@ function applyFavorite(fav) {
   // 保存の無い登録（stickers が無い）は、今貼ってあるものを残す
   if (instrument !== 'kb' && fav.stickers) stickers?.load(instrument, fav.stickers);
   if (instrument !== 'kb') lefty[instrument] = Boolean(fav.parts.lefty);
-  parts = FaceParts.normalize({ ...parts, ...fav.parts });
+  parts = FaceParts.normalize({ ...parts, ...optionalDefaults(fav.kind), ...fav.parts });
   renderTabs();
   rebuildMesh();
   renderPanel();
@@ -800,10 +818,17 @@ function backColorGroup() {
   return swatchGroup('ボディ裏', 'gtBack', [front, ...solids], ['表と同じ', ...INSTRUMENT_COLOR_NAMES]);
 }
 
-function partToggle(key, label) {
+/** 表を見ているときは裏へ回す（裏だけにある部品を替えたとき） */
+function lookBehind() {
+  if (Math.cos(orbit.yaw) < 0) return;
+  orbit.yaw = Math.PI - baseOrbit.yaw;
+  render();
+}
+
+function partToggle(key, label, after = () => {}) {
   const input = el('input', { type: 'checkbox' });
   input.checked = Boolean(parts[key]);
-  input.addEventListener('change', () => setParts({ [key]: input.checked ? 1 : 0 }));
+  input.addEventListener('change', () => { setParts({ [key]: input.checked ? 1 : 0 }); after(); });
   return el('label', { class: 'isim-toggle' }, input, el('span', { text: label }));
 }
 
@@ -1038,17 +1063,31 @@ function depthGroup(pre) {
   return group;
 }
 
+/** ネックと指板の木目の濃さ。なし と3段階 */
+function woodDepthGroup(title, key, kind, color, cut) {
+  const group = thumbGroup(title, key, ['なし', ...GRAIN_DEPTH_NAMES], (i) => {
+    const finish = i ? `wood:${kind}-${i - 1}-0-0-0-0-${cut}` : 'wood';
+    return thumbImg(`wood:${finish}:${color.getHexString()}`, () => drawFinish(finish, color));
+  });
+  group.classList.add('isim-small');
+  return group;
+}
+
 const noHead = (pre) => pre === 'gt' && Items.isHeadless(parts.gtShape);
 function neckSections(pre) {
   const backToo = pre === 'gt' && parts.gtShape === 2; // レスポールは胴の裏も同じ色
   const standard = Items.neckColor({ ...parts, real: true, [`${pre}Wood`]: 0 }, pre === 'ba');
   const necks = neckChoices(FaceParts, parts[`${pre}Wood`], standard, backToo, parts[`${pre}Color`]);
   const heads = headChoices(FaceParts, parts, pre, Items.neckColor({ ...parts, real: true }, pre === 'ba'));
+  const cuts = woodCuts(parts, pre);
+  const neckHex = Items.neckColor({ ...parts, real: true }, pre === 'ba');
   return [
     swatchGroup('指板', `${pre}Neck`, NECK_SWATCHES, NECK_NAMES, NECK_ORDER),
+    woodDepthGroup('指板の木目', `${pre}BoardGrain`, BOARD_KINDS[parts[`${pre}Neck`]] ?? NECK_KIND, new THREE.Color(FaceParts.BOARD_COLORS[parts[`${pre}Neck`]]), cuts.board),
     optionGroup('インレイ', `${pre}Inlay`, INLAY_NAMES, ['neck', 0.075]),
     ...(parts[`${pre}Inlay`] ? [swatchGroup('インレイの色', `${pre}InlayColor`, INLAY_SWATCHES, INLAY_COLOR_NAMES)] : []),
     swatchGroup(backToo ? 'ネック・ボディ裏' : 'ネック', `${pre}Wood`, necks.list, necks.names, necks.order),
+    woodDepthGroup('ネックの木目', `${pre}NeckGrain`, NECK_KINDS[neckHex] || NECK_KIND, new THREE.Color(neckHex), cuts.neck),
     ...(noHead(pre) ? [] : [swatchGroup('ヘッド', `${pre}Head`, heads.list, heads.names, heads.order)]),
   ];
 }
@@ -1113,7 +1152,8 @@ function partSections(pre) {
   const toggles = [
     ['Line', 'ライン'],
     ['FHole', 'f字孔'],
-  ].filter(([name]) => allowed(pre + name)).map(([name, label]) => partToggle(pre + name, label));
+    ['Lid', '裏蓋'],
+  ].filter(([name]) => allowed(pre + name)).map(([name, label]) => partToggle(pre + name, label, name === 'Lid' ? lookBehind : undefined));
   const guard = guardChoices(FaceParts, pre, parts[`${pre}Shape`]);
   return [
     ...variationGroup(guard.presets),
