@@ -600,7 +600,7 @@ const CONES = {
  * ohm・re は並列にした全体の値。Twin = Jensen C12N、Bassman = P10R（どちらも公表のインピーダンスのグラフに合わせた）、JCM800 = Celestion G12M、
  * AC30 = Celestion Blue（公表は re と fs だけ）、SVT = Eminence Legend B810（公表値。グラフは無いので、同じ 10 インチの P10R に上限 5.1kHz を足した）、
  * JC = 公表値が見つからないので C12N で代用。上に無い値は推定
- * 箱の大きさは販売店・メーカーの公表値。JC・Twin・Bassman の開放は実物写真（JC 5台、Twin 2台、Bassman 3台）、AC30 の開放・JCM800（1960）と SVT の密閉は製品の説明で確かめた
+ * 箱の大きさは販売店・メーカーの公表値。JC・Twin・Bassman の開放は実物写真（JC 5台、Twin 2台、Bassman 3台、AC30 3台）、JCM800（1960）と SVT の密閉は製品の説明で確かめた
  */
 const CAB = {
   fender: { back: 'open', ohm: 4, lp: 30, re: 3.75, le: 0.48e-3, eddy: 11.4, res: 18.4, fs: 107, q: 6.2, vas: 22.6, radius: 0.13, size: [0.673, 0.505, 0.267], count: 2, cone: CONES.c12n },
