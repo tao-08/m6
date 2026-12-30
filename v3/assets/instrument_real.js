@@ -155,6 +155,12 @@ export function createReal(renderer, stickers) {
   for (const name of ['body', 'guard']) surface(materials[name], {}, stickers);
   // 透明アクリル。下の胴が透ける
   materials['guard:18'] = new THREE.MeshPhysicalMaterial({ color: '#eef6fa', side: THREE.FrontSide, roughness: 0.05, transparent: true, opacity: 0.22, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.03 });
+  // 裏に色を塗った透明アクリル。塗装は艶の無い金属の粉で、上の透明な厚みは映り込みだけを足す
+  materials['guard:paint'] = surface(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.46, metalness: 0.4 }), {}, stickers);
+  materials['guard:plexi'] = new THREE.MeshPhysicalMaterial({
+    vertexColors: true, roughness: 0.05, ior: 1.49, transparent: true, depthWrite: false, envMap: paintRoom,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+  });
   // 透明のノブ。中の黒は照明を受けると灰色に浮くので、光を受けない色にする
   materials.knobCore = new THREE.MeshBasicMaterial({ color: '#050506', side: THREE.DoubleSide });
   // 外の透明な殻。色は足さず、映り込みだけを重ねる。背景の透け具合（alpha）は変えない
