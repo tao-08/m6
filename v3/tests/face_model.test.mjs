@@ -536,8 +536,8 @@ const { buildInstrument } = await import('../assets/instrument_build.js');
       const { names, owner } = whole.userData.parts;
       const spot = (name) => { const [xs, ys] = [[], []]; for (let i = 0; i < owner.length; i++) if (names[owner[i]] === name) { xs.push(whole.attributes.position.getX(i)); ys.push(whole.attributes.position.getY(i)); } return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]; };
       const [left, right, low] = spot('bolt');
-      inside.pocket.mask.computeBoundingBox();
-      const { min, max } = inside.pocket.mask.boundingBox;
+      inside.pocket.open.computeBoundingBox();
+      const { min, max } = inside.pocket.open.boundingBox;
       if (parts.baShape === 6 || parts.baShape === 11) assert.ok(max.x - min.x > (right - left) * 0.8 && min.y < low + 0.02, `${label}: ネックの差し込み口がボルトより狭い`);
     }
     if (shape !== FaceParts.ACOUSTIC || pre === 'ba') {
