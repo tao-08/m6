@@ -135,7 +135,7 @@ function stringed(p, bass, detail = 1) {
   const burstAt = (x, y, around = poly) => {
     let d = toEdge(around, x, y) - bindWidth;
     // くびれは黒を細くする。実物の吹き付けは、胴のへこんだ所で色が縁の近くまで出る
-    if (bursts[0][0] === 0) d += Math.min(0.012, 0.4 * Math.max(0, toEdge(hullOf(around), x, y) - toEdge(around, x, y)));
+    d += Math.min(0.012, 0.4 * Math.max(0, toEdge(hullOf(around), x, y) - toEdge(around, x, y)));
     return burstMix(new THREE.Color(), bursts, stops, d / 0.1); // BURSTS の 1 = 縁から 10cm 弱
   };
   let backEdge = null; // 削った裏の面の外周（リアル）
