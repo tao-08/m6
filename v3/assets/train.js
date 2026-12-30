@@ -86,7 +86,85 @@ const TrainSim = (() => {
       meets: [9200],
       trains: [['blue', 'k1', 9021, 8850, 15, 4], ['green', 'y2', 9330, 10040, -13, 0], ['orange', 't2', 9600, 10042, -9, 600]],
     }],
+  }, {
+    // 西行き。位置は、新宿からの m に - を付けたもの（新宿へ近づくと増える）。景色は快速と同じ場所を反対の向きに見る
+    id: 'local',
+    name: '中央線各駅停車',
+    color: '#f2c21a',
+    back: true,
+    legs: [{
+      from: '秋葉原',
+      to: '御茶ノ水',
+      start: -8377,
+      stop: -7632,
+      seconds: 80,
+      limits: [[-8377, 45], [-8290, 60], [-8020, 45]],
+      passing: [],
+      tunnel: null,
+      pass: [[-8060, 50]],
+      checks: [],
+      horns: [-8150],
+      meets: [],
+      trains: [['yellow', 'e', -8376, -8260, -13, 0], ['orange', 'm', -8050, -7650, -12, 0]],
+    }, {
+      from: '御茶ノ水',
+      to: '水道橋',
+      start: -7632,
+      stop: -6531,
+      seconds: 90,
+      limits: [[-7632, 45], [-7440, 70], [-7060, 60], [-6860, 75]],
+      passing: [],
+      tunnel: null,
+      pass: [[-6800, 65]],
+      checks: [],
+      horns: [-7100],
+      meets: [-7400],
+      trains: [['orange', 'r', -7560, -7630, 17, 0], ['yellow', 'e', -6980, -6580, -14, 0]],
+    }, {
+      from: '水道橋',
+      to: '飯田橋',
+      start: -6531,
+      stop: -5514,
+      seconds: 85,
+      limits: [[-6531, 60], [-6330, 80], [-5960, 60]],
+      passing: [],
+      tunnel: null,
+      pass: [[-6060, 70]],
+      checks: [],
+      horns: [-6240],
+      meets: [-6440],
+      trains: [['orange', 'r', -6130, -6190, 21, 0], ['yellow', 'e', -5960, -5560, -14, 0]],
+    }, {
+      from: '飯田橋',
+      to: '市ケ谷',
+      start: -5514,
+      stop: -4320,
+      seconds: 90,
+      limits: [[-5514, 65], [-5320, 85], [-4560, 65]],
+      passing: [],
+      tunnel: null,
+      pass: [[-4960, 80]],
+      checks: [],
+      horns: [-4700],
+      meets: [-5200],
+      trains: [['yellow', 'e', -5380, -4900, -17, 0], ['orange', 'r', -4940, -5010, 23, 0]],
+    }, {
+      from: '市ケ谷',
+      to: '四ツ谷',
+      start: -4320,
+      stop: -3485,
+      seconds: 80,
+      limits: [[-4320, 65], [-4080, 55], [-3740, 45]],
+      passing: [],
+      tunnel: null,
+      pass: [[-3900, 50]],
+      checks: [],
+      horns: [-3980],
+      meets: [-4200],
+      trains: [['orange', 'r', -4040, -4110, 16, 0], ['yellow', 'e', -3800, -3540, -12, 6]],
+    }],
   }];
+  LINES.forEach((l) => l.legs.forEach((leg) => { leg.back = !!l.back; }));
   const LINE = LINES[0].legs.find((l) => l.start === 0);
   const NOTCH_MIN = -9;
   const NOTCH_MAX = 5;
@@ -488,14 +566,21 @@ if (typeof document !== 'undefined') (() => {
 
   async function load() {
     $('[data-act=start]').disabled = true;
+    if (view) { // 別の路線の眺めは、新しい canvas に作る
+      const [old, fresh] = [view, canvas.cloneNode()];
+      canvas.replaceWith(fresh);
+      canvas = fresh;
+      old.dispose?.();
+    }
     view = null;
     const want = line;
+    const mine = canvas;
     try {
-      const v = await trainView3d(canvas, want.legs, new URL(canvas.dataset.three, document.baseURI).href, { lite: savedGrade() >= 3, onGrade: (g) => { saveGrade(g, false); showGrade(g); } });
+      const v = await trainView3d(canvas, want.legs, new URL(canvas.dataset.three, document.baseURI).href, { back: want.back, rapid: LINES[0].legs, lite: savedGrade() >= 3, onGrade: (g) => { saveGrade(g, false); showGrade(g); } });
       if (savedGrade() < 3) v.quality(savedGrade());
       if (want !== line) return; // 読み込みの間に別の路線を選んだ
       // 描画の機能が途中で失われたら、平面に替える
-      canvas.addEventListener('webglcontextlost', flat, { once: true });
+      canvas.addEventListener('webglcontextlost', () => { if (canvas === mine) flat(); }, { once: true });
       ready(v);
     } catch {
       if (want === line) flat();

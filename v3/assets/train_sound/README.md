@@ -10,7 +10,7 @@
 
 声の高さは ffmpeg の rubberband で 1.5 半音下げている。
 
-下を `make.py` にしてモデルのファイルと同じ場所で実行する（`pip install "misaki[ja]" onnxruntime faster-whisper`、ffmpeg が要る）。
+下を `make.py` にしてモデルのファイルと同じ場所で実行する（`pip install "misaki[ja]" onnxruntime faster-whisper "av<16"`、ffmpeg が要る）。
 書き起こし（ASR）と発音記号（PH）が出るので、読み違いがないか確かめる。「山手線」は読み違えるので「やまのて線」と書く。新宿の「次は」は「中央線」と「快速」を別々に合成し、間に 0.25 秒の無音を入れてつなぐ。
 
 ```python
@@ -59,6 +59,17 @@ CLIPS = {
   'soon_kanda': sn('神田', R),
   'next_tokyo': nx('終点、東京', L, '新幹線、やまのて線、京浜東北線、東海道線、横須賀線、総武線快速、京葉線、地下鉄丸ノ内線'),
   'soon_tokyo': sn('終点、東京', L, 'ご乗車、ありがとうございました。'),
+  # 中央線各駅停車（西行き）。秋葉原〜御茶ノ水は短いので、御茶ノ水の「次は」に乗り換えを入れない
+  'next_local_ochanomizu': ['次は、御茶ノ水、御茶ノ水。', L],
+  'soon_local_ochanomizu': sn('御茶ノ水', L),
+  'next_local_suidobashi': nx('水道橋', L, '都営地下鉄三田線'),
+  'soon_local_suidobashi': sn('水道橋', L),
+  'next_local_iidabashi': nx('飯田橋', R, '地下鉄東西線、有楽町線、南北線、都営地下鉄大江戸線'),
+  'soon_local_iidabashi': sn('飯田橋', R),
+  'next_local_ichigaya': nx('市ケ谷', R, '地下鉄有楽町線、南北線、都営地下鉄新宿線'),
+  'soon_local_ichigaya': sn('市ケ谷', R),
+  'next_local_yotsuya': nx('四ツ谷', R, '中央線快速、地下鉄丸ノ内線、南北線'),
+  'soon_local_yotsuya': sn('四ツ谷', R),
 }
 total = 0
 for name, sentences in CLIPS.items():
