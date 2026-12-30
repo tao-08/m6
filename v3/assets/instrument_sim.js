@@ -1561,7 +1561,8 @@ const stepGroups = {
   plate: () => plateGroups(instrument),
   bridge: () => offGroups(['Bridge'], [...bassBridgeGroups(instrument), ...(instrument === 'gt' && parts.gtShape !== FaceParts.ACOUSTIC ? tailGroups((build) => build()).reverse() : [])]),
   knobs: () => [...knobGroups(instrument), ...tipGroups(instrument)],
-  finish: () => [...offGroups(['Pin'], pinGroups(instrument)), stickerGroup()],
+  pins: () => offGroups(['Pin'], pinGroups(instrument)),
+  stickers: () => [stickerGroup()],
   strings: () => offGroups(['String']),
   /** 完成。again = もう一度最初から */
   done: (again) => el('section', { class: 'isim-group' },

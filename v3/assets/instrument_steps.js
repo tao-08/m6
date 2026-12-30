@@ -38,31 +38,41 @@ const STEPS = [
   { id: 'inlay', name: 'インレイ', adds: ['inlay'] },
   { id: 'fret', name: 'フレット', adds: ['fret'] },
   { id: 'varnish', name: 'ネックの塗装', adds: [] },
-  { id: 'peg', name: 'ナット・ペグ', adds: ['nut', 'peg'] },
+  { id: 'nut', name: 'ナット', adds: ['nut'] },
+  { id: 'peg', name: 'ペグ', adds: ['peg'] },
   { id: 'join', name: 'ネック取り付け', adds: ['bolt'] },
   { id: 'wiring', name: '電装', adds: ['pickup', 'pot', 'switch', 'jack', 'shaft', 'coil', 'wire'] },
   { id: 'cover', name: 'ピックガード', adds: ['guard', 'moat', 'lid'] },
   { id: 'mount', name: 'ピックガード取り付け', adds: ['moat', 'lid'] }, // board が pickups の形だけ（order）
   { id: 'bridge', name: 'ブリッジ', adds: ['bridge'] },
   { id: 'knob', name: 'ノブ', adds: ['knob', 'tip'] },
-  { id: 'finish', name: '仕上げ', adds: ['pin'] },
+  { id: 'pin', name: 'ストラップピン', adds: ['pin'] },
+  { id: 'finish', name: '仕上げ', adds: [] },
   { id: 'done', name: '完成', adds: ['string'] },
 ];
 /**
- * 工程の順番。工場見学の記録と製作の説明にある順で、普段の編集のタブの分け方とは関係ない。
- * ネックは単体で、指板 → インレイ → フレットまで仕上げてから胴に付ける。選ぶ物の無い工程は、動きが終わると次へ進む（auto）。
- *   bolt = ネックをボルトで留める形。胴とネックを別々に塗り、部品を付けた胴に、ペグまで付けたネックを留める
- *   set = ネックを接着する形と、ネックが胴を貫く形（リッケンバッカー）。接着してから塗り、ペグは電装のあと
+ * 工程の順番。工場の記録と写真で確かめた順で、普段の編集のタブの分け方とは関係ない。
+ * ネックは単体で仕上げてから胴に付ける。選ぶ物の無い工程は、動きが終わると次へ進む（go）。
+ *   bolt = ネックをボルトで留める形。別々に塗り、ペグまで付けたネックを留めてから、ピックガードとブリッジを付ける（Fender の工場の写真。ピンはその前）
+ *   gibson = 接着してから塗る。ナットは塗る前に付け、塗ったあとはペグ → 電装（Gibson の工場の記録）
+ *   rick = 接着してから塗る。ペグとブリッジを付けてから電装（4003 の工場の写真）
+ *   acoustic = 別々に塗ってから接着し、そのあとフレットを打つ（Yamaha の説明）。ブリッジ → ペグは Martin の工場の記録
+ *   set = そのほかの接着の形。PRS は接着してから塗ることだけ確かめた。グレッチと、塗ったあとの細かい前後は未確認
  * つまみがピックガードやコントロールプレートに付く形は、ピックガードを先に選び、電装を板に組んでから胴に載せる（own.board）。
  *   pickups = ピックアップも板に付く形（ストラト）。ピックガード → 電装 → ピックガード取り付け
  *   pots = ピックアップは胴に付く形（ジャズマスター、テレキャスター）。ピックガード → 電装。電装の中で、板に組む → 胴にピックアップを付ける → 板を載せる
  */
 const NECK_WORK = ['neck', 'board', 'inlay', 'fret'];
 const PAINTING = ['grain', 'paint', 'age'];
+const HARDWARE = ['wiring', 'cover', 'bridge', 'knob'];
 const ORDERS = {
-  bolt: ['body', 'bind', ...PAINTING, ...NECK_WORK, 'varnish', 'peg', 'wiring', 'cover', 'bridge', 'knob', 'join', 'finish', 'done'],
-  set: ['body', 'bind', ...NECK_WORK, 'join', ...PAINTING, 'wiring', 'cover', 'peg', 'bridge', 'knob', 'finish', 'done'],
+  bolt: ['body', 'bind', ...PAINTING, ...NECK_WORK, 'varnish', 'nut', 'peg', 'join', 'pin', ...HARDWARE, 'finish', 'done'],
+  gibson: ['body', 'bind', ...NECK_WORK, 'join', 'nut', ...PAINTING, 'peg', ...HARDWARE, 'pin', 'finish', 'done'],
+  rick: ['body', 'bind', ...NECK_WORK, 'join', ...PAINTING, 'nut', 'peg', 'bridge', 'wiring', 'cover', 'knob', 'pin', 'finish', 'done'],
+  acoustic: ['body', 'bind', ...PAINTING, 'neck', 'board', 'inlay', 'varnish', 'join', 'fret', ...HARDWARE, 'nut', 'peg', 'pin', 'finish', 'done'],
+  set: ['body', 'bind', ...NECK_WORK, 'join', ...PAINTING, 'nut', 'peg', ...HARDWARE, 'pin', 'finish', 'done'],
 };
+const MAKERS = { gibson: { gt: [2, 5, 6, 7, 8, 21, 22], ba: [] }, rick: { gt: [16, 17, 18, 19], ba: [12, 13] }, acoustic: { gt: [FaceParts.ACOUSTIC], ba: [] } };
 const BOLTED = { gt: BOLT_ON.gt, ba: [...BOLT_ON.ba, 6] }; // TRBX は板を使わず、4本のボルトで直に留める
 
 /** 項目を変えたときに付け直す部品。ここに無い項目は色や木目なので、吹き付けて変える */
@@ -101,12 +111,14 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     return mesh.userData.neckBox ||= boundsOf(slice(mesh.geometry, (name) => name === 'neck' || name === 'board' || name === 'peg'));
   }
 
-  /** ネックの付け方 */
+  /** ネックの付け方とメーカーで決まる、工程の順番（ORDERS） */
   function joint() {
     const shape = value('Shape');
     const like = pre() === 'ba' ? FIVE_OF[shape] ?? shape : shape; // 5弦は、もとの4弦と同じ
-    return BOLTED[pre()].includes(like) ? 'bolt' : 'set';
+    return BOLTED[pre()].includes(like) ? 'bolt' : Object.keys(MAKERS).find((maker) => MAKERS[maker][pre()].includes(like)) || 'set';
   }
+  /** 胴とネックを別々に塗る形か */
+  const apart = () => ORDERS[joint()].includes('varnish');
   /** 今の姿で、電装が付く板。無ければ undefined */
   const carry = () => sim.object()?.children[0].userData.carry;
   /** 電装を板に組んでから胴に載せる形か。途中でピックガードを外しても、工程の順番は変えない */
@@ -121,17 +133,17 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
   /** その工程で付く部品 */
   const addsOf = (id) => [...(id === 'cover' && boarded() ? ['guard'] : stepOf(id).adds), ...(id === 'wiring' && boarded() === 'pots' ? stepOf('mount').adds : [])];
   /** 胴に付ける前のネックだけを見せる工程か */
-  const alone = (id) => stepIndex(id) >= stepIndex('neck') && stepIndex(id) < stepIndex('join') && (NECK_WORK.includes(id) || ['varnish', 'peg'].includes(id));
+  const alone = (id) => stepIndex(id) >= stepIndex('neck') && stepIndex(id) < stepIndex('join') && (NECK_WORK.includes(id) || ['varnish', 'nut', 'peg'].includes(id));
 
   /** 今の形で通る工程 */
   function route() {
     const rear = Boolean(inside().rear);
-    return order().map(stepOf).filter(({ id }) => !(id === 'peg' && headless() && !sim.groups.nut().length)
+    return order().map(stepOf).filter(({ id }) => !(id === 'peg' && headless()) && !(id === 'nut' && !sim.groups.nut().length)
       && !(id === 'age' && value('Age') === GLITTER)
       && !(acoustic() && ['wiring', 'knob'].includes(id))
       && !(id === 'cover' && !sim.groups.hasGuard() && (!rear || boarded())));
   }
-  const nameOf = ({ id, name }) => (id === 'cover' && !sim.groups.hasGuard() ? '裏蓋' : id === 'join' && joint() === 'set' ? 'ネック接着' : id === 'peg' && headless() ? 'ナット' : name);
+  const nameOf = ({ id, name }) => (id === 'cover' && !sim.groups.hasGuard() ? '裏蓋' : id === 'join' && joint() !== 'bolt' ? 'ネック接着' : name);
   const current = () => {
     const steps = route();
     const at = Math.max(0, stepIndex(own.step[pre()]));
@@ -144,13 +156,13 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     const n = stepIndex(id);
     if (onBench(id)) return { show: id === 'cover' ? ['guard'] : LOADED, cavity: [], bench: true };
     const shut = stepIndex(shutAt());
-    const apart = n < stepIndex('join');
-    const show = order().slice(0, n + 1).filter((step) => (neck ? alone(step) : !apart || !alone(step))).flatMap(addsOf);
+    const loose = n < stepIndex('join'); // まだネックが付いていない
+    const show = order().slice(0, n + 1).filter((step) => (neck ? alone(step) : !loose || !alone(step))).flatMap(addsOf);
     const closed = n >= shut && !isOff(value('Off'), 'Guard');
     const none = missing(sim.parts(), pre());
     if (neck) return { show: show.filter((name) => !none.hide.includes(name)), cavity: show.includes('peg') && !none.cavity.includes('head') ? [] : ['head'] };
     const knobs = n >= stepIndex('knob');
-    const cavity = [show.includes('neck') && (!show.includes('peg') || none.cavity.includes('head')) && 'head', apart && 'pocket', (n < stepIndex('bridge') || none.cavity.includes('bridge')) && 'bridge', !closed && 'route', n < shut && 'rear', id === 'wiring' && !closed && 'hollow'].filter(Boolean);
+    const cavity = [show.includes('neck') && (!show.includes('peg') || none.cavity.includes('head')) && 'head', loose && 'pocket', (n < stepIndex('bridge') || none.cavity.includes('bridge')) && 'bridge', !closed && 'route', n < shut && 'rear', id === 'wiring' && !closed && 'hollow'].filter(Boolean);
     const bare = FaceParts.KNOB_NONE && value('Knob') === FaceParts.KNOB_NONE;
     return { show: show.filter((name) => !none.hide.includes(name) && !(!closed && n >= shut && name === 'moat') && !(closed && INNARDS.includes(name)) && !(knobs && !bare && name === 'shaft')), cavity };
   }
@@ -165,14 +177,15 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       const [xs, ys] = [0, 1].map((k) => points.map((q) => q[k])).map((list) => [Math.min(...list), Math.max(...list)]);
       body = { y: (ys[0] + ys[1]) / 2, dx: (xs[0] + xs[1]) / 2, w: (xs[1] - xs[0]) * 1.35, h: (ys[1] - ys[0]) * 1.3 };
     }
-    if (alone(id) && id !== 'peg') { // 細長いネックは、画面いっぱいに入れる
+    if (alone(id) && id !== 'peg' && id !== 'nut') { // 細長いネックは、画面いっぱいに入れる
       const { min, max } = neckBox();
       return { yaw: behind ? Math.PI - 0.25 : 0.25, pitch: 0.12, y: (min.y + max.y) / 2, w: (max.x - min.x) * 1.3, h: (max.y - min.y) * 1.08 };
     }
-    const painted = joint() === 'bolt' ? body : whole;
+    const painted = apart() ? body : whole;
+    const peg = { spot: 'peg', dx: 0.02, w: 0.27, h: 0.28 };
     const view = {
       body, bind: body, grain: painted, paint: painted, age: painted, join: whole, finish: whole, done: whole,
-      peg: { spot: 'peg', dx: 0.02, w: 0.27, h: 0.28 },
+      nut: peg, peg, fret: whole, pin: whole,
       wiring: body, cover: body, mount: body, bridge: { spot: 'bridge', w: 0.34, h: 0.42 }, knob: body,
     }[id];
     return { yaw: behind ? Math.PI - 0.25 : 0.25, pitch: 0.12, ...view };
@@ -302,13 +315,13 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     const first = !own.painted[p];
     own.painted[p] = true;
     if (value('Grain')) own.figure[p] = value('Grain'); // 単色からバーストに替えたら戻す
-    sim.setParts({ [`${p}Color`]: color, [`${p}Grain`]: INSTRUMENT_BURST_SWATCHES[color] ? own.figure[p] ?? 0 : 0, ...(first ? { [`${p}BodyFinish`]: 0, ...(joint() === 'bolt' ? {} : { [`${p}NeckFinish`]: 0 }) } : {}) });
+    sim.setParts({ [`${p}Color`]: color, [`${p}Grain`]: INSTRUMENT_BURST_SWATCHES[color] ? own.figure[p] ?? 0 : 0, ...(first ? { [`${p}BodyFinish`]: 0, ...(apart() ? {} : { [`${p}NeckFinish`]: 0 }) } : {}) });
   }
   function strip() {
     const p = pre();
     own.painted[p] = false;
     const { [`${p}GrainDepth`]: depth, ...bare } = unpainted(woodOf());
-    sim.setParts({ ...bare, [`${p}Grain`]: value('Grain') || own.figure[p] || woodOf().grain, ...(joint() === 'bolt' ? {} : { [`${p}Wood`]: neckAt(), [`${p}NeckFinish`]: 3 }) });
+    sim.setParts({ ...bare, [`${p}Grain`]: value('Grain') || own.figure[p] || woodOf().grain, ...(apart() ? {} : { [`${p}Wood`]: neckAt(), [`${p}NeckFinish`]: 3 }) });
   }
 
   /* ----- 選ぶ欄 ----- */
@@ -327,7 +340,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       case 'grain': return g.grain();
       case 'paint': return g.paint({
         painted: Boolean(own.painted[p]), bare: woodOf(), paint, strip,
-        necks: joint() === 'bolt' ? null : (i) => NECK_PAINTS.includes(i) || i === neckAt() || i === value('Wood'),
+        necks: apart() ? null : (i) => NECK_PAINTS.includes(i) || i === neckAt() || i === value('Wood'),
       });
       case 'age': return g.age();
       case 'neck': return g.neckWood((i) => !NECK_PAINTS.includes(i), (i) => { own.neck[p] = i; sim.setParts({ [`${p}Wood`]: i }); });
@@ -339,13 +352,15 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
         ...g.neckFinish(),
       ];
       case 'join': return [...g.plate(), ...g.screws('neck')];
-      case 'peg': return [...g.nut(), ...(headless() ? [] : [...g.pegs(), ...metal('peg'), ...g.screws('peg')])];
+      case 'nut': return g.nut();
+      case 'peg': return [...g.pegs(), ...metal('peg'), ...g.screws('peg')];
       case 'wiring': return [...g.pickups(), ...g.toggles(['Fence']), ...g.screws('pickup'), ...(boarded() === 'pots' ? closing() : [])];
       case 'cover': return [...g.guards(), ...(boarded() ? [] : closing())];
       case 'mount': return closing();
       case 'bridge': return [...g.bridge(), ...metal('bridge'), ...g.screws('bridge')];
       case 'knob': return [...g.knobs(), ...metal('knob')];
-      case 'finish': return [...g.finish(), ...g.screws('pin'), ...(has('Wrap') ? g.toggles(['Wrap']) : []), ...g.strings()];
+      case 'pin': return [...g.pins(), ...g.screws('pin')];
+      case 'finish': return [...g.stickers(), ...(has('Wrap') ? g.toggles(['Wrap']) : []), ...g.strings()];
       default: return [g.done(restart)];
     }
   }
