@@ -15,15 +15,20 @@
 const { PI, exp, log, sqrt, atan, abs, max, min } = Math;
 
 /* ----- 真空管 -----
- * 12AX7・6L6GC・6550 は Koren の式と表の値（6550 と 6L6GC の KG1 は、そのまま）。
- * EL34・EL84 は表に無いので、一般に出回っている値を使い、KG1 だけデータシートの電流（250V で 100mA・48mA）に合わせた
+ * 12AX7・6L6GC・6550 は Koren の表の値。
+ * ほかは表に無いので、式の形は一般に出回っている値を使い、データシートの動作点の電流に合わせた:
+ *   EL34  250V・−12.2V で 100mA、μ(g2g1) 11（Philips のデータシート）
+ *   EL84  250V・−7.3V で 48mA、μ(g2g1) 19（Philips のデータシート）
+ *   12AT7 250V・−2V で 10mA、μ 60 ／ 12AY7 250V・−4V で 3mA、μ 44
  */
 export const TUBES = {
   '12AX7': { mu: 100, ex: 1.4, kg1: 1060, kp: 600, kvb: 300 },
+  '12AT7': { mu: 60, ex: 1.35, kg1: 591, kp: 300, kvb: 300 },
+  '12AY7': { mu: 44, ex: 1.4, kg1: 1511, kp: 300, kvb: 300 },
   '6L6GC': { mu: 8.7, ex: 1.35, kg1: 1460, kg2: 4500, kp: 48, kvb: 12 },
   6550: { mu: 7.9, ex: 1.35, kg1: 890, kg2: 4800, kp: 60, kvb: 24 },
-  EL34: { mu: 11, ex: 1.35, kg1: 630, kg2: 4200, kp: 60, kvb: 24 },
-  EL84: { mu: 23.36, ex: 1.138, kg1: 268, kg2: 1275, kp: 152.4, kvb: 17.9 },
+  EL34: { mu: 11, ex: 1.35, kg1: 737, kg2: 4200, kp: 60, kvb: 24 },
+  EL84: { mu: 19, ex: 1.35, kg1: 686, kg2: 4500, kp: 152, kvb: 18 },
 };
 const softplus = (x) => (x > 30 ? x : log(1 + exp(x)));
 
@@ -281,13 +286,14 @@ export class Circuit {
 const audio = (x) => (30 ** x - 1) / 29;
 
 /* ----- 1段の増幅 -----
- * 節点: 1 グリッド, 2 板, 3 カソード, 4 出力。入力は stop の抵抗を通してグリッドへ。
- * コンデンサ 1.7pF（管の中）と配線の分が高い音を削る
+ * 節点: 1 グリッド, 2 板, 3 カソード, 4 出力, 5 入力の手前。入力は stop の抵抗（bright があれば並列のコンデンサも）を通してグリッドへ。
+ * コンデンサ 2.2pF（管の中）と配線の分が高い音を削る
  */
-function gainStage(rate, { rp = 100e3, rk = 1.5e3, ck = 25e-6, stop = 68e3, cc = 22e-9, rl = 470e3, b = 300 }) {
-  const parts = [['V', 1, stop, 0, 'in'], ['R', 1, 0, 1e6], ['C', 1, 2, 2.2e-12], ['C', 1, 3, 1.6e-12], ['T', 1, 2, 3], ['V', 2, rp, b], ['R', 3, 0, rk], ['C', 2, 4, cc], ['R', 4, 0, rl]];
+function gainStage(rate, { tube, rp = 100e3, rk = 1.5e3, ck = 25e-6, stop = 68e3, bright = 0, leak = 1e6, cc = 22e-9, rl = 1e6, b = 300 }) {
+  const parts = [['V', 5, 1e3, 0, 'in'], ['R', 5, 1, stop], ['R', 1, 0, leak], ['C', 1, 2, 2.2e-12], ['C', 1, 3, 1.6e-12], ['T', 1, 2, 3, tube], ['V', 2, rp, b], ['R', 3, 0, rk], ['C', 2, 4, cc], ['R', 4, 0, rl]];
   if (ck) parts.push(['C', 3, 0, ck]);
-  const c = new Circuit(4, parts, rate);
+  if (bright) parts.push(['C', 5, 1, bright]);
+  const c = new Circuit(5, parts, rate);
   c.settle([-1.5, b * 0.6]);
   const input = c.source('in');
   return { circuit: c, run(v) { input.v = v; c.step(); return c.node(4); } };
@@ -313,15 +319,37 @@ export function toneStack(rate, { rt, rb, rm, r4, ct, cb, cm, src = 1.3e3 }) {
   };
 }
 
+/* ----- SVT のトーン回路 -----
+ * 低音と高音が別々の枝になっている形（回路図の値）。中音は実物ではコイルを使うが、値が載っていないので 800Hz の山と谷にする（推定）
+ * 節点: 1 入口, 2 ベースの上, 3 ベースの中ほど, 4 ベースの下, 5 出力, 6 トレブルの上, 7 トレブルの下
+ */
+export function jamesStack(rate, { src = 20e3 }) {
+  const c = new Circuit(7, [
+    ['V', 1, src, 0, 'in'], ['R', 1, 2, 220e3], ['R', 2, 3, 500e3, 'bHi'], ['C', 2, 3, 1e-9], ['R', 3, 4, 500e3, 'bLo'], ['C', 3, 4, 10e-9], ['R', 4, 0, 22e3],
+    ['R', 3, 5, 120e3], ['C', 1, 6, 470e-12], ['R', 6, 5, 500e3, 'tHi'], ['R', 5, 7, 500e3, 'tLo'], ['C', 7, 0, 4.7e-9], ['R', 5, 0, 1e6],
+  ], rate);
+  const input = c.source('in');
+  let middle = null;
+  return {
+    circuit: c,
+    knobs(bass, mid, treble) {
+      c.set('bHi', 1e6 * (1 - audio(bass))); c.set('bLo', 1e6 * audio(bass)); c.set('tHi', 1e6 * (1 - audio(treble))); c.set('tLo', 1e6 * audio(treble));
+      c.factor();
+      middle = biquad(rate, 'peak', 800, 0.8, (mid - 0.5) * 20);
+    },
+    run(v) { input.v = v; c.step(); return middle(c.node(5)); },
+  };
+}
+
 /* ----- 位相反転と出力管のグリッド -----
  * 節点: 1 入力の手前, 2 グリッド1, 3 グリッド2, 4 共通のカソード, 5 抵抗の継ぎ目, 6 尾の下（帰還が戻る所）, 7 プレゼンス,
  *       8・9 板, 10・11 出力管のグリッド
  */
-function splitter(rate, { b = 400, rp1 = 82e3, rp2 = 100e3, tail = 10e3, foot = 4.7e3, nfb = 100e3, presence = 0.1e-6, cc = 0.1e-6, rg = 220e3, stop = 1.5e3, bias, clamp = 0 }) {
+function splitter(rate, { tube, b = 400, rp1 = 82e3, rp2 = 100e3, rk = 470, cin = 22e-9, tail = 10e3, foot = 4.7e3, nfb = 100e3, presence = 0.1e-6, cc = 0.1e-6, rg = 220e3, stop = 1.5e3, bias, clamp = 0 }) {
   const parts = [
-    ['V', 1, 10e3, 0, 'in'], ['C', 1, 2, 22e-9], ['R', 2, 5, 1e6], ['R', 3, 5, 1e6], ['C', 3, 6, 0.1e-6],
-    ['T', 2, 8, 4], ['T', 3, 9, 4], ['V', 8, rp1, b], ['V', 9, rp2, b], ['C', 8, 9, 47e-12],
-    ['R', 4, 5, 470], ['R', 5, 6, tail], ['R', 6, 0, foot], ['C', 6, 7, presence], ['R', 7, 0, 5e3, 'presence'],
+    ['V', 1, 10e3, 0, 'in'], ['C', 1, 2, cin], ['R', 2, 5, 1e6], ['R', 3, 5, 1e6], ['C', 3, 6, 0.1e-6],
+    ['T', 2, 8, 4, tube], ['T', 3, 9, 4, tube], ['V', 8, rp1, b], ['V', 9, rp2, b], ['C', 8, 9, 47e-12],
+    ['R', 4, 5, rk], ['R', 5, 6, tail], ['R', 6, 0, foot], ['C', 6, 7, presence], ['R', 7, 0, 5e3, 'presence'],
     ['V', 6, nfb, 0, 'nfb'], ['C', 8, 10, cc], ['C', 9, 11, cc], ['V', 10, rg + stop, bias, 'bias1'], ['V', 11, rg + stop, bias, 'bias2'], ['V', 12, 1, clamp], ['G', 10, 12], ['G', 11, 12], // 12 = 出力管のカソードの電圧
   ];
   const c = new Circuit(12, parts, rate);
@@ -424,59 +452,63 @@ function powerAmp(rate, { tube, pairs, b, screen, bias, cathode, sag, raa, speak
 
 /* ----- アンプ -----
  * stages = プリアンプの段（段の間の div は抵抗で分ける割合）。gain のつまみは pot の段の前、master は位相反転の前。
- * 回路の形と値は、各社の公開されている回路図でよく知られた値。電源の下がり方・トランス・スピーカーの値は推定。
+ * 抵抗・コンデンサ・電源の電圧は回路図の値:
+ *   Twin = Fender AB763（ビブラートの列。リバーブとトレモロは無し）  JCM800 = Marshall 2203（1976）。出力管はこの図の 6550 ではなく、日本・欧州向けの EL34
+ *   Bassman = Fender 5F6-A  AC30 = AC30 Top Boost の回路図  SVT = Ampeg 1972（6550）。出力管の前の段は簡単にしてある
+ *   JC-120 は回路図を確かめていない（推定）
+ * 出力トランス・電源の下がり方は推定。スピーカーの抵抗と共振の高さは Celestion・Jensen の公表値（箱に入れた分の上がりと、ほかの値は推定）
  * level = どのアンプでも、アンプなしと同じくらいの大きさで聞こえる倍率
  */
 const CAB = {
-  fender: { ohm: 8, lp: 40, re: 6.2, le: 0.5e-3, res: 45, fs: 95, q: 5, open: 130, peaks: [[2400, 1.4, 4], [3800, 3, 3]], top: 5500 },
-  marshall: { ohm: 8, lp: 30, re: 6.2, le: 0.7e-3, res: 40, fs: 115, q: 4, open: 0, peaks: [[2200, 1.2, 5], [3600, 2.5, 3]], top: 4800 },
-  vox: { ohm: 8, lp: 25, re: 6.4, le: 0.4e-3, res: 45, fs: 90, q: 6, open: 120, peaks: [[2800, 1.5, 5], [4200, 3, 4]], top: 6000 },
-  bassman: { ohm: 8, lp: 40, re: 6.2, le: 0.6e-3, res: 40, fs: 80, q: 4, open: 0, peaks: [[2000, 1.2, 4], [3500, 2.5, 2]], top: 4500 },
-  svt: { ohm: 8, lp: 80, re: 6, le: 0.6e-3, res: 30, fs: 65, q: 3, open: 0, peaks: [[1800, 1, 3]], top: 4200 },
+  fender: { ohm: 4, lp: 30, re: 3.3, le: 0.3e-3, res: 25, fs: 105, q: 5, open: 130, peaks: [[2400, 1.4, 4], [3800, 3, 3]], top: 5500 },
+  marshall: { ohm: 8, lp: 25, re: 6.7, le: 0.7e-3, res: 40, fs: 110, q: 4, open: 0, peaks: [[2200, 1.2, 5], [3600, 2.5, 3]], top: 5000 },
+  vox: { ohm: 8, lp: 25, re: 6.4, le: 0.4e-3, res: 45, fs: 75, q: 6, open: 120, peaks: [[2800, 1.5, 5], [4200, 3, 4]], top: 5000 },
+  bassman: { ohm: 2, lp: 30, re: 1.6, le: 0.15e-3, res: 10, fs: 90, q: 4, open: 0, peaks: [[2000, 1.2, 4], [3500, 2.5, 2]], top: 4500 },
+  svt: { ohm: 4, lp: 40, re: 3.2, le: 0.3e-3, res: 16, fs: 65, q: 3, open: 0, peaks: [[1800, 1, 3]], top: 4200 },
   jc: { ohm: 8, lp: 100, re: 6.2, le: 0.4e-3, res: 45, fs: 85, q: 5, open: 110, peaks: [[3000, 1.5, 3]], top: 7000 },
 };
 export const AMPS = {
   fender: {
     name: 'Twin', bass: false, knobs: { gain: 0.45, bass: 0.5, mid: 0.6, treble: 0.55, master: 0.5 },
-    input: {}, tone: { rt: 250e3, rb: 250e3, rm: 10e3, r4: 100e3, ct: 250e-12, cb: 100e-9, cm: 47e-9, src: 38e3 }, toneAfter: 0,
-    stages: [{}, { div: 0.5 }], pot: 1,
-    splitter: { b: 420, nfb: 820, foot: 100, tail: 22e3, bias: -48 },
-    power: { tube: '6L6GC', pairs: 2, b: 450, screen: 440, bias: -48, raa: 4000, flux: 0.9, sag: { r: 60, c: 100e-6 } },
-    level: 2.4,
+    input: { b: 410, cc: 1e-6 }, tone: { rt: 250e3, rb: 250e3, rm: 10e3, r4: 100e3, ct: 250e-12, cb: 100e-9, cm: 47e-9, src: 38e3 }, toneAfter: 0,
+    stages: [{}, { b: 410, rk: 820, cc: 47e-9, div: 0.5 }], pot: 1,
+    splitter: { tube: '12AT7', b: 450, cin: 1e-9, nfb: 820, foot: 100, tail: 22e3, bias: -52 },
+    power: { tube: '6L6GC', pairs: 2, b: 460, screen: 458, bias: -52, raa: 2000, flux: 0.9, sag: { r: 60, c: 100e-6 } },
+    level: 1.47,
   },
   marshall: {
     name: 'JCM800', bass: false, knobs: { gain: 0.75, bass: 0.5, mid: 0.6, treble: 0.6, master: 0.55 },
-    input: { rk: 2.7e3, ck: 0.68e-6 }, tone: { rt: 220e3, rb: 1e6, rm: 22e3, r4: 33e3, ct: 470e-12, cb: 22e-9, cm: 22e-9 }, toneAfter: 2,
-    stages: [{ rk: 2.7e3, ck: 0.68e-6 }, { rk: 10e3, ck: 0, cc: 22e-9, stop: 470e3, div: 0.7 }, { rk: 820, ck: 0.68e-6, div: 0.5 }], pot: 1,
-    splitter: { b: 420, nfb: 100e3, foot: 4.7e3, tail: 10e3, bias: -42 },
-    power: { tube: 'EL34', pairs: 2, b: 460, screen: 440, bias: -42, raa: 3400, flux: 0.8, sag: { r: 100, c: 100e-6 } },
-    level: 0.14,
+    input: { rk: 2.7e3, ck: 0.68e-6, b: 330 }, tone: { rt: 250e3, rb: 1e6, rm: 25e3, r4: 33e3, ct: 500e-12, cb: 22e-9, cm: 22e-9 }, toneAfter: 2,
+    stages: [{ rk: 2.7e3, ck: 0.68e-6 }, { rk: 10e3, ck: 0, stop: 34e3, b: 330, div: 0.68 }, { rk: 820, ck: 0, stop: 470e3, bright: 470e-12, leak: 470e3, b: 320 }], pot: 1,
+    splitter: { b: 420, nfb: 100e3, foot: 4.7e3, tail: 10e3, cc: 22e-9, rg: 150e3, bias: -40 },
+    power: { tube: 'EL34', pairs: 2, b: 482, screen: 478, bias: -40, raa: 1700, flux: 0.8, sag: { r: 100, c: 100e-6 } },
+    level: 0.088,
   },
   vox: {
     name: 'AC30', bass: false, knobs: { gain: 0.55, bass: 0.5, mid: 0.5, treble: 0.6, master: 0.6 }, noMid: true,
-    input: {}, tone: { rt: 1e6, rb: 1e6, rm: 20e3, r4: 100e3, ct: 56e-12, cb: 22e-9, cm: 22e-9 }, toneAfter: 1,
-    stages: [{}, { rk: 1.5e3, div: 0.5 }], pot: 1,
+    input: { rp: 220e3, b: 275, cc: 47e-9 }, tone: { rt: 1e6, rb: 1e6, rm: 10e3, r4: 100e3, ct: 50e-12, cb: 22e-9, cm: 22e-9 }, toneAfter: 1,
+    stages: [{}, { rk: 1.5e3, ck: 0, b: 275, cc: 1e-6, div: 0.5 }], pot: 1,
     // 帰還なし。出力管はカソードの抵抗で自分の位置が決まり、大きい音で動く
-    splitter: { b: 320, nfb: 1e9, foot: 100, tail: 47e3, bias: 0, clamp: 10 },
-    power: { tube: 'EL84', pairs: 2, b: 320, screen: 315, bias: -10, cathode: { r: 50, c: 250e-6 }, raa: 4000, flux: 0.7, sag: { r: 150, c: 40e-6 } },
-    level: 0.33,
+    splitter: { b: 275, rp1: 100e3, rp2: 100e3, rk: 1.2e3, cin: 47e-9, nfb: 1e9, foot: 100, tail: 47e3, bias: 0, clamp: 10 },
+    power: { tube: 'EL84', pairs: 2, b: 320, screen: 318, bias: -10, cathode: { r: 47, c: 250e-6 }, raa: 4000, flux: 0.7, sag: { r: 150, c: 100e-6 } },
+    level: 0.35,
   },
-  jc: { name: 'JC-120', bass: false, solid: true, knobs: { gain: 0.45, bass: 0.5, mid: 0.5, treble: 0.55, master: 0.5 }, tone: { rt: 250e3, rb: 250e3, rm: 10e3, r4: 100e3, ct: 250e-12, cb: 100e-9, cm: 47e-9 }, level: 0.95 },
+  jc: { name: 'JC-120', bass: false, solid: true, knobs: { gain: 0.45, bass: 0.5, mid: 0.5, treble: 0.55, master: 0.5 }, tone: { rt: 250e3, rb: 250e3, rm: 10e3, r4: 100e3, ct: 250e-12, cb: 100e-9, cm: 47e-9 }, level: 1 },
   svt: {
-    name: 'SVT', bass: true, knobs: { gain: 0.45, bass: 0.55, mid: 0.5, treble: 0.5, master: 0.5 },
-    input: {}, tone: { rt: 250e3, rb: 1e6, rm: 25e3, r4: 56e3, ct: 250e-12, cb: 47e-9, cm: 47e-9, src: 38e3 }, toneAfter: 0,
-    stages: [{}, { div: 0.5 }], pot: 1,
-    splitter: { b: 420, nfb: 2.2e3, foot: 100, tail: 22e3, bias: -40, cc: 0.22e-6 },
-    power: { tube: '6550', pairs: 6, b: 660, screen: 340, bias: -40, raa: 1700, flux: 3, sag: { r: 25, c: 300e-6 } },
-    level: 0.27,
+    name: 'SVT', bass: true, knobs: { gain: 0.6, bass: 0.55, mid: 0.5, treble: 0.5, master: 0.5 },
+    input: { rp: 220e3, rk: 3.3e3, ck: 0, cc: 10e-9 }, tone: { james: true }, toneAfter: 1,
+    stages: [{}, { rp: 47e3, rk: 4.7e3, ck: 0, cc: 10e-9 }, { rp: 220e3, rk: 8e3, ck: 0, stop: 10e3, cc: 10e-9 }], pot: 1,
+    splitter: { b: 362, nfb: 2.2e3, foot: 100, tail: 22e3, bias: -47, cc: 0.1e-6 },
+    power: { tube: '6550', pairs: 3, b: 660, screen: 350, bias: -47, raa: 1900, flux: 3, sag: { r: 25, c: 80e-6 } },
+    level: 0.24,
   },
   bassman: {
     name: 'Bassman', bass: true, knobs: { gain: 0.6, bass: 0.55, mid: 0.6, treble: 0.5, master: 0.6 },
-    input: { rk: 820, ck: 250e-6 }, tone: { rt: 250e3, rb: 1e6, rm: 25e3, r4: 56e3, ct: 250e-12, cb: 20e-9, cm: 20e-9 }, toneAfter: 1,
-    stages: [{}, { rk: 820, ck: 0, div: 0.5 }], pot: 1,
-    splitter: { b: 385, nfb: 27e3, foot: 5e3, tail: 10e3, bias: -48 },
-    power: { tube: '6L6GC', pairs: 2, b: 430, screen: 425, bias: -48, raa: 4000, flux: 1.4, sag: { r: 120, c: 80e-6 } },
-    level: 0.55,
+    input: { tube: '12AY7', rk: 820, ck: 250e-6, b: 325, stop: 34e3 }, tone: { rt: 250e3, rb: 1e6, rm: 25e3, r4: 56e3, ct: 250e-12, cb: 20e-9, cm: 20e-9 }, toneAfter: 1,
+    stages: [{}, { rk: 820, ck: 0, b: 325, stop: 270e3, leak: 270e3 }], pot: 1,
+    splitter: { b: 385, cin: 20e-9, nfb: 27e3, foot: 5e3, tail: 10e3, bias: -48 },
+    power: { tube: '6L6GC', pairs: 1, b: 432, screen: 430, bias: -48, raa: 4000, flux: 1.4, sag: { r: 120, c: 40e-6 } },
+    level: 0.62,
   },
 };
 
@@ -505,12 +537,12 @@ const rails = (x, top) => x / (1 + (abs(x) / top) ** 8) ** 0.125;
 /** 1つのアンプ。run(入力の電圧) → 音。rate は回路を解く速さ */
 export function createAmp(kind, knobs, rate) {
   const model = AMPS[kind], k = { ...model.knobs, ...knobs };
-  const tone = toneStack(rate, model.tone);
+  const tone = model.tone.james ? jamesStack(rate, model.tone) : toneStack(rate, model.tone);
   const cab = cabinet(rate, CAB[kind]);
   let gain, master;
   const turn = (next) => {
     Object.assign(k, next);
-    tone.knobs(k.bass, model.noMid ? 0.5 : k.mid, k.treble);
+    tone.knobs(k.bass, model.noMid ? 1 : k.mid, k.treble); // ミドルのつまみが無い形は、抵抗1本で固定
     gain = audio(k.gain); master = audio(k.master);
   };
   turn({});
