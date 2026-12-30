@@ -9,8 +9,8 @@ import { fretWrap, pickupFence } from './guitar_extras.js';
 import { floydSocket } from './guitar_floyd.js';
 import { bridgeKind, detailedBridge, strandTail } from './guitar_bridge.js';
 import { holeOutlines, archDome, PAINT_LIFT, holePocket } from './guitar_front.js';
-import { edge, topFace, spans, toEdge, hullOf, smooth, withoutFront, punch, flatFace, underLine, band, bevelTrim, mirrorZ, circle, holeRim, finer, roundPlate, flat, smoothNormals } from './guitar_geometry.js';
-import { guardBracket, guardPoints, guardArt, raisedGuard, fingerRest, guardPlies } from './guitar_guard.js';
+import { edge, topFace, spans, toEdge, hullOf, smooth, withoutFront, punch, flatFace, underLine, band, bevelTrim, mirrorZ, circle, holeRim, finer, roundPlate, flat, smoothNormals, simplify } from './guitar_geometry.js';
+import { guardBracket, guardPoints, guardArt, raisedGuard, fingerRest, guardPlies, flatPlies, bevelPlies, pliesOf, GUARD_PLIES, GLUED_PLIES } from './guitar_guard.js';
 import { headPainter, HEADS, BASS_HEADS, GUITAR_HEADS, headClamp, curveHead, headJoin, headBinding, nutSlope, headStrings } from './guitar_head.js';
 import { inlayOf, fretMarks, sideDots, SEAM_DOTS } from './guitar_inlay.js';
 import { jackWell, cupJack, longJack, plateJack, sideJack, faceJack, socket } from './guitar_jack.js';
@@ -29,6 +29,7 @@ import { rickTail, rickSwap, stopTail } from './guitar_tail.js';
 import { TAIL, tailParts, throughHoles, backFerrules } from './guitar_tail_parts.js';
 import { mustangVibrato, bigsbyShaft, bigsbySidePlate, SIDE_PLATE, bigsbyCap, bigsby, BIGSBY_SHAFT_Z, maestro, drawBentArm, ARM_PATH_PLATE, ARM_PATH } from './guitar_vibrato.js';
 import { slideSwitch, rollerWheel } from './instrument_hardware.js';
+import { GUARD_RIM, GLUED_GUARDS } from './guitar_rules.js';
 
 /*
  * ----- ネジ -----
@@ -355,25 +356,38 @@ function stringed(p, bass, detail = 1) {
     const curve = body.curves && (body.curves.guard || (guard === 2 ? body.curves.guardLarge : guard === 1 ? body.curves.guardSmall : null));
     const shape = curve ? curveShape(curve, body.curves.scale) : outline(guardPoints(body, guard), false);
     const fine = body.curves?.guard && !body.curves.guardFine ? [2, 5] : guard === 1 && body.curves?.smallGuard ? [3, 8] : [5, 14]; // 曲線の点が多い形は、1本あたりを粗くする
-    const plate = new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: false, curveSegments: fine[detail > 1 ? 1 : 0] }).translate(0, 0, front - 0.0015);
-    b.add(draped ? finer(plate, 0.02) : plate, guardIdx === CLEAR_GUARD ? seen : guardPaint, { finish: guardSkin });
+    // 重ねた板の縁。リアルは斜めに削って下の層を見せる。絵の付く板と、ES-335 のべっ甲は平ら
+    const glued = !bass && GLUED_GUARDS.includes(p.gtShape);
+    const plies = p.real && !(glued && guardIdx === TORTOISE) && !body.curves?.art && !body.curves?.guardPly ? pliesOf(pre, p[`${pre}Shape`], guard, guardIdx) : null;
+    const beveled = plies !== null;
+    const line = beveled ? simplify(shape.getPoints(detail > 1 ? 16 : 5).map((v) => [v.x, v.y]), 0.0002) : null; // 滑らかにした分の点を、まっすぐな所で減らす
+    if (!beveled) {
+      const plate = new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: false, curveSegments: fine[detail > 1 ? 1 : 0] }).translate(0, 0, front - 0.0015);
+      b.add(draped ? finer(plate, 0.02) : plate, guardIdx === CLEAR_GUARD ? seen : guardPaint, { finish: guardSkin });
+    }
     // 模様と縁の線は、板の面から少し浮かせる（離れて見てもちらつかないように）
     const rimline = () => shape.getPoints(detail > 1 ? 12 : 6).map((v) => [v.x, v.y]);
     guardArea = rimline();
     // 大きなピックガードのべっ甲は、面の数を抑えるため材質で描く
     const pattern = plain ? null : { [TORTOISE]: tortoise, [TORTOISE_PLAIN]: tortoise, ...(skins ? {} : { [PEARL]: pearl, [AURORA]: aurora, 16: marble(16), 17: marble(17), ...(bursts ? { [CLEAR_GUARD]: (x, y) => burstAt(x, y).lerp(new THREE.Color('#ffffff'), 0.3) } : {}) }) }[guardIdx]; // 質感を分けたときは材質が描く
+    if (beveled && floating) b.add(new THREE.ShapeGeometry(new THREE.Shape(line.map(([x, y]) => new THREE.Vector2(x, y)))).translate(0, 0, front - 0.0015), plies[0][1] || guardPaint, { finish: 'guard' }); // 胴から浮く板だけ、裏が見える
+    const bevel = (high, face) => bevelPlies(b, line, front + GUARD_RIM, front + high, plies, face, front - 0.0015);
     if (pattern) {
       const step = detail > 1 ? (pattern === tortoise ? 0.0028 : [16, 17, AURORA].includes(guardIdx) ? 0.0036 : 0.0055) : 0.014;
-      topFace(b, shape.getPoints(detail > 1 ? 10 : 5).map((v) => [v.x, v.y]), step, () => front + 0.0114, pattern, 'guard');
+      topFace(b, beveled ? bevel(0.0114, { hex: '#ffffff', finish: 'guard', vertex: pattern }) : shape.getPoints(detail > 1 ? 10 : 5).map((v) => [v.x, v.y]), step, () => front + 0.0114, pattern, 'guard');
+    } else if (beveled) {
+      const high = [PEARL, AURORA].includes(guardIdx) ? 0.0114 : 0.0105; // 板の上の部品が載る高さ
+      const face = bevel(high, { hex: guardPaint, finish: guardSkin });
+      b.add(new THREE.ShapeGeometry(new THREE.Shape(face.map(([x, y]) => new THREE.Vector2(x, y)))).translate(0, 0, front + high), guardPaint, { finish: guardSkin });
     }
     // ボディとピックガードが同色のとき（白同士・模様付きは除く）、SG や ES-335 と同様に白い縁取りを付ける
     const sameGuard = !pattern && (guardIdx < 16 || guardIdx === GOLD_GUARD) && guardPaint.toLowerCase() !== '#f4f2ee'
       && (guardPaint.toLowerCase() === color.toLowerCase() || (!BURSTS[index] && COLORS[index]?.toLowerCase() === guardPaint.toLowerCase()));
-    if ((body.curves?.guardLine && guardIdx === 1) || sameGuard) b.add(band(rimline(), 0.0028, front + 0.0114), body.curves?.guardLine || '#f4f2ee');
+    if (!beveled && ((body.curves?.guardLine && guardIdx === 1) || sameGuard)) b.add(band(rimline(), 0.0028, front + 0.0114), body.curves?.guardLine || '#f4f2ee');
     if (body.curves?.guardPly && guardIdx === 1) for (const d of body.curves.guardPly) guardPlies(b, curveShape(d, body.curves.scale).getPoints(detail > 1 ? 12 : 6).map((v) => [v.x, v.y]), front + 0.0112, -1);
-    if (guardIdx === TORTOISE) b.add(band(rimline(), 0.0028, front + 0.0118), '#f4f2ee'); // 縁の細い白
+    if (guardIdx === TORTOISE && !beveled) flatPlies(b, rimline(), front + 0.0118, glued ? GLUED_PLIES : GUARD_PLIES, 0.0001);
     if (guardIdx === CLEAR_GUARD) b.add(band(rimline(), 0.0016, front + 0.0118), '#f7fbfd', { finish: 'plastic' }); // 光る縁
-    if (guardIdx === PEARL || guardIdx === AURORA) { // 縁の細い白と黒
+    if (!beveled && (guardIdx === PEARL || guardIdx === AURORA)) { // 縁の細い白と黒
       b.add(band(rimline(), 0.0038, front + 0.0118), '#ffffff');
       b.add(band(rimline(), 0.0015, front + 0.0121), '#2b2b30');
     }

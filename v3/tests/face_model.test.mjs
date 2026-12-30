@@ -462,4 +462,24 @@ for (const [name, make, most] of [...STUDIO_LOOKS.map(({ kit }) => [`ドラム $
 }
 count++;
 console.log('  ok   ドラムとアンプは床に付き、面が増えすぎない');
+const { bevelPlies, GUARD_PLIES, pliesOf } = await import('../assets/guitar_guard.js');
+{ // べっ甲の縁: 外から白・黒・白・べっ甲の順に、外側の高さから上の面まで続けて上がる。とがった角でも輪郭の外へ出ない
+  const poly = [[0, 0], [0.1, 0], [0.1, 0.05], [0.004, 0.2], [0, 0.2]];
+  const drawn = [];
+  const top = bevelPlies({ add: (g, hex) => drawn.push([hex, g.attributes.position.array]) }, poly, 0, 0.0026, GUARD_PLIES, { hex: '#5c140c', finish: 'guard' });
+  assert.deepStrictEqual(drawn.map(([hex]) => hex), ['#f4f2ee', '#17150f', '#f4f2ee', '#5c140c']);
+  let from = 0;
+  for (const [, at] of drawn) {
+    const heights = at.filter((_, i) => i % 3 === 2);
+    assert.ok(Math.abs(Math.min(...heights) - from) < 1e-6, '帯の間にすき間がある');
+    from = Math.max(...heights);
+    for (let i = 0; i < at.length; i += 3) assert.ok(at[i] > -1e-6 && at[i] < 0.1 + 1e-6 && at[i + 1] > -1e-6 && at[i + 1] < 0.2 + 1e-6, '輪郭の外へ出ている');
+  }
+  assert.ok(Math.abs(from - 0.0026) < 1e-6 && top.length >= 3);
+}
+count++;
+// 実物どおりの重なり。1枚板（レスポールのクリーム、エクスプローラーの白、リッケンバッカーの白、'51）には線を付けない
+assert.deepStrictEqual([['gt', 2, 1, 2], ['gt', 8, 2, 0], ['gt', 16, 2, 0], ['ba', 0, 4, 1]].map((v) => pliesOf(...v)), [null, null, null, null]);
+assert.deepStrictEqual([['gt', 0, 2, 0], ['gt', 6, 1, 1], ['ba', 2, 2, 1]].map((v) => pliesOf(...v).filter(([, hex]) => hex).length), [1, 3, 1]);
+console.log('  ok   ピックガードの縁は、実物どおりの層になる');
 console.log(`${count} 件成功`);
