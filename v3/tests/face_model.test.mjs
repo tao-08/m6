@@ -107,13 +107,18 @@ console.log('  ok   ネックの色を選べる');
     assert.equal(finishes.includes('body'), ![2, 3].includes(gtGrain), `木目 ${gtGrain}: 胴の裏の木目が違う`);
   }
 }
+/** ネックや指板の木があり、どれにも加工とメタリックが付いていない（質感の名前は 種類-濃さ-加工-染め-メタリック-…） */
+const plainWood = (finishes) => {
+  const wood = finishes.filter((f) => f.startsWith('wood'));
+  return wood.length > 0 && wood.every((f) => { const [, , age = '0', , metallic = '0'] = f.split('-'); return age === '0' && metallic === '0'; });
+};
 for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) for (const age of [1, 2, 3, 4]) { // 加工は胴だけに付く
   const { finishes } = create({ ...FaceParts.normalize({ [`${pre}Age`]: age }), real: true }, 1).geometry.userData;
-  assert.ok(finishes.includes(`body:0-1-${age}`) && finishes.includes('wood'), `${pre} 加工 ${age}`);
+  assert.ok(finishes.includes(`body:0-1-${age}`) && plainWood(finishes), `${pre} 加工 ${age}`);
 }
 for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) { // メタリックは胴だけに付く
   const { finishes } = create({ ...FaceParts.normalize({ [`${pre}Metallic`]: 1 }), real: true }, 1).geometry.userData;
-  assert.ok(finishes.includes('body:0-1-0-0-1') && !finishes.includes('body') && finishes.includes('wood'), `${pre} メタリック`);
+  assert.ok(finishes.includes('body:0-1-0-0-1') && !finishes.includes('body') && plainWood(finishes), `${pre} メタリック`);
 }
 { // 藍染めは胴の表だけを染め、コレクションでは頂点の色で描く
   const dyed = createGuitar({ ...FaceParts.normalize({ gtColor: 31 }), real: true }, 1).geometry.userData.finishes;
@@ -185,6 +190,12 @@ for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { 
   const faces = geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
   const most = parts.baShape > 7 ? 52000 : 50000; // 5弦は、糸巻きと弦と駒が1つずつ多い。リッケンバッカーは、金具が多い
   assert.ok(faces < most, `${JSON.stringify(parts)}: リアルの面が多すぎる（${faces}）`);
+}
+// ストラトの裏蓋は、バネを隠して面を減らす。透明のときだけバネも残る
+{
+  const faces = (o) => createGuitar({ ...FaceParts.normalize({ gtShape: 0, ...o }), real: true }, 3).geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
+  const [open, shut, clear] = [faces({}), faces({ gtLid: 1, gtGuardColor: 0 }), faces({ gtLid: 1, gtGuardColor: 18 })];
+  assert.ok(shut < open && clear > shut && clear < 50000, `裏蓋: 面の数（${open} / ${shut} / ${clear}）`);
 }
 // ドレッドノートは胴だけで5万面を超えるので、鳥のピックガードで増える分を見る
 {
@@ -274,6 +285,18 @@ console.log('  ok   写真で測っていない形も、リアルモードはネ
 }
 count++;
 console.log('  ok   5弦のベースは4弦の胴に、5弦分の部品が付く');
+// 装備: ピックアップフェンスは付けられる形だけ、フレットラップはどのベースにも付く
+for (let shape = 0; shape <= FaceParts.FIELDS.baShape[1]; shape++) {
+  if (FaceParts.HIDDEN_SHAPES.baShape.includes(shape)) continue;
+  const made = (extra) => createBass({ ...FaceParts.normalize({ baShape: shape, ...extra }), real: true }, 3).geometry.attributes.position;
+  const [plain, fence, wrap, rest] = [{}, { baFence: 1 }, { baWrap: 1 }, { baRest: 1 }].map(made);
+  assert.equal(fence.count > plain.count, FaceParts.FENCE_SHAPES.includes(shape), `${shape}: ピックアップフェンスの有無が違う`);
+  assert.ok(wrap.count > plain.count, `${shape}: フレットラップが付かない`);
+  assert.ok(rest.count > plain.count, `${shape}: フィンガーレストが付かない`);
+  for (const at of [fence, wrap, rest]) assert.ok(at.array.every(Number.isFinite), `${shape}: 装備の位置が数でない`);
+}
+count++;
+console.log('  ok   ベースの装備は、付けられる形に描ける');
 // f字孔: 付け外しできる形だけに描く。項目が無い（前に保存した顔）なら、もとから穴のある形だけに付く
 for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
   const shapeKey = `${pre}Shape`;

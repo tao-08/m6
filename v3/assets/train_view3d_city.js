@@ -20,7 +20,7 @@ const trainCity = (() => {
 
   /** 建物を置かない所。[s0, s1, x0, x1] は建物が占める範囲 */
   const blocked = (k, s0, s1, x0, x1, taken) => {
-    const { EAST, rx4, TUNNELS } = k;
+    const { EAST, rx4, road, HIGHWAY, TUNNELS } = k;
     const s = (s0 + s1) / 2;
     // 線路の並びと、そのすぐ脇
     const left = s < EAST.FROM ? -9 : Math.min(-3, EAST.W(s), EAST.E(s)) - 7;
@@ -28,7 +28,8 @@ const trainCity = (() => {
     if (x1 > left && x0 < right) return true;
     if (s < 960 && x1 > -30 && x0 < rx4(s) + 30) return true; // 手で作り込んだ景色
     // 首都高と、その先に並べた建物
-    if (s1 > 1170 && s0 < 2800 && x1 > 0 && x0 < rx4(s) + 42) return true;
+    if (s1 > 1215 && s0 < 2750 && x1 > 0 && x0 < rx4(s) + 42) return true;
+    if (s1 > HIGHWAY[0] && s0 < HIGHWAY[1] && x1 > Math.min(road(s0), road(s1)) - 3 && x0 < Math.max(road(s0), road(s1)) + 14) return true;
     // 線路ぎわの木の斜面と高いよう壁
     if (s > 960 && s < EAST.FROM && x1 > -24 && x0 < rx4(s) + 22) return true;
     if (s >= EAST.FROM && EAST.water(s) && x1 > EAST.far(s) - 4 && x0 < EAST.near(s) + 4) return true; // 濠と川
@@ -56,8 +57,16 @@ const trainCity = (() => {
     const r = rand(n * 1.7);
     const ground = rgb(['#4c565e', '#6b5d50', '#7d8489', '#5a6b66', '#c9c3b6'][Math.floor(r * 5)]);
     const trim = mul(color, 0.86);
+    const dist = Math.abs(cx) - w / 2; // 線路からの近さ
     faces.filter((f) => f.len > 2.5).forEach((f) => {
       face('flat', along(f, 0, 0.06), along(f, 1, 0.06), base, 3.4, shade(ground, f.nx, f.ns)); // 1 階
+      if (f.main !== false && f.len > 6 && dist < 45) { // 1 階の窓と出入口
+        const n1 = Math.floor((f.len - 1) / 3.4);
+        for (let i = 0; i < n1; i++) {
+          const [t0, door] = [(0.5 + (f.len - 1) * (i + 0.16) / n1) / f.len, (i + n) % 5 === 2];
+          face('fine', along(f, t0, 0.1), along(f, t0 + (door ? 1.2 : 2.1) / f.len, 0.1), door ? 0 : 0.8, 2.6, shade(rgb(door ? '#aab2b5' : '#33424d'), f.nx, f.ns));
+        }
+      }
       face('flat', along(f, 0, 0.3), along(f, 1, 0.3), 3.4, 3.75, shade(trim, f.nx, f.ns)); // 1 階の上のひさし
       face('flat', along(f, 0, 0.05), along(f, 1, 0.05), h, h + 0.9, shade(trim, f.nx, f.ns)); // 屋上の手すり壁
       face('flat', along(f, 0, 0.18), along(f, Math.min(0.5, 0.6 / f.len), 0.18), base, h, shade(mul(color, 0.94), f.nx, f.ns)); // 角の柱
@@ -65,7 +74,7 @@ const trainCity = (() => {
     // 塔屋と室外機
     if (h > 8) block('flat', cx + (rand(n + 0.3) - 0.5) * w * 0.4, cs + (rand(n + 0.5) - 0.5) * l * 0.4, Math.min(4, w * 0.4), Math.min(4, l * 0.4), h, h + 2.6 + r, rgb('#c3c6c5'));
     for (let i = 0; i < 2; i++) block('fine', cx + (rand(n + i * 3.1) - 0.5) * w * 0.7, cs + (rand(n + i * 5.7) - 0.5) * l * 0.7, 1.6, 1.1, h, h + 0.9, rgb('#dadcda'));
-    const front = [...faces].sort((a, b) => (b.side - a.side) || (b.len - a.len))[0]; // 線路に向いた、いちばん長い面
+    const front = faces.filter((f) => f.main !== false).sort((a, b) => (b.side - a.side) || (b.len - a.len))[0]; // 線路に向いた、いちばん長い面
     if (!front) return;
     if (look !== 1 && look !== 4 && look !== 6 && h < 60) { // 階ごとの床の出っ張り。壁に奥行きを出す
       for (let y = 6.9; y < h - 1; y += look === 2 ? 6.4 : 3.3) {
@@ -91,6 +100,16 @@ const trainCity = (() => {
         face('fine', along(front, ta, 1.05), along(front, tb, 1.05), y, y + 0.14, rgb('#8a9298'));
       }
     }
+  };
+
+  /** 手前の線路のどこかから、面の表が見えるか。p → q は面の下の辺（画面の座標、上から見て左回り） */
+  const faced = (k, s, p, q) => {
+    const [nx, nz] = [p[2] - q[2], q[0] - p[0]];
+    for (let d = 60; d <= 660; d += 100) {
+      const [X, Z] = k.center(s - d);
+      if ((X - p[0]) * nx + (Z - p[2]) * nz > 0.12 * d * Math.hypot(nx, nz)) return true;
+    }
+    return false;
   };
 
   /** 外濠の向こう岸。外堀通り沿いの中層のビルを切れ目なく並べる（地図の建物は低い所が抜けるので手で足す） */
@@ -155,10 +174,11 @@ const trainCity = (() => {
           const [a, b] = [P[i], P[(i + 1) % P.length]];
           const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
           const [nx, ns] = [(b[1] - a[1]) / len, -(b[0] - a[0]) / len];
-          // 運転席から見えるのは、手前（来る電車の側）と線路の側の面だけ
-          if (!(ns < -0.1 || nx * x < -0.1 * Math.abs(x))) continue;
+          // 運転席から見えるのは、手前（来る電車の側）と線路の側の面。線路が曲がる所では、遠くからほかの面も見える
+          const main = ns < -0.1 || nx * x < -0.1 * Math.abs(x);
+          if (!main && !faced(k, s, at(a[1], a[0], 0), at(b[1], b[0], 0))) continue;
           const side = Math.abs(nx) > Math.abs(ns);
-          seen.push({ a, b, len, nx, ns, side });
+          seen.push({ a, b, len, nx, ns, side, main });
           face(layer, a, b, -5, h, shade(color, nx, ns), [0, -5 / v, len / u, -5 / v, len / u, h / v, 0, h / v]);
         }
         // 屋根は三角に分ける（L 字の建物もある）
@@ -185,5 +205,5 @@ const trainCity = (() => {
     });
   };
 
-  return { build, detail, NEAR };
+  return { build, detail, faced, NEAR };
 })();
