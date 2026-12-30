@@ -24,13 +24,14 @@ export const FLOAT_GAP = 0.0055; // 胴の中央でのすき間（約5mm）。�
 export const PACIFICA = 15; // gtShape
 export const RICKS = [16, 17, 18, 19]; // gtShape。リッケンバッカー
 export const BLOCK_HEEL = [9, ...RICKS]; // gtShape。ネックの裏から段になって出る、塊のヒール
+export const RICK_BASSES = [12, 13]; // baShape。4003 と 4001
 export const PRS = 9; // gtShape。胴の裏の色（gtBack）を表と別に選べる
 export const NECK_ANGLES = { 2: 4.5, 5: 3 }; // ネックが胴に対して後ろへ倒れる角度（度）。レスポールと ES-335。並びは gtShape
 // ヘッドがネックから後ろへ倒れる角度（度）。並びは gtShape / baShape の番号。0 にするとその形は真っすぐになる
 export const HEAD_ANGLES = {
   //   0  1   2  3  4   5   6   7   8   9  10  11  12  13 14 15 16 17 18 19 20
   gt: [0, 0, 17, 0, 0, 17, 17, 17, 0, 10, 15, 12, 14, 0, 0, 0, 6, 6, 6, 6, 0],
-  ba: [0, 0, 8, 8, 8, 8, 10, 0],
+  ba: [0, 0, 8, 8, 8, 8, 10, 0, 0, 0, 0, 0, 6, 6],
 };
 export const LP_HEEL = 0.06; // ヒールが胴から立ち上がる長さ
 export const GOLD_TOP = 20; // gtColor の番号
