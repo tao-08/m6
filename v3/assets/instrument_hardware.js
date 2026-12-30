@@ -97,7 +97,7 @@ function tools(b, matrix, detail) {
       const half = curve(line, fine ? (wide ? 6 : 5) : 3);
       const ring = [...half, ...half.filter(([, t]) => t > 0).reverse().map(([a, t]) => [a, -t])]; // 反対側は鏡像
       const middle = (Math.min(...ring.map((p) => p[0])) + Math.max(...ring.map((p) => p[0]))) / 2;
-      const steps = [[0.86, 0], [0.96, round * 0.22], [1, round]]; // [中心からの割合, 縁の落ち]
+      const steps = [...(fine ? [[0.86, 0]] : []), [0.96, round * 0.22], [1, round]]; // [中心からの割合, 縁の落ち]
       const rows = [...steps.map(([s, d]) => [s, (a) => thick(a) / 2 - d]), ...[...steps].reverse().map(([s, d]) => [s, (a) => d - thick(a) / 2])];
       const n = ring.length;
       const position = rows.flatMap(([s, z]) => ring.flatMap(([a, t]) => { const x = middle + (a - middle) * s; return [x, t * s, z(Math.max(0, x))]; }));
