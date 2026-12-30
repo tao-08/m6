@@ -1,21 +1,27 @@
 /*
  * 組み立てモードの加工の動き: ウェザーチェック。オーブンで温めてから冷凍庫で冷やし、塗装にひびを入れる。書き方は instrument_effects.js
  *
- * 楽器は動かさず、箱が後ろから来て包む。楽器は fx.cover() の絵のまま箱の中に見え、扉の枠だけを抜いて手前に出す。
- * 温めている間は陽炎で絵を揺らし、出したあとは湯気を立てる（どちらも演出。写真は見ていない）。温めてから冷やす順と、ガラス窓の箱の形は推測（楽器を入れている写真は見つかっていない）。ひびの出方は写真3枚を見て、線ごとに一気に走らせる
+ * オーブンと冷凍庫は横に並ぶ。楽器は fx.cover() の絵のまま真ん中に置き、並んだ2台のほうを動かして、オーブンに入れる → 手前に出す → 隣の冷凍庫に入れる、と見せる。扉の枠だけを絵から抜いて手前に出す。
+ * 温めている間は陽炎で絵を揺らし、出したあとは湯気を立てる（どちらも演出。写真は見ていない）。温めてから冷やす順と、ガラス窓の箱の形は推測（楽器を入れている写真は見つかっていない）。冷凍庫から出すと、ひびが3回に分けて一気に走り、霜が割れて落ちる（冷えた所から出したときに割れるのは StewMac の説明による。割れる速さと霜のかけらは演出）
  */
 import * as THREE from './toon/vendor/three.module.js';
 import { sheet } from './instrument_effects.js';
 import { MM } from './guitar_rules.js';
 import { box, clamp, dissolve, facing, group, mix, noises, pixels, punch, reader, smooth, trace } from './instrument_fx_tools.js';
 
-const LENGTH = 5700;
-/** 箱ごとの、来る・閉まる・開く・去る時刻 */
-const OVEN = { come: 0, shut: 480, open: 1700, leave: 1960 };
-const COLD = { come: 2780, shut: 3240, open: 4320, leave: 4600 };
-const [MOVE, SWING] = [420, 260];
-const [CRACK, CRACKED] = [3750, 5350]; // ひびが走り始めてから、出そろうまで
-const LAST = 260;
+const LENGTH = 3650;
+/** 並んだ2台の動き [始まり, 終わり]。どれも手前に出した楽器の後ろで横へ動き、in で楽器を包み、out で離れる */
+const PATH = { come: [0, 380], ovenIn: [320, 580], ovenOut: [1200, 1460], next: [1290, 1660], coldIn: [1520, 1780], coldOut: [2500, 2760], leave: [3000, 3380] };
+/** 扉の動き始め。初めの扉は、オーブンが開いていて冷凍庫が閉まっている */
+const OVEN = { shut: 520, open: 1090, close: 1660 };
+const COLD = { open: 1120, shut: 1740, reopen: 2380 };
+const SWING = 180;
+const FROZEN = 2260; // 凍りつく
+/** ひびが走る [時刻, 始まる所 x, y（胴の中の 0〜1）, 届く広さ]。1回目が大きく、続けて2回 */
+const SNAPS = [[2800, 0.3, 0.3, 0.55], [2900, 0.72, 0.62, 0.6], [3010, 0.45, 0.8, 1.5]];
+const RUN = 70; // 1回のひびが走りきるまで
+const LAST = 200;
+const AWAY = 900; // 楽器を箱の外に出したときの、箱との奥行きの差（mm）。2台が並んで見えるだけ離す
 const WALL = 34; // 壁の厚み（mm）
 const [BACK, FRONT] = [-120, 62]; // 奥行き
 
@@ -30,8 +36,8 @@ const LOOKS = {
   },
 };
 
-/** 前の開いた箱と、右側に蝶番のある扉。w・h = 中の広さ（mm） */
-function cabinet(kind, w, h) {
+/** 前の開いた箱と扉。w・h = 中の広さ（mm）、hinge = 蝶番の側（1 = 右、-1 = 左） */
+function cabinet(kind, w, h, hinge) {
   const { shell, inside, lamp } = LOOKS[kind];
   const deep = FRONT - BACK;
   const mid = (FRONT + BACK) / 2;
@@ -50,15 +56,15 @@ function cabinet(kind, w, h) {
   const door = new THREE.Group();
   const [full, tall, bar] = [w + WALL * 2, h + WALL * 2, WALL + 6];
   door.add(
-    box([bar, tall, 20], shell, [-bar / 2, 0, 10]), box([bar, tall, 20], shell, [-full + bar / 2, 0, 10]),
-    box([full - bar * 2, bar, 20], shell, [-full / 2, tall / 2 - bar / 2, 10]), box([full - bar * 2, bar, 20], shell, [-full / 2, -tall / 2 + bar / 2, 10]),
-    box([9, Math.min(200, h * 0.5), 9], { color: '#5b6066', roughness: 0.3, metalness: 0.8 }, [-full + bar * 0.5, 0, 38]),
-    ...[-1, 1].map((n) => box([9, 9, 22], { color: '#5b6066', roughness: 0.3, metalness: 0.8 }, [-full + bar * 0.5, n * Math.min(90, h * 0.22), 28])),
+    box([bar, tall, 20], shell, [-hinge * bar / 2, 0, 10]), box([bar, tall, 20], shell, [hinge * (-full + bar / 2), 0, 10]),
+    box([full - bar * 2, bar, 20], shell, [-hinge * full / 2, tall / 2 - bar / 2, 10]), box([full - bar * 2, bar, 20], shell, [-hinge * full / 2, -tall / 2 + bar / 2, 10]),
+    box([9, Math.min(200, h * 0.5), 9], { color: '#5b6066', roughness: 0.3, metalness: 0.8 }, [hinge * (-full + bar * 0.5), 0, 38]),
+    ...[-1, 1].map((n) => box([9, 9, 22], { color: '#5b6066', roughness: 0.3, metalness: 0.8 }, [hinge * (-full + bar * 0.5), n * Math.min(90, h * 0.22), 28])),
   );
-  door.position.set(full / 2 * MM, 0, FRONT * MM);
+  door.position.set(hinge * full / 2 * MM, 0, FRONT * MM);
   root.add(door);
-  const pane = [[-bar, -1], [-bar, 1], [-full + bar, 1], [-full + bar, -1]].map(([x, n]) => new THREE.Vector3(x * MM, n * (tall / 2 - bar) * MM, 10 * MM));
-  return { root, door, lamps, pane };
+  const pane = [[-bar, -1], [-bar, 1], [-full + bar, 1], [-full + bar, -1]].map(([x, n]) => new THREE.Vector3(hinge * x * MM, n * (tall / 2 - bar) * MM, 10 * MM));
+  return { root, door, lamps, pane, hinge };
 }
 
 /** 霜。細い針が枝分かれしながら広がる */
@@ -89,6 +95,64 @@ function frostOf(w, h, mm) {
   return canvas;
 }
 
+/** 変える前と後を比べた、ひびの線。{ lines 抜く所, dark 霜の上に見せる暗い色, lit 光る線, points 線の上の点, flash 光らせる強さ }。細い線は fx.changed() の半分の大きさだと消えるので、そのままの大きさで比べる */
+function cracksOf(fx) {
+  const { before, w, h } = fx;
+  fx.changed(); // 変えた後の姿を画面に描かせる
+  const [a, b] = [before, fx.over.canvas.previousElementSibling].map((image) => { // over のすぐ下が 3D の画面
+    const pen = sheet({ width: w, height: h }).getContext('2d', { willReadFrequently: true });
+    pen.drawImage(image, 0, 0);
+    return pen.getImageData(0, 0, w, h);
+  });
+  // 加工で塗装全体の色も少し変わるので、まわりの平均の変わり方を引いて、線だけを残す
+  const CELL = 12;
+  const [across, down] = [Math.ceil(w / CELL), Math.ceil(h / CELL)];
+  const sums = new Float32Array(across * down * 4); // マスごとの [赤, 緑, 青の差の合計, 点の数]
+  const cellOf = (x, y) => (Math.floor(y / CELL) * across + Math.floor(x / CELL)) * 4;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4;
+    if (a.data[i + 3] <= 200) continue;
+    const cell = cellOf(x, y);
+    for (let c = 0; c < 3; c++) sums[cell + c] += b.data[i + c] - a.data[i + c];
+    sums[cell + 3]++;
+  }
+  let [light, count] = [0, 0]; // 胴の明るさの平均
+  for (let i = 0; i < a.data.length; i += 4) if (a.data[i + 3] > 200) { light += a.data[i] * 0.3 + a.data[i + 1] * 0.59 + a.data[i + 2] * 0.11; count++; }
+  const flash = clamp((185 - light / Math.max(1, count)) / 50); // 白い胴では、白く光らせると線が消える
+  const means = new Float32Array(sums.length);
+  for (let y = 0; y < down; y++) for (let x = 0; x < across; x++) { // まわりの9マスでならす
+    const total = [0, 0, 0, 0];
+    for (let q = Math.max(0, y - 1); q <= Math.min(down - 1, y + 1); q++) for (let p = Math.max(0, x - 1); p <= Math.min(across - 1, x + 1); p++) for (let c = 0; c < 4; c++) total[c] += sums[(q * across + p) * 4 + c];
+    for (let c = 0; c < 3; c++) means[(y * across + x) * 4 + c] = total[3] ? total[c] / total[3] : 0;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4;
+    const cell = cellOf(x, y);
+    let far = 0;
+    for (let c = 0; c < 3; c++) far += Math.abs(b.data[i + c] - a.data[i + c] - means[cell + c]);
+    [b.data[i], b.data[i + 1], b.data[i + 2]] = [29, 42, 56];
+    b.data[i + 3] = a.data[i + 3] > 200 ? clamp(8 * (far - 16), 0, 255) : 0; // 16 までは艶の差
+  }
+  const lines = sheet({ width: w, height: h });
+  lines.getContext('2d').putImageData(b, 0, 0);
+  const dark = sheet({ width: w, height: h });
+  const pen = dark.getContext('2d');
+  const thick = Math.max(1, w / 900); // 引いて見ても分かる太さにする
+  for (const x of [-thick / 2, thick / 2]) pen.drawImage(lines, x, 0);
+  const lit = sheet({ width: w, height: h }); // 走った瞬間に光る線
+  const glow = lit.getContext('2d');
+  glow.drawImage(dark, 0, 0);
+  glow.globalCompositeOperation = 'source-in';
+  glow.fillStyle = '#fff';
+  glow.fillRect(0, 0, w, h);
+  const points = []; // 霜のかけらが飛ぶ所
+  for (let i = 0; i < 4000 && points.length < 90; i++) {
+    const [x, y] = [Math.floor(Math.random() * w), Math.floor(Math.random() * h)];
+    if (b.data[(y * w + x) * 4 + 3] > 60) points.push([x, y]);
+  }
+  return { lines, dark, lit, points, flash };
+}
+
 export default {
   id: 'check',
   play(fx) {
@@ -100,6 +164,7 @@ export default {
     const [o, along, deep] = [at(0, 0), at(0.05, 0), at(0, 0.05)];
     if (Math.abs(deep[0] - o[0]) > 0.6 * Math.abs(along[0] - o[0])) return dissolve(fx); // 横から見ると、箱の壁が楽器を隠す
     const seen = reader(before, w, h);
+    const { lines, dark, lit, points, flash: shine } = cracksOf(fx); // 箱を足す前に比べる（足すと、箱も「変わった所」になる）
     const mm = pixels(fx, body.center.toArray());
 
     // ネックが付いていれば、ヘッドまで入る高さにする
@@ -108,28 +173,23 @@ export default {
     if (neck && seen(...fx.project([0, mix(body.box.max.y, neck.box.max.y, 0.4), neck.center.z]))[3] > 200) whole.union(neck.box);
     const [inW, inH] = [(whole.max.x - whole.min.x) / MM + 56, (whole.max.y - whole.min.y) / MM + 30];
     const centre = whole.getCenter(new THREE.Vector3());
-    const make = (kind, times) => {
-      const unit = cabinet(kind, inW, inH);
-      unit.root.rotation.y = side > 0 ? 0 : Math.PI;
-      unit.root.visible = false;
-      props.add(unit.root);
-      return { ...unit, times };
+    const wide = (inW + WALL * 2 + 8) * MM; // 隣の箱との、中心どうしの間
+    const pair = new THREE.Group();
+    pair.rotation.y = side > 0 ? 0 : Math.PI;
+    props.add(pair);
+    const make = (kind, n) => { // 扉は外側に蝶番を付け、2台の間をふさがない
+      const unit = cabinet(kind, inW, inH, n * 2 - 1);
+      unit.root.position.x = wide * n;
+      pair.add(unit.root);
+      return unit;
     };
-    const oven = make('oven', OVEN);
-    const cold = make('cold', COLD);
+    const oven = make('oven', 0);
+    const cold = make('cold', 1);
+    const off = w / 2 / (Math.abs(along[0] - o[0]) / 0.05) * 2.4 + wide; // 画面の外に出るまでの距離
 
-    const lines = sheet({ width: w, height: h }); // ひびの線。細くて差が薄いので、重ねてはっきりさせる
-    for (let i = 0; i < 2; i++) lines.getContext('2d').drawImage(fx.changed().mask, 0, 0, w, h);
     const frost = frostOf(w, h, mm);
-    const opened = sheet({ width: w, height: h });
-    const openedCtx = opened.getContext('2d');
-    const rows = Math.max(14, Math.round((whole.max.y - whole.min.y) / MM / 11)); // ひびの間隔（約1cm）の帯ごとに走らせる
     const [, top] = fx.project([0, whole.max.y, 0]);
     const [, bottom] = fx.project([0, whole.min.y, 0]);
-    const tall = (bottom - top) * 1.1 / rows;
-    const runs = Array.from({ length: rows }, (_, i) => ({
-      y: top - (bottom - top) * 0.05 + tall * i, x: mix(0.25, 0.75, Math.random()) * w, from: mix(CRACK, CRACKED - 330, Math.random() ** 0.8), time: mix(90, 330, Math.random()),
-    }));
     const puffs = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), size: mix(26, 64, Math.random()), t: Math.random(), drift: Math.random() - 0.5 }));
 
     const heat = sheet({ width: w, height: h }); // 陽炎で揺らす前の絵
@@ -139,35 +199,95 @@ export default {
     const steam = [];
     for (let i = 0; i < 900 && steam.length < 34; i++) {
       const [x, y] = fx.project([mix(whole.min.x, whole.max.x, Math.random()), mix(whole.min.y, whole.max.y, Math.random()), centre.z]);
-      if (seen(x, y)[3] > 200) steam.push({ x, y, from: OVEN.open + 40 + Math.random() * 620, time: mix(950, 1500, Math.random()), size: mix(6, 11, Math.random()), sway: Math.random() * 6, rise: mix(120, 230, Math.random()) });
+      if (seen(x, y)[3] > 200) steam.push({ x, y, from: OVEN.open + 40 + Math.random() * 300, time: mix(520, 820, Math.random()), size: mix(6, 11, Math.random()), sway: Math.random() * 6, rise: mix(120, 230, Math.random()) });
     }
 
     const sound = noises(fx.audio());
-    sound.hiss({ length: 1.1, freq: 4200, q: 0.5, loud: 0.03, at: OVEN.open / 1000, attack: 0.12 });
-    for (const { shut, open } of [OVEN, COLD]) for (const t of [shut + SWING, open]) sound.hiss({ length: 0.09, freq: 260, q: 1.4, loud: 0.12, at: t / 1000, attack: 0.004 });
+    sound.hiss({ length: 0.8, freq: 4200, q: 0.5, loud: 0.03, at: OVEN.open / 1000, attack: 0.12 });
+    for (const t of [OVEN.shut + SWING, OVEN.open, COLD.shut + SWING, COLD.reopen]) sound.hiss({ length: 0.09, freq: 260, q: 1.4, loud: 0.12, at: t / 1000, attack: 0.004 });
     sound.hiss({ length: (OVEN.open - OVEN.shut) / 1000, freq: 170, q: 2, loud: 0.05, at: OVEN.shut / 1000 });
-    sound.hiss({ length: 1, freq: 3200, q: 0.5, loud: 0.025, at: COLD.open / 1000 });
-    for (const { from } of runs) for (let n = 0; n < 2; n++) sound.ping({ length: 0.035, freq: mix(2600, 5200, Math.random()), loud: 0.035, at: (from + n * 60 * Math.random()) / 1000 });
+    sound.hiss({ length: 1, freq: 3200, q: 0.5, loud: 0.025, at: COLD.reopen / 1000 });
+    SNAPS.forEach(([t], i) => { // パリッ。鋭い音に、細かい割れの音が続く
+      const loud = i ? 0.7 : 1;
+      sound.hiss({ length: 0.045, freq: 3600, q: 0.5, loud: 0.34 * loud, at: t / 1000, attack: 0.001 });
+      sound.hiss({ length: 0.09, freq: 1300, q: 0.9, loud: 0.16 * loud, at: t / 1000, attack: 0.001 });
+      for (let n = 0; n < 7; n++) sound.ping({ length: 0.03, freq: mix(2800, 7200, Math.random()), loud: 0.06 * loud, at: (t + Math.random() * 120) / 1000 });
+    });
 
-    /** 箱の動き。後ろの遠くから来て、扉を閉め、開けて戻る。返り値 = 扉の閉まり具合 */
-    const move = ({ root, door, times: { come, shut, open, leave } }, t) => {
-      root.visible = t >= come && t < leave + MOVE;
-      if (!root.visible) return 0;
-      const near = smooth((t - come) / MOVE) * (1 - smooth((t - leave) / MOVE));
-      const closed = smooth((t - shut) / SWING) * (1 - smooth((t - open) / SWING));
-      root.position.set(centre.x, centre.y, centre.z - side * (1 - near) * 2.4);
-      root.scale.setScalar(mix(0.25, 1, near)); // 遠くにあるうちは、楽器の後ろに隠れる
-      door.rotation.y = (1 - closed) * 1.95;
-      return closed;
+    // ひびが走った所だけの絵を作る
+    const [zoneX, zoneY] = [fx.project([side > 0 ? body.box.min.x : body.box.max.x, 0, centre.z])[0], fx.project([0, body.box.max.y, centre.z])[1]];
+    const [zoneW, zoneH] = [fx.project([side > 0 ? body.box.max.x : body.box.min.x, 0, centre.z])[0] - zoneX, fx.project([0, body.box.min.y, centre.z])[1] - zoneY];
+    const snaps = SNAPS.map(([from, x, y, far]) => ({ from, x: zoneX + zoneW * x, y: zoneY + zoneH * y, far: far * zoneH, ragged: Array.from({ length: 28 }, () => mix(0.72, 1.1, Math.random())) }));
+    const piece = sheet({ width: w, height: h });
+    const partCtx = piece.getContext('2d');
+    const reached = (image, list, t) => {
+      partCtx.globalCompositeOperation = 'copy';
+      partCtx.fillStyle = 'transparent';
+      partCtx.fillRect(0, 0, w, h);
+      partCtx.globalCompositeOperation = 'source-over';
+      partCtx.fillStyle = '#000';
+      for (const snap of list) {
+        const k = clamp((t - snap.from) / RUN) ** 0.6;
+        if (k <= 0) continue;
+        trace(partCtx, snap.ragged.map((n, i) => { const a = i / snap.ragged.length * Math.PI * 2; return [snap.x + Math.cos(a) * snap.far * k * n, snap.y + Math.sin(a) * snap.far * k * n]; }));
+        partCtx.fill();
+      }
+      partCtx.globalCompositeOperation = 'source-in';
+      partCtx.drawImage(image, 0, 0);
+      return piece;
     };
+    /** 霜のかけら。割れた線からはじけて落ちる */
+    const shards = points.map(([x, y]) => {
+      const { from } = snaps.reduce((a, b) => (Math.hypot(x - a.x, y - a.y) / a.far <= Math.min(1, Math.hypot(x - b.x, y - b.y) / b.far) ? a : b));
+      const a = Math.random() * Math.PI * 2;
+      const size = mix(1.6, 5, Math.random() ** 2) * mm;
+      return { x, y, from: from + Math.random() * 40, vx: Math.cos(a) * mix(0.05, 0.26, Math.random()) * mm, vy: (Math.sin(a) * 0.16 - 0.12) * mm, spin: (Math.random() - 0.5) * 0.03, turn: a, time: mix(320, 620, Math.random()), shape: [0, 2.2, 4.1].map((b) => [Math.cos(b + Math.random()) * size, Math.sin(b + Math.random()) * size]) };
+    });
+    const drawShards = (t) => {
+      for (const p of shards) {
+        const age = t - p.from;
+        if (age <= 0 || age >= p.time) continue;
+        const [x, y, a] = [p.x + p.vx * age, p.y + p.vy * age + 0.0009 * mm * age * age, p.turn + p.spin * age];
+        trace(ctx, p.shape.map(([dx, dy]) => [x + dx * Math.cos(a) - dy * Math.sin(a), y + dx * Math.sin(a) + dy * Math.cos(a)]));
+        ctx.globalAlpha = 1 - (age / p.time) ** 3;
+        ctx.fillStyle = Math.sin(a * 2) > 0.3 ? '#ffffff' : '#c9dfec';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(96, 124, 146, 0.55)';
+        ctx.lineWidth = Math.max(0.5, mm * 0.3);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    };
+    /** 割れた衝撃で、画面をわずかに揺らす */
+    const screens = [ctx.canvas, ctx.canvas.previousElementSibling];
+    const jolt = (t) => {
+      const hit = SNAPS.reduce((sum, [from], i) => (t < from ? sum : sum + (i ? 0.6 : 1) * Math.exp(-(t - from) / 38)), 0);
+      const at = hit > 0.03 ? `translate(${(hit * 3.2 * Math.cos(t * 0.13)).toFixed(2)}px, ${(hit * 2.4 * Math.sin(t * 0.17)).toFixed(2)}px)` : '';
+      for (const { style } of screens) style.transform = at;
+    };
+
+    const part = (t, [from, to]) => smooth((t - from) / (to - from));
+    const swing = (t, from) => smooth((t - from) / SWING);
+    /** 2台を並べたまま動かす */
+    const move = (t) => {
+      const inside = part(t, PATH.ovenIn) - part(t, PATH.ovenOut) + part(t, PATH.coldIn) - part(t, PATH.coldOut);
+      const along = off * (1 - part(t, PATH.come)) - wide / 2 * (1 - part(t, PATH.ovenIn)) - wide * part(t, PATH.next) - off * part(t, PATH.leave);
+      pair.position.set(centre.x + side * along, centre.y, centre.z - side * (1 - inside) * AWAY * MM);
+      pair.visible = t < PATH.leave[1];
+      return inside;
+    };
+    /** 扉を回す。closed = 閉まり具合 */
+    const turn = ({ door, hinge }, closed) => { door.rotation.y = hinge * (1 - closed) * 1.95; return closed; };
     /** 扉の窓。中の色を少し付けて、斜めの照り返しを重ねる */
-    const glass = ({ root, door, pane }, tint, shine) => {
+    const glass = ({ root, door, pane }, tint, shine, front) => {
+      pair.updateMatrix();
       root.updateMatrix();
       door.updateMatrix();
-      const quad = pane.map((v) => fx.project(v.clone().applyMatrix4(door.matrix).applyMatrix4(root.matrix).toArray()));
+      const quad = pane.map((v) => fx.project(v.clone().applyMatrix4(door.matrix).applyMatrix4(root.matrix).applyMatrix4(pair.matrix).toArray()));
       ctx.save();
       trace(ctx, quad);
       ctx.clip();
+      if (!front) ctx.globalCompositeOperation = 'destination-over'; // 楽器の後ろの扉
       ctx.fillStyle = tint;
       ctx.fillRect(0, 0, w, h);
       const [[ax, ay], , [bx, by]] = quad;
@@ -253,23 +373,15 @@ export default {
     return {
       length: LENGTH,
       frame(t) {
-        const hot = smooth((t - OVEN.shut - 150) / 650) * (1 - smooth((t - OVEN.open) / 700));
-        const icy = smooth((t - COLD.shut - 100) / 800) * (1 - smooth((t - COLD.leave - 150) / 850));
-        const shutOven = move(oven, t);
-        const shutCold = move(cold, t);
-        oven.lamps[0].parent.traverse((o) => { if (oven.lamps.includes(o)) o.material.emissiveIntensity = hot * 2.4; });
+        const hot = smooth((t - OVEN.shut - 60) / 380) * (1 - smooth((t - OVEN.open) / 420));
+        const icy = smooth((t - COLD.shut - 80) / (FROZEN - COLD.shut - 80)) * (1 - smooth((t - SNAPS[0][0] - 30) / 420)); // 霜は割れるまで残る
+        const inside = move(t);
+        const shutOven = turn(oven, swing(t, OVEN.shut) - swing(t, OVEN.open) + swing(t, OVEN.close));
+        const shutCold = turn(cold, 1 - swing(t, COLD.open) + swing(t, COLD.shut) - swing(t, COLD.reopen));
+        for (const { material } of oven.lamps) material.emissiveIntensity = hot * 2.4;
 
-        for (const r of runs) {
-          const k = (t - r.from) / r.time;
-          if (k <= 0) continue;
-          const reach = w * 0.8 * Math.min(1, k);
-          openedCtx.fillRect(r.x - reach, r.y - 1, reach * 2, tall + 2);
-        }
-        openedCtx.globalCompositeOperation = 'destination-in'; // ひびの線だけを開ける
-        openedCtx.drawImage(lines, 0, 0);
-        openedCtx.globalCompositeOperation = 'source-over';
         fx.cover((pen) => {
-          pen.drawImage(opened, 0, 0);
+          if (t > SNAPS[0][0]) pen.drawImage(reached(lines, snaps, t), 0, 0); // ひびの線だけを、変えた後の姿にする
           pen.globalAlpha = clamp((t - (LENGTH - LAST)) / LAST);
           pen.fillStyle = '#000';
           pen.fillRect(0, 0, w, h);
@@ -285,16 +397,33 @@ export default {
           ctx.drawImage(frost, 0, 0, w, h);
           ctx.globalAlpha = 1;
           ctx.globalCompositeOperation = 'source-over';
+          if (t > SNAPS[0][0]) {
+            ctx.globalAlpha = 0.9 * icy;
+            ctx.drawImage(reached(dark, snaps, t), 0, 0);
+            ctx.globalAlpha = 1;
+          }
         }
-        if (oven.root.visible) { if (shutOven > 0.05) glass(oven, `rgba(255, 120, 40, ${(0.05 + hot * 0.13) * shutOven})`, 0.22 * shutOven); punch(fx, oven.door); }
-        if (cold.root.visible) { if (shutCold > 0.05) glass(cold, `rgba(214, 236, 250, ${0.08 + icy * 0.16})`, 0.3 * shutCold); punch(fx, cold.door); }
+        const using = inside > 0.4 && (t < PATH.next[0] ? oven : cold); // 楽器が入っている箱。扉が手前に来るのはこれだけ
+        for (const [unit, shut, tint, shine] of [[oven, shutOven, `rgba(255, 120, 40, ${(0.05 + hot * 0.13) * shutOven})`, 0.22], [cold, shutCold, `rgba(214, 236, 250, ${0.08 + icy * 0.16})`, 0.3]]) {
+          if (shut > 0.05) glass(unit, tint, shine * shut, unit === using);
+          if (unit === using) punch(fx, unit.door);
+        }
 
         drawSteam(t);
+        for (const snap of snaps) { // 走った瞬間の光
+          const flash = t < snap.from ? 0 : 1 - (t - snap.from) / 170;
+          if (flash <= 0) continue;
+          ctx.globalAlpha = flash * shine;
+          ctx.drawImage(reached(lit, [snap], t), 0, 0);
+          ctx.globalAlpha = 1;
+        }
+        drawShards(t);
+        jolt(t);
 
         // 冷気。扉を開けると、足元へ流れ出る
-        const cloud = smooth((t - COLD.open) / 200) * (1 - smooth((t - COLD.leave - 100) / 900));
+        const cloud = smooth((t - COLD.reopen) / 160) * (1 - smooth((t - COLD.reopen - 280) / 520));
         if (cloud > 0) {
-          const age = (t - COLD.open) / 1000;
+          const age = (t - COLD.reopen) / 700;
           for (const p of puffs) {
             const [x, y] = [mix(0.5, p.x, 0.75) * w + p.drift * age * mm * 90, mix(top, bottom, 0.35 + p.y * 0.6) + age * age * mm * 95 * (0.4 + p.t)];
             const r = p.size * mm * (0.8 + age * 0.5);
@@ -306,7 +435,7 @@ export default {
           }
         }
       },
-      end() { sound.stop(); },
+      end() { sound.stop(); for (const { style } of screens) style.transform = ''; },
     };
   },
 };

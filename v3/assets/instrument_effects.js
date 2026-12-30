@@ -43,9 +43,11 @@ import * as THREE from './toon/vendor/three.module.js';
 import { INSTRUMENT_BURST_SWATCHES } from './face_instrument_meta.js';
 import { MM } from './guitar_rules.js';
 import aged from './instrument_fx_aged.js';
+import brush from './instrument_fx_brush.js';
 import buff from './instrument_fx_buff.js';
 import burst from './instrument_fx_burst.js';
 import check from './instrument_fx_check.js';
+import foto from './instrument_fx_foto.js';
 import fret from './instrument_fx_fret.js';
 import glitter from './instrument_fx_glitter.js';
 import inlay from './instrument_fx_inlay.js';
@@ -55,6 +57,7 @@ import spray from './instrument_fx_spray.js';
 import tune from './instrument_fx_tune.js';
 
 const [CHECK, GLITTER] = [1, 5]; // gtAge・baAge
+const PLAIN_GRAINS = [0, 2, 3]; // なし・ナチュラル・板目。杢ではないので、描く動きを見せない
 const GLOSS = 1; // BodyFinish
 const QUICK = 3; // 「なし」を選んだときの早送り
 
@@ -75,6 +78,8 @@ export function effectOf(names, pre, to, painting) {
     const age = to[`${pre}Age`];
     return !age ? { effect: spray, quick: true, plain: true } : { effect: age === CHECK ? check : age === GLITTER ? glitter : aged };
   }
+  if (names.includes('Grain') && !names.includes('Color')) return painting || PLAIN_GRAINS.includes(to[`${pre}Grain`]) ? { effect: spray, plain: true } // 杢を貼る・描くのは、塗る前の木だけ
+    : { effect: Math.random() < 0.5 ? foto : brush };
   if (painting && names.includes('Color')) return { effect: INSTRUMENT_BURST_SWATCHES[to[`${pre}Color`]] ? burst : spray };
   if (names.includes('BodyFinish') && to[`${pre}BodyFinish`] <= GLOSS && !names.includes('Color')) return { effect: buff };
   return painting ? { effect: spray } : null;
