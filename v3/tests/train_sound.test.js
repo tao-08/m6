@@ -2,7 +2,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const { cues, covered, COVERS, SOON } = require('../assets/train_sound.js');
+const { cues, clip, covered, COVERS, SOON } = require('../assets/train_sound.js');
 const { LINES, create, step } = require('../assets/train.js');
 
 // 眺めの橋の位置と、ずれていないこと
@@ -34,6 +34,12 @@ LINES[0].legs.forEach((leg) => {
   assert.strictEqual(count.soon, 1);
   assert(Math.abs(count.joint - (leg.stop - leg.start) / 25) <= 3, `継ぎ目 ${count.joint}`);
 });
+
+// どの停車駅にも、放送の音声が2本ある
+LINES[0].legs.forEach((leg) => ['next', 'soon'].forEach((kind) => {
+  const file = path.join(__dirname, '../assets/train_sound', `${clip(kind, leg.to)}.mp3`);
+  assert(fs.existsSync(file), `${leg.to} の ${kind} がある`);
+}));
 
 // ブレーキは強めた瞬間だけ
 const memo = {};

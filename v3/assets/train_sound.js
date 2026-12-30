@@ -1,8 +1,8 @@
 /* =====================================================================
  *  assets/train_sound.js — 電車の運転ゲームの音（train.php）
  * =====================================================================
- *  音はすべて Web Audio の合成と、端末の読み上げ（車内放送）。素材のファイルは使わない。
- *  実在の車内放送・発車メロディ・車両の音階はまねない。
+ *  走行の音は Web Audio の合成。車内放送は作り置きの合成音声（assets/train_sound/。作り方は README.md）。
+ *  実在の放送の録音・声のまね・発車メロディ・車両の音階は使わない。
  *  前半（いつ何を鳴らすか）は画面に触らない関数。node の tests/train_sound.test.js から確かめる。
  *  ノードは最初の「出発」で一度だけ作り、あとは音量と高さを変えて使い回す。
  * ===================================================================== */
@@ -13,6 +13,10 @@ const TrainCue = (() => {
   const SOON = 500;  // まもなく、を告げる手前の距離（m）
   // 線路の上にかかる橋など。眺め（train_view3d.js・_east.js・_tokyo.js・_nakano.js の COVERS）と同じ位置
   const COVERS = [[2292, 2508], [3434, 3458], [3494, 3506], [3546, 3568], [4376, 4404], [5584, 5684], [7557, 7584], [9399, 9417], [-2905, -2812], [-836, -786]];
+
+  // 放送の音声のファイル名（駅ごとに next_ と soon_ の2本）
+  const CLIPS = { 新宿: 'shinjuku', 四ツ谷: 'yotsuya', 御茶ノ水: 'ochanomizu', 神田: 'kanda', 東京: 'tokyo' };
+  const clip = (kind, to) => `${kind}_${CLIPS[to]}`;
 
   const covered = (line, pos) => [line.tunnel, ...COVERS].some((c) => c && pos >= c[0] && pos <= c[1]);
 
@@ -32,20 +36,23 @@ const TrainCue = (() => {
     return out;
   }
 
-  return { cues, covered, COVERS, SOON };
+  return { cues, clip, covered, COVERS, SOON };
 })();
 
-/** button は消音のボタン（アイコンは volume_up / volume_off） */
+/** button は消音のボタン（アイコンは volume_up / volume_off）。data-voice は放送の { ファイル名: URL } */
 function trainSound(button) {
   'use strict';
   const LEVEL = 0.45;
   const AC = window.AudioContext || window.webkitAudioContext;
-  const talk = window.speechSynthesis;
   let ac = null;
   let n = null;       // 使い回すノード
   let memo = {};
   let active = false; // 出発してから、結果を閉じるまで
   let braked = 0;
+  const urls = JSON.parse(button?.dataset?.voice || '{}');
+  const voices = {};  // ファイル名 → 読み込んだ音声の Promise
+  let speaking = null;
+  let turn = 0;       // 放送を止めるたびに進める。読み込みが遅れた放送は鳴らさない
   let muted = false;
   try { muted = localStorage.getItem('train-mute') === '1'; } catch { /* 保存できない端末では毎回音あり */ }
 
@@ -91,7 +98,8 @@ function trainSound(button) {
     noise.connect(rollTone);
     noise.connect(filter('lowpass', 320, thump, 2));
     noise.connect(filter('highpass', 2200, air));
-    n = { master, send, roll, rollTone, motor, motors, thump, air, horn, bell, bellTone };
+    const voice = gain(1.7, master);
+    n = { master, send, roll, rollTone, motor, motors, thump, air, horn, bell, bellTone, voice };
   }
 
   /** 30ms で立ち上げて、hold 秒保ってから消える */
@@ -109,12 +117,27 @@ function trainSound(button) {
   });
   const hush = (nodes) => nodes.forEach((node) => { node.gain.cancelScheduledValues(ac.currentTime); glide(node.gain, 0); });
 
-  function say(text) {
-    const voice = talk?.getVoices().find((v) => /^ja/i.test(v.lang));
-    if (muted || !voice) return; // 日本語の声がない端末では黙る
-    const u = new SpeechSynthesisUtterance(text);
-    Object.assign(u, { voice, lang: voice.lang, volume: 0.6 });
-    talk.speak(u);
+  const load = (name) => {
+    voices[name] ??= fetch(urls[name])
+      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(res.status)))
+      .then((data) => ac.decodeAudioData(data))
+      .catch(() => { delete voices[name]; return null; }); // 読めなければ、次に鳴らすときにもう一度
+    return voices[name];
+  };
+  function silence() {
+    turn++;
+    speaking?.stop();
+    speaking = null;
+  }
+  async function say(name) {
+    silence();
+    const mine = turn;
+    const buffer = await load(name);
+    if (!buffer || mine !== turn) return;
+    speaking = ac.createBufferSource();
+    speaking.buffer = buffer;
+    speaking.connect(n.voice);
+    speaking.start();
   }
 
   const sounds = {
@@ -127,8 +150,8 @@ function trainSound(button) {
     horn() { blip(n.horn, 0.3, 0, 0.6, 0.08); },
     doorOpen() { blip(n.air, 0.1, 0.5, 0.15, 0.1); chime([523, 698], 0.8); },
     doorClose() { chime([698, 587, 440], 0); blip(n.air, 0.1, 1.1, 0.15, 0.1); blip(n.thump, 0.5, 1.7); },
-    next(s) { say(`次は、${s.line.to}`); },
-    soon(s) { say(`まもなく、${s.line.to}`); },
+    next(s) { say(TrainCue.clip('next', s.line.to)); },
+    soon(s) { say(TrainCue.clip('soon', s.line.to)); },
   };
 
   /** 走っている間の音を消す */
@@ -138,7 +161,6 @@ function trainSound(button) {
     muted = on;
     try { localStorage.setItem('train-mute', on ? '1' : '0'); } catch { /* 上と同じ */ }
     if (n) glide(n.master.gain, on ? 0 : LEVEL);
-    if (on) talk?.cancel();
     show();
   }
   function show() {
@@ -151,7 +173,7 @@ function trainSound(button) {
 
   document.addEventListener('visibilitychange', () => {
     if (!ac) return;
-    if (document.hidden) { talk?.cancel(); ac.suspend(); } else if (active) ac.resume();
+    if (document.hidden) ac.suspend(); else if (active) ac.resume();
   });
 
   return {
@@ -162,8 +184,7 @@ function trainSound(button) {
       if (!ac) {
         ac = new AC();
         build();
-        talk?.getVoices(); // 声の一覧を読み込んでおく
-        talk?.speak(new SpeechSynthesisUtterance('')); // iOS は、操作の中で一度呼んでおかないと後で読めない
+        Object.keys(urls).forEach(load);
       }
       if (ac.state !== 'running' && !document.hidden) ac.resume();
     },
@@ -190,7 +211,7 @@ function trainSound(button) {
     stop() {
       active = false;
       memo = {};
-      talk?.cancel();
+      silence();
       if (ac) hush([n.roll, n.motor, n.send, n.thump, n.air, n.horn, n.bell]);
     },
   };
