@@ -221,7 +221,9 @@ export function curveHead(b, c, { top, front, width, face, color, edgeColor, pai
     b.add(plate, sparkle ? FaceParts.BIND_COLORS[7] : hue === 'metal' ? metal : hue, { finish: sparkle ? (real ? BIND_FINISHES[7] : 'plastic') : hue === 'metal' ? 'metal' : 'plastic' });
     if (detail > 1) for (const [x, y] of screws) slotScrew(b, ...at(x, y), surfaceAt(at(x, y)[1]) + 0.0022, 0.0021, metal, x);
   }
+  const kept = b.part('peg'); // 組み立てモードでは、カバーはペグと一緒に付く
   if (cover) rodCover(b, cover, { k, at, face: surfaceAt, metal, detail });
+  b.part(kept);
   for (const badge of c.badges || []) if (!badge.logo || HEAD_LOGOS) b.add(strokes(badge.lines.map((line) => line.map(([x, y]) => at(x, y))), badge.width * k, (y) => surfaceAt(y) + 0.0007), badge.color || '#f4f2ee', { finish: 'plastic' });
   b.part('peg');
   if (tuned) { /* 軸は糸巻きと一緒に描いた */ } else if (c.bushing) for (const [x, y] of c.pegs) {

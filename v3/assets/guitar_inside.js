@@ -318,7 +318,7 @@ export function bareShaft(b, { x, y, z, detail, turn = 0, solid = false }) {
  *   ears = ピックアップの、ネジの入る出っ張り [{ x, y, r }]、mount = ブリッジを留める所 { kind, top 板のネックの側の縁, posts [[x, y]…] }
  *   pocket = ネックの差し込み口 { half, foot, end, level, bolted }、jack = { at, way }、hollow = 中が空洞の形
  */
-export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pickups, ears, mount: seat, controls, covers, lids, pocket, jack, hollow, humbucker, detail }) {
+export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pickups, ears, mount: seat, controls, covers, lids, pocket, jack, hollow, humbucker, detail, bolts = [] }) {
   const holes = [];
   const covered = (x, y) => covers.some((ring) => underLine(ring, x, y));
   /** 板の下に収まる部分。板の無い所（ピックガードなし）はそのまま */
@@ -331,6 +331,10 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
   // ネックの差し込み口。胴の縁まで抜ける
   const reach = pocket.end + (pocket.past || 0);
   add('pocket', roundRect(0, (pocket.foot + reach) / 2, pocket.half * 2, reach - pocket.foot, pocket.bolted ? 0.004 : 0.003), 0, { level: pocket.level, mouth: roundRect(0, (pocket.foot + reach + 0.004) / 2, pocket.half * 2, reach + 0.004 - pocket.foot, 0.003), open: (x, y) => y > pocket.end - 0.001 });
+
+  for (const [x, y] of bolts) { // ボルトの通る穴。差し込み口の底と、裏の面に見える
+    holes.push({ group: 'pocket', ring: roundRect(x, y, 4.75 * MM, 4.75 * MM, 2.37 * MM, 0, 3), deep: 12 * MM, face: () => back, side: -1, dark: 0.3 });
+  }
 
   // ピックアップの穴
   const spots = pickups.map((m) => ({ ...m, ring: pre === 'gt' && m.fill && m.h > 0.03 ? legged(m) : roundRect(m.x, m.y, m.w + 0.0014, m.h + 0.0014, Math.min(m.r + 0.0007, m.h / 2), m.turn || 0) }));
@@ -399,17 +403,17 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
   }
   // 裏の穴。ふたの形より少し内側に、ふたを受ける段を付けて掘る
   const roof = rear.length ? Math.min(...rear.map((v) => v.z)) - WALL * MM : 0;
-  const rearHole = (lid) => {
+  const rearHole = (lid, far = 0) => {
     const [ledge, inner] = [inset(lid, 1 * MM), inset(lid, 4.4 * MM)];
     if (inner.length < 4) return;
     const face = () => back;
-    const deep = roof - back;
+    const deep = far || roof - back;
     holes.push({ group: 'rear', ring: ledge, deep: 2 * MM, face, side: -1, inner });
     holes.push({ group: 'rear', ring: inner, deep, from: 2 * MM, face, side: -1, inside: true });
   };
   if (!hollow && rear.length) {
     const used = lids.filter((lid) => rear.some((v) => underLine(lid, v.x, v.y)));
-    used.forEach(rearHole);
+    used.forEach((lid) => rearHole(lid));
     const left = rear.filter((v) => !used.some((lid) => underLine(lid, v.x, v.y)));
     if (left.length) rearHole(around(left.map((v) => [v.x, v.y]), 21 * MM).map(([x, y]) => {
       const near = left.reduce((a, v) => (Math.hypot(v.x - x, v.y - y) < Math.hypot(a.x - x, a.y - y) ? v : a));
@@ -420,6 +424,7 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
       return [near.x, near.y];
     }));
   }
+  if (seat?.kind === 'trem') for (const lid of lids) if (lid.spring) rearHole(lid, 16 * MM); // バネの穴
   // 裏から掘る形の、表に抜ける軸の穴
   if (!hollow) for (const v of rear) add('route', roundRect(v.x, v.y, 10 * MM, 10 * MM, 5 * MM, 0, 3), (WALL + 2) * MM, { dark: 0.3 });
   // ブリッジを留める所
@@ -430,6 +435,7 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
       for (let i = 0; i < 6; i++) hole((i - 2.5) * 11.2, seat.top - 4.5 * MM, 1.6);
     }
     if (seat.kind === 'tele') for (let i = 0; i < 6; i++) hole((i - 2.5) * 10.8, bridge + (i % 2 ? -5 : 3) * MM - 6 * MM, 1.7);
+    if (seat.kind === 'slots') for (const side of [-1, 1]) add('bridge', roundRect(side * 26 * MM, bridge - 23 * MM, 55 * MM, 12 * MM, 6 * MM, Math.PI / 2 + side * 0.18), 26 * MM); // バネの入る2本の斜めの溝
     if (seat.kind === 'vibrato') add('bridge', place(VIBRATO), 26 * MM);
     for (const [x, y] of seat.posts || []) hole(x / MM, y, seat.wide || 5.5);
   }
@@ -503,6 +509,11 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
   b.part(before);
   const made = carve(holes, wood);
   if (holes.frame) made.hollow.frame = holes.frame;
+  if (bolts.length) {
+    const seen = builder();
+    for (const [x, y] of bolts) seen.add(new THREE.CircleGeometry(2.37 * MM, 16).translate(x, y, pocket.level + 0.0002), '#2a1d10');
+    made.pocket.frame = seen.build();
+  }
   return made;
 }
 

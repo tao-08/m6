@@ -20,6 +20,7 @@
  *    };
  *
  *  fx:
+ *    （cover は view と一緒に使わない。before は、見る所へ寄る前の絵）
  *    before          変える前の画面の絵（canvas）。3D は、play() が呼ばれたときにはもう変えた後の姿になっている
  *    over            画面に重ねた 2D の ctx。大きさは fx.w × fx.h。毎フレーム自分で描き直す
  *    cover(erase)    over に before を敷き、erase(ctx) で塗った形の所だけ消す（= 変えた後の姿が見えてくる）。before は写す前の絵で、消さなければ変える前のまま
@@ -31,6 +32,7 @@
  *    lift(name, [x, y, z])  その部品だけを動かす（fret や inlay を浮かせて、順に下ろすとき）。1つずつ動かすなら pieces(name)
  *    pieces(name)    部品を縦に離れているものごとに分けた [{ mesh, center }]。mesh.position・rotation・scale・visible を変えてよい。終わると元へ戻る
  *    pre・from・to   'gt' か 'ba'、変える前と後の部品の番号（FaceParts の項目）
+ *    painted         動きが始まる前に、胴を塗ってあったか
  *    color           塗る色 rgb(…)（色を変えたときだけ）
  *    audio()         音を出してよければ AudioContext、だめなら null
  *    MM・THREE
@@ -130,7 +132,7 @@ const copyOf = (canvas) => { const out = sheet(canvas); out.getContext('2d').dra
  * 動きを1つ始める。返り値 { length, frame(t), end() }。流すものが無ければ null
  * entry = { effect, quick, plain }、sim = instrument_steps.js の sim、tools = instrument_making.js が渡す { lift, pieces, part }、change = 楽器を変える（変えないなら省く）
  */
-export function begin({ effect, quick = false, plain = false }, { sim, tools, change, from, color, home, later = [] }) {
+export function begin({ effect, quick = false, plain = false }, { sim, tools, change, from, color, home, painted = false, later = [] }) {
   const { canvas } = sim;
   sim.render();
   const before = copyOf(canvas);
@@ -150,7 +152,7 @@ export function begin({ effect, quick = false, plain = false }, { sim, tools, ch
   const point = new THREE.Vector3();
   const fx = {
     MM, THREE, before, props, over: pen, w: canvas.width, h: canvas.height,
-    pre: sim.kind(), from, to, color: plain ? null : color, spots: source.userData.spots,
+    pre: sim.kind(), from, to, painted, color: plain ? null : color, spots: source.userData.spots,
     changed: () => { if (!diff) { sim.render(); diff = changed(before, canvas); } return diff; },
     cover(erase) {
       pen.globalAlpha = 1;
