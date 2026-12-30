@@ -6,13 +6,14 @@ import { BOARD_DEEP } from './guitar_rules.js';
 import { bridgeTools } from './guitar_screws.js';
 
 const NUT_PAST = 0.0003; // ナットが指板の端より先へ出る長さ。端の面と同じ位置だと、角度によってちらつく
-/** 弦の溝を切ったナット。low = 弦の下の面（溝の底）、xs・gauges = 弦の位置と太さ。溝の深さは弦の太さの半分ほど。指板の下まで通して、指板の端を隠す */
-export function slottedNut(b, { top, front, width, deep, low, xs, gauges, color, finish }) {
+/** 弦の溝を切ったナット。lows = 弦ごとの下の面（溝の底）、xs・gauges = 弦の位置と太さ。溝の深さは弦の太さの半分ほど。指板の下まで通して、指板の端を隠す */
+export function slottedNut(b, { top, front, width, deep, lows, xs, gauges, color, finish }) {
   const half = width / 2 - 0.00015; // 指板の横の面と重ねない
-  const high = (i) => low + gauges[i] * 0.6;
+  const high = (i) => lows[i] + gauges[i] * 0.6;
   const line = [[-half, 0.015 - BOARD_DEEP], [half, 0.015 - BOARD_DEEP], [half, high(xs.length - 1) - 0.0005], [half - 0.0006, high(xs.length - 1)]];
   for (let i = xs.length - 1; i >= 0; i--) {
     const r = gauges[i] / 2 + 0.00012;
+    const low = lows[i];
     line.push([xs[i] + r, high(i)], [xs[i] + r * 0.8, low + r * 0.35], [xs[i], low - 0.0001], [xs[i] - r * 0.8, low + r * 0.35], [xs[i] - r, high(i)]);
   }
   line.push([-half + 0.0006, high(0)], [-half, high(0) - 0.0005]);
@@ -24,17 +25,17 @@ export function slottedNut(b, { top, front, width, deep, low, xs, gauges, color,
 export const NUT_LOCK = { deep: 0.0152, fall: 0.0012 };
 /** 選んだナットを描く。pick は guitar_choice.js の NUTS */
 export function chosenNut(b, pick, nut) {
-  if (pick.lock) lockNut(b, nut);
-  else if (pick.roller) rollerNut(b, nut);
+  if (pick.lock) return; // guitar_build.js が、ヘッドの高さを決めた後に描く
+  if (pick.roller) rollerNut(b, nut);
   else slottedNut(b, { ...nut, color: pick.hex, finish: pick.finish });
 }
 /** ローラー。弦ごとの溝の両脇に、小さい鋼の玉が2組並ぶ */
-function rollerNut(b, { top, front, width, deep, low, xs, gauges, metal }) {
-  slottedNut(b, { top, front, width, deep, low, xs, gauges, color: metal, finish: 'metal' });
+function rollerNut(b, { top, front, width, deep, lows, xs, gauges, metal }) {
+  slottedNut(b, { top, front, width, deep, lows, xs, gauges, color: metal, finish: 'metal' });
   const t = bridgeTools(b, metal);
   const [near, far] = [top + 0.0003 - deep, top + 0.0003];
   xs.forEach((x, i) => {
-    const z = front + low + gauges[i] * 0.6;
+    const z = front + lows[i] + gauges[i] * 0.6;
     const r = Math.min(0.00095, deep * 0.24);
     const out = gauges[i] / 2 + r * 0.9;
     b.add(new THREE.PlaneGeometry(out * 2 + r * 1.6, deep * 0.8).translate(x, (near + far) / 2, z + 0.00006), DARK);
@@ -43,7 +44,8 @@ function rollerNut(b, { top, front, width, deep, low, xs, gauges, metal }) {
   });
 }
 /** ロック式。弦2本ずつを、六角穴のボルトで締める3つの押さえが並ぶ */
-function lockNut(b, { top, front, width, low, xs, gauges, mm, metal }) {
+export function lockNut(b, { top, front, width, lows, xs, gauges, mm, metal }) {
+  const low = Math.min(...lows);
   const t = bridgeTools(b, metal);
   const { deep, fall } = NUT_LOCK;
   const half = width / 2 - 0.00015;
@@ -65,7 +67,7 @@ function lockNut(b, { top, front, width, low, xs, gauges, mm, metal }) {
     const wide = (xs[i + 1] - xs[i]) * 1.62;
     const from = near + 0.0046;
     const to = far - 0.0027;
-    const high = Math.max(gauges[i], gauges[i + 1]);
+    const high = Math.max(...[i, i + 1].map((n) => lows[n] - low + gauges[n]));
     const pad = new THREE.Shape().moveTo(-wide / 2, 0).lineTo(wide / 2, 0).lineTo(wide / 2, 0.0016).quadraticCurveTo(0, 0.0034, -wide / 2, 0.0016).closePath(); // 上の面はゆるい山
     t.add(new THREE.ExtrudeGeometry(pad, { depth: to - from, bevelEnabled: false, curveSegments: 8 }).rotateX(PI / 2).translate(x, to, face((from + to) / 2) + high * 0.75));
     const cap = face((from + to) / 2) + high * 0.75 + 0.0022;

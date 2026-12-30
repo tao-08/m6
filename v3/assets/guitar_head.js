@@ -1,13 +1,13 @@
 /* 楽器の3D: ヘッド。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
 import { V, lerp, sphere, PI, box, rod, darker, cylinder } from './face_shapes.js';
-import { flatMesh, topFace, toEdge, finer, strokes, circle, blend, spans, smooth } from './guitar_geometry.js';
+import { flatMesh, topFace, toEdge, finer, strokes, circle, blend, spans, smooth, smoothNormals } from './guitar_geometry.js';
 import { BIND_FINISHES } from './guitar_binding.js';
 import { HEAD_LOGOS } from './guitar_head_data.js';
 import { chosenNut, slottedNut } from './guitar_nut.js';
 import { roundNeck } from './guitar_neck.js';
 import { burstMix, METALS } from './guitar_paint.js';
-import { BOARD_DEEP, GRAIN_MESH, HEAD_FACE, HEAD_THICK, HEAD_BIND, HEAD_RISE, HEAD_EASE, SHAFT_DEEP } from './guitar_rules.js';
+import { BOARD_DEEP, GRAIN_MESH, HEAD_FACE, HEAD_THICK, HEAD_BIND, HEAD_RISE, HEAD_BLEND, HEAD_EASE } from './guitar_rules.js';
 import { slotScrew, bridgeTools } from './guitar_screws.js';
 import { curveShape } from './guitar_shapes.js';
 import { drawTuners } from './instrument_hardware.js';
@@ -64,9 +64,9 @@ export const BASS_HEADS = ['bassFour', 'bassFour', 'bassFour', 'bassTwo', 'bassT
  * 胴の curves の frets（フレットの数）と marks = { shape: 'dot' | 'block' | 'trapezoid', at: [3, 5, …], color }  は、もとのインレイの形と位置
  */
 /** ネックスルーとセットネックの、ナットの先の丸い下り坂の高さ。y = ナットからの距離。形は stringed の ramp と同じ */
-export function nutSlope(y) {
+export function nutSlope(y, flat = 0) { // flat = 坂をその長さで終わらせる（ナットの先の板も坂の面も無いヘッド）
   const t = Math.min(1, (Math.sqrt(0.000144 + 0.072 * Math.max(0, y)) - 0.012) / 0.036);
-  return (0.015 - BOARD_DEEP - 0.0022) * (1 - t) ** 2;
+  return (0.015 - BOARD_DEEP - 0.0022) * (1 - t) ** 2 * (flat ? 1 - smooth(y / flat) : 1);
 }
 /** 縦だけに曲がる面の法線をなめらかにする。face(y) = 高さ。面ごとの法線だと横じまに見える */
 function alongSlope(g, face) {
@@ -91,7 +91,7 @@ function nutRamp(poly, { top, front }) {
     return [[l, top + y, front - 0.002], [l, top + y, z], [r, top + y, z], [r, top + y, front - 0.002]];
   });
   const strips = (columns) => flatMesh(rows.slice(1).flatMap((far, i) => columns.flatMap((n) => { const near = rows[i]; return [...near[n], ...near[n + 1], ...far[n + 1], ...near[n], ...far[n + 1], ...far[n]]; })));
-  return [alongSlope(strips([1]), (y) => nutSlope(y - top)), strips([0, 2])];
+  return [alongSlope(strips([1]), (y) => nutSlope(y - top)), smoothNormals(strips([0, 2]))];
 }
 /** ナットの上の板。face(y) = ヘッドの面の高さ。ナットの手前の坂に沿わせる */
 function rodCover(b, { edge, color, rim = 0, smooth: dense, screws, screwColor }, { k, at, face, metal, detail }) {
@@ -134,7 +134,7 @@ export function headPainter({ bursts, hex, grain, draw, pale, finish, detail }) 
   return paint;
 }
 /** ナットの幅をネックの幅に合わせて、部品を置く */
-export function curveHead(b, c, { top, front, width, face, color, edgeColor, paint, metal, detail, finish, neck, real, bass, nutTop = 0.022, slots, skinOf }) { // face は表だけを塗るときの色（ほかは color）。neck はボルトオンのネック（リアル）。ヘッドは一段後ろにずれた平らな板になる。real だけなら、ネックの裏と同じ高さの裏にする
+export function curveHead(b, c, { top, front, width, face, color, edgeColor, paint, metal, detail, finish, neck, real, bass, nutTop = 0.022, slots, skinOf, neckJoin, slope = nutSlope }) { // face は表だけを塗るときの色（ほかは color）。neck はボルトオンのネック（リアル）。ヘッドは一段後ろにずれた平らな板になる。real だけなら、ネックの裏と同じ高さの裏にする
   const thin = Boolean(neck);
   const k = width / c.nut[2]; // 1mm の大きさ
   const sy = c.headScaleY || 1;
@@ -142,21 +142,22 @@ export function curveHead(b, c, { top, front, width, face, color, edgeColor, pai
   const headShape = curveShape(c.head, k * 1000);
   const from = b.size();
   const [bevel, tall] = ((thin || real) && c.headEdge) || [0.002, 0.003]; // 縁の丸み [幅, 高さ]。板の厚みは変えない
-  const solid = (shape, depth, z, hex, o) => b.add(new THREE.ExtrudeGeometry(shape, { depth: depth + (0.003 - tall) * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: tall, bevelOffset: thin || real ? -bevel - (tall < 0.003 ? 0.0003 : 0) : 0, bevelSegments: detail, curveSegments: detail > 1 ? 14 : 5 }).scale(1, sy, 1).translate(0, top, z - 0.003 + tall), hex, o);
+  const sleek = (g) => (real ? smoothNormals(g, true) : g); // 横の曲面の角を消す
+  const solid = (shape, depth, z, hex, o) => b.add(sleek(new THREE.ExtrudeGeometry(shape, { depth: depth + (0.003 - tall) * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: tall, bevelOffset: thin || real ? -bevel - (tall < 0.003 ? 0.0003 : 0) : 0, bevelSegments: detail, curveSegments: detail > 1 ? 14 : 5 })).scale(1, sy, 1).translate(0, top, z - 0.003 + tall), hex, o);
   const plain = paint?.burst && !face ? edgeColor : color; // 表に貼る色のほか
   const veneer = (shape, sy, z) => b.add(new THREE.ExtrudeGeometry(shape, { depth: 0.0012, bevelEnabled: false, curveSegments: detail > 1 ? 14 : 5 }).scale(1, sy, 1).translate(0, top, z), face.edge, { finish: face.finish }); // 縁まで届く薄い板
-  const join = thin && headJoin(headShape.getPoints(14).map((v) => [v.x, v.y * sy]));
+  const join = (thin || neckJoin) && headJoin(headShape.getPoints(14).map((v) => [v.x, v.y * sy]));
   if (thin) {
     solid(join.plate(sy), HEAD_THICK - 0.006, front + HEAD_FACE + 0.003 - HEAD_THICK, plain, { finish });
     if (face) veneer(join.plate(sy), sy, front + HEAD_FACE - 0.0009);
-    const [wood, rear, nose] = neckToHead({ join, top, front, wide: neck.wide });
+    const [wood, rear, nose] = neckToHead({ join, top, front, wide: neck.wide, shaft: neck.shaft, detail });
     b.add(wood, neck.color, { finish: neck.finish });
     b.add(rear, plain, { finish: finish || 'wood' });
     b.add(nose, face ? face.edge : plain, { finish: (face ? face.finish : finish) || 'wood' });
-  } else solid(headShape, real ? 0.012 : 0.022, front - (real ? 0.013 : 0.023), plain, { finish });
+  } else solid(neckJoin ? join.plate(sy) : headShape, real ? 0.012 : 0.022, front - (real ? 0.013 : 0.023), plain, { finish });
   if (face && !thin) veneer(headShape, sy, front + 0.0012);
-  if (paint) paint(b, headShape.getPoints(detail > 1 ? 18 : 8).map((v) => [v.x, v.y * sy + top]), (x, y) => (thin ? join.face(y - top, front) + 0.0006 : front + 0.0026 + (real ? nutSlope(y - top) : 0)));
-  const surfaceAt = (y) => (thin ? join.face(y - top, front) : front + 0.0026 + (real ? nutSlope(y - top) : 0)); // 高さ y の表の面
+  if (paint) paint(b, headShape.getPoints(detail > 1 ? 18 : 8).map((v) => [v.x, v.y * sy + top]), (x, y) => (thin ? join.face(y - top, front) + 0.0006 : front + 0.0026 + (real ? slope(y - top) : 0)));
+  const surfaceAt = (y) => (thin ? join.face(y - top, front) : front + 0.0026 + (real ? slope(y - top) : 0)); // 高さ y の表の面
   const knob = c.buttonColor || metal;
   const radius = c.stemRadius || 0.0022;
   const gear = c.gear && real && !thin && detail > 2; // 糸巻きの箱と棒を、ヘッドの裏の面の上に出す
@@ -235,8 +236,8 @@ export function curveHead(b, c, { top, front, width, face, color, edgeColor, pai
   b.part('neck');
   const [x, y, w, h] = c.nut;
   if (slots) {
-    const nut = { top, front, width, deep: h * k, low: nutTop, color: c.nutColor || '#f4efe2', ...slots };
-    if (c.nutPick) chosenNut(b, c.nutPick, { ...nut, mm: k, metal });
+    const nut = { top, front, width, deep: h * k, color: c.nutColor || '#f4efe2', ...slots };
+    if (c.nutPick) chosenNut(b, c.nutPick, { ...nut, metal });
     else slottedNut(b, nut);
     if (thin && c.boardLip && !c.nutPick?.lock) boardLip(b, { join, top, front, width, mm: k, ...slots });
     return;
@@ -326,32 +327,44 @@ export function headJoin(poly) {
   };
 }
 /**
+ * ネックスルーとセットネックの、ネックからヘッドへのつなぎ。[ナットまで（木の色）, その先の横と裏, その先の表] を返す
+ * ヘッドは lift だけ上げた後の高さで作る（stringed がヘッドを上げてから足す）
+ */
+export function neckToTilted(poly, { top, front, wide, shaft, lift, faceLift, detail, slope }) {
+  const join = headJoin(poly);
+  const face = (y) => { const s = slope(y); return front + 0.0024 + s + faceLift * (1 - s / slope(0)); };
+  return neckToHead({ join: { ...join, face }, top, front, wide, shaft, detail, ease: HEAD_BLEND, rear: front - 0.016 + lift, chamfer: [0.0002, 0.0002] });
+}
+/**
  * ボルトオンのネックからヘッドへのつなぎ。丸い断面から角のある平らな断面へ変えながら、裏は S 字に、
  * 表はナットの先からえぐるように、一段後ろへ下げる。[ナットまで（木の色）, その先（ヘッドの色）] を返す
  */
-function neckToHead({ join, top, front, wide }) {
+function neckToHead({ join, top, front, wide, shaft, detail, ease = HEAD_EASE, rear = front + HEAD_FACE - HEAD_THICK, chamfer = [0.002, 0.003] }) { // chamfer = 表の縁の面取り [幅, 高さ]
   const high = front + 0.015 - BOARD_DEEP; // ネックの木の上の面
-  const rear = front + HEAD_FACE - HEAD_THICK;
-  const HALF = 6;
-  const before = [0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => lerp(-HEAD_EASE, 0, t));
-  const after = Array.from({ length: 8 }, (_, i) => join.flat * (i / 7) ** 1.3);
+  const HALF = detail > 2 ? 8 : 6;
+  const start = detail > 2 ? 10 : 5; // ナットの手前を割る数
+  const before = Array.from({ length: start + 1 }, (_, i) => lerp(-ease, 0, i / start));
+  const fine = detail > 2 ? 10 : 8;
+  const after = Array.from({ length: fine }, (_, i) => join.flat * (i / (fine - 1)) ** 1.3);
   const rows = [...before, ...after, join.end];
   const backs = [];
   const fronts = [];
   for (const y of rows) {
-    const q = smooth((y + HEAD_EASE) / (join.flat + HEAD_EASE));
+    const q = smooth((y + ease) / (join.flat + ease));
     const [left, right] = y <= 0 ? [-wide(top + y) / 2, wide(top + y) / 2] : join.sides(y);
     const mid = (left + right) / 2;
     const half = (right - left) / 2;
-    const face = y <= 0 ? high : join.face(y, front);
-    const deep = lerp(SHAFT_DEEP, high - rear, q);
+    const face = y <= 0 ? high : Math.min(high, join.face(y, front));
+    const deep = lerp(shaft(top + Math.min(0, y)), high - rear, q);
     const low = high - deep;
     const lip = Math.max(0, y / join.flat) ** 0.5; // 表の縁の面取り。ナットの所では無い
-    const soft = [Math.min(1, lip) * 0.002, Math.min(1, lip) * 0.003];
+    const soft = [Math.min(1, lip) * chamfer[0], Math.min(1, lip) * chamfer[1]];
     const square = [[half, face - soft[1]], [half, (face + low) / 2], [half, low + 0.003], [half - 0.0006, low + 0.0009], [half - 0.002, low], [half / 2, low], [0, low]];
     const ring = [];
     for (let i = 0; i <= HALF * 2; i++) {
-      const [sx, sz] = square[i > HALF ? HALF * 2 - i : i];
+      const t = (i > HALF ? HALF * 2 - i : i) * 6 / HALF;
+      const [p0, p1] = [square[Math.floor(t)], square[Math.ceil(t)]];
+      const [sx, sz] = [lerp(p0[0], p1[0], t % 1), lerp(p0[1], p1[1], t % 1)];
       const a = (i / (HALF * 2)) * PI;
       const c = Math.cos(a);
       const s = i > HALF ? -1 : 1;
