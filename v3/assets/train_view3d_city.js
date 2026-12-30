@@ -13,13 +13,14 @@ const trainCity = (() => {
   const FAR_LOOK = [0, 1, 2, 0, 1, 0, 0];
   const parsed = {};
   const rows = (key) => (parsed[key] ??= trainCityData[key].split(';').map((r) => r.split(' ').map(Number)));
-  /** 西行き（BACK）は、御茶ノ水から先だけ各駅停車の線路に沿う表に替える */
-  const table = (k, near, akiba) => (k.BACK ? [...rows(near).filter(([s]) => s < trainLocal.FROM), ...rows(akiba)] : rows(near));
+  /** 西行き（BACK）は、御茶ノ水から先と代々木の手前から新宿までを、各駅停車の線路に沿う表に替える */
+  const table = (k, near, akiba, yoyogi) => (k.BACK ? [...rows(yoyogi), ...rows(near).filter(([s]) => s >= trainYoyogi.TO && s < trainLocal.FROM), ...rows(akiba)] : rows(near));
 
   /** 建物を置かない所。[s0, s1, x0, x1] は建物が占める範囲 */
   const blocked = (k, s0, s1, x0, x1, taken) => {
     const { EAST, rx4, road, HIGHWAY, TUNNELS } = k;
     const s = (s0 + s1) / 2;
+    if (k.BACK && s < trainYoyogi.TO) return trainYoyogi.blocked(s0, s1, x0, x1);
     if (k.BACK && s1 > trainLocal.FROM) return trainLocal.blocked(s0, s1, x0, x1) || taken.some(([a, b, c, d]) => s1 > a && s0 < b && x1 > c && x0 < d);
     if (s < -60) { // 中野 → 新宿
       for (const q of [s0, s, s1]) { const [l, r] = trainNakano.span(q); if (x1 > l - 0.5 && x0 < r + 0.5) return true; }
@@ -180,7 +181,7 @@ const trainCity = (() => {
   const GREENS = [[600, 745, -14.5, 4], [1770, 1860, -9, 6], [2790, 3000, 27, 7], [2790, 3000, 39, 11], [3700, 3735, -13, 7], [3700, 3735, -24, 11]];
 
   const build = (k, from, to, taken) => {
-    const [houses, trees] = [table(k, 'B', 'A'), table(k, 'T', 'G')];
+    const [houses, trees] = [table(k, 'B', 'A', 'Y'), table(k, 'T', 'G', 'Z')];
     const { THREE, LITE, at, quad, plant, level, terrain, rise, rgb, mul, rand, EAST } = k;
     const tones = EAST.TONES.map(rgb);
     // 地図の建物で手書きの形（東側）がある所には、重ねて建てない

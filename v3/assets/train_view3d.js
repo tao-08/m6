@@ -7,7 +7,7 @@
  *  中野 → 新宿は train_view3d_nakano.js。
  *  opt.back = true は各駅停車の西行き。opt.rapid の快速の区間から同じ景色を作り、反対の向きから見る。位置は -s で受け取る。
  *  景色は東へ走る向きから見える面だけを作っているので、西行きでは箱や建物の裏の面を作り、快速の標識は裏にする。
- *  秋葉原 → 御茶ノ水の線路と景色、西行きの標識は train_view3d_local.js。
+ *  秋葉原 → 御茶ノ水の線路と景色、西行きの標識は train_view3d_local.js、千駄ケ谷の先 → 新宿は train_view3d_yoyogi.js。
  *  WebGL が使えない端末では例外になる。canvas は 2d で使い始めていないものを渡す。
  *  座標は s = 新宿からの m（中野の側は負）、x = 自分の線路の中心から右へ m、y = レールの上面からの高さ m。at(s, x, y) で曲がった線路に沿わせる。
  *  日の光・影・金属やガラスへの空の映り込みを計算する。遅い端末では lighter() が 影の範囲と細かさ → 影 → 光の計算 の順に自動で落とす。
@@ -69,7 +69,8 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   const westBend = curve([[62, 0], [92, -1 / 420], [150, -1 / 420], [190, 1 / 800], [250, 1 / 800], [285, 0], [330, -1 / 1100], [415, -1 / 1100],
     [460, 1 / 430], [635, 1 / 430], [682, -1 / 290], [800, -1 / 290], [860, 0],
     [1520, 0], [1560, 1 / 380], [1650, 1 / 380], [1690, 0], [2550, 0], [2600, -1 / 400], [2800, -1 / 400], [2840, 0], [3420, 0], [3450, -1 / 420], [3520, -1 / 420], [3560, 0]]);
-  const bend = (s) => (s < START ? WEST.bend(s) : s < 3570 ? westBend(s) : EAST.bend(s));
+  const YOYOGI = BACK ? trainYoyogi.TO : -Infinity; // 西行きは、ここより新宿の側を trainYoyogi が作る
+  const bend = (s) => (s < YOYOGI ? trainYoyogi.bend(s) : s < START ? WEST.bend(s) : s < 3570 ? westBend(s) : EAST.bend(s));
   const path = [];
   for (let s = START - 40, X = 0, Z = 0, h = 0; s <= LAST + 60; s++) {
     path.push([X, Z, h]);
@@ -102,12 +103,13 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   };
   /** 線路の高さ（新宿 = 0）。代々木の先が高く、四ツ谷へ下る */
   const westRise = slope([[300, 0], [600, 2], [800, 3.1], [1000, 2.8], [1150, 1.6], [1350, -0.7], [1550, -2.8], [1700, -4.3], [1850, -6.4], [2050, -7.6], [2250, -8.8], [2500, -9.2], [2600, -9.7], [2900, -12.4], [3040, -13.2], [3200, -14.5], [3420, -16.8], [3700, -17]]);
-  const rise = (s) => (s < START ? WEST.rise(s) : s < 3700 ? westRise(s) : EAST.rise(s));
+  const rise = (s) => (s < YOYOGI ? trainYoyogi.rise(s) : s < START ? WEST.rise(s) : s < 3700 ? westRise(s) : EAST.rise(s));
   // まわりの地面の高さ（線路から見て。負 = 線路が高い）。960m より手前は作り込んだ景色なので動かさない
   const groundL = slope([[990, 0], [1030, -4], [1200, -4], [1300, -1.5], [1550, -0.5], [1750, -4], [1870, -4], [1960, -1.5], [2040, 4], [2280, 7], [2350, 0], [2510, 0], [2580, 2.5], [2660, -6], [2950, -6], [3010, 0]]);
   const groundR = slope([[990, 0], [1060, -4.5], [1350, -4], [1450, -2], [1580, -4], [1850, -5], [1950, -2.5], [2550, -2], [2650, -6.5], [2930, -6], [3000, 0]]);
   let flat = null; // 建物や木は傾けず、まとめて同じ高さだけ動かす
   const terrain = (s, x) => {
+    if (s < YOYOGI) return trainYoyogi.terrain(s, x);
     if (s < START) return WEST.terrain(s, x);
     if (s < 990) return 0;
     if (s > END) return EAST.terrain(s, x);
@@ -320,10 +322,10 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
     const fill = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
     put('radio', 64, 232, (w, h) => { fill('#5d625f', 0, 0, w, h); fill('#eeeee6', 4, 4, w - 8, h - 8); [...'無線切替'].forEach((c, i) => text(c, w / 2, 34 + i * 55, 46, '#23262a')); });
     // 速度制限。白い板に数字、下に区間の長さ。制限が終わる所は、白と黒の三角の「解除」
-    [...new Set([...RAPID, ...LEGS])].forEach((leg) => leg.limits.forEach(([from, v, size], i) => {
+    (BACK ? LEGS : [...new Set([...RAPID, ...LEGS])]).forEach((leg) => leg.limits.forEach(([from, v, size], i) => {
       const next = leg.limits[i + 1];
       const long = size ?? (next ? next[0] : leg.stop) - from;
-      const name = `${RAPID.includes(leg) ? 'limit' : 'back'}${from}`;
+      const name = `${BACK ? 'back' : 'limit'}${from}`;
       if (v === 100) {
         put(name, 128, 100, (w, h) => {
           fill('#f6f5ee', 0, 0, w, h); g.fillStyle = '#1b1c20';
@@ -459,8 +461,8 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   /** 4 点の面。col は 1 色か、点ごとの 4 色 */
   // 屋根の下の暗さ。[から m, まで m, 明るさ]。信濃町の駅と御所トンネル
   const TUNNELS = [LINE.tunnel, ...EAST.TUNNELS, ...WEST.TUNNELS];
-  const DARK = BACK ? [LINE.tunnel] : TUNNELS; // 運転席が暗くなる所。各駅停車は立体交差の上を通る
-  const SHADE = [[2296, 2504, 0.6], [LINE.tunnel[0] + 2, LINE.tunnel[1] - 6, 0.4], ...(BACK ? [] : EAST.TUNNELS.map(([a, b]) => [a + 2, b - 3, 0.5])), [4378, 4402, 0.7], [5588, 5682, 0.62], [7559, 7582, 0.66], [7600, 7742, 0.8], ...(BACK ? [] : trainTokyo.COVERS.map(([a, b]) => [a, b, 0.7]))];
+  const DARK = BACK ? [LINE.tunnel, trainYoyogi.COVER] : TUNNELS; // 運転席が暗くなる所。各駅停車は立体交差の上を通る
+  const SHADE = [[2296, 2504, 0.6], [LINE.tunnel[0] + 2, LINE.tunnel[1] - 6, 0.4], ...(BACK ? [] : EAST.TUNNELS.map(([a, b]) => [a + 2, b - 3, 0.5])), [4378, 4402, 0.7], [5588, 5682, 0.62], [7559, 7582, 0.66], [7600, 7742, 0.8], ...(BACK ? [[...trainYoyogi.COVER, 0.45]] : trainTokyo.COVERS.map(([a, b]) => [a, b, 0.7]))];
   /** 面の向き。葉は上向き、絵の札は日に向けて、どこから見ても同じ明るさにする */
   const facing = (layer, pts) => {
     if (layer === 'leaf') return [0, 1, 0];
@@ -608,15 +610,18 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   };
 
   // ---- 両方の区間で使う部品 ----
-  const rx = (q) => (q < 3600 ? 3.8 + 5.7 * smooth(q, LINE.stop - 290, LINE.stop - 240) : EAST.R(q));
-  const island = (q) => Math.max(0, ...LINE.passing.filter(([, at]) => at > FAR_FROM).map(([, at]) => smooth(q, at - 150, at - 105) * (1 - smooth(q, at + 105, at + 150))));
+  const rx = (q) => (q < YOYOGI ? trainYoyogi.R(q) : q < 3600 ? 3.8 + 5.7 * smooth(q, LINE.stop - 290, LINE.stop - 240) : EAST.R(q));
+  const EASE = BACK ? 260 : 150; // 線路がホームをよけて広がり始める所。西行きは自分の線路なので、ゆるく曲げる
+  const island = (q) => Math.max(0, ...LINE.passing.filter(([, at]) => at > FAR_FROM).map(([, at]) => smooth(q, at - EASE, at - 105) * (1 - smooth(q, at + 105, at + EASE))));
   const past = (q) => smooth(q, 3446, 3560); // 四ツ谷のホームの手前から、実際の線路の位置へ
   const aside = (q) => 5 * (1 - smooth(q, 815, 935)); // 代々木のホームの裏から出てきた各駅停車の線が、右に並ぶまでの離れ
-  const rx3 = (q) => mix(rx(q) + 4.2 + aside(q), EAST.E(q), past(q)); // 3 本目（各駅停車の東行き）
-  const rx4 = (q) => mix(rx(q) + 8.4 + aside(q) + 4 * island(q), EAST.W(q), past(q)); // 4 本目（各駅停車の反対向き）。各駅停車の駅では島式ホームを挟む
+  const rx3 = (q) => q < YOYOGI ? trainYoyogi.E(q) : mix(rx(q) + 4.2 + aside(q), EAST.E(q), past(q)); // 3 本目（各駅停車の東行き）
+  const rx4 = (q) => q < YOYOGI ? trainYoyogi.W(q) : mix(rx(q) + 8.4 + aside(q) + 4 * island(q), EAST.W(q), past(q)); // 4 本目（各駅停車の反対向き）。各駅停車の駅では島式ホームを挟む
   // 首都高（右）。[見え始め, 見え終わり] と、線路側の縁の位置。遠くから寄ってきて並び、トンネルの手前でまた離れる
   const HIGHWAY = [1050, 2950];
-  const road = (q) => rx4(q) + 4.6 + 58 * (1 - smooth(q, HIGHWAY[0], 1230)) + 66 * smooth(q, 2740, HIGHWAY[1]);
+  const SENDAGAYA = LINE.passing.find(([n]) => n === '千駄ヶ谷')[1];
+  const stage = (q) => (BACK ? smooth(q, SENDAGAYA - 190, SENDAGAYA - 104) * (1 - smooth(q, SENDAGAYA + 104, SENDAGAYA + 170)) : 0); // 千駄ケ谷の西行きのホームの分だけ、首都高が離れる
+  const road = (q) => rx4(q) + 4.6 + 5 * stage(q) + 58 * (1 - smooth(q, HIGHWAY[0], 1230)) + 66 * smooth(q, 2740, HIGHWAY[1]);
   // 手で作った建物の範囲 [s0, s1, x0, x1]。地図の建物はここを避ける
   let taken = [];
   /** 建物。(s, x) は線路側の手前の角、side は線路から見た向き */
@@ -1452,7 +1457,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   for (let q = 970; q < END; q += 37) if (open(q)) box('fine', q, q + 0.7, 1.7, 2.1, GROUND, 0.05, '#c9c8c0', { skip: 'uB' });
 
   // 駅。千駄ヶ谷と信濃町は各駅停車の右のホーム、四ツ谷は右の島式
-  LINE.passing.filter(([, q]) => q > FAR_FROM).forEach(([name, q]) => platform(name, q - 100, q + 100, rx(q) + 5.9, rx(q) + 10.4, 'old'));
+  LINE.passing.filter(([, q]) => q > FAR_FROM && !(BACK && q === SENDAGAYA)).forEach(([name, q]) => platform(name, q - 100, q + 100, rx(q) + 5.9, rx(q) + 10.4, 'old'));
   [600, 400, 200, 100].forEach((m) => {
     const q = LINE.stop - m;
     tube('flat', [[q + 0.05, -2.12, GROUND], [q + 0.05, -2.12, 1.6]], 0.04, '#c9ccc9', 6);
@@ -1466,6 +1471,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
     let left = -40;
     for (const x of [0, 3.8, 8, 12.2]) { // 上の角を落とした坑口。隣の線の奥は闇
       const [a, b] = [x - 1.75, x + 1.75];
+      if (BACK && x > 12) { left = x + 4.4; continue; } // 西行きの線路の口は trainLocal.gosho
       box('concrete', front, front + 1.2, left, a, GROUND, 5.6, wall, { u: 6, v: 5, skip: 'B' });
       const top = [[a, 4.2], [x - 0.9, 5.2], [x + 0.9, 5.2], [b, 4.2]];
       for (let k = 0; k < 3; k++) {
@@ -1474,7 +1480,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
         quad('flat', front, [at(front, xa, ya), at(front, xb, yb), at(front + 1.2, xb, yb), at(front + 1.2, xa, ya)], null, mul(rgb(wall), 0.45));
       }
       for (const e of [a - 0.12, b]) quad('flat', front, [at(front - 0.04, e, GROUND), at(front - 0.04, e + 0.12, GROUND), at(front - 0.04, e + 0.12, 4.2), at(front - 0.04, e, 4.2)], null, rgb('#7d6654')); // さびの色の縁
-      if (x && !(BACK && x > 12)) quad('flat', front, [at(front + 1.2, x > 0 ? Math.max(a, 2.4) : a, GROUND), at(front + 1.2, b, GROUND), at(front + 1.2, b, 5.6), at(front + 1.2, x > 0 ? Math.max(a, 2.4) : a, 5.6)], null, rgb('#15171b'));
+      if (x) quad('flat', front, [at(front + 1.2, x > 0 ? Math.max(a, 2.4) : a, GROUND), at(front + 1.2, b, GROUND), at(front + 1.2, b, 5.6), at(front + 1.2, x > 0 ? Math.max(a, 2.4) : a, 5.6)], null, rgb('#15171b'));
       left = b;
     }
     box('concrete', front, front + 1.2, left, 48, GROUND, 5.6, wall, { u: 6, v: 5, skip: 'B' });
@@ -1628,8 +1634,9 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   })();
   /** ほかの電車が走る線路。[横の位置, 高さ] */
   const lift = (name) => (s) => (s >= 3690 && (BACK || s < trainTokyo.FROM) ? EAST[name](s) : 0);
-  const past8 = (fn) => (s) => (s < trainLocal.FROM ? 0 : fn(s));
-  const TRACKS = { m: [past8(trainLocal.M), past8(trainLocal.RH)], r: [rx, lift('RH')], w: [rx4, lift('LH')], e: [rx3, lift('LH')], ...trainTokyo.TRACKS, ...WEST.TRACKS };
+  const past8 = (fn, near = () => 0) => (s) => (s < YOYOGI ? near(s) : s < trainLocal.FROM ? 0 : fn(s));
+  const side = (name) => (s) => (s < YOYOGI ? trainYoyogi.low(s) : lift(name)(s));
+  const TRACKS = { m: [past8(trainLocal.M, (s) => trainYoyogi.M(s)), past8(trainLocal.RH, (s) => trainYoyogi.low(s))], r: [rx, side('RH')], w: [rx4, lift('LH')], e: [rx3, side('LH')], ...trainTokyo.TRACKS, ...WEST.TRACKS };
   let runs = []; // { color, on: 線路, at: 現れる位置, from: 手前の端の最初の位置, v: 秒速（向かってくるのは負）, wait: 駅に停まっている秒, since: 現れた時刻 }
   const START_UP = 0.8; // 駅を出るときの加速 m/s²
   const meet = (pos, t) => {
@@ -1769,17 +1776,23 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   }
 
   /** 西行き。[この区間の出発がここ（m）より東なら, 新宿の側の端, 東の端] */
-  const SCENES = [[5600, 4500, 8640], [3600, 2900, 5580]];
+  const SCENES = [[5600, 4500, 8640], [3600, 2900, 5580], [2400, 1200, 3720], [1000, -460, 2560], [0, -460, 960]];
   function loadBack() {
     const [, a, b] = SCENES.find(([from]) => -leg.start > from);
     if (lo0 !== a) {
       lo0 = a;
-      if (a < END) {
-        [lo, hi] = [a, END];
+      if (a < YOYOGI) {
+        [lo, hi] = [a, Math.min(b, YOYOGI + 12)];
+        trainYoyogi.build(kit, lo, hi);
+      }
+      if (a < END && b > YOYOGI) {
+        [lo, hi] = [Math.max(a, YOYOGI), Math.min(b, END)];
         west();
         yotsuya();
         trainLocal.gosho(kit, LINE.tunnel);
         trainLocal.yotsuya(kit);
+        trainLocal.sendagaya(kit, SENDAGAYA);
+        trainLocal.banks(kit);
       }
       [lo, hi] = [Math.max(a, END), Math.min(b, trainLocal.FROM)];
       trainEast.build(kit, lo, hi, 0);
@@ -1898,15 +1911,15 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
     camera.position.set(X, EYE + Y, Z);
     camera.rotation.set(0, -turn, 0);
     sky.position.set(X, Y, Z);
-    const k = glare(pos);
+    const k = BACK ? 0 : glare(pos);
     haze.setRGB(mix(0.85, 0.985, k), mix(0.925, 0.99, k), mix(0.975, 0.99, k), SPACE);
     // トンネルの中は、かすみを闇の色にする
     const dark = Math.max(...DARK.map(([a, b]) => smooth(pos, a - 3, a + 12) * (1 - smooth(pos, b - Math.min(70, (b - a) * 0.6), b - 5)) * (b - a > 100 ? 1 : 0.5)));
     haze.lerp(night, dark);
     renderer.setClearColor(haze);
     scene.fog.color.copy(haze);
-    scene.fog.near = fogNear(pos);
-    scene.fog.far = fogFar(pos);
+    scene.fog.near = BACK ? 170 : fogNear(pos);
+    scene.fog.far = BACK ? 1300 : fogFar(pos);
     sky.material.opacity = (1 - k * 0.92) * (1 - dark);
     meet(BACK ? -pos : pos, t);
     traffic(pos, t);
