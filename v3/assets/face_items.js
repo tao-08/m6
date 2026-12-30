@@ -2874,12 +2874,38 @@ function prsBack(b, { body, rim, metal, trem, holes, detail }) {
   }
   lid(PRS_LIDS.control, [[99, -12], [170, 134], [51, 179]]);
   const pin = (r0, r1, from, to) => b.add(new THREE.CylinderGeometry(r1, r0, to - from, detail > 1 ? 14 : 8).translate(0, (from + to) / 2, 0).rotateZ(-0.25).translate(-122 * u, 306 * u, 0), metal, { finish: 'metal' }); // 長い角の先のストラップピン
-  pin(0.0042, 0.0042, 0.002, 0.0105);
-  pin(0.0062, 0.0078, 0.0105, 0.0135);
+  if (detail > 1) strapPin(b, V(-122 * u, 306 * u, 0).add(V(Math.sin(0.25), Math.cos(0.25), 0).multiplyScalar(0.001)), V(Math.sin(0.25), Math.cos(0.25), 0), metal);
+  else {
+    pin(0.0042, 0.0042, 0.002, 0.0105);
+    pin(0.0062, 0.0078, 0.0105, 0.0135);
+  }
+}
+
+/**
+ * ストラップピン（エンドピン）。at = 胴の面の上の点、way = 面から外へ出る向き。
+ * 黒いワッシャー、くびれた軸、丸く落とした頭、中央の十字ネジ
+ */
+function strapPin(b, at, way, metal) {
+  const turn = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), way.clone().normalize());
+  const put = (geometry, hex, finish) => b.add(geometry.applyQuaternion(turn).translate(at.x, at.y, at.z), hex, finish && { finish });
+  // ストラトは面の数の上限（5万）まで余りが少ないので、分割と折れ目を控える
+  const SIDES = 12;
+  // [半径, 面からの高さ]。折れ目ごとに分けて回し、角を立たせる
+  const lathe = (line, hex, finish) => {
+    for (let i = 1; i < line.length; i++) put(new THREE.LatheGeometry([line[i - 1], line[i]].map(([r, h]) => new THREE.Vector2(r, h)), SIDES), hex, finish);
+  };
+  const disc = (r, h, hex, finish) => put(new THREE.CircleGeometry(r, SIDES).rotateX(-PI / 2).translate(0, h, 0), hex, finish);
+  // 胴の面は丸いので、根元は少し埋めて、すき間を作らない
+  lathe([[0.0082, -0.0008], [0.0082, 0.0011]], '#1d1d20', 'matte');
+  disc(0.0082, 0.0011, '#1d1d20', 'matte');
+  lathe([[0.006, 0.0011], [0.0042, 0.0032], [0.0042, 0.0065], [0.0087, 0.009], [0.0089, 0.0102], [0.0068, 0.0116]], metal, 'metal');
+  disc(0.0068, 0.0116, metal, 'metal');
+  for (const [w, d] of [[0.0054, 0.0011], [0.0011, 0.0054]]) put(new THREE.PlaneGeometry(w, d).rotateX(-PI / 2).translate(0, 0.0118, 0), '#2a2a2e', 'matte');
 }
 
 /** 胴の裏から後ろへ出るストラップピン。z = 胴の裏の面 */
-function strapButton(b, x, y, z, metal) {
+function strapButton(b, x, y, z, metal, fine) {
+  if (fine) return strapPin(b, V(x, y, z), V(0, 0, -1), metal);
   const disc = (r0, r1, deep, at, hex) => b.add(new THREE.CylinderGeometry(r0, r1, deep, 16).rotateX(PI / 2).translate(x, y, z - at), hex);
   disc(0.0075, 0.0075, 0.0018, 0.0009, '#1d1d20'); // 当て布
   disc(0.0045, 0.0045, 0.006, 0.004, metal);
@@ -2942,12 +2968,12 @@ function neckLines(b, { wide, high, rear, top, from, square, outline: head, at }
   g.computeVertexNormals();
   b.add(g, '#b9733a', { finish: 'wood' });
 }
-function revstarBack(b, { body, rim, metal }) {
+function revstarBack(b, { body, rim, metal, fine }) {
   const u = body.curves.scale / 1000;
   const lid = [[54, 130], [82, 80], [130, 48], [184, 38], [210, 78], [208, 150], [180, 212], [136, 236], [88, 222], [58, 180]].map(([x, y]) => [x * u, -y * u]);
   b.add(new THREE.ExtrudeGeometry(outline(lid, true), { depth: 0.0016, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -rim - 0.0016), '#1c1b1e', { finish: 'plastic' });
   for (const [x, y] of [[132, 60], [196, 68], [196, 160], [138, 220], [72, 150]]) b.add(new THREE.CylinderGeometry(0.0032, 0.0032, 0.0012, 10).rotateX(PI / 2).translate(x * u, -y * u, -rim - 0.0021), metal);
-  strapButton(b, -138 * u, 236 * u, -rim, metal);
+  strapButton(b, -138 * u, 236 * u, -rim, metal, fine);
 }
 
 /** エクスプローラーの裏: つまみの並びに沿った、両端の丸い細長いふた */
@@ -4150,7 +4176,12 @@ function stringed(p, bass, detail = 1) {
   const lowest = poly.reduce((low, q) => (q[1] < low[1] ? q : low));
   const under = spans(poly, 0, 0.001)[0] ?? lowest[1];
   const [pinX, pinY] = under - lowest[1] > 0.02 ? poly.reduce((low, q) => (q[0] < 0 && q[1] < low[1] ? q : low), [0, Infinity]) : [0, under];
-  b.add(sphere(V(pinX, pinY, 0), 0.014, 0.014, 0.014, 6, 4), metal);
+  if (p.real && detail > 1) {
+    // 下の縁の傾きに合わせて、縁に垂直に立てる。羽の先は真下へ
+    const edgeY = (x) => spans(poly, 0, x)[0] ?? pinY;
+    const way = V(pinX ? 0 : (edgeY(0.006) - edgeY(-0.006)) / 0.012, -1, 0).normalize();
+    strapPin(b, V(pinX, pinY, 0).addScaledVector(way, flare), way, metal); // 胴の側面は輪郭より flare だけ外にある
+  } else b.add(sphere(V(pinX, pinY, 0), 0.014, 0.014, 0.014, 6, 4), metal);
   /** 曲線の絵の四角 [左, 上, 幅, 高さ, 傾き] を、両端の丸い板にして置く */
   const capsule = ([x, y, w, h, turn = 0], deep, z, hex) => {
     const r = Math.min(w, h) * u / 2;
@@ -4772,12 +4803,13 @@ function stringed(p, bass, detail = 1) {
   if (lp) lesPaulBack(b, { poly, body, rim, neckHalf: neckAt(joint) / 2, metal });
   if (!bass && p.gtShape === PRS) prsBack(b, { body, rim, metal, detail, trem: [0, 2, 3].includes(p.gtArm), holes: { y: bridge - 0.0085, xs: Array.from({ length: 6 }, (_, i) => (i - 2.5) * spacing) } }); // 弦の穴は、表の駒の弦が入る穴の真裏
   if (p.real && detail > 2 && bass && p.baShape === 6) trbxBack(b, { body, rim, metal });
-  if (p.real && !bass && p.gtShape === 11) revstarBack(b, { body, rim, metal });
-  if (setHeel && !lp && p.gtShape !== PRS) strapButton(b, 0, joint - 0.022, -rim, metal); // ES-335、SG、V、エクスプローラーは付け根のすぐ下
+  if (p.real && !bass && p.gtShape === 11) revstarBack(b, { body, rim, metal, fine: detail > 1 });
+  if (setHeel && !lp && p.gtShape !== PRS) strapButton(b, 0, joint - 0.022, -rim, metal, p.real && detail > 1); // ES-335、SG、V、エクスプローラーは付け根のすぐ下
   if (p.real && body.curves?.strapAt) { // 肩の側面のストラップピン
     const x = body.curves.strapAt * body.curves.scale / 1000;
     const y = spans(poly, 0, x).at(-1) + flare;
-    for (const [r0, r1, from, to] of [[0.0072, 0.0078, 0, 0.0018], [0.0042, 0.0048, 0.0018, 0.009], [0.0078, 0.0066, 0.009, 0.0125]]) b.add(new THREE.CylinderGeometry(r1, r0, to - from, 18).translate(x, y + (from + to) / 2 - 0.0008, 0), metal);
+    if (detail > 1) strapPin(b, V(x, y, 0), V(0, 1, 0), metal);
+    else for (const [r0, r1, from, to] of [[0.0072, 0.0078, 0, 0.0018], [0.0042, 0.0048, 0.0018, 0.009], [0.0078, 0.0066, 0.009, 0.0125]]) b.add(new THREE.CylinderGeometry(r1, r0, to - from, 18).translate(x, y + (from + to) / 2 - 0.0008, 0), metal);
   }
   if (p.real && !bass && p.gtShape === 8) explorerBack(b, { body, rim, metal });
   // アーチトップと浮かせたピックガード。胴の上の部品を、盛り上がりの分だけ持ち上げる（側面と裏は動かさない）
