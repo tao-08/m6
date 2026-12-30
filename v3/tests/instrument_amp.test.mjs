@@ -1,7 +1,7 @@
 /* 楽器の音のアンプ（回路の計算）。node v3/tests/instrument_amp.test.mjs */
 import assert from 'node:assert';
 
-const { AMPS, TUBES, Circuit, triode, pentode, toneStack, boxed, createAmp, createProcessor } = await import('../assets/instrument_amp.js');
+const { AMPS, TUBES, Circuit, triode, pentode, toneStack, boxed, svtMiddle, createAmp, createProcessor } = await import('../assets/instrument_amp.js');
 
 const RATE = 48000;
 const near = (a, b, rate, text) => assert.ok(Math.abs(a / b - 1) < rate, `${text}: ${a} と ${b}`);
@@ -31,7 +31,7 @@ console.log('  ok   アンプ: 回路と真空管の式が公式・データシ�
 
 /* トーン回路: つまみを上げた帯域が大きくなる */
 const gainAt = (knobs, f) => {
-  const t = toneStack(RATE * 2, AMPS.marshall.tone); t.knobs(...knobs);
+  const t = toneStack(RATE * 2, AMPS.marshall.tone); t.knobs({ bass: knobs[0], mid: knobs[1], treble: knobs[2] });
   let top = 0;
   for (let i = 0; i < 19200; i++) { const v = t.run(Math.sin(2 * Math.PI * f * i / (RATE * 2))); if (i > 9600) top = Math.max(top, Math.abs(v)); }
   return top;
@@ -85,3 +85,36 @@ for (const kind of Object.keys(AMPS)) {
   assert.ok(widest > 2, `${kind}: 箱の違いが出ない ${widest} dB`);
 }
 console.log('  ok   アンプ: 密閉と背面開放で、低い音の出方が違う');
+
+/* SVT の中音: 回路図の電圧と合い、800Hz だけが上下する */
+{
+  const at = (mid, f) => {
+    const m = svtMiddle(RATE * 2), out = new Float32Array(RATE / 5); m.turn({ mid });
+    for (let i = 0; i < RATE / 2.5; i++) { const y = m.run(0.02 * Math.sin(2 * Math.PI * f * i / RATE / 2)); if (i % 2 === 0) out[i / 2] = y; }
+    return 20 * Math.log10(level(out, f) / 0.02);
+  };
+  const x = svtMiddle(RATE).circuit.x;
+  near(x[3], 20, 0.1, 'SVT のカソード（図は 20V）'); near(x[2], 180, 0.1, 'SVT の板（図は 180V）'); near(x[9], 135, 0.1, 'SVT のフォロワ（図は 135V）');
+  assert.ok(at(1, 800) > 15 && at(0, 800) < -12 && Math.abs(at(0.5, 800)) < 2, 'SVT の中音のつまみ');
+  assert.ok(Math.abs(at(1, 60)) < 3, 'SVT の中音が低い音まで動かす');
+  console.log('  ok   アンプ: SVT の中音はコイルの回路で、電圧が図と合う');
+}
+
+/* 低い音の出っ張り: 初めのつまみで、120Hz が 2.5kHz より大きくならない（ギター） */
+for (const kind of Object.keys(AMPS).filter((k) => !AMPS[k].bass)) {
+  const at = (f) => level(play(kind, {}, 0.02, { f }), f);
+  assert.ok(at(120) < 2 * at(2500), `${kind}: 低い音が出すぎ ${at(120) / at(2500)}`);
+}
+console.log('  ok   アンプ: 低い音が出すぎない');
+
+/* つまみを回しても、波が途切れない（一度に動かすと、波の折れは 700 倍になった） */
+{
+  const p = createProcessor('fender', {}, RATE), input = new Float32Array(RATE / 2), out = new Float32Array(RATE / 2);
+  for (let i = 0; i < input.length; i++) input[i] = 0.2 * Math.sin(2 * Math.PI * 100 * i / RATE);
+  const bend = (w, from, to) => { let top = 0; for (let i = from; i < to; i++) top = Math.max(top, Math.abs(w[i] - 2 * w[i - 1] + w[i - 2])); return top; };
+  p.process(input, out);
+  const calm = bend(out, RATE / 4, RATE / 2);
+  p.turn({ gain: 0.6, mid: 0.9 }); p.process(input, out);
+  assert.ok(bend(out, 2, RATE / 4) < 60 * calm, `つまみで音が途切れる ${bend(out, 2, RATE / 4) / calm}`);
+  console.log('  ok   アンプ: つまみを回しても音が途切れない');
+}

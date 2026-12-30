@@ -110,6 +110,7 @@ export function createPlayer({ voice, amps, onFlow }) {
     return true;
   }
   const knobsOf = (kind) => ({ ...AMPS[kind].knobs, ...turned[kind] });
+  const tell = (kind) => amp?.port.postMessage({ kind, knobs: knobsOf(kind), scale: VOLTS[sound.pre] });
   function route() {
     if (!ac) return;
     const kind = sound && !sound.acoustic ? chosen[sound.pre] : '', through = kind !== '';
@@ -119,7 +120,7 @@ export function createPlayer({ voice, amps, onFlow }) {
       input.connect(cab);
       if (through) {
         input.connect(amp);
-        amp.port.postMessage({ kind, knobs: knobsOf(kind), scale: VOLTS[sound.pre] });
+        tell(kind);
       }
     }
     cab.gain.value = through && !amp ? 1 : 0;
@@ -280,11 +281,11 @@ export function createPlayer({ voice, amps, onFlow }) {
       dials.hidden = box.hidden = !kind;
       if (!kind) return;
       const back = turned[kind]?.back ?? backOf(kind);
-      box.replaceChildren(switcher('', 'スピーカーの箱', [['open', '背面開放'], ['closed', '密閉']].map(([id, text]) => [text, id === back, () => { turned[kind] = { ...turned[kind], back: id }; route(); }]), () => {}));
+      box.replaceChildren(switcher('', 'スピーカーの箱', [['open', '背面開放'], ['closed', '密閉']].map(([id, text]) => [text, id === back, () => { turned[kind] = { ...turned[kind], back: id }; tell(kind); }]), () => {}));
       const now = knobsOf(kind);
       dials.replaceChildren(...Object.entries(KNOBS).filter(([id]) => !(id === 'mid' && AMPS[kind].noMid)).map(([id, text]) => {
         const range = el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: now[id] });
-        range.addEventListener('input', () => { turned[kind] = { ...turned[kind], [id]: Number(range.value) }; route(); });
+        range.addEventListener('input', () => { turned[kind] = { ...turned[kind], [id]: Number(range.value) }; tell(kind); });
         return el('label', { class: 'isim-slide' }, el('span', { text }), range);
       }));
     };
