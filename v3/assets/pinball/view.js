@@ -297,27 +297,14 @@ export function createView(canvas) {
     add(merge(leaves), mat('#2fae6e', { roughness: 0.8 }));
   }
 
-  // 観覧車（盤面の奥に立つ）
-  const wheel = new THREE.Group();
-  const WHEEL_R = 112;
-  wheel.position.set(0, 112, -575);
-  {
-    const frame = [];
-    for (const z of [-9, 9]) {
-      for (const r of [WHEEL_R, WHEEL_R * 0.62]) frame.push(new THREE.TorusGeometry(r, 2.4, 6, 48).translate(0, 0, z));
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * TAU;
-        frame.push(rod(new THREE.Vector3(0, 0, z), new THREE.Vector3(Math.cos(a) * WHEEL_R, Math.sin(a) * WHEEL_R, z), 1.4, 5));
-      }
-    }
-    wheel.add(new THREE.Mesh(merge(frame), toyMat('wheel', '#ff66b0', 0.8)), new THREE.Mesh(new THREE.CylinderGeometry(14, 14, 28, 16).rotateX(Math.PI / 2), gold));
-    scene.add(wheel);
-    const legs = [];
-    for (const s of [-1, 1]) for (const z of [-20, 20]) legs.push(rod(new THREE.Vector3(s * 80, -90, -575 + z), new THREE.Vector3(0, 112, -575 + z), 4, 8));
-    add(merge(legs), chrome, false);
-  }
-  const cabins = new THREE.InstancedMesh(new THREE.SphereGeometry(11, 12, 10), mat('#ffffff', { roughness: 0.3, emissive: '#ffffff', emissiveIntensity: 0.12 }), 12);
-  scene.add(cabins);
+  // 賞品台（一番奥）。並びは game.js の board() の賞品と同じ
+  const PRIZES = ['💎', '✖️', '🎫', '🎪', '🎁'];
+  const prizeAt = (i) => [L.STAND.x - 96 + i * 48, -20];
+  PRIZES.forEach((icon, i) => {
+    const m = board(icon, 42, 34, ...prizeAt(i), 62, '#2b1660', '#ffffff', -1.05);
+    m.castShadow = false;
+  });
+  add(merge([box(250, 5, 30, L.STAND.x, -18, 44), box(6, 40, 6, L.STAND.x - 110, -16, 24), box(6, 40, 6, L.STAND.x + 110, -16, 24)]), gold);
   const skyMesh = new THREE.Mesh(new THREE.PlaneGeometry(1500, 750), new THREE.MeshBasicMaterial({ map: tex(art.sky()), toneMapped: false }));
   skyMesh.position.set(0, 130, -900);
   scene.add(skyMesh);
@@ -481,6 +468,10 @@ export function createView(canvas) {
   for (let i = 0; i < 3; i++) lamp(369 + i * 14, 412, 5, '#d6b3ff', (g) => (g.haunt > i ? 1 : 0.1));
   for (let i = 0; i < 3; i++) lamp(68 + i * 14, 412, 5, '#ff8ab5', (g, t) => (g.hurry > 0 ? blink(t, 14) : g.galleryHits > i ? 1 : 0.1));
   lamp(L.MID, 830, 12, '#12b85a', (g, t) => (g.saveLeft > 0 ? (g.saveLeft < 4 ? blink(t, 12) : 0.9) : 0));
+  PRIZES.forEach((icon, i) => {
+    const [x, y] = prizeAt(i);
+    lamp(x, y + 6, 24, '#ffd34d', (g) => (g.ride ? (g.ride.slot === i ? 1.3 : 0) : 0.08), 84);
+  });
   // 飾りの電球（外周とレール）。任務・マルチボールで流れ方が変わる
   const chase = (n) => (g, t) => {
     if (g.blackout > 0) return 0;
@@ -572,32 +563,36 @@ export function createView(canvas) {
     renderer.setSize(width, height, false);
     camera.clearViewOffset();
     camera.aspect = width / height;
-    // 台の四隅と観覧車の上が入るまで下がる
-    const dir = new THREE.Vector3(0, Math.sin(0.99), Math.cos(0.99));
-    const corners = [V(-6, 970, 0), V(508, 970, 0), V(-8, 0, 40), V(508, 0, 40)];
-    const wheelTop = new THREE.Vector3(0, wheel.position.y + WHEEL_R + 4, wheel.position.z);
-    const fits = (d) => {
+    // 台と賞品台がすべて入り、画面で一番大きく見える傾きと近さを探す
+    const corners = [V(-6, 970, 0), V(508, 970, 0), V(-8, 0, 40), V(508, 0, 40), V(L.STAND.x, -34, 78)];
+    const dir = new THREE.Vector3();
+    const place = (d) => {
       camera.position.copy(aim).addScaledVector(dir, d);
       camera.lookAt(aim);
       camera.updateMatrixWorld();
       camera.updateProjectionMatrix();
-      return corners.every((c) => { const p = c.clone().project(camera); return Math.abs(p.x) <= 1 && p.y >= -1 && p.y <= 0.86; }) && wheelTop.clone().project(camera).y <= 0.95;
     };
-    let lo = 600;
-    let hi = 5000;
-    // 上に観覧車の分をあけるので、見る点を少しずつ奥へずらして一番近い位置を探す
-    let best = [Infinity, 0];
-    for (let z = -260; z <= 40; z += 20) {
-      aim.set(0, 0, z);
-      [lo, hi] = [500, 5000];
-      while (hi - lo > 4) { const mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; }
-      if (hi < best[0]) best = [hi, z];
+    const seen = () => corners.map((c) => c.clone().project(camera));
+    const fits = (d) => {
+      place(d);
+      return seen().every((p) => Math.abs(p.x) <= 1 && Math.abs(p.y) <= 0.985);
+    };
+    let best = { size: 0 };
+    for (let tilt = 0.96; tilt <= 1.2; tilt += 0.03) {
+      dir.set(0, Math.sin(tilt), Math.cos(tilt));
+      for (let z = -80; z <= 60; z += 10) {
+        aim.set(0, 0, z);
+        let [lo, hi] = [500, 5000];
+        while (hi - lo > 4) { const mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; }
+        place(hi);
+        const [a, b, c, d] = seen();
+        const size = (b.x - a.x + d.x - c.x) * (c.y - a.y);
+        if (size > best.size) best = { size, tilt, z, d: hi };
+      }
     }
-    aim.z = best[1];
-    fits(best[0]);
-    // 横幅で決まったときに余る高さは、上の観覧車に回す（手前の端を画面の下端に合わせる）
-    const low = Math.min(...corners.map((c) => c.clone().project(camera).y));
-    camera.setViewOffset(width, height, 0, ((-0.985 - low) / 2) * height, width, height);
+    dir.set(0, Math.sin(best.tilt), Math.cos(best.tilt));
+    aim.set(0, 0, best.z);
+    place(best.d);
     home.copy(camera.position);
   }
 
@@ -608,7 +603,6 @@ export function createView(canvas) {
   }
 
   /* ---------- 毎フレーム ---------- */
-  const dummy = new THREE.Object3D();
   let bumperShown = -1;
   let time = 0;
   function draw(g, dt, pull) {
@@ -659,17 +653,6 @@ export function createView(canvas) {
       for (const [material, power] of toys[m.key] || []) material.emissiveIntensity = k * power;
       if (m.key === 'coaster') for (const r of railMats) r.emissiveIntensity = 0.1 + k * 0.3;
     });
-    wheel.rotation.z += dt * (g.isFixed('wheel') || g.parade > 0 ? 0.5 : 0.12);
-    for (let i = 0; i < 12; i++) {
-      const a = wheel.rotation.z + (i / 12) * TAU;
-      dummy.position.set(Math.cos(a) * WHEEL_R, wheel.position.y + Math.sin(a) * WHEEL_R - 12, wheel.position.z);
-      dummy.updateMatrix();
-      cabins.setMatrixAt(i, dummy.matrix);
-      if (!cabins.userData.painted) cabins.setColorAt(i, C.setHSL(i / 12, 0.85, 0.6));
-    }
-    cabins.userData.painted = true;
-    cabins.instanceMatrix.needsUpdate = true;
-
     lamps.forEach((l, i) => {
       const want = dark < 1 ? 0 : l.on(g, time);
       l.now += (want - l.now) * Math.min(1, dt * 18);
@@ -689,7 +672,7 @@ export function createView(canvas) {
       if ((rockets[i] -= dt) > 0) continue;
       rockets.splice(i, 1);
       const color = ['#ffd34d', '#ff5aa0', '#4de3ff', '#8dff7a', '#c08aff'][Math.floor(Math.random() * 5)];
-      burst(60 + Math.random() * 380, -90 - Math.random() * 60, color, 34, 230, 150 + Math.random() * 90);
+      burst(60 + Math.random() * 380, 40 + Math.random() * 260, color, 34, 230, 110 + Math.random() * 90);
       shake = Math.max(shake, 0.12);
     }
     for (let k = 0; k < N; k++) {
@@ -746,6 +729,8 @@ export function createView(canvas) {
       case 'wish': fireworks(5); break;
       case 'lane': flash(L.LANES[e.i].x, L.LANES[e.i].y, '#ffe27a', 80); break;
       case 'kickback': flash(30, 880, '#ff5a5a', 180); burst(30, 890, '#ffb52e', 24, 260); shake = 0.35; break;
+      case 'ride': flash(L.STAND.x, L.STAND.y, '#ffe27a', 160, L.STAND.z); break;
+      case 'prize': fireworks(5); shake = 0.25; break;
       case 'relaunch': flash(438, 880, '#ffb52e', 180); burst(438, 890, '#ffb52e', 24, 260); break;
       case 'launch': burst(L.PLUNGER.x, L.PLUNGER.y, '#ffd34d', 10); break;
       case 'complete': fireworks(7); shake = 0.3; break;

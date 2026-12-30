@@ -4,7 +4,7 @@
  * ===================================================================== */
 import * as L from './layout.js';
 
-export const ICONS = ['🎪', '🎫', '🎢', '🌟', '🎠', '🔋', '🎯', '🚗', '👻', '🎆', '🌀', '🎡']; // game.js の MISSIONS と同じ順
+export const ICONS = ['🎪', '🎫', '🎢', '🌟', '🎠', '🔋', '🎯', '🚗', '👻', '🎆', '🌀', '✨']; // game.js の MISSIONS と同じ順
 export const HUB = { x: L.MID, y: 606, r: 84 };            // 任務の丸い表示
 export const iconAt = (i) => {
   const a = -Math.PI / 2 + (i * Math.PI) / 6;
@@ -153,7 +153,7 @@ export function floor() {
   label(g, 'BONUS', 84, 440, 10, '#7df3ff');
   label(g, 'JACKPOT', 431, 432, 8.5, '#7df3ff');
   label(g, 'COASTER', 128, 412, 8.5, '#ffb0a0');
-  label(g, 'TICKET', 340, 412, 10, '#a8ffcf');
+  label(g, 'PRIZE', 340, 412, 10, '#a8ffcf');
   for (const x of [66, 402]) label(g, '×2', x, 724, 13, '#8dff7a');
   label(g, 'KICK', 30, 812, 10, '#ff9a9a');
   label(g, 'RETRY', 438, 812, 9, '#ffcf5a');

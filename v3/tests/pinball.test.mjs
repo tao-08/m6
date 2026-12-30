@@ -24,7 +24,7 @@ for (let k = 0; k < 6; k++) {
   assert.strictEqual(g.score % 10, 0);
 }
 
-// 坂: 速い球は登りきり、左は内レーン、右は売り場の穴へ。遅い球は入口へ戻る
+// 坂: 速い球は登りきり、左は内レーン、右は賞品台へ。遅い球は入口へ戻る
 for (const r of L.rails) {
   const g = new Game(rng);
   const x = (r.x1 + r.x2) / 2;
@@ -32,12 +32,25 @@ for (const r of L.rails) {
   run(g, 4, () => {});
   assert.strictEqual(seen(g, 'shot').filter((e) => e.key === r.key).length, 1, r.key);
   assert.strictEqual(seen(g, 'railEnd').length, 1, r.key);
-  if (r.key === 'rampR') assert.strictEqual(seen(g, 'mission').length, 1, '右の坂で任務が始まる');
+  if (r.key === 'rampR') assert(g.ride && g.balls[0].mode === 'ride', '右の坂から賞品台へ');
   else assert(seen(g, 'roll').some((e) => e.key === 'inL'), '左の坂から内レーンへ戻る');
   const h = new Game(rng);
   field(h, x, 420, 0, -420);
   run(h, 1.5);
   assert.strictEqual(seen(h, 'shot').length, 0);
+}
+
+// 賞品台: フリッパーを押したところの賞品をもらい、上のレーンへ降りる。押さなくても終わる
+for (const push of [true, false]) {
+  const g = new Game(rng);
+  const b = field(g, 240, 200, 0, 0);
+  g.board(b);
+  run(g, 0.5);
+  const want = g.ride.list[g.ride.slot][0];
+  if (push) g.flip(0, true);
+  run(g, push ? 0.01 : 5);
+  assert(!g.ride && b.mode === 'field' && b.y > 0);
+  if (push) assert.strictEqual(seen(g, 'prize')[0].name, want);
 }
 
 // 周回の効果。内レーンを通った直後は 2 倍

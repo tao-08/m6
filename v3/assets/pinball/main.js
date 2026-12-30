@@ -47,6 +47,7 @@ function idleText() {
   const g = game;
   if (state === 'ready') return ['MIDNIGHT PARK', ''];
   if (g.waiting && g.balls.length === 1) return [`BALL ${g.ballNo}`, '長押しして離す'];
+  if (g.ride) return [g.ride.list[g.ride.slot][0], g.ride.double ? 'フリッパーで決定 2倍' : 'フリッパーで決定'];
   if (g.parade > 0) return [`PARADE ${Math.ceil(g.parade)}`, '光る道でジャックポット'];
   if (g.multi) return g.multi.super ? ['お化け屋敷', 'スーパージャックポット'] : ['MULTIBALL', '光る道でジャックポット'];
   if (g.hurry > 0) return [fmt(Math.round(g.hurry / 100) * 100), 'チケット売り場で獲得'];
@@ -112,6 +113,8 @@ function handle(e) {
     case 'complete': say(`${e.name} 復旧`, `${fmt(e.n)}  ${e.rank}`, 2.8, 4); break;
     case 'fail': say('停電', `${e.name} 失敗`, 2.4, 4); break;
     case 'gain': say(e.name, e.double ? '2倍' : '', 1.4, 2); break;
+    case 'ride': message = null; break;
+    case 'prize': say(e.name, e.double ? '獲得 2倍' : '獲得', 2, 4); break;
     case 'charge': say('電力 +50', '', 1.2, 2); break;
     case 'relaunchLit': say('RETRY 点灯', '', 1.2, 2); break;
     case 'relaunch': say('RETRY', '', 1.2, 3); break;

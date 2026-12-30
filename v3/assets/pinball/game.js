@@ -10,7 +10,8 @@
  *    jackpot … バンパーと射的で育ち、マルチボール中に光る道で受け取る。4 本そろえるとスーパージャックポット
  *    hurry   … 射的に 3 回当てると始まる。減っていく点をチケット売り場で受け取る
  *    stars   … 床の星を 5 つ踏むと、点・電力の満タン・ボールセーブ
- *    道      … 左の周回 = ボーナス倍率 +1、右の周回 = ジャックポット +25,000、左の坂 = 乗るたびに点が増え、内レーンへ戻る、右の坂 = チケット売り場へ
+ *    道      … 左の周回 = ボーナス倍率 +1、右の周回 = ジャックポット +25,000、左の坂 = 乗るたびに点が増え、内レーンへ戻る、右の坂 = 賞品台へ
+ *    ride    … 賞品台にいる間、賞品が順に替わる。フリッパーを押したところの賞品をもらい、上の 3 レーンへ降りる
  *              内レーンを通ると、8 秒の間は次に通した道の効果が 2 倍
  *    外レーン… 左はキックバック（SHOW で復活）、右は打ち直し（POWER の的 3 枚で点く）
  *    LUCK    … 的を 4 枚そろえると、次のミラーハウスで抽選
@@ -30,6 +31,8 @@ const FIELD_SEC = 30;
 const SAVE_SEC = 12;
 const FRENZY_SEC = 20;
 const BOOST_SEC = 8;
+const RIDE_SEC = 5;       // 押さなければここで決まる
+const RIDE_SLOTS = 3.2;   // 1 秒に替わる賞品の数
 const SCORE_MAX = 2000000000; // lib/pinball.php の PINBALL_MAX_SCORE と同じ
 export const BALLS = 3;
 export const POWER_MAX = 100;
@@ -53,10 +56,10 @@ export const MISSIONS = [
   { key: 'ghost', name: 'お化け退治', todo: '動くお化け', goal: 4 },
   { key: 'fireworks', name: '花火大会', todo: '提灯の的', goal: 4 },
   { key: 'mirror', name: 'ミラーハウス', todo: 'MIRRORの穴', goal: 3 },
-  { key: 'wheel', name: '観覧車', todo: '光る道', goal: 4 },
+  { key: 'lights', name: 'イルミネーション', todo: '光る道', goal: 4 },
 ];
 const HALF = MISSIONS.length / 2; // 半分復旧したところでも一度パレードになる
-const WHEEL_ORDER = ['orbitL', 'rampR', 'orbitR', 'rampL'];
+const LIGHT_ORDER = ['orbitL', 'rampR', 'orbitR', 'rampL'];
 const PARADE_SEC = 45;
 
 /* 壁は 50 ごとのマスに分けておき、球の近くだけ調べる */
@@ -117,6 +120,8 @@ export class Game {
     this.relaunch = false;  // 右の外レーンに落ちたら打ち直せる
     this.cellsHit = [false, false, false];
     this.boost = 0;         // 次の道の効果が 2 倍になる残り秒数
+    this.ride = null;       // 賞品台 {t, slot, list, double}
+    this.rideExtra = true;  // 賞品台の EXTRA BALL は 1 回だけ
     this.rides = 0;         // 左の坂に乗った回数
     this.saveLeft = 0;
     this.saveArmed = true;
@@ -138,7 +143,7 @@ export class Game {
   get laneShots() { // いま光っている道
     const lit = {};
     if (this.multi) Object.assign(lit, this.multi.lit);
-    else if (this.mission && this.mission.key === 'wheel') lit[WHEEL_ORDER[this.mission.count % 4]] = true;
+    else if (this.mission && this.mission.key === 'lights') lit[LIGHT_ORDER[this.mission.count % 4]] = true;
     else if (this.mission && this.mission.key === 'coaster') lit.rampL = lit.rampR = true;
     else if (this.mission && (this.mission.key === 'gokart' || this.mission.key === 'carousel')) lit.orbitL = lit.orbitR = true;
     return lit;
@@ -173,6 +178,7 @@ export class Game {
     f.on = on;
     if (!on) return;
     this.emit('flip', { side });
+    if (this.ride && this.ride.t > 0.35) this.ride.stop = true;
     const l = this.lanes; // 点いたレーンはフリッパーで左右に送れる
     this.lanes = side === 0 ? [l[1], l[2], l[0]] : [l[2], l[0], l[1]];
   }
@@ -203,7 +209,7 @@ export class Game {
     }
     if (key === 'rampL' || key === 'rampR') this.progress('coaster');
     else this.progress('gokart');
-    if (this.mission && this.mission.key === 'wheel' && WHEEL_ORDER[this.mission.count % 4] === key) this.progress('wheel');
+    if (this.mission && this.mission.key === 'lights' && LIGHT_ORDER[this.mission.count % 4] === key) this.progress('lights');
   }
 
   /** 道ごとの効果 */
@@ -222,10 +228,50 @@ export class Game {
       this.add(10000 * Math.min(5, this.rides) * k, x, y, `COASTER ${this.rides}`);
       name = `コースター ${this.rides}`;
     } else {
-      this.charge(50 * k);
-      name = 'チケット売り場へ';
+      this.nextRide = k === 2;
+      return;
     }
     this.emit('gain', { key, name, double: k === 2 });
+  }
+
+  board(b) {
+    b.mode = 'ride';
+    if (this.ride) { this.leaveStand(b); return; } // 先に乗っている球があれば、そのまま降りる
+    const list = [
+      ['JACKPOT', () => { this.add(this.jackpot, 250, 40, 'JACKPOT'); this.jackpot = JACKPOT_MIN; }],
+      ['得点 ×' + Math.min(5, this.fieldX + 1), () => this.raiseField()],
+      this.mission ? ['任務 +1', () => { if (this.mission) this.progress(this.mission.key); }] : ['50,000', () => this.add(50000, 250, 40, 'PRIZE')],
+      ['バンパー強化', () => { this.bumperLv = Math.min(3, this.bumperLv + 1); }],
+      this.rideExtra ? ['EXTRA BALL', () => { if (this.rideExtra) { this.rideExtra = false; this.giveExtra(); } }] : ['100,000', () => this.add(100000, 250, 40, 'PRIZE')],
+    ];
+    const start = Math.floor(this.rng() * list.length);
+    this.ride = { t: 0, slot: start, start, list, double: this.nextRide === true, stop: false };
+    this.nextRide = false;
+    this.emit('ride', {});
+  }
+
+  stepRide(b, dt) {
+    const r = this.ride;
+    r.t += dt;
+    const slot = (r.start + Math.floor(r.t * RIDE_SLOTS)) % r.list.length;
+    if (slot !== r.slot) {
+      r.slot = slot;
+      this.emit('rideTick', {});
+    }
+    Object.assign(b, { x: L.STAND.x, y: L.STAND.y, z: L.STAND.z });
+    const others = this.balls.some((o) => o !== b && (o.mode === 'field' || o.mode === 'rail')); // ほかの球で忙しいときは待たせない
+    if (!r.stop && r.t < (others ? 1.2 : RIDE_SEC)) return;
+    const [name, give] = r.list[r.slot];
+    this.ride = null;
+    give();
+    if (r.double) give();
+    this.emit('prize', { name, double: r.double });
+    this.leaveStand(b);
+  }
+
+  leaveStand(b) {
+    const e = L.STAND.exit;
+    Object.assign(b, this.at(e.x, e.y, (this.rng() - 0.5) * 260, 60), { mode: 'field', z: e.z });
   }
 
   startMission() {
@@ -470,6 +516,7 @@ export class Game {
   stepBall(b, dt) {
     if (b.mode === 'plunger') return;
     if (b.mode === 'rail') { this.stepRail(b, dt); return; }
+    if (b.mode === 'ride') { this.stepRide(b, dt); return; }
     if (b.mode === 'held') {
       if ((b.held -= dt) > 0) return;
       const side = this.rng() < 0.5 ? -1 : 1;
@@ -561,9 +608,10 @@ export class Game {
     }
     if (b.s >= r.length) {
       const [x, y, z] = r.pts[r.pts.length - 1];
-      if (r.key === 'rampR') { // 売り場の穴に直接入る
+      if (r.key === 'rampR') {
         this.emit('railEnd', {});
-        this.capture(b, 'booth', L.BOOTH);
+        b.rail = null;
+        this.board(b);
         return;
       }
       Object.assign(b, { mode: 'field', x, y, z, vx: 0, vy: 260, rail: null });
@@ -662,12 +710,8 @@ export class Game {
   hole(b, key, h) {
     if (b.mode !== 'field' || this.cool[key] > 0 || Math.abs(b.y - h.y) > h.r) return;
     if (Math.hypot(b.x - h.x, b.y - h.y) > h.r || Math.hypot(b.vx, b.vy) > 1500) return;
-    this.capture(b, key, h);
-  }
-
-  capture(b, key, h) {
     const mirror = key in L.MIRRORS;
-    Object.assign(b, this.at(h.x, h.y), { mode: 'held', hole: key, held: mirror ? 0.6 : 1.2, rail: null });
+    Object.assign(b, this.at(h.x, h.y), { mode: 'held', hole: key, held: mirror ? 0.6 : 1.2 });
     this.skill = -1;
     this.bonus += 300;
     this.emit('hole', { key });
