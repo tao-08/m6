@@ -1360,9 +1360,10 @@ function stringed(p, bass, detail = 1) {
           // 胴の裏の面と重なってちらつかないように、胴の中はわずかに浅く、胴の外はわずかに深くする
           const skim = (y) => (lp ? 0 : lerp(-0.0003, 0.0002, smooth((y - joint) / 0.001)));
           const block = blockHeel;
+          const scoop = p.gtShape === PRS && !bass ? { from: joint + 0.0345, run: 0.034 } : null; // PRS: ネックの裏から塊の先の縁へ、すくうように厚くなる（長さは Custom 24 の裏の写真から）
           const turns = block ? 8 : 15; // 薄くなる所を割る数。塊のあるヒールは変化がゆるいので少なく
           const heel = body.curves.heelBlock; // 胴の裏から step だけ低い段を flat の長さ続けてから、run の長さで薄くする
-          const deep = (y) => shaft(y) + (heel ? (full - heel.step - shaft(y)) * Math.max(0, 1 - Math.max(0, y - joint - lip - heel.flat) / heel.run) ** 2.4 : rickBass ? (full - shaft(y)) * 0.72 * Math.max(0, 1 - Math.max(0, y - joint - 0.034) / 0.034) ** 3 : (block ? 0 : full + skim(y) - shaft(y)) * Math.max(0, 1 - Math.max(0, y - joint - lip) / LP_HEEL) ** 2.4);
+          const deep = (y) => shaft(y) + (heel ? (full - heel.step - shaft(y)) * Math.max(0, 1 - Math.max(0, y - joint - lip - heel.flat) / heel.run) ** 2.4 : rickBass ? (full - shaft(y)) * 0.72 * Math.max(0, 1 - Math.max(0, y - joint - 0.034) / 0.034) ** 3 : scoop ? (full - neckSlope * (scoop.from - joint) - 0.0017 - shaft(y)) * Math.max(0, 1 - Math.max(0, y - scoop.from) / scoop.run) ** 3 : (block ? 0 : full + skim(y) - shaft(y)) * Math.max(0, 1 - Math.max(0, y - joint - lip) / LP_HEEL) ** 2.4);
           // 付け根が斜めの形は、低いほうの角まで厚くして段を作らない
           const low = lp ? joint - 0.001 : Math.max(joint - 0.02, Math.min(...[-1, 1].map((s) => spans(poly, 0, s * wide(joint) * 0.48).at(-1) ?? joint))) - 0.001;
           plug = [b.size()];
@@ -1370,13 +1371,15 @@ function stringed(p, bass, detail = 1) {
           plug.push(b.size());
           const rows = [low, joint, joint + 0.001, joint + lip, ...Array.from({ length: turns }, (_, i) => joint + lip + LP_HEEL * (i + 1) / turns), joint + lip + LP_HEEL * 1.3, join];
           if (heel) rows.splice(4, rows.length - 5, ...Array.from({ length: 16 }, (_, i) => joint + lip + heel.flat + heel.run * i / 15), joint + lip + heel.flat + heel.run * 1.3);
+          if (scoop) rows.splice(4, rows.length - 5, scoop.from - 0.004, ...Array.from({ length: 15 }, (_, i) => scoop.from + scoop.run * (i / 14) ** 1.5));
           addWood(b, roundNeck(wide, low, join, high, deep, round, rows, (y) => heel ? 0.75 * smooth(1 - (y - joint - lip - heel.flat) / heel.run) : (block ? 0 : lp ? 0.7 : 1) * smooth(1 - (y - joint - lip) / 0.04)), [neckWood, neckFinish, neckDark], stripeCuts);
           if (block) { // PRS: ネックの裏から段になって出る、先の丸い塊
             const [side, peak, trim, corner] = [joint + (rickBass ? 0.028 : 0.02), joint + (rickBass ? 0.038 : 0.033), 0.0015, rickBass ? 0.86 : 0.55]; // リッケンバッカーのベースは長く、先が平ら
             const at = (y) => wide(y) / 2 - trim;
             const heel = new THREE.Shape().moveTo(-at(low), low).lineTo(at(low), low).lineTo(at(side), side).quadraticCurveTo(at(peak) * corner, peak, 0, peak).quadraticCurveTo(-at(peak) * corner, peak, -at(side), side);
             const z = 0.0003 - rim; // 胴の裏の面と重なってちらつかないように、わずかに浅くする
-            b.add(smoothNormals(new THREE.ExtrudeGeometry(heel, { depth: high - 0.008 - z, bevelEnabled: true, bevelSize: trim, bevelThickness: trim, bevelSegments: detail > 1 ? 3 : 1, curveSegments: detail > 1 ? 10 : 4 }), true).translate(0, 0, z + trim), neckWood, finish);
+            b.add(smoothNormals(new THREE.ExtrudeGeometry(heel, { depth: high - 0.008 - z, bevelEnabled: true, bevelSize: trim, bevelThickness: trim, bevelSegments: detail > 1 ? 3 : 1, curveSegments: detail > 1 ? 10 : 4 }), true).translate(0, 0, z + trim)
+              .applyMatrix4(new THREE.Matrix4().makeShear(0, 0, 0, neckSlope, 0, 0)).translate(0, 0, -neckSlope * foot), neckWood, finish); // ネックの角度で倒れる分を先に戻して、胴の裏と同じ面にそろえる
           }
         } else {
           const cut = p.making && detail > 2 ? spans(poly, 0, 0).at(-1) : null; // 組み立てる途中は、胴に入る所を分けておく
