@@ -14,15 +14,20 @@ const trainView = (g, LINE) => {
   const SKY = [200, 226, 244];
   const [TUNNEL_IN, TUNNEL_OUT] = LINE.tunnel;
   // [動画の秒, 新宿からの m]。駅とトンネルを目印に、間は比例で割る
-  const MARKS = [[0, 0], [36, 700], [102, 1700], [136, 2400], [170, 3040], [196, 3420], [226, 3700], [260, 4200]];
+  const MARKS = LINE.start > 0 ? [[0, 0], [9000, 9000]] : [[0, 0], [36, 700], [102, 1700], [136, 2400], [170, 3040], [196, 3420], [226, 3700], [260, 4200]];
   const at = (sec) => {
     const i = Math.max(1, MARKS.findIndex(([t]) => t >= sec));
     const [[t1, s1], [t2, s2]] = [MARKS[i - 1], MARKS[i]];
     return s1 + (s2 - s1) * (sec - t1) / (t2 - t1);
   };
   const range = ([from, to, ...rest]) => [at(from), at(to), ...rest];
+  const east = LINE.start > 0; // 四ツ谷 → 御茶ノ水。こちらの表は m で書く
   // 線路の脇。[秒から, 秒まで, 種類, 色, 高さ m]
-  const LEFT = [
+  const LEFT = east ? [
+    [3700, 3800, 'trees'], [3870, 4050, 'slope', '#546e42', 3], [4050, 4310, 'trees'], [4525, 4920, 'trees'], [4950, 5500, 'trees'],
+    [5700, 5960, 'behind', '#d2d8dc', 20], [5960, 6260, 'build', '#8fa0aa', 22], [6260, 6520, 'build', '#c8ced1', 20], [6520, 6745, 'wall', '#dcdcd3', 5],
+    [6750, 6850, 'trees'], [6850, 6954, 'wall', '#aaa59a', 4], [7024, 7330, 'trees'], [7330, 7355, 'build', '#e3dcc9', 8], [7355, 7550, 'trees'], [7766, 7806, 'wall', '#cfccc1', 5], [7806, 8300, 'build', '#d4d9dc', 9],
+  ] : [
     [0, 19, 'wall', '#5a5e63', 5], [19, 27, 'build', '#c8cfd4', 9], [27, 38, 'build', '#9eb3c2', 14], [38, 41, 'build', '#eae5d6', 13],
     [41, 56, 'build', '#c8ced1', 20], [56, 66, 'build', '#8fa0aa', 18], [66, 70, 'trees'], [70, 79, 'behind', '#d2d8dc', 20], [79, 81, 'build', '#c8bba8', 6],
     [81, 85, 'build', '#b85b38', 15], [85, 89, 'build', '#e0e2de', 9], [89, 93, 'build', '#a8947c', 12], [93, 108, 'trees'],
@@ -30,20 +35,25 @@ const trainView = (g, LINE) => {
     [122, 130, 'wall', '#7f7d76', 5], [130, 150, 'wall', '#3d444a', 5], [150, 158, 'trees'], [158, 163, 'build', '#e3e8ea', 9], [163, 170, 'trees'],
     [196, 204, 'trees'], [204, 216, 'wall', '#777a78', 5], [216, 240, 'slope', '#8d918d', 3],
   ].map(range);
-  const RIGHT = [
+  const RIGHT = east ? [
+    [3700, 3800, 'slope', '#546e42', 4], [3870, 4070, 'trees'], [4070, 4370, 'wall', '#8c8678', 7], [4405, 5580, 'trees'], [5684, 5800, 'wall', '#c4c1b6', 3],
+    [5800, 6850, 'build', '#b8bdbf', 22], [6850, 7180, 'wall', '#aaa59a', 5], [7180, 7556, 'wall', '#aaa598', 7], [7590, 7836, 'wall', '#8f8b81', 6], [7836, 8300, 'trees'],
+  ] : [
     [0, 19, 'wall', '#8d8b84', 5], [19, 25, 'wall', '#8c867b', 7], [25, 29, 'build', '#6f7e89', 20], [29, 34, 'trees'],
     [34, 70, 'build', '#c4bfb4', 9], [70, 75, 'wall', '#8a9298', 4], [75, 82, 'slope', '#546e42', 3], [82, 92, 'viaduct', '#879aa6'],
     [92, 120, 'build', '#b8bdbf', 8], [120, 145, 'wall', '#6c7176', 5], [145, 152, 'behind', '#cfd5d8', 16], [152, 170, 'wall', '#9aa0a3', 3],
     [196, 260, 'wall', '#b8b2a5', 6],
   ].map(range);
   // 線路をまたぐ橋。[秒, 色]
-  const BRIDGES = [[16, '#566270'], [121, '#9aa5ab'], [124, '#a9b2b7'], [161, '#3fa8e0'], [196, '#8d7b6c']].map(([t, c]) => [at(t), c]);
+  const BRIDGES = east ? [[3806, '#a99781'], [4376, '#b9bcb8'], [4928, '#bcc2c2'], [5584, '#a77f6c'], [6320, '#c3c9ca'], [7557, '#aebcbc'], [7744, '#efede5']] : [[16, '#566270'], [121, '#9aa5ab'], [124, '#a9b2b7'], [161, '#3fa8e0'], [196, '#8d7b6c']].map(([t, c]) => [at(t), c]);
   // 屋根で覆われる所。[秒から, 秒まで, 天井の色]
-  const COVERS = [[5, 10, '#8d8b84'], [130, 141, '#3d444a'], [199, 202, '#696d70']].map(range);
+  const COVERS = east ? [[3806, 3868, '#4a4d50'], [4378, 4402, '#4a4d50'], [5588, 5682, '#4a4d50'], [7559, 7582, '#4a4d50']] : [[5, 10, '#8d8b84'], [130, 141, '#3d444a'], [199, 202, '#696d70']].map(range);
   // 曲がる所。[秒から, 秒まで, 向き（右 = 1）]
-  const CURVES = [[7, 13, 1], [27, 33, 1], [47, 52, 1], [53, 60, -1], [93, 99, 1], [144, 154, -1], [187, 196, 1], [224, 240, 1]].map(range);
+  const CURVES = east ? [[3760, 3960, 1], [4400, 4510, -1], [5640, 6100, 1], [6900, 7000, -1], [7010, 7260, 1], [7500, 7680, -1]] : [[7, 13, 1], [27, 33, 1], [47, 52, 1], [53, 60, -1], [93, 99, 1], [144, 154, -1], [187, 196, 1], [224, 240, 1]].map(range);
   // ほかの電車。at = 自分がここまで来たら現れる、ahead = そのとき何 m 先か、v = 速さ（負は対向）、track = 1 が各駅停車側
-  const TRAINS = [
+  const TRAINS = east ? [
+    { at: 4880, ahead: 300, v: -18, track: 0, color: '#f07c24' }, { at: 5400, ahead: 200, v: 0, track: 1, color: '#f4c419' }, { at: 6150, ahead: 300, v: -18, track: 0, color: '#f07c24' },
+  ] : [
     { at: at(12), ahead: 90, v: 7, left: true, color: '#a8a9a0' },
     { at: at(30), ahead: 40, v: 11, track: 1, color: '#8fc31f' },
     { at: at(48), ahead: 60, v: 9, track: 1, color: '#f4c419' },
@@ -61,11 +71,11 @@ const trainView = (g, LINE) => {
   const rand = (n) => { const v = Math.sin(n * 91.7) * 43758.5; return v - Math.floor(v); };
   const curveAt = (s) => { const c = CURVES.find(([a, b]) => s >= a && s < b); return c ? c[2] * 0.012 : 0; };
   /** 右隣の線路の位置。新宿と四ツ谷は、間に島式ホームが入る */
-  const rx = (s) => 4.2 + 5.3 * Math.max(0, Math.min(1, Math.max((230 - s) / 80, (s - 3425) / 30)));
+  const rx = (s) => 4.2 + 5.3 * Math.max(0, Math.min(1, east ? Math.max((3750 - s) / 80, (s - 7560) / 60) : Math.max((230 - s) / 80, (s - 3425) / 30)));
   const shade = (hex, k) => '#' + [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k))).toString(16).padStart(2, '0')).join('');
 
   /** 4 本目の線路（各駅停車の反対向き）。各駅停車の駅では島式ホームを挟んで外へ */
-  const rx4 = (s) => rx(s) + 8.4 + 4 * Math.max(0, ...LINE.passing.map(([, p]) => Math.min(1, (150 - Math.abs(s - p)) / 45)));
+  const rx4 = (s) => rx(s) + 8.4 + (east ? 0 : 4) * Math.max(0, ...LINE.passing.map(([, p]) => Math.min(1, (150 - Math.abs(s - p)) / 45)));
   // ---- 遠いものほど空の色に寄せる ----
   const cache = new Map();
   const fog = (hex, z) => {
@@ -363,7 +373,7 @@ const trainView = (g, LINE) => {
         if (!zone) return;
         const [, , kind, color, h] = zone;
         // 線路側の端。右は各駅停車の線路の外（代々木〜信濃町の駅はホームの分も空ける）
-        const platform = side > 0 && LINE.passing.some(([, p]) => Math.abs(s - p) < 110);
+        const platform = side > 0 && !east && LINE.passing.some(([, p]) => Math.abs(s - p) < 110);
         const x = side < 0 ? (s < 240 || s > 3420 ? -8.5 : -10) : rx4(s) + (platform ? 2 : 4);
         const seed = k * 14 + (side < 0 ? 1 : 2);
         const solid = (dist, hex, y1, y2) => {
@@ -460,7 +470,7 @@ const trainView = (g, LINE) => {
     g.fillRect(0, horizon, W, H - horizon);
     strip(ground, -60, 60, -0.02, 0, FAR);
     // 目印は遠くからでも見える
-    [[at(127), glassTower, 450], [at(62), tower, 750]].forEach(([s, fn, reach]) => { const z = s - pos; if (z > 8 && z < reach && z < hidden) fn(z); });
+    if (!east) [[at(127), glassTower, 450], [at(62), tower, 750]].forEach(([s, fn, reach]) => { const z = s - pos; if (z > 8 && z < reach && z < hidden) fn(z); });
     track((z) => rx4(pos + z), FAR, 35);
     track((z) => rx(pos + z) + 4.2, FAR, 45);
     track((z) => rx(pos + z), FAR, 55);
@@ -486,12 +496,12 @@ const trainView = (g, LINE) => {
       textAt('停', -2, 1.36, z, 0.6, '#fff');
     });
     BRIDGES.forEach(([s, color]) => add(s, (z) => bridge(color, z)));
-    add(at(87), (z) => sign(-2.7, z, '85', '#d90f0f'));
+    if (!east) add(at(87), (z) => sign(-2.7, z, '85', '#d90f0f'));
     // 駅。新宿は左右、途中の3駅は各駅停車の右、四ツ谷は右の島式
     const platforms = [
-      [LINE.from, -20, 150, () => 2, () => rx(0) - 2, true], [LINE.from, -20, 130, () => -6, () => -10.5, false],
+      ...(east ? [[LINE.from, LINE.start - 200, LINE.start + 14, () => 2, () => rx(LINE.start) - 2, true]] : [[LINE.from, -20, 150, () => 2, () => rx(0) - 2, true], [LINE.from, -20, 130, () => -6, () => -10.5, false]]),
       [LINE.to, LINE.stop - 250, LINE.stop + 14, () => 2, () => rx(LINE.stop) - 2, true],
-      ...LINE.passing.map(([name, s]) => [name, s - 100, s + 100, () => rx(s) + 5.9, () => rx(s) + 10.75, true]),
+      ...LINE.passing.map(([name, s]) => (east ? [name, s - 100, s + 100, () => -6, () => -10.5, false] : [name, s - 100, s + 100, () => rx(s) + 5.9, () => rx(s) + 10.75, true])),
     ];
     platforms.forEach(([name, from, to, edge, back, island]) => {
       if (to > pos) things.push([Math.max(2.1, from - pos), () => station(name, from, to, edge(), back(), island)]);
