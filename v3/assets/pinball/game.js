@@ -10,7 +10,7 @@
  *    jackpot … バンパーと射的で育ち、マルチボール中に光る道で受け取る。4 本そろえるとスーパージャックポット
  *    hurry   … 射的に 3 回当てると始まる。減っていく点をチケット売り場で受け取る
  *    stars   … 床の星を 5 つ踏むと、点・電力の満タン・ボールセーブ
- *    道      … 左の周回 = ボーナス倍率 +1、右の周回 = ジャックポット +25,000、左の坂 = 乗るたびに点が増え、内レーンへ戻る、右の坂 = 賞品台へ
+ *    道      … 左の周回 = ボーナス倍率 +1 と上の 3 レーンへ、右の周回 = ジャックポット +25,000、左の坂 = 乗るたびに点が増え、内レーンへ戻る、右の坂 = 賞品台へ
  *    ride    … 賞品台にいる間、賞品が順に替わる。フリッパーを押したところの賞品をもらい、上の 3 レーンへ降りる
  *              内レーンを通ると、8 秒の間は次に通した道の効果が 2 倍
  *    外レーン… 左はキックバック（SHOW で復活）、右は打ち直し（POWER の的 3 枚で点く）
@@ -30,6 +30,7 @@ const COMBO_SEC = 5;
 const FIELD_SEC = 30;
 const SAVE_SEC = 12;
 const FRENZY_SEC = 20;
+const LIFT = 880;        // 左の周回で奥まで届く速さ
 const BOOST_SEC = 8;
 const RIDE_SEC = 5;       // 押さなければここで決まる
 const RIDE_SLOTS = 3.2;   // 1 秒に替わる賞品の数
@@ -624,6 +625,13 @@ export class Game {
   }
 
   sensors(b) {
+    if (b.toLanes) {
+      if (b.y > 110 && b.vy > 0) b.toLanes = false;
+      else if (b.y < 64 && b.vx > 0 && b.x > L.STOPPER.x - L.STOPPER.r - L.BALL_R) {
+        Object.assign(b, { toLanes: false, x: L.STOPPER.x - L.STOPPER.r - L.BALL_R, vx: -20 - 180 * Math.sqrt(this.rng()), vy: 40 });
+        this.emit('stopper', {});
+      }
+    }
     if (b.y < 130) {
       L.LANES.forEach((l, i) => {
         if ((b.py - l.y) * (b.y - l.y) > 0 || b.py === b.y || Math.abs(b.x - l.x) > 18) return;
@@ -656,7 +664,11 @@ export class Game {
     }
     if (b.vy < -100) {
       for (const o of L.ORBITS) {
-        if (b.x > o.x1 && b.x < o.x2 && b.py > o.y && b.y <= o.y) this.shot(o.key, (o.x1 + o.x2) / 2, o.y);
+        if (b.x > o.x1 && b.x < o.x2 && b.py > o.y && b.y <= o.y) {
+          this.shot(o.key, (o.x1 + o.x2) / 2, o.y);
+          b.toLanes = o.key === 'orbitL';
+          if (b.toLanes) b.vy = Math.min(b.vy, -LIFT); // 弱い球も奥まで届かせる
+        }
       }
       for (const r of L.rails) {
         if (b.x > r.x1 && b.x < r.x2 && b.y <= r.y && b.y > r.y - 40) {

@@ -104,6 +104,9 @@ export const ROLLS = [
 export const STARS = [{ x: 96, y: 648 }, { x: 122, y: 566 }, { x: MID, y: 432 }, { x: mir(122), y: 566 }, { x: mir(96), y: 648 }];
 export const ORBITS = [{ key: 'orbitL', x1: 12, x2: 58, y: 232 }, { key: 'orbitR', x1: 405, x2: 456, y: 232 }];
 
+// 左の周回の球だけを止めて上の 3 レーンへ落とすピン（打ち出し・右の周回は通す）
+export const STOPPER = { x: 318, y: 40, r: 5 };
+
 export const FLIPPERS = [
   { x: 143, y: 852, len: 74, rest: 0.5, up: -0.5 },
   { x: mir(143), y: 852, len: 74, rest: Math.PI - 0.5, up: Math.PI + 0.5 },

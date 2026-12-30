@@ -341,6 +341,7 @@ export function createView(canvas) {
     scene.add(m);
     return m;
   });
+  const stopper = add(tube(L.STOPPER.r, L.STOPPER.r, 26, L.STOPPER.x, L.STOPPER.y, 0), mat('#4de3ff', { metalness: 0.5, roughness: 0.25, emissive: '#4de3ff', emissiveIntensity: 0.5 }), false);
   const spinners = L.SPINNERS.map((s) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(38, 22, 2), mat('#ffe27a', { metalness: 0.6, roughness: 0.25, emissive: '#ffb52e', emissiveIntensity: 0.3 }));
     m.position.copy(V((s.x1 + s.x2) / 2, s.y, 22));
@@ -626,6 +627,7 @@ export function createView(canvas) {
     plunger.position.z = wz(L.PLUNGER.y + 6) + pull * 34;
     drops.forEach((m, i) => { m.position.y += ((g.drops[i] ? 13 : -15) - m.position.y) * Math.min(1, dt * 22); });
     for (const m of [...cellsMesh, ...marks, gallery]) m.scale.lerp(ONE, Math.min(1, dt * 12));
+    stopper.position.y += ((g.balls.some((b) => b.toLanes) ? 0 : -25) - stopper.position.y) * Math.min(1, dt * 25);
     for (const m of spinners) m.rotation.x = g.spinAngle * TAU;
     carousel.rotation.y += dt * (0.25 + g.spin * 0.35 + (g.isFixed('carousel') ? 0.8 : 0));
     ghost.visible = g.ghostOn;
@@ -729,6 +731,7 @@ export function createView(canvas) {
       case 'wish': fireworks(5); break;
       case 'lane': flash(L.LANES[e.i].x, L.LANES[e.i].y, '#ffe27a', 80); break;
       case 'kickback': flash(30, 880, '#ff5a5a', 180); burst(30, 890, '#ffb52e', 24, 260); shake = 0.35; break;
+      case 'stopper': flash(L.STOPPER.x, L.STOPPER.y, '#4de3ff', 110); break;
       case 'ride': flash(L.STAND.x, L.STAND.y, '#ffe27a', 160, L.STAND.z); break;
       case 'prize': fireworks(5); shake = 0.25; break;
       case 'relaunch': flash(438, 880, '#ffb52e', 180); burst(438, 890, '#ffb52e', 24, 260); break;

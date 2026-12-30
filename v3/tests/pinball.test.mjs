@@ -53,6 +53,14 @@ for (const push of [true, false]) {
   if (push) assert.strictEqual(seen(g, 'prize')[0].name, want);
 }
 
+// 左の周回は、強さによらず上の 3 レーンに落ちる
+for (let v = 700; v <= 1800; v += 100) {
+  const g = new Game(rng);
+  field(g, 35, 430, 0, -v);
+  run(g, 3, () => { if (seen(g, 'lane').length) g.over = true; });
+  assert(seen(g, 'lane').length, `左の周回 ${v}`);
+}
+
 // 周回の効果。内レーンを通った直後は 2 倍
 {
   const g = new Game(rng);
