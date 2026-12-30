@@ -80,6 +80,7 @@ render_header('楽器シミュレーター', 'tools');
     </form>
     <div class="isim-memo__actions">
         <button type="button" class="btn" data-fav-delete><?= icon('delete') ?> 削除</button>
+        <button type="button" class="btn" data-fav-overwrite><?= icon('save') ?> 上書き</button>
         <button type="button" class="btn btn--primary" data-fav-load><?= icon('edit') ?> 呼び出す</button>
     </div>
 <?= sheet_close() ?>

@@ -32,13 +32,16 @@ test('ピックガードは、その形で選べる番号にそろえる（tests
 
 test('追加のピックガードはほかの形へ引き継がず、標準の色は型に合わせて変わる', () => {
   const none = new Set();
-  const start = Parts.normalize({ gtShape: 10, gtGuard: 2, gtGuardColor: 12 });
+  const start = Parts.normalize({ gtShape: 10, gtGuard: 2, gtGuardColor: 15 });
+  const bass = Parts.normalize({ baShape: 0, baGuard: 2, baGuardColor: 12 });
   const pick = (before, changes, touched = none) => Parts.settleGuard({ ...before, ...changes }, before, changes, touched);
   const bird = pick(start, { gtGuard: 4 });
-  assert.deepStrictEqual([bird.gtGuardColor, pick(bird, { gtGuard: 2 }).gtGuardColor], [15, 12]);
+  const old = pick(bass, { baGuard: 4 });
+  assert.deepStrictEqual([old.baGuardColor, pick(old, { baGuard: 2 }).baGuardColor], [1, 12]);
+  assert.deepStrictEqual([bird.gtGuardColor, pick(bird, { gtGuard: 2 }).gtGuardColor], [15, 15]);
   assert.strictEqual(pick(bird, { gtShape: 1 }).gtGuard, Parts.SHAPE_DEFAULTS.gt[1].Guard);
   assert.strictEqual(pick({ ...start, gtGuardColor: 3 }, { gtGuard: 4 }).gtGuardColor, 3);
-  assert.strictEqual(pick(start, { gtGuard: 4 }, new Set(['gtGuardColor'])).gtGuardColor, 12);
+  assert.strictEqual(pick(bass, { baGuard: 4 }, new Set(['baGuardColor'])).baGuardColor, 12);
 });
 
 test('おまかせはいつも範囲の中', () => {

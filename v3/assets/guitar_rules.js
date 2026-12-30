@@ -3,6 +3,22 @@
 export const THICKNESS = 0.052; // 胴の厚み（面取りを含む）
 export const MM = 1 / 920; // 実物の 1mm
 /*
+ * 弦の色と質感。巻き目は instrument_real.js の string（ベース）と string:fine（ギター）が描く。プレーン弦は巻き目がないので、金具と同じ質感にする
+ * エレキは6〜4弦、アコースティックは6〜3弦が巻き弦（EXL110 の表記と、D-28 の写真）
+ */
+const CREAM = { hex: '#f4efe2', finish: 'metal' }; // デフォルメ
+const NICKEL_WOUND = { hex: '#d4d5d7', finish: 'string' };
+const NICKEL_FINE = { hex: '#d4d5d7', finish: 'string:fine' };
+const BRONZE_FINE = { hex: '#efcdab', finish: 'string:fine' };
+const PLAIN_STRING = { hex: '#c3c8d2', finish: 'metal' };
+/** 低い弦から i 番目の弦の色と質感 */
+export function stringSkin(p, bass, i) {
+  if (!p.real) return CREAM;
+  if (bass) return NICKEL_WOUND;
+  if (p.gtShape === window.FaceParts.ACOUSTIC) return i < 4 ? BRONZE_FINE : PLAIN_STRING;
+  return i < 3 ? NICKEL_FINE : PLAIN_STRING;
+}
+/*
  * ----- 胴の削りとネックの裏（リアルモードだけ） -----
  * 削りは、胴の面から盛った高さの変化として描く（腹の削り = 裏、肘の削り = 表）。ボルトオンの形にはネックプレートを付ける
  * 低音弦側 = 長いほうの角の側。肘は表の低音弦側の縁、腹は裏の同じ側（裏から見ると反対の側）
@@ -109,6 +125,8 @@ export const HEAD_BIND = 0.0018; // ヘッドのフチの幅
 export const NECK_BODY = 11; // gtWood・baWood の番号
 export const HEAD_JOIN = 0.06; // ネックスルーとセットネックで、ヘッドの裏へつなぐ長さ
 export const GUARD_DROP = 0.0085; // リアルでピックガードの上の面を下げる深さ（厚みは約2mmになる）
+export const GUARD_RIM = 0.0088; // 斜めに削ったべっ甲の縁の、外側の高さ（GUARD_DROP で下げる前）
+export const GLUED_GUARDS = [5]; // gtShape。べっ甲の縁に、斜めの削りでなく多層の帯を貼る形（ES-335。実物は ES-355）
 export const PLATE_TOP = 0.0032; // リアルの金属の板の上の面の高さ。ピックガードの模様より少し高い
 export const BACK_LAYER = 0.014; // 裏の盛り（削りの深さ）
 export const SCULPTED_THICKNESS = 0.049; // ストラトなどの胴の厚み。弦長 648mm の比で 45mm
