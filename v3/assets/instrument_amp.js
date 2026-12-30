@@ -434,26 +434,37 @@ const masterPot = (c, back, input) => ({
  * 節点: 1 入力の手前, 2 グリッド1, 3 グリッド2, 4 共通のカソード, 5 抵抗の継ぎ目, 6 尾の下（帰還が戻る所）, 7 プレゼンス,
  *       8・9 板, 10・11 出力管のグリッド
  */
-function splitter(rate, { tube, b = 400, rp1 = 82e3, rp2 = 100e3, rk = 470, cin = 22e-9, tail = 10e3, foot = 4.7e3, nfb = 100e3, presence = 0.1e-6, cc = 0.1e-6, rg = 220e3, stop = 1.5e3, bias, clamp = 0 }) {
+function splitter(rate, { tube, b = 400, rp1 = 82e3, rp2 = 100e3, rk = 470, cin = 22e-9, tail = 10e3, foot = 4.7e3, nfb = 100e3, presence = 0.1e-6, cc = 0.1e-6, rg = 220e3, stop = 1.5e3, bias, clamp = 0, grid = 0, cg = 0, tap = false, cut = 0 }) {
+  // tap = プレゼンスのつまみが尾の抵抗 foot を兼ねる形（Bassman）。ほかは、コンデンサとつまみが foot と並ぶ。cut = 出力管の2つのグリッドの間で高い音を打ち消すつまみ（AC30）
+  const size = (grid ? 14 : 12) + (cut ? 1 : 0);
+  // grid = 出力管のグリッドの手前の抵抗（2本分の並列）、cg = 出力管の中のコンデンサ。大きいと、グリッドに電流が流れても手前の電圧は動かない
+  const [ga, gb] = grid ? [13, 14] : [10, 11];
   const parts = [
     ['V', 1, 10e3, 0, 'in'], ['C', 1, 2, cin], ['R', 2, 5, 1e6], ['R', 3, 5, 1e6], ['C', 3, 6, 0.1e-6],
     ['T', 2, 8, 4, tube], ['T', 3, 9, 4, tube], ['V', 8, rp1, b], ['V', 9, rp2, b], ['C', 8, 9, 47e-12], ['C', 2, 8, 1.7e-12], ['C', 3, 9, 1.7e-12],
-    ['R', 4, 5, rk], ['R', 5, 6, tail], ['R', 6, 0, foot], ['C', 6, 7, presence], ['R', 7, 0, 5e3, 'presence'],
-    ['V', 6, nfb, 0, 'nfb'], ['C', 8, 10, cc], ['C', 9, 11, cc], ['V', 10, rg + stop, bias, 'bias1'], ['V', 11, rg + stop, bias, 'bias2'], ['V', 12, 1, clamp], ['G', 10, 12], ['G', 11, 12], // 12 = 出力管のカソードの電圧
+    ['R', 4, 5, rk], ['R', 5, 6, tail], ...(tap ? [['R', 6, 7, foot, 'over'], ['R', 7, 0, 1, 'under'], ['C', 7, 0, presence]] : [['R', 6, 0, foot], ['C', 6, 7, presence], ['R', 7, 0, 5e3, 'presence']]),
+    ...(cut ? [['C', 10, size, 4.7e-9], ['R', size, 11, cut, 'cut']] : []),
+    ['V', 6, nfb, 0, 'nfb'], ['C', 8, 10, cc], ['C', 9, 11, cc], ['V', 10, rg + stop, bias, 'bias1'], ['V', 11, rg + stop, bias, 'bias2'], ['V', 12, 1, clamp], ['G', ga, 12], ['G', gb, 12], ...(grid ? [['R', 10, ga, grid], ['R', 11, gb, grid], ['C', ga, 0, cg], ['C', gb, 0, cg]] : []), // 12 = 出力管のカソードの電圧
   ];
-  const c = new Circuit(12, parts, rate);
+  const c = new Circuit(size, parts, rate);
   c.settle([-1.5, b * 0.5, -1.5, b * 0.5, bias - clamp, bias - clamp]);
   const input = c.source('in'), back = c.source('nfb');
   // 帰還は1コマ遅らせると発振する。今の真空管の傾きから「帰還が 1V 変わったときの動き」を出して、出力段の式と一緒に解く
   c.watch(back);
+  const pot = masterPot(c, back, input);
   return {
     circuit: c, a: bias, b: bias, da: 0, db: 0,
-    ...masterPot(c, back, input),
+    share: 1,
+    turn(k) {
+      if (tap) { c.set('over', foot * (1 - k.presence) + 1); c.set('under', foot * k.presence + 1); } else if (k.presence !== undefined) c.set('presence', 5e3 * (1 - k.presence) + 1);
+      if (cut) c.set('cut', cut * (1 - audio(k.cut)) + 1);
+      pot.turn(k); this.share = pot.share; // ここで行列を作り直す
+    },
     /** speaker = 帰還の見当。何度呼んでも、コマは進まない */
     run(v, speaker) {
       input.v = v * this.share; back.v = speaker;
       c.linear(); c.tubes(10, 40, 3e-3); c.sense();
-      this.a = c.x[10]; this.b = c.x[11]; this.da = c.moved(10); this.db = c.moved(11);
+      this.a = c.x[ga]; this.b = c.x[gb]; this.da = c.moved(ga); this.db = c.moved(gb);
     },
     /** 1コマ進める。帰還の見当との差 d が小さければ傾きで足し、大きければ解き直す */
     commit(speaker) {
@@ -600,6 +611,7 @@ function powerAmp(rate, { tube, pairs, b, screen, bias, cathode, sag, raa, speak
  * stages = プリアンプの段（段の間の div は抵抗で分ける割合）。gain のつまみは pot のある段の入口、master は位相反転の前。
  * 抵抗・コンデンサ・電源の電圧は回路図の値:
  *   Twin = Fender AB763（ビブラートの列。リバーブとトレモロは無し）  JCM800 = Marshall 2203（1976）。出力管はこの図の 6550 ではなく、日本・欧州向けの EL34
+ *   JCM2000 = Marshall DSL100（1997年、Issue 1）。高い電圧は図に無いので、電源トランスの公表値（交換用 Hammond 290CG の 338V → 整流して約 475V）と修理の記事の実測（450〜500V）から、バイアスは Marshall の指示（片側 90mV = 1本 45mA）から決めた。出力トランスは交換用の公表値（1.7kΩ）。リバーブ・TONE SHIFT・DEEP は切った状態
  *   Bassman = Fender 5F6-A  AC30 = AC30 Top Boost の回路図  SVT = Ampeg 1972（6550）。出力管の手前の、入力を助ける段（6C4）だけ省いた
  *   JC-120 = JC-120UT/JT のサービス資料（Roland、2000年9月 第2版）。リバーブ・コーラス・ブライトは無し。gain は Distortion で、0 なら歪みの道が切れる
  * 出力トランス・電源の下がり方は推定。スピーカーの抵抗と共振の高さは Celestion・Jensen の公表値（箱に入れた分の上がりと、ほかの値は推定）
@@ -610,6 +622,7 @@ function powerAmp(rate, { tube, pairs, b, screen, bias, cathode, sag, raa, speak
  * グラフから、コイルとコーンの回路の計算を引いた残りを、フィルターに直した（7kHz まで平均の誤差 1.2dB 以内）
  *   Jensen C12N・P10R https://www.jensentone.com/frequency-response-chart/16/0 ・ /36/0
  *   Celestion G12-65 https://www.toutlehautparleur.com/media/catalog/product/datasheet/celestion/Guitar_Speaker_Catalogue.pdf （11ページ）・ Blue https://www.parts-express.com/pedocs/specs/294-2208--g12-blue-spec-sheet.pdf
+ *   Celestion G12T-75 は同じカタログの 19ページ
  *   Eminence Legend B810 https://www.toutlehautparleur.com/media/catalog/product/datasheet/eminence/LEGEND_B810-32.pdf
  *   Roland JC-120 の純正はメーカーの公表値が無いので、実機3台の測定に合わせて、箱の計算の分を引いた。250Hz から上は、無響室・正面 1m の測定（香川高専、日本音響学会関西支部 2023）と、
  *   イコライザーを通らない RETURN から鳴らした測定（ameblo）の平均。下は、RETURN の測定2つの平均。無響室の測定はつまみの分を引いていない（RETURN の測定と 100Hz〜8kHz でほぼ重なる）
@@ -618,6 +631,7 @@ function powerAmp(rate, { tube, pairs, b, screen, bias, cathode, sag, raa, speak
 const CONES = {
   c12n: [['shelf', 900, 0.7, -2.9], ['low', 5057, 0.98], ['low', 6288, 1.93], ['peak', 391, 1.5, -4.3], ['peak', 1187, 4.8, 6.1], ['peak', 3565, 2.1, 7.9], ['peak', 2157, 2.4, 10]],
   g1265: [['shelf', 1940, 0.7, -10.8], ['low', 7589, 0.56], ['low', 10227, 0.51], ['peak', 6000, 2.2, -5.8], ['peak', 5196, 6, 10], ['peak', 715, 1.3, 4.4], ['peak', 2947, 1.2, 10]],
+  g12t75: [['shelf', 1389, 0.7, -11.9], ['low', 8003, 0.5], ['low', 11204, 0.5], ['peak', 4916, 6, 7.3], ['peak', 1375, 3.6, -7.3], ['peak', 2700, 1.1, 10], ['peak', 603, 1.2, 3.8]],
   blue: [['shelf', 1263, 0.7, -13.3], ['low', 6160, 0.73], ['low', 8624, 0.57], ['peak', 156, 1.6, 3.2], ['peak', 628, 0.6, 6.7], ['peak', 1373, 3.8, -8.1], ['peak', 3410, 0.8, 10]],
   p10r: [['shelf', 1160, 0.7, -9], ['low', 6725, 0.72], ['low', 9415, 0.6], ['peak', 1805, 3.2, -11.5], ['peak', 405, 2, -5.2], ['peak', 3928, 1.4, 10], ['peak', 2009, 2.3, 9.5]],
   b810: [['shelf', 916, 0.7, -6.1], ['low', 5530, 0.64], ['low', 7411, 0.68], ['peak', 2571, 6, 7.8], ['peak', 4151, 1.4, 7.1], ['peak', 6000, 2.1, -10.3], ['peak', 5138, 2.8, 10]],
@@ -628,12 +642,13 @@ const CONES = {
  * radius = コーンの半径（m）、size = 箱の外側の幅・高さ・奥行き（m）、count = スピーカーの本数、back = 実物の箱（open = 背面開放、closed = 密閉）、
  * eddy = コイルの渦電流の抵抗。
  * ohm・re は並列にした全体の値。Twin = Jensen C12N、Bassman = P10R（どちらも公表のインピーダンスのグラフに合わせた）、JCM800 = Celestion G12-65（1979〜83年ごろの 1960 の箱に付いていた。公表は re と fs だけ）、
- * AC30 = Celestion Blue（公表は re と fs だけ）、SVT = Eminence Legend B810（8x10 の交換用。当時の CTS・Eminence の公表値は見つからない。インピーダンスのグラフにも合わせた）、
+ * JCM2000 = Celestion G12T-75（1960A・B の箱の標準。公表は re と fs だけ）、AC30 = Celestion Blue（公表は re と fs だけ）、SVT = Eminence Legend B810（8x10 の交換用。当時の CTS・Eminence の公表値は見つからない。インピーダンスのグラフにも合わせた）、
  * JC = 純正（実機の測定に合わせた。re・le・eddy は公表も測定も無いので C12N の値）。上に無い値は推定
  * 箱の大きさは販売店・メーカーの公表値。JC・Twin・Bassman の開放は実物写真（JC 5台、Twin 2台、Bassman 3台、AC30 3台）、JCM800（1960）と SVT の密閉は製品の説明で確かめた
  */
 const CAB = {
   fender: { back: 'open', ohm: 4, lp: 30, re: 3.75, le: 0.48e-3, eddy: 11.4, res: 18.4, fs: 107, q: 6.2, vas: 22.6, radius: 0.13, size: [0.673, 0.505, 0.267], count: 2, cone: CONES.c12n },
+  dsl: { back: 'closed', ohm: 8, lp: 25, re: 6.77, le: 0.84e-3, eddy: 50, res: 45, fs: 85, q: 6, vas: 35, radius: 0.13, size: [0.77, 0.755, 0.365], count: 4, cone: CONES.g12t75 },
   marshall: { back: 'closed', ohm: 8, lp: 25, re: 6.9, le: 0.84e-3, eddy: 50, res: 45, fs: 85, q: 6, vas: 35, radius: 0.13, size: [0.77, 0.755, 0.365], count: 4, cone: CONES.g1265 },
   vox: { back: 'open', ohm: 8, lp: 25, re: 6.4, le: 0.84e-3, eddy: 50, res: 45, fs: 75, q: 6, vas: 45, radius: 0.13, size: [0.69, 0.515, 0.26], count: 2, cone: CONES.blue },
   bassman: { back: 'open', ohm: 2, lp: 30, re: 1.87, le: 0.14e-3, eddy: 4.1, res: 23.8, fs: 96, q: 22, vas: 27.4, radius: 0.105, size: [0.597, 0.568, 0.27], count: 4, cone: CONES.p10r },
@@ -662,19 +677,28 @@ export const AMPS = {
     level: 0.607,
   },
   marshall: {
-    name: 'JCM800', bass: false, knobs: { gain: 0.75, bass: 0.5, mid: 0.6, treble: 0.6, master: 0.55 },
+    name: 'JCM800', bass: false, knobs: { gain: 0.75, bass: 0.5, mid: 0.6, treble: 0.6, master: 0.55, presence: 0 },
     input: { rk: 2.7e3, ck: 0.68e-6, b: 330 }, tone: { rt: 250e3, rb: 1e6, rm: 25e3, r4: 33e3, ct: 500e-12, cb: 22e-9, cm: 22e-9 }, toneAfter: 2,
     stages: [{ rk: 2.7e3, ck: 0.68e-6 }, { rk: 10e3, ck: 0, stop: 1e3, b: 330, pot: 1e6, potBright: 1e-9, series: 470e3, seriesBright: 470e-12 }, { rk: 820, ck: 0, stop: 470e3, bright: 470e-12, leak: 470e3, b: 320, follow: 100e3 }],
     splitter: { b: 420, nfb: 100e3, foot: 4.7e3, tail: 10e3, cc: 22e-9, rg: 150e3, bias: -40 },
     power: { tube: 'EL34', pairs: 2, b: 482, screen: 478, bias: -40, raa: 1700, flux: 0.8, sag: { r: 100, c: 100e-6 } },
     level: 0.117,
   },
+  dsl: {
+    name: 'JCM2000', bass: false, mode: 'lead1', modes: { clean: { gain: 0.7, master: 0.85 }, crunch: { gain: 0.6, master: 0.5 }, lead1: {}, lead2: {} }, knobs: { gain: 0.5, bass: 0.5, mid: 0.5, treble: 0.55, master: 0.4, presence: 0 },
+    tone: { rt: 200e3, rb: 1e6, rm: 22e3, r4: 33e3, ct: 470e-12, cb: 22e-9, cm: 22e-9, load: 500e3 }, toneAfter: 2,
+    stages: [{}, { rk: 1e3, ck: 0, stop: 100e3, leak: 25e3, b: 455, follow: 100e3 }],
+    // 帰還は 4Ω の端子から 47kΩ。8Ω の端子の電圧で計算しているので、√2 倍の抵抗と同じ
+    splitter: { b: 450, nfb: 66.5e3, foot: 4.7e3, tail: 10e3, cc: 22e-9, rg: 220e3, stop: 0, bias: -41.4, grid: 110e3, cg: 64e-12 },
+    power: { tube: 'EL34', pairs: 2, b: 470, screen: 466, bias: -41.4, raa: 1700, flux: 0.8, sag: { r: 100, c: 165e-6 } },
+    level: 0.16,
+  },
   vox: {
-    name: 'AC30', bass: false, knobs: { gain: 0.55, bass: 0.5, mid: 0.5, treble: 0.6, master: 0.6 }, noMid: true,
+    name: 'AC30', bass: false, knobs: { gain: 0.55, bass: 0.5, mid: 0.5, treble: 0.6, master: 0.6, cut: 0 }, noMid: true,
     input: { rp: 220e3, b: 275, cc: 500e-12, rl: 500e3 }, tone: { rt: 1e6, rb: 1e6, rm: 10e3, r4: 100e3, ct: 50e-12, cb: 22e-9, cm: 22e-9 }, toneAfter: 1,
     stages: [{}, { rk: 1.5e3, ck: 0, b: 275, cc: 1e-6, pot: 500e3, potBright: 100e-12, stop: 1e3, follow: 56e3 }],
     // 帰還なし。出力管はカソードの抵抗で自分の位置が決まり、大きい音で動く
-    splitter: { b: 275, rp1: 100e3, rp2: 100e3, rk: 1.2e3, cin: 47e-9, nfb: 1e9, foot: 100, tail: 47e3, bias: 0, clamp: 10 },
+    splitter: { b: 275, rp1: 100e3, rp2: 100e3, rk: 1.2e3, cin: 47e-9, nfb: 1e9, foot: 100, tail: 47e3, bias: 0, clamp: 10, cut: 250e3 },
     power: { tube: 'EL84', pairs: 2, b: 320, screen: 318, bias: -10, cathode: { r: 47, c: 250e-6 }, raa: 4000, flux: 0.7, sag: { r: 150, c: 100e-6 } },
     level: 0.352,
   },
@@ -688,10 +712,10 @@ export const AMPS = {
     level: 0.746,
   },
   bassman: {
-    name: 'Bassman', bass: true, knobs: { gain: 0.6, bass: 0.55, mid: 0.6, treble: 0.5, master: 0.6 },
+    name: 'Bassman', bass: true, knobs: { gain: 0.6, bass: 0.55, mid: 0.6, treble: 0.5, master: 0.6, presence: 0 },
     input: { tube: '12AY7', rk: 820, ck: 250e-6, b: 325, stop: 34e3 }, tone: { rt: 250e3, rb: 1e6, rm: 25e3, r4: 56e3, ct: 250e-12, cb: 20e-9, cm: 20e-9 }, toneAfter: 1,
     stages: [{}, { rk: 820, ck: 0, b: 325, pot: 1e6, stop: 270e3, leak: 270e3, follow: 100e3 }],
-    splitter: { b: 385, cin: 20e-9, nfb: 27e3, foot: 5e3, tail: 10e3, bias: -48 },
+    splitter: { b: 385, cin: 20e-9, nfb: 27e3, foot: 5e3, tap: true, tail: 10e3, bias: -48 },
     power: { tube: '6L6GC', pairs: 1, b: 432, screen: 430, bias: -48, raa: 4000, flux: 1.4, sag: { r: 120, c: 40e-6 } },
     level: 0.74,
   },
@@ -780,6 +804,53 @@ export function jcPreamp(rate, tone) {
   };
 }
 
+/* ----- JCM2000（DSL100）の手前 -----
+ * 回路図の番号で V1 → V2（位相反転の前の V3 は gainStage）。モードは4つで、リレーとスイッチがつなぎ方を変える:
+ *   clean・crunch = CLASSIC GAIN の側（V1 の片側 → つまみ → V2）  lead1・lead2 = ULTRA GAIN の側（V1 の両側 → V2）
+ * 選んでいない側の道はアースに落ちる。光で動く抵抗（NSL-32）は、つながる側を 0Ω、切れる側を無しとする。
+ * 図がかすれて読めない FET（TR1）の働きは、つながりから「ULTRA のときだけ V2 のカソードのコンデンサを効かせる」と読んだ
+ */
+const GLASS = (g, p, k, tube) => [['T', g, p, k, tube], ['C', g, p, 2.2e-12], ['C', g, k, 1.6e-12]];
+const IDLE = 0.97e-3; // V1 のもう片側の、音が無いときの電流（A）
+/** 1つ目。節点: 1 入力, 2・3・4 V1 のグリッド・板・カソード, 5 出口のコンデンサの先, ほかはチャンネルごと。つまみの中ほど（clean・crunch）か、2つ目の板のコンデンサの先（lead）が出口 */
+function dslFront(rate, mode) {
+  const ultra = mode.startsWith('lead'), first = [
+    ['V', 1, 1e3, 0, 'in'], ['R', 1, 2, 68e3], ['R', 2, 0, 1e8], ...GLASS(2, 3, 4), ['V', 3, 220e3, 427], ['C', 3, 4, 100e-12], ['R', 4, 0, 1.8e3], ['C', 4, 0, 4.7e-6], ['C', 3, 5, 22e-9], ['R', 5, 0, 1e6],
+  ];
+  // 6 つまみの上, 7 つまみの中ほど
+  const pot = [['R', 6, 7, 500e3, 'hi'], ['R', 7, 0, 500e3, 'lo']];
+  const classic = [...pot, ['C', 6, 7, 100e-12], ['R', 7, 0, 1e6]], clean = [
+    ['C', 5, 8, 220e-12], ['R', 8, 9, 82e3], ['R', 5, 10, 100e3], ['R', 9, 10, 150e3], ['R', 10, 0, 1e6], ['C', 10, 11, 47e-9], ['R', 11, 0, 10e3], ['R', 9, 6, 100e3],
+  ], crunch = [['C', 5, 8, 4.7e-9], ['R', 8, 6, 470e3], ['C', 8, 6, 470e-12], ['C', 6, 7, 1e-9]];
+  const lead = [
+    ['C', 5, 8, 4.7e-9], ['C', 8, 9, 2.2e-9], ['R', 9, 6, 4.7e3], ['R', 8, 6, 470e3], ...pot, ['C', 6, 7, 470e-12], mode === 'lead1' ? ['R', 6, 0, 150e3] : ['C', 7, 0, 470e-12],
+    ...GLASS(7, 10, 11), ['V', 10, 100e3, 412], ['C', 10, 0, 470e-12], ['R', 11, 0, 1.8e3], ['C', 11, 12, 1e-6], ['R', 12, 0, mode === 'lead2' ? 1 : 10e3],
+    ['C', 10, 13, 4.7e-9], ['R', 13, 0, 1e6], ['R', 13, 0, 480e3 + 1e6],
+  ];
+  const c = new Circuit(ultra ? 13 : mode === 'clean' ? 11 : 8, [...first, ...(ultra ? lead : [...classic, ...(mode === 'clean' ? clean : crunch)])], rate), input = c.source('in'), out = ultra ? 13 : 7;
+  c.settle(ultra ? [-1.2, 230, -1.5, 260] : [-1.2, 230]);
+  return {
+    circuit: c,
+    turn({ gain }) { const x = audio(gain); c.set('hi', 1e6 * (1 - x) + 10); c.set('lo', 1e6 * x + 10); c.factor(); },
+    run(v) { input.v = v; c.step(); return c.x[out]; },
+  };
+}
+/** 2つ目。節点: 1 入力, 2・3・4 と 6・7・8 V2 の2つ, 5 間のコンデンサの先, 9 カソードのコンデンサの下, 10・11 出口の分け前（1/11 に落とす） */
+function dslMiddle(rate, mode) {
+  const ultra = mode.startsWith('lead');
+  const c = new Circuit(11, [
+    ['V', 1, 100, 0, 'in'], ['R', 1, 2, 480e3, 'from'], ['R', 2, 0, ultra ? 1e6 : 1e8], ...(ultra ? [['C', 2, 0, 470e-12]] : []),
+    ...GLASS(2, 3, 4), ['V', 3, 100e3, 416], ['R', 4, 0, 4.7e3], ['C', 3, 5, 22e-9], ['R', 5, 6, 470e3], ['R', 6, 0, 470e3],
+    ...GLASS(6, 7, 8), ['V', 7, 100e3, 436], ['R', 8, 0, 2.2e3], ['C', 8, 9, 1e-6], ['R', 9, 0, ultra ? 85 : 100e3], ['C', 7, 10, 22e-9], ['R', 10, 11, 220e3], ['R', 11, 0, 22e3], ['R', 11, 0, 126e3],
+  ], rate), input = c.source('in');
+  c.settle([-2.5, 270, -1.8, 260]);
+  return {
+    circuit: c,
+    turn({ gain }) { if (ultra) return; const x = audio(gain); c.set('from', 1e6 * x * (1 - x) + 100); c.factor(); }, // つまみの中ほどから見た抵抗
+    run(v) { input.v = v; c.step(); return c.x[11]; },
+  };
+}
+
 /*
  * SVT の入口のダイオード。抵抗の先に、向かい合わせの2本（推定）とコンデンサがつながる。
  * 抵抗とコンデンサの分 r を通した電圧 x → ダイオードの電圧 v（v + r × i(v) = x）を、先に解いて表にする
@@ -807,11 +878,15 @@ function clipper(rate, cap, res) {
 const highPass = (rate, f) => { const a = exp(-2 * PI * f / rate); let [x1, y] = [0, 0]; return (x) => { y = a * (y + x - x1); x1 = x; return y; }; };
 const lowPass = (rate, f) => { const a = exp(-2 * PI * f / rate); let y = 0; return (x) => (y = x + a * (y - x)); };
 
+/** 初めのつまみ。モードのあるアンプは、チャンネルごとに違う */
+export const knobsAt = (kind, mode = AMPS[kind].mode) => ({ ...AMPS[kind].knobs, ...AMPS[kind].modes?.[mode], ...(AMPS[kind].modes && { mode }) });
+
 /** 1つのアンプ。run(入力の電圧) → 音。rate は回路を解く速さ */
 export function createAmp(kind, knobs, rate) {
-  const model = AMPS[kind], k = { ...model.knobs, ...knobs };
+  const model = AMPS[kind], k = { ...knobsAt(kind, knobs?.mode), ...knobs };
   const cab = CAB[kind], back = k.back || cab.back, speaker = boxed(cab, back), sound = cabinet(rate, cab, back);
-  const stages = model.solid ? [] : [gainStage(rate, model.input), ...model.stages.slice(1).map((s) => (s.middle ? svtMiddle(rate) : gainStage(rate, { ...s, tone: model.tone })))];
+  const { mode } = k;
+  const stages = model.solid ? [] : [...(mode ? [dslFront(rate, mode), dslMiddle(rate, mode)] : [gainStage(rate, model.input)]), ...model.stages.slice(1).map((s) => (s.middle ? svtMiddle(rate) : gainStage(rate, { ...s, tone: model.tone })))];
   // カソードフォロワのある形は、トーン回路がその段の中にある
   const inside = stages.find((s) => s.knobs), tone = inside || (model.solid ? jcPreamp(rate, model.tone) : model.tone.james ? jamesStack(rate, model.tone) : toneStack(rate, model.tone));
   const split = model.solid ? null : model.splitter.svt ? svtDriver(rate) : splitter(rate, model.splitter);
@@ -860,16 +935,17 @@ export function createAmp(kind, knobs, rate) {
   let fed = 0; // スピーカーの端子の電圧（帰還の見当）
   const circuits = [...stages.map((s) => s.circuit), ...(split.head ? [split.head, ...split.halves.map((h) => h.c)] : [split.circuit])];
   const plates = circuits.flatMap((c) => c.devices.filter((d) => d.t).map((d) => [c.i, d.at + 1]));
+  if (mode && !mode.startsWith('lead')) plates.splice(1, 0, [[IDLE], 0]); // CLASSIC の側では、V1 のもう片側は音が来ず、同じ電流が流れ続ける
   return {
     turn,
     /** 絵に出す値: 入力の電圧, 小さい真空管の板の電流（信号の順）, 出力管の2つの側の電流, スピーカーのコーンの位置 */
     probe: (v) => [v, ...plates.map(([i, at]) => i[at]), power.push2, power.push1, power.load.spring.i],
-    power,
+    power, circuits,
     run(v) {
       glide();
       let x = v;
       for (let i = 0; i < stages.length; i++) {
-        if (i > 0) x *= model.stages[i].div ?? 1;
+        if (i > 0) x *= model.stages[i]?.div ?? 1;
         x = stages[i].run(x);
         if (i === model.toneAfter && !inside) x = tone.run(x);
       }
@@ -977,7 +1053,7 @@ if (typeof AudioWorkletProcessor !== 'undefined') {
         const span = data.watch || 0, looked = span !== this.span;
         this.span = span;
         this.scale = data.scale; this.knobs = data.knobs;
-        const back = data.knobs.back || '';
+        const back = `${data.knobs.back || ''} ${data.knobs.mode || ''}`; // 箱とモードは、回路を組み直す
         if (data.kind !== this.kind || back !== this.back) { this.kind = data.kind; this.back = back; make(); this.quiet = 0; }
         else { this.amp.turn(data.knobs); if (looked) this.look(); }
       };
