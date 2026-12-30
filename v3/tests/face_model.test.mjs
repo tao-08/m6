@@ -195,7 +195,8 @@ for (const create of [createGuitar, createBass]) {
   const [toon, real] = [create(p, 2).geometry, create({ ...p, real: true }, 2).geometry];
   assert.equal(toon.groups.length, 0, 'コレクションの材質が分かれる');
   assert.equal(toon.userData.finishes, undefined);
-  assert.ok(real.userData.finishes.includes('body') && real.userData.finishes.length <= 7, 'リアルの材質が分かれない');
+  assert.ok(real.userData.finishes.includes('body') && real.userData.finishes.length <= 8, 'リアルの材質が分かれない');
+  assert.ok(real.userData.finishes.includes(create === createBass ? 'string' : 'string:fine'), '巻き弦の質感がない');
   // 胴の縁の作り直しと裏の部品、サテンのネックで別に塗るヘッドの表で面の数は変わるが、大きくは増えない
   const added = (real.groups.reduce((sum, g) => sum + g.count, 0) - toon.index.count) / 3;
   assert.ok(added < 2400, `リアルで面が増えすぎる（${added}）`);
