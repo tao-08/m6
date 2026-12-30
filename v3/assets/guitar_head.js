@@ -391,7 +391,7 @@ export function headStrings(b, posts, { top, front, xs, oneSide, heights, radii,
   const guides = five ? stringGuides(b, five, posts, { top, front, xs, heights, radii }) : [];
   (five ? posts : oneSide ? [...posts].sort(near) : [...left, ...(left.length ? right : right.reverse())]).slice(0, xs.length).forEach(([x, y], i) => {
     const path = [V(xs[i], top, front + (heights?.[i] ?? 0.024)), ...(guides[i] ? [guides[i]] : []), V(five ? x - five.sides[i] * five.wrap : x, y, front + 0.008)];
-    for (let n = 1; n < path.length; n++) b.add(rod(path[n - 1], path[n], radii?.[i] ?? 0.0012, radii ? 8 : 4), '#f4efe2', { finish: 'metal' });
+    for (let n = 1; n < path.length; n++) b.add(rod(path[n - 1], path[n], radii?.[i] ?? 0.0012, radii ? 5 : 4, Boolean(radii)), '#f4efe2', { finish: 'metal' });
   });
 }
 /** ストリングガイドの断面 [半径, 高さ]（mm、皿の下の面が 0）。角で線を分ける。screw = 中央のネジの [半径, 頭の高さ] */

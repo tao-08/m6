@@ -3,7 +3,7 @@
  * =====================================================================
  *  train.php — 電車の運転ゲーム（tools.php から入る）
  * =====================================================================
- *  路線を選んで運転し、時刻どおりに停止位置へ止める。今は中央線快速の新宿 → 東京（四ツ谷・御茶ノ水・神田に停車）。
+ *  路線を選んで運転し、時刻どおりに停止位置へ止める。今は中央線快速の中野 → 東京（新宿・四ツ谷・御茶ノ水・神田に停車）。
  *  走りと点数は assets/train.js、音は assets/train_sound.js、眺めの描画は assets/train_view3d.js（描けない端末は train_view.js）。ここでは枠だけを出す。
  *  記録は残さない（POST を受けない・DB を使わない）。
  * =====================================================================
@@ -99,6 +99,7 @@ render_header('電車シミュレーター', 'tools');
 <script src="<?= asset_url('assets/train_view.js') ?>" defer></script>
 <script src="<?= asset_url('assets/train_view3d_east.js') ?>" defer></script>
 <script src="<?= asset_url('assets/train_view3d_tokyo.js') ?>" defer></script>
+<script src="<?= asset_url('assets/train_view3d_nakano.js') ?>" defer></script>
 <script src="<?= asset_url('assets/train_view3d_city_data.js') ?>" defer></script>
 <script src="<?= asset_url('assets/train_view3d_city.js') ?>" defer></script>
 <script src="<?= asset_url('assets/train_view3d.js') ?>" defer></script>

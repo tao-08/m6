@@ -14,7 +14,7 @@ import { buildInstrument } from './instrument_build.js';
 import { createStickers, SIZE } from './instrument_stickers.js';
 import {
   INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
-  METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
+  METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
   BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES, SHAPE_FAMILIES, familyOf, stringPairOf, versionsOf,
   instrumentColorSwatches, instrumentColorOrder, STANDARD_BRIDGES,
 } from './face_instrument_meta.js';
@@ -321,12 +321,13 @@ function drawFinish(finish, color) {
 
 /*
  * 選択肢の見本。ノーマル仕様に、見え方が変わる今の項目だけを足して、その選択肢を付けた姿を描く
- * （ほかの項目を変えても描き直さない）。focus = 寄る所 [spots の名前, 写す幅(m), ピックアップの位置 | 高さのずれ]
+ * （ほかの項目を変えても描き直さない）。focus = 寄る所 [spots の名前, 写す幅(m), ピックアップの位置 | 高さのずれ, 回す角度]
  */
 const THUMB_KEYS = {
   Shape: ['Color', 'Head', 'Metal'],
   Age: ['Color', 'Grain', 'GrainDepth', 'GrainBody', 'Metallic', 'Guard', 'GuardColor', 'Metal'],
   Inlay: ['Neck', 'InlayColor'],
+  NeckFinish: ['Neck', 'Wood', 'Color', 'NeckGrain'],
   Guard: ['Color', 'GuardColor', 'Metal'],
   Arm: ['Color', 'Guard', 'GuardColor', 'Metal', 'Tail'],
   Bind: ['Color', 'Grain', 'GrainDepth', 'GrainBody'],
@@ -347,8 +348,8 @@ function optionThumb(key, val, focus) {
   return thumbImg(`option:${focus}:${JSON.stringify(Object.entries(p).filter(([k]) => k.startsWith(pre)))}`, () => closeup(pre, p, focus));
 }
 
-/** 楽器の一部を正面から写す */
-function closeup(kind, p, [spot, width, at = 0]) {
+/** 楽器の一部を写す。turn = 正面から横へ回す角度（0 は正面、π で真裏） */
+function closeup(kind, p, [spot, width, at = 0, turn = 0]) {
   if (!renderer) return null;
   // 細かさは写す所で変える（ブリッジの部品は 3 でないと描かれない。全身と指板は粗くてよく、速い）
   const obj = buildInstrument(kind, { ...p, real: true, screws: true }, { bridge: 3, pickups: 2, edge: 2, head: 2 }[spot] || 1);
@@ -359,7 +360,9 @@ function closeup(kind, p, [spot, width, at = 0]) {
   const center = obj.position.clone().add(mesh.position).add(new THREE.Vector3(spot === 'edge' ? spots.edge.x : 0, y, 0));
   const half = width / 2;
   const camera = new THREE.OrthographicCamera(-half, half, half, -half, 0.05, 5);
-  camera.position.set(center.x, center.y, 1);
+  const deep = turn ? 0.025 : 0; // 回して写すときは、ネックの奥行きを中心にする
+  camera.position.set(center.x + Math.sin(turn), center.y, deep + Math.cos(turn));
+  camera.lookAt(center.x, center.y, deep);
   const url = shoot(new THREE.Scene().add(obj), camera, 192);
   Items.disposeItem(obj);
   return url;
@@ -498,7 +501,7 @@ let favorites = favBtn ? JSON.parse(root.dataset.favorites) : [];
 let favBusy = false;
 
 /** 標準のときは保存しない項目と、その値（lib/instrument_favorite.php と同じ） */
-const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain', 'Lid']
+const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain', 'NeckFinish', 'Lid']
   .filter((name) => FaceParts.FIELDS[kind + name]).map((name) => [kind + name, FaceParts.FIELDS[kind + name][2]]));
 
 /** 今の楽器の組み合わせ（保存する形） */
@@ -1111,6 +1114,8 @@ function neckSections(pre) {
     ...(parts[`${pre}Inlay`] ? [swatchGroup('インレイの色', `${pre}InlayColor`, INLAY_SWATCHES, INLAY_COLOR_NAMES)] : []),
     swatchGroup(backToo ? 'ネック・ボディ裏' : 'ネック', `${pre}Wood`, necks.list, necks.names, necks.order),
     woodDepthGroup('ネックの木目', `${pre}NeckGrain`, NECK_KINDS[neckHex] || NECK_KIND, new THREE.Color(neckHex), cuts.neck),
+    // 艶の出る裏を斜めから写す
+    optionGroup('ネックの塗装', `${pre}NeckFinish`, NECK_FINISH_NAMES, ['neck', 0.06, 0, 3.6]),
     ...(noHead(pre) ? [] : [swatchGroup('ヘッド', `${pre}Head`, heads.list, heads.names, heads.order)]),
   ];
 }

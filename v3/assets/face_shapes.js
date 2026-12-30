@@ -105,6 +105,31 @@ export function builder(bones = null, deep = 0, finishOf = null) {
       if (dy) position[i + 1] -= dy(y, z, x);
     }
   }
+  /** from より後の、同じ位置にあって向きの近い頂点の法線をそろえる。別々に足した面の継ぎ目で、映り込みが途切れないようにする。at を渡すと、その高さの継ぎ目だけ */
+  function weld(from, at = null) {
+    const groups = new Map();
+    for (let i = from * 3; i < position.length; i += 3) {
+      if (at !== null && Math.abs(position[i + 1] - at) > 0.0001) continue;
+      const key = [0, 1, 2].map((k) => Math.round(position[i + k] * 20000)).join();
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push([i, normal[i], normal[i + 1], normal[i + 2]]);
+    }
+    for (const list of groups.values()) for (const [i, x, y, z] of list) {
+      const sum = [0, 0, 0];
+      for (const [, u, v, w] of list) if (x * u + y * v + z * w > 0.85) { sum[0] += u; sum[1] += v; sum[2] += w; } // 角は残す
+      const l = Math.hypot(...sum) || 1;
+      sum.forEach((v, k) => { normal[i + k] = v / l; });
+    }
+  }
+  /** from より後の、高さ z で前を向く平らな面の法線を、半径 radius の丸みがあるように左右へ傾ける。形は変えず、映り込みだけを丸い指板に合わせる */
+  function crown(from, z, radius) {
+    for (let i = from * 3; i < position.length; i += 3) {
+      if (normal[i + 2] < 0.99 || Math.abs(position[i + 2] - z) > 0.0001) continue;
+      const l = Math.hypot(position[i], radius);
+      normal[i] = position[i] / l;
+      normal[i + 2] = radius / l;
+    }
+  }
   /**
    * y が from から to の帯にかかる辺を、縦の長さが step 以下になるまで割る。場所で曲げる前に呼ぶ（大きな面のままだと、曲げた面を突き抜ける）。
    * 割るかは辺だけで決まるので、隣の三角形とすき間は開かない
@@ -139,7 +164,7 @@ export function builder(bones = null, deep = 0, finishOf = null) {
       for (let i = 0; i < old.length; i += 3) split(list, old[i], old[i + 1], old[i + 2]);
     }
   }
-  return { add, build, size, shift, refine };
+  return { add, weld, crown, build, size, shift, refine };
 }
 
 /* ----- 形の道具 ----- */
@@ -220,8 +245,8 @@ export function outline(points, smooth) {
 export const slab = (shape, depth, z = 0, bevel = 0.008) => new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: fine, curveSegments: 4 * fine }).translate(0, 0, z - depth / 2);
 export const cylinder = (rt, rb, h, at = V(), sides = 12) => new THREE.CylinderGeometry(rt, rb, h, sides * fine).translate(at.x, at.y, at.z);
 /** a から b への丸い棒 */
-export function rod(a, b, r, sides = 6) {
-  const g = new THREE.CylinderGeometry(r, r, a.distanceTo(b), sides);
+export function rod(a, b, r, sides = 6, open = false) {
+  const g = new THREE.CylinderGeometry(r, r, a.distanceTo(b), sides, 1, open);
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()));
   return g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
 }
