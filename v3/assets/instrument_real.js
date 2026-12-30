@@ -7,6 +7,7 @@
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
 import { MM } from './guitar_rules.js';
+import { lensMaterial } from './instrument_knob.js';
 import { MARBLE_KINDS, surface } from './instrument_surface.js';
 
 /** 質感ごとの [粗さ, 金属らしさ] */
@@ -161,24 +162,18 @@ export function createReal(renderer, stickers) {
     vertexColors: true, roughness: 0.05, ior: 1.49, transparent: true, depthWrite: false, envMap: paintRoom,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   });
-  // 透明のノブ。中の黒は照明を受けると灰色に浮くので、光を受けない色にする
-  materials.knobCore = new THREE.MeshBasicMaterial({ color: '#050506', side: THREE.DoubleSide });
-  // 外の透明な殻。色は足さず、映り込みだけを重ねる。背景の透け具合（alpha）は変えない
-  materials.knobGlass = new THREE.MeshPhysicalMaterial({
-    vertexColors: true, roughness: 0.04, ior: 1.5, transparent: true, depthWrite: false, envMap: environment, envMapIntensity: 0.7,
-    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-  });
-  materials.knobFrost = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, transparent: true, opacity: 0.3, depthWrite: false, envMap: paintRoom });
   materials.bore = boreMaterial();
   // ノブの樹脂。下に塗った金の粉や黒を、つやのある透明な層ごしに見せる
   materials.knob = new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.38, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06, envMap: paintRoom });
   let bodyRoughness = FINISHES.body[0];
   let glossy = true;
   let intensity = 1;
+  const lensPower = { value: 1 }; // 透明のノブに当たる光
   /** 質感の名前から材質を返す。木目の付いたものは初めて使うときに作る */
   const materialOf = (name) => {
     if (materials[name]) return materials[name];
     const [base, spec] = name.split(':');
+    if (base === 'lens') return materials[name] = lensMaterial(spec, lensPower);
     const [roughness, metalness] = FINISHES[base];
     const params = { vertexColors: true, side: THREE.DoubleSide, roughness, metalness };
     if (base === 'guard') {
@@ -239,6 +234,7 @@ export function createReal(renderer, stickers) {
       scene.environmentIntensity = intensity;
       materials.metal.envMapIntensity = materials.string.envMapIntensity = materials['string:fine'].envMapIntensity = light ? 1 : 0.6;
       materials.bore.uniforms.power.value = light ? 1 : 0.6;
+      lensPower.value = light ? 1 : 0.5;
       materials.knob.envMapIntensity = paint;
     },
   };
