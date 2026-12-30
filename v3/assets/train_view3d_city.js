@@ -1,0 +1,157 @@
+/* =====================================================================
+ *  assets/train_view3d_city.js — 電車の運転ゲームの街並み
+ * =====================================================================
+ *  地図の建物と緑地（train_view3d_city_data.js）を、線路の左右に立てる。train_view3d.js から使う。
+ *  trainCity.build(k, from, to, taken) … from〜to m の建物と木。k は道具一式、taken は手で作った建物の [s0, s1, x0, x1]。
+ *  線路から 100m までの建物は、1 階・屋上・ベランダ・非常階段まで作る。遠いものは窓の絵を貼った箱だけ。
+ * ===================================================================== */
+const trainCity = (() => {
+  'use strict';
+  const NEAR = 100;
+  // 見た目: [絵, 絵 1 枚の横 m, 縦 m]
+  const LOOKS = [['office', 12, 14], ['balcony', 14, 12.4], ['glass', 12, 16], ['board', 8, 12.8], ['brick', 8, 12.8], ['board', 8, 12.8], ['tile', 8, 12.8]];
+  const FAR_LOOK = [0, 1, 2, 0, 1, 0, 0];
+  let houses = null;
+  let trees = null;
+  const parse = () => {
+    houses = trainCityData.B.split(';').map((r) => r.split(' ').map(Number));
+    trees = trainCityData.T.split(';').map((r) => r.split(' ').map(Number));
+  };
+
+  /** 建物を置かない所。[s0, s1, x0, x1] は建物が占める範囲 */
+  const blocked = (k, s0, s1, x0, x1, taken) => {
+    const { EAST, rx4, TUNNELS } = k;
+    const s = (s0 + s1) / 2;
+    // 線路の並びと、そのすぐ脇
+    const left = s < EAST.FROM ? -9 : Math.min(-3, EAST.W(s), EAST.E(s)) - 7;
+    const right = s < EAST.FROM ? rx4(s) + 9 : Math.max(EAST.R(s), EAST.W(s), EAST.E(s)) + 7;
+    if (x1 > left && x0 < right) return true;
+    if (s < 960 && x1 > -30 && x0 < rx4(s) + 30) return true; // 手で作り込んだ景色
+    // 首都高と、その先に並べた建物
+    if (s1 > 1170 && s0 < 2800 && x1 > 0 && x0 < rx4(s) + 42) return true;
+    // 線路ぎわの木の斜面と高いよう壁
+    if (s > 960 && s < EAST.FROM && x1 > -24 && x0 < rx4(s) + 22) return true;
+    if (s >= EAST.FROM && EAST.water(s) && x1 > EAST.far(s) - 4 && x0 < EAST.near(s) + 4) return true; // 濠と川
+    if (TUNNELS.some(([a, b]) => s1 > a - 25 && s0 < b + 10 && x1 > -48 && x0 < 55)) return true;
+    return taken.some(([a, b, c, d]) => s1 > a && s0 < b && x1 > c && x0 < d);
+  };
+
+  /**
+   * 近い建物の作り込み。put([x, z], y) は建物の中の点を画面の座標にする。faces は見える面 { a, b, len, nx, ns, side }。
+   * cx, cs, w, l は屋上の中心と大きさ。base は角の柱の下端
+   */
+  const detail = (k, { put, faces, at: s, h, look, color, n, cx, cs, w, l, base }) => {
+    const { LITE, quad, rgb, mul, rand } = k;
+    const shade = (c, nx, ns) => (LITE ? mul(c, 0.87 + nx * 0.09 - ns * 0.05) : c);
+    const face = (lay, a, b, y0, y1, c) => quad(lay, s, [put(a, y0), put(b, y0), put(b, y1), put(a, y1)], null, c);
+    /** 屋上の箱。見える 2 面と上 */
+    const block = (lay, x, z, bw, bl, y0, y1, c) => {
+      const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [x + i * bw / 2, z + j * bl / 2]);
+      face(lay, q[0], q[1], y0, y1, shade(c, 0, -1));
+      if (cx > 0) face(lay, q[3], q[0], y0, y1, shade(c, -1, 0)); else face(lay, q[1], q[2], y0, y1, shade(c, 1, 0));
+      quad(lay, s, q.map((p) => put(p, y1)), null, mul(c, 1.06));
+    };
+    /** 面に沿った点。t は 0〜1、out は面から外へ m */
+    const along = (f, t, out) => [f.a[0] + (f.b[0] - f.a[0]) * t + f.nx * out, f.a[1] + (f.b[1] - f.a[1]) * t + f.ns * out];
+    const r = rand(n * 1.7);
+    const ground = rgb(['#4c565e', '#6b5d50', '#7d8489', '#5a6b66', '#c9c3b6'][Math.floor(r * 5)]);
+    const trim = mul(color, 0.86);
+    faces.forEach((f) => {
+      face('flat', along(f, 0, 0.06), along(f, 1, 0.06), base, 3.4, shade(ground, f.nx, f.ns)); // 1 階
+      face('flat', along(f, 0, 0.3), along(f, 1, 0.3), 3.4, 3.75, shade(trim, f.nx, f.ns)); // 1 階の上のひさし
+      face('flat', along(f, 0, 0.05), along(f, 1, 0.05), h, h + 0.9, shade(trim, f.nx, f.ns)); // 屋上の手すり壁
+      face('flat', along(f, 0, 0.18), along(f, Math.min(0.5, 0.6 / f.len), 0.18), base, h, shade(mul(color, 0.94), f.nx, f.ns)); // 角の柱
+    });
+    // 塔屋と室外機
+    if (h > 8) block('flat', cx + (rand(n + 0.3) - 0.5) * w * 0.4, cs + (rand(n + 0.5) - 0.5) * l * 0.4, Math.min(4, w * 0.4), Math.min(4, l * 0.4), h, h + 2.6 + r, rgb('#c3c6c5'));
+    for (let i = 0; i < 2; i++) block('fine', cx + (rand(n + i * 3.1) - 0.5) * w * 0.7, cs + (rand(n + i * 5.7) - 0.5) * l * 0.7, 1.6, 1.1, h, h + 0.9, rgb('#dadcda'));
+    const front = faces.find((f) => f.side) || faces[0];
+    if (!front) return;
+    if (look !== 1 && look !== 4 && look !== 6 && h < 60) { // 階ごとの床の出っ張り。壁に奥行きを出す
+      for (let y = 6.9; y < h - 1; y += look === 2 ? 6.4 : 3.3) {
+        face('fine', along(front, 0, 0.35), along(front, 1, 0.35), y, y + 0.28, shade(trim, front.nx, front.ns));
+        quad('fine', s, [put(along(front, 0, 0), y), put(along(front, 1, 0), y), put(along(front, 1, 0.35), y), put(along(front, 0, 0.35), y)], null, mul(color, 0.55));
+      }
+    }
+    if (h > 11 && r > 0.72) { // 屋上の看板の枠（文字は入れない）
+      face('flat', along(front, 0.15, -0.3), along(front, 0.85, -0.3), h + 1.6, h + 3.8, rgb(['#e9ebe8', '#3f6d8f', '#a8483c', '#e0b64a'][n % 4]));
+      for (const t of [0.2, 0.8]) face('fine', along(front, t, -0.3), along(front, t + 0.3 / front.len, -0.3), h + 0.9, h + 1.6, rgb('#70767a'));
+    }
+    if ((look === 1 || look === 4 || look === 6) && h < 48) { // ベランダの出っ張り
+      for (let y = 3.9; y < h - 2; y += 3.1) {
+        face('fine', along(front, 0.06, 0.85), along(front, 0.94, 0.85), y, y + 1, shade(rgb('#e4e3dd'), front.nx, front.ns));
+        quad('fine', s, [put(along(front, 0.06, 0), y), put(along(front, 0.94, 0), y), put(along(front, 0.94, 0.85), y), put(along(front, 0.06, 0.85), y)], null, rgb('#b9b8b2'));
+      }
+    } else if (r < 0.22 && h < 36 && front.len > 8) { // 非常階段。線路に向いた面だけ
+      if (!front.side) return;
+      const [ta, tb] = [1 - 3.6 / front.len, 1 - 0.3 / front.len];
+      for (let y = 3.4, i = 0; y < h - 2; y += 3.1, i++) {
+        const [a, b] = i % 2 ? [tb, ta] : [ta, tb];
+        quad('fine', s, [put(along(front, a, 1), y), put(along(front, b, 1), y + 3.1), put(along(front, b, 1), y + 3.45), put(along(front, a, 1), y + 0.35)], null, rgb('#6e767c'));
+        face('fine', along(front, ta, 1.05), along(front, tb, 1.05), y, y + 0.14, rgb('#8a9298'));
+      }
+    }
+  };
+
+  const build = (k, from, to, taken) => {
+    if (!houses) parse();
+    const { LITE, at, quad, plant, level, terrain, rise, rgb, mul, rand, EAST } = k;
+    const tones = EAST.TONES.map(rgb);
+    // 地図の建物で手書きの形（東側）がある所には、重ねて建てない
+    const drawn = EAST.HOUSES.split(';').map((row) => {
+      const [s, , , , ...p] = row.split(' ').map(Number);
+      const xs = p.filter((_, i) => !(i % 2)).map((v) => v / 2);
+      const zs = p.filter((_, i) => i % 2).map((v) => v / 2);
+      return [s + Math.min(...zs), s + Math.max(...zs), Math.min(...xs), Math.max(...xs)];
+    });
+
+    houses.forEach(([s, x, w, l, deg, h, look, tone], n) => {
+      if (s < from || s >= to) return;
+      const [cos, sin] = [Math.cos(deg * Math.PI / 180), Math.sin(deg * Math.PI / 180)];
+      // 底の 4 隅 [x, s]。上から見て左回り
+      const P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [x + (i * w * cos + j * l * sin) / 2, s + (-i * w * sin + j * l * cos) / 2]);
+      const xs = P.map((p) => p[0]);
+      const ss = P.map((p) => p[1]);
+      const [x0, x1, s0, s1] = [Math.min(...xs), Math.max(...xs), Math.min(...ss), Math.max(...ss)];
+      if (blocked(k, s0, s1, x0, x1, taken)) return;
+      if (s >= EAST.FROM - 20 && drawn.some(([a, b, c, d]) => s > a - 2 && s < b + 2 && x > c - 2 && x < d + 2)) return;
+      const dist = x < 0 ? -x1 : x0;
+      const near = dist < NEAR;
+      const [layer, u, v] = LOOKS[near ? look : FAR_LOOK[look]];
+      const color = tones[tone];
+      const r = rand(n * 1.7);
+      level(terrain(s, x), () => {
+        const base = rise(s);
+        /** 建物の中の点。y は足元の地面から */
+        const put = ([px, ps], y) => at(ps, px, y - rise(ps) + base);
+        const face = (lay, a, b, y0, y1, c, uv) => quad(lay, s, [put(a, y0), put(b, y0), put(b, y1), put(a, y1)], uv || null, c);
+        const shade = (c, nx, ns) => (LITE ? mul(c, 0.87 + nx * 0.09 - ns * 0.05) : c);
+        const seen = [];
+        for (let i = 0; i < 4; i++) {
+          const [a, b] = [P[i], P[(i + 1) % 4]];
+          const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          const [nx, ns] = [(b[1] - a[1]) / len, -(b[0] - a[0]) / len];
+          // 運転席から見えるのは、手前（来る電車の側）と線路の側の面だけ
+          if (!(ns < -0.1 || nx * x < -0.1 * Math.abs(x))) continue;
+          const side = Math.abs(nx) > Math.abs(ns);
+          seen.push({ a, b, len, nx, ns, side });
+          face(layer, a, b, -5, h, shade(color, nx, ns), [0, -5 / v, len / u, -5 / v, len / u, h / v, 0, h / v]);
+        }
+        quad('flat', s, P.map((p) => put(p, h)), null, rgb(['#9a9d9b', '#8b8f8d', '#a9a8a0'][n % 3]));
+        if (!near) return;
+
+        detail(k, { put, faces: seen, at: s, h, look, color, n, cx: x, cs: s, w, l, base: -1 });
+      });
+    });
+
+    // 公園・林の木。東の濠と川の上には生やさない
+    trees.forEach(([s, x], n) => {
+      if (s < from || s >= to) return;
+      const h = 5 + rand(n + 0.2) * 5;
+      if (blocked(k, s - 3, s + 3, x - 3, x + 3, taken)) return;
+      plant(s, x, -0.6, h * 1.1, h, rand(n + 0.8) < 0.8 ? 3 : 1, 0.78 + rand(n + 0.4) * 0.24);
+    });
+  };
+
+  return { build, detail, NEAR };
+})();

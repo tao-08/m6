@@ -312,6 +312,7 @@ const trainEast = (() => {
       const y0 = k.rise(s) + (Math.abs(x0) > 19 ? terrain(s, x0) : -4) - 0.4;
       const put = (x, z, y) => [cx + cos * x + sin * z, y, cz + sin * x - cos * z];
       let run = 0;
+      const seen = [];
       for (let i = 0; i < n; i++) {
         const [ax, az] = [pts[i * 2] / 2, pts[i * 2 + 1] / 2];
         const j = (i + 1) % n;
@@ -321,12 +322,19 @@ const trainEast = (() => {
         // 運転席は手前と線路の側にしか来ないので、裏の面は作らない
         if (nx * x0 < 0 || nz < 0 && Math.abs(nx) * Math.abs(ax) > 0.2) {
           const lit = 0.87 + nx * 0.09 - nz * 0.05;
+          seen.push({ a: [ax, az], b: [bx, bz], len, nx, ns: nz, side: Math.abs(nx) > Math.abs(nz) });
           quad(layer, q, [put(ax, az, y0), put(bx, bz, y0), put(bx, bz, y0 + h), put(ax, az, y0 + h)], [run / u, 0, (run + len) / u, 0, (run + len) / u, h / v, run / u, h / v], mul(c, lit));
           quad('flat', q, [put(ax, az, y0 + h), put(bx, bz, y0 + h), put(bx, bz, y0 + h + 0.9), put(ax, az, y0 + h + 0.9)], null, mul(c, lit * 0.9));
         }
         run += len;
       }
-      if (h > 14 && h < 60) { // 屋上の機械室
+      const nearest = Math.min(...pts.filter((_, i) => !(i % 2)).map((v) => Math.abs(v / 2)));
+      if (nearest < trainCity.NEAR && h >= 6) { // 近い建物は、1 階・屋上・ベランダを足す
+        const zs = pts.filter((_, i) => i % 2).map((v) => v / 2);
+        const xs = pts.filter((_, i) => !(i % 2)).map((v) => v / 2);
+        const span = (v) => Math.max(...v) - Math.min(...v);
+        trainCity.detail(k, { put: ([px, pz], v) => put(px, pz, y0 + v), faces: seen.filter((f) => f.len > 3), at: q, h, look, color: c, n: Math.round(s * 3 + x0), cx: x0, cs: zs.reduce((a, b) => a + b, 0) / n, w: span(xs) * 0.6, l: span(zs) * 0.6, base: 0 });
+      } else if (h > 14 && h < 60) { // 屋上の機械室
         const z0 = pts.reduce((a, p, i) => a + (i % 2 ? p / 2 : 0), 0) / n;
         const [w, d] = [2.6 + rand(s) * 2, 2.4];
         const top = y0 + h;
