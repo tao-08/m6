@@ -14,7 +14,7 @@ import { buildInstrument } from './instrument_build.js';
 import { createStickers, SIZE } from './instrument_stickers.js';
 import {
   INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
-  METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
+  METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
   BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES, SHAPE_FAMILIES, familyOf, stringPairOf, versionsOf,
   instrumentColorSwatches, instrumentColorOrder, STANDARD_BRIDGES,
 } from './face_instrument_meta.js';
@@ -97,7 +97,7 @@ function initThree() {
   stageEl.prepend(renderer.domElement);
 
   mainScene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(34, 1, 0.05, 30);
+  camera = new THREE.PerspectiveCamera(34, 1, 0.02, 30);
   holder = new THREE.Group();
   mainScene.add(holder);
   stickers = createStickers(render, JSON.parse(root.dataset.stickers || '[]'), saveFavoriteStickers);
@@ -166,6 +166,26 @@ function pan(dx, dy) {
   target.addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0), -dx * perPx)
     .addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1), dy * perPx)
     .clampLength(0, panLimit());
+  settleTarget();
+}
+
+const FAR = 4;
+/** 一番寄れる距離。ギターとベースはナットなどの細かい所まで寄れる */
+const nearest = () => (instrument === 'kb' ? 0.55 : 0.2);
+const zoomTo = (dist) => { orbit.dist = Math.max(nearest(), Math.min(FAR, dist)); };
+
+/**
+ * 見る点を、視線に沿って楽器の厚みの中央の面へ戻す。カメラは動かないので見た目は変わらない。
+ * 斜めから見たまま移動すると見る点が楽器から離れ、次に傾けたときに楽器が画面の外へ飛ぶ
+ */
+function settleTarget() {
+  if (instrument === 'kb') return; // 鍵盤は寝かせて置くので、この面には無い
+  const ahead = new THREE.Vector3(-Math.sin(orbit.yaw) * Math.cos(orbit.pitch), -Math.sin(orbit.pitch), -Math.cos(orbit.yaw) * Math.cos(orbit.pitch));
+  if (Math.abs(ahead.z) < 0.3) return; // 真横に近いと、面と交わる所が遠くなりすぎる
+  const by = -target.z / ahead.z;
+  if (Math.abs(by) < 1e-6) return;
+  target.addScaledVector(ahead, by);
+  zoomTo(orbit.dist + by);
 }
 
 function resetView() {
@@ -301,12 +321,13 @@ function drawFinish(finish, color) {
 
 /*
  * 選択肢の見本。ノーマル仕様に、見え方が変わる今の項目だけを足して、その選択肢を付けた姿を描く
- * （ほかの項目を変えても描き直さない）。focus = 寄る所 [spots の名前, 写す幅(m), ピックアップの位置 | 高さのずれ]
+ * （ほかの項目を変えても描き直さない）。focus = 寄る所 [spots の名前, 写す幅(m), ピックアップの位置 | 高さのずれ, 回す角度]
  */
 const THUMB_KEYS = {
   Shape: ['Color', 'Head', 'Metal'],
   Age: ['Color', 'Grain', 'GrainDepth', 'GrainBody', 'Metallic', 'Guard', 'GuardColor', 'Metal'],
   Inlay: ['Neck', 'InlayColor'],
+  NeckFinish: ['Neck', 'Wood', 'Color', 'NeckGrain'],
   Guard: ['Color', 'GuardColor', 'Metal'],
   Arm: ['Color', 'Guard', 'GuardColor', 'Metal', 'Tail'],
   Bind: ['Color', 'Grain', 'GrainDepth', 'GrainBody'],
@@ -327,8 +348,8 @@ function optionThumb(key, val, focus) {
   return thumbImg(`option:${focus}:${JSON.stringify(Object.entries(p).filter(([k]) => k.startsWith(pre)))}`, () => closeup(pre, p, focus));
 }
 
-/** 楽器の一部を正面から写す */
-function closeup(kind, p, [spot, width, at = 0]) {
+/** 楽器の一部を写す。turn = 正面から横へ回す角度（0 は正面、π で真裏） */
+function closeup(kind, p, [spot, width, at = 0, turn = 0]) {
   if (!renderer) return null;
   // 細かさは写す所で変える（ブリッジの部品は 3 でないと描かれない。全身と指板は粗くてよく、速い）
   const obj = buildInstrument(kind, { ...p, real: true, screws: true }, { bridge: 3, pickups: 2, edge: 2, head: 2 }[spot] || 1);
@@ -339,7 +360,9 @@ function closeup(kind, p, [spot, width, at = 0]) {
   const center = obj.position.clone().add(mesh.position).add(new THREE.Vector3(spot === 'edge' ? spots.edge.x : 0, y, 0));
   const half = width / 2;
   const camera = new THREE.OrthographicCamera(-half, half, half, -half, 0.05, 5);
-  camera.position.set(center.x, center.y, 1);
+  const deep = turn ? 0.025 : 0; // 回して写すときは、ネックの奥行きを中心にする
+  camera.position.set(center.x + Math.sin(turn), center.y, deep + Math.cos(turn));
+  camera.lookAt(center.x, center.y, deep);
   const url = shoot(new THREE.Scene().add(obj), camera, 192);
   Items.disposeItem(obj);
   return url;
@@ -478,7 +501,7 @@ let favorites = favBtn ? JSON.parse(root.dataset.favorites) : [];
 let favBusy = false;
 
 /** 標準のときは保存しない項目と、その値（lib/instrument_favorite.php と同じ） */
-const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain', 'Lid']
+const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain', 'NeckFinish', 'Lid']
   .filter((name) => FaceParts.FIELDS[kind + name]).map((name) => [kind + name, FaceParts.FIELDS[kind + name][2]]));
 
 /** 今の楽器の組み合わせ（保存する形） */
@@ -1091,6 +1114,8 @@ function neckSections(pre) {
     ...(parts[`${pre}Inlay`] ? [swatchGroup('インレイの色', `${pre}InlayColor`, INLAY_SWATCHES, INLAY_COLOR_NAMES)] : []),
     swatchGroup(backToo ? 'ネック・ボディ裏' : 'ネック', `${pre}Wood`, necks.list, necks.names, necks.order),
     woodDepthGroup('ネックの木目', `${pre}NeckGrain`, NECK_KINDS[neckHex] || NECK_KIND, new THREE.Color(neckHex), cuts.neck),
+    // 艶の出る裏を斜めから写す
+    optionGroup('ネックの塗装', `${pre}NeckFinish`, NECK_FINISH_NAMES, ['neck', 0.06, 0, 3.6]),
     ...(noHead(pre) ? [] : [swatchGroup('ヘッド', `${pre}Head`, heads.list, heads.names, heads.order)]),
   ];
 }
@@ -1125,10 +1150,10 @@ function tailSections() {
   ];
 }
 
-/** プリセットボタンのあり・なし（ジャズマスター）。見本は左右のツノが入る幅で写す */
+/** プリセットのあり・なし（ジャズマスター）。見本は左右のツノが入る幅で写す */
 function variationGroup(presets) {
   if (!presets?.includes(parts.gtGuard)) return [];
-  return [optionGroup('バリエーション', 'gtGuard', { [presets[0]]: 'プリセットボタンあり', [presets[1]]: 'プリセットボタンなし' }, ['pickups', 0.27, 0], presets, parts.gtGuard, pickGuardModel)];
+  return [optionGroup('バリエーション', 'gtGuard', { [presets[0]]: 'プリセットあり', [presets[1]]: 'プリセットなし' }, ['pickups', 0.27, 0], presets, parts.gtGuard, pickGuardModel)];
 }
 
 /** 4弦・5弦（ベース）。見本は、弦の数が分かるヘッドを写す */
@@ -1207,7 +1232,7 @@ stageEl.addEventListener('pointermove', (e) => {
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: prev.pan });
   if (pointers.size === 2) {
     const d = spread();
-    if (lastPinch > 0 && d > 0) orbit.dist = Math.max(0.55, Math.min(4.0, orbit.dist * (lastPinch / d)));
+    if (lastPinch > 0 && d > 0) zoomTo(orbit.dist * (lastPinch / d));
     lastPinch = d;
     pan(dx / 2, dy / 2); // 動いたのは片方の指なので、2本の中点の移動はその半分
   } else if (dragged) {
@@ -1230,7 +1255,7 @@ stageEl.addEventListener('contextmenu', (e) => e.preventDefault()); // 右ドラ
 stageEl.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }); // ホイールボタンの自動スクロールを止める
 stageEl.addEventListener('wheel', (e) => {
   e.preventDefault();
-  orbit.dist = Math.max(0.55, Math.min(4.0, orbit.dist * (e.deltaY > 0 ? 1.12 : 0.89)));
+  zoomTo(orbit.dist * (e.deltaY > 0 ? 1.12 : 0.89));
   render();
 }, { passive: false });
 
@@ -1307,8 +1332,8 @@ looksEl.addEventListener('click', (e) => {
 root.addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'reset') resetView();
-  if (act === 'zoom-in') { orbit.dist = Math.max(0.55, orbit.dist / 1.25); render(); }
-  if (act === 'zoom-out') { orbit.dist = Math.min(4.0, orbit.dist * 1.25); render(); }
+  if (act === 'zoom-in') { zoomTo(orbit.dist / 1.25); render(); }
+  if (act === 'zoom-out') { zoomTo(orbit.dist * 1.25); render(); }
   if (act === 'random') randomize();
   if (act === 'png') savePng();
   if (act === 'fold') {

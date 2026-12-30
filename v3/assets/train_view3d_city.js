@@ -22,6 +22,10 @@ const trainCity = (() => {
   const blocked = (k, s0, s1, x0, x1, taken) => {
     const { EAST, rx4, road, HIGHWAY, TUNNELS } = k;
     const s = (s0 + s1) / 2;
+    if (s < -60) { // 中野 → 新宿
+      for (const q of [s0, s, s1]) { const [l, r] = trainNakano.span(q); if (x1 > l - 0.5 && x0 < r + 0.5) return true; }
+      return taken.some(([a, b, c, d]) => s1 > a && s0 < b && x1 > c && x0 < d);
+    }
     if (s1 > trainTokyo.FROM) { // 御茶ノ水から先は、線路の並びの幅だけを空ける
       for (const q of [Math.max(s0, trainTokyo.FROM), s, s1]) { const [l, r] = trainTokyo.span(q); if (x1 > l - 0.5 && x0 < r + 0.5) return true; }
       if (s0 < 8076 && x1 > EAST.far(s) - 2 && x0 < Math.max(EAST.near(s), -12) + 2) return true; // 神田川
@@ -104,6 +108,7 @@ const trainCity = (() => {
         const [a, b] = i % 2 ? [tb, ta] : [ta, tb];
         quad('fine', s, [put(along(front, a, 1), y), put(along(front, b, 1), y + 3.1), put(along(front, b, 1), y + 3.45), put(along(front, a, 1), y + 0.35)], null, rgb('#6e767c'));
         face('fine', along(front, ta, 1.05), along(front, tb, 1.05), y, y + 0.14, rgb('#8a9298'));
+        quad('fine', s, [put(along(front, ta, 0), y), put(along(front, tb, 0), y), put(along(front, tb, 1.05), y), put(along(front, ta, 1.05), y)], null, rgb('#7d858b')); // 踊り場
       }
     }
   };
@@ -165,7 +170,7 @@ const trainCity = (() => {
       if (blocked(k, s0, s1, x0, x1, taken)) return;
       if (s >= EAST.FROM - 20 && drawn.some(([a, b, c, d]) => s > a - 2 && s < b + 2 && x > c - 2 && x < d + 2)) return;
       const dist = x < 0 ? -x1 : x0;
-      const near = dist < (s < trainTokyo.FROM ? NEAR : 42); // 御茶ノ水から先は建物が多いので、作り込むのは線路ぎわだけ
+      const near = dist < (s < trainTokyo.FROM && s > 0 ? NEAR : 42); // 御茶ノ水から先と新宿より手前は建物が多いので、作り込むのは線路ぎわだけ
       const [layer, u, v] = LOOKS[near ? look : FAR_LOOK[look]];
       const color = tones[tone];
       const r = rand(n * 1.7);
