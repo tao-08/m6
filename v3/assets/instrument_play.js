@@ -50,6 +50,7 @@ export function createPlayer({ voice, amps, onFlow }) {
   let strumTurn = 0;
   const circuit = createBoard((flow) => { if (sound?.choices[picks]) onFlow?.({ ...flow, used: sound.choices[picks] }); });
 
+  const thin = () => sound.thins[picks] ?? null; // コンデンサ越しにつながるピックアップ
   const tool = () => kind ?? (sound.bass ? 'finger' : 'celluloid');
   const spots = () => SPOTS[sound.acoustic ? 'ac' : sound.pre];
   const fail = () => { broken = true; for (const done of waiting.values()) done(null); waiting.clear(); update(); };
@@ -71,7 +72,7 @@ export function createPlayer({ voice, amps, onFlow }) {
         if (broken) { done(null); return; }
         const id = ++last;
         waiting.set(id, done);
-        worker.postMessage({ id, rate: RATE, note: { string, fret, picks: sound.choices[picks], tone, volume, force, tool: { kind: tool(), mm }, at: at ?? spots()[1] } });
+        worker.postMessage({ id, rate: RATE, note: { string, fret, picks: sound.choices[picks], thin: thin(), tone, volume, force, tool: { kind: tool(), mm }, at: at ?? spots()[1] } });
       }));
     }
     return cache.get(key);
@@ -227,9 +228,9 @@ export function createPlayer({ voice, amps, onFlow }) {
     board.replaceChildren(...cells);
   }
   /** 回路の絵。つまみを回している間も値を変える */
-  const net = () => netOf(sound, sound.choices[picks].map((i) => rewind(sound.pickups[i].kind, sound.wind)), { tone, volume });
+  const net = () => netOf(sound, sound.choices[picks].map((i) => rewind(sound.pickups[i].kind, sound.wind)), { tone, volume, thin: thin() === null ? null : sound.choices[picks].indexOf(thin()) });
   const showCircuit = () => circuit.show(net(), { tone, volume });
-  const drawCircuit = () => { circuit.draw(sound.pickups.map(({ kind: id }, i) => { const { turns, wire } = rewind(id, sound.wind); return { on: sound.choices[picks].includes(i), turns, wire }; }), sound.active); showCircuit(); };
+  const drawCircuit = () => { circuit.draw(sound.pickups.map(({ kind: id }, i) => { const { turns, wire } = rewind(id, sound.wind); return { on: sound.choices[picks].includes(i), thin: thin() === i, turns, wire }; }), sound.active); showCircuit(); };
   const changed = () => { cache.clear(); warm(); };
   const slider = (label, min, max, value, step, apply) => {
     const range = el('input', { type: 'range', min, max, step, value });
@@ -241,13 +242,13 @@ export function createPlayer({ voice, amps, onFlow }) {
     type: 'button', class: on ? 'tab is-active' : 'tab', 'aria-pressed': String(on), text,
     on: { click: (e) => { apply(); for (const tab of e.currentTarget.parentNode.querySelectorAll('.tab')) { const now = tab === e.currentTarget; tab.classList.toggle('is-active', now); tab.setAttribute('aria-pressed', String(now)); } after(); demo(); } },
   })));
-  const nameOf = (choice) => (choice.length > 1 ? choice.map((i) => SLOTS[sound.pickups[i].slot]).join('＋') : SLOTS[sound.pickups[choice[0]].slot]);
+  const nameOf = (choice, at) => (choice.length > 1 ? choice.map((i) => SLOTS[sound.pickups[i].slot] + (sound.thins[at] === i ? 'の高音' : '')).join('＋') : SLOTS[sound.pickups[choice[0]].slot]);
   function build() {
     if (!sound) return [el('p', { class: 'muted small', text: '弦を付けると音を鳴らせます。' })];
     if (broken) return [el('p', { class: 'muted small', text: 'この端末では音を再生できません。' })];
     drawBoard();
     const electric = !sound.acoustic && sound.pickups.length > 0, [near, mid, far] = spots();
-    const tabs = electric && sound.choices.length > 1 && switcher('', 'ピックアップの切り替え', sound.choices.map((choice, i) => [nameOf(choice), i === picks, () => { picks = i; drawCircuit(); }]));
+    const tabs = electric && sound.choices.length > 1 && switcher('', 'ピックアップの切り替え', sound.choices.map((choice, i) => [nameOf(choice, i), i === picks, () => { picks = i; drawCircuit(); }]));
     if (electric) drawCircuit();
     const knob = (label, value, turn) => { const node = slider(label, 0, 1, value, 0.01, turn); node.lastChild.addEventListener('input', (e) => { turn(Number(e.target.value)); showCircuit(); }); return node; };
     const hands = switcher('isim-hands', '弾く物', Object.entries(TOOLS).map(([id, text]) => [text, id === tool(), () => { kind = id; thick.hidden = id === 'finger'; }]));

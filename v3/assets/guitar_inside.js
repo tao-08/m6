@@ -524,12 +524,13 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
   const plank = potsAt.length ? [...centreOf(potsAt.map((v) => [v.x, v.y])), Math.max(floor, Math.min(...potsAt.map(deep)) - 3 * MM)] : null;
   const links = wiresOf(pre, shape, controls, count + 1, jack);
   if (links.some(({ from, to }) => from[0] === 'board' || to[0] === 'board')) { b.part('pot'); t.board(...plank); b.part('wire'); }
+  let pins = 0; // 基板につないだ線の数
   const shared = new Map(); // 同じ所に付く線を、少しずつずらす
   /** 端子の位置と、線が出ていく向き { p: [x, y, z], out: [x, y] } */
   const terminal = ([part, lug]) => {
     const n = shared.get(`${part}:${lug}`) || 0;
     shared.set(`${part}:${lug}`, n + 1);
-    if (part === 'board') return { p: [plank[0] + ((n * 7 + lug.length * 5) % 30 - 15) * MM, plank[1] + (lug.startsWith('in') || lug === 'can' ? 9 : -9) * MM, plank[2] - 1.4 * MM], out: [0, lug.startsWith('in') || lug === 'can' ? 1 : -1] };
+    if (part === 'board') return { p: [plank[0] + ((pins++ * 11) % 30 - 15) * MM, plank[1] + (lug.startsWith('in') || lug === 'can' ? 9 : -9) * MM, plank[2] - 1.4 * MM], out: [0, lug.startsWith('in') || lug === 'can' ? 1 : -1] };
     if (part === 'bridge') return { p: [24 * MM, bridge, surf(24 * MM, bridge) - 10 * MM], out: [1, 0] };
     if (part === 'jack') {
       const at = V(lug === 'tip' ? -4 * MM : 4 * MM, -29 * MM, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), jack.way)).add(jack.at);

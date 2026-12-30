@@ -371,9 +371,11 @@ export function rewind(kind, { turns = 1, wire } = {}) {
  */
 export const taper = (turn, curve = 'A') => (curve === 'B' ? turn : turn < 0.5 ? turn * 0.3 : 0.15 + (turn - 0.5) * 1.7);
 
+const THIN = 3.3e-9; // レブスターの切り替えに付くコンデンサ
 const CABLE = 500e-12, AMP = 1e6; // ケーブル（約5m）の容量と、アンプの入力
-/** 使うピックアップとつまみから、部品の値を決める。kinds = rewind の戻り値（並列につなぐ） */
-export function netOf(sound, kinds, { tone = 1, volume = 1 } = {}) {
+/** 使うピックアップとつまみから、部品の値を決める。kinds = rewind の戻り値（並列につなぐ）。thin = コンデンサ越しにつなぐピックアップの、kinds の中の番号 */
+export function netOf(sound, kinds, { tone = 1, volume = 1, thin = null } = {}) {
+  if (thin !== null) { const k = kinds[thin]; return { ...netOf(sound, kinds.filter((_, i) => i !== thin), { tone, volume }), side: { h: k.h, r: k.r * 1000, coil: k.c * 1e-12, cut: THIN } }; }
   const n = kinds.length, mean = (key) => kinds.reduce((sum, k) => sum + k[key], 0) / n;
   const up = taper(volume), pot = sound.active ? 1e6 : sound.pot;
   return {
@@ -402,21 +404,30 @@ export const FLOW_RATE = 60;
 /**
  * コイル → トーン（可変抵抗とコンデンサ）→ ボリューム → ケーブル → アンプの入力。台形則で1標本ずつ解く。
  * 変数は [コイルの電流, コイルの出口の電圧, コンデンサの電圧, アンプの入力の電圧]。ボリュームが全開のときは、2つ目と4つ目が同じ所になる
+ * side = コンデンサ（cut）越しにつながる、もう1つのコイル { h, r, coil, cut }。そのコイルの電圧は other。変数に [電流, 出口の電圧] が増える
  * 返すもの: out = アンプの入力の電圧、flow = 所ごとの電流の大きさ（二乗平均の平方根）
  */
-export function circuit(input, rate, { h, r, coil, cable, tone, cap, top, low, amp }) {
-  const open = top < 2000, n = open ? 3 : 4, dt = 1 / rate / 2, end = open ? 1 : 3; // 2kΩ より小さい分は、ほぼ全開
+export function circuit(input, rate, { h, r, coil, cable, tone, cap, top, low, amp, side }, other) {
+  const open = top < 2000, base = open ? 3 : 4, n = base + (side ? 2 : 0), dt = 1 / rate / 2, end = open ? 1 : 3; // 2kΩ より小さい分は、ほぼ全開
   const drain = 1 / low + 1 / amp, near = open ? coil + cable : coil;
-  const A = [[-r / h, -1 / h, 0, 0], [1 / near, -(1 / tone + (open ? drain : 1 / top)) / near, 1 / (tone * near), open ? 0 : 1 / (top * near)], [0, 1 / (tone * cap), -1 / (tone * cap), 0], [0, 1 / (top * cable), 0, -(1 / top + drain) / cable]].slice(0, n).map((row) => row.slice(0, n));
+  const A = [[-r / h, -1 / h, 0, 0], [1 / near, -(1 / tone + (open ? drain : 1 / top)) / near, 1 / (tone * near), open ? 0 : 1 / (top * near)], [0, 1 / (tone * cap), -1 / (tone * cap), 0], [0, 1 / (top * cable), 0, -(1 / top + drain) / cable]].slice(0, base).map((row) => row.slice(0, base));
+  if (side) { // コンデンサでつながる2つの出口は、たまる電気を分け合う。2元の連立方程式を解いた形
+    const { cut } = side, det = near * cut + near * side.coil + cut * side.coil, main = A[1];
+    for (const row of A) row.push(0, 0);
+    A[1] = [...main.map((v) => v * near * (cut + side.coil) / det).slice(0, base), cut / det, 0];
+    A.push([...Array(base).fill(0), -side.r / side.h, -1 / side.h], [...main.slice(0, base).map((v) => v * near * cut / det), (near + cut) / det, 0]);
+  }
   const inv = inverse(A.map((row, i) => row.map((v, j) => (i === j ? 1 : 0) - dt * v)));
   const P = Float64Array.from(inv.flatMap((row) => row.map((_, j) => row.reduce((sum, v, k) => sum + v * ((k === j ? 1 : 0) + dt * A[k][j]), 0))));
-  const B = inv.map((row) => row[0] * dt / h);
+  const B = inv.map((row) => row[0] * dt / h), C = side && inv.map((row) => row[base] * dt / side.h);
   const size = input.length, out = new Float64Array(size), step = Math.round(rate / FLOW_RATE), flow = new Float32Array(Math.ceil(size / step) * FLOWS.length);
-  let x = new Float64Array(n), y = new Float64Array(n), last = 0, before = 0;
+  let x = new Float64Array(n), y = new Float64Array(n), last = 0, lastSide = 0, before = 0;
   const sum = new Float64Array(FLOWS.length);
   for (let i = 0; i < size; i++) {
     const e = input[i] + last; last = input[i];
-    for (let j = 0; j < n; j++) { let v = B[j] * e; for (let k = 0; k < n; k++) v += P[j * n + k] * x[k]; y[j] = v; }
+    let e2 = 0;
+    if (side) { e2 = other[i] + lastSide; lastSide = other[i]; }
+    for (let j = 0; j < n; j++) { let v = B[j] * e + (side ? C[j] * e2 : 0); for (let k = 0; k < n; k++) v += P[j * n + k] * x[k]; y[j] = v; }
     [x, y] = [y, x];
     const u = x[end], iTone = (x[1] - x[2]) / tone, iLow = u / low, iAmp = u / amp, iCable = cable * (u - before) * rate, rest = iCable + iAmp;
     out[i] = before = u;
@@ -433,11 +444,11 @@ const MAGNET = 0.0024; // 磁石の筒の半径（m）
 const LEVELS = { gt: 0.2, ba: 0.09, ac: 0.009 }; // 楽器の種類ごとの、聞きやすい大きさへの倍率
 /**
  * 1音の波形（Float32Array）
- * note = { string: 低い弦からの番号, fret, force: 弾く強さ 0.4〜2（1 がふつう）, at: 弾く位置（駒から m）, tool: 弾く物（handOf）, picks: 使うピックアップの番号, tone・volume: つまみ 0〜1, seconds }
+ * note = { string: 低い弦からの番号, fret, force: 弾く強さ 0.4〜2（1 がふつう）, at: 弾く位置（駒から m）, tool: 弾く物（handOf）, picks: 使うピックアップの番号, thin: そのうちコンデンサ越しにつなぐ番号（無ければ null）, tone・volume: つまみ 0〜1, seconds }
  */
 export const pluck = (sound, note, rate) => sing(sound, note, rate).wave;
 /** 波形と、回路の所ごとの電流（アコースティックは null） */
-export function sing(sound, { string, fret = 0, force = 1, at, tool, picks, tone = 1, volume = 1, seconds = 5 }, rate = 44100) {
+export function sing(sound, { string, fret = 0, force = 1, at, tool, picks, thin = null, tone = 1, volume = 1, seconds = 5 }, rate = 44100) {
   const size = Math.ceil(seconds * rate);
   const out = new Float32Array(size);
   const move = swing(sound, { string, fret, force, at, tool }, rate), s = move.string;
@@ -456,20 +467,21 @@ export function sing(sound, { string, fret = 0, force = 1, at, tool, picks, tone
       }
     }
   } else {
-    const used = (picks || sound.choices[sound.start]).map((i) => sound.pickups[i]).filter(Boolean);
+    const chosen = (picks || sound.choices[sound.start]).filter((i) => sound.pickups[i]), used = chosen.map((i) => sound.pickups[i]), apart = chosen.indexOf(thin);
     if (!used.length) return { wave: out, flow };
     const kinds = used.map((u) => rewind(u.kind, sound.wind));
-    const coils = used.flatMap((u, i) => kinds[i].coils.map((dx) => ({ x: (spotOf(u, s.x) + dx) / 1000, k: kinds[i], share: 1 / kinds[i].coils.length })));
+    const coils = used.flatMap((u, i) => kinds[i].coils.map((dx) => ({ x: (spotOf(u, s.x) + dx) / 1000, k: kinds[i], share: 1 / kinds[i].coils.length, own: i })));
     const rows = ring(move, coils.map(({ x, k }) => (q) => { const half = q.k * k.wide / 2000; return Math.sin(q.k * x) * Math.sin(half) / half; }), size, rate);
     wave = new Float64Array(size);
+    const other = apart < 0 ? null : new Float64Array(size); // コンデンサ越しのピックアップは、混ぜずに回路へ渡す
     rows.forEach((row, j) => { // 磁石の筒の端から離れるほど、磁束は弱い。近づくほど急に強くなるので波形がゆがむ。変わる速さが電圧になる
-      const { k, share } = coils[j], gap = k.gap / 1000, r2 = MAGNET * MAGNET;
-      const slope = r2 / (gap * gap + r2) ** 1.5, gain = k.level * share * s.pull * rate / used.length / slope;
+      const { k, share, own } = coils[j], into = own === apart ? other : wave, gap = k.gap / 1000, r2 = MAGNET * MAGNET;
+      const slope = r2 / (gap * gap + r2) ** 1.5, gain = k.level * share * s.pull * rate / (other ? 1 : used.length) / slope;
       const flux = (z) => 1 - z / Math.sqrt(z * z + r2);
       let before = flux(gap);
-      for (let i = 0; i < size; i++) { const now = flux(Math.max(0.0003, gap + row[i])); wave[i] += (now - before) * gain; before = now; }
+      for (let i = 0; i < size; i++) { const now = flux(Math.max(0.0003, gap + row[i])); into[i] += (now - before) * gain; before = now; }
     });
-    const net = netOf(sound, kinds, { tone, volume }), solved = circuit(wave, rate, net);
+    const net = netOf(sound, kinds, { tone, volume, thin: other ? apart : null }), solved = circuit(wave, rate, net, other);
     wave = net.after === 1 ? solved.out : solved.out.map((x) => x * net.after);
     flow = solved.flow;
   }

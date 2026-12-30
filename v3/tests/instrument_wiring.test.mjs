@@ -48,3 +48,15 @@ test('つまみが3つのスティングレイも、基板を通る', () => {
   const wires = wiresOf('ba', 2, Array.from({ length: 3 }, () => ({ kind: 'pot' })), 1, true);
   assert.ok(wires.some((w) => w.from[0] === 'pickup0' && w.to[0] === 'board') && wires.some((w) => w.from.join() === 'board,toB'));
 });
+
+test('レブスターは、切り替えからトーンのつまみを通って音量へ。アースは音量の背中に集まる', () => {
+  const { wires } = wiresFor('gt', 11), has = (from, to) => wires.some((w) => w.from.join() === from && w.to.join() === to); // 0 音量、1 トーン、2 切り替え
+  assert.ok(has('2,out', '1,in') && has('1,in', '0,in') && has('0,out', 'jack,tip') && !has('2,out', '0,in'));
+  for (const part of ['pickup0,earth', 'pickup1,earth', 'jack,sleeve', 'bridge,earth']) assert.ok(has(part, '0,can'), part);
+});
+
+test('TRBX は、ピックアップもつまみも基板へつながり、小さいスイッチを通ってジャックへ', () => {
+  const { wires } = wiresFor('ba', 6), hot = wires.filter((w) => w.kind === 'hot'); // 0 音量、1 バランサー、2〜4 低音・中音・高音、5 スイッチ
+  for (const part of ['pickup0', 'pickup1', 0, 1, 2, 3, 4, 5]) assert.ok(hot.some((w) => [w.from[0], w.to[0]].includes(part) && [w.from[0], w.to[0]].includes('board')), String(part));
+  assert.ok(hot.some((w) => w.from.join() === '5,out' && w.to.join() === 'jack,tip'));
+});

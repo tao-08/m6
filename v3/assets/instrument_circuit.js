@@ -46,7 +46,7 @@ export function createBoard(onFlow) {
     title.textContent = name;
     return [title, texts[key]];
   };
-  /** 楽器か、使うピックアップが変わったとき。coils = [{ on, turns: 巻き数の割合, wire: 線の太さ mm }]、active = 電池で動く（ケーブルの前にプリアンプがあり、ボリュームはその後） */
+  /** 楽器か、使うピックアップが変わったとき。coils = [{ on, turns: 巻き数の割合, wire: 線の太さ mm, thin: コンデンサ越しにつながる }]、active = 電池で動く（ケーブルの前にプリアンプがあり、ボリュームはその後） */
   function draw(coils, active) {
     const xs = X.coil[coils.length - 1], used = xs.filter((_, i) => coils[i].on);
     ROADS.pickup = used.map((x) => `M${x} ${EARTH}V${HOT}`).join('') + (used.length ? `M${used[0]} ${HOT}H${X.tone}M${X.tone} ${EARTH}H${used[0]}` : '');
@@ -57,6 +57,7 @@ export function createBoard(onFlow) {
       return [
         copper(`M${x} ${EARTH}V64${coil.on ? `V${HOT}` : ''}`),
         svg('path', { d: coil.on ? `M${x} 62V${HOT}` : `M${x} 60l11 -17`, stroke: '#ececf0', 'stroke-width': 3, 'stroke-linecap': 'round' }), // 切り替えの接点
+        ...(coil.thin ? [svg('circle', { cx: x, cy: 51, r: 7, fill: '#d98a2b', stroke: '#a8631a', 'stroke-width': 2 })] : []),
         svg('g', { opacity: coil.on ? 1 : 0.45 },
           svg('rect', { x: x - half, y: 76, width: half * 2, height: 72, rx: 3, fill: '#c4622d' }),
           ...Array.from({ length: lines }, (_, n) => svg('line', { x1: x - half, x2: x + half, y1: 79 + 66 * n / (lines - 1), y2: 79 + 66 * n / (lines - 1), stroke: '#e9a06b', 'stroke-width': Math.max(0.6, coil.wire * 22) })),

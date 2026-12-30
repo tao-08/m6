@@ -1,8 +1,9 @@
 /* 楽器の3D: 胴の表（f字孔・アーチトップ）。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
 import { lerp, PI } from './face_shapes.js';
-import { simplify, topFace, smooth, spans, toEdge } from './guitar_geometry.js';
-import { ARCH_CARVE, ARCH_EDGE, BLUR } from './guitar_rules.js';
+import { simplify, topFace, smooth, spans, softEdge } from './guitar_geometry.js';
+import { sampled } from './guitar_body.js';
+import { ARCH_CARVE, ARCH_EDGE } from './guitar_rules.js';
 import { curveShape } from './guitar_shapes.js';
 
 /** f字孔の輪郭。先の丸は、つながっていれば1つの形にまとめる（穴どうしが重なると面を張れない）。k = 絵の縮尺、squeeze = 中央へ寄せる割合 */
@@ -83,20 +84,17 @@ export function archDome(poly, top, inner, run, carved) {
   const step = (high - low) / ROWS;
   const sides = [-1, 1].map((side) => {
     const raw = Array.from({ length: ROWS + 1 }, (_, i) => Math.max(0.02, ...spans(poly, 1, low + step * (i + 0.001)).map((x) => x * side)));
-    return raw.map((_, i) => { let sum = 0; for (let k = -6; k <= 6; k++) sum += raw[Math.max(0, Math.min(ROWS, i + k))]; return sum / 13; });
+    const ease = (list) => list.map((_, i) => { let sum = 0; for (let k = -6; k <= 6; k++) sum += list[Math.max(0, Math.min(ROWS, i + k))]; return sum / 13; });
+    return ease(ease(raw)); // 1回だけだと、角やくびれの高さで傾きが折れて、映り込みが曲がる
   });
-  // carved の縁からの距離。角の真ん中の折れ目がすじに見えないように、周りの4点とならす
-  const around = (x, y) => {
-    const d = toEdge(poly, x, y);
-    const r = Math.min(BLUR, d);
-    return (d + toEdge(poly, x + r, y) + toEdge(poly, x - r, y) + toEdge(poly, x, y + r) + toEdge(poly, x, y - r)) / 5 - inner;
-  };
-  return (x, y) => {
+  // 縁からの距離。一番近い縁が入れ替わる所（角の真ん中やくびれ）で向きが急に変わると、映り込みがギザギザになるので、縁の全体から決めた距離にする
+  const edge = softEdge(poly);
+  return sampled((x, y) => {
     const t = Math.max(0, Math.min(ROWS - 0.001, (y - low) / step));
     const half = sides[x < 0 ? 0 : 1];
     const wide = lerp(half[Math.floor(t)], half[Math.floor(t) + 1], t % 1);
     const u = Math.min(1, Math.abs(x) / wide);
-    const height = top * cross(u, carved ? around(x, y) : toEdge(poly, x, y) - inner);
+    const height = top * cross(u, edge(x, y) - inner);
     return carved ? height : height * (0.55 + 0.45 * smooth((y - low) / 0.11)) * (0.3 + 0.7 * smooth((high - y) / 0.12)); // 下の端と角の先は低くする
-  };
+  }, poly, 0.004);
 }
