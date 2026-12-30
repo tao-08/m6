@@ -26,7 +26,7 @@ $title = $workshop ? '楽器工房' : '楽器シミュレーター';
 render_header($title, 'tools');
 ?>
 <link rel="stylesheet" href="<?= asset_url('assets/instrument_sim.css') ?>">
-<script type="importmap"><?= instrument_import_map(['instrument_build', 'instrument_real', 'instrument_oil', 'instrument_knob', 'instrument_cut', 'instrument_surface', 'instrument_inner', 'instrument_stickers', 'instrument_stage', 'instrument_making', 'instrument_steps', 'instrument_effects',
+<script type="importmap"><?= instrument_import_map(['instrument_build', 'instrument_real', 'instrument_oil', 'instrument_knob', 'instrument_cut', 'instrument_surface', 'instrument_inner', 'instrument_stickers', 'instrument_play', 'instrument_circuit', 'instrument_amp_view', 'instrument_amp_2203', 'instrument_sound', 'instrument_voice', 'instrument_amp', 'instrument_stage', 'instrument_xray', 'instrument_making', 'instrument_steps', 'instrument_effects',
     ...array_map(static fn (string $path): string => basename($path, '.js'), glob(__DIR__ . '/assets/instrument_fx_*.js'))]) ?></script>
 
 <?php if (!$workshop): ?>
@@ -43,7 +43,7 @@ render_header($title, 'tools');
 </div>
 <?php endif; ?>
 
-<div class="isim" id="isim"<?= $workshop ? ' data-workshop' : '' ?><?php if ($favorites !== null): ?> data-favorites="<?= h(json_encode($favorites)) ?>"<?php endif; ?><?php if ($stickers !== null): ?> data-stickers="<?= h(json_encode($stickers)) ?>" data-sticker-max="<?= INSTRUMENT_STICKER_MAX ?>"<?php endif; ?>>
+<div class="isim" id="isim" data-voice="<?= asset_url('assets/instrument_voice.js') ?>" data-amps="<?= asset_url('assets/instrument_amp.js') ?>"<?= $workshop ? ' data-workshop' : '' ?><?php if ($favorites !== null): ?> data-favorites="<?= h(json_encode($favorites)) ?>"<?php endif; ?><?php if ($stickers !== null): ?> data-stickers="<?= h(json_encode($stickers)) ?>" data-sticker-max="<?= INSTRUMENT_STICKER_MAX ?>"<?php endif; ?>>
     <div class="isim-slot" data-slot><?php /* スマホで小窓にしている間、元の場所の高さを保つ */ ?>
     <div class="isim-stage" data-stage tabindex="0" role="group" aria-label="3Dプレビュー">
         <button type="button" class="icon-btn isim-stage__fold" data-act="fold" aria-expanded="true" aria-label="プレビューをたたむ" title="プレビューをたたむ"><?= icon('keyboard_arrow_up') ?></button>
@@ -52,12 +52,14 @@ render_header($title, 'tools');
         <div class="isim-stage__looks" data-looks>
             <button type="button" class="icon-btn is-active" data-look="gloss" aria-pressed="true" aria-label="光沢" title="光沢"><?= icon('flare') ?></button>
             <button type="button" class="icon-btn is-active" data-look="light" aria-pressed="true" aria-label="照明" title="照明"><?= icon('lightbulb') ?></button>
+            <button type="button" class="icon-btn" data-act="xray" aria-pressed="false" aria-label="中の配線" title="中の配線" hidden><?= icon('cable') ?></button>
             <button type="button" class="icon-btn isim-sound" data-act="sound" aria-pressed="true" aria-label="効果音" title="効果音"><?= icon('volume_up') ?></button>
         </div>
         <div class="isim-stage__tools">
             <?php if ($favorites !== null): ?>
             <button type="button" class="icon-btn isim-fav" data-act="favorite" aria-pressed="false" aria-label="お気に入り" title="お気に入り"><?= icon('favorite') ?></button>
             <?php endif; ?>
+            <button type="button" class="icon-btn" data-act="play" aria-label="音を鳴らす" title="音を鳴らす"><?= icon('music_note') ?></button>
             <button type="button" class="icon-btn" data-act="zoom-out" aria-label="縮小" title="縮小"><?= icon('zoom_out') ?></button>
             <button type="button" class="icon-btn" data-act="zoom-in" aria-label="拡大" title="拡大"><?= icon('zoom_in') ?></button>
             <button type="button" class="icon-btn" data-act="random" aria-label="おまかせ" title="おまかせ"><?= icon('shuffle') ?></button>

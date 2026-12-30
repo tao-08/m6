@@ -39,6 +39,7 @@ return [
     'bookmark_add',
     'box',
     'build',
+    'cable',
     'calculate',
     'calendar_today',
     'call',

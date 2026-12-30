@@ -42,8 +42,8 @@ const STEPS = [
   { id: 'peg', name: 'ペグ', adds: ['peg'] },
   { id: 'join', name: 'ネック取り付け', adds: ['bolt'] },
   { id: 'wiring', name: '電装', adds: ['pickup', 'pot', 'switch', 'jack', 'shaft', 'coil', 'wire'] },
-  { id: 'cover', name: 'ピックガード', adds: ['guard', 'moat', 'lid'] },
-  { id: 'mount', name: 'ピックガード取り付け', adds: ['moat', 'lid'] }, // 電装を板に組む形だけ（order）
+  { id: 'cover', name: 'ピックガード', adds: ['guard', 'screw', 'moat', 'lid'] },
+  { id: 'mount', name: 'ピックガード取り付け', adds: ['screw', 'moat', 'lid'] }, // 電装を板に組む形だけ（order）
   { id: 'bridge', name: 'ブリッジ', adds: ['bridge'] },
   { id: 'knob', name: 'ノブ', adds: ['knob', 'tip'] },
   { id: 'pin', name: 'ストラップピン', adds: ['pin'] },
@@ -82,7 +82,7 @@ const BOLTED = { gt: BOLT_ON.gt, ba: [...BOLT_ON.ba, 6] }; // TRBX は板を使�
 
 /** 項目を変えたときに付け直す部品。ここに無い項目は色や木目なので、吹き付けて変える */
 const PART_OF = {
-  Guard: ['guard'], Rest: ['guard'], Lid: ['lid'], PuF: ['pickup'], PuC: ['pickup'], PuR: ['pickup'], PuRing: ['pickup'], Fence: ['pickup'], Arm: ['bridge'], Bridge: ['bridge'], Pin: ['pin'], Plate: ['bolt'], String: ['string'],
+  Guard: ['guard', 'screw'], Rest: ['guard', 'screw'], Lid: ['lid'], PuF: ['pickup'], PuC: ['pickup'], PuR: ['pickup'], PuRing: ['pickup'], Fence: ['pickup'], Arm: ['bridge'], Bridge: ['bridge'], Pin: ['pin'], Plate: ['bolt'], String: ['string'],
   Bind: ['bind'], Nut: ['nut'], Peg: ['peg'], PegButton: ['peg'], Knob: ['knob', 'shaft'], Tip: ['tip'], Wrap: ['string'],
 };
 
@@ -226,6 +226,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       const { show, cavity } = stateAt(order()[stepIndex('cover') - 1], false);
       const names = loaded(id);
       group.push({ names, view: viewOf(id), show, cavity, load: 'rest' }, { names, view: viewOf(id), show, cavity, load: 'board', together: true });
+      push(['screw'], viewOf(id), cavity, ['moat']); // 載せた板をネジで留める
       if (rear) push(['lid'], viewOf(id, true), cavity, ['moat']);
       if (rear) push([], viewOf(id), cavity, ['moat']);
     } else if (id === 'mount') {
@@ -237,6 +238,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       push(boards, viewOf(id, rear), cavity);
     } else if (id === 'cover') {
       if (sim.groups.hasGuard()) push(['guard'], viewOf(id), held.cavity, ['moat']); // ピックアップの周りの溝は飛ばさない
+      push(['screw'], viewOf(id), held.cavity, ['moat']);
       if (rear) push(['lid'], viewOf(id, true), held.cavity, ['moat']);
       if (rear && sim.groups.hasGuard()) push([], viewOf(id), held.cavity, ['moat']); // 表に戻る
     } else if (id === 'join') { // 仕上げたネックをまとめて差し込む。ボルトの形は、裏からボルトで留める

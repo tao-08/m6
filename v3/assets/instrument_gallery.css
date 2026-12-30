@@ -10,6 +10,10 @@
 .igal__memo { text-align: center; white-space: pre-line; overflow-wrap: anywhere; }
 .igal__memo:empty, .igal-row__memo:empty { display: none; }
 .igal__state .icon { font-size: 16px; }
+.igal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(140px, 30%), 1fr)); gap: 12px 6px; margin: 0 0 18px; padding: 12px; list-style: none; }
+.igal-grid .igal__open { border-radius: var(--r-md); }
+.igal-grid .igal__open:hover { background: var(--surface-2); }
+.igal[hidden] { display: none; }
 .igal-list { display: grid; gap: 8px; margin-top: 12px; }
 .igal-fold { padding: 0; }
 .igal-fold summary { padding: 12px 16px; font-weight: 800; cursor: pointer; }
@@ -23,15 +27,23 @@
 .igal-row__memo { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .igal-view__stage { position: relative; height: 62svh; max-height: 560px; border-radius: var(--r-lg); background: var(--surface-2); overflow: hidden; touch-action: none; cursor: grab; }
 .modal:has(.isim-memo) .igal-view__stage:not(.is-full) { height: 42svh; } /* メモと編集ボタンまで1画面に入れる */
+/* 演奏中は 3D を小さくして、指板とコードまで1画面に入れる */
+.modal.is-playing .igal-view__stage:not(.is-full) { height: 26svh; }
+.modal.is-playing :is(.igal-view__memo, .isim-memo) { display: none; }
+.igal-view__play { margin-top: 12px; }
+[data-view-play][hidden] { display: none; }
 .igal-view__stage:active { cursor: grabbing; }
 .igal-view__stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .igal-view__stage .igal-view__full { position: absolute; right: 10px; top: 10px; z-index: 1; width: 44px; height: 44px; background: var(--surface); }
 .igal-view__stage .igal-view__reset { position: absolute; right: 10px; top: 60px; z-index: 1; width: 44px; height: 44px; background: var(--surface); }
-.igal-view__stage .igal-view__reset[hidden] { display: none; }
+.igal-view__stage .igal-view__xray { position: absolute; left: 10px; top: 10px; z-index: 1; width: 44px; height: 44px; background: var(--surface); }
+.igal-view__stage .igal-view__xray.is-active { background: var(--accent); color: var(--on-accent); }
+.igal-view__stage .icon-btn[hidden] { display: none; }
 .igal-view__looks { display: none; position: absolute; left: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 1; gap: 6px; }
 .igal-view__looks .icon-btn { width: 44px; height: 44px; background: var(--surface); }
 .igal-view__stage.is-full { position: fixed; inset: 0; z-index: 2000; width: 100%; height: 100%; max-height: none; border-radius: 0; }
 .igal-view__stage.is-full .igal-view__full { top: calc(60px + env(safe-area-inset-top)); }
+.igal-view__stage.is-full .igal-view__xray { top: calc(60px + env(safe-area-inset-top)); }
 .igal-view__stage.is-full .igal-view__reset { top: calc(110px + env(safe-area-inset-top)); }
 .is-full .igal-view__looks { display: grid; }
 .igal-view__memo { margin: 8px 0 0; text-align: center; white-space: pre-line; overflow-wrap: anywhere; }
