@@ -3,12 +3,12 @@ const assert = require('assert');
 const { LINES, LINE, create, step, limitAt, ahead, act } = require('../assets/train.js');
 
 // 手本の運転: 制限より少し下を保ち、減速度に合わせて止める
-function drive({ brakeAt = 0.6, ease = true, LINE = LINES[0].legs[0] } = {}) {
-  const s = create(0, LINE);
+function drive({ brakeAt = 0.6, ease = true, leg = LINE } = {}) {
+  const s = create(0, leg);
   while (!s.done && s.t < 600) {
-    const left = LINE.stop - s.pos;
+    const left = leg.stop - s.pos;
     // 先の制限に間に合う速さ（km/h）
-    const limit = Math.min(limitAt(s.pos, LINE), ...LINE.limits.filter(([from]) => from > s.pos).map(([from, v]) => Math.sqrt((v / 3.6) ** 2 + 0.8 * (from - s.pos)) * 3.6)) - 3;
+    const limit = Math.min(limitAt(s.pos, leg), ...leg.limits.filter(([from]) => from > s.pos).map(([from, v]) => Math.sqrt((v / 3.6) ** 2 + 0.8 * (from - s.pos)) * 3.6)) - 3;
     const need = s.v * s.v / (2 * Math.max(0.3, left - s.v * 0.4)); // 要る減速度
     if (need > brakeAt || left < 30) s.notch = -Math.max(1, Math.min(8, Math.round(need / 0.14)));
     else if (s.v * 3.6 > limit + 1) s.notch = -6;
@@ -23,7 +23,7 @@ function drive({ brakeAt = 0.6, ease = true, LINE = LINES[0].legs[0] } = {}) {
 const good = drive();
 LINES.forEach((l) => l.legs.forEach((leg, i) => {
   if (i) assert.strictEqual(leg.start, l.legs[i - 1].stop, '区間がつながっている');
-  const r = drive({ LINE: leg });
+  const r = drive({ leg });
   console.log(leg.to, JSON.stringify(r));
   assert(r && !r.overrun && Math.abs(r.error) < 3 && Math.abs(r.late) < 12 && r.penalty === 0 && r.total >= 700, `${leg.to} に手本の運転で到着できる`);
 }));
@@ -53,7 +53,7 @@ assert.strictEqual(door.pos, 0);
 assert.strictEqual(door.bonus, -20);
 
 // 客扱いで停まっている間は、時間も位置も進まない
-const rest = create(20, LINES[0].legs[1]);
+const rest = create(20, LINES[0].legs[LINES[0].legs.indexOf(LINE) + 1]);
 for (let i = 0; i < 19 * 50; i++) step(rest, 0.02);
 assert(rest.door > 0 && rest.t === 0 && rest.pos === 3700 && rest.life === 100);
 
