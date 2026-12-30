@@ -23,9 +23,9 @@
     "cheek": [0, 5, 0],
     "top": [0, 27, 0], "topColor": [0, 11, 5], "bottom": [0, 12, 0], "bottomColor": [0, 11, 4], "shoe": [0, 7, 0], "shoeColor": [0, 11, 0], "hat": [0, 7, 0], "hatColor": [0, 12, 3],
     "like1": [0, 19, 0], "like2": [0, 19, 0], "like3": [0, 19, 0],
-    "gtShape": [0, 13, 0], "gtColor": [0, 38, 3], "gtBack": [0, 39, 0], "gtGuard": [0, 3, 2], "gtGuardColor": [0, 19, 2], "gtNeck": [0, 8, 0], "gtHead": [0, 10, 0], "gtWood": [0, 11, 0],
+    "gtShape": [0, 13, 0], "gtColor": [0, 38, 3], "gtBack": [0, 39, 0], "gtGuard": [0, 5, 2], "gtGuardColor": [0, 19, 2], "gtNeck": [0, 8, 0], "gtHead": [0, 10, 0], "gtWood": [0, 11, 0],
     "gtGrain": [0, 13, 0], "gtGrainDepth": [0, 2, 1], "gtGrainBody": [0, 1, 1], "gtGrainHead": [0, 1, 0], "gtMetallic": [0, 1, 0], "gtAge": [0, 5, 0], "gtArm": [0, 11, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 3, 0], "gtBind": [0, 49, 0], "gtBindBody": [0, 1, 1], "gtBindHead": [0, 1, 0], "gtInlay": [0, 7, 1], "gtInlayColor": [0, 5, 0], "gtFHole": [0, 1, 0], "gtPuF": [0, 6, 0], "gtPuC": [0, 6, 0], "gtPuR": [0, 6, 0], "gtPuColor": [0, 6, 0], "gtPuRing": [0, 7, 0],
-    "baShape": [0, 7, 0], "baColor": [0, 38, 4], "baGuard": [0, 3, 2], "baGuardColor": [0, 19, 1], "baNeck": [0, 8, 1], "baHead": [0, 10, 0], "baWood": [0, 11, 0],
+    "baShape": [0, 7, 0], "baColor": [0, 38, 4], "baGuard": [0, 5, 2], "baGuardColor": [0, 19, 1], "baNeck": [0, 8, 1], "baHead": [0, 10, 0], "baWood": [0, 11, 0],
     "baGrain": [0, 13, 0], "baGrainDepth": [0, 2, 1], "baGrainBody": [0, 1, 1], "baGrainHead": [0, 1, 0], "baMetallic": [0, 1, 0], "baAge": [0, 5, 0], "baLine": [0, 1, 0], "baMetal": [0, 3, 0], "baBind": [0, 49, 0], "baBindBody": [0, 1, 1], "baBindHead": [0, 1, 0], "baInlay": [0, 7, 1], "baInlayColor": [0, 5, 0], "baFHole": [0, 1, 0], "baPuF": [0, 6, 0], "baPuR": [0, 6, 0], "baPuColor": [0, 5, 0],
     "kbShape": [0, 2, 0], "kbColor": [0, 11, 0], "kbPanel": [0, 11, 0], "kbStand": [0, 2, 0]
   };
@@ -116,6 +116,34 @@
   const F_HOLES = { gtShape: [0, 1, 2, 5, 9, 12], baShape: [0, 1] };
   // ピックガードの大小を選べない形。値は「あり」の番号（0 は付けられない）。ほかの番号は「あり」にそろえる。lib/face.php の FACE_GUARD_ONLY と同じ
   const GUARD_ONLY = { gt: { 8: 2, 10: 2, 12: 1, 13: 0 }, ba: { 0: 2, 1: 2, 6: 0 } };
+  // 「なし・小・大」に加えて選べるピックガード（4 と 5）。テレキャスター 4 = カスタム、ドレッドノート 4 = ハミングバード・5 = ダブ、プレシジョンベース 4 = 51年型。
+  // ほかの形では「あり」にそろえる。形は face_items.js の variants、lib/face.php の FACE_GUARD_EXTRA と同じ
+  const GUARD_EXTRA = { gt: { 1: [4], 10: [4, 5] }, ba: { 0: [4] } };
+  const GUARD_LARGE = 2;
+  /** その形で選べるピックガードの番号。空なら付けられない */
+  const guardsOf = (pre, shape) => {
+    const only = GUARD_ONLY[pre][shape];
+    return only === 0 ? [] : [0, ...(only ? [only] : [1, GUARD_LARGE]), ...(GUARD_EXTRA[pre][shape] || [])];
+  };
+  /** ピックガードを、その形で選べる番号にそろえる */
+  const fitGuard = (pre, shape, guard) => (!guard || guardsOf(pre, shape).includes(guard) ? guard : GUARD_ONLY[pre][shape] ?? GUARD_LARGE);
+  // 4 と 5 のピックガードの標準の色（黒、縁のないべっ甲）。ほかは形ごとの色
+  const EXTRA_COLORS = { gt: { 1: 1, 10: 15 }, ba: { 0: 1 } };
+  const guardColorOf = (pre, shape, guard) => (GUARD_EXTRA[pre][shape]?.includes(guard) ? EXTRA_COLORS[pre][shape] : SHAPE_DEFAULTS[pre][shape].GuardColor);
+  /** 選んだ項目を、ほかの形へも引き継ぐか。4 と 5 のピックガードは形ごとの型なので引き継がない */
+  const carries = (key, value) => !(key.endsWith('Guard') && value > GUARD_LARGE);
+  /** 色が標準のままで、自分で選んでいないか */
+  const plainGuard = (p, pre, touched) => !touched.has(`${pre}GuardColor`) && p[`${pre}GuardColor`] === guardColorOf(pre, p[`${pre}Shape`], p[`${pre}Guard`]);
+  /** 項目を変えた後の next を整える。4 と 5 は形ごとに別の型なので、ほかの形へ引き継がない。標準のままの色は、型に合わせて変える */
+  const settleGuard = (next, before, changes, touched) => {
+    for (const pre of ['gt', 'ba']) {
+      const [shape, guard, color] = ['Shape', 'Guard', 'GuardColor'].map((name) => pre + name);
+      if (next[shape] !== before[shape]) {
+        if (changes[guard] === undefined && next[guard] > GUARD_LARGE) next[guard] = SHAPE_DEFAULTS[pre][next[shape]].Guard;
+      } else if (changes[guard] !== undefined && changes[color] === undefined && plainGuard(before, pre, touched)) next[color] = guardColorOf(pre, next[shape], next[guard]);
+    }
+    return next;
+  };
   // まだ描き直していない形と、やめたピックガード（3 = 斜め）。選べず、保存もできない（描き直したら、ここから外す）。lib/face.php の FACE_HIDDEN と同じ
   const BIND_HEAD_CREAM = [2, 5, 6, 7, 8, 11]; // 前に保存したヘッドだけのバインディングがクリームの gtShape。ほかは白
   const HIDDEN_SHAPES = { gtShape: [4], baShape: [3, 4, 5], gtGuard: [3], baGuard: [3] };
@@ -209,7 +237,7 @@
     // その形に付かないブリッジは、揺れるものなら形に合うアームへ、ほかは標準の固定の駒へ
     if (!BRIDGES[out.gtShape].includes(out.gtArm)) out.gtArm = out.gtArm ? armBridge(out.gtShape) : 0;
     if (out.baShape === VIOLIN) out.baLine = 0;
-    for (const pre of ['gt', 'ba']) if (out[`${pre}Guard`]) out[`${pre}Guard`] = GUARD_ONLY[pre][out[`${pre}Shape`]] ?? out[`${pre}Guard`];
+    for (const pre of ['gt', 'ba']) out[`${pre}Guard`] = fitGuard(pre, out[`${pre}Shape`], out[`${pre}Guard`]);
     if (!dyeable(out)) out.dye = 0;
     if (!out.glasses) out.lens = 0;
     if (out.glasses === RIMLESS && out.glassesColor === CLEAR) out.glassesColor = SILVER;
@@ -522,7 +550,7 @@
     return normalize(p);
   }
 
-  const FaceParts = { hasPickupRing, FIXED_RING_SHAPES, DRESSES, RIMLESS, SILVER, CLEAR, HAT_DEFAULTS, dyeable, SHORT_FRONTS, SHORT_BACKS, HAIR_STYLES, FIELDS, COLORS, INSTRUMENT_COLORS, NECK_WOODS, NECK_COLORS, BOARD_COLORS, HEAD_WOODS, WOOD_GRAINS, GRAIN_DEPTHS, SHAPE_DEFAULTS, BRIDGES, hasArm, armBridge, HIDDEN_SHAPES, BIND_COLORS, bindOf, F_HOLES, PICKUP_SHAPES, PICKUP_SHAPES_BA, GUARD_ONLY, ACOUSTIC, VIOLIN, MOODS, FACE_BOX, counts: {
+  const FaceParts = { GUARD_EXTRA, guardsOf, guardColorOf, settleGuard, carries, hasPickupRing, FIXED_RING_SHAPES, DRESSES, RIMLESS, SILVER, CLEAR, HAT_DEFAULTS, dyeable, SHORT_FRONTS, SHORT_BACKS, HAIR_STYLES, FIELDS, COLORS, INSTRUMENT_COLORS, NECK_WOODS, NECK_COLORS, BOARD_COLORS, HEAD_WOODS, WOOD_GRAINS, GRAIN_DEPTHS, SHAPE_DEFAULTS, BRIDGES, hasArm, armBridge, HIDDEN_SHAPES, BIND_COLORS, bindOf, F_HOLES, PICKUP_SHAPES, PICKUP_SHAPES_BA, GUARD_ONLY, ACOUSTIC, VIOLIN, MOODS, FACE_BOX, counts: {
     skin: SKINS.length, brow: BROW_DRAW.length, eye: EYE_DRAW.length, nose: NOSE_DRAW.length, mouth: MOUTH_DRAW.length,
   }, mix, normalize, render, random };
 

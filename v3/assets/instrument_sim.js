@@ -309,6 +309,7 @@ function optionThumb(key, val, focus) {
   if (name === 'PuColor' || name === 'PuRing') for (const n of ['PuF', 'PuC', 'PuR']) if (parts[pre + n] !== undefined) changes[pre + n] = parts[pre + n];
   // ピックガードは、選ぶ欄のほかでは外して写す（白い部品が紛れない）
   if (name !== 'Guard') changes[`${pre}Guard`] = 0;
+  else changes[`${pre}GuardColor`] = FaceParts.settleGuard({ ...parts, [key]: val }, parts, { [key]: val }, touched)[`${pre}GuardColor`];
   if (name === 'Bind') changes[`${pre}BindBody`] = 1;
   const p = FaceParts.normalize({ ...standardParts(pre, parts[`${pre}Shape`]), ...changes, [key]: val });
   return thumbImg(`option:${focus}:${JSON.stringify(Object.entries(p).filter(([k]) => k.startsWith(pre)))}`, () => closeup(pre, p, focus));
@@ -392,7 +393,8 @@ function setParts(changes, user = true) {
       if (!touched.has(pre + name)) next[pre + name] = value;
     }
   }
-  if (user) for (const k of Object.keys(changes)) touched.add(k);
+  FaceParts.settleGuard(next, parts, changes, touched);
+  if (user) for (const k of Object.keys(changes)) touched[FaceParts.carries(k, changes[k]) ? 'add' : 'delete'](k);
   parts = FaceParts.normalize(next);
   thumbHold = performance.now() + THUMB_WAIT;
   rebuildMesh();
@@ -411,10 +413,12 @@ function randomize() {
     setParts({ kbShape: pick('kbShape'), kbColor: pick('kbColor'), kbPanel: pick('kbPanel'), kbStand: pick('kbStand') });
     return;
   }
+  const shape = pick(`${pre}Shape`);
+  const guards = FaceParts.guardsOf(pre, shape);
   const changes = {
-    [`${pre}Shape`]: pick(`${pre}Shape`),
+    [`${pre}Shape`]: shape,
     [`${pre}Color`]: pick(`${pre}Color`),
-    [`${pre}Guard`]: pick(`${pre}Guard`),
+    [`${pre}Guard`]: guards[Math.floor(Math.random() * guards.length)] ?? 0,
     [`${pre}GuardColor`]: pick(`${pre}GuardColor`),
     [`${pre}Neck`]: pick(`${pre}Neck`),
     [`${pre}Head`]: pick(`${pre}Head`),
@@ -863,7 +867,7 @@ function optionGroup(title, key, names, focus, order = null) {
 function shapeGroup(title, key) {
   const group = thumbGroup(title, key, SHAPE_NAMES[instrument], (i) => shapeThumb(instrument, i));
   group.classList.add('isim-shapes');
-  const { names, models } = guardChoices(instrument, parts[key]);
+  const { names, models } = guardChoices(FaceParts, instrument, parts[key]);
   const selected = group.querySelector('.isim-thumb[aria-pressed="true"]');
   if (models && selected) selected.after(variantButtons(names, models, parts[key]));
   return group;
@@ -1043,12 +1047,10 @@ function partSections(pre) {
     ['Line', 'ライン'],
     ['FHole', 'f字孔'],
   ].filter(([name]) => allowed(pre + name)).map(([name, label]) => partToggle(pre + name, label));
-  const guard = guardChoices(pre, parts[`${pre}Shape`]);
-  const only = FaceParts.GUARD_ONLY[pre][parts[`${pre}Shape`]]; // 大小を選べない形の「あり」の番号。0 は付けられないので欄を出さない
-  const guardNames = only ? Array.from({ length: 3 }, (_, i) => (i === 0 ? 'なし' : i === only ? 'あり' : '')) : guard.names;
+  const guard = guardChoices(FaceParts, pre, parts[`${pre}Shape`]);
   return [
-    ...(only === 0 ? [] : [
-      optionGroup('ピックガード', `${pre}Guard`, guardNames, ['body', 0.48], only ? null : guard.order),
+    ...(!guard.order.length ? [] : [
+      optionGroup('ピックガード', `${pre}Guard`, guard.names, ['body', 0.48], guard.order),
       swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),
     ]),
     swatchGroup('パーツの色', `${pre}Metal`, METALS.map((m) => m[0]), METALS.map((m) => m[1])),

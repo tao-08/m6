@@ -20,6 +20,27 @@ test('整数でない値と範囲の外は初期値にし、知らないキー�
   assert.deepStrictEqual([p.eye, p.mouth, p.skin, p.x, p.like1], [0, 0, 1, undefined, 16]);
 });
 
+test('ピックガードは、その形で選べる番号にそろえる（tests/face.php と同じ表）', () => {
+  for (const [pre, rows] of Object.entries(require('./face_guards.json'))) {
+    for (const [shape, row] of Object.entries(rows)) {
+      const got = range(6, 0).map((v) => Parts.normalize({ [`${pre}Shape`]: Number(shape), [`${pre}Guard`]: v })[`${pre}Guard`]).join('');
+      assert.strictEqual(got, row, `${pre}Shape ${shape}`);
+      for (const v of Parts.guardsOf(pre, Number(shape))) assert.strictEqual(Number(row[v]), v); // 選べる番号は変わらない
+    }
+  }
+});
+
+test('追加のピックガードはほかの形へ引き継がず、標準の色は型に合わせて変わる', () => {
+  const none = new Set();
+  const start = Parts.normalize({ gtShape: 10, gtGuard: 2, gtGuardColor: 12 });
+  const pick = (before, changes, touched = none) => Parts.settleGuard({ ...before, ...changes }, before, changes, touched);
+  const bird = pick(start, { gtGuard: 4 });
+  assert.deepStrictEqual([bird.gtGuardColor, pick(bird, { gtGuard: 2 }).gtGuardColor], [15, 12]);
+  assert.strictEqual(pick(bird, { gtShape: 1 }).gtGuard, Parts.SHAPE_DEFAULTS.gt[1].Guard);
+  assert.strictEqual(pick({ ...start, gtGuardColor: 3 }, { gtGuard: 4 }).gtGuardColor, 3);
+  assert.strictEqual(pick(start, { gtGuard: 4 }, new Set(['gtGuardColor'])).gtGuardColor, 12);
+});
+
 test('おまかせはいつも範囲の中', () => {
   let seed = 7;
   const rand = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
