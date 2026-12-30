@@ -137,7 +137,7 @@ export const INSTRUMENT_BURST_SWATCHES = {
   36: 'radial-gradient(circle, #f99f23 0% 26%, #ea8c16 48%, #d37317 59%, #a85312 68%, #6a2708 75%, #391005 82%, #130705 89%, #0d0706 100%)', // 2トーンサンバースト
   37: 'radial-gradient(circle, #f0b256 0% 30%, #de8c48 62%, #c06c48 100%)', // フェイデッドバースト
   12: 'radial-gradient(circle, #b3182a 0% 32%, #7a0d18 68%, #34070d 100%)', // 深紅
-  15: 'radial-gradient(circle, #ffc43e 0% 38%, #ffa835 56%, #f7702d 69%, #de4327 79%, #c2271b 86%, #aa1515 93%, #6e0a0a 100%)', // 赤のバースト
+  15: 'radial-gradient(circle, #ffc43e 0% 38%, #ffa835 56%, #f7702d 69%, #de4327 79%, #c2271b 86%, #aa1515 93%, #a81515 100%)', // 赤のバースト
   39: 'radial-gradient(circle, #ffdcaa 0% 18%, #ff7f45 50%, #f4482a 70%, #c3141a 100%)', // ファイヤーグロー
   40: 'radial-gradient(circle, #2f92dc 0% 18%, #1a6fc4 34%, #12458f 52%, #0e2350 68%, #0a0f1e 84%, #07090f 100%)', // ブルーバースト
   41: 'radial-gradient(circle, #2c4ad6 0% 24%, #2236b4 40%, #16247a 58%, #0b1130 80%, #05060d 100%)', // コバルトバースト
