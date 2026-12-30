@@ -10,6 +10,9 @@
  *    jackpot … バンパーと射的で育ち、マルチボール中に光る道で受け取る。4 本そろえるとスーパージャックポット
  *    hurry   … 射的に 3 回当てると始まる。減っていく点をチケット売り場で受け取る
  *    stars   … 床の星を 5 つ踏むと、点・電力の満タン・ボールセーブ
+ *    道      … 左の周回 = ボーナス倍率 +1、右の周回 = ジャックポット +25,000、左の坂 = 乗るたびに点が増え、内レーンへ戻る、右の坂 = チケット売り場へ
+ *              内レーンを通ると、8 秒の間は次に通した道の効果が 2 倍
+ *    外レーン… 左はキックバック（SHOW で復活）、右は打ち直し（POWER の的 3 枚で点く）
  *    LUCK    … 的を 4 枚そろえると、次のミラーハウスで抽選
  *    frenzy  … 提灯を 4 つそろえると花火タイム。20 秒間、部品に当てた点が 3 倍
  *    bonus   … 球を落としたときに bonus × bonusX
@@ -26,6 +29,7 @@ const COMBO_SEC = 5;
 const FIELD_SEC = 30;
 const SAVE_SEC = 12;
 const FRENZY_SEC = 20;
+const BOOST_SEC = 8;
 const SCORE_MAX = 2000000000; // lib/pinball.php の PINBALL_MAX_SCORE と同じ
 export const BALLS = 3;
 export const POWER_MAX = 100;
@@ -110,6 +114,10 @@ export class Game {
     this.totalFixed = 0;
     this.lap = 0;
     this.kickback = true;
+    this.relaunch = false;  // 右の外レーンに落ちたら打ち直せる
+    this.cellsHit = [false, false, false];
+    this.boost = 0;         // 次の道の効果が 2 倍になる残り秒数
+    this.rides = 0;         // 左の坂に乗った回数
     this.saveLeft = 0;
     this.saveArmed = true;
     this.skill = 0;         // 打ち出しで狙うレーン（-1 = 終わった）
@@ -183,6 +191,7 @@ export class Game {
     } else {
       this.add(3000, x, y);
     }
+    this.laneGain(key, x, y);
     if (this.multi && this.multi.lit[key]) {
       this.multi.lit[key] = false;
       const n = this.add(this.jackpot * (this.parade > 0 ? 2 : 1), x, y, 'JACKPOT');
@@ -195,6 +204,28 @@ export class Game {
     if (key === 'rampL' || key === 'rampR') this.progress('coaster');
     else this.progress('gokart');
     if (this.mission && this.mission.key === 'wheel' && WHEEL_ORDER[this.mission.count % 4] === key) this.progress('wheel');
+  }
+
+  /** 道ごとの効果 */
+  laneGain(key, x, y) {
+    const k = this.boost > 0 ? 2 : 1;
+    this.boost = 0;
+    let name = '';
+    if (key === 'orbitL') {
+      this.bonusX = Math.min(9, this.bonusX + k);
+      name = `ボーナス ×${this.bonusX}`;
+    } else if (key === 'orbitR') {
+      this.jackpot = Math.min(JACKPOT_MAX, this.jackpot + 25000 * k);
+      name = `ジャックポット +${k * 25},000`;
+    } else if (key === 'rampL') {
+      this.rides++;
+      this.add(10000 * Math.min(5, this.rides) * k, x, y, `COASTER ${this.rides}`);
+      name = `コースター ${this.rides}`;
+    } else {
+      this.charge(50 * k);
+      name = 'チケット売り場へ';
+    }
+    this.emit('gain', { key, name, double: k === 2 });
   }
 
   startMission() {
@@ -349,7 +380,12 @@ export class Game {
       this.hurry = 0;
       this.emit('hurryGet', { n });
     }
-    if (!this.startMission()) this.add(5000, L.BOOTH.x, L.BOOTH.y);
+    if (this.startMission()) return;
+    this.add(5000, L.BOOTH.x, L.BOOTH.y);
+    if (this.mission) {
+      this.charge(50);
+      this.emit('charge', {});
+    }
   }
 
   /* ---------- 時間を 1 つ進める ---------- */
@@ -411,6 +447,7 @@ export class Game {
       this.emit('hurryEnd', {});
     }
     this.frenzy = Math.max(0, this.frenzy - dt);
+    this.boost = Math.max(0, this.boost - dt);
     if (this.parade > 0 && (this.parade -= dt) <= 0) this.endParade();
     if (this.mission && (this.power -= POWER_DRAIN * dt) <= 0) {
       this.emit('fail', { name: this.mission.name });
@@ -524,6 +561,11 @@ export class Game {
     }
     if (b.s >= r.length) {
       const [x, y, z] = r.pts[r.pts.length - 1];
+      if (r.key === 'rampR') { // 売り場の穴に直接入る
+        this.emit('railEnd', {});
+        this.capture(b, 'booth', L.BOOTH);
+        return;
+      }
       Object.assign(b, { mode: 'field', x, y, z, vx: 0, vy: 260, rail: null });
       b.px = x;
       b.py = y;
@@ -594,7 +636,10 @@ export class Game {
         const outer = r.key.startsWith('out');
         this.add(outer ? 5000 : 1000, r.x, r.y);
         this.bonus += 200;
-        if (!outer) this.charge(6);
+        if (!outer) {
+          this.charge(6);
+          this.boost = BOOST_SEC;
+        }
         this.emit('roll', { key: r.key });
       }
     }
@@ -602,6 +647,12 @@ export class Game {
       this.kickback = false;
       Object.assign(b, { x: L.KICKBACK.x, y: L.KICKBACK.y, vx: 0, vy: -1500 });
       this.emit('kickback', {});
+    }
+    if (b.x > 420 && b.x < 456 && b.y > L.KICKBACK.y && b.vy > 0 && this.relaunch) {
+      this.relaunch = false;
+      Object.assign(b, this.at(L.PLUNGER.x, L.PLUNGER.y), { mode: 'plunger' });
+      this.emit('relaunch', {});
+      return;
     }
     this.hole(b, 'booth', L.BOOTH);
     this.hole(b, 'haunt', L.HAUNT);
@@ -611,8 +662,12 @@ export class Game {
   hole(b, key, h) {
     if (b.mode !== 'field' || this.cool[key] > 0 || Math.abs(b.y - h.y) > h.r) return;
     if (Math.hypot(b.x - h.x, b.y - h.y) > h.r || Math.hypot(b.vx, b.vy) > 1500) return;
+    this.capture(b, key, h);
+  }
+
+  capture(b, key, h) {
     const mirror = key in L.MIRRORS;
-    Object.assign(b, this.at(h.x, h.y), { mode: 'held', hole: key, held: mirror ? 0.6 : 1.2 });
+    Object.assign(b, this.at(h.x, h.y), { mode: 'held', hole: key, held: mirror ? 0.6 : 1.2, rail: null });
     this.skill = -1;
     this.bonus += 300;
     this.emit('hole', { key });
@@ -640,6 +695,13 @@ export class Game {
     this.charge(15);
     this.emit('cell', { i });
     this.progress('plant');
+    this.cellsHit[i] = true;
+    if (this.cellsHit.every(Boolean)) {
+      this.cellsHit = [false, false, false];
+      this.add(10000, 400, 530, 'POWER');
+      if (!this.relaunch) this.emit('relaunchLit', {});
+      this.relaunch = true;
+    }
     this.progress('gallery');
   }
 
@@ -786,7 +848,7 @@ export class Game {
       this.ballNo++;
     }
     // 次の球: 任務の進み・お化け・ジャックポットは残し、倍率は戻す
-    Object.assign(this, { bonus: 0, bonusX: 1, fieldX: 1, fieldLeft: 0, combo: 0, comboLeft: 0, hurry: 0, frenzy: 0, kickback: true, saveArmed: true,
+    Object.assign(this, { bonus: 0, bonusX: 1, fieldX: 1, fieldLeft: 0, combo: 0, comboLeft: 0, hurry: 0, frenzy: 0, boost: 0, rides: 0, kickback: true, saveArmed: true,
       bumperLv: Math.max(0, this.bumperLv - 1), lanes: [false, false, false] });
     if (this.mission) this.power = Math.max(this.power, 50);
     this.serve();

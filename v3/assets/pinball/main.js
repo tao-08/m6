@@ -111,6 +111,10 @@ function handle(e) {
     case 'step': if (e.count < e.goal && e.goal < 10) say(`あと ${e.goal - e.count}`, '', 0.9, 1); break;
     case 'complete': say(`${e.name} 復旧`, `${fmt(e.n)}  ${e.rank}`, 2.8, 4); break;
     case 'fail': say('停電', `${e.name} 失敗`, 2.4, 4); break;
+    case 'gain': say(e.name, e.double ? '2倍' : '', 1.4, 2); break;
+    case 'charge': say('電力 +50', '', 1.2, 2); break;
+    case 'relaunchLit': say('RETRY 点灯', '', 1.2, 2); break;
+    case 'relaunch': say('RETRY', '', 1.2, 3); break;
     case 'field': say(`得点 ×${e.x}`, '', 1.5, 2); break;
     case 'lanes': say('バンパー強化', `ボーナス ×${e.x}`, 1.6, 2); break;
     case 'mystery': say(e.name, `お化け ${e.haunt}/3`, 2, 2); break;

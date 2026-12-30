@@ -24,7 +24,7 @@ for (let k = 0; k < 6; k++) {
   assert.strictEqual(g.score % 10, 0);
 }
 
-// 坂: 速い球は登りきって反対の内レーンへ、遅い球は入口へ戻る
+// 坂: 速い球は登りきり、左は内レーン、右は売り場の穴へ。遅い球は入口へ戻る
 for (const r of L.rails) {
   const g = new Game(rng);
   const x = (r.x1 + r.x2) / 2;
@@ -32,10 +32,35 @@ for (const r of L.rails) {
   run(g, 4, () => {});
   assert.strictEqual(seen(g, 'shot').filter((e) => e.key === r.key).length, 1, r.key);
   assert.strictEqual(seen(g, 'railEnd').length, 1, r.key);
+  if (r.key === 'rampR') assert.strictEqual(seen(g, 'mission').length, 1, '右の坂で任務が始まる');
+  else assert(seen(g, 'roll').some((e) => e.key === 'inL'), '左の坂から内レーンへ戻る');
   const h = new Game(rng);
   field(h, x, 420, 0, -420);
   run(h, 1.5);
   assert.strictEqual(seen(h, 'shot').length, 0);
+}
+
+// 周回の効果。内レーンを通った直後は 2 倍
+{
+  const g = new Game(rng);
+  g.shot('orbitL', 0, 0);
+  assert.strictEqual(g.bonusX, 2);
+  g.boost = 5;
+  g.shot('orbitL', 0, 0);
+  assert.strictEqual(g.bonusX, 4);
+  const before = g.jackpot;
+  g.shot('orbitR', 0, 0);
+  assert.strictEqual(g.jackpot, before + 25000);
+}
+
+// 右の外レーン: POWER の 3 枚で点き、落ちた球を打ち直せる
+{
+  const g = new Game(rng);
+  for (let i = 0; i < 3; i++) g.hitCell(i);
+  assert(g.relaunch);
+  field(g, 438, 880, 0, 200);
+  run(g, 0.3);
+  assert(g.waiting && !g.relaunch);
 }
 
 // 任務: すべて成功させるとパレード（マルチボール）になり、終わると次の周へ

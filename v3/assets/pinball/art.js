@@ -149,6 +149,14 @@ export function floor() {
   // 部品の名前
   label(g, 'SHOW', 62, 527, 15, '#ffd34d', -Math.PI / 2);
   label(g, '⚡POWER', 412, 530, 14, '#8dff7a', Math.PI / 2);
+  // 道の効果
+  label(g, 'BONUS', 84, 440, 10, '#7df3ff');
+  label(g, 'JACKPOT', 431, 432, 8.5, '#7df3ff');
+  label(g, 'COASTER', 128, 412, 8.5, '#ffb0a0');
+  label(g, 'TICKET', 340, 412, 10, '#a8ffcf');
+  for (const x of [66, 402]) label(g, '×2', x, 724, 13, '#8dff7a');
+  label(g, 'KICK', 30, 812, 10, '#ff9a9a');
+  label(g, 'RETRY', 438, 812, 9, '#ffcf5a');
   label(g, 'HURRY', 82, 392, 11, '#ffb0d0');
   label(g, 'GHOST', 383, 392, 11, '#d6b3ff');
   [...'LUCK'].forEach((s, i) => {

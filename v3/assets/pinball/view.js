@@ -211,7 +211,8 @@ export function createView(canvas) {
     // 支柱（盤面のじゃまにならない壁ぎわだけ）
     const poles = [];
     for (let i = 40; i < pts.length - 6; i += 9) {
-      if (r.pts[i][0] < 60 || r.pts[i][0] > 412) poles.push(rod(new THREE.Vector3(pts[i].x, 0, pts[i].z), pts[i], 1.4, 6));
+      const [x, y] = r.pts[i];
+      if (x < 60 || (y < 75 && x > 320)) poles.push(rod(new THREE.Vector3(pts[i].x, 0, pts[i].z), pts[i], 1.4, 6));
     }
     add(merge(poles), chrome, false);
     // 登りの板（透ける樹脂）
@@ -438,12 +439,13 @@ export function createView(canvas) {
   /* ---------- ランプと光 ---------- */
   const lamps = [];
   const lamp = (x, y, r, color, on, z = 0.8) => lamps.push({ x, y, r, color: new THREE.Color(color), on, z, now: 0 });
+  const on = (g, key) => g.mission !== null && g.mission.key === key; // その任務で狙う部品は点滅させる
   const blink = (t, speed = 7) => (Math.sin(t * speed) > 0 ? 1 : 0.12);
   L.LANES.forEach((l, i) => lamp(l.x, l.y, 9, '#ffe27a', (g, t) => (g.lanes[i] ? 1 : g.skill === i && g.waiting ? blink(t, 10) : 0)));
   const arrowRow = (key, x0, y0, x1, y1, color) => {
     for (let i = 0; i < 4; i++) {
       const k = i / 3;
-      lamp(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, 8 - i, color, (g, t) => (g.laneShots[key] ? (Math.floor(t * 9) % 4 === i ? 1 : 0.35) : g.comboLeft > 0 ? 0.3 * blink(t, 12) : 0.08));
+      lamp(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, 8 - i, color, (g, t) => (g.laneShots[key] ? (Math.floor(t * 9) % 4 === i ? 1 : 0.35) : g.boost > 0 ? 0.8 * blink(t, 12) : g.comboLeft > 0 ? 0.3 * blink(t, 12) : 0.08));
     }
   };
   arrowRow('orbitL', 46, 462, 36, 408, '#4de3ff');
@@ -456,9 +458,8 @@ export function createView(canvas) {
   });
   [2, 3, 4, 5].forEach((n, i) => lamp(162 + i * 48, 782, 15, '#ff5ae0', (g, t) => (g.fieldX >= n ? (g.fieldX === n && g.fieldLeft < 6 ? blink(t) : 0.9) : 0)));
   L.DROPS.forEach((d, i) => lamp(76, (d.y1 + d.y2) / 2, 7, '#ff9d1c', (g) => (g.drops[i] ? 0.12 : 1)));
-  L.CELLS.forEach((d, i) => lamp(396, (d.y1 + d.y2) / 2, 7, '#8dff7a', (g, t) => (g.mission ? (g.power < 35 ? blink(t, 12) : 0.6) : 0.15)));
+  L.CELLS.forEach((d, i) => lamp(396, (d.y1 + d.y2) / 2, 7, '#8dff7a', (g, t) => (on(g, 'plant') || (g.mission && g.power < 35) ? blink(t, 12) : g.cellsHit[i] ? 1 : 0.12)));
   L.STARS.forEach((s, i) => lamp(s.x, s.y, 13, '#ffe27a', (g, t) => (g.stars[i] ? 1 : 0.06 + 0.06 * Math.sin(t * 3 + i))));
-  const on = (g, key) => g.mission !== null && g.mission.key === key; // その任務で狙う部品は点滅させる
   L.TARGETS.forEach((d, i) => {
     const [x, y] = i < 4 ? art.LUCK_AT[i] : art.LANTERN_AT[i - 4];
     const key = i < 4 ? 'lottery' : 'fireworks';
@@ -472,9 +473,9 @@ export function createView(canvas) {
     lamp(L.MID, 512 - i * 26, 8 - i, '#ffd34d', (g, t) => (g.hurry > 0 || (!g.mission && !g.parade) ? (Math.floor(t * 7) % 4 === i ? 1 : 0.25) : 0.05));
   }
   lamp(30, 836, 10, '#ff2020', (g) => (g.kickback ? 1 : 0.05));
-  lamp(438, 836, 10, '#c98a10', () => 0.25);
-  lamp(66, 745, 8, '#8dff7a', (g) => (g.mission ? 0.8 : 0.2));
-  lamp(402, 745, 8, '#8dff7a', (g) => (g.mission ? 0.8 : 0.2));
+  lamp(438, 836, 10, '#ffb52e', (g) => (g.relaunch ? 1 : 0.05));
+  lamp(66, 745, 8, '#8dff7a', (g, t) => (g.boost > 0 ? blink(t, 12) : 0.2));
+  lamp(402, 745, 8, '#8dff7a', (g, t) => (g.boost > 0 ? blink(t, 12) : 0.2));
   lamp(L.BOOTH.x, L.BOOTH.y, 30, '#ffd34d', (g, t) => (g.hurry > 0 ? blink(t, 14) : !g.mission && !g.parade ? 0.45 + 0.35 * Math.sin(t * 5) : 0));
   lamp(L.HAUNT.x, L.HAUNT.y, 30, '#b04dff', (g, t) => (g.multi ? (g.multi.super ? blink(t, 14) : 0) : 0.3));
   for (let i = 0; i < 3; i++) lamp(369 + i * 14, 412, 5, '#d6b3ff', (g) => (g.haunt > i ? 1 : 0.1));
@@ -745,6 +746,7 @@ export function createView(canvas) {
       case 'wish': fireworks(5); break;
       case 'lane': flash(L.LANES[e.i].x, L.LANES[e.i].y, '#ffe27a', 80); break;
       case 'kickback': flash(30, 880, '#ff5a5a', 180); burst(30, 890, '#ffb52e', 24, 260); shake = 0.35; break;
+      case 'relaunch': flash(438, 880, '#ffb52e', 180); burst(438, 890, '#ffb52e', 24, 260); break;
       case 'launch': burst(L.PLUNGER.x, L.PLUNGER.y, '#ffd34d', 10); break;
       case 'complete': fireworks(7); shake = 0.3; break;
       case 'jackpot': fireworks(3); shake = 0.45; burst(L.MID, 500, '#ffd34d', 40, 340); break;
