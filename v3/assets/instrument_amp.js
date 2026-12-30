@@ -7,7 +7,7 @@
  *   3. 位相反転     2本の 12AX7。出力管のグリッドと結合コンデンサ、スピーカーからの帰還も同じ回路で解く
  *   4. 出力段       出力管2本ずつのプッシュプル + 出力トランス（鉄心の飽和）+ スピーカー。電源の電圧は大きい音で下がる
  *   5. スピーカー   コーンの重さ・ばね・コイルを電気の部品に置き換え、コーンの加速度を音にする
- *  JC だけは真空管を使わない（FET とトランジスタ）。
+ *  JC は真空管を使わない（FET とトランジスタ）。HA3500 は 12AX7 が1本で、ほかはオペアンプとトランジスタ。
  *  画面では AudioWorklet として動かす（最後の部分。読み込みは instrument_play.js）。ほかのファイルは import しない。
  *  tests/instrument_amp.test.mjs は、普通のモジュールとして読んで確かめる。
  *  Koren「Improved vacuum tube models for SPICE simulations」https://normankoren.com/Audio/Tubemodspice_article.html
@@ -119,13 +119,14 @@ function diodes(v, out) {
 export class Circuit {
   constructor(size, parts, rate) {
     this.n = size; this.dt = 1 / rate;
-    this.res = []; this.caps = []; this.inds = []; this.sources = [];
+    this.res = []; this.caps = []; this.inds = []; this.sources = []; this.chips = [];
     const ports = [], devices = [];
     for (const [type, ...args] of parts) {
       if (type === 'R') this.res.push({ a: args[0], b: args[1], v: args[2], name: args[3] });
       else if (type === 'C') this.caps.push({ a: args[0], b: args[1], v: args[2], u: 0, i: 0 });
       else if (type === 'L') this.inds.push({ a: args[0], b: args[1], v: args[2], u: 0, i: 0 });
       else if (type === 'V') this.sources.push({ a: args[0], r: args[1], v: args[2], name: args[3] });
+      else if (type === 'O') this.chips.push(args); // オペアンプの ＋・−・出口。2つの入口が同じ電圧になるように、出口が動く（頭打ちは外で付ける）
       else if (type === 'T') { // グリッド, 板, カソード
         const [g, p, k, tube] = args;
         devices.push({ at: ports.length, t: TUBES[tube || '12AX7'] });
@@ -161,6 +162,7 @@ export class Circuit {
     for (const s of this.sources) add(s.a, 0, 1 / s.r);
     for (const c of this.caps) add(c.a, c.b, dc ? 1e-12 : 2 * c.v / this.dt);
     for (const l of this.inds) add(l.a, l.b, dc ? 1e3 : this.dt / (2 * l.v));
+    for (const [plus, minus, out] of this.chips) { A[out - 1].fill(0, 0, n); if (plus) A[out - 1][plus - 1] = 1; if (minus) A[out - 1][minus - 1] = -1; }
     for (let c = 0; c < n; c++) {
       let best = c;
       for (let r = c + 1; r < n; r++) if (abs(A[r][c]) > abs(A[best][c])) best = r;
@@ -174,7 +176,7 @@ export class Circuit {
       }
     }
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) this.inv[r * n + c] = A[r][n + c];
-    const { ports, inv, hd, K } = this, m = ports.length, z = (r, c) => (r && c ? inv[(r - 1) * n + c - 1] : 0);
+    const { ports, inv, hd, K } = this, m = ports.length, z = (r, c) => (r && c && !this.chips.some((o) => o[2] === c) ? inv[(r - 1) * n + c - 1] : 0);
     for (let r = 0; r < n; r++) ports.forEach(([a, b], q) => { hd[r * m + q] = z(r + 1, a) - z(r + 1, b); });
     ports.forEach(([a, b], r) => { for (let q = 0; q < m; q++) K[r * m + q] = (a ? hd[(a - 1) * m + q] : 0) - (b ? hd[(b - 1) * m + q] : 0); });
   }
@@ -249,6 +251,7 @@ export class Circuit {
     for (let q = 0; q < sources.length; q++) { const s = sources[q]; b[s.a] += s.v / s.r; }
     for (let q = 0; q < caps.length; q++) { const c = caps[q], h = 2 * c.v / dt * c.u + c.i; b[c.a] += h; b[c.b] -= h; }
     for (let q = 0; q < inds.length; q++) { const l = inds[q], h = l.i + dt / (2 * l.v) * l.u; b[l.a] -= h; b[l.b] += h; }
+    for (let q = 0; q < this.chips.length; q++) b[this.chips[q][2]] = 0;
     for (let r = 0; r < n; r++) { let s = 0; for (let c = 0; c < n; c++) s += inv[r * n + c] * b[c + 1]; x[r + 1] = s; }
   }
   /** 解けた電圧で、コンデンサとコイルの状態を進める */
@@ -533,17 +536,19 @@ export function svtDriver(rate, { bias = -73 } = {}) {
  * 節点: 1 一次側, 2 二次側（スピーカーの端子）, 3 ボイスコイルの抵抗の先, 4 コーンの動きの電圧
  * スピーカー: re・le = コイル、res・fs・q = コーンの共振（重さは容量、ばねはコイルに置き換わる）
  */
-function outputLoad(rate, { raa, ohm, lp, re, le, eddy, res, fs, q, leak = 3e-3 }) {
+function outputLoad(rate, { raa, ohm, lp, re, le, eddy, res, fs, q, leak = 3e-3, port }) {
   const n2 = raa / 4 / ohm, cmes = q / (2 * PI * fs * res), lces = 1 / ((2 * PI * fs) ** 2 * cmes);
-  const c = new Circuit(4, [
+  // バスレフ: コーンの裏の空気のばね（4-5）の先に、穴の空気の重さ（5）がつながる
+  const air = port && lces * port.air, hole = port && 1 / ((2 * PI * port.f) ** 2 * air), holed = port ? [['L', 4, 5, air * n2], ['C', 5, 0, hole / n2], ['R', 5, 0, 7 / (2 * PI * port.f * hole) * n2]] : [];
+  const c = new Circuit(port ? 5 : 4, [
     ['L', 1, 0, lp / 4], ['R', 1, 0, raa * 10], ['L', 1, 2, leak], // 漏れのインダクタンス
     ['R', 2, 3, re * n2], ['L', 3, 4, le * n2], ['R', 3, 4, eddy * n2], // 高い音では鉄に渦電流が流れて、コイルの効きが弱まる
-    ['R', 4, 0, res * n2], ['C', 4, 0, cmes / n2], ['L', 4, 0, lces * n2],
+    ['R', 4, 0, res * n2], ['C', 4, 0, cmes / n2], ['L', 4, 0, lces * n2], ...holed,
   ], rate);
   c.settle();
   const h = c.response(1), z = h[1];
   return {
-    circuit: c, z, h, n: sqrt(n2), mass: c.caps.find((k) => k.a === 4), spring: c.inds.find((k) => k.a === 4),
+    circuit: c, z, h, n: sqrt(n2), mass: c.caps.find((k) => k.a === 4), spring: c.inds.find((k) => k.a === 4), hole: port && c.caps.find((k) => k.a === 5), share: port && cmes / hole,
     /** 電流が無いときの一次側の電圧を解く */
     free() { c.linear(); return c.x[1]; },
     /** 一次側へ電流 i を流し込んだ分を足して、1コマ進める */
@@ -614,6 +619,7 @@ function powerAmp(rate, { tube, pairs, b, screen, bias, cathode, sag, raa, speak
  *   JCM2000 = Marshall DSL100（1997年、Issue 1）。高い電圧は図に無いので、電源トランスの公表値（交換用 Hammond 290CG の 338V → 整流して約 475V）と修理の記事の実測（450〜500V）から、バイアスは Marshall の指示（片側 90mV = 1本 45mA）から決めた。出力トランスは交換用の公表値（1.7kΩ）。リバーブ・TONE SHIFT・DEEP は切った状態
  *   OR120 = Orange OR120（1974年）。出力トランスは交換用の公表値（Tube Amp Doctor OR120A の 1.85kΩ）
  *   Bassman = Fender 5F6-A  AC30 = AC30 Top Boost の回路図  SVT = Ampeg 1972（6550）。出力管の手前の、入力を助ける段（6C4）だけ省いた
+ *   HA3500 = SAMSON HA-3500 の回路図（2002年1月18日）。値はすべて図のもの。EQ の IC（M5227P）の中は三菱のデータシート
  *   JC-120 = JC-120UT/JT のサービス資料（Roland、2000年9月 第2版）。リバーブ・コーラス・ブライトは無し。gain は Distortion で、0 なら歪みの道が切れる
  * 出力トランス・電源の下がり方は推定。スピーカーの抵抗と共振の高さは Celestion・Jensen の公表値（箱に入れた分の上がりと、ほかの値は推定）
  * level = どのアンプでも、アンプなしと同じくらいの大きさで聞こえる倍率
@@ -641,10 +647,11 @@ const CONES = {
 };
 /*
  * スピーカーと箱。fs = 箱に入れないときの共振（Hz）、vas = コーンのばねと同じ硬さの空気の量（L）、
- * radius = コーンの半径（m）、size = 箱の外側の幅・高さ・奥行き（m）、count = スピーカーの本数、back = 実物の箱（open = 背面開放、closed = 密閉）、
+ * radius = コーンの半径（m）、size = 箱の外側の幅・高さ・奥行き（m）、count = スピーカーの本数、back = 実物の箱（open = 背面開放、closed = 密閉、ported = バスレフ。vents = 穴の数・半径・深さ（m））、
  * eddy = コイルの渦電流の抵抗。
  * ohm・re は並列にした全体の値。Twin = Jensen C12N、Bassman = P10R（どちらも公表のインピーダンスのグラフに合わせた）、JCM800 = Celestion G12-65（1979〜83年ごろの 1960 の箱に付いていた。公表は re と fs だけ）、
  * JCM2000 = Celestion G12T-75（1960A・B の箱の標準。公表は re と fs だけ）、OR120 = Celestion G12H の 55Hz の型（1973年の Orange の 4×12 に付いていた T1217。公表は re と fs だけ）、AC30 = Celestion Blue（公表は re と fs だけ）、SVT = Eminence Legend B810（8x10 の交換用。当時の CTS・Eminence の公表値は見つからない。インピーダンスのグラフにも合わせた）、
+ * HA3500 = 410XL。箱の大きさと本数は公表値、穴の大きさは写真から。アルミの振動板のスピーカーは、公表値も測定も見つからないので、同じ10インチのベース用の B810 で代用（箱の公表値 30Hz〜5kHz と、上の切れ目は近い）。穴の奥に筒は無いとした（推定。筒があれば、低い音の山はもっと下がる）
  * JC = 純正（実機の測定に合わせた。re・le・eddy は公表も測定も無いので C12N の値）。上に無い値は推定
  * 箱の大きさは販売店・メーカーの公表値。JC・Twin・Bassman の開放は実物写真（JC 5台、Twin 2台、Bassman 3台、AC30 3台）、JCM800（1960）と SVT の密閉は製品の説明で確かめた
  */
@@ -656,6 +663,7 @@ const CAB = {
   vox: { back: 'open', ohm: 8, lp: 25, re: 6.4, le: 0.84e-3, eddy: 50, res: 45, fs: 75, q: 6, vas: 45, radius: 0.13, size: [0.69, 0.515, 0.26], count: 2, cone: CONES.blue },
   bassman: { back: 'open', ohm: 2, lp: 30, re: 1.87, le: 0.14e-3, eddy: 4.1, res: 23.8, fs: 96, q: 22, vas: 27.4, radius: 0.105, size: [0.597, 0.568, 0.27], count: 4, cone: CONES.p10r },
   svt: { back: 'closed', ohm: 4, lp: 40, re: 3.44, le: 0.57e-3, eddy: 9.9, res: 66.9, fs: 52, q: 12.7, vas: 66.4, radius: 0.105, size: [0.66, 1.219, 0.406], count: 8, cone: CONES.b810 },
+  hartke: { back: 'ported', vents: { count: 2, radius: 0.035, deep: 0.019 }, ohm: 8, lp: 100, re: 6.88, le: 1.14e-3, eddy: 19.8, res: 133.8, fs: 52, q: 12.7, vas: 66.4, radius: 0.105, size: [0.61, 0.61, 0.381], count: 4, cone: CONES.b810 },
   jc: { back: 'open', ohm: 8, lp: 100, re: 7.5, le: 0.96e-3, eddy: 22.8, res: 50.4, fs: 75, q: 6.2, vas: 45, radius: 0.13, size: [0.76, 0.56, 0.28], count: 2, cone: CONES.jc },
 };
 /** 実物の箱の形 */
@@ -668,7 +676,9 @@ export function boxed(cab, back) {
   const [w, h, d] = cab.size, air = (w - 0.036) * (h - 0.036) * (d - 0.066) * 1000 / cab.count; // 1本あたりの空気（L）。板は 18mm、前のネットの奥まりは 30mm（推定）
   const stiff = back === 'closed' ? sqrt(1 + cab.vas / air) : 1, q = cab.q * stiff;
   const loss = 1 / (1 + q / (back === 'closed' ? 8 : 15)); // 箱のすき間や板が吸う分（密閉の箱でよくある値。開放は推定）
-  return { ...cab, fs: cab.fs * stiff, q: q * loss, res: cab.res * loss };
+  // 穴の共振 = 音の速さ/2π × √(穴の広さ / (箱の空気 × 穴の空気の長さ))。長さは板の厚さに、両端で一緒に動く空気（半径の 0.85 倍ずつ）を足す
+  const port = back === 'ported' && { air: air / cab.vas, f: 343 / (2 * PI) * sqrt(cab.vents.count * PI * cab.vents.radius ** 2 / (air * cab.count / 1000 * (cab.vents.deep + 1.7 * cab.vents.radius))) };
+  return { ...cab, fs: cab.fs * stiff, q: q * loss, res: cab.res * loss, ...(port && { port }) };
 }
 export const AMPS = {
   fender: {
@@ -719,6 +729,11 @@ export const AMPS = {
     splitter: { svt: true },
     power: { tube: '6550', pairs: 3, b: 660, screen: 350, bias: -47, raa: 1900, flux: 3, sag: { r: 25, c: 80e-6 } },
     level: 0.746,
+  },
+  hartke: {
+    name: 'HA3500', bass: true, chips: true, labels: { gain: 'TUBE' },
+    knobs: { gain: 0.5, solid: 0.5, comp: 0.3, bass: 0.5, treble: 0.5, master: 0.4, ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`eq${i + 1}`, 0.5])) },
+    level: 0.04,
   },
   bassman: {
     name: 'Bassman', bass: true, knobs: { gain: 0.6, bass: 0.55, mid: 0.6, treble: 0.5, master: 0.6, presence: 0 },
@@ -916,6 +931,118 @@ function orangeDriver(rate, { bias }) {
   };
 }
 
+/* ----- Hartke HA3500 -----
+ * 12AX7 の道（固定のトーン回路 → TUBE のつまみ）と、オペアンプだけの道（SOLID のつまみ）を混ぜる → コンプ → 低い音を切る → コントゥアー → 10本の EQ → 音量 → 出力段。
+ * オペアンプの回路も、図の抵抗とコンデンサのまま解く。50kHz より上だけに効くコンデンサと、1Hz より下を切るだけのコンデンサは省いた。EQ の切り替えは IN、裏の BAL は真ん中、SEND・RETURN は何もつながない
+ */
+const CHIP = 13.5; // オペアンプの頭打ち。電源は ±15V（出口が届く高さは推定）
+/** 抵抗とコンデンサとオペアンプだけの段。turn(c, k) = つまみ、ids = 効くつまみ（動いたときだけ組み直す） */
+function chipStage(rate, size, parts, out, ids, turn) {
+  const c = new Circuit(size, parts, rate), input = c.source('in');
+  let was = '';
+  return {
+    circuit: c,
+    turn(k) { const now = ids.map((id) => k[id]).join(); if (now === was) return; was = now; turn(c, k); c.factor(); },
+    run(v) { input.v = v; c.step(); return rails(c.x[out], CHIP); },
+  };
+}
+/**
+ * 真空管の道。1つ目の板に、もう片側のカソードフォロワが直結。
+ * 節点: 1 入力, 2・3・4 グリッド・板・カソード, 5・6 フォロワの板・カソード, 7 トーン回路の入口, 8 1kΩ の先, 9・10・11・12 トーン回路の継ぎ目, 13 出口
+ */
+function hartkeTube(rate) {
+  const c = new Circuit(13, [
+    ['V', 1, 1, 0, 'in'], ['C', 1, 2, 0.22e-6], ['R', 2, 0, 1e6], ...GLASS(2, 3, 4), ['V', 3, 100e3, 200], ['C', 3, 0, 180e-12], ['R', 4, 0, 4.7e3],
+    ['V', 5, 10, 200], ...GLASS(3, 5, 6), ['R', 6, 0, 100e3], ['C', 6, 7, 0.1e-6], ['R', 7, 0, 1e6],
+    ['R', 7, 8, 1e3], ['C', 8, 9, 1e-9], ['R', 7, 10, 56e3], ['C', 10, 11, 0.22e-6], ['C', 10, 12, 0.047e-6], ['R', 9, 11, 100e3], ['R', 11, 12, 100e3], ['R', 12, 0, 5.6e3], ['C', 12, 0, 0.033e-6],
+    ['R', 9, 13, 120e3], ['R', 13, 0, 150e3], ['C', 13, 0, 300e-12],
+  ], rate), input = c.source('in');
+  c.settle([-1.5, 130, -1, 65]);
+  return { circuit: c, run(v) { input.v = v; c.step(); return rails(c.x[13], CHIP); } };
+}
+/** TUBE・SOLID のつまみ（50kΩ）。オペアンプの帰還の抵抗で、0〜10倍。節点: 1 入力, 2 コンデンサの先, 3 −の入口, 4 出口 */
+const hartkeGain = (rate, id, cap) => chipStage(rate, 4, [['V', 1, 1, 0, 'in'], ['C', 1, 2, cap], ['R', 2, 3, 4.99e3], ['R', 3, 4, 25e3, 'turn'], ['C', 3, 4, 150e-12], ['O', 0, 3, 4]], 4, [id], (c, k) => c.set('turn', 50e3 * k[id]));
+/**
+ * コンプ。入力の大きさを、ダイオードで対数にして、コンデンサにためる（上がるのは速く、下がるのは 2.2MΩ でゆっくり）→ 2連のつまみで、効き始める大きさと比を決める → 音量を下げる IC（SSM2018、30mV で 1dB）
+ * 2連のつまみの向き（回すと両方とも図の上へ動く）は、どちらも上側に 10kΩ が付く事から読んだ
+ */
+function hartkeComp(rate) {
+  const { is, vt } = DIODE, dt = 1 / rate, block = highPass(rate, 1.6), store = 10e-6, hold = 2.2e-6;
+  let held = -0.24, sent = 0, blend = 0, lift = 0;
+  return {
+    get db() { return -sent / 0.03; },
+    turn({ comp }) {
+      const x = audio(comp), up = 1 / (1 / (50e3 * (1 - x) + 1) + 1e-4), down = 50e3 * x + 1; // つまみの上側には 10kΩ が並ぶ
+      blend = down / (up + down);
+      const low = -15 * 1.5 / 11.5, foot = 1304 + down; // もう1連は −15V と、10kΩ・1.5kΩ で分けた電圧の間
+      lift = 0.0075 * (15 - (15 + low) * up / (up + foot));
+    },
+    /** 入力の電圧 → 音量の倍率 */
+    run(v) {
+      const a = (block(v) / 10e3 + held / 10e6) / (2 * is), log1 = -Math.sign(a) * vt * log(abs(a) + sqrt(a * a + 1));
+      const w = min(20, (log1 - held) / vt), e = is * exp(w), flow = min(0.02, e - is);
+      held += dt * (flow - (held + 15) / 2.2e6 - held / 10e6) / (store + dt * min(e, 0.02) / vt);
+      const want = min(CHIP, (held * 1.0075 + lift) * blend * (1 + 33 / 4.7)), idle = sent * 37.7 / 40.4; // ダイオードは押すだけで、引かない
+      sent += dt / hold * ((max(want, idle) - sent) / 2.7e3 - sent / 4.7e3);
+      return exp(-sent / 0.03 * 0.115129);
+    },
+  };
+}
+/** 低い音を切る。節点: 1 入力, 2・3 コンデンサの先, 4 ＋の入口, 5 出口 */
+const hartkeCut = (rate) => chipStage(rate, 5, [['V', 1, 1, 0, 'in'], ['C', 1, 2, 1e-6], ['R', 2, 0, 22e3], ['C', 2, 3, 0.056e-6], ['C', 3, 4, 0.056e-6], ['R', 3, 5, 47e3], ['R', 4, 0, 200e3], ['O', 4, 5, 5]], 5, [], () => {});
+/** コントゥアーの高音と低音。節点: 1 入力, 2・3・4 つまみの左・中ほど・右, 5 出口, 6 −の入口（低音は、つまみの中ほどがそのまま −の入口） */
+const contour = (id) => (c, k) => { c.set('hi', 100e3 * (1 - k[id])); c.set('lo', 100e3 * k[id]); };
+const hartkeHigh = (rate) => chipStage(rate, 6, [['V', 1, 1, 0, 'in'], ['R', 1, 6, 20e3], ['R', 6, 5, 20e3], ['R', 1, 2, 2e3], ['R', 2, 3, 50e3, 'hi'], ['R', 3, 4, 50e3, 'lo'], ['R', 4, 5, 2e3], ['C', 3, 6, 0.047e-6], ['O', 0, 6, 5]], 5, ['treble'], contour('treble'));
+const hartkeLow = (rate) => chipStage(rate, 5, [['V', 1, 1, 0, 'in'], ['R', 1, 3, 20e3], ['R', 3, 5, 20e3], ['R', 1, 2, 2e3], ['R', 2, 3, 50e3, 'hi'], ['R', 3, 4, 50e3, 'lo'], ['C', 2, 4, 0.22e-6], ['R', 4, 5, 2e3], ['O', 0, 3, 5]], 5, ['bass'], contour('bass'));
+/**
+ * 10本の EQ。つまみの中ほどから、コンデンサ c2 と IC の中の共振の回路でアースへ落とす。上げると帰還が減り、下げると入力が落ちる。
+ * IC の中（ボルテージフォロワ、560Ω と 47kΩ）と外の c1 は、560Ω + 「コイル 560 × (47k − 560) × c1 と 46.44kΩ の並列」と全く同じ働きをする
+ * 節点: 1 ＋の入口, 2 −の入口, 3 出口, あとは1本ごとに3つ（つまみの中ほど, c2 の先, 560Ω の先）
+ */
+const EQ = [[4.7, 0.22], [2.2, 0.1], [1, 0.047], [0.47, 0.027], [0.33, 0.01], [0.22, 0.0047], [0.056, 0.0039], [0.039, 0.0025], [0.022, 0.0015], [0.015, 0.001]]; // [c2, c1]（μF）
+const hartkeEq = (rate) => chipStage(rate, 3 + EQ.length * 3, [
+  ['V', 1, 4.7e3, 0, 'in'], ['R', 1, 0, 47e3], ['R', 2, 3, 4.7e3], ['C', 2, 3, 100e-12], ['O', 1, 2, 3],
+  ...EQ.flatMap(([c2, c1], i) => { const w = 4 + i * 3; return [['R', 2, w, 50e3, `up${i}`], ['R', w, 1, 50e3, `down${i}`], ['C', w, w + 1, c2 * 1e-6], ['R', w + 1, w + 2, 560], ['L', w + 2, 0, 560 * 46440 * c1 * 1e-6], ['R', w + 2, 0, 46440]]; }),
+], 3, EQ.map((_, i) => `eq${i + 1}`), (c, k) => EQ.forEach((_, i) => { c.set(`up${i}`, 100e3 * (1 - k[`eq${i + 1}`])); c.set(`down${i}`, 100e3 * k[`eq${i + 1}`]); }));
+/*
+ * 出力段の電源。図に電圧の数字が無いので、公表の出力（8Ω で 240W = 山が 62V、4Ω で 350W = 53V）の両方に合う値にした: 音が無いとき 75V、抵抗 5.2Ω。コンデンサ 4700μF は図の値。
+ * 鳴らし続けると電圧が下がり、鳴り始めだけは大きく出る
+ */
+const HARTKE_SUPPLY = { top: 75, r: 5.2, c: 4700e-6 };
+function hartkeAmp(rate, { cab, speaker, sound, level }) {
+  const tube = hartkeTube(rate), warm = hartkeGain(rate, 'gain', 0.68e-6), solid = hartkeGain(rate, 'solid', 2.2e-6), comp = hartkeComp(rate), cut = hartkeCut(rate), high = hartkeHigh(rate), low = hartkeLow(rate), eq = hartkeEq(rate);
+  const enter = highPass(rate, 8.8), foot = highPass(rate, 1 / (2 * PI * 680 * 22e-6)), load = outputLoad(rate, { raa: 4 * cab.ohm, leak: 1e-6, ...speaker });
+  const { top, r, c } = HARTKE_SUPPLY, dt = 1 / rate, parts = [warm, solid, comp, cut, high, low, eq];
+  let master = 0, plus = top, minus = top, current = 0, [side, squeezed, shaped, volts] = [0, 0, 0, 0];
+  return {
+    parts: { tube, warm, solid, comp, cut, high, low, eq }, circuits: [tube.circuit], load,
+    get supply() { return min(plus, minus); }, get volts() { return volts; },
+    turn(k) {
+      for (const part of parts) part.turn(k);
+      const under = 1 / (1 / (10e3 * k.master + 1e-3) + 1 / 1.5e3); // 音量のつまみ（10kΩ）の中ほどに、1.5kΩ がぶら下がる
+      master = under / (under + 10e3 * (1 - k.master)) * 2;
+    },
+    /** 入力の電圧, 真空管の2つの電流, SOLID の道, コンプの先, EQ の先, 出力の上と下のトランジスタの電流, コーンの位置 */
+    probe: (v) => [v, tube.circuit.i[1], tube.circuit.i[3], side, squeezed, shaped, max(0, current), max(0, -current), load.spring.i],
+    run(v) {
+      const x = -rails(v, CHIP); // 入口の IC は −1 倍
+      side = solid.run(-x);
+      const mixed = rails(-warm.run(tube.run(x)) - side, CHIP);
+      squeezed = enter(mixed) * comp.run(x);
+      // +7dB → SEND・RETURN の基板で 1/4 → 2倍
+      const sent = rails(rails(squeezed * (1 + 27 / 22), CHIP) / 4 * 2, CHIP);
+      shaped = eq.run(low.run(high.run(cut.run(sent))));
+      const drive = rails(shaped * master, CHIP), want = drive + foot(drive) * 33 / 0.68;
+      volts = rails(want, max(1, want > 0 ? plus : minus));
+      const free = load.free();
+      current = (volts - free) / load.z;
+      load.push(current);
+      plus += dt / c * ((top - plus) / r - max(0, current)); minus += dt / c * ((top - minus) / r - max(0, -current));
+      return sound(load.mass.i - (load.hole ? load.hole.i * load.share : 0)) * level; // 穴から出る音は、コーンの動きと箱の空気の縮みの差
+    },
+  };
+}
+
 /*
  * SVT の入口のダイオード。抵抗の先に、向かい合わせの2本（推定）とコンデンサがつながる。
  * 抵抗とコンデンサの分 r を通した電圧 x → ダイオードの電圧 v（v + r × i(v) = x）を、先に解いて表にする
@@ -950,11 +1077,11 @@ export const knobsAt = (kind, mode = AMPS[kind].mode) => ({ ...AMPS[kind].knobs,
 export function createAmp(kind, knobs, rate) {
   const model = AMPS[kind], k = { ...knobsAt(kind, knobs?.mode), ...knobs };
   const cab = CAB[kind], back = k.back || cab.back, speaker = boxed(cab, back), sound = cabinet(rate, cab, back);
-  const { mode } = k;
-  const stages = model.solid ? [] : [...(mode ? [dslFront(rate, mode), dslMiddle(rate, mode)] : model.orange ? [orangeFront(rate)] : [gainStage(rate, model.input)]), ...model.stages.slice(1).map((s) => (s.middle ? svtMiddle(rate) : gainStage(rate, { ...s, tone: model.tone })))];
+  const { mode } = k, chips = model.chips && hartkeAmp(rate, { cab, speaker, sound, level: model.level });
+  const stages = chips ? [chips] : model.solid ? [] : [...(mode ? [dslFront(rate, mode), dslMiddle(rate, mode)] : model.orange ? [orangeFront(rate)] : [gainStage(rate, model.input)]), ...model.stages.slice(1).map((s) => (s.middle ? svtMiddle(rate) : gainStage(rate, { ...s, tone: model.tone })))];
   // カソードフォロワのある形は、トーン回路がその段の中にある
-  const inside = stages.find((s) => s.knobs), tone = inside || (model.orange ? { knobs() {} } : model.solid ? jcPreamp(rate, model.tone) : model.tone.james ? jamesStack(rate, model.tone) : toneStack(rate, model.tone));
-  const split = model.solid ? null : model.splitter.svt ? svtDriver(rate) : model.orange ? orangeDriver(rate, model.splitter) : splitter(rate, model.splitter);
+  const inside = stages.find((s) => s.knobs), tone = inside || (model.orange || chips ? { knobs() {} } : model.solid ? jcPreamp(rate, model.tone) : model.tone.james ? jamesStack(rate, model.tone) : toneStack(rate, model.tone));
+  const split = model.solid || chips ? null : model.splitter.svt ? svtDriver(rate) : model.orange ? orangeDriver(rate, model.splitter) : splitter(rate, model.splitter);
   if (model.noMid) k.mid = 1; // ミドルのつまみが無い形は、抵抗1本で固定
   let goal = null, wait = 0;
   const apply = () => { tone.knobs(k); for (const s of stages) s.turn?.(k); split?.turn(k); };
@@ -972,6 +1099,8 @@ export function createAmp(kind, knobs, rate) {
     goal = {};
     for (const id of Object.keys(model.knobs)) if (id in next && !(id === 'mid' && model.noMid)) goal[id] = next[id];
   };
+
+  if (chips) return { turn, chips, circuits: chips.circuits, load: chips.load, probe: chips.probe, run(v) { glide(); return chips.run(v); } };
 
   if (model.solid) {
     const load = outputLoad(rate, { raa: 4 * cab.ohm, leak: 1e-6, ...speaker }); // raa = 4 × ohm は、巻き数の比が 1（トランスなし）

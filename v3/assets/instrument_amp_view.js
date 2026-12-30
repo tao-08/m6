@@ -17,6 +17,7 @@ import { SPACE_JC } from './instrument_amp_jc.js';
 import { SPACE_SVT } from './instrument_amp_svt.js';
 import { SPACE_BASSMAN } from './instrument_amp_bassman.js';
 import { SPACE_ORANGE } from './instrument_amp_orange.js';
+import { SPACE_HARTKE } from './instrument_amp_hartke.js';
 import { SIZE_2203, SPACE_2203, draw2203 } from './instrument_amp_2203.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -39,6 +40,7 @@ const LAYOUT = {
   marshall: { size: SIZE_2203, draw: draw2203, space: SPACE_2203, whole: true },
   dsl: { size: SIZE_DSL, draw: drawDsl, space: SPACE_DSL, whole: true },
   orange: placed(SPACE_ORANGE), vox: placed(SPACE_AC30), jc: placed(SPACE_JC),
+  hartke: { ...placed(SPACE_HARTKE), bass: true },
   svt: { ...placed(SPACE_SVT), bass: true }, bassman: { ...placed(SPACE_BASSMAN), bass: true },
 };
 /** 外側ごと見られるアンプか */
