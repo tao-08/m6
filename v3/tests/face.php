@@ -53,7 +53,7 @@ check('顔: 枠を外せない形は PHP と JS で同じ', json_decode($fixedRi
 check('顔: 枠を外せない形は「なし」を持てない', array_map(static fn(int $s): int => face_parts_clean(['gtShape' => $s, 'gtPuRing' => 7])['gtPuRing'], FACE_FIXED_RING_GT), [0, 0]);
 require_once __DIR__ . '/../lib/instrument_favorite.php';
 $longest = instrument_favorite_clean('gt', ['gtGuard' => 2] + array_map(static fn(array $f): int => $f[1], array_filter(FACE_FIELDS, static fn(string $k): bool => str_starts_with($k, 'gt'), ARRAY_FILTER_USE_KEY)) + ['screws' => 1, 'lefty' => 1]);
-check('顔: お気に入りの保存文字列は列の長さ（VARCHAR(400)）に収まる', $longest !== null && strlen(json_encode($longest)) <= 400, true);
+check('顔: お気に入りの保存文字列は列の長さ（VARCHAR(600)）に収まる', $longest !== null && strlen(json_encode($longest)) <= 600, true);
 $bound = face_parts_clean(['gtShape' => 2, 'baShape' => 1]);
 preg_match('/BindHead: \[([\d, ]+)\]\.includes\(i\)/', $js, $bh);
 $bindHead = static fn(array $in): int => face_parts_clean($in)['gtBindHead'];

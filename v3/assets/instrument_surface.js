@@ -6,6 +6,7 @@
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
 import { G_RECTS, G_TONES } from './face_instrument_meta.js';
+import { NECK_KIND } from './guitar_rules.js';
 
 const linear = (hex) => `vec3(${new THREE.Color(hex).toArray().map((v) => v.toFixed(4)).join(', ')})`;
 const vec4 = (r) => `vec4(${r.map((v) => v.toFixed(5)).join(', ')})`;
@@ -32,10 +33,28 @@ float gPores(vec2 p, vec2 size, float many) {
   float dash = step(id, many) * (0.4 + 0.6 * fract(id * 31.0)) * (1.0 - smoothstep(reach * 0.6, reach, abs(fract(q.y) - 0.5))) * (1.0 - smoothstep(0.2, 0.5, abs(fract(q.x) - 0.5)));
   return mix(dash, many * 0.22, smoothstep(0.6, 1.5, fwidth(q.x)));
 }
+// ネックの柾目。ネックに沿った細い年輪と、短い導管
+float neckGrain(vec3 p) {
+  float s = p.x + p.z * 0.6, y = p.y;
+  float w = s + 0.004 * gCloud(vec2(s * 14.0, y * 3.0)) + 0.006 * y;
+  float line = smoothstep(0.45, 0.85, gNoise(vec2(w * 520.0, y * 2.2))) * (1.0 - smoothstep(0.5, 1.4, fwidth(w * 520.0)));
+  return 1.06 - 0.3 * line - 0.12 * gCloud(vec2(w * 120.0, y * 4.0)) - 0.25 * gPores(vec2(w, y), vec2(0.0009, 0.012), 0.3);
+}
+// 指板の木目。指板に沿った濃い筋と導管
+float boardGrain(vec3 p) {
+  float y = p.y;
+  float w = p.x + 0.006 * gCloud(vec2(p.x * 30.0, y * 5.0)) + 0.012 * y;
+  float streak = gCloud(vec2(w * 210.0, y * 3.0));
+  return 1.28 - 0.75 * smoothstep(0.3, 0.75, streak) - 0.2 * gNoise(vec2(w * 700.0, y * 9.0)) - 0.35 * gPores(vec2(w, y), vec2(0.0007, 0.009), 0.5);
+}
 float grain(vec3 p) {
   float s = p.x + p.z * 0.6 + 0.004 * gNoise(vec2(p.y * 7.0, 1.0)), y = p.y;
   float pores = 0.22 * gFine(vec2(s * 1100.0, y * 45.0)) + 0.14 * gFine(vec2(s * 420.0, y * 9.0));
-#if GRAIN_KIND == 2 // マホガニーのような、短い導管と淡い帯
+#if GRAIN_KIND == 14
+  return neckGrain(p);
+#elif GRAIN_KIND == 15
+  return boardGrain(p);
+#elif GRAIN_KIND == 2 // マホガニーのような、短い導管と淡い帯
   float w = s + 0.014 * gCloud(vec2(s * 6.0, y * 3.5)) + 0.05 * y;
   float cloud = gCloud(vec2(w * 26.0, y * 2.6));
   float many = 0.25 + 0.5 * cloud;
@@ -344,14 +363,15 @@ export const STICKER_AREA = { x: 0, y: 0, size: 0.6 };
 
 /**
  * 材質に、木目・加工・マーブル模様・ステッカーを描き足す。面は増やさない。
- * kind・depth = 木目の種類と濃さ、age = 加工、marble = ピックガードの模様、stain = 藍染め、stickers = { front, back }（uniform）
+ * kind・depth = 木目の種類と濃さ、under = 杢の下に重ねる柾目の濃さ（0 = なし、1〜3）、age = 加工、marble = ピックガードの模様、stain = 藍染め、stickers = { front, back }（uniform）
  */
-export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, stain = 0, metallic = 0 }, stickers) {
+export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, stain = 0, metallic = 0, under = 0 }, stickers) {
   const glitter = age === 5 ? 1 : 0; // 「ラメ」は加工の1つとして選ぶが、使い込んだ加工とは別に描く
   if (glitter) age = 0;
-  const key = `${material.type}-${kind}-${depth}-${age}-${marble}-${stain}-${glitter}-${metallic}`;
+  const key = `${material.type}-${kind}-${depth}-${age}-${marble}-${stain}-${glitter}-${metallic}-${under}`;
   material.customProgramCacheKey = () => key;
-  Object.assign(material.defines ??= {}, { GRAIN_KIND: kind, GRAIN_DEPTH: window.FaceParts.GRAIN_DEPTHS[depth].toFixed(2), AGE_KIND: age, MARBLE_KIND: marble, STAIN_KIND: stain, GLITTER: glitter, METALLIC: metallic });
+  Object.assign(material.defines ??= {}, { GRAIN_KIND: kind, GRAIN_DEPTH: window.FaceParts.GRAIN_DEPTHS[depth].toFixed(2), AGE_KIND: age, MARBLE_KIND: marble, STAIN_KIND: stain, GLITTER: glitter, METALLIC: metallic,
+    NECK_UNDER: (under ? window.FaceParts.GRAIN_DEPTHS[under - 1] : 0).toFixed(2), PLAIN_WOOD: kind >= NECK_KIND ? 1 : 0 });
   const { x, y, size } = STICKER_AREA;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.stickerFront = stickers.front;
@@ -372,6 +392,7 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
 #if STAIN_KIND > 0
   diffuseColor.rgb = stain(vWood, diffuseColor.r);
 #endif
+diffuseColor.rgb *= pow(vec3(1.0 - (1.0 - neckGrain(vWood)) * NECK_UNDER), vec3(1.0, 1.25, 1.5)); // 杢のヘッドの下の柾目
 #if GRAIN_KIND == 12
   {
     const vec4 bars[${G_RECTS.length}] = vec4[${G_RECTS.length}](${G_RECTS.map(vec4).join(', ')});
@@ -397,6 +418,10 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
   diffuseColor.rgb += (diffuseColor.rgb + 0.05) * glint * (GRAIN_KIND == 10 ? 0.3 : 1.8) * (0.35 + light); // 白縞虎杢は粒を目立たせない
 #elif GRAIN_KIND > 0
   float pale = 1.0 - 0.5 * smoothstep(0.55, 0.8, dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))); // 白のような明るい塗装は弱くする
+  #if GRAIN_KIND == 15
+  // 指板: 明るい木の筋は控えめに、ローズウッドやエボニーのような暗い木の筋ははっきり
+  pale = mix(1.5, 0.45, smoothstep(0.08, 0.45, dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))));
+#endif
   diffuseColor.rgb *= pow(vec3(max(0.1, 1.0 - (1.0 - grain(vWood)) * GRAIN_DEPTH * pale)), vec3(1.0, 1.25, 1.5));
 #endif
 #if METALLIC == 2
@@ -463,7 +488,7 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
 #endif
 #endif
   vec2 at = (vWood.xy - vec2(${x.toFixed(3)}, ${y.toFixed(3)})) / ${size.toFixed(3)} + 0.5;
-  if (abs(face.z) > 0.35 && at.x > 0.0 && at.x < 1.0 && at.y > 0.0 && at.y < 1.0) {
+  if (PLAIN_WOOD == 0 && abs(face.z) > 0.35 && at.x > 0.0 && at.x < 1.0 && at.y > 0.0 && at.y < 1.0) {
     vec4 sticker = face.z > 0.0 ? texture2D(stickerFront, at) : texture2D(stickerBack, vec2(1.0 - at.x, at.y));
     diffuseColor.rgb = mix(diffuseColor.rgb, sticker.rgb / max(sticker.a, 0.001), sticker.a);
     worn *= 1.0 - sticker.a;
