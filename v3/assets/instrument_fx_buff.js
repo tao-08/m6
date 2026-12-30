@@ -10,7 +10,7 @@ const LOOK = {
   // r = 水研ぎの曇り
   top: `
 float scratch = fxNoise(vec2(at.x * 1.6 + at.y * 0.5, at.y * 0.05 - at.x * 0.016)) * 0.6 + 0.4 * fxNoise(vec2(at.x * 0.06, at.y * 1.8));
-diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.72 + vec3(0.12), film.r * (0.55 + 0.45 * scratch));
+diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.9 + vec3(0.05), film.r * (0.75 + 0.25 * scratch));
 float shine = exp(-pow((at.x * 0.8 + at.y * 0.6 - glint) / 26.0, 2.0));
 diffuseColor.rgb += vec3(0.42) * shine;`,
   rough: 'roughnessFactor = mix(roughnessFactor, 0.72, film.r); filmDull = film.r;',

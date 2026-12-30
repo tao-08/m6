@@ -12,12 +12,13 @@ const LOOK = {
   top: `
 float grain = fxNoise(vec2(at.x * 0.9, at.y * 0.045));
 float saw = 0.5 + 0.5 * sin(at.y * 1.9 + fxNoise(at * 0.06) * 5.0);
-diffuseColor.rgb *= 1.0 - rawness * (1.0 - film.b) * (0.1 + 0.16 * saw * fxNoise(at * vec2(0.05, 0.4)));
+diffuseColor.rgb *= 1.0 - rawness * (1.0 - film.b) * (0.05 + 0.07 * saw * fxNoise(at * vec2(0.05, 0.4)));
 vec2 way = vec2(at.x * ${Math.cos(SLANT).toFixed(3)} + at.y * ${Math.sin(SLANT).toFixed(3)}, at.y * ${Math.cos(SLANT).toFixed(3)} - at.x * ${Math.sin(SLANT).toFixed(3)});
 float smear = fxNoise(vec2(way.x * 0.35, way.y * 0.025)) * 0.65 + 0.35 * fxNoise(vec2(way.x * 1.1, way.y * 0.05));
-vec3 wood = diffuseColor.rgb; // 粉も目止めも、その木の色に寄る
-diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.30, 0.205, 0.105), wood * 0.75, 0.5), min(0.94, film.g * (0.38 + 0.75 * smear)));
-diffuseColor.rgb = mix(diffuseColor.rgb, mix(wood, vec3(0.86, 0.78, 0.64), 0.55), min(0.8, film.r * (0.12 + 0.72 * grain)));`,
+// 粉も目止めも薄い膜。下の木の色と木目が、どの段でも見えるようにする
+vec3 wood = diffuseColor.rgb;
+diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.30, 0.205, 0.105), wood * 0.7, 0.4), film.g * (0.26 + 0.34 * smear));
+diffuseColor.rgb = mix(diffuseColor.rgb, mix(wood * 1.5 + 0.02, vec3(0.86, 0.78, 0.64), 0.2), film.r * (0.3 + 0.2 * grain));`,
   rough: 'roughnessFactor = mix(roughnessFactor, 0.42, film.g * 0.7);',
 };
 
@@ -84,10 +85,14 @@ export default {
     let past = 0;
     /** 道具を当てる。胴の外では、縁の高さのまま浮かせる */
     let floor = box.max.z;
+    const boards = ['neck', 'board', 'fret'].map((name) => fx.part(name)?.box).filter(Boolean); // 付いているネックに、道具が刺さらないように浮かせる
+    let lift = 0;
     const rest = (tool, x, y, half) => {
       const on = restOn(film, x, y, half);
       if (on.z !== null) floor = on.z;
-      holder.position.set(x, y, floor + (on.z === null ? 6 * MM : 0));
+      const over = boards.filter(({ min, max }) => x + half[0] > min.x && x - half[0] < max.x && y + half[1] * 2 > min.y);
+      lift += (Math.max(0, ...over.map(({ max }) => max.z - floor)) - lift) * 0.6;
+      holder.position.set(x, y, floor + lift + (on.z === null ? 6 * MM : 0));
       holder.rotation.set(on.tiltX, on.tiltY, 0);
       for (const each of [block, card]) each.visible = each === tool;
       return on.z !== null;
