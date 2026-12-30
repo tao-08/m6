@@ -14,7 +14,7 @@ import { buildInstrument } from './instrument_build.js';
 import { createStickers, SIZE } from './instrument_stickers.js';
 import {
   INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
-  METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
+  METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
   BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES, SHAPE_FAMILIES, familyOf, stringPairOf, versionsOf,
   instrumentColorSwatches, instrumentColorOrder, STANDARD_BRIDGES,
 } from './face_instrument_meta.js';
@@ -307,6 +307,7 @@ const THUMB_KEYS = {
   Shape: ['Color', 'Head', 'Metal'],
   Age: ['Color', 'Grain', 'GrainDepth', 'GrainBody', 'Metallic', 'Guard', 'GuardColor', 'Metal'],
   Inlay: ['Neck', 'InlayColor'],
+  BodyFinish: ['Color', 'Grain', 'GrainDepth', 'GrainBody', 'Metallic', 'Age'],
   NeckFinish: ['Neck', 'Wood', 'Color', 'NeckGrain'],
   Guard: ['Color', 'GuardColor', 'Metal'],
   Arm: ['Color', 'Guard', 'GuardColor', 'Metal', 'Tail'],
@@ -458,6 +459,8 @@ function randomize() {
     [`${pre}GrainHead`]: pick(`${pre}GrainHead`),
     [`${pre}Metallic`]: Math.random() < 0.25 ? 1 : 0,
     [`${pre}Age`]: Math.random() < 0.25 ? pick(`${pre}Age`) : 0,
+    [`${pre}BodyFinish`]: Math.random() < 0.25 ? pick(`${pre}BodyFinish`) : 0,
+    [`${pre}NeckFinish`]: Math.random() < 0.25 ? pick(`${pre}NeckFinish`) : 0,
     [`${pre}Line`]: pick(`${pre}Line`),
     [`${pre}FHole`]: pick(`${pre}FHole`),
   };
@@ -481,7 +484,7 @@ let favorites = favBtn ? JSON.parse(root.dataset.favorites) : [];
 let favBusy = false;
 
 /** 標準のときは保存しない項目と、その値（lib/instrument_favorite.php と同じ） */
-const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain', 'NeckFinish', 'Lid']
+const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Lid']
   .filter((name) => FaceParts.FIELDS[kind + name]).map((name) => [kind + name, FaceParts.FIELDS[kind + name][2]]));
 
 /** 今の楽器の組み合わせ（保存する形） */
@@ -1049,6 +1052,7 @@ function bodySections(pre, colorList) {
     ...(pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : []), // PRS の裏の色
     grain,
     ...(parts[`${pre}Grain`] ? [depthGroup(pre)] : []),
+    optionGroup('ボディの塗装', `${pre}BodyFinish`, BODY_FINISH_NAMES, ['body', 0.3, 0, 0.5]),
     optionGroup('加工', `${pre}Age`, AGE_NAMES, ['body', 0.48], AGE_ORDER),
     binding,
     ...(bindColor ? [bindTypeGroup(pre, bindColor)] : []),
