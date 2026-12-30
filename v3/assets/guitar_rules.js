@@ -48,6 +48,30 @@ export const MAHOGANY_KIND = 20;
 export const BOARD_KINDS = [NECK_KIND, ROSE_KIND, NECK_KIND, ROSE_KIND, ROAST_KIND, NECK_KIND, ROAST_KIND, PAU_KIND, EBONY_KIND];
 /** ネックとヘッドの木の色ごとの樹種。無い色はメイプル */
 export const NECK_KINDS = { '#85381a': MAHOGANY_KIND, '#6b4a30': WALNUT_KIND, '#4a2a22': ROSE_KIND, '#965a2e': ROAST_KIND };
+/*
+ * ネックの塗装。1 グロス（厚いラッカーやポリ）, 2 サテン（つや消しのポリ）, 3 オイル（オイルとワックス、または無塗装）
+ * 形ごとの標準は、メーカーや販売店の仕様表に合わせる。ここに無い形はグロス
+ */
+const SATIN_NECKS = { gt: [10, 11, 13, 15, 20], ba: [6, 7, 11] }; // ドレッドノート、レブスター、ディンキー、パシフィカ、HLX-500 / TRBX、BB
+const ROSE_NECK = 5; // gtWood・baWood の番号。ローズウッドのネックは塗らないことが多い
+export function neckFinishOf(p, pre) {
+  return p[`${pre}NeckFinish`] || (p[`${pre}Wood`] === ROSE_NECK ? 3 : SATIN_NECKS[pre].includes(p[`${pre}Shape`]) ? 2 : 1);
+}
+/** 質感の名前の最後に付ける艶の番号（instrument_real.js の SHEENS）。1〜3 は上の塗装、4 はオイルだけのローズウッド、5 はみがいたエボニー */
+const [SHEEN_ROSE, SHEEN_EBONY] = [4, 5];
+/** 指板の艶。油の多いローズウッドの仲間とエボニーは塗らず、メイプルはネックと一緒に塗る。リッケンバッカーはローズウッドも塗る */
+export function boardSheenOf(p, pre) {
+  const kind = BOARD_KINDS[p[`${pre}Neck`]] ?? NECK_KIND;
+  const painted = (pre === 'gt' ? RICKS : RICK_BASSES).includes(p[`${pre}Shape`]);
+  if (kind === EBONY_KIND) return painted ? neckFinishOf(p, pre) : SHEEN_EBONY;
+  return painted || kind === NECK_KIND || kind === ROAST_KIND ? neckFinishOf(p, pre) : SHEEN_ROSE;
+}
+/** 質感の名前に艶の番号を足す。グロスの塗りつぶしは胴の塗装と同じなので、そのまま */
+export function withSheen(finish, sheen) {
+  const [base, spec = '0-1'] = finish.split(':');
+  if (base === 'body' && sheen === 1) return finish;
+  return `${base}:${[...spec.split('-'), ...Array(7).fill('0')].slice(0, 7).join('-')}-${sheen}`;
+}
 /** 木目のパターン。同じパターンでも、板のどこから切り出すか（WOOD_SPOTS 通り）で見た目を変える。ずらす位置 [x, y] と、[年輪の数, 線の濃さ, 横の照り, 山形の強さ] */
 const WOOD_CUTS = [
   { shift: [0, 0], trait: [1, 1, 1, 1] },
@@ -89,6 +113,7 @@ export const PLATE_TOP = 0.0032; // リアルの金属の板の上の面の高�
 export const BACK_LAYER = 0.014; // 裏の盛り（削りの深さ）
 export const SCULPTED_THICKNESS = 0.049; // ストラトなどの胴の厚み。弦長 648mm の比で 45mm
 export const FOREARM_DEPTH = 0.016; // 表の肘の削りの深さ（角で約15mm）
+export const BOARD_ROUND = 6; // 指板の丸みの半径。ナットの幅に対する割合（42mm のとき約 250mm）
 export const BOARD_DEEP = 0.005; // 指板の厚み（約5mm）。ネックの木はその下まで
 export const BOARD_SAG = 0.005; // ボルトオンの指板の端の張り出し（約5mm）
 export const HEAD_THICK = 0.0155; // ボルトオンのヘッドの板の厚み（ネックは指板を含めて22mm）

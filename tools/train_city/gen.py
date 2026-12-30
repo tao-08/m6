@@ -1,7 +1,9 @@
 import json,math,os,re,sys,random
-# 引数 tokyo: 御茶ノ水から先（line_tokyo.py の line.json）だけを作り、いまのデータの 8034m から先と入れ替える
+# 引数なし: 新宿 → 御茶ノ水。tokyo: 御茶ノ水から先（line_tokyo.py）。nakano: 中野 → 新宿（line_nakano.py）
+# 作った範囲だけを、いまのデータと入れ替える
 TOKYO="tokyo" in sys.argv[1:]
-FROM,TO=(8034,10880) if TOKYO else (-60,8034)
+NAKANO="nakano" in sys.argv[1:]
+FROM,TO=(8034,10880) if TOKYO else (-4900,-70) if NAKANO else (-60,8034)
 L=json.load(open("line.json")); P=L["P"]; CUM=L["cum"]; S=L["s"]
 LAT0=35.69
 def xy(lat,lon): return ((lon-139.73)*111320*math.cos(math.radians(LAT0)),(lat-LAT0)*110950)
@@ -153,7 +155,7 @@ out=os.path.join(os.path.dirname(os.path.abspath(__file__)),"../../v3/assets/tra
 old=open(out,encoding="utf-8").read()
 def kept(key):  # 作り直さないほうの区間は、いまのまま
     rows=[tuple(map(int,q.split())) for q in re.search(key+r": '([^']*)'",old).group(1).split(";")]
-    return [q for q in rows if (q[0]<=FROM if TOKYO else q[0]>=TO)]
+    return [q for q in rows if q[0]<=FROM or q[0]>=TO]
 B=sorted(B+kept("B")); trees=sorted(set(trees+kept("T")))
 open(out,"w").write("/* 線路から 270m までの建物と木。gen_city.py で作る。© OpenStreetMap contributors (ODbL)\n * 建物: s x 幅(線路と直角) 奥行き(線路の向き) 向き(度) 高さ 見た目 色 [近い建物は形の点 x s …（中心から 0.5m 単位、上から左回り）] */\nconst trainCityData = {\n  B: '%s',\n  T: '%s',\n};\n"%(";".join(" ".join(map(str,b)) for b in B),";".join("%d %d"%t for t in trees)))
 print(len(B),len(trees))
