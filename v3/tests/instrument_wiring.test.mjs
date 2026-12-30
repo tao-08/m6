@@ -5,9 +5,9 @@ import { wiresOf, wiringOf } from '../assets/guitar_wiring.js';
 
 const KINDS = { // 形ごとの、つまみのほかの部品
   gt: { 0: ['blade'], 1: ['blade'], 9: ['toggle', 'mini', 'mini'], 11: ['blade'], 13: ['blade'], 14: ['slide', 'slide'], 15: ['blade'], 20: ['blade'], 23: ['toggle', 'toggle'], 24: ['toggle', 'toggle', 'toggle'] },
-  ba: { 0: [], 1: [], 2: [], 6: ['mini'], 7: [], 8: [], 9: [], 10: [], 11: ['mini'] },
+  ba: { 0: [], 1: [], 2: [], 6: ['mini'], 7: [] },
 };
-const COUNT = { gt: { 0: 3 }, ba: { 0: 1, 2: 1, 8: 1, 10: 1 } };
+const COUNT = { gt: { 0: 3 }, ba: { 0: 1, 2: 1 } };
 const shapes = ['gt', 'ba'].flatMap((pre) => Array.from({ length: 30 }, (_, i) => [pre, i]).filter(([, i]) => wiringOf(pre, i)));
 const wiresFor = (pre, i) => {
   const count = COUNT[pre][i] ?? 2;
@@ -34,7 +34,7 @@ test('どのピックアップの信号もジャックへ届き、アースは�
       assert.ok(seen.has('jack'), `${pre}${i} pickup${n}`);
       assert.ok(wires.some((w) => w.kind === 'earth' && w.from[0] === `pickup${n}`), `${pre}${i} pickup${n} のアース`);
     }
-    if (!(wiringOf(pre, i).mix && wiringOf(pre, i).plate)) assert.ok(wires.some((w) => w.kind === 'earth' && w.from[0] === 'jack'), `${pre}${i} ジャックのアース`);
+    if (!(wiringOf(pre, i).plate && (wiringOf(pre, i).mix || wiringOf(pre, i).type))) assert.ok(wires.some((w) => w.kind === 'earth' && w.from[0] === 'jack'), `${pre}${i} ジャックのアース`);
   }
 });
 
@@ -42,4 +42,9 @@ test('ストラトはトーン2つでコンデンサ1つ、レスポールは音
   const caps = (i) => wiresFor('gt', i).wires.filter((w) => w.kind === 'cap').length;
   assert.equal(caps(0), 1);
   assert.equal(caps(2), 2);
+});
+
+test('つまみが3つのスティングレイも、基板を通る', () => {
+  const wires = wiresOf('ba', 2, Array.from({ length: 3 }, () => ({ kind: 'pot' })), 1, true);
+  assert.ok(wires.some((w) => w.from[0] === 'pickup0' && w.to[0] === 'board') && wires.some((w) => w.from.join() === 'board,toB'));
 });

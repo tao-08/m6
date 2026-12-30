@@ -539,38 +539,38 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
     const [dx, dy, dz, ox, oy] = v.kind === 'pot' ? (lug === 'can' ? [[-4, 4, -12.6, 0, 1], [4, 3, -12.4, 0, 1], [-3, -4, -12.4, 0, -1], [5, -3, -12.4, 0, -1], [0, 7, -12.4, 0, 1]][n % 5] : [{ in: 5.6, out: 0, earth: -5.6 }[lug], -18.8, -2.4, 0, -1])
       : v.kind === 'blade' ? [-7, { a0: 3, a1: 2, a2: 1, out: 0, b0: -1, b1: -2, b2: -3 }[lug] * 5.6, -19 * k, -1, 0]
         : v.kind === 'toggle' ? [{ a0: -3.4, a1: 0, a2: 3.4, out: 0, can: 8.6 }[lug], 0, -33 * k, 0, -1]
-          : v.kind === 'mini' ? [lug === 'out' ? 3.6 : -3.6, 0, -16 * k, 0, -1] : [3, lug === 'out' ? 0 : 6, -13 * k, 1, 0];
+          : v.kind === 'mini' ? [lug === 'out' ? 3.6 : -3.6, 0, -16 * k, 0, -1] : [lug === 'can' ? -3 : 3, lug === 'out' ? 0 : 6, -13 * k, lug === 'can' ? -1 : 1, 0];
     return { p: [v.x + (dx * c - dy * s) * MM, v.y + (dx * s + dy * c) * MM, mount(v) + dz * MM], out: [ox * c - oy * s, ox * s + oy * c] };
   };
-  const passage = burrow(poly, holes.filter((h) => h.group !== 'pocket' && h.group !== 'bridge').map((h) => h.ring));
+  const passage = burrow(hollow ? inset(poly, 9 * MM) : poly, hollow ? 8 * MM : 7 * MM, holes.filter((h) => h.group !== 'pocket' && h.group !== 'bridge').map((h) => h.ring));
   const step = ({ p: [x, y, z], out: [ox, oy] }, d, drop) => [x + ox * d * MM, y + oy * d * MM, Math.max(floor, z - drop * MM)];
   order.forEach((m, i) => road('pickup', roundRect(m.x, m.y, m.w * 0.9, m.h * 0.8, m.r * 0.8, m.turn || 0).map(([x, y]) => [x, y, surf(m.x, m.y) + 1 * MM]), { used: [numbers[i]], closed: true })); // コイルを回る分
   links.forEach(({ kind, from, to, role, used }, n) => {
-    const back = kind === 'earth', hex = CLOTH[back ? 1 : 0], end = terminal(to), spread = ((n % 5) - 2) * 1.5 * MM;
+    const back = kind === 'earth', coil = kind === 'split', hex = coil ? '#4c7a4e' : CLOTH[back ? 1 : 0], end = terminal(to), spread = ((n % 5) - 2) * 1.5 * MM;
     if (String(from[0]).startsWith('pickup')) { // ほかのピックアップの下と、溝をくぐる
       const own = numbers.indexOf(Number(from[0].slice(6))), i = numbers.lastIndexOf(Number(from[0].slice(6))), m = order[i];
       if (back && humbucker) { t.wire([step(end, 5, 2), end.p], BRAID, 0.7); return; } // 外側の網がアースで、信号と同じ線。端だけ背中へ
-      const z = Math.max(floor, surf(m.x, m.y) - (ROUTE_DEEP - 2.6) * MM), off = ((back ? 3 : 0) + i * 2.4 - 2) * MM;
+      const z = Math.max(floor, surf(m.x, m.y) - (ROUTE_DEEP - 2.6) * MM), off = ((back ? 3 : coil ? -3 : 0) + i * 2.4 - 2) * MM;
       const side = Math.sign(end.p[0] - m.x) || 1;
       const line = [[m.x + side * m.w * 0.1, m.y - m.h * 0.2 + off * 0.4, z], [m.x + side * m.w * 0.28, m.y - m.h * 0.3 + off, z],
         ...passage([m.x + side * m.w * 0.28, m.y - m.h * 0.3 + off], step(end, 6, 4)).map(([x, y]) => [x + off * 0.5, y + off * 0.5, z]), step(end, 6, 4), end.p];
       if (own !== i) t.wire([[order[own].x, order[own].y, z], line[0]], hex); // 分かれたコイルどうし
-      t.wire(line, humbucker ? BRAID : hex, humbucker ? 1.6 : 0.9);
-      road(role, line, { back, used, r: humbucker ? 2.1 : 1.5 });
+      t.wire(line, humbucker && !coil ? BRAID : hex, coil ? 0.6 : humbucker ? 1.6 : 0.9);
+      if (role) road(role, line, { back, used, r: humbucker ? 2.1 : 1.5 });
       return;
     }
     const start = terminal(from);
     if (kind === 'cap') { // ポットは背中の上、切り替えは横
       const v = controls[from[0]], lid = v.kind === 'pot';
-      const at = lid ? [v.x, v.y, mount(v) - (humbucker ? 16 : 14) * MM] : [v.x + 14 * MM, v.y, mount(v) - 22 * room(v) * MM];
+      const at = lid ? [v.x, v.y, mount(v) - (humbucker ? 16 : 14) * MM] : [v.x + (from[1] === 'a2' ? 14 : -14) * MM, v.y, mount(v) - 22 * room(v) * MM];
       t.capacitor(at, turns[from[0]], humbucker);
       const path = [start.p, step(start, lid ? 3 : 1, 5), at, [end.p[0] * 0.6 + at[0] * 0.4, end.p[1] * 0.6 + at[1] * 0.4, at[2]], end.p];
       t.wire(path, TIN, 0.4);
-      road(role, path, { used, r: 1 });
+      if (role) road(role, path, { used, r: 1 });
       return;
     }
     const [a, z] = [start.p, end.p], long = Math.hypot(z[0] - a[0], z[1] - a[1]) || 1;
-    if (from[0] === to[0]) { t.wire([a, step(start, 2, 6), z], hex, 0.6); road(role, [a, step(start, 2, 6), z], { back, used, r: 1.1 }); return; }
+    if (from[0] === to[0]) { t.wire([a, step(start, 2, 6), z], hex, 0.6); if (role) road(role, [a, step(start, 2, 6), z], { back, used, r: 1.1 }); return; }
     const low = Math.max(floor, Math.min(a[2], z[2]) - (3 + n % 3) * MM), away = Math.min(0.12 * long, 6 * MM) * (n % 2 ? 1 : -1) + spread;
     const turnsAt = passage(step(start, 4, 3), step(end, 4, 3));
     const middle = turnsAt.length ? turnsAt.map(([x, y]) => [x + spread * 0.5, y + spread * 0.5, low]) : [[(a[0] + z[0]) / 2 - (z[1] - a[1]) / long * away, (a[1] + z[1]) / 2 + (z[0] - a[0]) / long * away, low]];
@@ -593,8 +593,8 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
   return made;
 }
 
-/** 線の通り道。(from, to) => 曲がる点 [[x, y], …]。穴の中を優先し、穴の無い所は木に開けた細い穴として通る。胴の外へは出ない。poly = 胴の輪郭、rooms = 穴の輪郭 */
-function burrow(poly, rooms) {
+/** 線の通り道。(from, to) => 曲がる点 [[x, y], …]。穴の中を優先し、穴の無い所は木に開けた細い穴として通る。胴の外（空洞の形では側板）へは出ない。poly = 通ってよい範囲、wall = その縁から空ける幅、rooms = 穴の輪郭 */
+function burrow(poly, wall, rooms) {
   const CELL = 5 * MM, xs = poly.map(([x]) => x), ys = poly.map(([, y]) => y);
   const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
   const [w, h] = [Math.ceil((Math.max(...xs) - x0) / CELL) + 1, Math.ceil((Math.max(...ys) - y0) / CELL) + 1];
@@ -605,7 +605,7 @@ function burrow(poly, rooms) {
   const cost = (i) => {
     if (costs[i]) return costs[i];
     const [x, y] = at(i), edge = underLine(poly, x, y) ? toEdge(poly, x, y) : 0;
-    return (costs[i] = edge < 7 * MM ? 60 : rooms.some((ring) => underLine(ring, x, y)) ? 1 : 3);
+    return (costs[i] = edge < wall ? 60 : rooms.some((ring) => underLine(ring, x, y)) ? 1 : 3);
   };
   const straight = (a, z) => { // まっすぐ引いたときの重さ
     const long = Math.hypot(z[0] - a[0], z[1] - a[1]), n = Math.max(1, Math.ceil(long / CELL));
