@@ -4,12 +4,16 @@ import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
 import { buildInstrument } from './instrument_build.js';
+import { SHAPE_NAMES } from './face_instrument_meta.js';
 import { createStickerView } from './instrument_stickers.js';
 
 const root = document.getElementById('igal');
 const track = root.querySelector('.igal__track');
 const items = JSON.parse(root.dataset.items);
 const originals = [...track.children];
+/** 機種名 */
+const shapeName = (item) => SHAPE_NAMES[item.kind]?.[window.FaceParts.normalize(item.parts)[`${item.kind}Shape`]] ?? '';
+document.querySelectorAll('[data-shape]').forEach((el) => { el.textContent = shapeName(items[el.dataset.shape]); });
 
 /* ----- 3D（canvas は1つ。画像づくりとプレビューで使い回す） ----- */
 function createViewer() {
@@ -156,12 +160,12 @@ const redraw = () => {
 const zoomBy = (rate) => viewer.zoomBy(view, rate, stage.clientWidth, stage.clientHeight);
 const pan = (dx, dy) => viewer.pan(view, dx, dy, stage.clientWidth, stage.clientHeight);
 
-track.addEventListener('click', (e) => {
-  const node = e.target.closest('.igal__item');
+const openPreview = (e) => {
+  const node = e.target.closest('[data-index]');
   if (!node || !viewer) return;
-  const item = items[[...track.children].indexOf(node) % items.length];
+  const item = items[node.dataset.index];
   viewing = item;
-  dialog.querySelector('.modal__title').textContent = item.name;
+  dialog.querySelector('.modal__title').textContent = item.name || shapeName(item);
   dialog.querySelector('[data-view-memo]').textContent = item.memo;
   resetView();
   stage.append(viewer.canvas);
@@ -169,7 +173,9 @@ track.addEventListener('click', (e) => {
   window.openSheet('igal-view');
   redraw();
   viewer.load(item).then(redraw);
-});
+};
+track.addEventListener('click', openPreview);
+document.getElementById('igal-list').addEventListener('click', openPreview);
 dialog.addEventListener('close', () => {
   setFull(false);
   pointers.clear();
@@ -328,8 +334,7 @@ let i = 0;
   await viewer.load(items[i]);
   const url = viewer.shoot(items[i]);
   redraw();
-  originals[i].querySelector('img').src = url;
-  if (copies[i]) copies[i].querySelector('img').src = url;
+  document.querySelectorAll(`img[data-shot="${i}"]`).forEach((img) => { img.src = url; });
   i += 1;
   requestAnimationFrame(next);
 })();
