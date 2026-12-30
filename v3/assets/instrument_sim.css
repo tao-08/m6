@@ -29,11 +29,20 @@
 
 .isim-controls { display: grid; gap: 12px; align-content: start; min-width: 0; }
 .isim-tabs { margin: 0; position: static; width: max-content; max-width: 100%; }
-.isim-tabs .tab[hidden] { display: none; }
-/* 1から組み立てる */
-.isim-kinds { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.isim-make { min-height: 44px; }
-.isim-make[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.isim-tabs[hidden], .isim-tabs .tab[hidden] { display: none; }
+/* 楽器工房 */
+.isim-progress { display: grid; gap: 6px; }
+.isim-progress[hidden] { display: none; }
+/* 1つ前・今・この先の工程の名前。はみ出す所は端へ向かって透明にする */
+.isim-progress__names { --cut: 0px; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--cut), #000 72%, transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--cut), #000 72%, transparent); }
+.isim-progress__names.is-cut { --cut: 28px; }
+.isim-progress__track { position: relative; display: flex; gap: 22px; width: max-content; transition: transform var(--t-slow) var(--ease-out); }
+.isim-progress__name { color: var(--muted); font-size: var(--fs-sm); line-height: 28px; white-space: nowrap; transition: color var(--t-slow) var(--ease-out); }
+.isim-progress__name.is-now { color: var(--accent); font-size: var(--fs-lg); font-weight: 700; }
+.isim-progress__foot { display: flex; align-items: center; gap: 10px; }
+.isim-progress__bar { flex: 1; display: flex; gap: 4px; }
+.isim-progress__step { flex: 1; height: 8px; border-radius: var(--r-full); background: var(--border); transition: background-color var(--t-slow) var(--ease-out); }
+.isim-progress__step.is-done { background: var(--accent); }
 .isim-step-nav { display: flex; justify-content: space-between; gap: 8px; }
 .isim-step-nav[hidden] { display: none; }
 .isim-step-nav .btn { min-height: 44px; }
@@ -45,12 +54,10 @@
 .isim-sections[hidden], .isim-sections .tab[hidden] { display: none; }
 .isim-sections .tab { flex: 1 0 auto; justify-content: center; padding-inline: 8px; }
 .isim-tabs .tab, .isim-sections .tab { min-height: 44px; align-items: center; }
-.isim-steps .tab { padding-inline: 5px; font-size: var(--fs-2xs); }
 /* スマホ: タブを横に送らず、4つずつ2段に並べる */
 @media (max-width: 480px) {
   .isim-sections { flex-wrap: wrap; border-radius: var(--r-lg); }
   .isim-sections .tab { flex: 1 0 calc(25% - 4px); padding-inline: 2px; font-size: var(--fs-2xs); }
-  .isim-steps .tab { flex-basis: calc(20% - 4px); }
 }
 .isim-panel { scroll-margin-top: 130px; display: grid; gap: 14px; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
 .isim-group { display: grid; gap: 6px; }
