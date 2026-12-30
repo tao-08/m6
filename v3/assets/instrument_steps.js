@@ -267,33 +267,26 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     }
   }
 
-  /* ----- 工程のタブと、戻る・次へ ----- */
+  /* ----- 工程の進み具合と、戻る・次へ ----- */
   const icon = (name) => el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: name });
   function renderNav() {
     stepsEl.hidden = navEl.hidden = !on;
     if (!on) return;
-    if (!stepsEl.querySelector('.tab')) {
-      stepsEl.prepend(...STEPS.map(({ id }) => el('button', { type: 'button', class: 'tab', 'data-id': id, on: { click: () => go(id) } })));
-    }
     const steps = route();
-    const now = current();
-    const tabs = [...stepsEl.querySelectorAll('.tab')];
-    const sorted = tabs.toSorted((a, b) => stepIndex(a.dataset.id) - stepIndex(b.dataset.id));
-    if (sorted.some((tab, i) => tab !== tabs[i])) stepsEl.prepend(...sorted); // 形を替えて、順番が変わったとき
-    for (const tab of tabs) {
-      const step = steps.find((s) => s.id === tab.dataset.id);
-      tab.hidden = !step;
-      if (step) tab.textContent = nameOf(step);
-      tab.classList.toggle('is-active', step === now);
-      if (step === now) tab.setAttribute('aria-current', 'step');
-      else tab.removeAttribute('aria-current');
-    }
-    const at = steps.indexOf(now);
+    const at = steps.indexOf(current());
+    const [name, count, bar] = [stepsEl.querySelector('[data-step-name]'), stepsEl.querySelector('[data-step-count]'), stepsEl.querySelector('[data-step-bar]')];
+    name.textContent = nameOf(steps[at]);
+    count.textContent = `${at + 1} / ${steps.length}`;
+    while (bar.children.length < steps.length) bar.append(el('span', { class: 'isim-progress__step' }));
+    while (bar.children.length > steps.length) bar.lastChild.remove(); // 工程の数は、ネックの付け方で変わる
+    [...bar.children].forEach((step, i) => step.classList.toggle('is-done', i <= at));
+    bar.setAttribute('aria-valuemax', String(steps.length));
+    bar.setAttribute('aria-valuenow', String(at + 1));
+    bar.setAttribute('aria-valuetext', `${count.textContent} ${name.textContent}`);
     const [back, next] = [steps[at - 1], steps[at + 1]];
-    const again = el('button', { type: 'button', class: 'btn btn--sm', on: { click: restart } }, icon('restart_alt'), '最初から');
     navEl.replaceChildren(
       el('button', { type: 'button', class: 'btn btn--sm', disabled: !back, on: { click: () => go(back.id) } }, icon('chevron_left'), '戻る'),
-      again,
+      el('button', { type: 'button', class: 'btn btn--sm', on: { click: restart } }, icon('restart_alt'), '最初から'),
       el('button', { type: 'button', class: 'btn btn--sm btn--primary', disabled: !next, on: { click: () => go(next.id) } }, next ? nameOf(next) : '完成', next ? icon('chevron_right') : icon('check')),
     );
   }
@@ -342,6 +335,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
 
   return {
     get on() { return on; },
+    get first() { return on && current() === route()[0]; },
     get last() { return on && current().id === 'finish'; },
     panel, renderNav, toggle, enter,
     skip: () => mover.skip(),

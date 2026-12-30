@@ -73,7 +73,10 @@ render_header($title, 'tools');
         </div>
         <div class="isim-favs" data-favs role="group" aria-label="お気に入り" hidden></div>
         <div class="tabs isim-tabs" data-tabs role="group" aria-label="楽器の種類"></div>
-        <div class="tabs isim-sections isim-steps" data-steps role="group" aria-label="工程" hidden></div>
+        <div class="isim-progress" data-steps hidden>
+            <div class="isim-progress__head"><strong data-step-name></strong><span class="muted small" data-step-count></span></div>
+            <div class="isim-progress__bar" data-step-bar role="progressbar" aria-label="工程" aria-valuemin="1"></div>
+        </div>
         <div class="isim-step-nav" data-step-nav hidden></div>
         <div class="tabs isim-sections" data-sections role="group" aria-label="設定の種類" hidden></div>
         <div class="isim-panel" data-panel></div>

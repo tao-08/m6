@@ -750,7 +750,7 @@ function showHint(key, text, place) {
 
 /** 初めて開いたときの案内。操作 → お気に入りの順に、1つずつ出す */
 function showStartHints() {
-  const favHint = () => { if (favBtn) showHint('isim-fav-hint', '作った楽器を保存できます！', (node) => stageEl.append(node)); };
+  const favHint = () => { if (favBtn && !WORKSHOP) showHint('isim-fav-hint', '作った楽器を保存できます！', (node) => stageEl.append(node)); };
   const touchDevice = matchMedia('(pointer: coarse)').matches;
   const text = touchDevice ? '1本指で回転\n2本指で移動\nピンチで拡大・縮小' : 'ドラッグで回転\n右ドラッグで移動\nホイールで拡大・縮小';
   const ops = showHint('isim-ops-hint', text, (node) => stageEl.append(node));
@@ -1205,6 +1205,7 @@ function renderPanel() {
   const pre = instrument;
   renderSections();
   steps?.renderNav();
+  tabsEl.hidden = Boolean(steps?.on) && !steps.first; // 楽器工房では、ギターかベースかを最初の工程で選ぶ
   root.classList.toggle('is-done', Boolean(steps?.last));
   if (steps?.on) {
     replacePanel(steps.panel());
