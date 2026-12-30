@@ -535,12 +535,12 @@ export function boxed(cab, back) {
 }
 export const AMPS = {
   fender: {
-    name: 'Twin', bass: false, knobs: { gain: 0.45, bass: 0.5, mid: 0.6, treble: 0.55, master: 0.5 },
+    name: 'Twin', bass: false, knobs: { gain: 0.45, bass: 0.3, mid: 0.7, treble: 0.7, master: 0.5 },
     input: { b: 410, cc: 1e-6 }, tone: { rt: 250e3, rb: 250e3, rm: 10e3, r4: 100e3, ct: 250e-12, cb: 100e-9, cm: 47e-9, src: 38e3, fender: true, log: true }, toneAfter: 0,
     stages: [{}, { b: 410, rk: 820, cc: 47e-9, pot: 1e6, stop: 1e3 }],
     splitter: { tube: '12AT7', b: 450, cin: 1e-9, nfb: 820, foot: 100, tail: 22e3, bias: -52 },
     power: { tube: '6L6GC', pairs: 2, b: 460, screen: 458, bias: -52, raa: 2000, flux: 0.9, sag: { r: 60, c: 100e-6 } },
-    level: 3.012,
+    level: 3.207,
   },
   marshall: {
     name: 'JCM800', bass: false, knobs: { gain: 0.75, bass: 0.5, mid: 0.6, treble: 0.6, master: 0.55 },
