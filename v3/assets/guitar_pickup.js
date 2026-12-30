@@ -26,7 +26,8 @@ export const PICKUP_BASE_NONE = 7; // gtPuRing の「なし」。枠を外して
 /** 選んだ土台の色。形のまま・なしなら null */
 export const pickupBase = (p, metal) => (p.gtPuRing === 4 ? metal : PICKUP_BASE_COLORS[p.gtPuRing] || null);
 /** フィルタートロンの台座の色。false は台座なし、null は標準 */
-export const tronBase = (p, metal) => (p.gtPuRing === PICKUP_BASE_NONE ? false : pickupBase(p, metal));
+const BRIGHT_BASES = [23, 24]; // 台座が、裏を金具の色に塗った明るいアクリルの gtShape
+export const tronBase = (p, metal) => (p.gtPuRing === PICKUP_BASE_NONE ? false : pickupBase(p, metal) || (BRIGHT_BASES.includes(p.gtShape) ? FaceParts.mix(metal, '#ffffff', 0.06) : null)); // 金具と同じ色にすると、金属の質感になる
 /** 曲線の絵の四角 [左, 上, 幅, 高さ, …] の並び（ネック側から）。2つの形はセンターが null */
 export function pickupSlots(list, top) {
   const sorted = [...list].sort((a, b) => top(a) - top(b));

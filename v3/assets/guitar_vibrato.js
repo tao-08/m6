@@ -1,10 +1,10 @@
 /* 楽器の3D: アームの付く弦留め（ビグスビー・マエストロ・ムスタング）。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
 import { FaceParts, PI, V, sphere, rod, darker, cylinder, lerp, box } from './face_shapes.js';
-import { roundPlate } from './guitar_geometry.js';
+import { roundPlate, finer } from './guitar_geometry.js';
 import { DARK } from './guitar_paint.js';
 import { MM } from './guitar_rules.js';
-import { bridgeTools, BRASS, slotScrew } from './guitar_screws.js';
+import { bridgeTools, BRASS, slotScrew, domeScrew } from './guitar_screws.js';
 import { curveShape } from './guitar_shapes.js';
 
 /*
@@ -97,6 +97,33 @@ export function bigsbyShaft(b, { left, right, y, z, r, wide, bar, pivot: [px, py
   // ばねの上の板と、軸の端へ下りる板
   block(linkShape([outer, y, 0.0045], [px, py, 0.0092]), 0.0048, armZ - 0.005);
   add(new THREE.ExtrudeGeometry(linkShape([y, z, bar + 0.0018], [y, armZ - 0.0048, 0.0045]), { depth: 0.0045, bevelEnabled: false, curveSegments: fine ? 10 : 4 }).rotateX(PI / 2).rotateZ(PI / 2).translate(outer - 0.00225, 0, 0)); // [y, z] の形を x の向きに厚くする
+}
+/** 胴の下の側面にネジで留める板。蝶番から裏へ向かって、丸くとがった先まで細くなる。形は B6 の写真から起こした（mm。[横, 蝶番の軸からの距離]） */
+export const SIDE_PLATE = { long: 0.047, thick: 0.0024, pin: 0.46 }; // pin = ストラップピンの位置（長さに対する割合）
+/** x = 中央、z = 蝶番の軸の高さ、wallAt(x) = 側面の y */
+export function bigsbySidePlate(b, { x, z, wallAt, bright, metal, detail }) {
+  const { long, thick } = SIDE_PLATE;
+  const m = long / 53; // 実物の長さは約 53mm
+  const shape = new THREE.Shape().moveTo(-20.5 * m, 0).bezierCurveTo(-22 * m, -24 * m, -14 * m, -39 * m, -5 * m, -50 * m).bezierCurveTo(-2.4 * m, -53.8 * m, 2.4 * m, -53.8 * m, 5 * m, -50 * m)
+    .bezierCurveTo(14 * m, -39 * m, 22 * m, -24 * m, 20.5 * m, 0).closePath();
+  const soft = 0.0008;
+  // 側面の丸みに沿わせる。法線も、その場所の傾きに合わせて回す
+  const plate = finer(new THREE.ExtrudeGeometry(shape, { depth: thick - soft, bevelEnabled: true, bevelSize: soft, bevelOffset: -soft, bevelThickness: soft, bevelSegments: detail > 2 ? 3 : 1, curveSegments: detail > 2 ? 14 : 6 }), 0.009).rotateX(PI / 2);
+  const { position, normal } = plate.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const at = x + position.getX(i);
+    const slope = (wallAt(at + 0.001) - wallAt(at - 0.001)) / 0.002;
+    position.setXYZ(i, at, wallAt(at) + position.getY(i), z + position.getZ(i));
+    const n = V(normal.getX(i) - slope * normal.getY(i), normal.getY(i), normal.getZ(i)).normalize();
+    normal.setXYZ(i, n.x, n.y, n.z);
+  }
+  b.add(plate, bright, { finish: 'metal' });
+  for (const [sx, down] of [[-11.5, 23], [11.5, 23], [0, 43]]) { // 左右と先のネジ
+    const at = x + sx * m;
+    const slope = Math.atan((wallAt(at + 0.001) - wallAt(at - 0.001)) / 0.002);
+    const side = { add: (g, ...rest) => b.add(g.rotateX(PI / 2).rotateZ(slope).translate(at, wallAt(at) - thick, z - down * m), ...rest) };
+    domeScrew(side, 0, 0, 0, 0.0026, darker(metal, 0.12), sx * 0.3, detail);
+  }
 }
 /** アームの付け根の丸い頭 */
 export function bigsbyCap(add, [px, py], z, metal) {
