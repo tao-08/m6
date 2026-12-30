@@ -186,6 +186,12 @@ for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { 
   const most = parts.baShape > 7 ? 52000 : 50000; // 5弦は、糸巻きと弦と駒が1つずつ多い
   assert.ok(faces < most, `${JSON.stringify(parts)}: リアルの面が多すぎる（${faces}）`);
 }
+// ストラトの裏蓋は、バネを隠して面を減らす。透明のときだけバネも残る
+{
+  const faces = (o) => createGuitar({ ...FaceParts.normalize({ gtShape: 0, ...o }), real: true }, 3).geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
+  const [open, shut, clear] = [faces({}), faces({ gtLid: 1, gtGuardColor: 0 }), faces({ gtLid: 1, gtGuardColor: 18 })];
+  assert.ok(shut < open && clear > shut && clear < 50000, `裏蓋: 面の数（${open} / ${shut} / ${clear}）`);
+}
 // ドレッドノートは胴だけで5万面を超えるので、鳥のピックガードで増える分を見る
 {
   const faces = (gtGuard) => createGuitar({ ...FaceParts.normalize({ gtShape: 10, gtGuard, gtGuardColor: 15 }), real: true }, 3).geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;

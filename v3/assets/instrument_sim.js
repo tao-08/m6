@@ -57,6 +57,7 @@ const touched = new Set();
 const isHidden = (key, val) => (FaceParts.HIDDEN_SHAPES?.[key] || []).includes(val);
 const allowed = (key) => !(key === 'gtArm' && FaceParts.BRIDGES[parts.gtShape].length < 2) && !((key === 'gtArm' || key === 'gtLine') && parts.gtShape === FaceParts.ACOUSTIC)
   && !(key === 'baLine' && parts.baShape === FaceParts.VIOLIN)
+  && !(key.endsWith('Lid') && !(key === 'gtLid' && FaceParts.LID_GT.includes(parts.gtShape)))
   && !(key.endsWith('FHole') && !FaceParts.F_HOLES[`${key.slice(0, 2)}Shape`].includes(parts[`${key.slice(0, 2)}Shape`]));
 
 /* ----- 3D 表示（Three.js） ----- */
@@ -444,6 +445,7 @@ function randomize() {
     const bridges = FaceParts.BRIDGES[changes.gtShape];
     changes.gtArm = bridges[Math.floor(Math.random() * bridges.length)];
     for (const key of ['gtPuF', 'gtPuC', 'gtPuR']) changes[key] = Math.random() < 0.3 ? pick(key) : 0;
+    changes.gtLid = pick('gtLid');
     changes.gtPuColor = pick('gtPuColor');
     changes.gtPuRing = Math.random() < 0.3 ? pick('gtPuRing') : 0;
   } else {
@@ -457,15 +459,21 @@ function randomize() {
 let favorites = favBtn ? JSON.parse(root.dataset.favorites) : [];
 let favBusy = false;
 
+/** 標準のときは保存しない項目と、その値（lib/instrument_favorite.php と同じ） */
+const optionalDefaults = (kind) => Object.fromEntries(['Lid']
+  .filter((name) => FaceParts.FIELDS[kind + name]).map((name) => [kind + name, FaceParts.FIELDS[kind + name][2]]));
+
 /** 今の楽器の組み合わせ（保存する形） */
 function currentCombo() {
   const combo = Object.fromEntries(Object.keys(FaceParts.FIELDS).filter((k) => k.startsWith(instrument)).map((k) => [k, parts[k]]));
+  for (const [key, value] of Object.entries(optionalDefaults(instrument))) if (combo[key] === value) delete combo[key];
   if (lefty[instrument]) combo.lefty = 1; // 右利きでは付けない（前に保存した分と同じ形のまま）
   return combo;
 }
 
 const sameCombo = (fav, combo) => fav.kind === instrument && Boolean(fav.parts.lefty) === Boolean(combo.lefty)
-  && Object.keys(combo).every((k) => fav.parts[k] === combo[k]);
+  && Object.keys(combo).every((k) => fav.parts[k] === combo[k])
+  && Object.entries(optionalDefaults(instrument)).every(([k, v]) => (fav.parts[k] ?? v) === (combo[k] ?? v));
 
 const favKey = (fav) => JSON.stringify([fav.kind, fav.parts]);
 
@@ -524,7 +532,7 @@ function applyFavorite(fav) {
   // 保存の無い登録（stickers が無い）は、今貼ってあるものを残す
   if (instrument !== 'kb' && fav.stickers) stickers?.load(instrument, fav.stickers);
   if (instrument !== 'kb') lefty[instrument] = Boolean(fav.parts.lefty);
-  parts = FaceParts.normalize({ ...parts, ...fav.parts });
+  parts = FaceParts.normalize({ ...parts, ...optionalDefaults(fav.kind), ...fav.parts });
   renderTabs();
   rebuildMesh();
   renderPanel();
@@ -795,10 +803,17 @@ function backColorGroup() {
   return swatchGroup('ボディ裏', 'gtBack', [front, ...solids], ['表と同じ', ...INSTRUMENT_COLOR_NAMES]);
 }
 
-function partToggle(key, label) {
+/** 表を見ているときは裏へ回す（裏だけにある部品を替えたとき） */
+function lookBehind() {
+  if (Math.cos(orbit.yaw) < 0) return;
+  orbit.yaw = Math.PI - baseOrbit.yaw;
+  render();
+}
+
+function partToggle(key, label, after = () => {}) {
   const input = el('input', { type: 'checkbox' });
   input.checked = Boolean(parts[key]);
-  input.addEventListener('change', () => setParts({ [key]: input.checked ? 1 : 0 }));
+  input.addEventListener('change', () => { setParts({ [key]: input.checked ? 1 : 0 }); after(); });
   return el('label', { class: 'isim-toggle' }, input, el('span', { text: label }));
 }
 
@@ -1100,7 +1115,8 @@ function partSections(pre) {
   const toggles = [
     ['Line', 'ライン'],
     ['FHole', 'f字孔'],
-  ].filter(([name]) => allowed(pre + name)).map(([name, label]) => partToggle(pre + name, label));
+    ['Lid', '裏蓋'],
+  ].filter(([name]) => allowed(pre + name)).map(([name, label]) => partToggle(pre + name, label, name === 'Lid' ? lookBehind : undefined));
   const guard = guardChoices(FaceParts, pre, parts[`${pre}Shape`]);
   return [
     ...variationGroup(guard.presets),

@@ -2,8 +2,9 @@
 import * as THREE from './toon/vendor/three.module.js';
 import { PI, lerp, darker, box, V, rod, outline } from './face_shapes.js';
 import { circle } from './guitar_geometry.js';
-import { DARK } from './guitar_paint.js';
+import { DARK, TORTOISE, TORTOISE_PLAIN, CLEAR_GUARD, GOLD_GUARD, PEARL } from './guitar_paint.js';
 import { MM } from './guitar_rules.js';
+import { domeScrew } from './guitar_screws.js';
 
 /*
  * 寸法は mm。1961年と現行のストラトの裏の写真を、ブロックの幅 71mm を基準に測った
@@ -16,6 +17,7 @@ const STEP = 10.5; // 弦の穴とスプリングの間隔
 const COIL = { from: 6.4, to: 62, axis: 8, r: 3.6, wire: 0.68, turns: 32 };
 const CLAW = { half: 22.7, from: 66, to: 84, deep: 11.6, thick: 1.2, screws: 16.5 };
 const COVER_HOLES = [[-34, 101], [-33, 46], [-31, -23], [42, 103], [43, 32], [43, -23]]; // ふたを留める6本のネジの穴
+const LID = { left: -38.5, right: 47.5, bottom: -28.5, top: 109, hole: 4, thick: 2 }; // 裏蓋。86 × 138mm。弦を通す丸い穴が6つ
 const LIP = 0.7; // 穴の縁の丸み
 const NICKEL = '#bab7ae';
 const ZINC = '#adb1b1';
@@ -56,8 +58,24 @@ export function springBay(body, detail) {
   return { y0, ring, out, frame, outline: ring.map(([x, y], i) => at([x + out[i][0] * LIP, y + out[i][1] * LIP])) };
 }
 
-/** 穴の中を描く。height(x, y) = 裏の面の高さ、paint(x, y) = 裏の面の色、skin = 塗装の質感 */
-export function drawSprings(b, bay, { height, paint, skin, detail }) {
+/** 裏蓋の色と質感。ピックガードと同じ素材にする（番号は gtGuardColor） */
+export function lidLook(index, color, metal) {
+  const pattern = [TORTOISE, TORTOISE_PLAIN].includes(index) ? 'redtortoise' : index === PEARL || (index > 15 && index !== GOLD_GUARD) ? index : null;
+  return { color, finish: pattern ? `guard:${pattern}` : color === metal ? 'metal' : 'guard', clear: index === CLEAR_GUARD };
+}
+function drawLid(b, y0, back, { color, finish }, metal, detail) {
+  const fine = detail > 2;
+  const line = rounded([[LID.left, LID.bottom, 6], [LID.right, LID.bottom, 6], [LID.right, LID.top, 6], [LID.left, LID.top, 6]], fine ? 6 : 3);
+  const shape = new THREE.Shape(line.map(([x, y]) => new THREE.Vector2(x * MM, y * MM)));
+  for (let i = 0; i < 6; i++) shape.holes.push(new THREE.Path().absarc((i - 2.5) * STEP * MM, 0, LID.hole * MM, 0, PI * 2, true));
+  // 縁を斜めに落とした板
+  b.add(new THREE.ExtrudeGeometry(shape, { depth: (LID.thick - 0.8) * MM, bevelEnabled: true, bevelSize: 0.8 * MM, bevelThickness: 0.8 * MM, bevelOffset: -0.8 * MM, bevelSegments: 1, curveSegments: fine ? 10 : 5 }).translate(0, y0, back - (LID.thick - 0.8) * MM), color, { finish });
+  const turned = { add: (geo, ...rest) => b.add(geo.rotateX(PI), ...rest) }; // 表向きの部品を裏へ返す
+  COVER_HOLES.forEach(([x, y], i) => domeScrew(turned, x * MM, -(y0 + y * MM), (LID.thick - 0.1) * MM - back, 2.9 * MM, metal, 0.4 + i * 1.1, detail));
+}
+
+/** 穴の中を描く。lid = 裏蓋（無ければ null）。height(x, y) = 裏の面の高さ、paint(x, y) = 裏の面の色、skin = 塗装の質感 */
+export function drawSprings(b, bay, { height, paint, skin, detail, lid, metal }) {
   const fine = detail > 2;
   const back = height(0, bay.y0 + 50 * MM);
   const at = (x, y, deep) => V(x * MM, bay.y0 + y * MM, back + deep * MM);
@@ -87,8 +105,9 @@ export function drawSprings(b, bay, { height, paint, skin, detail }) {
     spot.z = height(spot.x, spot.y) + (deep ?? full) * MM;
     return { at: spot, n: [-nx * side, -ny * side, -Math.sin(tilt)], c: shade(paint(spot.x, spot.y), deep === undefined && full > BAY.deep ? 0.05 : dim) };
   });
-  sheet([[LIP, 0, PI / 2, 1], [LIP * 0.3, LIP * 0.3, PI / 4, 0.95], [0, LIP, 0, 0.7]].map(wall), skin, false, true);
-  sheet([[0, LIP, 0, 0.62], [0, 6, 0, 0.42], [0, undefined, 0, 0.2]].map(wall), 'matte', false, true); // 中は塗装が薄く、つやが無い
+  const shut = lid && !lid.clear;
+  if (!shut) sheet([[LIP, 0, PI / 2, 1], [LIP * 0.3, LIP * 0.3, PI / 4, 0.95], [0, LIP, 0, 0.7]].map(wall), skin, false, true);
+  sheet([...(shut ? [] : [[0, LIP, 0, 0.62]]), [0, shut ? 10 : 6, 0, 0.42], [0, undefined, 0, 0.2]].map(wall), 'matte', false, true); // 中は塗装が薄く、つやが無い。ふたの下では、縁がふたの面にちらついて出ないように深い所から描く
   // 底。壁ぎわを暗くする
   const { left, right, top, deep } = BAY;
   const edge = rounded([[left, POCKET.top, 0.5], [right, POCKET.top, 0.5], [right, top, 7], [left, top, 7]], fine ? 6 : 3);
@@ -102,7 +121,7 @@ export function drawSprings(b, bay, { height, paint, skin, detail }) {
   const seat = rounded([[BLOCK.left, BLOCK.bottom, 5], [BLOCK.right, BLOCK.bottom, 5], [BLOCK.right, BLOCK.top, 5], [BLOCK.left, BLOCK.top, 5]], fine ? 5 : 3);
   const facing = outward(seat);
   const steel = new THREE.Color('#9fa1a0');
-  sheet([[-0.6, 0, PI / 2, 1], [0, 0.6, 0, 0.5], [0, 10, 0, 0.15], [0, 24, 0, 0.05]].map(([grow, more, tilt, dim]) => seat.map(([x, y], i) => ({
+  if (!shut) sheet([[-0.6, 0, PI / 2, 1], [0, 0.6, 0, 0.5], [0, 10, 0, 0.15], [0, 24, 0, 0.05]].map(([grow, more, tilt, dim]) => seat.map(([x, y], i) => ({
     at: at(x + facing[i][0] * grow, y + facing[i][1] * grow, BLOCK.face + more), n: [facing[i][0] * Math.cos(tilt), facing[i][1] * Math.cos(tilt), -Math.sin(tilt)], c: shade(steel, dim),
   }))), 'metal', true, true);
   const top2d = new THREE.Shape(seat.map(([x, y], i) => new THREE.Vector2(x - facing[i][0] * 0.6, -(y - facing[i][1] * 0.6))));
@@ -116,6 +135,9 @@ export function drawSprings(b, bay, { height, paint, skin, detail }) {
     const ball = [[1.2, -1.6], [1.8, -1.1], [1.1, 0], [1.8, 1.1], [1.2, 1.6]].map(([w, h]) => new THREE.Vector2(w * MM, h * MM)); // 弦の玉。糸巻きの形
     b.add(new THREE.LatheGeometry(ball, fine ? 8 : 5).rotateZ(PI / 2).translate(x * MM, bay.y0, back + (BLOCK.face + 2.4) * MM), '#c79a4a', { finish: 'metal' });
   }
+
+  if (lid) drawLid(b, bay.y0, back, lid, metal, detail);
+  if (shut) return; // 蓋の丸い穴からは、ブロックしか見えない
 
   // ツメ。底に寝た板と、ネジで引く立った板の L 字。先の5つの舌を起こして、スプリングの輪を掛ける
   const { half, from, to, thick } = CLAW;
@@ -175,7 +197,7 @@ export function drawSprings(b, bay, { height, paint, skin, detail }) {
   b.add(new THREE.SphereGeometry(2 * MM, 8, 5).scale(1, 1, 0.55).translate(-1 * MM, bay.y0 + 76 * MM, back + CLAW.deep * MM), '#b7b9bb', { finish: 'metal' });
   pipe([[-1, 76, CLAW.deep - 0.9], [4, 77.5, 9.4], [12, 74, 9.2], [20, 72.5, 10.2], [right + 1, 74, 12]], 0.8, fine ? 12 : 6, '#1b1a1c', 'plastic');
 
-  for (const [x, y] of COVER_HOLES) {
+  if (!lid) for (const [x, y] of COVER_HOLES) {
     const spot = at(x, y, 0);
     const z = height(spot.x, spot.y);
     b.add(circle(2 * MM, 0, 0, 0, 12).rotateX(PI).translate(spot.x, spot.y, z - 0.0002), `#${shade(paint(spot.x, spot.y), 0.45).getHexString()}`, { finish: skin });

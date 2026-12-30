@@ -56,7 +56,7 @@ export function cappedHeel(b, { wide, joint, high, rim, cap: [least, long], colo
   const lid = new THREE.Shape(Array.from({ length: around + 1 }, (_, i) => new THREE.Vector2(...tongue(0.0003, i, around))));
   b.add(new THREE.ExtrudeGeometry(lid, { depth: 0.0012, bevelEnabled: true, bevelSize: 0.0005, bevelOffset: -0.0005, bevelThickness: 0.0005, bevelSegments: fine ? 3 : 1 }).translate(0, 0, -rim - 0.0004), capColor, { finish: 'body' });
 }
-export function backDetails(b, { skin, pre, shapeIndex, poly, body, rim, front, neckHalf, color, metal, detail, contour, belly, tint, backEdge }) {
+export function backDetails(b, { skin, pre, shapeIndex, poly, body, rim, front, neckHalf, color, metal, detail, contour, belly, tint, backEdge, lid }) { // lid = 裏蓋の { color, finish, clear }
   const bay = SPRINGS[pre].includes(shapeIndex) && detail > 1 ? springBay(body, detail) : null;
   const z0 = -rim;
   const bolted = BOLT_ON[pre].includes(shapeIndex);
@@ -82,7 +82,7 @@ export function backDetails(b, { skin, pre, shapeIndex, poly, body, rim, front, 
     const cover = (line, holes) => topFace(b, line, size, height, paint, skin, bay ? [0.03, crease, bent] : [detail > 1 ? 0.0125 : 0.014, crease], holes);
     cover(backEdge, bay ? [bay.frame] : []);
     if (bay) cover(bay.frame, [bay.outline]);
-    if (bay) drawSprings(b, bay, { height, paint, skin, detail });
+    if (bay) drawSprings(b, bay, { height, paint, skin, detail, lid, metal });
   }
   const flatBack = z0 - (contour || bay ? BACK_LAYER : 0);
   if (bolted && body.curves?.heelCaps) { // 板の無い4本ネジ。黒い座金を胴に沈める
