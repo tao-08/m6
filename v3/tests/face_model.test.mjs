@@ -211,14 +211,31 @@ for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { 
   ...[8, 9, 10, 11, 12, 13].map((baShape) => [createBass, { baShape }])]) {
   const geometry = create({ ...FaceParts.normalize(parts), real: true }, 3).geometry;
   const faces = geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
-  const most = [12, 23, 24].includes(parts.gtShape) ? 92000 : parts.baShape > 7 ? 52500 : 50000; // グレッチは胴の丸みとビグスビーで5万面を超えるので、今より増えないことだけを見る。 5弦は、糸巻きと弦と駒とナットの溝が1つずつ多い。リッケンバッカーは、金具が多い
+  const most = [12, 23, 24].includes(parts.gtShape) ? 92000 : parts.baShape > 7 ? 53000 : parts.gtShape === 15 ? 51000 : 50000; // パシフィカは、磁石24本の周りの溝まで描く。グレッチは胴の丸みとビグスビーで5万面を超えるので、今より増えないことだけを見る。 5弦は、糸巻きと弦と駒とナットの溝が1つずつ多い。リッケンバッカーは、金具が多い
   assert.ok(faces < most, `${JSON.stringify(parts)}: リアルの面が多すぎる（${faces}）`);
+}
+// ピックアップの周りの溝。寄って見るリアルだけに描き、選び直したどの種類にも付く
+{
+  const deep = new THREE.Color('#0b0b0d');
+  const dark = (create, parts, real = true) => {
+    const { color } = create({ ...FaceParts.normalize(parts), real }, 3).geometry.attributes;
+    let n = 0;
+    for (let i = 0; i < color.count; i++) if (Math.abs(color.getX(i) - deep.r) + Math.abs(color.getY(i) - deep.g) + Math.abs(color.getZ(i) - deep.b) < 1e-6) n++;
+    return n;
+  };
+  for (const gtShape of [0, 1, 2, 3, 6, 7, 9, 12, 13, 14, 15, 21, 22, 23, 24]) assert.ok(dark(createGuitar, { gtShape }) > 0, `gtShape ${gtShape}: ピックアップの溝が無い`);
+  for (const baShape of [0, 1, 2, 6, 7]) assert.ok(dark(createBass, { baShape }) > 0, `baShape ${baShape}: ピックアップの溝が無い`);
+  for (const gtShape of [0, 2]) for (const type of [2, 3, 4, 5, 6]) assert.ok(dark(createGuitar, { gtShape, gtPuF: type, gtPuC: 1, gtPuR: type }) > 0, `gtShape ${gtShape} の種類 ${type}: 溝が無い`);
+  for (const type of [2, 3, 4, 5, 6]) assert.ok(dark(createBass, { baShape: 0, baPuF: type, baPuR: type }) > 0, `ベースの種類 ${type}: 溝が無い`);
+  // 磁石やネジの1本ずつの周りにも溝がある。2基外すと、磁石12本の穴（1つ12角）の分だけは必ず減る
+  assert.ok(dark(createGuitar, { gtShape: 0 }) > dark(createGuitar, { gtShape: 0, gtPuF: 1, gtPuC: 1, gtPuR: 0 }) + 2 * 6 * 12, '磁石の周りの溝が無い');
+  assert.equal(dark(createGuitar, { gtShape: 0 }, false), 0, 'デフォルメに溝が付いている');
 }
 // ストラトの裏蓋は、バネを隠して面を減らす。透明のときだけバネも残る
 {
   const faces = (o) => createGuitar({ ...FaceParts.normalize({ gtShape: 0, ...o }), real: true }, 3).geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
   const [open, shut, clear] = [faces({}), faces({ gtLid: 1, gtGuardColor: 0 }), faces({ gtLid: 1, gtGuardColor: 18 })];
-  assert.ok(shut < open && clear > shut && clear < 50000, `裏蓋: 面の数（${open} / ${shut} / ${clear}）`);
+  assert.ok(shut < open && clear > shut && clear < 50500, `裏蓋: 面の数（${open} / ${shut} / ${clear}）`);
 }
 // ドレッドノートは胴だけで5万面を超えるので、鳥のピックガードで増える分を見る
 {
