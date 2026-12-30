@@ -3,7 +3,7 @@
  * =====================================================================
  *  await trainView3d(canvas, LEGS) で作る。load(区間の番号) で景色を作り、size(W, H) のあと draw(pos, t) で 1 コマ描く。stats() は直前の描画の量。
  *  景色は区間ごとに作り、前の区間のものは捨てる（スマホの負担を増やさないため）。
- *  このファイルは道具と、新宿 → 四ツ谷の景色。四ツ谷 → 御茶ノ水の景色と線路の形は train_view3d_east.js。
+ *  このファイルは道具と、新宿 → 四ツ谷の景色。四ツ谷 → 御茶ノ水の景色と線路の形は train_view3d_east.js、御茶ノ水 → 東京は train_view3d_tokyo.js。
  *  WebGL が使えない端末では例外になる。canvas は 2d で使い始めていないものを渡す。
  *  座標は s = 新宿からの m、x = 自分の線路の中心から右へ m、y = レールの上面からの高さ m。at(s, x, y) で曲がった線路に沿わせる。
  *  日の光・影・金属やガラスへの空の映り込みを計算する。遅い端末では lighter() が 影 → 細かさ → 光の計算 の順に自動で落とす。
@@ -15,14 +15,21 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   'use strict';
   const LITE = !!(opt && opt.lite);
   const LINE = LEGS[0]; // 新宿 → 四ツ谷。下の景色はこの区間のもの
-  const EAST = trainEast;
+  // 四ツ谷から先の線路の形。御茶ノ水の先は trainTokyo が続ける
+  const join = (name, at = trainTokyo.FROM) => (s, x) => (s < at ? trainEast : trainTokyo)[name](s, x);
+  const EAST = {
+    ...trainEast,
+    TUNNELS: [...trainEast.TUNNELS, ...trainTokyo.TUNNELS],
+    bend: join('bend', trainTokyo.BENDS), rise: join('rise'), terrain: join('terrain'), R: join('R'),
+    water: (s) => (s < trainTokyo.FROM ? trainEast.water(s) : undefined),
+  };
   const base = document.querySelector('script[src*="train_view3d.js"]');
   const THREE = await import(moduleUrl || new URL('toon/vendor/three.module.js', base ? base.src : new URL('assets/', document.baseURI)).href);
 
   const EYE = 2.6;
   const START = -91.7;    // 切りのよい位置で面の境目が目の真下に来ないように、半端な数にする
   const END = EAST.FROM;  // このファイルで景色を作る終わり。ここから先は EAST
-  const LAST = 8300;      // 線路の形の終わり
+  const LAST = 10900;     // 線路の形の終わり
   const AHEAD = 340;      // 区間の停止位置から先に作る景色
   const FAR_FROM = 960;   // ここから先は、線路の脇を表（LEFT / RIGHT）から並べる
   const FLOOR = 1.1;      // ホームの高さ
@@ -292,7 +299,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
       });
     }));
     // 距離標。1km ごとは大きな数字、100m ごとは上に km・下に 100m の数
-    for (const d of [103, 102, 101, 100, 99, 98, 97, 96, 95, 94, 93, 90, 85, 80, 75, 70, 65, 60, 55, 50, 45, 40, 35, 30, 25]) {
+    for (const d of [103, 102, 101, 100, 99, 98, 97, 96, 95, 94, 93, 90, 85, 80, 75, 70, 65, 60, 55, 50, 45, 40, 35, 30, 25, 20, 15, 10, 5]) {
       put(`km${d}`, d % 10 ? 56 : 80, 128, (w, h) => {
         fill('#f7f6f0', 0, 0, w, h);
         if (d % 10) { text(String(Math.floor(d / 10)), w / 2, 36, 42, '#15161a'); fill('#15161a', 8, 63, w - 16, 3); text(String(d % 10), w / 2, 96, 54, '#15161a'); } else text(String(d / 10), w / 2, 64, 66, '#15161a');
@@ -347,10 +354,12 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
       fill('#26313b', 10, 24, 22, 29); fill('#26313b', w - 32, 24, 22, 29);
     };
     put('white', 8, 8, (w, h) => fill('#fff', 0, 0, w, h));
-    put('carside', 512, 96, side('#f2c21a'));
-    put('carorange', 512, 96, side('#f07c24'));
+    const BANDS = { orange: '#f07c24', yellow: '#f2c21a', green: '#7fb832', blue: '#2f9fd4' };
+    Object.entries(BANDS).forEach(([name, band]) => put(`car${name}`, 480, 90, (w, h) => { g.scale(w / 512, h / 96); side(band)(512, 96); }));
     // 電車の正面。[帯の色, 灯りの色]
-    [['carfront', '#f07c24', '#fffbe6'], ['caryellow', '#f2c21a', '#fffbe6'], ['cartail', '#f2c21a', '#ff3b2c']].forEach(([name, band, lamp]) => put(name, 128, 128, (w, h) => {
+    Object.entries(BANDS).flatMap(([name, band]) => [[`nose${name}`, band, '#fffbe6'], [`tail${name}`, band, '#ff3b2c']]).forEach(([name, band, lamp]) => put(name, 96, 96, (w0, h0) => {
+      const [w, h] = [128, 128];
+      g.scale(w0 / w, h0 / h);
       fill('#d3d6d8', 0, 0, w, h); fill('#1a2028', 8, 8, w - 16, 68); fill('#33414d', 14, 26, 44, 44); fill('#33414d', 70, 26, 44, 44); fill('#e8c79a', 36, 12, 56, 10); fill(band, 0, 80, w, 14); fill('#8d9296', 0, 116, w, 12);
       g.strokeStyle = '#0f1419'; g.lineWidth = 2; g.beginPath(); g.moveTo(22, 70); g.lineTo(50, 46); g.moveTo(78, 70); g.lineTo(106, 46); g.stroke();
       g.fillStyle = lamp; for (const x of [18, w - 18]) { g.beginPath(); g.arc(x, 103, 7, 0, 7); g.fill(); }
@@ -408,7 +417,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   /** 4 点の面。col は 1 色か、点ごとの 4 色 */
   // 屋根の下の暗さ。[から m, まで m, 明るさ]。信濃町の駅と御所トンネル
   const TUNNELS = [LINE.tunnel, ...EAST.TUNNELS];
-  const SHADE = [[2296, 2504, 0.6], [LINE.tunnel[0] + 2, LINE.tunnel[1] - 6, 0.4], ...EAST.TUNNELS.map(([a, b]) => [a + 2, b - 3, 0.5]), [4378, 4402, 0.7], [5588, 5682, 0.62], [7559, 7582, 0.66], [7600, 7742, 0.8]];
+  const SHADE = [[2296, 2504, 0.6], [LINE.tunnel[0] + 2, LINE.tunnel[1] - 6, 0.4], ...EAST.TUNNELS.map(([a, b]) => [a + 2, b - 3, 0.5]), [4378, 4402, 0.7], [5588, 5682, 0.62], [7559, 7582, 0.66], [7600, 7742, 0.8], ...trainTokyo.COVERS.map(([a, b]) => [a, b, 0.7])];
   /** 面の向き。葉は上向き、絵の札は日に向けて、どこから見ても同じ明るさにする */
   const facing = (layer, pts) => {
     if (layer === 'leaf') return [0, 1, 0];
@@ -1518,19 +1527,21 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
     geo.computeVertexNormals();
     return geo;
   };
-  // 快速の対向（橙）、各駅停車の対向（黄）、各駅停車の同じ向き（黄。見えるのは後ろ）
-  const fleets = [['carorange', 'carfront'], ['carside', 'caryellow'], ['carside', 'cartail']].map(([side, nose]) => {
-    const mesh = new THREE.InstancedMesh(carShape(side, nose), materials.sign, CARS);
+  /** 10 両 1 本。色と、見えるのが前か後ろかの組み合わせごとに、使うときに作る */
+  const fleets = {};
+  const fleet = (color, back) => fleets[color + back] ??= (() => {
+    const mesh = new THREE.InstancedMesh(carShape(`car${color}`, (back ? 'tail' : 'nose') + color), materials.sign, CARS);
     mesh.frustumCulled = false; mesh.visible = false; mesh.receiveShadow = !LITE;
     scene.add(mesh);
     return mesh;
-  });
-  /** それぞれの電車が走る線路。[横の位置, 高さ] */
-  const TRACKS = [[rx, (s) => (s >= END ? EAST.RH(s) : 0)], [rx4, (s) => (s >= END ? EAST.LH(s) : 0)], [rx3, (s) => (s >= END ? EAST.LH(s) : 0)]];
-  let runs = []; // { fleet, at: 現れる位置, from: 手前の端の最初の位置, v: 秒速（向かってくるのは負）, wait: 駅に停まっている秒, since: 現れた時刻 }
+  })();
+  /** ほかの電車が走る線路。[横の位置, 高さ] */
+  const lift = (name) => (s) => (s >= END && s < trainTokyo.FROM ? EAST[name](s) : 0);
+  const TRACKS = { r: [rx, lift('RH')], w: [rx4, lift('LH')], e: [rx3, lift('LH')], ...trainTokyo.TRACKS };
+  let runs = []; // { color, on: 線路, at: 現れる位置, from: 手前の端の最初の位置, v: 秒速（向かってくるのは負）, wait: 駅に停まっている秒, since: 現れた時刻 }
   const START_UP = 0.8; // 駅を出るときの加速 m/s²
   const meet = (pos, t) => {
-    fleets.forEach((mesh) => { mesh.visible = false; });
+    Object.values(fleets).forEach((mesh) => { mesh.visible = false; });
     for (const run of runs) {
       if (pos < run.at) { run.since = null; continue; }
       run.since ??= t;
@@ -1539,10 +1550,11 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
       const up = run.wait ? v / START_UP : 0; // 停まっていた電車は、だんだん速くなる
       const gone = run_t < up ? START_UP * run_t * run_t / 2 : v * run_t - v * up / 2;
       const near = run.from + Math.sign(run.v) * gone;
-      const mesh = fleets[run.fleet];
-      if (mesh.visible || near + CARS * 20 < pos - 5 || near > pos + 1300) continue;
+      if (near + CARS * 20 < pos - 5 || near > pos + 1300) continue;
+      const mesh = fleet(run.color, run.v > 0);
+      if (mesh.visible) continue;
       mesh.visible = true;
-      const [x, y] = TRACKS[run.fleet];
+      const [x, y] = TRACKS[run.on];
       for (let i = 0; i < CARS; i++) {
         const s = near + i * 20;
         const [X, Z, h] = center(s + 10);
@@ -1605,7 +1617,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
     cars.instanceMatrix.needsUpdate = true;
   };
 
-  const kit = { GROUND, FLOOR, START, at, center, rise, box, ribbon, tube, quad, card, disc, glow, wire, plant, weeds, tree, signal, rgb, mul, rand, val, level, deck, gate, lamp, bucket, guard, barrier, tip, outside, LINE: LEGS[1], THREE, LITE, EAST, terrain, rx4, road, HIGHWAY, TUNNELS };
+  const kit = { GROUND, FLOOR, START, at, center, rise, box, ribbon, tube, quad, card, disc, glow, wire, plant, weeds, tree, signal, rgb, mul, rand, val, level, deck, gate, lamp, bucket, guard, barrier, tip, outside, LINE: LEGS[1], LEGS, THREE, LITE, EAST, terrain, rx4, road, HIGHWAY, TUNNELS };
   let leg = LINE;
   let first = START;
   /** n 番目の区間の景色を作る */
@@ -1619,27 +1631,41 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
     // 時計のあるビル、信濃町の覆いの上の建物、千駄ヶ谷の先の色とりどりのベランダ
     taken = [[1112, 1148, -70, -34], [2316, 2396, -6, 32], [1885, 1918, -28, -11]];
     leg = LEGS[n];
-    first = n ? LINE.stop - 10 : START;
-    if (n) {
-      // 四ツ谷に停まったまま入れ替えるので、END までは前の区間とまったく同じ作り方にする
-      [lo, hi] = [first, END];
-      west();
-      yotsuya();
-      [lo, hi] = [END, leg.stop + AHEAD];
-      EAST.build(kit, lo, hi);
-      city(leg.stop + AHEAD);
-    } else {
-      [lo, hi] = [START - 60, END];
-      west();
-      yotsuya();
-      [lo, hi] = [END, LINE.stop + AHEAD];
-      EAST.build(kit, lo, hi, 900);
-      city(LINE.stop + AHEAD + 900);
+    const far = n > 1; // 御茶ノ水から先は 2 区間とも同じ景色。1 回だけ作る
+    if (!far || first !== LEGS[1].stop - 10) {
+      first = far ? LEGS[1].stop - 10 : n ? LINE.stop - 10 : START;
+      const { FROM, build } = trainTokyo;
+      if (far) {
+        [lo, hi] = [first, FROM];
+        trainEast.build(kit, lo, hi);
+        [lo, hi] = [FROM, LEGS.at(-1).stop + AHEAD];
+        taken.push(...trainTokyo.TAKEN);
+        build(kit, lo, hi);
+        city(hi + 300);
+      } else if (n) {
+        // 四ツ谷に停まったまま入れ替えるので、END までは前の区間とまったく同じ作り方にする
+        [lo, hi] = [first, END];
+        west();
+        yotsuya();
+        [lo, hi] = [END, FROM];
+        trainEast.build(kit, lo, hi);
+        [lo, hi] = [FROM, leg.stop + AHEAD + 260];
+        taken.push(...trainTokyo.TAKEN);
+        build(kit, lo, hi);
+        city(hi + 300);
+      } else {
+        [lo, hi] = [START - 60, END];
+        west();
+        yotsuya();
+        [lo, hi] = [END, LINE.stop + AHEAD];
+        trainEast.build(kit, lo, hi, 900);
+        city(LINE.stop + AHEAD + 900);
+      }
+      flush();
     }
-    flush();
     runs = [
-      ...(leg.meets || []).map((at) => ({ fleet: 0, at, from: at + 480, v: -19, wait: 0, since: null })),
-      ...(leg.locals || []).map(([at, from, v, wait]) => ({ fleet: v < 0 ? 1 : 2, at, from, v, wait, since: null })),
+      ...(leg.meets || []).map((at) => ({ color: 'orange', on: 'r', at, from: at + 480, v: -19, wait: 0, since: null })),
+      ...(leg.trains || []).map(([color, on, at, from, v, wait]) => ({ color, on, at, from, v, wait, since: null })),
     ];
   }
 
@@ -1689,7 +1715,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
     if (LITE || grade >= 3) return;
     grade++;
     if (opt && opt.onGrade) opt.onGrade(grade);
-    if (grade === 3) { scene.remove(sun, air); parts.forEach((p) => { if (p.layer !== 'wire') p.mesh.material = basics[p.layer]; }); fleets.forEach((m) => { m.material = basics.sign; }); cars.material = basics.flat; Object.assign(materials, basics, { wire: materials.wire }); }
+    if (grade === 3) { scene.remove(sun, air); parts.forEach((p) => { if (p.layer !== 'wire') p.mesh.material = basics[p.layer]; }); materials.sign = basics.sign; Object.values(fleets).forEach((m) => { m.material = basics.sign; }); cars.material = basics.flat; Object.assign(materials, basics, { wire: materials.wire }); }
     apply();
   }
   function size(w, h) {

@@ -22,6 +22,12 @@ const trainCity = (() => {
   const blocked = (k, s0, s1, x0, x1, taken) => {
     const { EAST, rx4, road, HIGHWAY, TUNNELS } = k;
     const s = (s0 + s1) / 2;
+    if (s1 > trainTokyo.FROM) { // 御茶ノ水から先は、線路の並びの幅だけを空ける
+      for (const q of [Math.max(s0, trainTokyo.FROM), s, s1]) { const [l, r] = trainTokyo.span(q); if (x1 > l - 0.5 && x0 < r + 0.5) return true; }
+      if (s0 < 8076 && x1 > EAST.far(s) - 2 && x0 < Math.max(EAST.near(s), -12) + 2) return true; // 神田川
+      if (s1 > 9388 && s0 < 9434 && x1 > -150 && x0 < 120) return true; // 日本橋川
+      return taken.some(([a, b, c, d]) => s1 > a && s0 < b && x1 > c && x0 < d);
+    }
     // 線路の並びと、そのすぐ脇
     const left = s < EAST.FROM ? -9 : Math.min(-3, EAST.W(s), EAST.E(s)) - 7;
     const right = s < EAST.FROM ? rx4(s) + 9 : Math.max(EAST.R(s), EAST.W(s), EAST.E(s)) + 7;
@@ -159,7 +165,7 @@ const trainCity = (() => {
       if (blocked(k, s0, s1, x0, x1, taken)) return;
       if (s >= EAST.FROM - 20 && drawn.some(([a, b, c, d]) => s > a - 2 && s < b + 2 && x > c - 2 && x < d + 2)) return;
       const dist = x < 0 ? -x1 : x0;
-      const near = dist < NEAR;
+      const near = dist < (s < trainTokyo.FROM ? NEAR : 42); // 御茶ノ水から先は建物が多いので、作り込むのは線路ぎわだけ
       const [layer, u, v] = LOOKS[near ? look : FAR_LOOK[look]];
       const color = tones[tone];
       const r = rand(n * 1.7);
