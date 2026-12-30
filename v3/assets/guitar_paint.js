@@ -2,7 +2,7 @@
 import * as THREE from './toon/vendor/three.module.js';
 import { FaceParts, darker, PI } from './face_shapes.js';
 import { smooth } from './guitar_geometry.js';
-import { MAHOGANY, GOLD_TOP } from './guitar_rules.js';
+import { MAHOGANY, GOLD_TOP, ES_335 } from './guitar_rules.js';
 
 export const COLORS = FaceParts.INSTRUMENT_COLORS;
 export const SUNBURST = 11;
@@ -89,6 +89,10 @@ export const BURSTS = { 11: [[0, '#0b0605'], [0.15, '#0e0403'], [0.24, '#350202'
   21: [[0, '#121c2b'], [0.08, '#1c2939'], [0.2, '#33485a'], [0.37, '#747e76'], [0.59, '#959a84']], 22: [[0, '#10293a'], [0.09, '#143a51'], [0.23, '#1f6288'], [0.41, '#347e9f'], [0.64, '#3f8dab']],
   23: [[0, '#9c2632'], [0.09, '#aa3942'], [0.23, '#cb6468'], [0.41, '#d88c88'], [0.64, '#dfa198']], 24: [[0, '#161f5c'], [0.08, '#212d70'], [0.2, '#3b4d9f'], [0.37, '#7c84bd'], [0.59, '#9da0cd']],
   32: [[0, '#08463f'], [0.09, '#0b554c'], [0.23, '#12776a'], [0.41, '#1e9680'], [0.64, '#24a68c']] };
+/** ES-335 のサンバースト。フェンダーの3色より赤の帯が細く、中央が琥珀色（ギブソンのビンテージバースト） */
+const GIBSON_BURST = [[0, '#100a09'], [0.1, '#150b09'], [0.18, '#39120e'], [0.26, '#8c3818'], [0.34, '#e07118'], [0.44, '#f6a818'], [0.58, '#f8ad26'], [0.78, '#ffb234'], [1, '#ffc342']];
+/** 形ごとのバースト。色の番号 11 は、ES-335 だけギブソンの色にする */
+export const burstOf = (pre, shape, index) => (pre === 'gt' && shape === ES_335 && index === 11 ? GIBSON_BURST : BURSTS[index]);
 /** 縁から中央への割合 t の色。marks は BURSTS の1色ぶん、stops はその色（THREE.Color） */
 export function burstMix(out, marks, stops, t) {
   const k = Math.max(0, Math.min(1, t));
