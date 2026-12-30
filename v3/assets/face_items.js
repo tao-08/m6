@@ -8,6 +8,7 @@
 import { G_RECTS, G_TONES } from './face_instrument_meta.js';
 import * as THREE from './toon/vendor/three.module.js';
 import { FaceParts, V, PI, lerp, paint, meshOf, builder, sphere, limb, lathe, tube, box, grid, darker, outline, slab, cylinder, rod } from './face_shapes.js';
+import { drawTuners, slideSwitch, rollerWheel } from './instrument_hardware.js';
 
 const COLORS = FaceParts.INSTRUMENT_COLORS;
 const SUNBURST = 11;
@@ -39,6 +40,7 @@ const F_PLATE = [[-0.11, 0.09], [0.06, 0.1], [0.07, -0.01], [0.13, -0.07], [0.1,
  * 座標は 1 = 1mm、原点はナットの中央の上端。項目は下の「曲線の形ごとのヘッド」を参照
  */
 const ST_HEAD = {
+  tuner: { kind: 'kluson', button: 'oval', post: 'split', row: true },
   head: 'M 21 0 C 21 -22 29.2 -34 46.2 -46 C 48.2 -47 48.2 -50 47.2 -56 C 44.2 -85 34.2 -110 33.2 -130 C 41.2 -138 57.2 -142 57.2 -162 C 57.2 -178 47.2 -188 32.2 -188 C 17.2 -188 8.2 -176 4.2 -158 L -35.8 -27 C -36.8 -23 -34.8 -22 -31.8 -20 C -23.8 -16 -21 -10 -21 0 Z',
   pegs: [[16.6, -160], [9.1, -135.8], [1.6, -111.6], [-5.9, -87.4], [-13.4, -63.2], [-20.9, -39]], oneSide: true,
   buttons: [[-5.2, -171.6, 6.5, 9, 10], [-12.6, -147.4, 6.5, 9, 10], [-20, -123.2, 6.5, 9, 10], [-27.4, -99, 6.5, 9, 10], [-34.8, -74.8, 6.5, 9, 10], [-42.2, -50.6, 6.5, 9, 10]],
@@ -46,6 +48,7 @@ const ST_HEAD = {
   nut: [-21, 0, 42, 3.5],
 };
 const JM_HEAD = {
+  tuner: { kind: 'kluson', button: 'oval', post: 'split', row: true },
   head: 'M 21 0 C 21 -22 30 -38 51 -40 C 53 -40 54 -44 53 -50 C 50 -78 38 -104 38 -125 C 40 -132 60 -132 60 -154 C 60 -171 49 -181 34 -181 C 18 -181 9 -170 4 -152 L -33 -31 C -34 -25 -33 -22 -29 -19 C -23 -14 -21 -8 -21 0 Z',
   pegs: [[15.6, -146.6], [8.7, -124.3], [1.8, -102], [-5.1, -79.7], [-12, -57.4], [-18.9, -35.1]], oneSide: true,
   buttons: [[-6.2, -158.2, 6.5, 9, 10], [-13.1, -135.9, 6.5, 9, 10], [-20.0, -113.6, 6.5, 9, 10], [-26.9, -91.3, 6.5, 9, 10], [-33.8, -69.0, 6.5, 9, 10], [-40.7, -46.7, 6.5, 9, 10]],
@@ -53,6 +56,7 @@ const JM_HEAD = {
   nut: [-21, 0, 42, 3.5],
 };
 const LP_HEAD = {
+  tuner: { kind: 'kluson', button: 'keystone', color: '#e6dcaa' },
   head: 'M 21.5 0 C 22 -13 26 -26 35 -34 C 34 -46 33.2 -64 33.2 -82 C 33.2 -104 35.5 -126 37.3 -144.5 C 31 -143.4 25 -143.8 19 -146.4 C 13 -149 9 -150.6 5.5 -150.6 C 2.5 -150.6 1 -149.4 0 -147.8 C -1 -149.4 -2.5 -150.6 -5.5 -150.6 C -9 -150.6 -13 -149 -19 -146.4 C -25 -143.8 -31 -143.4 -37.3 -144.5 C -35.5 -126 -33.2 -104 -33.2 -82 C -33.2 -64 -34 -46 -35 -34 C -26 -26 -22 -13 -21.5 0 Z',
   pegs: [[-22.5, -119], [-22.5, -90], [-22.5, -60], [22.5, -119], [22.5, -90], [22.5, -60]],
   buttons: [
@@ -70,6 +74,7 @@ const LP_HEAD = {
 };
 /* ベース #7（Yamaha TRBX 風 2+2 ヘッド）。広い肩・左上が平らに張り出す輪郭・丸みのあるウイング型ペグ */
 const EX_HEAD = {
+  tuner: { kind: 'sealed', button: 'oval', nutSide: true },
   head: 'M 21.5 0 C 22 -14 25.2 -30 32.8 -47 C 43.2 -71 63.5 -114 82.8 -146.5 C 87.2 -153.8 88.8 -157.8 85.8 -162.8 C 81.8 -167.8 72.5 -168.5 61.2 -164.8 C 49 -160.8 37.8 -150.2 24.8 -132 C 4.5 -103.5 -24 -61.5 -40.8 -36 C -42.6 -33.2 -41.6 -30.8 -38.8 -29.2 C -31 -24.8 -23 -18.5 -21.5 0 Z',
   pegs: [[39.5, -133.5], [28.1, -116.9], [16, -99.2], [3.9, -82.7], [-7.8, -66.2], [-19.5, -49.5]],
   buttons: [[27.2, -137.5, 4.2, 6.8, 36], [16, -122, 4.2, 6.8, 36], [4.5, -106.2, 4.2, 6.8, 36], [-7.5, -89.5, 4.2, 6.8, 36], [-19, -73.5, 4.2, 6.8, 36], [-30.2, -57.5, 4.2, 6.8, 36]],
@@ -77,6 +82,7 @@ const EX_HEAD = {
   oneSide: true,
 };
 const TRBX_HEAD = {
+  tuner: { kind: 'bassSealed', button: 'bow' },
   gear: true, // 裏に糸巻きの箱が見える（リアル）
   head: 'M 19 0 C 19 -11 26 -17 36 -23 C 39 -25 39 -31 38 -39 C 37 -56 29 -80 25 -103 C 24 -116 25 -129 23 -137 C 20 -146 11 -153 -3 -157 C -14 -160 -23 -161 -28 -160 C -31 -159 -31 -154 -29 -148 C -25 -136 -23 -120 -24 -103 C -26 -82 -35 -56 -39 -36 C -40 -29 -39 -24 -34 -21 C -25 -16 -19 -11 -19 0 Z',
   pegs: [[-19, -59], [-11, -113], [13, -98], [22, -52]],
@@ -92,6 +98,7 @@ const TRBX_HEAD = {
   headScaleY: 1.0,
 };
 const BB_HEAD = {
+  tuner: { kind: 'bassOpen', button: 'clover', size: 0.78 },
   head: 'M 19 0 C 19 -14 21 -28 28 -37 C 36 -48 48 -56 48 -80 C 48 -106 36 -126 36 -150 C 36 -171 52 -172 52 -190 C 52 -208 38 -219 21 -219 C 6 -219 -7 -210 -11 -192 C -22 -149 -33 -104 -44 -60 C -47 -49 -48 -42 -45 -37 C -41 -29 -32 -31 -26 -21 C -21 -14 -19 -8 -19 0 Z',
   pegs: [[10, -175], [-1, -133], [-11.5, -90], [-23, -48]], oneSide: true,
   buttons: [
@@ -104,6 +111,7 @@ const BB_HEAD = {
   headScaleY: 0.82, // 長すぎるので縦だけ縮める
 };
 const FV_HEAD = {
+  tuner: { kind: 'kluson', button: 'keystone', color: '#e6dcaa' },
   head: 'M 21.5 0 C 21.5 -14 25 -28 33 -30 L 51 -36 L 21 -182 C 18 -194 11 -199 1 -199 C -9 -199 -16 -194 -19 -182 L -52 -37 L -33 -30 C -25 -28 -21.5 -14 -21.5 0 Z',
   cover: 'M -19 -4 L -24 -28 C -24 -52 -10 -88 1 -91 C 12 -88 25 -52 25 -28 L 19 -4 Z', // 無地の板
   pegs: [[-20, -127], [-28, -92], [-36, -57], [21, -127], [28, -92], [36, -57]],
@@ -120,6 +128,7 @@ const FV_HEAD = {
 };
 // 左右に3つずつ。上の縁が片側へ斜めに流れる。ネック側の左右の角は、角から 3mm の所から丸める
 const PR_HEAD = {
+  tuner: { kind: 'prs', button: 'wing' },
   head: 'M 21.5 0 C 22 -10.7 27.2 -18.8 38.7 -23.5 C 40.4 -24.1 41.1 -25.6 40.5 -27.3 C 32.9 -48.8 26.4 -80.1 25 -125.9 C 14 -120.5 -5 -121 -25 -138.4 C -25.8 -86.3 -32.9 -49.6 -40.9 -27.3 C -41.6 -25.6 -40.9 -24.1 -39.2 -23.5 C -27.2 -18.8 -22 -10.7 -21.5 0 Z',
   pegs: [[-11, -104.5], [-16.5, -72.9], [-22, -41], [11, -104.5], [16.5, -72.9], [22, -41]],
   buttons: [
@@ -134,6 +143,7 @@ const PR_HEAD = {
   nutColor: '#463e38',
 };
 const DK_HEAD = {
+  tuner: { kind: 'sealed', button: 'facet', nutSide: true },
   head: 'M 21.5 0 C 22 -8 25 -22 29.8 -39.7 C 33.5 -53 44 -76 53.7 -96.6 C 62 -113 74 -138 84.6 -157.6 C 76 -156 66 -153 57.3 -150.5 C 54 -149.5 52 -148 50.2 -146.4 L -42.9 -38 C -46 -34.5 -46 -31.5 -44.4 -29.5 C -41 -25.5 -38 -25 -35.2 -22.4 C -29 -17 -22.5 -10 -21.5 0 Z',
   pegs: [[50.2, -128.1], [34.9, -110.3], [19.7, -93.1], [3.9, -74.8], [-11.3, -57], [-26.6, -39.7]], oneSide: true,
   buttons: [[35.4, -134.8, 6.5, 8.5, -45], [20.7, -118, 6.5, 8.5, -45], [5.4, -100.7, 6.5, 8.5, -45], [-9.3, -83.4, 6.5, 8.5, -45], [-24.6, -66.1, 6.5, 8.5, -45], [-40.3, -48.3, 6.5, 8.5, -45]],
@@ -157,6 +167,7 @@ const arcPoints = (cx, cy, r, from, to, n) => Array.from({ length: n + 1 }, (_, 
 });
 // ヤマハ レブスター。輪郭と部品の位置は公式の正面写真から起こした。左右の角の高さが違い、上の縁は弓なりに傾く
 const RS_HEAD = {
+  tuner: { kind: 'sealed', button: 'keystone', color: '#e9e2bd' },
   head: 'M 21.5 0 C 21.8 -5 22.5 -10 25 -14.5 C 28 -19.5 32.5 -24.5 38.1 -28.9 C 36.6 -36 34.8 -43 33.7 -49 C 31.5 -62 30.3 -80 30.3 -95.2 C 30.3 -112 31.6 -127 33 -148.5 C 33.2 -152 31.8 -153.9 28.6 -153.9 C 12 -154.2 -12 -150.5 -35.4 -138 C -31.8 -125 -29.8 -104 -29.8 -84 C -29.8 -66 -32.5 -50 -37.3 -29.3 C -31.5 -25 -27.5 -20 -25 -15.5 C -22.6 -11 -21.8 -5 -21.5 0 Z',
   pegs: [[-21.5, -43.2], [-17.6, -77.8], [-17.3, -112.5], [22.6, -43.2], [18, -77.8], [17.1, -112.5]],
   buttons: [tulip(-50, -43, -1), tulip(-46.5, -78, -1), tulip(-46.5, -112.5, -1), tulip(50, -43, 1), tulip(44.8, -78, 1), tulip(44.2, -112.5, 1)],
@@ -176,6 +187,7 @@ const RS_HEAD = {
 };
 // グレッチ G6120。輪郭と部品の位置は正面写真を傾きを直して起こした。左右対称
 const GR_HEAD = {
+  tuner: { kind: 'grover', button: 'wing', nutSide: true },
   head: 'M 21.5 0 C 21.7 -6 22 -14 24 -22 C 26.5 -29.5 31 -35 38 -42 C 40.2 -44.2 40.6 -46.5 40.2 -50 C 38.5 -62 35.2 -80 35.1 -100 C 35 -114 36.8 -128 39.6 -144.7 C 31 -145.6 23 -148.6 17 -152 C 11 -155.5 6 -157.2 0 -157.2 C -6 -157.2 -11 -155.5 -17 -152 C -23 -148.6 -31 -145.6 -39.6 -144.7 C -36.8 -128 -35 -114 -35.1 -100 C -35.2 -80 -38.5 -62 -40.2 -50 C -40.6 -46.5 -40.2 -44.2 -38 -42 C -31 -35 -26.5 -29.5 -24 -22 C -22 -14 -21.7 -6 -21.5 0 Z',
   pegs: [[-25.8, -67], [-24, -96.5], [-25.2, -124.5], [25.8, -67], [24, -96.5], [25.2, -124.5]],
   buttons: [wing(-47.5, -67.2, -1), wing(-46.5, -94, -1), wing(-47.2, -119.6, -1), wing(47.5, -67.2, 1), wing(46.5, -94, 1), wing(47.2, -119.6, 1)],
@@ -203,6 +215,7 @@ const GR_HEAD = {
   nutColor: '#f1e3bd',
 };
 const AC_HEAD = {
+  tuner: { kind: 'grover', button: 'oval', nutSide: true },
   head: 'M 21.5 0 C 22 -10 33 -14 33 -24 L 36 -113 C 36 -116 35 -116 32 -116 C 15 -115 8 -113 0 -113 C -10 -113 -20 -115 -32 -115 C -35 -115 -36 -114 -36 -111 L -33 -24 C -33 -14 -22 -10 -21.5 0 Z',
   pegs: [[-21, -93], [-21, -63], [-21, -33], [20, -93], [20, -63], [20, -33]],
   buttons: [[-45, -80, 8, 9.5, 0], [-45, -51, 8, 9.5, 0], [-45, -22, 8, 9.5, 0], [46, -80, 8, 9.5, 0], [46, -51, 8, 9.5, 0], [46, -22, 8, 9.5, 0]],
@@ -210,6 +223,7 @@ const AC_HEAD = {
   woodColor: '#3a2523', // 「木」は濃い色
 };
 const SR_HEAD = {
+  tuner: { kind: 'bassOpen', button: 'clover', size: 0.83 },
   head: 'M 20 0 C 20 -16 22 -28 30 -38 C 38 -47 50 -50 51 -58 C 52 -72 44 -95 38 -118 C 30 -145 28 -164 48 -182 C 46 -192 32 -209 12 -210 C -4 -210 -14 -202 -17 -188 L -52 -43 C -53 -36 -51 -34 -46 -32 C -30 -24 -21 -14 -20 0 Z',
   pegs: [[-3, -156], [-15, -106], [-27, -56.5], [25, -72.5]], // 左に3個、右に1個
   buttons: [
@@ -222,6 +236,7 @@ const SR_HEAD = {
   headScaleY: 0.82,
 };
 const PB_HEAD = {
+  tuner: { kind: 'bassOpen', button: 'clover', size: 0.83 },
   head: 'M 21 0 C 20 -24 28 -44 50 -49 C 52 -50 51 -54 51 -60 C 50 -84 44 -104 39 -118 C 34 -134 31 -142 32 -156 C 33 -174 53 -170 53 -196 C 53 -216 37 -228 17 -228 C 0 -228 -12 -217 -16 -200 L -49 -42 C -52 -28 -46 -19 -34 -17 C -26 -15.5 -21 -12 -21 0 Z',
   pegs: [[8.5, -180], [-1.5, -132.5], [-12, -84.5], [-22, -37]], oneSide: true,
   buttons: [
@@ -317,6 +332,7 @@ const GUITARS = [
       head: 'M 21 0 C 20.6 -8 19.6 -18 20.4 -30 C 21.8 -51 34.4 -69 37.4 -85.8 C 40.8 -104.3 30.7 -119 29.5 -130 C 28.6 -138.7 38.6 -140.3 41.3 -155 C 44.1 -170.2 34.8 -179.9 21.7 -181 C 7 -182.3 6.8 -164.7 1.6 -148.6 C -9.1 -115.2 -25.5 -57.4 -34.9 -26.9 C -37.2 -19.4 -35.8 -14.8 -31 -11.8 C -25.5 -8.3 -21.4 -5.4 -21 0 Z',
       pegs: [[15, -158.5], [8, -134.2], [1, -109.9], [-6.1, -85.6], [-13.5, -61.5], [-20.5, -37.5]],
       oneSide: true,
+      tuner: { kind: 'kluson', button: 'oval', post: 'split', row: true },
       buttons: [[-6.1, -168.7, 5.7, 8.1, 17], [-12.7, -145.1, 5.7, 8.1, 17], [-20, -120.9, 5.7, 8.1, 17], [-27.3, -96.8, 5.7, 8.1, 17], [-34.3, -72.8, 5.7, 8.1, 17], [-41, -48.8, 5.7, 8.1, 17]],
       buttonColor: '#efeadc',
       nut: [-21, 0, 42, 3.5],
@@ -413,7 +429,7 @@ const GUITARS = [
       tailplate: 'M 0 122 C 42 122 64 152 64 198 C 64 220 62 232 48 235 C 18 241 -18 241 -48 235 C -62 232 -63 220 -63 198 C -63 152 -42 122 0 122 Z',
       tailEnd: 214,
       tailBar: [-43.5, 214.5, 87, 9],
-      switches: [[-94.5, -176.5, 10, 24, 0, '#4a4c53'], [-94.5, -119, 10, 24, 0, '#4a4c53'], [-108, -216.5, 16, 10, 0, '#4a4c53']],
+      switches: [[-93, -176.5, 10, 24, 0, '#4a4c53'], [-91, -119, 10, 24, 0, '#4a4c53'], [-108, -216.5, 16, 10, 0, '#4a4c53']],
       toggle: { at: [142.5, -129], color: '#ecdcae', nut: 'hex' },
       switchesOnGuard: true, // 切り替えは大のピックガードに付いている
       knobs: [[105.5, 17, 18.5], [122, 83.5, 18.5]],
@@ -912,6 +928,7 @@ const BASS_HEADS = ['bassFour', 'bassFour', 'bassFour', 'bassTwo', 'bassTwo', 'b
  *   head      輪郭の d
  *   pegs      糸巻きの軸 [[x, y]…]
  *   buttons   つまみ。d の文字列か、四角 [左, 上, 幅, 高さ] か、楕円 [中心x, 中心y, 横の半径, 縦の半径, 傾き]。軸とは細い棒でつなぐ
+ *   tuner     リアルの糸巻き。種類は instrument_hardware.js。buttons はコレクション（デフォルメ）だけが使う
  *   buttonColor つまみの色。無ければ金具の色
  *   oneSide   糸巻きが片側に並ぶ
  *   nut       ナット [左, 上, 幅, 高さ]
@@ -1049,7 +1066,12 @@ function curveHead(b, c, { top, front, width, face, color, edgeColor, paint, met
     }
     if (thin && detail > 1) b.add(box(0.012, 0.014, 0.007, V()).rotateZ(Math.atan2(to[1] - from[1], to[0] - from[0])).translate(...to, level), metal);
   };
-  for (const peg of c.buttons || []) {
+  const tuned = real && c.tuner; // 実物の形の糸巻き
+  if (tuned) drawTuners(b, c.tuner, {
+    pegs: c.pegs.map(([x, y]) => at(x, y)), outline: headShape.getPoints(14).map((v) => [v.x, v.y * sy + top]), oneSide: c.oneSide, k,
+    back: thin ? front + HEAD_FACE - HEAD_THICK : front - 0.016, face: surfaceAt, string: front + 0.008, gauge: bass ? 1.9 : 0.7, metal, detail,
+  });
+  for (const peg of tuned ? [] : c.buttons || []) {
     if (typeof peg === 'string') {
       button(curveShape(peg, k * 1000));
       const n = peg.match(/-?[\d.]+/g).map(Number);
@@ -1075,7 +1097,7 @@ function curveHead(b, c, { top, front, width, face, color, edgeColor, paint, met
   }
   if (c.rod) rodCover(b, c.rod, { k, at, face: surfaceAt, metal, detail });
   for (const badge of c.badges || []) if (!badge.logo || HEAD_LOGOS) b.add(strokes(badge.lines.map((line) => line.map(([x, y]) => at(x, y))), badge.width * k, (y) => surfaceAt(y) + 0.0007), badge.color || '#f4f2ee', { finish: 'plastic' });
-  if (c.bushing) for (const [x, y] of c.pegs) {
+  if (tuned) { /* 軸は糸巻きと一緒に描いた */ } else if (c.bushing) for (const [x, y] of c.pegs) {
     const round = detail > 1 ? 20 : 8;
     const post = (r1, r2, from, to) => b.add(cylinder(r2 * k, r1 * k, to - from, V(), round).rotateX(PI / 2).translate(...at(x, y), front + (from + to) / 2), metal);
     post(c.bushing, c.bushing * 0.8, 0.002, 0.0042);
@@ -2640,7 +2662,7 @@ function backDetails(b, { skin, pre, shapeIndex, poly, body, rim, front, neckHal
     const carve = (x, y) => Math.max(contour ? belly(x, y) * flatHeel(x, y) : 0, sunk(x, y));
     const height = (x, y) => z0 - BACK_LAYER * (1 - carve(x, y));
     const paint = new THREE.Color(color);
-    topFace(b, backEdge, detail > 1 ? 0.004 : 0.012, height, (x, y) => (tint ? tint(x, y) : paint.clone()).multiplyScalar(1 - 0.15 * (contour ? belly(x, y) * flatHeel(x, y) : 0)), skin, [detail > 1 ? 0.0095 : 0.014, (x, y) => (contour && belly(x, y) > 0 && belly(x, y) < 0.16) || (bay && Math.hypot(Math.max(bay.x0 - x, 0, x - bay.x1), Math.max(bay.y0 - y, 0, y - bay.y1)) < 0.008 && sunk(x, y) < 1)]); // 削った面は少し暗く見える。削りの折れ目と穴の縁は細かくして、ぎざぎざを出さない
+    topFace(b, backEdge, detail > 1 ? 0.004 : 0.012, height, (x, y) => (tint ? tint(x, y) : paint.clone()).multiplyScalar(1 - 0.15 * (contour ? belly(x, y) * flatHeel(x, y) : 0)), skin, [detail > 1 ? 0.0125 : 0.014, (x, y) => (contour && belly(x, y) > 0 && belly(x, y) < 0.16) || (bay && Math.hypot(Math.max(bay.x0 - x, 0, x - bay.x1), Math.max(bay.y0 - y, 0, y - bay.y1)) < 0.008 && sunk(x, y) < 1)]); // 削った面は少し暗く見える。削りの折れ目と穴の縁は細かくして、ぎざぎざを出さない
   }
   const flatBack = z0 - (contour || bay ? BACK_LAYER : 0);
   if (bolted) { // 4本ネジのプレート
@@ -3934,7 +3956,7 @@ function stringed(p, bass, detail = 1) {
   const guardLift = floating ? arched + FLOAT_GAP : arched;
   const height = drop ? (x, y) => plainHeight(x, y) - drop(x, y) : arched ? (x, y) => plainHeight(x, y) + archAt(x, y) : plainHeight;
   // 網目の [横, 縦]。木目の細かい向きだけ細かくする
-  const fineness = dome && p.gtShape !== PRS ? 0.0085 : open && !drop ? (bursts ? 0.0095 : 0.012) : p.real && detail > 2 && !bass && p.gtShape === PRS ? 0.0107 // 斜めの面とふたで増える分だけ、表を粗くする
+  const fineness = dome && p.gtShape !== PRS ? 0.0085 : open && !drop ? (bursts ? 0.0095 : 0.012) : p.real && detail > 2 && !bass && p.gtShape === PRS ? 0.0118 // 斜めの面とふたで増える分だけ、表を粗くする
     : detail > 1 // 穴をあけると、穴のまわりの細長い面が多く割れるので粗くする
     ? GRAIN_MESH[1][drawn] : GRAIN_MESH[0][drawn];
   const sharp = scoop && body.curves.facets && !drawn; // 折れ目の近くだけ網目を細かくする
@@ -4285,7 +4307,10 @@ function stringed(p, bass, detail = 1) {
   if (c?.plates) { // ピックガードと並ぶ金属の板。上の面は、ピックガードの縁の線より少し高くする
     const high = front + 0.0135;
     for (const plate of metalPlates.slice(-c.plates.length)) addPlate(plate, 0.0015, high, detail > 1 ? 8 : 3);
-    if (detail > 1) {
+    if (p.real && detail > 1) { // 実物の形
+      c.slides.forEach(([x, y, w, h], i) => slideSwitch(b, [(x + w / 2) * u, -(y + h / 2) * u, high], { size: [w * u / MM, h * u / MM], side: i === 1 || i === 3 ? -1 : 1, k: MM, rim: darker(metal, 0.3), detail }));
+      for (const [x, y, w, h] of c.rollers) rollerWheel(b, [(x + w / 2) * u, -(y + h / 2) * u, high], { size: [w * u / MM, h * u / MM], k: MM, rim: darker(metal, 0.3), color: '#6b6d74', finish: 'metal', detail });
+    } else if (detail > 1) {
       for (const sw of c.slides) { // 横に動かす切り替え。溝と、片側に寄せたつまみ
         const [x, y, w, h] = sw;
         flatBox(sw, high + 0.0008, DARK);
@@ -4301,7 +4326,13 @@ function stringed(p, bass, detail = 1) {
     b.add(new THREE.ExtrudeGeometry(curveShape(c.tailplate, c.scale), { depth: 0.006 - tailDrop, bevelEnabled: false, curveSegments: detail > 1 ? 14 : 5 }).translate(0, 0, front), metal);
     if (c.tailBar && detail > 1) flatBox(c.tailBar, front - tailDrop + 0.0066, darker(metal, 0.18)); // 弦を掛ける棒
   }
-  if (detail > 1 && (!c?.switchesOnGuard || guard === 2)) for (const sw of c?.switches || []) capsule(sw, 0.01, front + 0.008, sw[5] || DARK);
+  if (detail > 1 && (!c?.switchesOnGuard || guard === 2)) for (const sw of c?.switches || []) {
+    if (!p.real) { capsule(sw, 0.01, front + 0.008, sw[5] || DARK); continue; }
+    const [x, y, w, h] = sw; // 横長はプリセットの切り替え、縦長は回すつまみ
+    const mark = p[`${pre}GuardColor`];
+    const at = [(x + w / 2) * u, -(y + h / 2) * u, front + ([TORTOISE, TORTOISE_PLAIN, PEARL, AURORA].includes(mark) || MARBLES[mark] ? 0.0114 : 0.0105)];
+    (w > h ? slideSwitch : rollerWheel)(b, at, { size: [w * u / MM, h * u / MM], k: MM, rim: '#d8d4c8', color: '#1d1d21', detail });
+  }
   if (side) cupJack(b, side, metal);
   if (plated) plateJack(b, plated, metal);
   if (well) well.draw(b, plainHeight(...well.hole[0]), metal);

@@ -32,7 +32,7 @@ $config = [
     'members' => array_map(static fn(array $m): array => [(int)$m['member_id'], (string)$m['name']], $members),
 ];
 $imports = [];
-foreach (['face_shapes', 'face_model', 'face_items', 'face_instrument_meta', 'face_pose', 'face_world', 'face_camera', 'toon/vendor/three.core', 'toon/vendor/three.module'] as $f) {
+foreach (['face_shapes', 'face_model', 'face_items', 'instrument_hardware', 'face_instrument_meta', 'face_pose', 'face_world', 'face_camera', 'toon/vendor/three.core', 'toon/vendor/three.module'] as $f) {
     $imports["./assets/$f.js"] = './' . htmlspecialchars_decode(asset_url("assets/$f.js"), ENT_QUOTES);
 }
 
