@@ -5,11 +5,12 @@ import { builder, FaceParts, darker, box, V, PI, sphere, meshOf, outline, cylind
 import { backDetails, backLids, lesPaulBack, prsBack, trbxBack, revstarBack, explorerBack, cappedHeel } from './guitar_back.js';
 import { BIND_LINES, BIND_FINISHES, bindGapColor, bindLineColor, bindChecks, BIND_STEP } from './guitar_binding.js';
 import { contourOf, carves, scoops, facets, heelOf, notched, shell, heelOutline } from './guitar_body.js';
+import { fretWrap, pickupFence } from './guitar_extras.js';
 import { floydSocket } from './guitar_floyd.js';
 import { bridgeKind, detailedBridge, strandTail } from './guitar_bridge.js';
 import { holeOutlines, archDome, PAINT_LIFT, holePocket } from './guitar_front.js';
 import { edge, topFace, spans, toEdge, hullOf, smooth, withoutFront, punch, flatFace, underLine, band, bevelTrim, mirrorZ, circle, holeRim, finer, roundPlate, flat } from './guitar_geometry.js';
-import { guardBracket, guardPoints, guardArt, raisedGuard } from './guitar_guard.js';
+import { guardBracket, guardPoints, guardArt, raisedGuard, fingerRest } from './guitar_guard.js';
 import { headPainter, HEADS, BASS_HEADS, GUITAR_HEADS, headClamp, curveHead, headJoin, headBinding, nutSlope, headStrings } from './guitar_head.js';
 import { inlayOf, fretMarks } from './guitar_inlay.js';
 import { jackWell, cupJack, longJack, plateJack, sideJack, faceJack } from './guitar_jack.js';
@@ -50,6 +51,9 @@ function screwsOf(p, bass) {
     .filter(([x, y]) => (bass && !part.startsWith('pickup')) || !gone.some(([l, t, w, h]) => x > l - 14 && x < l + w + 14 && y > t - 6 && y < t + h + 6))
     .map(([x, y]) => [x, y, SCREW_Z[part === 'pickup' && !guard ? 'pickupLow' : part]])));
 }
+/** フィンガーレストを下げる量（mm）。上の切れ込みに掛からず、1つの面に収まる所まで */
+const REST_DOWN = { 2: 68, 6: 17, 7: 12, 10: 68, 11: 17, 12: 73, 13: 73 };
+const REST_OUT = { 12: 70, 13: 70 }; // 弦の中心から外への距離（mm）。リッケンバッカーはピックアップの枠の外
 /** ギターとベース。bass = true ならネックが長く、弦とつまみが少ない（5弦の形は5本） */
 function stringed(p, bass, detail = 1) {
   const pre = bass ? 'ba' : 'gt';
@@ -374,8 +378,11 @@ function stringed(p, bass, detail = 1) {
     if (body.curves?.fingerRest) { // 指を掛ける木の棒と、留めるネジ
       const k = body.curves.scale / 1000;
       const [x, y, w, h] = body.curves.fingerRest.map((v) => v * k);
-      b.add(roundPlate(w, h, 0.0015, 0.009, x + w / 2, -(y + h / 2), front + 0.0104), '#c98f3c', { finish: 'wood' });
-      if (detail > 1) b.add(circle(0.0022, x + w / 2, -(y + h / 2), front + 0.0197, 10), darker(metal, 0.3));
+      if (detail > 2) fingerRest(b, x, y, w, h, front + 0.0104, metal);
+      else {
+        b.add(roundPlate(w, h, 0.0015, 0.009, x + w / 2, -(y + h / 2), front + 0.0104), '#c98f3c', { finish: 'wood' });
+        if (detail > 1) b.add(circle(0.0022, x + w / 2, -(y + h / 2), front + 0.0197, 10), darker(metal, 0.3));
+      }
     }
   }
   const lifted = p.real && detail > 1; // 2枚目を柱とネジで浮かせる
@@ -1316,14 +1323,45 @@ function stringed(p, bass, detail = 1) {
     const low = [y0, strung.lifted(front + z0 + wide / 2 - 0.001) - front + raise(y0) + along(y0)];
     const nut = [top, strung.nutLow + wide / 2 + arched]; // アーチトップはネックごと持ち上げた分を足す
     const len = Math.hypot(nut[0] - low[0], nut[1] - low[1]);
-    const g = box(wide / (real ? 0.6 : 1), len, wide).rotateX(Math.atan2(nut[1] - low[1], nut[0] - low[0])).translate(xs[i], (low[0] + nut[0]) / 2, front + (low[1] + nut[1]) / 2);
+    const g = (bass ? cylinder(wide / 2, wide / 2, len, V(), 4).scale(real ? 1 / 0.6 : 1, 1, 1) : box(wide / (real ? 0.6 : 1), len, wide)).rotateX(Math.atan2(nut[1] - low[1], nut[0] - low[0])).translate(xs[i], (low[0] + nut[0]) / 2, front + (low[1] + nut[1]) / 2);
     if (real) { // 下の端だけ外へ寄せる
       const at = g.attributes.position;
       for (let v = 0; v < at.count; v++) at.setX(v, xs[i] + (at.getX(v) - xs[i]) * 0.6 + side * fan * Math.min(1, (top - at.getY(v)) / span));
     }
     b.add(g, '#f4efe2', { finish: 'metal' });
-    strandTail(b, side * spacing, tail, front, wide, wide);
+    strandTail(b, side * spacing, tail, front, wide, wide, bass);
   });
+  if (bass && strung && real) {
+    const stringTop = (y) => front + lerp(strung.saddleLow, strung.nutLow, (y - bridge) / (top - bridge)) + strung.wide; // 一番太い弦の上の面
+    const slot = c ? (c.puSlots || BASS_SLOTS[p.baShape] || [[0]])[0] : null; // フロントのピックアップの位置
+    const onTop = (x, y) => front + (overGuard(x, y) ? 0.0118 - GUARD_DROP : 0.0008);
+    if (p.baRest && slot && !body.curves.fingerRest) { // 高い弦の外側。下の端はフェンスの上の縁より上
+      const middle = typeof slot === 'number' ? -slot * u : -(Math.min(...slot.map((n) => c.pickups[n][1])) + 13.5 * (u ? 0.00074 / u : 1)) * u;
+      const [w, h, x, low] = [12 * MM, 60 * MM, (REST_OUT[p.baShape] || 54) * MM, middle + (28 - (REST_DOWN[p.baShape] || 0)) * MM];
+      fingerRest(b, x - w / 2, -(low + h), w, h, Math.max(...[0.05, 0.5, 0.95].map((q) => onTop(x, low + h * q))), metal, true);
+    }
+    if (p.baFence && Array.isArray(slot)) { // フロントのピックアップと弦をまたぐ。足はピックガードか胴の面に載る
+      const rects = slot.map((n) => c.pickups[n]);
+      const [l, r] = [Math.min(...rects.map((q) => q[0])) * u, Math.max(...rects.map((q) => q[0] + q[2])) * u];
+      const [hi, lo] = [-Math.min(...rects.map((q) => q[1])) * u, -Math.max(...rects.map((q) => q[1] + q[3])) * u];
+      const [x, y] = [(l + r) / 2, (hi + lo) / 2];
+      const w = Math.max(106 * MM, r - l + 15 * MM);
+      const foot = [-1, 1].map((side) => onTop(x + side * (w / 2 + 7 * MM), y));
+      pickupFence(b, { x, y, w, h: Math.max(47.6 * MM, hi - lo + 9 * MM), foot, top: stringTop(hi) + 0.0065, mm: MM, metal, detail });
+    }
+    if (p.baWrap) {
+      const [y, long] = [top - 1.5 * MM, 25 * MM]; // ナットの真上
+      const seam = front + 0.015 - BOARD_DEEP;
+      // ヘッドへ向かって厚くなる裏に沿わせる。帯の下の端と上の端で、ネックの一番低い所を測る
+      const deep = [SHAFT_DEEP, SHAFT_DEEP];
+      const ends = [[y - long / 2 - 8 * MM, y - long / 2 + 4 * MM], [y + long / 2 - 11 * MM, y + long / 2 + 1 * MM]];
+      b.shift(neckFrom, (vy, vz, vx) => {
+        if (Math.abs(vx) < width / 2) ends.forEach(([from, to], k) => { if (vy > from && vy < to) deep[k] = Math.max(deep[k], seam - vz); });
+        return 0;
+      });
+      fretWrap(b, { y, long, wide: neckAt(y), nut: top, seam, top: stringTop(top), back: [deep[0], Math.max(...deep)].map((d) => d + 0.0008), mm: MM, detail });
+    }
+  }
   const m = meshOf(b);
   const scale = bass ? BASS_SCALE : 1;
   if (bass) m.geometry.scale(scale, scale, 1);

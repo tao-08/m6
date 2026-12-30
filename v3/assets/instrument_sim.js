@@ -58,6 +58,8 @@ const touched = new Set();
 const isHidden = (key, val) => (FaceParts.HIDDEN_SHAPES?.[key] || []).includes(val);
 const allowed = (key) => !(key === 'gtArm' && FaceParts.BRIDGES[parts.gtShape].length < 2) && !((key === 'gtArm' || key === 'gtLine') && parts.gtShape === FaceParts.ACOUSTIC)
   && !(key === 'baLine' && parts.baShape === FaceParts.VIOLIN)
+  && !(key === 'baFence' && !FaceParts.FENCE_SHAPES.includes(parts.baShape))
+  && !(key === 'baRest' && FaceParts.hasWoodRest(parts))
   && !(key.endsWith('Lid') && !(key === 'gtLid' && FaceParts.LID_GT.includes(parts.gtShape)))
   && !(key.endsWith('FHole') && !FaceParts.F_HOLES[`${key.slice(0, 2)}Shape`].includes(parts[`${key.slice(0, 2)}Shape`]));
 
@@ -466,6 +468,7 @@ function randomize() {
   } else {
     for (const key of ['baPuF', 'baPuR']) changes[key] = Math.random() < 0.3 ? pick(key) : 0;
     changes.baPuColor = pick('baPuColor');
+    for (const key of ['baRest', 'baFence', 'baWrap']) changes[key] = Math.random() < 0.15 ? 1 : 0;
   }
   setParts(changes);
 }
@@ -1152,6 +1155,7 @@ function partSections(pre) {
   const toggles = [
     ['Line', 'ライン'],
     ['FHole', 'f字孔'],
+    ...(pre === 'ba' ? [['Rest', 'フィンガーレスト'], ['Fence', 'ピックアップフェンス'], ['Wrap', 'フレットラップ']] : []),
     ['Lid', '裏蓋'],
   ].filter(([name]) => allowed(pre + name)).map(([name, label]) => partToggle(pre + name, label, name === 'Lid' ? lookBehind : undefined));
   const guard = guardChoices(FaceParts, pre, parts[`${pre}Shape`]);

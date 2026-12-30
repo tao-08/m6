@@ -294,6 +294,18 @@ console.log('  ok   写真で測っていない形も、リアルモードはネ
 }
 count++;
 console.log('  ok   5弦のベースは4弦の胴に、5弦分の部品が付く');
+// 装備: ピックアップフェンスは付けられる形だけ、フレットラップはどのベースにも付く
+for (let shape = 0; shape <= FaceParts.FIELDS.baShape[1]; shape++) {
+  if (FaceParts.HIDDEN_SHAPES.baShape.includes(shape)) continue;
+  const made = (extra) => createBass({ ...FaceParts.normalize({ baShape: shape, ...extra }), real: true }, 3).geometry.attributes.position;
+  const [plain, fence, wrap, rest] = [{}, { baFence: 1 }, { baWrap: 1 }, { baRest: 1 }].map(made);
+  assert.equal(fence.count > plain.count, FaceParts.FENCE_SHAPES.includes(shape), `${shape}: ピックアップフェンスの有無が違う`);
+  assert.ok(wrap.count > plain.count, `${shape}: フレットラップが付かない`);
+  assert.ok(rest.count > plain.count, `${shape}: フィンガーレストが付かない`);
+  for (const at of [fence, wrap, rest]) assert.ok(at.array.every(Number.isFinite), `${shape}: 装備の位置が数でない`);
+}
+count++;
+console.log('  ok   ベースの装備は、付けられる形に描ける');
 // f字孔: 付け外しできる形だけに描く。項目が無い（前に保存した顔）なら、もとから穴のある形だけに付く
 for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
   const shapeKey = `${pre}Shape`;
