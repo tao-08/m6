@@ -118,11 +118,12 @@ export default {
     const oven = make('oven', OVEN);
     const cold = make('cold', COLD);
 
-    const { mask } = fx.changed();
+    const lines = sheet({ width: w, height: h }); // ひびの線。細くて差が薄いので、重ねてはっきりさせる
+    for (let i = 0; i < 2; i++) lines.getContext('2d').drawImage(fx.changed().mask, 0, 0, w, h);
     const frost = frostOf(w, h, mm);
     const opened = sheet({ width: w, height: h });
     const openedCtx = opened.getContext('2d');
-    const rows = Math.max(14, Math.round((whole.max.y - whole.min.y) / MM / 11)); // ひびの間隔の半分くらいの帯ごとに走らせる
+    const rows = Math.max(14, Math.round((whole.max.y - whole.min.y) / MM / 11)); // ひびの間隔（約1cm）の帯ごとに走らせる
     const [, top] = fx.project([0, whole.max.y, 0]);
     const [, bottom] = fx.project([0, whole.min.y, 0]);
     const tall = (bottom - top) * 1.1 / rows;
@@ -191,7 +192,7 @@ export default {
           openedCtx.fillRect(r.x - reach, r.y - 1, reach * 2, tall + 2);
         }
         openedCtx.globalCompositeOperation = 'destination-in'; // ひびの線だけを開ける
-        openedCtx.drawImage(mask, 0, 0, w, h);
+        openedCtx.drawImage(lines, 0, 0);
         openedCtx.globalCompositeOperation = 'source-over';
         fx.cover((pen) => {
           pen.drawImage(opened, 0, 0);
