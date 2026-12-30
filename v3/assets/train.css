@@ -113,6 +113,7 @@
 .train-zoom { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: 40px; height: 34px; border: 0; border-radius: var(--r-md); background: rgb(0 0 0 / .55); color: #fff; font-size: var(--fs-xl); cursor: pointer; }
 .train-start { z-index: 2; }
 .train-zoom { z-index: 3; }
+.train-mute { left: calc(50% + 46px); }
 
 /* 大画面: 画面いっぱいに横向き。縦に持っているときは 90 度回す */
 .train-lock { overflow: hidden; }

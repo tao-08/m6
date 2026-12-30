@@ -84,7 +84,7 @@ const fake = () => new Proxy(function () {}, {
 });
 const env = {
   document: fake(), window: fake(), localStorage: fake(), screen: fake(), gameEnd: fake(),
-  trainView: () => ({ load() {}, size() {}, draw() {} }), trainView3d: () => new Promise(() => {}), URL, requestAnimationFrame() {}, setTimeout() {},
+  trainView: () => ({ load() {}, size() {}, draw() {} }), trainView3d: () => new Promise(() => {}), URL, requestAnimationFrame() {}, setTimeout() {}, trainSound: fake(),
   ResizeObserver: class { constructor(cb) { cb(); } observe() {} },
 };
 new Function(...Object.keys(env), fs.readFileSync(`${__dirname}/../assets/train.js`, 'utf8'))(...Object.values(env));
