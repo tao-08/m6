@@ -12,6 +12,12 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_login();
 
+// 車内放送の音声。{ ファイル名: URL }
+$voices = [];
+foreach (glob(__DIR__ . '/assets/train_sound/*.mp3') as $file) {
+    $voices[basename($file, '.mp3')] = html_entity_decode(asset_url('assets/train_sound/' . basename($file)));
+}
+
 render_header('電車シミュレーター', 'tools');
 ?>
 <link rel="stylesheet" href="<?= asset_url('assets/game_end.css') ?>">
@@ -53,7 +59,7 @@ render_header('電車シミュレーター', 'tools');
         <div class="train-door" data-door hidden></div>
         <div class="train-pops" data-pops aria-live="polite"></div>
         <button type="button" class="train-zoom" data-act="big" aria-label="大画面" title="大画面">⛶</button>
-        <button type="button" class="train-zoom train-mute" data-act="mute" aria-label="消音" title="消音" aria-pressed="false"><?= icon('volume_up') ?></button>
+        <button type="button" class="train-zoom train-mute" data-act="mute" data-voice="<?= h(json_encode($voices)) ?>" aria-label="消音" title="消音" aria-pressed="false"><?= icon('volume_up') ?></button>
         <div class="train-start" data-start>
             <div class="train-lines" data-lines role="group" aria-label="路線"></div>
             <div class="train-range">
