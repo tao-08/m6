@@ -79,7 +79,7 @@ render_header('楽器シミュレーター', 'tools');
         <?php endif; ?>
     </form>
     <div class="isim-memo__actions">
-        <button type="button" class="btn" data-fav-delete><?= icon('delete') ?> 削除</button>
+        <button type="button" class="btn" data-fav-delete aria-label="削除" title="削除"><?= icon('delete') ?></button>
         <button type="button" class="btn" data-fav-overwrite><?= icon('save') ?> 上書き</button>
         <button type="button" class="btn btn--primary" data-fav-load><?= icon('edit') ?> 呼び出す</button>
     </div>
