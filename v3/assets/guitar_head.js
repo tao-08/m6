@@ -4,7 +4,7 @@ import { V, lerp, sphere, PI, box, rod, darker, cylinder } from './face_shapes.j
 import { flatMesh, topFace, toEdge, finer, strokes, circle, blend, spans, smooth, smoothNormals } from './guitar_geometry.js';
 import { BIND_FINISHES } from './guitar_binding.js';
 import { HEAD_LOGOS } from './guitar_head_data.js';
-import { roundNeck } from './guitar_neck.js';
+import { roundNeck, roundAt, roundNormal } from './guitar_neck.js';
 import { burstMix, METALS } from './guitar_paint.js';
 import { BOARD_DEEP, GRAIN_MESH, HEAD_FACE, HEAD_THICK, HEAD_BIND, HEAD_RISE, HEAD_BLEND, HEAD_EASE } from './guitar_rules.js';
 import { slotScrew, bridgeTools } from './guitar_screws.js';
@@ -58,6 +58,7 @@ export const BASS_HEADS = ['bassFour', 'bassFour', 'bassFour', 'bassTwo', 'bassT
  *   rod       ナットの上の板 { edge: 上から下への右半分の縁, color, rim: 白い縁の幅, screws, screwColor }。左右対称
  *   ramp      rod が無くても、ナットの先を坂にする
  *   nameplates 面に載せる板 [{ d, color: 'metal' は金具、'sparkle' はゴールドラメ, screws }]
+ *   cover     ナットの上の大きい板の d。リアルでは白い板とネジ（coverScrews）で描く
  *   badges    面に付ける名前や印 [{ lines: 線の点の並び, width: 線の太さ, color, logo: メーカーのロゴか }]
  *   headColor 'body' なら胴と同じ色、無ければ選んだ色
  * 胴の curves の frets（フレットの数）と marks = { shape: 'dot' | 'block' | 'trapezoid', at: [3, 5, …], color }  は、もとのインレイの形と位置
@@ -133,7 +134,7 @@ export function headPainter({ bursts, hex, grain, draw, pale, finish, detail }) 
   return paint;
 }
 /** ナットの幅をネックの幅に合わせて、部品を置く */
-export function curveHead(b, c, { top, front, width, face, color, edgeColor, paint, metal, detail, finish, neck, real, bass, nutTop = 0.022, slots, skinOf, neckJoin, slope = nutSlope }) { // face は表だけを塗るときの色（ほかは color）。neck はボルトオンのネック（リアル）。ヘッドは一段後ろにずれた平らな板になる。real だけなら、ネックの裏と同じ高さの裏にする
+export function curveHead(b, c, { top, front, width, face, color, edgeColor, paint, metal, detail, finish, neck, real, bass, nutTop = 0.022, slots, skinOf, shellLater, bent, slope = nutSlope }) { // face は表だけを塗るときの色（ほかは color）。neck はボルトオンのネック（リアル）。ヘッドは一段後ろにずれた平らな板になる。real だけなら、ネックの裏と同じ高さの裏にする
   const thin = Boolean(neck);
   const k = width / c.nut[2]; // 1mm の大きさ
   const sy = c.headScaleY || 1;
@@ -145,16 +146,14 @@ export function curveHead(b, c, { top, front, width, face, color, edgeColor, pai
   const solid = (shape, depth, z, hex, o) => b.add(sleek(new THREE.ExtrudeGeometry(shape, { depth: depth + (0.003 - tall) * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: tall, bevelOffset: thin || real ? -bevel - (tall < 0.003 ? 0.0003 : 0) : 0, bevelSegments: detail, curveSegments: detail > 1 ? 14 : 5 })).scale(1, sy, 1).translate(0, top, z - 0.003 + tall), hex, o);
   const plain = paint?.burst && !face ? edgeColor : color; // 表に貼る色のほか
   const veneer = (shape, sy, z) => b.add(new THREE.ExtrudeGeometry(shape, { depth: 0.0012, bevelEnabled: false, curveSegments: detail > 1 ? 14 : 5 }).scale(1, sy, 1).translate(0, top, z), face.edge, { finish: face.finish }); // 縁まで届く薄い板
-  const join = (thin || neckJoin) && headJoin(headShape.getPoints(14).map((v) => [v.x, v.y * sy]));
-  if (thin) {
-    solid(join.plate(sy), HEAD_THICK - 0.006, front + HEAD_FACE + 0.003 - HEAD_THICK, plain, { finish });
-    if (face) veneer(join.plate(sy), sy, front + HEAD_FACE - 0.0009);
-    const [wood, rear, nose] = neckToHead({ join, top, front, wide: neck.wide, shaft: neck.shaft, detail });
-    b.add(wood, neck.color, { finish: neck.finish });
-    b.add(rear, plain, { finish: finish || 'wood' });
-    b.add(nose, face ? face.edge : plain, { finish: (face ? face.finish : finish) || 'wood' });
-  } else solid(neckJoin ? join.plate(sy) : headShape, real ? 0.012 : 0.022, front - (real ? 0.013 : 0.023), plain, { finish });
-  if (face && !thin) veneer(headShape, sy, front + 0.0012);
+  const outer = headShape.getPoints(14).map((v) => [v.x, v.y * sy]);
+  const join = thin && headJoin(outer);
+  if (thin) addShell(b, headShell({ poly: outer, join, top, front, wide: neck.wide, shaft: neck.shaft, detail, rear: front + HEAD_FACE - HEAD_THICK, edge: [bevel, tall], band: Boolean(face || paint), bent }),
+    [neck.color, neck.finish], [plain, finish], face ? [face.edge, face.finish] : [plain, finish]);
+  else if (!shellLater) {
+    solid(headShape, real ? 0.012 : 0.022, front - (real ? 0.013 : 0.023), plain, { finish });
+    if (face) veneer(headShape, sy, front + 0.0012);
+  }
   if (paint) paint(b, headShape.getPoints(detail > 1 ? 18 : 8).map((v) => [v.x, v.y * sy + top]), (x, y) => (thin ? join.face(y - top, front) + 0.0006 : front + 0.0026 + (real ? slope(y - top) : 0)));
   const surfaceAt = (y) => (thin ? join.face(y - top, front) : front + 0.0026 + (real ? slope(y - top) : 0)); // 高さ y の表の面
   const knob = c.buttonColor || metal;
@@ -200,19 +199,19 @@ export function curveHead(b, c, { top, front, width, face, color, edgeColor, pai
     }
   }
   b.part('neck');
-  if (c.cover) b.add(new THREE.ShapeGeometry(curveShape(c.cover, k * 1000), 10).translate(0, top, front + 0.0045), '#c3c7c6');
+  if (c.cover && !real) b.add(new THREE.ShapeGeometry(curveShape(c.cover, k * 1000), 10).translate(0, top, front + 0.0045), '#c3c7c6');
   const cover = real || !c.plate ? c.rod : null; // 両方あるときは、リアルだけ実物の形のカバーにする
   if (c.plate && !cover) { // ナットの上の小さな板。白い細い縁
     const shape = curveShape(c.plate, k * 1000);
     b.add(new THREE.ShapeGeometry(shape, 6).translate(0, top, front + 0.0045), '#f4f2ee');
     b.add(new THREE.ShapeGeometry(shape, 6).scale(0.78, 0.9, 1).translate(0, top + 0.026 * k / 0.0012 * 0.1, front + 0.005), '#1a1a1d');
   }
-  if (real && !thin && (cover || c.ramp)) {
+  if (real && !thin && !shellLater && (cover || c.ramp)) {
     const [slope, walls] = nutRamp(headShape.getPoints(14).map((v) => [v.x, v.y * sy]), { top, front });
     b.add(slope, face ? face.edge : plain, { finish: (face ? face.finish : finish) || 'wood' });
     b.add(walls, plain, { finish: finish || 'wood' });
   }
-  for (const { d, color: hue, screws } of c.nameplates || (c.nameplate ? [c.nameplate] : [])) { // 面に載せる名前の板（文字は描かない）
+  for (const { d, color: hue, screws } of c.nameplates || (c.nameplate ? [c.nameplate] : real && c.cover ? [{ d: c.cover, color: '#f4f2ee', screws: c.coverScrews }] : [])) { // 面に載せる名前の板（文字は描かない）
     const flatPlate = new THREE.ExtrudeGeometry(curveShape(d, k * 1000), { depth: 0.0018, bevelEnabled: false, curveSegments: detail > 1 ? 12 : 5 }).translate(0, top, 0);
     const plate = detail > 2 ? finer(flatPlate, 0.007) : flatPlate; // ナットの手前の反りに沿わせる
     const v = plate.attributes.position;
@@ -317,7 +316,7 @@ export function headBinding(poly, { top, height, out, wide = HEAD_BIND, flat = f
 }
 /**
  * ボルトオンのヘッドの付け根。ヘッドの輪郭（ナットが高さ 0）から、ネックとつなぐ区間の終わり（end）を決める。
- * face(y) = 表の面の高さ、sides(y) = 輪郭の左右、plate = その先の平らな板の輪郭
+ * face(y) = 表の面の高さ、sides(y) = 輪郭の左右、rest = その先の輪郭
  */
 export function headJoin(poly) {
   const sides = (y) => { const at = spans(poly, 1, Math.max(y, 1e-5)); return [at[0], at.at(-1)]; };
@@ -328,79 +327,211 @@ export function headJoin(poly) {
   return {
     end, flat, sides,
     face: (y, front) => front + HEAD_FACE + (0.015 - BOARD_DEEP - HEAD_FACE) * Math.max(0, 1 - Math.max(0, y) / flat) ** 2,
-    plate: (sy) => {
-      const cut = [];
+    /** その先の輪郭。片方の付け根から、先を回って反対の付け根まで。near までは縦に step ごとに点を足す */
+    rest: (near, step) => {
+      const line = [];
+      let cut = 0;
       poly.forEach(([x, y], i) => {
         const [px, py] = poly.at(i - 1);
-        if ((y > flat) !== (py > flat)) cut.push([px + (x - px) * (flat - py) / (y - py), flat]);
-        if (y > flat) cut.push([x, y]);
+        if ((y > flat) !== (py > flat)) { if (y > flat) cut = line.length; line.push([px + (x - px) * (flat - py) / (y - py), flat]); }
+        if (y > flat) line.push([x, y]);
       });
-      return new THREE.Shape(cut.map(([x, y]) => new THREE.Vector2(x, y / sy)));
+      const list = [...line.slice(cut), ...line.slice(0, cut)].filter(([x, y], i, all) => !i || Math.hypot(x - all[i - 1][0], y - all[i - 1][1]) > 1e-6);
+      return list.flatMap(([x, y], i) => {
+        const [px, py] = list[i - 1] || [x, y];
+        const n = Math.min(y, py) < near ? Math.max(1, Math.ceil(Math.abs(y - py) / step)) : 1;
+        return Array.from({ length: i ? n : 1 }, (_, k) => [lerp(px, x, (k + 1) / n), lerp(py, y, (k + 1) / n)]);
+      });
     },
   };
 }
-/**
- * ネックスルーとセットネックの、ネックからヘッドへのつなぎ。[ナットまで（木の色）, その先の横と裏, その先の表] を返す
- * ヘッドは lift だけ上げた後の高さで作る（stringed がヘッドを上げてから足す）
- */
-export function neckToTilted(poly, { top, front, wide, shaft, lift, faceLift, detail, slope }) {
+/** ネックスルーとセットネックのヘッド。lift だけ上げた後の高さで作る（stringed がほかの部品を上げてから足す） */
+export function tiltedHead(poly, { top, front, wide, shaft, lift, faceLift, detail, slope, edge, band }) {
   const join = headJoin(poly);
   const face = (y) => { const s = slope(y); return front + 0.0024 + s + faceLift * (1 - s / slope(0)); };
-  return neckToHead({ join: { ...join, face }, top, front, wide, shaft, detail, ease: HEAD_BLEND, rear: front - 0.016 + lift, chamfer: [0.0002, 0.0002] });
+  return headShell({ poly, join: { ...join, face }, top, front, wide, shaft, detail, ease: HEAD_BLEND, rear: front - 0.016 + lift, edge, band, bent: true });
 }
+const BAND = 0.0012; // 表に貼る板の厚み
+const CURVED = 0.036; // ここまでは、表の坂とヘッドの角度に沿って面が曲がる
 /**
- * ボルトオンのネックからヘッドへのつなぎ。丸い断面から角のある平らな断面へ変えながら、裏は S 字に、
- * 表はナットの先からえぐるように、一段後ろへ下げる。[ナットまで（木の色）, その先（ヘッドの色）] を返す
+ * ネックの先からヘッドの先までを、すき間も重なりも無い1つの面で作る。丸い断面から角のある平らな断面へ変えながら、裏は S 字に、
+ * 表はナットの先からえぐるように下げ、join.flat から先は輪郭どおりの板にする。
+ * bent = ヘッドを倒すか、表の坂が板の上まで続く（曲がる所を細かく割る）。edge = 縁の丸み [幅, 高さ]。band = 表に別の色の板を貼る（表の縁は丸めない）。
+ * parts = [ナットまで（木の色）, その先の横と裏, 表の板の縁, 表の面]、back(x, y) = 裏の面の高さ（y はナットから）
  */
-function neckToHead({ join, top, front, wide, shaft, detail, ease = HEAD_EASE, rear = front + HEAD_FACE - HEAD_THICK, chamfer = [0.002, 0.003] }) { // chamfer = 表の縁の面取り [幅, 高さ]
+function headShell({ poly, join, top, front, wide, shaft, detail, ease = HEAD_EASE, rear, edge, band, bent }) {
   const high = front + 0.015 - BOARD_DEEP; // ネックの木の上の面
   const HALF = detail > 2 ? 8 : 6;
-  const start = detail > 2 ? 10 : 5; // ナットの手前を割る数
-  const before = Array.from({ length: start + 1 }, (_, i) => lerp(-ease, 0, i / start));
-  const fine = detail > 2 ? 10 : 8;
-  const after = Array.from({ length: fine }, (_, i) => join.flat * (i / (fine - 1)) ** 1.3);
-  const rows = [...before, ...after, join.end];
-  const backs = [];
-  const fronts = [];
-  for (const y of rows) {
-    const q = smooth((y + ease) / (join.flat + ease));
+  const turns = detail > 2 ? 3 : 2; // 縁の丸みを割る数
+  const lip = band ? [0.0002, 0.0002] : edge; // 表の縁
+  const round = (n, w, h) => Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * PI / 2; return [w * (1 - Math.cos(a)), h * (1 - Math.sin(a))]; });
+  const under = round(turns, ...edge); // [内へ入る幅, 裏の面からの高さ]。横の面から裏の面へ
+  const over = round(band ? 1 : turns, ...lip).reverse(); // 表の面から横の面へ
+  const faceAt = (y) => (y <= 0 ? high : Math.min(high, join.face(y, front)));
+  /** ナットから y の断面。[表, 右の横から裏を回って左の横まで] */
+  const section = (y) => {
+    const t = Math.max(0, Math.min(1, (y + ease) / (join.flat + ease)));
+    const q = t ** 3 * (t * (t * 6 - 15) + 10); // 両端で曲がり方も 0 にして、映り込みに折れ目を出さない
     const [left, right] = y <= 0 ? [-wide(top + y) / 2, wide(top + y) / 2] : join.sides(y);
-    const mid = (left + right) / 2;
-    const half = (right - left) / 2;
-    const face = y <= 0 ? high : Math.min(high, join.face(y, front));
+    const [mid, half] = [(left + right) / 2, (right - left) / 2];
+    const face = faceAt(y);
     const deep = lerp(shaft(top + Math.min(0, y)), high - rear, q);
     const low = high - deep;
-    const lip = Math.max(0, y / join.flat) ** 0.5; // 表の縁の面取り。ナットの所では無い
-    const soft = [Math.min(1, lip) * chamfer[0], Math.min(1, lip) * chamfer[1]];
-    const square = [[half, face - soft[1]], [half, (face + low) / 2], [half, low + 0.003], [half - 0.0006, low + 0.0009], [half - 0.002, low], [half / 2, low], [0, low]];
-    const ring = [];
-    for (let i = 0; i <= HALF * 2; i++) {
-      const t = (i > HALF ? HALF * 2 - i : i) * 6 / HALF;
-      const [p0, p1] = [square[Math.floor(t)], square[Math.ceil(t)]];
-      const [sx, sz] = [lerp(p0[0], p1[0], t % 1), lerp(p0[1], p1[1], t % 1)];
-      const a = (i / (HALF * 2)) * PI;
-      const c = Math.cos(a);
-      const s = i > HALF ? -1 : 1;
-      const round = [half * Math.sign(c) * Math.abs(c) ** 0.8, high - deep * Math.sin(a) ** 0.6];
-      ring.push([mid + (i === HALF ? 0 : lerp(round[0], s * sx, q)), top + y, i % (HALF * 2) ? lerp(round[1], sz, q) : face - soft[1]]);
+    const soft = Math.min(1, Math.max(0, y / join.flat) ** 0.5); // 表の縁の丸み。ナットの所では無い
+    const start = face - lip[1] * soft;
+    const strip = start - (band ? BAND * Math.min(1, Math.max(0, y) / 0.004) : 0);
+    const square = [[half, (strip + low + edge[1]) / 2], ...under.map(([w, h]) => [half - w, low + h])];
+    for (let i = 1, n = HALF - square.length; i <= n; i++) square.push([(half - edge[0]) * (1 - i / n), low]);
+    const faces = square.map((_, i) => { // 各点の断面の中での向き。丸い断面と板の間を、形と同じ割合でつなぐ
+      const a = Math.min(1, Math.max(0, i - 1) / turns) * PI / 2;
+      const [x, z] = roundNormal(i + 1, HALF * 2, half, deep);
+      return [lerp(x, Math.cos(a), q), lerp(z, -Math.sin(a), q)];
+    });
+    const turn = [[1, 0], [1, 0], ...faces];
+    const side = (s) => [[mid + s * half, start], [mid + s * half, strip], ...square.map(([x, z], i) => {
+      const [c, d] = roundAt(i + 1, HALF * 2);
+      return [mid + s * lerp(half * c, x, q), lerp(high - deep * d, z, q)];
+    })];
+    const [a, c] = [side(1), side(-1)];
+    const nose = over.map(([w, h]) => [w * soft, h * soft]);
+    return {
+      turn: [...turn, ...turn.slice(0, -1).reverse().map(([x, z]) => [-x, z])],
+      back: [...a, ...c.reverse().slice(1)].map(([x, z]) => [x, top + y, z]),
+      nose: [...nose.map(([w, h]) => [right - w, face - h]).reverse(), ...nose.map(([w, h]) => [left + w, face - h])].map(([x, z]) => [x, top + y, z]),
+    };
+  };
+  const tris = []; // [3点, 色の番号, 平らな面の向き（1 = 表、-1 = 裏）, 決まっている向き]
+  const put = (part, flat, out, p, set) => { // out = 外の向き。面の向きをそろえる
+    const [u, v] = [1, 2].map((i) => p[i].map((x, k) => x - p[0][k]));
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    if (Math.hypot(...n) < 1e-10) return;
+    const flip = (v) => (n[0] * out[0] + n[1] * out[1] + n[2] * out[2] < 0 ? [v[0], v[2], v[1]] : v);
+    tris.push([flip(p), part, flat, set && flip(set)]);
+  };
+  const quad = (part, out, [a, c, d, e], [i, j, k, l] = []) => { put(part, 0, out, [a, c, d], i && [i, j, k]); put(part, 0, out, [a, d, e], i && [i, k, l]); };
+  // ネックの先から、板が始まる所まで
+  const [start, fine] = detail > 2 ? [8, 8] : [4, 4];
+  const rows = [...Array.from({ length: start + 1 }, (_, i) => lerp(-ease, 0, i / start)), ...Array.from({ length: fine }, (_, i) => join.flat * ((i + 1) / fine) ** 1.2)];
+  const rings = rows.map(section);
+  const facing = rows.map((y, k) => { // 縦の傾きを足した、各点の面の向き
+    const [before, after] = [section(y - 0.003).back, section(y + 0.003).back];
+    return rings[k].turn.map(([x, z], i) => { const n = [x, -(x * (after[i][0] - before[i][0]) + z * (after[i][2] - before[i][2])) / 0.006, z]; const l = Math.hypot(...n); return n.map((v) => v / l); });
+  });
+  for (let k = 1; k < rows.length; k++) {
+    const [p, r] = [rings[k - 1], rings[k]];
+    const last = r.back.length - 2;
+    for (let i = 0; i <= last; i++) {
+      const [x, , z] = r.back[i];
+      const [u, , w] = r.back[i + 1];
+      quad(k <= start ? 0 : band && (i === 0 || i === last) ? 2 : 1, [z - w, 0, u - x], [p.back[i], p.back[i + 1], r.back[i + 1], r.back[i]], [facing[k - 1][i], facing[k - 1][i + 1], facing[k][i + 1], facing[k][i]]);
     }
-    backs.push(ring);
-    fronts.push([[left, soft[1]], [left + soft[0] * 0.3, soft[1] * 0.3], [left + soft[0], 0], [right - soft[0], 0], [right - soft[0] * 0.3, soft[1] * 0.3], [right, soft[1]]].map(([x, d]) => [x, top + y, face - d]));
+    if (k > start) {
+      const n = over.length - 1;
+      for (let i = 0; i < r.nose.length - 1; i++) {
+        const quads = [p.nose[i], p.nose[i + 1], r.nose[i + 1], r.nose[i]];
+        if (i !== n) quad(3, [0, 0, 1], quads);
+        else { put(3, 1, [0, 0, 1], [quads[0], quads[1], quads[2]]); put(3, 1, [0, 0, 1], [quads[0], quads[2], quads[3]]); }
+      }
+    }
   }
-  const nut = before.length - 1;
-  const list = [...backs.flat(2), ...fronts.flat(2)];
-  const parts = [[], [], []]; // ネック、ヘッドの横と裏、ヘッドの表
-  const strip = (part, base, n, k) => { for (let i = 0; i < n - 1; i++) { const a = base + k * n + i; parts[part].push(a, a + n + 1, a + n, a, a + 1, a + n + 1); } };
-  for (let k = 0; k < rows.length - 1; k++) {
-    strip(k < nut ? 0 : 1, 0, HALF * 2 + 1, k);
-    if (k >= nut) strip(2, backs.length * (HALF * 2 + 1), 6, k);
+  // その先の板
+  const near = bent ? CURVED : 0;
+  const step = detail > 2 ? 0.004 : 0.008; // 曲がる所を割る細かさ
+  const line = join.rest(near, step);
+  const turned = line.reduce((sum, [x, y], i) => { const [u, v] = line[(i + 1) % line.length]; return sum + x * v - u * y; }, 0) > 0 ? 1 : -1;
+  const normals = line.slice(1).map(([x, y], i) => { const [u, v] = line[i]; const l = Math.hypot(x - u, y - v); return [turned * (y - v) / l, -turned * (x - u) / l]; });
+  const inward = line.map((_, i) => {
+    if (i === 0 || i === line.length - 1) return [line[i][0] > line[line.length - 1 - i][0] ? -1 : 1, 0]; // つなぎ目の断面とそろえる
+    const [a, c] = [normals[i - 1], normals[i]];
+    const k = 1 / Math.max(0.5, 1 + a[0] * c[0] + a[1] * c[1]);
+    return [-(a[0] + c[0]) * k, -(a[1] + c[1]) * k];
+  });
+  const profile = (i) => {
+    const [x, y] = line[i];
+    const [u, v] = inward[i];
+    const face = faceAt(y);
+    const low = face - lip[1] - (band ? BAND : 0);
+    const cut = [...over.map(([w, h]) => [w, face - h]), ...(band ? [[0, low]] : []), [0, (low + rear + edge[1]) / 2], ...under.map(([w, h]) => [w, rear + h])];
+    return cut.map(([w, z]) => [x + u * w, top + y + v * w, z]);
+  };
+  const cuts = line.map((_, i) => profile(i));
+  const lipped = over.length - 1;
+  for (const i of [0, line.length - 1]) { // つなぎ目は、ネックの側の点をそのまま使う
+    const { nose, back } = rings.at(-1);
+    const right = inward[i][0] < 0;
+    cuts[i] = cuts[i].map((_, j) => { const n = j - lipped + (band ? 0 : 1); return j <= lipped ? nose[right ? lipped - j : lipped + 1 + j] : back[right ? n : back.length - 1 - n]; });
   }
-  // 面の向きは全体で計算してから、色で3つに分ける（境目に筋を出さない）
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
-  g.setIndex(parts.flat());
-  g.computeVertexNormals();
-  return parts.map((index) => g.clone().setIndex(index));
+  for (let i = 1; i < cuts.length; i++) {
+    const [a, c] = [cuts[i - 1], cuts[i]];
+    for (let j = 1; j < a.length; j++) quad(j <= lipped ? 3 : band && j === lipped + 1 ? 2 : 1, [...normals[i - 1], (j <= lipped ? 1 : j > a.length - under.length ? -1 : 0) * 0.5], [a[j - 1], a[j], c[j], c[j - 1]]);
+  }
+  for (const [part, flat, j, tallest] of [[3, 1, 0, step], [1, -1, cuts[0].length - 1, step * 1.75]]) {
+    const list = cuts.map((cut) => cut[j]);
+    const split = (a, c, d) => { // 曲がる所だけ、縦に長い辺から割る。割るかは辺だけで決まるので、すき間は開かない
+      const tall = [[a, c], [c, d], [d, a]].map(([p, r]) => (Math.min(p[1], r[1]) < top + near && Math.abs(p[1] - r[1]) > tallest * 1.01 ? Math.abs(p[1] - r[1]) : 0));
+      const most = Math.max(...tall);
+      if (!most) { put(part, flat, [0, 0, flat], [a, c, d]); return; }
+      const [p, r, o] = [[a, c, d], [c, d, a], [d, a, c]][tall.indexOf(most)];
+      const m = p.map((v, k) => (v + r[k]) / 2);
+      if (flat > 0) m[2] = faceAt(m[1] - top);
+      split(p, m, o);
+      split(m, r, o);
+    };
+    for (const t of THREE.ShapeUtils.triangulateShape(list.map(([x, y]) => new THREE.Vector2(x, y)), [])) split(...t.map((i) => list[i]));
+  }
+  return {
+    parts: shellParts(tris, (y) => [0, -(faceAt(y - top + 0.0004) - faceAt(y - top - 0.0004)) / 0.0008, 1]),
+    back: (x, y) => {
+      if (y >= join.flat) return rear;
+      const ring = section(y).back;
+      for (let i = 3; i < ring.length - 2; i++) { const [a, c] = [ring[i - 1], ring[i]]; if (x <= a[0] && x >= c[0]) return lerp(a[2], c[2], (a[0] - x) / (a[0] - c[0] || 1)); }
+      return high;
+    },
+  };
+}
+/** 三角形を色ごとに分ける。面の向きは全体でならして、色の境目にも筋を出さない。平らな表と裏は、となりの面をその向きにそろえる */
+function shellParts(tris, slant) {
+  const key = (p) => p.map((v) => Math.round(v * 1e6)).join();
+  const at = new Map();
+  const unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
+  const dot = (a, c) => a[0] * c[0] + a[1] * c[1] + a[2] * c[2];
+  const faces = tris.map(([p, , flat]) => {
+    const [u, v] = [1, 2].map((i) => p[i].map((x, k) => x - p[0][k]));
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const one = { n: unit(n), flat };
+    const size = Math.hypot(...n); // 面の大きさで重みを付けて、広い面に縁の丸みの光り方をにじませない
+    for (const q of p) {
+      const k = key(q);
+      if (!at.has(k)) at.set(k, []);
+      at.get(k).push([one, size]);
+    }
+    return one;
+  });
+  const fixed = new Map();
+  for (const [p, , , set] of tris) set?.forEach((n, i) => { const k = key(p[i]); if (!fixed.has(k)) fixed.set(k, []); fixed.get(k).push(n); });
+  const parts = [[], [], [], []].map(() => ({ position: [], normal: [] }));
+  tris.forEach(([p, part, flat, set], t) => {
+    p.forEach((q, i) => {
+      const own = faces[t].n;
+      const joint = fixed.get(key(q))?.find((n) => dot(n, own) > 0.6); // 板の始まりは、ネックの側の向きにそろえる
+      const near = at.get(key(q)).filter(([f]) => dot(f.n, own) > 0.6);
+      const level = flat || near.find(([f]) => f.flat)?.[0].flat;
+      const n = set ? set[i] : !flat && joint ? joint : level > 0 ? unit(slant(q[1])) : level < 0 ? [0, 0, -1] : unit([0, 1, 2].map((k) => near.reduce((sum, [f, w]) => sum + f.n[k] * w, 0)));
+      parts[part].position.push(...q);
+      parts[part].normal.push(...n);
+    });
+  });
+  return parts.map(({ position, normal }) => {
+    if (!position.length) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+    return g;
+  });
+}
+/** headShell の面を足す。body = 横と裏の [色, 質感]、face = 表の [色, 質感] */
+export function addShell(b, { parts: [wood, rear, band, nose] }, neck, body, face) {
+  for (const [g, [hex, finish]] of [[wood, neck], [rear, body], [band, face], [nose, face]]) if (g) b.add(g, hex, { finish: finish || 'wood' });
 }
 /** 糸巻きの軸を、低い弦から順に並べる。given = もう順に並んでいる形 */
 function stringOrder(posts, oneSide, given) {

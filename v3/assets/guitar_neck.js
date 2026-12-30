@@ -22,19 +22,8 @@ export function chosenNeckColor(p, pre) {
  * ネックとヘッドの裏を通る、2本の濃い木の筋（貼り合わせのネック）。ネックは roundNeck の断面に沿わせる
  * from = 下の端の高さ、rear = ヘッドの裏の高さ、at = 中央からの幅、square = 断面の角ばり、outline = ヘッドの輪郭、finish = 質感
  */
-export function neckLines(b, { wide, high, deep, rear, top, from, square, outline: head, at, finish }) {
+export function neckLines(b, { back, top, from, outline: head, at, finish }) { // back(x, y) = ネックとヘッドの裏の面の高さ
   const half = 0.0026;
-  const sides = 12;
-  const surface = (x, y) => { // roundNeck の裏の面。同じ分け方の折れ線
-    const q = square(y);
-    const c = Math.min(1, Math.abs(x) * 2 / wide(y));
-    const point = (i) => { const a = (i / sides) * PI; return [Math.cos(a) ** lerp(0.8, 0.02, q), i ? Math.sin(a) ** lerp(0.6, 0.02, q) : 0]; };
-    for (let i = 1; i <= sides / 2; i++) {
-      const [[c0, d0], [c1, d1]] = [point(i - 1), i === sides / 2 ? [0, 1] : point(i)];
-      if (c >= c1) return high - deep(y) * lerp(d1, d0, (c - c1) / (c0 - c1 || 1));
-    }
-    return high - deep(y);
-  };
   const list = [];
   const strip = (grid) => { // 裏向きの面
     for (let k = 1; k < grid.length; k++) for (let i = 1; i < grid[k].length; i++) {
@@ -45,25 +34,51 @@ export function neckLines(b, { wide, high, deep, rear, top, from, square, outlin
   for (const s of [-1, 1]) {
     const xs = Array.from({ length: 6 }, (_, i) => s * at + lerp(-half, half, i / 5));
     const join = top - HEAD_JOIN;
-    const ys = [...Array.from({ length: 25 }, (_, i) => lerp(from, join, i / 24)), ...Array.from({ length: 6 }, (_, i) => lerp(join, top, (i + 1) / 6))]; // ネックの木と同じ高さで区切る
+    const ys = [...Array.from({ length: 25 }, (_, i) => lerp(from, join, i / 24)), ...Array.from({ length: 10 }, (_, i) => lerp(join, top, (i + 1) / 10))];
     const out = (y) => 0.0004 + 0.0004 * smooth((y - join + 0.02) / 0.02); // 断面が変わる所は、木に埋もれないように少し浮かせる
-    strip(ys.map((y) => xs.map((x) => [x, y, surface(x, y) - out(y)])));
+    strip(ys.map((y) => xs.map((x) => [x, y, back(x, y) - out(y)])));
     const ends = xs.map((x) => Math.max(...spans(head, 0, x)));
-    strip(Array.from({ length: 13 }, (_, k) => xs.map((x, i) => [x, top + lerp(0, ends[i] - 0.0006, k / 12), rear - (k < 5 ? 0.0008 : 0.0003)])));
+    strip(Array.from({ length: 13 }, (_, k) => xs.map((x, i) => [x, top + lerp(0, ends[i] - 0.0006, k / 12), back(x, top + lerp(0, ends[i] - 0.0006, k / 12)) - (k < 5 ? 0.0008 : 0.0003)])));
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
   g.computeVertexNormals();
   b.add(g, '#b9733a', { finish });
 }
+const [ROUND_X, ROUND_Z] = [0.8, 0.6]; // ネックの断面の丸み。横は cos、深さは sin のべき乗
+/** 断面を sides に割った i 番目の点の角度。面の向きが同じだけ変わる所で割って、映り込みを筋にしない */
+function roundAngle(i, sides) {
+  const turn = Math.min(i, sides - i) / sides * PI;
+  if (turn < 1e-6 || turn > PI / 2 - 1e-6) return turn;
+  let [low, high] = [0, PI / 2];
+  for (let n = 0; n < 24; n++) { const a = (low + high) / 2; if (Math.atan2(Math.sin(a) ** (2 - ROUND_Z), 0.62 * Math.cos(a) ** (2 - ROUND_X)) < turn) low = a; else high = a; }
+  return high;
+}
+/** ネックの丸い断面の、sides に割った i 番目の点 [横 -1〜1, 深さ 0〜1]。square = 角ばる割合 */
+export function roundAt(i, sides, square = 0) {
+  const a = roundAngle(i, sides);
+  const c = i * 2 === sides ? 0 : Math.cos(a) ** lerp(ROUND_X, 0.02, square);
+  return [i * 2 > sides ? -c : c, i % sides ? Math.sin(a) ** lerp(ROUND_Z, 0.02, square) : 0]; // 端はちょうど 0 にする。角ばった断面で側面が空かないように
+}
+/** その点の断面の中での向き [横, 奥]。half = 半分の幅、deep = 深さ */
+export function roundNormal(i, sides, half, deep) {
+  const a = roundAngle(i, sides);
+  const x = i * 2 === sides ? 0 : ROUND_Z * deep * Math.cos(a) ** (2 - ROUND_X);
+  const z = ROUND_X * half * Math.sin(a) ** (2 - ROUND_Z);
+  const l = Math.hypot(x, z);
+  return [(i * 2 > sides ? -x : x) / l, -z / l];
+}
+/** 横の位置 x（-1〜1）での、丸い断面の深さ（0〜1）。roundAt と同じ折れ線 */
+export function depthAt(x, sides = 16) {
+  for (let i = 1; i <= sides / 2; i++) { const [[c0, d0], [c1, d1]] = [roundAt(i - 1, sides), roundAt(i, sides)]; if (Math.abs(x) >= c1) return lerp(d1, d0, Math.min(1, (Math.abs(x) - c1) / (c0 - c1))); }
+  return 1;
+}
 /** リアルのネックの裏。指板の下を、丸みのある D 形の断面でつなぐ。wide(y) = 幅、top と low = 両端の高さ、z = 指板の下の面 */
 export function roundNeck(wide, low, high, z, deep, sides = 12, steps = 1, square = () => 0, open = false) { // open = 両端と上の面を作らない（前後のネックと指板に隠れる所）。'end' は先の端だけ残す。deep は厚み。高さで変えるときは関数と分割数を渡す。square は断面の角ばり 0〜1
+  const depth = (y) => (typeof deep === 'function' ? deep(y) : deep);
   const ring = (y) => Array.from({ length: sides + 1 }, (_, i) => {
-    const a = (i / sides) * PI;
-    const c = Math.cos(a);
-    const q = square(y);
-    const s = i % sides ? Math.sin(a) : 0; // sin(PI) はちょうど 0 にならず、角ばった断面では左の縁が下がって側面が空く
-    return [Math.sign(c) * Math.abs(c) ** lerp(0.8, 0.02, q) * wide(y) / 2, y, z - (typeof deep === 'function' ? deep(y) : deep) * s ** lerp(0.6, 0.02, q)];
+    const [c, d] = roundAt(i, sides, square(y));
+    return [c * wide(y) / 2, y, z - depth(y) * d];
   });
   const rows = Array.isArray(steps) ? steps : Array.from({ length: steps + 1 }, (_, i) => lerp(low, high, i / steps)); // 輪を置く高さの並びを渡すと、細かさを場所で変えられる
   steps = rows.length - 1;
@@ -86,6 +101,18 @@ export function roundNeck(wide, low, high, z, deep, sides = 12, steps = 1, squar
   g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
   g.setIndex(index);
   g.computeVertexNormals();
+  const normal = g.attributes.normal; // 丸い所は、折れ線からでなく式から向きを決める
+  rows.forEach((y, k) => {
+    const q = square(y);
+    if (q >= 1) return;
+    const [before, after] = [ring(y - 0.0005), ring(y + 0.0005)];
+    for (let i = 0; i <= sides; i++) {
+      const [x, back] = roundNormal(i, sides, wide(y) / 2, depth(y));
+      const v = V(x, -(x * (after[i][0] - before[i][0]) + back * (after[i][2] - before[i][2])) / 0.001, back).normalize();
+      v.lerp(V().fromBufferAttribute(normal, k * n + i), q).normalize();
+      normal.setXYZ(k * n + i, v.x, v.y, v.z);
+    }
+  });
   return g;
 }
 /*
