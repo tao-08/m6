@@ -57,6 +57,7 @@ const touched = new Set();
 const isHidden = (key, val) => (FaceParts.HIDDEN_SHAPES?.[key] || []).includes(val);
 const allowed = (key) => !(key === 'gtArm' && FaceParts.BRIDGES[parts.gtShape].length < 2) && !((key === 'gtArm' || key === 'gtLine') && parts.gtShape === FaceParts.ACOUSTIC)
   && !(key === 'baLine' && parts.baShape === FaceParts.VIOLIN)
+  && !(key === 'baFence' && !FaceParts.FENCE_SHAPES.includes(parts.baShape))
   && !(key.endsWith('FHole') && !FaceParts.F_HOLES[`${key.slice(0, 2)}Shape`].includes(parts[`${key.slice(0, 2)}Shape`]));
 
 /* ----- 3D 表示（Three.js） ----- */
@@ -449,6 +450,7 @@ function randomize() {
   } else {
     for (const key of ['baPuF', 'baPuR']) changes[key] = Math.random() < 0.3 ? pick(key) : 0;
     changes.baPuColor = pick('baPuColor');
+    for (const key of ['baFence', 'baWrap']) changes[key] = Math.random() < 0.15 ? 1 : 0;
   }
   setParts(changes);
 }
@@ -1100,6 +1102,7 @@ function partSections(pre) {
   const toggles = [
     ['Line', 'ライン'],
     ['FHole', 'f字孔'],
+    ...(pre === 'ba' ? [['Fence', 'ピックアップフェンス'], ['Wrap', 'フレットラップ']] : []),
   ].filter(([name]) => allowed(pre + name)).map(([name, label]) => partToggle(pre + name, label));
   const guard = guardChoices(FaceParts, pre, parts[`${pre}Shape`]);
   return [

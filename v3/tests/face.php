@@ -44,6 +44,8 @@ check('顔: 土台の色を持てる形と種類は PHP と JS で同じ', [json
 $ringOf = static fn(array $in): int => face_parts_clean($in + ['gtPuRing' => 2])['gtPuRing'];
 preg_match('/const PICKUP_SHAPES_BA = (\[[0-9, ]*\]);/', $js, $puBa);
 check('顔: ピックアップを選べるベースの形は PHP と JS で同じ', json_decode($puBa[1] ?? ''), FACE_PICKUP_BA);
+preg_match('/const FENCE_SHAPES = (\[[0-9, ]*\]);/', $js, $fence);
+check('顔: ピックアップフェンスを付けられるベースの形は PHP と JS で同じで、ほかの形では外す', [json_decode($fence[1] ?? ''), face_parts_clean(['baShape' => 1, 'baFence' => 1])['baFence'], face_parts_clean(['baShape' => 2, 'baFence' => 1])['baFence']], [FACE_FENCE_BA, 1, 0]);
 $puBaOf = static fn(array $in): array => array_values(array_intersect_key(face_parts_clean($in), array_flip(['baPuF', 'baPuR', 'baPuColor'])));
 check('顔: ベースも位置を選ばなければ色を戻す', [$puBaOf(['baShape' => 0, 'baPuR' => 3, 'baPuColor' => 4]), $puBaOf(['baShape' => 0, 'baPuColor' => 4])], [[0, 3, 4], [0, 0, 0]]);
 check('顔: 土台の色は土台があるときだけ残す', [$ringOf(['gtShape' => 2]), $ringOf(['gtShape' => 0]), $ringOf(['gtShape' => 0, 'gtPuF' => 3]), $ringOf(['gtShape' => 10, 'gtPuF' => 3])], [2, 0, 2, 0]);
@@ -54,6 +56,8 @@ check('顔: 枠を外せない形は「なし」を持てない', array_map(stat
 require_once __DIR__ . '/../lib/instrument_favorite.php';
 $longest = instrument_favorite_clean('gt', ['gtGuard' => 2] + array_map(static fn(array $f): int => $f[1], array_filter(FACE_FIELDS, static fn(string $k): bool => str_starts_with($k, 'gt'), ARRAY_FILTER_USE_KEY)) + ['screws' => 1, 'lefty' => 1]);
 check('顔: お気に入りの保存文字列は列の長さ（VARCHAR(400)）に収まる', $longest !== null && strlen(json_encode($longest)) <= 400, true);
+$longestBa = instrument_favorite_clean('ba', ['baShape' => 9, 'baGuard' => 2] + array_map(static fn(array $f): int => $f[1], array_filter(FACE_FIELDS, static fn(string $k): bool => str_starts_with($k, 'ba'), ARRAY_FILTER_USE_KEY)) + ['screws' => 1, 'lefty' => 1]);
+check('顔: ベースのお気に入りの保存文字列も列の長さに収まる', $longestBa !== null && strlen(json_encode($longestBa)) <= 400, true);
 $bound = face_parts_clean(['gtShape' => 2, 'baShape' => 1]);
 preg_match('/BindHead: \[([\d, ]+)\]\.includes\(i\)/', $js, $bh);
 $bindHead = static fn(array $in): int => face_parts_clean($in)['gtBindHead'];

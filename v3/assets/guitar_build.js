@@ -5,6 +5,7 @@ import { builder, FaceParts, darker, box, V, PI, sphere, meshOf, outline, cylind
 import { backDetails, backLids, lesPaulBack, prsBack, trbxBack, revstarBack, explorerBack, cappedHeel } from './guitar_back.js';
 import { BIND_LINES, BIND_FINISHES, bindGapColor, bindLineColor, bindChecks, BIND_STEP } from './guitar_binding.js';
 import { contourOf, carves, scoops, facets, heelOf, notched, shell, heelOutline } from './guitar_body.js';
+import { fretWrap, pickupFence } from './guitar_extras.js';
 import { floydSocket } from './guitar_floyd.js';
 import { bridgeKind, detailedBridge, strandTail } from './guitar_bridge.js';
 import { holeOutlines, archDome, PAINT_LIFT, holePocket } from './guitar_front.js';
@@ -1306,6 +1307,23 @@ function stringed(p, bass, detail = 1) {
     b.add(g, '#f4efe2', { finish: 'metal' });
     strandTail(b, side * spacing, tail, front, wide, wide, bass);
   });
+  if (bass && strung && real) {
+    const stringTop = (y) => front + lerp(strung.saddleLow, strung.nutLow, (y - bridge) / (top - bridge)) + strung.wide; // 一番太い弦の上の面
+    const slot = p.baFence && c ? (c.puSlots || BASS_SLOTS[p.baShape])[0] : null;
+    if (slot) { // フロントのピックアップと弦をまたぐ。足はピックガードか胴の面に載る
+      const rects = slot.map((n) => c.pickups[n]);
+      const [l, r] = [Math.min(...rects.map((q) => q[0])) * u, Math.max(...rects.map((q) => q[0] + q[2])) * u];
+      const [hi, lo] = [-Math.min(...rects.map((q) => q[1])) * u, -Math.max(...rects.map((q) => q[1] + q[3])) * u];
+      const [x, y] = [(l + r) / 2, (hi + lo) / 2];
+      const w = Math.max(106 * MM, r - l + 15 * MM);
+      const foot = [-1, 1].map((side) => front + (overGuard(x + side * (w / 2 + 7 * MM), y) ? 0.0118 - GUARD_DROP : 0.0008));
+      pickupFence(b, { x, y, w, h: Math.max(47.6 * MM, hi - lo + 9 * MM), foot, top: stringTop(hi) + 0.0065, mm: MM, metal, detail });
+    }
+    if (p.baWrap) {
+      const y = top - span * fretAt(1) * 0.52;
+      fretWrap(b, { y, long: 25 * MM, wide: neckAt(y), seam: front + 0.015 - BOARD_DEEP, top: stringTop(y), back: SHAFT_DEEP + 0.004, mm: MM, detail });
+    }
+  }
   const m = meshOf(b);
   const scale = bass ? BASS_SCALE : 1;
   if (bass) m.geometry.scale(scale, scale, 1);
