@@ -25,7 +25,7 @@ const NANPURE_LEVELS = [
     2 => ['name' => 'ふつう',     'clues' => 36, 'min_tier' => NANPURE_TIER_NAKED,  'max_tier' => NANPURE_TIER_LOCKED,        'par' => 180, 'ref' => 2000],
     3 => ['name' => 'ちょいむず', 'clues' => 32, 'min_tier' => NANPURE_TIER_LOCKED, 'max_tier' => NANPURE_TIER_PAIR,          'par' => 360, 'ref' => 4000],
     4 => ['name' => 'むずかしい', 'clues' => 24, 'min_tier' => NANPURE_TIER_PAIR,   'max_tier' => NANPURE_TIER_CHAIN,         'par' => 600, 'ref' => 10000],
-    5 => ['name' => '鬼むず',     'clues' => 22, 'min_tier' => NANPURE_TIER_FISH,   'max_tier' => NANPURE_TIER_CONTRADICTION, 'max_steps' => 13, 'par' => 900, 'ref' => 25000],
+    5 => ['name' => '鬼むず',     'clues' => 22, 'min_tier' => NANPURE_TIER_FISH,   'max_tier' => NANPURE_TIER_CHAIN,         'max_steps' => 13, 'par' => 900, 'ref' => 25000],
     6 => ['name' => 'スーパーアルティメットエキスパート', 'clues' => 22, 'min_tier' => NANPURE_TIER_CONTRADICTION, 'max_tier' => NANPURE_TIER_CONTRADICTION, 'min_hard' => 2, 'par' => 1500, 'ref' => 60000, 'requires' => 5],
 ];
 const NANPURE_CLUE_MARGIN = 2; // 目安のヒント数を、ここまでは超えてよい

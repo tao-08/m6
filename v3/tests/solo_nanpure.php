@@ -35,6 +35,9 @@ foreach (NANPURE_LEVELS as $level => $lv) {
         }
         check("問題: 難しさ $level のヒントは {$lv['max_steps']} 段まで", $longest <= $lv['max_steps'], true);
     }
+    if ($level === 5) {
+        check('問題: 難しさ 5 は矛盾追跡が要らない', $tier <= NANPURE_TIER_CHAIN && nanpure_rate($puzzle) <= NANPURE_TIER_CHAIN, true);
+    }
     if ($level === 6) {
         check('問題: 難しさ 6 は矛盾追跡が要る', [$tier, $hard >= 1], [NANPURE_TIER_CONTRADICTION, true]); // 回数は、時間切れのとき目安に届かないことがある
     }
