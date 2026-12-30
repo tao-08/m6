@@ -112,7 +112,9 @@ export function cord(parent, material, count, sides = 6) {
         const at = points[Math.min(i, points.length - 1)];
         const j = Math.min(i, points.length - 1);
         way.subVectors(points[Math.min(j + 1, points.length - 1)], points[Math.max(j - 1, 0)]).normalize();
-        side.crossVectors(way, Math.abs(way.z) > 0.9 ? out.set(0, 1, 0) : out.set(0, 0, 1)).normalize();
+        // 前の輪の向きを引き継ぐ。1つごとに決めると、向きの変わる所でくびれる
+        if (i) side.addScaledVector(way, -side.dot(way)).normalize();
+        else side.crossVectors(way, Math.abs(way.z) > 0.9 ? out.set(0, 1, 0) : out.set(0, 0, 1)).normalize();
         up.crossVectors(side, way);
         for (let s = 0; s < sides; s++) {
           const a = s / sides * Math.PI * 2;
