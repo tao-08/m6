@@ -9,6 +9,8 @@ export const INSTRUMENTS = [['gt', 'ギター'], ['ba', 'ベース'], ['kb', '�
 export const INSTRUMENT_COLOR_NAMES = ['黒', '白', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '木', 'サンバースト', '深紅', '青緑', 'オレンジ', '赤のバースト', '深い赤', 'アイスブルー', 'ナチュラルイエロー', 'ナチュラル', 'ゴールドトップ', 'チャコールバースト', 'ティールバースト', 'ローズバースト', 'インディゴバースト', 'メイプル', 'マホガニー', 'ウォルナット', 'ローズウッド', 'TVイエロー', 'チェリー', '藍染め', 'ターコイズ', 'エメラルドグリーン', 'シャーウッドグリーン', 'シーフォーム', '2トーンサンバースト', 'フェイデッドバースト', 'グレッチオレンジ', 'ファイヤーグロー', 'ブルーバースト', 'コバルトバースト', 'ブルーベリーバースト'];
 // べっ甲の見本（深い赤・ワインレッド基調にわずかな琥珀が混ざるまだら模様）
 const TORTOISE_SWATCH = 'radial-gradient(ellipse 18% 15% at 24% 30%, #e06819 0 18%, #b22d12 44%, #86160e 70%, transparent 88%), radial-gradient(ellipse 26% 20% at 68% 64%, #86160e 0 28%, #580c0a 62%, transparent 86%), radial-gradient(ellipse 22% 18% at 60% 24%, #b22d12 0 24%, #580c0a 60%, transparent 84%), radial-gradient(ellipse 24% 20% at 34% 74%, #2b0606 0 38%, transparent 74%), radial-gradient(ellipse 28% 22% at 50% 50%, #580c0a 0 42%, transparent 76%), #2b0606';
+/** オイルスリックの見本 */
+export const OIL_SWATCH = 'linear-gradient(135deg, #dcc04e, #d86fc4 24%, #8a50dc 42%, #3a62dc 58%, #28bfd4 78%, #5fd290)';
 export const PICKGUARD_COLORS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#8a4b2a', '#e9b8a0',
   // べっ甲。縁に白・黒・白の輪を重ねる
   `radial-gradient(circle closest-side, transparent 70%, #f4f2ee 72% 79%, #17150f 81% 85%, #f4f2ee 87% 94%, transparent 96%), ${TORTOISE_SWATCH}`,
@@ -23,11 +25,11 @@ export const PICKGUARD_COLORS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2
   'linear-gradient(135deg, #ffffff 0 18%, transparent 18% 30%, #ffffff 30% 36%, transparent 36%), #d3e4ec',
   // オーロラパール
   'conic-gradient(from 20deg at 32% 34%, #f4dfe8 0 18%, #f8f6f2 0 34%, #ddefe8 0 56%, #dfe5f5 0 74%, transparent 0), conic-gradient(from 210deg at 68% 66%, #f5eeda 0 20%, #e6dff2 0 42%, #f8f6f2 0 58%, #dcecf2 0 78%, transparent 0), #f1eef0',
-  '#b9994f'];
+  '#b9994f', OIL_SWATCH];
 // 並べる順。番号は保存した値なので変えず、後から足した白の無いべっ甲をべっ甲の隣に置く
-export const PICKGUARD_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 13, 19, 16, 17, 18, 20, 14];
-export const PICKGUARD_NAMES = ['白', '黒', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '茶', 'ベージュ', 'べっ甲・白バインディング', 'ホワイトパール', 'パーツと同じ', 'べっ甲', 'ホワイトマーブル', 'ワインマーブル', '透明', 'オーロラパール', 'ゴールド'];
-export const METALS = [['#c3c8d2', '銀'], ['#d2ab4c', '金'], ['#55565f', '黒'], ['#e2d5bb', 'ベージュ']];
+export const PICKGUARD_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 13, 19, 16, 17, 18, 20, 21, 14];
+export const PICKGUARD_NAMES = ['白', '黒', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '茶', 'ベージュ', 'べっ甲・白バインディング', 'ホワイトパール', 'パーツと同じ', 'べっ甲', 'ホワイトマーブル', 'ワインマーブル', '透明', 'オーロラパール', 'ゴールド', 'オイルスリック'];
+export const METALS = [['#c3c8d2', '銀'], ['#d2ab4c', '金'], ['#55565f', '黒'], ['#e2d5bb', 'ベージュ'], [OIL_SWATCH, 'オイルスリック']];
 /**
  * テールピースのタブの「標準」に並べる番号（FaceParts.BRIDGES のうち、そのモデルで実際に売られたものと、よく使われるもの）。残りは「その他」に出す。
  * グレッチの 0 は純正の G カットアウト。3機種とも工場出荷はビグスビーだが、グレッチの定番なので入れる（ユーザーの指示）
@@ -91,20 +93,20 @@ export const PEG_BUTTON_NAMES = {
   gt: ['標準', '楕円', 'キーストーン', '半月', 'インペリアル', '八角', '台形', 'バタービーン'],
   ba: ['標準', 'クローバー', 'ウイング', 'Y型', '丸'],
 };
-export const PEG_COLOR_NAMES = ['標準', 'パーツと同じ', '白', 'アイボリー', '黒', '琥珀', 'エボニー', '銀', '金'];
-export const PEG_COLOR_SWATCHES = ['#f1eee4', '#e6dcaa', '#17171a', '#a4551a', '#2b1a14', '#c3c8d2', '#d2ab4c']; // 「白」から
+export const PEG_COLOR_NAMES = ['標準', 'パーツと同じ', '白', 'アイボリー', '黒', '琥珀', 'エボニー', '銀', '金', 'オイルスリック'];
+export const PEG_COLOR_SWATCHES = ['#f1eee4', '#e6dcaa', '#17171a', '#a4551a', '#2b1a14', '#c3c8d2', '#d2ab4c', OIL_SWATCH]; // 「白」から
 export const KNOB_NAMES = ['標準', 'なし', 'ストラト', 'ウィッチハット', 'トップハット', 'トップハット・金属トップ', 'スピード', '透明スピード', 'ジャズベース', 'ドーム', 'フラット', 'アバロン', '木', 'チキンヘッド', '透明・多角形'];
 export const KNOB_ORDER = [0, 1, 2, 3, 8, 4, 5, 6, 7, 14, 10, 9, 11, 12, 13]; // 樹脂、金属、変わった形の順
-export const KNOB_COLOR_NAMES = ['標準', '黒', '白', 'アイボリー', '金', '銀', '琥珀', '赤', '茶', '青', 'ミント'];
-export const KNOB_COLOR_SWATCHES = ['#141212', '#f2f0e8', '#eedfb6', '#d2ab4c', '#c3c8d2', '#b8641c', '#a8171d', '#4a2618', '#2f5fae', '#c9e0cd'];
-export const TIP_NAMES = ['標準', 'なし', '黒', '白', 'アイボリー', '琥珀', '赤', '銀', '金'];
-export const TIP_SWATCHES = ['linear-gradient(45deg, #fff 45%, #d13f3c 45% 55%, #fff 55%)', '#141216', '#f4f2ee', '#eedfb6', '#b8641c', '#a8171d', '#c3c8d2', '#d2ab4c'];
+export const KNOB_COLOR_NAMES = ['標準', '黒', '白', 'アイボリー', '金', '銀', '琥珀', '赤', '茶', '青', 'ミント', 'オイルスリック'];
+export const KNOB_COLOR_SWATCHES = ['#141212', '#f2f0e8', '#eedfb6', '#d2ab4c', '#c3c8d2', '#b8641c', '#a8171d', '#4a2618', '#2f5fae', '#c9e0cd', OIL_SWATCH];
+export const TIP_NAMES = ['標準', 'なし', '黒', '白', 'アイボリー', '琥珀', '赤', '銀', '金', 'オイルスリック'];
+export const TIP_SWATCHES = ['linear-gradient(45deg, #fff 45%, #d13f3c 45% 55%, #fff 55%)', '#141216', '#f4f2ee', '#eedfb6', '#b8641c', '#a8171d', '#c3c8d2', '#d2ab4c', OIL_SWATCH];
 export const BASS_BRIDGE_NAMES = ['標準', 'ビンテージ', 'バダス', 'ハイマス', 'ブロック', 'バビッツ', '独立型'];
 export const PIN_NAMES = ['標準', 'フェンダー', 'ギブソン', '大型', 'シャーラー', 'ダンロップ'];
 export const NUT_NAMES = ['標準', '白', '牛骨', '黒', '真ちゅう', 'ローラー', 'ロック式'];
 export const NECK_PLATE_NAMES = ['標準', '四角', '曲線', '3点止め', '座金', 'Aロゴ'];
-export const SCREW_COLOR_NAMES = ['パーツと同じ', '銀', '金', '黒'];
-export const SCREW_SWATCHES = METALS.slice(0, 3).map(([hex]) => hex);
+export const SCREW_COLOR_NAMES = ['パーツと同じ', '銀', '金', '黒', 'オイルスリック'];
+export const SCREW_SWATCHES = [...METALS.slice(0, 3).map(([hex]) => hex), OIL_SWATCH];
 export const GUARD_SHAPE_NAMES = ['なし', '小', '大'];
 export const NECK_SWATCHES = ['#d9ae72', '#4f332a', '#ebd2a7', '#5a4a42', '#a8703f', '#dca366', '#965a2e', '#7c5233', '#241d1b']; // FaceParts.BOARD_COLORS と同じ
 export const NECK_NAMES = ['明るい木', '濃い木', '薄い木', 'グレーブラウン', 'ローステッドメイプル', 'ライトナチュラル', 'ダークナチュラル', 'パーフェロー', 'エボニー'];

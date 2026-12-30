@@ -41,7 +41,7 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
     return before;
   };
   const c = new THREE.Color();
-  /** geo を color で足す。o.bone = 骨の名前、o.paint(面の中心) = 面ごとの色、o.tint(頂点の位置) = 頂点ごとの色、o.shade(x,y,z) = 影の濃さ 0〜1、o.scale と o.up = 大きさと上への移動、o.matrix = 置き場所、o.finish = 質感の名前（無ければ色から決める） */
+  /** geo を color で足す。o.bone = 骨の名前、o.paint(面の中心) = 面ごとの色、o.tint(頂点の位置) = 頂点ごとの色、o.shade(x,y,z) = 影の濃さ 0〜1、o.scale と o.up = 大きさと上への移動、o.matrix = 置き場所、o.finish = 質感の名前（無ければ finishOf が色から決める） */
   function add(geo, hex, o = {}) {
     let g = geo;
     if (o.matrix) geo.applyMatrix4(o.matrix);
@@ -71,7 +71,7 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
     }
     let into = index;
     if (finishOf) {
-      const name = o.finish || finishOf(hex);
+      const name = finishOf(hex, o.finish);
       if (!faces.has(name)) faces.set(name, []);
       into = faces.get(name);
     }
