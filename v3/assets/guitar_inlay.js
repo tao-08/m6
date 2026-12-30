@@ -1,5 +1,6 @@
 /* 楽器の3D: 指板のインレイ。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
+import { PI } from './face_shapes.js';
 import { flat, circle } from './guitar_geometry.js';
 import { PEARL, AURORA } from './guitar_paint.js';
 import { fretAt } from './guitar_shapes.js';
@@ -72,6 +73,23 @@ export function fretMarks(target, c, { shape, at, color, finish }, { top, length
       const lower = trapezoid ? upper * 0.76 : upper;
       const form = new THREE.Shape([[-lower, y - h / 2], [lower, y - h / 2], [upper, y + h / 2], [-upper, y + h / 2]].map(([x, yy]) => new THREE.Vector2(x, yy)));
       b.add(flat(form, z), color);
+    }
+  }
+}
+/**
+ * 指板の横の点。低い弦の側だけに付き、12・24 フレットは2つ。インレイの形や有無とは関係なく、どの楽器にも付く
+ * under = 指板の横の色（フチがあればフチの色）。明るい横には黒、暗い横には白。wide(y) = 指板の幅、z = 横の面の中央の高さ
+ */
+export function sideDots(b, { top, span, frets, wide, z, under, radius }) {
+  const { r, g, b: blue } = new THREE.Color(under).convertLinearToSRGB();
+  const color = 0.299 * r + 0.587 * g + 0.114 * blue > 0.45 ? '#1b1a1c' : '#f4f2ee';
+  const place = (n) => top - span * fretAt(n);
+  const lean = Math.atan((wide(top - span / 2) - wide(top)) / span); // 指板は胴へ向かって広がるので、横の面に向きを合わせる
+  for (const n of [3, 5, 7, 9, 12, 15, 17, 19, 21, 24].filter((v) => v <= frets)) {
+    const gap = place(n - 1) - place(n);
+    for (const shift of n % 12 ? [0] : [-1, 1]) {
+      const y = place(n) + gap / 2 + shift * Math.min(gap * 0.22, radius * 3);
+      b.add(flat(new THREE.Shape(Array.from({ length: 10 }, (_, i) => new THREE.Vector2(Math.cos(i * PI / 5), Math.sin(i * PI / 5)).multiplyScalar(radius))), 0).rotateY(-PI / 2).rotateZ(-lean).translate(-wide(y) / 2 - 0.00015, y, z), color); // 0.15mm はちらつき防止
     }
   }
 }
