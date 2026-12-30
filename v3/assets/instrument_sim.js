@@ -112,7 +112,7 @@ function initThree() {
   return true;
 }
 
-const player = createPlayer({ voice: root.dataset.voice });
+const player = createPlayer({ voice: root.dataset.voice, amps: root.dataset.amps });
 function rebuildMesh() {
   const silent = instrument === 'kb' || Boolean(steps?.on) || isStringless(parts, instrument); // 組み立て中と、弦の無い楽器は鳴らない
   player.set(parts, silent ? '' : instrument);

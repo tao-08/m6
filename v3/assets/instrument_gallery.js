@@ -195,7 +195,7 @@ async function fillMemo(item) {
 }
 
 /* ----- 演奏する。指板は 3D の下に出す ----- */
-const player = createPlayer({ voice: root.dataset.voice });
+const player = createPlayer({ voice: root.dataset.voice, amps: root.dataset.amps });
 const playBtn = dialog.querySelector('[data-view-play]');
 const playArea = dialog.querySelector('[data-view-board]');
 function setPlaying(on) {
