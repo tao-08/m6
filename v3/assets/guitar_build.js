@@ -667,6 +667,11 @@ function stringed(p, bass, detail = 1) {
         magnet(b, x + Math.cos(angle) * d, y + Math.sin(angle) * d, front + 0.0163, c?.pickupColor ? '#a9adb6' : DARK, detail);
       }
     }
+    if (kind === 'closed') { // 両端の丸い、磁石の見えないカバー（ムスタング）
+      const h = tall / 2 - 0.0001;
+      dig(wide, tall, h, 0.0007);
+      b.add(roundPlate(wide, tall, h, 0.0064, x, y, front + 0.008, angle, 0.0008), c?.pickupColor || '#e6dec3'); // 上の面は front + 0.016
+    }
     if (kind === 'cover' || kind === 'dark') { // 両端の丸いピックアップ。cover は金属のふた
       dig(wide, tall, tall / 2 - 0.0002, 0.0007);
       const h = tall / 2;
@@ -681,8 +686,8 @@ function stringed(p, bass, detail = 1) {
       }
     }
     const side = y <= Math.min(...puList.map((v) => v[1])) ? -1 : 1; // ネジの列は、リアだけブリッジ側
-    if (kind === 'open') { // 黒い枠に、ふたの無い2列のコイル
-      if (noRing) {
+    if (kind === 'open' || kind === 'bare') { // ふたの無い2列のコイル。open は黒い枠、bare は枠の色を選んだときだけ枠
+      if (noRing || (kind === 'bare' && !ringColor)) {
         if (moats) moats.push({ x, y, w: wide * 0.78, h: tall * 0.86, r: 0.003, fill: true, gap: 0.0013 });
         else put(wide * 0.78, tall * 0.86, DARK, 0.012);
         directScrews(x, y);
@@ -699,7 +704,8 @@ function stringed(p, bass, detail = 1) {
     if (kind === 'ring' || kind === 'ringd') { // クリーム色（ringd は黒）の枠に金属のカバー
       if (noRing) { directScrews(x, y); dig(wide * 0.78, tall * 0.84, 0.0055, 0.0009); }
       else pickupRing(b, x, y, wide, tall, front + 0.008, ringColor || (kind === 'ring' ? '#f3e9cc' : DARK), p.screws && detail > 1, metal, opening(wide * 0.78 + 0.0024, tall * 0.84 + 0.0018, 0.0066)); // 穴は、左右のほうがすき間が広い
-      coveredHum(b, x, y, wide * 0.78, tall * 0.84, front + (noRing ? 0.01 : 0.014), metal, side, detail, false, moats && !noRing ? 0.0055 : 0);
+      const low = p.real && p.gtShape === 7; // V は、カバーが枠から約2mm だけ出る（写真）
+      coveredHum(b, x, y, wide * 0.78, tall * 0.84, front + (noRing ? 0.01 : low ? 0.008 : 0.014), metal, side, detail, false, moats && !noRing ? 0.0055 : 0);
     }
     if (kind === 'twin') drawBassPickup(b, { ...p, baPuColor: 0 }, { kind: 'mm', x, y, w: wide + (p.baFive ? 0 : 0.008), h: tall }, { front, metal, detail, xs: fiveAt(y), overGuard, moats }); // StingRay のハム
     if (kind === 'offset') { // 金属のカバー。磁石は、低い弦の3つが上、高い弦の3つが下
@@ -1721,7 +1727,7 @@ function stringed(p, bass, detail = 1) {
 }
 /** 選んだ形とピックガードに、描けるネジがあるか */
 export const hasScrews = (p, bass = false) => screwsOf(p, bass).length > 0 || (!bass && (
-  [p.gtPuF, p.gtPuC, p.gtPuR].some((v) => v > 1) || (GUITARS[p.gtShape].curves?.pickups || []).some((r) => r[5] === 'ring' || r[5] === 'ringd')));
+  [p.gtPuF, p.gtPuC, p.gtPuR].some((v) => v > 1) || (GUITARS[p.gtShape].curves?.pickups || []).some((r) => ['ring', 'ringd', 'bare'].includes(r[5]))));
 /** ヘッドの無い形か */
 export const isHeadless = (shape) => FaceParts.HEADLESS_GT.includes(shape);
 /** f字孔の絵がある形の番号（tests/face_model.test.mjs が FaceParts.F_HOLES と比べる）。pre = 'gt' | 'ba' */
