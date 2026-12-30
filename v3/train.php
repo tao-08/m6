@@ -56,6 +56,11 @@ render_header('電車シミュレーター', 'tools');
         <button type="button" class="train-zoom train-mute" data-act="mute" aria-label="消音" title="消音" aria-pressed="false"><?= icon('volume_up') ?></button>
         <div class="train-start" data-start>
             <div class="train-lines" data-lines role="group" aria-label="路線"></div>
+            <div class="train-range">
+                <select data-from aria-label="出発駅"></select>
+                <?= icon('arrow_forward') ?>
+                <select data-to aria-label="到着駅"></select>
+            </div>
             <div class="train-weather" hidden role="group" aria-label="天気と時間">
                 <button type="button" class="is-on" data-weather="day" aria-label="昼">☀️</button>
                 <button type="button" data-weather="dusk" aria-label="夕方">🌇</button>
