@@ -121,9 +121,9 @@
   const HEADLESS_GT = [20]; // ヘッドの無い gtShape。ヘッドの色・木目・バインディングを選ばせない
   // ピックガードの大小を選べない形。値は「あり」の番号（0 は付けられない）。ほかの番号は「あり」にそろえる。lib/face.php の FACE_GUARD_ONLY と同じ
   const GUARD_ONLY = { gt: { 8: 2, 10: 2, 12: 1, 13: 0, 14: 2, 15: 2, 16: 2, 17: 2, 18: 2, 19: 2, 20: 0 }, ba: { 0: 2, 1: 2, 6: 0 } };
-  // 「なし・小・大」に加えて選べるピックガード（4 と 5）。テレキャスター 4 = カスタム、ドレッドノート 4 = ハミングバード・5 = ダブ、プレシジョンベース 4 = 51年型。
+  // 「なし・小・大」に加えて選べるピックガード（4 と 5）。テレキャスター 4 = カスタム、ジャズマスター 4 = プリセットなし、ドレッドノート 4 = ハミングバード・5 = ダブ、プレシジョンベース 4 = 51年型。
   // ほかの形では「あり」にそろえる。形は guitar_shapes.js の variants、lib/face.php の FACE_GUARD_EXTRA と同じ
-  const GUARD_EXTRA = { gt: { 1: [4], 10: [4, 5] }, ba: { 0: [4] } };
+  const GUARD_EXTRA = { gt: { 1: [4], 3: [4], 10: [4, 5] }, ba: { 0: [4] } };
   const GUARD_LARGE = 2;
   /** その形で選べるピックガードの番号。空なら付けられない */
   const guardsOf = (pre, shape) => {
@@ -134,7 +134,7 @@
   const fitGuard = (pre, shape, guard) => (!guard || guardsOf(pre, shape).includes(guard) ? guard : GUARD_ONLY[pre][shape] ?? GUARD_LARGE);
   // 4 と 5 のピックガードの標準の色（黒、縁のないべっ甲）。ほかは形ごとの色
   const EXTRA_COLORS = { gt: { 1: 1, 10: 15 }, ba: { 0: 1 } };
-  const guardColorOf = (pre, shape, guard) => (GUARD_EXTRA[pre][shape]?.includes(guard) ? EXTRA_COLORS[pre][shape] : SHAPE_DEFAULTS[pre][shape].GuardColor);
+  const guardColorOf = (pre, shape, guard) => (guard > GUARD_LARGE && EXTRA_COLORS[pre][shape]) || SHAPE_DEFAULTS[pre][shape].GuardColor;
   /** 選んだ項目を、ほかの形へも引き継ぐか。4 と 5 のピックガードは形ごとの型なので引き継がない */
   const carries = (key, value) => !(key.endsWith('Guard') && value > GUARD_LARGE);
   /** 色が標準のままで、自分で選んでいないか */

@@ -109,6 +109,7 @@
 .train-weather { display: flex; gap: 8px; }
 .train-weather button { width: 44px; height: 44px; border: 2px solid transparent; border-radius: var(--r-md); background: rgb(255 255 255 / .18); font-size: var(--fs-2xl); cursor: pointer; }
 .train-weather button.is-on { border-color: #fff; background: rgb(255 255 255 / .4); }
+.train-grade button { color: #fff; font-size: var(--fs-md); font-weight: 700; }
 .train-zoom { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: 40px; height: 34px; border: 0; border-radius: var(--r-md); background: rgb(0 0 0 / .55); color: #fff; font-size: var(--fs-xl); cursor: pointer; }
 .train-start { z-index: 2; }
 .train-zoom { z-index: 3; }
