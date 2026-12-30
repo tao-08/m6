@@ -13,6 +13,7 @@ import { roundRect, within } from './guitar_inside.js';
 
 const LIP = 4 * MM; // 壁がこれより薄くなる所は、壁を残さない
 const CORNER = 5 * MM; // 奥の角の丸み
+const DEEP = 18 * MM; // 壁の色が、底の暗さから明るくなるまでの高さ
 
 /**
  * 切り取る形。cuts = 上から見た凸の形の一覧。1つの形は、内側が正になる線 { nx, ny, c, wall 切り口に壁を張るか, top 壁を張る一番上の y } の集まり。
@@ -47,14 +48,14 @@ export function pocketPlan({ half, foot, end, level, outer, bolted }, wood, bolt
     const [nx, ny] = [-(y - py) / long, (x - px) / long];
     return { nx, ny, c: -(nx * px + ny * py), wall: true, top };
   }));
-  return { cuts, ring, floor: within(ring, outer) || ring, level, wood, bolts };
+  return { cuts, ring, floor: within(ring, outer) || ring, level, wood, bolts, half, foot };
 }
 
 /**
  * 胴の面から、切り取る形の中で底より高い所を除く。owned(面の番号の先頭) = 胴の面か。
  * 返り値 { body: 切り口に沿って割った胴の面（userData.gone = 元の面のうち、出さないものの番号）, open: 底と壁 }
  */
-export function cutPocket(geometry, owned, { cuts, ring, floor, level, wood, bolts }) {
+export function cutPocket(geometry, owned, { cuts, ring, floor, level, wood, bolts, half, foot }) {
   const names = Object.keys(geometry.attributes);
   const size = names.map((name) => geometry.attributes[name].itemSize);
   const at = names.indexOf('position');
@@ -131,8 +132,12 @@ export function cutPocket(geometry, owned, { cuts, ring, floor, level, wood, bol
       if ((w[1] - v[1]) * nx - (w[0] - v[0]) * ny > 0) corners.reverse();
       for (const q of corners) {
         spot.push(...q);
-        normal.push(nx, ny, 0);
-        colors.push(tone(q[2] === level ? 0.42 : 0.85));
+        // 角の丸みでは、光り方もなめらかにつなぐ
+        const [dx, dy] = [Math.sign(q[0]) * (half - CORNER) - q[0], foot + CORNER - q[1]];
+        const long = Math.hypot(dx, dy);
+        const round = Math.abs(q[0]) > half - CORNER && dy > 0 && Math.abs(q[0]) < half + 1e-6;
+        normal.push(...(round ? [dx / long, dy / long, 0] : [nx, ny, 0]));
+        colors.push(tone(0.42 + 0.43 * (q[2] - level) / DEEP)); // 面が重なる所でも同じ色になるように、高さだけで決める
       }
     }
     const g = new THREE.BufferGeometry();
