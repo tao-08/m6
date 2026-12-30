@@ -5,6 +5,7 @@
  */
 import * as THREE from './toon/vendor/three.module.js';
 import { WHOLE, camera, clamp, clusters, cord, cues, during, group, lerp, mesh, paint, picker, smooth, sounds, steel, turned } from './instrument_fx_bench.js';
+import { toolSounds } from './instrument_fx_tune_sound.js';
 
 const FIRST = 780; // 1本目を通して巻く
 const NEXT = 330; // 次の1本へ移るまで
@@ -367,18 +368,18 @@ export default {
     const bodyBox = fx.part('body').box;
 
     const noise = sounds(fx);
+    const tool = toolSounds(fx);
     const cue = cues([
       ...starts.flatMap((from, i) => {
         const long = longOf(i);
         return [
           [from, () => noise.rub(long * THROUGH / 1000, 4200, 0.03)],
-          [from + long * THROUGH, () => noise.rub(long * (1 - THROUGH) / 1000, 1500, 0.07)],
-          ...Array.from({ length: i ? 4 : 10 }, (_, n) => [from + long * lerp(THROUGH, 1, n / (i ? 4 : 10)), () => noise.tap(1500 + n * 60, 420, 0.07)]),
+          [from + long * THROUGH, () => tool.wind(long * (1 - THROUGH) / 1000, SPINS[i ? 1 : 0][0])],
         ];
       }),
-      ...(bore ? [pluggedAt, readyAt].map((at) => [at, () => { noise.tap(2300, 75, 0.45); noise.rub(0.12, 160, 0.3); }]) : []),
+      ...(bore ? [pluggedAt, readyAt].map((at) => [at, () => tool.plug()]) : []),
       ...strings.map((_, i) => [tuneAt(i), () => noise.pluck(notes[i][1], { loud: 0.3, seconds: 0.6, from: 0.9, glide: TUNE * 0.6 / 1000 })]),
-      ...strings.map((_, i) => [cutAt(i), () => noise.tap(3900, 900, 0.2)]),
+      ...strings.map((_, i) => [cutAt(i), () => tool.snip()]),
       ...strings.map((_, i) => [crossed(i), () => noise.pluck(notes[i][1], { loud: 0.3, seconds: 3.2 })]),
       [stampAt + STAMP * 0.8, () => noise.tap(320, 85, 0.6)],
     ]);
@@ -558,6 +559,7 @@ export default {
       },
       end() {
         noise.stop();
+        tool.stop();
         cutter.release();
         pegCutter?.release();
         meter.done();
