@@ -3,6 +3,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import { FaceParts, PI } from './face_shapes.js';
 import { METALS } from './guitar_paint.js';
 import { MM } from './guitar_rules.js';
+import { tunerRoom } from './instrument_hardware.js';
 import { clearKnob, knurledKnob, printedKnob, flutedKnob, rimmedKnob, chickenKnob, woodKnob } from './guitar_knob.js';
 
 /* ----- ペグ ----- */
@@ -17,10 +18,14 @@ const PEG_BUTTONS = {
   ba: [null, 'clover', 'bow', 'yKey', 'lollipop'],
 };
 const PEG_COLORS = [null, { metal: true }, { hex: '#f1eee4' }, { hex: '#e6dcaa' }, { hex: '#17171a' }, { hex: '#a4551a' }, { hex: '#2b1a14' }, { hex: METALS[0], finish: 'metal' }, { hex: METALS[1], finish: 'metal' }];
+const ROOM_MIN = 0.75; // これより縮めないと入らない糸巻きは付けられない（TRBX の小さいヘッドに大きい板の形など）
+/** そのヘッドに付けられるペグの番号 */
+export const pegsFor = (pre, head) => PEGS[pre].flatMap((pick, i) => (!pick || tunerRoom(pick.kind, { ...head, pegs: head.pegs.map(([x, y]) => [x, y * (head.headScaleY || 1)]) }) >= ROOM_MIN ? [i] : []));
 /** 選んだペグで、ヘッドの糸巻き（guitar_head_data.js の tuner）を作り直す */
 export function pegOf(p, pre, head) {
   const own = head.tuner;
-  const [peg, button, color] = ['Peg', 'PegButton', 'PegColor'].map((name) => p[pre + name] || 0);
+  const [chosen, button, color] = ['Peg', 'PegButton', 'PegColor'].map((name) => p[pre + name] || 0);
+  const peg = own && chosen && pegsFor(pre, head).includes(chosen) ? chosen : 0;
   if (!own || (!peg && !button && !color)) return own;
   let type = { ...own };
   if (peg) {
@@ -29,7 +34,7 @@ export function pegOf(p, pre, head) {
     const kluson = head.oneSide ? { button: 'oval', post: 'split', row: true } : { button: 'keystone', color: '#e6dcaa' };
     type = { fit: true, tilt: own.tilt, size: own.size, nutSide: head.oneSide && ['sealed', 'lock', 'openLock'].includes(pick.kind), ...(pick.kind === 'kluson' && kluson), ...pick };
   }
-  if (button) type.button = PEG_BUTTONS[pre][button];
+  if (button && type.kind !== 'gearless') type.button = PEG_BUTTONS[pre][button];
   if (color) { const { hex, finish } = PEG_COLORS[color]; Object.assign(type, { color: hex, finish }); }
   return type;
 }

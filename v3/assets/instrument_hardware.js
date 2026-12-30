@@ -34,6 +34,19 @@ const KINDS = {
 /** 隣の糸巻きまでに要る長さ（mm）。選んだ形がヘッドの間隔に入らないときは、この割合で縮める */
 const PITCH = { kluson: 23.8, sealed: 22.3, lock: 22.3, openLock: 22.4, grover: 25, prs: 20.6, gearless: 15, bassOpen: 46, bassSealed: 31, bassLight: 35, bassReso: 38 };
 
+/** 左右に分かれたヘッドで、反対側の糸巻きとの間に要る幅（mm） */
+const ACROSS = { bassOpen: 46, bassSealed: 22, bassLight: 22, bassReso: 33 };
+/** その種類がヘッドに収まる大きさの割合（1 より大きいときは余りがある）。pegs は mm */
+export function tunerRoom(kind, { pegs, oneSide, sides }) {
+  const side = (i) => (oneSide ? 1 : (sides ? sides[i] : pegs[i][0]) < 0 ? -1 : 1);
+  let room = Infinity;
+  pegs.forEach(([x, y], i) => pegs.slice(i + 1).forEach(([u, v], j) => {
+    if (side(i) === side(i + 1 + j)) room = Math.min(room, Math.hypot(x - u, y - v) / (PITCH[kind] || 1));
+    else if (ACROSS[kind] && Math.abs(y - v) < PITCH[kind]) room = Math.min(room, Math.max(Math.abs(x - u) / ACROSS[kind], Math.abs(y - v) / PITCH[kind]));
+  }));
+  return room;
+}
+
 /* ----- つまみ -----
  * line = 輪郭 [[a, t]…]（付け根が a = 0。片側だけ書き、反対側は鏡像）、thick(a) = 厚み、round = 縁の丸み、neck = 付け根の輪 [[半径, a]…] */
 const curve = (d, n) => {
@@ -280,7 +293,7 @@ function lockBack(t, { metal, worm }) {
   const sides = t.fine ? 22 : 10;
   t.turned([[[6.4, 9.2], [6.4, 10]]], [0, 0, 0], BLACK, { sides });
   coin(t, 7.2, 9.9, 13, 30, metal);
-  t.turned([[[7.1, 13], [6.9, 13.3], [6.9, 15.2], [6.4, 16.3], [5.2, 16.9], [0, 17.2]]], [0, 0, 0], metal, { sides });
+  t.turned([[[7.1, 13], [6.9, 13.3], [6.9, 14.6], [6.6, 15.6], [5.9, 16.3], [4.8, 16.75], [3.2, 17.05], [1.6, 17.18], [0, 17.2]]], [0, 0, 0], metal, { sides });
   neck(t, worm, 5, [[4.4, r - 1], [4.1, r + 1.4], [3.4, 17], [3.1, 17.4], [3.1, 18]], metal);
 }
 /** 歯車の見えるロック式（ヒップショットのグリップロック）。真ちゅうの歯車の上に、大きい丸いつまみが載る */
@@ -328,7 +341,7 @@ function gearless(t, { metal }) {
   t.turned([[[6.5, 0], [6.5, 4.2]], [[6.5, 4.2], [5.6, 4.6]]], [0, 0, 0], metal, { sides });
   t.turned([[[6.2, 4.2], [6.7, 4.8], [6.2, 5.4]]], [0, 0, 0], BLACK, { sides });
   coin(t, 7.3, 5.3, 14.6, 30, metal);
-  t.turned([[[7.1, 14.6], [6.6, 15.8], [5, 16.9], [2.6, 17.5], [1.4, 17.6]], [[1.4, 17.6], [1.4, 16.4]]], [0, 0, 0], metal, { sides });
+  t.turned([[[7.1, 14.6], [6.8, 15.4], [6, 16.3], [4.8, 17], [3.2, 17.45], [1.4, 17.6]], [[1.4, 17.6], [1.4, 16.4]]], [0, 0, 0], metal, { sides });
   t.turned([[[1.5, 17], [0, 17]]], [0, 0, 0], BLACK, { sides: 10 });
 }
 /** 軽いベース用（ヒップショットのウルトラライト）。棒を覆う丸い箱と、縁だけ見える歯車。耳は軸の真下。寸法は写真の比率 */
@@ -340,8 +353,9 @@ function bassLight(t, { metal, worm }) {
   t.turned([[[6.4, 7.6], [6.2, 8.3], [5.4, 8.4]]], [0, 0, 0], metal, { sides: t.fine ? 20 : 8 });
   t.screw(0, 0, 8.4, 5.2, metal);
   // 歯車に沿って丸くえぐれた箱
-  const arc = 0.3;
-  const hood = new THREE.Shape().moveTo(11, 3).lineTo(11, worm + 2).quadraticCurveTo(11, worm + 6.6, 6, worm + 6.6).lineTo(-6, worm + 6.6).quadraticCurveTo(-11, worm + 6.6, -11, worm + 2).lineTo(-11, 3).lineTo(-Math.cos(arc) * 10.2, 3).absarc(0, 0, 10.2, PI - arc, arc, true);
+  const arc = 0.52;
+  const low = Math.sin(arc) * 10.2;
+  const hood = new THREE.Shape().moveTo(11, low).lineTo(11, worm + 2).quadraticCurveTo(11, worm + 6.6, 6, worm + 6.6).lineTo(-6, worm + 6.6).quadraticCurveTo(-11, worm + 6.6, -11, worm + 2).lineTo(-11, low).lineTo(-Math.cos(arc) * 10.2, low).absarc(0, 0, 10.2, PI - arc, arc, true);
   t.plate(hood, 0, 12.2, metal, 1.8, t.fine ? 8 : 4);
   t.turned([[[3.6, 0], [0, 0]]], [-11.05, worm, 6.4], BLACK, { axis: 'a', sides: t.fine ? 14 : 6 });
   neck(t, worm, 6.4, [[4.8, 10], [4.5, 12.4], [3.7, 15], [3.7, 16]], metal);
@@ -430,9 +444,7 @@ function front(t, { post, collar, metal, string, gauge, coilHex, turns = gauge >
  */
 export function drawTuners(b, type, { pegs, outline, oneSide, sides, k: unit, back, face, string, gauge = 0.6, metal, detail, coil }) {
   const kind = KINDS[type.kind];
-  const beside = (p, q) => (oneSide ? q !== p : (q !== p && q[0] * p[0] > 0));
-  const gap = Math.min(...pegs.flatMap((p) => pegs.filter((q) => beside(p, q)).map((q) => Math.hypot(p[0] - q[0], p[1] - q[1])))) / unit;
-  const k = unit * (type.size || 1) * (type.fit && PITCH[type.kind] ? Math.min(1, gap / PITCH[type.kind] / (type.size || 1)) : 1);
+  const k = unit * (type.fit ? Math.min(type.size || 1, tunerRoom(type.kind, { pegs: pegs.map((p) => p.map((v) => v / unit)), oneSide, sides })) : type.size || 1);
   const [first, last] = [pegs[0], pegs.at(-1)];
   const line = Math.hypot(last[0] - first[0], last[1] - first[1]);
   const rowOf = (x) => (oneSide ? pegs : type.row ? pegs.filter((p) => p[0] * x > 0) : []).map((p) => p[1]); // 同じ側に並ぶ糸巻き

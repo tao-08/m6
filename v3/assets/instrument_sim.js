@@ -10,6 +10,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
 import { NECK_KIND, NECK_KINDS, BOARD_KINDS, woodCuts } from './guitar_rules.js';
+import { hasPegButton } from './guitar_choice.js';
 import { buildInstrument } from './instrument_build.js';
 import { createStickers, SIZE } from './instrument_stickers.js';
 import {
@@ -17,6 +18,7 @@ import {
   METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
   BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES, SHAPE_FAMILIES, familyOf, stringPairOf, versionsOf,
   instrumentColorSwatches, instrumentColorOrder, STANDARD_BRIDGES,
+  PEG_NAMES, PEG_BUTTON_NAMES, PEG_COLOR_NAMES, PEG_COLOR_SWATCHES, KNOB_NAMES, KNOB_ORDER, KNOB_COLOR_NAMES, KNOB_COLOR_SWATCHES, TIP_NAMES, TIP_SWATCHES,
 } from './face_instrument_meta.js';
 
 const FaceParts = window.FaceParts;
@@ -336,6 +338,9 @@ const THUMB_KEYS = {
   Guard: ['Color', 'GuardColor', 'Metal'],
   Arm: ['Color', 'Guard', 'GuardColor', 'Metal', 'Tail'],
   Bind: ['Color', 'Grain', 'GrainDepth', 'GrainBody'],
+  Peg: ['Metal', 'PegButton', 'PegColor'],
+  PegButton: ['Metal', 'Peg', 'PegColor'],
+  Knob: ['Color', 'Metal', 'KnobColor'],
   Pu: ['Color', 'Guard', 'GuardColor', 'Metal', 'PuColor', 'PuRing'],
 };
 
@@ -357,12 +362,12 @@ function optionThumb(key, val, focus) {
 function closeup(kind, p, [spot, width, at = 0, turn = 0]) {
   if (!renderer) return null;
   // 細かさは写す所で変える（ブリッジの部品は 3 でないと描かれない。全身と指板は粗くてよく、速い）
-  const obj = buildInstrument(kind, { ...p, real: true, screws: true }, { bridge: 3, pickups: 2, edge: 2, head: 2 }[spot] || 1);
+  const obj = buildInstrument(kind, { ...p, real: true, screws: true }, { bridge: 3, knob: 3, peg: 3, pickups: 2, edge: 2, head: 2 }[spot] || 1);
   realLook.dress(obj);
   const mesh = obj.children[0];
   const { spots } = mesh.userData;
-  const y = spot === 'pickups' ? spots.pickups[at] : spot === 'edge' ? spots.edge.y : spots[spot] + at;
-  const center = obj.position.clone().add(mesh.position).add(new THREE.Vector3(spot === 'edge' ? spots.edge.x : 0, y, 0));
+  const point = spot === 'pickups' ? { y: spots.pickups[at] } : typeof spots[spot] === 'number' ? { y: spots[spot] + at } : spots[spot]; // 高さだけの所と、横の位置もある所
+  const center = obj.position.clone().add(mesh.position).add(new THREE.Vector3(point.x || 0, point.y, 0));
   const half = width / 2;
   const camera = new THREE.OrthographicCamera(-half, half, half, -half, 0.05, 5);
   const deep = turn ? 0.025 : 0; // 回して写すときは、ネックの奥行きを中心にする
@@ -486,6 +491,10 @@ function randomize() {
     [`${pre}BodyFinish`]: Math.random() < 0.25 ? pick(`${pre}BodyFinish`) : 0,
     [`${pre}NeckFinish`]: Math.random() < 0.25 ? pick(`${pre}NeckFinish`) : 0,
     [`${pre}Line`]: pick(`${pre}Line`),
+    ...Object.fromEntries(['Peg', 'PegButton', 'PegColor', 'Knob', 'KnobColor', 'Tip'].map((name) => { // 「なし」はおまかせでは選ばない
+      const value = Math.random() < 0.25 ? pick(pre + name) : 0;
+      return [pre + name, value === { Knob: FaceParts.KNOB_NONE, Tip: FaceParts.TIP_NONE }[name] ? 0 : value];
+    })),
     [`${pre}FHole`]: pick(`${pre}FHole`),
   };
   if (pre === 'gt') {
@@ -1204,6 +1213,37 @@ function modelGuardGroup([full]) {
   return optionGroup('ピックガード', 'gtGuard', { 0: 'なし', [lastGuard]: 'あり' }, ['body', 0.48], [0, lastGuard], parts.gtGuard, (i) => (i ? pickGuardModel(i) : setParts({ gtGuard: i })), standardOf('gtGuard') ? lastGuard : 0);
 }
 
+/* ----- 付け替えられる部品。組み立ての画面からも1つずつ呼ぶ ----- */
+/** 今の楽器に付けられるものと、標準の色（guitar_build.js の choices） */
+const choicesNow = () => currentObj?.children[0].userData.choices || { pegs: [] };
+function pegGroups(pre) {
+  const { pegs, button } = choicesNow();
+  if (!pegs.length) return [];
+  const [peg, shape] = [`${pre}Peg`, `${pre}PegButton`];
+  const back = ['peg', 0.09, 0, Math.PI + 0.5]; // 裏から斜めに写す
+  const chosen = pegs.includes(parts[peg]) ? parts[peg] : 0; // ほかの形から引き継いで、このヘッドに付かないものは標準になっている
+  const metal = METALS[parts[`${pre}Metal`]][0];
+  return [
+    optionGroup('ペグ', peg, PEG_NAMES[pre], back, pegs, chosen),
+    ...(hasPegButton({ [peg]: chosen }, pre) ? [
+      optionGroup('ペグのつまみ', shape, PEG_BUTTON_NAMES[pre], back),
+      swatchGroup('ペグのつまみの色', `${pre}PegColor`, [button, metal, ...PEG_COLOR_SWATCHES], PEG_COLOR_NAMES),
+    ] : []),
+  ];
+}
+function knobGroups(pre) {
+  const { knob, paintKnob } = choicesNow();
+  if (!knob) return [];
+  return [
+    optionGroup('ノブ', `${pre}Knob`, KNOB_NAMES, ['knob', 0.05, 0, 0.7], KNOB_ORDER),
+    ...(paintKnob ? [swatchGroup('ノブの色', `${pre}KnobColor`, [knob, ...KNOB_COLOR_SWATCHES], KNOB_COLOR_NAMES)] : []),
+  ];
+}
+function tipGroups(pre) {
+  const { tip } = choicesNow();
+  return tip ? [swatchGroup('スイッチの先', `${pre}Tip`, [tip, ...TIP_SWATCHES], TIP_NAMES)] : [];
+}
+
 function partSections(pre) {
   const toggles = [
     ['Line', 'ライン'],
@@ -1221,6 +1261,9 @@ function partSections(pre) {
       swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),
     ]),
     swatchGroup('パーツの色', `${pre}Metal`, METALS.map((m) => m[0]), METALS.map((m) => m[1])),
+    ...pegGroups(pre),
+    ...knobGroups(pre),
+    ...tipGroups(pre),
     el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: '仕上げ・装備' }), el('div', { class: 'isim-toggles' }, ...toggles)),
   ];
 }

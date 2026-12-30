@@ -24,7 +24,7 @@ const KNURLS = {
   barrel: { r: 9.5, tall: 17, band: [0.03, 0.86], dome: 0, cells: [64, 11] }, // テレキャスター
   drum: { r: 10, tall: 16, band: [0.05, 0.86], dome: 0, cells: [88, 10] }, // レブスター。細かい刻みと、みがいた平らな上の面
   ray: { r: 9, tall: 17, band: [0.2, 0.8], dome: 0.8, cells: [40, 6] }, // スティングレイ。上下に刻みの無い帯
-  abalone: { r: 9.5, tall: 16, band: [0.03, 0.8], dome: 0.6, cells: [56, 9], shell: 7.9 }, // 上に貝をはめたもの。shell = 貝の半径
+  abalone: { r: 9.5, tall: 16, band: [0.03, 0.8], dome: 0.6, cells: [72, 10], shell: 7.9 }, // 上に貝をはめたもの。shell = 貝の半径
   domeBass: { r: 8.4, tall: 15, band: [0.03, 0.72], dome: 2.6, cells: [48, 6] }, // 面の数の残りが少ない TRBX 用
   domeLight: { r: 9, tall: 16, band: [0.03, 0.72], dome: 2.8, cells: [36, 5], sides: 18 }, // 同じく、パシフィカ用
 };
@@ -216,7 +216,8 @@ export function chickenKnob(b, { hex, ...at }) {
   put(lathed([[9.8, 0], [9.8, 1.4], [9.5, 4], [8.6, 7.6], [7.2, 9.8], [6.6, 10.4]], 30), hex, finish);
   put(lathed([[6.6, 10.4], [0, 10.6]], 30), hex, finish);
   // ひれ。[先への長さ, 高さ] の輪郭を、上から見て先細りの板にする。+y が指す向き
-  const line = [[-11.4, 0], [-11.8, 9], [-10.6, 14.6], [-7, 16.4], [0, 15.2], [7, 12.6], [13, 8.4], [17.4, 3.2], [18.6, 0]];
+  const ridge = new THREE.CatmullRomCurve3([[-11, 15.4], [-7, 16.4], [0, 15.2], [7, 12.4], [13, 8.2], [17.4, 3]].map(([v, h]) => V(v, h, 0)), false, 'centripetal').getPoints(18).map(({ x, y }) => [x, y]);
+  const line = [[-11.8, 0], [-11.8, 14.2], ...ridge, [18.6, 0]];
   const half = (v) => (v < 0 ? 3.2 : 3.2 - 2.4 * (v / 18.6) ** 0.9); // 厚みの半分
   const list = [];
   const tri = (...points) => { for (const [u, v, w] of points) list.push(u * MM, v * MM, w * MM); };
@@ -236,7 +237,7 @@ export function chickenKnob(b, { hex, ...at }) {
   put(g, hex, finish);
   const pale = new THREE.Color(hex).convertLinearToSRGB();
   const mark = pale.r + pale.g + pale.b > 1.6 ? '#1c1b1f' : '#f4f2ee';
-  const slope = line.slice(5, 8).map(([v, h]) => [v, h + 0.12]);
+  const slope = ridge.filter(([v]) => v > 7.5).map(([v, h]) => [v + 0.05, h + 0.12]);
   for (let i = 0; i < slope.length - 1; i++) { // 先の白い線
     const [[v0, h0], [v1, h1]] = [slope[i], slope[i + 1]];
     const m = new THREE.BufferGeometry();

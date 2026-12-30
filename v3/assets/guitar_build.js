@@ -28,7 +28,7 @@ import { rickBassPickup } from './guitar_rick_bass.js';
 import { rickTail, rickSwap, stopTail } from './guitar_tail.js';
 import { TAIL, tailParts, throughHoles, backFerrules } from './guitar_tail_parts.js';
 import { mustangVibrato, bigsbyShaft, bigsbySidePlate, SIDE_PLATE, bigsbyCap, bigsby, BIGSBY_SHAFT_Z, maestro, drawBentArm, ARM_PATH_PLATE, ARM_PATH } from './guitar_vibrato.js';
-import { chosenKnob, tipOf, pegOf } from './guitar_choice.js';
+import { chosenKnob, tipOf, pegOf, pegsFor, paintsKnob } from './guitar_choice.js';
 import { slideSwitch, rollerWheel } from './instrument_hardware.js';
 import { GUARD_RIM, GLUED_GUARDS } from './guitar_rules.js';
 
@@ -1533,11 +1533,20 @@ function stringed(p, bass, detail = 1) {
   const widest = poly.reduce((best, v) => (v[0] > best[0] ? v : best));
   const knobSpot = knobs.length ? knobs.reduce((best, k) => (k[1] > best[1] ? k : best)) : null; // いちばんネックに近いノブ
   const pegRow = own?.pegs;
-  const pegSpot = pegRow && !isHeadless(p.gtShape) ? { x: 0, y: top - pegRow[Math.floor(pegRow.length / 2)][1] * width / own.nut[2] * (own.headScaleY || 1) } : null;
-  const at = (spot) => (spot ? { x: spot.x * scale, y: spot.y * scale } : null);
-  const spots = { knob: at(knobSpot && { x: knobSpot[0], y: knobSpot[1] }), tip: at(tipSpot), peg: at(pegSpot), edge: { x: (widest[0] - 0.006) * scale, y: widest[1] * scale }, bridge: bridge * scale, head: (top + 0.11) * scale, neck: (top - (real ? span : length / fretAt(body.curves?.frets || 22)) * fretAt(6.5)) * scale, body: (lowest[1] + base) / 2 * scale,
+  const pegSpot = pegRow && !isHeadless(p.gtShape) ? { x: 0, y: top - pegRow.reduce((sum, q) => sum + q[1], 0) / pegRow.length * width / own.nut[2] * (own.headScaleY || 1) } : null;
+  const spotAt = (spot) => (spot ? { x: spot.x * scale, y: spot.y * scale } : null);
+  const spots = { knob: spotAt(knobSpot && { x: knobSpot[0], y: knobSpot[1] }), tip: spotAt(tipSpot), peg: spotAt(pegSpot), edge: { x: (widest[0] - 0.006) * scale, y: widest[1] * scale }, bridge: bridge * scale, head: (top + 0.11) * scale, neck: (top - (real ? span : length / fretAt(body.curves?.frets || 22)) * fretAt(6.5)) * scale, body: (lowest[1] + base) / 2 * scale,
     pickups: slotY.map((y, i) => (places?.[i]?.y ?? y ?? (slotY[0] + slotY.at(-1)) / 2) * scale) };
-  m.userData = { grip: (top - length * 0.42) * scale, strum: bridge + 0.065, front: front + 0.024, back: depth / 2 + thick, spots };
+  // 楽器シミュレーターの「パーツ」の欄が使う。付けられるペグの番号と、それぞれの標準の色。knob と tip は、部品の無い形では null
+  const firstTip = p.real && tipSpot ? (c.toggles?.[0] || c.toggle || { color: c.tips?.[0][2] }) : null;
+  const choices = {
+    pegs: pegSpot && own.tuner ? pegsFor(pre, own) : [],
+    button: own?.tuner?.color || metal,
+    knob: knobSpot && (c?.knobClear ? '#141212' : c?.knurl ? metal : c?.knobKind?.hex || c?.knobColor || metal),
+    paintKnob: paintsKnob(p, pre, c),
+    tip: firstTip && (firstTip.tip === 'metal' ? metal : firstTip.color || metal),
+  };
+  m.userData = { choices, grip: (top - length * 0.42) * scale, strum: bridge + 0.065, front: front + 0.024, back: depth / 2 + thick, spots };
   return m;
 }
 /** 選んだ形とピックガードに、描けるネジがあるか */

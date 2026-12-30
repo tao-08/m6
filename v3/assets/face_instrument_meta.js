@@ -38,6 +38,23 @@ export const STANDARD_BRIDGES = {
   7: [0, 15, 10, 2], 8: [0, 2], 9: [9, 11, 2, 3], 11: [0, 6, 12, 1], 12: [1, 8, 0], 13: [2, 0, 3], 14: [7, 0, 5], 15: [2, 0, 3],
   16: [0, 12], 17: [0, 12], 18: [0], 19: [0], 20: [0], 21: [6, 0], 22: [6, 0], 23: [1, 8, 0], 24: [1, 8, 0],
 };
+/* 付け替えられる部品の名前と見本。番号は face_parts.js の Peg・PegButton・PegColor・Knob・KnobColor・Tip。見本の先頭（標準）は、その楽器の色を画面の側で足す */
+export const PEG_NAMES = {
+  gt: ['標準', 'クルーソン', '密閉', 'グローバー', 'PRS', 'ロック式', 'ロック式オープンギア', 'オープンバック', 'ギアレス'],
+  ba: ['標準', 'オープンギア', '密閉', '軽量', '軽量オープンギア'],
+};
+export const PEG_BUTTON_NAMES = {
+  gt: ['標準', '楕円', 'キーストーン', '半月', 'インペリアル', '八角', '台形', 'バタービーン'],
+  ba: ['標準', 'クローバー', 'ウイング', 'Y型', '丸'],
+};
+export const PEG_COLOR_NAMES = ['標準', 'パーツの色', '白', 'アイボリー', '黒', '琥珀', 'エボニー', '銀', '金'];
+export const PEG_COLOR_SWATCHES = ['#f1eee4', '#e6dcaa', '#17171a', '#a4551a', '#2b1a14', '#c3c8d2', '#d2ab4c']; // 「白」から
+export const KNOB_NAMES = ['標準', 'なし', 'ストラト', 'ウィッチハット', 'トップハット', 'トップハット・金属トップ', 'スピード', '透明スピード', 'ジャズベース', 'ドーム', 'フラット', 'アバロン', '木', 'チキンヘッド'];
+export const KNOB_ORDER = [0, 1, 2, 3, 8, 4, 5, 6, 7, 10, 9, 11, 12, 13]; // 樹脂、金属、変わった形の順
+export const KNOB_COLOR_NAMES = ['標準', '黒', '白', 'アイボリー', '金', '銀', '琥珀', '赤', '茶', '青', 'ミント'];
+export const KNOB_COLOR_SWATCHES = ['#141212', '#f2f0e8', '#eedfb6', '#d2ab4c', '#c3c8d2', '#b8641c', '#a8171d', '#4a2618', '#2f5fae', '#c9e0cd'];
+export const TIP_NAMES = ['標準', 'なし', '黒', '白', 'アイボリー', '琥珀', '赤', '銀', '金'];
+export const TIP_SWATCHES = ['linear-gradient(45deg, #fff 45%, #d13f3c 45% 55%, #fff 55%)', '#141216', '#f4f2ee', '#eedfb6', '#b8641c', '#a8171d', '#c3c8d2', '#d2ab4c'];
 export const GUARD_SHAPE_NAMES = ['なし', '小', '大'];
 export const NECK_SWATCHES = ['#d9ae72', '#4f332a', '#ebd2a7', '#5a4a42', '#a8703f', '#dca366', '#965a2e', '#7c5233', '#241d1b']; // FaceParts.BOARD_COLORS と同じ
 export const NECK_NAMES = ['明るい木', '濃い木', '薄い木', 'グレーブラウン', 'ローステッドメイプル', 'ライトナチュラル', 'ダークナチュラル', 'パーフェロー', 'エボニー'];
