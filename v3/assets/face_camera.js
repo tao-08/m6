@@ -9,6 +9,7 @@ const FaceParts = window.FaceParts;
 const Rooms = window.FaceRooms;
 const Photo = window.FacePhoto;
 const CALL_MAX = 6;
+const PARTS = { vo: 'ボーカル', gt: 'ギター', ba: 'ベース', key: 'キーボード', dr: 'ドラム' };
 const FRAME_NAMES = { none: '枠なし', white: '白', black: '黒', film: 'フィルム', ticket: 'チケット' };
 
 export function createCamera({ app, el, icon, api, stage, world, givePicture, nameOf, memberNames, view, index, room, secret, back, onClose }) {
@@ -206,6 +207,7 @@ export function createCamera({ app, el, icon, api, stage, world, givePicture, na
     return { play: fallback, sing: fallback === 'vo' };
   }
   function showList() {
+    search.hidden = false;
     const q = search.value.trim().toLowerCase();
     const hit = people.filter((p) => !q || [p.name, ...p.nicks.values()].some((t) => t.toLowerCase().includes(q)));
     // 呼んでいる人を先に出す
@@ -215,7 +217,7 @@ export function createCamera({ app, el, icon, api, stage, world, givePicture, na
       const nick = person.nicks.get(Rooms.versionOf(person.ids, index().date, person.key));
       return el('li', {}, el('button', {
         type: 'button', class: 'face-call__item', 'aria-pressed': String(!!actor),
-        on: { click: () => (actor ? send(actor) : call(person)) },
+        on: { click: () => (actor ? send(actor) : pick(person)) },
       }, el('span', { text: person.name }), nick ? el('small', { text: nick }) : null, el('span', { class: 'face-call__mark', text: actor ? '帰す' : '呼ぶ' })));
     }));
   }
@@ -229,9 +231,22 @@ export function createCamera({ app, el, icon, api, stage, world, givePicture, na
       flashToast(e.message);
     }
   }
-  async function call(person) {
+  /** スタジオとライブは、呼ぶ前に楽器を選ぶ */
+  function pick(person) {
+    const usual = instrumentFor(person);
+    if (!usual) { call(person, null); return; }
+    search.hidden = true;
+    list.replaceChildren(...Object.entries(PARTS).map(([play, label]) => el('li', {}, el('button', {
+      type: 'button', class: 'face-call__item', 'aria-pressed': String(play === usual.play),
+      on: { click: () => call(person, { play, sing: play === 'vo' || (play === usual.play && usual.sing) }) },
+    }, el('span', { text: label })))));
+    list.querySelector('[aria-pressed="true"]')?.focus();
+  }
+  async function call(person, playInfo) {
     if (busy) return;
-    if (view().calls.length >= CALL_MAX) { flashToast(`呼べるのは${CALL_MAX}人までです`); return; }
+    // 入れ替わりで帰る人がいれば、上限でも呼べる
+    const leaving = playInfo ? view().replaced(playInfo).filter((a) => view().calls.includes(a)).length : 0;
+    if (view().calls.length - leaving >= CALL_MAX) { flashToast(`呼べるのは${CALL_MAX}人までです`); return; }
     busy = true;
     try {
       const id = Rooms.versionOf(person.ids, index().date, person.key);
@@ -240,7 +255,7 @@ export function createCamera({ app, el, icon, api, stage, world, givePicture, na
       const parts = FaceParts.normalize(face.parts);
       const entry = { face, parts, like: 0 };
       dialog.close();
-      const actor = view().call(entry, (e) => keyOf(e.face) === person.key, stage.still, instrumentFor(person));
+      const actor = view().call(entry, (e) => keyOf(e.face) === person.key, stage.still, playInfo);
       if (!actor) { flashToast('立てる場所がありません'); return; }
       await actor.person.ready;
       if (!stage.running) stage.render();

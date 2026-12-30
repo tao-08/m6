@@ -27,6 +27,8 @@ const TrainSim = (() => {
       checks: [],            // 指差し喚呼をする信号の位置（今は使わない。位置を入れてボタンを出せば戻る）
       horns: [900, 2850],    // 警笛を鳴らす位置
       meets: [1250],         // 対向の電車が現れる位置（眺めだけ）
+      // ほかの線路の電車（眺めだけ）。[色, 線路, 現れる位置, 手前の端の最初の位置, 秒速（向かってくるのは負）, 駅に停まっている秒]
+      trains: [['yellow', 'e', 560, 705, 15, 3], ['yellow', 'w', 1330, 1800, -15, 0], ['yellow', 'e', 2060, 2300, 14, 9]],
     }, {
       from: '四ツ谷',
       to: '御茶ノ水',
@@ -40,6 +42,35 @@ const TrainSim = (() => {
       checks: [],
       horns: [4260, 6780],
       meets: [4880, 6150],
+      trains: [['yellow', 'e', 4060, 4320, 14, 6], ['yellow', 'w', 5180, 5511, -14, 22], ['yellow', 'w', 6560, 7040, -14, 0], ['yellow', 'e', 7180, 7628, 12, 34]],
+    }, {
+      from: '御茶ノ水',
+      to: '神田',
+      start: 7820,
+      stop: 9020,
+      seconds: 115,
+      limits: [[7820, 45], [8060, 60], [8330, 50], [8560, 65], [8760, 50]],
+      passing: [],
+      tunnel: [7956, 7994],
+      pass: [[8650, 60]],
+      checks: [],
+      horns: [8700],
+      meets: [8120],
+      trains: [['green', 'y2', 8480, 9300, -13, 0], ['blue', 'k1', 8640, 8850, 16, 45]],
+    }, {
+      from: '神田',
+      to: '東京',
+      start: 9020,
+      stop: 10250,           // 1 番線。車止めの約 46m 手前
+      seconds: 110,
+      limits: [[9020, 60], [9120, 80], [9700, 60], [9920, 40]],
+      passing: [],
+      tunnel: null,
+      pass: [[9500, 70]],
+      checks: [],
+      horns: [9860],
+      meets: [9200],
+      trains: [['blue', 'k1', 9021, 8850, 15, 4], ['green', 'y2', 9330, 10040, -13, 0], ['orange', 't2', 9600, 10042, -9, 600]],
     }],
   }];
   const LINE = LINES[0].legs[0];
@@ -153,9 +184,11 @@ if (typeof document !== 'undefined') (() => {
   let canvas = $('[data-view]');
   const lever = $('[data-lever]');
   let line = LINES[0]; // 選んでいる路線
+  let first = 0;       // 選んだ範囲の、最初の区間
+  let final = line.legs.length - 1; // 〃 最後の区間
   let leg = 0;         // 走っている区間
   let shown = 0;       // 眺めが持っている区間
-  let done = [];       // 走り終えた区間の結果
+  let done = [];       // 走り終えた区間の結果（先頭が first の区間）
   let state = create(0, line.legs[0]);
   let running = false;
   let last = 0;
@@ -291,6 +324,7 @@ if (typeof document !== 'undefined') (() => {
       if (l === line) return;
       line = l;
       marks();
+      stations();
       reset();
       load();
     });
@@ -300,6 +334,32 @@ if (typeof document !== 'undefined') (() => {
     b.classList.toggle('is-on', LINES[i] === line);
     b.setAttribute('aria-pressed', LINES[i] === line);
   });
+
+  /** 出発駅と到着駅。値は区間の番号（出発駅はその区間の from、到着駅は to） */
+  const [boardAt, leaveAt] = [$('[data-from]'), $('[data-to]')];
+  function stations() {
+    first = 0;
+    final = line.legs.length - 1;
+    [[boardAt, 'from', first], [leaveAt, 'to', final]].forEach(([select, key, value]) => {
+      select.replaceChildren(...line.legs.map((l, i) => { const o = document.createElement('option'); o.value = i; o.textContent = l[key]; return o; }));
+      select.value = value;
+    });
+    [boardAt, leaveAt].forEach((select) => select.dispatchEvent(new Event('change', { bubbles: true }))); // プルダウンの表示（app_form.js）も合わせる
+  }
+  /** 出発駅より手前の駅は、到着駅に選べない */
+  function reach() {
+    line.legs.forEach((l, i) => { leaveAt.options[i].disabled = i < first; });
+  }
+  boardAt.addEventListener('change', () => {
+    first = Number(boardAt.value);
+    reach();
+    if (final < first) {
+      leaveAt.value = first;
+      leaveAt.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    place(first);
+  });
+  leaveAt.addEventListener('change', () => { final = Number(leaveAt.value); });
 
   const sum = (key) => done.reduce((n, r) => n + r[key], 0);
 
@@ -451,8 +511,8 @@ if (typeof document !== 'undefined') (() => {
     state = create(door, line.legs[n]);
     if (at !== null) state.pos = at;
     // 出発は定刻。遅れて着いたときは、客扱いを済ませてから
-    base = line.legs.slice(0, n).reduce((sec, l, i) => sec + Math.max(l.seconds + DWELL, done[i].at + REST), 10 * 3600);
-    if (n > 0) state.life = Math.max(50, done[n - 1].life);
+    base = line.legs.slice(first, n).reduce((sec, l, i) => sec + Math.max(l.seconds + DWELL, done[i].at + REST), 10 * 3600);
+    if (n > first) state.life = Math.max(50, done[n - first - 1].life);
     $('[data-station]').textContent = state.line.to;
     $('[data-due]').textContent = clock(state.line.seconds);
     lean = 0;
@@ -493,7 +553,7 @@ if (typeof document !== 'undefined') (() => {
     r.life = state.life;
     r.at = state.t;
     if (just) pop({ text: Math.abs(r.error) <= 0.05 ? '神停車！！' : 'ぴったり！', pts: 0 });
-    if (!r.overrun && leg < line.legs.length - 1) { // 途中の駅。停まったまま客扱いをして、続けて走る
+    if (!r.overrun && leg < final) { // 途中の駅。停まったまま客扱いをして、続けて走る
       done.push(r);
       const next = leg + 1;
       const early = line.legs[leg].seconds + DWELL - r.at;
@@ -508,7 +568,7 @@ if (typeof document !== 'undefined') (() => {
     await gameEnd.finish(r.dropped ? '運転打ち切り' : r.overrun ? '通過' : Math.abs(r.error) <= 0.05 ? '神停車' : just ? 'ぴったり' : '到着');
     if (state.done !== r) return;
     done.push(r);
-    const rows = done.flatMap((d, i) => [[line.legs[i].to, d.dropped ? '打ち切り' : d.overrun ? '通過' : gapText(d)], ['', d.overrun ? '' : lateText(d)]]).filter(([k, v]) => k || v);
+    const rows = done.flatMap((d, i) => [[line.legs[first + i].to, d.dropped ? '打ち切り' : d.overrun ? '通過' : gapText(d)], ['', d.overrun ? '' : lateText(d)]]).filter(([k, v]) => k || v);
     const shocks = done.filter((d) => d.shock).length;
     if (shocks) rows.push(['衝撃', `${shocks}回`]);
     if (done.some((d) => d.eb)) rows.push(['非常ブレーキ', '使用']);
@@ -525,10 +585,10 @@ if (typeof document !== 'undefined') (() => {
       return [dt, dd];
     }));
     // 途中の駅より先で失敗したら、その駅からやり直せる
-    $('[data-act=resume]').hidden = !(r.overrun && leg > 0);
+    $('[data-act=resume]').hidden = !(r.overrun && leg > first);
     $('[data-act=resume]').textContent = `${state.line.from}から`;
     $('[data-result]').hidden = false;
-    const each = r.overrun ? 0 : total / line.legs.length;
+    const each = r.overrun ? 0 : total / (final - first + 1);
     gameEnd.result(each >= 800 ? 'win' : each >= 500 ? 'draw' : 'lose', `${total}点`);
     $('[data-result]').scrollIntoView({ block: 'nearest' });
   }
@@ -546,12 +606,12 @@ if (typeof document !== 'undefined') (() => {
   function reset() {
     clear();
     done = [];
-    place(0);
+    place(first);
     $('[data-start]').hidden = false;
   }
 
   $('[data-act=start]').addEventListener('click', () => {
-    place(0, 2.5);
+    place(first, 2.5);
     $('[data-start]').hidden = true;
     run();
   });
@@ -565,6 +625,7 @@ if (typeof document !== 'undefined') (() => {
   $('[data-act=again]').addEventListener('click', () => { reset(); app.scrollIntoView({ block: 'start' }); });
   new ResizeObserver(resize).observe(stage);
   marks();
+  stations();
   reset();
   load();
 })();

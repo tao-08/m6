@@ -11,8 +11,8 @@ const TrainCue = (() => {
   const RAIL = 25;   // レールの継ぎ目の間隔（m）
   const NEXT = 120;  // 駅を出てから、次の駅を告げるまで（m）
   const SOON = 500;  // まもなく、を告げる手前の距離（m）
-  // 線路の上にかかる橋など。眺め（train_view3d.js・train_view3d_east.js の COVERS）と同じ位置
-  const COVERS = [[2292, 2508], [3434, 3458], [3494, 3506], [3546, 3568], [4376, 4404], [5584, 5684], [7557, 7584]];
+  // 線路の上にかかる橋など。眺め（train_view3d.js・_east.js・_tokyo.js の COVERS）と同じ位置
+  const COVERS = [[2292, 2508], [3434, 3458], [3494, 3506], [3546, 3568], [4376, 4404], [5584, 5684], [7557, 7584], [9399, 9417]];
 
   const covered = (line, pos) => [line.tunnel, ...COVERS].some((c) => c && pos >= c[0] && pos <= c[1]);
 
