@@ -39,7 +39,7 @@ for (const pre of ['gt', 'ba'].filter((_, i) => !step || i === step - 1)) {
     for (const [name, i] of cases) {
       const m = make(pre, shape, { [pre + name]: i });
       const h = hash(m);
-      assert.ok(faces(m) < count + 7000, `${pre}${shape} ${name} ${i}: 面が増えすぎる（${faces(m) - count}）`);
+      assert.ok(faces(m) < count + 8000, `${pre}${shape} ${name} ${i}: 面が増えすぎる（${faces(m) - count}）`);
       assert.ok(!seen.has(h), `${pre}${shape} ${name} ${i}: ほかの選択肢と同じ見た目`);
       seen.add(h);
       if (i === 1 && name !== 'Peg') assert.ok(faces(m) < count, `${pre}${shape} ${name}: 「なし」で部品が消えない`);

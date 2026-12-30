@@ -73,7 +73,7 @@ export function chosenKnob(b, p, pre, c, { n, x, y, z, metal, detail }) {
     return true;
   }
   const at = { x, y, z, lefty: p.lefty, turn: [0.12, -0.2, 0.3, -0.06, 0.2][n % 5] };
-  if (pick.clear) { clearKnob(b, { x, y, z, r: 0.016, lefty: p.lefty }); return true; }
+  if (pick.clear) { clearKnob(b, { ...at, r: 0.016, paint: metal === METALS[1] ? 'gold' : 'black' }); return true; }
   if (pick.knurl) { knurledKnob(b, { kind: pick.knurl, x, y, z, color: colour?.hex || metal, detail }); return true; }
   if (pick.chicken) { chickenKnob(b, { ...at, hex }); return true; }
   if (pick.wood) { woodKnob(b, { ...at, hex }); return true; }
