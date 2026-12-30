@@ -48,7 +48,7 @@ function studio(light = brightness) {
  * ベースの巻き弦。細い線を隙間なく巻いた溝を、弦に沿って並べる。離れて溝が画面の点より細くなると、溝をならした明るさに切り替える。
  * どの距離でも、中央が光って縁が暗く落ちる（縁まで明るいと、ナイロンに見える）
  */
-const WIND = 0.55 * MM; // 溝の間隔。実物は約0.4mm。寄ったときに見えるように少し広げる
+const WIND = 0.55 * MM; // 溝の間隔。StingRay 5 の実物写真で、弦の間隔を 17.5mm と置いて測ると E・A 弦が約0.54mm、B 弦が約0.69mm。どの弦も同じにする
 function wound(material) {
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
@@ -62,7 +62,7 @@ function wound(material) {
   float near = 1.0 - smoothstep(0.25, 0.6, fwidth(turn)); // 溝が見える距離なら 1
   float ridge = fract(turn) * 2.0 - 1.0; // 1本の線の、端から端まで
   float facing = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
-  diffuseColor.rgb *= mix(0.16, 1.3, facing * facing * facing) * mix(0.86, 1.1 - 0.75 * pow(abs(ridge), 4.0), near);
+  diffuseColor.rgb *= (mix(0.14, 0.95, facing * facing) + 0.6 * pow(facing, 14.0)) * mix(0.86, 1.1 - 0.75 * pow(abs(ridge), 4.0), near);
   vec3 axis = normalize(vAxis - normal * dot(vAxis, normal));
   normal = normalize(normal + axis * ridge * 0.7 * near);
 }`);
