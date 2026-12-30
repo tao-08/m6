@@ -266,12 +266,20 @@ vec2 ageWorn(vec3 p, vec3 n) {
 #endif
 }`;
 /** マーブル模様のピックガード。流した絵の具のような筋。1 白とグレー, 2 赤紫, 3 ホワイトパール（貝のような、向きのそろわない細い筋の入ったかけら）, 4 オーロラパール（白い細かい粒が淡い虹色に光る） */
-export const MARBLE_KINDS = { 16: 1, 17: 2, 13: 3, 19: 4 }; // ピックガードの色の番号 → 模様
+export const MARBLE_KINDS = { 16: 1, 17: 2, 13: 3, 19: 4, abalone: 5, tortoise: 6 }; // ピックガードの色の番号（英字はバインディングの柄） → 模様
 const MARBLE = `
-#if MARBLE_KIND > 2
+#if MARBLE_KIND == 6
+// べっ甲。黒に近い茶の地に、琥珀色のまだら
 vec3 marble(vec2 p, vec3 look, out float shine) {
   shine = 0.0;
-  vec2 q = p * (MARBLE_KIND == 4 ? vec2(205.0, 180.0) : vec2(125.0, 105.0));
+  float blot = gCloud(p * 330.0 + 2.5 * vec2(gNoise(p * 160.0), gNoise(p * 160.0 + 30.0))), deep = gCloud(p * 90.0 + 30.0);
+  vec3 c = mix(vec3(0.020, 0.008, 0.005), vec3(0.13, 0.035, 0.010), smoothstep(0.42, 0.56, blot));
+  return mix(c, vec3(0.36, 0.11, 0.022), smoothstep(0.52, 0.68, blot) * smoothstep(0.4, 0.62, deep));
+}
+#elif MARBLE_KIND > 2
+vec3 marble(vec2 p, vec3 look, out float shine) {
+  shine = 0.0;
+  vec2 q = p * (MARBLE_KIND > 3 ? vec2(205.0, 180.0) : vec2(125.0, 105.0));
   q += 1.5 * vec2(gCloud(p * 70.0), gCloud(p * 70.0 + 19.0)) + 0.35 * vec2(gNoise(p * 420.0), gNoise(p * 420.0 + 27.0));
   vec2 c = floor(q), at = vec2(0.0), id = vec2(0.0);
   float near = 9.0, next = 9.0;
@@ -295,6 +303,11 @@ vec3 marble(vec2 p, vec3 look, out float shine) {
   float tone = gHash(id + 21.0) * 0.75 + gCloud(id * 0.09) * 1.6 + tilt * 0.9 + (sway - 0.5) * 0.35;
   vec3 hue = 0.5 + 0.5 * cos(6.2832 * (tone + vec3(0.0, 0.36, 0.62)));
   c3 = mix(c3, vec3(0.90, 0.895, 0.88), 0.42) * mix(vec3(1.0), 0.62 + 0.46 * hue, 0.12 + 0.34 * gHash(id + 24.0));
+#elif MARBLE_KIND == 5
+  // アバロン。灰色がかった貝に、緑と青、わずかな桃色が筋に沿って移る
+  float tone = gHash(id + 21.0) * 0.5 + tilt * 0.8 + (sway - 0.5) * 0.5 + line * 0.4;
+  vec3 hue = 0.5 + 0.5 * cos(6.2832 * (tone + vec3(0.55, 0.12, 0.30)));
+  c3 *= mix(vec3(0.62, 0.62, 0.50), vec3(0.14, 0.22, 0.19) + 0.62 * hue * vec3(0.62, 1.0, 0.90), 0.6);
 #endif
   return c3 * (1.0 - 0.1 * (1.0 - smoothstep(0.0, 0.10, next - near)));
 }
