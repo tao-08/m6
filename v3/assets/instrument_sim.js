@@ -16,6 +16,7 @@ import { buildInstrument } from './instrument_build.js';
 import { createStickers, SIZE } from './instrument_stickers.js';
 import { createSteps } from './instrument_steps.js';
 import { sound } from './instrument_effects.js';
+import { isOff, takeOff, withOff } from './instrument_stage.js';
 import {
   INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
   METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
@@ -154,6 +155,7 @@ function builtObject() {
   if (kept) Items.disposeItem(kept.obj);
   const obj = buildInstrument(instrument, { ...parts, lefty: lefty[instrument], real: true, screws: true, making, bareWood }, 3);
   realLook.dress(obj);
+  if (!making && instrument !== 'kb') takeOff(obj, instrument, parts);
   built.set(instrument, { key, obj });
   return obj;
 }
@@ -496,12 +498,23 @@ function setParts(changes, user = true) {
     next.baGuardColor = FaceParts.guardColorOf('ba', next.baShape, next.baGuard);
   }
   if (user) for (const k of Object.keys(changes)) touched[FaceParts.carries(k, changes[k]) ? 'add' : 'delete'](k);
+  if (instrument !== 'kb') next[`${instrument}Off`] = settleOff(next, changes);
   const done = FaceParts.normalize(next);
   thumbHold = performance.now() + THUMB_WAIT;
   const change = () => { parts = done; rebuildMesh(); };
   if (steps?.on) steps.animate(Object.keys(done).filter((key) => key.startsWith(instrument) && done[key] !== parts[key]), change, (names) => paintColor(done, names), done);
   else change();
   renderPanel();
+}
+
+/** 付けない部品。部品を選んだら付ける。組み立てでは、元からあるピックガードを外したら、下の穴を見せる */
+const OFF_BY = { Peg: ['Peg', 'PegButton', 'PegColor'], Bridge: ['Arm', 'Tail'] };
+function settleOff(next, changes) {
+  const pre = instrument;
+  let off = next[`${pre}Off`];
+  if (changes[`${pre}Off`] === undefined) for (const [name, keys] of Object.entries(OFF_BY)) if (keys.some((key) => changes[pre + key] !== undefined && changes[pre + key] !== parts[pre + key])) off = withOff(off, name, false);
+  if (next[`${pre}Guard`]) return withOff(off, 'Guard', false);
+  return steps?.on ? withOff(off, 'Guard', Boolean(standardParts(pre, next[`${pre}Shape`])[`${pre}Guard`])) : off;
 }
 
 /** 組み立てで吹き付ける霧の色 */
@@ -576,7 +589,7 @@ let favorites = favBtn ? JSON.parse(root.dataset.favorites) : [];
 let favBusy = false;
 
 /** 標準のときは保存しない項目と、その値（lib/instrument_favorite.php と同じ） */
-const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Lid', 'Peg', 'PegButton', 'PegColor', 'Knob', 'KnobColor', 'Tip', 'ScrewColor', 'Fit']
+const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Lid', 'Peg', 'PegButton', 'PegColor', 'Knob', 'KnobColor', 'Tip', 'ScrewColor', 'Fit', 'Off']
   .filter((name) => FaceParts.FIELDS[kind + name]).map((name) => [kind + name, FaceParts.FIELDS[kind + name][2]]));
 
 /** 今の楽器の組み合わせ（保存する形） */
@@ -1351,8 +1364,21 @@ function screwGroups(pre, part) {
 }
 
 function partSections(pre) {
-  return [...modelGroups(pre), ...guardGroups(pre), metalGroup(pre), ...pegGroups(pre), ...knobGroups(pre), ...tipGroups(pre), ...bassBridgeGroups(pre), ...nutGroups(pre), ...plateGroups(pre), ...pinGroups(pre),
+  return [...offGroups(Object.keys(OFF_NAMES), [], true), ...modelGroups(pre), ...guardGroups(pre), metalGroup(pre), ...pegGroups(pre), ...knobGroups(pre), ...tipGroups(pre), ...bassBridgeGroups(pre), ...nutGroups(pre), ...plateGroups(pre), ...pinGroups(pre),
     ...toggleGroup(pre, EXTRAS.map(([name]) => name))];
+}
+
+/** 部品を付けない欄。付けないあいだは、その部品の色や形の欄（groups）を出さない。only = 外してあるときだけ出す */
+const OFF_NAMES = { Peg: 'ペグ', Bridge: 'ブリッジ', String: '弦', Pin: 'ストラップピン' };
+function offGroups(names, groups = [], only = false) {
+  const key = `${instrument}Off`;
+  const list = names.filter((name) => !only || isOff(parts[key], name));
+  return [...list.map((name) => {
+    const input = el('input', { type: 'checkbox' });
+    input.checked = isOff(parts[key], name);
+    input.addEventListener('change', () => setParts({ [key]: withOff(parts[key], name, input.checked) }));
+    return el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: OFF_NAMES[name] }), el('div', { class: 'isim-toggles' }, el('label', { class: 'isim-toggle' }, input, el('span', { text: 'なし' }))));
+  }), ...(names.length === 1 && isOff(parts[key], names[0]) ? [] : groups)];
 }
 
 /** 付け外しだけの部品 */
@@ -1415,14 +1441,14 @@ const stepGroups = {
     const neck = necks && neckGroups(pre, necks);
     return [color, ...(pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : []), ...grain, ...finish, ...(neck ? [neck.neck[0], ...neck.finish] : [])];
   },
-  pegs: () => [...pegGroups(instrument), metalGroup(instrument)],
+  pegs: () => offGroups(['Peg'], [...pegGroups(instrument), metalGroup(instrument)]),
   pickups: () => pickupGroups(),
   hasGuard: () => guardsNow(instrument).order.length > 0,
   guards: () => guardGroups(instrument),
   joints: () => [...nutGroups(instrument), ...plateGroups(instrument)],
-  bridge: () => [...bassBridgeGroups(instrument), metalGroup(instrument), ...(instrument === 'gt' && parts.gtShape !== FaceParts.ACOUSTIC ? tailSections() : [])],
+  bridge: () => offGroups(['Bridge'], [...bassBridgeGroups(instrument), metalGroup(instrument), ...(instrument === 'gt' && parts.gtShape !== FaceParts.ACOUSTIC ? tailSections() : [])]),
   knobs: () => [...knobGroups(instrument), ...tipGroups(instrument), metalGroup(instrument)],
-  finish: () => [stickerGroup(), ...pinGroups(instrument)],
+  finish: () => [stickerGroup(), ...offGroups(['String']), ...offGroups(['Pin'], pinGroups(instrument))],
   toggles: (names) => toggleGroup(instrument, names),
 };
 

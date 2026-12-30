@@ -3,7 +3,7 @@
  *  assets/guitar_neck_holes.js — 組み立てモードで見せる、部品の付いていないネックの穴
  * =====================================================================
  *  ペグの穴（表から裏へ抜ける）、ペグの回り止めの小さい穴、トラスロッドの溝、ボルトの下穴。
- *  描き方は胴の穴と同じ（instrument_making.js）。抜けた先は、背景の透ける板（see）で見せる。
+ *  描き方は胴の穴と同じ（instrument_stage.js）。抜けた先は、背景の透ける板（see）で見せる。
  *  寸法: ペグの穴は Fender 系 8.73mm・左右3つずつの形 10mm（販売元の表記）、ベース 17mm（表記の 14〜17.6mm と写真3個体の割合から）。
  *  小さい穴の位置と溝の大きさは、外したネックの写真（ストラト3・テレ3・ベース4・Gibson 系4個体）の割合からの目測。
  * ===================================================================== */
@@ -100,10 +100,10 @@ export function neckHoles({ geometry, posts, oneSide, bass, k, rod, top, bolts, 
   }
   if (rod) {
     const ys = rod.edge.map(([, y]) => -y);
-    const [low, high] = [Math.max(4, Math.min(...ys) + 3), Math.max(...ys) * 0.78];
-    const half = Math.min(4.6, Math.max(...rod.edge.map(([x]) => x)) * 0.62);
+    const [low, high] = [Math.max(4, Math.min(...ys) + 3), Math.min(36, Math.max(...ys) * 0.7)];
+    const half = Math.min(5.5, Math.max(...rod.edge.map(([x]) => x)) * 0.62); // 溝は幅が約11mm、長さが約30mm
     const ring = [];
-    for (let i = 0; i <= 10; i++) { const a = i / 10 * Math.PI; ring.push([Math.cos(a) * half * 0.8, high - half + Math.sin(a) * half * 1.6]); } // 先は細く、浅く終わる
+    for (let i = 0; i <= 10; i++) { const a = i / 10 * Math.PI; ring.push([Math.cos(a) * half, high - half + Math.sin(a) * half]); } // 先は丸い
     ring.push([-half, low], [half, low]);
     drill(ring.map(([x, y]) => [x * k, top + y * k]), true, 5 * k);
     for (const [x, y] of rod.screws || []) if (-y > high + 2 || Math.abs(x) > half + 1.5) drill(circle(x * k, top - y * k, 0.9 * k, 8), true, 5 * k);

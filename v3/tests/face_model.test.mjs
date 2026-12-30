@@ -517,7 +517,7 @@ count++;
 assert.deepStrictEqual([['gt', 2, 1, 2], ['gt', 8, 2, 0], ['gt', 16, 2, 0], ['ba', 0, 4, 1]].map((v) => pliesOf(...v)), [null, null, null, null]);
 assert.deepStrictEqual([['gt', 0, 2, 0], ['gt', 6, 1, 1], ['ba', 2, 2, 1]].map((v) => pliesOf(...v).filter(([, hex]) => hex).length), [1, 3, 1]);
 console.log('  ok   ピックガードの縁は、実物どおりの層になる');
-const { stage, unstage } = await import('../assets/instrument_making.js');
+const { stage, unstage } = await import('../assets/instrument_stage.js');
 const { buildInstrument } = await import('../assets/instrument_build.js');
 { // 組み立てモード: どの形も、部品の名前で切り分けたものを足すと元の形に戻り、胴の中は数の位置だけでできている
   const hidden = { gt: FaceParts.HIDDEN_SHAPES.gtShape || [], ba: FaceParts.HIDDEN_SHAPES.baShape || [] };

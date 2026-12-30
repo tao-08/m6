@@ -49,7 +49,7 @@ export function headStud(t, x, y, z, r, turn) {
  * ScrewColor は、部品ごとの色（0 パーツと同じ, 1 銀, 2 金, 3 黒）を4進数の1桁ずつにまとめた番号。桁の順は SCREW_PARTS
  */
 export const SCREW_PARTS = ['neck', 'peg', 'pickup', 'guard', 'bridge', 'pin'];
-const HELD = { lid: 'guard', jack: 'guard', switch: 'guard' }; // ピックガードと同じ工程で留める部品
+const HELD = { bolt: 'neck', lid: 'guard', jack: 'guard', switch: 'guard' }; // ピックガードと同じ工程で留める部品
 export const screwColorOf = (value, part) => (value >> (SCREW_PARTS.indexOf(part) * 2)) & 3;
 export const withScrewColor = (value, part, color) => { const at = SCREW_PARTS.indexOf(part) * 2; return (value & ~(3 << at)) | (color << at); };
 /** builder に選んだ色を持たせる。used には、ネジを描いた部品の名前が入る */
