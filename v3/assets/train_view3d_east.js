@@ -128,11 +128,12 @@ const trainEast = (() => {
 
   /** lo〜hi m の景色を作る */
   const build = (k, lo, hi, skyline = 20) => {
-    const { GROUND, FLOOR, at, box, ribbon, tube, quad, card, disc, glow, wire, plant, weeds, tree, signal, rgb, mul, rand, val, level, deck, gate, lamp, bucket, LINE } = k;
+    const { GROUND, FLOOR, at, box, ribbon, tube, quad, card, disc, glow, wire, plant, weeds, tree, signal, rgb, mul, rand, val, level, deck, gate, lamp, bucket, guard, barrier, tip, LINE } = k;
     const on = (a, b) => b > lo && a < hi;
     const rib = (layer, a, b, p, q, c, o) => { if (on(a, b)) ribbon(layer, Math.max(a, lo), Math.min(b, hi), p, q, c, o); };
     const each = (a, b, step, fn) => { for (let q = a, i = 0; q < b; q += step, i++) if (q >= lo && q < hi) fn(q, i); };
     const zero = (fn) => level(0, fn);
+    const railless = (q) => { const w = water(q); return w ? w[2] - railAt(q) + 0.15 : -9; }; // 水面のすぐ上
 
     // ---- 地面。断面をつないで面にする ----
     const COLORS = { road: '#a9a79c', wall: '#b3ada0', grass: '#6b8145', stone: '#f4e6d0', water: '#7fa39c' };
@@ -165,7 +166,7 @@ const trainEast = (() => {
       rib('bed', a, b, (s) => [x(s) - 1.35, y(s) - 0.19 + lift], (s) => [x(s) + 1.35, y(s) - 0.19 + lift], main ? [1.06, 0.93, 0.8] : [1.02, 0.96, 0.9], { ul: 2.4 });
       for (const c of [-0.55, 0.55]) {
         const e = (d, h) => (s) => [x(s) + c + d, y(s) + h];
-        rib('flat', a, b, e(-0.035, 0), e(0.035, 0), [0.84, 0.86, 0.88]);
+        rib('steel', a, b, e(-0.035, 0), e(0.035, 0), [0.84, 0.86, 0.88]);
         rib('flat', a, b, e(-0.035, 0), e(-0.06, -0.17), mul(RAIL, 0.75));
         rib('flat', a, b, e(0.035, 0), e(0.06, -0.17), RAIL);
       }
@@ -384,11 +385,28 @@ const trainEast = (() => {
     });
 
     // ---- ホーム ----
-    /** 線路に沿うホーム。a・b は端の x の関数。gates は a 側と b 側のホームドア（形と線の色） */
-    const stand = (name, s0, s1, a, b, { roof = [s0 + 10, s1 - 8], gates = [], post = '#8b9691', people = 0.6, y = 4.6, face = 1 } = {}) => {
+    /** 線路に沿うホーム。a・b は端の x の関数。gates は a 側と b 側のホームドア（形と線の色）
+     *   use は電車が停まる範囲。その外は端として、黄色い線・人・ホームドアを置かずに柵で仕切る
+     *   walk は電車が停まらない通路（飯田橋の旧ホーム）。両側を柵でふさぎ、人は真ん中を歩く */
+    const stand = (name, s0, s1, a, b, { roof = [s0 + 10, s1 - 8], gates = [], post = '#8b9691', people = 0.6, y = 4.6, face = 1, use = [s0 + 4, s1 - 4], walk = null } = {}) => {
       if (!on(s0, s1)) return;
-      deck(Math.max(lo, s0), Math.min(hi, s1), a, (q) => (a(q) + b(q)) / 2, 0.95); deck(Math.max(lo, s0), Math.min(hi, s1), b, (q) => (a(q) + b(q)) / 2, 0.95);
       const mid = (q) => (a(q) + b(q)) / 2;
+      const [u0, u1] = use;
+      const cl = (q) => clamp(q, lo, hi);
+      for (const f of [a, b]) {
+        tip(cl(s0), cl(u0), f, mid, 0.95, true);
+        deck(cl(u0), cl(u1), f, mid, 0.95);
+        if (walk) {
+          deck(cl(u1), cl(s1), f, mid, 0.95, true);
+          const d = (q) => Math.sign(mid(q) - f(q));
+          guard(cl(u1), cl(walk[1]), (q) => f(q) + d(q) * 0.75, 1.5, '#e6e8e6');
+          guard(cl(walk[1]), cl(s1 - 0.5), (q) => f(q) + d(q) * 0.3);
+        } else tip(cl(u1), cl(s1), f, mid, 0.95, false);
+      }
+      if (walk) {
+        barrier(walk[1], a(walk[1]) + 0.75, b(walk[1]) - 0.75, 1.5, '#e6e8e6');
+        each(walk[0] + 6, walk[1] - 6, 17, (q, i) => card(`man${(i * 5 + 2) % 8}`, q + rand(q) * 5, mix(a(q), b(q), 0.4 + rand(q + 1) * 0.2), FLOOR, 0.62, 1.66, 0.95));
+      }
       each(roof[0] + 1, roof[1] - 1, 8, (q, i) => {
         box('flat', q, q + 0.28, mid(q) - 0.14, mid(q) + 0.14, FLOOR, y, post, { skip: 'tuB' });
         box('fine', q, q + 0.2, a(q) - 0.2, b(q) + 0.2, y - 0.3, y, '#7b8278', { skip: 'tB', step: 1 });
@@ -398,9 +416,9 @@ const trainEast = (() => {
       rib('flat', roof[0], roof[1], (q) => [a(q) - 0.5, y], (q) => [b(q) + 0.5, y], rgb('#a9a594'));
       rib('flat', roof[0], roof[1], (q) => [a(q) - 0.5, y + 0.45], (q) => [mid(q), y + 0.8], rgb('#66717d')); rib('flat', roof[0], roof[1], (q) => [mid(q), y + 0.8], (q) => [b(q) + 0.5, y + 0.45], rgb('#737e89'));
       for (const f of [(q) => a(q) - 0.5, (q) => b(q) + 0.5]) rib('flat', roof[0], roof[1], (q) => [f(q), y - 0.05], (q) => [f(q), y + 0.5], rgb('#d4d8d6'));
-      gates.forEach((g, i) => { if (g) gate(s0 + 2, s1 - 2, i ? b : a, i ? -1 : 1, ...g); });
-      each(s0 + 12, s1 - 10, 6.5 / people, (q, i) => card(`man${(i * 3 + 1) % 8}`, q + rand(q) * 3, mix(a(q), b(q), 0.3 + rand(q + 1) * 0.5), FLOOR, 0.62, 1.66, 0.95));
-      for (const q of [s0 + 20, s0 + (s1 - s0) * 0.55, s1 - 26]) if (q >= lo && q < hi) card(`st${name}`, q, mix(a(q), b(q), face > 0 ? 0.68 : 0.32), FLOOR + 1.75, 2.4, 0.82);
+      gates.forEach((g, i) => { if (g) gate(u0, u1, i ? b : a, i ? -1 : 1, ...g); });
+      each(u0 + 6, u1 - 6, 6.5 / people, (q, i) => card(`man${(i * 3 + 1) % 8}`, q + rand(q) * 3, mix(a(q), b(q), 0.3 + rand(q + 1) * 0.5), FLOOR, 0.62, 1.66, 0.95));
+      for (const q of [u0 + 16, u0 + (u1 - u0) * 0.55, u1 - 22]) if (q >= lo && q < hi) card(`st${name}`, q, mix(a(q), b(q), face > 0 ? 0.68 : 0.32), FLOOR + 1.75, 2.4, 0.82);
     };
     const between = (f, d) => (q) => f(q) + d;
     zero(() => {
@@ -426,7 +444,9 @@ const trainEast = (() => {
         for (const x of [-12.4, -2.4, R(4934) + 2.6]) { box('concrete', 4928.6, 4939.4, x - 0.7, x + 0.7, GROUND - 6, 5, '#a5a59c', { u: 5, v: 6, skip: 'uB' }); box('concrete', 4928.4, 4939.6, x - 1.3, x + 1.3, 5, 6.4, '#a5a59c', { u: 5, v: 6, skip: 'B' }); }
       }
       // 飯田橋。手前のホームから牛込橋と駅舎の下を抜ける
-      stand('飯田橋', 5507, 5916, between(E, 1.62), between(W, -1.62), { roof: [5512, 5878], people: 0.45, gates: [['smart'], ['smart']] });
+      // 2020 年にホームが新宿寄りへ約 200m 移った。電車が停まるのは手前の約 210m だけで、スマートホームドアもそこだけ。
+      // 先の曲がった旧ホームは東口への通路で、両側が柵。東口の階段より先は立入禁止
+      stand('飯田橋', 5507, 5916, between(E, 1.62), between(W, -1.62), { roof: [5512, 5878], people: 0.45, gates: [['smart'], ['smart']], use: [5511, 5716], walk: [5716, 5884] });
       if (on(5560, 5770)) {
         slab(5584, 5607, 6.3, 1.6, '#a77f6c', -80, 40, { rail: 1.2 });
         slab(5607, 5680, 6.3, 1.4, '#6f757a', -22, 24, { rail: 0 });
@@ -555,13 +575,21 @@ const trainEast = (() => {
       const edge = () => 1.62;
       const inner = (q) => E(q) - 1.62;
       const S = LINE.stop;
-      deck(Math.max(lo, 7604), Math.min(hi, 7626), edge, (q) => mix(3.6, inner(q), (q - 7604) / 22), 0.95);
+      deck(Math.max(lo, 7604), Math.min(hi, 7626), edge, (q) => mix(3.6, inner(q), (q - 7604) / 22), 0.95, true);
+      guard(Math.max(lo, 7604.3), 7626, () => 1.92);
       stand('御茶ノ水', 7626, 7833, edge, inner, { roof: [7612, 7822], gates: [['slit', RAPID], ['old']], people: 1.5, y: 4.7, post: '#d7d2c2' });
       stand('御茶ノ水', 7626, 7833, (q) => W(q) + 1.62, (q) => R(q) - 1.62, { roof: [7630, 7800], gates: [['old'], ['slit', RAPID]], people: 0.8, y: 4.7 });
       rib('concrete', 7590, 7836, (q) => [R(q) + 2.9, GROUND], (q) => [R(q) + 2.9, 6.4], rgb('#8f8b81'), { ul: 9 });
-      // 線路の上の駅舎
-      box('panel', 7588, 7716, 2, 30, 6.4, 13, '#e9ebe9', { u: 6, v: 7, step: 32, skip: 'u' }); rib('flat', 7588, 7716, [1.4, 6.4], [30, 6.4], rgb('#3a3d40'));
-      box('flat', 7587, 7717, 1.4, 30.6, 13, 13.6, '#a4adb1', { step: 33 });
+      // 線路とホームをおおう人工地盤と、その上の黒い駅ビル（2025 年に全面開業）
+      const [ga, gb] = [7598, 7742];
+      box('flat', ga, gb, -4.3, 30.6, 6.2, 6.9, '#eef0ee', { step: 16, skip: 'u' });
+      rib('flat', ga, gb, [-4.3, 6.2], [30.6, 6.2], rgb('#b4b7b3'), { step: 16 });
+      each(ga + 6, gb, 16, (q) => { box('concrete', q, q + 0.35, -4.2, -3.85, GROUND - 0.6, 6.2, '#d6d6cf', { u: 3, v: 6, skip: 'tuB' }); box('fine', q + 0.1, q + 0.35, -4, 30, 5.8, 6.2, '#a3a6a2', { skip: 'tB' }); });
+      rib('flat', ga, gb, [-4.26, 6.9], [-4.26, 8], rgb('#b9d0d6'));                    // 縁のガラスの手すり
+      rib('flat', ga, gb, [-4.3, 8], [-4.2, 8.06], rgb('#e9ecea'));
+      box('flat', 7612, 7704, 3, 29, 6.9, 13.2, '#2b2d30', { step: 23, skip: 'u' });
+      for (const [y0, y1] of [[7.3, 9.6], [10.3, 12.5]]) { rib('glass', 7614, 7702, [2.94, y0], [2.94, y1], rgb('#6f8088'), { ul: 12, uw: 0.15 }); quad('glass', 7612, [at(7611.94, 4, y0), at(7611.94, 28, y0), at(7611.94, 28, y1), at(7611.94, 4, y1)], [0, 0, 2, 0, 2, 0.15, 0, 0.15], rgb('#5f7078')); }
+      box('flat', 7608, 7708, 1.2, 30.6, 13.2, 13.6, '#1f2123', { step: 25 });
       // ホームの途中の白い壁・時刻の札・自動販売機
       for (const [q, len] of [[7638, 7], [7694, 12]]) { box('flat', q, q + len, 3.7, 6.2, FLOOR, 4.7, '#eeede6', { skip: 'tuB' }); card('stripe', q - 0.05, 4.4, FLOOR + 2, 0.7, 0.7, 0.95); }
       box('flat', 7724.1, 7725, 5.2, 6.8, FLOOR, FLOOR + 1.98, '#e3e7e8', { skip: 'uB' }); card('vending', 7724, 6, FLOOR + 0.02, 1.5, 1.94, 1.05);
@@ -570,15 +598,12 @@ const trainEast = (() => {
       box('flat', 7822, 7842, 3.2, 6.4, FLOOR, 5, '#e8e4d8', { step: 20, skip: 'u' }); box('flat', 7821, 7843, 2.6, 6.8, 5, 5.3, '#d2cdbf', { step: 22 });
       for (const [x, y] of [[3, 4.6], [3, 4.2], [2.9, 3.8]]) tube('flat', [[7822, x, y], [7842, x, y]], 0.08, '#cfd2cd', 5);
       for (const q of [7826, 7834, 7840]) tube('flat', [[q, 2.8, FLOOR], [q, 2.8, 5]], 0.09, '#c9c4b4', 6);
-      // 左の川の上の、工事の足場
-      box('flat', 7596, 7724, -13, -4.6, -1.5, -1.1, '#8b7a63', { step: 16 });
-      each(7596, 7724, 4, (q) => { for (const x of [-12.8, -4.7]) box('fine', q, q + 0.1, x - 0.05, x + 0.05, -9, 0.1, '#7d6a55', { skip: 'uB' }); });
-      for (const y of [-0.5, 0.1]) for (const x of [-12.8, -4.7]) rib('flat', 7596, 7724, [x, y], [x, y + 0.09], rgb('#c08a4e'));
-      each(7600, 7720, 9, (q, i) => box('flat', q, q + 4 + rand(q) * 3, -11 + (i % 3) * 1.5, -7 + (i % 2), -1.1, 0.1 + rand(q + 1), ['#4f93b5', '#8f9698', '#c9cbc4', '#a3643c'][i % 4]));
-      for (const q of [7636, 7690]) { // 黄色い門形のクレーン
-        for (const x of [-12, -5]) tube('flat', [[q, x, -1.1], [q, x, 5.4]], 0.16, '#e2a92c', 6);
-        tube('flat', [[q, -12.6, 5.4], [q, -4.4, 5.4]], 0.18, '#e2a92c', 6); tube('fine', [[q, -8.4, 5.4], [q, -8.4, 1.6]], 0.04, '#333', 4);
-      }
+      // 左の神田川。仮設の桟橋は 2026 年 8 月に撤去された。線路ぎわの柵と、格子の枠で補強した護岸
+      guard(7590, 7742, -3.5, 1.1, '#aab1b1', GROUND + 0.05);
+      const bankX = (q) => near(q) + 0.2;
+      rib('grid', 7590, 7836, [-3.8, -0.3], (q) => [bankX(q), -3.6], rgb('#d9d9d2'), { ul: 3, uw: 2, step: 6 });
+      rib('grid', 7590, 7836, (q) => [bankX(q), -3.6], (q) => [bankX(q) - 1.4, railless(q)], rgb('#c4c4bc'), { ul: 3, uw: 2, step: 6 });
+      rib('flat', 7590, 7836, [-3.95, -0.3], [-3.65, -0.24], rgb('#e4e4dd'), { step: 6 });
       // 聖橋。白いコンクリートのアーチ
       const [ha, hb] = [7744, 7766];
       const white = rgb('#eceae2');
