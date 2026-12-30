@@ -314,15 +314,11 @@ function viewChanged() {
   $('[data-act="recenter"]').hidden = !roomView?.moved();
   if (stage && !stage.running) stage.render();
 }
-// ページがスクロールする大きさのときは、縦の指はスクロールに残す。部屋を開いたときだけでなく、指を置くたびに見直す
-function syncTouch(box) {
-  box.style.touchAction = pageScrolls() ? 'pan-y' : 'none';
-}
 function bindView(box) {
-  syncTouch(box);
+  // 部屋の上の指は縦も横もカメラを回す。ページのスクロールは部屋の外で行う
+  box.style.touchAction = 'none';
   if (controlled) return;
   controlled = true;
-  box.addEventListener('pointerdown', () => syncTouch(box), true);
   world.orbitControls(box, () => (screen === 'room' && !camera?.open ? roomView : null), viewChanged, () => !pageScrolls());
 }
 
