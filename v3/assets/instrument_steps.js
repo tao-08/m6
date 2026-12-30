@@ -61,7 +61,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
   /** 今の形で通る工程 */
   function route() {
     const rear = Boolean(inside().rear);
-    return STEPS.filter(({ id }) => !(id === 'peg' && headless() && !FaceParts.FIELDS[`${pre()}Peg`])
+    return STEPS.filter(({ id }) => !(id === 'peg' && headless())
       && !(acoustic() && ['wiring', 'knob'].includes(id))
       && !(id === 'cover' && !sim.groups.hasGuard() && !rear));
   }
@@ -84,13 +84,13 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     return { show: show.filter((name) => !(closed && INNARDS.includes(name)) && !(knobs && !bare && name === 'shaft')), cavity };
   }
 
-  /** 工程ごとの見る所 { spot: 高さの名前, dy ずらす高さ(m), w・h 写す広さ(m), yaw, pitch }。behind = 裏から */
+  /** 工程ごとの見る所 { spot: 高さの名前, dx・dy ずらす分(m), w・h 写す広さ(m), yaw, pitch }。behind = 裏から */
   function viewOf(id, behind = false) {
     const whole = { spot: null, w: 0.46, h: 1.14 };
-    const body = { spot: 'body', dy: 0.03, w: 0.48, h: 0.62 };
+    const body = { spot: 'body', dy: 0.05, w: 0.46, h: inside().hollow ? 0.68 : 0.58 };
     const view = {
       body, neck: whole, paint: whole, finish: whole,
-      peg: headless() ? { spot: 'bridge', w: 0.3, h: 0.34 } : { spot: 'head', dy: 0.01, w: 0.27, h: 0.31 },
+      peg: { spot: 'peg', dx: 0.02, w: 0.27, h: 0.28 },
       wiring: body, cover: body, bridge: { spot: 'bridge', w: 0.34, h: 0.42 }, knob: { ...body, h: 0.5 },
     }[id];
     return { yaw: behind ? Math.PI - 0.25 : 0.25, pitch: 0.12, ...view };

@@ -217,11 +217,12 @@ function moved() {
 
 /* ----- 組み立ての工程ごとの見る所 ----- */
 /** 見る所（instrument_steps.js の viewOf）を、カメラの向き・距離・見る点に直す */
-function aimOf({ spot, dy = 0, w, h, yaw, pitch }) {
+function aimOf({ spot, dx = 0, dy = 0, w, h, yaw, pitch }) {
   const mesh = currentObj.children[0];
-  const y = spot ? currentObj.position.y + mesh.position.y + mesh.userData.spots[spot] + dy : 0;
+  const at = mesh.userData.spots[spot];
+  const y = spot ? currentObj.position.y + mesh.position.y + (at?.y ?? at ?? mesh.userData.spots.head) + dy : 0;
   const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  return { yaw, pitch, dist: Math.max(h, w / camera.aspect) / 2 / half + 0.03, target: new THREE.Vector3(0, y, 0) };
+  return { yaw, pitch, dist: Math.max(h, w / camera.aspect) / 2 / half + 0.03, target: new THREE.Vector3(lefty[instrument] ? -dx : dx, y, 0) };
 }
 function setHome(view) {
   const { target: point, ...rest } = aimOf(view);

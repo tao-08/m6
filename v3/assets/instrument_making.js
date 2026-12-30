@@ -144,6 +144,30 @@ export function unstage(obj) {
   }
 }
 
+/** 2枚の絵で色の違う所だけが不透明な絵と、その上下の端（0〜1）。小さくして比べる */
+function changed(before, after) {
+  const [w, h] = [Math.ceil(before.width / 2), Math.ceil(before.height / 2)];
+  const pixels = [before, after].map((image) => {
+    const ctx = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(image, 0, 0, w, h);
+    return [ctx, ctx.getImageData(0, 0, w, h)];
+  });
+  const [[, { data: a }], [ctx, out]] = pixels;
+  const b = out.data;
+  let [top, bottom] = [1, 0];
+  for (let i = 0; i < b.length; i += 4) {
+    const far = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+    b[i + 3] = Math.max(0, Math.min(255, 6 * (far - 36))); // 艶だけの差は数えない
+    if (far > 80) {
+      const y = Math.floor(i / 4 / w) / h;
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+  }
+  ctx.putImageData(out, 0, 0);
+  return { mask: ctx.canvas, top: bottom ? top : 0, bottom: bottom || 1 };
+}
+
 /* ----- 動き ----- */
 const MOVE = 620; // 1つの部品が付くまで（ミリ秒）
 const GAP = 110; // 次の部品が動き出すまで
@@ -245,24 +269,32 @@ export function createMover({ canvas, render, look }) {
       }, () => over.remove());
       return;
     }
+    // 色が変わる所だけに付ける（胴を塗るときに、ネックへ色が移らない）
+    const wet = Object.assign(document.createElement('canvas'), { width: w, height: h });
+    const wetCtx = wet.getContext('2d');
+    const { mask, top, bottom } = changed(old, canvas);
     const dots = Array.from({ length: 90 }, () => [Math.random() ** 0.5, Math.random() * Math.PI * 2, 0.5 + Math.random()]);
     const wide = h * 0.13;
     run(PAINT, (t) => {
       const k = t / PAINT;
-      const y = -wide + (h + wide * 2) * k;
+      const y = top * h - wide + ((bottom - top) * h + wide * 2) * k;
       const x = w / 2 + Math.sin(k * Math.PI * 9) * w * 0.3; // 左右に振りながら下りる
       ctx.globalCompositeOperation = 'copy';
       ctx.drawImage(old, 0, 0);
-      const band = (stops) => {
-        const g = ctx.createLinearGradient(0, y - wide, 0, y + wide);
+      const band = (to, stops) => {
+        const g = to.createLinearGradient(0, y - wide, 0, y + wide);
         for (const [at, fill] of stops) g.addColorStop(at, fill);
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, w, h);
+        to.fillStyle = g;
+        to.fillRect(0, 0, w, h);
       };
-      ctx.globalCompositeOperation = 'source-atop'; // 塗りたてのぬれた色。楽器の上だけに付く
-      band([[0, color], [0.55, color], [1, clear]]);
+      wetCtx.globalCompositeOperation = 'copy'; // 塗りたてのぬれた色
+      band(wetCtx, [[0, color], [0.55, color], [1, clear]]);
+      wetCtx.globalCompositeOperation = 'destination-in';
+      wetCtx.drawImage(mask, 0, 0, w, h);
+      ctx.globalCompositeOperation = 'source-atop';
+      ctx.drawImage(wet, 0, 0);
       ctx.globalCompositeOperation = 'destination-out';
-      band([[0, '#000'], [0.5, 'transparent']]);
+      band(ctx, [[0, '#000'], [0.5, 'transparent']]);
       ctx.globalCompositeOperation = 'source-over';
       const mist = ctx.createRadialGradient(x, y, 0, x, y, wide * 1.1);
       mist.addColorStop(0, color);
