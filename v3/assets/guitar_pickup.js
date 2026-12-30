@@ -66,6 +66,12 @@ export function pickupScrewSpots(kind, x, y, [w] = PICKUP_SIZES[kind]) {
  * 数だけの位置は元は何も無い所で、その中心の高さ（絵の単位）
  */
 export const BASS_SLOTS = { 0: [[0, 1], 150], 1: [[0], [1]], 2: [34, [0]], 6: [[0], [1]], 7: [[0, 1], [2]] };
+/**
+ * 最後のフレットを押さえたときの、弦の下からピックアップの上までのすき間（mm）。書いていない種類は 2.8（フェンダーの調整値 2.4〜3.2mm の中間）。
+ * 数字のキーは形ごとの値: ヤマハ（6・7・11）は説明書の 2〜3mm、リッケンバッカー（12・13）は公表値が無く愛用者の 2.4〜4mm のうち、写真に近い低いほう。
+ * スティングレイは、開放弦からカバーまで 4.8mm になる値
+ */
+export const BASS_PICKUP_GAPS = { twin: 3.6, mm: 3.6, 6: 2.5, 7: 2.5, 11: 2.5, 12: 4, 13: 4 };
 const BASS_PICKUP_TYPES = [null, null, 'split', 'jazz', 'mm', 'soap', 'framed'];
 const BASS_PICKUP_SIZES = { split: [0.09, 0.054], jazz: [0.091, 0.02], mm: [0.078, 0.036], soap: [0.1, 0.033], framed: [0.086, 0.018] }; // [幅, 高さ]
 /** 選び直した位置。[{ rects: 外す pickups の番号, kind: 置く種類（なしは undefined）, x, y }]。形のままの位置は含めない */
@@ -84,7 +90,7 @@ export function bassPlaces(p, c) {
   });
 }
 /** ベースのピックアップ1つ。色の番号は gtPuColor と同じ。w・h は形のままの大きさに合わせるとき */
-export function drawBassPickup(b, p, { kind, x, y, pair, w = BASS_PICKUP_SIZES[kind][0], h = BASS_PICKUP_SIZES[kind][1] }, { front, metal, detail, xs, moats }) { // xs = 5弦のときの、弦の横の位置
+export function drawBassPickup(b, p, { kind, x, y, pair, w = BASS_PICKUP_SIZES[kind][0], h = BASS_PICKUP_SIZES[kind][1] }, { front, metal, detail, xs, overGuard, moats }) { // xs = 5弦のときの、弦の横の位置
   const black = '#18171b';
   const hex = [black, metal, black, black, '#f4f2ee', '#e6dec3'][p.baPuColor];
   const pole = p.baPuColor === 0 || p.baPuColor === 2 ? metal : DARK;
@@ -98,9 +104,14 @@ export function drawBassPickup(b, p, { kind, x, y, pair, w = BASS_PICKUP_SIZES[k
     b.add(roundPlate(pw, ph, r, 0.01, px, py, front + 0.008), hex);
   };
   const dot = (px, py, r = 0.0024) => { poleHole(b, px, py, front + 0.0183, r + 0.0004, round); b.add(circle(r, px, py, front + 0.0185, round), pole); };
-  const screw = (px, py, turn) => { if (p.screws && detail > 1) slotScrew(b, px, py, front + 0.0188, 0.0022, metal, turn, 10); };
+  const screw = (px, py, turn, z = 0.0188) => { if (p.screws && detail > 1) slotScrew(b, px, py, front + z, 0.0022, metal, turn, 10); };
   /** ネジで留める丸い耳 */
-  const ear = (px, py, turn) => { moats?.push({ x: px, y: py, w: 0.0104, h: 0.0104, r: 0.0051, gap: 0.0007 }); b.add(circle(0.0052, px, py, front + 0.018, 12), hex); screw(px, py, turn); };
+  const ear = (px, py, turn) => {
+    moats?.push({ x: px, y: py, w: 0.0104, h: 0.0104, r: 0.0051, gap: 0.0007 });
+    const z = !p.real ? 0.018 : overGuard(px, py) ? 0.0126 : 0.004; // 耳はカバーの上ではなく、板か胴のすぐ上
+    b.add(circle(0.0052, px, py, front + z, 12), hex);
+    screw(px, py, turn, z + 0.0008);
+  };
   if (kind === 'split') { // 左右にずれた2つ。低い弦の側がネック寄り。磁石は弦ごとに2つ
     if (xs) { // 5弦は、低い弦の側が3本分で高い弦の側が2本分
       for (const [list, s] of [[xs.slice(0, 3), -1], [xs.slice(3), 1]]) {
@@ -271,7 +282,7 @@ export function moat(b, { x, y, w, h, r, gap = 0, turn = 0, fill, inset = 0.0006
   b.add(g, DEEP, { finish: 'matte' });
 }
 /** 立ち上がった壁と、縁を落とした天面だけの板。底の面は作らない。z0 = 下の端、z1 = 天面。top = false なら壁だけ */
-function lid(b, w, h, r, x, y, z0, z1, hex, { bevel = 0.0004, top = true, fine = 6 } = {}) {
+export function lid(b, w, h, r, x, y, z0, z1, hex, { bevel = 0.0004, top = true, fine = 6 } = {}) {
   const position = [];
   const normal = [];
   const push = (list) => { for (const [q, n] of list) { position.push(x + q[0], y + q[1], q[2]); normal.push(...n); } };
