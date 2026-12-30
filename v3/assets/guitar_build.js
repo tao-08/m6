@@ -486,7 +486,7 @@ function stringed(p, bass, detail = 1) {
         continue;
       }
       if (c?.knurl) {
-        knurledKnob(b, { kind: c.knurl, x, y, z: front + 0.013, color: metal, detail, lefty: p.lefty });
+        knurledKnob(b, { kind: c.knurl, x, y, z: front + 0.013, color: metal, detail });
         lower();
         continue;
       }

@@ -27,7 +27,7 @@ const KNURLS = {
   domeBass: { r: 8.4, tall: 15, band: [0.03, 0.72], dome: 2.6, cells: [48, 6] }, // 面の数の残りが少ない TRBX 用
   domeLight: { r: 9, tall: 16, band: [0.03, 0.72], dome: 2.8, cells: [36, 5] }, // 同じく、パシフィカ用
 };
-export function knurledKnob(b, { kind, x, y, z, color, detail, lefty }) {
+export function knurledKnob(b, { kind, x, y, z, color, detail }) {
   const fine = detail > 2;
   const { r: wide, tall: height, band, dome, cells: [around, rows] } = KNURLS[kind];
   const [r, tall] = [wide * MM, height * MM];
@@ -68,12 +68,6 @@ export function knurledKnob(b, { kind, x, y, z, color, detail, lefty }) {
     screw(new THREE.CircleGeometry(1.9 * MM, 14), 0.16, '#1b1b1f');
     screw(new THREE.CircleGeometry(1.6 * MM, 14), 0.22, color);
     screw(new THREE.PlaneGeometry(0.45 * MM, 3 * MM).rotateZ(0.4), 0.28, '#1b1b1f');
-  }
-  if (kind === 'round') { // G の形の矢印の彫り。暗い溝と、下の縁の照り
-    const arrow = [[[-1.6, 5.2], [0, 8.4], [1.6, 5.2], [-1.6, 5.2]], [[0, 5.2], [0, 1.6], [-3, .4], [-3, -4.6], [0, -5.8], [0, -8]], [[-3, -1.6], [2.4, -.2], [2.4, -3.4], [0, -4.2]]];
-    const engrave = (thick, shift, up, hex) => b.add(strokes(arrow, thick, (u, v) => [(u + shift) * MM, (v - shift) * MM, tall + up * MM]).scale(lefty ? -1 : 1, 1, 1).rotateZ(PI / 2).translate(x, y, z), hex, { finish: 'metal' });
-    engrave(0.75, 0.18, 0.04, new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.45));
-    engrave(0.65, 0, 0.07, darker(color, 0.6));
   }
 }
 /*

@@ -153,7 +153,12 @@ export function longJack(b, { centre, out }, metal, { long, wide, at: spots, rou
   const add = (geo, hex, finish = 'metal') => b.add(geo.applyMatrix4(basis), hex, { finish });
   const fall = (x) => -x * x / (2 * round * MM);
   let plate = roundPlate(long * MM, wide * MM, wide * MM * 0.42, 2.6 * MM, 0, 0, -1.4 * MM);
-  plate = finer(plate, 0.008);
+  plate = finer(plate, 0.012);
+  // 胴に埋まる裏の面は捨てる
+  const [corners, facing] = [plate.attributes.position.array, plate.attributes.normal.array];
+  const seen = Array.from({ length: corners.length / 9 }, (_, i) => i).filter((i) => facing[i * 9 + 2] > -0.9);
+  plate.setAttribute('position', new THREE.Float32BufferAttribute(seen.flatMap((i) => [...corners.slice(i * 9, i * 9 + 9)]), 3));
+  plate.deleteAttribute('normal');
   const v = plate.attributes.position;
   for (let i = 0; i < v.count; i++) v.setZ(i, v.getZ(i) + fall(v.getX(i)));
   plate.computeVertexNormals();
