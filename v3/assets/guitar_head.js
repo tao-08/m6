@@ -1,7 +1,7 @@
 /* 楽器の3D: ヘッド。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
 import { V, lerp, sphere, PI, box, rod, darker, cylinder } from './face_shapes.js';
-import { flatMesh, topFace, toEdge, finer, strokes, circle, blend, spans, smooth, smoothNormals } from './guitar_geometry.js';
+import { flatMesh, topFace, toEdge, finer, strokes, circle, blend, spans, smooth, smoothNormals, splitStripes } from './guitar_geometry.js';
 import { BIND_FINISHES } from './guitar_binding.js';
 import { HEAD_LOGOS } from './guitar_head_data.js';
 import { chosenNut, slottedNut } from './guitar_nut.js';
@@ -135,7 +135,7 @@ export function headPainter({ bursts, hex, grain, draw, pale, finish, detail }) 
   return paint;
 }
 /** ナットの幅をネックの幅に合わせて、部品を置く */
-export function curveHead(b, c, { top, front, width, face, color, edgeColor, paint, metal, detail, finish, neck, real, bass, nutTop = 0.022, slots, skinOf, shellLater, bent, slope = nutSlope }) { // face は表だけを塗るときの色（ほかは color）。neck はボルトオンのネック（リアル）。ヘッドは一段後ろにずれた平らな板になる。real だけなら、ネックの裏と同じ高さの裏にする
+export function curveHead(b, c, { top, front, width, face, color, edgeColor, paint, metal, detail, finish, neck, real, bass, nutTop = 0.022, slots, skinOf, shellLater, bent, stripes, slope = nutSlope }) { // face は表だけを塗るときの色（ほかは color）。neck はボルトオンのネック（リアル）。ヘッドは一段後ろにずれた平らな板になる。real だけなら、ネックの裏と同じ高さの裏にする
   const thin = Boolean(neck);
   const k = width / c.nut[2]; // 1mm の大きさ
   const sy = c.headScaleY || 1;
@@ -155,7 +155,13 @@ export function curveHead(b, c, { top, front, width, face, color, edgeColor, pai
     solid(headShape, real ? 0.012 : 0.022, front - (real ? 0.013 : 0.023), plain, { finish });
     if (face) veneer(headShape, sy, front + 0.0012);
   }
-  if (paint) paint(b, headShape.getPoints(detail > 1 ? 18 : 8).map((v) => [v.x, v.y * sy + top]), (x, y) => (thin ? join.face(y - top, front) + 0.0006 : front + 0.0026 + (real ? slope(y - top) : 0)));
+  // 透ける色のヘッドは、貼り合わせた濃い木が表にも見える
+  const canvas = stripes?.shade ? { add: (g, hex, o) => splitStripes(g, stripes.cuts, Array.from({ length: g.attributes.position.count }, (_, i) => o.vertex(i))).forEach(([part, tones], i) => {
+    if (!part.attributes.position.count) return;
+    if (!i) for (const tone of tones) tone.multiply(stripes.shade);
+    b.add(part, hex, { ...o, vertex: (v) => tones[v] });
+  }) } : b;
+  if (paint) paint(canvas, headShape.getPoints(detail > 1 ? 18 : 8).map((v) => [v.x, v.y * sy + top]), (x, y) => (thin ? join.face(y - top, front) + 0.0006 : front + 0.0026 + (real ? slope(y - top) : 0)));
   const surfaceAt = (y) => (thin ? join.face(y - top, front) : front + 0.0026 + (real ? slope(y - top) : 0)); // 高さ y の表の面
   const knob = c.buttonColor || metal;
   const radius = c.stemRadius || 0.0022;
@@ -516,9 +522,15 @@ function shellParts(tris, slant) {
     return g;
   });
 }
-/** headShell の面を足す。body = 横と裏の [色, 質感]、face = 表の [色, 質感] */
-export function addShell(b, { parts: [wood, rear, band, nose] }, neck, body, face) {
-  for (const [g, [hex, finish]] of [[wood, neck], [rear, body], [band, face], [nose, face]]) if (g) b.add(g, hex, { finish: finish || 'wood' });
+/** headShell の面を足す。neck・body・face = ネック、横と裏、表の [色, 質感, 筋の色]。cuts = 筋で分ける幅 */
+export function addShell(b, { parts: [wood, rear, band, nose] }, neck, body, face, cuts) {
+  for (const [g, look] of [[wood, neck], [rear, body], [band, face], [nose, face]]) if (g) addWood(b, g, look, cuts);
+}
+/** 木の面を足す。dark（貼り合わせた濃い木の色）があれば、中央と両脇をその色にする */
+export function addWood(b, g, [hex, finish, dark], cuts) {
+  const o = { finish: finish || 'wood' };
+  if (!dark) { b.add(g, hex, o); return; }
+  splitStripes(g, cuts).forEach((part, i) => { if (part.attributes.position.count) b.add(part, i ? hex : dark, o); });
 }
 /** 糸巻きの軸を、低い弦から順に並べる。given = もう順に並んでいる形 */
 function stringOrder(posts, oneSide, given) {
