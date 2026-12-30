@@ -7,7 +7,8 @@
  *  普段の編集中の楽器とは別に持ち、行き来しても互いに変わらない。どちらも isim-state に保存する（instrument_sim.js）。
  *  3D の途中の姿と動きは instrument_making.js。選ぶ欄は instrument_sim.js の部品（sim.groups）を使う。
  * ===================================================================== */
-import { boundsOf, createMover, slice, stage, unstage } from './instrument_making.js';
+import { createMover } from './instrument_making.js';
+import { INNARDS, OFF, boundsOf, isOff, missing, slice, stage, unstage } from './instrument_stage.js';
 import { effectOf, effectsOn, sound } from './instrument_effects.js';
 import { INSTRUMENT_BURST_SWATCHES } from './face_instrument_meta.js';
 import spray from './instrument_fx_spray.js';
@@ -49,11 +50,10 @@ const ORDERS = {
 };
 const BOLTED = { gt: BOLT_ON.gt, ba: [...BOLT_ON.ba, 6] }; // TRBX は板を使わず、4本のボルトで直に留める
 const THRU = { gt: [18, 19], ba: [12, 13] };
-const INNARDS = ['pot', 'coil', 'wire']; // ふたをしたら見えない電装
 
 /** 項目を変えたときに付け直す部品。ここに無い項目は色や木目なので、吹き付けて変える */
 const PART_OF = {
-  Guard: ['guard'], Rest: ['guard'], Lid: ['lid'], PuF: ['pickup'], PuC: ['pickup'], PuR: ['pickup'], PuRing: ['pickup'], Fence: ['pickup'], Arm: ['bridge'], Bridge: ['bridge'], Pin: ['pin'], Plate: ['bolt'],
+  Guard: ['guard'], Rest: ['guard'], Lid: ['lid'], PuF: ['pickup'], PuC: ['pickup'], PuR: ['pickup'], PuRing: ['pickup'], Fence: ['pickup'], Arm: ['bridge'], Bridge: ['bridge'], Pin: ['pin'], Plate: ['bolt'], String: ['string'],
   Peg: ['peg'], PegButton: ['peg'], Knob: ['knob', 'shaft'], Tip: ['tip'], Wrap: ['string'],
 };
 
@@ -112,11 +112,12 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
   function stateAt(id) {
     const n = stepIndex(id);
     const show = order().slice(0, n + 1).flatMap(addsOf);
-    const closed = n >= stepIndex('cover');
+    const closed = n >= stepIndex('cover') && !isOff(value('Off'), 'Guard');
+    const none = missing(sim.parts(), pre());
     const knobs = n >= stepIndex('knob');
-    const cavity = [n >= stepIndex('neck') && n < stepIndex('peg') && 'head', n < stepIndex('neck') && 'pocket', n < stepIndex('bridge') && 'bridge', !closed && 'route', !closed && 'rear', id === 'wiring' && 'hollow'].filter(Boolean);
+    const cavity = [n >= stepIndex('neck') && (n < stepIndex('peg') || none.cavity.includes('head')) && 'head', n < stepIndex('neck') && 'pocket', (n < stepIndex('bridge') || none.cavity.includes('bridge')) && 'bridge', !closed && 'route', n < stepIndex('cover') && 'rear', id === 'wiring' && 'hollow'].filter(Boolean);
     const bare = FaceParts.KNOB_NONE && value('Knob') === FaceParts.KNOB_NONE;
-    return { show: show.filter((name) => !(closed && INNARDS.includes(name)) && !(knobs && !bare && name === 'shaft')), cavity };
+    return { show: show.filter((name) => !none.hide.includes(name) && !(!closed && n >= stepIndex('cover') && name === 'moat') && !(closed && INNARDS.includes(name)) && !(knobs && !bare && name === 'shaft')), cavity };
   }
 
   /** 工程ごとの見る所 { spot: 高さの名前（または y）, dx・dy ずらす分(m), w・h 写す広さ(m), yaw, pitch }。behind = 裏から */
@@ -135,7 +136,8 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
   /** 工程 id に進むときの動き。電装と裏蓋は、裏から見る番を分ける */
   function phasesOf(id, before) {
     const later = effectsOn.enter(id).flatMap((effect) => effect.holds || []); // 加工の動きが自分で付ける部品
-    const adds = addsOf(id).filter((name) => !later.includes(name));
+    const { hide } = missing(sim.parts(), pre());
+    const adds = addsOf(id).filter((name) => !later.includes(name) && !hide.includes(name));
     const held = stateAt(before);
     const rear = Boolean(inside().rear);
     const group = [];
@@ -177,7 +179,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       const view = last.view;
       const plays = (list) => ({ list: list.map((effect) => ({ effect })), more: { sim, painted: Boolean(own.painted[pre()]), from: sim.parts(), home: view } });
       const leaving = plays(effectsOn.leave(from, { painted: own.painted[pre()], gloss: value('BodyFinish') <= 1 }));
-      const entering = plays(effectsOn.enter(id));
+      const entering = plays(effectsOn.enter(id).filter(({ id: name }) => name !== 'tune' || !missing(sim.parts(), pre()).hide.includes('string')));
       const attach = () => mover.attach(sim.object(), phasesOf(id, from), last, () => mover.play(entering.list, entering.more));
       if (leaving.list.length) { stage(sim.object(), stateAt(from)); mover.play(leaving.list, { ...leaving.more, next: attach }); }
       else attach();
@@ -351,7 +353,8 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     /** 項目を変えるときの動き。change() で 3D が新しくなり、中身は next になる */
     animate(keys, change, colorOf, next) {
       const fit = `${pre()}Fit`;
-      const names = keys.flatMap((key) => (key === fit ? FITS.filter((name) => fitOf(next[fit], name) !== fitOf(sim.parts()[fit], name)) : [key.slice(2)]));
+      const off = `${pre()}Off`;
+      const names = keys.flatMap((key) => (key === fit ? FITS.filter((name) => fitOf(next[fit], name) !== fitOf(sim.parts()[fit], name)) : key === off ? OFF.filter((name) => isOff(next[off], name) !== isOff(sim.parts()[off], name)) : [key.slice(2)]));
       const state = () => stateAt(current().id);
       const flying = [...new Set(names.flatMap((name) => PART_OF[name] || []))].filter((name) => state().show.includes(name));
       mover.skip();
