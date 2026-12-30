@@ -472,6 +472,23 @@ export function detailedBridge(b, kind, c, p, at) {
     for (const x of xs) t.barX(0.0049, 0.0011, x, y, f + 0.018, t.dim(0.4), 20); // 弦が通る溝は6本
     return xs.map(() => [[y, TOP]]);
   }
+  if (kind === 'roller') { // 弦ごとの丸い駒が横に動くブリッジ。両端の丸い大きなナットで高さを合わせる（ホワイトファルコン）
+    const w = at.width;
+    t.barX(0.003, w, 0, y, f + 0.0182, metal, 20);
+    for (const x of xs) {
+      for (const side of [-1, 1]) for (const [r, wide, at, hex] of [[0.0046, 0.0013, 0.0024, metal], [0.0041, 0.0012, 0.0012, t.dim(0.12)]]) t.barX(r, wide, x + side * at, y, f + 0.0182, hex, 20); // 外の輪と、その内側
+      t.barX(0.0037, 0.0014, x, y, f + 0.0182, t.dim(0.3), 16); // 弦が乗る溝
+    }
+    for (const side of [-1, 1]) {
+      const x = side * w / 2;
+      const turned = (line, hex = metal) => t.add(new THREE.LatheGeometry(line.map(([r, z]) => new THREE.Vector2(r, z)), 32).rotateX(PI / 2).translate(x, y, f), hex);
+      turned([[0.0032, 0.005], [0.0032, 0.015]], t.dim(0.1)); // 台に立つネジ
+      turned([[0.0032, 0.0082], [0.0088, 0.0082], [0.0092, 0.0088], [0.0092, 0.0116], [0.0088, 0.0122], [0.0032, 0.0122]]); // 高さを合わせる輪
+      turned([[0.0044, 0.0148], [0.0082, 0.0152], [0.0094, 0.0168], [0.0093, 0.0188], [0.0082, 0.0212], [0.006, 0.0229], [0.0034, 0.0238], [0.0018, 0.024], [0, 0.024]]); // 丸いナット
+      t.dot(0.0016, x, y, f + 0.0242, DARK);
+    }
+    return xs.map(() => [[y, TOP]]);
+  }
   if (kind === 'mustang') { // ムスタング型。溝を切った丸い筒の駒が6つ。前後の反った壁の間に並び、後ろの壁のネジで前後を合わせる
     const w = Math.max(s ? s.w : 0, span + 0.033);
     const front2 = y + 0.0085;
