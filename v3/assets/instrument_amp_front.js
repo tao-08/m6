@@ -40,7 +40,7 @@ export function createAmpFront({ labels, turn }) {
 
   /** 今の見方の { 真ん中, 手前, 上, 幅, 高さ, 奥行き } */
   function frame() {
-    if (whole) return { center: new THREE.Vector3(0, amp.size.y / 2, 0), normal: new THREE.Vector3(0, 0, 1), up: new THREE.Vector3(0, 1, 0), width: amp.size.x * 1.12, height: amp.size.y * 1.2, deep: amp.size.z / 2 };
+    if (whole) return { center: new THREE.Vector3(0, amp.size.y / 2, 0), normal: new THREE.Vector3(0, 0, 1), up: new THREE.Vector3(0, 1, 0), width: amp.size.x * 1.12, height: amp.size.y * 1.2, deep: Math.hypot(amp.size.x, amp.size.z) / 2 };
     const { center, normal, up, height } = amp.panel;
     right.crossVectors(up, normal);
     const spots = usable().map(([, knob]) => way.copy(knob.at).sub(center).dot(right)), [from, to] = [Math.min(...spots), Math.max(...spots)];
