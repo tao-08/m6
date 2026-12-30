@@ -48,9 +48,7 @@ function scenery() {
         g.applyMatrix4(m.matrixWorld);
         const colors = g.attributes.color;
         const c = new THREE.Color();
-        // paint は頂点の順に呼ばれる。面ごとに最初の頂点の色を使う
-        let n = 0;
-        b.add(g, '#fff', { paint: () => { const f = n - (n % 3); n++; c.setRGB(colors.getX(f), colors.getY(f), colors.getZ(f)); return '#' + c.getHexString(); } });
+        b.add(g, '#fff', { vertex: (i) => { c.setRGB(colors.getX(i), colors.getY(i), colors.getZ(i)); return '#' + c.getHexString(); } });
         m.geometry.dispose();
       });
     },
@@ -377,6 +375,7 @@ function room({ background, shade, warm = false, points, elevation, around = fal
     const person = createPerson(entry.parts, MOODS.concat((place.o?.sing ? EXTRA_MOODS.vo : EXTRA_MOODS[place.action]) || []), { shade });
     person.group.position.set(place.x || 0, place.y || 0, place.z || 0);
     person.group.rotation.y = place.yaw || 0;
+    person.kit = view.kit; // ドラムの色。呼ばれた人も部屋の色でたたく
     parent.add(person.group);
     const actor = { person, entry, place, i: actors.length };
     actors.push(actor);
@@ -845,19 +844,14 @@ function putLike(s, like, x, y, z) {
   const [make, lift] = PLACED[like];
   s.take(make(), x, y + lift, z, -0.3);
 }
-function amp(s, x, y, z, ry) {
-  s.add(box(0.62, 0.55, 0.32).rotateY(ry).translate(x, y + 0.28, z), '#3a3742');
-  s.add(box(0.5, 0.36, 0.02).translate(0, -0.04, 0.17).rotateY(ry).translate(x, y + 0.28, z), '#6d6878');
-}
-
 /* 縦長の画面では、前後に広く並んで画面を使う */
 const STUDIO_SPOTS = { dr: [0, -2.7, 0], key: [1.35, -1.2, -0.35], gt: [1.45, 1.3, -0.3], ba: [-1.45, 0.2, 0.3], vo: [-0.25, 2.4, 0] };
 const PARTS0 = FaceParts.normalize({});
 
 /** 部屋にいつもある機材。だれも使っていない楽器も置いておく */
-function gear(s, o, spots, roles) {
+function gear(s, o, spots, roles, look, ampX) {
   const [dx, dz] = spots.dr;
-  if (!roles.has('dr')) s.take(Items.createDrums(), o.x + dx, o.y, o.z + dz);
+  if (!roles.has('dr')) s.take(Items.createDrums(look.kit), o.x + dx, o.y, o.z + dz);
   if (!roles.has('vo')) {
     const [vx, vz] = spots.vo;
     s.take(Items.createMicStand(), o.x + vx, o.y, o.z + vz + 0.53);
@@ -875,35 +869,32 @@ function gear(s, o, spots, roles) {
   for (const role of ['gt', 'ba']) {
     const [x, z] = spots[role];
     const side = Math.sign(x);
-    const ax = o.x + side * 2.15;
+    const ax = o.x + side * ampX;
     const az = o.z + z - 1.0;
-    amp(s, ax, o.y, az, -side * 0.45);
+    s.take(Items.createAmp(role === 'gt' ? 'stack' : 'bass'), ax, o.y, az, -side * 0.45);
+    if (roles.has(role)) Items.cable(s, [o.x + x, o.z + z], [ax, az + 0.2], [o.x + x + side * 0.55, o.z + z + 0.2], o.y);
   }
 }
+/** 弾きながら歌う人か（真ん中のマイクでギターを持つ） */
+const singsWithGuitar = (m) => m.role === 'vo' && m.play === 'gt';
 
-/** 1部屋に1組。band = [{person: entry, role, play, sing}…]（FaceRooms.bands の1つ） */
-function studioRoom(band, tall) {
+/** 1部屋に1組。band = [{person: entry, role, play, sing}…]（FaceRooms.bands の1つ）、side = 何番目の部屋か（壁とドラムの色が変わる） */
+function studioRoom({ band, side }, tall) {
+  const look = Items.STUDIO_LOOKS[side % Items.STUDIO_LOOKS.length];
   const spots = tall ? STUDIO_SPOTS : BAND_SPOTS;
   const back = tall ? -3.6 : -2.7;
   const view = room({ background: '#d9cfe0', shade: ROOM_SHADES.studio, points: corners(tall ? 2.45 : 3.1, back, tall ? 3.1 : 2.3, 2.3, 1.9), elevation: tall ? 36 : 28 });
   const s = scenery();
-  s.add(new THREE.PlaneGeometry(140, 140).rotateX(-PI / 2), '#b98d68');
-  const wall = back - 0.5;
-  s.box(100, 18, 0.2, 0, 9, wall, '#8d86a8');
-  // 吸音パネル。山形の溝の向きを交互にする
-  for (let col = -4; col <= 4; col++) {
-    for (let row = 0; row < 2; row++) {
-      const x = col * 1.12;
-      const y = 1.3 + row * 1.12;
-      s.box(1.0, 1.0, 0.06, x, y, wall + 0.12, '#5b5478');
-      for (let k = -1.5; k <= 1.5; k++) {
-        if ((col + row) % 2) s.box(0.13, 0.9, 0.08, x + k * 0.23, y, wall + 0.17, '#6e678e');
-        else s.box(0.9, 0.13, 0.08, x, y + k * 0.23, wall + 0.17, '#6e678e');
-      }
-    }
-  }
-  s.add(new THREE.BoxGeometry(tall ? 4.4 : 5.4, 0.016, tall ? 5.6 : 3.6).translate(0, 0.008, -0.1), '#9a4f5c');
-  gear(s, { x: 0, y: 0, z: 0 }, spots, new Set(band.flatMap((m) => [m.role, m.play, ...(m.sing ? ['vo'] : [])])));
+  view.kit = look.kit;
+  Items.buildStudio(s, look, back - 0.5, tall
+    ? { door: -1.45, clock: -0.5, board: 0.45, speakers: [-2.35, 2.2] }
+    : { door: -2.3, clock: -1.3, rack: -1.25, board: 1.0, stools: -3.35, speakers: [-3.2, 2.5] }, spots.dr);
+  // 真ん中で弾きながら歌う人は、リードと別の一体型のアンプにつなぐ
+  const front = band.some(singsWithGuitar);
+  const [cx, cz] = tall ? [-2.05, 1.35] : [3.75, -1.0];
+  if (front || !tall) s.take(Items.createAmp('clean'), cx, 0, cz, tall ? 0.45 : -0.4);
+  if (front) Items.cable(s, [spots.vo[0], spots.vo[1]], [cx, cz + 0.2], tall ? [-1.3, 2.5] : [2.6, 1.5]);
+  gear(s, { x: 0, y: 0, z: 0 }, spots, new Set(band.flatMap((m) => [m.role, ...(singsWithGuitar(m) ? [] : [m.play]), ...(m.sing ? ['vo'] : [])])), look, tall ? 2.15 : 2.75);
   for (const { person, role, play, sing } of band) {
     const [x, z, yaw] = spots[role];
     view.add(person, { x, z, yaw, action: play, o: { sing } });
@@ -956,8 +947,12 @@ function liveRoom({ band, crowd }, tall) {
   for (const { person, role, play, sing } of band) {
     const [x, z, yaw] = BAND_SPOTS[role];
     view.add(person, { x: center.x + x, y: top, z: center.z + z, yaw: yaw + (tall ? 0 : 0.2), action: play, o: { sing } });
-    if (role === 'gt' || role === 'ba') amp(s, center.x + x * 1.3, top, center.z - 1.2, x < 0 ? 0.4 : -0.4);
+    if (role === 'gt' || role === 'ba') s.take(Items.createAmp(role === 'gt' ? 'stack' : 'bass'), center.x + x * 1.42, top, center.z - 1.2, x < 0 ? 0.4 : -0.4);
     putLike(s, person.like, center.x + x + (x > 0 ? 0.62 : -0.62), top, center.z + z + 0.45);
+  }
+  if (band.some(singsWithGuitar)) {
+    s.take(Items.createAmp('clean'), center.x - 1.4, top, center.z - 1.6, 0.25);
+    Items.cable(s, [center.x, center.z + 1.25], [center.x - 1.4, center.z - 1.4], [center.x - 0.8, center.z + 0.5], top);
   }
   crowd.forEach((person, i) => {
     const p = seat(i);
