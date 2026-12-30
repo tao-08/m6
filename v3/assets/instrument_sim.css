@@ -54,8 +54,6 @@
 .isim[data-workshop] .isim-controls > :is(.isim-tabs, .isim-sections, .isim-favs, .isim-editing) { display: none; }
 .isim[data-workshop] .isim-panel { grid-row: 2; align-content: start; overflow: hidden auto; overscroll-behavior: contain; }
 .isim[data-workshop] .isim-step-nav { grid-row: 3; align-items: center; }
-.toolbar:has(+ .isim[data-workshop]) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-.toolbar:has(+ .isim[data-workshop]) > * { flex: none; }
 .isim-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .isim-card { gap: 12px; }
 .isim-card .isim-group__title { color: var(--text); font-size: var(--fs-lg); outline: none; }

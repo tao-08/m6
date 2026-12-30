@@ -29,17 +29,19 @@ render_header($title, 'tools');
 <script type="importmap"><?= instrument_import_map(['instrument_build', 'instrument_real', 'instrument_knob', 'instrument_cut', 'instrument_surface', 'instrument_stickers', 'instrument_stage', 'instrument_making', 'instrument_steps', 'instrument_effects',
     ...array_map(static fn (string $path): string => basename($path, '.js'), glob(__DIR__ . '/assets/instrument_fx_*.js'))]) ?></script>
 
+<?php if (!$workshop): ?>
 <nav class="crumbs"><a href="tools?tab=game&amp;sub=instrument">ツール</a> / <?= h($title) ?></nav>
+<?php endif; ?>
 <h1 class="display display--sm<?= $workshop ? ' isim-title' : '' ?>"><?= h($title) ?></h1>
+<?php if (!$workshop): ?>
 <div class="toolbar">
     <a class="btn btn--sm" href="instrument_gallery"><?= icon('account_balance') ?> ギャラリー</a>
-    <?php if ($workshop): ?>
-    <a class="btn btn--sm" href="instrument_sim"><?= icon('music_note') ?> 楽器シミュレーター</a>
-    <?php elseif (is_admin()): ?>
+    <?php if (is_admin()): ?>
     <a class="btn btn--sm" href="instrument_workshop"><?= icon('handyman') ?> 楽器工房</a>
     <?php endif; ?>
     <?php require __DIR__ . '/partials/instrument_request.php'; ?>
 </div>
+<?php endif; ?>
 
 <div class="isim" id="isim"<?= $workshop ? ' data-workshop' : '' ?><?php if ($favorites !== null): ?> data-favorites="<?= h(json_encode($favorites)) ?>"<?php endif; ?><?php if ($stickers !== null): ?> data-stickers="<?= h(json_encode($stickers)) ?>" data-sticker-max="<?= INSTRUMENT_STICKER_MAX ?>"<?php endif; ?>>
     <div class="isim-slot" data-slot><?php /* スマホで小窓にしている間、元の場所の高さを保つ */ ?>
