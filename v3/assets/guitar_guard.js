@@ -113,6 +113,29 @@ export function guardPoints(body, type) {
     return [px, py];
   });
 }
+/**
+ * 裏に色を塗った透明アクリルのピックガード（グレッチ）。下の薄い板が塗装、上が透明な厚み。実物の部品の写真に合わせ、縁は角を落として明るく光らせる。
+ * from = 裏の面、top = 表の面
+ */
+export function plexiGuard(b, shape, { from, top, paint, segments }) {
+  const [coat, soft] = [0.0005, 0.0007]; // 塗装の厚み、縁の角の落とし
+  b.add(new THREE.ExtrudeGeometry(shape, { depth: coat, bevelEnabled: false, curveSegments: segments }).translate(0, 0, from), paint, { finish: 'guard:paint' });
+  const slab = new THREE.ExtrudeGeometry(shape, { depth: top - from - coat - soft, bevelEnabled: true, bevelSize: soft, bevelOffset: -soft, bevelThickness: soft, bevelSegments: 1, curveSegments: segments }).translate(0, 0, from + coat);
+  const { position } = slab.attributes;
+  const parts = [[], []]; // 表の面と、縁。裏の面は塗装に付いていて見えない
+  for (let i = 0; i < position.count; i += 3) {
+    const zs = [0, 1, 2].map((k) => position.getZ(i + k));
+    if (Math.max(...zs) < from + coat + 1e-5) continue;
+    const list = parts[Math.min(...zs) > top - 1e-5 ? 0 : 1];
+    for (let k = 0; k < 3; k++) list.push(position.getX(i + k), position.getY(i + k), zs[k]);
+  }
+  for (const [n, list] of parts.entries()) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
+    g.computeVertexNormals();
+    b.add(g, n ? FaceParts.mix(FaceParts.mix(paint, '#ffffff', 0.35), '#000000', 0.68) : '#000000', { finish: 'guard:plexi' }); // 光を足す材質なので、黒は映り込みだけになる
+  }
+}
 /*
  * ----- べっ甲の縁 -----
  * フェンダーの板は、上からべっ甲・白・黒・白の4枚重ね。縁を斜めに削るので、上から見ると白・黒・白の帯が出る。
