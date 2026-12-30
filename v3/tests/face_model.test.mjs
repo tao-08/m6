@@ -50,12 +50,12 @@ for (const [name, extra] of [['立っている', {}], ['眼鏡を上へ大きく
   console.log(`  ok   眼鏡の縁とレンズの中心が合う（${name}）`);
 }
 // ヘッドの色（木・胴と同じ・黒）は、選べる形のすべてで変わる
-const { createGuitar, createBass, createKeyboard, hasScrews, fHoleShapes } = await import('../assets/face_items.js');
+const { createGuitar, createBass, createKeyboard, hasScrews, fHoleShapes, isHeadless } = await import('../assets/face_items.js');
 for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
   const [min, max] = FaceParts.FIELDS[`${pre}Shape`];
   for (const color of [4, 11]) { // 単色と、縁から色が変わるもの
     for (let shape = min; shape <= max; shape++) {
-      if (FaceParts.HIDDEN_SHAPES[`${pre}Shape`].includes(shape)) continue;
+      if (FaceParts.HIDDEN_SHAPES[`${pre}Shape`].includes(shape) || (pre === 'gt' && isHeadless(shape))) continue; // ヘッドの無い形は色を選ばない
       const looks = [0, 1, 2].map((head) => {
         const item = create(FaceParts.normalize({ [`${pre}Shape`]: shape, [`${pre}Color`]: color, [`${pre}Head`]: head }), 1);
         const colors = [];
@@ -217,7 +217,7 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
     if (FaceParts.HIDDEN_SHAPES[shapeKey].includes(shape)) continue;
     const [off, on] = [0, 1].map((hole) => many(FaceParts.normalize({ [shapeKey]: shape, [`${pre}FHole`]: hole })));
     assert.equal(on > off, FaceParts.F_HOLES[shapeKey].includes(shape), `${shapeKey} ${shape}: f字孔の付け外しが違う`);
-    assert.equal(many(FaceParts.normalize({ [shapeKey]: shape })), pre === 'gt' && [5, 12].includes(shape) ? on : off, `${shapeKey} ${shape}: 項目が無いときのf字孔が違う`);
+    assert.equal(many(FaceParts.normalize({ [shapeKey]: shape })), pre === 'gt' && [5, 12, 16, 17].includes(shape) ? on : off, `${shapeKey} ${shape}: 項目が無いときのf字孔が違う`);
   }
 }
 count++;
@@ -227,7 +227,7 @@ console.log('  ok   f字孔は選べる形だけに付け外しでき、前に�
 for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
   const [min, max] = FaceParts.FIELDS[`${pre}Shape`];
   for (let shape = min; shape <= max; shape++) {
-    if (FaceParts.HIDDEN_SHAPES[`${pre}Shape`].includes(shape)) continue;
+    if (FaceParts.HIDDEN_SHAPES[`${pre}Shape`].includes(shape) || (pre === 'gt' && isHeadless(shape))) continue;
     for (const real of [false, true]) {
       const many = (v) => create({ ...FaceParts.normalize({ [`${pre}Shape`]: shape, [`${pre}Bind`]: 0, ...v }), real }, 1).geometry.attributes.position.count;
       const [off, on] = [0, 1].map((v) => many({ [`${pre}BindHead`]: v }));
