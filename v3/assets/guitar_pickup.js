@@ -157,7 +157,8 @@ export function drawBassPickup(b, p, { kind, x, y, pair, w = BASS_PICKUP_SIZES[k
       for (const sx of covered ? [] : xs) for (const s of [-1, 1]) dot(sx, y + s * h * 0.225, 0.0043);
       return;
     }
-    for (const s of [-1, 1]) ear(x + s * (w / 2 + 0.002), y, s);
+    // 耳は3つ。低い弦の側に2つ、高い弦の側に1つ（写真）
+    for (const [s, dy] of [[-1, 0.27], [-1, -0.27], [1, 0]]) ear(x + s * (w / 2 + 0.002), y + dy * h, s + dy);
     for (let i = 0; !covered && i < 8; i++) dot(x + (i % 4 - 1.5) * w * 0.22, y + (i < 4 ? 1 : -1) * h * 0.23, 0.0038);
     return;
   }
