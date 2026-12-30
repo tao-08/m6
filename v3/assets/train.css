@@ -57,10 +57,9 @@
 .train-gauge text { fill: #fff; font-size: var(--fs-2xs); font-weight: 800; text-anchor: end; dominant-baseline: central; }
 .train-gauge .me { fill: #fff; stroke: #000; stroke-width: 1; }
 .train-gauge.is-just { background: var(--ok); }
-/* 行き過ぎた距離の数字。緑の地では読めないので白を敷く */
+/* 行き過ぎた距離の数字 */
 .train-over { color: #d90f0f; }
 .train-gauge .train-over { color: #ff5a5f; }
-.train-gauge.is-just .train-over { color: #d90f0f; background: #fff; border-radius: var(--r-xs); padding: 0 3px; }
 .train-hud[hidden] { display: none; }
 .train-limit { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 3px solid #d90f0f; background: #fff; color: #14131a; font-size: var(--fs-sm); font-weight: 900; }
 .train-start { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; background: rgb(0 0 0 / .45); color: #fff; }

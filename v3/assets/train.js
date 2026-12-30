@@ -531,7 +531,9 @@ if (typeof document !== 'undefined') (() => {
   const away = (m) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`);
   const sum = (key) => done.reduce((n, r) => n + r[key], 0);
 
-  /** 「前置き 数字 単位」を書く。over（行き過ぎ）のときは数字だけ赤くする */
+  const JUST_M = 0.5; // ぴったりの幅。この中は目盛りが緑、超えて行き過ぎたら数字が赤
+
+  /** 「前置き 数字 単位」を書く。over のときは数字だけ赤くする */
   function distance(el, head, text, over) {
     const [value, unit] = text.split(' ');
     const n = document.createElement('span');
@@ -550,7 +552,7 @@ if (typeof document !== 'undefined') (() => {
       $('[data-by-name]').textContent = by[0].replace('ヶ', 'ケ');
       $('[data-by-dist]').textContent = away(by[1] - state.pos);
     }
-    distance($('[data-dist]'), '', Math.abs(left) < 10 ? `${left.toFixed(1)} m` : away(left), left < 0);
+    distance($('[data-dist]'), '', Math.abs(left) < 10 ? `${left.toFixed(1)} m` : away(left), left < -JUST_M);
     const next = nextLimit(state.pos, state.line);
     $('[data-next]').hidden = !next;
     if (next) $('[data-next]').textContent = `制限 ${next[1]} まで ${Math.round(next[0] / 10) * 10}m`;
@@ -589,8 +591,8 @@ if (typeof document !== 'undefined') (() => {
     if (box.hidden) return;
     const gap = Math.abs(left);
     const text = gap < 1 ? `${Math.round(gap * 100)} cm` : `${gap.toFixed(gap < 10 ? 2 : 1)} m`;
-    distance($('[data-gap]'), left < 0 ? '超過 ' : 'あと ', text, left < 0);
-    box.classList.toggle('is-just', gap <= 0.5);
+    distance($('[data-gap]'), left < 0 ? '超過 ' : 'あと ', text, left < -JUST_M);
+    box.classList.toggle('is-just', gap <= JUST_M);
 
     const svg = $('[data-scale]');
     const [w, h] = [svg.clientWidth, svg.clientHeight];
