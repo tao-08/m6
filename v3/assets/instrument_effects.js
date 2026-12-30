@@ -26,6 +26,7 @@
  *    cover(erase)    over に before を敷き、erase(ctx) で塗った形の所だけ消す（= 変えた後の姿が見えてくる）。before は写す前の絵で、消さなければ変える前のまま
  *    changed()       変える前と後で色の違う所 { mask: canvas, top, bottom }（top・bottom は 0〜1）
  *    props           道具（紙やすり・缶・オーブンなど）の 3D を足す THREE.Group。座標は楽器の中の座標（1mm = MM、表が +z、ヘッドが +y）
+ *    bench           胴に載せる前の板だけを出している工程か（部品を切り出す動きは流さない）
  *    part(name)      部品の { geometry, box, center }（中の座標）。無ければ null。名前は guitar_build.js の b.part（body・neck・fret・inlay・string・pot …）
  *    spots           userData.spots（bridge・head・peg などの位置）
  *    project([x, y, z])  中の座標 → 画面の [px, py]
@@ -43,6 +44,9 @@ import * as THREE from './toon/vendor/three.module.js';
 import { INSTRUMENT_BURST_SWATCHES } from './face_instrument_meta.js';
 import { MM } from './guitar_rules.js';
 import aged from './instrument_fx_aged.js';
+import bind from './instrument_fx_bind.js';
+import bolt from './instrument_fx_bolt.js';
+import bridge from './instrument_fx_bridge.js';
 import brush from './instrument_fx_brush.js';
 import buff from './instrument_fx_buff.js';
 import burst from './instrument_fx_burst.js';
@@ -51,7 +55,10 @@ import foto from './instrument_fx_foto.js';
 import fret from './instrument_fx_fret.js';
 import glitter from './instrument_fx_glitter.js';
 import inlay from './instrument_fx_inlay.js';
+import nut from './instrument_fx_nut.js';
+import peg from './instrument_fx_peg.js';
 import sand from './instrument_fx_sand.js';
+import screws from './instrument_fx_screws.js';
 import solder from './instrument_fx_solder.js';
 import spray from './instrument_fx_spray.js';
 import tune from './instrument_fx_tune.js';
@@ -62,7 +69,7 @@ const GLOSS = 1; // BodyFinish
 const QUICK = 3; // 「なし」を選んだときの早送り
 
 /** 工程に入って、部品が付いたあと */
-const ENTER = { grain: [sand], inlay: [inlay], fret: [fret], wiring: [solder], done: [tune] };
+const ENTER = { bind: [bind], grain: [sand], inlay: [inlay], fret: [fret], nut: [nut], peg: [peg], join: [bolt], wiring: [solder], cover: [screws], mount: [screws], bridge: [bridge], done: [tune] };
 /** 工程を終えて次へ進む前 */
 const LEAVE = { paint: [buff] };
 
@@ -71,6 +78,9 @@ export const effectsOn = {
   enter: (id) => ENTER[id] || [],
   leave: (id, { painted, gloss }) => (LEAVE[id] || []).filter((effect) => effect !== buff || painted && gloss),
 };
+
+/** バインディングを選んだとき。選ぶまで付いていないので、工程に入ったときではなく、選んだときに流す */
+export const binding = bind;
 
 /** 項目を変えたときの動き。names = 変わった項目（gt・ba を除いた名前）、to = 変えた後、painting = 塗る工程。無ければ null */
 export function effectOf(names, pre, to, painting) {
@@ -158,7 +168,7 @@ export function begin({ effect, quick = false, plain = false }, { sim, tools, ch
   const point = new THREE.Vector3();
   const fx = {
     MM, THREE, before, props, over: pen, w: canvas.width, h: canvas.height,
-    pre: sim.kind(), from, to, painted, home, color: plain ? null : color, spots: source.userData.spots,
+    pre: sim.kind(), from, to, painted, home, bench: Boolean(obj.children.find((o) => o.name === 'making')?.userData.bench), color: plain ? null : color, spots: source.userData.spots,
     changed: () => { if (!diff) { sim.render(); diff = changed(before, canvas); } return diff; },
     cover(erase) {
       pen.globalAlpha = 1;
