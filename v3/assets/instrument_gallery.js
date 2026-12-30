@@ -9,6 +9,7 @@ import { windingOf } from './instrument_sound.js';
 import { xray } from './instrument_xray.js';
 import { createPlayer } from './instrument_play.js';
 import { createTurner } from './instrument_turn.js';
+import { createStrings } from './instrument_strings.js';
 import { SHAPE_NAMES } from './face_instrument_meta.js';
 import { createStickerView } from './instrument_stickers.js';
 
@@ -217,12 +218,14 @@ async function fillMemo(item) {
 }
 
 /* ----- 演奏する。指板は 3D の下に出す ----- */
-const player = createPlayer({ voice: root.dataset.voice, amps: root.dataset.amps, onFlow: (flow) => { if (viewer?.flow(flow)) redraw(); }, onTurn: () => { turner?.sync(); redraw(); } });
+const player = createPlayer({ voice: root.dataset.voice, amps: root.dataset.amps, onFlow: (flow) => { if (viewer?.flow(flow)) redraw(); }, onTurn: () => { turner?.sync(); redraw(); }, onRing: (...note) => strings?.ring(...note) });
 const turner = viewer && createTurner({ stage, canvas: viewer.canvas, camera: viewer.camera, object: viewer.shown, lefty: viewer.lefty, player, draw: redraw });
+const strings = viewer && createStrings({ stage, canvas: viewer.canvas, camera: viewer.camera, object: viewer.shown, player, draw: redraw });
+const hears = 'voice' in root.dataset; // 音を出してよい人か（lib/instrument_modules.php の instrument_sound_open）
 const xrayBtn = dialog.querySelector('[data-view-xray]');
 let seeing = false;
 const showView = () => {
-  xrayBtn.hidden = viewing.kind === 'kb' || !windingOf(window.FaceParts.normalize(viewing.parts), viewing.kind); // 中に電装のある楽器だけ
+  xrayBtn.hidden = !hears || viewing.kind === 'kb' || !windingOf(window.FaceParts.normalize(viewing.parts), viewing.kind); // 中に電装のある楽器だけ
   const on = seeing && !xrayBtn.hidden;
   xrayBtn.classList.toggle('is-active', on);
   xrayBtn.setAttribute('aria-pressed', String(on));
@@ -258,7 +261,7 @@ const openPreview = async (e) => {
   dialog.querySelector('.modal__title').textContent = item.name || shapeName(item);
   const memo = dialog.querySelector('[data-view-memo]');
   if (memo) memo.textContent = item.memo;
-  playBtn.hidden = item.kind === 'kb' || isStringless(window.FaceParts.normalize(item.parts), item.kind);
+  playBtn.hidden = !hears || item.kind === 'kb' || isStringless(window.FaceParts.normalize(item.parts), item.kind);
   resetView();
   stage.append(viewer.canvas);
   showView();

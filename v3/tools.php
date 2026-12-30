@@ -15,6 +15,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_login();
 require_once __DIR__ . '/lib/repository.php';
+require_once __DIR__ . '/lib/instrument_modules.php'; // instrument_sound_open()
 
 // [行き先, アイコン, 名前, 説明, タグ（権限のラベル。無ければ省略）]
 $tools = [
@@ -58,7 +59,7 @@ $tools = [
     // シミュレーターで公開（鍵を開ける）にした楽器が横に流れる
     ['instrument_gallery', 'account_balance', 'ギャラリー', 'みんなが作ったギターやベースを鑑賞できます。', 'ベータ版'],
     // 代表的な機種とギャラリーの楽器を、その場で弾く（音は弦の動きの計算 = assets/instrument_voice.js）
-    ['instrument_play', 'play_circle', '楽器を弾く', 'ギターとベースを選んで、すぐに演奏できます。', 'ベータ版'],
+    ...(instrument_sound_open() ? [['instrument_play', 'play_circle', '楽器を弾く', 'ギターとベースを選んで、すぐに演奏できます。', INSTRUMENT_SOUND_ADMIN_ONLY ? '管理者' : 'ベータ版']] : []),
     // シミュレーターの画面で、木のボディから工程の順に作る（instrument_workshop.php。今は管理者だけ）
     ...(is_admin() ? [['instrument_workshop', 'handyman', '楽器工房', '木のボディに塗装やパーツを加えて、ギターやベースを作ります。', '管理者']] : []),
     // マフスイーパー（一人用。点数は自己ベストだけ solo_best に残り、ランキングに出る = lib/solo_game.php）
