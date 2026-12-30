@@ -169,7 +169,7 @@ for (const [pre, shape, guard, count] of [['gt', 6, 0, 0], ['gt', 3, 2, 37], ['g
 count++;
 console.log('  ok   ネジはシミュレーターで選んだときだけ描く');
 // 質感（材質の区分）はリアルモードだけ。コレクションは材質1つで、描画の回数を増やさない
-for (const create of [createGuitar, createBass, createKeyboard]) {
+for (const create of [createGuitar, createBass]) {
   const p = FaceParts.normalize({ gtShape: 5, baShape: 6 }); // 実物の寸法も裏の部品も持たない形
   const [toon, real] = [create(p, 2).geometry, create({ ...p, real: true }, 2).geometry];
   assert.equal(toon.groups.length, 0, 'コレクションの材質が分かれる');
@@ -178,6 +178,15 @@ for (const create of [createGuitar, createBass, createKeyboard]) {
   // 胴の縁の作り直しと裏の部品で面の数は変わるが、大きくは増えない
   const added = (real.groups.reduce((sum, g) => sum + g.count, 0) - toon.index.count) / 3;
   assert.ok(added < 2100, `リアルで面が増えすぎる（${added}）`);
+}
+// キーボードは、リアルだけ角の丸みと印字を描く。コレクションには何体も並ぶので軽い形にする
+for (const kbShape of [0, 1, 2, 3, 4, 5]) {
+  const p = FaceParts.normalize({ kbShape });
+  const [toon, real] = [createKeyboard(p).geometry, createKeyboard({ ...p, real: true }).geometry];
+  assert.equal(toon.groups.length, 0, 'コレクションの材質が分かれる');
+  assert.ok(real.userData.finishes.includes('satin') && real.userData.finishes.length <= 6, 'リアルの材質が分かれない');
+  assert.ok(toon.index.count / 3 < 12000, `kbShape ${kbShape}: コレクションの面が多すぎる`);
+  assert.ok(real.groups.reduce((sum, g) => sum + g.count, 0) / 3 < 50000, `kbShape ${kbShape}: リアルの面が多すぎる`);
 }
 count++;
 console.log('  ok   リアルモードだけ材質を分ける');

@@ -69,7 +69,7 @@ function createViewer() {
       stickers.set(item.stickers, Boolean(item.parts.lefty));
       renderer.setPixelRatio(1);
       renderer.setSize(360, 480, false);
-      draw(0.12, 0.06, fit(obj, 3 / 4), 3 / 4);
+      draw(0.12, item.kind === 'kb' ? 0.45 : 0.06, fit(obj, 3 / 4), 3 / 4);
       const url = renderer.domElement.toDataURL('image/png');
       drop(obj);
       if (shown) shown.visible = true;
@@ -112,7 +112,7 @@ track.addEventListener('click', (e) => {
   viewing = item;
   dialog.querySelector('.modal__title').textContent = item.name;
   dialog.querySelector('[data-view-memo]').textContent = item.memo;
-  Object.assign(view, { yaw: 0.25, pitch: 0.1, zoom: 1 });
+  Object.assign(view, { yaw: 0.25, pitch: item.kind === 'kb' ? 0.45 : 0.1, zoom: 1 });
   stage.append(viewer.canvas);
   viewer.show(item);
   window.openSheet('igal-view');
