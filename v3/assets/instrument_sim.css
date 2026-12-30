@@ -31,7 +31,7 @@
 .isim-tabs { margin: 0; position: static; width: max-content; max-width: 100%; }
 .isim-sections { margin: 0; width: 100%; box-sizing: border-box; position: static; scrollbar-width: none; }
 .isim-sections[hidden], .isim-sections .tab[hidden] { display: none; }
-.isim-sections .tab { flex: 1 0 auto; flex-direction: column; justify-content: center; gap: 0; padding-block: 4px; padding-inline: 8px; line-height: 1.25; }
+.isim-sections .tab { flex: 1 0 auto; justify-content: center; padding-inline: 8px; }
 .isim-tabs .tab, .isim-sections .tab { min-height: 44px; align-items: center; }
 /* スマホ: 6つのタブを横に送らずに並べる */
 @media (max-width: 480px) { .isim-sections .tab { padding-inline: 3px; font-size: var(--fs-2xs); } }

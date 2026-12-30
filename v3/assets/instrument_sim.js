@@ -853,14 +853,7 @@ function pickupGroups() {
     ['pickups', 0.12, at],
   ));
   if ([parts.gtPuF, parts.gtPuC, parts.gtPuR].some((v) => v > 1)) groups.push(optionGroup('ピックアップの色', 'gtPuColor', PICKUP_TONE_NAMES, ['pickups', 0.12, shown]));
-  return [...presetGroups(), ...groups, ...base];
-}
-
-/** プリセットのあり・なし（ジャズマスター）。見本は左右のツノが入る幅で写す */
-function presetGroups() {
-  const { presets } = guardChoices(FaceParts, instrument, parts.gtShape);
-  if (!presets?.includes(parts.gtGuard)) return [];
-  return [optionGroup('プリセット', 'gtGuard', { [presets[0]]: 'あり', [presets[1]]: 'なし' }, ['pickups', 0.27, 0], presets, parts.gtGuard, pickGuardModel)];
+  return [...groups, ...base];
 }
 
 /** 寄った見本で選ぶ欄。小さめに並べる。focus は選択肢の番号で変えるときは関数 */
@@ -967,7 +960,7 @@ function renderPanel() {
 
 /* ----- 設定のタブ ----- */
 // 見えているタブの項目だけを作る（見本の絵は、そのタブを開いたときに描く）
-const SECTIONS = [['shape', 'シェイプ'], ['body', 'ボディ'], ['neck', 'ネック'], ['parts', 'パーツ'], ['pickup', 'ピックアップ・バリエーション'], ['sticker', 'ステッカー']];
+const SECTIONS = [['shape', 'シェイプ'], ['body', 'ボディ'], ['neck', 'ネック'], ['parts', 'パーツ'], ['pickup', 'ピックアップ'], ['sticker', 'ステッカー']];
 
 function renderSections() {
   if (!sectionsEl.querySelector('.tab')) { // ボタンは1回だけ作る（renderTabs と同じ理由）
@@ -975,8 +968,9 @@ function renderSections() {
       type: 'button',
       class: 'tab',
       'data-id': id,
+      text: label,
       on: { click: () => showSection(id) },
-    }, ...label.split(/(?<=・)/).map((text) => el('span', { text }))))); // 長い名前は「・」で折り返す
+    })));
   }
   sectionsEl.hidden = instrument === 'kb';
   // ピックアップを選べない形では、タブを出さない
@@ -1062,6 +1056,19 @@ function bridgeNames(shape) {
 /** ブリッジの見本の写し方。胴の後ろまで伸びるビグスビー（グレッチのロッキングバーブリッジはビグスビーと組）とマエストロは引き、ほかは駒に寄る */
 const bridgeFocus = (i) => (i === 1 || i === 10 || (i === 8 && parts.gtShape === 12) ? ['bridge', 0.2, -0.025] : ['bridge', 0.12, -0.012]);
 
+/** プリセットボタンのあり・なし（ジャズマスター）。見本は左右のツノが入る幅で写す */
+function variationGroup(presets) {
+  if (!presets?.includes(parts.gtGuard)) return [];
+  return [optionGroup('バリエーション', 'gtGuard', { [presets[0]]: 'プリセットボタンあり', [presets[1]]: 'プリセットボタンなし' }, ['pickups', 0.27, 0], presets, parts.gtGuard, pickGuardModel)];
+}
+
+let lastGuard = 0; // ジャズマスター・ジャガーで最後に付けていたピックガード。「なし」にしても、「あり」で同じ型へ戻す
+/** ジャズマスター・ジャガーのピックガードの欄。型はモデルとバリエーションで選ぶので、付け外しだけを選ぶ */
+function modelGuardGroup([full]) {
+  lastGuard = parts.gtGuard || lastGuard || full;
+  return optionGroup('ピックガード', 'gtGuard', { 0: 'なし', [lastGuard]: 'あり' }, ['body', 0.48], [0, lastGuard], parts.gtGuard, (i) => (i ? pickGuardModel(i) : setParts({ gtGuard: i })));
+}
+
 function partSections(pre) {
   const toggles = [
     ['Line', 'ライン'],
@@ -1069,8 +1076,9 @@ function partSections(pre) {
   ].filter(([name]) => allowed(pre + name)).map(([name, label]) => partToggle(pre + name, label));
   const guard = guardChoices(FaceParts, pre, parts[`${pre}Shape`]);
   return [
+    ...variationGroup(guard.presets),
     ...(!guard.order.length ? [] : [
-      optionGroup('ピックガード', `${pre}Guard`, guard.names, ['body', 0.48], guard.order, guard.modelOf(parts[`${pre}Guard`])),
+      guard.presets ? modelGuardGroup(guard.presets) : optionGroup('ピックガード', `${pre}Guard`, guard.names, ['body', 0.48], guard.order),
       swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),
     ]),
     swatchGroup('パーツの色', `${pre}Metal`, METALS.map((m) => m[0]), METALS.map((m) => m[1])),
