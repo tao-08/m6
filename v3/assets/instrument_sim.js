@@ -386,15 +386,22 @@ function shoot(scene, camera, size, gloss = true) {
 }
 
 /* ----- 状態変更 ----- */
+/** 同じモデルの4弦と5弦の切り替えか。別のシェイプにするのと違い、色や部品は標準に戻さない */
+const onlyStrings = (pre, changes) => Boolean(stringPairOf(pre, parts[`${pre}Shape`])?.includes(changes[`${pre}Shape`]));
+
 function setParts(changes, user = true) {
   const next = { ...parts, ...changes };
   for (const pre of ['gt', 'ba']) {
-    if (!user || changes[`${pre}Shape`] === undefined) continue;
+    if (!user || changes[`${pre}Shape`] === undefined || onlyStrings(pre, changes)) continue;
     for (const [name, value] of Object.entries(FaceParts.SHAPE_DEFAULTS[pre][changes[`${pre}Shape`]])) {
       if (!touched.has(pre + name)) next[pre + name] = value;
     }
   }
   FaceParts.settleGuard(next, parts, changes, touched);
+  // 5弦に無い型（’51）から移るとピックガードが標準の型になる。色も標準のままだったなら、その型の色にする
+  if (onlyStrings('ba', changes) && next.baGuard !== parts.baGuard && parts.baGuardColor === FaceParts.guardColorOf('ba', parts.baShape, parts.baGuard)) {
+    next.baGuardColor = FaceParts.guardColorOf('ba', next.baShape, next.baGuard);
+  }
   if (user) for (const k of Object.keys(changes)) touched[FaceParts.carries(k, changes[k]) ? 'add' : 'delete'](k);
   parts = FaceParts.normalize(next);
   thumbHold = performance.now() + THUMB_WAIT;
