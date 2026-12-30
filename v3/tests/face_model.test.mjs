@@ -175,7 +175,7 @@ for (const create of [createGuitar, createBass]) {
   assert.ok(added < 2100, `リアルで面が増えすぎる（${added}）`);
 }
 // キーボードは、リアルだけ角の丸みと印字を描く。コレクションには何体も並ぶので軽い形にする
-for (const kbShape of [0, 1, 2]) {
+for (const kbShape of [0, 1, 2, 3, 4, 5]) {
   const p = FaceParts.normalize({ kbShape });
   const [toon, real] = [createKeyboard(p).geometry, createKeyboard({ ...p, real: true }).geometry];
   assert.equal(toon.groups.length, 0, 'コレクションの材質が分かれる');

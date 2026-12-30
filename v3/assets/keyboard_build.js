@@ -2,7 +2,8 @@
  * =====================================================================
  *  assets/keyboard_build.js — キーボードの組み立て
  * =====================================================================
- *  kbShape: 0 = 61鍵（左にレバー、色の線が入った3枚の操作面）、1 = 61鍵（左に2つのホイール、線で囲んだ操作面）、2 = 肩掛け
+ *  kbShape: 0・3・4 = 61・76・88鍵（左にレバー、色の線が入った3枚の操作面）、1・5 = 61・88鍵（左に2つのホイール、線で囲んだ操作面）、2 = 肩掛け
+ *  鍵の数が違っても操作面の大きさは同じ。鍵盤数ごとの違いは LEVER・WHEEL にまとめる
  *  実物の写真（真上・背面・側面）から起こした。名前とロゴは入れない。
  *  置き場所は真上の写真の画素で書き、px → mm は各関数の P が換算する（写真と見比べて直せるように）。
  *  組み立ては「弾く人から見て x が右、y が上、z が手前」の mm。最後に回して、弾く人が -z に立つ向きの m にする。
@@ -53,8 +54,8 @@ function controls(put, mm, { ink, labels }) {
     },
   };
 }
-/** 鍵を並べる。x0〜x1 に white 本（左端はド）。back = 付け根の z、high(z) = 白鍵の上の面 */
-function keys({ add }, { x0, x1, white, back, front, black, high, dark = false, rise = 11 }) {
+/** 鍵を並べる。x0〜x1 に white 本。first = 左端の音（ド 0 〜 シ 6）。back = 付け根の z、high(z) = 白鍵の上の面 */
+function keys({ add }, { x0, x1, white, first = 0, back, front, black, high, dark = false, rise = 11 }) {
   const w = (x1 - x0) / white;
   const slope = Math.atan((high(back) - high(front)) / (front - back));
   const base = new THREE.Color(dark ? '#29292c' : '#f8f7f2');
@@ -68,8 +69,9 @@ function keys({ add }, { x0, x1, white, back, front, black, high, dark = false, 
     add(skirt, dark ? '#0f0f11' : '#74716c', 'plastic', at(x));
   }
   for (let i = 0; i < white - 1; i++) {
-    if ([2, 6].includes(i % 7)) continue; // 黒鍵は2つと3つの並び
-    const lean = { 0: -1, 1: 1, 3: -1.6, 5: 1.6 }[i % 7] || 0; // 並びの外側の黒鍵は外へ寄る
+    const note = (first + i) % 7;
+    if ([2, 6].includes(note)) continue; // 黒鍵は2つと3つの並び
+    const lean = { 0: -1, 1: 1, 3: -1.6, 5: 1.6 }[note] || 0; // 並びの外側の黒鍵は外へ寄る
     add(blackKey(12.6, black - back, rise), dark ? '#0e0e10' : '#131315', 'ivory', at(x0 + (i + 1) * w + lean));
   }
 }
@@ -102,23 +104,32 @@ function feet({ add }, w, d) {
 }
 
 /* ----- 0: レバーと、色の線が入った3枚の操作面 ----- */
-function lever61(m, color, panel) {
-  const [W, D] = [1008, 293];
+/*
+ * 鍵盤数ごとの寸法（mm）。keys = 鍵の左右の端、back・front・black = 鍵の付け根・手前の端・黒鍵の端（どれも胴の手前の縁から奥へ）、
+ * shift = 操作面を奥へずらす長さ、lever = レバーの [左右, 手前の縁からの奥行き]、lift = 61鍵より厚い分、stripe = 背面の線の [中心, 長さ, 上からの位置]
+ */
+const LEVER = {
+  0: { W: 1008, D: 293, white: 36, first: 0, keys: [-370.8, 476.4], back: 146.7, front: 16.6, black: 63.8, shift: 0, lever: [-438, 70.6], lift: 0, stripe: [325, 325, 43] },
+  3: { W: 1231, D: 300, white: 45, first: 2, keys: [-481, 587], back: 146.7, front: 14, black: 63.8, shift: 0, lever: [-550, 62], lift: 0, stripe: [375, 420, 43] },
+  4: { W: 1415, D: 341, white: 52, first: 5, keys: [-580, 656], back: 176.7, front: 31, black: 82, shift: 42.6, lever: [-645, 93], lift: 27, stripe: [424, 493, 60] },
+};
+function leverKeys(m, color, panel, size) {
+  const { W, D, lift } = size;
   const mm = 0.6139;
-  const P = (px, py) => [(px - 844) * mm, (py - 244.5) * mm];
-  const top = (z) => 37 - z * 0.109; // 奥が高い
+  const P = (px, py) => [(px - 844) * mm, D / 2 - size.shift - (483 - py) * mm];
+  const deep = (from) => D / 2 - from; // 手前の縁からの奥行き → z
+  const top = (z) => 37 + lift - z * 0.109; // 奥が高い
+  const low = lift ? 0 : -9; // 殻の底
   const angle = Math.atan(0.109);
-  const [x0] = P(240, 0);
-  const [x1] = P(1620, 0);
-  const [, back] = P(0, 244);
-  const [, front] = P(0, 456);
+  const [x0, x1] = size.keys;
+  const [back, front] = [deep(size.back), deep(size.front)];
   const base = color === COLORS[SUNBURST] ? '#2b0b08' : color;
-  m.add(shell(notched(W, D, x0, x1, back), (x, z) => top(z), () => -9), base, 'satin');
+  m.add(shell(notched(W, D, x0, x1, back), (x, z) => top(z), () => low), base, 'satin');
   deckOf(m, color, top, W, D, x0, x1, back);
-  m.add(slab(roundRect(W - 18, D - 14, 4), 20, 1), '#19191b', 'plastic', new THREE.Matrix4().setPosition(0, FLOOR, 0)); // 底の黒い台
-  m.add(new THREE.BoxGeometry(x1 - x0 + 2, 11, D / 2 - back - 0.6).translate(0, -3.4, (D / 2 + back) / 2 - 0.4), base, 'satin', new THREE.Matrix4().setPosition((x0 + x1) / 2, 0, 0)); // 鍵の手前の一段低い縁
+  m.add(slab(roundRect(W - 18, D - 14, 4), low - FLOOR + 3, 1), '#19191b', 'plastic', new THREE.Matrix4().setPosition(0, FLOOR, 0)); // 底の黒い台
+  m.add(new THREE.BoxGeometry(x1 - x0 + 2, lift + 2 - low, D / 2 - back - 0.6).translate(0, (lift + 2 + low) / 2, (D / 2 + back) / 2 - 0.4), base, 'satin', new THREE.Matrix4().setPosition((x0 + x1) / 2, 0, 0)); // 鍵の手前の一段低い縁
   feet(m, W * 0.45, D * 0.36);
-  keys(m, { x0: x0 + 1, x1: x1 - 1, white: 36, back, front, black: P(0, 379)[1], high: (z) => 19.5 - z * 0.016 });
+  keys(m, { x0: x0 + 1, x1: x1 - 1, white: size.white, first: size.first, back, front, black: deep(size.black), high: (z) => 19.5 + lift - z * 0.016 });
 
   const put = m.plane(P, top, angle);
   const ink = light(panel) ? '#2b2b30' : '#d9dbdd';
@@ -130,9 +141,15 @@ function lever61(m, color, panel) {
     put(decal(roundRect((c - a) * mm, 1.4 * mm, 0.2)), (a + c) / 2, 217.6, stripe, { up: 0.2 });
   }
   // レバー。くぼみの中の反った台から、棒が立つ
-  put(decal(roundRect(99 * mm, 42 * mm, 3)), 130.5, 368, HOLE);
-  put(new THREE.CylinderGeometry(24, 24, 17, 20, 1, false, -0.95, 1.9).rotateX(-PI / 2).translate(0, -13.5, 0), 130.5, 370, '#1c1c1f');
-  put(slab(roundRect(9, 13, 3), 19, 1.6, 2), 130.5, 369, INK, { up: 6 });
+  const stick = m.plane(() => [size.lever[0], deep(size.lever[1])], top, angle);
+  stick(decal(roundRect(99 * mm, 42 * mm, 3)), 0, 0, HOLE);
+  stick(new THREE.CylinderGeometry(24, 24, 17, 20, 1, false, -0.95, 1.9).rotateX(-PI / 2).translate(0, -13.5, 0), 0, 0, '#1c1c1f');
+  stick(slab(roundRect(9, 13, 3), 19, 1.6, 2), 0, 0, INK, { up: 6 });
+
+  if (lift) { // 88鍵の左奥にある電池のふた
+    const lid = m.plane((x, from) => [x, deep(from)], top, angle);
+    lid(frame(134, 103, 2, 0.7), -518, 283, HOLE);
+  }
 
   // 左の板
   label('MODE', 278, 63, 3.6);
@@ -216,8 +233,9 @@ function lever61(m, color, panel) {
   [['RHYTHM', 'SEQ', 'AUDIO'], ['LENGTH', 'TEMPO', 'MIXER'], ['<', '>', 'REC']].forEach((row, j) => row.forEach((s, i) => { key(1329.6 + i * 26.3, 109 + j * 38.8, 25, 9); label(s, 1329.6 + i * 26.3, 99 + j * 38.8, 1.6); }));
 
   // 背面: 2本の線、端子の並ぶ板、USB のくぼみ、電源
-  const r = rearOf(m, (px, py) => [(850 - px) * 0.593, 53 - (py - 778) * 0.593], -D / 2);
-  for (const y of [851, 856.5]) r.put(new THREE.BoxGeometry(325, 1.7, 0.4), 301, y, '#2ea9d6');
+  const r = rearOf(m, (px, py) => [(850 - px) * 0.593, top(-D / 2) - (py - 778) * 0.593], -D / 2);
+  const line2 = rearOf(m, (x, y) => [x, top(-D / 2) - y], -D / 2);
+  for (const y of [0, 3.3]) line2.put(new THREE.BoxGeometry(size.stripe[1], 1.7, 0.4), size.stripe[0], size.stripe[2] + y, '#2ea9d6');
   r.box(1091, 834, 594, 37, '#1c1c1e');
   for (const x of [712, 743, 952, 1006, 1037, 1067, 1097]) r.jack(x, 832, 5.4);
   for (const x of [832, 880]) { r.put(new THREE.CircleGeometry(9, 24).rotateY(PI), x, 835, '#0b0b0d', 'plastic', 1.4); r.put(new THREE.TorusGeometry(8.6, 0.8, 6, 24), x, 835, '#3a3a3e', 'plastic', 1.4); }
@@ -230,36 +248,43 @@ function lever61(m, color, panel) {
 }
 
 /* ----- 1: 2つのホイールと、線で囲んだ1枚の操作面 ----- */
-function wheel61(m, color, panel) {
-  const [W, D] = [917, 287];
+/* 書き方は LEVER と同じ。wheels = ホイールの [左の x, 右の x, 奥行き]、high = 鍵の高さ、rear = 背面の端子の写真の画素（mm = 1画素、mid = 中央） */
+const WHEEL = {
+  1: { W: 917, D: 287, white: 36, first: 0, keys: [-427, 424], back: 152.6, front: 6, black: 55, shift: 0, wheels: [-418.7, -380.7, 236.6], lift: 0, high: 20, under: [-7, 0.065],
+    rear: { mm: 0.5856, mid: 831.5, y: 0, jacks: [517, 547, 585, 620, 681, 712, 1467], knob: 652, toggle: 880, midi: [938, 985], usb: [1046, 1089], dc: 181, grilles: [262, 1207], slots: [] } },
+  5: { W: 1306, D: 339, white: 52, first: 5, keys: [-612, 612], back: 168.5, front: 14.6, black: 66, shift: 33, wheels: [-575, -538, 296], lift: 39, high: 57.7, under: [-3, 0.0885],
+    rear: { mm: 0.8426, mid: 825, y: 12, jacks: [511, 535, 557, 580, 625, 648], knob: 603, toggle: 1026, midi: [1066, 1096], usb: [1137, 1166], dc: 183, grilles: [], slots: [530, 1165] } },
+};
+function wheelKeys(m, color, panel, size) {
+  const { W, D, lift } = size;
   const mm = 0.5856;
-  const P = (px, py) => [(px - 821) * mm, (py - 849.5) * mm];
-  const top = (z) => 35 - z * 0.146;
+  const P = (px, py) => [(px - 821) * mm, D / 2 - size.shift - (1094.5 - py) * mm];
+  const deep = (from) => D / 2 - from;
+  const top = (z) => 35 + lift - z * 0.146;
   const angle = Math.atan(0.146);
-  const [x0] = P(92, 0);
-  const [x1] = P(1545, 0);
-  const [, back] = P(0, 834);
-  const [, front] = P(0, 1084);
+  const [x0, x1] = size.keys;
+  const [back, front] = [deep(size.back), deep(size.front)];
   const base = color === COLORS[SUNBURST] ? '#2b0b08' : color;
-  const under = (z) => -7 - z * 0.065; // 殻の底も奥が高い
+  const under = (z) => size.under[0] - z * size.under[1]; // 殻の底も奥が高い
   m.add(shell(notched(W, D, x0, x1, back, 5), (x, z) => top(z), (x, z) => under(z), 3.6), base, 'satin');
   deckOf(m, color, top, W - 10, D, x0, x1, back);
   m.add(profile([[-D / 2 + 9, FLOOR], [D / 2 - 26, FLOOR], [D / 2 - 8, under(D / 2) + 3], [-D / 2 + 3, under(-D / 2) + 3]], W - 60, 2), '#19191b'); // 底の台。横へ細くなる
-  m.add(new THREE.BoxGeometry(x1 - x0 + 2, 14, D / 2 - back - 0.6), base, 'satin', new THREE.Matrix4().makeRotationX(0.065).setPosition((x0 + x1) / 2, -4, (D / 2 + back) / 2 - 0.6));
+  m.add(profile([[back, under(back)], [D / 2 - 0.8, under(D / 2)], [D / 2 - 0.8, lift - 1], [back, lift + 3]], x1 - x0 + 2, 0.8), base, 'satin', new THREE.Matrix4().setPosition((x0 + x1) / 2, 0, 0));
   feet(m, W * 0.42, D * 0.36);
-  keys(m, { x0: x0 + 1, x1: x1 - 1, white: 36, back, front, black: P(0, 999)[1], high: (z) => 20 - z * 0.04 });
+  keys(m, { x0: x0 + 1, x1: x1 - 1, white: size.white, first: size.first, back, front, black: deep(size.black), high: (z) => size.high - z * 0.04 });
 
   const put = m.plane(P, top, angle);
   const pale = light(panel);
   const ink = pale ? '#2b2b30' : '#d9dbdd';
   const { label, line, key, dial, slide } = controls(put, mm, { ink, labels: m.real });
   // 音を変えるホイール2つ。右に白い線
-  for (const x of [107, 172]) {
-    put(decal(roundRect(25 * mm, 107 * mm, 1.5)), x, 689, HOLE);
-    put(new THREE.CylinderGeometry(34, 34, 10.5, 40).rotateZ(PI / 2).translate(0, -22, 0), x - 1, 689, INK, { finish: 'ivory' });
-    put(new THREE.BoxGeometry(10.6, 1.4, 5).translate(0, 11.4, 0), x - 1, 689, '#050506'); // 指をかける溝
-    put(new THREE.BoxGeometry(1.2, 1.2, 1.2).translate(4.7, 12, 0), x - 1, 689, '#d9dbdd', { finish: 'glow' });
-    line(x + 15, 689, 2, 105, '#d9dbdd');
+  for (const wheel of size.wheels.slice(0, 2)) {
+    const spin = m.plane((x) => [wheel + x, deep(size.wheels[2])], top, angle);
+    spin(decal(roundRect(25 * mm, 107 * mm, 1.5)), 0, 0, HOLE);
+    spin(new THREE.CylinderGeometry(34, 34, 10.5, 40).rotateZ(PI / 2).translate(0, -22, 0), -0.6, 0, INK, { finish: 'ivory' });
+    spin(new THREE.BoxGeometry(10.6, 1.4, 5).translate(0, 11.4, 0), -0.6, 0, '#050506'); // 指をかける溝
+    spin(new THREE.BoxGeometry(1.2, 1.2, 1.2).translate(4.7, 12, 0), -0.6, 0, '#d9dbdd', { finish: 'glow' });
+    spin(new THREE.PlaneGeometry(1.2, 61).rotateX(-PI / 2), 9, 0, '#d9dbdd', { finish: 'glow' });
   }
   // 操作面と枠の線
   put(decal(roundRect(1183 * mm, 151 * mm, 11), 10), 816.5, 713.5, panel, { up: 0.12, finish: 'panel' });
@@ -328,17 +353,18 @@ function wheel61(m, color, panel) {
   [1318, 1344, 1371].forEach((x, i) => { slide(x, 716, 765, 738, 18, { size: [7.5, 10] }); label(['LOW', 'MID', 'HIGH'][i], x, 777, 1.6); });
 
   // 背面: 殻を囲む線、下の台に端子と格子
-  const rear = (px, py) => [(831.5 - px) * mm, top(-D / 2) - (py - 1785) * mm];
-  const r = rearOf(m, rear, -D / 2);
-  const outline = frame(W - 24, 45, 6, 0.9).rotateX(PI / 2).rotateY(PI);
-  r.put(outline, 831.5, 1830.5, light(color) ? '#2b2b30' : '#d9dbdd', 'glow', 0.3);
-  const low = rearOf(m, (px, py) => [(831.5 - px) * mm, FLOOR + 11 + (1914 - py) * mm], -D / 2 + 6);
-  for (const [a, n] of [[262, 18], [1207, 18]]) for (let i = 0; i < n; i++) low.box(a + i * 11.6, 1908, 3, 17, '#050506', 1.6);
-  for (const x of [517, 547, 585, 620, 681, 712, 1467]) low.jack(x, 1912, 5);
-  low.put(new THREE.CylinderGeometry(3, 3.4, 5, 14).rotateX(PI / 2), 652, 1912, INK, 'plastic', 2);
-  low.box(880, 1910, 11, 6, '#8d8d92', 1.6);
-  for (const x of [938, 985]) { low.put(new THREE.CircleGeometry(7.6, 22).rotateY(PI), x, 1914, '#0b0b0d', 'plastic', 1.6); low.put(new THREE.TorusGeometry(7.6, 0.7, 6, 22), x, 1914, '#4a4a50', 'plastic', 1.6); }
-  low.box(1046, 1908, 14, 7, '#b9bcc2', 1.8, 'metal'); low.box(1089, 1908, 9, 9, '#b9bcc2', 1.8, 'metal'); low.box(181, 1910, 10, 10, '#050506', 1.6);
+  const r = rearOf(m, (x, y) => [x, y], -D / 2);
+  const [tall, floor] = [top(-D / 2), under(-D / 2)];
+  r.put(frame(W - 24, tall - floor - 9, 6, 0.9).rotateX(PI / 2).rotateY(PI), 0, (tall + floor) / 2, light(color) ? '#2b2b30' : '#d9dbdd', 'glow', 0.3);
+  const { rear } = size;
+  const low = rearOf(m, (px, up = 0) => [(rear.mid - px) * rear.mm, FLOOR + 12 + rear.y / 2 + up], -D / 2 + 6);
+  for (const x of rear.slots) r.box((rear.mid - x) * rear.mm, tall - 21, 11, 36, '#0b0b0d', 0.8); // 譜面立てを差す溝
+  for (const from of rear.grilles) for (let i = 0; i < 18; i++) low.box(from + i * 11.6, 3, 3, 17, '#050506', 1.6);
+  for (const x of rear.jacks) low.jack(x, 0, 5);
+  low.put(new THREE.CylinderGeometry(3, 3.4, 5, 14).rotateX(PI / 2), rear.knob, 0, INK, 'plastic', 2);
+  low.box(rear.toggle, 1, 11, 6, '#8d8d92', 1.6);
+  for (const x of rear.midi) { low.put(new THREE.CircleGeometry(7.6, 22).rotateY(PI), x, 0, '#0b0b0d', 'plastic', 1.6); low.put(new THREE.TorusGeometry(7.6, 0.7, 6, 22), x, 0, '#4a4a50', 'plastic', 1.6); }
+  low.box(rear.usb[0], 2, 14, 7, '#b9bcc2', 1.8, 'metal'); low.box(rear.usb[1], 2, 9, 9, '#b9bcc2', 1.8, 'metal'); low.box(rear.dc, 1, 10, 10, '#050506', 1.6);
   return { w: W, d: D };
 }
 
@@ -434,10 +460,13 @@ const plastic = (i, black) => (i === 0 ? black : COLORS[i]);
 /** キーボードを組み立てる。手前（弾く人の側）が -z */
 export function createKeyboard(p) {
   const keytar = p.kbShape === 2;
-  const k = keytar ? 0.84 : 1; // 肩掛けは持つ人の体に合わせて少し小さくする
+  const size = LEVER[p.kbShape] || WHEEL[p.kbShape];
+  // 肩掛けは持つ人の体に合わせて少し小さくする。コレクションの広い鍵盤も、並んで弾く隣の人に当たらない幅まで縮める
+  const k = keytar ? 0.84 : p.real ? 1 : Math.min(1, 1100 / size.W);
   const m = maker(p, k);
   setCoarse(!p.real);
-  const { w, d } = [lever61, wheel61, shoulder][p.kbShape](m, plastic(p.kbColor, '#18181a'), plastic(p.kbPanel, '#202023'));
+  const build = keytar ? shoulder : LEVER[p.kbShape] ? leverKeys : wheelKeys;
+  const { w, d } = build(m, plastic(p.kbColor, '#18181a'), plastic(p.kbPanel, '#202023'), size);
   const mesh = meshOf(m.b);
   mesh.userData = { keytar, depth: d * k / 1000, width: w * k / 1000 };
   return mesh;

@@ -83,7 +83,7 @@ export const SHAPE_NAMES = {
   gt: ['Stratocaster', 'Telecaster', 'Les Paul', 'Jazzmaster / Jaguar', '', 'ES-335', 'SG', 'Flying V', 'Explorer', 'PRS Custom 24', 'Dreadnought', 'Yamaha Revstar', 'Gretsch G6120', 'Jackson Dinky',
     'Mustang', 'Yamaha Pacifica', 'Rickenbacker 330', 'Rickenbacker 360', 'Rickenbacker 620', 'Rickenbacker 660', 'Donner HLX-500'],
   ba: ['Precision Bass', 'Jazz Bass', 'StingRay', '', '', '', 'Yamaha TRBX', 'Yamaha BB', '', '', '', '', 'Rickenbacker 4003 / 4001', ''],
-  kb: [],
+  kb: ['シンセサイザー', 'ステージピアノ', 'ショルキー'],
 };
 
 /** 1つの見本にまとめて、下の「モデル」で選ぶ形。models = [番号, モデル名]。先頭が見本の絵と、最初に選ばれる形 */
@@ -91,6 +91,11 @@ export const SHAPE_FAMILIES = {
   gt: [
     { name: 'Rickenbacker 330 / 360', models: [[16, '330'], [17, '360']] },
     { name: 'Rickenbacker 620 / 660', models: [[18, '620'], [19, '660']] },
+  ],
+  // 鍵の数だけが違う形
+  kb: [
+    { name: 'シンセサイザー', models: [[0, '61鍵'], [3, '76鍵'], [4, '88鍵']] },
+    { name: 'ステージピアノ', models: [[1, '61鍵'], [5, '88鍵']] },
   ],
 };
 export const familyOf = (pre, shape) => SHAPE_FAMILIES[pre]?.find((family) => family.models.some(([i]) => i === shape));
