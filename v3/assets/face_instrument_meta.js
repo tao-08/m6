@@ -88,12 +88,22 @@ export const familyOf = (pre, shape) => SHAPE_FAMILIES[pre]?.find((family) => fa
 
 export const KB_STAND_NAMES = ['X型', 'Z型', '木製'];
 
-/** ピックガードの欄の名前と並び（楽器シミュレーター）。番号は 0 なし, 1 小, 2 大。テレキャスターとジャズマスターは、大小が別のモデルになる（models = シェイプ欄で選ぶ番号の並び） */
-export function guardChoices(pre, shape) {
-  if (pre === 'gt' && shape === 1) return { names: ['なし', 'Normal', 'Deluxe'], models: [1, 2] };
-  if (pre === 'gt' && shape === 3) return { names: ['なし', 'Jaguar', 'Jazzmaster'], order: [0, 2, 1], models: [2, 1] };
-  if (pre === 'gt' && shape > 13) return { names: ['なし', '', 'あり'] };
-  return { names: GUARD_SHAPE_NAMES };
+/**
+ * ピックガードの欄の { names 名前（番号順）, order 選べる番号の並び, models }。番号は 0 なし, 1 小, 2 大, 4 と 5 は形ごとの型（FaceParts.GUARD_EXTRA）。
+ * order が空の形には付けられない。models は、ピックガードの違いが別のモデルになる形で、シェイプ欄に出す番号の並び
+ */
+const GUARD_NAMES = {
+  gt: {
+    1: { names: ['なし', 'Normal', 'Deluxe', '', 'Custom'], models: [1, 4, 2] },
+    3: { names: ['なし', 'Jaguar', 'Jazzmaster'], models: [2, 1] },
+    10: { names: ['なし', '', 'ティアドロップ', '', 'ハミングバード', 'ダブ'] },
+  },
+  ba: { 0: { names: ['なし', '', 'Standard', '', '’51'], models: [2, 4] } },
+};
+export function guardChoices(FaceParts, pre, shape) {
+  const guards = FaceParts.guardsOf(pre, shape);
+  const { names, models } = GUARD_NAMES[pre]?.[shape] || { names: guards.length === 2 ? ['なし', 'あり', 'あり'] : GUARD_SHAPE_NAMES };
+  return { names, models, order: models ? [0, ...models] : guards };
 }
 
 // バースト（グラデーション）の色見本。番号は FaceParts.INSTRUMENT_COLORS の保存値と同じ

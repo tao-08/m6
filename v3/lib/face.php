@@ -35,10 +35,11 @@ const FACE_INLAY_BLACK_GT = 0;
 // f字孔を付け外しできる形と、もとからf字孔のある形（parts に項目が無いときの初期値）。assets/face_parts.js と同じにする（tests/face.php が確かめる）
 const FACE_F_HOLES = ['gtShape' => [0, 1, 2, 5, 9, 12, 16, 17], 'baShape' => [0, 1]];
 const FACE_F_HOLE_GT = [5, 12, 16, 17];
-// ピックガードが「なし」と「あり」だけの baShape。小（1）と斜め（3）は「あり」（2）にそろえる。assets/face_parts.js と同じにする（tests/face.php が確かめる）
-const FACE_FULL_GUARD = [0, 1];
-const FACE_FULL_GUARD_GT = [14, 15, 16, 17, 18, 19]; // 同じく gtShape
-const FACE_NO_GUARD_GT = [20]; // ピックガードの無い gtShape
+// ピックガードの大小を選べない形。値は「あり」の番号（0 は付けられない）。assets/face_parts.js の GUARD_ONLY と同じ
+const FACE_GUARD_ONLY = ['gt' => [8 => 2, 10 => 2, 12 => 1, 13 => 0, 14 => 2, 15 => 2, 16 => 2, 17 => 2, 18 => 2, 19 => 2, 20 => 0], 'ba' => [0 => 2, 1 => 2, 6 => 0]];
+// 「なし・小・大」に加えて選べるピックガード（4 と 5）。ほかの形では「あり」にそろえる。assets/face_parts.js の GUARD_EXTRA と同じ
+const FACE_GUARD_EXTRA = ['gt' => [1 => [4], 10 => [4, 5]], 'ba' => [0 => [4]]];
+const FACE_GUARD_LARGE = 2;
 const FACE_NATURAL_GRAIN = 2; // gtGrain・baGrain の「ナチュラル」
 const FACE_PICKUP_GT = [0, 1, 2, 3, 6, 7, 8, 9, 11, 13, 14, 15]; // ピックアップを選べる gtShape。assets/face_parts.js の PICKUP_SHAPES と同じ
 const FACE_PICKUP_BA = [0, 1, 2, 6, 7]; // ピックアップを選べる baShape。face_parts.js の PICKUP_SHAPES_BA と同じ
@@ -68,10 +69,10 @@ const FACE_FIELDS = [
     'moleX' => [-12, 12, 6], 'moleY' => [-12, 12, 2], 'moleSize' => [-4, 4, 0], 'cheek' => [0, 5, 0],
     'top' => [0, 27, 0], 'topColor' => [0, 11, 5], 'bottom' => [0, 12, 0], 'bottomColor' => [0, 11, 4],
     'shoe' => [0, 7, 0], 'shoeColor' => [0, 11, 0], 'hat' => [0, 7, 0], 'hatColor' => [0, 12, 3], 'like1' => [0, 19, 0], 'like2' => [0, 19, 0], 'like3' => [0, 19, 0],
-    'gtShape' => [0, 20, 0], 'gtColor' => [0, 39, 3], 'gtBack' => [0, 40, 0], 'gtGuard' => [0, 3, 2], 'gtGuardColor' => [0, 20, 2],
+    'gtShape' => [0, 20, 0], 'gtColor' => [0, 39, 3], 'gtBack' => [0, 40, 0], 'gtGuard' => [0, 5, 2], 'gtGuardColor' => [0, 20, 2],
     'gtNeck' => [0, 8, 0], 'gtHead' => [0, 10, 0], 'gtWood' => [0, 11, 0], 'gtGrain' => [0, 13, 0], 'gtGrainDepth' => [0, 2, 1], 'gtGrainBody' => [0, 1, 1], 'gtGrainHead' => [0, 1, 0], 'gtMetallic' => [0, 1, 0], 'gtAge' => [0, 5, 0], 'gtArm' => [0, 11, 0],
     'gtLine' => [0, 1, 0], 'gtMetal' => [0, 3, 0], 'gtBind' => [0, 49, 0], 'gtBindBody' => [0, 1, 1], 'gtBindHead' => [0, 1, 0], 'gtInlay' => [0, 7, 1], 'gtInlayColor' => [0, 5, 0], 'gtFHole' => [0, 1, 0], 'gtPuF' => [0, 6, 0], 'gtPuC' => [0, 6, 0], 'gtPuR' => [0, 6, 0], 'gtPuColor' => [0, 6, 0], 'gtPuRing' => [0, 7, 0], 'baShape' => [0, 7, 0], 'baColor' => [0, 39, 4],
-    'baGuard' => [0, 3, 2], 'baGuardColor' => [0, 20, 1], 'baNeck' => [0, 8, 1], 'baHead' => [0, 10, 0], 'baWood' => [0, 11, 0],
+    'baGuard' => [0, 5, 2], 'baGuardColor' => [0, 20, 1], 'baNeck' => [0, 8, 1], 'baHead' => [0, 10, 0], 'baWood' => [0, 11, 0],
     'baGrain' => [0, 13, 0], 'baGrainDepth' => [0, 2, 1], 'baGrainBody' => [0, 1, 1], 'baGrainHead' => [0, 1, 0], 'baMetallic' => [0, 1, 0], 'baAge' => [0, 5, 0], 'baLine' => [0, 1, 0], 'baMetal' => [0, 3, 0], 'baBind' => [0, 49, 0], 'baBindBody' => [0, 1, 1], 'baBindHead' => [0, 1, 0], 'baInlay' => [0, 7, 1], 'baInlayColor' => [0, 5, 0], 'baFHole' => [0, 1, 0], 'baPuF' => [0, 6, 0], 'baPuR' => [0, 6, 0], 'baPuColor' => [0, 5, 0], 'kbShape' => [0, 2, 0],
     'kbColor' => [0, 11, 0], 'kbPanel' => [0, 11, 0], 'kbStand' => [0, 2, 0],
 ];
@@ -126,14 +127,12 @@ function face_parts_clean(mixed $in, bool $stored = false): ?array
             $out["{$pre}Grain"] = FACE_NATURAL_GRAIN;
         }
     }
-    if (in_array($out['gtShape'], FACE_FULL_GUARD_GT, true) && $out['gtGuard'] !== 0) {
-        $out['gtGuard'] = 2;
-    }
-    if (in_array($out['gtShape'], FACE_NO_GUARD_GT, true)) {
-        $out['gtGuard'] = 0;
-    }
-    if (in_array($out['baShape'], FACE_FULL_GUARD, true) && $out['baGuard'] !== 0) {
-        $out['baGuard'] = 2;
+    foreach (['gt', 'ba'] as $pre) {
+        $shape = $out["{$pre}Shape"];
+        $guard = $out["{$pre}Guard"];
+        if ($guard !== 0 && !in_array($guard, FACE_GUARD_EXTRA[$pre][$shape] ?? [], true)) {
+            $out["{$pre}Guard"] = FACE_GUARD_ONLY[$pre][$shape] ?? min($guard, FACE_GUARD_LARGE);
+        }
     }
     if (!array_key_exists('gtBindHead', $in)) {
         $out['gtBindHead'] = in_array($out['gtShape'], FACE_BIND_HEAD_GT, true) ? 1 : 0;

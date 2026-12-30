@@ -530,7 +530,7 @@ async function refresh() {
  *  作成画面
  * ========================================================= */
 const LIKES = ['なし', '犬の散歩', '猫', 'ケーキ', '風呂敷', '寝る', 'コーヒー', 'ラーメン', 'アイス', '読書', 'スマホ', 'カメラ', 'ゲーム機', 'サッカー', '自転車', '花', 'ギター', 'ツイッター', 'デュエルマスターズ', '紅茶'];
-import { INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER, METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, BIND_SWATCHES, BIND_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, instrumentColorSwatches, instrumentColorOrder } from './face_instrument_meta.js';
+import { INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER, METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, BIND_SWATCHES, BIND_NAMES, guardChoices, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, instrumentColorSwatches, instrumentColorOrder } from './face_instrument_meta.js';
 
 /** 調整の項目 [キーの後ろ, 名前] */
 const ADJUST = { Y: '上下', Gap: '間隔', Size: '大きさ', Rot: '角度', Stretch: '縦横', X: '左右' };
@@ -616,8 +616,7 @@ function instrumentGroups() {
   const maple = FaceParts.NECK_WOODS[0];
   const necks = neckChoices(FaceParts, edit.parts[`${pre}Wood`], maple, false, edit.parts[`${pre}Color`]);
   const heads = headChoices(FaceParts, edit.parts, pre, necks.list[edit.parts[`${pre}Wood`]] || maple);
-  const fullGuard = (pre === 'ba' ? FaceParts.FULL_GUARD : FaceParts.FULL_GUARD_GT).includes(edit.parts[`${pre}Shape`]); // 「なし」と「あり」だけ
-  const noGuard = pre === 'gt' && FaceParts.NO_GUARD_GT.includes(edit.parts.gtShape);
+  const guard = guardChoices(FaceParts, pre, edit.parts[`${pre}Shape`]);
   const noHead = pre === 'gt' && FaceParts.HEADLESS_GT.includes(edit.parts.gtShape);
   return [tabs, thumbs(`${pre}Shape`, 'シェイプ', `thing:${pre}`), swatch(`${pre}Color`, '色'), {
     type: 'fine',
@@ -625,8 +624,8 @@ function instrumentGroups() {
       { type: 'thumbs', key: `${pre}Grain`, title: '木目', frame: `thing:${pre}`, close: true, only: GRAIN_ORDER, names: GRAIN_ORDER.map((i) => GRAIN_NAMES[i]) },
       edit.parts[`${pre}Grain`] && { type: 'thumbs', key: `${pre}GrainDepth`, title: '木目の濃さ', frame: `thing:${pre}`, close: true, only: [0, 1, 2], names: GRAIN_DEPTH_NAMES },
       ...(edit.parts[`${pre}Grain`] && !noHead ? [toggle('GrainBody', 'ボディの木目'), toggle('GrainHead', 'ヘッドの木目')] : []),
-      !noGuard && { type: 'thumbs', key: `${pre}Guard`, title: 'ピックガード', frame: `thing:${pre}`, close: true, ...(fullGuard ? { only: [0, 2], names: ['なし', 'あり'] } : {}) },
-      !noGuard && { ...colors(`${pre}GuardColor`, 'ピックガードの色', PICKGUARD_COLORS), names: PICKGUARD_NAMES, order: PICKGUARD_ORDER, close: true },
+      guard.order.length > 0 && { type: 'thumbs', key: `${pre}Guard`, title: 'ピックガード', frame: `thing:${pre}`, close: true, only: guard.order, names: guard.order.map((i) => guard.names[i]) },
+      guard.order.length > 0 && { ...colors(`${pre}GuardColor`, 'ピックガードの色', PICKGUARD_COLORS), names: PICKGUARD_NAMES, order: PICKGUARD_ORDER, close: true },
       { ...colors(`${pre}Neck`, '指板', NECK_SWATCHES), names: NECK_NAMES, order: NECK_ORDER },
       { type: 'thumbs', key: `${pre}Inlay`, title: 'インレイ', frame: `thing:${pre}`, names: INLAY_NAMES, only: INLAY_NAMES.map((_, i) => i) },
       edit.parts[`${pre}Inlay`] && { ...colors(`${pre}InlayColor`, 'インレイの色', INLAY_SWATCHES), names: INLAY_COLOR_NAMES },
@@ -655,7 +654,8 @@ function setParts(changes, user = true) {
     }
   }
   if (changes.hat !== undefined && !edit.touched.has('hatColor')) parts.hatColor = FaceParts.HAT_DEFAULTS[changes.hat];
-  if (user) for (const key of Object.keys(changes)) edit.touched.add(key);
+  FaceParts.settleGuard(parts, edit.parts, changes, edit.touched);
+  if (user) for (const key of Object.keys(changes)) edit.touched[FaceParts.carries(key, changes[key]) ? 'add' : 'delete'](key);
   edit.parts = FaceParts.normalize(parts);
   edit.dirty = true;
   update();
@@ -665,7 +665,7 @@ function setParts(changes, user = true) {
 function touchedOf(parts) {
   const touched = new Set();
   for (const pre of ['gt', 'ba']) {
-    for (const [name, value] of Object.entries(FaceParts.SHAPE_DEFAULTS[pre][parts[`${pre}Shape`]])) if (parts[pre + name] !== value) touched.add(pre + name);
+    for (const [name, value] of Object.entries(FaceParts.SHAPE_DEFAULTS[pre][parts[`${pre}Shape`]])) if (parts[pre + name] !== (name === 'GuardColor' ? FaceParts.guardColorOf(pre, parts[`${pre}Shape`], parts[`${pre}Guard`]) : value) && FaceParts.carries(pre + name, parts[pre + name])) touched.add(pre + name);
   }
   return touched;
 }
@@ -764,7 +764,7 @@ function thumb(group, value) {
   // 輪郭が隠れないように。顔の部品と髪の見本は、帽子を外して写す
   const bare = group.key === 'shape' ? { hairFront: 0, hairBack: 0, beard: 0, glasses: 0, hat: 0 }
     : /^(hair|eye|brow|nose|mouth|glasses)/.test(group.key) ? { hat: 0 } : {};
-  const changed = FaceParts.normalize({ ...edit.parts, ...bare, [group.key]: value });
+  const changed = FaceParts.normalize(FaceParts.settleGuard({ ...edit.parts, ...bare, [group.key]: value }, edit.parts, { [group.key]: value }, edit.touched));
   const stale = ((now) => () => now !== generation)(generation);
   if (group.frame.startsWith('thing:')) {
     const kind = group.frame.slice(6);
@@ -832,7 +832,7 @@ function renderGroup(group) {
   const range = (key) => Array.from({ length: (group.list ? group.list.length : FaceParts.FIELDS[key][1] + 1) }, (_, i) => i).filter((i) => !FaceParts.HIDDEN_SHAPES[key]?.includes(i));
   if (group.type === 'thumbs') {
     return el('section', { class: 'face-group' }, head, el('div', { class: `face-options${group.frame.startsWith('thing:') || group.key === 'shape' ? ' face-options--inst' : ''}` },
-      ...(group.only || range(group.key)).map((v, at) => pressed(group.key, v, thumb(group, v), group.names ? group.names[at] : group.key.endsWith('Guard') && v === 0 ? 'なし' : `${group.title} ${at + 1}`, { class: 'face-option' }))));
+      ...(group.only || range(group.key)).map((v, at) => pressed(group.key, v, thumb(group, v), group.names ? group.names[at] : `${group.title} ${at + 1}`, { class: 'face-option' }))));
   }
   if (group.type === 'styles') {
     return el('section', { class: 'face-group' }, head, el('div', { class: 'face-options' }, ...FaceParts.HAIR_STYLES.map(([hairFront, hairBack], i) => el('button', {
