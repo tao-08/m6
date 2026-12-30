@@ -1135,9 +1135,10 @@ function blend(list, i, j) {
 
 /**
  * ヘッドのバインディング。表の縁に沿う細い線と、その外側の横の面。poly = 輪郭（ナットが高さ 0）、height(y) = 表の面の高さ、
- * out = 面取りで輪郭より外へ出る幅
+ * out = 面取りで輪郭より外へ出る幅、
+ * wide = 内側へ入る幅、flat = 表の線だけ（重ねる内側の帯）
  */
-function headBinding(poly, { top, height, out }) {
+function headBinding(poly, { top, height, out, wide = HEAD_BIND, flat = false }) {
   const points = poly.filter(([x, y], i) => { const [px, py] = poly.at(i - 1); return Math.hypot(x - px, y - py) > 1e-4; });
   const turn = THREE.ShapeUtils.area(points.map(([x, y]) => new THREE.Vector2(x, y))) > 0 ? 1 : -1;
   const normals = points.map(([x, y], i) => { const [cx, cy] = points[(i + 1) % points.length]; const l = Math.hypot(cx - x, cy - y); return [(cy - y) / l * turn, -(cx - x) / l * turn]; }); // 辺の外向き
@@ -1148,12 +1149,14 @@ function headBinding(poly, { top, height, out }) {
   /** 表の面の傾き */
   const face = (y) => { const d = (height(Math.max(0, y) + 0.0005) - height(Math.max(0, y))) / 0.0005; const l = Math.hypot(d, 1); return [0, -d / l, 1 / l]; };
   const rows = points.map(([x, y], i) => {
-    const [a, b] = [normals.at(i - 1), normals[i]];
+    // ナットの両端では、横の辺の向きだけで内側へ入れる
+    const atNut = (q) => q[1] < 1e-4;
+    const [a, b] = atNut([x, y]) ? (atNut(points[(i + 1) % n]) ? [normals.at(i - 1), normals.at(i - 1)] : [normals[i], normals[i]]) : [normals.at(i - 1), normals[i]];
     const m = [a[0] + b[0], a[1] + b[1]];
     const k = 2 / Math.max(0.5, m[0] ** 2 + m[1] ** 2); // とがった先でも伸ばしすぎない
     const at = (d, z) => [x + m[0] * k * d, top + y + m[1] * k * d, z];
     const z = height(Math.max(0, y));
-    return { y, up: face(y), inner: at(-HEAD_BIND, z), outer: at(out + 0.0002, z), under: at(out + 0.0002, z - 0.0034) };
+    return { y, up: face(y), inner: at(-wide, z), outer: at(out + 0.0002, z), under: at(out + 0.0002, z - 0.0034) };
   });
   rows.forEach((a, i) => {
     const j = (i + 1) % n;
@@ -1161,7 +1164,7 @@ function headBinding(poly, { top, height, out }) {
     if (a.y < 1e-4 && b.y < 1e-4) return; // ナットの辺
     const [from, to] = [[...blend(normals, i, (i + n - 1) % n), 0], [...blend(normals, i, j), 0]];
     quad([a.inner, a.outer, b.outer, b.inner], [a.up, a.up, b.up, b.up]);
-    quad([a.outer, a.under, b.under, b.outer], [from, from, to, to]);
+    if (!flat) quad([a.outer, a.under, b.under, b.outer], [from, from, to, to]);
   });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
@@ -1996,8 +1999,9 @@ function faceJack(b, at, metal) { // 表の面のジャック。座金の上の�
 /**
  * 輪郭から width だけ内側までの帯（フチ）。辺ごとの四角と、角の扇を並べる。
  * 同じ色が重なるだけなので、角の先や深いえぐれでもつぶれたり外へはみ出したりしない
+ * thrifty = なめらかな所は扇を省き、隣の辺と内側の点をそろえる（何枚も重ねる線で面を減らす）
  */
-function band(poly, width, z) {
+function band(poly, width, z, thrifty = false) {
   const points = poly.filter(([x, y], i) => { const [px, py] = poly[(i + poly.length - 1) % poly.length]; return Math.hypot(x - px, y - py) > 1e-4; });
   let area = 0;
   points.forEach(([x, y], i) => { const [nx, ny] = points[(i + 1) % points.length]; area += x * ny - nx * y; });
@@ -2016,6 +2020,14 @@ function band(poly, width, z) {
     const b = points[(i + 1) % points.length];
     const n = normals[i];
     const inner = (q, m) => [q[0] + m[0] * width, q[1] + m[1] * width];
+    if (thrifty) {
+      const before = normals.at(i - 1);
+      const [low, high] = [blend(normals, i, (i + points.length - 1) % points.length), blend(normals, i, (i + 1) % points.length)];
+      triangle(a, b, inner(b, high));
+      triangle(a, inner(b, high), inner(a, low));
+      if (n[0] * before[0] + n[1] * before[1] < CREASE) triangle(a, inner(a, n), inner(a, before));
+      return;
+    }
     triangle(a, b, inner(b, n));
     triangle(a, inner(b, n), inner(a, n));
     triangle(a, inner(a, n), inner(a, normals[(i + points.length - 1) % points.length]));
@@ -2125,6 +2137,72 @@ function holeRim(outline, width) {
     triangle(a, p, q);
     triangle(a, q, b);
   });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(list.map((_, i) => (i % 3 === 2 ? 1 : 0)), 3));
+  return g;
+}
+
+/*
+ * ----- バインディングの種類と色（gtBind・baBind。番号の意味は face_parts.js の bindOf） -----
+ * 寸法は実物から（m）。ギブソンのレスポール・カスタムは表が7枚重ね、ヘッドと裏が5枚重ね。ES-345 は白・黒・白の3枚重ね。
+ * リッケンバッカーの点線は、外の白い帯（側面へ回る）の内側に、白と黒の四角が並ぶ帯が付く。1組 3.5mm
+ */
+const BIND_LINES = { // outer = 外側の帯の幅、lines = その内側の [幅, 地の色か線の色か]。front 胴の表, back 胴の裏, head ヘッド
+  1: { outer: 0.0018, front: [[0.0007, 1], [0.0008, 0]], back: [[0.0007, 1], [0.0008, 0]], head: [[0.0005, 1], [0.0006, 0]] },
+  2: { outer: 0.0018, front: Array.from({ length: 6 }, (_, i) => [0.0006, 1 - i % 2]), back: Array.from({ length: 4 }, (_, i) => [0.0006, 1 - i % 2]), head: Array.from({ length: 4 }, (_, i) => [0.00045, 1 - i % 2]) },
+  3: { outer: 0.0015, front: [[0.0019, 0]], checks: { period: 0.0035, dark: 0.0016 } },
+  4: { outer: 0.0018, front: [[0.0005, 1], [0.0026, 0], [0.0004, 1]], checks: { period: 0.0026, dark: 0.0013, slant: 0.0013 } },
+};
+const BIND_STEP = 0.00006; // 重ねる帯の高さの差
+const BIND_FINISHES = { 5: 'guard:tortoise', 7: 'body:0-1-5', 8: 'guard:abalone', 9: 'body:1-1-0' }; // 色の番号 → 柄を描く質感（リアル）
+const BIND_WHITE = '#f4f0e4';
+/** 線の色。地が暗いときは白 */
+const bindLineColor = (color) => ([3, 5].includes(color) ? BIND_WHITE : '#17150f');
+/** 線と線の間の色。ラメと貝は外側の帯だけで、間は白（グレッチのホワイトファルコン、マーティンの D-45） */
+const bindGapColor = (color) => ([7, 8].includes(color) ? BIND_WHITE : null);
+
+/**
+ * フチの帯の中に並ぶ柄（リッケンバッカーの四角、ヘリンボーン）。poly の内側 from〜to の間に、1組 period ごとに dark の長さの四角を置く。
+ * slant = 斜めにずらす長さ。付けると2列に分けて、互いに逆へ傾ける
+ */
+function bindChecks(poly, from, to, z, { period, dark, slant = 0 }) {
+  const pts = poly.filter(([x, y], i) => { const [px, py] = poly.at(i - 1); return Math.hypot(x - px, y - py) > 1e-4; });
+  const n = pts.length;
+  const turn = Math.sign(pts.reduce((sum, [x, y], i) => sum + x * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * y, 0)) || 1;
+  const normals = pts.map(([x, y], i) => { const [cx, cy] = pts[(i + 1) % n]; const l = Math.hypot(cx - x, cy - y); return [-(cy - y) / l * turn, (cx - x) / l * turn]; }); // 辺の内向き
+  const middle = (from + to) / 2;
+  // 帯の中心線。とがった所で追い越した点は捨てる
+  const line = pts.map(([x, y], i) => {
+    const [a, b] = [normals.at(i - 1), normals[i]];
+    const k = middle / Math.max(0.3, 1 + a[0] * b[0] + a[1] * b[1]);
+    return [x + (a[0] + b[0]) * k, y + (a[1] + b[1]) * k];
+  }).filter(([x, y]) => toEdge(pts, x, y) > middle * 0.97);
+  const ends = [0];
+  line.forEach(([x, y], i) => { const [nx, ny] = line[(i + 1) % line.length]; ends.push(ends[i] + Math.hypot(nx - x, ny - y)); });
+  const total = ends.at(-1);
+  const many = Math.round(total / period); // つなぎ目が出ないように、1周で割り切れる数にする
+  const step = total / many;
+  let seg = 0;
+  /** 中心線の上の、始まりから s の所。[位置, 内向き] */
+  const at = (s) => {
+    const q = ((s % total) + total) % total;
+    if (q < ends[seg]) seg = 0;
+    while (q > ends[seg + 1]) seg++;
+    const [a, b] = [line[seg], line[(seg + 1) % line.length]];
+    const l = ends[seg + 1] - ends[seg] || 1;
+    const t = (q - ends[seg]) / l;
+    return [[a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], [-(b[1] - a[1]) / l * turn, (b[0] - a[0]) / l * turn]];
+  };
+  const list = [];
+  const corner = (s, d) => { const [[x, y], [nx, ny]] = at(s); return [x + nx * d, y + ny * d, z]; };
+  const half = (to - from) / 2;
+  const rows = slant ? [[-half, 0, 0, slant], [0, half, slant, 0]] : [[-half, half, 0, 0]]; // [外, 内, 外のずれ, 内のずれ]
+  for (let i = 0; i < many; i++) for (const [low, high, s0, s1] of rows) {
+    const s = i * step;
+    const [a, b, c, d] = [corner(s + s0, low), corner(s + s0 + dark, low), corner(s + s1 + dark, high), corner(s + s1, high)];
+    for (const v of turn > 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c]) list.push(...v);
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(list.map((_, i) => (i % 3 === 2 ? 1 : 0)), 3));
@@ -4057,7 +4135,9 @@ function stringed(p, bass, detail = 1) {
   // 削りのある形はリアルでは実物の厚み（45mm）にし、縁を大きく丸める。裏に盛る分（BACK_LAYER）は引いておく
   const sculpted = p.real && CONTOURED[pre].includes(p[`${pre}Shape`]);
   const crisp = p.real ? body.edge : null; // 縁をほとんど丸めない形
-  const bind = p[`${pre}BindBody`] ? p[`${pre}Bind`] : 0; // 胴のフチ
+  const { color: bindPick, type: bindType } = FaceParts.bindOf(p[`${pre}Bind`]);
+  const bind = p[`${pre}BindBody`] ? bindPick : 0; // 胴のフチ
+  const bindLines = p.real && detail > 1 ? BIND_LINES[bindType] : null; // フチの内側の線や柄（リアル）
   const plump = p.real && detail > 2 && !bind ? body.softEdge : null; // 表裏の縁を大きく丸める形
   const thick = sculpted ? 0.009 : plump?.[1] || crisp?.[1] || body.chamfer?.[1] || (body.thickness > 0.07 ? 0.008 : 0.0065);
   const depth = sculpted ? SCULPTED_THICKNESS - BACK_LAYER - thick * 2 : body.depth || (body.thickness || THICKNESS) - thick * 2;
@@ -4073,8 +4153,11 @@ function stringed(p, bass, detail = 1) {
   const shaped = p.real && CONTOURED[pre].includes(p[`${pre}Shape`]);
   const contour = shaped ? contourOf(poly) : null;
   const carve = contour ? carves(poly, contour, bass ? 0.055 : 0.028) : null;
-  // バインディングの色: 0 = なし, 1 = 白, 2 = クリーム（もとからフチのある形はその色）, 3 = 黒。ボディとヘッドで共通
-  const bindColor = [null, '#ffffff', body.binding?.[0] || '#f1e3bd', '#1b1b20'][p[`${pre}Bind`]];
+  // バインディングの色。2 のクリームは、もとからフチのある形ならその色。ボディとヘッドで共通
+  const bindColor = bindPick === 2 && body.binding ? body.binding[0] : FaceParts.BIND_COLORS[bindPick];
+  const bindFinish = skins && BIND_FINISHES[bindPick];
+  const bindTone = (line) => (line ? [bindLineColor(bindPick), { finish: 'body' }] : [bindColor, { finish: bindFinish || 'body' }]);
+  const bindGap = bindGapColor(bindPick);
   const scoop = p.real && body.curves?.scoops && !bind ? scoops(poly, body.curves.scoops, body.curves.scale / 1000, body.curves.scoopSize || { width: 0.021, depth: 0.011 })
     : plump && body.curves.facets ? facets(poly, body.curves.facets, body.curves.scale / 1000, body.curves.facetSize || { depth: 0.0145, wide: 0.034 }) : null;
   const drop = scoop ? scoop.drop : contour && !bind ? (x, y) => FOREARM_DEPTH * carve.forearm(x, y) : null; // 肘の削りで表が下がる深さ（フチのある胴は平らなまま）
@@ -4105,7 +4188,9 @@ function stringed(p, bass, detail = 1) {
   const onSide = (spot) => (detail > 2 && spot ? sideJack(poly, [spot[0] * body.curves.scale / 1000, -spot[1] * body.curves.scale / 1000], flare) : null);
   const side = onSide(body.curves?.jackSide);
   const plated = onSide(body.curves?.jackPlate);
-  const bindWidth = bind ? Math.max(0.0025, (body.binding ? (1 - body.binding[1]) * 0.14 : 0.0055) - flare) : 0; // 表のフチが内側へ入る幅
+  const bindOuter = bindLines ? Math.max(0.0005, bindLines.outer - flare) : 0; // 線のあるフチの、外側の帯が内側へ入る幅。広い面取りは外側の帯が覆う
+  const lineWidth = (lines) => lines.reduce((sum, [w]) => sum + w, 0);
+  const bindWidth = !bind ? 0 : bindLines ? bindOuter + lineWidth(bindLines.front) : Math.max(0.0025, (body.binding ? (1 - body.binding[1]) * 0.14 : 0.0055) - flare); // 表のフチが内側へ入る幅
   const bursts = BURSTS[index];
   const stops = bursts && bursts.map(([, hex]) => new THREE.Color(hex));
   /** サンバーストの色。縁から中央へ */
@@ -4225,21 +4310,37 @@ function stringed(p, bass, detail = 1) {
     const [lift, tall] = crisp ? [0.0014, 0.004] : [0.0025, 0.0015]; // 縁を丸めない形は、フチを面とほぼ同じ高さにして、側面にも見せる
     const trimSteps = body.innerLine && detail > 2 ? 2 : detail; // 点の多い輪郭なので、縁の丸みの段で面を減らす
     const [back, square] = body.innerLine && crisp ? [lift, lift] : [0.0009, 0.0008]; // 黒い線の入る形は、表裏とも角までまっすぐな、同じ形のフチにする
-    b.add(band(ring, inner, rim + lift), bindColor, { finish: 'body' });
-    b.add(bevelTrim(points, flare, thick, trimSteps, rim, lift, tall, square), bindColor, { finish: 'body' });
-    if (body.innerLine && crisp) { // 表のフチの内側の細い黒い線。胴の丸みに沿わせる
+    /** 表か裏の面のフチ。広い帯から順に、少しずつ高く重ねる。角の先でも外側の帯が内側を覆うので、線がつぶれない */
+    const strips = (lines, z, turn = (g) => g) => {
+      const total = bindOuter + lineWidth(lines);
+      lines.reduceRight((wide, [w, line], i) => {
+        b.add(turn(band(ring, wide, z - BIND_STEP * (i + 1), true)), ...(bindGap && !line ? [bindGap, { finish: 'body' }] : bindTone(line)));
+        return wide - w;
+      }, total);
+      b.add(turn(band(ring, bindOuter, z, true)), ...bindTone(0));
+      const { checks } = bindLines;
+      if (!checks || !lines.length) return;
+      const at = lines.findIndex(([, line]) => !line); // 柄は地の色の帯に載せる
+      const from = bindOuter + lineWidth(lines.slice(0, at));
+      b.add(turn(bindChecks(ring, from, from + lines[at][0], z - BIND_STEP * 0.5, checks)), ...bindTone(1));
+    };
+    if (bindLines) strips(bindLines.front, rim + lift);
+    else b.add(band(ring, inner, rim + lift), ...bindTone(0));
+    b.add(bevelTrim(points, flare, thick, trimSteps, rim, lift, tall, square), ...bindTone(0));
+    if (body.innerLine && crisp && !bindLines) { // 表のフチの内側の細い黒い線。胴の丸みに沿わせる
       const line = band(ring, inner + 0.0014, rim);
       const at = line.attributes.position;
       for (let i = 0; i < at.count; i++) at.setZ(i, Math.max(rim + 0.001, height(at.getX(i), at.getY(i))) + 0.0003);
       b.add(line, '#1b1b20', { finish: 'body' });
     }
-    if (body.backBinding && crisp) {
-      if (body.innerLine) b.add(mirrorZ(band(ring, inner + 0.0014, rim + 0.0005)), '#1b1b20', { finish: 'body' }); // フチの内側の細い黒い線
-      b.add(mirrorZ(band(ring, inner, rim + back)), bindColor, { finish: 'body' });
-      b.add(mirrorZ(bevelTrim(points, flare, thick, trimSteps, rim, back, tall, square)), bindColor, { finish: 'body' });
+    if ((body.backBinding || (lp && bindLines?.back)) && crisp) { // レスポールは、線の入ったフチ（カスタム）だけ裏にも付く
+      if (body.innerLine && !bindLines) b.add(mirrorZ(band(ring, inner + 0.0014, rim + 0.0005)), '#1b1b20', { finish: 'body' }); // フチの内側の細い黒い線
+      if (bindLines) strips(bindLines.back || [], rim + back, mirrorZ);
+      else b.add(mirrorZ(band(ring, inner, rim + back)), ...bindTone(0));
+      b.add(mirrorZ(bevelTrim(points, flare, thick, trimSteps, rim, back, tall, square)), ...bindTone(0));
     } else if (body.backBinding) { // 裏のフチは表を前後に裏返して作る
-      b.add(mirrorZ(band(points.map((v) => [v.x, v.y]), inner, rim + 0.0025)), bindColor, { finish: 'body' });
-      b.add(mirrorZ(bevelTrim(points, flare, thick, detail, rim)), bindColor, { finish: 'body' });
+      b.add(mirrorZ(band(points.map((v) => [v.x, v.y]), inner, rim + 0.0025)), ...bindTone(0));
+      b.add(mirrorZ(bevelTrim(points, flare, thick, detail, rim)), ...bindTone(0));
     }
   }
   const shrink = (body.binding ? body.binding[1] : 1) * 0.95;
@@ -4283,7 +4384,7 @@ function stringed(p, bass, detail = 1) {
       const n = V(height(x - e, y) - height(x + e, y), height(x, y - e) - height(x, y + e), 2 * e).normalize();
       normal.setXYZ(i, n.x, n.y, n.z);
     }
-    b.add(line, bindColor, { finish: 'body' });
+    b.add(line, ...bindTone(0));
   }
   if (body.curves?.hole) { // 丸い穴と、まわりの細い輪
     const k = body.curves.scale / 1000;
@@ -4894,7 +4995,8 @@ function stringed(p, bass, detail = 1) {
   const neckFinish = woodSkin(lp || (chosenNeck && !WOOD_HEX.has(chosenNeck)) ? 'body' : 'wood');
   const headWood = FaceParts.NECK_COLORS[FaceParts.HEAD_WOODS[p[`${pre}Head`] - 4]]; // 選んだ木の色のヘッド
   const headColor = headWood || [neckWood, color, '#1f1c22', neckWood][p[`${pre}Head`]];
-  const boardEdge = p.real && !bass ? BOARD_BINDS[p.gtShape] : null; // 指板の横のフチの色
+  // 指板の横のフチの色。白・クリーム・黒は形ごとの色のまま、そのほかの色は胴とそろえる
+  const boardEdge = p.real && !bass && BOARD_BINDS[p.gtShape] ? (bind > 3 ? bindColor : BOARD_BINDS[p.gtShape]) : null;
   const own = body.headShape || (body.curves?.head ? body.curves : null);
   const headIsBody = own?.headColor === 'body' || p[`${pre}Head`] === 1;
   const headBursts = headIsBody && bursts ? bursts : null;
@@ -4973,7 +5075,7 @@ function stringed(p, bass, detail = 1) {
       taper(edge ? foot + BOARD_BIND : foot, top, edge ? BOARD_BIND : 0, BOARD_DEEP, under, board);
       if (edge) { // 両脇と胴の側の端を、ひと続きの細い板で囲む
         const [low, high, t] = [wide(foot) / 2, wide(top) / 2, BOARD_BIND];
-        b.add(new THREE.ExtrudeGeometry(outline([[-low, foot], [low, foot], [high, top], [high - t, top], [low - t, foot + t], [t - low, foot + t], [t - high, top], [-high, top]], false), { depth: BOARD_DEEP, bevelEnabled: false }).translate(0, 0, under), edge);
+        b.add(new THREE.ExtrudeGeometry(outline([[-low, foot], [low, foot], [high, top], [high - t, top], [low - t, foot + t], [t - low, foot + t], [t - high, top], [-high, top]], false), { depth: BOARD_DEEP, bevelEnabled: false }).translate(0, 0, under), edge, bind > 3 && bindFinish ? { finish: bindFinish } : {});
       }
     }
     else taper(foot, top, 0.0005, 0.012, front + 0.003, board);
@@ -5025,7 +5127,13 @@ function stringed(p, bass, detail = 1) {
     const line = curveShape(own ? own.head : head.d, k).getPoints(detail > 1 ? 14 : 5).map((v) => [v.x, v.y * sy]);
     const join = heelHalf && own ? headJoin(line) : null;
     const height = (y) => (join ? join.face(y, front) : front + (own ? 0.0026 : 0.0032) + (p.real ? nutSlope(y) : 0)) + 0.0008;
-    b.add(headBinding(line, { top, height, out: p.real ? 0 : own ? 0.002 : 0.003 }), bindColor, { finish: 'plastic' });
+    const finish = { finish: bindFinish || 'plastic' };
+    const lines = bindLines?.head || [];
+    lines.reduceRight((wide, [w, dark], i) => { // 胴と同じく、広い帯から順に重ねる
+      b.add(headBinding(line, { top, height: (y) => height(y) - BIND_STEP * (i + 1), out: 0, wide, flat: true }), dark ? bindLineColor(bindPick) : bindGap || bindColor, dark || bindGap ? { finish: 'plastic' } : finish);
+      return wide - w;
+    }, HEAD_BIND + lineWidth(lines));
+    b.add(headBinding(line, { top, height, out: p.real ? 0 : own ? 0.002 : 0.003 }), bindColor, finish);
   }
   // 片側に並ぶ形は低い弦の側、左右に分かれる形は半分ずつ（5本は低い側を3つ）
   const posts = own ? own.pegs.map(([x, y]) => [x * width / own.nut[2], top - y * width / own.nut[2] * (own.headScaleY || 1)]) : [];
@@ -5141,7 +5249,9 @@ function stringed(p, bass, detail = 1) {
   const bassSlots = bass && c && BASS_SLOTS[p.baShape];
   const slotY = bassSlots ? bassSlots.map((s) => (typeof s === 'number' ? -s * u : -(c.pickups[s[0]][1] + c.pickups[s[0]][3] / 2) * u))
     : !bass && c ? pickupSlots(c.pickups, (r) => r[1]).map((r) => r && -(r[1] + r[3] / 2) * u) : [];
-  const spots = { bridge: bridge * scale, neck: (top - (real ? span : length / fretAt(body.curves?.frets || 22)) * fretAt(6.5)) * scale, body: (lowest[1] + base) / 2 * scale,
+  // 胴の横の一番張り出した所の縁（バインディングの見本）
+  const widest = poly.reduce((best, v) => (v[0] > best[0] ? v : best));
+  const spots = { edge: { x: (widest[0] - 0.006) * scale, y: widest[1] * scale }, bridge: bridge * scale, neck: (top - (real ? span : length / fretAt(body.curves?.frets || 22)) * fretAt(6.5)) * scale, body: (lowest[1] + base) / 2 * scale,
     pickups: slotY.map((y, i) => (places?.[i]?.y ?? y ?? (slotY[0] + slotY.at(-1)) / 2) * scale) };
   m.userData = { grip: (top - length * 0.42) * scale, strum: bridge + 0.065, front: front + 0.024, back: depth / 2 + thick, spots };
   return m;
