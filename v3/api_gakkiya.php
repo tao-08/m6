@@ -135,7 +135,7 @@ try {
             'data' => $st->fetchColumn() ?: null, 'result' => $s['result'] ?? null]);
     }
 
-    if (!in_array($action, ['state', 'join', 'leave', 'start', 'sync', 'result'], true)) {
+    if (!in_array($action, ['state', 'join', 'leave', 'start', 'sync', 'result', 'quit'], true)) {
         gky_fail(400, '送信内容が正しくありません');
     }
     $since = $body['since'] ?? ($action === 'result' ? 0 : null);
@@ -157,7 +157,10 @@ try {
         $me = array_column($players, 'seat', 'user_id')[$userId] ?? gky_fail(403, 'この対戦には参加していません');
         $send = $body['send'] ?? [];
         if ($room['state']['phase'] === 'play' && $send !== []) {
-            $send = gky_send($send, array_column($players, 'seat'), $me) ?? gky_fail(400, '送信内容が正しくありません');
+            $send = gky_send($send, array_keys(array_filter($room['state']['names'], 'is_string')), $me) ?? gky_fail(400, '送信内容が正しくありません');
+            // 途中終了した人あての分は捨てる（席の行が無いので書けない）
+            $seats = array_column($players, 'seat');
+            $send = array_filter($send, static fn($m) => in_array($m[0], $seats, true));
             // 部屋の行をロックして順番に書く（小さい rev が後から確定すると、受け取る側が取りこぼす）
             $pdo->beginTransaction();
             gky_room($pdo, $roomId, true) ?? gky_fail(404, '部屋が見つかりません');
@@ -227,6 +230,16 @@ try {
         if ($s['phase'] !== 'wait') {
             gky_fail(400, '対戦中は退出できません');
         }
+        gky_remove($pdo, $roomId, $room, $userId);
+        $pdo->commit();
+        api_ok(['ok' => true]);
+    }
+
+    if ($action === 'quit') {
+        if ($s['phase'] !== 'play') {
+            gky_fail(400, '今は終了できません');
+        }
+        // 参加者から外すと、席は CPU が代わり（離席と同じ）、報酬も勝利数も付かない
         gky_remove($pdo, $roomId, $room, $userId);
         $pdo->commit();
         api_ok(['ok' => true]);

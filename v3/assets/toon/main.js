@@ -1104,6 +1104,12 @@ $('back').addEventListener('click', (e) => {
   else if (sync) { e.preventDefault(); room.leave(); }
 });
 $('resume').addEventListener('click', () => { unlockAudio(); sideways(resume); });
+$('quit').addEventListener('click', () => {
+  if (sync) { room.leave(); return; }
+  newMatch();
+  show('menu');
+  $('go').focus();
+});
 $('mute').addEventListener('click', (e) => {
   muted = !muted;
   applyVolume();

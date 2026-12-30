@@ -58,6 +58,10 @@ $imports['./assets/toon/points.js'] = './' . asset_url('assets/toon/points.js');
   <svg id="iThrow" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M3 20C4 11 10 6 16 6V2l6 6-6 6v-4c-5 0-10 3-13 10z"/></svg>
 </button>
 
+<?php if (!$watch): ?>
+<button type="button" id="menu" aria-label="一時停止" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+<?php endif; ?>
+
 <button type="button" id="sound" aria-label="音">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9z"/><path class="wave" d="M15 8.5a5 5 0 0 1 0 7M17.5 5.5a9 9 0 0 1 0 13"/><path class="cross" d="M15.5 9l6 6M21.5 9l-6 6"/></svg>
 </button>
@@ -95,6 +99,7 @@ $imports['./assets/toon/points.js'] = './' . asset_url('assets/toon/points.js');
   <div class="panel">
     <h2>一時停止</h2>
     <button type="button" class="go" id="resume">再開</button>
+    <button type="button" class="sub" id="quit">途中終了</button>
   </div>
 </section>
 

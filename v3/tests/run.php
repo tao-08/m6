@@ -1930,5 +1930,14 @@ require __DIR__ . '/face.php';
 require __DIR__ . '/instrument_favorite.php';
 require __DIR__ . '/page_scripts.php';
 
+// 大富豪の途中終了（席は CPU が引き継ぐ）
+require_once __DIR__ . '/../lib/daifugo.php';
+$q = dfg_start([1, 2, null, null], 3, DFG_RULES, 0);
+$n = dfg_quit($q, 0, 100);
+check('途中終了: 席は CPU になり、手札と手番はそのまま', [$n['seats'], $n['hands'] === $q['hands'], $n['turn'] === $q['turn']], [[null, 2, null, null], true, true]);
+$q = dfg_deal(['game' => 2, 'prev' => [4, 3, 2, 1]] + $q, 0); // 席0 = 大貧民、席1 = 貧民が人で、交換の番
+$n = dfg_quit(dfg_quit($q, 0, 100), 1, 200);
+check('途中終了: 交換を選んでいなくても対戦へ進む', [$q['phase'], $n['phase'], array_sum(array_map('count', $n['hands']))], ['swap', 'play', 54]);
+
 echo $failed ?"\n{$failed} 件失敗\n" : "\nすべて成功\n";
 exit($failed ? 1 : 0);

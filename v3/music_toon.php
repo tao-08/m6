@@ -11,6 +11,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/toon.php';
 require_once __DIR__ . '/lib/casino.php';
+require_once __DIR__ . '/lib/repository.php'; // casino_rate_html() の tip_attr()
 $user = require_login();
 $st = db()->prepare('SELECT COALESCE(game_name, name) FROM user_account WHERE user_id = ?');
 $st->execute([(int)$user['user_id']]);
@@ -162,6 +163,7 @@ foreach (['bot', 'character', 'layout', 'lobby', 'music', 'net', 'notes', 'point
     <h2>一時停止</h2>
     <button type="button" class="main" id="resume">再開</button>
     <button type="button" class="settings">設定</button>
+    <button type="button" id="quit">途中終了</button>
   </div>
 </section>
 

@@ -35,6 +35,7 @@ main.container:has(.dfg-app[data-room]:not([data-room="0"])) { padding-top: 8px;
 .dfg-actions { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; min-height: 40px; }
 
 /* ----- 対戦 ----- */
+.dfg-app .dfg-quit { display: flex; width: fit-content; margin: 8px auto 0; justify-self: center; }
 .dfg-rules { text-align: center; }
 .dfg-rules summary { display: inline-flex; align-items: center; gap: 2px; min-height: var(--ctl-h); color: var(--muted); font-size: var(--fs-sm); list-style: none; cursor: pointer; }
 .dfg-rules summary::-webkit-details-marker { display: none; }

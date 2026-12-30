@@ -338,7 +338,7 @@
     busy = true;
     try {
       const res = await apiPost(API, { action, room, ...extra }, '通信できません');
-      if (action === 'leave') { location.href = 'daifugo'; return; }
+      if (action === 'leave' || action === 'quit') { dead = true; clearTimeout(timer); location.href = 'daifugo'; return; }
       if (action === 'play' || action === 'swap' || action === 'give') sel.clear();
       if (!apply(res)) render(); // ポーリングが先に同じ v を描いていても、選択の解除を反映する（描いた直後は動きが消えるので描き直さない）
     } catch (e) {
@@ -419,6 +419,11 @@
     return [el('div', 'dfg-bomb', ...ranks), el('span', 'strong', `指定する数字 ${cur.todo.n}つ`), ok];
   }
 
+  /** 対戦中にやめる。席は CPU が引き継ぐ */
+  const quitButton = () => button('quit', 'btn btn--ghost dfg-quit', async () => {
+    if (await askYesNo('ゲームを途中で終了しますか？')) act('quit');
+  }, icon('logout'), '途中終了');
+
   // 前のゲームの階級で席の背景を変える（1ゲーム目は階級なし）
   const TITLES = ['大富豪', '富豪', '貧民', '大貧民'];
   const rankClass = (s) => (s.title ? ` dfg-rank-${TITLES.indexOf(s.title) + 1}` : '');
@@ -491,7 +496,7 @@
 
     return [el('div', 'dfg-table', ...others, center), timeBar(), // 場は席より後ろに置き、飛ぶ札が上に来るようにする
       el('div', `dfg-self${rankClass(seats[me])}${myTurn(cur) || selecting() ? ' is-turn' : ''}${seats[me].passed ? ' is-passed' : ''}`, el('div', 'dfg-hand', ...cur.hand.map(handCard)), actions, passMark(me)),
-      ruleFold()];
+      ruleFold(), quitButton()];
   }
 
   // 観戦: 手前は席0の人。「手札を見る」で全員の手札を並べる
@@ -557,7 +562,7 @@
       el('ol', 'dfg-rows', ...rows));
     if (end && feedback) panel.append(feedback);
     if (end) panel.append(el('div', 'dfg-actions', cur.member && button('again', 'btn btn--primary', () => act('again'), icon('restart_alt'), 'もう一度'), homeLink()));
-    else panel.append(timeBar());
+    else panel.append(timeBar(), ...(cur.me === null ? [] : [quitButton()]));
     return [panel];
   }
 
