@@ -336,10 +336,10 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
       });
     }
     put('realLimit', 128, 112, (w, h) => { fill('#3a3d42', 0, 0, w, h); fill('#fbfbf6', 6, 6, w - 12, h - 12); text('60', w / 2, h / 2 + 2, 76, '#15161a'); });
-    // 停止位置目標。黒い縁の橙のひし形に両数（映像の新宿の「10」）
+    // 停止位置目標。橙の枠の白いひし形。数字は入れない
     put('stop', 128, 128, (w, h) => {
       const diamond = (r, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(w / 2, h / 2 - r); g.lineTo(w / 2 + r, h / 2); g.lineTo(w / 2, h / 2 + r); g.lineTo(w / 2 - r, h / 2); g.fill(); };
-      diamond(63, '#15161a'); diamond(52, '#ffb21e'); text('10', w / 2, h / 2 + 3, 50, '#15161a');
+      diamond(63, '#ff8c1a'); diamond(40, '#f7f6f0');
     });
     for (const m of [600, 400, 200, 100]) put(`left${m}`, 128, 80, (w, h) => { fill('#3a3d42', 0, 0, w, h); fill('#f39a3d', 6, 6, w - 12, h - 12); text(String(m), w / 2, h / 2 + 2, 54, '#15161a'); });
     for (const name of new Set([...RAPID, ...LEGS].flatMap((leg) => [leg.from, leg.to, ...leg.passing.map(([n]) => n)]))) put(`st${name}`, 236, 80, (w, h) => { fill('#f7f6f0', 0, 0, w, h); fill(BACK ? '#f2c21a' : '#f07c24', 0, h - 16, w, 10); text(name, w / 2, 32, 44, '#15161a'); });

@@ -526,9 +526,8 @@ const trainView = (g, LINE) => {
       strip('#fff', -0.62, 0.62, 0.14, z, z + 0.3);
       box('#444', -2, 0, z, 0.1, 0.5);
       const diamond = (color, r) => poly(color, [P(-2, 0.75 + r, z), P(-2 + r, 0.75, z), P(-2, 0.75 - r, z), P(-2 - r, 0.75, z)]);
-      diamond('#15161a', 0.45);
-      diamond('#ffb21e', 0.37);
-      textAt('10', -2, 0.75, z, 0.36, '#15161a');
+      diamond('#ff8c1a', 0.45);
+      diamond('#f7f6f0', 0.28);
     });
     BRIDGES.forEach(([s, color]) => add(s, (z) => bridge(color, z)));
     if (west) add(at(87), (z) => sign(-2.7, z, '85', '#d90f0f'));
