@@ -9,6 +9,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import { MM } from './guitar_rules.js';
 import { lensMaterial } from './instrument_knob.js';
 import { cutMaterial } from './instrument_cut.js';
+import { oilMaterial } from './instrument_oil.js';
 import { MARBLE_KINDS, surface } from './instrument_surface.js';
 
 /** 質感ごとの [粗さ, 金属らしさ] */
@@ -163,6 +164,7 @@ export function createReal(renderer, stickers) {
     vertexColors: true, roughness: 0.05, ior: 1.49, transparent: true, depthWrite: false, envMap: paintRoom,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   });
+  materials.oil = oilMaterial(metalRoom);
   materials.bore = boreMaterial();
   // ノブの樹脂。下に塗った金の粉や黒を、つやのある透明な層ごしに見せる
   materials.knob = new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.38, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06, envMap: paintRoom });
@@ -233,7 +235,7 @@ export function createReal(renderer, stickers) {
       materials.satin.roughness = gloss ? FINISHES.satin[0] : 0.8;
       for (const lamp of lamps) lamp.intensity = light ? 1.35 : 0;
       scene.environmentIntensity = intensity;
-      materials.metal.envMapIntensity = materials.string.envMapIntensity = materials['string:fine'].envMapIntensity = light ? 1 : 0.6;
+      materials.metal.envMapIntensity = materials.oil.envMapIntensity = materials.string.envMapIntensity = materials['string:fine'].envMapIntensity = light ? 1 : 0.6;
       materials.bore.uniforms.power.value = light ? 1 : 0.6;
       lensPower.value = light ? 1 : 0.5;
       materials.knob.envMapIntensity = paint;
