@@ -686,8 +686,8 @@ function stringed(p, bass, detail = 1) {
       }
     }
     const side = y <= Math.min(...puList.map((v) => v[1])) ? -1 : 1; // ネジの列は、リアだけブリッジ側
-    if (kind === 'open') { // 黒い枠に、ふたの無い2列のコイル
-      if (noRing) {
+    if (kind === 'open' || kind === 'bare') { // ふたの無い2列のコイル。open は黒い枠、bare は枠の色を選んだときだけ枠
+      if (noRing || (kind === 'bare' && !ringColor)) {
         if (moats) moats.push({ x, y, w: wide * 0.78, h: tall * 0.86, r: 0.003, fill: true, gap: 0.0013 });
         else put(wide * 0.78, tall * 0.86, DARK, 0.012);
         directScrews(x, y);
@@ -1725,7 +1725,7 @@ function stringed(p, bass, detail = 1) {
 }
 /** 選んだ形とピックガードに、描けるネジがあるか */
 export const hasScrews = (p, bass = false) => screwsOf(p, bass).length > 0 || (!bass && (
-  [p.gtPuF, p.gtPuC, p.gtPuR].some((v) => v > 1) || (GUITARS[p.gtShape].curves?.pickups || []).some((r) => r[5] === 'ring' || r[5] === 'ringd')));
+  [p.gtPuF, p.gtPuC, p.gtPuR].some((v) => v > 1) || (GUITARS[p.gtShape].curves?.pickups || []).some((r) => ['ring', 'ringd', 'bare'].includes(r[5]))));
 /** ヘッドの無い形か */
 export const isHeadless = (shape) => FaceParts.HEADLESS_GT.includes(shape);
 /** f字孔の絵がある形の番号（tests/face_model.test.mjs が FaceParts.F_HOLES と比べる）。pre = 'gt' | 'ba' */

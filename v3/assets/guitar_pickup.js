@@ -18,9 +18,9 @@ export function poleHole(b, x, y, z, r, seg = 12) {
  */
 const PICKUP_TYPES = [null, null, 'single', 'hum', 'p90', 'tron', 'rail']; // gtPuF などの番号 → 種類
 export const PICKUP_SIZES = { single: [0.078, 0.019], hum: [0.07, 0.038], p90: [0.085, 0.035], tron: [0.07, 0.037], rail: [0.082, 0.02] }; // [幅, 高さ]
-export const PICKUP_RINGS = { 2: '#f3e9cc', 6: DARK, 7: DARK, 8: DARK, 9: '#f3e9cc', 11: '#f3e9cc', 21: DARK, 22: DARK }; // ハムの周りに枠を付ける形
+export const PICKUP_RINGS = { 2: '#f3e9cc', 6: DARK, 8: DARK, 9: '#f3e9cc', 11: '#f3e9cc', 21: DARK, 22: DARK }; // ハムの周りに枠を付ける形
 export const PICKUP_HUM_SHAPES = [2, 6, 7, 8, 9, 11, 13, 21, 22]; // もともとハムか P90 の付く形。シングルの大きさのものは、ハムの穴をふさぐ板にはめる
-export const PICKUP_BLACK_HUM = [0, 13, 14, 15]; // 標準のハムがむき出しの黒になる形
+export const PICKUP_BLACK_HUM = [0, 7, 13, 14, 15]; // 標準のハムがむき出しの黒になる形
 const PICKUP_BASE_COLORS = [null, DARK, '#f3e9cc', '#f4f2ee', null, '#d2ab4c', METAL, null, OIL]; // gtPuRing の番号 → 土台の色。4 はパーツの色、7 はなし。金と銀はパーツの金・銀と同じ色（リアルで金属に見せる）
 export const PICKUP_BASE_NONE = 7; // gtPuRing の「なし」。枠を外して、胴に直接付ける
 /** 選んだ土台の色。形のまま・なしなら null */
