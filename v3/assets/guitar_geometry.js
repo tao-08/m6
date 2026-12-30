@@ -637,3 +637,50 @@ export function sprayDepth(poly, x, y) {
   const k = Math.max(0, Math.min(199.999, paint * 200));
   return lerp(REACH[Math.floor(k)], REACH[Math.floor(k) + 1], k % 1) * SPRAY;
 }
+/**
+ * 左右対称の縦の線（中央から cuts の幅）で面を切り分ける。[中央から数えて奇数番目の帯, 偶数番目の帯] を返す（貼り合わせの木の色分け）
+ * colors = 頂点の色の並び（THREE.Color）。渡すと [面, 色] の組で返す
+ */
+export function splitStripes(geo, cuts, colors = null) {
+  const flat = geo.index ? geo.toNonIndexed() : geo;
+  const [position, normal] = ['position', 'normal'].map((name) => flat.attributes[name].array);
+  const lines = [...cuts, ...cuts.map((x) => -x)];
+  const out = [0, 1].map(() => ({ position: [], normal: [], color: [] }));
+  const cut = (tri, n) => {
+    if (n === lines.length) {
+      const x = Math.abs(tri[0][0] + tri[1][0] + tri[2][0]) / 3;
+      const { position: p, normal: q, color: c } = out[cuts.filter((v) => x > v).length % 2];
+      for (const v of tri) { p.push(v[0], v[1], v[2]); q.push(v[3], v[4], v[5]); if (colors) c.push(new THREE.Color(v[6], v[7], v[8])); }
+      return;
+    }
+    const side = tri.map((v) => v[0] - lines[n]);
+    const alone = [0, 1, 2].find((i) => side[i] * side[(i + 1) % 3] < -1e-14 && side[i] * side[(i + 2) % 3] < -1e-14);
+    if (alone === undefined) {
+      const i = [0, 1, 2].find((j) => side[(j + 1) % 3] * side[(j + 2) % 3] < -1e-14); // 1つの頂点が線の上
+      if (i === undefined) { cut(tri, n + 1); return; }
+      const [a, c, d] = [tri[i], tri[(i + 1) % 3], tri[(i + 2) % 3]];
+      const t = side[(i + 1) % 3] / (side[(i + 1) % 3] - side[(i + 2) % 3]);
+      const m = c.map((v, k) => v + (d[k] - v) * t);
+      cut([a, c, m], n + 1);
+      cut([a, m, d], n + 1);
+      return;
+    }
+    const [i, j, k] = [alone, (alone + 1) % 3, (alone + 2) % 3];
+    const at = (o) => tri[i].map((v, e) => v + (tri[o][e] - v) * side[i] / (side[i] - side[o]));
+    const [p, q] = [at(j), at(k)];
+    cut([tri[i], p, q], n + 1);
+    cut([p, tri[j], tri[k]], n + 1);
+    cut([p, tri[k], q], n + 1);
+  };
+  const index = geo.index?.array;
+  for (let i = 0; i < position.length / 3; i += 3) cut([i, i + 1, i + 2].map((v) => {
+    const c = colors?.[index ? index[v] : v];
+    return [...position.slice(v * 3, v * 3 + 3), ...normal.slice(v * 3, v * 3 + 3), ...(c ? [c.r, c.g, c.b] : [])];
+  }), 0);
+  return out.map(({ position: p, normal: q, color }) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(q, 3));
+    return colors ? [g, color] : g;
+  });
+}
