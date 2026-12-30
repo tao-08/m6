@@ -120,7 +120,7 @@ function stringed(p, bass, detail = 1) {
   const bindFinish = skins && BIND_FINISHES[bindPick];
   const bindTone = (line) => (line ? [bindLineColor(bindPick), { finish: 'body' }] : [bindColor, { finish: bindFinish || 'body' }]);
   const bindGap = bindGapColor(bindPick);
-  const scoop = p.real && body.curves?.scoops && !bind ? scoops(poly, body.curves.scoops, body.curves.scale / 1000, body.curves.scoopSize || { width: 0.021, depth: 0.011 })
+  const scoop = p.real && body.curves?.scoops && !bind ? scoops(poly, body.curves.scoops, body.curves.scale / 1000, body.curves.scoopSize || { width: 0.021, depth: 0.011, root: 0.037 })
     : plump && body.curves.facets ? facets(poly, body.curves.facets, body.curves.scale / 1000, body.curves.facetSize || { depth: 0.0145, wide: 0.034 }) : null;
   const drop = scoop ? scoop.drop : contour && !bind ? (x, y) => FOREARM_DEPTH * carve.forearm(x, y) : null; // 肘の削りで表が下がる深さ（フチのある胴は平らなまま）
   // レスポール（リアル）: サンバーストとゴールドトップは、裏・側面・ネックがマホガニー
@@ -167,6 +167,7 @@ function stringed(p, bass, detail = 1) {
     return burstMix(new THREE.Color(), bursts, stops, d / 0.1); // BURSTS の 1 = 縁から 10cm 弱
   };
   let backEdge = null; // 削った裏の面の外周（リアル）
+  let faceEdge = poly; // 表の面の外周。ヒールの舌がある胴は、その輪郭に合わせる（元の輪郭のままだと、ネックの脇に薄いとげが立つ）
   let heelHalf = null; // ボルトオンのヒールの半分の幅
   if (p.real && BOLT_ON[pre].includes(p[`${pre}Shape`])) {
     const [nut, most] = real ? real.neck.map((v) => v * unit) : Array(2).fill(body.strings === 5 ? 0.064 : 0.052);
@@ -249,6 +250,7 @@ function stringed(p, bass, detail = 1) {
     const flatTint = Boolean(tint && !belly && !hollow && !slant); // 削らない平らな裏にも、縁からのぼかしを描く
     const gap = detail > 2 && body.curves?.jackNotch ? notched(heel?.outline || points, body.curves.jackNotch, body.curves.scale / 1000) : null;
     backEdge = shell(b, gap?.outline || heel?.outline || points, { finish: woodSkin('body', age), flare, thick, depth, rim, drop, segments: detail, color: edgeColor, belly, backColor: backTint, heel, open, cut: well ? [well.hole] : [], side, front: rounded ? { hue: surfaceColor, finish: faceSkin } : null, flatten: scoop && body.curves.scoopSize?.depth, raise: hollow?.drop, crispBack: body.roundTop && rounded, bareBack: flatTint, gentle: rounded && body.gentleEdge, notch: gap && { points: gap.points, z: gap && rim * body.curves.jackNotch.step }, ...slant });
+    faceEdge = rounded ? backEdge.front : bind ? poly : heel ? around : drop ? points.map((v) => [v.x, v.y]) : poly; // 表を削る胴は、縁の丸みと同じ点で始めないと、縁に沿って細い隙間があく
     if (flatTint) topFace(b, backEdge.back, detail > 2 ? 0.009 : 0.018, () => -rim, backTint, woodSkin('body', age), byColor(backTint));
   } else if (slant) {
     shell(b, bodyShape(body).getPoints(curve), { finish: woodSkin('body', age), flare, thick, depth, rim, segments: detail, color: edgeColor, backColor: ownBack, ...slant });
@@ -279,8 +281,8 @@ function stringed(p, bass, detail = 1) {
     ? GRAIN_MESH[1][drawn] : GRAIN_MESH[0][drawn];
   const sharp = scoop && body.curves.facets && !drawn; // 折れ目の近くだけ網目を細かくする
   const ownTop = bursts || stained || grain || body.arch || body.curves?.sideShade || drop || open; // 表を別の網目で張る
-  if (ownTop) topFace(b, rounded ? backEdge.front : poly, sharp ? (scoop.bends ? 0.0018 : 0.0045) : scoop && body.curves.scoopSize && !bursts && !stained && !drawn ? 0.004 : fineness, height, surfaceColor, faceSkin, p.real && bursts && !drawn && !drop && !arched && !open && !body.arch && !body.curves?.sideShade ? byColor(surfaceColor) : sharp ? [bursts || stained ? 0.0095 : 0.028, (x, y) => Math.abs(scoop.crease(x, y) - 0.001) < 0.006, scoop.bends] : drop && !bursts && !stained && !drawn && !body.curves?.sideShade ? [0.02, scoop ? (x, y) => { const d = scoop.crease(x, y); return d > -0.004 && d < 0.006; } : (x, y) => Math.abs(carve.crease(x, y) - 0.007) < (body.gentleEdge ? 0.009 : 0.012)] : open && !body.arch && !bursts && !stained && !drawn && !body.curves?.sideShade ? [0.03, () => false] : null, [...(open ? holes : []), ...(well ? [well.hole] : [])]);
-  if (ownTop && !bind) skirt(b, rounded ? backEdge.front : poly, rim - 0.0001, height, surfaceColor, faceSkin); // フチがある胴はフチがふさぐ
+  if (ownTop) topFace(b, faceEdge, sharp ? (scoop.bends ? 0.0018 : 0.0045) : scoop && body.curves.scoopSize && !bursts && !stained && !drawn ? 0.004 : fineness, height, surfaceColor, faceSkin, p.real && bursts && !drawn && !drop && !arched && !open && !body.arch && !body.curves?.sideShade ? byColor(surfaceColor) : sharp ? [bursts || stained ? 0.0095 : 0.028, (x, y) => Math.abs(scoop.crease(x, y) - 0.001) < 0.006, scoop.bends] : drop && !bursts && !stained && !drawn && !body.curves?.sideShade ? [0.02, scoop ? (x, y) => { const d = scoop.crease(x, y); return d > -0.004 && d < 0.006; } : (x, y) => Math.abs(carve.crease(x, y) - 0.007) < (body.gentleEdge ? 0.009 : 0.012)] : open && !dome && !body.arch && !bursts && !stained && !drawn && !body.curves?.sideShade ? [0.03, () => false] : null, [...(open ? holes : []), ...(well ? [well.hole] : [])]);
+  if (ownTop && !bind) skirt(b, faceEdge, rim - 0.0001, height, surfaceColor, faceSkin); // フチがある胴はフチがふさぐ
   b.part('bind');
   if (bind) {
     const points = bodyShape(body).getPoints(curve);
@@ -1565,7 +1567,7 @@ function stringed(p, bass, detail = 1) {
     lift(moatFrom, moatOnGuard, archAt);
     lift(moatOnGuard, onGuardFrom, high);
     lift(onGuardFrom, screwsTo, () => arched);
-    lift(onGuardFrom, switchesFrom, high);
+    lift(screwsTo, switchesFrom, high);
     switchSpans.forEach(([from, by], i) => lift(from, switchSpans[i + 1]?.[0] ?? switchesTo, by));
     lift(switchesTo, hardwareFrom, high);
     // 駒から下（弦を留める側）は、胴の中央の面に沿って下ろす。縁の近くで弦留めが宙に浮かないように

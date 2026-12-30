@@ -86,3 +86,17 @@ const [jaguar, jazzmaster] = [1, 2].map((gtGuard) => realNeck('gt', 3, bodyFor('
 assert.deepEqual([jaguar.frets, jazzmaster.frets], [22, 21]);
 assert.ok(Math.abs(jaguar.string / jazzmaster.string - 610 / 648) < 0.02, 'ジャガーの弦長がジャズマスターより短くない');
 console.log('  ok   輪郭: ジャガーとジャズマスターは弦長とフレット数が違う');
+
+const { scoops } = await import('../assets/guitar_body.js');
+for (const [shape, size] of [[6, { width: 0.021, depth: 0.011 }], [13, { width: 0.021, depth: 0.011, root: 0.037 }]]) {
+  const body = bodyFor('gt', shape);
+  const { scoops: list, scoopSize, scale } = body.curves;
+  const poly = bodyShape(body).getSpacedPoints(700).map((p) => [p.x, p.y]);
+  const use = scoopSize || size;
+  const { drop } = scoops(poly, list, scale / 1000, use);
+  const drops = poly.map(([x, y]) => [x, drop(x, y)]);
+  assert.ok(Math.max(...drops.map(([, d]) => d)) < use.depth * 1.15, `gt${shape}: 斜めの削りが、縁で決めた深さより深い`);
+  assert.ok(drops.some(([, d]) => d > use.depth * 0.8), `gt${shape}: 斜めの削りが無い`);
+  assert.equal(Math.max(...poly.filter(([x, y]) => x > 0.08 && y < 0).map(([x, y]) => drop(x, y))), 0, `gt${shape}: 削らない側の縁が下がっている`);
+}
+console.log('  ok   輪郭: 斜めの削りは決めた所だけ、決めた深さで下がる');
