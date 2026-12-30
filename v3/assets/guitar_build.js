@@ -9,7 +9,7 @@ import { fretWrap, pickupFence } from './guitar_extras.js';
 import { floydSocket } from './guitar_floyd.js';
 import { bridgeKind, detailedBridge, strandTail } from './guitar_bridge.js';
 import { holeOutlines, archDome, PAINT_LIFT, holePocket } from './guitar_front.js';
-import { BRIDGE_FEET, drawInside, bareShaft, roundRect } from './guitar_inside.js';
+import { BRIDGE_FEET, drawInside, bareShaft, roundRect, ROUTE_DEEP } from './guitar_inside.js';
 import { cutPocket } from './guitar_pocket.js';
 import { edge, topFace, spans, toEdge, sprayDepth, smooth, withoutFront, punch, flatFace, underLine, band, bevelTrim, mirrorZ, circle, holeRim, finer, roundPlate, flat, smoothNormals, simplify, smoothExtrude, skirt } from './guitar_geometry.js';
 import { guardBracket, guardPoints, guardArt, raisedGuard, fingerRest, guardPlies, flatPlies, bevelPlies, pliesOf, GUARD_PLIES, GLUED_PLIES, plexiGuard } from './guitar_guard.js';
@@ -1261,6 +1261,8 @@ function stringed(p, bass, detail = 1) {
   }
   b.part('neck');
   const neckFrom = b.size();
+  // 指板がネックの木より先へ出る長さ。差し込み口とピックアップの穴の間の壁を、実物の厚みに合わせる（ディンキーの胴4本・パシフィカの胴2本の写真で約4〜10mm）
+  const overhang = p.making && !bass && [13, 15].includes(p.gtShape) ? 5 * MM : 0;
   let plug = null; // 胴に入る所のネックの木の範囲（楽器工房で、四角い差し込みに替える）
   // SG は、ネックを指板の端（ピックガードの上端）で終える。胴の付け根まで木を伸ばすと、ピックガードに重なる
   const shortNeck = detail > 2 && !bass && p.gtShape === 6;
@@ -1340,7 +1342,7 @@ function stringed(p, bass, detail = 1) {
         const deep = (y) => shaft(y) + (HEEL_DEEP - shaft(y)) * Math.max(0, 1 - Math.max(0, y - end) / HEEL_FLARE) ** 2.2;
         const square = (y) => 1 - smooth((y - end) / 0.035);
         const ease = end + HEEL_FLARE;
-        b.add(roundNeck(wide, foot + BOARD_CORNER * mm, end, high, HEEL_DEEP, round, 1, () => 1, true), neckWood, finish);
+        b.add(roundNeck(wide, foot + BOARD_CORNER * mm + overhang, end, high, HEEL_DEEP, round, 1, () => 1, true), neckWood, finish);
         b.add(roundNeck(wide, end, ease, high, deep, round, detail > 2 ? 14 : 8, square, true), neckWood, finish);
         b.add(roundNeck(wide, ease, top - HEAD_EASE, high, shaft, round, 1, () => 0, true), neckWood, finish); // この先は curveHead でヘッドまでつなぐ
       } else {
@@ -1399,7 +1401,7 @@ function stringed(p, bass, detail = 1) {
       const [rim, face] = boardPlate({ end, half: wide(top) / 2 + past, top, z0: front + 0.015 - boardDeep, z1: front + 0.015, roll: BOARD_ROLL * mm, inset: boardEdge ? BOARD_BIND : undefined, fine });
       b.add(rim, boardEdge || board, !boardEdge ? { finish: boardFinish } : bind > 3 && bindFinish ? { finish: bindFinish } : {});
       b.add(face, board, { finish: boardFinish });
-      if (bolt) b.add(smoothNormals(new THREE.ExtrudeGeometry(outline([...end.map(([x, y]) => [x, y]), [wide(foot) / 2, foot + BOARD_CORNER * mm], [-wide(foot) / 2, foot + BOARD_CORNER * mm]], false), { depth: HEEL_DEEP, bevelEnabled: false }).translate(0, 0, front + 0.015 - BOARD_DEEP - HEEL_DEEP), true), neckWood, { finish: neckFinish });
+      if (bolt) b.add(smoothNormals(new THREE.ExtrudeGeometry(outline([...end.map(([x, y]) => [x, y + overhang]), [wide(foot) / 2, foot + BOARD_CORNER * mm + overhang], [-wide(foot) / 2, foot + BOARD_CORNER * mm + overhang]], false), { depth: HEEL_DEEP, bevelEnabled: false }).translate(0, 0, front + 0.015 - BOARD_DEEP - HEEL_DEEP), true), neckWood, { finish: neckFinish });
     }
     else taper(foot, top, 0.0005, 0.012, front + 0.003, board, boardFinish);
     if (p.real) b.crown(boardFrom, front + 0.015, width * BOARD_ROUND);
@@ -1685,15 +1687,18 @@ function stringed(p, bass, detail = 1) {
    * 接着するネックの、胴の穴に差し込む所。塗らない四角い木で、幅は指板より狭い（レスポール用のネックの表記 幅38mm、外した1952年の実物の写真）。
    * 胴より上に出る所だけは、ネックと同じ幅と色のまま残す
    */
-  function tenon({ half, foot, end, level }, surf) {
+  function tenon({ half, foot, end, level }, surf, lip) {
     b.shift(plug[0], (y, z, x) => Math.min(0, z - surf(x, y) + 0.5 * MM), plug[1]);
     const board = top - span * (fretAt(real.frets) + pastOf(real));
     const fit = 0.3 * MM; // 穴との隙間
     const raw = neckKind === MAHOGANY_KIND ? '#b5825a' : '#dcbf93';
     const block = (from, to, high) => to > from && b.add(new THREE.BoxGeometry(half * 2 - fit * 2, to - from, high - level - fit).translate(0, (from + to) / 2, (high + level + fit) / 2), raw, { finish: skins && neckKind ? woodSkin('wood', 0, neckKind, 1) : 'wood' });
     const before = b.part('neck');
-    block(Math.max(foot + fit, board), end - fit, surf(0, end) - 0.2 * MM);
-    block(foot + fit, board, surf(0, board) - 4 * MM); // 指板の先。ピックアップの下になる
+    const cut = Math.max(foot + fit, Math.min(board, end - fit)); // 指板の端
+    const edge = Math.max(foot + fit, Math.min(cut, lip));
+    block(cut, end - fit, surf(0, end) - 0.2 * MM);
+    block(edge, cut, surf(0, cut) - 0.2 * MM);
+    block(foot + fit, edge, surf(0, edge) - (ROUTE_DEEP - 0.8) * MM); // ピックアップの穴の中は、底の近くまで掘られている
     b.part(before);
   }
   /** 組み立てモードで見せる、胴の中の穴と電装 */
@@ -1722,10 +1727,13 @@ function stringed(p, bass, detail = 1) {
     const brink = (x) => spans(poly, 0, x).filter((y) => y < top).at(-1);
     const direct = !heel && bolts.length > 0 && real; // 板を使わずボルトで直に留める（TRBX）。胴の端は斜め
     const directHalf = direct && lerp(real.neck[1], real.neck[0], (brink(0) - foot) / (top - foot)) * unit / 2;
-    const socket = heel ? { half: heelHalf + 0.0003, foot, end: heel.end, level, bolted: true }
+    const socket = heel ? { half: heelHalf + 0.0003, foot: foot + overhang, end: heel.end, level, bolted: true }
       : direct ? { half: directHalf + 0.0003, foot, end: brink(0), level, bolted: true }
       : { half: (real ? real.neck[1] * unit : width) * 0.36, foot: Math.min(base, joint || topY) - 0.03, end: Math.max(...[-0.015, 0, 0.015].flatMap((x) => spans(poly, 0, x).slice(-1))), level: surf(0, base) - 22 * MM };
-    if (!socket.bolted && plug) tenon(socket, surf);
+    // 接着の形は、差し込みがピックアップの穴まで届く。薄い壁になる所は残さない（レスポール1954年など実物3本の写真）
+    const lip = pickupAt.length ? Math.max(...[...listed, ...pickupAt].map((v) => v.y + v.h / 2)) : -Infinity;
+    if (!socket.bolted && socket.foot > lip - 6 * MM && socket.foot - lip < 2 * MM) socket.foot = lip - 6 * MM;
+    if (!socket.bolted && plug) tenon(socket, surf, lip);
     return drawInside(b, {
       bolts, flow: Boolean(p.flow),
       pre, shape: p[`${pre}Shape`], poly, surf, back: -rim - (shaped ? BACK_LAYER : 0), bridge, detail, lids, jack: place,
