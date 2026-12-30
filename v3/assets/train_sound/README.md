@@ -8,6 +8,8 @@
 
 ## 作り直すとき
 
+声の高さは ffmpeg の rubberband で 1.5 半音下げている。
+
 下を `make.py` にしてモデルのファイルと同じ場所で実行する（`pip install "misaki[ja]" onnxruntime faster-whisper`、ffmpeg が要る）。
 書き起こし（ASR）と発音記号（PH）が出るので、読み違いがないか確かめる。「山手線」は読み違えるので「やまのて線」と書く。
 
@@ -62,7 +64,7 @@ total = 0
 for name, sentences in CLIPS.items():
     phs, a = say(sentences)
     save(f'{name}.wav', a)
-    subprocess.run(['ffmpeg','-loglevel','error','-y','-i',f'{name}.wav','-ac','1','-b:a','48k',f'{name}.mp3'], check=True)
+    subprocess.run(['ffmpeg','-loglevel','error','-y','-i',f'{name}.wav','-af','rubberband=pitch=0.917:formant=preserved,alimiter=limit=0.9:level=false','-ac','1','-b:a','48k',f'{name}.mp3'], check=True)
     total += len(a) / 24000
     print('##', name, round(len(a) / 24000, 1), 's')
     print('PH ', ' | '.join(phs))
