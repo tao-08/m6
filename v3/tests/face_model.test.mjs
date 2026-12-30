@@ -157,8 +157,8 @@ const size = (p) => createGuitar(p, 2).geometry.attributes.position.count;
 const plain = size(FaceParts.normalize(jm));
 assert.equal(size(FaceParts.normalize({ ...jm, screws: true })), plain, 'コレクションにネジが出る');
 assert.ok(size({ ...FaceParts.normalize(jm), screws: true }) > plain, 'ネジが描かれない');
-// 1本 = 丸 10 頂点 + 溝 4 頂点。ピックアップの枠のネジ（6本）も数える
-for (const [pre, shape, guard, count] of [['gt', 6, 0, 0], ['gt', 3, 2, 37], ['gt', 3, 4, 33], ['gt', 6, 1, 17], ['gt', 0, 2, 23], ['gt', 1, 1, 17], ['gt', 1, 2, 24], ['gt', 1, 4, 22], ['ba', 0, 4, 16], ['ba', 0, 2, 22], ['ba', 0, 0, 9], ['ba', 1, 2, 26], ['ba', 1, 0, 16]]) {
+// 1本 = 丸 10 頂点 + 溝 4 頂点。'51 の駒の板のネジは、寄って見るときにブリッジと一緒に描くので数えない。ピックアップの枠のネジ（6本）も数える
+for (const [pre, shape, guard, count] of [['gt', 6, 0, 0], ['gt', 3, 2, 37], ['gt', 3, 4, 33], ['gt', 6, 1, 17], ['gt', 0, 2, 23], ['gt', 1, 1, 17], ['gt', 1, 2, 24], ['gt', 1, 4, 22], ['ba', 0, 4, 11], ['ba', 0, 2, 22], ['ba', 0, 0, 9], ['ba', 1, 2, 26], ['ba', 1, 0, 16]]) {
   const bass = pre === 'ba';
   const many = (p) => (bass ? createBass : createGuitar)(p, 2).geometry.attributes.position.count;
   const p = FaceParts.normalize({ [`${pre}Shape`]: shape, [`${pre}Guard`]: guard });
@@ -199,6 +199,24 @@ for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { 
   const faces = geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
   const most = parts.baShape > 7 ? 52000 : 50000; // 5弦は、糸巻きと弦と駒が1つずつ多い。リッケンバッカーは、金具が多い
   assert.ok(faces < most, `${JSON.stringify(parts)}: リアルの面が多すぎる（${faces}）`);
+}
+{ // 4弦のヘッドはリアルだけ実物の長さ。'51 の駒は2つ。平らな裏にもぼかしが出る
+  const { bodyOf, curveShape } = await import('../assets/guitar_shapes.js');
+  const tall = (o, real) => { const { position } = createBass({ ...FaceParts.normalize(o), real }, 3).geometry.attributes; let y = -Infinity; for (let i = 0; i < position.count; i++) y = Math.max(y, position.getY(i)); return y; };
+  for (const [baShape, long] of [[0, 221], [1, 217], [2, 218]]) {
+    const { realHead } = bodyOf(FaceParts.normalize({ baShape }), true).curves;
+    const top = Math.max(...curveShape(realHead.head, 1000).getPoints(20).map(({ y }) => y));
+    assert.ok(Math.abs(top - long) < 2 && realHead.headScaleY === 1, `baShape ${baShape}: ヘッドの長さ ${top}`);
+    assert.equal(bodyOf(FaceParts.normalize({ baShape: baShape + 8 }), true).curves.realHead, undefined, '5弦が4弦のヘッドになる');
+  }
+  assert.ok(tall({ baShape: 0 }, true) > tall({ baShape: 8 }, true) - 0.04, '4弦のヘッドが短い');
+  assert.equal(bodyOf(FaceParts.normalize({ baShape: 0, baGuard: 4 }), true).curves.saddleBoxes.length, 2, "'51 の駒が2つでない");
+  const { position, color } = createBass({ ...FaceParts.normalize({ baShape: 13, baColor: 39 }), real: true }, 3).geometry.attributes;
+  const back = new Set();
+  let low = 0;
+  for (let i = 0; i < position.count; i++) if (position.getY(i) < 0.1) low = Math.min(low, position.getZ(i));
+  for (let i = 0; i < position.count; i++) if (position.getY(i) < 0.1 && position.getZ(i) < low + 0.003) back.add(new THREE.Color().fromBufferAttribute(color, i).getHexString());
+  assert.ok(back.size > 100, `4001 の裏が単色（${back.size}）`);
 }
 // ストラトの裏蓋は、バネを隠して面を減らす。透明のときだけバネも残る
 {

@@ -2,7 +2,7 @@
 import * as THREE from './toon/vendor/three.module.js';
 import { HUMMINGBIRD, DOVE } from './face_guard_art.js';
 import { PI, outline } from './face_shapes.js';
-import { ST_HEAD, LP_HEAD, JM_HEAD, FV_HEAD, EX_HEAD, PR_HEAD, AC_HEAD, RS_HEAD, GR_HEAD, DK_HEAD, MU_HEAD, PA_HEAD, RK_HEAD, R6_HEAD, PB_HEAD, SR_HEAD, TRBX_HEAD, BB_HEAD, TRBX5_HEAD, SR5_HEAD, FV5_HEAD, RB_HEAD } from './guitar_head_data.js';
+import { ST_HEAD, LP_HEAD, JM_HEAD, FV_HEAD, EX_HEAD, PR_HEAD, AC_HEAD, RS_HEAD, GR_HEAD, DK_HEAD, MU_HEAD, PA_HEAD, RK_HEAD, R6_HEAD, PB_HEAD, SR_HEAD, TRBX_HEAD, BB_HEAD, TRBX5_HEAD, SR5_HEAD, FV5_HEAD, RB_HEAD, PB_REAL, JB_REAL, SR_REAL } from './guitar_head_data.js';
 
 /* ジャズマスターのピックガードとネジ。プリセットのある型と無い型で共通 */
 const JM_GUARD = 'M -37 -218 C -52 -228 -62 -222 -76 -227 C -96 -234 -106 -256 -122 -256 C -132 -256 -136 -246 -135 -232 C -131 -180 -104 -108 -82 -52 C -68 -18 -72 14 -70 38 C -68 66 -64 78 -46 78 L 52 78 C 66 78 74 82 82 91 C 108 122 140 171 184 171 C 196 171 200 164 196 154 C 186 124 133 62 133 0 C 133 -42 166 -70 166 -120 C 166 -155 155 -176 132 -176 C 110 -176 102 -163 78 -163 C 62 -163 48 -168 34 -176 Z';
@@ -692,6 +692,14 @@ export const BASSES = [
           controlTop: true, // ピックガードの上に重なる
           knobs: [[143.5, 121, 13], [144.5, 196, 13]],
           fingerRest: [70, -119, 16.5, 79],
+          // 弦2本ずつを支える茶色い駒が2つ。弦は板の穴から胴の裏へ抜ける
+          fiberSaddles: '#80603f',
+          bridge: [-47.5, 224.5, 95, 41],
+          saddles: 241,
+          bridgeLip: null,
+          saddleBoxes: [[-48, 235.5, 47, 16], [1, 230.5, 47, 16]],
+          stringHoles: 259,
+          ferrules: 259,
           jack: null,
           jackNut: false,
           jackOnGuard: false,
@@ -700,10 +708,10 @@ export const BASSES = [
             guard: [[-138, -316], [-54.5, -189], [-148, -142.5], [-78, -19], [142.5, -203], [112.5, 68], [160, 68]],
             pickup: [[-44, 13.5], [44, 13.5]],
             controlTop: [[142.6, 80], [144.6, 217]],
-            bridgePlate: [[-46.5, 258], [-24, 258], [-2, 258], [20.5, 258], [43, 258]],
           },
           // テレキャスターに似た細いヘッド
           head: 'M 21 0 C 20.5 -10 21 -24 23 -38 C 26 -64 36 -84 40 -106 C 43 -128 35 -146 33.5 -160 C 32.5 -171 46 -175 50 -192 C 54 -211 43 -226 24 -228 C 2 -230 -9 -219 -16 -200 L -49 -42 C -52 -28 -46 -19 -34 -17 C -26 -15.5 -21 -12 -21 0 Z',
+          realHead: { headScaleY: 1 },
         },
       },
       pickups: [[-57, 21, 73, 36, 0, 'split'], [-9, 57, 71, 36, 0, 'split']],
@@ -725,6 +733,7 @@ export const BASSES = [
       frets: 20,
       marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19], color: '#f4f2ee' },
       ...PB_HEAD,
+      realHead: PB_REAL,
     } },
   { curves: {
       scale: 0.74,
@@ -754,6 +763,7 @@ export const BASSES = [
       frets: 20,
       marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19], color: '#f4f2ee' },
       ...PB_HEAD,
+      realHead: JB_REAL,
     } },
   { curves: {
       scale: 0.93,
@@ -776,6 +786,7 @@ export const BASSES = [
       frets: 22,
       marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
       ...SR_HEAD,
+      realHead: SR_REAL,
     },
     neck: 0.085 },
   { pts: [[0, -0.25], [0.11, -0.23], [0.145, -0.145], [0.085, -0.045], [0.072, 0.01], [0.112, 0.075], [0.11, 0.135], [0.06, 0.17], [0, 0.165], [-0.06, 0.17], [-0.11, 0.135], [-0.112, 0.075], [-0.072, 0.01], [-0.085, -0.045], [-0.145, -0.145], [-0.11, -0.23]],
@@ -904,7 +915,7 @@ for (const { of, curves } of FIVE_STRINGS) {
   const own = BASSES[of];
   FIVE_OF[BASSES.length] = of;
   const screws = own.curves.screws || curves.screws ? { ...own.curves.screws, ...curves.screws } : undefined;
-  BASSES.push({ ...own, strings: 5, curves: { ...own.curves, oneSide: false, headScaleY: 1, gear: undefined, variants: undefined, ...curves, screws } });
+  BASSES.push({ ...own, strings: 5, curves: { ...own.curves, oneSide: false, headScaleY: 1, gear: undefined, realHead: undefined, variants: undefined, ...curves, screws } });
 }
 // リッケンバッカーのベース。番号 12 が 4003、13 が 60〜70年代初期の 4001。胴は同じで、金具とピックガードと縁が違う。絵の 1 は実物の 1mm
 const RICK_BASS = {

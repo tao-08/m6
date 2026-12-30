@@ -225,9 +225,10 @@ export function heelOutline(points, { half, end, dome }, flare) { // dome = 先�
  * raise = 裏の面が上がる深さ（裏の削り）。front と一緒に使い、裏の面は戻り値の外周の内側に張る
  * gentle = 縁の丸みを小さくする形の [輪郭より内側へ入る幅, 高さ]
  * notch = { points, z }。裏から切り欠く所。points は outlinePoints と1点ずつ対応し、高さ z から裏は、この輪郭にする
+ * bareBack = 平らな裏の面を張らない。戻り値の back がその輪郭
  * backPoints = 裏の面の輪郭（outlinePoints と1点ずつ対応）。違う所は、slantFrom の高さから裏の面まで斜めにつなぐ
  */
-export function shell(b, outlinePoints, { finish = 'body', flare, thick, depth, rim, drop, segments, color, belly, backColor, heel, open, cut = [], side, backPoints, slantFrom = rim, front, flatten, raise, crispBack, gentle, notch }) {
+export function shell(b, outlinePoints, { finish = 'body', flare, thick, depth, rim, drop, segments, color, belly, backColor, heel, open, cut = [], side, backPoints, slantFrom = rim, front, flatten, raise, crispBack, gentle, notch, bareBack }) {
   const behind = backPoints && new Map(outlinePoints.map((p, i) => [p, backPoints[i]]));
   const cutIn = notch && new Map(outlinePoints.map((p, i) => [p, notch.points[i]]));
   let pts = outlinePoints.filter((p, i) => p.distanceTo(outlinePoints[(i + outlinePoints.length - 1) % outlinePoints.length]) > 1e-5);
@@ -363,9 +364,11 @@ export function shell(b, outlinePoints, { finish = 'body', flare, thick, depth, 
     if (cut.length) b.add(flatFace(pts, cut, rim), paint, { finish });
     else cap(rim, true);
   }
-  if (!belly && !raise) cap(-rim, false, front ? pts.map((p, i) => new THREE.Vector2(p.x + miters[i].x * (crispBack ? flare - nip : -dip(p)), p.y + miters[i].y * (crispBack ? flare - nip : -dip(p)))) : backPts, behind && backColor ? (p) => backColor(p.x, p.y) : undefined);
+  const backLine = front ? pts.map((p, i) => new THREE.Vector2(p.x + miters[i].x * (crispBack ? flare - nip : -dip(p)), p.y + miters[i].y * (crispBack ? flare - nip : -dip(p)))) : backPts;
+  if (!belly && !raise && !bareBack) cap(-rim, false, backLine, behind && backColor ? (p) => backColor(p.x, p.y) : undefined);
   const edge = pts.map((p, i) => [p.x - miters[i].x * dip(p), p.y - miters[i].y * dip(p)]);
   edge.front = cutIn ? outer.map((p, i) => [p.x - outerMiters[i].x * dip(p), p.y - outerMiters[i].y * dip(p)]) : edge; // 表の面の外周
+  edge.back = backLine.map((p) => [p.x, p.y]);
   return edge;
 }
 /** 輪郭の from から to までを、裏から切り欠く。path = 切り欠きの奥の角。返り値 = 点を足した輪郭と、切り欠いた後の輪郭（1点ずつ対応） */
