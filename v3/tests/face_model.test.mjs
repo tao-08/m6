@@ -393,6 +393,28 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
 count++;
 console.log('  ok   インレイはどの形でも、形と色を別に選べる');
 
+// 指板の横の点: どの形でも低い弦の側だけに付き、インレイの有無では変わらない。色は指板の横の明るさで決まる
+const { sideDots } = await import('../assets/guitar_inlay.js');
+{
+  const dotsOf = (frets, under) => {
+    const added = [];
+    sideDots({ add: (g, hex) => added.push([g, hex]) }, { top: 0.4, span: 0.6, frets, wide: (y) => 0.05 - y * 0.02, z: 0.012, under, radius: 0.001 });
+    return added;
+  };
+  assert.deepEqual([20, 21, 22, 24].map((n) => dotsOf(n, '#4f332a').length), [9, 10, 10, 12], '横の点: フレットの数と点の数が合わない');
+  const [dark, light] = ['#4f332a', '#f1e3bd'].map((c) => dotsOf(22, c));
+  assert.ok(new Set(dark.map((d) => d[1])).size === 1 && dark[0][1] !== light[0][1], '横の点: 指板の横の明るさで色が変わらない');
+  for (const [g] of dark) {
+    const { position, normal } = g.attributes;
+    for (let i = 0; i < position.count; i++) {
+      const out = -(0.05 - position.getY(i) * 0.02) / 2 - position.getX(i);
+      assert.ok(out > 0.0001 && out < 0.0002 && normal.getX(i) < -0.99, '横の点: 指板の横の面に沿っていない');
+    }
+  }
+}
+count++;
+console.log('  ok   指板の横の点は、低い弦の側の面に沿って付く');
+
 // テールピース: 選べる形のどれでも描けて、面が増えすぎない。テールピースの色は、形を変えずに色だけを変える
 FaceParts.BRIDGES.forEach((bridges, shape) => {
   if (FaceParts.HIDDEN_SHAPES.gtShape.includes(shape) || shape === 10) return;
