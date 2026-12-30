@@ -8,7 +8,7 @@ export const MM = 1 / 920; // 実物の 1mm
  * 低音弦側 = 長いほうの角の側。肘は表の低音弦側の縁、腹は裏の同じ側（裏から見ると反対の側）
  */
 export const CONTOURED = { gt: [0, 3, 15], ba: [0, 1, 2] }; // 削りのある形
-export const ROUND_FRONT = { gt: [0, 3, 15], ba: [0, 1] }; // 表の縁も裏と同じくらい丸い形（ストラト、ジャズマスター、プレベ、ジャズベ）
+export const ROUND_FRONT = { gt: [0, 3, 15], ba: [0, 1, 2] }; // 表の縁も裏と同じくらい丸い形（ストラト、ジャズマスター、プレベ、ジャズベ、スティングレイ）
 export const BOLT_ON = { gt: [0, 1, 3, 13, 14, 15, 20], ba: [0, 1, 2, 7] }; // ネックプレートのある形（ネックスルーとセットネックは除く）
 export const SPRINGS = { gt: [0], ba: [] };
 export const LES_PAUL = 2;
