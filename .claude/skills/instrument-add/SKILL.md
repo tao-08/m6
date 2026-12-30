@@ -66,7 +66,9 @@ description: 楽器シミュレーターにギター・ベースの形を追加�
 - `v3/assets/face_parts.js`: `FIELDS` の最大値、`SHAPE_DEFAULTS`、`GUARD_ONLY`（大小を選べない形。0 は付けられない）、`HEADLESS_GT`、`BRIDGES`、`PICKUP_SHAPES`(`_BA`)、`PICKUP_RING_SHAPES`、`F_HOLES`、`BIND_HEAD_CREAM`
 - `v3/lib/face.php`: 上と対になる定数（`FACE_FIELDS`、`FACE_BINDS_*`、`FACE_INLAYS`、`FACE_PICKUP_*`、`FACE_GUARD_ONLY`、`FACE_BRIDGES` など）。JS と食い違わせない
 - `v3/assets/face_instrument_meta.js`: `SHAPE_NAMES`（英語の機種名）、`guardChoices`。色を足すときは名前・並び順・見本も
-- `v3/assets/guitar_shapes.js`: `GUITARS` / `BASSES` の輪郭と部品。ヘッドのデータは `guitar_head_data.js`、`GUITAR_HEADS` / `BASS_HEADS` は `guitar_head.js`
+- `v3/assets/guitar_shapes_<メーカー>.js`: 形ごとの輪郭と部品を `export const 名前 = {...};` で書く（`fender`・`gibson`・`gretsch`・`rickenbacker`・`yamaha`・`musicman`・`other`）。新しいメーカーで機種が増えそうなら、ファイルを新しく作る
+- `v3/assets/guitar_shapes.js`: 上の名前を import して、`GUITARS` / `BASSES` の末尾に足すだけ。形のデータは書かない
+- `v3/assets/guitar_head_data.js`: ヘッドのデータ。`GUITAR_HEADS` / `BASS_HEADS` は `guitar_head.js`
 - `v3/assets/guitar_rules.js`: 形の番号ごとの決まり（`HEAD_ANGLES`、`NECK_ANGLES`、`BOLT_ON`、`CONTOURED`、`SPRINGS`、`THICK_BOTTOM`、`BOARD_BINDS`、`FLOYD_SHAPES`、`FENDER_SHAPES`）
 - `v3/assets/guitar_neck.js` の `REAL_SIZES`、`guitar_bridge.js` の `bridgeKind`、`guitar_back.js` の裏の部品。部品は種類ごとのファイルにあり、組み立ては `guitar_build.js`
 - ファイルを足したら `v3/lib/instrument_modules.php` にも足す
@@ -100,6 +102,6 @@ description: 楽器シミュレーターにギター・ベースの形を追加�
 - プレートの無いボルトオン: `heelCaps`。磁石の見えないピックアップ: `covered`・`coveredHum`
 
 ## 弦の数だけが違うベースを足すとき
-- `guitar_shapes.js` の `FIVE_STRINGS` に、もとの4弦の番号（`of`）と違う所だけを書く。組み立ては4弦と同じ道を通る（`FIVE_OF`）。`REAL_SIZES` などの表へは足さず、寸法は `size` に書く
+- もとの4弦と同じメーカーのファイルに、違う所だけを `〜_5_CURVES` として書き、`guitar_shapes.js` の `FIVE_STRINGS` にもとの4弦の番号（`of`）と並べる。組み立ては4弦と同じ道を通る（`FIVE_OF`）。`REAL_SIZES` などの表へは足さず、寸法は `size` に書く
 - ヘッドは `sides`（つまみの側）と `tilt`（傾き）を付ける。輪郭の曲線は10本くらいに抑える（30本だと面が約4,000増える）
 - 選ぶ所はパーツの「バリエーション」。`face_instrument_meta.js` の `STRING_PAIRS` に組を足す
