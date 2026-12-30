@@ -73,7 +73,7 @@ export const BIND_TYPE_NAMES = ['一重', '二重線', '多層', '点線', 'ヘ�
 export const SHAPE_NAMES = {
   gt: ['Stratocaster', 'Telecaster', 'Les Paul', 'Jazzmaster / Jaguar', '', 'ES-335', 'SG', 'Flying V', 'Explorer', 'PRS Custom 24', 'Dreadnought', 'Yamaha Revstar', 'Gretsch G6120', 'Jackson Dinky',
     'Mustang', 'Yamaha Pacifica', 'Rickenbacker 330', 'Rickenbacker 360', 'Rickenbacker 620', 'Rickenbacker 660', 'Donner HLX-500'],
-  ba: ['Precision Bass', 'Jazz Bass', 'StingRay', '', '', '', 'Yamaha TRBX', 'Yamaha BB'],
+  ba: ['Precision Bass', 'Jazz Bass', 'StingRay', '', '', '', 'Yamaha TRBX', 'Yamaha BB', '', '', '', ''],
   kb: [],
 };
 
@@ -85,6 +85,10 @@ export const SHAPE_FAMILIES = {
   ],
 };
 export const familyOf = (pre, shape) => SHAPE_FAMILIES[pre]?.find((family) => family.models.some(([i]) => i === shape));
+
+/** 弦の数だけが違うベース [4弦, 5弦]。シェイプでは4弦の見本にまとめ、楽器シミュレーターの「バリエーション」で選ぶ */
+const STRING_PAIRS = [[0, 8], [1, 9], [2, 10], [6, 11]];
+export const stringPairOf = (pre, shape) => (pre === 'ba' ? STRING_PAIRS.find((pair) => pair.includes(shape)) : undefined);
 
 export const KB_STAND_NAMES = ['X型', 'Z型', '木製'];
 

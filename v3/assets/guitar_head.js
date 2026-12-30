@@ -176,7 +176,7 @@ export function curveHead(b, c, { top, front, width, face, color, edgeColor, pai
   };
   const tuned = real && c.tuner; // 実物の形の糸巻き
   if (tuned) drawTuners(b, c.tuner, {
-    pegs: c.pegs.map(([x, y]) => at(x, y)), outline: headShape.getPoints(14).map((v) => [v.x, v.y * sy + top]), oneSide: c.oneSide, k,
+    pegs: c.pegs.map(([x, y]) => at(x, y)), outline: headShape.getPoints(14).map((v) => [v.x, v.y * sy + top]), oneSide: c.oneSide, sides: c.sides, k,
     back: thin ? front + HEAD_FACE - HEAD_THICK : front - 0.016, face: surfaceAt, string: front + 0.008, gauge: bass ? 1.9 : 0.7, metal, detail,
   });
   for (const peg of tuned ? [] : c.buttons || []) {
@@ -223,6 +223,17 @@ export function curveHead(b, c, { top, front, width, face, color, edgeColor, pai
   } else if (thin) for (const [x, y] of c.pegs) { // 弦を巻く軸
     b.add(rod(V(...at(x, y), front), V(...at(x, y), front + 0.012), 0.0032, 8), metal);
   } else for (const [x, y] of c.pegs) b.add(circle(0.0045, ...at(x, y), front + 0.005, 8), metal);
+  if (real && detail > 1) for (const [x, y] of c.retainers || []) { // 弦を上から押さえる丸い金具
+    const last = Math.max(...c.pegs.map((q) => -q[1]));
+    const z = front + lerp(0.0205, 0.009, -y / last); // 弦の上
+    const [cx, cy] = at(x, y);
+    const round = detail > 2 ? 18 : 10;
+    const disc = (r, from, to, hex = metal) => b.add(new THREE.CylinderGeometry(r * k, r * k, to - from, round).rotateX(PI / 2).translate(cx, cy, (from + to) / 2), hex);
+    disc(3.2, surfaceAt(cy), z);
+    disc(8, z, z + 0.0018);
+    disc(6.2, z + 0.0018, z + 0.0026, darker(metal, 0.1));
+    if (detail > 2) slotScrew(b, cx, cy, z + 0.0028, 0.0032, darker(metal, 0.15), x);
+  }
   const [x, y, w, h] = c.nut;
   b.add(box(w * k, h * k, nutTop - 0.012, V(x * k + w * k / 2, top - (y + h / 2) * k, front + (nutTop + 0.012) / 2)), c.nutColor || '#f4efe2');
 }
@@ -343,11 +354,11 @@ function neckToHead({ join, top, front, wide }) {
  * ナット（xs の位置）から各糸巻きの軸（[横, 高さ]）へ弦を張る。片側の形は近い軸から順に、
  * 左右に分かれる形は、外の弦ほどナットに近い軸へ
  */
-export function headStrings(b, posts, { top, front, xs, oneSide, heights, radii }) {
+export function headStrings(b, posts, { top, front, xs, oneSide, ordered, heights, radii }) {
   const near = (a, z) => a[1] - z[1];
   const left = posts.filter(([x]) => x < 0).sort(near);
   const right = posts.filter(([x]) => x >= 0).sort((a, z) => near(z, a));
-  (oneSide ? [...posts].sort(near) : [...left, ...(left.length ? right : right.reverse())]).slice(0, xs.length).forEach(([x, y], i) => {
+  (ordered ? posts : oneSide ? [...posts].sort(near) : [...left, ...(left.length ? right : right.reverse())]).slice(0, xs.length).forEach(([x, y], i) => {
     b.add(rod(V(xs[i], top, front + (heights?.[i] ?? 0.024)), V(x, y, front + 0.008), radii?.[i] ?? 0.0012, 4), '#f4efe2', { finish: 'metal' });
   });
 }
