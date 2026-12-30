@@ -7,7 +7,7 @@ import { diamondBand } from './guitar_knob.js';
 import { DARK, METALS } from './guitar_paint.js';
 import { FLOYD_SHAPES, PACIFICA } from './guitar_rules.js';
 import { rickBassBridge } from './guitar_rick_bass.js';
-import { bridgeTools, BRASS, headStud, slotScrew, domeScrew } from './guitar_screws.js';
+import { bridgeTools, BRASS, headStud, slotScrew, domeScrew, fastener } from './guitar_screws.js';
 import { curveShape } from './guitar_shapes.js';
 
 /** 曲線の形と選んだ内容から、ブリッジの種類 */
@@ -328,7 +328,7 @@ export function detailedBridge(b, kind, c, p, at) {
     if (block) for (const d of [-1, 1]) { // 両端の2本の柱で支える
       t.stud(0.0046, d * (w / 2 - 0.006), top - 0.0055, f + 0.009, f + 0.0125);
       t.dot(0.0018, d * (w / 2 - 0.006), top - 0.0055, f + 0.0127, DARK);
-    } else if (at.screws && !long) for (const x of [-1.08, -0.65, -0.22, 0.22, 0.65, 1.08]) slotScrew(b, x * span / 2, top - 0.0045, f + 0.0093, 0.0024, t.dim(0.18), x * 3);
+    } else if (at.screws && !long) for (const x of [-1.08, -0.65, -0.22, 0.22, 0.65, 1.08]) slotScrew(b, x * span / 2, top - 0.0045, f + 0.0093, 0.0024, fastener(b, t.dim(0.18)), x * 3);
     return xs.map((_, i) => [[y + STAGGER[i], TOP], [y + STAGGER[i] - 0.0035, 0.0205], [y + STAGGER[i] - 0.0095, 0.0098]]);
   }
   if (kind === 'prs') { // 鍵穴の形の穴に弦が入る、背の高い駒。横と後ろは立ち上がりで囲む

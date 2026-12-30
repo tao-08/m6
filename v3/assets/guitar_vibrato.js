@@ -4,7 +4,7 @@ import { FaceParts, PI, V, sphere, rod, darker, cylinder, lerp, box } from './fa
 import { roundPlate, finer, smoothExtrude } from './guitar_geometry.js';
 import { DARK } from './guitar_paint.js';
 import { MM } from './guitar_rules.js';
-import { bridgeTools, BRASS, slotScrew, domeScrew } from './guitar_screws.js';
+import { bridgeTools, BRASS, slotScrew, domeScrew, fastener } from './guitar_screws.js';
 import { curveShape } from './guitar_shapes.js';
 
 /*
@@ -121,7 +121,7 @@ export function bigsbySidePlate(b, { x, z, wallAt, bright, metal, detail }) {
   for (const [sx, down] of [[-11.5, 23], [11.5, 23], [0, 43]]) { // 左右と先のネジ
     const at = x + sx * m;
     const slope = Math.atan((wallAt(at + 0.001) - wallAt(at - 0.001)) / 0.002);
-    const side = { add: (g, ...rest) => b.add(g.rotateX(PI / 2).rotateZ(slope).translate(at, wallAt(at) - thick, z - down * m), ...rest) };
+    const side = { ...b, add: (g, ...rest) => b.add(g.rotateX(PI / 2).rotateZ(slope).translate(at, wallAt(at) - thick, z - down * m), ...rest) };
     domeScrew(side, 0, 0, 0, 0.0026, darker(metal, 0.12), sx * 0.3, detail);
   }
 }
@@ -145,7 +145,7 @@ export function bigsby(b, { long, bridge, low, front, metal, detail, step = 0.01
   const cast = (shape, deep, z, hex) => add(smoothExtrude(shape, { depth: deep, bevelEnabled: detail > 1, bevelSize: 0.0012, bevelOffset: -0.0012, bevelThickness: 0.0015, bevelSegments: 2, curveSegments: fine ? 14 : 5 }).translate(0, 0, z), hex);
   const slab = (pts, deep, z, hex) => cast(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), deep, z, hex);
   const badge = (shape, z) => b.add(new THREE.ShapeGeometry(shape, fine ? 10 : 4).translate(0, 0, z), '#1b1b1f');
-  const screw = (x, y, z) => { if (detail > 1) slotScrew(b, x, y, z, 0.0028, darker(metal, 0.15), x * 40 + y * 90); };
+  const screw = (x, y, z) => { if (detail > 1) slotScrew(b, x, y, z, 0.0028, fastener(b, darker(metal, 0.15)), x * 40 + y * 90); };
   const [press, shaft] = [Y(0.034), Y(0.059)];
   const pivot = [0.062, Y(0.032)];
   const [W, wide, z] = [0.0505, 0.0095, front + BIGSBY_SHAFT_Z];
