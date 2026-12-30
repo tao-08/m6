@@ -434,23 +434,32 @@ const masterPot = (c, back, input) => ({
  * 節点: 1 入力の手前, 2 グリッド1, 3 グリッド2, 4 共通のカソード, 5 抵抗の継ぎ目, 6 尾の下（帰還が戻る所）, 7 プレゼンス,
  *       8・9 板, 10・11 出力管のグリッド
  */
-function splitter(rate, { tube, b = 400, rp1 = 82e3, rp2 = 100e3, rk = 470, cin = 22e-9, tail = 10e3, foot = 4.7e3, nfb = 100e3, presence = 0.1e-6, cc = 0.1e-6, rg = 220e3, stop = 1.5e3, bias, clamp = 0, grid = 0, cg = 0 }) {
+function splitter(rate, { tube, b = 400, rp1 = 82e3, rp2 = 100e3, rk = 470, cin = 22e-9, tail = 10e3, foot = 4.7e3, nfb = 100e3, presence = 0.1e-6, cc = 0.1e-6, rg = 220e3, stop = 1.5e3, bias, clamp = 0, grid = 0, cg = 0, tap = false, cut = 0 }) {
+  // tap = プレゼンスのつまみが尾の抵抗 foot を兼ねる形（Bassman）。ほかは、コンデンサとつまみが foot と並ぶ。cut = 出力管の2つのグリッドの間で高い音を打ち消すつまみ（AC30）
+  const size = (grid ? 14 : 12) + (cut ? 1 : 0);
   // grid = 出力管のグリッドの手前の抵抗（2本分の並列）、cg = 出力管の中のコンデンサ。大きいと、グリッドに電流が流れても手前の電圧は動かない
   const [ga, gb] = grid ? [13, 14] : [10, 11];
   const parts = [
     ['V', 1, 10e3, 0, 'in'], ['C', 1, 2, cin], ['R', 2, 5, 1e6], ['R', 3, 5, 1e6], ['C', 3, 6, 0.1e-6],
     ['T', 2, 8, 4, tube], ['T', 3, 9, 4, tube], ['V', 8, rp1, b], ['V', 9, rp2, b], ['C', 8, 9, 47e-12], ['C', 2, 8, 1.7e-12], ['C', 3, 9, 1.7e-12],
-    ['R', 4, 5, rk], ['R', 5, 6, tail], ['R', 6, 0, foot], ['C', 6, 7, presence], ['R', 7, 0, 5e3, 'presence'],
+    ['R', 4, 5, rk], ['R', 5, 6, tail], ...(tap ? [['R', 6, 7, foot, 'over'], ['R', 7, 0, 1, 'under'], ['C', 7, 0, presence]] : [['R', 6, 0, foot], ['C', 6, 7, presence], ['R', 7, 0, 5e3, 'presence']]),
+    ...(cut ? [['C', 10, size, 4.7e-9], ['R', size, 11, cut, 'cut']] : []),
     ['V', 6, nfb, 0, 'nfb'], ['C', 8, 10, cc], ['C', 9, 11, cc], ['V', 10, rg + stop, bias, 'bias1'], ['V', 11, rg + stop, bias, 'bias2'], ['V', 12, 1, clamp], ['G', ga, 12], ['G', gb, 12], ...(grid ? [['R', 10, ga, grid], ['R', 11, gb, grid], ['C', ga, 0, cg], ['C', gb, 0, cg]] : []), // 12 = 出力管のカソードの電圧
   ];
-  const c = new Circuit(grid ? 14 : 12, parts, rate);
+  const c = new Circuit(size, parts, rate);
   c.settle([-1.5, b * 0.5, -1.5, b * 0.5, bias - clamp, bias - clamp]);
   const input = c.source('in'), back = c.source('nfb');
   // 帰還は1コマ遅らせると発振する。今の真空管の傾きから「帰還が 1V 変わったときの動き」を出して、出力段の式と一緒に解く
   c.watch(back);
+  const pot = masterPot(c, back, input);
   return {
     circuit: c, a: bias, b: bias, da: 0, db: 0,
-    ...masterPot(c, back, input),
+    share: 1,
+    turn(k) {
+      if (tap) { c.set('over', foot * (1 - k.presence) + 1); c.set('under', foot * k.presence + 1); } else if (k.presence !== undefined) c.set('presence', 5e3 * (1 - k.presence) + 1);
+      if (cut) c.set('cut', cut * (1 - audio(k.cut)) + 1);
+      pot.turn(k); this.share = pot.share; // ここで行列を作り直す
+    },
     /** speaker = 帰還の見当。何度呼んでも、コマは進まない */
     run(v, speaker) {
       input.v = v * this.share; back.v = speaker;
@@ -668,7 +677,7 @@ export const AMPS = {
     level: 0.607,
   },
   marshall: {
-    name: 'JCM800', bass: false, knobs: { gain: 0.75, bass: 0.5, mid: 0.6, treble: 0.6, master: 0.55 },
+    name: 'JCM800', bass: false, knobs: { gain: 0.75, bass: 0.5, mid: 0.6, treble: 0.6, master: 0.55, presence: 0 },
     input: { rk: 2.7e3, ck: 0.68e-6, b: 330 }, tone: { rt: 250e3, rb: 1e6, rm: 25e3, r4: 33e3, ct: 500e-12, cb: 22e-9, cm: 22e-9 }, toneAfter: 2,
     stages: [{ rk: 2.7e3, ck: 0.68e-6 }, { rk: 10e3, ck: 0, stop: 1e3, b: 330, pot: 1e6, potBright: 1e-9, series: 470e3, seriesBright: 470e-12 }, { rk: 820, ck: 0, stop: 470e3, bright: 470e-12, leak: 470e3, b: 320, follow: 100e3 }],
     splitter: { b: 420, nfb: 100e3, foot: 4.7e3, tail: 10e3, cc: 22e-9, rg: 150e3, bias: -40 },
@@ -676,7 +685,7 @@ export const AMPS = {
     level: 0.117,
   },
   dsl: {
-    name: 'JCM2000', bass: false, mode: 'lead1', modes: { clean: { gain: 0.7, master: 0.85 }, crunch: { gain: 0.6, master: 0.5 }, lead1: {}, lead2: {} }, knobs: { gain: 0.5, bass: 0.5, mid: 0.5, treble: 0.55, master: 0.4 },
+    name: 'JCM2000', bass: false, mode: 'lead1', modes: { clean: { gain: 0.7, master: 0.85 }, crunch: { gain: 0.6, master: 0.5 }, lead1: {}, lead2: {} }, knobs: { gain: 0.5, bass: 0.5, mid: 0.5, treble: 0.55, master: 0.4, presence: 0 },
     tone: { rt: 200e3, rb: 1e6, rm: 22e3, r4: 33e3, ct: 470e-12, cb: 22e-9, cm: 22e-9, load: 500e3 }, toneAfter: 2,
     stages: [{}, { rk: 1e3, ck: 0, stop: 100e3, leak: 25e3, b: 455, follow: 100e3 }],
     // 帰還は 4Ω の端子から 47kΩ。8Ω の端子の電圧で計算しているので、√2 倍の抵抗と同じ
@@ -685,11 +694,11 @@ export const AMPS = {
     level: 0.16,
   },
   vox: {
-    name: 'AC30', bass: false, knobs: { gain: 0.55, bass: 0.5, mid: 0.5, treble: 0.6, master: 0.6 }, noMid: true,
+    name: 'AC30', bass: false, knobs: { gain: 0.55, bass: 0.5, mid: 0.5, treble: 0.6, master: 0.6, cut: 0 }, noMid: true,
     input: { rp: 220e3, b: 275, cc: 500e-12, rl: 500e3 }, tone: { rt: 1e6, rb: 1e6, rm: 10e3, r4: 100e3, ct: 50e-12, cb: 22e-9, cm: 22e-9 }, toneAfter: 1,
     stages: [{}, { rk: 1.5e3, ck: 0, b: 275, cc: 1e-6, pot: 500e3, potBright: 100e-12, stop: 1e3, follow: 56e3 }],
     // 帰還なし。出力管はカソードの抵抗で自分の位置が決まり、大きい音で動く
-    splitter: { b: 275, rp1: 100e3, rp2: 100e3, rk: 1.2e3, cin: 47e-9, nfb: 1e9, foot: 100, tail: 47e3, bias: 0, clamp: 10 },
+    splitter: { b: 275, rp1: 100e3, rp2: 100e3, rk: 1.2e3, cin: 47e-9, nfb: 1e9, foot: 100, tail: 47e3, bias: 0, clamp: 10, cut: 250e3 },
     power: { tube: 'EL84', pairs: 2, b: 320, screen: 318, bias: -10, cathode: { r: 47, c: 250e-6 }, raa: 4000, flux: 0.7, sag: { r: 150, c: 100e-6 } },
     level: 0.352,
   },
@@ -703,10 +712,10 @@ export const AMPS = {
     level: 0.746,
   },
   bassman: {
-    name: 'Bassman', bass: true, knobs: { gain: 0.6, bass: 0.55, mid: 0.6, treble: 0.5, master: 0.6 },
+    name: 'Bassman', bass: true, knobs: { gain: 0.6, bass: 0.55, mid: 0.6, treble: 0.5, master: 0.6, presence: 0 },
     input: { tube: '12AY7', rk: 820, ck: 250e-6, b: 325, stop: 34e3 }, tone: { rt: 250e3, rb: 1e6, rm: 25e3, r4: 56e3, ct: 250e-12, cb: 20e-9, cm: 20e-9 }, toneAfter: 1,
     stages: [{}, { rk: 820, ck: 0, b: 325, pot: 1e6, stop: 270e3, leak: 270e3, follow: 100e3 }],
-    splitter: { b: 385, cin: 20e-9, nfb: 27e3, foot: 5e3, tail: 10e3, bias: -48 },
+    splitter: { b: 385, cin: 20e-9, nfb: 27e3, foot: 5e3, tap: true, tail: 10e3, bias: -48 },
     power: { tube: '6L6GC', pairs: 1, b: 432, screen: 430, bias: -48, raa: 4000, flux: 1.4, sag: { r: 120, c: 40e-6 } },
     level: 0.74,
   },
