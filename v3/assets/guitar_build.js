@@ -9,7 +9,7 @@ import { floydSocket } from './guitar_floyd.js';
 import { bridgeKind, detailedBridge, strandTail } from './guitar_bridge.js';
 import { holeOutlines, archDome, PAINT_LIFT, holePocket } from './guitar_front.js';
 import { edge, topFace, spans, toEdge, hullOf, smooth, withoutFront, punch, flatFace, underLine, band, bevelTrim, mirrorZ, circle, holeRim, finer, roundPlate, flat } from './guitar_geometry.js';
-import { guardBracket, guardPoints, guardArt, raisedGuard } from './guitar_guard.js';
+import { guardBracket, guardPoints, guardArt, raisedGuard, fingerRest } from './guitar_guard.js';
 import { headPainter, HEADS, BASS_HEADS, GUITAR_HEADS, headClamp, curveHead, headJoin, headBinding, nutSlope, headStrings } from './guitar_head.js';
 import { inlayOf, fretMarks } from './guitar_inlay.js';
 import { jackWell, cupJack, longJack, plateJack, sideJack, faceJack } from './guitar_jack.js';
@@ -373,8 +373,11 @@ function stringed(p, bass, detail = 1) {
     if (body.curves?.fingerRest) { // 指を掛ける木の棒と、留めるネジ
       const k = body.curves.scale / 1000;
       const [x, y, w, h] = body.curves.fingerRest.map((v) => v * k);
-      b.add(roundPlate(w, h, 0.0015, 0.009, x + w / 2, -(y + h / 2), front + 0.0104), '#c98f3c', { finish: 'wood' });
-      if (detail > 1) b.add(circle(0.0022, x + w / 2, -(y + h / 2), front + 0.0197, 10), darker(metal, 0.3));
+      if (detail > 2) fingerRest(b, x, y, w, h, front + 0.0104, metal);
+      else {
+        b.add(roundPlate(w, h, 0.0015, 0.009, x + w / 2, -(y + h / 2), front + 0.0104), '#c98f3c', { finish: 'wood' });
+        if (detail > 1) b.add(circle(0.0022, x + w / 2, -(y + h / 2), front + 0.0197, 10), darker(metal, 0.3));
+      }
     }
   }
   const lifted = p.real && detail > 1; // 2枚目を柱とネジで浮かせる
@@ -1295,13 +1298,13 @@ function stringed(p, bass, detail = 1) {
     const low = [y0, strung.lifted(front + z0 + wide / 2 - 0.001) - front + raise(y0) + along(y0)];
     const nut = [top, strung.nutLow + wide / 2 + arched]; // アーチトップはネックごと持ち上げた分を足す
     const len = Math.hypot(nut[0] - low[0], nut[1] - low[1]);
-    const g = box(wide / (real ? 0.6 : 1), len, wide).rotateX(Math.atan2(nut[1] - low[1], nut[0] - low[0])).translate(xs[i], (low[0] + nut[0]) / 2, front + (low[1] + nut[1]) / 2);
+    const g = (bass ? cylinder(wide / 2, wide / 2, len, V(), 10).scale(real ? 1 / 0.6 : 1, 1, 1) : box(wide / (real ? 0.6 : 1), len, wide)).rotateX(Math.atan2(nut[1] - low[1], nut[0] - low[0])).translate(xs[i], (low[0] + nut[0]) / 2, front + (low[1] + nut[1]) / 2);
     if (real) { // 下の端だけ外へ寄せる
       const at = g.attributes.position;
       for (let v = 0; v < at.count; v++) at.setX(v, xs[i] + (at.getX(v) - xs[i]) * 0.6 + side * fan * Math.min(1, (top - at.getY(v)) / span));
     }
     b.add(g, '#f4efe2', { finish: 'metal' });
-    strandTail(b, side * spacing, tail, front, wide, wide);
+    strandTail(b, side * spacing, tail, front, wide, wide, bass);
   });
   const m = meshOf(b);
   const scale = bass ? BASS_SCALE : 1;
