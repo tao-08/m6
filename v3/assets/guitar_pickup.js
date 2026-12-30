@@ -67,11 +67,10 @@ export function pickupScrewSpots(kind, x, y, [w] = PICKUP_SIZES[kind]) {
  */
 export const BASS_SLOTS = { 0: [[0, 1], 150], 1: [[0], [1]], 2: [34, [0]], 6: [[0], [1]], 7: [[0, 1], [2]] };
 /**
- * 最後のフレットを押さえたときの、弦の下からピックアップの上までのすき間（mm）。書いていない種類は 2.8（フェンダーの調整値 2.4〜3.2mm の中間）。
- * 数字のキーは形ごとの値: ヤマハ（6・7・11）は説明書の 2〜3mm、リッケンバッカー（12・13）は公表値が無く愛用者の 2.4〜4mm のうち、写真に近い低いほう。
- * スティングレイは、開放弦からカバーまで 4.8mm になる値
+ * 胴の面からカバーの上までの高さ（mm）。書いていない種類は 11（写真のジャズベース・リッケンバッカーで約11mm）。
+ * 数字のキーは形ごとの値: TRBX（6・11）は写真で約12mm
  */
-export const BASS_PICKUP_GAPS = { twin: 3.6, mm: 3.6, 6: 2.5, 7: 2.5, 11: 2.5, 12: 4, 13: 4 };
+export const BASS_PICKUP_HIGH = { 6: 12, 11: 12 };
 const BASS_PICKUP_TYPES = [null, null, 'split', 'jazz', 'mm', 'soap', 'framed'];
 const BASS_PICKUP_SIZES = { split: [0.09, 0.054], jazz: [0.091, 0.02], mm: [0.078, 0.036], soap: [0.1, 0.033], framed: [0.086, 0.018] }; // [幅, 高さ]
 /** 選び直した位置。[{ rects: 外す pickups の番号, kind: 置く種類（なしは undefined）, x, y }]。形のままの位置は含めない */

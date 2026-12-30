@@ -256,13 +256,13 @@ for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { 
   for (const type of [2, 3, 4, 5, 6]) assert.ok(dark(createBass, { baShape: 0, baPuF: type, baPuR: type }) > 0, `ベースの種類 ${type}: 溝が無い`);
   // 磁石やネジの1本ずつの周りにも溝がある。2基外すと、磁石12本の穴（1つ12角）の分だけは必ず減る
   assert.ok(dark(createGuitar, { gtShape: 0 }) > dark(createGuitar, { gtShape: 0, gtPuF: 1, gtPuC: 1, gtPuR: 0 }) + 2 * 6 * 12, '磁石の周りの溝が無い');
-  // ベースのピックアップは、弦の近くまで出っ張る。溝の一番低い所（胴の面）から磁石の穴までの高さで見る（1mm = 約 1/1069）
+  // ベースのピックアップの高さ。写真では胴から約11〜12mm。溝の一番低い所（胴の面）から磁石の穴までの高さで見る（1mm = 約 1/1069）
   for (const baShape of [0, 1, 2, 6, 7, 8, 9, 10, 11]) {
     const { color, position } = createBass({ ...FaceParts.normalize({ baShape }), real: true }, 3).geometry.attributes;
     const zs = [];
     for (let i = 0; i < color.count; i++) if (Math.abs(color.getX(i) - deep.r) + Math.abs(color.getY(i) - deep.g) + Math.abs(color.getZ(i) - deep.b) < 1e-6) zs.push(position.getZ(i));
     const high = (Math.max(...zs) - Math.min(...zs)) * 1069;
-    assert.ok(high > 11 && high < 19, `baShape ${baShape}: ピックアップの高さが弦に合わない（${high.toFixed(1)}mm）`);
+    assert.ok(high > 6.5 && high < 13.5, `baShape ${baShape}: ピックアップの高さが写真に合わない（${high.toFixed(1)}mm）`);
   }
   assert.equal(dark(createGuitar, { gtShape: 0 }, false), 0, 'デフォルメに溝が付いている');
 }

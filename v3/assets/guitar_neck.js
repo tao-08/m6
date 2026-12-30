@@ -113,7 +113,7 @@ export function realNeck(pre, shapeIndex, body) {
  * ----- 弦の高さと太さ（寄って見るとき = 楽器シミュレーターとギャラリーの大きい表示） -----
  * 高さは胴の面（front）から測る。弦はナットから駒までまっすぐ張り、ナットと最後のフレットの所の高さから駒の高さを決める
  */
-export const FRET_TOP = 0.0175; // フレットの頭
+export const FRET_TOP = 0.0167; // フレットの頭。指板の面（0.015）から約1.6mm
 /** フレット。断面は丸い山で、両端は上ほど内側へ斜めに削ってある。原点は指板の面 */
 export function fretWire(wide, detail) {
   const STEPS = detail > 2 ? 6 : 2;
@@ -141,9 +141,10 @@ export function fretWire(wide, detail) {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
   return g;
 }
-export const NUT_GAP = 0.0008; // ナットの所の、フレットと弦のすき間
+export const NUT_GAP = 0.0005; // ナットの所の、フレットと弦のすき間
 export const FRET_GAP = 0.002; // 最後のフレットの所の、フレットと弦のすき間
-export const BASS_FRET_GAP = 0.0028;
+export const BASS_FRET_GAP = 0.0024;
+export const NECK_SINK = 0.002; // 寄って見るとき、ネック・ヘッド・弦を胴へ沈める量
 export const SADDLE_TOP = 0.023; // ブリッジの駒の上（下の detailedBridge の高さ）
 export const SADDLE_MIN = 0.019; // これより下げると駒が胴に埋まる
 /** 弦の太さ。一番太い弦を1として、細いほうへ */

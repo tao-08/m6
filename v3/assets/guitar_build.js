@@ -15,9 +15,9 @@ import { headPainter, HEADS, BASS_HEADS, GUITAR_HEADS, headClamp, curveHead, hea
 import { inlayOf, fretMarks, sideDots, SEAM_DOTS } from './guitar_inlay.js';
 import { jackWell, cupJack, longJack, plateJack, sideJack, faceJack, socket } from './guitar_jack.js';
 import { clearKnob, realKnob, knurledKnob, shapedKnob, printedKnob, flutedKnob, rimmedKnob } from './guitar_knob.js';
-import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, NUT_GAP, BASS_FRET_GAP, FRET_GAP, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, fretWire } from './guitar_neck.js';
+import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, NUT_GAP, NECK_SINK, BASS_FRET_GAP, FRET_GAP, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, fretWire } from './guitar_neck.js';
 import { BURSTS, burstOf, COLORS, METALS, finishOf, STAINS, LP_BACKS, PICKGUARDS, WOOD_HEX, MAPLE, burstMix, FIGURES, noise2, stainAt, DARK, TORTOISE, TORTOISE_PLAIN, GOLD_GUARD, PEARL, CLEAR_GUARD, tortoise, pearl, AURORA, aurora, marble, METAL, MARBLES, ROSE } from './guitar_paint.js';
-import { PICKUP_BASE_NONE, BASS_PICKUP_GAPS, bassPlaces, replacedPickups, pickupPlaces, pickupSlots, pickupBase, BASS_SLOTS, pickupSpot, PICKUP_BLACK_HUM, PICKUP_HUM_SHAPES, PICKUP_RINGS, PICKUP_SIZES, pickupScrewSpots, drawBassPickup, filterTron, tronBase, drawTrbxPickup, rickPickup, coveredPickup, magnet, openCoils, pickupRing, coveredHum, earedCover, drawPickup, moat, openPlate, poleHole, lid } from './guitar_pickup.js';
+import { PICKUP_BASE_NONE, BASS_PICKUP_HIGH, bassPlaces, replacedPickups, pickupPlaces, pickupSlots, pickupBase, BASS_SLOTS, pickupSpot, PICKUP_BLACK_HUM, PICKUP_HUM_SHAPES, PICKUP_RINGS, PICKUP_SIZES, pickupScrewSpots, drawBassPickup, filterTron, tronBase, drawTrbxPickup, rickPickup, coveredPickup, magnet, openCoils, pickupRing, coveredHum, earedCover, drawPickup, moat, openPlate, poleHole, lid } from './guitar_pickup.js';
 import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, THICK_BOTTOM, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, BOARD_KINDS, MAHOGANY_KIND, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
 import { slotScrew, domeScrew, bridgeTools } from './guitar_screws.js';
 import { bodyOf, curveShape, fretAt, pastOf, BASS_SCALE, bodyShape, GUITARS, BASSES, FIVE_OF } from './guitar_shapes.js';
@@ -1116,11 +1116,12 @@ function stringed(p, bass, detail = 1) {
   // 弦の高さ。nutLow と saddleLow は弦の下の面、lift はブリッジを上げ下げする量
   let strung = null;
   const strings5 = body.strings === 5;
+  const sink = p.real && detail > 2 && paths ? NECK_SINK : 0;
   if (detail > 2 && paths) {
-    const nutLow = FRET_TOP + NUT_GAP - neckSlope * (top - pivot);
-    const atPivot = FRET_TOP + (bass ? BASS_FRET_GAP : FRET_GAP);
+    const nutLow = FRET_TOP + NUT_GAP - sink - neckSlope * (top - pivot);
+    const atPivot = FRET_TOP - sink + (bass ? BASS_FRET_GAP : FRET_GAP);
     const straight = nutLow + (atPivot - nutLow) * (top - bridge) / (top - pivot);
-    const saddleLow = Math.max(straight, SADDLE_MIN + raise(bridge));
+    const saddleLow = Math.max(straight, SADDLE_MIN - sink + raise(bridge));
     const lift = saddleLow - SADDLE_TOP - raise(bridge);
     const wide = (bass ? (strings5 ? 0.0055 : 0.0045) : 0.0028) * (real ? 0.6 : 1); // 一番太い弦
     const gauges = GAUGES[paths.length].map((g) => g * wide);
@@ -1137,9 +1138,9 @@ function stringed(p, bass, detail = 1) {
       return 0;
     }, moatFrom);
     b.shift(pickupFrom, (y, z) => Math.max(0, z - front) * (1 - Math.max(0.3, squash)), moatFrom);
-    // ベースは、最後のフレットを押さえたときの弦とのすき間（BASS_PICKUP_GAPS）がメーカーの調整値になる高さまで、カバーの上を持ち上げる。耳と台は板の上に残す
+    // ベースは、写真で測った高さ（BASS_PICKUP_HIGH）まで、カバーの上を持ち上げる。弦には近づけすぎない。耳と台は板の上に残す
     if (bass && p.real) {
-      const pressed = (y) => saddleLow + (FRET_TOP - saddleLow) * (y - bridge) / (pivot - bridge);
+      const pressed = (y) => saddleLow + (FRET_TOP - sink - saddleLow) * (y - bridge) / (pivot - bridge);
       const spots = [...puList.map(([kind, y, x = 0, w, h]) => ({ kind, x, y, w, h })), ...bassNew.filter((v) => v.kind).map((v) => ({ ...v, w: 0.1, h: 0.06 }))];
       const nearest = (x, y) => spots.reduce((best, v) => {
         const far = Math.max(Math.abs(x - v.x) - v.w / 2, Math.abs(y - v.y) - v.h / 2);
@@ -1148,10 +1149,11 @@ function stringed(p, bass, detail = 1) {
       const above = 0.0055; // 耳や台より高い所だけ動かす
       const tops = new Map();
       b.shift(pickupFrom, (y, z, x) => { const v = nearest(x, y); if (v) tops.set(v, Math.max(tops.get(v) ?? 0, z - front)); return 0; }, moatFrom);
-      const gap = (kind) => (BASS_PICKUP_GAPS[p.baShape] && !['mm', 'twin'].includes(kind) ? BASS_PICKUP_GAPS[p.baShape] : BASS_PICKUP_GAPS[kind] ?? 2.8) * span / 864;
+      const mm = span / 864;
+      const high = (BASS_PICKUP_HIGH[p.baShape] ?? 11) * mm;
       b.shift(pickupFrom, (y, z, x) => {
         const v = nearest(x, y);
-        return v && z - front > above ? Math.min(0, tops.get(v) + gap(v.kind) - pressed(v.y)) : 0;
+        return v && z - front > above ? Math.min(0, tops.get(v) - Math.min(high, pressed(v.y) - 2 * mm)) : 0;
       }, moatFrom);
     }
   }
@@ -1414,6 +1416,8 @@ function stringed(p, bass, detail = 1) {
   if (p.real && !bass && p.gtShape === 8) explorerBack(b, { body, rim, metal });
   // アーチトップと浮かせたピックガード。胴の上の部品を、盛り上がりの分だけ持ち上げる（側面と裏は動かさない）
   const along = (y) => (y < bridge ? archAt(0, y) : arched);
+  // ネックとヘッドを胴へ沈める。胴の中の裏側は動かさない
+  if (sink) b.shift(neckFrom, (y, z) => sink * Math.max(Math.max(0, Math.min(1, (z + rim) / rim)), smooth((y - topY) / 0.05)), backFrom);
   if (arched || floating) {
     const onFace = (z) => z > rim - 0.004;
     const lift = (from, to, by) => b.shift(from, (y, z, x) => (onFace(z) ? -by(x, y, z) : 0), to);
@@ -1480,7 +1484,7 @@ function stringed(p, bass, detail = 1) {
     }
     if (p.baWrap) {
       const [y, long] = [top - 1.5 * MM, 25 * MM]; // ナットの真上
-      const seam = front + 0.015 - BOARD_DEEP;
+      const seam = front + 0.015 - BOARD_DEEP - sink;
       // ヘッドへ向かって厚くなる裏に沿わせる。帯の下の端と上の端で、ネックの一番低い所を測る
       const deep = [SHAFT_DEEP, SHAFT_DEEP];
       const ends = [[y - long / 2 - 8 * MM, y - long / 2 + 4 * MM], [y + long / 2 - 11 * MM, y + long / 2 + 1 * MM]];
