@@ -21,7 +21,7 @@ import { clearKnob, realKnob, knurledKnob, shapedKnob, printedKnob, flutedKnob, 
 import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, ACTIONS, NECK_SINK, boardRise, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, depthAt, boardEnd, boardPlate, fretWire } from './guitar_neck.js';
 import { BURSTS, burstOf, COLORS, METALS, finishOf, isOil, oilTint, STAINS, LP_BACKS, PICKGUARDS, MISTS, mist, WOOD_HEX, MAPLE, burstMix, FIGURES, noise2, stainAt, DARK, TORTOISE, TORTOISE_PLAIN, GOLD_GUARD, PEARL, CLEAR_GUARD, tortoise, pearl, AURORA, aurora, marble, METAL, MARBLES, ROSE } from './guitar_paint.js';
 import { earTab, PICKUP_BASE_NONE, BASS_PICKUP_HIGH, bassPlaces, replacedPickups, pickupPlaces, pickupSlots, pickupBase, BASS_SLOTS, pickupSpot, PICKUP_BLACK_HUM, PICKUP_HUM_SHAPES, PICKUP_RINGS, PICKUP_SIZES, pickupScrewSpots, drawBassPickup, filterTron, tronBase, drawTrbxPickup, rickPickup, coveredPickup, magnet, openCoils, pickupRing, coveredHum, earedCover, drawPickup, moat, openPlate, poleHole, lid } from './guitar_pickup.js';
-import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, THICK_BOTTOM, PICKUPS_ON_GUARD, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, HEAD_BLEND, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, LP_BOARD_DEEP, NECK_THICK, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, NECK_BODY, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_ROLL, BOARD_CORNER, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, BOARD_KINDS, MAHOGANY_KIND, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
+import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, THICK_BOTTOM, PICKUPS_ON_GUARD, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, FLOAT_GAP_BASE, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, HEAD_BLEND, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, LP_BOARD_DEEP, NECK_THICK, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, NECK_BODY, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_ROLL, BOARD_CORNER, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, BOARD_KINDS, MAHOGANY_KIND, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
 import { slotScrew, domeScrew, bridgeTools, fastener, paintScrews } from './guitar_screws.js';
 import { bodyOf, curveShape, fretAt, pastOf, BASS_SCALE, bodyShape, GUITARS, BASSES, FIVE_OF, SMOOTH } from './guitar_shapes.js';
 import { lidLook } from './guitar_springs.js';
@@ -280,7 +280,7 @@ function stringed(p, bass, detail = 1) {
   const dome = archTop ? archDome(poly, archTop, inner, ARCH_RAMP[p.gtShape], p.gtShape === PRS) : null;
   const archAt = (x, y) => (dome && underLine(poly, x, y) ? dome(x, y) - (plainHeight(x, y) - rim - 0.001) : 0);
   const floating = detail > 2 && !bass && FLOAT_GUARD.includes(p.gtShape) && p.gtGuard > 0;
-  const guardLift = floating ? arched + FLOAT_GAP : arched;
+  const guardLift = floating ? arched + (FLOAT_GAP[p.gtShape] ?? FLOAT_GAP_BASE) : arched;
   const height = drop ? (x, y) => plainHeight(x, y) - drop(x, y) : arched ? (x, y) => plainHeight(x, y) + archAt(x, y) : plainHeight;
   // 網目の [横, 縦]。木目の細かい向きだけ細かくする
   const fineness = dome && p.gtShape !== PRS ? (bursts || stained || drawn ? 0.0085 : 0.0125) : open && !drop ? (bursts ? 0.0095 : 0.012) : p.real && detail > 2 && !bass && p.gtShape === PRS ? 0.0122 // 斜めの面とふたで増える分だけ、表を粗くする
@@ -1701,11 +1701,12 @@ function stringed(p, bass, detail = 1) {
     const board = top - span * (fretAt(real.frets) + pastOf(real));
     const fit = 0.3 * MM; // 穴との隙間
     const raw = neckKind === MAHOGANY_KIND ? '#b5825a' : '#dcbf93';
+    const under = (y) => front + arched + 0.015 - sink - (lp ? LP_BOARD_DEEP : BOARD_DEEP) - neckSlope * Math.max(0, y - pivot) - 0.2 * MM; // 指板の裏。これより上へは出さない
     const block = (from, to, high) => to > from && b.add(new THREE.BoxGeometry(half * 2 - fit * 2, to - from, high - level - fit).translate(0, (from + to) / 2, (high + level + fit) / 2), raw, { finish: skins && neckKind ? woodSkin('wood', 0, neckKind, 1) : 'wood' });
     const before = b.part('neck');
     const cut = Math.max(foot + fit, Math.min(board, end - fit)); // 指板の端
     const edge = Math.max(foot + fit, Math.min(cut, lip));
-    block(cut, end - fit, Math.max(...[0, 0.25, 0.5, 0.75, 1].map((t) => surf(0, lerp(cut, end - fit, t))))); // 胴の表が丸い形でも、上の木と隙間を作らない
+    block(cut, end - fit, Math.min(under(end), Math.max(...[0, 0.25, 0.5, 0.75, 1].map((t) => surf(0, lerp(cut, end - fit, t)))))); // 胴の表が丸い形でも、上の木と隙間を作らない
     block(edge, cut, surf(0, cut) - 0.2 * MM);
     block(foot + fit, edge, surf(0, edge) - (ROUTE_DEEP - 0.8) * MM); // ピックアップの穴の中は、底の近くまで掘られている
     b.part(before);

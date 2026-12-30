@@ -218,10 +218,15 @@ export const ACTIONS = { electric: [1.8, 1.4, 0.6, 0.4], bass: [2.3, 1.8, 0.6, 0
 export const NECK_SINK = 0.002;
 const BOARD_RISE = 9.5; // mm
 const DEEP_POCKET = { gt: [0, 1, 3, 14, 15], ba: [0, 1, 2, 8, 9, 10] };
-/** 指板の裏が胴の表と同じ高さの形（SG・フライングV・エクスプローラー・レスポール スペシャル2つ）。SG・V・スペシャル（ダブルカッタウェイ）は図面の横の姿で確認し、胴の表が平らなほか2つにも使う。厚みは 1/4 インチ */
-const FLUSH_BOARD = [6, 7, 8, 21, 22];
+/**
+ * ギブソン系の、指板の面が胴の表から出る高さ（mm。胴の側の端で測る）。並びは gtShape。指板の厚みは 1/4 インチ（6.35）
+ * SG・V・スペシャルのダブルカッタウェイは、図面で指板の裏が胴の表と同じ高さ。エクスプローラーも同じとした（図面では未確認）
+ * スペシャルのシングルカッタウェイは、胴の縁で同じ高さになり、端では浮く（横からの写真で測った角度 1.5 度と合わせた）
+ * レスポールは、図面3枚で指板の裏が胴の中央のふくらみとほぼ同じ高さ。値は胴の中央の一番高い所から測り、指板の端の所は約2mm 低い
+ */
+const BOARD_RISES = { 2: 4.5, 6: 6.35, 7: 6.35, 8: 6.35, 21: 8.6, 22: 6.35 };
 /** 指板の面が胴から出る高さ（mm）。決めていない形は null */
-export const boardRise = (pre, shape) => (DEEP_POCKET[pre].includes(shape) ? BOARD_RISE : pre === 'gt' && FLUSH_BOARD.includes(shape) ? 6.35 : null);
+export const boardRise = (pre, shape) => (DEEP_POCKET[pre].includes(shape) ? BOARD_RISE : (pre === 'gt' && BOARD_RISES[shape]) || null);
 export const SADDLE_TOP = 0.023; // ブリッジの駒の上（下の detailedBridge の高さ）
 export const SADDLE_MIN = 0.019; // これより下げると駒が胴に埋まる
 /** 弦の太さ。一番太い弦を1として、細いほうへ */
