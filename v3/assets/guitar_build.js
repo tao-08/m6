@@ -837,7 +837,7 @@ function stringed(p, bass, detail = 1) {
   // 弦を留める所まで一体のブリッジ（トレモロ、ラップアラウンドなど）は、ブリッジごとテールピースの色にする
   const joined = !['tom', 'bar', 'rick', 'rocker', 'offset', 'mustang'].includes(hw);
   const at = { bridge, size: c?.saddleBoxes || c?.bridge ? bridgeSize : null, step: spacing, strings: count, front, metal: joined ? tailMetal : metal, screws: p.screws, wide: (bass ? 0.0045 : 0.0028) * (real ? 0.6 : 1) };
-  const plateArmX = spacing * (count - 1) / 2 + 0.0068; // 板に差すアームの x。まっすぐ立てても一番高い弦に当たらない位置
+  const plateArmX = spacing * (count - 1) / 2 + (p.gtGuard === 1 ? 0.0068 : -spacing / 2); // 板に差すアームの x。ジャズマスターは1弦と2弦の間、ジャガーは高い弦のすぐ外
   let paths = null; // 弦ごとの、駒の頂点から留める所までの道 [[y, z], …]
   const reach = (...points) => { for (const path of paths) path.push(...points); };
   if (hw === 'pins') { // 木の台、斜めの白いサドル、弦を留めるピン
