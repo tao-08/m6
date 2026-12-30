@@ -3211,15 +3211,17 @@ function solidBar(b, t, xs, { y, f, step, metal, brass, wide, top }) {
     const [i, j] = half < 0 ? [0, 2] : [3, 5];
     return y + lerp(STAGGER[i], STAGGER[j], (x - xs[i]) / (xs[j] - xs[i]));
   };
-  const spine = (yc, cut) => Array.from({ length: 13 }, (_, i) => { // 背。ゆるく反って下がり、後ろの角で丸く落ちる
+  const spine = (yc, cut, edge = false) => Array.from({ length: 13 }, (_, i) => { // 背。ゆるく反って下がり、後ろの角で丸く落ちる
     if (i < 6) { const q = i / 6; return [lerp(yc, tail + 0.0042, q), crest - 0.0018 * q * q - cut]; }
     const a = (i - 6) / 6 * PI / 2;
+    if (edge) return [tail + 0.0042 - Math.sin(a) * 0.0042, crest - 0.006 + Math.cos(a) * (0.0042 - cut)]; // 左右の縁の丸みは、テール側の面の手前で消える
     const r = 0.0042 - cut;
     return [tail + 0.0042 - Math.sin(a) * r, crest - 0.006 + Math.cos(a) * r];
   });
-  const faces = (x, half, cut) => {
-    const yc = front(x, half);
-    const back = spine(yc, cut);
+  const round = 0.0024; // 山の左右の縁の丸み
+  const faces = (x, half, cut, pull = 0) => {
+    const yc = front(x, half) - pull;
+    const back = spine(yc, cut, pull > 0);
     const end = back[back.length - 1];
     return [
       [[neck + 0.002, low], [neck, ledge]],
@@ -3233,22 +3235,28 @@ function solidBar(b, t, xs, { y, f, step, metal, brass, wide, top }) {
   for (const half of [-1, 1]) {
     const own = xs.filter((x) => x * half > 0);
     const [from, to] = half < 0 ? [-inner, 0] : [0, inner];
-    const strips = []; // [x の並び, 溝の深さの並び]
-    let at = from;
+    const strips = []; // [x の並び, 溝の深さの並び, 縁の丸みか]
+    const bend = Array.from({ length: 9 }, (_, i) => i / 8 * PI / 2);
+    const drop = bend.map((a) => round * (1 - Math.cos(a)));
+    const side = bend.map((a) => inner - round + Math.sin(a) * round);
+    if (half < 0) strips.push([side.map((x) => -x).reverse(), [...drop].reverse(), true]);
+    let at = half < 0 ? from + round : from;
     for (const x of own) {
       strips.push([[at, x - groove], [0, 0]]);
       const turn = Array.from({ length: 7 }, (_, i) => i / 6 * PI);
       strips.push([turn.map((a) => x - Math.cos(a) * groove), turn.map((a) => Math.sin(a) * 0.0013)]);
       at = x + groove;
     }
-    strips.push([[at, to], [0, 0]]);
-    for (const [line, cuts] of strips) {
-      const rows = line.map((x, i) => faces(x, half, cuts[i]));
+    strips.push([[at, half < 0 ? to : to - round], [0, 0]]);
+    if (half > 0) strips.push([side, drop, true]);
+    for (const [line, cuts, edge] of strips) {
+      const rows = line.map((x, i) => faces(x, half, cuts[i], edge ? cuts[i] : 0));
       for (let k = 0; k < rows[0].length; k++) put(rows.map((r) => r[k]), line);
     }
     for (const x of [from, to]) { // 両端と、中央の段の面
-      const side = faces(x, half, 0).slice(0, 5).flat();
-      const cap = new THREE.ShapeGeometry(new THREE.Shape(side.map(([py, pz]) => new THREE.Vector2(py, pz)))).rotateX(PI / 2).rotateZ(PI / 2);
+      const worn = x ? round : 0;
+      const profile = faces(x, half, worn, worn).slice(0, 5).flat();
+      const cap = new THREE.ShapeGeometry(new THREE.Shape(profile.map(([py, pz]) => new THREE.Vector2(py, pz)))).rotateX(PI / 2).rotateZ(PI / 2);
       if (x === from) cap.index.array.reverse(), cap.attributes.normal.array.forEach((v, i, all) => { all[i] = -v; });
       t.add(cap.translate(x, 0, f));
     }
