@@ -9,12 +9,12 @@ import { fretWrap, pickupFence } from './guitar_extras.js';
 import { floydSocket } from './guitar_floyd.js';
 import { bridgeKind, detailedBridge, strandTail } from './guitar_bridge.js';
 import { holeOutlines, archDome, PAINT_LIFT, holePocket } from './guitar_front.js';
-import { edge, topFace, spans, toEdge, hullOf, smooth, withoutFront, punch, flatFace, underLine, band, bevelTrim, mirrorZ, circle, holeRim, finer, roundPlate, flat } from './guitar_geometry.js';
+import { edge, topFace, spans, toEdge, hullOf, smooth, withoutFront, punch, flatFace, underLine, band, bevelTrim, mirrorZ, circle, holeRim, finer, roundPlate, flat, smoothNormals } from './guitar_geometry.js';
 import { guardBracket, guardPoints, guardArt, raisedGuard, fingerRest, guardPlies } from './guitar_guard.js';
 import { headPainter, HEADS, BASS_HEADS, GUITAR_HEADS, headClamp, curveHead, headJoin, headBinding, nutSlope, headStrings } from './guitar_head.js';
 import { inlayOf, fretMarks, sideDots, SEAM_DOTS } from './guitar_inlay.js';
-import { jackWell, cupJack, longJack, plateJack, sideJack, faceJack } from './guitar_jack.js';
-import { clearKnob, realKnob, knurledKnob, shapedKnob } from './guitar_knob.js';
+import { jackWell, cupJack, longJack, plateJack, sideJack, faceJack, socket } from './guitar_jack.js';
+import { clearKnob, realKnob, knurledKnob, shapedKnob, printedKnob, flutedKnob, rimmedKnob } from './guitar_knob.js';
 import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, NUT_GAP, BASS_FRET_GAP, FRET_GAP, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, fretWire } from './guitar_neck.js';
 import { BURSTS, COLORS, METALS, finishOf, STAINS, LP_BACKS, PICKGUARDS, WOOD_HEX, MAPLE, burstMix, FIGURES, noise2, stainAt, DARK, TORTOISE, TORTOISE_PLAIN, GOLD_GUARD, PEARL, CLEAR_GUARD, tortoise, pearl, AURORA, aurora, marble, METAL, MARBLES, ROSE } from './guitar_paint.js';
 import { PICKUP_BASE_NONE, bassPlaces, replacedPickups, pickupPlaces, pickupSlots, pickupBase, BASS_SLOTS, pickupSpot, PICKUP_BLACK_HUM, PICKUP_HUM_SHAPES, PICKUP_RINGS, PICKUP_SIZES, pickupScrewSpots, drawBassPickup, filterTron, tronBase, drawTrbxPickup, rickPickup, coveredPickup, magnet, openCoils, pickupRing, coveredHum, earedCover, drawPickup } from './guitar_pickup.js';
@@ -27,7 +27,7 @@ import { toggleSwitch, mustangSlide, miniSwitch, leverSwitch } from './guitar_sw
 import { rickBassPickup } from './guitar_rick_bass.js';
 import { rickTail, rickSwap, stopTail } from './guitar_tail.js';
 import { TAIL, tailParts, throughHoles, backFerrules } from './guitar_tail_parts.js';
-import { mustangVibrato, bigsbyShaft, bigsbyCap, bigsby, BIGSBY_SHAFT_Z, maestro, drawBentArm, ARM_PATH_PLATE, ARM_PATH } from './guitar_vibrato.js';
+import { mustangVibrato, bigsbyShaft, bigsbySidePlate, SIDE_PLATE, bigsbyCap, bigsby, BIGSBY_SHAFT_Z, maestro, drawBentArm, ARM_PATH_PLATE, ARM_PATH } from './guitar_vibrato.js';
 import { slideSwitch, rollerWheel } from './instrument_hardware.js';
 
 /*
@@ -148,7 +148,8 @@ function stringed(p, bass, detail = 1) {
   }
   const fHoles = p[`${pre}FHole`] && body.curves?.fHoles;
   const holes = fHoles ? holeOutlines(fHoles, body.curves.scale, real?.holes || 1, detail) : [];
-  const open = p.real && holes.length > 0; // リアルは実際に穴をあける
+  const painted = Boolean(fHoles?.painted); // 穴はあけず、縁の線だけを描いた形
+  const open = p.real && holes.length > 0 && !painted; // リアルは実際に穴をあける
   const well = detail > 2 && body.curves?.jackWell ? jackWell(body.curves) : null;
   const rounded = !bind && Boolean(plump || (sculpted && ROUND_FRONT[pre].includes(p[`${pre}Shape`]))); // 表の縁も裏と同じくらい丸める。フチを付けると、面取りだけに戻す
   // 裏の腹の削り（TRBX）
@@ -315,7 +316,7 @@ function stringed(p, bass, detail = 1) {
     b.add(circle(0.068, 0, 0.0, front + 0.009, 20), '#c9a06a');
     b.add(circle(0.056, 0, 0.0, front + 0.01, 20), DARK);
   }
-  for (const outline of holes) {
+  for (const outline of painted ? [] : holes) {
     if (open) holePocket(b, outline, height, '#a9835a');
     else topFace(b, outline, 0.006, (x, y) => height(x, y) + PAINT_LIFT, () => new THREE.Color('#1a100c'), 'matte'); // 胴の表に沿わせる
   }
@@ -474,11 +475,20 @@ function stringed(p, bass, detail = 1) {
   };
   const knobSpans = []; // [始め, 終わり, 持ち上げる高さ]
   const knobsFrom = b.size();
-  for (const [x, y, r] of knobs) {
+  for (const [n, [x, y, r]] of knobs.entries()) {
     const knobFrom = b.size();
     knobSpans.push([knobFrom, overGuard(x, y) && !draped ? guardLift : archAt(x, y)]);
     const lower = () => { if (p.real) { const d = knobDrop(x, y); b.shift(knobFrom, () => d); } };
     if (p.real && detail > 1) { // 実物の形。ストラトは裾の広い樹脂、色の指定が無いものは刻みの付いた金属、ほかは帽子の形
+      if (detail > 2 && c?.knobKind) { // 印字まで描く。向きは1つずつ少し変える
+        const { kind, text, small, ...own } = c.knobKind;
+        const spot = { x, y, z: front + 0.013, lefty: p.lefty, turn: [0.12, -0.2, 0.3, -0.06, 0.2][n % 5] };
+        if (kind === 'fluted') flutedKnob(b, { ...spot, ...own, ...(small?.[n] ? { k: small[n], disc: null } : {}), text: text?.[n] });
+        else if (kind === 'rimmed') rimmedKnob(b, { ...spot, metal });
+        else printedKnob(b, kind, { ...spot, hex: c.knobColor, ...own, text: text?.[n] });
+        lower();
+        continue;
+      }
       if (c?.knurl) {
         knurledKnob(b, { kind: c.knurl, x, y, z: front + 0.013, color: metal, detail });
         lower();
@@ -497,7 +507,7 @@ function stringed(p, bass, detail = 1) {
       const hex = (look ? c.knobColor : c?.knobColor) || metal;
       const kind = hex === metal ? 'knurled' : !bass && p.gtShape === 0 ? 'skirt' : 'hat';
       const cap = look ? (look.top === 'metal' ? darker(metal, 0.18) : look.top) : c?.knobTop ? metal : DARK;
-      if (c?.knobClear) clearKnob(b, { x, y, z: front + 0.013, r: 0.016 });
+      if (c?.knobClear) clearKnob(b, { x, y, z: front + 0.013, r: 0.016, lefty: p.lefty });
       else realKnob(b, { kind, x, y, z: front + 0.013, r: look ? r : 0.016, size: look?.size ?? 0.5, color: hex, cap, line: look?.line });
       lower();
       continue;
@@ -525,7 +535,11 @@ function stringed(p, bass, detail = 1) {
     // 下の縁の傾きに合わせて、縁に垂直に立てる。羽の先は真下へ
     const edgeY = (x) => spans(poly, 0, x)[0] ?? pinY;
     const way = V(pinX ? 0 : (edgeY(0.006) - edgeY(-0.006)) / 0.012, -1, 0).normalize();
-    strapPin(b, V(pinX, pinY, 0).addScaledVector(way, flare), way, metal, pinKind(bass, p[`${pre}Shape`]), detail); // 胴の側面は輪郭より flare だけ外にある
+    // グレッチのビグスビーは、蝶番から側面へ下りる板の上に留める
+    const plated = !bass && c?.bigsby && [1, 8].includes(p.gtArm);
+    const hingeZ = rim + 0.0045;
+    if (plated) bigsbySidePlate(b, { x: (c.bigsby.hinge[0][0] + c.bigsby.hinge[1][0]) / 2 * u, z: hingeZ, wallAt: (x) => edgeY(x) - flare, bright: FaceParts.mix(tailMetal, '#ffffff', 0.3), metal: tailMetal, detail });
+    strapPin(b, V(pinX, pinY, plated ? hingeZ - SIDE_PLATE.long * SIDE_PLATE.pin : 0).addScaledVector(way, flare + (plated ? SIDE_PLATE.thick : 0)), way, metal, pinKind(bass, p[`${pre}Shape`]), detail); // 胴の側面は輪郭より flare だけ外にある
   } else b.add(sphere(V(pinX, pinY, 0), 0.014, 0.014, 0.014, 6, 4), metal);
   /** 曲線の絵の四角 [左, 上, 幅, 高さ, 傾き] を、両端の丸い板にして置く */
   const capsule = ([x, y, w, h, turn = 0], deep, z, hex) => {
@@ -710,10 +724,9 @@ function stringed(p, bass, detail = 1) {
     if (way.y > 0) way.negate();
     const at = V((from[0] + to[0]) / 2 * u, -(from[1] + to[1]) / 2 * u, rim * (step - 1) / 2).addScaledVector(way, flare);
     const turn = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), way);
-    const lathe = (line, hex, finish) => b.add(new THREE.LatheGeometry(line.map(([r, h]) => new THREE.Vector2(r * MM, h * MM)), 20).applyQuaternion(turn).translate(at.x, at.y, at.z), hex, { finish });
-    lathe([[8.4, -0.5], [8.4, 0.6], [7.9, 1], [6, 1]], metal, 'metal');
-    lathe([[6, 0.9], [6, 2.6], [5.5, 3], [3.4, 3]], darker(metal, 0.15), 'metal');
-    lathe([[3.4, 3.02], [3.2, 1.2], [0, 1.2]], '#09090b', 'matte');
+    b.add(new THREE.LatheGeometry([[8.4, -0.5], [8.4, 0.6], [7.9, 1], [5, 1]].map(([r, h]) => new THREE.Vector2(r * MM, h * MM)), 20).applyQuaternion(turn).translate(at.x, at.y, at.z), metal, { finish: 'metal' });
+    const face = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), way);
+    socket((geo, hex, finish, more) => b.add(geo.applyQuaternion(face).translate(at.x, at.y, at.z), hex, { finish, ...more }), metal, { from: 1, nut: 1.4, high: 3.4, washer: false });
   }
   if (side) cupJack(b, side, metal);
   if (plated) (c.jackLook ? longJack : plateJack)(b, plated, metal, c.jackLook || c.jackPlateColor);
@@ -757,7 +770,7 @@ function stringed(p, bass, detail = 1) {
       switchSpans.push([b.size(), overGuard(x, y) && !draped ? () => guardLift : (px, py) => high + (px - x) * sx + (py - y) * sy]);
       draw(b, [x, y, seat(x, y)]);
     };
-    if (c.toggle) put(c.toggle.at, (to, at) => toggleSwitch(to, at, { ...c.toggle, plate: (c.toggle.plate || 0) * u / MM, plateColor: c.toggle.plateColor || guardPaint, metal, detail }), (c.toggle.plate || 12) * u);
+    for (const toggle of c.toggles || (c.toggle ? [c.toggle] : [])) put(toggle.at, (to, at) => toggleSwitch(to, at, { ...toggle, plate: (toggle.plate || 0) * u / MM, plateColor: toggle.plateColor || guardPaint, metal, detail }), (toggle.plate || 12) * u);
     for (const spot of c.slideSwitches || []) put(spot, (to, at) => mustangSlide(to, at));
     for (const spot of c.miniSwitches || []) put(spot, (to, at) => miniSwitch(to, at, { size: spot[2], detail }));
     (c.slots || []).forEach(([sx, sy, sw, sh, turn = 0], i) => {
@@ -811,8 +824,9 @@ function stringed(p, bass, detail = 1) {
       const armZ = front + base + 0.034;
       bigsbyShaft(b, { left, right, y: end, z: front + shaft, r: 0.0104, wide: 0.0112, bar: 0.0058, pivot, front: front + base - 0.006, armZ, pins: Array.from({ length: 6 }, (_, i) => (i / 5 - 0.5) * spread), bright, metal: tailMetal, detail });
       const loop = curveShape(g.arm, c.scale).getPoints(1).slice(0, -1).map((v) => V(v.x + 0.0045, v.y + 0.002, 0));
-      const smoothed = new THREE.CatmullRomCurve3(loop, true).getPoints(detail > 2 ? 60 : 24).slice(0, -1);
+      const smoothed = new THREE.CatmullRomCurve3(loop, true).getPoints(detail > 2 ? Math.max(60, loop.length * 4) : 24).slice(0, -1);
       add(new THREE.ExtrudeGeometry(new THREE.Shape(smoothed.map((v) => new THREE.Vector2(v.x, v.y))), { depth: 0.003, bevelEnabled: detail > 1, bevelSize: 0.0008, bevelThickness: 0.0012, bevelSegments: 2 }).translate(0, 0, armZ + 0.0015));
+      if (g.grip) b.add(smoothNormals(new THREE.ExtrudeGeometry(curveShape(g.grip, c.scale), { depth: 0.0034, bevelEnabled: true, bevelSize: 0.0016, bevelThickness: 0.0018, bevelSegments: detail > 2 ? 4 : 1, curveSegments: detail > 2 ? 8 : 3 }).translate(0.0045, 0.002, armZ + 0.0013)), '#17171a', { finish: 'plastic' }); // アームの先のゴム
       bigsbyCap(add, pivot, armZ + 0.0008, tailMetal);
     };
     return { end, tail: [[end + 0.001, under, true], [end - 0.0048, shaft - 0.0046, true], [end - 0.0068, shaft, true], [end - 0.0045, shaft + 0.0048, true]] }; // 下から後ろへ回して、上のピンに掛ける
@@ -863,7 +877,7 @@ function stringed(p, bass, detail = 1) {
   } else if (hw === 'rocker') { // 黒い木の台に載る駒の台
     const t = bridgeTools(b, metal);
     if (p.gtArm !== 8) t.plate(bridgeSize.w, bridgeSize.h, 0.002, 0, bridge, front, front + 0.0055, '#1f1c22');
-    paths = detailedBridge(b, p.gtArm === 8 ? 'bar' : 'tom', c, p, { ...at, size: null, width: (c.posts[1][0] - c.posts[0][0]) * u });
+    paths = detailedBridge(b, p.gtArm === 8 ? 'bar' : c.rollerBridge ? 'roller' : 'tom', c, p, { ...at, size: null, width: (c.posts[1][0] - c.posts[0][0]) * u });
     if (tailKind) swapTail();
     else {
       const held = bigsbyTail();

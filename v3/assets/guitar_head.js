@@ -2,6 +2,7 @@
 import * as THREE from './toon/vendor/three.module.js';
 import { V, lerp, sphere, PI, box, rod, darker, cylinder } from './face_shapes.js';
 import { flatMesh, topFace, toEdge, finer, strokes, circle, blend, spans, smooth } from './guitar_geometry.js';
+import { BIND_FINISHES } from './guitar_binding.js';
 import { HEAD_LOGOS } from './guitar_head_data.js';
 import { roundNeck } from './guitar_neck.js';
 import { burstMix, METALS } from './guitar_paint.js';
@@ -55,6 +56,8 @@ export const BASS_HEADS = ['bassFour', 'bassFour', 'bassFour', 'bassTwo', 'bassT
  *   boardLip  true なら、ナットの先にも指板が少し残る（フェンダーとミュージックマン）
  *   bushing   軸の根元の丸い座金の半径。あれば軸を立体にする
  *   rod       ナットの上の板 { edge: 上から下への右半分の縁, color, rim: 白い縁の幅, screws, screwColor }。左右対称
+ *   ramp      rod が無くても、ナットの先を坂にする
+ *   nameplates 面に載せる板 [{ d, color: 'metal' は金具、'sparkle' はゴールドラメ, screws }]
  *   badges    面に付ける名前や印 [{ lines: 線の点の並び, width: 線の太さ, color, logo: メーカーのロゴか }]
  *   headColor 'body' なら胴と同じ色、無ければ選んだ色
  * 胴の curves の frets（フレットの数）と marks = { shape: 'dot' | 'block' | 'trapezoid', at: [3, 5, …], color }  は、もとのインレイの形と位置
@@ -201,18 +204,18 @@ export function curveHead(b, c, { top, front, width, face, color, edgeColor, pai
     b.add(new THREE.ShapeGeometry(shape, 6).translate(0, top, front + 0.0045), '#f4f2ee');
     b.add(new THREE.ShapeGeometry(shape, 6).scale(0.78, 0.9, 1).translate(0, top + 0.026 * k / 0.0012 * 0.1, front + 0.005), '#1a1a1d');
   }
-  if (real && !thin && cover) {
+  if (real && !thin && (cover || c.ramp)) {
     const [slope, walls] = nutRamp(headShape.getPoints(14).map((v) => [v.x, v.y * sy]), { top, front });
     b.add(slope, face ? face.edge : plain, { finish: (face ? face.finish : finish) || 'wood' });
     b.add(walls, plain, { finish: finish || 'wood' });
   }
-  if (c.nameplate) { // 面に載せる名前の板（文字は描かない）
-    const { d, color: hue, screws } = c.nameplate;
+  for (const { d, color: hue, screws } of c.nameplates || (c.nameplate ? [c.nameplate] : [])) { // 面に載せる名前の板（文字は描かない）
     const flatPlate = new THREE.ExtrudeGeometry(curveShape(d, k * 1000), { depth: 0.0018, bevelEnabled: false, curveSegments: detail > 1 ? 12 : 5 }).translate(0, top, 0);
     const plate = detail > 2 ? finer(flatPlate, 0.007) : flatPlate; // ナットの手前の反りに沿わせる
     const v = plate.attributes.position;
     for (let i = 0; i < v.count; i++) v.setZ(i, v.getZ(i) + surfaceAt(detail > 2 ? v.getY(i) : Math.max(v.getY(i), top + 0.012)));
-    b.add(plate, hue === 'metal' ? metal : hue, { finish: hue === 'metal' ? 'metal' : 'plastic' });
+    const sparkle = hue === 'sparkle'; // ゴールドラメ。色も質感もバインディングのラメと同じ
+    b.add(plate, sparkle ? FaceParts.BIND_COLORS[7] : hue === 'metal' ? metal : hue, { finish: sparkle ? (real ? BIND_FINISHES[7] : 'plastic') : hue === 'metal' ? 'metal' : 'plastic' });
     if (detail > 1) for (const [x, y] of screws) slotScrew(b, ...at(x, y), surfaceAt(at(x, y)[1]) + 0.0022, 0.0021, metal, x);
   }
   if (cover) rodCover(b, cover, { k, at, face: surfaceAt, metal, detail });

@@ -206,11 +206,12 @@ console.log('  ok   リアルモードだけ材質を分ける');
 // 裏の削りや部品が付く形は面が増える。スマートフォンで重くならない数（5万面）に収める
 for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { gtShape: 3 }], [createBass, { baShape: 0 }], [createGuitar, { gtShape: 2 }], [createGuitar, { gtShape: 9 }],
   ...[14, 15, 16, 17, 18, 19, 20, 21, 22].map((gtShape) => [createGuitar, { gtShape, gtColor: 0 }]),
+  ...[12, 23, 24].map((gtShape) => [createGuitar, { gtShape }]),
   [createGuitar, { gtShape: 1, gtGuard: 4, gtGuardColor: 1 }], [createGuitar, { gtShape: 3, gtGuard: 4 }], [createBass, { baShape: 0, baGuard: 4, baGuardColor: 1 }],
   ...[8, 9, 10, 11, 12, 13].map((baShape) => [createBass, { baShape }])]) {
   const geometry = create({ ...FaceParts.normalize(parts), real: true }, 3).geometry;
   const faces = geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
-  const most = parts.baShape > 7 ? 52500 : 50000; // 5弦は、糸巻きと弦と駒とナットの溝が1つずつ多い。リッケンバッカーは、金具が多い
+  const most = [12, 23, 24].includes(parts.gtShape) ? 92000 : parts.baShape > 7 ? 52500 : 50000; // グレッチは胴の丸みとビグスビーで5万面を超えるので、今より増えないことだけを見る。 5弦は、糸巻きと弦と駒とナットの溝が1つずつ多い。リッケンバッカーは、金具が多い
   assert.ok(faces < most, `${JSON.stringify(parts)}: リアルの面が多すぎる（${faces}）`);
 }
 // ストラトの裏蓋は、バネを隠して面を減らす。透明のときだけバネも残る
@@ -329,7 +330,7 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
     if (FaceParts.HIDDEN_SHAPES[shapeKey].includes(shape)) continue;
     const [off, on] = [0, 1].map((hole) => many(FaceParts.normalize({ [shapeKey]: shape, [`${pre}FHole`]: hole })));
     assert.equal(on > off, FaceParts.F_HOLES[shapeKey].includes(shape), `${shapeKey} ${shape}: f字孔の付け外しが違う`);
-    assert.equal(many(FaceParts.normalize({ [shapeKey]: shape })), pre === 'gt' && [5, 12, 16, 17].includes(shape) ? on : off, `${shapeKey} ${shape}: 項目が無いときのf字孔が違う`);
+    assert.equal(many(FaceParts.normalize({ [shapeKey]: shape })), pre === 'gt' && [5, 12, 16, 17, 23, 24].includes(shape) ? on : off, `${shapeKey} ${shape}: 項目が無いときのf字孔が違う`);
   }
 }
 count++;
@@ -344,7 +345,7 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
       const many = (v) => create({ ...FaceParts.normalize({ [`${pre}Shape`]: shape, [`${pre}Bind`]: 0, ...v }), real }, 1).geometry.attributes.position.count;
       const [off, on] = [0, 1].map((v) => many({ [`${pre}BindHead`]: v }));
       assert.ok(on > off, `${pre}Shape ${shape}: ヘッドのバインディングが付かない`);
-      assert.equal(many({}), pre === 'gt' && [11, 12, 13].includes(shape) ? on : off, `${pre}Shape ${shape}: 項目が無いときのヘッドのバインディングが違う`);
+      assert.equal(many({}), pre === 'gt' && [11, 12, 13, 23].includes(shape) ? on : off, `${pre}Shape ${shape}: 項目が無いときのヘッドのバインディングが違う`);
     }
   }
 }
@@ -412,9 +413,9 @@ FaceParts.BRIDGES.forEach((bridges, shape) => {
   if (FaceParts.HIDDEN_SHAPES.gtShape.includes(shape) || shape === 10) return;
   const make = (gtArm, gtTail = 0, detail = 3) => createGuitar({ ...FaceParts.normalize({ gtShape: shape, gtArm, gtTail }), real: detail > 2 }, detail).geometry.attributes;
   const base = make(0);
-  for (const v of bridges.filter((n) => n >= 12 || [0, 1, 2, 3, 12, 16].includes(shape))) {
+  for (const v of bridges.filter((n) => n >= 12 || [0, 1, 2, 3, 12, 16, 23].includes(shape))) {
     const { position, color } = v ? make(v) : base;
-    if ([0, 1, 2, 3, 12, 16].includes(shape)) { // 作りの違う形だけで足りる
+    if ([0, 1, 2, 3, 12, 16, 23].includes(shape)) { // 作りの違う形だけで足りる
       const black = make(v, 3);
       assert.equal(position.count, black.position.count, `gtShape ${shape}: ブリッジ ${v} は色で形が変わる`);
       assert.ok(color.array.some((n, i) => n !== black.color.array[i]), `gtShape ${shape}: ブリッジ ${v} の色が変わらない`);

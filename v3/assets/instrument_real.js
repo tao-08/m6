@@ -24,6 +24,62 @@ const METALLIC = { metalness: 0.35, roughness: 0.4, clearcoatRoughness: 0.08 };
 /** ゴールドトップ。金の粉は塗装より金属らしく、金色のまま映り込む */
 const GOLD = { metalness: 0.55, roughness: 0.42, clearcoatRoughness: 0.05 };
 
+/**
+ * ジャックの穴（質感 'bore'）。平らな円の上で、視線が金属の筒の内側のどこに当たるかを計算し、奥行きのある筒と接点を描く。
+ * 色の r・g に、穴の中心から見た位置（-1〜1 を 0〜1 に直した値）が入っている。長さの単位は穴の半径
+ */
+const boreMaterial = () => new THREE.ShaderMaterial({
+  vertexColors: true,
+  uniforms: { power: { value: 1 } },
+  vertexShader: `
+    varying vec2 vSpot; varying vec3 vAt; varying vec3 vOut;
+    void main() {
+      vSpot = color.rg * 2.0 - 1.0;
+      vec4 at = modelViewMatrix * vec4(position, 1.0);
+      vAt = at.xyz;
+      vOut = normalMatrix * normal;
+      gl_Position = projectionMatrix * at;
+    }`,
+  fragmentShader: `
+    uniform float power;
+    varying vec2 vSpot; varying vec3 vAt; varying vec3 vOut;
+    const float SLEEVE = 3.1; // 筒の長さ。先は胴の中の空洞
+    const float CONTACT = 4.6; // 接点のばねの深さ
+    // 筒に映る部屋。上が明るく、横に細い照明がある
+    float room(vec3 r) {
+      return 0.16 + 0.75 * smoothstep(-0.5, 1.0, r.y) + 1.1 * smoothstep(0.12, 0.0, abs(r.x + r.y * 0.4 + 0.35)) + 0.5 * smoothstep(0.1, 0.0, abs(r.x - 0.5));
+    }
+    void main() {
+      vec3 n = normalize(vOut);
+      vec3 dx = dFdx(vAt), dy = dFdy(vAt);
+      vec2 sx = dFdx(vSpot), sy = dFdy(vSpot);
+      float det = sx.x * sy.y - sx.y * sy.x;
+      vec3 t = normalize((dx * sy.y - dy * sx.y) * sign(det));
+      vec3 u = normalize((dy * sx.x - dx * sy.x) * sign(det));
+      vec3 v = normalize(vAt);
+      vec3 ray = vec3(dot(v, t), dot(v, u), max(0.001, -dot(v, n)));
+      float a = max(1e-6, dot(ray.xy, ray.xy));
+      float half_ = dot(vSpot, ray.xy);
+      float far = (-half_ + sqrt(max(0.0, half_ * half_ + a * (1.0 - min(1.0, dot(vSpot, vSpot)))))) / a;
+      float deep = far * ray.z;
+      vec3 c = vec3(0.004);
+      if (deep < SLEEVE) {
+        vec2 hit = vSpot + ray.xy * far;
+        vec3 wall = -(t * hit.x + u * hit.y);
+        float light = room(reflect(v, wall)) * exp(-deep * 1.15) * smoothstep(SLEEVE, SLEEVE - 0.35, deep);
+        light *= 1.0 - 0.35 * smoothstep(0.12, 0.0, abs(deep - 2.3)); // 筒の段
+        c += vec3(0.80, 0.76, 0.69) * light * power;
+      } else { // 奥に、先の曲がった接点のばねが覗く
+        vec2 hit = vSpot + ray.xy / ray.z * CONTACT;
+        float leaf = smoothstep(0.4, 0.34, abs(hit.x)) * smoothstep(-0.35, -0.25, hit.y);
+        c += vec3(0.75, 0.6, 0.36) * leaf * (0.05 + 0.3 * smoothstep(0.3, 0.0, abs(hit.y - 0.05))) * power;
+      }
+      gl_FragColor = vec4(c, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+});
+
 /** 映り込む部屋の明るさ。上ほど明るい壁に、斜めの細長い照明 [中心, 太さの半分, 明るさ] を並べる */
 const STRIPS = [[-0.37, 0.022, 9], [-0.315, 0.004, 7], [0.2, 0.02, 7], [0.6, 0.03, 6], [-0.75, 0.03, 6]];
 function brightness({ x, y }, strip = 1) {
@@ -107,6 +163,9 @@ export function createReal(renderer, stickers) {
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   });
   materials.knobFrost = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, transparent: true, opacity: 0.3, depthWrite: false, envMap: paintRoom });
+  materials.bore = boreMaterial();
+  // ノブの樹脂。下に塗った金の粉や黒を、つやのある透明な層ごしに見せる
+  materials.knob = new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.38, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06, envMap: paintRoom });
   let bodyRoughness = FINISHES.body[0];
   let glossy = true;
   let intensity = 1;
@@ -173,6 +232,8 @@ export function createReal(renderer, stickers) {
       for (const lamp of lamps) lamp.intensity = light ? 1.35 : 0;
       scene.environmentIntensity = intensity;
       materials.metal.envMapIntensity = materials.string.envMapIntensity = materials['string:fine'].envMapIntensity = light ? 1 : 0.6;
+      materials.bore.uniforms.power.value = light ? 1 : 0.6;
+      materials.knob.envMapIntensity = paint;
     },
   };
 }
