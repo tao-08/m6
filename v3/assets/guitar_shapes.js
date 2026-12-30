@@ -94,7 +94,7 @@ export function curveShape(d, k) {
 /** 胴の getPoints にこの分割数を渡すと、区間ごとの分割数を曲がりの大きさと長さで決める */
 export const SMOOTH = 30;
 /** どの区間も同じ数で割ると大きく曲がる所がカクつくので、大きく映すときは 1 辺の曲がりと長さに上限を付ける */
-function smoothOutline(shape) {
+export function smoothOutline(shape) {
   for (const curve of shape.curves) {
     if (!curve.isCubicBezierCurve) continue;
     const plain = curve.getPoints;
