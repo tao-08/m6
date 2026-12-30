@@ -51,7 +51,7 @@ export const RICKS = [16, 17, 18, 19]; // gtShape。リッケンバッカー
 export const BLOCK_HEEL = [9, ...RICKS]; // gtShape。ネックの裏から段になって出る、塊のヒール
 export const RICK_BASSES = [12, 13]; // baShape。4003 と 4001
 export const PRS = 9; // gtShape。胴の裏の色（gtBack）を表と別に選べる
-export const NECK_ANGLES = { 2: 4.5, 5: 3 }; // ネックが胴に対して後ろへ倒れる角度（度）。レスポールと ES-335。並びは gtShape
+export const NECK_ANGLES = { 2: 4.5, 5: 3, 11: 2.5 }; // ネックが胴に対して後ろへ倒れる角度（度）。レスポール、ES-335、レブスター（公式の図の側面を測ると、フレットの面が 2.52 度）。並びは gtShape
 // ヘッドがネックから後ろへ倒れる角度（度）。並びは gtShape / baShape の番号。0 にするとその形は真っすぐになる
 export const HEAD_ANGLES = {
   //   0  1   2  3  4   5   6   7   8   9  10  11  12  13 14 15 16 17 18 19 20  21  22  23  24
