@@ -11,6 +11,7 @@ const { createGuitar, createBass } = await import('../assets/face_items.js');
 const meta = await import('../assets/face_instrument_meta.js');
 const { pegsFor, FITS, fitOf, withFit } = await import('../assets/guitar_choice.js');
 
+const { KNOB_SPOTS, knobAt, withKnobAt } = await import('../assets/guitar_choice.js');
 const { SCREW_PARTS, screwColorOf, withScrewColor } = await import('../assets/guitar_screws.js');
 
 const range = (key) => FaceParts.FIELDS[key][1];
@@ -82,6 +83,17 @@ for (const pre of ['gt', 'ba'].filter((_, i) => !step || i === step - 1)) {
     const each = SCREW_PARTS.map((part) => diff(build(withScrewColor(0, part, 2))));
     each.forEach((set, i) => assert.ok(set.size > 30, `${pre} ${SCREW_PARTS[i]}: ネジの色が変わらない`));
     assert.equal(each.reduce((sum, set) => sum + set.size, 0), diff(build(SCREW_PARTS.reduce((v, part) => withScrewColor(v, part, 2), 0))).size, `${pre}: ほかの部品のネジまで変わる`);
+  }
+  // 場所ごとのノブ。選んだ場所だけが替わり、「なし」の場所には軸が残る
+  {
+    const at = (value) => make(pre, 1, { [`${pre}Knobs`]: value }, 3);
+    const one = withKnobAt(0, 1, 9);
+    assert.deepEqual([0, 1, 2].map((n) => knobAt({ [`${pre}Knobs`]: one, [`${pre}Knob`]: 2 }, pre, n)), [2, 9, 2]);
+    assert.equal(withKnobAt(one, 1, 0), 0, '標準に戻せる');
+    assert.equal(Array.from({ length: KNOB_SPOTS }).reduce((v, _, n) => withKnobAt(v, n, 14), 0), range(`${pre}Knobs`));
+    assert.notEqual(hash(at(one)), hash(at(0)), `${pre}: 1か所のノブが替わらない`);
+    const bare = at(withKnobAt(0, 0, 1));
+    assert.ok(faces(bare) < faces(at(0)), `${pre}: 1か所だけ「なし」にできない`);
   }
   // どの形でも描ける。付かないペグは標準のまま
   for (let shape = 0; shape <= range(`${pre}Shape`); shape++) {

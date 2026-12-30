@@ -77,6 +77,14 @@ const SILVER_DISC = '#d6d6d4';
 const KNOBS = [null, { none: true }, { kind: 'strat', hex: '#f2f0e8' }, { kind: 'witch', hex: '#141212', disc: SILVER_DISC }, { kind: 'hat', hex: '#dba94a' }, { kind: 'hat', hex: '#15110e', disc: SILVER_DISC }, { kind: 'speed', hex: '#dba94a' },
   { clear: true }, { kind: 'fluted', hex: '#0c0c0e' }, { knurl: 'dome' }, { knurl: 'barrel' }, { knurl: 'abalone' }, { wood: true, hex: '#2b1a14' }, { chicken: true, hex: '#141212' }, { cut: true }];
 /** 色を塗れないノブ（透明） */
+/**
+ * Knobs = 場所ごとに替えたノブ。1か所を15進数の1桁にまとめた番号で、桁の順は胴の knobs の順。0 は Knob と同じ
+ */
+const KNOB_BASE = 15;
+export const KNOB_SPOTS = 5; // 替えられる数
+export const knobAt = (p, pre, n) => (n < KNOB_SPOTS && Math.floor((p[`${pre}Knobs`] || 0) / KNOB_BASE ** n) % KNOB_BASE) || p[`${pre}Knob`] || 0;
+/** n か所目だけを kind に替えた番号 */
+export const withKnobAt = (value, n, kind) => value + (kind - Math.floor(value / KNOB_BASE ** n) % KNOB_BASE) * KNOB_BASE ** n;
 export const paintsKnob = (p, pre, c) => { const pick = KNOBS[p[`${pre}Knob`] || 0]; return pick ? !pick.none && !pick.clear && !pick.cut : !c?.knobClear; };
 /** 金属のノブか。オイルスリックは、金属のノブだけで選べる */
 export const metalKnob = (p, pre, c) => { const pick = KNOBS[p[`${pre}Knob`] || 0]; if (pick) return Boolean(pick.knurl); if (c?.knobKind) return c.knobKind.kind === 'rimmed'; return !c?.knobClear && Boolean(c?.knurl || c?.knobDome || !c?.knobColor); };

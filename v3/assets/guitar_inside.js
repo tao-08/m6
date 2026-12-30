@@ -8,7 +8,7 @@
  * ポット（直径 24、軸 6.35）は公表値。ストラト・テレキャスター・ジャズマスター・フライングV・プレシジョンベース・スティングレイの輪郭（TRACED）は、
  * 部品を外したボディの正面写真から測った（誤差 5〜10%）。それぞれ3本以上を見比べ、共通する形を採っている。
  * SG とエクスプローラーは、ピックアップのあいだに溝が見えないことだけを写真で確かめた（SG の実物は1本、ほかはキット。エクスプローラーは市販の型板とキット）。
- * そのほかの輪郭は部品の位置から決めている。
+ * リッケンバッカーは RICK_* に書いた本数の写真から。ES-335 の中央の木は、図面と写真の幅の比から。PRS など、そのほかの輪郭は部品の位置から決めている。
  */
 import * as THREE from './toon/vendor/three.module.js';
 import { V, PI, box, builder, darker } from './face_shapes.js';
@@ -22,6 +22,20 @@ const ROUTE_DEEP = 17;   // ピックアップの穴
 const CONTROL_DEEP = 36; // つまみの穴
 const WALL = 6;          // つまみの上に残す木の厚み（裏から掘る形）
 const LIFT = 0.0006;     // ふたの形を、胴の面から浮かせる高さ
+/** リッケンバッカーの穴。4001 は実物2本（1968・1975年）と修理中の写真、620・660 は同じ形の胴の 450 を2本、330・360 は表の板の開口を3本で確かめ、輪郭は1本から測った */
+const RICK_BASS = {
+  k: 0.905, // ベースの絵は、弦長に合わせて実物の 0.905 倍で描いてある
+  straight: false,
+  control: [[86.6, 115.6], [99.2, 111.6], [115.9, 103.6], [132.7, 87.5], [145.2, 67.4], [153.6, 45.2], [156.9, 19.1], [153.6, -3], [141, -21.1], [122.2, -25.1], [111.7, -33.2], [99.2, -45.3], [86.6, -49.3], [72, -45.3], [62.4, -23.1], [60.7, 9], [67.8, 17.1], [82.4, 19.1], [86.6, 53.3], [90.8, 93.5]],
+  routes: [[[28, 206.1], [51.1, 206.1], [74.1, 202.1], [84.5, 190], [76.2, 169.9], [86.6, 151.8], [99.2, 137.7], [100, 113], [90, 106], [84, 113.6], [72, 133.7], [61.5, 157.9], [51.1, 178], [28, 180]]],
+};
+const RICK_SOLID = { // フロントに近い1つ目の丸は、450 よりネック寄りにあるピックアップへ届かせるために足した
+  straight: false,
+  control: [[100.6, 66.2], [124, 50.7], [137.6, 27.4], [144.2, -3.6], [143.4, -34.6], [135.6, -61.8], [124, -75.4], [100.6, -80.4], [77.3, -81.2], [65.7, -85.9], [54, -85.1], [49.4, -75.4], [50.9, -63.7], [59.8, -56], [61.8, -30.8], [63.7, 8], [69.6, 39.1], [83.2, 60.4]],
+  routes: [[54, 139, 16.3], [56.7, 110.9, 16.3], [73.4, 87.6, 15.5], [92.9, 72.1, 9.7]].map(([x, y, r]) => Array.from({ length: 16 }, (_, i) => [x + r * Math.cos(i * PI / 8), y + r * Math.sin(i * PI / 8)])), // 丸い刃で、つなげて掘った跡
+};
+const BLOCK_RICK = 118 * MM; // 330・360 の中央の木の幅
+const RICK_HOLLOW = { opening: [[98.1, 85.9], [116.8, 79.4], [133.1, 61.9], [144.8, 40], [150.8, 18.1], [147.1, -3.8], [137.8, -25.7], [123.8, -45.4], [107.4, -52], [91.1, -49.8], [80.3, -41.1], [77.1, -17], [75.7, 13.7], [79.4, 40], [86.4, 61.9], [91.1, 79.4]] };
 /**
  * 写真から測った穴。弦の中心と駒の頂点が原点、y はネックの側が正（mm）。
  * control = つまみの穴、routes = ピックアップの穴とつながる、同じ深さの穴、straight: false = ピックアップのあいだにまっすぐな溝を掘らない（配線は穴か、斜めの溝を通る）
@@ -66,8 +80,14 @@ const TRACED = {
       ],
     },
     8: { straight: false },
+    16: RICK_HOLLOW,
+    17: RICK_HOLLOW,
+    18: RICK_SOLID,
+    19: RICK_SOLID,
   },
   ba: {
+    12: RICK_BASS,
+    13: RICK_BASS,
     0: { control: [[94.8, 76.2], [97.9, 82.7], [104.9, 85.8], [112.3, 84], [116.2, 78.4], [117.6, 67.4], [121, 50], [121.9, 36.8], [118.9, 28.1], [112.3, 23.7], [109.2, 18.5], [109.2, 12.8], [103.6, 6.3], [97.9, 1.9], [93.5, -4.7], [90.5, -11.2], [84.8, -15.6], [78.7, -12.1], [78.2, -6], [86.1, 12.8], [97, 36.8], [100.1, 45.6], [99.2, 56.5], [95.3, 65.3]] },
     2: { control: [[57.5, -11.6], [60.8, -4.6], [78.1, 11.8], [88.4, 35.2], [93.1, 56.3], [92.6, 77.4], [82.8, 96.1], [81.4, 103.1], [84.2, 110.1], [91.2, 112.5], [98.2, 108.7], [107.6, 86.7], [116.9, 63.3], [115.5, 53.9], [107.6, 16.5], [91.2, 2.4], [79.5, -16.3], [70.1, -21.9], [63.1, -21], [58.9, -17.2]] },
   },
@@ -261,7 +281,7 @@ function carve(holes, wood) {
 }
 
 /** ring に沿った壁。top・bottom(x, y) = 上下の高さ、tone(x, y, 下端か) = 色 */
-export function woodWall(b, ring, top, bottom, tone) {
+export function woodWall(b, ring, top, bottom, tone, grain = 0) {
   const [list, colors] = [[], []];
   ring.forEach(([x, y], i) => {
     const [nx, ny] = ring[(i + 1) % ring.length];
@@ -272,10 +292,10 @@ export function woodWall(b, ring, top, bottom, tone) {
   });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
-  b.add(g, '#ffffff', { vertex: (i) => colors[i], finish: 'matte' });
+  b.add(g, '#ffffff', { vertex: (i) => colors[i], finish: `inner:${grain}` });
 }
 /** 穴からのぞく空洞。outlines = 光の入る穴、room = 空洞の輪郭、surf(x, y) = 胴の表の高さ、level = 裏板の内側の高さ、bridge = 橋の形の木がある形だけ、ブリッジの位置 */
-export function hollowRoom(b, { outlines, room, surf, level, wood, fine, bridge = null }) {
+export function hollowRoom(b, { outlines, room, surf, level, wood, fine, bridge = null, feet, label = null, grain = 0 }) {
   const base = new THREE.Color(wood);
   // 左上から差すので、床の明るい所は穴の形のまま右下へずれ、離れるほど暗い
   const casts = outlines.map((outline) => outline.map(([x, y]) => [x + 0.005, y - 0.006]));
@@ -285,16 +305,32 @@ export function hollowRoom(b, { outlines, room, surf, level, wood, fine, bridge 
   };
   const tone = (low, more) => (x, y) => base.clone().multiplyScalar(low + more * light(x, y));
   const seen = (x, y) => outlines.some((outline) => underLine(outline, x, y) || toEdge(outline, x, y) < fine); // 正面から見える所だけ細かく
-  topFace(b, room, fine, () => level, tone(0.06, 0.42), 'matte', [0.06, seen]);
+  topFace(b, room, fine, () => level, tone(0.085, 0.46), `inner:${grain}`, [0.06, seen]);
   const [high, low] = [tone(0.07, 0.16), tone(0.07, 0.3)];
-  woodWall(b, finely(room, 0.03), (x, y) => surf(x, y) - 0.004, () => level, (x, y, down) => (down ? low : high)(x, y));
-  if (bridge !== null) trestle(b, { bridge, surf, level, room, wood, tone: tone(0.1, 0.5) });
+  woodWall(b, finely(room, 0.03), (x, y) => surf(x, y) - 0.004, () => level, (x, y, down) => (down ? low : high)(x, y), grain);
+  if (bridge !== null) trestle(b, { bridge, surf, level, room, wood, feet, grain, tone: tone(0.1, 0.5) });
+  if (label) holeLabel(b, { ...label, outline: outlines.find((outline) => outline[0][0] < 0), level, light });
 }
 /**
- * グレッチの空洞の中の木。表の板の裏を縦に通る2本の細い木と、その上に載る橋の形の木。橋は両端の足だけが裏板に届く。
+ * 低音側の穴の奥、裏板に貼った紙（70×44mm）。1961年の 6120 の写真に合わせて、文字の上を中央へ向けて横に寝かせる。
+ * 頂点の色で、赤・緑に絵の位置、青に明るさを渡す（instrument_inner.js の innerLabel）。左利きは楽器ごと鏡に映すので、絵を先に裏返す
+ */
+function holeLabel(b, { outline, level, light, model, lefty }) {
+  if (!outline) return;
+  const [x, y] = [0, 1].map((n) => { const list = outline.map((q) => q[n]); return (Math.min(...list) + Math.max(...list)) / 2; });
+  const g = new THREE.PlaneGeometry(44 * MM, 70 * MM, 7, 10).translate(x, y, level + 0.4 * MM);
+  const { position, uv } = g.attributes;
+  b.add(g, '#ffffff', { finish: `label:${model}`, vertex: (i) => {
+    const [px, py] = [position.getX(i), position.getY(i)];
+    return new THREE.Color(lefty ? uv.getY(i) : 1 - uv.getY(i), uv.getX(i), 0.24 + 0.72 * light(px, py));
+  } });
+}
+/**
+ * グレッチの空洞の中の木。表の板の裏を縦に通る2本の細い木と、その上に載る橋の形の木。足だけが裏板に届く。
+ * feet = 1本の足の数。2 = トレッスル（両端）、1 = 現行のプレイヤーズエディションの ML（ブリッジの下だけで、ネック側は無い。Gretsch 公式の説明から）。
  * 長さ220mm・幅22mm・足の位置は、1960年代初めの 6120 の断層写真（Gretsch 公式のブログ）から。tone(x, y) = 色
  */
-function trestle(b, { bridge, surf, level, room, wood, tone = null }) {
+function trestle(b, { bridge, surf, level, room, wood, feet = 2, grain = 0, tone = null }) {
   const put = (w, x, from, to, top, low) => { // 表の丸みに沿わせて、短く割って並べる
     const n = Math.ceil((to - from) / ((tone ? 45 : 15) * MM));
     for (let i = 0; i < n; i++) {
@@ -303,7 +339,7 @@ function trestle(b, { bridge, surf, level, room, wood, tone = null }) {
       const bottom = low === null ? level : under - low;
       const g = box(w, y1 - y0, under - top - bottom, V(x, (y0 + y1) / 2, (under - top + bottom) / 2));
       const { position } = g.attributes;
-      if (tone) b.add(g, '#ffffff', { finish: 'matte', vertex: (v) => tone(position.getX(v), position.getY(v)) });
+      if (tone) b.add(g, '#ffffff', { finish: `inner:${grain}`, vertex: (v) => tone(position.getX(v), position.getY(v)) });
       else b.add(g, darker(wood, 0.12));
     }
   };
@@ -313,9 +349,12 @@ function trestle(b, { bridge, surf, level, room, wood, tone = null }) {
     const [from, to] = [bridge - 28 * MM, Math.min(bridge + 192 * MM, high - 4 * MM)];
     if (!tone) put(10 * MM, x, bottom + 45 * MM, to, 0, 7 * MM); // 穴からは見えない
     put(22 * MM, x, from, to, 7 * MM, 15 * MM);
-    for (const y of [from, to - 35 * MM]) put(22 * MM, x, y, y + 35 * MM, 15 * MM, null);
+    for (const y of [from, to - 35 * MM].slice(0, feet)) put(22 * MM, x, y, y + 35 * MM, 15 * MM, null);
   }
 }
+
+/** 中央に木の無い空洞の、橋の形の木1本の足の数 */
+export const BRIDGE_FEET = { trestle: 2, ml: 1 };
 
 const CAN = '#b4b5b3';      // ポットの缶
 const PHENOL = '#7a4526';   // 茶色の絶縁板
@@ -467,6 +506,7 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
     const under = covers.map((line) => [line, ring.filter(([x, y]) => underLine(line, x, y)).length]).sort((p, q) => q[1] - p[1])[0];
     return (under?.[1] > ring.length / 2 && within(ring, inset(under[0], 2 * MM))) || ring;
   };
+  const airy = Boolean(BRIDGE_FEET[hollow]); // 中央に木が無い
   const add = (group, ring, deep, more = {}) => { if (ring.length > 2) holes.push({ group, ring, deep, face: surf, side: 1, ...more }); };
 
   for (const [x, y] of bolts) { // ボルトの通る穴。差し込み口の底と、裏の面に見える
@@ -476,7 +516,7 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
   // ピックアップの穴
   const spots = pickups.map((m) => ({ ...m, ring: pre === 'gt' && m.fill && m.h > 0.03 ? legged(m) : roundRect(m.x, m.y, m.w + 0.0014, m.h + 0.0014, Math.min(m.r + 0.0007, m.h / 2), m.turn || 0) }));
   const traced = TRACED[pre][shape] || {};
-  const place = (ring) => smoothRing(ring.map(([x, y]) => [x * MM, bridge + y * MM]));
+  const place = (ring, k = MM * (traced.k || 1)) => smoothRing(ring.map(([x, y]) => [x * k, bridge + y * k]));
   const inBody = (ring) => ring.every(([x, y]) => underLine(poly, x, y));
   let routes = []; // 同じ深さの穴。重なるものは1つの輪郭にまとめる
   const dig = (ring) => {
@@ -486,9 +526,12 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
   };
   if (!hollow) {
     for (const { ring } of spots) dig(ring);
-    for (const ring of (traced.routes || []).map(place)) if (inBody(ring)) dig(clip(ring));
+    for (const ring of (traced.routes || []).map((ring) => place(ring))) if (inBody(ring)) dig(clip(ring));
     for (const { x, y, r } of ears) dig(roundRect(x, y, r * 2, r * 2, r));
-  } else for (const { ring } of spots) add('route', ring, (hollow === 'trestle' ? 5 : ROUTE_DEEP) * MM, { through: hollow === 'trestle' }); // 中央に木の無い形は、表の板だけを抜く
+  } else for (const { ring } of spots) add('route', ring, (airy ? 5 : ROUTE_DEEP) * MM, { through: airy }); // 中央に木の無い形は、表の板だけを抜く
+  // 空洞へ電装を入れる、表の板の開口。写真の輪郭に、つまみが通る分を足す。ピックガードで隠れる
+  const opening = hollow && traced.opening && clip(join(place(traced.opening), around(controls.map((v) => [v.x, v.y]), 14 * MM)) || place(traced.opening));
+  if (opening) add('route', opening, 5 * MM, { through: true });
 
   // つまみとスイッチの穴。表の板の下にあるものは表から、ほかは裏から掘る
   const front = controls.filter((v) => covered(v.x, v.y));
@@ -584,7 +627,7 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
     }
     if (seat.kind === 'tele') for (let i = 0; i < 6; i++) hole((i - 2.5) * 10.8, bridge + (i % 2 ? -5 : 3) * MM - 6 * MM, 1.7);
     if (seat.kind === 'slots') for (const side of [-1, 1]) add('bridge', roundRect(side * 26 * MM, bridge - 23 * MM, 55 * MM, 12 * MM, 6 * MM, Math.PI / 2 + side * 0.18), 26 * MM); // バネの入る2本の斜めの溝
-    if (seat.kind === 'vibrato') add('bridge', place(VIBRATO), 26 * MM);
+    if (seat.kind === 'vibrato') add('bridge', place(VIBRATO, MM), 26 * MM);
     for (const [x, y] of seat.posts || []) hole(x / MM, y, seat.wide || 5.5);
   }
   const socketRing = jack?.ring; // 表に付く差し込み口の穴
@@ -598,9 +641,10 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
     const inside = builder();
     hollowFrame(inside, { kind: hollow, room, level, surf, pickups, bridge, pocket, wood });
     holes.frame = inside.build();
-    if (hollow === 'trestle') { // ピックアップの穴の向こうは、胴の空洞
+    if (airy || opening) { // 穴の向こうは、胴の空洞
       const beyond = builder();
-      hollowRoom(beyond, { outlines: spots.map((v) => v.ring), room, surf, level, wood, fine: 0.0085, bridge });
+      const side = opening && within(room, [[BLOCK_RICK / 2, -1], [1, -1], [1, 1], [BLOCK_RICK / 2, 1]]); // 中央の木の右側だけが空洞
+      hollowRoom(beyond, { outlines: opening ? [opening] : spots.map((v) => v.ring), room: side || room, surf, level, wood, fine: 0.0085, bridge: opening ? null : bridge, feet: BRIDGE_FEET[hollow] });
       holes.beyond = { frame: beyond.build(), through: true };
     }
   }
@@ -829,7 +873,7 @@ function boreHole({ at, way }, poly, wood) {
   return { mask: sheet([[R, 0], [R * 0.75, 0], [R * 0.5, 0], [R * 0.25, 0], [0, 0]], [1, 1, 1, 1, 1], 0.8 * MM), walls: sheet([[R, 0], [R, 6 * MM], [R, DEEP], [R, DEEP], [0, DEEP]], [0.85, 0.6, 0.4, 0.3, 0.42], 0.1 * MM) }; // 壁は胴の面から出さない。横から見たときに縁がはみ出る
 }
 
-/** 空洞の中の木。kind = 'block'（ES-335 の中央の太い木）か 'trestle'（グレッチの2本の橋）か 'rick'（リッケンバッカーの、下の端につながる塊） */
+/** 空洞の中の木。kind = 'block'（ES-335 の中央の太い木）か 'trestle'・'ml'（グレッチの2本の橋。BRIDGE_FEET）か 'rick'（リッケンバッカーの、下の端につながる塊） */
 function hollowFrame(b, { kind, room, level, surf, pickups, bridge, pocket, wood }) {
   const block = darker(wood, 0.12);
   const put = (w, h, x, y, top, low = level, hex = block) => {
@@ -838,10 +882,11 @@ function hollowFrame(b, { kind, room, level, surf, pickups, bridge, pocket, wood
   const ys = room.map(([, y]) => y);
   const [bottom, high] = [Math.min(...ys), Math.min(Math.max(...ys), pocket.end)];
   const top = (y) => surf(0, y) - 5 * MM;
-  if (kind === 'trestle') {
-    trestle(b, { bridge, surf, level, room, wood });
+  if (BRIDGE_FEET[kind]) {
+    trestle(b, { bridge, surf, level, room, wood, feet: BRIDGE_FEET[kind] });
   } else {
-    const wide = (kind === 'rick' ? 118 : 100) * MM;
+    const xs = room.map(([x]) => x);
+    const wide = kind === 'rick' ? BLOCK_RICK : (Math.max(...xs) - Math.min(...xs) + 18 * MM) * 0.25; // ES-335 は胴の幅の4分の1（図面の比。実物は幅 411mm に約 100mm）
     // 中央の木。ピックアップの所は切り欠く
     const cuts = [...pickups].sort((a, c) => a.y - c.y).map((m) => [m.y - m.h / 2 - 2 * MM, m.y + m.h / 2 + 2 * MM]);
     let from = bottom;

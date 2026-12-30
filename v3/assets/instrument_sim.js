@@ -12,7 +12,7 @@ import { createReal } from './instrument_real.js';
 import { createPlayer, el } from './instrument_play.js';
 import { BODY_WOOD_NAMES, CURVE_NAMES, GAUGE_NAMES, POT_NAMES, TURNS_NAMES, WIRE_NAMES, windingOf, stringTypeNames, standardBodyWood, isAcoustic, toneOf, withTone } from './instrument_sound.js';
 import { NECK_KIND, NECK_KINDS, BOARD_KINDS, GLITTER, woodCuts } from './guitar_rules.js';
-import { FITS, fitOf, withFit, hasPegButton } from './guitar_choice.js';
+import { FITS, fitOf, withFit, hasPegButton, knobAt } from './guitar_choice.js';
 import { screwColorOf, withScrewColor } from './guitar_screws.js';
 import { isOil } from './guitar_paint.js';
 import { buildInstrument } from './instrument_build.js';
@@ -22,9 +22,10 @@ import { sound } from './instrument_effects.js';
 import { isOff, isStringless, takeOff, withOff } from './instrument_stage.js';
 import { xray } from './instrument_xray.js';
 import { createTurner } from './instrument_turn.js';
+import { createStrings } from './instrument_strings.js';
 import {
   INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
-  METALS, OIL_SWATCH, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
+  METALS, OIL_SWATCH, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, NECK_WOOD_NAMES, NECK_WOOD_ORDER, BOARD_WOOD_NAMES, BOARD_WOOD_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
   BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES, SHAPE_FAMILIES, familyOf, stringPairOf, versionsOf,
   instrumentColorSwatches, instrumentColorOrder, STANDARD_BRIDGES, featured,
   PEG_NAMES, PEG_BUTTON_NAMES, PEG_COLOR_NAMES, PEG_COLOR_SWATCHES, KNOB_NAMES, KNOB_ORDER, KNOB_COLOR_NAMES, KNOB_COLOR_SWATCHES, TIP_NAMES, TIP_SWATCHES, BASS_BRIDGE_NAMES, PIN_NAMES, NUT_NAMES, NECK_PLATE_NAMES, SCREW_COLOR_NAMES, SCREW_SWATCHES,
@@ -115,6 +116,7 @@ function initThree() {
   return true;
 }
 
+const hears = 'voice' in root.dataset; // 音を出してよい人か（lib/instrument_modules.php の instrument_sound_open）
 const xrayBtn = root.querySelector('[data-act="xray"]');
 let seeing = false; // 胴やピックガードを透かして、中の配線を見る
 const seesInside = () => seeing && !xrayBtn.hidden;
@@ -123,13 +125,13 @@ const player = createPlayer({ voice: root.dataset.voice, amps: root.dataset.amps
   if (!kept?.glow || kept.obj !== currentObj) return;
   kept.glow(flow);
   render();
-}, onTurn: () => { turner?.sync(); render(); } });
-let turner = null; // 3D のつまみを回す
+}, onTurn: () => { turner?.sync(); render(); }, onRing: (...note) => strings?.ring(...note) });
+let turner = null, strings = null; // 3D のつまみと切り替え、弦
 function rebuildMesh() {
-  xrayBtn.hidden = instrument === 'kb' || Boolean(steps?.on) || !windingOf(parts, instrument); // 中に電装のある楽器だけ
+  xrayBtn.hidden = !hears || instrument === 'kb' || Boolean(steps?.on) || !windingOf(parts, instrument); // 中に電装のある楽器だけ
   xrayBtn.classList.toggle('is-active', seesInside());
   xrayBtn.setAttribute('aria-pressed', String(seesInside()));
-  const silent = instrument === 'kb' || Boolean(steps?.on) || isStringless(parts, instrument); // 組み立て中と、弦の無い楽器は鳴らない
+  const silent = !hears || instrument === 'kb' || Boolean(steps?.on) || isStringless(parts, instrument); // 組み立て中と、弦の無い楽器は鳴らない
   player.set(parts, silent ? '' : instrument);
   playBtn.hidden = silent;
   if (!holder) return;
@@ -138,6 +140,7 @@ function rebuildMesh() {
   if (instrument !== 'kb') stickers.show(instrument, lefty[instrument]);
   holder.add(currentObj);
   turner ||= createTurner({ stage: stageEl, canvas: renderer.domElement, camera, object: () => currentObj, lefty: () => Boolean(lefty[instrument]), player, draw: render });
+  strings ||= createStrings({ stage: stageEl, canvas: renderer.domElement, camera, object: () => currentObj, player, draw: render });
   turner.sync();
   if (steps?.on) { // 見る所は工程が決める
     steps.dress(currentObj);
@@ -159,12 +162,12 @@ function rebuildMesh() {
 /** 今の楽器の 3D モデル。種類ごとに直前の1本を残し、同じ組み合わせなら作り直さない（切り替えを軽くする） */
 function builtObject() {
   const making = Boolean(steps?.on);
-  const bareWood = making ? steps.wood() : undefined;
-  const key = JSON.stringify([{ ...currentCombo(), [`${instrument}Tone`]: 0 }, making, bareWood, seesInside()]); // 左利きは組み合わせに含まれる。音だけの項目では作り直さない
+  const { color: bareWood, grain: bareGrain } = making ? steps.wood() : {};
+  const key = JSON.stringify([{ ...currentCombo(), [`${instrument}Tone`]: 0 }, making, bareWood, bareGrain, seesInside()]); // 左利きは組み合わせに含まれる。音だけの項目では作り直さない
   const kept = built.get(instrument);
   if (kept?.key === key) return kept.obj;
   if (kept) Items.disposeItem(kept.obj);
-  const obj = buildInstrument(instrument, { ...parts, lefty: lefty[instrument], real: true, screws: true, making: making || seesInside(), flow: seesInside(), bareWood }, 3);
+  const obj = buildInstrument(instrument, { ...parts, lefty: lefty[instrument], real: true, screws: true, making: making || seesInside(), flow: seesInside(), bareWood, bareGrain }, 3);
   realLook.dress(obj);
   const glow = seesInside() ? xray(obj, instrument, parts) : null;
   if (!making && !glow && instrument !== 'kb') takeOff(obj, instrument, parts);
@@ -505,6 +508,7 @@ function setParts(changes, user = true) {
       if (!touched.has(pre + name)) next[pre + name] = value;
     }
   }
+  for (const pre of ['gt', 'ba']) if (changes[`${pre}Knob`] !== undefined && changes[`${pre}Knobs`] === undefined) next[`${pre}Knobs`] = 0; // 全部を選び直したら、場所ごとの違いは消す
   FaceParts.settleGuard(next, parts, changes, touched);
   // 5弦に無い型（’51）から移るとピックガードが標準の型になる。色も標準のままだったなら、その型の色にする
   if (onlyStrings('ba', changes) && next.baGuard !== parts.baGuard && parts.baGuardColor === FaceParts.guardColorOf('ba', parts.baShape, parts.baGuard)) {
@@ -602,7 +606,7 @@ let favorites = favBtn ? JSON.parse(root.dataset.favorites) : [];
 let favBusy = false;
 
 /** 標準のときは保存しない項目と、その値（lib/instrument_favorite.php と同じ） */
-const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Lid', 'Peg', 'PegButton', 'PegColor', 'Knob', 'KnobColor', 'Tip', 'ScrewColor', 'Fit', 'Off', 'Tone']
+const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Lid', 'Peg', 'PegButton', 'PegColor', 'Knob', 'Knobs', 'KnobColor', 'Tip', 'ScrewColor', 'Fit', 'Off', 'Tone']
   .filter((name) => FaceParts.FIELDS[kind + name]).map((name) => [kind + name, FaceParts.FIELDS[kind + name][2]]));
 
 /** 今の楽器の組み合わせ（保存する形） */
@@ -1249,7 +1253,7 @@ const SECTIONS = [['shape', 'シェイプ'], ['body', 'ボディ'], ['neck', '�
 
 function renderSections() {
   if (!sectionsEl.querySelector('.tab')) { // ボタンは1回だけ作る（renderTabs と同じ理由）
-    sectionsEl.prepend(...SECTIONS.filter(([id]) => id !== 'sticker' || stickers).map(([id, label]) => el('button', {
+    sectionsEl.prepend(...SECTIONS.filter(([id]) => (id !== 'sticker' || stickers) && (id !== 'sound' || hears)).map(([id, label]) => el('button', {
       type: 'button',
       class: 'tab',
       'data-id': id,
@@ -1353,6 +1357,16 @@ function woodDepthGroup(title, key, kind, color, cut) {
     return thumbImg(`wood:${finish}:${color.getHexString()}`, () => drawFinish(finish, color));
   });
   group.classList.add('isim-small');
+  return group;
+}
+
+/** 木材のカード。hexes = 番号ごとの色、kindOf = 色と番号から樹種 */
+function boardThumbs(title, key, names, order, hexes, kindOf, cut, current, pick) {
+  const group = thumbGroup(title, key, names, (i) => {
+    const [finish, color] = [`wood:${kindOf(hexes[i], i)}-1-0-0-0-0-${cut}`, new THREE.Color(hexes[i])];
+    return thumbImg(`wood:${finish}:${color.getHexString()}`, () => drawFinish(finish, color));
+  }, order, current, pick);
+  group.classList.add('isim-grains');
   return group;
 }
 
@@ -1567,6 +1581,15 @@ const stepGroups = {
     group.classList.add('isim-grains');
     return group;
   },
+  /** ネックと指板の木材。木目の見本と木の名前のカードで選ぶ */
+  neckWoods: (current, pick) => [
+    boardThumbs('ネックの木材', `${instrument}Wood`, NECK_WOOD_NAMES, NECK_WOOD_ORDER, FaceParts.NECK_COLORS, (hex) => NECK_KINDS[hex] || NECK_KIND, woodCuts(parts, instrument).neck, current, pick),
+    neckGroups(instrument).neck[1],
+  ],
+  boardWoods: () => [
+    boardThumbs('指板の木材', `${instrument}Neck`, BOARD_WOOD_NAMES, BOARD_WOOD_ORDER, FaceParts.BOARD_COLORS, (hex, i) => BOARD_KINDS[i] ?? NECK_KIND, woodCuts(parts, instrument).board),
+    neckGroups(instrument).board[1],
+  ],
   grain: () => bodyGroups(instrument).grain,
   bind: () => bodyGroups(instrument).bind,
   /** 磨いたあとの加工。ラメは塗るときに混ぜるので、glitter で別に選ぶ */
@@ -1599,6 +1622,13 @@ const stepGroups = {
   plate: () => plateGroups(instrument),
   bridge: () => offGroups(['Bridge'], [...bassBridgeGroups(instrument), ...(instrument === 'gt' && parts.gtShape !== FaceParts.ACOUSTIC ? tailGroups((build) => build()).reverse() : [])]),
   knobs: () => [...knobGroups(instrument), ...tipGroups(instrument)],
+  /** n か所目のノブ。placed = もう付けた、pick(番号) = 付ける */
+  knobAt(n, count, placed, pick) {
+    const key = `${instrument}Knob`;
+    const group = thumbGroup(count > 1 ? `ノブ ${n + 1} / ${count}` : 'ノブ', key, KNOB_NAMES, (i) => optionThumb(key, i, ['knob', 0.05, 0, 0.7]), KNOB_ORDER, placed ? knobAt(parts, instrument, n) : null, pick);
+    group.classList.add('isim-small');
+    return group;
+  },
   pins: () => offGroups(['Pin'], pinGroups(instrument)),
   stickers: () => [stickerGroup()],
   strings: () => offGroups(['String']),
@@ -1616,7 +1646,7 @@ const stepGroups = {
 const packed = () => ({ instrument, section, parts, lefty: { ...lefty }, touched: [...touched], stickers: stickers ? { gt: stickers.list('gt'), ba: stickers.list('ba') } : null });
 function unpack(saved) {
   if (INSTRUMENTS.some(([id]) => id === saved.instrument)) instrument = saved.instrument;
-  if (SECTIONS.some(([id]) => id === saved.section)) section = saved.section;
+  if (SECTIONS.some(([id]) => id === saved.section) && (saved.section !== 'sound' || hears)) section = saved.section;
   parts = FaceParts.normalize(saved.parts);
   for (const kind of Object.keys(lefty)) lefty[kind] = Boolean(saved.lefty?.[kind]);
   touched.clear();
