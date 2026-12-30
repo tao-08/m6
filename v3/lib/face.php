@@ -30,7 +30,7 @@ const FACE_BIND_HEAD_CREAM_GT = [2, 5, 6, 7, 8, 11]; // 前に保存したヘッ
 const FACE_WOOD_GRAINS = [2, 3]; // ネックにも出る木目
 const FACE_BIND_HEAD_GT = [11, 12, 13, 23]; // もとからヘッドにもフチのある gtShape
 // もとのインレイがドットでない形 [形 => インレイ] と、黒いインレイの gtShape（送られた parts に項目が無いときの初期値）
-const FACE_INLAYS = ['gt' => [2 => 2, 4 => 0, 6 => 2, 11 => 0, 12 => 4, 13 => 5, 17 => 5, 18 => 5, 19 => 5, 23 => 4, 24 => 4], 'ba' => [3 => 0, 4 => 0, 5 => 0, 6 => 0, 11 => 0, 12 => 5, 13 => 5]];
+const FACE_INLAYS = ['gt' => [2 => 2, 4 => 0, 6 => 2, 11 => 0, 12 => 4, 13 => 5, 17 => 5, 18 => 5, 19 => 5, 23 => 4, 24 => 4], 'ba' => [3 => 0, 4 => 0, 5 => 0, 12 => 5, 13 => 5]];
 const FACE_INLAY_BLACK_GT = 0;
 const FACE_LID_GT = [0]; // 裏蓋（gtLid）を付け外しできる形。assets/face_parts.js の LID_GT と同じ
 // f字孔を付け外しできる形と、もとからf字孔のある形（parts に項目が無いときの初期値）。assets/face_parts.js と同じにする（tests/face.php が確かめる）

@@ -107,6 +107,7 @@ const DRAWN = { offset: 'jazzmaster', dark: 'tele', cover: 'lipstick', ring: 'hu
 const CHOSEN = { single: 'single', hum: 'hum', p90: 'p90', tron: 'tron', rail: 'rail', split: 'split', jazz: 'jazz', mm: 'mm', soap: 'soap', framed: 'split' };
 const ACTIVE = [2, 6, 10, 11]; // baShape。電池の回路を持つ（スティングレイ、TRBX）。つまみとケーブルでは高い音が減らない
 const FIVE_WAY = 11; // gtShape。レブスター。2つのピックアップを5段で切り替える。2段目はリア、4段目はフロントを、小さいコンデンサ越しにつなぐ（ヤマハの整備書の RSS20 の回路図）。thins = 段ごとの、コンデンサを通るピックアップの番号
+const TRBX = [6, 11]; // 音量のつまみが、基板のプリアンプより手前にある（ヤマハの整備書の TRBX604FM/605FM の回路図）。つまみは 500kΩ
 const LOW_POTS = [0, 1, 14, 15]; // gtShape。250kΩ のつまみ。ほかは 500kΩ
 
 const drawnKind = (r, pre) => DRAWN[r[5]] || (pre === 'ba' ? 'soap' : r[3] < r[2] * 0.3 ? 'single' : 'hum');
@@ -155,10 +156,10 @@ export function soundOf(parts, pre) {
   const frame = { ...woods, bass, scale: scale / 1000, hollow: (!bass && (HOLLOW[shape] || (p.gtFHole ? 'semi' : null))) || (bass && p.baFHole ? 'semi' : null), headless: Boolean(body.curves.headless), thick: acoustic ? 0.1 : (body.thickness || 0.049) * 920 / 1000, neckThick: NECK_THICK[pre][0] / 1000, neckWide: neck.neck.map((v) => v / u / 1000) };
   const step = bass ? (count === 5 ? 17.5 : 19) : 10.5;
   const pickups = pickupsOf(p, pre, body, body.bridge, mm), { choices, thins } = !bass && shape === FIVE_WAY && pickups.length === 2 ? { choices: [[0], [0, 1], [0, 1], [0, 1], [1]], thins: [null, 1, null, 0, null] } : { choices: choicesOf(pickups), thins: [] };
-  const tone = (name) => toneOf(p[`${pre}Tone`], name), pot = bass || LOW_POTS.includes(shape) ? 250e3 : 500e3;
+  const tone = (name) => toneOf(p[`${pre}Tone`], name), pot = (bass && !TRBX.includes(shape)) || (!bass && LOW_POTS.includes(shape)) ? 250e3 : 500e3;
   return {
     pre, bass, acoustic, scale: scale / 1000, count, woods, frame, pickups, choices, thins, start: bass ? Math.floor(choices.length / 2) : choices.length - 1, frets: neck.frets || 21,
-    active: bass && ACTIVE.includes(shape), pot,
+    active: bass && ACTIVE.includes(shape), late: bass && ACTIVE.includes(shape) && !TRBX.includes(shape), pot,
     wind: { turns: pickups.length ? TURNS[turnsOf(p[`${pre}Tone`], pickups).now] : 1, wire: WIRES[tone('Wire') - 1] }, tonePot: { value: POTS[tone('Pot')] || pot, curve: tone('Curve') ? 'B' : 'A' },
     strings: Array.from({ length: count }, (_, i) => ({ x: (i - (count - 1) / 2) * step, ...stringOf(p, pre, i, count, scale / 1000) })),
   };

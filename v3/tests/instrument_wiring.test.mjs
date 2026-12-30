@@ -56,7 +56,7 @@ test('レブスターは、切り替えからトーンのつまみを通って�
 });
 
 test('TRBX は、ピックアップもつまみも基板へつながり、小さいスイッチを通ってジャックへ', () => {
-  const { wires } = wiresFor('ba', 6), hot = wires.filter((w) => w.kind === 'hot'); // 0 音量、1 バランサー、2〜4 低音・中音・高音、5 スイッチ
+  const { wires } = wiresFor('ba', 6), hot = wires.filter((w) => w.kind === 'hot'); // 0 音量、1 低音、2 バランサー、3 中音、4 高音、5 スイッチ
   for (const part of ['pickup0', 'pickup1', 0, 1, 2, 3, 4, 5]) assert.ok(hot.some((w) => [w.from[0], w.to[0]].includes(part) && [w.from[0], w.to[0]].includes('board')), String(part));
   assert.ok(hot.some((w) => w.from.join() === '5,out' && w.to.join() === 'jack,tip'));
 });

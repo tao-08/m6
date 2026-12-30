@@ -377,11 +377,11 @@ const CABLE = 500e-12, AMP = 1e6; // ケーブル（約5m）の容量と、ア�
 export function netOf(sound, kinds, { tone = 1, volume = 1, thin = null } = {}) {
   if (thin !== null) { const k = kinds[thin]; return { ...netOf(sound, kinds.filter((_, i) => i !== thin), { tone, volume }), side: { h: k.h, r: k.r * 1000, coil: k.c * 1e-12, cut: THIN } }; }
   const n = kinds.length, mean = (key) => kinds.reduce((sum, k) => sum + k[key], 0) / n;
-  const up = taper(volume), pot = sound.active ? 1e6 : sound.pot;
+  const up = taper(volume), pot = sound.late ? 1e6 : sound.pot;
   return {
     h: mean('h') / n, r: mean('r') * 1000 / n, coil: mean('c') * 1e-12 * n, cable: sound.active ? 60e-12 : CABLE, amp: AMP,
     tone: Math.max(50, sound.tonePot.value * taper(tone, sound.tonePot.curve)), cap: sound.bass ? 47e-9 : 22e-9, // 50 = 絞り切っても残る分
-    pot, top: sound.active ? 0 : pot * (1 - up), low: sound.active ? 1e9 : Math.max(1, pot * up), after: sound.active ? up : 1, // 電池で動くベースは、すぐ後ろが楽器の中のプリアンプで、音量はその後で変える
+    pot, top: sound.late ? 0 : pot * (1 - up), low: sound.late ? 1e9 : Math.max(1, pot * up), after: sound.late ? up : 1, // スティングレイ（late）は、すぐ後ろが楽器の中のプリアンプで、音量はその後で変える
   };
 }
 

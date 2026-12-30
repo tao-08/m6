@@ -7,7 +7,7 @@
  * 出典（部品店・ピックアップの会社の図）
  *   レスポールと SG: WD Music、V とエクスプローラー: Fralin、PRS・Jackson・パシフィカ: Axekool、スティングレイ: Seymour Duncan STC-3M4（つまみの並びは公式の図）
  *   レブスター: ヤマハの整備書の配線図（RSS20 と、P-90型の RSP02T。つなぎ方は同じ）。引き上げる Focus Switch の変圧器、切り替えの 0.0033µF 2つ、RSS20 の音量の入口と真ん中に付く 330kΩ と 561（560pF）は描いていない。2つのコンデンサは音にだけ入れてある。3段切り替えの RSE20 の図は確かめていない
- *   TRBX: ヤマハの整備書の TRBX504/505 の配線図。ピックアップもつまみも基板へつなぎ、小さいスイッチを通ってジャックへ。基板の中の順番は図に無く、バランサー → 音量と見て光らせる
+ *   TRBX: ヤマハの整備書の TRBX604FM/605FM の配線図（504/505 と同じ）。ピックアップもつまみも基板へつなぎ、小さいスイッチを通ってジャックへ。基板の中は、バランサー → 音量 → スイッチ → 音を整える回路の順（回路図）。つまみの並びは総組立図
  * guess: true は、つなぎ方の図が無く、似た作りの機種から当てはめた形。
  *   BB は「音量2つとトーン」という仕様だけ確かめた
  *
@@ -25,7 +25,7 @@ const WIRING = {
     20: { pots: 'V T', guess: true }, 21: { pots: EACH }, 22: { pots: EACH }, 23: { pots: 'V V0 V1', type: 'gretsch' }, 24: { pots: 'V V0 V1', type: 'gretsch' },
   },
   ba: { // 5弦は、もとの4弦の番号で呼ばれる
-    0: { pots: 'V T' }, 1: { pots: 'V0 V1 T', mix: true, plate: true }, 2: { pots: 'V T M B' }, 6: { pots: 'V F B M T', type: 'trbx' }, 7: { pots: 'V0 V1 T', mix: true, guess: true },
+    0: { pots: 'V T' }, 1: { pots: 'V0 V1 T', mix: true, plate: true }, 2: { pots: 'V T M B' }, 6: { pots: 'V B F M T', type: 'trbx' }, 7: { pots: 'V0 V1 T', mix: true, guess: true },
     12: { pots: EACH }, 13: { pots: EACH },
   },
 };

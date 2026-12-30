@@ -47,11 +47,11 @@ export function createBoard(onFlow) {
     return [title, texts[key]];
   };
   /** 楽器か、使うピックアップが変わったとき。coils = [{ on, turns: 巻き数の割合, wire: 線の太さ mm, thin: コンデンサ越しにつながる }]、active = 電池で動く（ケーブルの前にプリアンプがあり、ボリュームはその後） */
-  function draw(coils, active) {
+  function draw(coils, active, late = active) { // late = ボリュームがプリアンプの後にある
     const xs = X.coil[coils.length - 1], used = xs.filter((_, i) => coils[i].on);
     ROADS.pickup = used.map((x) => `M${x} ${EARTH}V${HOT}`).join('') + (used.length ? `M${used[0]} ${HOT}H${X.tone}M${X.tone} ${EARTH}H${used[0]}` : '');
     const copper = (d) => svg('path', { d, fill: 'none', stroke: '#b87a3d', 'stroke-width': 5, 'stroke-linejoin': 'round' });
-    const pads = [X.tone, ...(active ? [] : [X.volume]), X.cable, X.amp, ...xs].flatMap((x) => [HOT, EARTH].map((y) => svg('circle', { cx: x, cy: y, r: 4.5, fill: '#d9dbe0' })));
+    const pads = [X.tone, ...(late ? [] : [X.volume]), X.cable, X.amp, ...xs].flatMap((x) => [HOT, EARTH].map((y) => svg('circle', { cx: x, cy: y, r: 4.5, fill: '#d9dbe0' })));
     const coilNodes = coils.flatMap((coil, i) => {
       const x = xs[i], half = 5 + 4 * coil.turns, lines = Math.max(5, Math.round(9 * coil.turns * (0.063 / coil.wire)));
       return [
@@ -68,15 +68,15 @@ export function createBoard(onFlow) {
     for (const name of FLOWS) roads[name] = svg('path', { d: ROADS[name] || '', class: 'isim-circuit__flow', opacity: 0 });
     root.replaceChildren(...[
       svg('rect', { width: 340, height: 210, rx: 12, fill: '#1e4a39' }),
-      copper(`M${xs[0]} ${HOT}H${X.amp}V${EARTH}H${xs[0]}M${X.tone} ${HOT}V${EARTH}${active ? '' : `M${X.volume} ${HOT}V${EARTH}`}`),
+      copper(`M${xs[0]} ${HOT}H${X.amp}V${EARTH}H${xs[0]}M${X.tone} ${HOT}V${EARTH}${late ? '' : `M${X.volume} ${HOT}V${EARTH}`}`),
       svg('path', { d: `M${X.cable} ${HOT}V96M${X.cable} 108V${EARTH}`, stroke: '#b87a3d', 'stroke-width': 3, 'stroke-dasharray': '4 3' }), // 部品ではなく、線の間に電気がたまる分
       svg('path', { d: `M${X.cable - 11} 97h22M${X.cable - 11} 107h22`, stroke: '#ececf0', 'stroke-width': 3 }),
       !active && svg('path', { d: `M${X.volume + 14} ${HOT}H${X.amp - 12}`, stroke: '#26262b', 'stroke-width': 11, 'stroke-linecap': 'round' }),
-      ...pads, ...coilNodes, tonePot.node, !active && volumePot.node,
+      ...pads, ...coilNodes, tonePot.node, !late && volumePot.node,
       svg('circle', { cx: X.tone, cy: 130, r: 13, fill: '#d98a2b', stroke: '#a8631a', 'stroke-width': 2 }),
       svg('rect', { x: X.amp - 21, y: 60, width: 42, height: 86, rx: 5, fill: '#26262b' }), svg('circle', { cx: X.amp, cy: 118, r: 14, fill: '#3b3b43', stroke: '#83868f', 'stroke-width': 2 }), svg('circle', { cx: X.amp, cy: 78, r: 5, fill: '#d9dbe0' }),
       ...FLOWS.map((name) => roads[name]),
-      ...label(54, 'ピックアップ', 'coil'), ...label(X.tone, 'トーン', 'tone'), ...(active ? [] : label(X.volume, 'ボリューム', 'volume')), ...label(X.cable, active ? '配線' : 'ケーブル', 'cable'), ...label(X.amp, active ? 'プリアンプ' : 'アンプ', 'amp'),
+      ...label(54, 'ピックアップ', 'coil'), ...label(X.tone, 'トーン', 'tone'), ...(late ? [] : label(X.volume, 'ボリューム', 'volume')), ...label(X.cable, active ? '配線' : 'ケーブル', 'cable'), ...label(X.amp, active ? 'プリアンプ' : 'アンプ', 'amp'),
     ].filter(Boolean));
   }
   /** 部品の値。net = instrument_voice.js の netOf が返すもの。turns = つまみの回し具合 */

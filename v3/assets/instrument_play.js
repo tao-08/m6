@@ -209,7 +209,7 @@ export function createPlayer({ voice, onFlow }) {
   /** 回路の絵。つまみを回している間も値を変える */
   const net = () => netOf(sound, sound.choices[picks].map((i) => rewind(sound.pickups[i].kind, sound.wind)), { tone, volume, thin: thin() === null ? null : sound.choices[picks].indexOf(thin()) });
   const showCircuit = () => circuit.show(net(), { tone, volume });
-  const drawCircuit = () => { circuit.draw(sound.pickups.map(({ kind: id }, i) => { const { turns, wire } = rewind(id, sound.wind); return { on: sound.choices[picks].includes(i), thin: thin() === i, turns, wire }; }), sound.active); showCircuit(); };
+  const drawCircuit = () => { circuit.draw(sound.pickups.map(({ kind: id }, i) => { const { turns, wire } = rewind(id, sound.wind); return { on: sound.choices[picks].includes(i), thin: thin() === i, turns, wire }; }), sound.active, sound.late); showCircuit(); };
   const changed = () => { cache.clear(); warm(); };
   const slider = (label, min, max, value, step, apply) => {
     const range = el('input', { type: 'range', min, max, step, value });
