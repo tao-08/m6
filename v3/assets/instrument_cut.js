@@ -21,7 +21,7 @@ const WALLS = [
   [2.97, 9.3, 0, 9.5, CLEAR], // 穴の天井
 ];
 
-/** 穴に通るポットの軸。真ちゅうで、上は2つに割れている。top = 上の面の高さ、slit = 割れ目の幅の半分。ギターに付いた PRS の写真に合わせた */
+/** 穴に通るポットの軸。銀色で、上は2つに割れている。top = 上の面の高さ、slit = 割れ目の幅の半分。割れ目はギターに付いた PRS の写真に合わせた */
 const SHAFT = { r: 2.9, top: 7.3, slit: 0.6 };
 
 /* ----- 数字（斜面を真上から見た絵） ----- */
@@ -79,6 +79,7 @@ export function cutMaterial(under, power) {
       const vec2 LEAN = vec2(${glsl(slope(base, 0, waist, bend))}, ${glsl(slope(waist, bend, top, tall))}); // 面の傾き [下, 上]
       const float ETA = 1.49;
       const vec3 UNDER = ${colour(under)};
+      const vec3 STEEL = ${colour('#c3c8d2')}; // ネジやスイッチと同じ銀色
       const vec3 LAMP = vec3(0.371, 0.557, 0.743);
       ${vec('vec4', 'WALL', WALLS.map((w) => w.slice(0, 4)))}
       ${vec('vec2', 'FACE', normals)}
@@ -151,15 +152,15 @@ export function cutMaterial(under, power) {
         return vec2(0.6 * sin(a * 24.0) + 0.16 * (grain - 0.5), 0.38 + 0.18 * cos(a * 24.0) + 0.12 * grain);
       }
 
-      // 真ちゅうの軸。n = 面の向き。穴に入る光は少ないので、下ほど暗い
-      vec3 brass(vec3 p, vec3 n, vec3 d) {
+      // 金属の軸。n = 面の向き。穴に入る光は少ないので、下ほど暗い
+      vec3 steel(vec3 p, vec3 n, vec3 d) {
         bool cap = n.z > 0.5;
         float rim = length(p.xy);
         if (cap && rim > 2.35) n = normalize(vec3(p.xy / rim * 0.8, 1.0)); // 上の角の面取り
         float glow = room(toWorld(reflect(d, n)));
-        if (cap && abs(dot(p.xy, vTurn.xy)) < ${glsl(SHAFT.slit)}) return vec3(0.16, 0.04, 0.012) * (0.6 * power + glow); // 割れ目
-        if (cap) return vec3(0.76, 0.5, 0.22) * (0.42 * power + 0.6 * glow);
-        return vec3(0.72, 0.43, 0.14) * (0.06 * power + 0.5 * glow * glow) * smoothstep(-3.0, 6.0, p.z);
+        if (cap && abs(dot(p.xy, vTurn.xy)) < ${glsl(SHAFT.slit)}) return vec3(0.05, 0.052, 0.058) * (0.6 * power + glow); // 割れ目
+        if (cap) return STEEL * (0.42 * power + 0.6 * glow);
+        return STEEL * (0.06 * power + 0.5 * glow * glow) * smoothstep(-3.0, 6.0, p.z);
       }
 
       vec3 trace(vec3 p, vec3 d, float pixel) {
@@ -194,7 +195,7 @@ export function cutMaterial(under, power) {
           if (part < 0) break;
           p += d * best;
           if (part == 102) { sum += left * UNDER * 0.8 * power; left = 0.0; break; }
-          if (part == 103) { sum += left * brass(p, vec3(0.0, 0.0, 1.0), d); left = 0.0; break; }
+          if (part == 103) { sum += left * steel(p, vec3(0.0, 0.0, 1.0), d); left = 0.0; break; }
           if (part < 100) {
             vec2 m = FACE[part];
             n = vec3(normalize(p.xy + 1e-6) * m.x, m.y); // 樹脂の側を向く
@@ -210,7 +211,7 @@ export function cutMaterial(under, power) {
               left *= 1.0 - r.y;
               vec3 bent = normalize(n + vec3(-n.y, n.x, 0.0) * r.x);
               if (dot(bent, d) < -0.02) n = bent;
-              if (filled && dot(refract(d, n, ETA), n) != 0.0) { sum += left * brass(p, n, d); left = 0.0; break; }
+              if (filled && dot(refract(d, n, ETA), n) != 0.0) { sum += left * steel(p, n, d); left = 0.0; break; }
             }
             if (dot(n, d) > 0.0) n = -n;
             vec3 on = refract(d, n, resin ? ETA : 1.0 / ETA);
