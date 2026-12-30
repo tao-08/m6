@@ -9,7 +9,7 @@ const stub = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => stub())
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: stub }) };
 const { createGuitar, createBass } = await import('../assets/face_items.js');
 const { slice } = await import('../assets/instrument_stage.js');
-const { boreOf, stringsOf, buttonsOf } = await import('../assets/instrument_fx_tune.js');
+const { boreOf, stringsOf, buttonsOf, spindlesOf } = await import('../assets/instrument_fx_tune.js');
 const { sounds } = await import('../assets/instrument_fx_bench.js');
 
 for (const [pre, create, wanted] of [['gt', createGuitar, [6]], ['ba', createBass, [4, 5]]]) {
@@ -26,9 +26,12 @@ for (const [pre, create, wanted] of [['gt', createGuitar, [6]], ['ba', createBas
     if (!pegs.index.count) continue; // ヘッドの無い形
     const buttons = buttonsOf(pegs, strings.map(({ path }) => path.at(-1)));
     assert.equal(buttons && new Set(buttons.map(({ faces }) => faces[0])).size, strings.length, `${pre}${shape}: つまみが弦と1つずつ対にならない`);
+    const spindles = spindlesOf(pegs, strings.map(({ path }) => path.at(-1)), 1 / 920);
+    assert.equal(spindles && new Set(spindles.map(({ faces }) => faces[0])).size, strings.length, `${pre}${shape}: 弦を巻く軸が弦と1つずつ対にならない`);
+    assert.ok(!spindles.some(({ faces }) => buttons.some((button) => button.faces.includes(faces[0]))), `${pre}${shape}: つまみを軸と取り違えた`);
   }
 }
-console.log('  ok   弦張り: どの形も弦の本数が合い、つまみが1つずつ対になり、差し込み口が見つかる');
+console.log('  ok   弦張り: どの形も弦の本数が合い、つまみと軸が1つずつ対になり、差し込み口が見つかる');
 
 const RATE = 48000;
 let wave;

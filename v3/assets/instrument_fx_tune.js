@@ -6,16 +6,20 @@
 import * as THREE from './toon/vendor/three.module.js';
 import { WHOLE, camera, clamp, clusters, cord, cues, during, group, lerp, mesh, paint, picker, smooth, sounds, steel, turned } from './instrument_fx_bench.js';
 
-const FIRST = 640; // 1本目を通して巻く
-const NEXT = 235; // 次の1本へ移るまで
+const FIRST = 780; // 1本目を通して巻く
+const NEXT = 330; // 次の1本へ移るまで
 const PLUG = 360; // シールドの片方を挿す
 const TUNE = 205; // 1本を合わせる
 const SNIP = 125; // 1本を切る
 const FALL = 480; // 切った余りが落ちる
 const STRUM = 200; // 弦を横切る
 const STAMP = 260; // 「完成」が出るまで
-const HOLD = 1500; // 「完成」を見せる
-const THROUGH = 0.36; // 1本の中で、通し終わる割合
+const HOLD = 1200; // 「完成」を見せる
+const THROUGH = 0.3; // 1本の中で、通し終わる割合
+const FULL = Math.PI * 2;
+// 巻く間に回る回数 [つまみとワインダー, 弦を巻く軸]。実物は軸1回につき十数回だが、1コマに大きく回すと止まって見えるので減らす。ちょうどの回数で終わり、元の向きに戻る
+const SPINS = [[3, 2], [2, 1]];
+const LAST = [1.9, 0.5]; // そのうち、合わせるときに回す分（ラジアン）
 const NOTES = { // 太い弦から。[名前, Hz]
   6: [['E', 82.41], ['A', 110], ['D', 146.83], ['G', 196], ['B', 246.94], ['E', 329.63]],
   5: [['B', 30.87], ['E', 41.2], ['A', 55], ['D', 73.42], ['G', 98]],
@@ -103,6 +107,27 @@ export function buttonsOf(geometry, posts) {
     });
   }
   return found.every(Boolean) ? found : null;
+}
+
+/** 弦を巻く軸を、弦ごとに見つける。返すのは [{ center, faces }]（軸・溝の壁・巻いた弦。座金とナットは回らないので入れない）と、軸の向き axis */
+export function spindlesOf(geometry, posts, MM) {
+  const parts = clusters(geometry);
+  const wide = ({ size }) => Math.max(size.x, size.y);
+  const flat = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const found = posts.map((post) => {
+    const near = parts.filter((p) => p.size.z > 5 * MM && wide(p) < 16 * MM && p.box.min.z < post.z && p.box.max.z > post.z - MM && flat(p.center, post) < 8 * MM);
+    if (!near.length) return null;
+    const core = near.reduce((a, b) => (flat(b.center, post) < flat(a.center, post) ? b : a));
+    const along = parts.filter((p) => p === core || wide(p) < wide(core) * 1.45 && p.box.min.z > core.box.min.z + 0.3 * MM && flat(p.center, core.center) < 3 * MM);
+    return { center: core.center, faces: along.flatMap(({ faces }) => faces) };
+  });
+  if (!found.every(Boolean)) return null;
+  // 角度の付いたヘッドでは、軸も傾く。軸の並ぶ面の傾きから求める
+  const mean = (key) => found.reduce((sum, { center }) => sum + center[key], 0) / found.length;
+  const [y, z] = [mean('y'), mean('z')];
+  const slope = found.reduce((sum, { center }) => sum + (center.y - y) * (center.z - z), 0) / found.reduce((sum, { center }) => sum + (center.y - y) ** 2, 0);
+  found.axis = new THREE.Vector3(0, -slope, 1).normalize();
+  return found;
 }
 
 /** ヘッドの先の、一番高い所の横の位置 */
@@ -283,19 +308,20 @@ export default {
     const posts = strings.map(({ path }) => path.at(-1));
     const pegPart = fx.part('peg');
     const buttons = pegPart ? buttonsOf(pegPart.geometry, posts) : null;
+    const spindles = buttons && spindlesOf(pegPart.geometry, posts, MM);
     let pegCutter = null;
     if (buttons) {
       const pegs = fx.pieces('peg');
       pegCutter = picker(pegPart.geometry, pegs[0].mesh.material, fx.props);
-      const taken = new Set(buttons.flatMap(({ faces }) => faces));
+      const turning = [...buttons, ...(spindles || [])];
+      const taken = new Set(turning.flatMap(({ faces }) => faces));
       pegCutter.pick(Array.from({ length: pegPart.geometry.index.count / 3 }, (_, i) => i).filter((i) => !taken.has(i)));
-      for (const one of buttons) {
-        const spin = group(fx.props);
-        spin.position.copy(one.center);
-        const inner = group(spin);
+      for (const one of turning) { // 中心を軸に回せるようにする
+        one.spin = group(fx.props);
+        one.spin.position.copy(one.center);
+        const inner = group(one.spin);
         inner.position.copy(one.center).negate();
         inner.add(pegCutter.pick(one.faces));
-        one.spin = spin;
       }
       for (const { mesh: piece } of pegs) piece.visible = false;
     }
@@ -359,12 +385,13 @@ export default {
 
     // 見る所: ヘッド → ジャック → ヘッドとチューナー → ブリッジのあたり → 全体
     const near = { dx: 0, y: tip - 0.01, w: 0.24, h: (headTop - nutY) * 1.05 + 0.1, yaw: 0.42, pitch: 0.16 };
+    const closeTo = (i) => ({ ...near, dx: buttons ? buttons[i].center.x * 0.45 : 0, y: posts[i].y, w: 0.21, h: Math.min(near.h, 0.19) }); // 巻いている軸のそば
     const [from, to] = [left - 0.01, seat.x + 104 * MM];
     const bench = bore ? { dx: (from + to) / 2, y: tip, w: to - from, h: near.h, yaw: 0.1, pitch: 0.1 } : { ...near, y: tip + 0.022, yaw: 0.04, pitch: 0.05 };
     const strum = { dx: 0, y: lerp(strings[0].saddle.y, nutY, 0.13), w: 0.24, h: 0.34, yaw: 0.3, pitch: 0.14 };
     const hole = bore && { dx: bore.at.x + bore.way.x * 0.03, y: bore.at.y + bore.way.y * 0.03, w: 0.26, h: 0.26, yaw: 0.2 + 0.6 * Math.max(0, bore.way.x), pitch: 0.12 + 0.5 * Math.min(0, bore.way.y) * (1 - Math.abs(bore.way.z)) };
     const shot = camera(fx, [
-      [0, near], [strung - 40, { ...near, yaw: 0.25 }],
+      [0, closeTo(0)], ...starts.slice(1).map((at, i) => [at + (i ? 0 : -60), closeTo(i ? i + 1 : 0)]), [strung - 60, closeTo(count - 1)],
       ...(bore ? [[strung + 280, hole], [pluggedAt + 60, hole], [readyAt - 60, bench]] : [[readyAt, bench]]),
       [cut, bench], [strumAt - 60, strum], [strumAt + 360, strum], [stampAt, WHOLE], [length, WHOLE],
     ]);
@@ -381,8 +408,14 @@ export default {
     });
     const longs = strings.map(({ path }) => path.slice(1).reduce((sum, p, n) => sum + p.distanceTo(path[n]), 0));
     const TAIL = 95 * MM;
-    const turnsOf = (i) => (i ? 2 : 3) * Math.PI * 2; // 軸に巻く角度。余りが上を向いて終わるように、ちょうどの回数
-    const angleOf = (i) => turnsOf(i) * 2.2; // その間につまみが回る角度
+    const wayOf = (i) => (buttons ? Math.sign(posts[i].x - buttons[i].center.x) : 0); // 軸の回る向き
+    /** つまみと軸を回す。k = 巻き終わりまで（0〜1）、fine = 合わせ終わりまで（0〜1）。返すのは [つまみの角度, 軸の角度] */
+    const turnTo = (i, k, fine) => {
+      const [knob, post] = SPINS[i ? 1 : 0].map((turns, n) => k * (turns * FULL - LAST[n]) + fine * LAST[n]);
+      if (buttons) buttons[i].spin.quaternion.setFromAxisAngle(buttons[i].axis, knob);
+      if (spindles) spindles[i].spin.quaternion.setFromAxisAngle(spindles.axis, -post * wayOf(i));
+      return [knob, post * wayOf(i)];
+    };
     /** 張る前の弦。shown = 見えている長さの割合、slack = たるみ、turn = 軸に巻いた角度、tail = 余りの長さ */
     const drape = (i, shown, slack, turn, tail) => {
       const total = longs[i] + tail;
@@ -426,7 +459,7 @@ export default {
       const list = points.slice(0, 14);
       list.forEach((p, n) => {
         const s = TAIL * n / 13;
-        const a = Math.PI / 2 - lean + fall * (i % 2 ? 2.2 : -2.2);
+        const a = Math.PI / 2 + LAST[1] * wayOf(i) * (1 - smooth(during(t, tuneAt(i), TUNE * 0.7))) - lean + fall * (i % 2 ? 2.2 : -2.2);
         p.set(x + Math.cos(a) * s + fall * (i % 2 ? -16 : 16) * MM, y + Math.sin(a) * s - fall * fall * 300 * MM, z + s * s * 3.5 + s * 0.15 + fall * 45 * MM);
       });
       tails[i].draw(list, strings[i].radius);
@@ -465,24 +498,21 @@ export default {
           wire.mesh.visible = k > 0 && !real[i].visible;
           if (k > 0 && !tight) {
             const wind = clamp((k - THROUGH) / (1 - THROUGH));
-            drape(i, smooth(k / THROUGH), k < THROUGH ? 0.55 : 1 - smooth(wind), buttons ? smooth(wind) * turnsOf(i) * Math.sign(posts[i].x - buttons[i].center.x) : 0, TAIL);
+            const [knob, post] = turnTo(i, wind, 0);
+            drape(i, smooth(k / THROUGH), k < THROUGH ? 0.55 : 1 - smooth(wind), post, TAIL);
             if (buttons && wind > 0) {
-              const { center, axis, spin } = buttons[i];
-              const a = wind * angleOf(i);
-              spin.rotation.set(0, 0, 0);
-              spin.rotateOnAxis(axis, a);
+              const { center, axis } = buttons[i];
               crank.visible = true;
               crank.quaternion.setFromUnitVectors(back, axis);
-              crank.rotateZ(a);
-              crank.position.copy(center).addScaledVector(axis, ((1 - smooth(wind * 7)) * 30 + smooth((wind - 0.86) * 7) * 30) * MM);
+              crank.rotateZ(knob);
+              crank.position.copy(center).addScaledVector(axis, ((1 - smooth(wind * 9)) * 30 + smooth((wind - 0.9) * 10) * 30) * MM);
             }
           } else if (tight && wobble >= 0.04) shake(i, wobble * MM, t);
           const fall = clamp((t - cutAt(i)) / FALL);
           tails[i].mesh.visible = tight && fall < 1;
           if (tails[i].mesh.visible) tailOf(i, t, fall);
           // 合わせる
-          const q = during(t, tuneAt(i), TUNE * 0.7);
-          if (buttons && q > 0) { buttons[i].spin.rotation.set(0, 0, 0); buttons[i].spin.rotateOnAxis(buttons[i].axis, angleOf(i) + smooth(q) * 1.9); }
+          if (tight) turnTo(i, 1, smooth(during(t, tuneAt(i), TUNE * 0.7)));
         });
         // シールド。強く加速して刺さる
         const thrust = (at) => during(t, at - PLUG, PLUG) ** 2.4;
