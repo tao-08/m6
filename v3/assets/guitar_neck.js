@@ -22,7 +22,7 @@ export function chosenNeckColor(p, pre) {
  * ネックとヘッドの裏を通る、2本の濃い木の筋（貼り合わせのネック）。ネックは roundNeck の断面に沿わせる
  * from = 下の端の高さ、rear = ヘッドの裏の高さ、at = 中央からの幅、square = 断面の角ばり、outline = ヘッドの輪郭、finish = 質感
  */
-export function neckLines(b, { wide, high, rear, top, from, square, outline: head, at, finish }) {
+export function neckLines(b, { wide, high, deep, rear, top, from, square, outline: head, at, finish }) {
   const half = 0.0026;
   const sides = 12;
   const surface = (x, y) => { // roundNeck の裏の面。同じ分け方の折れ線
@@ -31,9 +31,9 @@ export function neckLines(b, { wide, high, rear, top, from, square, outline: hea
     const point = (i) => { const a = (i / sides) * PI; return [Math.cos(a) ** lerp(0.8, 0.02, q), i ? Math.sin(a) ** lerp(0.6, 0.02, q) : 0]; };
     for (let i = 1; i <= sides / 2; i++) {
       const [[c0, d0], [c1, d1]] = [point(i - 1), i === sides / 2 ? [0, 1] : point(i)];
-      if (c >= c1) return high - HEAD_BACK * lerp(d1, d0, (c - c1) / (c0 - c1 || 1));
+      if (c >= c1) return high - deep(y) * lerp(d1, d0, (c - c1) / (c0 - c1 || 1));
     }
-    return high - HEAD_BACK;
+    return high - deep(y);
   };
   const list = [];
   const strip = (grid) => { // 裏向きの面
@@ -146,7 +146,10 @@ export function fretWire(wide, detail) {
  * 楽器店や調整の案内が弾きやすいとすすめる範囲の中ほど: エレキ 1.5〜2.0・1.2〜1.6、ベース 2.0〜2.5・1.5〜2.0、アコギ 2.3〜2.5・1.6〜2.0。ナットの所は推測
  */
 export const ACTIONS = { electric: [1.8, 1.4, 0.6, 0.4], bass: [2.3, 1.8, 0.6, 0.5], acoustic: [2.4, 1.9, 0.6, 0.4] };
-export const NECK_SINK = 0.002; // 寄って見るとき、ネック・ヘッド・弦を胴へ沈める量
+/** 寄って見るとき、ネック・ヘッド・弦を胴へ沈める量。フェンダーとミュージックマンは、指板の面が胴から BOARD_RISE になるまで沈める（厚み 25.4mm のネックを、深さ 15.9mm の溝へ入れた高さ） */
+export const NECK_SINK = 0.002;
+export const BOARD_RISE = 9.5; // mm
+export const DEEP_POCKET = { gt: [0, 1, 3, 14, 15], ba: [0, 1, 2, 8, 9, 10] };
 export const SADDLE_TOP = 0.023; // ブリッジの駒の上（下の detailedBridge の高さ）
 export const SADDLE_MIN = 0.019; // これより下げると駒が胴に埋まる
 /** 弦の太さ。一番太い弦を1として、細いほうへ */

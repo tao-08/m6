@@ -145,8 +145,11 @@ export const HEAD_FACE = 0.0035; // ボルトオンのヘッドの表の面の�
 export const HEAD_EASE = 0.026; // ボルトオンのネックの裏が、ナットの手前で後ろへ下がり始める長さ
 export const HEAD_RISE = 0.024; // ナットの先で、ヘッドの平らな面になるまでの長さの上限
 export const HEAD_BACK = 0.0274; // ネックスルーとセットネックの、指板の下の木の厚み。ヘッドの裏もこの高さ
+/** ネックの太さ（指板を含む、mm）。[1フレット, 12フレット]。フェンダー・ギブソン・PRS・ミュージックマンの公表値や実測の中ほど */
+export const NECK_THICK = { gt: [20.8, 23], ba: [21.2, 23.8] };
+export const LP_BOARD_DEEP = 0.005; // レスポールの指板の、横から見える厚み
 export const HEEL_DEEP = 0.0264; // ボルトオンのネックは、胴に差し込む所が厚く、ヘッドへ向かって薄くなる
-export const SHAFT_DEEP = 0.0184; // 指板の下の木の厚み
+export const SHAFT_DEEP = 0.0184; // 指板の下の木の厚み（実物の寸法が無い形）
 export const HEEL_FLARE = 0.09; // 差し込む所から薄くなりきるまでの長さ
 export const HEEL_SIDES = 24; // ふたのあるヒールと、そこにつながるネックの断面の分け方
 export const HEEL_EDGE = 0.45; // ヒールの脇は、プレートが乗るように縁の丸みを小さくする

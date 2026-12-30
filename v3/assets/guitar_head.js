@@ -6,7 +6,7 @@ import { BIND_FINISHES } from './guitar_binding.js';
 import { HEAD_LOGOS } from './guitar_head_data.js';
 import { roundNeck } from './guitar_neck.js';
 import { burstMix, METALS } from './guitar_paint.js';
-import { BOARD_DEEP, GRAIN_MESH, HEAD_FACE, HEAD_THICK, HEAD_BIND, HEAD_RISE, HEAD_EASE, SHAFT_DEEP } from './guitar_rules.js';
+import { BOARD_DEEP, GRAIN_MESH, HEAD_FACE, HEAD_THICK, HEAD_BIND, HEAD_RISE, HEAD_EASE } from './guitar_rules.js';
 import { slotScrew, bridgeTools } from './guitar_screws.js';
 import { curveShape } from './guitar_shapes.js';
 import { drawTuners } from './instrument_hardware.js';
@@ -148,7 +148,7 @@ export function curveHead(b, c, { top, front, width, face, color, edgeColor, pai
   if (thin) {
     solid(join.plate(sy), HEAD_THICK - 0.006, front + HEAD_FACE + 0.003 - HEAD_THICK, plain, { finish });
     if (face) veneer(join.plate(sy), sy, front + HEAD_FACE - 0.0009);
-    const [wood, rear, nose] = neckToHead({ join, top, front, wide: neck.wide });
+    const [wood, rear, nose] = neckToHead({ join, top, front, wide: neck.wide, shaft: neck.shaft });
     b.add(wood, neck.color, { finish: neck.finish });
     b.add(rear, plain, { finish: finish || 'wood' });
     b.add(nose, face ? face.edge : plain, { finish: (face ? face.finish : finish) || 'wood' });
@@ -338,7 +338,7 @@ export function headJoin(poly) {
  * ボルトオンのネックからヘッドへのつなぎ。丸い断面から角のある平らな断面へ変えながら、裏は S 字に、
  * 表はナットの先からえぐるように、一段後ろへ下げる。[ナットまで（木の色）, その先（ヘッドの色）] を返す
  */
-function neckToHead({ join, top, front, wide }) {
+function neckToHead({ join, top, front, wide, shaft }) {
   const high = front + 0.015 - BOARD_DEEP; // ネックの木の上の面
   const rear = front + HEAD_FACE - HEAD_THICK;
   const HALF = 6;
@@ -353,7 +353,7 @@ function neckToHead({ join, top, front, wide }) {
     const mid = (left + right) / 2;
     const half = (right - left) / 2;
     const face = y <= 0 ? high : join.face(y, front);
-    const deep = lerp(SHAFT_DEEP, high - rear, q);
+    const deep = lerp(shaft(top + Math.min(0, y)), high - rear, q);
     const low = high - deep;
     const lip = Math.max(0, y / join.flat) ** 0.5; // 表の縁の面取り。ナットの所では無い
     const soft = [Math.min(1, lip) * 0.002, Math.min(1, lip) * 0.003];

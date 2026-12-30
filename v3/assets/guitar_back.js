@@ -4,7 +4,7 @@ import { PI, lerp, darker, box, V, outline, sphere } from './face_shapes.js';
 import { heelOf, neckPlate } from './guitar_body.js';
 import { topFace, spans, roundPlate } from './guitar_geometry.js';
 import { DARK } from './guitar_paint.js';
-import { HEEL_SIDES, HEAD_BACK, SPRINGS, BOLT_ON, BACK_LAYER } from './guitar_rules.js';
+import { HEEL_SIDES, SPRINGS, BOLT_ON, BACK_LAYER } from './guitar_rules.js';
 import { curveShape } from './guitar_shapes.js';
 import { springBay, drawSprings } from './guitar_springs.js';
 import { strapButton } from './guitar_strap.js';
@@ -13,7 +13,7 @@ import { strapButton } from './guitar_strap.js';
  * 箱物の深いヒール。胴の上の縁から先の丸い舌の形で立ち、ネックの裏へ反り上がってつながる。裏には同じ形のふたを貼る
  * cap = ふたの [半分の幅, 長さ]、joint = 胴の上の縁の高さ、high = ネックの木の上の面
  */
-export function cappedHeel(b, { wide, joint, high, rim, cap: [least, long], color, finish, capColor, detail }) {
+export function cappedHeel(b, { wide, joint, high, deep, rim, cap: [least, long], color, finish, capColor, detail }) {
   const fine = detail > 2;
   const [around, rise] = fine ? [HEEL_SIDES, 16] : [12, 6];
   const half = Math.max(least, wide(joint) / 2 - 0.0005);
@@ -31,7 +31,7 @@ export function cappedHeel(b, { wide, joint, high, rim, cap: [least, long], colo
     const c = Math.cos(a);
     const [x0, y0] = tongue(0, i, around);
     const x1 = Math.sign(c) * Math.abs(c) ** 0.8 / 2;
-    const z1 = high - HEAD_BACK * (i % around ? Math.sin(a) : 0) ** 0.6;
+    const z1 = high - deep(end) * (i % around ? Math.sin(a) : 0) ** 0.6;
     return Array.from({ length: rise + 1 }, (_, k) => {
       const t = (k / rise) * PI / 2;
       const y = lerp(y0, end, 1 - Math.cos(t));

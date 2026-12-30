@@ -106,9 +106,8 @@ export function drawBassPickup(b, p, { kind, x, y, pair, w = BASS_PICKUP_SIZES[k
   const screw = (px, py, turn, z = 0.0188) => { if (p.screws && detail > 1) slotScrew(b, px, py, front + z, 0.0022, metal, turn, 10); };
   /** ネジで留める丸い耳 */
   const ear = (px, py, turn) => {
-    moats?.push({ x: px, y: py, w: 0.0104, h: 0.0104, r: 0.0051, gap: 0.0007 });
     const z = !p.real ? 0.018 : overGuard(px, py) ? 0.0126 : 0.004; // 耳はカバーの上ではなく、板か胴のすぐ上
-    b.add(circle(0.0052, px, py, front + z, 12), hex);
+    earTab(b, 0.0052, px, py, front, front + z, hex);
     screw(px, py, turn, z + 0.0008);
   };
   if (kind === 'split') { // 左右にずれた2つ。低い弦の側がネック寄り。磁石は弦ごとに2つ
@@ -281,6 +280,11 @@ export function moat(b, { x, y, w, h, r, gap = 0, turn = 0, fill, inset = 0.0006
   b.add(g, DEEP, { finish: 'matte' });
 }
 /** 立ち上がった壁と、縁を落とした天面だけの板。底の面は作らない。z0 = 下の端、z1 = 天面。top = false なら壁だけ */
+/** ベースのピックアップを留める丸い耳。寄って見るとき（b.near）は、胴から立ち上がる側面も付ける。z = 上の面 */
+export function earTab(b, r, x, y, front, z, hex, seg = 12) {
+  b.add(circle(r, x, y, z, seg), hex);
+  if (b.near) b.add(new THREE.CylinderGeometry(r, r, z - front, seg + 4, 1, true).rotateX(PI / 2).translate(x, y, (z + front) / 2), hex, { finish: 'plastic' });
+}
 export function lid(b, w, h, r, x, y, z0, z1, hex, { bevel = 0.0004, top = true, fine = 6 } = {}) {
   const position = [];
   const normal = [];
