@@ -330,7 +330,7 @@ export default {
           if (k > 0 && !tight) {
             const wind = clamp((k - THROUGH) / (WOUND - THROUGH));
             const turns = turnsOf(i);
-            drape(i, smooth(k / THROUGH), k < THROUGH ? 0.55 : 1 - smooth(wind) || 0, smooth(wind) * turns * Math.sign(posts[i].x - (buttons?.[i].center.x ?? -1)), TAIL);
+            drape(i, smooth(k / THROUGH), k < THROUGH ? 0.55 : 1 - smooth(wind) || 0, buttons ? smooth(wind) * turns * Math.sign(posts[i].x - buttons[i].center.x) : 0, TAIL);
             if (buttons && wind > 0) {
               const { center, axis, spin } = buttons[i];
               const a = wind * angleOf(i);

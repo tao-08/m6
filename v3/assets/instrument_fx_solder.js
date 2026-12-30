@@ -36,6 +36,16 @@ function puff() {
   return image;
 }
 
+/** 穴のふたの形から、(x, y) を囲む丸が穴の中に収まるかを答える関数を作る。木の下に隠れた端子を除くため */
+export function opening(masks) {
+  const faces = masks.flatMap(({ index, attributes: { position } }) => Array.from({ length: index.count / 3 }, (_, f) => [0, 1, 2].map((n) => index.getX(f * 3 + n)).map((i) => [position.getX(i), position.getY(i)])));
+  const within = (x, y) => faces.some((face) => {
+    const signs = face.map(([ax, ay], n) => { const [bx, by] = face[(n + 1) % 3]; return (bx - ax) * (y - ay) - (by - ay) * (x - ax); });
+    return signs.every((v) => v >= 0) || signs.every((v) => v <= 0);
+  });
+  return ({ x, y }, r) => [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dy]) => within(x + dx, y + dy));
+}
+
 export default {
   id: 'solder',
   play(fx) {
@@ -47,12 +57,14 @@ export default {
     const [left, right] = [-1, 1].map((s) => fx.project([center.x + s * 0.02, center.y, center.z])[0]);
     const front = right > left === fx.props.scale.x > 0;
     const out = front ? 1 : -1;
-    // 端子とポットの缶の上の、丸いはんだ。見えている側のものだけ
+    const inside = fx.props.parent.children[0].userData.inside ?? {};
+    const open = opening((front ? ['route', 'hollow'] : ['rear']).map((name) => inside[name]?.mask).filter(Boolean));
+    // 端子とポットの缶の上の、丸いはんだ。見えている側で、穴から見えるものだけ
     const [round, least, most] = front ? [80, 2.9, 3.9] : [100, 5, 7]; // guitar_inside.js の pot() の丸（面の数と、mm の大きさ）
     const blobs = clusters(pots.geometry).filter(({ faces, size: { x, y } }) => {
       const [slim, wide] = [Math.min(x, y) / MM, Math.max(x, y) / MM];
       return faces.length === round && slim > least && wide < most;
-    }).map((blob) => ({ at: blob.center.clone().setZ(front ? blob.box.max.z : blob.box.min.z), r: Math.max(blob.size.x, blob.size.y) / 2 }));
+    }).filter(({ center: at, size }) => open(at, size.x / 2)).map((blob) => ({ at: blob.center.clone().setZ(front ? blob.box.max.z : blob.box.min.z), r: Math.max(blob.size.x, blob.size.y) / 2 }));
     if (!blobs.length) return null;
     // 離れた所を3つまで選ぶ
     const picked = [blobs.reduce((a, b) => (b.at.y > a.at.y ? b : a))];
