@@ -26,7 +26,7 @@ $title = $workshop ? '楽器工房' : '楽器シミュレーター';
 render_header($title, 'tools');
 ?>
 <link rel="stylesheet" href="<?= asset_url('assets/instrument_sim.css') ?>">
-<script type="importmap"><?= instrument_import_map(['instrument_build', 'instrument_real', 'instrument_oil', 'instrument_knob', 'instrument_cut', 'instrument_surface', 'instrument_stickers', 'instrument_play', 'instrument_circuit', 'instrument_amp_view', 'instrument_amp_2203', 'instrument_amp_dsl', 'instrument_amp_3d', 'instrument_sound', 'instrument_voice', 'instrument_amp', 'instrument_stage', 'instrument_xray', 'instrument_making', 'instrument_steps', 'instrument_effects',
+<script type="importmap"><?= instrument_import_map(['instrument_build', 'instrument_real', 'instrument_oil', 'instrument_knob', 'instrument_cut', 'instrument_surface', 'instrument_stickers', 'instrument_play', 'instrument_turn', 'instrument_circuit', 'instrument_amp_view', 'instrument_amp_2203', 'instrument_amp_dsl', 'instrument_amp_3d', 'instrument_sound', 'instrument_voice', 'instrument_amp', 'instrument_stage', 'instrument_xray', 'instrument_making', 'instrument_steps', 'instrument_effects',
     ...array_map(static fn (string $path): string => basename($path, '.js'), glob(__DIR__ . '/assets/instrument_fx_*.js'))]) ?></script>
 
 <?php if (!$workshop): ?>

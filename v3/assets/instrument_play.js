@@ -6,7 +6,7 @@
  * ===================================================================== */
 import { soundOf } from './instrument_sound.js';
 import { AMPS, backOf, knobsAt } from './instrument_amp.js';
-import { netOf, rewind } from './instrument_voice.js';
+import { handsOf, netOf, restOf, rewind } from './instrument_voice.js';
 import { createBoard } from './instrument_circuit.js';
 import { createAmpView, hasSolid } from './instrument_amp_view.js';
 
@@ -38,11 +38,21 @@ export const el = (tag, attrs = {}, ...children) => {
   return node;
 };
 
-/** voice = instrument_voice.js の URL、amps = instrument_amp.js の URL、onFlow = 鳴っている間の電流（instrument_xray.js の光らせる関数に渡す） */
-export function createPlayer({ voice, amps, onFlow }) {
+/** つまみの名前。鳴り方が変わらないつまみは null */
+function labelOf(sound, name, on) {
+  if (sound.eq) return { V: 'ボリューム', B: '低音', F: 'バランス', M: '中音', T: on ? '高音' : 'トーン' }[name];
+  const own = sound.knobs.includes('V0'), [kind, n] = name;
+  if (kind === 'B' || kind === 'M') return null; // スティングレイ。回路の値がわからない
+  if (kind === 'F') return 'ブレンド';
+  const text = kind === 'V' ? 'ボリューム' : 'トーン';
+  if (n === undefined) return own && kind === 'V' ? '全体のボリューム' : text;
+  return `${n === '0' ? 'フロント' : own ? 'リア' : 'センターとリア'}の${text}`;
+}
+/** onTurn = つまみの位置が変わったとき（3D のつまみの絵を合わせる）、voice = instrument_voice.js の URL、amps = instrument_amp.js の URL、onFlow = 鳴っている間の電流（instrument_xray.js の光らせる関数に渡す） */
+export function createPlayer({ voice, amps, onFlow, onTurn }) {
   let sound = null, specKey = '';
-  let picks = 0, tone = 1, volume = 1, at = null, force = 1;
-  const eq = { on: true, low: 0.5, mid: 0.5, high: 0.5 }; // TRBX の、アクティブとパッシブのスイッチと、低音・中音・高音
+  let picks = 0, at = null, force = 1;
+  let turns = {}, on = true; // 楽器のつまみの位置（sound.knobs の役目ごと）と、TRBX のアクティブ
   const chosen = { gt: 'fender', ba: 'svt' }, turned = {}; // 使うアンプ（'' はなし）、アンプごとのつまみ
   let kind = null, mm = 0.73; // 弾く物。null は、ベースなら指、ほかはピック
   let ac = null, input = null, cab = null, line = null, amp = null, ready = null;
@@ -53,7 +63,13 @@ export function createPlayer({ voice, amps, onFlow }) {
   let strumTurn = 0;
   const inside = createAmpView(); // アンプの中の絵
   let looking = false, solid = false; // アンプの中を見ているか、それを 3D で見るか
-  const circuit = createBoard((flow) => { if (sound?.choices[picks]) onFlow?.({ ...flow, used: sound.choices[picks] }); });
+  const circuit = createBoard((flow) => { if (sound?.choices[picks]) onFlow?.({ ...flow, used: sound.choices[picks] }); }, (key, value, done) => {
+    const names = { low: ['B'], mid: ['M'], high: ['T'] }[key] ?? drawnKnobs(key === 'volume' ? 'V' : 'T');
+    names.forEach((name, i) => turn(name, value, done && i === names.length - 1));
+    onTurn?.();
+  });
+  /** 回路の絵のつまみに当たる、使っているピックアップのつまみ */
+  const drawnKnobs = (kind) => { const own = [...new Set(sound.choices[picks].map((i) => `${kind}${sound.pickups.length < 2 ? Number(sound.pickups[i].slot > 0) : Math.min(i, 1)}`))].filter((name) => sound.knobs.includes(name)); return own.length ? own : [kind].filter((name) => sound.knobs.includes(name)); };
 
   const thin = () => sound.thins[picks] ?? null; // コンデンサ越しにつながるピックアップ
   const tool = () => kind ?? (sound.bass ? 'finger' : 'celluloid');
@@ -77,7 +93,7 @@ export function createPlayer({ voice, amps, onFlow }) {
         if (broken) { done(null); return; }
         const id = ++last;
         waiting.set(id, done);
-        worker.postMessage({ id, rate: RATE, note: { string, fret, picks: sound.choices[picks], thin: thin(), tone, volume, eq: sound.eq ? eq : null, force, tool: { kind: tool(), mm }, at: at ?? spots()[1] } });
+        worker.postMessage({ id, rate: RATE, note: { string, fret, picks: sound.choices[picks], thin: thin(), turns, on, force, tool: { kind: tool(), mm }, at: at ?? spots()[1] } });
       }));
     }
     return cache.get(key);
@@ -184,6 +200,7 @@ export function createPlayer({ voice, amps, onFlow }) {
     const kept = sound && next && sound.pre === next.pre && JSON.stringify(sound.choices) === JSON.stringify(next.choices);
     if (sound && (!next || sound.pre !== next.pre || sound.acoustic !== next.acoustic)) { stop(); at = null; kind = null; }
     if (!kept) circuit.reset();
+    if (next && next.knobs.join() !== sound?.knobs.join()) turns = restOf(next);
     specKey = key; sound = next;
     if (!kept) picks = sound?.start ?? 0;
     cache.clear();
@@ -192,7 +209,7 @@ export function createPlayer({ voice, amps, onFlow }) {
   }
 
   /* ----- 画面 ----- */
-  let view = null, boardKey = '';
+  let view = null, boardKey = '', sliders = new Map();
   const board = el('div', { class: 'isim-board', role: 'group', 'aria-label': '指板' });
   const cellAt = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.isim-board__cell');
   const touching = new Map(); // 指 → 今いるマス
@@ -236,9 +253,12 @@ export function createPlayer({ voice, amps, onFlow }) {
     board.replaceChildren(...cells);
   }
   /** 回路の絵。つまみを回している間も値を変える */
-  const net = () => netOf(sound, sound.choices[picks].map((i) => rewind(sound.pickups[i].kind, sound.wind)), { tone, volume, eq: sound.eq ? eq : null, thin: thin() === null ? null : sound.choices[picks].indexOf(thin()) });
-  const showCircuit = () => circuit.show(net(), { tone, volume, eq });
-  const drawCircuit = () => { circuit.draw(sound.pickups.map(({ kind: id }, i) => { const { turns, wire } = rewind(id, sound.wind); return { on: sound.choices[picks].includes(i), thin: thin() === i, turns, wire }; }), { active: sound.active && (!sound.eq || eq.on), late: sound.late, eq: sound.eq && eq.on }); showCircuit(); };
+  function showCircuit() {
+    const chosen = sound.choices[picks], hands = handsOf(sound, chosen, turns, on), mean = (list) => list.reduce((sum, v) => sum + v, 0) / list.length;
+    const { parallel } = hands, volume = parallel && !sound.eq ? mean(parallel.map((one) => one.volume)) : hands.volume, tone = mean(parallel && parallel[0].tone !== null ? parallel.map((one) => one.tone) : [hands.tone].flat()); // 絵のつまみは1組なので、使うピックアップの平均
+    circuit.show(netOf(sound, chosen.map((i) => rewind(sound.pickups[i].kind, sound.wind)), { tone, volume, eq: hands.eq, thin: thin() === null ? null : chosen.indexOf(thin()) }), { tone, volume, eq: hands.eq });
+  }
+  const drawCircuit = () => { circuit.draw(sound.pickups.map(({ kind: id }, i) => { const { turns, wire } = rewind(id, sound.wind); return { on: sound.choices[picks].includes(i), thin: thin() === i, turns, wire }; }), { active: sound.active && (!sound.eq || on), late: sound.late, eq: sound.eq && on }); showCircuit(); };
   const changed = () => { cache.clear(); warm(); };
   const slider = (label, min, max, value, step, apply) => {
     const range = el('input', { type: 'range', min, max, step, value });
@@ -258,18 +278,22 @@ export function createPlayer({ voice, amps, onFlow }) {
     const electric = !sound.acoustic && sound.pickups.length > 0, [near, mid, far] = spots();
     const tabs = electric && sound.choices.length > 1 && switcher('', 'ピックアップの切り替え', sound.choices.map((choice, i) => [nameOf(choice, i), i === picks, () => { picks = i; drawCircuit(); }]));
     if (electric) drawCircuit();
-    const knob = (label, value, turn) => { const node = slider(label, 0, 1, value, 0.01, turn); node.lastChild.addEventListener('input', (e) => { turn(Number(e.target.value)); showCircuit(); }); return node; };
+    sliders = new Map();
+    const knobs = electric ? sound.knobs.filter((name) => labelOf(sound, name, on)).map((name) => {
+      const apply = (v) => { turns[name] = v; }, node = slider(labelOf(sound, name, on), 0, 1, turns[name], 0.01, apply);
+      node.lastChild.addEventListener('input', (e) => { apply(Number(e.target.value)); showCircuit(); onTurn?.(); });
+      sliders.set(name, node);
+      return node;
+    }) : [];
     const hands = switcher('isim-hands', '弾く物', Object.entries(TOOLS).map(([id, text]) => [text, id === tool(), () => { kind = id; thick.hidden = id === 'finger'; }]));
     const size = el('span', { text: `${mm.toFixed(2)} mm` });
     const thick = slider('ピックの厚さ', 0.4, 2, mm, 0.01, (v) => { mm = v; });
     thick.firstChild.append(' ', size);
     thick.lastChild.addEventListener('input', (e) => { size.textContent = `${Number(e.target.value).toFixed(2)} mm`; });
     thick.hidden = tool() === 'finger';
-    const toneKnob = electric && knob('トーン', tone, (v) => { tone = v; });
-    const eqKnobs = electric && sound.eq ? ['low', 'mid', 'high'].map((id, i) => knob(['低音', '中音', '高音'][i], eq[id], (v) => { eq[id] = v; })) : [];
-    const swap = () => { if (!eqKnobs.length) return; toneKnob.hidden = eq.on; for (const node of eqKnobs) node.hidden = !eq.on; };
-    swap();
-    const mode = eqKnobs.length > 0 && switcher('', 'アクティブとパッシブの切り替え', [['アクティブ', true], ['パッシブ', false]].map(([text, on]) => [text, on === eq.on, () => { eq.on = on; swap(); circuit.reset(); drawCircuit(); }]));
+    const swap = () => { if (!sound.eq) return; for (const name of ['B', 'M']) sliders.get(name).hidden = !on; sliders.get('T').firstChild.textContent = labelOf(sound, 'T', on); }; // 高音のつまみは、パッシブではトーンになる
+    if (electric) swap();
+    const mode = electric && sound.eq && switcher('', 'アクティブとパッシブの切り替え', [['アクティブ', true], ['パッシブ', false]].map(([text, next]) => [text, next === on, () => { on = next; swap(); circuit.reset(); drawCircuit(); }]));
     return [
       el('section', { class: 'isim-group isim-play' },
         board,
@@ -282,9 +306,7 @@ export function createPlayer({ voice, amps, onFlow }) {
           thick,
           slider('弾く位置', near, far, at ?? mid, 0.005, (v) => { at = v; }),
           slider('弾く強さ', 0.4, 2, force, 0.1, (v) => { force = v; }),
-          electric && knob('ボリューム', volume, (v) => { volume = v; }),
-          toneKnob,
-          ...eqKnobs),
+          ...knobs),
         electric && ampPanel()),
     ];
   }
@@ -326,5 +348,16 @@ export function createPlayer({ voice, amps, onFlow }) {
   function groups() { view = el('div', { class: 'isim-tone' }, ...build()); warm(); return [view]; }
   function update() { if (view?.isConnected) view.replaceChildren(...build()); }
 
-  return { set, groups, demo, stop };
+  /** 楽器のつまみ。胴のつまみと同じ並び。rest = 組み立てたときの向きに当たる位置 */
+  const knobs = () => { const rest = sound ? restOf(sound) : {}; return (sound?.knobs ?? []).map((name) => ({ name, label: sound.eq && !on && 'BM'.includes(name) ? null : labelOf(sound, name, on), value: turns[name], rest: rest[name] })); };
+  /** 3D のつまみを回したとき。done = 手を離した（音を作り直して鳴らす） */
+  function turn(name, value, done = false) {
+    turns[name] = value;
+    const range = sliders.get(name)?.lastChild;
+    if (range) range.value = value;
+    if (view?.isConnected) showCircuit();
+    if (done) { changed(); demo(); }
+  }
+
+  return { set, groups, demo, stop, knobs, turn };
 }

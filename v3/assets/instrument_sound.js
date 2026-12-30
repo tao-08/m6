@@ -10,6 +10,7 @@ import { bodyOf, FIVE_OF } from './guitar_shapes.js';
 import { realNeck } from './guitar_neck.js';
 import { pickupPlaces, pickupSlots, pickupSpot, bassPlaces, BASS_SLOTS } from './guitar_pickup.js';
 import { BOARD_KINDS, NECK_KIND, NECK_THICK, RICKS, GRETSCHES, ES_335, SPECIALS, LES_PAUL } from './guitar_rules.js';
+import { wiringOf } from './guitar_wiring.js';
 import { mostTurns, pitch, PICKUPS, WIRES } from './instrument_voice.js';
 
 const { PI } = Math;
@@ -156,13 +157,21 @@ export function soundOf(parts, pre) {
   const frame = { ...woods, bass, scale: scale / 1000, hollow: (!bass && (HOLLOW[shape] || (p.gtFHole ? 'semi' : null))) || (bass && p.baFHole ? 'semi' : null), headless: Boolean(body.curves.headless), thick: acoustic ? 0.1 : (body.thickness || 0.049) * 920 / 1000, neckThick: NECK_THICK[pre][0] / 1000, neckWide: neck.neck.map((v) => v / u / 1000) };
   const step = bass ? (count === 5 ? 17.5 : 19) : 10.5;
   const pickups = pickupsOf(p, pre, body, body.bridge, mm), { choices, thins } = !bass && shape === FIVE_WAY && pickups.length === 2 ? { choices: [[0], [0, 1], [0, 1], [0, 1], [1]], thins: [null, 1, null, 0, null] } : { choices: choicesOf(pickups), thins: [] };
+  const { roles, mix } = knobsOf(pre, shape, body, acoustic ? 0 : pickups.length), always = pickups.length > 1 && bass && (mix || roles.includes('F')) && !body.curves.toggle;
   const tone = (name) => toneOf(p[`${pre}Tone`], name), pot = (bass && !TRBX.includes(shape)) || (!bass && LOW_POTS.includes(shape)) ? 250e3 : 500e3;
   return {
-    pre, bass, acoustic, scale: scale / 1000, count, woods, frame, pickups, choices, thins, start: bass ? Math.floor(choices.length / 2) : choices.length - 1, frets: neck.frets || 21,
-    active: bass && ACTIVE.includes(shape), eq: bass && TRBX.includes(shape), late: bass && ACTIVE.includes(shape) && !TRBX.includes(shape), pot,
+    pre, bass, acoustic, scale: scale / 1000, count, woods, frame, pickups, choices: always ? [pickups.map((_, i) => i)] : choices, thins, start: always ? 0 : bass ? Math.floor(choices.length / 2) : choices.length - 1, frets: neck.frets || 21,
+    active: bass && ACTIVE.includes(shape), eq: bass && TRBX.includes(shape), knobs: roles, mix, late: bass && ACTIVE.includes(shape) && !TRBX.includes(shape), pot,
     wind: { turns: pickups.length ? TURNS[turnsOf(p[`${pre}Tone`], pickups).now] : 1, wire: WIRES[tone('Wire') - 1] }, tonePot: { value: POTS[tone('Pot')] || pot, curve: tone('Curve') ? 'B' : 'A' },
     strings: Array.from({ length: count }, (_, i) => ({ x: (i - (count - 1) / 2) * step, ...stringOf(p, pre, i, count, scale / 1000) })),
   };
+}
+/** 楽器に付いているつまみの役目（guitar_wiring.js の pots。胴の絵のつまみと同じ並び）。mix = ピックアップを音量の真ん中の端子へつなぐ。形にない役目は V と T だけにする */
+function knobsOf(pre, shape, body, count) {
+  if (!count) return { roles: [], mix: false };
+  const spec = wiringOf(pre, pre === 'ba' ? FIVE_OF[shape] ?? shape : shape), few = (body.curves.knobs || body.knobs || []).length;
+  if (!spec) return { roles: ['V', 'T'], mix: false };
+  return { roles: spec.pots.split(' ').filter((name) => !(few === 3 && name === 'M')), mix: Boolean(spec.mix || spec.type === 'gretsch') };
 }
 /** 選んだ巻き数の番号。巻き枠に入らない量なら、入る中で最も多い番号。limit = その番号まで選べる */
 function turnsOf(value, pickups) {

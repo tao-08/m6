@@ -8,6 +8,7 @@ import { isStringless, takeOff } from './instrument_stage.js';
 import { windingOf } from './instrument_sound.js';
 import { xray } from './instrument_xray.js';
 import { createPlayer } from './instrument_play.js';
+import { createTurner } from './instrument_turn.js';
 import { SHAPE_NAMES } from './face_instrument_meta.js';
 import { createStickerView } from './instrument_stickers.js';
 
@@ -109,6 +110,9 @@ function createViewer() {
       settle(view, base);
     },
     canvas: renderer.domElement,
+    camera,
+    shown: () => shown,
+    lefty: () => shownLefty,
     /** 楽器のステッカーの画像を読み込む。描く前に呼ぶ */
     load: (item) => stickers.load(item.stickers),
     /** 一覧の画像を作る。プレビュー中の楽器は隠して描き、呼んだ側で描き直す */
@@ -213,7 +217,8 @@ async function fillMemo(item) {
 }
 
 /* ----- 演奏する。指板は 3D の下に出す ----- */
-const player = createPlayer({ voice: root.dataset.voice, amps: root.dataset.amps, onFlow: (flow) => { if (viewer?.flow(flow)) redraw(); } });
+const player = createPlayer({ voice: root.dataset.voice, amps: root.dataset.amps, onFlow: (flow) => { if (viewer?.flow(flow)) redraw(); }, onTurn: () => { turner?.sync(); redraw(); } });
+const turner = viewer && createTurner({ stage, canvas: viewer.canvas, camera: viewer.camera, object: viewer.shown, lefty: viewer.lefty, player, draw: redraw });
 const xrayBtn = dialog.querySelector('[data-view-xray]');
 let seeing = false;
 const showView = () => {
@@ -222,6 +227,7 @@ const showView = () => {
   xrayBtn.classList.toggle('is-active', on);
   xrayBtn.setAttribute('aria-pressed', String(on));
   viewer.show(viewing, on);
+  turner.sync();
 };
 xrayBtn.addEventListener('click', () => { seeing = !seeing; showView(); resetView(); if (seeing) viewer.toBody(view, stage.clientWidth, stage.clientHeight); redraw(); });
 const playBtn = dialog.querySelector('[data-view-play]');
@@ -229,6 +235,7 @@ const playArea = dialog.querySelector('[data-view-board]');
 function setPlaying(on) {
   if (on) {
     player.set(window.FaceParts.normalize(viewing.parts), viewing.kind);
+    turner.sync();
     playArea.replaceChildren(...player.groups());
     player.demo();
   } else {
@@ -259,7 +266,7 @@ const openPreview = async (e) => {
   window.openSheet('igal-view');
   redraw();
   viewer.load(item).then(redraw);
-  if ('play' in root.dataset) { setPlaying(true); playBtn.hidden = true; redraw(); }
+  if ('play' in root.dataset) { setPlaying(true); playBtn.hidden = true; if (viewing.kind !== 'kb') viewer.toBody(view, stage.clientWidth || 300, stage.clientHeight || 400); redraw(); } // つまみを回せる大きさで見せる
 };
 track.addEventListener('click', openPreview);
 document.getElementById('igal-list').addEventListener('click', openPreview);
