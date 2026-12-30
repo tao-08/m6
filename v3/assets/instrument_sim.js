@@ -981,7 +981,7 @@ function bodySections(pre, colorList) {
   const grain = thumbGroup('木目', `${pre}Grain`, GRAIN_NAMES, (i) => grainThumb(`${pre}Grain`, i), GRAIN_ORDER);
   grain.classList.add('isim-grains');
   for (const [group, name] of [[grain, `${pre}Grain`], [binding, `${pre}Bind`]]) { // 付ける場所
-    if (parts[name]) group.append(el('div', { class: 'isim-toggles', role: 'group' }, partToggle(`${name}Body`, 'ボディ'), partToggle(`${name}Head`, 'ヘッド')));
+    if (parts[name] && !noHead(pre)) group.append(el('div', { class: 'isim-toggles', role: 'group' }, partToggle(`${name}Body`, 'ボディ'), partToggle(`${name}Head`, 'ヘッド')));
   }
   const color = swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length));
   color.append(el('div', { class: 'isim-toggles', role: 'group' }, partToggle(`${pre}Metallic`, 'メタリック')));

@@ -80,7 +80,7 @@
   /** コレクションでアームを付けるときのブリッジ */
   const armBridge = (shape) => [2, 7, 1].find((v) => BRIDGES[shape].includes(v)) || 0;
   const SHAPE_DEFAULTS = {
-    gt: [2, 1, 1, 2, 2, 1, 2, 2, 2, 0, 2, 2, 1, 0, 2, 2, 2, 2, 2, 2, 0].map((Guard, i) => ({ Guard, Arm: { 9: 9, 12: 1, 14: 7 }[i] || 0, Line: i === 11 ? 1 : 0, Head: [2, 5, 6, 7, 9, 11, 13].includes(i) ? 2 : [8, 9, 12, 16, 17, 18, 19].includes(i) ? 1 : 0, Neck: i === 20 ? 8 : i && i !== 4 ? 1 : 0, Metal: { 9: 2, 12: 1, 13: 2, 20: 2 }[i] || 0, Color: [11, 3, 15, 0, 3, 3, 0, 26, 10, 6, 10, 13, 14, 4, 17, 4, 39, 2, 0, 39, 10][i], GuardColor: { 14: 13, 15: 0, 16: 0, 17: 0, 18: 0, 19: 20, 0: 0, 1: 0, 3: 0, 5: 1, 6: 1, 7: 0, 8: 0, 9: 1, 10: 12, 12: 14 }[i] ?? 2, Grain: { 5: 2, 7: 2, 8: 2, 9: 10, 17: 2, 20: 2 }[i] ?? 0, GrainHead: i === 17 ? 1 : 0, Wood: { 9: 5, 16: 11, 18: 11, 19: 11, 20: 3 }[i] || 0, Bind: { 2: 2, 5: 2, 9: 2, 10: 3, 11: 2, 12: 1, 13: 1, 17: 1, 18: 1, 19: 1 }[i] || 0, BindBody: [11, 13].includes(i) ? 0 : 1, BindHead: [11, 12, 13].includes(i) ? 1 : 0, Inlay: { 2: 2, 4: 0, 6: 2, 9: 7, 11: 0, 12: 4, 13: 5, 17: 5, 18: 5, 19: 5 }[i] ?? 1, InlayColor: i === 9 ? 4 : i === 0 ? 1 : 0, FHole: [5, 12, 16, 17].includes(i) ? 1 : 0, PuF: { 3: 4, 9: 3, 11: 3 }[i] ?? 0, PuC: 0, PuR: { 3: 4, 9: 3, 11: 3 }[i] ?? 0, PuColor: i === 9 ? 2 : 0, PuRing: 0, Back: i === 9 ? 29 : 0 })),
+    gt: [2, 1, 1, 2, 2, 1, 2, 2, 2, 0, 2, 2, 1, 0, 2, 2, 2, 2, 2, 2, 0].map((Guard, i) => ({ Guard, Arm: { 9: 9, 12: 1, 14: 7 }[i] || 0, Line: i === 11 ? 1 : 0, Head: [2, 5, 6, 7, 9, 11, 13].includes(i) ? 2 : [8, 9, 12, 16, 17, 18, 19].includes(i) ? 1 : 0, Neck: i === 20 ? 8 : i && i !== 4 ? 1 : 0, Metal: { 9: 2, 12: 1, 13: 2, 20: 2 }[i] || 0, Color: [11, 3, 15, 0, 3, 3, 0, 26, 10, 6, 10, 13, 14, 4, 17, 4, 39, 2, 0, 39, 10][i], GuardColor: { 14: 13, 15: 0, 16: 0, 17: 0, 18: 0, 19: 20, 0: 0, 1: 0, 3: 0, 5: 1, 6: 1, 7: 0, 8: 0, 9: 1, 10: 12, 12: 14 }[i] ?? 2, Grain: { 5: 2, 7: 2, 8: 2, 9: 10, 17: 2, 20: 2 }[i] ?? 0, GrainHead: i === 17 ? 1 : 0, Wood: { 9: 5, 16: 11, 18: 11, 19: 11, 20: 2 }[i] || 0, Bind: { 2: 2, 5: 2, 9: 2, 10: 3, 11: 2, 12: 1, 13: 1, 17: 1, 18: 1, 19: 1 }[i] || 0, BindBody: [11, 13].includes(i) ? 0 : 1, BindHead: [11, 12, 13].includes(i) ? 1 : 0, Inlay: { 2: 2, 4: 0, 6: 2, 9: 7, 11: 0, 12: 4, 13: 5, 17: 5, 18: 5, 19: 5 }[i] ?? 1, InlayColor: i === 9 ? 4 : i === 0 ? 1 : 0, FHole: [5, 12, 16, 17].includes(i) ? 1 : 0, PuF: { 3: 4, 9: 3, 11: 3 }[i] ?? 0, PuC: 0, PuR: { 3: 4, 9: 3, 11: 3 }[i] ?? 0, PuColor: i === 9 ? 2 : 0, PuRing: 0, Back: i === 9 ? 29 : 0 })),
     ba: [2, 2, 2, 1, 0, 1, 0, 2].map((Guard, i) => ({ Guard, Line: 0, Head: i === 6 ? 1 : i === 2 || i === 7 ? 2 : 0, Neck: 1, Metal: i === 6 ? 2 : 0, Color: [11, 18, 0, 4, 4, 4, 12, 1][i], GuardColor: [12, 1, 1, 1, 1, 1, 1, 1][i], Grain: { 1: 2, 6: 1 }[i] ?? 0, GrainHead: 0, Wood: 0, Bind: i === 3 ? 2 : 0, BindBody: 1, BindHead: 0, Inlay: { 3: 0, 4: 0, 5: 0, 6: 0 }[i] ?? 1, InlayColor: 0, FHole: 0 })),
   };
   SHAPE_DEFAULTS.gt[9].Bind = 0; // PRS は選んだときはバインディングなし。前に保存した楽器は下の normalize でクリームのまま
@@ -115,6 +115,7 @@
   // 同じく gtShape。NO_GUARD_GT はピックガードの無い形。lib/face.php の FACE_FULL_GUARD_GT・FACE_NO_GUARD_GT と同じ
   const FULL_GUARD_GT = [14, 15, 16, 17, 18, 19];
   const NO_GUARD_GT = [20];
+  const HEADLESS_GT = [20]; // ヘッドの無い gtShape。ヘッドの色・木目・バインディングを選ばせない
   // まだ描き直していない形と、やめたピックガード（3 = 斜め）。選べず、保存もできない（描き直したら、ここから外す）。lib/face.php の FACE_HIDDEN と同じ
   const BIND_HEAD_CREAM = [2, 5, 6, 7, 8, 11]; // 前に保存したヘッドだけのバインディングがクリームの gtShape。ほかは白
   const HIDDEN_SHAPES = { gtShape: [4], baShape: [3, 4, 5], gtGuard: [3], baGuard: [3] };
@@ -522,7 +523,7 @@
     return normalize(p);
   }
 
-  const FaceParts = { FULL_GUARD_GT, NO_GUARD_GT, hasPickupRing, FIXED_RING_SHAPES, DRESSES, RIMLESS, SILVER, CLEAR, HAT_DEFAULTS, dyeable, SHORT_FRONTS, SHORT_BACKS, HAIR_STYLES, FIELDS, COLORS, INSTRUMENT_COLORS, NECK_WOODS, NECK_COLORS, BOARD_COLORS, HEAD_WOODS, WOOD_GRAINS, GRAIN_DEPTHS, SHAPE_DEFAULTS, BRIDGES, hasArm, armBridge, HIDDEN_SHAPES, F_HOLES, PICKUP_SHAPES, PICKUP_SHAPES_BA, FULL_GUARD, ACOUSTIC, VIOLIN, MOODS, FACE_BOX, counts: {
+  const FaceParts = { FULL_GUARD_GT, HEADLESS_GT, NO_GUARD_GT, hasPickupRing, FIXED_RING_SHAPES, DRESSES, RIMLESS, SILVER, CLEAR, HAT_DEFAULTS, dyeable, SHORT_FRONTS, SHORT_BACKS, HAIR_STYLES, FIELDS, COLORS, INSTRUMENT_COLORS, NECK_WOODS, NECK_COLORS, BOARD_COLORS, HEAD_WOODS, WOOD_GRAINS, GRAIN_DEPTHS, SHAPE_DEFAULTS, BRIDGES, hasArm, armBridge, HIDDEN_SHAPES, F_HOLES, PICKUP_SHAPES, PICKUP_SHAPES_BA, FULL_GUARD, ACOUSTIC, VIOLIN, MOODS, FACE_BOX, counts: {
     skin: SKINS.length, brow: BROW_DRAW.length, eye: EYE_DRAW.length, nose: NOSE_DRAW.length, mouth: MOUTH_DRAW.length,
   }, mix, normalize, render, random };
 

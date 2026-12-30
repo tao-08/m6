@@ -1026,6 +1026,7 @@ function curveShape(d, k) {
 function tuck(d, k) {
   const inside = 15 / k; // ネックの半分の幅より内側（絵の単位）
   const [, x, y] = d.match(/^M\s*(-?[\d.]+)\s+(-?[\d.]+)/);
+  if (d.endsWith(` ${x} ${y} Z`)) return d; // 裏まで見える胴は、ネックの下も曲線で閉じてある
   let out = Number(x) < -inside ? d.replace(/^M[^A-Z]*/, `M ${-inside} ${y} L ${x} ${y} `) : d;
   const last = out.match(/(-?[\d.]+)\s+(-?[\d.]+)\s*Z\s*$/);
   if (last && Number(last[1]) > inside) out = out.replace(/\s*Z\s*$/, ` L ${inside} ${last[2]} Z`);
@@ -5667,7 +5668,7 @@ function stringed(p, bass, detail = 1) {
 export const hasScrews = (p, bass = false) => screwsOf(p, bass).length > 0 || (!bass && (
   [p.gtPuF, p.gtPuC, p.gtPuR].some((v) => v > 1) || (GUITARS[p.gtShape].curves?.pickups || []).some((r) => r[5] === 'ring' || r[5] === 'ringd')));
 /** ヘッドの無い形か */
-export const isHeadless = (shape) => Boolean(GUITARS[shape].curves?.headless);
+export const isHeadless = (shape) => FaceParts.HEADLESS_GT.includes(shape);
 /** f字孔の絵がある形の番号（tests/face_model.test.mjs が FaceParts.F_HOLES と比べる）。pre = 'gt' | 'ba' */
 export const fHoleShapes = (pre) => (pre === 'ba' ? BASSES : GUITARS).flatMap((body, i) => (body.curves?.fHoles ? [i] : []));
 /** detail = 2 は大きく映すとき（曲線と表の網目を細かくする） */
