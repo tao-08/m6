@@ -36,7 +36,7 @@ export const PICKUPS_ON_GUARD = { gt: [0, 7, 14], ba: [] };
 export const SPRINGS = { gt: [0], ba: [] };
 export const LES_PAUL = 2;
 export const ES_335 = 5;
-export const SPECIALS = [21, 22]; // gtShape。レスポール・スペシャル（片側と、ダブルカッタウェイ）。平らな胴で、ネックは胴と平行
+export const SPECIALS = [21, 22]; // gtShape。レスポール・スペシャル（片側と、ダブルカッタウェイ）。平らな胴
 export const SG_NECK_END = 0.135; // SG の指板の端の高さ（ピックガードの上端）
 export const THICK_BOTTOM = [LES_PAUL, 5]; // gtShape。胴の下半分が厚い形（レスポール、ES-335）
 export const GRETSCHES = [12, 23, 24]; // gtShape。グレッチ（ナッシュビル、ホワイトファルコン、テネシーローズ）
@@ -51,7 +51,7 @@ export const RICKS = [16, 17, 18, 19]; // gtShape。リッケンバッカー
 export const BLOCK_HEEL = [9, ...RICKS]; // gtShape。ネックの裏から段になって出る、塊のヒール
 export const RICK_BASSES = [12, 13]; // baShape。4003 と 4001
 export const PRS = 9; // gtShape。胴の裏の色（gtBack）を表と別に選べる
-export const NECK_ANGLES = { 2: 5, 5: 3, 6: 4.25, 7: 4, 8: 3.5, 11: 2.5 }; // ネックが胴に対して後ろへ倒れる角度（度）。並びは gtShape。レスポール・SG・フライングV・エクスプローラーは Gibson の製品ページの Joint Angle（archive.gibson.jp の 2017 年）、レブスターは公式の図の側面を測った値（2.52 度）。ES-335 は未確認
+export const NECK_ANGLES = { 2: 5, 5: 3, 6: 4.25, 7: 4, 8: 3.5, 11: 2.5, 21: 3, 22: 3 }; // ネックが胴に対して後ろへ倒れる角度（度）。並びは gtShape。レスポール・SG・フライングV・エクスプローラーは Gibson の製品ページの Joint Angle（archive.gibson.jp の 2017 年）、レブスターは公式の図の側面を測った値（2.52 度）、レスポール スペシャルはダブルカッタウェイの図面の 3 度。ES-335 は未確認
 // ヘッドがネックから後ろへ倒れる角度（度）。並びは gtShape / baShape の番号。0 にするとその形は真っすぐになる
 export const HEAD_ANGLES = {
   //   0  1   2  3  4   5   6   7   8   9  10  11  12  13 14 15 16 17 18 19 20  21  22  23  24
