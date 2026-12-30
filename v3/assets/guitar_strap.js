@@ -2,6 +2,7 @@
 import * as THREE from './toon/vendor/three.module.js';
 import { FaceParts, V, PI, darker } from './face_shapes.js';
 import { DARK } from './guitar_paint.js';
+import { fastener } from './guitar_screws.js';
 
 /**
  * ストラップピンの種類。数値は実物の mm で [半径, 根元からの高さ]。部品の写真と寸法表から起こした。
@@ -38,7 +39,7 @@ export function strapPin(b, at, way, metal, kind, detail) {
   if (!screw) return;
   const [r, low, high] = screw;
   const dome = (x) => low + (high - low) * Math.sqrt(Math.max(0, 1 - (x / r) ** 2)); // 丸頭の高さ
-  lathe([1, 0.92, 0.65, 0.3, 0].map((k) => [r * k, dome(r * k)]), darker(metal, 0.12), 'metal');
+  lathe([1, 0.92, 0.65, 0.3, 0].map((k) => [r * k, dome(r * k)]), fastener(b, darker(metal, 0.12)), 'metal');
   // 十字の溝。丸頭に沿わせる
   for (const cross of [0, PI / 2]) {
     const slot = new THREE.PlaneGeometry(r * 1.24, r * 0.26, 4, 1).rotateX(-PI / 2);

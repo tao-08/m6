@@ -11,6 +11,7 @@ import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
 import { NECK_KIND, NECK_KINDS, BOARD_KINDS, woodCuts } from './guitar_rules.js';
 import { hasPegButton } from './guitar_choice.js';
+import { screwColorOf, withScrewColor } from './guitar_screws.js';
 import { buildInstrument } from './instrument_build.js';
 import { createStickers, SIZE } from './instrument_stickers.js';
 import { createSteps } from './instrument_steps.js';
@@ -19,7 +20,7 @@ import {
   METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
   BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES, SHAPE_FAMILIES, familyOf, stringPairOf, versionsOf,
   instrumentColorSwatches, instrumentColorOrder, STANDARD_BRIDGES,
-  PEG_NAMES, PEG_BUTTON_NAMES, PEG_COLOR_NAMES, PEG_COLOR_SWATCHES, KNOB_NAMES, KNOB_ORDER, KNOB_COLOR_NAMES, KNOB_COLOR_SWATCHES, TIP_NAMES, TIP_SWATCHES,
+  PEG_NAMES, PEG_BUTTON_NAMES, PEG_COLOR_NAMES, PEG_COLOR_SWATCHES, KNOB_NAMES, KNOB_ORDER, KNOB_COLOR_NAMES, KNOB_COLOR_SWATCHES, TIP_NAMES, TIP_SWATCHES, SCREW_COLOR_NAMES, SCREW_SWATCHES,
 } from './face_instrument_meta.js';
 
 const FaceParts = window.FaceParts;
@@ -496,7 +497,7 @@ function setParts(changes, user = true) {
   const done = FaceParts.normalize(next);
   thumbHold = performance.now() + THUMB_WAIT;
   const change = () => { parts = done; rebuildMesh(); };
-  if (steps?.on) steps.animate(Object.keys(done).filter((key) => key.startsWith(instrument) && done[key] !== parts[key]), change, (names) => paintColor(done, names));
+  if (steps?.on) steps.animate(Object.keys(done).filter((key) => key.startsWith(instrument) && done[key] !== parts[key]), change, (names) => paintColor(done, names), done);
   else change();
   renderPanel();
 }
@@ -572,7 +573,7 @@ let favorites = favBtn ? JSON.parse(root.dataset.favorites) : [];
 let favBusy = false;
 
 /** 標準のときは保存しない項目と、その値（lib/instrument_favorite.php と同じ） */
-const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Lid', 'Peg', 'PegButton', 'PegColor', 'Knob', 'KnobColor', 'Tip']
+const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Lid', 'Peg', 'PegButton', 'PegColor', 'Knob', 'KnobColor', 'Tip', 'ScrewColor']
   .filter((name) => FaceParts.FIELDS[kind + name]).map((name) => [kind + name, FaceParts.FIELDS[kind + name][2]]));
 
 /** 今の楽器の組み合わせ（保存する形） */
@@ -1314,6 +1315,13 @@ function tipGroups(pre) {
   const { tip } = choicesNow();
   return tip ? [swatchGroup('スイッチの先', `${pre}Tip`, [tip, ...TIP_SWATCHES], TIP_NAMES)] : [];
 }
+/** 部品を留めるネジの色の欄。part = guitar_screws.js の SCREW_PARTS。今の楽器にそのネジが無ければ空。組み立ての工程だけで使う */
+function screwGroups(pre, part) {
+  if (!choicesNow().screws?.includes(part)) return [];
+  const key = `${pre}ScrewColor`;
+  const metal = METALS[parts[`${pre}Metal`]][0];
+  return [swatchGroup('ネジの色', key, [metal, ...SCREW_SWATCHES], SCREW_COLOR_NAMES, null, (v) => screwColorOf(v, part), (i) => withScrewColor(parts[key], part, i))];
+}
 
 function partSections(pre) {
   return [...modelGroups(pre), ...guardGroups(pre), metalGroup(pre), ...pegGroups(pre), ...knobGroups(pre), ...tipGroups(pre), ...toggleGroup(pre, EXTRAS.map(([name]) => name))];
@@ -1364,7 +1372,9 @@ const stepGroups = {
   grain: () => bodyGroups(instrument).grain,
   board: () => neckGroups(instrument).board,
   neckWood: (necksOf, pick) => neckGroups(instrument, necksOf, pick).neck,
-  /** 塗装。bare = 胴の木材、paint(色)・strip() = 塗る・塗装なしに戻す */
+  neckFinish: () => neckGroups(instrument).finish,
+  screws: (part) => screwGroups(instrument, part),
+  /** 塗装。bare = 胴の木材、paint(色)・strip() = 塗る・塗装なしに戻す、necks = 一緒に塗るネックの色（別々に塗る形は null） */
   paint({ painted, bare, paint, strip, necks }) {
     const pre = instrument;
     const { grain, finish } = bodyGroups(pre);
@@ -1374,8 +1384,8 @@ const stepGroups = {
       el('span', { class: 'isim-swatch__dot isim-swatch__dot--bare', style: `background-color:${FaceParts.INSTRUMENT_COLORS[bare.color]}` }));
     color.querySelector('.isim-swatches').prepend(none);
     color.append(el('div', { class: 'isim-toggles', role: 'group' }, partToggle(`${pre}Metallic`, 'メタリック')));
-    const neck = neckGroups(pre, necks);
-    return [color, ...(pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : []), ...grain, ...finish, neck.neck[0], ...neck.finish];
+    const neck = necks && neckGroups(pre, necks);
+    return [color, ...(pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : []), ...grain, ...finish, ...(neck ? [neck.neck[0], ...neck.finish] : [])];
   },
   pegs: () => [...pegGroups(instrument), metalGroup(instrument)],
   pickups: () => pickupGroups(),

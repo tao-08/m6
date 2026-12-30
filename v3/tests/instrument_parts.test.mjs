@@ -11,6 +11,8 @@ const { createGuitar, createBass } = await import('../assets/face_items.js');
 const meta = await import('../assets/face_instrument_meta.js');
 const { pegsFor } = await import('../assets/guitar_choice.js');
 
+const { SCREW_PARTS, screwColorOf, withScrewColor } = await import('../assets/guitar_screws.js');
+
 const range = (key) => FaceParts.FIELDS[key][1];
 const hidden = (key, v) => (FaceParts.HIDDEN_SHAPES?.[key] || []).includes(v);
 const make = (pre, shape, more = {}, detail = 3) => (pre === 'gt' ? createGuitar : createBass)({ ...FaceParts.normalize({ [`${pre}Shape`]: shape, ...more }), real: true }, detail);
@@ -26,6 +28,13 @@ assert.deepEqual([...meta.KNOB_ORDER].sort((a, b) => a - b), meta.KNOB_NAMES.map
 assert.deepEqual([meta.KNOB_NAMES[FaceParts.KNOB_NONE], meta.TIP_NAMES[FaceParts.TIP_NONE]], ['なし', 'なし']);
 console.log('  ok   部品: 名前と見本の数が項目と同じ');
 
+// ネジの色の番号
+{
+  const value = SCREW_PARTS.reduce((v, part, i) => withScrewColor(v, part, i % 4), 0);
+  assert.deepEqual(SCREW_PARTS.map((part) => screwColorOf(value, part)), SCREW_PARTS.map((_, i) => i % 4));
+  assert.equal(withScrewColor(withScrewColor(4095, 'guard', 0), 'guard', 3), range('gtScrewColor'));
+  assert.equal(meta.SCREW_COLOR_NAMES.length, meta.SCREW_SWATCHES.length + 1);
+}
 const step = Number(process.env.PART || 0); // 0 すべて、1 ギター、2 ベース
 for (const pre of ['gt', 'ba'].filter((_, i) => !step || i === step - 1)) {
   // 代表の形で、すべての選択肢を描く。選ぶと見た目が変わり、面は増えすぎない
@@ -45,6 +54,19 @@ for (const pre of ['gt', 'ba'].filter((_, i) => !step || i === step - 1)) {
       if (i === 1 && name !== 'Peg') assert.ok(faces(m) < count, `${pre}${shape} ${name}: 「なし」で部品が消えない`);
     }
     assert.ok(seen.size > cases.length - 3 && own !== undefined);
+  }
+  // ネジの色は、部品ごとに別々に変わる。形と面の数は変わらない
+  {
+    const key = `${pre}ScrewColor`;
+    const build = (value) => (pre === 'gt' ? createGuitar : createBass)({ ...FaceParts.normalize({ [`${pre}Shape`]: 0, [key]: value, ...(pre === 'gt' ? { gtLid: 1 } : {}) }), real: true, screws: true }, 3);
+    const base = build(0);
+    const { screws } = base.userData.choices;
+    assert.deepEqual([...screws].sort(), [...SCREW_PARTS].sort(), `${pre}: 留めるネジの無い部品がある`);
+    const colors = (m) => m.geometry.attributes.color.array;
+    const diff = (m) => { const [a, c] = [colors(base), colors(m)]; assert.equal(a.length, c.length); const out = new Set(); for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - c[i]) > 1e-6) out.add(Math.floor(i / 3)); return out; };
+    const each = SCREW_PARTS.map((part) => diff(build(withScrewColor(0, part, 2))));
+    each.forEach((set, i) => assert.ok(set.size > 30, `${pre} ${SCREW_PARTS[i]}: ネジの色が変わらない`));
+    assert.equal(each.reduce((sum, set) => sum + set.size, 0), diff(build(SCREW_PARTS.reduce((v, part) => withScrewColor(v, part, 2), 0))).size, `${pre}: ほかの部品のネジまで変わる`);
   }
   // どの形でも描ける。付かないペグは標準のまま
   for (let shape = 0; shape <= range(`${pre}Shape`); shape++) {
