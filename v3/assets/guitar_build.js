@@ -21,7 +21,8 @@ import { slotScrew, domeScrew, bridgeTools } from './guitar_screws.js';
 import { bodyOf, curveShape, fretAt, pastOf, BASS_SCALE, bodyShape, GUITARS, BASSES } from './guitar_shapes.js';
 import { strapButton, pinKind, strapPin } from './guitar_strap.js';
 import { toggleSwitch, mustangSlide, miniSwitch, leverSwitch } from './guitar_switch.js';
-import { rickTail, stopTail } from './guitar_tail.js';
+import { rickTail, rickSwap, stopTail } from './guitar_tail.js';
+import { TAIL, tailParts, throughHoles, backFerrules } from './guitar_tail_parts.js';
 import { mustangVibrato, bigsbyShaft, bigsbyCap, bigsby, BIGSBY_SHAFT_Z, maestro, drawBentArm, ARM_PATH_PLATE, ARM_PATH } from './guitar_vibrato.js';
 import { slideSwitch, rollerWheel } from './instrument_hardware.js';
 
@@ -39,8 +40,8 @@ function screwsOf(p, bass) {
   const own = (guard === 2 && curves?.largeGuard) || (guard === 1 && curves?.smallGuard) || {};
   const c = { ...curves, ...own };
   // 別のブリッジに替えると、元の駒と弦留めは無くなるので、そのネジも外す。ストラトの揺れる駒（2）は標準
-  const swapped = !bass && ([1, 3, 4, 5, 6, 7, 8, 9, 10, 11].includes(p.gtArm) || (p.gtArm === 2 && !c.whammy && !c.tailplate && ![0, PACIFICA].includes(p.gtShape)));
-  const hidden = { guardSmall: guard !== 1, guardLarge: guard !== 2, guardTier: true, tail: c.vibrato ? p.gtArm === 1 || p.gtArm === 11 : swapped && !([5, 7, 8].includes(p.gtArm) && c.tailplate), bridge: swapped, bridgePlate: swapped && !(!bass && c.bridgeLip), ring: !bass && p.gtPuRing === PICKUP_BASE_NONE }; // テレキャスターのリアの板は残るので、ネジも残す
+  const swapped = !bass && ([1, 3, 4, 5, 6, 7, 8, 9, 10, 11].includes(p.gtArm) || (p.gtArm >= TAIL.TRAPEZE && !c.rickBridge) || (p.gtArm === 2 && !c.whammy && !c.tailplate && ![0, PACIFICA].includes(p.gtShape)));
+  const hidden = { guardSmall: guard !== 1, guardLarge: guard !== 2, guardTier: true, tail: c.rickBridge ? !!p.gtArm : c.vibrato ? p.gtArm === 1 || p.gtArm === 11 : swapped && !([5, 7, 8].includes(p.gtArm) && c.tailplate), bridge: swapped, bridgePlate: swapped && !(!bass && c.bridgeLip), ring: !bass && p.gtPuRing === PICKUP_BASE_NONE }; // テレキャスターのリアの板は残るので、ネジも残す
   const gone = !curves ? [] : bass ? bassPlaces(p, c).flatMap((place) => place.rects.map((n) => c.pickups[n])) : replacedPickups(p, c);
   return Object.entries(c.screws || {}).flatMap(([part, list]) => (hidden[part] ? [] : list
     .filter(([x, y]) => (bass && !part.startsWith('pickup')) || !gone.some(([l, t, w, h]) => x > l - 14 && x < l + w + 14 && y > t - 6 && y < t + h + 6))
@@ -749,8 +750,8 @@ function stringed(p, bass, detail = 1) {
   }
   const switchesTo = b.size();
   let drawTail = null; // グレッチの弦留めは、胴の盛り上がりが決まった後で、面に載せて描く
-  /** グレッチの弦留め。アームを付けるとビグスビー、外すと台形の板。弦を留める高さと、駒から先の弦の道 [[y, z, true], …] を返す（z は front からの高さ） */
-  function armOrTrapeze() {
+  /** グレッチのビグスビー。弦を留める高さと、駒から先の弦の道 [[y, z, true], …] を返す（z は front からの高さ） */
+  function bigsbyTail() {
     const g = c.bigsby;
     const on = (x, y) => height(x, y) - front; // その場所の胴の表
     // 面に沿わせて曲げる板。底が front の所に作る
@@ -760,41 +761,49 @@ function stringed(p, bass, detail = 1) {
       for (let i = 0; i < at.count; i++) at.setZ(i, at.getZ(i) + on(at.getX(i), at.getY(i)));
       b.add(made, hex, { finish: 'metal' });
     };
-    if (p.gtArm) {
-      const end = -g.bar[0][1] * u;
-      const [left, right] = g.boss.map(([x]) => x * u + Math.sign(x) * 0.0028); // 端の弦に触れないよう、少し外へ
-      const base = Math.min(on(left, end), on(right, end)); // 軸受けの下の面
-      const shaft = base + 0.012; // 弦を留める軸
-      const under = Math.max(shaft - 0.0063, on(spacing * (count - 1) / 2, end) + 0.0008); // 弦は軸の下をくぐる（実物の張り方）。駒との高さの差で、駒の上で弦が折れる
-      drawTail = () => {
-        // ピックガードと重なる所が見分けられるように、弦留めは少し明るくする
-        const bright = FaceParts.mix(metal, '#ffffff', 0.3);
-        const add = (geo, hex = bright) => b.add(geo, hex, { finish: 'metal' });
-        const plate = curveShape(g.plate, c.scale);
-        plate.holes.push(curveShape(g.cut, c.scale));
-        rest(new THREE.ExtrudeGeometry(plate, { depth: 0.0035, bevelEnabled: detail > 1, bevelSize: 0.0008, bevelThickness: 0.0012, bevelSegments: 1 }).translate(0, 0, front + 0.0008), bright);
-        const [[x0, y0], [x1]] = g.hinge.map(([x, y]) => [x * u, -y * u]);
-        const hinge = front + on(0, y0) + 0.0045;
-        const pin = (from, to, r, hex) => add(rod(V(from, y0, hinge), V(to, y0, hinge), r, detail > 2 ? 16 : 8), hex);
-        pin(x0 + 0.0052, x1 - 0.0052, 0.0052); // 蝶番
-        pin(x0 - 0.0045, x0 + 0.0045, 0.0052);
-        pin(x1 - 0.0045, x1 + 0.0045, 0.0052);
-        pin(x0 - 0.0055, x1 + 0.0055, 0.0026, darker(metal, 0.35));
-        const pivot = [g.pivot[0] * u + 0.0045, -g.pivot[1] * u + 0.002];
-        const spread = spacing * (count - 1);
-        const armZ = front + base + 0.034;
-        bigsbyShaft(b, { left, right, y: end, z: front + shaft, r: 0.0104, wide: 0.0112, bar: 0.0058, pivot, front: front + base - 0.006, armZ, pins: Array.from({ length: 6 }, (_, i) => (i / 5 - 0.5) * spread), bright, metal, detail });
-        const loop = curveShape(g.arm, c.scale).getPoints(1).slice(0, -1).map((v) => V(v.x + 0.0045, v.y + 0.002, 0));
-        const smoothed = new THREE.CatmullRomCurve3(loop, true).getPoints(detail > 2 ? 60 : 24).slice(0, -1);
-        add(new THREE.ExtrudeGeometry(new THREE.Shape(smoothed.map((v) => new THREE.Vector2(v.x, v.y))), { depth: 0.003, bevelEnabled: detail > 1, bevelSize: 0.0008, bevelThickness: 0.0012, bevelSegments: 2 }).translate(0, 0, armZ + 0.0015));
-        bigsbyCap(add, pivot, armZ + 0.0008, metal);
-      };
-      return { end, tail: [[end + 0.001, under, true], [end - 0.0048, shaft - 0.0046, true], [end - 0.0068, shaft, true], [end - 0.0045, shaft + 0.0048, true]] }; // 下から後ろへ回して、上のピンに掛ける
-    }
-    const end = bridge - 0.045;
-    drawTail = () => rest(flat(outline([[-0.024, end], [0.024, end], [0.045, low + 0.012], [-0.045, low + 0.012]]), front + 0.001), metal);
-    return { end, tail: [[end, on(0, end) + 0.0028, true]] };
+    const end = -g.bar[0][1] * u;
+    const [left, right] = g.boss.map(([x]) => x * u + Math.sign(x) * 0.0028); // 端の弦に触れないよう、少し外へ
+    const base = Math.min(on(left, end), on(right, end)); // 軸受けの下の面
+    const shaft = base + 0.012; // 弦を留める軸
+    const under = Math.max(shaft - 0.0063, on(spacing * (count - 1) / 2, end) + 0.0008); // 弦は軸の下をくぐる（実物の張り方）。駒との高さの差で、駒の上で弦が折れる
+    drawTail = () => {
+      // ピックガードと重なる所が見分けられるように、弦留めは少し明るくする
+      const bright = FaceParts.mix(metal, '#ffffff', 0.3);
+      const add = (geo, hex = bright) => b.add(geo, hex, { finish: 'metal' });
+      const plate = curveShape(g.plate, c.scale);
+      plate.holes.push(curveShape(g.cut, c.scale));
+      rest(new THREE.ExtrudeGeometry(plate, { depth: 0.0035, bevelEnabled: detail > 1, bevelSize: 0.0008, bevelThickness: 0.0012, bevelSegments: 1 }).translate(0, 0, front + 0.0008), bright);
+      const [[x0, y0], [x1]] = g.hinge.map(([x, y]) => [x * u, -y * u]);
+      const hinge = front + on(0, y0) + 0.0045;
+      const pin = (from, to, r, hex) => add(rod(V(from, y0, hinge), V(to, y0, hinge), r, detail > 2 ? 16 : 8), hex);
+      pin(x0 + 0.0052, x1 - 0.0052, 0.0052); // 蝶番
+      pin(x0 - 0.0045, x0 + 0.0045, 0.0052);
+      pin(x1 - 0.0045, x1 + 0.0045, 0.0052);
+      pin(x0 - 0.0055, x1 + 0.0055, 0.0026, darker(metal, 0.35));
+      const pivot = [g.pivot[0] * u + 0.0045, -g.pivot[1] * u + 0.002];
+      const spread = spacing * (count - 1);
+      const armZ = front + base + 0.034;
+      bigsbyShaft(b, { left, right, y: end, z: front + shaft, r: 0.0104, wide: 0.0112, bar: 0.0058, pivot, front: front + base - 0.006, armZ, pins: Array.from({ length: 6 }, (_, i) => (i / 5 - 0.5) * spread), bright, metal, detail });
+      const loop = curveShape(g.arm, c.scale).getPoints(1).slice(0, -1).map((v) => V(v.x + 0.0045, v.y + 0.002, 0));
+      const smoothed = new THREE.CatmullRomCurve3(loop, true).getPoints(detail > 2 ? 60 : 24).slice(0, -1);
+      add(new THREE.ExtrudeGeometry(new THREE.Shape(smoothed.map((v) => new THREE.Vector2(v.x, v.y))), { depth: 0.003, bevelEnabled: detail > 1, bevelSize: 0.0008, bevelThickness: 0.0012, bevelSegments: 2 }).translate(0, 0, armZ + 0.0015));
+      bigsbyCap(add, pivot, armZ + 0.0008, metal);
+    };
+    return { end, tail: [[end + 0.001, under, true], [end - 0.0048, shaft - 0.0046, true], [end - 0.0068, shaft, true], [end - 0.0045, shaft + 0.0048, true]] }; // 下から後ろへ回して、上のピンに掛ける
   }
+  /** 別のテールピース。グレッチの固定は、アームなし（0）で G の形を抜いた板。胴の面が決まった後で描き、弦の道もそこで足す */
+  const tailKind = bass ? 0 : c?.bigsby ? (p.gtArm >= TAIL.TRAPEZE || !p.gtArm ? p.gtArm || -1 : 0) : p.gtArm >= TAIL.TRAPEZE && !c?.rickBridge ? p.gtArm : 0;
+  const swapTail = () => {
+    const draw = (on) => {
+      const made = tailParts(b, tailKind, { bridge, low, front, metal, detail, step: spacing, posts: body.tail?.w ? body.tail.y : 0, arm: lp ? 54.5 : undefined, on });
+      paths?.forEach((path, i) => path.push(...made[i]));
+      const holes = throughHoles(tailKind);
+      if (holes) backFerrules(b, { bridge, z: -rim - 0.0004, m: spacing / 10.4, xs: Array.from({ length: count }, (_, i) => (i - (count - 1) / 2) * spacing), holes, metal, detail });
+      return made[0][0][0];
+    };
+    if (detail > 2) drawTail = () => draw((x, y) => height(x, y) + raise(y) - front);
+    else end = draw((x, y) => height(x, y) - front);
+  };
   // ブリッジと弦を留める所。アームを付けるときは置き換える
   const hardwareFrom = b.size();
   const middle = spans(poly, 0, 0.001);
@@ -827,9 +836,12 @@ function stringed(p, bass, detail = 1) {
     const t = bridgeTools(b, metal);
     if (p.gtArm !== 8) t.plate(bridgeSize.w, bridgeSize.h, 0.002, 0, bridge, front, front + 0.0055, '#1f1c22');
     paths = detailedBridge(b, p.gtArm === 8 ? 'bar' : 'tom', c, p, { ...at, size: null, width: (c.posts[1][0] - c.posts[0][0]) * u });
-    const held = armOrTrapeze();
-    end = held.end;
-    reach(...held.tail);
+    if (tailKind) swapTail();
+    else {
+      const held = bigsbyTail();
+      end = held.end;
+      reach(...held.tail);
+    }
   } else if (hw) {
     // テレキャスターは、駒を替えてもリアのピックアップの板を残す。6連サドルと3連サドルは駒の台と一体
     if (!bass && c?.bridgeLip && !['tele', 'hard'].includes(hw)) {
@@ -842,7 +854,8 @@ function stringed(p, bass, detail = 1) {
       bridgeTools(b, metal).add(new THREE.ExtrudeGeometry(shape, { depth: 0.009, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, front));
     }
     paths = detailedBridge(b, hw, c, p, at);
-    if (!bass && p.gtArm === 1) {
+    if (tailKind) swapTail();
+    else if (!bass && p.gtArm === 1) {
       const [shaft, press] = bigsby(b, { long: !FENDER_SHAPES.includes(p.gtShape), bridge, low, front, metal, detail, step: spacing });
       end = shaft;
       reach([press, 0.0154], [shaft + 0.001, BIGSBY_SHAFT_Z + 0.0072], [shaft - 0.0048, BIGSBY_SHAFT_Z + 0.0045], [shaft - 0.0072, BIGSBY_SHAFT_Z]); // 手前の軸の下をくぐり、奥の軸に巻く
@@ -869,7 +882,7 @@ function stringed(p, bass, detail = 1) {
       }
     } else if (hw === 'rick') {
       end = -c.tailEnd * u;
-      const shelf = rickTail(b, c, { u, front, rim, metal, detail, step: spacing, count, edge: under });
+      const shelf = rickTail(b, rickSwap(c, p.gtArm), { u, front, rim, metal, detail, step: spacing, count, edge: under });
       paths.forEach((path, i) => path.push(shelf(i)));
     } else if (hw === 'headless') {
       end = -c.tailEnd * u;
@@ -894,7 +907,10 @@ function stringed(p, bass, detail = 1) {
     b.add(box((c.posts[1][0] - c.posts[0][0]) * u, s.h * 0.85, 0.008, V(0, bridge, front + 0.014)), metal);
     for (const q of c.posts) b.add(cylinder(0.0075, 0.0075, 0.014, V(), 12).rotateX(PI / 2).translate(q[0] * u, -q[1] * u, front + 0.015), metal);
     for (let i = 0; detail > 1 && i < 6; i++) b.add(box(0.0065, s.h, 0.005, V((i - 2.5) * 0.0105, bridge, front + 0.02)), darker(metal, 0.22));
-    ({ end } = armOrTrapeze());
+    if (tailKind) swapTail(); else ({ end } = bigsbyTail());
+  } else if (tailKind) {
+    b.add(box(0.09, 0.016, 0.022, V(0, bridge, front + 0.016)), metal);
+    swapTail();
   } else if (!bass && p.gtArm === 1) {
     b.add(box(0.09, 0.016, 0.022, V(0, bridge, front + 0.016)), metal);
     [end] = bigsby(b, { long: !FENDER_SHAPES.includes(p.gtShape), bridge, low, front, metal, detail });
@@ -922,7 +938,7 @@ function stringed(p, bass, detail = 1) {
     }
     if (c?.rickBridge) {
       end = -c.tailEnd * u;
-      if (detail > 1) rickTail(b, c, { u, front, rim, metal, detail, step: spacing, count, edge: under });
+      if (detail > 1) rickTail(b, rickSwap(c, p.gtArm), { u, front, rim, metal, detail, step: spacing, count, edge: under });
     } else if (c?.vibrato || c?.headless) {
       end = -c.tailEnd * u;
     } else if (body.trapeze) {
@@ -940,7 +956,7 @@ function stringed(p, bass, detail = 1) {
     }
   }
   if (c?.vibrato && p.gtArm !== 1 && p.gtArm !== 11 && detail > 1) mustangVibrato(b, c, { u, front, metal, detail, step: spacing, count, hw });
-  if (!bass && ![1, 10].includes(p.gtArm) && !c?.bigsby && FaceParts.hasArm(p)) { // ビグスビーとマエストロの腕は本体と一緒に描く
+  if (!bass && ![1, 10].includes(p.gtArm) && p.gtArm < TAIL.TRAPEZE && !c?.bigsby && FaceParts.hasArm(p)) { // ビグスビーとマエストロの腕は本体と一緒に描く
     if (c?.whammy) { // 形ごとの受けに差すアーム
       const [y0, plate] = [-c.whammy * u, front + 0.006 - tailDrop];
       const armX = c.whammyX ? c.whammyX * u : plateArmX;

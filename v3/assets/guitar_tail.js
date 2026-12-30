@@ -4,7 +4,17 @@ import { cylinder, V, PI, box, lerp } from './face_shapes.js';
 import { finer, smooth } from './guitar_geometry.js';
 import { DARK } from './guitar_paint.js';
 import { BRASS, bridgeTools, slotScrew } from './guitar_screws.js';
-import { curveShape } from './guitar_shapes.js';
+import { GUITARS, curveShape } from './guitar_shapes.js';
+
+/** リッケンバッカーどうしで弦留めを取り替えた形。12 = 660 の板（トラピーズ）、20 = R の形。位置は胴の端に合わせる */
+export function rickSwap(c, kind) {
+  const r = 126.4; // 660 と同じ胴の 620 で、R の弦留めが始まる所
+  if (kind === 20) return { ...c, trapeze: null, rickTail: r, tailEnd: r - 10 };
+  if (kind !== 12) return c;
+  const { trapeze: { d, legs, from }, tailEnd } = GUITARS[19].curves;
+  const down = c.rickTail - r;
+  return { ...c, tailEnd: tailEnd + down, trapeze: { d: d.replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, x, y) => `${x} ${Number(y) + down}`), legs, from: from.map((y) => y + down) } };
+}
 
 /** リッケンバッカーの弦留め。返す関数は、弦ごとの留める点 [y, z] */
 export function rickTail(b, c, { u, front, rim, metal, step, count, edge }) {

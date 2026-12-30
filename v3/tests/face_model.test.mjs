@@ -295,6 +295,23 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
 count++;
 console.log('  ok   インレイはどの形でも、形と色を別に選べる');
 
+// テールピース: 選べる形のどれでも描けて、面が増えすぎない
+FaceParts.BRIDGES.forEach((bridges, shape) => {
+  if (FaceParts.HIDDEN_SHAPES.gtShape.includes(shape)) return;
+  for (const detail of [1, 3]) {
+    const make = (gtArm) => createGuitar({ ...FaceParts.normalize({ gtShape: shape, gtArm }), real: detail > 2 }, detail).geometry.attributes.position;
+    const tails = bridges.filter((v) => v >= 12);
+    const base = tails.length ? make(0) : null;
+    for (const v of tails) {
+      const position = make(v);
+      assert.ok(!position.array.some(Number.isNaN), `gtShape ${shape}: ブリッジ ${v} の位置が壊れている`);
+      if (detail > 2) assert.ok(position.count !== base.count || position.array.some((n, i) => n !== base.array[i]), `gtShape ${shape}: ブリッジ ${v} の形が標準と同じ`);
+      assert.ok((position.count - base.count) / 3 < 12000, `gtShape ${shape}: ブリッジ ${v} の面が多すぎる`);
+    }
+  }
+});
+count++;
+console.log('  ok   テールピースは、選べる形のどれでも描ける');
 
 const colorIds = FaceParts.INSTRUMENT_COLORS.map((_, i) => i);
 assert.deepEqual([...INSTRUMENT_COLOR_ORDER].sort((a, b) => a - b), colorIds, '並び順に抜けか重なりがある');
