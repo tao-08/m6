@@ -237,9 +237,8 @@ const trainNakano = (() => {
     // 速度制限と、停止位置までの残りの札
     zero(() => {
       const LEG = k.LEGS.find((l) => l.start < 0);
-      const post = (q, h, x = -2.12) => tube('flat', [[q + 0.05, x, GROUND], [q + 0.05, x, h]], 0.04, '#c9ccc9', 6);
-      const side = (from) => (from === -330 ? 2.12 : -2.12); // -330m は左に分かれる線路があるので右に立てる
-      LEG.limits.slice(1).forEach(([from]) => { post(from, 2.5, side(from)); card(`limit${from}`, from, side(from), 1.55, 0.72, 0.84); });
+      const post = (q, h) => tube('flat', [[q + 0.05, -2.12, GROUND], [q + 0.05, -2.12, h]], 0.04, '#c9ccc9', 6);
+      LEG.limits.slice(1).forEach(k.limit);
       for (const m of [600, 400, 200, 100]) { post(LEG.stop - m, 1.6); card(`left${m}`, LEG.stop - m, -2.12, 1.4, 0.8, 0.5); }
     });
 

@@ -702,7 +702,7 @@ const trainEast = (() => {
       if (on(5000, 5010)) signal(5004, -2.5, 3.9, 'green', GROUND, -0.3);
       if (on(5470, 5570)) signal(5566, 2.1, 3.7, 'green', GROUND);
       if (on(6040, 6070)) signal(6062, -2.3, 3.9, 'green', GROUND, -0.3);
-      LINE.limits.slice(1).forEach(([from]) => { if (from < lo || from >= hi) return; tube('flat', [[from + 0.05, -2.12, GROUND], [from + 0.05, -2.12, 2.5]], 0.045, '#c9ccc9', 6); card(`limit${from}`, from, -2.12, 1.55, 0.72, 0.84); });
+      LINE.limits.slice(1).filter(([from]) => from >= lo && from < hi).forEach(k.limit);
       for (const m of [600, 400, 200, 100]) { const q = LINE.stop - m; if (q < lo || q >= hi) continue; tube('flat', [[q + 0.05, -2.12, GROUND], [q + 0.05, -2.12, 1.6]], 0.04, '#c9ccc9', 6); card(`left${m}`, q, -2.12, 1.4, 0.8, 0.5); }
       for (let d = 65; d >= 25; d -= 5) { const s = (103 - d) * 100; if (s < lo || s >= hi) continue; const big = d % 10 === 0; const [w, y, h] = big ? [0.42, 0.75, 0.66] : [0.26, 0.28, 0.58]; box('flat', s, s + 0.12, -2.1 - w * 0.5, -2.1 + w * 0.5, GROUND, y + h + 0.03, '#f0efe8', { skip: 'uB' }); card(`km${d}`, s - 0.015, -2.1, y, w, h); }
     });
