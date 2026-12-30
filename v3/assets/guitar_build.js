@@ -15,7 +15,7 @@ import { headPainter, HEADS, BASS_HEADS, GUITAR_HEADS, headClamp, curveHead, hea
 import { inlayOf, fretMarks, sideDots, SEAM_DOTS } from './guitar_inlay.js';
 import { jackWell, cupJack, longJack, plateJack, sideJack, faceJack, socket } from './guitar_jack.js';
 import { clearKnob, realKnob, knurledKnob, shapedKnob, printedKnob, flutedKnob, rimmedKnob } from './guitar_knob.js';
-import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, NUT_GAP, NECK_SINK, BASS_FRET_GAP, FRET_GAP, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, fretWire } from './guitar_neck.js';
+import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, ACTIONS, NECK_SINK, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, fretWire } from './guitar_neck.js';
 import { BURSTS, burstOf, COLORS, METALS, finishOf, STAINS, LP_BACKS, PICKGUARDS, WOOD_HEX, MAPLE, burstMix, FIGURES, noise2, stainAt, DARK, TORTOISE, TORTOISE_PLAIN, GOLD_GUARD, PEARL, CLEAR_GUARD, tortoise, pearl, AURORA, aurora, marble, METAL, MARBLES, ROSE } from './guitar_paint.js';
 import { PICKUP_BASE_NONE, BASS_PICKUP_HIGH, bassPlaces, replacedPickups, pickupPlaces, pickupSlots, pickupBase, BASS_SLOTS, pickupSpot, PICKUP_BLACK_HUM, PICKUP_HUM_SHAPES, PICKUP_RINGS, PICKUP_SIZES, pickupScrewSpots, drawBassPickup, filterTron, tronBase, drawTrbxPickup, rickPickup, coveredPickup, magnet, openCoils, pickupRing, coveredHum, earedCover, drawPickup, moat, openPlate, poleHole, lid } from './guitar_pickup.js';
 import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, THICK_BOTTOM, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, BOARD_KINDS, MAHOGANY_KIND, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
@@ -1118,23 +1118,33 @@ function stringed(p, bass, detail = 1) {
   const strings5 = body.strings === 5;
   const sink = p.real && detail > 2 && paths ? NECK_SINK : 0;
   if (detail > 2 && paths) {
-    const nutLow = FRET_TOP + NUT_GAP - sink - neckSlope * (top - pivot);
-    const atPivot = FRET_TOP - sink + (bass ? BASS_FRET_GAP : FRET_GAP);
-    const straight = nutLow + (atPivot - nutLow) * (top - bridge) / (top - pivot);
+    // 弦ごとに、ナットと12フレットの所の弦高（ACTIONS）を通るまっすぐな線を引き、駒の高さを決める。太い弦ほど高い
+    const [thick, thin, nutThick, nutThin] = ACTIONS[bass ? 'bass' : p.gtShape === FaceParts.ACOUSTIC ? 'acoustic' : 'electric'];
+    const mm = real ? span / (bass ? 864 : 648) : MM;
+    const last = paths.length - 1;
+    const fretY = real ? top - span * fretAt(12) : pivot;
+    const crownAt = (y) => FRET_TOP - sink - neckSlope * (y - pivot); // フレットの頭
+    const nutGaps = paths.map((_, i) => (c?.headless ? (nutThick + nutThin) / 2 : lerp(nutThick, nutThin, i / last)) * mm);
+    const nutLows = nutGaps.map((gap) => crownAt(top) + gap);
+    const straights = nutLows.map((low, i) => low + (crownAt(fretY) + lerp(thick, thin, i / last) * mm - low) * (top - bridge) / (top - fretY));
+    const nutLow = (nutLows[0] + nutLows[last]) / 2; // 中央の弦
+    const straight = (straights[0] + straights[last]) / 2;
     const saddleLow = Math.max(straight, SADDLE_MIN - sink + raise(bridge));
     const lift = saddleLow - SADDLE_TOP - raise(bridge);
     const wide = (bass ? (strings5 ? 0.0055 : 0.0045) : 0.0028) * (real ? 0.6 : 1); // 一番太い弦
     const gauges = GAUGES[paths.length].map((g) => g * wide);
     /** 高さ z の部品や弦を、ブリッジと一緒に上げ下げした高さ。胴の面に近い所ほど動かさない */
-    const lifted = (z) => z + lift * Math.max(0, Math.min(1, (z - front) / 0.012));
-    strung = { nutLow, saddleLow, lift, wide, gauges, lifted };
-    b.shift(hardwareFrom, (y, z) => z - lifted(z));
+    const reach = spacing * last / 2;
+    const tilt = (x) => (straights[last] - straights[0]) / 2 * Math.max(-1, Math.min(1, x / reach)); // 太い弦の側が高い、駒の傾き
+    const lifted = (z, x) => z + (lift + tilt(x)) * Math.max(0, Math.min(1, (z - front) / 0.012));
+    strung = { nutLow, nutLows, nutGaps, saddleLow, lift, wide, gauges, lifted };
+    b.shift(hardwareFrom, (y, z, x) => z - lifted(z, x));
     // ピックアップは、弦に当たらない高さまで低くする
-    const lineAt = (y) => saddleLow + (nutLow - saddleLow) * Math.max(0, y - bridge) / (top - bridge);
+    const lineAt = (y, x) => lerp(saddleLow + tilt(x), nutLow, Math.max(0, y - bridge) / (top - bridge));
     const reachX = (bass ? 0.04 : 0.032);
     let squash = 1;
     b.shift(pickupFrom, (y, z, x) => {
-      if (Math.abs(x) < reachX && y > bridge && z - front > 0.004) squash = Math.min(squash, (lineAt(y) - raise(y) - 0.0012) / (z - front));
+      if (Math.abs(x) < reachX && y > bridge && z - front > 0.004) squash = Math.min(squash, (lineAt(y, x) - raise(y) - 0.0012) / (z - front));
       return 0;
     }, moatFrom);
     b.shift(pickupFrom, (y, z) => Math.max(0, z - front) * (1 - Math.max(0.3, squash)), moatFrom);
@@ -1307,8 +1317,8 @@ function stringed(p, bass, detail = 1) {
   if (p.real) b.weld(neckFrom);
   // ヘッドと糸巻き
   const head = HEADS[(bass ? BASS_HEADS : GUITAR_HEADS)[p[`${pre}Shape`]]];
-  if (c?.headless) headClamp(b, { top, front, width, unit: real ? unit : u, board, wood: neckWood, finish: neckFinish, xs: Array.from({ length: strings }, (_, i) => (i - (strings - 1) / 2) * width * 0.82 / (strings - 1)), metal, detail, high: strung ? FRET_TOP + NUT_GAP : 0.022, gauges: strung?.gauges, skinOf });
-  else if (own) curveHead(b, own, { top, front, width, face: headFace, color: headFace ? neckWood : headHex, edgeColor, paint: headPaint, metal, detail, finish: headBack, neck: heelHalf && { wide: neckAt, color: neckWood, finish: neckFinish }, real: p.real, bass, nutTop: strung ? FRET_TOP + NUT_GAP : undefined, slots: p.real && strung && { xs, gauges: strung.gauges, board, boardFinish }, skinOf }); // 弦はナットの溝に収まる
+  if (c?.headless) headClamp(b, { top, front, width, unit: real ? unit : u, board, wood: neckWood, finish: neckFinish, xs: Array.from({ length: strings }, (_, i) => (i - (strings - 1) / 2) * width * 0.82 / (strings - 1)), metal, detail, high: strung ? FRET_TOP + strung.nutGaps[0] : 0.022, gauges: strung?.gauges, skinOf });
+  else if (own) curveHead(b, own, { top, front, width, face: headFace, color: headFace ? neckWood : headHex, edgeColor, paint: headPaint, metal, detail, finish: headBack, neck: heelHalf && { wide: neckAt, color: neckWood, finish: neckFinish }, real: p.real, bass, nutTop: strung ? FRET_TOP + strung.nutGaps[0] : undefined, slots: p.real && strung && { xs, gauges: strung.gauges, lows: strung.nutGaps.map((gap) => FRET_TOP + gap), board, boardFinish }, skinOf }); // 弦はナットの溝に収まる
   else {
     const hShape = curveShape(head.d, 1);
     b.add(new THREE.ExtrudeGeometry(hShape, { depth: p.real ? 0.011 : 0.022, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.004, bevelOffset: p.real ? -0.003 : 0, bevelSegments: detail, curveSegments: detail > 1 ? 14 : 5 }).translate(0, top, front - (p.real ? 0.012 : 0.023)), headFace ? neckWood : headBursts ? edgeColor : headColor, { finish: headBack });
@@ -1364,7 +1374,7 @@ function stringed(p, bass, detail = 1) {
     paths?.forEach((path, i) => strandTail(b, (i - (strings - 1) / 2) * spacing, path, front, at.wide, undefined, false, skinOf(i)));
     headStrings(b, posts, { top, front, oneSide: own?.oneSide, five, xs, skinOf });
   } else { // ヘッド側の弦は、ネックと一緒に倒す
-    headStrings(b, posts, { top, front, oneSide: own?.oneSide, five, xs, heights: strung.gauges.map((g) => FRET_TOP + NUT_GAP + g / 2), radii: strung.gauges.map((g) => g / 2), skinOf });
+    headStrings(b, posts, { top, front, oneSide: own?.oneSide, five, xs, heights: strung.gauges.map((g, i) => FRET_TOP + strung.nutGaps[i] + g / 2), radii: strung.gauges.map((g) => g / 2), skinOf });
   }
   const headAngle = (HEAD_ANGLES[pre][p[`${pre}Shape`]] || 0) * PI / 180;
   if (neckSlope || headAngle) {
@@ -1415,7 +1425,8 @@ function stringed(p, bass, detail = 1) {
   }
   if (p.real && !bass && p.gtShape === 8) explorerBack(b, { body, rim, metal });
   // アーチトップと浮かせたピックガード。胴の上の部品を、盛り上がりの分だけ持ち上げる（側面と裏は動かさない）
-  const along = (y) => (y < bridge ? archAt(0, y) : arched);
+  const tailTop = bridge - 0.015; // ここから下が弦留めの側。ブリッジは途中で分けない
+  const along = (y) => (y < tailTop ? archAt(0, y) : arched);
   // ネックとヘッドを胴へ沈める。胴の中の裏側は動かさない
   if (sink) b.shift(neckFrom, (y, z) => sink * Math.max(Math.max(0, Math.min(1, (z + rim) / rim)), smooth((y - topY) / 0.05)), backFrom);
   if (arched || floating) {
@@ -1435,7 +1446,7 @@ function stringed(p, bass, detail = 1) {
     switchSpans.forEach(([from, by], i) => lift(from, switchSpans[i + 1]?.[0] ?? switchesTo, by));
     lift(switchesTo, hardwareFrom, high);
     // 駒から下（弦を留める側）は、胴の中央の面に沿って下ろす。縁の近くで弦留めが宙に浮かないように
-    lift(hardwareFrom, neckFrom, (x, y, z) => (y < bridge || z - front < 0.003 ? archAt(y < bridge && z - front >= 0.003 ? 0 : x, y) : arched));
+    lift(hardwareFrom, neckFrom, (x, y, z) => (y < tailTop || z - front < 0.003 ? archAt(y < tailTop && z - front >= 0.003 ? 0 : x, y) : arched));
     // ネックとヘッドと弦。胴の中の裏側は動かさず、ヒールの下に段を作らない
     b.shift(neckFrom, (y, z) => -along(y) * Math.max(Math.max(0, Math.min(1, (z + rim) / rim)), smooth((y - topY) / 0.05)), backFrom);
   }
@@ -1452,9 +1463,9 @@ function stringed(p, bass, detail = 1) {
     const side = i - (strings - 1) / 2;
     const [y0, z0] = paths[i][0];
     // 駒の上は、弦の下の面をそろえる。太い弦ほど中心が高い
-    const tail = paths[i].map(([y, z, seated]) => [y, seated ? z + wide / 2 - 0.001 : strung.lifted(front + z + wide / 2 - 0.001) - front + raise(y) + along(y)]); // seated = 面に載せた弦留めの上。高さはそのまま
-    const low = [y0, strung.lifted(front + z0 + wide / 2 - 0.001) - front + raise(y0) + along(y0)];
-    const nut = [top, strung.nutLow + wide / 2 + arched]; // アーチトップはネックごと持ち上げた分を足す
+    const tail = paths[i].map(([y, z, seated]) => [y, seated ? z + wide / 2 - 0.001 : strung.lifted(front + z + wide / 2 - 0.001, side * spacing) - front + raise(y) + along(y)]); // seated = 面に載せた弦留めの上。高さはそのまま
+    const low = [y0, strung.lifted(front + z0 + wide / 2 - 0.001, side * spacing) - front + raise(y0) + along(y0)];
+    const nut = [top, strung.nutLows[i] + wide / 2 + arched]; // アーチトップはネックごと持ち上げた分を足す
     const len = Math.hypot(nut[0] - low[0], nut[1] - low[1]);
     const g = new THREE.CylinderGeometry(wide / 2, wide / 2, len, 10, 1, true).scale(real ? 1 / 0.6 : 1, 1, 1).rotateX(Math.atan2(nut[1] - low[1], nut[0] - low[0])).translate(xs[i], (low[0] + nut[0]) / 2, front + (low[1] + nut[1]) / 2);
     if (real) { // 下の端だけ外へ寄せる

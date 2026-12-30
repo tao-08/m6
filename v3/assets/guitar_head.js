@@ -230,20 +230,21 @@ export function curveHead(b, c, { top, front, width, face, color, edgeColor, pai
   } else for (const [x, y] of c.pegs) b.add(circle(0.0045, ...at(x, y), front + 0.005, 8), metal);
   const [x, y, w, h] = c.nut;
   if (slots) {
-    slottedNut(b, { top, front, width, deep: h * k, low: nutTop, color: c.nutColor || '#f4efe2', ...slots });
+    slottedNut(b, { top, front, width, deep: h * k, color: c.nutColor || '#f4efe2', ...slots });
     if (thin && c.boardLip) boardLip(b, { join, top, front, width, mm: k, ...slots });
     return;
   }
   b.add(box(w * k, h * k, nutTop - 0.012, V(x * k + w * k / 2, top - (y + h / 2) * k, front + (nutTop + 0.012) / 2)), c.nutColor || '#f4efe2');
 }
 const NUT_PAST = 0.0003; // ナットが指板の端より先へ出る長さ。端の面と同じ位置だと、角度によってちらつく
-/** 弦の溝を切ったナット。low = 弦の下の面（溝の底）、xs・gauges = 弦の位置と太さ。溝の深さは弦の太さの半分ほど。指板の下まで通して、指板の端を隠す */
-function slottedNut(b, { top, front, width, deep, low, xs, gauges, color }) {
+/** 弦の溝を切ったナット。lows = 弦ごとの下の面（溝の底）、xs・gauges = 弦の位置と太さ。溝の深さは弦の太さの半分ほど。指板の下まで通して、指板の端を隠す */
+function slottedNut(b, { top, front, width, deep, lows, xs, gauges, color }) {
   const half = width / 2 - 0.00015; // 指板の横の面と重ねない
-  const high = (i) => low + gauges[i] * 0.6;
+  const high = (i) => lows[i] + gauges[i] * 0.6;
   const line = [[-half, 0.015 - BOARD_DEEP], [half, 0.015 - BOARD_DEEP], [half, high(xs.length - 1) - 0.0005], [half - 0.0006, high(xs.length - 1)]];
   for (let i = xs.length - 1; i >= 0; i--) {
     const r = gauges[i] / 2 + 0.00012;
+    const low = lows[i];
     line.push([xs[i] + r, high(i)], [xs[i] + r * 0.8, low + r * 0.35], [xs[i], low - 0.0001], [xs[i] - r * 0.8, low + r * 0.35], [xs[i] - r, high(i)]);
   }
   line.push([-half + 0.0006, high(0)], [-half, high(0) - 0.0005]);

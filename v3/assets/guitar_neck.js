@@ -141,9 +141,11 @@ export function fretWire(wide, detail) {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
   return g;
 }
-export const NUT_GAP = 0.0005; // ナットの所の、フレットと弦のすき間
-export const FRET_GAP = 0.002; // 最後のフレットの所の、フレットと弦のすき間
-export const BASS_FRET_GAP = 0.0024;
+/*
+ * 弦高（mm）。12フレットの頭から弦の下の面まで。[一番太い弦, 一番細い弦, ナットの所の太い弦, 細い弦]
+ * 楽器店や調整の案内が弾きやすいとすすめる範囲の中ほど: エレキ 1.5〜2.0・1.2〜1.6、ベース 2.0〜2.5・1.5〜2.0、アコギ 2.3〜2.5・1.6〜2.0。ナットの所は推測
+ */
+export const ACTIONS = { electric: [1.8, 1.4, 0.6, 0.4], bass: [2.3, 1.8, 0.6, 0.5], acoustic: [2.4, 1.9, 0.6, 0.4] };
 export const NECK_SINK = 0.002; // 寄って見るとき、ネック・ヘッド・弦を胴へ沈める量
 export const SADDLE_TOP = 0.023; // ブリッジの駒の上（下の detailedBridge の高さ）
 export const SADDLE_MIN = 0.019; // これより下げると駒が胴に埋まる
