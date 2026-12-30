@@ -596,6 +596,7 @@ const GUITARS = [
       tail: [-68, 128, 136, 24],
       ...RS_HEAD,
       jackPlate: [155, 262], // 胴の横の四角いジャックプレート
+      knurl: 'dome',
       knobs: [[105, 60, 15], [156, 154, 15]],
       onBody: true,
       slots: [[175.5, 33, 3, 38, -30]],
@@ -632,7 +633,7 @@ const GUITARS = [
       jackPlate: [190, 243], // 胴の横の四角いジャックプレート
       heelCap: [24, 15], // ネックの付け根の裏のふた [半分の幅, 胴から出る長さ]
       strapAt: -65, // 肩のストラップピンの横の位置
-      knobRound: true, // 真ん中だけに細かいひし形の刻みがある、平らな円柱のつまみ
+      knurl: 'round', // 刻みのつまみの形（KNURLS）。リアルだけ
       knobs: [[128.1, -197.6, 15], [97.6, 117.1, 15], [146.4, 165.9, 15], [200.1, 103.7, 15]],
       knobTop: true,
       toggle: { at: [-102.5, -253.8], nut: 'round', tip: 'metal' }, // 先も刻みのある金属
@@ -649,6 +650,7 @@ const GUITARS = [
       bridge: [-51.5, 75, 104, 54],
       saddleSize: [10.4, 32, 12.8, -4],
       jackPlate: [150, 230], // 胴の横の四角いジャックプレート
+      knurl: 'dome',
       knobs: [[105.5, 71, 13], [142, 159, 13]],
       scoops: [[-1, -283], [1, -206]], // カッタウェイの内側の斜めの面
       onBody: true, // 切り替えを胴に直接付ける
@@ -676,6 +678,7 @@ const BASSES = [
       bridgePlate: true,
       bridgeLip: [-53, 262, 102, 8],
       saddleBoxes: [[-50.5, 229, 23, 16.5], [-26, 225, 23, 17], [-1, 221.5, 23, 17], [24, 220, 23, 16]], // 弦ごとの駒
+      knurl: 'flat',
       knobs: [[152, 131, 12], [161, 198, 12]],
       knobLook: { top: 'metal', size: 0.8 },
       jack: [128, 252, 8.5, 8.5, 0],
@@ -763,6 +766,7 @@ const BASSES = [
         [[-152, -140], [-130, -107], [-116, -87], [-105, -62], [-104, -24], [-113, 13], [-141, 59], [-163, 97], [-172, 134], [-166, 176], [-145, 222], [-122, 251], [-95, 284], [-78, 325]],
         [[200, -160], [174, -124], [151, -97], [118, -60], [103, -20], [107, 22], [126, 59], [155, 88], [193, 113], [245, 137]],
       ],
+      knurl: 'domeBass',
       knobs: [[120, 106, 12], [170, 142.5, 12], [99, 177, 12], [156.5, 194.5, 12], [139, 248, 12]],
       miniSwitches: [[93.5, 249, 1.3]], // 小さい切り替え
       ...TRBX_HEAD,
@@ -3143,7 +3147,7 @@ function neckLines(b, { wide, high, rear, top, from, square, outline: head, at }
     }
   };
   for (const s of [-1, 1]) {
-    const xs = Array.from({ length: 11 }, (_, i) => s * at + lerp(-half, half, i / 10));
+    const xs = Array.from({ length: 6 }, (_, i) => s * at + lerp(-half, half, i / 5));
     const join = top - HEAD_JOIN;
     const ys = [...Array.from({ length: 25 }, (_, i) => lerp(from, join, i / 24)), ...Array.from({ length: 6 }, (_, i) => lerp(join, top, (i + 1) / 6))]; // ネックの木と同じ高さで区切る
     const out = (y) => 0.0004 + 0.0004 * smooth((y - join + 0.02) / 0.02); // 断面が変わる所は、木に埋もれないように少し浮かせる
@@ -3181,20 +3185,34 @@ const KNOBS = {
   dome: [[1, 0], [1, 0.014], [0.985, 0.0152], [0.94, 0.0162], [0.86, 0.0168], [0.6, 0.0174], [0.3, 0.0177], [0, 0.0178]],
   knurled: [[1, 0], [1, 0.0022], [0.98, 0.0036], [0.98, 0.0148], [0.86, 0.0176], [0, 0.018]],
 };
-/** グレッチの金属のつまみ。上と下はつるりとした円柱で、間の帯だけに細かいひし形の刻みがある。横に、留めるネジが1つ */
-function diamondKnob(b, { x, y, z, color, detail }) {
+/**
+ * 細かいひし形の刻みが入った金属のつまみ。r = 半径、tall = 高さ、band = 刻みの帯 [下, 上]（高さに対する割合）、dome = 上の面の盛り上がり、
+ * cells = 刻みの細かさ [まわり, 縦]。長さは実物の mm。横に、留めるネジが1つ
+ */
+const KNURLS = {
+  round: { r: 11.5, tall: 14, band: [0.29, 0.76], dome: 0, cells: [80, 9] }, // グレッチ。上と下はつるりとした円柱
+  flat: { r: 8.4, tall: 14.5, band: [0.03, 0.84], dome: 0, cells: [64, 11] }, // プレベ。平らな上の面
+  dome: { r: 9.5, tall: 17.5, band: [0.03, 0.72], dome: 3, cells: [72, 10] }, // 上の面が丸い
+  domeBass: { r: 8.4, tall: 15, band: [0.03, 0.72], dome: 2.6, cells: [56, 6] }, // 面の数の残りが少ない TRBX 用
+};
+function knurledKnob(b, { kind, x, y, z, color, detail }) {
   const fine = detail > 2;
-  const [r, tall] = [11.5 * MM, 14 * MM];
-  const [low, high] = [tall * 0.29, tall * 0.76]; // 刻みの帯
+  const { r: wide, tall: height, band, dome, cells: [around, rows] } = KNURLS[kind];
+  const [r, tall] = [wide * MM, height * MM];
+  const [low, high] = [tall * band[0], tall * band[1]];
   const add = (g, hex = color) => b.add(g.rotateX(PI / 2).translate(x, y, z), hex, { finish: 'metal' });
-  const lathe = (line) => add(new THREE.LatheGeometry(line.map(([w, h]) => new THREE.Vector2(w, h)), fine ? 48 : 20));
+  const lathe = (line) => add(new THREE.LatheGeometry(line.map(([w, h]) => new THREE.Vector2(w, h)), fine ? (around > 60 ? 48 : 24) : 20));
   const deep = 0.3 * MM;
   lathe([[r, 0], [r, low], [r - deep, low + deep]]);
-  lathe([[r - deep, high - deep], [r, high], [r, tall - 0.5 * MM], [r - 0.15 * MM, tall - 0.15 * MM], [r - 0.5 * MM, tall]]);
-  lathe([[r - 0.5 * MM, tall], [0, tall]]);
+  if (dome) {
+    const side = tall - dome * MM; // 丸みの始まり
+    lathe([[r - deep, high - deep], [r, high], [r, side], ...[0.35, 0.62, 0.85, 1].map((t) => [r * (1 - 0.32 * t ** 2.2), side + dome * MM * 0.72 * Math.sin(t * PI / 2)]), [r * 0.36, tall - dome * MM * 0.07], [0, tall]]);
+  } else {
+    lathe([[r - deep, high - deep], [r, high], [r, tall - 0.5 * MM], [r - 0.15 * MM, tall - 0.15 * MM], [r - 0.5 * MM, tall]]);
+    lathe([[r - 0.5 * MM, tall], [0, tall]]);
+  }
   if (!fine) { lathe([[r - deep, low + deep], [r - deep, high - deep]]); return; } // 小さく見せるときは刻みを省く
   // 山と谷を互い違いに並べると、ひし形の刻みになる
-  const [around, rows] = [80, 9];
   const at = (i, j) => {
     const a = i / around * PI * 2;
     const out = r + (j === 0 || j === rows ? -deep : (i + j) % 2 ? 0.12 * MM : -deep);
@@ -3210,7 +3228,7 @@ function diamondKnob(b, { x, y, z, color, detail }) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
   g.computeVertexNormals();
   add(g, darker(color, 0.06));
-  const screw = (geo, out, hex) => add(geo.translate(0, low + 0.6 * MM, r + out * MM).rotateY(0.6), hex);
+  const screw = (geo, out, hex) => add(geo.translate(0, (kind === 'round' ? low + 0.6 * MM : tall * 0.36), r + out * MM).rotateY(0.6), hex);
   screw(new THREE.CircleGeometry(1.9 * MM, 14), 0.16, '#1b1b1f');
   screw(new THREE.CircleGeometry(1.6 * MM, 14), 0.22, color);
   screw(new THREE.PlaneGeometry(0.45 * MM, 3 * MM).rotateZ(0.4), 0.28, '#1b1b1f');
@@ -4321,7 +4339,7 @@ function stringed(p, bass, detail = 1) {
   }
   if (hollow) {
     const plain = new THREE.Color(edgeColor);
-    topFace(b, backEdge, 0.0055, (x, y) => hollow.drop(x, y) - rim, (x, y) => (backTint ? backTint(x, y) : plain.clone()), woodSkin('body', age), [backTint ? 0.014 : 0.03, (x, y) => Math.abs(hollow.crease(x, y) - 0.001) < 0.006]);
+    topFace(b, backEdge, 0.0065, (x, y) => hollow.drop(x, y) - rim, (x, y) => (backTint ? backTint(x, y) : plain.clone()), woodSkin('body', age), [backTint ? 0.014 : 0.03, (x, y) => Math.abs(hollow.crease(x, y) - 0.001) < 0.006]);
   }
   const plainHeight = body.arch ? (x, y) => rim + 0.001 + 0.004 * smooth((toEdge(poly, x, y) - inner) / 0.07) : () => rim + (rounded ? 0 : scoop && body.curves.scoopSize ? 0.0002 : 0.001);
   // アーチトップ。中心線が頂点の、左右へなめらかに下がるドーム。胴に載る部品は後で持ち上げる
@@ -4338,7 +4356,7 @@ function stringed(p, bass, detail = 1) {
     : detail > 1 // 穴をあけると、穴のまわりの細長い面が多く割れるので粗くする
     ? GRAIN_MESH[1][drawn] : GRAIN_MESH[0][drawn];
   const sharp = scoop && body.curves.facets && !drawn; // 折れ目の近くだけ網目を細かくする
-  if (bursts || stained || grain || body.arch || body.curves?.sideShade || drop || open) topFace(b, rounded ? backEdge : poly, sharp ? 0.0045 : scoop && body.curves.scoopSize && !bursts && !stained && !drawn ? 0.004 : fineness, height, surfaceColor, faceSkin, sharp ? [bursts || stained ? 0.0095 : 0.02, (x, y) => Math.abs(scoop.crease(x, y) - 0.001) < 0.006] : drop && !bursts && !stained && !drawn && !body.curves?.sideShade ? [0.02, scoop ? (x, y) => { const d = scoop.crease(x, y); return d > -0.004 && d < 0.006; } : (x, y) => Math.abs(carve.crease(x, y) - 0.007) < 0.012] : open && !body.arch && !bursts && !stained && !drawn && !body.curves?.sideShade ? [0.03, () => false] : null, [...(open ? holes : []), ...(well ? [well.hole] : [])]);
+  if (bursts || stained || grain || body.arch || body.curves?.sideShade || drop || open) topFace(b, rounded ? backEdge : poly, sharp ? 0.0045 : scoop && body.curves.scoopSize && !bursts && !stained && !drawn ? 0.004 : fineness, height, surfaceColor, faceSkin, sharp ? [bursts || stained ? 0.0095 : 0.028, (x, y) => Math.abs(scoop.crease(x, y) - 0.001) < 0.006] : drop && !bursts && !stained && !drawn && !body.curves?.sideShade ? [0.02, scoop ? (x, y) => { const d = scoop.crease(x, y); return d > -0.004 && d < 0.006; } : (x, y) => Math.abs(carve.crease(x, y) - 0.007) < 0.012] : open && !body.arch && !bursts && !stained && !drawn && !body.curves?.sideShade ? [0.03, () => false] : null, [...(open ? holes : []), ...(well ? [well.hole] : [])]);
   if (bind) {
     const points = bodyShape(body).getPoints(curve);
     const ring = points.map((v) => [v.x, v.y]);
@@ -4535,8 +4553,8 @@ function stringed(p, bass, detail = 1) {
     knobSpans.push([knobFrom, overGuard(x, y) && !draped ? guardLift : archAt(x, y)]);
     const lower = () => { if (p.real) { const d = knobDrop(x, y); b.shift(knobFrom, () => d); } };
     if (p.real && detail > 1) { // 実物の形。ストラトは裾の広い樹脂、色の指定が無いものは刻みの付いた金属、ほかは帽子の形
-      if (c?.knobRound) {
-        diamondKnob(b, { x, y, z: front + 0.013, color: metal, detail });
+      if (c?.knurl) {
+        knurledKnob(b, { kind: c.knurl, x, y, z: front + 0.013, color: metal, detail });
         lower();
         continue;
       }
