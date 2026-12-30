@@ -409,4 +409,21 @@ for (const [name, make, most] of [...STUDIO_LOOKS.map(({ kit }) => [`ドラム $
 }
 count++;
 console.log('  ok   ドラムとアンプは床に付き、面が増えすぎない');
+const { bevelPlies, GUARD_PLIES } = await import('../assets/guitar_guard.js');
+{ // べっ甲の縁: 外から白・黒・白・べっ甲の順に、外側の高さから上の面まで続けて上がる。とがった角でも輪郭の外へ出ない
+  const poly = [[0, 0], [0.1, 0], [0.1, 0.05], [0.004, 0.2], [0, 0.2]];
+  const drawn = [];
+  const top = bevelPlies({ add: (g, hex) => drawn.push([hex, g.attributes.position.array]) }, poly, 0, 0.0026, GUARD_PLIES, () => null, 'guard');
+  assert.deepStrictEqual(drawn.map(([hex]) => hex), ['#f4f2ee', '#17150f', '#f4f2ee', '#ffffff']);
+  let from = 0;
+  for (const [, at] of drawn) {
+    const heights = at.filter((_, i) => i % 3 === 2);
+    assert.ok(Math.abs(Math.min(...heights) - from) < 1e-6, '帯の間にすき間がある');
+    from = Math.max(...heights);
+    for (let i = 0; i < at.length; i += 3) assert.ok(at[i] > -1e-6 && at[i] < 0.1 + 1e-6 && at[i + 1] > -1e-6 && at[i + 1] < 0.2 + 1e-6, '輪郭の外へ出ている');
+  }
+  assert.ok(Math.abs(from - 0.0026) < 1e-6 && top.length >= 3);
+}
+count++;
+console.log('  ok   べっ甲のピックガードの縁は、白・黒・白の層になる');
 console.log(`${count} 件成功`);
