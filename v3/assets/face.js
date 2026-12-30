@@ -530,7 +530,7 @@ async function refresh() {
  *  作成画面
  * ========================================================= */
 const LIKES = ['なし', '犬の散歩', '猫', 'ケーキ', '風呂敷', '寝る', 'コーヒー', 'ラーメン', 'アイス', '読書', 'スマホ', 'カメラ', 'ゲーム機', 'サッカー', '自転車', '花', 'ギター', 'ツイッター', 'デュエルマスターズ', '紅茶'];
-import { INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER, METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, instrumentColorSwatches, instrumentColorOrder } from './face_instrument_meta.js';
+import { INSTRUMENTS, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER, METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, BIND_SWATCHES, BIND_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, instrumentColorSwatches, instrumentColorOrder } from './face_instrument_meta.js';
 
 /** 調整の項目 [キーの後ろ, 名前] */
 const ADJUST = { Y: '上下', Gap: '間隔', Size: '大きさ', Rot: '角度', Stretch: '縦横', X: '左右' };
@@ -633,7 +633,7 @@ function instrumentGroups() {
       { ...colors(`${pre}Wood`, 'ネック', necks.list), names: necks.names, order: necks.order },
       !noHead && { ...colors(`${pre}Head`, 'ヘッド', heads.list), names: heads.names, order: heads.order },
       // 「なし」の見本は斜めの線
-      { ...colors(`${pre}Bind`, 'バインディング', ['linear-gradient(45deg, #fff 45%, #d13f3c 45% 55%, #fff 55%)', '#ffffff', '#f1e3bd', '#1b1b20']), names: ['なし', '白', 'クリーム', '黒'], close: true },
+      { ...colors(`${pre}Bind`, 'バインディング', BIND_SWATCHES), names: BIND_NAMES, close: true },
       ...(edit.parts[`${pre}Bind`] && !noHead ? [toggle('BindBody', 'ボディのバインディング'), toggle('BindHead', 'ヘッドのバインディング')] : []),
       { ...colors(`${pre}Metal`, 'パーツの色', METALS.map((m) => m[0])), names: METALS.map((m) => m[1]), close: true },
       toggle('Line', 'ライン'), toggle('FHole', 'f字孔'), pre === 'gt' && toggle('Arm', edit.parts.gtShape === 12 ? 'ビグスビー' : 'アーム') && {

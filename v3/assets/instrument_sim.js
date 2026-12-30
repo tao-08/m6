@@ -14,7 +14,7 @@ import { createStickers, SIZE } from './instrument_stickers.js';
 import {
   INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
   METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
-  BIND_SWATCHES, BIND_NAMES, KB_STAND_NAMES, SHAPE_NAMES,
+  BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES,
   instrumentColorSwatches, instrumentColorOrder,
 } from './face_instrument_meta.js';
 
@@ -298,6 +298,7 @@ const THUMB_KEYS = {
   Inlay: ['Neck', 'InlayColor'],
   Guard: ['Color', 'GuardColor', 'Metal'],
   Arm: ['Color', 'Guard', 'GuardColor', 'Metal'],
+  Bind: ['Color', 'Grain', 'GrainDepth', 'GrainBody'],
   Pu: ['Color', 'Guard', 'GuardColor', 'Metal', 'PuColor', 'PuRing'],
 };
 
@@ -309,6 +310,7 @@ function optionThumb(key, val, focus) {
   if (name === 'PuColor' || name === 'PuRing') for (const n of ['PuF', 'PuC', 'PuR']) if (parts[pre + n] !== undefined) changes[pre + n] = parts[pre + n];
   // ピックガードは、選ぶ欄のほかでは外して写す（白い部品が紛れない）
   if (name !== 'Guard') changes[`${pre}Guard`] = 0;
+  if (name === 'Bind') changes[`${pre}BindBody`] = 1;
   const p = FaceParts.normalize({ ...standardParts(pre, parts[`${pre}Shape`]), ...changes, [key]: val });
   return thumbImg(`option:${focus}:${JSON.stringify(Object.entries(p).filter(([k]) => k.startsWith(pre)))}`, () => closeup(pre, p, focus));
 }
@@ -317,12 +319,12 @@ function optionThumb(key, val, focus) {
 function closeup(kind, p, [spot, width, at = 0]) {
   if (!renderer) return null;
   // 細かさは写す所で変える（ブリッジの部品は 3 でないと描かれない。全身と指板は粗くてよく、速い）
-  const obj = buildInstrument(kind, { ...p, real: true, screws: true }, { bridge: 3, pickups: 2 }[spot] || 1);
+  const obj = buildInstrument(kind, { ...p, real: true, screws: true }, { bridge: 3, pickups: 2, edge: 2 }[spot] || 1);
   realLook.dress(obj);
   const mesh = obj.children[0];
   const { spots } = mesh.userData;
-  const y = spot === 'pickups' ? spots.pickups[at] : spots[spot] + at;
-  const center = obj.position.clone().add(mesh.position).add(new THREE.Vector3(0, y, 0));
+  const y = spot === 'pickups' ? spots.pickups[at] : spot === 'edge' ? spots.edge.y : spots[spot] + at;
+  const center = obj.position.clone().add(mesh.position).add(new THREE.Vector3(spot === 'edge' ? spots.edge.x : 0, y, 0));
   const half = width / 2;
   const camera = new THREE.OrthographicCamera(-half, half, half, -half, 0.05, 5);
   camera.position.set(center.x, center.y, 1);
@@ -765,7 +767,8 @@ function renderTabs() {
   }
 }
 
-function swatchGroup(title, key, list, names, order = null) {
+/** of・to = 1つの番号に複数の項目をまとめた欄で、選んでいる番号と、選んだときに入れる値 */
+function swatchGroup(title, key, list, names, order = null, of = (v) => v, to = (i) => i) {
   const ids = order || list.map((_, i) => i);
   return el('section', { class: 'isim-group' },
     el('h2', { class: 'isim-group__title', text: title }),
@@ -774,8 +777,8 @@ function swatchGroup(title, key, list, names, order = null) {
       class: 'isim-swatch',
       'aria-label': `${title}: ${names[i] || i}`,
       title: names[i] || String(i),
-      'aria-pressed': String(parts[key] === i),
-      on: { click: () => setParts({ [key]: i }) },
+      'aria-pressed': String(of(parts[key]) === i),
+      on: { click: () => setParts({ [key]: to(i) }) },
     }, el('span', { class: 'isim-swatch__dot', style: `background:${list[i]}` }))))
   );
 }
@@ -977,7 +980,8 @@ function showSection(id) {
 const shapeSections = (pre) => [shapeSection(`${pre}Shape`)];
 
 function bodySections(pre, colorList) {
-  const binding = swatchGroup('バインディング', `${pre}Bind`, BIND_SWATCHES, BIND_NAMES);
+  const { color: bindColor, type: bindType } = FaceParts.bindOf(parts[`${pre}Bind`]);
+  const binding = swatchGroup('バインディング', `${pre}Bind`, BIND_SWATCHES, BIND_NAMES, null, () => bindColor, (i) => (i ? bindType * 10 + i : 0));
   const grain = thumbGroup('木目', `${pre}Grain`, GRAIN_NAMES, (i) => grainThumb(`${pre}Grain`, i), GRAIN_ORDER);
   grain.classList.add('isim-grains');
   for (const [group, name] of [[grain, `${pre}Grain`], [binding, `${pre}Bind`]]) { // 付ける場所
@@ -992,7 +996,16 @@ function bodySections(pre, colorList) {
     ...(parts[`${pre}Grain`] ? [depthGroup(pre)] : []),
     optionGroup('加工', `${pre}Age`, AGE_NAMES, ['body', 0.48], AGE_ORDER),
     binding,
+    ...(bindColor ? [bindTypeGroup(pre, bindColor)] : []),
   ];
+}
+
+/** バインディングの種類。値は色とまとめた番号 */
+function bindTypeGroup(pre, color) {
+  const key = `${pre}Bind`;
+  const values = BIND_TYPE_NAMES.map((_, i) => i * 10 + color);
+  const names = Object.fromEntries(values.map((v, i) => [v, BIND_TYPE_NAMES[i]]));
+  return optionGroup('バインディングの種類', key, names, ['edge', 0.03], values);
 }
 
 function depthGroup(pre) {

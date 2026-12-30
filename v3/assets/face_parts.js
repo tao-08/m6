@@ -24,9 +24,9 @@
     "top": [0, 27, 0], "topColor": [0, 11, 5], "bottom": [0, 12, 0], "bottomColor": [0, 11, 4], "shoe": [0, 7, 0], "shoeColor": [0, 11, 0], "hat": [0, 7, 0], "hatColor": [0, 12, 3],
     "like1": [0, 19, 0], "like2": [0, 19, 0], "like3": [0, 19, 0],
     "gtShape": [0, 20, 0], "gtColor": [0, 39, 3], "gtBack": [0, 40, 0], "gtGuard": [0, 3, 2], "gtGuardColor": [0, 20, 2], "gtNeck": [0, 8, 0], "gtHead": [0, 10, 0], "gtWood": [0, 11, 0],
-    "gtGrain": [0, 13, 0], "gtGrainDepth": [0, 2, 1], "gtGrainBody": [0, 1, 1], "gtGrainHead": [0, 1, 0], "gtMetallic": [0, 1, 0], "gtAge": [0, 5, 0], "gtArm": [0, 11, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 3, 0], "gtBind": [0, 3, 0], "gtBindBody": [0, 1, 1], "gtBindHead": [0, 1, 0], "gtInlay": [0, 7, 1], "gtInlayColor": [0, 5, 0], "gtFHole": [0, 1, 0], "gtPuF": [0, 6, 0], "gtPuC": [0, 6, 0], "gtPuR": [0, 6, 0], "gtPuColor": [0, 6, 0], "gtPuRing": [0, 7, 0],
+    "gtGrain": [0, 13, 0], "gtGrainDepth": [0, 2, 1], "gtGrainBody": [0, 1, 1], "gtGrainHead": [0, 1, 0], "gtMetallic": [0, 1, 0], "gtAge": [0, 5, 0], "gtArm": [0, 11, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 3, 0], "gtBind": [0, 49, 0], "gtBindBody": [0, 1, 1], "gtBindHead": [0, 1, 0], "gtInlay": [0, 7, 1], "gtInlayColor": [0, 5, 0], "gtFHole": [0, 1, 0], "gtPuF": [0, 6, 0], "gtPuC": [0, 6, 0], "gtPuR": [0, 6, 0], "gtPuColor": [0, 6, 0], "gtPuRing": [0, 7, 0],
     "baShape": [0, 7, 0], "baColor": [0, 39, 4], "baGuard": [0, 3, 2], "baGuardColor": [0, 20, 1], "baNeck": [0, 8, 1], "baHead": [0, 10, 0], "baWood": [0, 11, 0],
-    "baGrain": [0, 13, 0], "baGrainDepth": [0, 2, 1], "baGrainBody": [0, 1, 1], "baGrainHead": [0, 1, 0], "baMetallic": [0, 1, 0], "baAge": [0, 5, 0], "baLine": [0, 1, 0], "baMetal": [0, 3, 0], "baBind": [0, 3, 0], "baBindBody": [0, 1, 1], "baBindHead": [0, 1, 0], "baInlay": [0, 7, 1], "baInlayColor": [0, 5, 0], "baFHole": [0, 1, 0], "baPuF": [0, 6, 0], "baPuR": [0, 6, 0], "baPuColor": [0, 5, 0],
+    "baGrain": [0, 13, 0], "baGrainDepth": [0, 2, 1], "baGrainBody": [0, 1, 1], "baGrainHead": [0, 1, 0], "baMetallic": [0, 1, 0], "baAge": [0, 5, 0], "baLine": [0, 1, 0], "baMetal": [0, 3, 0], "baBind": [0, 49, 0], "baBindBody": [0, 1, 1], "baBindHead": [0, 1, 0], "baInlay": [0, 7, 1], "baInlayColor": [0, 5, 0], "baFHole": [0, 1, 0], "baPuF": [0, 6, 0], "baPuR": [0, 6, 0], "baPuColor": [0, 5, 0],
     "kbShape": [0, 2, 0], "kbColor": [0, 11, 0], "kbPanel": [0, 11, 0], "kbStand": [0, 2, 0]
   };
 
@@ -45,6 +45,13 @@
     '#ff7a3a']; // 39 ファイヤーグロー
   // 木目（gtGrain・baGrain）: 0 なし, 1 虎杢, 2 ナチュラル（柾目）, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢, 10 白縞虎杢, 11 大虎杢, 12 布袋柄（6〜11 は染めて光る杢）。濃さ（GrainDepth）: 0 薄め, 1 標準, 2 濃いめ
   // GrainBody・GrainHead、BindBody・BindHead は、選んだ木目とバインディングをボディ・ヘッドに付けるか
+  /*
+   * バインディング（gtBind・baBind）: 0 なし。ほかは 種類 × 10 + 色。種類と色を1つの番号にまとめ、保存する文字列を長くしない
+   * 種類: 0 一重, 1 二重線（ES-345 の白・黒・白）, 2 多層（レスポール・カスタム）, 3 点線（リッケンバッカー 660）, 4 ヘリンボーン
+   * 色: 1 白, 2 クリーム, 3 黒, 4 飴色, 5 べっ甲, 6 赤, 7 ゴールドラメ, 8 アバロン, 9 木
+   */
+  const BIND_COLORS = [null, '#ffffff', '#f1e3bd', '#1b1b20', '#e3b668', '#4a2412', '#a01c1e', '#c98a2c', '#8f9a86', '#dba45c'];
+  const bindOf = (v) => ({ color: v % 10, type: Math.floor(v / 10) });
   const NATURAL_GRAIN = 2;
   const WOOD_GRAINS = [2, 3]; // 胴の表だけでなく、裏とネックにも出る木目
   // 指板のインレイ（gtInlay・baInlay）: 0 なし, 1 ドット, 2 台形, 3 ブロック, 4 半円, 5 シャークフィン, 6 ダイヤ, 7 バード。色（InlayColor）: 0 白, 1 黒, 2 クリーム, 3 ホワイトパール, 4 オーロラパール, 5 金
@@ -80,7 +87,7 @@
   /** コレクションでアームを付けるときのブリッジ */
   const armBridge = (shape) => [2, 7, 1].find((v) => BRIDGES[shape].includes(v)) || 0;
   const SHAPE_DEFAULTS = {
-    gt: [2, 1, 1, 2, 2, 1, 2, 2, 2, 0, 2, 2, 1, 0, 2, 2, 2, 2, 2, 2, 0].map((Guard, i) => ({ Guard, Arm: { 9: 9, 12: 1, 14: 7 }[i] || 0, Line: i === 11 ? 1 : 0, Head: [2, 5, 6, 7, 9, 11, 13].includes(i) ? 2 : [8, 9, 12, 16, 17, 18, 19].includes(i) ? 1 : 0, Neck: i === 20 ? 8 : i && i !== 4 ? 1 : 0, Metal: { 9: 2, 12: 1, 13: 2, 20: 2 }[i] || 0, Color: [11, 3, 15, 0, 3, 3, 0, 26, 10, 6, 10, 13, 14, 4, 17, 4, 39, 2, 0, 39, 10][i], GuardColor: { 14: 13, 15: 0, 16: 0, 17: 0, 18: 0, 19: 20, 0: 0, 1: 0, 3: 0, 5: 1, 6: 1, 7: 0, 8: 0, 9: 1, 10: 12, 12: 14 }[i] ?? 2, Grain: { 5: 2, 7: 2, 8: 2, 9: 10, 17: 2, 20: 2 }[i] ?? 0, GrainHead: i === 17 ? 1 : 0, Wood: { 9: 5, 16: 11, 18: 11, 19: 11, 20: 2 }[i] || 0, Bind: { 2: 2, 5: 2, 9: 2, 10: 3, 11: 2, 12: 1, 13: 1, 17: 1, 18: 1, 19: 1 }[i] || 0, BindBody: [11, 13].includes(i) ? 0 : 1, BindHead: [11, 12, 13].includes(i) ? 1 : 0, Inlay: { 2: 2, 4: 0, 6: 2, 9: 7, 11: 0, 12: 4, 13: 5, 17: 5, 18: 5, 19: 5 }[i] ?? 1, InlayColor: i === 9 ? 4 : i === 0 ? 1 : 0, FHole: [5, 12, 16, 17].includes(i) ? 1 : 0, PuF: { 3: 4, 9: 3, 11: 3 }[i] ?? 0, PuC: 0, PuR: { 3: 4, 9: 3, 11: 3 }[i] ?? 0, PuColor: i === 9 ? 2 : 0, PuRing: 0, Back: i === 9 ? 29 : 0 })),
+    gt: [2, 1, 1, 2, 2, 1, 2, 2, 2, 0, 2, 2, 1, 0, 2, 2, 2, 2, 2, 2, 0].map((Guard, i) => ({ Guard, Arm: { 9: 9, 12: 1, 14: 7 }[i] || 0, Line: i === 11 ? 1 : 0, Head: [2, 5, 6, 7, 9, 11, 13].includes(i) ? 2 : [8, 9, 12, 16, 17, 18, 19].includes(i) ? 1 : 0, Neck: i === 20 ? 8 : i && i !== 4 ? 1 : 0, Metal: { 9: 2, 12: 1, 13: 2, 20: 2 }[i] || 0, Color: [11, 3, 15, 0, 3, 3, 0, 26, 10, 6, 10, 13, 14, 4, 17, 4, 39, 2, 0, 39, 10][i], GuardColor: { 14: 13, 15: 0, 16: 0, 17: 0, 18: 0, 19: 20, 0: 0, 1: 0, 3: 0, 5: 1, 6: 1, 7: 0, 8: 0, 9: 1, 10: 12, 12: 14 }[i] ?? 2, Grain: { 5: 2, 7: 2, 8: 2, 9: 10, 17: 2, 20: 2 }[i] ?? 0, GrainHead: i === 17 ? 1 : 0, Wood: { 9: 5, 16: 11, 18: 11, 19: 11, 20: 2 }[i] || 0, Bind: { 2: 2, 5: 2, 9: 2, 10: 3, 11: 2, 12: 1, 13: 1, 17: 1, 18: 1, 19: 31 }[i] || 0, BindBody: [11, 13].includes(i) ? 0 : 1, BindHead: [11, 12, 13].includes(i) ? 1 : 0, Inlay: { 2: 2, 4: 0, 6: 2, 9: 7, 11: 0, 12: 4, 13: 5, 17: 5, 18: 5, 19: 5 }[i] ?? 1, InlayColor: i === 9 ? 4 : i === 0 ? 1 : 0, FHole: [5, 12, 16, 17].includes(i) ? 1 : 0, PuF: { 3: 4, 9: 3, 11: 3 }[i] ?? 0, PuC: 0, PuR: { 3: 4, 9: 3, 11: 3 }[i] ?? 0, PuColor: i === 9 ? 2 : 0, PuRing: 0, Back: i === 9 ? 29 : 0 })),
     ba: [2, 2, 2, 1, 0, 1, 0, 2].map((Guard, i) => ({ Guard, Line: 0, Head: i === 6 ? 1 : i === 2 || i === 7 ? 2 : 0, Neck: 1, Metal: i === 6 ? 2 : 0, Color: [11, 18, 0, 4, 4, 4, 12, 1][i], GuardColor: [12, 1, 1, 1, 1, 1, 1, 1][i], Grain: { 1: 2, 6: 1 }[i] ?? 0, GrainHead: 0, Wood: 0, Bind: i === 3 ? 2 : 0, BindBody: 1, BindHead: 0, Inlay: { 3: 0, 4: 0, 5: 0, 6: 0 }[i] ?? 1, InlayColor: 0, FHole: 0 })),
   };
   SHAPE_DEFAULTS.gt[9].Bind = 0; // PRS は選んだときはバインディングなし。前に保存した楽器は下の normalize でクリームのまま
@@ -181,6 +188,7 @@
     }
     for (const pre of ['gt', 'ba']) {
       const shape = out[`${pre}Shape`];
+      if (out[`${pre}Bind`] % 10 === 0) out[`${pre}Bind`] = 0; // 色の無い番号は「なし」
       // フチ・インレイ・f字孔は、項目が無い（前に保存した顔）なら形の初期値にする
       for (const name of ['Bind', 'BindHead', 'Inlay', 'InlayColor', 'FHole']) if (!Number.isInteger(data?.[pre + name])) out[pre + name] = SHAPE_DEFAULTS[pre][shape][name];
       if (pre === 'gt' && shape === 9 && !Number.isInteger(data?.gtBind)) out.gtBind = 2;
@@ -523,7 +531,7 @@
     return normalize(p);
   }
 
-  const FaceParts = { FULL_GUARD_GT, HEADLESS_GT, NO_GUARD_GT, hasPickupRing, FIXED_RING_SHAPES, DRESSES, RIMLESS, SILVER, CLEAR, HAT_DEFAULTS, dyeable, SHORT_FRONTS, SHORT_BACKS, HAIR_STYLES, FIELDS, COLORS, INSTRUMENT_COLORS, NECK_WOODS, NECK_COLORS, BOARD_COLORS, HEAD_WOODS, WOOD_GRAINS, GRAIN_DEPTHS, SHAPE_DEFAULTS, BRIDGES, hasArm, armBridge, HIDDEN_SHAPES, F_HOLES, PICKUP_SHAPES, PICKUP_SHAPES_BA, FULL_GUARD, ACOUSTIC, VIOLIN, MOODS, FACE_BOX, counts: {
+  const FaceParts = { FULL_GUARD_GT, HEADLESS_GT, NO_GUARD_GT, hasPickupRing, FIXED_RING_SHAPES, DRESSES, RIMLESS, SILVER, CLEAR, HAT_DEFAULTS, dyeable, SHORT_FRONTS, SHORT_BACKS, HAIR_STYLES, FIELDS, COLORS, INSTRUMENT_COLORS, NECK_WOODS, NECK_COLORS, BOARD_COLORS, HEAD_WOODS, WOOD_GRAINS, GRAIN_DEPTHS, SHAPE_DEFAULTS, BRIDGES, hasArm, armBridge, HIDDEN_SHAPES, BIND_COLORS, bindOf, F_HOLES, PICKUP_SHAPES, PICKUP_SHAPES_BA, FULL_GUARD, ACOUSTIC, VIOLIN, MOODS, FACE_BOX, counts: {
     skin: SKINS.length, brow: BROW_DRAW.length, eye: EYE_DRAW.length, nose: NOSE_DRAW.length, mouth: MOUTH_DRAW.length,
   }, mix, normalize, render, random };
 

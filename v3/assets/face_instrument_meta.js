@@ -63,8 +63,12 @@ export function headChoices(FaceParts, parts, pre, neck) {
     order: [...(dark ? [3, 0] : [parts[`${pre}Head`] === 3 ? 3 : 0]), ...after, 1, 2],
   };
 }
-export const BIND_SWATCHES = ['linear-gradient(45deg, #fff 45%, #d13f3c 45% 55%, #fff 55%)', '#ffffff', '#f1e3bd', '#1b1b20'];
-export const BIND_NAMES = ['なし', '白', 'クリーム', '黒'];
+// バインディングの色と種類。番号は face_parts.js の BIND_COLORS・bindOf
+export const BIND_SWATCHES = ['linear-gradient(45deg, #fff 45%, #d13f3c 45% 55%, #fff 55%)', '#ffffff', '#f1e3bd', '#1b1b20', '#e3b668',
+  'radial-gradient(circle at 30% 35%, #a8541c 0 18%, transparent 30%), radial-gradient(circle at 70% 65%, #8a3f16 0 16%, transparent 30%), #2e160c', '#a01c1e',
+  'repeating-conic-gradient(#8a5514 0 7%, #e9b95a 0 11%, #b87a22 0 19%)', 'conic-gradient(#b9c6b4, #6f9a92, #c9b9c4, #87a58c, #d8d9c4, #6a8f9a, #b9c6b4)', '#dba45c'];
+export const BIND_NAMES = ['なし', '白', 'クリーム', '黒', '飴色', 'べっ甲', '赤', 'ゴールドラメ', 'アバロン', '木'];
+export const BIND_TYPE_NAMES = ['一重', '二重線', '多層', '点線', 'ヘリンボーン'];
 /** 形の名前（楽器シミュレーター）。番号は gtShape・baShape。空は選べない形 */
 export const SHAPE_NAMES = {
   gt: ['Stratocaster', 'Telecaster', 'Les Paul', 'Jazzmaster / Jaguar', '', 'ES-335', 'SG', 'Flying V', 'Explorer', 'PRS Custom 24', 'Dreadnought', 'Yamaha Revstar', 'Gretsch G6120', 'Jackson Dinky',
