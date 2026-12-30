@@ -14,7 +14,7 @@ import { createStickers, SIZE } from './instrument_stickers.js';
 import {
   INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
   METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
-  BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES, SHAPE_FAMILIES, familyOf, stringPairOf,
+  BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES, SHAPE_FAMILIES, familyOf, stringPairOf, versionsOf,
   instrumentColorSwatches, instrumentColorOrder, STANDARD_BRIDGES,
 } from './face_instrument_meta.js';
 
@@ -871,7 +871,7 @@ function shapeGroup(title, key) {
   for (const { name, models } of SHAPE_FAMILIES[instrument] || []) models.forEach(([i], n) => { names[i] = n ? '' : name; }); // まとめた形は、先頭の番号の見本だけ出す
   const shape = parts[key];
   const family = familyOf(instrument, shape);
-  const shown = family ? family.models[0][0] : stringPairOf(instrument, shape)?.[0] ?? shape;
+  const shown = family ? family.models[0][0] : versionsOf(instrument, shape)?.[0][0] ?? stringPairOf(instrument, shape)?.[0] ?? shape;
   const group = thumbGroup(title, key, names, (i) => shapeThumb(instrument, i), null, shown);
   group.classList.add('isim-shapes');
   const selected = group.querySelector('.isim-thumb[aria-pressed="true"]');
@@ -1089,6 +1089,14 @@ function stringGroup(pair) {
   return pair ? [optionGroup('バリエーション', 'baShape', { [pair[0]]: '4弦', [pair[1]]: '5弦' }, ['head', 0.34], pair)] : [];
 }
 
+/** 年代の違い（リッケンバッカーのベース）。色や縁も年代の標準になるので、見本はシェイプと同じ標準の姿 */
+function versionGroup(versions) {
+  if (!versions) return [];
+  const group = thumbGroup('バリエーション', 'baShape', Object.fromEntries(versions), (i) => shapeThumb('ba', i), versions.map(([i]) => i));
+  group.classList.add('isim-small');
+  return [group];
+}
+
 let lastGuard = 0; // ジャズマスター・ジャガーで最後に付けていたピックガード。「なし」にしても、「あり」で同じ型へ戻す
 /** ジャズマスター・ジャガーのピックガードの欄。型はモデルとバリエーションで選ぶので、付け外しだけを選ぶ */
 function modelGuardGroup([full]) {
@@ -1105,6 +1113,7 @@ function partSections(pre) {
   return [
     ...variationGroup(guard.presets),
     ...stringGroup(stringPairOf(pre, parts[`${pre}Shape`])),
+    ...versionGroup(versionsOf(pre, parts[`${pre}Shape`])),
     ...(!guard.order.length ? [] : [
       guard.presets ? modelGuardGroup(guard.presets) : optionGroup('ピックガード', `${pre}Guard`, guard.names, ['body', 0.48], guard.order),
       swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),
