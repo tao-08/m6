@@ -84,6 +84,7 @@ export function backDetails(b, { skin, pre, shapeIndex, poly, body, rim, front, 
     if (bay) cover(bay.frame, [bay.outline]);
     if (bay) drawSprings(b, bay, { height, paint, skin, detail, lid, metal });
   }
+  b.part('neck');
   const flatBack = z0 - (contour || bay ? BACK_LAYER : 0);
   if (bolted && body.curves?.heelCaps) { // 板の無い4本ネジ。黒い座金を胴に沈める
     for (const spot of body.curves.heelCaps) {
@@ -171,6 +172,7 @@ export function trbxBack(b, { body, rim, metal }) {
   for (const [x, y] of [[81, 98], [152, 98], [178, 160], [150, 250], [84, 281], [80, 190]]) screw(x, y, 0.0026, 0.0018);
   lid('M 86 -19 L 129 -19 C 132 -19 133 -18 133 -15 L 133 73 C 133 76 132 78 129 78 L 86 78 C 83 78 82 76 82 73 L 82 -15 C 82 -18 83 -19 86 -19 Z', 0.0014);
   b.add(box(18 * u, 5 * u, 0.0012, V(107.5 * u, 10 * u, -rim - 0.0018)), '#3a3a3f', { finish: 'plastic' }); // 電池のふたのつめ
+  b.part('neck');
   for (const [x, y] of [[23, -120], [-29, -125], [32, -50], [-30, -48]]) { // 輪の中へ沈んだ、十字のボルト
     const at = (g, z) => g.rotateX(PI / 2).translate(x * u, -y * u, -rim - z);
     b.add(at(new THREE.CylinderGeometry(0.0084, 0.0078, 0.0016, 24), 0.0008), metal);
@@ -184,6 +186,7 @@ export function revstarBack(b, { body, rim, metal, detail }) {
   const lid = [[54, 130], [82, 80], [130, 48], [184, 38], [210, 78], [208, 150], [180, 212], [136, 236], [88, 222], [58, 180]].map(([x, y]) => [x * u, -y * u]);
   b.add(new THREE.ExtrudeGeometry(outline(lid, true), { depth: 0.0016, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -rim - 0.0016), '#1c1b1e', { finish: 'plastic' });
   for (const [x, y] of [[132, 60], [196, 68], [196, 160], [138, 220], [72, 150]]) b.add(new THREE.CylinderGeometry(0.0032, 0.0032, 0.0012, 10).rotateX(PI / 2).translate(x * u, -y * u, -rim - 0.0021), metal);
+  b.part('pin');
   strapButton(b, -138 * u, 236 * u, -rim, metal, detail > 1 && 'dish', detail);
 }
 /** エクスプローラーの裏: つまみの並びに沿った、両端の丸い細長いふた */

@@ -117,6 +117,7 @@ export function drawSprings(b, bay, { height, paint, skin, detail, lid, metal })
   sheet([[base(...inner[0], 0.3), base(...inner[1], 0.3)], [base(...inner[3], 0.3), base(...inner[2], 0.3)]], 'matte', false);
   b.add(new THREE.PlaneGeometry(80 * MM, 26 * MM).rotateX(PI).translate(4 * MM, bay.y0 - 6 * MM, back + (POCKET.deep - 0.1) * MM), '#0a0808');
 
+  b.part('bridge');
   // ブロック。弦の玉とスプリングの先が入る穴が並ぶ
   const seat = rounded([[BLOCK.left, BLOCK.bottom, 5], [BLOCK.right, BLOCK.bottom, 5], [BLOCK.right, BLOCK.top, 5], [BLOCK.left, BLOCK.top, 5]], fine ? 5 : 3);
   const facing = outward(seat);
@@ -136,8 +137,10 @@ export function drawSprings(b, bay, { height, paint, skin, detail, lid, metal })
     b.add(new THREE.LatheGeometry(ball, fine ? 8 : 5).rotateZ(PI / 2).translate(x * MM, bay.y0, back + (BLOCK.face + 2.4) * MM), '#c79a4a', { finish: 'metal' });
   }
 
+  if (lid) b.part('lid');
   if (lid) drawLid(b, bay.y0, back, lid, metal, detail);
   if (shut) return; // 蓋の丸い穴からは、ブロックしか見えない
+  b.part('bridge');
 
   // ツメ。底に寝た板と、ネジで引く立った板の L 字。先の5つの舌を起こして、スプリングの輪を掛ける
   const { half, from, to, thick } = CLAW;
@@ -197,6 +200,7 @@ export function drawSprings(b, bay, { height, paint, skin, detail, lid, metal })
   b.add(new THREE.SphereGeometry(2 * MM, 8, 5).scale(1, 1, 0.55).translate(-1 * MM, bay.y0 + 76 * MM, back + CLAW.deep * MM), '#b7b9bb', { finish: 'metal' });
   pipe([[-1, 76, CLAW.deep - 0.9], [4, 77.5, 9.4], [12, 74, 9.2], [20, 72.5, 10.2], [right + 1, 74, 12]], 0.8, fine ? 12 : 6, '#1b1a1c', 'plastic');
 
+  b.part('body');
   if (!lid) for (const [x, y] of COVER_HOLES) {
     const spot = at(x, y, 0);
     const z = height(spot.x, spot.y);
