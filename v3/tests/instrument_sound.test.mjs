@@ -125,6 +125,24 @@ for (const [volume, tone] of [[1, 1], [0.6, 0.3], [1, 0]]) for (const f of [200,
   const { out } = circuit(Float64Array.from({ length: RATE }, (_, i) => Math.sin(w * i / RATE)), RATE, net);
   near(loud(out, 22050) * Math.SQRT2, gain, f > 4000 ? 0.12 : 0.03, `回路 ${volume} ${tone} ${f}Hz`);
 }
+/* レブスターの5段: 2・4段目は、片方がコンデンサ越し。複素数で解いた答えと合い、低い音は3段目より細い */
+{
+  const revstar = build('gt', 11), add = (a, b) => [a[0] + b[0], a[1] + b[1]], mul = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]], inv = ([a, b]) => [a / (a * a + b * b), -b / (a * a + b * b)];
+  assert.deepEqual([revstar.choices, revstar.thins, revstar.start], [[[0], [0, 1], [0, 1], [0, 1], [1]], [null, 1, null, 0, null], 4]);
+  for (const volume of [1, 0.6]) for (const f of [200, 2000, 5000]) {
+    const net = netOf(revstar, [rewind('hum'), rewind('hum')], { volume, thin: 1 }), { side } = net, w = 2 * Math.PI * f;
+    const far = [1 / net.low + 1 / net.amp, w * net.cable], branch = inv(add([net.top, 0], inv(far)));
+    const y1 = inv([net.r, w * net.h]), y2 = inv([side.r, w * side.h]), c = [0, w * side.cut], own = add(y2, [0, w * side.coil]);
+    const link = inv(add(own, c)), load = add(add([0, w * net.coil], inv([net.tone, -1 / (w * net.cap)])), branch); // もう1つの出口を消去する
+    const through = mul(c, link), x = mul(add(y1, mul(through, y2)), inv(add(add(y1, load), add(c, mul(mul(through, c), [-1, 0])))));
+    const fine = RATE * 4, wave = Float64Array.from({ length: fine }, (_, i) => Math.sin(w * i / fine)), { out } = circuit(wave, fine, net, wave); // 細かく刻んで、刻みのずれを除く
+    near(loud(out, fine / 2) * Math.SQRT2, Math.hypot(...x) * Math.hypot(...branch) / Math.hypot(...far), 0.03, `コンデンサ越しの回路 ${volume} ${f}Hz`);
+  }
+  const at = (i) => note(revstar, { picks: revstar.choices[i], thin: revstar.thins[i] });
+  const [front, both, back] = [1, 2, 3].map(at);
+  assert.ok([front, both, back].every((v) => v.every(Number.isFinite)) && new Set([front, both, back].map((v) => loud(v))).size === 3, '3つの段で音が変わらない');
+  console.log(`  ok   音: レブスターの2・4段目は、コンデンサ越しの回路の答えと合う（3段目との差 ${db(loud(front), loud(both)).toFixed(1)} / ${db(loud(back), loud(both)).toFixed(1)} dB、高い音の割合 ${[0, 1, 2, 3, 4].map((i) => treble(at(i)).toFixed(3)).join(' ')}）`);
+}
 /* 電流: 絵の並びに 1/60 秒ごと。アコースティックには無い。鳴っている間は見える大きさが残る */
 const { flow } = sing(strat, { string: 1, seconds: 4 }), row = (sec) => FLOWS.map((_, j) => flow[Math.floor(sec * FLOW_RATE) * FLOWS.length + j]);
 assert.ok(flow.length === 4 * FLOW_RATE * FLOWS.length && flow.every(Number.isFinite) && sing(acoustic, { string: 1, seconds: 1 }).flow === null);

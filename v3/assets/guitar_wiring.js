@@ -6,13 +6,14 @@
  *   グレッチ: gretschguitars.com の Basic Control Guide（Tone Pot・Tone Switch・Tone Switch with Stand By Switch）、リッケンバッカー: harnesses.pdf
  * 出典（部品店・ピックアップの会社の図）
  *   レスポールと SG: WD Music、V とエクスプローラー: Fralin、PRS・Jackson・パシフィカ: Axekool、スティングレイ: Seymour Duncan STC-3M4（つまみの並びは公式の図）
- *   レブスター: ヤマハの整備書の配線図（RSS20 と、P-90型の RSP02T。つなぎ方は同じ）。引き上げる Focus Switch の変圧器、切り替えの 0.0033µF 2つ、RSS20 の音量の入口と真ん中に付く 330kΩ と 561（560pF）は描いていない。3段切り替えの RSE20 の図は確かめていない
- * guess: true は、つなぎ方の図が無く、似た作りの機種から当てはめた形。TRBX は公式の整備書の部品の値（音量 A500k とバランサー AC250k）から、この2つを基板の手前に置いた。
+ *   レブスター: ヤマハの整備書の配線図（RSS20 と、P-90型の RSP02T。つなぎ方は同じ）。引き上げる Focus Switch の変圧器、切り替えの 0.0033µF 2つ、RSS20 の音量の入口と真ん中に付く 330kΩ と 561（560pF）は描いていない。2つのコンデンサは音にだけ入れてある。3段切り替えの RSE20 の図は確かめていない
+ *   TRBX: ヤマハの整備書の TRBX504/505 の配線図。ピックアップもつまみも基板へつなぎ、小さいスイッチを通ってジャックへ。基板の中の順番は図に無く、バランサー → 音量と見て光らせる
+ * guess: true は、つなぎ方の図が無く、似た作りの機種から当てはめた形。
  *   BB は「音量2つとトーン」という仕様だけ確かめた
  *
  * pots = つまみの役目。guitar_shapes.js の並び順。V 音量・T トーン（数字が付くものは、その番号のピックアップだけに効く。0 がネック側）、F リッケンバッカーの5つめ、
  *   B・M 電池で動く形の低音・中音。V0 と V1 だけの形は、それぞれの音量を通った後に合わさる
- * type = gretsch（ピックアップを音量の真ん中の端子へつなぎ、切り替えの後に全体の音量）、mustang（ピックアップごとのスイッチを順につなぐ）、trbx（バランサーと音量の後に基板）、earth = ジャックのアースの行き先
+ * type = gretsch（ピックアップを音量の真ん中の端子へつなぎ、切り替えの後に全体の音量）、mustang（ピックアップごとのスイッチを順につなぐ）、trbx（バランサーと音量も基板へつなぐ）、earth = ジャックのアースの行き先
  * plate = 金属の板に付く形（つまみどうしのアースは板がつなぐ）、mix = ピックアップを音量の真ん中の端子へつなぐ、blend = トーンが切り替えの端子ごとに付く（ストラト）、through = 切り替えからトーンのつまみを通って音量へ（レブスター）
  */
 const EACH = 'T0 V0 T1 V1', RICK = 'V0 T0 V1 T1 F';
@@ -24,7 +25,7 @@ const WIRING = {
     20: { pots: 'V T', guess: true }, 21: { pots: EACH }, 22: { pots: EACH }, 23: { pots: 'V V0 V1', type: 'gretsch' }, 24: { pots: 'V V0 V1', type: 'gretsch' },
   },
   ba: { // 5弦は、もとの4弦の番号で呼ばれる
-    0: { pots: 'V T' }, 1: { pots: 'V0 V1 T', mix: true, plate: true }, 2: { pots: 'V T M B' }, 6: { pots: 'V F B M T', type: 'trbx', guess: true }, 7: { pots: 'V0 V1 T', mix: true, guess: true },
+    0: { pots: 'V T' }, 1: { pots: 'V0 V1 T', mix: true, plate: true }, 2: { pots: 'V T M B' }, 6: { pots: 'V F B M T', type: 'trbx' }, 7: { pots: 'V0 V1 T', mix: true, guess: true },
     12: { pots: EACH }, 13: { pots: EACH },
   },
 };
@@ -58,8 +59,7 @@ export function wiresOf(pre, shape, controls, count, jack) {
     const from = [`pickup${i}`, 'hot'];
     if (spec.type === 'mustang') { hot(from, [slides[i], 'a0'], 'pickup', [i]); earth([`pickup${i}`, 'earth'], [slides[i], 'can'], 'pickup', [i]); continue; }
     earth([`pickup${i}`, 'earth'], own(i) !== undefined ? [own(i), 'can'] : ground, 'pickup', [i]);
-    if (spec.type === 'trbx') { hot(from, [F, i ? 'earth' : 'in'], 'pickup', [i]); continue; }
-    if (active) { hot(from, ['board', `in${i}`], 'pickup', [i]); continue; }
+    if (active) { hot(from, ['board', `in${i}`], 'pickup', [i]); if (spec.type === 'trbx') hot(['board', `in${i}mix`], [F, i ? 'earth' : 'in'], 'pickup', [i]); continue; }
     if (own(i) === undefined) {
       hot(from, selector === undefined ? [V, 'in'] : [selector, `a${i}`], 'pickup', [i]);
       if (minis[i] !== undefined) { split([`pickup${i}`, 'split'], [minis[i], 'a0']); earth([minis[i], 'out'], [V, 'can']); } // コイルの切り替え。途中の線をアースへ落とす
@@ -91,8 +91,9 @@ export function wiresOf(pre, shape, controls, count, jack) {
     if (standby !== undefined) { hot([V, 'out'], [standby, 'a0'], 'toCable'); hot([standby, 'out'], tip, 'toCable'); } else hot(T === undefined ? [V, 'out'] : [T, 'out'], tip, 'toCable');
   } else if (spec.type === 'trbx') {
     for (const [name, at] of Object.entries(pots)) if (name !== 'V' && name !== 'F') hot(['board', `to${name}`], [at, 'in'], 'tone');
-    hot([F, 'out'], [V, 'in'], 'toVolume');
-    hot([V, 'out'], ['board', 'in0'], 'toCable');
+    hot([F, 'out'], ['board', 'inMixed'], 'toVolume');
+    hot(['board', 'inV'], [V, 'in'], 'toVolume');
+    hot([V, 'out'], ['board', 'inLow'], 'toCable');
     if (minis[0] !== undefined) hot(['board', 'out'], [minis[0], 'a0'], 'toCable');
     hot(minis[0] === undefined ? ['board', 'out'] : [minis[0], 'out'], tip, 'toCable');
   } else if (active) { // 基板がつまみの間に入る。音量の後がジャック
