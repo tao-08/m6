@@ -583,31 +583,33 @@ function powerAmp(rate, { tube, pairs, b, screen, bias, cathode, sag, raa, speak
  */
 /*
  * コーンの音の出方。分割振動（紙がたわんで、場所ごとに違う動きをする）は形と紙の値が公表されていないので、メーカーの周波数特性のグラフに合わせる。
- * グラフから、コイルとコーンの回路の計算を引いた残りを、フィルターに直した（7kHz まで平均の誤差 1dB 以内）
+ * グラフから、コイルとコーンの回路の計算を引いた残りを、フィルターに直した（7kHz まで平均の誤差 1.2dB 以内）
  *   Jensen C12N・P10R https://www.jensentone.com/frequency-response-chart/16/0 ・ /36/0
- *   Celestion G12M https://cdn.shopify.com/s/files/1/0543/2003/8061/files/Celestion_G12M_Greenback.pdf ・ Blue https://www.parts-express.com/pedocs/specs/294-2208--g12-blue-spec-sheet.pdf
+ *   Celestion G12-65 https://www.toutlehautparleur.com/media/catalog/product/datasheet/celestion/Guitar_Speaker_Catalogue.pdf （11ページ）・ Blue https://www.parts-express.com/pedocs/specs/294-2208--g12-blue-spec-sheet.pdf
+ *   Eminence Legend B810 https://www.toutlehautparleur.com/media/catalog/product/datasheet/eminence/LEGEND_B810-32.pdf
  */
 const CONES = {
   c12n: [['shelf', 900, 0.7, -2.9], ['low', 5057, 0.98], ['low', 6288, 1.93], ['peak', 391, 1.5, -4.3], ['peak', 1187, 4.8, 6.1], ['peak', 3565, 2.1, 7.9], ['peak', 2157, 2.4, 10]],
-  g12m: [['shelf', 1926, 0.7, -8.5], ['low', 8062, 0.5], ['low', 11286, 0.5], ['peak', 2226, 5.6, 2.8], ['peak', 1496, 2.1, -8.5], ['peak', 4033, 1.7, 10], ['peak', 1722, 0.6, 10]],
+  g1265: [['shelf', 1940, 0.7, -10.8], ['low', 7589, 0.56], ['low', 10227, 0.51], ['peak', 6000, 2.2, -5.8], ['peak', 5196, 6, 10], ['peak', 715, 1.3, 4.4], ['peak', 2947, 1.2, 10]],
   blue: [['shelf', 1263, 0.7, -13.3], ['low', 6160, 0.73], ['low', 8624, 0.57], ['peak', 156, 1.6, 3.2], ['peak', 628, 0.6, 6.7], ['peak', 1373, 3.8, -8.1], ['peak', 3410, 0.8, 10]],
   p10r: [['shelf', 1160, 0.7, -9], ['low', 6725, 0.72], ['low', 9415, 0.6], ['peak', 1805, 3.2, -11.5], ['peak', 405, 2, -5.2], ['peak', 3928, 1.4, 10], ['peak', 2009, 2.3, 9.5]],
+  b810: [['shelf', 916, 0.7, -6.1], ['low', 5530, 0.64], ['low', 7411, 0.68], ['peak', 2571, 6, 7.8], ['peak', 4151, 1.4, 7.1], ['peak', 6000, 2.1, -10.3], ['peak', 5138, 2.8, 10]],
 };
 /*
  * スピーカーと箱。fs = 箱に入れないときの共振（Hz）、vas = コーンのばねと同じ硬さの空気の量（L）、
  * radius = コーンの半径（m）、size = 箱の外側の幅・高さ・奥行き（m）、count = スピーカーの本数、back = 実物の箱（open = 背面開放、closed = 密閉）、
  * eddy = コイルの渦電流の抵抗。
- * ohm・re は並列にした全体の値。Twin = Jensen C12N、Bassman = P10R（どちらも公表のインピーダンスのグラフに合わせた）、JCM800 = Celestion G12M、
- * AC30 = Celestion Blue（公表は re と fs だけ）、SVT = Eminence Legend B810（公表値。グラフは無いので、同じ 10 インチの P10R に上限 5.1kHz を足した）、
+ * ohm・re は並列にした全体の値。Twin = Jensen C12N、Bassman = P10R（どちらも公表のインピーダンスのグラフに合わせた）、JCM800 = Celestion G12-65（1979〜83年ごろの 1960 の箱に付いていた。公表は re と fs だけ）、
+ * AC30 = Celestion Blue（公表は re と fs だけ）、SVT = Eminence Legend B810（8x10 の交換用。当時の CTS・Eminence の公表値は見つからない。インピーダンスのグラフにも合わせた）、
  * JC = 公表値が見つからないので C12N で代用。上に無い値は推定
  * 箱の大きさは販売店・メーカーの公表値。JC・Twin・Bassman の開放は実物写真（JC 5台、Twin 2台、Bassman 3台、AC30 3台）、JCM800（1960）と SVT の密閉は製品の説明で確かめた
  */
 const CAB = {
   fender: { back: 'open', ohm: 4, lp: 30, re: 3.75, le: 0.48e-3, eddy: 11.4, res: 18.4, fs: 107, q: 6.2, vas: 22.6, radius: 0.13, size: [0.673, 0.505, 0.267], count: 2, cone: CONES.c12n },
-  marshall: { back: 'closed', ohm: 8, lp: 25, re: 6.7, le: 0.84e-3, eddy: 50, res: 45, fs: 75, q: 6, vas: 45, radius: 0.13, size: [0.77, 0.755, 0.365], count: 4, cone: CONES.g12m },
+  marshall: { back: 'closed', ohm: 8, lp: 25, re: 6.9, le: 0.84e-3, eddy: 50, res: 45, fs: 85, q: 6, vas: 35, radius: 0.13, size: [0.77, 0.755, 0.365], count: 4, cone: CONES.g1265 },
   vox: { back: 'open', ohm: 8, lp: 25, re: 6.4, le: 0.84e-3, eddy: 50, res: 45, fs: 75, q: 6, vas: 45, radius: 0.13, size: [0.69, 0.515, 0.26], count: 2, cone: CONES.blue },
   bassman: { back: 'open', ohm: 2, lp: 30, re: 1.87, le: 0.14e-3, eddy: 4.1, res: 23.8, fs: 96, q: 22, vas: 27.4, radius: 0.105, size: [0.597, 0.568, 0.27], count: 4, cone: CONES.p10r },
-  svt: { back: 'closed', ohm: 4, lp: 40, re: 3.44, le: 0.34e-3, eddy: 8, res: 70, fs: 52, q: 13.9, vas: 66.4, radius: 0.105, size: [0.66, 1.219, 0.406], count: 8, cone: [...CONES.p10r, ['low', 5100, 0.7]] },
+  svt: { back: 'closed', ohm: 4, lp: 40, re: 3.44, le: 0.57e-3, eddy: 9.9, res: 66.9, fs: 52, q: 12.7, vas: 66.4, radius: 0.105, size: [0.66, 1.219, 0.406], count: 8, cone: CONES.b810 },
   jc: { back: 'open', ohm: 8, lp: 100, re: 7.5, le: 0.96e-3, eddy: 22.8, res: 36.8, fs: 107, q: 6.2, vas: 22.6, radius: 0.13, size: [0.76, 0.56, 0.28], count: 2, cone: CONES.c12n },
 };
 /** 実物の箱の形 */
@@ -637,7 +639,7 @@ export const AMPS = {
     stages: [{ rk: 2.7e3, ck: 0.68e-6 }, { rk: 10e3, ck: 0, stop: 1e3, b: 330, pot: 1e6, potBright: 1e-9, series: 470e3, seriesBright: 470e-12 }, { rk: 820, ck: 0, stop: 470e3, bright: 470e-12, leak: 470e3, b: 320, follow: 100e3 }],
     splitter: { b: 420, nfb: 100e3, foot: 4.7e3, tail: 10e3, cc: 22e-9, rg: 150e3, bias: -40 },
     power: { tube: 'EL34', pairs: 2, b: 482, screen: 478, bias: -40, raa: 1700, flux: 0.8, sag: { r: 100, c: 100e-6 } },
-    level: 0.085,
+    level: 0.117,
   },
   vox: {
     name: 'AC30', bass: false, knobs: { gain: 0.55, bass: 0.5, mid: 0.5, treble: 0.6, master: 0.6 }, noMid: true,
@@ -655,7 +657,7 @@ export const AMPS = {
     stages: [{}, { rp: 47e3, rk: 4.7e3, ck: 0, cc: 10e-9, pot: 1e6, linear: true, stop: 1e3 }, { middle: true }],
     splitter: { svt: true },
     power: { tube: '6550', pairs: 3, b: 660, screen: 350, bias: -47, raa: 1900, flux: 3, sag: { r: 25, c: 80e-6 } },
-    level: 1.053,
+    level: 0.746,
   },
   bassman: {
     name: 'Bassman', bass: true, knobs: { gain: 0.6, bass: 0.55, mid: 0.6, treble: 0.5, master: 0.6 },
