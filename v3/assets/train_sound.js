@@ -15,10 +15,13 @@ const TrainCue = (() => {
   const COVERS = [[2292, 2508], [3434, 3458], [3494, 3506], [3546, 3568], [4376, 4404], [5584, 5684], [7557, 7584], [9399, 9417], [-2905, -2812], [-836, -786]];
 
   // 放送の音声のファイル名（駅ごとに next_ と soon_ の2本）
-  const CLIPS = { 新宿: 'shinjuku', 四ツ谷: 'yotsuya', 御茶ノ水: 'ochanomizu', 神田: 'kanda', 東京: 'tokyo' };
-  const clip = (kind, to) => `${kind}_${CLIPS[to]}`;
+  const CLIPS = { 新宿: 'shinjuku', 四ツ谷: 'yotsuya', 御茶ノ水: 'ochanomizu', 神田: 'kanda', 東京: 'tokyo', 水道橋: 'suidobashi', 飯田橋: 'iidabashi', 市ケ谷: 'ichigaya' };
+  /** 各駅停車（back）は、乗り換えとドアの向きが違うので別の音声 */
+  const clip = (kind, line) => `${kind}_${line.back ? 'local_' : ''}${CLIPS[line.to]}`;
 
-  const covered = (line, pos) => [line.tunnel, ...COVERS].some((c) => c && pos >= c[0] && pos <= c[1]);
+  // 各駅停車の西行きが下を通るもの。快速の COVERS のうち、並んで走る所
+  const BACK = COVERS.filter(([a]) => a > 0 && a < 7836).map(([a, b]) => [-b, -a]);
+  const covered = (line, pos) => [line.tunnel, ...(line.back ? BACK : COVERS)].some((c) => c && pos >= c[0] && pos <= c[1]);
 
   /** このコマで鳴らすものの名前を返す。memo は前のコマの状態 */
   function cues(memo, s) {
@@ -150,8 +153,8 @@ function trainSound(button) {
     horn() { blip(n.horn, 0.3, 0, 0.6, 0.08); },
     doorOpen() { blip(n.air, 0.1, 0.5, 0.15, 0.1); chime([523, 698], 0.8); },
     doorClose() { chime([698, 587, 440], 0); blip(n.air, 0.1, 1.1, 0.15, 0.1); blip(n.thump, 0.5, 1.7); },
-    next(s) { say(TrainCue.clip('next', s.line.to)); },
-    soon(s) { say(TrainCue.clip('soon', s.line.to)); },
+    next(s) { say(TrainCue.clip('next', s.line)); },
+    soon(s) { say(TrainCue.clip('soon', s.line)); },
   };
 
   /** 走っている間の音を消す */

@@ -41,7 +41,7 @@ const trainEast = (() => {
   const W = spline([[3560, 25.4], [3620, 27.1], [3660, 26], [3700, 24.5], [3740, 21.9], [3760, 19.7], [3780, 17.1], [3800, 13.3], [3820, 8.2], [3840, 2.5], [3860, -2.8], [3880, -6], [3900, -8.6], [3920, -10], [3960, -11.6], [4000, -14.7], [4050, -17.5], [4100, -17], [4180, -12.3], [4260, -6.7], [4320, -4.6], [4600, -4.2], [4900, -4.9], [5100, -4.6], [5300, -4.6], [5400, -5.2], [5600, -4.3], [5700, -5.3], [5780, -5.9], [5880, -6.4], [5920, -6.9], [6000, -6.2], [6080, -4.4], [6320, -4.8], [6370, -7], [6420, -8.2], [6560, -9.8], [6660, -12.4], [6710, -11.8], [6760, -8.4], [6810, -6.4], [6870, -7.4], [6920, -6.6], [6950, -3], [6970, 1.4], [6990, 4], [7020, 7], [7050, 8.8], [7120, 8.4], [7240, 7.5], [7440, 7.3], [7500, 8.7], [7560, 11.5], [7620, 12.8], [7780, 12.5], [7840, 11], [7900, 10.5], [7950, 8.6], [7980, 1.6], [8000, -8], [8020, -19], [8040, -30]]);
   // 高さ。rise は自分の線路（新宿 = 0）、LH は各駅停車、RH は快速の新宿方面（どちらも自分の線路から見て）
   const rise = spline([[3600, -16.3], [3700, -17], [3760, -17.6], [3840, -18.6], [3920, -19.1], [4000, -19.7], [4120, -21], [4240, -22], [4320, -22.8], [4400, -23.2], [4480, -23.5], [4600, -24.3], [4760, -25.9], [4920, -27.4], [5000, -28.2], [5080, -28.6], [5200, -29], [5480, -29.1], [5620, -29.5], [5680, -28.1], [5720, -27.4], [5800, -26.2], [5920, -25.3], [6200, -25.6], [6440, -25.3], [6640, -24.5], [6830, -24.6], [6880, -25.6], [6920, -26.5], [6970, -27.5], [7040, -27.6], [7080, -27.3], [7160, -25.9], [7220, -25], [7300, -24.8], [7440, -25.3], [7600, -25.3], [7720, -24.3], [7840, -24.3], [7920, -24.6], [8300, -24]]);
-  const LH = spline([[3600, 0.3], [3680, 0.9], [3720, 1.9], [3760, 4.2], [3800, 6.4], [3830, 6.8], [3870, 6.7], [3930, 5.9], [4000, 4.5], [4040, 3.2], [4100, 2.5], [4160, 2.1], [4240, 0.9], [4320, 0.1], [4345, 0], [6850, 0], [6880, 0.9], [6920, 2.6], [6955, 5.3], [6990, 6.5], [7040, 6.4], [7080, 5.5], [7120, 4], [7160, 2.1], [7200, 0.8], [7250, 0], [7835, 0], [7880, 2.2], [7920, 4.6], [7960, 6.6], [8000, 7.4]]);
+  const LH = spline([[3690, 0], [3720, 0.9], [3760, 3.7], [3800, 6.3], [3830, 6.8], [3870, 6.7], [3930, 5.9], [4000, 4.5], [4040, 3.2], [4100, 2.5], [4160, 2.1], [4240, 0.9], [4320, 0.1], [4345, 0], [6850, 0], [6880, 0.9], [6920, 2.6], [6955, 5.3], [6990, 6.5], [7040, 6.4], [7080, 5.5], [7120, 4], [7160, 2.1], [7200, 0.8], [7250, 0], [7835, 0], [7880, 2.2], [7920, 4.6], [7960, 6.6], [8000, 7.4]]);
   const RH = (s) => (s > 6860 && s < 7250 ? LH(s) : 0);
 
   // まわりの地面の標高。線路の外側から順に
@@ -252,7 +252,7 @@ const trainEast = (() => {
 
   /** lo〜hi m の景色を作る */
   const build = (k, lo, hi, skyline = 20) => {
-    const { GROUND, FLOOR, at, box, tube, quad, card, wire, plant, weeds, signal, rgb, mul, rand, deck, guard, LINE } = k;
+    const { GROUND, FLOOR, at, box, tube, quad, card, wire, plant, weeds, signal, rgb, mul, rand, deck, guard, LINE, BACK } = k;
     const { on, rib, each, zero, land, track, NONE, cross, arch, truss, slab, under, stand, between } = tools(k, lo, hi);
     const railless = (q) => { const w = water(q); return w ? w[2] - railAt(q) + 0.15 : -9; }; // 水面のすぐ上
 
@@ -386,7 +386,7 @@ const trainEast = (() => {
         const len = Math.hypot(bx - ax, bz - az);
         const [nx, nz] = [(bz - az) / len, -(bx - ax) / len];
         // 手前と線路の側の面と、曲がった線路の遠くから見える面だけを作る
-        const main = nx * x0 < 0 || nz < 0 && Math.abs(nx) * Math.abs(ax) > 0.2;
+        const main = nx * x0 < 0 || nz * k.D < 0 && Math.abs(nx) * Math.abs(ax) > 0.2;
         if (main || trainCity.faced(k, s, put(ax, az, 0), put(bx, bz, 0))) {
           const lit = 0.87 + nx * 0.09 - nz * 0.05;
           seen.push({ a: [ax, az], b: [bx, bz], len, nx, ns: nz, side: Math.abs(nx) > Math.abs(nz), main });
@@ -409,6 +409,17 @@ const trainEast = (() => {
       }
     });
 
+    /** 西行きから見た立体交差の上。線路の下の砂利と、両側の低い壁 */
+    const crossing = (a, b) => {
+      const [l, m] = [(q) => E(q) - 2.6, (q) => W(q) + 2.7];
+      rib('ballast', a, b, (q) => [l(q), LH(q) + GROUND + 0.01], (q) => [m(q), LH(q) + GROUND + 0.01], rgb('#f4e6d0'), { uw: 3, ul: 2.6, step: 4 });
+      for (const f of [l, m]) {
+        rib('concrete', a, b, (q) => [f(q), LH(q) - 1.2], (q) => [f(q), LH(q) + 0.75], rgb('#b9b3a6'), { ul: 6, step: 4 });
+        rib('flat', a, b, (q) => [f(q) - 0.12, LH(q) + 0.75], (q) => [f(q) + 0.12, LH(q) + 0.75], rgb('#d8d4c9'), { step: 4 });
+        for (const y of [1.15, 1.5]) rib('fine', a, b, (q) => [f(q), LH(q) + y], (q) => [f(q), LH(q) + y + 0.06], rgb('#aeb5b2'), { step: 4 });
+        each(a, b, 3, (q) => box('fine', q, q + 0.08, f(q) - 0.04, f(q) + 0.04, LH(q) + 0.75, LH(q) + 1.56, '#aeb5b2', { skip: 'uB' }));
+      }
+    };
     // ---- 1 つ目の立体交差（3.8km）。各駅停車が頭の上を右から左へ渡る ----
     if (on(3780, 3880)) zero(() => {
       const [a, b] = TUNNELS[0];
@@ -423,11 +434,14 @@ const trainEast = (() => {
       box('concrete', a - 0.8, a + 0.8, -4.4, -2.75, GROUND, 6.4, '#a98d74', { u: 5, v: 6, skip: 'uB' });
       box('concrete', a - 0.8, a + 0.8, pier(a), pier(a) + 0.8, GROUND, 6.4, '#c9b9a0', { u: 5, v: 6, skip: 'uB' });
       box('concrete', a - 0.8, a + 0.8, out(a), out(a) + 1.6, GROUND, 6.4, face, { u: 5, v: 6, skip: 'uB' });
-      box('concrete', a - 0.8, a + 0.8, -4.4, out(a) + 1.6, top, 6.5, face, { u: 5, v: 6 });
-      box('flat', a - 1.2, a - 0.8, -4.6, 24, 6.3, 7.1, '#8d7a68', { skip: 'B' });
-      for (const y of [7.5, 7.9, 8.3]) box('flat', a - 1.2, a - 1.1, -4.6, 24, y, y + 0.07, '#d9b93e', { skip: 'uB' });
-      for (let x = -4.6; x < 24; x += 2) box('fine', a - 1.2, a - 1.1, x, x + 0.08, 7.1, 8.4, '#c9ab38', { skip: 'uB' });
-      rib('flat', a - 1, b, [-5, 6.5], [24, 6.5], rgb('#a7a196'), { step: 8 });
+      if (BACK) crossing(3770, 3890);
+      else {
+        box('concrete', a - 0.8, a + 0.8, -4.4, out(a) + 1.6, top, 6.5, face, { u: 5, v: 6 });
+        box('flat', a - 1.2, a - 0.8, -4.6, 24, 6.3, 7.1, '#8d7a68', { skip: 'B' });
+        for (const y of [7.5, 7.9, 8.3]) box('flat', a - 1.2, a - 1.1, -4.6, 24, y, y + 0.07, '#d9b93e', { skip: 'uB' });
+        for (let x = -4.6; x < 24; x += 2) box('fine', a - 1.2, a - 1.1, x, x + 0.08, 7.1, 8.4, '#c9ab38', { skip: 'uB' });
+        rib('flat', a - 1, b, [-5, 6.5], [24, 6.5], rgb('#a7a196'), { step: 8 });
+      }
       // 奥の出口のまわりと、その先の左の擁壁の鋲
       box('concrete', b - 0.4, b, -6, -2.75, GROUND, 6.4, face, { u: 5, v: 6 });
       each(b + 4, 3950, 3.2, (q) => { for (const y of [1.1, 2.4, 3.6]) if (y < cut(q).find((v) => v[0] > -3.1)[1]) box('fine', q, q + 0.5, -3.02, -2.86, y, y + 0.22, '#5f5b52', { skip: 'uB' }); });
@@ -552,21 +566,26 @@ const trainEast = (() => {
       rib('concrete', 6936, a + 24, (q) => [lip(q), under(q)], (q) => [lip(q), LH(q) + 0.05], rgb('#a59f93'), { ul: 6, step: 2 });
       rib('flat', 6936, a + 24, (q) => [-2.76, under(q)], (q) => [lip(q), under(q)], rgb('#3a3b3c'), { step: 2 });
       // 下り坂の両側の壁の上の、さびた柵
-      for (const [f, s1] of [[() => -2.76, a], [() => 2.72, a]]) {
+      for (const [f, s1] of [[() => -2.76, BACK ? 6936 : a], [() => 2.72, a]]) {
         for (const y of [0.45, 0.9]) rib('fine', 6866, s1, (q) => [f(q), LH(q) + y], (q) => [f(q), LH(q) + y + 0.09], rgb('#a5673a'));
         each(6866, s1, 2, (q) => box('fine', q, q + 0.1, f(q) - 0.05, f(q) + 0.05, LH(q) - 0.1, LH(q) + 1, '#9a6a45', { skip: 'uB' }));
       }
       rib('concrete', 7024, 7205, () => [2.66, GROUND], (q) => [2.72, Math.max(0.2, LH(q))], rgb('#c3bfb4'), { ul: 9 });
       rib('flat', 7024, 7205, (q) => [2.6, Math.max(0.2, LH(q))], (q) => [3, Math.max(0.2, LH(q)) + 0.05], rgb('#dcd9cf'));
       each(7026, 7200, 9, (q) => box('flat', q, q + 0.14, 2.58, 2.66, GROUND, Math.max(0.2, LH(q)), '#a19d92', { skip: 'uB' }));
-      for (const [x, u] of [[-2.7, 0.42], [2.66, 0.5]]) rib('concrete', a, b, [x, GROUND], [x, top], mul(rgb('#8f897c'), u), { ul: 6, step: 6 });
-      rib('flat', a, b, [-2.7, top], [2.66, top], rgb('#1f2125'), { step: 6 });
-      box('concrete', a - 0.6, a + 0.6, -6, -2.35, GROUND, 6.6, '#c6c0b3', { u: 5, v: 6, skip: 'uB' });
-      box('concrete', a - 0.6, a + 0.6, 2.35, 6, GROUND, 6.6, '#a9a498', { u: 5, v: 6, skip: 'uB' });
-      box('concrete', a - 0.6, a + 0.6, -6, 6, top, 6.6, '#b4aea1', { u: 5, v: 6 });
-      for (const y of [7.1, 7.6]) box('fine', a - 0.6, a - 0.5, -8, 12, y, y + 0.08, '#cdd3d0', { skip: 'uB' });
-      for (let x = -8; x < 12; x += 1.6) box('fine', a - 0.6, a - 0.5, x, x + 0.08, 6.5, 7.7, '#cdd3d0', { skip: 'uB' });
-      rib('flat', a, b, [-9, 6.45], [12, 6.45], rgb('#9b968b'), { step: 8 });
+      for (const [x, u] of [[-2.7, 0.42], [2.66, 0.5]]) rib('concrete', a, b, [x, GROUND], (q) => [x, BACK ? Math.min(top, LH(q) - 0.6) : top], mul(rgb('#8f897c'), u), { ul: 6, step: 6 });
+      const roof = (q) => (BACK ? Math.min(top, LH(q) - 0.6) : top); // 西行きの線路の下に収める
+      rib('flat', a, b, (q) => [-2.7, roof(q)], (q) => [2.66, roof(q)], rgb('#1f2125'), { step: 6 });
+      const head = BACK ? LH(a) - 0.5 : 6.6;
+      box('concrete', a - 0.6, a + 0.6, -6, -2.35, GROUND, head, '#c6c0b3', { u: 5, v: 6, skip: 'uB' });
+      box('concrete', a - 0.6, a + 0.6, 2.35, 6, GROUND, head, '#a9a498', { u: 5, v: 6, skip: 'uB' });
+      if (BACK) crossing(6930, 7050);
+      else {
+        box('concrete', a - 0.6, a + 0.6, -6, 6, top, 6.6, '#b4aea1', { u: 5, v: 6 });
+        for (const y of [7.1, 7.6]) box('fine', a - 0.6, a - 0.5, -8, 12, y, y + 0.08, '#cdd3d0', { skip: 'uB' });
+        for (let x = -8; x < 12; x += 1.6) box('fine', a - 0.6, a - 0.5, x, x + 0.08, 6.5, 7.7, '#cdd3d0', { skip: 'uB' });
+        rib('flat', a, b, [-9, 6.45], [12, 6.45], rgb('#9b968b'), { step: 8 });
+      }
     });
     if (on(7200, 7480)) zero(() => {
       // 右のよう壁と、その上の道
