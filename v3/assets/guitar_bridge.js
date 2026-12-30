@@ -3,6 +3,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import { box, PI, lerp, cylinder, V, darker, outline, sphere } from './face_shapes.js';
 import { floydRose, wrapBar } from './guitar_floyd.js';
 import { roundPlate, circle, smoothNormals } from './guitar_geometry.js';
+import { diamondBand } from './guitar_knob.js';
 import { DARK, METALS } from './guitar_paint.js';
 import { FLOYD_SHAPES, PACIFICA } from './guitar_rules.js';
 import { rickBassBridge } from './guitar_rick_bass.js';
@@ -580,12 +581,13 @@ export function detailedBridge(b, kind, c, p, at) {
       t.screw(x, yi - 0.0215, low + 0.011, f + 0.0125);
       const knob = [x, low - 0.0125, f + 0.0085];
       t.barY(0.0024, 0.006, x, low - 0.001, knob[2], dark, 10);
-      const g = new THREE.CylinderGeometry(0.0051, 0.0051, 0.021, 20, 1);
-      const at2 = g.attributes.position;
-      for (let v = 0; v < at2.count; v++) if (Math.round(Math.atan2(at2.getX(v), at2.getZ(v)) / (PI / 10)) % 2) { at2.setX(v, at2.getX(v) * 0.92); at2.setZ(v, at2.getZ(v) * 0.92); } // 縦の刻み
-      const flat2 = g.toNonIndexed();
-      flat2.computeVertexNormals();
-      t.add(flat2.translate(...knob));
+      // 丸い筒に細かいひし形の刻み。駒の側と端は、刻みの無い帯
+      const [r, half] = [0.0051, 0.0105];
+      const band = (from, to) => t.add(new THREE.CylinderGeometry(r, r, to - from, 22, 1, true).translate(0, (from + to) / 2, 0).translate(...knob), dark);
+      band(-half, -half + 0.0012);
+      band(half - 0.0045, half);
+      t.add(diamondBand(r, 0.00035, -half + 0.0012, half - 0.0045, 22, 10).translate(...knob), dark);
+      for (const end of [-half, half]) t.add(new THREE.CircleGeometry(r, 22).rotateX(end < 0 ? PI / 2 : -PI / 2).translate(0, end, 0).translate(...knob), dark);
       t.barY(0.0042, 0.0012, x, low - 0.0236, knob[2], '#0d0d0f', 12); // 端の穴
       return [[yi, TOP], [yi - 0.004, 0.0215], [yi - 0.018, 0.0125], [low + 0.0108, 0.0105]];
     });

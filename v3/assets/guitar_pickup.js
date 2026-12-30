@@ -1,7 +1,7 @@
 /* 楽器の3D: ピックアップ。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
 import { FaceParts, darker, PI, box, V } from './face_shapes.js';
-import { roundPlate, circle, coverPlate, smoothNormals, smooth } from './guitar_geometry.js';
+import { roundPlate, circle, coverPlate, smoothNormals, smooth, smoothExtrude } from './guitar_geometry.js';
 import { DARK, METAL } from './guitar_paint.js';
 import { MM } from './guitar_rules.js';
 import { slotScrew, fastener } from './guitar_screws.js';
@@ -310,7 +310,7 @@ export function lid(b, w, h, r, x, y, z0, z1, hex, { bevel = 0.0004, top = true,
 export function openPlate(b, w, h, r, deep, x, y, z, hex, hole, finish) {
   const shape = new THREE.Shape(rounded(w, h, r, 3).map((q) => new THREE.Vector2(...q)));
   shape.holes.push(new THREE.Path(rounded(...hole, 4).reverse().map((q) => new THREE.Vector2(...q))));
-  b.add(new THREE.ExtrudeGeometry(shape, { depth: deep, bevelEnabled: false }).translate(x, y, z), hex, finish && { finish });
+  b.add(smoothExtrude(shape, { depth: deep, bevelEnabled: false }).translate(x, y, z), hex, finish && { finish });
 }
 /** ピックアップの枠。screws なら四隅と左右の中央のネジも描く。hole を渡すと、ピックアップの通る穴をあける */
 export function pickupRing(b, x, y, w, h, z, hex, screws, metal, hole = null) {
