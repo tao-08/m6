@@ -139,7 +139,7 @@ export function cupJack(b, { centre, out }, metal) {
   socket((geo, hex, finish, more) => b.add(geo.applyQuaternion(face).translate(centre.x, centre.y, centre.z), hex, { finish, ...more }), metal, { from: -10, nut: 2, high: -4.8 });
 }
 /** 胴の横の四角いジャックプレート（レスポール）。角の丸い板に、ネジ4本とナット */
-export function plateJack(b, { centre, out }, metal) { // 板もネジもパーツの色
+export function plateJack(b, { centre, out }, metal, color = null) { // 板もネジもパーツの色。color = 樹脂の板の色
   const basis = new THREE.Matrix4().makeBasis(V(0, 0, 1).cross(out), V(0, 0, 1), out).setPosition(centre);
   const add = (geo, hex, finish = 'metal') => b.add(geo.applyMatrix4(basis), hex, { finish });
   const half = 16 * MM;
@@ -147,7 +147,7 @@ export function plateJack(b, { centre, out }, metal) { // 板もネジもパー�
   const shape = new THREE.Shape();
   [[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(([sx, sy], i) => shape.absarc(sx * (half - round), sy * (half - round), round, i * PI / 2, (i + 1) * PI / 2));
   // 板は 2.4mm。胴の丸みですき間が出ないように、1.2mm は埋める
-  add(new THREE.ExtrudeGeometry(shape, { depth: 1.6 * MM, bevelEnabled: true, bevelSize: 0.4 * MM, bevelThickness: 0.4 * MM, bevelOffset: -0.4 * MM, bevelSegments: 2, curveSegments: 8 }).translate(0, 0, -0.8 * MM), metal);
+  add(new THREE.ExtrudeGeometry(shape, { depth: 1.6 * MM, bevelEnabled: true, bevelSize: 0.4 * MM, bevelThickness: 0.4 * MM, bevelOffset: -0.4 * MM, bevelSegments: 2, curveSegments: 8 }).translate(0, 0, -0.8 * MM), color || metal, color ? 'plastic' : 'metal');
   const top = 1.2 * MM;
   for (const [sx, sy] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
     const [x, y] = [sx * 11.5 * MM, sy * 11.5 * MM];
