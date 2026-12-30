@@ -855,21 +855,21 @@ function shapeGroup(title, key) {
   group.classList.add('isim-shapes');
   const { names, models } = guardChoices(instrument, parts[key]);
   const selected = group.querySelector('.isim-thumb[aria-pressed="true"]');
-  if (models && selected) selected.after(variantTabs(names, models, parts[key]));
+  if (models && selected) selected.after(variantButtons(names, models, parts[key]));
   return group;
 }
 
 /** モデル違いは、ピックガードの番号として持つ。シェイプに付く選択なので、ほかの形へは引き継がない */
-function variantTabs(names, models, shape) {
+function variantButtons(names, models, shape) {
   const key = `${instrument}Guard`;
-  const tabs = models.map((i) => el('button', {
+  const buttons = models.map((i) => el('button', {
     type: 'button',
-    class: `tab${parts[key] === i ? ' is-active' : ''}`,
+    class: 'isim-variant',
     'aria-pressed': String(parts[key] === i),
     text: names[i],
     on: { click: () => { touched.delete(key); setParts({ [key]: i }, false); } },
   }));
-  return el('div', { class: 'isim-variants', 'data-id': `variants-${shape}` }, el('div', { class: 'tabs isim-variants__tabs', role: 'group', 'aria-label': 'モデル' }, ...tabs));
+  return el('div', { class: 'isim-variants', role: 'group', 'aria-label': 'モデル', 'data-id': `variants-${shape}` }, ...buttons);
 }
 
 /** 欄を入れ替える。モデルの選択が出入りするときは、下の行の見本を滑らせる */
