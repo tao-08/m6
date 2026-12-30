@@ -12,17 +12,18 @@ import { MM } from './guitar_rules.js';
 
 const LIFT = 0.0003;
 const [TUNER, TUNER_33, TUNER_BASS] = [8.73, 10, 17];
+const NUT_DEEP = 3.2 * MM;
 const TURNS = 28;
 const WOOD = '#c99a62';
 
-/** ネックの面の高さを調べる。at(x, y, 表か) */
-function surfaceOf(geometry) {
+/** ネックの面の高さを調べる。at(x, y, 表か)。parts = 調べる部品の名前 */
+function surfaceOf(geometry, parts = ['neck']) {
   const { position } = geometry.attributes;
   const index = geometry.index.array;
   const list = [];
   const { names, owner } = geometry.userData.parts;
-  const neck = names.indexOf('neck');
-  for (let i = 0; i < index.length; i += 3) if (owner[index[i]] === neck) list.push([0, 1, 2].flatMap((n) => { const v = index[i + n]; return [position.getX(v), position.getY(v), position.getZ(v)]; }));
+  const wanted = parts.map((name) => names.indexOf(name));
+  for (let i = 0; i < index.length; i += 3) if (wanted.includes(owner[index[i]])) list.push([0, 1, 2].flatMap((n) => { const v = index[i + n]; return [position.getX(v), position.getY(v), position.getZ(v)]; }));
   return (x, y, front) => {
     let best = null;
     for (const [ax, ay, az, bx, by, bz, cx, cy, cz] of list) {
@@ -56,18 +57,18 @@ function meshes() {
 
 /**
  * geometry = 部品の名前の付いた、楽器全体の形、posts = ペグの中心 [[x, y]…]（ナットに近い順でなくてよい）、oneSide = 片側に並ぶ、k = 1mm（ヘッド）、
- * rod = トラスロッドのカバー { edge }（guitar_head_data.js）、top = ナットの高さ、bolts = ボルトの位置 [[x, y]…]
+ * rod = トラスロッドのカバー { edge }（guitar_head_data.js）、top = ナットの高さ、bolts = ボルトの位置 [[x, y]…]、slot = ナットの溝を掘る形
  * 返り値 { mask, walls, see }。穴が無ければ null
  */
-export function neckHoles({ geometry, posts, oneSide, bass, k, rod, top, bolts, wood = WOOD }) {
+export function neckHoles({ geometry, posts, oneSide, bass, k, rod, top, bolts, slot = false, wood = WOOD }) {
   const at = surfaceOf(geometry);
   const [mask, walls, see] = [meshes(), meshes(), meshes()];
   const base = new THREE.Color(wood);
   const tone = (v) => base.clone().multiplyScalar(v);
   /** ring = 輪郭。front = 表からあける。deep = 深さ（null は抜ける） */
-  const drill = (ring, front, deep) => {
+  const drill = (ring, front, deep, on = at) => {
     const side = front ? 1 : -1;
-    const near = ring.map(([x, y]) => at(x, y, front));
+    const near = ring.map(([x, y]) => on(x, y, front));
     if (near.some((z) => z === null)) return;
     const far = ring.map(([x, y], i) => (deep === null ? at(x, y, !front) : near[i] - side * deep));
     if (far.some((z) => z === null)) return;
@@ -107,6 +108,15 @@ export function neckHoles({ geometry, posts, oneSide, bass, k, rod, top, bolts, 
     ring.push([-half, low], [half, low]);
     drill(ring.map(([x, y]) => [x * k, top + y * k]), true, 5 * k);
     for (const [x, y] of rod.screws || []) if (-y > high + 2 || Math.abs(x) > half + 1.5) drill(circle(x * k, top - y * k, 0.9 * k, 8), true, 5 * k);
+  }
+  if (slot) { // ナットの溝。指板を横に切り通してある（外したネックの写真）。幅と深さはナットに合わせる
+    const { names, owner } = geometry.userData.parts;
+    const { position } = geometry.attributes;
+    const box = new THREE.Box3();
+    for (const i of geometry.index.array) if (names[owner[i]] === 'nut') box.expandByPoint(new THREE.Vector3().fromBufferAttribute(position, i));
+    const [low, high, half] = [box.min.y, box.max.y, box.max.x - 0.15 * MM];
+    const row = Array.from({ length: 9 }, (_, i) => half * (i / 4 - 1));
+    drill([...row.map((x) => [x, low]), ...row.reverse().map((x) => [x, high])], true, NUT_DEEP, surfaceOf(geometry, ['neck', 'board']));
   }
   for (const [x, y] of bolts) drill(circle(x, y, 1.5 * MM, 12), false, 15 * MM);
   if (!posts.length && !bolts.length) return null;

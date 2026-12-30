@@ -66,6 +66,8 @@ const from = (name, behind) => ({
 }[name] || [0, 0, behind && INNARDS.includes(name) ? -0.24 : 0.24]);
 const INNARDS = ['pot', 'wire', 'switch', 'jack'];
 const ease = (t) => 1 - (1 - t) ** 3;
+/** 真上から落ちる。だんだん速くなり、当たって少しだけ跳ねる。1 = 高い所、0 = 付いた所 */
+const fall = (t) => (t < 0.72 ? 1 - (t / 0.72) ** 2 : 0.05 * Math.sin((t - 0.72) / 0.28 * Math.PI));
 const smooth = (t) => t * t * (3 - 2 * t);
 
 /**
@@ -111,9 +113,9 @@ export function createMover({ canvas, render, look }) {
         if (turn) look(phase.view, smooth(Math.min(1, t / turn)));
         movers.forEach(({ name, mesh, center }, n) => {
           const k = Math.max(0, Math.min(1, (t - turn * 0.6 - gap * n) / MOVE));
-          const size = phase.together ? 1 : Math.min(1, 0.2 + k * 2.4);
-          const far = 1 - ease(k);
-          const [x, y, z] = phase.together ? phase.by || [0, 0, 0.24] : from(name, behind || phase.bench);
+          const size = phase.together || phase.drop ? 1 : Math.min(1, 0.2 + k * 2.4);
+          const far = phase.drop ? fall(k) : 1 - ease(k);
+          const [x, y, z] = phase.drop ? [0, 0, 0.17] : phase.together ? phase.by || [0, 0, 0.24] : from(name, behind || phase.bench);
           mesh.visible = k > 0;
           mesh.scale.setScalar(size);
           mesh.position.set(x * far + center.x * (1 - size), y * far + center.y * (1 - size), z * far + center.z * (1 - size));

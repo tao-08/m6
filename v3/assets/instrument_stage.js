@@ -32,8 +32,7 @@ export const isStringless = (p, pre) => missing(p, pre).hide.includes('string');
 export function takeOff(obj, pre, p) {
   if (!p[`${pre}Off`] || !obj.children[0].geometry?.userData.parts) return;
   const { hide, cavity } = missing(p, pre);
-  const bare = FaceParts.KNOB_NONE && p[`${pre}Knob`] === FaceParts.KNOB_NONE;
-  const gone = [...hide, ...(cavity.includes('route') ? ['moat'] : INNARDS), ...(bare ? [] : ['shaft'])];
+  const gone = [...hide, ...(cavity.includes('route') ? ['moat'] : INNARDS), 'shaft'];
   stage(obj, { show: obj.children[0].geometry.userData.parts.names.filter((name) => !gone.includes(name)), cavity });
 }
 
@@ -107,7 +106,7 @@ const own = (geometry, material, order) => {
  * 前の姿は片付ける。元の形（obj.children[0]）は見えなくするだけで、当たり判定と位置に使う
  */
 /** 胴に載せる前に、板（ピックガードとコントロールプレート）に組む部品 */
-export const LOADED = ['guard', 'pickup', 'coil', 'pot', 'switch', 'jack', 'shaft', 'wire', 'knob', 'tip'];
+export const LOADED = ['guard', 'pickup', 'coil', 'pot', 'switch', 'jack', 'shaft', 'stem', 'wire', 'knob', 'tip'];
 /** その部品が板に付くか。(名前, 形) */
 function carriedBy({ rings, pickups }) {
   return (name, geometry) => {
@@ -132,8 +131,9 @@ function pierce(mesh, carry) {
 /**
  * bench = 胴を出さず、板とそこに付く部品だけを見せる。
  * load = 'rest' は flying のうち胴に直に付くものだけを、'board' は板に付くものだけを動かす（残りは、rest では出さず、board では付いた所に出す）
+ * seated = ノブの付いた所 [true…]。付いていない所は軸を見せる。drop = そのうち、これから落とすノブの番号
  */
-export function stage(obj, { show, cavity, flying = [], bench = false, load = null }) {
+export function stage(obj, { show, cavity, flying = [], bench = false, load = null, seated = null, drop = [] }) {
   const source = obj.children[0];
   unstage(obj);
   source.visible = false;
@@ -151,6 +151,18 @@ export function stage(obj, { show, cavity, flying = [], bench = false, load = nu
     group.add(mesh);
     return mesh;
   };
+  const at = source.userData.knobs;
+  const falling = [];
+  if (seated && at?.length && wanted.has('knob')) { // ノブを1つずつ付ける工程
+    const [caps, shafts] = ['knob', 'shaft'].map((name) => piecesAt(source.geometry, name, at));
+    at.forEach((_, n) => {
+      if (shafts[n] && (!seated[n] || drop.includes(n))) add(shafts[n], ORDER.parts);
+      if (!caps[n] || !seated[n] && !drop.includes(n)) return;
+      const mesh = add(caps[n], ORDER.parts);
+      if (drop.includes(n)) falling.push({ name: 'knob', mesh, center: boundsOf(caps[n]).getCenter(new THREE.Vector3()) });
+    });
+    for (const name of ['knob', 'shaft']) wanted.delete(name);
+  }
   const carried = (bench || load) && carriedBy(source.userData.carry);
   if (bench) for (const name of [...wanted]) { // 板に付かない部品は出さない
     for (const geometry of piecesOf(source.geometry, name)) if (carried(name, geometry)) { const mesh = add(geometry, ORDER.parts); if (name === 'guard') pierce(mesh, source.userData.carry); }
@@ -178,6 +190,7 @@ export function stage(obj, { show, cavity, flying = [], bench = false, load = nu
     if (carried && name === 'guard') pierce(mesh, source.userData.carry);
     return moves ? [{ name, mesh, center: boundsOf(geometry).getCenter(new THREE.Vector3()) }] : [];
   }));
+  movers.push(...falling);
   const head = cavity.includes('head') && source.userData.inside?.head;
   if (head) {
     const holder = movers.find(({ name }) => name === 'neck')?.mesh || group; // 飛んでくるネックと一緒に動かす
@@ -187,6 +200,33 @@ export function stage(obj, { show, cavity, flying = [], bench = false, load = nu
   group.userData.bench = bench;
   obj.add(group);
   return movers;
+}
+
+/** 1つの名前の部品を、いちばん近い場所（at = [[x, y]…]）ごとに分ける。その場所に無ければ null */
+function piecesAt(geometry, name, at) {
+  const whole = slice(geometry, (n) => n === name);
+  const { position } = geometry.attributes;
+  const list = whole.index.array;
+  const lists = at.map(() => []);
+  const groups = at.map(() => []);
+  for (const { start, count, materialIndex } of whole.groups) {
+    const from = lists.map((l) => l.length);
+    for (let i = start; i < start + count; i += 3) {
+      const [x, y] = ['getX', 'getY'].map((get) => (position[get](list[i]) + position[get](list[i + 1]) + position[get](list[i + 2])) / 3);
+      const away = at.map(({ x: ax, y: ay }) => (x - ax) ** 2 + (y - ay) ** 2);
+      lists[away.indexOf(Math.min(...away))].push(list[i], list[i + 1], list[i + 2]);
+    }
+    lists.forEach((l, n) => { if (l.length > from[n]) groups[n].push([from[n], l.length - from[n], materialIndex]); });
+  }
+  return lists.map((l, n) => {
+    if (!l.length) return null;
+    const g = new THREE.BufferGeometry();
+    for (const [key, attribute] of Object.entries(geometry.attributes)) g.setAttribute(key, attribute);
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(l), 1));
+    for (const group of groups[n]) g.addGroup(...group);
+    g.userData.finishes = geometry.userData.finishes;
+    return g;
+  });
 }
 
 /** 1つの名前の部品を、縦に離れているもの（ペグ・ノブ・ピックアップなど）ごとに分ける */
@@ -224,7 +264,7 @@ export function piecesOf(geometry, name, apart = SPLIT.includes(name)) {
   });
   return parts.reverse(); // 上から順に付ける
 }
-const SPLIT = ['peg', 'knob', 'tip', 'pickup', 'pot', 'switch', 'shaft', 'pin', 'lid', 'screw'];
+const SPLIT = ['peg', 'knob', 'tip', 'pickup', 'pot', 'switch', 'shaft', 'stem', 'pin', 'lid', 'screw'];
 
 /** 途中の姿をやめて、元の1つの形に戻す */
 export function unstage(obj) {

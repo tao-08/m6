@@ -31,7 +31,7 @@ import { rickBassPickup } from './guitar_rick_bass.js';
 import { rickTail, rickSwap, stopTail } from './guitar_tail.js';
 import { TAIL, tailParts, throughHoles, backFerrules } from './guitar_tail_parts.js';
 import { mustangVibrato, bigsbyShaft, bigsbySidePlate, SIDE_PLATE, bigsbyCap, bigsby, BIGSBY_SHAFT_Z, maestro, drawBentArm, ARM_PATH_PLATE, ARM_PATH } from './guitar_vibrato.js';
-import { chosenKnob, tipOf, pegOf, pegsFor, paintsKnob, metalKnob, bassBridgesFor, bassBridgeOf, nutOf, nutsFor, platesFor, plateOf } from './guitar_choice.js';
+import { chosenKnob, knobAt, tipOf, pegOf, pegsFor, paintsKnob, metalKnob, bassBridgesFor, bassBridgeOf, nutOf, nutsFor, platesFor, plateOf } from './guitar_choice.js';
 import { NUT_LOCK, lockNut } from './guitar_nut.js';
 import { slideSwitch, rollerWheel } from './instrument_hardware.js';
 import { GUARD_RIM, GLUED_GUARDS } from './guitar_rules.js';
@@ -145,7 +145,8 @@ function stringed(p, bass, detail = 1) {
     const metal = finish === 'body' && !stained && !(lp && (chosenNeck || LP_BACKS[index])) ? metallic : 0;
     return skins && (kind || worn || metal) ? `${finish}:${kind}-${depth}-${worn}${metal ? `-0-${metal}` : ''}` : finish;
   };
-  const backWood = lp && (chosenNeck || LP_BACKS[index]);
+  const rawBody = Boolean(p.making) && [18, 19, 25, 26, 27, 28].includes(index); // 楽器工房で、胴の木を選んだまま塗っていない。裏もその木
+  const backWood = lp && !rawBody && (chosenNeck || LP_BACKS[index]);
   const edgeColor = stained || backWood ? stained || backWood : !p.real && !bass && p.gtShape === LES_PAUL && chosenNeck ? chosenNeck : bursts ? bursts[0][1] : body.curves?.sideShade ? darker(color, 0.22) : color;
   const flare = plump?.[0] || crisp?.[0] || body.chamfer?.[0] || (sculpted ? 0.0065 : thick) * (body.curves ? 0.6 : 1); // 面取りが外へ広がる幅。丸みを深くしても幅は広げない
   // レスポールと ES-335 はフチが、PRS はえぐれの斜めの面が目立つので、大きく映すときは曲線を細かく割る（少ないと角ばって見える）
@@ -551,25 +552,29 @@ function stringed(p, bass, detail = 1) {
   const controls = []; // 組み立てモードで中に入れる電装 { x, y, z, kind, dir, lift }
   const knobsFrom = b.size();
   b.part('knob');
+  const owns = []; // 場所ごとのノブの選び方
   for (const [n, [x, y, r]] of knobs.entries()) {
+    const kind = knobAt(p, pre, n);
+    const own = { ...p, [`${pre}Knob`]: kind };
+    owns.push(own);
     const knobFrom = b.size();
     knobSpans.push([knobFrom, overGuard(x, y) && !draped ? guardLift : archAt(x, y)]);
     if (p.making && p.real) controls.push({ x, y, z: front + 0.0134 - knobDrop(x, y), kind: 'pot', lift: () => knobSpans[n][1] });
-    if (p.real && (p.making || (FaceParts.KNOB_NONE && p[`${pre}Knob`] === FaceParts.KNOB_NONE))) { // ノブを付ける前と、ノブなしで見える軸
-      b.part('shaft');
+    if (p.real && (p.making || kind === FaceParts.KNOB_NONE)) { // ノブを付ける前と、ノブなしで見える軸
+      b.part(kind === FaceParts.KNOB_NONE ? 'stem' : 'shaft'); // stem = ノブを付けず、ずっと見える軸
       bareShaft(b, { x, y, z: front + 0.013, detail, turn: 0.7 + n * 1.3, solid: Boolean(c?.knurl) });
       b.part('knob');
     }
     const lower = () => { if (p.real) { const d = knobDrop(x, y); b.shift(knobFrom, () => d); } };
     const under = overPlate(x, y) ? metal : overGuard(x, y) && p[`${pre}GuardColor`] !== CLEAR_GUARD ? guardPaint : color;
-    if (p.real && chosenKnob(b, p, pre, c, { n, x, y, z: front + 0.013, metal, detail, under })) { lower(); continue; } // 形か色を選んだノブ
+    if (p.real && chosenKnob(b, own, pre, c, { n, x, y, z: front + 0.013, metal, detail, under })) { lower(); continue; } // 形か色を選んだノブ
     if (p.real && detail > 1) { // 実物の形。ストラトは裾の広い樹脂、色の指定が無いものは刻みの付いた金属、ほかは帽子の形
       if (detail > 2 && c?.knobKind) { // 印字まで描く。向きは1つずつ少し変える
-        const { kind, text, small, ...own } = c.knobKind;
+        const { kind: look3, text, small, ...rest } = c.knobKind;
         const spot = { x, y, z: front + 0.013, lefty: p.lefty, turn: [0.12, -0.2, 0.3, -0.06, 0.2][n % 5] };
-        if (kind === 'fluted') flutedKnob(b, { ...spot, ...own, ...(small?.[n] ? { k: small[n], disc: null } : {}), text: text?.[n] });
-        else if (kind === 'rimmed') rimmedKnob(b, { ...spot, metal });
-        else printedKnob(b, kind, { ...spot, hex: c.knobColor, ...own, text: text?.[n] });
+        if (look3 === 'fluted') flutedKnob(b, { ...spot, ...rest, ...(small?.[n] ? { k: small[n], disc: null } : {}), text: text?.[n] });
+        else if (look3 === 'rimmed') rimmedKnob(b, { ...spot, metal });
+        else printedKnob(b, look3, { ...spot, hex: c.knobColor, ...rest, text: text?.[n] });
         lower();
         continue;
       }
@@ -589,10 +594,10 @@ function stringed(p, bass, detail = 1) {
         continue;
       }
       const hex = (look ? c.knobColor : c?.knobColor) || metal;
-      const kind = hex === metal ? 'knurled' : !bass && p.gtShape === 0 ? 'skirt' : 'hat';
+      const plain = hex === metal ? 'knurled' : !bass && p.gtShape === 0 ? 'skirt' : 'hat';
       const cap = look ? (look.top === 'metal' ? darker(metal, 0.18) : look.top) : c?.knobTop ? metal : DARK;
       if (c?.knobClear) clearKnob(b, { x, y, z: front + 0.013, paint: metal === METALS[1] ? 'gold' : 'black', turn: [0.12, -0.2][n % 2], lefty: p.lefty }); // 金の金具には金のノブ
-      else realKnob(b, { kind, x, y, z: front + 0.013, r: look ? r : 0.016, size: look?.size ?? 0.5, color: hex, cap, line: look?.line });
+      else realKnob(b, { kind: plain, x, y, z: front + 0.013, r: look ? r : 0.016, size: look?.size ?? 0.5, color: hex, cap, line: look?.line });
       lower();
       continue;
     }
@@ -1256,6 +1261,7 @@ function stringed(p, bass, detail = 1) {
   }
   b.part('neck');
   const neckFrom = b.size();
+  let plug = null; // 胴に入る所のネックの木の範囲（楽器工房で、四角い差し込みに替える）
   // SG は、ネックを指板の端（ピックガードの上端）で終える。胴の付け根まで木を伸ばすと、ピックガードに重なる
   const shortNeck = detail > 2 && !bass && p.gtShape === 6;
   const neckWood = neckColor(p, bass);
@@ -1350,7 +1356,9 @@ function stringed(p, bass, detail = 1) {
           const deep = (y) => shaft(y) + (heel ? (full - heel.step - shaft(y)) * Math.max(0, 1 - Math.max(0, y - joint - lip - heel.flat) / heel.run) ** 2.4 : rickBass ? (full - shaft(y)) * 0.72 * Math.max(0, 1 - Math.max(0, y - joint - 0.034) / 0.034) ** 3 : (block ? 0 : full + skim(y) - shaft(y)) * Math.max(0, 1 - Math.max(0, y - joint - lip) / LP_HEEL) ** 2.4);
           // 付け根が斜めの形は、低いほうの角まで厚くして段を作らない
           const low = lp ? joint - 0.001 : Math.max(joint - 0.02, Math.min(...[-1, 1].map((s) => spans(poly, 0, s * wide(joint) * 0.48).at(-1) ?? joint))) - 0.001;
+          plug = [b.size()];
           addWood(b, roundNeck(wide, shortNeck ? foot : Math.min(base, foot), low, high, shaft, round), [neckWood, neckFinish, neckDark], stripeCuts);
+          plug.push(b.size());
           const rows = [low, joint, joint + 0.001, joint + lip, ...Array.from({ length: turns }, (_, i) => joint + lip + LP_HEEL * (i + 1) / turns), joint + lip + LP_HEEL * 1.3, join];
           if (heel) rows.splice(4, rows.length - 5, ...Array.from({ length: 16 }, (_, i) => joint + lip + heel.flat + heel.run * i / 15), joint + lip + heel.flat + heel.run * 1.3);
           addWood(b, roundNeck(wide, low, join, high, deep, round, rows, (y) => heel ? 0.75 * smooth(1 - (y - joint - lip - heel.flat) / heel.run) : (block ? 0 : lp ? 0.7 : 1) * smooth(1 - (y - joint - lip) / 0.04)), [neckWood, neckFinish, neckDark], stripeCuts);
@@ -1361,7 +1369,14 @@ function stringed(p, bass, detail = 1) {
             const z = 0.0003 - rim; // 胴の裏の面と重なってちらつかないように、わずかに浅くする
             b.add(smoothNormals(new THREE.ExtrudeGeometry(heel, { depth: high - 0.008 - z, bevelEnabled: true, bevelSize: trim, bevelThickness: trim, bevelSegments: detail > 1 ? 3 : 1, curveSegments: detail > 1 ? 10 : 4 }), true).translate(0, 0, z + trim), neckWood, finish);
           }
-        } else addWood(b, roundNeck(wide, Math.min(base, foot), join, high, shaft, body.curves.heelCap && detail > 2 ? HEEL_SIDES : round), [neckWood, neckFinish, neckDark], stripeCuts); // 指板の端まで木を通して、下を空けない
+        } else {
+          const cut = p.making && detail > 2 ? spans(poly, 0, 0).at(-1) : null; // 組み立てる途中は、胴に入る所を分けておく
+          const part = (from, to) => addWood(b, roundNeck(wide, from, to, high, shaft, body.curves.heelCap && detail > 2 ? HEEL_SIDES : round), [neckWood, neckFinish, neckDark], stripeCuts); // 指板の端まで木を通して、下を空けない
+          if (cut) plug = [b.size()];
+          if (cut) part(Math.min(base, foot), cut);
+          plug?.push(b.size());
+          part(cut ?? Math.min(base, foot), join);
+        }
         // グレッチ: 胴の上のネックは後でドームの高さまで持ち上がり、縁の近くは下が空くので、胴の表まで木を足す
         if (arched && GRETSCHES.includes(p.gtShape)) taper(foot + BOARD_CORNER * mm, spans(poly, 0, 0).at(-1) - 0.001, width * 0.08, high - 0.004 - (rim - arched - 0.001), rim - arched - 0.001, neckWood, neckFinish);
         if (body.curves.heelCap) cappedHeel(b, { wide, joint: spans(poly, 0, 0).at(-1), high, deep: shaft, rim, cap: body.curves.heelCap.map((v) => v * unit), color: neckWood, finish: neckFinish, capColor: bind ? bindColor : neckWood, detail });
@@ -1666,6 +1681,21 @@ function stringed(p, bass, detail = 1) {
   let bolts = [];
   let pickupHoles = []; // 板に開いている、ピックアップの穴
   const inside = p.making && p.real && detail > 2 ? makeInside() : null;
+  /**
+   * 接着するネックの、胴の穴に差し込む所。塗らない四角い木で、幅は指板より狭い（レスポール用のネックの表記 幅38mm、外した1952年の実物の写真）。
+   * 胴より上に出る所だけは、ネックと同じ幅と色のまま残す
+   */
+  function tenon({ half, foot, end, level }, surf) {
+    b.shift(plug[0], (y, z, x) => Math.min(0, z - surf(x, y) + 0.5 * MM), plug[1]);
+    const board = top - span * (fretAt(real.frets) + pastOf(real));
+    const fit = 0.3 * MM; // 穴との隙間
+    const raw = neckKind === MAHOGANY_KIND ? '#b5825a' : '#dcbf93';
+    const block = (from, to, high) => to > from && b.add(new THREE.BoxGeometry(half * 2 - fit * 2, to - from, high - level - fit).translate(0, (from + to) / 2, (high + level + fit) / 2), raw, { finish: skins && neckKind ? woodSkin('wood', 0, neckKind, 1) : 'wood' });
+    const before = b.part('neck');
+    block(Math.max(foot + fit, board), end - fit, surf(0, end) - 0.2 * MM);
+    block(foot + fit, board, surf(0, board) - 4 * MM); // 指板の先。ピックアップの下になる
+    b.part(before);
+  }
   /** 組み立てモードで見せる、胴の中の穴と電装 */
   function makeInside() {
     const surf = (x, y) => height(x, y) + raise(y);
@@ -1692,6 +1722,10 @@ function stringed(p, bass, detail = 1) {
     const brink = (x) => spans(poly, 0, x).filter((y) => y < top).at(-1);
     const direct = !heel && bolts.length > 0 && real; // 板を使わずボルトで直に留める（TRBX）。胴の端は斜め
     const directHalf = direct && lerp(real.neck[1], real.neck[0], (brink(0) - foot) / (top - foot)) * unit / 2;
+    const socket = heel ? { half: heelHalf + 0.0003, foot, end: heel.end, level, bolted: true }
+      : direct ? { half: directHalf + 0.0003, foot, end: brink(0), level, bolted: true }
+      : { half: (real ? real.neck[1] * unit : width) * 0.36, foot: Math.min(base, joint || topY) - 0.03, end: Math.max(...[-0.015, 0, 0.015].flatMap((x) => spans(poly, 0, x).slice(-1))), level: surf(0, base) - 22 * MM };
+    if (!socket.bolted && plug) tenon(socket, surf);
     return drawInside(b, {
       bolts, flow: Boolean(p.flow),
       pre, shape: p[`${pre}Shape`], poly, surf, back: -rim - (shaped ? BACK_LAYER : 0), bridge, detail, lids, jack: place,
@@ -1702,9 +1736,7 @@ function stringed(p, bass, detail = 1) {
       humbucker: listed.some((v) => v.h > 0.03) || rest.length > 0,
       controls: controls.map((v) => ({ ...v, z: v.z + v.lift() + raise(v.y) })),
       covers: [guardArea, ...plateAreas].filter((v) => v.length > 2),
-      pocket: { outer: backEdge.side, ...(heel ? { half: heelHalf + 0.0003, foot, end: heel.end, level, bolted: true }
-        : direct ? { half: directHalf + 0.0003, foot, end: brink(0), level, bolted: true }
-        : { half: (real ? real.neck[1] * unit : width) * 0.36, foot: Math.min(base, joint || topY) - 0.03, end: Math.max(...[-0.015, 0, 0.015].flatMap((x) => spans(poly, 0, x).slice(-1))), level: surf(0, base) - 22 * MM }) },
+      pocket: { outer: backEdge.side, ...socket },
       hollow: bass ? null : INSIDES[p.gtShape] || null,
     });
   }
@@ -1715,7 +1747,7 @@ function stringed(p, bass, detail = 1) {
     inside.pocket = { ...bolted, ...cutPocket(m.geometry, (i) => names[owner[i]] === 'body', plan) };
   }
   if (inside && own && !c?.headless) {
-    const holed = neckHoles({ geometry: m.geometry, posts, oneSide: own.oneSide, bass, k: width / own.nut[2], rod: own.rod, top, bolts });
+    const holed = neckHoles({ geometry: m.geometry, posts, oneSide: own.oneSide, bass, k: width / own.nut[2], rod: own.rod, top, bolts, slot: Boolean(heelHalf && !own.rod && !nutPick?.lock) });
     if (holed) inside.head = holed;
   }
   const scale = bass ? BASS_SCALE : 1;
@@ -1747,8 +1779,8 @@ function stringed(p, bass, detail = 1) {
     pegs: pegSpot && own.tuner ? pegsFor(pre, own) : [],
     button: own?.tuner?.color || metal,
     knob: knobSpot && (c?.knobClear ? '#141212' : c?.knurl && !c.knobKind ? metal : c?.knobKind?.hex || c?.knobColor || metal),
-    paintKnob: paintsKnob(p, pre, c),
-    metalKnob: metalKnob(p, pre, c),
+    paintKnob: owns.some((own) => paintsKnob(own, pre, c)),
+    metalKnob: owns.some((own) => metalKnob(own, pre, c)),
     screws: [...b.screws?.used || []],
     tip: firstTip && (firstTip.tip === 'metal' ? metal : firstTip.color || metal),
   };
