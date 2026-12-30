@@ -47,7 +47,9 @@ function label(words) {
 }
 
 /**
- * space = { px: 1 に当たる写真の px, mid: 真ん中の px, walls: [左, 右, 裏, 表], deep: シャーシの高さ, valves: [{ at, size, cells: [[番号, 側]] }], boards: [{ at: [左, 上, 右, 下], y, color, clear }],
+ * space = { px: 1 に当たる写真の px, mid: 真ん中の px, walls: [左, 右, 裏, 表], deep: シャーシの高さ, valves: [{ at, size, cells: [[番号, 側, 使わないか]], name }], boards: [{ at: [左, 上, 右, 下], y, color, clear }],
+ *   iron: [{ kind: bell（丸い覆いのトランス）・block（鉄の箱のトランス）・can（円筒）・box, at, size: [幅, 奥行き, 高さ] mm, along: 鉄心の向き, color, name, under: シャーシの中に付く }],
+ *   lamps: [{ at, size: [幅, 奥行き] mm, y, tall: 厚み mm, color, round, ch, side, tube, name, wave: 平面で波形を置く所 }]（光る部品。ch が無ければ光らない）,
  *   parts: [{ x, y, w, h, color, bar, under }], pots: [px…], potY, roads, height: 点の高さ, wires: 線の色, build: 残りの物を置く関数, strip: 下に並べる波形 }
  * 毎コマの値を受け取る parts（instrument_amp_view.js の parts と同じ形）と、描く関数を返す。WebGL が使えなければ例外
  */
@@ -64,7 +66,7 @@ export function createInside(space) {
   const rod = (r, h, material, x, y, z, axis = 'y', order = 0) => { const mesh = add(new THREE.CylinderGeometry(r, r, h, 24), material, x, y, z, order); if (axis === 'x') mesh.rotation.z = Math.PI / 2; if (axis === 'z') mesh.rotation.x = Math.PI / 2; return mesh; };
 
   /* ----- シャーシ（透かす） ----- */
-  const steel = clear('#c9c7ae', 0.16, { metalness: 0.4 }), gold = clear('#d6a63f', 0.2, { metalness: 0.5 });
+  const steel = clear('#c9c7ae', 0.16, { metalness: 0.4 }), gold = clear(space.panel || '#d6a63f', 0.2, { metalness: 0.5 });
   const [left, right, rear, face] = [X(space.walls[0]), X(space.walls[1]), Z(space.walls[2]), Z(space.walls[3])], wide = right - left, mid = (left + right) / 2, deep = rear - face, centre = (rear + face) / 2;
   box(wide, 0.05, deep, steel, mid, -0.03, centre, 5);
   box(wide, DEEP, 0.05, gold, mid, -DEEP / 2, rear, 6);
@@ -93,10 +95,11 @@ export function createInside(space) {
   const glass = clear('#d5e8f2', 0.13, { roughness: 0.03, metalness: 0, side: THREE.FrontSide }), silver = new THREE.MeshStandardMaterial({ color: '#c3c8ce', roughness: 0.15, metalness: 0.95, transparent: true, opacity: 0.85 }), plate = metal('#6d7178', 0.55), mica = clear('#e8e4d2', 0.35), hot = new THREE.MeshBasicMaterial({ color: '#ff7a24', toneMapped: false });
   const ball = new THREE.SphereGeometry(1, 6, 5), spot = new THREE.Matrix4();
   /** まん中のカソードから、左右の板へ飛ぶ電子。gap = 板までの距離 */
-  function cell(ch, x, y, z, gap, h, d, side) {
+  function cell(ch, x, y, z, gap, h, d, side, dark) {
     for (const s of [-1, 1]) { box(0.04, h, d, plate, x + s * gap, y, z); box(gap * 0.5, h, 0.03, plate, x + s * gap * 0.76, y, z - d / 2); }
-    rod(gap * 0.13, h * 1.04, hot, x, y, z);
+    rod(gap * 0.13, h * 1.04, dark ? plate : hot, x, y, z);
     for (const s of [-1, 1]) for (const f of [-1, 1]) rod(0.012, h * 1.06, metal('#c8b27a'), x + s * gap * 0.32, y, z + f * d * 0.32); // グリッドの支え
+    if (dark) return; // 信号の来ない半分
     const rows = Math.round(h / 0.17), each = 3, count = rows * 2 * each, bits = new THREE.InstancedMesh(ball, lit(SIDES[side]), count), haze = box(gap * 1.96, h, d * 0.9, lit(SIDES[side]), x, y, z, 3);
     bits.frustumCulled = false; bits.renderOrder = 4; scene.add(bits);
     let phase = 0;
@@ -124,15 +127,15 @@ export function createInside(space) {
     add(new THREE.LatheGeometry(cap, 28), silver, x, foot, z, 7);
     return { r, foot, h: h - tip - r * 0.8 - h * 0.05 };
   }
-  space.valves.forEach(({ at: [px, py], size, cells }, i) => {
-    const x = X(px), z = Z(py), name = label(`V${i + 1}`), small = !size[2], { r, foot, h } = bottle(x, z, size);
-    cells.forEach(([ch, side], half) => (small ? cell(ch, x + (half ? 1 : -1) * r * 0.46, h * 0.52, z, r * 0.34, h * 0.68, r * 0.9, side) : cell(ch, x, foot + h * 0.52, z, r * 0.62, h * 0.7, r * 1.1, side)));
+  space.valves.forEach(({ at: [px, py], size, cells, name: own }, i) => {
+    const x = X(px), z = Z(py), name = label(own || `V${i + 1}`), small = !size[2] && cells.length > 1, { r, foot, h } = bottle(x, z, size);
+    cells.forEach(([ch, side, dark], half) => (small ? cell(ch, x + (half ? 1 : -1) * r * 0.46, h * 0.52, z, r * 0.34, h * 0.68, r * 0.9, side, dark) : cell(ch, x, foot + h * 0.52, z, r * 0.62, h * 0.7, r * 1.1, side, dark)));
     for (const y of [0.15, 0.89]) rod(r * 0.9, 0.02, mica, x, foot + h * y, z, 'y', 2);
     name.scale.multiplyScalar(Math.max(1, wide / 19)); name.position.set(x, foot + size[1] * MM + 0.48, z); scene.add(name);
     // 足（シャーシの裏）
-    const wideFoot = small ? 0.36 : 0.5, brown = matte(space.socket);
+    const wideFoot = size[2] ? 0.5 : 0.36, brown = matte(space.socket);
     rod(wideFoot, 0.16, brown, x, -0.12, z);
-    for (let n = 0; n < (small ? 9 : 8); n++) { const a = (n + 0.5) / (small ? 9.6 : 8) * 2 * Math.PI; rod(0.03, 0.18, metal('#dadbd4', 0.3), x + Math.cos(a) * wideFoot * 0.7, -0.26, z - Math.sin(a) * wideFoot * 0.7); }
+    for (let n = 0; n < (size[2] ? 8 : 9); n++) { const a = (n + 0.5) / (size[2] ? 8 : 9.6) * 2 * Math.PI; rod(0.03, 0.18, metal('#dadbd4', 0.3), x + Math.cos(a) * wideFoot * 0.7, -0.26, z - Math.sin(a) * wideFoot * 0.7); }
   });
 
   /* ----- 下: 基板と部品（下向きに付く） ----- */
@@ -143,6 +146,12 @@ export function createInside(space) {
     const [a, b, x, z] = [w / space.px, h / space.px, X(px), Z(py)];
     if (bar) {
       const y = under - a / 2 - 0.02;
+      if (a > b) { // 横向き
+        const y0 = under - b / 2 - 0.02;
+        rod(b / 2, a, matte(color, 0.4), x, y0, z, 'x'); rod(0.013, a + 0.14, pin, x, y0, z, 'x');
+        if (bar !== 'plain') for (const [at, c] of [[-0.28, '#e8c04a'], [-0.05, '#1b1512'], [0.18, '#e08a35']]) rod(b / 2 + 0.004, a * 0.08, matte(c, 0.4), x + a * at, y0, z, 'x');
+        continue;
+      }
       rod(a / 2, b, matte(color, 0.4), x, y, z, 'z'); rod(0.013, b + 0.14, pin, x, y, z, 'z');
       if (bar !== 'plain') for (const [at, c] of [[0.28, '#e8c04a'], [0.05, '#1b1512'], [-0.18, '#e08a35']]) rod(a / 2 + 0.004, b * 0.08, matte(c, 0.4), x, y, z + b * at, 'z');
     } else box(a, tall, b, matte(color, 0.45), x, under - tall / 2, z);
@@ -150,7 +159,23 @@ export function createInside(space) {
   /* つまみ */
   const pot = metal('#b4b6ae', 0.35), knob = matte('#121316', 0.35);
   for (const px of space.pots) { rod(space.potSize, 0.4, pot, X(px), space.potY, face + 0.5, 'z'); rod(0.1, 0.5, pot, X(px), space.potY, face, 'z'); rod(0.3, 0.42, knob, X(px), space.potY, face - 0.3, 'z'); }
-  space.build({ X, Z, box, rod, can, transformer, block, matte, metal, black, iron, bell, rear, face, ring: (px, py) => { const ring = add(new THREE.TorusGeometry(0.2, 0.06, 8, 20), black, X(px), -0.03, Z(py)); ring.rotation.x = Math.PI / 2; } });
+  /* トランスとコンデンサ（表から） */
+  for (const { kind, at: [px, py], size, along = 'x', color, under } of space.iron || []) {
+    const [x, z, w, d, h] = [X(px), Z(py), ...size.map((v) => v * MM)], up = under ? -0.05 : 0;
+    if (kind === 'can') { if (under) can(x, z, w / 2, h, color || '#25307a', up); else { rod(w / 2, h, matte(color || '#2765b8', 0.35), x, h / 2, z); rod(w * 0.43, 0.04, black, x, h + 0.01, z); } }
+    else if (kind === 'bell' && !under) transformer(x, z, w, h, d, along);
+    else if (kind === 'box') box(w, h, d, color ? metal(color, 0.45) : iron, x, under ? up - h / 2 : h / 2, z);
+    else { box(w, h, d * (under ? 0.5 : 1), iron, x, under ? up - h / 2 : h / 2, z); if (under) box(w * 0.68, h * 0.8, d, matte(color || '#d9b04a', 0.5), x, up - h / 2, z); }
+  }
+  /* 光る部品（トランジスタ・IC・ダイオード） */
+  for (const { at: [px, py], size, y = -0.4, tall = 5, color = '#1b1c1f', ch, side = 0, tube = true, round } of space.lamps || []) {
+    const [x, z, w, d, h] = [X(px), Z(py), size[0] * MM, size[1] * MM, tall * MM], make = (material, grow, order) => { const mesh = round ? rod(0.5, h + grow, material, x, y - h / 2, z, 'y', order) : box(w + grow, h + grow, d + grow, material, x, y - h / 2, z, order); if (round) mesh.scale.set(w + grow, 1, d + grow); return mesh; };
+    make(round ? metal(color, 0.35) : matte(color, 0.4), 0, 0);
+    if (ch === undefined) continue;
+    const glow = make(lit(SIDES[side]), 0.06, 4);
+    parts.push({ ch, tube, show(level) { glow.material.opacity = 0.85 * Math.min(1, level); } });
+  }
+  space.build?.({ X, Z, box, rod, can, transformer, block, matte, metal, black, iron, bell, rear, face, ring: (px, py) => { const ring = add(new THREE.TorusGeometry(0.2, 0.06, 8, 20), black, X(px), -0.03, Z(py)); ring.rotation.x = Math.PI / 2; } });
 
   /* ----- 信号の線 ----- */
   function road({ ch, color, side = 0, oneway = false, tube = true, when }, points) {

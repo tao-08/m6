@@ -10,6 +10,7 @@
  * ===================================================================== */
 import { POINTS } from './instrument_amp.js';
 import { SIZE_DSL, SPACE_DSL, drawDsl, used } from './instrument_amp_dsl.js';
+import { drawFlat, sizeOf } from './instrument_amp_flat.js';
 import { SIZE_2203, SPACE_2203, draw2203 } from './instrument_amp_2203.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -27,6 +28,8 @@ const HALVES = ['#ffe27a', '#7ad0ff']; // 押す側と引く側の色
 // 外側の太さと、足を除いた高さ（mm）。base = 黒い台の高さ
 const SIZE = { small: [22, 49, 0], EL84: [22, 71, 0], EL34: [33, 98, 14], '6L6GC': [38, 100, 16], 6550: [43, 110, 17] };
 // pre = 小さい真空管 [名前, 使っている半分の数]。最後の2つの電流が、出力管の2つの側へ行く
+/** 実物の配置。2D と 3D を1つの表から作る */
+const placed = (space) => ({ real: { size: sizeOf(space), draw: (kit) => drawFlat(space, kit), space } });
 const LAYOUT = {
   fender: { pre: [['12AX7', 2], ['12AT7', 2]], out: ['6L6GC', 2] },
   marshall: { real: { size: SIZE_2203, draw: draw2203, space: SPACE_2203 } }, // 実物の配置
@@ -81,6 +84,8 @@ export function createAmpView() {
       svg('path', { d: `M${x - w * 0.36} ${top + tip + r}V${low - 6}`, stroke: '#fff', 'stroke-opacity': 0.35, 'stroke-width': 1.4, 'stroke-linecap': 'round' }),
       base ? svg('rect', { x: x - w * 0.46, y: low, width: w * 0.92, height: base * k, rx: 2, fill: '#1b1b1f', stroke: '#3a3a41' }) : null);
   }
+  /** 流れる量だけ光る部品 */
+  const lamp = (ch, node, tube = false) => { parts.push({ ch, tube, show(level) { node.setAttribute('opacity', Math.min(1, level).toFixed(3)); } }); return node; };
   /** 波形の枠。mid = 0 をまん中にする（電圧と位置） */
   function scope(x, y, w, h, ch, side, mid = false) {
     const line = svg('path', { fill: 'none', stroke: HALVES[side], 'stroke-width': 1.2, 'stroke-linejoin': 'round' }), dot = svg('circle', { r: 1.9, fill: '#fff', opacity: 0 });
@@ -158,7 +163,6 @@ export function createAmpView() {
   function solid() {
     const nodes = [], wires = [], y = 74, chips = [['入力', 1], ['歪み', 2], ['増幅', 4]], x = [70, 140, 270];
     let from = 14;
-    const lamp = (ch, node, tube = false) => { parts.push({ ch, tube, show(level) { node.setAttribute('opacity', Math.min(1, level).toFixed(3)); } }); return node; };
     chips.forEach(([label, ch], i) => {
       wires.push(...wire(i ? 1 : 0, `M${from} ${y + 12}H${x[i]}`, 0, { tube: i > 0 })); // 元の音は、歪みを通らない道でも後の段へ行く
       // FET（足が3本の小さい部品）
@@ -211,9 +215,9 @@ export function createAmpView() {
     model = made[own];
     const nodes = [], wide = 440, unit = (wide - 8) / model.strip.reduce((n, [, list]) => n + (list.length > 1 ? 3 : 2), 0);
     let x = 4;
-    for (const [name, list] of model.strip) {
+    for (const [name, list, wave = false] of model.strip) {
       const w = unit * (list.length > 1 ? 3 : 2) - 6, each = (w - 2 * (list.length - 1)) / list.length;
-      list.forEach(([ch, side], i) => nodes.push(...scope(x + 3 + i * (each + 2), 6, each, 30, ch, side, name === 'スピーカー')));
+      list.forEach(([ch, side], i) => nodes.push(...scope(x + 3 + i * (each + 2), 6, each, 30, ch, side, name === 'スピーカー' || wave)));
       nodes.push(text(x + 3 + w / 2, 47, name)); x += w + 6;
     }
     parts.push(...model.parts);
@@ -237,7 +241,7 @@ export function createAmpView() {
       if (deep && real) { three(real); return; }
       const [w, h] = real ? real.size : [W, H];
       root.setAttribute('viewBox', `0 0 ${w} ${h}`); root.classList.toggle('is-wide', !!real);
-      if (chips) solid(); else if (real) root.replaceChildren(svg('rect', { width: w, height: h, rx: 12, fill: '#1d2422' }), ...real.draw({ svg, text, wire, bottle, cell, scope, speaker, SIZE })); else tubes(LAYOUT[kind]);
+      if (chips) solid(); else if (real) root.replaceChildren(svg('rect', { width: w, height: h, rx: 12, fill: '#1d2422' }), ...real.draw({ svg, text, wire, bottle, cell, scope, speaker, lamp, SIZE })); else tubes(LAYOUT[kind]);
     },
     /** アンプの計算から届いた波形 */
     take(data) {
