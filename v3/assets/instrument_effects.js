@@ -26,7 +26,7 @@
  *    cover(erase)    over に before を敷き、erase(ctx) で塗った形の所だけ消す（= 変えた後の姿が見えてくる）。before は写す前の絵で、消さなければ変える前のまま
  *    changed()       変える前と後で色の違う所 { mask: canvas, top, bottom }（top・bottom は 0〜1）
  *    props           道具（紙やすり・缶・オーブンなど）の 3D を足す THREE.Group。座標は楽器の中の座標（1mm = MM、表が +z、ヘッドが +y）
- *    bench           胴に載せる前の板だけを出している工程か（部品を切り出す動きは流さない）
+ *    bench           胴に載せる前の板だけを出している工程か
  *    part(name)      部品の { geometry, box, center }（中の座標）。無ければ null。名前は guitar_build.js の b.part（body・neck・fret・inlay・string・pot …）
  *    spots           userData.spots（bridge・head・peg などの位置）
  *    project([x, y, z])  中の座標 → 画面の [px, py]
@@ -57,6 +57,7 @@ import glitter from './instrument_fx_glitter.js';
 import inlay from './instrument_fx_inlay.js';
 import nut from './instrument_fx_nut.js';
 import peg from './instrument_fx_peg.js';
+import pscrews from './instrument_fx_pscrews.js';
 import sand from './instrument_fx_sand.js';
 import screws from './instrument_fx_screws.js';
 import solder from './instrument_fx_solder.js';
@@ -69,7 +70,7 @@ const GLOSS = 1; // BodyFinish
 const QUICK = 3; // 「なし」を選んだときの早送り
 
 /** 工程に入って、部品が付いたあと */
-const ENTER = { bind: [bind], grain: [sand], inlay: [inlay], fret: [fret], nut: [nut], peg: [peg], join: [bolt], wiring: [solder], cover: [screws], mount: [screws], bridge: [bridge], done: [tune] };
+const ENTER = { bind: [bind], grain: [sand], inlay: [inlay], fret: [fret], nut: [nut], peg: [peg], join: [bolt], wiring: [pscrews, solder], cover: [screws], mount: [pscrews, screws], bridge: [bridge], done: [tune] };
 /** 工程を終えて次へ進む前 */
 const LEAVE = { paint: [buff] };
 

@@ -49,8 +49,14 @@ export function headStud(t, x, y, z, r, turn) {
  * ScrewColor は、部品ごとの色（0 パーツと同じ, 1 銀, 2 金, 3 黒）を4進数の1桁ずつにまとめた番号。桁の順は SCREW_PARTS。
  * 4 オイルスリックは後から足したので、その上に部品ごとの1ビットで持つ（前に保存した番号の意味を変えない）
  */
+/** ピックアップと枠（エスカッション）を留めるネジ。組み立てモードで後から締めるので、別の部品にする */
+export function mountScrew(b, draw) {
+  const before = b.part('pscrew');
+  draw();
+  b.part(before);
+}
 export const SCREW_PARTS = ['neck', 'peg', 'pickup', 'guard', 'bridge', 'pin'];
-const HELD = { bolt: 'neck', screw: 'guard', lid: 'guard', jack: 'guard', switch: 'guard' }; // ピックガードと同じ工程で留める部品
+const HELD = { pscrew: 'pickup', bolt: 'neck', screw: 'guard', lid: 'guard', jack: 'guard', switch: 'guard' }; // ピックガードと同じ工程で留める部品
 const OIL_BITS = SCREW_PARTS.length * 2;
 export const screwColorOf = (value, part) => { const i = SCREW_PARTS.indexOf(part); return (value >> (OIL_BITS + i)) & 1 ? 4 : (value >> (i * 2)) & 3; };
 export const withScrewColor = (value, part, color) => { const i = SCREW_PARTS.indexOf(part); const oil = 1 << (OIL_BITS + i); return (value & ~(3 << (i * 2)) & ~oil) | (color === 4 ? oil : color << (i * 2)); };
