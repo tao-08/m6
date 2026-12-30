@@ -95,7 +95,7 @@ function frostOf(w, h, mm) {
   return canvas;
 }
 
-/** 変える前と後を比べた、ひびの線。{ lines 抜く所, dark 霜の上に見せる暗い色, lit 光る線, points 線の上の点 }。細い線は fx.changed() の半分の大きさだと消えるので、そのままの大きさで比べる */
+/** 変える前と後を比べた、ひびの線。{ lines 抜く所, dark 霜の上に見せる暗い色, lit 光る線, points 線の上の点, flash 光らせる強さ }。細い線は fx.changed() の半分の大きさだと消えるので、そのままの大きさで比べる */
 function cracksOf(fx) {
   const { before, w, h } = fx;
   fx.changed(); // 変えた後の姿を画面に描かせる
@@ -104,10 +104,34 @@ function cracksOf(fx) {
     pen.drawImage(image, 0, 0);
     return pen.getImageData(0, 0, w, h);
   });
-  for (let i = 0; i < b.data.length; i += 4) {
-    const far = Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]);
+  // 加工で塗装全体の色も少し変わるので、まわりの平均の変わり方を引いて、線だけを残す
+  const CELL = 12;
+  const [across, down] = [Math.ceil(w / CELL), Math.ceil(h / CELL)];
+  const sums = new Float32Array(across * down * 4); // マスごとの [赤, 緑, 青の差の合計, 点の数]
+  const cellOf = (x, y) => (Math.floor(y / CELL) * across + Math.floor(x / CELL)) * 4;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4;
+    if (a.data[i + 3] <= 200) continue;
+    const cell = cellOf(x, y);
+    for (let c = 0; c < 3; c++) sums[cell + c] += b.data[i + c] - a.data[i + c];
+    sums[cell + 3]++;
+  }
+  let [light, count] = [0, 0]; // 胴の明るさの平均
+  for (let i = 0; i < a.data.length; i += 4) if (a.data[i + 3] > 200) { light += a.data[i] * 0.3 + a.data[i + 1] * 0.59 + a.data[i + 2] * 0.11; count++; }
+  const flash = clamp((185 - light / Math.max(1, count)) / 50); // 白い胴では、白く光らせると線が消える
+  const means = new Float32Array(sums.length);
+  for (let y = 0; y < down; y++) for (let x = 0; x < across; x++) { // まわりの9マスでならす
+    const total = [0, 0, 0, 0];
+    for (let q = Math.max(0, y - 1); q <= Math.min(down - 1, y + 1); q++) for (let p = Math.max(0, x - 1); p <= Math.min(across - 1, x + 1); p++) for (let c = 0; c < 4; c++) total[c] += sums[(q * across + p) * 4 + c];
+    for (let c = 0; c < 3; c++) means[(y * across + x) * 4 + c] = total[3] ? total[c] / total[3] : 0;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4;
+    const cell = cellOf(x, y);
+    let far = 0;
+    for (let c = 0; c < 3; c++) far += Math.abs(b.data[i + c] - a.data[i + c] - means[cell + c]);
     [b.data[i], b.data[i + 1], b.data[i + 2]] = [29, 42, 56];
-    b.data[i + 3] = a.data[i + 3] > 200 ? clamp(8 * (far - 14), 0, 255) : 0; // 14 までは艶の差
+    b.data[i + 3] = a.data[i + 3] > 200 ? clamp(8 * (far - 16), 0, 255) : 0; // 16 までは艶の差
   }
   const lines = sheet({ width: w, height: h });
   lines.getContext('2d').putImageData(b, 0, 0);
@@ -126,7 +150,7 @@ function cracksOf(fx) {
     const [x, y] = [Math.floor(Math.random() * w), Math.floor(Math.random() * h)];
     if (b.data[(y * w + x) * 4 + 3] > 60) points.push([x, y]);
   }
-  return { lines, dark, lit, points };
+  return { lines, dark, lit, points, flash };
 }
 
 export default {
@@ -140,7 +164,7 @@ export default {
     const [o, along, deep] = [at(0, 0), at(0.05, 0), at(0, 0.05)];
     if (Math.abs(deep[0] - o[0]) > 0.6 * Math.abs(along[0] - o[0])) return dissolve(fx); // 横から見ると、箱の壁が楽器を隠す
     const seen = reader(before, w, h);
-    const { lines, dark, lit, points } = cracksOf(fx); // 箱を足す前に比べる（足すと、箱も「変わった所」になる）
+    const { lines, dark, lit, points, flash: shine } = cracksOf(fx); // 箱を足す前に比べる（足すと、箱も「変わった所」になる）
     const mm = pixels(fx, body.center.toArray());
 
     // ネックが付いていれば、ヘッドまで入る高さにする
@@ -389,7 +413,7 @@ export default {
         for (const snap of snaps) { // 走った瞬間の光
           const flash = t < snap.from ? 0 : 1 - (t - snap.from) / 170;
           if (flash <= 0) continue;
-          ctx.globalAlpha = flash;
+          ctx.globalAlpha = flash * shine;
           ctx.drawImage(reached(lit, [snap], t), 0, 0);
           ctx.globalAlpha = 1;
         }
