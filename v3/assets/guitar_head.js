@@ -4,6 +4,7 @@ import { V, lerp, sphere, PI, box, rod, darker, cylinder } from './face_shapes.j
 import { flatMesh, topFace, toEdge, finer, strokes, circle, blend, spans, smooth, smoothNormals } from './guitar_geometry.js';
 import { BIND_FINISHES } from './guitar_binding.js';
 import { HEAD_LOGOS } from './guitar_head_data.js';
+import { chosenNut, slottedNut } from './guitar_nut.js';
 import { roundNeck, roundAt, roundNormal } from './guitar_neck.js';
 import { burstMix, METALS } from './guitar_paint.js';
 import { BOARD_DEEP, GRAIN_MESH, HEAD_FACE, HEAD_THICK, HEAD_BIND, HEAD_RISE, HEAD_BLEND, HEAD_EASE } from './guitar_rules.js';
@@ -234,27 +235,13 @@ export function curveHead(b, c, { top, front, width, face, color, edgeColor, pai
   b.part('neck');
   const [x, y, w, h] = c.nut;
   if (slots) {
-    slottedNut(b, { top, front, width, deep: h * k, color: c.nutColor || '#f4efe2', ...slots });
-    if (thin && c.boardLip) boardLip(b, { join, top, front, width, mm: k, ...slots });
+    const nut = { top, front, width, deep: h * k, color: c.nutColor || '#f4efe2', ...slots };
+    if (c.nutPick) chosenNut(b, c.nutPick, { ...nut, metal });
+    else slottedNut(b, nut);
+    if (thin && c.boardLip && !c.nutPick?.lock) boardLip(b, { join, top, front, width, mm: k, ...slots });
     return;
   }
   b.add(box(w * k, h * k, nutTop - 0.012, V(x * k + w * k / 2, top - (y + h / 2) * k, front + (nutTop + 0.012) / 2)), c.nutColor || '#f4efe2');
-}
-const NUT_PAST = 0.0003; // ナットが指板の端より先へ出る長さ。端の面と同じ位置だと、角度によってちらつく
-/** 弦の溝を切ったナット。lows = 弦ごとの下の面（溝の底）、xs・gauges = 弦の位置と太さ。溝の深さは弦の太さの半分ほど。指板の下まで通して、指板の端を隠す */
-function slottedNut(b, { top, front, width, deep, lows, xs, gauges, color }) {
-  const half = width / 2 - 0.00015; // 指板の横の面と重ねない
-  const high = (i) => lows[i] + gauges[i] * 0.6;
-  const line = [[-half, 0.015 - BOARD_DEEP], [half, 0.015 - BOARD_DEEP], [half, high(xs.length - 1) - 0.0005], [half - 0.0006, high(xs.length - 1)]];
-  for (let i = xs.length - 1; i >= 0; i--) {
-    const r = gauges[i] / 2 + 0.00012;
-    const low = lows[i];
-    line.push([xs[i] + r, high(i)], [xs[i] + r * 0.8, low + r * 0.35], [xs[i], low - 0.0001], [xs[i] - r * 0.8, low + r * 0.35], [xs[i] - r, high(i)]);
-  }
-  line.push([-half + 0.0006, high(0)], [-half, high(0) - 0.0005]);
-  // 断面を x と高さで描き、弦の向きへ伸ばす
-  const g = new THREE.ExtrudeGeometry(new THREE.Shape(line.map(([x, z]) => new THREE.Vector2(x, z))), { depth: deep, bevelEnabled: false });
-  b.add(g.rotateX(PI / 2).translate(0, top + NUT_PAST, front), color);
 }
 /** ナットの先に残る指板。少し平らに続いてから、ヘッドの面へ丸く下りる */
 function boardLip(b, { join, top, front, width, mm, board, boardFinish }) {
@@ -546,10 +533,10 @@ function stringOrder(posts, oneSide, given) {
  * ナット（xs の位置）から各糸巻きの軸（[横, 高さ]）へ弦を張る。片側の形は近い軸から順に、
  * 左右に分かれる形は、外の弦ほどナットに近い軸へ
  */
-export function headStrings(b, posts, { top, front, xs, oneSide, heights, radii, five, skinOf }) {
+export function headStrings(b, posts, { top, front, xs, oneSide, heights, radii, five, held, skinOf }) { // held = 弦を留めるナットの [奥行き, 下がる量]。その先から折れる
   const guides = five ? stringGuides(b, five, posts, { top, front, xs, heights, radii }) : [];
   stringOrder(posts, oneSide, five).slice(0, xs.length).forEach(([x, y], i) => {
-    const path = [V(xs[i], top, front + (heights?.[i] ?? 0.024)), ...(guides[i] ? [guides[i]] : []), V(five ? x - five.sides[i] * five.wrap : x, y, front + 0.008)];
+    const path = [V(xs[i], top, front + (heights?.[i] ?? 0.024)), ...(held ? [V(xs[i], top + held.deep, front + heights[i] - held.fall)] : []), ...(guides[i] ? [guides[i]] : []), V(five ? x - five.sides[i] * five.wrap : x, y, front + 0.008)];
     for (let n = 1; n < path.length; n++) b.add(rod(path[n - 1], path[n], radii?.[i] ?? 0.0012, radii ? 6 : 4, Boolean(radii)), skinOf(i).hex, { finish: skinOf(i).finish });
   });
 }
