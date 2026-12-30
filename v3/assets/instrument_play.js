@@ -41,6 +41,7 @@ export const el = (tag, attrs = {}, ...children) => {
 export function createPlayer({ voice, amps, onFlow }) {
   let sound = null, specKey = '';
   let picks = 0, tone = 1, volume = 1, at = null, force = 1;
+  const eq = { on: true, low: 0.5, mid: 0.5, high: 0.5 }; // TRBX の、アクティブとパッシブのスイッチと、低音・中音・高音
   const chosen = { gt: 'fender', ba: 'svt' }, turned = {}; // 使うアンプ（'' はなし）、アンプごとのつまみ
   let kind = null, mm = 0.73; // 弾く物。null は、ベースなら指、ほかはピック
   let ac = null, input = null, cab = null, line = null, amp = null, ready = null;
@@ -75,7 +76,7 @@ export function createPlayer({ voice, amps, onFlow }) {
         if (broken) { done(null); return; }
         const id = ++last;
         waiting.set(id, done);
-        worker.postMessage({ id, rate: RATE, note: { string, fret, picks: sound.choices[picks], thin: thin(), tone, volume, force, tool: { kind: tool(), mm }, at: at ?? spots()[1] } });
+        worker.postMessage({ id, rate: RATE, note: { string, fret, picks: sound.choices[picks], thin: thin(), tone, volume, eq: sound.eq ? eq : null, force, tool: { kind: tool(), mm }, at: at ?? spots()[1] } });
       }));
     }
     return cache.get(key);
@@ -232,9 +233,9 @@ export function createPlayer({ voice, amps, onFlow }) {
     board.replaceChildren(...cells);
   }
   /** 回路の絵。つまみを回している間も値を変える */
-  const net = () => netOf(sound, sound.choices[picks].map((i) => rewind(sound.pickups[i].kind, sound.wind)), { tone, volume, thin: thin() === null ? null : sound.choices[picks].indexOf(thin()) });
-  const showCircuit = () => circuit.show(net(), { tone, volume });
-  const drawCircuit = () => { circuit.draw(sound.pickups.map(({ kind: id }, i) => { const { turns, wire } = rewind(id, sound.wind); return { on: sound.choices[picks].includes(i), thin: thin() === i, turns, wire }; }), sound.active, sound.late); showCircuit(); };
+  const net = () => netOf(sound, sound.choices[picks].map((i) => rewind(sound.pickups[i].kind, sound.wind)), { tone, volume, eq: sound.eq ? eq : null, thin: thin() === null ? null : sound.choices[picks].indexOf(thin()) });
+  const showCircuit = () => circuit.show(net(), { tone, volume, eq });
+  const drawCircuit = () => { circuit.draw(sound.pickups.map(({ kind: id }, i) => { const { turns, wire } = rewind(id, sound.wind); return { on: sound.choices[picks].includes(i), thin: thin() === i, turns, wire }; }), { active: sound.active && (!sound.eq || eq.on), late: sound.late, eq: sound.eq && eq.on }); showCircuit(); };
   const changed = () => { cache.clear(); warm(); };
   const slider = (label, min, max, value, step, apply) => {
     const range = el('input', { type: 'range', min, max, step, value });
@@ -261,19 +262,26 @@ export function createPlayer({ voice, amps, onFlow }) {
     thick.firstChild.append(' ', size);
     thick.lastChild.addEventListener('input', (e) => { size.textContent = `${Number(e.target.value).toFixed(2)} mm`; });
     thick.hidden = tool() === 'finger';
+    const toneKnob = electric && knob('トーン', tone, (v) => { tone = v; });
+    const eqKnobs = electric && sound.eq ? ['low', 'mid', 'high'].map((id, i) => knob(['低音', '中音', '高音'][i], eq[id], (v) => { eq[id] = v; })) : [];
+    const swap = () => { if (!eqKnobs.length) return; toneKnob.hidden = eq.on; for (const node of eqKnobs) node.hidden = !eq.on; };
+    swap();
+    const mode = eqKnobs.length > 0 && switcher('', 'アクティブとパッシブの切り替え', [['アクティブ', true], ['パッシブ', false]].map(([text, on]) => [text, on === eq.on, () => { eq.on = on; swap(); circuit.reset(); drawCircuit(); }]));
     return [
       el('section', { class: 'isim-group isim-play' },
         board,
         !sound.bass && el('div', { class: 'isim-chords', role: 'group', 'aria-label': 'コード' }, ...Object.entries(CHORDS).map(([name, frets]) => el('button', { type: 'button', class: 'isim-variant', text: name, on: { click: () => strum(frets) } }))),
         electric && circuit.node,
         tabs,
+        mode,
         hands,
         el('div', { class: 'isim-dials' },
           thick,
           slider('弾く位置', near, far, at ?? mid, 0.005, (v) => { at = v; }),
           slider('弾く強さ', 0.4, 2, force, 0.1, (v) => { force = v; }),
           electric && knob('ボリューム', volume, (v) => { volume = v; }),
-          electric && knob('トーン', tone, (v) => { tone = v; })),
+          toneKnob,
+          ...eqKnobs),
         electric && ampPanel()),
     ];
   }

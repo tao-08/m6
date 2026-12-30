@@ -7,7 +7,7 @@
  * 出典（部品店・ピックアップの会社の図）
  *   レスポールと SG: WD Music、V とエクスプローラー: Fralin、PRS・Jackson・パシフィカ: Axekool、スティングレイ: Seymour Duncan STC-3M4（つまみの並びは公式の図）
  *   レブスター: ヤマハの整備書の配線図（RSS20 と、P-90型の RSP02T。つなぎ方は同じ）。引き上げる Focus Switch の変圧器、切り替えの 0.0033µF 2つ、RSS20 の音量の入口と真ん中に付く 330kΩ と 561（560pF）は描いていない。2つのコンデンサは音にだけ入れてある。3段切り替えの RSE20 の図は確かめていない
- *   TRBX: ヤマハの整備書の TRBX604FM/605FM の配線図（504/505 と同じ）。ピックアップもつまみも基板へつなぎ、小さいスイッチを通ってジャックへ。基板の中は、バランサー → 音量 → スイッチ → 音を整える回路の順（回路図）。つまみの並びは総組立図
+ *   TRBX: ヤマハの整備書の TRBX604FM/605FM の配線図（504/505 と同じ）。ピックアップもつまみも基板へつなぎ、小さいスイッチを通ってジャックへ。基板の中は、バランサー → 音量 → スイッチ → 音を整える回路の順（回路図）。つまみの並びは総組立図。バランサーと音量は基板に直に付く（MAIN 基板の図）
  * guess: true は、つなぎ方の図が無く、似た作りの機種から当てはめた形。
  *   BB は「音量2つとトーン」という仕様だけ確かめた
  *
@@ -118,11 +118,14 @@ export function wiresOf(pre, shape, controls, count, jack) {
 
   /* アース。金属の板に付く形は、板がつないでいる */
   const last = T ?? pots.T1 ?? V ?? own(1);
-  if (jack && !(spec.plate && (spec.mix || spec.type === 'mustang'))) earth(['jack', 'sleeve'], active ? ground : spec.blend || spec.earth === 'V' ? [V, 'can'] : [last, 'can'], 'toCable');
+  if (jack && !(spec.plate && (spec.mix || spec.type === 'mustang'))) earth(['jack', 'sleeve'], spec.type === 'trbx' ? ['board', 'sleeve'] : active ? ground : spec.blend || spec.earth === 'V' ? [V, 'can'] : [last, 'can'], 'toCable');
   const cans = Object.values(pots);
-  if (!spec.plate) for (let i = 1; i < cans.length; i++) earth([cans[i - 1], 'can'], [cans[i], 'can'], active ? null : 'tone');
+  if (spec.type === 'trbx') { // 基板をはさんで、ポットの側と裏側に分かれる
+    for (const [a, z] of [['V', 'F'], ['B', 'M'], ['M', 'T']]) earth([pots[a], 'can'], [pots[z], 'can']);
+    earth([F, 'can'], ground);
+  } else if (!spec.plate) for (let i = 1; i < cans.length; i++) earth([cans[i - 1], 'can'], [cans[i], 'can'], active ? null : 'tone');
   if (active) earth([cans.at(-1), 'can'], ground);
-  for (const at of [V, own(0), own(1)]) if (at !== undefined && !spec.mix) earth([at, 'earth'], [at, 'can'], active ? null : 'volume');
+  for (const at of [V, own(0), own(1)]) if (at !== undefined && !spec.mix && spec.type !== 'trbx') earth([at, 'earth'], [at, 'can'], active ? null : 'volume');
   earth(['bridge', 'earth'], active ? ground : [spec.blend || spec.through ? V : last, 'can']); // 弦のアース
   return list;
 }
