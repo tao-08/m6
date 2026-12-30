@@ -64,6 +64,7 @@ export const TRBX_HEAD = {
   ],
   stemRadius: 0.0042,
   nut: [-19, -2, 38, 4],
+  nutColor: '#1c1b1f',
   headEdge: [0.0005, 0.0006], // リアルの縁の丸み [幅, 高さ]。ほぼ角のまま
   headScaleY: 1.0,
 };
@@ -306,7 +307,7 @@ export const R6_HEAD = {
  * 正面の写真をナットの幅で実寸に直し、輪郭と軸の位置を起こした。tilt は、つまみが先へ向かって傾く角度（度）。縦も実寸（headScaleY なし）
  * pegs は低い弦から順。sides は軸ごとのつまみの側（-1 = 低い弦の側）。retainers = 弦を押さえる丸い金具の中心、guide = その種類（guitar_head.js の GUIDES）
  */
-/** TRBX505。低い弦の側に3個、高い弦の側に2個 */
+/** TRBX605。低い弦の側に3個、高い弦の側に2個 */
 export const TRBX5_HEAD = {
   tuner: { kind: 'bassSealed', button: 'bow' },
   gear: true, // 裏に糸巻きの箱が見える（リアル）
@@ -323,6 +324,7 @@ export const TRBX5_HEAD = {
     'M 50.2 -57.5 C 59.2 -57.5 70.2 -68 73.2 -70 C 76.2 -71 75.7 -65 75.7 -53 C 75.7 -41 76.2 -35 73.2 -36 C 70.2 -38 59.2 -48.5 50.2 -48.5 Z',
   ],
   nut: [-21.5, -1.5, 43, 3.5],
+  nutColor: '#1c1b1f',
 };
 /** スティングレイ5。低い弦の側に4個、高い弦の側に1個 */
 export const SR5_HEAD = {

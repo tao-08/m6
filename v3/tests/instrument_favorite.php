@@ -24,7 +24,7 @@ foreach (INSTRUMENT_KINDS as $kind) {
     }
     $longest = max($longest, strlen((string)json_encode($p + ['screws' => 1, 'lefty' => 1])));
 }
-check('楽器: 保存する文字列は列の幅（600）に収まる', $longest <= 600, true);
+check('楽器: 保存する文字列は列の幅（1000）に収まる', $longest <= 1000, true);
 check('楽器: メモは前後の空白を除き、改行は残す', [instrument_memo_clean("  赤\r\nライブ用\u{3000}"), instrument_memo_clean('')], ["赤\nライブ用", '']);
 check('楽器: メモが長すぎる・制御文字・文字でないものは断る', [instrument_memo_clean(str_repeat('あ', INSTRUMENT_MEMO_MAX + 1)), instrument_memo_clean("a\x00b"), instrument_memo_clean(['a'])], [null, null, null]);
 

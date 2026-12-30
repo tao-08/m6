@@ -1683,7 +1683,7 @@ function stringed(p, bass, detail = 1) {
     const direct = !heel && bolts.length > 0 && real; // 板を使わずボルトで直に留める（TRBX）。胴の端は斜め
     const directHalf = direct && lerp(real.neck[1], real.neck[0], (brink(0) - foot) / (top - foot)) * unit / 2;
     return drawInside(b, {
-      bolts,
+      bolts, flow: Boolean(p.flow),
       pre, shape: p[`${pre}Shape`], poly, surf, back: -rim - (shaped ? BACK_LAYER : 0), bridge, detail, lids, jack: place,
       wood: p.bareWood || '#c99a62',
       pickups: [...listed, ...rest.map((v) => ({ ...v, r: 0.004 }))],
@@ -1709,7 +1709,7 @@ function stringed(p, bass, detail = 1) {
     if (holed) inside.head = holed;
   }
   const scale = bass ? BASS_SCALE : 1;
-  if (inside) for (const set of Object.values(inside)) for (const g of Object.values(set)) if (bass) g.scale(scale, scale, 1);
+  if (inside && bass) for (const set of Object.values(inside)) for (const g of Object.values(set)) g.scale(scale, scale, 1);
   if (bass) m.geometry.scale(scale, scale, 1);
   // 楽器シミュレーターの見本が寄って写す所（高さだけ）。neck は7フレットの印の所、pickups はネック側から
   const bassSlots = bass && c && (c.puSlots || BASS_SLOTS[p.baShape]);

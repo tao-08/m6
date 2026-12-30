@@ -92,8 +92,10 @@ export const BURSTS = { 11: [[0, '#0b0605'], [0.15, '#0e0403'], [0.24, '#350202'
   32: [[0, '#08463f'], [0.09, '#0b554c'], [0.23, '#12776a'], [0.41, '#1e9680'], [0.64, '#24a68c']] };
 /** ES-335 のサンバースト。フェンダーの3色より赤の帯が細く、中央が琥珀色（ギブソンのビンテージバースト） */
 const GIBSON_BURST = [[0, '#100a09'], [0.1, '#150b09'], [0.18, '#39120e'], [0.26, '#8c3818'], [0.34, '#e07118'], [0.44, '#f6a818'], [0.58, '#f8ad26'], [0.78, '#ffb234'], [1, '#ffc342']];
-/** 形ごとのバースト。色の番号 11 は、ES-335 だけギブソンの色にする */
-export const burstOf = (pre, shape, index) => (pre === 'gt' && shape === ES_335 && index === 11 ? GIBSON_BURST : BURSTS[index]);
+/** TRBX604FM のダークレッドバースト。縁はほぼ黒で、中央も暗い赤（ヤマハの商品写真で測った） */
+const TRBX_BURST = [[0, '#120405'], [0.1, '#1a0405'], [0.2, '#320606'], [0.32, '#4c0608'], [0.5, '#6e060a'], [0.75, '#7c060a']];
+/** 形ごとのバースト。色の番号 11 は ES-335 だけギブソン、12 は TRBX だけヤマハの色にする */
+export const burstOf = (pre, shape, index) => (pre === 'gt' && shape === ES_335 && index === 11 ? GIBSON_BURST : pre === 'ba' && [6, 11].includes(shape) && index === 12 ? TRBX_BURST : BURSTS[index]);
 /** 縁から中央への割合 t の色。marks は BURSTS の1色ぶん、stops はその色（THREE.Color） */
 export function burstMix(out, marks, stops, t) {
   const k = Math.max(0, Math.min(1, t));

@@ -73,16 +73,19 @@ export const TRBX = { curves: {
     knurl: 'domeBass',
     knobs: [[120, 106, 12], [170, 142.5, 12], [99, 177, 12], [156.5, 194.5, 12], [139, 248, 12]],
     miniSwitches: [[93.5, 249, 1.3]], // 小さい切り替え
+    marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19, 21, 24], dots: [-0.265, -0.01], color: '#f4f2ee' }, // dots = 点の横の位置（指板の幅に対する割合）。2つ目は 12・24 フレットだけ
+    trussSlot: [-9.5, -50, 19, 52], // 指板の先の溝
     ...TRBX_HEAD,
   },
   softEdge: [0.005, 0.0145], frame: '#26262b', neck: 0.085 };
 
-export const TRBX_5_CURVES = { // TRBX505
+export const TRBX_5_CURVES = { // TRBX605
   size: [322, 864, 24, 43, 74, 72],
   puSlots: [[0], [1]],
   pickups: [[-72.5, 26, 145, 43, 0, 'box'], [-72.5, 131, 145, 43, 0, 'box']],
   bridge: [-62, 214, 124, 72],
   saddles: 236,
+  marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19, 21, 24], dots: [-0.29, -0.08], color: '#f4f2ee' },
   ...TRBX5_HEAD,
 };
 
