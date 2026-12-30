@@ -274,15 +274,20 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     if (!on) return;
     const steps = route();
     const at = steps.indexOf(current());
-    const [name, count, bar] = [stepsEl.querySelector('[data-step-name]'), stepsEl.querySelector('[data-step-count]'), stepsEl.querySelector('[data-step-bar]')];
-    name.textContent = nameOf(steps[at]);
+    const [names, count, bar] = [stepsEl.querySelector('[data-step-names]'), stepsEl.querySelector('[data-step-count]'), stepsEl.querySelector('[data-step-bar]')];
     count.textContent = `${at + 1} / ${steps.length}`;
-    while (bar.children.length < steps.length) bar.append(el('span', { class: 'isim-progress__step' }));
-    while (bar.children.length > steps.length) bar.lastChild.remove(); // 工程の数は、ネックの付け方で変わる
+    for (const [box, kind] of [[names, 'name'], [bar, 'step']]) { // 工程の数は、ネックの付け方で変わる
+      while (box.children.length < steps.length) box.append(el('span', { class: `isim-progress__${kind}` }));
+      while (box.children.length > steps.length) box.lastChild.remove();
+    }
+    [...names.children].forEach((name, i) => { name.textContent = nameOf(steps[i]); name.classList.toggle('is-now', i === at); });
+    // 1つ前の工程を左端に置き、そこから先を並べる。もっと前の工程は、左の透明な所へ隠れる
+    names.style.transform = `translateX(${at > 1 ? 28 - names.children[at - 1].offsetLeft : 0}px)`;
+    names.parentElement.classList.toggle('is-cut', at > 1);
     [...bar.children].forEach((step, i) => step.classList.toggle('is-done', i <= at));
     bar.setAttribute('aria-valuemax', String(steps.length));
     bar.setAttribute('aria-valuenow', String(at + 1));
-    bar.setAttribute('aria-valuetext', `${count.textContent} ${name.textContent}`);
+    bar.setAttribute('aria-valuetext', `${count.textContent} ${nameOf(steps[at])}`);
     const [back, next] = [steps[at - 1], steps[at + 1]];
     navEl.replaceChildren(
       el('button', { type: 'button', class: 'btn btn--sm', disabled: !back, on: { click: () => go(back.id) } }, icon('chevron_left'), '戻る'),

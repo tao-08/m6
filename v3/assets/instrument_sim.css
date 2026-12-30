@@ -33,8 +33,14 @@
 /* 楽器工房 */
 .isim-progress { display: grid; gap: 6px; }
 .isim-progress[hidden] { display: none; }
-.isim-progress__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.isim-progress__bar { display: flex; gap: 4px; }
+/* 1つ前・今・この先の工程の名前。はみ出す所は端へ向かって透明にする */
+.isim-progress__names { --cut: 0px; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--cut), #000 72%, transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--cut), #000 72%, transparent); }
+.isim-progress__names.is-cut { --cut: 28px; }
+.isim-progress__track { position: relative; display: flex; gap: 22px; width: max-content; transition: transform var(--t-slow) var(--ease-out); }
+.isim-progress__name { color: var(--muted); font-size: var(--fs-sm); line-height: 28px; white-space: nowrap; transition: color var(--t-slow) var(--ease-out); }
+.isim-progress__name.is-now { color: var(--accent); font-size: var(--fs-lg); font-weight: 700; }
+.isim-progress__foot { display: flex; align-items: center; gap: 10px; }
+.isim-progress__bar { flex: 1; display: flex; gap: 4px; }
 .isim-progress__step { flex: 1; height: 8px; border-radius: var(--r-full); background: var(--border); transition: background-color var(--t-slow) var(--ease-out); }
 .isim-progress__step.is-done { background: var(--accent); }
 .isim-step-nav { display: flex; justify-content: space-between; gap: 8px; }
