@@ -126,19 +126,17 @@ const trainEast = (() => {
   const COVERS = [[4376, 4404], [5584, 5684], [7557, 7584]];
 
 
-  /** lo〜hi m の景色を作る */
-  const build = (k, lo, hi, skyline = 20) => {
-    const { GROUND, FLOOR, at, box, ribbon, tube, quad, card, disc, glow, wire, plant, weeds, tree, signal, rgb, mul, rand, val, level, deck, gate, lamp, bucket, guard, barrier, tip, LINE } = k;
+  /** 線路・柱・ホームなど、線路に沿うものを lo〜hi m に作る道具。四ツ谷から先の景色はどれもこれで作る */
+  const tools = (k, lo, hi) => {
+    const { GROUND, FLOOR, at, box, ribbon, tube, quad, card, wire, rgb, mul, rand, val, level, deck, gate, lamp, guard, barrier, tip } = k;
     const on = (a, b) => b > lo && a < hi;
     const rib = (layer, a, b, p, q, c, o) => { if (on(a, b)) ribbon(layer, Math.max(a, lo), Math.min(b, hi), p, q, c, o); };
     const each = (a, b, step, fn) => { for (let q = a, i = 0; q < b; q += step, i++) if (q >= lo && q < hi) fn(q, i); };
     const zero = (fn) => level(0, fn);
-    const railless = (q) => { const w = water(q); return w ? w[2] - railAt(q) + 0.15 : -9; }; // 水面のすぐ上
-
     // ---- 地面。断面をつないで面にする ----
-    const COLORS = { road: '#a9a79c', wall: '#b3ada0', grass: '#6b8145', stone: '#f4e6d0', water: '#7fa39c' };
-    const LAYER = { stone: 'ballast', wall: 'concrete', grass: 'ballast', water: 'water', road: 'flat' };
-    zero(() => {
+    const COLORS = { road: '#a9a79c', wall: '#b3ada0', grass: '#6b8145', stone: '#f4e6d0', water: '#7fa39c', slab: '#b5ac9b' };
+    const LAYER = { stone: 'ballast', wall: 'concrete', grass: 'ballast', water: 'water', road: 'flat', slab: 'flat' };
+    const land = (cut) => zero(() => {
       const step = 6;
       for (let s = lo; s < hi; s += step) {
         const e = Math.min(hi, s + step);
@@ -160,7 +158,6 @@ const trainEast = (() => {
       }
     });
 
-    // ---- 線路 ----
     const RAIL = rgb('#7d5a40');
     const track = (a, b, x, y = () => 0, main = false, lift = 0) => {
       rib('bed', a, b, (s) => [x(s) - 1.35, y(s) - 0.19 + lift], (s) => [x(s) + 1.35, y(s) - 0.19 + lift], main ? [1.06, 0.93, 0.8] : [1.02, 0.96, 0.9], { ul: 2.4 });
@@ -173,19 +170,6 @@ const trainEast = (() => {
     };
     const NONE = () => 0;
     const cross = (a, b, from, to) => (s) => { const t = clamp((s - a) / (b - a), 0, 1); return mix(from(s), to(s), t * t * (3 - 2 * t)); };
-    zero(() => {
-      track(3690, 8300, NONE, NONE, true);
-      track(3690, 8300, R, RH, false, 0.006);
-      track(3690, 8040, E, LH, false, 0.012);
-      track(3690, 8040, W, LH, false, 0.018);
-      track(6010, 6336, (s) => R(s) + 4.6, NONE, false, 0.012);
-      track(5985, 6012, cross(5985, 6012, R, (s) => R(s) + 4.6), NONE, false, 0.02);
-      track(7482, 7512, cross(7482, 7512, NONE, W), NONE, false, 0.022); // 御茶ノ水の手前の渡り
-      track(7492, 7526, cross(7492, 7526, R, W), NONE, false, 0.026);
-      track(7476, 7508, cross(7476, 7508, W, R), NONE, false, 0.03);
-    });
-
-    // ---- 架線の柱 ----
     const PIPE = '#8c9aa3';
     const hang = (s, x, y0, top) => {
       tube('fine', [[s, x - 0.9, y0 + top - 0.1], [s, x, y0 + top - 0.75]], 0.03, '#6e777d', 4);
@@ -206,6 +190,88 @@ const trainEast = (() => {
       for (let x = x0, n = 0; x < x1 - 0.1; x += 0.9, n++) { const [a, b] = n % 2 ? [h, h - 0.7] : [h - 0.7, h]; quad('fine', s, [at(s, x, a), at(s, x + 0.05, a), at(s, x + 0.95, b), at(s, x + 0.9, b)], null, c); }
       tracks.forEach((x) => hang(s, x, 0, h - 0.7));
     };
+    // ---- 線路をまたぐ板。[手前, 奥, 桁の下, 桁の高さ, 色] ----
+    const slab = (a, b, y, h, c, x0, x1, { rail = 1.1, ribs = true } = {}) => {
+      if (!on(a, b)) return;
+      box('flat', a, b, x0, x1, y, y + h, c, { step: 12 });
+      box('flat', a - 0.3, a, x0, x1, y, y + 0.2, mul(rgb(c), 1.2), { skip: 'B' }); box('flat', a - 0.3, a, x0, x1, y + h - 0.2, y + h, mul(rgb(c), 1.2), { skip: 'B' });
+      if (ribs) for (let x = x0; x < x1; x += 2.4) box('fine', a - 0.2, a, x, x + 0.14, y + 0.2, y + h - 0.2, mul(rgb(c), 1.08), { skip: 'tuB' });
+      if (!rail) return;
+      for (const e of [0.4, 0.75, 1]) box('flat', a, a + 0.08, x0, x1, y + h + rail * e, y + h + rail * e + 0.06, '#d5dad9', { skip: 'uB' });
+      for (let x = x0; x < x1; x += 2.4) box('fine', a, a + 0.1, x, x + 0.1, y + h, y + h + rail, '#d5dad9', { skip: 'uB' });
+    };
+    /** 天井の下の暗がり。両脇の壁と柱、梁 */
+    const under = (a, b, y, xl, xr, piers, c = '#7b7a76') => {
+      rib('flat', a, b, [xl, y], [xr, y], rgb('#2c2e31'));
+      rib('concrete', a, b, [xl, GROUND - 1], [xl, y], mul(rgb(c), 0.62), { ul: 8 });
+      rib('concrete', a, b, [xr, GROUND], [xr, y], mul(rgb(c), 0.72), { ul: 8 });
+      each(a + 1, b - 0.6, 5, (q) => {
+        box('flat', q, q + 0.35, xl, xr, y - 0.4, y, '#4a4d50', { skip: 'tB', step: 1 });
+        for (const x of piers) box('flat', q, q + 0.6, val(x, q) - 0.3, val(x, q) + 0.3, GROUND, y - 0.4, '#8f8d86', { skip: 'tuB' });
+      });
+    };
+
+    /** 線路に沿うホーム。a・b は端の x の関数。gates は a 側と b 側のホームドア（形と線の色）
+     *   use は電車が停まる範囲。その外は端として、黄色い線・人・ホームドアを置かずに柵で仕切る
+     *   walk は電車が停まらない通路（飯田橋の旧ホーム）。両側を柵でふさぎ、人は真ん中を歩く */
+    const stand = (name, s0, s1, a, b, { roof = [s0 + 10, s1 - 8], gates = [], post = '#8b9691', people = 0.6, y = 4.6, face = 1, use = [s0 + 4, s1 - 4], walk = null } = {}) => {
+      if (!on(s0, s1)) return;
+      const mid = (q) => (a(q) + b(q)) / 2;
+      const [u0, u1] = use;
+      const cl = (q) => clamp(q, lo, hi);
+      for (const f of [a, b]) {
+        tip(cl(s0), cl(u0), f, mid, 0.95, true);
+        deck(cl(u0), cl(u1), f, mid, 0.95);
+        if (walk) {
+          deck(cl(u1), cl(s1), f, mid, 0.95, true);
+          const d = (q) => Math.sign(mid(q) - f(q));
+          guard(cl(u1), cl(walk[1]), (q) => f(q) + d(q) * 0.75, 1.5, '#e6e8e6');
+          guard(cl(walk[1]), cl(s1 - 0.5), (q) => f(q) + d(q) * 0.3);
+        } else tip(cl(u1), cl(s1), f, mid, 0.95, false);
+      }
+      if (walk) {
+        barrier(walk[1], a(walk[1]) + 0.75, b(walk[1]) - 0.75, 1.5, '#e6e8e6');
+        each(walk[0] + 6, walk[1] - 6, 17, (q, i) => card(`man${(i * 5 + 2) % 8}`, q + rand(q) * 5, mix(a(q), b(q), 0.4 + rand(q + 1) * 0.2), FLOOR, 0.62, 1.66, 0.95));
+      }
+      each(roof[0] + 1, roof[1] - 1, 8, (q, i) => {
+        box('flat', q, q + 0.28, mid(q) - 0.14, mid(q) + 0.14, FLOOR, y, post, { skip: 'tuB' });
+        box('fine', q, q + 0.2, a(q) - 0.2, b(q) + 0.2, y - 0.3, y, '#7b8278', { skip: 'tB', step: 1 });
+        if (i % 2) lamp(q + 3, mix(a(q), b(q), 0.24), y - 0.32);
+        lamp(q + 3, mix(a(q), b(q), 0.76), y - 0.32);
+      });
+      rib('flat', roof[0], roof[1], (q) => [a(q) - 0.5, y], (q) => [b(q) + 0.5, y], rgb('#a9a594'));
+      rib('flat', roof[0], roof[1], (q) => [a(q) - 0.5, y + 0.45], (q) => [mid(q), y + 0.8], rgb('#66717d')); rib('flat', roof[0], roof[1], (q) => [mid(q), y + 0.8], (q) => [b(q) + 0.5, y + 0.45], rgb('#737e89'));
+      for (const f of [(q) => a(q) - 0.5, (q) => b(q) + 0.5]) rib('flat', roof[0], roof[1], (q) => [f(q), y - 0.05], (q) => [f(q), y + 0.5], rgb('#d4d8d6'));
+      gates.forEach((g, i) => { if (g) gate(u0, u1, i ? b : a, i ? -1 : 1, ...g); });
+      each(u0 + 6, u1 - 6, 6.5 / people, (q, i) => card(`man${(i * 3 + 1) % 8}`, q + rand(q) * 3, mix(a(q), b(q), 0.3 + rand(q + 1) * 0.5), FLOOR, 0.62, 1.66, 0.95));
+      for (const q of [u0 + 16, u0 + (u1 - u0) * 0.55, u1 - 22]) if (q >= lo && q < hi) card(`st${name}`, q, mix(a(q), b(q), face > 0 ? 0.68 : 0.32), FLOOR + 1.75, 2.4, 0.82);
+    };
+    const between = (f, d) => (q) => f(q) + d;
+    return { on, rib, each, zero, land, track, NONE, cross, hang, arch, truss, slab, under, stand, between };
+  };
+
+  /** lo〜hi m の景色を作る */
+  const build = (k, lo, hi, skyline = 20) => {
+    const { GROUND, FLOOR, at, box, tube, quad, card, wire, plant, weeds, signal, rgb, mul, rand, deck, guard, LINE } = k;
+    const { on, rib, each, zero, land, track, NONE, cross, arch, truss, slab, under, stand, between } = tools(k, lo, hi);
+    const railless = (q) => { const w = water(q); return w ? w[2] - railAt(q) + 0.15 : -9; }; // 水面のすぐ上
+
+    land(cut);
+
+    // ---- 線路 ----
+    zero(() => {
+      track(3690, 8300, NONE, NONE, true);
+      track(3690, 8300, R, RH, false, 0.006);
+      track(3690, 8040, E, LH, false, 0.012);
+      track(3690, 8040, W, LH, false, 0.018);
+      track(6010, 6336, (s) => R(s) + 4.6, NONE, false, 0.012);
+      track(5985, 6012, cross(5985, 6012, R, (s) => R(s) + 4.6), NONE, false, 0.02);
+      track(7482, 7512, cross(7482, 7512, NONE, W), NONE, false, 0.022); // 御茶ノ水の手前の渡り
+      track(7492, 7526, cross(7492, 7526, R, W), NONE, false, 0.026);
+      track(7476, 7508, cross(7476, 7508, W, R), NONE, false, 0.03);
+    });
+
+    // ---- 架線の柱 ----
     const roofed = (q) => COVERS.some(([a, b]) => q > a - 6 && q < b + 5) || TUNNELS.some(([a, b]) => q > a - 8 && q < b + 5) || (q > 7590 && q < 7840);
     zero(() => {
       each(3699, 5830, 43, (q) => {
@@ -342,27 +408,6 @@ const trainEast = (() => {
       }
     });
 
-    // ---- 線路をまたぐ板。[手前, 奥, 桁の下, 桁の高さ, 色] ----
-    const slab = (a, b, y, h, c, x0, x1, { rail = 1.1, ribs = true } = {}) => {
-      if (!on(a, b)) return;
-      box('flat', a, b, x0, x1, y, y + h, c, { step: 12 });
-      box('flat', a - 0.3, a, x0, x1, y, y + 0.2, mul(rgb(c), 1.2), { skip: 'B' }); box('flat', a - 0.3, a, x0, x1, y + h - 0.2, y + h, mul(rgb(c), 1.2), { skip: 'B' });
-      if (ribs) for (let x = x0; x < x1; x += 2.4) box('fine', a - 0.2, a, x, x + 0.14, y + 0.2, y + h - 0.2, mul(rgb(c), 1.08), { skip: 'tuB' });
-      if (!rail) return;
-      for (const e of [0.4, 0.75, 1]) box('flat', a, a + 0.08, x0, x1, y + h + rail * e, y + h + rail * e + 0.06, '#d5dad9', { skip: 'uB' });
-      for (let x = x0; x < x1; x += 2.4) box('fine', a, a + 0.1, x, x + 0.1, y + h, y + h + rail, '#d5dad9', { skip: 'uB' });
-    };
-    /** 天井の下の暗がり。両脇の壁と柱、梁 */
-    const under = (a, b, y, xl, xr, piers, c = '#7b7a76') => {
-      rib('flat', a, b, [xl, y], [xr, y], rgb('#2c2e31'));
-      rib('concrete', a, b, [xl, GROUND - 1], [xl, y], mul(rgb(c), 0.62), { ul: 8 });
-      rib('concrete', a, b, [xr, GROUND], [xr, y], mul(rgb(c), 0.72), { ul: 8 });
-      each(a + 1, b - 0.6, 5, (q) => {
-        box('flat', q, q + 0.35, xl, xr, y - 0.4, y, '#4a4d50', { skip: 'tB', step: 1 });
-        for (const x of piers) box('flat', q, q + 0.6, val(x, q) - 0.3, val(x, q) + 0.3, GROUND, y - 0.4, '#8f8d86', { skip: 'tuB' });
-      });
-    };
-
     // ---- 1 つ目の立体交差（3.8km）。各駅停車が頭の上を右から左へ渡る ----
     if (on(3780, 3880)) zero(() => {
       const [a, b] = TUNNELS[0];
@@ -393,42 +438,6 @@ const trainEast = (() => {
     });
 
     // ---- ホーム ----
-    /** 線路に沿うホーム。a・b は端の x の関数。gates は a 側と b 側のホームドア（形と線の色）
-     *   use は電車が停まる範囲。その外は端として、黄色い線・人・ホームドアを置かずに柵で仕切る
-     *   walk は電車が停まらない通路（飯田橋の旧ホーム）。両側を柵でふさぎ、人は真ん中を歩く */
-    const stand = (name, s0, s1, a, b, { roof = [s0 + 10, s1 - 8], gates = [], post = '#8b9691', people = 0.6, y = 4.6, face = 1, use = [s0 + 4, s1 - 4], walk = null } = {}) => {
-      if (!on(s0, s1)) return;
-      const mid = (q) => (a(q) + b(q)) / 2;
-      const [u0, u1] = use;
-      const cl = (q) => clamp(q, lo, hi);
-      for (const f of [a, b]) {
-        tip(cl(s0), cl(u0), f, mid, 0.95, true);
-        deck(cl(u0), cl(u1), f, mid, 0.95);
-        if (walk) {
-          deck(cl(u1), cl(s1), f, mid, 0.95, true);
-          const d = (q) => Math.sign(mid(q) - f(q));
-          guard(cl(u1), cl(walk[1]), (q) => f(q) + d(q) * 0.75, 1.5, '#e6e8e6');
-          guard(cl(walk[1]), cl(s1 - 0.5), (q) => f(q) + d(q) * 0.3);
-        } else tip(cl(u1), cl(s1), f, mid, 0.95, false);
-      }
-      if (walk) {
-        barrier(walk[1], a(walk[1]) + 0.75, b(walk[1]) - 0.75, 1.5, '#e6e8e6');
-        each(walk[0] + 6, walk[1] - 6, 17, (q, i) => card(`man${(i * 5 + 2) % 8}`, q + rand(q) * 5, mix(a(q), b(q), 0.4 + rand(q + 1) * 0.2), FLOOR, 0.62, 1.66, 0.95));
-      }
-      each(roof[0] + 1, roof[1] - 1, 8, (q, i) => {
-        box('flat', q, q + 0.28, mid(q) - 0.14, mid(q) + 0.14, FLOOR, y, post, { skip: 'tuB' });
-        box('fine', q, q + 0.2, a(q) - 0.2, b(q) + 0.2, y - 0.3, y, '#7b8278', { skip: 'tB', step: 1 });
-        if (i % 2) lamp(q + 3, mix(a(q), b(q), 0.24), y - 0.32);
-        lamp(q + 3, mix(a(q), b(q), 0.76), y - 0.32);
-      });
-      rib('flat', roof[0], roof[1], (q) => [a(q) - 0.5, y], (q) => [b(q) + 0.5, y], rgb('#a9a594'));
-      rib('flat', roof[0], roof[1], (q) => [a(q) - 0.5, y + 0.45], (q) => [mid(q), y + 0.8], rgb('#66717d')); rib('flat', roof[0], roof[1], (q) => [mid(q), y + 0.8], (q) => [b(q) + 0.5, y + 0.45], rgb('#737e89'));
-      for (const f of [(q) => a(q) - 0.5, (q) => b(q) + 0.5]) rib('flat', roof[0], roof[1], (q) => [f(q), y - 0.05], (q) => [f(q), y + 0.5], rgb('#d4d8d6'));
-      gates.forEach((g, i) => { if (g) gate(u0, u1, i ? b : a, i ? -1 : 1, ...g); });
-      each(u0 + 6, u1 - 6, 6.5 / people, (q, i) => card(`man${(i * 3 + 1) % 8}`, q + rand(q) * 3, mix(a(q), b(q), 0.3 + rand(q + 1) * 0.5), FLOOR, 0.62, 1.66, 0.95));
-      for (const q of [u0 + 16, u0 + (u1 - u0) * 0.55, u1 - 22]) if (q >= lo && q < hi) card(`st${name}`, q, mix(a(q), b(q), face > 0 ? 0.68 : 0.32), FLOOR + 1.75, 2.4, 0.82);
-    };
-    const between = (f, d) => (q) => f(q) + d;
     zero(() => {
       // 市ケ谷
       stand('市ケ谷', 4318, 4517, between(E, 1.62), between(W, -1.62), { roof: [4326, 4508], gates: [['smart'], ['smart']] });
@@ -670,8 +679,7 @@ const trainEast = (() => {
       for (const m of [600, 400, 200, 100]) { const q = LINE.stop - m; if (q < lo || q >= hi) continue; tube('flat', [[q + 0.05, -2.12, GROUND], [q + 0.05, -2.12, 1.6]], 0.04, '#c9ccc9', 6); card(`left${m}`, q, -2.12, 1.4, 0.8, 0.5); }
       for (let d = 65; d >= 25; d -= 5) { const s = (103 - d) * 100; if (s < lo || s >= hi) continue; const big = d % 10 === 0; const [w, y, h] = big ? [0.42, 0.75, 0.66] : [0.26, 0.28, 0.58]; box('flat', s, s + 0.12, -2.1 - w * 0.5, -2.1 + w * 0.5, GROUND, y + h + 0.03, '#f0efe8', { skip: 'uB' }); card(`km${d}`, s - 0.015, -2.1, y, w, h); }
     });
-    void [tree, disc, glow, bucket];
   };
 
-  return { build, FROM, bend, rise, terrain, cut, R, E, W, LH, RH, TONES, HOUSES, TUNNELS, COVERS, water, near, far, clamp, mix };
+  return { build, tools, spline, FROM, bend, rise, terrain, cut, R, E, W, LH, RH, TONES, HOUSES, TUNNELS, COVERS, water, near, far, clamp, mix };
 })();
