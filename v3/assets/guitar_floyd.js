@@ -147,13 +147,13 @@ const RIDGE = [-5.2, -3.2, -1.2, -2.9, -1.2, 0]; // 稲妻の形の山の位置�
  * ラップアラウンド。背の丸い1本の棒に、弦ごとに前後へずれた稲妻の形の山がある。両端の一段低い鉤を、溝のある太い柱に掛ける。
  * 弦はネック側の穴から入り、テール側から出て、背を越えて戻る
  */
-export function wrapBar(t, xs, { y, f, step, brass, top }) {
+export function wrapBar(t, xs, { y, f, step, brass, top, plain }) { // plain = 背に山の無い、古い型の棒
   const reach = xs[xs.length - 1];
   const cy = y - 5 * MM; // 棒の中心
   const half = 7.6 * MM; // 前後の幅の半分
   const inner = reach + step * 0.5; // 背の丸い所の端
   const post = reach + 15.2 * MM;
-  const [low, side, crown] = [0.0092, 0.0148, 0.0221]; // 下の面、丸みが始まる高さ、背の高さ
+  const [low, side, crown] = [0.0092, 0.0148, plain ? top - 0.001 : 0.0221]; // 下の面、丸みが始まる高さ、背の高さ
   const crest = top - 0.001;
   const dome = (v) => side + (crown - side) * Math.sqrt(Math.max(0, 1 - Math.abs(v / half) ** 2.6)); // v = 中心から前（ネック側）へ
   /** 断面の並びを面にする。1枚の中はなめらかに、つなぎ目は角を立てる */
@@ -185,7 +185,7 @@ export function wrapBar(t, xs, { y, f, step, brass, top }) {
     return [v, dome(v)];
   });
   const [flat, foot] = [0.75 * MM, 1.5 * MM]; // 山の上と裾の、幅の半分
-  const parts = mid.map((v) => {
+  const parts = plain ? [-inner, inner].map(() => [[[half, low], [half, side]], run(half, -half, 20), [[-half, side], [-half, low]], [[-half, low], [half, low]]]) : mid.map((v) => {
     const [front, back] = [[v + foot, dome(v + foot)], [v - foot, dome(v - foot)]];
     return [
       [[half, low], [half, side]],
@@ -198,9 +198,9 @@ export function wrapBar(t, xs, { y, f, step, brass, top }) {
       [[-half, low], [half, low]],
     ];
   });
-  for (let k = 0; k < parts[0].length; k++) sheet(parts.map((row) => row[k]), line);
+  for (let k = 0; k < parts[0].length; k++) sheet(parts.map((row) => row[k]), plain ? [-inner, inner] : line);
   for (const [n, x] of [[0, -inner], [parts.length - 1, inner]]) { // 両端の面
-    const shape = new THREE.Shape(parts[n].slice(0, 7).flat().map(([v, z]) => new THREE.Vector2(cy + v, z)));
+    const shape = new THREE.Shape(parts[n].slice(0, -1).flat().map(([v, z]) => new THREE.Vector2(cy + v, z)));
     t.add(new THREE.ShapeGeometry(shape).rotateX(PI / 2).rotateZ(PI / 2).translate(x, 0, f));
   }
   // 両端の鉤。ネックの側へ開き、外の爪が先細りになる
@@ -226,6 +226,7 @@ export function wrapBar(t, xs, { y, f, step, brass, top }) {
     hole(1.9, 0.0002, brass);
     t.barY(1.5 * MM, 0.0006, x, cy - half, f + 0.0122, DARK, 12);
     const on = (n) => [cy + n * MM, dome(n * MM) + 0.001];
+    if (plain) return [[cy + 0.5 * MM, top], ...[-2, -4.6, -6.2, -7.2].map(on), [cy - half - 0.0008, side + 0.0002], [cy - half - 0.0006, 0.0122]];
     const r = ridge[i] / MM;
     return [[cy + ridge[i], top], on(r - 2.4), ...[-4.6, -6.2, -7.2].filter((n) => n < r - 3).map(on), [cy - half - 0.0008, side + 0.0002], [cy - half - 0.0006, 0.0122]];
   });

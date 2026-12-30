@@ -12,8 +12,8 @@ import { slotScrew } from './guitar_screws.js';
  */
 const PICKUP_TYPES = [null, null, 'single', 'hum', 'p90', 'tron', 'rail']; // gtPuF などの番号 → 種類
 export const PICKUP_SIZES = { single: [0.078, 0.019], hum: [0.07, 0.038], p90: [0.085, 0.035], tron: [0.07, 0.037], rail: [0.082, 0.02] }; // [幅, 高さ]
-export const PICKUP_RINGS = { 2: '#f3e9cc', 6: DARK, 7: DARK, 8: DARK, 9: '#f3e9cc', 11: '#f3e9cc' }; // ハムの周りに枠を付ける形
-export const PICKUP_HUM_SHAPES = [2, 6, 7, 8, 9, 11, 13]; // もともとハムの付く形。シングルの大きさのものは、ハムの穴をふさぐ板にはめる
+export const PICKUP_RINGS = { 2: '#f3e9cc', 6: DARK, 7: DARK, 8: DARK, 9: '#f3e9cc', 11: '#f3e9cc', 21: DARK, 22: DARK }; // ハムの周りに枠を付ける形
+export const PICKUP_HUM_SHAPES = [2, 6, 7, 8, 9, 11, 13, 21, 22]; // もともとハムか P90 の付く形。シングルの大きさのものは、ハムの穴をふさぐ板にはめる
 export const PICKUP_BLACK_HUM = [0, 13, 14, 15]; // 標準のハムがむき出しの黒になる形
 const PICKUP_BASE_COLORS = [null, DARK, '#f3e9cc', '#f4f2ee', null, '#d2ab4c', METAL]; // gtPuRing の番号 → 土台の色。4 はパーツの色。金と銀はパーツの金・銀と同じ色（リアルで金属に見せる）
 export const PICKUP_BASE_NONE = 7; // gtPuRing の「なし」。枠を外して、胴に直接付ける
@@ -45,11 +45,11 @@ export function pickupPlaces(p, slots) {
 }
 /** 形のままの位置 [中心x, 中心y, 高さ]（ワールドの長さ） */
 export const pickupSpot = (r, u) => r && [(r[0] + r[2] / 2) * u, -(r[1] + r[3] / 2) * u, r[3] * u];
+const P90_STEP = 0.116; // P90 の磁石の間隔（幅に対する割合）。実物は幅86mmに10mm
 /** 選んだ枠なしのピックアップ1つ分の、脇のネジの位置 [x, y] */
-export function pickupScrewSpots(kind, x, y) {
-  const [w] = PICKUP_SIZES[kind];
+export function pickupScrewSpots(kind, x, y, [w] = PICKUP_SIZES[kind]) {
   if (kind === 'tron') return [];
-  if (kind === 'p90') return [[x - w * 0.128, y], [x + w * 0.128, y]]; // 2・3弦と4・5弦の間
+  if (kind === 'p90') return [[x - w * P90_STEP, y], [x + w * P90_STEP, y]]; // 2・3弦と4・5弦の間
   const at = kind === 'single' || kind === 'rail' ? w / 2 - 0.005 : w / 2 + 0.0045;
   return [[x - at, y], [x + at, y]];
 }
@@ -316,8 +316,8 @@ export function filterTron(b, x, y, w, h, front, hex, screws, metal, detail, fin
   if (screws && base !== false) for (const sx of [-1, 1]) for (const sy of [-1, 1]) slotScrew(b, x + sx * (bw / 2 - 0.0035), y + sy * (bh / 2 - 0.0035), front + 0.0083, 0.0017, darker(metal, 0.18), sx * sy * 0.8, fine ? 20 : 8);
 }
 /** 選んだ種類のピックアップ */
-export function drawPickup(b, p, { kind, x, y, turn, ring, side }, { front, metal, detail, overGuard }) {
-  const [w, h] = PICKUP_SIZES[kind];
+export function drawPickup(b, p, { kind, x, y, turn, ring, side, size = PICKUP_SIZES[kind] }, { front, metal, detail, overGuard }) { // size = もとから P90 の付く形の大きさ
+  const [w, h] = size;
   const auto = { single: 4, rail: 2, hum: PICKUP_BLACK_HUM.includes(p.gtShape) ? 2 : 1, p90: 5, tron: 1 }[kind];
   const rainbow = p.gtPuColor === 6 && (kind === 'hum' || kind === 'tron');
   const tone = (p.gtPuColor === 6 ? (rainbow ? 1 : auto) : p.gtPuColor) || auto;
@@ -348,7 +348,7 @@ export function drawPickup(b, p, { kind, x, y, turn, ring, side }, { front, meta
   else if (kind === 'p90') { // 石けん形のカバーに、すり割りのネジが1列
     b.add(roundPlate(w, h, 0.0085, 0.0105, x, y, front + 0.007), darker(hex, 0.12));
     b.add(roundPlate(w - 0.0035, h - 0.0035, 0.007, 0.0015, x, y, front + 0.0175), hex);
-    for (let i = 0; i < 6; i++) slotScrew(b, x + (i - 2.5) * w * 0.128, y, front + 0.0196, 0.0022, METAL, 0.3 + i * 0.6, detail > 1 ? 10 : 6);
+    for (let i = 0; i < 6; i++) slotScrew(b, x + (i - 2.5) * w * P90_STEP, y, front + 0.0196, 0.0022, METAL, 0.3 + i * 0.6, detail > 1 ? 10 : 6);
   }
   if (kind === 'hum') {
     if (covered) coveredHum(b, x, y, w, h, front + 0.01, hex, side, detail, rainbow);
@@ -359,7 +359,7 @@ export function drawPickup(b, p, { kind, x, y, turn, ring, side }, { front, meta
     }
   }
   if (kind === 'tron') filterTron(b, x, y, w, h, front, rainbow ? '#4fd1a6' : hex, screws, metal, detail, rainbow ? { finish: 'metal' } : undefined, tronBase(p, metal));
-  if (screws && (!ring || kind === 'p90')) for (const [sx, sy] of pickupScrewSpots(kind, x, y)) { // P90 のネジは上の面なので、枠があっても描く
+  if (screws && (!ring || kind === 'p90')) for (const [sx, sy] of pickupScrewSpots(kind, x, y, size)) { // P90 のネジは上の面なので、枠があっても描く
     const z = front + (kind === 'p90' ? 0.0196 : kind === 'rail' || (kind === 'single' && covered) ? 0.0195 : kind === 'single' ? 0.0167 : overGuard(sx, sy) ? 0.0127 : 0.0045); // 脇のネジは、板の上か胴の上
     slotScrew(b, sx, sy, z, 0.0018, darker(metal, 0.22), 0);
   }

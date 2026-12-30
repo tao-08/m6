@@ -35,7 +35,7 @@ export const METALS = [['#c3c8d2', '銀'], ['#d2ab4c', '金'], ['#55565f', '黒'
 export const STANDARD_BRIDGES = {
   0: [2, 0, 3], 1: [0, 4, 1], 2: [0, 6, 1, 16, 2], 3: [2, 0, 7, 5], 5: [0, 12, 1, 10, 16], 6: [0, 6, 1, 10, 14, 18, 2],
   7: [0, 15, 10, 2], 8: [0, 2], 9: [9, 11, 2, 3], 11: [0, 6, 12, 1], 12: [1, 8], 13: [2, 0, 3], 14: [7, 0, 5], 15: [2, 0, 3],
-  16: [0], 17: [0], 18: [0], 19: [0], 20: [0],
+  16: [0], 17: [0], 18: [0], 19: [0], 20: [0], 21: [6, 0], 22: [6, 0],
 };
 export const GUARD_SHAPE_NAMES = ['なし', '小', '大'];
 export const NECK_SWATCHES = ['#d9ae72', '#4f332a', '#ebd2a7', '#5a4a42', '#a8703f', '#dca366', '#965a2e', '#7c5233', '#241d1b']; // FaceParts.BOARD_COLORS と同じ
@@ -48,6 +48,7 @@ export const GRAIN_NAMES = ['なし', '虎杢', 'ナチュラル', '板目', '�
 export const GRAIN_ORDER = [0, 2, 3, 1, 13, 11, 10, 4, 5, 6, 7, 8, 9, 12]; // 裏とネックにも出るものを先に並べる
 export const AGE_NAMES = ['なし', 'ウェザーチェック', 'エイジド・ライト', 'エイジド・ヘビー', 'エイジド・スーパーヘビー', 'ラメ'];
 export const AGE_ORDER = [0, 5, 1, 2, 3, 4];
+export const NECK_FINISH_NAMES = ['標準', 'グロス', 'サテン', 'オイル'];
 export const GRAIN_DEPTH_NAMES = ['薄め', '標準', '濃いめ'];
 /*
  * ネックとヘッドの選択肢（{ list 見本, names, order }）。neck = 今のネックの色
@@ -81,7 +82,7 @@ export const BIND_TYPE_NAMES = ['一重', '二重線', '多層', '点線', 'ヘ�
 /** 形の名前（楽器シミュレーター）。番号は gtShape・baShape。空は選べない形 */
 export const SHAPE_NAMES = {
   gt: ['Stratocaster', 'Telecaster', 'Les Paul', 'Jazzmaster / Jaguar', '', 'ES-335', 'SG', 'Flying V', 'Explorer', 'PRS Custom 24', 'Dreadnought', 'Yamaha Revstar', 'Gretsch G6120', 'Jackson Dinky',
-    'Mustang', 'Yamaha Pacifica', 'Rickenbacker 330', 'Rickenbacker 360', 'Rickenbacker 620', 'Rickenbacker 660', 'Donner HLX-500'],
+    'Mustang', 'Yamaha Pacifica', 'Rickenbacker 330', 'Rickenbacker 360', 'Rickenbacker 620', 'Rickenbacker 660', 'Donner HLX-500', 'Les Paul Special', 'Les Paul Double Cut'],
   ba: ['Precision Bass', 'Jazz Bass', 'StingRay', '', '', '', 'Yamaha TRBX', 'Yamaha BB', '', '', '', '', 'Rickenbacker 4003 / 4001', ''],
   kb: ['シンセサイザー', 'ステージピアノ', 'ショルキー'],
 };
@@ -89,6 +90,7 @@ export const SHAPE_NAMES = {
 /** 1つの見本にまとめて、下の「モデル」で選ぶ形。models = [番号, モデル名]。先頭が見本の絵と、最初に選ばれる形 */
 export const SHAPE_FAMILIES = {
   gt: [
+    { name: 'Les Paul', models: [[2, 'Normal'], [21, 'Special'], [22, 'Double Cut']] },
     { name: 'Rickenbacker 330 / 360', models: [[16, '330'], [17, '360']] },
     { name: 'Rickenbacker 620 / 660', models: [[18, '620'], [19, '660']] },
   ],
