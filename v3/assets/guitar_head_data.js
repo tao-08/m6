@@ -82,7 +82,7 @@ export const BB_HEAD = {
   headScaleY: 0.82, // 長すぎるので縦だけ縮める
 };
 export const FV_HEAD = {
-  tuner: { kind: 'kluson', button: 'keystone', color: '#e6dcaa' },
+  tuner: { kind: 'kluson', button: 'keystone', color: '#e6dcaa', tilt: 13 }, // ヘッドの斜めの縁に直角。つまみはヘッドの先へ傾く
   head: 'M 21.5 0 C 21.5 -14 25 -28 33 -30 L 51 -36 L 21 -182 C 18 -194 11 -199 1 -199 C -9 -199 -16 -194 -19 -182 L -52 -37 L -33 -30 C -25 -28 -21.5 -14 -21.5 0 Z',
   cover: 'M -19 -4 L -24 -28 C -24 -52 -10 -88 1 -91 C 12 -88 25 -52 25 -28 L 19 -4 Z', // 無地の板
   coverScrews: [[0.5, -84], [-14.5, -9], [14.5, -9]],
