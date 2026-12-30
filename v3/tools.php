@@ -149,19 +149,26 @@ render_header('ツール', 'tools');
 <?php endif; ?>
 <nav class="tabs tabs--static" aria-label="ツールの種類" data-tool-tabs>
     <?php foreach (array_keys($grouped) as $k): ?>
-        <a class="tab<?= $k === $tab ? ' is-active' : '' ?>" href="tools?tab=<?= h($k) ?>" data-tab="<?= h($k) ?>"<?= $k === $tab ? ' aria-current="page"' : '' ?>><?= h($tabs[$k]) ?></a>
+        <a class="tab<?= $k === $tab ? ' is-active' : '' ?>" href="tools?tab=<?= h($k) ?><?= $k === 'game' ? '&amp;sub=' . h($sub) : '' ?>" data-tab="<?= h($k) ?>"<?= $k === $tab ? ' aria-current="page"' : '' ?>><?= h($tabs[$k]) ?></a>
     <?php endforeach; ?>
 </nav>
 <?php foreach ($grouped as $k => $list): ?>
+<?php // ゲームは小タブごとに一覧を分け、全部出力して見せる方だけを切り替える
+$panes = [];
+foreach ($list as $t) {
+    $panes[$k === 'game' ? ($subOf[$t[0]] ?? '') : ''][] = $t;
+}
+?>
 <?php if ($k === 'game'): ?>
-<nav class="tabs tabs--static" aria-label="ゲームの種類" data-tool-pane="game"<?= $k === $tab ? '' : ' hidden' ?>>
+<nav class="tabs tabs--static" aria-label="ゲームの種類" data-tool-pane="game" data-tool-subtabs<?= $k === $tab ? '' : ' hidden' ?>>
     <?php foreach ($subTabs as $sk => $sl): ?>
-        <a class="tab<?= $sk === $sub ? ' is-active' : '' ?>" href="tools?tab=game&amp;sub=<?= h($sk) ?>"<?= $sk === $sub ? ' aria-current="page"' : '' ?>><?= h($sl) ?></a>
+        <a class="tab<?= $sk === $sub ? ' is-active' : '' ?>" href="tools?tab=game&amp;sub=<?= h($sk) ?>" data-sub="<?= h($sk) ?>"<?= $sk === $sub ? ' aria-current="page"' : '' ?>><?= h($sl) ?></a>
     <?php endforeach; ?>
 </nav>
 <?php endif; ?>
-<div class="tool-list" data-tool-pane="<?= h($k) ?>"<?= $k === $tab ? '' : ' hidden' ?>>
-    <?php foreach ($list as $t): [$href, $ic, $name, $desc] = $t; $tag = $t[4] ?? null; if ($k === 'game' && ($subOf[$t[0]] ?? '') !== $sub) continue; ?>
+<?php foreach ($panes as $sk => $items): ?>
+<div class="tool-list" data-tool-pane="<?= h($k) ?>"<?= $sk !== '' ? ' data-tool-sub="' . h($sk) . '"' : '' ?><?= $k === $tab && ($sk === '' || $sk === $sub) ? '' : ' hidden' ?>>
+    <?php foreach ($items as $t): [$href, $ic, $name, $desc] = $t; $tag = $t[4] ?? null; ?>
         <a class="card tool-card" href="<?= h($href) ?>">
             <span class="tool-card__icon"><?= icon($ic) ?></span>
             <span class="tool-card__body">
@@ -172,6 +179,7 @@ render_header('ツール', 'tools');
     <?php endforeach; ?>
 </div>
 <?php endforeach; ?>
+<?php endforeach; ?>
 <p class="muted small" data-tool-pane="useful"<?= $tab === 'useful' ? '' : ' hidden' ?>>登録済みのバンドのシートは、バンドのページの「セッティングシート作成」から作ると、メンバーと曲が最初から入ります。</p>
-<div class="versus-push-fab" data-tool-pane="game"<?= $tab === 'game' && $sub === 'battle' ? '' : ' hidden' ?>><?php require __DIR__ . '/partials/versus_push.php'; ?></div>
+<div class="versus-push-fab" data-tool-pane="game" data-tool-sub="battle"<?= $tab === 'game' && $sub === 'battle' ? '' : ' hidden' ?>><?php require __DIR__ . '/partials/versus_push.php'; ?></div>
 <?php render_footer();

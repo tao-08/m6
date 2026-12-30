@@ -1,10 +1,11 @@
 /* 楽器の3D: ブリッジ。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
 import { box, PI, lerp, cylinder, V, darker, outline, sphere } from './face_shapes.js';
+import { floydRose, wrapBar } from './guitar_floyd.js';
 import { roundPlate, circle, smoothNormals } from './guitar_geometry.js';
 import { DARK, METALS } from './guitar_paint.js';
 import { FLOYD_SHAPES, PACIFICA } from './guitar_rules.js';
-import { bridgeTools, BRASS, slotScrew } from './guitar_screws.js';
+import { bridgeTools, BRASS, headStud, slotScrew } from './guitar_screws.js';
 import { curveShape } from './guitar_shapes.js';
 
 /** 曲線の形と選んだ内容から、ブリッジの種類 */
@@ -134,16 +135,7 @@ function solidBar(b, t, xs, { y, f, step, metal, brass, wide, top }) {
     t.add(new THREE.ExtrudeGeometry(shape, { depth: earTop - low - 0.0008, bevelEnabled: true, bevelSize: 0.0004, bevelThickness: 0.0004, bevelOffset: -0.0004, bevelSegments: 2 }).translate(0, 0, f + low + 0.0004));
     t.barY(0.0011, 0.0006, side * (inner + 0.0035), tail, f + 0.0135, DARK, 12); // 位置を決める小さいネジの穴
     t.stud(0.0037, x, cy, f, f + earTop, t.dim(0.2));
-    // 平らな頭の柱。頭の端から端まで溝が通る
-    t.stud(0.0078, x, cy, f + earTop, f + earTop + 0.0018, metal, 36);
-    for (const d of [-1, 1]) {
-      const lid = new THREE.Shape();
-      const open = Math.asin(0.0008 / 0.0078);
-      lid.absarc(0, 0, 0.0078, open, PI - open, false).closePath();
-      t.add(new THREE.ExtrudeGeometry(lid, { depth: 0.0011, bevelEnabled: true, bevelSize: 0.0003, bevelThickness: 0.0003, bevelOffset: -0.0003, bevelSegments: 2, curveSegments: 28 })
-        .rotateZ((d < 0 ? PI : 0) + PI / 2 - side * 0.12).translate(x, cy, f + earTop + 0.0018));
-    }
-    t.add(new THREE.PlaneGeometry(0.0015, 0.0148).rotateZ(-side * 0.12).translate(x, cy, f + earTop + 0.0019), t.dim(0.45));
+    headStud(t, x, cy, f + earTop, 0.0078, -side * 0.12);
   }
   // ネック側の斜めの面に、弦の玉が入る穴
   const lean = Math.atan2(0.002, ledge - low);
@@ -169,26 +161,7 @@ export function detailedBridge(b, kind, c, p, at) {
   const span = step * (strings - 1);
   const TOP = 0.024; // 駒の上での弦の中心
   const shadow = (w, h, x, cy, z) => b.add(new THREE.PlaneGeometry(w, h).translate(x, cy, f + z), t.dim(0.55)); // 駒の下の影
-  if (kind === 'floyd') { // フロイドローズ型。台の上の駒で弦を留め、後ろに弦ごとの微調整のつまみが並ぶ
-    const w = span + 0.028;
-    const black = '#1c1c1f';
-    t.plate(w, 0.04, 0.003, 0, y - 0.006, f + 0.004, f + 0.0105);
-    t.plate(w - 0.006, 0.012, 0.002, 0, y - 0.031, f + 0.004, f + 0.0085);
-    shadow(span + step, 0.012, 0, y - 0.022, 0.0107);
-    for (const d of [-1, 1]) { // 台を支える2本の柱
-      t.stud(0.0046, d * (w / 2 + 0.001), y + 0.01, f, f + 0.0135);
-      t.dot(0.0019, d * (w / 2 + 0.001), y + 0.01, f + 0.0137, DARK);
-    }
-    for (const x of xs) {
-      t.block(step * 0.9, 0.022, x, y - 0.009, f + 0.0105, f + 0.0205);
-      t.barX(0.0024, step * 0.7, x, y, f + 0.0205, metal, 8);
-      t.block(0.0036, 0.0036, x, y - 0.013, f + 0.0205, f + 0.0228, black); // 弦を締める四角いボルト
-      t.dot(0.0016, x, y - 0.0045, f + 0.0208, DARK);
-      t.barY(0.0016, 0.016, x, y - 0.028, f + 0.0115, black, 6);
-      t.stud(0.0041, x, y - 0.039, f + 0.007, f + 0.0165, black, 12);
-    }
-    return xs.map(() => [[y, TOP], [y - 0.005, 0.0228], [y - 0.011, 0.0208]]);
-  }
+  if (kind === 'floyd') return floydRose(t, xs, { y, f, step, stagger: STAGGER, top: TOP, lefty: p.lefty });
   if (kind === 'trem' || kind === 'hard') { // 6つの駒。頂点の先の長い穴へ弦が落ちる
     const block = p.gtShape === 13;
     const w = s ? s.w : span + 0.022;
@@ -466,18 +439,7 @@ export function detailedBridge(b, kind, c, p, at) {
     t.plate(span + 0.019, h * 0.72, 0.001, 0, s.y, f + 0.0278, f + 0.0292);
     return xs.map((_, i) => [[y + STAGGER[i], TOP], [y + STAGGER[i] - 0.003, 0.0232]]);
   }
-  if (kind === 'wrap') { // 駒と弦留めが1本になった棒。弦は後ろの穴から入り、上を回る
-    const w = span + 0.03;
-    t.plate(w, 0.014, 0.0068, 0, y - 0.0055, f + 0.008, f + 0.019);
-    t.barX(0.0022, span + 0.008, 0, y, f + 0.0208);
-    for (const side of [-1, 1]) {
-      const x = side * (w / 2 - 0.0055);
-      t.stud(0.0042, x, y - 0.0055, f, f + 0.008, t.dim(0.2));
-      t.stud(0.0046, x, y - 0.0055, f + 0.019, f + 0.022);
-      slotScrew(b, x, y - 0.0055, f + 0.0222, 0.0032, t.dim(0.1), 1.57);
-    }
-    return xs.map(() => [[y, TOP], [y - 0.0128, 0.0208], [y - 0.0134, 0.012]]);
-  }
+  if (kind === 'wrap') return wrapBar(t, xs, { y, f, step, brass, top: TOP });
   // tom: 両端のダイヤルで高さを合わせる駒の台
   const w = at.width || (c?.bridgeLip ? span + 0.017 : span + 0.028); // テレキャスターは板の幅に収める
   const turn = -(s?.turn || 0) * PI / 180;
