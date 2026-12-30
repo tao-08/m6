@@ -253,4 +253,4 @@
 /* 3D のつまみを回している間の、名前と目盛り */
 .isim-turn { position: absolute; z-index: 2; transform: translate(-50%, -100%); padding: 4px 10px; border-radius: var(--r-full); background: var(--text); color: var(--bg); font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; pointer-events: none; }
 .isim-turn[hidden] { display: none; }
-.is-knob { cursor: pointer; }
+.is-knob, .is-string { cursor: pointer; }
