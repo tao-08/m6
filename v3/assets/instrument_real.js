@@ -14,6 +14,8 @@ const GLOSS = 0.055; // 胴の光沢がオンのときの粗さ
 const SHINE = 0.3; // 塗装に映る細長い照明の明るさ。金具に対する割合
 /** メタリック塗装。下の金属の粒は鈍く光り、上のクリアがくっきり映す */
 const METALLIC = { metalness: 0.35, roughness: 0.4, clearcoatRoughness: 0.08 };
+/** ゴールドトップ。金の粉は塗装より金属らしく、金色のまま映り込む */
+const GOLD = { metalness: 0.55, roughness: 0.42, clearcoatRoughness: 0.05 };
 
 /** 映り込む部屋の明るさ。上ほど明るい壁に、斜めの細長い照明 [中心, 太さの半分, 明るさ] を並べる */
 const STRIPS = [[-0.37, 0.022, 9], [-0.315, 0.004, 7], [0.2, 0.02, 7], [0.6, 0.03, 6], [-0.75, 0.03, 6]];
@@ -80,7 +82,7 @@ export function createReal(renderer, stickers) {
       return materials[name] = surface(new THREE.MeshStandardMaterial(params), { marble: MARBLE_KINDS[spec] }, stickers);
     }
     const [kind, depth, age, stain, metallic] = spec.split('-').map(Number);
-    const made = metallic ? new THREE.MeshPhysicalMaterial({ ...params, ...METALLIC, clearcoat: glossy ? 1 : 0 }) : new THREE.MeshStandardMaterial(params);
+    const made = metallic ? new THREE.MeshPhysicalMaterial({ ...params, ...(metallic === 2 ? GOLD : METALLIC), clearcoat: glossy ? 1 : 0 }) : new THREE.MeshStandardMaterial(params);
     if (base === 'body') {
       Object.assign(made, { envMap: paintRoom, envMapIntensity: intensity * 1.15 });
       if (!metallic) made.roughness = bodyRoughness;
