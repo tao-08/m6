@@ -14,7 +14,7 @@ const trainView = (g, LINE) => {
   const SKY = [200, 226, 244];
   const [TUNNEL_IN, TUNNEL_OUT] = LINE.tunnel || [Infinity, Infinity];
   // [動画の秒, 新宿からの m]。駅とトンネルを目印に、間は比例で割る
-  const MARKS = LINE.start || back ? [[0, 0], [9000, 9000]] : [[0, 0], [36, 700], [102, 1700], [136, 2400], [170, 3040], [196, 3420], [226, 3700], [260, 4200]];
+  const MARKS = LINE.start || LINE.back ? [[0, 0], [9000, 9000]] : [[0, 0], [36, 700], [102, 1700], [136, 2400], [170, 3040], [196, 3420], [226, 3700], [260, 4200]];
   const at = (sec) => {
     const i = Math.max(1, MARKS.findIndex(([t]) => t >= sec));
     const [[t1, s1], [t2, s2]] = [MARKS[i - 1], MARKS[i]];

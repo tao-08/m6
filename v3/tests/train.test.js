@@ -101,4 +101,8 @@ const env = {
 };
 new Function(...Object.keys(env), fs.readFileSync(`${__dirname}/../assets/train.js`, 'utf8'))(...Object.values(env));
 
+// 平面の眺めは、どの区間でも作って描ける
+const flat = new Function(`${fs.readFileSync(`${__dirname}/../assets/train_view.js`, 'utf8')}\nreturn trainView;`)();
+LINES.forEach((l) => l.legs.forEach((leg) => { const v = flat(fake(), leg); v.size(320, 180); v.draw(leg.start, 0); }));
+
 console.log('ok', JSON.stringify(good));
