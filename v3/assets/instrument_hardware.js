@@ -79,7 +79,7 @@ function tools(b, matrix, detail) {
   const self = {
     fine, add,
     /** [半径, 高さ] を結んだ線を軸のまわりに回す。axis = 'h' か 'a'、at = 軸の通る点 [a, t, h]。line のほかの線とのあいだは角になる */
-    turned(lines, at, hex, { axis = 'h', sides = fine ? 12 : 7, from = 0, arc = PI * 2, finish } = {}) {
+    turned(lines, at, hex, { axis = 'h', sides = fine ? 12 : 6, from = 0, arc = PI * 2, finish } = {}) {
       for (const line of lines) add(new THREE.LatheGeometry(line.map(([r, z]) => new THREE.Vector2(r, z)), sides, from, arc).applyMatrix4(axis === 'a' ? TO_A : TO_H).translate(...at), hex, finish);
     },
     /** 輪郭 [a, t] の板。low から high まで。bevel = 上下の縁の落とし */
@@ -159,12 +159,12 @@ function turnOver(geo) {
   return flat;
 }
 /** 箱から棒の根元へ細くなる首。stages = [[半径, a]…] */
-const neck = (t, worm, high, stages, metal) => t.turned([stages], [0, worm, high], metal, { axis: 'a', sides: t.fine ? 14 : 7 });
+const neck = (t, worm, high, stages, metal) => t.turned([stages], [0, worm, high], metal, { axis: 'a', sides: t.fine ? 14 : 6 });
 /** 丸いふた。r = 半径、z = 高さ */
 function cap(t, r, z, metal, dome = 0) {
-  const sides = t.fine ? 24 : 10;
-  t.turned([[[r + 0.5, z], [r, z - 0.35]]], [0, 0, 0], darker(metal, 0.45), { sides }); // まわりの細い溝
-  t.turned([[[r, z - 0.35], [r - 0.1, z + 0.3], [r - 0.7, z + 0.45], [r * 0.5, z + 0.45 + dome * 0.75], [0, z + 0.45 + dome]]], [0, 0, 0], metal, { sides });
+  const sides = t.fine ? 24 : 8;
+  if (t.fine) t.turned([[[r + 0.5, z], [r, z - 0.35]]], [0, 0, 0], darker(metal, 0.45), { sides }); // まわりの細い溝
+  t.turned([[[r, z - 0.35], ...(t.fine ? [[r - 0.1, z + 0.3]] : []), [r - 0.7, z + 0.45], ...(dome ? [[r * 0.5, z + 0.45 + dome * 0.75]] : []), [0, z + 0.45 + dome]]], [0, 0, 0], metal, { sides });
 }
 /** 密閉の鋳物（GOTOH SG381 の形）。丸いふたと角の箱が1つになり、斜め下に耳のネジが付く */
 function sealed(t, { metal, worm }) {
