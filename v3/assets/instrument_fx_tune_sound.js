@@ -48,10 +48,10 @@ export function toolSounds(fx) {
     },
     /** シールドが刺さる: 本体の「カチッ」と、接点のばねが当たる小さな音、奥まで入った低い音 */
     plug() {
-      burst(0, { hz: 1800, q: 1.2, loud: 1.3, decay: 0.011 });
-      burst(0, { type: 'highpass', hz: 3500, loud: 0.22, decay: 0.007 });
-      burst(0.002, { type: 'lowpass', hz: 160, q: 2, loud: 0.9, decay: 0.018 });
-      burst(0.042, { hz: 2600, q: 2, loud: 0.3, decay: 0.006 });
+      burst(0, { hz: 1800, q: 1.2, loud: 0.5, rise: 0.004, decay: 0.012 });
+      burst(0, { type: 'highpass', hz: 3500, loud: 0.05, rise: 0.004, decay: 0.007 });
+      burst(0.002, { type: 'lowpass', hz: 160, q: 2, loud: 0.4, rise: 0.006, decay: 0.018 });
+      burst(0.042, { hz: 2600, q: 2, loud: 0.14, rise: 0.002, decay: 0.006 });
     },
     /** ニッパーで切る: 鋭い「パチン」と、握りが戻る音 */
     snip() {
