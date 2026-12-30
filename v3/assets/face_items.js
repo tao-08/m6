@@ -4206,7 +4206,7 @@ function stringed(p, bass, detail = 1) {
     if (kind === 'open') { // 黒い枠に、ふたの無い2列のコイル
       if (noRing) { put(wide * 0.78, tall * 0.86, DARK, 0.012); directScrews(x, y); }
       else put(wide, tall, ringColor || '#1f1f24', 0.012);
-      openCoils(b, x, y, wide * 0.76, tall * 0.86, front + 0.016, ['#34343b', '#34343b'], [METAL, METAL], side, detail);
+      openCoils(b, x, y, wide * 0.76, tall * 0.86, front + 0.016, ['#34343b', '#34343b'], side, detail);
     }
     if (kind === 'slab') { // 板の穴から出る、枠なしの金属のカバー。土台を選んだら枠を付ける
       if (ringColor) pickupRing(b, x, y, wide + 0.02, tall + 0.007, front + 0.008, ringColor, p.screws && detail > 1, metal);
@@ -4937,14 +4937,14 @@ function coveredHum(b, x, y, w, h, z, hex, side, detail, rainbow = false) {
   const pole = rainbow ? '#d2ab4c' : darker(hex, 0.3);
   for (let i = 0; i < 6; i++) slotScrew(b, x + (i - 2.5) * w * 0.135, y + side * h * 0.23, top + 0.0019, 0.0023, pole, 0.4 + i * 0.5, detail > 1 ? 10 : 6);
 }
-/** むき出しの2列のコイル。片方はすり割りのネジ、もう片方は丸い頭（side はネジの側） */
-function openCoils(b, x, y, w, h, z, coils, [screw, slug], side, detail) {
+/** むき出しの2列のコイル。片方はすり割りのネジ、もう片方は丸い頭で、どちらも金具の色によらず銀（side はネジの側） */
+function openCoils(b, x, y, w, h, z, coils, side, detail) {
   [side, -side].forEach((s, i) => {
     b.add(roundPlate(w, h * 0.42, h * 0.2, 0.004, x, y + s * h * 0.235, z), coils[i]);
     for (let k = 0; k < 6; k++) {
       const [px, py] = [x + (k - 2.5) * w * 0.142, y + s * h * 0.235];
-      if (i === 0 && detail > 1) slotScrew(b, px, py, z + 0.0044, 0.0022, screw, 0.4 + k * 0.5);
-      else b.add(circle(0.0022, px, py, z + 0.0044, detail > 1 ? 8 : 6), i ? slug : screw);
+      if (i === 0 && detail > 1) slotScrew(b, px, py, z + 0.0044, 0.0022, METAL, 0.4 + k * 0.5);
+      else b.add(circle(0.0022, px, py, z + 0.0044, detail > 1 ? 8 : 6), METAL);
     }
   });
 }
@@ -5062,7 +5062,7 @@ function drawPickup(b, p, { kind, x, y, turn, ring, side }, { front, metal, deta
     if (covered) coveredHum(b, x, y, w, h, front + 0.01, hex, side, detail, rainbow);
     else { // ゼブラは、ネジの無い側がクリーム
       b.add(roundPlate(w, h, 0.004, 0.012, x, y, front + 0.008), DARK);
-      openCoils(b, x, y, w * 0.92, h, front + 0.018, tone === 3 ? [DARK, cream] : [hex, hex], [metal, METAL], side, detail);
+      openCoils(b, x, y, w * 0.92, h, front + 0.018, tone === 3 ? [DARK, cream] : [hex, hex], side, detail);
       if (!ring) for (const s of [-1, 1]) b.add(box(0.012, 0.012, 0.0024, V(x + s * (w / 2 + 0.003), y, overGuard(x + s * (w / 2 + 0.003), y) ? front + 0.0111 : front + 0.0029)), darker(metal, 0.12)); // ネジで留める耳
     }
   }
