@@ -177,7 +177,7 @@ for (const create of [createGuitar, createBass, createKeyboard]) {
 count++;
 console.log('  ok   リアルモードだけ材質を分ける');
 // 裏の削りや部品が付く形は面が増える。スマートフォンで重くならない数（5万面）に収める
-for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { gtShape: 3 }], [createBass, { baShape: 0 }], [createGuitar, { gtShape: 2 }], [createGuitar, { gtShape: 9 }], ...[14, 15, 16, 17, 18, 19, 20, 21].map((gtShape) => [createGuitar, { gtShape, gtColor: 0 }])]) {
+for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { gtShape: 3 }], [createBass, { baShape: 0 }], [createGuitar, { gtShape: 2 }], [createGuitar, { gtShape: 9 }], ...[14, 15, 16, 17, 18, 19, 20].map((gtShape) => [createGuitar, { gtShape, gtColor: 0 }])]) {
   const geometry = create({ ...FaceParts.normalize(parts), real: true }, 3).geometry;
   const faces = geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
   assert.ok(faces < 50000, `${JSON.stringify(parts)}: リアルの面が多すぎる（${faces}）`);
