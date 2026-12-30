@@ -3,6 +3,7 @@
  * =====================================================================
  *  形は amp_panel.js、光と映り込みは楽器の3D（instrument_real.js）と同じ。値は持たず、回したら turn(名前, 0〜1) を呼ぶ。
  *  大きく見えているつまみは円を描くように、小さいときは上か右へ動かすと上がる（instrument_turn.js と同じ）。
+ *  EQ のスライダーは、上下にそのまま動く。
  *  つまみの無い所は、横に動かすと向きが変わる。2本指か Ctrl + ホイールで拡大。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
@@ -12,17 +13,18 @@ import { createReal } from './instrument_real.js';
 const PULL = 160; // 小さいつまみを、端から端まで回すのに動かす長さ（px）
 const ROUND = 26; // これより大きく見えていれば（半径 px）、円を描いて回す
 const REACH = 0.011; // つまみの半径（m）。つかめる広さの目安
+const SLIM = 0.0055; // EQ のスライダー。9mm おきに並ぶ
 const EDGE = 0.026; // 寄せたとき、端のつまみの外に残す幅（m）
 const FOV = 24;
 const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
 
 /**
- * labels = つまみの名前 { gain: 'ゲイン', … }、turn(名前, 値) = 回したとき。WebGL が使えなければ例外
+ * label(アンプ, id) = つまみの名前（無ければ回せない）、turn(名前, 値) = 回したとき。WebGL が使えなければ例外
  *  node  画面に置く要素
  *  show(kind, values, mode, whole)  アンプと値を合わせる。whole = 全体を見る（false はつまみに寄せる）。3Dで回せるつまみの名前を返す
  *  set(values)  値だけを合わせる
  */
-export function createAmpFront({ labels, turn }) {
+export function createAmpFront({ label: nameOf, turn }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const canvas = renderer.domElement, node = document.createElement('div'), label = document.createElement('div');
@@ -36,7 +38,9 @@ export function createAmpFront({ labels, turn }) {
   let amp = null, kind = '', mode = null, whole = false, values = {}, hold = null, apart = 0, [w, h] = [0, 0];
   const view = { yaw: 0, pitch: 0, zoom: 1 }, held = new Map();
   const right = new THREE.Vector3(), at = new THREE.Vector3(), way = new THREE.Vector3();
-  const usable = () => Object.entries(amp.knobs).filter(([id, knob]) => knob && id in labels);
+  const usable = () => [...Object.entries(amp.knobs), ...Object.entries(amp.sliders).map(([id, slider]) => [id, { ...slider, axis: amp.panel.normal, slides: true }])].filter(([id, knob]) => knob && nameOf(kind, id));
+  /** つまみの真ん中。スライダーは、今の値の高さ */
+  const middle = (id, knob, out) => { out.copy(knob.at).addScaledVector(knob.axis, 0.008); return knob.slides ? out.addScaledVector(knob.up, knob.reach * (2 * (values[id] ?? 0.5) - 1)) : out; };
 
   /** 今の見方の { 真ん中, 手前, 上, 幅, 高さ, 奥行き } */
   function frame() {
@@ -69,15 +73,16 @@ export function createAmpFront({ labels, turn }) {
     let best = null;
     for (const [id, knob] of usable()) {
       if (way.copy(camera.position).sub(knob.at).normalize().dot(knob.axis) < 0.25) continue;
-      const [cx, cy] = show(at.copy(knob.at).addScaledVector(knob.axis, 0.008)), [ux, uy] = show(at.copy(knob.at).addScaledVector(knob.axis, 0.008).addScaledVector(right.crossVectors(knob.up, knob.axis), REACH));
+      const [cx, cy] = show(middle(id, knob, at)), [ux, uy] = show(middle(id, knob, at).addScaledVector(right.crossVectors(knob.up, knob.axis), knob.slides ? SLIM : REACH));
       const r = Math.hypot(ux - cx, uy - cy), far = Math.hypot(e.clientX - cx, e.clientY - cy);
-      if (r > 5 && far <= Math.max(r * 1.2, e.pointerType === 'touch' ? 18 : 8) && (!best || far < best.far)) best = { name: id, knob, cx, cy, r, far };
+      if (r > (knob.slides ? 2.5 : 5) && far <= Math.max(r * 1.2, e.pointerType === 'touch' ? 18 : 8) && (!best || far < best.far)) best = { name: id, knob, cx, cy, r, far };
     }
     return best;
   }
   function tell() {
     const box = node.getBoundingClientRect();
-    label.textContent = `${labels[hold.name]} ${Math.round(hold.value * 10)}`;
+    const db = Math.round(hold.value * 30 - 15);
+    label.textContent = `${nameOf(kind, hold.name)} ${hold.knob.slides ? `${db > 0 ? '+' : ''}${db}dB` : Math.round(hold.value * 10)}`;
     label.hidden = false;
     const half = label.offsetWidth / 2 + 6;
     label.style.left = `${clamp(hold.cx - box.left, half, box.width - half)}px`;
@@ -91,7 +96,7 @@ export function createAmpFront({ labels, turn }) {
     if (e.button || hold) return;
     canvas.setPointerCapture(e.pointerId);
     const found = !held.size && find(e);
-    if (found) { hold = { ...found, id: e.pointerId, x: e.clientX, y: e.clientY, value: values[found.name] ?? 0 }; tell(); return; }
+    if (found) { hold = { ...found, long: found.r / SLIM * found.knob.reach * 2, id: e.pointerId, x: e.clientX, y: e.clientY, value: values[found.name] ?? 0 }; tell(); return; }
     held.set(e.pointerId, [e.clientX, e.clientY]); apart = 0;
   });
   canvas.addEventListener('pointermove', (e) => {
@@ -99,7 +104,8 @@ export function createAmpFront({ labels, turn }) {
       if (e.pointerId !== hold.id) return;
       const [dx, dy] = [e.clientX - hold.x, e.clientY - hold.y];
       let by = (dx - dy) / PULL;
-      if (hold.r >= ROUND) { // 画面で時計回りなら正
+      if (hold.knob.slides) by = -dy / hold.long;
+      else if (hold.r >= ROUND) { // 画面で時計回りなら正
         const [ax, ay, bx, by2] = [hold.x - hold.cx, hold.y - hold.cy, e.clientX - hold.cx, e.clientY - hold.cy];
         by = Math.min(Math.hypot(ax, ay), Math.hypot(bx, by2)) < 8 ? 0 : Math.atan2(ax * by2 - ay * bx, ax * bx + ay * by2) / hold.knob.sweep;
       }

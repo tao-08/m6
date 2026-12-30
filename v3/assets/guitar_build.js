@@ -22,7 +22,7 @@ import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, ACTIONS, NEC
 import { BURSTS, burstOf, COLORS, METALS, finishOf, isOil, oilTint, STAINS, LP_BACKS, PICKGUARDS, MISTS, mist, WOOD_HEX, MAPLE, burstMix, FIGURES, noise2, stainAt, DARK, TORTOISE, TORTOISE_PLAIN, GOLD_GUARD, PEARL, CLEAR_GUARD, tortoise, pearl, AURORA, aurora, marble, METAL, MARBLES, ROSE } from './guitar_paint.js';
 import { earTab, PICKUP_BASE_NONE, BASS_PICKUP_HIGH, bassPlaces, replacedPickups, pickupPlaces, pickupSlots, pickupBase, BASS_SLOTS, pickupSpot, PICKUP_BLACK_HUM, PICKUP_HUM_SHAPES, PICKUP_RINGS, PICKUP_SIZES, pickupScrewSpots, drawBassPickup, filterTron, tronBase, drawTrbxPickup, rickPickup, coveredPickup, magnet, openCoils, pickupRing, coveredHum, earedCover, drawPickup, moat, openPlate, poleHole, lid } from './guitar_pickup.js';
 import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, THICK_BOTTOM, PICKUPS_ON_GUARD, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, FLOAT_GAP_BASE, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, HEAD_BLEND, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, LP_BOARD_DEEP, NECK_THICK, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, NECK_BODY, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_ROLL, BOARD_CORNER, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, BOARD_KINDS, MAHOGANY_KIND, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
-import { slotScrew, domeScrew, bridgeTools, fastener, paintScrews } from './guitar_screws.js';
+import { slotScrew, domeScrew, bridgeTools, fastener, paintScrews, mountScrew } from './guitar_screws.js';
 import { bodyOf, curveShape, fretAt, pastOf, BASS_SCALE, bodyShape, GUITARS, BASSES, FIVE_OF, SMOOTH } from './guitar_shapes.js';
 import { lidLook } from './guitar_springs.js';
 import { strapButton, pinKind, strapPin } from './guitar_strap.js';
@@ -663,7 +663,7 @@ function stringed(p, bass, detail = 1) {
   const noRing = !bass && p.gtPuRing === PICKUP_BASE_NONE;
   /** 枠を外したハムを胴に留める、左右のネジ */
   const directScrews = (x, y) => {
-    if (p.screws && detail > 1) for (const [sx, sy] of pickupScrewSpots('hum', x, y)) slotScrew(b, sx, sy, front + (overGuard(sx, sy) ? 0.0127 : 0.0045), 0.0018, fastener(b, darker(metal, 0.22)), 0);
+    if (p.screws && detail > 1) for (const [sx, sy] of pickupScrewSpots('hum', x, y)) mountScrew(b, () => slotScrew(b, sx, sy, front + (overGuard(sx, sy) ? 0.0127 : 0.0045), 0.0018, fastener(b, darker(metal, 0.22)), 0));
   };
   b.part('pickup');
   const pickupFrom = b.size();
@@ -819,7 +819,7 @@ function stringed(p, bass, detail = 1) {
   // ネジは楽器シミュレーターで選んだときだけ。保存する項目ではない
   for (let [x, y, raw, holdsPickup] of p.screws && detail > 1 ? screwsOf(p, bass, detail) : []) {
     if (hw && raw === SCREW_Z.bridge) continue; // 駒の台のネジは、ブリッジと一緒に描く
-    b.part(holdsPickup || [SCREW_Z.pickup, SCREW_Z.pickupLow, SCREW_Z.ring].includes(raw) ? 'pickup' : [SCREW_Z.tail, SCREW_Z.bridge, SCREW_Z.bridgePlate].includes(raw) ? 'bridge' : raw === SCREW_Z.jack ? 'jack' : 'screw'); // 板を留めるネジは、板を胴に載せたあとに締める
+    b.part(holdsPickup || [SCREW_Z.pickup, SCREW_Z.pickupLow, SCREW_Z.ring].includes(raw) ? 'pscrew' : [SCREW_Z.tail, SCREW_Z.bridge, SCREW_Z.bridgePlate].includes(raw) ? 'bridge' : raw === SCREW_Z.jack ? 'jack' : 'screw'); // 板を留めるネジは、板を胴に載せたあとに締める
     if (hw && raw === SCREW_Z.bridgePlate) raw = 0.0093; // 寄って見るときの薄い板に合わせる
     const z = raw === SCREW_Z.onBody ? plainHeight(x * u, -y * u) - front + raw : p.real && (raw === SCREW_Z.pickup || raw === SCREW_Z.ring) ? raw - GUARD_DROP : raw; // ピックアップのネジは上で下ろした分だけ下げる
     const sink = p.real && raw === SCREW_Z.guard ? 0.0011 : raw === SCREW_Z.tail ? tailDrop : 0; // 薄い板の上で浮かないように
