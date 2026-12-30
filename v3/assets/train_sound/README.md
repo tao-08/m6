@@ -11,7 +11,7 @@
 声の高さは ffmpeg の rubberband で 1.5 半音下げている。
 
 下を `make.py` にしてモデルのファイルと同じ場所で実行する（`pip install "misaki[ja]" onnxruntime faster-whisper`、ffmpeg が要る）。
-書き起こし（ASR）と発音記号（PH）が出るので、読み違いがないか確かめる。「山手線」は読み違えるので「やまのて線」と書く。
+書き起こし（ASR）と発音記号（PH）が出るので、読み違いがないか確かめる。「山手線」は読み違えるので「やまのて線」と書く。新宿の「次は」は「中央線」と「快速」を別々に合成し、間に 0.25 秒の無音を入れてつなぐ。
 
 ```python
 import json, sys, numpy as np, onnxruntime as ort, wave
