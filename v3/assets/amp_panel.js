@@ -257,15 +257,16 @@ const CLOTH = {
     g.fillStyle = '#b9b39d';
     for (const p of [1, 6.1]) { g.fillRect(p, 0, 0.42, h); g.fillRect(0, p, w, 0.42); }
   }),
-  // 銀と青の段。1段ごとに半分ずれる
-  svt: () => cloth([10, 9], 20, (g, w, h) => {
-    g.fillStyle = '#1b1e24'; g.fillRect(0, 0, w, h);
-    for (let r = 0; r < 2; r++) for (let i = -1; i < 3; i++) {
-      const x = i * 5 + r * 2.5, y = r * 4.5;
-      g.fillStyle = '#5d6470'; g.fillRect(x + 0.3, y + 0.5, 4.4, 2.5);
-      for (let k = 0; k < 9; k++) { g.fillStyle = k % 3 ? '#7d8592' : '#434d5f'; g.fillRect(x + 0.4 + k * 0.48, y + 0.5, 0.26, 2.5); }
-      g.fillStyle = '#9aa1ac'; g.fillRect(x + 0.3, y + 1.6, 4.4, 0.3);
+  // 黒い布。横の段に、明るい糸の点が細かく並ぶ（黒い SVT-810E 2台の写真）
+  svt: () => cloth([6, 12], 24, (g, w, h) => {
+    g.fillStyle = '#101114'; g.fillRect(0, 0, w, h);
+    for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) {
+      const x = i * 1.5 + r * 0.75, y = r * 6;
+      g.fillStyle = '#1f2126'; g.fillRect(x + 0.1, y + 0.7, 1.2, 3.6);
+      g.fillStyle = '#2c2f36'; g.fillRect(x + 0.35, y + 2.6, 0.5, 1.5);
+      g.fillStyle = '#6c7078'; g.fillRect(x + 0.45, y + 1, 0.3, 1);
     }
+    g.fillStyle = '#33363d'; for (const y of [5, 11]) g.fillRect(0, y, w, 0.3);
   }),
   // 赤茶の布に、金の混ざった横の筋
   bassman: () => cloth([10, 9], 20, (g, w, h) => {
@@ -682,7 +683,7 @@ const AMP = {
       b.casters({ x: w / 2 - 80, z: [50, d - 50], tall: y0 });
     },
   },
-  /* 1970年代の青い印刷の SVT と、10インチ8発の箱 */
+  /* 1970年代の青い印刷の SVT と、10インチ8発の箱。布は黒（ユーザーの指定） */
   svt: {
     panel: {
       size: [578, 73], knob: 'knurled', art: 'steel',
@@ -715,6 +716,7 @@ const AMP = {
       const cut = [[0, 0], [1060, 0], [1190, 112]]; // 後ろの上の角は斜めに落ちている
       b.shell({ ...cab, r: 9, side: 20, top: 22, bottom: 24, front: [[0, cab.d], [cab.h, cab.d]], back: cut, edge: 7 });
       b.add('cloth', sheet(-311, 311, 23, cab.h - 21, () => cab.d - 9), at(0, cab.y0, 0), true);
+      b.add('white', cord(frameLine(-307, 28, 307, cab.h - 26, 10).map(([x, y]) => [x, y + cab.y0, cab.d - 8]), 2.4, true));
       b.board({ w: cab.w - 38, y0: cab.y0 + 22, y1: cab.y0 + 1060, z: 8, fabric: 'tolex' });
       b.add('tolex', sheet(-311, 311, 0, 158, () => 0), at(0, cab.y0 + 1056, 10).multiply(turned('Y', PI)).multiply(turned('X', -Math.atan2(112, 130))), true);
       b.corners({ ...cab, front: face, back: along(cut), r: 9, size: 40, metal: 'chrome', which: ['bottom', 'topFront'] });

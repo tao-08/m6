@@ -17,7 +17,7 @@ const KEEP = 80; // 使い回す音の数
 // コード。低い弦からのフレット。null は弾かない
 const CHORDS = { C: [null, 3, 2, 0, 1, 0], D: [null, null, 0, 2, 3, 2], E: [0, 2, 2, 1, 0, 0], G: [3, 2, 0, 0, 0, 3], Am: [null, 0, 2, 2, 1, 0], Em: [0, 2, 2, 0, 0, 0] };
 const MODES = { clean: 'クリーン', crunch: 'クランチ', lead1: 'リード1', lead2: 'リード2' };
-const KNOBS = { gain: 'ゲイン', bass: '低音', mid: '中音', treble: '高音', master: '音量' };
+const KNOBS = { gain: 'ゲイン', bass: '低音', mid: '中音', treble: '高音', master: '音量', presence: 'プレゼンス', cut: 'カット' };
 const VOLTS = { gt: 1.5, ba: 1.8 }; // 鳴らしている音の大きさ → ピックアップの電圧（ギターの1音で約0.3V。推定）
 const STRUM = 0.028; // 隣の弦へ移る時間（秒）
 const TOOLS = { finger: '指', nylon: 'ナイロン', celluloid: 'セルロイド', ultem: 'ウルテム' }; // ピックは柔らかい順
@@ -328,7 +328,7 @@ export function createPlayer({ voice, amps, onFlow, onTurn }) {
       const back = turned[kind]?.back ?? backOf(kind);
       box.replaceChildren(switcher('', 'スピーカーの箱', [['open', '背面開放'], ['closed', '密閉']].map(([id, text]) => [text, id === back, () => { turned[kind] = { ...turned[kind], back: id }; tell(kind); }]), () => {}));
       const now = knobsOf(kind);
-      dials.replaceChildren(...Object.entries(KNOBS).filter(([id]) => !(id === 'mid' && AMPS[kind].noMid)).map(([id, text]) => {
+      dials.replaceChildren(...Object.entries(KNOBS).filter(([id]) => id in now && !(id === 'mid' && AMPS[kind].noMid)).map(([id, text]) => {
         const range = el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: now[id] });
         range.addEventListener('input', () => { const own = id === 'gain' || id === 'master' ? sideOf(kind) : kind; turned[own] = { ...turned[own], [id]: Number(range.value) }; tell(kind); });
         return el('label', { class: 'isim-slide' }, el('span', { text }), range);

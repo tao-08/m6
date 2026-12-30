@@ -17,7 +17,7 @@ const vec4 = (r) => `vec4(${r.map((v) => v.toFixed(5)).join(', ')})`;
  */
 const WOOD_DEPTHS = [0.45, 1, 1.7]; // ネックと指板の木目の濃さ。元が淡いので、段階の差を広く取る
 
-const GRAIN = `
+export const GRAIN = `
 float gHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float gNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -84,6 +84,8 @@ float walnutGrain(vec3 p) {
   float band = smoothstep(0.1, 0.8, t) * (1.0 - smoothstep(0.85, 1.0, t));
   return 1.1 - 0.26 * band - 0.24 * (gCloud(q * vec2(40.0, 14.0)) - 0.5) - 0.16 * (woodFine(q, vec2(900.0, 70.0)) - 0.5) - 0.28 * gPores(q, vec2(0.0007, 0.007), 0.35);
 }
+// 1枚の板を抜いた胴。表・裏・掘った底は同じ木目（裏は左右反転で見える）にし、厚みで木目がずれるのは側面と壁だけ
+vec3 plank(vec3 p, vec3 n) { return vec3(p.xy, p.z * (1.0 - smoothstep(0.3, 0.9, abs(n.z)))); }
 float grain(vec3 p) {
   float s = p.x + p.z * 0.6 + 0.004 * gNoise(vec2(p.y * 7.0, 1.0)), y = p.y;
   float pores = 0.22 * gFine(vec2(s * 1100.0, y * 45.0)) + 0.14 * gFine(vec2(s * 420.0, y * 9.0));
@@ -471,7 +473,7 @@ diffuseColor.rgb *= pow(vec3(1.0 - (1.0 - mapleGrain(vWood + woodShift, 1.0, 0.2
   #if GRAIN_KIND >= NECK_KIND
   pale = 1.0; // 樹種ごとに濃淡を決めてある
 #endif
-  float shade = max(0.1, 1.0 - (1.0 - grain(vWood + (GRAIN_KIND >= NECK_KIND ? woodShift : vec3(0.0)))) * GRAIN_DEPTH * pale);
+  float shade = max(0.1, 1.0 - (1.0 - grain(GRAIN_KIND >= NECK_KIND ? vWood + woodShift : plank(vWood, face))) * GRAIN_DEPTH * pale);
 #if POROUS == 1
   worn = clamp((1.0 - shade) * 1.2, 0.0, 0.8);
 #endif
