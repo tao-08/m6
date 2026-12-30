@@ -69,6 +69,7 @@ const BUTTONS = {
   oval: { line: [[0, 1.6], [0.2, 5.2, 2.9, 8.6, 6.8, 8.6], [10.6, 8.6, 13.4, 4.9, 13.4, 0]], thick: (a) => 4.6 + 3 * (a / 13.4) ** 1.6, round: 1.3, neck: [[2.3, -1.2], [3.2, -0.9], [3.2, 0.6]] },
   keystone: { line: [[2.6, 4], [4.6, 4.6, 5.4, 5.6, 7.2, 6.4], [17.2, 9.1], [18.6, 8.4], [20.4, 0]], thick: (a) => 5.6 + 2 * Math.abs((a - 9) / 11) ** 1.6, round: 0.9, neck: [[2.4, -0.4], [4.4, 0], [5.4, 0.9], [5.4, 2], [4.3, 3], [4.5, 4.2], [3.2, 6.5]] },
   wing: { line: [[0, 4.4], [2.9, 8.9], [9.6, 8.7], [11.9, 7.2, 13.4, 3.6, 13.4, 0]], thick: (a) => 4.8 + 2.6 * (a / 13.4) ** 1.4, round: 0.8, neck: COLLAR },
+  phase3: { line: [[0, 3], [0.7, 6.5, 2.6, 10.7, 5.5, 10.9], [8.9, 10.8], [10.3, 10.7, 11, 8.6, 11.3, 0]], thick: (a) => 4.8 + 2 * (a / 11.3) ** 1.4, round: 0.8, neck: COLLAR }, // PRS の今の羽根型。軸の側が丸くふくらみ、外の辺はほぼまっすぐ。高さは並びの間隔の約0.7倍（実物写真の比率）
   imperial: { line: [[0, 6.4], [0.8, 8.8], [4.6, 9.2], [5, 13], [8.4, 12.8, 10.6, 8, 10.8, 0]], thick: (a) => 6.4 - 1.6 * (a / 10.8) ** 2, round: 0.7, neck: COLLAR }, // 階段の形（グローバーのインペリアル）
   facet: { line: [[0, 4.6], [3.6, 8.2], [9.4, 8.4], [13.4, 4.9], [14, 0]], thick: (a) => 4.8 + 2.6 * (a / 14) ** 1.4, round: 0.8, neck: COLLAR },
   clover: { line: [[-2, 3.6], [4, 4, 8, 6, 9.6, 12.4], [11, 19.6, 17.4, 21.6, 23.4, 19.2], [25.8, 18.2, 27.6, 16.4, 28, 14.4], [34.6, 14.4, 39, 7.4, 39, 0]], thick: () => 2.2, round: 0.5, wide: true, stem: true },
@@ -115,10 +116,10 @@ function tools(b, matrix, detail) {
     },
     box(w, l, h, at, hex) { add(new THREE.BoxGeometry(w, l, h).translate(...at), hex); },
     /** 丸い頭のプラスのネジ。z = 頭が載る面 */
-    screw(a, t, z, r, own) {
+    screw(a, t, z, r, own, slot = false) { // slot = マイナスの溝（ふつうはプラス）
       const hex = a || t ? fastener(b, own) : own; // 軸の中心のネジは歯車を留めている
-      self.turned([[[r, 0], [r * 0.8, r * 0.34], [0, r * 0.5]]], [a, t, z], hex, { sides: fine ? 10 : 6 });
-      if (fine) for (const turn of [0.5, 0.5 + PI / 2]) add(new THREE.PlaneGeometry(r * 1.2, r * 0.26).rotateZ(turn).translate(a, t, z + r * 0.53), darker(hex, 0.6));
+      self.turned([[[r, 0], [r * 0.8, r * 0.34], [0, r * 0.5]]], [a, t, z], hex, { sides: fine ? (r > 3 ? 24 : 14) : 6 });
+      if (fine) for (const turn of slot ? [0.5] : [0.5, 0.5 + PI / 2]) add(new THREE.PlaneGeometry(r * 1.2, r * 0.26).rotateZ(turn).translate(a, t, z + r * 0.53), darker(hex, 0.6));
     },
     /** つまみ。輪郭の内側ほど平らで、縁を丸める */
     button({ line, thick, round, neck, wide }, at, hex, finish) {
@@ -238,7 +239,7 @@ function openFrame(t, { metal, worm }) {
   t.plate(base, 0, 1.6, metal, 0.3);
   t.turned([[[6.2, 1.6], [6.2, 2.6], [0, 2.6]]], [0, 0, 0], darker(metal, 0.3), { sides: t.fine ? 20 : 8 });
   gear(t, 5.9, 2.6, 5.2, 14, BRASS, [[0, 0.84], [0.5, 1]]);
-  t.screw(0, 0, 5.2, 3.2, BLACK);
+  t.screw(0, 0, 5.2, 3.2, BLACK, true);
   t.plate(new THREE.Shape().moveTo(7.2, worm - 3.4).lineTo(7.2, worm + 4).lineTo(-7.2, worm + 4).lineTo(-7.2, worm - 3.4), 0, 9, metal, 0.8);
   t.turned([[[2.8, 0], [0, 0]]], [-7.25, worm, 4.8], BLACK, { axis: 'a', sides: t.fine ? 12 : 6 });
   // 耳のネジ。棒と反対の側の下に付く
@@ -472,7 +473,7 @@ export function drawTuners(b, type, { pegs, outline, oneSide, sides, k: unit, ba
     const matrix = new THREE.Matrix4().makeBasis(V(dir[0] * k, dir[1] * k, 0), V(tip[0] * k, tip[1] * k, 0), V(0, 0, -k)).setPosition(x, y, back);
     const t = tools(b, matrix, detail);
     const worm = kind.offset;
-    const button = BUTTONS[type.button];
+    const button = BUTTONS[type.kind === 'prs' && type.button === 'wing' ? 'phase3' : type.button];
     const wormEdge = edgeAt(outline, at(0, worm), dir) / k;
     const base = Math.max(type.base ?? kind.base ?? 0, wormEdge + 3); // つまみはヘッドの縁に触れない
     // 隣と共有するネジ。いちばん先とナットの側だけ、とがった端になる

@@ -11,17 +11,16 @@ const trainCity = (() => {
   // 見た目: [絵, 絵 1 枚の横 m, 縦 m]
   const LOOKS = [['office', 12, 14], ['balcony', 14, 12.4], ['glass', 12, 16], ['board', 8, 12.8], ['brick', 8, 12.8], ['board', 8, 12.8], ['tile', 8, 12.8]];
   const FAR_LOOK = [0, 1, 2, 0, 1, 0, 0];
-  let houses = null;
-  let trees = null;
-  const parse = () => {
-    houses = trainCityData.B.split(';').map((r) => r.split(' ').map(Number));
-    trees = trainCityData.T.split(';').map((r) => r.split(' ').map(Number));
-  };
+  const parsed = {};
+  const rows = (key) => (parsed[key] ??= trainCityData[key].split(';').map((r) => r.split(' ').map(Number)));
+  /** 西行き（BACK）は、御茶ノ水から先だけ各駅停車の線路に沿う表に替える */
+  const table = (k, near, akiba) => (k.BACK ? [...rows(near).filter(([s]) => s < trainLocal.FROM), ...rows(akiba)] : rows(near));
 
   /** 建物を置かない所。[s0, s1, x0, x1] は建物が占める範囲 */
   const blocked = (k, s0, s1, x0, x1, taken) => {
     const { EAST, rx4, road, HIGHWAY, TUNNELS } = k;
     const s = (s0 + s1) / 2;
+    if (k.BACK && s1 > trainLocal.FROM) return trainLocal.blocked(s0, s1, x0, x1) || taken.some(([a, b, c, d]) => s1 > a && s0 < b && x1 > c && x0 < d);
     if (s < -60) { // 中野 → 新宿
       for (const q of [s0, s, s1]) { const [l, r] = trainNakano.span(q); if (x1 > l - 0.5 && x0 < r + 0.5) return true; }
       return taken.some(([a, b, c, d]) => s1 > a && s0 < b && x1 > c && x0 < d);
@@ -58,7 +57,7 @@ const trainCity = (() => {
     /** 屋上の箱。見える 2 面と上 */
     const block = (lay, x, z, bw, bl, y0, y1, c) => {
       const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [x + i * bw / 2, z + j * bl / 2]);
-      face(lay, q[0], q[1], y0, y1, shade(c, 0, -1));
+      if (k.BACK) face(lay, q[2], q[3], y0, y1, shade(c, 0, 1)); else face(lay, q[0], q[1], y0, y1, shade(c, 0, -1));
       if (cx > 0) face(lay, q[3], q[0], y0, y1, shade(c, -1, 0)); else face(lay, q[1], q[2], y0, y1, shade(c, 1, 0));
       quad(lay, s, q.map((p) => put(p, y1)), null, mul(c, 1.06));
     };
@@ -117,7 +116,7 @@ const trainCity = (() => {
   const faced = (k, s, p, q) => {
     const [nx, nz] = [p[2] - q[2], q[0] - p[0]];
     for (let d = 60; d <= 660; d += 100) {
-      const [X, Z] = k.center(s - d);
+      const [X, Z] = k.center(s - d * k.D);
       if ((X - p[0]) * nx + (Z - p[2]) * nz > 0.12 * d * Math.hypot(nx, nz)) return true;
     }
     return false;
@@ -141,11 +140,47 @@ const trainCity = (() => {
       s += len;
     }
   };
+  /** 前面展望の映像で、線路ぎわまで建物が続く所。[s0, s1, 左 -1 / 右 1, 低いほうの高さ, 高いほうの高さ] */
+  const STREETS = [
+    [-4230, -3445, -1, 8, 15], [-2800, -2560, -1, 12, 24], [-2510, -905, -1, 8, 17], [-3800, -3370, 1, 6, 10], [-2510, -1010, 1, 7, 14],
+    [380, 800, -1, 14, 26], [1780, 1850, -1, 10, 18], [1390, 1565, -1, 9, 15], [5790, 6480, -1, 16, 32], [5880, 6460, 1, 16, 32], [8420, 8700, 1, 18, 30], [9060, 9330, 1, 20, 34],
+  ];
+  /** 地図の建物が抜けている所を、線路に近いほうから 3 列まで埋める行。形は houses と同じ。built は建てた建物の [s0, s1, x0, x1] */
+  const gaps = (k, from, to, taken, built) => {
+    const { rand } = k;
+    const out = [];
+    const near = built.filter(([, , x0, x1]) => Math.min(Math.abs(x0), Math.abs(x1)) < 90);
+    const hit = (s0, s1, x0, x1) => near.some(([a, b, c, d]) => s1 > a && s0 < b && x1 > c && x0 < d) || blocked(k, s0, s1, x0, x1, taken);
+    STREETS.forEach(([a, b, side, low, high], j) => {
+      for (let row = 0; row < 3; row++) {
+        for (let s = Math.max(a, from), i = 0; s < Math.min(b, to) - 8; i++) {
+          const r = (q) => rand(s * 0.37 + j * 13 + row * 5.1 + q);
+          const len = 9 + Math.floor(r(0.1) * 8);
+          const wide = 9 + Math.floor(r(0.2) * 5);
+          let found = false;
+          for (let d = 5 + row * 17; d < 22 + row * 17; d += 1.5) { // 線路の並びのすぐ外から、空いている所を探す
+            const [x0, x1] = side < 0 ? [-d - wide, -d] : [d, d + wide];
+            if (hit(s, s + len, x0, x1)) continue;
+            const look = [0, 1, 4, 5, 6, 1, 3][Math.floor(r(0.3) * 7)];
+            const tone = look === 4 ? [9, 15, 13][Math.floor(r(0.5) * 3)] : [0, 1, 2, 3, 4, 6, 7][Math.floor(r(0.5) * 7)];
+            out.push([s + len / 2, (x0 + x1) / 2, wide, len - 1, 0, Math.round(low + (high - low) * r(0.4) + row * 2), look, tone]);
+            near.push([s, s + len, x0, x1]);
+            found = true;
+            break;
+          }
+          s += found ? len : 4;
+        }
+      }
+    });
+    return out;
+  };
   /** 地図に形がない大きな緑（新宿御苑、信濃町の先の線路ぎわ）の高い木。[s0, s1, x, 高さ] */
   const WOODS = [[1560, 1840, -26, 15], [1560, 1840, -40, 17], [3440, 3700, -34, 15]];
+  /** 快速から見える線路ぎわの木（代々木の先の左、千駄ヶ谷の先の左、御所トンネルの手前の右、四ツ谷の先の左）。形は WOODS と同じ */
+  const GREENS = [[600, 745, -14.5, 4], [1770, 1860, -9, 6], [2790, 3000, 27, 7], [2790, 3000, 39, 11], [3700, 3735, -13, 7], [3700, 3735, -24, 11]];
 
   const build = (k, from, to, taken) => {
-    if (!houses) parse();
+    const [houses, trees] = [table(k, 'B', 'A'), table(k, 'T', 'G')];
     const { THREE, LITE, at, quad, plant, level, terrain, rise, rgb, mul, rand, EAST } = k;
     const tones = EAST.TONES.map(rgb);
     // 地図の建物で手書きの形（東側）がある所には、重ねて建てない
@@ -157,7 +192,8 @@ const trainCity = (() => {
     });
 
     moat(k, from, to, taken);
-    houses.forEach(([s, x, w, l, deg, h, look, tone, ...shape], n) => {
+    const built = [];
+    const house = ([s, x, w, l, deg, h, look, tone, ...shape], n) => {
       if (s < from || s >= to) return;
       const [cos, sin] = [Math.cos(deg * Math.PI / 180), Math.sin(deg * Math.PI / 180)];
       // 底の 4 隅 [x, s]。上から見て左回り
@@ -168,9 +204,10 @@ const trainCity = (() => {
       const ss = P.map((p) => p[1]);
       const [x0, x1, s0, s1] = [Math.min(...xs), Math.max(...xs), Math.min(...ss), Math.max(...ss)];
       if (blocked(k, s0, s1, x0, x1, taken)) return;
-      if (s >= EAST.FROM - 20 && drawn.some(([a, b, c, d]) => s > a - 2 && s < b + 2 && x > c - 2 && x < d + 2)) return;
+      if (s >= EAST.FROM - 20 && s < (k.BACK ? trainLocal.FROM : trainTokyo.FROM) && drawn.some(([a, b, c, d]) => s > a - 2 && s < b + 2 && x > c - 2 && x < d + 2)) return;
+      built.push([s0, s1, x0, x1]);
       const dist = x < 0 ? -x1 : x0;
-      const near = dist < (s < trainTokyo.FROM && s > 0 ? NEAR : 42); // 御茶ノ水から先と新宿より手前は建物が多いので、作り込むのは線路ぎわだけ
+      const near = dist < (s < (k.BACK ? trainLocal.FROM : trainTokyo.FROM) && s > 0 ? NEAR : 42); // 御茶ノ水から先と新宿より手前は建物が多いので、作り込むのは線路ぎわだけ
       const [layer, u, v] = LOOKS[near ? look : FAR_LOOK[look]];
       const color = tones[tone];
       const r = rand(n * 1.7);
@@ -186,7 +223,7 @@ const trainCity = (() => {
           const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
           const [nx, ns] = [(b[1] - a[1]) / len, -(b[0] - a[0]) / len];
           // 運転席から見えるのは、手前（来る電車の側）と線路の側の面。線路が曲がる所では、遠くからほかの面も見える
-          const main = ns < -0.1 || nx * x < -0.1 * Math.abs(x);
+          const main = ns * k.D < -0.1 || nx * x < -0.1 * Math.abs(x);
           if (!main && !faced(k, s, at(a[1], a[0], 0), at(b[1], b[0], 0))) continue;
           const side = Math.abs(nx) > Math.abs(ns);
           seen.push({ a, b, len, nx, ns, side, main });
@@ -199,13 +236,19 @@ const trainCity = (() => {
 
         detail(k, { put, faces: seen, at: s, h, look, color, n, cx: x, cs: s, w, l, base: -1 });
       });
-    });
+    };
+    houses.forEach(house);
+    if (!k.BACK) gaps(k, from, to, taken, [...built, ...drawn]).forEach((row, i) => house(row, 9000 + i));
 
-    WOODS.forEach(([a, b, x, h], n) => {
+    const wood = (list) => list.forEach(([a, b, x, h], n) => {
       for (let s = a; s < b; s += 8) {
-        if (s >= from && s < to) plant(s + rand(s + n) * 4, x - rand(s + n + 0.5) * 8, -1, h * 0.9, h * (0.75 + rand(s + n + 0.2) * 0.5), 3, 0.76 + rand(s + n + 0.4) * 0.22);
+        if (s < from || s >= to) continue;
+        const [q, X] = [s + rand(s + n) * 4, x - rand(s + n + 0.5) * 8];
+        plant(q, X, -1, h * 0.9, h * (0.75 + rand(s + n + 0.2) * 0.5), 3, 0.76 + rand(s + n + 0.4) * 0.22);
       }
     });
+    wood(WOODS);
+    if (!k.BACK) wood(GREENS);
 
     // 公園・林の木。東の濠と川の上には生やさない
     trees.forEach(([s, x], n) => {
