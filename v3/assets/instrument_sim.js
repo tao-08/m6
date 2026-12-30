@@ -1044,10 +1044,13 @@ function partSections(pre) {
     ['FHole', 'f字孔'],
   ].filter(([name]) => allowed(pre + name)).map(([name, label]) => partToggle(pre + name, label));
   const guard = guardChoices(pre, parts[`${pre}Shape`]);
-  const guardNames = pre === 'ba' && FaceParts.FULL_GUARD.includes(parts.baShape) ? ['なし', '', 'あり'] : guard.names;
+  const only = FaceParts.GUARD_ONLY[pre][parts[`${pre}Shape`]]; // 大小を選べない形の「あり」の番号。0 は付けられないので欄を出さない
+  const guardNames = only ? Array.from({ length: 3 }, (_, i) => (i === 0 ? 'なし' : i === only ? 'あり' : '')) : guard.names;
   return [
-    optionGroup('ピックガード', `${pre}Guard`, guardNames, ['body', 0.48], guardNames === guard.names ? guard.order : null),
-    swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),
+    ...(only === 0 ? [] : [
+      optionGroup('ピックガード', `${pre}Guard`, guardNames, ['body', 0.48], only ? null : guard.order),
+      swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),
+    ]),
     swatchGroup('パーツの色', `${pre}Metal`, METALS.map((m) => m[0]), METALS.map((m) => m[1])),
     ...(pre === 'gt' && allowed('gtArm') ? [optionGroup('ブリッジ', 'gtArm', bridgeNames(parts.gtShape), bridgeFocus, FaceParts.BRIDGES[parts.gtShape])] : []),
     el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: '仕上げ・装備' }), el('div', { class: 'isim-toggles' }, ...toggles)),

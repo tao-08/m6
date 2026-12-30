@@ -616,15 +616,15 @@ function instrumentGroups() {
   const maple = FaceParts.NECK_WOODS[0];
   const necks = neckChoices(FaceParts, edit.parts[`${pre}Wood`], maple, false, edit.parts[`${pre}Color`]);
   const heads = headChoices(FaceParts, edit.parts, pre, necks.list[edit.parts[`${pre}Wood`]] || maple);
-  const fullGuard = pre === 'ba' && FaceParts.FULL_GUARD.includes(edit.parts.baShape); // 「なし」と「あり」だけ
+  const only = FaceParts.GUARD_ONLY[pre][edit.parts[`${pre}Shape`]]; // 大小を選べない形の「あり」の番号。0 は付けられないので欄を出さない
   return [tabs, thumbs(`${pre}Shape`, 'シェイプ', `thing:${pre}`), swatch(`${pre}Color`, '色'), {
     type: 'fine',
     groups: [
       { type: 'thumbs', key: `${pre}Grain`, title: '木目', frame: `thing:${pre}`, close: true, only: GRAIN_ORDER, names: GRAIN_ORDER.map((i) => GRAIN_NAMES[i]) },
       edit.parts[`${pre}Grain`] && { type: 'thumbs', key: `${pre}GrainDepth`, title: '木目の濃さ', frame: `thing:${pre}`, close: true, only: [0, 1, 2], names: GRAIN_DEPTH_NAMES },
       ...(edit.parts[`${pre}Grain`] ? [toggle('GrainBody', 'ボディの木目'), toggle('GrainHead', 'ヘッドの木目')] : []),
-      { type: 'thumbs', key: `${pre}Guard`, title: 'ピックガード', frame: `thing:${pre}`, close: true, ...(fullGuard ? { only: [0, 2], names: ['なし', 'あり'] } : {}) },
-      { ...colors(`${pre}GuardColor`, 'ピックガードの色', PICKGUARD_COLORS), names: PICKGUARD_NAMES, order: PICKGUARD_ORDER, close: true },
+      only !== 0 && { type: 'thumbs', key: `${pre}Guard`, title: 'ピックガード', frame: `thing:${pre}`, close: true, ...(only ? { only: [0, only], names: ['なし', 'あり'] } : {}) },
+      only !== 0 && { ...colors(`${pre}GuardColor`, 'ピックガードの色', PICKGUARD_COLORS), names: PICKGUARD_NAMES, order: PICKGUARD_ORDER, close: true },
       { ...colors(`${pre}Neck`, '指板', NECK_SWATCHES), names: NECK_NAMES, order: NECK_ORDER },
       { type: 'thumbs', key: `${pre}Inlay`, title: 'インレイ', frame: `thing:${pre}`, names: INLAY_NAMES, only: INLAY_NAMES.map((_, i) => i) },
       edit.parts[`${pre}Inlay`] && { ...colors(`${pre}InlayColor`, 'インレイの色', INLAY_SWATCHES), names: INLAY_COLOR_NAMES },

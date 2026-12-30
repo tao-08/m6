@@ -35,8 +35,8 @@ const FACE_INLAY_BLACK_GT = 0;
 // f字孔を付け外しできる形と、もとからf字孔のある形（parts に項目が無いときの初期値）。assets/face_parts.js と同じにする（tests/face.php が確かめる）
 const FACE_F_HOLES = ['gtShape' => [0, 1, 2, 5, 9, 12], 'baShape' => [0, 1]];
 const FACE_F_HOLE_GT = [5, 12];
-// ピックガードが「なし」と「あり」だけの baShape。小（1）と斜め（3）は「あり」（2）にそろえる。assets/face_parts.js と同じにする（tests/face.php が確かめる）
-const FACE_FULL_GUARD = [0, 1];
+// ピックガードの大小を選べない形。値は「あり」の番号（0 は付けられない）。assets/face_parts.js の GUARD_ONLY と同じ
+const FACE_GUARD_ONLY = ['gt' => [8 => 2, 10 => 2, 12 => 1, 13 => 0], 'ba' => [0 => 2, 1 => 2, 6 => 0]];
 const FACE_NATURAL_GRAIN = 2; // gtGrain・baGrain の「ナチュラル」
 const FACE_PICKUP_GT = [0, 1, 2, 3, 6, 7, 8, 9, 11, 13]; // ピックアップを選べる gtShape。assets/face_parts.js の PICKUP_SHAPES と同じ
 const FACE_PICKUP_BA = [0, 1, 2, 6, 7]; // ピックアップを選べる baShape。face_parts.js の PICKUP_SHAPES_BA と同じ
@@ -123,8 +123,10 @@ function face_parts_clean(mixed $in, bool $stored = false): ?array
             $out["{$pre}Grain"] = FACE_NATURAL_GRAIN;
         }
     }
-    if (in_array($out['baShape'], FACE_FULL_GUARD, true) && $out['baGuard'] !== 0) {
-        $out['baGuard'] = 2;
+    foreach (['gt', 'ba'] as $pre) {
+        if ($out["{$pre}Guard"] !== 0) {
+            $out["{$pre}Guard"] = FACE_GUARD_ONLY[$pre][$out["{$pre}Shape"]] ?? $out["{$pre}Guard"];
+        }
     }
     if (!array_key_exists('gtBindHead', $in)) {
         $out['gtBindHead'] = in_array($out['gtShape'], FACE_BIND_HEAD_GT, true) ? 1 : 0;

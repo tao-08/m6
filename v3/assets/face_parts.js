@@ -114,8 +114,8 @@
   // baPuColor（選んだピックアップの色）: gtPuColor と同じ番号。3 と 6 は使わない
   const PICKUP_SHAPES_BA = [0, 1, 2, 6, 7];
   const F_HOLES = { gtShape: [0, 1, 2, 5, 9, 12], baShape: [0, 1] };
-  // ピックガードが「なし」と「あり」だけの baShape。小（1）と斜め（3）は「あり」（2）にそろえる。lib/face.php の FACE_FULL_GUARD と同じ
-  const FULL_GUARD = [0, 1];
+  // ピックガードの大小を選べない形。値は「あり」の番号（0 は付けられない）。ほかの番号は「あり」にそろえる。lib/face.php の FACE_GUARD_ONLY と同じ
+  const GUARD_ONLY = { gt: { 8: 2, 10: 2, 12: 1, 13: 0 }, ba: { 0: 2, 1: 2, 6: 0 } };
   // まだ描き直していない形と、やめたピックガード（3 = 斜め）。選べず、保存もできない（描き直したら、ここから外す）。lib/face.php の FACE_HIDDEN と同じ
   const BIND_HEAD_CREAM = [2, 5, 6, 7, 8, 11]; // 前に保存したヘッドだけのバインディングがクリームの gtShape。ほかは白
   const HIDDEN_SHAPES = { gtShape: [4], baShape: [3, 4, 5], gtGuard: [3], baGuard: [3] };
@@ -209,7 +209,7 @@
     // その形に付かないブリッジは、揺れるものなら形に合うアームへ、ほかは標準の固定の駒へ
     if (!BRIDGES[out.gtShape].includes(out.gtArm)) out.gtArm = out.gtArm ? armBridge(out.gtShape) : 0;
     if (out.baShape === VIOLIN) out.baLine = 0;
-    if (FULL_GUARD.includes(out.baShape) && out.baGuard) out.baGuard = 2;
+    for (const pre of ['gt', 'ba']) if (out[`${pre}Guard`]) out[`${pre}Guard`] = GUARD_ONLY[pre][out[`${pre}Shape`]] ?? out[`${pre}Guard`];
     if (!dyeable(out)) out.dye = 0;
     if (!out.glasses) out.lens = 0;
     if (out.glasses === RIMLESS && out.glassesColor === CLEAR) out.glassesColor = SILVER;
@@ -522,7 +522,7 @@
     return normalize(p);
   }
 
-  const FaceParts = { hasPickupRing, FIXED_RING_SHAPES, DRESSES, RIMLESS, SILVER, CLEAR, HAT_DEFAULTS, dyeable, SHORT_FRONTS, SHORT_BACKS, HAIR_STYLES, FIELDS, COLORS, INSTRUMENT_COLORS, NECK_WOODS, NECK_COLORS, BOARD_COLORS, HEAD_WOODS, WOOD_GRAINS, GRAIN_DEPTHS, SHAPE_DEFAULTS, BRIDGES, hasArm, armBridge, HIDDEN_SHAPES, BIND_COLORS, bindOf, F_HOLES, PICKUP_SHAPES, PICKUP_SHAPES_BA, FULL_GUARD, ACOUSTIC, VIOLIN, MOODS, FACE_BOX, counts: {
+  const FaceParts = { hasPickupRing, FIXED_RING_SHAPES, DRESSES, RIMLESS, SILVER, CLEAR, HAT_DEFAULTS, dyeable, SHORT_FRONTS, SHORT_BACKS, HAIR_STYLES, FIELDS, COLORS, INSTRUMENT_COLORS, NECK_WOODS, NECK_COLORS, BOARD_COLORS, HEAD_WOODS, WOOD_GRAINS, GRAIN_DEPTHS, SHAPE_DEFAULTS, BRIDGES, hasArm, armBridge, HIDDEN_SHAPES, BIND_COLORS, bindOf, F_HOLES, PICKUP_SHAPES, PICKUP_SHAPES_BA, GUARD_ONLY, ACOUSTIC, VIOLIN, MOODS, FACE_BOX, counts: {
     skin: SKINS.length, brow: BROW_DRAW.length, eye: EYE_DRAW.length, nose: NOSE_DRAW.length, mouth: MOUTH_DRAW.length,
   }, mix, normalize, render, random };
 
