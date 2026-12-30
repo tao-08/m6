@@ -38,6 +38,50 @@ export const STANDARD_BRIDGES = {
   7: [0, 15, 10, 2], 8: [0, 2], 9: [9, 11, 2, 3], 11: [0, 6, 12, 1], 12: [1, 8, 0], 13: [2, 0, 3], 14: [7, 0, 5], 15: [2, 0, 3],
   16: [0, 12], 17: [0, 12], 18: [0], 19: [0], 20: [0], 21: [6, 0], 22: [6, 0], 23: [1, 8, 0], 24: [1, 8, 0],
 };
+/*
+ * 編集画面の部品の欄に最初から並べる番号（標準のほかに4つ。標準と同じ物は飛ばすので、その分は5つ目から）。残りは「さらに表示」で選ぶ。並びは、そのモデルでよく使われる順。
+ * 書いていない欄は、番号の並びの先頭から。付けられない番号は飛ばして、残りから足す（featured）
+ */
+const FEATURED = {
+  gt: [
+    [[0], { Peg: [1, 2, 5, 6, 3], PegButton: [1, 3, 6, 2, 7], Knob: [10, 9, 6, 8], Nut: [2, 1, 3, 6] }],
+    [[13, 15], { Peg: [1, 2, 5, 6, 3], PegButton: [1, 3, 6, 2, 7], Knob: [2, 10, 9, 6, 8], Nut: [2, 1, 3, 6] }],
+    [[1], { Peg: [1, 2, 5, 6, 3], PegButton: [1, 3, 6, 2, 7], Knob: [9, 2, 13, 8], Nut: [2, 1, 3, 4] }],
+    [[3, 14], { Peg: [1, 2, 5, 7], PegButton: [1, 3, 6, 2, 7], Knob: [3, 2, 8, 9, 10], Nut: [2, 1, 3, 4] }],
+    [[2, 5, 6, 7, 8], { Peg: [1, 3, 5, 2, 8], PegButton: [2, 3, 1, 7, 4], Knob: [5, 4, 6, 7, 3], Nut: [2, 1, 3, 4] }],
+    [[21, 22], { Peg: [1, 3, 5, 2, 8], PegButton: [2, 3, 1, 7, 4], Knob: [4, 6, 7, 3], Nut: [2, 1, 3, 4] }],
+    [[9], { Peg: [4, 5, 6, 3, 2], PegButton: [3, 1, 7, 6, 5], Knob: [7, 14, 6, 4, 9], Nut: [2, 3, 1, 5] }],
+    [[11], { Peg: [3, 5, 2, 1], PegButton: [3, 2, 1, 6, 7], Knob: [9, 10, 5, 6], Nut: [2, 1, 3, 4] }],
+    [[12, 23, 24], { Peg: [3, 7, 1, 5, 2], PegButton: [4, 3, 2, 1, 6], Knob: [9, 10, 11, 5], Nut: [2, 1, 4, 5] }],
+    [[16, 17, 18, 19], { Peg: [1, 2, 3, 5], PegButton: [1, 2, 3, 4, 7], Knob: [5, 3, 6, 9], Nut: [2, 1, 3, 4] }],
+    [[10], { Peg: [7, 3, 1, 2], PegButton: [3, 2, 1, 7, 4] }],
+    [[20], { Knob: [9, 10, 6, 2] }],
+  ],
+  ba: [
+    [[0, 1, 8, 9], { Knob: [9, 10, 8, 6], Bridge: [2, 3, 1, 4] }],
+    [[2, 6, 7, 10, 11], { Knob: [9, 10, 8, 6], Bridge: [2, 3, 1, 4] }],
+    [[12, 13], { Knob: [5, 3, 6, 9] }],
+  ],
+};
+/** 標準と見た目が同じ番号 { 形: { 部品: 番号 } }。最初の枠を無駄にしないよう「さらに表示」に回す。部品の標準を変えたら tests/instrument_parts.test.mjs が知らせる */
+export const SAME_AS_STANDARD = {
+  gt: {
+    0: { Peg: 1, PegButton: 1 }, 1: { Peg: 1, PegButton: 1 }, 2: { Peg: 1, PegButton: 2 }, 3: { PegButton: 1 }, 5: { Peg: 1, PegButton: 2 }, 6: { Peg: 1, PegButton: 2, Knob: 5 }, 7: { Peg: 1, PegButton: 2, Knob: 5 },
+    8: { PegButton: 1 }, 9: { Peg: 4, PegButton: 3, Knob: 7 }, 10: { PegButton: 1 }, 11: { PegButton: 2 }, 12: { Peg: 3, PegButton: 3 }, 13: { PegButton: 5, Knob: 9 }, 14: { PegButton: 1, Knob: 8 }, 15: { PegButton: 3 },
+    16: { PegButton: 5 }, 17: { PegButton: 5 }, 18: { PegButton: 5 }, 19: { PegButton: 1 }, 21: { PegButton: 1 }, 22: { PegButton: 1 }, 23: { PegButton: 4 }, 24: { Peg: 3, PegButton: 3 },
+  },
+  ba: {},
+};
+export const FEATURED_MAX = 5;
+/** 欄に最初から並べる番号。name = 部品の名前、all = 付けられる番号（並び順）、chosen = 選んでいる番号。全部で6つまでなら、すべて返す */
+export function featured(pre, shape, name, all, chosen) {
+  if (all.length <= FEATURED_MAX + 1) return all;
+  const first = name === 'Arm' ? STANDARD_BRIDGES[shape] : [0, ...(FEATURED[pre].find(([shapes]) => shapes.includes(shape))?.[1][name] || [])];
+  const same = SAME_AS_STANDARD[pre][shape]?.[name];
+  const list = [...new Set([...first, ...all])].filter((i) => all.includes(i) && i !== same).slice(0, FEATURED_MAX);
+  if (!list.includes(chosen)) list[FEATURED_MAX - 1] = chosen; // ほかから選んだ物は、最後の枠に出す
+  return list;
+}
 /* 付け替えられる部品の名前と見本。番号は face_parts.js の Peg・PegButton・PegColor・Knob・KnobColor・Tip・Fit。見本の先頭（標準）は、その楽器の色を画面の側で足す */
 export const PEG_NAMES = {
   gt: ['標準', 'クルーソン', '密閉', 'グローバー', 'PRS', 'ロック式', 'ロック式オープンギア', 'オープンバック', 'ギアレス'],

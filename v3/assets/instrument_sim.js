@@ -21,7 +21,7 @@ import {
   INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
   METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
   BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES, SHAPE_FAMILIES, familyOf, stringPairOf, versionsOf,
-  instrumentColorSwatches, instrumentColorOrder, STANDARD_BRIDGES,
+  instrumentColorSwatches, instrumentColorOrder, STANDARD_BRIDGES, featured,
   PEG_NAMES, PEG_BUTTON_NAMES, PEG_COLOR_NAMES, PEG_COLOR_SWATCHES, KNOB_NAMES, KNOB_ORDER, KNOB_COLOR_NAMES, KNOB_COLOR_SWATCHES, TIP_NAMES, TIP_SWATCHES, BASS_BRIDGE_NAMES, PIN_NAMES, NUT_NAMES, NECK_PLATE_NAMES, SCREW_COLOR_NAMES, SCREW_SWATCHES,
 } from './face_instrument_meta.js';
 
@@ -981,6 +981,7 @@ function thumbGroup(title, key, names, imgOf, order = null, current = parts[key]
     buttons.push(el('button', {
       type: 'button',
       class: standardClass('isim-thumb', i === standard),
+      'data-pick': i,
       'aria-label': `${title}: ${name}`,
       'aria-pressed': String(current === i),
       on: { click: () => pick(current === i ? same : i) }, // まとめた形は、選んでいるモデルのまま
@@ -988,6 +989,36 @@ function thumbGroup(title, key, names, imgOf, order = null, current = parts[key]
   }
   return el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: title }), el('div', { class: 'isim-thumbs' }, ...buttons));
 }
+/* ----- さらに表示 ----- */
+const moreSheet = document.getElementById('isim-more-sheet');
+/**
+ * 部品の欄を、よく使う5つと「さらに表示」の6枠にする。6つまでの欄と、見本の欄でないものはそのまま。組み立ての画面では使わない。
+ * build = 欄を作る関数（モーダルに出すときにも呼ぶ）、name = 部品の名前（face_instrument_meta.js の featured）
+ */
+function brief(build, name) {
+  const [group] = build();
+  const thumbs = [...(group?.querySelectorAll('.isim-thumb') || [])];
+  const all = thumbs.map((thumb) => Number(thumb.dataset.pick));
+  const chosen = Number(thumbs.find((thumb) => thumb.getAttribute('aria-pressed') === 'true')?.dataset.pick ?? all[0]);
+  if (thumbs.length) group.classList.add('isim-brief');
+  const shown = thumbs.length ? featured(instrument, parts[`${instrument}Shape`], name, all, chosen) : all;
+  if (shown.length === all.length) return group ? [group] : [];
+  const more = el('button', { type: 'button', class: 'isim-thumb isim-more', 'aria-haspopup': 'dialog', on: { click: () => openMore(group, build) } },
+    el('span', { class: 'icon', 'aria-hidden': 'true', text: 'more_horiz' }), el('span', { text: 'さらに表示' }));
+  group.querySelector('.isim-thumbs').replaceChildren(...shown.map((i) => thumbs[all.indexOf(i)]), more);
+  return [group];
+}
+function openMore(group, build) {
+  moreSheet.querySelector('.modal__title').textContent = group.querySelector('.isim-group__title').textContent;
+  const full = build()[0];
+  full.querySelector('.isim-group__title').remove(); // 見出しはモーダルの題と同じ
+  moreSheet.querySelector('[data-more]').replaceChildren(full);
+  openSheet(moreSheet);
+}
+// 選んだら閉じる（選ぶ処理は見本のボタンが先に済ませる）
+moreSheet.addEventListener('click', (e) => { if (e.target.closest('.isim-thumb')) moreSheet.close(); });
+moreSheet.addEventListener('close', () => moreSheet.querySelector('[data-more]').replaceChildren());
+
 /* ----- ピックアップ ----- */
 const PICKUP_NAMES = ['標準', 'なし', 'シングル', 'ハム', 'P90', 'フィルタートロン', 'シングルサイズハム'];
 const PICKUP_TONE_NAMES = ['標準', '金属カバー', '黒', 'ゼブラ', '白', 'クリーム', '虹色'];
@@ -1025,6 +1056,9 @@ function pickupGroups() {
   if ([parts.gtPuF, parts.gtPuC, parts.gtPuR].some((v) => v > 1)) groups.push(optionGroup('ピックアップの色', 'gtPuColor', PICKUP_TONE_NAMES, ['pickups', 0.12, shown]));
   return [...groups, ...base];
 }
+
+/** 編集画面のピックアップのタブ */
+const pickupBrief = () => pickupGroups().flatMap((_, n) => brief(() => [pickupGroups()[n]], 'Pickup'));
 
 /** 寄った見本で選ぶ欄。小さめに並べる。focus は選択肢の番号で変えるときは関数 */
 function optionGroup(title, key, names, focus, order = null, ...rest) {
@@ -1129,7 +1163,7 @@ function renderPanel() {
     ]);
     return;
   }
-  const groups = { shape: shapeSections, body: bodySections, neck: neckSections, parts: partSections, tail: tailSections, pickup: pickupGroups, sticker: () => [stickerGroup()] };
+  const groups = { shape: shapeSections, body: bodySections, neck: neckSections, parts: partSections, tail: tailBrief, pickup: pickupBrief, sticker: () => [stickerGroup()] };
   replacePanel(groups[section](pre));
 }
 const colorList = (key) => FaceParts.INSTRUMENT_COLORS.slice(0, FaceParts.FIELDS[key][1] + 1);
@@ -1275,6 +1309,14 @@ function tailSections() {
   ];
 }
 
+/** 編集画面のテールピースのタブ。標準とほかを1つの欄にまとめる */
+function tailBrief() {
+  const all = allowed('gtArm') ? FaceParts.BRIDGES[parts.gtShape] : [];
+  const order = [...new Set([...STANDARD_BRIDGES[parts.gtShape], ...all])].filter((i) => all.includes(i));
+  const bridge = () => (order.length ? [optionGroup('ブリッジ', 'gtArm', bridgeNames(parts.gtShape), bridgeFocus, order)] : []);
+  return [tailSections()[0], ...brief(bridge, 'Arm')];
+}
+
 /** プリセットのあり・なし（ジャズマスター）。見本は左右のツノが入る幅で写す */
 function variationGroup(presets) {
   if (!presets?.includes(parts.gtGuard)) return [];
@@ -1364,8 +1406,17 @@ function screwGroups(pre, part) {
 }
 
 function partSections(pre) {
-  return [...offGroups(Object.keys(OFF_NAMES), [], true), ...modelGroups(pre), ...guardGroups(pre), metalGroup(pre), ...pegGroups(pre), ...knobGroups(pre), ...tipGroups(pre), ...bassBridgeGroups(pre), ...nutGroups(pre), ...plateGroups(pre), ...pinGroups(pre),
-    ...toggleGroup(pre, EXTRAS.map(([name]) => name))];
+  return [
+    ...offGroups(Object.keys(OFF_NAMES), [], true), ...modelGroups(pre), ...guardGroups(pre), metalGroup(pre),
+    ...pegGroups(pre).flatMap((_, n) => brief(() => [pegGroups(pre)[n]], n ? 'PegButton' : 'Peg')),
+    ...knobGroups(pre).flatMap((_, n) => brief(() => [knobGroups(pre)[n]], 'Knob')),
+    ...tipGroups(pre),
+    ...brief(() => bassBridgeGroups(pre), 'Bridge'),
+    ...brief(() => nutGroups(pre), 'Nut'),
+    ...brief(() => plateGroups(pre), 'Plate'),
+    ...brief(() => pinGroups(pre), 'Pin'),
+    ...toggleGroup(pre, EXTRAS.map(([name]) => name)),
+  ];
 }
 
 /** 部品を付けない欄。付けないあいだは、その部品の色や形の欄（groups）を出さない。only = 外してあるときだけ出す */

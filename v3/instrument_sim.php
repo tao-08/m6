@@ -70,6 +70,9 @@ render_header('楽器シミュレーター', 'tools');
     </div>
 </div>
 
+<?= sheet_open('isim-more-sheet', 'さらに表示', true) ?>
+    <div data-more></div>
+<?= sheet_close() ?>
 <?php if ($favorites !== null): ?>
 <?= sheet_open('isim-fav-sheet', 'お気に入り', true) ?>
     <form method="post" action="api_instrument_favorite.php" class="isim-memo" id="isim-memo" data-autoform data-autoform-no-undo>
