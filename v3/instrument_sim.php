@@ -26,7 +26,7 @@ $title = $workshop ? '楽器工房' : '楽器シミュレーター';
 render_header($title, 'tools');
 ?>
 <link rel="stylesheet" href="<?= asset_url('assets/instrument_sim.css') ?>">
-<script type="importmap"><?= instrument_import_map(['instrument_build', 'instrument_real', 'instrument_knob', 'instrument_cut', 'instrument_surface', 'instrument_stickers', 'instrument_play', 'instrument_sound', 'instrument_voice', 'instrument_amp', 'instrument_stage', 'instrument_making', 'instrument_steps', 'instrument_effects',
+<script type="importmap"><?= instrument_import_map(['instrument_build', 'instrument_real', 'instrument_knob', 'instrument_cut', 'instrument_surface', 'instrument_stickers', 'instrument_play', 'instrument_circuit', 'instrument_sound', 'instrument_voice', 'instrument_amp', 'instrument_stage', 'instrument_xray', 'instrument_making', 'instrument_steps', 'instrument_effects',
     ...array_map(static fn (string $path): string => basename($path, '.js'), glob(__DIR__ . '/assets/instrument_fx_*.js'))]) ?></script>
 
 <nav class="crumbs"><a href="tools?tab=game&amp;sub=instrument">ツール</a> / <?= h($title) ?></nav>
@@ -50,6 +50,7 @@ render_header($title, 'tools');
         <div class="isim-stage__looks" data-looks>
             <button type="button" class="icon-btn is-active" data-look="gloss" aria-pressed="true" aria-label="光沢" title="光沢"><?= icon('flare') ?></button>
             <button type="button" class="icon-btn is-active" data-look="light" aria-pressed="true" aria-label="照明" title="照明"><?= icon('lightbulb') ?></button>
+            <button type="button" class="icon-btn" data-act="xray" aria-pressed="false" aria-label="中の配線" title="中の配線" hidden><?= icon('cable') ?></button>
             <button type="button" class="icon-btn isim-sound" data-act="sound" aria-pressed="true" aria-label="効果音" title="効果音"><?= icon('volume_up') ?></button>
         </div>
         <div class="isim-stage__tools">

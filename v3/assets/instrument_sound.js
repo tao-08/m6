@@ -10,19 +10,25 @@ import { bodyOf, FIVE_OF } from './guitar_shapes.js';
 import { realNeck } from './guitar_neck.js';
 import { pickupPlaces, pickupSlots, pickupSpot, bassPlaces, BASS_SLOTS } from './guitar_pickup.js';
 import { BOARD_KINDS, NECK_KIND, NECK_THICK, RICKS, GRETSCHES, ES_335, SPECIALS, LES_PAUL } from './guitar_rules.js';
-import { pitch } from './instrument_voice.js';
+import { mostTurns, pitch, PICKUPS, WIRES } from './instrument_voice.js';
 
 const { PI } = Math;
 /*
  * gtTone・baTone: 音だけに効く項目を、10進数の1桁ずつにまとめた番号（見た目は変わらない）。0 はどれも標準。
- * 1の位から Body（ボディの木）・Type（弦の種類）・Gauge（弦の太さ）
+ * 1の位から Body（ボディの木）・Type（弦の種類）・Gauge（弦の太さ）・Turns（ピックアップの巻き数）・Wire（巻き線の太さ）・Pot（トーンの可変抵抗器）・Curve（その効き方）
  */
-const TONES = ['Body', 'Type', 'Gauge'];
+const TONES = ['Body', 'Type', 'Gauge', 'Turns', 'Wire', 'Pot', 'Curve'];
 export const toneOf = (value, name) => Math.floor((value || 0) / 10 ** TONES.indexOf(name)) % 10;
 export const withTone = (value, name, pick) => (value || 0) + (pick - toneOf(value, name)) * 10 ** TONES.indexOf(name);
 const BODY_WOODS = [null, 'alder', 'ash', 'mahogany', 'basswood', 'maple', 'walnut', 'rosewood'];
 export const BODY_WOOD_NAMES = ['', 'アルダー', 'アッシュ', 'マホガニー', 'バスウッド', 'メイプル', 'ウォルナット', 'ローズウッド'];
 export const GAUGE_NAMES = ['標準', '細い', '太い'];
+export const TURNS = [1, 0.6, 0.75, 0.9, 1.1, 1.2, 1.5, 1.9]; // 元の巻き数を 1 とした割合
+export const TURNS_NAMES = TURNS.map((v) => (v === 1 ? '標準' : `${Math.round(v * 100)}%`));
+export const WIRE_NAMES = ['標準', ...WIRES.map((v) => `${v.toFixed(3)} mm`)];
+const POTS = [null, 250e3, 500e3, 1e6];
+export const POT_NAMES = ['標準', '250 kΩ', '500 kΩ', '1 MΩ'];
+export const CURVE_NAMES = ['Aカーブ', 'Bカーブ'];
 export const stringTypeNames = (p, pre) => (isAcoustic(p, pre) ? ['フォスファーブロンズ', '80/20ブロンズ'] : ['ニッケル', 'ピュアニッケル', 'ステンレス', 'フラットワウンド']);
 export const isAcoustic = (p, pre) => pre === 'gt' && p.gtShape === FaceParts.ACOUSTIC;
 
@@ -148,11 +154,26 @@ export function soundOf(parts, pre) {
   const frame = { ...woods, bass, scale: scale / 1000, hollow: (!bass && (HOLLOW[shape] || (p.gtFHole ? 'semi' : null))) || (bass && p.baFHole ? 'semi' : null), headless: Boolean(body.curves.headless), thick: acoustic ? 0.1 : (body.thickness || 0.049) * 920 / 1000, neckThick: NECK_THICK[pre][0] / 1000, neckWide: neck.neck.map((v) => v / u / 1000) };
   const step = bass ? (count === 5 ? 17.5 : 19) : 10.5;
   const pickups = pickupsOf(p, pre, body, body.bridge, mm);
+  const tone = (name) => toneOf(p[`${pre}Tone`], name), pot = bass || LOW_POTS.includes(shape) ? 250e3 : 500e3;
   return {
     pre, bass, acoustic, scale: scale / 1000, count, woods, frame, pickups, choices: choicesOf(pickups), start: bass ? Math.floor(choicesOf(pickups).length / 2) : choicesOf(pickups).length - 1, frets: neck.frets || 21,
-    active: bass && ACTIVE.includes(shape), pot: bass || LOW_POTS.includes(shape) ? 250e3 : 500e3,
+    active: bass && ACTIVE.includes(shape), pot,
+    wind: { turns: pickups.length ? TURNS[turnsOf(p[`${pre}Tone`], pickups).now] : 1, wire: WIRES[tone('Wire') - 1] }, tonePot: { value: POTS[tone('Pot')] || pot, curve: tone('Curve') ? 'B' : 'A' },
     strings: Array.from({ length: count }, (_, i) => ({ x: (i - (count - 1) / 2) * step, ...stringOf(p, pre, i, count, scale / 1000) })),
   };
+}
+/** 選んだ巻き数の番号。巻き枠に入らない量なら、入る中で最も多い番号。limit = その番号まで選べる */
+function turnsOf(value, pickups) {
+  const room = Math.min(...pickups.map((u) => mostTurns(u.kind, WIRES[toneOf(value, 'Wire') - 1])));
+  const fits = TURNS.map((v) => v <= room + 1e-9), chosen = toneOf(value, 'Turns');
+  return { fits, now: fits[chosen] ? chosen : TURNS.reduce((best, v, i) => (fits[i] && !(TURNS[best] <= room && TURNS[best] > v) ? i : best), 1) };
+}
+/** ピックアップと回路の選択肢。ピックアップが無ければ null。wire・pot = 標準の番号（wire はピックアップごとに違えば 0） */
+export function windingOf(parts, pre) {
+  const { acoustic, pickups, pot } = soundOf(parts, pre);
+  if (acoustic || !pickups.length) return null;
+  const own = [...new Set(pickups.map((u) => WIRES.indexOf(PICKUPS[u.kind].wire || WIRES[0]) + 1))];
+  return { ...turnsOf(parts[`${pre}Tone`], pickups), wire: own.length > 1 ? 0 : own[0], pot: POTS.indexOf(pot) };
 }
 /** 切り替えの位置。最初は、ギターがリア、ベースが2つとも（start）。[pickups の番号…] の並び（ネック側から）。2つなら3通り、3つなら5通り */
 function choicesOf(list) {
