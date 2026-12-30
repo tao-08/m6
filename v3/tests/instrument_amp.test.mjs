@@ -1,7 +1,7 @@
 /* 楽器の音のアンプ（回路の計算）。node v3/tests/instrument_amp.test.mjs */
 import assert from 'node:assert';
 
-const { AMPS, TUBES, Circuit, triode, pentode, toneStack, boxed, svtMiddle, createAmp, createProcessor } = await import('../assets/instrument_amp.js');
+const { AMPS, TUBES, Circuit, triode, pentode, toneStack, boxed, svtMiddle, svtDriver, gainStage, createAmp, createProcessor } = await import('../assets/instrument_amp.js');
 
 const RATE = 48000;
 const near = (a, b, rate, text) => assert.ok(Math.abs(a / b - 1) < rate, `${text}: ${a} と ${b}`);
@@ -65,8 +65,9 @@ console.log('  ok   アンプ: ゲインで歪みが増え、アンプごとに�
 /* 和音は混ぜてから歪むので、元に無い高さの音ができる */
 const chord = new Float32Array(RATE / 2), mixed = new Float32Array(RATE / 2);
 for (let i = 0; i < chord.length; i++) chord[i] = 0.15 * (Math.sin(2 * Math.PI * 300 * i / RATE) + Math.sin(2 * Math.PI * 400 * i / RATE));
-createProcessor('marshall', {}, RATE).process(chord, mixed);
-assert.ok(level(mixed, 100) > 0.05 * level(mixed, 300), '2つの音の差の高さが出ない');
+const apart = (kind) => { createProcessor(kind, {}, RATE).process(chord, mixed); return level(mixed, 100) / level(mixed, 300); };
+const [dirty, clean] = [apart('marshall'), apart('jc')];
+assert.ok(dirty > 0.01 && dirty > 10 * clean, `2つの音の差の高さが出ない ${dirty} ${clean}`);
 console.log('  ok   アンプ: 和音を歪ませると、実物と同じく差の音が出る');
 
 /* 出力段は大きい音で電源の電圧が下がる */
@@ -117,4 +118,15 @@ console.log('  ok   アンプ: 低い音が出すぎない');
   p.turn({ gain: 0.6, mid: 0.9 }); p.process(input, out);
   assert.ok(bend(out, 2, RATE / 4) < 60 * calm, `つまみで音が途切れる ${bend(out, 2, RATE / 4) / calm}`);
   console.log('  ok   アンプ: つまみを回しても音が途切れない');
+}
+
+/* 直結の真空管: 音が無いときの電圧が、回路図に書いてある値と合う */
+{
+  const { head, halves } = svtDriver(RATE);
+  near(head.x[2], 207, 0.1, 'SVT の1段目の板'); near(halves[0].c.x[2], 159, 0.1, 'SVT の 12BH7 の板'); near(halves[0].c.x[6], -47, 0.1, 'SVT の出力管のグリッド');
+  for (const [kind, volts] of [['marshall', 170], ['bassman', 180]]) {
+    const { circuit } = gainStage(RATE, { ...AMPS[kind].stages.at(-1), tone: AMPS[kind].tone });
+    near(circuit.x[2], volts, 0.12, `${kind} のフォロワのグリッド`);
+  }
+  console.log('  ok   アンプ: フォロワと SVT の出力管の手前の電圧が、図と合う');
 }
