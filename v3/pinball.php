@@ -1,9 +1,9 @@
 <?php
 /**
  * =====================================================================
- *  pinball.php — アビスダイバー（tools.php から入る深海のピンボール）
+ *  pinball.php — ミッドナイトパーク（tools.php から入る 3D のピンボール）
  * =====================================================================
- *  盤面とルールは assets/pinball_core.js、描画と操作は assets/pinball.js。ここでは枠とランキングを出す。
+ *  盤面は assets/pinball/layout.js、ルールと物理は game.js、3D は view.js、操作と記録は main.js。ここでは枠とランキングを出す。
  *  点数は api_pinball_score.php へ送る。名前は h() でエスケープする。
  * =====================================================================
  */
@@ -14,36 +14,47 @@ $user = require_login();
 
 $rankingData = solo_rankings(db(), 'pinball', (int)$user['user_id']);
 
-render_header('アビスダイバー', 'tools');
+// import の先にも ?v=更新時刻 を付ける。付けないと .htaccess の1年キャッシュで、直しても古いファイルが混ざる
+$imports = [];
+foreach (['pinball/layout', 'pinball/art', 'pinball/game', 'pinball/view', 'pinball/sound', 'toon/vendor/three.core', 'toon/vendor/three.module'] as $f) {
+    $imports["./assets/$f.js"] = './' . htmlspecialchars_decode(asset_url("assets/$f.js"), ENT_QUOTES);
+}
+
+render_header('ミッドナイトパーク', 'tools');
 ?>
 <link rel="stylesheet" href="<?= asset_url('assets/ranking.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/game_end.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/pinball.css') ?>">
-<h1 class="pinball-sr">アビスダイバー</h1>
+<script type="importmap"><?= json_encode(['imports' => $imports], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
+<h1 class="pinball-sr">ミッドナイトパーク</h1>
 <div class="pinball-layout">
     <div class="pinball-app" id="pinball-app">
-        <div class="pinball-hud">
+        <div class="pinball-board">
             <b class="pinball-score" data-score aria-label="点数">0</b>
-            <span class="pinball-mult" data-mult <?= tip_attr('得点の倍率') ?>>×1</span>
-            <span class="pinball-balls" data-balls <?= tip_attr('残りの球') ?>>●●●</span>
+            <span class="pinball-balls" data-ball <?= tip_attr('残りの球') ?>></span>
             <button type="button" class="icon-btn" data-act="mute" aria-label="音を消す" title="音を消す"><?= icon('volume_up') ?></button>
-            <button type="button" class="icon-btn" data-act="pause" aria-label="一時停止" title="一時停止 (Esc)" hidden><?= icon('pause') ?></button>
-            <div class="pinball-fuel" data-fuel role="meter" aria-label="燃料" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
-                <span aria-hidden="true">⛽</span><span class="pinball-fuel__track"><i data-fuel-bar></i></span>
-            </div>
-            <p class="pinball-mission" data-mission aria-live="polite"></p>
+            <button type="button" class="icon-btn" data-act="pause" aria-label="一時停止" title="一時停止 (Esc)" disabled><?= icon('pause') ?></button>
+            <p class="pinball-line" aria-live="polite"><b data-line></b><span data-sub></span></p>
+            <dl class="pinball-stats">
+                <div><dt>得点</dt><dd data-field>×1</dd></div>
+                <div><dt>ボーナス</dt><dd data-bonus>×1</dd></div>
+                <div><dt>JACKPOT</dt><dd data-jackpot></dd></div>
+            </dl>
+            <div class="pinball-power" data-power role="meter" aria-label="電力" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"></div>
         </div>
         <div class="pinball-stage" data-stage>
             <canvas role="img" aria-label="ピンボールの盤面"></canvas>
+            <div class="pinball-pops" data-pops aria-hidden="true"></div>
             <div class="pinball-overlay" data-overlay>
+                <p data-nogl hidden>この端末では3Dを表示できません</p>
                 <div data-over hidden>
-                    <p class="pinball-over__title">GAME OVER</p>
                     <p class="pinball-over__score" data-final></p>
+                    <p data-rank></p>
                     <p data-result></p>
                     <p class="pinball-over__err" data-error hidden></p>
                     <button type="button" class="btn" data-act="retry" hidden><?= icon('restart_alt') ?> 再送信</button>
                 </div>
-                <button type="button" class="btn btn--primary pinball-big" data-act="start"><span class="icon" aria-hidden="true">play_arrow</span> <span>開始</span></button>
+                <button type="button" class="btn btn--primary pinball-big" data-act="start"><?= icon('play_arrow') ?> <span data-start-text>開始</span></button>
             </div>
         </div>
     </div>
@@ -52,6 +63,5 @@ render_header('アビスダイバー', 'tools');
 </div>
 <script src="<?= asset_url('assets/ranking.js') ?>" defer></script>
 <script src="<?= asset_url('assets/game_end.js') ?>" defer></script>
-<script src="<?= asset_url('assets/pinball_core.js') ?>" defer></script>
-<script src="<?= asset_url('assets/pinball.js') ?>" defer></script>
+<script src="<?= asset_url('assets/pinball/main.js') ?>" type="module"></script>
 <?php render_footer();

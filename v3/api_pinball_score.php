@@ -1,7 +1,7 @@
 <?php
 /**
  * =====================================================================
- *  api_pinball_score.php — アビスダイバーの開始と、点数の記録（JSON を返す）
+ *  api_pinball_score.php — ミッドナイトパークの開始と、点数の記録（JSON を返す）
  * =====================================================================
  *  リクエスト（POST, JSON）:  {"action": "start"} → {"token": "…"}
  *                             {"action": "finish", "token": "…", "score": 12000}
@@ -33,7 +33,8 @@ $score = is_array($body) ? ($body['score'] ?? null) : null;
 if ($action !== 'finish' || !is_string($token) || !is_int($score)) {
     fail(400, '送信内容が正しくありません');
 }
-$seconds = pinball_take($_SESSION['pinball'], $token, time());
+$now = time();
+$seconds = pinball_take($_SESSION['pinball'], $token, $now);
 if ($seconds === null || !pinball_score_ok($score, $seconds)) {
     fail(400, 'この記録は保存できません');
 }
@@ -42,6 +43,7 @@ try {
     [$best, $monthBest] = solo_save_best($pdo, 'pinball', $userId, $score);
     $rankings = solo_rankings($pdo, 'pinball', $userId);
 } catch (PDOException $e) {
+    pinball_restore($_SESSION['pinball'], $token, $now - $seconds);
     fail(500, config('debug') ? $e->getMessage() : '記録を保存できませんでした');
 }
 api_ok(['best' => $best, 'month_best' => $monthBest] + $rankings);

@@ -1,40 +1,56 @@
 /* =====================================================================
- *  assets/pinball.css — アビスダイバー（pinball.php）だけの見た目
- *  盤面の canvas の大きさは JS（assets/pinball.js の resize）が画面に合わせて決める。
+ *  assets/pinball.css — ミッドナイトパーク（pinball.php）だけの見た目
+ *  盤面の大きさは JS（assets/pinball/main.js の resize）が画面に合わせて決める。
  * ===================================================================== */
-main.container:has(.pinball-app) { padding-top: 8px; }
+main.container:has(.pinball-app) { padding-top: 6px; }
 .pinball-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .pinball-layout { display: grid; gap: 16px; justify-items: center; }
 @media (min-width: 900px) {
-  .pinball-layout { grid-template-columns: minmax(0, 480px) minmax(260px, 320px); justify-content: center; align-items: start; gap: 32px; }
+  .pinball-layout { grid-template-columns: minmax(0, 640px) minmax(260px, 320px); justify-content: center; align-items: start; gap: 32px; }
 }
-.pinball-app { width: 100%; max-width: 480px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.pinball-app { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .pinball-app, .pinball-app * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 
-/* 点数の表示（海の中の計器） */
-.pinball-hud { width: 100%; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto auto 36px 36px;
-  grid-template-areas: 'score mult balls mute pause' 'fuel fuel mission mission mission'; align-items: center; column-gap: 8px; row-gap: 2px;
-  padding: 4px 10px; color: #dff6ff; background: #071033; border-radius: var(--r-md); }
-.pinball-hud .icon-btn { width: 36px; height: 36px; color: inherit; background: rgb(255 255 255 / .1); border-color: transparent; }
-.pinball-hud [data-act="mute"] { grid-area: mute; }
-.pinball-hud [data-act="pause"] { grid-area: pause; }
-.pinball-score { grid-area: score; font-size: var(--fs-2xl); font-weight: 900; font-variant-numeric: tabular-nums; }
-.pinball-mult { grid-area: mult; color: #ffe680; font-weight: 800; cursor: help; }
-.pinball-balls { grid-area: balls; color: #9fdcff; letter-spacing: 2px; cursor: help; }
-.pinball-fuel { grid-area: fuel; display: flex; align-items: center; gap: 4px; }
-.pinball-fuel__track { flex: 1; height: 10px; overflow: hidden; background: rgb(255 255 255 / .15); border-radius: var(--r-full); }
-.pinball-fuel__track i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff8a2a, #ffe680); }
-.pinball-fuel__track i.is-low { background: #ff5a4d; }
-.pinball-mission { margin: 0; grid-area: mission; min-width: 9em; min-height: 1.5em; font-size: var(--fs-sm); font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+/* 表示板（ピンボール台の電光掲示板。点の並びは上に重ねた網で出す） */
+.pinball-board { position: relative; width: 100%; max-width: 560px; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto 32px 32px;
+  align-items: center; gap: 0 8px; padding: 4px 10px 6px; overflow: hidden; color: #ffb347; background: #140a08; border-radius: var(--r-md); }
+.pinball-board::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle, transparent 55%, rgb(20 10 8 / .38) 60%) 0 0 / 3px 3px; }
+.pinball-board .icon-btn { z-index: 1; width: 32px; height: 32px; color: #ffd9a0; background: rgb(255 255 255 / .1); border-color: transparent; }
+.pinball-score { font-size: var(--fs-3xl); font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; text-shadow: 0 0 10px rgb(255 140 40 / .7); }
+.pinball-balls { letter-spacing: 1px; cursor: help; }
+.pinball-line { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0; min-height: 1.5em; white-space: nowrap; }
+.pinball-line b { font-size: var(--fs-xl); font-weight: 900; color: #ffe0a3; }
+.pinball-line span { overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-sm); font-weight: 700; }
+.pinball-stats { grid-column: 1 / -1; display: flex; gap: 14px; margin: 0; font-size: var(--fs-xs); font-weight: 800; }
+.pinball-stats div { display: flex; gap: 4px; }
+.pinball-stats div:last-child { margin-left: auto; }
+.pinball-stats dt { color: #b9793a; }
+.pinball-stats dd { margin: 0; font-variant-numeric: tabular-nums; }
+/* 電力。任務の間だけ明るい */
+.pinball-power { grid-column: 1 / -1; height: 6px; margin-top: 3px; border-radius: var(--r-full); opacity: .3;
+  background: linear-gradient(#8dff7a, #8dff7a) 0 0 / var(--power, 100%) 100% no-repeat rgb(255 255 255 / .14); }
+.pinball-power.is-on { opacity: 1; }
+.pinball-power.is-low { background-image: linear-gradient(#ff5a4d, #ff5a4d); }
 
-.pinball-stage { position: relative; touch-action: none; overflow: hidden; border-radius: var(--r-md); background: #05030f; }
-.pinball-stage canvas { display: block; }
+.pinball-stage { position: relative; touch-action: none; overflow: hidden; border-radius: var(--r-md); background: #080320; }
+.pinball-stage canvas { display: block; width: 100%; height: 100%; }
+.pinball-pops { position: absolute; inset: 0; pointer-events: none; }
+.pinball-pop { position: absolute; display: grid; justify-items: center; color: #fff3c4; font-size: var(--fs-md); font-weight: 900; line-height: 1.1; white-space: nowrap;
+  text-shadow: 0 0 4px #2a0838, 0 1px 3px #2a0838; animation: pinball-pop .9s var(--ease-out) forwards; }
+.pinball-pop.is-big { font-size: var(--fs-3xl); color: #ffd34d; animation-duration: 1.5s; }
+.pinball-pop small { font-size: var(--fs-xs); color: #ff9ac8; }
+@keyframes pinball-pop {
+  0% { opacity: 0; transform: translate(-50%, -20%) scale(.5); }
+  20% { opacity: 1; transform: translate(-50%, -60%) scale(1.15); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -190%) scale(1); }
+}
 .pinball-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 12px; padding: 12px; text-align: center; color: #fff; background: rgb(2 6 24 / .6); }
+  gap: 12px; padding: 12px; text-align: center; color: #fff; background: rgb(8 3 32 / .45); }
 .pinball-overlay[hidden] { display: none; }
-.pinball-overlay p { margin: 4px 0; }
-.pinball-over__title { font-size: var(--fs-xl); font-weight: 800; }
-.pinball-over__score { font-size: var(--fs-3xl); font-weight: 900; font-variant-numeric: tabular-nums; }
+.pinball-overlay p { margin: 4px 0; font-weight: 800; }
+.pinball-over__score { font-size: var(--fs-3xl); font-variant-numeric: tabular-nums; }
 .pinball-over__err { font-size: var(--fs-sm); color: #ffb4bd; }
 .pinball-big { min-height: 48px; padding-inline: 28px; font-size: var(--fs-lg); }
 
