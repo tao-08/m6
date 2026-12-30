@@ -50,7 +50,7 @@ export function headStud(t, x, y, z, r, turn) {
  * 4 オイルスリックは後から足したので、その上に部品ごとの1ビットで持つ（前に保存した番号の意味を変えない）
  */
 export const SCREW_PARTS = ['neck', 'peg', 'pickup', 'guard', 'bridge', 'pin'];
-const HELD = { bolt: 'neck', lid: 'guard', jack: 'guard', switch: 'guard' }; // ピックガードと同じ工程で留める部品
+const HELD = { bolt: 'neck', screw: 'guard', lid: 'guard', jack: 'guard', switch: 'guard' }; // ピックガードと同じ工程で留める部品
 const OIL_BITS = SCREW_PARTS.length * 2;
 export const screwColorOf = (value, part) => { const i = SCREW_PARTS.indexOf(part); return (value >> (OIL_BITS + i)) & 1 ? 4 : (value >> (i * 2)) & 3; };
 export const withScrewColor = (value, part, color) => { const i = SCREW_PARTS.indexOf(part); const oil = 1 << (OIL_BITS + i); return (value & ~(3 << (i * 2)) & ~oil) | (color === 4 ? oil : color << (i * 2)); };
