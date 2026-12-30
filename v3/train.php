@@ -3,7 +3,7 @@
  * =====================================================================
  *  train.php — 電車の運転ゲーム（tools.php から入る）
  * =====================================================================
- *  中央線快速の新宿 → 四ツ谷を運転して、時刻どおりに停止位置へ止める。
+ *  路線を選んで運転し、時刻どおりに停止位置へ止める。今は中央線快速の新宿 → 御茶ノ水（四ツ谷に停車）。
  *  走りと点数は assets/train.js、眺めの描画は assets/train_view3d.js（描けない端末は train_view.js）。ここでは枠だけを出す。
  *  記録は残さない（POST を受けない・DB を使わない）。
  * =====================================================================
@@ -54,8 +54,8 @@ render_header('電車シミュレーター', 'tools');
         <div class="train-pops" data-pops aria-live="polite"></div>
         <button type="button" class="train-zoom" data-act="big" aria-label="大画面" title="大画面">⛶</button>
         <div class="train-start" data-start>
-            <p data-route></p>
-            <div class="train-weather" role="group" aria-label="天気と時間">
+            <div class="train-lines" data-lines role="group" aria-label="路線"></div>
+            <div class="train-weather" hidden role="group" aria-label="天気と時間">
                 <button type="button" class="is-on" data-weather="day" aria-label="昼">☀️</button>
                 <button type="button" data-weather="dusk" aria-label="夕方">🌇</button>
                 <button type="button" data-weather="night" aria-label="夜">🌙</button>
@@ -79,11 +79,14 @@ render_header('電車シミュレーター', 'tools');
     <div class="solo-result" data-result role="status" hidden>
         <p class="solo-result__score" data-score></p>
         <dl class="train-detail" data-detail></dl>
+        <button type="button" class="btn solo-big" data-act="resume" hidden></button>
         <button type="button" class="btn btn--primary solo-big" data-act="again"><?= icon('restart_alt') ?> もう一度</button>
+        <p class="train-credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></p>
     </div>
 </div>
 <script src="<?= asset_url('assets/game_end.js') ?>" defer></script>
 <script src="<?= asset_url('assets/train_view.js') ?>" defer></script>
+<script src="<?= asset_url('assets/train_view3d_east.js') ?>" defer></script>
 <script src="<?= asset_url('assets/train_view3d.js') ?>" defer></script>
 <script src="<?= asset_url('assets/train.js') ?>" defer></script>
 <?php render_footer();
