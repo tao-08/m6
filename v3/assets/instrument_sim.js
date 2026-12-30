@@ -117,7 +117,7 @@ function initThree() {
 const xrayBtn = root.querySelector('[data-act="xray"]');
 let seeing = false; // 胴やピックガードを透かして、中の配線を見る
 const seesInside = () => seeing && !xrayBtn.hidden;
-const player = createPlayer({ voice: root.dataset.voice, onFlow: (flow) => {
+const player = createPlayer({ voice: root.dataset.voice, amps: root.dataset.amps, onFlow: (flow) => {
   const kept = built.get(instrument);
   if (!kept?.glow || kept.obj !== currentObj) return;
   kept.glow(flow);
