@@ -24,7 +24,7 @@ $stickers = instrument_sticker_list(db(), (int)current_user()['user_id'], is_adm
 render_header('楽器シミュレーター', 'tools');
 ?>
 <link rel="stylesheet" href="<?= asset_url('assets/instrument_sim.css') ?>">
-<script type="importmap"><?= instrument_import_map(['instrument_build', 'instrument_real', 'instrument_knob', 'instrument_cut', 'instrument_surface', 'instrument_stickers', 'instrument_stage', 'instrument_making', 'instrument_steps', 'instrument_effects',
+<script type="importmap"><?= instrument_import_map(['instrument_build', 'instrument_real', 'instrument_oil', 'instrument_knob', 'instrument_cut', 'instrument_surface', 'instrument_stickers', 'instrument_stage', 'instrument_making', 'instrument_steps', 'instrument_effects',
     ...array_map(static fn (string $path): string => basename($path, '.js'), glob(__DIR__ . '/assets/instrument_fx_*.js'))]) ?></script>
 
 <nav class="crumbs"><a href="tools?tab=game&amp;sub=instrument">ツール</a> / 楽器シミュレーター</nav>

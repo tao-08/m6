@@ -1,6 +1,6 @@
 /* 楽器の3D: ネジと、金具を描く道具。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
-import { METALS } from './guitar_paint.js';
+import { METALS, OIL } from './guitar_paint.js';
 import { darker, box, V, cylinder, PI } from './face_shapes.js';
 import { roundPlate, circle, flatMesh } from './guitar_geometry.js';
 
@@ -46,15 +46,17 @@ export function headStud(t, x, y, z, r, turn) {
 }
 /*
  * ----- 部品を留めるネジの色 -----
- * ScrewColor は、部品ごとの色（0 パーツと同じ, 1 銀, 2 金, 3 黒）を4進数の1桁ずつにまとめた番号。桁の順は SCREW_PARTS
+ * ScrewColor は、部品ごとの色（0 パーツと同じ, 1 銀, 2 金, 3 黒）を4進数の1桁ずつにまとめた番号。桁の順は SCREW_PARTS。
+ * 4 オイルスリックは後から足したので、その上に部品ごとの1ビットで持つ（前に保存した番号の意味を変えない）
  */
 export const SCREW_PARTS = ['neck', 'peg', 'pickup', 'guard', 'bridge', 'pin'];
 const HELD = { bolt: 'neck', lid: 'guard', jack: 'guard', switch: 'guard' }; // ピックガードと同じ工程で留める部品
-export const screwColorOf = (value, part) => (value >> (SCREW_PARTS.indexOf(part) * 2)) & 3;
-export const withScrewColor = (value, part, color) => { const at = SCREW_PARTS.indexOf(part) * 2; return (value & ~(3 << at)) | (color << at); };
+const OIL_BITS = SCREW_PARTS.length * 2;
+export const screwColorOf = (value, part) => { const i = SCREW_PARTS.indexOf(part); return (value >> (OIL_BITS + i)) & 1 ? 4 : (value >> (i * 2)) & 3; };
+export const withScrewColor = (value, part, color) => { const i = SCREW_PARTS.indexOf(part); const oil = 1 << (OIL_BITS + i); return (value & ~(3 << (i * 2)) & ~oil) | (color === 4 ? oil : color << (i * 2)); };
 /** builder に選んだ色を持たせる。used には、ネジを描いた部品の名前が入る */
 export function paintScrews(b, value) {
-  b.screws = { hex: Object.fromEntries(SCREW_PARTS.map((part) => [part, [null, ...METALS][screwColorOf(value, part)]])), used: new Set() };
+  b.screws = { hex: Object.fromEntries(SCREW_PARTS.map((part) => [part, [null, ...METALS.slice(0, 3), OIL][screwColorOf(value, part)]])), used: new Set() };
 }
 /** 今の部品を留めるネジの色。選んでいなければ hex のまま */
 export function fastener(b, hex) {

@@ -1,7 +1,7 @@
 /* 楽器の3D: 選べるペグ・ノブ・スイッチの先・ベースのブリッジ・ナット。番号は face_parts.js の Peg・PegButton・PegColor・Knob・KnobColor・Tip・Fit。0 はどれも形ごとの標準 */
 import * as THREE from './toon/vendor/three.module.js';
 import { FaceParts, PI } from './face_shapes.js';
-import { METALS } from './guitar_paint.js';
+import { METALS, OIL } from './guitar_paint.js';
 import { BOLT_ON, MM } from './guitar_rules.js';
 import { tunerRoom } from './instrument_hardware.js';
 import { clearKnob, cutKnob, knurledKnob, printedKnob, flutedKnob, rimmedKnob, chickenKnob, woodKnob } from './guitar_knob.js';
@@ -17,7 +17,7 @@ const PEG_BUTTONS = {
   gt: [null, 'oval', 'keystone', 'wing', 'imperial', 'facet', 'flare', 'bean'],
   ba: [null, 'clover', 'bow', 'yKey', 'lollipop'],
 };
-const PEG_COLORS = [null, { metal: true }, { hex: '#f1eee4' }, { hex: '#e6dcaa' }, { hex: '#17171a' }, { hex: '#a4551a' }, { hex: '#2b1a14' }, { hex: METALS[0], finish: 'metal' }, { hex: METALS[1], finish: 'metal' }];
+const PEG_COLORS = [null, { metal: true }, { hex: '#f1eee4' }, { hex: '#e6dcaa' }, { hex: '#17171a' }, { hex: '#a4551a' }, { hex: '#2b1a14' }, { hex: METALS[0], finish: 'metal' }, { hex: METALS[1], finish: 'metal' }, { hex: OIL }];
 const ROOM_MIN = 0.75; // これより縮めないと入らない糸巻きは付けられない（TRBX の小さいヘッドに大きい板の形など）
 /** そのヘッドに付けられるペグの番号 */
 export const pegsFor = (pre, head) => PEGS[pre].flatMap((pick, i) => (!pick || tunerRoom(pick.kind, { ...head, pegs: head.pegs.map(([x, y]) => [x, y * (head.headScaleY || 1)]) }) >= ROOM_MIN ? [i] : []));
@@ -67,8 +67,8 @@ export const plateOf = (p, pre, c) => { const pick = fitOf(p[`${pre}Fit`], 'Plat
 
 /* ----- 色 ----- */
 // 樹脂のノブで見せる色が金具の色と違うものは resin に書く
-export const KNOB_COLORS = [null, { hex: '#141212' }, { hex: '#f2f0e8' }, { hex: '#eedfb6' }, { hex: METALS[1], resin: '#dba94a' }, { hex: METALS[0] }, { hex: '#b8641c' }, { hex: '#a8171d' }, { hex: '#4a2618' }, { hex: '#2f5fae' }, { hex: '#c9e0cd' }];
-const TIP_COLORS = { 2: { hex: '#141216' }, 3: { hex: '#f4f2ee' }, 4: { hex: '#eedfb6' }, 5: { hex: '#b8641c' }, 6: { hex: '#a8171d' }, 7: { hex: METALS[0], finish: 'metal' }, 8: { hex: METALS[1], finish: 'metal' } };
+export const KNOB_COLORS = [null, { hex: '#141212' }, { hex: '#f2f0e8' }, { hex: '#eedfb6' }, { hex: METALS[1], resin: '#dba94a' }, { hex: METALS[0] }, { hex: '#b8641c' }, { hex: '#a8171d' }, { hex: '#4a2618' }, { hex: '#2f5fae' }, { hex: '#c9e0cd' }, { hex: OIL }];
+const TIP_COLORS = { 2: { hex: '#141216' }, 3: { hex: '#f4f2ee' }, 4: { hex: '#eedfb6' }, 5: { hex: '#b8641c' }, 6: { hex: '#a8171d' }, 7: { hex: METALS[0], finish: 'metal' }, 8: { hex: METALS[1], finish: 'metal' }, 9: { hex: OIL } };
 /** スイッチの先。null = 標準、{ none } = 付けない、{ hex, finish } = その色 */
 export const tipOf = (p, pre) => (p[`${pre}Tip`] === FaceParts.TIP_NONE ? { none: true } : TIP_COLORS[p[`${pre}Tip`]] || null);
 

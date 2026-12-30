@@ -10,7 +10,8 @@ export const METAL = '#c3c8d2';
 export const DARK = '#2c2a30';
 export const MAPLE = '#d9ae72';
 export const ROSE = '#4f332a';
-export const PICKGUARDS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#8a4b2a', '#e9b8a0', '#5c140c', '#f4f3f0', null, '#5c140c', '#d9dade', '#5a1a3c', '#e3eaee', '#eceae8', '#b9994f']; // null = 金具の色
+export const OIL = '#ff3df2'; // オイルスリック。角度で変わる色は材質（instrument_oil.js）が付け、この色は目印。暗くしても、ほかの部品の色と重ならない色にする
+export const PICKGUARDS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#8a4b2a', '#e9b8a0', '#5c140c', '#f4f3f0', null, '#5c140c', '#d9dade', '#5a1a3c', '#e3eaee', '#eceae8', '#b9994f', OIL]; // null = 金具の色
 export const TORTOISE = 12; // べっ甲。まだら模様を頂点の色で描き、縁に細い白を入れる
 export const TORTOISE_PLAIN = 15; // 縁の白が無いべっ甲
 export const MARBLES = { 16: ['#4c4c55', '#f2f2f5'], 17: ['#260a1c', '#8e2f58'] }; // マーブル。流れた絵の具のような模様の [濃い色, 淡い色]
@@ -100,8 +101,8 @@ export function burstMix(out, marks, stops, t) {
   while (i < marks.length - 2 && k > marks[i + 1][0]) i++;
   return out.lerpColors(stops[i], stops[i + 1], Math.min(1, (k - marks[i][0]) / (marks[i + 1][0] - marks[i][0])));
 }
-/** 金具の色（銀・金・黒・ベージュ）。黒は、黒い胴や濃い指板の上でも形が分かる明るさにする */
-export const METALS = ['#c3c8d2', '#d2ab4c', '#55565f', '#e2d5bb'];
+/** 金具の色（銀・金・黒・ベージュ・オイルスリック）。黒は、黒い胴や濃い指板の上でも形が分かる明るさにする */
+export const METALS = ['#c3c8d2', '#d2ab4c', '#55565f', '#e2d5bb', OIL];
 /*
  * ----- 質感（楽器シミュレーターのリアルモード） -----
  * p.real か p.skins を付けると、面を body（胴の塗装）・metal・wood・matte・plastic・guard に分ける。コレクションでは付けない。
@@ -111,7 +112,35 @@ const STEEL = ['#c3c8d2', '#c3c7c6', '#e4e8ee']; // フレット・板・駒
 const METAL_HEX = new Set([...STEEL, ...METALS, ...METALS.flatMap((m) => [0.18, 0.22, 0.25, 0.36, 0.5].map((t) => darker(m, t)))]);
 export const WOOD_HEX = new Set([MAPLE, ROSE, '#ebd2a7', '#5a4a42', '#6f6158', '#3a2523', '#35241f', '#a8703f', ...FaceParts.NECK_WOODS, ...FaceParts.NECK_COLORS.slice(9), ...FaceParts.BOARD_COLORS]); // 9 から後ろは追加した木の色
 const MATTE_HEX = new Set(['#1a100c', '#1d1210', '#1d1418']); // 穴の中
-export const finishOf = (hex) => (METAL_HEX.has(hex) ? 'metal' : WOOD_HEX.has(hex) ? 'wood' : MATTE_HEX.has(hex) ? 'matte' : 'plastic');
+/** オイルスリックか。暗くした色（darker）と、黒や白を混ぜた色も含む */
+const OIL_ENDS = ['#2a140e', '#000000', '#ffffff'].map((hex) => new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace));
+const OIL_FROM = new THREE.Color().setStyle(OIL, THREE.LinearSRGBColorSpace);
+const oils = new Map();
+export function isOil(hex) {
+  if (typeof hex !== 'string') return false;
+  if (!oils.has(hex)) {
+    const c = new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace);
+    oils.set(hex, OIL_ENDS.some((end) => { // OIL から end への線の上にあるか
+      const [d, v] = [['r', 'g', 'b'].map((k) => end[k] - OIL_FROM[k]), ['r', 'g', 'b'].map((k) => c[k] - OIL_FROM[k])];
+      const t = d.reduce((sum, x, i) => sum + x * v[i], 0) / d.reduce((sum, x) => sum + x * x, 0);
+      return t > -0.01 && t < 0.7 && Math.hypot(...v.map((x, i) => x - d[i] * t)) < 0.012;
+    }));
+  }
+  return oils.get(hex);
+}
+const OWN_FINISH = /^(matte|glow|bore|lens)/; // 色を選んでも変わらない質感
+/** 面の質感。finish = 部品の側で決めた質感 */
+export const finishOf = (hex, finish) => (isOil(hex) && !OWN_FINISH.test(finish || '') ? 'oil' : finish || colorFinish(hex));
+/** 材質の無い小さい絵とコレクションで、オイルスリックを塗り分ける */
+const OIL_TONES = ['#d9bd55', '#cf70c0', '#7f58d6', '#3f74d8', '#3fbccb', '#6ccb93'].map((hex) => new THREE.Color(hex));
+export const oilTint = (hex) => {
+  const shade = new THREE.Color(hex).g / new THREE.Color(OIL).g;
+  return ({ x, y }) => {
+    const t = (((x * 9 + y * 6) % 1 + 1) % 1) * 6;
+    return OIL_TONES[Math.floor(t) % 6].clone().lerp(OIL_TONES[(Math.floor(t) + 1) % 6], t % 1).multiplyScalar(Math.min(1.2, shade));
+  };
+};
+const colorFinish = (hex) => (METAL_HEX.has(hex) ? 'metal' : WOOD_HEX.has(hex) ? 'wood' : MATTE_HEX.has(hex) ? 'matte' : 'plastic');
 export const LP_BACKS = { 11: MAHOGANY, 36: MAHOGANY, 37: MAHOGANY, 12: '#7a0d18', 15: '#b0162a', [GOLD_TOP]: '#bc7b44' }; // 表と裏で色が違う胴の、裏・側面・ネックの色。番号は gtColor。ほかは表と同じ色
 /** デフォルメの胴の表に描く木目の濃さ 0〜1。2 ナチュラル, 3 板目, 4 キルト, 5 バーズアイ, 6〜11 染めた杢。形は instrument_surface.jsと合わせる */
 /*
