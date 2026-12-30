@@ -68,7 +68,7 @@ const FEATURED = {
 /** 標準と見た目が同じ番号 { 形: { 部品: 番号 } }。最初の枠を無駄にしないよう「さらに表示」に回す。部品の標準を変えたら tests/instrument_parts.test.mjs が知らせる */
 export const SAME_AS_STANDARD = {
   gt: {
-    0: { Peg: 1, PegButton: 1 }, 1: { Peg: 1, PegButton: 1 }, 2: { Peg: 1, PegButton: 2 }, 3: { PegButton: 1 }, 5: { Peg: 1, PegButton: 2 }, 6: { Peg: 1, PegButton: 2, Knob: 5 }, 7: { Peg: 1, PegButton: 2, Knob: 5 },
+    0: { Peg: 1, PegButton: 1 }, 1: { Peg: 1, PegButton: 1 }, 2: { Peg: 1, PegButton: 2 }, 3: { PegButton: 1 }, 5: { Peg: 1, PegButton: 2 }, 6: { Peg: 1, PegButton: 2, Knob: 5 }, 7: { Peg: 1, PegButton: 2 },
     8: { PegButton: 1 }, 9: { Peg: 4, PegButton: 3, Knob: 7 }, 10: { PegButton: 1 }, 11: { PegButton: 2 }, 12: { Peg: 3, PegButton: 3 }, 13: { PegButton: 5, Knob: 9 }, 14: { PegButton: 1, Knob: 8 }, 15: { PegButton: 3 },
     16: { PegButton: 5 }, 17: { PegButton: 5 }, 18: { PegButton: 5 }, 19: { PegButton: 1 }, 21: { PegButton: 1 }, 22: { PegButton: 1 }, 23: { PegButton: 4 }, 24: { Peg: 3, PegButton: 3 },
   },
