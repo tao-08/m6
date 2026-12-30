@@ -261,13 +261,15 @@ vec3 stain(vec3 p, float inside) {
  */
 const AGE = `
 float ageCracks(vec3 p) {
-  float v = p.y * 46.0 + 1.5 * gCloud(vec2(p.x * 7.0, p.y * 5.0)) + 0.22 * gNoise(vec2(p.x * 70.0, p.y * 60.0));
-  float id = floor(v), thick = max(0.012, fwidth(v) * 0.75);
-  float line = (1.0 - smoothstep(thick * 0.4, thick, abs(fract(v) - 0.5))) * smoothstep(0.36, 0.44, gNoise(vec2(p.x * 13.0 + id * 7.3, id * 3.1)));
-  float w = p.x * 19.0 + 1.2 * gCloud(vec2(p.x * 6.0 + 30.0, p.y * 9.0)) + 0.2 * gNoise(vec2(p.x * 60.0, p.y * 70.0));
-  float jd = floor(w), thin = max(0.006, fwidth(w) * 0.7);
-  float across = (1.0 - smoothstep(thin * 0.4, thin, abs(fract(w) - 0.5))) * smoothstep(0.6, 0.66, gNoise(vec2(p.y * 16.0 + jd * 5.7, jd * 2.3)));
-  return max(line, across) * min(1.0, 0.03 / thick + 0.35);
+  // 実物の写真のとおり、髪の毛ほどの線が約1cmおきに並び、所々で途切れる。間をつなぐ線は少ない
+  float v = p.y * 92.0 + 2.6 * gCloud(vec2(p.x * 7.0, p.y * 5.0)) + 0.5 * gNoise(vec2(p.x * 34.0, p.y * 30.0)) + 0.16 * gNoise(vec2(p.x * 120.0, p.y * 90.0));
+  float id = floor(v), thick = max(0.012, fwidth(v) * 0.62);
+  float line = (1.0 - smoothstep(thick * 0.35, thick, abs(fract(v) - 0.5))) * smoothstep(0.34, 0.46, gNoise(vec2(p.x * 13.0 + id * 7.3, id * 3.1)));
+  float w = p.x * 34.0 + 1.8 * gCloud(vec2(p.x * 6.0 + 30.0, p.y * 9.0)) + 0.3 * gNoise(vec2(p.x * 60.0, p.y * 70.0));
+  float jd = floor(w), thin = max(0.006, fwidth(w) * 0.62);
+  float across = (1.0 - smoothstep(thin * 0.35, thin, abs(fract(w) - 0.5))) * smoothstep(0.64, 0.7, gNoise(vec2(p.y * 24.0 + jd * 5.7, jd * 2.3)));
+  float far = fwidth(p.y) * 920.0; // 1画素が何 mm か。線より粗いときは、太く見える分だけ薄くする
+  return max(line, across) * mix(1.0, 0.72, smoothstep(0.15, 1.0, far));
 }
 // 太さの変わる線分までの距離。内側が負
 float ageStroke(vec2 p, vec2 a, vec2 b, float ra, float rb) {
