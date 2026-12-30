@@ -296,7 +296,7 @@ const THUMB_KEYS = {
   Age: ['Color', 'Grain', 'GrainDepth', 'GrainBody', 'Metallic', 'Guard', 'GuardColor', 'Metal'],
   Inlay: ['Neck', 'InlayColor'],
   Guard: ['Color', 'GuardColor', 'Metal'],
-  Arm: ['Color', 'Guard', 'GuardColor', 'Metal'],
+  Arm: ['Color', 'Guard', 'GuardColor', 'Metal', 'Tail'],
   Bind: ['Color', 'Grain', 'GrainDepth', 'GrainBody'],
   Pu: ['Color', 'Guard', 'GuardColor', 'Metal', 'PuColor', 'PuRing'],
 };
@@ -429,6 +429,7 @@ function randomize() {
     [`${pre}Inlay`]: pick(`${pre}Inlay`),
     [`${pre}InlayColor`]: pick(`${pre}InlayColor`),
     [`${pre}Metal`]: pick(`${pre}Metal`),
+    ...(pre === 'gt' ? { gtTail: Math.random() < 0.2 ? pick('gtTail') : 0 } : {}),
     [`${pre}Grain`]: Math.random() < 0.5 ? pick(`${pre}Grain`) : 0,
     [`${pre}GrainDepth`]: pick(`${pre}GrainDepth`),
     [`${pre}GrainBody`]: 1,
@@ -954,13 +955,13 @@ function renderPanel() {
     );
     return;
   }
-  const groups = { shape: shapeSections, body: bodySections, neck: neckSections, parts: partSections, pickup: pickupGroups, sticker: () => [stickerGroup()] };
+  const groups = { shape: shapeSections, body: bodySections, neck: neckSections, parts: partSections, tail: tailSections, pickup: pickupGroups, sticker: () => [stickerGroup()] };
   replacePanel(groups[section](pre, colorList));
 }
 
 /* ----- 設定のタブ ----- */
 // 見えているタブの項目だけを作る（見本の絵は、そのタブを開いたときに描く）
-const SECTIONS = [['shape', 'シェイプ'], ['body', 'ボディ'], ['neck', 'ネック'], ['parts', 'パーツ'], ['pickup', 'ピックアップ'], ['sticker', 'ステッカー']];
+const SECTIONS = [['shape', 'シェイプ'], ['body', 'ボディ'], ['neck', 'ネック'], ['parts', 'パーツ'], ['tail', 'テールピース'], ['pickup', 'ピックアップ'], ['sticker', 'ステッカー']];
 
 function renderSections() {
   if (!sectionsEl.querySelector('.tab')) { // ボタンは1回だけ作る（renderTabs と同じ理由）
@@ -976,9 +977,10 @@ function renderSections() {
   // ピックアップを選べない形では、タブを出さない
   const noPickup = instrument !== 'kb' && !(instrument === 'ba' ? FaceParts.PICKUP_SHAPES_BA.includes(parts.baShape)
     : FaceParts.PICKUP_SHAPES.includes(parts.gtShape) || FaceParts.hasPickupRing(parts));
-  if (noPickup && section === 'pickup') section = 'parts';
+  const noTail = instrument !== 'gt' || parts.gtShape === FaceParts.ACOUSTIC;
+  if ((noPickup && section === 'pickup') || (noTail && section === 'tail')) section = 'parts';
   for (const tab of sectionsEl.querySelectorAll('.tab')) {
-    tab.hidden = noPickup && tab.dataset.id === 'pickup';
+    tab.hidden = (noPickup && tab.dataset.id === 'pickup') || (noTail && tab.dataset.id === 'tail');
     const on = tab.dataset.id === section;
     tab.classList.toggle('is-active', on);
     tab.setAttribute('aria-pressed', String(on));
@@ -1061,6 +1063,20 @@ const bridgeFocus = (i) => {
   return ['bridge', [14, 15, 17].includes(i) ? 0.16 : 0.12, i === 15 ? -0.03 : -0.012];
 };
 
+/** 弦を留める部品のタブ。胴の後ろに別に付くものと、駒と一体か定番のものに分けて並べる。選べるのは全体で1つ */
+function tailSections() {
+  const shape = parts.gtShape;
+  const all = allowed('gtArm') ? FaceParts.BRIDGES[shape] : [];
+  const apart = (i) => i === 1 || i === 10 || i >= 12 || (i === 0 && [12, 16, 17, 18, 19].includes(shape));
+  const names = bridgeNames(shape);
+  const group = (title, list) => (list.length ? [optionGroup(title, 'gtArm', names, bridgeFocus, list)] : []);
+  return [
+    swatchGroup('テールピースの色', 'gtTail', [METALS[parts.gtMetal][0], ...METALS.map((m) => m[0])], ['パーツと同じ', ...METALS.map((m) => m[1])]),
+    ...group('テールピース', all.filter(apart)),
+    ...group('ブリッジ', all.filter((i) => !apart(i))),
+  ];
+}
+
 function partSections(pre) {
   const toggles = [
     ['Line', 'ライン'],
@@ -1073,7 +1089,6 @@ function partSections(pre) {
       swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),
     ]),
     swatchGroup('パーツの色', `${pre}Metal`, METALS.map((m) => m[0]), METALS.map((m) => m[1])),
-    ...(pre === 'gt' && allowed('gtArm') ? [optionGroup('ブリッジ', 'gtArm', bridgeNames(parts.gtShape), bridgeFocus, FaceParts.BRIDGES[parts.gtShape])] : []),
     el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: '仕上げ・装備' }), el('div', { class: 'isim-toggles' }, ...toggles)),
   ];
 }
