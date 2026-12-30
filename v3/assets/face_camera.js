@@ -9,7 +9,7 @@ const FaceParts = window.FaceParts;
 const Rooms = window.FaceRooms;
 const Photo = window.FacePhoto;
 const CALL_MAX = 6;
-const PARTS = { vo: 'ボーカル', gt: 'ギター', ba: 'ベース', key: 'キーボード', dr: 'ドラム' };
+const PARTS = { vo: ['Vo', 'ボーカル'], gt: ['Gt', 'ギター'], ba: ['Ba', 'ベース'], dr: ['Dr', 'ドラム'], key: ['Key', 'キーボード'] };
 const FRAME_NAMES = { none: '枠なし', white: '白', black: '黒', film: 'フィルム', ticket: 'チケット' };
 
 export function createCamera({ app, el, icon, api, stage, world, givePicture, nameOf, memberNames, view, index, room, secret, back, onClose }) {
@@ -23,6 +23,8 @@ export function createCamera({ app, el, icon, api, stage, world, givePicture, na
   const dialog = $('[data-call]');
   const list = $('[data-call-list]');
   const search = $('[data-call-q]');
+  const partBox = $('[data-call-parts]');
+  const partLabel = (play) => el('span', { class: `part part--${play}`, text: PARTS[play][0] });
   const family = () => getComputedStyle(document.body).fontFamily;
   const font = (size) => `700 ${size}px ${family()}`;
   const ruler = document.createElement('canvas').getContext('2d');
@@ -206,8 +208,14 @@ export function createCamera({ app, el, icon, api, stage, world, givePicture, na
     const fallback = ['gt', 'ba', 'key', 'vo', 'dr'].find((role) => !used.has(role)) || 'gt';
     return { play: fallback, sing: fallback === 'vo' };
   }
+  /** 名前の一覧と楽器の選択を切り替える。person があれば楽器の選択 */
+  function step(person) {
+    search.hidden = list.hidden = !!person;
+    partBox.hidden = $('[data-call-back]').hidden = !person;
+    $('[data-call-title]').textContent = person ? person.name : '人を呼ぶ';
+  }
   function showList() {
-    search.hidden = false;
+    step(null);
     const q = search.value.trim().toLowerCase();
     const hit = people.filter((p) => !q || [p.name, ...p.nicks.values()].some((t) => t.toLowerCase().includes(q)));
     // 呼んでいる人を先に出す
@@ -215,10 +223,12 @@ export function createCamera({ app, el, icon, api, stage, world, givePicture, na
     list.replaceChildren(...hit.slice(0, 30).map((person) => {
       const actor = actorOf(person.key);
       const nick = person.nicks.get(Rooms.versionOf(person.ids, index().date, person.key));
+      const { play } = Rooms.partFor(person.role);
       return el('li', {}, el('button', {
         type: 'button', class: 'face-call__item', 'aria-pressed': String(!!actor),
         on: { click: () => (actor ? send(actor) : pick(person)) },
-      }, el('span', { text: person.name }), nick ? el('small', { text: nick }) : null, el('span', { class: 'face-call__mark', text: actor ? '帰す' : '呼ぶ' })));
+      }, el('span', { class: 'face-call__name', text: person.name }, nick ? el('small', { text: nick }) : null),
+      play ? partLabel(play) : null, el('span', { class: 'face-call__mark', text: actor ? '帰す' : '呼ぶ' })));
     }));
   }
   async function openCall() {
@@ -227,6 +237,7 @@ export function createCamera({ app, el, icon, api, stage, world, givePicture, na
       search.value = '';
       showList();
       dialog.showModal();
+      dialog.focus();
     } catch (e) {
       flashToast(e.message);
     }
@@ -235,12 +246,12 @@ export function createCamera({ app, el, icon, api, stage, world, givePicture, na
   function pick(person) {
     const usual = instrumentFor(person);
     if (!usual) { call(person, null); return; }
-    search.hidden = true;
-    list.replaceChildren(...Object.entries(PARTS).map(([play, label]) => el('li', {}, el('button', {
-      type: 'button', class: 'face-call__item', 'aria-pressed': String(play === usual.play),
+    step(person);
+    partBox.replaceChildren(...Object.entries(PARTS).map(([play, [, name]]) => el('button', {
+      type: 'button', class: 'face-call__part', 'aria-pressed': String(play === usual.play), 'aria-label': name,
       on: { click: () => call(person, { play, sing: play === 'vo' || (play === usual.play && usual.sing) }) },
-    }, el('span', { text: label })))));
-    list.querySelector('[aria-pressed="true"]')?.focus();
+    }, partLabel(play))));
+    dialog.focus();
   }
   async function call(person, playInfo) {
     if (busy) return;
@@ -272,7 +283,7 @@ export function createCamera({ app, el, icon, api, stage, world, givePicture, na
   }
   search.addEventListener('input', showList);
 
-  const acts = { close, shoot, recenter, in: () => zoom(1.4), out: () => zoom(1 / 1.4), call: openCall, 'call-close': () => dialog.close() };
+  const acts = { close, shoot, recenter, in: () => zoom(1.4), out: () => zoom(1 / 1.4), call: openCall, 'call-back': () => { showList(); dialog.focus(); }, 'call-close': () => dialog.close() };
   app.addEventListener('click', (e) => {
     const camera = e.target.closest('[data-camera-act]');
     if (camera) { acts[camera.dataset.cameraAct](); return; }
