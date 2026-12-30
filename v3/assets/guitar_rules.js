@@ -8,7 +8,7 @@ export const MM = 1 / 920; // 実物の 1mm
  * 低音弦側 = 長いほうの角の側。肘は表の低音弦側の縁、腹は裏の同じ側（裏から見ると反対の側）
  */
 export const CONTOURED = { gt: [0, 3, 15], ba: [0, 1, 2] }; // 削りのある形
-export const ROUND_FRONT = { gt: [0, 3, 15], ba: [0, 1] }; // 表の縁も裏と同じくらい丸い形（ストラト、ジャズマスター、プレベ、ジャズベ）
+export const ROUND_FRONT = { gt: [0, 3, 15], ba: [0, 1, 2] }; // 表の縁も裏と同じくらい丸い形（ストラト、ジャズマスター、プレベ、ジャズベ、スティングレイ）
 export const BOLT_ON = { gt: [0, 1, 3, 13, 14, 15, 20], ba: [0, 1, 2, 7] }; // ネックプレートのある形（ネックスルーとセットネックは除く）
 export const SPRINGS = { gt: [0], ba: [] };
 export const LES_PAUL = 2;
@@ -39,8 +39,8 @@ export const LP_HEEL = 0.06; // ヒールが胴から立ち上がる長さ
 export const GOLD_TOP = 20; // gtColor の番号
 export const GLITTER = 5; // gtAge・baAge の「ラメ」
 export const MAHOGANY = '#85381a';
-// 指板の横のフチの色（リアル）。番号は gtShape。ギブソン系はクリーム、グレッチは型ごとの白
-export const BOARD_BINDS = { 2: '#f1e3bd', 5: '#f1e3bd', 6: '#f1e3bd', 7: '#f1e3bd', 8: '#f1e3bd', 12: '#ffffff', 13: '#ffffff', 17: '#ffffff', 18: '#ffffff', 19: '#ffffff', 21: '#f1e3bd', 22: '#f1e3bd', 23: '#f4ecd6', 24: '#efe3bf' };
+// 指板の横のフチの色（リアル）。番号は gtShape。レスポール（Special と Double Cut も）・ES-335・SG・レブスターはクリーム、グレッチは型ごとの白、ほかは白。フライングVとエクスプローラーの実物にはフチが無い
+export const BOARD_BINDS = { 2: '#f1e3bd', 5: '#f1e3bd', 6: '#f1e3bd', 11: '#f1e3bd', 12: '#ffffff', 13: '#ffffff', 17: '#ffffff', 18: '#ffffff', 19: '#ffffff', 21: '#f1e3bd', 22: '#f1e3bd', 23: '#f4ecd6', 24: '#efe3bf' };
 export const BOARD_BIND = 0.0018; // その幅（約2mm）
 /* 材質が描くネックと指板の木目の番号。実物の写真に合わせて樹種ごとに描き分ける */
 export const NECK_KIND = 14; // メイプル

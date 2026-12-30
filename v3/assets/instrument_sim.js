@@ -1150,10 +1150,10 @@ function tailSections() {
   ];
 }
 
-/** プリセットボタンのあり・なし（ジャズマスター）。見本は左右のツノが入る幅で写す */
+/** プリセットのあり・なし（ジャズマスター）。見本は左右のツノが入る幅で写す */
 function variationGroup(presets) {
   if (!presets?.includes(parts.gtGuard)) return [];
-  return [optionGroup('バリエーション', 'gtGuard', { [presets[0]]: 'プリセットボタンあり', [presets[1]]: 'プリセットボタンなし' }, ['pickups', 0.27, 0], presets, parts.gtGuard, pickGuardModel)];
+  return [optionGroup('バリエーション', 'gtGuard', { [presets[0]]: 'プリセットあり', [presets[1]]: 'プリセットなし' }, ['pickups', 0.27, 0], presets, parts.gtGuard, pickGuardModel)];
 }
 
 /** 4弦・5弦（ベース）。見本は、弦の数が分かるヘッドを写す */
