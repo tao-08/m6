@@ -167,7 +167,7 @@ const trainCity = (() => {
       const ss = P.map((p) => p[1]);
       const [x0, x1, s0, s1] = [Math.min(...xs), Math.max(...xs), Math.min(...ss), Math.max(...ss)];
       if (blocked(k, s0, s1, x0, x1, taken)) return;
-      if (s >= EAST.FROM - 20 && drawn.some(([a, b, c, d]) => s > a - 2 && s < b + 2 && x > c - 2 && x < d + 2)) return;
+      if (s >= EAST.FROM - 20 && !(k.BACK && s > trainLocal.FROM) && drawn.some(([a, b, c, d]) => s > a - 2 && s < b + 2 && x > c - 2 && x < d + 2)) return;
       const dist = x < 0 ? -x1 : x0;
       const near = dist < (s < (k.BACK ? trainLocal.FROM : trainTokyo.FROM) && s > 0 ? NEAR : 42); // 御茶ノ水から先と新宿より手前は建物が多いので、作り込むのは線路ぎわだけ
       const [layer, u, v] = LOOKS[near ? look : FAR_LOOK[look]];

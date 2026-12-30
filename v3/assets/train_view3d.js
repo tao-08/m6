@@ -1156,7 +1156,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   ];
   const RIGHT = [
     [1090, 1170, 'build', '#c4bfb4', 9], [...HIGHWAY, 'express'],
-    [2860, 3036, 'grove', '#5d7d38', 4], [2972, 3040, 'wall', '#8f8a80', 6], [3452, 4100, 'grove', '#5d7d38', 7],
+    [2860, 3036, 'grove', '#5d7d38', 4], [2972, 3040, 'wall', '#8f8a80', 6], ...(BACK ? [] : [[3452, 4100, 'grove', '#5d7d38', 7]]),
   ];
   const [TUNNEL_IN, TUNNEL_OUT] = LINE.tunnel;
   const open = (q) => q < TUNNEL_IN - 4 || q >= TUNNEL_OUT + 4;
@@ -1756,9 +1756,11 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
         west();
         yotsuya();
         trainLocal.gosho(kit, LINE.tunnel);
+        trainLocal.yotsuya(kit);
       }
       [lo, hi] = [Math.max(a, END), Math.min(b, trainLocal.FROM)];
       trainEast.build(kit, lo, hi, 0);
+      if (a < END) trainLocal.woods(kit);
       if (b > trainLocal.FROM) {
         [lo, hi] = [trainLocal.FROM, b];
         trainLocal.build(kit, lo, hi);

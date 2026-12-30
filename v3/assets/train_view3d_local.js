@@ -5,7 +5,7 @@
  *  座標は快速と同じ s（新宿からの m）。各駅停車は s が減る向きに走る。右 = 正 なので、西行きの運転席からは右が負になる。
  *  FROM から先は、快速の線路でなく各駅停車の線路に沿って s を測る。0 = 西行きの線路（FROM の近くは W）、E = 東行き、M = 快速の東京方面、R = 快速の新宿方面。
  *  線形・ホーム・川・道・建物の形は OpenStreetMap（© OpenStreetMap contributors, ODbL）。
- *  高さは快速の景色の立体交差に合わせた値で、鉄橋・柱・壁の寸法は実測ではない。
+ *  高さは快速の景色の立体交差に合わせた値。鉄橋・柱・壁・坑口は前面展望の映像に見た目を合わせたもので、寸法は実測ではない。
  * ===================================================================== */
 const trainLocal = (() => {
   'use strict';
@@ -20,7 +20,8 @@ const trainLocal = (() => {
 
   // 線路の横の位置
   const W = spline([[7836, 11.2], [7856, 11], [7876, 10.3], [7896, 8.8], [7916, 6.8], [7936, 4.9], [7956, 3.3], [7976, 2.1], [7996, 1], [8016, 0.5], [8036, 0.3], [8056, 0.1], [8076, 0], [8600, 0]]);
-  const E = spline([[7836, 7.9], [7856, 7.6], [7876, 6.8], [7896, 5.2], [7916, 3.3], [7936, 1.4], [7956, -0.3], [7976, -1.7], [7996, -2.9], [8016, -3.3], [8036, -3.5], [8056, -3.8], [8096, -4], [8176, -4.1], [8336, -4.2], [8396, -4], [8436, -3.7], [8600, -3.6]]);
+  const rawE = spline([[7836, 7.9], [7856, 7.6], [7876, 6.8], [7896, 5.2], [7916, 3.3], [7936, 1.4], [7956, -0.3], [7976, -1.7], [7996, -2.9], [8016, -3.3], [8036, -3.5], [8056, -3.8], [8096, -4], [8176, -4.1], [8336, -4.2], [8396, -4], [8436, -3.7], [8600, -3.6]]);
+  const E = (s) => Math.min(rawE(s), W(s) - 3.8); // すれ違う電車が重ならない幅
   const M = spline([[7836, 0], [7856, -0.2], [7876, -1.2], [7896, -2.7], [7916, -3.8], [7936, -5.4], [7956, -6.1], [7976, -4], [7996, 2.7], [8016, 12.1], [8036, 22.8], [8056, 34.1], [8076, 46.1], [8096, 59.9], [8116, 74.1], [8136, 88.2], [8156, 102.3], [8196, 130.8], [8236, 159.8]]);
   const R = spline([[7836, 20.5], [7856, 19.5], [7876, 17.5], [7896, 15], [7916, 12.7], [7936, 10.9], [7956, 10.2], [7976, 11], [7996, 13.9], [8016, 20.4], [8036, 29.6], [8056, 40.1], [8076, 52.1], [8096, 65.8], [8116, 82.9], [8136, 101], [8156, 118.3], [8196, 147], [8236, 176]]);
   // 高さ。rise は各駅停車の線路（新宿 = 0）、RH は快速（各駅停車から見て）
@@ -131,7 +132,7 @@ const trainLocal = (() => {
       // ---- 昌平橋の交差点をまたぐ、緑の鉄のアーチ ----
       if (on(ARCH[0] - 10, ARCH[1] + 10)) {
         const [a, b] = ARCH;
-        const g = '#3f9a72';
+        const g = '#86cb9b';
         const n = 12;
         const top = (i) => 0.6 + 11.6 * Math.sin(i / n * Math.PI) ** 0.8;  // 外側の弦
         const low = (i) => 0.2 + 9.2 * Math.sin(i / n * Math.PI);          // 内側の弦
@@ -139,14 +140,14 @@ const trainLocal = (() => {
         const [xl, xr] = [span(8106)[0] - 0.5, span(8106)[1] + 0.5];
         for (const x of [xl, xr]) {
           for (let i = 0; i < n; i++) {
-            tube('flat', [[s(i), x, top(i)], [s(i + 1), x, top(i + 1)]], 0.3, g, 4);
-            tube('flat', [[s(i), x, low(i)], [s(i + 1), x, low(i + 1)]], 0.24, g, 4);
+            tube('flat', [[s(i), x, top(i)], [s(i + 1), x, top(i + 1)]], 0.42, g, 4);
+            tube('flat', [[s(i), x, low(i)], [s(i + 1), x, low(i + 1)]], 0.34, g, 4);
             if (i) {
-              tube('flat', [[s(i), x, low(i)], [s(i), x, top(i)]], 0.13, g, 4);
-              tube('flat', [[s(i), x, 0], [s(i), x, low(i)]], 0.12, g, 4); // 床を吊る柱
+              tube('flat', [[s(i), x, low(i)], [s(i), x, top(i)]], 0.2, g, 4);
+              tube('flat', [[s(i), x, 0], [s(i), x, low(i)]], 0.24, g, 4); // 床を吊る柱
             }
             const [p, q] = i < n / 2 ? [low(i), top(i + 1)] : [top(i), low(i + 1)];
-            tube('fine', [[s(i), x, p], [s(i + 1), x, q]], 0.11, g, 4);
+            tube('fine', [[s(i), x, p], [s(i + 1), x, q]], 0.17, g, 4);
           }
           rib('flat', a, b, [x, -1.4], [x, 0.7], rgb(g));
           rib('flat', a, b, [x - 0.25, 0.7], [x + 0.25, 0.7], mul(rgb(g), 1.2));
@@ -184,31 +185,32 @@ const trainLocal = (() => {
     });
   };
 
-  /** 御所トンネル。西行きだけは明治の古いトンネルで、れんがの丸い坑口。ほかの 3 本はコンクリート。坑口の寸法は推測 */
+  /** 御所トンネル。西行きだけは明治の古いトンネルで、複線の幅のれんがの坑口（横に広い丸）。形は前面展望の映像に合わせ、寸法は推測。ほかの 3 本はコンクリート */
   const gosho = (k, [a, b]) => {
     const { GROUND, at, box, ribbon, quad, plant, glow, level, rgb, mul, rand, rx, rx3, rx4 } = k;
     level(0, () => {
       const brick = rgb('#a5705a');
-      const [HALF_W, SPRING, TOP] = [2.25, 3.3, 5.6];
+      const OFF = 1; // 隣の線路のトンネルと重ならないように、坑口の中心を左（南）へ寄せる
+      const [HALF_W, SPRING, TOP] = [3.2, 2.6, 5.7];
       /** 断面の線。足元から丸い天井を通って反対の足元まで */
       const ring = (x, w = HALF_W, t = TOP) => [[x - w, GROUND], ...Array.from({ length: 9 }, (_, i) => { const n = i / 8 * Math.PI; return [x - Math.cos(n) * w, SPRING + Math.sin(n) * (t - SPRING)]; }), [x + w, GROUND]];
       // 中。れんがの筒と灯り
       for (let i = 0; i < 10; i++) {
-        const p = (n) => (q) => ring(rx4(q))[n];
+        const p = (n) => (q) => ring(rx4(q) + OFF)[n];
         ribbon('flat', a, b, p(i), p(i + 1), mul(brick, i % 2 ? 0.5 : 0.44), { step: 6 });
       }
       for (let q = a + 6; q < b - 4; q += 14) {
-        const x = rx4(q) - HALF_W + 0.06;
+        const x = rx4(q) + OFF - HALF_W + 0.06;
         box('flat', q, q + 1, x, x + 0.04, 2.7, 2.95, [1, 0.9, 0.62], { skip: 'tu' });
         glow(q + 0.5, x + 0.15, 2.8, 0.6, [0.5, 0.42, 0.24]);
         for (let i = 1; i < 9; i++) { const [m, n] = [ring(x + HALF_W - 0.06, HALF_W - 0.05, TOP - 0.05)[i], ring(x + HALF_W - 0.06, HALF_W - 0.05, TOP - 0.05)[i + 1]]; quad('flat', q, [at(q, ...m), at(q, ...n), at(q + 0.3, ...n), at(q + 0.3, ...m)], null, mul(brick, 0.3)); }
       }
       // 四ツ谷の側の坑口
-      const x4 = rx4(b);
+      const x4 = rx4(b) + OFF; // 坑口の中心
       const H = 8.6;
       const face = (x0, y0, x1, y1, c, layer) => quad(layer, b - 0.01, [at(b, x0, y0), at(b, x1, y1), at(b, x1, H), at(b, x0, H)], [x0 / 4, y0 / 4, x1 / 4, y1 / 4, x1 / 4, H / 4, x0 / 4, H / 4], c);
       const wall = rgb('#a39d90');
-      const seam = x4 - 3.4; // ここまでがコンクリート
+      const seam = x4 - 3.36; // ここまでがコンクリート
       let left = -44;
       [0, rx(b), rx3(b)].forEach((x) => {
         const [p, q] = [x - 1.85, x + 1.85];
@@ -219,15 +221,22 @@ const trainLocal = (() => {
       });
       face(left, GROUND, seam, GROUND, wall, 'concrete');
       const r = ring(x4);
-      const tone = mul(brick, 1.05);
+      const tone = mul(brick, 0.8);
       face(seam, GROUND, x4 - HALF_W, GROUND, tone, 'grain');
       for (let i = 1; i < 9; i++) face(...r[i], ...r[i + 1], tone, 'grain');
-      face(x4 + HALF_W, GROUND, x4 + 4.6, GROUND, tone, 'grain');
-      face(x4 + 4.6, GROUND, 60, GROUND, wall, 'concrete');
+      face(x4 + HALF_W, GROUND, x4 + 6, GROUND, tone, 'grain');
+      face(x4 + 6, GROUND, 60, GROUND, wall, 'concrete');
       const o = ring(x4, HALF_W + 0.55, TOP + 0.55); // 石の縁取り
-      for (let i = 0; i < 10; i++) quad('flat', b, [at(b + 0.08, ...r[i]), at(b + 0.08, ...r[i + 1]), at(b + 0.08, ...o[i + 1]), at(b + 0.08, ...o[i])], null, rgb(i % 2 ? '#c4b8a4' : '#b8ab97'));
-      for (const x of [seam, x4 + 4]) box('concrete', b, b + 0.5, x, x + 0.6, GROUND, H, '#b7a791', { u: 4, v: 4, skip: 'u' });
-      box('flat', b - 0.4, b + 0.5, -44, 60, H, H + 0.4, '#b9b3a6');
+      for (let i = 0; i < 10; i++) quad('flat', b, [at(b + 0.08, ...r[i]), at(b + 0.08, ...r[i + 1]), at(b + 0.08, ...o[i + 1]), at(b + 0.08, ...o[i])], null, rgb(i % 2 ? '#8d6353' : '#80594b'));
+            box('flat', b - 0.4, b + 0.5, -44, 60, H, H + 0.4, '#b9b3a6');
+      // 坑口を囲む、つたと茂み
+      for (let i = 0; i < 26; i++) {
+        const n = i / 25 * Math.PI;
+        plant(b + 0.5, x4 - Math.cos(n) * (HALF_W + 2.3 + rand(i) * 1.4), 1 + Math.sin(n) * (TOP + 0.6) + rand(i + 0.5), 2.8, 2.4, 1, 0.62 + rand(i + 0.3) * 0.2);
+      }
+      for (let i = 0; i < 14; i++) plant(b + 0.8 + i * 0.9, x4 + 4.2 + rand(i) * 3, GROUND, 3.4, 2 + rand(i) * 1.4, 1, 0.9);
+      for (let x = x4 + 6; x < 50; x += 2.6) for (let y = 0.4; y < H; y += 2.1) plant(b + 0.4 + rand(x + y), x + rand(x * y) * 2, y - 1.6 + rand(x * 3 + y) * 2.2, 5.4, 4.6, 3, 0.56 + y * 0.025 + rand(x - y) * 0.1);
+      for (let i = 0; i < 40; i++) plant(b + 2 + rand(i) * 28, x4 + 7 + rand(i + 0.5) * 20, GROUND, 4, 2 + rand(i + 0.7) * 1.8, 1, 0.8 + rand(i + 0.2) * 0.2);
       // 上の土手と木
       ribbon('flat', b - 60, b - 0.4, [-60, H + 0.2], [70, H + 0.2], rgb('#4c6a2f'), { step: 20 });
       for (let x = -46; x <= 60; x += 4.2) {
@@ -235,6 +244,63 @@ const trainLocal = (() => {
         plant(b - 7 - rand(x) * 5, x + 1, H, 10, 8 + rand(x + 1) * 4, 3, 0.76 + rand(x + 2) * 0.24);
       }
     });
+  };
+
+  /** 四ツ谷。西行きの左の、傾いた高い擁壁とつた、トンネルの手前の橋の青い骨組み、東の入口の木立ち */
+  const yotsuya = (k) => {
+    const { GROUND, at, box, ribbon, quad, plant, tube, level, rgb, rand, rx4, EAST } = k;
+    const wide = (q) => (q > 3560 ? EAST.W(q) : rx4(q));
+    const [a, b] = [3463, 3722];
+    const h = (q) => 9.5 * clamp((q - a) / 14, 0.25, 1);
+    const foot = (q) => wide(q) + 3.7;
+    level(0, () => {
+      ribbon('concrete', a, b, (q) => [foot(q), GROUND], (q) => [foot(q) + 2.6 * h(q) / 9.5, h(q)], rgb('#7d796c'), { ul: 9, step: 6 });
+      ribbon('flat', a, b, (q) => [foot(q) - 0.5, 0.35], (q) => [foot(q), 0.35], rgb('#a5a294'), { step: 6 });
+      ribbon('flat', a, b, (q) => [foot(q) - 0.5, GROUND], (q) => [foot(q) - 0.5, 0.35], rgb('#8d8a7d'), { step: 6 });
+      for (let q = a + 2; q < b; q += 4.5) { // 壁の控えの柱
+        const [f, t] = [foot(q), h(q)];
+        const m = 2.6 * t / 9.5;
+        quad('flat', q, [at(q, f - 0.45, GROUND), at(q + 0.7, f - 0.45, GROUND), at(q + 0.7, f + m - 0.3, t), at(q, f + m - 0.3, t)], null, rgb('#8c8879'));
+        quad('flat', q + 0.7, [at(q + 0.7, f - 0.45, GROUND), at(q + 0.7, f + 0.1, GROUND), at(q + 0.7, f + m + 0.1, t), at(q + 0.7, f + m - 0.3, t)], null, rgb('#625f54'));
+      }
+      for (let q = a, i = 0; q < b; q += 2.6, i++) { // 上から垂れるつたと、上の木
+        const [f, t, r] = [foot(q), h(q), rand(q)];
+        plant(q, f + 1.7, t - 2.6 - r * 2.6, 3.6, 3.6 + r * 2.4, 1, 0.66 + r * 0.16);
+        if (q > 3600 || q < 3480) for (const y of [0, 2.4, 4.8]) plant(q + y / 3, f + 0.5 + y * 0.27, y - 0.4 + r, 3.6, 3.4, 1, 0.6 + rand(q + y) * 0.2); // 四ツ谷の手前は、つたが足もとまで覆う
+        if (i % 2) plant(q, f + 4.4, t - 0.8, 7, 5.5 + r * 2.5, 3, 0.74 + r * 0.2);
+      }
+      // 橋の東の面の、青い骨組み
+      const s = 3459.2;
+      const blue = '#4f9cc4';
+      for (const y of [6.9, 9.6]) box('flat', s - 0.3, s, -10, 34, y, y + 0.28, blue, { skip: '' });
+      for (let x = -10, i = 0; x < 34; x += 2.2, i++) {
+        const [p, q] = i % 2 ? [7, 9.7] : [9.7, 7];
+        tube('fine', [[s, x, p], [s, x + 2.2, q]], 0.1, blue, 4);
+        tube('fine', [[s, x, 7], [s, x, 9.7]], 0.07, blue, 4);
+      }
+    });
+  };
+  /** 立体交差から四ツ谷までの、左の木立ち */
+  const woods = (k) => {
+    const { GROUND, plant, box, rgb, rand, EAST } = k;
+    // 市ケ谷を出た右。黄色い柵と、機器の箱
+    for (let q = 4222; q < 4312; q += 3) {
+      const x = EAST.W(q) - 2.5;
+      box('fine', q, q + 0.08, x - 0.04, x + 0.04, GROUND, 0.95, '#c79a35', { skip: 'uB' });
+      for (const y of [0.45, 0.88]) box('fine', q, q + 3, x - 0.03, x + 0.03, y, y + 0.07, '#c79a35', { skip: 'uB', step: 3 });
+    }
+    [[4304, 1.5, 2], [4299, 1.3, 1.6], [4292, 1.8, 2.3], [4283, 1.1, 1.5], [4268, 1.6, 2.1], [4246, 1.4, 1.8]].forEach(([q, w, h], i) => {
+      const x = EAST.W(q) - 3.4 - rand(i) * 0.6;
+      box('flat', q, q + 2 + rand(i) * 1.5, x - w, x, GROUND, h, i % 2 ? '#cfcfc6' : '#e6e6df', { skip: 'u' });
+      box('flat', q - 0.05, q + 2.1, x - w - 0.08, x + 0.08, h, h + 0.12, rgb('#a9aaa4'), {});
+    });
+    for (let q = 3706, i = 0; q < 3872; q += 3.2, i++) {
+      const x = Math.max(EAST.W(q), EAST.R(q)) + 4.4;
+      const r = rand(q);
+      plant(q, x + r * 1.5, -0.5, 5, 3 + r * 2, 1, 0.8 + r * 0.16);
+      plant(q + 1, x + 4.5 + r * 3, -0.5, 9.5, 8 + r * 4, 3, 0.68 + r * 0.2);
+      if (i % 2) plant(q, x + 12 + r * 6, -0.5, 12, 11 + r * 4, 3, 0.62 + r * 0.2);
+    }
   };
 
   // ホームが進む向きの左にある駅。停止位置の札を、ホームの無い右に立てる
@@ -263,5 +329,5 @@ const trainLocal = (() => {
     });
   };
 
-  return { signs, gosho, FROM, AKIBA, bend, rise, terrain, blocked, span, river, W, E, M, R, RH, build };
+  return { signs, gosho, yotsuya, woods, FROM, AKIBA, bend, rise, terrain, blocked, span, river, W, E, M, R, RH, build };
 })();
