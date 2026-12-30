@@ -521,8 +521,8 @@ const trainTokyo = (() => {
       LEGS.slice(-2).forEach(({ stop, limits }, i) => {
         if (stop + 6 >= lo && stop + 6 < hi) {
           const x = i ? 1.95 : -1.9;
-          tube('flat', [[stop + 6.05, x, GROUND], [stop + 6.05, x, 1]], 0.04, '#444a4e', 6);
-          card('stop', stop + 6, x, 0.95, 0.75, 0.75);
+          tube('flat', [[stop + 9.05, x, GROUND], [stop + 9.05, x, 0.6]], 0.04, '#444a4e', 6);
+          card('stop', stop + 9, x, 0.55, 0.66, 0.66);
           box('flat', stop + 6, stop + 6.3, -0.62, 0.62, 0, 0.03, '#f7f6f0', { skip: 'uB' });
         }
         for (const m of [600, 400, 200, 100]) { const q = stop - m; tube('flat', [[q + 0.05, -2.12, GROUND], [q + 0.05, -2.12, 1.6]], 0.04, '#c9ccc9', 6); card(`left${m}`, q, -2.12, 1.4, 0.8, 0.5); }

@@ -38,7 +38,7 @@ render_header('電車シミュレーター', 'tools');
         </div>
         <div class="train-gauge" data-gauge hidden>
             <b data-gap></b>
-            <span class="train-gauge__bar" aria-hidden="true"><i class="train-gauge__goal">▼</i><i class="train-gauge__me" data-me></i></span>
+            <svg data-scale aria-hidden="true"></svg>
         </div>
         <div class="train-dash">
             <svg class="train-dial" viewBox="0 0 100 100" data-dial aria-hidden="true"></svg>

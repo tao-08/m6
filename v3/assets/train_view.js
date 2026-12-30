@@ -524,9 +524,10 @@ const trainView = (g, LINE) => {
     // 停止位置の目印。ぴったり止まると、運転席の少し先に見える
     add(LINE.stop + 5, (z) => {
       strip('#fff', -0.62, 0.62, 0.14, z, z + 0.3);
-      box('#444', -2, 0, z, 0.1, 0.9);
-      box('#d90f0f', -2, 0.9, z, 0.9, 0.9);
-      textAt('停', -2, 1.36, z, 0.6, '#fff');
+      box('#444', -2, 0, z, 0.1, 0.5);
+      const diamond = (color, r) => poly(color, [P(-2, 0.75 + r, z), P(-2 + r, 0.75, z), P(-2, 0.75 - r, z), P(-2 - r, 0.75, z)]);
+      diamond('#ff8c1a', 0.45);
+      diamond('#f7f6f0', 0.28);
     });
     BRIDGES.forEach(([s, color]) => add(s, (z) => bridge(color, z)));
     // 駅。新宿は左右、途中の3駅は各駅停車の右、四ツ谷は右の島式

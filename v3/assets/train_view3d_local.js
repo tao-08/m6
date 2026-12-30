@@ -319,11 +319,11 @@ const trainLocal = (() => {
     level(0, () => {
       legs.forEach((leg) => {
         leg.limits.forEach(([from], i) => post(`back${from}`, -from - (i ? 0 : 34), 2.12, 1.55, 0.72, 0.84));
-        [600, 400, 200, 100].forEach((m) => { if (m < leg.stop - leg.start - 60) post(`left${m}`, -leg.stop + m, m > 200 ? 2.12 : -2.05, 1.4, 0.8, 0.5); });
-        const s = -leg.stop - 6;
-        post('stop', s, LEFT_DOOR.includes(leg.to) ? -1.9 : 1.9, 0.95, 0.75, 0.75);
+        [600, 400, 200, 100].forEach((m) => { if (m < leg.stop - leg.start - 60) post(`left${m}`, -leg.stop + m, m > 200 ? 2.12 : -1.9, 1.4, 0.8, 0.5); });
+        const s = -leg.stop - 9;
+        post('stop', s, LEFT_DOOR.includes(leg.to) ? -1.9 : 1.9, 0.55, 0.66, 0.66);
         const [x, b] = [rx4(s), lane(s)];
-        box('flat', s - 0.3, s, x - 0.62, x + 0.62, b, b + 0.03, '#f7f6f0', { skip: 'uB' });
+        box('flat', s + 2.7, s + 3, x - 0.62, x + 0.62, b, b + 0.03, '#f7f6f0', { skip: 'uB' });
       });
       SIGNALS.forEach((s) => signal(s, rx4(s) + 2.3, lane(s) + 3.7, 'green', lane(s) + GROUND, 0, true));
     });

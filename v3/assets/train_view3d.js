@@ -344,7 +344,11 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
         if (d % 10) { text(String(Math.floor(d / 10)), w / 2, 36, 42, '#15161a'); fill('#15161a', 8, 63, w - 16, 3); text(String(d % 10), w / 2, 96, 54, '#15161a'); } else text(String(d / 10), w / 2, 64, 66, '#15161a');
       });
     }
-    put('stop', 128, 128, (w, h) => { fill('#f7f6f0', 0, 0, w, h); fill('#d90f0f', 8, 8, w - 16, h - 16); text('停', w / 2, h / 2 + 4, 84, '#fff'); });
+    // 停止位置目標。橙の枠の白いひし形。数字は入れない
+    put('stop', 128, 128, (w, h) => {
+      const diamond = (r, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(w / 2, h / 2 - r); g.lineTo(w / 2 + r, h / 2); g.lineTo(w / 2, h / 2 + r); g.lineTo(w / 2 - r, h / 2); g.fill(); };
+      diamond(63, '#ff8c1a'); diamond(40, '#f7f6f0');
+    });
     for (const m of [600, 400, 200, 100]) put(`left${m}`, 128, 80, (w, h) => { fill('#3a3d42', 0, 0, w, h); fill('#f39a3d', 6, 6, w - 12, h - 12); text(String(m), w / 2, h / 2 + 2, 54, '#15161a'); });
     for (const name of new Set([...RAPID, ...LEGS].flatMap((leg) => [leg.from, leg.to, ...leg.passing.map(([n]) => n)]))) put(`st${name}`, 236, 80, (w, h) => { fill('#f7f6f0', 0, 0, w, h); fill(BACK ? '#f2c21a' : '#f07c24', 0, h - 16, w, 10); text(name, w / 2, 32, 44, '#15161a'); });
     put('route4', 80, 80, (w, h) => { fill('#f7f6f0', 0, 0, w, h); fill('#1f7a4d', 6, 6, w - 12, h - 12); text('4', w / 2, h / 2 + 3, 56, '#fff'); });
@@ -551,11 +555,13 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
     quad('sign', s, [at(s, x - w / 2, y), at(s + turn, x + w / 2, y), at(s + turn, x + w / 2, y + h), at(s, x - w / 2, y + h)], [u0, v0, u1, v0, u1, v1, u0, v1], [k, k, k]);
   };
   /** 快速の速度制限の標識。[ここから, km/h, 標識] */
+  const SIGN_X = { '-340': 2.12, 9955: -3.8 }; // 左の線路が近くて、ふつうの位置（左 2.12m）に立てられない札の横の位置
   const limit = ([from, v, size]) => {
     if (size === null) return;
-    tube('flat', [[from + 0.05, -2.12, GROUND], [from + 0.05, -2.12, 2]], 0.045, '#c9ccc9', 6);
+    const x = SIGN_X[from] ?? -2.12;
+    tube('flat', [[from + 0.05, x, GROUND], [from + 0.05, x, 2]], 0.045, '#c9ccc9', 6);
     const h = v === 100 ? 0.55 : size === 0 ? 0.6 : 0.84;
-    card(`limit${from}`, from, -2.12, 2.15 - h, 0.72, h);
+    card(`limit${from}`, from, x, 2.15 - h, 0.72, h);
   };
   const disc = (layer, s, x, y, r, color, n = 10) => {
     if (outside(s)) return;
@@ -790,8 +796,8 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
     }
     // 停止位置の目印。ぴったり止まると、運転席の少し先に見える
     {
-      tube('flat', [[LINE.stop + 6.05, -1.9, GROUND], [LINE.stop + 6.05, -1.9, 1]], 0.04, '#444a4e', 6);
-      card('stop', LINE.stop + 6, -1.9, 0.95, 0.75, 0.75);
+      tube('flat', [[LINE.stop + 9.05, -1.9, GROUND], [LINE.stop + 9.05, -1.9, 0.6]], 0.04, '#444a4e', 6);
+      card('stop', LINE.stop + 9, -1.9, 0.55, 0.66, 0.66);
       box('flat', LINE.stop + 6, LINE.stop + 6.3, -0.62, 0.62, 0, 0.03, '#f7f6f0', { skip: 'uB' });
     }
   };
@@ -864,8 +870,8 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   [[90, -8.7], [91, 13]].forEach(([s, x]) => column(s, x, 0.72, 5.9, cream(s)));
   // 停止位置の目印（中野から来たとき）
   if (RAPID[0] !== LINE) {
-    tube('flat', [[6.05, -1.9, GROUND], [6.05, -1.9, 1]], 0.04, '#444a4e', 6);
-    card('stop', 6, -1.9, 0.95, 0.75, 0.75);
+    tube('flat', [[9.05, -1.9, GROUND], [9.05, -1.9, 0.6]], 0.04, '#444a4e', 6);
+    card('stop', 9, -1.9, 0.55, 0.66, 0.66);
     box('flat', 6, 6.3, -0.62, 0.62, 0, 0.03, '#f7f6f0', { skip: 'uB' });
   }
   // 左の柱の「無線切替」と、手前の鉄の柱
@@ -879,9 +885,9 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
 
   for (let s = -30; s < 48; s += 4.4) glow(s, 2.95, 4.2, 0.5, [0.5, 0.5, 0.46]);
   const people = (list, k) => list.forEach(([s, x, i]) => card(`man${i}`, s, x, FLOOR, 0.62, 1.62 + rand(s) * 0.16, k));
-  // 右のホーム。先の方は階段のところで幅が狭くなる
+  // 右のホーム。端の線は先まで一直線（奥は屋根の下が暗い）
   deck(START, 50, 1.65, 8.6, 0.98);
-  deck(50, 77, 3.4, 8.6, 0.8);
+  deck(50, 77, 1.65, 8.6, 0.8);
   ribbon('flat', START, 76, [2.6, 4.55], [8.8, 4.55], (s) => mul(rgb('#c4c5bd'), s < 50 ? 0.86 : 0.6));
   ribbon('flat', START, 76, [2.6, 4.55], [2.6, 5.4], rgb('#5d6364'));
   for (let s = -30; s < 48; s += 4.4) lamp(s, 2.95, 4.2);
