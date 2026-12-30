@@ -75,6 +75,29 @@ short.notch = -8;
 while (short.v > 0) step(short, 0.02);
 assert.strictEqual(short.done, null);
 
+// 次に通過する駅は、過ぎたら次へ移り、停車駅の前ではなくなる
+const { nextPass } = require('../assets/train.js');
+assert.strictEqual(nextPass(0)[0], '代々木');
+assert.strictEqual(nextPass(700)[0], '千駄ヶ谷');
+assert.strictEqual(nextPass(2400), undefined);
+
+// 駅名標。停まる駅と通過する駅は、画像に絵があり、となりの駅も分かる
+const sign = require('../assets/train_view3d_sign.js');
+LINES.forEach((l) => l.legs.forEach((leg) => {
+  const line = l.back ? 'JB' : 'JC';
+  [[leg.from, line], [leg.to, line], ...leg.passing.map(([n]) => [n, 'JB'])].forEach(([name, code]) => {
+    assert(sign.around(name, code) && sign.spot(name, code, true, true), `${name} の ${code} の駅名標`);
+  });
+}));
+Object.entries(sign.FACES).forEach(([line, names]) => names.forEach((n) => assert(sign.around(n, line), `${n} が ${line} の並びにある`)));
+// 画像は、並びから決まる大きさと同じ（駅を足したら tools/train_sign/make.js で作り直す）
+const webp = require('node:fs').readFileSync(`${__dirname}/../assets/train_sign.webp`);
+assert.strictEqual(webp.toString('latin1', 12, 16), 'VP8L');
+const bits = webp.readUInt32LE(21);
+assert.deepStrictEqual([(bits & 0x3fff) + 1, (bits >>> 14 & 0x3fff) + 1], sign.IMAGE);
+assert.deepStrictEqual(sign.around('四ツ谷', 'JC').map(([n]) => n), ['新宿', '四ツ谷', '御茶ノ水']);
+assert.deepStrictEqual(sign.around('千駄ヶ谷', 'JB').map(([n]) => n), ['代々木', '千駄ケ谷', '信濃町']);
+
 // 停止位置の目盛り: 縮尺は固定で ◀ から上が 10m。前後 1m は 100cm
 const { gaugeScale } = require('../assets/train.js');
 for (const d of [100, 50, 10, 1.1, -3]) assert.strictEqual(gaugeScale(d, 200).px, 20, `目盛り ${d}m`);
@@ -97,8 +120,12 @@ const env = {
 };
 new Function(...Object.keys(env), fs.readFileSync(`${__dirname}/../assets/train.js`, 'utf8'))(...Object.values(env));
 
-// 平面の眺めは、どの区間でも作って描ける
-const flat = new Function(`${fs.readFileSync(`${__dirname}/../assets/train_view.js`, 'utf8')}\nreturn trainView;`)();
-LINES.forEach((l) => l.legs.forEach((leg) => { const v = flat(fake(), leg); v.size(320, 180); v.draw(leg.start, 0); }));
+// 立体で描けない端末の平面の眺めも、どの区間でも作れて描ける
+const flat = new Function('g', 'LINE', `${fs.readFileSync(`${__dirname}/../assets/train_view.js`, 'utf8')}; return trainView(g, LINE);`);
+LINES.forEach((l) => l.legs.forEach((leg) => {
+  const v = flat(fake(), leg);
+  v.size(640, 400);
+  [leg.start, (leg.start + leg.stop) / 2, leg.stop - 60].forEach((pos) => v.draw(pos, 36000));
+}));
 
 console.log('ok', JSON.stringify(good));

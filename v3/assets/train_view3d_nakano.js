@@ -384,7 +384,7 @@ const trainNakano = (() => {
       roof(-186, ROOF, () => -14.8, () => -7.8, 4.4);
       each(HOME + 26, ROOF, 9, (q) => { box('flat', q, q + 0.3, edge(q) + 3.2, edge(q) + 3.5, FLOOR, 4.6, '#c3c6c0', { skip: 'tuB' }); lamp(q + 3, edge(q) + 1.3, 4.35); });
       each(-184, ROOF, 9, (q) => box('flat', q, q + 0.3, -11.2, -10.9, FLOOR, 4.4, '#a9afab', { skip: 'tuB' }));
-      for (const [q, x] of [[-176, 3.6], [-134, 3.4]]) if (on(q, q + 1)) card('st新宿', q, x, FLOOR + 1.75, 2.4, 0.82);
+      each(HOME + 26 + 3, ROOF - 4, 27, (q) => k.hung('新宿', q, edge(q) + 3.35, 4.58, [['JC', 1], ['JC', -1]])); // 柱と柱の間
       each(HOME + 30, TO, 3.4, (q, i) => card(`man${(i * 3 + 1) % 8}`, q + rand(q) * 2, edge(q) + 1.5 + rand(q + 1) * 2.4, FLOOR, 0.62, 1.66, q > ROOF ? 0.6 : 0.95));
       // 線路の間の柱と、停まっている電車の先の灯り
       each(-150, ROOF, 12, (q) => box('concrete', q, q + 0.9, -3.4, -2.6, GROUND, 5.6, '#e2dfd2', { u: 4, v: 6, skip: 'tuB' }));
