@@ -359,6 +359,7 @@ function stringed(p, bass, detail = 1) {
     b.add(circle(0.068, 0, 0.0, front + 0.009, 20), '#c9a06a');
     b.add(circle(0.056, 0, 0.0, front + 0.01, 20), DARK);
   }
+  for (const outline of open || painted ? [] : holes) topFace(b, outline, 0.006, (x, y) => height(x, y) + PAINT_LIFT, () => new THREE.Color('#1a100c'), 'matte'); // 胴の表に沿わせる
   if (open) {
     const at = body.curves.bridge;
     const airy = !bass && INSIDES[p.gtShape] === 'trestle'; // 中央に木が無く、左右の穴が1つの空洞につながる
@@ -369,7 +370,6 @@ function stringed(p, bass, detail = 1) {
       });
     }
   }
-  for (const outline of open || painted ? [] : holes) topFace(b, outline, 0.006, (x, y) => height(x, y) + PAINT_LIFT, () => new THREE.Color('#1a100c'), 'matte'); // 胴の表に沿わせる
   b.part('bind');
   if (fHoles?.rim && chosenBind) for (const outline of holes) { // 穴の縁の線
     const line = holeRim(outline, 0.0022); // 穴の外側へ。穴の上に張り出すと浮いて見える
