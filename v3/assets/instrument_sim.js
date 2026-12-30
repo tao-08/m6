@@ -16,6 +16,9 @@ import { FITS, fitOf, withFit, hasPegButton } from './guitar_choice.js';
 import { screwColorOf, withScrewColor } from './guitar_screws.js';
 import { buildInstrument } from './instrument_build.js';
 import { createStickers, SIZE } from './instrument_stickers.js';
+import { createSteps } from './instrument_steps.js';
+import { sound } from './instrument_effects.js';
+import { isOff, missing, takeOff, withOff } from './instrument_stage.js';
 import {
   INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
   METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
@@ -37,6 +40,8 @@ const fullBtn = root.querySelector('[data-act="full"]');
 const playBtn = root.querySelector('[data-act="play"]');
 const looksEl = root.querySelector('[data-looks]');
 const favsEl = root.querySelector('[data-favs]');
+const makeBtn = root.querySelector('[data-act="make"]');
+const soundBtn = root.querySelector('[data-act="sound"]'); // 組み立ての動きの音
 const favBtn = root.querySelector('[data-act="favorite"]'); // 表が無いサーバーでは出ない
 
 const el = (tag, attrs = {}, ...children) => {
@@ -83,6 +88,8 @@ const orbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
 const baseOrbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
 const pitchOf = (kind) => (kind === 'kb' ? 0.45 : 0.1);
 const target = new THREE.Vector3(); // カメラが見ている点。移動すると楽器の中心からずれる
+const home = new THREE.Vector3(); // 「最初の向き」で見る点。組み立てでは工程ごとに違う
+let steps = null; // 1から組み立てる（instrument_steps.js）
 let targetFor = null; // target を動かした楽器の種類
 const thumbsCache = new Map();
 const favThumbs = new Map();
@@ -92,7 +99,7 @@ let editing = null; // シートで開いているお気に入り
 
 function initThree() {
   try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, stencil: true, preserveDrawingBuffer: true });
   } catch (e) {
     console.error(e);
     stageEl.append(el('p', { class: 'isim-stage__err', text: 'この環境では3D表示を利用できません。' }));
@@ -120,13 +127,19 @@ function initThree() {
 
 const player = createPlayer({ el, voice: root.dataset.voice });
 function rebuildMesh() {
-  player.set(parts, instrument);
-  playBtn.hidden = instrument === 'kb';
+  const silent = instrument === 'kb' || Boolean(steps?.on) || missing(parts, instrument).hide.includes('string'); // 組み立て中と、弦の無い楽器は鳴らない
+  player.set(parts, silent ? '' : instrument);
+  playBtn.hidden = silent;
   if (!holder) return;
   if (currentObj) holder.remove(currentObj);
   currentObj = builtObject();
   if (instrument !== 'kb') stickers.show(instrument, lefty[instrument]);
   holder.add(currentObj);
+  if (steps?.on) { // 見る所は工程が決める
+    steps.dress(currentObj);
+    render();
+    return;
+  }
   const untouched = orbit.dist === baseOrbit.dist;
   baseOrbit.dist = Math.max(0.9, currentObj.userData.fit * 2.15);
   if (instrument === 'kb' && untouched) orbit.dist = baseOrbit.dist; // 鍵の数で幅が変わるので、拡大していなければ全体が入る距離に合わせる
@@ -141,12 +154,15 @@ function rebuildMesh() {
 
 /** 今の楽器の 3D モデル。種類ごとに直前の1本を残し、同じ組み合わせなら作り直さない（切り替えを軽くする） */
 function builtObject() {
-  const key = JSON.stringify({ ...currentCombo(), [`${instrument}Tone`]: 0 }); // 左利きは組み合わせに含まれる。音だけの項目では作り直さない
+  const making = Boolean(steps?.on);
+  const bareWood = making ? steps.wood() : undefined;
+  const key = JSON.stringify([{ ...currentCombo(), [`${instrument}Tone`]: 0 }, making, bareWood]); // 左利きは組み合わせに含まれる。音だけの項目では作り直さない
   const kept = built.get(instrument);
   if (kept?.key === key) return kept.obj;
   if (kept) Items.disposeItem(kept.obj);
-  const obj = buildInstrument(instrument, { ...parts, lefty: lefty[instrument], real: true, screws: true }, 3);
+  const obj = buildInstrument(instrument, { ...parts, lefty: lefty[instrument], real: true, screws: true, making, bareWood }, 3);
   realLook.dress(obj);
+  if (!making && instrument !== 'kb') takeOff(obj, instrument, parts);
   built.set(instrument, { key, obj });
   return obj;
 }
@@ -198,8 +214,9 @@ function settleTarget() {
 }
 
 function resetView() {
+  steps?.skip();
   Object.assign(orbit, baseOrbit);
-  target.set(0, 0, 0);
+  target.copy(home);
   render();
 }
 
@@ -207,7 +224,36 @@ function moved() {
   return Math.abs(orbit.yaw - baseOrbit.yaw) > 0.01
     || Math.abs(orbit.pitch - baseOrbit.pitch) > 0.01
     || Math.abs(orbit.dist - baseOrbit.dist) > 0.05
-    || target.length() > 0.01;
+    || target.distanceTo(home) > 0.01;
+}
+
+/* ----- 組み立ての工程ごとの見る所 ----- */
+/** 見る所（instrument_steps.js の viewOf）を、カメラの向き・距離・見る点に直す */
+function aimOf({ spot, y: own, dx = 0, dy = 0, w, h, yaw, pitch }) {
+  const mesh = currentObj.children[0];
+  const at = own ?? mesh.userData.spots[spot];
+  const y = spot || own !== undefined ? currentObj.position.y + mesh.position.y + (at?.y ?? at ?? mesh.userData.spots.head) + dy : 0;
+  const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  return { yaw, pitch, dist: Math.max(h, w / camera.aspect) / 2 / half + 0.03, target: new THREE.Vector3(lefty[instrument] ? -dx : dx, y, 0) };
+}
+function setHome(view) {
+  const { target: point, ...rest } = aimOf(view);
+  Object.assign(baseOrbit, rest);
+  home.copy(point);
+}
+let lookFrom = null;
+/** 今の所から見る所へ寄せる。k = 割合。0 で始めの所を覚え、もう着いていれば 0 を返す */
+function lookAt(view, k) {
+  const aim = aimOf(view);
+  if (k === 0 || !lookFrom) {
+    lookFrom = { ...orbit, target: target.clone() };
+    lookFrom.yaw = aim.yaw + Math.atan2(Math.sin(orbit.yaw - aim.yaw), Math.cos(orbit.yaw - aim.yaw)); // 近いほうへ回る
+  }
+  for (const key of ['yaw', 'pitch', 'dist']) orbit[key] = lookFrom[key] + (aim[key] - lookFrom[key]) * k;
+  target.lerpVectors(lookFrom.target, aim.target, k);
+  const far = Math.abs(aim.yaw - lookFrom.yaw) + Math.abs(aim.pitch - lookFrom.pitch) + Math.abs(aim.dist - lookFrom.dist) + aim.target.distanceTo(lookFrom.target);
+  if (k === 1) lookFrom = null;
+  return far > 0.02 ? 1 : 0;
 }
 
 function render() {
@@ -224,6 +270,7 @@ function resize() {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  if (steps?.on && !moved()) steps.enter();
   render();
 }
 
@@ -441,6 +488,10 @@ function shoot(scene, camera, size, gloss = true) {
 const onlyStrings = (pre, changes) => Boolean(stringPairOf(pre, parts[`${pre}Shape`])?.includes(changes[`${pre}Shape`]));
 
 function setParts(changes, user = true) {
+  if (steps?.on && user && changes[`${instrument}Shape`] !== undefined && !onlyStrings(instrument, changes)) {
+    changes = steps.shapeParts(changes[`${instrument}Shape`]);
+    user = false;
+  }
   const next = { ...parts, ...changes };
   for (const pre of ['gt', 'ba']) {
     if (!user || changes[`${pre}Shape`] === undefined || onlyStrings(pre, changes)) continue;
@@ -454,10 +505,30 @@ function setParts(changes, user = true) {
     next.baGuardColor = FaceParts.guardColorOf('ba', next.baShape, next.baGuard);
   }
   if (user) for (const k of Object.keys(changes)) touched[FaceParts.carries(k, changes[k]) ? 'add' : 'delete'](k);
-  parts = FaceParts.normalize(next);
+  if (instrument !== 'kb') next[`${instrument}Off`] = settleOff(next, changes);
+  const done = FaceParts.normalize(next);
   thumbHold = performance.now() + THUMB_WAIT;
-  rebuildMesh();
+  const change = () => { parts = done; rebuildMesh(); };
+  if (steps?.on) steps.animate(Object.keys(done).filter((key) => key.startsWith(instrument) && done[key] !== parts[key]), change, (names) => paintColor(done, names), done);
+  else change();
   renderPanel();
+}
+
+/** 付けない部品。部品を選んだら付ける。組み立てでは、元からあるピックガードを外したら、下の穴を見せる */
+const OFF_BY = { Peg: ['Peg', 'PegButton', 'PegColor'], Bridge: ['Arm', 'Tail'] };
+function settleOff(next, changes) {
+  const pre = instrument;
+  let off = next[`${pre}Off`];
+  if (changes[`${pre}Off`] === undefined) for (const [name, keys] of Object.entries(OFF_BY)) if (keys.some((key) => changes[pre + key] !== undefined && changes[pre + key] !== parts[pre + key])) off = withOff(off, name, false);
+  if (next[`${pre}Guard`]) return withOff(off, 'Guard', false);
+  return steps?.on ? withOff(off, 'Guard', Boolean(standardParts(pre, next[`${pre}Shape`])[`${pre}Guard`])) : off;
+}
+
+/** 組み立てで吹き付ける霧の色 */
+function paintColor(p, names) {
+  const pre = instrument;
+  const color = names.includes('Color') || !names.some((n) => n === 'Wood' || n === 'Head') ? FaceParts.INSTRUMENT_COLORS[p[`${pre}Color`]] : Items.neckColor({ ...p, real: true }, pre === 'ba');
+  return new THREE.Color(color).getStyle();
 }
 
 function randomize() {
@@ -525,7 +596,7 @@ let favorites = favBtn ? JSON.parse(root.dataset.favorites) : [];
 let favBusy = false;
 
 /** 標準のときは保存しない項目と、その値（lib/instrument_favorite.php と同じ） */
-const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Lid', 'Peg', 'PegButton', 'PegColor', 'Knob', 'KnobColor', 'Tip', 'ScrewColor', 'Fit', 'Tone']
+const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Lid', 'Peg', 'PegButton', 'PegColor', 'Knob', 'KnobColor', 'Tip', 'ScrewColor', 'Fit', 'Off', 'Tone']
   .filter((name) => FaceParts.FIELDS[kind + name]).map((name) => [kind + name, FaceParts.FIELDS[kind + name][2]]));
 
 /** 今の楽器の組み合わせ（保存する形） */
@@ -593,6 +664,7 @@ function markFavorite() {
 }
 
 function applyFavorite(fav) {
+  steps?.toggle(false); // 登録した楽器は普段の編集で開く
   instrument = fav.kind;
   // 保存の無い登録（stickers が無い）は、今貼ってあるものを残す
   if (instrument !== 'kb' && fav.stickers) stickers?.load(instrument, fav.stickers);
@@ -847,10 +919,12 @@ function renderTabs() {
       text: label,
       on: {
         click: () => {
+          steps?.skip();
           instrument = id;
           renderTabs();
           rebuildMesh();
-          orbit.dist = baseOrbit.dist;
+          if (steps?.on) steps.enter();
+          else orbit.dist = baseOrbit.dist;
           render();
           renderPanel();
         },
@@ -859,13 +933,14 @@ function renderTabs() {
   }
   for (const tab of tabsEl.querySelectorAll('.tab')) {
     const on = tab.dataset.id === instrument;
+    tab.hidden = Boolean(steps?.on) && tab.dataset.id === 'kb'; // 組み立てはギターとベースだけ
     tab.classList.toggle('is-active', on);
     tab.setAttribute('aria-pressed', String(on));
   }
 }
 
 /** of・to = 1つの番号に複数の項目をまとめた欄で、選んでいる番号と、選んだときに入れる値 */
-function swatchGroup(title, key, list, names, order = null, of = (v) => v, to = (i) => i) {
+function swatchGroup(title, key, list, names, order = null, of = (v) => v, to = (i) => i, pick = (i) => setParts({ [key]: to(i) })) {
   const ids = order || list.map((_, i) => i);
   const standard = of(standardOf(key));
   return el('section', { class: 'isim-group' },
@@ -876,7 +951,7 @@ function swatchGroup(title, key, list, names, order = null, of = (v) => v, to = 
       'aria-label': `${title}: ${names[i] || i}`,
       title: names[i] || String(i),
       'aria-pressed': String(of(parts[key]) === i),
-      on: { click: () => setParts({ [key]: to(i) }) },
+      on: { click: () => pick(i) },
     }, el('span', { class: 'isim-swatch__dot', style: `background:${list[i]}` }))))
   );
 }
@@ -1076,8 +1151,13 @@ function renderPanel() {
   thumbSeen.disconnect(); // 作り直す前の欄の順番待ちは捨てる
   thumbWaiting.clear();
   const pre = instrument;
-  const colorList = (key) => FaceParts.INSTRUMENT_COLORS.slice(0, FaceParts.FIELDS[key][1] + 1);
   renderSections();
+  steps?.renderNav();
+  root.classList.toggle('is-done', Boolean(steps?.last));
+  if (steps?.on) {
+    replacePanel(steps.panel());
+    return;
+  }
   if (pre === 'kb') {
     replacePanel([
       shapeSection('kbShape'),
@@ -1091,8 +1171,9 @@ function renderPanel() {
     return;
   }
   const groups = { shape: shapeSections, body: bodySections, neck: neckSections, parts: partSections, tail: tailBrief, pickup: pickupBrief, sound: soundSections, sticker: () => [stickerGroup()] };
-  replacePanel(groups[section](pre, colorList));
+  replacePanel(groups[section](pre));
 }
+const colorList = (key) => FaceParts.INSTRUMENT_COLORS.slice(0, FaceParts.FIELDS[key][1] + 1);
 
 /* ----- 設定のタブ ----- */
 // 見えているタブの項目だけを作る（見本の絵は、そのタブを開いたときに描く）
@@ -1108,7 +1189,7 @@ function renderSections() {
       on: { click: () => showSection(id) },
     })));
   }
-  sectionsEl.hidden = instrument === 'kb';
+  sectionsEl.hidden = instrument === 'kb' || Boolean(steps?.on);
   // ピックアップを選べない形では、タブを出さない
   const noPickup = instrument !== 'kb' && !(instrument === 'ba' ? FaceParts.PICKUP_SHAPES_BA.includes(parts.baShape)
     : FaceParts.PICKUP_SHAPES.includes(parts.gtShape) || FaceParts.hasPickupRing(parts));
@@ -1152,7 +1233,8 @@ function soundSections(pre) {
 
 const shapeSections = (pre) => [shapeSection(`${pre}Shape`)];
 
-function bodySections(pre, colorList) {
+/** 胴の選ぶ欄。組み立てでは工程ごとに分けて出す */
+function bodyGroups(pre) {
   const { color: bindColor, type: bindType } = FaceParts.bindOf(parts[`${pre}Bind`]);
   const binding = swatchGroup('バインディング', `${pre}Bind`, BIND_SWATCHES, BIND_NAMES, null, (v) => FaceParts.bindOf(v).color, (i) => (i ? bindType * 10 + i : 0));
   const grain = thumbGroup('木目', `${pre}Grain`, GRAIN_NAMES, (i) => grainThumb(`${pre}Grain`, i), GRAIN_ORDER);
@@ -1162,17 +1244,18 @@ function bodySections(pre, colorList) {
   }
   const color = swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length));
   color.append(el('div', { class: 'isim-toggles', role: 'group' }, partToggle(`${pre}Metallic`, 'メタリック')));
-  return [
-    color,
-    ...(pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : []), // PRS の裏の色
-    grain,
-    ...(parts[`${pre}Grain`] ? [depthGroup(pre)] : []),
-    optionGroup('ボディの塗装', `${pre}BodyFinish`, BODY_FINISH_NAMES, ['body', 0.3, 0, 0.5]),
-    optionGroup('加工', `${pre}Age`, AGE_NAMES, ['body', 0.48], AGE_ORDER),
-    binding,
-    ...(bindColor ? [bindTypeGroup(pre, bindColor)] : []),
-  ];
+  return {
+    color: [color, ...(pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : [])], // PRS は裏の色も
+    grain: [grain, ...(parts[`${pre}Grain`] ? [depthGroup(pre)] : [])],
+    finish: [
+      optionGroup('ボディの塗装', `${pre}BodyFinish`, BODY_FINISH_NAMES, ['body', 0.3, 0, 0.5]),
+      optionGroup('加工', `${pre}Age`, AGE_NAMES, ['body', 0.48], AGE_ORDER),
+      binding,
+      ...(bindColor ? [bindTypeGroup(pre, bindColor)] : []),
+    ],
+  };
 }
+const bodySections = (pre) => Object.values(bodyGroups(pre)).flat();
 
 /** バインディングの種類。値は色とまとめた番号 */
 function bindTypeGroup(pre, color) {
@@ -1199,25 +1282,29 @@ function woodDepthGroup(title, key, kind, color, cut) {
 }
 
 const noHead = (pre) => pre === 'gt' && Items.isHeadless(parts.gtShape);
-function neckSections(pre) {
+/** ネックの選ぶ欄。組み立てでは工程ごとに分けて出す。necksOf = 選べるネックの色、pick = 選んだとき */
+function neckGroups(pre, necksOf = () => true, pick = undefined) {
   const backToo = pre === 'gt' && parts.gtShape === 2; // レスポールは胴の裏も同じ色
   const standard = Items.neckColor({ ...parts, real: true, [`${pre}Wood`]: 0 }, pre === 'ba');
   const necks = neckChoices(FaceParts, parts[`${pre}Wood`], standard, backToo, parts[`${pre}Color`]);
   const heads = headChoices(FaceParts, parts, pre, Items.neckColor({ ...parts, real: true }, pre === 'ba'));
   const cuts = woodCuts(parts, pre);
   const neckHex = Items.neckColor({ ...parts, real: true }, pre === 'ba');
-  return [
+  return { board: [
     swatchGroup('指板', `${pre}Neck`, NECK_SWATCHES, NECK_NAMES, NECK_ORDER),
     woodDepthGroup('指板の木目', `${pre}BoardGrain`, BOARD_KINDS[parts[`${pre}Neck`]] ?? NECK_KIND, new THREE.Color(FaceParts.BOARD_COLORS[parts[`${pre}Neck`]]), cuts.board),
     optionGroup('インレイ', `${pre}Inlay`, INLAY_NAMES, ['neck', 0.075]),
     ...(parts[`${pre}Inlay`] ? [swatchGroup('インレイの色', `${pre}InlayColor`, INLAY_SWATCHES, INLAY_COLOR_NAMES)] : []),
-    swatchGroup(backToo ? 'ネック・ボディ裏' : 'ネック', `${pre}Wood`, necks.list, necks.names, necks.order),
+  ], neck: [
+    swatchGroup(backToo ? 'ネック・ボディ裏' : 'ネック', `${pre}Wood`, necks.list, necks.names, necks.order.filter(necksOf), undefined, undefined, pick),
     woodDepthGroup('ネックの木目', `${pre}NeckGrain`, NECK_KINDS[neckHex] || NECK_KIND, new THREE.Color(neckHex), cuts.neck),
+  ], finish: [
     // 艶の出る裏を斜めから写す
     optionGroup('ネックの塗装', `${pre}NeckFinish`, NECK_FINISH_NAMES, ['neck', 0.06, 0, 3.6]),
     ...(noHead(pre) ? [] : [swatchGroup('ヘッド', `${pre}Head`, heads.list, heads.names, heads.order)]),
-  ];
+  ] };
 }
+const neckSections = (pre) => Object.values(neckGroups(pre)).flat();
 
 /** ブリッジの名前（gtArm の番号順）。同じ番号でも形で実物の呼び名が違う */
 function bridgeNames(shape) {
@@ -1346,22 +1433,8 @@ function screwGroups(pre, part) {
 }
 
 function partSections(pre) {
-  const toggles = [
-    ['Line', 'ライン'],
-    ['FHole', 'f字孔'],
-    ...(pre === 'ba' ? [['Rest', 'フィンガーレスト'], ['Fence', 'ピックアップフェンス'], ['Wrap', 'フレットラップ']] : []),
-    ['Lid', '裏蓋'],
-  ].filter(([name]) => allowed(pre + name)).map(([name, label]) => partToggle(pre + name, label, name === 'Lid' ? lookBehind : undefined));
-  const guard = guardChoices(FaceParts, pre, parts[`${pre}Shape`]);
   return [
-    ...variationGroup(guard.presets),
-    ...stringGroup(stringPairOf(pre, parts[`${pre}Shape`])),
-    ...versionGroup(versionsOf(pre, parts[`${pre}Shape`])),
-    ...(!guard.order.length ? [] : [
-      guard.presets ? modelGuardGroup(guard.presets) : optionGroup('ピックガード', `${pre}Guard`, guard.names, ['body', 0.48], guard.order),
-      swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),
-    ]),
-    swatchGroup('パーツの色', `${pre}Metal`, METALS.map((m) => m[0]), METALS.map((m) => m[1])),
+    ...offGroups(Object.keys(OFF_NAMES), [], true), ...modelGroups(pre), ...guardGroups(pre), metalGroup(pre),
     ...pegGroups(pre).flatMap((_, n) => brief(() => [pegGroups(pre)[n]], n ? 'PegButton' : 'Peg')),
     ...knobGroups(pre).flatMap((_, n) => brief(() => [knobGroups(pre)[n]], 'Knob')),
     ...tipGroups(pre),
@@ -1369,8 +1442,143 @@ function partSections(pre) {
     ...brief(() => nutGroups(pre), 'Nut'),
     ...brief(() => plateGroups(pre), 'Plate'),
     ...brief(() => pinGroups(pre), 'Pin'),
-    el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: '仕上げ・装備' }), el('div', { class: 'isim-toggles' }, ...toggles)),
+    ...toggleGroup(pre, EXTRAS.map(([name]) => name)),
   ];
+}
+
+/** 部品を付けない欄。付けないあいだは、その部品の色や形の欄（groups）を出さない。only = 外してあるときだけ出す */
+const OFF_NAMES = { Peg: 'ペグ', Bridge: 'ブリッジ', String: '弦', Pin: 'ストラップピン' };
+function offGroups(names, groups = [], only = false) {
+  const key = `${instrument}Off`;
+  const list = names.filter((name) => !only || isOff(parts[key], name));
+  return [...list.map((name) => {
+    const input = el('input', { type: 'checkbox' });
+    input.checked = isOff(parts[key], name);
+    input.addEventListener('change', () => setParts({ [key]: withOff(parts[key], name, input.checked) }));
+    return el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: OFF_NAMES[name] }), el('div', { class: 'isim-toggles' }, el('label', { class: 'isim-toggle' }, input, el('span', { text: 'なし' }))));
+  }), ...(names.length === 1 && isOff(parts[key], names[0]) ? [] : groups)];
+}
+
+/** 付け外しだけの部品 */
+const EXTRAS = [['Line', 'ライン'], ['FHole', 'f字孔'], ['Rest', 'フィンガーレスト'], ['Fence', 'ピックアップフェンス'], ['Wrap', 'フレットラップ'], ['Lid', '裏蓋']];
+function toggleGroup(pre, wanted) {
+  const toggles = EXTRAS.filter(([name]) => wanted.includes(name) && FaceParts.FIELDS[pre + name] && allowed(pre + name))
+    .map(([name, label]) => partToggle(pre + name, label, name === 'Lid' ? lookBehind : undefined));
+  return toggles.length ? [el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: '仕上げ・装備' }), el('div', { class: 'isim-toggles' }, ...toggles))] : [];
+}
+
+const guardsNow = (pre) => guardChoices(FaceParts, pre, parts[`${pre}Shape`]);
+/** 同じ形の中の違い（プリセット・弦の数・年代） */
+const modelGroups = (pre) => [
+  ...variationGroup(guardsNow(pre).presets),
+  ...stringGroup(stringPairOf(pre, parts[`${pre}Shape`])),
+  ...versionGroup(versionsOf(pre, parts[`${pre}Shape`])),
+];
+function guardGroups(pre) {
+  const guard = guardsNow(pre);
+  return !guard.order.length ? [] : [
+    guard.presets ? modelGuardGroup(guard.presets) : optionGroup('ピックガード', `${pre}Guard`, guard.names, ['body', 0.48], guard.order),
+    swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),
+  ];
+}
+const metalGroup = (pre) => swatchGroup('パーツの色', `${pre}Metal`, METALS.map((m) => m[0]), METALS.map((m) => m[1]));
+
+/* ----- 1から組み立てる（instrument_steps.js）に渡す欄 ----- */
+const stepGroups = {
+  shape() {
+    const group = shapeGroup('シェイプ', `${instrument}Shape`);
+    group.firstChild.replaceWith(el('div', { class: 'isim-group__head' }, group.firstChild.cloneNode(true), leftyToggle()));
+    return group;
+  },
+  models: () => modelGroups(instrument),
+  /** 胴の木材。list = [{ name, color, grain }] */
+  woods(title, list, current, pick) {
+    const key = `${instrument}Grain`;
+    const group = thumbGroup(title, key, list.map((w) => w.name), (i) => {
+      const color = new THREE.Color(FaceParts.INSTRUMENT_COLORS[list[i].color]);
+      return thumbImg(`grain:${list[i].grain}:1:${color.getHexString()}`, () => drawGrain(list[i].grain, 1, color));
+    }, list.map((_, i) => i), current, pick, null);
+    group.classList.add('isim-grains');
+    return group;
+  },
+  grain: () => bodyGroups(instrument).grain,
+  board: () => neckGroups(instrument).board,
+  neckWood: (necksOf, pick) => neckGroups(instrument, necksOf, pick).neck,
+  neckFinish: () => neckGroups(instrument).finish,
+  screws: (part) => screwGroups(instrument, part),
+  /** 塗装。bare = 胴の木材、paint(色)・strip() = 塗る・塗装なしに戻す、necks = 一緒に塗るネックの色（別々に塗る形は null） */
+  paint({ painted, bare, paint, strip, necks }) {
+    const pre = instrument;
+    const { grain, finish } = bodyGroups(pre);
+    const key = `${pre}Color`;
+    const color = swatchGroup('色', key, instrumentColorSwatches(colorList(key), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(key).length), (v) => (painted ? v : null), undefined, paint);
+    const none = el('button', { type: 'button', class: 'isim-swatch', 'aria-label': '色: 塗装なし', title: '塗装なし', 'aria-pressed': String(!painted), on: { click: strip } },
+      el('span', { class: 'isim-swatch__dot isim-swatch__dot--bare', style: `background-color:${FaceParts.INSTRUMENT_COLORS[bare.color]}` }));
+    color.querySelector('.isim-swatches').prepend(none);
+    color.append(el('div', { class: 'isim-toggles', role: 'group' }, partToggle(`${pre}Metallic`, 'メタリック')));
+    const neck = necks && neckGroups(pre, necks);
+    return [color, ...(pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : []), ...grain, ...finish, ...(neck ? [neck.neck[0], ...neck.finish] : [])];
+  },
+  pegs: () => offGroups(['Peg'], [...pegGroups(instrument), metalGroup(instrument)]),
+  pickups: () => pickupGroups(),
+  hasGuard: () => guardsNow(instrument).order.length > 0,
+  guards: () => guardGroups(instrument),
+  joints: () => [...nutGroups(instrument), ...plateGroups(instrument)],
+  bridge: () => offGroups(['Bridge'], [...bassBridgeGroups(instrument), metalGroup(instrument), ...(instrument === 'gt' && parts.gtShape !== FaceParts.ACOUSTIC ? tailSections() : [])]),
+  knobs: () => [...knobGroups(instrument), ...tipGroups(instrument), metalGroup(instrument)],
+  finish: () => [stickerGroup(), ...offGroups(['String']), ...offGroups(['Pin'], pinGroups(instrument))],
+  toggles: (names) => toggleGroup(instrument, names),
+};
+
+/** 編集中の楽器をまとめて取り出す・入れ替える */
+const packed = () => ({ instrument, section, parts, lefty: { ...lefty }, touched: [...touched], stickers: stickers ? { gt: stickers.list('gt'), ba: stickers.list('ba') } : null });
+function unpack(saved) {
+  if (INSTRUMENTS.some(([id]) => id === saved.instrument)) instrument = saved.instrument;
+  if (SECTIONS.some(([id]) => id === saved.section)) section = saved.section;
+  parts = FaceParts.normalize(saved.parts);
+  for (const kind of Object.keys(lefty)) lefty[kind] = Boolean(saved.lefty?.[kind]);
+  touched.clear();
+  if (Array.isArray(saved.touched)) for (const key of saved.touched) touched.add(key);
+  if (stickers && saved.stickers) for (const kind of ['gt', 'ba']) stickers.load(kind, saved.stickers[kind]);
+}
+
+function startSteps() {
+  steps = createSteps({
+    el,
+    stepsEl: root.querySelector('[data-steps]'),
+    navEl: root.querySelector('[data-step-nav]'),
+    sim: {
+      canvas: renderer.domElement, render, look: lookAt, home: setHome, groups: stepGroups, standard: standardParts, setParts, pack: packed, unpack,
+      kind: () => instrument,
+      setKind: (kind) => { instrument = kind; },
+      parts: () => parts,
+      object: () => currentObj,
+      behind: () => Math.cos(orbit.yaw) < 0,
+      project: (v) => v.project(camera),
+      /** 今の種類だけを、渡した中身に入れ替える（最初から） */
+      clear(changes) {
+        lefty[instrument] = false;
+        stickers.load(instrument, []);
+        setParts(changes, false);
+      },
+      /** mode = 組み立てと普段の編集を切り替えた */
+      redraw(mode = false) {
+        if (mode) {
+          root.classList.toggle('is-making', steps.on);
+          makeBtn.setAttribute('aria-pressed', String(steps.on));
+          renderTabs();
+          rebuildMesh();
+          if (!steps.on) {
+            baseOrbit.yaw = 0.25;
+            baseOrbit.pitch = pitchOf(instrument);
+            home.set(0, 0, 0);
+            resetView();
+          }
+        }
+        renderPanel();
+      },
+    },
+  });
 }
 
 /* ----- 回転・移動・拡大縮小 ----- */
@@ -1389,7 +1597,7 @@ stageEl.addEventListener('pointerdown', (e) => {
   dragged = null;
   if (pointers.size > 1) pinched = true;
   if (pointers.size === 2) lastPinch = spread(); // 最初の間隔を持っておかないと、2本指の移動で大きさが少し変わる
-  if (canStick() && pointers.size === 1 && !panning) {
+  if (canStick() && !steps?.skip() && (!steps?.on || steps.last) && pointers.size === 1 && !panning) {
     const at = touchAt(e);
     const hit = at && stickers.hit(at);
     if (hit) dragged = { sticker: hit, dx: hit.x - at.x, dy: hit.y - at.y };
@@ -1505,6 +1713,12 @@ looksEl.addEventListener('click', (e) => {
   render();
 });
 
+function showSound() {
+  soundBtn.setAttribute('aria-pressed', String(sound.on));
+  soundBtn.classList.toggle('is-active', sound.on);
+  soundBtn.querySelector('.icon').textContent = sound.on ? 'volume_up' : 'volume_off';
+}
+showSound();
 root.addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'reset') resetView();
@@ -1512,6 +1726,8 @@ root.addEventListener('click', (e) => {
   if (act === 'zoom-out') { zoomTo(orbit.dist * 1.25); render(); }
   if (act === 'play') player.demo();
   if (act === 'random') randomize();
+  if (act === 'make') { closeHint('isim-fav-hint'); steps?.toggle(); }
+  if (act === 'sound') { sound.on = !sound.on; sound.wake(); showSound(); }
   if (act === 'png') savePng();
   if (act === 'fold') {
     folded = !folded;
@@ -1532,7 +1748,8 @@ const STATE_KEY = 'isim-state';
 
 function saveState() {
   try {
-    localStorage.setItem(STATE_KEY, JSON.stringify({ instrument, section, parts, lefty, touched: [...touched] }));
+    const now = steps ? packed() : { instrument, section, parts, lefty, touched: [...touched] };
+    localStorage.setItem(STATE_KEY, JSON.stringify(steps ? steps.save(now) : now));
   } catch { /* 覚えられない環境では毎回ノーマル仕様 */ }
 }
 
@@ -1540,11 +1757,11 @@ function restoreState() {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(STATE_KEY)); } catch { /* 読めなければ初めの楽器のまま */ }
   if (!saved?.parts) return;
-  parts = FaceParts.normalize(saved.parts);
-  if (INSTRUMENTS.some(([id]) => id === saved.instrument)) instrument = saved.instrument;
-  if (SECTIONS.some(([id]) => id === saved.section)) section = saved.section;
-  for (const kind of Object.keys(lefty)) lefty[kind] = Boolean(saved.lefty?.[kind]);
-  if (Array.isArray(saved.touched)) for (const key of saved.touched) touched.add(key);
+  // ステッカーは instrument_stickers.js が今の楽器の分を覚えているので、ここでは戻さない
+  const draft = steps?.restore(saved);
+  unpack({ ...(draft || saved), stickers: null });
+  root.classList.toggle('is-making', Boolean(steps?.on));
+  makeBtn.setAttribute('aria-pressed', String(Boolean(steps?.on)));
 }
 
 /** ギャラリーの「コピーして編集」で渡された楽器を開く */
@@ -1560,17 +1777,21 @@ function openCopy() {
   render();
 }
 
-restoreState();
 if (initThree()) {
+  startSteps();
+  restoreState();
   renderTabs();
   rebuildMesh();
-  orbit.dist = baseOrbit.dist;
+  if (steps.on) steps.enter();
+  else orbit.dist = baseOrbit.dist;
   render();
   renderPanel();
   renderFavorites();
   openCopy();
   showStartHints();
 } else {
+  makeBtn.hidden = true;
+  restoreState();
   if (section === 'sticker') section = 'shape'; // 3D が出ないとステッカーは使えない
   renderTabs();
   rebuildMesh(); // 3D が無くても、音は鳴らせる

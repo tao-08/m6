@@ -190,6 +190,7 @@ export function createPlayer({ el, voice }) {
   };
   const nameOf = (choice) => (choice.length > 1 ? choice.map((i) => SLOTS[sound.pickups[i].slot]).join('＋') : SLOTS[sound.pickups[choice[0]].slot]);
   function build() {
+    if (!sound) return [el('p', { class: 'muted small', text: '弦を付けると音を鳴らせます。' })];
     if (broken) return [el('p', { class: 'muted small', text: 'この端末では音を再生できません。' })];
     drawBoard();
     const electric = !sound.acoustic, [near, mid, far] = spots();
@@ -212,8 +213,8 @@ export function createPlayer({ el, voice }) {
     ];
   }
   /** 「サウンド」のタブの、弾く欄 */
-  function groups() { view = el('div', { class: 'isim-sound' }, ...build()); warm(); return [view]; }
-  function update() { if (view?.isConnected && sound) view.replaceChildren(...build()); }
+  function groups() { view = el('div', { class: 'isim-tone' }, ...build()); warm(); return [view]; }
+  function update() { if (view?.isConnected) view.replaceChildren(...build()); }
 
   return { set, groups, demo, stop };
 }
