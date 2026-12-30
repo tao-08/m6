@@ -849,7 +849,45 @@ function optionGroup(title, key, names, focus, order = null) {
   return group;
 }
 
-const shapeGroup = (title, key) => thumbGroup(title, key, SHAPE_NAMES[instrument], (i) => shapeThumb(instrument, i));
+/** シェイプの欄の中身。モデル違いがある形を選んでいるときは、その行の下に名前だけの選択を出す */
+function shapeGroup(title, key) {
+  const group = thumbGroup(title, key, SHAPE_NAMES[instrument], (i) => shapeThumb(instrument, i));
+  group.classList.add('isim-shapes');
+  const { names, models } = guardChoices(instrument, parts[key]);
+  const selected = group.querySelector('.isim-thumb[aria-pressed="true"]');
+  if (models && selected) selected.after(variantButtons(names, models, parts[key]));
+  return group;
+}
+
+/** モデル違いは、ピックガードの番号として持つ。シェイプに付く選択なので、ほかの形へは引き継がない */
+function variantButtons(names, models, shape) {
+  const key = `${instrument}Guard`;
+  const buttons = models.map((i) => el('button', {
+    type: 'button',
+    class: 'isim-variant',
+    'aria-pressed': String(parts[key] === i),
+    text: names[i],
+    on: { click: () => { touched.delete(key); setParts({ [key]: i }, false); } },
+  }));
+  return el('div', { class: 'isim-variants', role: 'group', 'aria-label': 'モデル', 'data-id': `variants-${shape}` }, ...buttons);
+}
+
+/** 欄を入れ替える。モデルの選択が出入りするときは、下の行の見本を滑らせる */
+function replacePanel(nodes) {
+  const items = () => [...panelEl.querySelectorAll('.isim-shapes .isim-thumb, .isim-shapes .isim-variants')];
+  const shown = () => panelEl.querySelector('.isim-variants')?.dataset.id;
+  const before = shown();
+  const next = nodes[0]?.querySelector?.('.isim-variants')?.dataset.id;
+  const change = () => panelEl.replaceChildren(...nodes);
+  if (!items().length || !nodes[0]?.classList.contains('isim-shapes') || before === next) { change(); return; }
+  motion.flip({
+    items,
+    change,
+    key: (node) => node.dataset.id || node.getAttribute('aria-label'),
+    enter: (node) => motion.slide([node], { y: -8 }),
+    axis: 'xy',
+  });
+}
 
 /** 左利きの切り替え。弾く人に合わせるものなので、シェイプを変えてもリセットしても残る */
 function leftyToggle() {
@@ -890,7 +928,7 @@ function renderPanel() {
     return;
   }
   const groups = { shape: shapeSections, body: bodySections, neck: neckSections, parts: partSections, pickup: pickupGroups, sticker: () => [stickerGroup()] };
-  panelEl.replaceChildren(...groups[section](pre, colorList));
+  replacePanel(groups[section](pre, colorList));
 }
 
 /* ----- 設定のタブ ----- */
