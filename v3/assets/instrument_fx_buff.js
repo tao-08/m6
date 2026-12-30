@@ -1,7 +1,7 @@
 /* 組み立てモードの加工の動き: 艶出しのバフがけ。書き方は instrument_effects.js */
 import { bodyView, clearOver, filmOn, noiseOf, restOn, smooth, specksOf, strokes, within } from './instrument_fx_film.js';
 
-const [START, STOP, END] = [260, 3500, 4100]; // 水研ぎの曇りが出る → 磨く → 照りが走る（ミリ秒）
+const [START, STOP, END] = [200, 2350, 2800]; // 水研ぎの曇りが出る → 磨く → 照りが走る（ミリ秒）
 const WHEEL = [84, 72]; // 綿のバフ [半径, 幅]（mm）
 const SHEETS = 5; // 重ねるバフの枚数
 const TURN = 0.021; // 1ミリ秒に回る角度。実物の毎分1750回転は速すぎて止まって見えるので、遅くする

@@ -2,7 +2,7 @@
 import { bodyView, clearOver, filmOn, noiseOf, restOn, smooth, specksOf, strokes, within } from './instrument_fx_film.js';
 
 /** 荒い木地を磨く → 目止めを塗って、斜めにこすり取る → 乾いた目止めを磨いて落とす（ミリ秒） */
-const [SAND, FILL, LEVEL, END] = [1500, 3000, 4500, 4800];
+const [SAND, FILL, LEVEL, END] = [1050, 2050, 3100, 3350];
 const BLOCK = [66, 122, 34]; // 当て木 [横, 縦, 高さ]（mm）
 const CARD = [88, 56]; // ヘラ [幅, 高さ]
 const SLANT = 0.6; // ヘラの向き。木目に対して斜め
@@ -106,7 +106,7 @@ export default {
             const size = [38 * MM, 66 * MM];
             film.add(2, x, y, size, 1);
             if (t >= FILL) film.add(1, x, y, size, -0.5);
-            film.add(0, x, y, size, at < stop ? 0.12 : 0);
+            film.add(0, x, y, size, at < stop ? 0.17 : 0);
           }
           const { x, y, speed } = rub(within(t, start, stop));
           const touching = rest(block, x, y, [BLOCK[0] / 2 * MM, BLOCK[1] / 2 * MM]);
@@ -122,8 +122,9 @@ export default {
             block.visible = k < 0.25;
           }
         } else {
-          for (let i = 1; i <= steps; i++) {
-            const { x, y } = wipe(within(past + (t - past) * i / steps, SAND, FILL - 60));
+          const fine = steps * 3; // ヘラは速いので、もっと細かく
+          for (let i = 1; i <= fine; i++) {
+            const { x, y } = wipe(within(past + (t - past) * i / fine, SAND, FILL - 60));
             film.add(1, x, y, [46 * MM, 26 * MM], 0.55, { turn: SLANT });
             film.add(0, x, y, [46 * MM, 26 * MM], -0.5, { turn: SLANT });
           }

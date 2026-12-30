@@ -3,7 +3,7 @@ import { burstOf, burstMix } from './guitar_paint.js';
 import { clamp, clearOver, filmOn, noiseOf, smooth, specksOf, within } from './instrument_fx_film.js';
 
 /** 中央の色 → 中間の色 → 縁の色を吹き終わる時刻（ミリ秒） */
-const [CENTRE, MIDDLE, RIM, END] = [1050, 2300, 3550, 3800];
+const [CENTRE, MIDDLE, RIM, END] = [720, 1570, 2420, 2600];
 const FAR = 78; // 先端から胴まで（mm）
 const ROWS = 5; // 全体に吹くときの往復の数
 
@@ -154,7 +154,7 @@ export default {
             const k = within(past + (t - past) * i / steps, start + 60, stop - 90);
             if (k <= 0 || k >= 1) continue;
             const { x, y } = aimAt(stage, k);
-            film.add(stage, x, y, size[stage].map((v) => v * MM), Math.min(0.5, (t - past) / steps / 26), { soft: true });
+            film.add(stage, x, y, size[stage].map((v) => v * MM), Math.min(0.5, (t - past) / steps / 18), { soft: true });
           }
           if (t > stop - 220) film.fill(stage, within(t, stop - 220, stop)); // 吹き残しをなじませる
         });
