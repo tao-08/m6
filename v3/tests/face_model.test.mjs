@@ -197,7 +197,7 @@ for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { 
   ...[8, 9, 10, 11, 12, 13].map((baShape) => [createBass, { baShape }])]) {
   const geometry = create({ ...FaceParts.normalize(parts), real: true }, 3).geometry;
   const faces = geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
-  const most = parts.baShape > 7 ? 52000 : 50000; // 5弦は、糸巻きと弦と駒が1つずつ多い。リッケンバッカーは、金具が多い
+  const most = parts.baShape > 7 ? 52500 : 50000; // 5弦は、糸巻きと弦と駒とナットの溝が1つずつ多い。リッケンバッカーは、金具が多い
   assert.ok(faces < most, `${JSON.stringify(parts)}: リアルの面が多すぎる（${faces}）`);
 }
 // ストラトの裏蓋は、バネを隠して面を減らす。透明のときだけバネも残る

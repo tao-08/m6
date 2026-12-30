@@ -122,7 +122,7 @@ export const GUITARS = [
       tuner: { kind: 'kluson', button: 'oval', post: 'split', row: true },
       buttons: [[-6.1, -168.7, 5.7, 8.1, 17], [-12.7, -145.1, 5.7, 8.1, 17], [-20, -120.9, 5.7, 8.1, 17], [-27.3, -96.8, 5.7, 8.1, 17], [-34.3, -72.8, 5.7, 8.1, 17], [-41, -48.8, 5.7, 8.1, 17]],
       buttonColor: '#efeadc',
-      nut: [-21, 0, 42, 3.5],
+      nut: [-21, 0, 42, 3.5], boardLip: true,
       frets: 22,
       marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
       real: {
