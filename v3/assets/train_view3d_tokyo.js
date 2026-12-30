@@ -95,14 +95,21 @@ const trainTokyo = (() => {
   /** 線路の上にかかるもの。下は暗い */
   const COVERS = [[9399, 9417]];
   const BOX = [7956, 7994]; // 総武線の下をくぐる箱
+  const VIADUCT = [[8057, -36.5], [8113, -75]]; // 総武線の緑の鉄のアーチの両端 [m, 横 m]
+  const BANK = [[8086, 8100, -46, 21, 'office', '#f4f4f0'], [8101, 8118, -48, 26, 'balcony', '#eef0ee'], [8119, 8134, -50, 19, 'office', '#dfe3e2'], [8135, 8156, -52, 24, 'balcony', '#e8e4da'], [8157, 8176, -50, 17, 'office', '#f1efe8']]; // [s0, s1, 奥の横 m, 高さ, 見た目, 色]
   /** 手で作った建物の範囲 [s0, s1, x0, x1] */
-  const TAKEN = [[9555, 10470, -235, -160], [8250, 8320, 15, 60], [8362, 8402, -40, -5], [8500, 8634, -30, -5], [10020, 10345, -16, 64]];
+  const TAKEN = [[8085, 8177, -53, -31], [7996, 8023, -24, 0], [8023, 8057, -46, -10], [8057, 8085, -64, -30], [8085, 8113, -83, -48], [8113, 8150, -110, -68], [8150, 8195, -142, -94], [8195, 8240, -172, -126], [9555, 10470, -235, -160], [8250, 8320, 15, 60], [8362, 8402, -40, -5], [8500, 8634, -30, -5], [10020, 10345, -16, 64]];
 
   const build = (k, lo, hi) => {
     const { GROUND, FLOOR, at, box, tube, quad, card, wire, plant, weeds, signal, rgb, mul, rand, LEGS } = k;
     const { on, rib, each, zero, land, track, NONE, cross, hang, arch, truss, stand, between } = trainEast.tools(k, lo, hi);
     const [KANDA, TOKYO] = LEGS.slice(-2).map((l) => l.stop);
     land(cut);
+    if (on(FROM - 1, FROM + 1)) zero(() => { // 手前の区間より岸が高いので、段差に壁を立てて空が見えないようにする
+      const [l, w, f] = [L(FROM) - railAt(FROM), 1.4 - railAt(FROM), Math.min(far(FROM), -22)];
+      const q = Math.max(FROM, lo);
+      quad('concrete', q, [at(q, -200, w + GROUND), at(q, f, w + GROUND), at(q, f - 1.5, l + GROUND), at(q, -200, l + GROUND)], [0, 0, 22, 0, 22, 1, 0, 1], rgb('#8f8d7f'));
+    });
 
     // ---- 線路 ----
     const SIDE = [[K1, OH], [Y1, OH], [Y2, OH], [K2, OH], [U1, uh], [U2, uh], [S1, OH], [S2, OH]];
@@ -150,34 +157,42 @@ const trainTokyo = (() => {
       for (let x = -6.5; x < 8; x += 1.4) box('fine', a - 0.9, a - 0.8, x, x + 0.08, 6.6, 7.8, '#aeb5b2', { skip: 'uB' });
       for (let x = -6; x < 7; x += 1.7) plant(a, x, 6.6, 3, 1.6 + rand(x), 1, 0.85);
       each(a - 40, a - 2, 3, (q) => { const r = rand(q + 3); plant(q, -4 - r * 2, -0.4, 4.2, 2.4 + r, 1, 0.95); });
-      // 左へ離れていく総武線の高架。先に緑の鉄のアーチが見える
-      const road = [[7996, -4], [8023, -16.8], [8118, -78], [8238, -164]];
-      for (let i = 0; i < 3; i++) {
-        const [[s0, x0], [s1, x1]] = [road[i], road[i + 1]];
-        const q = clamp(s0, lo, hi - 0.1);
-        quad('flat', q, [at(s0, x0 - 5, 7), at(s1, x1 - 5, 7), at(s1, x1 + 5, 7), at(s0, x0 + 5, 7)], null, rgb('#9a978d'));
-        quad('flat', q, [at(s0, x0 - 5, 5), at(s1, x1 - 5, 5), at(s1, x1 + 5, 5), at(s0, x0 + 5, 5)], null, rgb('#565c58'));
-        for (const [y0, y1, c] of [[5, 7, '#7e9a8c'], [7, 8, '#c3c1b6']]) quad('flat', q, [at(s0, x0 - 5, y0), at(s1, x1 - 5, y0), at(s1, x1 - 5, y1), at(s0, x0 - 5, y1)], null, rgb(c));
-      }
     });
 
-    if (on(8100, 8130)) zero(() => {
-      // 昌平橋の先の、緑の鉄のアーチ橋
-      const [z, x0, x1] = [8110, -48, -14];
+    // ---- 左へ離れていく総武線の高架と、昌平橋の交差点をまたぐ緑の鉄のアーチ。位置は各駅停車の線路（trainLocal）を快速から見た所 ----
+    if (on(BOX[0] - 20, 8250)) zero(() => {
+      const road = [[7996, -4], [8023, -16.8], ...VIADUCT, [8238, -164]];
+      road.slice(1).forEach(([s1, x1], i) => {
+        const [s0, x0] = road[i];
+        const q = clamp(s0, lo, hi - 0.1);
+        const strip = (d0, y0, d1, y1, c) => quad('flat', q, [at(s0, x0 + d0, y0), at(s1, x1 + d0, y0), at(s1, x1 + d1, y1), at(s0, x0 + d1, y1)], null, rgb(c));
+        strip(-5, 7, 5, 7, '#9a978d');
+        strip(-5, 5, 5, 5, '#565c58');
+        for (const d of [-5, 5]) { strip(d, 5, d, 7, i === 2 ? '#86cb9b' : '#7e9a8c'); strip(d, 7, d, 8, '#c3c1b6'); }
+        for (let d = i === 3 ? 25 : 0; i > 1 && d < s1 - s0; d += i === 3 ? 25 : 999) { // 橋脚
+          const x = mix(x0, x1, d / (s1 - s0));
+          box('concrete', s0 + d - 1.2, s0 + d + 1.2, x - 4.6, x + 4.6, -9, 5, '#a7a296', { u: 5, v: 6, skip: 'uB' });
+        }
+      });
+      const [[a, xa], [b, xb]] = VIADUCT;
+      const long = Math.hypot(b - a, xb - xa);
+      const n = 12;
       const g = '#86cb9b';
-      for (const d of [0, 9]) {
-        let prev = null;
-        for (let i = 0; i <= 12; i++) {
-          const t = i / 12;
-          const p = [z + d, mix(x0, x1, t), 7 + Math.sin(t * Math.PI) * 11];
-          if (prev) tube('flat', [prev, p], 0.55, g, 5);
-          if (i % 2 === 0) tube('flat', [[p[0], p[1], 7], p], 0.2, '#4fae84', 4);
-          prev = p;
+      const top = (i) => 7.6 + 11.6 * Math.sin(i / n * Math.PI) ** 0.8; // 外側の弦
+      const low = (i) => 7.2 + 9.2 * Math.sin(i / n * Math.PI);         // 内側の弦
+      const pt = (i, d, y) => [mix(a, b, i / n) - (xb - xa) / long * d, mix(xa, xb, i / n) + (b - a) / long * d, y];
+      for (const d of [-4.4, 4.4]) {
+        for (let i = 0; i < n; i++) {
+          tube('flat', [pt(i, d, top(i)), pt(i + 1, d, top(i + 1))], 0.45, g, 4);
+          tube('flat', [pt(i, d, low(i)), pt(i + 1, d, low(i + 1))], 0.36, g, 4);
+          if (i) tube('flat', [pt(i, d, 7), pt(i, d, top(i))], 0.22, g, 4); // 床を吊る柱
+          const [y0, y1] = i < n / 2 ? [low(i), top(i + 1)] : [top(i), low(i + 1)];
+          tube('flat', [pt(i, d, y0), pt(i + 1, d, y1)], 0.18, g, 4);
         }
       }
-      for (let i = 1; i < 12; i++) { const t = i / 12; tube('flat', [[z, mix(x0, x1, t), 7 + Math.sin(t * Math.PI) * 11], [z + 9, mix(x0, x1, t), 7 + Math.sin(t * Math.PI) * 11]], 0.16, '#4fae84', 4); }
-      box('flat', z, z + 9, x0, x1, 5.4, 7, g, { step: 9 });
-      for (const x of [x0, x1]) box('concrete', z, z + 9, x - 1.5, x + 1.5, -6, 5.6, '#8f8f86', { u: 5, v: 6, skip: 'uB' });
+      for (let i = 2; i <= n - 2; i++) for (const y of [low(i), top(i)]) tube('flat', [pt(i, -4.4, y), pt(i, 4.4, y)], 0.17, g, 4);
+      // 神田川の向こう岸の白いビル。形と高さは映像の見え方に合わせたもの
+      for (const [s0, s1, x0, h, look, c] of BANK) box(look, s0, s1, x0, -32, -8, h, c, { u: 12, v: 13, step: 40, skip: 'uB', topColor: '#a7a9a7' });
     });
 
     // ---- 旧万世橋駅 ----
@@ -521,8 +536,8 @@ const trainTokyo = (() => {
       LEGS.slice(-2).forEach(({ stop, limits }, i) => {
         if (stop + 6 >= lo && stop + 6 < hi) {
           const x = i ? 1.95 : -1.9;
-          tube('flat', [[stop + 6.05, x, GROUND], [stop + 6.05, x, 1]], 0.04, '#444a4e', 6);
-          card('stop', stop + 6, x, 0.95, 0.75, 0.75);
+          tube('flat', [[stop + 9.05, x, GROUND], [stop + 9.05, x, 0.6]], 0.04, '#444a4e', 6);
+          card('stop', stop + 9, x, 0.55, 0.66, 0.66);
           box('flat', stop + 6, stop + 6.3, -0.62, 0.62, 0, 0.03, '#f7f6f0', { skip: 'uB' });
         }
         for (const m of [600, 400, 200, 100]) { const q = stop - m; tube('flat', [[q + 0.05, -2.12, GROUND], [q + 0.05, -2.12, 1.6]], 0.04, '#c9ccc9', 6); card(`left${m}`, q, -2.12, 1.4, 0.8, 0.5); }

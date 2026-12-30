@@ -232,6 +232,20 @@ const TrainSim = (() => {
   const SHORT_M = 5;    // 手前この距離より内側で止まったら到着
 
   const REACH = 150;    // 喚呼と警笛ができる手前の距離
+  const GAUGE_M = 100;  // 停止位置の目盛りを出し始める距離
+  const STEPS = [0.1, 0.5, 1, 5, 10, 50]; // 目盛りの刻み（m）。どれも次の刻みを割り切る
+
+  /**
+   * 停止位置の目盛りの拡大率。自分の ◀ は固定で、目盛りが上から流れてくる。
+   * span = ◀ から上の長さ(px)。left = 停止位置まで(m、負は超過)。
+   * 近いほど 1m を長く描く。停止線は GAUGE_M で上端にあり、近づくほど ◀ に寄る
+   */
+  function gaugeScale(left, span) {
+    const d = Math.max(0.5, Math.abs(left)); // 0.5m より近くでは拡大を止める
+    const px = span * (d / GAUGE_M) ** 0.3 / d; // 1m あたりの px
+    const pick = (min) => STEPS.find((m) => m * px >= min) || STEPS[STEPS.length - 1];
+    return { px, minor: pick(4), major: pick(18) };
+  }
   const create = (door = 0, line = LINE) => ({ line, t: 0, pos: line.start, v: 0, notch: -4, brake: 0.6, eb: false, over: 0, shock: false, done: null,
     door, kept: 0, early: false, bonus: 0, life: 100, ats: false, jolt: 0, used: new Set(), events: [] });
 
@@ -322,7 +336,7 @@ const TrainSim = (() => {
     return { overrun, dropped: s.life === 0, error, late, stop, time, ride, penalty, bonus: s.bonus, shock: s.shock, eb: s.eb, over: s.over, total };
   }
 
-  return { LINES, LINE, NOTCH_MIN, NOTCH_MAX, OVERRUN_M, create, step, limitAt, nextLimit, ahead, act };
+  return { LINES, LINE, NOTCH_MIN, NOTCH_MAX, OVERRUN_M, GAUGE_M, create, step, limitAt, nextLimit, ahead, act, gaugeScale };
 })();
 
 if (typeof module !== 'undefined') module.exports = TrainSim;
@@ -331,7 +345,7 @@ if (typeof document !== 'undefined') (() => {
   'use strict';
   const app = document.getElementById('train-app');
   if (!app) return;
-  const { LINES, NOTCH_MIN, NOTCH_MAX, OVERRUN_M, create, step, limitAt, nextLimit, ahead, act } = TrainSim;
+  const { LINES, NOTCH_MIN, NOTCH_MAX, GAUGE_M, create, step, limitAt, nextLimit, ahead, act, gaugeScale } = TrainSim;
   const $ = (q) => app.querySelector(q);
   let canvas = $('[data-view]');
   const lever = $('[data-lever]');
@@ -551,16 +565,36 @@ if (typeof document !== 'undefined') (() => {
     $('.train-dash').classList.toggle('is-over', state.v * 3.6 > limitAt(state.pos, state.line) + 1);
   }
 
-  /** 停止位置まで 100m を切ったら、cm 単位の目盛りを出す。近いほど大きく動く */
+  /** 停止位置まで GAUGE_M を切ったら、縦の目盛りを出す。◀（自分）は固定で、停止線が上から来る */
   function gauge(left) {
     const box = $('[data-gauge]');
-    box.hidden = left > 100;
+    box.hidden = left > GAUGE_M;
     if (box.hidden) return;
     const gap = Math.abs(left);
     const text = gap < 1 ? `${Math.round(gap * 100)} cm` : `${gap.toFixed(gap < 10 ? 2 : 1)} m`;
     $('[data-gap]').textContent = `${left < 0 ? '超過' : 'あと'} ${text}`;
-    $('[data-me]').style.left = `${left > 0 ? 80 - Math.sqrt(Math.min(1, left / 100)) * 80 : 80 + Math.sqrt(Math.min(1, -left / OVERRUN_M)) * 20}%`;
     box.classList.toggle('is-just', gap <= 0.5);
+
+    const svg = $('[data-scale]');
+    const [w, h] = [svg.clientWidth, svg.clientHeight];
+    if (!h) return;
+    const me = Math.round(h * 0.8); // ◀ の高さ。下の 2 割は行き過ぎた分
+    const { px, minor, major } = gaugeScale(left, me - 6);
+    const y = (rest) => me - (left - rest) * px; // rest = 目盛りの場所から停止位置までの m
+    let out = '';
+    const every = Math.round(major / minor);
+    for (let i = Math.ceil((left - me / px) / minor); i <= Math.floor((left + (h - me) / px) / minor); i++) {
+      if (i === 0) continue;
+      const long = i % every === 0;
+      const at = y(i * minor).toFixed(1);
+      const m = Math.abs(i * minor);
+      out += `<line x1="${w - (long ? 40 : 28)}" x2="${w - 18}" y1="${at}" y2="${at}" class="${long ? 'is-long' : ''}"/>`;
+      if (long && at > 7 && at < h - 7) out += `<text x="${w - 44}" y="${at}">${m < 1 ? `${Math.round(m * 100)}cm` : `${Math.round(m * 10) / 10}m`}</text>`;
+    }
+    const stop = Math.max(3, Math.min(h - 3, y(0))).toFixed(1); // 外れても端に残す
+    out += `<line x1="4" x2="${w - 16}" y1="${stop}" y2="${stop}" class="stop"/>`;
+    out += `<path d="M${w - 16} ${me}l14 -9v18z" class="me"/>`;
+    svg.innerHTML = out;
   }
 
   // ---- 眺め。立体（train_view3d.js）を使い、描けない端末では平面（train_view.js）にする ----

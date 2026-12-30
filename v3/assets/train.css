@@ -37,15 +37,18 @@
 .train-app.is-big .train-dial { width: 104px; height: 104px; }
 .train-app.is-big .train-readout { max-width: 340px; margin-left: auto; }
 .train-app.is-big .train-hud--next { bottom: 120px; }
+.train-app.is-big .train-gauge { bottom: 120px; }
 
-/* 停止位置の合わせ込み。目印は左から 80% の所 */
-.train-gauge { position: absolute; top: 46%; left: 12%; right: 12%; display: grid; justify-items: center; gap: 12px; padding: 6px 10px 10px; border-radius: var(--r-md); background: rgb(0 0 0 / .6); color: #fff; font-variant-numeric: tabular-nums; pointer-events: none; }
+/* 停止位置の合わせ込み。右端の縦の目盛り（左は停止位置の標識が見えるように空ける）。上下は点数の枠と計器盤を避ける */
+.train-gauge { position: absolute; top: 100px; bottom: 96px; right: 8px; width: 96px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 0; border-radius: var(--r-md); background: rgb(0 0 0 / .6); color: #fff; font-variant-numeric: tabular-nums; pointer-events: none; }
 .train-gauge[hidden] { display: none; }
-.train-gauge b { font-size: var(--fs-2xl); font-weight: 900; line-height: 1.1; }
-.train-gauge__bar { position: relative; width: 100%; height: 6px; border-radius: var(--r-xs); background: rgb(255 255 255 / .3); }
-.train-gauge__bar i { position: absolute; font-style: normal; transform: translateX(-50%); }
-.train-gauge__goal { left: 80%; bottom: 4px; font-size: var(--fs-sm); line-height: 1; color: #ffd45c; }
-.train-gauge__me { top: -4px; width: 6px; height: 14px; border-radius: var(--r-xs); background: #fff; }
+.train-gauge b { font-size: var(--fs-md); font-weight: 900; line-height: 1.1; white-space: nowrap; }
+.train-gauge svg { flex: 1; width: 100%; min-height: 0; overflow: hidden; }
+.train-gauge line { stroke: rgb(255 255 255 / .55); stroke-width: 1; }
+.train-gauge line.is-long { stroke: #fff; stroke-width: 2; }
+.train-gauge line.stop { stroke: #ffd45c; stroke-width: 5; }
+.train-gauge text { fill: #fff; font-size: var(--fs-2xs); font-weight: 800; text-anchor: end; dominant-baseline: central; }
+.train-gauge .me { fill: #fff; stroke: #000; stroke-width: 1; }
 .train-gauge.is-just { background: var(--ok); }
 .train-hud[hidden] { display: none; }
 .train-limit { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 3px solid #d90f0f; background: #fff; color: #14131a; font-size: var(--fs-sm); font-weight: 900; }
