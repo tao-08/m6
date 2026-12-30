@@ -11,7 +11,7 @@ const { MM } = await import('../assets/guitar_rules.js');
 
 /** 実物が左右対称の範囲と、許す左右差（mm）。whole = 全体、lower = 胴の下から45% */
 const SYMMETRIC = {
-  gt: { 1: ['lower', 1.2], 2: ['lower', 1.2], 5: ['whole', 2.5], 6: ['lower', 1.4], 10: ['whole', 2.6], 12: ['lower', 1], 21: ['lower', 1.6], 22: ['lower', 1.6], 23: ['lower', 1.8], 24: ['lower', 1] },
+  gt: { 1: ['lower', 1.2], 2: ['lower', 1.2], 5: ['whole', 2.5], 6: ['lower', 1.4], 10: ['whole', 1.2], 12: ['lower', 1], 21: ['lower', 1.6], 22: ['lower', 1.6], 23: ['lower', 1.8], 24: ['lower', 1] },
   ba: {},
 };
 /** 水平・垂直の線がちょうどに引かれている形。わずかに傾いた所が1つでもあれば失敗 */
