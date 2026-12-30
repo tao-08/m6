@@ -3,10 +3,11 @@
  * =====================================================================
  *  await trainView3d(canvas, LEGS) で作る。load(区間の番号) で景色を作り、size(W, H) のあと draw(pos, t) で 1 コマ描く。stats() は直前の描画の量。
  *  景色は区間ごとに作り、前の区間のものは捨てる（スマホの負担を増やさないため）。
- *  このファイルは道具と、新宿 → 四ツ谷の景色。四ツ谷 → 御茶ノ水の景色と線路の形は train_view3d_east.js、御茶ノ水 → 東京は train_view3d_tokyo.js。
+ *  このファイルは道具と、新宿 → 四ツ谷の景色。四ツ谷 → 御茶ノ水の景色と線路の形は train_view3d_east.js、御茶ノ水 → 東京は train_view3d_tokyo.js、
+ *  中野 → 新宿は train_view3d_nakano.js。
  *  WebGL が使えない端末では例外になる。canvas は 2d で使い始めていないものを渡す。
- *  座標は s = 新宿からの m、x = 自分の線路の中心から右へ m、y = レールの上面からの高さ m。at(s, x, y) で曲がった線路に沿わせる。
- *  日の光・影・金属やガラスへの空の映り込みを計算する。遅い端末では lighter() が 影 → 細かさ → 光の計算 の順に自動で落とす。
+ *  座標は s = 新宿からの m（中野の側は負）、x = 自分の線路の中心から右へ m、y = レールの上面からの高さ m。at(s, x, y) で曲がった線路に沿わせる。
+ *  日の光・影・金属やガラスへの空の映り込みを計算する。遅い端末では lighter() が 影の範囲と細かさ → 影 → 光の計算 の順に自動で落とす。
  *  opt.lite = true は光を計算しない軽い絵（明るさを頂点の色に焼き込む）。opt.onGrade(段) は落としたときに呼ばれる。
  *  形は区切りごとに 1 つにまとめ、遠いものは描かない。
  *  形と位置は実際の前面展望から目で測ったもの。絵はすべてここで canvas に描く。
@@ -14,7 +15,9 @@
 const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   'use strict';
   const LITE = !!(opt && opt.lite);
-  const LINE = LEGS[0]; // 新宿 → 四ツ谷。下の景色はこの区間のもの
+  const LINE = LEGS.find((l) => l.start === 0); // 新宿 → 四ツ谷。下の景色はこの区間のもの
+  const NEXT = LEGS[LEGS.indexOf(LINE) + 1];    // 四ツ谷 → 御茶ノ水
+  const WEST = trainNakano;                     // 新宿より手前
   // 四ツ谷から先の線路の形。御茶ノ水の先は trainTokyo が続ける
   const join = (name, at = trainTokyo.FROM) => (s, x) => (s < at ? trainEast : trainTokyo)[name](s, x);
   const EAST = {
@@ -55,7 +58,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   const westBend = curve([[62, 0], [92, -1 / 420], [150, -1 / 420], [190, 1 / 800], [250, 1 / 800], [285, 0], [330, -1 / 1100], [415, -1 / 1100],
     [460, 1 / 430], [635, 1 / 430], [682, -1 / 290], [800, -1 / 290], [860, 0],
     [1520, 0], [1560, 1 / 380], [1650, 1 / 380], [1690, 0], [2550, 0], [2600, -1 / 400], [2800, -1 / 400], [2840, 0], [3420, 0], [3450, -1 / 420], [3520, -1 / 420], [3560, 0]]);
-  const bend = (s) => (s < 3570 ? westBend(s) : EAST.bend(s));
+  const bend = (s) => (s < START ? WEST.bend(s) : s < 3570 ? westBend(s) : EAST.bend(s));
   const path = [];
   for (let s = START - 40, X = 0, Z = 0, h = 0; s <= LAST + 60; s++) {
     path.push([X, Z, h]);
@@ -63,8 +66,18 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
     X += Math.sin(h);
     Z -= Math.cos(h);
   }
+  let origin = START - 40; // path の最初の位置
+  const before = [];
+  for (let [X, Z, h] = path[0]; origin > WEST.FROM - 60;) { // 新宿の手前へ、逆にたどる
+    X -= Math.sin(h);
+    Z += Math.cos(h);
+    origin--;
+    h -= bend(origin);
+    before.push([X, Z, h]);
+  }
+  path.unshift(...before.reverse());
   const center = (s) => {
-    const f = clamp(s - START + 40, 0, path.length - 1.001);
+    const f = clamp(s - origin, 0, path.length - 1.001);
     const i = Math.floor(f);
     return [0, 1, 2].map((n) => mix(path[i][n], path[i + 1][n], f - i));
   };
@@ -78,12 +91,13 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   };
   /** 線路の高さ（新宿 = 0）。代々木の先が高く、四ツ谷へ下る */
   const westRise = slope([[300, 0], [600, 2], [800, 3.1], [1000, 2.8], [1150, 1.6], [1350, -0.7], [1550, -2.8], [1700, -4.3], [1850, -6.4], [2050, -7.6], [2250, -8.8], [2500, -9.2], [2600, -9.7], [2900, -12.4], [3040, -13.2], [3200, -14.5], [3420, -16.8], [3700, -17]]);
-  const rise = (s) => (s < 3700 ? westRise(s) : EAST.rise(s));
+  const rise = (s) => (s < START ? WEST.rise(s) : s < 3700 ? westRise(s) : EAST.rise(s));
   // まわりの地面の高さ（線路から見て。負 = 線路が高い）。960m より手前は作り込んだ景色なので動かさない
   const groundL = slope([[990, 0], [1030, -4], [1200, -4], [1300, -1.5], [1550, -0.5], [1750, -4], [1870, -4], [1960, -1.5], [2040, 4], [2280, 7], [2350, 0], [2510, 0], [2580, 2.5], [2660, -6], [2950, -6], [3010, 0]]);
   const groundR = slope([[990, 0], [1060, -4.5], [1350, -4], [1450, -2], [1580, -4], [1850, -5], [1950, -2.5], [2550, -2], [2650, -6.5], [2930, -6], [3000, 0]]);
   let flat = null; // 建物や木は傾けず、まとめて同じ高さだけ動かす
   const terrain = (s, x) => {
+    if (s < START) return WEST.terrain(s, x);
     if (s < 990) return 0;
     if (s >= END) return EAST.terrain(s, x);
     if (x < -4.6) return groundL(s) * smooth(-x, 4.6, 8.5);
@@ -274,7 +288,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   // ---- 文字・人・機械の絵（1 枚にまとめる） ----
   const cell = {};
   const sheet = { used: 0 };
-  tex.sign = paint(1024, 2048, (g, W, H) => {
+  tex.sign = paint(1024, 2560, (g, W, H) => {
     let [cx, cy, row] = [4, 4, 0];
     const put = (name, w, h, fn) => {
       if (cx + w + 4 > W) { cx = 4; cy += row + 6; row = 0; }
@@ -416,7 +430,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   const NOUV = [0, 0, 0, 0, 0, 0, 0, 0];
   /** 4 点の面。col は 1 色か、点ごとの 4 色 */
   // 屋根の下の暗さ。[から m, まで m, 明るさ]。信濃町の駅と御所トンネル
-  const TUNNELS = [LINE.tunnel, ...EAST.TUNNELS];
+  const TUNNELS = [LINE.tunnel, ...EAST.TUNNELS, ...WEST.TUNNELS];
   const SHADE = [[2296, 2504, 0.6], [LINE.tunnel[0] + 2, LINE.tunnel[1] - 6, 0.4], ...EAST.TUNNELS.map(([a, b]) => [a + 2, b - 3, 0.5]), [4378, 4402, 0.7], [5588, 5682, 0.62], [7559, 7582, 0.66], [7600, 7742, 0.8], ...trainTokyo.COVERS.map(([a, b]) => [a, b, 0.7])];
   /** 面の向き。葉は上向き、絵の札は日に向けて、どこから見ても同じ明るさにする */
   const facing = (layer, pts) => {
@@ -794,6 +808,12 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   [30, 48.6, 53.6, 58.8, 65, 71, 77, 83].forEach((s) => column(s, -3.0, 0.68, 5.5, cream(s)));
   [78.5, 83].forEach((s) => column(s, 4.6, 0.75, 5.5, mul(rgb('#8f9696'), 0.8)));
   [[90, -8.7], [91, 13]].forEach(([s, x]) => column(s, x, 0.72, 5.9, cream(s)));
+  // 停止位置の目印（中野から来たとき）
+  if (LEGS[0] !== LINE) {
+    tube('flat', [[6.05, -1.9, GROUND], [6.05, -1.9, 1]], 0.04, '#444a4e', 6);
+    card('stop', 6, -1.9, 0.95, 0.75, 0.75);
+    box('flat', 6, 6.3, -0.62, 0.62, 0, 0.03, '#f7f6f0', { skip: 'uB' });
+  }
   // 左の柱の「無線切替」と、手前の鉄の柱
   card('radio', 48.55, -3.02, 2.75, 0.3, 1.1, 0.92);
   box('flat', 14, 14.22, -3.0, -2.8, GROUND, 5.5, '#474440', { skip: 'uB' });
@@ -1442,15 +1462,24 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   const sun = new THREE.DirectionalLight(0xfff1dc, 3.1);
   const air = new THREE.HemisphereLight(0xdde2ec, 0xb3ab9b, AIR);
   const SHADOW = { half: 100, ahead: 62, grid: 24, key: '' };
-  if (!LITE) {
-    const big = renderer.capabilities.maxTextureSize >= 4096 && (navigator.deviceMemory || 8) >= 4;
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(big ? 4096 : 2048, big ? 4096 : 2048);
+  const big = renderer.capabilities.maxTextureSize >= 4096 && (navigator.deviceMemory || 8) >= 4;
+  sun.position.copy(SUN).multiplyScalar(320); // 影を描かない段でも、日の向きは同じにする
+  /** 影の範囲と細かさ。中（段 1）は近くだけを小さい絵に描く */
+  const shade = (near) => {
+    const size = big && !near ? 4096 : 2048;
+    Object.assign(SHADOW, near ? { half: 72, ahead: 46 } : { half: 100, ahead: 62 });
+    sun.shadow.mapSize.set(size, size);
+    sun.shadow.map?.dispose(); // 大きさが変わるので作り直す
+    sun.shadow.map = null;
     Object.assign(sun.shadow.camera, { left: -SHADOW.half, right: SHADOW.half, top: SHADOW.half, bottom: -SHADOW.half, near: 120, far: 520 });
     sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.normalBias = SHADOW.half / size * 1.7;
+  };
+  if (!LITE) {
     sun.shadow.bias = -0.00012;
-    sun.shadow.normalBias = big ? 0.04 : 0.08;
     sun.shadow.autoUpdate = false;
+    shade(false);
+    sun.castShadow = true;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     scene.add(sun, sun.target, air);
@@ -1537,7 +1566,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   })();
   /** ほかの電車が走る線路。[横の位置, 高さ] */
   const lift = (name) => (s) => (s >= END && s < trainTokyo.FROM ? EAST[name](s) : 0);
-  const TRACKS = { r: [rx, lift('RH')], w: [rx4, lift('LH')], e: [rx3, lift('LH')], ...trainTokyo.TRACKS };
+  const TRACKS = { r: [rx, lift('RH')], w: [rx4, lift('LH')], e: [rx3, lift('LH')], ...trainTokyo.TRACKS, ...WEST.TRACKS };
   let runs = []; // { color, on: 線路, at: 現れる位置, from: 手前の端の最初の位置, v: 秒速（向かってくるのは負）, wait: 駅に停まっている秒, since: 現れた時刻 }
   const START_UP = 0.8; // 駅を出るときの加速 m/s²
   const meet = (pos, t) => {
@@ -1617,7 +1646,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
     cars.instanceMatrix.needsUpdate = true;
   };
 
-  const kit = { GROUND, FLOOR, START, at, center, rise, box, ribbon, tube, quad, card, disc, glow, wire, plant, weeds, tree, signal, rgb, mul, rand, val, level, deck, gate, lamp, bucket, guard, barrier, tip, outside, LINE: LEGS[1], LEGS, THREE, LITE, EAST, terrain, rx4, road, HIGHWAY, TUNNELS };
+  const kit = { GROUND, FLOOR, START, at, center, rise, box, ribbon, tube, quad, card, disc, glow, wire, plant, weeds, tree, signal, rgb, mul, rand, val, level, deck, gate, lamp, bucket, guard, barrier, tip, outside, LINE: NEXT, LEGS, THREE, LITE, EAST, terrain, rx4, road, HIGHWAY, TUNNELS };
   let leg = LINE;
   let first = START;
   /** n 番目の区間の景色を作る */
@@ -1631,9 +1660,9 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
     // 時計のあるビル、信濃町の覆いの上の建物、千駄ヶ谷の先の色とりどりのベランダ
     taken = [[1112, 1148, -70, -34], [2316, 2396, -6, 32], [1885, 1918, -28, -11]];
     leg = LEGS[n];
-    const far = n > 1; // 御茶ノ水から先は 2 区間とも同じ景色。1 回だけ作る
-    if (!far || first !== LEGS[1].stop - 10) {
-      first = far ? LEGS[1].stop - 10 : n ? LINE.stop - 10 : START;
+    const far = leg.start > NEXT.start; // 御茶ノ水から先は 2 区間とも同じ景色。1 回だけ作る
+    if (!far || first !== NEXT.stop - 10) {
+      first = far ? NEXT.stop - 10 : leg === NEXT ? LINE.stop - 10 : leg === LINE ? START : leg.start - 30;
       const { FROM, build } = trainTokyo;
       if (far) {
         [lo, hi] = [first, FROM];
@@ -1642,7 +1671,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
         taken.push(...trainTokyo.TAKEN);
         build(kit, lo, hi);
         city(hi + 300);
-      } else if (n) {
+      } else if (leg === NEXT) {
         // 四ツ谷に停まったまま入れ替えるので、END までは前の区間とまったく同じ作り方にする
         [lo, hi] = [first, END];
         west();
@@ -1653,13 +1682,20 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
         taken.push(...trainTokyo.TAKEN);
         build(kit, lo, hi);
         city(hi + 300);
-      } else {
+      } else if (leg === LINE) {
         [lo, hi] = [START - 60, END];
         west();
         yotsuya();
         [lo, hi] = [END, LINE.stop + AHEAD];
         trainEast.build(kit, lo, hi, 900);
         city(LINE.stop + AHEAD + 900);
+      } else { // 中野 → 新宿。新宿のホームの先は、停まったまま入れ替わる次の区間と同じ景色
+        [lo, hi] = [first, START];
+        taken.push(...WEST.TAKEN);
+        WEST.build(kit, lo, hi);
+        [lo, hi] = [START, AHEAD];
+        west();
+        city(AHEAD + 300);
       }
       flush();
     }
@@ -1692,20 +1728,22 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   camera.add(cab);
 
   const HORIZON = 0.42;
-  // 重い端末では、影 → 細かさ → 光の計算の順に落とす
+  // 重い端末では、影の範囲と細かさ → 影 → 光の計算の順に落とす。段ごとの細かさ（画素の倍率の上限）
+  const DETAIL = [2, 1.6, 1.25];
   let grade = 0;
   let sized = null;
   const pace = { last: 0, n: 0, slow: 0 };
   /** 段に合わせて影を入り切りする。細かさは size が決める */
   function apply() {
-    const on = grade === 0;
+    const on = grade < 2;
+    if (on) shade(grade === 1);
     sun.castShadow = on;
     renderer.shadowMap.enabled = on;
     Object.values(materials).forEach((m) => { m.needsUpdate = true; });
     SHADOW.key = '';
     if (sized) size(...sized);
   }
-  /** 画質を選ぶ。0 = 高（影あり）、1 = 中（影なし）。光の計算をやめたあとは戻せない */
+  /** 画質を選ぶ。0 = 高、1 = 中（影は近くだけ）。光の計算をやめたあとは戻せない */
   function quality(g) {
     if (LITE || grade >= 3) return;
     grade = clamp(g, 0, 2);
@@ -1720,7 +1758,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   }
   function size(w, h) {
     sized = [w, h];
-    renderer.setPixelRatio(Math.min(LITE || grade ? (grade >= 2 ? 1 : 1.5) : 2, window.devicePixelRatio || 1));
+    renderer.setPixelRatio(Math.min(LITE ? 1.5 : DETAIL[grade] ?? 1, window.devicePixelRatio || 1));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     const f = Math.min(w, h * 1.5) * 0.85; // 横長の大画面で寄りすぎないように
@@ -1745,9 +1783,10 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
     cab.geometry.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
   }
 
-  const glare = curve([[0, 1], [70, 0.9], [110, 0.25], [330, 0.15], [470, 0.05], [1000, 0]]);
-  const fogNear = curve([[0, 72], [45, 34], [84, 45], [130, 90], [300, 110], [480, 170]]);
-  const fogFar = curve([[0, 125], [45, 88], [84, 300], [130, 600], [300, 800], [480, 1300]]);
+  // 新宿の屋根の下は暗く、外は白く飛ぶ。中野の側からも、屋根に入るとだんだん暗くなる
+  const glare = curve([[-190, 0], [-70, 1], [70, 0.9], [110, 0.25], [330, 0.15], [470, 0.05], [1000, 0]]);
+  const fogNear = curve([[-190, 170], [-70, 72], [45, 34], [84, 45], [130, 90], [300, 110], [480, 170]]);
+  const fogFar = curve([[-190, 1300], [-70, 125], [45, 88], [84, 300], [130, 600], [300, 800], [480, 1300]]);
   /** t は対向の電車を動かす時刻（秒） */
   function draw(now, t) {
     const pos = clamp(now, first === START ? -20 : first + 2, leg.stop + 40);
@@ -1770,7 +1809,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
     parts.forEach((p) => { p.mesh.visible = p.to > pos - 60 && p.from < pos + p.reach; });
     if (!LITE && grade < 3) {
       air.intensity = AIR * (1 - 0.55 * dark);
-      if (!grade) { // 影を描く範囲。升目に合わせて動かし、升目が変わったときだけ描き直す
+      if (grade < 2) { // 影を描く範囲。升目に合わせて動かし、升目が変わったときだけ描き直す
         const h = center(pos + 4)[2];
         const g = SHADOW.grid;
         const c = [Math.round((X + Math.sin(h) * SHADOW.ahead) / g) * g, Math.round(rise(pos) / 6) * 6, Math.round((Z - Math.cos(h) * SHADOW.ahead) / g) * g];

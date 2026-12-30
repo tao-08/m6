@@ -103,7 +103,7 @@ console.log('  ok   ネックの色を選べる');
   for (const gtGrain of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
     const { finishes } = createGuitar({ ...FaceParts.normalize({ gtGrain }), real: true }, 1).geometry.userData;
     assert.ok(finishes.includes(`body:${gtGrain}-1-0`), `木目 ${gtGrain}: 胴の表に出ない`);
-    assert.equal(finishes.includes(`wood:${gtGrain}-1-0`), [2, 3].includes(gtGrain), `木目 ${gtGrain}: ネックの木目が違う`);
+    assert.equal(finishes.some((f) => f.startsWith(`wood:${gtGrain}-1-0-`)), [2, 3].includes(gtGrain), `木目 ${gtGrain}: ネックの木目が違う`);
     assert.equal(finishes.includes('body'), ![2, 3].includes(gtGrain), `木目 ${gtGrain}: 胴の裏の木目が違う`);
   }
 }
@@ -120,9 +120,21 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) { // メ
   const { finishes } = create({ ...FaceParts.normalize({ [`${pre}Metallic`]: 1 }), real: true }, 1).geometry.userData;
   assert.ok(finishes.includes('body:0-1-0-0-1') && !finishes.includes('body') && plainWood(finishes), `${pre} メタリック`);
 }
+{ // ネックと指板の艶。質感の名前の最後の番号 = 1 グロス, 2 サテン, 3 オイル, 4 塗らないローズウッド, 5 エボニー
+  const sheens = (create, o) => [...new Set(create({ ...FaceParts.normalize(o), real: true }, 1).geometry.userData.finishes.filter((f) => f.startsWith('wood:')).map((f) => Number(f.split('-')[7])))].sort();
+  const cases = [
+    [createGuitar, { gtShape: 0, gtNeck: 0 }, [1], 'メイプル指板はネックと同じ艶'], [createGuitar, { gtShape: 0, gtNeck: 1 }, [1, 4], 'ローズウッド指板は塗らない'],
+    [createGuitar, { gtShape: 0, gtNeck: 8 }, [1, 5], 'エボニー指板は塗らない'], [createGuitar, { gtShape: 15, gtNeck: 0 }, [1, 2], 'サテンのネックでもヘッドの表はグロス'],
+    [createGuitar, { gtShape: 15, gtNeck: 0, gtNeckFinish: 1 }, [1], '選んだ塗装が標準に勝つ'], [createGuitar, { gtShape: 0, gtNeck: 0, gtWood: 5 }, [2, 3], 'ローズウッドのネックは塗らない'],
+    [createGuitar, { gtShape: 16, gtNeck: 1 }, [1], 'リッケンバッカーは指板も塗る'], [createBass, { baShape: 6, baNeck: 1 }, [1, 2, 4], 'TRBX はサテン'],
+  ];
+  for (const [create, o, want, name] of cases) assert.deepEqual(sheens(create, o), want, name);
+  count++;
+  console.log('  ok   ネックと指板の艶は、塗装と木の種類で変わる');
+}
 { // 藍染めは胴の表だけを染め、コレクションでは頂点の色で描く
   const dyed = createGuitar({ ...FaceParts.normalize({ gtColor: 31 }), real: true }, 1).geometry.userData.finishes;
-  assert.ok(dyed.includes('body:0-1-0-1') && dyed.includes('body:2-1-0') && dyed.includes('wood'), '藍染めの質感が違う');
+  assert.ok(dyed.includes('body:0-1-0-1') && dyed.includes('body:2-1-0') && plainWood(dyed), '藍染めの質感が違う');
   const { color } = createGuitar(FaceParts.normalize({ gtColor: 31 }), 1).geometry.attributes;
   assert.ok(new Set(color.array).size > 200, '藍染めの柄が出ない');
 }
@@ -174,10 +186,10 @@ for (const create of [createGuitar, createBass]) {
   const [toon, real] = [create(p, 2).geometry, create({ ...p, real: true }, 2).geometry];
   assert.equal(toon.groups.length, 0, 'コレクションの材質が分かれる');
   assert.equal(toon.userData.finishes, undefined);
-  assert.ok(real.userData.finishes.includes('body') && real.userData.finishes.length <= 6, 'リアルの材質が分かれない');
-  // 胴の縁の作り直しと裏の部品で面の数は変わるが、大きくは増えない
+  assert.ok(real.userData.finishes.includes('body') && real.userData.finishes.length <= 7, 'リアルの材質が分かれない');
+  // 胴の縁の作り直しと裏の部品、サテンのネックで別に塗るヘッドの表で面の数は変わるが、大きくは増えない
   const added = (real.groups.reduce((sum, g) => sum + g.count, 0) - toon.index.count) / 3;
-  assert.ok(added < 2100, `リアルで面が増えすぎる（${added}）`);
+  assert.ok(added < 2400, `リアルで面が増えすぎる（${added}）`);
 }
 // キーボードは、リアルだけ角の丸みと印字を描く。コレクションには何体も並ぶので軽い形にする
 for (const kbShape of [0, 1, 2, 3, 4, 5]) {
@@ -197,7 +209,7 @@ for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { 
   ...[8, 9, 10, 11, 12, 13].map((baShape) => [createBass, { baShape }])]) {
   const geometry = create({ ...FaceParts.normalize(parts), real: true }, 3).geometry;
   const faces = geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
-  const most = parts.baShape > 7 ? 52000 : 50000; // 5弦は、糸巻きと弦と駒が1つずつ多い。リッケンバッカーは、金具が多い
+  const most = parts.baShape > 7 ? 52500 : 50000; // 5弦は、糸巻きと弦と駒が1つずつ多い。リッケンバッカーは、金具が多い
   assert.ok(faces < most, `${JSON.stringify(parts)}: リアルの面が多すぎる（${faces}）`);
 }
 // ストラトの裏蓋は、バネを隠して面を減らす。透明のときだけバネも残る
