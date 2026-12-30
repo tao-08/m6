@@ -294,7 +294,8 @@ function front(t, { post, collar, metal, string, gauge }) {
     t.plate(new THREE.Shape(Array.from({ length: teeth * 2 }, (_, i) => { const a = i / teeth * PI; const k = i % 2 ? 3.2 : 3.6; return new THREE.Vector2(Math.cos(a) * k, Math.sin(a) * k); })), top, top + 3.4, BLACK);
     t.box(6.2, 0.9, 0.3, [0, 0, top + 3.42], '#3a3a40');
   }
-  // 巻いた弦
+  if (!t.fine) return;
+  // 巻いた弦。引いた絵では見えないので描かない
   const turns = gauge > 1 ? 2 : 3;
   const wide = Math.max(0.35, gauge);
   const coil = [];
