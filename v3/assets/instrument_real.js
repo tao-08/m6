@@ -9,7 +9,8 @@ import * as THREE from './toon/vendor/three.module.js';
 import { MARBLE_KINDS, surface } from './instrument_surface.js';
 
 /** 質感ごとの [粗さ, 金属らしさ] */
-const FINISHES = { body: [0.72, 0], metal: [0.2, 1], wood: [0.6, 0], plastic: [0.38, 0], matte: [1, 0], guard: [0.38, 0] };
+const FINISHES = { body: [0.72, 0], metal: [0.2, 1], wood: [0.6, 0], plastic: [0.38, 0], matte: [1, 0], guard: [0.38, 0],
+  satin: [0.34, 0], panel: [0.42, 0.25], ivory: [0.14, 0] }; // キーボードの筐体、操作面、鍵とガラス
 const GLOSS = 0.055; // 胴の光沢がオンのときの粗さ
 const SHINE = 0.3; // 塗装に映る細長い照明の明るさ。金具に対する割合
 /** メタリック塗装。下の金属の粒は鈍く光り、上のクリアがくっきり映す */
@@ -55,6 +56,8 @@ export function createReal(renderer, stickers) {
     const params = { vertexColors: true, side: THREE.DoubleSide, roughness, metalness };
     materials[name] = new THREE.MeshStandardMaterial(params);
   }
+  // 光る液晶・ボタンと、印字。照明に左右されない
+  materials.glow = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false });
   materials.body.envMap = paintRoom;
   materials.metal.envMap = metalRoom;
   for (const name of ['body', 'guard']) surface(materials[name], {}, stickers);
@@ -118,6 +121,7 @@ export function createReal(renderer, stickers) {
         if (m.isMeshPhysicalMaterial) m.clearcoat = gloss ? 1 : 0;
         else m.roughness = bodyRoughness;
       }
+      materials.satin.roughness = gloss ? FINISHES.satin[0] : 0.8;
       for (const lamp of lamps) lamp.intensity = light ? 1.35 : 0;
       scene.environmentIntensity = intensity;
       materials.metal.envMapIntensity = light ? 1 : 0.6;

@@ -136,8 +136,8 @@ function keyboard(person, t) {
   if (m.userData.keytar) { // 肩から下げる
     m.position.set(0.05, 0.55, 0.25);
     m.rotation.set(PI / 2 - 0.25, 0, 0.3, 'ZXY');
-    reach(person, 'L', V(-0.35, 0.47, 0.25));
-    reach(person, 'R', V(0.12 + Math.sin(t * 5) * 0.06, 0.6, 0.32));
+    reach(person, 'L', V(-0.12 + Math.sin(t * 5) * 0.06, 0.52, 0.32)); // 鍵を弾く手
+    reach(person, 'R', V(0.38, 0.63, 0.27)); // ネックを握る手
   } else {
     const y = 0.6;
     const z = 0.27 + m.userData.depth / 2;

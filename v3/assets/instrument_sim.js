@@ -75,6 +75,7 @@ let stickers = null;
 let noSticker = null; // 見本用の空の絵
 const orbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
 const baseOrbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
+const pitchOf = (kind) => (kind === 'kb' ? 0.45 : 0.1);
 const target = new THREE.Vector3(); // カメラが見ている点。移動すると楽器の中心からずれる
 let targetFor = null; // target を動かした楽器の種類
 const thumbsCache = new Map();
@@ -117,7 +118,11 @@ function rebuildMesh() {
   currentObj = builtObject();
   if (instrument !== 'kb') stickers.show(instrument, lefty[instrument]);
   holder.add(currentObj);
+  const untouched = orbit.dist === baseOrbit.dist;
   baseOrbit.dist = Math.max(0.9, currentObj.userData.fit * 2.15);
+  if (instrument === 'kb' && untouched) orbit.dist = baseOrbit.dist; // 鍵の数で幅が変わるので、拡大していなければ全体が入る距離に合わせる
+  // キーボードは上の面を見下ろす。ギター・ベースと行き来したときだけ角度を直す
+  if (baseOrbit.pitch !== pitchOf(instrument)) orbit.pitch = baseOrbit.pitch = pitchOf(instrument);
   if (orbit.dist === 1.55) orbit.dist = baseOrbit.dist;
   if (targetFor !== instrument) target.set(0, 0, 0); // 別の楽器にしたら中心に戻す
   targetFor = instrument;
@@ -140,7 +145,7 @@ function builtObject() {
 function placeCamera() {
   if (!camera) return;
   // 横に長いキーボードは、縦長の画面だと左右が切れるので引いて映す
-  const zoom = instrument === 'kb' ? Math.min(1, camera.aspect / 0.9) : 1;
+  const zoom = instrument === 'kb' ? Math.min(1, camera.aspect / 1.15) : 1;
   if (camera.zoom !== zoom) {
     camera.zoom = zoom;
     camera.updateProjectionMatrix();
@@ -350,7 +355,7 @@ function snapshot(kind, p, tilt = null) {
   if (tilt === null) {
     tmpScene.add(obj);
     const d = Math.max(0.8, obj.userData.fit * 2.2);
-    tmpCam.position.set(d * 0.12, d * 0.06, d);
+    tmpCam.position.set(d * 0.12, d * (kind === 'kb' ? 0.5 : 0.06), d);
     tmpCam.lookAt(0, 0, 0);
   } else {
     const turned = new THREE.Group().add(obj);
@@ -903,7 +908,7 @@ function shapeGroup(title, key) {
   const group = thumbGroup(title, key, names, (i) => shapeThumb(instrument, i), null, shown);
   group.classList.add('isim-shapes');
   const selected = group.querySelector('.isim-thumb[aria-pressed="true"]');
-  const guard = guardChoices(FaceParts, instrument, shape);
+  const guard = instrument === 'kb' ? {} : guardChoices(FaceParts, instrument, shape); // 鍵盤にピックガードは無い
   const variants = family ? family.models.map(([i, name]) => ({ name, on: shape === i, pick: () => setParts({ [key]: i }) }))
     : guard.models?.map((i) => ({ name: guard.names[i], on: guard.modelOf(parts[`${instrument}Guard`]) === i, pick: () => pickGuardModel(i) }));
   if (variants && selected) selected.after(variantButtons(variants, shown));
@@ -973,7 +978,7 @@ function renderPanel() {
   const colorList = (key) => FaceParts.INSTRUMENT_COLORS.slice(0, FaceParts.FIELDS[key][1] + 1);
   renderSections();
   if (pre === 'kb') {
-    panelEl.replaceChildren(
+    replacePanel([
       shapeSection('kbShape'),
       swatchGroup('色', 'kbColor', colorList('kbColor'), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList('kbColor').length)),
       swatchGroup('パネル', 'kbPanel', colorList('kbPanel'), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList('kbPanel').length)),
@@ -981,7 +986,7 @@ function renderPanel() {
         const p = { ...parts, kbStand: i };
         return thumbImg(`stand:${p.kbShape}:${p.kbColor}:${p.kbPanel}:${i}`, () => snapshot('kb', p));
       }),
-    );
+    ]);
     return;
   }
   const groups = { shape: shapeSections, body: bodySections, neck: neckSections, parts: partSections, tail: tailSections, pickup: pickupGroups, sticker: () => [stickerGroup()] };
