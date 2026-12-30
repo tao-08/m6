@@ -2,9 +2,47 @@
 import * as THREE from './toon/vendor/three.module.js';
 import { PI, lerp, darker, V } from './face_shapes.js';
 import { roundPlate, finer } from './guitar_geometry.js';
-import { DARK } from './guitar_paint.js';
 import { MM } from './guitar_rules.js';
 
+const BORE = 3.2; // 穴の半径（mm）
+/**
+ * 六角ナットと、ねじの切られた筒、その中の穴。put(形, 色, 質感, 追加の指定) へ渡す。形は +z が外向き、長さは実物の mm から直してある
+ * from = ナットの底、nut = ナットの高さ、high = 筒の先の高さ、wide = ナットの平らな面までの距離
+ */
+export function socket(put, metal, { from, nut, high, wide = 6.3, washer = true }) {
+  const turn = (line, sides = 16) => new THREE.LatheGeometry(line.map(([r, z]) => new THREE.Vector2(r * MM, z * MM)), sides).rotateX(PI / 2);
+  let base = from;
+  if (washer) { // 座金
+    put(turn([[8, base], [7.8, base + 0.8], [6, base + 0.8]], 20), darker(metal, 0.2), 'metal');
+    base += 0.8;
+  }
+  // ナット。上の角を丸く落とすので、上の面は円になる
+  const SIDES = 24;
+  const top = base + nut;
+  const hex = (i) => wide / Math.cos((i % 4 - 2) * PI / 12);
+  const rings = [[hex, base], [hex, (i) => top - 0.15 - (hex(i) - wide) * 0.62], [() => wide * 0.985, top], [() => 4.6, top]];
+  const at = ([r, z], i) => { const a = i / SIDES * PI * 2; const [d, h] = [r(i) * MM, (typeof z === 'function' ? z(i) : z) * MM]; return [Math.cos(a) * d, Math.sin(a) * d, h]; };
+  const list = [];
+  for (let k = 0; k < rings.length - 1; k++) for (let i = 0; i < SIDES; i++) {
+    const [a, c, d, e] = [at(rings[k], i), at(rings[k], i + 1), at(rings[k + 1], i + 1), at(rings[k + 1], i)];
+    list.push(...a, ...c, ...d, ...a, ...d, ...e);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
+  g.computeVertexNormals();
+  put(g, metal, 'metal');
+  // 筒。外はねじ山、口は内へ斜めに落とす
+  const threads = [[4.35, top - 0.1]];
+  for (let z = top + 0.3; z < high - 0.5; z += 0.9) threads.push([4.8, z], [4.4, z + 0.45]);
+  put(turn([...threads, [4.7, high - 0.35], [4.4, high]]), darker(metal, 0.1), 'metal');
+  put(turn([[4.4, high], [BORE + 0.55, high]]), metal, 'metal');
+  put(turn([[BORE + 0.55, high], [BORE, high - 0.6]]), darker(metal, 0.25), 'metal');
+  // 穴の口。中心から見た位置 (-1〜1) を色に入れておくと、奥の筒と接点を材質 'bore'（instrument_real.js）が描く。胴や板をくり抜かなくても深く見える
+  const mouth = new THREE.CircleGeometry(BORE * 1.02 * MM, 16);
+  const spots = [...mouth.attributes.position.array].map((v) => v / (BORE * MM) / 2 + 0.5);
+  mouth.translate(0, 0, (high - 0.6) * MM);
+  put(mouth, '#000000', 'bore', { vertex: (i) => new THREE.Color().setRGB(spots[i * 3], spots[i * 3 + 1], 0) });
+}
 /**
  * 胴に沈む舟形の差し込み口（ストラト）。胴の表にあける穴の輪郭 hole と、金具を描く draw を返す。
  * 長い向きの座標 u はジャック側がマイナス。ジャック側を少し広く、深くする。
@@ -58,12 +96,7 @@ export function jackWell({ jack: [jx, jy, rx, ry, turn], jackWell: [crx, cry, de
       const lean = new THREE.Vector3(cos * Math.sin(TILT), sin * Math.sin(TILT), Math.cos(TILT)); // 斜面にまっすぐ立てる
       const up = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), lean);
       const [x, y] = at(u0, 0);
-      const stack = (geo, from, hex) => add(geo.translate(0, 0, from).applyQuaternion(up).translate(x, y, base), hex);
-      const post = (r, h, sides) => new THREE.CylinderGeometry(r * MM, r * MM, h * MM, sides).rotateX(PI / 2).translate(0, 0, h * MM / 2);
-      stack(post(8.2, 1.2, 16), -0.5 * MM, darker(metal, 0.25)); // 座金
-      stack(post(7.3, 2.6, 6), 0.5 * MM, metal);
-      stack(post(5, 5, 16), 0.5 * MM, metal);
-      stack(new THREE.CircleGeometry(3.5 * MM, 16), 5.6 * MM, DARK);
+      socket((geo, hex, finish, more) => b.add(geo.applyQuaternion(up).translate(x, y, base), hex, { finish, ...more }), metal, { from: -0.5, nut: 2, high: 4.8 });
     },
   };
 }
@@ -90,10 +123,8 @@ export function cupJack(b, { centre, out }, metal) {
   // [軸からの距離, 胴の面からの高さ]（mm）。外のふちから、カップの底の中心まで
   const profile = [[12.8, -1.5], [12.6, 0.9], [11.6, 1.5], [10.6, 1], [9.8, -4], [9, -10], [0, -10]];
   add(new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r * MM, h * MM)), 32), metal);
-  const post = (r, low, high, sides) => new THREE.CylinderGeometry(r * MM, r * MM, (high - low) * MM, sides).translate(0, (low + high) / 2 * MM, 0);
-  add(post(6.8, -10, -7.6, 6), metal);
-  add(post(5, -10, -5, 24), darker(metal, 0.18));
-  add(new THREE.CircleGeometry(3.4 * MM, 20).rotateX(-PI / 2).translate(0, -4.9 * MM, 0), DARK);
+  const face = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), out);
+  socket((geo, hex, finish, more) => b.add(geo.applyQuaternion(face).translate(centre.x, centre.y, centre.z), hex, { finish, ...more }), metal, { from: -10, nut: 2, high: -4.8 });
 }
 /** 胴の横の四角いジャックプレート（レスポール）。角の丸い板に、ネジ4本とナット */
 export function plateJack(b, { centre, out }, metal) { // 板もネジもパーツの色
@@ -111,20 +142,10 @@ export function plateJack(b, { centre, out }, metal) { // 板もネジもパー�
     add(new THREE.CylinderGeometry(2.4 * MM, 2.8 * MM, 0.9 * MM, 14).rotateX(PI / 2).translate(x, y, top + 0.45 * MM), darker(metal, 0.18));
     for (const turn of [0.6, 0.6 + PI / 2]) add(new THREE.PlaneGeometry(3.4 * MM, 0.7 * MM).rotateZ(turn).translate(x, y, top + 0.95 * MM), darker(metal, 0.5));
   }
-  const post = (r, high, sides) => new THREE.CylinderGeometry(r * MM, r * MM, high * MM, sides).rotateX(PI / 2).translate(0, 0, top + high * MM / 2);
-  add(post(8, 0.8, 24), darker(metal, 0.25)); // 座金
-  add(post(7, 2.4, 6), metal);
-  add(post(5.2, 3.2, 24), metal);
-  add(new THREE.CircleGeometry(3.8 * MM, 20).translate(0, 0, top + 3.25 * MM), DARK);
+  socket((geo, hex, finish, more) => b.add(geo.applyMatrix4(basis), hex, { finish, ...more }), metal, { from: 1.2, nut: 2.2, high: 5 });
 }
 export function faceJack(b, at, metal) { // 表の面のジャック。座金の上の薄い六角ナットで本体を留める
-  const add = (geo, hex) => b.add(geo.translate(...at), hex, { finish: 'metal' });
-  const post = (r, high, sides, z) => new THREE.CylinderGeometry(r * MM, r * MM, high * MM, sides).rotateX(PI / 2).translate(0, 0, (z + high / 2) * MM);
-  add(post(8, 0.8, 28, 0), darker(metal, 0.12)); // 座金
-  add(post(7.3, 1.8, 6, 0.8), metal); // ナット（平らな面どうしで 12.6mm）
-  add(post(4.8, 0.8, 24, 2.6), metal); // ナットから出る差し込み口の筒
-  add(new THREE.RingGeometry(3.3 * MM, 4.2 * MM, 24).translate(0, 0, 3.45 * MM), darker(metal, 0.2));
-  add(new THREE.CircleGeometry(3.3 * MM, 24).translate(0, 0, 3.45 * MM), DARK);
+  socket((geo, hex, finish, more) => b.add(geo.translate(...at), hex, { finish, ...more }), metal, { from: 0, nut: 1.8, high: 3.9 });
 }
 /** 横に長い差し込み口の板。胴の横の丸みに沿って曲がる。look = { long 長さ, wide 幅, at 穴の位置, round 胴の横の曲がりの半径 }（mm） */
 export function longJack(b, { centre, out }, metal, { long, wide, at: spots, round }) {
@@ -136,15 +157,24 @@ export function longJack(b, { centre, out }, metal, { long, wide, at: spots, rou
   const v = plate.attributes.position;
   for (let i = 0; i < v.count; i++) v.setZ(i, v.getZ(i) + fall(v.getX(i)));
   plate.computeVertexNormals();
+  const n = plate.attributes.normal;
+  for (let i = 0; i < n.count; i++) { // 上の面は1枚の曲面に見せる
+    if (n.getZ(i) < 0.9) continue;
+    const slope = v.getX(i) / (round * MM);
+    const l = Math.hypot(slope, 1);
+    n.setXYZ(i, slope / l, 0, 1 / l);
+  }
   add(plate, metal);
   const top = 1.2 * MM;
   const post = (r, high, sides, x) => new THREE.CylinderGeometry(r * MM, r * MM, high * MM, sides).rotateX(PI / 2).translate(x, 0, top + fall(x) + high * MM / 2);
-  for (const d of [-1, 1]) add(post(2.6, 0.9, 12, d * (long / 2 - 5) * MM), darker(metal, 0.2));
+  for (const d of [-1, 1]) {
+    const x = d * (long / 2 - 5) * MM;
+    add(post(2.6, 0.9, 12, x), darker(metal, 0.2));
+    for (const turn of [0.5, 0.5 + PI / 2]) add(new THREE.PlaneGeometry(3.4 * MM, 0.7 * MM).rotateZ(turn).translate(x, 0, top + fall(x) + 0.95 * MM), darker(metal, 0.5));
+  }
   for (const spot of spots) {
     const x = spot * MM;
-    add(post(8, 0.8, 22, x), darker(metal, 0.25));
-    add(post(7, 2.4, 6, x), metal);
-    add(post(5.2, 3.2, 20, x), metal);
-    add(new THREE.CircleGeometry(3.8 * MM, 18).translate(x, 0, top + fall(x) + 3.25 * MM), DARK);
+    const tilt = Math.atan(x / (round * MM)); // 曲がった板にまっすぐ立てる
+    socket((geo, hex, finish, more) => b.add(geo.rotateY(tilt).translate(x, 0, fall(x)).applyMatrix4(basis), hex, { finish, ...more }), metal, { from: 1.1, nut: 2.2, high: 5 });
   }
 }

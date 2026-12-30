@@ -13,8 +13,8 @@ import { edge, topFace, spans, toEdge, hullOf, smooth, withoutFront, punch, flat
 import { guardBracket, guardPoints, guardArt, raisedGuard, fingerRest } from './guitar_guard.js';
 import { headPainter, HEADS, BASS_HEADS, GUITAR_HEADS, headClamp, curveHead, headJoin, headBinding, nutSlope, headStrings } from './guitar_head.js';
 import { inlayOf, fretMarks } from './guitar_inlay.js';
-import { jackWell, cupJack, longJack, plateJack, sideJack, faceJack } from './guitar_jack.js';
-import { clearKnob, realKnob, knurledKnob, shapedKnob } from './guitar_knob.js';
+import { jackWell, cupJack, longJack, plateJack, sideJack, faceJack, socket } from './guitar_jack.js';
+import { clearKnob, realKnob, knurledKnob, shapedKnob, printedKnob, flutedKnob, rimmedKnob } from './guitar_knob.js';
 import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, NUT_GAP, BASS_FRET_GAP, FRET_GAP, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, fretWire } from './guitar_neck.js';
 import { BURSTS, COLORS, METALS, finishOf, STAINS, LP_BACKS, PICKGUARDS, WOOD_HEX, MAPLE, burstMix, FIGURES, noise2, stainAt, DARK, TORTOISE, TORTOISE_PLAIN, GOLD_GUARD, PEARL, CLEAR_GUARD, tortoise, pearl, AURORA, aurora, marble, METAL, MARBLES, ROSE } from './guitar_paint.js';
 import { PICKUP_BASE_NONE, bassPlaces, replacedPickups, pickupPlaces, pickupSlots, pickupBase, BASS_SLOTS, pickupSpot, PICKUP_BLACK_HUM, PICKUP_HUM_SHAPES, PICKUP_RINGS, PICKUP_SIZES, pickupScrewSpots, drawBassPickup, filterTron, tronBase, drawTrbxPickup, rickPickup, coveredPickup, magnet, openCoils, pickupRing, coveredHum, earedCover, drawPickup } from './guitar_pickup.js';
@@ -471,13 +471,22 @@ function stringed(p, bass, detail = 1) {
   };
   const knobSpans = []; // [始め, 終わり, 持ち上げる高さ]
   const knobsFrom = b.size();
-  for (const [x, y, r] of knobs) {
+  for (const [n, [x, y, r]] of knobs.entries()) {
     const knobFrom = b.size();
     knobSpans.push([knobFrom, overGuard(x, y) && !draped ? guardLift : archAt(x, y)]);
     const lower = () => { if (p.real) { const d = knobDrop(x, y); b.shift(knobFrom, () => d); } };
     if (p.real && detail > 1) { // 実物の形。ストラトは裾の広い樹脂、色の指定が無いものは刻みの付いた金属、ほかは帽子の形
+      if (detail > 2 && c?.knobKind) { // 印字まで描く。向きは1つずつ少し変える
+        const { kind, text, small, ...own } = c.knobKind;
+        const spot = { x, y, z: front + 0.013, lefty: p.lefty, turn: [0.12, -0.2, 0.3, -0.06, 0.2][n % 5] };
+        if (kind === 'fluted') flutedKnob(b, { ...spot, ...own, ...(small?.[n] ? { k: small[n], disc: null } : {}), text: text?.[n] });
+        else if (kind === 'rimmed') rimmedKnob(b, { ...spot, metal });
+        else printedKnob(b, kind, { ...spot, hex: c.knobColor, ...own, text: text?.[n] });
+        lower();
+        continue;
+      }
       if (c?.knurl) {
-        knurledKnob(b, { kind: c.knurl, x, y, z: front + 0.013, color: metal, detail });
+        knurledKnob(b, { kind: c.knurl, x, y, z: front + 0.013, color: metal, detail, lefty: p.lefty });
         lower();
         continue;
       }
@@ -494,7 +503,7 @@ function stringed(p, bass, detail = 1) {
       const hex = (look ? c.knobColor : c?.knobColor) || metal;
       const kind = hex === metal ? 'knurled' : !bass && p.gtShape === 0 ? 'skirt' : 'hat';
       const cap = look ? (look.top === 'metal' ? darker(metal, 0.18) : look.top) : c?.knobTop ? metal : DARK;
-      if (c?.knobClear) clearKnob(b, { x, y, z: front + 0.013, r: 0.016 });
+      if (c?.knobClear) clearKnob(b, { x, y, z: front + 0.013, r: 0.016, lefty: p.lefty });
       else realKnob(b, { kind, x, y, z: front + 0.013, r: look ? r : 0.016, size: look?.size ?? 0.5, color: hex, cap, line: look?.line });
       lower();
       continue;
@@ -706,10 +715,9 @@ function stringed(p, bass, detail = 1) {
     if (way.y > 0) way.negate();
     const at = V((from[0] + to[0]) / 2 * u, -(from[1] + to[1]) / 2 * u, rim * (step - 1) / 2).addScaledVector(way, flare);
     const turn = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), way);
-    const lathe = (line, hex, finish) => b.add(new THREE.LatheGeometry(line.map(([r, h]) => new THREE.Vector2(r * MM, h * MM)), 20).applyQuaternion(turn).translate(at.x, at.y, at.z), hex, { finish });
-    lathe([[8.4, -0.5], [8.4, 0.6], [7.9, 1], [6, 1]], metal, 'metal');
-    lathe([[6, 0.9], [6, 2.6], [5.5, 3], [3.4, 3]], darker(metal, 0.15), 'metal');
-    lathe([[3.4, 3.02], [3.2, 1.2], [0, 1.2]], '#09090b', 'matte');
+    b.add(new THREE.LatheGeometry([[8.4, -0.5], [8.4, 0.6], [7.9, 1], [5, 1]].map(([r, h]) => new THREE.Vector2(r * MM, h * MM)), 20).applyQuaternion(turn).translate(at.x, at.y, at.z), metal, { finish: 'metal' });
+    const face = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), way);
+    socket((geo, hex, finish, more) => b.add(geo.applyQuaternion(face).translate(at.x, at.y, at.z), hex, { finish, ...more }), metal, { from: 1, nut: 1.4, high: 3.4, washer: false });
   }
   if (side) cupJack(b, side, metal);
   if (plated) (c.jackLook ? longJack : plateJack)(b, plated, metal, c.jackLook);

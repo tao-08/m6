@@ -25,6 +25,7 @@ export const GUITARS = [
       bridge: [-52, 92, 104, 57],
       saddleSize: [12.6, 38, 15.2, 10], // 弦ごとの駒の幅・高さ・間隔・下へずらす量
       knobs: [[74, 64, 17], [128, 92, 17], [174, 132, 17]],
+      knobKind: { kind: 'strat', text: ['VOLUME', 'TONE', 'TONE'] }, // 写真で確かめた材質と印字（リアルだけ）。kind は guitar_knob.js の PRINTED か 'fluted'・'rimmed'
       knobColor: '#f4f1e6',
       knobLook: { top: '#e9e5d6', size: 0.74 },
       switchesOnGuard: true,
@@ -63,6 +64,7 @@ export const GUITARS = [
           slots: null,
           tips: null,
           knobs: [[119, 129.5, 20], [166, 104, 20], [119, 197, 20], [166, 171, 20]],
+          knobKind: { kind: 'witch', disc: '#d6d6d4', text: ['VOLUME', 'TONE', 'VOLUME', 'TONE'] },
           knobColor: '#1b1b20',
           knobLook: { top: 'metal', size: 0.5 },
           toggle: { at: [-118, -191], color: '#e8e5df', nut: 'hex' },
@@ -86,6 +88,7 @@ export const GUITARS = [
         slots: null,
         tips: null,
         knobs: [[129.6, 133, 21], [180, 109, 21], [131.6, 201, 21], [178, 176, 21]],
+        knobKind: { kind: 'hat', finish: 'ivory', disc: '#d6d6d4', textInk: '#1c1b1f', ink: '#4a4640', text: ['VOLUME', 'TONE', 'VOLUME', 'TONE'] },
         knobColor: '#e9dfc2',
         knobLook: { top: 'metal', size: 0.5 },
         toggle: { at: [-133.6, -185.6], color: '#e8e5df', nut: 'hex' },
@@ -109,6 +112,7 @@ export const GUITARS = [
       slots: [[126, 12, 2.6, 35]],
       tips: [[127, 33, '#1b1a1e', 'hat']],
       knobs: [[128, 79, 13.5], [129, 163, 13.5]],
+      knurl: 'barrel',
       knobLook: { top: 'metal', size: 0.86 },
       screws: {
         guardSmall: [[-48.5, -195], [-99, -107.5], [-100, -6], [47.5, -145], [152.5, -221], [155, -141], [83, -5], [156, -5], [-52, -127.5], [50, -127.5]],
@@ -162,6 +166,7 @@ export const GUITARS = [
       rounded: true, // 弦の台（bridge・tail）の両端を丸くする
       jackPlate: [158, 250], // 胴の横の四角いジャックプレート（輪郭のこの点の近く）
       knobs: [[168, 64, 17], [107, 101, 17], [165, 145, 17], [107, 181, 17]],
+      knobKind: { kind: 'hat', hex: '#dba94a', disc: '#dcc487', textInk: '#2a2014', text: ['TONE', 'VOLUME', 'TONE', 'VOLUME'] },
       knobColor: '#d9a53a',
       knobTop: true, // 金属の文字盤
       toggle: { at: [-108, -220], plate: 23, color: '#ece2c0', nut: 'round' }, // 切り替え。plate = 丸い板の半径。色が無ければピックガードと同じ色
@@ -211,6 +216,7 @@ export const GUITARS = [
         tailEnd: 196,
         tailBar: [-42.5, 193, 85, 13],
         knobs: [[100, 51.5, 16.5], [132, 107, 16.5]],
+        knobKind: { kind: 'fluted' },
         knobColor: '#2e3035',
         jack: [159, 138, 9.5, 9.5, 0],
         bridgeRound: false,
@@ -231,6 +237,7 @@ export const GUITARS = [
       toggle: { at: [142.5, -129], color: '#ecdcae', nut: 'hex' },
       switchesOnGuard: true, // 切り替えは大のピックガードに付いている
       knobs: [[105.5, 17, 18.5], [122, 83.5, 18.5]],
+      knobKind: { kind: 'witch', finish: 'ivory', disc: '#d6d6d4', ink: '#33312f', text: ['VOLUME', 'TONE'] },
       knobColor: '#ebe3c5',
       knobLook: { top: 'metal', size: 0.42 },
       jack: [167, 145.5, 10.5, 10.5, 0],
@@ -262,6 +269,7 @@ export const GUITARS = [
       tail: [-56, 31, 117, 18],
       rounded: true,
       knobs: [[183, 61, 15], [125, 106, 15], [204, 133, 15], [148, 181, 15]],
+      knobKind: { kind: 'hat', hex: '#dba94a', text: ['TONE', 'VOLUME', 'TONE', 'VOLUME'] },
       knobColor: '#d9a53a',
       toggle: { at: [109, 54], color: '#ecdcae', nut: 'hex' },
       jack: [96, 210, 9, 9, 0],
@@ -290,6 +298,7 @@ export const GUITARS = [
       tail: [-65, 82.5, 130, 24],
       rounded: true,
       knobs: [[121.5, 158, 16], [174.5, 155, 16], [105, 212.5, 16], [156.5, 215.5, 16]],
+      knobKind: { kind: 'hat', hex: '#15110e', disc: '#d6d6d4', textInk: '#1c1b1f', text: ['VOLUME', 'TONE', 'VOLUME', 'TONE'] },
       knobColor: '#26262b',
       knobLook: { top: 'metal', size: 0.66 },
       boardEnd: 0.0215, // 前のピックアップが指板に隠れないよう、指板を短く止める
@@ -313,10 +322,13 @@ export const GUITARS = [
       tail: [-44, 14, 88, 36],
       rounded: true,
       knobs: [[110, 9, 15], [82, 47, 15], [129, 57, 15]],
+      knobKind: { kind: 'hat', hex: '#15110e', disc: '#d6d6d4', textInk: '#1c1b1f', text: ['VOLUME', 'VOLUME', 'TONE'] },
       knobColor: '#26262b',
       knobTop: true,
       toggle: { at: [100, 92], color: '#ecdcae', nut: 'hex' },
       jack: [147, 103, 8, 8, 0],
+      jackNut: true,
+      jackOnGuard: true,
       frets: 22,
       marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
       ...FV_HEAD,
@@ -330,6 +342,7 @@ export const GUITARS = [
       bridge: [-43, -11, 86, 16],
       jackPlate: [125, 184], // 胴の横の四角いジャックプレート
       knobs: [[88, 39, 12], [75, 90, 12], [62, 141, 12]],
+      knobKind: { kind: 'speed', hex: '#0c0c0e' },
       knobColor: '#2e3035',
       toggle: { at: [148, -255], color: '#ecdcae', nut: 'hex' },
       frets: 22,
@@ -392,7 +405,7 @@ export const GUITARS = [
       tail: [-68, 128, 136, 24],
       ...RS_HEAD,
       jackPlate: [155, 262], // 胴の横の四角いジャックプレート
-      knurl: 'dome',
+      knurl: 'drum',
       knobs: [[105, 60, 15], [156, 154, 15]],
       onBody: true,
       slots: [[175.5, 33, 3, 38, -30]],
@@ -477,6 +490,7 @@ export const GUITARS = [
       whammyX: 43,
       controlPath: 'M 47 39.5 C 47 39.5 53.3 35.1 56 32.5 C 58.2 30.4 60.2 28 62 25.5 C 63.4 23.6 66 19.5 66 19.5 C 66 19.5 74 18.4 78 17.5 C 82.7 16.5 92 13.5 92 13.5 C 92 13.5 93 21 94 24.5 C 95.8 30.9 99.9 36.6 103 42.5 C 107.8 51.6 113.6 60.2 118 69.5 C 122.3 78.6 126.2 87.9 129 97.5 C 131.1 104.7 134 112.1 134 119.5 C 134 122.8 134.3 126.6 133 129.5 C 131.8 132.2 129.5 135 127 136.5 C 125 137.7 122.3 138.5 120 138.5 C 116.5 138.5 112.9 135.7 110 133.5 C 104.2 129.2 101.9 120.9 98 114.5 C 93.5 107 89.4 99.1 85 91.5 C 80.1 83.1 75.2 74.7 70 66.5 C 66.8 61.4 63.9 56 60 51.5 C 56.2 47.1 47 39.5 47 39.5 Z',
       knobs: [[76, 39.5, 11.5], [102, 77.5, 11.5]],
+      knobKind: { kind: 'fluted' },
       knobColor: '#1b1a1e',
       knobShape: 'fluted',
       knobLook: { top: '#1b1a1e', size: 0.62, line: '#f4f2ee' },
@@ -505,6 +519,7 @@ export const GUITARS = [
       saddleSize: [9.5, 22, 10.5, -4],
       coils: ['#f1efe6', '#f1efe6'],
       knobs: [[69, 73.1, 9], [104, 126.1, 9]],
+      knurl: 'domeLight',
       knobLook: { top: '#2b2b30', size: 0.66 },
       switchesOnGuard: true,
       slots: [[108, 40.1, 3, 28, -32]],
@@ -538,6 +553,7 @@ export const GUITARS = [
       rickTail: 165.5, // R の形の弦留めの上の端
       tailEnd: 155.5,
       knobs: [[88, 75.5, 11.5], [131, 75.5, 11.5], [88, 118.5, 11.5], [131, 117.5, 11.5], [109, 140.5, 9]],
+      knobKind: { kind: 'fluted', skirt: 11.6, small: { 4: 0.78 } },
       knobColor: '#1b1a1e',
       knobShape: 'fluted',
       knobLook: { top: '#1b1a1e', size: 0.5, line: '#f4f2ee' },
@@ -566,13 +582,14 @@ export const GUITARS = [
       rickTail: 156, // R の形の弦留めの上の端
       tailEnd: 146,
       knobs: [[89, 56, 11.5], [132, 56, 11.5], [89, 102, 11.5], [134, 102, 11.5], [112, 126, 9]],
+      knobKind: { kind: 'fluted', skirt: 11.6, small: { 4: 0.78 } },
       knobColor: '#1b1a1e',
       knobShape: 'fluted',
       knobLook: { top: '#1b1a1e', size: 0.5, line: '#f4f2ee' },
       switchesOnGuard: true,
       toggle: { at: [111, 26], color: '#1b1a1e', nut: 'hex' },
       jackPlate: [178, 130],
-      jackLook: { long: 66, wide: 24, at: [-15, 15], round: 170 },
+      jackLook: { long: 66, wide: 24, at: [-15, 15], round: 260 },
       
       screws: { guardTier: [[57, -83], [115, -20], [58, 38]], guardLarge: [[107, 161]] },
       ...RK_HEAD,
@@ -593,6 +610,7 @@ export const GUITARS = [
       rickTail: 126.4, // R の形の弦留めの上の端
       tailEnd: 116.4,
       knobs: [[88, 52.4, 11.5], [128, 48.4, 11.5], [85, 94.4, 11.5], [129, 94.4, 11.5], [108, 117.4, 9]],
+      knobKind: { kind: 'fluted', skirt: 11.6, small: { 4: 0.78 }, disc: '#d0d0cc', text: [['BASS', 'VOLUME'], ['BASS', 'TONE'], ['TREBLE', 'VOLUME'], ['TREBLE', 'TONE']] },
       knobColor: '#1b1a1e',
       knobShape: 'fluted',
       knobLook: { top: 'metal', size: 0.5, line: '#f4f2ee' },
@@ -620,6 +638,7 @@ export const GUITARS = [
       trapeze: { d: 'M -30 122.4 L 26 108.4 L 26.5 138 L 24 181.4 L 7.5 181.4 L 7.5 141 L -10.5 141 L -10.5 181.4 L -27 181.4 L -30.5 146 Z', legs: [-18.8, 15.8], from: [122.4, 108.4] }, // 斜めの縁に弦の玉を掛け、2本の足で胴の端に留まる板
       tailEnd: 120.4,
       knobs: [[85, 47.4, 11.5], [126, 45.4, 11.5], [82, 89.4, 11.5], [126, 89.4, 11.5], [105, 112.4, 9]],
+      knobKind: { kind: 'fluted', skirt: 11.6, small: { 4: 0.78 } },
       knobColor: '#1b1a1e',
       knobShape: 'fluted',
       knobLook: { top: '#1b1a1e', size: 0.5, line: '#f4f2ee' },
@@ -691,6 +710,7 @@ export const BASSES = [
           control: [122.5, 68, 42.5, 159, -0.6],
           controlTop: true, // ピックガードの上に重なる
           knobs: [[143.5, 121, 13], [144.5, 196, 13]],
+          knobKind: undefined,
           fingerRest: [70, -119, 16.5, 79],
           jack: null,
           jackNut: false,
@@ -739,6 +759,7 @@ export const BASSES = [
       bridgeLip: [-50, 260, 101, 8],
       saddleBoxes: [[-47, 219.5, 22.5, 14.5], [-23, 217.5, 22, 14], [1, 215, 22, 14], [25, 213, 22, 13.5]], // 弦ごとの駒
       knobs: [[102, 80, 16], [127, 118, 16], [152, 155, 12]],
+      knobKind: { kind: 'fluted', small: { 2: 0.76 } },
       knobColor: '#26262b',
       knobLook: { top: '#34343a', size: 0.7, line: '#f4f2ee' },
       jack: [177.5, 192.5, 8, 8, 0],
@@ -771,6 +792,7 @@ export const BASSES = [
       bridgePosts: [42, 210], // 両端の丸い柱の位置
       jackPlate: [115, 225], // 胴の横の四角いジャックプレート
       knobs: [[108, 90, 10], [122, 135, 10], [111, 180, 10], [80, 216, 10]],
+      knurl: 'ray', // リアルは、上下に帯を残した刻みの金属
       knobColor: '#8e9197',
       knobDome: 8.6, // リアルは、上が丸い金属の筒のつまみ（半径）
       frets: 22,
@@ -816,6 +838,7 @@ export const BASSES = [
       facets: [[[-200, -30], [-167, 35], [-132, 99], [-97, 162], [-69, 217], [-40, 274], [-15, 325]]], // 肘の削り。写真で測った折れ目の線。ジャズベより縦寄りで浅い
       facetSize: { depth: 0.009, wide: 0.05, flat: true },
       knobs: [[148, 109, 12], [143, 173, 12], [111, 228, 12]],
+      knobKind: { kind: 'rimmed' },
       knobColor: '#3a3a3f',
       knobRim: true, // 細い金具の縁
       frets: 21,
@@ -931,6 +954,7 @@ BASSES.push({ curves: { // 4003
   guardLarge: 'M -53 -101.5 C -44 -100.5 -36 -98.8 -28 -97.8 L 28 -97.8 L 76 -96.5 C 86 -96.5 92 -90 92 -80 L 92 -46 C 92.4 -33 97 -22 102 -11.5 C 110 5 123 25 135 43 C 147 60 157 78 161.3 98 C 164.5 114 162 134 155 155 C 149.5 169.5 138 182 122 190.3 C 112 195 97 195.2 88.5 187 C 81 180 78 171 78 160 L 77.3 9 C 77.2 4 75 1.3 70 1.3 L -52 0.5 C -57.5 0.5 -60 -3 -59.3 -8 C -57.5 -22 -55.8 -36 -55.8 -50 C -55.8 -64 -58 -76 -61 -89 C -62.5 -96 -60 -101.5 -53 -101.5 Z',
   pickups: [[-36, -72, 73, 29, 0, 'bassGain'], [-74, 21, 148, 70, 0, 'bassTray']],
   knobLook: { top: '#1b1a1e', size: 0.5, line: '#f4f2ee' },
+  knobKind: { kind: 'fluted', skirt: 11.6 },
   marks: { ...RICK_MARKS, color: '#e9ebea' },
   screws: { guardLarge: [[-54, -92.5], [-52, -8], [-41, -58], [42, -57], [77.5, -84], [84, 72], [158, 116], [84, 141], [111, 188], [108, 14.5]] },
 }, ...RICK_BODY, binding: ['#ffffff', 0.976] }, { curves: { // 4001
@@ -939,6 +963,7 @@ BASSES.push({ curves: { // 4003
   guardLarge: 'M -53 -98 L 28 -97.8 L 76 -96.5 C 86 -96.5 92 -90 92 -80 L 92 -46 C 92.4 -33 97 -22 102 -11.5 C 110 5 123 25 135 43 C 147 60 157 78 161.3 98 C 164.5 114 162 134 155 155 C 149.5 169.5 138 182 122 190.3 C 112 195 97 195.2 88.5 187 C 81 180 78 171 78 160 L 74.2 40 L 73.8 28.2 L -61 27.8 C -67 27.8 -69.5 24 -68 18 C -63.5 1 -57 -20 -57 -45 C -57 -62 -60 -74 -62.5 -84 C -64.5 -93 -61 -98 -53 -98 Z',
   pickups: [[-36.5, -80.5, 73, 29, 0, 'bassToaster'], [-73, 30, 146, 78, 0, 'bassTray']],
   knobLook: { top: 'metal', size: 0.5 },
+  knobKind: { kind: 'fluted', skirt: 11.6, disc: '#d0d0cc', text: [['BASS', 'TONE'], ['BASS', 'VOLUME'], ['TREBLE', 'TONE'], ['TREBLE', 'VOLUME']] },
   marks: { ...RICK_MARKS, color: '#ece2c6' },
   screws: { guardLarge: [[-54, -88], [-59, 19], [-42, -67], [42, -68], [77.5, -84], [84, 72], [158, 116], [84, 141], [111, 188], [108, 14.5]] },
 }, ...RICK_BODY });
