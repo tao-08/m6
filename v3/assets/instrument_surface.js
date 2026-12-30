@@ -6,7 +6,7 @@
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
 import { G_RECTS, G_TONES } from './face_instrument_meta.js';
-import { NECK_KIND } from './guitar_rules.js';
+import { NECK_KIND, WOOD_CUTS } from './guitar_rules.js';
 
 const linear = (hex) => `vec3(${new THREE.Color(hex).toArray().map((v) => v.toFixed(4)).join(', ')})`;
 const vec4 = (r) => `vec4(${r.map((v) => v.toFixed(5)).join(', ')})`;
@@ -40,7 +40,7 @@ float woodFine(vec2 p, vec2 freq) { vec2 q = p * freq; return mix(gNoise(q), 0.5
 // 板目の年輪。中心のずれた山形が木の向きに重なる。返り値は年輪の番号（小数は輪の中の位置）
 float woodRings(vec2 q, float many) {
   float mid = q.x - 0.012 + 0.05 * (gNoise(vec2(q.y * 5.0, 3.0)) - 0.5);
-  return many * (sqrt(mid * mid + 0.00012) * 80.0 + q.y * 17.0 + 4.4 * gNoise(q * vec2(20.0, 11.0)) + 0.2 * gNoise(q * vec2(70.0, 26.0)));
+  return many * woodTrait.x * (sqrt(mid * mid + 0.00012) * 80.0 + woodTrait.w * (q.y * 17.0 + 4.4 * gNoise(q * vec2(20.0, 11.0))) + 0.2 * gNoise(q * vec2(70.0, 26.0)));
 }
 // 年輪の線。片側だけがにじむ細い線で、輪ごとに濃さが違い、途中で薄れる。width = 線の太さ（m）
 float woodLine(vec3 p, vec2 q, float many, float width) {
@@ -58,10 +58,12 @@ float mapleGrain(vec3 p, float many, float strong) {
   float speck = 0.6 * woodFine(q, vec2(1500.0, 650.0)) + 0.4 * woodFine(q + 0.3, vec2(620.0, 330.0)) - 0.5;
   float fleck = gPores(q, vec2(0.0009, 0.007), 0.07);
   float ripple = (gNoise(vec2(q.x * 34.0 + 2.0 * gNoise(q * 25.0), q.y * 150.0)) - 0.5) * smoothstep(0.35, 0.7, gNoise(q * vec2(28.0, 17.0) + 4.0)); // 所々に浮く横向きの照り
-  return 1.0 - 0.17 * shimmer - 0.12 * speck - 0.14 * fleck - 0.13 * ripple - strong * woodLine(p, q, many, 0.0016);
+  return 1.0 - 0.17 * shimmer - 0.12 * speck - 0.14 * fleck - 0.13 * woodTrait.z * ripple - strong * woodTrait.y * woodLine(p, q, many, 0.0016);
 }
 // ローズウッドの仲間: 赤茶と黒が短く入りまじり、黒い導管が散る。shortness = 筋の短さ、deep = 濃淡の強さ
 float roseGrain(vec3 p, float shortness, float deep) {
+  shortness *= mix(0.75, 1.2, woodTrait.w); // 柾目寄りは筋が長い
+  deep *= mix(0.75, 1.0, woodTrait.y);
   vec2 q = vec2(p.x + p.z * 0.6, p.y);
   q.x += 0.009 * (gCloud(q * vec2(20.0, 9.0)) - 0.5) + 0.0012 * gNoise(q * vec2(160.0, 60.0));
   float broad = gNoise(vec2(q.x * 95.0 + 1.5 * gNoise(q * vec2(40.0, 14.0)), q.y * shortness * 0.45));
@@ -406,9 +408,9 @@ export const STICKER_AREA = { x: 0, y: 0, size: 0.6 };
 
 /**
  * 材質に、木目・加工・マーブル模様・ステッカーを描き足す。面は増やさない。
- * kind・depth = 木目の種類と濃さ、under = 杢の下に重ねる柾目の濃さ（0 = なし、1〜3）、age = 加工、marble = ピックガードの模様、stain = 藍染め、stickers = { front, back }（uniform）
+ * kind・depth = 木目の種類と濃さ、under = 杢の下に重ねる柾目の濃さ（0 = なし、1〜3）、cut = 木目のパターン（WOOD_CUTS の番号）、age = 加工、marble = ピックガードの模様、stain = 藍染め、stickers = { front, back }（uniform）
  */
-export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, stain = 0, metallic = 0, under = 0 }, stickers) {
+export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, stain = 0, metallic = 0, under = 0, cut = 0 }, stickers) {
   const glitter = age === 5 ? 1 : 0; // 「ラメ」は加工の1つとして選ぶが、使い込んだ加工とは別に描く
   if (glitter) age = 0;
   const key = `${material.type}-${kind}-${depth}-${age}-${marble}-${stain}-${glitter}-${metallic}-${under}`;
@@ -417,13 +419,15 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
     NECK_UNDER: (under ? WOOD_DEPTHS[under - 1] : 0).toFixed(2), PLAIN_WOOD: kind >= NECK_KIND ? 1 : 0, NECK_KIND });
   const { x, y, size } = STICKER_AREA;
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.woodShift = { value: new THREE.Vector3(...WOOD_CUTS[cut].shift, 0) }; // パターンごとにシェーダーを作り直さないように、値で渡す
+    shader.uniforms.woodTrait = { value: new THREE.Vector4(...WOOD_CUTS[cut].trait) };
     shader.uniforms.stickerFront = stickers.front;
     shader.uniforms.stickerBack = stickers.back;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWood; varying vec3 vFace; varying vec3 vLook;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWood = position; vFace = normal; vLook = (inverse(modelViewMatrix) * vec4(0.0, 0.0, 0.0, 1.0)).xyz - position;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWood; varying vec3 vFace; varying vec3 vLook;\nuniform sampler2D stickerFront, stickerBack;\nfloat worn = 0.0;${GRAIN}${age ? AGE : ''}${marble ? MARBLE : ''}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWood; varying vec3 vFace; varying vec3 vLook;\nuniform sampler2D stickerFront, stickerBack; uniform vec3 woodShift; uniform vec4 woodTrait;\nfloat worn = 0.0;${GRAIN}${age ? AGE : ''}${marble ? MARBLE : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 {
   vec3 face = normalize(vFace), look = normalize(vLook);
@@ -435,7 +439,7 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
 #if STAIN_KIND > 0
   diffuseColor.rgb = stain(vWood, diffuseColor.r);
 #endif
-diffuseColor.rgb *= pow(vec3(1.0 - (1.0 - mapleGrain(vWood, 1.0, 0.29)) * NECK_UNDER), vec3(1.0, 1.25, 1.5)); // 杢のヘッドの下の柾目
+diffuseColor.rgb *= pow(vec3(1.0 - (1.0 - mapleGrain(vWood + woodShift, 1.0, 0.29)) * NECK_UNDER), vec3(1.0, 1.25, 1.5)); // 杢のヘッドの下の柾目
 #if GRAIN_KIND == 12
   {
     const vec4 bars[${G_RECTS.length}] = vec4[${G_RECTS.length}](${G_RECTS.map(vec4).join(', ')});
@@ -464,7 +468,7 @@ diffuseColor.rgb *= pow(vec3(1.0 - (1.0 - mapleGrain(vWood, 1.0, 0.29)) * NECK_U
   #if GRAIN_KIND >= NECK_KIND
   pale = 1.0; // 樹種ごとに濃淡を決めてある
 #endif
-  float shade = max(0.1, 1.0 - (1.0 - grain(vWood)) * GRAIN_DEPTH * pale);
+  float shade = max(0.1, 1.0 - (1.0 - grain(vWood + (GRAIN_KIND >= NECK_KIND ? woodShift : vec3(0.0)))) * GRAIN_DEPTH * pale);
 #if GRAIN_KIND >= 15 && GRAIN_KIND <= 17
   diffuseColor.rgb *= shade > 1.0 ? pow(vec3(shade), vec3(1.5, 0.9, 0.6)) : vec3(shade); // 明るい所は赤茶、暗い所は黒
 #elif GRAIN_KIND == 14 || GRAIN_KIND == 18

@@ -17,7 +17,7 @@ import { clearKnob, realKnob, knurledKnob, shapedKnob } from './guitar_knob.js';
 import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, NUT_GAP, BASS_FRET_GAP, FRET_GAP, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, fretWire } from './guitar_neck.js';
 import { BURSTS, COLORS, METALS, finishOf, STAINS, LP_BACKS, PICKGUARDS, WOOD_HEX, MAPLE, burstMix, FIGURES, noise2, stainAt, DARK, TORTOISE, TORTOISE_PLAIN, GOLD_GUARD, PEARL, CLEAR_GUARD, tortoise, pearl, AURORA, aurora, marble, METAL, MARBLES, ROSE } from './guitar_paint.js';
 import { PICKUP_BASE_NONE, bassPlaces, replacedPickups, pickupPlaces, pickupSlots, pickupBase, BASS_SLOTS, pickupSpot, PICKUP_BLACK_HUM, PICKUP_HUM_SHAPES, PICKUP_RINGS, PICKUP_SIZES, pickupScrewSpots, drawBassPickup, filterTron, tronBase, drawTrbxPickup, rickPickup, coveredPickup, magnet, openCoils, pickupRing, coveredHum, earedCover, drawPickup } from './guitar_pickup.js';
-import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, GOLD_TOP, THICK_BOTTOM, PRS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, BOARD_DEEP, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, BOARD_KINDS, MAHOGANY_KIND } from './guitar_rules.js';
+import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, GOLD_TOP, THICK_BOTTOM, PRS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, BOARD_DEEP, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, BOARD_KINDS, MAHOGANY_KIND, woodCuts } from './guitar_rules.js';
 import { slotScrew, domeScrew, bridgeTools } from './guitar_screws.js';
 import { bodyOf, curveShape, fretAt, pastOf, BASS_SCALE, bodyShape, GUITARS, BASSES, FIVE_OF } from './guitar_shapes.js';
 import { strapButton, pinKind, strapPin } from './guitar_strap.js';
@@ -1043,7 +1043,8 @@ function stringed(p, bass, detail = 1) {
   const woodenNeck = WOOD_HEX.has(neckWood) || (lp && !chosenNeck && Boolean(LP_BACKS[index]));
   const species = lp && !chosenNeck ? MAHOGANY_KIND : NECK_KINDS[neckWood] || NECK_KIND; // レスポールの標準のネックはマホガニー
   const neckKind = !neckLevel ? 0 : woodenNeck ? species : woodKind || (bareWood(neckBase) ? FaceParts.WOOD_GRAINS[0] : 0);
-  const neckFinish = woodSkin(neckBase, 0, neckKind, neckDepth);
+  const cuts = woodCuts(p, pre);
+  const neckFinish = skins && neckKind >= NECK_KIND ? `${neckBase}:${neckKind}-${neckDepth}-0-0-0-0-${cuts.neck}` : woodSkin(neckBase, 0, neckKind, neckDepth);
   const headWood = FaceParts.NECK_COLORS[FaceParts.HEAD_WOODS[p[`${pre}Head`] - 4]]; // 選んだ木の色のヘッド
   const headColor = headWood || [neckWood, color, '#1f1c22', neckWood][p[`${pre}Head`]];
   // 指板の横のフチの色。白・クリーム・黒は形ごとの色のまま、そのほかの色は胴とそろえる
@@ -1062,7 +1063,7 @@ function stringed(p, bass, detail = 1) {
   const headDepth = woodenHead && !figured ? neckDepth : grainDepth;
   const headUnder = woodenHead && figured ? neckLevel : 0;
   const headBase = headIsBody ? 'body' : headHex === neckWood ? neckFinish.split(':')[0] : headWood || woodenHead ? 'wood' : headGrain ? 'body' : null; // 黒のヘッドは、ナットの先の斜面だけが光って見えないように艶を抑える
-  const headFinish = skins && (headKind || sparkle) ? `${headBase}:${headKind}-${headDepth}-${sparkle}${headUnder ? `-0-0-${headUnder}` : ''}` : headBase;
+  const headFinish = skins && (headKind || sparkle) ? `${headBase}:${headKind}-${headDepth}-${sparkle}${headUnder || headKind >= NECK_KIND ? `-0-0-${headUnder}-${cuts.neck}` : ''}` : headBase;
   const headFace = p.real && (lp || headEdge !== neckWood || headFinish !== neckFinish) && { edge: headEdge, finish: headFinish }; // ヘッドは表だけを塗り、横と裏はネックと同じ色（リアル）
   const headBack = p.real ? neckFinish : headIsBody || headGrain ? headFinish : null; // その横と裏の質感
   const headPaint = headPainter({ bursts: headBursts, hex: headHex, grain: skins ? 0 : headGrain, draw: drawGrain, pale: isPale(new THREE.Color(headHex).convertLinearToSRGB()), finish: headFinish || undefined, detail });
@@ -1071,7 +1072,7 @@ function stringed(p, bass, detail = 1) {
   const strings = bass ? body.strings || 4 : 6;
   const width = real ? real.neck[0] * unit : strings === 5 ? 0.064 : 0.052;
   const boardLevel = p[`${pre}BoardGrain`];
-  const boardFinish = skins && boardLevel ? `wood:${BOARD_KINDS[p[`${pre}Neck`]] ?? NECK_KIND}-${boardLevel - 1}-0` : undefined;
+  const boardFinish = skins && boardLevel ? `wood:${BOARD_KINDS[p[`${pre}Neck`]] ?? NECK_KIND}-${boardLevel - 1}-0-0-0-0-${cuts.board}` : undefined;
   const grey = p[`${pre}Neck`] === 3 && detail > 1 && !skins; // グレーブラウン指板の細い縦木目（材質が木目を描かないとき）
   if (real) { // 実物の割合。ネックは胴へ向かって広がり、フレットの間は狭くなる
     const reach = span * fretAt(real.frets);

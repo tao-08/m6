@@ -48,6 +48,24 @@ export const MAHOGANY_KIND = 20;
 export const BOARD_KINDS = [NECK_KIND, ROSE_KIND, NECK_KIND, ROSE_KIND, ROAST_KIND, NECK_KIND, ROAST_KIND, PAU_KIND, EBONY_KIND];
 /** ネックとヘッドの木の色ごとの樹種。無い色はメイプル */
 export const NECK_KINDS = { '#85381a': MAHOGANY_KIND, '#6b4a30': WALNUT_KIND, '#4a2a22': ROSE_KIND, '#965a2e': ROAST_KIND };
+/** 木目のパターン。ずらす位置 [x, y] と、[年輪の数, 線の濃さ, 横の照り, 山形の強さ] */
+export const WOOD_CUTS = [
+  { shift: [0, 0], trait: [1, 1, 1, 1] },
+  { shift: [0.05, 1.3], trait: [1.5, 0.75, 1.7, 0.2] }, // 柾目寄り。線はほぼまっすぐで、照りが強い
+  { shift: [-0.012, 2.7], trait: [0.65, 1.15, 0.6, 1.3] }, // 大きな山形が少しだけ
+  { shift: [0.026, 4.1], trait: [1.3, 0.85, 0.8, 1.2] }, // 山形が片側に寄る
+  { shift: [0.01, 5.3], trait: [0.6, 0.45, 1.3, 1] }, // ほとんど無地
+  { shift: [-0.034, 6.9], trait: [0.95, 1.05, 0.5, 1.7] }, // うねって島になる
+];
+/** その楽器のネックと指板のパターンの番号。色や木の組み合わせから決めるので、同じ楽器はいつも同じ木目になる */
+export function woodCuts(p, pre) {
+  const pick = (salt) => {
+    let h = salt;
+    for (const name of ['Shape', 'Color', 'Neck', 'Wood', 'Head']) { h = Math.imul(h ^ ((p[pre + name] || 0) + 1), 0x5bd1e995); h ^= h >>> 15; }
+    return (h >>> 0) % WOOD_CUTS.length;
+  };
+  return { neck: pick(pre === 'ba' ? 311 : 97), board: pick(pre === 'ba' ? 877 : 541) };
+}
 
 // 頂点の色で木目を描く面の網目 [引いた絵, 大きい絵]。並びは木目の番号
 export const GRAIN_MESH = [
