@@ -1,4 +1,7 @@
-import json,math,sys,random
+import json,math,os,re,sys,random
+# 引数 tokyo: 御茶ノ水から先（line_tokyo.py の line.json）だけを作り、いまのデータの 8034m から先と入れ替える
+TOKYO="tokyo" in sys.argv[1:]
+FROM,TO=(8034,10880) if TOKYO else (-60,8034)
 L=json.load(open("line.json")); P=L["P"]; CUM=L["cum"]; S=L["s"]
 LAT0=35.69
 def xy(lat,lon): return ((lon-139.73)*111320*math.cos(math.radians(LAT0)),(lat-LAT0)*110950)
@@ -95,14 +98,14 @@ for e in d["elements"]:
         if A<35: continue
         ar,ang,w,l,c=obb(p)
         s,x,h=project(c)
-        if not -60<s<8300 or abs(x)>270 or abs(x)<7: continue
+        if not FROM<s<TO or abs(x)>270 or abs(x)<7: continue
         def num(v):
             try: return float(str(v).split(";")[0].replace("m","").strip())
             except: return None
         H=num(t.get("height")); lv=num(t.get("building:levels"))
         if H is None:
             if lv: H=lv*3.2+0.6
-            else: H=(6.5 if A<80 else 9.5 if A<200 else 14 if A<600 else 20)*(0.8+random.random()*0.55)
+            else: H=((15 if A<80 else 22 if A<200 else 29 if A<600 else 34) if TOKYO else (6.5 if A<80 else 9.5 if A<200 else 14 if A<600 else 20))*(0.8+random.random()*0.55)
         H=max(4,min(H,200))
         if abs(x)>120 and A<170 and H<14: continue
         if abs(x)>200 and A<350 and H<20: continue
@@ -142,11 +145,15 @@ for e in d["elements"]:
                 q=(x+random.uniform(-3,3),y+random.uniform(-3,3))
                 if inside(q,p):
                     s,xx,_=project(q)
-                    if -60<s<8300 and 10<abs(xx)<240 and (kind!="grass" or random.random()<0.3) and (abs(xx)<110 or random.random()<0.55): trees.append((round(s),round(xx)))
+                    if FROM<s<TO and 10<abs(xx)<240 and (kind!="grass" or random.random()<0.3) and (abs(xx)<110 or random.random()<0.55): trees.append((round(s),round(xx)))
                 y+=step
             x+=step
 B.sort(); trees=sorted(set(trees))
-import os
 out=os.path.join(os.path.dirname(os.path.abspath(__file__)),"../../v3/assets/train_view3d_city_data.js")
+old=open(out,encoding="utf-8").read()
+def kept(key):  # 作り直さないほうの区間は、いまのまま
+    rows=[tuple(map(int,q.split())) for q in re.search(key+r": '([^']*)'",old).group(1).split(";")]
+    return [q for q in rows if (q[0]<=FROM if TOKYO else q[0]>=TO)]
+B=sorted(B+kept("B")); trees=sorted(set(trees+kept("T")))
 open(out,"w").write("/* 線路から 270m までの建物と木。gen_city.py で作る。© OpenStreetMap contributors (ODbL)\n * 建物: s x 幅(線路と直角) 奥行き(線路の向き) 向き(度) 高さ 見た目 色 [近い建物は形の点 x s …（中心から 0.5m 単位、上から左回り）] */\nconst trainCityData = {\n  B: '%s',\n  T: '%s',\n};\n"%(";".join(" ".join(map(str,b)) for b in B),";".join("%d %d"%t for t in trees)))
 print(len(B),len(trees))

@@ -57,6 +57,8 @@
 .train-line small { grid-column: 2; font-size: var(--fs-xs); font-weight: 800; }
 .train-line b { grid-column: 2; font-size: var(--fs-lg); font-weight: 900; line-height: 1.2; }
 .train-line span { grid-area: 1 / 3 / 3 / 4; font-size: var(--fs-sm); font-weight: 800; }
+.train-range { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; width: min(300px, 80vw); }
+.train-range .live-pick__btn { width: 100%; min-width: 0; }
 .train-credit { margin: 8px 0 0; font-size: var(--fs-2xs); }
 
 .train-desk { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; gap: 12px; height: 330px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -109,7 +111,9 @@
 .train-weather { display: flex; gap: 8px; }
 .train-weather button { width: 44px; height: 44px; border: 2px solid transparent; border-radius: var(--r-md); background: rgb(255 255 255 / .18); font-size: var(--fs-2xl); cursor: pointer; }
 .train-weather button.is-on { border-color: #fff; background: rgb(255 255 255 / .4); }
-.train-grade button { color: #fff; font-size: var(--fs-md); font-weight: 700; }
+.train-grade { align-items: center; gap: 6px; }
+.train-grade__name { color: #fff; font-size: var(--fs-xs); opacity: .8; margin-right: 4px; }
+.train-grade button { width: 32px; height: 32px; color: #fff; font-size: var(--fs-sm); font-weight: 700; }
 .train-zoom { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: 40px; height: 34px; border: 0; border-radius: var(--r-md); background: rgb(0 0 0 / .55); color: #fff; font-size: var(--fs-xl); cursor: pointer; }
 .train-start { z-index: 2; }
 .train-zoom { z-index: 3; }

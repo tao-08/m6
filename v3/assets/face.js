@@ -255,7 +255,7 @@ async function roomData() {
     const actions = Rooms.ramenPlan(entries.map((e) => e.like));
     data = entries.map((entry, i) => Object.assign(entry, { action: actions[i] }));
   } else if (room === 'studio') {
-    data = entries.map((entry) => ({ person: entry, role: entry.role, play: entry.play, sing: entry.sing }));
+    data = { band: entries.map((entry) => ({ person: entry, role: entry.role, play: entry.play, sing: entry.sing })), side: studioSide };
   } else if (room === 'live') {
     const { band, crowd } = Rooms.stage(entries.map((entry) => ({ entry, role: entry.role, play: entry.play, sing: entry.sing })));
     data = { band: band.map((m) => ({ person: m.person.entry, role: m.role, play: m.play, sing: m.sing })), crowd: crowd.map((m) => m.entry) };
