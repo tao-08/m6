@@ -635,8 +635,8 @@ function instrumentGroups() {
       { ...colors(`${pre}Bind`, 'バインディング', BIND_SWATCHES), names: BIND_NAMES, close: true },
       ...(edit.parts[`${pre}Bind`] && !noHead ? [toggle('BindBody', 'ボディのバインディング'), toggle('BindHead', 'ヘッドのバインディング')] : []),
       { ...colors(`${pre}Metal`, 'パーツの色', METALS.map((m) => m[0])), names: METALS.map((m) => m[1]), close: true },
-      toggle('Line', 'ライン'), toggle('FHole', 'f字孔'), pre === 'gt' && toggle('Arm', edit.parts.gtShape === 12 ? 'ビグスビー' : 'アーム') && {
-        ...toggle('Arm', edit.parts.gtShape === 12 ? 'ビグスビー' : 'アーム'), on: FaceParts.hasArm(edit.parts), value: FaceParts.armBridge(edit.parts.gtShape),
+      toggle('Line', 'ライン'), toggle('FHole', 'f字孔'), pre === 'gt' && toggle('Arm', [12, 23, 24].includes(edit.parts.gtShape) ? 'ビグスビー' : 'アーム') && {
+        ...toggle('Arm', [12, 23, 24].includes(edit.parts.gtShape) ? 'ビグスビー' : 'アーム'), on: FaceParts.hasArm(edit.parts), value: FaceParts.armBridge(edit.parts.gtShape),
       },
     ].filter(Boolean),
   }];

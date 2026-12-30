@@ -35,7 +35,7 @@ export const METALS = [['#c3c8d2', '銀'], ['#d2ab4c', '金'], ['#55565f', '黒'
 export const STANDARD_BRIDGES = {
   0: [2, 0, 3], 1: [0, 4, 1], 2: [0, 6, 1, 16, 2], 3: [2, 0, 7, 5], 5: [0, 12, 1, 10, 16], 6: [0, 6, 1, 10, 14, 18, 2],
   7: [0, 15, 10, 2], 8: [0, 2], 9: [9, 11, 2, 3], 11: [0, 6, 12, 1], 12: [1, 8], 13: [2, 0, 3], 14: [7, 0, 5], 15: [2, 0, 3],
-  16: [0], 17: [0], 18: [0], 19: [0], 20: [0], 21: [6, 0], 22: [6, 0],
+  16: [0], 17: [0], 18: [0], 19: [0], 20: [0], 21: [6, 0], 22: [6, 0], 23: [1, 8], 24: [1, 8],
 };
 export const GUARD_SHAPE_NAMES = ['なし', '小', '大'];
 export const NECK_SWATCHES = ['#d9ae72', '#4f332a', '#ebd2a7', '#5a4a42', '#a8703f', '#dca366', '#965a2e', '#7c5233', '#241d1b']; // FaceParts.BOARD_COLORS と同じ
@@ -82,8 +82,8 @@ export const BIND_NAMES = ['なし', '白', 'クリーム', '黒', '飴色', '�
 export const BIND_TYPE_NAMES = ['一重', '二重線', '多層', '点線', 'ヘリンボーン'];
 /** 形の名前（楽器シミュレーター）。番号は gtShape・baShape。空は選べない形 */
 export const SHAPE_NAMES = {
-  gt: ['Stratocaster', 'Telecaster', 'Les Paul', 'Jazzmaster / Jaguar', '', 'ES-335', 'SG', 'Flying V', 'Explorer', 'PRS Custom 24', 'Dreadnought', 'Yamaha Revstar', 'Gretsch G6120', 'Jackson Dinky',
-    'Mustang', 'Yamaha Pacifica', 'Rickenbacker 330', 'Rickenbacker 360', 'Rickenbacker 620', 'Rickenbacker 660', 'Donner HLX-500', 'Les Paul Special', 'Les Paul Double Cut'],
+  gt: ['Stratocaster', 'Telecaster', 'Les Paul', 'Jazzmaster / Jaguar', '', 'ES-335', 'SG', 'Flying V', 'Explorer', 'PRS Custom 24', 'Dreadnought', 'Yamaha Revstar', 'Gretsch Nashville', 'Jackson Dinky',
+    'Mustang', 'Yamaha Pacifica', 'Rickenbacker 330', 'Rickenbacker 360', 'Rickenbacker 620', 'Rickenbacker 660', 'Donner HLX-500', 'Les Paul Special', 'Les Paul Double Cut', 'Gretsch White Falcon', 'Gretsch Tennessee Rose'],
   ba: ['Precision Bass', 'Jazz Bass', 'StingRay', '', '', '', 'Yamaha TRBX', 'Yamaha BB', '', '', '', '', 'Rickenbacker 4003 / 4001', ''],
   kb: ['シンセサイザー', 'ステージピアノ', 'ショルキー'],
 };
@@ -92,6 +92,7 @@ export const SHAPE_NAMES = {
 export const SHAPE_FAMILIES = {
   gt: [
     { name: 'Les Paul', models: [[2, 'Normal'], [21, 'Special'], [22, 'Double Cut']] },
+    { name: 'Gretsch', models: [[12, 'Nashville'], [23, 'White Falcon'], [24, 'Tennessee Rose']] },
     { name: 'Rickenbacker 330 / 360', models: [[16, '330'], [17, '360']] },
     { name: 'Rickenbacker 620 / 660', models: [[18, '620'], [19, '660']] },
   ],
