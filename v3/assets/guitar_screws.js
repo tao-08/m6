@@ -31,6 +31,18 @@ export function bridgeTools(b, metal) {
     },
   };
 }
+/** 平らな丸い頭の柱の頭。端から端まで溝が通る。t = bridgeTools、z = 頭の下の面、turn = 溝の向き */
+export function headStud(t, x, y, z, r, turn) {
+  t.stud(r, x, y, z, z + 0.0018, undefined, 36);
+  const open = Math.asin(0.0008 / r);
+  for (const half of [0, PI]) {
+    const lid = new THREE.Shape();
+    lid.absarc(0, 0, r, open, PI - open, false).closePath();
+    t.add(new THREE.ExtrudeGeometry(lid, { depth: 0.0011, bevelEnabled: true, bevelSize: 0.0003, bevelThickness: 0.0003, bevelOffset: -0.0003, bevelSegments: 2, curveSegments: 28 })
+      .rotateZ(half + PI / 2 + turn).translate(x, y, z + 0.0018));
+  }
+  t.add(new THREE.PlaneGeometry(0.0015, r * 1.9).rotateZ(turn).translate(x, y, z + 0.0019), t.dim(0.45));
+}
 /** すり割りのネジの頭（ポールピースと枠のネジ） */
 export function slotScrew(b, x, y, z, r, hex, turn = 0.6, seg = 8) {
   b.add(circle(r, x, y, z, seg), hex);

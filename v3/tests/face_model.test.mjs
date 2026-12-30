@@ -304,6 +304,26 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
 count++;
 console.log('  ok   インレイはどの形でも、形と色を別に選べる');
 
+// テールピース: 選べる形のどれでも描けて、面が増えすぎない。テールピースの色は、形を変えずに色だけを変える
+FaceParts.BRIDGES.forEach((bridges, shape) => {
+  if (FaceParts.HIDDEN_SHAPES.gtShape.includes(shape) || shape === 10) return;
+  const make = (gtArm, gtTail = 0, detail = 3) => createGuitar({ ...FaceParts.normalize({ gtShape: shape, gtArm, gtTail }), real: detail > 2 }, detail).geometry.attributes;
+  const base = make(0);
+  for (const v of bridges.filter((n) => n >= 12 || [0, 1, 2, 3, 12, 16].includes(shape))) {
+    const { position, color } = v ? make(v) : base;
+    if ([0, 1, 2, 3, 12, 16].includes(shape)) { // 作りの違う形だけで足りる
+      const black = make(v, 3);
+      assert.equal(position.count, black.position.count, `gtShape ${shape}: ブリッジ ${v} は色で形が変わる`);
+      assert.ok(color.array.some((n, i) => n !== black.color.array[i]), `gtShape ${shape}: ブリッジ ${v} の色が変わらない`);
+    }
+    if (v < 12) continue;
+    for (const a of [position, make(v, 0, 1).position]) assert.ok(!a.array.some(Number.isNaN), `gtShape ${shape}: ブリッジ ${v} の位置が壊れている`);
+    assert.ok(position.count !== base.position.count || position.array.some((n, i) => n !== base.position.array[i]), `gtShape ${shape}: ブリッジ ${v} の形が標準と同じ`);
+    assert.ok((position.count - base.position.count) / 3 < 12000, `gtShape ${shape}: ブリッジ ${v} の面が多すぎる`);
+  }
+});
+count++;
+console.log('  ok   テールピースは、選べる形のどれでも描ける');
 
 const colorIds = FaceParts.INSTRUMENT_COLORS.map((_, i) => i);
 assert.deepEqual([...INSTRUMENT_COLOR_ORDER].sort((a, b) => a - b), colorIds, '並び順に抜けか重なりがある');

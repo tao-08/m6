@@ -1059,21 +1059,30 @@ function setupSmallThings() {
     markRead(tab);
   }));
 
-  // ツールのタブ（data-tool-tabs）: ページを移動せず、data-tool-pane が合う一覧だけ表示する。URL の ?tab= も書きかえる
+  // ツールのタブ（data-tool-tabs）とゲームの小タブ（data-tool-subtabs）: ページを移動せず、
+  //   data-tool-pane（小タブがある一覧は data-tool-sub も）が合う所だけ表示する。URL の ?tab= / &sub= も書きかえる
   const toolTabs = document.querySelector('[data-tool-tabs]');
   if (toolTabs) {
-    toolTabs.addEventListener('click', (e) => {
+    const subTabs = document.querySelector('[data-tool-subtabs]');
+    const select = (nav, tab) => nav.querySelectorAll('.tab').forEach((t) => {
+      const on = t === tab;
+      t.classList.toggle('is-active', on);
+      on ? t.setAttribute('aria-current', 'page') : t.removeAttribute('aria-current');
+    });
+    [toolTabs, subTabs].forEach((nav) => nav?.addEventListener('click', (e) => {
       const tab = e.target.closest('.tab');
       if (!tab) return;
       e.preventDefault();
-      document.querySelectorAll('[data-tool-pane]').forEach((p) => { p.hidden = p.dataset.toolPane !== tab.dataset.tab; });
-      toolTabs.querySelectorAll('.tab').forEach((t) => {
-        const on = t === tab;
-        t.classList.toggle('is-active', on);
-        on ? t.setAttribute('aria-current', 'page') : t.removeAttribute('aria-current');
+      select(nav, tab);
+      const pane = toolTabs.querySelector('.tab.is-active').dataset.tab;
+      const sub = subTabs?.querySelector('.tab.is-active').dataset.sub;
+      document.querySelectorAll('[data-tool-pane]').forEach((p) => {
+        p.hidden = p.dataset.toolPane !== pane || (!!p.dataset.toolSub && p.dataset.toolSub !== sub);
       });
+      // 「ゲーム」に戻ったときの URL が、選んでいる小タブと合うようにする
+      if (nav === subTabs) toolTabs.querySelector('[data-tab="game"]').setAttribute('href', tab.getAttribute('href'));
       history.replaceState(null, '', tab.getAttribute('href'));
-    });
+    }));
   }
 
   // お知らせのカテゴリタブ（data-notice-tabs）: ページを移動せず、data-notice-cat が合う記事だけ表示する。

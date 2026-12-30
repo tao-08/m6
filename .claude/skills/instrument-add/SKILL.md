@@ -77,6 +77,8 @@ description: 楽器シミュレーターにギター・ベースの形を追加�
 ### 使い回せる部品（`GUITARS` の項目）
 `guardTier`（2枚重ねのピックガード）、`roundTop`（表だけ丸い縁）、`lids`（裏のふた）、`jackLook`（横に長い差し込み口）、`knobShape`、`slideSwitches`、`vibrato`、`rickTail` / `trapeze`（弦留め）、`headless`、ヘッドの `nameplate`、ピックアップの `higain` / `toaster`
 
+テールピース（トラピーズ、裏通し、ヴァイブローラ、TP-6、レストレムなど）は `v3/assets/guitar_tail_parts.js`。寸法は実物の mm（弦の間隔 10.4mm を基準に形ごとに伸び縮みする）で、胴の丸みにも沿う。新しい形では `BRIDGES` に番号を足し、つまみやスイッチに当たらないかを正面から見る。
+
 リアルでは、ピックアップの面のうち胴から 6mm より上だけが 8.5mm 下がる（`GUARD_DROP`）。下の面が 6mm 以下、上の面が 6mm 以上の板は裏返り、上の部品を隠す。
 
 ## 仕上げの確認
