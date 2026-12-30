@@ -45,58 +45,70 @@ export function socket(put, metal, { from, nut, high, wide = 6.3, washer = true 
 }
 /**
  * 胴に沈む舟形の差し込み口（ストラト）。胴の表にあける穴の輪郭 hole と、金具を描く draw を返す。
- * 長い向きの座標 u はジャック側がマイナス。ジャック側を少し広く、深くする。
+ * 長い向きの座標 u はジャック側がマイナス。ジャック側は、まっすぐな縁から急な壁が落ち、そこに差し込み口が付く。反対側は先へ向けて浅くなる。
+ * jackWell = { edge まっすぐな縁の u, tip 開口の先の u, half 開口の半分の幅, tilt 壁の傾き（胴の面から。度）, deep 一番深い所（mm）, spot 縁から穴の中心までの u }
  */
-export function jackWell({ jack: [jx, jy, rx, ry, turn], jackWell: [crx, cry, deep, shallow], scale }) {
+export function jackWell({ jack: [jx, jy, rx, ry, turn], jackWell: { edge, tip, half, tilt, deep, spot }, scale }) {
   const k = scale / 1000;
-  const SEG = 24; // くぼみの周りの点。胴の穴もこの数で割れるので、増やすと面の上限を超える
   const angle = -turn * PI / 180;
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   const at = (u, v) => [jx * k + (u * cos - v * sin) * k, -jy * k + (u * sin + v * cos) * k];
-  const ring = (a, b, shift = 0) => Array.from({ length: SEG }, (_, i) => {
-    const t = i / SEG * PI * 2;
-    return [shift + a * Math.cos(t), b * Math.sin(t) * (1 - 0.14 * Math.cos(t))];
-  });
-  // 底。ジャックの付く所は TILT の角度の斜面で、一番深い所の先は浅くなっていく。u0 = ジャックの位置、low = 一番深い所
-  const TILT = 45 * PI / 180;
-  const u0 = -crx * 0.3;
-  const middleDeep = deep * 0.6;
-  const low = u0 + (deep - middleDeep) * MM / k / Math.tan(TILT);
-  const floor = (u) => (u < low ? Math.max(3.5, deep - (low - u) * k / MM * Math.tan(TILT)) : lerp(deep, shallow, Math.min(1, (u - low) / (crx * 0.68 - low)))) * MM;
+  // 縁からの割合 t での、開口の半分の幅。縁の角を丸め、先は細める
+  const opening = (t) => half * Math.cos(Math.min(1, t) ** 1.5 * PI / 2) ** 0.66 * (0.8 + 0.2 * Math.sqrt(1 - (1 - Math.min(1, t / 0.07)) ** 2));
+  const plate = (u) => { // 板。ジャック側は丸く、先はとがる
+    const wide = -rx * 0.3;
+    return ry * (u < wide ? Math.sqrt(Math.max(0, 1 - ((wide - u) / (rx + wide)) ** 2)) : Math.cos(((u - wide) / (rx - wide)) ** 1.4 * PI / 2) ** 0.7);
+  };
+  /** 上の辺を先へ、下の辺を戻る輪郭。marks = u の並び、grow = 広げる幅 */
+  const around = (marks, width, grow = 0) => [...marks.map((u) => [u, width(u) + grow]), ...marks.map((u) => [u, -width(u) - grow]).reverse()];
+  const long = tip - edge;
+  const wide = (u) => opening((u - edge) / long);
+  const MOUTH = [0, 0.07, 0.25, 0.45, 0.63, 0.78, 0.89, 0.96, 1].map((t) => edge + long * t); // 胴の穴もこの数で割れるので、増やすと面の上限を超える
+  const slope = Math.tan(tilt * PI / 180);
+  const mm = k / MM;
+  /** 縁からの距離 x（mm）での深さ（mm）。急な壁と、先へ浅くなる底をなめらかにつなぐ */
+  const floor = (x) => {
+    const wall = x * slope;
+    const rise = deep * 1.06 * Math.max(0, 1 - (x / (long * mm)) ** 2.4);
+    const mix = Math.max(0, 1 - Math.abs(wall - rise) / 5);
+    return Math.max(0, Math.min(wall, rise) - mix * mix * 1.25);
+  };
   return {
-    hole: ring(crx + 2, cry + 2).map(([u, v]) => at(u, v)),
+    hole: [[edge - 2, half * 0.8], ...around(MOUTH.slice(1, -1), wide, 2).slice(0, 7), [tip + 2, 2], [tip + 2, -2], ...around(MOUTH.slice(1, -1), wide, 2).slice(7), [edge - 2, -half * 0.8]].map(([u, v]) => at(u, v)),
     draw(b, z, metal) { // z = 胴の表の高さ
       const add = (geo, hex = metal) => b.add(geo, hex, { finish: 'metal' });
       const top = z + 0.0022;
       const path = (list) => list.map(([u, v]) => new THREE.Vector2(...at(u, v)));
-      const plate = new THREE.Shape(path(ring(rx, ry)));
-      plate.holes.push(new THREE.Path(path(ring(crx, cry))));
-      add(new THREE.ExtrudeGeometry(plate, { depth: 0.0016, bevelEnabled: true, bevelSize: 0.0006, bevelThickness: 0.0006, bevelOffset: -0.0006, bevelSegments: 1 }).translate(0, 0, top - 0.0022));
-      // くぼみ。板の縁の下から底へ、丸みを付けて絞る（縁が開口ちょうどだと、すき間から胴の色が見える） [開口に対する大きさ, 深さの割合]
-      const steps = [[1.035, 0.08], [0.95, 0.35], [0.9, 0.7], [0.82, 0.92], [0.68, 1], [0.46, 1], [0.23, 1]];
+      const spread = [-1, -0.985, -0.94, -0.86, -0.74, -0.58, -0.38, -0.15, 0.08, 0.28, 0.46, 0.62, 0.76, 0.87, 0.94, 0.985, 1].map((t) => t * rx);
+      const RIM = [0, 0.02, 0.07, 0.18, 0.32, 0.46, 0.6, 0.73, 0.84, 0.92, 0.97, 0.992, 1];
+      const shape = new THREE.Shape(path(around(spread, plate).filter(([, v], i, list) => i === 0 || Math.abs(v - list[i - 1][1]) > 0.01)));
+      shape.holes.push(new THREE.Path(path(around(RIM.map((t) => edge + long * t), wide))));
+      add(new THREE.ExtrudeGeometry(shape, { depth: 0.0016, bevelEnabled: true, bevelSize: 0.0006, bevelThickness: 0.0006, bevelOffset: -0.0006, bevelSegments: 1 }).translate(0, 0, top - 0.0022));
+      // くぼみ。壁の所は横に平らで、先へ行くほど丸い断面にする
+      const across = [-1, -0.97, -0.88, -0.66, -0.35, 0, 0.35, 0.66, 0.88, 0.97, 1];
+      const along = [0, 0.05, 0.12, 0.17, 0.21, 0.26, 0.36, 0.48, 0.6, 0.73, 0.84, 0.93, 0.985, 1.02];
       const position = [];
-      for (const [size, down] of steps) for (const [u, v] of ring(crx * size, cry * size)) position.push(...at(u, v), lerp(top, z - floor(u), down));
-      const n = SEG;
       const index = [];
-      for (let s = 0; s < steps.length - 1; s++) for (let i = 0; i < n; i++) {
-        const [a, c] = [s * n + i, s * n + (i + 1) % n];
-        index.push(a, c, c + n, a, c + n, a + n);
+      for (const t of along) for (const v of across) {
+        const sharp = lerp(9, 2.4, Math.min(1, t * 1.7));
+        position.push(...at(edge + long * t, v * (wide(edge + long * t) + 0.9)), top - 0.0004 - floor(long * t * mm) * (1 - Math.abs(v) ** sharp) * MM);
       }
-      const last = (steps.length - 1) * n;
-      const middle = position.length / 3;
-      position.push(...at(0, 0), z - floor(0));
-      for (let i = 0; i < n; i++) index.push(last + i, last + (i + 1) % n, middle);
+      const n = across.length;
+      for (let i = 0; i < along.length - 1; i++) for (let j = 0; j < n - 1; j++) {
+        const a = i * n + j;
+        index.push(a, a + n, a + n + 1, a, a + n + 1, a + 1);
+      }
       const cup = new THREE.BufferGeometry();
       cup.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
       cup.setIndex(index);
       cup.computeVertexNormals();
-      add(cup, darker(metal, 0.18));
-      // ジャック。六角のナットと筒を、先の方へ倒して立てる
-      const base = z - floor(u0);
-      const lean = new THREE.Vector3(cos * Math.sin(TILT), sin * Math.sin(TILT), Math.cos(TILT)); // 斜面にまっすぐ立てる
-      const up = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), lean);
-      const [x, y] = at(u0, 0);
-      socket((geo, hex, finish, more) => b.add(geo.applyQuaternion(up).translate(x, y, base), hex, { finish, ...more }), metal, { from: -0.5, nut: 2, high: 4.8 });
+      add(cup, darker(metal, 0.12));
+      // 差し込み口。壁にまっすぐ立てる
+      const lean = tilt * PI / 180;
+      const up = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(cos * Math.sin(lean), sin * Math.sin(lean), Math.cos(lean)));
+      const [x, y] = at(edge + spot, 0);
+      const base = top - 0.0004 - spot * mm * slope * MM;
+      socket((geo, hex, finish, more) => b.add(geo.applyQuaternion(up).translate(x, y, base), hex, { finish, ...more }), metal, { from: -0.4, nut: 2, high: 4.4 });
     },
   };
 }
