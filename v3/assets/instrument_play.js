@@ -8,7 +8,7 @@ import { soundOf } from './instrument_sound.js';
 import { AMPS, backOf, knobsAt } from './instrument_amp.js';
 import { handsOf, netOf, restOf, rewind } from './instrument_voice.js';
 import { createBoard } from './instrument_circuit.js';
-import { createAmpView, hasSolid } from './instrument_amp_view.js';
+import { createAmpView, hasWhole } from './instrument_amp_view.js';
 
 const RATE = 44100;
 const FRETS = 12; // 押せるフレットの数（0 は開放弦）
@@ -17,7 +17,7 @@ const KEEP = 80; // 使い回す音の数
 // コード。低い弦からのフレット。null は弾かない
 const CHORDS = { C: [null, 3, 2, 0, 1, 0], D: [null, null, 0, 2, 3, 2], E: [0, 2, 2, 1, 0, 0], G: [3, 2, 0, 0, 0, 3], Am: [null, 0, 2, 2, 1, 0], Em: [0, 2, 2, 0, 0, 0] };
 const MODES = { clean: 'クリーン', crunch: 'クランチ', lead1: 'リード1', lead2: 'リード2' };
-const KNOBS = { gain: 'ゲイン', bass: '低音', mid: '中音', treble: '高音', master: '音量', presence: 'プレゼンス', cut: 'カット' };
+const KNOBS = { gain: 'ゲイン', bass: '低音', mid: '中音', treble: '高音', master: '音量', presence: 'プレゼンス', cut: 'カット', fac: 'F.A.C.', drive: 'H.F. ドライブ' };
 const VOLTS = { gt: 1.5, ba: 1.8 }; // 鳴らしている音の大きさ → ピックアップの電圧（ギターの1音で約0.3V。推定）
 const STRUM = 0.028; // 隣の弦へ移る時間（秒）
 const TOOLS = { finger: '指', nylon: 'ナイロン', celluloid: 'セルロイド', ultem: 'ウルテム' }; // ピックは柔らかい順
@@ -64,7 +64,7 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
   let strumTurn = 0;
   const inside = createAmpView(); // アンプの中の絵
   let front = null, fronting = null, whole = false; // アンプの実物の3D（開いたときに読み込む。使えない環境では false）と、全体を見ているか
-  let looking = false, solid = false; // アンプの中を見ているか、それを 3D で見るか
+  let looking = false, how = 'flat'; // アンプの中を見ているか、どう見るか
   const circuit = createBoard((flow) => { if (sound?.choices[picks]) onFlow?.({ ...flow, used: sound.choices[picks] }); }, (key, value, done) => {
     const names = { low: ['B'], mid: ['M'], high: ['T'] }[key] ?? drawnKnobs(key === 'volume' ? 'V' : 'T');
     names.forEach((name, i) => turn(name, value, done && i === names.length - 1));
@@ -325,7 +325,7 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
     const pre = sound.pre, list = Object.entries(AMPS).filter(([, a]) => a.bass === sound.bass);
     const dials = el('div', { class: 'isim-dials' }), box = el('div'), ways = el('div'), modes = el('div'), face = el('div', { class: 'isim-face' });
     const ranges = new Map(); // つまみのスライダー。3Dで回せるものは隠し、キーで選んだときだけ出す
-    const turn = (id, value) => { const kind = chosen[pre], own = id === 'gain' || id === 'master' ? sideOf(kind) : kind; turned[own] = { ...turned[own], [id]: value }; tell(kind); };
+    const turn = (id, value) => { const kind = chosen[pre], own = id === 'gain' || id === 'master' ? sideOf(kind) : kind; turned[own] = { ...turned[own], [id]: value }; tell(kind); if (looking) inside.turn(knobsOf(kind)); };
     /** 実物の3Dを、選んだアンプと値に合わせる */
     const pose = async () => {
       const kind = chosen[pre];
@@ -346,10 +346,11 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
       const kind = chosen[pre];
       face.hidden = dials.hidden = box.hidden = eye.hidden = !kind; modes.hidden = true;
       inside.node.toggleAttribute('hidden', !kind || !looking);
-      ways.hidden = !looking || !hasSolid(kind);
+      ways.hidden = !looking;
       if (!kind) return;
-      if (looking) inside.draw(kind, solid && hasSolid(kind), knobsOf(kind).mode);
-      ways.replaceChildren(switcher('', 'アンプの中の見え方', [['平面', false], ['3D', true]].map(([text, on]) => [text, on === solid, () => { solid = on; inside.draw(kind, on, knobsOf(kind).mode); }]), () => {}));
+      const views = [['平面', 'flat'], ['3D', 'inside'], ...(hasWhole(kind) ? [['透視', 'whole']] : [])], look = () => inside.draw(kind, views.some(([, id]) => id === how) ? how : 'inside', knobsOf(kind).mode, knobsOf(kind));
+      if (looking) look();
+      ways.replaceChildren(switcher('', 'アンプの中の見え方', views.map(([text, id]) => [text, id === how, () => { how = id; look(); }]), () => {}));
       modes.hidden = !AMPS[kind].modes;
       if (AMPS[kind].modes) modes.replaceChildren(switcher('', 'チャンネル', Object.entries(MODES).map(([id, text]) => [text, id === knobsOf(kind).mode, () => { turned[kind] = { ...turned[kind], mode: id }; tell(kind); fill(); }]), () => {}));
       const back = turned[kind]?.back ?? backOf(kind);
@@ -357,7 +358,7 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
       const now = knobsOf(kind);
       ranges.clear();
       dials.replaceChildren(...Object.entries(KNOBS).filter(([id]) => id in now && !(id === 'mid' && AMPS[kind].noMid)).map(([id, text]) => {
-        const range = el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: now[id] });
+        const range = el('input', { type: 'range', min: 0, max: 1, step: id === 'fac' ? 0.2 : 0.05, value: now[id] });
         range.addEventListener('input', () => { turn(id, Number(range.value)); if (front) front.set(knobsOf(kind)); });
         ranges.set(id, range);
         return el('label', { class: 'isim-slide' }, el('span', { text }), range);

@@ -44,7 +44,7 @@ console.log('  ok   アンプ: 低音・中音・高音のつまみが効く');
 /* すべてのアンプ: 無音は無音、どのつまみでも割れ続けたり発振したりしない */
 for (const [kind, amp] of Object.entries(AMPS)) {
   assert.ok(peak(play(kind, {}, 0), RATE * 0.1) < 1e-3, `${kind}: 無音なのに音が出る`); // 鳴らし始めの小さい揺れは除く
-  for (const knobs of [{}, { gain: 1, master: 1, bass: 1, mid: 1, treble: 1, presence: 1 }]) {
+  for (const knobs of [{}, { gain: 1, master: 1, bass: 1, mid: 1, treble: 1, presence: 1, drive: 1 }, ...(amp.orange ? [{ gain: 1, bass: 1, treble: 1, fac: 1, drive: 1 }] : [])]) {
     const w = play(kind, knobs, amp.bass ? 0.9 : 0.6, { seconds: 1.5, stop: 0.2 });
     assert.ok(w.every(Number.isFinite), `${kind}: 数でない値`);
     assert.ok(peak(w) < (knobs.gain ? 25 : 2.5), `${kind}: 大きさ ${peak(w)}`);
@@ -134,6 +134,17 @@ for (const [kind, id, want] of [['marshall', 'presence', 1], ['dsl', 'presence',
 }
 console.log('  ok   アンプ: プレゼンスとカットが、高い音だけに効く');
 
+/* OR120: 音が無いときの電圧が回路図の値と合う。F.A.C. は段ごとに低い音を減らし、H.F. ドライブは高い音を増やす */
+{
+  const [front, driver] = createAmp('orange', {}, RATE * 2).circuits;
+  near(front.x[3], 170, 0.12, 'OR120 の1段目の板'); near(driver.x[4], 87, 0.15, 'OR120 の V2 の板'); near(driver.x[6], 275, 0.1, 'OR120 の位相反転の板');
+  const at = (knobs, f) => 20 * Math.log10(level(play('orange', { gain: 0.3, fac: 0, drive: 0, ...knobs }, 0.001, { f }), f)), low = [0, 0.2, 0.4, 0.6, 0.8, 1].map((fac) => at({ fac }, 110));
+  assert.ok(low.every((v, i) => !i || v < low[i - 1]) && low[0] - low[5] > 10 && at({}, 4000) - at({ fac: 1 }, 4000) < 3, `F.A.C.: ${low}`);
+  assert.ok(at({ drive: 1 }, 4000) - at({}, 4000) > 6 && Math.abs(at({ drive: 1 }, 110) - at({}, 110)) < 1, 'H.F. ドライブ');
+  for (const [id, f] of [['bass', 80], ['treble', 4000]]) assert.ok(at({ [id]: 1 }, f) - at({ [id]: 0 }, f) > 10, `OR120 の ${id}`);
+  console.log('  ok   アンプ: OR120 の電圧が図と合い、F.A.C. と H.F. ドライブが効く');
+}
+
 /* つまみを回しても、波が途切れない（一度に動かすと、波の折れは 700 倍になった） */
 {
   const p = createProcessor('fender', {}, RATE), input = new Float32Array(RATE / 2), out = new Float32Array(RATE / 2);
@@ -158,7 +169,7 @@ console.log('  ok   アンプ: プレゼンスとカットが、高い音だけ�
 }
 
 /* アンプの中の絵に渡す波形: 真空管の数だけ電流が並び、出力管の2つの側は交代で流れる。見ていても音は変わらない */
-for (const [kind, tubes] of [['fender', 4], ['marshall', 6], ['vox', 5], ['svt', 11], ['bassman', 5], ['jc', 4], ['dsl', 8]]) {
+for (const [kind, tubes] of [['fender', 4], ['marshall', 6], ['vox', 5], ['svt', 11], ['bassman', 5], ['jc', 4], ['dsl', 8], ['orange', 4]]) {
   const shots = [], n = RATE / 4, input = Float32Array.from({ length: n }, (_, i) => 0.4 * Math.sin(2 * Math.PI * 110 * i / RATE));
   const [seen, plain] = [new Float32Array(n), new Float32Array(n)], p = createProcessor(kind, {}, RATE);
   let calm = null;

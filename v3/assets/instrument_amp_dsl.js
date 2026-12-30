@@ -145,7 +145,7 @@ export const SPACE_DSL = {
   valves: VALVES.map((at, i) => ({ at, size: i < 4 ? [22, 49, 0] : [33, 98, 14], cells: i < 4 ? [[1 + i * 2, 0], [2 + i * 2, i === 3 ? 1 : 0]] : [i > 5 ? [10, 1] : [9, 0]] })),
   boards: [{ at: MAIN, y: HIGH, color: '#1d6a52' }, { at: FRONT, y: LOW, color: '#3c5f52' }, { at: REAR, y: LOW, color: '#3c7462', clear: 0.35 }, { at: MAINS, y: LOW, color: '#2a6149' }],
   parts: [...lay(ON_MAIN, HIGH - 0.03), ...lay(ON_FRONT, LOW - 0.03)],
-  pots: POTS.map(([px]) => px), potSize: 0.2, potY: -1.05,
+  pots: POTS.map(([px]) => px), names: POTS.map(([, name, way]) => (way === 'a' ? '' : name)), potSize: 0.2, potY: -1.05,
   roads: ROADS, height: () => M,
   strip: [['V1', [[1, 0], [2, 0]]], ['V2', [[3, 0], [4, 0]]], ['V3', [[5, 0], [6, 0]]], ['V4', [[7, 0], [8, 1]]], ['V5・V6', [[9, 0]]], ['V7・V8', [[10, 1]]], ['スピーカー', [[11, 0]]]],
   build({ X: x, Z, box, rod, can, block, matte, metal, black, rear, face }) {

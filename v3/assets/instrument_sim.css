@@ -227,6 +227,7 @@
 .isim-ampbox[hidden] { display: none; }
 .isim-ampview.is-wide { min-width: 640px; max-width: 832px; }
 .isim-amp3d { display: block; width: 100%; max-width: 832px; aspect-ratio: 16 / 10; margin: 0 auto 8px; border-radius: var(--r-md); background: #1d2422; cursor: grab; touch-action: none; }
+.isim-amp3d.is-whole { aspect-ratio: 1; max-width: 640px; background: radial-gradient(circle at 50% 42%, #46544f, #1d2422 72%); }
 .isim-ampview__electrons { fill: none; stroke-dasharray: 1.6 4.4; stroke-linecap: round; }
 .isim-ampview__heat { filter: drop-shadow(0 0 2px #ff7a1f); }
 .isim-ampview__lamp { mix-blend-mode: screen; }
