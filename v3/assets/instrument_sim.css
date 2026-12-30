@@ -220,6 +220,12 @@
 .isim-chords { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .isim-picks { position: static; margin: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; box-shadow: none; }
 .isim-picks .tab { min-height: 44px; align-items: center; padding-inline: 12px; font-size: var(--fs-xs); }
+.isim-ampbox { min-width: 0; overflow-x: auto; }
+.isim-ampbox[hidden] { display: none; }
+.isim-ampview.is-wide { min-width: 640px; max-width: 832px; }
+.isim-ampview__electrons { fill: none; stroke-dasharray: 1.6 4.4; stroke-linecap: round; }
+.isim-ampview__heat { filter: drop-shadow(0 0 2px #ff7a1f); }
+.isim-ampview__lamp { mix-blend-mode: screen; }
 .isim-dials[hidden], .isim-dials [hidden] { display: none; }
 .isim-amp { display: grid; gap: 12px; min-width: 0; }
 .isim-dials { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }

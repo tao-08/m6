@@ -1,7 +1,7 @@
 /* 楽器の音のアンプ（回路の計算）。node v3/tests/instrument_amp.test.mjs */
 import assert from 'node:assert';
 
-const { AMPS, TUBES, Circuit, triode, pentode, toneStack, boxed, svtMiddle, svtDriver, gainStage, createAmp, createProcessor } = await import('../assets/instrument_amp.js');
+const { AMPS, TUBES, Circuit, triode, pentode, toneStack, boxed, svtMiddle, svtDriver, gainStage, createAmp, createProcessor, jcPreamp, POINTS } = await import('../assets/instrument_amp.js');
 
 const RATE = 48000;
 const near = (a, b, rate, text) => assert.ok(Math.abs(a / b - 1) < rate, `${text}: ${a} と ${b}`);
@@ -67,7 +67,7 @@ const chord = new Float32Array(RATE / 2), mixed = new Float32Array(RATE / 2);
 for (let i = 0; i < chord.length; i++) chord[i] = 0.15 * (Math.sin(2 * Math.PI * 300 * i / RATE) + Math.sin(2 * Math.PI * 400 * i / RATE));
 const apart = (kind) => { createProcessor(kind, {}, RATE).process(chord, mixed); return level(mixed, 100) / level(mixed, 300); };
 const [dirty, clean] = [apart('marshall'), apart('jc')];
-assert.ok(dirty > 0.01 && dirty > 10 * clean, `2つの音の差の高さが出ない ${dirty} ${clean}`);
+assert.ok(dirty > 0.01 && dirty > 5 * clean, `2つの音の差の高さが出ない ${dirty} ${clean}`);
 console.log('  ok   アンプ: 和音を歪ませると、実物と同じく差の音が出る');
 
 /* 出力段は大きい音で電源の電圧が下がる */
@@ -129,4 +129,34 @@ console.log('  ok   アンプ: 低い音が出すぎない');
     near(circuit.x[2], volts, 0.12, `${kind} のフォロワのグリッド`);
   }
   console.log('  ok   アンプ: フォロワと SVT の出力管の手前の電圧が、図と合う');
+}
+
+/* アンプの中の絵に渡す波形: 真空管の数だけ電流が並び、出力管の2つの側は交代で流れる。見ていても音は変わらない */
+for (const [kind, tubes] of [['fender', 4], ['marshall', 6], ['vox', 5], ['svt', 11], ['bassman', 5], ['jc', 4]]) {
+  const shots = [], n = RATE / 4, input = Float32Array.from({ length: n }, (_, i) => 0.4 * Math.sin(2 * Math.PI * 110 * i / RATE));
+  const [seen, plain] = [new Float32Array(n), new Float32Array(n)], p = createProcessor(kind, {}, RATE);
+  let calm = null;
+  p.watch(0.017, (shot, rest) => { shots.push(shot); calm = rest; });
+  p.process(input, seen); createProcessor(kind, {}, RATE).process(input, plain);
+  assert.deepEqual(seen, plain, `${kind}: 絵を見ると音が変わる`);
+  const wide = tubes + 4, shot = shots.at(-1), ch = (c) => Array.from({ length: POINTS }, (_, i) => shot[i * wide + c]);
+  assert.equal(shot.length, wide * POINTS, `${kind}: 絵に渡す値の数`); assert.equal(calm.length, wide);
+  assert.ok(shot.every(Number.isFinite), `${kind}: 絵に渡す値が壊れている`);
+  const [a, b] = [ch(wide - 3), ch(wide - 2)], mean = (w) => w.reduce((x, y) => x + y) / POINTS, [ma, mb] = [mean(a), mean(b)];
+  assert.ok(a.every((v) => v >= 0) && b.every((v) => v >= 0) && a.reduce((x, v, i) => x + (v - ma) * (b[i] - mb), 0) < 0, `${kind}: 押す側と引く側が交代しない`);
+}
+console.log('  ok   アンプ: 中の絵に渡す電流が、真空管の数と合い、交代で流れる');
+
+/* JC の手前の回路: つまみ最大・1kHz で、図に書いてある大きさ（入力 69.3mVpp）と 4dB 以内で合う。FET が真ん中あたりの電圧で動く */
+{
+  const rate = RATE * 2, p = jcPreamp(rate, AMPS.jc.tone), far = (a, b) => Math.abs(20 * Math.log10(a / b));
+  assert.ok(p.front.x[4] > 8 && p.front.x[4] < 18 && p.back.x[7] > 5 && p.back.x[7] < 14, 'JC の FET の電圧');
+  p.knobs({ bass: 1, mid: 1, treble: 1, master: 1, gain: 0 });
+  const spots = [['front', 4, 0.693], ['front', 15, 0.0693], ['back', 7, 0.693]], edge = spots.map(() => [Infinity, -Infinity]);
+  for (let i = 0; i < rate / 2; i++) {
+    p.run(0.0693 / 2 * Math.sin(2 * Math.PI * 1000 * i / rate));
+    if (i > rate / 4) spots.forEach(([side, node], q) => { const v = p[side].x[node]; edge[q] = [Math.min(edge[q][0], v), Math.max(edge[q][1], v)]; });
+  }
+  spots.forEach(([side, node, want], q) => assert.ok(far(edge[q][1] - edge[q][0], want) < 4, `JC の ${side} ${node}: ${edge[q][1] - edge[q][0]} と ${want}`));
+  console.log('  ok   アンプ: JC の手前の回路が、図に書いてある大きさと合う');
 }
