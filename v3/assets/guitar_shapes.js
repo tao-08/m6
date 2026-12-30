@@ -242,7 +242,7 @@ export const GUITARS = [
       knobLook: { top: 'metal', size: 0.42 },
       jack: [167, 145.5, 10.5, 10.5, 0],
       jackNut: true,
-      whammy: 143, // 弦留めの板の、アームの受けの y。x は高い弦のすぐ外
+      whammy: 143, // 弦留めの板の、アームの受けの y。x は guitar_build.js の plateArmX
       jackOnGuard: true,
       screws: { guardLarge: [...JM_GUARD_SCREWS, [-119, -211.5], [-81.5, -211.5], [-71.5, -181], [-71, -92]], ...JM_SCREWS }, // 足した4本は、プリセットのまわり
       ...JM_HEAD,

@@ -6,13 +6,13 @@ const { cues, covered, COVERS, SOON } = require('../assets/train_sound.js');
 const { LINES, create, step } = require('../assets/train.js');
 
 // 眺めの橋の位置と、ずれていないこと
-const seen = ['train_view3d.js', 'train_view3d_east.js', 'train_view3d_tokyo.js'].flatMap((f) => {
+const seen = ['train_view3d.js', 'train_view3d_east.js', 'train_view3d_tokyo.js', 'train_view3d_nakano.js'].flatMap((f) => {
   const src = fs.readFileSync(path.join(__dirname, '../assets', f), 'utf8');
   return JSON.parse(src.match(/const COVERS = (\[\[.*?\]\]);/)[1]).map(([a, b]) => [a, b]);
 });
 assert.deepStrictEqual(COVERS, seen, '橋の位置は眺めと同じ');
 
-const [first] = LINES[0].legs;
+const first = LINES[0].legs.find((l) => l.start === 0);
 assert(covered(first, 3200), 'トンネルは響く');
 assert(!covered(first, 100), '外は響かない');
 
