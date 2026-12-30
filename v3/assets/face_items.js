@@ -1258,7 +1258,7 @@ function fretMarks(target, c, { shape, at, color, finish }, { top, length, front
   const place = (n) => top - length * fretAt(n) / reach;
   for (const n of at) {
     const y = (place(n) + place(n - 1)) / 2;
-    const z = front + 0.0175;
+    const z = front + 0.0152; // 指板の面（front + 0.015）に埋め込んで見える高さ。0.2mm はちらつき防止
     const gap = place(n - 1) - place(n);
     if (shape === 'bird') { // 実物の写真の比率（指板の幅に対して鳥の幅は 2〜6割）。フレットの間からは出さない
       const bird = BIRDS[BIRD_FRETS.indexOf(n)];
@@ -4794,7 +4794,7 @@ function stringed(p, bass, detail = 1) {
       }
     }
     else taper(foot, top, 0.0005, 0.012, front + 0.003, board);
-    if (grey) for (const dx of [-0.016, -0.007, 0.005, 0.014]) b.add(box(0.0022, top - foot - 0.004, 0.001, V(dx, (top + foot) / 2, front + 0.0152)), '#6f6158');
+    if (grey) for (const dx of [-0.016, -0.007, 0.005, 0.014]) b.add(box(0.0022, top - foot - 0.004, 0.0002, V(dx, (top + foot) / 2, front + 0.015)), '#6f6158');
     for (let i = 1; i <= real.frets; i++) { const y = top - span * fretAt(i); b.add(box(wide(y) - 0.001, 0.003, 0.003, V(0, y, front + 0.016)), '#c3c8d2'); }
     if (inlay) fretMarks(b, { ...body.curves, frets: real.frets }, inlay, { top, length: reach, front, width: wide(top - span / 2), dot: span * 0.005, half: (y) => wide(y) / 2 - (boardEdge ? BOARD_BIND : 0.0005) });
   } else {
@@ -4804,7 +4804,7 @@ function stringed(p, bass, detail = 1) {
     else b.add(box(width, top - start, 0.022, V(0, (top + start) / 2, front - 0.008)), neckWood, { finish: neckFinish });
     b.add(box(width - 0.004, length + over, 0.012, V(0, base + (length - over) / 2, front + 0.009)), board);
     if (grey) {
-      for (const dx of [-0.016, -0.007, 0.005, 0.014]) b.add(box(0.0022, length + over - 0.004, 0.001, V(dx, base + (length - over) / 2, front + 0.0152)), '#6f6158');
+      for (const dx of [-0.016, -0.007, 0.005, 0.014]) b.add(box(0.0022, length + over - 0.004, 0.0002, V(dx, base + (length - over) / 2, front + 0.015)), '#6f6158');
     }
     const frets = bass ? 8 : 6;
     for (let i = 1; i <= frets; i++) b.add(box(width - 0.004, 0.005, 0.003, V(0, top - (top - start) * i / (frets + 1), front + 0.016)), '#c3c8d2');
