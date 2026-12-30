@@ -6,7 +6,7 @@ import { roundPlate, circle, smoothNormals } from './guitar_geometry.js';
 import { DARK, METALS } from './guitar_paint.js';
 import { FLOYD_SHAPES, PACIFICA } from './guitar_rules.js';
 import { rickBassBridge } from './guitar_rick_bass.js';
-import { bridgeTools, BRASS, headStud, slotScrew } from './guitar_screws.js';
+import { bridgeTools, BRASS, headStud, slotScrew, domeScrew } from './guitar_screws.js';
 import { curveShape } from './guitar_shapes.js';
 
 /** 曲線の形と選んだ内容から、ブリッジの種類 */
@@ -15,6 +15,7 @@ export function bridgeKind(p, c, body, bass) {
   if (c?.headless) return 'headless';
   if (c?.rickBridge) return 'rick';
   if (c?.rickBass) return 'rickBass';
+  if (c?.fiberSaddles) return 'fiber';
   if (bass) return c?.saddleBoxes ? 'bassThread' : 'bassBlock';
   if (p.gtArm === 6) return 'wrap';
   if (p.gtArm === 9) return 'prsWrap';
@@ -243,6 +244,46 @@ function mutedBridge(b, t, xs, c, { f, metal, top }) {
   });
 }
 /**
+ * プレシジョンベース '51 のブリッジ。平らな板に、弦2本ずつを支える樹脂の駒が2つ。寸法は1950年代初めの実物の写真から（mm）
+ * 駒の中央を長いネジが通り、板の後ろを丸く起こした耳で留める。弦は板の穴から裏へ抜ける
+ */
+function fiberBridge(b, t, xs, c, { y, f, metal, top, screws }) {
+  const m = c.scale / 1000 * 1.279; // 1mm
+  const base = 0.0035;
+  const [front, back] = [y + 13 * m, y - 19 * m];
+  t.plate(74 * m, front - back, 0.003, 0, (front + back) / 2, f, f + base);
+  const hole = -c.stringHoles * c.scale / 1000;
+  const [r, half, z] = [0.0057, 18.4 * m, 0.0174]; // 駒の半径、長さの半分、中心の高さ
+  const steel = t.dim(0.18);
+  const rows = [-1, 1].map((side) => {
+    const x = side * 19 * m;
+    const at = y + side * 2 * m; // 太い弦の側は少し後ろ
+    const line = [[0, -half], [r - 0.0006, -half], [r, -half + 0.0006], [r, half - 0.0006], [r - 0.0006, half], [0, half]];
+    for (let i = 1; i < line.length; i++) b.add(new THREE.LatheGeometry([line[i - 1], line[i]].map(([a, h]) => new THREE.Vector2(a, h)), 24).rotateZ(-PI / 2).translate(x, at, f + z), c.fiberSaddles, { finish: 'plastic' });
+    for (const end of [-1, 1]) { // 高さを決めるネジ。駒の下へ出て板に立つ
+      const sx = x + end * (half - 4 * m);
+      t.stud(0.0014, sx, at, f + base, f + z, steel, 8);
+      t.stud(0.0021, sx, at, f + z, f + z + r + 0.0003, steel, 12);
+      slotScrew(b, sx, at, f + z + r + 0.0004, 0.0021, steel, side * end * 0.7 + 0.3, 12);
+    }
+    // 前後を決めるネジ。ねじ山は細い輪を並べる
+    const long = y + 14 * m - back;
+    t.barY(0.0015, long, x, back + long / 2, f + z - 0.0008, t.dim(0.4), 10);
+    for (let d = 0.0006; d < long; d += 0.0013) t.barY(0.0019, 0.0007, x, back + d, f + z - 0.0008, steel, 10);
+    const ear = new THREE.Shape().moveTo(-10 * m, 0).bezierCurveTo(-9 * m, 0.012, -5 * m, 0.0212, 0, 0.0212).bezierCurveTo(5 * m, 0.0212, 9 * m, 0.012, 10 * m, 0).closePath();
+    t.add(new THREE.ExtrudeGeometry(ear, { depth: 0.0012, bevelEnabled: true, bevelSize: 0.0003, bevelThickness: 0.0003, bevelOffset: -0.0003, bevelSegments: 1, curveSegments: 10 }).rotateX(PI / 2).translate(x, back + 0.0012, f));
+    t.add(sphere(V(x, back - 0.0004, f + z - 0.0008), 0.0037, 0.0026, 0.0037, 14, 8), steel);
+    return at;
+  });
+  if (screws) domeScrew(b, 0, hole, f + base, 0.0036, metal, 0.4, 3);
+  return xs.map((x) => {
+    t.stud(0.0031, x, hole, f + base, f + base + 0.0002, t.dim(0.3), 16);
+    b.add(new THREE.CircleGeometry(0.0025, 14).translate(x, hole, f + base + 0.0004), DARK);
+    const at = rows[x < 0 ? 0 : 1];
+    return [[at, top], [at - 0.0042, 0.0214], [hole, base]];
+  });
+}
+/**
  * ブリッジを描く。at = { bridge: 弦を支える y, size: 台の大きさと位置, width: 駒の台の柱の間, step: 弦の間, strings, front, metal, screws, wide: 弦の幅 }
  * 弦ごとに、駒の頂点から弦を留める所までの道 [[y, z], …] を返す（z は胴の面から）
  */
@@ -254,6 +295,7 @@ export function detailedBridge(b, kind, c, p, at) {
   const span = step * (strings - 1);
   const TOP = 0.024; // 駒の上での弦の中心
   const shadow = (w, h, x, cy, z) => b.add(new THREE.PlaneGeometry(w, h).translate(x, cy, f + z), t.dim(0.55)); // 駒の下の影
+  if (kind === 'fiber') return fiberBridge(b, t, xs, c, { y, f, metal, top: TOP, screws: at.screws });
   if (kind === 'rickBass') return rickBassBridge(b, c, p, { f, metal, xs, top: TOP, detail: 3 });
   if (kind === 'floyd') return floydRose(t, xs, { y, f, step, stagger: STAGGER, top: TOP, lefty: p.lefty });
   if (kind === 'trem' || kind === 'hard') { // 6つの駒。頂点の先の長い穴へ弦が落ちる

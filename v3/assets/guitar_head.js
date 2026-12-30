@@ -126,7 +126,7 @@ export function headPainter({ bursts, hex, grain, draw, pale, finish, detail }) 
   const tone = new THREE.Color();
   const mesh = grain ? GRAIN_MESH[detail > 1 ? 1 : 0][grain] : detail > 2 ? 0.0075 : detail > 1 ? 0.005 : 0.01;
   const paint = (b, poly, height) => topFace(b, poly, mesh, height, (x, y) => {
-    burstMix(tone, bursts || [[0, hex], [1, hex]], stops, toEdge(poly, x, y) / 0.028);
+    burstMix(tone, bursts || [[0, hex], [1, hex]], stops, toEdge(poly, x, y) / 0.045);
     return draw(tone, x, y, grain, pale).clone();
   }, finish);
   paint.burst = Boolean(bursts);

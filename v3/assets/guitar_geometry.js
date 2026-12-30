@@ -470,16 +470,6 @@ export function underLine(poly, x, y) {
   }
   return odd;
 }
-const hulls = new WeakMap(); // 輪郭 → くびれをまたぐ外周（凸包）
-export function hullOf(poly) {
-  if (!hulls.has(poly)) {
-    const points = [...poly].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-    const half = (list) => list.reduce((h, v) => { while (h.length > 1 && cross(h[h.length - 2], h[h.length - 1], v) <= 0) h.pop(); h.push(v); return h; }, []).slice(0, -1);
-    hulls.set(poly, [...half(points), ...half([...points].reverse())]);
-  }
-  return hulls.get(poly);
-}
 /** detail = 2 は大きく映すとき（曲線と表の網目を細かくする） */
 /** 両端の丸い板。r = 角の丸み */
 export function roundPlate(w, h, r, deep, x, y, z, turn = 0, bevel = 0) {
@@ -558,4 +548,68 @@ export function smoothNormals(g) {
     n.setXYZ(i, sum.x, sum.y, sum.z);
   }
   return g;
+}
+const SPRAY = 0.036; // 吹き付けの広がり（m）
+const SPRAY_CELL = 0.004;
+const sprays = new WeakMap();
+/** 標準正規分布の下側確率。まっすぐな縁から z 離れた所に届く塗料の割合 */
+const reach = (z) => { const t = 1 / (1 + 0.33267 * Math.abs(z)); const tail = Math.exp(-z * z / 2) * 0.39894 * t * (0.43618 + t * (-0.12017 + t * 0.9373)); return z < 0 ? tail : 1 - tail; };
+/** 塗料の割合から、まっすぐな縁ならどれだけ離れた所か（SPRAY の倍数）。REACH[i] は割合 i / 200 */
+const REACH = Array.from({ length: 201 }, (_, i) => { let [lo, hi] = [-3, 3]; for (let n = 0; n < 24; n++) { const z = (lo + hi) / 2; if (reach(-z) > i / 200) lo = z; else hi = z; } return lo; });
+/**
+ * 縁から吹いたサンバーストの深さ（m）。輪郭の外をぼかして、届く塗料の量をまっすぐな縁からの距離に直す。
+ * 両側から塗料が届く角は浅く（縁の色が残る）、へこんだくびれは深くなる
+ */
+export function sprayDepth(poly, x, y) {
+  let map = sprays.get(poly);
+  if (!map) {
+    const pad = SPRAY * 3;
+    const xs = poly.map((v) => v[0]);
+    const ys = poly.map((v) => v[1]);
+    const [left, low] = [Math.min(...xs) - pad, Math.min(...ys) - pad];
+    const wide = Math.ceil((Math.max(...xs) + pad - left) / SPRAY_CELL) + 1;
+    const high = Math.ceil((Math.max(...ys) + pad - low) / SPRAY_CELL) + 1;
+    let field = new Float32Array(wide * high).fill(1);
+    for (let j = 0; j < high; j++) { // 横の線ごとに、輪郭の中を 0 にする
+      const row = low + j * SPRAY_CELL;
+      const cuts = [];
+      for (let i = 0; i < poly.length; i++) {
+        const [a, b] = [poly[i ? i - 1 : poly.length - 1], poly[i]];
+        if ((a[1] > row) !== (b[1] > row)) cuts.push(a[0] + (b[0] - a[0]) * (row - a[1]) / (b[1] - a[1]));
+      }
+      cuts.sort((a, b) => a - b);
+      for (let c = 0; c + 1 < cuts.length; c += 2) {
+        for (let i = 0; i < wide; i++) { // 端のマスは、かかる割合だけ
+          const at = left + i * SPRAY_CELL;
+          const inside = Math.min(at + SPRAY_CELL / 2, cuts[c + 1]) - Math.max(at - SPRAY_CELL / 2, cuts[c]);
+          if (inside > 0) field[j * wide + i] -= inside / SPRAY_CELL;
+        }
+      }
+    }
+    const half = Math.ceil(pad / SPRAY_CELL);
+    const weights = Array.from({ length: half * 2 + 1 }, (_, i) => Math.exp(-(((i - half) * SPRAY_CELL / SPRAY) ** 2) / 2));
+    const sum = weights.reduce((a, b) => a + b, 0);
+    const blur = (from, step, count, lines, stride) => {
+      const to = new Float32Array(from.length);
+      for (let l = 0; l < lines; l++) for (let i = 0; i < count; i++) {
+        let v = 0;
+        for (let w = 0; w < weights.length; w++) {
+          const at = i + w - half;
+          v += weights[w] * (at < 0 || at >= count ? 1 : from[l * stride + at * step]);
+        }
+        to[l * stride + i * step] = v / sum;
+      }
+      return to;
+    };
+    field = blur(blur(field, 1, wide, high, wide), wide, high, wide, 1);
+    sprays.set(poly, map = { field, left, low, wide, high });
+  }
+  const { field, left, low, wide, high } = map;
+  const [u, v] = [(x - left) / SPRAY_CELL, (y - low) / SPRAY_CELL];
+  const [i, j] = [Math.max(0, Math.min(wide - 2, Math.floor(u))), Math.max(0, Math.min(high - 2, Math.floor(v)))];
+  const at = j * wide + i;
+  const [s, t] = [u - i, v - j];
+  const paint = (field[at] * (1 - s) + field[at + 1] * s) * (1 - t) + (field[at + wide] * (1 - s) + field[at + wide + 1] * s) * t;
+  const k = Math.max(0, Math.min(199.999, paint * 200));
+  return lerp(REACH[Math.floor(k)], REACH[Math.floor(k) + 1], k % 1) * SPRAY;
 }

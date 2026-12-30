@@ -28,6 +28,7 @@ export const ROUND_FRONT = { gt: [0, 3, 15], ba: [0, 1, 2] }; // 表の縁も裏
 export const BOLT_ON = { gt: [0, 1, 3, 13, 14, 15, 20], ba: [0, 1, 2, 7] }; // ネックプレートのある形（ネックスルーとセットネックは除く）
 export const SPRINGS = { gt: [0], ba: [] };
 export const LES_PAUL = 2;
+export const ES_335 = 5;
 export const SPECIALS = [21, 22]; // gtShape。レスポール・スペシャル（片側と、ダブルカッタウェイ）。平らな胴で、ネックは胴と平行
 export const SG_NECK_END = 0.135; // SG の指板の端の高さ（ピックガードの上端）
 export const THICK_BOTTOM = [LES_PAUL, 5]; // gtShape。胴の下半分が厚い形（レスポール、ES-335）
