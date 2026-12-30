@@ -1,0 +1,318 @@
+/*
+ * =====================================================================
+ *  assets/instrument_steps.js — 楽器シミュレーターの「1から組み立てる」
+ * =====================================================================
+ *  塗装なしの胴だけから始めて、ネック・塗装・ペグ・電装・ピックガード・ブリッジ・ノブ・仕上げの順に付けていく。
+ *  選んだ結果は普段の編集と同じ項目（FaceParts.FIELDS）なので、できた楽器はそのままお気に入りに入る。
+ *  普段の編集中の楽器とは別に持ち、行き来しても互いに変わらない。どちらも isim-state に保存する（instrument_sim.js）。
+ *  3D の途中の姿と動きは instrument_making.js。選ぶ欄は instrument_sim.js の部品（sim.groups）を使う。
+ * ===================================================================== */
+import { createMover, stage, unstage } from './instrument_making.js';
+import { INSTRUMENT_BURST_SWATCHES } from './face_instrument_meta.js';
+
+const { FaceParts } = window;
+
+/** 胴の木材。色は INSTRUMENT_COLORS、木目は GRAIN の番号 */
+const WOODS = [
+  { name: 'アルダー', color: 19, grain: 2 }, { name: 'アッシュ', color: 25, grain: 3 }, { name: 'メイプル', color: 18, grain: 2 },
+  { name: 'マホガニー', color: 26, grain: 2 }, { name: 'ウォルナット', color: 27, grain: 2 }, { name: 'ローズウッド', color: 28, grain: 2 },
+];
+const NECK_PAINTS = [6, 7, 8, 11]; // gtWood・baWood の塗装。残りは木
+const GIBSON = { gt: [2, 5, 6, 7, 8, 9, 21, 22], ba: [] }; // 初めの木材をマホガニーにする形
+
+const STEPS = [
+  { id: 'body', name: 'ボディ', adds: ['body'] },
+  { id: 'neck', name: 'ネック', adds: ['neck'] },
+  { id: 'paint', name: '塗装', adds: ['bind'] },
+  { id: 'peg', name: 'ペグ', adds: ['peg'] },
+  { id: 'wiring', name: '電装', adds: ['pickup', 'pot', 'switch', 'jack', 'shaft', 'coil', 'wire'] },
+  { id: 'cover', name: 'ピックガード', adds: ['guard', 'moat', 'lid'] },
+  { id: 'bridge', name: 'ブリッジ', adds: ['bridge'] },
+  { id: 'knob', name: 'ノブ', adds: ['knob', 'tip'] },
+  { id: 'finish', name: '仕上げ', adds: ['string', 'pin'] },
+];
+const stepIndex = (id) => STEPS.findIndex((s) => s.id === id);
+const INNARDS = ['pot', 'coil', 'wire']; // ふたをしたら見えない電装
+
+/** 項目を変えたときに付け直す部品。ここに無い項目は色や木目なので、吹き付けて変える */
+const PART_OF = {
+  Guard: ['guard'], Rest: ['guard'], Lid: ['lid'], PuF: ['pickup'], PuC: ['pickup'], PuR: ['pickup'], PuRing: ['pickup'], Fence: ['pickup'], Arm: ['bridge'],
+  Peg: ['peg'], PegButton: ['peg'], Knob: ['knob', 'shaft'], Tip: ['tip'], Wrap: ['string'],
+};
+
+/**
+ * sim = instrument_sim.js が渡すもの。
+ *   kind()・parts()・object()・spots 今の楽器、setParts(変更)、look・render・canvas 3D、groups 選ぶ欄、
+ *   pack()・unpack() 編集中の楽器の取り出しと入れ替え、redraw() 画面の作り直し
+ */
+export function createSteps({ sim, stepsEl, navEl, el }) {
+  let on = false;
+  let other = null; // 組み立てている間は普段の楽器、普段の間は組み立て中の楽器
+  let own = null; // 組み立てだけが持つもの { step, wood, neck, painted, grain }（それぞれ gt・ba）
+  const mover = createMover({ canvas: sim.canvas, render: sim.render, look: sim.look });
+
+  const fresh = () => ({ step: { gt: 0, ba: 0 }, wood: {}, neck: {}, painted: {} });
+  const pre = () => sim.kind();
+  const value = (name) => sim.parts()[pre() + name];
+  const headless = () => pre() === 'gt' && FaceParts.HEADLESS_GT.includes(value('Shape'));
+  const acoustic = () => pre() === 'gt' && value('Shape') === FaceParts.ACOUSTIC;
+  const inside = () => sim.object()?.children[0].userData.inside || {};
+
+  /** 今の形で通る工程 */
+  function route() {
+    const rear = Boolean(inside().rear);
+    return STEPS.filter(({ id }) => !(id === 'peg' && headless() && !FaceParts.FIELDS[`${pre()}Peg`])
+      && !(acoustic() && ['wiring', 'knob'].includes(id))
+      && !(id === 'cover' && !sim.groups.hasGuard() && !rear));
+  }
+  const nameOf = ({ id, name }) => (id === 'cover' && !sim.groups.hasGuard() ? '裏蓋' : name);
+  const current = () => {
+    const steps = route();
+    const at = own.step[pre()];
+    return steps.find((s) => stepIndex(s.id) >= at) || steps.at(-1);
+  };
+
+  /* ----- 途中の姿 ----- */
+  /** 工程 id を終えた姿 { show, cavity } */
+  function stateAt(id) {
+    const n = stepIndex(id);
+    const show = STEPS.slice(0, n + 1).flatMap((s) => s.adds);
+    const closed = n >= stepIndex('cover');
+    const knobs = n >= stepIndex('knob');
+    const cavity = [n < stepIndex('neck') && 'pocket', !closed && 'route', !closed && 'rear', id === 'wiring' && 'hollow'].filter(Boolean);
+    const bare = FaceParts.KNOB_NONE && value('Knob') === FaceParts.KNOB_NONE;
+    return { show: show.filter((name) => !(closed && INNARDS.includes(name)) && !(knobs && !bare && name === 'shaft')), cavity };
+  }
+
+  /** 工程ごとの見る所 { spot: 高さの名前, dy ずらす高さ(m), w・h 写す広さ(m), yaw, pitch }。behind = 裏から */
+  function viewOf(id, behind = false) {
+    const whole = { spot: null, w: 0.46, h: 1.14 };
+    const body = { spot: 'body', dy: 0.03, w: 0.48, h: 0.62 };
+    const view = {
+      body, neck: whole, paint: whole, finish: whole,
+      peg: headless() ? { spot: 'bridge', w: 0.3, h: 0.34 } : { spot: 'head', dy: 0.01, w: 0.27, h: 0.31 },
+      wiring: body, cover: body, bridge: { spot: 'bridge', w: 0.34, h: 0.42 }, knob: { ...body, h: 0.5 },
+    }[id];
+    return { yaw: behind ? Math.PI - 0.25 : 0.25, pitch: 0.12, ...view };
+  }
+
+  /** 工程 id に進むときの動き。電装と裏蓋は、裏から見る番を分ける */
+  function phasesOf(id, before) {
+    const { adds } = STEPS[stepIndex(id)];
+    const held = stateAt(before);
+    const rear = Boolean(inside().rear);
+    const group = [];
+    const push = (names, view, cavity = held.cavity) => {
+      const earlier = group.flatMap((g) => g.names);
+      group.push({ names, view, cavity, show: [...held.show, ...earlier, ...names] });
+    };
+    if (id === 'wiring') {
+      const cavity = [...held.cavity, 'hollow'];
+      const boards = ['pot', 'switch', 'jack', 'shaft', 'wire'];
+      push(['pickup', 'coil'], viewOf(id), cavity);
+      push(boards, viewOf(id, rear), cavity);
+    } else if (id === 'cover') {
+      if (sim.groups.hasGuard()) push(['guard', 'moat'], viewOf(id));
+      if (rear) push(['lid'], viewOf(id, true));
+      if (rear && sim.groups.hasGuard()) push([], viewOf(id)); // 表に戻る
+    } else if (id !== 'body' && id !== 'paint') push(adds, viewOf(id));
+    return group;
+  }
+
+  /** 工程を移る。1つ先へ進むときだけ、部品を付ける動きを見せる */
+  function go(id) {
+    const from = current().id;
+    if (from === id) return;
+    mover.skip();
+    own.step[pre()] = stepIndex(id);
+    const steps = route();
+    const ahead = steps.findIndex((s) => s.id === id) === steps.findIndex((s) => s.id === from) + 1;
+    const last = { ...stateAt(id), view: viewOf(id, lastBehind(id)) };
+    sim.home(last.view);
+    sim.redraw();
+    if (ahead) mover.attach(sim.object(), phasesOf(id, from), last);
+    else {
+      stage(sim.object(), last);
+      mover.turnTo(last.view);
+    }
+  }
+  const lastBehind = (id) => id === 'wiring' && Boolean(inside().rear) || id === 'cover' && !sim.groups.hasGuard();
+
+  /* ----- 選んだ中身 ----- */
+  const gibson = () => GIBSON[pre()].includes(value('Shape'));
+  const woodAt = () => own.wood[pre()] ?? (gibson() ? 3 : 0);
+  const neckAt = () => own.neck[pre()] ?? (gibson() ? 3 : 1);
+  const woodOf = () => WOODS[woodAt()];
+  /** 塗装なしの胴の色と木目 */
+  const unpainted = (wood) => {
+    const p = pre();
+    return { [`${p}Color`]: wood.color, [`${p}Grain`]: wood.grain, [`${p}GrainDepth`]: 1, [`${p}GrainBody`]: 1, [`${p}Metallic`]: 0, [`${p}Age`]: 0, [`${p}BodyFinish`]: 3, [`${p}Bind`]: 0, ...(p === 'gt' ? { gtBack: 0 } : {}) };
+  };
+
+  /** 形を選んだとき。色・木目・ネックは選んだ木のまま、部品はその形の標準にする */
+  function shapeParts(shape) {
+    const p = pre();
+    const mahogany = GIBSON[p].includes(shape);
+    own.painted[p] = false;
+    return { ...sim.standard(p, shape), ...unpainted(WOODS[own.wood[p] ?? (mahogany ? 3 : 0)]), [`${p}Wood`]: own.neck[p] ?? (mahogany ? 3 : 1), [`${p}Head`]: p === 'gt' && shape === FaceParts.ACOUSTIC ? 3 : 0, [`${p}NeckFinish`]: 3 };
+  }
+
+  function pickWood(i) {
+    own.wood[pre()] = i;
+    const wood = WOODS[i];
+    sim.setParts(own.painted[pre()] ? { [`${pre()}Grain`]: value('Grain') && wood.grain } : { [`${pre()}Color`]: wood.color, [`${pre()}Grain`]: wood.grain });
+  }
+
+  /** 塗る。初めて塗るときは、塗装の艶を形の標準に戻す。単色は木目を隠し、バーストは木目を残す */
+  function paint(color) {
+    const p = pre();
+    const first = !own.painted[p];
+    own.painted[p] = true;
+    sim.setParts({ [`${p}Color`]: color, ...(first ? { [`${p}BodyFinish`]: 0, [`${p}NeckFinish`]: 0, [`${p}Grain`]: INSTRUMENT_BURST_SWATCHES[color] ? value('Grain') : 0 } : {}) });
+  }
+  function strip() {
+    own.painted[pre()] = false;
+    sim.setParts({ ...unpainted(woodOf()), [`${pre()}Wood`]: neckAt(), [`${pre()}NeckFinish`]: 3 });
+  }
+
+  /* ----- 選ぶ欄 ----- */
+  function panel() {
+    const g = sim.groups;
+    const p = pre();
+    const has = (name) => FaceParts.FIELDS[p + name];
+    switch (current().id) {
+      case 'body': return [
+        g.shape(), ...g.models(),
+        g.woods('木材', WOODS, own.painted[p] ? null : woodAt(), pickWood),
+        ...(own.painted[p] ? [] : g.grain()),
+        ...g.toggles(['FHole', 'Line']),
+      ];
+      case 'neck': return [
+        ...g.neckWood((i) => !NECK_PAINTS.includes(i), (i) => { own.neck[p] = i; sim.setParts({ [`${p}Wood`]: i }); }),
+        ...g.board(),
+      ];
+      case 'paint': return g.paint({ painted: Boolean(own.painted[p]), bare: woodOf(), paint, strip, necks: (i) => NECK_PAINTS.includes(i) || i === neckAt() || i === value('Wood') });
+      case 'peg': return g.pegs();
+      case 'wiring': return [...g.pickups(), ...g.toggles(['Fence'])];
+      case 'cover': return [...g.guards(), ...g.toggles(['Lid', 'Rest'])];
+      case 'bridge': return g.bridge();
+      case 'knob': return g.knobs();
+      default: return [...g.finish(), ...(has('Wrap') ? g.toggles(['Wrap']) : [])];
+    }
+  }
+
+  /* ----- 工程のタブと、戻る・次へ ----- */
+  const icon = (name) => el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: name });
+  function renderNav() {
+    stepsEl.hidden = navEl.hidden = !on;
+    if (!on) return;
+    if (!stepsEl.querySelector('.tab')) {
+      stepsEl.prepend(...STEPS.map(({ id }) => el('button', { type: 'button', class: 'tab', 'data-id': id, on: { click: () => go(id) } })));
+    }
+    const steps = route();
+    const now = current();
+    for (const tab of stepsEl.querySelectorAll('.tab')) {
+      const step = steps.find((s) => s.id === tab.dataset.id);
+      tab.hidden = !step;
+      if (step) tab.textContent = nameOf(step);
+      tab.classList.toggle('is-active', step === now);
+      if (step === now) tab.setAttribute('aria-current', 'step');
+      else tab.removeAttribute('aria-current');
+    }
+    const at = steps.indexOf(now);
+    const [back, next] = [steps[at - 1], steps[at + 1]];
+    const again = el('button', { type: 'button', class: 'btn btn--sm', on: { click: restart } }, icon('restart_alt'), '最初から');
+    navEl.replaceChildren(
+      el('button', { type: 'button', class: 'btn btn--sm', disabled: !back, on: { click: () => go(back.id) } }, icon('chevron_left'), '戻る'),
+      again,
+      el('button', { type: 'button', class: 'btn btn--sm btn--primary', disabled: !next, on: { click: () => go(next.id) } }, next ? nameOf(next) : '完成', next ? icon('chevron_right') : icon('check')),
+    );
+  }
+
+  function restart() {
+    if (!confirm('組み立て中の楽器を消して、最初からやり直しますか？')) return;
+    mover.skip();
+    const shape = value('Shape');
+    for (const key of ['wood', 'neck', 'painted']) delete own[key][pre()];
+    own.step[pre()] = 0;
+    sim.clear(shapeParts(shape));
+    sim.home(viewOf('body'));
+    mover.turnTo(viewOf('body'));
+  }
+
+  /** 組み立てと普段の編集を行き来する */
+  function toggle(next = !on) {
+    if (on === next) return;
+    mover.skip();
+    const mine = sim.pack();
+    const theirs = other;
+    if (on) unstage(sim.object());
+    on = next;
+    other = mine;
+    own ||= fresh();
+    if (theirs) sim.unpack(theirs);
+    else {
+      const first = {};
+      const back = pre();
+      for (const kind of ['gt', 'ba']) { sim.setKind(kind); Object.assign(first, shapeParts(0)); }
+      sim.setKind(back === 'kb' ? 'gt' : back);
+      sim.unpack({ instrument: pre(), parts: first, lefty: {}, touched: [], stickers: { gt: [], ba: [] } });
+    }
+    sim.redraw(true);
+    if (on) enter();
+  }
+
+  /** 今の工程の姿と見る所にする（開いた直後・楽器の種類を替えたあと） */
+  function enter() {
+    const { id } = current();
+    const view = viewOf(id, lastBehind(id));
+    sim.home(view);
+    sim.look(view, 1);
+    sim.render();
+  }
+
+  return {
+    get on() { return on; },
+    get last() { return on && current().id === 'finish'; },
+    panel, renderNav, toggle, enter,
+    skip: () => mover.skip(),
+    shapeParts,
+    /** 3D を作り直した直後に、今の工程の姿にする */
+    dress(obj) { stage(obj, stateAt(current().id)); },
+    /** 胴の中に見える、塗っていない木の色 */
+    wood: () => FaceParts.INSTRUMENT_COLORS[woodOf().color],
+    /** 項目を変えるときの動き。change() で 3D が新しくなる */
+    animate(keys, change, colorOf) {
+      const names = keys.map((key) => key.slice(2));
+      const state = () => stateAt(current().id);
+      const flying = [...new Set(names.flatMap((name) => PART_OF[name] || []))].filter((name) => state().show.includes(name));
+      mover.skip();
+      if (names.includes('Shape')) {
+        change();
+        mover.attach(sim.object(), [{ names: ['body'], ...state() }], state());
+      } else if (flying.length) {
+        change();
+        const { show, cavity } = state();
+        // 替えた部品のある側へ回る
+        const back = names.some((name) => name === 'Lid' || name === 'Peg');
+        const view = back === sim.behind() ? null : viewOf(current().id, back);
+        mover.attach(sim.object(), [{ names: flying, show, cavity, view }], { show, cavity });
+      } else if (keys.length) mover.spray(change, current().id === 'paint' ? colorOf(names) : null);
+      else change();
+    },
+    /** 保存する形。普段の楽器は、組み立て中でも前と同じ場所に置く */
+    save: (mine) => (on ? { ...other, making: true, draft: mine, build: own } : { ...mine, making: false, draft: other, build: own }),
+    /** 保存したものを戻す。組み立て中だったら、組み立ての楽器を返す */
+    restore(saved) {
+      if (!saved?.draft?.parts || !saved.build?.step) return null;
+      own = { ...fresh(), ...saved.build };
+      if (!saved.making) { other = saved.draft; return null; }
+      on = true;
+      const { making, draft, build, ...normal } = saved;
+      other = normal;
+      return draft;
+    },
+    /** 3D が使えないときに、普段の編集へ戻す */
+    cancel() { if (!on) return null; const back = other; on = false; other = sim.pack(); return back; },
+  };
+}

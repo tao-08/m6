@@ -24,7 +24,7 @@ $stickers = instrument_sticker_list(db(), (int)current_user()['user_id'], is_adm
 render_header('楽器シミュレーター', 'tools');
 ?>
 <link rel="stylesheet" href="<?= asset_url('assets/instrument_sim.css') ?>">
-<script type="importmap"><?= instrument_import_map(['instrument_build', 'instrument_real', 'instrument_surface', 'instrument_stickers']) ?></script>
+<script type="importmap"><?= instrument_import_map(['instrument_build', 'instrument_real', 'instrument_surface', 'instrument_stickers', 'instrument_making', 'instrument_steps']) ?></script>
 
 <nav class="crumbs"><a href="tools?tab=game&amp;sub=instrument">ツール</a> / 楽器シミュレーター</nav>
 <h1 class="display display--sm">楽器シミュレーター</h1>
@@ -57,7 +57,12 @@ render_header('楽器シミュレーター', 'tools');
 
     <div class="isim-controls">
         <div class="isim-favs" data-favs role="group" aria-label="お気に入り" hidden></div>
-        <div class="tabs isim-tabs" data-tabs role="group" aria-label="楽器の種類"></div>
+        <div class="isim-kinds">
+            <div class="tabs isim-tabs" data-tabs role="group" aria-label="楽器の種類"></div>
+            <button type="button" class="btn btn--sm isim-make" data-act="make" aria-pressed="false"><?= icon('handyman') ?> 1から組み立てる</button>
+        </div>
+        <div class="tabs isim-sections isim-steps" data-steps role="group" aria-label="工程" hidden></div>
+        <div class="isim-step-nav" data-step-nav hidden></div>
         <div class="tabs isim-sections" data-sections role="group" aria-label="設定の種類" hidden></div>
         <div class="isim-panel" data-panel></div>
     </div>
