@@ -530,7 +530,7 @@ export function coverPlate(w, h, r, deep, bevel, dome, x, y, z, turn = 0) {
   return g.rotateZ(turn).translate(x, y, z);
 }
 /** 同じ位置の頂点の向きを、角度の近いものどうしで平均して、丸みを滑らかに見せる */
-export function smoothNormals(g) {
+export function smoothNormals(g, flat = false) { // flat = 前と後ろの平らな面の光り方は変えない
   const p = g.attributes.position;
   const n = g.attributes.normal;
   const key = (i) => `${Math.round(p.getX(i) * 1e6)},${Math.round(p.getY(i) * 1e6)},${Math.round(p.getZ(i) * 1e6)}`;
@@ -539,9 +539,10 @@ export function smoothNormals(g) {
   for (let i = 0; i < p.count; i++) {
     const k = key(i);
     if (!at.has(k)) at.set(k, []);
-    at.get(k).push(flats[i]);
+    if (!flat || Math.abs(flats[i].z) < 0.999) at.get(k).push(flats[i]);
   }
   for (let i = 0; i < p.count; i++) {
+    if (flat && Math.abs(flats[i].z) >= 0.999) continue;
     const sum = V();
     for (const other of at.get(key(i))) if (other.dot(flats[i]) > 0.5) sum.add(other);
     sum.normalize();
