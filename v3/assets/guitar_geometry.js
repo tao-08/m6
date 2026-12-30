@@ -223,7 +223,8 @@ export function skirt(b, poly, base, height, color, finish = 'body') {
   const wall = (p, q) => {
     const mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
     const [zp, zq, zm] = [p, q, mid].map(([x, y]) => height(x, y));
-    if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 0.06 || Math.abs(zm - (zp + zq) / 2) > 0.0002) { wall(p, mid); wall(mid, q); return; }
+    const long = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (long > 0.06 || (long > 0.001 && Math.abs(zm - (zp + zq) / 2) > 0.0002)) { wall(p, mid); wall(mid, q); return; }
     const [cp, cq] = [color(...p), color(...q)];
     const [bp, bq] = [zp, zq].map((z) => Math.min(base, z - 0.0005)); // 面が base より低い所（表の削り）では、面より上に壁を立てない
     position.push(...p, bp, ...q, bq, ...q, zq, ...p, bp, ...q, zq, ...p, zp);

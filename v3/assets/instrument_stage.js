@@ -142,7 +142,7 @@ export function stage(obj, { show, cavity, flying = [], bench = false, load = nu
     group.add(own(pocket.open, wood, ORDER.body));
   }
   add(slice(source.geometry, (name) => name !== 'body' && wanted.has(name)), ORDER.parts);
-  for (const name of cavity) {
+  for (const name of wanted.has('body') && !wanted.has('jack') ? [...cavity, 'bore'] : cavity) { // bore = 胴の横の差し込み口の穴
     if (name === 'head') continue; // ネックの穴は、ネックを描いたあと
     const set = source.userData.inside?.[name];
     if (!set?.mask) continue;

@@ -266,7 +266,7 @@ function stringed(p, bass, detail = 1) {
     const plain = new THREE.Color(edgeColor);
     topFace(b, backEdge, hollow.bends ? 0.0018 : 0.0065, (x, y) => hollow.drop(x, y) - rim, (x, y) => (backTint ? backTint(x, y) : plain.clone()), woodSkin('body', age), [backTint ? 0.014 : 0.03, (x, y) => Math.abs(hollow.crease(x, y) - 0.001) < 0.006, hollow.bends]);
   }
-  const plainHeight = body.arch ? (x, y) => rim + 0.001 + 0.004 * smooth((toEdge(poly, x, y) - inner) / 0.07) : () => rim + (rounded ? 0 : scoop && body.curves.scoopSize ? 0.0002 : 0.001);
+  const plainHeight = body.arch ? (x, y) => rim + (p.real ? 0.0002 : 0.001) + 0.004 * smooth((toEdge(poly, x, y) - inner) / 0.07) : () => rim + (rounded ? 0 : p.real ? 0.0002 : 0.001);
   // アーチトップ。中心線が頂点の、左右へなめらかに下がるドーム。胴に載る部品は後で持ち上げる
   // archAt = その場所の面が、もとの浅い丸み（plainHeight）から高くなる分。arched = 中央の高さ
   const archTop = detail > 2 && !bass ? (ARCHTOP[p.gtShape] || 0) * MM : 0;
@@ -283,7 +283,7 @@ function stringed(p, bass, detail = 1) {
   const sharp = scoop && body.curves.facets && !drawn; // 折れ目の近くだけ網目を細かくする
   const ownTop = bursts || stained || grain || body.arch || body.curves?.sideShade || drop || open; // 表を別の網目で張る
   if (ownTop) topFace(b, faceEdge, sharp ? (scoop.bends ? 0.0018 : 0.0045) : scoop && body.curves.scoopSize && !bursts && !stained && !drawn ? 0.004 : fineness, height, surfaceColor, faceSkin, p.real && bursts && !drawn && !drop && !arched && !open && !body.arch && !body.curves?.sideShade ? byColor(surfaceColor) : sharp ? [bursts || stained ? 0.0095 : 0.028, (x, y) => Math.abs(scoop.crease(x, y) - 0.001) < 0.006, scoop.bends] : drop && !bursts && !stained && !drawn && !body.curves?.sideShade ? [0.02, scoop ? (x, y) => { const d = scoop.crease(x, y); return d > -0.004 && d < 0.006; } : (x, y) => Math.abs(carve.crease(x, y) - 0.007) < (body.gentleEdge ? 0.009 : 0.012)] : open && !dome && !body.arch && !bursts && !stained && !drawn && !body.curves?.sideShade ? [0.03, () => false] : null, [...(open ? holes : []), ...(well ? [well.hole] : [])]);
-  if (ownTop && !bind) skirt(b, faceEdge, rim - 0.0001, height, surfaceColor, faceSkin); // フチがある胴はフチがふさぐ
+  if (ownTop && (!bind || p.making)) skirt(b, faceEdge, rim - 0.0001, height, surfaceColor, faceSkin); // フチがある胴はフチがふさぐ
   b.part('bind');
   if (bind) {
     const points = bodyShape(body).getPoints(curve);
@@ -1551,7 +1551,7 @@ function stringed(p, bass, detail = 1) {
     strapPin(b, V(strapX, y, 0).addScaledVector(way, flare), way, metal, pinKind(p, pre), detail);
   }
   b.part('lid');
-  if (p.real && !bass && p.gtShape === 8) lids.push(...explorerBack(b, { body, rim, metal }));
+  if (p.real && !bass && p.gtShape === 8) lids.push(...explorerBack(b, { knobs, rim, metal }));
   // アーチトップと浮かせたピックガード。胴の上の部品を、盛り上がりの分だけ持ち上げる（側面と裏は動かさない）
   const tailTop = bridge - 0.015; // ここから下が弦留めの側。ブリッジは途中で分けない
   const along = (y) => (y < tailTop ? archAt(0, y) : arched);
@@ -1651,7 +1651,7 @@ function stringed(p, bass, detail = 1) {
     const heel = heelHalf ? heelOf(poly, pre, heelHalf, body.curves) : null;
     bolts = boltSpots({ pre, shapeIndex: p[`${pre}Shape`], poly, neckHalf: heelHalf ?? (real ? real.neck[1] * unit : width) / 2, body });
     const place = well ? { ring: well.seat, at: V(...centreOfRing(well.hole), surf(...centreOfRing(well.hole)) - 0.012), way: V(0, 0, 1) }
-      : side || plated ? { at: (side || plated).centre, way: (side || plated).out } : jack ? { at: V(jack[0], jack[1], surf(jack[0], jack[1])), way: V(0, 0, 1) } : null;
+      : side || plated ? { at: (side || plated).centre, way: (side || plated).out, bored: !body.curves?.jackLook } : jack ? { at: V(jack[0], jack[1], surf(jack[0], jack[1])), way: V(0, 0, 1) } : null;
     const post = 37 * MM;
     const tail = body.tail?.w && !p.gtArm ? body.tail.y : null; // 柱で留める弦留め
     const seat = bass || p.gtShape === FaceParts.ACOUSTIC ? null
