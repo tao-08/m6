@@ -21,6 +21,9 @@ const WALLS = [
   [2.97, 9.3, 0, 9.5, CLEAR], // 穴の天井
 ];
 
+/** 穴に通るポットの軸。真ちゅうで、上は2つに割れている。top = 上の面の高さ、slit = 割れ目の幅の半分。ギターに付いた PRS の写真に合わせた */
+const SHAFT = { r: 2.9, top: 7.3, slit: 0.6 };
+
 /* ----- 数字（斜面を真上から見た絵） ----- */
 const PRINT = 1024;
 function printTexture() {
@@ -148,6 +151,17 @@ export function cutMaterial(under, power) {
         return vec2(0.6 * sin(a * 24.0) + 0.16 * (grain - 0.5), 0.38 + 0.18 * cos(a * 24.0) + 0.12 * grain);
       }
 
+      // 真ちゅうの軸。n = 面の向き。穴に入る光は少ないので、下ほど暗い
+      vec3 brass(vec3 p, vec3 n, vec3 d) {
+        bool cap = n.z > 0.5;
+        float rim = length(p.xy);
+        if (cap && rim > 2.35) n = normalize(vec3(p.xy / rim * 0.8, 1.0)); // 上の角の面取り
+        float glow = room(toWorld(reflect(d, n)));
+        if (cap && abs(dot(p.xy, vTurn.xy)) < ${glsl(SHAFT.slit)}) return vec3(0.16, 0.04, 0.012) * (0.6 * power + glow); // 割れ目
+        if (cap) return vec3(0.76, 0.5, 0.22) * (0.42 * power + 0.6 * glow);
+        return vec3(0.72, 0.43, 0.14) * (0.06 * power + 0.5 * glow * glow) * smoothstep(-3.0, 6.0, p.z);
+      }
+
       vec3 trace(vec3 p, vec3 d, float pixel) {
         vec3 n = outerNormal(p);
         d = normalize(d - n * max(0.0, dot(d, n) + 0.02));
@@ -168,6 +182,10 @@ export function cutMaterial(under, power) {
             t = (TALL - p.z) / d.z;
             if (t > 0.003 && t < best) { best = t; part = 101; }
           }
+          if (!resin) {
+            t = (${glsl(SHAFT.top)} - p.z) / d.z;
+            if (t > 0.0 && t < best && length(p.xy + d.xy * t) < ${glsl(SHAFT.r)}) { best = t; part = 103; }
+          }
           for (int i = 0; i < ${WALLS.length}; i++) {
             vec4 w = WALL[i];
             t = i == 0 ? slant(p, d) : cone(p, d, w.x, w.y, (w.z - w.x) / (w.w - w.y), min(w.y, w.w) - 0.003, max(w.y, w.w) + 0.003); // 継ぎ目から光がもれないよう少し重ねる
@@ -176,6 +194,7 @@ export function cutMaterial(under, power) {
           if (part < 0) break;
           p += d * best;
           if (part == 102) { sum += left * UNDER * 0.8 * power; left = 0.0; break; }
+          if (part == 103) { sum += left * brass(p, vec3(0.0, 0.0, 1.0), d); left = 0.0; break; }
           if (part < 100) {
             vec2 m = FACE[part];
             n = vec3(normalize(p.xy + 1e-6) * m.x, m.y); // 樹脂の側を向く
@@ -185,10 +204,13 @@ export function cutMaterial(under, power) {
             if (part == 6 && length(p.xy) > 2.78 + 0.12 * cos(atan(p.y, p.x) * 24.0)) { sum += left * 0.6 * power; left *= 0.25; } // 刻みの山の頭
             if (KIND[part] == ${FROST}) {
               vec2 r = ribs(p);
+              bool filled = p.z < ${glsl(SHAFT.top)};
+              if (filled) r *= vec2(0.6, 0.25); // 軸が詰まっているので、刻みは白く光らない
               sum += left * r.y * mix(vec3(0.5), UNDER, 0.4) * (0.65 + 0.35 * toWorld(n).y) * power;
               left *= 1.0 - r.y;
               vec3 bent = normalize(n + vec3(-n.y, n.x, 0.0) * r.x);
               if (dot(bent, d) < -0.02) n = bent;
+              if (filled && dot(refract(d, n, ETA), n) != 0.0) { sum += left * brass(p, n, d); left = 0.0; break; }
             }
             if (dot(n, d) > 0.0) n = -n;
             vec3 on = refract(d, n, resin ? ETA : 1.0 / ETA);
