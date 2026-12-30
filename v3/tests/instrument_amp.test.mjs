@@ -1,7 +1,7 @@
 /* 楽器の音のアンプ（回路の計算）。node v3/tests/instrument_amp.test.mjs */
 import assert from 'node:assert';
 
-const { AMPS, TUBES, Circuit, triode, pentode, toneStack, boxed, svtMiddle, svtDriver, gainStage, createAmp, createProcessor } = await import('../assets/instrument_amp.js');
+const { AMPS, TUBES, Circuit, triode, pentode, toneStack, boxed, svtMiddle, svtDriver, gainStage, createAmp, createProcessor, POINTS } = await import('../assets/instrument_amp.js');
 
 const RATE = 48000;
 const near = (a, b, rate, text) => assert.ok(Math.abs(a / b - 1) < rate, `${text}: ${a} と ${b}`);
@@ -130,3 +130,19 @@ console.log('  ok   アンプ: 低い音が出すぎない');
   }
   console.log('  ok   アンプ: フォロワと SVT の出力管の手前の電圧が、図と合う');
 }
+
+/* アンプの中の絵に渡す波形: 真空管の数だけ電流が並び、出力管の2つの側は交代で流れる。見ていても音は変わらない */
+for (const [kind, tubes] of [['fender', 4], ['marshall', 6], ['vox', 5], ['svt', 11], ['bassman', 5], ['jc', 4]]) {
+  const shots = [], n = RATE / 4, input = Float32Array.from({ length: n }, (_, i) => 0.4 * Math.sin(2 * Math.PI * 110 * i / RATE));
+  const [seen, plain] = [new Float32Array(n), new Float32Array(n)], p = createProcessor(kind, {}, RATE);
+  let calm = null;
+  p.watch(0.017, (shot, rest) => { shots.push(shot); calm = rest; });
+  p.process(input, seen); createProcessor(kind, {}, RATE).process(input, plain);
+  assert.deepEqual(seen, plain, `${kind}: 絵を見ると音が変わる`);
+  const wide = tubes + 4, shot = shots.at(-1), ch = (c) => Array.from({ length: POINTS }, (_, i) => shot[i * wide + c]);
+  assert.equal(shot.length, wide * POINTS, `${kind}: 絵に渡す値の数`); assert.equal(calm.length, wide);
+  assert.ok(shot.every(Number.isFinite), `${kind}: 絵に渡す値が壊れている`);
+  const [a, b] = [ch(wide - 3), ch(wide - 2)], mean = (w) => w.reduce((x, y) => x + y) / POINTS, [ma, mb] = [mean(a), mean(b)];
+  assert.ok(a.every((v) => v >= 0) && b.every((v) => v >= 0) && a.reduce((x, v, i) => x + (v - ma) * (b[i] - mb), 0) < 0, `${kind}: 押す側と引く側が交代しない`);
+}
+console.log('  ok   アンプ: 中の絵に渡す電流が、真空管の数と合い、交代で流れる');

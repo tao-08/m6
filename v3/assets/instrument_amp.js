@@ -509,7 +509,7 @@ function outputLoad(rate, { raa, ohm, lp, re, le, eddy, res, fs, q, leak = 3e-3 
   c.settle();
   const h = c.response(1), z = h[1];
   return {
-    circuit: c, z, h, n: sqrt(n2), mass: c.caps.find((k) => k.a === 4),
+    circuit: c, z, h, n: sqrt(n2), mass: c.caps.find((k) => k.a === 4), spring: c.inds.find((k) => k.a === 4),
     /** 電流が無いときの一次側の電圧を解く */
     free() { c.linear(); return c.x[1]; },
     /** 一次側へ電流 i を流し込んだ分を足して、1コマ進める */
@@ -528,7 +528,7 @@ function powerAmp(rate, { tube, pairs, b, screen, bias, cathode, sag, raa, speak
   let supply = b, v = 0, link = 0, vk = cathode ? idle * cathode.r : 0, drawn = idle;
   const next = { i: 0, v: 0, g1: 0, g2: 0, vs: 0, B: 0 };
   return {
-    load,
+    load, push1: idle / 2, push2: idle / 2, // 2つの側の板の電流（A）
     /**
      * g1・g2 = 2つのグリッドの電圧（帰還が guess のときの値）。da・db = 帰還が 1V 変わったときのグリッドの動き。
      * 返すのはスピーカーの端子の電圧（V）。何度呼んでもコマは進まない。進めるのは commit
@@ -564,7 +564,8 @@ function powerAmp(rate, { tube, pairs, b, screen, bias, cathode, sag, raa, speak
       load.push(i);
       v = next.v;
       link = (link + v * dt) * (1 - dt * 6); // 直流は巻き線の抵抗で抜ける
-      drawn = pairs * (pentode(t, g1 - vk, B - v, vs) + pentode(t, g2 - vk, B + v, vs));
+      this.push1 = pairs * pentode(t, g1 - vk, B - v, vs); this.push2 = pairs * pentode(t, g2 - vk, B + v, vs);
+      drawn = this.push1 + this.push2;
       supply += dt / sag.c * (max(0, raw - supply) / sag.r - drawn * 1.06);
       if (cathode) vk += dt / cathode.c * (drawn - vk / cathode.r);
     },
@@ -766,21 +767,29 @@ export function createAmp(kind, knobs, rate) {
     const load = outputLoad(rate, { raa: 4 * cab.ohm, leak: 1e-6, ...speaker }); // raa = 4 × ohm は、巻き数の比が 1（トランスなし）
     const inHp = highPass(rate, 16), diodes = [clipper(rate, 82e-9), clipper(rate, 1e-6)], shade = lowPass(rate, 2000);
     const mid = lowPass(rate, 5900), outHp = highPass(rate, 16);
+    const seen = new Float64Array(6); // 1つ目の増幅, 歪みの増幅, ダイオードが止めた分, トーンの後の増幅, 出力の電圧と電流
     return {
       turn,
+      /** 絵に出す値。電流は、上と下のトランジスタに分ける（押す側と引く側が交代で流す） */
+      probe: (v) => [v, seen[0], seen[1], seen[2], seen[3], max(0, seen[5]), max(0, -seen[5]), load.spring.i],
       run(v) {
         glide();
         const dist = k.gain > 0.001;
         // 入力の増幅 1 + 100k/39k、歪みの増幅 1 + 47k/(1k + つまみの残り)
         let x = rails(v * 3.56, 13.5);
+        seen[0] = x;
         x = rails(inHp(x) * (1 + 47e3 / (1e3 + 50e3 * audio(1 - k.gain))), 13.5);
+        seen[1] = x;
         if (dist) x = shade(diodes[1](diodes[0](x)));
+        seen[2] = dist ? seen[1] - x : 0;
         // トーン回路の先は、音量 → 増幅（1 + 270k/22k）→ 抵抗で分けてから 2.8 倍
         x = rails(mid(tone.run(x) * 13.3), 13.5);
+        seen[3] = x;
         const out = rails(outHp(rails(x * 1.15, 13.5)) * 28, 36);
         // 端子の電圧が out になるように電流を流す
         const free = load.free();
-        load.push((out - free) / load.z);
+        seen[4] = out; seen[5] = (out - free) / load.z;
+        load.push(seen[5]);
         return sound(load.mass.i) * model.level;
       },
     };
@@ -789,8 +798,12 @@ export function createAmp(kind, knobs, rate) {
   const guard = model.splitter.svt ? clipper(rate, 1, 2e3) : null; // SVT の入口の、向かい合わせのダイオード
   const power = powerAmp(rate, { ...model.power, speaker });
   let fed = 0; // スピーカーの端子の電圧（帰還の見当）
+  const circuits = [...stages.map((s) => s.circuit), ...(split.head ? [split.head, ...split.halves.map((h) => h.c)] : [split.circuit])];
+  const plates = circuits.flatMap((c) => c.devices.filter((d) => d.t).map((d) => [c.i, d.at + 1]));
   return {
     turn,
+    /** 絵に出す値: 入力の電圧, 小さい真空管の板の電流（信号の順）, 出力管の2つの側の電流, スピーカーのコーンの位置 */
+    probe: (v) => [v, ...plates.map(([i, at]) => i[at]), power.push2, power.push1, power.load.spring.i],
     power,
     run(v) {
       glide();
@@ -834,13 +847,40 @@ const WINDOW = (() => {
   return h.map((v) => v / sum);
 })();
 
+/** 絵に出す波形。入力が下から上へ 0 を横切った所から、span 秒を POINTS 点でとる（毎回同じ所から始まり、波形が止まって見える） */
+export const POINTS = 128;
+export function createTap(amp, rate, span) {
+  const every = max(1, Math.round(span * rate / POINTS)), rest = Math.round(rate / 20); // 1秒に20回まで
+  let data = null, n = 0, count = 0, wait = 0, last = 0;
+  return {
+    /** v = 入力の電圧。1枚とり終えたときだけ、点ごとに並んだ値（amp.probe の並び）を返す */
+    take(v) {
+      const up = last <= 0 && v > 0;
+      last = v;
+      if (!data) {
+        if (++wait < rest || (!up && wait < rest * 2)) return null;
+        n = count = 0; data = [];
+      }
+      if (count++ % every) return null;
+      data.push(...amp.probe(v));
+      if (++n < POINTS) return null;
+      const full = Float32Array.from(data);
+      data = null; wait = 0;
+      return full;
+    },
+  };
+}
+
 /** rate = 元の速さ。process(input, output) は同じ長さの Float32Array */
 export function createProcessor(kind, knobs, rate) {
   const amp = createAmp(kind, knobs, rate * OVER);
   const past = new Float64Array(TAPS * 2), fine = new Float64Array(WINDOW.length * 2);
-  let at = 0, to = 0;
+  const rest = Float32Array.from(amp.probe(0)); // 音が無いときの値
+  let at = 0, to = 0, tap = null, send = null;
   return {
     amp,
+    /** 絵を見ている間だけ、波形を to へ渡す。span = 1枚の長さ（秒）。to が null なら止める */
+    watch(span, to) { send = to; tap = to && createTap(amp, rate, span); },
     turn: (next) => amp.turn(next),
     process(input, output) {
       for (let n = 0; n < output.length; n++) {
@@ -856,23 +896,30 @@ export function createProcessor(kind, knobs, rate) {
         let y = 0;
         for (let i = 0; i < WINDOW.length; i++) y += fine[to + i] * WINDOW[i];
         output[n] = y;
+        const shot = tap?.take(input ? input[n] : 0);
+        if (shot) send(shot, rest);
       }
     },
   };
 }
 
-/* ----- AudioWorklet として動くとき。{ kind, knobs, scale } を受け取る。scale = 入力の大きさをピックアップの電圧にする倍率 ----- */
+/* ----- AudioWorklet として動くとき。{ kind, knobs, scale, watch } を受け取る。scale = 入力の大きさをピックアップの電圧にする倍率、watch = 絵に出す波形の長さ（秒。0 なら送らない） ----- */
 if (typeof AudioWorkletProcessor !== 'undefined') {
   registerProcessor('isim-amp', class extends AudioWorkletProcessor {
     constructor() {
       super();
       this.amp = null; this.kind = ''; this.back = ''; this.scale = 1; this.quiet = 0;
       this.input = new Float32Array(128);
+      const make = () => { this.amp = createProcessor(this.kind, this.knobs, sampleRate); this.look(); };
+      this.look = () => this.amp.watch(this.span, this.span ? (shot, rest) => this.port.postMessage({ kind: this.kind, shot, rest }, [shot.buffer]) : null);
+      this.make = make; this.span = 0;
       this.port.onmessage = ({ data }) => {
+        const span = data.watch || 0, looked = span !== this.span;
+        this.span = span;
         this.scale = data.scale; this.knobs = data.knobs;
         const back = data.knobs.back || '';
-        if (data.kind !== this.kind || back !== this.back) { this.kind = data.kind; this.back = back; this.amp = createProcessor(data.kind, data.knobs, sampleRate); this.quiet = 0; }
-        else this.amp.turn(data.knobs);
+        if (data.kind !== this.kind || back !== this.back) { this.kind = data.kind; this.back = back; make(); this.quiet = 0; }
+        else { this.amp.turn(data.knobs); if (looked) this.look(); }
       };
     }
     process(inputs, outputs) {
@@ -882,7 +929,7 @@ if (typeof AudioWorkletProcessor !== 'undefined') {
       this.quiet = loud ? 0 : this.quiet + out.length;
       // 音が無くなって2秒たったら、解くのを休む（電池のため）
       if (this.amp && this.quiet < 2 * sampleRate) this.amp.process(this.input, out);
-      if (!Number.isFinite(out[out.length - 1])) { out.fill(0); this.amp = createProcessor(this.kind, this.knobs, sampleRate); } // 計算が壊れたら作り直す
+      if (!Number.isFinite(out[out.length - 1])) { out.fill(0); this.make(); } // 計算が壊れたら作り直す
       for (let c = 1; c < outputs[0].length; c++) outputs[0][c].set(out);
       return true;
     }
