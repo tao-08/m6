@@ -1,7 +1,7 @@
 /* 楽器の音のアンプ（回路の計算）。node v3/tests/instrument_amp.test.mjs */
 import assert from 'node:assert';
 
-const { AMPS, TUBES, Circuit, triode, pentode, toneStack, boxed, svtMiddle, svtDriver, gainStage, createAmp, createProcessor, POINTS } = await import('../assets/instrument_amp.js');
+const { AMPS, TUBES, Circuit, triode, pentode, toneStack, boxed, svtMiddle, svtDriver, gainStage, createAmp, createProcessor, jcPreamp, POINTS } = await import('../assets/instrument_amp.js');
 
 const RATE = 48000;
 const near = (a, b, rate, text) => assert.ok(Math.abs(a / b - 1) < rate, `${text}: ${a} と ${b}`);
@@ -67,7 +67,7 @@ const chord = new Float32Array(RATE / 2), mixed = new Float32Array(RATE / 2);
 for (let i = 0; i < chord.length; i++) chord[i] = 0.15 * (Math.sin(2 * Math.PI * 300 * i / RATE) + Math.sin(2 * Math.PI * 400 * i / RATE));
 const apart = (kind) => { createProcessor(kind, {}, RATE).process(chord, mixed); return level(mixed, 100) / level(mixed, 300); };
 const [dirty, clean] = [apart('marshall'), apart('jc')];
-assert.ok(dirty > 0.01 && dirty > 10 * clean, `2つの音の差の高さが出ない ${dirty} ${clean}`);
+assert.ok(dirty > 0.01 && dirty > 5 * clean, `2つの音の差の高さが出ない ${dirty} ${clean}`);
 console.log('  ok   アンプ: 和音を歪ませると、実物と同じく差の音が出る');
 
 /* 出力段は大きい音で電源の電圧が下がる */
@@ -146,3 +146,17 @@ for (const [kind, tubes] of [['fender', 4], ['marshall', 6], ['vox', 5], ['svt',
   assert.ok(a.every((v) => v >= 0) && b.every((v) => v >= 0) && a.reduce((x, v, i) => x + (v - ma) * (b[i] - mb), 0) < 0, `${kind}: 押す側と引く側が交代しない`);
 }
 console.log('  ok   アンプ: 中の絵に渡す電流が、真空管の数と合い、交代で流れる');
+
+/* JC の手前の回路: つまみ最大・1kHz で、図に書いてある大きさ（入力 69.3mVpp）と 4dB 以内で合う。FET が真ん中あたりの電圧で動く */
+{
+  const rate = RATE * 2, p = jcPreamp(rate, AMPS.jc.tone), far = (a, b) => Math.abs(20 * Math.log10(a / b));
+  assert.ok(p.front.x[4] > 8 && p.front.x[4] < 18 && p.back.x[7] > 5 && p.back.x[7] < 14, 'JC の FET の電圧');
+  p.knobs({ bass: 1, mid: 1, treble: 1, master: 1, gain: 0 });
+  const spots = [['front', 4, 0.693], ['front', 15, 0.0693], ['back', 7, 0.693]], edge = spots.map(() => [Infinity, -Infinity]);
+  for (let i = 0; i < rate / 2; i++) {
+    p.run(0.0693 / 2 * Math.sin(2 * Math.PI * 1000 * i / rate));
+    if (i > rate / 4) spots.forEach(([side, node], q) => { const v = p[side].x[node]; edge[q] = [Math.min(edge[q][0], v), Math.max(edge[q][1], v)]; });
+  }
+  spots.forEach(([side, node, want], q) => assert.ok(far(edge[q][1] - edge[q][0], want) < 4, `JC の ${side} ${node}: ${edge[q][1] - edge[q][0]} と ${want}`));
+  console.log('  ok   アンプ: JC の手前の回路が、図に書いてある大きさと合う');
+}

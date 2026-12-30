@@ -147,20 +147,21 @@ export function createAmpView() {
 
   /* ----- トランジスタのアンプ（JC） ----- */
   function solid() {
-    const nodes = [], wires = [], y = 74, chips = [['入力', 1], ['歪み', 2], ['トーン', 4]], x = [70, 140, 270];
+    const nodes = [], wires = [], y = 74, chips = [['入力', 1], ['歪み', 2], ['増幅', 4]], x = [70, 140, 270];
     let from = 14;
     const lamp = (ch, node, tube = false) => { parts.push({ ch, tube, show(level) { node.setAttribute('opacity', Math.min(1, level).toFixed(3)); } }); return node; };
     chips.forEach(([label, ch], i) => {
-      wires.push(...wire(i === 2 ? 2 : ch - 1, `M${from} ${y + 12}H${x[i]}`, 0, { tube: false }));
-      // 足が1列に並んだオペアンプ
-      nodes.push(svg('path', { d: Array.from({ length: 8 }, (_, n) => `M${x[i] - 17.5 + n * 5} ${y}v14`).join(''), stroke: '#b9bcc4', 'stroke-width': 1.6 }), svg('rect', { x: x[i] - 22, y: y - 26, width: 44, height: 27, rx: 2, fill: '#26262b', stroke: '#4b4b54' }), lamp(ch, svg('rect', { x: x[i] - 22, y: y - 26, width: 44, height: 27, rx: 2, fill: HALVES[0], opacity: 0, class: 'isim-ampview__lamp' })), ...scope(x[i] - 25, 96, 50, 24, ch, 0, true), text(x[i], 133, label));
+      wires.push(...wire(i ? 1 : 0, `M${from} ${y + 12}H${x[i]}`, 0, { tube: i > 0 })); // 元の音は、歪みを通らない道でも後の段へ行く
+      // FET（足が3本の小さい部品）
+      const body = `M${x[i] - 13} ${y}V${y - 22}q0 -5 5 -5h16q5 0 5 5V${y}Z`;
+      nodes.push(svg('path', { d: `M${x[i] - 8} ${y}v13M${x[i]} ${y}v13M${x[i] + 8} ${y}v13`, stroke: '#b9bcc4', 'stroke-width': 1.8 }), svg('path', { d: body, fill: '#26262b', stroke: '#4b4b54' }), lamp(ch, svg('path', { d: body, fill: HALVES[0], opacity: 0, class: 'isim-ampview__lamp' }), true), ...scope(x[i] - 25, 96, 50, 24, ch, 0), text(x[i], 133, label));
       from = x[i];
     });
     // 歪みのダイオード（向かい合わせの2本）
     nodes.push(...[0, 1].flatMap((n) => { const dx = 197 + n * 18; return [svg('path', { d: `M${dx} 42V86`, stroke: '#b9bcc4', 'stroke-width': 1.6 }), svg('rect', { x: dx - 4, y: 52, width: 8, height: 20, rx: 3, fill: '#d9803a' }), svg('rect', { x: dx - 4, y: n ? 66 : 54, width: 8, height: 3, fill: '#1b1b1f' }), lamp(3, svg('rect', { x: dx - 5, y: 51, width: 10, height: 22, rx: 4, fill: '#ffb52e', opacity: 0, class: 'isim-ampview__lamp' }))]; }), ...scope(181, 96, 50, 24, 3, 0, true), text(206, 133, 'ダイオード'));
     [0, 1].forEach((side) => {
       const cx = 70 + side * 100, ch = 5 + side;
-      wires.push(...wire(4, `M270 ${y + 12}H${W - 10 - side * 4}V${146 + side * 5}H${cx}V178`, side, { tube: false }), ...wire(ch, `M${cx} 246V${262 + side * 5}H258`, side, { oneway: true }));
+      wires.push(...wire(4, `M270 ${y + 12}H${W - 10 - side * 4}V${146 + side * 5}H${cx}V178`, side), ...wire(ch, `M${cx} 246V${262 + side * 5}H258`, side, { oneway: true }));
       nodes.push(svg('path', { d: `M${cx - 9} 240v14M${cx} 240v14M${cx + 9} 240v14`, stroke: '#b9bcc4', 'stroke-width': 2.4 }), svg('rect', { x: cx - 24, y: 178, width: 48, height: 64, rx: 3, fill: '#26262b', stroke: '#4b4b54' }), svg('circle', { cx, cy: 192, r: 5, fill: '#1d2422', stroke: '#83868f' }), lamp(ch, svg('rect', { x: cx - 24, y: 178, width: 48, height: 64, rx: 3, fill: HALVES[side], opacity: 0, class: 'isim-ampview__lamp' }), true), ...scope(cx - 27, 280, 54, 24, ch, side), text(cx, 318, 'トランジスタ'));
     });
     nodes.push(...speaker(7, 284, 236, 34), ...scope(257, 280, 54, 24, 7, 0, true), text(284, 318, 'スピーカー'));
