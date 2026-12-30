@@ -134,11 +134,11 @@ export function guardChoices(FaceParts, pre, shape) {
 
 // バースト（グラデーション）の色見本。番号は FaceParts.INSTRUMENT_COLORS の保存値と同じ
 export const INSTRUMENT_BURST_SWATCHES = {
-  11: 'radial-gradient(circle, #eaa61c 0% 22%, #cc6a10 40%, #98220f 56%, #5a130b 68%, #200b08 84%, #130b09 100%)', // サンバースト
-  36: 'radial-gradient(circle, #f2b222 0% 22%, #c98210 40%, #78340c 56%, #47190c 68%, #23100b 84%, #160d0c 100%)', // 2トーンサンバースト
+  11: 'radial-gradient(circle, #fd941a 0% 22%, #f57c0b 39%, #e75f0b 51%, #d14007 60%, #ac2007 67%, #710808 74%, #350202 80%, #0e0403 88%, #0b0605 100%)', // サンバースト
+  36: 'radial-gradient(circle, #f99f23 0% 26%, #ea8c16 48%, #d37317 59%, #a85312 68%, #6a2708 75%, #391005 82%, #130705 89%, #0d0706 100%)', // 2トーンサンバースト
   37: 'radial-gradient(circle, #f0b256 0% 30%, #de8c48 62%, #c06c48 100%)', // フェイデッドバースト
   12: 'radial-gradient(circle, #b3182a 0% 32%, #7a0d18 68%, #34070d 100%)', // 深紅
-  15: 'radial-gradient(circle, #f5c531 0% 22%, #ec7c14 40%, #d23716 56%, #a81a13 68%, #78100f 84%, #5c090b 100%)', // 赤のバースト
+  15: 'radial-gradient(circle, #ffc43e 0% 38%, #ffa835 56%, #f7702d 69%, #de4327 79%, #c2271b 86%, #aa1515 93%, #a81515 100%)', // 赤のバースト
   39: 'radial-gradient(circle, #ffdcaa 0% 18%, #ff7f45 50%, #f4482a 70%, #c3141a 100%)', // ファイヤーグロー
   40: 'radial-gradient(circle, #2f92dc 0% 18%, #1a6fc4 34%, #12458f 52%, #0e2350 68%, #0a0f1e 84%, #07090f 100%)', // ブルーバースト
   41: 'radial-gradient(circle, #2c4ad6 0% 24%, #2236b4 40%, #16247a 58%, #0b1130 80%, #05060d 100%)', // コバルトバースト

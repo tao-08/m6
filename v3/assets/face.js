@@ -315,8 +315,8 @@ function viewChanged() {
   if (stage && !stage.running) stage.render();
 }
 function bindView(box) {
-  // ページがスクロールする大きさのときは、縦の指はスクロールに残す
-  box.style.touchAction = pageScrolls() ? 'pan-y' : 'none';
+  // 部屋の上の指は縦も横もカメラを回す。ページのスクロールは部屋の外で行う
+  box.style.touchAction = 'none';
   if (controlled) return;
   controlled = true;
   world.orbitControls(box, () => (screen === 'room' && !camera?.open ? roomView : null), viewChanged, () => !pageScrolls());
