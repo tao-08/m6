@@ -136,7 +136,7 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) { // メ
   const bodies = (create, o) => [...new Set(create({ ...FaceParts.normalize(o), real: true }, 1).geometry.userData.finishes.filter((f) => f.startsWith('body')).map((f) => Number(f.split('-')[7] || 1)))].sort();
   for (const [create, o, want] of [
     [createGuitar, { gtShape: 0 }, [1]], [createGuitar, { gtShape: 0, gtBodyFinish: 2 }, [6]], [createBass, { baShape: 1, baBodyFinish: 3, baAge: 2, baMetallic: 1 }, [7]],
-    [createGuitar, { gtShape: 20 }, [6]], [createGuitar, { gtShape: 20, gtBodyFinish: 1 }, [1]], [createGuitar, { gtShape: 2, gtBodyFinish: 3, gtNeckFinish: 1 }, [1, 7]],
+    [createGuitar, { gtShape: 20 }, [6]], [createGuitar, { gtShape: 20, gtBodyFinish: 1 }, [1]], [createGuitar, { gtShape: 24 }, [6]], [createGuitar, { gtShape: 2, gtBodyFinish: 3, gtNeckFinish: 1 }, [1, 7]],
   ]) assert.deepEqual(bodies(create, o), want, `胴の艶 ${JSON.stringify(o)}`);
   count++;
   console.log('  ok   胴の艶は、選んだ塗装と形で変わる');

@@ -71,7 +71,7 @@ export const NECK_KINDS = { '#85381a': MAHOGANY_KIND, '#6b4a30': WALNUT_KIND, '#
  * ネックの塗装。1 グロス（厚いラッカーやポリ）, 2 サテン（つや消しのポリ）, 3 オイル（オイルとワックス、または無塗装）
  * 形ごとの標準は、メーカーや販売店の仕様表に合わせる。ここに無い形はグロス
  */
-const SATIN_NECKS = { gt: [10, 11, 13, 15, 20], ba: [6, 7, 11] }; // ドレッドノート、レブスター、ディンキー、パシフィカ、HLX-500 / TRBX、BB
+const SATIN_NECKS = { gt: [10, 11, 13, 15, 20, 24], ba: [6, 7, 11] }; // ドレッドノート、レブスター、ディンキー、パシフィカ、HLX-500、テネシーローズ / TRBX、BB
 const ROSE_NECK = 5; // gtWood・baWood の番号。ローズウッドのネックは塗らないことが多い
 export function neckFinishOf(p, pre) {
   return p[`${pre}NeckFinish`] || (p[`${pre}Wood`] === ROSE_NECK ? 3 : SATIN_NECKS[pre].includes(p[`${pre}Shape`]) ? 2 : 1);
@@ -85,7 +85,7 @@ export function boardSheenOf(p, pre) {
   if (kind === EBONY_KIND) return painted ? neckFinishOf(p, pre) : SHEEN_EBONY;
   return painted || kind === NECK_KIND || kind === ROAST_KIND ? neckFinishOf(p, pre) : SHEEN_ROSE;
 }
-const SATIN_BODIES = [20]; // gtShape。HLX-500。ほかの形はグロス
+const SATIN_BODIES = [20, 24]; // gtShape。HLX-500 と、テネシーローズ（チバユウスケモデルは半つやの黒）。ほかの形はグロス
 /** 胴の艶の番号。グロスは 1 */
 export function bodySheenOf(p, pre) {
   return [0, 1, 6, 7][p[`${pre}BodyFinish`] || (pre === 'gt' && SATIN_BODIES.includes(p.gtShape) ? 2 : 1)];
