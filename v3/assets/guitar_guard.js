@@ -1,7 +1,7 @@
 /* 楽器の3D: ピックガード。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
 import { box, PI, darker, lerp, V, FaceParts } from './face_shapes.js';
-import { rayHit, toEdge, edge, inside, underLine } from './guitar_geometry.js';
+import { rayHit, toEdge, edge, inside, underLine, roundPlate, circle } from './guitar_geometry.js';
 import { PEARL } from './guitar_paint.js';
 import { domeScrew } from './guitar_screws.js';
 import { curveShape } from './guitar_shapes.js';
@@ -137,5 +137,42 @@ export function raisedGuard(b, { guardTier, scale, screws: spots }, { from, area
     lathe([[0.0021, 0.0018], [0.0021, TIER_GAP]], x, y, from, metal);
     if (!screws) continue;
     domeScrew(b, x, y, under + thick, 0.0037, metal, 0.5, detail);
+  }
+}
+/** 指を掛ける棒。black = 黒い樹脂で、ネジは2本。無ければ木で、ネジは1本。上が丸く、両端は斜めに落ちる。ネジは沈めて留める。[x, y] は左上（下向きが正）、z = 載る面 */
+export function fingerRest(b, x, y, w, h, z, metal, black = false) {
+  const [cx, cy, high, rows, cols] = [x + w / 2, -(y + h / 2), 0.0092, 16, 14];
+  const top = (u, v) => { // u, v = -1〜1。断面はかまぼこ形、両端は丸く落ちる
+    const side = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), 3.2)), 0.42);
+    const end = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(v), 14)), 0.5);
+    return high * (0.34 + 0.66 * side) * (0.4 + 0.6 * end);
+  };
+  const point = (u, v) => [cx + u * w / 2, cy + v * h / 2, z + top(u, v)];
+  const tones = black ? ['#17171a'] : ['#c08a45', '#b98040', '#c69250', '#b27a3b', '#bf8844', '#ab7237'];
+  const skin = { finish: black ? 'plastic' : 'wood' };
+  // 木目の筋は、棒の長さの向きに色の違う細い帯で作る
+  for (let i = 0; i < cols; i++) {
+    const [list, index] = [[], []];
+    for (let j = 0; j <= rows; j++) for (const k of [i, i + 1]) {
+      const v = -1 + 2 * j / rows;
+      const wave = k > 0 && k < cols ? Math.sin(v * 2.6 + k * 0.9) * 0.025 : 0;
+      list.push(...point(-1 + 2 * k / cols + wave, v));
+    }
+    for (let j = 0; j < rows; j++) index.push(j * 2, j * 2 + 1, j * 2 + 2, j * 2 + 1, j * 2 + 3, j * 2 + 2);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
+    const e = 1e-3; // 帯の境目で折れて見えないよう、法線は曲面から求める
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: list.length / 3 }, (_, n) => {
+      const [u, v] = [(list[n * 3] - cx) * 2 / w, (list[n * 3 + 1] - cy) * 2 / h].map((q) => Math.max(-0.985, Math.min(0.985, q)));
+      return new THREE.Vector3(-(top(u + e, v) - top(u - e, v)) / (e * w), -(top(u, v + e) - top(u, v - e)) / (e * h), 1).normalize().toArray();
+    }).flat(), 3));
+    g.setIndex(index);
+    b.add(g, tones[(i * 5 + (i >> 2)) % tones.length], skin);
+  }
+  const skirt = roundPlate(w, h, 0.0006, high * 0.14, cx, cy, z); // 縁の立つ面
+  b.add(skirt, tones[3 % tones.length], skin);
+  for (const at of black ? [-0.26, 0.26] : [0]) {
+    b.add(circle(0.0031, cx, cy + at * h, z + high + 0.0001, 20), black ? '#050506' : '#4b2f18');
+    domeScrew(b, cx, cy + at * h, z + high, 0.0026, metal, 0.5 + at * 3, 3);
   }
 }

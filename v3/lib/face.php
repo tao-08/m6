@@ -44,6 +44,7 @@ const FACE_GUARD_LARGE = 2;
 const FACE_NATURAL_GRAIN = 2; // gtGrain・baGrain の「ナチュラル」
 const FACE_PICKUP_GT = [0, 1, 2, 3, 6, 7, 8, 9, 11, 13, 14, 15]; // ピックアップを選べる gtShape。assets/face_parts.js の PICKUP_SHAPES と同じ
 const FACE_PICKUP_BA = [0, 1, 2, 6, 7, 8, 9, 10, 11]; // ピックアップを選べる baShape。face_parts.js の PICKUP_SHAPES_BA と同じ
+const FACE_FENCE_BA = [0, 1, 8, 9]; // ピックアップフェンスを付けられるベースの形（JS の FENCE_SHAPES と同じ）
 const FACE_PICKUP_RING_GT = [2, 5, 6, 7, 8, 9, 11, 12, 13, 15]; // 土台が元からある gtShape。face_parts.js の PICKUP_RING_SHAPES と同じ
 const FACE_FIXED_RING_GT = [5, 12]; // 枠を外せない gtShape（gtPuRing の「なし」= 7 を持てない）。face_parts.js の FIXED_RING_SHAPES と同じ
 const FACE_PICKUP_RING_TYPES = [3, 4, 5]; // 土台が付くピックアップ。face_parts.js の PICKUP_RING_TYPES と同じ
@@ -74,7 +75,7 @@ const FACE_FIELDS = [
     'gtNeck' => [0, 8, 0], 'gtHead' => [0, 10, 0], 'gtWood' => [0, 11, 0], 'gtGrain' => [0, 13, 0], 'gtNeckGrain' => [0, 3, 2], 'gtBoardGrain' => [0, 3, 2], 'gtGrainDepth' => [0, 2, 1], 'gtGrainBody' => [0, 1, 1], 'gtGrainHead' => [0, 1, 0], 'gtMetallic' => [0, 1, 0], 'gtAge' => [0, 5, 0], 'gtArm' => [0, 20, 0],
     'gtLine' => [0, 1, 0], 'gtMetal' => [0, 3, 0], 'gtTail' => [0, 4, 0], 'gtBind' => [0, 49, 0], 'gtBindBody' => [0, 1, 1], 'gtBindHead' => [0, 1, 0], 'gtInlay' => [0, 7, 1], 'gtInlayColor' => [0, 5, 0], 'gtFHole' => [0, 1, 0], 'gtLid' => [0, 1, 0], 'gtPuF' => [0, 6, 0], 'gtPuC' => [0, 6, 0], 'gtPuR' => [0, 6, 0], 'gtPuColor' => [0, 6, 0], 'gtPuRing' => [0, 7, 0], 'baShape' => [0, 13, 0], 'baColor' => [0, 42, 4],
     'baGuard' => [0, 5, 2], 'baGuardColor' => [0, 20, 1], 'baNeck' => [0, 8, 1], 'baHead' => [0, 10, 0], 'baWood' => [0, 11, 0],
-    'baGrain' => [0, 13, 0], 'baNeckGrain' => [0, 3, 2], 'baBoardGrain' => [0, 3, 2], 'baGrainDepth' => [0, 2, 1], 'baGrainBody' => [0, 1, 1], 'baGrainHead' => [0, 1, 0], 'baMetallic' => [0, 1, 0], 'baAge' => [0, 5, 0], 'baLine' => [0, 1, 0], 'baMetal' => [0, 3, 0], 'baBind' => [0, 49, 0], 'baBindBody' => [0, 1, 1], 'baBindHead' => [0, 1, 0], 'baInlay' => [0, 7, 1], 'baInlayColor' => [0, 5, 0], 'baFHole' => [0, 1, 0], 'baPuF' => [0, 6, 0], 'baPuR' => [0, 6, 0], 'baPuColor' => [0, 5, 0], 'kbShape' => [0, 2, 0],
+    'baGrain' => [0, 13, 0], 'baNeckGrain' => [0, 3, 2], 'baBoardGrain' => [0, 3, 2], 'baGrainDepth' => [0, 2, 1], 'baGrainBody' => [0, 1, 1], 'baGrainHead' => [0, 1, 0], 'baMetallic' => [0, 1, 0], 'baAge' => [0, 5, 0], 'baLine' => [0, 1, 0], 'baMetal' => [0, 3, 0], 'baBind' => [0, 49, 0], 'baBindBody' => [0, 1, 1], 'baBindHead' => [0, 1, 0], 'baInlay' => [0, 7, 1], 'baInlayColor' => [0, 5, 0], 'baFHole' => [0, 1, 0], 'baPuF' => [0, 6, 0], 'baPuR' => [0, 6, 0], 'baPuColor' => [0, 5, 0], 'baFence' => [0, 1, 0], 'baWrap' => [0, 1, 0], 'baRest' => [0, 1, 0], 'kbShape' => [0, 2, 0],
     'kbColor' => [0, 11, 0], 'kbPanel' => [0, 11, 0], 'kbStand' => [0, 2, 0],
 ];
 
@@ -184,6 +185,12 @@ function face_parts_clean(mixed $in, bool $stored = false): ?array
     }
     if ($out['baPuF'] === 0 && $out['baPuR'] === 0) {
         $out['baPuColor'] = 0;
+    }
+    if (!in_array($out['baShape'], FACE_FENCE_BA, true)) {
+        $out['baFence'] = 0;
+    }
+    if ($out['baShape'] === 0 && $out['baGuard'] === 4) { // ’51 は木のフィンガーレストが元から付く
+        $out['baRest'] = 0;
     }
     if ($out['gtShape'] === FACE_ACOUSTIC) {
         $out['gtArm'] = $out['gtLine'] = 0;
