@@ -8,6 +8,7 @@ import { HEEL_SIDES, HEAD_BACK, SPRINGS, BOLT_ON, BACK_LAYER } from './guitar_ru
 import { curveShape } from './guitar_shapes.js';
 import { springBay, drawSprings } from './guitar_springs.js';
 import { strapButton } from './guitar_strap.js';
+import { fastener } from './guitar_screws.js';
 
 /**
  * 箱物の深いヒール。胴の上の縁から先の丸い舌の形で立ち、ネックの裏へ反り上がってつながる。裏には同じ形のふたを貼る
@@ -84,12 +85,13 @@ export function backDetails(b, { skin, pre, shapeIndex, poly, body, rim, front, 
     if (bay) cover(bay.frame, [bay.outline]);
     if (bay) drawSprings(b, bay, { height, paint, skin, detail, lid, metal });
   }
+  b.part('neck');
   const flatBack = z0 - (contour || bay ? BACK_LAYER : 0);
   if (bolted && body.curves?.heelCaps) { // 板の無い4本ネジ。黒い座金を胴に沈める
     for (const spot of body.curves.heelCaps) {
       const [cx, cy] = [spot[0] * body.curves.scale / 1000, -spot[1] * body.curves.scale / 1000];
       b.add(new THREE.CylinderGeometry(0.0068, 0.0072, 0.001, 20).rotateX(PI / 2).translate(cx, cy, flatBack - 0.0004), metal, { finish: 'metal' });
-      b.add(new THREE.CylinderGeometry(0.0038, 0.0042, 0.001, 16).rotateX(PI / 2).translate(cx, cy, flatBack - 0.0012), darker(metal, 0.1), { finish: 'metal' });
+      b.add(new THREE.CylinderGeometry(0.0038, 0.0042, 0.001, 16).rotateX(PI / 2).translate(cx, cy, flatBack - 0.0012), fastener(b, darker(metal, 0.1)), { finish: 'metal' });
       for (const [w, h] of [[0.0048, 0.001], [0.001, 0.0048]]) b.add(box(w, h, 0.0004, V(cx, cy, flatBack - 0.0018)), '#0c0c0e');
     }
   } else if (bolted) { // 4本ネジのプレート
@@ -103,8 +105,8 @@ export function backDetails(b, { skin, pre, shapeIndex, poly, body, rim, front, 
     for (const sx of [-1, 1]) for (const sy of body.curves?.boltRows === 3 ? [-1, 0, 1] : [-1, 1]) {
       const sxp = sx * pw * 0.37;
       const syp = y + sy * ph * 0.4;
-      b.add(new THREE.CylinderGeometry(0.0046, 0.0052, 0.0018, 12).rotateX(PI / 2).translate(sxp, syp, flatBack - 0.0028), metal);
-      for (const [w, h] of [[0.0055, 0.0011], [0.0011, 0.0055]]) b.add(box(w, h, 0.0005, V(sxp, syp, flatBack - 0.0039)), darker(metal, 0.5));
+      b.add(new THREE.CylinderGeometry(0.0046, 0.0052, 0.0018, 12).rotateX(PI / 2).translate(sxp, syp, flatBack - 0.0028), fastener(b, metal));
+      for (const [w, h] of [[0.0055, 0.0011], [0.0011, 0.0055]]) b.add(box(w, h, 0.0005, V(sxp, syp, flatBack - 0.0039)), darker(fastener(b, metal), 0.5));
     }
   }
 }
@@ -113,7 +115,7 @@ export function lesPaulBack(b, { poly, body, rim, neckHalf, metal, pin }) {
   const u = body.curves.scale / 1000;
   const cover = '#2a1712';
   const z = -rim;
-  const screw = (x, y) => b.add(new THREE.CylinderGeometry(0.0032, 0.0032, 0.0012, 10).rotateX(PI / 2).translate(x, y, z - 0.0021), metal);
+  const screw = (x, y) => b.add(new THREE.CylinderGeometry(0.0032, 0.0032, 0.0012, 10).rotateX(PI / 2).translate(x, y, z - 0.0021), fastener(b, metal));
   const { at: [tx, ty], plate: tr } = body.curves.toggle;
   b.add(new THREE.CylinderGeometry(tr * u * 1.25, tr * u * 1.25, 0.0016, 28).rotateX(PI / 2).translate(tx * u, -ty * u, z - 0.0008), cover, { finish: 'plastic' });
   for (const a of [PI / 2, PI * 7 / 6, PI * 11 / 6]) screw(tx * u + Math.cos(a) * tr * u, -ty * u + Math.sin(a) * tr * u);
@@ -141,7 +143,7 @@ export function prsBack(b, { body, rim, metal, trem, holes, detail }) {
     if (slot) shape.holes.push(slot);
     b.add(new THREE.ExtrudeGeometry(shape, { depth: deep - 0.001, bevelEnabled: true, bevelSize: 0.001, bevelOffset: -0.001, bevelThickness: 0.001, bevelSegments: detail > 1 ? 2 : 1, curveSegments: detail > 1 ? 6 : 2 }).translate(0, 0, z - deep + 0.001), '#141416', { finish: 'plastic' });
     for (const [x, y] of screws) {
-      b.add(new THREE.CylinderGeometry(0.003, 0.003, 0.0012, 10).rotateX(PI / 2).translate(x * u, -y * u, z - deep - 0.0004), metal);
+      b.add(new THREE.CylinderGeometry(0.003, 0.003, 0.0012, 10).rotateX(PI / 2).translate(x * u, -y * u, z - deep - 0.0004), fastener(b, metal));
       if (detail > 1) for (const turn of [0.5, 0.5 + PI / 2]) b.add(new THREE.PlaneGeometry(0.0036, 0.0008).rotateX(PI).rotateZ(turn).translate(x * u, -y * u, z - deep - 0.0012), DARK);
     }
   };
@@ -166,16 +168,17 @@ export function prsBack(b, { body, rim, metal, trem, holes, detail }) {
 export function trbxBack(b, { body, rim, metal }) {
   const u = body.curves.scale / 1000;
   const lid = (d, deep) => b.add(new THREE.ExtrudeGeometry(curveShape(d, body.curves.scale), { depth: deep, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -rim - deep), '#1c1b1e', { finish: 'plastic' });
-  const screw = (x, y, r, deep) => b.add(new THREE.CylinderGeometry(r, r, 0.0012, 12).rotateX(PI / 2).translate(x * u, -y * u, -rim - deep), metal);
+  const screw = (x, y, r, deep) => b.add(new THREE.CylinderGeometry(r, r, 0.0012, 12).rotateX(PI / 2).translate(x * u, -y * u, -rim - deep), fastener(b, metal));
   lid('M 150 90 L 82 90 C 76 90 73 93 73 99 L 73 280 C 73 287 77 290 84 290 L 100 290 C 126 284 146 268 160 248 C 178 224 188 194 186 164 C 184 134 178 116 167 98 C 163 92 158 90 150 90 Z', 0.0014);
   for (const [x, y] of [[81, 98], [152, 98], [178, 160], [150, 250], [84, 281], [80, 190]]) screw(x, y, 0.0026, 0.0018);
   lid('M 86 -19 L 129 -19 C 132 -19 133 -18 133 -15 L 133 73 C 133 76 132 78 129 78 L 86 78 C 83 78 82 76 82 73 L 82 -15 C 82 -18 83 -19 86 -19 Z', 0.0014);
   b.add(box(18 * u, 5 * u, 0.0012, V(107.5 * u, 10 * u, -rim - 0.0018)), '#3a3a3f', { finish: 'plastic' }); // 電池のふたのつめ
+  b.part('neck');
   for (const [x, y] of [[23, -120], [-29, -125], [32, -50], [-30, -48]]) { // 輪の中へ沈んだ、十字のボルト
     const at = (g, z) => g.rotateX(PI / 2).translate(x * u, -y * u, -rim - z);
     b.add(at(new THREE.CylinderGeometry(0.0084, 0.0078, 0.0016, 24), 0.0008), metal);
     b.add(at(new THREE.CylinderGeometry(0.0056, 0.0056, 0.0006, 20), 0.0017), darker(metal, 0.45));
-    b.add(at(new THREE.CylinderGeometry(0.0046, 0.005, 0.0012, 18), 0.0022), metal);
+    b.add(at(new THREE.CylinderGeometry(0.0046, 0.005, 0.0012, 18), 0.0022), fastener(b, metal));
     for (const [w, h] of [[0.0055, 0.0011], [0.0011, 0.0055]]) b.add(box(w, h, 0.0004, V(x * u, -y * u, -rim - 0.0029)), darker(metal, 0.6));
   }
 }
@@ -183,7 +186,8 @@ export function revstarBack(b, { body, rim, metal, detail }) {
   const u = body.curves.scale / 1000;
   const lid = [[54, 130], [82, 80], [130, 48], [184, 38], [210, 78], [208, 150], [180, 212], [136, 236], [88, 222], [58, 180]].map(([x, y]) => [x * u, -y * u]);
   b.add(new THREE.ExtrudeGeometry(outline(lid, true), { depth: 0.0016, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -rim - 0.0016), '#1c1b1e', { finish: 'plastic' });
-  for (const [x, y] of [[132, 60], [196, 68], [196, 160], [138, 220], [72, 150]]) b.add(new THREE.CylinderGeometry(0.0032, 0.0032, 0.0012, 10).rotateX(PI / 2).translate(x * u, -y * u, -rim - 0.0021), metal);
+  for (const [x, y] of [[132, 60], [196, 68], [196, 160], [138, 220], [72, 150]]) b.add(new THREE.CylinderGeometry(0.0032, 0.0032, 0.0012, 10).rotateX(PI / 2).translate(x * u, -y * u, -rim - 0.0021), fastener(b, metal));
+  b.part('pin');
   strapButton(b, -138 * u, 236 * u, -rim, metal, detail > 1 && 'dish', detail);
 }
 /** エクスプローラーの裏: つまみの並びに沿った、両端の丸い細長いふた */
@@ -193,7 +197,7 @@ export function explorerBack(b, { body, rim, metal }) {
   const turn = Math.atan2(to[1] - from[1], to[0] - from[0]);
   const lid = new THREE.Shape().absarc(to[0], to[1], r, turn - PI / 2, turn + PI / 2).absarc(from[0], from[1], r, turn + PI / 2, turn + PI * 1.5);
   b.add(new THREE.ExtrudeGeometry(lid, { depth: 0.0016, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -rim - 0.0016), '#1c1b1e', { finish: 'plastic' });
-  for (const [x, y] of [from, to]) b.add(new THREE.CylinderGeometry(0.0032, 0.0032, 0.0012, 10).rotateX(PI / 2).translate(x, y, -rim - 0.0021), metal);
+  for (const [x, y] of [from, to]) b.add(new THREE.CylinderGeometry(0.0032, 0.0032, 0.0012, 10).rotateX(PI / 2).translate(x, y, -rim - 0.0021), fastener(b, metal));
 }
 /** 裏のふた。d = 正面から見た輪郭、holes = 弦を通す長い穴 */
 export function backLids(b, c, deep, metal) {
@@ -201,8 +205,8 @@ export function backLids(b, c, deep, metal) {
   for (const { d, color, screws, holes = [] } of c.lids) {
     b.add(new THREE.ExtrudeGeometry(curveShape(d, c.scale), { depth: 0.0016, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -deep - 0.0016), color === 'metal' ? metal : color, { finish: color === 'metal' ? 'metal' : 'plastic' });
     for (const [x, y] of screws) {
-      b.add(new THREE.CylinderGeometry(0.0026, 0.0029, 0.0009, 12).rotateX(PI / 2).translate(x * u, -y * u, -deep - 0.0019), darker(metal, 0.15));
-      for (const turn of [0.5, 0.5 + PI / 2]) b.add(box(0.0036, 0.0007, 0.0004, V()).rotateZ(turn).translate(x * u, -y * u, -deep - 0.0024), darker(metal, 0.6));
+      b.add(new THREE.CylinderGeometry(0.0026, 0.0029, 0.0009, 12).rotateX(PI / 2).translate(x * u, -y * u, -deep - 0.0019), fastener(b, darker(metal, 0.15)));
+      for (const turn of [0.5, 0.5 + PI / 2]) b.add(box(0.0036, 0.0007, 0.0004, V()).rotateZ(turn).translate(x * u, -y * u, -deep - 0.0024), darker(fastener(b, metal), 0.6));
     }
     for (const [x, y] of holes) b.add(roundPlate(5.4 * u, 9 * u, 2.6 * u, 0.0003, x * u, -y * u, -deep - 0.0018), DARK, { finish: 'matte' });
   }

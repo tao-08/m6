@@ -28,7 +28,7 @@ function instrument_favorite_clean(mixed $kind, mixed $in, bool $stored = false)
         return null;
     }
     $out = array_filter($parts, static fn(string $k): bool => str_starts_with($k, $kind), ARRAY_FILTER_USE_KEY);
-    foreach (['NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Lid'] as $name) { // 標準は足さない（前に保存した文字列と同じ形のまま）
+    foreach (['NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Lid', 'Peg', 'PegButton', 'PegColor', 'Knob', 'KnobColor', 'Tip', 'ScrewColor'] as $name) { // 標準は足さない（前に保存した文字列と同じ形のまま）
         $key = $kind . $name;
         if (isset($out[$key]) && $out[$key] === FACE_FIELDS[$key][2]) {
             unset($out[$key]);

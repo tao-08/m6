@@ -1,5 +1,6 @@
 /* 楽器の3D: ネジと、金具を描く道具。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
+import { METALS } from './guitar_paint.js';
 import { darker, box, V, cylinder, PI } from './face_shapes.js';
 import { roundPlate, circle, flatMesh } from './guitar_geometry.js';
 
@@ -43,13 +44,34 @@ export function headStud(t, x, y, z, r, turn) {
   }
   t.add(new THREE.PlaneGeometry(0.0015, r * 1.9).rotateZ(turn).translate(x, y, z + 0.0019), t.dim(0.45));
 }
+/*
+ * ----- 部品を留めるネジの色 -----
+ * ScrewColor は、部品ごとの色（0 パーツと同じ, 1 銀, 2 金, 3 黒）を4進数の1桁ずつにまとめた番号。桁の順は SCREW_PARTS
+ */
+export const SCREW_PARTS = ['neck', 'peg', 'pickup', 'guard', 'bridge', 'pin'];
+const HELD = { lid: 'guard', jack: 'guard', switch: 'guard' }; // ピックガードと同じ工程で留める部品
+export const screwColorOf = (value, part) => (value >> (SCREW_PARTS.indexOf(part) * 2)) & 3;
+export const withScrewColor = (value, part, color) => { const at = SCREW_PARTS.indexOf(part) * 2; return (value & ~(3 << at)) | (color << at); };
+/** builder に選んだ色を持たせる。used には、ネジを描いた部品の名前が入る */
+export function paintScrews(b, value) {
+  b.screws = { hex: Object.fromEntries(SCREW_PARTS.map((part) => [part, [null, ...METALS][screwColorOf(value, part)]])), used: new Set() };
+}
+/** 今の部品を留めるネジの色。選んでいなければ hex のまま */
+export function fastener(b, hex) {
+  if (!b.screws) return hex;
+  const now = b.partNow();
+  const part = HELD[now] || now;
+  b.screws.used.add(part);
+  return b.screws.hex[part] || hex;
+}
 /** すり割りのネジの頭（ポールピースと枠のネジ） */
 export function slotScrew(b, x, y, z, r, hex, turn = 0.6, seg = 8) {
   b.add(circle(r, x, y, z, seg), hex);
   b.add(new THREE.PlaneGeometry(r * 1.5, r * 0.24).rotateZ(turn).translate(x, y, z + 0.0004), darker(hex, 0.25), { finish: 'metal' }); // 溝は控えめに
 }
 /** 丸く盛り上がった頭に、プラスの溝のあるネジ。z = 頭の縁の高さ。面は胴の中へ隠れる裏を作らない */
-export function domeScrew(b, x, y, z, r, hex, turn, detail) {
+export function domeScrew(b, x, y, z, r, own, turn, detail, holds = true) { // holds = false は、部品を留めていないネジ
+  const hex = holds ? fastener(b, own) : own;
   const round = detail > 2 ? 10 : 8;
   const line = (detail > 2 ? [[1, -0.12], [0.93, 0.08], [0.6, 0.25], [0, 0.32]] : [[1, 0], [0.62, 0.24], [0, 0.32]]).map(([a, h]) => new THREE.Vector2(a * r, h * r));
   b.add(new THREE.LatheGeometry(line, round).rotateX(PI / 2).translate(x, y, z), hex, { finish: 'metal' });
