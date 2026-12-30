@@ -6,7 +6,7 @@
  *  スタジオの壁・床・機材の色は STUDIO_LOOKS。部屋ごとに順番に使う。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
-import { builder, meshOf, box, V, cylinder, PI, sphere, rod, tube, lathe, slab, outline, darker, FaceParts } from './face_shapes.js';
+import { builder, meshOf, box, V, cylinder, PI, sphere, rod, limb, tube, lathe, slab, outline, darker, FaceParts } from './face_shapes.js';
 
 const CHROME = '#c9d0da';
 const STEEL = '#8d95a2';
@@ -76,17 +76,17 @@ function cymbal(b, r, x, y, z, rx = 0, rz = 0, flip = 1) {
   b.add(cylinder(0.009, 0.009, 0.045, V(0, r * 0.16 + 0.03, 0), 6), CHROME, { matrix });
 }
 /** 三脚の付いた棒。足元 (x, z) から高さ top まで */
-function tripod(b, x, z, top, spread = 0.17, turn = 0, color = CHROME) {
-  b.add(rod(V(x, 0.05, z), V(x, top * 0.55, z), 0.014, 8), color);
-  b.add(rod(V(x, top * 0.5, z), V(x, top, z), 0.009, 8), color);
+function tripod(b, x, z, top, spread = 0.17, turn = 0) {
+  b.add(rod(V(x, 0.05, z), V(x, top * 0.55, z), 0.014, 8), CHROME);
+  b.add(rod(V(x, top * 0.5, z), V(x, top, z), 0.009, 8), CHROME);
   b.add(cylinder(0.022, 0.022, 0.04, V(x, top * 0.55, z), 8), STEEL);
-  b.add(sphere(V(x + 0.028, top * 0.55, z), 0.014, 0.009, 0.009, 6, 4), color);
+  b.add(sphere(V(x + 0.028, top * 0.55, z), 0.014, 0.009, 0.009, 6, 4), CHROME);
   const hub = Math.min(0.24, top * 0.4);
   b.add(cylinder(0.021, 0.021, 0.035, V(x, hub, z), 8), STEEL);
   for (let i = 0; i < 3; i++) {
     const a = turn + i * PI * 2 / 3;
     const foot = V(x + Math.cos(a) * spread, 0.016, z + Math.sin(a) * spread);
-    b.add(rod(V(x, hub, z), foot, 0.009, 6), color);
+    b.add(rod(V(x, hub, z), foot, 0.009, 6), CHROME);
     b.add(rod(V(x, 0.07, z), V(x + Math.cos(a) * spread * 0.55, hub * 0.48, z + Math.sin(a) * spread * 0.55), 0.006, 5), STEEL);
     b.add(sphere(foot, 0.019, 0.016, 0.019, 6, 4), RUBBER);
   }
@@ -145,12 +145,25 @@ export function createDrums(kit = STUDIO_LOOKS[1].kit) {
 }
 
 /* ----- マイクスタンド ----- */
+/** 床のすぐ上で3本に分かれる脚と、高さ top までの棒。脚はほぼ平ら */
+function micLegs(b, x, z, top, spread) {
+  b.add(lathe([[0.001, 0.088], [0.016, 0.088], [0.034, 0.046], [0.034, 0.028], [0.001, 0.028]], 12).translate(x, 0, z), RUBBER); // 脚の付け根
+  b.add(rod(V(x, 0.08, z), V(x, top * 0.66, z), 0.0125, 8), RUBBER);
+  b.add(rod(V(x, top * 0.62, z), V(x, top, z), 0.009, 8), STEEL);
+  b.add(cylinder(0.019, 0.019, 0.085, V(x, top * 0.64, z), 10), RUBBER); // 高さを決める握り
+  for (let i = 0; i < 3; i++) {
+    const a = PI / 2 + i * PI * 2 / 3;
+    const at = (d, y) => V(x + Math.cos(a) * d, y, z + Math.sin(a) * d);
+    b.add(rod(at(0.02, 0.046), at(spread, 0.019), 0.0095, 6), RUBBER);
+    b.add(limb(at(spread - 0.035, 0.0205), at(spread, 0.018), 0.0165, 0.0165, 6), '#3a3842');
+  }
+}
 /** まっすぐなスタンド。3脚で、原点は床。上の端は高さ 0.92 */
 export function createMicStand() {
   const b = builder();
-  tripod(b, 0, 0, 0.62, 0.22, PI / 2, RUBBER);
-  b.add(rod(V(0, 0.6, 0), V(0, 0.92, -0.05), 0.0095, 8), STEEL);
-  b.add(cylinder(0.02, 0.02, 0.05, V(0, 0.61, 0), 10), RUBBER);
+  micLegs(b, 0, 0, 0.8, 0.24);
+  b.add(rod(V(0, 0.79, 0), V(0, 0.92, -0.05), 0.009, 8), STEEL);
+  b.add(sphere(V(0, 0.795, 0), 0.02, 0.02, 0.02, 8, 6), RUBBER); // 角度を変える継ぎ目
   return meshOf(b);
 }
 /** 足元 base から立ち、上で tip（マイクの位置）へ腕を伸ばすスタンド */
@@ -158,7 +171,7 @@ export function createMicBoom(base, tip) {
   const b = builder();
   const joint = V(base.x, tip.y - 0.12, base.z);
   const end = V(tip.x, tip.y - 0.11, tip.z + 0.02);
-  tripod(b, base.x, base.z, joint.y, 0.2, PI / 2, RUBBER);
+  micLegs(b, base.x, base.z, joint.y, 0.22);
   b.add(rod(joint.clone().lerp(end, -0.25), end, 0.009, 8), STEEL);
   b.add(sphere(joint, 0.024, 0.024, 0.024, 8, 6), RUBBER);
   return meshOf(b);
