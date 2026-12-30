@@ -11,11 +11,13 @@ const { MM } = await import('../assets/guitar_rules.js');
 
 /** 実物が左右対称の範囲と、許す左右差（mm）。whole = 全体、lower = 胴の下から45% */
 const SYMMETRIC = {
-  gt: { 1: ['lower', 1.2], 2: ['lower', 1.2], 5: ['whole', 2.5], 6: ['lower', 1.4], 10: ['whole', 1.2], 12: ['lower', 1], 21: ['lower', 1.6], 22: ['lower', 1.6], 23: ['lower', 1.8], 24: ['lower', 1] },
+  gt: { 1: ['lower', 1.2], 2: ['lower', 1.2], 5: ['whole', 2.5], 6: ['lower', 1.4], 10: ['whole', 1.2], 12: ['lower', 1], 21: ['lower', 1.6], 22: ['lower', 1.6], 23: ['lower', 1], 24: ['lower', 1] },
   ba: {},
 };
+/** 下半分が x=0 でちょうど裏返しになる形。中心線を動かさずに見る */
+const CENTRED = { gt: [12, 23, 24], ba: [] };
 /** 水平・垂直の線がちょうどに引かれている形。わずかに傾いた所が1つでもあれば失敗 */
-const DRAWN = { gt: [0, 1, 3, 5, 6, 7, 8, 9, 10, 11, 17, 21, 22], ba: [1, 2, 7] };
+const DRAWN = { gt: [0, 1, 3, 5, 6, 7, 8, 9, 10, 11, 12, 17, 21, 22, 23, 24], ba: [1, 2, 7] };
 
 const partsOf = (pre, shape, more = {}) => FaceParts.normalize({ ...Object.fromEntries(Object.entries(FaceParts.SHAPE_DEFAULTS[pre][shape] || {}).map(([k, v]) => [pre + k, v])), [`${pre}Shape`]: shape, ...more });
 const bodyFor = (pre, shape, more) => bodyOf({ ...partsOf(pre, shape, more), real: true }, pre === 'ba');
@@ -26,13 +28,14 @@ function outlineOf(body) {
   return (shape.getSpacedPoints ? shape.getSpacedPoints(700).map((p) => [p.x, p.y]) : shape).map(([x, y]) => [x / MM, y / MM]);
 }
 /** 左右を裏返して重ねたときの差（mm）。中心線は最も合う所を取り、広いほうの5%は数えない（ジャックなどのため） */
-function lopsided(points, range) {
+function lopsided(points, range, fixed = false) {
   const ys = points.map(([, y]) => y);
   const [low, high] = [Math.min(...ys), Math.max(...ys)];
   const top = low + (high - low) * (range === 'whole' ? 0.88 : 0.45);
   const part = points.filter(([, y]) => y < top);
   let best = Infinity;
-  for (let centre = -4; centre <= 4; centre += 0.5) {
+  const shift = fixed ? 0 : 4; // 中心線が x=0 と決まっている形は、横のずれも見る
+  for (let centre = -shift; centre <= shift; centre += 0.5) {
     const gaps = part.map(([x, y]) => Math.min(...points.map(([a, b]) => Math.hypot(2 * centre - x - a, y - b)))).sort((a, b) => a - b);
     best = Math.min(best, gaps[Math.floor(gaps.length * 0.95)]);
   }
@@ -68,7 +71,7 @@ function tilted(path, scale) {
 
 for (const pre of ['gt', 'ba']) {
   for (const [shape, [range, limit]] of Object.entries(SYMMETRIC[pre])) {
-    const gap = lopsided(outlineOf(bodyFor(pre, Number(shape))), range);
+    const gap = lopsided(outlineOf(bodyFor(pre, Number(shape))), range, CENTRED[pre].includes(Number(shape)));
     assert.ok(gap <= limit, `${pre}${shape}: 左右の差が ${gap.toFixed(1)}mm（${limit}mm まで）`);
   }
   for (const shape of DRAWN[pre]) {
