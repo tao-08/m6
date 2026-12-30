@@ -49,7 +49,7 @@ def nx(name, side, lines, head=()):
 def sn(name, side, *tail):
     return [f'まもなく、{name}、{name}。', side, *tail]
 CLIPS = {
-  'next_shinjuku': nx('新宿', R, 'やまのて線、埼京線、湘南新宿ライン、中央総武線各駅停車、小田急線、京王線、地下鉄各線', ['この電車は、中央線快速、東京ゆきです。']),
+  'next_shinjuku': nx('新宿', R, 'やまのて線、埼京線、湘南新宿ライン、中央総武線各駅停車、小田急線、京王線、地下鉄各線', ['この電車は、中央線、快速、東京ゆきです。']),
   'soon_shinjuku': sn('新宿', R),
   'next_yotsuya': nx('四ツ谷', R, '中央総武線各駅停車、地下鉄丸ノ内線、南北線'),
   'soon_yotsuya': sn('四ツ谷', R),
