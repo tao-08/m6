@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 const PINBALL_MAX_SCORE = 2000000000;
 const PINBALL_BURST = 50000000;   // スーパージャックポットが重なったときの分
-const PINBALL_PER_SEC = 200000;   // 1 秒あたりの上限
+const PINBALL_PER_SEC = 1000000;   // 1 秒あたりの上限
 const PINBALL_MIN_SEC = 5;        // 3 球を落とすのに最低かかる時間
 const PINBALL_TOKENS = 3;         // 同時に開けるタブの数
 

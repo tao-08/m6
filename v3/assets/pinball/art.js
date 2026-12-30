@@ -4,12 +4,16 @@
  * ===================================================================== */
 import * as L from './layout.js';
 
-export const ICONS = ['🎪', '🎢', '🎠', '🎯', '👻', '🎡']; // game.js の MISSIONS と同じ順
-export const HUB = { x: L.MID, y: 606, r: 74 };            // 任務の丸い表示
+export const ICONS = ['🎪', '🎫', '🎢', '🌟', '🎠', '🔋', '🎯', '🚗', '👻', '🎆', '🌀', '🎡']; // game.js の MISSIONS と同じ順
+export const HUB = { x: L.MID, y: 606, r: 84 };            // 任務の丸い表示
 export const iconAt = (i) => {
-  const a = -Math.PI / 2 + (i * Math.PI) / 3;
-  return [HUB.x + Math.cos(a) * 52, HUB.y + Math.sin(a) * 52];
+  const a = -Math.PI / 2 + (i * Math.PI) / 6;
+  return [HUB.x + Math.cos(a) * 65, HUB.y + Math.sin(a) * 65];
 };
+// 的のそばの床の印（LUCK・提灯）と、花火タイムの丸
+export const LUCK_AT = [[164, 456], [178, 402], [290, 402], [304, 456]];
+export const LANTERN_AT = [[163, 83], [337, 83], [36, 648], [432, 638]];
+export const FRENZY_AT = [316, 684];
 const TAU = Math.PI * 2;
 const FONT = '900 {}px "Arial Black", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif';
 
@@ -90,8 +94,8 @@ export function floor() {
   for (let r = 40; r < 220; r += 26) ring(g, 232, 190, r, 2, 'rgba(180,250,255,.16)');
   g.restore();
   for (const b of L.BUMPERS) {
-    ring(g, b.x, b.y, b.r + 9, 5, '#ffd34d');
-    ring(g, b.x, b.y, b.r + 15, 2, '#ff4f8b');
+    ring(g, b.x, b.y, b.r * 1.36, b.r / 5, '#ffd34d');
+    ring(g, b.x, b.y, b.r * 1.6, 2, '#ff4f8b');
   }
   // 散らした星
   for (let i = 0; i < 90; i++) {
@@ -125,31 +129,48 @@ export function floor() {
   g.fill();
   ring(g, HUB.x, HUB.y, HUB.r + 6, 6, '#ffd34d');
   ring(g, HUB.x, HUB.y, HUB.r, 2, '#ff4f8b');
-  star(g, HUB.x, HUB.y, 24, '#ffd34d');
-  star(g, HUB.x, HUB.y, 16, '#e2325f');
+  star(g, HUB.x, HUB.y, 36, '#ffd34d');
+  star(g, HUB.x, HUB.y, 25, '#e2325f');
   ICONS.forEach((icon, i) => {
     const [x, y] = iconAt(i);
     g.fillStyle = '#2b1660';
     g.beginPath();
-    g.arc(x, y, 19, 0, TAU);
+    g.arc(x, y, 15.5, 0, TAU);
     g.fill();
-    label(g, icon, x, y + 1, 20, '#fff');
+    label(g, icon, x, y + 1, 18, '#fff');
   });
   for (const s of L.STARS) {
     ring(g, s.x, s.y, 17, 3, '#ffd34d');
     star(g, s.x, s.y, 13, '#6b56c9');
   }
   // 名前
-  label(g, 'MIDNIGHT', HUB.x, 712, 30, '#ffe27a', 0, '#8a1346');
-  label(g, 'PARK', HUB.x, 742, 34, '#7df3ff', 0, '#1c2f8a');
+  label(g, 'MIDNIGHT', HUB.x, 727, 22, '#ffe27a', 0, '#8a1346');
+  label(g, 'PARK', HUB.x, 752, 26, '#7df3ff', 0, '#1c2f8a');
   // 部品の名前
   label(g, 'SHOW', 62, 527, 15, '#ffd34d', -Math.PI / 2);
   label(g, '⚡POWER', 412, 530, 14, '#8dff7a', Math.PI / 2);
   label(g, 'HURRY', 82, 392, 11, '#ffb0d0');
   label(g, 'GHOST', 383, 392, 11, '#d6b3ff');
+  [...'LUCK'].forEach((s, i) => {
+    const [x, y] = LUCK_AT[i];
+    ring(g, x, y, 10, 2, '#7dffcf');
+    label(g, s, x, y + 1, 13, '#7dffcf');
+  });
+  for (const [x, y] of LANTERN_AT) label(g, '🏮', x, y, 15, '#fff');
+  for (const m of Object.values(L.MIRRORS)) {
+    ring(g, m.x, m.y, m.r + 8, 3, '#7df3ff');
+    label(g, 'MIRROR', m.x - 12, m.y + 32, 10, '#7df3ff');
+  }
+  g.fillStyle = '#2b1660';
+  g.beginPath();
+  g.arc(FRENZY_AT[0], FRENZY_AT[1], 20, 0, TAU);
+  g.fill();
+  ring(g, ...FRENZY_AT, 20, 3, '#ff8a5a');
+  label(g, '🎆', FRENZY_AT[0], FRENZY_AT[1] + 1, 22, '#fff');
+  label(g, '×3', FRENZY_AT[0] + 14, FRENZY_AT[1] + 31, 11, '#ff8a5a');
   label(g, 'TICKET', L.BOOTH.x, 386, 12, '#ffd34d');
   for (const [i, s] of ['P', 'A', 'R'].entries()) label(g, s, L.LANES[i].x, 112, 13, '#fff');
-  [2, 3, 4, 5].forEach((n, i) => label(g, `×${n}`, 162 + i * 48, 508, 15, '#fff', 0, '#5a1a8a'));
+  [2, 3, 4, 5].forEach((n, i) => label(g, `×${n}`, 162 + i * 48, 782, 15, '#fff', 0, '#5a1a8a'));
   // フリッパーのまわり
   for (const s of L.SLINGS) {
     g.fillStyle = '#c21f58';

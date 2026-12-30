@@ -46,9 +46,14 @@ for (const r of L.rails) {
     const { key, goal } = g.mission;
     for (let i = 0; i < goal; i++) g.progress(key);
     assert.strictEqual(g.mission, null);
+    if (m === MISSIONS.length / 2 - 1) { // 半分で一度パレード。復旧した分は残る
+      assert(g.parade > 0 && g.multi);
+      g.endParade();
+      assert(g.lap === 0 && g.fixed.filter(Boolean).length === MISSIONS.length / 2);
+    }
   }
   assert(g.parade > 0 && g.multi && g.fixed.every(Boolean));
-  assert.strictEqual(g.extra, 2);
+  assert.strictEqual(g.extra, 3);
   assert(!g.startMission());
   g.endParade();
   assert(g.lap === 1 && !g.fixed.some(Boolean));
@@ -64,6 +69,29 @@ for (const r of L.rails) {
   g.enterHaunt();
   assert.strictEqual(seen(g, 'super').length, 1);
 }
+
+// LUCK をそろえると次のミラーハウスで抽選、提灯をそろえると花火タイム。鏡に入った球はもう片方から出る
+{
+  const g = new Game(rng);
+  for (let i = 0; i < 4; i++) g.hitTarget(i);
+  assert(g.lucky);
+  const b = field(g, L.MIRRORS.mirrorLow.x, L.MIRRORS.mirrorLow.y, 0, 100);
+  run(g, 0.65);
+  assert(!g.lucky && b.mode === 'field' && b.y < 200, '鏡の出口');
+  assert.strictEqual(seen(g, 'lottery').length, 1);
+  g.frenzy = 0;
+  for (let i = 4; i < 8; i++) g.hitTarget(i);
+  assert(g.frenzy > 0);
+}
+
+// どの的も、正面から当たれば反応する
+L.TARGETS.forEach((t, i) => {
+  const g = new Game(rng);
+  const [dx, dy] = [t.x2 - t.x1, t.y2 - t.y1];
+  const len = Math.hypot(dx, dy);
+  for (const s of [-1, 1]) field(g, (t.x1 + t.x2) / 2 - (dy / len) * 18 * s, (t.y1 + t.y2) / 2 + (dx / len) * 18 * s, (dy / len) * 400 * s, -(dx / len) * 400 * s), run(g, 0.05);
+  assert(seen(g, 'target').some((e) => e.i === i), `的 ${i}`);
+});
 
 // 電力が切れると任務は失敗する。任務がなければ減らない
 {

@@ -177,6 +177,7 @@ export function createView(canvas) {
       new THREE.Mesh(new THREE.SphereGeometry(3, 10, 8).translate(0, 50, 0), gold),
     );
     g.add(base, ring, roof);
+    if (b.r < 20) g.scale.y = 0.62; // 手前の小さいテントは、奥の道を隠さない高さにする
     g.traverse((m) => { m.castShadow = true; });
     scene.add(g);
     return { ringMat, roofMat, roof, hit: 0 };
@@ -344,9 +345,20 @@ export function createView(canvas) {
     c.position.set(0, 4, 4);
     gallery.add(c);
   }
-  const spinner = new THREE.Mesh(new THREE.BoxGeometry(38, 22, 2), mat('#ffe27a', { metalness: 0.6, roughness: 0.25, emissive: '#ffb52e', emissiveIntensity: 0.3 }));
-  spinner.position.copy(V(35, L.SPINNER.y, 22));
-  scene.add(spinner);
+  const marks = L.TARGETS.map((t, i) => { // LUCK と提灯の的
+    const color = i < 4 ? '#19d3a2' : '#ff5a36';
+    const m = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(t.x2 - t.x1, t.y2 - t.y1), 24, 7), mat(color, { emissive: color, emissiveIntensity: 0.35, roughness: 0.3 }));
+    m.position.copy(V((t.x1 + t.x2) / 2, (t.y1 + t.y2) / 2, 12));
+    m.rotation.y = -Math.atan2(t.y2 - t.y1, t.x2 - t.x1);
+    scene.add(m);
+    return m;
+  });
+  const spinners = L.SPINNERS.map((s) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(38, 22, 2), mat('#ffe27a', { metalness: 0.6, roughness: 0.25, emissive: '#ffb52e', emissiveIntensity: 0.3 }));
+    m.position.copy(V((s.x1 + s.x2) / 2, s.y, 22));
+    scene.add(m);
+    return m;
+  });
 
   const flippers = L.FLIPPERS.map((f) => {
     const s = new THREE.Shape();
@@ -396,7 +408,7 @@ export function createView(canvas) {
   }
 
   /* ---------- 穴 ---------- */
-  for (const [h, color] of [[L.BOOTH, '#ffd34d'], [L.HAUNT, '#b04dff']]) {
+  for (const [h, color] of [[L.BOOTH, '#ffd34d'], [L.HAUNT, '#b04dff'], ...Object.values(L.MIRRORS).map((m) => [m, '#4de3ff'])]) {
     const hole = new THREE.Mesh(new THREE.CircleGeometry(h.r - 2, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#030108' }));
     hole.position.copy(V(h.x, h.y, 0.6));
     const rim = new THREE.Mesh(new THREE.TorusGeometry(h.r, 2.4, 8, 32).rotateX(Math.PI / 2), lit(color, 1.3));
@@ -410,7 +422,7 @@ export function createView(canvas) {
   const ballMat = mat('#ffffff', { metalness: 0.85, roughness: 0.12, envMapIntensity: 2.6, emissive: '#8fa3d8', emissiveIntensity: 0.35 });
   const auraMat = new THREE.SpriteMaterial({ map: glowTex, color: '#8fd8ff', transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false });
   const shadowMat = new THREE.MeshBasicMaterial({ map: glowTex, color: '#000000', transparent: true, opacity: 0.75, depthWrite: false });
-  const balls = Array.from({ length: 6 }, () => {
+  const balls = Array.from({ length: 8 }, () => {
     const ball = new THREE.Mesh(ballGeo, ballMat);
     const shade = new THREE.Mesh(new THREE.PlaneGeometry(38, 38).rotateX(-Math.PI / 2), shadowMat);
     shade.renderOrder = 1;
@@ -440,12 +452,25 @@ export function createView(canvas) {
   arrowRow('orbitR', 416, 456, 430, 408, '#4de3ff');
   MISSIONS.forEach((m, i) => {
     const [x, y] = art.iconAt(i);
-    lamp(x, y, 21, '#ffd34d', (g, t) => (g.fixed[i] ? 0.55 : g.pick === i ? (g.mission ? blink(t, 9) * 0.8 : 0.35 + 0.3 * Math.sin(t * 4)) : 0));
+    lamp(x, y, 16, '#ffd34d', (g, t) => (g.fixed[i] ? 0.55 : g.pick === i ? (g.mission ? blink(t, 9) * 0.8 : 0.35 + 0.3 * Math.sin(t * 4)) : 0));
   });
-  [2, 3, 4, 5].forEach((n, i) => lamp(162 + i * 48, 508, 15, '#ff5ae0', (g, t) => (g.fieldX >= n ? (g.fieldX === n && g.fieldLeft < 6 ? blink(t) : 0.9) : 0)));
+  [2, 3, 4, 5].forEach((n, i) => lamp(162 + i * 48, 782, 15, '#ff5ae0', (g, t) => (g.fieldX >= n ? (g.fieldX === n && g.fieldLeft < 6 ? blink(t) : 0.9) : 0)));
   L.DROPS.forEach((d, i) => lamp(76, (d.y1 + d.y2) / 2, 7, '#ff9d1c', (g) => (g.drops[i] ? 0.12 : 1)));
   L.CELLS.forEach((d, i) => lamp(396, (d.y1 + d.y2) / 2, 7, '#8dff7a', (g, t) => (g.mission ? (g.power < 35 ? blink(t, 12) : 0.6) : 0.15)));
   L.STARS.forEach((s, i) => lamp(s.x, s.y, 13, '#ffe27a', (g, t) => (g.stars[i] ? 1 : 0.06 + 0.06 * Math.sin(t * 3 + i))));
+  const on = (g, key) => g.mission !== null && g.mission.key === key; // その任務で狙う部品は点滅させる
+  L.TARGETS.forEach((d, i) => {
+    const [x, y] = i < 4 ? art.LUCK_AT[i] : art.LANTERN_AT[i - 4];
+    const key = i < 4 ? 'lottery' : 'fireworks';
+    lamp(x, y, 15, i < 4 ? '#5dffc8' : '#ff7a4d', (g, t) => (on(g, key) ? blink(t, 9) : g.targets[i] ? 1 : 0.08));
+  });
+  for (const m of Object.values(L.MIRRORS)) {
+    lamp(m.x, m.y, 26, '#4de3ff', (g, t) => (g.lucky || on(g, 'mirror') ? blink(t, 12) : g.cool.mirrorLow > 0 ? 0 : 0.35));
+  }
+  lamp(...art.FRENZY_AT, 20, '#ff8a5a', (g, t) => (g.frenzy > 0 ? (g.frenzy < 5 ? blink(t, 12) : 1) : 0));
+  for (let i = 0; i < 4; i++) { // 売り場への矢印。任務を始められるときに流れる
+    lamp(L.MID, 512 - i * 26, 8 - i, '#ffd34d', (g, t) => (g.hurry > 0 || (!g.mission && !g.parade) ? (Math.floor(t * 7) % 4 === i ? 1 : 0.25) : 0.05));
+  }
   lamp(30, 836, 10, '#ff2020', (g) => (g.kickback ? 1 : 0.05));
   lamp(438, 836, 10, '#c98a10', () => 0.25);
   lamp(66, 745, 8, '#8dff7a', (g) => (g.mission ? 0.8 : 0.2));
@@ -473,7 +498,7 @@ export function createView(canvas) {
   L.rails.forEach((r, k) => {
     for (let s = r.apexS; s < r.length - 40; s += 34) {
       const [x, y, z] = L.railAt(r, s);
-      lamp(x + (k ? 14 : 13), y, 3, k ? '#a8ffcf' : '#ffc0a8', (g, t) => ((g.fixed[1] ? 0.7 : 0.12) + (Math.floor(t * 10 - s / 34) % 6 === 0 ? 0.4 : 0)), z + 9);
+      lamp(x + (k ? 14 : 13), y, 3, k ? '#a8ffcf' : '#ffc0a8', (g, t) => ((g.isFixed('coaster') ? 0.7 : 0.12) + (Math.floor(t * 10 - s / 34) % 6 === 0 ? 0.4 : 0)), z + 9);
     }
   });
   const bulbs = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 18).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), lamps.length);
@@ -549,12 +574,13 @@ export function createView(canvas) {
     // 台の四隅と観覧車の上が入るまで下がる
     const dir = new THREE.Vector3(0, Math.sin(0.99), Math.cos(0.99));
     const corners = [V(-6, 970, 0), V(508, 970, 0), V(-8, 0, 40), V(508, 0, 40)];
+    const wheelTop = new THREE.Vector3(0, wheel.position.y + WHEEL_R + 4, wheel.position.z);
     const fits = (d) => {
       camera.position.copy(aim).addScaledVector(dir, d);
       camera.lookAt(aim);
       camera.updateMatrixWorld();
       camera.updateProjectionMatrix();
-      return corners.every((c) => { const p = c.clone().project(camera); return Math.abs(p.x) <= 1 && p.y >= -1 && p.y <= 0.86; });
+      return corners.every((c) => { const p = c.clone().project(camera); return Math.abs(p.x) <= 1 && p.y >= -1 && p.y <= 0.86; }) && wheelTop.clone().project(camera).y <= 0.95;
     };
     let lo = 600;
     let hi = 5000;
@@ -604,9 +630,9 @@ export function createView(canvas) {
     g.flippers.forEach((f, i) => { flippers[i].rotation.y = -f.a; });
     plunger.position.z = wz(L.PLUNGER.y + 6) + pull * 34;
     drops.forEach((m, i) => { m.position.y += ((g.drops[i] ? 13 : -15) - m.position.y) * Math.min(1, dt * 22); });
-    for (const m of [...cellsMesh, gallery]) m.scale.lerp(ONE, Math.min(1, dt * 12));
-    spinner.rotation.x = g.spinAngle * TAU;
-    carousel.rotation.y += dt * (0.25 + g.spin * 0.35 + (g.fixed[2] ? 0.8 : 0));
+    for (const m of [...cellsMesh, ...marks, gallery]) m.scale.lerp(ONE, Math.min(1, dt * 12));
+    for (const m of spinners) m.rotation.x = g.spinAngle * TAU;
+    carousel.rotation.y += dt * (0.25 + g.spin * 0.35 + (g.isFixed('carousel') ? 0.8 : 0));
     ghost.visible = g.ghostOn;
     if (g.ghostOn) {
       ghost.position.copy(V(g.ghostX, L.GHOST.y, 3 + Math.sin(time * 5) * 3));
@@ -624,7 +650,7 @@ export function createView(canvas) {
     for (const b of bumpers) {
       b.hit = Math.max(0, b.hit - dt * 6);
       b.roof.position.y = -b.hit * 9;
-      b.roofMat.emissiveIntensity = (g.fixed[0] ? 0.55 : 0.2) * dark + b.hit * 1.6;
+      b.roofMat.emissiveIntensity = (g.isFixed('circus') ? 0.55 : 0.2) * dark + b.hit * 1.6;
     }
     MISSIONS.forEach((m, i) => {
       const running = g.mission && g.mission.key === m.key;
@@ -632,7 +658,7 @@ export function createView(canvas) {
       for (const [material, power] of toys[m.key] || []) material.emissiveIntensity = k * power;
       if (m.key === 'coaster') for (const r of railMats) r.emissiveIntensity = 0.1 + k * 0.3;
     });
-    wheel.rotation.z += dt * (g.fixed[5] || g.parade > 0 ? 0.5 : 0.12);
+    wheel.rotation.z += dt * (g.isFixed('wheel') || g.parade > 0 ? 0.5 : 0.12);
     for (let i = 0; i < 12; i++) {
       const a = wheel.rotation.z + (i / 12) * TAU;
       dummy.position.set(Math.cos(a) * WHEEL_R, wheel.position.y + Math.sin(a) * WHEEL_R - 12, wheel.position.z);
@@ -702,10 +728,19 @@ export function createView(canvas) {
       case 'sling': flash(e.i ? 363 : 105, 748, '#ff5aa0', 110); break;
       case 'drop': flash(50, L.DROPS[e.i].y1 + 14, '#ffb52e', 90); burst(48, L.DROPS[e.i].y1 + 14, '#ffd34d', 10); break;
       case 'cell': cellsMesh[e.i].scale.set(0.6, 1, 1); flash(424, L.CELLS[e.i].y1 + 15, '#8dff7a', 90); break;
+      case 'target': {
+        const t = L.TARGETS[e.i];
+        const [x, y] = [(t.x1 + t.x2) / 2, (t.y1 + t.y2) / 2];
+        marks[e.i].scale.set(1, 0.7, 0.5);
+        flash(x, y, e.i < 4 ? '#5dffc8' : '#ff7a4d', 100);
+        burst(x, y, '#ffe27a', 9);
+        break;
+      }
+      case 'frenzy': case 'lottery': fireworks(6); break;
       case 'gallery': gallery.scale.set(1, 0.6, 1); flash(82, 364, '#ff5aa0', 100); burst(82, 366, '#ffffff', 12); break;
       case 'ghost': ghost.scale.set(1.5, 0.5, 1.5); flash(e.x, L.GHOST.y, '#b9c8ff', 170); burst(e.x, L.GHOST.y, '#d6e0ff', 26, 220); shake = 0.3; break;
-      case 'hole': { const h = e.key === 'booth' ? L.BOOTH : L.HAUNT; flash(h.x, h.y, e.key === 'booth' ? '#ffd34d' : '#b04dff', 150); break; }
-      case 'eject': shake = Math.max(shake, 0.12); break;
+      case 'hole': { const h = L.MIRRORS[e.key] || (e.key === 'booth' ? L.BOOTH : L.HAUNT); flash(h.x, h.y, L.MIRRORS[e.key] ? '#4de3ff' : e.key === 'booth' ? '#ffd34d' : '#b04dff', 150); break; }
+      case 'eject': if (L.MIRRORS[e.from]) flash(L.MIRRORS[e.from].x, L.MIRRORS[e.from].y, '#4de3ff', 170); shake = Math.max(shake, 0.12); break;
       case 'star': flash(L.STARS[e.i].x, L.STARS[e.i].y, '#ffe27a', 90); burst(L.STARS[e.i].x, L.STARS[e.i].y, '#ffe27a', 8, 120, 8); break;
       case 'wish': fireworks(5); break;
       case 'lane': flash(L.LANES[e.i].x, L.LANES[e.i].y, '#ffe27a', 80); break;

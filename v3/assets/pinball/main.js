@@ -51,6 +51,7 @@ function idleText() {
   if (g.multi) return g.multi.super ? ['お化け屋敷', 'スーパージャックポット'] : ['MULTIBALL', '光る道でジャックポット'];
   if (g.hurry > 0) return [fmt(Math.round(g.hurry / 100) * 100), 'チケット売り場で獲得'];
   if (g.mission) return [`${g.mission.name} ${g.mission.count}/${g.mission.goal}`, g.mission.todo];
+  if (g.lucky) return ['くじ引き', 'ミラーハウスで抽選'];
   return [MISSIONS[g.pick].name, 'チケット売り場で復旧開始'];
 }
 const shown = {};
@@ -113,14 +114,17 @@ function handle(e) {
     case 'field': say(`得点 ×${e.x}`, '', 1.5, 2); break;
     case 'lanes': say('バンパー強化', `ボーナス ×${e.x}`, 1.6, 2); break;
     case 'mystery': say(e.name, `お化け ${e.haunt}/3`, 2, 2); break;
-    case 'hurry': say('流れ星', 'チケット売り場で獲得', 1.6, 2); break;
+    case 'hurry': say('HURRY UP', 'チケット売り場で獲得', 1.6, 2); break;
+    case 'lucky': say('くじ引き', 'ミラーハウスで抽選', 1.8, 3); break;
+    case 'lottery': say(e.name, '当たり', 2.2, 4); break;
+    case 'frenzy': say('花火タイム', '的とバンパーの得点 ×3', 2, 3); break;
     case 'wish': say('願い星', fmt(e.n), 1.8, 3); break;
     case 'hurryGet': case 'skill': say(e.type === 'skill' ? 'SKILL SHOT' : 'HURRY UP', fmt(e.n), 1.8, 3); break;
     case 'jackpot': say('JACKPOT', fmt(e.n), 1.6, 4); break;
     case 'superLit': say('お化け屋敷', 'スーパージャックポット', 1.6, 4); break;
     case 'super': say('SUPER JACKPOT', fmt(e.n), 2.4, 5); break;
     case 'multi': say('MULTIBALL', 'お化けの大脱走', 2.2, 5); break;
-    case 'parade': say('全アトラクション復旧', '真夜中のパレード', 3, 6); break;
+    case 'parade': say(e.all ? '全アトラクション復旧' : 'パレード', '光る道でジャックポット', 3, 6); break;
     case 'extra': say('EXTRA BALL', '', 1.8, 5); break;
     case 'again': say('EXTRA BALL', '', 1.6, 6); break;
     case 'kickback': say('KICKBACK', '', 1, 2); break;

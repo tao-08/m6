@@ -78,12 +78,22 @@ export const GALLERY = { x1: 64, y1: 352, x2: 101, y2: 352, r: 4, e: 0.7 };
 
 export const BUMPERS = [
   { x: 125, y: 205, r: 25 }, { x: 188, y: 151, r: 25 }, { x: 250, y: 243, r: 25 }, { x: 314, y: 151, r: 25 }, { x: 350, y: 226, r: 25 },
+  { x: 182, y: 487, r: 13, kick: 340 }, { x: mir(182), y: 487, r: 13, kick: 340 }, // 売り場の手前の小さいテント
 ];
+// LUCK の 4 枚（売り場のまわり）と、提灯の 4 枚（上のレーンの両わき・下の左右の壁）
+const T = (x1, y1, x2, y2) => ({ x1, y1, x2, y2, r: 4, e: 0.6 });
+export const TARGETS = [
+  T(152, 431, 172, 438), T(158, 372, 186, 384), T(mir(186), 384, mir(158), 372), T(mir(172), 438, mir(152), 431),
+  T(180, 68, 180, 97), T(320, 68, 320, 97), T(18, 634, 18, 662), T(450, 624, 450, 652),
+];
+
 export const LANES = [{ x: 208, y: 84 }, { x: 250, y: 84 }, { x: 292, y: 84 }];
 export const BOOTH = { x: MID, y: 352, r: 17 };
 export const HAUNT = { x: 383, y: 344, r: 17 };
+// ミラーハウス。片方に入ると、もう片方から出る
+export const MIRRORS = { mirrorLow: { x: 152, y: 684, r: 16 }, mirrorTop: { x: 128, y: 118, r: 16 } };
 export const GHOST = { x: MID, y: 452, r: 20, swing: 78 };
-export const SPINNER = { x1: 14, x2: 56, y: 300 };
+export const SPINNERS = [{ x1: 14, x2: 56, y: 300 }, { x1: 407, x2: 454, y: 300 }];
 // 転がると反応する床のスイッチ（レーンの中）
 export const ROLLS = [
   { key: 'outL', x: 30, y: 770 }, { key: 'inL', x: 66, y: 745 }, { key: 'inR', x: mir(66), y: 745 }, { key: 'outR', x: mir(30), y: 770 },
