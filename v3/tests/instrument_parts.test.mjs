@@ -92,8 +92,8 @@ for (const pre of ['gt', 'ba'].filter((_, i) => !step || i === step - 1)) {
     assert.equal(withKnobAt(one, 1, 0), 0, '標準に戻せる');
     assert.equal(Array.from({ length: KNOB_SPOTS }).reduce((v, _, n) => withKnobAt(v, n, 14), 0), range(`${pre}Knobs`));
     assert.notEqual(hash(at(one)), hash(at(0)), `${pre}: 1か所のノブが替わらない`);
-    const names = (m) => m.geometry.userData.parts.names;
-    assert.ok(!names(at(0)).includes('stem') && names(at(withKnobAt(0, 0, 1))).includes('stem'), `${pre}: ノブの無い場所に軸が無い`);
+    const bare = at(withKnobAt(0, 0, 1));
+    assert.ok(faces(bare) < faces(at(0)), `${pre}: 1か所だけ「なし」にできない`);
   }
   // どの形でも描ける。付かないペグは標準のまま
   for (let shape = 0; shape <= range(`${pre}Shape`); shape++) {

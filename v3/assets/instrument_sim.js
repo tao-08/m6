@@ -24,7 +24,7 @@ import { xray } from './instrument_xray.js';
 import { createTurner } from './instrument_turn.js';
 import {
   INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
-  METALS, OIL_SWATCH, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
+  METALS, OIL_SWATCH, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, NECK_WOOD_NAMES, NECK_WOOD_ORDER, BOARD_WOOD_NAMES, BOARD_WOOD_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
   BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES, SHAPE_FAMILIES, familyOf, stringPairOf, versionsOf,
   instrumentColorSwatches, instrumentColorOrder, STANDARD_BRIDGES, featured,
   PEG_NAMES, PEG_BUTTON_NAMES, PEG_COLOR_NAMES, PEG_COLOR_SWATCHES, KNOB_NAMES, KNOB_ORDER, KNOB_COLOR_NAMES, KNOB_COLOR_SWATCHES, TIP_NAMES, TIP_SWATCHES, BASS_BRIDGE_NAMES, PIN_NAMES, NUT_NAMES, NECK_PLATE_NAMES, SCREW_COLOR_NAMES, SCREW_SWATCHES,
@@ -1357,6 +1357,16 @@ function woodDepthGroup(title, key, kind, color, cut) {
   return group;
 }
 
+/** 木材のカード。hexes = 番号ごとの色、kindOf = 色と番号から樹種 */
+function boardThumbs(title, key, names, order, hexes, kindOf, cut, current, pick) {
+  const group = thumbGroup(title, key, names, (i) => {
+    const [finish, color] = [`wood:${kindOf(hexes[i], i)}-1-0-0-0-0-${cut}`, new THREE.Color(hexes[i])];
+    return thumbImg(`wood:${finish}:${color.getHexString()}`, () => drawFinish(finish, color));
+  }, order, current, pick);
+  group.classList.add('isim-grains');
+  return group;
+}
+
 const noHead = (pre) => pre === 'gt' && Items.isHeadless(parts.gtShape);
 /** ネックの選ぶ欄。組み立てでは工程ごとに分けて出す。necksOf = 選べるネックの色、pick = 選んだとき */
 function neckGroups(pre, necksOf = () => true, pick = undefined) {
@@ -1568,6 +1578,15 @@ const stepGroups = {
     group.classList.add('isim-grains');
     return group;
   },
+  /** ネックと指板の木材。木目の見本と木の名前のカードで選ぶ */
+  neckWoods: (current, pick) => [
+    boardThumbs('ネックの木材', `${instrument}Wood`, NECK_WOOD_NAMES, NECK_WOOD_ORDER, FaceParts.NECK_COLORS, (hex) => NECK_KINDS[hex] || NECK_KIND, woodCuts(parts, instrument).neck, current, pick),
+    neckGroups(instrument).neck[1],
+  ],
+  boardWoods: () => [
+    boardThumbs('指板の木材', `${instrument}Neck`, BOARD_WOOD_NAMES, BOARD_WOOD_ORDER, FaceParts.BOARD_COLORS, (hex, i) => BOARD_KINDS[i] ?? NECK_KIND, woodCuts(parts, instrument).board),
+    neckGroups(instrument).board[1],
+  ],
   grain: () => bodyGroups(instrument).grain,
   bind: () => bodyGroups(instrument).bind,
   /** 磨いたあとの加工。ラメは塗るときに混ぜるので、glitter で別に選ぶ */

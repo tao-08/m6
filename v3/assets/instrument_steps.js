@@ -378,7 +378,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     switch (id) {
       case 'body': return [
         g.shape(), ...g.models(),
-        g.woods('木材', WOODS, own.painted[p] ? null : woodAt(), pickWood),
+        g.woods('ボディの木材', WOODS, own.painted[p] ? null : woodAt(), pickWood),
         ...g.toggles(['FHole', 'Line']),
       ];
       case 'bind': return g.bind();
@@ -388,8 +388,8 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
         necks: apart() ? null : (i) => NECK_PAINTS.includes(i) || i === neckAt() || i === value('Wood'),
       });
       case 'age': return g.age();
-      case 'neck': return g.neckWood((i) => !NECK_PAINTS.includes(i), (i) => { own.neck[p] = i; sim.setParts({ [`${p}Wood`]: i }); });
-      case 'board': return g.board();
+      case 'neck': return g.neckWoods(neckAt(), (i) => { own.neck[p] = i; sim.setParts({ [`${p}Wood`]: i }); });
+      case 'board': return g.boardWoods();
       case 'inlay': return g.inlay();
       case 'fret': return [];
       case 'varnish': return [

@@ -145,7 +145,8 @@ function stringed(p, bass, detail = 1) {
     const metal = finish === 'body' && !stained && !(lp && (chosenNeck || LP_BACKS[index])) ? metallic : 0;
     return skins && (kind || worn || metal) ? `${finish}:${kind}-${depth}-${worn}${metal ? `-0-${metal}` : ''}` : finish;
   };
-  const backWood = lp && (chosenNeck || LP_BACKS[index]);
+  const rawBody = Boolean(p.making) && [18, 19, 25, 26, 27, 28].includes(index); // 楽器工房で、胴の木を選んだまま塗っていない。裏もその木
+  const backWood = lp && !rawBody && (chosenNeck || LP_BACKS[index]);
   const edgeColor = stained || backWood ? stained || backWood : !p.real && !bass && p.gtShape === LES_PAUL && chosenNeck ? chosenNeck : bursts ? bursts[0][1] : body.curves?.sideShade ? darker(color, 0.22) : color;
   const flare = plump?.[0] || crisp?.[0] || body.chamfer?.[0] || (sculpted ? 0.0065 : thick) * (body.curves ? 0.6 : 1); // 面取りが外へ広がる幅。丸みを深くしても幅は広げない
   // レスポールと ES-335 はフチが、PRS はえぐれの斜めの面が目立つので、大きく映すときは曲線を細かく割る（少ないと角ばって見える）
