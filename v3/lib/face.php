@@ -24,19 +24,19 @@ const FACE_ACOUSTIC = 10;  // gtShape のアコースティック
 const FACE_VIOLIN = 3;     // baShape のバイオリン型
 // もとからフチのある形 [形 => フチの色]（送られた parts にフチの項目が無いときの初期値）
 const FACE_BINDS_GT = [2 => 2, 5 => 2, 9 => 2, 10 => 3, 11 => 2, 12 => 1, 13 => 1, 17 => 1, 18 => 1, 19 => 31];
-const FACE_BINDS_BA = [3 => 2];
+const FACE_BINDS_BA = [3 => 2, 12 => 1, 13 => 31];
 const FACE_BIND_HEAD_ONLY_GT = [11, 13]; // そのうちヘッドだけに付く gtShape
 const FACE_BIND_HEAD_CREAM_GT = [2, 5, 6, 7, 8, 11]; // 前に保存したヘッドだけのフチがクリームの gtShape。ほかは白
 const FACE_WOOD_GRAINS = [2, 3]; // ネックにも出る木目
 const FACE_BIND_HEAD_GT = [11, 12, 13]; // もとからヘッドにもフチのある gtShape
 // もとのインレイがドットでない形 [形 => インレイ] と、黒いインレイの gtShape（送られた parts に項目が無いときの初期値）
-const FACE_INLAYS = ['gt' => [2 => 2, 4 => 0, 6 => 2, 11 => 0, 12 => 4, 13 => 5, 17 => 5, 18 => 5, 19 => 5], 'ba' => [3 => 0, 4 => 0, 5 => 0, 6 => 0, 11 => 0]];
+const FACE_INLAYS = ['gt' => [2 => 2, 4 => 0, 6 => 2, 11 => 0, 12 => 4, 13 => 5, 17 => 5, 18 => 5, 19 => 5], 'ba' => [3 => 0, 4 => 0, 5 => 0, 6 => 0, 11 => 0, 12 => 5, 13 => 5]];
 const FACE_INLAY_BLACK_GT = 0;
 // f字孔を付け外しできる形と、もとからf字孔のある形（parts に項目が無いときの初期値）。assets/face_parts.js と同じにする（tests/face.php が確かめる）
 const FACE_F_HOLES = ['gtShape' => [0, 1, 2, 5, 9, 12, 16, 17], 'baShape' => [0, 1, 8, 9]];
 const FACE_F_HOLE_GT = [5, 12, 16, 17];
 // ピックガードの大小を選べない形。値は「あり」の番号（0 は付けられない）。assets/face_parts.js の GUARD_ONLY と同じ
-const FACE_GUARD_ONLY = ['gt' => [8 => 2, 10 => 2, 12 => 1, 13 => 0, 14 => 2, 15 => 2, 16 => 2, 17 => 2, 18 => 2, 19 => 2, 20 => 0], 'ba' => [0 => 2, 1 => 2, 6 => 0, 8 => 2, 9 => 2, 11 => 0]];
+const FACE_GUARD_ONLY = ['gt' => [8 => 2, 10 => 2, 12 => 1, 13 => 0, 14 => 2, 15 => 2, 16 => 2, 17 => 2, 18 => 2, 19 => 2, 20 => 0], 'ba' => [0 => 2, 1 => 2, 6 => 0, 8 => 2, 9 => 2, 11 => 0, 12 => 2, 13 => 2]];
 // 「なし・小・大」に加えて選べるピックガード（4 と 5）。ほかの形では「あり」にそろえる。assets/face_parts.js の GUARD_EXTRA と同じ
 const FACE_GUARD_EXTRA = ['gt' => [1 => [4], 3 => [4], 10 => [4, 5]], 'ba' => [0 => [4]]];
 const FACE_GUARD_LARGE = 2;
@@ -72,7 +72,7 @@ const FACE_FIELDS = [
     'shoe' => [0, 7, 0], 'shoeColor' => [0, 11, 0], 'hat' => [0, 7, 0], 'hatColor' => [0, 12, 3], 'like1' => [0, 19, 0], 'like2' => [0, 19, 0], 'like3' => [0, 19, 0],
     'gtShape' => [0, 20, 0], 'gtColor' => [0, 42, 3], 'gtBack' => [0, 43, 0], 'gtGuard' => [0, 5, 2], 'gtGuardColor' => [0, 20, 2],
     'gtNeck' => [0, 8, 0], 'gtHead' => [0, 10, 0], 'gtWood' => [0, 11, 0], 'gtGrain' => [0, 13, 0], 'gtGrainDepth' => [0, 2, 1], 'gtGrainBody' => [0, 1, 1], 'gtGrainHead' => [0, 1, 0], 'gtMetallic' => [0, 1, 0], 'gtAge' => [0, 5, 0], 'gtArm' => [0, 20, 0],
-    'gtLine' => [0, 1, 0], 'gtMetal' => [0, 3, 0], 'gtTail' => [0, 4, 0], 'gtBind' => [0, 49, 0], 'gtBindBody' => [0, 1, 1], 'gtBindHead' => [0, 1, 0], 'gtInlay' => [0, 7, 1], 'gtInlayColor' => [0, 5, 0], 'gtFHole' => [0, 1, 0], 'gtPuF' => [0, 6, 0], 'gtPuC' => [0, 6, 0], 'gtPuR' => [0, 6, 0], 'gtPuColor' => [0, 6, 0], 'gtPuRing' => [0, 7, 0], 'baShape' => [0, 11, 0], 'baColor' => [0, 42, 4],
+    'gtLine' => [0, 1, 0], 'gtMetal' => [0, 3, 0], 'gtTail' => [0, 4, 0], 'gtBind' => [0, 49, 0], 'gtBindBody' => [0, 1, 1], 'gtBindHead' => [0, 1, 0], 'gtInlay' => [0, 7, 1], 'gtInlayColor' => [0, 5, 0], 'gtFHole' => [0, 1, 0], 'gtPuF' => [0, 6, 0], 'gtPuC' => [0, 6, 0], 'gtPuR' => [0, 6, 0], 'gtPuColor' => [0, 6, 0], 'gtPuRing' => [0, 7, 0], 'baShape' => [0, 13, 0], 'baColor' => [0, 42, 4],
     'baGuard' => [0, 5, 2], 'baGuardColor' => [0, 20, 1], 'baNeck' => [0, 8, 1], 'baHead' => [0, 10, 0], 'baWood' => [0, 11, 0],
     'baGrain' => [0, 13, 0], 'baGrainDepth' => [0, 2, 1], 'baGrainBody' => [0, 1, 1], 'baGrainHead' => [0, 1, 0], 'baMetallic' => [0, 1, 0], 'baAge' => [0, 5, 0], 'baLine' => [0, 1, 0], 'baMetal' => [0, 3, 0], 'baBind' => [0, 49, 0], 'baBindBody' => [0, 1, 1], 'baBindHead' => [0, 1, 0], 'baInlay' => [0, 7, 1], 'baInlayColor' => [0, 5, 0], 'baFHole' => [0, 1, 0], 'baPuF' => [0, 6, 0], 'baPuR' => [0, 6, 0], 'baPuColor' => [0, 5, 0], 'baFence' => [0, 1, 0], 'baWrap' => [0, 1, 0], 'baRest' => [0, 1, 0], 'kbShape' => [0, 2, 0],
     'kbColor' => [0, 11, 0], 'kbPanel' => [0, 11, 0], 'kbStand' => [0, 2, 0],

@@ -5,6 +5,7 @@ import { floydRose, wrapBar } from './guitar_floyd.js';
 import { roundPlate, circle, smoothNormals } from './guitar_geometry.js';
 import { DARK, METALS } from './guitar_paint.js';
 import { FLOYD_SHAPES, PACIFICA } from './guitar_rules.js';
+import { rickBassBridge } from './guitar_rick_bass.js';
 import { bridgeTools, BRASS, headStud, slotScrew } from './guitar_screws.js';
 import { curveShape } from './guitar_shapes.js';
 
@@ -13,6 +14,7 @@ export function bridgeKind(p, c, body, bass) {
   if (c?.woodBridge) return 'pins';
   if (c?.headless) return 'headless';
   if (c?.rickBridge) return 'rick';
+  if (c?.rickBass) return 'rickBass';
   if (bass) return c?.saddleBoxes ? 'bassThread' : 'bassBlock';
   if (p.gtArm === 6) return 'wrap';
   if (p.gtArm === 9) return 'prsWrap';
@@ -252,6 +254,7 @@ export function detailedBridge(b, kind, c, p, at) {
   const span = step * (strings - 1);
   const TOP = 0.024; // 駒の上での弦の中心
   const shadow = (w, h, x, cy, z) => b.add(new THREE.PlaneGeometry(w, h).translate(x, cy, f + z), t.dim(0.55)); // 駒の下の影
+  if (kind === 'rickBass') return rickBassBridge(b, c, p, { f, metal, xs, top: TOP, detail: 3 });
   if (kind === 'floyd') return floydRose(t, xs, { y, f, step, stagger: STAGGER, top: TOP, lefty: p.lefty });
   if (kind === 'trem' || kind === 'hard') { // 6つの駒。頂点の先の長い穴へ弦が落ちる
     const block = p.gtShape === 13;

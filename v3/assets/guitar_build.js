@@ -18,11 +18,12 @@ import { clearKnob, realKnob, knurledKnob, shapedKnob } from './guitar_knob.js';
 import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, NUT_GAP, BASS_FRET_GAP, FRET_GAP, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, fretWire } from './guitar_neck.js';
 import { BURSTS, COLORS, METALS, finishOf, STAINS, LP_BACKS, PICKGUARDS, WOOD_HEX, MAPLE, burstMix, FIGURES, noise2, stainAt, DARK, TORTOISE, TORTOISE_PLAIN, GOLD_GUARD, PEARL, CLEAR_GUARD, tortoise, pearl, AURORA, aurora, marble, METAL, MARBLES, ROSE } from './guitar_paint.js';
 import { PICKUP_BASE_NONE, bassPlaces, replacedPickups, pickupPlaces, pickupSlots, pickupBase, BASS_SLOTS, pickupSpot, PICKUP_BLACK_HUM, PICKUP_HUM_SHAPES, PICKUP_RINGS, PICKUP_SIZES, pickupScrewSpots, drawBassPickup, filterTron, tronBase, drawTrbxPickup, rickPickup, coveredPickup, magnet, openCoils, pickupRing, coveredHum, earedCover, drawPickup } from './guitar_pickup.js';
-import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, GOLD_TOP, THICK_BOTTOM, PRS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, GRAIN_MESH, PLATE_TOP, RICKS, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, BOARD_DEEP, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_BIND, SG_NECK_END, HEAD_BIND } from './guitar_rules.js';
+import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, GOLD_TOP, THICK_BOTTOM, PRS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, BOARD_DEEP, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_BIND, SG_NECK_END, HEAD_BIND } from './guitar_rules.js';
 import { slotScrew, domeScrew, bridgeTools } from './guitar_screws.js';
 import { bodyOf, curveShape, fretAt, pastOf, BASS_SCALE, bodyShape, GUITARS, BASSES, FIVE_OF } from './guitar_shapes.js';
 import { strapButton, pinKind, strapPin } from './guitar_strap.js';
 import { toggleSwitch, mustangSlide, miniSwitch, leverSwitch } from './guitar_switch.js';
+import { rickBassPickup } from './guitar_rick_bass.js';
 import { rickTail, rickSwap, stopTail } from './guitar_tail.js';
 import { TAIL, tailParts, throughHoles, backFerrules } from './guitar_tail_parts.js';
 import { mustangVibrato, bigsbyShaft, bigsbyCap, bigsby, BIGSBY_SHAFT_Z, maestro, drawBentArm, ARM_PATH_PLATE, ARM_PATH } from './guitar_vibrato.js';
@@ -50,7 +51,8 @@ function screwsOf(p, bass) {
     .map(([x, y]) => [x, y, SCREW_Z[part === 'pickup' && !guard ? 'pickupLow' : part]])));
 }
 /** フィンガーレストを下げる量（mm）。上の切れ込みに掛からず、1つの面に収まる所まで */
-const REST_DOWN = { 2: 68, 6: 17, 7: 12, 10: 68, 11: 17 };
+const REST_DOWN = { 2: 68, 6: 17, 7: 12, 10: 68, 11: 17, 12: 73, 13: 73 };
+const REST_OUT = { 12: 70, 13: 70 }; // 弦の中心から外への距離（mm）。リッケンバッカーはピックアップの枠の外
 /** ギターとベース。bass = true ならネックが長く、弦とつまみが少ない（5弦の形は5本） */
 function stringed(p, bass, detail = 1) {
   const pre = bass ? 'ba' : 'gt';
@@ -629,6 +631,7 @@ function stringed(p, bass, detail = 1) {
     if (kind === 'box' && bass && p.baShape === 6) drawTrbxPickup(b, p, x, y, wide, tall, { front, metal, detail, xs: fiveAt(y) });
     else if (kind === 'box') { if (!noRing) put(wide, tall, frame, 0.012); put(wide * 0.72, tall * 0.66, DARK, noRing ? 0.012 : 0.016); for (const s of [-1, 1]) put(wide * 0.62, 0.005, metal, noRing ? 0.016 : 0.02, s * tall * 0.16); }
     if (kind === 'higain' || kind === 'toaster') rickPickup(b, kind, x, y, wide, tall, { front, metal, screws: p.screws, detail });
+    if (kind.startsWith('bass')) rickBassPickup(b, kind, x, y, wide, tall, { front, metal, detail });
     if (kind === 'covered' || kind === 'coveredHum') coveredPickup(b, kind === 'coveredHum', x, y, wide, tall, { front, metal });
     if (kind === 'single') put(0.086, 0.019, '#f4f1e6', 0.014);
     if (kind === 'slant') { put(0.105, 0.036, metal, 0.012, 0, -0.32); put(0.088, 0.022, DARK, 0.016, 0, -0.32); }
@@ -995,8 +998,10 @@ function stringed(p, bass, detail = 1) {
     }
   }
   // ネックと指板
-  const setHeel = lp || (p.real && !bass && [5, 6, 7, 8, PRS, ...RICKS].includes(p.gtShape)); // 胴の裏の高さまでネックがなだらかに厚くなる形（レスポール、ES-335、SG、V、エクスプローラー、PRS）
-  const neckSlope = setHeel ? Math.tan((NECK_ANGLES[p.gtShape] || 0) * PI / 180) : 0;
+  const rickBass = bass && RICK_BASSES.includes(p.baShape);
+  const setHeel = lp || (p.real && (bass ? rickBass : [5, 6, 7, 8, PRS, ...RICKS].includes(p.gtShape))); // 胴の裏の高さまでネックがなだらかに厚くなる形（レスポール、ES-335、SG、V、エクスプローラー、PRS）
+  const blockHeel = bass ? rickBass : BLOCK_HEEL.includes(p.gtShape);
+  const neckSlope = setHeel && !bass ? Math.tan((NECK_ANGLES[p.gtShape] || 0) * PI / 180) : 0;
   const joint = setHeel ? Math.max(...[-0.015, 0, 0.015].flatMap((x) => spans(poly, 0, x).slice(-1))) : 0; // 胴がネックの付け根で一番上まで来る高さ
   // 指板の端
   const pivot = real ? top - span * fretAt(real.frets) - span * pastOf(real) : base - (c?.boardEnd ?? 0.04);
@@ -1043,7 +1048,8 @@ function stringed(p, bass, detail = 1) {
   const headWood = FaceParts.NECK_COLORS[FaceParts.HEAD_WOODS[p[`${pre}Head`] - 4]]; // 選んだ木の色のヘッド
   const headColor = headWood || [neckWood, color, '#1f1c22', neckWood][p[`${pre}Head`]];
   // 指板の横のフチの色。白・クリーム・黒は形ごとの色のまま、そのほかの色は胴とそろえる
-  const boardEdge = p.real && !bass && BOARD_BINDS[p.gtShape] ? (bind > 3 ? bindColor : BOARD_BINDS[p.gtShape]) : null;
+  const boardBind = bass ? (rickBass ? '#ffffff' : null) : BOARD_BINDS[p.gtShape];
+  const boardEdge = p.real && boardBind ? (bind > 3 ? bindColor : boardBind) : null;
   const own = body.headShape || (body.curves?.head ? body.curves : null);
   const headIsBody = own?.headColor === 'body' || p[`${pre}Head`] === 1;
   const headBursts = headIsBody && bursts ? bursts : null;
@@ -1084,17 +1090,17 @@ function stringed(p, bass, detail = 1) {
           const full = high + rim - neckSlope * (joint - foot);
           // 胴の裏の面と重なってちらつかないように、胴の中はわずかに浅く、胴の外はわずかに深くする
           const skim = (y) => (lp ? 0 : lerp(-0.0003, 0.0002, smooth((y - joint) / 0.001)));
-          const block = BLOCK_HEEL.includes(p.gtShape);
-          const deep = (y) => HEAD_BACK + (block ? 0 : full + skim(y) - HEAD_BACK) * Math.max(0, 1 - Math.max(0, y - joint - lip) / LP_HEEL) ** 2.4;
+          const block = blockHeel;
+          const deep = (y) => HEAD_BACK + (rickBass ? (full - HEAD_BACK) * 0.72 * Math.max(0, 1 - Math.max(0, y - joint - 0.034) / 0.034) ** 3 : (block ? 0 : full + skim(y) - HEAD_BACK) * Math.max(0, 1 - Math.max(0, y - joint - lip) / LP_HEEL) ** 2.4);
           // 付け根が斜めの形は、低いほうの角まで厚くして段を作らない
           const low = lp ? joint - 0.001 : Math.max(joint - 0.02, Math.min(...[-1, 1].map((s) => spans(poly, 0, s * wide(joint) * 0.48).at(-1) ?? joint))) - 0.001;
           b.add(roundNeck(wide, shortNeck ? foot : Math.min(base, foot), low, high, HEAD_BACK), neckWood, finish);
           const rows = [low, joint, joint + 0.001, joint + lip, ...Array.from({ length: 15 }, (_, i) => joint + lip + LP_HEEL * (i + 1) / 15), joint + lip + LP_HEEL * 1.3, join];
           b.add(roundNeck(wide, low, join, high, deep, 12, rows, (y) => (block ? 0 : lp ? 0.7 : 1) * smooth(1 - (y - joint - lip) / 0.04)), neckWood, finish);
           if (block) { // PRS: ネックの裏から段になって出る、先の丸い塊
-            const [side, peak, trim] = [joint + 0.02, joint + 0.033, 0.0015];
+            const [side, peak, trim, corner] = [joint + (rickBass ? 0.028 : 0.02), joint + (rickBass ? 0.038 : 0.033), 0.0015, rickBass ? 0.86 : 0.55]; // リッケンバッカーのベースは長く、先が平ら
             const at = (y) => wide(y) / 2 - trim;
-            const heel = new THREE.Shape().moveTo(-at(low), low).lineTo(at(low), low).lineTo(at(side), side).quadraticCurveTo(at(peak) * 0.55, peak, 0, peak).quadraticCurveTo(-at(peak) * 0.55, peak, -at(side), side);
+            const heel = new THREE.Shape().moveTo(-at(low), low).lineTo(at(low), low).lineTo(at(side), side).quadraticCurveTo(at(peak) * corner, peak, 0, peak).quadraticCurveTo(-at(peak) * corner, peak, -at(side), side);
             const z = 0.0003 - rim; // 胴の裏の面と重なってちらつかないように、わずかに浅くする
             b.add(new THREE.ExtrudeGeometry(heel, { depth: high - 0.008 - z, bevelEnabled: true, bevelSize: trim, bevelThickness: trim, bevelSegments: detail > 1 ? 3 : 1, curveSegments: detail > 1 ? 10 : 4 }).translate(0, 0, z + trim), neckWood, finish);
           }
@@ -1245,7 +1251,7 @@ function stringed(p, bass, detail = 1) {
   }
   if (p.real && detail > 2 && bass && p.baShape === 6) trbxBack(b, { body, rim, metal });
   if (p.real && !bass && p.gtShape === 11) revstarBack(b, { body, rim, metal, detail });
-  if (setHeel && !lp && !BLOCK_HEEL.includes(p.gtShape)) strapButton(b, 0, joint - 0.022, -rim, metal, p.real && detail > 1 && pinKind(bass, p.gtShape), detail); // ES-335、SG、V、エクスプローラーは付け根のすぐ下
+  if (setHeel && !lp && !blockHeel) strapButton(b, 0, joint - 0.022, -rim, metal, p.real && detail > 1 && pinKind(bass, p.gtShape), detail); // ES-335、SG、V、エクスプローラーは付け根のすぐ下
   // 肩や角の側面のストラップピン。位置の指定が無い形は、低い弦の側のいちばん高い所に付く
   const strapX = body.curves?.strapAt ? body.curves.strapAt * body.curves.scale / 1000
     : lp ? -(neckAt(joint) / 2 + 0.05)
@@ -1311,11 +1317,11 @@ function stringed(p, bass, detail = 1) {
   });
   if (bass && strung && real) {
     const stringTop = (y) => front + lerp(strung.saddleLow, strung.nutLow, (y - bridge) / (top - bridge)) + strung.wide; // 一番太い弦の上の面
-    const slot = c ? (c.puSlots || BASS_SLOTS[p.baShape])?.[0] : null; // フロントのピックアップの位置
+    const slot = c ? (c.puSlots || BASS_SLOTS[p.baShape] || [[0]])[0] : null; // フロントのピックアップの位置
     const onTop = (x, y) => front + (overGuard(x, y) ? 0.0118 - GUARD_DROP : 0.0008);
     if (p.baRest && slot && !body.curves.fingerRest) { // 高い弦の外側。下の端はフェンスの上の縁より上
       const middle = typeof slot === 'number' ? -slot * u : -(Math.min(...slot.map((n) => c.pickups[n][1])) + 13.5 * (u ? 0.00074 / u : 1)) * u;
-      const [w, h, x, low] = [12 * MM, 60 * MM, 54 * MM, middle + (28 - (REST_DOWN[p.baShape] || 0)) * MM];
+      const [w, h, x, low] = [12 * MM, 60 * MM, (REST_OUT[p.baShape] || 54) * MM, middle + (28 - (REST_DOWN[p.baShape] || 0)) * MM];
       fingerRest(b, x - w / 2, -(low + h), w, h, Math.max(...[0.05, 0.5, 0.95].map((q) => onTop(x, low + h * q))), metal, true);
     }
     if (p.baFence && Array.isArray(slot)) { // フロントのピックアップと弦をまたぐ。足はピックガードか胴の面に載る
