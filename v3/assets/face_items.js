@@ -3394,7 +3394,7 @@ function detailedBridge(b, kind, c, p, at) {
     return xs.map(() => [[y, TOP], [y - 0.0128, 0.0208], [y - 0.0134, 0.012]]);
   }
   // tom: 両端のダイヤルで高さを合わせる駒の台
-  const w = at.width || span + 0.028;
+  const w = at.width || (c?.bridgeLip ? span + 0.017 : span + 0.028); // テレキャスターは板の幅に収める
   const turn = -(s?.turn || 0) * PI / 180;
   const tilt = (x) => y + Math.tan(turn) * x;
   for (const side of [-1, 1]) {
@@ -3402,6 +3402,7 @@ function detailedBridge(b, kind, c, p, at) {
     t.stud(0.0068, x, tilt(x), f + 0.002, f + 0.0065, t.dim(0.2), 20); // ダイヤル
     for (let k = 0; k < 10; k++) t.dot(0.0007, x + Math.cos(k * PI / 5) * 0.0058, tilt(x) + Math.sin(k * PI / 5) * 0.0058, f + 0.0067, t.dim(0.45));
   }
+  if (c?.bridgeLip) b.add(roundPlate(w + 0.0115, 0.0155, 0.0075, 0.0004, 0, y, f + 0.009), t.dim(0.32)); // テレキャスターの板の上では、同じ色の台の縁が見えるように影を敷く
   b.add(roundPlate(w + 0.008, 0.012, 0.0058, 0.0085, 0, 0, f + 0.0075).rotateZ(turn).translate(0, y, 0), metal, { finish: 'metal' });
   for (const side of [-1, 1]) slotScrew(b, side * w / 2, tilt(side * w / 2), f + 0.0163, 0.0028, t.dim(0.12), 0.3 * side);
   return xs.map((x, i) => {
@@ -4369,8 +4370,13 @@ function stringed(p, bass, detail = 1) {
   } else if (hw) {
     // テレキャスターは、駒を替えてもリアのピックアップの板を残す。6連サドルと3連サドルは駒の台と一体
     if (!bass && c?.bridgeLip && !['tele', 'hard'].includes(hw)) {
-      const [top, low] = [bridgeSize.y + bridgeSize.h / 2, bridge + 0.0235]; // 下は、替えた駒の手前まで
-      bridgeTools(b, metal).plate(bridgeSize.w, top - low, 0.003, bridgeSize.x, (top + low) / 2, front, front + 0.009);
+      const { x, y, w, h } = bridgeSize;
+      const under = p.gtArm === 1; // ビグスビーは、駒もこの板に載る。下の角は大きく丸める
+      const [top, low] = [y + h / 2, under ? Math.min(y - h / 2, bridge - 0.016) : bridge + 0.0235]; // 短い板は、替えた駒の手前まで
+      const [half, small, big] = [w / 2, 0.003, under ? 0.017 : 0.003];
+      const shape = new THREE.Shape().moveTo(x - half, top - small).quadraticCurveTo(x - half, top, x - half + small, top).lineTo(x + half - small, top).quadraticCurveTo(x + half, top, x + half, top - small)
+        .lineTo(x + half, low + big).quadraticCurveTo(x + half, low, x + half - big, low).lineTo(x - half + big, low).quadraticCurveTo(x - half, low, x - half, low + big);
+      bridgeTools(b, metal).add(new THREE.ExtrudeGeometry(shape, { depth: 0.009, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, front));
     }
     paths = detailedBridge(b, hw, c, p, at);
     if (!bass && p.gtArm === 1) {
