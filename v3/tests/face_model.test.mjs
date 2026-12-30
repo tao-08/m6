@@ -132,6 +132,15 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) { // メ
   count++;
   console.log('  ok   ネックと指板の艶は、塗装と木の種類で変わる');
 }
+{ // 胴の艶。6 サテン, 7 マット。グロスは番号を付けない。塗ったネックは胴の艶に引きずられない
+  const bodies = (create, o) => [...new Set(create({ ...FaceParts.normalize(o), real: true }, 1).geometry.userData.finishes.filter((f) => f.startsWith('body')).map((f) => Number(f.split('-')[7] || 1)))].sort();
+  for (const [create, o, want] of [
+    [createGuitar, { gtShape: 0 }, [1]], [createGuitar, { gtShape: 0, gtBodyFinish: 2 }, [6]], [createBass, { baShape: 1, baBodyFinish: 3, baAge: 2, baMetallic: 1 }, [7]],
+    [createGuitar, { gtShape: 20 }, [6]], [createGuitar, { gtShape: 20, gtBodyFinish: 1 }, [1]], [createGuitar, { gtShape: 2, gtBodyFinish: 3, gtNeckFinish: 1 }, [1, 7]],
+  ]) assert.deepEqual(bodies(create, o), want, `胴の艶 ${JSON.stringify(o)}`);
+  count++;
+  console.log('  ok   胴の艶は、選んだ塗装と形で変わる');
+}
 { // 藍染めは胴の表だけを染め、コレクションでは頂点の色で描く
   const dyed = createGuitar({ ...FaceParts.normalize({ gtColor: 31 }), real: true }, 1).geometry.userData.finishes;
   assert.ok(dyed.includes('body:0-1-0-1') && dyed.includes('body:2-1-0') && plainWood(dyed), '藍染めの質感が違う');
@@ -211,7 +220,7 @@ for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { 
   ...[8, 9, 10, 11, 12, 13].map((baShape) => [createBass, { baShape }])]) {
   const geometry = create({ ...FaceParts.normalize(parts), real: true }, 3).geometry;
   const faces = geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
-  const most = [12, 23, 24].includes(parts.gtShape) ? 92000 : parts.baShape > 7 ? 52500 : 50000; // グレッチは胴の丸みとビグスビーで5万面を超えるので、今より増えないことだけを見る。 5弦は、糸巻きと弦と駒とナットの溝が1つずつ多い。リッケンバッカーは、金具が多い
+  const most = [12, 23, 24].includes(parts.gtShape) ? 92000 : parts.baShape > 7 ? 53000 : parts.gtShape === 15 ? 51000 : 50000; // パシフィカは、磁石24本の周りの溝まで描く。グレッチは胴の丸みとビグスビーで5万面を超えるので、今より増えないことだけを見る。 5弦は、糸巻きと弦と駒とナットの溝が1つずつ多い。リッケンバッカーは、金具が多い
   assert.ok(faces < most, `${JSON.stringify(parts)}: リアルの面が多すぎる（${faces}）`);
 }
 { // 4弦のヘッドはリアルだけ実物の長さ。'51 の駒は2つ。平らな裏にもぼかしが出る
@@ -232,11 +241,28 @@ for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { 
   for (let i = 0; i < position.count; i++) if (position.getY(i) < 0.1 && position.getZ(i) < low + 0.003) back.add(new THREE.Color().fromBufferAttribute(color, i).getHexString());
   assert.ok(back.size > 100, `4001 の裏が単色（${back.size}）`);
 }
+// ピックアップの周りの溝。寄って見るリアルだけに描き、選び直したどの種類にも付く
+{
+  const deep = new THREE.Color('#0b0b0d');
+  const dark = (create, parts, real = true) => {
+    const { color } = create({ ...FaceParts.normalize(parts), real }, 3).geometry.attributes;
+    let n = 0;
+    for (let i = 0; i < color.count; i++) if (Math.abs(color.getX(i) - deep.r) + Math.abs(color.getY(i) - deep.g) + Math.abs(color.getZ(i) - deep.b) < 1e-6) n++;
+    return n;
+  };
+  for (const gtShape of [0, 1, 2, 3, 6, 7, 9, 12, 13, 14, 15, 21, 22, 23, 24]) assert.ok(dark(createGuitar, { gtShape }) > 0, `gtShape ${gtShape}: ピックアップの溝が無い`);
+  for (const baShape of [0, 1, 2, 6, 7]) assert.ok(dark(createBass, { baShape }) > 0, `baShape ${baShape}: ピックアップの溝が無い`);
+  for (const gtShape of [0, 2]) for (const type of [2, 3, 4, 5, 6]) assert.ok(dark(createGuitar, { gtShape, gtPuF: type, gtPuC: 1, gtPuR: type }) > 0, `gtShape ${gtShape} の種類 ${type}: 溝が無い`);
+  for (const type of [2, 3, 4, 5, 6]) assert.ok(dark(createBass, { baShape: 0, baPuF: type, baPuR: type }) > 0, `ベースの種類 ${type}: 溝が無い`);
+  // 磁石やネジの1本ずつの周りにも溝がある。2基外すと、磁石12本の穴（1つ12角）の分だけは必ず減る
+  assert.ok(dark(createGuitar, { gtShape: 0 }) > dark(createGuitar, { gtShape: 0, gtPuF: 1, gtPuC: 1, gtPuR: 0 }) + 2 * 6 * 12, '磁石の周りの溝が無い');
+  assert.equal(dark(createGuitar, { gtShape: 0 }, false), 0, 'デフォルメに溝が付いている');
+}
 // ストラトの裏蓋は、バネを隠して面を減らす。透明のときだけバネも残る
 {
   const faces = (o) => createGuitar({ ...FaceParts.normalize({ gtShape: 0, ...o }), real: true }, 3).geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
   const [open, shut, clear] = [faces({}), faces({ gtLid: 1, gtGuardColor: 0 }), faces({ gtLid: 1, gtGuardColor: 18 })];
-  assert.ok(shut < open && clear > shut && clear < 50000, `裏蓋: 面の数（${open} / ${shut} / ${clear}）`);
+  assert.ok(shut < open && clear > shut && clear < 50500, `裏蓋: 面の数（${open} / ${shut} / ${clear}）`);
 }
 // ドレッドノートは胴だけで5万面を超えるので、鳥のピックガードで増える分を見る
 {
@@ -463,4 +489,24 @@ for (const [name, make, most] of [...STUDIO_LOOKS.map(({ kit }) => [`ドラム $
 }
 count++;
 console.log('  ok   ドラムとアンプは床に付き、面が増えすぎない');
+const { bevelPlies, GUARD_PLIES, pliesOf } = await import('../assets/guitar_guard.js');
+{ // べっ甲の縁: 外から白・黒・白・べっ甲の順に、外側の高さから上の面まで続けて上がる。とがった角でも輪郭の外へ出ない
+  const poly = [[0, 0], [0.1, 0], [0.1, 0.05], [0.004, 0.2], [0, 0.2]];
+  const drawn = [];
+  const top = bevelPlies({ add: (g, hex) => drawn.push([hex, g.attributes.position.array]) }, poly, 0, 0.0026, GUARD_PLIES, { hex: '#5c140c', finish: 'guard' });
+  assert.deepStrictEqual(drawn.map(([hex]) => hex), ['#f4f2ee', '#17150f', '#f4f2ee', '#5c140c']);
+  let from = 0;
+  for (const [, at] of drawn) {
+    const heights = at.filter((_, i) => i % 3 === 2);
+    assert.ok(Math.abs(Math.min(...heights) - from) < 1e-6, '帯の間にすき間がある');
+    from = Math.max(...heights);
+    for (let i = 0; i < at.length; i += 3) assert.ok(at[i] > -1e-6 && at[i] < 0.1 + 1e-6 && at[i + 1] > -1e-6 && at[i + 1] < 0.2 + 1e-6, '輪郭の外へ出ている');
+  }
+  assert.ok(Math.abs(from - 0.0026) < 1e-6 && top.length >= 3);
+}
+count++;
+// 実物どおりの重なり。1枚板（レスポールのクリーム、エクスプローラーの白、リッケンバッカーの白、'51）には線を付けない
+assert.deepStrictEqual([['gt', 2, 1, 2], ['gt', 8, 2, 0], ['gt', 16, 2, 0], ['ba', 0, 4, 1]].map((v) => pliesOf(...v)), [null, null, null, null]);
+assert.deepStrictEqual([['gt', 0, 2, 0], ['gt', 6, 1, 1], ['ba', 2, 2, 1]].map((v) => pliesOf(...v).filter(([, hex]) => hex).length), [1, 3, 1]);
+console.log('  ok   ピックガードの縁は、実物どおりの層になる');
 console.log(`${count} 件成功`);

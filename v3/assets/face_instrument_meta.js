@@ -10,8 +10,8 @@ export const INSTRUMENT_COLOR_NAMES = ['黒', '白', 'クリーム', '赤', '青
 // べっ甲の見本（深い赤・ワインレッド基調にわずかな琥珀が混ざるまだら模様）
 const TORTOISE_SWATCH = 'radial-gradient(ellipse 18% 15% at 24% 30%, #e06819 0 18%, #b22d12 44%, #86160e 70%, transparent 88%), radial-gradient(ellipse 26% 20% at 68% 64%, #86160e 0 28%, #580c0a 62%, transparent 86%), radial-gradient(ellipse 22% 18% at 60% 24%, #b22d12 0 24%, #580c0a 60%, transparent 84%), radial-gradient(ellipse 24% 20% at 34% 74%, #2b0606 0 38%, transparent 74%), radial-gradient(ellipse 28% 22% at 50% 50%, #580c0a 0 42%, transparent 76%), #2b0606';
 export const PICKGUARD_COLORS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#8a4b2a', '#e9b8a0',
-  // べっ甲。縁をわずかに残して、白い輪を重ねる
-  `radial-gradient(circle closest-side, transparent 76%, #f4f2ee 78% 89%, transparent 91%), ${TORTOISE_SWATCH}`,
+  // べっ甲。縁に白・黒・白の輪を重ねる
+  `radial-gradient(circle closest-side, transparent 70%, #f4f2ee 72% 79%, #17150f 81% 85%, #f4f2ee 87% 94%, transparent 96%), ${TORTOISE_SWATCH}`,
   // ホワイトパール（淡いかけらの見本）
   'conic-gradient(from 20deg at 34% 38%, #ffffff 0 14%, #c4c8cb 0 31%, #eeeeeb 0 52%, #d6d8d9 0 70%, transparent 0), conic-gradient(from 200deg at 66% 64%, #d0d3d5 0 18%, #ffffff 0 36%, #bfc4c8 0 50%, #f3f3f0 0 68%, transparent 0), #e4e6e6',
   // パーツと同じ色（金・銀の見本）
@@ -48,6 +48,7 @@ export const GRAIN_NAMES = ['なし', '虎杢', 'ナチュラル', '板目', '�
 export const GRAIN_ORDER = [0, 2, 3, 1, 13, 11, 10, 4, 5, 6, 7, 8, 9, 12]; // 裏とネックにも出るものを先に並べる
 export const AGE_NAMES = ['なし', 'ウェザーチェック', 'エイジド・ライト', 'エイジド・ヘビー', 'エイジド・スーパーヘビー', 'ラメ'];
 export const AGE_ORDER = [0, 5, 1, 2, 3, 4];
+export const BODY_FINISH_NAMES = ['標準', 'グロス', 'サテン', 'マット'];
 export const NECK_FINISH_NAMES = ['標準', 'グロス', 'サテン', 'オイル'];
 export const GRAIN_DEPTH_NAMES = ['薄め', '標準', '濃いめ'];
 /*

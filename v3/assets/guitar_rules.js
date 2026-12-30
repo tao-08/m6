@@ -76,7 +76,7 @@ const ROSE_NECK = 5; // gtWood・baWood の番号。ローズウッドのネッ�
 export function neckFinishOf(p, pre) {
   return p[`${pre}NeckFinish`] || (p[`${pre}Wood`] === ROSE_NECK ? 3 : SATIN_NECKS[pre].includes(p[`${pre}Shape`]) ? 2 : 1);
 }
-/** 質感の名前の最後に付ける艶の番号（instrument_real.js の SHEENS）。1〜3 は上の塗装、4 はオイルだけのローズウッド、5 はみがいたエボニー */
+/** 質感の名前の最後に付ける艶の番号（instrument_real.js の SHEENS）。1〜3 は上の塗装、4 はオイルだけのローズウッド、5 はみがいたエボニー、6 と 7 は胴のサテンとマット */
 const [SHEEN_ROSE, SHEEN_EBONY] = [4, 5];
 /** 指板の艶。油の多いローズウッドの仲間とエボニーは塗らず、メイプルはネックと一緒に塗る。リッケンバッカーはローズウッドも塗る */
 export function boardSheenOf(p, pre) {
@@ -85,10 +85,15 @@ export function boardSheenOf(p, pre) {
   if (kind === EBONY_KIND) return painted ? neckFinishOf(p, pre) : SHEEN_EBONY;
   return painted || kind === NECK_KIND || kind === ROAST_KIND ? neckFinishOf(p, pre) : SHEEN_ROSE;
 }
-/** 質感の名前に艶の番号を足す。グロスの塗りつぶしは胴の塗装と同じなので、そのまま */
-export function withSheen(finish, sheen) {
+const SATIN_BODIES = [20]; // gtShape。HLX-500。ほかの形はグロス
+/** 胴の艶の番号。グロスは 1 */
+export function bodySheenOf(p, pre) {
+  return [0, 1, 6, 7][p[`${pre}BodyFinish`] || (pre === 'gt' && SATIN_BODIES.includes(p.gtShape) ? 2 : 1)];
+}
+/** 質感の名前に艶の番号を足す。グロスの塗りつぶしは胴の塗装と同じなので、そのまま（mark を渡すと必ず足す） */
+export function withSheen(finish, sheen, mark = false) {
   const [base, spec = '0-1'] = finish.split(':');
-  if (base === 'body' && sheen === 1) return finish;
+  if (base === 'body' && sheen === 1 && !mark) return finish;
   return `${base}:${[...spec.split('-'), ...Array(7).fill('0')].slice(0, 7).join('-')}-${sheen}`;
 }
 /** 木目のパターン。同じパターンでも、板のどこから切り出すか（WOOD_SPOTS 通り）で見た目を変える。ずらす位置 [x, y] と、[年輪の数, 線の濃さ, 横の照り, 山形の強さ] */
@@ -126,6 +131,8 @@ export const HEAD_BIND = 0.0018; // ヘッドのフチの幅
 export const NECK_BODY = 11; // gtWood・baWood の番号
 export const HEAD_JOIN = 0.06; // ネックスルーとセットネックで、ヘッドの裏へつなぐ長さ
 export const GUARD_DROP = 0.0085; // リアルでピックガードの上の面を下げる深さ（厚みは約2mmになる）
+export const GUARD_RIM = 0.0088; // 斜めに削ったべっ甲の縁の、外側の高さ（GUARD_DROP で下げる前）
+export const GLUED_GUARDS = [5]; // gtShape。べっ甲の縁に、斜めの削りでなく多層の帯を貼る形（ES-335。実物は ES-355）
 export const PLATE_TOP = 0.0032; // リアルの金属の板の上の面の高さ。ピックガードの模様より少し高い
 export const BACK_LAYER = 0.014; // 裏の盛り（削りの深さ）
 export const SCULPTED_THICKNESS = 0.049; // ストラトなどの胴の厚み。弦長 648mm の比で 45mm
