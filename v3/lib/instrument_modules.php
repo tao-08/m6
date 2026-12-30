@@ -6,6 +6,7 @@ declare(strict_types=1);
 // face_items.js から読み込まれるファイル。ファイルを足したらここにも足す（tests/face.php が確かめる）
 const INSTRUMENT_MODULES = [
     'face_items', 'face_shapes', 'face_guard_art', 'face_instrument_meta', 'instrument_hardware', 'keyboard_build', 'keyboard_shapes', 'face_stage_gear',
+    'guitar_shapes_fender', 'guitar_shapes_gibson', 'guitar_shapes_gretsch', 'guitar_shapes_rickenbacker', 'guitar_shapes_yamaha', 'guitar_shapes_musicman', 'guitar_shapes_other',
     'guitar_back', 'guitar_bass_bridge', 'guitar_binding', 'guitar_body', 'guitar_bridge', 'guitar_build', 'guitar_choice', 'guitar_extras', 'guitar_floyd', 'guitar_front', 'guitar_geometry', 'guitar_guard',
     'guitar_head', 'guitar_head_data', 'guitar_inlay', 'guitar_inside', 'guitar_jack', 'guitar_knob', 'guitar_knob_print', 'guitar_neck', 'guitar_neck_holes', 'guitar_neck_plate', 'guitar_nut', 'guitar_paint', 'guitar_pickup', 'guitar_rick_bass', 'guitar_rules',
     'guitar_screws', 'guitar_shapes', 'guitar_springs', 'guitar_strap', 'guitar_switch', 'guitar_tail', 'guitar_tail_parts', 'guitar_vibrato',
