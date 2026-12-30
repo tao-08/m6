@@ -173,8 +173,8 @@ const trainLocal = (() => {
       }));
 
       // ---- 秋葉原のホーム ----
-      stand('秋葉原', 8370, 8598, (q) => W(q) + 1.66, (q) => W(q) + 7.3, { roof: [8371, 8597], y: 5, people: 1 });
-      stand('秋葉原', 8370, 8598, (q) => E(q) - 7.6, (q) => E(q) - 1.62, { roof: [8371, 8597], y: 5, people: 1 });
+      stand('秋葉原', 8370, 8598, (q) => W(q) + 1.66, (q) => W(q) + 7.3, { roof: [8371, 8597], y: 5, people: 1, lines: [['JB', -1], ['JB', -1]] });
+      stand('秋葉原', 8370, 8598, (q) => E(q) - 7.6, (q) => E(q) - 1.62, { roof: [8371, 8597], y: 5, people: 1, lines: [['JB', 1], ['JB', 1]] });
 
       // ---- 川岸の草木と、地下鉄の低い橋 ----
       each(7842, 7980, 6, (q) => {
@@ -309,7 +309,7 @@ const trainLocal = (() => {
     const [a, b] = [at0 - 100, at0 + 100];
     const { stand } = trainEast.tools(k, a - 1, b + 1);
     level(0, () => {
-      stand('千駄ケ谷', a, b, (q) => rx4(q) + 1.62, (q) => rx4(q) + 6.6, { roof: [a + 12, b - 3], gates: [['old']], people: 0.4, y: 4.7 });
+      stand('千駄ケ谷', a, b, (q) => rx4(q) + 1.62, (q) => rx4(q) + 6.6, { roof: [a + 12, b - 3], gates: [['old']], people: 0.4, y: 4.7, lines: [['JB', -1], ['JB', -1]] });
       // 右の古いホーム。線路に向いた側は板の壁、上は古い屋根
       const [l, r] = [(q) => rx3(q) + 1.7, (q) => rx4(q) - 2.6];
       ribbon('panel', a - 34, b - 8, (q) => [r(q), GROUND], (q) => [r(q), 3.1], rgb('#a9a7a2'), { ul: 1.6 });

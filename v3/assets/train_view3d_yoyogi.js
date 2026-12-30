@@ -131,9 +131,10 @@ const trainYoyogi = (() => {
       }));
 
       // ---- 代々木のホーム。西行きは左、東行きは右のホームの向こう側 ----
-      stand('代々木', 560, 802, between(W, 1.62), (q) => Math.min(Y1(q) - 1.62, 7.6), { roof: [563, 800], gates: [['old'], ['old']], people: 0.5, y: 4.7, face: -1 });
-      stand('代々木', 566, 792, between(R, 1.62), between(E, -1.62), { roof: [569, 790], gates: [['old'], ['old']], people: 0.4, y: 4.7 });
-      stand('代々木', 592, 812, between(Y2, 1.62), between(Y2, 7), { roof: [594, 810], gates: [['old']], people: 0.4, y: 4.7 });
+      // 山手線は、Y1 が原宿・渋谷方面、Y2 が新大久保・池袋方面（左側通行と、各駅停車と分け合うホームから）
+      stand('代々木', 560, 802, between(W, 1.62), (q) => Math.min(Y1(q) - 1.62, 7.6), { roof: [563, 800], gates: [['old'], ['old']], people: 0.5, y: 4.7, lines: [['JB', -1], ['JY', 1]] });
+      stand('代々木', 566, 792, between(R, 1.62), between(E, -1.62), { roof: [569, 790], gates: [['old'], ['old']], people: 0.4, y: 4.7, lines: [['JB', 1], ['JB', 1]] });
+      stand('代々木', 592, 812, between(Y2, 1.62), between(Y2, 7), { roof: [594, 810], gates: [['old']], people: 0.4, y: 4.7, lines: [['JY', -1], ['JY', -1]] });
       // ホームの先の、灰色の機器の箱と柵
       [[555, 3, 1.4, 2.7], [551.5, 3.1, 1.3, 2.9], [548, 3, 1.2, 2.2], [543, 3.2, 1, 2.8]].forEach(([q, x, w, h]) => { box('flat', q, q + 1.6, x, x + w, GROUND, h, '#a7adae', {}); });
       each(440, 545, 3, (q) => { const r = rand(q); plant(q, 3.6 + r * 2, low(q) * 0.3 - 0.3, 2.6, 1.1 + r * 0.9, 1, 0.9 + r * 0.12); });
@@ -185,8 +186,8 @@ const trainYoyogi = (() => {
       box('office', 30, 90, wing - 20, 4, lid + 3.8, 18, '#e4e6e3', { u: 12, v: 14, step: 400, skip: 'u' }); // 駅の上の建物
 
       // ---- 新宿のホーム。右に 16 番線、左は工事の白い壁 ----
-      stand('新宿', -138, NEAR_END, between(Y2, 1.62), between(W, -1.62), { roof: [-134, NEAR_END - 1], gates: [null, ['slit']], people: 1.7, y: 4.8, post: '#c9c7bd' });
-      stand('新宿', -130, NEAR_END - 4, between(E, 1.9), between(Y1, -1.62), { roof: [-126, NEAR_END - 6], people: 1.1, y: 4.8, post: '#c9c7bd' });
+      stand('新宿', -138, NEAR_END, between(Y2, 1.62), between(W, -1.62), { roof: [-134, NEAR_END - 1], gates: [null, ['slit']], people: 1.7, y: 4.8, post: '#c9c7bd', lines: [['JY', -1], ['JB', -1]] });
+      stand('新宿', -130, NEAR_END - 4, between(E, 1.9), between(Y1, -1.62), { roof: [-126, NEAR_END - 6], people: 1.1, y: 4.8, post: '#c9c7bd', lines: [['JB', 1], ['JY', 1]] });
       const wall = 4.3;
       rib('concrete', -70, g0, [wall - 0.5, GROUND], [wall - 0.5, 0.9], rgb('#a8a294'), { ul: 6 });
       rib('flat', -70, g0, [wall - 0.5, 0.9], [wall, 0.9], rgb('#c9c4b7'));
