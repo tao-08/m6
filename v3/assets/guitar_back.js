@@ -109,6 +109,8 @@ export function backDetails(b, { skin, pre, shapeIndex, poly, body, rim, front, 
     }
   }
 }
+/** ふたの形の輪郭 [[x, y]…]。胴の中を見せるとき、この形に合わせて掘る（guitar_inside.js） */
+const ringOf = (shape, n = 10) => shape.getPoints(n).map((v) => [v.x, v.y]);
 /** レスポールの裏: 丸いふた（切り替え）、大きいふた（つまみ）、上の縁のストラップの留め具 */
 export function lesPaulBack(b, { poly, body, rim, neckHalf, metal, pin }) {
   const u = body.curves.scale / 1000;
@@ -118,12 +120,14 @@ export function lesPaulBack(b, { poly, body, rim, neckHalf, metal, pin }) {
   const { at: [tx, ty], plate: tr } = body.curves.toggle;
   b.add(new THREE.CylinderGeometry(tr * u * 1.25, tr * u * 1.25, 0.0016, 28).rotateX(PI / 2).translate(tx * u, -ty * u, z - 0.0008), cover, { finish: 'plastic' });
   for (const a of [PI / 2, PI * 7 / 6, PI * 11 / 6]) screw(tx * u + Math.cos(a) * tr * u, -ty * u + Math.sin(a) * tr * u);
-  const lid = [[92, 62], [118, 40], [178, 50], [188, 70], [186, 182], [168, 200], [120, 190], [96, 150]].map(([x, y]) => [x * u, -y * u]);
+  const lid = [[84, 98], [98, 80], [150, 46], [178, 44], [190, 60], [189, 110], [188, 150], [178, 166], [122, 204], [98, 204], [86, 188], [84, 140]].map( // 4つのポットを全部おおう
+    ([x, y]) => [x * u, -y * u]);
   b.add(new THREE.ExtrudeGeometry(outline(lid, true), { depth: 0.0016, bevelEnabled: false, curveSegments: 6 }).translate(0, 0, z - 0.0016), cover, { finish: 'plastic' });
-  for (const [x, y] of [[125, 52], [102, 105], [178, 118], [160, 188]]) screw(x * u, -y * u);
+  for (const [x, y] of [[172, 53], [95, 95], [178, 154], [99, 193]]) screw(x * u, -y * u);
   const px = -(neckHalf + 0.05);
   const py = spans(poly, 0, px).at(-1);
   if (pin && py !== undefined) b.add(sphere(V(px, py + 0.006, 0), 0.01, 0.01, 0.01, 8, 6), metal);
+  return [ringOf(outline(lid, true), 60), ringOf(new THREE.Shape().absarc(tx * u, -ty * u, tr * u * 1.25, 0, PI * 2), 32)];
 }
 /**
  * PRS の裏の黒いふた2枚（バネと、つまみの配線）。ビグスビーを付けるときは、バネのふたは無い
@@ -161,6 +165,7 @@ export function prsBack(b, { body, rim, metal, trem, holes, detail }) {
     pin(0.0042, 0.0042, 0.002, 0.0105);
     pin(0.0062, 0.0078, 0.0105, 0.0135);
   }
+  return [ringOf(curveShape(PRS_LIDS.control, body.curves.scale))];
 }
 /** レブスターの裏: 低い弦の反対側の下にある大きいふたと、上の角のストラップピン */
 /** TRBX の裏: つまみの配線の大きいふた、電池のふた、ネックを留める4本のボルト。位置は裏の写真から起こした（正面から見た座標） */
@@ -168,7 +173,8 @@ export function trbxBack(b, { body, rim, metal }) {
   const u = body.curves.scale / 1000;
   const lid = (d, deep) => b.add(new THREE.ExtrudeGeometry(curveShape(d, body.curves.scale), { depth: deep, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -rim - deep), '#1c1b1e', { finish: 'plastic' });
   const screw = (x, y, r, deep) => b.add(new THREE.CylinderGeometry(r, r, 0.0012, 12).rotateX(PI / 2).translate(x * u, -y * u, -rim - deep), metal);
-  lid('M 150 90 L 82 90 C 76 90 73 93 73 99 L 73 280 C 73 287 77 290 84 290 L 100 290 C 126 284 146 268 160 248 C 178 224 188 194 186 164 C 184 134 178 116 167 98 C 163 92 158 90 150 90 Z', 0.0014);
+  const main = 'M 150 90 L 82 90 C 76 90 73 93 73 99 L 73 280 C 73 287 77 290 84 290 L 100 290 C 126 284 146 268 160 248 C 178 224 188 194 186 164 C 184 134 178 116 167 98 C 163 92 158 90 150 90 Z';
+  lid(main, 0.0014);
   for (const [x, y] of [[81, 98], [152, 98], [178, 160], [150, 250], [84, 281], [80, 190]]) screw(x, y, 0.0026, 0.0018);
   lid('M 86 -19 L 129 -19 C 132 -19 133 -18 133 -15 L 133 73 C 133 76 132 78 129 78 L 86 78 C 83 78 82 76 82 73 L 82 -15 C 82 -18 83 -19 86 -19 Z', 0.0014);
   b.add(box(18 * u, 5 * u, 0.0012, V(107.5 * u, 10 * u, -rim - 0.0018)), '#3a3a3f', { finish: 'plastic' }); // 電池のふたのつめ
@@ -180,6 +186,7 @@ export function trbxBack(b, { body, rim, metal }) {
     b.add(at(new THREE.CylinderGeometry(0.0046, 0.005, 0.0012, 18), 0.0022), metal);
     for (const [w, h] of [[0.0055, 0.0011], [0.0011, 0.0055]]) b.add(box(w, h, 0.0004, V(x * u, -y * u, -rim - 0.0029)), darker(metal, 0.6));
   }
+  return [ringOf(curveShape(main, body.curves.scale))];
 }
 export function revstarBack(b, { body, rim, metal, detail }) {
   const u = body.curves.scale / 1000;
@@ -188,6 +195,7 @@ export function revstarBack(b, { body, rim, metal, detail }) {
   for (const [x, y] of [[132, 60], [196, 68], [196, 160], [138, 220], [72, 150]]) b.add(new THREE.CylinderGeometry(0.0032, 0.0032, 0.0012, 10).rotateX(PI / 2).translate(x * u, -y * u, -rim - 0.0021), metal);
   b.part('pin');
   strapButton(b, -138 * u, 236 * u, -rim, metal, detail > 1 && 'dish', detail);
+  return [ringOf(outline(lid, true), 60)];
 }
 /** エクスプローラーの裏: つまみの並びに沿った、両端の丸い細長いふた */
 export function explorerBack(b, { body, rim, metal }) {
@@ -197,6 +205,7 @@ export function explorerBack(b, { body, rim, metal }) {
   const lid = new THREE.Shape().absarc(to[0], to[1], r, turn - PI / 2, turn + PI / 2).absarc(from[0], from[1], r, turn + PI / 2, turn + PI * 1.5);
   b.add(new THREE.ExtrudeGeometry(lid, { depth: 0.0016, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -rim - 0.0016), '#1c1b1e', { finish: 'plastic' });
   for (const [x, y] of [from, to]) b.add(new THREE.CylinderGeometry(0.0032, 0.0032, 0.0012, 10).rotateX(PI / 2).translate(x, y, -rim - 0.0021), metal);
+  return [ringOf(lid)];
 }
 /** 裏のふた。d = 正面から見た輪郭、holes = 弦を通す長い穴 */
 export function backLids(b, c, deep, metal) {
@@ -209,4 +218,5 @@ export function backLids(b, c, deep, metal) {
     }
     for (const [x, y] of holes) b.add(roundPlate(5.4 * u, 9 * u, 2.6 * u, 0.0003, x * u, -y * u, -deep - 0.0018), DARK, { finish: 'matte' });
   }
+  return c.lids.map(({ d }) => ringOf(curveShape(d, c.scale)));
 }
