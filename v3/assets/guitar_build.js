@@ -9,7 +9,7 @@ import { fretWrap, pickupFence } from './guitar_extras.js';
 import { floydSocket } from './guitar_floyd.js';
 import { bridgeKind, detailedBridge, strandTail } from './guitar_bridge.js';
 import { holeOutlines, archDome, PAINT_LIFT, holePocket } from './guitar_front.js';
-import { edge, topFace, spans, toEdge, hullOf, smooth, withoutFront, punch, flatFace, underLine, band, bevelTrim, mirrorZ, circle, holeRim, finer, roundPlate, flat } from './guitar_geometry.js';
+import { edge, topFace, spans, toEdge, sprayDepth, smooth, withoutFront, punch, flatFace, underLine, band, bevelTrim, mirrorZ, circle, holeRim, finer, roundPlate, flat } from './guitar_geometry.js';
 import { guardBracket, guardPoints, guardArt, raisedGuard, fingerRest, guardPlies } from './guitar_guard.js';
 import { headPainter, HEADS, BASS_HEADS, GUITAR_HEADS, headClamp, curveHead, headJoin, headBinding, nutSlope, headStrings } from './guitar_head.js';
 import { inlayOf, fretMarks } from './guitar_inlay.js';
@@ -131,11 +131,13 @@ function stringed(p, bass, detail = 1) {
   const bindWidth = !bind ? 0 : bindLines ? bindOuter + lineWidth(bindLines.front) : Math.max(0.0025, (body.binding ? (1 - body.binding[1]) * 0.14 : 0.0055) - flare); // 表のフチが内側へ入る幅
   const bursts = BURSTS[index];
   const stops = bursts && bursts.map(([, hex]) => new THREE.Color(hex));
+  const [bodyLow, bodyHigh] = [Math.min(...poly.map((v) => v[1])), Math.max(...poly.map((v) => v[1]))];
   /** サンバーストの色。縁から中央へ */
   const burstAt = (x, y, around = poly) => {
     let d = toEdge(around, x, y) - bindWidth;
-    // くびれは黒を細くする。実物の吹き付けは、胴のへこんだ所で色が縁の近くまで出る
-    d += Math.min(0.012, 0.4 * Math.max(0, toEdge(hullOf(around), x, y) - toEdge(around, x, y)));
+    // 実物の吹き付けは、角では両側から届いて縁の色で埋まり、くびれでは中央の色が縁の近くまで出る
+    d = Math.max(0, d + Math.max(-0.06, Math.min(0.012, sprayDepth(around, x, y) - toEdge(around, x, y) + 0.006)));
+    if (real && p.gtShape === LES_PAUL && !bass) d = Math.max(0, d - 0.024 * smooth(Math.max(0, Math.min(1, ((y - bodyLow) / (bodyHigh - bodyLow) - 0.6) / 0.2)))); // レスポールは、ネックの脇まで縁の色が広い
     return burstMix(new THREE.Color(), bursts, stops, d / 0.1); // BURSTS の 1 = 縁から 10cm 弱
   };
   let backEdge = null; // 削った裏の面の外周（リアル）
