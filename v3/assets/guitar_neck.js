@@ -20,9 +20,9 @@ export function chosenNeckColor(p, pre) {
 }
 /**
  * ネックとヘッドの裏を通る、2本の濃い木の筋（貼り合わせのネック）。ネックは roundNeck の断面に沿わせる
- * from = 下の端の高さ、rear = ヘッドの裏の高さ、at = 中央からの幅、square = 断面の角ばり、outline = ヘッドの輪郭
+ * from = 下の端の高さ、rear = ヘッドの裏の高さ、at = 中央からの幅、square = 断面の角ばり、outline = ヘッドの輪郭、finish = 質感
  */
-export function neckLines(b, { wide, high, rear, top, from, square, outline: head, at }) {
+export function neckLines(b, { wide, high, rear, top, from, square, outline: head, at, finish }) {
   const half = 0.0026;
   const sides = 12;
   const surface = (x, y) => { // roundNeck の裏の面。同じ分け方の折れ線
@@ -54,7 +54,7 @@ export function neckLines(b, { wide, high, rear, top, from, square, outline: hea
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
   g.computeVertexNormals();
-  b.add(g, '#b9733a', { finish: 'wood' });
+  b.add(g, '#b9733a', { finish });
 }
 /** リアルのネックの裏。指板の下を、丸みのある D 形の断面でつなぐ。wide(y) = 幅、top と low = 両端の高さ、z = 指板の下の面 */
 export function roundNeck(wide, low, high, z, deep, sides = 12, steps = 1, square = () => 0, open = false) { // open = 両端と上の面を作らない（前後のネックと指板に隠れる所）。deep は厚み。高さで変えるときは関数と分割数を渡す。square は断面の角ばり 0〜1
