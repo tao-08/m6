@@ -8,19 +8,20 @@ export const MM = 1 / 920; // 実物の 1mm
  * 低音弦側 = 長いほうの角の側。肘は表の低音弦側の縁、腹は裏の同じ側（裏から見ると反対の側）
  */
 export const CONTOURED = { gt: [0, 3, 15], ba: [0, 1, 2] }; // 削りのある形
-export const ROUND_FRONT = { gt: [0, 3, 15], ba: [0, 1] }; // 表の縁も裏と同じくらい丸い形（ストラト、ジャズマスター、プレベ、ジャズベ）
+export const ROUND_FRONT = { gt: [0, 3, 15], ba: [0, 1, 2] }; // 表の縁も裏と同じくらい丸い形（ストラト、ジャズマスター、プレベ、ジャズベ、スティングレイ）
 export const BOLT_ON = { gt: [0, 1, 3, 13, 14, 15, 20], ba: [0, 1, 2, 7] }; // ネックプレートのある形（ネックスルーとセットネックは除く）
 export const SPRINGS = { gt: [0], ba: [] };
 export const LES_PAUL = 2;
 export const SPECIALS = [21, 22]; // gtShape。レスポール・スペシャル（片側と、ダブルカッタウェイ）。平らな胴で、ネックは胴と平行
 export const SG_NECK_END = 0.135; // SG の指板の端の高さ（ピックガードの上端）
 export const THICK_BOTTOM = [LES_PAUL, 5]; // gtShape。胴の下半分が厚い形（レスポール、ES-335）
-export const ARCHTOP = { [LES_PAUL]: 11, 5: 13, 9: 11, 12: 11 }; // 中心線の頂点が縁より高い分（mm）。gtShape
+export const GRETSCHES = [12, 23, 24]; // gtShape。グレッチ（ナッシュビル、ホワイトファルコン、テネシーローズ）
+export const ARCHTOP = { [LES_PAUL]: 11, 5: 13, 9: 11, 12: 11, 23: 12, 24: 10 }; // 中心線の頂点が縁より高い分（mm）。gtShape
 export const ARCH_EDGE = 0.055; // 縁でドームを平らな面へなじませる幅
 export const ARCH_CARVE = 0.065; // PRS の削り出しが、縁から立ち上がりきる幅
 export const BLUR = 0.012; // その距離をならす幅
-export const ARCH_RAMP = { 12: 0.07 }; // 縁からこの幅をほぼ直線で立ち上げ、内側を緩い天面にする形。gtShape
-export const FLOAT_GUARD = [LES_PAUL, 5, 12]; // gtShape。ピックガードを胴から浮かせて、金具で支える形
+export const ARCH_RAMP = { 12: 0.07, 23: 0.07, 24: 0.07 }; // 縁からこの幅をほぼ直線で立ち上げ、内側を緩い天面にする形。gtShape
+export const FLOAT_GUARD = [LES_PAUL, 5, ...GRETSCHES]; // gtShape。ピックガードを胴から浮かせて、金具で支える形
 export const FLOAT_GAP = 0.0055; // 胴の中央でのすき間（約5mm）。縁へ向かって広がる
 export const PACIFICA = 15; // gtShape
 export const RICKS = [16, 17, 18, 19]; // gtShape。リッケンバッカー
@@ -30,16 +31,16 @@ export const PRS = 9; // gtShape。胴の裏の色（gtBack）を表と別に選
 export const NECK_ANGLES = { 2: 4.5, 5: 3 }; // ネックが胴に対して後ろへ倒れる角度（度）。レスポールと ES-335。並びは gtShape
 // ヘッドがネックから後ろへ倒れる角度（度）。並びは gtShape / baShape の番号。0 にするとその形は真っすぐになる
 export const HEAD_ANGLES = {
-  //   0  1   2  3  4   5   6   7   8   9  10  11  12  13 14 15 16 17 18 19 20  21  22
-  gt: [0, 0, 17, 0, 0, 17, 17, 17, 0, 10, 15, 12, 14, 0, 0, 0, 6, 6, 6, 6, 0, 17, 17],
+  //   0  1   2  3  4   5   6   7   8   9  10  11  12  13 14 15 16 17 18 19 20  21  22  23  24
+  gt: [0, 0, 17, 0, 0, 17, 17, 17, 0, 10, 15, 12, 14, 0, 0, 0, 6, 6, 6, 6, 0, 17, 17, 14, 14],
   ba: [0, 0, 8, 8, 8, 8, 10, 0, 0, 0, 0, 0, 6, 6],
 };
 export const LP_HEEL = 0.06; // ヒールが胴から立ち上がる長さ
 export const GOLD_TOP = 20; // gtColor の番号
 export const GLITTER = 5; // gtAge・baAge の「ラメ」
 export const MAHOGANY = '#85381a';
-// 指板の横のフチの色（リアル）。番号は gtShape。ギブソン系はクリーム、グレッチは白
-export const BOARD_BINDS = { 2: '#f1e3bd', 5: '#f1e3bd', 6: '#f1e3bd', 7: '#f1e3bd', 8: '#f1e3bd', 12: '#ffffff', 13: '#ffffff', 17: '#ffffff', 18: '#ffffff', 19: '#ffffff', 21: '#f1e3bd', 22: '#f1e3bd' };
+// 指板の横のフチの色（リアル）。番号は gtShape。レスポール（Special と Double Cut も）・ES-335・SG・レブスターはクリーム、グレッチは型ごとの白、ほかは白。フライングVとエクスプローラーの実物にはフチが無い
+export const BOARD_BINDS = { 2: '#f1e3bd', 5: '#f1e3bd', 6: '#f1e3bd', 11: '#f1e3bd', 12: '#ffffff', 13: '#ffffff', 17: '#ffffff', 18: '#ffffff', 19: '#ffffff', 21: '#f1e3bd', 22: '#f1e3bd', 23: '#f4ecd6', 24: '#efe3bf' };
 export const BOARD_BIND = 0.0018; // その幅（約2mm）
 /* 材質が描くネックと指板の木目の番号。実物の写真に合わせて樹種ごとに描き分ける */
 export const NECK_KIND = 14; // メイプル
