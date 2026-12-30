@@ -11,15 +11,15 @@ const TrainCue = (() => {
   const RAIL = 25;   // レールの継ぎ目の間隔（m）
   const NEXT = 120;  // 駅を出てから、次の駅を告げるまで（m）
   const SOON = 500;  // まもなく、を告げる手前の距離（m）
-  // 線路の上にかかる橋など。眺め（train_view3d.js・_east.js・_tokyo.js の COVERS）と同じ位置
-  const COVERS = [[2292, 2508], [3434, 3458], [3494, 3506], [3546, 3568], [4376, 4404], [5584, 5684], [7557, 7584], [9399, 9417]];
+  // 線路の上にかかる橋など。眺め（train_view3d.js・_east.js・_tokyo.js・_nakano.js の COVERS）と同じ位置
+  const COVERS = [[2292, 2508], [3434, 3458], [3494, 3506], [3546, 3568], [4376, 4404], [5584, 5684], [7557, 7584], [9399, 9417], [-2905, -2812], [-836, -786]];
 
   const covered = (line, pos) => [line.tunnel, ...COVERS].some((c) => c && pos >= c[0] && pos <= c[1]);
 
   /** このコマで鳴らすものの名前を返す。memo は前のコマの状態 */
   function cues(memo, s) {
     const out = [];
-    const id = s.line.stop;
+    const id = s.line.to;
     if (memo.id !== id) Object.assign(memo, { id, joint: Math.floor(s.pos / RAIL), notch: s.notch, closed: false, next: false, soon: false });
     if (!memo.closed && s.door > 0 && s.door <= 5) { memo.closed = true; out.push('doorClose'); }
     const joint = Math.floor(s.pos / RAIL);
