@@ -38,7 +38,7 @@ const LAYOUT = {
   fender: placed(SPACE_TWIN),
   marshall: { size: SIZE_2203, draw: draw2203, space: SPACE_2203, whole: true },
   dsl: { size: SIZE_DSL, draw: drawDsl, space: SPACE_DSL, whole: true },
-  orange: { ...placed(SPACE_ORANGE), whole: false }, vox: placed(SPACE_AC30), jc: placed(SPACE_JC),
+  orange: placed(SPACE_ORANGE), vox: placed(SPACE_AC30), jc: placed(SPACE_JC),
   svt: { ...placed(SPACE_SVT), bass: true }, bassman: { ...placed(SPACE_BASSMAN), bass: true },
 };
 /** 外側ごと見られるアンプか */

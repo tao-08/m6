@@ -9,7 +9,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import { createAmpPanel } from './amp_panel.js';
 
 export const UNIT = 29.24; // 1 が何 mm か（instrument_amp_3d.js の MM の逆数）
-const DIALS = { 'ゲイン': 'gain', '低音': 'bass', '中音': 'mid', '高音': 'treble' };
+const DIALS = { 'ゲイン': 'gain', '低音': 'bass', '中音': 'mid', '高音': 'treble', 'F.A.C.': 'fac' };
 /*
  * 向き。シャーシの中から見た x・y・z が、それぞれ外側のどちらへ向くか
  *   up   真空管が上、開いた側が下（ヘッド）        down  真空管がぶら下がり、開いた側が上（Twin・JC）
@@ -25,6 +25,7 @@ const STACK = { zones: [['up']], speakers: [...pairs(168, [252], 322, 148), ...p
 const PLACE = {
   fender: { zones: [['down']], speakers: pairs(150, [245], 238, 148) },
   marshall: STACK, dsl: STACK,
+  orange: { zones: [['up']], speakers: pairs(172, [252, 608], 296, 148), plug: [0, 470, -18] },
   vox: { zones: [['rise', [150, 410, 1792, 838]], ['flat', [150, 0, 1792, 410], { fold: 410 }]], speakers: pairs(158, [217], 232, 146) },
   jc: { zones: [['down']], speakers: pairs(172, [296], 214, 146) },
   svt: { zones: [['down', [-1080, 1290, 1230, 1920]], ['up', [-820, 40, 1915, 1240], { at: [0, 1218 + 66, 84], from: [547, 40] }]], speakers: pairs(148, [168, 452, 736, 1020], 372, 122), plug: [0, 640, -14] },
