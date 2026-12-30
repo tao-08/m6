@@ -42,7 +42,7 @@ $state = static fn(array $it, int $i): string => isset($it['exhibit'])
 
 render_header('ギャラリー', 'tools');
 ?>
-<?php if ($mine): ?><link rel="stylesheet" href="<?= asset_url('assets/instrument_sim.css') ?>"><?php endif; ?>
+<link rel="stylesheet" href="<?= asset_url('assets/instrument_sim.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/instrument_gallery.css') ?>">
 <nav class="crumbs"><a href="tools?tab=game&amp;sub=instrument">ツール</a> / ギャラリー</nav>
 <h1 class="display display--sm">ギャラリー</h1>
@@ -59,7 +59,7 @@ render_header('ギャラリー', 'tools');
 <?php if (!$items): ?>
 <div class="empty card"><p class="empty__title"><?= $mine ? 'お気に入りの楽器はまだありません' : '公開された楽器はまだありません' ?></p></div>
 <?php else: ?>
-<div class="igal" id="igal" tabindex="0" role="region" aria-label="<?= $mine ? 'お気に入りの楽器' : '公開中の楽器' ?>" data-items="<?= h(json_encode($items, JSON_UNESCAPED_UNICODE)) ?>">
+<div class="igal" id="igal" tabindex="0" role="region" aria-label="<?= $mine ? 'お気に入りの楽器' : '公開中の楽器' ?>" data-voice="<?= asset_url('assets/instrument_voice.js') ?>" data-items="<?= h(json_encode($items, JSON_UNESCAPED_UNICODE)) ?>">
     <ul class="igal__track">
         <?php foreach ($items as $i => $it): ?>
         <li class="igal__item">
@@ -105,14 +105,15 @@ render_header('ギャラリー', 'tools');
             <button type="button" class="icon-btn is-active" data-look="light" aria-pressed="true" aria-label="照明" title="照明"><?= icon('lightbulb') ?></button>
         </div>
     </div>
+    <div class="igal-view__play" data-view-board hidden></div>
     <?php if ($mine): ?>
     <?php require __DIR__ . '/partials/instrument_memo.php'; ?>
     <?php else: ?>
     <p class="igal-view__memo muted small" data-view-memo></p>
     <?php endif; ?>
-    <div class="form-actions"><a class="btn btn--primary btn--sm" href="instrument_sim" data-view-copy<?= $mine ? ' data-mine' : '' ?>><?= icon('edit') ?> 編集</a></div>
+    <div class="form-actions"><button type="button" class="btn btn--sm" data-view-play aria-pressed="false"><?= icon('music_note') ?> 演奏する</button><a class="btn btn--primary btn--sm" href="instrument_sim" data-view-copy<?= $mine ? ' data-mine' : '' ?>><?= icon('edit') ?> 編集</a></div>
 <?= sheet_close() ?>
-<script type="importmap"><?= instrument_import_map(['instrument_build', 'instrument_real', 'instrument_knob', 'instrument_cut', 'instrument_surface', 'instrument_stickers', 'instrument_stage']) ?></script>
+<script type="importmap"><?= instrument_import_map(['instrument_build', 'instrument_real', 'instrument_knob', 'instrument_cut', 'instrument_surface', 'instrument_stickers', 'instrument_stage', 'instrument_play', 'instrument_sound', 'instrument_voice']) ?></script>
 <script src="<?= asset_url('assets/face_parts.js') ?>"></script>
 <script type="module" src="<?= asset_url('assets/instrument_gallery.js') ?>"></script>
 <?php endif; ?>

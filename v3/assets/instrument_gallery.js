@@ -4,7 +4,8 @@ import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
 import { buildInstrument } from './instrument_build.js';
-import { takeOff } from './instrument_stage.js';
+import { isStringless, takeOff } from './instrument_stage.js';
+import { createPlayer } from './instrument_play.js';
 import { SHAPE_NAMES } from './face_instrument_meta.js';
 import { createStickerView } from './instrument_stickers.js';
 
@@ -193,6 +194,26 @@ async function fillMemo(item) {
   window.autoform?.resync(memoForm);
 }
 
+/* ----- 演奏する。指板は 3D の下に出す ----- */
+const player = createPlayer({ voice: root.dataset.voice });
+const playBtn = dialog.querySelector('[data-view-play]');
+const playArea = dialog.querySelector('[data-view-board]');
+function setPlaying(on) {
+  if (on) {
+    player.set(window.FaceParts.normalize(viewing.parts), viewing.kind);
+    playArea.replaceChildren(...player.groups());
+    player.demo();
+  } else {
+    player.set(null, '');
+    playArea.replaceChildren();
+  }
+  playArea.hidden = !on;
+  dialog.classList.toggle('is-playing', on);
+  playBtn.setAttribute('aria-pressed', String(on));
+  if (on) dialog.querySelector('.modal__title').scrollIntoView({ block: 'nearest' });
+}
+playBtn.addEventListener('click', () => setPlaying(playArea.hidden));
+
 const openPreview = async (e) => {
   const node = e.target.closest('[data-index]');
   if (!node || !viewer) return;
@@ -202,6 +223,7 @@ const openPreview = async (e) => {
   dialog.querySelector('.modal__title').textContent = item.name || shapeName(item);
   const memo = dialog.querySelector('[data-view-memo]');
   if (memo) memo.textContent = item.memo;
+  playBtn.hidden = item.kind === 'kb' || isStringless(window.FaceParts.normalize(item.parts), item.kind);
   resetView();
   stage.append(viewer.canvas);
   viewer.show(item);
@@ -213,6 +235,7 @@ track.addEventListener('click', openPreview);
 document.getElementById('igal-list').addEventListener('click', openPreview);
 dialog.addEventListener('close', () => {
   setFull(false);
+  setPlaying(false);
   pointers.clear();
   lastPinch = 0;
   pinched = false;

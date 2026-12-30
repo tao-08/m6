@@ -9,7 +9,7 @@
 import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
-import { createPlayer } from './instrument_play.js';
+import { createPlayer, el } from './instrument_play.js';
 import { BODY_WOOD_NAMES, GAUGE_NAMES, stringTypeNames, standardBodyWood, isAcoustic, toneOf, withTone } from './instrument_sound.js';
 import { NECK_KIND, NECK_KINDS, BOARD_KINDS, woodCuts } from './guitar_rules.js';
 import { FITS, fitOf, withFit, hasPegButton } from './guitar_choice.js';
@@ -18,7 +18,7 @@ import { buildInstrument } from './instrument_build.js';
 import { createStickers, SIZE } from './instrument_stickers.js';
 import { createSteps } from './instrument_steps.js';
 import { sound } from './instrument_effects.js';
-import { isOff, missing, takeOff, withOff } from './instrument_stage.js';
+import { isOff, isStringless, takeOff, withOff } from './instrument_stage.js';
 import {
   INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
   METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
@@ -43,19 +43,6 @@ const favsEl = root.querySelector('[data-favs]');
 const makeBtn = root.querySelector('[data-act="make"]');
 const soundBtn = root.querySelector('[data-act="sound"]'); // 組み立ての動きの音
 const favBtn = root.querySelector('[data-act="favorite"]'); // 表が無いサーバーでは出ない
-
-const el = (tag, attrs = {}, ...children) => {
-  const node = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v === null || v === undefined || v === false) continue;
-    if (k === 'on') for (const [ev, fn] of Object.entries(v)) node.addEventListener(ev, fn);
-    else if (k === 'text') node.textContent = v;
-    else if (k === 'class') node.className = v;
-    else node.setAttribute(k, v === true ? '' : String(v));
-  }
-  for (const c of children) if (c) node.append(c);
-  return node;
-};
 
 let instrument = 'gt';
 let section = 'shape'; // 設定のタブ（キーボードは項目が少ないので分けない）
@@ -125,9 +112,9 @@ function initThree() {
   return true;
 }
 
-const player = createPlayer({ el, voice: root.dataset.voice });
+const player = createPlayer({ voice: root.dataset.voice });
 function rebuildMesh() {
-  const silent = instrument === 'kb' || Boolean(steps?.on) || missing(parts, instrument).hide.includes('string'); // 組み立て中と、弦の無い楽器は鳴らない
+  const silent = instrument === 'kb' || Boolean(steps?.on) || isStringless(parts, instrument); // 組み立て中と、弦の無い楽器は鳴らない
   player.set(parts, silent ? '' : instrument);
   playBtn.hidden = silent;
   if (!holder) return;

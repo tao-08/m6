@@ -24,6 +24,8 @@ export function missing(p, pre) {
     cavity: [off('Peg') && 'head', off('Bridge') && 'bridge', off('Guard') && 'route'].filter(Boolean),
   };
 }
+/** 弦が無く、音が鳴らないか */
+export const isStringless = (p, pre) => missing(p, pre).hide.includes('string');
 /** 組み立て終えた楽器から、付けない部品を外す。obj は、材質を付けたあとの buildInstrument の形 */
 export function takeOff(obj, pre, p) {
   if (!p[`${pre}Off`] || !obj.children[0].geometry?.userData.parts) return;

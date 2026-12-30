@@ -1,5 +1,5 @@
 /* =====================================================================
- *  assets/instrument_play.js — 楽器シミュレーターの「サウンド」: 音を鳴らす所
+ *  assets/instrument_play.js — 楽器の音を鳴らす所（楽器シミュレーターの「サウンド」と、ギャラリーの「演奏する」）
  * =====================================================================
  *  楽器 → 数字は instrument_sound.js、数字 → 波形は instrument_voice.js（Worker）。ここは再生と、押す所だけを持つ。
  *  鳴らす道具（AudioContext）は、最初に押したときに作る。計算した音は、楽器か設定が変わるまで使い回す。
@@ -17,8 +17,22 @@ const TOOLS = { finger: '指', nylon: 'ナイロン', celluloid: 'セルロイ�
 const SLOTS = ['フロント', 'センター', 'リア'];
 const SPOTS = { gt: [0.03, 0.12, 0.25], ba: [0.04, 0.15, 0.3], ac: [0.04, 0.14, 0.26] }; // 弾く位置 [最小, 最初, 最大]。駒から m
 
-/** el = 要素を作る関数、voice = instrument_voice.js の URL */
-export function createPlayer({ el, voice }) {
+/** 要素を作る */
+export const el = (tag, attrs = {}, ...children) => {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === 'on') for (const [ev, fn] of Object.entries(v)) node.addEventListener(ev, fn);
+    else if (k === 'text') node.textContent = v;
+    else if (k === 'class') node.className = v;
+    else node.setAttribute(k, v === true ? '' : String(v));
+  }
+  for (const c of children) if (c) node.append(c);
+  return node;
+};
+
+/** voice = instrument_voice.js の URL */
+export function createPlayer({ voice }) {
   let sound = null, specKey = '';
   let picks = 0, tone = 1, at = null, force = 1, amp = true;
   let kind = null, mm = 0.73; // 弾く物。null は、ベースなら指、ほかはピック

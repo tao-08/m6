@@ -23,6 +23,11 @@
 .igal-row__memo { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .igal-view__stage { position: relative; height: 62svh; max-height: 560px; border-radius: var(--r-lg); background: var(--surface-2); overflow: hidden; touch-action: none; cursor: grab; }
 .modal:has(.isim-memo) .igal-view__stage:not(.is-full) { height: 42svh; } /* メモと編集ボタンまで1画面に入れる */
+/* 演奏中は 3D を小さくして、指板とコードまで1画面に入れる */
+.modal.is-playing .igal-view__stage:not(.is-full) { height: 26svh; }
+.modal.is-playing :is(.igal-view__memo, .isim-memo) { display: none; }
+.igal-view__play { margin-top: 12px; }
+[data-view-play][hidden] { display: none; }
 .igal-view__stage:active { cursor: grabbing; }
 .igal-view__stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .igal-view__stage .igal-view__full { position: absolute; right: 10px; top: 10px; z-index: 1; width: 44px; height: 44px; background: var(--surface); }
