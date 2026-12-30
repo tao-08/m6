@@ -194,6 +194,27 @@ export function topFace(b, poly, size, height, color, finish = 'body', coarse = 
   g.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
   b.add(g, '#ffffff', { vertex: (i) => colors[i], finish });
 }
+/** 胴の表の網目は、下の胴の面より少し浮く。横から向こうが透けないように、輪郭に沿って base の高さまでの壁を立てる */
+export function skirt(b, poly, base, height, color, finish = 'body') {
+  const line = simplify([...poly, poly[0]], 0.0003); // 壁は細かい点が要らない（面の数を抑える）
+  const area = poly.reduce((sum, [x, y], i) => sum + x * poly[(i + 1) % poly.length][1] - poly[(i + 1) % poly.length][0] * y, 0);
+  if (area < 0) line.reverse(); // 外を向くように、反時計回りにそろえる
+  const position = [];
+  const colors = [];
+  const wall = (p, q) => {
+    const mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    const [zp, zq, zm] = [p, q, mid].map(([x, y]) => height(x, y));
+    if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 0.06 || Math.abs(zm - (zp + zq) / 2) > 0.0002) { wall(p, mid); wall(mid, q); return; }
+    const [cp, cq] = [color(...p), color(...q)];
+    position.push(...p, base, ...q, base, ...q, zq, ...p, base, ...q, zq, ...p, zp);
+    colors.push(cp, cq, cq, cp, cq, cp);
+  };
+  line.slice(1).forEach((q, i) => wall(line[i], q));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  g.computeVertexNormals();
+  b.add(smoothNormals(g), '#ffffff', { vertex: (i) => colors[i], finish });
+}
 /** 点を間引く。もとの線から tolerance より離れない */
 export function simplify(list, tolerance) {
   if (list.length < 3) return list;
