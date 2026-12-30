@@ -6,7 +6,7 @@
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
 import { G_RECTS, G_TONES } from './face_instrument_meta.js';
-import { NECK_KIND, WOOD_CUTS } from './guitar_rules.js';
+import { NECK_KIND, woodCut } from './guitar_rules.js';
 
 const linear = (hex) => `vec3(${new THREE.Color(hex).toArray().map((v) => v.toFixed(4)).join(', ')})`;
 const vec4 = (r) => `vec4(${r.map((v) => v.toFixed(5)).join(', ')})`;
@@ -408,7 +408,7 @@ export const STICKER_AREA = { x: 0, y: 0, size: 0.6 };
 
 /**
  * 材質に、木目・加工・マーブル模様・ステッカーを描き足す。面は増やさない。
- * kind・depth = 木目の種類と濃さ、under = 杢の下に重ねる柾目の濃さ（0 = なし、1〜3）、cut = 木目のパターン（WOOD_CUTS の番号）、age = 加工、marble = ピックガードの模様、stain = 藍染め、stickers = { front, back }（uniform）
+ * kind・depth = 木目の種類と濃さ、under = 杢の下に重ねる柾目の濃さ（0 = なし、1〜3）、cut = 木目のパターン（guitar_rules.js の woodCuts）、age = 加工、marble = ピックガードの模様、stain = 藍染め、stickers = { front, back }（uniform）
  */
 export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, stain = 0, metallic = 0, under = 0, cut = 0 }, stickers) {
   const glitter = age === 5 ? 1 : 0; // 「ラメ」は加工の1つとして選ぶが、使い込んだ加工とは別に描く
@@ -419,8 +419,8 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
     NECK_UNDER: (under ? WOOD_DEPTHS[under - 1] : 0).toFixed(2), PLAIN_WOOD: kind >= NECK_KIND ? 1 : 0, NECK_KIND });
   const { x, y, size } = STICKER_AREA;
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.woodShift = { value: new THREE.Vector3(...WOOD_CUTS[cut].shift, 0) }; // パターンごとにシェーダーを作り直さないように、値で渡す
-    shader.uniforms.woodTrait = { value: new THREE.Vector4(...WOOD_CUTS[cut].trait) };
+    shader.uniforms.woodShift = { value: new THREE.Vector3(...woodCut(cut).shift, 0) }; // パターンごとにシェーダーを作り直さないように、値で渡す
+    shader.uniforms.woodTrait = { value: new THREE.Vector4(...woodCut(cut).trait) };
     shader.uniforms.stickerFront = stickers.front;
     shader.uniforms.stickerBack = stickers.back;
     shader.vertexShader = shader.vertexShader
