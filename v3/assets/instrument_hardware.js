@@ -162,7 +162,7 @@ function turnOver(geo) {
 const neck = (t, worm, high, stages, metal) => t.turned([stages], [0, worm, high], metal, { axis: 'a', sides: t.fine ? 14 : 6 });
 /** 丸いふた。r = 半径、z = 高さ */
 function cap(t, r, z, metal, dome = 0) {
-  const sides = t.fine ? 24 : 8;
+  const sides = t.fine ? 18 : 8;
   if (t.fine) t.turned([[[r + 0.5, z], [r, z - 0.35]]], [0, 0, 0], darker(metal, 0.45), { sides }); // まわりの細い溝
   t.turned([[[r, z - 0.35], ...(t.fine ? [[r - 0.1, z + 0.3]] : []), [r - 0.7, z + 0.45], ...(dome ? [[r * 0.5, z + 0.45 + dome * 0.75]] : []), [0, z + 0.45 + dome]]], [0, 0, 0], metal, { sides });
 }
@@ -183,7 +183,7 @@ function grover(t, { metal, worm }) {
   const ear = new THREE.Shape().moveTo(7.6, -2.5).lineTo(2.7, -11.6).absarc(0, -10.5, 2.9, -PI * 0.12, -PI * 0.88, true).lineTo(-7.6, -2.5);
   t.plate(ear, 0, 2, metal, 0.4, t.fine ? 5 : 3);
   t.screw(0, -10.5, 2, 2.1, metal);
-  const sides = t.fine ? 24 : 10;
+  const sides = t.fine ? 18 : 10;
   t.turned([[[8.2, 0], [8.2, 8.2]], [[8.2, 8.2], [8, 9.3], [7.4, 9.8]]], [0, 0, 0], metal, { sides });
   cap(t, 6.9, 9.8, metal, 0.9);
   // 筒。下は板の面まで角の箱でつなぐ

@@ -69,7 +69,8 @@ const LP_HEAD = {
   ],
   buttonColor: '#f5e6a8',
   nut: [-21.5, 0, 43, 4],
-  // ナットの上の釣り鐘形の板
+  // ナットの上の釣り鐘形の板。リアルは rod、コレクションは plate
+  rod: { edge: [[0, -58], [1.6, -57.7], [2.7, -57], [3.3, -56], [3.8, -55], [5, -54], [6.4, -53], [8.3, -51], [9.5, -49], [10.2, -47], [10.6, -45], [10.8, -42], [10.7, -39], [10.6, -34], [10.5, -29], [10.5, -24], [10.8, -19], [11.2, -15], [12, -11], [12.8, -8], [13.2, -6], [13.5, -5], [13.4, -4.2], [9, -3.9], [5.6, -3.9], [4.2, -3.6], [3.2, -2.9], [2.4, -1.8], [1.3, -1.2], [0, -1]], color: '#141417', rim: 0.85, smooth: true, screws: [[0, -54.5], [0, -4.7]] },
   plate: 'M -7 -7 C -8 -18 -12 -27 -10.5 -35 C -9 -43 -4 -46 0 -46 C 4 -46 9 -43 10.5 -35 C 12 -27 8 -18 7 -7 Z',
 };
 /* ベース #7（Yamaha TRBX 風 2+2 ヘッド）。広い肩・左上が平らに張り出す輪郭・丸みのあるウイング型ペグ */
@@ -968,6 +969,16 @@ function flatMesh(list) {
   g.computeVertexNormals();
   return g;
 }
+/** 縦だけに曲がる面の法線をなめらかにする。face(y) = 高さ。面ごとの法線だと横じまに見える */
+function alongSlope(g, face) {
+  const { position, normal } = g.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i);
+    const n = V(0, (face(y - 0.0006) - face(y + 0.0006)) / 0.0012, 1).normalize();
+    normal.setXYZ(i, n.x, n.y, n.z);
+  }
+  return g;
+}
 /** ナットの先の坂を、ヘッドの輪郭の幅いっぱいに広げた面と、その横の壁。poly = 輪郭（ナットが高さ 0） */
 function nutRamp(poly, { top, front }) {
   const edge = (y, pick) => pick(...poly.flatMap(([x, py], i) => { // 高さ y での輪郭の端
@@ -981,11 +992,13 @@ function nutRamp(poly, { top, front }) {
     return [[l, top + y, front - 0.002], [l, top + y, z], [r, top + y, z], [r, top + y, front - 0.002]];
   });
   const strips = (columns) => flatMesh(rows.slice(1).flatMap((far, i) => columns.flatMap((n) => { const near = rows[i]; return [...near[n], ...near[n + 1], ...far[n + 1], ...near[n], ...far[n + 1], ...far[n]]; })));
-  return [strips([1]), strips([0, 2])];
+  return [alongSlope(strips([1]), (y) => nutSlope(y - top)), strips([0, 2])];
 }
 /** ナットの上の板。face(y) = ヘッドの面の高さ。ナットの手前の坂に沿わせる */
-function rodCover(b, { edge, color, rim = 0, screws, screwColor }, { k, at, face, metal, detail }) {
-  const fine = edge.slice(1).flatMap((p, i) => Array.from({ length: 4 }, (_, j) => [0, 1].map((n) => lerp(edge[i][n], p[n], j / 4)))).concat([edge.at(-1)]);
+function rodCover(b, { edge, color, rim = 0, smooth: dense, screws, screwColor }, { k, at, face, metal, detail }) {
+  const cuts = dense ? 1 : 4; // smooth = 輪郭の点がもともと細かい
+  if (dense && detail < 3) edge = edge.filter((_, i) => i % 2 === 0);
+  const fine = edge.slice(1).flatMap((p, i) => Array.from({ length: cuts }, (_, j) => [0, 1].map((n) => lerp(edge[i][n], p[n], j / cuts)))).concat([edge.at(-1)]);
   const THICK = 0.0016;
   const inner = fine.map(([x, y], i) => { // 縁の幅だけ内側へ寄せる
     const [a, z] = [fine[Math.max(0, i - 1)], fine[Math.min(fine.length - 1, i + 1)]];
@@ -997,8 +1010,9 @@ function rodCover(b, { edge, color, rim = 0, screws, screwColor }, { k, at, face
   const quads = (rows) => flatMesh(rows.flatMap(([p, q, r, t]) => [...p, ...q, ...r, ...p, ...r, ...t]));
   const pairs = fine.slice(1).map((_, i) => [i, i + 1]);
   const both = (make) => [-1, 1].flatMap((s) => pairs.map(([i, j]) => { const q = make(s, i, j); return s > 0 ? q : q.reverse(); }));
-  b.add(quads(pairs.map(([i, j]) => [point(-1, inner[i]), point(-1, inner[j]), point(1, inner[j]), point(1, inner[i])])), color, { finish: 'plastic' });
-  if (rim) b.add(quads(both((s, i, j) => [point(s, inner[i]), point(s, inner[j]), point(s, fine[j]), point(s, fine[i])])), '#f4f2ee', { finish: 'plastic' });
+  const bent = (g) => alongSlope(g, face);
+  b.add(bent(quads(pairs.map(([i, j]) => [point(-1, inner[i]), point(-1, inner[j]), point(1, inner[j]), point(1, inner[i])]))), color, { finish: 'plastic' });
+  if (rim) b.add(bent(quads(both((s, i, j) => [point(s, inner[i]), point(s, inner[j]), point(s, fine[j]), point(s, fine[i])]))), '#f4f2ee', { finish: 'plastic' });
   b.add(quads(both((s, i, j) => [point(s, fine[i]), point(s, fine[j]), point(s, fine[j], THICK + 0.001), point(s, fine[i], THICK + 0.001)])), rim ? '#f4f2ee' : color, { finish: 'plastic' });
   if (detail > 1) for (const [x, y] of screws) {
     const [px, py] = at(x, y);
@@ -1012,7 +1026,7 @@ function headPainter({ bursts, hex, grain, draw, pale, finish, detail }) {
   if (!bursts && !grain) return null;
   const stops = (bursts ? bursts.map(([, c]) => c) : [hex, hex]).map((c) => new THREE.Color(c));
   const tone = new THREE.Color();
-  const mesh = grain ? GRAIN_MESH[detail > 1 ? 1 : 0][grain] : detail > 1 ? 0.005 : 0.01;
+  const mesh = grain ? GRAIN_MESH[detail > 1 ? 1 : 0][grain] : detail > 2 ? 0.0075 : detail > 1 ? 0.005 : 0.01;
   const paint = (b, poly, height) => topFace(b, poly, mesh, height, (x, y) => {
     burstMix(tone, bursts || [[0, hex], [1, hex]], stops, toEdge(poly, x, y) / 0.028);
     return draw(tone, x, y, grain, pale).clone();
@@ -1085,17 +1099,18 @@ function curveHead(b, c, { top, front, width, face, color, edgeColor, paint, met
     }
   }
   if (c.cover) b.add(new THREE.ShapeGeometry(curveShape(c.cover, k * 1000), 10).translate(0, top, front + 0.0045), '#c3c7c6');
-  if (c.plate) { // ナットの上の小さな板。白い細い縁
+  const cover = real || !c.plate ? c.rod : null; // 両方あるときは、リアルだけ実物の形のカバーにする
+  if (c.plate && !cover) { // ナットの上の小さな板。白い細い縁
     const shape = curveShape(c.plate, k * 1000);
     b.add(new THREE.ShapeGeometry(shape, 6).translate(0, top, front + 0.0045), '#f4f2ee');
     b.add(new THREE.ShapeGeometry(shape, 6).scale(0.78, 0.9, 1).translate(0, top + 0.026 * k / 0.0012 * 0.1, front + 0.005), '#1a1a1d');
   }
-  if (real && !thin && c.rod) {
+  if (real && !thin && cover) {
     const [slope, walls] = nutRamp(headShape.getPoints(14).map((v) => [v.x, v.y * sy]), { top, front });
     b.add(slope, face ? face.edge : plain, { finish: (face ? face.finish : finish) || 'wood' });
     b.add(walls, plain, { finish: finish || 'wood' });
   }
-  if (c.rod) rodCover(b, c.rod, { k, at, face: surfaceAt, metal, detail });
+  if (cover) rodCover(b, cover, { k, at, face: surfaceAt, metal, detail });
   for (const badge of c.badges || []) if (!badge.logo || HEAD_LOGOS) b.add(strokes(badge.lines.map((line) => line.map(([x, y]) => at(x, y))), badge.width * k, (y) => surfaceAt(y) + 0.0007), badge.color || '#f4f2ee', { finish: 'plastic' });
   if (tuned) { /* 軸は糸巻きと一緒に描いた */ } else if (c.bushing) for (const [x, y] of c.pegs) {
     const round = detail > 1 ? 20 : 8;
@@ -3994,6 +4009,33 @@ function maestro(b, { bridge, low, front, metal, detail, step = 0.0105, arm: px 
  * 高さは胴の面（front）から測る。弦はナットから駒までまっすぐ張り、ナットと最後のフレットの所の高さから駒の高さを決める
  */
 const FRET_TOP = 0.0175; // フレットの頭
+/** フレット。断面は丸い山で、両端は上ほど内側へ斜めに削ってある。原点は指板の面 */
+function fretWire(wide, detail) {
+  const STEPS = detail > 2 ? 6 : 2;
+  const [half, high, slant] = [0.0015, FRET_TOP - 0.015, 0.6]; // 幅の半分・高さ・端の削り（高さに対する割合）
+  const rows = Array.from({ length: STEPS + 1 }, (_, i) => {
+    const a = PI * i / STEPS;
+    const z = high * Math.sin(a) ** 0.8;
+    return { x: wide / 2 - z * slant, y: -half * Math.cos(a), z, n: V(0, -Math.cos(a), Math.sin(a) * 0.7).normalize().toArray() };
+  });
+  const [position, normal] = [[], []];
+  const put = (list, normals) => { position.push(...list.flat()); normal.push(...normals.flat()); };
+  rows.slice(1).forEach((q, i) => {
+    const o = rows[i];
+    put([[-o.x, o.y, o.z], [o.x, o.y, o.z], [q.x, q.y, q.z], [-o.x, o.y, o.z], [q.x, q.y, q.z], [-q.x, q.y, q.z]], [o.n, o.n, q.n, o.n, q.n, q.n]);
+    if (!i) return;
+    const first = rows[0];
+    const l = Math.hypot(1, slant);
+    for (const s of [-1, 1]) {
+      const corner = [first, o, q].map((v) => [v.x * s, v.y, v.z]);
+      put(s > 0 ? [corner[0], corner[2], corner[1]] : corner, Array(3).fill([s / l, 0, slant / l]));
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+  return g;
+}
 const NUT_GAP = 0.0008; // ナットの所の、フレットと弦のすき間
 const FRET_GAP = 0.002; // 最後のフレットの所の、フレットと弦のすき間
 const BASS_FRET_GAP = 0.0028;
@@ -4058,7 +4100,7 @@ function stringed(p, bass, detail = 1) {
   const flare = plump?.[0] || crisp?.[0] || body.chamfer?.[0] || (sculpted ? 0.0065 : thick) * (body.curves ? 0.6 : 1); // 面取りが外へ広がる幅。丸みを深くしても幅は広げない
   // レスポールと ES-335 はフチが、PRS はえぐれの斜めの面が目立つので、大きく映すときは曲線を細かく割る（少ないと角ばって見える）
   // バインディングは明るい色で輪郭の折れが目立つので、付けたときも細かく割る
-  const curve = detail > 2 && !bass && ([...THICK_BOTTOM, PRS].includes(p.gtShape) || (bind && body.innerLine)) ? 24 : detail > 2 && bind ? 16 : detail > 1 ? (p.real ? 10 : 14) : 5;
+  const curve = detail > 2 && !bass && ([...THICK_BOTTOM, PRS].includes(p.gtShape) || (bind && body.innerLine)) ? (bind && body.innerLine ? 14 : 24) : detail > 2 && bind ? 16 : detail > 1 ? (p.real ? 10 : 14) : 5;
   // 胴の横の差し込み口。jackSide = 穴をあけて丸いカップ、jackPlate = 表に付ける四角い板
   const onSide = (spot) => (detail > 2 && spot ? sideJack(poly, [spot[0] * body.curves.scale / 1000, -spot[1] * body.curves.scale / 1000], flare) : null);
   const side = onSide(body.curves?.jackSide);
@@ -4172,7 +4214,7 @@ function stringed(p, bass, detail = 1) {
   const guardLift = floating ? arched + FLOAT_GAP : arched;
   const height = drop ? (x, y) => plainHeight(x, y) - drop(x, y) : arched ? (x, y) => plainHeight(x, y) + archAt(x, y) : plainHeight;
   // 網目の [横, 縦]。木目の細かい向きだけ細かくする
-  const fineness = dome && p.gtShape !== PRS ? 0.0085 : open && !drop ? (bursts ? 0.0095 : 0.012) : p.real && detail > 2 && !bass && p.gtShape === PRS ? 0.0118 // 斜めの面とふたで増える分だけ、表を粗くする
+  const fineness = dome && p.gtShape !== PRS ? (bursts || stained || drawn ? 0.0085 : 0.0125) : open && !drop ? (bursts ? 0.0095 : 0.012) : p.real && detail > 2 && !bass && p.gtShape === PRS ? 0.0122 // 斜めの面とふたで増える分だけ、表を粗くする
     : detail > 1 // 穴をあけると、穴のまわりの細長い面が多く割れるので粗くする
     ? GRAIN_MESH[1][drawn] : GRAIN_MESH[0][drawn];
   const sharp = scoop && body.curves.facets && !drawn; // 折れ目の近くだけ網目を細かくする
@@ -4181,9 +4223,10 @@ function stringed(p, bass, detail = 1) {
     const points = bodyShape(body).getPoints(curve);
     const ring = points.map((v) => [v.x, v.y]);
     const [lift, tall] = crisp ? [0.0014, 0.004] : [0.0025, 0.0015]; // 縁を丸めない形は、フチを面とほぼ同じ高さにして、側面にも見せる
+    const trimSteps = body.innerLine && detail > 2 ? 2 : detail; // 点の多い輪郭なので、縁の丸みの段で面を減らす
     const [back, square] = body.innerLine && crisp ? [lift, lift] : [0.0009, 0.0008]; // 黒い線の入る形は、表裏とも角までまっすぐな、同じ形のフチにする
     b.add(band(ring, inner, rim + lift), bindColor, { finish: 'body' });
-    b.add(bevelTrim(points, flare, thick, detail, rim, lift, tall, square), bindColor, { finish: 'body' });
+    b.add(bevelTrim(points, flare, thick, trimSteps, rim, lift, tall, square), bindColor, { finish: 'body' });
     if (body.innerLine && crisp) { // 表のフチの内側の細い黒い線。胴の丸みに沿わせる
       const line = band(ring, inner + 0.0014, rim);
       const at = line.attributes.position;
@@ -4193,7 +4236,7 @@ function stringed(p, bass, detail = 1) {
     if (body.backBinding && crisp) {
       if (body.innerLine) b.add(mirrorZ(band(ring, inner + 0.0014, rim + 0.0005)), '#1b1b20', { finish: 'body' }); // フチの内側の細い黒い線
       b.add(mirrorZ(band(ring, inner, rim + back)), bindColor, { finish: 'body' });
-      b.add(mirrorZ(bevelTrim(points, flare, thick, detail, rim, back, tall, square)), bindColor, { finish: 'body' });
+      b.add(mirrorZ(bevelTrim(points, flare, thick, trimSteps, rim, back, tall, square)), bindColor, { finish: 'body' });
     } else if (body.backBinding) { // 裏のフチは表を前後に裏返して作る
       b.add(mirrorZ(band(points.map((v) => [v.x, v.y]), inner, rim + 0.0025)), bindColor, { finish: 'body' });
       b.add(mirrorZ(bevelTrim(points, flare, thick, detail, rim)), bindColor, { finish: 'body' });
@@ -4482,6 +4525,7 @@ function stringed(p, bass, detail = 1) {
       }
     }
     if (kind === 'eared') { // 幅の広い1列のカバーと、上下に2つずつの、ネジで留める耳
+      if (p.real) { earedCover(b, x, y, wide, tall, front, front + (guard ? 0.0131 : 0.0044), detail); continue; }
       put(wide, tall, '#ebe3c5', 0.012);
       for (let i = 0; i < 6; i++) b.add(circle(0.0028, x + (i - 2.5) * wide * 0.1125, y, front + 0.0165, 6), DARK);
       for (const [dx, dy] of detail > 1 ? [[-0.22, 0.5], [0.22, 0.5], [-0.22, -0.5], [0.22, -0.5]] : []) b.add(circle(7.5 * u, x + dx * wide, y + dy * (tall + 5 * u), front + (guard ? 0.0126 : 0.004), 12), '#e3dabb');
@@ -4521,6 +4565,11 @@ function stringed(p, bass, detail = 1) {
     const onTop = [SCREW_Z.pickup, SCREW_Z.ring, SCREW_Z.bridge, SCREW_Z.tail].includes(raw) || raw === 0.0093;
     const follow = raw === SCREW_Z.tail ? archAt(0, -y * u) - arched : onTop ? 0 : (raw === SCREW_Z.guard ? guardLift : archAt(x * u, -y * u)) - arched;
     if (c?.ringScrews && raw === SCREW_Z.guard) { slotScrew(b, x * u, -y * u, front + z - sink + follow, 0.0019, darker(metal, 0.18), 1.4, detail > 2 ? 20 : 8); continue; }
+    if (p.real) { // 実物は丸く盛り上がった頭にプラスの溝。溝の向きは1本ずつ違う
+      const small = raw === SCREW_Z.pickup || raw === SCREW_Z.pickupLow || raw === SCREW_Z.ring;
+      domeScrew(b, x * u, -y * u, front + z - sink + follow, (small ? 2.2 : 2.7) * MM, darker(metal, 0.08), x * 1.7 + y * 0.9, detail);
+      continue;
+    }
     b.add(circle(3.1 * u, x * u, -y * u, front + z - sink + follow, 8), darker(metal, 0.22));
     flatBox([x - 2, y - 0.32, 4, 0.64], front + z - sink + follow + 0.0004, darker(metal, 0.36));
   }
@@ -4929,7 +4978,7 @@ function stringed(p, bass, detail = 1) {
     }
     else taper(foot, top, 0.0005, 0.012, front + 0.003, board);
     if (grey) for (const dx of [-0.016, -0.007, 0.005, 0.014]) b.add(box(0.0022, top - foot - 0.004, 0.0002, V(dx, (top + foot) / 2, front + 0.015)), '#6f6158');
-    for (let i = 1; i <= real.frets; i++) { const y = top - span * fretAt(i); b.add(box(wide(y) - 0.001, 0.003, 0.003, V(0, y, front + 0.016)), '#c3c8d2'); }
+    for (let i = 1; i <= real.frets; i++) { const y = top - span * fretAt(i); if (p.real) b.add(fretWire(wide(y) - 0.0006, detail).translate(0, y, front + 0.015), '#c3c8d2'); else b.add(box(wide(y) - 0.001, 0.003, 0.003, V(0, y, front + 0.016)), '#c3c8d2'); }
     if (inlay) fretMarks(b, { ...body.curves, frets: real.frets }, inlay, { top, length: reach, front, width: wide(top - span / 2), dot: span * 0.005, half: (y) => wide(y) / 2 - (boardEdge ? BOARD_BIND : 0.0005) });
   } else {
     const over = shortNeck ? base - SG_NECK_END : c?.boardEnd ?? 0.04; // 指板がネックの付け根より下へ出る長さ
@@ -4941,7 +4990,10 @@ function stringed(p, bass, detail = 1) {
       for (const dx of [-0.016, -0.007, 0.005, 0.014]) b.add(box(0.0022, length + over - 0.004, 0.0002, V(dx, base + (length - over) / 2, front + 0.015)), '#6f6158');
     }
     const frets = bass ? 8 : 6;
-    for (let i = 1; i <= frets; i++) b.add(box(width - 0.004, 0.005, 0.003, V(0, top - (top - start) * i / (frets + 1), front + 0.016)), '#c3c8d2');
+    for (let i = 1; i <= frets; i++) {
+      const y = top - (top - start) * i / (frets + 1);
+      b.add(p.real ? fretWire(width - 0.004, detail).translate(0, y, front + 0.015) : box(width - 0.004, 0.005, 0.003, V(0, y, front + 0.016)), '#c3c8d2');
+    }
     if (inlay) fretMarks(b, body.curves, inlay, { top, length: top - start, front, width }); // SG は指板が短いぶん、インレイとフレットも詰める
   }
   /** 高さ y でのネックの幅 */
@@ -5164,6 +5216,39 @@ function slotScrew(b, x, y, z, r, hex, turn = 0.6, seg = 8) {
   b.add(circle(r, x, y, z, seg), hex);
   b.add(new THREE.PlaneGeometry(r * 1.5, r * 0.24).rotateZ(turn).translate(x, y, z + 0.0004), darker(hex, 0.25), { finish: 'metal' }); // 溝は控えめに
 }
+/** ジャズマスターのピックアップ。角の丸いプラスチックのふたに丸い穴が6つ、上下の縁の下からネジ留めの丸い耳が出る。ear = 耳の上の面 */
+function earedCover(b, x, y, w, h, front, ear, detail) {
+  const fine = detail > 2;
+  const hex = '#ebe3c5';
+  const high = front + 0.016; // 上の面。後で GUARD_DROP だけ下がる
+  b.add(fine ? roundPlate(w, h, 4 * MM, 0.008 - 2.4 * MM, x, y, high - 0.008, 0, 1.2 * MM) : roundPlate(w, h, 4 * MM, 0.008, x, y, high - 0.008), hex, { finish: 'plastic' });
+  for (const s of [-1, 1]) for (const side of [-1, 1]) { // 耳
+    const r = 6 * MM;
+    const tab = new THREE.Shape().moveTo(r, -3 * MM).absarc(0, 0, r, 0, PI).lineTo(-r, -3 * MM);
+    b.add(new THREE.ExtrudeGeometry(tab, { depth: 1.2 * MM, bevelEnabled: false, curveSegments: fine ? 12 : 5 }).rotateZ(s > 0 ? 0 : PI).translate(x + side * 0.22 * w, y + s * (h / 2 + 0.3 * MM), ear - 1.2 * MM), '#e3dabb', { finish: 'plastic' });
+  }
+  for (let i = 0; i < 6; i++) {
+    const at = x + (i - 2.5) * 10 * MM;
+    b.add(circle(2.7 * MM, at, y, high + 0.0001, fine ? 20 : 8), '#1d1a17', { finish: 'plastic' });
+    b.add(circle(2.3 * MM, at, y, high + 0.0002, fine ? 16 : 8), '#54555a', { finish: 'metal' }); // 穴の中の磁石
+  }
+}
+/** 丸く盛り上がった頭に、プラスの溝のあるネジ。z = 頭の縁の高さ。面は胴の中へ隠れる裏を作らない */
+function domeScrew(b, x, y, z, r, hex, turn, detail) {
+  const round = detail > 2 ? 10 : 8;
+  const line = (detail > 2 ? [[1, -0.12], [0.93, 0.08], [0.6, 0.25], [0, 0.32]] : [[1, 0], [0.62, 0.24], [0, 0.32]]).map(([a, h]) => new THREE.Vector2(a * r, h * r));
+  b.add(new THREE.LatheGeometry(line, round).rotateX(PI / 2).translate(x, y, z), hex, { finish: 'metal' });
+  const cross = [0, PI / 2].flatMap((more) => { // 溝は頭の丸みに沿って、中央から4方へ下がる
+    const [c, s] = [Math.cos(turn + more), Math.sin(turn + more)];
+    const at = (a, w, h) => [x + (a * c - w * s) * r, y + (a * s + w * c) * r, z + h * r];
+    const w = 0.11;
+    return [[0, 1], [-1, 0]].flatMap(([from, to]) => {
+      const q = [[from, -w], [to, -w], [to, w], [from, w]].map(([e, v]) => at(e * 0.6, v, e ? 0.27 : 0.35));
+      return [...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]];
+    });
+  });
+  b.add(flatMesh(cross), '#26262b', { finish: 'plastic' });
+}
 /** ピックアップの枠。screws なら四隅と左右の中央のネジも描く */
 function pickupRing(b, x, y, w, h, z, hex, screws, metal) {
   b.add(roundPlate(w, h, 0.0045, 0.008, x, y, z), hex);
@@ -5236,12 +5321,12 @@ function filterTron(b, x, y, w, h, front, hex, screws, metal, detail, finish, ba
   const edged = (wide, tall, r, z0, z1, color, extra, open) => {
     const shape = rect(wide, tall, r);
     if (open) shape.holes.push(slot(0));
-    const round = smoothNormals(new THREE.ExtrudeGeometry(shape, { depth: z1 - z0 - soft * 2, bevelEnabled: true, bevelSize: soft, bevelOffset: -soft, bevelThickness: soft, bevelSegments: fine ? 5 : 1, curveSegments: fine ? 9 : 3 }).translate(x, y, z0 + soft));
+    const round = smoothNormals(new THREE.ExtrudeGeometry(shape, { depth: z1 - z0 - soft * 2, bevelEnabled: true, bevelSize: soft, bevelOffset: -soft, bevelThickness: soft, bevelSegments: fine ? 3 : 1, curveSegments: fine ? 5 : 3 }).translate(x, y, z0 + soft));
     const [dark, light] = [new THREE.Color(darker(color, 0.45)), new THREE.Color(color)];
     b.add(round, color, { ...extra, tint: (at) => dark.clone().lerp(light, smooth((at.z - (z1 - soft)) / soft)) });
     const top = rect(wide - soft * 2, tall - soft * 2, r - soft);
     if (open) top.holes.push(slot(soft));
-    b.add(new THREE.ShapeGeometry(top, fine ? 9 : 3).translate(x, y, z1 + 0.00005), color, extra);
+    b.add(new THREE.ShapeGeometry(top, fine ? 5 : 3).translate(x, y, z1 + 0.00005), color, extra);
   };
   if (base !== false) edged(bw, bh, 0.006, front + 0.005, front + 0.008, base || darker(metal, 0.25));
   b.add(roundPlate(w - 0.001, h - 0.001, 0.0075, 0.0105, x, y, front + 0.008), darker(hex, 0.18), finish);
@@ -5251,7 +5336,7 @@ function filterTron(b, x, y, w, h, front, hex, screws, metal, detail, finish, ba
     for (let i = 0; i < 6; i++) {
       const [px, py] = [x + (i - 2.5) * w * 0.132, y + s * h * 0.25];
       // 頭は角を丸めた円柱。側面から天面まで滑らかにつながる回転体にする
-      const round = fine ? 24 : 8;
+      const round = fine ? 14 : 8;
       const head = [[0.0027, 0.0185], [0.0027, 0.0218], [0.00262, 0.02212], [0.00238, 0.02236], [0.00205, 0.02245], [0, 0.02245]].map((q) => new THREE.Vector2(...q));
       b.add(new THREE.LatheGeometry(head, round).rotateX(PI / 2).translate(px, py, front), metal);
       b.add(new THREE.PlaneGeometry(0.0041, 0.00065).rotateZ(0.5 + i * 0.7 + s).translate(px, py, front + 0.02252), darker(metal, 0.25), { finish: 'metal' });
