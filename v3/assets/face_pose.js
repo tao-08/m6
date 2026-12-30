@@ -402,14 +402,14 @@ export function pose(person, name, t, o = {}) {
   if (name === 'key') keyboard(person, t);
   if (name === 'dr') {
     sit(SEAT - 0.3 * size, 0.45, 1.4);
-    show(person, 'drums', Items.createDrums, 'group');
+    show(person, 'drums', () => Items.createDrums(o.kit), 'group');
     for (const [side, s] of [['L', -1], ['R', 1]]) {
       const hit = Math.max(0, Math.sin(t * 7 + (s > 0 ? PI : 0)));
       const hand = V(s * 0.3, 0.66 + hit * 0.12, 0.28);
       reach(person, side, hand);
       const stick = show(person, `stick${side}`, Items.createSticks);
       stick.position.copy(hand).add(V(0, -0.02, 0.02));
-      stick.rotation.set(0.45 - hit * 0.75, -s * 0.22, 0);
+      stick.rotation.set(0.45 - hit * 0.75, -s * 0.05, 0);
     }
     k.head.rotation.z = Math.sin(t * 3.5) * 0.08;
     mood = o.mood || (Math.sin(t * 0.9) > 0.5 ? 'smile' : null);
