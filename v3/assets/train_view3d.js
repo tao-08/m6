@@ -6,7 +6,7 @@
  *  このファイルは道具と、新宿 → 四ツ谷の景色。四ツ谷 → 御茶ノ水の景色と線路の形は train_view3d_east.js、御茶ノ水 → 東京は train_view3d_tokyo.js。
  *  WebGL が使えない端末では例外になる。canvas は 2d で使い始めていないものを渡す。
  *  座標は s = 新宿からの m、x = 自分の線路の中心から右へ m、y = レールの上面からの高さ m。at(s, x, y) で曲がった線路に沿わせる。
- *  日の光・影・金属やガラスへの空の映り込みを計算する。遅い端末では lighter() が 影 → 細かさ → 光の計算 の順に自動で落とす。
+ *  日の光・影・金属やガラスへの空の映り込みを計算する。遅い端末では lighter() が 影の範囲と細かさ → 影 → 光の計算 の順に自動で落とす。
  *  opt.lite = true は光を計算しない軽い絵（明るさを頂点の色に焼き込む）。opt.onGrade(段) は落としたときに呼ばれる。
  *  形は区切りごとに 1 つにまとめ、遠いものは描かない。
  *  形と位置は実際の前面展望から目で測ったもの。絵はすべてここで canvas に描く。
@@ -1442,15 +1442,24 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   const sun = new THREE.DirectionalLight(0xfff1dc, 3.1);
   const air = new THREE.HemisphereLight(0xdde2ec, 0xb3ab9b, AIR);
   const SHADOW = { half: 100, ahead: 62, grid: 24, key: '' };
-  if (!LITE) {
-    const big = renderer.capabilities.maxTextureSize >= 4096 && (navigator.deviceMemory || 8) >= 4;
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(big ? 4096 : 2048, big ? 4096 : 2048);
+  const big = renderer.capabilities.maxTextureSize >= 4096 && (navigator.deviceMemory || 8) >= 4;
+  sun.position.copy(SUN).multiplyScalar(320); // 影を描かない段でも、日の向きは同じにする
+  /** 影の範囲と細かさ。中（段 1）は近くだけを小さい絵に描く */
+  const shade = (near) => {
+    const size = big && !near ? 4096 : 2048;
+    Object.assign(SHADOW, near ? { half: 72, ahead: 46 } : { half: 100, ahead: 62 });
+    sun.shadow.mapSize.set(size, size);
+    sun.shadow.map?.dispose(); // 大きさが変わるので作り直す
+    sun.shadow.map = null;
     Object.assign(sun.shadow.camera, { left: -SHADOW.half, right: SHADOW.half, top: SHADOW.half, bottom: -SHADOW.half, near: 120, far: 520 });
     sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.normalBias = SHADOW.half / size * 1.7;
+  };
+  if (!LITE) {
     sun.shadow.bias = -0.00012;
-    sun.shadow.normalBias = big ? 0.04 : 0.08;
     sun.shadow.autoUpdate = false;
+    shade(false);
+    sun.castShadow = true;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     scene.add(sun, sun.target, air);
@@ -1692,20 +1701,22 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   camera.add(cab);
 
   const HORIZON = 0.42;
-  // 重い端末では、影 → 細かさ → 光の計算の順に落とす
+  // 重い端末では、影の範囲と細かさ → 影 → 光の計算の順に落とす。段ごとの細かさ（画素の倍率の上限）
+  const DETAIL = [2, 1.6, 1.25];
   let grade = 0;
   let sized = null;
   const pace = { last: 0, n: 0, slow: 0 };
   /** 段に合わせて影を入り切りする。細かさは size が決める */
   function apply() {
-    const on = grade === 0;
+    const on = grade < 2;
+    if (on) shade(grade === 1);
     sun.castShadow = on;
     renderer.shadowMap.enabled = on;
     Object.values(materials).forEach((m) => { m.needsUpdate = true; });
     SHADOW.key = '';
     if (sized) size(...sized);
   }
-  /** 画質を選ぶ。0 = 高（影あり）、1 = 中（影なし）。光の計算をやめたあとは戻せない */
+  /** 画質を選ぶ。0 = 高、1 = 中（影は近くだけ）。光の計算をやめたあとは戻せない */
   function quality(g) {
     if (LITE || grade >= 3) return;
     grade = clamp(g, 0, 2);
@@ -1720,7 +1731,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   }
   function size(w, h) {
     sized = [w, h];
-    renderer.setPixelRatio(Math.min(LITE || grade ? (grade >= 2 ? 1 : 1.5) : 2, window.devicePixelRatio || 1));
+    renderer.setPixelRatio(Math.min(LITE ? 1.5 : DETAIL[grade] ?? 1, window.devicePixelRatio || 1));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     const f = Math.min(w, h * 1.5) * 0.85; // 横長の大画面で寄りすぎないように
@@ -1770,7 +1781,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
     parts.forEach((p) => { p.mesh.visible = p.to > pos - 60 && p.from < pos + p.reach; });
     if (!LITE && grade < 3) {
       air.intensity = AIR * (1 - 0.55 * dark);
-      if (!grade) { // 影を描く範囲。升目に合わせて動かし、升目が変わったときだけ描き直す
+      if (grade < 2) { // 影を描く範囲。升目に合わせて動かし、升目が変わったときだけ描き直す
         const h = center(pos + 4)[2];
         const g = SHADOW.grid;
         const c = [Math.round((X + Math.sin(h) * SHADOW.ahead) / g) * g, Math.round(rise(pos) / 6) * 6, Math.round((Z - Math.cos(h) * SHADOW.ahead) / g) * g];

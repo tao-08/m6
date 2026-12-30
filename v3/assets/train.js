@@ -452,7 +452,7 @@ if (typeof document !== 'undefined') (() => {
     });
   }
 
-  // ---- 画質。0 = 高、1 = 中。遅い端末では眺めが自分で下げる（2 = 粗く、3 = 光の計算なし）----
+  // ---- 画質。0 = 高、1 = 中。遅い端末では眺めが自分で下げる（2 = 影なし、3 = 光の計算なし）----
   // 自分で選んだ画質はずっと、遅くて下がった画質は 1 週間覚えておく
   function savedGrade() {
     try { const [g, until] = JSON.parse(localStorage.getItem('train-grade') || '[0,0]'); return Date.now() < until ? g : 0; } catch { return 0; }
