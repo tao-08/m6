@@ -581,14 +581,6 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
   b.part(before);
   const made = carve(holes, wood);
   if (holes.frame) made.hollow.frame = holes.frame;
-  // ハンダで留める所（instrument_fx_solder.js）。穴から見えるものだけ
-  made.joints = controls.flatMap((v, i) => {
-    if (v.kind !== 'pot') return [];
-    const [c, s] = [Math.cos(turns[i]), Math.sin(turns[i])], face = front.includes(v) || hollow;
-    const spots = face ? [-5.6, 0, 5.6].map((dx) => [dx, -18.6, -0.1, 1.7]) : [[-4, 4, -13.35, 3]];
-    return spots.map(([x, y, z, r]) => ({ at: [v.x + (x * c - y * s) * MM, v.y + (x * s + y * c) * MM, mount(v) + z * MM], r: r * MM, side: face ? 1 : -1 }))
-      .filter(({ at: [x, y] }) => hollow || holes.some((h) => (face ? h.side === 1 && !['pocket', 'bridge'].includes(h.group) : h.side === -1 && h.group === 'rear') && underLine(h.ring, x, y)));
-  });
   if (flow) {
     for (const g of Object.values(roads)) g.userData.buried = Boolean(hollow) || rear.some((v) => v.kind === 'pot'); // 電装が木の中にあり、ピックガードを透かすだけでは見えない
     made.flow = roads;
