@@ -1642,7 +1642,7 @@ function stringed(p, bass, detail = 1) {
     const rest = pickupAt.filter((v) => !listed.some((q) => Math.hypot(q.x - v.x, q.y - v.y) < 0.012)); // 溝を描かない種類
     const heel = heelHalf ? heelOf(poly, pre, heelHalf, body.curves) : null;
     bolts = boltSpots({ pre, shapeIndex: p[`${pre}Shape`], poly, neckHalf: heelHalf ?? (real ? real.neck[1] * unit : width) / 2, body });
-    const place = well ? { ring: well.hole, at: V(...centreOfRing(well.hole), surf(...centreOfRing(well.hole)) - 0.012), way: V(0, 0, 1) }
+    const place = well ? { ring: well.seat, at: V(...centreOfRing(well.hole), surf(...centreOfRing(well.hole)) - 0.012), way: V(0, 0, 1) }
       : side || plated ? { at: (side || plated).centre, way: (side || plated).out } : jack ? { at: V(jack[0], jack[1], surf(jack[0], jack[1])), way: V(0, 0, 1) } : null;
     const post = 37 * MM;
     const tail = body.tail?.w && !p.gtArm ? body.tail.y : null; // 柱で留める弦留め
