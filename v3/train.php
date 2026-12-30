@@ -3,7 +3,7 @@
  * =====================================================================
  *  train.php — 電車の運転ゲーム（tools.php から入る）
  * =====================================================================
- *  路線を選んで運転し、時刻どおりに停止位置へ止める。今は中央線快速の新宿 → 御茶ノ水（四ツ谷に停車）。
+ *  路線を選んで運転し、時刻どおりに停止位置へ止める。今は中央線快速の新宿 → 東京（四ツ谷・御茶ノ水・神田に停車）。
  *  走りと点数は assets/train.js、音は assets/train_sound.js、眺めの描画は assets/train_view3d.js（描けない端末は train_view.js）。ここでは枠だけを出す。
  *  記録は残さない（POST を受けない・DB を使わない）。
  * =====================================================================
@@ -56,6 +56,11 @@ render_header('電車シミュレーター', 'tools');
         <button type="button" class="train-zoom train-mute" data-act="mute" aria-label="消音" title="消音" aria-pressed="false"><?= icon('volume_up') ?></button>
         <div class="train-start" data-start>
             <div class="train-lines" data-lines role="group" aria-label="路線"></div>
+            <div class="train-range">
+                <select data-from aria-label="出発駅"></select>
+                <?= icon('arrow_forward') ?>
+                <select data-to aria-label="到着駅"></select>
+            </div>
             <div class="train-weather" hidden role="group" aria-label="天気と時間">
                 <button type="button" class="is-on" data-weather="day" aria-label="昼">☀️</button>
                 <button type="button" data-weather="dusk" aria-label="夕方">🌇</button>
@@ -92,6 +97,7 @@ render_header('電車シミュレーター', 'tools');
 <script src="<?= asset_url('assets/game_end.js') ?>" defer></script>
 <script src="<?= asset_url('assets/train_view.js') ?>" defer></script>
 <script src="<?= asset_url('assets/train_view3d_east.js') ?>" defer></script>
+<script src="<?= asset_url('assets/train_view3d_tokyo.js') ?>" defer></script>
 <script src="<?= asset_url('assets/train_view3d_city_data.js') ?>" defer></script>
 <script src="<?= asset_url('assets/train_view3d_city.js') ?>" defer></script>
 <script src="<?= asset_url('assets/train_view3d.js') ?>" defer></script>
