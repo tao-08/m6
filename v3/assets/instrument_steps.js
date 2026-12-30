@@ -1,6 +1,6 @@
 /*
  * =====================================================================
- *  assets/instrument_steps.js — 楽器シミュレーターの「1から組み立てる」
+ *  assets/instrument_steps.js — 楽器工房（instrument_workshop.php）の工程
  * =====================================================================
  *  塗装なしの胴だけから始めて、部品を1つずつ付けていく。順番は、実物の作り方に合わせてネックの付け方で変える（ORDERS）。
  *  選んだ結果は普段の編集と同じ項目（FaceParts.FIELDS）なので、できた楽器はそのままお気に入りに入る。
@@ -267,33 +267,31 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     }
   }
 
-  /* ----- 工程のタブと、戻る・次へ ----- */
+  /* ----- 工程の進み具合と、戻る・次へ ----- */
   const icon = (name) => el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: name });
   function renderNav() {
     stepsEl.hidden = navEl.hidden = !on;
     if (!on) return;
-    if (!stepsEl.querySelector('.tab')) {
-      stepsEl.prepend(...STEPS.map(({ id }) => el('button', { type: 'button', class: 'tab', 'data-id': id, on: { click: () => go(id) } })));
-    }
     const steps = route();
-    const now = current();
-    const tabs = [...stepsEl.querySelectorAll('.tab')];
-    const sorted = tabs.toSorted((a, b) => stepIndex(a.dataset.id) - stepIndex(b.dataset.id));
-    if (sorted.some((tab, i) => tab !== tabs[i])) stepsEl.prepend(...sorted); // 形を替えて、順番が変わったとき
-    for (const tab of tabs) {
-      const step = steps.find((s) => s.id === tab.dataset.id);
-      tab.hidden = !step;
-      if (step) tab.textContent = nameOf(step);
-      tab.classList.toggle('is-active', step === now);
-      if (step === now) tab.setAttribute('aria-current', 'step');
-      else tab.removeAttribute('aria-current');
+    const at = steps.indexOf(current());
+    const [names, count, bar] = [stepsEl.querySelector('[data-step-names]'), stepsEl.querySelector('[data-step-count]'), stepsEl.querySelector('[data-step-bar]')];
+    count.textContent = `${at + 1} / ${steps.length}`;
+    for (const [box, kind] of [[names, 'name'], [bar, 'step']]) { // 工程の数は、ネックの付け方で変わる
+      while (box.children.length < steps.length) box.append(el('span', { class: `isim-progress__${kind}` }));
+      while (box.children.length > steps.length) box.lastChild.remove();
     }
-    const at = steps.indexOf(now);
+    [...names.children].forEach((name, i) => { name.textContent = nameOf(steps[i]); name.classList.toggle('is-now', i === at); });
+    // 1つ前の工程を左端に置き、そこから先を並べる。もっと前の工程は、左の透明な所へ隠れる
+    names.style.transform = `translateX(${at > 1 ? 28 - names.children[at - 1].offsetLeft : 0}px)`;
+    names.parentElement.classList.toggle('is-cut', at > 1);
+    [...bar.children].forEach((step, i) => step.classList.toggle('is-done', i <= at));
+    bar.setAttribute('aria-valuemax', String(steps.length));
+    bar.setAttribute('aria-valuenow', String(at + 1));
+    bar.setAttribute('aria-valuetext', `${count.textContent} ${nameOf(steps[at])}`);
     const [back, next] = [steps[at - 1], steps[at + 1]];
-    const again = el('button', { type: 'button', class: 'btn btn--sm', on: { click: restart } }, icon('restart_alt'), '最初から');
     navEl.replaceChildren(
       el('button', { type: 'button', class: 'btn btn--sm', disabled: !back, on: { click: () => go(back.id) } }, icon('chevron_left'), '戻る'),
-      again,
+      el('button', { type: 'button', class: 'btn btn--sm', on: { click: restart } }, icon('restart_alt'), '最初から'),
       el('button', { type: 'button', class: 'btn btn--sm btn--primary', disabled: !next, on: { click: () => go(next.id) } }, next ? nameOf(next) : '完成', next ? icon('chevron_right') : icon('check')),
     );
   }
@@ -309,13 +307,13 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     mover.turnTo(viewOf('body'));
   }
 
-  /** 組み立てと普段の編集を行き来する */
+  /** 組み立てと普段の編集を行き来する。ページを開いた直後は、まだ 3D が無いことがある */
   function toggle(next = !on) {
     if (on === next) return;
     mover.skip();
     const mine = sim.pack();
     const theirs = other;
-    if (on) unstage(sim.object());
+    if (on && sim.object()) unstage(sim.object());
     on = next;
     other = mine;
     own ||= fresh();
@@ -342,6 +340,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
 
   return {
     get on() { return on; },
+    get first() { return on && current() === route()[0]; },
     get last() { return on && current().id === 'finish'; },
     panel, renderNav, toggle, enter,
     skip: () => mover.skip(),
