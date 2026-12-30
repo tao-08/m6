@@ -7,11 +7,10 @@ import { MM } from './guitar_rules.js';
 import { clusters, during, group, mesh, paint, picker, smooth, steel, turned } from './instrument_fx_bench.js';
 
 /**
- * 部品を、自分で動かせるかたまりに分ける。元の部品は隠す。胴に載せる前の板の場面や、まだ出していない部品なら null
+ * 部品を、自分で動かせるかたまりに分ける。元の部品は隠す。まだ出していない部品なら null
  * 返り値 { geometry, list: clusters(), make(かたまりの一覧) → mesh, release() }
  */
 export function take(fx, name) {
-  if (fx.bench) return null;
   const pieces = fx.pieces(name);
   if (!pieces.length || !pieces[0].mesh.userData.seen) return null;
   const { geometry } = fx.part(name);

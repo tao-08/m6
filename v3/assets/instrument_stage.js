@@ -106,12 +106,12 @@ const own = (geometry, material, order) => {
  * 前の姿は片付ける。元の形（obj.children[0]）は見えなくするだけで、当たり判定と位置に使う
  */
 /** 胴に載せる前に、板（ピックガードとコントロールプレート）に組む部品 */
-export const LOADED = ['guard', 'pickup', 'coil', 'pot', 'switch', 'jack', 'shaft', 'stem', 'wire', 'knob', 'tip'];
+export const LOADED = ['guard', 'pickup', 'pscrew', 'coil', 'pot', 'switch', 'jack', 'shaft', 'stem', 'wire', 'knob', 'tip'];
 /** その部品が板に付くか。(名前, 形) */
 function carriedBy({ rings, pickups }) {
   return (name, geometry) => {
     if (name === 'guard' || name === 'wire') return true;
-    if (!LOADED.includes(name) || !pickups && (name === 'pickup' || name === 'coil')) return false;
+    if (!LOADED.includes(name) || !pickups && (name === 'pickup' || name === 'coil' || name === 'pscrew')) return false;
     const { x, y } = boundsOf(geometry).getCenter(new THREE.Vector3());
     return rings.some((ring) => ring.reduce((inside, [ax, ay], i) => { const [bx, by] = ring.at(i - 1); return (ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax ? !inside : inside; }, false));
   };
@@ -165,7 +165,7 @@ export function stage(obj, { show, cavity, flying = [], bench = false, load = nu
   }
   const carried = (bench || load) && carriedBy(source.userData.carry);
   if (bench) for (const name of [...wanted]) { // 板に付かない部品は出さない
-    for (const geometry of piecesOf(source.geometry, name)) if (carried(name, geometry)) { const mesh = add(geometry, ORDER.parts); if (name === 'guard') pierce(mesh, source.userData.carry); }
+    for (const geometry of piecesOf(source.geometry, name)) if (carried(name, geometry)) { const mesh = add(geometry, ORDER.parts); mesh.userData.part = name; if (name === 'guard') pierce(mesh, source.userData.carry); }
     wanted.delete(name);
   }
   const pocket = cavity.includes('pocket') && wanted.has('body') && source.userData.inside?.pocket;
