@@ -2,7 +2,7 @@
 import * as THREE from './toon/vendor/three.module.js';
 import { G_RECTS, G_TONES } from './face_instrument_meta.js';
 import { builder, FaceParts, darker, box, V, PI, sphere, meshOf, outline, cylinder, rod, lerp } from './face_shapes.js';
-import { backDetails, backLids, lesPaulBack, prsBack, trbxBack, revstarBack, explorerBack, cappedHeel } from './guitar_back.js';
+import { backDetails, backLids, lesPaulBack, prsBack, trbxBack, revstarBack, explorerBack, cappedHeel, boltSpots } from './guitar_back.js';
 import { BIND_LINES, BIND_FINISHES, bindGapColor, bindLineColor, bindChecks, BIND_STEP } from './guitar_binding.js';
 import { contourOf, carves, scoops, facets, heelOf, notched, shell, heelOutline } from './guitar_body.js';
 import { fretWrap, pickupFence } from './guitar_extras.js';
@@ -14,6 +14,7 @@ import { edge, topFace, spans, toEdge, sprayDepth, smooth, withoutFront, punch, 
 import { guardBracket, guardPoints, guardArt, raisedGuard, fingerRest, guardPlies, flatPlies, bevelPlies, pliesOf, GUARD_PLIES, GLUED_PLIES, plexiGuard } from './guitar_guard.js';
 import { headPainter, HEADS, BASS_HEADS, GUITAR_HEADS, headClamp, curveHead, headJoin, headBinding, nutSlope, tiltedHead, addShell, headStrings } from './guitar_head.js';
 import { inlayOf, fretMarks, sideDots, SEAM_DOTS } from './guitar_inlay.js';
+import { neckHoles } from './guitar_neck_holes.js';
 import { jackWell, cupJack, longJack, plateJack, sideJack, faceJack, socket } from './guitar_jack.js';
 import { clearKnob, realKnob, knurledKnob, shapedKnob, printedKnob, flutedKnob, rimmedKnob } from './guitar_knob.js';
 import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, ACTIONS, NECK_SINK, BOARD_RISE, DEEP_POCKET, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, depthAt, boardEnd, boardPlate, fretWire } from './guitar_neck.js';
@@ -1496,7 +1497,7 @@ function stringed(p, bass, detail = 1) {
   if (p.real) backDetails(b, { skin: woodSkin('body', age), pre, shapeIndex: p[`${pre}Shape`], poly, body, rim, front, neckHalf: heelHalf ?? (real ? real.neck[1] * unit : width) / 2, color: edgeColor, metal, detail, contour: shaped, belly: carve?.belly, tint: backTint, backEdge, lid: !bass && p.gtLid ? lidLook(p.gtGuardColor, guardPaint, metal) : null, plate: plateOf(p, pre, c), lefty: p.lefty });
   b.part('lid');
   const lids = [];
-  if (p.real && detail > 1 && body.curves?.lids) lids.push(...backLids(b, body.curves, rim + (shaped ? BACK_LAYER : 0), metal));
+  if (p.real && detail > 1 && body.curves?.lids) lids.push(...backLids(b, body.curves, rim + (shaped ? BACK_LAYER : 0), metal, ['trem', 'prs', 'floyd'].includes(bridgeKind(p, c, body, bass))));
   if (lp) lids.push(...lesPaulBack(b, { poly, body, rim, neckHalf: neckAt(joint) / 2, metal, pin: !p.real || detail < 2 }));
   if (!bass && p.gtShape === PRS) lids.push(...prsBack(b, { body, rim, metal, detail, trem: [0, 2, 3].includes(p.gtArm), holes: { y: bridge - 0.0085, xs: Array.from({ length: 6 }, (_, i) => (i - 2.5) * spacing) } })); // 弦の穴は、表の駒の弦が入る穴の真裏
   b.part('bridge');
@@ -1619,6 +1620,7 @@ function stringed(p, bass, detail = 1) {
       fretWrap(b, { y, long, wide: neckAt(y), nut: top, seam, top: stringTop(top), back: [deep[0], Math.max(...deep)].map((d) => d + 0.0008), mm: MM, detail });
     }
   }
+  let bolts = [];
   const inside = p.making && p.real && detail > 2 ? makeInside() : null;
   /** 組み立てモードで見せる、胴の中の穴と電装 */
   function makeInside() {
@@ -1627,6 +1629,7 @@ function stringed(p, bass, detail = 1) {
     const pickupAt = [...puList.map(([, y, x = 0, w, h, turn = 0]) => ({ x, y, w: w || 0.09, h: h || 0.035, turn })), ...puNew.map((v) => ({ x: v.x || 0, y: v.y, w: 0.09, h: 0.035 }))];
     const rest = pickupAt.filter((v) => !listed.some((q) => Math.hypot(q.x - v.x, q.y - v.y) < 0.012)); // 溝を描かない種類
     const heel = heelHalf ? heelOf(poly, pre, heelHalf, body.curves) : null;
+    bolts = boltSpots({ pre, shapeIndex: p[`${pre}Shape`], poly, neckHalf: heelHalf ?? (real ? real.neck[1] * unit : width) / 2, body });
     const place = well ? { ring: well.hole, at: V(...centreOfRing(well.hole), surf(...centreOfRing(well.hole)) - 0.012), way: V(0, 0, 1) }
       : side || plated ? { at: (side || plated).centre, way: (side || plated).out } : jack ? { at: V(jack[0], jack[1], surf(jack[0], jack[1])), way: V(0, 0, 1) } : null;
     const post = 37 * MM;
@@ -1634,10 +1637,12 @@ function stringed(p, bass, detail = 1) {
     const seat = bass || p.gtShape === FaceParts.ACOUSTIC ? null
       : ['trem', 'prs', 'floyd'].includes(hw) ? { kind: 'trem', top: hw === 'floyd' ? bridge + 0.012 : bridge + 0.022 }
         : hw === 'tele' || hw === 'hard' ? { kind: 'tele' }
+          : hw === 'mustang' ? { kind: 'slots', posts: [[-post, bridge], [post, bridge]], wide: 4.5 }
           : hw === 'offset' ? { kind: p.gtShape === 3 ? 'vibrato' : null, posts: [[-post, bridge], [post, bridge]], wide: 4.5 }
             : hw === 'tom' || hw === 'bar' ? { posts: [[-post, bridge], [post, bridge], ...(tail === null ? [] : [[-41 * MM, tail], [41 * MM, tail]])] }
               : ['wrap', 'prsWrap', 'barWrap'].includes(hw) ? { posts: [[-41 * MM, bridge], [41 * MM, bridge]] } : null;
     return drawInside(b, {
+      bolts,
       pre, shape: p[`${pre}Shape`], poly, surf, back: -rim - (shaped ? BACK_LAYER : 0), bridge, detail, lids, jack: place,
       wood: p.bareWood || '#c99a62',
       pickups: [...listed, ...rest.map((v) => ({ ...v, r: 0.004 }))],
@@ -1652,6 +1657,10 @@ function stringed(p, bass, detail = 1) {
     });
   }
   const m = meshOf(b);
+  if (inside && own && !c?.headless) {
+    const holed = neckHoles({ geometry: m.geometry, posts, oneSide: own.oneSide, bass, k: width / own.nut[2], rod: own.rod, top, bolts });
+    if (holed) inside.head = holed;
+  }
   const scale = bass ? BASS_SCALE : 1;
   if (inside) for (const set of Object.values(inside)) for (const g of Object.values(set)) if (bass) g.scale(scale, scale, 1);
   if (bass) m.geometry.scale(scale, scale, 1);

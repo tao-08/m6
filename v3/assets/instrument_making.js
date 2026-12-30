@@ -11,7 +11,7 @@
 import * as THREE from './toon/vendor/three.module.js';
 import { begin } from './instrument_effects.js';
 
-const ORDER = { body: 0, mark: 1, clear: 2, inside: 3, parts: 4, glass: 5 };
+const ORDER = { body: 0, mark: 1, clear: 2, inside: 3, parts: 4, headMark: 4.1, headClear: 4.2, head: 4.3, see: 4.4, glass: 5 };
 const marked = { stencilWrite: true, stencilRef: 1 };
 const mark = new THREE.MeshBasicMaterial({ ...marked, colorWrite: false, depthWrite: false, side: THREE.DoubleSide, stencilZPass: THREE.ReplaceStencilOp });
 const clear = new THREE.ShaderMaterial({
@@ -20,6 +20,8 @@ const clear = new THREE.ShaderMaterial({
   fragmentShader: 'void main() { gl_FragColor = vec4(0.0); gl_FragDepth = 1.0; }',
 });
 const bare = new THREE.MeshStandardMaterial({ ...marked, vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, stencilFunc: THREE.EqualStencilFunc });
+/** 抜けた穴の先。背景を透かす */
+const see = new THREE.MeshBasicMaterial({ ...marked, color: 0, transparent: true, opacity: 0, blending: THREE.NoBlending, side: THREE.DoubleSide, stencilFunc: THREE.EqualStencilFunc });
 const glass = new THREE.MeshStandardMaterial({ color: '#d9b98a', roughness: 0.3, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
 
 /** 部品の名前で切り分けた形。頂点は元の形と共有し、面だけを選ぶ。keep(名前) */
@@ -58,7 +60,7 @@ const own = (geometry, material, order) => {
 };
 
 /**
- * 組み立ての途中の姿にする。show = 出す部品の名前、cavity = 見せる穴の名前（pocket・route・rear・bridge・hollow）、
+ * 組み立ての途中の姿にする。show = 出す部品の名前、cavity = 見せる穴の名前（pocket・route・rear・bridge・hollow。head はネックの穴）、
  * flying = そのうち、動かすために別々の形にする部品の名前。返すのは、動かす形の一覧 [{ name, mesh, center }]。
  * 前の姿は片付ける。元の形（obj.children[0]）は見えなくするだけで、当たり判定と位置に使う
  */
@@ -81,6 +83,7 @@ export function stage(obj, { show, cavity, flying = [] }) {
   add(slice(source.geometry, (name) => name === 'body' && wanted.has(name)), ORDER.body);
   add(slice(source.geometry, (name) => name !== 'body' && wanted.has(name)), ORDER.parts);
   for (const name of cavity) {
+    if (name === 'head') continue; // ネックの穴は、ネックを描いたあと
     const set = source.userData.inside?.[name];
     if (!set) continue;
     group.add(own(set.mask, mark, ORDER.mark), own(set.mask, clear, ORDER.clear), own(set.walls, bare, ORDER.inside));
@@ -90,6 +93,11 @@ export function stage(obj, { show, cavity, flying = [] }) {
   const movers = flying.flatMap((name) => piecesOf(source.geometry, name).map((geometry) => ({
     name, mesh: add(geometry, ORDER.parts), center: boundsOf(geometry).getCenter(new THREE.Vector3()),
   })));
+  const head = cavity.includes('head') && source.userData.inside?.head;
+  if (head) {
+    const holder = movers.find(({ name }) => name === 'neck')?.mesh || group; // 飛んでくるネックと一緒に動かす
+    holder.add(own(head.mask, mark, ORDER.headMark), own(head.mask, clear, ORDER.headClear), own(head.walls, bare, ORDER.head), own(head.see, see, ORDER.see));
+  }
   group.userData.show = [...wanted];
   obj.add(group);
   return movers;
@@ -198,7 +206,7 @@ const GAP = 110; // 次の部品が動き出すまで
 const TURN = 520; // カメラが回り込むまで
 /** 部品が飛んでくる向き（楽器の中の位置）。behind = 裏から入れる電装 */
 const from = (name, behind) => ({
-  neck: [0, 0.3, 0.1], peg: [0, 0, -0.16], lid: [0, 0, -0.26], pin: [0, -0.1, 0], string: [0, 0, 0.12], body: [0, -0.12, 0],
+  neck: [0, 0.3, 0.1], peg: [0, 0, -0.16], lid: [0, 0, -0.26], bolt: [0, 0, -0.22], pin: [0, -0.1, 0], string: [0, 0, 0.12], body: [0, -0.12, 0],
 }[name] || [0, 0, behind && INNARDS.includes(name) ? -0.24 : 0.24]);
 const INNARDS = ['pot', 'wire', 'switch', 'jack'];
 const ease = (t) => 1 - (1 - t) ** 3;
