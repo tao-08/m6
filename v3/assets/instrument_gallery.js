@@ -1,4 +1,4 @@
-/* ギャラリー（instrument_gallery.php）。楽器をリアルモードの画像にして、横にゆっくり流す。触っている間は止まる。
+/* ギャラリー（instrument_gallery.php）と「楽器を弾く」（instrument_play.php）。楽器をリアルモードの画像にして、横にゆっくり流す。触っている間は止まる。
  * 押すと、回して見られるプレビューを開く */
 import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
@@ -13,6 +13,8 @@ const root = document.getElementById('igal');
 const track = root.querySelector('.igal__track');
 const items = JSON.parse(root.dataset.items);
 const originals = [...track.children];
+// 「楽器を弾く」の代表的な機種は番号だけで届く。中身は、その形の標準
+for (const item of items) if (item.preset !== undefined) item.parts = Object.fromEntries([['Shape', item.preset], ...Object.entries(window.FaceParts.SHAPE_DEFAULTS[item.kind]?.[item.preset] || {})].map(([key, v]) => [item.kind + key, v]));
 /** 機種名 */
 const shapeName = (item) => SHAPE_NAMES[item.kind]?.[window.FaceParts.normalize(item.parts)[`${item.kind}Shape`]] ?? '';
 document.querySelectorAll('[data-shape]').forEach((el) => { el.textContent = shapeName(items[el.dataset.shape]); });
@@ -230,6 +232,7 @@ const openPreview = async (e) => {
   window.openSheet('igal-view');
   redraw();
   viewer.load(item).then(redraw);
+  if ('play' in root.dataset) { setPlaying(true); playBtn.hidden = true; redraw(); }
 };
 track.addEventListener('click', openPreview);
 document.getElementById('igal-list').addEventListener('click', openPreview);
