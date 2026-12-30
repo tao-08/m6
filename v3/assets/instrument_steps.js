@@ -8,7 +8,9 @@
  *  3D の途中の姿と動きは instrument_making.js。選ぶ欄は instrument_sim.js の部品（sim.groups）を使う。
  * ===================================================================== */
 import { boundsOf, createMover, slice, stage, unstage } from './instrument_making.js';
+import { effectOf, effectsOn, sound } from './instrument_effects.js';
 import { INSTRUMENT_BURST_SWATCHES } from './face_instrument_meta.js';
+import spray from './instrument_fx_spray.js';
 import { BOLT_ON } from './guitar_rules.js';
 import { FIVE_OF } from './guitar_shapes.js';
 
@@ -24,7 +26,7 @@ const GIBSON = { gt: [2, 5, 6, 7, 8, 9, 21, 22], ba: [] }; // 初めの木材を
 
 const STEPS = [
   { id: 'body', name: 'ボディ', adds: ['body'] },
-  { id: 'neck', name: 'ネック', adds: ['neck'] },
+  { id: 'neck', name: 'ネック', adds: ['neck', 'fret', 'inlay'] },
   { id: 'paint', name: '塗装', adds: ['bind'] },
   { id: 'peg', name: 'ペグ', adds: ['peg'] },
   { id: 'wiring', name: '電装', adds: ['pickup', 'pot', 'switch', 'jack', 'shaft', 'coil', 'wire'] },
@@ -88,7 +90,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
   const stepIndex = (id) => order().indexOf(id);
   const stepOf = (id) => STEPS.find((s) => s.id === id);
   /** その工程で付く部品 */
-  const addsOf = (id) => [...stepOf(id).adds, ...(id === 'body' && joint() === 'thru' ? ['neck'] : [])];
+  const addsOf = (id) => [...stepOf(id).adds, ...(id === 'body' && joint() === 'thru' ? stepOf('neck').adds : [])];
 
   /** 今の形で通る工程 */
   function route() {
@@ -131,7 +133,8 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
 
   /** 工程 id に進むときの動き。電装と裏蓋は、裏から見る番を分ける */
   function phasesOf(id, before) {
-    const adds = addsOf(id);
+    const later = effectsOn.enter(id).flatMap((effect) => effect.holds || []); // 加工の動きが自分で付ける部品
+    const adds = addsOf(id).filter((name) => !later.includes(name));
     const held = stateAt(before);
     const rear = Boolean(inside().rear);
     const group = [];
@@ -163,8 +166,16 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     const last = { ...stateAt(id), view: viewOf(id, lastBehind(id)) };
     sim.home(last.view);
     sim.redraw();
-    if (ahead) mover.attach(sim.object(), phasesOf(id, from), last);
-    else {
+    sound.wake();
+    if (ahead) {
+      const view = last.view;
+      const plays = (list) => ({ list: list.map((effect) => ({ effect, quick: !own.painted[pre()] && id === 'paint' })), more: { sim, from: sim.parts(), home: view } });
+      const leaving = plays(effectsOn.leave(from, { painted: own.painted[pre()], gloss: value('BodyFinish') <= 1 }));
+      const entering = plays(effectsOn.enter(id));
+      const attach = () => mover.attach(sim.object(), phasesOf(id, from), last, () => mover.play(entering.list, entering.more));
+      if (leaving.list.length) { stage(sim.object(), stateAt(from)); mover.play(leaving.list, { ...leaving.more, next: attach }); }
+      else attach();
+    } else {
       stage(sim.object(), last);
       mover.turnTo(last.view);
     }
@@ -354,7 +365,9 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
         mover.turnTo(viewOf(current().id, screwsBehind(current().id)));
       } else if (keys.length) {
         const painting = current().id === 'paint' || current().id === 'neck' && names.includes('Wood') && NECK_PAINTS.includes(next[`${pre()}Wood`]);
-        mover.spray(change, painting ? colorOf(names) : null);
+        const entry = effectOf(names, pre(), next, painting) || { effect: spray, plain: true };
+        sound.wake();
+        mover.play([entry], { change, sim, from: { ...sim.parts() }, color: painting ? colorOf(names) : null, home: viewOf(current().id, sim.behind()) });
       }
       else change();
     },

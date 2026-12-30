@@ -15,6 +15,7 @@ import { screwColorOf, withScrewColor } from './guitar_screws.js';
 import { buildInstrument } from './instrument_build.js';
 import { createStickers, SIZE } from './instrument_stickers.js';
 import { createSteps } from './instrument_steps.js';
+import { sound } from './instrument_effects.js';
 import {
   INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
   METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
@@ -36,6 +37,7 @@ const fullBtn = root.querySelector('[data-act="full"]');
 const looksEl = root.querySelector('[data-looks]');
 const favsEl = root.querySelector('[data-favs]');
 const makeBtn = root.querySelector('[data-act="make"]');
+const soundBtn = root.querySelector('[data-act="sound"]'); // 組み立ての動きの音
 const favBtn = root.querySelector('[data-act="favorite"]'); // 表が無いサーバーでは出ない
 
 const el = (tag, attrs = {}, ...children) => {
@@ -1421,6 +1423,7 @@ function startSteps() {
       parts: () => parts,
       object: () => currentObj,
       behind: () => Math.cos(orbit.yaw) < 0,
+      project: (v) => v.project(camera),
       /** 今の種類だけを、渡した中身に入れ替える（最初から） */
       clear(changes) {
         lefty[instrument] = false;
@@ -1579,6 +1582,12 @@ looksEl.addEventListener('click', (e) => {
   render();
 });
 
+function showSound() {
+  soundBtn.setAttribute('aria-pressed', String(sound.on));
+  soundBtn.classList.toggle('is-active', sound.on);
+  soundBtn.querySelector('.icon').textContent = sound.on ? 'volume_up' : 'volume_off';
+}
+showSound();
 root.addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'reset') resetView();
@@ -1586,6 +1595,7 @@ root.addEventListener('click', (e) => {
   if (act === 'zoom-out') { zoomTo(orbit.dist * 1.25); render(); }
   if (act === 'random') randomize();
   if (act === 'make') { closeHint('isim-fav-hint'); steps?.toggle(); }
+  if (act === 'sound') { sound.on = !sound.on; sound.wake(); showSound(); }
   if (act === 'png') savePng();
   if (act === 'fold') {
     folded = !folded;

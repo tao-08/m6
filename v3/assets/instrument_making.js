@@ -9,6 +9,7 @@
  *  印は、胴の手前にふたが見えている所にしか付かないので、裏から見たときに透けることはない。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
+import { begin } from './instrument_effects.js';
 
 const ORDER = { body: 0, mark: 1, clear: 2, inside: 3, parts: 4, glass: 5 };
 const marked = { stencilWrite: true, stencilRef: 1 };
@@ -86,18 +87,19 @@ export function stage(obj, { show, cavity, flying = [] }) {
     if (set.frame) group.add(own(set.frame, bare, ORDER.inside));
     if (name === 'hollow') group.add(own(set.mask, glass, ORDER.glass));
   }
-  const movers = flying.flatMap((name) => pieces(source.geometry, name).map((geometry) => ({
+  const movers = flying.flatMap((name) => piecesOf(source.geometry, name).map((geometry) => ({
     name, mesh: add(geometry, ORDER.parts), center: boundsOf(geometry).getCenter(new THREE.Vector3()),
   })));
+  group.userData.show = [...wanted];
   obj.add(group);
   return movers;
 }
 
 /** 1つの名前の部品を、縦に離れているもの（ペグ・ノブ・ピックアップなど）ごとに分ける */
-function pieces(geometry, name) {
+function piecesOf(geometry, name, apart = SPLIT.includes(name)) {
   const whole = slice(geometry, (n) => n === name);
   if (!whole.index.count) return [];
-  if (!SPLIT.includes(name)) return [whole];
+  if (!apart) return [whole];
   const { position } = geometry.attributes;
   const list = whole.index.array;
   const spans = [];
@@ -144,36 +146,56 @@ export function unstage(obj) {
   }
 }
 
-/** 2枚の絵で色の違う所だけが不透明な絵と、その上下の端（0〜1）。小さくして比べる */
-function changed(before, after) {
-  const [w, h] = [Math.ceil(before.width / 2), Math.ceil(before.height / 2)];
-  const pixels = [before, after].map((image) => {
-    const ctx = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(image, 0, 0, w, h);
-    return [ctx, ctx.getImageData(0, 0, w, h)];
-  });
-  const [[, { data: a }], [ctx, out]] = pixels;
-  const b = out.data;
-  let [top, bottom] = [1, 0];
-  for (let i = 0; i < b.length; i += 4) {
-    const far = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
-    b[i + 3] = Math.max(0, Math.min(255, 6 * (far - 36))); // 艶だけの差は数えない
-    if (far > 80) {
-      const y = Math.floor(i / 4 / w) / h;
-      top = Math.min(top, y);
-      bottom = Math.max(bottom, y);
-    }
-  }
-  ctx.putImageData(out, 0, 0);
-  return { mask: ctx.canvas, top: bottom ? top : 0, bottom: bottom || 1 };
+/** 加工の動きに渡す、部品を探す・分けて動かす道具。obj は stage() のあとの姿 */
+function toolsOf(obj) {
+  const source = obj.children[0];
+  const group = () => obj.children.find((o) => o.name === 'making');
+  const split = group()?.userData.split ?? new Map(); // 続けて流す動きと分け合う
+  if (group()) group().userData.split = split;
+  /** 出ている部品から name だけを抜き出して、別々の形にする */
+  const pieces = (name) => {
+    if (split.has(name)) return split.get(name);
+    const making = group();
+    const rest = making?.children.find((o) => !o.userData.own && o.renderOrder === ORDER.parts && !o.userData.piece);
+    if (!rest) return [];
+    split.set(name, []);
+    const list = piecesOf(source.geometry, name, true).map((geometry) => {
+      const mesh = new THREE.Mesh(geometry, source.material);
+      mesh.renderOrder = ORDER.parts;
+      mesh.userData.piece = true;
+      making.add(mesh);
+      return { mesh, center: boundsOf(geometry).getCenter(new THREE.Vector3()) };
+    });
+    split.set(name, list);
+    making.userData.show = making.userData.show.filter((n) => n !== name);
+    const old = rest.geometry;
+    rest.geometry = slice(source.geometry, (n) => n !== 'body' && making.userData.show.includes(n));
+    for (const key of Object.keys(old.attributes)) old.deleteAttribute(key);
+    old.dispose();
+    return list;
+  };
+  return {
+    part(name) {
+      const geometry = slice(source.geometry, (n) => n === name);
+      if (!geometry.index.count) return null;
+      const box = boundsOf(geometry);
+      return { geometry, box, center: box.getCenter(new THREE.Vector3()) };
+    },
+    pieces,
+    /** 動きの終わり。動かした部品を付いた所へ戻す */
+    settle() {
+      for (const { mesh } of [...split.values()].flat()) { mesh.position.set(0, 0, 0); mesh.rotation.set(0, 0, 0); mesh.scale.setScalar(1); mesh.visible = true; }
+    },
+    /** あとの動きが付ける部品を、まだ見せない */
+    hide: (names) => { for (const name of names) for (const { mesh } of pieces(name)) mesh.visible = false; },
+    lift: (name, [x, y, z]) => { for (const { mesh } of pieces(name)) mesh.position.set(x, y, z); },
+  };
 }
 
 /* ----- 動き ----- */
 const MOVE = 620; // 1つの部品が付くまで（ミリ秒）
 const GAP = 110; // 次の部品が動き出すまで
 const TURN = 520; // カメラが回り込むまで
-const PAINT = 1500; // 塗り終わるまで
-const FADE = 320; // 木材や部品の色が入れ替わるまで
 /** 部品が飛んでくる向き（楽器の中の位置）。behind = 裏から入れる電装 */
 const from = (name, behind) => ({
   neck: [0, 0.3, 0.1], peg: [0, 0, -0.16], lid: [0, 0, -0.26], pin: [0, -0.1, 0], string: [0, 0, 0.12], body: [0, -0.12, 0],
@@ -207,16 +229,16 @@ export function createMover({ canvas, render, look }) {
   }
 
   /**
-   * 部品を順に付ける。phases = [{ names 動かす部品, show・cavity 動いている間に見せるもの, view 見る所 }]、last = 終わりの姿 { show, cavity }
+   * 部品を順に付ける。phases = [{ names 動かす部品, show・cavity 動いている間に見せるもの, view 見る所 }]、last = 終わりの姿 { show, cavity }、after = 付け終わったあと
    */
-  function attach(obj, phases, last) {
+  function attach(obj, phases, last, after = null) {
     skip();
     const settle = () => { stage(obj, last); if (last.view) look(last.view, 1); render(); };
-    if (still()) { settle(); return; }
+    if (still() || skipping) { settle(); return; }
     const behind = Boolean(obj.children[0].userData.inside?.rear);
     const next = (i) => {
       const phase = phases[i];
-      if (!phase) { stage(obj, last); render(); return; }
+      if (!phase) { stage(obj, last); render(); after?.(); return; }
       const movers = stage(obj, { show: phase.show, cavity: phase.cavity, flying: phase.names });
       const turn = phase.view ? look(phase.view, 0) * TURN : 0; // 動かす必要がなければ 0
       if (!movers.length && !turn) { next(i + 1); return; }
@@ -246,71 +268,20 @@ export function createMover({ canvas, render, look }) {
   }
 
   /**
-   * 吹き付けて塗る。color が無いときは、吹き付けずに入れ替える。
-   * 今の絵を上に重ね、change() で塗り終わった姿にしてから、上の絵を吹き付けた所から消していく。color = 霧の色
+   * 加工の動きを順に流す（instrument_effects.js の begin）。list = [{ effect, … }]、change = 楽器を変える（初めの動きの前に1回）、next = 流し終わったあと
    */
-  function spray(change, color) { // color は rgb(…) の形
-    const clear = color?.replace('rgb(', 'rgba(').replace(')', ',0)'); // ただの transparent は黒くにごる
+  function play(list, { change, next, ...more }) {
     skip();
-    if (still()) { change(); return; }
-    render();
-    const { width: w, height: h } = canvas;
-    const old = Object.assign(document.createElement('canvas'), { width: w, height: h });
-    old.getContext('2d').drawImage(canvas, 0, 0);
-    const over = Object.assign(document.createElement('canvas'), { width: w, height: h, className: 'isim-stage__spray' });
-    const ctx = over.getContext('2d');
-    change();
-    canvas.after(over);
-    if (!color) {
-      run(FADE, (t) => {
-        ctx.globalCompositeOperation = 'copy';
-        ctx.globalAlpha = 1 - t / FADE;
-        ctx.drawImage(old, 0, 0);
-      }, () => over.remove());
-      return;
-    }
-    // 色が変わる所だけに付ける（胴を塗るときに、ネックへ色が移らない）
-    const wet = Object.assign(document.createElement('canvas'), { width: w, height: h });
-    const wetCtx = wet.getContext('2d');
-    const { mask, top, bottom } = changed(old, canvas);
-    const dots = Array.from({ length: 90 }, () => [Math.random() ** 0.5, Math.random() * Math.PI * 2, 0.5 + Math.random()]);
-    const wide = h * 0.13;
-    run(PAINT, (t) => {
-      const k = t / PAINT;
-      const y = top * h - wide + ((bottom - top) * h + wide * 2) * k;
-      const x = w / 2 + Math.sin(k * Math.PI * 9) * w * 0.3; // 左右に振りながら下りる
-      ctx.globalCompositeOperation = 'copy';
-      ctx.drawImage(old, 0, 0);
-      const band = (to, stops) => {
-        const g = to.createLinearGradient(0, y - wide, 0, y + wide);
-        for (const [at, fill] of stops) g.addColorStop(at, fill);
-        to.fillStyle = g;
-        to.fillRect(0, 0, w, h);
-      };
-      wetCtx.globalCompositeOperation = 'copy'; // 塗りたてのぬれた色
-      band(wetCtx, [[0, color], [0.55, color], [1, clear]]);
-      wetCtx.globalCompositeOperation = 'destination-in';
-      wetCtx.drawImage(mask, 0, 0, w, h);
-      ctx.globalCompositeOperation = 'source-atop';
-      ctx.drawImage(wet, 0, 0);
-      ctx.globalCompositeOperation = 'destination-out';
-      band(ctx, [[0, '#000'], [0.5, 'transparent']]);
-      ctx.globalCompositeOperation = 'source-over';
-      const mist = ctx.createRadialGradient(x, y, 0, x, y, wide * 1.1);
-      mist.addColorStop(0, color);
-      mist.addColorStop(1, clear);
-      ctx.globalAlpha = 0.35;
-      ctx.fillStyle = mist;
-      ctx.fillRect(x - wide * 1.2, y - wide * 1.2, wide * 2.4, wide * 2.4);
-      ctx.fillStyle = color;
-      ctx.globalAlpha = 0.5;
-      for (const [r, a, size] of dots) {
-        ctx.beginPath();
-        ctx.arc(x + Math.cos(a + t / 90) * r * wide * 1.3, y + Math.sin(a + t / 90) * r * wide * 1.1, size * h / 420, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-    }, () => over.remove());
+    if (still() || !list.length) { change?.(); next?.(); return; }
+    let changing = change;
+    const at = (i) => {
+      const act = i < list.length && !skipping ? begin(list[i], { ...more, change: changing, tools: toolsOf, later: list.slice(i + 1).flatMap(({ effect }) => effect.holds || []) }) : null;
+      if (i < list.length && !skipping) changing = null;
+      if (act) run(act.length, act.frame, () => { act.end(); at(i + 1); });
+      else if (i < list.length && !skipping) at(i + 1);
+      else next?.();
+    };
+    at(0);
   }
 
   let skipping = false;
@@ -323,5 +294,5 @@ export function createMover({ canvas, render, look }) {
     return true;
   }
 
-  return { attach, turnTo, spray, skip };
+  return { attach, turnTo, play, skip };
 }

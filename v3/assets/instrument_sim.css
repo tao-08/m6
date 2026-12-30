@@ -38,6 +38,7 @@
 .isim-step-nav[hidden] { display: none; }
 .isim-step-nav .btn { min-height: 44px; }
 .isim-stage__spray { pointer-events: none; }
+.isim:not(.is-making) .isim-sound { display: none; }
 .isim.is-making :is(.isim-favs, [data-act="random"]), .isim.is-making:not(.is-done) .isim-fav { display: none; }
 .isim-swatch__dot--bare { background-image: repeating-linear-gradient(100deg, transparent 0 3px, color-mix(in srgb, currentColor 22%, transparent) 3px 4px); }
 .isim-sections { margin: 0; width: 100%; box-sizing: border-box; position: static; scrollbar-width: none; }
