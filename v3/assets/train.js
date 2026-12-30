@@ -531,6 +531,15 @@ if (typeof document !== 'undefined') (() => {
   const away = (m) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`);
   const sum = (key) => done.reduce((n, r) => n + r[key], 0);
 
+  /** 「前置き 数字 単位」を書く。over（行き過ぎ）のときは数字だけ赤くする */
+  function distance(el, head, text, over) {
+    const [value, unit] = text.split(' ');
+    const n = document.createElement('span');
+    n.textContent = value;
+    n.className = over ? 'train-over' : '';
+    el.replaceChildren(head, n, ` ${unit}`);
+  }
+
   function hud() {
     const left = state.line.stop - state.pos;
     const now = state.t - state.door; // 出発の時刻を 0 とした秒
@@ -541,7 +550,7 @@ if (typeof document !== 'undefined') (() => {
       $('[data-by-name]').textContent = by[0].replace('ヶ', 'ケ');
       $('[data-by-dist]').textContent = away(by[1] - state.pos);
     }
-    $('[data-dist]').textContent = Math.abs(left) < 10 ? `${left.toFixed(1)} m` : away(left);
+    distance($('[data-dist]'), '', Math.abs(left) < 10 ? `${left.toFixed(1)} m` : away(left), left < 0);
     const next = nextLimit(state.pos, state.line);
     $('[data-next]').hidden = !next;
     if (next) $('[data-next]').textContent = `制限 ${next[1]} まで ${Math.round(next[0] / 10) * 10}m`;
@@ -580,7 +589,7 @@ if (typeof document !== 'undefined') (() => {
     if (box.hidden) return;
     const gap = Math.abs(left);
     const text = gap < 1 ? `${Math.round(gap * 100)} cm` : `${gap.toFixed(gap < 10 ? 2 : 1)} m`;
-    $('[data-gap]').textContent = `${left < 0 ? '超過' : 'あと'} ${text}`;
+    distance($('[data-gap]'), left < 0 ? '超過 ' : 'あと ', text, left < 0);
     box.classList.toggle('is-just', gap <= 0.5);
 
     const svg = $('[data-scale]');
