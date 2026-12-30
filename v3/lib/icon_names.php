@@ -279,6 +279,7 @@ return [
     'speaker',
     'speed',
     'sports_bar',
+    'sports_esports',
     'sports_score',
     'square_foot',
     'stack',

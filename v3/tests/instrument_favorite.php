@@ -10,6 +10,7 @@ check('楽器: その楽器の項目とネジだけを残す', [count(array_filt
 check('楽器: キーボードにはネジが無い', array_keys(instrument_favorite_clean('kb', ['screws' => 1])), ['kbShape', 'kbColor', 'kbPanel', 'kbStand']);
 check('楽器: 種類・値がおかしければ断る', [instrument_favorite_clean('dr', []), instrument_favorite_clean('gt', 'x'), instrument_favorite_clean('gt', ['gtShape' => 99]), instrument_favorite_clean('gt', ['gtShape' => 4]), instrument_favorite_clean('gt', ['screws' => '1'])], [null, null, null, null, null]);
 check('楽器: 左利きのときだけ lefty を残す', [instrument_favorite_clean('gt', ['lefty' => 1])['lefty'] ?? null, array_key_exists('lefty', instrument_favorite_clean('gt', ['lefty' => 0])), array_key_exists('lefty', instrument_favorite_clean('kb', ['lefty' => 1])), instrument_favorite_clean('ba', ['lefty' => '1'])], [1, false, false, null]);
+check('楽器: 裏蓋は付けたときだけ残す', [array_key_exists('gtLid', instrument_favorite_clean('gt', ['gtShape' => 0])), instrument_favorite_clean('gt', ['gtShape' => 0, 'gtLid' => 1])['gtLid'] ?? null], [false, 1]);
 check('楽器: 木目の濃さは標準のとき残さない', [array_key_exists('gtNeckGrain', instrument_favorite_clean('gt', ['gtNeckGrain' => 2])), instrument_favorite_clean('gt', ['gtNeckGrain' => 0])['gtNeckGrain'] ?? null, instrument_favorite_clean('ba', ['baBoardGrain' => 3])['baBoardGrain'] ?? null], [false, 0, 3]);
 $longest = 0;
 foreach (INSTRUMENT_KINDS as $kind) {
