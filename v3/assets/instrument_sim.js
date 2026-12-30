@@ -9,6 +9,8 @@
 import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
+import { createPlayer } from './instrument_play.js';
+import { BODY_WOOD_NAMES, GAUGE_NAMES, stringTypeNames, standardBodyWood, isAcoustic, toneOf, withTone } from './instrument_sound.js';
 import { NECK_KIND, NECK_KINDS, BOARD_KINDS, woodCuts } from './guitar_rules.js';
 import { FITS, fitOf, withFit, hasPegButton } from './guitar_choice.js';
 import { screwColorOf, withScrewColor } from './guitar_screws.js';
@@ -32,6 +34,7 @@ const panelEl = root.querySelector('[data-panel]');
 const sectionsEl = root.querySelector('[data-sections]');
 const resetBtn = root.querySelector('[data-act="reset"]');
 const fullBtn = root.querySelector('[data-act="full"]');
+const playBtn = root.querySelector('[data-act="play"]');
 const looksEl = root.querySelector('[data-looks]');
 const favsEl = root.querySelector('[data-favs]');
 const favBtn = root.querySelector('[data-act="favorite"]'); // 表が無いサーバーでは出ない
@@ -115,7 +118,10 @@ function initThree() {
   return true;
 }
 
+const player = createPlayer({ el, voice: root.dataset.voice });
 function rebuildMesh() {
+  player.set(parts, instrument);
+  playBtn.hidden = instrument === 'kb';
   if (!holder) return;
   if (currentObj) holder.remove(currentObj);
   currentObj = builtObject();
@@ -135,7 +141,7 @@ function rebuildMesh() {
 
 /** 今の楽器の 3D モデル。種類ごとに直前の1本を残し、同じ組み合わせなら作り直さない（切り替えを軽くする） */
 function builtObject() {
-  const key = JSON.stringify(currentCombo()); // 左利きは組み合わせに含まれる
+  const key = JSON.stringify({ ...currentCombo(), [`${instrument}Tone`]: 0 }); // 左利きは組み合わせに含まれる。音だけの項目では作り直さない
   const kept = built.get(instrument);
   if (kept?.key === key) return kept.obj;
   if (kept) Items.disposeItem(kept.obj);
@@ -519,7 +525,7 @@ let favorites = favBtn ? JSON.parse(root.dataset.favorites) : [];
 let favBusy = false;
 
 /** 標準のときは保存しない項目と、その値（lib/instrument_favorite.php と同じ） */
-const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Lid', 'Peg', 'PegButton', 'PegColor', 'Knob', 'KnobColor', 'Tip', 'ScrewColor', 'Fit']
+const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Lid', 'Peg', 'PegButton', 'PegColor', 'Knob', 'KnobColor', 'Tip', 'ScrewColor', 'Fit', 'Tone']
   .filter((name) => FaceParts.FIELDS[kind + name]).map((name) => [kind + name, FaceParts.FIELDS[kind + name][2]]));
 
 /** 今の楽器の組み合わせ（保存する形） */
@@ -1084,13 +1090,13 @@ function renderPanel() {
     ]);
     return;
   }
-  const groups = { shape: shapeSections, body: bodySections, neck: neckSections, parts: partSections, tail: tailBrief, pickup: pickupBrief, sticker: () => [stickerGroup()] };
+  const groups = { shape: shapeSections, body: bodySections, neck: neckSections, parts: partSections, tail: tailBrief, pickup: pickupBrief, sound: soundSections, sticker: () => [stickerGroup()] };
   replacePanel(groups[section](pre, colorList));
 }
 
 /* ----- 設定のタブ ----- */
 // 見えているタブの項目だけを作る（見本の絵は、そのタブを開いたときに描く）
-const SECTIONS = [['shape', 'シェイプ'], ['body', 'ボディ'], ['neck', 'ネック'], ['parts', 'パーツ'], ['tail', 'テールピース'], ['pickup', 'ピックアップ'], ['sticker', 'ステッカー']];
+const SECTIONS = [['shape', 'シェイプ'], ['body', 'ボディ'], ['neck', 'ネック'], ['parts', 'パーツ'], ['tail', 'テールピース'], ['pickup', 'ピックアップ'], ['sound', 'サウンド'], ['sticker', 'ステッカー']];
 
 function renderSections() {
   if (!sectionsEl.querySelector('.tab')) { // ボタンは1回だけ作る（renderTabs と同じ理由）
@@ -1122,6 +1128,26 @@ function showSection(id) {
   renderPanel();
   // 下まで見てから切り替えたときは、新しいタブの先頭へ戻る
   if (panelEl.getBoundingClientRect().top < 70) panelEl.scrollIntoView({ block: 'start' });
+}
+
+/* ----- サウンド。弾く所は instrument_play.js ----- */
+/** 名前だけで選ぶ欄。Tone にまとめた項目用。standard = この形の標準の番号 */
+function toneGroup(pre, title, name, names, order, standard = 0) {
+  const key = `${pre}Tone`;
+  const chosen = toneOf(parts[key], name) || standard;
+  const current = names[chosen] ? chosen : standard; // ほかの形から引き継いで、この形に無いものは標準になっている
+  return el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title' }, title),
+    el('div', { class: 'isim-names' }, ...order.map((i) => el('button', {
+      type: 'button', class: standardClass('isim-variant', i === standard), 'aria-pressed': String(i === current), text: names[i],
+      on: { click: () => { setParts({ [key]: withTone(parts[key], name, i === standard ? 0 : i) }); player.demo(); } },
+    }))));
+}
+function soundSections(pre) {
+  const types = stringTypeNames(parts, pre);
+  const tip = '実物と同じく、木による音の違いはわずかです';
+  const wood = toneGroup(pre, isAcoustic(parts, pre) ? 'サイド・バックの木材' : 'ボディの木材', 'Body', BODY_WOOD_NAMES, [1, 2, 3, 4, 5, 6, 7], standardBodyWood(parts, pre));
+  wood.firstChild.append(' ', el('span', { class: 'icon icon--sm isim-tip', role: 'img', 'aria-label': tip, 'data-tip': tip, text: 'info' }));
+  return [...player.groups(), toneGroup(pre, '弦の種類', 'Type', types, types.map((_, i) => i)), toneGroup(pre, '弦の太さ', 'Gauge', GAUGE_NAMES, [1, 0, 2]), wood];
 }
 
 const shapeSections = (pre) => [shapeSection(`${pre}Shape`)];
@@ -1484,6 +1510,7 @@ root.addEventListener('click', (e) => {
   if (act === 'reset') resetView();
   if (act === 'zoom-in') { zoomTo(orbit.dist / 1.25); render(); }
   if (act === 'zoom-out') { zoomTo(orbit.dist * 1.25); render(); }
+  if (act === 'play') player.demo();
   if (act === 'random') randomize();
   if (act === 'png') savePng();
   if (act === 'fold') {
@@ -1546,6 +1573,7 @@ if (initThree()) {
 } else {
   if (section === 'sticker') section = 'shape'; // 3D が出ないとステッカーは使えない
   renderTabs();
+  rebuildMesh(); // 3D が無くても、音は鳴らせる
   renderPanel();
   renderFavorites();
 }

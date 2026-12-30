@@ -33,11 +33,12 @@
 .isim-sections[hidden], .isim-sections .tab[hidden] { display: none; }
 .isim-sections .tab { flex: 1 0 auto; justify-content: center; padding-inline: 8px; }
 .isim-tabs .tab, .isim-sections .tab { min-height: 44px; align-items: center; }
-/* スマホ: タブを横に送らず、4つずつ2段に並べる */
-@media (max-width: 480px) {
+/* スマホと、左右に分かれる PC: タブを横に送らず、4つずつ2段に並べる */
+@media (max-width: 480px), (min-width: 900px) {
   .isim-sections { flex-wrap: wrap; border-radius: var(--r-lg); }
-  .isim-sections .tab { flex: 1 0 calc(25% - 4px); padding-inline: 2px; font-size: var(--fs-2xs); }
+  .isim-sections .tab { flex: 1 0 calc(25% - 4px); padding-inline: 2px; }
 }
+@media (max-width: 480px) { .isim-sections .tab { font-size: var(--fs-2xs); } }
 .isim-panel { scroll-margin-top: 130px; display: grid; gap: 14px; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
 .isim-group { display: grid; gap: 6px; }
 .isim-group__head { display: flex; align-items: center; gap: 12px; }
@@ -116,6 +117,7 @@
   .isim-stage.is-mini .isim-stage__fold { display: grid; position: absolute; right: 4px; top: 4px; z-index: 1; width: 32px; height: 32px; background: var(--surface); }
   .isim .isim-stage.is-mini.is-folded { width: 46px; height: 46px; border-radius: 50%; }
   .is-mini.is-folded canvas { visibility: hidden; }
+  .isim:has(.isim-board) .isim-stage.is-mini { visibility: hidden; } /* 指板を弾く手の下に小窓が重なるので、サウンドでは出さない */
   .isim-stage.is-mini.is-folded .isim-stage__fold { inset: 0; width: 100%; height: 100%; border: 0; }
 }
 
@@ -152,6 +154,25 @@
 /* お気に入りの一覧の上。先頭の ✎ を指す */
 .isim-hint--edit { margin: 0; }
 .isim-hint--edit::after { left: 74px; }
+
+/* サウンド */
+.isim-stage__tools .icon-btn[hidden] { display: none; }
+.isim-sound, .isim-play { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.isim-board { display: grid; grid-template-columns: 1.1fr repeat(12, 1fr); touch-action: none; user-select: none; -webkit-user-select: none; border-radius: var(--r-sm); overflow: hidden; }
+.isim-board__cell { min-width: 0; height: 34px; padding: 0; border: 0; border-right: 2px solid #b9bcc4; border-radius: 0; cursor: pointer; background: linear-gradient(#d8d9dd, #8d9098) center / 100% var(--gauge) no-repeat #4a3026; }
+.isim-board__cell[data-fret="0"] { border-right: 5px solid #efe7d2; background-color: var(--surface-2); background-image: linear-gradient(#a5a8b0, #747780); }
+.isim-board__cell:hover { background-color: #6b4636; }
+.isim-board__cell[data-fret="0"]:hover { background-color: var(--border); }
+.isim-board__cell:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.isim-board__cell.is-hit { animation: isim-hit var(--t-slow) var(--ease-out); }
+@keyframes isim-hit { from { background-color: var(--accent); } }
+.isim-board__mark { height: 14px; color: var(--muted); font-size: var(--fs-2xs); line-height: 14px; text-align: center; }
+.isim-chords { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.isim-picks { position: static; margin: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; box-shadow: none; }
+.isim-picks .tab { min-height: 44px; align-items: center; padding-inline: 12px; font-size: var(--fs-xs); }
+.isim-dials { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+.isim-names { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.isim .isim-variant.is-standard[aria-pressed="true"] { background: var(--accent); }
 
 /* ステッカー */
 .isim-tip { cursor: help; vertical-align: middle; }

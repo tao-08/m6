@@ -1,0 +1,100 @@
+/* 楽器シミュレーターの音（弦・木・ピックアップの計算）。node v3/tests/instrument_sound.test.mjs */
+import assert from 'node:assert';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+globalThis.window = globalThis;
+globalThis.FaceParts = require('../assets/face_parts.js');
+const stub = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => stub()), set: (t, k, v) => ((t[k] = v), true) });
+globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: stub }) };
+const { soundOf, toneOf, withTone, BODY_WOOD_NAMES, GAUGE_NAMES, stringTypeNames } = await import('../assets/instrument_sound.js');
+const { pitch, beamModes, prepare, partialsOf, swing, pluck, fretsUnder } = await import('../assets/instrument_voice.js');
+
+const RATE = 44100;
+const make = (pre, shape, more = {}) => FaceParts.normalize({ ...Object.fromEntries(Object.entries(FaceParts.SHAPE_DEFAULTS[pre][shape] || {}).map(([k, v]) => [pre + k, v])), [`${pre}Shape`]: shape, ...more });
+const tone = (type = 0, gauge = 0, body = 0) => withTone(withTone(withTone(0, 'Type', type), 'Gauge', gauge), 'Body', body);
+const build = (pre, shape, more) => prepare(structuredClone(soundOf(make(pre, shape, more), pre))); // Worker に渡せる形かも確かめる
+const loud = (w, from = 0, to = w.length) => { let sum = 0; for (let i = from; i < to; i++) sum += w[i] * w[i]; return Math.sqrt(sum / (to - from)); };
+const near = (a, b, rate, text) => assert.ok(Math.abs(a / b - 1) < rate, `${text}: ${a} と ${b}`);
+/** f の成分の大きさ */
+const level = (w, f, from = 4410, n = 22050) => { let [c, s] = [0, 0]; for (let i = 0; i < n; i++) { const v = w[from + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / n)), t = 2 * Math.PI * f * i / RATE; c += v * Math.cos(t); s += v * Math.sin(t); } return Math.hypot(c, s); };
+const db = (a, b) => 20 * Math.log10(a / b);
+
+/* 木: 太さの変わらない棒は、公式の値と同じ高さで揺れる */
+const beam = beamModes(Array.from({ length: 28 }, () => ({ len: 1 / 28, ei: 100, m: 1 })));
+[4.73004, 7.8532, 10.9956].forEach((b, i) => near(beam[i].f, b * b * 10 / (2 * Math.PI), 0.002, `棒の揺れ ${i + 1}`));
+console.log('  ok   音: 棒の揺れが公式の値と合う');
+
+/* 項目: 3つの選択を1つの数にまとめても混ざらない */
+for (const pre of ['gt', 'ba']) {
+  const types = stringTypeNames(make(pre, 0), pre).length;
+  for (let t = 0; t < types; t++) for (let g = 0; g < GAUGE_NAMES.length; g++) for (let b = 0; b < BODY_WOOD_NAMES.length; b++) {
+    const v = tone(t, g, b);
+    assert.deepEqual([toneOf(v, 'Type'), toneOf(v, 'Gauge'), toneOf(v, 'Body')], [t, g, b]);
+    assert.ok(v <= FaceParts.FIELDS[`${pre}Tone`][1], `${pre}Tone が上限を超える: ${v}`);
+  }
+}
+console.log('  ok   音: 弦と木材の項目が混ざらない');
+
+/* すべての形で鳴る。ふつうの強さなら割れず、ビビりも残らない */
+let shapes = 0;
+for (const pre of ['gt', 'ba']) for (let i = 0; i <= FaceParts.FIELDS[`${pre}Shape`][1]; i++) {
+  if (make(pre, i)[`${pre}Shape`] !== i) continue;
+  const sound = build(pre, i);
+  for (const string of [0, sound.count - 1]) {
+    const w = pluck(sound, { string, seconds: 1 }), name = `${pre} ${i} の ${string}`;
+    assert.ok(w.every(Number.isFinite), `${name}: 数でない値`);
+    const top = w.reduce((a, v) => Math.max(a, Math.abs(v)), 0);
+    assert.ok(top > 0.05 && top < 1.3, `${name}: 大きさ ${top}`);
+    assert.ok(loud(w, 22050, 30000) > 0.002, `${name}: すぐ消える`);
+  }
+  shapes++;
+}
+console.log(`  ok   音: ${shapes} 種類の形がすべて鳴る`);
+
+/* 高さ: 1倍音がその音の高さにあり、半音ずれた所には無い */
+const strat = build('gt', 0), bass = build('ba', 0), acoustic = build('gt', 10);
+for (const [sound, notes] of [[strat, [[0, 0], [0, 7], [5, 0], [5, 12]]], [bass, [[0, 5], [3, 0]]], [acoustic, [[1, 0], [5, 3]]]]) for (const [string, fret] of notes) {
+  const w = pluck(sound, { string, fret, seconds: 1 }), f = pitch(sound.strings[string].midi + fret);
+  assert.ok(level(w, f) > 4 * level(w, f * 2 ** (1 / 12)) && level(w, f) > 4 * level(w, f * 2 ** (-1 / 12)), `高さが違う: 弦 ${string} の ${fret}`);
+}
+const low = partialsOf(strat, 0, 0).list.filter((q) => !q.side);
+assert.ok(low[19].f / low[0].f > 20.02, '硬い弦の倍音は上ずる');
+console.log('  ok   音: 高さが合い、倍音は上ずる');
+
+/* 弦: 力を抜いた後は揺れが増えず、弾く前は止まっている */
+const calm = swing(strat, { string: 2 }), hard = swing(bass, { string: 0, force: 2 });
+assert.ok(calm.gone > 0 && calm.gone < 0.02 * RATE, 'ピックが弦から外れない');
+assert.equal(calm.hits, 0, 'ふつうの強さで、フレットに当たる');
+assert.ok(hard.hits > 0, '強く弾いても、フレットに当たらない');
+const under = fretsUnder(strat, 0, 3);
+assert.ok(under.length === strat.frets - 3 && under.every(({ room }) => room > 0), '押さえただけで、ほかのフレットに当たる');
+/* 弾く前の形は、力のつり合いから決まる三角形と同じ */
+const at = 0.12, L = calm.L, s = calm.string, g = calm.gone;
+let bend = 0;
+for (let m = 0; m < calm.list.length; m++) if (!calm.list[m].side) bend += calm.line[(g - 8) * calm.list.length + m] * Math.sin(calm.list[m].k * at);
+near(-bend, 1.7 * 0.5 * at * (L - at) / (s.tension * L), 0.35, '弾く直前の弦の位置');
+const energy = (i) => { let sum = 0; for (let m = 0; m < hard.list.length; m++) { const w = 2 * Math.PI * hard.list[m].f, x = hard.line[i * hard.list.length + m], y = hard.line[(i - 1) * hard.list.length + m]; sum += ((x - y) * RATE) ** 2 + (w * (x + y) / 2) ** 2; } return sum; };
+assert.ok(energy(hard.steps - 1) < energy(hard.gone + 2) * 1.02, 'フレットに当たって揺れが増えた');
+console.log('  ok   音: ピックが弦を外し、強く弾いたときだけフレットに当たる');
+
+/* 強さと位置: 強いほど大きく、駒に近いほど高い音が多い */
+const A = pitch(strat.strings[1].midi), high = (w) => level(w, A * 5) / level(w, A);
+const note = (sound, more) => pluck(sound, { string: 1, seconds: 1, ...more });
+assert.ok(loud(note(strat, { force: 1.5 })) > 1.3 * loud(note(strat, { force: 0.6 })), '強さが効かない');
+assert.ok(high(note(strat, { at: 0.04 })) > high(note(strat, { at: 0.25 })), '弾く位置が効かない');
+assert.ok(high(note(strat, { picks: [2] })) > 2 * high(note(strat, { picks: [0] })), 'リアはフロントより高い音が多い');
+/** 高い音の割合。2回の差をとると、高い音ほど大きく残る */
+const treble = (w) => { let sum = 0; for (let i = 2; i < 11025; i++) sum += (w[i] - 2 * w[i - 1] + w[i - 2]) ** 2; return Math.sqrt(sum / 11025) / loud(w, 0, 11025); };
+assert.ok(treble(note(strat, { tone: 0 })) < 0.5 * treble(note(strat, {})), 'トーンが効かない');
+console.log('  ok   音: 強さ・弾く位置・ピックアップ・トーンで変わる');
+
+/* 弦と木: 弦は伸びが変わる。木は実物と同じく、ソリッドではわずかしか変わらない */
+const fade = (w) => db(loud(w, 88200, 110250), loud(w, 4410, 26460));
+const held = (more) => note(build('gt', 0, more), { seconds: 3 });
+const base = held();
+assert.ok(fade(held({ gtTone: tone(3) })) < fade(base) - 1, 'フラットワウンドは早く消える');
+let [most, total] = [0, 0]; // 倍音ごとの違いの最大と、音全体の大きさの違いの最大
+for (let b = 1; b < BODY_WOOD_NAMES.length; b++) { const w = held({ gtTone: tone(0, 0, b) }); total = Math.max(total, Math.abs(db(loud(w), loud(base)))); for (let n = 1; n <= 6; n++) most = Math.max(most, Math.abs(db(level(w, A * n), level(base, A * n)))); }
+assert.ok(most > 0.1 && total < 1, `木による違いが、わずかでない: 倍音 ${most} 全体 ${total}`);
+console.log(`  ok   音: 弦で伸びが変わる。木の違いは全体で最大 ${total.toFixed(1)} dB、1つの倍音で最大 ${most.toFixed(1)} dB`);
