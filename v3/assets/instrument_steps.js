@@ -603,8 +603,8 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       if (board) own.board[pre()] = board.pickups ? 'pickups' : 'pots';
       stage(obj, stateAt(current().id));
     },
-    /** 胴の中に見える、塗っていない木の色 */
-    wood: () => FaceParts.INSTRUMENT_COLORS[woodOf().color],
+    /** 胴の中に見える、塗っていない木の色と木目 */
+    wood: () => ({ color: FaceParts.INSTRUMENT_COLORS[woodOf().color], grain: woodOf().grain }),
     /** 項目を変えるときの動き。change() で 3D が新しくなり、中身は next になる */
     animate(keys, change, colorOf, next) {
       const fit = `${pre()}Fit`;
