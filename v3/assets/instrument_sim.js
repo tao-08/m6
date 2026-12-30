@@ -12,7 +12,7 @@ import { createReal } from './instrument_real.js';
 import { createPlayer, el } from './instrument_play.js';
 import { BODY_WOOD_NAMES, CURVE_NAMES, GAUGE_NAMES, POT_NAMES, TURNS_NAMES, WIRE_NAMES, windingOf, stringTypeNames, standardBodyWood, isAcoustic, toneOf, withTone } from './instrument_sound.js';
 import { NECK_KIND, NECK_KINDS, BOARD_KINDS, GLITTER, woodCuts } from './guitar_rules.js';
-import { FITS, fitOf, withFit, hasPegButton } from './guitar_choice.js';
+import { FITS, fitOf, withFit, hasPegButton, knobAt } from './guitar_choice.js';
 import { screwColorOf, withScrewColor } from './guitar_screws.js';
 import { isOil } from './guitar_paint.js';
 import { buildInstrument } from './instrument_build.js';
@@ -505,6 +505,7 @@ function setParts(changes, user = true) {
       if (!touched.has(pre + name)) next[pre + name] = value;
     }
   }
+  for (const pre of ['gt', 'ba']) if (changes[`${pre}Knob`] !== undefined && changes[`${pre}Knobs`] === undefined) next[`${pre}Knobs`] = 0; // 全部を選び直したら、場所ごとの違いは消す
   FaceParts.settleGuard(next, parts, changes, touched);
   // 5弦に無い型（’51）から移るとピックガードが標準の型になる。色も標準のままだったなら、その型の色にする
   if (onlyStrings('ba', changes) && next.baGuard !== parts.baGuard && parts.baGuardColor === FaceParts.guardColorOf('ba', parts.baShape, parts.baGuard)) {
@@ -602,7 +603,7 @@ let favorites = favBtn ? JSON.parse(root.dataset.favorites) : [];
 let favBusy = false;
 
 /** 標準のときは保存しない項目と、その値（lib/instrument_favorite.php と同じ） */
-const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Lid', 'Peg', 'PegButton', 'PegColor', 'Knob', 'KnobColor', 'Tip', 'ScrewColor', 'Fit', 'Off', 'Tone']
+const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Lid', 'Peg', 'PegButton', 'PegColor', 'Knob', 'Knobs', 'KnobColor', 'Tip', 'ScrewColor', 'Fit', 'Off', 'Tone']
   .filter((name) => FaceParts.FIELDS[kind + name]).map((name) => [kind + name, FaceParts.FIELDS[kind + name][2]]));
 
 /** 今の楽器の組み合わせ（保存する形） */
@@ -1599,6 +1600,13 @@ const stepGroups = {
   plate: () => plateGroups(instrument),
   bridge: () => offGroups(['Bridge'], [...bassBridgeGroups(instrument), ...(instrument === 'gt' && parts.gtShape !== FaceParts.ACOUSTIC ? tailGroups((build) => build()).reverse() : [])]),
   knobs: () => [...knobGroups(instrument), ...tipGroups(instrument)],
+  /** n か所目のノブ。placed = もう付けた、pick(番号) = 付ける */
+  knobAt(n, count, placed, pick) {
+    const key = `${instrument}Knob`;
+    const group = thumbGroup(count > 1 ? `ノブ ${n + 1} / ${count}` : 'ノブ', key, KNOB_NAMES, (i) => optionThumb(key, i, ['knob', 0.05, 0, 0.7]), KNOB_ORDER, placed ? knobAt(parts, instrument, n) : null, pick);
+    group.classList.add('isim-small');
+    return group;
+  },
   pins: () => offGroups(['Pin'], pinGroups(instrument)),
   stickers: () => [stickerGroup()],
   strings: () => offGroups(['String']),
