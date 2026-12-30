@@ -2,6 +2,9 @@
 
 export const THICKNESS = 0.052; // 胴の厚み（面取りを含む）
 export const MM = 1 / 920; // 実物の 1mm
+export const WOUND_STRING = '#d3d5d9'; // ニッケルの巻き弦
+/** 弦の色と質感。wound = ベースの巻き弦（リアルだけ。巻き目は instrument_real.js の string が描く） */
+export const stringSkin = (wound) => (wound ? { hex: WOUND_STRING, finish: 'string' } : { hex: '#f4efe2', finish: 'metal' });
 /*
  * ----- 胴の削りとネックの裏（リアルモードだけ） -----
  * 削りは、胴の面から盛った高さの変化として描く（腹の削り = 裏、肘の削り = 表）。ボルトオンの形にはネックプレートを付ける

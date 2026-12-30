@@ -5,7 +5,7 @@ import { flatMesh, topFace, toEdge, finer, strokes, circle, blend, spans, smooth
 import { HEAD_LOGOS } from './guitar_head_data.js';
 import { roundNeck } from './guitar_neck.js';
 import { burstMix, METALS } from './guitar_paint.js';
-import { BOARD_DEEP, GRAIN_MESH, HEAD_FACE, HEAD_THICK, HEAD_BIND, HEAD_RISE, HEAD_EASE, SHAFT_DEEP } from './guitar_rules.js';
+import { BOARD_DEEP, GRAIN_MESH, HEAD_FACE, HEAD_THICK, HEAD_BIND, HEAD_RISE, HEAD_EASE, SHAFT_DEEP, stringSkin } from './guitar_rules.js';
 import { slotScrew, bridgeTools } from './guitar_screws.js';
 import { curveShape } from './guitar_shapes.js';
 import { drawTuners } from './instrument_hardware.js';
@@ -343,14 +343,14 @@ function neckToHead({ join, top, front, wide }) {
  * ナット（xs の位置）から各糸巻きの軸（[横, 高さ]）へ弦を張る。片側の形は近い軸から順に、
  * 左右に分かれる形は、外の弦ほどナットに近い軸へ
  */
-export function headStrings(b, posts, { top, front, xs, oneSide, heights, radii, five }) {
+export function headStrings(b, posts, { top, front, xs, oneSide, heights, radii, five, skin = stringSkin(false) }) {
   const near = (a, z) => a[1] - z[1];
   const left = posts.filter(([x]) => x < 0).sort(near);
   const right = posts.filter(([x]) => x >= 0).sort((a, z) => near(z, a));
   const guides = five ? stringGuides(b, five, posts, { top, front, xs, heights, radii }) : [];
   (five ? posts : oneSide ? [...posts].sort(near) : [...left, ...(left.length ? right : right.reverse())]).slice(0, xs.length).forEach(([x, y], i) => {
     const path = [V(xs[i], top, front + (heights?.[i] ?? 0.024)), ...(guides[i] ? [guides[i]] : []), V(five ? x - five.sides[i] * five.wrap : x, y, front + 0.008)];
-    for (let n = 1; n < path.length; n++) b.add(rod(path[n - 1], path[n], radii?.[i] ?? 0.0012, 4), '#f4efe2', { finish: 'metal' });
+    for (let n = 1; n < path.length; n++) b.add(rod(path[n - 1], path[n], radii?.[i] ?? 0.0012, skin.finish === 'string' ? 8 : 4, skin.finish === 'string'), skin.hex, { finish: skin.finish });
   });
 }
 /** ストリングガイドの断面 [半径, 高さ]（mm、皿の下の面が 0）。角で線を分ける。screw = 中央のネジの [半径, 頭の高さ] */

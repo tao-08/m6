@@ -6,10 +6,11 @@
  *  影と毎フレームの描画は使わない（スマートフォンでも重くしない）。アビーコレクションでは読み込まない。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
+import { MM } from './guitar_rules.js';
 import { MARBLE_KINDS, surface } from './instrument_surface.js';
 
 /** 質感ごとの [粗さ, 金属らしさ] */
-const FINISHES = { body: [0.72, 0], metal: [0.2, 1], wood: [0.6, 0], plastic: [0.38, 0], matte: [1, 0], guard: [0.38, 0],
+const FINISHES = { body: [0.72, 0], metal: [0.2, 1], wood: [0.6, 0], plastic: [0.38, 0], string: [0.3, 1], matte: [1, 0], guard: [0.38, 0],
   satin: [0.34, 0], panel: [0.42, 0.25], ivory: [0.14, 0] }; // キーボードの筐体、操作面、鍵とガラス
 const GLOSS = 0.055; // 胴の光沢がオンのときの粗さ
 const SHINE = 0.3; // 塗装に映る細長い照明の明るさ。金具に対する割合
@@ -38,6 +39,32 @@ function studio(light = brightness) {
   return new THREE.Scene().add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
 }
 
+/**
+ * ベースの巻き弦。細い線を隙間なく巻いた溝を、弦に沿って並べる。離れて溝が画面の点より細くなると、溝をならした明るさに切り替える。
+ * どの距離でも、中央が光って縁が暗く落ちる（縁まで明るいと、ナイロンに見える）
+ */
+const WIND = 0.55 * MM; // 溝の間隔。実物は約0.4mm。寄ったときに見えるように少し広げる
+function wound(material) {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vAlong; varying vec3 vAxis;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlong = position.y; vAxis = normalMatrix * vec3(0.0, 1.0, 0.0);');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vAlong; varying vec3 vAxis;')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{
+  float turn = vAlong / ${WIND.toFixed(7)};
+  float near = 1.0 - smoothstep(0.25, 0.6, fwidth(turn)); // 溝が見える距離なら 1
+  float ridge = fract(turn) * 2.0 - 1.0; // 1本の線の、端から端まで
+  float facing = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+  diffuseColor.rgb *= mix(0.16, 1.3, facing * facing * facing) * mix(0.86, 1.1 - 0.75 * pow(abs(ridge), 4.0), near);
+  vec3 axis = normalize(vAxis - normal * dot(vAxis, normal));
+  normal = normalize(normal + axis * ridge * 0.7 * near);
+}`);
+  };
+  return material;
+}
+
 /** stickers = 胴とピックガードに重ねる絵の uniform { front, back } */
 export function createReal(renderer, stickers) {
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -59,7 +86,8 @@ export function createReal(renderer, stickers) {
   // 光る液晶・ボタンと、印字。照明に左右されない
   materials.glow = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false });
   materials.body.envMap = paintRoom;
-  materials.metal.envMap = metalRoom;
+  materials.metal.envMap = materials.string.envMap = metalRoom;
+  wound(materials.string);
   for (const name of ['body', 'guard']) surface(materials[name], {}, stickers);
   // 透明アクリル。下の胴が透ける
   materials['guard:18'] = new THREE.MeshPhysicalMaterial({ color: '#eef6fa', side: THREE.FrontSide, roughness: 0.05, transparent: true, opacity: 0.22, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.03 });
@@ -124,7 +152,7 @@ export function createReal(renderer, stickers) {
       materials.satin.roughness = gloss ? FINISHES.satin[0] : 0.8;
       for (const lamp of lamps) lamp.intensity = light ? 1.35 : 0;
       scene.environmentIntensity = intensity;
-      materials.metal.envMapIntensity = light ? 1 : 0.6;
+      materials.metal.envMapIntensity = materials.string.envMapIntensity = light ? 1 : 0.6;
     },
   };
 }

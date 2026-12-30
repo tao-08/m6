@@ -219,9 +219,9 @@ export function outline(points, smooth) {
 }
 export const slab = (shape, depth, z = 0, bevel = 0.008) => new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: fine, curveSegments: 4 * fine }).translate(0, 0, z - depth / 2);
 export const cylinder = (rt, rb, h, at = V(), sides = 12) => new THREE.CylinderGeometry(rt, rb, h, sides * fine).translate(at.x, at.y, at.z);
-/** a から b への丸い棒 */
-export function rod(a, b, r, sides = 6) {
-  const g = new THREE.CylinderGeometry(r, r, a.distanceTo(b), sides);
+/** a から b への丸い棒。open = 端のふたを描かない */
+export function rod(a, b, r, sides = 6, open = false) {
+  const g = new THREE.CylinderGeometry(r, r, a.distanceTo(b), sides, 1, open);
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()));
   return g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
 }

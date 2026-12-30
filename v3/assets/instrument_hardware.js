@@ -7,6 +7,7 @@
  */
 import * as THREE from './toon/vendor/three.module.js';
 import { V, PI, darker } from './face_shapes.js';
+import { WOUND_STRING } from './guitar_rules.js';
 
 const BRASS = '#c9a24e';
 const BLACK = '#17171a';
@@ -300,7 +301,7 @@ function front(t, { post, collar, metal, string, gauge }) {
   const wide = Math.max(0.35, gauge);
   const coil = [];
   for (let i = 0; i < turns; i++) { const z = string + (i - (turns - 1) / 2) * wide * 1.05; coil.push([waist + wide * 0.3, z - wide / 2], [waist + wide, z]); }
-  t.turned([[...coil, [waist + wide * 0.3, string + turns * wide * 0.525]]], at, STRING, { sides: n });
+  t.turned([[...coil, [waist + wide * 0.3, string + turns * wide * 0.525]]], at, big ? WOUND_STRING : STRING, { sides: 12, finish: big ? 'metal' : undefined });
 }
 
 /**
