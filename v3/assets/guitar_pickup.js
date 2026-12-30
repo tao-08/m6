@@ -2,7 +2,7 @@
 import * as THREE from './toon/vendor/three.module.js';
 import { FaceParts, darker, PI, box, V } from './face_shapes.js';
 import { roundPlate, circle, coverPlate, smoothNormals, smooth, smoothExtrude } from './guitar_geometry.js';
-import { DARK, METAL } from './guitar_paint.js';
+import { OIL, DARK, METAL } from './guitar_paint.js';
 import { MM } from './guitar_rules.js';
 import { slotScrew, fastener } from './guitar_screws.js';
 
@@ -21,7 +21,7 @@ export const PICKUP_SIZES = { single: [0.078, 0.019], hum: [0.07, 0.038], p90: [
 export const PICKUP_RINGS = { 2: '#f3e9cc', 6: DARK, 7: DARK, 8: DARK, 9: '#f3e9cc', 11: '#f3e9cc', 21: DARK, 22: DARK }; // ハムの周りに枠を付ける形
 export const PICKUP_HUM_SHAPES = [2, 6, 7, 8, 9, 11, 13, 21, 22]; // もともとハムか P90 の付く形。シングルの大きさのものは、ハムの穴をふさぐ板にはめる
 export const PICKUP_BLACK_HUM = [0, 13, 14, 15]; // 標準のハムがむき出しの黒になる形
-const PICKUP_BASE_COLORS = [null, DARK, '#f3e9cc', '#f4f2ee', null, '#d2ab4c', METAL]; // gtPuRing の番号 → 土台の色。4 はパーツの色。金と銀はパーツの金・銀と同じ色（リアルで金属に見せる）
+const PICKUP_BASE_COLORS = [null, DARK, '#f3e9cc', '#f4f2ee', null, '#d2ab4c', METAL, null, OIL]; // gtPuRing の番号 → 土台の色。4 はパーツの色、7 はなし。金と銀はパーツの金・銀と同じ色（リアルで金属に見せる）
 export const PICKUP_BASE_NONE = 7; // gtPuRing の「なし」。枠を外して、胴に直接付ける
 /** 選んだ土台の色。形のまま・なしなら null */
 export const pickupBase = (p, metal) => (p.gtPuRing === 4 ? metal : PICKUP_BASE_COLORS[p.gtPuRing] || null);
@@ -91,7 +91,7 @@ export function bassPlaces(p, c) {
 /** ベースのピックアップ1つ。色の番号は gtPuColor と同じ。w・h は形のままの大きさに合わせるとき */
 export function drawBassPickup(b, p, { kind, x, y, pair, w = BASS_PICKUP_SIZES[kind][0], h = BASS_PICKUP_SIZES[kind][1] }, { front, metal, detail, xs, overGuard, moats }) { // xs = 5弦のときの、弦の横の位置
   const black = '#18171b';
-  const hex = [black, metal, black, black, '#f4f2ee', '#e6dec3'][p.baPuColor];
+  const hex = [black, metal, black, black, '#f4f2ee', '#e6dec3', OIL][p.baPuColor];
   const pole = p.baPuColor === 0 || p.baPuColor === 2 ? metal : DARK;
   const covered = p.baPuColor === 1;
   const round = detail > 1 ? 12 : 6;
@@ -224,7 +224,6 @@ export function coveredPickup(b, hum, x, y, w, h, { front, metal }) {
   b.add(roundPlate(w - 0.0145, h - 0.0025, h / 2 - 0.0015, 0.01, x, y, front + 0.0012), cover);
   for (const s of [-1, 1]) screw(s * (w / 2 - 0.004));
 }
-const RAINBOW_COVER = ['#c95fb4', '#d9d44a', '#4fd1a6', '#2fc4d8', '#5a7fd6', '#b45cc4']; // 虹色のカバー。左から右へ
 /** ジャズマスターのピックアップ。角の丸いプラスチックのふたに丸い穴が6つ、上下の縁の下からネジ留めの丸い耳が出る。ear = 耳の上の面 */
 export function earedCover(b, x, y, w, h, front, ear, detail) {
   const fine = detail > 2;
@@ -336,17 +335,11 @@ export function magnet(b, x, y, z, hex, detail) {
   b.add(circle(0.0022, x, y, z + 0.0006, detail > 1 ? 10 : 6), hex);
 }
 /** 金属のカバーのハム。縁は一段落として丸く見せ、ネジ式のポールピースを片側に1列並べる（side = 1 でネック側、-1 でブリッジ側） */
-export function coveredHum(b, x, y, w, h, z, hex, side, detail, rainbow = false, foot = 0) { // foot = 枠の穴の底まで届かせる、側面の足し
-  b.add(roundPlate(w, h, 0.0055, 0.0085 + foot, x, y, z - foot), rainbow ? '#8d6fc0' : darker(hex, 0.18), rainbow ? { finish: 'metal' } : undefined);
+export function coveredHum(b, x, y, w, h, z, hex, side, detail, foot = 0) { // foot = 枠の穴の底まで届かせる、側面の足し
+  b.add(roundPlate(w, h, 0.0055, 0.0085 + foot, x, y, z - foot), darker(hex, 0.18));
   const [tw, th, top] = [w - 0.0036, h - 0.0036, z + 0.0085];
-  if (rainbow) {
-    const stops = RAINBOW_COVER.map((c) => new THREE.Color(c));
-    b.add(new THREE.PlaneGeometry(tw, th, 10, 1).translate(x, y, top + 0.0014), '#ffffff', { finish: 'metal', tint: (at) => {
-      const t = Math.max(0, Math.min(0.999, (at.x - x) / tw + 0.5)) * (stops.length - 1);
-      return new THREE.Color().lerpColors(stops[Math.floor(t)], stops[Math.floor(t) + 1], t % 1);
-    } });
-  } else b.add(roundPlate(tw, th, 0.004, 0.0014, x, y, top), hex);
-  const pole = rainbow ? '#d2ab4c' : darker(hex, 0.3);
+  b.add(roundPlate(tw, th, 0.004, 0.0014, x, y, top), hex);
+  const pole = hex === OIL ? '#d2ab4c' : darker(hex, 0.3);
   for (let i = 0; i < 6; i++) {
     const [px, py] = [x + (i - 2.5) * w * 0.135, y + side * h * 0.23];
     poleHole(b, px, py, top + 0.0016, 0.0031);
@@ -445,9 +438,9 @@ export function drawPickup(b, p, { kind, x, y, turn, ring, side, size = PICKUP_S
   const [w, h] = size;
   const near = Boolean(moats); // 溝まで描く
   const auto = { single: 4, rail: 2, hum: PICKUP_BLACK_HUM.includes(p.gtShape) ? 2 : 1, p90: 5, tron: 1 }[kind];
-  const rainbow = p.gtPuColor === 6 && (kind === 'hum' || kind === 'tron');
-  const tone = (p.gtPuColor === 6 ? (rainbow ? 1 : auto) : p.gtPuColor) || auto;
-  const hex = [null, metal, DARK, DARK, '#f4f2ee', '#efe4c2'][tone];
+  const oil = p.gtPuColor === 6; // ハムとフィルタートロンは金属のカバー、ほかはカバーの色
+  const tone = (oil ? (kind === 'hum' || kind === 'tron' ? 1 : 4) : p.gtPuColor) || auto;
+  const hex = oil ? OIL : [null, metal, DARK, DARK, '#f4f2ee', '#efe4c2'][tone];
   const cream = '#efe4c2';
   const covered = tone === 1;
   const mark = covered || tone >= 4 ? DARK : METAL; // 磁石の色
@@ -487,7 +480,7 @@ export function drawPickup(b, p, { kind, x, y, turn, ring, side, size = PICKUP_S
     }
   }
   if (kind === 'hum') {
-    if (covered) coveredHum(b, x, y, w, h, front + 0.01, hex, side, detail, rainbow, hole ? 0.0035 : 0);
+    if (covered) coveredHum(b, x, y, w, h, front + 0.01, hex, side, detail, hole ? 0.0035 : 0);
     else { // ゼブラは、ネジの無い側がクリーム
       if (near) { // 枠なしは、穴の底をコイルの間からのぞかせる
         if (!ring) moats.push({ x, y, w, h, r: corner, fill: true });
@@ -496,7 +489,7 @@ export function drawPickup(b, p, { kind, x, y, turn, ring, side, size = PICKUP_S
       if (!ring) for (const s of [-1, 1]) b.add(box(0.012, 0.012, 0.0024, V(x + s * (w / 2 + 0.003), y, overGuard(x + s * (w / 2 + 0.003), y) ? front + 0.0111 : front + 0.0029)), darker(metal, 0.12)); // ネジで留める耳
     }
   }
-  if (kind === 'tron') filterTron(b, x, y, w, h, front, rainbow ? '#4fd1a6' : hex, screws, metal, detail, rainbow ? { finish: 'metal' } : undefined, tronBase(p, metal));
+  if (kind === 'tron') filterTron(b, x, y, w, h, front, hex, screws, metal, detail, undefined, tronBase(p, metal));
   if (screws && (!ring || kind === 'p90')) for (const [sx, sy] of pickupScrewSpots(kind, x, y, size)) { // P90 のネジは上の面なので、枠があっても描く
     const z = front + up + (kind === 'p90' ? 0.0196 : kind === 'rail' || (kind === 'single' && covered) ? 0.0195 : kind === 'single' ? 0.0167 : overGuard(sx, sy) ? 0.0127 : 0.0045); // 脇のネジは、板の上か胴の上
     if (kind === 'p90') poleHole(b, sx, sy, z - 0.0003, 0.0022); // 取り付けのネジは、奥まった穴の底に見える
