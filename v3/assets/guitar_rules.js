@@ -39,8 +39,14 @@ export const MAHOGANY = '#85381a';
 // 指板の横のフチの色（リアル）。番号は gtShape。ギブソン系はクリーム、グレッチは白
 export const BOARD_BINDS = { 2: '#f1e3bd', 5: '#f1e3bd', 6: '#f1e3bd', 7: '#f1e3bd', 8: '#f1e3bd', 12: '#ffffff', 13: '#ffffff', 17: '#ffffff', 18: '#ffffff', 19: '#ffffff' };
 export const BOARD_BIND = 0.0018; // その幅（約2mm）
-export const NECK_KIND = 14; // 材質が描く木目の番号。ネックとヘッド
-export const BOARD_KIND = 15; // 指板
+/* 材質が描くネックと指板の木目の番号。実物の写真に合わせて樹種ごとに描き分ける */
+export const NECK_KIND = 14; // メイプル
+const ROSE_KIND = 15, PAU_KIND = 16, EBONY_KIND = 17, ROAST_KIND = 18, WALNUT_KIND = 19;
+export const MAHOGANY_KIND = 20;
+/** 指板の色（gtNeck・baNeck の番号）ごとの樹種 */
+export const BOARD_KINDS = [NECK_KIND, ROSE_KIND, NECK_KIND, ROSE_KIND, ROAST_KIND, NECK_KIND, ROAST_KIND, PAU_KIND, EBONY_KIND];
+/** ネックとヘッドの木の色ごとの樹種。無い色はメイプル */
+export const NECK_KINDS = { '#85381a': MAHOGANY_KIND, '#6b4a30': WALNUT_KIND, '#4a2a22': ROSE_KIND, '#965a2e': ROAST_KIND };
 
 // 頂点の色で木目を描く面の網目 [引いた絵, 大きい絵]。並びは木目の番号
 export const GRAIN_MESH = [

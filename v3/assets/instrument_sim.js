@@ -9,7 +9,7 @@
 import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
-import { NECK_KIND, BOARD_KIND } from './guitar_rules.js';
+import { NECK_KIND, NECK_KINDS, BOARD_KINDS } from './guitar_rules.js';
 import { buildInstrument } from './instrument_build.js';
 import { createStickers, SIZE } from './instrument_stickers.js';
 import {
@@ -1058,14 +1058,14 @@ function neckSections(pre) {
   const standard = Items.neckColor({ ...parts, real: true, [`${pre}Wood`]: 0 }, pre === 'ba');
   const necks = neckChoices(FaceParts, parts[`${pre}Wood`], standard, backToo, parts[`${pre}Color`]);
   const heads = headChoices(FaceParts, parts, pre, Items.neckColor({ ...parts, real: true }, pre === 'ba'));
+  const neckHex = Items.neckColor({ ...parts, real: true }, pre === 'ba');
   return [
     swatchGroup('指板', `${pre}Neck`, NECK_SWATCHES, NECK_NAMES, NECK_ORDER),
-    woodDepthGroup('指板の木目', `${pre}BoardGrain`, BOARD_KIND, new THREE.Color(FaceParts.BOARD_COLORS[parts[`${pre}Neck`]])),
+    woodDepthGroup('指板の木目', `${pre}BoardGrain`, BOARD_KINDS[parts[`${pre}Neck`]] ?? NECK_KIND, new THREE.Color(FaceParts.BOARD_COLORS[parts[`${pre}Neck`]])),
     optionGroup('インレイ', `${pre}Inlay`, INLAY_NAMES, ['neck', 0.075]),
     ...(parts[`${pre}Inlay`] ? [swatchGroup('インレイの色', `${pre}InlayColor`, INLAY_SWATCHES, INLAY_COLOR_NAMES)] : []),
     swatchGroup(backToo ? 'ネック・ボディ裏' : 'ネック', `${pre}Wood`, necks.list, necks.names, necks.order),
-    woodDepthGroup('ネックの木目', `${pre}NeckGrain`, FaceParts.WOOD_GRAINS.includes(parts[`${pre}Grain`]) && parts[`${pre}GrainBody`] ? parts[`${pre}Grain`] : NECK_KIND,
-      new THREE.Color(Items.neckColor({ ...parts, real: true }, pre === 'ba'))),
+    woodDepthGroup('ネックの木目', `${pre}NeckGrain`, NECK_KINDS[neckHex] || NECK_KIND, new THREE.Color(neckHex)),
     ...(noHead(pre) ? [] : [swatchGroup('ヘッド', `${pre}Head`, heads.list, heads.names, heads.order)]),
   ];
 }

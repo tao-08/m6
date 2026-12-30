@@ -33,28 +33,59 @@ float gPores(vec2 p, vec2 size, float many) {
   float dash = step(id, many) * (0.4 + 0.6 * fract(id * 31.0)) * (1.0 - smoothstep(reach * 0.6, reach, abs(fract(q.y) - 0.5))) * (1.0 - smoothstep(0.2, 0.5, abs(fract(q.x) - 0.5)));
   return mix(dash, many * 0.22, smoothstep(0.6, 1.5, fwidth(q.x)));
 }
-// ネックの柾目。ネックに沿った細い年輪と、短い導管
-float neckGrain(vec3 p) {
-  float s = p.x + p.z * 0.6, y = p.y;
-  float w = s + 0.004 * gCloud(vec2(s * 14.0, y * 3.0)) + 0.006 * y;
-  float line = smoothstep(0.45, 0.85, gNoise(vec2(w * 520.0, y * 2.2))) * (1.0 - smoothstep(0.5, 1.4, fwidth(w * 520.0)));
-  return 1.06 - 0.3 * line - 0.12 * gCloud(vec2(w * 120.0, y * 4.0)) - 0.25 * gPores(vec2(w, y), vec2(0.0009, 0.012), 0.3);
+// ここからネックと指板の樹種。どれも木の向き（y）に沿い、実物の写真の濃淡に合わせる
+float woodAlong(vec3 p, float wave) { return p.x + p.z * 0.6 + wave * gCloud(vec2((p.x + p.z * 0.6) * 24.0, p.y * 6.0)); }
+float thinNoise(float w, float y, float freq, float len) { return mix(gNoise(vec2(w * freq, y * len)), 0.5, smoothstep(0.5, 1.3, fwidth(w * freq))); } // 遠くで細かすぎる筋はならす
+// メイプル: 色むらは淡く、細い年輪がゆるく蛇行し、所々に横向きの短い斑
+float mapleGrain(vec3 p, float strong) {
+  float y = p.y, w = woodAlong(p, 0.014);
+  float ring = w * 190.0 + 1.6 * gCloud(vec2(w * 40.0, y * 3.0));
+  float t = fract(ring), power = 0.3 + 0.7 * gHash(vec2(floor(ring), 5.0));
+  float line = smoothstep(0.62, 0.9, t) * (1.0 - smoothstep(0.92, 1.0, t)) * power * (1.0 - smoothstep(0.4, 1.0, fwidth(ring)));
+  float cloud = gCloud(vec2(p.x * 45.0, y * 14.0)) - 0.5;
+  float ripple = thinNoise(y, p.x, 260.0, 30.0) - 0.5;
+  float fleck = gPores(vec2(y, p.x), vec2(0.0016, 0.006), 0.12);
+  return 1.02 - strong * (0.11 * line + 0.1 * cloud + 0.035 * ripple + 0.07 * fleck);
 }
-// 指板の木目。指板に沿った濃い筋と導管
-float boardGrain(vec3 p) {
-  float y = p.y;
-  float w = p.x + 0.006 * gCloud(vec2(p.x * 30.0, y * 5.0)) + 0.012 * y;
-  float streak = gCloud(vec2(w * 210.0, y * 3.0));
-  return 1.28 - 0.75 * smoothstep(0.3, 0.75, streak) - 0.2 * gNoise(vec2(w * 700.0, y * 9.0)) - 0.35 * gPores(vec2(w, y), vec2(0.0007, 0.009), 0.5);
+// ローズウッド: 詰まったまっすぐな筋と、短く黒い導管
+float roseGrain(vec3 p) {
+  float y = p.y, w = woodAlong(p, 0.004);
+  float streak = smoothstep(0.3, 0.72, gCloud(vec2(w * 230.0, y * 3.0)));
+  return 1.2 - 0.42 * streak - 0.2 * thinNoise(w, y, 850.0, 9.0) - 0.34 * gPores(vec2(w, y), vec2(0.0006, 0.007), 0.55);
+}
+// パーフェロー: 明るい地に、細くはっきりした濃い縞がたくさん通る
+float pauGrain(vec3 p) {
+  float y = p.y, w = woodAlong(p, 0.006);
+  float fine = smoothstep(0.42, 0.66, thinNoise(w, y, 950.0, 2.2));
+  float wide = smoothstep(0.35, 0.7, gNoise(vec2(w * 190.0, y * 1.8)));
+  return 1.25 - 0.42 * fine - 0.18 * wide - 0.16 * gPores(vec2(w, y), vec2(0.0006, 0.006), 0.4);
+}
+// エボニー: ほとんど無地。ごく細い筋と、まれに赤茶の筋
+float ebonyGrain(vec3 p) {
+  float y = p.y, w = woodAlong(p, 0.003);
+  return 1.02 - 0.22 * (thinNoise(w, y, 900.0, 3.0) - 0.4) + 0.55 * smoothstep(0.68, 0.9, gNoise(vec2(w * 140.0, y * 2.2)));
+}
+// ウォルナット: 幅の広い濃淡がうねり、その中に細い筋
+float walnutGrain(vec3 p) {
+  float y = p.y, w = woodAlong(p, 0.02);
+  return 1.12 - 0.4 * smoothstep(0.3, 0.7, gCloud(vec2(w * 80.0, y * 5.0))) - 0.14 * thinNoise(w, y, 600.0, 8.0) - 0.18 * gPores(vec2(w, y), vec2(0.0008, 0.01), 0.3);
 }
 float grain(vec3 p) {
   float s = p.x + p.z * 0.6 + 0.004 * gNoise(vec2(p.y * 7.0, 1.0)), y = p.y;
   float pores = 0.22 * gFine(vec2(s * 1100.0, y * 45.0)) + 0.14 * gFine(vec2(s * 420.0, y * 9.0));
 #if GRAIN_KIND == 14
-  return neckGrain(p);
+  return mapleGrain(p, 1.0);
 #elif GRAIN_KIND == 15
-  return boardGrain(p);
-#elif GRAIN_KIND == 2 // マホガニーのような、短い導管と淡い帯
+  return roseGrain(p);
+#elif GRAIN_KIND == 16
+  return pauGrain(p);
+#elif GRAIN_KIND == 17
+  return ebonyGrain(p);
+#elif GRAIN_KIND == 18
+  return mapleGrain(p, 2.4) - 0.14 * (thinNoise(p.y + 0.004 * gNoise(p.xy * 90.0), p.x, 330.0, 45.0) - 0.5); // 焼いたメイプルは年輪がはっきり出て、横の杢も浮く
+#elif GRAIN_KIND == 19
+  return walnutGrain(p);
+#elif GRAIN_KIND == 2 || GRAIN_KIND == 20 // マホガニーのような、短い導管と淡い帯
   float w = s + 0.014 * gCloud(vec2(s * 6.0, y * 3.5)) + 0.05 * y;
   float cloud = gCloud(vec2(w * 26.0, y * 2.6));
   float many = 0.25 + 0.5 * cloud;
@@ -371,7 +402,7 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
   const key = `${material.type}-${kind}-${depth}-${age}-${marble}-${stain}-${glitter}-${metallic}-${under}`;
   material.customProgramCacheKey = () => key;
   Object.assign(material.defines ??= {}, { GRAIN_KIND: kind, GRAIN_DEPTH: window.FaceParts.GRAIN_DEPTHS[depth].toFixed(2), AGE_KIND: age, MARBLE_KIND: marble, STAIN_KIND: stain, GLITTER: glitter, METALLIC: metallic,
-    NECK_UNDER: (under ? window.FaceParts.GRAIN_DEPTHS[under - 1] : 0).toFixed(2), PLAIN_WOOD: kind >= NECK_KIND ? 1 : 0 });
+    NECK_UNDER: (under ? window.FaceParts.GRAIN_DEPTHS[under - 1] : 0).toFixed(2), PLAIN_WOOD: kind >= NECK_KIND ? 1 : 0, NECK_KIND });
   const { x, y, size } = STICKER_AREA;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.stickerFront = stickers.front;
@@ -392,7 +423,7 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
 #if STAIN_KIND > 0
   diffuseColor.rgb = stain(vWood, diffuseColor.r);
 #endif
-diffuseColor.rgb *= pow(vec3(1.0 - (1.0 - neckGrain(vWood)) * NECK_UNDER), vec3(1.0, 1.25, 1.5)); // 杢のヘッドの下の柾目
+diffuseColor.rgb *= pow(vec3(1.0 - (1.0 - mapleGrain(vWood, 1.0)) * NECK_UNDER), vec3(1.0, 1.25, 1.5)); // 杢のヘッドの下の柾目
 #if GRAIN_KIND == 12
   {
     const vec4 bars[${G_RECTS.length}] = vec4[${G_RECTS.length}](${G_RECTS.map(vec4).join(', ')});
@@ -418,9 +449,8 @@ diffuseColor.rgb *= pow(vec3(1.0 - (1.0 - neckGrain(vWood)) * NECK_UNDER), vec3(
   diffuseColor.rgb += (diffuseColor.rgb + 0.05) * glint * (GRAIN_KIND == 10 ? 0.3 : 1.8) * (0.35 + light); // 白縞虎杢は粒を目立たせない
 #elif GRAIN_KIND > 0
   float pale = 1.0 - 0.5 * smoothstep(0.55, 0.8, dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))); // 白のような明るい塗装は弱くする
-  #if GRAIN_KIND == 15
-  // 指板: 明るい木の筋は控えめに、ローズウッドやエボニーのような暗い木の筋ははっきり
-  pale = mix(1.5, 0.45, smoothstep(0.08, 0.45, dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))));
+  #if GRAIN_KIND >= NECK_KIND
+  pale = 1.0; // 樹種ごとに濃淡を決めてある
 #endif
   diffuseColor.rgb *= pow(vec3(max(0.1, 1.0 - (1.0 - grain(vWood)) * GRAIN_DEPTH * pale)), vec3(1.0, 1.25, 1.5));
 #endif
