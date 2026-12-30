@@ -24,9 +24,9 @@
     "top": [0, 27, 0], "topColor": [0, 11, 5], "bottom": [0, 12, 0], "bottomColor": [0, 11, 4], "shoe": [0, 7, 0], "shoeColor": [0, 11, 0], "hat": [0, 7, 0], "hatColor": [0, 12, 3],
     "like1": [0, 19, 0], "like2": [0, 19, 0], "like3": [0, 19, 0],
     "gtShape": [0, 24, 0], "gtColor": [0, 42, 3], "gtBack": [0, 43, 0], "gtGuard": [0, 5, 2], "gtGuardColor": [0, 20, 2], "gtNeck": [0, 8, 0], "gtHead": [0, 10, 0], "gtWood": [0, 11, 0],
-    "gtGrain": [0, 13, 0], "gtNeckGrain": [0, 3, 2], "gtBoardGrain": [0, 3, 2], "gtNeckFinish": [0, 3, 0], "gtGrainDepth": [0, 2, 1], "gtGrainBody": [0, 1, 1], "gtGrainHead": [0, 1, 0], "gtMetallic": [0, 1, 0], "gtAge": [0, 5, 0], "gtArm": [0, 20, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 3, 0], "gtTail": [0, 4, 0], "gtBind": [0, 49, 0], "gtBindBody": [0, 1, 1], "gtBindHead": [0, 1, 0], "gtInlay": [0, 7, 1], "gtInlayColor": [0, 5, 0], "gtFHole": [0, 1, 0], "gtLid": [0, 1, 0], "gtPuF": [0, 6, 0], "gtPuC": [0, 6, 0], "gtPuR": [0, 6, 0], "gtPuColor": [0, 6, 0], "gtPuRing": [0, 7, 0],
+    "gtGrain": [0, 13, 0], "gtNeckGrain": [0, 3, 2], "gtBoardGrain": [0, 3, 2], "gtNeckFinish": [0, 3, 0], "gtBodyFinish": [0, 3, 0], "gtGrainDepth": [0, 2, 1], "gtGrainBody": [0, 1, 1], "gtGrainHead": [0, 1, 0], "gtMetallic": [0, 1, 0], "gtAge": [0, 5, 0], "gtArm": [0, 20, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 3, 0], "gtTail": [0, 4, 0], "gtBind": [0, 49, 0], "gtBindBody": [0, 1, 1], "gtBindHead": [0, 1, 0], "gtInlay": [0, 7, 1], "gtInlayColor": [0, 5, 0], "gtFHole": [0, 1, 0], "gtLid": [0, 1, 0], "gtPuF": [0, 6, 0], "gtPuC": [0, 6, 0], "gtPuR": [0, 6, 0], "gtPuColor": [0, 6, 0], "gtPuRing": [0, 7, 0],
     "baShape": [0, 13, 0], "baColor": [0, 42, 4], "baGuard": [0, 5, 2], "baGuardColor": [0, 20, 1], "baNeck": [0, 8, 1], "baHead": [0, 10, 0], "baWood": [0, 11, 0],
-    "baGrain": [0, 13, 0], "baNeckGrain": [0, 3, 2], "baBoardGrain": [0, 3, 2], "baNeckFinish": [0, 3, 0], "baGrainDepth": [0, 2, 1], "baGrainBody": [0, 1, 1], "baGrainHead": [0, 1, 0], "baMetallic": [0, 1, 0], "baAge": [0, 5, 0], "baLine": [0, 1, 0], "baMetal": [0, 3, 0], "baBind": [0, 49, 0], "baBindBody": [0, 1, 1], "baBindHead": [0, 1, 0], "baInlay": [0, 7, 1], "baInlayColor": [0, 5, 0], "baFHole": [0, 1, 0], "baPuF": [0, 6, 0], "baPuR": [0, 6, 0], "baPuColor": [0, 5, 0], "baFence": [0, 1, 0], "baWrap": [0, 1, 0], "baRest": [0, 1, 0],
+    "baGrain": [0, 13, 0], "baNeckGrain": [0, 3, 2], "baBoardGrain": [0, 3, 2], "baNeckFinish": [0, 3, 0], "baBodyFinish": [0, 3, 0], "baGrainDepth": [0, 2, 1], "baGrainBody": [0, 1, 1], "baGrainHead": [0, 1, 0], "baMetallic": [0, 1, 0], "baAge": [0, 5, 0], "baLine": [0, 1, 0], "baMetal": [0, 3, 0], "baBind": [0, 49, 0], "baBindBody": [0, 1, 1], "baBindHead": [0, 1, 0], "baInlay": [0, 7, 1], "baInlayColor": [0, 5, 0], "baFHole": [0, 1, 0], "baPuF": [0, 6, 0], "baPuR": [0, 6, 0], "baPuColor": [0, 5, 0], "baFence": [0, 1, 0], "baWrap": [0, 1, 0], "baRest": [0, 1, 0],
     "kbShape": [0, 5, 0], "kbColor": [0, 11, 0], "kbPanel": [0, 11, 0], "kbStand": [0, 2, 0]
   };
 
@@ -49,6 +49,7 @@
   // 木目（gtGrain・baGrain）: 0 なし, 1 虎杢, 2 ナチュラル（柾目）, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢, 10 白縞虎杢, 11 大虎杢, 12 布袋柄（6〜11 は染めて光る杢）。濃さ（GrainDepth）: 0 薄め, 1 標準, 2 濃いめ
   // NeckGrain（ネックとヘッド）・BoardGrain（指板）は木目の濃さ: 0 なし, 1〜3 = GRAIN_DEPTHS の 0〜2。楽器シミュレーターだけで使う
   // NeckFinish（ネックと、塗ってある指板の塗装）: 0 形ごとの標準（guitar_rules.js の neckFinishOf）, 1 グロス, 2 サテン, 3 オイル。楽器シミュレーターだけで使う
+  // BodyFinish（ボディと、ボディの色のヘッド）: 0 形ごとの標準（bodyFinishOf）, 1 グロス, 2 サテン, 3 マット
   // GrainBody・GrainHead、BindBody・BindHead は、選んだ木目とバインディングをボディ・ヘッドに付けるか
   /*
    * バインディング（gtBind・baBind）: 0 なし。ほかは 種類 × 10 + 色。種類と色を1つの番号にまとめ、保存する文字列を長くしない

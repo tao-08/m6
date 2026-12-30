@@ -132,6 +132,15 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) { // メ
   count++;
   console.log('  ok   ネックと指板の艶は、塗装と木の種類で変わる');
 }
+{ // 胴の艶。6 サテン, 7 マット。グロスは番号を付けない。塗ったネックは胴の艶に引きずられない
+  const bodies = (create, o) => [...new Set(create({ ...FaceParts.normalize(o), real: true }, 1).geometry.userData.finishes.filter((f) => f.startsWith('body')).map((f) => Number(f.split('-')[7] || 1)))].sort();
+  for (const [create, o, want] of [
+    [createGuitar, { gtShape: 0 }, [1]], [createGuitar, { gtShape: 0, gtBodyFinish: 2 }, [6]], [createBass, { baShape: 1, baBodyFinish: 3, baAge: 2, baMetallic: 1 }, [7]],
+    [createGuitar, { gtShape: 20 }, [6]], [createGuitar, { gtShape: 20, gtBodyFinish: 1 }, [1]], [createGuitar, { gtShape: 2, gtBodyFinish: 3, gtNeckFinish: 1 }, [1, 7]],
+  ]) assert.deepEqual(bodies(create, o), want, `胴の艶 ${JSON.stringify(o)}`);
+  count++;
+  console.log('  ok   胴の艶は、選んだ塗装と形で変わる');
+}
 { // 藍染めは胴の表だけを染め、コレクションでは頂点の色で描く
   const dyed = createGuitar({ ...FaceParts.normalize({ gtColor: 31 }), real: true }, 1).geometry.userData.finishes;
   assert.ok(dyed.includes('body:0-1-0-1') && dyed.includes('body:2-1-0') && plainWood(dyed), '藍染めの質感が違う');

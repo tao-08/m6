@@ -14,10 +14,10 @@ const FINISHES = { body: [0.72, 0], metal: [0.2, 1], wood: [0.6, 0], plastic: [0
   satin: [0.34, 0], panel: [0.42, 0.25], ivory: [0.14, 0] }; // キーボードの筐体、操作面、鍵とガラス
 const GLOSS = 0.055; // 胴の光沢がオンのときの粗さ
 /*
- * ネックと指板の艶。[粗さ, 導管の所を荒らすか]。番号は guitar_rules.js の withSheen
+ * ネック・指板と、グロスでない胴の艶。[粗さ, 導管の所を荒らすか]。番号は guitar_rules.js の withSheen
  * 光沢計の値の目安（60度でグロス 90、サテン 50、手で塗ったオイル 35）に合わせて、映り込みのぼけ方を決めた
  */
-const SHEENS = [null, [0.08, 0], [0.2, 0], [0.34, 1], [0.48, 1], [0.34, 1]]; // グロス、サテン、オイル、ローズウッド、エボニー
+const SHEENS = [null, [0.08, 0], [0.2, 0], [0.34, 1], [0.48, 1], [0.34, 1], [0.24, 0], [0.62, 0]]; // グロス、サテン、オイル、ローズウッド、エボニー、胴のサテン、胴のマット
 const SHINE = 0.3; // 塗装に映る細長い照明の明るさ。金具に対する割合
 /** メタリック塗装。下の金属の粒は鈍く光り、上のクリアがくっきり映す */
 const METALLIC = { metalness: 0.35, roughness: 0.4, clearcoatRoughness: 0.08 };
@@ -193,7 +193,7 @@ export function createReal(renderer, stickers) {
         made.roughness = glossy ? smoothness : roughness;
         made.userData.sheen = { on: smoothness, off: roughness };
       }
-      return materials[name] = surface(made, { kind, depth, metallic, under, cut, porous }, stickers);
+      return materials[name] = surface(made, { kind, depth, age, stain, metallic, under, cut, porous }, stickers);
     }
     return materials[name] = surface(made, { kind, depth, age, stain, metallic, under, cut }, stickers);
   };
