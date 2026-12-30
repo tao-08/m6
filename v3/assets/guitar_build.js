@@ -49,6 +49,8 @@ function screwsOf(p, bass) {
     .filter(([x, y]) => (bass && !part.startsWith('pickup')) || !gone.some(([l, t, w, h]) => x > l - 14 && x < l + w + 14 && y > t - 6 && y < t + h + 6))
     .map(([x, y]) => [x, y, SCREW_Z[part === 'pickup' && !guard ? 'pickupLow' : part]])));
 }
+/** フィンガーレストを下げる量（mm）。上の切れ込みに掛からず、1つの面に収まる所まで */
+const REST_DOWN = { 2: 68, 6: 17, 7: 12, 10: 68, 11: 17 };
 /** ギターとベース。bass = true ならネックが長く、弦とつまみが少ない（5弦の形は5本） */
 function stringed(p, bass, detail = 1) {
   const pre = bass ? 'ba' : 'gt';
@@ -1309,14 +1311,20 @@ function stringed(p, bass, detail = 1) {
   });
   if (bass && strung && real) {
     const stringTop = (y) => front + lerp(strung.saddleLow, strung.nutLow, (y - bridge) / (top - bridge)) + strung.wide; // 一番太い弦の上の面
-    const slot = p.baFence && c ? (c.puSlots || BASS_SLOTS[p.baShape])[0] : null;
-    if (slot) { // フロントのピックアップと弦をまたぐ。足はピックガードか胴の面に載る
+    const slot = c ? (c.puSlots || BASS_SLOTS[p.baShape])?.[0] : null; // フロントのピックアップの位置
+    const onTop = (x, y) => front + (overGuard(x, y) ? 0.0118 - GUARD_DROP : 0.0008);
+    if (p.baRest && slot && !body.curves.fingerRest) { // 高い弦の外側。下の端はフェンスの上の縁より上
+      const middle = typeof slot === 'number' ? -slot * u : -(Math.min(...slot.map((n) => c.pickups[n][1])) + 13.5 * (u ? 0.00074 / u : 1)) * u;
+      const [w, h, x, low] = [12 * MM, 60 * MM, 54 * MM, middle + (28 - (REST_DOWN[p.baShape] || 0)) * MM];
+      fingerRest(b, x - w / 2, -(low + h), w, h, Math.max(...[0.05, 0.5, 0.95].map((q) => onTop(x, low + h * q))), metal, true);
+    }
+    if (p.baFence && Array.isArray(slot)) { // フロントのピックアップと弦をまたぐ。足はピックガードか胴の面に載る
       const rects = slot.map((n) => c.pickups[n]);
       const [l, r] = [Math.min(...rects.map((q) => q[0])) * u, Math.max(...rects.map((q) => q[0] + q[2])) * u];
       const [hi, lo] = [-Math.min(...rects.map((q) => q[1])) * u, -Math.max(...rects.map((q) => q[1] + q[3])) * u];
       const [x, y] = [(l + r) / 2, (hi + lo) / 2];
       const w = Math.max(106 * MM, r - l + 15 * MM);
-      const foot = [-1, 1].map((side) => front + (overGuard(x + side * (w / 2 + 7 * MM), y) ? 0.0118 - GUARD_DROP : 0.0008));
+      const foot = [-1, 1].map((side) => onTop(x + side * (w / 2 + 7 * MM), y));
       pickupFence(b, { x, y, w, h: Math.max(47.6 * MM, hi - lo + 9 * MM), foot, top: stringTop(hi) + 0.0065, mm: MM, metal, detail });
     }
     if (p.baWrap) {

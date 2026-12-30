@@ -139,8 +139,8 @@ export function raisedGuard(b, { guardTier, scale, screws: spots }, { from, area
     domeScrew(b, x, y, under + thick, 0.0037, metal, 0.5, detail);
   }
 }
-/** 指を掛ける木の棒。上が丸く、両端は斜めに落ちる。まっすぐな木目と、沈めて留めた1本のネジ。[x, y] は左上（下向きが正）、z = 載る面 */
-export function fingerRest(b, x, y, w, h, z, metal) {
+/** 指を掛ける棒。black = 黒い樹脂で、ネジは2本。無ければ木で、ネジは1本。上が丸く、両端は斜めに落ちる。ネジは沈めて留める。[x, y] は左上（下向きが正）、z = 載る面 */
+export function fingerRest(b, x, y, w, h, z, metal, black = false) {
   const [cx, cy, high, rows, cols] = [x + w / 2, -(y + h / 2), 0.0092, 16, 14];
   const top = (u, v) => { // u, v = -1〜1。断面はかまぼこ形、両端は丸く落ちる
     const side = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), 3.2)), 0.42);
@@ -148,7 +148,8 @@ export function fingerRest(b, x, y, w, h, z, metal) {
     return high * (0.34 + 0.66 * side) * (0.4 + 0.6 * end);
   };
   const point = (u, v) => [cx + u * w / 2, cy + v * h / 2, z + top(u, v)];
-  const tones = ['#c08a45', '#b98040', '#c69250', '#b27a3b', '#bf8844', '#ab7237'];
+  const tones = black ? ['#17171a'] : ['#c08a45', '#b98040', '#c69250', '#b27a3b', '#bf8844', '#ab7237'];
+  const skin = { finish: black ? 'plastic' : 'wood' };
   // 木目の筋は、棒の長さの向きに色の違う細い帯で作る
   for (let i = 0; i < cols; i++) {
     const [list, index] = [[], []];
@@ -166,10 +167,12 @@ export function fingerRest(b, x, y, w, h, z, metal) {
       return new THREE.Vector3(-(top(u + e, v) - top(u - e, v)) / (e * w), -(top(u, v + e) - top(u, v - e)) / (e * h), 1).normalize().toArray();
     }).flat(), 3));
     g.setIndex(index);
-    b.add(g, tones[(i * 5 + (i >> 2)) % tones.length], { finish: 'wood' });
+    b.add(g, tones[(i * 5 + (i >> 2)) % tones.length], skin);
   }
   const skirt = roundPlate(w, h, 0.0006, high * 0.14, cx, cy, z); // 縁の立つ面
-  b.add(skirt, tones[3], { finish: 'wood' });
-  b.add(circle(0.0031, cx, cy, z + high + 0.0001, 20), '#4b2f18');
-  domeScrew(b, cx, cy, z + high, 0.0026, metal, 0.5, 3);
+  b.add(skirt, tones[3 % tones.length], skin);
+  for (const at of black ? [-0.26, 0.26] : [0]) {
+    b.add(circle(0.0031, cx, cy + at * h, z + high + 0.0001, 20), black ? '#050506' : '#4b2f18');
+    domeScrew(b, cx, cy + at * h, z + high, 0.0026, metal, 0.5 + at * 3, 3);
+  }
 }

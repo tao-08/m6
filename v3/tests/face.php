@@ -46,6 +46,7 @@ preg_match('/const PICKUP_SHAPES_BA = (\[[0-9, ]*\]);/', $js, $puBa);
 check('顔: ピックアップを選べるベースの形は PHP と JS で同じ', json_decode($puBa[1] ?? ''), FACE_PICKUP_BA);
 preg_match('/const FENCE_SHAPES = (\[[0-9, ]*\]);/', $js, $fence);
 check('顔: ピックアップフェンスを付けられるベースの形は PHP と JS で同じで、ほかの形では外す', [json_decode($fence[1] ?? ''), face_parts_clean(['baShape' => 1, 'baFence' => 1])['baFence'], face_parts_clean(['baShape' => 2, 'baFence' => 1])['baFence']], [FACE_FENCE_BA, 1, 0]);
+check('顔: 黒いフィンガーレストは、木のものが付く ’51 では持たない', [face_parts_clean(['baShape' => 0, 'baGuard' => 2, 'baRest' => 1])['baRest'], face_parts_clean(['baShape' => 0, 'baGuard' => 4, 'baRest' => 1])['baRest']], [1, 0]);
 $puBaOf = static fn(array $in): array => array_values(array_intersect_key(face_parts_clean($in), array_flip(['baPuF', 'baPuR', 'baPuColor'])));
 check('顔: ベースも位置を選ばなければ色を戻す', [$puBaOf(['baShape' => 0, 'baPuR' => 3, 'baPuColor' => 4]), $puBaOf(['baShape' => 0, 'baPuColor' => 4])], [[0, 3, 4], [0, 0, 0]]);
 check('顔: 土台の色は土台があるときだけ残す', [$ringOf(['gtShape' => 2]), $ringOf(['gtShape' => 0]), $ringOf(['gtShape' => 0, 'gtPuF' => 3]), $ringOf(['gtShape' => 10, 'gtPuF' => 3])], [2, 0, 2, 0]);

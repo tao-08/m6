@@ -278,10 +278,11 @@ console.log('  ok   5弦のベースは4弦の胴に、5弦分の部品が付く
 for (let shape = 0; shape <= FaceParts.FIELDS.baShape[1]; shape++) {
   if (FaceParts.HIDDEN_SHAPES.baShape.includes(shape)) continue;
   const made = (extra) => createBass({ ...FaceParts.normalize({ baShape: shape, ...extra }), real: true }, 3).geometry.attributes.position;
-  const [plain, fence, wrap] = [{}, { baFence: 1 }, { baWrap: 1 }].map(made);
+  const [plain, fence, wrap, rest] = [{}, { baFence: 1 }, { baWrap: 1 }, { baRest: 1 }].map(made);
   assert.equal(fence.count > plain.count, FaceParts.FENCE_SHAPES.includes(shape), `${shape}: ピックアップフェンスの有無が違う`);
   assert.ok(wrap.count > plain.count, `${shape}: フレットラップが付かない`);
-  for (const at of [fence, wrap]) assert.ok(at.array.every(Number.isFinite), `${shape}: 装備の位置が数でない`);
+  assert.ok(rest.count > plain.count, `${shape}: フィンガーレストが付かない`);
+  for (const at of [fence, wrap, rest]) assert.ok(at.array.every(Number.isFinite), `${shape}: 装備の位置が数でない`);
 }
 count++;
 console.log('  ok   ベースの装備は、付けられる形に描ける');

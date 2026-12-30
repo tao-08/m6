@@ -26,7 +26,7 @@
     "gtShape": [0, 20, 0], "gtColor": [0, 42, 3], "gtBack": [0, 43, 0], "gtGuard": [0, 5, 2], "gtGuardColor": [0, 20, 2], "gtNeck": [0, 8, 0], "gtHead": [0, 10, 0], "gtWood": [0, 11, 0],
     "gtGrain": [0, 13, 0], "gtGrainDepth": [0, 2, 1], "gtGrainBody": [0, 1, 1], "gtGrainHead": [0, 1, 0], "gtMetallic": [0, 1, 0], "gtAge": [0, 5, 0], "gtArm": [0, 20, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 3, 0], "gtTail": [0, 4, 0], "gtBind": [0, 49, 0], "gtBindBody": [0, 1, 1], "gtBindHead": [0, 1, 0], "gtInlay": [0, 7, 1], "gtInlayColor": [0, 5, 0], "gtFHole": [0, 1, 0], "gtPuF": [0, 6, 0], "gtPuC": [0, 6, 0], "gtPuR": [0, 6, 0], "gtPuColor": [0, 6, 0], "gtPuRing": [0, 7, 0],
     "baShape": [0, 11, 0], "baColor": [0, 42, 4], "baGuard": [0, 5, 2], "baGuardColor": [0, 20, 1], "baNeck": [0, 8, 1], "baHead": [0, 10, 0], "baWood": [0, 11, 0],
-    "baGrain": [0, 13, 0], "baGrainDepth": [0, 2, 1], "baGrainBody": [0, 1, 1], "baGrainHead": [0, 1, 0], "baMetallic": [0, 1, 0], "baAge": [0, 5, 0], "baLine": [0, 1, 0], "baMetal": [0, 3, 0], "baBind": [0, 49, 0], "baBindBody": [0, 1, 1], "baBindHead": [0, 1, 0], "baInlay": [0, 7, 1], "baInlayColor": [0, 5, 0], "baFHole": [0, 1, 0], "baPuF": [0, 6, 0], "baPuR": [0, 6, 0], "baPuColor": [0, 5, 0], "baFence": [0, 1, 0], "baWrap": [0, 1, 0],
+    "baGrain": [0, 13, 0], "baGrainDepth": [0, 2, 1], "baGrainBody": [0, 1, 1], "baGrainHead": [0, 1, 0], "baMetallic": [0, 1, 0], "baAge": [0, 5, 0], "baLine": [0, 1, 0], "baMetal": [0, 3, 0], "baBind": [0, 49, 0], "baBindBody": [0, 1, 1], "baBindHead": [0, 1, 0], "baInlay": [0, 7, 1], "baInlayColor": [0, 5, 0], "baFHole": [0, 1, 0], "baPuF": [0, 6, 0], "baPuR": [0, 6, 0], "baPuColor": [0, 5, 0], "baFence": [0, 1, 0], "baWrap": [0, 1, 0], "baRest": [0, 1, 0],
     "kbShape": [0, 2, 0], "kbColor": [0, 11, 0], "kbPanel": [0, 11, 0], "kbStand": [0, 2, 0]
   };
 
@@ -122,8 +122,9 @@
   // ベースでピックアップを選べる形（lib/face.php の FACE_PICKUP_BA と同じ）。baPuF・baPuR（フロント・リア）: 0 形のまま, 1 なし, 2 スプリット, 3 シングル, 4 ハム, 5 ソープバー, 6 メタルフレーム
   // baPuColor（選んだピックアップの色）: gtPuColor と同じ番号。3 と 6 は使わない
   const PICKUP_SHAPES_BA = [0, 1, 2, 6, 7, 8, 9, 10, 11];
-  // 装備。baFence = ピックアップフェンス（付けられる形だけ。lib/face.php の FACE_FENCE_BA と同じ）、baWrap = フレットラップ
+  // 装備。baFence = ピックアップフェンス（付けられる形だけ。lib/face.php の FACE_FENCE_BA と同じ）、baWrap = フレットラップ、baRest = 黒いフィンガーレスト（木のものが元から付く ’51 では持たない）
   const FENCE_SHAPES = [0, 1, 8, 9];
+  const hasWoodRest = (p) => p.baShape === 0 && p.baGuard === 4;
   const F_HOLES = { gtShape: [0, 1, 2, 5, 9, 12, 16, 17], baShape: [0, 1, 8, 9] };
   const HEADLESS_GT = [20]; // ヘッドの無い gtShape。ヘッドの色・木目・バインディングを選ばせない
   // ピックガードの大小を選べない形。値は「あり」の番号（0 は付けられない）。ほかの番号は「あり」にそろえる。lib/face.php の FACE_GUARD_ONLY と同じ
@@ -246,6 +247,7 @@
     if (!PICKUP_SHAPES_BA.includes(out.baShape)) out.baPuF = out.baPuR = 0;
     if (!out.baPuF && !out.baPuR) out.baPuColor = 0;
     if (!FENCE_SHAPES.includes(out.baShape)) out.baFence = 0;
+    if (hasWoodRest(out)) out.baRest = 0;
     if (out.gtShape === ACOUSTIC) out.gtArm = out.gtLine = 0;
     // その形に付かないブリッジは、揺れるものなら形に合うアームへ、ほかは標準の固定の駒へ
     if (!BRIDGES[out.gtShape].includes(out.gtArm)) out.gtArm = out.gtArm ? armBridge(out.gtShape) : 0;
@@ -558,12 +560,12 @@
       p[`${pre}GrainHead`] = 0;
       p[`${pre}Age`] = 0;
     }
-    p.baPuF = p.baPuR = p.baPuColor = p.baFence = p.baWrap = 0;
+    p.baPuF = p.baPuR = p.baPuColor = p.baFence = p.baWrap = p.baRest = 0;
     p.gtPuF = p.gtPuC = p.gtPuR = p.gtPuColor = p.gtPuRing = 0; // ピックアップは形のまま
     return normalize(p);
   }
 
-  const FaceParts = { HEADLESS_GT, GUARD_EXTRA, guardsOf, guardColorOf, settleGuard, carries, hasPickupRing, FIXED_RING_SHAPES, DRESSES, RIMLESS, SILVER, CLEAR, HAT_DEFAULTS, dyeable, SHORT_FRONTS, SHORT_BACKS, HAIR_STYLES, FIELDS, COLORS, INSTRUMENT_COLORS, NECK_WOODS, NECK_COLORS, BOARD_COLORS, HEAD_WOODS, WOOD_GRAINS, GRAIN_DEPTHS, SHAPE_DEFAULTS, BRIDGES, hasArm, armBridge, HIDDEN_SHAPES, BIND_COLORS, bindOf, F_HOLES, FENCE_SHAPES, PICKUP_SHAPES, PICKUP_SHAPES_BA, GUARD_ONLY, ACOUSTIC, VIOLIN, MOODS, FACE_BOX, counts: {
+  const FaceParts = { HEADLESS_GT, GUARD_EXTRA, guardsOf, guardColorOf, settleGuard, carries, hasPickupRing, FIXED_RING_SHAPES, DRESSES, RIMLESS, SILVER, CLEAR, HAT_DEFAULTS, dyeable, SHORT_FRONTS, SHORT_BACKS, HAIR_STYLES, FIELDS, COLORS, INSTRUMENT_COLORS, NECK_WOODS, NECK_COLORS, BOARD_COLORS, HEAD_WOODS, WOOD_GRAINS, GRAIN_DEPTHS, SHAPE_DEFAULTS, BRIDGES, hasArm, armBridge, HIDDEN_SHAPES, BIND_COLORS, bindOf, F_HOLES, FENCE_SHAPES, hasWoodRest, PICKUP_SHAPES, PICKUP_SHAPES_BA, GUARD_ONLY, ACOUSTIC, VIOLIN, MOODS, FACE_BOX, counts: {
     skin: SKINS.length, brow: BROW_DRAW.length, eye: EYE_DRAW.length, nose: NOSE_DRAW.length, mouth: MOUTH_DRAW.length,
   }, mix, normalize, render, random };
 
