@@ -1,0 +1,90 @@
+/* 楽器の3D: 選べるペグ・ノブ・スイッチの先。番号は face_parts.js の Peg・PegButton・PegColor・Knob・KnobColor・Tip。0 はどれも形ごとの標準 */
+import * as THREE from './toon/vendor/three.module.js';
+import { FaceParts, PI } from './face_shapes.js';
+import { METALS } from './guitar_paint.js';
+import { MM } from './guitar_rules.js';
+import { tunerRoom } from './instrument_hardware.js';
+import { clearKnob, knurledKnob, printedKnob, flutedKnob, rimmedKnob, chickenKnob, woodKnob } from './guitar_knob.js';
+
+/* ----- ペグ ----- */
+// 形の名前は instrument_hardware.js の KINDS と BUTTONS。button と color は、つまみを選んでいないときの標準
+const PEGS = {
+  gt: [null, { kind: 'kluson' }, { kind: 'sealed', button: 'oval' }, { kind: 'grover', button: 'wing', nutSide: true }, { kind: 'prs', button: 'wing' }, { kind: 'lock', button: 'wing' }, { kind: 'openLock', button: 'flare' },
+    { kind: 'strip', button: 'oval', color: '#17171a' }, { kind: 'gearless' }],
+  ba: [null, { kind: 'bassOpen', button: 'clover' }, { kind: 'bassSealed', button: 'bow' }, { kind: 'bassLight', button: 'yKey' }, { kind: 'bassReso', button: 'clover' }],
+};
+const PEG_BUTTONS = {
+  gt: [null, 'oval', 'keystone', 'wing', 'imperial', 'facet', 'flare', 'bean'],
+  ba: [null, 'clover', 'bow', 'yKey', 'lollipop'],
+};
+const PEG_COLORS = [null, { metal: true }, { hex: '#f1eee4' }, { hex: '#e6dcaa' }, { hex: '#17171a' }, { hex: '#a4551a' }, { hex: '#2b1a14' }, { hex: METALS[0], finish: 'metal' }, { hex: METALS[1], finish: 'metal' }];
+const ROOM_MIN = 0.75; // これより縮めないと入らない糸巻きは付けられない（TRBX の小さいヘッドに大きい板の形など）
+/** そのヘッドに付けられるペグの番号 */
+export const pegsFor = (pre, head) => PEGS[pre].flatMap((pick, i) => (!pick || tunerRoom(pick.kind, { ...head, pegs: head.pegs.map(([x, y]) => [x, y * (head.headScaleY || 1)]) }) >= ROOM_MIN ? [i] : []));
+/** 選んだペグで、ヘッドの糸巻き（guitar_head_data.js の tuner）を作り直す */
+export function pegOf(p, pre, head) {
+  const own = head.tuner;
+  const [chosen, button, color] = ['Peg', 'PegButton', 'PegColor'].map((name) => p[pre + name] || 0);
+  const peg = own && chosen && pegsFor(pre, head).includes(chosen) ? chosen : 0;
+  if (!own || (!peg && !button && !color)) return own;
+  let type = { ...own };
+  if (peg) {
+    const pick = PEGS[pre][peg];
+    // 1列に並ぶヘッドでは、フェンダーの形（ネジを隣と共有し、弦の端を軸の中に差す）になる
+    const kluson = head.oneSide ? { button: 'oval', post: 'split', row: true } : { button: 'keystone', color: '#e6dcaa' };
+    type = { fit: true, tilt: own.tilt, size: own.size, nutSide: head.oneSide && ['sealed', 'lock', 'openLock'].includes(pick.kind), ...(pick.kind === 'kluson' && kluson), ...pick };
+  }
+  if (button && type.kind !== 'gearless') type.button = PEG_BUTTONS[pre][button];
+  if (color) { const { hex, finish } = PEG_COLORS[color]; Object.assign(type, { color: hex, finish }); }
+  return type;
+}
+/** つまみのある形か（スタインバーガーには無い） */
+export const hasPegButton = (p, pre) => PEGS[pre][p[`${pre}Peg`] || 0]?.kind !== 'gearless';
+
+/* ----- 色 ----- */
+// 樹脂のノブで見せる色が金具の色と違うものは resin に書く
+export const KNOB_COLORS = [null, { hex: '#141212' }, { hex: '#f2f0e8' }, { hex: '#eedfb6' }, { hex: METALS[1], resin: '#dba94a' }, { hex: METALS[0] }, { hex: '#b8641c' }, { hex: '#a8171d' }, { hex: '#4a2618' }, { hex: '#2f5fae' }, { hex: '#c9e0cd' }];
+const TIP_COLORS = { 2: { hex: '#141216' }, 3: { hex: '#f4f2ee' }, 4: { hex: '#eedfb6' }, 5: { hex: '#b8641c' }, 6: { hex: '#a8171d' }, 7: { hex: METALS[0], finish: 'metal' }, 8: { hex: METALS[1], finish: 'metal' } };
+/** スイッチの先。null = 標準、{ none } = 付けない、{ hex, finish } = その色 */
+export const tipOf = (p, pre) => (p[`${pre}Tip`] === FaceParts.TIP_NONE ? { none: true } : TIP_COLORS[p[`${pre}Tip`]] || null);
+
+/* ----- ノブ ----- */
+const SILVER_DISC = '#d6d6d4';
+const KNOBS = [null, { none: true }, { kind: 'strat', hex: '#f2f0e8' }, { kind: 'witch', hex: '#141212', disc: SILVER_DISC }, { kind: 'hat', hex: '#dba94a' }, { kind: 'hat', hex: '#15110e', disc: SILVER_DISC }, { kind: 'speed', hex: '#dba94a' },
+  { clear: true }, { kind: 'fluted', hex: '#0c0c0e' }, { knurl: 'dome' }, { knurl: 'barrel' }, { knurl: 'abalone' }, { wood: true, hex: '#2b1a14' }, { chicken: true, hex: '#141212' }];
+/** 色を塗れないノブ（透明） */
+export const paintsKnob = (p, pre, c) => { const pick = KNOBS[p[`${pre}Knob`] || 0]; return pick ? !pick.none && !pick.clear : !c?.knobClear; };
+const bright = (hex) => { const { r, g, b } = new THREE.Color(hex).convertLinearToSRGB(); return 0.3 * r + 0.59 * g + 0.11 * b > 0.5; };
+/**
+ * 形か色を選んだノブを1つ描く。描いた（または「なし」で描かなかった）ら true。標準のままなら false を返し、呼んだ側が形ごとのノブを描く。
+ * c = 胴の curves、n = 何個目か、z = 置く高さ
+ */
+export function chosenKnob(b, p, pre, c, { n, x, y, z, metal, detail }) {
+  const [shape, colour] = [p[`${pre}Knob`] || 0, KNOB_COLORS[p[`${pre}KnobColor`] || 0]];
+  if (!shape && (!colour || c?.knobClear)) return false;
+  // 形が標準のまま色だけを選んだときは、その楽器のノブの形に塗る
+  const pick = shape ? KNOBS[shape] : c?.knobKind || (c?.knurl ? { knurl: c.knurl } : { knurl: 'barrel' });
+  if (pick.none) return true;
+  const resin = colour && (colour.resin || colour.hex);
+  const hex = resin || pick.hex || c?.knobColor || '#141212';
+  if (detail < 2) { // 小さい絵は、色の付いた円柱
+    const tall = 15 * MM;
+    b.add(new THREE.CylinderGeometry(9.5 * MM, 10.5 * MM, tall, 10).rotateX(PI / 2).translate(x, y, z + tall / 2), pick.knurl ? colour?.hex || metal : hex, { finish: pick.knurl ? 'metal' : 'plastic' });
+    return true;
+  }
+  const at = { x, y, z, lefty: p.lefty, turn: [0.12, -0.2, 0.3, -0.06, 0.2][n % 5] };
+  if (pick.clear) { clearKnob(b, { x, y, z, r: 0.016, lefty: p.lefty }); return true; }
+  if (pick.knurl) { knurledKnob(b, { kind: pick.knurl, x, y, z, color: colour?.hex || metal, detail }); return true; }
+  if (pick.chicken) { chickenKnob(b, { ...at, hex }); return true; }
+  if (pick.wood) { woodKnob(b, { ...at, hex }); return true; }
+  if (pick.kind === 'rimmed') { rimmedKnob(b, { ...at, metal, hex }); return true; }
+  // 印字のある樹脂。文字の色は、樹脂の明るさに合わせる
+  const { kind, text, small, ...own } = pick;
+  const words = Array.isArray(c?.knobKind?.text?.[n]) ? null : c?.knobKind?.text?.[n];
+  if (kind === 'fluted') flutedKnob(b, { ...at, ...own, hex: resin || own.hex, ...(small?.[n] ? { k: small[n], disc: null } : {}), text: text?.[n] });
+  else {
+    const ink = bright(hex) ? '#33312f' : '#eeeade';
+    printedKnob(b, kind, { ...at, ...own, hex, ...((resin || shape) && { ink: hex === '#dba94a' ? '#eeeade' : ink, textInk: own.disc ? '#1c1b1f' : ink }), text: words || (n ? 'TONE' : 'VOLUME') });
+  }
+  return true;
+}
