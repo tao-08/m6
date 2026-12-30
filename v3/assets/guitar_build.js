@@ -9,7 +9,7 @@ import { fretWrap, pickupFence } from './guitar_extras.js';
 import { floydSocket } from './guitar_floyd.js';
 import { bridgeKind, detailedBridge, strandTail } from './guitar_bridge.js';
 import { holeOutlines, archDome, PAINT_LIFT, holePocket } from './guitar_front.js';
-import { drawInside, bareShaft } from './guitar_inside.js';
+import { BRIDGE_FEET, drawInside, bareShaft } from './guitar_inside.js';
 import { cutPocket } from './guitar_pocket.js';
 import { edge, topFace, spans, toEdge, sprayDepth, smooth, withoutFront, punch, flatFace, underLine, band, bevelTrim, mirrorZ, circle, holeRim, finer, roundPlate, flat, smoothNormals, simplify, smoothExtrude, skirt } from './guitar_geometry.js';
 import { guardBracket, guardPoints, guardArt, raisedGuard, fingerRest, guardPlies, flatPlies, bevelPlies, pliesOf, GUARD_PLIES, GLUED_PLIES, plexiGuard } from './guitar_guard.js';
@@ -66,8 +66,10 @@ const BURST_GAP = 0.025; // 平らな面のぼかしの、頂点の間をまっ�
 /** フィンガーレストを下げる量（mm）。上の切れ込みに掛からず、1つの面に収まる所まで */
 const REST_DOWN = { 2: 68, 6: 17, 7: 12, 10: 68, 11: 17, 12: 73, 13: 73 };
 const REST_OUT = { 12: 70, 13: 70 }; // 弦の中心から外への距離（mm）。リッケンバッカーはピックアップの枠の外
+/** 空洞の奥の紙に書く型番 */
+const LABELS = { 12: 'AR-120', 23: 'AR-136' };
 /** 中が空洞の形（gtShape）と、中の木の組み方。guitar_inside.js の hollowFrame */
-const INSIDES = { 5: 'block', 10: 'box', 12: 'trestle', 16: 'rick', 17: 'rick', 23: 'trestle', 24: 'trestle' };
+const INSIDES = { 5: 'block', 10: 'box', 12: 'ml', 16: 'rick', 17: 'rick', 23: 'trestle', 24: 'ml' };
 const centreOfRing = (ring) => ring.reduce(([sx, sy], [x, y]) => [sx + x / ring.length, sy + y / ring.length], [0, 0]);
 /** ギターとベース。bass = true ならネックが長く、弦とつまみが少ない（5弦の形は5本） */
 function stringed(p, bass, detail = 1) {
@@ -363,10 +365,12 @@ function stringed(p, bass, detail = 1) {
   for (const outline of open || painted ? [] : holes) topFace(b, outline, 0.006, (x, y) => height(x, y) + PAINT_LIFT, () => new THREE.Color('#1a100c'), 'matte'); // 胴の表に沿わせる
   if (open) {
     const at = body.curves.bridge;
-    const airy = !bass && INSIDES[p.gtShape] === 'trestle'; // 中央に木が無く、左右の穴が1つの空洞につながる
+    const feet = bass ? 0 : BRIDGE_FEET[INSIDES[p.gtShape]];
+    const airy = Boolean(feet); // 中央に木が無く、左右の穴が1つの空洞につながる
     for (const outlines of airy ? [holes] : holes.map((outline) => [outline])) {
       holePocket(b, outlines, height, {
         poly, bridge: -(at[1] + at[3] / 2) * body.curves.scale / 1000, middle: airy ? 0 : 0.06, wood: p.bareWood || '#d9ae72', fine: detail > 2 ? 0.0105 : 0.018,
+        feet, label: airy && p.real && LABELS[p.gtShape] ? { model: LABELS[p.gtShape], lefty: p.lefty } : null,
         floor: -rim + (shaped ? 0.014 : 0.005), // 腹を削る形は、削った面より上に
       });
     }

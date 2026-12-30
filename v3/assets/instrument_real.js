@@ -10,6 +10,7 @@ import { MM } from './guitar_rules.js';
 import { lensMaterial } from './instrument_knob.js';
 import { cutMaterial } from './instrument_cut.js';
 import { oilMaterial } from './instrument_oil.js';
+import { innerLabel, innerWood } from './instrument_inner.js';
 import { MARBLE_KINDS, surface } from './instrument_surface.js';
 
 /** 質感ごとの [粗さ, 金属らしさ] */
@@ -163,6 +164,7 @@ export function createReal(renderer, stickers) {
     vertexColors: true, roughness: 0.05, ior: 1.49, transparent: true, depthWrite: false, envMap: paintRoom,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   });
+  materials.inner = innerWood(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 }));
   materials.oil = oilMaterial(metalRoom);
   materials.bore = boreMaterial();
   // ノブの樹脂。下に塗った金の粉や黒を、つやのある透明な層ごしに見せる
@@ -175,6 +177,7 @@ export function createReal(renderer, stickers) {
   const materialOf = (name) => {
     if (materials[name]) return materials[name];
     const [base, spec] = name.split(':');
+    if (base === 'label') return materials[name] = innerLabel(spec);
     if (base === 'lens') return materials[name] = spec.startsWith('cut') ? cutMaterial(spec.slice(3), lensPower) : lensMaterial(spec, lensPower);
     const [roughness, metalness] = FINISHES[base];
     const params = { vertexColors: true, side: THREE.DoubleSide, roughness, metalness };
