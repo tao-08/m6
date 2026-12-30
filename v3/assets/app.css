@@ -3802,10 +3802,10 @@ button.ttb-m { cursor: pointer; text-decoration: underline dotted; }
          ・閉じる側（下の指定）: overflow を 0s で即 clip に（縮み始めから切る）
          ・開く側（[open] の指定）: overflow を .25s 遅らせて visible に（伸び終わってから戻す）
          allow-discrete = 「途中の値が無いプロパティ（clip / visible）も transition の対象にする」指定 */
-    :is(.edit-box, .songs-add, .prac-new, .tab-new-wrap, .tab-new__more, .partner, .sheet-ed__json, .togglecard, .venue-edit, .band-filter, .shell-filter__years details, .chapter-years details, .job-fold)::details-content {
+    :is(.edit-box, .songs-add, .prac-new, .tab-new-wrap, .tab-new__more, .partner, .sheet-ed__json, .togglecard, .venue-edit, .band-filter, .shell-filter__years details, .chapter-years details, .job-fold, .igal-fold)::details-content {
       block-size: 0; overflow: clip;
       transition: block-size var(--t-base) var(--ease-out), content-visibility var(--t-base) allow-discrete, overflow 0s allow-discrete; }
-    :is(.edit-box, .songs-add, .prac-new, .tab-new-wrap, .tab-new__more, .partner, .sheet-ed__json, .togglecard, .venue-edit, .band-filter, .shell-filter__years details, .chapter-years details, .job-fold)[open]::details-content {
+    :is(.edit-box, .songs-add, .prac-new, .tab-new-wrap, .tab-new__more, .partner, .sheet-ed__json, .togglecard, .venue-edit, .band-filter, .shell-filter__years details, .chapter-years details, .job-fold, .igal-fold)[open]::details-content {
       block-size: auto; overflow: visible;
       transition: block-size var(--t-base) var(--ease-out), content-visibility var(--t-base) allow-discrete, overflow 0s var(--t-base) allow-discrete; }
     /* #c12 や #categories のリンクで来て、JS が自動で開くときだけ動きを止める（app.js の openWithoutAnimation が .is-instant を付ける）。
