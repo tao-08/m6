@@ -6,6 +6,12 @@ import { DARK, METAL } from './guitar_paint.js';
 import { MM } from './guitar_rules.js';
 import { slotScrew } from './guitar_screws.js';
 
+/** 穴の底や溝の暗い面の色 */
+const DEEP = '#0b0b0d';
+/** 磁石やネジの通る丸い穴。頭より 0.3〜0.4mm ほど大きく、まわりに細く暗い溝が見える。寄って見るとき（b.near）だけ */
+export function poleHole(b, x, y, z, r, seg = 12) {
+  if (b.near) b.add(circle(r, x, y, z, seg), DEEP, { finish: 'matte' });
+}
 /*
  * ----- 選んだピックアップ -----
  * gtPuF・gtPuC・gtPuR が 0 の位置は形のまま。2つの形の「センター」は、0 が「なし」
@@ -90,7 +96,7 @@ export function drawBassPickup(b, p, { kind, x, y, pair, w = BASS_PICKUP_SIZES[k
     moats?.push({ x: px, y: py, w: pw, h: ph, r, gap: kind === 'mm' || kind === 'soap' ? 0.0009 : 0.0007 });
     b.add(roundPlate(pw, ph, r, 0.01, px, py, front + 0.008), hex);
   };
-  const dot = (px, py, r = 0.0024) => b.add(circle(r, px, py, front + 0.0185, round), pole);
+  const dot = (px, py, r = 0.0024) => { poleHole(b, px, py, front + 0.0183, r + 0.0004, round); b.add(circle(r, px, py, front + 0.0185, round), pole); };
   const screw = (px, py, turn) => { if (p.screws && detail > 1) slotScrew(b, px, py, front + 0.0188, 0.0022, metal, turn, 10); };
   /** ネジで留める丸い耳 */
   const ear = (px, py, turn) => { moats?.push({ x: px, y: py, w: 0.0104, h: 0.0104, r: 0.0051, gap: 0.0007 }); b.add(circle(0.0052, px, py, front + 0.018, 12), hex); screw(px, py, turn); };
@@ -153,7 +159,9 @@ export function drawTrbxPickup(b, p, x, y, w, h, { front, metal, detail, xs, moa
   b.add(roundPlate(w, h, h * 0.18, 0.01, x, y, front + 0.008), '#18171b');
   // 磁石の頭は弦ごとに2つ、2列。黒い本体に沈まないよう、パーツの色によらず明るい銀にする（写真）
   for (const dy of [0.21, -0.21]) for (const at of xs ? xs.map((sx) => (sx - x) / w / 0.193) : [-1.5, -0.5, 0.5, 1.5]) for (const s of [-1, 1]) {
-    b.add(circle(0.0031, x + (at * 0.193 + s * (xs ? 0.0046 / w : 0.04)) * w, y + dy * h, front + 0.0185, detail > 1 ? 14 : 6), '#c9cdd2');
+    const px = x + (at * 0.193 + s * (xs ? 0.0046 / w : 0.04)) * w;
+    poleHole(b, px, y + dy * h, front + 0.0183, 0.0034);
+    b.add(circle(0.0031, px, y + dy * h, front + 0.0185, b.near ? 12 : detail > 1 ? 14 : 6), '#c9cdd2');
   }
   if (p.screws && detail > 1) for (const s of [-1, 1]) slotScrew(b, x + s * (w / 2 - 0.005), y, front + 0.0188, 0.0022, metal, s, 10);
 }
@@ -224,8 +232,6 @@ export function earedCover(b, x, y, w, h, front, ear, detail) {
     b.add(circle(2.3 * MM, at, y, high + 0.0002, fine ? 16 : 8), '#54555a', { finish: 'metal' }); // 穴の中の磁石
   }
 }
-/** 穴の底や溝の暗い面の色 */
-const DEEP = '#0b0b0d';
 /** 角の丸い四角の輪郭 [[x, y]…]。中心が原点で反時計回り。k = 角1つの分割 */
 function rounded(w, h, r, k) {
   const [a, c] = [w / 2 - r, h / 2 - r];
@@ -305,6 +311,12 @@ export function pickupRing(b, x, y, w, h, z, hex, screws, metal, hole = null) {
 }
 /** シングルの磁石の頭。面から少し出た丸い棒で、まわりに影の輪を付ける */
 export function magnet(b, x, y, z, hex, detail) {
+  if (b.near) { // 穴は直径 5.5mm、磁石は 4.8mm。0.5mm ほど出た側面まで見える
+    poleHole(b, x, y, z, 0.003);
+    b.add(new THREE.CylinderGeometry(0.0026, 0.0026, 0.0006, 12, 1, true).rotateX(PI / 2).translate(x, y, z + 0.0003), darker(hex, 0.25));
+    b.add(circle(0.0026, x, y, z + 0.0006, 12), hex);
+    return;
+  }
   if (detail > 1) b.add(circle(0.0028, x, y, z, 10), '#3f4046');
   b.add(circle(0.0022, x, y, z + 0.0006, detail > 1 ? 10 : 6), hex);
 }
@@ -320,7 +332,11 @@ export function coveredHum(b, x, y, w, h, z, hex, side, detail, rainbow = false,
     } });
   } else b.add(roundPlate(tw, th, 0.004, 0.0014, x, y, top), hex);
   const pole = rainbow ? '#d2ab4c' : darker(hex, 0.3);
-  for (let i = 0; i < 6; i++) slotScrew(b, x + (i - 2.5) * w * 0.135, y + side * h * 0.23, top + 0.0019, 0.0023, pole, 0.4 + i * 0.5, detail > 1 ? 10 : 6);
+  for (let i = 0; i < 6; i++) {
+    const [px, py] = [x + (i - 2.5) * w * 0.135, y + side * h * 0.23];
+    poleHole(b, px, py, top + 0.0016, 0.0031);
+    slotScrew(b, px, py, top + 0.0019, b.near ? 0.0026 : 0.0023, pole, 0.4 + i * 0.5, detail > 1 ? 10 : 6);
+  }
 }
 /** むき出しの2列のコイル。片方はすり割りのネジ、もう片方は丸い頭で、どちらも金具の色によらず銀（side はネジの側） */
 export function openCoils(b, x, y, w, h, z, coils, side, detail, foot = 0) {
@@ -333,10 +349,13 @@ export function openCoils(b, x, y, w, h, z, coils, side, detail, foot = 0) {
       lid(b, w, tall, tall / 2 - 0.0001, x, cy, top - 0.0022, top, coils[i]);
       for (let k = 0; k < 6; k++) {
         const px = x + (k - 2.5) * w * 0.142;
-        if (i === 0) slotScrew(b, px, cy, top + 0.0004, 0.0022, METAL, 0.4 + k * 0.5);
-        else b.add(circle(0.0022, px, cy, top + 0.0004, 8), METAL);
+        poleHole(b, px, cy, top + 0.0002, i ? 0.0028 : 0.0031, 10); // すき間は写真で 0.3mm 前後
+        if (i === 0) slotScrew(b, px, cy, top + 0.0005, 0.0027, METAL, 0.4 + k * 0.5, 10);
+        else b.add(circle(0.0025, px, cy, top + 0.0005, 10), METAL);
       }
-      for (const e of [-1, 1]) b.add(circle(0.0008, x + e * w * 0.284, cy, top + 0.0002, 6), DEEP, { finish: 'matte' }); // 1・2本目と5・6本目の磁石の間の小さい穴
+      // 巻き始めの銅線がのぞく、片側の端の穴
+      for (const [r, up, hex] of [[0.0013, 0.0002, DEEP], [0.0009, 0.0004, '#a5613a']]) b.add(circle(r, x - w * 0.437, cy, top + up, 8), hex, { finish: 'matte' });
+      for (const e of [-1, 1]) b.add(circle(0.001, x + e * w * 0.284, cy, top + 0.0002, 6), DEEP, { finish: 'matte' }); // 1・2本目と5・6本目の磁石の間の小さい穴
     });
     return;
   }
@@ -447,7 +466,10 @@ export function drawPickup(b, p, { kind, x, y, turn, ring, side }, { front, meta
   else if (kind === 'p90') { // 石けん形のカバーに、すり割りのネジが1列
     b.add(roundPlate(w, h, 0.0085, 0.0105, x, y, front + 0.007), darker(hex, 0.12));
     b.add(roundPlate(w - 0.0035, h - 0.0035, 0.007, 0.0015, x, y, front + 0.0175), hex);
-    for (let i = 0; i < 6; i++) slotScrew(b, x + (i - 2.5) * w * 0.128, y, front + 0.0196, 0.0022, METAL, 0.3 + i * 0.6, detail > 1 ? 10 : 6);
+    for (let i = 0; i < 6; i++) {
+      poleHole(b, x + (i - 2.5) * w * 0.128, y, front + 0.0193, 0.003);
+      slotScrew(b, x + (i - 2.5) * w * 0.128, y, front + 0.0196, b.near ? 0.0026 : 0.0022, METAL, 0.3 + i * 0.6, detail > 1 ? 10 : 6);
+    }
   }
   if (kind === 'hum') {
     if (covered) coveredHum(b, x, y, w, h, front + 0.01, hex, side, detail, rainbow, hole ? 0.0035 : 0);
@@ -462,6 +484,7 @@ export function drawPickup(b, p, { kind, x, y, turn, ring, side }, { front, meta
   if (kind === 'tron') filterTron(b, x, y, w, h, front, rainbow ? '#4fd1a6' : hex, screws, metal, detail, rainbow ? { finish: 'metal' } : undefined, tronBase(p, metal));
   if (screws && (!ring || kind === 'p90')) for (const [sx, sy] of pickupScrewSpots(kind, x, y)) { // P90 のネジは上の面なので、枠があっても描く
     const z = front + up + (kind === 'p90' ? 0.0196 : kind === 'rail' || (kind === 'single' && covered) ? 0.0195 : kind === 'single' ? 0.0167 : overGuard(sx, sy) ? 0.0127 : 0.0045); // 脇のネジは、板の上か胴の上
-    slotScrew(b, sx, sy, z, 0.0018, darker(metal, 0.22), 0);
+    if (kind === 'p90') poleHole(b, sx, sy, z - 0.0003, 0.0022); // 取り付けのネジは、奥まった穴の底に見える
+    slotScrew(b, sx, sy, z, kind === 'p90' && b.near ? 0.0016 : 0.0018, darker(metal, 0.22), 0);
   }
 }

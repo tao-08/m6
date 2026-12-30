@@ -213,6 +213,8 @@ for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { 
   for (const baShape of [0, 1, 2, 6, 7]) assert.ok(dark(createBass, { baShape }) > 0, `baShape ${baShape}: ピックアップの溝が無い`);
   for (const gtShape of [0, 2]) for (const type of [2, 3, 4, 5, 6]) assert.ok(dark(createGuitar, { gtShape, gtPuF: type, gtPuC: 1, gtPuR: type }) > 0, `gtShape ${gtShape} の種類 ${type}: 溝が無い`);
   for (const type of [2, 3, 4, 5, 6]) assert.ok(dark(createBass, { baShape: 0, baPuF: type, baPuR: type }) > 0, `ベースの種類 ${type}: 溝が無い`);
+  // 磁石やネジの1本ずつの周りにも溝がある。2基外すと、磁石12本の穴（1つ12角）の分だけは必ず減る
+  assert.ok(dark(createGuitar, { gtShape: 0 }) > dark(createGuitar, { gtShape: 0, gtPuF: 1, gtPuC: 1, gtPuR: 0 }) + 2 * 6 * 12, '磁石の周りの溝が無い');
   assert.equal(dark(createGuitar, { gtShape: 0 }, false), 0, 'デフォルメに溝が付いている');
 }
 // ストラトの裏蓋は、バネを隠して面を減らす。透明のときだけバネも残る

@@ -17,7 +17,7 @@ import { jackWell, cupJack, longJack, plateJack, sideJack, faceJack } from './gu
 import { clearKnob, realKnob, knurledKnob, shapedKnob } from './guitar_knob.js';
 import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, NUT_GAP, BASS_FRET_GAP, FRET_GAP, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, fretWire } from './guitar_neck.js';
 import { BURSTS, COLORS, METALS, finishOf, STAINS, LP_BACKS, PICKGUARDS, WOOD_HEX, MAPLE, burstMix, FIGURES, noise2, stainAt, DARK, TORTOISE, TORTOISE_PLAIN, GOLD_GUARD, PEARL, CLEAR_GUARD, tortoise, pearl, AURORA, aurora, marble, METAL, MARBLES, ROSE } from './guitar_paint.js';
-import { PICKUP_BASE_NONE, bassPlaces, replacedPickups, pickupPlaces, pickupSlots, pickupBase, BASS_SLOTS, pickupSpot, PICKUP_BLACK_HUM, PICKUP_HUM_SHAPES, PICKUP_RINGS, PICKUP_SIZES, pickupScrewSpots, drawBassPickup, filterTron, tronBase, drawTrbxPickup, rickPickup, coveredPickup, magnet, openCoils, pickupRing, coveredHum, earedCover, drawPickup, moat, openPlate } from './guitar_pickup.js';
+import { PICKUP_BASE_NONE, bassPlaces, replacedPickups, pickupPlaces, pickupSlots, pickupBase, BASS_SLOTS, pickupSpot, PICKUP_BLACK_HUM, PICKUP_HUM_SHAPES, PICKUP_RINGS, PICKUP_SIZES, pickupScrewSpots, drawBassPickup, filterTron, tronBase, drawTrbxPickup, rickPickup, coveredPickup, magnet, openCoils, pickupRing, coveredHum, earedCover, drawPickup, moat, openPlate, poleHole } from './guitar_pickup.js';
 import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, GOLD_TOP, THICK_BOTTOM, PRS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, BOARD_DEEP, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, BOARD_KINDS, MAHOGANY_KIND, woodCuts } from './guitar_rules.js';
 import { slotScrew, domeScrew, bridgeTools } from './guitar_screws.js';
 import { bodyOf, curveShape, fretAt, pastOf, BASS_SCALE, bodyShape, GUITARS, BASSES, FIVE_OF } from './guitar_shapes.js';
@@ -554,6 +554,7 @@ function stringed(p, bass, detail = 1) {
   };
   const pickupFrom = b.size();
   const moats = p.real && detail > 2 ? [] : null; // ピックアップの周りの溝。寄って見るときだけ
+  b.near = Boolean(moats);
   for (const [kind, y, x = 0, wide, tall, angle] of puList) {
     const put = (w, h, c, z, dy = 0, turn = 0) => b.add(box(w, h, 0.008).rotateZ(turn).translate(x, y + dy, front + z), c);
     /** 枠にあける穴。底は胴やピックガードの面に暗く描く */
@@ -581,7 +582,9 @@ function stringed(p, bass, detail = 1) {
       b.add(new THREE.ExtrudeGeometry(pill, { depth: 0.008, bevelEnabled: false, curveSegments: 6 }).rotateZ(angle).translate(x, y, front + 0.01), kind === 'cover' ? metal : DARK);
       for (let i = 0; kind === 'dark' && i < 6; i++) {
         const d = (i - 2.5) * wide * 0.14;
-        b.add(circle(0.0032, x + Math.cos(angle) * d, y + Math.sin(angle) * d, front + 0.0185, 6), metal);
+        const [px, py] = [x + Math.cos(angle) * d, y + Math.sin(angle) * d];
+        poleHole(b, px, py, front + 0.0183, 0.003);
+        b.add(circle(moats ? 0.0026 : 0.0032, px, py, front + (moats ? 0.0186 : 0.0185), moats ? 12 : 6), metal);
       }
     }
     const side = y <= Math.min(...puList.map((v) => v[1])) ? -1 : 1; // ネジの列は、リアだけブリッジ側
@@ -611,7 +614,8 @@ function stringed(p, bass, detail = 1) {
       b.add(roundPlate(wide - 0.004, tall - 0.004, 0.003, 0.0014, x, y, front + 0.018), metal);
       for (const [i, dx] of [-0.36, -0.22, -0.08, 0.08, 0.22, 0.36].entries()) {
         const [px, py] = [x + dx * wide, y + (i < 3 ? 0.23 : -0.23) * tall];
-        b.add(circle(0.003, px, py, front + 0.0197, detail > 1 ? 12 : 6), darker(metal, 0.25)); // ネジの周りの穴
+        if (moats) poleHole(b, px, py, front + 0.0197, 0.0027);
+        else b.add(circle(0.003, px, py, front + 0.0197, detail > 1 ? 12 : 6), darker(metal, 0.25)); // ネジの周りの穴
         slotScrew(b, px, py, front + 0.02, 0.0022, metal, 0.3 + i * 0.6, detail > 1 ? 10 : 6);
       }
     }
@@ -620,7 +624,10 @@ function stringed(p, bass, detail = 1) {
       put(wide, tall, '#18171b', 0.012);
       const split = kind === 'split';
       const poles = body.strings === 5 ? fiveAt(y).filter((sx) => Math.abs(sx - x) < wide * 0.46).flatMap((sx) => [-1, 1].map((s) => (sx - x + s * 0.0038) / wide)) : split ? [-0.26, -0.09, 0.09, 0.26] : [-0.35, -0.265, -0.147, -0.061, 0.057, 0.141, 0.259, 0.344];
-      for (const dx of poles) b.add(circle(0.0024, x + dx * wide, y, front + 0.0165, detail > 1 ? 8 : 6), metal);
+      for (const dx of poles) {
+        poleHole(b, x + dx * wide, y, front + 0.0163, 0.0028, 10);
+        b.add(circle(0.0024, x + dx * wide, y, front + 0.0165, moats ? 10 : detail > 1 ? 8 : 6), metal);
+      }
       if (detail > 1) {
         const z = front + (guard && kind !== 'longLow' ? 0.0126 : 0.004);
         const ears = split ? [[-0.5, 0], [0.5, 0]] : [[-0.21, 0.5], [0.21, 0.5], [-0.21, -0.5], [0.21, -0.5]];
@@ -643,7 +650,10 @@ function stringed(p, bass, detail = 1) {
       const pill = (w, h, z, deep, hex) => b.add(roundPlate(w, h, h / 2 - 0.0002, deep, x, y, front + z), hex);
       pill(wide, tall, 0.007, 0.006, '#2b2a2f');
       put(wide * 0.62, tall * 0.62, '#151418', 0.0125);
-      for (let i = 0; i < 4; i++) b.add(circle(0.0031, x + (i - 1.5) * wide * 0.163, y, front + 0.0167, detail > 1 ? 12 : 6), metal);
+      for (let i = 0; i < 4; i++) {
+        poleHole(b, x + (i - 1.5) * wide * 0.163, y, front + 0.01655, 0.0034);
+        b.add(circle(0.0031, x + (i - 1.5) * wide * 0.163, y, front + 0.0167, detail > 1 ? 12 : 6), metal);
+      }
     }
     if (kind === 'plain') { // 幅の広い1列のカバー
       put(wide, tall, '#ebe3c5', 0.012);
