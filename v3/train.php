@@ -52,11 +52,10 @@ render_header('電車シミュレーター', 'tools');
         </div>
         <div class="train-door" data-door hidden></div>
         <div class="train-pops" data-pops aria-live="polite"></div>
-        <div class="train-fade" data-fade aria-hidden="true"></div>
         <button type="button" class="train-zoom" data-act="big" aria-label="大画面" title="大画面">⛶</button>
         <div class="train-start" data-start>
             <div class="train-lines" data-lines role="group" aria-label="路線"></div>
-            <div class="train-weather" role="group" aria-label="天気と時間">
+            <div class="train-weather" hidden role="group" aria-label="天気と時間">
                 <button type="button" class="is-on" data-weather="day" aria-label="昼">☀️</button>
                 <button type="button" data-weather="dusk" aria-label="夕方">🌇</button>
                 <button type="button" data-weather="night" aria-label="夜">🌙</button>

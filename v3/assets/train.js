@@ -3,7 +3,7 @@
  * =====================================================================
  *  前半（走り・点数）は画面に触らない純粋な関数。node の tests/train.test.js から読んで確かめる。
  *  後半は画面の操作と表示。眺めの描画は assets/train_view3d.js（描けない端末は train_view.js）。
- *  途中の停車駅では暗転して次の区間の眺めに替え、そのまま続ける。点数は区間ごとに出して足す。
+ *  途中の停車駅では、客扱いで停まっている間に次の区間へ替え、そのまま続ける。点数は区間ごとに出して足す。
  *  ノッチ: -9 = 非常、-8〜-1 = ブレーキ、0 = 切、1〜5 = 加速
  * ===================================================================== */
 const TrainSim = (() => {
@@ -154,6 +154,7 @@ if (typeof document !== 'undefined') (() => {
   const lever = $('[data-lever]');
   let line = LINES[0]; // 選んでいる路線
   let leg = 0;         // 走っている区間
+  let shown = 0;       // 眺めが持っている区間
   let done = [];       // 走り終えた区間の結果
   let state = create(0, line.legs[0]);
   let running = false;
@@ -161,7 +162,7 @@ if (typeof document !== 'undefined') (() => {
 
   const stage = $('.train-stage');
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let weather = 'day';
+  let weather = 'day'; // 今は晴れの昼だけ（ボタンは hidden。外せば戻る）
   let combo = 0;
   try { combo = Number(localStorage.getItem('train-combo')) || 0; } catch { /* 保存できない端末では続けて数えない */ }
 
@@ -264,7 +265,8 @@ if (typeof document !== 'undefined') (() => {
 
   // ---- 表示 ----
   let base = 0;        // いまの区間の出発の時刻（秒）
-  const DWELL = 30;    // 途中の駅で停まる時間（秒）
+  const DWELL = 30;    // 途中の駅で停まる時間（秒）。遅れて着いても、客扱いに REST 秒はかける
+  const REST = 20;
   const clock = (sec) => {
     const s = Math.floor(base + sec);
     return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((n) => String(n).padStart(2, '0')).join(':');
@@ -298,7 +300,8 @@ if (typeof document !== 'undefined') (() => {
 
   function hud() {
     const left = state.line.stop - state.pos;
-    $('[data-clock]').textContent = clock(state.t);
+    const now = state.t - state.door; // 出発の時刻を 0 とした秒
+    $('[data-clock]').textContent = clock(now);
     $('[data-dist]').textContent = Math.abs(left) < 10 ? `${left.toFixed(1)} m` : left < 1000 ? `${Math.round(left)} m` : `${(left / 1000).toFixed(1)} km`;
     const next = nextLimit(state.pos, state.line);
     $('[data-next]').hidden = !next;
@@ -309,7 +312,7 @@ if (typeof document !== 'undefined') (() => {
     $('[data-needle]').setAttribute('transform', `rotate(${deg(state.v * 3.6)} 50 50)`);
     $('[data-mark]').setAttribute('transform', `rotate(${deg(limitAt(state.pos, state.line))} 50 50)`);
     $('[data-limit]').textContent = limitAt(state.pos, state.line);
-    const eta = Math.ceil(state.line.seconds - state.t);
+    const eta = Math.ceil(state.line.seconds - now);
     $('[data-eta-label]').textContent = eta < 0 ? '遅れ' : '到着まで';
     $('[data-eta]').textContent = `${Math.abs(eta)} 秒`;
     $('.train-eta').classList.toggle('is-late', eta < 0);
@@ -319,7 +322,7 @@ if (typeof document !== 'undefined') (() => {
     $('[data-life]').style.width = `${state.life}%`;
     const door = $('[data-door]');
     door.hidden = !(running && (state.door > 0 || state.t < 1.5));
-    door.textContent = state.door > 1 ? 'ドアが閉まります' : state.door > 0 ? 'ドア閉' : '● 出発進行';
+    door.textContent = state.door > 5 ? `発車まで ${Math.ceil(state.door)} 秒` : state.door > 1 ? 'ドアが閉まります' : state.door > 0 ? 'ドア閉' : '● 出発進行';
     door.classList.toggle('is-go', state.door === 0);
     ['checks', 'horns'].forEach((k) => $(`[data-do=${k}]`).classList.toggle('is-on', running && ahead(state, k) !== null));
     const pass = (state.line.pass || []).find(([at]) => at > state.pos && at - state.pos <= 300);
@@ -345,7 +348,7 @@ if (typeof document !== 'undefined') (() => {
 
   // ---- 眺め。立体（train_view3d.js）を使い、描けない端末では平面（train_view.js）にする ----
   let view = null; // 読み込みが終わるまでは null
-  const draw = () => view?.draw(state.pos, state.t);
+  const draw = () => view?.draw(state.pos, base + state.t - state.door);
 
   function resize() {
     // clientWidth は、回した大画面でも縦横が入れ替わらない
@@ -356,6 +359,7 @@ if (typeof document !== 'undefined') (() => {
   function ready(v) {
     view = v;
     view.load(leg);
+    shown = leg;
     $('[data-act=start]').disabled = false;
     resize();
   }
@@ -414,39 +418,35 @@ if (typeof document !== 'undefined') (() => {
     else requestAnimationFrame(frame);
   }
 
-  /** n 番目の区間の始まりに着ける。眺めも、その区間のものにする */
-  function place(n, door = 0) {
-    const swap = n !== leg;
+  /** n 番目の区間を始める。at は、前の区間から続けて走るときの今の位置 */
+  function place(n, door = 0, at = null) {
     leg = n;
     state = create(door, line.legs[n]);
-    // 出発は定刻。遅れて着いたときは、その分だけ遅らせる
-    base = line.legs.slice(0, n).reduce((at, l, i) => at + Math.max(l.seconds + DWELL, l.seconds + done[i].late + 20), 10 * 3600);
+    if (at !== null) state.pos = at;
+    // 出発は定刻。遅れて着いたときは、客扱いを済ませてから
+    base = line.legs.slice(0, n).reduce((sec, l, i) => sec + Math.max(l.seconds + DWELL, done[i].at + REST), 10 * 3600);
     if (n > 0) state.life = Math.max(50, done[n - 1].life);
-    if (swap) view?.load(n);
     $('[data-station]').textContent = state.line.to;
     $('[data-due]').textContent = clock(state.line.seconds);
     lean = 0;
     canvas.style.transform = '';
     setNotch(state.notch);
+    if (at === null) show();
     hud();
     draw();
+  }
+
+  /** 眺めを、いまの区間のものにする */
+  function show() {
+    if (shown === leg) return;
+    shown = leg;
+    view?.load(leg);
   }
 
   function run() {
     running = true;
     last = performance.now();
     requestAnimationFrame(frame);
-  }
-
-  const wait = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
-  /** 暗くしてから fn をして、明るく戻す（眺めを組み立てる間の引っかかりを見せない） */
-  async function behind(fn) {
-    const fade = $('[data-fade]');
-    fade.classList.add('is-on');
-    await wait(350);
-    fn();
-    await wait(50);
-    fade.classList.remove('is-on');
   }
 
   const gapText = (r) => (Math.abs(r.error) < 0.005 ? '0.00 m' : `${Math.abs(r.error).toFixed(2)} m ${r.error > 0 ? '超過' : '手前'}`);
@@ -462,18 +462,23 @@ if (typeof document !== 'undefined') (() => {
     r.chain = just ? Math.min(200, (combo - 1) * 50) : 0;
     r.total += r.chain;
     r.life = state.life;
-    const goes = !r.overrun && leg < line.legs.length - 1; // 途中の駅に着いた
-    if (!goes) $('[data-desk]').hidden = true;
+    r.at = state.t;
     if (just) pop({ text: Math.abs(r.error) <= 0.05 ? '神停車！！' : 'ぴったり！', pts: 0 });
+    if (!r.overrun && leg < line.legs.length - 1) { // 途中の駅。停まったまま客扱いをして、続けて走る
+      done.push(r);
+      const next = leg + 1;
+      const early = line.legs[leg].seconds + DWELL - r.at;
+      gameEnd.cutin('draw', `${state.line.to} ${r.total}点`, `${gapText(r)}・${lateText(r)}`);
+      place(next, Math.max(REST, early), state.pos);
+      run();
+      // 帯が引いてから、停まっている間に眺めを入れ替える（同じ景色なので見た目は変わらない）
+      setTimeout(() => { if (leg === next) show(); }, 1500);
+      return;
+    }
+    $('[data-desk]').hidden = true;
     await gameEnd.finish(r.dropped ? '運転打ち切り' : r.overrun ? '通過' : Math.abs(r.error) <= 0.05 ? '神停車' : just ? 'ぴったり' : '到着');
     if (state.done !== r) return;
     done.push(r);
-    if (goes) {
-      await gameEnd.cutin('draw', `${state.line.to} ${r.total}点`, `${gapText(r)}・${lateText(r)}`);
-      await behind(() => place(leg + 1, 2.5));
-      run();
-      return;
-    }
     const rows = done.flatMap((d, i) => [[line.legs[i].to, d.dropped ? '打ち切り' : d.overrun ? '通過' : gapText(d)], ['', d.overrun ? '' : lateText(d)]]).filter(([k, v]) => k || v);
     const shocks = done.filter((d) => d.shock).length;
     if (shocks) rows.push(['衝撃', `${shocks}回`]);

@@ -52,6 +52,11 @@ step(door, 1);
 assert.strictEqual(door.pos, 0);
 assert.strictEqual(door.bonus, -20);
 
+// 客扱いで停まっている間は、時間も位置も進まない
+const rest = create(20, LINES[0].legs[1]);
+for (let i = 0; i < 19 * 50; i++) step(rest, 0.02);
+assert(rest.door > 0 && rest.t === 0 && rest.pos === 3700 && rest.life === 100);
+
 // 喚呼は手前の範囲で 1 回だけ（今の区間では使わないので、ここで位置を入れる）
 LINE.checks.push(500);
 const call = create();
