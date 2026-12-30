@@ -1404,14 +1404,16 @@ function stringed(p, bass, detail = 1) {
     const sy = own?.headScaleY || 1;
     const line = curveShape(own ? own.head : head.d, k).getPoints(detail > 1 ? 14 : 5).map((v) => [v.x, v.y * sy]);
     const join = heelHalf && own ? headJoin(line) : null;
-    const height = (y) => (join ? join.face(y, front) : front + (own ? 0.0026 : 0.0032) + (p.real ? slope(y) : 0)) + 0.0008;
+    const floor = (y) => (join ? join.face(y, front) : front + (own ? 0.0026 : 0.0032) + (p.real ? slope(y) : 0)) + 0.0008;
+    // リアルは、ナットの所で指板の横のフチと同じ高さから始める（実物はフチが段差なく続く）
+    const height = (y) => floor(y) + (p.real && BOARD_BINDS[p[`${pre}Shape`]] && !bass ? Math.max(0, front + 0.015 - floor(0)) * Math.max(0, 1 - y / 0.014) ** 2 : 0);
     const finish = { finish: bindFinish || 'plastic' };
     const lines = bindLines?.head || [];
     lines.reduceRight((wide, [w, dark], i) => { // 胴と同じく、広い帯から順に重ねる
-      b.add(headBinding(line, { top, height: (y) => height(y) - BIND_STEP * (i + 1), out: 0, wide, flat: true }), dark ? bindLineColor(bindPick) : bindGap || bindColor, dark || bindGap ? { finish: 'plastic' } : finish);
+      b.add(headBinding(line, { top, height: (y) => height(y) - BIND_STEP * (i + 1), floor, out: 0, wide, flat: true }), dark ? bindLineColor(bindPick) : bindGap || bindColor, dark || bindGap ? { finish: 'plastic' } : finish);
       return wide - w;
     }, HEAD_BIND + lineWidth(lines));
-    b.add(headBinding(line, { top, height, out: p.real ? 0 : own ? 0.002 : 0.003 }), bindColor, finish);
+    b.add(headBinding(line, { top, height, floor, out: p.real ? 0 : own ? 0.002 : 0.003 }), bindColor, finish);
   }
   b.part('peg');
   // 片側に並ぶ形は低い弦の側、左右に分かれる形は半分ずつ（5本は低い側を3つ）

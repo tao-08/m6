@@ -274,7 +274,7 @@ function boardLip(b, { join, top, front, width, mm, board, boardFinish }) {
  * out = 面取りで輪郭より外へ出る幅、
  * wide = 内側へ入る幅、flat = 表の線だけ（重ねる内側の帯）
  */
-export function headBinding(poly, { top, height, out, wide = HEAD_BIND, flat = false }) {
+export function headBinding(poly, { top, height, floor = height, out, wide = HEAD_BIND, flat = false }) { // floor = 帯を面より持ち上げる所の、下の面の高さ
   const points = poly.filter(([x, y], i) => { const [px, py] = poly.at(i - 1); return Math.hypot(x - px, y - py) > 1e-4; });
   const turn = THREE.ShapeUtils.area(points.map(([x, y]) => new THREE.Vector2(x, y))) > 0 ? 1 : -1;
   const normals = points.map(([x, y], i) => { const [cx, cy] = points[(i + 1) % points.length]; const l = Math.hypot(cx - x, cy - y); return [(cy - y) / l * turn, -(cx - x) / l * turn]; }); // 辺の外向き
@@ -292,7 +292,8 @@ export function headBinding(poly, { top, height, out, wide = HEAD_BIND, flat = f
     const k = 2 / Math.max(0.5, m[0] ** 2 + m[1] ** 2); // とがった先でも伸ばしすぎない
     const at = (d, z) => [x + m[0] * k * d, top + y + m[1] * k * d, z];
     const z = height(Math.max(0, y));
-    return { y, up: face(y), inner: at(-wide, z), outer: at(out + 0.0002, z), under: at(out + 0.0002, z - 0.0034) };
+    const low = floor(Math.max(0, y));
+    return { y, up: face(y), inner: at(-wide, z), outer: at(out + 0.0002, z), under: at(out + 0.0002, z - low > 1e-5 ? z - 0.0036 + (low - z + 0.0002) * Math.min(1, Math.max(0, y) / 0.004) : z - 0.0034), foot: at(-wide, low), lifted: z - low > 1e-5 };
   });
   rows.forEach((a, i) => {
     const j = (i + 1) % n;
@@ -301,6 +302,7 @@ export function headBinding(poly, { top, height, out, wide = HEAD_BIND, flat = f
     const [from, to] = [[...blend(normals, i, (i + n - 1) % n), 0], [...blend(normals, i, j), 0]];
     quad([a.inner, a.outer, b.outer, b.inner], [a.up, a.up, b.up, b.up]);
     if (!flat) quad([a.outer, a.under, b.under, b.outer], [from, from, to, to]);
+    if (!flat && (a.lifted || b.lifted)) { const [p, q] = [from, to].map((v) => [-v[0], -v[1], 0]); quad([a.foot, a.inner, b.inner, b.foot], [p, p, q, q]); } // 持ち上げた帯の内側の壁
   });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
