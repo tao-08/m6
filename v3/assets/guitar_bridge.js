@@ -180,11 +180,11 @@ function mutedBridge(b, t, xs, c, { f, metal, top }) {
     t.barX(0.0039, 4.3 * u, x - 4.1 * u, y, z, metal, 16);
     t.barX(0.0039, 9.2 * u, x + 6.2 * u, y, z, metal, 16);
     for (const dx of [-4.1, 7.8]) t.dot(1.05 * u, x + dx * u, y - 0.0003, z + 0.00395, DARK); // 高さ調整のネジの穴
-    // 太いバネ。上半分だけを、巻きごとの山と谷で描く
+    // 太いバネ。暗い芯に、少し傾いた輪を並べる
     const from = y - 0.0034;
-    const turns = Math.round((from - wall) / (2.1 * u));
-    const coil = Array.from({ length: turns * 2 + 1 }, (_, n) => new THREE.Vector2(n % 2 ? 0.0034 : 0.002, (from - wall) * n / turns / 2));
-    b.add(new THREE.LatheGeometry(coil, 7, -PI / 2, PI).translate(x + 6.4 * u, wall, 0).translate(0, 0, f + 0.0148), darker(metal, 0.1), { finish: 'metal' });
+    const turns = Math.round((from - wall) / (1.9 * u));
+    t.barY(0.0024, from - wall, x + 6.4 * u, (from + wall) / 2, f + 0.0148, darker(metal, 0.55), 8);
+    for (let n = 0; n < turns; n++) t.add(cylinder(0.0033, 0.0033, 0.00095, V(), 9).rotateZ(0.13).translate(x + 6.4 * u, from - (n + 0.5) * (from - wall) / turns, f + 0.0148));
     // 弦が裏へ抜ける穴。光る縁が付く
     const hole = -c.stringHoles * u;
     turned([[[3.3 * u, base], [3.1 * u, base + 0.0006], [2.4 * u, base + 0.0005]]], x, hole, metal, 18);
