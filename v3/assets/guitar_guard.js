@@ -2,7 +2,7 @@
 import * as THREE from './toon/vendor/three.module.js';
 import { box, PI, darker, lerp, V, FaceParts } from './face_shapes.js';
 import { rayHit, toEdge, edge, inside, underLine, roundPlate, circle, band, blend } from './guitar_geometry.js';
-import { PEARL } from './guitar_paint.js';
+import { PEARL, AURORA, TORTOISE } from './guitar_paint.js';
 import { domeScrew } from './guitar_screws.js';
 import { curveShape } from './guitar_shapes.js';
 
@@ -117,12 +117,36 @@ export function guardPoints(body, type) {
  * ----- べっ甲の縁 -----
  * フェンダーの板は、上からべっ甲・白・黒・白の4枚重ね。縁を斜めに削るので、上から見ると白・黒・白の帯が出る。
  * 幅の比は 1966年のジャズマスターの写真から（外の白 2.2：黒 1：内の白 2.7）。ギブソン ES-355 は、1枚の板に多層の帯を貼るので平ら。
- * [外側からの幅(m), 色]。色が null の帯はべっ甲
+ * [外側からの幅(m), 色]。色が null の帯は、一番上の層（板の色）
  */
 const PLY_WHITE = '#f4f2ee';
 const PLY_BLACK = '#17150f';
 export const GUARD_PLIES = [[0.0012, PLY_WHITE], [0.0005, PLY_BLACK], [0.0015, PLY_WHITE], [0.0005, null]];
 export const GLUED_PLIES = [[0.0016, PLY_WHITE], [0.0004, PLY_BLACK], [0.0005, PLY_WHITE], [0.0004, PLY_BLACK], [0.0004, PLY_WHITE]];
+/*
+ * 1色の板の縁。各社の写真から。フェンダー系の白・クリーム・黒は3枚重ねで、間の1本だけ色が違う。
+ * ギブソンの黒は5枚重ねで、白い線が2本見える。レブスターのクリームは下の黒が外に出る。
+ * ここに無い組み合わせ（レスポールのクリーム、エクスプローラーの白、リッケンバッカーなど）は1枚板
+ */
+const THREE_DARK = [[0.0008, null], [0.0006, PLY_BLACK], [0.001, null]];
+const THREE_LIGHT = [[0.0007, null], [0.0008, PLY_WHITE], [0.001, null]];
+const FIVE_LIGHT = [[0.0012, PLY_WHITE], [0.0006, PLY_BLACK], [0.0007, PLY_WHITE], [0.0005, null]];
+const THREE_PLY = { gt: [0, 1, 3, 14, 15], ba: [0, 1, 2, 7, 8, 9, 10] }; // gtShape・baShape。フェンダー系と、パシフィカ、スティングレイ、ヤマハ BB
+const FIVE_PLY = [2, 5, 6, 7]; // gtShape。レスポール、ES-335、SG、フライングV
+const [WHITE, BLACK, CREAM] = [0, 1, 2]; // gtGuardColor・baGuardColor
+/** 斜めに削った縁の層。null = 層の見えない1枚板。guard = gtGuard・baGuard */
+export function pliesOf(pre, shape, guard, color) {
+  if (color === TORTOISE) return GUARD_PLIES;
+  if (pre === 'ba' && shape === 0 && guard === 4) return null; // '51 は1枚板
+  if (THREE_PLY[pre].includes(shape)) {
+    if ([PEARL, AURORA].includes(color)) return GUARD_PLIES;
+    return { [WHITE]: THREE_DARK, [CREAM]: THREE_DARK, [BLACK]: THREE_LIGHT }[color] || null;
+  }
+  if (pre === 'ba') return null;
+  if (color === BLACK && FIVE_PLY.includes(shape)) return FIVE_LIGHT;
+  if (shape === 7 && [WHITE, CREAM].includes(color)) return THREE_DARK;
+  return shape === 11 && color === CREAM ? [[0.0006, PLY_BLACK], [0.0012, null]] : null;
+}
 /** 平らな縁。幅の広い帯から順に、少しずつ高く重ねる */
 export function flatPlies(b, poly, z, plies, step) {
   let width = plies.reduce((sum, [w]) => sum + w, 0);
@@ -133,9 +157,10 @@ export function flatPlies(b, poly, z, plies, step) {
 }
 /**
  * 斜めに削った縁。poly の外側の高さ low から、内側の高さ top まで。削り残った上の面の輪郭を返す。
- * 内へ寄せた点が反対側の縁を追い越す所（とがった角の先）は、手前の点に寄せてつぶす。color(x, y) = べっ甲の帯の色
+ * base = 外側の壁の下の高さ。板の裏は胴に付いて見えないので描かない。
+ * 内へ寄せた点が反対側の縁を追い越す所（とがった角の先）は、手前の点に寄せてつぶす。face = 一番上の層の { hex 色, finish 質感, vertex(x, y) 場所ごとの色 }
  */
-export function bevelPlies(b, poly, low, top, plies, color, finish) {
+export function bevelPlies(b, poly, low, top, plies, face, base = low) {
   const pts = poly.filter(([x, y], i) => { const [px, py] = poly.at(i - 1); return Math.hypot(x - px, y - py) > 1e-4; });
   const n = pts.length;
   const turn = Math.sign(THREE.ShapeUtils.area(pts.map(([x, y]) => new THREE.Vector2(x, y)))) || 1;
@@ -157,17 +182,22 @@ export function bevelPlies(b, poly, low, top, plies, color, finish) {
     const inner = ring(from + w);
     const [z0, z1] = [from, from + w].map((d) => low + (top - low) * d / total);
     const [position, normal] = [[], []];
+    const quad = (p0, p1, q0, q1, ni, nj) => {
+      const corners = turn > 0 ? [[p0, ni], [p1, nj], [q1, nj], [p0, ni], [q1, nj], [q0, ni]] : [[p0, ni], [q1, nj], [p1, nj], [p0, ni], [q0, ni], [q1, nj]];
+      for (const [v, m] of corners) { position.push(...v); normal.push(...m); }
+    };
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
       const [ni, nj] = [blend(sides, i, (i + n - 1) % n), blend(sides, i, j)].map(([x, y]) => [-x * (top - low) / tilt, -y * (top - low) / tilt, total / tilt]);
-      const [p0, p1, q0, q1] = [[...outer[i], z0], [...outer[j], z0], [...inner[i], z1], [...inner[j], z1]];
-      const corners = turn > 0 ? [[p0, ni], [p1, nj], [q1, nj], [p0, ni], [q1, nj], [q0, ni]] : [[p0, ni], [q1, nj], [p1, nj], [p0, ni], [q0, ni], [q1, nj]];
-      for (const [v, m] of corners) { position.push(...v); normal.push(...m); }
+      quad([...outer[i], z0], [...outer[j], z0], [...inner[i], z1], [...inner[j], z1], ni, nj);
+      const side = [-sides[i][0], -sides[i][1], 0];
+      if (from === 0 && base < low) quad([...outer[i], base], [...outer[j], base], [...outer[i], z0], [...outer[j], z0], side, side);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
-    b.add(g, hex || '#ffffff', hex ? { finish: 'guard' } : { finish, vertex: (i) => color(position[i * 3], position[i * 3 + 1]) });
+    if (hex) b.add(g, hex, { finish: 'guard' });
+    else b.add(g, face.hex, { finish: face.finish, ...(face.vertex && { vertex: (i) => face.vertex(position[i * 3], position[i * 3 + 1]) }) });
     [from, outer] = [from + w, inner];
   }
   return outer.filter(([x, y], i) => { const [px, py] = outer.at(i - 1); return Math.hypot(x - px, y - py) > 1e-5; });
