@@ -14,7 +14,7 @@ import { createStickers, SIZE } from './instrument_stickers.js';
 import {
   INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
   METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
-  BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES,
+  BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES, SHAPE_FAMILIES, familyOf,
   instrumentColorSwatches, instrumentColorOrder,
 } from './face_instrument_meta.js';
 
@@ -55,7 +55,7 @@ const looks = { gloss: true, light: true }; // 光沢と照明
 const touched = new Set();
 
 const isHidden = (key, val) => (FaceParts.HIDDEN_SHAPES?.[key] || []).includes(val);
-const allowed = (key) => !((key === 'gtArm' || key === 'gtLine') && parts.gtShape === FaceParts.ACOUSTIC)
+const allowed = (key) => !(key === 'gtArm' && FaceParts.BRIDGES[parts.gtShape].length < 2) && !((key === 'gtArm' || key === 'gtLine') && parts.gtShape === FaceParts.ACOUSTIC)
   && !(key === 'baLine' && parts.baShape === FaceParts.VIOLIN)
   && !(key.endsWith('FHole') && !FaceParts.F_HOLES[`${key.slice(0, 2)}Shape`].includes(parts[`${key.slice(0, 2)}Shape`]));
 
@@ -801,7 +801,7 @@ function partToggle(key, label) {
 }
 
 /** 見本の絵と名前で選ぶ。imgOf(番号) = 見本の <img> */
-function thumbGroup(title, key, names, imgOf, order = null) {
+function thumbGroup(title, key, names, imgOf, order = null, current = parts[key]) {
   const [min, max] = FaceParts.FIELDS[key];
   const buttons = [];
   for (const i of order || Array.from({ length: max - min + 1 }, (_, n) => min + n)) {
@@ -812,8 +812,8 @@ function thumbGroup(title, key, names, imgOf, order = null) {
       type: 'button',
       class: 'isim-thumb',
       'aria-label': `${title}: ${name}`,
-      'aria-pressed': String(parts[key] === i),
-      on: { click: () => setParts({ [key]: i }) },
+      'aria-pressed': String(current === i),
+      on: { click: () => setParts({ [key]: current === i ? parts[key] : i }) }, // まとめた形は、選んでいるモデルのまま
     }, renderer ? imgOf(i) : null, el('span', { text: name })));
   }
   return el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: title }), el('div', { class: 'isim-thumbs' }, ...buttons));
@@ -865,23 +865,36 @@ function optionGroup(title, key, names, focus, order = null) {
 
 /** シェイプの欄の中身。モデル違いがある形を選んでいるときは、その行の下に名前だけの選択を出す */
 function shapeGroup(title, key) {
-  const group = thumbGroup(title, key, SHAPE_NAMES[instrument], (i) => shapeThumb(instrument, i));
+  const names = [...SHAPE_NAMES[instrument]];
+  for (const { name, models } of SHAPE_FAMILIES[instrument] || []) models.forEach(([i], n) => { names[i] = n ? '' : name; }); // まとめた形は、先頭の番号の見本だけ出す
+  const shape = parts[key];
+  const family = familyOf(instrument, shape);
+  const shown = family ? family.models[0][0] : shape;
+  const group = thumbGroup(title, key, names, (i) => shapeThumb(instrument, i), null, shown);
   group.classList.add('isim-shapes');
-  const { names, models } = guardChoices(FaceParts, instrument, parts[key]);
   const selected = group.querySelector('.isim-thumb[aria-pressed="true"]');
-  if (models && selected) selected.after(variantButtons(names, models, parts[key]));
+  const guard = guardChoices(FaceParts, instrument, shape);
+  const variants = family ? family.models.map(([i, name]) => ({ name, on: shape === i, pick: () => setParts({ [key]: i }) }))
+    : guard.models?.map((i) => ({ name: guard.names[i], on: parts[`${instrument}Guard`] === i, pick: () => pickGuardModel(i) }));
+  if (variants && selected) selected.after(variantButtons(variants, shown));
   return group;
 }
 
-/** モデル違いは、ピックガードの番号として持つ。シェイプに付く選択なので、ほかの形へは引き継がない */
-function variantButtons(names, models, shape) {
+/** テレキャスターとジャズマスターのモデル違いは、ピックガードの番号として持つ。シェイプに付く選択なので、ほかの形へは引き継がない */
+function pickGuardModel(i) {
   const key = `${instrument}Guard`;
-  const buttons = models.map((i) => el('button', {
+  touched.delete(key);
+  setParts({ [key]: i }, false);
+}
+
+/** モデルの選択。variants = [{ name, on, pick }] */
+function variantButtons(variants, shape) {
+  const buttons = variants.map(({ name, on, pick }) => el('button', {
     type: 'button',
     class: 'isim-variant',
-    'aria-pressed': String(parts[key] === i),
-    text: names[i],
-    on: { click: () => { touched.delete(key); setParts({ [key]: i }, false); } },
+    'aria-pressed': String(on),
+    text: name,
+    on: { click: pick },
   }));
   return el('div', { class: 'isim-variants', role: 'group', 'aria-label': 'モデル', 'data-id': `variants-${shape}` }, ...buttons);
 }
@@ -988,7 +1001,7 @@ function bodySections(pre, colorList) {
   const grain = thumbGroup('木目', `${pre}Grain`, GRAIN_NAMES, (i) => grainThumb(`${pre}Grain`, i), GRAIN_ORDER);
   grain.classList.add('isim-grains');
   for (const [group, name] of [[grain, `${pre}Grain`], [binding, `${pre}Bind`]]) { // 付ける場所
-    if (parts[name]) group.append(el('div', { class: 'isim-toggles', role: 'group' }, partToggle(`${name}Body`, 'ボディ'), partToggle(`${name}Head`, 'ヘッド')));
+    if (parts[name] && !noHead(pre)) group.append(el('div', { class: 'isim-toggles', role: 'group' }, partToggle(`${name}Body`, 'ボディ'), partToggle(`${name}Head`, 'ヘッド')));
   }
   const color = swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length));
   color.append(el('div', { class: 'isim-toggles', role: 'group' }, partToggle(`${pre}Metallic`, 'メタリック')));
@@ -1017,6 +1030,7 @@ function depthGroup(pre) {
   return group;
 }
 
+const noHead = (pre) => pre === 'gt' && Items.isHeadless(parts.gtShape);
 function neckSections(pre) {
   const backToo = pre === 'gt' && parts.gtShape === 2; // レスポールは胴の裏も同じ色
   const standard = Items.neckColor({ ...parts, real: true, [`${pre}Wood`]: 0 }, pre === 'ba');
@@ -1027,14 +1041,14 @@ function neckSections(pre) {
     optionGroup('インレイ', `${pre}Inlay`, INLAY_NAMES, ['neck', 0.075]),
     ...(parts[`${pre}Inlay`] ? [swatchGroup('インレイの色', `${pre}InlayColor`, INLAY_SWATCHES, INLAY_COLOR_NAMES)] : []),
     swatchGroup(backToo ? 'ネック・ボディ裏' : 'ネック', `${pre}Wood`, necks.list, necks.names, necks.order),
-    swatchGroup('ヘッド', `${pre}Head`, heads.list, heads.names, heads.order),
+    ...(noHead(pre) ? [] : [swatchGroup('ヘッド', `${pre}Head`, heads.list, heads.names, heads.order)]),
   ];
 }
 
 /** ブリッジの名前（gtArm の番号順）。同じ番号でも形で実物の呼び名が違う */
 function bridgeNames(shape) {
   const gibson = [2, 5, 6, 7, 8].includes(shape);
-  const fixed = { 1: '3連サドル', 12: '固定テールピース' }[shape] || ([0, 3, 9, 13].includes(shape) ? 'アームなし' : 'チューンOマチック');
+  const fixed = { 1: '3連サドル', 12: '固定テールピース' }[shape] || ([0, 3, 9, 13, 14, 15].includes(shape) ? 'アームなし' : 'チューンOマチック');
   const arm = gibson ? 'フロイドローズ' : [3, 9].includes(shape) ? 'トレモロ' : 'シンクロ';
   return [fixed, 'ビグスビー', arm, 'フロイドローズ', '6連サドル', 'チューンOマチック', 'ラップアラウンド', 'ムスタング', 'ロッキングバーブリッジ', 'バーブリッジA', 'マエストロ', 'バーブリッジB'];
 }

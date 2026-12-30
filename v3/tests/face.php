@@ -75,8 +75,8 @@ check('顔: インレイの項目が無ければ形の初期値、選んだ値�
 check('顔: フチの項目が無ければ形の初期値', [$bound['gtBind'], $bound['baBind'], face_parts_clean(['gtShape' => 2, 'gtBind' => 0])['gtBind'], face_parts_clean(['gtBind' => 50])], [2, 0, 0, null]);
 check('顔: バインディングは種類と色をまとめた番号で、色の無い番号は断る', [face_parts_clean(['gtBind' => 22, 'baBind' => 31])['gtBind'], face_parts_clean(['gtBind' => 20]), face_parts_clean(['baBind' => 10])], [22, null, null]);
 preg_match('/const F_HOLES = \{ gtShape: (\[[0-9, ]*\]), baShape: (\[[0-9, ]*\]) \};/', $js, $fh);
-preg_match('/FHole: i === (\d+) \|\| i === (\d+) \? 1 : 0/', $js, $fd);
-check('顔: f字孔を付け外しできる形と初期値は PHP と JS で同じ', [['gtShape' => json_decode($fh[1] ?? ''), 'baShape' => json_decode($fh[2] ?? '')], [(int)($fd[1] ?? -1), (int)($fd[2] ?? -1)]], [FACE_F_HOLES, FACE_F_HOLE_GT]);
+preg_match('/FHole: (\[[0-9, ]*\])\.includes\(i\) \? 1 : 0/', $js, $fd);
+check('顔: f字孔を付け外しできる形と初期値は PHP と JS で同じ', [['gtShape' => json_decode($fh[1] ?? ''), 'baShape' => json_decode($fh[2] ?? '')], json_decode($fd[1] ?? '')], [FACE_F_HOLES, FACE_F_HOLE_GT]);
 preg_match('/const NATURAL_GRAIN = (\d+);/', $js, $ng);
 $grain = static fn(array $in): int => face_parts_clean($in)['gtGrain'];
 check('顔: 前の「ナチュラル」は木目に引き継ぎ、杢目があれば杢目を残す', [(int)($ng[1] ?? -1), $grain(['gtNatural' => 1]), $grain(['gtNatural' => 1, 'gtGrain' => 1]), $grain(['gtNatural' => 0]), face_parts_clean(['baNatural' => 1])['baGrain']], [FACE_NATURAL_GRAIN, 2, 1, 0, 2]);

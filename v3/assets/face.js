@@ -593,7 +593,7 @@ let generation = 0;
 let dragging = false;
 let closeUp = false; // 金具やピックガードを選ぶ間は楽器に寄る
 
-const allowed = (key) => !((key === 'gtArm' || key === 'gtLine') && edit.parts.gtShape === FaceParts.ACOUSTIC) && !(key === 'baLine' && edit.parts.baShape === FaceParts.VIOLIN)
+const allowed = (key) => !(key === 'gtArm' && !FaceParts.armBridge(edit.parts.gtShape)) && !((key === 'gtArm' || key === 'gtLine') && edit.parts.gtShape === FaceParts.ACOUSTIC) && !(key === 'baLine' && edit.parts.baShape === FaceParts.VIOLIN)
   && !(key.endsWith('FHole') && !FaceParts.F_HOLES[`${key.slice(0, 2)}Shape`].includes(edit.parts[`${key.slice(0, 2)}Shape`]));
 
 function instrumentGroups() {
@@ -617,22 +617,23 @@ function instrumentGroups() {
   const necks = neckChoices(FaceParts, edit.parts[`${pre}Wood`], maple, false, edit.parts[`${pre}Color`]);
   const heads = headChoices(FaceParts, edit.parts, pre, necks.list[edit.parts[`${pre}Wood`]] || maple);
   const guard = guardChoices(FaceParts, pre, edit.parts[`${pre}Shape`]);
+  const noHead = pre === 'gt' && FaceParts.HEADLESS_GT.includes(edit.parts.gtShape);
   return [tabs, thumbs(`${pre}Shape`, 'シェイプ', `thing:${pre}`), swatch(`${pre}Color`, '色'), {
     type: 'fine',
     groups: [
       { type: 'thumbs', key: `${pre}Grain`, title: '木目', frame: `thing:${pre}`, close: true, only: GRAIN_ORDER, names: GRAIN_ORDER.map((i) => GRAIN_NAMES[i]) },
       edit.parts[`${pre}Grain`] && { type: 'thumbs', key: `${pre}GrainDepth`, title: '木目の濃さ', frame: `thing:${pre}`, close: true, only: [0, 1, 2], names: GRAIN_DEPTH_NAMES },
-      ...(edit.parts[`${pre}Grain`] ? [toggle('GrainBody', 'ボディの木目'), toggle('GrainHead', 'ヘッドの木目')] : []),
+      ...(edit.parts[`${pre}Grain`] && !noHead ? [toggle('GrainBody', 'ボディの木目'), toggle('GrainHead', 'ヘッドの木目')] : []),
       guard.order.length > 0 && { type: 'thumbs', key: `${pre}Guard`, title: 'ピックガード', frame: `thing:${pre}`, close: true, only: guard.order, names: guard.order.map((i) => guard.names[i]) },
       guard.order.length > 0 && { ...colors(`${pre}GuardColor`, 'ピックガードの色', PICKGUARD_COLORS), names: PICKGUARD_NAMES, order: PICKGUARD_ORDER, close: true },
       { ...colors(`${pre}Neck`, '指板', NECK_SWATCHES), names: NECK_NAMES, order: NECK_ORDER },
       { type: 'thumbs', key: `${pre}Inlay`, title: 'インレイ', frame: `thing:${pre}`, names: INLAY_NAMES, only: INLAY_NAMES.map((_, i) => i) },
       edit.parts[`${pre}Inlay`] && { ...colors(`${pre}InlayColor`, 'インレイの色', INLAY_SWATCHES), names: INLAY_COLOR_NAMES },
       { ...colors(`${pre}Wood`, 'ネック', necks.list), names: necks.names, order: necks.order },
-      { ...colors(`${pre}Head`, 'ヘッド', heads.list), names: heads.names, order: heads.order },
+      !noHead && { ...colors(`${pre}Head`, 'ヘッド', heads.list), names: heads.names, order: heads.order },
       // 「なし」の見本は斜めの線
       { ...colors(`${pre}Bind`, 'バインディング', BIND_SWATCHES), names: BIND_NAMES, close: true },
-      ...(edit.parts[`${pre}Bind`] ? [toggle('BindBody', 'ボディのバインディング'), toggle('BindHead', 'ヘッドのバインディング')] : []),
+      ...(edit.parts[`${pre}Bind`] && !noHead ? [toggle('BindBody', 'ボディのバインディング'), toggle('BindHead', 'ヘッドのバインディング')] : []),
       { ...colors(`${pre}Metal`, 'パーツの色', METALS.map((m) => m[0])), names: METALS.map((m) => m[1]), close: true },
       toggle('Line', 'ライン'), toggle('FHole', 'f字孔'), pre === 'gt' && toggle('Arm', edit.parts.gtShape === 12 ? 'ビグスビー' : 'アーム') && {
         ...toggle('Arm', edit.parts.gtShape === 12 ? 'ビグスビー' : 'アーム'), on: FaceParts.hasArm(edit.parts), value: FaceParts.armBridge(edit.parts.gtShape),
