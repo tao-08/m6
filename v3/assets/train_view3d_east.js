@@ -143,7 +143,7 @@ const trainEast = (() => {
         const e = Math.min(hi, s + step);
         const [a, b] = [cut(s), cut(e)];
         // 断面の点の数が変わる所は、手前と奥の断面をそのまま伸ばして重ねる（すき間を作らない）
-        const same = a.length === b.length && a.every((v, i) => v[2] === b[i][2]);
+        const same = a.length === b.length && a.every((v, i) => v[2] === b[i][2] && (Math.abs(v[0]) > 12 || Math.abs(v[0] - b[i][0]) < 2.4));
         for (const [a, c] of same ? [[cut(s), b]] : [[cut(s), cut(s)], [b, b]]) for (let i = 1; i < a.length; i++) {
           const kind = a[i][2];
           const [p0, p1, q0, q1] = [a[i - 1], a[i], c[i - 1], c[i]];
@@ -497,6 +497,11 @@ const trainEast = (() => {
     if (on(6850, 7250)) zero(() => {
       const [a, b] = TUNNELS[1];
       const top = 5.5;
+      // 坑口の手前で、左から斜めにまたぎ始める各駅停車の線路を受ける床
+      const lip = (q) => Math.max(-2.7, W(q) + 1.8);
+      const under = (q) => LH(q) - 0.75;
+      rib('concrete', 6936, a + 24, (q) => [lip(q), under(q)], (q) => [lip(q), LH(q) + 0.05], rgb('#a59f93'), { ul: 6, step: 2 });
+      rib('flat', 6936, a + 24, (q) => [-2.76, under(q)], (q) => [lip(q), under(q)], rgb('#3a3b3c'), { step: 2 });
       // 下り坂の両側の壁の上の、さびた柵
       for (const [f, s1] of [[() => -2.76, a], [() => 2.72, a]]) {
         for (const y of [0.45, 0.9]) rib('fine', 6866, s1, (q) => [f(q), LH(q) + y], (q) => [f(q), LH(q) + y + 0.09], rgb('#a5673a'));
