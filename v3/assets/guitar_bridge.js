@@ -4,7 +4,7 @@ import { box, PI, lerp, cylinder, V, darker, outline, sphere } from './face_shap
 import { floydRose, wrapBar } from './guitar_floyd.js';
 import { roundPlate, circle, smoothNormals } from './guitar_geometry.js';
 import { DARK, METALS } from './guitar_paint.js';
-import { FLOYD_SHAPES, PACIFICA, stringSkin } from './guitar_rules.js';
+import { FLOYD_SHAPES, PACIFICA } from './guitar_rules.js';
 import { rickBassBridge } from './guitar_rick_bass.js';
 import { bridgeTools, BRASS, headStud, slotScrew } from './guitar_screws.js';
 import { curveShape } from './guitar_shapes.js';
@@ -36,8 +36,8 @@ export function bridgeKind(p, c, body, bass) {
   return body.tail && !arm ? 'tom' : 'trem';
 }
 const STAGGER = [-0.0032, -0.0018, -0.0006, -0.002, -0.001, 0]; // 音程を合わせた駒の並び（低い弦から）。太い弦ほど後ろ
-/** サドルから先の弦。crest = 駒の頂点、続く点 [y, z] を順に折れてつなぐ。wide = 弦の幅。round = 丸い弦（ベース）、skin = 弦の色と質感 */
-export function strandTail(b, x, path, front, wide, thick = 0.002, round = false, skin = stringSkin(false)) {
+/** サドルから先の弦。crest = 駒の頂点、続く点 [y, z] を順に折れてつなぐ。wide = 弦の幅。round = 丸い弦、skin = 弦の色と質感 */
+export function strandTail(b, x, path, front, wide, thick = 0.002, round, skin) {
   for (let i = 1; i < path.length; i++) {
     const [[y0, z0], [y1, z1]] = [path[i - 1], path[i]];
     const len = Math.hypot(y1 - y0, z1 - z0);

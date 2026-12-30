@@ -2,9 +2,22 @@
 
 export const THICKNESS = 0.052; // 胴の厚み（面取りを含む）
 export const MM = 1 / 920; // 実物の 1mm
-export const WOUND_STRING = '#d4d5d7'; // ニッケルの巻き弦
-/** 弦の色と質感。wound = ベースの巻き弦（リアルだけ。巻き目は instrument_real.js の string が描く） */
-export const stringSkin = (wound) => (wound ? { hex: WOUND_STRING, finish: 'string' } : { hex: '#f4efe2', finish: 'metal' });
+/*
+ * 弦の色と質感。巻き目は instrument_real.js の string（ベース）と string:fine（ギター）が描く。プレーン弦は巻き目がないので、金具と同じ質感にする
+ * エレキは6〜4弦、アコースティックは6〜3弦が巻き弦（EXL110 の表記と、D-28 の写真）
+ */
+const CREAM = { hex: '#f4efe2', finish: 'metal' }; // デフォルメ
+const NICKEL_WOUND = { hex: '#d4d5d7', finish: 'string' };
+const NICKEL_FINE = { hex: '#d4d5d7', finish: 'string:fine' };
+const BRONZE_FINE = { hex: '#efcdab', finish: 'string:fine' };
+const PLAIN_STRING = { hex: '#c3c8d2', finish: 'metal' };
+/** 低い弦から i 番目の弦の色と質感 */
+export function stringSkin(p, bass, i) {
+  if (!p.real) return CREAM;
+  if (bass) return NICKEL_WOUND;
+  if (p.gtShape === window.FaceParts.ACOUSTIC) return i < 4 ? BRONZE_FINE : PLAIN_STRING;
+  return i < 3 ? NICKEL_FINE : PLAIN_STRING;
+}
 /*
  * ----- 胴の削りとネックの裏（リアルモードだけ） -----
  * 削りは、胴の面から盛った高さの変化として描く（腹の削り = 裏、肘の削り = 表）。ボルトオンの形にはネックプレートを付ける

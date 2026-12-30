@@ -45,11 +45,12 @@ function studio(light = brightness) {
 }
 
 /**
- * ベースの巻き弦。細い線を隙間なく巻いた溝を、弦に沿って並べる。離れて溝が画面の点より細くなると、溝をならした明るさに切り替える。
+ * 巻き弦。細い線を隙間なく巻いた溝を、弦に沿って並べる。離れて溝が画面の点より細くなると、溝をならした明るさに切り替える。
  * どの距離でも、中央が光って縁が暗く落ちる（縁まで明るいと、ナイロンに見える）
  */
-const WIND = 0.55 * MM; // 溝の間隔。StingRay 5 の実物写真で、弦の間隔を 17.5mm と置いて測ると E・A 弦が約0.54mm、B 弦が約0.69mm。どの弦も同じにする
-function wound(material) {
+const WIND = 0.55 * MM; // 溝の間隔。ベース。StingRay 5 の実物写真で、弦の間隔を 17.5mm と置いて測ると E・A 弦が約0.54mm、B 弦が約0.69mm。どの弦も同じにする
+const WIND_FINE = 0.3 * MM; // ギター。ジャズマスターの実物写真で、弦の間隔を 10.4mm と置いて測ると 6弦が約0.32mm、5弦が約0.24mm
+function wound(material, wind) {
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying float vAlong; varying vec3 vAxis;')
@@ -58,7 +59,7 @@ function wound(material) {
       .replace('#include <common>', '#include <common>\nvarying float vAlong; varying vec3 vAxis;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {
-  float turn = vAlong / ${WIND.toFixed(7)};
+  float turn = vAlong / ${wind.toFixed(7)};
   float near = 1.0 - smoothstep(0.25, 0.6, fwidth(turn)); // 溝が見える距離なら 1
   float ridge = fract(turn) * 2.0 - 1.0; // 1本の線の、端から端まで
   float facing = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
@@ -67,6 +68,7 @@ function wound(material) {
   normal = normalize(normal + axis * ridge * 0.7 * near);
 }`);
   };
+  material.customProgramCacheKey = () => `wound${wind}`;
   return material;
 }
 
@@ -92,7 +94,8 @@ export function createReal(renderer, stickers) {
   materials.glow = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false });
   materials.body.envMap = paintRoom;
   materials.metal.envMap = materials.string.envMap = metalRoom;
-  wound(materials.string);
+  materials['string:fine'] = wound(materials.string.clone(), WIND_FINE);
+  wound(materials.string, WIND);
   for (const name of ['body', 'guard']) surface(materials[name], {}, stickers);
   // 透明アクリル。下の胴が透ける
   materials['guard:18'] = new THREE.MeshPhysicalMaterial({ color: '#eef6fa', side: THREE.FrontSide, roughness: 0.05, transparent: true, opacity: 0.22, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.03 });
@@ -169,7 +172,7 @@ export function createReal(renderer, stickers) {
       materials.satin.roughness = gloss ? FINISHES.satin[0] : 0.8;
       for (const lamp of lamps) lamp.intensity = light ? 1.35 : 0;
       scene.environmentIntensity = intensity;
-      materials.metal.envMapIntensity = materials.string.envMapIntensity = light ? 1 : 0.6;
+      materials.metal.envMapIntensity = materials.string.envMapIntensity = materials['string:fine'].envMapIntensity = light ? 1 : 0.6;
     },
   };
 }

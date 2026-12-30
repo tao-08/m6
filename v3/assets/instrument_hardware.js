@@ -7,11 +7,9 @@
  */
 import * as THREE from './toon/vendor/three.module.js';
 import { V, PI, darker } from './face_shapes.js';
-import { WOUND_STRING } from './guitar_rules.js';
 
 const BRASS = '#c9a24e';
 const BLACK = '#17171a';
-const STRING = '#d9d6cd';
 
 /**
  * 糸巻きの種類。
@@ -253,7 +251,7 @@ function bassSealed(t, { metal, worm }) {
 
 /* ----- 表の軸と座金 -----
  * base = ヘッドの表の面、string = 弦を巻く高さ */
-function front(t, { post, collar, metal, string, gauge }) {
+function front(t, { post, collar, metal, string, gauge, coilHex }) {
   const at = [0, 0, 0];
   const big = post.startsWith('bass');
   const n = !t.fine ? 8 : big ? 16 : 12;
@@ -301,7 +299,7 @@ function front(t, { post, collar, metal, string, gauge }) {
   const wide = Math.max(0.35, gauge);
   const coil = [];
   for (let i = 0; i < turns; i++) { const z = string + (i - (turns - 1) / 2) * wide * 1.05; coil.push([waist + wide * 0.3, z - wide / 2], [waist + wide, z]); }
-  t.turned([[...coil, [waist + wide * 0.3, string + turns * wide * 0.525]]], at, big ? WOUND_STRING : STRING, { sides: 12, finish: big ? 'metal' : undefined });
+  t.turned([[...coil, [waist + wide * 0.3, string + turns * wide * 0.525]]], at, coilHex, { sides: 12, finish: 'metal' });
 }
 
 /**
@@ -311,7 +309,7 @@ function front(t, { post, collar, metal, string, gauge }) {
  *   outline ヘッドの輪郭 [[x, y]…]
  *   k       1mm の大きさ、back = 裏の面の高さ、face(y) = 表の面の高さ、string = 弦を留める高さ、gauges(i) = 弦の太さ(mm)
  */
-export function drawTuners(b, type, { pegs, outline, oneSide, sides, k: unit, back, face, string, gauge = 0.6, metal, detail }) {
+export function drawTuners(b, type, { pegs, outline, oneSide, sides, k: unit, back, face, string, gauge = 0.6, metal, detail, coil }) {
   const kind = KINDS[type.kind];
   const k = unit * (type.size || 1);
   const [first, last] = [pegs[0], pegs.at(-1)];
@@ -343,7 +341,7 @@ export function drawTuners(b, type, { pegs, outline, oneSide, sides, k: unit, ba
     t.turned([[[kind.rod, from], [kind.rod, base + (type.button === 'clover' ? 10 : 0.6)], ...(type.button === 'clover' ? [[kind.rod * 0.6, base + 12.4], [0, base + 13]] : [])]], [0, worm, kind.high], metal, { axis: 'a', sides: t.fine ? 10 : 6 });
     t.button(button, [base, worm, kind.high], type.color || metal, type.color ? 'plastic' : 'metal');
     const z = face(y);
-    front(tools(b, new THREE.Matrix4().makeBasis(V(k, 0, 0), V(0, k, 0), V(0, 0, k)).setPosition(x, y, z), detail), { post: type.post || kind.post, collar: kind.collar, metal, string: (string - z) / k, gauge });
+    front(tools(b, new THREE.Matrix4().makeBasis(V(k, 0, 0), V(0, k, 0), V(0, 0, k)).setPosition(x, y, z), detail), { post: type.post || kind.post, collar: kind.collar, metal, string: (string - z) / k, gauge, coilHex: coil(x, y) });
   });
 }
 /** 点から dir の向きへ進んで、輪郭に当たるまでの距離 */
