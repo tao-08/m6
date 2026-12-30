@@ -57,7 +57,7 @@ function switchTools(b, at, metal, detail, sides = detail > 2 ? 28 : detail > 1 
   };
 }
 const BLACK_NUT = '#141416';
-/** 棒を倒す切り替え。nut = 'round'（刻みのある丸いナット。レスポール・グレッチ）か 'hex'（六角。ジャズマスター）か 'smooth'（黒く滑らかな丸。PRS）、tip = 'metal' は刻みのある金属の先、plate = 下に敷く丸い板の半径 */
+/** 棒を倒す切り替え。nut = 'round'（刻みのある丸いナット。レスポール・グレッチ）か 'hex'（六角。ジャズマスター）か 'smooth'（黒く滑らかな丸。PRS）、tip = 'metal' は刻みのある金属の先、plate = 下に敷く丸い板の半径。返すのは { from, axis } = 倒れる部分の始まりの頂点と、倒れている向き */
 export function toggleSwitch(b, at, { nut, tip, color, plate, plateColor, metal, detail, head = null }) { // head = 選んだ先（guitar_choice.js の tipOf）
   const base = plate ? 1.1 : 0;
   const t = switchTools(b, [at[0], at[1], at[2] + base * MM], metal, detail);
@@ -76,29 +76,33 @@ export function toggleSwitch(b, at, { nut, tip, color, plate, plateColor, metal,
     t.bowl(6.9, 5.4, high, 3);
   }
   const axis = (tip === 'metal' ? V(-0.04, 0.08, 1) : nut === 'round' ? V(-0.2, 0.12, 1) : V(-0.06, 0.16, 1)).normalize();
+  const moving = { from: b.size?.(), axis };
   if (head?.none) { // 先を付けない。ねじの切ってある棒だけが立つ
     t.turned([[[1.5, 2.6], [1.7, 5.6], [1.7, 12.6], [1.3, 13.2]], [[1.3, 13.2], [0, 13.2]]], { axis });
-    return;
+    return moving;
   }
   const part = b.part?.('tip');
   if (tip === 'metal') { // グレッチ。細い首の先に、上だけ刻みのある筒
     t.turned([[[1.9, 1.5], [1.9, 6.4]], [[1.9, 6.4], [2.6, 6.7], [3.2, 7.4]], [[3.2, 7.4], [3.2, 11.8]], [[3.2, 11.8], [3.4, 11.8]], [[3.4, 15.4], [3, 15.9]], [[3, 15.9], [0, 15.9]]], { axis, ...head });
     t.ridged(3.4, 11.8, 15.4, 24, { axis, ...head });
     b.part?.(part);
-    return;
+    return moving;
   }
   t.bat(axis, 5.4, nut === 'round' ? [3, 3.9, 15.5] : [3.1, 4.1, 14], head?.hex || color, head?.finish);
   b.part?.(part);
   // 根元の玉から先っぽへ、上に向かって少し太くなる棒
   t.turned([[[1.5, 2.6], [2.1, 5.6]]], { axis });
+  return moving;
 }
-/** 先に何も付かない小さい切り替え（PRS・TRBX）。金属の棒の先を丸める */
+/** 先に何も付かない小さい切り替え（PRS・TRBX）。金属の棒の先を丸める。返すのは toggleSwitch と同じ */
 export function miniSwitch(b, at, { size = 1, detail }) {
   const metal = METALS[0]; // 棒も台座も、選んだ金具の色によらず銀
   const t = switchTools(b, at, metal, Math.min(detail, 2), detail > 2 ? 20 : 6, size * MM);
   t.turned([[[3.8, -1.5], [3.8, 1.4], [3.4, 1.8]]]); // 丸い台座
   t.bowl(3.4, 2.7, 1.8, 1.3);
-  t.bat(V(-0.12, 0.24, 1).normalize(), 1, [0.9, 1.45, 8.6], metal, 'metal');
+  const moving = { from: b.size?.(), axis: V(-0.12, 0.24, 1).normalize() };
+  t.bat(moving.axis, 1, [0.9, 1.45, 8.6], metal, 'metal');
+  return moving;
 }
 /** 溝を動くレバー。軸と先っぽは1本の直線に並ぶ。dir = 溝の向き、tilt = その向きへの倒れ、kind = 'hat'（テレキャスター）・'flat'（レブスター）・なし（ストラト） */
 export function leverSwitch(b, at, { dir, tilt, color: own, kind, metal, detail, head = null }) { // head = 選んだ先（guitar_choice.js の tipOf）
@@ -134,6 +138,8 @@ export function leverSwitch(b, at, { dir, tilt, color: own, kind, metal, detail,
 /** ピックガードの上で弦と同じ向きに滑らせる、黒い切り替え */
 export function mustangSlide(b, [x, y, z]) {
   b.add(roundPlate(7 * MM, 20 * MM, 1.2 * MM, 0.0006, x, y, z), '#0e0e10');
+  const moving = { from: b.size?.() };
   const knob = new THREE.Shape([[-6, 0], [4, 0], [4, 2.2], [-1, 3], [-3.6, 6.4], [-6, 6.8]].map(([a, h]) => new THREE.Vector2(a * MM, h * MM)));
   b.add(new THREE.ExtrudeGeometry(knob, { depth: 5.4 * MM, bevelEnabled: false }).rotateX(PI / 2).rotateZ(PI / 2).translate(x - 2.7 * MM, y, z + 0.0004), '#1f1e23'); // 片側が立ち上がるつまみ
+  return moving;
 }

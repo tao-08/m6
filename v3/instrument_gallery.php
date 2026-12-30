@@ -60,7 +60,7 @@ render_header('ギャラリー', 'tools');
 <?php if (!$items): ?>
 <div class="empty card"><p class="empty__title"><?= $mine ? 'お気に入りの楽器はまだありません' : '公開された楽器はまだありません' ?></p></div>
 <?php else: ?>
-<div class="igal" id="igal" tabindex="0" role="region" aria-label="<?= $mine ? 'お気に入りの楽器' : '公開中の楽器' ?>" data-voice="<?= asset_url('assets/instrument_voice.js') ?>" data-amps="<?= asset_url('assets/instrument_amp.js') ?>" data-items="<?= h(json_encode($items, JSON_UNESCAPED_UNICODE)) ?>">
+<div class="igal" id="igal" tabindex="0" role="region" aria-label="<?= $mine ? 'お気に入りの楽器' : '公開中の楽器' ?>"<?= instrument_sound_attrs() ?> data-items="<?= h(json_encode($items, JSON_UNESCAPED_UNICODE)) ?>">
     <ul class="igal__track">
         <?php foreach ($items as $i => $it): ?>
         <li class="igal__item">

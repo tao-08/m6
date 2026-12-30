@@ -22,6 +22,7 @@ import { sound } from './instrument_effects.js';
 import { isOff, isStringless, takeOff, withOff } from './instrument_stage.js';
 import { xray } from './instrument_xray.js';
 import { createTurner } from './instrument_turn.js';
+import { createStrings } from './instrument_strings.js';
 import {
   INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
   METALS, OIL_SWATCH, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
@@ -115,6 +116,7 @@ function initThree() {
   return true;
 }
 
+const hears = 'voice' in root.dataset; // 音を出してよい人か（lib/instrument_modules.php の instrument_sound_open）
 const xrayBtn = root.querySelector('[data-act="xray"]');
 let seeing = false; // 胴やピックガードを透かして、中の配線を見る
 const seesInside = () => seeing && !xrayBtn.hidden;
@@ -123,13 +125,13 @@ const player = createPlayer({ voice: root.dataset.voice, amps: root.dataset.amps
   if (!kept?.glow || kept.obj !== currentObj) return;
   kept.glow(flow);
   render();
-}, onTurn: () => { turner?.sync(); render(); } });
-let turner = null; // 3D のつまみを回す
+}, onTurn: () => { turner?.sync(); render(); }, onRing: (...note) => strings?.ring(...note) });
+let turner = null, strings = null; // 3D のつまみと切り替え、弦
 function rebuildMesh() {
-  xrayBtn.hidden = instrument === 'kb' || Boolean(steps?.on) || !windingOf(parts, instrument); // 中に電装のある楽器だけ
+  xrayBtn.hidden = !hears || instrument === 'kb' || Boolean(steps?.on) || !windingOf(parts, instrument); // 中に電装のある楽器だけ
   xrayBtn.classList.toggle('is-active', seesInside());
   xrayBtn.setAttribute('aria-pressed', String(seesInside()));
-  const silent = instrument === 'kb' || Boolean(steps?.on) || isStringless(parts, instrument); // 組み立て中と、弦の無い楽器は鳴らない
+  const silent = !hears || instrument === 'kb' || Boolean(steps?.on) || isStringless(parts, instrument); // 組み立て中と、弦の無い楽器は鳴らない
   player.set(parts, silent ? '' : instrument);
   playBtn.hidden = silent;
   if (!holder) return;
@@ -138,6 +140,7 @@ function rebuildMesh() {
   if (instrument !== 'kb') stickers.show(instrument, lefty[instrument]);
   holder.add(currentObj);
   turner ||= createTurner({ stage: stageEl, canvas: renderer.domElement, camera, object: () => currentObj, lefty: () => Boolean(lefty[instrument]), player, draw: render });
+  strings ||= createStrings({ stage: stageEl, canvas: renderer.domElement, camera, object: () => currentObj, player, draw: render });
   turner.sync();
   if (steps?.on) { // 見る所は工程が決める
     steps.dress(currentObj);
@@ -1249,7 +1252,7 @@ const SECTIONS = [['shape', 'シェイプ'], ['body', 'ボディ'], ['neck', '�
 
 function renderSections() {
   if (!sectionsEl.querySelector('.tab')) { // ボタンは1回だけ作る（renderTabs と同じ理由）
-    sectionsEl.prepend(...SECTIONS.filter(([id]) => id !== 'sticker' || stickers).map(([id, label]) => el('button', {
+    sectionsEl.prepend(...SECTIONS.filter(([id]) => (id !== 'sticker' || stickers) && (id !== 'sound' || hears)).map(([id, label]) => el('button', {
       type: 'button',
       class: 'tab',
       'data-id': id,
@@ -1616,7 +1619,7 @@ const stepGroups = {
 const packed = () => ({ instrument, section, parts, lefty: { ...lefty }, touched: [...touched], stickers: stickers ? { gt: stickers.list('gt'), ba: stickers.list('ba') } : null });
 function unpack(saved) {
   if (INSTRUMENTS.some(([id]) => id === saved.instrument)) instrument = saved.instrument;
-  if (SECTIONS.some(([id]) => id === saved.section)) section = saved.section;
+  if (SECTIONS.some(([id]) => id === saved.section) && (saved.section !== 'sound' || hears)) section = saved.section;
   parts = FaceParts.normalize(saved.parts);
   for (const kind of Object.keys(lefty)) lefty[kind] = Boolean(saved.lefty?.[kind]);
   touched.clear();
