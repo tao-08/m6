@@ -33,14 +33,16 @@ $mine = ($_GET['tab'] ?? '') === 'mine';
 $items = $mine
     ? array_map(static fn(array $it): array => $it + ['name' => ''], instrument_favorite_list(db(), (int)$user['user_id']) ?? [])
     : instrument_gallery(db());
+$canExhibit = $mine && instrument_exhibit_ready(db());
 $kinds = ['gt' => 'ギター', 'ba' => 'ベース', 'kb' => 'キーボード'];
 /** マイギャラリーの公開・非公開の印 */
-$state = static fn(array $it): string => isset($it['exhibit'])
-    ? '<span class="igal__state muted" role="img" aria-label="' . ($it['exhibit'] ? '公開' : '非公開') . '">' . icon($it['exhibit'] ? 'lock_open' : 'lock') . '</span>'
+$state = static fn(array $it, int $i): string => isset($it['exhibit'])
+    ? '<span class="igal__state muted" data-state="' . $i . '" role="img" aria-label="' . ($it['exhibit'] ? '公開' : '非公開') . '">' . icon($it['exhibit'] ? 'lock_open' : 'lock') . '</span>'
     : '';
 
 render_header('ギャラリー', 'tools');
 ?>
+<?php if ($mine): ?><link rel="stylesheet" href="<?= asset_url('assets/instrument_sim.css') ?>"><?php endif; ?>
 <link rel="stylesheet" href="<?= asset_url('assets/instrument_gallery.css') ?>">
 <nav class="crumbs"><a href="tools?tab=game&amp;sub=instrument">ツール</a> / ギャラリー</nav>
 <h1 class="display display--sm">ギャラリー</h1>
@@ -64,8 +66,8 @@ render_header('ギャラリー', 'tools');
             <button type="button" class="igal__open" data-index="<?= $i ?>">
                 <img class="igal__img" data-shot="<?= $i ?>" alt="<?= h($mine ? 'お気に入りの楽器' : $it['name'] . 'の楽器') ?>" width="360" height="480">
                 <span class="igal__name"<?= $mine ? ' data-shape="' . $i . '"' : '' ?>><?= h($it['name']) ?></span>
-                <?= $state($it) ?>
-                <?php if ($it['memo'] !== ''): ?><span class="igal__memo muted small"><?= h($it['memo']) ?></span><?php endif; ?>
+                <?= $state($it, $i) ?>
+                <span class="igal__memo muted small" data-memo="<?= $i ?>"><?= h($it['memo']) ?></span>
             </button>
         </li>
         <?php endforeach; ?>
@@ -84,9 +86,9 @@ render_header('ギャラリー', 'tools');
                     <span class="igal-row__text">
                         <span class="igal__name" data-shape="<?= $i ?>"></span>
                         <?php if (!$mine): ?><span class="muted small"><?= h($it['name']) ?></span><?php endif; ?>
-                        <?php if ($it['memo'] !== ''): ?><span class="igal-row__memo muted small"><?= h($it['memo']) ?></span><?php endif; ?>
+                        <span class="igal-row__memo muted small" data-memo="<?= $i ?>"><?= h($it['memo']) ?></span>
                     </span>
-                    <?= $state($it) ?>
+                    <?= $state($it, $i) ?>
                 </button>
             </li>
             <?php endforeach; ?>
@@ -103,8 +105,12 @@ render_header('ギャラリー', 'tools');
             <button type="button" class="icon-btn is-active" data-look="light" aria-pressed="true" aria-label="照明" title="照明"><?= icon('lightbulb') ?></button>
         </div>
     </div>
+    <?php if ($mine): ?>
+    <?php require __DIR__ . '/partials/instrument_memo.php'; ?>
+    <?php else: ?>
     <p class="igal-view__memo muted small" data-view-memo></p>
-    <div class="form-actions"><a class="btn btn--primary btn--sm" href="instrument_sim" data-view-copy><?= icon('content_copy') ?> コピーして編集</a></div>
+    <?php endif; ?>
+    <div class="form-actions"><a class="btn btn--primary btn--sm" href="instrument_sim" data-view-copy<?= $mine ? ' data-mine' : '' ?>><?= icon('edit') ?> 編集</a></div>
 <?= sheet_close() ?>
 <script type="importmap"><?= instrument_import_map(['instrument_build', 'instrument_real', 'instrument_knob', 'instrument_cut', 'instrument_surface', 'instrument_stickers']) ?></script>
 <script src="<?= asset_url('assets/face_parts.js') ?>"></script>

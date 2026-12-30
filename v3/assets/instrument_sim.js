@@ -584,6 +584,63 @@ function markFavorite() {
     node.firstElementChild.setAttribute('aria-pressed', String(same));
   });
   favBtn.setAttribute('aria-pressed', String(on));
+  renderEditing();
+}
+
+/* ----- ギャラリーから開いた楽器の保存 ----- */
+const editingEl = root.querySelector('[data-editing]');
+const EDIT_KEY = 'isim-edit'; // このタブで再読み込みしても続ける
+/** 編集中: { kind, parts }（parts があればお気に入りを上書きできる。null はほかの人の楽器のコピー） */
+let editTarget = null;
+
+function setEditing(next) {
+  editTarget = next;
+  try {
+    if (next) sessionStorage.setItem(EDIT_KEY, JSON.stringify(next));
+    else sessionStorage.removeItem(EDIT_KEY);
+  } catch { /* 覚えられない環境では再読み込みで終わる */ }
+  renderEditing();
+}
+
+/** 上書きする先。削除していれば無い */
+const editingFavorite = () => (editTarget?.parts ? favorites.find((f) => f.kind === editTarget.kind && JSON.stringify(f.parts) === JSON.stringify(editTarget.parts)) : undefined);
+
+function renderEditing() {
+  if (!editingEl || !favBtn) return;
+  editingEl.hidden = !editTarget || editTarget.kind !== instrument;
+  if (editingEl.hidden) return;
+  const mine = editingFavorite();
+  const combo = currentCombo();
+  editingEl.querySelector('[data-editing-name]').textContent = mine?.memo || SHAPE_NAMES[instrument][parts[`${instrument}Shape`]];
+  const overwrite = editingEl.querySelector('[data-editing-overwrite]');
+  overwrite.hidden = !mine;
+  overwrite.disabled = favorites.some((f) => sameCombo(f, combo));
+  editingEl.querySelector('[data-editing-add-label]').textContent = mine ? '別の楽器として保存' : '自分の楽器として保存';
+  editingEl.querySelector('[data-editing-add]').disabled = favorites.some((f) => sameCombo(f, combo));
+}
+
+if (editingEl) {
+  editingEl.querySelector('[data-editing-overwrite]').addEventListener('click', async () => {
+    const combo = currentCombo();
+    if (await overwriteFavorite(editingFavorite())) {
+      const saved = favorites.find((f) => sameCombo(f, combo));
+      if (saved) setEditing({ kind: saved.kind, parts: saved.parts });
+    }
+  });
+  editingEl.querySelector('[data-editing-add]').addEventListener('click', async () => {
+    if (favBusy) return;
+    favBusy = true;
+    try {
+      const combo = currentCombo();
+      if (await setFavorite(instrument, combo, true, instrument === 'kb' ? undefined : stickers?.list(instrument))) {
+        const saved = favorites.find((f) => sameCombo(f, combo));
+        if (saved) setEditing({ kind: saved.kind, parts: saved.parts });
+      }
+    } finally {
+      favBusy = false;
+    }
+  });
+  editingEl.querySelector('[data-editing-end]').addEventListener('click', () => setEditing(null));
 }
 
 function applyFavorite(fav) {
@@ -681,8 +738,8 @@ function saveFavoriteStickers(kind) {
 
 /** 登録の中身を、今の画面の楽器で置き換える（メモ・公開は残す）。元に戻せないので確認する */
 async function overwriteFavorite(fav) {
-  if (favBusy || !fav) return;
-  if (!confirm('今の楽器で上書きしますか？元には戻せません。')) return;
+  if (favBusy || !fav) return false;
+  if (!confirm('今の楽器で上書きしますか？元には戻せません。')) return false;
   favBusy = true;
   try {
     await window.autoform?.flush(memoForm, { force: true });
@@ -690,8 +747,10 @@ async function overwriteFavorite(fav) {
     ({ favorites } = await apiPost('api_instrument_favorite.php', { kind: fav.kind, parts: fav.parts, to: currentCombo(), stickers: placed }, '上書きできませんでした'));
     renderFavorites();
     favSheet.close();
+    return true;
   } catch (e) {
     alert(e.message);
+    return false;
   } finally {
     favBusy = false;
   }
@@ -1520,15 +1579,20 @@ function restoreState() {
   if (Array.isArray(saved.touched)) for (const key of saved.touched) touched.add(key);
 }
 
-/** ギャラリーの「コピーして編集」で渡された楽器を開く */
+/** ギャラリーの「編集」で渡された楽器を開く。マイギャラリーからなら上書きもできる */
 function openCopy() {
   let copy = null;
   try {
     copy = JSON.parse(sessionStorage.getItem('isim-copy'));
     sessionStorage.removeItem('isim-copy');
   } catch { /* 読めなければ初めの楽器のまま */ }
-  if (!copy?.parts || !INSTRUMENTS.some(([id]) => id === copy.kind)) return;
+  if (!copy?.parts || !INSTRUMENTS.some(([id]) => id === copy.kind)) {
+    try { setEditing(JSON.parse(sessionStorage.getItem(EDIT_KEY))); } catch { /* 読めなければ編集中にしない */ }
+    return;
+  }
   applyFavorite(copy);
+  const saved = copy.mine ? favorites.find((f) => sameCombo(f, currentCombo())) : null;
+  setEditing({ kind: copy.kind, parts: saved?.parts ?? null });
   orbit.dist = baseOrbit.dist;
   render();
 }

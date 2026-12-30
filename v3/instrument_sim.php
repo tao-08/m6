@@ -56,6 +56,12 @@ render_header('楽器シミュレーター', 'tools');
     </div>
 
     <div class="isim-controls">
+        <div class="isim-editing card" data-editing role="group" aria-label="編集中の楽器" hidden>
+            <span class="isim-editing__name"><?= icon('edit') ?> <span data-editing-name></span></span>
+            <button type="button" class="btn btn--sm" data-editing-overwrite><?= icon('save') ?> 上書き</button>
+            <button type="button" class="btn btn--sm btn--primary" data-editing-add><?= icon('add') ?> <span data-editing-add-label></span></button>
+            <button type="button" class="icon-btn icon-btn--sm" data-editing-end aria-label="編集を終了" title="編集を終了"><?= icon('close') ?></button>
+        </div>
         <div class="isim-favs" data-favs role="group" aria-label="お気に入り" hidden></div>
         <div class="tabs isim-tabs" data-tabs role="group" aria-label="楽器の種類"></div>
         <div class="tabs isim-sections" data-sections role="group" aria-label="設定の種類" hidden></div>
@@ -68,19 +74,7 @@ render_header('楽器シミュレーター', 'tools');
 <?= sheet_close() ?>
 <?php if ($favorites !== null): ?>
 <?= sheet_open('isim-fav-sheet', 'お気に入り', true) ?>
-    <form method="post" action="api_instrument_favorite.php" class="isim-memo" id="isim-memo" data-autoform data-autoform-no-undo>
-        <?= csrf_field() ?>
-        <input type="hidden" name="kind">
-        <input type="hidden" name="parts">
-        <label class="field"><span>メモ</span><textarea name="memo" rows="3" maxlength="<?= INSTRUMENT_MEMO_MAX ?>"></textarea></label>
-        <?php if ($canExhibit): ?>
-        <input type="hidden" name="exhibit" value="0">
-        <div class="isim-exhibit">
-            <label class="icon-btn isim-exhibit__lock" title="公開"><input type="checkbox" name="exhibit" value="1" aria-label="公開"><?= icon('lock', 'isim-exhibit__off') ?><?= icon('lock_open', 'isim-exhibit__on') ?></label>
-            <span class="icon icon--sm isim-exhibit__tip"<?= tip_attr('公開すると、「みんなのギャラリー」に名前とメモが表示されます') ?>>info</span>
-        </div>
-        <?php endif; ?>
-    </form>
+    <?php require __DIR__ . '/partials/instrument_memo.php'; ?>
     <div class="isim-memo__actions">
         <button type="button" class="btn" data-fav-delete aria-label="削除" title="削除"><?= icon('delete') ?></button>
         <button type="button" class="btn" data-fav-overwrite><?= icon('save') ?> 上書き</button>

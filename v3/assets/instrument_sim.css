@@ -83,6 +83,10 @@
 .isim-fav-item .isim-thumb { width: 92px; align-content: start; }
 .isim-fav-item__memo { max-width: 80px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .isim-fav-item__edit { position: absolute; right: 2px; top: 2px; background: var(--surface); }
+/* ギャラリーから開いた楽器の保存 */
+.isim-editing { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; }
+.isim-editing[hidden] { display: none; }
+.isim-editing__name { flex: 1 1 8em; min-width: 0; font-weight: 800; font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .isim-memo__actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; }
 .isim-memo textarea { resize: vertical; } /* メモ枠は縦だけ伸ばす */
 
