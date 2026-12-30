@@ -96,6 +96,7 @@ export function drawSprings(b, bay, { height, paint, skin, detail, lid, metal })
   };
   const shade = (color, k) => color.clone().multiplyScalar(k);
 
+  const inside = /^body:[23]-/.test(skin) ? `inner:${skin[5]}` : 'matte'; // 木目の見える胴は、穴の中まで同じ木目（WOOD_GRAINS）
   // 穴の壁。縁を丸め、奥ほど暗くする（部品の影は落ちないので、色で深さを出す）
   const wall = ([grow, deep, tilt, dim]) => bay.ring.map(([x, y], i) => {
     const [nx, ny] = bay.out[i];
@@ -107,14 +108,14 @@ export function drawSprings(b, bay, { height, paint, skin, detail, lid, metal })
   });
   const shut = lid && !lid.clear;
   if (!shut) sheet([[LIP, 0, PI / 2, 1], [LIP * 0.3, LIP * 0.3, PI / 4, 0.95], [0, LIP, 0, 0.7]].map(wall), skin, false, true);
-  sheet([...(shut ? [] : [[0, LIP, 0, 0.62]]), [0, shut ? 10 : 6, 0, 0.42], [0, undefined, 0, 0.2]].map(wall), 'matte', false, true); // 中は塗装が薄く、つやが無い。ふたの下では、縁がふたの面にちらついて出ないように深い所から描く
+  sheet([...(shut ? [] : [[0, LIP, 0, 0.62]]), [0, shut ? 10 : 6, 0, 0.42], [0, undefined, 0, 0.2]].map(wall), inside, false, true); // 中は塗装が薄く、つやが無い。ふたの下では、縁がふたの面にちらついて出ないように深い所から描く
   // 底。壁ぎわを暗くする
   const { left, right, top, deep } = BAY;
   const edge = rounded([[left, POCKET.top, 0.5], [right, POCKET.top, 0.5], [right, top, 7], [left, top, 7]], fine ? 6 : 3);
   const base = (x, y, dim) => { const spot = at(x, y, deep); return { at: spot, n: [0, 0, -1], c: shade(paint(spot.x, spot.y), dim) }; };
   const inner = [[left + 9, 14], [right - 9, 14], [right - 9, top - 9], [left + 9, top - 9]];
-  sheet([edge.map(([x, y]) => base(x, y, 0.2)), edge.map(([x, y]) => base(Math.max(left + 9, Math.min(right - 9, x)), Math.max(14, Math.min(top - 9, y)), 0.3))], 'matte', false, true);
-  sheet([[base(...inner[0], 0.3), base(...inner[1], 0.3)], [base(...inner[3], 0.3), base(...inner[2], 0.3)]], 'matte', false);
+  sheet([edge.map(([x, y]) => base(x, y, 0.2)), edge.map(([x, y]) => base(Math.max(left + 9, Math.min(right - 9, x)), Math.max(14, Math.min(top - 9, y)), 0.3))], inside, false, true);
+  sheet([[base(...inner[0], 0.3), base(...inner[1], 0.3)], [base(...inner[3], 0.3), base(...inner[2], 0.3)]], inside, false);
   b.add(new THREE.PlaneGeometry(80 * MM, 26 * MM).rotateX(PI).translate(4 * MM, bay.y0 - 6 * MM, back + (POCKET.deep - 0.1) * MM), '#0a0808');
 
   b.part('bridge');

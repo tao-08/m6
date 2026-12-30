@@ -4,12 +4,13 @@
  *  値は instrument_amp.js が解いた電流そのもの（amp.probe の並び。1枚は span 秒）。それを 1/100 の速さで再生する。
  *  真空管: まん中のカソードから、両側の板へ電子が飛ぶ。電流が多いほど明るく、速い。下の枠は電流の波形で、
  *  底に付いて平らな所は電流が止まった所、上で平らな所は流れきった所（どちらも歪み）。
- *  JCM800 は実物の配置で、ほかは見やすく並べた図。
+ *  JCM800 と JCM2000 は実物の配置で、3D もある（選んだときだけ読み込む）。ほかは見やすく並べた図。
  *  外形は JJ のデータシートの寸法と写真（EL34 だけ Philips）に合わせた。小さい真空管は見やすいように、出力管より大きい縮尺で描く。
  *  1本に2つ入った真空管の組み合わせは回路図の番号どおり。使わない半分（別のチャンネルの分と、SVT の計算で省いた V1 のフォロワ）は光らせない
  * ===================================================================== */
 import { POINTS } from './instrument_amp.js';
-import { SIZE_2203, draw2203 } from './instrument_amp_2203.js';
+import { SIZE_DSL, SPACE_DSL, drawDsl, used } from './instrument_amp_dsl.js';
+import { SIZE_2203, SPACE_2203, draw2203 } from './instrument_amp_2203.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const svg = (tag, attrs = {}, ...children) => {
@@ -28,12 +29,15 @@ const SIZE = { small: [22, 49, 0], EL84: [22, 71, 0], EL34: [33, 98, 14], '6L6GC
 // pre = 小さい真空管 [名前, 使っている半分の数]。最後の2つの電流が、出力管の2つの側へ行く
 const LAYOUT = {
   fender: { pre: [['12AX7', 2], ['12AT7', 2]], out: ['6L6GC', 2] },
-  marshall: { real: true }, // 実物の配置（instrument_amp_2203.js）
+  marshall: { real: { size: SIZE_2203, draw: draw2203, space: SPACE_2203 } }, // 実物の配置
+  dsl: { real: { size: SIZE_DSL, draw: drawDsl, space: SPACE_DSL } },
   vox: { pre: [['12AX7', 1], ['12AX7', 2], ['12AX7', 2]], out: ['EL84', 2] },
   svt: { pre: [['12AX7', 1], ['12AX7', 2], ['12AX7', 2], ['12DW7', 2], ['12BH7', 2], ['12BH7', 2]], out: ['6550', 3], bass: true },
   bassman: { pre: [['12AY7', 1], ['12AX7', 2], ['12AX7', 2]], out: ['6L6GC', 1], bass: true },
   jc: { solid: true },
 };
+/** 3D で見られるアンプか */
+export const hasSolid = (kind) => !!LAYOUT[kind]?.real;
 const span = (kind) => (LAYOUT[kind].bass ? 0.034 : 0.017); // 低い E の1周期より長く
 
 export function createAmpView() {
@@ -41,7 +45,8 @@ export function createAmpView() {
   const box = document.createElement('div'); // 横に長い絵は、スマホでは横に動かして見る
   box.className = 'isim-ampbox'; box.append(root);
   const still = matchMedia('(prefers-reduced-motion: reduce)');
-  let kind = '', parts = [], shot = null, next = null, rest = null, tops = [], fresh = 0, frame = 0, head = 0, last = 0;
+  const made = {}; // 作った3D（アンプごとに1つ）
+  let mode = '', kind = '', deep = false, model = null, parts = [], shot = null, next = null, rest = null, tops = [], fresh = 0, frame = 0, head = 0, last = 0;
   const channels = () => shot.length / POINTS;
 
   /* ----- 部品 ----- */
@@ -88,11 +93,11 @@ export function createAmpView() {
     return [svg('rect', { x, y, width: w, height: h, rx: 2.5, fill: '#0c1411', stroke: '#33413a' }), line, dot];
   }
   /** 信号の線。ch の揺れに合わせて、粒が行ったり来たりする */
-  function wire(ch, d, side, { oneway = false, tube = true, color = '#b87a3d', width = 3.4 } = {}) {
+  function wire(ch, d, side, { oneway = false, tube = true, color = '#b87a3d', width = 3.4, when } = {}) {
     const flow = svg('path', { d, class: 'isim-circuit__flow', opacity: 0.15 });
     flow.style.stroke = HALVES[side];
     let phase = 0;
-    parts.push({ ch, tube, show(level, swing, dt) {
+    parts.push({ ch, tube, when, show(level, swing, dt) {
       const size = oneway ? level : Math.abs(swing);
       phase = oneway ? (phase - dt * 60 * level) % 14 : swing * 10;
       flow.setAttribute('opacity', (0.12 + 0.88 * Math.min(1, size * 1.6)).toFixed(3));
@@ -181,11 +186,13 @@ export function createAmpView() {
     head = still.matches ? 0.25 : head + dt / (span(kind) * SLOW);
     if (head >= 1) { head %= 1; if (next) show(next); }
     const at = Math.min(POINTS - 1, Math.floor(head * POINTS));
-    for (const { ch, tube, show: move } of parts) {
+    for (const { ch, tube, when, show: move } of parts) {
+      if (!used(when, mode)) { move(0, 0, 0); continue; }
       const v = shot[at * n + ch], level = scale(ch, v);
       move(tube ? Math.max(0, level) : Math.abs(level), tube ? Math.max(-1, Math.min(1, (v - rest[ch]) / (tops[ch] - rest[ch]))) : level, dt);
     }
-    const live = root.isConnected && !box.hasAttribute('hidden');
+    model?.draw();
+    const live = box.isConnected && !box.hasAttribute('hidden');
     if (live && now - fresh > 400 && next) show(next); // 音が止まったら、最後の1枚（音が無いとき）で止める
     else if (now - fresh > 400) { frame = 0; return; }
     frame = live ? requestAnimationFrame(step) : 0;
@@ -195,16 +202,42 @@ export function createAmpView() {
     const n = channels();
     for (const { ch, trace: line } of parts) line?.((i) => scale(ch, shot[i * n + ch]));
   }
+  /** 3D。波形は下にまとめて置く */
+  async function three(real) {
+    const own = kind;
+    root.classList.remove('is-wide'); root.replaceChildren();
+    try { made[own] ||= (await import('./instrument_amp_3d.js')).createInside(real.space); } catch { if (kind === own && deep) { kind = ''; self.draw(own); } return; } // 3D が使えない環境では平面
+    if (kind !== own || !deep) return;
+    model = made[own];
+    const nodes = [], wide = 440, unit = (wide - 8) / model.strip.reduce((n, [, list]) => n + (list.length > 1 ? 3 : 2), 0);
+    let x = 4;
+    for (const [name, list] of model.strip) {
+      const w = unit * (list.length > 1 ? 3 : 2) - 6, each = (w - 2 * (list.length - 1)) / list.length;
+      list.forEach(([ch, side], i) => nodes.push(...scope(x + 3 + i * (each + 2), 6, each, 30, ch, side, name === 'スピーカー')));
+      nodes.push(text(x + 3 + w / 2, 47, name)); x += w + 6;
+    }
+    parts.push(...model.parts);
+    root.setAttribute('viewBox', `0 0 ${wide} 54`);
+    root.replaceChildren(svg('rect', { width: wide, height: 54, rx: 8, fill: '#1d2422' }), ...nodes);
+    box.replaceChildren(model.node, root);
+    model.draw();
+    if (shot) trace();
+  }
   function show(wave) { shot = wave; next = null; trace(); }
-  return {
+  const self = {
     node: box, span,
-    draw(to) {
-      if (to === kind) return;
-      kind = to; parts = []; shot = next = null; tops = []; head = 0;
+    /** solid = 3D で見せる。mode = チャンネル（使わない道は光らせない） */
+    draw(to, solidly = false, way = '') {
+      mode = way;
+      if (to === kind && solidly === deep) return;
+      kind = to; deep = solidly; model = null; parts = []; shot = next = null; tops = []; head = 0;
       cancelAnimationFrame(frame); frame = 0;
-      const { solid: chips, real } = LAYOUT[kind], [w, h] = real ? SIZE_2203 : [W, H];
+      const { solid: chips, real } = LAYOUT[kind];
+      box.replaceChildren(root);
+      if (deep && real) { three(real); return; }
+      const [w, h] = real ? real.size : [W, H];
       root.setAttribute('viewBox', `0 0 ${w} ${h}`); root.classList.toggle('is-wide', !!real);
-      if (chips) solid(); else if (real) root.replaceChildren(svg('rect', { width: w, height: h, rx: 12, fill: '#1d2422' }), ...draw2203({ svg, text, wire, bottle, cell, scope, speaker, SIZE })); else tubes(LAYOUT[kind]);
+      if (chips) solid(); else if (real) root.replaceChildren(svg('rect', { width: w, height: h, rx: 12, fill: '#1d2422' }), ...real.draw({ svg, text, wire, bottle, cell, scope, speaker, SIZE })); else tubes(LAYOUT[kind]);
     },
     /** アンプの計算から届いた波形 */
     take(data) {
@@ -223,4 +256,5 @@ export function createAmpView() {
       if (!frame) { last = fresh; frame = requestAnimationFrame(step); }
     },
   };
+  return self;
 }

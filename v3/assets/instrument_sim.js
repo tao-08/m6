@@ -162,12 +162,12 @@ function rebuildMesh() {
 /** 今の楽器の 3D モデル。種類ごとに直前の1本を残し、同じ組み合わせなら作り直さない（切り替えを軽くする） */
 function builtObject() {
   const making = Boolean(steps?.on);
-  const bareWood = making ? steps.wood() : undefined;
-  const key = JSON.stringify([{ ...currentCombo(), [`${instrument}Tone`]: 0 }, making, bareWood, seesInside()]); // 左利きは組み合わせに含まれる。音だけの項目では作り直さない
+  const { color: bareWood, grain: bareGrain } = making ? steps.wood() : {};
+  const key = JSON.stringify([{ ...currentCombo(), [`${instrument}Tone`]: 0 }, making, bareWood, bareGrain, seesInside()]); // 左利きは組み合わせに含まれる。音だけの項目では作り直さない
   const kept = built.get(instrument);
   if (kept?.key === key) return kept.obj;
   if (kept) Items.disposeItem(kept.obj);
-  const obj = buildInstrument(instrument, { ...parts, lefty: lefty[instrument], real: true, screws: true, making: making || seesInside(), flow: seesInside(), bareWood }, 3);
+  const obj = buildInstrument(instrument, { ...parts, lefty: lefty[instrument], real: true, screws: true, making: making || seesInside(), flow: seesInside(), bareWood, bareGrain }, 3);
   realLook.dress(obj);
   const glow = seesInside() ? xray(obj, instrument, parts) : null;
   if (!making && !glow && instrument !== 'kb') takeOff(obj, instrument, parts);

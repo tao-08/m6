@@ -10,6 +10,7 @@
  *  印は、胴の手前にふたが見えている所にしか付かないので、裏から見たときに透けることはない。ネックの穴は 5 のあとに同じことをする。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
+import { innerWood } from './instrument_inner.js';
 
 /* ----- 付けない部品 ----- */
 // Off は、付けない部品を2進数の1桁ずつにまとめたもの。桁の順は OFF。足すときは末尾へ。Guard は、ピックガードを外して穴を見せる印
@@ -44,8 +45,12 @@ const clear = new THREE.ShaderMaterial({
   vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: 'void main() { gl_FragColor = vec4(0.0); gl_FragDepth = 1.0; }',
 });
-const bare = new THREE.MeshStandardMaterial({ ...marked, vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, stencilFunc: THREE.EqualStencilFunc });
-const wood = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
+/** 掘った面の木。木目の種類ごとに1つ。bare = 穴の中、wood = ネックの差し込み口 */
+const woods = {};
+const woodsOf = (kind = 0) => (woods[kind] ??= {
+  bare: innerWood(new THREE.MeshStandardMaterial({ ...marked, vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, stencilFunc: THREE.EqualStencilFunc }), kind),
+  wood: innerWood(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), kind),
+});
 const punch = new THREE.MeshBasicMaterial({ stencilWrite: true, stencilRef: 2, colorWrite: false, depthWrite: false, side: THREE.DoubleSide, stencilZPass: THREE.ReplaceStencilOp });
 /** 抜けた穴の先。背景を透かす */
 const see = new THREE.MeshBasicMaterial({ ...marked, color: 0, transparent: true, opacity: 0, blending: THREE.NoBlending, side: THREE.DoubleSide, stencilFunc: THREE.EqualStencilFunc });
@@ -134,6 +139,7 @@ export function stage(obj, { show, cavity, flying = [], bench = false, load = nu
   source.visible = false;
   const group = new THREE.Group();
   group.name = 'making';
+  const { bare, wood } = woodsOf(source.userData.solid);
   group.scale.copy(source.scale);
   group.position.copy(source.position);
   if (cavity.includes('hollow')) cavity = cavity.filter((name) => !source.userData.inside?.[name]?.through); // 表の板を外して見せる間は、板に抜いた穴は要らない
