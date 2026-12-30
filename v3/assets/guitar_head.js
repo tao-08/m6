@@ -181,6 +181,7 @@ export function curveHead(b, c, { top, front, width, face, color, edgeColor, pai
   };
   const tuned = real && c.tuner; // 実物の形の糸巻き
   const byString = tuned ? stringOrder(c.pegs.map(([x, y]) => at(x, y)), c.oneSide, c.sides) : []; // 低い弦から順の糸巻き
+  b.part('peg');
   if (tuned) drawTuners(b, c.tuner, {
     pegs: c.pegs.map(([x, y]) => at(x, y)), outline: headShape.getPoints(14).map((v) => [v.x, v.y * sy + top]), oneSide: c.oneSide, sides: c.sides, k,
     back: thin ? front + HEAD_FACE - HEAD_THICK : front - 0.016, face: surfaceAt, string: front + 0.008, gauge: bass ? 1.9 : 0.7, metal, detail, coil: (x, y) => skinOf(byString.findIndex((q) => q[0] === x && q[1] === y)).hex,
@@ -198,6 +199,7 @@ export function curveHead(b, c, { top, front, width, face, color, edgeColor, pai
       stem(x, y);
     }
   }
+  b.part('neck');
   if (c.cover) b.add(new THREE.ShapeGeometry(curveShape(c.cover, k * 1000), 10).translate(0, top, front + 0.0045), '#c3c7c6');
   const cover = real || !c.plate ? c.rod : null; // 両方あるときは、リアルだけ実物の形のカバーにする
   if (c.plate && !cover) { // ナットの上の小さな板。白い細い縁
@@ -221,6 +223,7 @@ export function curveHead(b, c, { top, front, width, face, color, edgeColor, pai
   }
   if (cover) rodCover(b, cover, { k, at, face: surfaceAt, metal, detail });
   for (const badge of c.badges || []) if (!badge.logo || HEAD_LOGOS) b.add(strokes(badge.lines.map((line) => line.map(([x, y]) => at(x, y))), badge.width * k, (y) => surfaceAt(y) + 0.0007), badge.color || '#f4f2ee', { finish: 'plastic' });
+  b.part('peg');
   if (tuned) { /* 軸は糸巻きと一緒に描いた */ } else if (c.bushing) for (const [x, y] of c.pegs) {
     const round = detail > 1 ? 20 : 8;
     const post = (r1, r2, from, to) => b.add(cylinder(r2 * k, r1 * k, to - from, V(), round).rotateX(PI / 2).translate(...at(x, y), front + (from + to) / 2), metal);
@@ -229,6 +232,7 @@ export function curveHead(b, c, { top, front, width, face, color, edgeColor, pai
   } else if (thin) for (const [x, y] of c.pegs) { // 弦を巻く軸
     b.add(rod(V(...at(x, y), front), V(...at(x, y), front + 0.012), 0.0032, 8), metal);
   } else for (const [x, y] of c.pegs) b.add(circle(0.0045, ...at(x, y), front + 0.005, 8), metal);
+  b.part('neck');
   const [x, y, w, h] = c.nut;
   if (slots) {
     slottedNut(b, { top, front, width, deep: h * k, color: c.nutColor || '#f4efe2', ...slots });
@@ -470,6 +474,7 @@ export function headClamp(b, { top, front, width, unit, board, wood, finish, xs,
   const loop = new THREE.Shape([[-25, 37], [25, 37], [25, 47.5], [23.5, 49.5], [-23.5, 49.5], [-25, 47.5]].map(([x, y]) => new THREE.Vector2(x * u, at(y))));
   loop.holes.push(new THREE.Path([[-21.5, 39], [21.5, 39], [21.5, 46], [-21.5, 46]].map(([x, y]) => new THREE.Vector2(x * u, at(y)))));
   t.add(new THREE.ExtrudeGeometry(loop, { depth: 0.011, bevelEnabled: true, bevelSize: 0.0006, bevelThickness: 0.0006, bevelOffset: -0.0006, bevelSegments: 2 }).translate(0, 0, f + 0.0035));
+  b.part('string');
   xs.forEach((x, i) => {
     const r = (gauges?.[i] ?? 0.0017) / 2;
     b.add(rod(V(x, top, f + high + r), V(x, at(24), f + 0.0163 + r), r, 6, true), skinOf(i).hex, { finish: skinOf(i).finish });

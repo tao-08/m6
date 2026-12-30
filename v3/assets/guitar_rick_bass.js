@@ -66,7 +66,9 @@ export function rickBassBridge(b, c, p, { f, metal, xs, top, detail }) {
   const old = c.rickBass === 'horseshoe';
   const tools = toolsOf(b, c, f, metal, detail);
   const { u, t, slab, profile, plate } = tools;
+  const before = b.part('pickup');
   (old ? horseshoe : pickupTray)(b, tools, { f, metal, p, detail });
+  b.part(before);
   const row = xs.map((x) => x / u);
   const step = row[1] - row[0];
 

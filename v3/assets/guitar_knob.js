@@ -3,8 +3,8 @@ import * as THREE from './toon/vendor/three.module.js';
 import { darker, PI, box, V } from './face_shapes.js';
 import { circle } from './guitar_geometry.js';
 import { METAL } from './guitar_paint.js';
-import { MM } from './guitar_rules.js';
-import { DIGITS, strokes, lettering } from './guitar_knob_print.js';
+import { MM, LENS, CUT, LENS_BOX } from './guitar_rules.js';
+import { strokes, lettering } from './guitar_knob_print.js';
 
 /** リアルのつまみ。断面 [半径の倍率, 高さ] を回して作る。z = 底の高さ */
 const KNOBS = {
@@ -24,12 +24,13 @@ const KNURLS = {
   barrel: { r: 9.5, tall: 17, band: [0.03, 0.86], dome: 0, cells: [64, 11] }, // テレキャスター
   drum: { r: 10, tall: 16, band: [0.05, 0.86], dome: 0, cells: [88, 10] }, // レブスター。細かい刻みと、みがいた平らな上の面
   ray: { r: 9, tall: 17, band: [0.2, 0.8], dome: 0.8, cells: [40, 6] }, // スティングレイ。上下に刻みの無い帯
+  abalone: { r: 9.5, tall: 16, band: [0.03, 0.8], dome: 0.6, cells: [72, 10], shell: 7.9 }, // 上に貝をはめたもの。shell = 貝の半径
   domeBass: { r: 8.4, tall: 15, band: [0.03, 0.72], dome: 2.6, cells: [48, 6] }, // 面の数の残りが少ない TRBX 用
   domeLight: { r: 9, tall: 16, band: [0.03, 0.72], dome: 2.8, cells: [36, 5], sides: 18 }, // 同じく、パシフィカ用
 };
 export function knurledKnob(b, { kind, x, y, z, color, detail }) {
   const fine = detail > 2;
-  const { r: wide, tall: height, band, dome, cells: [around, rows], sides = around > 60 ? 48 : 24 } = KNURLS[kind];
+  const { r: wide, tall: height, band, dome, cells: [around, rows], sides = around > 60 ? 48 : 24, shell } = KNURLS[kind];
   const [r, tall] = [wide * MM, height * MM];
   const [low, high] = [tall * band[0], tall * band[1]];
   const add = (g, hex = color) => b.add(g.rotateX(PI / 2).translate(x, y, z), hex, { finish: 'metal' });
@@ -42,6 +43,10 @@ export function knurledKnob(b, { kind, x, y, z, color, detail }) {
   } else {
     lathe([[r - deep, high - deep], [r, high], [r, tall - 0.5 * MM], [r - 0.15 * MM, tall - 0.15 * MM], [r - 0.5 * MM, tall]]);
     lathe([[r - 0.5 * MM, tall], [0, tall]]);
+  }
+  if (shell) { // 縁より少し盛り上がった貝
+    const R = shell * MM;
+    b.add(new THREE.LatheGeometry([[R, tall - 0.7 * MM], [R * 0.96, tall + 0.1 * MM], [R * 0.7, tall + 0.65 * MM], [R * 0.35, tall + 0.9 * MM], [0, tall + 0.98 * MM]].map(([w, h]) => new THREE.Vector2(w, h)), fine ? 32 : 14).rotateX(PI / 2).translate(x, y, z), '#8f9a86', { finish: 'guard:abalone' });
   }
   if (!fine) { lathe([[r - deep, low + deep], [r - deep, high - deep]]); return; } // 小さく見せるときは刻みを省く
   // 山と谷を互い違いに並べると、ひし形の刻みになる
@@ -204,6 +209,50 @@ export function flutedKnob(b, { k = 1, disc, text, hex = '#0c0c0e', skirt = 12.6
   // 横のネジの穴
   put(new THREE.CircleGeometry(1.5 * k * MM, 12).rotateX(PI / 2).translate(0, -8.75 * k * MM, top * 0.5 * MM), '#3a3a3e', 'metal');
 }
+/** 指す向きへ伸びたひれのある、アンプの形のつまみ（チキンヘッド）。長さは写真の比率（台の直径 19.5mm、ひれ 31mm） */
+export function chickenKnob(b, { hex, ...at }) {
+  const put = placer(b, at);
+  const finish = 'knob';
+  put(lathed([[9.8, 0], [9.8, 1.4], [9.5, 4], [8.6, 7.6], [7.2, 9.8], [6.6, 10.4]], 30), hex, finish);
+  put(lathed([[6.6, 10.4], [0, 10.6]], 30), hex, finish);
+  // ひれ。[先への長さ, 高さ] の輪郭を、上から見て先細りの板にする。+y が指す向き
+  const ridge = new THREE.CatmullRomCurve3([[-11, 15.4], [-7, 16.4], [0, 15.2], [7, 12.4], [13, 8.2], [17.4, 3]].map(([v, h]) => V(v, h, 0)), false, 'centripetal').getPoints(18).map(({ x, y }) => [x, y]);
+  const line = [[-11.8, 0], [-11.8, 14.2], ...ridge, [18.6, 0]];
+  const half = (v) => (v < 0 ? 3.2 : 3.2 - 2.4 * (v / 18.6) ** 0.9); // 厚みの半分
+  const list = [];
+  const tri = (...points) => { for (const [u, v, w] of points) list.push(u * MM, v * MM, w * MM); };
+  const top = (v) => half(v) * 0.72; // 上へ少し細くなる
+  for (let i = 0; i < line.length - 1; i++) {
+    const [[v0, h0], [v1, h1]] = [line[i], line[i + 1]];
+    for (const s of [1, -1]) {
+      const [p, q, t, u] = [[s * half(v0), v0, 0], [s * half(v1), v1, 0], [s * (h1 ? top(v1) : half(v1)), v1, h1], [s * (h0 ? top(v0) : half(v0)), v0, h0]];
+      if (s > 0) tri(p, q, t, p, t, u); else tri(p, t, q, p, u, t);
+    }
+    const [l0, l1] = [h0 ? top(v0) : half(v0), h1 ? top(v1) : half(v1)];
+    tri([-l0, v0, h0], [l0, v0, h0], [l1, v1, h1], [-l0, v0, h0], [l1, v1, h1], [-l1, v1, h1]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
+  g.computeVertexNormals();
+  put(g, hex, finish);
+  const pale = new THREE.Color(hex).convertLinearToSRGB();
+  const mark = pale.r + pale.g + pale.b > 1.6 ? '#1c1b1f' : '#f4f2ee';
+  const slope = ridge.filter(([v]) => v > 7.5).map(([v, h]) => [v + 0.05, h + 0.12]);
+  for (let i = 0; i < slope.length - 1; i++) { // 先の白い線
+    const [[v0, h0], [v1, h1]] = [slope[i], slope[i + 1]];
+    const m = new THREE.BufferGeometry();
+    m.setAttribute('position', new THREE.Float32BufferAttribute([[-0.45, v0, h0], [0.45, v0, h0], [0.45, v1, h1], [-0.45, v0, h0], [0.45, v1, h1], [-0.45, v1, h1]].flat().map((v) => v * MM), 3));
+    m.computeVertexNormals();
+    put(m, mark, 'plastic');
+  }
+}
+/** 上の丸い木のつまみ。縁の近くに白い点 */
+export function woodKnob(b, { hex, ...at }) {
+  const put = placer(b, at);
+  put(lathed([[9.3, 0], [9.5, 0.4], [9.5, 11.6], [9.2, 13.4], [8.3, 14.9], [6.8, 15.7], [4, 16.1], [0, 16.2]], 40), hex, 'panel');
+  put(new THREE.CircleGeometry(0.8 * MM, 12).translate(0, 6.2 * MM, 15.98 * MM), '#f4f2ee', 'plastic');
+  put(new THREE.CircleGeometry(1.6 * MM, 14).rotateX(PI / 2).translate(0, -9.53 * MM, 6 * MM), '#0b0706', 'plastic'); // 留めるネジの穴
+}
 /** 黒い金属の筒に、光る細い縁（ヤマハ BB） */
 export function rimmedKnob(b, { metal, hex = '#63666d', ...at }) {
   const put = placer(b, at);
@@ -251,65 +300,26 @@ export function shapedKnob(b, kind, { x, y, z, r, metal, detail, hex, cap, line 
   b.add(circle(r * 0.52, x, y, z + 0.0158, 24), cap || hex, cap === METAL ? { finish: 'metal' } : undefined);
   if (line) b.add(box(r * 0.1, r * 0.42, 0.0006, V(0, r * 0.68, 0)).translate(x, y, z + 0.0158), line);
 }
-/** 透明のノブの数字。false で出さない */
-const KNOB_NUMBERS = true;
 /**
- * 上が透明のスピードノブ（円柱形）。真っ黒な円錐台に、映り込みだけを足す透明の殻をかぶせる。
- * 質感 'knobCore' と 'knobGlass' は instrument_real.js。寸法は裾の外の半径 R に対する [半径, 高さ]
+ * 透明の樹脂のスピードノブ（PRS）。形は外側の円すい台だけで、中の塗装面・数字・屈折は材質 'lens:色'（instrument_knob.js）が描く。
+ * 色にはノブの中での位置（0〜1）、法線には数字の向き（z は左利きの印）を入れて渡す
  */
-export function clearKnob(b, { x, y, z, r, lefty }) {
-  const R = r * 1.14;
-  /** 断面を1区間ずつ回す。周りはなめらかに、断面の角は折れ目を残す */
-  const lathe = (profile, color, finish, tint) => {
-    for (let i = 1; i < profile.length; i++) {
-      const g = new THREE.LatheGeometry([profile[i - 1], profile[i]].map(([w, h]) => new THREE.Vector2(w * R, h * R)), 32);
-      b.add(g.rotateX(PI / 2).translate(x, y, z), color, { finish, tint: tint && ((at) => glint(at, tint(Math.hypot(at.x - x, at.y - y) / R, (at.z - z) / R))) });
-    }
-  };
-  /** 殻の色。黒は映り込みだけが出る。角の所だけ少し明るくする */
-  const glow = (v) => new THREE.Color().setRGB(v, v, v);
-  /** 照明の側（左上）を向くほど強く光る。反対側にも弱い照り返し */
-  const glint = (at, v) => {
-    const side = Math.cos(Math.atan2(at.y - y, at.x - x) - PI * 0.7);
-    const streak = Math.max(0, Math.sin(Math.atan2(at.y - y, at.x - x) * 5 + 1)) ** 8; // 縦の細い照り
-    return glow(v * (0.8 + 6 * Math.max(0, side) ** 6 + 3 * Math.max(0, -side) ** 8) + ((at.z - z) / R > 0.3 ? 0.09 * streak : 0));
-  };
-  const SHELL = [[1, 0, 0.04], [1, 0.04, 0.09], [0.975, 0.07, 0], [0.87, 0.32, 0], [0.85, 0.35, 0.07], [0.82, 0.92, 0.01], [0.8, 0.96, 0.09], [0.76, 1, 0.04], [0.64, 1, 0]];
-  lathe([[0.97, 0.015], [0.845, 0.32], [0.74, 0.33]], '#050506', 'knobCore'); // 黒い裾
-  lathe([[0.74, 0.33], [0, 0.33]], '#050506', 'knobCore'); // 底。胴ごしにボディーの色が透けないように塞ぐ
-  lathe([[0.5, 0.9], [0, 0.9]], '#050506', 'knobCore'); // 透明の下の黒い円板
-  if (KNOB_NUMBERS) {
-    const position = [];
-    const [wide, tall, thick] = [0.075, 0.068, 0.024];
-    for (let n = 0; n <= 10; n++) {
-      const a = -PI / 2 + (n - 5) * (PI / 6); // 30度おき。5 が手前
-      const text = String(n);
-      [...text].forEach((ch, i) => {
-        const left = (i - (text.length - 1) / 2) * wide * 1.7 - wide / 2;
-        for (const path of DIGITS[Number(ch)]) {
-          for (let k = 1; k < path.length; k++) {
-            const [[u0, v0], [u1, v1]] = [path[k - 1], path[k]].map(([px, py]) => [left + px * wide, py * tall]);
-            const half = thick / 2 / Math.hypot(u1 - u0, v1 - v0);
-            const [du, dv] = [(u1 - u0) * half, (v1 - v0) * half]; // 線の向きに太さの半分。両端を伸ばして継ぎ目を埋める
-            const corners = [[u0 - du + dv, v0 - dv - du], [u1 + du + dv, v1 + dv - du], [u1 + du - dv, v1 + dv + du], [u0 - du - dv, v0 - dv + du]];
-            for (const [u, v] of [0, 1, 2, 0, 2, 3].map((n) => corners[n])) {
-              const h = 0.085 + v * 0.92; // 黒い裾の斜面に沿わせて、少し浮かせる
-              const out = 0.97 - 0.41 * (h - 0.015) + 0.008 + u * u; // 丸い裾に沿わせる
-              position.push(x + (Math.cos(a) * out - Math.sin(a) * u) * R, y + (Math.sin(a) * out + Math.cos(a) * u) * R, z + h * R);
-            }
-          }
-        }
-      });
-    }
-    const digits = new THREE.BufferGeometry();
-    digits.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-    if (lefty) digits.translate(-x, 0, 0).scale(-1, 1, 1).translate(x, 0, 0); // 楽器ごと裏返して描かれるので、先に裏返しておく
-    digits.computeVertexNormals();
-    b.add(digits, '#f4f2ee', { finish: 'plastic' });
-  }
-  // 透明の胴は、うっすら白く濁らせる。ないと向こうの色だけになり、何も無く見える
-  lathe([[0.845, 0.35], [0.815, 0.92], [0.76, 0.985], [0.64, 0.99]], '#e4eaee', 'knobFrost');
-  lathe([[0.64, 0.995], [0.61, 0.975], [0.56, 0.955]], '#f4f8fa', 'knobFrost'); // 上の輪
-  lathe(SHELL.map(([w, h]) => [w, h]), '#000000', 'knobGlass', (w, h) => SHELL.reduce((best, [a, c, v]) => (Math.hypot(a - w, c - h) < best[0] ? [Math.hypot(a - w, c - h), v] : best), [0.06, 0])[1]);
-  lathe([[0.64, 1], [0.61, 0.985], [0.5, 0.965], [0.24, 0.95]], '#000000', 'knobGlass', (w) => (w > 0.55 && w < 0.63 ? 0.07 : w > 0.45 && w < 0.55 ? 0.035 : 0)); // 上の丸い輪とくぼみ
+export function clearKnob(b, { x, y, z, paint, turn = 0, lefty }) {
+  const { base, top, tall, soft } = LENS;
+  const line = [[base, 0], [top, tall - soft], [top - soft * 0.3, tall - soft * 0.3], [top - soft, tall], [0, tall]];
+  const g = lathed(line, 64);
+  addLens(b, g, { x, y, z, turn, lefty, finish: `lens:${paint}` });
+}
+function addLens(b, g, { x, y, z, turn, lefty, finish }) {
+  const { position, normal } = g.attributes;
+  const spots = Array.from({ length: position.count }, (_, i) => new THREE.Color().setRGB(...[0, 1, 2].map((k) => position.getComponent(i, k) / MM / LENS_BOX + (k < 2 ? 0.5 : 0))));
+  for (let i = 0; i < normal.count; i++) normal.setXYZ(i, Math.cos(PI / 2 + turn), Math.sin(PI / 2 + turn), lefty ? 0.5 : 0);
+  b.add(g.translate(x, y, z), '#050506', { finish, vertex: (i) => spots[i] });
+}
+/** 角ばった透明のノブ（12面）。under = ノブの下の色 #rrggbb。透き通っているので、胴やピックガードの色が見える。描き方は instrument_cut.js */
+export function cutKnob(b, { x, y, z, turn = 0, lefty, under = '#8c8a86' }) {
+  const { base, waist, top, bend, tall, soft } = CUT;
+  const line = [[base, 0], [waist, bend], [top, tall - soft], [top - soft, tall], [0, tall]].map(([r, h]) => new THREE.Vector2(r * MM, h * MM));
+  const g = new THREE.LatheGeometry(line, 12).rotateX(PI / 2).rotateZ(turn + PI / 12); // 数字の向きに面の中央を合わせる
+  addLens(b, g, { x, y, z, turn, lefty, finish: `lens:cut${under}` });
 }

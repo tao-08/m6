@@ -2,6 +2,11 @@
 
 export const THICKNESS = 0.052; // 胴の厚み（面取りを含む）
 export const MM = 1 / 920; // 実物の 1mm
+/** 透明のスピードノブの外形（mm）。base・top = 底と上の半径、tall = 高さ、soft = 上の縁の丸み。中の構造は instrument_knob.js */
+export const LENS = { base: 12.9, top: 12.1, tall: 12.3, soft: 0.3 };
+/** 角ばった透明のノブの外形（mm）。12面で、半径は角まで。base・waist・top = 底・折れ目・上の半径、bend = 折れ目の高さ。3枚の写真の角の位置から、底の半径を 12.9mm と置いて求めた */
+export const CUT = { base: 12.9, waist: 11.5, top: 10.8, bend: 5.7, tall: 12.95, soft: 0.35 };
+export const LENS_BOX = 26; // ノブの中での位置を 0〜1 にする幅（mm）
 /*
  * 弦の色と質感。巻き目は instrument_real.js の string（ベース）と string:fine（ギター）が描く。プレーン弦は巻き目がないので、金具と同じ質感にする
  * エレキは6〜4弦、アコースティックは6〜3弦が巻き弦（EXL110 の表記と、D-28 の写真）

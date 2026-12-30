@@ -3,7 +3,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import { FaceParts, V, PI, box, cylinder, darker, lerp, rod, sphere } from './face_shapes.js';
 import { finer, smooth } from './guitar_geometry.js';
 import { DARK } from './guitar_paint.js';
-import { BRASS, bridgeTools, domeScrew, slotScrew } from './guitar_screws.js';
+import { BRASS, bridgeTools, domeScrew, slotScrew, fastener } from './guitar_screws.js';
 
 export const TAIL = { TRAPEZE: 12, THROUGH: 13, SHORT_VIBROLA: 14, V_PLATE: 15, FINE: 16, LES_TREM: 17, SIDEWAYS: 18, FREQUENSATOR: 19, RICK_R: 20 };
 
@@ -62,14 +62,14 @@ function tailKit(b, { bridge, low, front, metal, detail, m, on }) {
     tube: (r, points, hex = metal, steps = 16) => t.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.2), fine ? steps : 6, r * m, fine ? 10 : 6, false), hex),
     barAcross: (r, long, d, h, hex, x = 0, seg = 16) => t.barX(r * m, long * m, x * m, Y(d), Z(h, d), hex, fine ? seg : 8),
     post: (r, x, d, h0, h1, hex, seg = 18) => t.stud(r * m, x * m, Y(d), Z(h0, d), Z(h1, d), hex, fine ? seg : 8),
-    head: (r, x, d, h, turn = 0.5) => domeScrew(b, x * m, Y(d), Z(h, d), r * m, metal, turn, detail),
+    head: (r, x, d, h, holds = true) => domeScrew(b, x * m, Y(d), Z(h, d), r * m, metal, 0.5, detail, holds),
     ball: (x, d, h) => t.add(cylinder(2 * m, 2 * m, 3.6 * m, V(x * m, Y(d), Z(h, d)), 10), BRASS),
     /** 胴の端で折れて側面へ下り、3本のネジで留まる板。from = 表で板が始まる所、wide = 幅 */
     footing(wide, from, high = 1.5) {
       const end = kit.end;
       kit.folded([[from, high], [end - 1, high], [end + 0.9, high - 1], [end + 1.4, high - 3], [end + 1.4, -30]], 1.6, -wide / 2, wide / 2);
       const face = low - 2.2 * m;
-      for (const [x, h] of [[-wide * 0.32, -9], [wide * 0.32, -9], [wide * 0.32, -24], [-wide * 0.32, -24]]) t.add(sphere(V(x * m, face, front + h * m), 2.6 * m, 1 * m, 2.6 * m, fine ? 10 : 6, 6));
+      for (const [x, h] of [[-wide * 0.32, -9], [wide * 0.32, -9], [wide * 0.32, -24], [-wide * 0.32, -24]]) t.add(sphere(V(x * m, face, front + h * m), 2.6 * m, 1 * m, 2.6 * m, fine ? 10 : 6, 6), fastener(b, metal));
     },
   };
   return kit;
@@ -243,7 +243,7 @@ function shortVibrola(k, xs, at, { arm: px = 57 }) { // arm = アームの軸の
   const roof = [[-46, near + 9], [-46, near + 1, -38, near], [-14, near - 2, 14, near - 2, 38, near], [46, near + 1, 46, near + 9], [47, near + 50], [47, near + 57, 41.5, near + 57], [36, near + 57, 36, near + 50], [36.5, near + 16], [-36.5, near + 16], [-36, near + 50], [-36, near + 57, -41.5, near + 57], [-47, near + 57, -47, near + 50]];
   k.sheet(roof, 2.4, (d) => 12 - 11 * smooth((d - near - 22) / 20), undefined, [], 0.7);
   k.folded([[near + 0.6, 1], [near + 0.6, 13]], 1.8, -38, 38);
-  k.head(2.8, 1, near + 7, 14.4);
+  k.head(2.8, 1, near + 7, 14.4, false);
   for (const s of [-1, 1]) k.head(3.2, s * 41.5, near + 50, 3.4);
   // 曲げた板バネ。奥で胴に付き、巻いた先に弦の玉が掛かる
   k.folded([[near + 17, 13.6], [near + 20, 15.4], [near + 26, 16.4], [near + 32, 15.4], [near + 36, 12.4], [near + 37.4, 8.4], [near + 36, 4.6], [near + 31, 2.4], [near + 8, 1.6]], 1.8, -34.5, 34.5);
@@ -256,7 +256,7 @@ function shortVibrola(k, xs, at, { arm: px = 57 }) { // arm = アームの軸の
   const arm = [[px - 7, pd + 22], [px - 8, pd + 29, px - 1, pd + 29], [px + 6, pd + 29, px + 6, pd + 22], [px + 7.5, pd - 40], [px + 13, pd - 90, px + 18, pd - 152], [px + 18.5, pd - 161, px + 11.5, pd - 161], [px + 4.5, pd - 161, px + 4.5, pd - 152], [px + 2, pd - 90, px - 4.5, pd - 40]];
   const round = (x, d, r) => [[x + r, d], [x + r, d + r, x, d + r], [x - r, d + r, x - r, d], [x - r, d - r, x, d - r], [x + r, d - r, x + r, d]];
   k.sheet(arm, 2.2, (d) => 24 + 15 * smooth((pd - 14 - d) / 90) + 3 * smooth((pd - 128 - d) / 30), undefined, k.fine ? [round(px - 0.5, pd - 19, 2.4), round(px - 0.7, pd + 21, 2.4)] : [], 0.7);
-  k.head(4.4, px, pd, 26.2);
+  k.head(4.4, px, pd, 26.2, false);
   return xs.map(() => [[near + 1, 10.5], [near + 17, 12]]);
 }
 
