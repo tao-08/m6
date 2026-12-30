@@ -587,6 +587,9 @@ function powerAmp(rate, { tube, pairs, b, screen, bias, cathode, sag, raa, speak
  *   Jensen C12N・P10R https://www.jensentone.com/frequency-response-chart/16/0 ・ /36/0
  *   Celestion G12-65 https://www.toutlehautparleur.com/media/catalog/product/datasheet/celestion/Guitar_Speaker_Catalogue.pdf （11ページ）・ Blue https://www.parts-express.com/pedocs/specs/294-2208--g12-blue-spec-sheet.pdf
  *   Eminence Legend B810 https://www.toutlehautparleur.com/media/catalog/product/datasheet/eminence/LEGEND_B810-32.pdf
+ *   Roland JC-120 の純正はメーカーの公表値が無いので、実機3台の測定に合わせて、箱の計算の分を引いた。250Hz から上は、無響室・正面 1m の測定（香川高専、日本音響学会関西支部 2023）と、
+ *   イコライザーを通らない RETURN から鳴らした測定（ameblo）の平均。下は、RETURN の測定2つの平均。無響室の測定はつまみの分を引いていない（RETURN の測定と 100Hz〜8kHz でほぼ重なる）
+ *   https://kitalab.net/pdf/2023_ASJkansai_kitamura_poster.pdf ・ https://tomachikeita.hatenablog.com/entry/2024/09/25/140335 ・ https://ameblo.jp/pt8/entry-10372467649.html
  */
 const CONES = {
   c12n: [['shelf', 900, 0.7, -2.9], ['low', 5057, 0.98], ['low', 6288, 1.93], ['peak', 391, 1.5, -4.3], ['peak', 1187, 4.8, 6.1], ['peak', 3565, 2.1, 7.9], ['peak', 2157, 2.4, 10]],
@@ -594,6 +597,7 @@ const CONES = {
   blue: [['shelf', 1263, 0.7, -13.3], ['low', 6160, 0.73], ['low', 8624, 0.57], ['peak', 156, 1.6, 3.2], ['peak', 628, 0.6, 6.7], ['peak', 1373, 3.8, -8.1], ['peak', 3410, 0.8, 10]],
   p10r: [['shelf', 1160, 0.7, -9], ['low', 6725, 0.72], ['low', 9415, 0.6], ['peak', 1805, 3.2, -11.5], ['peak', 405, 2, -5.2], ['peak', 3928, 1.4, 10], ['peak', 2009, 2.3, 9.5]],
   b810: [['shelf', 916, 0.7, -6.1], ['low', 5530, 0.64], ['low', 7411, 0.68], ['peak', 2571, 6, 7.8], ['peak', 4151, 1.4, 7.1], ['peak', 6000, 2.1, -10.3], ['peak', 5138, 2.8, 10]],
+  jc: [['shelf', 500, 0.7, 2], ['low', 5000, 1.11], ['peak', 458, 2.4, 10], ['peak', 709, 0.6, -5.6], ['peak', 3863, 3.3, 5.2], ['peak', 7256, 5.9, -9.7], ['peak', 218, 0.6, -9.4]],
 };
 /*
  * スピーカーと箱。fs = 箱に入れないときの共振（Hz）、vas = コーンのばねと同じ硬さの空気の量（L）、
@@ -601,7 +605,7 @@ const CONES = {
  * eddy = コイルの渦電流の抵抗。
  * ohm・re は並列にした全体の値。Twin = Jensen C12N、Bassman = P10R（どちらも公表のインピーダンスのグラフに合わせた）、JCM800 = Celestion G12-65（1979〜83年ごろの 1960 の箱に付いていた。公表は re と fs だけ）、
  * AC30 = Celestion Blue（公表は re と fs だけ）、SVT = Eminence Legend B810（8x10 の交換用。当時の CTS・Eminence の公表値は見つからない。インピーダンスのグラフにも合わせた）、
- * JC = 公表値が見つからないので C12N で代用。上に無い値は推定
+ * JC = 純正（実機の測定に合わせた。re・le・eddy は公表も測定も無いので C12N の値）。上に無い値は推定
  * 箱の大きさは販売店・メーカーの公表値。JC・Twin・Bassman の開放は実物写真（JC 5台、Twin 2台、Bassman 3台、AC30 3台）、JCM800（1960）と SVT の密閉は製品の説明で確かめた
  */
 const CAB = {
@@ -610,7 +614,7 @@ const CAB = {
   vox: { back: 'open', ohm: 8, lp: 25, re: 6.4, le: 0.84e-3, eddy: 50, res: 45, fs: 75, q: 6, vas: 45, radius: 0.13, size: [0.69, 0.515, 0.26], count: 2, cone: CONES.blue },
   bassman: { back: 'open', ohm: 2, lp: 30, re: 1.87, le: 0.14e-3, eddy: 4.1, res: 23.8, fs: 96, q: 22, vas: 27.4, radius: 0.105, size: [0.597, 0.568, 0.27], count: 4, cone: CONES.p10r },
   svt: { back: 'closed', ohm: 4, lp: 40, re: 3.44, le: 0.57e-3, eddy: 9.9, res: 66.9, fs: 52, q: 12.7, vas: 66.4, radius: 0.105, size: [0.66, 1.219, 0.406], count: 8, cone: CONES.b810 },
-  jc: { back: 'open', ohm: 8, lp: 100, re: 7.5, le: 0.96e-3, eddy: 22.8, res: 36.8, fs: 107, q: 6.2, vas: 22.6, radius: 0.13, size: [0.76, 0.56, 0.28], count: 2, cone: CONES.c12n },
+  jc: { back: 'open', ohm: 8, lp: 100, re: 7.5, le: 0.96e-3, eddy: 22.8, res: 50.4, fs: 75, q: 6.2, vas: 45, radius: 0.13, size: [0.76, 0.56, 0.28], count: 2, cone: CONES.jc },
 };
 /** 実物の箱の形 */
 export const backOf = (kind) => CAB[kind].back;
@@ -650,7 +654,7 @@ export const AMPS = {
     power: { tube: 'EL84', pairs: 2, b: 320, screen: 318, bias: -10, cathode: { r: 47, c: 250e-6 }, raa: 4000, flux: 0.7, sag: { r: 150, c: 100e-6 } },
     level: 0.352,
   },
-  jc: { name: 'JC-120', bass: false, solid: true, knobs: { gain: 0, bass: 0.5, mid: 0.5, treble: 0.55, master: 0.2 }, tone: { rt: 250e3, rb: 250e3, rm: 10e3, r4: 100e3, ct: 150e-12, cb: 82e-9, cm: 47e-9, src: 7.8e3, fender: true, rx: 1e3, volume: { r: 100e3, pot: 1e6, c: 470e-12, high: 500e3 } }, level: 0.041 },
+  jc: { name: 'JC-120', bass: false, solid: true, knobs: { gain: 0, bass: 0.5, mid: 0.5, treble: 0.55, master: 0.2 }, tone: { rt: 250e3, rb: 250e3, rm: 10e3, r4: 100e3, ct: 150e-12, cb: 82e-9, cm: 47e-9, src: 7.8e3, fender: true, rx: 1e3, volume: { r: 100e3, pot: 1e6, c: 470e-12, high: 500e3 } }, level: 0.072 },
   svt: {
     name: 'SVT', bass: true, knobs: { gain: 0.6, bass: 0.55, mid: 0.5, treble: 0.5, master: 0.5 },
     input: { rp: 220e3, rk: 3.3e3, ck: 0, cc: 0.1e-6 }, tone: { james: true }, toneAfter: 1,
