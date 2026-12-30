@@ -9,7 +9,7 @@ import { fretWrap, pickupFence } from './guitar_extras.js';
 import { floydSocket } from './guitar_floyd.js';
 import { bridgeKind, detailedBridge, strandTail } from './guitar_bridge.js';
 import { holeOutlines, archDome, PAINT_LIFT, holePocket } from './guitar_front.js';
-import { drawInside, bareShaft } from './guitar_inside.js';
+import { drawInside, bareShaft, roundRect } from './guitar_inside.js';
 import { cutPocket } from './guitar_pocket.js';
 import { edge, topFace, spans, toEdge, sprayDepth, smooth, withoutFront, punch, flatFace, underLine, band, bevelTrim, mirrorZ, circle, holeRim, finer, roundPlate, flat, smoothNormals, simplify, smoothExtrude, skirt } from './guitar_geometry.js';
 import { guardBracket, guardPoints, guardArt, raisedGuard, fingerRest, guardPlies, flatPlies, bevelPlies, pliesOf, GUARD_PLIES, GLUED_PLIES, plexiGuard } from './guitar_guard.js';
@@ -1656,6 +1656,7 @@ function stringed(p, bass, detail = 1) {
     }
   }
   let bolts = [];
+  let pickupHoles = []; // 板に開いている、ピックアップの穴
   const inside = p.making && p.real && detail > 2 ? makeInside() : null;
   /** 組み立てモードで見せる、胴の中の穴と電装 */
   function makeInside() {
@@ -1663,6 +1664,7 @@ function stringed(p, bass, detail = 1) {
     const listed = moats.filter((v) => v.w > 0.025);
     const pickupAt = [...puList.map(([, y, x = 0, w, h, turn = 0]) => ({ x, y, w: w || 0.09, h: h || 0.035, turn })), ...puNew.map((v) => ({ x: v.x || 0, y: v.y, w: 0.09, h: 0.035 }))];
     const rest = pickupAt.filter((v) => !listed.some((q) => Math.hypot(q.x - v.x, q.y - v.y) < 0.012)); // 溝を描かない種類
+    pickupHoles = [...listed, ...rest.map((v) => ({ ...v, r: 0.004 }))].map((v) => roundRect(v.x, v.y, v.w - 1.4 * MM, v.h - 1.4 * MM, Math.max(0.001, v.r - 0.7 * MM), v.turn || 0));
     const heel = heelHalf ? heelOf(poly, pre, heelHalf, body.curves) : null;
     bolts = boltSpots({ pre, shapeIndex: p[`${pre}Shape`], poly, neckHalf: heelHalf ?? (real ? real.neck[1] * unit : width) / 2, body });
     const place = well ? { ring: well.seat, at: V(...centreOfRing(well.hole), surf(...centreOfRing(well.hole)) - 0.012), way: V(0, 0, 1) }
@@ -1743,9 +1745,13 @@ function stringed(p, bass, detail = 1) {
     const on = (list, v) => list.some((ring) => underLine(ring, v.x, v.y));
     if (controls.length && controls.every((v) => on(rings, v))) {
       const size = bass ? scale : 1;
+      const round = (v, r) => roundRect(v.x, v.y, r * 2 * MM, r * 2 * MM, r * MM, 0, 6);
+      const socket = !(side || plated || well) && jack && { x: jack[0], y: jack[1] };
+      const bored = [...controls.filter((v) => BORES[v.kind]).map((v) => round(v, BORES[v.kind])), ...(socket && on(rings, socket) ? [round(socket, 4.7)] : [])];
       const guarded = guardArea.length > 2 && controls.every((v) => on([guardArea], v));
+      const sized = (list) => list.map((ring) => ring.map(([x, y]) => [x * size, y * size]));
       carry = {
-        rings: rings.map((ring) => ring.map(([x, y]) => [x * size, y * size])),
+        rings: sized(rings), holes: sized([...pickupHoles, ...bored]),
         pickups: guardArea.length > 2 && (PICKUPS_ON_GUARD[pre].includes(p[`${pre}Shape`]) || pre === 'gt' && p.gtShape === 1 && guarded), // テレキャスターは、つまみも同じ板に付く型だけ
       };
     }
@@ -1758,6 +1764,9 @@ export const hasScrews = (p, bass = false) => screwsOf(p, bass).length > 0 || (!
   [p.gtPuF, p.gtPuC, p.gtPuR].some((v) => v > 1) || (GUITARS[p.gtShape].curves?.pickups || []).some((r) => ['ring', 'ringd', 'bare'].includes(r[5]))));
 /** ヘッドの無い形か */
 export const isHeadless = (shape) => FaceParts.HEADLESS_GT.includes(shape);
+/** 板に開いている、部品を通す丸い穴の半径（mm）。ここに無い、レバーと横に動かす切り替えの細長い穴は、板の絵にある */
+const BORES = { pot: 4.7, toggle: 6, mini: 3.2 };
+
 /** f字孔の絵がある形の番号（tests/face_model.test.mjs が FaceParts.F_HOLES と比べる）。pre = 'gt' | 'ba' */
 export const fHoleShapes = (pre) => (pre === 'ba' ? BASSES : GUITARS).flatMap((body, i) => (body.curves?.fHoles ? [i] : []));
 export const createGuitar = (p, detail) => stringed(p, false, detail);

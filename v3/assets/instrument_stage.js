@@ -34,7 +34,7 @@ export function takeOff(obj, pre, p) {
   stage(obj, { show: obj.children[0].geometry.userData.parts.names.filter((name) => !gone.includes(name)), cavity });
 }
 
-export const ORDER = { body: 0, mark: 1, clear: 2, inside: 3, parts: 4, headMark: 4.1, headClear: 4.2, head: 4.3, see: 4.4, glass: 5 };
+export const ORDER = { body: 0, mark: 1, clear: 2, inside: 3, punch: 3.5, parts: 4, headMark: 4.1, headClear: 4.2, head: 4.3, see: 4.4, glass: 5 };
 const marked = { stencilWrite: true, stencilRef: 1 };
 const mark = new THREE.MeshBasicMaterial({ ...marked, colorWrite: false, depthWrite: false, side: THREE.DoubleSide, stencilZPass: THREE.ReplaceStencilOp });
 const clear = new THREE.ShaderMaterial({
@@ -44,6 +44,7 @@ const clear = new THREE.ShaderMaterial({
 });
 const bare = new THREE.MeshStandardMaterial({ ...marked, vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, stencilFunc: THREE.EqualStencilFunc });
 const wood = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
+const punch = new THREE.MeshBasicMaterial({ stencilWrite: true, stencilRef: 2, colorWrite: false, depthWrite: false, side: THREE.DoubleSide, stencilZPass: THREE.ReplaceStencilOp });
 /** 抜けた穴の先。背景を透かす */
 const see = new THREE.MeshBasicMaterial({ ...marked, color: 0, transparent: true, opacity: 0, blending: THREE.NoBlending, side: THREE.DoubleSide, stencilFunc: THREE.EqualStencilFunc });
 const glass = new THREE.MeshStandardMaterial({ color: '#d9b98a', roughness: 0.3, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
@@ -110,6 +111,17 @@ function carriedBy({ rings, pickups }) {
   };
 }
 
+/** 板に、部品を通す穴を開ける。穴の形に印を付け、板はその印の所だけ描かない */
+function pierce(mesh, carry) {
+  if (!carry.punched) {
+    const { min, max } = boundsOf(mesh.geometry);
+    carry.punched = new THREE.ShapeGeometry(carry.holes.map((ring) => new THREE.Shape(ring.map(([x, y]) => new THREE.Vector2(x, y))))).translate(0, 0, (min.z + max.z) / 2);
+  }
+  mesh.add(own(carry.punched, punch, ORDER.punch));
+  mesh.onBeforeRender = (renderer, scene, camera, geometry, material) => Object.assign(material, { stencilWrite: true, stencilRef: 2, stencilFunc: THREE.NotEqualStencilFunc }); // 材質はほかの部品と共有なので、板を描く間だけ変える
+  mesh.onAfterRender = (renderer, scene, camera, geometry, material) => Object.assign(material, { stencilWrite: false, stencilRef: 0, stencilFunc: THREE.AlwaysStencilFunc });
+}
+
 /**
  * bench = 胴を出さず、板とそこに付く部品だけを見せる。
  * load = 'rest' は flying のうち胴に直に付くものだけを、'board' は板に付くものだけを動かす（残りは、rest では出さず、board では付いた所に出す）
@@ -133,7 +145,7 @@ export function stage(obj, { show, cavity, flying = [], bench = false, load = nu
   };
   const carried = (bench || load) && carriedBy(source.userData.carry);
   if (bench) for (const name of [...wanted]) { // 板に付かない部品は出さない
-    for (const geometry of piecesOf(source.geometry, name)) if (carried(name, geometry)) add(geometry, ORDER.parts);
+    for (const geometry of piecesOf(source.geometry, name)) if (carried(name, geometry)) { const mesh = add(geometry, ORDER.parts); if (name === 'guard') pierce(mesh, source.userData.carry); }
     wanted.delete(name);
   }
   const pocket = cavity.includes('pocket') && wanted.has('body') && source.userData.inside?.pocket;
@@ -155,6 +167,7 @@ export function stage(obj, { show, cavity, flying = [], bench = false, load = nu
     const moves = !carried || carried(name, geometry) === (load !== 'rest');
     if (!moves && load !== 'board') return [];
     const mesh = add(geometry, ORDER.parts);
+    if (carried && name === 'guard') pierce(mesh, source.userData.carry);
     return moves ? [{ name, mesh, center: boundsOf(geometry).getCenter(new THREE.Vector3()) }] : [];
   }));
   const head = cavity.includes('head') && source.userData.inside?.head;
