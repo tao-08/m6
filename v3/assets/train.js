@@ -392,7 +392,12 @@ if (typeof document !== 'undefined') (() => {
     view = null;
     const want = line;
     try {
-      const v = await trainView3d(canvas, want.legs, new URL(canvas.dataset.three, document.baseURI).href);
+      // 前に遅くて絵を軽くした端末は、1 週間はその軽さから始める
+      let grade = 0;
+      try { const [g, at] = JSON.parse(localStorage.getItem('train-grade') || '[0,0]'); if (Date.now() - at < 7 * 864e5) grade = g; } catch { /* 保存できない端末では毎回いちばん良い絵から */ }
+      const onGrade = (g) => { try { localStorage.setItem('train-grade', JSON.stringify([g, Date.now()])); } catch { /* 上と同じ */ } };
+      const v = await trainView3d(canvas, want.legs, new URL(canvas.dataset.three, document.baseURI).href, { lite: grade >= 3, onGrade });
+      for (let i = 0; i < grade && grade < 3; i++) v.lighter();
       if (want !== line) return; // 読み込みの間に別の路線を選んだ
       // 描画の機能が途中で失われたら、平面に替える
       canvas.addEventListener('webglcontextlost', flat, { once: true });

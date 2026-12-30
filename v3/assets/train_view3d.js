@@ -6,11 +6,14 @@
  *  このファイルは道具と、新宿 → 四ツ谷の景色。四ツ谷 → 御茶ノ水の景色と線路の形は train_view3d_east.js。
  *  WebGL が使えない端末では例外になる。canvas は 2d で使い始めていないものを渡す。
  *  座標は s = 新宿からの m、x = 自分の線路の中心から右へ m、y = レールの上面からの高さ m。at(s, x, y) で曲がった線路に沿わせる。
- *  光は頂点の色に焼き込み、照明の計算・影・後処理はしない。形は区切りごとに 1 つにまとめ、遠いものは描かない。
+ *  日の光・影・金属やガラスへの空の映り込みを計算する。遅い端末では lighter() が 影 → 細かさ → 光の計算 の順に自動で落とす。
+ *  opt.lite = true は光を計算しない軽い絵（明るさを頂点の色に焼き込む）。opt.onGrade(段) は落としたときに呼ばれる。
+ *  形は区切りごとに 1 つにまとめ、遠いものは描かない。
  *  形と位置は実際の前面展望から目で測ったもの。絵はすべてここで canvas に描く。
  * ===================================================================== */
-const trainView3d = async (canvas, LEGS, moduleUrl) => {
+const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   'use strict';
+  const LITE = !!(opt && opt.lite);
   const LINE = LEGS[0]; // 新宿 → 四ツ谷。下の景色はこの区間のもの
   const EAST = trainEast;
   const base = document.querySelector('script[src*="train_view3d.js"]');
@@ -84,14 +87,20 @@ const trainView3d = async (canvas, LEGS, moduleUrl) => {
   const at = (s, x, y) => { const [X, Z, h] = center(s); return [X + Math.cos(h) * x, y + rise(s) + (flat ?? terrain(s, x)), Z + Math.sin(h) * x]; };
 
   // ---- 絵（canvas） ----
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
-  renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // 色はそのまま出す
+  // LITE = 光を計算しない軽い絵（色をそのまま出す）。ふつうは日の光と影を計算するので、色は光の量（リニア）に直して扱う
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: LITE ? 'low-power' : 'high-performance' });
+  renderer.outputColorSpace = LITE ? THREE.LinearSRGBColorSpace : THREE.SRGBColorSpace;
+  const SPACE = LITE ? THREE.LinearSRGBColorSpace : THREE.SRGBColorSpace;
+  const lin = (v) => (LITE ? v : Math.pow(Math.min(1, v), 2.2));
+  // 日の向き（世界の向きで固定）。午後の南西の日で、東へ走る間は右の後ろの上から差す
+  const SUN = new THREE.Vector3(0.55, 0.78, -0.3).normalize();
   const paint = (w, h, fn, wrap = true) => {
     const c = document.createElement('canvas');
     c.width = w;
     c.height = h;
     fn(c.getContext('2d'), w, h);
     const t = new THREE.CanvasTexture(c);
+    if (!LITE) t.colorSpace = THREE.SRGBColorSpace;
     if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     return t;
@@ -172,6 +181,16 @@ const trainView3d = async (canvas, LEGS, moduleUrl) => {
       const f = g.createLinearGradient(0, 0, 0, h);
       f.addColorStop(0, 'rgba(70,64,56,.28)'); f.addColorStop(0.12, 'rgba(70,64,56,0)'); f.addColorStop(0.8, 'rgba(70,64,56,0)'); f.addColorStop(1, 'rgba(70,64,56,.35)');
       g.fillStyle = f; g.fillRect(0, 0, w, h);
+    }),
+    // 斜面を押さえる格子の枠。1 枚 = 3m
+    grid: paint(256, 256, (g, w, h) => {
+      g.fillStyle = '#e9e8e2'; g.fillRect(0, 0, w, h);
+      grain(g, w, h, 1800, 3, 0.82, 0.96);
+      for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) {
+        g.fillStyle = '#9b9a92'; g.fillRect(x * 128 + 22, y * 128 + 22, 84, 84);
+        g.fillStyle = 'rgba(40,38,34,.45)'; g.fillRect(x * 128 + 22, y * 128 + 22, 84, 12); g.fillRect(x * 128 + 22, y * 128 + 22, 8, 84);
+        g.fillStyle = '#7f8a66'; g.fillRect(x * 128 + 34, y * 128 + 84, 68, 22); // 枠の中の草
+      }
     }),
     glass: paint(256, 256, (g, w, h) => {
       for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
@@ -345,7 +364,8 @@ const trainView3d = async (canvas, LEGS, moduleUrl) => {
     ballast: [{ map: tex.ballast }, 180, 700], bed: [{ map: tex.bed }, 180, 420], ceil: [{ map: tex.ceil }, 300, 400], floor: [{ map: tex.floor }, 300, 400],
     concrete: [{ map: tex.concrete }, 180, 620], panel: [{ map: tex.panel }, 300, 620], leaf: [{ map: tex.leaf, alphaTest: 0.45 }, 90, 380],
     glass: [{ map: tex.glass }, 400, 1500], office: [{ map: tex.office }, 400, 1500], balcony: [{ map: tex.balcony }, 400, 1500], wire: [{}, 90, 300],
-    water: [{ map: tex.water }, 180, 700],
+    water: [{ map: tex.water }, 180, 700], grid: [{ map: tex.grid }, 180, 620],
+    steel: [{}, 180, 420], lit: [{}, 90, 620],
     glow: [{ map: tex.glow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }, 180, 260],
   };
   const store = new Map();
@@ -353,7 +373,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl) => {
   const outside = (s) => s < lo || s >= hi;
   const bucket = (layer, s) => {
     const key = `${layer}|${Math.floor((s - START) / LAYERS[layer][1])}`;
-    if (!store.has(key)) store.set(key, { layer, p: [], uv: [], c: [], i: [], from: Infinity, to: -Infinity });
+    if (!store.has(key)) store.set(key, { layer, p: [], uv: [], c: [], n: [], i: [], from: Infinity, to: -Infinity });
     const b = store.get(key);
     b.from = Math.min(b.from, s);
     b.to = Math.max(b.to, s);
@@ -363,12 +383,31 @@ const trainView3d = async (canvas, LEGS, moduleUrl) => {
   /** 4 点の面。col は 1 色か、点ごとの 4 色 */
   // 屋根の下の暗さ。[から m, まで m, 明るさ]。信濃町の駅と御所トンネル
   const TUNNELS = [LINE.tunnel, ...EAST.TUNNELS];
-  const SHADE = [[2296, 2504, 0.6], [LINE.tunnel[0] + 2, LINE.tunnel[1] - 6, 0.4], ...EAST.TUNNELS.map(([a, b]) => [a + 2, b - 3, 0.5]), [4378, 4402, 0.7], [5588, 5682, 0.62], [7559, 7582, 0.66]];
-  const quad = (layer, s, pts, uv, col) => {
+  const SHADE = [[2296, 2504, 0.6], [LINE.tunnel[0] + 2, LINE.tunnel[1] - 6, 0.4], ...EAST.TUNNELS.map(([a, b]) => [a + 2, b - 3, 0.5]), [4378, 4402, 0.7], [5588, 5682, 0.62], [7559, 7582, 0.66], [7600, 7742, 0.8]];
+  /** 面の向き。葉は上向き、絵の札は日に向けて、どこから見ても同じ明るさにする */
+  const facing = (layer, pts) => {
+    if (layer === 'leaf') return [0, 1, 0];
+    if (layer === 'sign') return SUN.toArray();
+    const [a, b, c, d] = pts;
+    const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let n = null;
+    for (const q of [d, c]) {
+      const f = [q[0] - a[0], q[1] - a[1], q[2] - a[2]];
+      n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
+      if (Math.hypot(...n) > 1e-9) break;
+    }
+    const len = Math.hypot(...n) || 1;
+    return [n[0] / len, n[1] / len, n[2] / len];
+  };
+  const quad = (layer0, s, pts, uv, col) => {
     if (outside(s)) return;
+    // 灯り（1 を超える色）は、光の計算をしない層へ
+    const layer = (layer0 === 'flat' || layer0 === 'fine') && !Array.isArray(col[0]) && Math.max(...col) > 1 ? 'lit' : layer0;
     const b = bucket(layer, s);
+    if (!LITE) { const n = facing(layer, pts); for (let k = 0; k < 4; k++) b.n.push(...n); }
     const n = b.p.length / 3;
-    const k0 = layer === 'glow' ? 1 : (SHADE.find(([a, z]) => s >= a && s < z) || [0, 0, 1])[2];
+    const k1 = layer === 'glow' ? 1 : (SHADE.find(([a, z]) => s >= a && s < z) || [0, 0, 1])[2];
+    const k0 = !LITE && k1 > 0.5 ? mix(k1, 1, 0.6) : k1; // 屋根の下は本物の影が落ちるので、焼き込みは弱める（トンネルはそのまま）
     pts.forEach((p, k) => {
       const c = Array.isArray(col[0]) ? col[k] : col;
       b.p.push(...p);
@@ -388,7 +427,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl) => {
     }
   };
   // 面の明るさ。日は右の後ろの上から
-  const LIT = { top: 1, left: 0.84, right: 0.97, front: 0.88, back: 0.7, under: 0.42 };
+  const LIT = LITE ? { top: 1, left: 0.84, right: 0.97, front: 0.88, back: 0.7, under: 0.42 } : { top: 1, left: 1, right: 1, front: 1, back: 1, under: 1 };
   /** 線路に沿う箱。長いものは曲がりに合わせて分ける。skip で要らない面を省く */
   const box = (layer, s0, s1, x0, x1, y0, y1, color, { u = 1, v = 1, skip = '', step = 10, lit = 1, topColor } = {}) => {
     const c = typeof color === 'string' ? rgb(color) : color;
@@ -420,7 +459,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl) => {
       return Array.from({ length: sides }, (_, k) => {
         const a = k / sides * Math.PI * 2;
         const o = new THREE.Vector3().addScaledVector(e, Math.cos(a)).addScaledVector(n, Math.sin(a));
-        return [p.clone().addScaledVector(o, r).toArray(), mul(c, (0.72 + 0.25 * o.y + 0.12 * o.x) * lit)];
+        return [p.clone().addScaledVector(o, r).toArray(), mul(c, (LITE ? 0.72 + 0.25 * o.y + 0.12 * o.x : 1) * lit)];
       });
     });
     for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < sides; k++) {
@@ -438,7 +477,8 @@ const trainView3d = async (canvas, LEGS, moduleUrl) => {
     if (outside(s)) return;
     const b = bucket(layer, s);
     const o = b.p.length / 3;
-    for (let i = 0; i < n; i++) { b.p.push(...at(s, x + Math.cos(i / n * 6.2832) * r, y + Math.sin(i / n * 6.2832) * r)); b.c.push(...color); b.uv.push(0, 0); if (i > 1) b.i.push(o, o + i - 1, o + i); }
+    const [p0, p1] = [at(s, x, y), at(s - 1, x, y)];
+    for (let i = 0; i < n; i++) { b.p.push(...at(s, x + Math.cos(i / n * 6.2832) * r, y + Math.sin(i / n * 6.2832) * r)); b.c.push(...color); b.uv.push(0, 0); if (!LITE) b.n.push(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]); if (i > 1) b.i.push(o, o + i - 1, o + i); }
   };
   /** 灯りのにじみ */
   const glow = (s, x, y, r, color) => quad('glow', s, [at(s, x - r, y - r), at(s, x + r, y - r), at(s, x + r, y + r), at(s, x - r, y + r)], [0, 0, 1, 0, 1, 1, 0, 1], color);
@@ -498,14 +538,18 @@ const trainView3d = async (canvas, LEGS, moduleUrl) => {
     box('flat', s + len * 0.3, s + len * 0.6, m - deep * 0.2, m + deep * 0.2, y + h + 0.7, y + h + 3.4, '#c3c6c5', { skip: 'u', step: 400 });
     flat = prev;
   };
-  /** ホームの台。edge から back まで、端の絵は edge 側 */
-  const deck = (s0, s1, edge, back, k) => {
+  /** ホームの台。edge から back まで、端の絵は edge 側。plain は電車が停まらない所（黄色い線を引かない） */
+  const deck = (s0, s1, edge, back, k, plain = false) => {
+    if (s1 - s0 < 0.05) return;
     const d = Math.sign(val(back, s0) - val(edge, s0));
     const e = (n, y) => (s) => [val(edge, s) + d * n, y];
     const b = (y) => (s) => [val(back, s), y];
     const wide = (s) => Math.min(4, Math.abs(val(back, s) - val(edge, s)));
-    ribbon('floor', s0, s1, e(0, FLOOR), (s) => [val(edge, s) + d * wide(s), FLOOR], [k, k, k], { ul: 1.2 });
-    ribbon('flat', s0, s1, (s) => [val(edge, s) + d * wide(s), FLOOR], b(FLOOR), mul(rgb('#cfcbbe'), k));
+    if (plain) ribbon('flat', s0, s1, e(0, FLOOR), b(FLOOR), mul(rgb('#c9c5b8'), k));
+    else {
+      ribbon('floor', s0, s1, e(0, FLOOR), (s) => [val(edge, s) + d * wide(s), FLOOR], [k, k, k], { ul: 1.2 });
+      ribbon('flat', s0, s1, (s) => [val(edge, s) + d * wide(s), FLOOR], b(FLOOR), mul(rgb('#cfcbbe'), k));
+    }
     ribbon('concrete', s0, s1, e(0, FLOOR - 0.18), e(0.25, GROUND), mul([0.42, 0.41, 0.4], k), { ul: 3 });
     ribbon('flat', s0, s1, e(0, FLOOR), e(0, FLOOR - 0.18), mul(rgb('#d9d6cc'), k * 0.9));
     ribbon('concrete', s0, s1, b(FLOOR), b(GROUND), mul([0.45, 0.45, 0.44], k), { ul: 3 });
@@ -524,7 +568,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl) => {
     ['yellow', 'red', 'yellow2', 'green'].forEach((name, i) => {
       const ly = y + 1.38 - i * 0.38;
       const on = name === lit;
-      if (on) { disc('flat', s - 0.01, x, ly, 0.155, mul(LAMPS[name], 0.45), 12); disc('flat', s - 0.03, x, ly, 0.12, LAMPS[name], 12); glow(s - 0.2, x, ly, s < 100 ? 1.1 : 0.8, LAMPS[name]); } else disc('flat', s, x, ly, 0.11, [0.17, 0.18, 0.19], 10);
+      if (on) { disc('lit', s - 0.01, x, ly, 0.155, mul(LAMPS[name], 0.45), 12); disc('lit', s - 0.03, x, ly, 0.12, LAMPS[name], 12); glow(s - 0.2, x, ly, s < 100 ? 1.1 : 0.8, LAMPS[name]); } else disc('flat', s, x, ly, 0.11, [0.17, 0.18, 0.19], 10);
       tube('fine', [0, 1, 2, 3, 4].map((k) => [s - 0.12, x + Math.cos(k / 4 * Math.PI) * 0.15, ly + Math.sin(k / 4 * Math.PI) * 0.15]), 0.02, '#0e1012', 4); // ひさし
     });
     box('fine', s - 0.02, s, x - 0.16, x + 0.16, y - 0.42, y - 0.08, '#eceae2', { skip: 'uB' }); // 番号札
@@ -567,11 +611,42 @@ const trainView3d = async (canvas, LEGS, moduleUrl) => {
       stripe(0, 2.9, 1.14, 1.26);
     }
   };
-  const platform = (name, a, b, edge, back, doors = null) => {
+  /** 柵。線路に沿って f(q) の位置に立てる。縦の棒は 1 枚の面で済ませる */
+  const guard = (s0, s1, f, h = 1.15, color = '#dfe3e2', y = FLOOR) => {
+    const c = rgb(color);
+    for (let q = s0; q < s1 - 0.01; q += 2.5) {
+      if (outside(q)) continue;
+      const e = Math.min(s1, q + 2.5);
+      box('fine', q, q + 0.07, val(f, q) - 0.035, val(f, q) + 0.035, y, y + h, color, { skip: 'uB' });
+      for (const t of [0.12, h - 0.06]) quad('fine', q, [at(q, val(f, q), y + t), at(e, val(f, e), y + t), at(e, val(f, e), y + t + 0.05), at(q, val(f, q), y + t + 0.05)], null, c);
+      for (let t = q + 0.25; t < e - 0.05; t += 0.25) quad('fine', q, [at(t, val(f, t), y + 0.12), at(t + 0.03, val(f, t), y + 0.12), at(t + 0.03, val(f, t), y + h - 0.06), at(t, val(f, t), y + h - 0.06)], null, mul(c, 0.9));
+    }
+  };
+  /** ホームを横切る柵（端の立入禁止） */
+  const barrier = (q, x0, x1, h = 1.15, color = '#dfe3e2') => {
+    if (outside(q)) return;
+    const [a, b] = [Math.min(x0, x1), Math.max(x0, x1)];
+    for (const t of [0.12, h - 0.06]) box('fine', q, q + 0.05, a, b, FLOOR + t, FLOOR + t + 0.05, color, { skip: 'uB' });
+    for (let x = a; x <= b + 0.01; x += 0.14) box('fine', q, q + 0.03, x - 0.015, x + 0.015, FLOOR + 0.12, FLOOR + h - 0.06, color, { skip: 'tuB' });
+    for (const x of [a, b]) box('fine', q, q + 0.07, x - 0.035, x + 0.035, FLOOR, FLOOR + h, color, { skip: 'uB' });
+  };
+  /** ホームの端。電車が停まらないので、黄色い線・人・ホームドアは置かず、柵で仕切る。near = 手前の端 */
+  const tip = (s0, s1, edge, back, k, near) => {
+    if (s1 - s0 < 0.5) return;
+    deck(s0, s1, edge, back, k, true);
+    const d = (q) => Math.sign(val(back, q) - val(edge, q));
+    const q = near ? s1 - 0.1 : s0 + 0.1;
+    if (Math.abs(val(back, q) - val(edge, q)) > 0.9) barrier(q, val(edge, q) + d(q) * 0.3, val(back, q) - d(q) * 0.05);
+    guard(s0 + 0.3, s1 - 0.3, (t) => val(edge, t) + d(t) * 0.3);
+  };
+  const platform = (name, a, b, edge, back, doors = null, use = [a + 5, b - 5]) => {
     const ed = (q) => val(edge, q);
     const bk = (q) => val(back, q);
     const mid = (q) => (ed(q) + bk(q)) / 2;
-    deck(a, b, edge, back, 0.95);
+    const [u0, u1] = use;
+    tip(a, u0, edge, back, 0.95, true);
+    deck(u0, u1, edge, back, 0.95);
+    tip(u1, b, edge, back, 0.95, false);
     for (let q = a + 14; q < b - 10; q += 9) {
       box('flat', q, q + 0.25, mid(q) - 0.12, mid(q) + 0.13, FLOOR, 4.5, '#7e8b8a', { skip: 'tuB' });
       lamp(q, ed(q) + 1.5, 4.2);
@@ -581,15 +656,15 @@ const trainView3d = async (canvas, LEGS, moduleUrl) => {
     ribbon('flat', a + 12, b - 8, (q) => [ed(q) + 0.55, 4.45], (q) => [ed(q) + 0.55, 4.9], rgb('#8f9a9c'));
     for (let q = a + 14; q < b - 9; q += 4.5) box('fine', q, q + 0.14, ed(q) + 0.7, bk(q) - 0.7, 4.38, 4.6, '#7b8278', { skip: 'tB' });
     for (const d of [-1.2, 1.2]) ribbon('flat', a + 12, b - 8, (q) => [mid(q) + d, 4.42], (q) => [mid(q) + d + 0.12, 4.42], rgb('#8b9187'));
-    for (let q = a + 16, i = 0; q < b - 12; q += 7.5, i++) card(`man${i % 8}`, q + rand(q) * 4, ed(q) + 1.3 + rand(q + 1) * 1.8, FLOOR, 0.62, 1.65, 0.95);
-    for (const q of [a + 22, a + (b - a) * 0.7]) card(`st${name}`, q, ed(q) + 1.9, FLOOR + 1.7, 2.6, 0.88);
-    if (doors) { gate(a + 2, b - 2, ed, 1, doors); gate(a + 2, b - 2, bk, -1, doors); }
+    for (let q = u0 + 8, i = 0; q < u1 - 8; q += 7.5, i++) card(`man${i % 8}`, q + rand(q) * 4, ed(q) + 1.3 + rand(q + 1) * 1.8, FLOOR, 0.62, 1.65, 0.95);
+    for (const q of [u0 + 17, a + (b - a) * 0.7]) card(`st${name}`, q, ed(q) + 1.9, FLOOR + 1.7, 2.6, 0.88);
+    if (doors) { gate(u0, u1, ed, 1, doors); gate(u0, u1, bk, -1, doors); }
   };
 
   /** 四ツ谷のホーム。どちらの区間からも見える */
   const yotsuya = () => {
     const back = (q) => Math.min(7.85, EAST.R(q) - 1.55); // 先の方は右の線路が寄って細くなる
-    platform(LINE.to, LINE.stop - 240, LINE.stop + 14, 1.65, back);
+    platform(LINE.to, LINE.stop - 240, LINE.stop + 14, 1.65, back, null, [LINE.stop - 206, LINE.stop + 6]); // 10 両 = 200m が停まる所だけ
     platform(LINE.to, 3482, LINE.stop - 14, (q) => rx3(q) + 1.62, (q) => rx4(q) - 1.62, 'slit'); // 各駅停車のホーム。ホームドアはこちらだけ
     if (LINE.stop < END) { // 四ツ谷のホームの、広告のない掲示板・緑の柵・赤と白の札
       for (const q of [LINE.stop - 226, LINE.stop - 200, LINE.stop - 120]) { box('flat', q, q + 0.2, 5.1, 6.9, FLOOR + 0.5, FLOOR + 2.3, '#4f86a8'); box('flat', q - 0.03, q, 5.25, 6.75, FLOOR + 0.65, FLOOR + 2.15, '#eef1ee', { skip: 'uB' }); }
@@ -639,7 +714,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl) => {
     ribbon('bed', s0, s1, (s) => [x(s) - 1.35, y(s) - 0.19 + lift], (s) => [x(s) + 1.35, y(s) - 0.19 + lift], tint, { ul: 2.4 });
     for (const c of [-0.55, 0.55]) {
       const e = (d, h) => (s) => [x(s) + c + d, y(s) + h];
-      ribbon('flat', s0, s1, e(-0.035, 0), e(0.035, 0), (s) => mul([0.84, 0.86, 0.88], mix(0.55, 1, dim(s))));
+      ribbon('steel', s0, s1, e(-0.035, 0), e(0.035, 0), (s) => mul([0.84, 0.86, 0.88], mix(0.55, 1, dim(s))));
       ribbon('flat', s0, s1, e(-0.035, 0), e(-0.06, -0.17), (s) => mul(RAIL, 0.75 * dim(s)));
       ribbon('flat', s0, s1, e(0.035, 0), e(0.06, -0.17), (s) => mul(RAIL, dim(s)));
     }
@@ -1306,12 +1381,39 @@ const trainView3d = async (canvas, LEGS, moduleUrl) => {
   // ---- まとめて画面へ ----
   const scene = new THREE.Scene();
   const haze = new THREE.Color();
-  const night = new THREE.Color(0.08, 0.085, 0.1);
+  const night = new THREE.Color().setRGB(0.08, 0.085, 0.1, SPACE);
   scene.fog = new THREE.Fog(0xffffff, 60, 400);
   const materials = {};
+  const basics = {};
+  const ONE_SIDED = ['leaf', 'sign'];
+  // つやのある層。空が映り込む
+  const SHINE = { steel: { metalness: 1, roughness: 0.32 }, glass: { metalness: 0.75, roughness: 0.12 }, water: { metalness: 0.6, roughness: 0.18 } };
   Object.entries(LAYERS).forEach(([name, [opt]]) => {
-    materials[name] = name === 'wire' ? new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false }) : new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, ...opt });
+    const plain = () => new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, ...opt });
+    basics[name] = plain();
+    if (name === 'wire') materials[name] = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false });
+    else if (LITE || name === 'glow' || name === 'lit') materials[name] = basics[name];
+    else if (SHINE[name]) materials[name] = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, ...opt, ...SHINE[name] });
+    else materials[name] = new THREE.MeshLambertMaterial({ vertexColors: true, side: ONE_SIDED.includes(name) ? THREE.FrontSide : THREE.DoubleSide, shadowSide: THREE.FrontSide, ...opt });
   });
+  // 日の光と空の明るさ。影は、進む先を含む四角い範囲を 1 枚に描いておき、その範囲を出るまで使い回す（毎コマ描かない・ちらつかない）
+  const AIR = 1.1;
+  const sun = new THREE.DirectionalLight(0xfff1dc, 3.1);
+  const air = new THREE.HemisphereLight(0xdde2ec, 0xb3ab9b, AIR);
+  const SHADOW = { half: 100, ahead: 62, grid: 24, key: '' };
+  if (!LITE) {
+    const big = renderer.capabilities.maxTextureSize >= 4096 && (navigator.deviceMemory || 8) >= 4;
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(big ? 4096 : 2048, big ? 4096 : 2048);
+    Object.assign(sun.shadow.camera, { left: -SHADOW.half, right: SHADOW.half, top: SHADOW.half, bottom: -SHADOW.half, near: 120, far: 520 });
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.bias = -0.00012;
+    sun.shadow.normalBias = big ? 0.04 : 0.08;
+    sun.shadow.autoUpdate = false;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    scene.add(sun, sun.target, air);
+  }
   let parts = [];
   /** 貯めた形を画面に載せる。前の区間のものは捨てる */
   const flush = () => {
@@ -1319,18 +1421,23 @@ const trainView3d = async (canvas, LEGS, moduleUrl) => {
     parts = [...store.values()].map((b) => {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3));
-      geo.setAttribute('color', new THREE.Uint8ClampedBufferAttribute(b.c.map((v) => v * 255), 3, true));
+      geo.setAttribute('color', new THREE.Uint8ClampedBufferAttribute(b.c.map((v) => lin(v) * 255), 3, true));
       if (b.layer !== 'wire') {
+        if (!LITE) geo.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3));
         if (LAYERS[b.layer][0].map) geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
-        geo.setIndex(b.i);
+        // 葉と絵の札は、裏から見ても同じ明るさにするため、裏向きの面も表として描く
+        geo.setIndex(ONE_SIDED.includes(b.layer) && !LITE ? [...b.i, ...b.i.slice().reverse()] : b.i);
       }
       geo.computeBoundingSphere();
       const mesh = b.layer === 'wire' ? new THREE.LineSegments(geo, materials.wire) : new THREE.Mesh(geo, materials[b.layer]);
       mesh.matrixAutoUpdate = false;
+      mesh.castShadow = !LITE && !['wire', 'glow', 'lit'].includes(b.layer);
+      mesh.receiveShadow = mesh.castShadow && b.layer !== 'leaf'; // 葉どうしの影は四角く出るので受けない
       scene.add(mesh);
-      return { mesh, from: b.from, to: b.to, reach: LAYERS[b.layer][2] };
+      return { mesh, layer: b.layer, from: b.from, to: b.to, reach: LAYERS[b.layer][2] };
     });
     store.clear();
+    SHADOW.key = '';
   };
 
   // ---- 対向の電車。自分が at まで来たら、gap m 先から向かってくる ----
@@ -1340,7 +1447,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl) => {
     const face = (pts, name, k) => {
       const n = p.length / 3;
       const [u0, v0, u1, v1] = cell[name];
-      pts.forEach((q) => { p.push(...q); c.push(k, k, k); });
+      pts.forEach((q) => { p.push(...q); c.push(lin(k), lin(k), lin(k)); });
       uv.push(u0, v0, u1, v0, u1, v1, u0, v1);
       idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
     };
@@ -1354,6 +1461,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl) => {
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       geo.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
       geo.setIndex(idx);
+      geo.computeVertexNormals();
       return geo;
     };
     const cars = new THREE.InstancedMesh(pack(), materials.sign, CARS);
@@ -1361,7 +1469,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl) => {
     face([[-w, y0, 0], [w, y0, 0], [w, y1, 0], [-w, y1, 0]], 'carfront', 0.96);
     const front = new THREE.Mesh(pack(), materials.sign);
     front.matrixAutoUpdate = false;
-    for (const mesh of [cars, front]) { mesh.frustumCulled = false; mesh.visible = false; scene.add(mesh); }
+    for (const mesh of [cars, front]) { mesh.frustumCulled = false; mesh.visible = false; mesh.receiveShadow = !LITE; scene.add(mesh); }
     return [cars, front];
   })();
   const pose = new THREE.Object3D();
@@ -1389,7 +1497,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl) => {
     }
   };
 
-  const kit = { GROUND, FLOOR, START, at, center, rise, box, ribbon, tube, quad, card, disc, glow, wire, plant, weeds, tree, signal, rgb, mul, rand, val, level, deck, gate, lamp, bucket, LINE: LEGS[1] };
+  const kit = { GROUND, FLOOR, START, at, center, rise, box, ribbon, tube, quad, card, disc, glow, wire, plant, weeds, tree, signal, rgb, mul, rand, val, level, deck, gate, lamp, bucket, guard, barrier, tip, outside, LINE: LEGS[1] };
   let leg = LINE;
   let first = START;
   /** n 番目の区間の景色を作る */
@@ -1419,6 +1527,14 @@ const trainView3d = async (canvas, LEGS, moduleUrl) => {
   sky.renderOrder = -1;
   sky.frustumCulled = false;
   scene.add(sky);
+  if (!LITE) { // 金属・ガラス・水に映る空
+    const around = new THREE.Scene();
+    around.add(new THREE.Mesh(sky.geometry, new THREE.MeshBasicMaterial({ map: tex.sky, side: THREE.BackSide })));
+    around.add(new THREE.Mesh(new THREE.SphereGeometry(1790, 16, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x8f8b80, side: THREE.BackSide })));
+    const pm = new THREE.PMREMGenerator(renderer);
+    scene.environment = pm.fromScene(around, 0, 1, 4000).texture;
+    pm.dispose();
+  }
 
   // 運転台。カメラの前 1m に貼る
   const camera = new THREE.PerspectiveCamera(50, 4 / 3, 0.4, 2200);
@@ -1429,8 +1545,21 @@ const trainView3d = async (canvas, LEGS, moduleUrl) => {
   camera.add(cab);
 
   const HORIZON = 0.42;
+  // 重い端末では、影 → 細かさ → 光の計算の順に落とす
+  let grade = 0;
+  let sized = null;
+  const pace = { last: 0, n: 0, slow: 0 };
+  function lighter() {
+    if (LITE || grade >= 3) return;
+    grade++;
+    if (opt && opt.onGrade) opt.onGrade(grade);
+    if (grade === 1) { sun.castShadow = false; renderer.shadowMap.enabled = false; Object.values(materials).forEach((m) => { m.needsUpdate = true; }); }
+    if (grade === 3) { scene.remove(sun, air); parts.forEach((p) => { if (p.layer !== 'wire') p.mesh.material = basics[p.layer]; }); train.material = nose.material = basics.sign; Object.assign(materials, basics, { wire: materials.wire }); }
+    if (sized) size(...sized);
+  }
   function size(w, h) {
-    renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
+    sized = [w, h];
+    renderer.setPixelRatio(Math.min(LITE || grade ? (grade >= 2 ? 1 : 1.5) : 2, window.devicePixelRatio || 1));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     const f = Math.min(w, h * 1.5) * 0.85; // 横長の大画面で寄りすぎないように
@@ -1443,7 +1572,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl) => {
     // 画面の割合（0〜1、下向き）で多角形を置く
     const shape = (hex, pts) => {
       const q = pts.map(([x, y]) => [(x - 0.5) * w / f, (HORIZON - y) * h / f, -1]);
-      for (let i = 2; i < q.length; i++) { p.push(...q[0], ...q[i - 1], ...q[i]); for (let k = 0; k < 3; k++) c.push(...rgb(hex)); }
+      for (let i = 2; i < q.length; i++) { p.push(...q[0], ...q[i - 1], ...q[i]); for (let k = 0; k < 3; k++) c.push(...rgb(hex).map(lin)); }
     };
     shape('#232630', [[0.3, 0.86], [0.7, 0.86], [1, 0.9], [1, 1.01], [0, 1.01], [0, 0.9]]);
     shape('#41465a', [[0.3, 0.858], [0.7, 0.858], [0.7, 0.863], [0.3, 0.863]]);
@@ -1466,7 +1595,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl) => {
     camera.rotation.set(0, -center(pos + 4)[2], 0);
     sky.position.set(X, rise(pos), Z);
     const k = glare(pos);
-    haze.setRGB(mix(0.85, 0.985, k), mix(0.925, 0.99, k), mix(0.975, 0.99, k));
+    haze.setRGB(mix(0.85, 0.985, k), mix(0.925, 0.99, k), mix(0.975, 0.99, k), SPACE);
     // トンネルの中は、かすみを闇の色にする
     const dark = Math.max(...TUNNELS.map(([a, b]) => smooth(pos, a - 3, a + 12) * (1 - smooth(pos, b - Math.min(70, (b - a) * 0.6), b - 5)) * (b - a > 100 ? 1 : 0.5)));
     haze.lerp(night, dark);
@@ -1477,8 +1606,29 @@ const trainView3d = async (canvas, LEGS, moduleUrl) => {
     sky.material.opacity = (1 - k * 0.92) * (1 - dark);
     meet(pos, t);
     parts.forEach((p) => { p.mesh.visible = p.to > pos - 60 && p.from < pos + p.reach; });
+    if (!LITE && grade < 3) {
+      air.intensity = AIR * (1 - 0.55 * dark);
+      if (!grade) { // 影を描く範囲。升目に合わせて動かし、升目が変わったときだけ描き直す
+        const h = center(pos + 4)[2];
+        const g = SHADOW.grid;
+        const c = [Math.round((X + Math.sin(h) * SHADOW.ahead) / g) * g, Math.round(rise(pos) / 6) * 6, Math.round((Z - Math.cos(h) * SHADOW.ahead) / g) * g];
+        if (SHADOW.key !== c.join()) {
+          SHADOW.key = c.join();
+          sun.target.position.set(...c);
+          sun.position.set(...c).addScaledVector(SUN, 320);
+          sun.target.updateMatrixWorld();
+          sun.updateMatrixWorld();
+          sun.shadow.needsUpdate = true;
+        }
+      }
+      // 続けて遅いコマが多ければ、1 段軽くする
+      const tick = performance.now();
+      const dt = tick - pace.last;
+      pace.last = tick;
+      if (dt > 0 && dt < 250) { pace.n++; if (dt > 30) pace.slow++; if (pace.n >= 90) { if (pace.slow > 50) lighter(); pace.n = pace.slow = 0; } }
+    }
     renderer.render(scene, camera);
   }
 
-  return { load, size, draw, sheet, stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }) };
+  return { load, size, draw, sheet, lighter, grade: () => (LITE ? 3 : grade), stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }) };
 };
