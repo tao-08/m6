@@ -4,12 +4,13 @@ import { existsSync } from 'node:fs';
 
 const stub = () => new Proxy(() => {}, { get: (t, k) => (k in t && k !== 'name' && k !== 'length' ? t[k] : k === 'width' ? 0 : stub()), set: (t, k, v) => { try { t[k] = v; } catch { /* 読むだけの名前 */ } return true; }, apply: () => stub() });
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: stub }) };
+globalThis.Path2D = class {};
 const { createAmpPanel, AMP_KINDS, AMP_DIALS } = await import('../assets/amp_panel.js');
 const THREE = await import('../assets/toon/vendor/three.module.js');
 
 const close = (a, b, message, gap = 1e-6) => assert.ok(Math.abs(a - b) < gap, `${message}: ${a} と ${b}`);
 /** 実物に無いつまみ */
-const NONE = { fender: ['master'], marshall: [], dsl: [], vox: ['mid', 'master'], jc: [], svt: ['master'], bassman: ['master'] };
+const NONE = { fender: ['master', 'presence', 'cut'], marshall: ['cut'], dsl: ['cut'], orange: ['mid', 'master', 'presence', 'cut'], vox: ['mid', 'master', 'presence'], jc: ['presence', 'cut'], svt: ['master', 'presence', 'cut'], bassman: ['master', 'cut'], hartke: ['mid', 'presence', 'cut'] };
 assert.deepEqual([...AMP_KINDS].sort(), Object.keys(NONE).sort());
 
 for (const kind of AMP_KINDS) {
@@ -54,10 +55,10 @@ for (const kind of AMP_KINDS) {
     }
   }
   // 名前の違うノブが同じ場所に重ならない
-  assert.equal(spots.size, AMP_DIALS.length - NONE[kind].length + (kind === 'dsl' ? 2 : 0), `${kind}: ノブの場所`);
+  assert.equal(spots.size, Object.values(knobs).filter(Boolean).length + (kind === 'dsl' ? 2 : 0), `${kind}: ノブの場所`);
   amp.dispose();
 }
-console.log('  ok   アンプ: 7機種とも、ノブがパネルの上にあり、値が増えると右に回る。実物に無いつまみは null');
+console.log('  ok   アンプ: 9機種とも、ノブがパネルの上にあり、値が増えると右に回る。実物に無いつまみは null');
 
 // JCM2000: 選んだチャンネルの GAIN と VOLUME だけがつかめる
 {
@@ -77,5 +78,15 @@ if (existsSync(new URL('../assets/instrument_amp.js', import.meta.url))) {
   const { AMPS } = await import('../assets/instrument_amp.js');
   assert.deepEqual(Object.keys(AMPS).filter((kind) => !AMP_KINDS.includes(kind)), [], '3Dの無いアンプ');
   console.log('  ok   アンプ: 音の回路にあるアンプは、どれも3Dがある');
+}
+// HA3500 のスライダー。0 が下、1 が上で、端までの長さは reach
+{
+  const { sliders, object, panel } = createAmpPanel('hartke'), list = Object.values(sliders);
+  assert.deepEqual(list.map((s) => s.label), ['30Hz', '64Hz', '125Hz', '250Hz', '500Hz', '1KHz', '2KHz', '3KHz', '5KHz', '8KHz']);
+  for (const slider of list) for (const [v, y] of [[0, -1], [0.5, 0], [1, 1], [9, 1], [NaN, -1]]) {
+    slider.turn(v); object.updateMatrixWorld(true);
+    close(slider.node.getWorldPosition(new THREE.Vector3()).sub(slider.at).dot(panel.up), y * slider.reach, `${slider.label} の高さ`);
+  }
+  console.log('  ok   アンプ: HA3500 の10本のスライダーは、値が増えると上に動く');
 }
 assert.throws(() => createAmpPanel('none'));

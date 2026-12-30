@@ -125,6 +125,8 @@ function sheet(x0, x1, y0, y1, zOf, ys = []) {
   const stops = [y0, ...ys.filter((y) => y > y0 + 0.01 && y < y1 - 0.01), y1];
   return grid(stops.map((y) => [[x0, y, zOf(y)], [x1, y, zOf(y)]]), false, 5);
 }
+/** 外の枠から奥の枠へ、内側に傾いた額縁。outer と inner = [幅の半分, 下, 上, z] */
+const funnel = (outer, inner) => grid([outer, inner].map(([x, low, high, z]) => [[-x, low, z], [x, low, z], [x, high, z], [-x, high, z]]), true, 20);
 /** 角を落とした箱。中心が原点 */
 function brick(w, h, d, e = 1) {
   const line = frameLine(-w / 2, -h / 2, w / 2, h / 2, 0).filter((p, i, all) => i === 0 || hypot(p[0] - all[i - 1][0], p[1] - all[i - 1][1]) > 0.01);
@@ -268,6 +270,16 @@ const CLOTH = {
     }
     g.fillStyle = '#33363d'; for (const y of [5, 11]) g.fillRect(0, y, w, 0.3);
   }),
+  // 薄茶の太い糸の平織り
+  orange: () => cloth([10, 10], 20, (g, w, h) => {
+    g.fillStyle = '#3f2c18'; g.fillRect(0, 0, w, h);
+    const next = dice(17), tones = ['#a5875a', '#b3966a', '#977a4f', '#bca377'];
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+      const flat = (x + y) % 2;
+      for (let k = 0; k < 3; k++) { g.fillStyle = tones[floor(next() * 4)]; flat ? g.fillRect(x * 2.5, y * 2.5 + 0.3 + k * 0.68, 2.5, 0.52) : g.fillRect(x * 2.5 + 0.3 + k * 0.68, y * 2.5, 0.52, 2.5); }
+    }
+  }),
+  hartke: () => CLOTH.marshall(),
   // 赤茶の布に、金の混ざった横の筋
   bassman: () => cloth([10, 9], 20, (g, w, h) => {
     g.fillStyle = '#23130f'; g.fillRect(0, 0, w, h);
@@ -313,6 +325,10 @@ function pen(g, h) {
     width(words, tall, { weight = 600, wide = 1, gap = 0 } = {}) { g.font = font(weight, tall, false, ''); g.letterSpacing = `${gap}px`; return (g.measureText(words).width || 0) * wide; },
     /** 角度 deg（真上が 0、右回り）、半径 r の所 */
     around: (x, y, r, deg) => [x + r * sin(deg * RAD), y + r * cos(deg * RAD)],
+    /** SVG の線の書き方（y は下）で描く。原点は (x, y) */
+    path(d, x, y, { fill = null, stroke = null, width = 0.7, size = 1 }) { g.save(); g.translate(x, h - y); g.scale(size, size); const shape = new Path2D(d); if (fill) { g.fillStyle = fill; g.fill(shape); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = width; g.lineJoin = g.lineCap = 'round'; g.stroke(shape); } g.restore(); },
+    /** 真上から右回りに from〜to 度の弧 */
+    arc(color, width, x, y, r, from, to) { g.strokeStyle = color; g.lineWidth = width; g.lineCap = 'butt'; g.beginPath(); g.arc(x, h - y, r, (from - 90) * RAD, (to - 90) * RAD); g.stroke(); },
     ticks(color, x, y, from, to, degs, width) { for (const d of degs) p.line(color, width, p.around(x, y, from, d), p.around(x, y, to, d)); },
   };
   return p;
@@ -333,6 +349,8 @@ const LOOK = {
   wood: { color: '#a5814f', roughness: 0.85 },
   red: { color: '#5c0709', roughness: 0.12, emissive: '#a80d0b', emissiveIntensity: 0.22 },
   maroon: { color: '#5a1c14', roughness: 0.35 },
+  paint: { color: '#121214', roughness: 0.38, metalness: 0.2 }, // 黒く塗った鉄の箱
+  rib: { color: '#77736b', roughness: 0.6 },
   rocker: { color: '#6d0d0b', roughness: 0.25, emissive: '#b01810', emissiveIntensity: 0.16 },
   cone: { color: '#8d897c', roughness: 0.9, transparent: true, opacity: 0.07, depthWrite: false },
   dome: { color: '#cbc7b8', roughness: 0.6, transparent: true, opacity: 0.16, depthWrite: false },
@@ -359,7 +377,11 @@ function dialArt() {
   return c;
 }
 const DIAL_STEP = 33;
-
+/** 六角の穴の並ぶ鉄の網。穴の間隔 7mm */
+const meshArt = () => cloth([7, 12.12], 14, (g, w, h) => {
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'destination-out';
+  for (const [x, y] of [[3.5, 3.03], [0, 9.09], [7, 9.09]]) { g.beginPath(); for (let i = 0; i < 6; i++) g.lineTo(x + 3.35 * sin(i * PI / 3), y + 3.35 * cos(i * PI / 3)); g.fill(); }
+});
 /* ----- ノブ。原点がパネルの面、+z が手前。真上（+y）を指す向きで作る ----- */
 const topUv = (geo, r) => { const { position, uv } = geo.attributes; for (let i = 0; i < position.count; i++) uv.setXY(i, position.getX(i) / r / 2 + 0.5, position.getY(i) / r / 2 + 0.5); return geo; };
 const cap = (r, z, dome = 0.4) => topUv(spin([[r, z - 0.8], [r, z], [r - 0.35, z + 0.3], [r * 0.5, z + 0.3 + dome * 0.75], [0, z + 0.3 + dome]]), r);
@@ -398,6 +420,21 @@ const KNOBS = {
     ['black', fluted([[11.6, 0.4, 0.5], [11.2, 16.2, 0.5], [10.6, 17.2, 0.1]], 44)],
     ['line', cap(9.7, 17.6)],
   ] },
+  // 広い皿に白い点。溝に薄い色の入った胴と、黒い平らなふた
+  dish: { from: 150, sweep: 300, parts: () => [
+    ['black', spin([[17, 0.5], [17, 1.4], [15.6, 2.6], [11, 4.4]], 48)], ['white', new THREE.CircleGeometry(0.85, 14).applyMatrix4(at(0, 14.6, 3.15).multiply(turned('X', -0.38)))],
+    ['black', fluted([[11.6, 4, 1.1], [11.9, 17.4, 1.1]], 32)], ['rib', spin([[10.9, 4.2], [11.2, 17]], 48)],
+    ['black', spin([[12.4, 17], [12.8, 18], [12.6, 20.4], [11.6, 20.9], [11.2, 20.2], [0, 20.2]], 48)],
+  ] },
+  six: { from: 75, sweep: 150, parts: () => KNOBS.dish.parts() }, // 30度ごとに6段
+  button: { from: 150, sweep: 300, parts: () => [
+    ['black', fluted([[8.3, 0.5, 0.7], [7.6, 11, 0.7], [7, 12, 0.2], [0.01, 12, 0]], 22)], ['white', new THREE.CircleGeometry(0.6, 12).translate(0, 5.4, 12.1)],
+  ] },
+  // 先が細い溝の胴と、白いふた。白い線が指す
+  slim: { from: 150, sweep: 300, parts: () => [
+    ['black', fluted([[7.7, 0.6, 0.45], [7.5, 3, 0.45], [5.9, 7.5, 0.4], [5.7, 17, 0.35]], 18)], ['white', spin([[5.6, 16.6], [5.6, 18.2], [5, 18.7], [0, 18.8]], 32)],
+    ['white', brick(0.9, 0.5, 9.4, 0.1).translate(0, 5.9, 12)], ['black', brick(0.8, 5, 0.2, 0.05).translate(0, 2.9, 18.85)],
+  ] },
   chicken: { from: 150, sweep: 300, parts: () => chicken(true) },
 };
 
@@ -407,18 +444,21 @@ const FITTING = {
     [nut, spin([[across * 0.56, 0], [across * 0.56, 0.8], [5, 0.9]].map(([r, z]) => [r, z]))], [nut, hexNut(across * 0.9, 2.6)],
     [nut === 'white' ? 'black' : nut, spin([[5, 2], [5, 3.6], [3.6, 3.7], [3.3, 3.2]])], ['hole', spin([[3.4, 3.25], [0, 3.25]])],
   ],
-  toggle: (tip = 'chrome', lean = 0.38, sideways = false) => {
+  toggle: (tip = 'chrome', lean = 0.38, sideways = false, nut = 'steel') => {
     const lever = spin([[1.5, 3], [1.7, 9], [2.6, 17], [2.7, 19], [1.6, 20.6], [0, 21]], 16), lean4 = turned(sideways ? 'Y' : 'X', lean);
-    return [['steel', hexNut(12, 3)], ['chrome', spin([[4.4, 2.6], [4.2, 5.4], [3, 6], [0, 6]], 20)], [tip, lever.applyMatrix4(lean4)]];
+    return [[nut, hexNut(12, 3)], ['chrome', spin([[4.4, 2.6], [4.2, 5.4], [3, 6], [0, 6]], 20)], [tip, lever.applyMatrix4(lean4)]];
   },
   lamp: (r = 5, ring = 'chrome') => [[ring, spin([[r * 1.6, 0], [r * 1.6, 1.4], [r * 1.35, 3], [r, 3.4]], 28)], ['red', spin([[r, 2.4], [r * 0.95, 4.4], [r * 0.6, 6.2], [0, 6.9]], 10).toNonIndexed()]],
-  dot: (r) => [['red', spin([[r, 0.2], [r * 0.9, 1.6], [r * 0.5, 2.6], [0, 2.9]], 18)]],
+  dot: (r, color = 'red') => [[color, spin([[r, 0.2], [r * 0.9, 1.6], [r * 0.5, 2.6], [0, 2.9]], 18)]],
   screw: (r = 2.4) => [['steel', spin([[r, 0], [r * 0.9, 0.8], [0, 1.3]], 14)], ['hole', brick(r * 1.3, 0.5, 0.2, 0.05).translate(0, 0, 1.2)]],
   button: () => [['black', spin([[3.6, 0], [3.6, 3.6], [3.2, 4.2], [0, 4.5]], 20)]],
   slide: () => [['matte', brick(6.4, 13, 0.6, 0.1).translate(0, 0, 0.3)], ['black', brick(5.6, 6, 5, 0.6).translate(0, 3, 2.5)]],
   rocker: (color) => [['matte', brick(21, 26, 2.4, 0.8).translate(0, 0, 1.2)], [color, brick(16.5, 11, 3.4, 0.8).applyMatrix4(turned('X', 0.17)).translate(0, 5.3, 2.6)], [color, brick(16.5, 11, 3.4, 0.8).applyMatrix4(turned('X', -0.05)).translate(0, -5.3, 2)]],
   fuse: () => [['black', spin([[8.5, 0], [8.5, 2], [7.4, 2.6]], 24)], ['black', fluted([[7, 2, 0.6], [6.4, 10, 0.6], [5.4, 11, 0], [0.01, 11, 0]], 20)], ['matte', brick(8, 1.2, 0.3, 0.05).translate(0, 0, 11.1)]],
   selector: () => [['black', spin([[14, 0], [14, 1.6], [12.6, 2.4], [11.6, 9], [10.4, 10.4], [0, 10.6]], 36)], ['chrome', spin([[2.4, 10.4], [2.2, 11.2], [0, 11.4]], 14)]],
+  // 上下に動く、白い四角のつまみ
+  fader: () => [['white', brick(5.4, 7.6, 9, 0.7).translate(0, 0, 6.5)], ['black', brick(5.2, 0.7, 0.3, 0.05).translate(0, 0, 11)]],
+  ivory: () => [['hole', brick(8.8, 12, 0.5, 0.1).translate(0, 0, 0.2)], ['white', brick(7.4, 10.4, 7, 0.7).translate(0, 0, 3.5)]],
   push: () => [['black', brick(17, 6.5, 5, 0.6).translate(0, 0, 2.5)], ['black', brick(5, 6.5, 6, 0.8).translate(4.6, 0, 6.5)]],
   lever: () => [['hole', brick(2.6, 21, 0.4, 0.1).translate(0, 0, 0.2)], ['black', brick(6.4, 4.6, 8, 0.8).translate(0, 0, 4)]],
   bat: () => [['hole', brick(4.4, 11, 0.4, 0.1).translate(0, 0, 0.2)], ['white', brick(3.6, 4.6, 6, 0.7).translate(0, -2.6, 3)]],
@@ -440,11 +480,7 @@ function marshallStack(b, { w, h, d, low, wide, tall, metal }) {
   const ys = [36, 350, 721], side = (s) => ys.map((y) => [s * 351, y + cab.y0, deep(y) + 1]);
   b.add('white', cord([...side(1), ...side(-1).reverse()], 2.6, true));
   for (const s of [-1, 1]) {
-    const out = at(s * cab.w / 2, cab.y0 + 415, 150).multiply(turned('Y', s * PI / 2));
-    b.add('black', loft(frameLine(-72, -120, 72, 120, 12), [frameLine(-48, -88, 48, 88, 8)], [{ z: () => 0, inset: 0 }, { z: () => 2.4, inset: 0 }, { z: () => 3.4, inset: 1.4 }]), out);
-    b.add('hole', sheet(-49, 49, -89, 89, () => 0.4), out); // くぼみの中
-    b.add('black', brick(94, 16, 5, 2), out.clone().multiply(at(0, -22, 2)));
-    for (const x of [-60, 60]) for (const y of [-108, 0, 108]) b.put(FITTING.screw(3.6), out.clone().multiply(at(x, y, 3.2)));
+    b.sideHandle(s * cab.w / 2, cab.y0 + 415, 150);
     // 上に載るヘッドの足の受け皿
     b.add('black', brick(74, 236, 2.6, 1), at(s * 290, cab.y0 + cab.h + 1, 142).multiply(turned('X', -PI / 2)));
   }
@@ -466,9 +502,9 @@ function marshallStack(b, { w, h, d, low, wide, tall, metal }) {
   b.board({ w: head.w - 46, y0: y + 20, y1: y + head.h - 26, z: hz(12) });
 }
 
-/* ----- 7機種 ----- */
+/* ----- 9機種 ----- */
 /**
- * size = 箱 [幅, 高さ, 奥行き]、panel = { size, draw, knobs: [印字, x, y, スライダーの名前, チャンネル], fit: [部品, x, y, ...引数] }。x と y はパネルの左下から mm。
+ * size = 箱 [幅, 高さ, 奥行き]、panel = { size, draw, knobs: [印字, x, y, スライダーの名前, チャンネル, ノブの種類], fit: [部品, x, y, ...引数] }。x と y はパネルの左下から mm。
  * スライダーの名前の無いノブは飾り。実物に無いつまみ（全体の音量など）は作らない
  */
 const AMP = {
@@ -520,7 +556,7 @@ const AMP = {
   marshall: {
     panel: {
       size: [642, 50], knob: 'ribbed', art: 'brass',
-      knobs: [['PRESENCE', 251, 25], ['BASS', 294, 25, 'bass'], ['MIDDLE', 337, 25, 'mid'], ['TREBLE', 380, 25, 'treble'], ['MASTER', 424, 25, 'master'], ['PRE-AMP', 469, 25, 'gain']],
+      knobs: [['PRESENCE', 251, 25, 'presence'], ['BASS', 294, 25, 'bass'], ['MIDDLE', 337, 25, 'mid'], ['TREBLE', 380, 25, 'treble'], ['MASTER', 424, 25, 'master'], ['PRE-AMP', 469, 25, 'gain']],
       fit: [['rocker', 40, 25, 'rocker'], ['rocker', 77, 25, 'black'], ['jack', 492, 36, 'black', 15], ['jack', 492, 15, 'black', 15]],
       draw(p, w, h, knobs) {
         const ink = '#17130c';
@@ -543,7 +579,7 @@ const AMP = {
   dsl: {
     panel: {
       size: [644, 64], knob: 'ribbed', art: 'brass',
-      knobs: [['PRESENCE', 228, 32.5], ['TREBLE', 258.3, 32.5, 'treble'], ['MIDDLE', 288.6, 32.5, 'mid'], ['BASS', 319, 32.5, 'bass'], ['CHANNEL B', 355.5, 32.5], ['CHANNEL A', 385.8, 32.5],
+      knobs: [['PRESENCE', 228, 32.5, 'presence'], ['TREBLE', 258.3, 32.5, 'treble'], ['MIDDLE', 288.6, 32.5, 'mid'], ['BASS', 319, 32.5, 'bass'], ['CHANNEL B', 355.5, 32.5], ['CHANNEL A', 385.8, 32.5],
         ['VOLUME', 416.7, 32.5, 'master', 'ultra'], ['GAIN', 453.4, 32.5, 'gain', 'ultra'], ['VOLUME', 515.2, 32.5, 'master', 'classic'], ['GAIN', 551.9, 32.5, 'gain', 'classic']],
       // 音の出し方 → 使うチャンネルと、押し込むボタン
       modes: { lead1: ['ultra'], lead2: ['ultra', 'ultra'], clean: ['classic'], crunch: ['classic', 'classic'] },
@@ -580,7 +616,7 @@ const AMP = {
   vox: {
     panel: {
       size: [490, 66], knob: 'chicken',
-      knobs: [['SPEED', 109, 32], ['VIB-TREM', 148, 32], ['VIB-TREM', 183, 32], ['NORMAL', 224, 32], ['BRILLIANT', 262, 32, 'gain'], ['TREBLE', 298, 32, 'treble'], ['BASS', 334, 32, 'bass'], ['CUT', 371, 32]],
+      knobs: [['SPEED', 109, 32], ['VIB-TREM', 148, 32], ['VIB-TREM', 183, 32], ['NORMAL', 224, 32], ['BRILLIANT', 262, 32, 'gain'], ['TREBLE', 298, 32, 'treble'], ['BASS', 334, 32, 'bass'], ['CUT', 371, 32, 'cut']],
       fit: [[20, 'white'], [46, 'black'], [72, 'black']].flatMap(([x, color]) => [['jack', x, 44, color, 16], ['jack', x, 20.5, color, 16]]).concat([['toggle', 403.6, 36, 'chrome', -0.38], ['dot', 428.5, 49, 6], ['fuse', 428.5, 24], ['selector', 459, 35]]),
       draw(p, w, h, knobs) {
         const ink = '#cfd2d2';
@@ -742,11 +778,142 @@ const AMP = {
       b.board({ w: head.w - 30, y0: y + 18, y1: y + head.h - 18, z: z0 + 10 });
     },
   },
+  /* 1970年代前半の OR120（文字の無い、絵だけのパネル）と 4×12。中音と全体の音量は実物に無い */
+  orange: {
+    panel: {
+      size: [450, 167], knob: 'dish',
+      knobs: [['F.A.C.', 109, 38, 'fac', null, 'six'], ['BASS', 158, 38, 'bass', null, 'button'], ['TREBLE', 193.5, 38, 'treble', null, 'button'], ['H.F. DRIVE', 258, 38, 'drive'], ['GAIN', 314.6, 38, 'gain']],
+      fit: [['jack', 64.5, 49], ['jack', 64.5, 26], ['jack', 354, 49], ['jack', 354, 27], ['lamp', 383.5, 51, 4.6, 'black'], ['toggle', 383.5, 25, 'black', -0.4, false, 'black']],
+      draw(p, w, h, knobs) {
+        const ink = '#0d0c0b', paper = '#f1efe9', orange = '#e25c04', white = '#f4f2ec';
+        p.fill(paper, 0, 0, w, h);
+        p.frame(ink, 4, 4, w - 8, h - 8, 2, 0.8);
+        p.frame(ink, 52, 89, 342, 64, 5, 2.2); p.frame(ink, 338, 98, 49, 48, 5, 2);
+        // 左右の黒い列と、オレンジの枠2つ
+        p.fill(orange, 52, 13, 164, 68, 5); p.fill(ink, 52, 13, 25, 68, 5); p.fill(ink, 66, 13, 11, 68); p.frame(ink, 52, 13, 164, 68, 5, 1.2);
+        p.fill(orange, 228, 13, 111, 68, 5); p.frame(ink, 228, 13, 111, 68, 5, 1.2); p.fill(ink, 371, 13, 25, 68, 5);
+        p.line(ink, 1, [77, 63], [216, 63]); p.line(ink, 1, [228, 63], [339, 63]); p.line(white, 0.8, [54, 63], [75, 63]); p.line(white, 0.8, [373, 63], [394, 63]);
+        // 絵: 差し込み、波、ヘ音記号と下矢印、ト音記号と上矢印、こぶし、スピーカー、山びこ、稲妻
+        const y = 72, plain = { stroke: ink, width: 0.9 };
+        p.path('M-10 0H-6M-6 -1.6H2V1.6H-6ZM2 -1H8M2 1H8M8 -1.6A1.8 1.8 0 1 1 8 1.6', 64.5, y, { stroke: white, width: 0.6 }); p.path('M-5.6 -1.2H1.6V1.2H-5.6Z', 64.5, y, { fill: white });
+        p.path('M-18 4.5C-15 4.5 -15.5 -5 -13 -5C-10.5 -5 -11 4.5 -8.5 4.5C-6 4.5 -6.5 -5 -4 -5C-1.5 -5 -2 4.5 .5 4.5C3 4.5 2.5 -3.4 5 -3.4C7 -3.4 6.6 2.4 8.4 2.4C9.8 2.4 9.4 0 11 0H18', 109, y, plain);
+        p.path('M-1.2 -4C-2.6 -6.2 -9.4 -5.6 -9.4 -.4C-9.4 4 -5 5.6 -1.6 5.4C-4.6 4.6 -6 2.6 -6 -.4C-6 -3 -4.6 -4 -3.4 -3.6Z', 158, y, { fill: ink }); p.path('M.6 -2.4h1.4v1.4h-1.4ZM.6 .6h1.4v1.4h-1.4Z', 158, y, { fill: ink });
+        p.path('M4.4 -5.4H7.6V1H9.8L6 5.6L2.2 1H4.4Z', 160, y, plain); p.path('M4.4 5.4H7.6V-1H9.8L6 -5.6L2.2 -1H4.4Z', 195.5, y, plain);
+        p.path('M-5 4.6C-3.4 6.6 -1.4 5 -1.8 3L-3.4 -4C-3.6 -6.6 -1 -6.8 -1.4 -4.2C-1.8 -2 -6.6 -1.4 -6.4 1.4C-6.2 4 -1.2 3.8 -1.2 1.2C-1.2 -.8 -4.2 -.6 -4 1.2', 193.5, y, plain);
+        p.path('M-10 -2.4H-4.4C-2 -5.6 1 -5.4 3.4 -5.4C6 -5.4 7.6 -4.6 8.4 -3C9.4 -1 9 1.6 7.4 3.6C6 5.2 2.6 5.4 -.4 4.4C-2.4 3.8 -3.4 3.2 -4.6 3H-10M1 -3.4C3 -2.6 3 -.6 1.4 0M4 -3.6C6 -2.6 6 -.4 4.4 .4M6.8 -3C8 -1.6 7.8 .4 6.6 1.2M1.4 0C-.4 .6 -.6 2.6 1.2 3.2', 258, y, plain);
+        p.path('M-14 -2.6H-10.6V2.6H-14ZM-10.6 -2.6L-6.6 -5.8V5.8L-10.6 2.6M-6.6 -5.8H-5.2V5.8H-6.6', 314.6, y, plain); p.path('M-2.4 -1.8L14 -5.6M-2.4 -.6L14 -1.9M-2.4 .6L14 1.9M-2.4 1.8L14 5.6', 314.6, y, plain);
+        p.path('M-7.4 5.6L-1.4 -4.2L1.4 -.4L4 -4.4L10 5.6Z', 354, y - 0.6, { fill: orange, stroke: ink, width: 0.8 }); p.path('M-3.4 -1L-1.4 -4.2L.6 -1.5L-.6 -.2L-1.6 -1.4L-2.4 0ZM2.4 -1.9L4 -4.4L6 -1.1L4.8 .2L3.8 -1L3 .2Z', 354, y - 0.6, { fill: white, stroke: ink, width: 0.5 });
+        p.path('M-10 -6L-3.6 -4.4L-9.6 .4', 354, y, { stroke: ink, width: 0.8 }); p.path('M-11 1.4L-9.8 -1.6L-8 .6Z', 354, y, { fill: ink });
+        p.path('M8 -5.6L.6 -2.6L2 -1.4L-3.6 .8L-2 2L-8 5.8L1.6 2.4L.2 1.2L6 -1.2L4.4 -2.4Z', 383.5, y, { fill: white });
+        for (const [at2, tip] of [[37.6, 'M-3.4 0H1M-.6 -1.4L1.2 0L-.6 1.4'], [15.6, 'M1.4 0H-5.4M-3.6 -1.4L-5.4 0L-3.6 1.4']]) { p.path('M-1.6 -1.2V-3H4V3H-1.6V1.2', 354, at2, { stroke: ink, width: 0.8 }); p.path(tip, 354, at2, { stroke: ink, width: 0.8 }); }
+        for (const [words, x, ky, , , small] of knobs) {
+          if (small === 'button') { p.ticks(ink, x, ky, 9.6, 12.8, [-135, -90, -45, 0, 45, 90, 135], 0.8); continue; }
+          // 段で切り替わる F.A.C. は上半分だけに6つ、ほかは一周の目盛り
+          const [from, to, steps] = words === 'F.A.C.' ? [-75, 75, 5] : [-140, 140, 9];
+          p.arc(ink, 0.9, x, ky, 20.3, from, to);
+          for (let i = 0; i <= steps; i++) { const a = from + (to - from) * i / steps; p.arc(ink, 3, x, ky, 18.8, a - 4, a + 4); }
+        }
+      },
+    },
+    build(b) {
+      const cab = { w: 780, h: 740, y0: 60, d: 370 }, feet = 12, head = { w: 540, h: 241, d: 241, y0: cab.y0 + cab.h + feet }, z0 = 70, flat = (z, h) => [[0, z], [h, z]];
+      b.shell({ ...cab, r: 14, side: 22, top: 22, bottom: 22, front: flat(cab.d, cab.h), back: flat(0, cab.h), edge: 12 });
+      b.add('tolex', funnel([369, 21, cab.h - 21, cab.d - 5], [321, 70, cab.h - 70, cab.d - 40]), at(0, cab.y0, 0));
+      b.add('cloth', sheet(-323, 323, 68, cab.h - 68, () => cab.d - 39), at(0, cab.y0, 0), true);
+      b.board({ w: cab.w - 42, y0: cab.y0 + 20, y1: cab.y0 + cab.h - 20, z: 9 });
+      for (const s of [-1, 1]) b.sideHandle(s * cab.w / 2, cab.y0 + 410, 175);
+      b.corners({ ...cab, front: () => cab.d, back: () => 0, r: 14, size: 44, metal: 'black' });
+      b.casters({ x: cab.w / 2 - 70, z: [60, 310], tall: cab.y0 });
+      const z = z0 + head.d, y = head.y0;
+      b.shell({ ...head, r: 14, side: 20, top: 18, bottom: 18, front: flat(z, head.h), back: flat(z0, head.h), edge: 11 });
+      b.add('tolex', funnel([251, 17, head.h - 17, z - 5], [225, 37, 204, z - 42]), at(0, y, 0));
+      b.panelAt(at(-225, y + 37, z - 44));
+      for (const x of [-200.4, 201]) { const [low, high, back, out] = [y + 48, y + 194, z - 42, z - 14]; b.add('chrome', cord([[x, low, back], [x, low, out - 5], [x, low + 1.6, out - 1.6], [x, low + 5, out], [x, high - 5, out], [x, high - 1.6, out - 1.6], [x, high, out - 5], [x, high, back]], 5, false, 14)); }
+      b.corners({ ...head, front: () => z, back: () => z0, r: 14, size: 36, metal: 'black' });
+      b.strapHandle({ x: 0, y: y + head.h, z: z0 + 120, long: 200, lift: 22, wide: 25, metal: 'chrome', plate: null });
+      b.board({ w: head.w - 38, y0: y + 17, y1: y + head.h - 17, z: z0 + 10 });
+      for (const s of [-1, 1]) for (const p of [36, head.d - 36]) b.add('matte', spin([[15, 0], [13, feet]], 18), at(s * 220, y - feet, z0 + p).multiply(turned('X', -PI / 2)));
+    },
+  },
+  /* Hartke HA3500 と 410XL（アルミの振動板の10インチ4発）。パネルの場所は説明書の図面から。
+     gain = 真空管の PRE AMP A、solid = B、bass・treble = CONTOUR の LOW PASS・HIGH PASS。中音のつまみは無く、10本のスライダーで作る */
+  hartke: {
+    panel: {
+      size: [435, 88], knob: 'slim',
+      knobs: [['TUBE', 66.3, 33.5, 'gain'], ['SOLID STATE', 91, 33.5, 'solid'], ['COMPRESSION', 118.7, 33.5, 'comp'], ['LOW PASS', 267, 33.5, 'bass'], ['HIGH PASS', 293.5, 33.5, 'treble'], ['VOLUME', 323.2, 33.5, 'master']],
+      sliders: ['30Hz', '64Hz', '125Hz', '250Hz', '500Hz', '1KHz', '2KHz', '3KHz', '5KHz', '8KHz'].map((words, i) => [words, 155 + i * 9.38, 33.6, `eq${i + 1}`, 15.1]),
+      fit: [['jack', 39.6, 44.5], ['jack', 39.6, 22.8], ['ivory', 141.5, 33.5], ['rocker', 405.4, 33.5, 'black'], ['dot', 405.6, 52, 1.8], ['dot', 118.7, 49.4, 1.6, 'steel'], ...[[7, 75.2], [7, 12], [428, 75.2], [428, 12]].map(([x, y]) => ['screw', x, y, 3.2])],
+      draw(p, w, h, knobs) {
+        const ink = '#eceded', blue = '#1f7fc4', thin = { weight: 600, wide: 0.95 }, next = dice(5);
+        p.fill('#0c0c0d', 0, 0, w, h);
+        for (let i = 0; i < 300; i++) p.fill(`rgba(190,195,205,${(next() * 0.05).toFixed(3)})`, 0, next() * h, w, 0.1 + next() * 0.2);
+        p.fill(blue, 14.6, 76.8, 405, 2.2); for (const y of [75.2, 73.2, 71.2]) p.fill(blue, 104, y, 315.6, 0.45); p.fill(blue, 14.6, 5, 405, 1.5);
+        p.text('MODEL HA3500   350 WATTS', 14.6, 71.2, 4.6, ink, { weight: 700, align: 'left' });
+        for (const [from, to] of [[14.6, 51.8], [53.4, 104], [105.6, 131.8], [133.4, 250.2], [251.8, 308.4], [310, 336.4], [390.6, 420]]) p.frame(ink, from, 8.4, to - from, 58.4, 1.8, 0.45);
+        for (const x of [52.6, 104.8, 132.6, 251, 309.2]) p.line(ink, 0.8, [x, 10.4], [x, 64.8]);
+        // かっこで結ぶ見出し
+        const tie = (words, x, y, a, b, down = 3) => { const half = p.width(words, 2.9, thin) / 2 + 1; p.line(ink, 0.35, [a, y + 1 - down], [a, y + 1], [x - half, y + 1]); p.line(ink, 0.35, [x + half, y + 1], [b, y + 1], [b, y + 1 - down]); p.text(words, x, y, 2.9, ink, thin); };
+        p.text('INPUT', 33, 57.2, 3.1, ink, thin); p.text('PASSIVE', 23.2, 43.2, 2.5, ink, thin); p.text('ACTIVE', 23.8, 21.5, 2.5, ink, thin); p.line(ink, 0.35, [47, 44.5], [49.6, 44.5], [49.6, 22.8], [47, 22.8]);
+        tie('PRE AMP', 78.4, 57.2, 66.3, 91, 4.4); p.text('A', 66.3, 47.6, 3, ink, thin); p.text('B', 91, 47.6, 3, ink, thin); tie('GRAPHIC EQUALIZER', 197.2, 61.6, 155, 239.4, 2.6); tie('CONTOUR', 280, 57.2, 267, 293.5, 9.6); p.text('MASTER', 323.2, 57.2, 2.9, ink, thin); p.line(ink, 0.35, [323.2, 55.6], [323.2, 47.6]);
+        p.text('POWER', 405.4, 15.5, 2.5, ink, thin); p.line(ink, 0.35, [66.3, 14.2], [66.3, 11], [91, 11], [91, 14.2]);
+        for (const [words, x, y] of knobs) {
+          p.text(words, x, 15.6, 2.5, ink, thin);
+          const marks = words.endsWith('PASS') ? ['-18', '15', '10', '5', '3', '0', '3', '5', '10', '15', '+18'] : words === 'COMPRESSION' ? ['OFF', '1', '2', '3', '4', '5', '6', '7', '8', '9', '∞'] : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(String);
+          marks.forEach((mark, i) => { const a = -150 + i * 30, far = 11 + (abs(a) > 100 ? 0.9 : 0); p.fill(ink, x + sin(a * RAD) * 9.2 - 0.35, y + cos(a * RAD) * 9.2 - 0.35, 0.7, 0.7, 0.35); p.text(mark, x + sin(a * RAD) * far * (mark.length > 1 ? 1.06 : 1), y + cos(a * RAD) * far - 0.7, 1.9, ink, thin); });
+        }
+        for (let i = 0; i <= 12; i++) { const y = 18.5 + i * 30.2 / 12; p.line(ink, i === 6 ? 0.5 : 0.28, [150, y], [244, y]); p.text(['-15', '-12', '-9', '-6', '-3', '-2', '0', '+2', '+3', '+6', '+9', '+12', '+15'][i], 246.6, y - 0.6, 1.6, ink, thin); }
+        p.text('+15', 147.4, 48.1, 1.7, ink, thin); p.text('0', 148, 32.8, 1.7, ink, thin); p.text('-15', 147.4, 17.9, 1.7, ink, thin); p.text('IN', 141.5, 40.6, 2.1, ink, thin); p.text('OUT', 141.5, 24.2, 2.1, ink, thin);
+        ['30Hz', '64Hz', '125Hz', '250Hz', '500Hz', '1KHz', '2KHz', '3KHz', '5KHz', '8KHz'].forEach((words, i) => { const x = 155 + i * 9.38; p.fill('#020202', x - 1.8, 14.6, 3.6, 38, 1.8); p.text(words, x, 10.8, 1.75, ink, thin); p.text(words, x, 54.6, 1.75, ink, thin); });
+      },
+    },
+    build(b) {
+      const cab = { w: 610, h: 610, y0: 0, d: 381 }, flat = (z) => [[0, z], [610, z]], deep = 381 - 46;
+      b.shell({ ...cab, r: 12, side: 38, top: 42, bottom: 38, front: flat(381), back: flat(0), edge: 9 });
+      // 前の板。スピーカーと、左右の空気の穴をくり抜く
+      const front = new THREE.Shape([[-268, 37], [268, 37], [268, 569], [-268, 569]].map(([x, y]) => new THREE.Vector2(x, y)));
+      for (const [x, y, hole] of [[-130, 179, 114], [130, 179, 114], [-130, 445, 114], [130, 445, 114], [-226, 311, 35], [226, 311, 35]]) front.holes.push(new THREE.Path().absarc(x, y, hole, 0, PI * 2, true));
+      b.add('matte', new THREE.ShapeGeometry(front, 40), at(0, 0, deep + 28));
+      for (const s of [-1, 1]) { b.add('hole', spin([[35, 28], [35, 0], [0, 0]], 36), at(s * 226, 311, deep)); }
+      // 溝の寄ったアルミの振動板。奥の黒いふたまで、輪が13本
+      const rings = Array.from({ length: 27 }, (_, i) => { const t = i / 26; return [91 - 45 * t, 28 - 24 * t + (i % 2 ? 1.5 : 0)]; });
+      for (const x of [-130, 130]) for (const y of [179, 445]) {
+        const spot = at(x, y, deep);
+        b.add('black', spin([[128, 27.5], [128, 30], [126, 31], [115, 31], [112, 29]], 48), spot); b.add('matte', spin([[112, 29], [106, 32], [100, 29], [96, 31], [91, 28]], 48), spot);
+        b.add('cone', spin(rings, 56), spot); b.add('matte', spin([[46, 4], [42, 9], [28, 14], [0, 17]], 36), spot);
+        for (let i = 0; i < 8; i++) { const a = (i + 0.5) * PI / 4; b.put(FITTING.screw(3), spot.clone().multiply(at(sin(a) * 121, cos(a) * 121, 31))); }
+      }
+      b.add('mesh', sheet(-268, 268, 37, 569, () => 381 - 7), undefined, true);
+      for (const x of [-252, 0, 252]) for (const y of [52, 311, 554]) if (x || y === 311) b.put(FITTING.screw(3.4), at(x, y, 381 - 7));
+      for (const s of [-1, 1]) b.sideHandle(s * 305, 430, 190);
+      b.corners({ ...cab, front: () => 381, back: () => 0, r: 12, size: 54, metal: 'black' });
+      b.add('tolex', brick(538, 536, 6, 1), at(0, 304, 7), true);
+      b.add('black', brick(150, 72, 3, 1.2), at(-150, 420, 6).multiply(turned('Y', PI))); b.add('hole', brick(118, 42, 1, 0.3), at(-150, 420, 4).multiply(turned('Y', PI)));
+      for (const x of [-22, 22]) b.put(FITTING.jack('black', 14), at(-150 + x, 416, 3.4).multiply(turned('Y', PI)));
+      // 頭。2U の鉄の箱と、左右の耳
+      const y = 610 + 9, z = 352, back = z - 330;
+      b.add('paint', brick(431, 86, 327, 1.4), at(0, y + 44, z - 165)); b.add('black', brick(435, 88, 3, 0.5), at(0, y + 44, z - 1.6));
+      b.panelAt(at(-217.5, y, z - 1.4));
+      for (const s of [-1, 1]) {
+        b.add('black', loft(frameLine(-12, 0, 12, 88, 1.5), [frameLine(-3.5, 9, 6, 15.4, 3), frameLine(-3.5, 72.6, 6, 79, 3)], [{ z: () => 0, inset: 0 }, { z: () => 3, inset: 0 }]), at(s * 229.8, y, z - 3));
+        for (const p of [24, 306]) b.add('matte', spin([[13, 0], [11, 9]], 16), at(s * 190, y - 9, z - p).multiply(turned('X', -PI / 2)));
+      }
+      const side = at(215.6, y + 40, z - 170).multiply(turned('Y', PI / 2));
+      b.add('black', strap(150, 14, 24, 4, 0.5), side.clone()); for (const x of [-84, 84]) { b.add('black', brick(36, 30, 9, 3), side.clone().multiply(at(x, 0, 4))); b.put(FITTING.screw(4), side.clone().multiply(at(x, 0, 8.4))); }
+      // 裏。扇風機の針金、差し込み、空気の穴
+      const rear = (u, v) => at(217 - u, y + v, back).multiply(turned('Y', PI));
+      b.add('hole', spin([[38, 0.5], [0, 0.5]], 40), rear(210, 44)); for (const r of [8, 16, 24, 32, 38]) b.add('chrome', cord(Array.from({ length: 28 }, (_, i) => [sin(i * PI / 14) * r, cos(i * PI / 14) * r, 5]), 0.9, true, 5), rear(210, 44));
+      for (const a of [1, 3, 5, 7]) { const [c, d] = [sin(a * PI / 4), cos(a * PI / 4)]; b.add('chrome', cord([[c * 8, d * 8, 5], [c * 50, d * 50, 5]], 1, false, 5), rear(210, 44)); b.put(FITTING.screw(4), rear(210 + c * 50, 44 + d * 50 * 0.76)); }
+      b.add('matte', brick(30, 62, 4, 1.2), rear(112, 44)); b.add('hole', brick(22, 18, 1, 0.3), rear(112, 26).multiply(at(0, 0, 4)));
+      for (const v of [58, 30]) { b.put(FITTING.jack('steel', 13), rear(140, v)); b.put(FITTING.jack('steel', 13), rear(268, v)); }
+      b.put(KNOBS.slim.parts(), rear(291, 30)); for (const u of [320, 340]) b.put(FITTING.ivory(), rear(u, 58)); b.add('steel', spin([[13, 0], [13, 1.6], [10, 2]], 28), rear(327, 30)); b.add('hole', spin([[10, 1.2], [0, 1.2]], 28), rear(327, 30));
+      for (let i = 0; i < 7; i++) b.add('hole', brick(4, 44 - abs(i - 3) * 2, 0.8, 0.3), rear(375 + i * 8, 44));
+    },
+  },
   /* 1958〜60年の 5F6-A。パネルは天板の後ろ寄りで、後ろに立って読む向き */
   bassman: {
     panel: {
       size: [474, 58], knob: 'chicken', art: 'mirror',
-      knobs: [['PRESENCE', 171, 30], ['MIDDLE', 211.5, 30, 'mid'], ['BASS', 252, 30, 'bass'], ['TREBLE', 292.5, 30, 'treble'], ['VOL. BRIGHT', 333, 30], ['VOL. NORMAL', 373.5, 30, 'gain']],
+      knobs: [['PRESENCE', 171, 30, 'presence'], ['MIDDLE', 211.5, 30, 'mid'], ['BASS', 252, 30, 'bass'], ['TREBLE', 292.5, 30, 'treble'], ['VOL. BRIGHT', 333, 30], ['VOL. NORMAL', 373.5, 30, 'gain']],
       fit: [...[413, 451].flatMap((x) => [['jack', x, 42, 'steel', 13], ['jack', x, 21, 'steel', 13]]), ['toggle', 18, 30, 'chrome', -0.35], ['fuse', 46, 30], ['toggle', 76, 30, 'chrome', 0.35], ['toggle', 103, 30, 'chrome', 0.35], ['lamp', 132, 30, 5.6]],
       draw(p, w, h, knobs) {
         const ink = '#f4f3ee', style = { weight: 500 };
@@ -781,6 +948,8 @@ const SKIN = {
   fender: { color: '#141415', roughness: 0.52, bump: () => leather(300), tile: 42, scale: 1.3 },
   marshall: { color: '#131416', roughness: 0.55, bump: () => leather(240, 1.5), tile: 52, scale: 1.5 },
   get dsl() { return this.marshall; },
+  orange: { color: '#cc6c1c', roughness: 0.6, bump: basket, tile: 40, scale: 1.1 },
+  hartke: { color: '#161617', roughness: 0.95, bump: () => leather(900), tile: 40, scale: 1.6 }, // けば立った黒いカーペット
   vox: { color: '#17181a', roughness: 0.58, bump: basket, tile: 46, scale: 1.2 },
   jc: { color: '#141416', roughness: 0.55, bump: () => leather(260), tile: 60, scale: 0.9 },
   svt: { color: '#121214', roughness: 0.55, bump: () => leather(320), tile: 40, scale: 1 },
@@ -822,11 +991,11 @@ function builder(kind) {
       tall = max(tall, y0 + h);
     },
     panelAt(matrix, behind = false) { panel = { matrix, behind }; },
-    corners({ w, h, y0, front, back, r, size, metal, which = ['bottom', 'topFront', 'topBack'], thick = 1.6 }) {
+    corners({ w, h, y0, front, back, r, size, metal, which = ['bottom', 'topFront', 'topBack'], thick = 1.6, fronts = false }) {
       const piece = cornerCap(size, r, thick);
       for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
         const name = sy < 0 ? 'bottom' : sz > 0 ? 'topFront' : 'topBack';
-        if (!which.includes(name)) continue;
+        if (!which.includes(name) || (fronts && sz < 0)) continue;
         const g = mirrored(piece, sx, sy, sz), edge = sz > 0 ? front : back, y = sy > 0 ? h : 0, { position } = g.attributes;
         for (let i = 0; i < position.count; i++) position.setZ(i, position.getZ(i) + edge(y + position.getY(i))); // 傾いた面に沿わせる
         add(metal, g, at(sx * w / 2, y0 + y, 0));
@@ -842,6 +1011,14 @@ function builder(kind) {
         add(metal, spin([[8, 0], [7.4, 2.4], [0, 3.4]], 20), spot.clone().multiply(at(s * (long / 2 + 9), 0, 0)).multiply(turned('X', -PI / 2)));
         add(metal, brick(5, 9, 17, 1.6), spot.clone().multiply(at(s * (long / 2 + 3), 9, 0)));
       }
+    },
+    /** 箱の横の、手を入れるくぼみ */
+    sideHandle(x, y, z) {
+      const out = at(x, y, z).multiply(turned('Y', Math.sign(x) * PI / 2));
+      add('black', loft(frameLine(-72, -120, 72, 120, 12), [frameLine(-48, -88, 48, 88, 8)], [{ z: () => 0, inset: 0 }, { z: () => 2.4, inset: 0 }, { z: () => 3.4, inset: 1.4 }]), out);
+      add('hole', sheet(-49, 49, -89, 89, () => 0.4), out); // くぼみの中
+      add('black', brick(94, 16, 5, 2), out.clone().multiply(at(0, -22, 2)));
+      for (const u of [-60, 60]) for (const v of [-108, 0, 108]) put(FITTING.screw(3.6), out.clone().multiply(at(u, v, 3.2)));
     },
     board({ w, y0, y1, z, fabric = 'matte' }) { add(fabric, sheet(-w / 2, w / 2, y0, y1, flat(0)), at(0, 0, z).multiply(turned('Y', PI)), true); },
     /** 後ろが開いた箱の裏。板のすき間からスピーカーの裏が見える */
@@ -909,6 +1086,8 @@ function materials(kind) {
     panel: art, tolex: skin,
     trim: () => new THREE.MeshStandardMaterial({ color: '#1d1d20', roughness: 0.5 }),
     cloth: () => new THREE.MeshStandardMaterial({ map: CLOTH[kind](), roughness: 0.82 }),
+    mesh: () => new THREE.MeshStandardMaterial({ map: meshArt(), color: '#1b1b1e', roughness: 0.6, transparent: true, depthWrite: false }),
+    cone: () => new THREE.MeshStandardMaterial({ color: '#d3d6da', roughness: 0.32, metalness: 0.75 }), // アルミの振動板
     dial: () => new THREE.MeshStandardMaterial({ map: texture(dialArt()), roughness: 0.3 }),
     cap: () => new THREE.MeshStandardMaterial({ map: texture(spunArt(0)), roughness: 0.3, metalness: 0.8 }),
     line: () => new THREE.MeshStandardMaterial({ map: texture(spunArt(0.5)), roughness: 0.36, metalness: 0.7 }),
@@ -919,12 +1098,13 @@ function materials(kind) {
 /** 3Dのあるアンプの名前 */
 export const AMP_KINDS = Object.keys(AMP);
 /** 操作パネルに出るノブの名前。実物に無いつまみは null になる */
-export const AMP_DIALS = ['gain', 'bass', 'mid', 'treble', 'master'];
+export const AMP_DIALS = ['gain', 'bass', 'mid', 'treble', 'master', 'presence', 'cut'];
 
 /**
  * アンプ1台。kind = AMPS の名前
  *  object  1 = 1m。床が y = 0、左右の真ん中が x = 0、客席側が +z
- *  knobs   gain・bass・mid・treble・master。実物に無いものは null。
+ *  knobs   AMP_DIALS の名前。実物に無いものは null。OR120 は fac・drive、HA3500 は solid・comp も入る。
+ *  sliders HA3500 の eq1〜eq10（30Hz〜8kHz）。{ node, turn(v), label, at, up, reach = 中央から端までの長さ }。ほかは空
  *          { node: 回る部品（userData.knob に名前）, turn(v): 0〜1 で回す, at: 軸の根元, axis: 軸の向き（手前）, up: 真上の目盛りの向き, from と sweep: 0 の位置と回る幅（ラジアン。上から右回りに −from 〜 −from + sweep）, label: 実物の印字 }
  *          at・axis・up は object の中の座標。値が増えると、手前から見て右に回る
  *  modes   音の出し方の名前（JCM2000 だけ。ほかは空）。setMode(名前) で、knobs の gain と master がそのチャンネルのノブに替わり、ボタンとランプも変わる。
@@ -948,23 +1128,38 @@ export function createAmpPanel(kind) {
   work.add('matte', brick(w, h, 1.4, 0.1).translate(w / 2, h / 2, 0.7), matrix);
   for (const [name, x, y, ...options] of panel.fit) work.put(FITTING[name](...options), matrix.clone().multiply(at(x, y, 1.5)));
 
-  // ノブ。形はどれも同じなので1組だけ作る。回さない飾りは箱と一緒にまとめる
-  const type = KNOBS[panel.knob], parts = type.parts(), knobs = Object.fromEntries(AMP_DIALS.map((id) => [id, null]));
-  const shared = [...parts.reduce((map, [name, g]) => map.set(name, [...(map.get(name) || []), g.index ? g.toNonIndexed() : g]), new Map())].map(([name, list]) => [name, merge(list)]);
-  const angle = (v) => (type.from - type.sweep * v) * RAD, turn3 = new THREE.Quaternion().setFromRotationMatrix(matrix);
+  // ノブ。同じ種類の形は1組だけ作る。回さない飾りは箱と一緒にまとめる
+  const knobs = Object.fromEntries(AMP_DIALS.map((id) => [id, null])), turn3 = new THREE.Quaternion().setFromRotationMatrix(matrix), types = {};
+  const typeOf = (name) => (types[name] ||= (() => {
+    const type = KNOBS[name], parts = type.parts(), heaps = new Map();
+    for (const [material, g] of parts) heaps.set(material, [...(heaps.get(material) || []), g.index ? g.toNonIndexed() : g]);
+    return { ...type, list: parts, shared: [...heaps].map(([material, list]) => [material, merge(list)]), angle: (v) => (type.from - type.sweep * v) * RAD };
+  })());
   const live = [];
-  for (const [label, x, y, id, channel = null] of panel.knobs) {
-    const spot = matrix.clone().multiply(at(x, y, 1.5));
-    if (!id) { work.put(parts, spot.multiply(turned('Z', angle(0.5)))); continue; }
+  for (const [label, x, y, id, channel = null, look = panel.knob] of panel.knobs) {
+    const type = typeOf(look), spot = matrix.clone().multiply(at(x, y, 1.5));
+    if (!id) { work.put(type.list, spot.multiply(turned('Z', type.angle(0.5)))); continue; }
     const holder = new THREE.Group(), node = new THREE.Group();
     holder.position.setFromMatrixPosition(spot); holder.quaternion.copy(turn3);
     holder.add(node); inner.add(holder);
     node.name = `knob:${id}`;
-    for (const [name, geometry] of shared) mesh(name, geometry, node);
-    const turn = (v) => { node.rotation.z = angle(min(1, max(0, Number(v) || 0))); };
+    for (const [name, geometry] of type.shared) mesh(name, geometry, node);
+    const turn = (v) => { node.rotation.z = type.angle(min(1, max(0, Number(v) || 0))); };
     turn(0.5);
     const knob = { node, turn, label, at: holder.position.clone().multiplyScalar(0.001), axis: V(0, 0, 1).applyQuaternion(turn3), up: V(0, 1, 0).applyQuaternion(turn3), from: type.from * RAD, sweep: type.sweep * RAD };
     live.push([id, channel, knob]);
+  }
+  // 上下に動くスライダー。値 0〜1 が下から上
+  const sliders = {};
+  let fader = null;
+  for (const [label, x, y, id, reach] of panel.sliders || []) {
+    const node = new THREE.Group(), holder = new THREE.Group(), spot = matrix.clone().multiply(at(x, y, 1.5));
+    holder.position.setFromMatrixPosition(spot); holder.quaternion.copy(turn3); holder.add(node); inner.add(holder);
+    node.name = `slider:${id}`;
+    for (const [name, geometry] of fader ||= FITTING.fader()) mesh(name, geometry, node).userData.slider = id;
+    const turn = (v) => { node.position.y = reach * (2 * min(1, max(0, Number(v) || 0)) - 1); };
+    turn(0.5);
+    sliders[id] = { node, turn, label, at: holder.position.clone().multiplyScalar(0.001), up: V(0, 1, 0).applyQuaternion(turn3), reach: reach / 1000 };
   }
   // チャンネルのあるアンプの、押し込むボタンと光るランプ
   const buttons = {}, lights = {};
@@ -993,7 +1188,7 @@ export function createAmpPanel(kind) {
   for (const [name, list] of work.heaps) mesh(name, merge(list), inner);
   const box = new THREE.Box3().setFromObject(object);
   return {
-    object, knobs, modes, setMode,
+    object, knobs, sliders, modes, setMode,
     panel: { center: V(w / 2, h / 2, 1.5).applyMatrix4(matrix).multiplyScalar(0.001), normal: V(0, 0, 1).applyQuaternion(turn3), up: V(0, 1, 0).applyQuaternion(turn3), width: w / 1000, height: h / 1000 },
     size: box.getSize(V()),
     dispose() {
