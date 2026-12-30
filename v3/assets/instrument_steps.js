@@ -10,7 +10,7 @@
  * ===================================================================== */
 import { createMover } from './instrument_making.js';
 import { INNARDS, LOADED, OFF, boundsOf, isOff, missing, slice, stage, unstage } from './instrument_stage.js';
-import { effectOf, effectsOn, sound } from './instrument_effects.js';
+import { binding, effectOf, effectsOn, sound } from './instrument_effects.js';
 import { INSTRUMENT_BURST_SWATCHES } from './face_instrument_meta.js';
 import spray from './instrument_fx_spray.js';
 import { FITS, fitOf } from './guitar_choice.js';
@@ -212,7 +212,8 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     const held = stateAt(before, alone(id));
     const rear = Boolean(inside().rear);
     const group = [];
-    const push = (names, view, cavity = held.cavity, still = []) => { // still = 動かさずに見せる部品
+    const push = (list, view, cavity = held.cavity, still = []) => { // still = 動かさずに見せる部品
+      const names = list.filter((name) => !later.includes(name)); // 加工の動きが自分で付ける部品は、飛ばさない
       const earlier = group.flatMap((g) => g.names);
       group.push({ names, view, cavity, show: [...held.show.filter((name) => !onTop(id).includes(name)), ...earlier, ...names, ...still] });
     };
@@ -246,11 +247,6 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       const cavity = [...held.cavity, ...(neck.includes('peg') ? [] : ['head'])];
       push(neck, viewOf(id), cavity);
       Object.assign(group[0], { together: true, by: [0, 0.3, 0.1] });
-      if (joint() === 'bolt') {
-        const shut = cavity.filter((name) => name !== 'pocket');
-        push(['bolt'], viewOf('body', true), shut);
-        push([], viewOf(id), shut);
-      }
     } else if (id !== 'body') push(adds, viewOf(id), alone(id) ? stateAt(id).cavity : held.cavity);
     return group;
   }
@@ -584,6 +580,9 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
         const view = viewOf('body');
         sim.home(view);
         mover.attach(sim.object(), [{ names: ['body'], view, ...state() }], { ...state(), view });
+      } else if (flying.length === 1 && flying[0] === 'bind') {
+        sound.wake();
+        mover.play([{ effect: binding }], { change, sim, painted: Boolean(own.painted[pre()]), from: { ...sim.parts() }, home: viewOf(current().id) });
       } else if (flying.length) {
         change();
         // 替えた部品のある側へ回る
