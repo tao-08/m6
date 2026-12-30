@@ -197,8 +197,23 @@ for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { 
   ...[8, 9, 10, 11, 12, 13].map((baShape) => [createBass, { baShape }])]) {
   const geometry = create({ ...FaceParts.normalize(parts), real: true }, 3).geometry;
   const faces = geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
-  const most = parts.baShape > 7 ? 52000 : 50000; // 5弦は、糸巻きと弦と駒が1つずつ多い。リッケンバッカーは、金具が多い
+  const most = parts.baShape > 7 ? 52500 : 50000; // 5弦は、糸巻きと弦と駒が1つずつ多い。リッケンバッカーは、金具が多い
   assert.ok(faces < most, `${JSON.stringify(parts)}: リアルの面が多すぎる（${faces}）`);
+}
+// ピックアップの周りの溝。寄って見るリアルだけに描き、選び直したどの種類にも付く
+{
+  const deep = new THREE.Color('#0b0b0d');
+  const dark = (create, parts, real = true) => {
+    const { color } = create({ ...FaceParts.normalize(parts), real }, 3).geometry.attributes;
+    let n = 0;
+    for (let i = 0; i < color.count; i++) if (Math.abs(color.getX(i) - deep.r) + Math.abs(color.getY(i) - deep.g) + Math.abs(color.getZ(i) - deep.b) < 1e-6) n++;
+    return n;
+  };
+  for (const gtShape of [0, 1, 2, 3, 6, 7, 9, 12, 13, 14, 15]) assert.ok(dark(createGuitar, { gtShape }) > 0, `gtShape ${gtShape}: ピックアップの溝が無い`);
+  for (const baShape of [0, 1, 2, 6, 7]) assert.ok(dark(createBass, { baShape }) > 0, `baShape ${baShape}: ピックアップの溝が無い`);
+  for (const gtShape of [0, 2]) for (const type of [2, 3, 4, 5, 6]) assert.ok(dark(createGuitar, { gtShape, gtPuF: type, gtPuC: 1, gtPuR: type }) > 0, `gtShape ${gtShape} の種類 ${type}: 溝が無い`);
+  for (const type of [2, 3, 4, 5, 6]) assert.ok(dark(createBass, { baShape: 0, baPuF: type, baPuR: type }) > 0, `ベースの種類 ${type}: 溝が無い`);
+  assert.equal(dark(createGuitar, { gtShape: 0 }, false), 0, 'デフォルメに溝が付いている');
 }
 // ストラトの裏蓋は、バネを隠して面を減らす。透明のときだけバネも残る
 {
