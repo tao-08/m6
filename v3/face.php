@@ -124,10 +124,16 @@ render_header('アビーコレクション', 'tools');
         </div>
     </div>
 </div>
-<dialog class="modal face-call" data-call aria-label="人を呼ぶ">
+<?php // 開いたときは入力欄でなく枠にフォーカスを置く（スマホのキーボードが勝手に出ない） ?>
+<dialog class="modal modal--sheet face-call" data-call aria-labelledby="face-call-title" tabindex="-1" autofocus>
+    <div class="face-call__head">
+        <button type="button" class="icon-btn" data-camera-act="call-back" data-call-back aria-label="戻る" title="戻る" hidden><?= icon('arrow_back') ?></button>
+        <h2 class="modal__title" id="face-call-title" data-call-title>人を呼ぶ</h2>
+        <button type="button" class="icon-btn" data-camera-act="call-close" aria-label="閉じる" title="閉じる"><?= icon('close') ?></button>
+    </div>
     <input type="search" class="search" data-call-q aria-label="名前" placeholder="名前" autocomplete="off">
     <ul class="face-call__list" data-call-list></ul>
-    <button type="button" class="btn btn--ghost" data-camera-act="call-close">閉じる</button>
+    <div class="face-call__parts" data-call-parts hidden></div>
 </dialog>
 
 <dialog class="modal face-picture" data-picture aria-label="画像">

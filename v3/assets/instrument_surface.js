@@ -405,6 +405,7 @@ vec3 marble(vec2 p, vec3 look, out float shine) {
 
 /** ステッカーの絵が覆う胴の範囲（m）。中心 [x, y] と一辺 */
 export const STICKER_AREA = { x: 0, y: 0, size: 0.6 };
+const STICKER_ROUGHNESS = 0.55; // ステッカーの表面の粗さ。塗装の艶によらず、照明をぼんやり映すビニール
 
 /**
  * 材質に、木目・加工・マーブル模様・ステッカーを描き足す。面は増やさない。
@@ -415,7 +416,7 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
   if (glitter) age = 0;
   const key = `${material.type}-${kind}-${depth}-${age}-${marble}-${stain}-${glitter}-${metallic}-${under}-${porous}`;
   material.customProgramCacheKey = () => key;
-  Object.assign(material.defines ??= {}, { GRAIN_KIND: kind, GRAIN_DEPTH: (kind >= NECK_KIND ? WOOD_DEPTHS : window.FaceParts.GRAIN_DEPTHS)[depth].toFixed(2), AGE_KIND: age, MARBLE_KIND: marble, STAIN_KIND: stain, GLITTER: glitter, METALLIC: metallic,
+  Object.assign(material.defines ??= {}, { GRAIN_KIND: kind, GRAIN_DEPTH: (kind >= NECK_KIND ? WOOD_DEPTHS : window.FaceParts.GRAIN_DEPTHS)[depth].toFixed(2), AGE_KIND: age, MARBLE_KIND: marble, STAIN_KIND: stain, STICKER_ROUGHNESS, GLITTER: glitter, METALLIC: metallic,
     NECK_UNDER: (under ? WOOD_DEPTHS[under - 1] : 0).toFixed(2), PLAIN_WOOD: kind >= NECK_KIND ? 1 : 0, NECK_KIND, POROUS: porous });
   const { x, y, size } = STICKER_AREA;
   material.onBeforeCompile = (shader) => {
@@ -427,7 +428,7 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
       .replace('#include <common>', '#include <common>\nvarying vec3 vWood; varying vec3 vFace; varying vec3 vLook;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWood = position; vFace = normal; vLook = (inverse(modelViewMatrix) * vec4(0.0, 0.0, 0.0, 1.0)).xyz - position;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWood; varying vec3 vFace; varying vec3 vLook;\nuniform sampler2D stickerFront, stickerBack; uniform vec3 woodShift; uniform vec4 woodTrait;\nfloat worn = 0.0;${GRAIN}${age ? AGE : ''}${marble ? MARBLE : ''}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWood; varying vec3 vFace; varying vec3 vLook;\nuniform sampler2D stickerFront, stickerBack; uniform vec3 woodShift; uniform vec4 woodTrait;\nfloat worn = 0.0, stuck = 0.0;${GRAIN}${age ? AGE : ''}${marble ? MARBLE : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 {
   vec3 face = normalize(vFace), look = normalize(vLook);
@@ -548,9 +549,12 @@ diffuseColor.rgb *= pow(vec3(1.0 - (1.0 - mapleGrain(vWood + woodShift, 1.0, 0.2
     vec4 sticker = face.z > 0.0 ? texture2D(stickerFront, at) : texture2D(stickerBack, vec2(1.0 - at.x, at.y));
     diffuseColor.rgb = mix(diffuseColor.rgb, sticker.rgb / max(sticker.a, 0.001), sticker.a);
     worn *= 1.0 - sticker.a;
+    stuck = sticker.a;
   }
 }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.7, worn);');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.7, worn), STICKER_ROUGHNESS, stuck);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - stuck;')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= 1.0 - stuck;\n#endif'); // ステッカーは塗装のクリアの上に貼る
   };
   return material;
 }

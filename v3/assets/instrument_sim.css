@@ -79,6 +79,7 @@
 .isim-fav-item__memo { max-width: 80px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .isim-fav-item__edit { position: absolute; right: 2px; top: 2px; background: var(--surface); }
 .isim-memo__actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; }
+.isim-memo textarea { resize: vertical; } /* メモ枠は縦だけ伸ばす */
 
 .isim-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .isim-swatch {
