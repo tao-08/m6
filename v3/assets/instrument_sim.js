@@ -829,7 +829,7 @@ function pickupGroups() {
   if (instrument !== 'gt') return [];
   // 色と土台の見本は、選んだピックアップのある位置（無ければリア）を写す
   const shown = [2, 0, 1].find((i) => [parts.gtPuF, parts.gtPuC, parts.gtPuR][i] > 1) ?? 2;
-  const base = FaceParts.hasPickupRing(parts) ? [optionGroup('ピックアップの土台', 'gtPuRing', PICKUP_BASE_NAMES, ['pickups', 0.12, shown], PICKUP_BASE_ORDER)] : [];
+  const base = FaceParts.hasPickupRing(parts) ? [optionGroup('エスカッション', 'gtPuRing', PICKUP_BASE_NAMES, ['pickups', 0.12, shown], PICKUP_BASE_ORDER)] : [];
   if (!FaceParts.PICKUP_SHAPES.includes(parts.gtShape)) return base;
   // センターが元からあるのはストラトだけ。ほかは「標準」と「なし」が同じ見た目なので「なし」にまとめる
   const noCenter = parts.gtShape !== 0;
