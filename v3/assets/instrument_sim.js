@@ -71,6 +71,7 @@ let stickers = null;
 let noSticker = null; // 見本用の空の絵
 const orbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
 const baseOrbit = { yaw: 0.25, pitch: 0.1, dist: 1.55 };
+const pitchOf = (kind) => (kind === 'kb' ? 0.45 : 0.1);
 const target = new THREE.Vector3(); // カメラが見ている点。移動すると楽器の中心からずれる
 let targetFor = null; // target を動かした楽器の種類
 const thumbsCache = new Map();
@@ -114,6 +115,8 @@ function rebuildMesh() {
   if (instrument !== 'kb') stickers.show(instrument, lefty[instrument]);
   holder.add(currentObj);
   baseOrbit.dist = Math.max(0.9, currentObj.userData.fit * 2.15);
+  // キーボードは上の面を見下ろす。ギター・ベースと行き来したときだけ角度を直す
+  if (baseOrbit.pitch !== pitchOf(instrument)) orbit.pitch = baseOrbit.pitch = pitchOf(instrument);
   if (orbit.dist === 1.55) orbit.dist = baseOrbit.dist;
   if (targetFor !== instrument) target.set(0, 0, 0); // 別の楽器にしたら中心に戻す
   targetFor = instrument;
@@ -344,7 +347,7 @@ function snapshot(kind, p, tilt = null) {
   if (tilt === null) {
     tmpScene.add(obj);
     const d = Math.max(0.8, obj.userData.fit * 2.2);
-    tmpCam.position.set(d * 0.12, d * 0.06, d);
+    tmpCam.position.set(d * 0.12, d * (kind === 'kb' ? 0.5 : 0.06), d);
     tmpCam.lookAt(0, 0, 0);
   } else {
     const turned = new THREE.Group().add(obj);

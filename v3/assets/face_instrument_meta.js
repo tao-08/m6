@@ -99,7 +99,7 @@ export const familyOf = (pre, shape) => SHAPE_FAMILIES[pre]?.find((family) => fa
 const STRING_PAIRS = [[0, 8], [1, 9], [2, 10], [6, 11]];
 export const stringPairOf = (pre, shape) => (pre === 'ba' ? STRING_PAIRS.find((pair) => pair.includes(shape)) : undefined);
 
-export const KB_STAND_NAMES = ['X型', 'Z型', '木製'];
+export const KB_STAND_NAMES = ['X型', '4本脚', 'Z型'];
 
 /**
  * ピックガードの欄の { names 名前（番号順）, order 選べる番号の並び, models }。番号は 0 なし, 1 小, 2 大, 4 と 5 は形ごとの型（FaceParts.GUARD_EXTRA）。

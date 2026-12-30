@@ -15,12 +15,36 @@ export { neckColor } from './guitar_neck.js';
 /* ----- キーボード。手前（弾く人の側）が -z ----- */
 /* 0 = 61鍵（左にレバー、色の線が入った3枚の操作面）、1 = 61鍵（左に2つの丸いホイール、線で囲んだ1枚の操作面）、2 = 肩掛け */
 const KEYBOARDS = [
-  { w: 1.02, d: 0.3, h: 0.045, keys: 36, from: 0.131, to: 0.972, front: 0.98, back: 0.53, black: 0.81 },
-  { w: 1.08, d: 0.35, h: 0.05, keys: 36, from: 0.04, to: 0.955, front: 0.89, back: 0.42, black: 0.72 },
+  { w: 1.02, d: 0.3, h: 0.075, keys: 36, from: 0.131, to: 0.972, front: 0.98, back: 0.53, black: 0.81 },
+  { w: 1.08, d: 0.35, h: 0.08, keys: 36, from: 0.04, to: 0.955, front: 0.89, back: 0.42, black: 0.72 },
   { w: 0.66, d: 0.17, h: 0.055, keys: 17, from: 0.03 / 0.66, to: 1 - 0.03 / 0.66, front: 0.96, back: 0.44, black: 0.75, keytar: true },
 ];
 /** 白に近い色かどうか */
 const light = (hex) => { const c = new THREE.Color(hex); return c.r * 0.3 + c.g * 0.6 + c.b * 0.1 > 0.4; };
+/** 横から見た形 [奥行き z, 高さ y] を、左右 x0〜x1 の幅で押し出して角を丸める */
+function prism(x0, x1, points, bevel = 0.004) {
+  const shape = new THREE.Shape(points.map(([z, y]) => new THREE.Vector2(z, y)));
+  const g = new THREE.ExtrudeGeometry(shape, { depth: x1 - x0 - bevel * 2, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 2 });
+  return g.translate(0, 0, bevel).rotateY(-PI / 2).translate(x1, 0, 0);
+}
+/** 上から見た形 [左右 x, 奥行き z] を、高さ y0〜y1 に押し出して角を丸める */
+function plate(points, y0, y1, bevel = 0.005) {
+  const shape = new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const g = new THREE.ExtrudeGeometry(shape, { depth: y1 - y0 - bevel * 2, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 2 });
+  return g.rotateX(-PI / 2).translate(0, y0 + bevel, 0);
+}
+/** 黒鍵。上の面がせまく、手前の端が斜めに落ちる */
+function blackKey(w, h, d, x, y, z) {
+  const g = box(w, h, d, V(0, 0, 0));
+  const at = g.attributes.position;
+  for (let i = 0; i < at.count; i++) {
+    if (at.getY(i) < 0) continue;
+    at.setX(i, at.getX(i) * 0.72);
+    if (at.getZ(i) < 0) at.setZ(i, at.getZ(i) + d * 0.09); // 弾く人の側は -z
+  }
+  g.computeVertexNormals();
+  return g.translate(x, y, z);
+}
 export function createKeyboard(p) {
   const type = KEYBOARDS[p.kbShape];
   const color = COLORS[p.kbColor];
@@ -32,29 +56,97 @@ export function createKeyboard(p) {
   // 上から見た位置。x = 左の端 0 から右の端 1、y = 奥 0 から手前 1
   const U = (x) => (x - 0.5) * w;
   const Z = (y) => (0.5 - y) * d;
-  const top = h / 2;
+  const top = h / 2; // 操作面の高さ
+  const bed = top - 0.032; // 鍵の下の底板の高さ
+  const lip = top - 0.01; // 白鍵の上の面
   /** 面の上に置く四角。大きさは横と奥行き（幅と奥行きに対する割合） */
-  const flat = (x, y, bw, bd, c, up = 0.012, th = 0.008) => put(bw * w, th, bd * d, U(x), top + up, Z(y), c);
-  const knob = (u, z, r = 0.014, c = METAL, height = 0.022) => b.add(cylinder(r, r, height, V(-u, top + height / 2 + 0.006, z), 8), c);
+  const flat = (x, y, bw, bd, c, up = 0.012, th = 0.008) => put(bw * w, th, bd * d, U(x), top + up - 0.007, Z(y), c);
+  const knob = (u, z, r = 0.014, c = METAL, height = 0.022) => {
+    b.add(cylinder(r * 0.82, r, height, V(-u, top + height / 2, z), 16), c);
+    b.add(box(r * 0.18, 0.002, r * 0.8, V(-u, top + height + 0.001, z + r * 0.35)), light(c) ? DARK : '#e8e9ee'); // 向きの印
+  };
   /** 縦のスライダー。pos = つまみの位置 0（奥）〜1（手前） */
   const slider = (x, from, to, pos, cap) => {
-    flat(x, (from + to) / 2, 0.005, to - from, '#77797f', 0.0125, 0.002);
-    flat(x, lerp(from, to, pos), 0.012, 0.028, cap, 0.022, 0.016);
+    flat(x, (from + to) / 2, 0.005, to - from, '#0d0e11', 0.0085, 0.002);
+    flat(x, lerp(from, to, pos), 0.012, 0.03, cap, 0.019, 0.022);
+    flat(x, lerp(from, to, pos), 0.0125, 0.004, light(cap) ? DARK : '#f4f2ee', 0.0305, 0.002);
   };
-  if (p.kbColor === SUNBURST) {
-    for (const [k, c] of [[1, '#2b0b08'], [0.72, '#8c1c10'], [0.42, '#eaa61c']]) put(w * k, h + (1 - k) * 0.004, d * (k + (1 - k) * 0.9), 0, 0, 0, c, 'body');
-  } else put(w, h, d, 0, 0, 0, color, 'body');
-  const key = (type.to - type.from) * w / type.keys;
-  const start = U(type.from);
-  const span = type.keys * key;
-  const white = (type.front - type.back) * d;
-  put(span, 0.02, white, start + span / 2, top + 0.008, Z((type.front + type.back) / 2), '#fbfaf6');
-  for (let i = 1; i < type.keys; i++) put(0.0026, 0.003, white, start + i * key, top + 0.019, Z((type.front + type.back) / 2), '#a9a6a0');
-  for (let i = 0; i < type.keys - 1; i++) if (![2, 6].includes(i % 7)) put(key * 0.56, 0.018, (type.black - type.back) * d, start + (i + 1) * key, top + 0.026, Z((type.black + type.back) / 2), DARK); // 黒鍵は2つと3つの並び
-
+  const burst = p.kbColor === SUNBURST;
+  const body = burst ? '#2b0b08' : color;
+  const zk = Z(type.back); // 鍵の付け根
+  const xa = -U(type.to);
+  const xb = -U(type.from);
   const pale = light(panel);
   const button = pale ? '#2b2b30' : '#6c6f78';
   const cap = pale ? '#2b2b30' : '#c9ccd3';
+
+  if (!type.keytar) {
+    // 操作面の台。奥の角は斜めに落とす
+    b.add(prism(-w / 2, w / 2, [[zk, -top], [d / 2 - 0.012, -top], [d / 2, -top + 0.014], [d / 2, top - 0.024], [d / 2 - 0.032, top], [zk, top]]), body, { finish: 'body' });
+    // 鍵の左右の枠。手前の上の角を斜めに落とす
+    const cheek = [[-d / 2 + 0.012, -top], [zk + 0.01, -top], [zk + 0.01, top], [-d / 2 + 0.05, top], [-d / 2, top - 0.022], [-d / 2, -top + 0.012]];
+    for (const [x0, x1] of [[-w / 2, xa - 0.001], [xb + 0.001, w / 2]]) b.add(prism(x0, x1, cheek), body, { finish: 'body' });
+    put(xb - xa, bed + top, zk + d / 2 - 0.02, -(xa + xb) / 2, (bed - top) / 2, (zk - d / 2 + 0.02) / 2, body, 'body'); // 底板
+    if (burst) for (const [k, c] of [[0.86, '#8c1c10'], [0.55, '#eaa61c']]) put(w * k, 0.001 + (1 - k) * 0.001, (d / 2 - 0.035 - zk) * k, 0, top, (zk + d / 2 - 0.035) / 2, c, 'body');
+    put(xb - xa, 0.004, 0.006, -(xa + xb) / 2, top - 0.006, zk - 0.002, p.kbShape === 0 ? '#b3182a' : '#7a1520'); // 鍵の付け根の赤いフェルト
+    // 底のゴム足
+    for (const x of [-0.42, 0.42]) for (const z of [-0.32, 0.32]) b.add(cylinder(0.017, 0.017, 0.008, V(x * w, -top - 0.004, z * d), 12), '#141418');
+    // 背面（客席の側）: 色の線、端子、電源
+    const face = d / 2 + 0.001;
+    const jack = (u, r = 0.0095) => {
+      b.add(new THREE.CylinderGeometry(r, r, 0.006, 14).rotateX(PI / 2).translate(-u, -0.006, face), METAL);
+      b.add(new THREE.CylinderGeometry(r * 0.52, r * 0.52, 0.002, 12).rotateX(PI / 2).translate(-u, -0.006, face + 0.0035), '#0d0e11');
+    };
+    put(w * 0.95, 0.005, 0.002, 0, -top + 0.018, face, p.kbShape === 0 ? '#d13f3c' : '#8b919c');
+    put(w * 0.56, h * 0.42, 0.002, w * 0.19, -0.006, face - 0.0004, '#17181c');
+    for (const x of [-0.055, -0.02, 0.05, 0.085, 0.14, 0.175, 0.245]) jack(x * w);
+    for (const x of [0.29, 0.32]) put(0.016, 0.011, 0.006, x * w, -0.006, face, '#c9ccd3'); // USB
+    for (const x of [0.36, 0.4]) jack(x * w, 0.0075);
+    put(0.026, 0.018, 0.008, w * 0.445, -0.006, face, '#0d0e11'); // 電源スイッチ
+  } else {
+    // ショルダーキーボード。右端が尖った胴と、左手で握るネック
+    const L = (u, z) => [-u, z]; // u と奥行き
+    const x0 = -w / 2;
+    const x1 = w / 2;
+    const outlineOf = [L(x0, -d / 2), L(x1 + 0.012, -d / 2), L(x1 + 0.11, -d / 2 - 0.035), L(x1 + 0.045, d / 2 + 0.012), L(x0 + 0.1, d / 2 + 0.028), L(x0 - 0.035, d / 2 + 0.085),
+      L(x0 - 0.018, 0.045), L(x0 - 0.25, 0.042), L(x0 - 0.345, 0.062), L(x0 - 0.275, -0.022), L(x0 - 0.05, -0.028), L(x0 - 0.02, -d / 2)];
+    b.add(plate(outlineOf, -top, bed + 0.004), body, { finish: 'body' });
+    // 鍵の奥の段と、左右の端
+    b.add(plate([L(xb * -1 - 0.012, zk), L(x1 + 0.03, zk), L(x1 + 0.035, d / 2 + 0.008), L(x0 + 0.1, d / 2 + 0.024), L(x0 + 0.005, d / 2 + 0.045)], bed, top), body, { finish: 'body' });
+    b.add(plate([L(-xb - 0.002, -d / 2), L(-xb - 0.002, zk + 0.01), L(x0 - 0.018, 0.05), L(x0 - 0.045, -0.028), L(x0 - 0.02, -d / 2)], bed, top), body, { finish: 'body' });
+    b.add(plate([L(-xa + 0.002, -d / 2), L(x1 + 0.012, -d / 2), L(x1 + 0.1, -d / 2 - 0.028), L(x1 + 0.045, zk + 0.01), L(-xa + 0.002, zk + 0.01)], bed, top), body, { finish: 'body' });
+    // ネック
+    b.add(plate([L(x0 - 0.015, 0.046), L(x0 - 0.25, 0.042), L(x0 - 0.345, 0.062), L(x0 - 0.275, -0.022), L(x0 - 0.04, -0.028)], bed, top), body, { finish: 'body' });
+    // 縁の飾り板（パネルの色）
+    for (const [from, to] of [[[x1 + 0.11, -d / 2 - 0.035], [x1 + 0.045, d / 2 + 0.012]], [[x1 + 0.045, d / 2 + 0.012], [x0 + 0.1, d / 2 + 0.028]], [[x0 + 0.1, d / 2 + 0.028], [x0 - 0.035, d / 2 + 0.085]]]) {
+      const [dx, dz] = [-(to[0] - from[0]), to[1] - from[1]];
+      b.add(new THREE.BoxGeometry(Math.hypot(dx, dz) * 0.96, 0.012, 0.012).rotateY(-Math.atan2(dz, dx)).translate(-(from[0] + to[0]) / 2, 0.002, (from[1] + to[1]) / 2), panel);
+    }
+    // ネックの操作部: 指でなぞる帯、ホイール、ボタン
+    put(0.13, 0.004, 0.016, x0 - 0.17, top + 0.002, 0.014, '#0d0e11');
+    put(0.13, 0.002, 0.003, x0 - 0.17, top + 0.0045, 0.014, '#e0413c');
+    b.add(new THREE.CylinderGeometry(0.016, 0.016, 0.03, 14).rotateZ(PI / 2).translate(-(x0 - 0.075), top - 0.006, -0.006), METAL);
+    for (let i = 0; i < 3; i++) put(0.017, 0.007, 0.01, x0 - 0.21 + i * 0.026, top + 0.003, -0.01, '#d9d6ce');
+    // 胴の奥の段: 音色ボタン8つ、番号の表示、つまみ
+    const back = (zk + d / 2) / 2 + 0.008;
+    for (let i = 0; i < 8; i++) put(0.02, 0.007, 0.012, -w * 0.3 + i * 0.027, top + 0.003, back, i === 0 ? '#e0413c' : '#c9ccd3');
+    put(0.07, 0.004, 0.032, w * 0.19, top + 0.002, back, '#0d0e11');
+    for (let i = 0; i < 3; i++) put(0.012, 0.002, 0.017, w * 0.19 - 0.018 + i * 0.018, top + 0.0045, back, '#ff5548');
+    for (const u of [w * 0.32, w * 0.38]) knob(u, back, 0.012, DARK, 0.016);
+    // ストラップのピン
+    for (const [u, z] of [[x1 + 0.1, -d / 2], [x0 - 0.33, 0.055]]) b.add(sphere(V(-u, 0, z), 0.013, 0.013, 0.013), METAL);
+  }
+
+  // 鍵。白鍵は1本ずつ、すき間を空ける
+  const key = (type.to - type.from) * w / type.keys;
+  const start = U(type.from);
+  const from = type.keytar ? Z(type.front) : -d / 2 + 0.004;
+  const long = zk - from;
+  for (let i = 0; i < type.keys; i++) b.add(prism(-(start + (i + 1) * key) + 0.0009, -(start + i * key) - 0.0009,
+    [[from, lip - 0.019], [zk, lip - 0.019], [zk, lip], [from + 0.004, lip], [from, lip - 0.004]], 0.0012), '#fbfaf6');
+  const black = (type.front - type.black) * d; // 黒鍵の手前に残る白鍵の長さ
+  for (let i = 0; i < type.keys - 1; i++) if (![2, 6].includes(i % 7)) b.add(blackKey(key * 0.6, 0.016, long - black, -(start + (i + 1) * key), lip + 0.007, zk - (long - black) / 2), DARK); // 黒鍵は2つと3つの並び
+
   if (p.kbShape === 0) {
     // 左の端の、音を曲げるレバー
     flat(0.065, 0.8, 0.062, 0.092, '#4b4d55', 0.003, 0.008);
@@ -131,16 +223,6 @@ export function createKeyboard(p) {
     for (const x of [0.602, 0.638, 0.746, 0.781]) mark(x, 0.23);
     for (let i = 0; i < 5; i++) flat(0.602 + i * 0.036, 0.315, 0.018, 0.038, '#d4f56a', 0.012);
     for (let i = 0; i < 3; i++) slider(0.81 + i * 0.0165, 0.19, 0.33, [0.4, 0.6, 0.3][i], cap);
-  } else {
-    const back = d * 0.27; // 操作面の中心
-    put(span, 0.012, d * 0.34, start + span / 2, top + 0.006, back + 0.01, panel);
-    for (let i = 0; i < 6; i++) knob(-w * 0.36 + i * 0.058, back + 0.015);
-    put(0.12, 0.012, 0.05, w * 0.12, top + 0.016, back + 0.012, '#8ee6ff');
-    for (let i = 0; i < 4; i++) put(0.03, 0.014, 0.026, w * 0.25 + i * 0.042, top + 0.016, back + 0.012, '#d9d6ce');
-  }
-  if (type.keytar) { // 左に持ち手
-    put(0.26, 0.04, 0.07, -w / 2 - 0.11, 0, 0.02, p.kbColor === SUNBURST ? '#a4501f' : color, 'body');
-    b.add(sphere(V(w / 2 + 0.25, 0, 0.02), 0.04, 0.035, 0.045), panel);
   }
   const m = meshOf(b);
   m.userData = { keytar: !!type.keytar, top: h / 2 + 0.03, depth: d, width: w };
@@ -150,21 +232,42 @@ export function createKeyboard(p) {
 export function createStand(type, w, height) {
   const b = builder();
   const c = '#4a4a55';
+  const rubber = '#17171b';
   const x = w * 0.36;
+  const foot = (px, z) => b.add(sphere(V(px, 0.014, z), 0.026, 0.016, 0.026), rubber);
+  /** 鍵盤を受ける横棒。上にゴムを巻く */
+  const arm = (px, from, to) => {
+    b.add(rod(V(px, height - 0.018, from), V(px, height - 0.018, to), 0.016), c);
+    for (const z of [from + 0.02, to - 0.02]) b.add(rod(V(px, height - 0.018, z - 0.022), V(px, height - 0.018, z + 0.022), 0.022), rubber);
+  };
   if (type === 0) { // X の形
-    for (const z of [-0.07, 0.07]) {
-      b.add(rod(V(-x, 0, z), V(x, height, z), 0.018), c);
-      b.add(rod(V(x, 0, z), V(-x, height, z), 0.018), c);
+    for (const z of [-0.075, 0.075]) {
+      b.add(rod(V(-x, 0.02, z), V(x, height - 0.02, z), 0.018), c);
+      b.add(rod(V(x, 0.02, z), V(-x, height - 0.02, z), 0.018), c);
+    }
+    b.add(rod(V(0, height / 2, -0.1), V(0, height / 2, 0.1), 0.012), METAL); // 交わる所の軸
+    for (const sx of [-x, x]) {
+      arm(sx, -0.12, 0.12);
+      b.add(rod(V(sx, 0.022, -0.13), V(sx, 0.022, 0.13), 0.018), c);
+      for (const z of [-0.13, 0.13]) foot(sx, z);
     }
   } else if (type === 1) { // 4本脚
-    for (const sx of [-x, x]) for (const z of [-0.09, 0.09]) b.add(rod(V(sx * 1.1, 0, z * 1.6), V(sx, height, z), 0.018), c);
-    for (const z of [-0.09, 0.09]) b.add(rod(V(-x, height, z), V(x, height, z), 0.016), c);
+    for (const sx of [-x, x]) {
+      for (const z of [-0.09, 0.09]) {
+        b.add(rod(V(sx * 1.1, 0.02, z * 1.6), V(sx, height - 0.018, z), 0.018), c);
+        foot(sx * 1.1, z * 1.6);
+      }
+      arm(sx, -0.11, 0.11);
+    }
+    for (const z of [-0.09, 0.09]) b.add(rod(V(-x, height - 0.03, z), V(x, height - 0.03, z), 0.012), c);
   } else { // Z の形
     for (const sx of [-x, x]) {
-      b.add(rod(V(sx, 0.02, -0.14), V(sx, 0.02, 0.18), 0.018), c);
-      b.add(rod(V(sx, 0.02, 0.18), V(sx, height, -0.09), 0.022), c);
-      b.add(rod(V(sx, height, -0.11), V(sx, height, 0.13), 0.018), c);
+      b.add(rod(V(sx, 0.022, -0.14), V(sx, 0.022, 0.18), 0.018), c);
+      b.add(rod(V(sx, 0.022, 0.18), V(sx, height - 0.02, -0.09), 0.022), c);
+      arm(sx, -0.12, 0.13);
+      for (const z of [-0.14, 0.18]) foot(sx, z);
     }
+    b.add(rod(V(-x, 0.022, 0.18), V(x, 0.022, 0.18), 0.014), c);
   }
   return meshOf(b);
 }
