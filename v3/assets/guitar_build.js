@@ -1316,6 +1316,8 @@ function stringed(p, bass, detail = 1) {
             b.add(smoothNormals(new THREE.ExtrudeGeometry(heel, { depth: high - 0.008 - z, bevelEnabled: true, bevelSize: trim, bevelThickness: trim, bevelSegments: detail > 1 ? 3 : 1, curveSegments: detail > 1 ? 10 : 4 }), true).translate(0, 0, z + trim), neckWood, finish);
           }
         } else addWood(b, roundNeck(wide, Math.min(base, foot), join, high, shaft, body.curves.heelCap && detail > 2 ? HEEL_SIDES : round), [neckWood, neckFinish, neckDark], stripeCuts); // 指板の端まで木を通して、下を空けない
+        // グレッチ: 胴の上のネックは後でドームの高さまで持ち上がり、縁の近くは下が空くので、胴の表まで木を足す
+        if (arched && GRETSCHES.includes(p.gtShape)) taper(foot + BOARD_CORNER * mm, spans(poly, 0, 0).at(-1) - 0.001, width * 0.08, high - 0.004 - (rim - arched - 0.001), rim - arched - 0.001, neckWood, neckFinish);
         if (body.curves.heelCap) cappedHeel(b, { wide, joint: spans(poly, 0, 0).at(-1), high, deep: shaft, rim, cap: body.curves.heelCap.map((v) => v * unit), color: neckWood, finish: neckFinish, capColor: bind ? bindColor : neckWood, detail });
         const flat = (y) => 0.8 * smooth((y - top + 0.04) / 0.04); // ヘッドの平らな裏へ、先だけ角を立てる
         if (tilted) addWood(b, roundNeck(wide, join, top - HEAD_BLEND, high, shaft, round, 1, () => 0, true), [neckWood, neckFinish, neckDark], stripeCuts); // この先は neckToTilted でヘッドまでつなぐ
