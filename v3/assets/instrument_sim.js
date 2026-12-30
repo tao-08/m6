@@ -1424,11 +1424,13 @@ function pegGroups(pre) {
   ];
 }
 function knobGroups(pre) {
-  const { knob, paintKnob } = choicesNow();
+  const { knob, paintKnob, metalKnob } = choicesNow();
+  const oil = KNOB_COLOR_NAMES.length - 1; // オイルスリックは金属のノブだけ
+  const order = KNOB_COLOR_NAMES.map((_, i) => i).filter((i) => metalKnob || i !== oil);
   if (!knob) return [];
   return [
     optionGroup('ノブ', `${pre}Knob`, KNOB_NAMES, ['knob', 0.05, 0, 0.7], KNOB_ORDER),
-    ...(paintKnob ? [swatchGroup('ノブの色', `${pre}KnobColor`, [knob, ...KNOB_COLOR_SWATCHES], KNOB_COLOR_NAMES)] : []),
+    ...(paintKnob ? [swatchGroup('ノブの色', `${pre}KnobColor`, [knob, ...KNOB_COLOR_SWATCHES], KNOB_COLOR_NAMES, order, (v) => (order.includes(v) ? v : 0))] : []),
   ];
 }
 function tipGroups(pre) {

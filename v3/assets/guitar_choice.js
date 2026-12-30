@@ -78,13 +78,16 @@ const KNOBS = [null, { none: true }, { kind: 'strat', hex: '#f2f0e8' }, { kind: 
   { clear: true }, { kind: 'fluted', hex: '#0c0c0e' }, { knurl: 'dome' }, { knurl: 'barrel' }, { knurl: 'abalone' }, { wood: true, hex: '#2b1a14' }, { chicken: true, hex: '#141212' }, { cut: true }];
 /** 色を塗れないノブ（透明） */
 export const paintsKnob = (p, pre, c) => { const pick = KNOBS[p[`${pre}Knob`] || 0]; return pick ? !pick.none && !pick.clear && !pick.cut : !c?.knobClear; };
+/** 金属のノブか。オイルスリックは、金属のノブだけで選べる */
+export const metalKnob = (p, pre, c) => { const pick = KNOBS[p[`${pre}Knob`] || 0]; if (pick) return Boolean(pick.knurl); if (c?.knobKind) return c.knobKind.kind === 'rimmed'; return !c?.knobClear && Boolean(c?.knurl || c?.knobDome || !c?.knobColor); };
 const bright = (hex) => { const { r, g, b } = new THREE.Color(hex).convertLinearToSRGB(); return 0.3 * r + 0.59 * g + 0.11 * b > 0.5; };
 /**
  * 形か色を選んだノブを1つ描く。描いた（または「なし」で描かなかった）ら true。標準のままなら false を返し、呼んだ側が形ごとのノブを描く。
  * c = 胴の curves、n = 何個目か、z = 置く高さ、under = ノブの下の色
  */
 export function chosenKnob(b, p, pre, c, { n, x, y, z, metal, detail, under }) {
-  const [shape, colour] = [p[`${pre}Knob`] || 0, KNOB_COLORS[p[`${pre}KnobColor`] || 0]];
+  const [shape, tone] = [p[`${pre}Knob`] || 0, KNOB_COLORS[p[`${pre}KnobColor`] || 0]];
+  const colour = tone?.hex === OIL && !metalKnob(p, pre, c) ? null : tone;
   if (!shape && (!colour || c?.knobClear)) return false;
   // 形が標準のまま色だけを選んだときは、その楽器のノブの形に塗る
   const pick = shape ? KNOBS[shape] : c?.knobKind || (c?.knurl ? { knurl: c.knurl } : { knurl: 'barrel' });

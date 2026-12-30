@@ -125,13 +125,17 @@ for (const pre of ['gt', 'ba']) for (let shape = 0; shape <= range(`${pre}Shape`
   const { darker } = await import('../assets/face_shapes.js');
   const oily = (pre, more) => { const g = make(pre, pre === 'gt' ? 0 : 1, more).geometry; const at = g.userData.finishes.indexOf('oil'); return at < 0 ? 0 : g.groups[at].count / 3; };
   assert.deepEqual([oily('gt', {}), oily('ba', {})], [0, 0]);
-  const keys = { gt: { gtMetal: 4, gtTail: 5, gtPegColor: 9, gtKnobColor: 11, gtTip: 9, gtGuardColor: 21 }, ba: { baMetal: 4, baPegColor: 9, baKnobColor: 11, baGuardColor: 21 } };
+  const keys = { gt: { gtMetal: 4, gtTail: 5, gtPegColor: 9, gtTip: 9, gtGuardColor: 21 }, ba: { baMetal: 4, baPegColor: 9, baGuardColor: 21 } };
   for (const [pre, list] of Object.entries(keys)) for (const [key, v] of Object.entries(list)) {
     assert.equal(v, range(key), `${key}: オイルスリックは最後の番号`);
     assert.ok(oily(pre, { [key]: v }) > 20, `${key}: オイルスリックにならない`);
   }
   for (const kind of [2, 3, 4, 5, 6]) assert.ok(oily('gt', { gtPuR: kind, gtPuColor: 6 }) > 20, `ピックアップ ${kind}`);
   for (const kind of [2, 3, 4, 5, 6]) assert.ok(oily('ba', { baPuR: kind, baPuColor: 6 }) > 20, `ベースのピックアップ ${kind}`);
+  // ノブは金属のものだけ。樹脂のノブでは標準の色のまま
+  assert.deepEqual([range('gtKnobColor'), range('baKnobColor')], [11, 11]);
+  for (const [knob, metal] of [[0, false], [2, false], [6, false], [12, false], [13, false], [9, true], [10, true], [11, true]]) assert.equal(oily('gt', { gtKnob: knob, gtKnobColor: 11 }) > 20, metal, `ノブ ${knob}`);
+  assert.ok(make('gt', 1, { gtGuard: 1 }).userData.choices.metalKnob && make('ba', 7).userData.choices.metalKnob && !make('gt', 2).userData.choices.metalKnob);
   assert.ok(oily('gt', { gtPuR: 3, gtPuRing: 8 }) > 20, 'エスカッション');
   for (const t of [0, 0.08, 0.18, 0.36, 0.5]) assert.ok(isOil(darker(OIL, t)));
   for (const hex of FaceParts.INSTRUMENT_COLORS.concat(meta.PICKGUARD_COLORS, meta.KNOB_COLOR_SWATCHES)) if (/^#/.test(hex)) for (const t of [0, 0.18, 0.36, 0.5]) assert.ok(!isOil(darker(hex, t)), `${hex} をオイルスリックと取り違える`);

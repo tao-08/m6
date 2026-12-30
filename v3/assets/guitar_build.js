@@ -30,7 +30,7 @@ import { rickBassPickup } from './guitar_rick_bass.js';
 import { rickTail, rickSwap, stopTail } from './guitar_tail.js';
 import { TAIL, tailParts, throughHoles, backFerrules } from './guitar_tail_parts.js';
 import { mustangVibrato, bigsbyShaft, bigsbySidePlate, SIDE_PLATE, bigsbyCap, bigsby, BIGSBY_SHAFT_Z, maestro, drawBentArm, ARM_PATH_PLATE, ARM_PATH } from './guitar_vibrato.js';
-import { chosenKnob, tipOf, pegOf, pegsFor, paintsKnob, bassBridgesFor, bassBridgeOf, nutOf, nutsFor, platesFor, plateOf } from './guitar_choice.js';
+import { chosenKnob, tipOf, pegOf, pegsFor, paintsKnob, metalKnob, bassBridgesFor, bassBridgeOf, nutOf, nutsFor, platesFor, plateOf } from './guitar_choice.js';
 import { NUT_LOCK, lockNut } from './guitar_nut.js';
 import { slideSwitch, rollerWheel } from './instrument_hardware.js';
 import { GUARD_RIM, GLUED_GUARDS } from './guitar_rules.js';
@@ -1702,8 +1702,9 @@ function stringed(p, bass, detail = 1) {
     plates: p.real ? platesFor(p, pre, c) : [],
     pegs: pegSpot && own.tuner ? pegsFor(pre, own) : [],
     button: own?.tuner?.color || metal,
-    knob: knobSpot && (c?.knobClear ? '#141212' : c?.knurl ? metal : c?.knobKind?.hex || c?.knobColor || metal),
+    knob: knobSpot && (c?.knobClear ? '#141212' : c?.knurl && !c.knobKind ? metal : c?.knobKind?.hex || c?.knobColor || metal),
     paintKnob: paintsKnob(p, pre, c),
+    metalKnob: metalKnob(p, pre, c),
     screws: [...b.screws?.used || []],
     tip: firstTip && (firstTip.tip === 'metal' ? metal : firstTip.color || metal),
   };
