@@ -680,7 +680,7 @@ if (typeof document !== 'undefined') (() => {
     const want = line;
     const mine = canvas;
     try {
-      const v = await trainView3d(canvas, want.legs, new URL(canvas.dataset.three, document.baseURI).href, { back: want.back, rapid: LINES[0].legs, lite: savedGrade() >= 3, onGrade: (g) => { saveGrade(g, false); showGrade(g); } });
+      const v = await trainView3d(canvas, want.legs, new URL(canvas.dataset.three, document.baseURI).href, { back: want.back, rapid: LINES[0].legs, sign: canvas.dataset.sign, lite: savedGrade() >= 3, onGrade: (g) => { saveGrade(g, false); showGrade(g); } });
       if (savedGrade() < 3) v.quality(savedGrade());
       if (want !== line) return; // 読み込みの間に別の路線を選んだ
       // 描画の機能が途中で失われたら、平面に替える

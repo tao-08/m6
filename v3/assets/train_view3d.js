@@ -410,9 +410,15 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
     sheet.used = cy + row;
   }, false);
 
-  // 駅名標の絵。使う駅の分だけ、あとから描き足す
+  // 駅名標の絵。使う面だけを、あとから写す。読めなければ字のない板になる
+  const plateImage = opt && opt.sign ? await new Promise((done) => {
+    const image = new Image();
+    image.onload = () => done(image);
+    image.onerror = () => done(null);
+    image.src = opt.sign;
+  }) : null;
   let plates = null;
-  tex.plate = paint(...trainSign.SHEET, (g) => { plates = trainSign.book(g); }, false);
+  tex.plate = paint(...trainSign.SHEET, (g) => { plates = trainSign.book(g, plateImage); }, false);
 
   tex.glow = paint(64, 64, (g, w) => { const c = g.createRadialGradient(32, 32, 0, 32, 32, 32); c.addColorStop(0, '#fff'); c.addColorStop(0.3, '#777'); c.addColorStop(1, '#000'); g.fillStyle = c; g.fillRect(0, 0, w, w); }, false);
   tex.water = paint(128, 128, (g, w, h) => {

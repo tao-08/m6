@@ -81,17 +81,20 @@ assert.strictEqual(nextPass(0)[0], '代々木');
 assert.strictEqual(nextPass(700)[0], '千駄ヶ谷');
 assert.strictEqual(nextPass(2400), undefined);
 
-// 駅名標。停まる駅と通過する駅は、路線の並びのとなりの駅まで名前と番号がある
+// 駅名標。停まる駅と通過する駅は、画像に絵があり、となりの駅も分かる
 const sign = require('../assets/train_view3d_sign.js');
 LINES.forEach((l) => l.legs.forEach((leg) => {
   const line = l.back ? 'JB' : 'JC';
-  const spots = [[leg.from, line], [leg.to, line], ...leg.passing.map(([n]) => [n, 'JB'])];
-  spots.forEach(([name, code]) => {
-    const near = sign.around(name, code);
-    assert(near, `${name} が ${code} の並びにある`);
-    near.filter(Boolean).forEach(([n]) => assert(sign.STATIONS[n], `${n} の読み`));
+  [[leg.from, line], [leg.to, line], ...leg.passing.map(([n]) => [n, 'JB'])].forEach(([name, code]) => {
+    assert(sign.around(name, code) && sign.spot(name, code, true, true), `${name} の ${code} の駅名標`);
   });
 }));
+Object.entries(sign.FACES).forEach(([line, names]) => names.forEach((n) => assert(sign.around(n, line), `${n} が ${line} の並びにある`)));
+// 画像は、並びから決まる大きさと同じ（駅を足したら tools/train_sign/make.js で作り直す）
+const webp = require('node:fs').readFileSync(`${__dirname}/../assets/train_sign.webp`);
+assert.strictEqual(webp.toString('latin1', 12, 16), 'VP8L');
+const bits = webp.readUInt32LE(21);
+assert.deepStrictEqual([(bits & 0x3fff) + 1, (bits >>> 14 & 0x3fff) + 1], sign.IMAGE);
 assert.deepStrictEqual(sign.around('四ツ谷', 'JC').map(([n]) => n), ['新宿', '四ツ谷', '御茶ノ水']);
 assert.deepStrictEqual(sign.around('千駄ヶ谷', 'JB').map(([n]) => n), ['代々木', '千駄ケ谷', '信濃町']);
 
