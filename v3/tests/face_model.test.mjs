@@ -153,7 +153,7 @@ const plain = size(FaceParts.normalize(jm));
 assert.equal(size(FaceParts.normalize({ ...jm, screws: true })), plain, 'コレクションにネジが出る');
 assert.ok(size({ ...FaceParts.normalize(jm), screws: true }) > plain, 'ネジが描かれない');
 // 1本 = 丸 10 頂点 + 溝 4 頂点。ピックアップの枠のネジ（6本）も数える
-for (const [pre, shape, guard, count] of [['gt', 6, 0, 0], ['gt', 3, 2, 37], ['gt', 6, 1, 17], ['gt', 0, 2, 23], ['gt', 1, 1, 17], ['gt', 1, 2, 24], ['ba', 0, 2, 22], ['ba', 0, 0, 9], ['ba', 1, 2, 26], ['ba', 1, 0, 16]]) {
+for (const [pre, shape, guard, count] of [['gt', 6, 0, 0], ['gt', 3, 2, 37], ['gt', 6, 1, 17], ['gt', 0, 2, 23], ['gt', 1, 1, 17], ['gt', 1, 2, 24], ['gt', 1, 4, 22], ['ba', 0, 4, 16], ['ba', 0, 2, 22], ['ba', 0, 0, 9], ['ba', 1, 2, 26], ['ba', 1, 0, 16]]) {
   const bass = pre === 'ba';
   const many = (p) => (bass ? createBass : createGuitar)(p, 2).geometry.attributes.position.count;
   const p = FaceParts.normalize({ [`${pre}Shape`]: shape, [`${pre}Guard`]: guard });
@@ -177,10 +177,16 @@ for (const create of [createGuitar, createBass, createKeyboard]) {
 count++;
 console.log('  ok   リアルモードだけ材質を分ける');
 // 裏の削りや部品が付く形は面が増える。スマートフォンで重くならない数（5万面）に収める
-for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { gtShape: 3 }], [createBass, { baShape: 0 }], [createGuitar, { gtShape: 2 }], [createGuitar, { gtShape: 9 }]]) {
+for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { gtShape: 3 }], [createBass, { baShape: 0 }], [createGuitar, { gtShape: 2 }], [createGuitar, { gtShape: 9 }],
+  [createGuitar, { gtShape: 1, gtGuard: 4, gtGuardColor: 1 }], [createBass, { baShape: 0, baGuard: 4, baGuardColor: 1 }]]) {
   const geometry = create({ ...FaceParts.normalize(parts), real: true }, 3).geometry;
   const faces = geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
   assert.ok(faces < 50000, `${JSON.stringify(parts)}: リアルの面が多すぎる（${faces}）`);
+}
+// ドレッドノートは胴だけで5万面を超えるので、鳥のピックガードで増える分を見る
+{
+  const faces = (gtGuard) => createGuitar({ ...FaceParts.normalize({ gtShape: 10, gtGuard, gtGuardColor: 15 }), real: true }, 3).geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
+  for (const guard of [4, 5]) assert.ok(faces(guard) - faces(0) < 3000, `ドレッドノート ${guard}: 面が増えすぎる（${faces(guard) - faces(0)}）`);
 }
 count++;
 console.log('  ok   リアルモードの面の数を抑える');
@@ -199,6 +205,17 @@ console.log('  ok   リアルモードの面の数を抑える');
 }
 count++;
 console.log('  ok   バインディングは種類ごとに描ける');
+// 追加のピックガードは、どの大きさでも元のものと違う形になり、位置が壊れない
+for (const [pre, create, shape, guards] of [['gt', createGuitar, 1, [2, 4]], ['gt', createGuitar, 10, [2, 4, 5]], ['ba', createBass, 0, [2, 4]]]) for (const detail of [1, 2, 3]) for (const real of [false, true]) {
+  const sizes = guards.map((v) => {
+    const { array, count } = create({ ...FaceParts.normalize({ [`${pre}Shape`]: shape, [`${pre}Guard`]: v }), real }, detail).geometry.attributes.position;
+    assert.ok(array.every(Number.isFinite), `${pre}Shape ${shape} ${pre}Guard ${v}: 位置が数でない`);
+    return count;
+  });
+  assert.equal(new Set(sizes).size, guards.length, `${pre}Shape ${shape}: 追加のピックガードが描かれない`);
+}
+count++;
+console.log('  ok   形ごとの追加のピックガードを描ける');
 // 写真で測った形は、リアルモードだけネックが実物の長さになる
 for (const gtShape of [0, 1]) for (const gtGuard of [1, 2]) {
   const p = FaceParts.normalize({ gtShape, gtGuard });

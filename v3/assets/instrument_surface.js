@@ -266,7 +266,7 @@ vec2 ageWorn(vec3 p, vec3 n) {
 #endif
 }`;
 /** マーブル模様のピックガード。流した絵の具のような筋。1 白とグレー, 2 赤紫, 3 ホワイトパール（貝のような、向きのそろわない細い筋の入ったかけら）, 4 オーロラパール（白い細かい粒が淡い虹色に光る） */
-export const MARBLE_KINDS = { 16: 1, 17: 2, 13: 3, 19: 4, abalone: 5, tortoise: 6 }; // ピックガードの色の番号（英字はバインディングの柄） → 模様
+export const MARBLE_KINDS = { 16: 1, 17: 2, 13: 3, 19: 4, abalone: 5, tortoise: 6, redtortoise: 7 }; // ピックガードの色の番号（英字はバインディングの柄と、絵の付くピックガードのべっ甲） → 模様
 const MARBLE = `
 #if MARBLE_KIND == 6
 // べっ甲。黒に近い茶の地に、琥珀色のまだら
@@ -275,6 +275,17 @@ vec3 marble(vec2 p, vec3 look, out float shine) {
   float blot = gCloud(p * 330.0 + 2.5 * vec2(gNoise(p * 160.0), gNoise(p * 160.0 + 30.0))), deep = gCloud(p * 90.0 + 30.0);
   vec3 c = mix(vec3(0.020, 0.008, 0.005), vec3(0.13, 0.035, 0.010), smoothstep(0.42, 0.56, blot));
   return mix(c, vec3(0.36, 0.11, 0.022), smoothstep(0.52, 0.68, blot) * smoothstep(0.4, 0.62, deep));
+}
+#elif MARBLE_KIND == 7
+// 赤茶のべっ甲。ピックガードの色「べっ甲」と同じ色あい
+vec3 marble(vec2 p, vec3 look, out float shine) {
+  shine = 0.0;
+  vec2 q = p * 105.0;
+  q += 1.6 * vec2(gCloud(q * 1.05 + 3.0), gCloud(q * 1.05 + 41.0));
+  float v = 0.55 * gCloud(q * 0.85) + 0.45 * gCloud(q * 2.1 + 17.0);
+  vec3 c = mix(vec3(0.022, 0.003, 0.003), vec3(0.085, 0.006, 0.005), smoothstep(0.36, 0.52, v));
+  c = mix(c, vec3(0.20, 0.011, 0.006), smoothstep(0.5, 0.64, v));
+  return mix(c, vec3(0.42, 0.045, 0.009), smoothstep(0.62, 0.78, v));
 }
 #elif MARBLE_KIND > 2
 vec3 marble(vec2 p, vec3 look, out float shine) {
