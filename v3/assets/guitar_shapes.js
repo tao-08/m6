@@ -706,6 +706,7 @@ export const GUITARS = [
       rounded: true,
       wrapPlain: 5.5, // ラップアラウンドは山の無い棒で、高い弦の側がネックへ寄る（度）
       knobs: [[121, 76, 11.6], [75.5, 102.5, 11.6], [119, 135, 11.6], [76.5, 160.5, 11.6]],
+      knobKind: { kind: 'hat', hex: '#15110e', textInk: '#c9c2ae', text: ['TONE', 'VOLUME', 'TONE', 'VOLUME'] },
       knobColor: '#1b1a1e',
       knobLook: { top: '#1b1a1e', size: 0.5 },
       toggle: { at: [-75.5, -139], plate: 16.5, plateColor: '#1b1a1e', color: '#e08a2c', nut: 'round' },
@@ -737,6 +738,7 @@ export const GUITARS = [
       rounded: true,
       wrapPlain: 5.5, // ラップアラウンドは山の無い棒で、高い弦の側がネックへ寄る（度）
       knobs: [[125, 65, 11.6], [75.5, 114, 11.6], [117.5, 124.5, 11.6], [77.5, 172.5, 11.6]],
+      knobKind: { kind: 'hat', hex: '#15110e', textInk: '#c9c2ae', text: ['TONE', 'VOLUME', 'TONE', 'VOLUME'] },
       knobColor: '#1b1a1e',
       knobLook: { top: '#1b1a1e', size: 0.5 },
       toggle: { at: [78, 62], plate: 16.5, plateColor: '#1b1a1e', color: '#e08a2c', nut: 'round' },

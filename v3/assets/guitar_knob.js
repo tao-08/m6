@@ -25,15 +25,15 @@ const KNURLS = {
   drum: { r: 10, tall: 16, band: [0.05, 0.86], dome: 0, cells: [88, 10] }, // レブスター。細かい刻みと、みがいた平らな上の面
   ray: { r: 9, tall: 17, band: [0.2, 0.8], dome: 0.8, cells: [40, 6] }, // スティングレイ。上下に刻みの無い帯
   domeBass: { r: 8.4, tall: 15, band: [0.03, 0.72], dome: 2.6, cells: [48, 6] }, // 面の数の残りが少ない TRBX 用
-  domeLight: { r: 9, tall: 16, band: [0.03, 0.72], dome: 2.8, cells: [36, 5] }, // 同じく、パシフィカ用
+  domeLight: { r: 9, tall: 16, band: [0.03, 0.72], dome: 2.8, cells: [36, 5], sides: 18 }, // 同じく、パシフィカ用
 };
 export function knurledKnob(b, { kind, x, y, z, color, detail }) {
   const fine = detail > 2;
-  const { r: wide, tall: height, band, dome, cells: [around, rows] } = KNURLS[kind];
+  const { r: wide, tall: height, band, dome, cells: [around, rows], sides = around > 60 ? 48 : 24 } = KNURLS[kind];
   const [r, tall] = [wide * MM, height * MM];
   const [low, high] = [tall * band[0], tall * band[1]];
   const add = (g, hex = color) => b.add(g.rotateX(PI / 2).translate(x, y, z), hex, { finish: 'metal' });
-  const lathe = (line) => add(new THREE.LatheGeometry(line.map(([w, h]) => new THREE.Vector2(w, h)), fine ? (around > 60 ? 48 : 24) : 20));
+  const lathe = (line) => add(new THREE.LatheGeometry(line.map(([w, h]) => new THREE.Vector2(w, h)), fine ? sides : 20));
   const deep = 0.3 * MM;
   lathe([[r, 0], [r, low], [r - deep, low + deep]]);
   if (dome) {
