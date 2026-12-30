@@ -114,6 +114,47 @@ export function realNeck(pre, shapeIndex, body) {
  * 高さは胴の面（front）から測る。弦はナットから駒までまっすぐ張り、ナットと最後のフレットの所の高さから駒の高さを決める
  */
 export const FRET_TOP = 0.0167; // フレットの頭。指板の面（0.015）から約1.6mm
+/**
+ * 指板の胴の側の端の輪郭。[x, y, 外向きの x, y] を、左の辺から端をまわって右の辺へ並べる
+ * half = 端の幅の半分、sag = 真ん中が胴の側へ張り出す量、corner = 角の丸みの半径
+ */
+export function boardEnd({ half, foot, sag, corner, fine }) {
+  const at = (x) => foot - sag * Math.max(0, 1 - (x / half) ** 2);
+  const inner = half - corner;
+  const base = at(inner);
+  const turn = Array.from({ length: fine + 1 }, (_, i) => { const a = PI / 2 * i / fine; return [Math.cos(a), Math.sin(a)]; });
+  const edge = sag ? Array.from({ length: 7 }, (_, i) => inner * (i / 4 - 0.75)).map((x) => { const l = Math.hypot(1, 2 * sag * x / half ** 2); return [x, at(x), 2 * sag * x / half ** 2 / l, -1 / l]; }) : [];
+  return [
+    ...turn.map(([c, s]) => [-inner - corner * c, base + corner * (1 - s), -c, -s]),
+    ...edge,
+    ...turn.reverse().map(([c, s]) => [inner + corner * c, base + corner * (1 - s), c, -s]),
+  ];
+}
+/**
+ * 指板。上の縁を roll の半径で丸める。end = boardEnd の輪郭、[half, top] = ナットの側の幅の半分と高さ、z0〜z1 = 厚み
+ * [縁（側面から inset だけ内側まで）, その内側の上の面] を返す。inset は縁の飾りの幅
+ */
+export function boardPlate({ end, half, top, z0, z1, roll, inset = roll, fine }) {
+  const line = [[-half, top, -1, 0], ...end, [half, top, 1, 0]];
+  const rings = [[0, z0, 0], ...Array.from({ length: fine + 1 }, (_, i) => { const a = PI / 2 * i / fine; return [roll * (1 - Math.cos(a)), z1 - roll * (1 - Math.sin(a)), a]; })];
+  if (inset > roll) rings.push([inset, z1, PI / 2]);
+  const at = ([x, y, nx, ny], [d, z]) => [x - nx * d, y - ny * d, z];
+  const [position, normal] = [[], []];
+  rings.slice(1).forEach((up, k) => {
+    const low = rings[k];
+    line.slice(1).forEach((q, i) => {
+      const p = line[i];
+      for (const [v, r] of [[p, low], [q, low], [q, up], [p, low], [q, up], [p, up]]) {
+        position.push(...at(v, r));
+        normal.push(v[2] * Math.cos(r[2]), v[3] * Math.cos(r[2]), Math.sin(r[2]));
+      }
+    });
+  });
+  const rim = new THREE.BufferGeometry();
+  rim.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  rim.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+  return [rim, new THREE.ShapeGeometry(new THREE.Shape(line.map((v) => new THREE.Vector2(...at(v, [inset, 0]))))).translate(0, 0, z1)];
+}
 /** フレット。断面は丸い山で、両端は上ほど内側へ斜めに削ってある。原点は指板の面 */
 export function fretWire(wide, detail) {
   const STEPS = detail > 2 ? 6 : 2;

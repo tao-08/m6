@@ -220,7 +220,7 @@ for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { 
   ...[8, 9, 10, 11, 12, 13].map((baShape) => [createBass, { baShape }])]) {
   const geometry = create({ ...FaceParts.normalize(parts), real: true }, 3).geometry;
   const faces = geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
-  const most = [12, 23, 24].includes(parts.gtShape) ? 92000 : parts.baShape > 7 ? 53000 : parts.gtShape === 15 ? 51000 : 50000; // パシフィカは、磁石24本の周りの溝まで描く。グレッチは胴の丸みとビグスビーで5万面を超えるので、今より増えないことだけを見る。 5弦は、糸巻きと弦と駒とナットの溝が1つずつ多い。リッケンバッカーは、金具が多い
+  const most = [12, 23, 24].includes(parts.gtShape) ? 92000 : parts.baShape > 7 ? 54000 : parts.gtShape === 15 ? 51000 : 50000; // パシフィカは、磁石24本の周りの溝まで描く。グレッチは胴の丸みとビグスビーで5万面を超えるので、今より増えないことだけを見る。 5弦は、糸巻きと弦と駒とナットの溝が1つずつ多い。リッケンバッカーは、金具が多い
   assert.ok(faces < most, `${JSON.stringify(parts)}: リアルの面が多すぎる（${faces}）`);
 }
 { // 4弦のヘッドはリアルだけ実物の長さ。'51 の駒は2つ。平らな裏にもぼかしが出る
@@ -270,7 +270,7 @@ for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { 
 {
   const faces = (o) => createGuitar({ ...FaceParts.normalize({ gtShape: 0, ...o }), real: true }, 3).geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
   const [open, shut, clear] = [faces({}), faces({ gtLid: 1, gtGuardColor: 0 }), faces({ gtLid: 1, gtGuardColor: 18 })];
-  assert.ok(shut < open && clear > shut && clear < 50500, `裏蓋: 面の数（${open} / ${shut} / ${clear}）`);
+  assert.ok(shut < open && clear > shut && clear < 51500, `裏蓋: 面の数（${open} / ${shut} / ${clear}）`);
 }
 // ドレッドノートは胴だけで5万面を超えるので、鳥のピックガードで増える分を見る
 {
