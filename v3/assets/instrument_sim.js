@@ -508,7 +508,7 @@ let favorites = favBtn ? JSON.parse(root.dataset.favorites) : [];
 let favBusy = false;
 
 /** 標準のときは保存しない項目と、その値（lib/instrument_favorite.php と同じ） */
-const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Lid']
+const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Lid', 'Peg', 'PegButton', 'PegColor', 'Knob', 'KnobColor', 'Tip']
   .filter((name) => FaceParts.FIELDS[kind + name]).map((name) => [kind + name, FaceParts.FIELDS[kind + name][2]]));
 
 /** 今の楽器の組み合わせ（保存する形） */

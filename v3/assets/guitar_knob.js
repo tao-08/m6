@@ -24,12 +24,13 @@ const KNURLS = {
   barrel: { r: 9.5, tall: 17, band: [0.03, 0.86], dome: 0, cells: [64, 11] }, // テレキャスター
   drum: { r: 10, tall: 16, band: [0.05, 0.86], dome: 0, cells: [88, 10] }, // レブスター。細かい刻みと、みがいた平らな上の面
   ray: { r: 9, tall: 17, band: [0.2, 0.8], dome: 0.8, cells: [40, 6] }, // スティングレイ。上下に刻みの無い帯
+  abalone: { r: 9.5, tall: 16, band: [0.03, 0.8], dome: 0.6, cells: [56, 9], shell: 7.9 }, // 上に貝をはめたもの。shell = 貝の半径
   domeBass: { r: 8.4, tall: 15, band: [0.03, 0.72], dome: 2.6, cells: [48, 6] }, // 面の数の残りが少ない TRBX 用
   domeLight: { r: 9, tall: 16, band: [0.03, 0.72], dome: 2.8, cells: [36, 5], sides: 18 }, // 同じく、パシフィカ用
 };
 export function knurledKnob(b, { kind, x, y, z, color, detail }) {
   const fine = detail > 2;
-  const { r: wide, tall: height, band, dome, cells: [around, rows], sides = around > 60 ? 48 : 24 } = KNURLS[kind];
+  const { r: wide, tall: height, band, dome, cells: [around, rows], sides = around > 60 ? 48 : 24, shell } = KNURLS[kind];
   const [r, tall] = [wide * MM, height * MM];
   const [low, high] = [tall * band[0], tall * band[1]];
   const add = (g, hex = color) => b.add(g.rotateX(PI / 2).translate(x, y, z), hex, { finish: 'metal' });
@@ -42,6 +43,10 @@ export function knurledKnob(b, { kind, x, y, z, color, detail }) {
   } else {
     lathe([[r - deep, high - deep], [r, high], [r, tall - 0.5 * MM], [r - 0.15 * MM, tall - 0.15 * MM], [r - 0.5 * MM, tall]]);
     lathe([[r - 0.5 * MM, tall], [0, tall]]);
+  }
+  if (shell) { // 縁より少し盛り上がった貝
+    const R = shell * MM;
+    b.add(new THREE.LatheGeometry([[R, tall - 0.7 * MM], [R * 0.96, tall + 0.1 * MM], [R * 0.7, tall + 0.65 * MM], [R * 0.35, tall + 0.9 * MM], [0, tall + 0.98 * MM]].map(([w, h]) => new THREE.Vector2(w, h)), fine ? 32 : 14).rotateX(PI / 2).translate(x, y, z), '#8f9a86', { finish: 'guard:abalone' });
   }
   if (!fine) { lathe([[r - deep, low + deep], [r - deep, high - deep]]); return; } // 小さく見せるときは刻みを省く
   // 山と谷を互い違いに並べると、ひし形の刻みになる
@@ -203,6 +208,49 @@ export function flutedKnob(b, { k = 1, disc, text, hex = '#0c0c0e', skirt = 12.6
   }
   // 横のネジの穴
   put(new THREE.CircleGeometry(1.5 * k * MM, 12).rotateX(PI / 2).translate(0, -8.75 * k * MM, top * 0.5 * MM), '#3a3a3e', 'metal');
+}
+/** 指す向きへ伸びたひれのある、アンプの形のつまみ（チキンヘッド）。長さは写真の比率（台の直径 19.5mm、ひれ 31mm） */
+export function chickenKnob(b, { hex, ...at }) {
+  const put = placer(b, at);
+  const finish = 'knob';
+  put(lathed([[9.8, 0], [9.8, 1.4], [9.5, 4], [8.6, 7.6], [7.2, 9.8], [6.6, 10.4]], 30), hex, finish);
+  put(lathed([[6.6, 10.4], [0, 10.6]], 30), hex, finish);
+  // ひれ。[先への長さ, 高さ] の輪郭を、上から見て先細りの板にする。+y が指す向き
+  const line = [[-11.4, 0], [-11.8, 9], [-10.6, 14.6], [-7, 16.4], [0, 15.2], [7, 12.6], [13, 8.4], [17.4, 3.2], [18.6, 0]];
+  const half = (v) => (v < 0 ? 3.2 : 3.2 - 2.4 * (v / 18.6) ** 0.9); // 厚みの半分
+  const list = [];
+  const tri = (...points) => { for (const [u, v, w] of points) list.push(u * MM, v * MM, w * MM); };
+  const top = (v) => half(v) * 0.72; // 上へ少し細くなる
+  for (let i = 0; i < line.length - 1; i++) {
+    const [[v0, h0], [v1, h1]] = [line[i], line[i + 1]];
+    for (const s of [1, -1]) {
+      const [p, q, t, u] = [[s * half(v0), v0, 0], [s * half(v1), v1, 0], [s * (h1 ? top(v1) : half(v1)), v1, h1], [s * (h0 ? top(v0) : half(v0)), v0, h0]];
+      if (s > 0) tri(p, q, t, p, t, u); else tri(p, t, q, p, u, t);
+    }
+    const [l0, l1] = [h0 ? top(v0) : half(v0), h1 ? top(v1) : half(v1)];
+    tri([-l0, v0, h0], [l0, v0, h0], [l1, v1, h1], [-l0, v0, h0], [l1, v1, h1], [-l1, v1, h1]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
+  g.computeVertexNormals();
+  put(g, hex, finish);
+  const pale = new THREE.Color(hex).convertLinearToSRGB();
+  const mark = pale.r + pale.g + pale.b > 1.6 ? '#1c1b1f' : '#f4f2ee';
+  const slope = line.slice(5, 8).map(([v, h]) => [v, h + 0.12]);
+  for (let i = 0; i < slope.length - 1; i++) { // 先の白い線
+    const [[v0, h0], [v1, h1]] = [slope[i], slope[i + 1]];
+    const m = new THREE.BufferGeometry();
+    m.setAttribute('position', new THREE.Float32BufferAttribute([[-0.45, v0, h0], [0.45, v0, h0], [0.45, v1, h1], [-0.45, v0, h0], [0.45, v1, h1], [-0.45, v1, h1]].flat().map((v) => v * MM), 3));
+    m.computeVertexNormals();
+    put(m, mark, 'plastic');
+  }
+}
+/** 上の丸い木のつまみ。縁の近くに白い点 */
+export function woodKnob(b, { hex, ...at }) {
+  const put = placer(b, at);
+  put(lathed([[9.3, 0], [9.5, 0.4], [9.5, 11.6], [9.2, 13.4], [8.3, 14.9], [6.8, 15.7], [4, 16.1], [0, 16.2]], 40), hex, 'panel');
+  put(new THREE.CircleGeometry(0.8 * MM, 12).translate(0, 6.2 * MM, 15.98 * MM), '#f4f2ee', 'plastic');
+  put(new THREE.CircleGeometry(1.6 * MM, 14).rotateX(PI / 2).translate(0, -9.53 * MM, 6 * MM), '#0b0706', 'plastic'); // 留めるネジの穴
 }
 /** 黒い金属の筒に、光る細い縁（ヤマハ BB） */
 export function rimmedKnob(b, { metal, hex = '#63666d', ...at }) {
