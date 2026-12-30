@@ -15,7 +15,7 @@ export function buildInstrument(kind, p, detail = 2) {
     }
     group.rotation.set(0.2, Math.PI, 0); // 弾く人の側を正面にする
   } else {
-    const mesh = (kind === 'ba' ? Items.createBass : Items.createGuitar)(p, detail);
+    const mesh = (kind === 'ba' ? Items.createBass : Items.createGuitar)(p[`${kind}Off`] && p.real ? { ...p, making: true } : p, detail); // 部品を外す形は、部品ごとに分けて作る（takeOff）
     if (p.lefty) mesh.scale.x = -1; // 左利きは右利きの鏡像。弦の並びも胴もつまみも入れ替わる
     group.add(mesh);
   }

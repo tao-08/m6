@@ -112,7 +112,7 @@ render_header('ギャラリー', 'tools');
     <?php endif; ?>
     <div class="form-actions"><a class="btn btn--primary btn--sm" href="instrument_sim" data-view-copy<?= $mine ? ' data-mine' : '' ?>><?= icon('edit') ?> 編集</a></div>
 <?= sheet_close() ?>
-<script type="importmap"><?= instrument_import_map(['instrument_build', 'instrument_real', 'instrument_knob', 'instrument_cut', 'instrument_surface', 'instrument_stickers']) ?></script>
+<script type="importmap"><?= instrument_import_map(['instrument_build', 'instrument_real', 'instrument_knob', 'instrument_cut', 'instrument_surface', 'instrument_stickers', 'instrument_stage']) ?></script>
 <script src="<?= asset_url('assets/face_parts.js') ?>"></script>
 <script type="module" src="<?= asset_url('assets/instrument_gallery.js') ?>"></script>
 <?php endif; ?>

@@ -29,6 +29,15 @@ assert.deepEqual([...meta.KNOB_ORDER].sort((a, b) => a - b), meta.KNOB_NAMES.map
 assert.deepEqual([meta.KNOB_NAMES[FaceParts.KNOB_NONE], meta.TIP_NAMES[FaceParts.TIP_NONE]], ['なし', 'なし']);
 console.log('  ok   部品: 名前と見本の数が項目と同じ');
 
+// Off は2進数の桁ごとに別々に変わる。弦は、ペグかブリッジが無ければ張れない
+{
+  const { OFF, isOff, withOff, missing } = await import('../assets/instrument_stage.js');
+  const all = OFF.reduce((v, name) => withOff(v, name, true), 0);
+  assert.deepEqual([range('gtOff'), range('baOff')], [all, all]);
+  for (const name of OFF) assert.deepEqual(OFF.filter((other) => !isOff(withOff(all, name, false), other)), [name]);
+  assert.deepEqual(['Peg', 'Bridge', 'String'].map((name) => missing({ gtOff: withOff(0, name, true) }, 'gt').hide), [['peg', 'string'], ['bridge', 'string'], ['string']]);
+  assert.deepEqual(missing({}, 'gt'), { hide: [], cavity: [] });
+}
 // Fit は桁ごとに別々に変わる
 assert.deepEqual([withFit(5650, 'Pin', 2), withFit(withFit(0, 'Plate', 5), 'Bridge', 6), FITS.map((name) => fitOf(5136, name))], [5620, 5006, [6, 3, 1, 5]]);
 // ネジの色の番号

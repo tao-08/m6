@@ -4,6 +4,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
 import { buildInstrument } from './instrument_build.js';
+import { takeOff } from './instrument_stage.js';
 import { SHAPE_NAMES } from './face_instrument_meta.js';
 import { createStickerView } from './instrument_stickers.js';
 
@@ -19,7 +20,7 @@ document.querySelectorAll('[data-shape]').forEach((el) => { el.textContent = sha
 function createViewer() {
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, stencil: true, preserveDrawingBuffer: true });
   } catch (e) {
     console.error(e);
     return null;
@@ -42,6 +43,7 @@ function createViewer() {
     const p = { ...window.FaceParts.normalize(item.parts), lefty: Boolean(item.parts.lefty), real: true, skins: true, screws: true };
     const obj = buildInstrument(item.kind, p, detail);
     look.dress(obj);
+    if (item.kind !== 'kb') takeOff(obj, item.kind, p);
     scene.add(obj);
     return obj;
   };
@@ -104,7 +106,7 @@ function createViewer() {
     /** 一覧の画像を作る。プレビュー中の楽器は隠して描き、呼んだ側で描き直す */
     shoot(item) {
       if (shown) shown.visible = false;
-      const obj = build(item, 2);
+      const obj = build(item, item.parts[`${item.kind}Off`] ? 3 : 2); // 部品の無い所の穴は、細かい形だけにある
       stickers.set(item.stickers, Boolean(item.parts.lefty));
       look.set(scene, { gloss: true, light: true }); // 一覧の画像はプレビューの切り替えに関係なく同じ見た目
       renderer.setPixelRatio(1);

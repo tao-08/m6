@@ -24,7 +24,8 @@ $stickers = instrument_sticker_list(db(), (int)current_user()['user_id'], is_adm
 render_header('楽器シミュレーター', 'tools');
 ?>
 <link rel="stylesheet" href="<?= asset_url('assets/instrument_sim.css') ?>">
-<script type="importmap"><?= instrument_import_map(['instrument_build', 'instrument_real', 'instrument_knob', 'instrument_cut', 'instrument_surface', 'instrument_stickers']) ?></script>
+<script type="importmap"><?= instrument_import_map(['instrument_build', 'instrument_real', 'instrument_knob', 'instrument_cut', 'instrument_surface', 'instrument_stickers', 'instrument_stage', 'instrument_making', 'instrument_steps', 'instrument_effects',
+    ...array_map(static fn (string $path): string => basename($path, '.js'), glob(__DIR__ . '/assets/instrument_fx_*.js'))]) ?></script>
 
 <nav class="crumbs"><a href="tools?tab=game&amp;sub=instrument">ツール</a> / 楽器シミュレーター</nav>
 <h1 class="display display--sm">楽器シミュレーター</h1>
@@ -42,6 +43,7 @@ render_header('楽器シミュレーター', 'tools');
         <div class="isim-stage__looks" data-looks>
             <button type="button" class="icon-btn is-active" data-look="gloss" aria-pressed="true" aria-label="光沢" title="光沢"><?= icon('flare') ?></button>
             <button type="button" class="icon-btn is-active" data-look="light" aria-pressed="true" aria-label="照明" title="照明"><?= icon('lightbulb') ?></button>
+            <button type="button" class="icon-btn isim-sound" data-act="sound" aria-pressed="true" aria-label="効果音" title="効果音"><?= icon('volume_up') ?></button>
         </div>
         <div class="isim-stage__tools">
             <?php if ($favorites !== null): ?>
@@ -63,7 +65,12 @@ render_header('楽器シミュレーター', 'tools');
             <button type="button" class="icon-btn icon-btn--sm" data-editing-end aria-label="編集を終了" title="編集を終了"><?= icon('close') ?></button>
         </div>
         <div class="isim-favs" data-favs role="group" aria-label="お気に入り" hidden></div>
-        <div class="tabs isim-tabs" data-tabs role="group" aria-label="楽器の種類"></div>
+        <div class="isim-kinds">
+            <div class="tabs isim-tabs" data-tabs role="group" aria-label="楽器の種類"></div>
+            <button type="button" class="btn btn--sm isim-make" data-act="make" aria-pressed="false"><?= icon('handyman') ?> 1から組み立てる</button>
+        </div>
+        <div class="tabs isim-sections isim-steps" data-steps role="group" aria-label="工程" hidden></div>
+        <div class="isim-step-nav" data-step-nav hidden></div>
         <div class="tabs isim-sections" data-sections role="group" aria-label="設定の種類" hidden></div>
         <div class="isim-panel" data-panel></div>
     </div>
