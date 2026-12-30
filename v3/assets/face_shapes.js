@@ -21,14 +21,25 @@ export const meshOf = (b) => new THREE.Mesh(b.build(), paint);
 
 /* ----- 形をまとめる（描画の回数を増やさない） -----
  * finishOf(色) を渡すと、面を質感の名前ごとに分け、材質の並び順を geometry.userData.finishes に入れる（楽器シミュレーターのリアルモード）。
- * 渡さなければ分けない */
-export function builder(bones = null, deep = 0, finishOf = null) {
+ * 渡さなければ分けない。
+ * parts = true なら、part(名前) の後に足した面がどの部品かを覚え、geometry.userData.parts に入れる（組み立てモード） */
+export function builder(bones = null, deep = 0, finishOf = null, parts = false) {
   const position = [];
   const normal = [];
   const color = [];
   const skin = [];
   const index = [];
   const faces = new Map(); // 質感の名前 → 面
+  const owner = []; // 頂点ごとの部品の番号
+  const names = ['body'];
+  let current = 0;
+  /** この後に足す面の部品。返り値 = 前の部品の名前 */
+  const part = (name) => {
+    const before = names[current];
+    if (!names.includes(name)) names.push(name);
+    current = names.indexOf(name);
+    return before;
+  };
   const c = new THREE.Color();
   /** geo を color で足す。o.bone = 骨の名前、o.paint(面の中心) = 面ごとの色、o.tint(頂点の位置) = 頂点ごとの色、o.shade(x,y,z) = 影の濃さ 0〜1、o.scale と o.up = 大きさと上への移動、o.matrix = 置き場所、o.finish = 質感の名前（無ければ色から決める） */
   function add(geo, hex, o = {}) {
@@ -56,6 +67,7 @@ export function builder(bones = null, deep = 0, finishOf = null) {
       const t = o.shade && deep ? Math.min(1, o.shade(p.getX(i), p.getY(i), p.getZ(i)) * deep) : 0;
       color.push(c.r * lerp(1, warm[0], t), c.g * lerp(1, warm[1], t), c.b * lerp(1, warm[2], t));
       skin.push(bone);
+      if (parts) owner.push(current);
     }
     let into = index;
     if (finishOf) {
@@ -93,6 +105,7 @@ export function builder(bones = null, deep = 0, finishOf = null) {
       });
     }
     g.setIndex(index);
+    if (parts) g.userData.parts = { names, owner: Uint8Array.from(owner) };
     return g;
   }
   /** いまの頂点の数。shift に渡して、そこから後に足した分を指す */
@@ -141,6 +154,7 @@ export function builder(bones = null, deep = 0, finishOf = null) {
       if (!middles.has(key)) {
         for (const [list, n] of [[position, 3], [normal, 3], [color, 3]]) for (let k = 0; k < n; k++) list.push((list[i * n + k] + list[j * n + k]) / 2);
         skin.push(skin[i]);
+        if (parts) owner.push(owner[i]);
         middles.set(key, size() - 1);
       }
       return middles.get(key);
@@ -164,7 +178,7 @@ export function builder(bones = null, deep = 0, finishOf = null) {
       for (let i = 0; i < old.length; i += 3) split(list, old[i], old[i + 1], old[i + 2]);
     }
   }
-  return { add, weld, crown, build, size, shift, refine };
+  return { add, part, weld, crown, build, size, shift, refine };
 }
 
 /* ----- 形の道具 ----- */
