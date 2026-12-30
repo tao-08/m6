@@ -14,7 +14,7 @@ import { V, PI, box, builder, darker } from './face_shapes.js';
 import { topFace, toEdge, underLine } from './guitar_geometry.js';
 import { MM } from './guitar_rules.js';
 import { METAL } from './guitar_paint.js';
-import { wiresOf } from './guitar_wiring.js';
+import { wiresOf, wiringOf } from './guitar_wiring.js';
 
 const ROUTE_DEEP = 17;   // ピックアップの穴
 const CONTROL_DEEP = 36; // つまみの穴
@@ -220,6 +220,14 @@ const TIN = '#c9cbcd';      // はんだと端子
 const CLOTH = ['#e8dfc0', '#1c1b1e'];
 const BRAID = '#8f9192';
 
+/*
+ * TRBX の基板。ヤマハの整備書の TRBX604FM/605FM の MAIN 基板の図から測った。長さは図の画素で、バランサーの軸から音量の軸までが 376
+ * PLUGS = コネクター [バランサーの軸から音量へ向かう位置, ポットを付ける面からの深さ, 幅, 面（-1 = ポットの側、1 = 裏側）]
+ */
+const BOARD_SPAN = 376, BOARD_AWAY = 11; // ポットの軸から基板までの距離（mm。推定）
+const PLUGS = { front: [-166, 86, 40, -1], rear: [-166, 32, 40, -1], earth: [121, 36, 68, -1], change: [238, 32, 82, -1], battery: [403, 112, 64, -1], eq: [306, 176, 136, 1], treble: [153, 176, 94, 1], jack: [-154, 174, 68, 1] };
+const PLUG_OF = { in0: 'front', in1: 'rear', can: 'earth', out: 'change', toB: 'eq', toM: 'eq', toT: 'treble', sleeve: 'jack' };
+
 /** 電装を描く道具。z の向き side = 1 なら表の面から下へ、-1 なら裏の穴の底から裏へ下がる */
 function electronics(b, detail) {
   const fine = detail > 2;
@@ -239,6 +247,23 @@ function electronics(b, detail) {
         b.add(new THREE.SphereGeometry(1.7 * MM, 8, 6).translate(dx * MM, -18.6 * MM, -1.8 * MM).rotateZ(turn).translate(x, y, z), TIN, { finish: 'metal' });
       }
       b.add(new THREE.SphereGeometry(3 * MM, 10, 6).scale(1, 1, 0.45).translate(-4 * MM, 4 * MM, -12 * MM).rotateZ(turn).translate(x, y, z), TIN, { finish: 'metal' }); // 缶にのせたはんだ
+    },
+    /** 基板に直に付く、小さいポット。端子は基板の側を向く */
+    boardPot(x, y, z, turn) {
+      turned(x, y, z, [[0, -0.4], [8, -0.4], [8, -13], [7.4, -13.8], [0, -13.8]], CAN);
+      turned(x, y, z, [[7.8, -0.3], [4.2, -0.2]], TIN);
+      for (const dx of [-5, 0, 5]) {
+        block(1.4, 4, 0.8, [dx, -8.6, -7, x, y, z], turn, TIN);
+        b.add(new THREE.SphereGeometry(1.7 * MM, 8, 6).scale(0.8, 0.8, 0.8).translate(dx * MM, -(BOARD_AWAY - 0.8) * MM, -7 * MM).rotateZ(turn).translate(x, y, z), TIN, { finish: 'metal' });
+      }
+      b.add(new THREE.SphereGeometry(3 * MM, 10, 6).scale(1, 1, 0.45).translate(-3 * MM, 3 * MM, -13.8 * MM).rotateZ(turn).translate(x, y, z), TIN, { finish: 'metal' });
+    },
+    /** TRBX の基板。バランサーと音量のポットの横に立つ。turn = バランサーから音量への向き、k = 図の 1 画素の長さ（mm） */
+    standing(x, y, z, turn, k) {
+      const at = (along, down, off) => [along, -BOARD_AWAY - off, -down, x, y, z];
+      block(638 * k, 1.6, 202 * k, at(119 * k, 101 * k, 0.8), turn, '#2f6b45', 'matte');
+      for (const [along, down, wide, side] of Object.values(PLUGS)) block(wide * k, 6, 5.4, at(along * k, down * k, side > 0 ? 4.4 : -3), turn, '#e9e4d3', 'plastic');
+      block(36 * k, 1.8, 26 * k, at(-19 * k, 108 * k, 2.4), turn, '#1b1b1f', 'plastic'); // 増幅の部品
     },
     /** レバーの切り替え。長い板の下に、茶色の接点の板 */
     blade(x, y, z, turn) {
@@ -500,7 +525,17 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
     return o ? Math.atan2(o.x - v.x, v.y - o.y) : 0;
   };
   const turns = controls.map((v, i) => (v.dir ? Math.atan2(v.dir[1], v.dir[0]) - PI / 2 : v.kind === 'pot' ? facing(v, towards(v)) : v.kind === 'toggle' ? 0 : TURNS[i % 5]));
+  // TRBX は、バランサーと音量が基板に直に付く
+  const rig = (() => {
+    if (wiringOf(pre, shape)?.type !== 'trbx') return null;
+    const names = wiringOf(pre, shape).pots.split(' '), at = controls.flatMap((v, i) => (v.kind === 'pot' ? [i] : [])), [f, v] = ['F', 'V'].map((name) => at[names.indexOf(name)]);
+    if (f === undefined || v === undefined) return null;
+    const [a, z] = [controls[f], controls[v]], turn = Math.atan2(z.y - a.y, z.x - a.x), k = Math.hypot(z.x - a.x, z.y - a.y) / MM / BOARD_SPAN;
+    const point = (along, down, off) => [a.x + (Math.cos(turn) * along * k + Math.sin(turn) * (BOARD_AWAY + off)) * MM, a.y + (Math.sin(turn) * along * k - Math.cos(turn) * (BOARD_AWAY + off)) * MM, mount(a) - down * k * MM];
+    return { f, v, a, turn, k, point, own: (i) => i === f || i === v, out: (side) => [Math.sin(turn) * side, -Math.cos(turn) * side] };
+  })();
   controls.forEach((v, i) => {
+    if (rig?.own(i)) { turns[i] = rig.turn; t.squash = 1; t.boardPot(v.x, v.y, mount(v), rig.turn); return; }
     const turn = turns[i];
     t.squash = v.kind === 'pot' ? 1 : room(v);
     t[v.kind](v.x, v.y, mount(v), turn);
@@ -523,13 +558,20 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
   const potsAt = controls.filter((v) => v.kind === 'pot');
   const plank = potsAt.length ? [...centreOf(potsAt.map((v) => [v.x, v.y])), Math.max(floor, Math.min(...potsAt.map(deep)) - 3 * MM)] : null;
   const links = wiresOf(pre, shape, controls, count + 1, jack);
-  if (links.some(({ from, to }) => from[0] === 'board' || to[0] === 'board')) { b.part('pot'); t.board(...plank); b.part('wire'); }
+  if (links.some(({ from, to }) => from[0] === 'board' || to[0] === 'board')) { b.part('pot'); if (rig) { t.squash = 1; t.standing(rig.a.x, rig.a.y, mount(rig.a), rig.turn, rig.k); } else t.board(...plank); b.part('wire'); }
   let pins = 0; // 基板につないだ線の数
+  const plugged = {}; // コネクターごとの、つないだ線の数
   const shared = new Map(); // 同じ所に付く線を、少しずつずらす
   /** 端子の位置と、線が出ていく向き { p: [x, y, z], out: [x, y] } */
   const terminal = ([part, lug]) => {
     const n = shared.get(`${part}:${lug}`) || 0;
     shared.set(`${part}:${lug}`, n + 1);
+    if (rig && part === 'board') { // コネクターの穴。ポットへは、基板の銅の線が行く
+      const plug = PLUG_OF[lug];
+      if (!plug) return { p: rig.point(lug.endsWith('mix') || lug === 'inMixed' ? 40 : 330, 60, 0), out: [0, 0] };
+      const [along, down, wide, side] = PLUGS[plug], step = plugged[plug] = (plugged[plug] ?? -1) + 1;
+      return { p: rig.point(along + ((step * 14) % (wide - 16)) - (wide - 16) / 2, down, side > 0 ? 7 : -6), out: rig.out(side) };
+    }
     if (part === 'board') return { p: [plank[0] + ((pins++ * 11) % 30 - 15) * MM, plank[1] + (lug.startsWith('in') || lug === 'can' ? 9 : -9) * MM, plank[2] - 1.4 * MM], out: [0, lug.startsWith('in') || lug === 'can' ? 1 : -1] };
     if (part === 'bridge') return { p: [24 * MM, bridge, surf(24 * MM, bridge) - 10 * MM], out: [1, 0] };
     if (part === 'jack') {
@@ -537,6 +579,7 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
       return { p: at.toArray(), out: [-jack.way.x * 0.6, -jack.way.y * 0.6] };
     }
     const v = controls[part], turn = turns[part], k = v.kind === 'pot' ? 1 : room(v), [c, s] = [Math.cos(turn), Math.sin(turn)];
+    if (rig?.own(part)) return { p: [v.x, v.y, mount(v)].map((at, i) => at + (lug === 'can' ? [(-3 + n * 2) * c - 3 * s, (-3 + n * 2) * s + 3 * c, -14.2] : [{ in: 5, out: 0, earth: -5 }[lug] * c + (BOARD_AWAY - 1) * s, { in: 5, out: 0, earth: -5 }[lug] * s - (BOARD_AWAY - 1) * c, -7])[i] * MM), out: lug === 'can' ? rig.out(-1) : [0, 0] };
     const [dx, dy, dz, ox, oy] = v.kind === 'pot' ? (lug === 'can' ? [[-4, 4, -12.6, 0, 1], [4, 3, -12.4, 0, 1], [-3, -4, -12.4, 0, -1], [5, -3, -12.4, 0, -1], [0, 7, -12.4, 0, 1]][n % 5] : [{ in: 5.6, out: 0, earth: -5.6 }[lug], -18.8, -2.4, 0, -1])
       : v.kind === 'blade' ? [-7, { a0: 3, a1: 2, a2: 1, out: 0, b0: -1, b1: -2, b2: -3 }[lug] * 5.6, -19 * k, -1, 0]
         : v.kind === 'toggle' ? [{ a0: -3.4, a1: 0, a2: 3.4, out: 0, can: 8.6 }[lug], 0, -33 * k, 0, -1]
@@ -561,6 +604,7 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
       return;
     }
     const start = terminal(from);
+    if (rig && kind === 'hot' && [from, to].every(([part]) => part === 'board' || rig.own(part))) { if (role) road(role, [start.p, start.p.map((v, i) => (v + end.p[i]) / 2), end.p], { back, used, r: 1 }); return; } // 基板の銅の線
     if (kind === 'cap') { // ポットは背中の上、切り替えは横
       const v = controls[from[0]], lid = v.kind === 'pot';
       const at = lid ? [v.x, v.y, mount(v) - (humbucker ? 16 : 14) * MM] : [v.x + (from[1] === 'a2' ? 14 : -14) * MM, v.y, mount(v) - 22 * room(v) * MM];

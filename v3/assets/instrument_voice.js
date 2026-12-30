@@ -373,14 +373,14 @@ export const taper = (turn, curve = 'A') => (curve === 'B' ? turn : turn < 0.5 ?
 
 const THIN = 3.3e-9; // レブスターの切り替えに付くコンデンサ
 const CABLE = 500e-12, AMP = 1e6; // ケーブル（約5m）の容量と、アンプの入力
-/** 使うピックアップとつまみから、部品の値を決める。kinds = rewind の戻り値（並列につなぐ）。thin = コンデンサ越しにつなぐピックアップの、kinds の中の番号 */
-export function netOf(sound, kinds, { tone = 1, volume = 1, thin = null } = {}) {
-  if (thin !== null) { const k = kinds[thin]; return { ...netOf(sound, kinds.filter((_, i) => i !== thin), { tone, volume }), side: { h: k.h, r: k.r * 1000, coil: k.c * 1e-12, cut: THIN } }; }
+/** 使うピックアップとつまみから、部品の値を決める。eq = TRBX の低音・中音・高音とスイッチ（EQ）。スイッチがパッシブなら、基板を通らずケーブルへ出て、トーンのつまみが効く。kinds = rewind の戻り値（並列につなぐ）。thin = コンデンサ越しにつなぐピックアップの、kinds の中の番号 */
+export function netOf(sound, kinds, { tone = 1, volume = 1, thin = null, eq = null } = {}) {
+  if (thin !== null) { const k = kinds[thin]; return { ...netOf(sound, kinds.filter((_, i) => i !== thin), { tone, volume, eq }), side: { h: k.h, r: k.r * 1000, coil: k.c * 1e-12, cut: THIN } }; }
   const n = kinds.length, mean = (key) => kinds.reduce((sum, k) => sum + k[key], 0) / n;
   const up = taper(volume), pot = sound.late ? 1e6 : sound.pot;
   return {
-    h: mean('h') / n, r: mean('r') * 1000 / n, coil: mean('c') * 1e-12 * n, cable: sound.active ? 60e-12 : CABLE, amp: AMP,
-    tone: Math.max(50, sound.tonePot.value * taper(tone, sound.tonePot.curve)), cap: sound.bass ? 47e-9 : 22e-9, // 50 = 絞り切っても残る分
+    h: mean('h') / n, r: mean('r') * 1000 / n, coil: mean('c') * 1e-12 * n, cable: sound.active && (!eq || eq.on) ? 60e-12 : CABLE, amp: AMP,
+    tone: eq?.on ? 1e9 : Math.max(50, sound.tonePot.value * taper(tone, sound.tonePot.curve)), cap: sound.bass ? 47e-9 : 22e-9, // 50 = 絞り切っても残る分
     pot, top: sound.late ? 0 : pot * (1 - up), low: sound.late ? 1e9 : Math.max(1, pot * up), after: sound.late ? up : 1, // スティングレイ（late）は、すぐ後ろが楽器の中のプリアンプで、音量はその後で変える
   };
 }
@@ -437,6 +437,39 @@ export function circuit(input, rate, { h, r, coil, cable, tone, cap, top, low, a
   return { out, flow };
 }
 
+/**
+ * TRBX の基板の、低音・中音・高音の回路。つながり方とつまみの値はヤマハの整備書の TRBX604FM/605FM の回路図と部品一覧
+ * 図の字がつぶれて読めない値は推定: ends・split の抵抗、コンデンサ5つ、合流の先の抵抗。効く高さと強さは、この推定で決まる
+ *   入口 → 抵抗 → つまみ → 抵抗 → 出口 の列が3つ並び、つまみの真ん中を増幅の入口へ集める。真ん中（0.5）なら、どの高さの音も変わらない
+ */
+const EQ = { low: { pot: 50e3, ends: 6800, across: 68e-9 }, mid: { pot: 50e3, ends: 3300, across: 22e-9, wiper: 33e-9 }, high: { pot: 10e3, ends: 1000, wiper: 3.3e-9 }, lowWiper: 1000, join: 22e3, back: 47e-12 };
+/** knobs = { low, mid, high } 0〜1。wave = 音量のつまみの後の電圧。返すもの: out と、つまみへ流れる電流 current（1標本ずつ） */
+export function equalize(wave, rate, { low, mid, high }) {
+  const IN = -1, SUM = -2, OUT = 10, JOIN = 9, n = 11; // 番号の 0〜8 は、つまみ3つの [入口の側, 出口の側, 真ん中]。SUM は増幅の入口で、いつも 0V
+  const A = Array.from({ length: n }, () => Array(n).fill(0)), B = Array(n).fill(0), caps = [];
+  const link = (p, q, g) => { for (const [a, b] of [[p, q], [q, p]]) { const row = a === SUM ? OUT : a >= 0 && a < OUT ? a : -1; if (row < 0) continue; if (a >= 0) A[row][a] += g; if (b === IN) B[row] += g; else if (b >= 0) A[row][b] -= g; } };
+  const cap = (p, q, c) => { link(p, q, 2 * c * rate); caps.push({ p, q, g: 2 * c * rate }); };
+  [[EQ.low, low], [EQ.mid, mid], [EQ.high, high]].forEach(([part, turn], i) => {
+    const [a, b, w] = [i * 3, i * 3 + 1, i * 3 + 2];
+    link(IN, a, 1 / part.ends); link(b, OUT, 1 / part.ends);
+    link(a, w, 1 / Math.max(1, part.pot * (1 - turn))); link(w, b, 1 / Math.max(1, part.pot * turn));
+    if (part.across) cap(a, b, part.across);
+  });
+  link(2, JOIN, 1 / EQ.lowWiper); cap(5, JOIN, EQ.mid.wiper); link(JOIN, SUM, 1 / EQ.join); cap(8, SUM, EQ.high.wiper); cap(SUM, OUT, EQ.back);
+  const inv = inverse(A), solve = inv.map((row) => row.reduce((sum, v, j) => sum + v * B[j], 0));
+  const push = inv.map((row) => caps.map(({ p, q }) => (p === SUM ? row[OUT] : row[p]) - (q === SUM ? row[OUT] : q === OUT ? 0 : row[q]))); // コンデンサにたまった分
+  const k = caps.length, kept = new Float64Array(k), next = new Float64Array(k), size = wave.length, out = new Float64Array(size), current = new Float64Array(size);
+  const at = (i, u) => { let v = solve[i] * u; for (let j = 0; j < k; j++) v += push[i][j] * kept[j]; return v; };
+  for (let i = 0; i < size; i++) {
+    const u = wave[i];
+    for (let j = 0; j < k; j++) { const { p, q, g } = caps[j]; next[j] = 2 * g * ((p === SUM ? 0 : at(p, u)) - (q === SUM ? 0 : at(q, u))) - kept[j]; }
+    out[i] = -at(OUT, u); // 裏返しに増幅するので、向きを戻す
+    current[i] = (u - at(0, u)) / EQ.low.ends + (u - at(3, u)) / EQ.mid.ends + (u - at(6, u)) / EQ.high.ends;
+    kept.set(next);
+  }
+  return { out, current };
+}
+
 /** 弦の横の位置 x（mm）での、駒からピックアップまでの距離（mm）。slant = 傾き、pair = 左右でずれた2つに分かれるときのずれ */
 export const spotOf = (u, x) => u.y + u.slant * x + (x < 0 ? u.pair : -u.pair);
 
@@ -444,11 +477,11 @@ const MAGNET = 0.0024; // 磁石の筒の半径（m）
 const LEVELS = { gt: 0.2, ba: 0.09, ac: 0.009 }; // 楽器の種類ごとの、聞きやすい大きさへの倍率
 /**
  * 1音の波形（Float32Array）
- * note = { string: 低い弦からの番号, fret, force: 弾く強さ 0.4〜2（1 がふつう）, at: 弾く位置（駒から m）, tool: 弾く物（handOf）, picks: 使うピックアップの番号, thin: そのうちコンデンサ越しにつなぐ番号（無ければ null）, tone・volume: つまみ 0〜1, seconds }
+ * note = { string: 低い弦からの番号, fret, force: 弾く強さ 0.4〜2（1 がふつう）, at: 弾く位置（駒から m）, tool: 弾く物（handOf）, picks: 使うピックアップの番号, thin: そのうちコンデンサ越しにつなぐ番号（無ければ null）, tone・volume: つまみ 0〜1, eq: { on, low, mid, high }（TRBX だけ）, seconds }
  */
 export const pluck = (sound, note, rate) => sing(sound, note, rate).wave;
 /** 波形と、回路の所ごとの電流（アコースティックは null） */
-export function sing(sound, { string, fret = 0, force = 1, at, tool, picks, thin = null, tone = 1, volume = 1, seconds = 5 }, rate = 44100) {
+export function sing(sound, { string, fret = 0, force = 1, at, tool, picks, thin = null, tone = 1, volume = 1, eq = null, seconds = 5 }, rate = 44100) {
   const size = Math.ceil(seconds * rate);
   const out = new Float32Array(size);
   const move = swing(sound, { string, fret, force, at, tool }, rate), s = move.string;
@@ -481,9 +514,14 @@ export function sing(sound, { string, fret = 0, force = 1, at, tool, picks, thin
       let before = flux(gap);
       for (let i = 0; i < size; i++) { const now = flux(Math.max(0.0003, gap + row[i])); into[i] += (now - before) * gain; before = now; }
     });
-    const net = netOf(sound, kinds, { tone, volume, thin: other ? apart : null }), solved = circuit(wave, rate, net, other);
+    const net = netOf(sound, kinds, { tone, volume, eq, thin: other ? apart : null }), solved = circuit(wave, rate, net, other);
     wave = net.after === 1 ? solved.out : solved.out.map((x) => x * net.after);
     flow = solved.flow;
+    if (eq?.on) { // 増幅の先は電流が桁違いに大きい。つまみの抵抗の比でそろえ、トーンの電流の所に入れる
+      const { out: made, current } = equalize(wave, rate, eq), step = Math.round(rate / FLOW_RATE), share = EQ.mid.ends / sound.pot;
+      wave = made;
+      for (let i = 0; i < size; i += step) { let sum = 0; for (let j = i; j < Math.min(size, i + step); j++) sum += current[j] ** 2; flow[i / step * FLOWS.length + 1] = Math.sqrt(sum / step) * share; }
+    }
   }
   const gain = LEVELS[sound.acoustic ? 'ac' : sound.pre];
   const fade = Math.min(size, Math.floor(rate * 0.25)); // 終わりで切れる音を防ぐ

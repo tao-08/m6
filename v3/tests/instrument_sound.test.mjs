@@ -8,7 +8,7 @@ globalThis.FaceParts = require('../assets/face_parts.js');
 const stub = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => stub()), set: (t, k, v) => ((t[k] = v), true) });
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: stub }) };
 const { soundOf, toneOf, withTone, BODY_WOOD_NAMES, GAUGE_NAMES, stringTypeNames, windingOf, TURNS_NAMES, WIRE_NAMES, POT_NAMES } = await import('../assets/instrument_sound.js');
-const { pitch, beamModes, prepare, partialsOf, swing, pluck, fretsUnder, pickOf, PICK_KINDS, sing, rewind, mostTurns, netOf, circuit, taper, PICKUPS, FLOWS, FLOW_RATE } = await import('../assets/instrument_voice.js');
+const { pitch, beamModes, prepare, partialsOf, swing, pluck, fretsUnder, pickOf, PICK_KINDS, sing, rewind, mostTurns, netOf, circuit, equalize, taper, PICKUPS, FLOWS, FLOW_RATE } = await import('../assets/instrument_voice.js');
 
 const RATE = 44100;
 const make = (pre, shape, more = {}) => FaceParts.normalize({ ...Object.fromEntries(Object.entries(FaceParts.SHAPE_DEFAULTS[pre][shape] || {}).map(([k, v]) => [pre + k, v])), [`${pre}Shape`]: shape, ...more });
@@ -142,6 +142,21 @@ for (const [volume, tone] of [[1, 1], [0.6, 0.3], [1, 0]]) for (const f of [200,
   const [front, both, back] = [1, 2, 3].map(at);
   assert.ok([front, both, back].every((v) => v.every(Number.isFinite)) && new Set([front, both, back].map((v) => loud(v))).size === 3, '3つの段で音が変わらない');
   console.log(`  ok   音: レブスターの2・4段目は、コンデンサ越しの回路の答えと合う（3段目との差 ${db(loud(front), loud(both)).toFixed(1)} / ${db(loud(back), loud(both)).toFixed(1)} dB、高い音の割合 ${[0, 1, 2, 3, 4].map((i) => treble(at(i)).toFixed(3)).join(' ')}）`);
+}
+/* TRBX の低音・中音・高音: 節点の式を複素数で解いた答え（dB）と合う。真ん中では変わらず、パッシブではトーンが効く */
+{
+  const bass = build('ba', 6), flat = { low: 0.5, mid: 0.5, high: 0.5 }, tones = [40, 160, 400, 1000, 4000];
+  for (const [turned, want] of [[{}, [0, 0, 0, -0.1, -0.2]], [{ low: 1 }, [14.5, 5.5, 0.9, -0.6, -0.3]], [{ mid: 1 }, [0.5, 4.8, 10.9, 4.8, -0.9]], [{ high: 1 }, [0.1, 0.3, 1, 3.7, 12.3]]]) tones.forEach((f, i) => {
+    const { out } = equalize(Float64Array.from({ length: RATE }, (_, n) => Math.sin(2 * Math.PI * f * n / RATE)), RATE, { ...flat, ...turned }), got = db(loud(out, RATE / 2) * Math.SQRT2, 1);
+    assert.ok(Math.abs(got - want[i]) < 0.4, `TRBX の回路 ${JSON.stringify(turned)} ${f}Hz: ${got} と ${want[i]}`);
+  });
+  const at = (eq, more) => note(bass, { eq: { on: true, ...flat, ...eq }, ...more });
+  assert.ok(treble(at({ high: 1 })) > treble(at({})) && treble(at({})) > treble(at({ high: 0 })) && loud(at({ low: 1 })) > loud(at({ low: 0 })), 'つまみで音が変わらない');
+  assert.deepEqual(at({}, { tone: 0 }), at({}), 'アクティブではトーンがつながっていない');
+  assert.ok(treble(at({ on: false }, { tone: 0 })) < treble(at({ on: false })) && loud(at({ on: false, low: 1 })) === loud(at({ on: false, low: 0 })), 'パッシブではトーンだけが効く');
+  const { flow } = sing(bass, { string: 1, seconds: 1, eq: { on: true, ...flat } });
+  assert.ok(flow.length === FLOW_RATE * FLOWS.length && flow.every(Number.isFinite), 'TRBX の電流');
+  console.log('  ok   音: TRBX の低音・中音・高音のつまみが、回路の答えと合う');
 }
 /* 電流: 絵の並びに 1/60 秒ごと。アコースティックには無い。鳴っている間は見える大きさが残る */
 const { flow } = sing(strat, { string: 1, seconds: 4 }), row = (sec) => FLOWS.map((_, j) => flow[Math.floor(sec * FLOW_RATE) * FLOWS.length + j]);

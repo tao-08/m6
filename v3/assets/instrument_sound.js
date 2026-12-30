@@ -159,7 +159,7 @@ export function soundOf(parts, pre) {
   const tone = (name) => toneOf(p[`${pre}Tone`], name), pot = (bass && !TRBX.includes(shape)) || (!bass && LOW_POTS.includes(shape)) ? 250e3 : 500e3;
   return {
     pre, bass, acoustic, scale: scale / 1000, count, woods, frame, pickups, choices, thins, start: bass ? Math.floor(choices.length / 2) : choices.length - 1, frets: neck.frets || 21,
-    active: bass && ACTIVE.includes(shape), late: bass && ACTIVE.includes(shape) && !TRBX.includes(shape), pot,
+    active: bass && ACTIVE.includes(shape), eq: bass && TRBX.includes(shape), late: bass && ACTIVE.includes(shape) && !TRBX.includes(shape), pot,
     wind: { turns: pickups.length ? TURNS[turnsOf(p[`${pre}Tone`], pickups).now] : 1, wire: WIRES[tone('Wire') - 1] }, tonePot: { value: POTS[tone('Pot')] || pot, curve: tone('Curve') ? 'B' : 'A' },
     strings: Array.from({ length: count }, (_, i) => ({ x: (i - (count - 1) / 2) * step, ...stringOf(p, pre, i, count, scale / 1000) })),
   };
