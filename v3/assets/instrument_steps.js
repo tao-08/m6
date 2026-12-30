@@ -269,25 +269,35 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
 
   /* ----- 工程の進み具合と、戻る・次へ ----- */
   const icon = (name) => el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: name });
+  /** 1つ前の工程が左端に見える所まで、バーを名前ごと送る。はみ出した側だけを透明にする */
+  function slide() {
+    const [view, track] = [stepsEl.querySelector('[data-step-bar]'), stepsEl.querySelector('[data-step-track]')];
+    const before = track.querySelector('.is-now')?.previousElementSibling;
+    const rest = Math.max(0, track.offsetWidth - view.clientWidth);
+    const x = Math.min(rest, before?.previousElementSibling ? before.offsetLeft - 28 : 0);
+    track.style.transform = `translateX(${-x}px)`;
+    view.classList.toggle('is-cut', x > 0);
+    view.classList.toggle('is-more', x < rest);
+  }
+  new ResizeObserver(() => { if (on) slide(); }).observe(stepsEl);
   function renderNav() {
     stepsEl.hidden = navEl.hidden = !on;
     if (!on) return;
     const steps = route();
     const at = steps.indexOf(current());
-    const [names, count, bar] = [stepsEl.querySelector('[data-step-names]'), stepsEl.querySelector('[data-step-count]'), stepsEl.querySelector('[data-step-bar]')];
+    const [view, track, count] = [stepsEl.querySelector('[data-step-bar]'), stepsEl.querySelector('[data-step-track]'), stepsEl.querySelector('[data-step-count]')];
     count.textContent = `${at + 1} / ${steps.length}`;
-    for (const [box, kind] of [[names, 'name'], [bar, 'step']]) { // 工程の数は、ネックの付け方で変わる
-      while (box.children.length < steps.length) box.append(el('span', { class: `isim-progress__${kind}` }));
-      while (box.children.length > steps.length) box.lastChild.remove();
-    }
-    [...names.children].forEach((name, i) => { name.textContent = nameOf(steps[i]); name.classList.toggle('is-now', i === at); });
-    // 1つ前の工程を左端に置き、そこから先を並べる。もっと前の工程は、左の透明な所へ隠れる
-    names.style.transform = `translateX(${at > 1 ? 28 - names.children[at - 1].offsetLeft : 0}px)`;
-    names.parentElement.classList.toggle('is-cut', at > 1);
-    [...bar.children].forEach((step, i) => step.classList.toggle('is-done', i <= at));
-    bar.setAttribute('aria-valuemax', String(steps.length));
-    bar.setAttribute('aria-valuenow', String(at + 1));
-    bar.setAttribute('aria-valuetext', `${count.textContent} ${nameOf(steps[at])}`);
+    while (track.children.length < steps.length) track.append(el('span', { class: 'isim-progress__step' }));
+    while (track.children.length > steps.length) track.lastChild.remove(); // 工程の数は、ネックの付け方で変わる
+    [...track.children].forEach((step, i) => {
+      step.textContent = nameOf(steps[i]);
+      step.classList.toggle('is-done', i <= at);
+      step.classList.toggle('is-now', i === at);
+    });
+    view.setAttribute('aria-valuemax', String(steps.length));
+    view.setAttribute('aria-valuenow', String(at + 1));
+    view.setAttribute('aria-valuetext', `${count.textContent} ${nameOf(steps[at])}`);
+    slide();
     const [back, next] = [steps[at - 1], steps[at + 1]];
     navEl.replaceChildren(
       el('button', { type: 'button', class: 'btn btn--sm', disabled: !back, on: { click: () => go(back.id) } }, icon('chevron_left'), '戻る'),
