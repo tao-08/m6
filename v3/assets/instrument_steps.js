@@ -498,7 +498,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       el('button', { type: 'button', class: 'btn btn--sm', disabled: !at && !own.card[pre()], on: { click: back } }, icon('chevron_left'), '戻る'),
       ...(next ? [
         el('button', { type: 'button', class: 'icon-btn', 'aria-label': '最初から', title: '最初から', on: { click: restart } }, icon('restart_alt')),
-        el('button', { type: 'button', class: 'btn btn--sm', on: { click: () => go(next.id) } }, nameOf(next), icon('skip_next')),
+        el('button', { type: 'button', class: 'btn btn--sm', on: { click: () => go(next.id) } }, el('span', { class: 'isim-step-nav__name' }, nameOf(next)), icon('skip_next')),
         el('button', { type: 'button', class: 'btn btn--sm btn--primary', on: { click: () => advance() } }, '次へ', icon('chevron_right')),
       ] : []),
     );
