@@ -21,7 +21,7 @@ const light = (hex) => { const c = new THREE.Color(hex); return c.r * 0.3 + c.g 
 
 /** 部品を足す道具一式。k = 実物からの縮尺 */
 function maker(p, k) {
-  const b = builder(null, 0, p.real ? () => 'plastic' : null);
+  const b = builder(null, 0, p.real ? (hex, finish) => finish || 'plastic' : null);
   const world = new THREE.Matrix4().makeRotationY(PI);
   const add = (geo, color, finish = 'plastic', at = new THREE.Matrix4(), tint = null) => b.add(geo, color, { finish, tint, scale: k / 1000, matrix: world.clone().multiply(at) });
   /** 傾いた面。top(z) = 高さ、angle = 奥が上がる角度。返す関数は面の上の [x, z] に部品を置く。up = 面からの高さ */

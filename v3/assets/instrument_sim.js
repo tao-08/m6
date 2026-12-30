@@ -12,6 +12,7 @@ import { createReal } from './instrument_real.js';
 import { NECK_KIND, NECK_KINDS, BOARD_KINDS, woodCuts } from './guitar_rules.js';
 import { FITS, fitOf, withFit, hasPegButton } from './guitar_choice.js';
 import { screwColorOf, withScrewColor } from './guitar_screws.js';
+import { isOil } from './guitar_paint.js';
 import { buildInstrument } from './instrument_build.js';
 import { createStickers, SIZE } from './instrument_stickers.js';
 import { createSteps } from './instrument_steps.js';
@@ -19,7 +20,7 @@ import { sound } from './instrument_effects.js';
 import { isOff, takeOff, withOff } from './instrument_stage.js';
 import {
   INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
-  METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
+  METALS, OIL_SWATCH, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
   BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES, SHAPE_FAMILIES, familyOf, stringPairOf, versionsOf,
   instrumentColorSwatches, instrumentColorOrder, STANDARD_BRIDGES, featured,
   PEG_NAMES, PEG_BUTTON_NAMES, PEG_COLOR_NAMES, PEG_COLOR_SWATCHES, KNOB_NAMES, KNOB_ORDER, KNOB_COLOR_NAMES, KNOB_COLOR_SWATCHES, TIP_NAMES, TIP_SWATCHES, BASS_BRIDGE_NAMES, PIN_NAMES, NUT_NAMES, NECK_PLATE_NAMES, SCREW_COLOR_NAMES, SCREW_SWATCHES,
@@ -1004,7 +1005,7 @@ function swatchGroup(title, key, list, names, order = null, of = (v) => v, to = 
       title: names[i] || String(i),
       'aria-pressed': String(of(parts[key]) === i),
       on: { click: () => pick(i) },
-    }, el('span', { class: 'isim-swatch__dot', style: `background:${list[i]}` }))))
+    }, el('span', { class: 'isim-swatch__dot', style: `background:${isOil(list[i]) ? OIL_SWATCH : list[i]}` }))))
   );
 }
 
@@ -1080,11 +1081,12 @@ moreSheet.addEventListener('close', () => moreSheet.querySelector('[data-more]')
 
 /* ----- ピックアップ ----- */
 const PICKUP_NAMES = ['標準', 'なし', 'シングル', 'ハム', 'P90', 'フィルタートロン', 'シングルサイズハム'];
-const PICKUP_TONE_NAMES = ['標準', '金属カバー', '黒', 'ゼブラ', '白', 'クリーム', '虹色'];
-const PICKUP_BASE_NAMES = ['標準', '黒', 'クリーム', '白', 'パーツの色', '金', '銀', 'なし'];
-const PICKUP_BASE_ORDER = [0, 7, 1, 2, 3, 5, 6, 4];
+const PICKUP_TONE_NAMES = ['標準', '金属カバー', '黒', 'ゼブラ', '白', 'クリーム', 'オイルスリック'];
+const PICKUP_TONE_ORDER = [0, 1, 2, 6, 3, 4, 5];
+const PICKUP_BASE_NAMES = ['標準', '黒', 'クリーム', '白', 'パーツの色', '金', '銀', 'なし', 'オイルスリック'];
+const PICKUP_BASE_ORDER = [0, 7, 1, 2, 8, 3, 5, 6, 4];
 const BASS_PICKUP_NAMES = ['標準', 'なし', 'スプリット', 'シングル', 'ハム', 'ソープバー', 'メタルフレーム'];
-const BASS_TONE_NAMES = ['標準', '金属カバー', '黒', '', '白', 'クリーム'];
+const BASS_TONE_NAMES = ['標準', '金属カバー', '黒', '', '白', 'クリーム', 'オイルスリック'];
 // もとから片方に無い形。「標準」と「なし」が同じなので「なし」にまとめる
 const BASS_EMPTY = { baPuF: [2, 10], baPuR: [0, 8] };
 function bassPickupGroups() {
@@ -1112,7 +1114,7 @@ function pickupGroups() {
     key === 'gtPuC' && noCenter ? PICKUP_NAMES.map((name, i) => (i === 0 ? 'なし' : i === 1 ? '' : name)) : PICKUP_NAMES,
     ['pickups', 0.12, at],
   ));
-  if ([parts.gtPuF, parts.gtPuC, parts.gtPuR].some((v) => v > 1)) groups.push(optionGroup('ピックアップの色', 'gtPuColor', PICKUP_TONE_NAMES, ['pickups', 0.12, shown]));
+  if ([parts.gtPuF, parts.gtPuC, parts.gtPuR].some((v) => v > 1)) groups.push(optionGroup('ピックアップの色', 'gtPuColor', PICKUP_TONE_NAMES, ['pickups', 0.12, shown], PICKUP_TONE_ORDER));
   return [...groups, ...base];
 }
 
@@ -1422,11 +1424,13 @@ function pegGroups(pre) {
   ];
 }
 function knobGroups(pre) {
-  const { knob, paintKnob } = choicesNow();
+  const { knob, paintKnob, metalKnob } = choicesNow();
+  const oil = KNOB_COLOR_NAMES.length - 1; // オイルスリックは金属のノブだけ
+  const order = KNOB_COLOR_NAMES.map((_, i) => i).filter((i) => metalKnob || i !== oil);
   if (!knob) return [];
   return [
     optionGroup('ノブ', `${pre}Knob`, KNOB_NAMES, ['knob', 0.05, 0, 0.7], KNOB_ORDER),
-    ...(paintKnob ? [swatchGroup('ノブの色', `${pre}KnobColor`, [knob, ...KNOB_COLOR_SWATCHES], KNOB_COLOR_NAMES)] : []),
+    ...(paintKnob ? [swatchGroup('ノブの色', `${pre}KnobColor`, [knob, ...KNOB_COLOR_SWATCHES], KNOB_COLOR_NAMES, order, (v) => (order.includes(v) ? v : 0))] : []),
   ];
 }
 function tipGroups(pre) {

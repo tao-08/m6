@@ -1,7 +1,7 @@
 /* 楽器の3D: 選べるペグ・ノブ・スイッチの先・ベースのブリッジ・ナット。番号は face_parts.js の Peg・PegButton・PegColor・Knob・KnobColor・Tip・Fit。0 はどれも形ごとの標準 */
 import * as THREE from './toon/vendor/three.module.js';
 import { FaceParts, PI } from './face_shapes.js';
-import { METALS } from './guitar_paint.js';
+import { METALS, OIL } from './guitar_paint.js';
 import { BOLT_ON, MM } from './guitar_rules.js';
 import { tunerRoom } from './instrument_hardware.js';
 import { clearKnob, cutKnob, knurledKnob, printedKnob, flutedKnob, rimmedKnob, chickenKnob, woodKnob } from './guitar_knob.js';
@@ -17,7 +17,7 @@ const PEG_BUTTONS = {
   gt: [null, 'oval', 'keystone', 'wing', 'imperial', 'facet', 'flare', 'bean'],
   ba: [null, 'clover', 'bow', 'yKey', 'lollipop'],
 };
-const PEG_COLORS = [null, { metal: true }, { hex: '#f1eee4' }, { hex: '#e6dcaa' }, { hex: '#17171a' }, { hex: '#a4551a' }, { hex: '#2b1a14' }, { hex: METALS[0], finish: 'metal' }, { hex: METALS[1], finish: 'metal' }];
+const PEG_COLORS = [null, { metal: true }, { hex: '#f1eee4' }, { hex: '#e6dcaa' }, { hex: '#17171a' }, { hex: '#a4551a' }, { hex: '#2b1a14' }, { hex: METALS[0], finish: 'metal' }, { hex: METALS[1], finish: 'metal' }, { hex: OIL }];
 const ROOM_MIN = 0.75; // これより縮めないと入らない糸巻きは付けられない（TRBX の小さいヘッドに大きい板の形など）
 /** そのヘッドに付けられるペグの番号 */
 export const pegsFor = (pre, head) => PEGS[pre].flatMap((pick, i) => (!pick || tunerRoom(pick.kind, { ...head, pegs: head.pegs.map(([x, y]) => [x, y * (head.headScaleY || 1)]) }) >= ROOM_MIN ? [i] : []));
@@ -67,8 +67,8 @@ export const plateOf = (p, pre, c) => { const pick = fitOf(p[`${pre}Fit`], 'Plat
 
 /* ----- 色 ----- */
 // 樹脂のノブで見せる色が金具の色と違うものは resin に書く
-export const KNOB_COLORS = [null, { hex: '#141212' }, { hex: '#f2f0e8' }, { hex: '#eedfb6' }, { hex: METALS[1], resin: '#dba94a' }, { hex: METALS[0] }, { hex: '#b8641c' }, { hex: '#a8171d' }, { hex: '#4a2618' }, { hex: '#2f5fae' }, { hex: '#c9e0cd' }];
-const TIP_COLORS = { 2: { hex: '#141216' }, 3: { hex: '#f4f2ee' }, 4: { hex: '#eedfb6' }, 5: { hex: '#b8641c' }, 6: { hex: '#a8171d' }, 7: { hex: METALS[0], finish: 'metal' }, 8: { hex: METALS[1], finish: 'metal' } };
+export const KNOB_COLORS = [null, { hex: '#141212' }, { hex: '#f2f0e8' }, { hex: '#eedfb6' }, { hex: METALS[1], resin: '#dba94a' }, { hex: METALS[0] }, { hex: '#b8641c' }, { hex: '#a8171d' }, { hex: '#4a2618' }, { hex: '#2f5fae' }, { hex: '#c9e0cd' }, { hex: OIL }];
+const TIP_COLORS = { 2: { hex: '#141216' }, 3: { hex: '#f4f2ee' }, 4: { hex: '#eedfb6' }, 5: { hex: '#b8641c' }, 6: { hex: '#a8171d' }, 7: { hex: METALS[0], finish: 'metal' }, 8: { hex: METALS[1], finish: 'metal' }, 9: { hex: OIL } };
 /** スイッチの先。null = 標準、{ none } = 付けない、{ hex, finish } = その色 */
 export const tipOf = (p, pre) => (p[`${pre}Tip`] === FaceParts.TIP_NONE ? { none: true } : TIP_COLORS[p[`${pre}Tip`]] || null);
 
@@ -78,13 +78,16 @@ const KNOBS = [null, { none: true }, { kind: 'strat', hex: '#f2f0e8' }, { kind: 
   { clear: true }, { kind: 'fluted', hex: '#0c0c0e' }, { knurl: 'dome' }, { knurl: 'barrel' }, { knurl: 'abalone' }, { wood: true, hex: '#2b1a14' }, { chicken: true, hex: '#141212' }, { cut: true }];
 /** 色を塗れないノブ（透明） */
 export const paintsKnob = (p, pre, c) => { const pick = KNOBS[p[`${pre}Knob`] || 0]; return pick ? !pick.none && !pick.clear && !pick.cut : !c?.knobClear; };
+/** 金属のノブか。オイルスリックは、金属のノブだけで選べる */
+export const metalKnob = (p, pre, c) => { const pick = KNOBS[p[`${pre}Knob`] || 0]; if (pick) return Boolean(pick.knurl); if (c?.knobKind) return c.knobKind.kind === 'rimmed'; return !c?.knobClear && Boolean(c?.knurl || c?.knobDome || !c?.knobColor); };
 const bright = (hex) => { const { r, g, b } = new THREE.Color(hex).convertLinearToSRGB(); return 0.3 * r + 0.59 * g + 0.11 * b > 0.5; };
 /**
  * 形か色を選んだノブを1つ描く。描いた（または「なし」で描かなかった）ら true。標準のままなら false を返し、呼んだ側が形ごとのノブを描く。
  * c = 胴の curves、n = 何個目か、z = 置く高さ、under = ノブの下の色
  */
 export function chosenKnob(b, p, pre, c, { n, x, y, z, metal, detail, under }) {
-  const [shape, colour] = [p[`${pre}Knob`] || 0, KNOB_COLORS[p[`${pre}KnobColor`] || 0]];
+  const [shape, tone] = [p[`${pre}Knob`] || 0, KNOB_COLORS[p[`${pre}KnobColor`] || 0]];
+  const colour = tone?.hex === OIL && !metalKnob(p, pre, c) ? null : tone;
   if (!shape && (!colour || c?.knobClear)) return false;
   // 形が標準のまま色だけを選んだときは、その楽器のノブの形に塗る
   const pick = shape ? KNOBS[shape] : c?.knobKind || (c?.knurl ? { knurl: c.knurl } : { knurl: 'barrel' });

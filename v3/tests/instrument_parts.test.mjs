@@ -42,9 +42,10 @@ console.log('  ok   部品: 名前と見本の数が項目と同じ');
 assert.deepEqual([withFit(5650, 'Pin', 2), withFit(withFit(0, 'Plate', 5), 'Bridge', 6), FITS.map((name) => fitOf(5136, name))], [5620, 5006, [6, 3, 1, 5]]);
 // ネジの色の番号
 {
-  const value = SCREW_PARTS.reduce((v, part, i) => withScrewColor(v, part, i % 4), 0);
-  assert.deepEqual(SCREW_PARTS.map((part) => screwColorOf(value, part)), SCREW_PARTS.map((_, i) => i % 4));
-  assert.equal(withScrewColor(withScrewColor(4095, 'guard', 0), 'guard', 3), range('gtScrewColor'));
+  const value = SCREW_PARTS.reduce((v, part, i) => withScrewColor(v, part, i % 5), 0);
+  assert.deepEqual(SCREW_PARTS.map((part) => screwColorOf(value, part)), SCREW_PARTS.map((_, i) => i % 5));
+  assert.deepEqual(SCREW_PARTS.map((part) => screwColorOf(withScrewColor(value, part, 1), part)), SCREW_PARTS.map(() => 1), 'オイルスリックから戻せる');
+  assert.equal(SCREW_PARTS.reduce((v, part) => withScrewColor(v, part, 4), 4095), range('gtScrewColor')); // すべてオイルスリックが最大
   assert.equal(meta.SCREW_COLOR_NAMES.length, meta.SCREW_SWATCHES.length + 1);
 }
 const step = Number(process.env.PART || 0); // 0 すべて、1 ギター、2 ベース
@@ -117,6 +118,27 @@ for (const pre of ['gt', 'ba']) for (let shape = 0; shape <= range(`${pre}Shape`
     assert.ok(list.includes(chosen) && list.every((i) => all.includes(i)), `${pre}${shape} ${name}: 選んだ ${chosen} が出ない`);
     if (name !== 'Arm') assert.ok(list.includes(0), `${pre}${shape} ${name}: 標準が出ない`);
   }
+}
+// オイルスリック。選んだ部品だけが専用の質感になり、暗くした色も含めて、ほかの色を取り違えない
+{
+  const { OIL, isOil } = await import('../assets/guitar_paint.js');
+  const { darker } = await import('../assets/face_shapes.js');
+  const oily = (pre, more) => { const g = make(pre, pre === 'gt' ? 0 : 1, more).geometry; const at = g.userData.finishes.indexOf('oil'); return at < 0 ? 0 : g.groups[at].count / 3; };
+  assert.deepEqual([oily('gt', {}), oily('ba', {})], [0, 0]);
+  const keys = { gt: { gtMetal: 4, gtTail: 5, gtPegColor: 9, gtTip: 9, gtGuardColor: 21 }, ba: { baMetal: 4, baPegColor: 9, baGuardColor: 21 } };
+  for (const [pre, list] of Object.entries(keys)) for (const [key, v] of Object.entries(list)) {
+    assert.equal(v, range(key), `${key}: オイルスリックは最後の番号`);
+    assert.ok(oily(pre, { [key]: v }) > 20, `${key}: オイルスリックにならない`);
+  }
+  for (const kind of [2, 3, 4, 5, 6]) assert.ok(oily('gt', { gtPuR: kind, gtPuColor: 6 }) > 20, `ピックアップ ${kind}`);
+  for (const kind of [2, 3, 4, 5, 6]) assert.ok(oily('ba', { baPuR: kind, baPuColor: 6 }) > 20, `ベースのピックアップ ${kind}`);
+  // ノブは金属のものだけ。樹脂のノブでは標準の色のまま
+  assert.deepEqual([range('gtKnobColor'), range('baKnobColor')], [11, 11]);
+  for (const [knob, metal] of [[0, false], [2, false], [6, false], [12, false], [13, false], [9, true], [10, true], [11, true]]) assert.equal(oily('gt', { gtKnob: knob, gtKnobColor: 11 }) > 20, metal, `ノブ ${knob}`);
+  assert.ok(make('gt', 1, { gtGuard: 1 }).userData.choices.metalKnob && make('ba', 7).userData.choices.metalKnob && !make('gt', 2).userData.choices.metalKnob);
+  assert.ok(oily('gt', { gtPuR: 3, gtPuRing: 8 }) > 20, 'エスカッション');
+  for (const t of [0, 0.08, 0.18, 0.36, 0.5]) assert.ok(isOil(darker(OIL, t)));
+  for (const hex of FaceParts.INSTRUMENT_COLORS.concat(meta.PICKGUARD_COLORS, meta.KNOB_COLOR_SWATCHES)) if (/^#/.test(hex)) for (const t of [0, 0.18, 0.36, 0.5]) assert.ok(!isOil(darker(hex, t)), `${hex} をオイルスリックと取り違える`);
 }
 // 小さいヘッドに大きい板の糸巻きは付かない
 assert.deepEqual(pegsFor('ba', { pegs: [[-11, -59], [-11, -113], [13, -98], [13, -52]] }), [0, 2, 3]);
