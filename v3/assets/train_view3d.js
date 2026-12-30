@@ -320,7 +320,11 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
       });
     }
     put('realLimit', 128, 112, (w, h) => { fill('#3a3d42', 0, 0, w, h); fill('#fbfbf6', 6, 6, w - 12, h - 12); text('60', w / 2, h / 2 + 2, 76, '#15161a'); });
-    put('stop', 128, 128, (w, h) => { fill('#f7f6f0', 0, 0, w, h); fill('#d90f0f', 8, 8, w - 16, h - 16); text('停', w / 2, h / 2 + 4, 84, '#fff'); });
+    // 停止位置目標。黒い縁の橙のひし形に両数（映像の新宿の「10」）
+    put('stop', 128, 128, (w, h) => {
+      const diamond = (r, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(w / 2, h / 2 - r); g.lineTo(w / 2 + r, h / 2); g.lineTo(w / 2, h / 2 + r); g.lineTo(w / 2 - r, h / 2); g.fill(); };
+      diamond(63, '#15161a'); diamond(52, '#ffb21e'); text('10', w / 2, h / 2 + 3, 50, '#15161a');
+    });
     for (const m of [600, 400, 200, 100]) put(`left${m}`, 128, 80, (w, h) => { fill('#3a3d42', 0, 0, w, h); fill('#f39a3d', 6, 6, w - 12, h - 12); text(String(m), w / 2, h / 2 + 2, 54, '#15161a'); });
     for (const [name] of LEGS.flatMap((leg) => [[leg.to], ...leg.passing])) put(`st${name}`, 236, 80, (w, h) => { fill('#f7f6f0', 0, 0, w, h); fill('#f07c24', 0, h - 16, w, 10); text(name, w / 2, 32, 44, '#15161a'); });
     put('route4', 80, 80, (w, h) => { fill('#f7f6f0', 0, 0, w, h); fill('#1f7a4d', 6, 6, w - 12, h - 12); text('4', w / 2, h / 2 + 3, 56, '#fff'); });
@@ -738,8 +742,8 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
     }
     // 停止位置の目印。ぴったり止まると、運転席の少し先に見える
     {
-      tube('flat', [[LINE.stop + 6.05, -1.9, GROUND], [LINE.stop + 6.05, -1.9, 1]], 0.04, '#444a4e', 6);
-      card('stop', LINE.stop + 6, -1.9, 0.95, 0.75, 0.75);
+      tube('flat', [[LINE.stop + 9.05, -1.9, GROUND], [LINE.stop + 9.05, -1.9, 0.6]], 0.04, '#444a4e', 6);
+      card('stop', LINE.stop + 9, -1.9, 0.55, 0.66, 0.66);
       box('flat', LINE.stop + 6, LINE.stop + 6.3, -0.62, 0.62, 0, 0.03, '#f7f6f0', { skip: 'uB' });
     }
   };
@@ -810,8 +814,8 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   [[90, -8.7], [91, 13]].forEach(([s, x]) => column(s, x, 0.72, 5.9, cream(s)));
   // 停止位置の目印（中野から来たとき）
   if (LEGS[0] !== LINE) {
-    tube('flat', [[6.05, -1.9, GROUND], [6.05, -1.9, 1]], 0.04, '#444a4e', 6);
-    card('stop', 6, -1.9, 0.95, 0.75, 0.75);
+    tube('flat', [[9.05, -1.9, GROUND], [9.05, -1.9, 0.6]], 0.04, '#444a4e', 6);
+    card('stop', 9, -1.9, 0.55, 0.66, 0.66);
     box('flat', 6, 6.3, -0.62, 0.62, 0, 0.03, '#f7f6f0', { skip: 'uB' });
   }
   // 左の柱の「無線切替」と、手前の鉄の柱
@@ -825,9 +829,9 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
 
   for (let s = -30; s < 48; s += 4.4) glow(s, 2.95, 4.2, 0.5, [0.5, 0.5, 0.46]);
   const people = (list, k) => list.forEach(([s, x, i]) => card(`man${i}`, s, x, FLOOR, 0.62, 1.62 + rand(s) * 0.16, k));
-  // 右のホーム。先の方は階段のところで幅が狭くなる
+  // 右のホーム。端の線は先まで一直線（奥は屋根の下が暗い）
   deck(START, 50, 1.65, 8.6, 0.98);
-  deck(50, 77, 3.4, 8.6, 0.8);
+  deck(50, 77, 1.65, 8.6, 0.8);
   ribbon('flat', START, 76, [2.6, 4.55], [8.8, 4.55], (s) => mul(rgb('#c4c5bd'), s < 50 ? 0.86 : 0.6));
   ribbon('flat', START, 76, [2.6, 4.55], [2.6, 5.4], rgb('#5d6364'));
   for (let s = -30; s < 48; s += 4.4) lamp(s, 2.95, 4.2);
