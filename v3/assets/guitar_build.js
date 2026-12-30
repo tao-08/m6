@@ -342,7 +342,7 @@ function stringed(p, bass, detail = 1) {
     // 曲線の形の大・小は絵の曲線のまま使う。ほかは点を胴の内側へ寄せる
     const curve = body.curves && (body.curves.guard || (guard === 2 ? body.curves.guardLarge : guard === 1 ? body.curves.guardSmall : null));
     const shape = curve ? curveShape(curve, body.curves.scale) : outline(guardPoints(body, guard), false);
-    const fine = body.curves?.guard ? [2, 5] : guard === 1 && body.curves?.smallGuard ? [3, 8] : [5, 14]; // 曲線の点が多い形は、1本あたりを粗くする
+    const fine = body.curves?.guard && !body.curves.guardFine ? [2, 5] : guard === 1 && body.curves?.smallGuard ? [3, 8] : [5, 14]; // 曲線の点が多い形は、1本あたりを粗くする
     const plate = new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: false, curveSegments: fine[detail > 1 ? 1 : 0] }).translate(0, 0, front - 0.0015);
     b.add(draped ? finer(plate, 0.02) : plate, guardIdx === CLEAR_GUARD ? seen : guardPaint, { finish: guardSkin });
     // 模様と縁の線は、板の面から少し浮かせる（離れて見てもちらつかないように）

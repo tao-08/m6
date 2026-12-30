@@ -38,7 +38,7 @@ const FACE_F_HOLE_GT = [5, 12, 16, 17];
 // ピックガードの大小を選べない形。値は「あり」の番号（0 は付けられない）。assets/face_parts.js の GUARD_ONLY と同じ
 const FACE_GUARD_ONLY = ['gt' => [8 => 2, 10 => 2, 12 => 1, 13 => 0, 14 => 2, 15 => 2, 16 => 2, 17 => 2, 18 => 2, 19 => 2, 20 => 0], 'ba' => [0 => 2, 1 => 2, 6 => 0]];
 // 「なし・小・大」に加えて選べるピックガード（4 と 5）。ほかの形では「あり」にそろえる。assets/face_parts.js の GUARD_EXTRA と同じ
-const FACE_GUARD_EXTRA = ['gt' => [1 => [4], 10 => [4, 5]], 'ba' => [0 => [4]]];
+const FACE_GUARD_EXTRA = ['gt' => [1 => [4], 3 => [4], 10 => [4, 5]], 'ba' => [0 => [4]]];
 const FACE_GUARD_LARGE = 2;
 const FACE_NATURAL_GRAIN = 2; // gtGrain・baGrain の「ナチュラル」
 const FACE_PICKUP_GT = [0, 1, 2, 3, 6, 7, 8, 9, 11, 13, 14, 15]; // ピックアップを選べる gtShape。assets/face_parts.js の PICKUP_SHAPES と同じ

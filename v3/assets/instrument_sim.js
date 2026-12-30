@@ -801,7 +801,7 @@ function partToggle(key, label) {
 }
 
 /** 見本の絵と名前で選ぶ。imgOf(番号) = 見本の <img> */
-function thumbGroup(title, key, names, imgOf, order = null, current = parts[key]) {
+function thumbGroup(title, key, names, imgOf, order = null, current = parts[key], pick = (i) => setParts({ [key]: i })) {
   const [min, max] = FaceParts.FIELDS[key];
   const buttons = [];
   for (const i of order || Array.from({ length: max - min + 1 }, (_, n) => min + n)) {
@@ -813,7 +813,7 @@ function thumbGroup(title, key, names, imgOf, order = null, current = parts[key]
       class: 'isim-thumb',
       'aria-label': `${title}: ${name}`,
       'aria-pressed': String(current === i),
-      on: { click: () => setParts({ [key]: current === i ? parts[key] : i }) }, // まとめた形は、選んでいるモデルのまま
+      on: { click: () => pick(current === i ? parts[key] : i) }, // まとめた形は、選んでいるモデルのまま
     }, renderer ? imgOf(i) : null, el('span', { text: name })));
   }
   return el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: title }), el('div', { class: 'isim-thumbs' }, ...buttons));
@@ -857,8 +857,8 @@ function pickupGroups() {
 }
 
 /** 寄った見本で選ぶ欄。小さめに並べる。focus は選択肢の番号で変えるときは関数 */
-function optionGroup(title, key, names, focus, order = null) {
-  const group = thumbGroup(title, key, names, (i) => optionThumb(key, i, typeof focus === 'function' ? focus(i) : focus), order);
+function optionGroup(title, key, names, focus, order = null, ...rest) {
+  const group = thumbGroup(title, key, names, (i) => optionThumb(key, i, typeof focus === 'function' ? focus(i) : focus), order, ...rest);
   group.classList.add('isim-small');
   return group;
 }
@@ -875,7 +875,7 @@ function shapeGroup(title, key) {
   const selected = group.querySelector('.isim-thumb[aria-pressed="true"]');
   const guard = guardChoices(FaceParts, instrument, shape);
   const variants = family ? family.models.map(([i, name]) => ({ name, on: shape === i, pick: () => setParts({ [key]: i }) }))
-    : guard.models?.map((i) => ({ name: guard.names[i], on: parts[`${instrument}Guard`] === i, pick: () => pickGuardModel(i) }));
+    : guard.models?.map((i) => ({ name: guard.names[i], on: guard.modelOf(parts[`${instrument}Guard`]) === i, pick: () => pickGuardModel(i) }));
   if (variants && selected) selected.after(variantButtons(variants, shown));
   return group;
 }
@@ -1056,6 +1056,19 @@ function bridgeNames(shape) {
 /** ブリッジの見本の写し方。胴の後ろまで伸びるビグスビー（グレッチのロッキングバーブリッジはビグスビーと組）とマエストロは引き、ほかは駒に寄る */
 const bridgeFocus = (i) => (i === 1 || i === 10 || (i === 8 && parts.gtShape === 12) ? ['bridge', 0.2, -0.025] : ['bridge', 0.12, -0.012]);
 
+/** プリセットボタンのあり・なし（ジャズマスター）。見本は左右のツノが入る幅で写す */
+function variationGroup(presets) {
+  if (!presets?.includes(parts.gtGuard)) return [];
+  return [optionGroup('バリエーション', 'gtGuard', { [presets[0]]: 'プリセットボタンあり', [presets[1]]: 'プリセットボタンなし' }, ['pickups', 0.27, 0], presets, parts.gtGuard, pickGuardModel)];
+}
+
+let lastGuard = 0; // ジャズマスター・ジャガーで最後に付けていたピックガード。「なし」にしても、「あり」で同じ型へ戻す
+/** ジャズマスター・ジャガーのピックガードの欄。型はモデルとバリエーションで選ぶので、付け外しだけを選ぶ */
+function modelGuardGroup([full]) {
+  lastGuard = parts.gtGuard || lastGuard || full;
+  return optionGroup('ピックガード', 'gtGuard', { 0: 'なし', [lastGuard]: 'あり' }, ['body', 0.48], [0, lastGuard], parts.gtGuard, (i) => (i ? pickGuardModel(i) : setParts({ gtGuard: i })));
+}
+
 function partSections(pre) {
   const toggles = [
     ['Line', 'ライン'],
@@ -1063,8 +1076,9 @@ function partSections(pre) {
   ].filter(([name]) => allowed(pre + name)).map(([name, label]) => partToggle(pre + name, label));
   const guard = guardChoices(FaceParts, pre, parts[`${pre}Shape`]);
   return [
+    ...variationGroup(guard.presets),
     ...(!guard.order.length ? [] : [
-      optionGroup('ピックガード', `${pre}Guard`, guard.names, ['body', 0.48], guard.order),
+      guard.presets ? modelGuardGroup(guard.presets) : optionGroup('ピックガード', `${pre}Guard`, guard.names, ['body', 0.48], guard.order),
       swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),
     ]),
     swatchGroup('パーツの色', `${pre}Metal`, METALS.map((m) => m[0]), METALS.map((m) => m[1])),

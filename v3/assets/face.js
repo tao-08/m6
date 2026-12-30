@@ -624,7 +624,7 @@ function instrumentGroups() {
       { type: 'thumbs', key: `${pre}Grain`, title: '木目', frame: `thing:${pre}`, close: true, only: GRAIN_ORDER, names: GRAIN_ORDER.map((i) => GRAIN_NAMES[i]) },
       edit.parts[`${pre}Grain`] && { type: 'thumbs', key: `${pre}GrainDepth`, title: '木目の濃さ', frame: `thing:${pre}`, close: true, only: [0, 1, 2], names: GRAIN_DEPTH_NAMES },
       ...(edit.parts[`${pre}Grain`] && !noHead ? [toggle('GrainBody', 'ボディの木目'), toggle('GrainHead', 'ヘッドの木目')] : []),
-      guard.order.length > 0 && { type: 'thumbs', key: `${pre}Guard`, title: 'ピックガード', frame: `thing:${pre}`, close: true, only: guard.order, names: guard.order.map((i) => guard.names[i]) },
+      guard.order.length > 0 && { type: 'thumbs', key: `${pre}Guard`, title: 'ピックガード', frame: `thing:${pre}`, close: true, current: guard.modelOf(edit.parts[`${pre}Guard`]), only: guard.order, names: guard.order.map((i) => guard.names[i]) },
       guard.order.length > 0 && { ...colors(`${pre}GuardColor`, 'ピックガードの色', PICKGUARD_COLORS), names: PICKGUARD_NAMES, order: PICKGUARD_ORDER, close: true },
       { ...colors(`${pre}Neck`, '指板', NECK_SWATCHES), names: NECK_NAMES, order: NECK_ORDER },
       { type: 'thumbs', key: `${pre}Inlay`, title: 'インレイ', frame: `thing:${pre}`, names: INLAY_NAMES, only: INLAY_NAMES.map((_, i) => i) },
@@ -832,7 +832,7 @@ function renderGroup(group) {
   const range = (key) => Array.from({ length: (group.list ? group.list.length : FaceParts.FIELDS[key][1] + 1) }, (_, i) => i).filter((i) => !FaceParts.HIDDEN_SHAPES[key]?.includes(i));
   if (group.type === 'thumbs') {
     return el('section', { class: 'face-group' }, head, el('div', { class: `face-options${group.frame.startsWith('thing:') || group.key === 'shape' ? ' face-options--inst' : ''}` },
-      ...(group.only || range(group.key)).map((v, at) => pressed(group.key, v, thumb(group, v), group.names ? group.names[at] : `${group.title} ${at + 1}`, { class: 'face-option' }))));
+      ...(group.only || range(group.key)).map((v, at) => pressed(group.key, v, thumb(group, v), group.names ? group.names[at] : `${group.title} ${at + 1}`, { class: 'face-option', ...(group.current !== undefined && { 'aria-pressed': String(group.current === v) }) }))));
   }
   if (group.type === 'styles') {
     return el('section', { class: 'face-group' }, head, el('div', { class: 'face-options' }, ...FaceParts.HAIR_STYLES.map(([hairFront, hairBack], i) => el('button', {
