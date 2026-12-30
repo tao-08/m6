@@ -530,7 +530,8 @@ function stringed(p, bass, detail = 1) {
       b.part('knob');
     }
     const lower = () => { if (p.real) { const d = knobDrop(x, y); b.shift(knobFrom, () => d); } };
-    if (p.real && chosenKnob(b, p, pre, c, { n, x, y, z: front + 0.013, metal, detail })) { lower(); continue; } // 形か色を選んだノブ
+    const under = overPlate(x, y) ? metal : overGuard(x, y) && p[`${pre}GuardColor`] !== CLEAR_GUARD ? guardPaint : color;
+    if (p.real && chosenKnob(b, p, pre, c, { n, x, y, z: front + 0.013, metal, detail, under })) { lower(); continue; } // 形か色を選んだノブ
     if (p.real && detail > 1) { // 実物の形。ストラトは裾の広い樹脂、色の指定が無いものは刻みの付いた金属、ほかは帽子の形
       if (detail > 2 && c?.knobKind) { // 印字まで描く。向きは1つずつ少し変える
         const { kind, text, small, ...own } = c.knobKind;

@@ -39,7 +39,7 @@ for (const pre of ['gt', 'ba'].filter((_, i) => !step || i === step - 1)) {
     for (const [name, i] of cases) {
       const m = make(pre, shape, { [pre + name]: i });
       const h = hash(m);
-      assert.ok(faces(m) < count + 7000, `${pre}${shape} ${name} ${i}: 面が増えすぎる（${faces(m) - count}）`);
+      assert.ok(faces(m) < count + 8000, `${pre}${shape} ${name} ${i}: 面が増えすぎる（${faces(m) - count}）`);
       assert.ok(!seen.has(h), `${pre}${shape} ${name} ${i}: ほかの選択肢と同じ見た目`);
       seen.add(h);
       if (i === 1 && name !== 'Peg') assert.ok(faces(m) < count, `${pre}${shape} ${name}: 「なし」で部品が消えない`);
@@ -50,7 +50,7 @@ for (const pre of ['gt', 'ba'].filter((_, i) => !step || i === step - 1)) {
   for (let shape = 0; shape <= range(`${pre}Shape`); shape++) {
     if (hidden(`${pre}Shape`, shape)) continue;
     const { pegs, knob } = make(pre, shape, {}, 2).userData.choices;
-    const all = make(pre, shape, { [`${pre}Peg`]: pegs.at(-1), [`${pre}Knob`]: 13, [`${pre}Tip`]: 5 }, 2);
+    const all = make(pre, shape, { [`${pre}Peg`]: pegs.at(-1), [`${pre}Knob`]: 14, [`${pre}Tip`]: 5 }, 2);
     hash(all);
     assert.ok(knob || (pre === 'gt' && shape === FaceParts.ACOUSTIC), `${pre}${shape}: ノブの色が無い`);
     for (let i = 1; i <= range(`${pre}Peg`); i++) if (!pegs.includes(i)) assert.equal(hash(make(pre, shape, { [`${pre}Peg`]: i }, 2)), hash(make(pre, shape, {}, 2)), `${pre}${shape}: 付かないペグ ${i} が描かれる`);
@@ -62,6 +62,6 @@ assert.deepEqual(pegsFor('ba', { pegs: [[-11, -59], [-11, -113], [13, -98], [13,
 // コレクションの人形（デフォルメ）は変わらない
 {
   const plain = (more) => hash(createGuitar(FaceParts.normalize({ gtShape: 0, ...more }), 2));
-  assert.equal(plain({ gtPeg: 5, gtKnob: 13, gtTip: 6, gtKnobColor: 3 }), plain({}), 'コレクションの楽器が変わる');
+  assert.equal(plain({ gtPeg: 5, gtKnob: 14, gtTip: 6, gtKnobColor: 3 }), plain({}), 'コレクションの楽器が変わる');
 }
 console.log('  ok   部品: 入らないペグとコレクションは標準のまま');

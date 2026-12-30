@@ -8,6 +8,7 @@
 import * as THREE from './toon/vendor/three.module.js';
 import { MM } from './guitar_rules.js';
 import { lensMaterial } from './instrument_knob.js';
+import { cutMaterial } from './instrument_cut.js';
 import { MARBLE_KINDS, surface } from './instrument_surface.js';
 
 /** 質感ごとの [粗さ, 金属らしさ] */
@@ -173,7 +174,7 @@ export function createReal(renderer, stickers) {
   const materialOf = (name) => {
     if (materials[name]) return materials[name];
     const [base, spec] = name.split(':');
-    if (base === 'lens') return materials[name] = lensMaterial(spec, lensPower);
+    if (base === 'lens') return materials[name] = spec.startsWith('cut') ? cutMaterial(spec.slice(3), lensPower) : lensMaterial(spec, lensPower);
     const [roughness, metalness] = FINISHES[base];
     const params = { vertexColors: true, side: THREE.DoubleSide, roughness, metalness };
     if (base === 'guard') {
