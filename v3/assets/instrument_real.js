@@ -80,6 +80,206 @@ const boreMaterial = () => new THREE.ShaderMaterial({
     }`,
 });
 
+/*
+ * ----- 透明な樹脂のスピードノブ（質感 'knobRay'・'knobRayGold'） -----
+ * 外形の円すい台の面の上で、視線を樹脂の中へ屈折させ、裏の塗った面に当たるまでたどる。外壁と上の面の内側では全反射する。
+ * 数字は裏の約45度の斜面に1組だけ。横からは樹脂ごしに、上からは斜面の正面が、低い角度では奥の外壁に映った鏡写しが見える。
+ * 頂点の色に、ノブの中の位置が入っている（guitar_knob.js の speedKnob）。長さは mm
+ */
+/** 裏の塗った面の断面 [半径, 高さ]。斜面、丸い輪、軸の周りのくぼみ、軸の頭。写真から測った値（底の直径を 25.8 と置く） */
+const KNOB_BACK = [[12.8, 0.2], [8.35, 4.65], [7.8, 6.8], [7.6, 7.6], [7.25, 8.15], [6.85, 8.45], [6.45, 8.35], [6.15, 7.95], [5.95, 7.4], [5.85, 1], [2.95, 1.15], [2.85, 8], [1.9, 8.3], [0, 8.5]];
+const KNOB_BARE = [8, 10]; // 塗りの届かない、立った壁（くぼみと軸の穴）
+/** 斜面の数字と目盛りの絵。横 = まわり（左から右へ、外から見て右回りに進む）、縦 = 斜面（下が底の縁） */
+function knobDial() {
+  const [wide, tall] = [2048, 192];
+  const canvas = document.createElement('canvas');
+  Object.assign(canvas, { width: wide, height: tall });
+  const g = canvas.getContext('2d');
+  const mm = tall / Math.hypot(KNOB_BACK[0][0] - KNOB_BACK[1][0], KNOB_BACK[1][1] - KNOB_BACK[0][1]); // 斜面の 1mm
+  const around = wide / (Math.PI * 2 * 10.9) / mm; // 数字の高さの所で、まわりの 1mm が横に何倍か
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, wide, tall);
+  Object.assign(g, { strokeStyle: '#fff', lineCap: 'round', lineJoin: 'round', lineWidth: 0.4 * mm });
+  const line = (x, from, to) => { g.beginPath(); g.moveTo(x, tall - from * mm); g.lineTo(x, tall - to * mm); g.stroke(); };
+  // 丸い書体の数字。幅1・高さ2の枠に、通る点を並べる。角は丸めてつなぐ
+  const DIGITS = [
+    [[0.5, 0], [0.88, 0.2], [1, 1], [0.88, 1.8], [0.5, 2], [0.12, 1.8], [0, 1], [0.12, 0.2], [0.5, 0]],
+    [[0.5, 2], [0.5, 0]],
+    [[0.04, 1.5], [0.3, 1.95], [0.75, 1.95], [0.98, 1.5], [0.8, 1], [0.05, 0.02], [0.05, 0], [1, 0]],
+    [[0.05, 1.65], [0.4, 2], [0.85, 1.85], [0.9, 1.3], [0.45, 1.05], [0.95, 0.75], [0.9, 0.2], [0.45, 0], [0.03, 0.35]],
+    [[0.75, 0], [0.75, 2], [0.72, 2], [0, 0.62], [0, 0.6], [1, 0.6]],
+    [[0.92, 2], [0.2, 2], [0.18, 2], [0.08, 1.1], [0.45, 1.3], [0.92, 1.05], [0.98, 0.5], [0.6, 0.02], [0.2, 0.08], [0.03, 0.4]],
+    [[0.88, 1.75], [0.55, 2], [0.15, 1.7], [0, 0.9], [0.12, 0.2], [0.5, 0], [0.9, 0.2], [0.98, 0.7], [0.75, 1.15], [0.4, 1.2], [0.05, 0.85]],
+    [[0, 2], [0.98, 2], [1, 1.98], [0.38, 0]],
+    [[0.5, 1.06], [0.12, 1.3], [0.12, 1.78], [0.5, 2], [0.88, 1.78], [0.88, 1.3], [0.5, 1.06], [0.04, 0.78], [0.06, 0.22], [0.5, 0], [0.94, 0.22], [0.96, 0.78], [0.5, 1.06]],
+    [[0.95, 1.15], [0.6, 0.8], [0.25, 0.85], [0.02, 1.3], [0.1, 1.8], [0.5, 2], [0.88, 1.8], [1, 1.1], [0.85, 0.3], [0.45, 0], [0.12, 0.25]],
+  ];
+  const [high, across] = [2.75 * mm, 1.6 * mm * around]; // 線の太さを足すと高さ約2.9
+  const digit = (n, left) => {
+    const at = DIGITS[n].map(([u, v]) => [left + u * across, tall - 2.05 * mm - v * high / 2]);
+    g.beginPath();
+    g.moveTo(...at[0]);
+    for (let i = 1; i < at.length - 1; i++) g.quadraticCurveTo(...at[i], (at[i][0] + at[i + 1][0]) / 2, (at[i][1] + at[i + 1][1]) / 2);
+    g.lineTo(...at.at(-1));
+    g.stroke();
+  };
+  for (let n = 0; n <= 10; n++) for (const lap of [-wide, 0, wide]) { // 30度おき。10 と 0 の間は1つ空ける
+    const x = (((n + 1) * 30 + 270) % 360) / 360 * wide + lap;
+    line(x, 0.25, 1.5);
+    if (n < 10) line(x + wide / 24, 0.25, 2.7);
+    const gap = 0.75 * mm * around;
+    const widths = [...String(n)].map((ch) => (ch === '1' ? 0 : across)); // 「1」はただの縦棒
+    let left = x - (widths.reduce((sum, w) => sum + w, 0) + gap * (widths.length - 1)) / 2;
+    [...String(n)].forEach((ch, i) => { digit(Number(ch), left - (ch === '1' ? across / 2 : 0)); left += widths[i] + gap; });
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  Object.assign(texture, { wrapS: THREE.RepeatWrapping, generateMipmaps: false, minFilter: THREE.LinearFilter });
+  return texture;
+}
+let dial = null;
+const knobMaterial = (gold) => new THREE.ShaderMaterial({
+  vertexColors: true,
+  uniforms: { power: { value: 1 }, dial: { value: dial ||= knobDial() } },
+  defines: gold ? { GOLD: 1 } : {},
+  vertexShader: `
+    varying vec3 vSpot; varying float vFlip; varying vec3 vAt; varying vec3 vOut;
+    void main() {
+      vFlip = step(0.5, color.b);
+      vSpot = vec3(color.rg * 26.0 - 13.0, (color.b - 0.5 * vFlip) * 26.0);
+      vec4 at = modelViewMatrix * vec4(position, 1.0);
+      vAt = at.xyz;
+      vOut = normalMatrix * normal;
+      gl_Position = projectionMatrix * at;
+    }`,
+  fragmentShader: `
+    uniform float power; uniform sampler2D dial;
+    varying vec3 vSpot; varying float vFlip; varying vec3 vAt; varying vec3 vOut;
+    const float TALL = 12.3; const float BASE = 12.9; const float TOP = 12.1;
+    const float IOR = 1.49;
+    const int COUNT = ${KNOB_BACK.length};
+    const vec2 BACK[COUNT] = vec2[COUNT](${KNOB_BACK.map(([r, z]) => `vec2(${r.toFixed(2)}, ${z.toFixed(2)})`).join(', ')});
+    const vec3 LAMP = vec3(-0.38, 0.52, 0.76); // 大きい面の照明の向き
+    // 外の面に映る部屋。大きくやわらかい照明と、上ほど明るい壁
+    float room(vec3 r) {
+      return 0.1 + 0.35 * smoothstep(-0.6, 1.0, r.y) + 1.3 * smoothstep(0.72, 0.98, dot(r, LAMP)) + 0.35 * smoothstep(0.75, 0.97, dot(r, vec3(0.62, 0.1, 0.78)));
+    }
+    float hash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+    // 円すいの面 (r0,z0)-(r1,z1) との交点。無ければ 1e9
+    float cone(vec3 o, vec3 d, vec2 p0, vec2 p1) {
+      float k = (p1.x - p0.x) / (p1.y - p0.y);
+      float rho = p0.x + k * (o.z - p0.y);
+      float a = dot(d.xy, d.xy) - k * k * d.z * d.z;
+      float b = dot(o.xy, d.xy) - k * rho * d.z;
+      float c = dot(o.xy, o.xy) - rho * rho;
+      float best = 1e9;
+      float lo = min(p0.y, p1.y), hi = max(p0.y, p1.y);
+      if (abs(a) < 1e-7) { float t = -c / (2.0 * b); float z = o.z + t * d.z; if (t > 1e-3 && z >= lo && z <= hi && p0.x + k * (z - p0.y) >= 0.0) best = t; return best; }
+      float disc = b * b - a * c;
+      if (disc < 0.0) return best;
+      float root = sqrt(disc);
+      for (int i = 0; i < 2; i++) {
+        float t = (-b + (i == 0 ? -root : root)) / a;
+        float z = o.z + t * d.z;
+        if (t > 1e-3 && t < best && z >= lo && z <= hi && p0.x + k * (z - p0.y) >= 0.0) best = t;
+      }
+      return best;
+    }
+    vec3 coneNormal(vec3 q, vec2 p0, vec2 p1) {
+      float k = (p1.x - p0.x) / (p1.y - p0.y);
+      return normalize(vec3(normalize(q.xy + 1e-5), -k));
+    }
+    // 裏の塗った面の色。n = 面の向き（樹脂の側）、d = 視線
+    vec3 paint(vec3 q, vec3 n, vec3 d, int part, float fine) {
+      float lit = 0.25 + 0.75 * max(0.0, dot(n, LAMP));
+      vec3 back = reflect(d, n);
+      float shine = pow(max(0.0, dot(back, LAMP)), 6.0) + 0.3 * pow(max(0.0, dot(back, vec3(0.62, 0.1, 0.78))), 10.0);
+      bool bare = part == ${KNOB_BARE[0]} || part == ${KNOB_BARE[1]};
+      #ifdef GOLD
+        // 金の粉。粒ごとに向きがばらつき、照明を返す粒だけが強く光る
+        float grain = hash(floor(q / 0.07));
+        float glitter = smoothstep(0.86, 1.0, grain) * fine;
+        vec3 c = vec3(0.40, 0.265, 0.07) * (0.3 + 0.8 * lit) * (0.84 + 0.32 * hash(floor(q / 0.045)) * fine);
+        c += vec3(1.0, 0.8, 0.42) * (0.55 * shine + glitter * (0.18 + 1.5 * shine));
+        c += vec3(1.0, 0.9, 0.7) * 0.9 * pow(max(0.0, dot(back, LAMP)), 48.0); // 輪の照り
+        if (bare) c = vec3(0.16, 0.085, 0.02) * (0.5 + lit); // 塗りの届かない壁は、濃い茶色に透ける
+      #else
+        vec3 c = vec3(0.012) + vec3(0.035) * shine * (part < 8 ? 1.0 : 0.0);
+      #endif
+      if (part == 0) { // 斜面の数字と目盛り
+        float u = atan(q.y, q.x) / 6.2831853;
+        float v = (BACK[0].x - length(q.xy)) / (BACK[0].x - BACK[1].x);
+        float ink = texture2D(dial, vec2(vFlip > 0.5 ? -u : u, v)).r * step(0.0, v) * step(v, 1.0);
+        c = mix(c, vec3(0.86, 0.84, 0.78) * (0.45 + 0.6 * lit), ink);
+      }
+      return c * power;
+    }
+    // 樹脂の中の点 o から d へ進む光の色
+    vec3 trace(vec3 o, vec3 d, float fine) {
+      for (int bounce = 0; bounce < 6; bounce++) {
+        float best = 1e9; int part = -1;
+        for (int i = 0; i < COUNT - 1; i++) {
+          float t = cone(o, d, BACK[i], BACK[i + 1]);
+          if (t < best) { best = t; part = i; }
+        }
+        float wall = cone(o, d, vec2(BASE, 0.0), vec2(TOP, TALL));
+        float lid = d.z > 0.0 ? (TALL - o.z) / d.z : 1e9;
+        if (lid < 1e-3) lid = 1e9;
+        float out_ = min(wall, lid);
+        if (best <= out_) {
+          if (part < 0) break;
+          vec3 q = o + d * best;
+          vec3 n = coneNormal(q, BACK[part], BACK[part + 1]);
+          if (dot(n, d) > 0.0) n = -n;
+          return paint(q, n, d, part, fine);
+        }
+        vec3 q = o + d * out_;
+        vec3 n = lid < wall ? vec3(0.0, 0.0, -1.0) : -coneNormal(q, vec2(BASE, 0.0), vec2(TOP, TALL));
+        if (dot(n, d) > 0.0) n = -n;
+        float cosine = -dot(n, d);
+        if (1.0 - IOR * IOR * (1.0 - cosine * cosine) > 0.0) { // 外へ抜ける。向こうの明るさを薄く足す
+          #ifdef GOLD
+            return vec3(0.22, 0.15, 0.06) * power;
+          #else
+            return vec3(0.02) * power;
+          #endif
+        }
+        o = q; d = reflect(d, n);
+      }
+      #ifdef GOLD
+        return vec3(0.2, 0.13, 0.035) * power;
+      #else
+        return vec3(0.012) * power;
+      #endif
+    }
+    void main() {
+      vec3 dx = dFdx(vAt), dy = dFdy(vAt);
+      vec3 sx = dFdx(vSpot), sy = dFdy(vSpot);
+      vec3 n = normalize(vOut);
+      float scale = sqrt(length(cross(sx, sy)) / max(1e-12, length(cross(dx, dy)))); // 画面の長さ → mm
+      float fine = clamp(0.06 / max(length(sx), length(sy)), 0.0, 1.0); // 粒が画面の点より細かくなったら、ならす
+      vec3 sum = vec3(0.0);
+      for (int k = 0; k < 4; k++) { // 1つの点を4か所で計算して、中の角のギザギザを減らす
+        vec2 off = vec2(k == 0 || k == 3 ? -0.25 : 0.25, k < 2 ? -0.25 : 0.25);
+        vec3 spot = vSpot + sx * off.x + sy * off.y;
+        vec3 v = normalize(vAt + dx * off.x + dy * off.y);
+        vec3 face = spot.z > TALL - 0.02 ? vec3(0.0, 0.0, 1.0) : normalize(vec3(normalize(spot.xy), (BASE - TOP) / TALL));
+        // 視線を、ノブの中の向きに直す。面に沿う成分は画面の傾きから、面に立つ成分は面の向きから
+        float aa = dot(dx, dx), ab = dot(dx, dy), bb = dot(dy, dy);
+        float det = max(1e-20, aa * bb - ab * ab);
+        float va = dot(v, dx), vb = dot(v, dy);
+        vec3 ray = normalize(sx * ((va * bb - vb * ab) / det) + sy * ((vb * aa - va * ab) / det) + face * dot(v, n) * scale);
+        float cosine = clamp(-dot(ray, face), 0.0, 1.0);
+        float mirror = 0.04 + 0.96 * pow(1.0 - cosine, 5.0);
+        vec3 c = trace(spot - face * 1e-3, refract(ray, face, 1.0 / IOR), fine) * (1.0 - mirror);
+        c += vec3(1.0, 0.98, 0.95) * room(reflect(v, n)) * mirror * power;
+        sum += c;
+      }
+      gl_FragColor = vec4(sum / 4.0, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+});
+
 /** 映り込む部屋の明るさ。上ほど明るい壁に、斜めの細長い照明 [中心, 太さの半分, 明るさ] を並べる */
 const STRIPS = [[-0.37, 0.022, 9], [-0.315, 0.004, 7], [0.2, 0.02, 7], [0.6, 0.03, 6], [-0.75, 0.03, 6]];
 function brightness({ x, y }, strip = 1) {
@@ -161,13 +361,8 @@ export function createReal(renderer, stickers) {
     vertexColors: true, roughness: 0.05, ior: 1.49, transparent: true, depthWrite: false, envMap: paintRoom,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   });
-  // 透明なノブの殻。色は足さず、映り込みだけを重ねる。背景の透け具合（alpha）は変えない
-  materials.knobGlass = new THREE.MeshPhysicalMaterial({
-    vertexColors: true, roughness: 0.1, ior: 1.5, transparent: true, depthWrite: false, envMap: environment, envMapIntensity: 0.55,
-    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-  });
-  // 殻の内側に塗った色。艶は殻が出すので、鈍くする
-  materials.knobPaint = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.3, envMap: paintRoom });
+  materials.knobRay = knobMaterial(false);
+  materials.knobRayGold = knobMaterial(true);
   materials.bore = boreMaterial();
   // ノブの樹脂。下に塗った金の粉や黒を、つやのある透明な層ごしに見せる
   materials.knob = new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.38, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06, envMap: paintRoom });
@@ -237,7 +432,7 @@ export function createReal(renderer, stickers) {
       for (const lamp of lamps) lamp.intensity = light ? 1.35 : 0;
       scene.environmentIntensity = intensity;
       materials.metal.envMapIntensity = materials.string.envMapIntensity = materials['string:fine'].envMapIntensity = light ? 1 : 0.6;
-      materials.bore.uniforms.power.value = light ? 1 : 0.6;
+      materials.bore.uniforms.power.value = materials.knobRay.uniforms.power.value = materials.knobRayGold.uniforms.power.value = light ? 1 : 0.6;
       materials.knob.envMapIntensity = paint;
     },
   };

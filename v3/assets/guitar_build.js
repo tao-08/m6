@@ -538,7 +538,7 @@ function stringed(p, bass, detail = 1) {
       const hex = (look ? c.knobColor : c?.knobColor) || metal;
       const kind = hex === metal ? 'knurled' : !bass && p.gtShape === 0 ? 'skirt' : 'hat';
       const cap = look ? (look.top === 'metal' ? darker(metal, 0.18) : look.top) : c?.knobTop ? metal : DARK;
-      if (c?.knobClear) speedKnob(b, { x, y, z: front + 0.013, lefty: p.lefty, turn: [0.5, -0.9][n % 2], ...c.knobClear });
+      if (c?.knobClear) speedKnob(b, { x, y, z: front + 0.013, lefty: p.lefty, turn: [0.5, -0.9][n % 2] });
       else realKnob(b, { kind, x, y, z: front + 0.013, r: look ? r : 0.016, size: look?.size ?? 0.5, color: hex, cap, line: look?.line });
       lower();
       continue;
