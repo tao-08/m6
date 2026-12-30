@@ -30,7 +30,7 @@ render_header($title, 'tools');
     ...array_map(static fn (string $path): string => basename($path, '.js'), glob(__DIR__ . '/assets/instrument_fx_*.js'))]) ?></script>
 
 <nav class="crumbs"><a href="tools?tab=game&amp;sub=instrument">ツール</a> / <?= h($title) ?></nav>
-<h1 class="display display--sm"><?= h($title) ?></h1>
+<h1 class="display display--sm<?= $workshop ? ' isim-title' : '' ?>"><?= h($title) ?></h1>
 <div class="toolbar">
     <a class="btn btn--sm" href="instrument_gallery"><?= icon('account_balance') ?> ギャラリー</a>
     <?php if ($workshop): ?>
@@ -97,7 +97,7 @@ render_header($title, 'tools');
 <?= sheet_close() ?>
 <?php endif; ?>
 
-<p class="muted small isim-note">アビーコレクションと同じ楽器データを使って表示しています。</p>
+<?php if (!$workshop): ?><p class="muted small isim-note">アビーコレクションと同じ楽器データを使って表示しています。</p><?php endif; ?>
 
 <script src="<?= asset_url('assets/face_parts.js') ?>"></script>
 <script type="module" src="<?= asset_url('assets/instrument_sim.js') ?>"></script>

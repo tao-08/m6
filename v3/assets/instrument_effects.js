@@ -58,7 +58,7 @@ const GLOSS = 1; // BodyFinish
 const QUICK = 3; // 「なし」を選んだときの早送り
 
 /** 工程に入って、部品が付いたあと */
-const ENTER = { paint: [sand], neck: [inlay, fret], wiring: [solder], finish: [tune] };
+const ENTER = { paint: [sand], neck: [inlay, fret], wiring: [solder], done: [tune] };
 /** 工程を終えて次へ進む前 */
 const LEAVE = { paint: [buff] };
 

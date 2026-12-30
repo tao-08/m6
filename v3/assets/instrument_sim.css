@@ -40,12 +40,32 @@
 .isim-progress__track { position: relative; display: flex; gap: 4px; width: max-content; min-width: 100%; transition: transform var(--t-slow) var(--ease-out); }
 .isim-progress__step { flex: 1 0 auto; min-width: 58px; padding-inline: 8px; box-sizing: border-box; color: var(--muted); font-size: var(--fs-sm); line-height: 26px; text-align: center; white-space: nowrap; transition: color var(--t-slow) var(--ease-out); }
 .isim-progress__step::after { content: ""; display: block; height: 8px; margin-inline: -8px; border-radius: var(--r-full); background: var(--border); transition: background-color var(--t-slow) var(--ease-out); }
-.isim-progress__step.is-done::after { background: var(--accent); }
+.isim-progress__step.is-done::after { background: linear-gradient(90deg, var(--accent) var(--at, 100%), var(--border) var(--at, 100%)); }
 .isim-progress__step.is-now { color: var(--accent); font-weight: 700; }
 .isim-progress__count { flex: none; line-height: 1; }
 .isim-step-nav { display: flex; justify-content: space-between; gap: 8px; }
 .isim-step-nav[hidden] { display: none; }
 .isim-step-nav .btn { min-height: 44px; }
+/* 選ぶカード。上半分に楽器、下半分に1項目だけを出し、画面の高さに収める */
+.isim[data-workshop] { height: calc(100dvh - var(--isim-top, 210px) - 12px); min-height: 520px; grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr); gap: 10px; align-items: stretch; }
+.isim[data-workshop] .isim-slot { display: block; min-height: 0; }
+.isim[data-workshop] .isim-stage:not(.is-full) { position: relative; top: auto; height: 100%; min-height: 0; max-height: none; }
+.isim[data-workshop] .isim-controls { grid-template-rows: auto minmax(0, 1fr) auto; align-content: stretch; gap: 8px; min-height: 0; }
+.isim[data-workshop] .isim-controls > :is(.isim-tabs, .isim-sections, .isim-favs, .isim-editing) { display: none; }
+.isim[data-workshop] .isim-panel { grid-row: 2; align-content: start; overflow: hidden auto; overscroll-behavior: contain; }
+.isim[data-workshop] .isim-step-nav { grid-row: 3; align-items: center; }
+.toolbar:has(+ .isim[data-workshop]) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.toolbar:has(+ .isim[data-workshop]) > * { flex: none; }
+.isim-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.isim-card { gap: 12px; }
+.isim-card .isim-group__title { color: var(--text); font-size: var(--fs-lg); outline: none; }
+.isim-card .isim-group__head { flex-wrap: wrap; gap: 8px; }
+.isim-card .isim-tabs .tab { padding-inline: 12px; }
+.isim-card--toggle > .isim-toggles { justify-content: center; }
+.isim-card--toggle > .isim-toggles .isim-toggle { justify-content: center; min-width: 132px; min-height: 72px; box-sizing: border-box; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
+.isim-card--toggle > .isim-toggles .isim-toggle:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.isim-done { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.isim-done .btn { min-height: 44px; }
 .isim-stage__spray { pointer-events: none; }
 .isim:not(.is-making) .isim-sound { display: none; }
 .isim.is-making :is(.isim-favs, .isim-editing, [data-act="random"]), .isim.is-making:not(.is-done) .isim-fav { display: none; }

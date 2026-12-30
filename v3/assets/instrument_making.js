@@ -156,5 +156,13 @@ export function createMover({ canvas, render, look }) {
     return true;
   }
 
-  return { attach, turnTo, play, skip };
+  /** 今の動きが終わってから fn を呼ぶ。返す関数を呼ぶと、待つのをやめる */
+  function after(fn) {
+    let handle = 0;
+    const wait = () => { if (finish) handle = requestAnimationFrame(wait); else fn(); };
+    wait();
+    return () => cancelAnimationFrame(handle);
+  }
+
+  return { attach, turnTo, play, skip, after };
 }

@@ -3,6 +3,7 @@
  *  assets/instrument_steps.js — 楽器工房（instrument_workshop.php）の工程
  * =====================================================================
  *  塗装なしの胴だけから始めて、部品を1つずつ付けていく。順番は、実物の作り方に合わせてネックの付け方で変える（ORDERS）。
+ *  選ぶ欄は1枚に1項目のカードにして、選ぶと次のカードへ進む。工程の最後のカードを選ぶと、次の工程へ進む（advance）。
  *  選んだ結果は普段の編集と同じ項目（FaceParts.FIELDS）なので、できた楽器はそのままお気に入りに入る。
  *  普段の編集中の楽器とは別に持ち、行き来しても互いに変わらない。どちらも isim-state に保存する（instrument_sim.js）。
  *  3D の途中の姿と動きは instrument_making.js。選ぶ欄は instrument_sim.js の部品（sim.groups）を使う。
@@ -35,7 +36,8 @@ const STEPS = [
   { id: 'cover', name: 'ピックガード', adds: ['guard', 'moat', 'lid'] },
   { id: 'bridge', name: 'ブリッジ', adds: ['bridge'] },
   { id: 'knob', name: 'ノブ', adds: ['knob', 'tip'] },
-  { id: 'finish', name: '仕上げ', adds: ['string', 'pin'] },
+  { id: 'finish', name: '仕上げ', adds: ['pin'] },
+  { id: 'done', name: '完成', adds: ['string'] },
 ];
 /**
  * 工程の順番。
@@ -44,9 +46,9 @@ const STEPS = [
  *   thru = ネックが胴を貫く形（リッケンバッカー 620・660 とベース）。初めからネックが付いている
  */
 const ORDERS = {
-  bolt: ['body', 'paint', 'neck', 'peg', 'wiring', 'cover', 'bridge', 'knob', 'finish'],
-  set: ['body', 'neck', 'paint', 'wiring', 'cover', 'peg', 'bridge', 'knob', 'finish'],
-  thru: ['body', 'paint', 'wiring', 'cover', 'peg', 'bridge', 'knob', 'finish'],
+  bolt: ['body', 'paint', 'neck', 'peg', 'wiring', 'cover', 'bridge', 'knob', 'finish', 'done'],
+  set: ['body', 'neck', 'paint', 'wiring', 'cover', 'peg', 'bridge', 'knob', 'finish', 'done'],
+  thru: ['body', 'paint', 'wiring', 'cover', 'peg', 'bridge', 'knob', 'finish', 'done'],
 };
 const BOLTED = { gt: BOLT_ON.gt, ba: [...BOLT_ON.ba, 6] }; // TRBX は板を使わず、4本のボルトで直に留める
 const THRU = { gt: [18, 19], ba: [12, 13] };
@@ -65,10 +67,10 @@ const PART_OF = {
 export function createSteps({ sim, stepsEl, navEl, el }) {
   let on = false;
   let other = null; // 組み立てている間は普段の楽器、普段の間は組み立て中の楽器
-  let own = null; // 組み立てだけが持つもの { step, wood, neck, painted, grain }（それぞれ gt・ba）
+  let own = null; // 組み立てだけが持つもの { step, card, wood, neck, painted }（それぞれ gt・ba）
   const mover = createMover({ canvas: sim.canvas, render: sim.render, look: sim.look });
 
-  const fresh = () => ({ step: { gt: 'body', ba: 'body' }, wood: {}, neck: {}, painted: {} });
+  const fresh = () => ({ step: { gt: 'body', ba: 'body' }, card: { gt: 0, ba: 0 }, wood: {}, neck: {}, painted: {} });
   const pre = () => sim.kind();
   const value = (name) => sim.parts()[pre() + name];
   const headless = () => pre() === 'gt' && FaceParts.HEADLESS_GT.includes(value('Shape'));
@@ -126,7 +128,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     const { min, max } = bodyBox();
     const body = { y: (min.y + max.y) / 2, w: (max.x - min.x) * 1.22, h: (max.y - min.y) * 1.16 };
     const view = {
-      body: joint() === 'thru' ? whole : body, neck: whole, paint: joint() === 'bolt' ? body : whole, finish: whole,
+      body: joint() === 'thru' ? whole : body, neck: whole, paint: joint() === 'bolt' ? body : whole, finish: whole, done: whole,
       peg: { spot: 'peg', dx: 0.02, w: 0.27, h: 0.28 },
       wiring: body, cover: body, bridge: { spot: 'bridge', w: 0.34, h: 0.42 }, knob: body,
     }[id];
@@ -164,10 +166,12 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
   }
 
   /** 工程を移る。1つ先へ進むときだけ、部品を付ける動きを見せる */
-  function go(id) {
+  function go(id, card = 0) {
     const from = current().id;
     if (from === id) return;
+    stay();
     mover.skip();
+    own.card[pre()] = card;
     own.step[pre()] = id;
     const steps = route();
     const ahead = steps.findIndex((s) => s.id === id) === steps.findIndex((s) => s.id === from) + 1;
@@ -249,7 +253,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       case 'body': return [
         g.shape(), ...g.models(),
         g.woods('木材', WOODS, own.painted[p] ? null : woodAt(), pickWood),
-        ...(own.painted[p] ? [] : g.grain()),
+        ...(own.painted[p] ? [] : g.grain()), // 塗った後の木目は、塗装で選ぶ
         ...(joint() === 'thru' ? [...neckPanel(), ...g.joints()] : []),
         ...g.toggles(['FHole', 'Line']),
       ];
@@ -258,13 +262,99 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
         painted: Boolean(own.painted[p]), bare: woodOf(), paint, strip,
         necks: joint() === 'bolt' ? null : (i) => NECK_PAINTS.includes(i) || i === neckAt() || i === value('Wood'),
       });
-      case 'peg': return [...g.pegs(), ...g.screws('peg')];
+      case 'peg': return [...g.pegs(), ...metal('peg'), ...g.screws('peg')];
       case 'wiring': return [...g.pickups(), ...g.toggles(['Fence']), ...g.screws('pickup')];
       case 'cover': return [...g.guards(), ...g.toggles(['Lid', 'Rest']), ...g.screws('guard')];
-      case 'bridge': return [...g.bridge(), ...g.screws('bridge')];
-      case 'knob': return g.knobs();
-      default: return [...g.finish(), ...(has('Wrap') ? g.toggles(['Wrap']) : []), ...g.screws('pin')];
+      case 'bridge': return [...g.bridge(), ...metal('bridge'), ...g.screws('bridge')];
+      case 'knob': return [...g.knobs(), ...metal('knob')];
+      case 'finish': return [...g.finish(), ...g.screws('pin'), ...(has('Wrap') ? g.toggles(['Wrap']) : []), ...g.strings()];
+      default: return [g.done(restart)];
     }
+  }
+  /** パーツの色は全部の部品で同じなので、初めに付ける工程でだけ選ぶ */
+  function metal(id) {
+    const off = (name) => isOff(value('Off'), name);
+    const first = ['peg', 'bridge', 'knob'].find((step) => route().some((s) => s.id === step) && !(step === 'peg' && off('Peg')) && !(step === 'bridge' && off('Bridge')));
+    return id === first ? [sim.groups.metal()] : [];
+  }
+
+  /* ----- カード ----- */
+  const PAUSE = 200; // 選んだ印を見せてから次へ進むまで（ミリ秒）
+  let stay = () => {}; // 次へ進むのを待っている間なら、やめる
+  let count = 1; // 今の工程のカードの数
+  let shown = null; // 出ているカード { place 工程とカードの番号, key }
+  const titleOf = (group) => group.querySelector('.isim-group__title')?.textContent.trim() || '';
+
+  /** 今の工程のカード [{ key, group }]。「なし」だけの欄は、同じ名前の欄の見出しに入れる */
+  function cards() {
+    const list = [];
+    for (const group of panel()) {
+      const last = list.at(-1);
+      if (last && titleOf(last.group) === titleOf(group) && !last.group.querySelector('.isim-thumb, .isim-swatch')) {
+        const head = el('div', { class: 'isim-group__head' }, group.querySelector('.isim-group__title'), last.group.querySelector('.isim-toggles'));
+        group.prepend(head);
+        last.group = group;
+      } else list.push({ group });
+    }
+    list.forEach((card, i) => { card.key = `${titleOf(card.group)}:${list.slice(0, i).filter((c) => titleOf(c.group) === titleOf(card.group)).length}`; });
+    return list;
+  }
+
+  /** 今のカード。選んだ結果でカードが増減しても、同じ項目を出し続ける */
+  function card() {
+    const p = pre();
+    const list = cards();
+    const step = `${p}:${current().id}`;
+    count = list.length;
+    let at = Math.min(own.card[p], count - 1);
+    if (shown?.place === `${step}:${own.card[p]}`) {
+      const same = list.findIndex((c) => c.key === shown.key);
+      if (same >= 0) at = same;
+    }
+    own.card[p] = at;
+    const { key, group } = list[at];
+    const rank = stepIndex(current().id) * 100 + at;
+    const moved = shown && (shown.step !== step || shown.key !== key) ? Math.sign(rank - shown.rank) || 1 : 0;
+    shown = { place: `${step}:${at}`, step, key, rank };
+    group.classList.add('isim-card');
+    group.classList.toggle('isim-card--toggle', !group.querySelector('.isim-thumb, .isim-swatch, .isim-stickers, .isim-done'));
+    // 選んだら次へ進む。選んである物を押したときは、変えずに進む
+    const choice = (e) => e.target.closest('.isim-thumb, .isim-swatch, .isim-variant');
+    group.addEventListener('click', (e) => {
+      if (choice(e)?.getAttribute('aria-pressed') !== 'true') return;
+      e.stopPropagation();
+      advance();
+    }, true);
+    group.addEventListener('click', (e) => {
+      const picked = choice(e);
+      if (!picked) return;
+      stay();
+      if (picked.closest('.isim-shapes') && picked.matches('.isim-thumb') && sim.panel.querySelector('.isim-variants')) return; // モデルも選ぶ
+      const timer = setTimeout(advance, PAUSE, true);
+      stay = () => clearTimeout(timer);
+    });
+    if (moved) queueMicrotask(() => {
+      sim.panel.scrollTop = 0;
+      motion.slide([group], { x: moved * 28 });
+      if (document.activeElement === document.body) { const title = group.querySelector('.isim-group__title'); title.tabIndex = -1; title.focus({ preventScroll: true }); }
+    });
+    return group;
+  }
+
+  /** 次のカードへ。工程の最後なら次の工程へ。gently = 選んだときの動きが終わるのを待ってから工程を移る */
+  function advance(gently = false) {
+    stay();
+    const steps = route();
+    const next = steps[steps.indexOf(current()) + 1];
+    if (own.card[pre()] < count - 1) { own.card[pre()]++; sim.redraw(); }
+    else if (next) { if (gently) stay = mover.after(() => go(next.id)); else go(next.id); }
+  }
+  function back() {
+    stay();
+    const steps = route();
+    const before = steps[steps.indexOf(current()) - 1];
+    if (own.card[pre()] > 0) { own.card[pre()]--; sim.redraw(); }
+    else if (before) go(before.id, Infinity);
   }
 
   /* ----- 工程の進み具合と、戻る・次へ ----- */
@@ -285,36 +375,48 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     if (!on) return;
     const steps = route();
     const at = steps.indexOf(current());
-    const [view, track, count] = [stepsEl.querySelector('[data-step-bar]'), stepsEl.querySelector('[data-step-track]'), stepsEl.querySelector('[data-step-count]')];
-    count.textContent = `${at + 1} / ${steps.length}`;
+    const [view, track, label] = [stepsEl.querySelector('[data-step-bar]'), stepsEl.querySelector('[data-step-track]'), stepsEl.querySelector('[data-step-count]')];
+    label.textContent = `${at + 1} / ${steps.length}`;
     while (track.children.length < steps.length) track.append(el('span', { class: 'isim-progress__step' }));
     while (track.children.length > steps.length) track.lastChild.remove(); // 工程の数は、ネックの付け方で変わる
     [...track.children].forEach((step, i) => {
       step.textContent = nameOf(steps[i]);
       step.classList.toggle('is-done', i <= at);
       step.classList.toggle('is-now', i === at);
+      step.style.setProperty('--at', i === at ? `${((own.card[pre()] + 1) / count) * 100}%` : '100%');
     });
     view.setAttribute('aria-valuemax', String(steps.length));
     view.setAttribute('aria-valuenow', String(at + 1));
-    view.setAttribute('aria-valuetext', `${count.textContent} ${nameOf(steps[at])}`);
+    view.setAttribute('aria-valuetext', `${label.textContent} ${nameOf(steps[at])}`);
     slide();
-    const [back, next] = [steps[at - 1], steps[at + 1]];
+    const next = steps[at + 1];
     navEl.replaceChildren(
-      el('button', { type: 'button', class: 'btn btn--sm', disabled: !back, on: { click: () => go(back.id) } }, icon('chevron_left'), '戻る'),
-      el('button', { type: 'button', class: 'btn btn--sm', on: { click: restart } }, icon('restart_alt'), '最初から'),
-      el('button', { type: 'button', class: 'btn btn--sm btn--primary', disabled: !next, on: { click: () => go(next.id) } }, next ? nameOf(next) : '完成', next ? icon('chevron_right') : icon('check')),
+      el('button', { type: 'button', class: 'btn btn--sm', disabled: !at && !own.card[pre()], on: { click: back } }, icon('chevron_left'), '戻る'),
+      ...(next ? [
+        el('button', { type: 'button', class: 'icon-btn', 'aria-label': '最初から', title: '最初から', on: { click: restart } }, icon('restart_alt')),
+        el('button', { type: 'button', class: 'btn btn--sm', on: { click: () => go(next.id) } }, nameOf(next), icon('skip_next')),
+        el('button', { type: 'button', class: 'btn btn--sm btn--primary', on: { click: () => advance() } }, '次へ', icon('chevron_right')),
+      ] : []),
     );
   }
 
   function restart() {
     if (!confirm('組み立て中の楽器を消して、最初からやり直しますか？')) return;
+    stay();
     mover.skip();
     const shape = value('Shape');
     for (const key of ['wood', 'neck', 'painted']) delete own[key][pre()];
-    own.step[pre()] = 'body';
+    start();
     sim.clear(shapeParts(shape));
     sim.home(viewOf('body'));
     mover.turnTo(viewOf('body'));
+  }
+
+  /** シェイプのカードに戻る（最初から・ギターとベースの切り替え） */
+  function start() {
+    stay();
+    own.step[pre()] = 'body';
+    own.card[pre()] = 0;
   }
 
   /** 組み立てと普段の編集を行き来する。ページを開いた直後は、まだ 3D が無いことがある */
@@ -350,9 +452,9 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
 
   return {
     get on() { return on; },
-    get first() { return on && current() === route()[0]; },
-    get last() { return on && current().id === 'finish'; },
-    panel, renderNav, toggle, enter,
+    get last() { return on && current().id === 'done'; },
+    get stickable() { return on && ['finish', 'done'].includes(current().id); },
+    card, start, renderNav, toggle, enter,
     skip: () => mover.skip(),
     shapeParts,
     /** 3D を作り直した直後に、今の工程の姿にする */
@@ -366,8 +468,10 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       const names = keys.flatMap((key) => (key === fit ? FITS.filter((name) => fitOf(next[fit], name) !== fitOf(sim.parts()[fit], name)) : key === off ? OFF.filter((name) => isOff(next[off], name) !== isOff(sim.parts()[off], name)) : [key.slice(2)]));
       const state = () => stateAt(current().id);
       const flying = [...new Set(names.flatMap((name) => PART_OF[name] || []))].filter((name) => state().show.includes(name));
+      stay();
       mover.skip();
-      if (names.includes('Shape')) {
+      if (current().id !== 'done' && names.every((name) => name === 'String' || name === 'Wrap')) change(); // 弦は最後に張るので、まだ見えない
+      else if (names.includes('Shape')) {
         change();
         const view = viewOf('body');
         sim.home(view);
