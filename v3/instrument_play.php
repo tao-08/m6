@@ -57,7 +57,7 @@ render_header('楽器を弾く', 'tools');
 <?php if (!$shared): ?>
 <div class="empty card"><p class="empty__title"><?= $mine ? 'お気に入りの楽器はまだありません' : '公開された楽器はまだありません' ?></p></div>
 <?php endif; ?>
-<div class="igal" id="igal" tabindex="0" role="region" aria-label="<?= $mine ? 'お気に入りの楽器' : '公開中の楽器' ?>" data-play data-voice="<?= asset_url('assets/instrument_voice.js') ?>" data-items="<?= h(json_encode($items, JSON_UNESCAPED_UNICODE)) ?>"<?= $shared ? '' : ' hidden' ?>>
+<div class="igal" id="igal" tabindex="0" role="region" aria-label="<?= $mine ? 'お気に入りの楽器' : '公開中の楽器' ?>" data-play data-voice="<?= asset_url('assets/instrument_voice.js') ?>" data-amps="<?= asset_url('assets/instrument_amp.js') ?>" data-items="<?= h(json_encode($items, JSON_UNESCAPED_UNICODE)) ?>"<?= $shared ? '' : ' hidden' ?>>
     <ul class="igal__track">
         <?php foreach ($shared as $n => $it): $i = $from + $n; ?>
         <li class="igal__item">

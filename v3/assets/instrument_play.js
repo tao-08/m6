@@ -5,6 +5,7 @@
  *  鳴らす道具（AudioContext）は、最初に押したときに作る。計算した音は、楽器か設定が変わるまで使い回す。
  * ===================================================================== */
 import { soundOf } from './instrument_sound.js';
+import { AMPS, backOf } from './instrument_amp.js';
 import { netOf, rewind } from './instrument_voice.js';
 import { createBoard } from './instrument_circuit.js';
 
@@ -14,6 +15,8 @@ const MARKS = { 3: '•', 5: '•', 7: '•', 9: '•', 12: '••' };
 const KEEP = 80; // 使い回す音の数
 // コード。低い弦からのフレット。null は弾かない
 const CHORDS = { C: [null, 3, 2, 0, 1, 0], D: [null, null, 0, 2, 3, 2], E: [0, 2, 2, 1, 0, 0], G: [3, 2, 0, 0, 0, 3], Am: [null, 0, 2, 2, 1, 0], Em: [0, 2, 2, 0, 0, 0] };
+const KNOBS = { gain: 'ゲイン', bass: '低音', mid: '中音', treble: '高音', master: '音量' };
+const VOLTS = { gt: 1.5, ba: 1.8 }; // 鳴らしている音の大きさ → ピックアップの電圧（ギターの1音で約0.3V。推定）
 const STRUM = 0.028; // 隣の弦へ移る時間（秒）
 const TOOLS = { finger: '指', nylon: 'ナイロン', celluloid: 'セルロイド', ultem: 'ウルテム' }; // ピックは柔らかい順
 const SLOTS = ['フロント', 'センター', 'リア'];
@@ -33,12 +36,13 @@ export const el = (tag, attrs = {}, ...children) => {
   return node;
 };
 
-/** voice = instrument_voice.js の URL、onFlow = 鳴っている間の電流（instrument_xray.js の光らせる関数に渡す） */
-export function createPlayer({ voice, onFlow }) {
+/** voice = instrument_voice.js の URL、amps = instrument_amp.js の URL、onFlow = 鳴っている間の電流（instrument_xray.js の光らせる関数に渡す） */
+export function createPlayer({ voice, amps, onFlow }) {
   let sound = null, specKey = '';
-  let picks = 0, tone = 1, volume = 1, at = null, force = 1, amp = true;
+  let picks = 0, tone = 1, volume = 1, at = null, force = 1;
+  const chosen = { gt: 'fender', ba: 'svt' }, turned = {}; // 使うアンプ（'' はなし）、アンプごとのつまみ
   let kind = null, mm = 0.73; // 弾く物。null は、ベースなら指、ほかはピック
-  let ac = null, input = null, cab = null, line = null;
+  let ac = null, input = null, cab = null, line = null, amp = null, ready = null;
   let worker = null, broken = false, last = 0;
   const waiting = new Map(); // 番号 → 計算を待っている resolve
   const cache = new Map();   // 弦・フレット・設定 → AudioBuffer の Promise
@@ -95,15 +99,32 @@ export function createPlayer({ voice, onFlow }) {
       input.connect(cab);
       chain.reduce((from, to) => from.connect(to), cab).connect(out);
       cab.chain = chain;
+      // アンプの回路は AudioWorklet で解く。使えない端末では、上の簡単なスピーカーの音にする
+      ready = ac.audioWorklet ? ac.audioWorklet.addModule(amps).then(() => {
+        amp = new AudioWorkletNode(ac, 'isim-amp', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+        amp.connect(out);
+        route();
+      }).catch(() => {}) : Promise.resolve();
       route();
     }
     if (ac.state !== 'running') ac.resume();
     return true;
   }
+  const knobsOf = (kind) => ({ ...AMPS[kind].knobs, ...turned[kind] });
+  const tell = (kind) => amp?.port.postMessage({ kind, knobs: knobsOf(kind), scale: VOLTS[sound.pre] });
   function route() {
     if (!ac) return;
-    const through = amp && !sound?.acoustic;
-    cab.gain.value = through ? 1 : 0;
+    const kind = sound && !sound.acoustic ? chosen[sound.pre] : '', through = kind !== '';
+    if (amp) {
+      input.disconnect();
+      input.connect(line);
+      input.connect(cab);
+      if (through) {
+        input.connect(amp);
+        tell(kind);
+      }
+    }
+    cab.gain.value = through && !amp ? 1 : 0;
     line.gain.value = through ? 0 : 1;
     cab.chain[0].frequency.value = sound?.bass ? 38 : 70;
   }
@@ -130,14 +151,14 @@ export function createPlayer({ voice, onFlow }) {
   }
   async function play(string, fret) {
     if (!sound || !open()) return;
-    const turn = strumTurn, sung = await wave(string, fret);
+    const turn = strumTurn, [sung] = await Promise.all([wave(string, fret), ready]);
     if (sung && turn === strumTurn) sing(string, sung, ac.currentTime);
   }
   /** 低い弦から順に弾く。frets の null の弦は止める */
   async function strum(frets, gap = STRUM) {
     if (!sound || !open()) return;
     const turn = ++strumTurn;
-    const list = await Promise.all(frets.map((fret, i) => (fret === null ? null : wave(i, fret))));
+    const [list] = await Promise.all([Promise.all(frets.map((fret, i) => (fret === null ? null : wave(i, fret)))), ready]);
     if (turn !== strumTurn) return; // 計算の間に別の音を頼まれた
     const now = ac.currentTime + 0.01;
     let n = 0;
@@ -217,9 +238,9 @@ export function createPlayer({ voice, onFlow }) {
     return el('label', { class: 'isim-slide' }, el('span', { text: label }), range);
   };
   /** 押したらすぐ鳴らす切り替え。list = [名前, 選択中か, 選んだときの処理] */
-  const switcher = (name, label, list) => el('div', { class: `tabs isim-picks ${name}`, role: 'group', 'aria-label': label }, ...list.map(([text, on, apply]) => el('button', {
+  const switcher = (name, label, list, after = changed) => el('div', { class: `tabs isim-picks ${name}`, role: 'group', 'aria-label': label }, ...list.map(([text, on, apply]) => el('button', {
     type: 'button', class: on ? 'tab is-active' : 'tab', 'aria-pressed': String(on), text,
-    on: { click: (e) => { apply(); for (const tab of e.currentTarget.parentNode.querySelectorAll('.tab')) { const now = tab === e.currentTarget; tab.classList.toggle('is-active', now); tab.setAttribute('aria-pressed', String(now)); } changed(); demo(); } },
+    on: { click: (e) => { apply(); for (const tab of e.currentTarget.parentNode.querySelectorAll('.tab')) { const now = tab === e.currentTarget; tab.classList.toggle('is-active', now); tab.setAttribute('aria-pressed', String(now)); } after(); demo(); } },
   })));
   const nameOf = (choice, at) => (choice.length > 1 ? choice.map((i) => SLOTS[sound.pickups[i].slot] + (sound.thins[at] === i ? 'の高音' : '')).join('＋') : SLOTS[sound.pickups[choice[0]].slot]);
   function build() {
@@ -236,8 +257,6 @@ export function createPlayer({ voice, onFlow }) {
     thick.firstChild.append(' ', size);
     thick.lastChild.addEventListener('input', (e) => { size.textContent = `${Number(e.target.value).toFixed(2)} mm`; });
     thick.hidden = tool() === 'finger';
-    const toggle = electric && el('input', { type: 'checkbox', on: { change: () => { amp = toggle.checked; route(); } } });
-    if (toggle) toggle.checked = amp;
     return [
       el('section', { class: 'isim-group isim-play' },
         board,
@@ -251,8 +270,31 @@ export function createPlayer({ voice, onFlow }) {
           slider('弾く強さ', 0.4, 2, force, 0.1, (v) => { force = v; }),
           electric && knob('ボリューム', volume, (v) => { volume = v; }),
           electric && knob('トーン', tone, (v) => { tone = v; })),
-        toggle && el('div', { class: 'isim-toggles' }, el('label', { class: 'isim-toggle' }, toggle, el('span', { text: 'アンプを通す' })))),
+        electric && ampPanel()),
     ];
+  }
+  /** アンプの選択とつまみ。つまみは回している間も音が変わる */
+  function ampPanel() {
+    const pre = sound.pre, list = Object.entries(AMPS).filter(([, a]) => a.bass === sound.bass);
+    const dials = el('div', { class: 'isim-dials' }), box = el('div');
+    const fill = () => {
+      const kind = chosen[pre];
+      dials.hidden = box.hidden = !kind;
+      if (!kind) return;
+      const back = turned[kind]?.back ?? backOf(kind);
+      box.replaceChildren(switcher('', 'スピーカーの箱', [['open', '背面開放'], ['closed', '密閉']].map(([id, text]) => [text, id === back, () => { turned[kind] = { ...turned[kind], back: id }; tell(kind); }]), () => {}));
+      const now = knobsOf(kind);
+      dials.replaceChildren(...Object.entries(KNOBS).filter(([id]) => !(id === 'mid' && AMPS[kind].noMid)).map(([id, text]) => {
+        const range = el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: now[id] });
+        range.addEventListener('input', () => { turned[kind] = { ...turned[kind], [id]: Number(range.value) }; tell(kind); });
+        return el('label', { class: 'isim-slide' }, el('span', { text }), range);
+      }));
+    };
+    fill();
+    return el('div', { class: 'isim-amp' },
+      switcher('isim-amps', 'アンプ', [['', 'なし'], ...list.map(([id, a]) => [id, a.name])].map(([id, text]) => [text, id === chosen[pre], () => { chosen[pre] = id; route(); fill(); }]), () => {}),
+      dials,
+      box);
   }
   /** 「サウンド」のタブの、弾く欄 */
   function groups() { view = el('div', { class: 'isim-tone' }, ...build()); warm(); return [view]; }

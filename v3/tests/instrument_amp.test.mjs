@@ -1,0 +1,132 @@
+/* 楽器の音のアンプ（回路の計算）。node v3/tests/instrument_amp.test.mjs */
+import assert from 'node:assert';
+
+const { AMPS, TUBES, Circuit, triode, pentode, toneStack, boxed, svtMiddle, svtDriver, gainStage, createAmp, createProcessor } = await import('../assets/instrument_amp.js');
+
+const RATE = 48000;
+const near = (a, b, rate, text) => assert.ok(Math.abs(a / b - 1) < rate, `${text}: ${a} と ${b}`);
+/** f の成分の大きさ（後ろ半分） */
+const level = (w, f) => { let [c, s] = [0, 0]; for (let i = w.length >> 1; i < w.length; i++) { c += w[i] * Math.cos(2 * Math.PI * f * i / RATE); s += w[i] * Math.sin(2 * Math.PI * f * i / RATE); } return Math.hypot(c, s) * 4 / w.length; };
+/** 倍音の割合（歪み） */
+const bent = (w, f) => Math.hypot(...[2, 3, 4, 5, 6, 7].map((n) => level(w, f * n))) / level(w, f);
+const peak = (w, from = 0) => w.subarray(from).reduce((a, v) => Math.max(a, Math.abs(v)), 0);
+function play(kind, knobs, volts, { seconds = 0.4, f = 220, stop = 1 } = {}) {
+  const n = Math.round(seconds * RATE), input = new Float32Array(n), out = new Float32Array(n);
+  for (let i = 0; i < n * stop; i++) input[i] = volts * Math.sin(2 * Math.PI * f * i / RATE);
+  createProcessor(kind, knobs, RATE).process(input, out);
+  return out;
+}
+
+/* 回路を解く道具: 抵抗とコンデンサは公式の値、真空管は表の値に近い */
+const rc = new Circuit(1, [['V', 1, 10e3, 0, 'in'], ['C', 1, 0, 10e-9]], RATE * 4);
+const cut = 1 / (2 * Math.PI * 10e3 * 10e-9);
+let top = 0;
+for (let i = 0; i < 19200; i++) { rc.source('in').v = Math.sin(2 * Math.PI * cut * i / (RATE * 4)); rc.step(); if (i > 9600) top = Math.max(top, Math.abs(rc.node(1))); }
+near(top, Math.SQRT1_2, 0.02, '抵抗とコンデンサの切れ目');
+const out = [0, 0, 0];
+near(triode(TUBES['12AX7'], -2, 250, out)[0], 1.2e-3, 0.25, '12AX7 の電流（データシートは 1.2mA）');
+assert.ok(out[1] > 0 && out[2] > 0, '真空管の傾き');
+for (const [name, grid, ma] of [['6L6GC', -14, 72], ['EL34', -13.5, 100], ['EL84', -7.3, 48], ['6550', -14, 140]]) near(pentode(TUBES[name], grid, 250, 250), ma / 1000, 0.2, `${name} の電流`);
+console.log('  ok   アンプ: 回路と真空管の式が公式・データシートの値と合う');
+
+/* トーン回路: つまみを上げた帯域が大きくなる */
+const gainAt = (knobs, f) => {
+  const t = toneStack(RATE * 2, AMPS.marshall.tone); t.knobs({ bass: knobs[0], mid: knobs[1], treble: knobs[2] });
+  let top = 0;
+  for (let i = 0; i < 19200; i++) { const v = t.run(Math.sin(2 * Math.PI * f * i / (RATE * 2))); if (i > 9600) top = Math.max(top, Math.abs(v)); }
+  return top;
+};
+assert.ok(gainAt([1, 0.5, 0.5], 80) > 1.5 * gainAt([0, 0.5, 0.5], 80), '低音が効かない');
+assert.ok(gainAt([0.5, 1, 0.5], 500) > 1.3 * gainAt([0.5, 0, 0.5], 500), '中音が効かない');
+assert.ok(gainAt([0.5, 0.5, 1], 5000) > 1.5 * gainAt([0.5, 0.5, 0], 5000), '高音が効かない');
+console.log('  ok   アンプ: 低音・中音・高音のつまみが効く');
+
+/* すべてのアンプ: 無音は無音、どのつまみでも割れ続けたり発振したりしない */
+for (const [kind, amp] of Object.entries(AMPS)) {
+  assert.ok(peak(play(kind, {}, 0), RATE * 0.1) < 1e-3, `${kind}: 無音なのに音が出る`); // 鳴らし始めの小さい揺れは除く
+  for (const knobs of [{}, { gain: 1, master: 1, bass: 1, mid: 1, treble: 1 }]) {
+    const w = play(kind, knobs, amp.bass ? 0.9 : 0.6, { seconds: 1.5, stop: 0.2 });
+    assert.ok(w.every(Number.isFinite), `${kind}: 数でない値`);
+    assert.ok(peak(w) < (knobs.gain ? 25 : 2.5), `${kind}: 大きさ ${peak(w)}`);
+    assert.ok(peak(w, RATE * 1.2) < 0.02 * peak(w), `${kind}: 音を止めても鳴り続ける`); // 振り切った後の戻りで、少しの間は揺れてよい
+  }
+}
+console.log(`  ok   アンプ: ${Object.keys(AMPS).length} 台とも、無音で静かで、最大でも発振しない`);
+
+/* 歪み: 小さい音はきれい。ゲインと入力を上げると歪む。アンプで量が違う */
+const thd = (kind, knobs, volts) => bent(play(kind, knobs, volts), 220);
+assert.ok(thd('marshall', { gain: 0.3 }, 0.02) < 0.05, '小さい音が歪む');
+assert.ok(thd('marshall', {}, 0.15) > 0.2, 'JCM800 が歪まない');
+assert.ok(thd('fender', {}, 0.15) < 0.05, 'Twin の最初の設定が歪む');
+assert.ok(thd('fender', { gain: 1, master: 1 }, 0.5) > 0.2, 'Twin を上げても歪まない');
+assert.ok(thd('jc', {}, 0.15) < 0.02, 'JC が歪む');
+console.log('  ok   アンプ: ゲインで歪みが増え、アンプごとに歪み方が違う');
+
+/* 和音は混ぜてから歪むので、元に無い高さの音ができる */
+const chord = new Float32Array(RATE / 2), mixed = new Float32Array(RATE / 2);
+for (let i = 0; i < chord.length; i++) chord[i] = 0.15 * (Math.sin(2 * Math.PI * 300 * i / RATE) + Math.sin(2 * Math.PI * 400 * i / RATE));
+const apart = (kind) => { createProcessor(kind, {}, RATE).process(chord, mixed); return level(mixed, 100) / level(mixed, 300); };
+const [dirty, clean] = [apart('marshall'), apart('jc')];
+assert.ok(dirty > 0.01 && dirty > 10 * clean, `2つの音の差の高さが出ない ${dirty} ${clean}`);
+console.log('  ok   アンプ: 和音を歪ませると、実物と同じく差の音が出る');
+
+/* 出力段は大きい音で電源の電圧が下がる */
+const tube = createAmp('marshall', { gain: 1, master: 1 }, RATE * 2);
+const before = tube.power.supply;
+for (let i = 0; i < RATE / 2; i++) tube.run(0.5 * Math.sin(2 * Math.PI * 110 * i / (RATE * 2)));
+assert.ok(tube.power.supply < before - 5, `電源が下がらない: ${before} → ${tube.power.supply}`);
+console.log('  ok   アンプ: 大きい音で電源の電圧が下がる');
+
+/* 箱: 密閉は空気のばねで共振が上がる。背面開放は裏の音が回り込むので、低い音の出方が変わる */
+near(boxed({ fs: 75, q: 4, vas: 45, size: [0.536, 0.536, 0.426], count: 2 }, 'closed').fs, 75 * Math.SQRT2, 0.001, '密閉の共振');
+assert.equal(boxed({ fs: 75, q: 4, vas: 45, size: [0.536, 0.536, 0.426], count: 2 }, 'open').fs, 75);
+for (const kind of Object.keys(AMPS)) {
+  const at = (back, f) => level(play(kind, { back }, 0.02, { f }), f);
+  const widest = Math.max(...[40, 80, 120, 200, 300].map((f) => Math.abs(20 * Math.log10(at('closed', f) / at('open', f)))));
+  assert.ok(widest > 2, `${kind}: 箱の違いが出ない ${widest} dB`);
+}
+console.log('  ok   アンプ: 密閉と背面開放で、低い音の出方が違う');
+
+/* SVT の中音: 回路図の電圧と合い、800Hz だけが上下する */
+{
+  const at = (mid, f) => {
+    const m = svtMiddle(RATE * 2), out = new Float32Array(RATE / 5); m.turn({ mid });
+    for (let i = 0; i < RATE / 2.5; i++) { const y = m.run(0.02 * Math.sin(2 * Math.PI * f * i / RATE / 2)); if (i % 2 === 0) out[i / 2] = y; }
+    return 20 * Math.log10(level(out, f) / 0.02);
+  };
+  const x = svtMiddle(RATE).circuit.x;
+  near(x[3], 20, 0.1, 'SVT のカソード（図は 20V）'); near(x[2], 180, 0.1, 'SVT の板（図は 180V）'); near(x[9], 135, 0.1, 'SVT のフォロワ（図は 135V）');
+  assert.ok(at(1, 800) > 15 && at(0, 800) < -12 && Math.abs(at(0.5, 800)) < 2, 'SVT の中音のつまみ');
+  assert.ok(Math.abs(at(1, 60)) < 3, 'SVT の中音が低い音まで動かす');
+  console.log('  ok   アンプ: SVT の中音はコイルの回路で、電圧が図と合う');
+}
+
+/* 低い音の出っ張り: 初めのつまみで、120Hz が 2.5kHz より大きくならない（ギター） */
+for (const kind of Object.keys(AMPS).filter((k) => !AMPS[k].bass)) {
+  const at = (f) => level(play(kind, {}, 0.02, { f }), f);
+  assert.ok(at(120) < 2 * at(2500), `${kind}: 低い音が出すぎ ${at(120) / at(2500)}`);
+}
+console.log('  ok   アンプ: 低い音が出すぎない');
+
+/* つまみを回しても、波が途切れない（一度に動かすと、波の折れは 700 倍になった） */
+{
+  const p = createProcessor('fender', {}, RATE), input = new Float32Array(RATE / 2), out = new Float32Array(RATE / 2);
+  for (let i = 0; i < input.length; i++) input[i] = 0.2 * Math.sin(2 * Math.PI * 100 * i / RATE);
+  const bend = (w, from, to) => { let top = 0; for (let i = from; i < to; i++) top = Math.max(top, Math.abs(w[i] - 2 * w[i - 1] + w[i - 2])); return top; };
+  p.process(input, out);
+  const calm = bend(out, RATE / 4, RATE / 2);
+  p.turn({ gain: 0.6, mid: 0.9 }); p.process(input, out);
+  assert.ok(bend(out, 2, RATE / 4) < 60 * calm, `つまみで音が途切れる ${bend(out, 2, RATE / 4) / calm}`);
+  console.log('  ok   アンプ: つまみを回しても音が途切れない');
+}
+
+/* 直結の真空管: 音が無いときの電圧が、回路図に書いてある値と合う */
+{
+  const { head, halves } = svtDriver(RATE);
+  near(head.x[2], 207, 0.1, 'SVT の1段目の板'); near(head.x[6], 280, 0.1, 'SVT の位相反転の板'); near(head.x[7], 95, 0.15, 'SVT の位相反転のカソード'); near(halves[0].c.x[2], 159, 0.1, 'SVT の 12BH7 の板'); near(halves[0].c.x[6], -47, 0.1, 'SVT の出力管のグリッド');
+  for (const [kind, volts] of [['marshall', 170], ['bassman', 180]]) {
+    const { circuit } = gainStage(RATE, { ...AMPS[kind].stages.at(-1), tone: AMPS[kind].tone });
+    near(circuit.x[2], volts, 0.12, `${kind} のフォロワのグリッド`);
+  }
+  console.log('  ok   アンプ: フォロワと SVT の出力管の手前の電圧が、図と合う');
+}

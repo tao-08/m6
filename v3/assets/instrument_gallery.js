@@ -213,7 +213,7 @@ async function fillMemo(item) {
 }
 
 /* ----- 演奏する。指板は 3D の下に出す ----- */
-const player = createPlayer({ voice: root.dataset.voice, onFlow: (flow) => { if (viewer?.flow(flow)) redraw(); } });
+const player = createPlayer({ voice: root.dataset.voice, amps: root.dataset.amps, onFlow: (flow) => { if (viewer?.flow(flow)) redraw(); } });
 const xrayBtn = dialog.querySelector('[data-view-xray]');
 let seeing = false;
 const showView = () => {
