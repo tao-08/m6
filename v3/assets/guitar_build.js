@@ -1738,7 +1738,7 @@ function stringed(p, bass, detail = 1) {
       : { half: (real ? real.neck[1] * unit : width) * 0.36, foot: Math.min(base, joint || topY) - 0.03, end: Math.max(...[-0.015, 0, 0.015].flatMap((x) => spans(poly, 0, x).slice(-1))), level: surf(0, base) - 22 * MM };
     // 接着の形は、差し込みがピックアップの穴まで届く。薄い壁になる所は残さない（レスポール1954年など実物3本の写真）
     const lip = pickupAt.length ? Math.max(...[...listed, ...pickupAt].map((v) => v.y + v.h / 2)) : -Infinity;
-    if (!socket.bolted && socket.foot > lip - 6 * MM && socket.foot - lip < 2 * MM) socket.foot = lip - 6 * MM;
+    if (!socket.bolted && socket.foot > lip - 14 * MM && socket.foot - lip < 2 * MM) socket.foot = lip - 14 * MM;
     if (!socket.bolted && plug) tenon(socket, surf, lip);
     return drawInside(b, {
       bolts, flow: Boolean(p.flow),
