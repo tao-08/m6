@@ -3,10 +3,10 @@
  *  assets/face_instrument_meta.js — アビーコレクションの楽器UI定義（共有）
  * =====================================================================
  *  アビーコレクション（face.php）と楽器シミュレーター（instrument_sim.php）で共用する。
- *  ここや face_parts.js / face_items.js を変更すると両方に反映される。
+ *  ここや face_parts.js / guitar_*.js を変更すると両方に反映される。
  * ===================================================================== */
 export const INSTRUMENTS = [['gt', 'ギター'], ['ba', 'ベース'], ['kb', 'キーボード']];
-export const INSTRUMENT_COLOR_NAMES = ['黒', '白', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '木', 'サンバースト', '深紅', '青緑', 'オレンジ', '赤のバースト', '深い赤', 'アイスブルー', 'ナチュラルイエロー', 'ナチュラル', 'ゴールドトップ', 'チャコールバースト', 'ティールバースト', 'ローズバースト', 'インディゴバースト', 'メイプル', 'マホガニー', 'ウォルナット', 'ローズウッド', 'TVイエロー', 'チェリー', '藍染め', 'ターコイズ', 'エメラルドグリーン', 'シャーウッドグリーン', 'シーフォーム', '2トーンサンバースト', 'フェイデッドバースト', 'グレッチオレンジ'];
+export const INSTRUMENT_COLOR_NAMES = ['黒', '白', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '木', 'サンバースト', '深紅', '青緑', 'オレンジ', '赤のバースト', '深い赤', 'アイスブルー', 'ナチュラルイエロー', 'ナチュラル', 'ゴールドトップ', 'チャコールバースト', 'ティールバースト', 'ローズバースト', 'インディゴバースト', 'メイプル', 'マホガニー', 'ウォルナット', 'ローズウッド', 'TVイエロー', 'チェリー', '藍染め', 'ターコイズ', 'エメラルドグリーン', 'シャーウッドグリーン', 'シーフォーム', '2トーンサンバースト', 'フェイデッドバースト', 'グレッチオレンジ', 'ファイヤーグロー'];
 // べっ甲の見本（深い赤・ワインレッド基調にわずかな琥珀が混ざるまだら模様）
 const TORTOISE_SWATCH = 'radial-gradient(ellipse 18% 15% at 24% 30%, #e06819 0 18%, #b22d12 44%, #86160e 70%, transparent 88%), radial-gradient(ellipse 26% 20% at 68% 64%, #86160e 0 28%, #580c0a 62%, transparent 86%), radial-gradient(ellipse 22% 18% at 60% 24%, #b22d12 0 24%, #580c0a 60%, transparent 84%), radial-gradient(ellipse 24% 20% at 34% 74%, #2b0606 0 38%, transparent 74%), radial-gradient(ellipse 28% 22% at 50% 50%, #580c0a 0 42%, transparent 76%), #2b0606';
 export const PICKGUARD_COLORS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#8a4b2a', '#e9b8a0',
@@ -22,10 +22,11 @@ export const PICKGUARD_COLORS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2
   'radial-gradient(ellipse 60% 16% at 30% 30%, #b14a78 0 20%, transparent 80%), radial-gradient(ellipse 50% 14% at 70% 58%, #16050f 0 30%, transparent 80%), radial-gradient(ellipse 55% 12% at 36% 80%, #8e2f58 0 30%, transparent 80%), #4a1230',
   'linear-gradient(135deg, #ffffff 0 18%, transparent 18% 30%, #ffffff 30% 36%, transparent 36%), #d3e4ec',
   // オーロラパール
-  'conic-gradient(from 20deg at 32% 34%, #f4dfe8 0 18%, #f8f6f2 0 34%, #ddefe8 0 56%, #dfe5f5 0 74%, transparent 0), conic-gradient(from 210deg at 68% 66%, #f5eeda 0 20%, #e6dff2 0 42%, #f8f6f2 0 58%, #dcecf2 0 78%, transparent 0), #f1eef0'];
+  'conic-gradient(from 20deg at 32% 34%, #f4dfe8 0 18%, #f8f6f2 0 34%, #ddefe8 0 56%, #dfe5f5 0 74%, transparent 0), conic-gradient(from 210deg at 68% 66%, #f5eeda 0 20%, #e6dff2 0 42%, #f8f6f2 0 58%, #dcecf2 0 78%, transparent 0), #f1eef0',
+  '#b9994f'];
 // 並べる順。番号は保存した値なので変えず、後から足した白の無いべっ甲をべっ甲の隣に置く
-export const PICKGUARD_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 13, 19, 16, 17, 18, 14];
-export const PICKGUARD_NAMES = ['白', '黒', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '茶', 'ベージュ', 'べっ甲・白バインディング', 'ホワイトパール', 'パーツと同じ', 'べっ甲', 'ホワイトマーブル', 'ワインマーブル', '透明', 'オーロラパール'];
+export const PICKGUARD_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 13, 19, 16, 17, 18, 20, 14];
+export const PICKGUARD_NAMES = ['白', '黒', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '茶', 'ベージュ', 'べっ甲・白バインディング', 'ホワイトパール', 'パーツと同じ', 'べっ甲', 'ホワイトマーブル', 'ワインマーブル', '透明', 'オーロラパール', 'ゴールド'];
 export const METALS = [['#c3c8d2', '銀'], ['#d2ab4c', '金'], ['#55565f', '黒'], ['#e2d5bb', 'ベージュ']];
 export const GUARD_SHAPE_NAMES = ['なし', '小', '大'];
 export const NECK_SWATCHES = ['#d9ae72', '#4f332a', '#ebd2a7', '#5a4a42', '#a8703f', '#dca366', '#965a2e', '#7c5233', '#241d1b']; // FaceParts.BOARD_COLORS と同じ
@@ -70,29 +71,40 @@ export const BIND_NAMES = ['なし', '白', 'クリーム', '黒', '飴色', '�
 export const BIND_TYPE_NAMES = ['一重', '二重線', '多層', '点線', 'ヘリンボーン'];
 /** 形の名前（楽器シミュレーター）。番号は gtShape・baShape。空は選べない形 */
 export const SHAPE_NAMES = {
-  gt: ['Stratocaster', 'Telecaster', 'Les Paul', 'Jazzmaster / Jaguar', '', 'ES-335', 'SG', 'Flying V', 'Explorer', 'PRS Custom 24', 'Dreadnought', 'Yamaha Revstar', 'Gretsch G6120', 'Jackson Dinky'],
+  gt: ['Stratocaster', 'Telecaster', 'Les Paul', 'Jazzmaster / Jaguar', '', 'ES-335', 'SG', 'Flying V', 'Explorer', 'PRS Custom 24', 'Dreadnought', 'Yamaha Revstar', 'Gretsch G6120', 'Jackson Dinky',
+    'Mustang', 'Yamaha Pacifica', 'Rickenbacker 330', 'Rickenbacker 360', 'Rickenbacker 620', 'Rickenbacker 660', 'Donner HLX-500'],
   ba: ['Precision Bass', 'Jazz Bass', 'StingRay', '', '', '', 'Yamaha TRBX', 'Yamaha BB'],
   kb: [],
 };
+
+/** 1つの見本にまとめて、下の「モデル」で選ぶ形。models = [番号, モデル名]。先頭が見本の絵と、最初に選ばれる形 */
+export const SHAPE_FAMILIES = {
+  gt: [
+    { name: 'Rickenbacker 330 / 360', models: [[16, '330'], [17, '360']] },
+    { name: 'Rickenbacker 620 / 660', models: [[18, '620'], [19, '660']] },
+  ],
+};
+export const familyOf = (pre, shape) => SHAPE_FAMILIES[pre]?.find((family) => family.models.some(([i]) => i === shape));
 
 export const KB_STAND_NAMES = ['X型', 'Z型', '木製'];
 
 /**
  * ピックガードの欄の { names 名前（番号順）, order 選べる番号の並び, models }。番号は 0 なし, 1 小, 2 大, 4 と 5 は形ごとの型（FaceParts.GUARD_EXTRA）。
+ * presets は、プリセットのあり・なしだけが違う番号 [あり, なし]。モデルでは同じものとして扱う（modelOf）。楽器シミュレーターは、バリエーションの欄で選ぶ
  * order が空の形には付けられない。models は、ピックガードの違いが別のモデルになる形で、シェイプ欄に出す番号の並び
  */
 const GUARD_NAMES = {
   gt: {
     1: { names: ['なし', 'Normal', 'Deluxe', '', 'Custom'], models: [1, 4, 2] },
-    3: { names: ['なし', 'Jaguar', 'Jazzmaster'], models: [2, 1] },
+    3: { names: ['なし', 'Jaguar', 'Jazzmaster'], models: [2, 1], presets: [2, 4] },
     10: { names: ['なし', '', 'ティアドロップ', '', 'ハミングバード', 'ダブ'] },
   },
   ba: { 0: { names: ['なし', '', 'Standard', '', '’51'], models: [2, 4] } },
 };
 export function guardChoices(FaceParts, pre, shape) {
   const guards = FaceParts.guardsOf(pre, shape);
-  const { names, models } = GUARD_NAMES[pre]?.[shape] || { names: guards.length === 2 ? ['なし', 'あり', 'あり'] : GUARD_SHAPE_NAMES };
-  return { names, models, order: models ? [0, ...models] : guards };
+  const { names, models, presets } = GUARD_NAMES[pre]?.[shape] || { names: guards.length === 2 ? ['なし', 'あり', 'あり'] : GUARD_SHAPE_NAMES };
+  return { names, models, presets, modelOf: (guard) => (presets?.includes(guard) ? presets[0] : guard), order: models ? [0, ...models] : guards };
 }
 
 // バースト（グラデーション）の色見本。番号は FaceParts.INSTRUMENT_COLORS の保存値と同じ
@@ -102,6 +114,7 @@ export const INSTRUMENT_BURST_SWATCHES = {
   37: 'radial-gradient(circle, #f0b256 0% 30%, #de8c48 62%, #c06c48 100%)', // フェイデッドバースト
   12: 'radial-gradient(circle, #b3182a 0% 32%, #7a0d18 68%, #34070d 100%)', // 深紅
   15: 'radial-gradient(circle, #f5c531 0% 22%, #ec7c14 40%, #d23716 56%, #a81a13 68%, #78100f 84%, #5c090b 100%)', // 赤のバースト
+  39: 'radial-gradient(circle, #ffdcaa 0% 18%, #ff7f45 50%, #f4482a 70%, #c3141a 100%)', // ファイヤーグロー
   21: 'radial-gradient(circle, #959a84 0% 28%, #33485a 68%, #121c2b 100%)',
   22: 'radial-gradient(circle, #3f8dab 0% 28%, #1f6288 68%, #10293a 100%)',
   23: 'radial-gradient(circle, #dfa198 0% 28%, #cb6468 68%, #9c2632 100%)',
@@ -132,6 +145,6 @@ export const G_RECTS = G_PX.map(([l, t, r, b]) => [(l - 410) * 0.000546, (860 - 
 export const INSTRUMENT_COLOR_ORDER = [
   0, 1, 2, 7, 20, 14, 38, 3, 30, 16, 8, 9, 4, 5, 17, 13, 35, 6, 33, 34, // 黒、白、クリーム、黄、金、オレンジ、グレッチオレンジ、赤、ピンク、紫、青、緑、エメラルドグリーン
   29, 18, 19, 25, 10, 26, 27, 28, // 木（薄い→濃い）
-  11, 36, 37, 15, 12, 23, 24, 31, 32, 22, 21, // バースト（暖色→寒色）
+  11, 36, 37, 15, 39, 12, 23, 24, 31, 32, 22, 21, // バースト（暖色→寒色）
 ];
 export const instrumentColorOrder = (len) => INSTRUMENT_COLOR_ORDER.filter((i) => i < len);

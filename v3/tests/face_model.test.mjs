@@ -50,12 +50,12 @@ for (const [name, extra] of [['立っている', {}], ['眼鏡を上へ大きく
   console.log(`  ok   眼鏡の縁とレンズの中心が合う（${name}）`);
 }
 // ヘッドの色（木・胴と同じ・黒）は、選べる形のすべてで変わる
-const { createGuitar, createBass, createKeyboard, hasScrews, fHoleShapes } = await import('../assets/face_items.js');
+const { createGuitar, createBass, createKeyboard, hasScrews, fHoleShapes, isHeadless } = await import('../assets/face_items.js');
 for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
   const [min, max] = FaceParts.FIELDS[`${pre}Shape`];
   for (const color of [4, 11]) { // 単色と、縁から色が変わるもの
     for (let shape = min; shape <= max; shape++) {
-      if (FaceParts.HIDDEN_SHAPES[`${pre}Shape`].includes(shape)) continue;
+      if (FaceParts.HIDDEN_SHAPES[`${pre}Shape`].includes(shape) || (pre === 'gt' && isHeadless(shape))) continue; // ヘッドの無い形は色を選ばない
       const looks = [0, 1, 2].map((head) => {
         const item = create(FaceParts.normalize({ [`${pre}Shape`]: shape, [`${pre}Color`]: color, [`${pre}Head`]: head }), 1);
         const colors = [];
@@ -153,7 +153,7 @@ const plain = size(FaceParts.normalize(jm));
 assert.equal(size(FaceParts.normalize({ ...jm, screws: true })), plain, 'コレクションにネジが出る');
 assert.ok(size({ ...FaceParts.normalize(jm), screws: true }) > plain, 'ネジが描かれない');
 // 1本 = 丸 10 頂点 + 溝 4 頂点。ピックアップの枠のネジ（6本）も数える
-for (const [pre, shape, guard, count] of [['gt', 6, 0, 0], ['gt', 3, 2, 37], ['gt', 6, 1, 17], ['gt', 0, 2, 23], ['gt', 1, 1, 17], ['gt', 1, 2, 24], ['gt', 1, 4, 22], ['ba', 0, 4, 16], ['ba', 0, 2, 22], ['ba', 0, 0, 9], ['ba', 1, 2, 26], ['ba', 1, 0, 16]]) {
+for (const [pre, shape, guard, count] of [['gt', 6, 0, 0], ['gt', 3, 2, 37], ['gt', 3, 4, 33], ['gt', 6, 1, 17], ['gt', 0, 2, 23], ['gt', 1, 1, 17], ['gt', 1, 2, 24], ['gt', 1, 4, 22], ['ba', 0, 4, 16], ['ba', 0, 2, 22], ['ba', 0, 0, 9], ['ba', 1, 2, 26], ['ba', 1, 0, 16]]) {
   const bass = pre === 'ba';
   const many = (p) => (bass ? createBass : createGuitar)(p, 2).geometry.attributes.position.count;
   const p = FaceParts.normalize({ [`${pre}Shape`]: shape, [`${pre}Guard`]: guard });
@@ -178,7 +178,8 @@ count++;
 console.log('  ok   リアルモードだけ材質を分ける');
 // 裏の削りや部品が付く形は面が増える。スマートフォンで重くならない数（5万面）に収める
 for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { gtShape: 3 }], [createBass, { baShape: 0 }], [createGuitar, { gtShape: 2 }], [createGuitar, { gtShape: 9 }],
-  [createGuitar, { gtShape: 1, gtGuard: 4, gtGuardColor: 1 }], [createBass, { baShape: 0, baGuard: 4, baGuardColor: 1 }]]) {
+  ...[14, 15, 16, 17, 18, 19, 20].map((gtShape) => [createGuitar, { gtShape, gtColor: 0 }]),
+  [createGuitar, { gtShape: 1, gtGuard: 4, gtGuardColor: 1 }], [createGuitar, { gtShape: 3, gtGuard: 4 }], [createBass, { baShape: 0, baGuard: 4, baGuardColor: 1 }]]) {
   const geometry = create({ ...FaceParts.normalize(parts), real: true }, 3).geometry;
   const faces = geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
   assert.ok(faces < 50000, `${JSON.stringify(parts)}: リアルの面が多すぎる（${faces}）`);
@@ -216,6 +217,15 @@ for (const [pre, create, shape, guards] of [['gt', createGuitar, 1, [2, 4]], ['g
 }
 count++;
 console.log('  ok   形ごとの追加のピックガードを描ける');
+// ジャズマスターのプリセットなしは、部品が減るだけで胴とピックガードは同じ
+for (const real of [false, true]) {
+  const [on, off] = [2, 4].map((gtGuard) => { const g = createGuitar({ ...FaceParts.normalize({ gtShape: 3, gtGuard }), real }, 3).geometry; g.computeBoundingBox(); return g; });
+  assert.ok(off.attributes.position.array.every(Number.isFinite), 'プリセットなし: 位置が数でない');
+  assert.ok(off.attributes.position.count < on.attributes.position.count, 'プリセットが残る');
+  assert.deepEqual(off.boundingBox, on.boundingBox, 'プリセットなしで胴の大きさが変わる');
+}
+count++;
+console.log('  ok   ジャズマスターのプリセットを外せる');
 // 写真で測った形は、リアルモードだけネックが実物の長さになる
 for (const gtShape of [0, 1]) for (const gtGuard of [1, 2]) {
   const p = FaceParts.normalize({ gtShape, gtGuard });
@@ -249,7 +259,7 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
     if (FaceParts.HIDDEN_SHAPES[shapeKey].includes(shape)) continue;
     const [off, on] = [0, 1].map((hole) => many(FaceParts.normalize({ [shapeKey]: shape, [`${pre}FHole`]: hole })));
     assert.equal(on > off, FaceParts.F_HOLES[shapeKey].includes(shape), `${shapeKey} ${shape}: f字孔の付け外しが違う`);
-    assert.equal(many(FaceParts.normalize({ [shapeKey]: shape })), pre === 'gt' && [5, 12].includes(shape) ? on : off, `${shapeKey} ${shape}: 項目が無いときのf字孔が違う`);
+    assert.equal(many(FaceParts.normalize({ [shapeKey]: shape })), pre === 'gt' && [5, 12, 16, 17].includes(shape) ? on : off, `${shapeKey} ${shape}: 項目が無いときのf字孔が違う`);
   }
 }
 count++;
@@ -259,7 +269,7 @@ console.log('  ok   f字孔は選べる形だけに付け外しでき、前に�
 for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
   const [min, max] = FaceParts.FIELDS[`${pre}Shape`];
   for (let shape = min; shape <= max; shape++) {
-    if (FaceParts.HIDDEN_SHAPES[`${pre}Shape`].includes(shape)) continue;
+    if (FaceParts.HIDDEN_SHAPES[`${pre}Shape`].includes(shape) || (pre === 'gt' && isHeadless(shape))) continue;
     for (const real of [false, true]) {
       const many = (v) => create({ ...FaceParts.normalize({ [`${pre}Shape`]: shape, [`${pre}Bind`]: 0, ...v }), real }, 1).geometry.attributes.position.count;
       const [off, on] = [0, 1].map((v) => many({ [`${pre}BindHead`]: v }));

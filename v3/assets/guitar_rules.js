@@ -1,0 +1,68 @@
+/* 楽器の3D: 形の番号と、全体で使う寸法。組み立ては guitar_build.js */
+
+export const THICKNESS = 0.052; // 胴の厚み（面取りを含む）
+export const MM = 1 / 920; // 実物の 1mm
+/*
+ * ----- 胴の削りとネックの裏（リアルモードだけ） -----
+ * 削りは、胴の面から盛った高さの変化として描く（腹の削り = 裏、肘の削り = 表）。ボルトオンの形にはネックプレートを付ける
+ * 低音弦側 = 長いほうの角の側。肘は表の低音弦側の縁、腹は裏の同じ側（裏から見ると反対の側）
+ */
+export const CONTOURED = { gt: [0, 3, 15], ba: [0, 1, 2] }; // 削りのある形
+export const ROUND_FRONT = { gt: [0, 3, 15], ba: [0, 1] }; // 表の縁も裏と同じくらい丸い形（ストラト、ジャズマスター、プレベ、ジャズベ）
+export const BOLT_ON = { gt: [0, 1, 3, 13, 14, 15, 20], ba: [0, 1, 2, 7] }; // ネックプレートのある形（ネックスルーとセットネックは除く）
+export const SPRINGS = { gt: [0], ba: [] };
+export const LES_PAUL = 2;
+export const SG_NECK_END = 0.135; // SG の指板の端の高さ（ピックガードの上端）
+export const THICK_BOTTOM = [LES_PAUL, 5]; // gtShape。胴の下半分が厚い形（レスポール、ES-335）
+export const ARCHTOP = { [LES_PAUL]: 11, 5: 13, 9: 11, 12: 11 }; // 中心線の頂点が縁より高い分（mm）。gtShape
+export const ARCH_EDGE = 0.055; // 縁でドームを平らな面へなじませる幅
+export const ARCH_CARVE = 0.065; // PRS の削り出しが、縁から立ち上がりきる幅
+export const BLUR = 0.012; // その距離をならす幅
+export const ARCH_RAMP = { 12: 0.07 }; // 縁からこの幅をほぼ直線で立ち上げ、内側を緩い天面にする形。gtShape
+export const FLOAT_GUARD = [LES_PAUL, 5, 12]; // gtShape。ピックガードを胴から浮かせて、金具で支える形
+export const FLOAT_GAP = 0.0055; // 胴の中央でのすき間（約5mm）。縁へ向かって広がる
+export const PACIFICA = 15; // gtShape
+export const RICKS = [16, 17, 18, 19]; // gtShape。リッケンバッカー
+export const BLOCK_HEEL = [9, ...RICKS]; // gtShape。ネックの裏から段になって出る、塊のヒール
+export const PRS = 9; // gtShape。胴の裏の色（gtBack）を表と別に選べる
+export const NECK_ANGLES = { 2: 4.5, 5: 3 }; // ネックが胴に対して後ろへ倒れる角度（度）。レスポールと ES-335。並びは gtShape
+// ヘッドがネックから後ろへ倒れる角度（度）。並びは gtShape / baShape の番号。0 にするとその形は真っすぐになる
+export const HEAD_ANGLES = {
+  //   0  1   2  3  4   5   6   7   8   9  10  11  12  13 14 15 16 17 18 19 20
+  gt: [0, 0, 17, 0, 0, 17, 17, 17, 0, 10, 15, 12, 14, 0, 0, 0, 6, 6, 6, 6, 0],
+  ba: [0, 0, 8, 8, 8, 8, 10, 0],
+};
+export const LP_HEEL = 0.06; // ヒールが胴から立ち上がる長さ
+export const GOLD_TOP = 20; // gtColor の番号
+export const GLITTER = 5; // gtAge・baAge の「ラメ」
+export const MAHOGANY = '#85381a';
+// 指板の横のフチの色（リアル）。番号は gtShape。ギブソン系はクリーム、グレッチは白
+export const BOARD_BINDS = { 2: '#f1e3bd', 5: '#f1e3bd', 6: '#f1e3bd', 7: '#f1e3bd', 8: '#f1e3bd', 12: '#ffffff', 13: '#ffffff', 17: '#ffffff', 18: '#ffffff', 19: '#ffffff' };
+export const BOARD_BIND = 0.0018; // その幅（約2mm）
+// 頂点の色で木目を描く面の網目 [引いた絵, 大きい絵]。並びは木目の番号
+export const GRAIN_MESH = [
+  [0.015, [0.018, 0.008], [0.0085, 0.018], [0.0085, 0.014], [0.0095, 0.0095], [0.0085, 0.0085], [0.014, 0.0075], [0.012, 0.0075], [0.01, 0.0085], [0.012, 0.0075], [0.012, 0.005], [0.012, 0.005], [0.007, 0.007]],
+  [0.0075, [0.01, 0.0034], [0.0036, 0.0075], [0.0038, 0.0065], [0.005, 0.005], [0.0038, 0.0038], [0.007, 0.0034], [0.006, 0.0036], [0.005, 0.004], [0.006, 0.0036], [0.006, 0.0032], [0.006, 0.0032], [0.0035, 0.0035]],
+];
+export const HEAD_BIND = 0.0018; // ヘッドのフチの幅
+export const NECK_BODY = 11; // gtWood・baWood の番号
+export const HEAD_JOIN = 0.06; // ネックスルーとセットネックで、ヘッドの裏へつなぐ長さ
+export const GUARD_DROP = 0.0085; // リアルでピックガードの上の面を下げる深さ（厚みは約2mmになる）
+export const PLATE_TOP = 0.0032; // リアルの金属の板の上の面の高さ。ピックガードの模様より少し高い
+export const BACK_LAYER = 0.014; // 裏の盛り（削りの深さ）
+export const SCULPTED_THICKNESS = 0.049; // ストラトなどの胴の厚み。弦長 648mm の比で 45mm
+export const FOREARM_DEPTH = 0.016; // 表の肘の削りの深さ（角で約15mm）
+export const BOARD_DEEP = 0.005; // 指板の厚み（約5mm）。ネックの木はその下まで
+export const BOARD_SAG = 0.005; // ボルトオンの指板の端の張り出し（約5mm）
+export const HEAD_THICK = 0.0155; // ボルトオンのヘッドの板の厚み（ネックは指板を含めて22mm）
+export const HEAD_FACE = 0.0035; // ボルトオンのヘッドの表の面の高さ。指板の上の面から11.5mm下、裏はネックの裏より5mm後ろになる
+export const HEAD_EASE = 0.026; // ボルトオンのネックの裏が、ナットの手前で後ろへ下がり始める長さ
+export const HEAD_RISE = 0.024; // ナットの先で、ヘッドの平らな面になるまでの長さの上限
+export const HEAD_BACK = 0.026; // ネックスルーとセットネックの、指板の下の木の厚み。ヘッドの裏もこの高さ
+export const HEEL_DEEP = 0.025; // ボルトオンのネックは、胴に差し込む所が厚く、ヘッドへ向かって薄くなる
+export const SHAFT_DEEP = 0.017; // 指板の下の木の厚み
+export const HEEL_FLARE = 0.09; // 差し込む所から薄くなりきるまでの長さ
+export const HEEL_SIDES = 24; // ふたのあるヒールと、そこにつながるネックの断面の分け方
+export const HEEL_EDGE = 0.45; // ヒールの脇は、プレートが乗るように縁の丸みを小さくする
+export const FLOYD_SHAPES = [2, 5, 6, 7, 8]; // gtShape。アームを付けるとフロイドローズ型になる形（レスポール、ES-335、SG、V、エクスプローラー）
+export const FENDER_SHAPES = [0, 1, 3, 14, 15]; // gtShape。短いビグスビーを付ける形。ほかは蝶番のある長い形

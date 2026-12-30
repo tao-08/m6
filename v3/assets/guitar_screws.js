@@ -1,0 +1,54 @@
+/* 楽器の3D: ネジと、金具を描く道具。組み立ては guitar_build.js */
+import * as THREE from './toon/vendor/three.module.js';
+import { darker, box, V, cylinder, PI } from './face_shapes.js';
+import { roundPlate, circle, flatMesh } from './guitar_geometry.js';
+
+/*
+ * ----- ブリッジとサドル（寄って見るとき = 楽器シミュレーターとギャラリーの大きい表示） -----
+ * 実物の部品の写真に合わせ、弦を1本ずつ受ける駒・調整ネジ・バネまで描く。
+ * 高さは胴の面（front）から測る。弦の下の面が front + 0.023 なので、駒の上はそこにそろえる
+ */
+export const BRASS = '#c9a55c';
+export function bridgeTools(b, metal) {
+  const add = (geo, hex = metal) => b.add(geo, hex, { finish: 'metal' });
+  const dim = (k) => darker(metal, k);
+  return {
+    add, dim,
+    plate: (w, h, r, x, y, z0, z1, hex) => add(roundPlate(w, h, Math.min(r, w / 2, h / 2), z1 - z0, x, y, z0), hex),
+    block: (w, h, x, y, z0, z1, hex) => add(box(w, h, z1 - z0, V(x, y, (z0 + z1) / 2)), hex),
+    barX: (r, len, x, y, z, hex, seg = 12) => add(cylinder(r, r, len, V(), seg).rotateZ(PI / 2).translate(x, y, z), hex),
+    barY: (r, len, x, y, z, hex, seg = 8) => add(cylinder(r, r, len, V(x, y, z), seg), hex),
+    stud: (r, x, y, z0, z1, hex, seg = 16) => add(cylinder(r, r, z1 - z0, V(), seg).rotateX(PI / 2).translate(x, y, (z0 + z1) / 2), hex),
+    dot: (r, x, y, z, hex) => b.add(circle(r, x, y, z, 8), hex),
+    /** バネを巻いたオクターブ調整のネジ。y0 = 駒の側、y1 = 頭の側（胴の端の側） */
+    screw(x, y0, y1, z) {
+      const len = y0 - y1;
+      if (len <= 0.002) return;
+      this.barY(0.0009, len, x, (y0 + y1) / 2, z, dim(0.15), 6);
+      const coils = Math.floor((len - 0.003) / 0.0022);
+      for (let i = 0; i < coils; i++) this.barY(0.0019, 0.0011, x, y0 - 0.0015 - i * 0.0022, z, i % 2 ? metal : dim(0.1), 6);
+      this.barY(0.0024, 0.0024, x, y1, z, metal, 8);
+    },
+  };
+}
+/** すり割りのネジの頭（ポールピースと枠のネジ） */
+export function slotScrew(b, x, y, z, r, hex, turn = 0.6, seg = 8) {
+  b.add(circle(r, x, y, z, seg), hex);
+  b.add(new THREE.PlaneGeometry(r * 1.5, r * 0.24).rotateZ(turn).translate(x, y, z + 0.0004), darker(hex, 0.25), { finish: 'metal' }); // 溝は控えめに
+}
+/** 丸く盛り上がった頭に、プラスの溝のあるネジ。z = 頭の縁の高さ。面は胴の中へ隠れる裏を作らない */
+export function domeScrew(b, x, y, z, r, hex, turn, detail) {
+  const round = detail > 2 ? 10 : 8;
+  const line = (detail > 2 ? [[1, -0.12], [0.93, 0.08], [0.6, 0.25], [0, 0.32]] : [[1, 0], [0.62, 0.24], [0, 0.32]]).map(([a, h]) => new THREE.Vector2(a * r, h * r));
+  b.add(new THREE.LatheGeometry(line, round).rotateX(PI / 2).translate(x, y, z), hex, { finish: 'metal' });
+  const cross = [0, PI / 2].flatMap((more) => { // 溝は頭の丸みに沿って、中央から4方へ下がる
+    const [c, s] = [Math.cos(turn + more), Math.sin(turn + more)];
+    const at = (a, w, h) => [x + (a * c - w * s) * r, y + (a * s + w * c) * r, z + h * r];
+    const w = 0.11;
+    return [[0, 1], [-1, 0]].flatMap(([from, to]) => {
+      const q = [[from, -w], [to, -w], [to, w], [from, w]].map(([e, v]) => at(e * 0.6, v, e ? 0.27 : 0.35));
+      return [...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]];
+    });
+  });
+  b.add(flatMesh(cross), '#26262b', { finish: 'plastic' });
+}

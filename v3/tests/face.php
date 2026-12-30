@@ -75,8 +75,8 @@ check('顔: インレイの項目が無ければ形の初期値、選んだ値�
 check('顔: フチの項目が無ければ形の初期値', [$bound['gtBind'], $bound['baBind'], face_parts_clean(['gtShape' => 2, 'gtBind' => 0])['gtBind'], face_parts_clean(['gtBind' => 50])], [2, 0, 0, null]);
 check('顔: バインディングは種類と色をまとめた番号で、色の無い番号は断る', [face_parts_clean(['gtBind' => 22, 'baBind' => 31])['gtBind'], face_parts_clean(['gtBind' => 20]), face_parts_clean(['baBind' => 10])], [22, null, null]);
 preg_match('/const F_HOLES = \{ gtShape: (\[[0-9, ]*\]), baShape: (\[[0-9, ]*\]) \};/', $js, $fh);
-preg_match('/FHole: i === (\d+) \|\| i === (\d+) \? 1 : 0/', $js, $fd);
-check('顔: f字孔を付け外しできる形と初期値は PHP と JS で同じ', [['gtShape' => json_decode($fh[1] ?? ''), 'baShape' => json_decode($fh[2] ?? '')], [(int)($fd[1] ?? -1), (int)($fd[2] ?? -1)]], [FACE_F_HOLES, FACE_F_HOLE_GT]);
+preg_match('/FHole: (\[[0-9, ]*\])\.includes\(i\) \? 1 : 0/', $js, $fd);
+check('顔: f字孔を付け外しできる形と初期値は PHP と JS で同じ', [['gtShape' => json_decode($fh[1] ?? ''), 'baShape' => json_decode($fh[2] ?? '')], json_decode($fd[1] ?? '')], [FACE_F_HOLES, FACE_F_HOLE_GT]);
 preg_match('/const NATURAL_GRAIN = (\d+);/', $js, $ng);
 $grain = static fn(array $in): int => face_parts_clean($in)['gtGrain'];
 check('顔: 前の「ナチュラル」は木目に引き継ぎ、杢目があれば杢目を残す', [(int)($ng[1] ?? -1), $grain(['gtNatural' => 1]), $grain(['gtNatural' => 1, 'gtGrain' => 1]), $grain(['gtNatural' => 0]), face_parts_clean(['baNatural' => 1])['baGrain']], [FACE_NATURAL_GRAIN, 2, 1, 0, 2]);
@@ -113,3 +113,24 @@ check('顔: 上限は全部で100体、同じ相手には10体', [FACE_MAX, FACE
 preg_match('/CREATE TABLE face \(.*?;/s', (string)file_get_contents(__DIR__ . '/../schema.sql'), $a);
 preg_match('/CREATE TABLE face \(.*?;/s', (string)file_get_contents(__DIR__ . '/../migrations/197_face.sql'), $b);
 check('顔: schema.sql と 197_face.sql の表は同じ', [isset($a[0]), $a[0] ?? ''], [true, $b[0] ?? null]);
+
+// 楽器の3D の importmap。読み込み漏れがあると、更新したのに古いファイルが使われる
+require_once __DIR__ . '/../lib/instrument_modules.php';
+$reached = [];
+$queue = ['face_items'];
+while ($queue) {
+    $name = array_pop($queue);
+    if (isset($reached[$name])) {
+        continue;
+    }
+    $reached[$name] = true;
+    preg_match_all('/^(?:import|export)\b[^;]*?\bfrom \'\.\/([^\']+)\.js\';/m', (string)file_get_contents(__DIR__ . "/../assets/{$name}.js"), $found);
+    foreach ($found[1] as $next) {
+        $queue[] = str_starts_with($name, 'toon/vendor/') ? "toon/vendor/{$next}" : $next;
+    }
+}
+$modules = INSTRUMENT_MODULES;
+sort($modules);
+$reached = array_keys($reached);
+sort($reached);
+check('楽器の3D: 読み込むファイルは INSTRUMENT_MODULES と同じ', $reached, $modules);
