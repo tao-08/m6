@@ -56,7 +56,13 @@ render_header('ギャラリー', 'tools');
     </ul>
 </div>
 <?= sheet_open('igal-view', 'プレビュー', true) ?>
-    <div class="igal-view__stage" data-view-stage></div>
+    <div class="igal-view__stage" data-view-stage>
+        <button type="button" class="icon-btn igal-view__full" data-view-full aria-pressed="false" aria-label="全画面" title="全画面"><?= icon('fullscreen') ?></button>
+        <div class="igal-view__looks" data-view-looks>
+            <button type="button" class="icon-btn is-active" data-look="gloss" aria-pressed="true" aria-label="光沢" title="光沢"><?= icon('flare') ?></button>
+            <button type="button" class="icon-btn is-active" data-look="light" aria-pressed="true" aria-label="照明" title="照明"><?= icon('lightbulb') ?></button>
+        </div>
+    </div>
     <p class="igal-view__memo muted small" data-view-memo></p>
     <div class="form-actions"><a class="btn btn--primary btn--sm" href="instrument_sim" data-view-copy><?= icon('content_copy') ?> コピーして編集</a></div>
 <?= sheet_close() ?>

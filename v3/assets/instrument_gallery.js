@@ -27,7 +27,6 @@ function createViewer() {
   const look = createReal(renderer, stickers.uniforms);
   scene.add(...look.lights);
   scene.environment = look.environment;
-  look.set(scene, { gloss: true, light: true });
   const camera = new THREE.PerspectiveCamera(34, 3 / 4, 0.05, 30);
   let shown = null; // プレビューに出している楽器
   let shownStickers = [];
@@ -67,6 +66,7 @@ function createViewer() {
       if (shown) shown.visible = false;
       const obj = build(item, 2);
       stickers.set(item.stickers, Boolean(item.parts.lefty));
+      look.set(scene, { gloss: true, light: true }); // 一覧の画像はプレビューの切り替えに関係なく同じ見た目
       renderer.setPixelRatio(1);
       renderer.setSize(360, 480, false);
       draw(0.12, item.kind === 'kb' ? 0.45 : 0.06, fit(obj, 3 / 4), 3 / 4);
@@ -85,11 +85,12 @@ function createViewer() {
       shown = null;
     },
     /** プレビューを描く。zoom が大きいほど近い */
-    render(yaw, pitch, zoom, width, height) {
+    render(yaw, pitch, zoom, looks, width, height) {
       if (!shown || !width || !height) return;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(width, height, false);
       stickers.set(shownStickers, shownLefty); // 一覧の画像を作ると入れ替わる
+      look.set(scene, looks);
       draw(yaw, pitch, fit(shown, width / height) / zoom, width / height);
     },
   };
@@ -101,8 +102,9 @@ const viewer = createViewer();
 const dialog = document.getElementById('igal-view');
 const stage = dialog.querySelector('[data-view-stage]');
 const view = { yaw: 0.25, pitch: 0.1, zoom: 1 };
+const looks = { gloss: true, light: true }; // 光沢と照明（切り替えは全画面の間だけ出る）
 let viewing = null; // プレビュー中の楽器
-const redraw = () => { if (dialog.open) viewer.render(view.yaw, view.pitch, view.zoom, stage.clientWidth, stage.clientHeight); };
+const redraw = () => { if (dialog.open) viewer.render(view.yaw, view.pitch, view.zoom, looks, stage.clientWidth, stage.clientHeight); };
 const zoomBy = (rate) => { view.zoom = Math.max(0.6, Math.min(3, view.zoom * rate)); };
 
 track.addEventListener('click', (e) => {
@@ -119,15 +121,55 @@ track.addEventListener('click', (e) => {
   redraw();
   viewer.load(item).then(redraw);
 });
-dialog.addEventListener('close', () => viewer?.hide());
+dialog.addEventListener('close', () => {
+  setFull(false);
+  viewer?.hide();
+});
 // シミュレーターに読み込ませる（このタブの中だけ。元の投稿は変わらない）
 dialog.querySelector('[data-view-copy]').addEventListener('click', () => {
   try { sessionStorage.setItem('isim-copy', JSON.stringify({ kind: viewing.kind, parts: viewing.parts, stickers: viewing.stickers })); } catch { /* 使えない環境では何も読み込まれない */ }
 });
 new ResizeObserver(redraw).observe(stage);
 
+/* ----- 全画面 ----- */
+// 楽器シミュレーターと同じで、画面いっぱいに広げるのは CSS（iPhone は要素の全画面表示ができない）。できる端末ではブラウザのバーも隠す
+const fullBtn = stage.querySelector('[data-view-full]');
+const isFull = () => stage.classList.contains('is-full');
+function setFull(on) {
+  if (isFull() === on) return;
+  stage.classList.toggle('is-full', on);
+  const label = on ? '全画面を終了' : '全画面';
+  fullBtn.setAttribute('aria-pressed', String(on));
+  fullBtn.setAttribute('aria-label', label);
+  fullBtn.title = label;
+  fullBtn.querySelector('.icon').textContent = on ? 'fullscreen_exit' : 'fullscreen';
+  if (on) stage.requestFullscreen?.().catch(() => {});
+  else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+fullBtn.addEventListener('click', () => setFull(!isFull()));
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) setFull(false); });
+// 全画面の間の Esc と戻る操作は、モーダルを閉じずに全画面だけを終える
+const leaveFull = (e) => {
+  if (!isFull()) return;
+  e.preventDefault();
+  setFull(false);
+};
+dialog.addEventListener('cancel', leaveFull);
+dialog.addEventListener('keydown', (e) => { if (e.key === 'Escape') leaveFull(e); });
+
+stage.querySelector('[data-view-looks]').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-look]');
+  if (!btn) return;
+  const on = !looks[btn.dataset.look];
+  looks[btn.dataset.look] = on;
+  btn.classList.toggle('is-active', on);
+  btn.setAttribute('aria-pressed', String(on));
+  redraw();
+});
+
 const pointers = new Map();
 stage.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('button')) return; // つかむとボタンのクリックが届かない
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   stage.setPointerCapture(e.pointerId);
 });
