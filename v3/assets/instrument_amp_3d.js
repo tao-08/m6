@@ -134,12 +134,17 @@ export function createInside(space, whole = null) {
     add(new THREE.LatheGeometry(cap, 28), silver, x, foot, z, 7);
     return { r, foot, h: h - tip - r * 0.8 - h * 0.05 };
   }
-  space.valves.forEach(({ at: [px, py], size, cells, name: own }, i) => {
+  space.valves.forEach(({ at: [px, py], size, cells, name: own, foot: stand }, i) => {
     const x = X(px), z = Z(py), name = label(own || `V${i + 1}`), small = !size[2] && cells.length > 1;
     if (whole?.lie) { // 裏の壁から横に出る
       pivot = new THREE.Group();
       pivot.applyMatrix4(new THREE.Matrix4().makeTranslation(x, -DEEP / 2, rear).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)).multiply(new THREE.Matrix4().makeTranslation(-x, 0, -z)));
       whole.zone(x, z).add(pivot);
+    }
+    if (stand !== undefined) { // シャーシの中の基板に立ち、開いた側へ伸びる
+      pivot = new THREE.Group();
+      pivot.applyMatrix4(new THREE.Matrix4().makeTranslation(x, stand, z).multiply(new THREE.Matrix4().makeRotationX(Math.PI)).multiply(new THREE.Matrix4().makeTranslation(-x, 0, -z)));
+      (whole ? whole.zone(x, z) : scene).add(pivot);
     }
     const { r, foot, h } = bottle(x, z, size);
     cells.forEach(([ch, side, dark], half) => (small ? cell(ch, x + (half ? 1 : -1) * r * 0.46, h * 0.52, z, r * 0.34, h * 0.68, r * 0.9, side, dark) : cell(ch, x, foot + h * 0.52, z, r * 0.62, h * 0.7, r * 1.1, side, dark)));

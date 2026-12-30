@@ -44,7 +44,7 @@ console.log('  ok   アンプ: 低音・中音・高音のつまみが効く');
 /* すべてのアンプ: 無音は無音、どのつまみでも割れ続けたり発振したりしない */
 for (const [kind, amp] of Object.entries(AMPS)) {
   assert.ok(peak(play(kind, {}, 0), RATE * 0.1) < 1e-3, `${kind}: 無音なのに音が出る`); // 鳴らし始めの小さい揺れは除く
-  for (const knobs of [{}, { gain: 1, master: 1, bass: 1, mid: 1, treble: 1, presence: 1, drive: 1 }, ...(amp.orange ? [{ gain: 1, bass: 1, treble: 1, fac: 1, drive: 1 }] : [])]) {
+  for (const knobs of [{}, { gain: 1, master: 1, bass: 1, mid: 1, treble: 1, presence: 1, drive: 1 }, ...(amp.orange ? [{ gain: 1, bass: 1, treble: 1, fac: 1, drive: 1 }] : []), ...(amp.chips ? [Object.fromEntries(Object.keys(amp.knobs).map((id) => [id, 1]))] : [])]) {
     const w = play(kind, knobs, amp.bass ? 0.9 : 0.6, { seconds: 1.5, stop: 0.2 });
     assert.ok(w.every(Number.isFinite), `${kind}: 数でない値`);
     assert.ok(peak(w) < (knobs.gain ? 25 : 2.5), `${kind}: 大きさ ${peak(w)}`);
@@ -145,6 +145,27 @@ console.log('  ok   アンプ: プレゼンスとカットが、高い音だけ�
   console.log('  ok   アンプ: OR120 の電圧が図と合い、F.A.C. と H.F. ドライブが効く');
 }
 
+/* HA3500: EQ・コントゥアー・コンプ・出力が、公表の仕様と合う。値は回路図のままで、仕様に合わせて動かしていない */
+{
+  const rate = RATE * 2, flat = { gain: 0, solid: 0.5, comp: 0, master: 0.5 };
+  const measure = (knobs, f, volts = 0.001, seconds = 0.3) => {
+    const amp = createAmp('hartke', { ...flat, ...knobs }, rate), out = new Float32Array(rate * seconds / 2);
+    let top = 0;
+    for (let i = 0; i < rate * seconds; i++) { amp.run(volts * Math.sin(2 * Math.PI * f * i / rate)); if (i % 2 === 0) out[i / 2] = amp.chips.volts; if (i > rate * seconds / 2) top = Math.max(top, Math.abs(amp.chips.volts)); }
+    return { amp, top, db: 20 * Math.log10(level(out, f)) };
+  };
+  const turned = (id, x, f) => measure({ [id]: x }, f).db - measure({}, f).db;
+  [[1, 30], [3, 125], [5, 500], [6, 1000], [8, 3000], [10, 8000]].forEach(([n, f]) => { const [up, down] = [turned(`eq${n}`, 1, f), turned(`eq${n}`, 0, f)]; assert.ok(Math.abs(up - 15) < 2.5 && Math.abs(down + 15) < 2.5, `EQ ${f}Hz（公表は ±15dB）: ${up} ${down}`); });
+  assert.ok(turned('eq6', 1, 125) < 2.5 && turned('eq6', 1, 8000) < 2.5, '1kHz の EQ が、離れた高さまで動かす');
+  for (const [id, f] of [['treble', 10000], ['bass', 30]]) assert.ok(Math.abs(turned(id, 1, f) - 18) < 2 && Math.abs(turned(id, 0, f) + 18) < 2, `コントゥアーの ${id}（公表は ±18dB）`);
+  const squeeze = (comp, volts) => measure({ comp, solid: 0.2, master: 0.2 }, 200, volts, 0.8).amp.chips.parts.comp.db;
+  assert.ok(squeeze(0, 1) > -0.5 && squeeze(1, 0.003) > -0.5 && squeeze(1, 1) < -20 && squeeze(0.5, 1) < -5 && squeeze(0.5, 1) > squeeze(1, 1) + 5, 'コンプの効き方');
+  assert.ok(Math.abs(squeeze(1, 1) - squeeze(1, 0.1) + 18) < 3, 'コンプ最大で、入力が 20dB 増えても出口がほぼ同じ');
+  const full = measure({ gain: 1, solid: 1, master: 1 }, 200, 0.3, 0.8);
+  assert.ok(full.top > 52 && full.top < 68, `8Ω で 240W（山は 62V）: ${full.top}`);
+  console.log('  ok   アンプ: HA3500 の EQ・コントゥアー・コンプ・出力が、公表の仕様と合う');
+}
+
 /* つまみを回しても、波が途切れない（一度に動かすと、波の折れは 700 倍になった） */
 {
   const p = createProcessor('fender', {}, RATE), input = new Float32Array(RATE / 2), out = new Float32Array(RATE / 2);
@@ -169,7 +190,7 @@ console.log('  ok   アンプ: プレゼンスとカットが、高い音だけ�
 }
 
 /* アンプの中の絵に渡す波形: 真空管の数だけ電流が並び、出力管の2つの側は交代で流れる。見ていても音は変わらない */
-for (const [kind, tubes] of [['fender', 4], ['marshall', 6], ['vox', 5], ['svt', 11], ['bassman', 5], ['jc', 4], ['dsl', 8], ['orange', 4]]) {
+for (const [kind, tubes] of [['fender', 4], ['marshall', 6], ['vox', 5], ['svt', 11], ['bassman', 5], ['jc', 4], ['dsl', 8], ['orange', 4], ['hartke', 5]]) {
   const shots = [], n = RATE / 4, input = Float32Array.from({ length: n }, (_, i) => 0.4 * Math.sin(2 * Math.PI * 110 * i / RATE));
   const [seen, plain] = [new Float32Array(n), new Float32Array(n)], p = createProcessor(kind, {}, RATE);
   let calm = null;
