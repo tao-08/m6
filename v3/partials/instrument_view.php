@@ -19,6 +19,6 @@
     <?php endif; ?>
     <div class="form-actions"><button type="button" class="btn btn--sm" data-view-play aria-pressed="false"><?= icon('music_note') ?> 演奏する</button><a class="btn btn--primary btn--sm" href="instrument_sim" data-view-copy<?= $mine ? ' data-mine' : '' ?>><?= icon('edit') ?> 編集</a></div>
 <?= sheet_close() ?>
-<script type="importmap"><?= instrument_import_map(['instrument_build', 'instrument_real', 'instrument_oil', 'instrument_knob', 'instrument_cut', 'instrument_surface', 'instrument_inner', 'instrument_stickers', 'instrument_stage', 'instrument_xray', 'instrument_play', 'instrument_circuit', 'instrument_amp_view', 'instrument_amp_2203', 'instrument_sound', 'instrument_voice', 'instrument_amp']) ?></script>
+<script type="importmap"><?= instrument_import_map(['instrument_build', 'instrument_real', 'instrument_oil', 'instrument_knob', 'instrument_cut', 'instrument_surface', 'instrument_inner', 'instrument_stickers', 'instrument_stage', 'instrument_xray', 'instrument_play', 'instrument_turn', 'instrument_circuit', 'instrument_amp_view', 'instrument_amp_2203', 'instrument_sound', 'instrument_voice', 'instrument_amp']) ?></script>
 <script src="<?= asset_url('assets/face_parts.js') ?>"></script>
 <script type="module" src="<?= asset_url('assets/instrument_gallery.js') ?>"></script>

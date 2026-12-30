@@ -8,7 +8,7 @@ globalThis.FaceParts = require('../assets/face_parts.js');
 const stub = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => stub()), set: (t, k, v) => ((t[k] = v), true) });
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: stub }) };
 const { soundOf, toneOf, withTone, BODY_WOOD_NAMES, GAUGE_NAMES, stringTypeNames, windingOf, TURNS_NAMES, WIRE_NAMES, POT_NAMES } = await import('../assets/instrument_sound.js');
-const { pitch, beamModes, prepare, partialsOf, swing, pluck, fretsUnder, pickOf, PICK_KINDS, sing, rewind, mostTurns, netOf, circuit, equalize, taper, PICKUPS, FLOWS, FLOW_RATE } = await import('../assets/instrument_voice.js');
+const { pitch, beamModes, prepare, partialsOf, swing, pluck, fretsUnder, pickOf, PICK_KINDS, sing, rewind, mostTurns, netOf, circuit, equalize, taper, restOf, PICKUPS, FLOWS, FLOW_RATE } = await import('../assets/instrument_voice.js');
 
 const RATE = 44100;
 const make = (pre, shape, more = {}) => FaceParts.normalize({ ...Object.fromEntries(Object.entries(FaceParts.SHAPE_DEFAULTS[pre][shape] || {}).map(([k, v]) => [pre + k, v])), [`${pre}Shape`]: shape, ...more });
@@ -157,6 +157,27 @@ for (const [volume, tone] of [[1, 1], [0.6, 0.3], [1, 0]]) for (const f of [200,
   const { flow } = sing(bass, { string: 1, seconds: 1, eq: { on: true, ...flat } });
   assert.ok(flow.length === FLOW_RATE * FLOWS.length && flow.every(Number.isFinite), 'TRBX の電流');
   console.log('  ok   音: TRBX の低音・中音・高音のつまみが、回路の答えと合う');
+}
+/* つまみ: 全開（TRBX は真ん中）なら、つまみを渡さない計算と同じ大きさ。音量を絞れば小さくなり、トーンを絞れば高い音が減る。胴の絵のつまみと数が合う */
+{
+  const { createGuitar, createBass } = await import('../assets/guitar_build.js');
+  const sharp = (w) => { let sum = 0; for (let f = 3000; f < 5000; f += 20) sum += level(w, f, 2000, 12000) ** 2; return db(Math.sqrt(sum), 1); }; // 3〜5kHz
+  let count = 0;
+  for (const pre of ['gt', 'ba']) for (let i = 0; i <= FaceParts.FIELDS[`${pre}Shape`][1]; i++) {
+    if (make(pre, i)[`${pre}Shape`] !== i) continue;
+    const s = build(pre, i);
+    if (!s.knobs.length) continue;
+    const at = Math.floor(s.choices.length / 2), rest = restOf(s), name = `${pre} ${i}`, base = { picks: s.choices[at], thin: s.thins[at] ?? null, seconds: 0.4 };
+    const plain = loud(note(s, { ...base, eq: s.eq ? { on: true, low: 0.5, mid: 0.5, high: 0.5 } : null })), play = (more, on = true) => note(s, { ...base, on, turns: { ...rest, ...more } }), full = play();
+    assert.ok(Math.abs(db(loud(full), plain)) < 0.5, `${name}: つまみが初めの位置で ${db(loud(full), plain).toFixed(1)} dB ずれる`);
+    const off = (kind) => Object.fromEntries(s.knobs.filter((k) => k[0] === kind).map((k) => [k, 0])), hush = play(off('V'));
+    assert.ok(hush.every(Number.isFinite) && db(loud(hush), loud(full)) < -25, `${name}: 音量を絞っても ${db(loud(hush), loud(full)).toFixed(1)} dB`);
+    if (s.knobs.some((k) => k[0] === 'T')) assert.ok(sharp(play(off('T'), false)) < sharp(play({}, false)) - 6, `${name}: トーンを絞っても高い音が減らない`);
+    const drawn = (pre === 'gt' ? createGuitar : createBass)({ ...make(pre, i), real: true, screws: true }, 1).userData.knobs;
+    assert.ok(drawn.length >= s.knobs.length && drawn.every((k) => k.to > k.from && k.r > 0.004 && k.r < 0.02), `${name}: 胴のつまみ ${drawn.length} と役目 ${s.knobs}`);
+    count++;
+  }
+  console.log(`  ok   音: ${count} の形で、楽器のつまみごとに音が変わる`);
 }
 /* 電流: 絵の並びに 1/60 秒ごと。アコースティックには無い。鳴っている間は見える大きさが残る */
 const { flow } = sing(strat, { string: 1, seconds: 4 }), row = (sec) => FLOWS.map((_, j) => flow[Math.floor(sec * FLOW_RATE) * FLOWS.length + j]);
