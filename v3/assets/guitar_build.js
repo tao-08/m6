@@ -1547,10 +1547,20 @@ function stringed(p, bass, detail = 1) {
     const heel = heelHalf ? heelOf(poly, pre, heelHalf, body.curves) : null;
     const place = well ? { ring: well.hole, at: V(...centreOfRing(well.hole), surf(...centreOfRing(well.hole)) - 0.012), way: V(0, 0, 1) }
       : side || plated ? { at: (side || plated).centre, way: (side || plated).out } : jack ? { at: V(jack[0], jack[1], surf(jack[0], jack[1])), way: V(0, 0, 1) } : null;
+    const post = 37 * MM;
+    const tail = body.tail?.w && !p.gtArm ? body.tail.y : null; // 柱で留める弦留め
+    const seat = bass || p.gtShape === FaceParts.ACOUSTIC ? null
+      : ['trem', 'prs', 'floyd'].includes(hw) ? { kind: 'trem', top: hw === 'floyd' ? bridge + 0.012 : bridge + 0.022 }
+        : hw === 'tele' || hw === 'hard' ? { kind: 'tele' }
+          : hw === 'offset' ? { kind: p.gtShape === 3 ? 'vibrato' : null, posts: [[-post, bridge], [post, bridge]], wide: 4.5 }
+            : hw === 'tom' || hw === 'bar' ? { posts: [[-post, bridge], [post, bridge], ...(tail === null ? [] : [[-41 * MM, tail], [41 * MM, tail]])] }
+              : ['wrap', 'prsWrap', 'barWrap'].includes(hw) ? { posts: [[-41 * MM, bridge], [41 * MM, bridge]] } : null;
     return drawInside(b, {
       pre, shape: p[`${pre}Shape`], poly, surf, back: -rim - (shaped ? BACK_LAYER : 0), bridge, detail, lids, jack: place,
       wood: p.bareWood || '#c99a62',
       pickups: [...listed, ...rest.map((v) => ({ ...v, r: 0.004 }))],
+      ears: moats.filter((v) => v.w <= 0.025).map((v) => ({ x: v.x, y: v.y, r: v.w / 2 + 0.0007 })),
+      mount: seat,
       humbucker: listed.some((v) => v.h > 0.03) || rest.length > 0,
       controls: controls.map((v) => ({ ...v, z: v.z + v.lift() + raise(v.y) })),
       covers: [guardArea, ...plateAreas].filter((v) => v.length > 2),

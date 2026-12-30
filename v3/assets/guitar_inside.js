@@ -5,7 +5,9 @@
  * どの形にも同じやり方で穴をあけられ、胴の面の作り方を変えずに済む。
  *
  * 寸法は mm。ネックの差し込み口（55.6 × 76 × 15.9、ベース 63.5 × 98）、ピックアップの穴の深さ（15.9〜19）、つまみの穴の深さ（38.5）、
- * ポット（直径 24、軸 6.35）は公表値。ストラトのつまみの穴の輪郭は、塗装前のボディの正面写真から測った（誤差 5〜10%）。そのほかの輪郭は部品の位置から決めている。
+ * ポット（直径 24、軸 6.35）は公表値。ストラト・テレキャスター・ジャズマスター・プレシジョンベース・スティングレイの輪郭（TRACED）は、
+ * 部品を外したボディの正面写真から測った（誤差 5〜10%）。それぞれ3本以上を見比べ、共通する形を採っている。
+ * そのほかの輪郭は部品の位置から決めている。
  */
 import * as THREE from './toon/vendor/three.module.js';
 import { V, PI, box, builder, darker } from './face_shapes.js';
@@ -17,10 +19,47 @@ const ROUTE_DEEP = 17;   // ピックアップの穴
 const CONTROL_DEEP = 36; // つまみの穴
 const WALL = 6;          // つまみの上に残す木の厚み（裏から掘る形）
 const LIFT = 0.0006;     // ふたの形を、胴の面から浮かせる高さ
-/** ストラトのつまみの穴。弦の中心と駒の頂点が原点、y はネックの側が正 */
-const STRAT_CONTROL = [[39, 42], [60, 63], [79, 81], [90, 83], [100, 71], [117, 51], [118, 38], [103, 25], [120, 8], [138, -10], [137, -18], [128, -21], [113, -20], [86, -2], [62, 16], [44, 31]];
-/** つまみの穴の輪郭が写真で決まっている形 */
-const TRACED = { gt: { 0: STRAT_CONTROL }, ba: {} };
+/**
+ * 写真から測った穴。弦の中心と駒の頂点が原点、y はネックの側が正（mm）。
+ * control = つまみの穴、jack = 差し込み口の穴、routes = ピックアップの穴とつながる、同じ深さの穴、straight: false = ピックアップのあいだにまっすぐな溝を掘らない（配線は穴か、斜めの溝を通る）
+ */
+const TRACED = {
+  gt: {
+    0: {
+      jack: [[64.1, -38.7], [66.3, -33.1], [72, -29.7], [78.7, -30.2], [89.9, -37], [104, -49.3], [113.5, -61.1], [115.8, -67.9], [112.4, -72.3], [106.8, -73.5], [95.6, -69], [81.5, -60.6], [70.3, -49.3]],
+      control: [[39.3, 43.3], [45, 48.9], [76.4, 80.3], [82.1, 82.6], [87.7, 80.3], [115.8, 48.9], [119.2, 43.3], [116.9, 37.7], [116.4, 30.9], [119.2, 24.2], [136, -4.4], [138.3, -12.9], [134.9, -21.3], [127, -26.3], [119.2, -25.8], [112.4, -21.8], [81.5, 4], [45, 24.2], [38.2, 30.9]],
+      routes: [
+        [[-45, 160], [-42.7, 165.6], [-38.2, 169.5], [-32.6, 170.7], [32.6, 170.7], [39.3, 169], [43.8, 164.5], [45, 158.9], [43.3, 153.3], [38.2, 150.5], [6.7, 140.9], [-6.7, 140.9], [-38.2, 150.5], [-43.3, 154.4]],
+        [[-45, 101.6], [-42.7, 107.2], [-38.2, 111.2], [-32.6, 112.3], [32.6, 112.3], [39.3, 110.6], [43.8, 106.1], [45, 100.5], [43.3, 94.9], [38.2, 92.1], [6.7, 82.6], [-6.7, 82.6], [-38.2, 92.1], [-43.3, 96]],
+        [[-45, 52.2], [-41.6, 58.4], [-33.7, 61.8], [45, 48.9], [43.8, 30.9], [8.4, 26.4], [-14.1, 30.9], [-36.5, 41], [-43.3, 46.6]],
+      ],
+    },
+    1: {
+      straight: false,
+      routes: [
+        [[-7.2, 172], [-7.2, 150], [7.2, 150], [7.2, 172]],
+        [[-32.5, 159.7], [34, 159.7], [36.3, 156.7], [36.3, 149.7], [33.2, 146.6], [12.3, 141.2], [-12.3, 141.2], [-31.6, 146.6], [-34.8, 149.7], [-34.8, 156.7]],
+        [[-4.6, 130.9], [-1.6, 134], [2.3, 134], [5.4, 131.7], [41.8, 95.3], [42.5, 90.7], [39.4, 87.6], [34.8, 88.4], [-3.1, 125.5]],
+        [[-31.6, 62.7], [-30.2, 68.1], [-24.7, 71.1], [5.4, 71.9], [10, 70.4], [29.3, 55.7], [32.5, 51.1], [31.6, 45.6], [22.4, 34], [17, 30.2], [10, 30.2], [-23.2, 40.2], [-27.8, 44.9]],
+      ],
+    },
+    3: {
+      straight: false,
+      control: [[44.2, 12.5], [42, 17.6], [41.3, 23.1], [42, 28.5], [44.2, 33.7], [47.6, 38], [52, 41.4], [57.1, 43.5], [62.7, 44.3], [68.2, 43.5], [73.2, 41.4], [77.6, 38], [81.1, 33.7], [83.2, 28.5], [83.9, 23.1], [83.2, 17.6], [82, 12.5], [81.2, 5.9], [84.5, 0], [91.9, -6], [96.6, -13.9], [97.9, -23.2], [96.6, -31.1], [99.3, -37.7], [105.9, -45.6], [113.3, -49.6], [120.5, -50.9], [126.6, -56.2], [127.9, -64.1], [125.2, -72], [118.6, -76.6], [111.2, -76.6], [104.6, -72.7], [99.9, -64.8]],
+      routes: [
+        [[-83.9, 197.6], [-79.3, 199], [-55.3, 198.3], [-51.2, 193.7], [-50, 180.5], [-45.3, 166], [-38, 154.7], [-38, 103.9], [-63.3, 103.1], [-63.9, 121.6], [-65.3, 136.2], [-68.6, 151.4], [-72.6, 166], [-78.6, 177.8], [-83.3, 187.7]],
+        [[36, 137.5], [55.9, 138.8], [56.6, 142.8], [60, 144.8], [101.9, 144.8], [106.5, 142.1], [107.9, 136.2], [105.9, 124.9], [91.3, 83.4], [88, 79.4], [82, 79.4], [36, 108.5]],
+        [[36, 124.2], [86.5, 80.5], [83.9, 66.1], [80.6, 50.8], [75.3, 40.3], [36, 23.1]],
+      ],
+    },
+  },
+  ba: {
+    0: { control: [[94.8, 76.2], [97.9, 82.7], [104.9, 85.8], [112.3, 84], [116.2, 78.4], [117.6, 67.4], [121, 50], [121.9, 36.8], [118.9, 28.1], [112.3, 23.7], [109.2, 18.5], [109.2, 12.8], [103.6, 6.3], [97.9, 1.9], [93.5, -4.7], [90.5, -11.2], [84.8, -15.6], [78.7, -12.1], [78.2, -6], [86.1, 12.8], [97, 36.8], [100.1, 45.6], [99.2, 56.5], [95.3, 65.3]] },
+    2: { control: [[57.5, -11.6], [60.8, -4.6], [78.1, 11.8], [88.4, 35.2], [93.1, 56.3], [92.6, 77.4], [82.8, 96.1], [81.4, 103.1], [84.2, 110.1], [91.2, 112.5], [98.2, 108.7], [107.6, 86.7], [116.9, 63.3], [115.5, 53.9], [107.6, 16.5], [91.2, 2.4], [79.5, -16.3], [70.1, -21.9], [63.1, -21], [58.9, -17.2]] },
+  },
+};
+/** ジャズマスターのアームの部品が入る穴（駒の頂点から） */
+const VIBRATO = [[-27.3, -58.1], [-6.6, -57.5], [-6, -50.2], [-3.3, -46.9], [2.7, -46.9], [6, -50.2], [6.6, -57.5], [29.3, -58.1], [31.3, -60.8], [32, -111.6], [29.3, -114.3], [-26.7, -114.3], [-29.3, -111.6], [-29.3, -60.8]];
 
 /** 角の丸い四角の輪郭 */
 export function roundRect(x, y, w, h, r, turn = 0, steps = 5) {
@@ -63,6 +102,65 @@ export function inset(ring, d) {
   });
   return moved.filter(([x, y]) => underLine(clean, x, y) && toEdge(clean, x, y) > d * 0.93);
 }
+/** ハムバッカーの穴。両脇の、足とバネの入る所だけ張り出す */
+const legged = ({ x, y, w, h }) => join(roundRect(x, y, w - 11 * MM, h, 3 * MM), roundRect(x, y, w, h * 0.56, 3 * MM));
+const leftTurn = (ring) => (area(ring) > 0 ? ring : [...ring].reverse());
+/** 近すぎる点を除く。面を張るときに、つぶれた三角形を作らない */
+const tidy = (ring) => ring.filter(([x, y], i) => { const [px, py] = ring.at(i - 1); return Math.hypot(x - px, y - py) > 5e-5; });
+/**
+ * 左回りの輪郭2つを、交わるたびに乗り換えながら1周する。on = 初めに進む輪郭、first = 初めの点の番号。
+ * 外側の点から始めれば合わせた形、相手の中の点から始めれば重なった形になる。交わらなければ null
+ */
+function walk(rings, on, first) {
+  const cross = ([px, py], [qx, qy], [ax, ay], [bx, by]) => { // 線分どうしの交わる所。p から q の割合
+    const d = (qx - px) * (by - ay) - (qy - py) * (bx - ax);
+    if (Math.abs(d) < 1e-15) return null;
+    const t = ((ax - px) * (by - ay) - (ay - py) * (bx - ax)) / d;
+    const s = ((ax - px) * (qy - py) - (ay - py) * (qx - px)) / d;
+    return s >= 0 && s <= 1 && t > 0 && t <= 1 ? t : null;
+  };
+  const start = rings[on][first];
+  let [at, next] = [start, (first + 1) % rings[on].length];
+  const out = [start];
+  let met = false;
+  for (let guard = 0; guard < 4000; guard++) {
+    const [to, other] = [rings[on][next], rings[1 - on]];
+    const long = Math.hypot(to[0] - at[0], to[1] - at[1]);
+    let best = null;
+    other.forEach((a, i) => {
+      const t = cross(at, to, a, other[(i + 1) % other.length]);
+      if (t !== null && t * long > 1e-7 && (!best || t < best.t)) best = { t, next: (i + 1) % other.length };
+    });
+    if (best) {
+      at = [at[0] + (to[0] - at[0]) * best.t, at[1] + (to[1] - at[1]) * best.t];
+      on = 1 - on;
+      next = best.next;
+      met = true;
+    } else {
+      at = to;
+      next = (next + 1) % rings[on].length;
+      if (at === start) return met ? tidy(out) : null;
+    }
+    out.push(at);
+  }
+  return null;
+}
+/** 2つの輪郭を合わせた、外側の輪郭。離れていれば null、中に入っていれば大きいほう */
+export function join(one, two) {
+  const rings = [leftTurn(one), leftTurn(two)];
+  const [a, b] = rings.map((r) => r.reduce((m, q, i) => (q[0] < r[m][0] ? i : m), 0)); // 一番左の点は、必ず外側にある
+  const on = rings[0][a][0] <= rings[1][b][0] ? 0 : 1;
+  const both = walk(rings, on, on ? b : a);
+  if (both) return both;
+  const [big, small] = Math.abs(area(one)) > Math.abs(area(two)) ? [one, two] : [two, one];
+  return underLine(big, ...small[0]) ? big : null;
+}
+/** ring のうち、limit の中の部分 */
+export function within(ring, limit) {
+  const rings = [leftTurn(ring), leftTurn(limit)];
+  const first = rings[0].findIndex(([x, y]) => underLine(limit, x, y));
+  return first < 0 ? null : walk(rings, 0, first) || ring;
+}
 /** 折れ線の辺を step 以下に割る */
 const finely = (ring, step) => ring.flatMap(([x, y], i) => {
   const [nx, ny] = ring[(i + 1) % ring.length];
@@ -79,13 +177,13 @@ function carve(holes, wood) {
   const bare = new THREE.Color(wood);
   const tone = (k) => bare.clone().multiplyScalar(k);
   for (const hole of holes) {
-    const { group, ring, face, deep, side, inner, open } = hole;
+    const { group, ring, face, deep, side, inner, open, dark = 1 } = hole;
     const set = made[group] ??= { mask: builder(), walls: builder() };
     const mates = holes.filter((h) => h !== hole && h.group === group && h.side === side);
     const [cx, cy] = centreOf(ring);
     const level = hole.level ?? face(cx, cy) - side * deep; // 底の高さ
     if (!hole.inside) topFace(set.mask, hole.mouth || ring, group === 'hollow' ? 0.006 : 0.012, (x, y) => face(x, y) + side * LIFT * (group === 'hollow' ? 2 : 1), () => tone(1), 'matte');
-    topFace(set.walls, ring, 0.006, () => level, (x, y) => tone((0.34 + 0.24 * Math.min(1, toEdge(ring, x, y) / 0.012)) * (deep > 0.03 ? 0.85 : 1)), 'matte', null, inner ? [inner] : []);
+    topFace(set.walls, ring, 0.006, () => level, (x, y) => tone((0.34 + 0.24 * Math.min(1, toEdge(ring, x, y) / 0.012)) * (deep > 0.03 ? 0.85 : 1) * dark), 'matte', null, inner ? [inner] : []);
     const line = finely(ring, 0.0016);
     const [position, colors, index] = [[], [], []];
     line.forEach(([x, y], i) => {
@@ -217,11 +315,17 @@ export function bareShaft(b, { x, y, z, detail, turn = 0, solid = false }) {
  * 胴の中を描く。電装は b に足し（部品の名前は pot・wire・coil）、穴の面を返す。
  *   surf(x, y) = 表の面の高さ、back = 裏の面の高さ、bridge = 駒の頂点の高さ、wood = 掘った面の木の色
  *   pickups = [{ x, y, w, h, r, turn }]、controls = [{ x, y, z, kind, dir }]（z = 取り付ける面）、covers = 表をおおう板の輪郭、lids = 裏のふたの輪郭
+ *   ears = ピックアップの、ネジの入る出っ張り [{ x, y, r }]、mount = ブリッジを留める所 { kind, top 板のネックの側の縁, posts [[x, y]…] }
  *   pocket = ネックの差し込み口 { half, foot, end, level, bolted }、jack = { at, way }、hollow = 中が空洞の形
  */
-export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pickups, controls, covers, lids, pocket, jack, hollow, humbucker, detail }) {
+export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pickups, ears, mount: seat, controls, covers, lids, pocket, jack, hollow, humbucker, detail }) {
   const holes = [];
   const covered = (x, y) => covers.some((ring) => underLine(ring, x, y));
+  /** 板の下に収まる部分。板の無い所（ピックガードなし）はそのまま */
+  const clip = (ring) => {
+    const under = covers.map((line) => [line, ring.filter(([x, y]) => underLine(line, x, y)).length]).sort((p, q) => q[1] - p[1])[0];
+    return (under?.[1] > ring.length / 2 && within(ring, inset(under[0], 2 * MM))) || ring;
+  };
   const add = (group, ring, deep, more = {}) => { if (ring.length > 2) holes.push({ group, ring, deep, face: surf, side: 1, ...more }); };
 
   // ネックの差し込み口。胴の縁まで抜ける
@@ -229,8 +333,21 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
   add('pocket', roundRect(0, (pocket.foot + reach) / 2, pocket.half * 2, reach - pocket.foot, pocket.bolted ? 0.004 : 0.003), 0, { level: pocket.level, mouth: roundRect(0, (pocket.foot + reach + 0.004) / 2, pocket.half * 2, reach + 0.004 - pocket.foot, 0.003), open: (x, y) => y > pocket.end - 0.001 });
 
   // ピックアップの穴
-  const spots = pickups.map((m) => ({ ...m, ring: roundRect(m.x, m.y, m.w + 0.0014, m.h + 0.0014, Math.min(m.r + 0.0007, m.h / 2), m.turn || 0) }));
-  for (const { ring } of spots) add('route', ring, ROUTE_DEEP * MM);
+  const spots = pickups.map((m) => ({ ...m, ring: pre === 'gt' && m.fill && m.h > 0.03 ? legged(m) : roundRect(m.x, m.y, m.w + 0.0014, m.h + 0.0014, Math.min(m.r + 0.0007, m.h / 2), m.turn || 0) }));
+  const traced = TRACED[pre][shape] || {};
+  const place = (ring) => ring.map(([x, y]) => [x * MM, bridge + y * MM]);
+  const inBody = (ring) => ring.every(([x, y]) => underLine(poly, x, y));
+  let routes = []; // 同じ深さの穴。重なるものは1つの輪郭にまとめる
+  const dig = (ring) => {
+    let merged = ring;
+    routes = routes.filter((r) => { const both = join(r, merged); if (both) merged = both; return !both; });
+    routes.push(merged);
+  };
+  if (!hollow) {
+    for (const { ring } of spots) dig(ring);
+    for (const ring of (traced.routes || []).map(place)) if (inBody(ring)) dig(clip(ring));
+    for (const { x, y, r } of ears) dig(roundRect(x, y, r * 2, r * 2, r));
+  } else for (const { ring } of spots) add('route', ring, ROUTE_DEEP * MM);
 
   // つまみとスイッチの穴。表の板の下にあるものは表から、ほかは裏から掘る
   const front = controls.filter((v) => covered(v.x, v.y));
@@ -243,19 +360,17 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
     near.forEach((g) => groups.splice(groups.indexOf(g), 1));
     groups.push([v, ...near.flat()]);
   }
+  if (jack?.way.z > 0.5 && !jack.ring && covered(jack.at.x, jack.at.y)) { // 同じ板に付く差し込み口は、つまみの穴とつながる
+    const spot = { x: jack.at.x, y: jack.at.y, kind: 'jack' };
+    groups.find((g) => g.some((q) => Math.hypot(q.x - spot.x, q.y - spot.y) < 75 * MM))?.push(spot);
+  }
   groups.sort((g, h) => h.filter((v) => v.kind === 'pot').length - g.filter((v) => v.kind === 'pot').length);
   groups.forEach((group, i) => {
-    const traced = i ? null : TRACED[pre][shape];
-    let ring = traced ? traced.map(([x, y]) => [x * MM, bridge + y * MM]) : around(group.flatMap((v) => (v.kind === 'blade' ? [-20, 20].map((d) => [v.x + v.dir[0] * d * MM, v.y + v.dir[1] * d * MM]) : [[v.x, v.y]])), 13.5 * MM);
-    // 板から出る点は、いちばん近いつまみのほうへ寄せる
-    ring = finely(ring, 0.004).map(([x, y]) => {
-      const near = group.reduce((a, v) => (Math.hypot(v.x - x, v.y - y) < Math.hypot(a.x - x, a.y - y) ? v : a));
-      for (let t = 0; t < 1; t += 0.05) {
-        const [px, py] = [x + (near.x - x) * t, y + (near.y - y) * t];
-        if (covers.some((line) => underLine(line, px, py) && toEdge(line, px, py) > 2.5 * MM)) return [px, py];
-      }
-      return [near.x, near.y];
-    });
+    const drawn = !i && traced.control ? place(traced.control) : null;
+    if (routes.some((r) => group.every((v) => underLine(r, v.x, v.y)))) return; // もう穴の中にある
+    const fits = drawn && group.every((v) => underLine(drawn, v.x, v.y));
+    let ring = fits ? drawn : around(group.flatMap((v) => (v.kind === 'blade' ? [-20, 20].map((d) => [v.x + v.dir[0] * d * MM, v.y + v.dir[1] * d * MM]) : [[v.x, v.y]])), 13.5 * MM);
+    ring = clip(ring);
     main ||= ring;
     add('route', ring, CONTROL_DEEP * MM);
   });
@@ -268,15 +383,19 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
     let end = 1;
     for (let t = 0; t <= 1; t += 0.02) if (stop && underLine(stop, from[0] + dx * t, from[1] + dy * t)) { end = Math.min(1, t + 0.002 / long); break; }
     if (![0.35, 0.5, 0.65, 0.8].every((t) => covered(from[0] + dx * t * end, from[1] + dy * t * end) || spots.some((s) => underLine(s.ring, from[0] + dx * t * end, from[1] + dy * t * end)))) return;
-    add('route', roundRect(from[0] + dx * end / 2, from[1] + dy * end / 2, long * end, wide * MM, 0.0005, Math.atan2(dy, dx), 1), ROUTE_DEEP * MM);
+    const ring = roundRect(from[0] + dx * end / 2, from[1] + dy * end / 2, long * end, wide * MM, 0.0005, Math.atan2(dy, dx), 1);
+    dig(ring);
+    return centreOf(ring);
   };
+  let gate = null; // つまみの穴へ入る溝の中央
   if (!hollow) {
-    order.slice(1).forEach((s, i) => trench([order[i].x * 0.5, order[i].y], [s.x * 0.5, s.y], s.ring));
+    if (traced.straight !== false) order.slice(1).forEach((s, i) => trench([order[i].x * 0.5, order[i].y], [s.x * 0.5, s.y], s.ring));
     if (main && order.length) {
       const [mx, my] = centreOf(main);
       const last = order.reduce((a, s) => (Math.hypot(s.x - mx, s.y - my) < Math.hypot(a.x - mx, a.y - my) ? s : a));
-      trench([last.x, last.y], [mx, my], main);
+      if (!routes.some((r) => main.some(([x, y]) => underLine(r, x, y)))) gate = trench([last.x, last.y], [mx, my], main) || null;
     }
+    for (const ring of routes) add('route', ring, ROUTE_DEEP * MM);
   }
   // 裏の穴。ふたの形より少し内側に、ふたを受ける段を付けて掘る
   const roof = rear.length ? Math.min(...rear.map((v) => v.z)) - WALL * MM : 0;
@@ -301,8 +420,21 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
       return [near.x, near.y];
     }));
   }
+  // 裏から掘る形の、表に抜ける軸の穴
+  if (!hollow) for (const v of rear) add('route', roundRect(v.x, v.y, 10 * MM, 10 * MM, 5 * MM, 0, 3), (WALL + 2) * MM, { dark: 0.3 });
+  // ブリッジを留める所
+  if (seat) {
+    const hole = (x, y, r, deep = 24) => add('bridge', roundRect(x * MM, y, r * 2 * MM, r * 2 * MM, r * MM, 0, r > 3 ? 4 : 2), deep * MM, { dark: 0.3 });
+    if (seat.kind === 'trem') {
+      add('bridge', roundRect(0, seat.top - 29 * MM, 86 * MM, 19 * MM, 4 * MM), -back - 2 * MM, { dark: 0.12 }); // 裏まで抜ける
+      for (let i = 0; i < 6; i++) hole((i - 2.5) * 11.2, seat.top - 4.5 * MM, 1.6);
+    }
+    if (seat.kind === 'tele') for (let i = 0; i < 6; i++) hole((i - 2.5) * 10.8, bridge + (i % 2 ? -5 : 3) * MM - 6 * MM, 1.7);
+    if (seat.kind === 'vibrato') add('bridge', place(VIBRATO), 26 * MM);
+    for (const [x, y] of seat.posts || []) hole(x / MM, y, seat.wide || 5.5);
+  }
   // 表に付く差し込み口の穴
-  if (!hollow && jack?.way.z > 0.5 && !(main && underLine(main, jack.at.x, jack.at.y))) add('route', jack.ring || roundRect(jack.at.x, jack.at.y, 24 * MM, 24 * MM, 12 * MM), 34 * MM);
+  if (!hollow && jack?.way.z > 0.5 && !(main && underLine(main, jack.at.x, jack.at.y))) add('route', (jack.ring && traced.jack ? place(traced.jack) : jack.ring) || roundRect(jack.at.x, jack.at.y, 24 * MM, 24 * MM, 12 * MM), 34 * MM);
 
   // 中が空洞の形。表の板を外して見せる
   if (hollow) {
@@ -341,7 +473,6 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
       const z = surf(m.x, m.y) - (ROUTE_DEEP - 2.6) * MM;
       const side = Math.sign(centre[0] - m.x) || 1;
       const out = [m.x + side * m.w * 0.28, m.y - m.h * 0.3];
-      const gate = main ? (() => { const g = holes.filter((h) => h.group === 'route' && h.ring.length === 8).at(-1); return g ? centreOf(g.ring) : null; })() : null;
       const mids = order.slice(i + 1).map((s, k) => [s.x * 0.3 + (i - 1 + k) * 1.6 * MM, s.y + s.h * 0.1, z - k * 0.4 * MM]); // ほかのピックアップの下をくぐる
       const colors = humbucker ? [BRAID] : CLOTH;
       colors.forEach((hex, k) => {

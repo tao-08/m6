@@ -85,7 +85,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     const show = STEPS.slice(0, n + 1).flatMap((s) => s.adds);
     const closed = n >= stepIndex('cover');
     const knobs = n >= stepIndex('knob');
-    const cavity = [n < stepIndex('neck') && 'pocket', !closed && 'route', !closed && 'rear', id === 'wiring' && 'hollow'].filter(Boolean);
+    const cavity = [n < stepIndex('neck') && 'pocket', n < stepIndex('bridge') && 'bridge', !closed && 'route', !closed && 'rear', id === 'wiring' && 'hollow'].filter(Boolean);
     const bare = FaceParts.KNOB_NONE && value('Knob') === FaceParts.KNOB_NONE;
     return { show: show.filter((name) => !(closed && INNARDS.includes(name)) && !(knobs && !bare && name === 'shaft')), cavity };
   }
