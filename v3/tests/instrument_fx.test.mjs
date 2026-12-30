@@ -8,7 +8,7 @@ globalThis.FaceParts = require('../assets/face_parts.js');
 const stub = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => stub()), set: (t, k, v) => ((t[k] = v), true) });
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: stub }) };
 const { createGuitar, createBass } = await import('../assets/face_items.js');
-const { slice } = await import('../assets/instrument_making.js');
+const { slice } = await import('../assets/instrument_stage.js');
 const { stringsOf, buttonsOf } = await import('../assets/instrument_fx_tune.js');
 const { sounds } = await import('../assets/instrument_fx_bench.js');
 
