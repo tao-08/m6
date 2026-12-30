@@ -184,6 +184,21 @@ for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { 
 }
 count++;
 console.log('  ok   リアルモードの面の数を抑える');
+// バインディングの線と柄は、面が増える。どの種類も描けて、増え方を抑える
+{
+  const faces = (o) => createGuitar({ ...FaceParts.normalize({ gtShape: 2, gtBindBody: 1, gtBindHead: 1, ...o }), real: true }, 3).geometry.attributes;
+  const plain = faces({ gtBind: 2 }).position.count;
+  for (const type of [1, 2, 3, 4]) {
+    const { position } = faces({ gtBind: type * 10 + 2 });
+    assert.ok(position.count > plain && position.count < plain * 1.5, `種類 ${type}: 面の数（${plain} → ${position.count}）`);
+    assert.ok(position.array.every(Number.isFinite), `種類 ${type}: 位置が数でない`);
+  }
+  assert.equal(FaceParts.normalize({ gtBind: 20 }).gtBind, 0, '色の無い番号が残る');
+  const toon = (v) => createGuitar(FaceParts.normalize({ gtShape: 2, gtBind: v }), 2).geometry.attributes.position.count;
+  assert.equal(toon(22), toon(2), 'コレクションの面が増える');
+}
+count++;
+console.log('  ok   バインディングは種類ごとに描ける');
 // 写真で測った形は、リアルモードだけネックが実物の長さになる
 for (const gtShape of [0, 1]) for (const gtGuard of [1, 2]) {
   const p = FaceParts.normalize({ gtShape, gtGuard });
