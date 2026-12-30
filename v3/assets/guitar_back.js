@@ -70,7 +70,7 @@ export function backDetails(b, { skin, pre, shapeIndex, poly, body, rim, front, 
     const plain = new THREE.Color(color);
     const paint = (x, y) => (tint ? tint(x, y) : plain.clone()).multiplyScalar(1 - 0.15 * carve(x, y)); // 削った面は少し暗く見える
     const crease = (x, y) => contour && belly(x, y) > 0 && belly(x, y) < 0.16; // 削りの折れ目は細かくして、ぎざぎざを出さない
-    const size = detail > 1 ? (body.gentleEdge ? 0.0056 : 0.004) : 0.012;
+    const size = detail > 1 ? (body.gentleEdge ? 0.0066 : bay ? 0.0043 : 0.0047) : 0.012;
     // バネの穴のある形は、部品の面が多い。色と高さがまっすぐ変わる辺は粗いままにして、その分を減らす
     const bent = ([ax, ay], [bx, by]) => {
       const n = Math.ceil(Math.hypot(ax - bx, ay - by) / size);
