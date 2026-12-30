@@ -41,8 +41,9 @@ const ARM_BENDS = [7, 9]; // その間の角の丸み（mm）
 /** 角の丸い棒のアーム。真っすぐな所は1区切りで描き、面を増やさない。tip は先にかぶせる、中ほどの太い持ち手の色 */
 export function drawBentArm(b, points, metal, tip, detail) {
   const fine = detail > 1;
+  const tone = FaceParts.mix(metal, '#000000', 0.18); // 丸い棒は照明の帯を拾って白く見えるので、板の金具より暗い色にする
   const [r, sides] = [0.0029, fine ? 10 : 6];
-  const pipe = (curve, steps) => b.add(new THREE.TubeGeometry(curve, steps, r, sides, false), metal, { finish: 'metal' });
+  const pipe = (curve, steps) => b.add(new THREE.TubeGeometry(curve, steps, r, sides, false), tone, { finish: 'metal' });
   const toward = (a, c, far) => a.clone().add(c.clone().sub(a).normalize().multiplyScalar(far));
   let from = points[0];
   ARM_BENDS.forEach((bend, i) => {
@@ -54,7 +55,7 @@ export function drawBentArm(b, points, metal, tip, detail) {
   });
   const end = points[points.length - 1];
   pipe(new THREE.LineCurve3(from, end), 1);
-  if (!tip) { b.add(sphere(end, r, r, r, 10, 6), metal); return; }
+  if (!tip) { b.add(sphere(end, r, r, r, 10, 6), tone, { finish: 'metal' }); return; }
   const grip = [[0, 0], [0.0036, 0], [0.0048, 0.011], [0.0048, 0.018], [0.0038, 0.03], [0.0025, 0.0333], [0, 0.0342]].map((q) => new THREE.Vector2(...q));
   const way = end.clone().sub(points[points.length - 2]).normalize();
   b.add(new THREE.LatheGeometry(grip, fine ? 12 : 6).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), way)).translate(...toward(end, points[points.length - 2], 0.031)), tip);

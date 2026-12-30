@@ -48,6 +48,7 @@ export const GRAIN_NAMES = ['なし', '虎杢', 'ナチュラル', '板目', '�
 export const GRAIN_ORDER = [0, 2, 3, 1, 13, 11, 10, 4, 5, 6, 7, 8, 9, 12]; // 裏とネックにも出るものを先に並べる
 export const AGE_NAMES = ['なし', 'ウェザーチェック', 'エイジド・ライト', 'エイジド・ヘビー', 'エイジド・スーパーヘビー', 'ラメ'];
 export const AGE_ORDER = [0, 5, 1, 2, 3, 4];
+export const NECK_FINISH_NAMES = ['標準', 'グロス', 'サテン', 'オイル'];
 export const GRAIN_DEPTH_NAMES = ['薄め', '標準', '濃いめ'];
 /*
  * ネックとヘッドの選択肢（{ list 見本, names, order }）。neck = 今のネックの色
