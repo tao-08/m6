@@ -66,6 +66,11 @@ export function pickupScrewSpots(kind, x, y, [w] = PICKUP_SIZES[kind]) {
  * 数だけの位置は元は何も無い所で、その中心の高さ（絵の単位）
  */
 export const BASS_SLOTS = { 0: [[0, 1], 150], 1: [[0], [1]], 2: [34, [0]], 6: [[0], [1]], 7: [[0, 1], [2]] };
+/**
+ * 胴の面からカバーの上までの高さ（mm）。書いていない種類は 11（写真のジャズベース・リッケンバッカーで約11mm）。
+ * 数字のキーは形ごとの値: TRBX（6・11）は写真で約12mm
+ */
+export const BASS_PICKUP_HIGH = { 6: 12, 11: 12 };
 const BASS_PICKUP_TYPES = [null, null, 'split', 'jazz', 'mm', 'soap', 'framed'];
 const BASS_PICKUP_SIZES = { split: [0.09, 0.054], jazz: [0.091, 0.02], mm: [0.078, 0.036], soap: [0.1, 0.033], framed: [0.086, 0.018] }; // [幅, 高さ]
 /** 選び直した位置。[{ rects: 外す pickups の番号, kind: 置く種類（なしは undefined）, x, y }]。形のままの位置は含めない */
@@ -84,7 +89,7 @@ export function bassPlaces(p, c) {
   });
 }
 /** ベースのピックアップ1つ。色の番号は gtPuColor と同じ。w・h は形のままの大きさに合わせるとき */
-export function drawBassPickup(b, p, { kind, x, y, pair, w = BASS_PICKUP_SIZES[kind][0], h = BASS_PICKUP_SIZES[kind][1] }, { front, metal, detail, xs, moats }) { // xs = 5弦のときの、弦の横の位置
+export function drawBassPickup(b, p, { kind, x, y, pair, w = BASS_PICKUP_SIZES[kind][0], h = BASS_PICKUP_SIZES[kind][1] }, { front, metal, detail, xs, overGuard, moats }) { // xs = 5弦のときの、弦の横の位置
   const black = '#18171b';
   const hex = [black, metal, black, black, '#f4f2ee', '#e6dec3'][p.baPuColor];
   const pole = p.baPuColor === 0 || p.baPuColor === 2 ? metal : DARK;
@@ -98,9 +103,13 @@ export function drawBassPickup(b, p, { kind, x, y, pair, w = BASS_PICKUP_SIZES[k
     b.add(roundPlate(pw, ph, r, 0.01, px, py, front + 0.008), hex);
   };
   const dot = (px, py, r = 0.0024) => { poleHole(b, px, py, front + 0.0183, r + 0.0004, round); b.add(circle(r, px, py, front + 0.0185, round), pole); };
-  const screw = (px, py, turn) => { if (p.screws && detail > 1) slotScrew(b, px, py, front + 0.0188, 0.0022, fastener(b, metal), turn, 10); };
+  const screw = (px, py, turn, z = 0.0188) => { if (p.screws && detail > 1) slotScrew(b, px, py, front + z, 0.0022, fastener(b, metal), turn, 10); };
   /** ネジで留める丸い耳 */
-  const ear = (px, py, turn) => { moats?.push({ x: px, y: py, w: 0.0104, h: 0.0104, r: 0.0051, gap: 0.0007 }); b.add(circle(0.0052, px, py, front + 0.018, 12), hex); screw(px, py, turn); };
+  const ear = (px, py, turn) => {
+    const z = !p.real ? 0.018 : overGuard(px, py) ? 0.0126 : 0.004; // 耳はカバーの上ではなく、板か胴のすぐ上
+    earTab(b, 0.0052, px, py, front, front + z, hex);
+    screw(px, py, turn, z + 0.0008);
+  };
   if (kind === 'split') { // 左右にずれた2つ。低い弦の側がネック寄り。磁石は弦ごとに2つ
     if (xs) { // 5弦は、低い弦の側が3本分で高い弦の側が2本分
       for (const [list, s] of [[xs.slice(0, 3), -1], [xs.slice(3), 1]]) {
@@ -271,7 +280,12 @@ export function moat(b, { x, y, w, h, r, gap = 0, turn = 0, fill, inset = 0.0006
   b.add(g, DEEP, { finish: 'matte' });
 }
 /** 立ち上がった壁と、縁を落とした天面だけの板。底の面は作らない。z0 = 下の端、z1 = 天面。top = false なら壁だけ */
-function lid(b, w, h, r, x, y, z0, z1, hex, { bevel = 0.0004, top = true, fine = 6 } = {}) {
+/** ベースのピックアップを留める丸い耳。寄って見るとき（b.near）は、胴から立ち上がる側面も付ける。z = 上の面 */
+export function earTab(b, r, x, y, front, z, hex, seg = 12) {
+  b.add(circle(r, x, y, z, seg), hex);
+  if (b.near) b.add(new THREE.CylinderGeometry(r, r, z - front, seg + 4, 1, true).rotateX(PI / 2).translate(x, y, (z + front) / 2), hex, { finish: 'plastic' });
+}
+export function lid(b, w, h, r, x, y, z0, z1, hex, { bevel = 0.0004, top = true, fine = 6 } = {}) {
   const position = [];
   const normal = [];
   const push = (list) => { for (const [q, n] of list) { position.push(x + q[0], y + q[1], q[2]); normal.push(...n); } };

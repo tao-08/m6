@@ -22,7 +22,7 @@ export function chosenNeckColor(p, pre) {
  * ネックとヘッドの裏を通る、2本の濃い木の筋（貼り合わせのネック）。ネックは roundNeck の断面に沿わせる
  * from = 下の端の高さ、rear = ヘッドの裏の高さ、at = 中央からの幅、square = 断面の角ばり、outline = ヘッドの輪郭、finish = 質感
  */
-export function neckLines(b, { wide, high, rear, top, from, square, outline: head, at, finish }) {
+export function neckLines(b, { wide, high, deep, rear, top, from, square, outline: head, at, finish }) {
   const half = 0.0026;
   const sides = 12;
   const surface = (x, y) => { // roundNeck の裏の面。同じ分け方の折れ線
@@ -31,9 +31,9 @@ export function neckLines(b, { wide, high, rear, top, from, square, outline: hea
     const point = (i) => { const a = (i / sides) * PI; return [Math.cos(a) ** lerp(0.8, 0.02, q), i ? Math.sin(a) ** lerp(0.6, 0.02, q) : 0]; };
     for (let i = 1; i <= sides / 2; i++) {
       const [[c0, d0], [c1, d1]] = [point(i - 1), i === sides / 2 ? [0, 1] : point(i)];
-      if (c >= c1) return high - HEAD_BACK * lerp(d1, d0, (c - c1) / (c0 - c1 || 1));
+      if (c >= c1) return high - deep(y) * lerp(d1, d0, (c - c1) / (c0 - c1 || 1));
     }
-    return high - HEAD_BACK;
+    return high - deep(y);
   };
   const list = [];
   const strip = (grid) => { // 裏向きの面
@@ -113,7 +113,48 @@ export function realNeck(pre, shapeIndex, body) {
  * ----- 弦の高さと太さ（寄って見るとき = 楽器シミュレーターとギャラリーの大きい表示） -----
  * 高さは胴の面（front）から測る。弦はナットから駒までまっすぐ張り、ナットと最後のフレットの所の高さから駒の高さを決める
  */
-export const FRET_TOP = 0.0175; // フレットの頭
+export const FRET_TOP = 0.0167; // フレットの頭。指板の面（0.015）から約1.6mm
+/**
+ * 指板の胴の側の端の輪郭。[x, y, 外向きの x, y] を、左の辺から端をまわって右の辺へ並べる
+ * half = 端の幅の半分、sag = 真ん中が胴の側へ張り出す量、corner = 角の丸みの半径
+ */
+export function boardEnd({ half, foot, sag, corner, fine }) {
+  const at = (x) => foot - sag * Math.max(0, 1 - (x / half) ** 2);
+  const inner = half - corner;
+  const base = at(inner);
+  const turn = Array.from({ length: fine + 1 }, (_, i) => { const a = PI / 2 * i / fine; return [Math.cos(a), Math.sin(a)]; });
+  const edge = sag ? Array.from({ length: 7 }, (_, i) => inner * (i / 4 - 0.75)).map((x) => { const l = Math.hypot(1, 2 * sag * x / half ** 2); return [x, at(x), 2 * sag * x / half ** 2 / l, -1 / l]; }) : [];
+  return [
+    ...turn.map(([c, s]) => [-inner - corner * c, base + corner * (1 - s), -c, -s]),
+    ...edge,
+    ...turn.reverse().map(([c, s]) => [inner + corner * c, base + corner * (1 - s), c, -s]),
+  ];
+}
+/**
+ * 指板。上の縁を roll の半径で丸める。end = boardEnd の輪郭、[half, top] = ナットの側の幅の半分と高さ、z0〜z1 = 厚み
+ * [縁（側面から inset だけ内側まで）, その内側の上の面] を返す。inset は縁の飾りの幅
+ */
+export function boardPlate({ end, half, top, z0, z1, roll, inset = roll, fine }) {
+  const line = [[-half, top, -1, 0], ...end, [half, top, 1, 0]];
+  const rings = [[0, z0, 0], ...Array.from({ length: fine + 1 }, (_, i) => { const a = PI / 2 * i / fine; return [roll * (1 - Math.cos(a)), z1 - roll * (1 - Math.sin(a)), a]; })];
+  if (inset > roll) rings.push([inset, z1, PI / 2]);
+  const at = ([x, y, nx, ny], [d, z]) => [x - nx * d, y - ny * d, z];
+  const [position, normal] = [[], []];
+  rings.slice(1).forEach((up, k) => {
+    const low = rings[k];
+    line.slice(1).forEach((q, i) => {
+      const p = line[i];
+      for (const [v, r] of [[p, low], [q, low], [q, up], [p, low], [q, up], [p, up]]) {
+        position.push(...at(v, r));
+        normal.push(v[2] * Math.cos(r[2]), v[3] * Math.cos(r[2]), Math.sin(r[2]));
+      }
+    });
+  });
+  const rim = new THREE.BufferGeometry();
+  rim.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  rim.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+  return [rim, new THREE.ShapeGeometry(new THREE.Shape(line.map((v) => new THREE.Vector2(...at(v, [inset, 0]))))).translate(0, 0, z1)];
+}
 /** フレット。断面は丸い山で、両端は上ほど内側へ斜めに削ってある。原点は指板の面 */
 export function fretWire(wide, detail) {
   const STEPS = detail > 2 ? 6 : 2;
@@ -141,9 +182,15 @@ export function fretWire(wide, detail) {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
   return g;
 }
-export const NUT_GAP = 0.0008; // ナットの所の、フレットと弦のすき間
-export const FRET_GAP = 0.002; // 最後のフレットの所の、フレットと弦のすき間
-export const BASS_FRET_GAP = 0.0028;
+/*
+ * 弦高（mm）。12フレットの頭から弦の下の面まで。[一番太い弦, 一番細い弦, ナットの所の太い弦, 細い弦]
+ * 楽器店や調整の案内が弾きやすいとすすめる範囲の中ほど: エレキ 1.5〜2.0・1.2〜1.6、ベース 2.0〜2.5・1.5〜2.0、アコギ 2.3〜2.5・1.6〜2.0。ナットの所は推測
+ */
+export const ACTIONS = { electric: [1.8, 1.4, 0.6, 0.4], bass: [2.3, 1.8, 0.6, 0.5], acoustic: [2.4, 1.9, 0.6, 0.4] };
+/** 寄って見るとき、ネック・ヘッド・弦を胴へ沈める量。フェンダーとミュージックマンは、指板の面が胴から BOARD_RISE になるまで沈める（厚み 25.4mm のネックを、深さ 15.9mm の溝へ入れた高さ） */
+export const NECK_SINK = 0.002;
+export const BOARD_RISE = 9.5; // mm
+export const DEEP_POCKET = { gt: [0, 1, 3, 14, 15], ba: [0, 1, 2, 8, 9, 10] };
 export const SADDLE_TOP = 0.023; // ブリッジの駒の上（下の detailedBridge の高さ）
 export const SADDLE_MIN = 0.019; // これより下げると駒が胴に埋まる
 /** 弦の太さ。一番太い弦を1として、細いほうへ */
