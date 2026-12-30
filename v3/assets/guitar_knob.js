@@ -28,6 +28,25 @@ const KNURLS = {
   domeBass: { r: 8.4, tall: 15, band: [0.03, 0.72], dome: 2.6, cells: [48, 6] }, // 面の数の残りが少ない TRBX 用
   domeLight: { r: 9, tall: 16, band: [0.03, 0.72], dome: 2.8, cells: [36, 5], sides: 18 }, // 同じく、パシフィカ用
 };
+/** ひし形の刻みの帯。軸は y、半径 r、下の端 low から上の端 high まで。deep = 谷の深さ */
+export function diamondBand(r, deep, low, high, around, rows) {
+  // 山と谷を互い違いに並べると、ひし形の刻みになる
+  const at = (i, j) => {
+    const a = i / around * PI * 2;
+    const out = r + (j === 0 || j === rows ? -deep : (i + j) % 2 ? 0.12 * MM : -deep);
+    return [Math.sin(a) * out, low + (high - low) * j / rows, Math.cos(a) * out];
+  };
+  const list = [];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < around; i++) {
+    const [p, q, s, t] = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
+    if ((i + j) % 2) list.push(...p, ...q, ...t, ...q, ...s, ...t); // 対角線は谷どうしを結ぶ
+    else list.push(...p, ...q, ...s, ...p, ...s, ...t);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
+  g.computeVertexNormals();
+  return g;
+}
 export function knurledKnob(b, { kind, x, y, z, color, detail }) {
   const fine = detail > 2;
   const { r: wide, tall: height, band, dome, cells: [around, rows], sides = around > 60 ? 48 : 24, shell } = KNURLS[kind];
@@ -49,21 +68,7 @@ export function knurledKnob(b, { kind, x, y, z, color, detail }) {
     b.add(new THREE.LatheGeometry([[R, tall - 0.7 * MM], [R * 0.96, tall + 0.1 * MM], [R * 0.7, tall + 0.65 * MM], [R * 0.35, tall + 0.9 * MM], [0, tall + 0.98 * MM]].map(([w, h]) => new THREE.Vector2(w, h)), fine ? 32 : 14).rotateX(PI / 2).translate(x, y, z), '#8f9a86', { finish: 'guard:abalone' });
   }
   if (!fine) { lathe([[r - deep, low + deep], [r - deep, high - deep]]); return; } // 小さく見せるときは刻みを省く
-  // 山と谷を互い違いに並べると、ひし形の刻みになる
-  const at = (i, j) => {
-    const a = i / around * PI * 2;
-    const out = r + (j === 0 || j === rows ? -deep : (i + j) % 2 ? 0.12 * MM : -deep);
-    return [Math.sin(a) * out, low + (high - low) * j / rows, Math.cos(a) * out];
-  };
-  const list = [];
-  for (let j = 0; j < rows; j++) for (let i = 0; i < around; i++) {
-    const [p, q, s, t] = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
-    if ((i + j) % 2) list.push(...p, ...q, ...t, ...q, ...s, ...t); // 対角線は谷どうしを結ぶ
-    else list.push(...p, ...q, ...s, ...p, ...s, ...t);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
-  g.computeVertexNormals();
+  const g = diamondBand(r, deep, low, high, around, rows);
   add(g, darker(color, 0.06));
   const screw = (geo, out, hex) => add(geo.translate(0, (kind === 'round' ? low + 0.6 * MM : tall * 0.36), r + out * MM).rotateY(0.6), hex);
   if (dome > 1) { // 六角の穴の黒いネジ
