@@ -216,8 +216,12 @@ export function fretWire(wide, detail) {
 export const ACTIONS = { electric: [1.8, 1.4, 0.6, 0.4], bass: [2.3, 1.8, 0.6, 0.5], acoustic: [2.4, 1.9, 0.6, 0.4] };
 /** 寄って見るとき、ネック・ヘッド・弦を胴へ沈める量。フェンダーとミュージックマンは、指板の面が胴から BOARD_RISE になるまで沈める（厚み 25.4mm のネックを、深さ 15.9mm の溝へ入れた高さ） */
 export const NECK_SINK = 0.002;
-export const BOARD_RISE = 9.5; // mm
-export const DEEP_POCKET = { gt: [0, 1, 3, 14, 15], ba: [0, 1, 2, 8, 9, 10] };
+const BOARD_RISE = 9.5; // mm
+const DEEP_POCKET = { gt: [0, 1, 3, 14, 15], ba: [0, 1, 2, 8, 9, 10] };
+/** 指板の裏が胴の表と同じ高さの形（SG・フライングV・エクスプローラー）。V の図面2枚の横の姿で確認し、胴の表が平らなほか2つにも使う。厚みは 1/4 インチ */
+const FLUSH_BOARD = [6, 7, 8];
+/** 指板の面が胴から出る高さ（mm）。決めていない形は null */
+export const boardRise = (pre, shape) => (DEEP_POCKET[pre].includes(shape) ? BOARD_RISE : pre === 'gt' && FLUSH_BOARD.includes(shape) ? 6.35 : null);
 export const SADDLE_TOP = 0.023; // ブリッジの駒の上（下の detailedBridge の高さ）
 export const SADDLE_MIN = 0.019; // これより下げると駒が胴に埋まる
 /** 弦の太さ。一番太い弦を1として、細いほうへ */
