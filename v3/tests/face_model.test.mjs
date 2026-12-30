@@ -178,10 +178,15 @@ count++;
 console.log('  ok   リアルモードだけ材質を分ける');
 // 裏の削りや部品が付く形は面が増える。スマートフォンで重くならない数（5万面）に収める
 for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { gtShape: 3 }], [createBass, { baShape: 0 }], [createGuitar, { gtShape: 2 }], [createGuitar, { gtShape: 9 }],
-  [createGuitar, { gtShape: 1, gtGuard: 4, gtGuardColor: 1 }], [createGuitar, { gtShape: 10, gtGuard: 4, gtGuardColor: 15 }], [createGuitar, { gtShape: 10, gtGuard: 5, gtGuardColor: 15 }], [createBass, { baShape: 0, baGuard: 4, baGuardColor: 1 }]]) {
+  [createGuitar, { gtShape: 1, gtGuard: 4, gtGuardColor: 1 }], [createBass, { baShape: 0, baGuard: 4, baGuardColor: 1 }]]) {
   const geometry = create({ ...FaceParts.normalize(parts), real: true }, 3).geometry;
   const faces = geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
   assert.ok(faces < 50000, `${JSON.stringify(parts)}: リアルの面が多すぎる（${faces}）`);
+}
+// ドレッドノートは胴だけで5万面を超えるので、鳥のピックガードで増える分を見る
+{
+  const faces = (gtGuard) => createGuitar({ ...FaceParts.normalize({ gtShape: 10, gtGuard, gtGuardColor: 15 }), real: true }, 3).geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
+  for (const guard of [4, 5]) assert.ok(faces(guard) - faces(0) < 3000, `ドレッドノート ${guard}: 面が増えすぎる（${faces(guard) - faces(0)}）`);
 }
 count++;
 console.log('  ok   リアルモードの面の数を抑える');

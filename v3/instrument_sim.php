@@ -21,7 +21,7 @@ $canExhibit = instrument_exhibit_ready(db());
 $stickers = instrument_sticker_list(db(), (int)current_user()['user_id'], is_admin()); // null = 表がまだ無いので、画像を追加させない
 
 $imports = [];
-foreach (['instrument_build', 'face_shapes', 'face_items', 'face_guard_art', 'face_instrument_meta', 'instrument_real', 'instrument_surface', 'instrument_stickers', 'toon/vendor/three.core', 'toon/vendor/three.module'] as $f) {
+foreach (['instrument_build', 'face_shapes', 'face_items', 'face_guard_art', 'instrument_hardware', 'face_instrument_meta', 'instrument_real', 'instrument_surface', 'instrument_stickers', 'toon/vendor/three.core', 'toon/vendor/three.module'] as $f) {
     $imports["./assets/$f.js"] = './' . htmlspecialchars_decode(asset_url("assets/$f.js"), ENT_QUOTES);
 }
 
