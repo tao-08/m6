@@ -8,7 +8,7 @@ globalThis.FaceParts = require('../assets/face_parts.js');
 const stub = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => stub()), set: (t, k, v) => ((t[k] = v), true) });
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: stub }) };
 const { soundOf, toneOf, withTone, BODY_WOOD_NAMES, GAUGE_NAMES, stringTypeNames } = await import('../assets/instrument_sound.js');
-const { pitch, beamModes, prepare, partialsOf, swing, pluck, fretsUnder } = await import('../assets/instrument_voice.js');
+const { pitch, beamModes, prepare, partialsOf, swing, pluck, fretsUnder, pickOf, PICK_KINDS } = await import('../assets/instrument_voice.js');
 
 const RATE = 44100;
 const make = (pre, shape, more = {}) => FaceParts.normalize({ ...Object.fromEntries(Object.entries(FaceParts.SHAPE_DEFAULTS[pre][shape] || {}).map(([k, v]) => [pre + k, v])), [`${pre}Shape`]: shape, ...more });
@@ -73,7 +73,7 @@ assert.ok(under.length === strat.frets - 3 && under.every(({ room }) => room > 0
 const at = 0.12, L = calm.L, s = calm.string, g = calm.gone;
 let bend = 0;
 for (let m = 0; m < calm.list.length; m++) if (!calm.list[m].side) bend += calm.line[(g - 8) * calm.list.length + m] * Math.sin(calm.list[m].k * at);
-near(-bend, 1.7 * 0.5 * at * (L - at) / (s.tension * L), 0.35, '弾く直前の弦の位置');
+near(-bend, pickOf({}, 'gt').push(1) * 0.5 * at * (L - at) / (s.tension * L), 0.35, '弾く直前の弦の位置');
 const energy = (i) => { let sum = 0; for (let m = 0; m < hard.list.length; m++) { const w = 2 * Math.PI * hard.list[m].f, x = hard.line[i * hard.list.length + m], y = hard.line[(i - 1) * hard.list.length + m]; sum += ((x - y) * RATE) ** 2 + (w * (x + y) / 2) ** 2; } return sum; };
 assert.ok(energy(hard.steps - 1) < energy(hard.gone + 2) * 1.02, 'フレットに当たって揺れが増えた');
 console.log('  ok   音: ピックが弦を外し、強く弾いたときだけフレットに当たる');
@@ -88,6 +88,18 @@ assert.ok(high(note(strat, { picks: [2] })) > 2 * high(note(strat, { picks: [0] 
 const treble = (w) => { let sum = 0; for (let i = 2; i < 11025; i++) sum += (w[i] - 2 * w[i - 1] + w[i - 2]) ** 2; return Math.sqrt(sum / 11025) / loud(w, 0, 11025); };
 assert.ok(treble(note(strat, { tone: 0 })) < 0.5 * treble(note(strat, {})), 'トーンが効かない');
 console.log('  ok   音: 強さ・弾く位置・ピックアップ・トーンで変わる');
+
+/* ピック: 薄いほど小さく明るく、厚いほど大きく丸い。硬い素材ほど強く弾ける */
+const [thin, thick] = [0.46, 1.5].map((mm) => note(strat, { tool: { kind: 'celluloid', mm } }));
+assert.ok(loud(thick) > 1.3 * loud(thin), '厚さで大きさが変わらない');
+assert.ok(treble(thin) > 1.1 * treble(thick), '薄いピックが明るくない');
+assert.ok(pickOf({ kind: 'ultem' }, 'gt').push(1) > pickOf({ kind: 'nylon' }, 'gt').push(1), '素材で変わらない');
+for (const pre of ['gt', 'ba']) for (const kind of ['finger', ...Object.keys(PICK_KINDS)]) for (const mm of [0.4, 2]) for (const force of [0.4, 2]) {
+  const w = swing(pre === 'gt' ? strat : bass, { string: 0, force, tool: { kind, mm } });
+  assert.ok(w.gone > 0 && w.line.every(Number.isFinite), `${pre} ${kind} ${mm}: 弦から外れない`);
+}
+assert.ok(treble(note(bass, { tool: { kind: 'celluloid' } })) > 1.5 * treble(note(bass)), 'ベースのピック弾きが明るくない');
+console.log('  ok   音: ピックの厚さ・素材と、指で変わる');
 
 /* 弦と木: 弦は伸びが変わる。木は実物と同じく、ソリッドではわずかしか変わらない */
 const fade = (w) => db(loud(w, 88200, 110250), loud(w, 4410, 26460));

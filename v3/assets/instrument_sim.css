@@ -187,6 +187,7 @@
 .isim-chords { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .isim-picks { position: static; margin: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; box-shadow: none; }
 .isim-picks .tab { min-height: 44px; align-items: center; padding-inline: 12px; font-size: var(--fs-xs); }
+.isim-dials [hidden] { display: none; }
 .isim-dials { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
 .isim-names { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
 .isim .isim-variant.is-standard[aria-pressed="true"] { background: var(--accent); }

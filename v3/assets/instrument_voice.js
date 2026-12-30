@@ -219,8 +219,24 @@ export function partialsOf(sound, string, fret, rate = 44100) {
  * push = 弦がピック・指から外れる力（N）、angle = そのうち板と垂直な向きの割合、speed = 手の速さ（m/s）、
  * hold = ピック・指の硬さ（N/m）、tip = 外れるまでに滑る長さ（m）、soft = 弦に当たる幅（m）。どれも推定
  */
-const PICK = { push: 1.7, angle: 0.5, speed: 0.6, hold: 3000, tip: 0.0001, soft: 0.0025 };
+const PICK = { push: { gt: 2.16, ba: 5 }, angle: 0.5, speed: 0.6, tip: 0.0001, soft: 0.0025 };
+// ピックの素材の硬さ（Pa）。ウルテムは製造元の公表値。ナイロンは水分を含んだときの、セルロイドは似た樹脂からの推定
+export const PICK_KINDS = { nylon: 1.6e9, celluloid: 2.2e9, ultem: 3.5e9 };
+export const PICK_MM = 0.73; // 標準の厚さ
+// 指から出ている長さ・幅（m）と、弦が滑り落ちるまでに先がしなる量（m）。どれも推定
+const BLADE = { long: 0.008, wide: 0.012, slip: 0.0016 };
+/**
+ * ピックを、指で根元を挟んだ板ばねとみなす。硬さは厚さの3乗と素材で決まる。
+ * 薄いとしなって先が逃げるので、弦を強く引けない。厚いと角が丸く、弦が外れるまでに長く滑るので、高い音が減る
+ */
+export function pickOf({ kind = 'celluloid', mm = PICK_MM }, pre) {
+  const hold = PICK_KINDS[kind] * BLADE.wide * (mm / 1000) ** 3 / (4 * BLADE.long ** 3);
+  const push = PICK.push[pre], most = hold * BLADE.slip;
+  return { ...PICK, springy: true, hold, push: (force) => 1 / (1 / (push * force) + 1 / most), tip: PICK.tip * mm / PICK_MM };
+}
 const FINGER = { push: 7, angle: 0.4, speed: 0.8, hold: 2500, tip: 0.00015, soft: 0.009 };
+/** 弾く物。tool = { kind: 'finger' か PICK_KINDS の名前, mm: 厚さ }。無ければ、ベースは指、ほかは標準のピック */
+const handOf = (sound, tool) => ((tool?.kind ?? (sound.bass ? 'finger' : '')) === 'finger' ? { ...FINGER, push: (force) => (sound.bass ? FINGER.push : FINGER.push * 0.3) * force } : pickOf(tool || {}, sound.pre));
 const FRET = { hard: 4e5, longest: 0.3 }; // 弦がフレットを押したときの硬さ（N/m）と、当たるかどうかを調べる最長の時間（秒）
 // 弦高（m）。nut = 1フレットの上のすき間、mid = 12フレットの上のすき間 [低い弦, 高い弦]、bow = ネックの反り。一般的な調整の値
 const ACTION = { gt: { nut: 0.0004, mid: [0.002, 0.0016], bow: 0.0002 }, ba: { nut: 0.0005, mid: [0.0026, 0.002], bow: 0.0003 }, ac: { nut: 0.0005, mid: [0.0025, 0.002], bow: 0.0002 } };
@@ -248,9 +264,9 @@ export function fretsUnder(sound, string, fret) {
  *  フレット: 弦がすき間より下がったら押し返す。強く弾くほど当たり、音がびびる
  * 返すもの: line = 1コマごとの全倍音の位置、steps = コマの数、hits = フレットに当たったコマの数、a・b = 続きを解くための係数
  */
-export function swing(sound, { string, fret = 0, force = 1, at }, rate = 44100) {
+export function swing(sound, { string, fret = 0, force = 1, at, tool }, rate = 44100) {
   const { list, L, string: s } = partialsOf(sound, string, fret, rate);
-  const hand = sound.bass ? FINGER : PICK, count = list.length, dt = 1 / rate;
+  const hand = handOf(sound, tool), count = list.length, dt = 1 / rate;
   const spot = Math.min(at ?? (sound.bass ? 0.15 : sound.acoustic ? 0.14 : 0.12), L * 0.45);
   const a = new Float64Array(count), b = new Float64Array(count), give = new Float64Array(count), pick = new Float64Array(count), feel = new Float64Array(count);
   list.forEach((q, m) => {
@@ -264,10 +280,12 @@ export function swing(sound, { string, fret = 0, force = 1, at }, rate = 44100) 
   const reach = (p, q) => { let sum = 0; for (let m = 0; m < count; m++) sum += p[m] * q[m] * give[m]; return sum; }; // q を 1N で押したとき、次のコマで p が動く長さ
   const own = reach(feel, feel), cross = rows.map((p) => rows.map((q) => reach(p, q)));
   const side = list.map((q) => (q.side ? SIDE.level : 1));
-  const limit = hand.push * hand.angle * force, speed = hand.speed * hand.angle * (0.5 + 0.5 * force);
+  const limit = hand.push(force) * hand.angle, speed = hand.speed * hand.angle * (0.5 + 0.5 * force);
   const longest = Math.ceil(FRET.longest * rate), calm = Math.ceil(3 * rate / list[0].f); // 3回揺れる間当たらなければ、もう当たらない
   let line = new Float64Array(count * 4096), now = new Float64Array(count), back = new Float64Array(count), next = new Float64Array(count);
   const press = new Float64Array(under.length), low = new Float64Array(under.length);
+  // 外れ始めると、しなっていたピックが戻り、その分だけ早く外れる。指の肉は戻るのが遅いので数えない。0.15 は、ピックの重さで戻り切れない分
+  const snap = hand.springy ? Math.max(0.15, 1 - limit / (hand.hold * hand.tip)) : 1;
   let slipAt = -1, slipFrom = 0, gone = -1, last = 0, hits = 0, i = 0;
   for (; i < longest; i++) {
     for (let m = 0; m < count; m++) next[m] = a[m] * now[m] - b[m] * back[m];
@@ -280,7 +298,7 @@ export function swing(sound, { string, fret = 0, force = 1, at }, rate = 44100) 
         if (F >= limit) { F = limit; slipAt = i; slipFrom = u + own * F; }
       } else {
         const slid = slipFrom - (u + own * limit) + speed * (i - slipAt) * dt;
-        F = limit * Math.min(1, 1 - slid / hand.tip);
+        F = limit * Math.min(1, 1 - slid / (hand.tip * snap));
         if (F <= 0) { F = 0; gone = last = i; }
       }
       for (let m = 0; m < count; m++) next[m] -= give[m] * pick[m] * side[m] * F;
@@ -362,12 +380,12 @@ const CABLE = 500e-12, AMP = 1e6; // ケーブル（約5m）の容量と、ア�
 const LEVELS = { gt: 0.2, ba: 0.09, ac: 0.009 }; // 楽器の種類ごとの、聞きやすい大きさへの倍率
 /**
  * 1音の波形（Float32Array）
- * note = { string: 低い弦からの番号, fret, force: 弾く強さ 0.4〜2（1 がふつう）, at: 弾く位置（駒から m）, picks: 使うピックアップの番号, tone: トーンのつまみ 0〜1, seconds }
+ * note = { string: 低い弦からの番号, fret, force: 弾く強さ 0.4〜2（1 がふつう）, at: 弾く位置（駒から m）, tool: 弾く物（handOf）, picks: 使うピックアップの番号, tone: トーンのつまみ 0〜1, seconds }
  */
-export function pluck(sound, { string, fret = 0, force = 1, at, picks, tone = 1, seconds = 5 }, rate = 44100) {
+export function pluck(sound, { string, fret = 0, force = 1, at, tool, picks, tone = 1, seconds = 5 }, rate = 44100) {
   const size = Math.ceil(seconds * rate);
   const out = new Float32Array(size);
-  const move = swing(sound, { string, fret, force, at }, rate), s = move.string;
+  const move = swing(sound, { string, fret, force, at, tool }, rate), s = move.string;
   let wave;
   if (sound.acoustic) {
     const [push] = ring(move, [(q) => s.tension * q.k], size, rate); // 駒が受ける力

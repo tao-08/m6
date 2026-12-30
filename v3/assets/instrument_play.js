@@ -13,6 +13,7 @@ const KEEP = 80; // 使い回す音の数
 // コード。低い弦からのフレット。null は弾かない
 const CHORDS = { C: [null, 3, 2, 0, 1, 0], D: [null, null, 0, 2, 3, 2], E: [0, 2, 2, 1, 0, 0], G: [3, 2, 0, 0, 0, 3], Am: [null, 0, 2, 2, 1, 0], Em: [0, 2, 2, 0, 0, 0] };
 const STRUM = 0.028; // 隣の弦へ移る時間（秒）
+const TOOLS = { finger: '指', nylon: 'ナイロン', celluloid: 'セルロイド', ultem: 'ウルテム' }; // ピックは柔らかい順
 const SLOTS = ['フロント', 'センター', 'リア'];
 const SPOTS = { gt: [0.03, 0.12, 0.25], ba: [0.04, 0.15, 0.3], ac: [0.04, 0.14, 0.26] }; // 弾く位置 [最小, 最初, 最大]。駒から m
 
@@ -20,6 +21,7 @@ const SPOTS = { gt: [0.03, 0.12, 0.25], ba: [0.04, 0.15, 0.3], ac: [0.04, 0.14, 
 export function createPlayer({ el, voice }) {
   let sound = null, specKey = '';
   let picks = 0, tone = 1, at = null, force = 1, amp = true;
+  let kind = null, mm = 0.73; // 弾く物。null は、ベースなら指、ほかはピック
   let ac = null, input = null, cab = null, line = null;
   let worker = null, broken = false, last = 0;
   const waiting = new Map(); // 番号 → 計算を待っている resolve
@@ -27,6 +29,7 @@ export function createPlayer({ el, voice }) {
   const ringing = new Map(); // 弦 → 鳴っている音
   let strumTurn = 0;
 
+  const tool = () => kind ?? (sound.bass ? 'finger' : 'celluloid');
   const spots = () => SPOTS[sound.acoustic ? 'ac' : sound.pre];
   const fail = () => { broken = true; for (const done of waiting.values()) done(null); waiting.clear(); update(); };
 
@@ -47,7 +50,7 @@ export function createPlayer({ el, voice }) {
         if (broken) { done(null); return; }
         const id = ++last;
         waiting.set(id, done);
-        worker.postMessage({ id, rate: RATE, note: { string, fret, picks: sound.choices[picks], tone, force, at: at ?? spots()[1] } });
+        worker.postMessage({ id, rate: RATE, note: { string, fret, picks: sound.choices[picks], tone, force, tool: { kind: tool(), mm }, at: at ?? spots()[1] } });
       }));
     }
     return cache.get(key);
@@ -130,7 +133,7 @@ export function createPlayer({ el, voice }) {
     const key = JSON.stringify(next);
     if (key === specKey) return;
     const kept = sound && next && sound.pre === next.pre && JSON.stringify(sound.choices) === JSON.stringify(next.choices);
-    if (sound && (!next || sound.pre !== next.pre || sound.acoustic !== next.acoustic)) { stop(); at = null; }
+    if (sound && (!next || sound.pre !== next.pre || sound.acoustic !== next.acoustic)) { stop(); at = null; kind = null; }
     specKey = key; sound = next;
     if (!kept) picks = sound?.start ?? 0;
     cache.clear();
@@ -188,16 +191,24 @@ export function createPlayer({ el, voice }) {
     range.addEventListener('change', () => { apply(Number(range.value)); changed(); });
     return el('label', { class: 'isim-slide' }, el('span', { text: label }), range);
   };
+  /** 押したらすぐ鳴らす切り替え。list = [名前, 選択中か, 選んだときの処理] */
+  const switcher = (name, label, list) => el('div', { class: `tabs isim-picks ${name}`, role: 'group', 'aria-label': label }, ...list.map(([text, on, apply]) => el('button', {
+    type: 'button', class: on ? 'tab is-active' : 'tab', 'aria-pressed': String(on), text,
+    on: { click: (e) => { apply(); for (const tab of e.currentTarget.parentNode.querySelectorAll('.tab')) { const now = tab === e.currentTarget; tab.classList.toggle('is-active', now); tab.setAttribute('aria-pressed', String(now)); } changed(); demo(); } },
+  })));
   const nameOf = (choice) => (choice.length > 1 ? choice.map((i) => SLOTS[sound.pickups[i].slot]).join('＋') : SLOTS[sound.pickups[choice[0]].slot]);
   function build() {
     if (!sound) return [el('p', { class: 'muted small', text: '弦を付けると音を鳴らせます。' })];
     if (broken) return [el('p', { class: 'muted small', text: 'この端末では音を再生できません。' })];
     drawBoard();
     const electric = !sound.acoustic, [near, mid, far] = spots();
-    const tabs = electric && sound.choices.length > 1 && el('div', { class: 'tabs isim-picks', role: 'group', 'aria-label': 'ピックアップの切り替え' }, ...sound.choices.map((choice, i) => el('button', {
-      type: 'button', class: i === picks ? 'tab is-active' : 'tab', 'aria-pressed': String(i === picks), text: nameOf(choice),
-      on: { click: (e) => { picks = i; for (const tab of e.currentTarget.parentNode.querySelectorAll('.tab')) { const on = tab === e.currentTarget; tab.classList.toggle('is-active', on); tab.setAttribute('aria-pressed', String(on)); } changed(); demo(); } },
-    })));
+    const tabs = electric && sound.choices.length > 1 && switcher('', 'ピックアップの切り替え', sound.choices.map((choice, i) => [nameOf(choice), i === picks, () => { picks = i; }]));
+    const hands = switcher('isim-hands', '弾く物', Object.entries(TOOLS).map(([id, text]) => [text, id === tool(), () => { kind = id; thick.hidden = id === 'finger'; }]));
+    const size = el('span', { text: `${mm.toFixed(2)} mm` });
+    const thick = slider('ピックの厚さ', 0.4, 2, mm, 0.01, (v) => { mm = v; });
+    thick.firstChild.append(' ', size);
+    thick.lastChild.addEventListener('input', (e) => { size.textContent = `${Number(e.target.value).toFixed(2)} mm`; });
+    thick.hidden = tool() === 'finger';
     const toggle = electric && el('input', { type: 'checkbox', on: { change: () => { amp = toggle.checked; route(); } } });
     if (toggle) toggle.checked = amp;
     return [
@@ -205,7 +216,9 @@ export function createPlayer({ el, voice }) {
         board,
         !sound.bass && el('div', { class: 'isim-chords', role: 'group', 'aria-label': 'コード' }, ...Object.entries(CHORDS).map(([name, frets]) => el('button', { type: 'button', class: 'isim-variant', text: name, on: { click: () => strum(frets) } }))),
         tabs,
+        hands,
         el('div', { class: 'isim-dials' },
+          thick,
           slider('弾く位置', near, far, at ?? mid, 0.005, (v) => { at = v; }),
           slider('弾く強さ', 0.4, 2, force, 0.1, (v) => { force = v; }),
           electric && slider('トーン', 0, 1, tone, 0.05, (v) => { tone = v; })),
