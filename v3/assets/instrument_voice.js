@@ -262,7 +262,7 @@ export function fretsUnder(sound, string, fret) {
  * 倍音1つ1つがばねとおもりで、次の位置 = a × 今 − b × 1つ前 + 受けた力。力は、ピックが押す分と、フレットが押し返す分。
  *  ピック: 弦を押しながら進み、力が push を超えると先端を滑って外れる。外れる速さは、弦の重さと張りで決まる
  *  フレット: 弦がすき間より下がったら押し返す。強く弾くほど当たり、音がびびる
- * 返すもの: line = 1コマごとの全倍音の位置、steps = コマの数、hits = フレットに当たったコマの数、a・b = 続きを解くための係数
+ * 返すもの: lean は swayOf のための値、line = 1コマごとの全倍音の位置、steps = コマの数、hits = フレットに当たったコマの数、a・b = 続きを解くための係数
  */
 export function swing(sound, { string, fret = 0, force = 1, at, tool }, rate = 44100) {
   const { list, L, string: s } = partialsOf(sound, string, fret, rate);
@@ -326,7 +326,7 @@ export function swing(sound, { string, fret = 0, force = 1, at, tool }, rate = 4
     [back, now, next] = [now, next, back];
     if (gone >= 0 && i - last > calm) { i++; break; }
   }
-  return { list, L, string: s, line, steps: i, hits, gone, a, b };
+  return { list, L, string: s, line, steps: i, hits, gone, a, b, lean: Math.sqrt(1 - hand.angle ** 2) / hand.angle };
 }
 
 /** 弦の動きを、gains[列](倍音) の重みで列ごとに足す。当たらなくなった後は、力を受けずに減っていくだけなので、倍音ごとに続きを解く */
@@ -607,18 +607,23 @@ export function sing(sound, { string, fret = 0, force = 1, at, tool, picks, thin
   const gain = LEVELS[sound.acoustic ? 'ac' : sound.pre];
   const fade = Math.min(size, Math.floor(rate * 0.25)); // 終わりで切れる音を防ぐ
   for (let i = 0; i < size; i++) out[i] = wave[i] * gain * Math.min(1, (size - i) / fade);
-  return { wave: out, flow };
+  return { wave: out, flow, sway: swayOf(move) };
+}
+/** 正面から見える、板と平行な揺れ。弦が外れたときの倍音ごとの [波の数, 振れ幅（m）, 1秒あたりの減り方]。list の幅は、ピックアップが拾う分まで小さくしてあるので戻す。lean = 弾く力の、板と平行な分と垂直な分の比 */
+function swayOf({ list, line, gone, L, lean }) {
+  const from = Math.max(0, gone) * list.length;
+  return { L, modes: list.flatMap((q, m) => (q.side && q.n <= 6 ? [[q.k, Math.abs(line[from + m]) / SIDE.level * lean, q.decay]] : [])) };
 }
 
 /** spec（instrument_sound.js の soundOf）に、木の揺れを解いたものを足す */
 export const prepare = (spec) => ({ ...spec, wood: buildBody(spec.frame) });
 
-/* ----- Worker として動くとき。{ spec } で楽器を替え、{ id, note, rate } で1音を頼む。{ id, wave, flow } を返す ----- */
+/* ----- Worker として動くとき。{ spec } で楽器を替え、{ id, note, rate } で1音を頼む。{ id, wave, flow, sway } を返す ----- */
 if (typeof WorkerGlobalScope !== 'undefined') {
   let sound = null;
   self.onmessage = ({ data }) => {
     if (data.spec) { sound = prepare(data.spec); return; }
-    const { wave, flow } = sing(sound, data.note, data.rate);
-    self.postMessage({ id: data.id, wave, flow }, [wave.buffer, ...(flow ? [flow.buffer] : [])]);
+    const { wave, flow, sway } = sing(sound, data.note, data.rate);
+    self.postMessage({ id: data.id, wave, flow, sway }, [wave.buffer, ...(flow ? [flow.buffer] : [])]);
   };
 }
