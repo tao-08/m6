@@ -297,7 +297,7 @@ const trainEast = (() => {
     each(7844, 8270, 5, (q) => plant(q, -6 - rand(q) * 2, -0.8, 4, 2.4 + rand(q) * 1.6, 1, 0.9));
 
     // ---- 建物 ----
-    const LOOK = [['office', 12, 14], ['balcony', 14, 12.4], ['glass', 12, 16], ['panel', 5, 30]];
+    const LOOK = [['office', 12, 14], ['balcony', 14, 12.4], ['glass', 12, 16], ['board', 8, 12.8]];
     HOUSES.split(';').forEach((row) => {
       const [s, h, look, tone, ...pts] = row.split(' ').map(Number);
       if (s < lo - 60 || s > hi + skyline) return;
@@ -319,10 +319,11 @@ const trainEast = (() => {
         const [bx, bz] = [pts[j * 2] / 2, pts[j * 2 + 1] / 2];
         const len = Math.hypot(bx - ax, bz - az);
         const [nx, nz] = [(bz - az) / len, -(bx - ax) / len];
-        // 運転席は手前と線路の側にしか来ないので、裏の面は作らない
-        if (nx * x0 < 0 || nz < 0 && Math.abs(nx) * Math.abs(ax) > 0.2) {
+        // 手前と線路の側の面と、曲がった線路の遠くから見える面だけを作る
+        const main = nx * x0 < 0 || nz < 0 && Math.abs(nx) * Math.abs(ax) > 0.2;
+        if (main || trainCity.faced(k, s, put(ax, az, 0), put(bx, bz, 0))) {
           const lit = 0.87 + nx * 0.09 - nz * 0.05;
-          seen.push({ a: [ax, az], b: [bx, bz], len, nx, ns: nz, side: Math.abs(nx) > Math.abs(nz) });
+          seen.push({ a: [ax, az], b: [bx, bz], len, nx, ns: nz, side: Math.abs(nx) > Math.abs(nz), main });
           quad(layer, q, [put(ax, az, y0), put(bx, bz, y0), put(bx, bz, y0 + h), put(ax, az, y0 + h)], [run / u, 0, (run + len) / u, 0, (run + len) / u, h / v, run / u, h / v], mul(c, lit));
           quad('flat', q, [put(ax, az, y0 + h), put(bx, bz, y0 + h), put(bx, bz, y0 + h + 0.9), put(ax, az, y0 + h + 0.9)], null, mul(c, lit * 0.9));
         }
@@ -462,14 +463,21 @@ const trainEast = (() => {
         box('office', 5612, 5664, -20, 22, 7.7, 14, '#e6e9e8', { u: 12, v: 13, step: 52, skip: 'u' });
         box('flat', 5611, 5665, -21, 23, 14, 14.6, '#8c979d', { step: 54 });
         // 出てからの右の擁壁と、上のよろい戸
-        rib('concrete', 5684, 5800, (q) => [R(q) + 3, GROUND], (q) => [R(q) + 3, 2.6], rgb('#c4c1b6'), { ul: 9 });
-        rib('ceil', 5690, 5740, (q) => [R(q) + 3.1, 2.6], (q) => [R(q) + 3.1, 6.2], rgb('#b7a894'), { ul: 6, uw: 3 });
-        rib('flat', 5740, 5800, (q) => [R(q) + 2.95, 2.6], (q) => [R(q) + 3.3, 2.75], rgb('#e2e1da'));
+        const foot = (q) => R(q) + mix(3, 2.5, clamp((q - 5770) / 82, 0, 1));
+        const crown = (q) => mix(2.6, 0.95, clamp((q - 5752) / 90, 0, 1)); // 高架の縁の高さまで、なだらかに下りる
+        rib('concrete', 5684, 5852, (q) => [foot(q), GROUND], (q) => [foot(q), crown(q)], rgb('#c4c1b6'), { ul: 9 });
+        rib('flat', 5684, 5852, (q) => [foot(q) - 0.1, crown(q)], (q) => [foot(q) + 0.3, crown(q) + 0.1], rgb('#e2e1da'));
+        rib('ceil', 5686, 5740, (q) => [R(q) + 3.1, 2.6], (q) => [R(q) + 3.1, 6.2], rgb('#b7a894'), { ul: 6, uw: 3 });
+        rib('flat', 5686, 5740, (q) => [R(q) + 3, 6.2], (q) => [R(q) + 3.6, 6.3], rgb('#cfc4b2'));
+        for (let q = 5686; q <= 5740; q += 6) box('flat', q, q + 0.25, R(q) + 2.95, R(q) + 3.15, 2.6, 6.3, '#8f8473', { skip: 'uB' });
+        quad('flat', 5686, [at(5686, R(5686) + 3.1, 2.6), at(5686, R(5686) + 12, 2.6), at(5686, R(5686) + 12, 6.2), at(5686, R(5686) + 3.1, 6.2)], null, rgb('#a89b87'));
+        each(5742, 5850, 4.5, (q) => { const r = rand(q); plant(q, foot(q) + 1.2 + r * 1.6, crown(q) - 1.6, 5, 4 + r * 2, r > 0.5 ? 3 : 1, 0.84 + r * 0.16); }); // 壁の上の茂み
       }
       // 高架の縁
-      for (const [a, b, f, c] of [[5800, 6515, (q) => E(q) - 2.5, '#c2beb2'], [6746, 6850, (q) => E(q) - 2.5, '#c2beb2'], [5852, 5988, (q) => R(q) + 2.5, '#c2beb2'], [6345, 6850, (q) => R(q) + 2.5, '#b9b6ab']]) {
-        rib('concrete', a, b, (q) => [f(q), GROUND], (q) => [f(q), 0.95], rgb(c), { ul: 8 });
-        rib('flat', a, b, (q) => [f(q) - 0.12, 0.95], (q) => [f(q) + 0.12, 0.95], rgb('#dedbd0'));
+      for (const [a, b, f, c] of [[5800, 6515, (q) => E(q) - 2.5, '#c2beb2'], [6746, 6850, (q) => E(q) - 2.5, '#c2beb2'], [5852, 5992, (q) => R(q) + 2.5, '#c2beb2'], [6345, 6850, (q) => R(q) + 2.5, '#b9b6ab']]) {
+        const top = (q) => mix(GROUND + 0.1, 0.95, clamp(Math.min(a === 5852 || a === 6746 ? 9 : q - a, b - q) / 9, 0, 1)); // 端は地面へ下ろす
+        rib('concrete', a, b, (q) => [f(q), GROUND], (q) => [f(q), top(q)], rgb(c), { ul: 8, step: 4.5 });
+        rib('flat', a, b, (q) => [f(q) - 0.12, top(q)], (q) => [f(q) + 0.12, top(q)], rgb('#dedbd0'), { step: 4.5 });
         each(a, b, 5, (q) => { if (q % 2 || b < 6515) box('fine', q, q + 0.08, f(q) - 0.04, f(q) + 0.04, 0.95, 1.7, '#b9bfbd', { skip: 'uB' }); });
       }
       // 川と道を渡る所の、緑の鉄の縁
@@ -496,8 +504,8 @@ const trainEast = (() => {
       for (const x of [-22, 14, 46, -58]) { const q = mid(x); box('concrete', q - 1.4, q + 1.4, x - 1.4, x + 1.4, -6, 9.4, '#c6c9c6', { u: 6, v: 6, skip: 'uB' }); box('concrete', q - 1.6, q + 1.6, x - 5, x + 5, 8.8, 10.4, '#c6c9c6', { u: 6, v: 6, skip: 'B' }); }
       // 手前の、細い組み桁の橋
       const tr = (x) => 6296 + x * 0.3;
-      for (const y of [7.6, 9]) box('flat', 6296, 6296.3, -40, 34, y, y + 0.22, '#bfd0d8', { skip: '' });
-      for (let x = -40, n = 0; x < 34; x += 2, n++) quad('fine', tr(0), [at(6296, x, n % 2 ? 7.7 : 9), at(6296, x + 0.16, n % 2 ? 7.7 : 9), at(6296, x + 2.16, n % 2 ? 9 : 7.7), at(6296, x + 2, n % 2 ? 9 : 7.7)], null, rgb('#a9bcc5'));
+      for (const y of [7.6, 9]) box('flat', 6296, 6296.3, -40, 13.4, y, y + 0.22, '#bfd0d8', { skip: '' });
+      for (let x = -40, n = 0; x < 13; x += 2, n++) quad('fine', tr(0), [at(6296, x, n % 2 ? 7.7 : 9), at(6296, x + 0.16, n % 2 ? 7.7 : 9), at(6296, x + 2.16, n % 2 ? 9 : 7.7), at(6296, x + 2, n % 2 ? 9 : 7.7)], null, rgb('#a9bcc5'));
       for (const x of [-22, 13]) box('flat', 6295.8, 6296.5, x - 0.4, x + 0.4, -5, 7.6, '#b5c3c9', { skip: 'uB' });
       box('flat', 6286, 6292, R(6290) + 8, R(6290) + 12, 0.3, 3.2, '#e8eae6'); box('flat', 6285.6, 6292.4, R(6290) + 7.6, R(6290) + 12.4, 3.2, 3.5, '#b9bdb9');
     });
@@ -511,6 +519,10 @@ const trainEast = (() => {
       rib('panel', 6640, 6744, [x, 0.1], [x, 5.5], rgb('#dcdcd3'), { ul: 9 });
       rib('flat', 6522, 6744, [x + 0.1, 5.2], [x + 0.1, 5.7], rgb('#a7aca9'));
       rib('concrete', 6521, 6744, [x + 0.05, GROUND], [x + 0.05, 0.6], rgb('#a09c90'), { ul: 6 });
+      // 壁の手前の、斜めの屋根が付いた階段の上屋
+      quad('panel', 6503, [at(6503, x, GROUND), at(6521.5, x, GROUND), at(6521.5, x, 5.4), at(6503, x, 0.6)], [0, 0, 3, 0, 3, 1, 0, 0.15], rgb('#cfc6ae'));
+      quad('flat', 6503, [at(6503, x, GROUND), at(6503, x - 3.6, GROUND), at(6503, x - 3.6, 0.6), at(6503, x, 0.6)], null, rgb('#b9b3a4'));
+      quad('panel', 6503, [at(6503, x + 0.15, 0.6), at(6503, x - 3.7, 0.6), at(6521.5, x - 3.7, 5.4), at(6521.5, x + 0.15, 5.4)], [0, 0, 1, 0, 1, 3, 0, 3], rgb('#ddd4bd'));
       each(6524, 6640, 3, (q) => { box('flat', q, q + 0.22, x, x + 0.26, 0.3, 5.3, '#a39d8b', { skip: 'uB' }); if (q > 6600) box('flat', q + 1, q + 1.7, x + 0.02, x + 0.05, 1.2, 4.6, '#a8713e', { skip: 'uB' }); });
       for (const y of [1.7, 3.3]) rib('flat', 6522, 6640, [x + 0.24, y], [x + 0.24, y + 0.16], rgb('#8e897a'));
       each(6652, 6742, 11, (q) => box('fine', q, q + 0.1, x, x + 0.12, 0.1, 5.5, '#b1b2aa', { skip: 'uB' }));
@@ -550,7 +562,7 @@ const trainEast = (() => {
     if (on(7200, 7480)) zero(() => {
       // 右のよう壁と、その上の道
       rib('concrete', 7180, 7556, (q) => [R(q) + 3.1, GROUND], (q) => [R(q) + 3.8, clamp(R1(q) - railAt(q), 1, 7)], rgb('#aaa598'), { ul: 9 });
-      rib('flat', 7040, 7480, () => [-2.95, GROUND], () => [-2.95, 0.3], rgb('#b9b6aa'));
+      rib('flat', 7040, 7480, () => [-2.95, GROUND], (q) => [-2.95, mix(GROUND, 0.3, clamp(Math.min(q - 7040, 7480 - q) / 20, 0, 1))], rgb('#b9b6aa'));
       // 左の古い建物
       box('concrete', 7332, 7352, -10.5, -4, -1.5, 6.4, '#e3dcc9', { u: 6, v: 7 });
       box('flat', 7331, 7353, -11, -3.4, 6.4, 6.8, '#a5583f');
@@ -632,6 +644,7 @@ const trainEast = (() => {
         quad('concrete', ha, [at(ha - 0.02, x0, y0), at(ha - 0.02, x1, y1), at(ha - 0.02, x1, 8.4), at(ha - 0.02, x0, 8.4)], [x0 / 9, 0, x1 / 9, 0, x1 / 9, 0.5, x0 / 9, 0.5], mul(white, 0.95));
       }
       each(7766, 7806, 8, (q) => box('concrete', q, q + 8, -4.6, -3.6, -4, 5.6, '#cfccc1', { u: 8, v: 7, skip: 'uB' }));
+      for (let i = 0; i < 5; i++) box('concrete', 7806 + i * 3, 7809 + i * 3, -4.6, -3.6, -4, 4.6 - i, '#cfccc1', { u: 8, v: 7, skip: 'uB' }); // 段々に低くなる端
       // 停止位置の目印
       tube('flat', [[S + 6.05, -1.9, GROUND], [S + 6.05, -1.9, 1]], 0.04, '#444a4e', 6);
       card('stop', S + 6, -1.9, 0.95, 0.75, 0.75);
