@@ -1,4 +1,4 @@
-/* 楽器シミュレーターの付け替えられる部品（ペグ・ノブ・スイッチの先）。node v3/tests/instrument_parts.test.mjs */
+/* 楽器シミュレーターの付け替えられる部品（ペグ・ノブ・スイッチの先・ブリッジ・ピン・ナット）。node v3/tests/instrument_parts.test.mjs */
 import assert from 'node:assert';
 import { createRequire } from 'node:module';
 
@@ -24,6 +24,7 @@ for (const pre of ['gt', 'ba']) {
     ['Peg', 'PegButton', 'PegColor', 'Knob', 'KnobColor', 'Tip'].map((name) => range(pre + name) + 1), `${pre}: 名前の数が項目と違う`);
 }
 assert.deepEqual([meta.PEG_COLOR_SWATCHES.length + 2, meta.KNOB_COLOR_SWATCHES.length + 1, meta.TIP_SWATCHES.length + 1], [meta.PEG_COLOR_NAMES.length, meta.KNOB_COLOR_NAMES.length, meta.TIP_NAMES.length], '色の見本の数が名前と違う');
+assert.deepEqual(['baBridge', 'gtPin', 'baPin', 'gtNut'].map((key) => range(key) + 1), [meta.BASS_BRIDGE_NAMES.length, meta.PIN_NAMES.length, meta.PIN_NAMES.length, meta.NUT_NAMES.length], 'ブリッジ・ピン・ナットの名前の数が項目と違う');
 assert.deepEqual([...meta.KNOB_ORDER].sort((a, b) => a - b), meta.KNOB_NAMES.map((_, i) => i), 'ノブの並び順に抜けがある');
 assert.deepEqual([meta.KNOB_NAMES[FaceParts.KNOB_NONE], meta.TIP_NAMES[FaceParts.TIP_NONE]], ['なし', 'なし']);
 console.log('  ok   部品: 名前と見本の数が項目と同じ');
@@ -41,19 +42,21 @@ for (const pre of ['gt', 'ba'].filter((_, i) => !step || i === step - 1)) {
   for (const shape of pre === 'gt' ? [0, 2] : [1, 6]) {
     const base = make(pre, shape);
     const [own, count] = [hash(base), faces(base)];
-    const { pegs } = base.userData.choices;
+    const { pegs, bridges, nuts } = base.userData.choices;
+    assert.deepEqual([bridges.length, nuts.length], pre === 'gt' ? [0, 7] : [shape === 1 ? 6 : 7, 5], `${pre}${shape}: 選べるブリッジかナットの数が違う`);
     assert.ok(pegs.length > 1 && pegs[0] === 0, `${pre}${shape}: 選べるペグが無い`);
     const seen = new Set();
-    const cases = [...Array.from({ length: range(`${pre}Knob`) }, (_, i) => ['Knob', i + 1]), ...pegs.slice(1).map((i) => ['Peg', i]), ['PegColor', 5], ['KnobColor', 7], ['PegButton', 3], ...(base.userData.choices.tip ? [['Tip', 1], ['Tip', 6]] : [])];
+    const cases = [...Array.from({ length: range(`${pre}Knob`) }, (_, i) => ['Knob', i + 1]), ...pegs.slice(1).map((i) => ['Peg', i]), ['PegColor', 5], ['KnobColor', 7], ['PegButton', 3], ...bridges.slice(1).map((i) => ['Bridge', i]), ...nuts.slice(1).map((i) => ['Nut', i]), ...[2, 3, 4, 5].map((i) => ['Pin', i]), ...(base.userData.choices.tip ? [['Tip', 1], ['Tip', 6]] : [])];
     for (const [name, i] of cases) {
       const m = make(pre, shape, { [pre + name]: i });
       const h = hash(m);
       assert.ok(faces(m) < count + 8000, `${pre}${shape} ${name} ${i}: 面が増えすぎる（${faces(m) - count}）`);
+      if (h === own && ['Pin', 'Nut'].includes(name)) continue; // その形の標準と同じ物
       assert.ok(!seen.has(h), `${pre}${shape} ${name} ${i}: ほかの選択肢と同じ見た目`);
       seen.add(h);
-      if (i === 1 && name !== 'Peg') assert.ok(faces(m) < count, `${pre}${shape} ${name}: 「なし」で部品が消えない`);
+      if (i === 1 && ['Knob', 'Tip'].includes(name)) assert.ok(faces(m) < count, `${pre}${shape} ${name}: 「なし」で部品が消えない`);
     }
-    assert.ok(seen.size > cases.length - 3 && own !== undefined);
+    assert.ok(seen.size > cases.length - 5 && own !== undefined);
   }
   // ネジの色は、部品ごとに別々に変わる。形と面の数は変わらない
   {
@@ -77,6 +80,16 @@ for (const pre of ['gt', 'ba'].filter((_, i) => !step || i === step - 1)) {
     assert.ok(knob || (pre === 'gt' && shape === FaceParts.ACOUSTIC), `${pre}${shape}: ノブの色が無い`);
     for (let i = 1; i <= range(`${pre}Peg`); i++) if (!pegs.includes(i)) assert.equal(hash(make(pre, shape, { [`${pre}Peg`]: i }, 2)), hash(make(pre, shape, {}, 2)), `${pre}${shape}: 付かないペグ ${i} が描かれる`);
   }
+  // 付かないものは標準のまま。リッケンバッカーのベースはブリッジを替えられず、ヘッドの無い形にナットは無い
+  if (pre === 'ba') {
+    const same = (shape, more) => assert.equal(hash(make('ba', shape, more)), hash(make('ba', shape)), `ba${shape}: 付かない部品が描かれる`);
+    assert.deepEqual(make('ba', 12).userData.choices.bridges, []);
+    same(12, { baBridge: 2 });
+    same(1, { baBridge: 1 });
+    for (const shape of [2, 8, 11]) for (let i = 1; i <= range('baBridge'); i++) assert.ok(faces(make('ba', shape, { baBridge: i })) < faces(make('ba', shape)) + 8000, `ba${shape} ブリッジ ${i}: 面が増えすぎる`);
+  } else {
+    assert.deepEqual([make('gt', 20).userData.choices.nuts, make('gt', FaceParts.ACOUSTIC).userData.choices.nuts], [[], [0, 1, 2, 3, 4]]);
+  }
   console.log(`  ok   部品: ${pre} のすべての選択肢とすべての形を描ける`);
 }
 // 小さいヘッドに大きい板の糸巻きは付かない
@@ -84,6 +97,6 @@ assert.deepEqual(pegsFor('ba', { pegs: [[-11, -59], [-11, -113], [13, -98], [13,
 // コレクションの人形（デフォルメ）は変わらない
 {
   const plain = (more) => hash(createGuitar(FaceParts.normalize({ gtShape: 0, ...more }), 2));
-  assert.equal(plain({ gtPeg: 5, gtKnob: 14, gtTip: 6, gtKnobColor: 3 }), plain({}), 'コレクションの楽器が変わる');
+  assert.equal(plain({ gtPeg: 5, gtKnob: 14, gtTip: 6, gtKnobColor: 3, gtPin: 3, gtNut: 6 }), plain({}), 'コレクションの楽器が変わる');
 }
 console.log('  ok   部品: 入らないペグとコレクションは標準のまま');

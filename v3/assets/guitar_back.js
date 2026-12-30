@@ -182,13 +182,13 @@ export function trbxBack(b, { body, rim, metal }) {
     for (const [w, h] of [[0.0055, 0.0011], [0.0011, 0.0055]]) b.add(box(w, h, 0.0004, V(x * u, -y * u, -rim - 0.0029)), darker(metal, 0.6));
   }
 }
-export function revstarBack(b, { body, rim, metal, detail }) {
+export function revstarBack(b, { body, rim, metal, detail, pin }) {
   const u = body.curves.scale / 1000;
   const lid = [[54, 130], [82, 80], [130, 48], [184, 38], [210, 78], [208, 150], [180, 212], [136, 236], [88, 222], [58, 180]].map(([x, y]) => [x * u, -y * u]);
   b.add(new THREE.ExtrudeGeometry(outline(lid, true), { depth: 0.0016, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -rim - 0.0016), '#1c1b1e', { finish: 'plastic' });
   for (const [x, y] of [[132, 60], [196, 68], [196, 160], [138, 220], [72, 150]]) b.add(new THREE.CylinderGeometry(0.0032, 0.0032, 0.0012, 10).rotateX(PI / 2).translate(x * u, -y * u, -rim - 0.0021), fastener(b, metal));
   b.part('pin');
-  strapButton(b, -138 * u, 236 * u, -rim, metal, detail > 1 && 'dish', detail);
+  strapButton(b, -138 * u, 236 * u, -rim, metal, detail > 1 && pin, detail);
 }
 /** エクスプローラーの裏: つまみの並びに沿った、両端の丸い細長いふた */
 export function explorerBack(b, { body, rim, metal }) {
