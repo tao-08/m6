@@ -162,13 +162,46 @@ const redraw = () => {
 const zoomBy = (rate) => viewer.zoomBy(view, rate, stage.clientWidth, stage.clientHeight);
 const pan = (dx, dy) => viewer.pan(view, dx, dy, stage.clientWidth, stage.clientHeight);
 
-const openPreview = (e) => {
+/* マイギャラリーのメモと公開（自動保存）。保存できたら一覧にも映す */
+const memoForm = document.getElementById('isim-memo');
+if (memoForm) {
+  let sent = null;
+  memoForm.autoformHooks = {
+    begin: () => { sent = { i: items.indexOf(viewing), memo: memoForm.elements.memo.value.trim(), exhibit: Boolean(memoForm.querySelector('[type="checkbox"][name="exhibit"]')?.checked) }; },
+    after: () => {
+      const item = items[sent.i];
+      item.memo = sent.memo;
+      document.querySelectorAll(`[data-memo="${sent.i}"]`).forEach((el) => { el.textContent = sent.memo; });
+      if (item.exhibit !== undefined) {
+        item.exhibit = sent.exhibit;
+        document.querySelectorAll(`[data-state="${sent.i}"]`).forEach((el) => {
+          el.setAttribute('aria-label', sent.exhibit ? '公開' : '非公開');
+          el.querySelector('.icon').textContent = sent.exhibit ? 'lock_open' : 'lock';
+        });
+      }
+      return false;
+    },
+  };
+}
+async function fillMemo(item) {
+  await window.autoform?.flush(memoForm, { force: true }); // 前の保存が終わる前に欄を入れ替えない
+  memoForm.elements.kind.value = item.kind;
+  memoForm.elements.parts.value = JSON.stringify(item.parts);
+  memoForm.elements.memo.value = item.memo;
+  const exhibit = memoForm.querySelector('[type="checkbox"][name="exhibit"]');
+  if (exhibit) exhibit.checked = Boolean(item.exhibit);
+  window.autoform?.resync(memoForm);
+}
+
+const openPreview = async (e) => {
   const node = e.target.closest('[data-index]');
   if (!node || !viewer) return;
   const item = items[node.dataset.index];
+  if (memoForm) await fillMemo(item); // 前の楽器の保存が終わってから viewing を替える
   viewing = item;
   dialog.querySelector('.modal__title').textContent = item.name || shapeName(item);
-  dialog.querySelector('[data-view-memo]').textContent = item.memo;
+  const memo = dialog.querySelector('[data-view-memo]');
+  if (memo) memo.textContent = item.memo;
   resetView();
   stage.append(viewer.canvas);
   viewer.show(item);
@@ -184,11 +217,18 @@ dialog.addEventListener('close', () => {
   lastPinch = 0;
   pinched = false;
   viewer?.hide();
+  if (memoForm) window.autoform?.flush(memoForm, { force: true });
 });
 resetBtn.addEventListener('click', () => { resetView(); redraw(); });
 // シミュレーターに読み込ませる（このタブの中だけ。元の投稿は変わらない）
-dialog.querySelector('[data-view-copy]').addEventListener('click', () => {
-  try { sessionStorage.setItem('isim-copy', JSON.stringify({ kind: viewing.kind, parts: viewing.parts, stickers: viewing.stickers })); } catch { /* 使えない環境では何も読み込まれない */ }
+dialog.querySelector('[data-view-copy]').addEventListener('click', async (e) => {
+  const link = e.currentTarget;
+  const { kind, parts, stickers } = viewing;
+  try { sessionStorage.setItem('isim-copy', JSON.stringify({ kind, parts, stickers, mine: link.hasAttribute('data-mine') })); } catch { /* 使えない環境では何も読み込まれない */ }
+  if (!memoForm) return;
+  e.preventDefault(); // 書きかけのメモを保存してから移る
+  await window.autoform?.flush(memoForm, { force: true });
+  location.href = link.href;
 });
 new ResizeObserver(redraw).observe(stage);
 

@@ -39,7 +39,7 @@
 .isim-step-nav .btn { min-height: 44px; }
 .isim-stage__spray { pointer-events: none; }
 .isim:not(.is-making) .isim-sound { display: none; }
-.isim.is-making :is(.isim-favs, [data-act="random"]), .isim.is-making:not(.is-done) .isim-fav { display: none; }
+.isim.is-making :is(.isim-favs, .isim-editing, [data-act="random"]), .isim.is-making:not(.is-done) .isim-fav { display: none; }
 .isim-swatch__dot--bare { background-image: repeating-linear-gradient(100deg, transparent 0 3px, color-mix(in srgb, currentColor 22%, transparent) 3px 4px); }
 .isim-sections { margin: 0; width: 100%; box-sizing: border-box; position: static; scrollbar-width: none; }
 .isim-sections[hidden], .isim-sections .tab[hidden] { display: none; }
@@ -97,6 +97,10 @@
 .isim-fav-item .isim-thumb { width: 92px; align-content: start; }
 .isim-fav-item__memo { max-width: 80px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .isim-fav-item__edit { position: absolute; right: 2px; top: 2px; background: var(--surface); }
+/* ギャラリーから開いた楽器の保存 */
+.isim-editing { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; }
+.isim-editing[hidden] { display: none; }
+.isim-editing__name { flex: 1 1 8em; min-width: 0; font-weight: 800; font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .isim-memo__actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; }
 .isim-memo textarea { resize: vertical; } /* メモ枠は縦だけ伸ばす */
 
