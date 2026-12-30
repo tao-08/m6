@@ -13,14 +13,17 @@ export const lay = (shape, list, y) => list.map(([kind, x, py]) => { const [w, h
 const plan = (space) => {
   const [left, right, rear, face] = space.walls, K = ROOM / (right - left), mm = space.px * 0.0342 * K; // mm = 1mm が絵で何 px か
   const upper = space.valves.length > 0, tall = Math.max(0, ...space.valves.map((v) => v.size[1]), ...(space.iron || []).filter((i) => !i.under).map((i) => i.size[2]));
-  const TOP = upper ? Math.round(tall * mm + 62) : 0, BELOW = upper ? TOP + 46 : 8, low = BELOW + (face - rear) * K;
-  return { K, mm, upper, TOP, BELOW, low, X: (px) => (px - left) * K, Y: (py) => BELOW + (py - rear) * K, high: Math.round(low + (space.pots.length ? 40 : 12)) };
+  // 前と後ろの列が重なって見える機種は、小さい真空管を1つ下の段に並べる
+  const near = (a, b) => Math.abs(a.at[0] - b.at[0]) * K < (a.size[0] + b.size[0]) * mm / 2 + 6 && Math.abs(a.at[1] - b.at[1]) * K > 12;
+  const small = space.valves.filter((v) => v.size[1] < 60), shelf = small.some((v) => space.valves.some((o) => o.size[1] >= 60 && near(v, o))) ? Math.round(Math.max(...small.map((v) => v.size[1])) * mm + 72) : 0;
+  const TOP = upper ? Math.round(tall * mm + 62) : 0, BELOW = upper ? TOP + 46 + shelf : 8, low = BELOW + (face - rear) * K;
+  return { K, mm, upper, shelf, TOP, BELOW, low, X: (px) => (px - left) * K, Y: (py) => BELOW + (py - rear) * K, high: Math.round(low + (space.pots.length ? 40 : 12)) };
 };
 export const sizeOf = (space) => [WIDE, plan(space).high];
 
 /** kit = instrument_amp_view.js の部品 */
 export function drawFlat(space, { svg, text, wire, bottle, cell, scope, speaker, lamp }) {
-  const { K, mm, upper, TOP, BELOW, low, X, Y } = plan(space), [left, right, rear, face] = space.walls;
+  const { K, mm, upper, shelf, TOP, BELOW, low, X, Y } = plan(space), [left, right, rear, face] = space.walls;
   const back = [], deck = [], front = [], glass = [];
   const rect = (x, y, width, height, fill, more = {}) => svg('rect', { x, y, width, height, fill, ...more });
   const area = ([x0, y0, x1, y1], fill, more) => rect(X(x0), Y(y0), (x1 - x0) * K, (y1 - y0) * K, fill, { rx: 1.5, stroke: '#0b1a15', ...more });
@@ -28,6 +31,7 @@ export function drawFlat(space, { svg, text, wire, bottle, cell, scope, speaker,
   /* 下の段の板 */
   deck.push(rect(0, BELOW, ROOM, low - BELOW, space.floor || '#8d8a6d', { rx: 2 }), rect(0, BELOW, ROOM, 5, '#0004'), rect(0, low - 5, ROOM, 5, '#0004'));
   if (upper) deck.push(rect(0, TOP, ROOM, 5, '#a7a48f'), rect(0, TOP + 5, ROOM, 37, space.panel || '#8f9296'), rect(0, TOP + 5, ROOM, 5, '#fff3'));
+  if (shelf) deck.push(rect(0, TOP + 42 + shelf - 4, ROOM, 4, '#a7a48f'));
 
   /* トランスなど。上の段は後ろから見た形、シャーシの中の物は真上から見た形 */
   for (const { kind, at: [px, py], size: [w, d, h], color, name, under } of space.iron || []) {
@@ -79,8 +83,8 @@ export function drawFlat(space, { svg, text, wire, bottle, cell, scope, speaker,
   /* 真空管と波形 */
   const tops = new Map(); // 出力管の側 → 波形を置く場所
   for (const v of [...space.valves].map((v, i) => ({ name: `V${i + 1}`, ...v })).sort((a, b) => a.at[1] - b.at[1])) {
-    const x = X(v.at[0]), small = !v.size[2] && v.cells.length > 1, head = TOP - v.size[1] * mm;
-    glass.push(bottle(x, TOP, v.size, mm, (y, h, w) => v.cells.flatMap(([ch, side, dark], half) => cell(ch, small ? x + (half ? 1 : -1) * w * 0.215 : x, y, w * (small ? 0.24 : 0.5), h, side, dark))));
+    const x = X(v.at[0]), small = !v.size[2] && v.cells.length > 1, foot = shelf && v.size[1] < 60 ? TOP + 38 + shelf : TOP, head = foot - v.size[1] * mm;
+    glass.push(bottle(x, foot, v.size, mm, (y, h, w) => v.cells.flatMap(([ch, side, dark], half) => cell(ch, small ? x + (half ? 1 : -1) * w * 0.215 : x, y, w * (small ? 0.24 : 0.5), h, side, dark))));
     glass.push(text(x, head - (v.type ? 15 : 5), v.name, 12), ...(v.type ? [text(x, head - 5, v.type, 9)] : []));
     if (small) { const live = v.cells.map((c, half) => [c, half]).filter(([c]) => !c[2]), w = Math.min(24, v.size[0] * mm); live.forEach(([[ch, side]], i) => glass.push(...scope(x - (live.length * (w + 1)) / 2 + i * (w + 1), head - 52, w, 24, ch, side))); }
     else for (const [ch, side, dark] of v.cells) if (!dark) { const t = tops.get(ch) || { side, xs: [], y: head }; t.xs.push(x); t.y = Math.min(t.y, head); tops.set(ch, t); }

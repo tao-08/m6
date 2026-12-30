@@ -132,7 +132,7 @@ export const SPACE_2203 = {
   valves: VALVES.map((px, i) => ({ at: [px, 232], size: i < 3 ? SMALL : EL34, cells: i < 3 ? [[1 + i * 2, 0], [2 + i * 2, i === 2 ? 1 : 0]] : [i > 4 ? [8, 1] : [7, 0]] })),
   boards: [{ at: BOARD, y: PCB, color: '#1d6a52' }],
   parts: PARTS.map(([kind, px, py]) => { const [w, h, color] = SHAPE[kind]; return { x: bx(px), y: by(py), w: w * 0.4374, h: h * 0.4374, color, under: UNDER, bar: kind === 'tank' ? 'plain' : ['res', 'big', 'pale'].includes(kind), tall: { wide: 0.55, cap: 0.4 }[kind] ?? 0.26 }; }),
-  pots: POTS.map(([px]) => px), potSize: 0.42, potY: -1.1,
+  pots: POTS.map(([px]) => px), names: POTS.map(([, name]) => name), potSize: 0.42, potY: -1.1,
   roads: [...ROADS, ...[0, 1].map((side) => ({ ch: 7 + side, color: side ? 'blue' : 'red', side, oneway: true, points: [[1008 + side * 6, 393, 0], [1006 + side * 6, 400, 0.25], [985 + side * 12, 420, 0.7]] }))], // 最後の2本は、穴から出力トランスへ
   height: ([px, py]) => (px > B0 - 6 && px < B2 + 6 && py > B1 - 8 && py < B3 + 8 ? UNDER - 0.1 : py > 595 ? -0.95 : py < 170 ? -0.9 : VALVES.some((v) => Math.hypot(px - v, py - 232) < 48) ? -0.34 : Math.hypot(px - 1010, py - 391) < 8 || Math.hypot(px - 895, py - 580) < 8 ? -0.02 : -0.5),
   strip: [['V1', [[1, 0], [2, 0]]], ['V2', [[3, 0], [4, 0]]], ['V3', [[5, 0], [6, 1]]], ['V4・V5', [[7, 0]]], ['V6・V7', [[8, 1]]], ['スピーカー', [[9, 0]]]],

@@ -51,29 +51,36 @@ function label(words) {
  *   iron: [{ kind: bell（丸い覆いのトランス）・block（鉄の箱のトランス）・can（円筒）・box, at, size: [幅, 奥行き, 高さ] mm, along: 鉄心の向き, color, name, under: シャーシの中に付く }],
  *   lamps: [{ at, size: [幅, 奥行き] mm, y, tall: 厚み mm, color, round, ch, side, tube, name, wave: 平面で波形を置く所 }]（光る部品。ch が無ければ光らない）,
  *   parts: [{ x, y, w, h, color, bar, under }], pots: [px…], potY, roads, height: 点の高さ, wires: 線の色, build: 残りの物を置く関数, strip: 下に並べる波形 }
+ * whole = instrument_amp_whole.js の createWhole が返す物。あれば、アンプ全体の中の実物の位置に置き、箱のスピーカーまで描く
  * 毎コマの値を受け取る parts（instrument_amp_view.js の parts と同じ形）と、描く関数を返す。WebGL が使えなければ例外
  */
-export function createInside(space) {
+export function createInside(space, whole = null) {
   const X = (px) => (px - space.mid[0]) / space.px, Z = (py) => (space.mid[1] - py) / space.px, DEEP = space.deep;
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1.5, 1, 120), parts = [];
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1.5, 1, whole ? 500 : 120), parts = [];
   scene.environment = studio(renderer);
   const sun = new THREE.DirectionalLight('#fff4e2', 1.4); sun.position.set(-6, 10, 9); scene.add(sun);
-  const add = (geometry, material, x = 0, y = 0, z = 0, order = 0) => { const mesh = new THREE.Mesh(geometry, material); mesh.position.set(x, y, z); mesh.renderOrder = order; scene.add(mesh); return mesh; };
+  let pivot = null; // 今作っている物の入れ物
+  const host = (x, z) => pivot || (whole ? whole.zone(x, z) : scene);
+  if (whole) scene.add(whole.root);
+  const add = (geometry, material, x = 0, y = 0, z = 0, order = 0) => { const mesh = new THREE.Mesh(geometry, material); mesh.position.set(x, y, z); mesh.renderOrder = order; host(x, z).add(mesh); return mesh; };
   const box = (w, h, d, material, x, y, z, order) => add(new THREE.BoxGeometry(w, h, d), material, x, y, z, order);
   const rod = (r, h, material, x, y, z, axis = 'y', order = 0) => { const mesh = add(new THREE.CylinderGeometry(r, r, h, 24), material, x, y, z, order); if (axis === 'x') mesh.rotation.z = Math.PI / 2; if (axis === 'z') mesh.rotation.x = Math.PI / 2; return mesh; };
 
   /* ----- シャーシ（透かす） ----- */
   const steel = clear('#c9c7ae', 0.16, { metalness: 0.4 }), gold = clear(space.panel || '#d6a63f', 0.2, { metalness: 0.5 });
-  const [left, right, rear, face] = [X(space.walls[0]), X(space.walls[1]), Z(space.walls[2]), Z(space.walls[3])], wide = right - left, mid = (left + right) / 2, deep = rear - face, centre = (rear + face) / 2;
-  box(wide, 0.05, deep, steel, mid, -0.03, centre, 5);
-  box(wide, DEEP, 0.05, gold, mid, -DEEP / 2, rear, 6);
-  box(wide, DEEP, 0.05, gold, mid, -DEEP / 2, face, 4);
-  for (const x of [left, right]) box(0.05, DEEP, deep, steel, x, -DEEP / 2, centre, 5);
-  const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(wide, DEEP, deep)), new THREE.LineBasicMaterial({ color: '#e6d9a8', transparent: true, opacity: 0.6 }));
-  frame.position.set(mid, -DEEP / 2, centre); scene.add(frame);
+  const [left, right, rear, face] = [X(space.walls[0]), X(space.walls[1]), Z(space.walls[2]), Z(space.walls[3])], wide = right - left;
+  for (const { area: [x0, y0, x1, y1], group } of whole?.zones || [{ area: [space.walls[0], space.walls[2], space.walls[1], space.walls[3]], group: scene }]) {
+    const [w, d, x, z] = [X(x1) - X(x0), Z(y0) - Z(y1), (X(x0) + X(x1)) / 2, (Z(y0) + Z(y1)) / 2];
+    pivot = group;
+    box(w, 0.05, d, steel, x, -0.03, z, 5);
+    if (!whole) { box(w, DEEP, 0.05, gold, x, -DEEP / 2, z + d / 2, 6); box(w, DEEP, 0.05, gold, x, -DEEP / 2, z - d / 2, 4); for (const s of [-1, 1]) box(0.05, DEEP, d, steel, x + s * w / 2, -DEEP / 2, z, 5); }
+    const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, DEEP, d)), new THREE.LineBasicMaterial({ color: '#e6d9a8', transparent: true, opacity: 0.6 }));
+    frame.position.set(x, -DEEP / 2, z); group.add(frame);
+    pivot = null;
+  }
 
   /* ----- 上: トランスとコンデンサ ----- */
   const bell = metal('#a9aca6', 0.38), iron = metal('#34373b', 0.6), blue = matte('#2765b8', 0.35), black = matte('#17181b', 0.45);
@@ -101,7 +108,7 @@ export function createInside(space) {
     for (const s of [-1, 1]) for (const f of [-1, 1]) rod(0.012, h * 1.06, metal('#c8b27a'), x + s * gap * 0.32, y, z + f * d * 0.32); // グリッドの支え
     if (dark) return; // 信号の来ない半分
     const rows = Math.round(h / 0.17), each = 3, count = rows * 2 * each, bits = new THREE.InstancedMesh(ball, lit(SIDES[side]), count), haze = box(gap * 1.96, h, d * 0.9, lit(SIDES[side]), x, y, z, 3);
-    bits.frustumCulled = false; bits.renderOrder = 4; scene.add(bits);
+    bits.frustumCulled = false; bits.renderOrder = 4; host(x, z).add(bits);
     let phase = 0;
     parts.push({ ch, tube: true, show(level, _, dt) {
       phase = (phase + dt * 4.2 * level) % 1;
@@ -128,14 +135,21 @@ export function createInside(space) {
     return { r, foot, h: h - tip - r * 0.8 - h * 0.05 };
   }
   space.valves.forEach(({ at: [px, py], size, cells, name: own }, i) => {
-    const x = X(px), z = Z(py), name = label(own || `V${i + 1}`), small = !size[2] && cells.length > 1, { r, foot, h } = bottle(x, z, size);
+    const x = X(px), z = Z(py), name = label(own || `V${i + 1}`), small = !size[2] && cells.length > 1;
+    if (whole?.lie) { // 裏の壁から横に出る
+      pivot = new THREE.Group();
+      pivot.applyMatrix4(new THREE.Matrix4().makeTranslation(x, -DEEP / 2, rear).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)).multiply(new THREE.Matrix4().makeTranslation(-x, 0, -z)));
+      whole.zone(x, z).add(pivot);
+    }
+    const { r, foot, h } = bottle(x, z, size);
     cells.forEach(([ch, side, dark], half) => (small ? cell(ch, x + (half ? 1 : -1) * r * 0.46, h * 0.52, z, r * 0.34, h * 0.68, r * 0.9, side, dark) : cell(ch, x, foot + h * 0.52, z, r * 0.62, h * 0.7, r * 1.1, side, dark)));
     for (const y of [0.15, 0.89]) rod(r * 0.9, 0.02, mica, x, foot + h * y, z, 'y', 2);
-    name.scale.multiplyScalar(Math.max(1, wide / 19)); name.position.set(x, foot + size[1] * MM + 0.48, z); scene.add(name);
+    name.scale.multiplyScalar(Math.max(1, wide / 19)); name.position.set(x, foot + size[1] * MM + 0.48, z); if (whole) name.scale.multiplyScalar(0.8); host(x, z).add(name);
     // 足（シャーシの裏）
     const wideFoot = size[2] ? 0.5 : 0.36, brown = matte(space.socket);
     rod(wideFoot, 0.16, brown, x, -0.12, z);
     for (let n = 0; n < (size[2] ? 8 : 9); n++) { const a = (n + 0.5) / (size[2] ? 8 : 9.6) * 2 * Math.PI; rod(0.03, 0.18, metal('#dadbd4', 0.3), x + Math.cos(a) * wideFoot * 0.7, -0.26, z - Math.sin(a) * wideFoot * 0.7); }
+    pivot = null;
   });
 
   /* ----- 下: 基板と部品（下向きに付く） ----- */
@@ -158,7 +172,7 @@ export function createInside(space) {
   }
   /* つまみ */
   const pot = metal('#b4b6ae', 0.35), knob = matte('#121316', 0.35);
-  for (const px of space.pots) { rod(space.potSize, 0.4, pot, X(px), space.potY, face + 0.5, 'z'); rod(0.1, 0.5, pot, X(px), space.potY, face, 'z'); rod(0.3, 0.42, knob, X(px), space.potY, face - 0.3, 'z'); }
+  if (!whole) for (const px of space.pots) { rod(space.potSize, 0.4, pot, X(px), space.potY, face + 0.5, 'z'); rod(0.1, 0.5, pot, X(px), space.potY, face, 'z'); rod(0.3, 0.42, knob, X(px), space.potY, face - 0.3, 'z'); }
   /* トランスとコンデンサ（表から） */
   for (const { kind, at: [px, py], size, along = 'x', color, under } of space.iron || []) {
     const [x, z, w, d, h] = [X(px), Z(py), ...size.map((v) => v * MM)], up = under ? -0.05 : 0;
@@ -178,48 +192,73 @@ export function createInside(space) {
   space.build?.({ X, Z, box, rod, can, transformer, block, matte, metal, black, iron, bell, rear, face, ring: (px, py) => { const ring = add(new THREE.TorusGeometry(0.2, 0.06, 8, 20), black, X(px), -0.03, Z(py)); ring.rotation.x = Math.PI / 2; } });
 
   /* ----- 信号の線 ----- */
-  function road({ ch, color, side = 0, oneway = false, tube = true, when }, points) {
-    const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal'), long = curve.getLength(), steps = Math.max(12, Math.round(long * 9)), r = color === 'shield' ? 0.06 : 0.036;
+  function road({ ch, color, side = 0, oneway = false, tube = true, when, thick = 1 }, points) {
+    pivot = whole ? whole.root : scene;
+    const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal'), long = curve.getLength(), steps = Math.max(12, Math.round(long * 9)), r = (color === 'shield' ? 0.06 : 0.036) * thick;
     add(new THREE.TubeGeometry(curve, steps, r, 7), matte(space.wires[color], 0.5));
-    const mesh = add(new THREE.TubeGeometry(curve, steps, r * 1.35, 7), flowing(SIDES[side], Math.max(2, Math.round(long / 0.42))), 0, 0, 0, 3), { uniforms } = mesh.material;
+    const mesh = add(new THREE.TubeGeometry(curve, steps, r * 1.35, 7), flowing(SIDES[side], Math.max(2, Math.round(long / 0.42 / thick))), 0, 0, 0, 3), { uniforms } = mesh.material;
     let phase = 0;
     parts.push({ ch, tube, when, show(level, swing, dt) {
       const size = Math.min(1, (oneway ? level : Math.abs(swing)) * 1.6);
       phase = oneway ? (phase + dt * 4.3 * level) % 1 : swing * 0.72;
       uniforms.level.value = size; uniforms.shift.value = phase;
     } });
+    pivot = null;
   }
-  for (const line of space.roads) road(line, line.points.map((p) => new THREE.Vector3(X(p[0]), p[2] ?? space.height(p), Z(p[1]))));
-  const away = right + 1.7;
-  road({ ch: space.cone, color: 'shield', tube: false }, [[X(space.jack), -1, rear + 0.1], [X(space.jack + 15), -1.3, rear + 0.7], [(X(space.jack) + right) / 2, -1.7, rear + 0.9], [right - 0.6, -1.5, rear + 0.6], [away, -0.4, 1.4], [away, 1.0, 0.2]].map((p) => new THREE.Vector3(...p)));
-
-  /* ----- スピーカー（箱は別。大きさは縮めてある） ----- */
-  const cone = new THREE.Group(), paper = new THREE.MeshStandardMaterial({ color: '#4d4238', roughness: 0.9, side: THREE.DoubleSide });
-  const lathe = (list, material) => { const m = new THREE.Mesh(new THREE.LatheGeometry(list.map(([a, b]) => new THREE.Vector2(a, b)), 40), material); m.rotation.x = Math.PI / 2; return m; };
-  cone.add(lathe([[0, 0.28], [0.3, 0.2], [0.42, 0], [1.35, 0.75]], paper), lathe([[0.4, -0.5], [0.4, 0.05]], new THREE.MeshStandardMaterial({ color: '#c4622d', roughness: 0.5, side: THREE.DoubleSide })));
-  cone.position.set(away, 1.9, 0); scene.add(cone);
-  rod(0.8, 0.55, iron, away, 1.9, -0.75, 'z');
-  const rim = add(new THREE.TorusGeometry(1.45, 0.08, 10, 44), metal('#868a90', 0.4), away, 1.9, 0.78);
-  rim.renderOrder = 0;
-  for (let i = 0; i < 4; i++) { const a = (i + 0.5) * Math.PI / 2, rib = add(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(Math.cos(a) * 0.7, Math.sin(a) * 0.7, -0.6), new THREE.Vector3(Math.cos(a) * 1.45, Math.sin(a) * 1.45, 0.78)), 1, 0.07, 6), metal('#868a90', 0.4), away, 1.9, 0); rib.renderOrder = 0; }
-  parts.push({ ch: space.cone, tube: false, show(_, swing) { cone.position.z = swing * 0.24; } });
+  const point = (p) => (whole ? whole.point(p) : p);
+  for (const line of space.roads) road(line, line.points.map((p) => new THREE.Vector3(X(p[0]), p[2] ?? space.height(p), Z(p[1]))).map(point));
+  /* ----- スピーカー ----- */
+  const paper = new THREE.MeshStandardMaterial({ color: '#4d4238', roughness: 0.9, side: THREE.DoubleSide, ...(whole && { transparent: true, opacity: 0.55, depthWrite: false }) }), copper = new THREE.MeshStandardMaterial({ color: '#c4622d', roughness: 0.5, side: THREE.DoubleSide }), rimmed = metal('#868a90', 0.4);
+  /** at = 枠の中心より少し後ろ、k = 大きさ（枠の半径 1.45 のとき 1）、tilt = 上を向く角度。客席側が +z */
+  function speaker(at, k, tilt = 0) {
+    const cone = new THREE.Group(), all = pivot = new THREE.Group();
+    const lathe = (list, material) => { const m = new THREE.Mesh(new THREE.LatheGeometry(list.map(([a, b]) => new THREE.Vector2(a, b)), 40), material); m.rotation.x = Math.PI / 2; return m; };
+    cone.add(lathe([[0, 0.28], [0.3, 0.2], [0.42, 0], [1.35, 0.75]], paper), lathe([[0.4, -0.5], [0.4, 0.05]], copper));
+    all.add(cone); all.position.copy(at); all.rotation.x = -tilt; all.scale.setScalar(k); (whole ? whole.root : scene).add(all);
+    rod(0.8, 0.55, iron, 0, 0, -0.75, 'z');
+    add(new THREE.TorusGeometry(1.45, 0.08, 10, 44), rimmed, 0, 0, 0.78);
+    for (let i = 0; i < 4; i++) { const a = (i + 0.5) * Math.PI / 2; add(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(Math.cos(a) * 0.7, Math.sin(a) * 0.7, -0.6), new THREE.Vector3(Math.cos(a) * 1.45, Math.sin(a) * 1.45, 0.78)), 1, 0.07, 6), rimmed); }
+    const glow = rod(0.46, 0.5, lit(SIDES[0]), 0, 0, -0.2, 'z', 4); // 電流が流れるコイル
+    parts.push({ ch: space.cone, tube: false, show(level, swing) { cone.position.z = swing * 0.24; glow.material.opacity = 0.8 * Math.min(1, level); } });
+    pivot = null;
+  }
+  const cable = { ch: space.cone, color: 'cable', tube: false }, jack = [X(space.jack), -1];
+  space.wires.cable ||= '#23252a';
+  if (whole) {
+    const out = point(new THREE.Vector3(...jack, rear - 0.02)), hub = whole.plug || whole.speakers.reduce((sum, { at }) => sum.add(at), new THREE.Vector3()).divideScalar(whole.speakers.length).setZ(whole.speakers[0].at.z * 0.35);
+    // ヘッドの裏から箱の裏へ（一体型は、箱の中をまっすぐ下へ）
+    const back = whole.plug ? hub.z - 2.4 : hub.z;
+    road({ ...cable, thick: 3 }, [out, new THREE.Vector3(out.x * 0.9, out.y - (whole.plug ? 0.4 : 1), whole.plug ? back : (out.z + hub.z) / 2), new THREE.Vector3((out.x + hub.x) / 2, (out.y + hub.y) / 2, back), new THREE.Vector3(hub.x, hub.y + 0.6, back + 0.3), hub]);
+    for (const { at, r, tilt } of whole.speakers) {
+      const k = r / 1.53, end = new THREE.Vector3(0, 0, -1.02 * k).applyAxisAngle(new THREE.Vector3(1, 0, 0), -tilt).add(at);
+      speaker(at, k, tilt);
+      road({ ...cable, thick: 2.4 }, [hub, hub.clone().lerp(end, 0.45).setZ(Math.min(hub.z + 1.5, end.z - 1)), end.clone().add(new THREE.Vector3(0, 0, -1)), end]);
+    }
+  } else { // 箱は別。大きさは縮めてある
+    const away = right + 1.7;
+    road({ ...cable, thick: 1.7 }, [[jack[0], -1, rear + 0.1], [X(space.jack + 15), -1.3, rear + 0.7], [(jack[0] + right) / 2, -1.7, rear + 0.9], [right - 0.6, -1.5, rear + 0.6], [away, -0.4, 1.4], [away, 1.0, 0.2]].map((p) => new THREE.Vector3(...p)));
+    speaker(new THREE.Vector3(away, 1.9, 0), 1);
+  }
 
   /* ----- 見る向き。1本指・ドラッグ = 回す、2本指・ホイール = 拡大 ----- */
-  const canvas = renderer.domElement, target = new THREE.Vector3(0.95, 0.55, 0), span = wide * 0.64, view = { yaw: -0.3, pitch: -0.52, zoom: 1 };
-  canvas.className = 'isim-amp3d'; canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', 'アンプの中を流れる電流');
+  const canvas = renderer.domElement, from = whole ? whole.centre : new THREE.Vector3(0.95, 0.55, 0), target = from.clone(), view = whole ? { yaw: 0.42, pitch: 0.14, zoom: 1 } : { yaw: -0.3, pitch: -0.52, zoom: 1 };
+  // 全体は、近づくほどヘッドの方を向く
+  canvas.className = whole ? 'isim-amp3d is-whole' : 'isim-amp3d'; canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', 'アンプの中を流れる電流');
   let [w, h] = [0, 0];
   function draw() {
     const [cw, ch] = [canvas.clientWidth, canvas.clientHeight];
     if (!cw || !ch) return;
     if (cw !== w || ch !== h) { [w, h] = [cw, ch]; renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.setSize(cw, ch, false); camera.aspect = cw / ch; camera.updateProjectionMatrix(); }
-    const far = Math.max(span / Math.tan(Math.PI / 12) / camera.aspect, wide * 1.1) / view.zoom, flat = Math.cos(view.pitch) * far;
+    const lens = Math.tan(Math.PI / 12), fit = whole ? Math.max(whole.size.y * 0.56 / lens, Math.hypot(whole.size.x, whole.size.z) * 0.54 / lens / camera.aspect) + whole.size.z / 2 : Math.max(wide * 0.64 / lens / camera.aspect, wide * 1.1);
+    if (whole) target.lerpVectors(from, whole.head, Math.min(1, Math.max(0, (view.zoom - 1) / 1.4)));
+    const far = fit / view.zoom, flat = Math.cos(view.pitch) * far;
     camera.position.set(Math.sin(view.yaw) * flat, Math.sin(view.pitch) * far, Math.cos(view.yaw) * flat).add(target);
     camera.lookAt(target);
     renderer.render(scene, camera);
   }
   const held = new Map();
   let apart = 0;
-  const zoom = (by) => { view.zoom = Math.max(0.7, Math.min(5, view.zoom * by)); draw(); };
+  const zoom = (by) => { view.zoom = Math.max(0.7, Math.min(whole ? 9 : 5, view.zoom * by)); draw(); };
   canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); held.set(e.pointerId, [e.clientX, e.clientY]); apart = 0; });
   canvas.addEventListener('pointermove', (e) => {
     const was = held.get(e.pointerId);
@@ -237,5 +276,5 @@ export function createInside(space) {
   for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, (e) => { held.delete(e.pointerId); apart = 0; });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
   new ResizeObserver(draw).observe(canvas);
-  return { node: canvas, parts, draw, view, strip: space.strip };
+  return { node: canvas, parts, draw, view, strip: space.strip, turn: whole?.turn, setMode: whole?.setMode };
 }
