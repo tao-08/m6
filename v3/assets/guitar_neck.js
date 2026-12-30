@@ -218,8 +218,8 @@ export const ACTIONS = { electric: [1.8, 1.4, 0.6, 0.4], bass: [2.3, 1.8, 0.6, 0
 export const NECK_SINK = 0.002;
 const BOARD_RISE = 9.5; // mm
 const DEEP_POCKET = { gt: [0, 1, 3, 14, 15], ba: [0, 1, 2, 8, 9, 10] };
-/** 指板の裏が胴の表と同じ高さの形（SG・フライングV・エクスプローラー）。V の図面2枚の横の姿で確認し、胴の表が平らなほか2つにも使う。厚みは 1/4 インチ */
-const FLUSH_BOARD = [6, 7, 8];
+/** 指板の裏が胴の表と同じ高さの形（SG・フライングV・エクスプローラー・レスポール スペシャル2つ）。SG・V・スペシャル（ダブルカッタウェイ）は図面の横の姿で確認し、胴の表が平らなほか2つにも使う。厚みは 1/4 インチ */
+const FLUSH_BOARD = [6, 7, 8, 21, 22];
 /** 指板の面が胴から出る高さ（mm）。決めていない形は null */
 export const boardRise = (pre, shape) => (DEEP_POCKET[pre].includes(shape) ? BOARD_RISE : pre === 'gt' && FLUSH_BOARD.includes(shape) ? 6.35 : null);
 export const SADDLE_TOP = 0.023; // ブリッジの駒の上（下の detailedBridge の高さ）

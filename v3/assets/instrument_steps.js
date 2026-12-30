@@ -58,7 +58,7 @@ const STEPS = [
  *   gibson = 接着してから塗る。ナットは塗る前。塗ったあとはペグ → ピン → 電装とノブ → ブリッジと弦（Gibson USA の工場見学の動画）
  *   prs = 接着してから塗る。ピン → ペグ → ブリッジ → 電装 → ナット → 弦（PRS 公式の組み立ての動画。ノブの前後は未確認）
  *   rick = 接着してから塗る。ペグ・ブリッジ・ナットを付けてから電装（4003 の工場の写真。ナットがブリッジのあとなのは、低い解像度の写真1枚から）
- *   acoustic = 別々に塗ってから接着し、そのあとフレット → ブリッジ → ナット → ペグ（Yamaha の説明と、島村楽器の掛川工場の見学）
+ *   acoustic = 別々に塗ってから接着し、そのあとフレット → ブリッジ → ナット → ペグ（Yamaha の説明と、島村楽器の掛川工場の見学。ピックガードとピンは最後（Martin の製造責任者の説明。工場では弦を張ったあと））
  *   set = そのほかの接着の形。グレッチは、接着してから塗り、ペグ・ブリッジ・電装を付ける（カスタムショップの見学の動画）。ナットとピンの前後は未確認
  * バインディングは、ネックを付ける前の白木の胴に巻く（グレッチと Gibson の動画）。描いた f字孔（drawn）は塗装のうちなので、胴を塗るまで出さない。
  * つまみがピックガードやコントロールプレートに付く形は、ピックガードを先に選び、電装を板に組んでから胴に載せる（own.board）。
@@ -74,7 +74,7 @@ const ORDERS = {
   gibson: ['body', 'bind', ...NECK_WORK, 'join', 'nut', ...PAINTING, 'peg', 'pin', 'wiring', 'cover', 'knob', 'bridge', 'finish', 'done'],
   prs: ['body', 'bind', ...NECK_WORK, 'join', ...PAINTING, 'pin', 'peg', 'bridge', 'wiring', 'cover', 'knob', 'nut', 'finish', 'done'],
   rick: ['body', 'bind', ...NECK_WORK, 'join', ...PAINTING, 'peg', 'bridge', 'nut', 'wiring', 'cover', 'knob', 'pin', 'finish', 'done'],
-  acoustic: ['body', 'bind', ...PAINTING, 'neck', 'board', 'inlay', 'varnish', 'join', 'fret', ...HARDWARE, 'nut', 'peg', 'pin', 'finish', 'done'],
+  acoustic: ['body', 'bind', ...PAINTING, 'neck', 'board', 'inlay', 'varnish', 'join', 'fret', ...HARDWARE.filter((id) => id !== 'cover'), 'nut', 'peg', 'cover', 'pin', 'finish', 'done'],
   set: ['body', 'bind', ...NECK_WORK, 'join', ...PAINTING, 'nut', 'peg', 'bridge', 'wiring', 'cover', 'knob', 'pin', 'finish', 'done'],
 };
 const MAKERS = { gibson: { gt: [2, 5, 6, 7, 8, 21, 22], ba: [] }, prs: { gt: [PRS], ba: [] }, rick: { gt: [16, 17, 18, 19], ba: [12, 13] }, acoustic: { gt: [FaceParts.ACOUSTIC], ba: [] } };

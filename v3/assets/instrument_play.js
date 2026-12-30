@@ -63,6 +63,7 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
   const ringing = new Map(); // 弦 → 鳴っている音
   let strumTurn = 0;
   const inside = createAmpView(); // アンプの中の絵
+  let front = null, fronting = null, whole = false; // アンプの実物の3D（開いたときに読み込む。使えない環境では false）と、全体を見ているか
   let looking = false, how = 'flat'; // アンプの中を見ているか、どう見るか
   const circuit = createBoard((flow) => { if (sound?.choices[picks]) onFlow?.({ ...flow, used: sound.choices[picks] }); }, (key, value, done) => {
     const names = { low: ['B'], mid: ['M'], high: ['T'] }[key] ?? drawnKnobs(key === 'volume' ? 'V' : 'T');
@@ -322,15 +323,32 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
   /** アンプの選択とつまみ。つまみは回している間も音が変わる */
   function ampPanel() {
     const pre = sound.pre, list = Object.entries(AMPS).filter(([, a]) => a.bass === sound.bass);
-    const dials = el('div', { class: 'isim-dials' }), box = el('div'), ways = el('div'), modes = el('div');
+    const dials = el('div', { class: 'isim-dials' }), box = el('div'), ways = el('div'), modes = el('div'), face = el('div', { class: 'isim-face' });
+    const ranges = new Map(); // つまみのスライダー。3Dで回せるものは隠し、キーで選んだときだけ出す
+    const turn = (id, value) => { const kind = chosen[pre], own = id === 'gain' || id === 'master' ? sideOf(kind) : kind; turned[own] = { ...turned[own], [id]: value }; tell(kind); if (looking) inside.turn(knobsOf(kind)); };
+    /** 実物の3Dを、選んだアンプと値に合わせる */
+    const pose = async () => {
+      const kind = chosen[pre];
+      face.hidden = !kind || front === false;
+      if (face.hidden) return;
+      fronting ??= import('./instrument_amp_front.js').then((m) => m.createAmpFront({ labels: KNOBS, turn: (id, value) => front.onTurn(id, value) })).catch(() => false);
+      front = await fronting;
+      if (!front) { face.hidden = true; return; }
+      if (kind !== chosen[pre]) return;
+      front.onTurn = (id, value) => { turn(id, value); if (ranges.has(id)) ranges.get(id).value = value; };
+      const now = knobsOf(kind), solids = front.show(kind, now, now.mode, whole);
+      if (front.node.parentNode !== face) face.prepend(front.node);
+      for (const [id, range] of ranges) range.parentNode.classList.toggle('is-solid', solids.includes(id));
+    };
+    face.append(switcher('', 'アンプの見え方', [['つまみ', false], ['全体', true]].map(([text, on]) => [text, on === whole, () => { whole = on; pose(); }]), () => {}));
     const eye = el('button', { type: 'button', class: 'isim-variant', 'aria-pressed': String(looking), text: 'アンプの中', on: { click: () => { looking = !looking; eye.setAttribute('aria-pressed', String(looking)); fill(); if (chosen[pre]) tell(chosen[pre]); if (looking) demo(); } } });
     const fill = () => {
       const kind = chosen[pre];
-      dials.hidden = box.hidden = eye.hidden = !kind; modes.hidden = true;
+      face.hidden = dials.hidden = box.hidden = eye.hidden = !kind; modes.hidden = true;
       inside.node.toggleAttribute('hidden', !kind || !looking);
       ways.hidden = !looking;
       if (!kind) return;
-      const views = [['平面', 'flat'], ['3D', 'inside'], ...(hasWhole(kind) ? [['全体', 'whole']] : [])], look = () => inside.draw(kind, views.some(([, id]) => id === how) ? how : 'inside', knobsOf(kind).mode, knobsOf(kind));
+      const views = [['平面', 'flat'], ['3D', 'inside'], ...(hasWhole(kind) ? [['透視', 'whole']] : [])], look = () => inside.draw(kind, views.some(([, id]) => id === how) ? how : 'inside', knobsOf(kind).mode, knobsOf(kind));
       if (looking) look();
       ways.replaceChildren(switcher('', 'アンプの中の見え方', views.map(([text, id]) => [text, id === how, () => { how = id; look(); }]), () => {}));
       modes.hidden = !AMPS[kind].modes;
@@ -338,16 +356,20 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
       const back = turned[kind]?.back ?? backOf(kind);
       box.replaceChildren(switcher('', 'スピーカーの箱', [['open', '背面開放'], ['closed', '密閉']].map(([id, text]) => [text, id === back, () => { turned[kind] = { ...turned[kind], back: id }; tell(kind); }]), () => {}));
       const now = knobsOf(kind);
+      ranges.clear();
       dials.replaceChildren(...Object.entries(KNOBS).filter(([id]) => id in now && !(id === 'mid' && AMPS[kind].noMid)).map(([id, text]) => {
         const range = el('input', { type: 'range', min: 0, max: 1, step: id === 'fac' ? 0.2 : 0.05, value: now[id] });
-        range.addEventListener('input', () => { const own = id === 'gain' || id === 'master' ? sideOf(kind) : kind; turned[own] = { ...turned[own], [id]: Number(range.value) }; tell(kind); if (looking) inside.turn(knobsOf(kind)); });
+        range.addEventListener('input', () => { turn(id, Number(range.value)); if (front) front.set(knobsOf(kind)); });
+        ranges.set(id, range);
         return el('label', { class: 'isim-slide' }, el('span', { text }), range);
       }));
+      pose();
     };
     fill();
     return el('div', { class: 'isim-amp' },
       switcher('isim-amps', 'アンプ', [['', 'なし'], ...list.map(([id, a]) => [id, a.name])].map(([id, text]) => [text, id === chosen[pre], () => { chosen[pre] = id; route(); fill(); }]), () => {}),
       modes,
+      face,
       eye,
       ways,
       inside.node,
