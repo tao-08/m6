@@ -173,7 +173,7 @@ export function createReal(renderer, stickers) {
   const materialOf = (name) => {
     if (materials[name]) return materials[name];
     const [base, spec] = name.split(':');
-    if (base === 'lens') return materials[name] = lensMaterial(spec, STRIPS, lensPower);
+    if (base === 'lens') return materials[name] = lensMaterial(spec, lensPower);
     const [roughness, metalness] = FINISHES[base];
     const params = { vertexColors: true, side: THREE.DoubleSide, roughness, metalness };
     if (base === 'guard') {

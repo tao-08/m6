@@ -107,8 +107,8 @@ function normals() {
   return flat.map((_, i) => [...joint(i, i), ...joint(i + 1, i)]);
 }
 
-/** paint = PAINTS の名前、strips = 映り込む照明（instrument_real.js の STRIPS）、power = 照明の明るさの uniform */
-export function lensMaterial(paint, strips, power) {
+/** paint = PAINTS の名前、power = 照明の明るさの uniform */
+export function lensMaterial(paint, power) {
   const { base, top, tall, soft } = LENS;
   const look = PAINTS[paint];
   const count = PROFILE.length - 1;
@@ -137,12 +137,11 @@ export function lensMaterial(paint, strips, power) {
       const vec3 LAMP = vec3(0.371, 0.557, 0.743);
 
       vec3 toWorld(vec3 v) { return normalize(mat3(modelMatrix) * v); }
-      // 外に映る部屋。instrument_real.js の brightness と同じ
+      // 外の面に映る部屋。大きくやわらかい照明と、反対側の弱い照り返し、上ほど明るい壁。細い照明を映すと、側面が縦すじだらけになる
+      const vec3 SOFTBOX = vec3(-0.381, 0.522, 0.763);
       float room(vec3 v) {
-        float c = 0.06 + 0.4 * pow((v.y + 1.0) / 2.0, 1.5) + 1.5 * smoothstep(0.75, 0.9, v.y);
-        float across = v.x + v.y * 0.4;
-        ${strips.map(([at, half, bright]) => `c += ${f(bright * 0.2)} * (1.0 - smoothstep(${f(half)}, ${f(half + 0.02)}, abs(across - ${f(at)})));`).join('\n        ')}
-        return c * power;
+        float side = smoothstep(0.3, 0.68, v.x + v.y * 0.4) * smoothstep(1.02, 0.94, v.x + v.y * 0.4); // 横の窓。円い側面に、ぼけた縦の照りを1本だけ作る
+        return (0.3 + 0.45 * smoothstep(-0.4, 0.9, v.y) + 1.3 * smoothstep(0.72, 0.98, dot(v, SOFTBOX)) + 0.35 * smoothstep(0.75, 0.97, dot(v, vec3(0.619, 0.1, 0.779))) + 1.1 * side) * power;
       }
       float fresnel(float c) { float f0 = 0.0387; return f0 + (1.0 - f0) * pow(1.0 - c, 5.0); }
       float hash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
