@@ -101,6 +101,8 @@
   const PICKUP_RING_SHAPES = [2, 5, 6, 7, 8, 9, 11, 12, 13];
   const PICKUP_RING_TYPES = [3, 4, 5];
   const hasPickupRing = (p) => PICKUP_RING_SHAPES.includes(p.gtShape) || [p.gtPuF, p.gtPuC, p.gtPuR].some((v) => PICKUP_RING_TYPES.includes(v));
+  // 枠を外せない形（中空・セミアコ: ES-335、グレッチ）。gtPuRing の「なし」を選べない。lib/face.php の FACE_FIXED_RING_GT と同じ
+  const FIXED_RING_SHAPES = [5, 12];
   // ベースでピックアップを選べる形（lib/face.php の FACE_PICKUP_BA と同じ）。baPuF・baPuR（フロント・リア）: 0 形のまま, 1 なし, 2 スプリット, 3 シングル, 4 ハム, 5 ソープバー, 6 メタルフレーム
   // baPuColor（選んだピックアップの色）: gtPuColor と同じ番号。3 と 6 は使わない
   const PICKUP_SHAPES_BA = [0, 1, 2, 6, 7];
@@ -192,7 +194,7 @@
     }
     if (!PICKUP_SHAPES.includes(out.gtShape)) out.gtPuF = out.gtPuC = out.gtPuR = 0;
     if (!out.gtPuF && !out.gtPuC && !out.gtPuR) out.gtPuColor = 0;
-    if (!hasPickupRing(out)) out.gtPuRing = 0;
+    if (!hasPickupRing(out) || (out.gtPuRing === 7 && FIXED_RING_SHAPES.includes(out.gtShape))) out.gtPuRing = 0;
     if (!PICKUP_SHAPES_BA.includes(out.baShape)) out.baPuF = out.baPuR = 0;
     if (!out.baPuF && !out.baPuR) out.baPuColor = 0;
     if (out.gtShape === ACOUSTIC) out.gtArm = out.gtLine = 0;
@@ -512,7 +514,7 @@
     return normalize(p);
   }
 
-  const FaceParts = { hasPickupRing, DRESSES, RIMLESS, SILVER, CLEAR, HAT_DEFAULTS, dyeable, SHORT_FRONTS, SHORT_BACKS, HAIR_STYLES, FIELDS, COLORS, INSTRUMENT_COLORS, NECK_WOODS, NECK_COLORS, BOARD_COLORS, HEAD_WOODS, WOOD_GRAINS, GRAIN_DEPTHS, SHAPE_DEFAULTS, BRIDGES, hasArm, armBridge, HIDDEN_SHAPES, F_HOLES, PICKUP_SHAPES, PICKUP_SHAPES_BA, FULL_GUARD, ACOUSTIC, VIOLIN, MOODS, FACE_BOX, counts: {
+  const FaceParts = { hasPickupRing, FIXED_RING_SHAPES, DRESSES, RIMLESS, SILVER, CLEAR, HAT_DEFAULTS, dyeable, SHORT_FRONTS, SHORT_BACKS, HAIR_STYLES, FIELDS, COLORS, INSTRUMENT_COLORS, NECK_WOODS, NECK_COLORS, BOARD_COLORS, HEAD_WOODS, WOOD_GRAINS, GRAIN_DEPTHS, SHAPE_DEFAULTS, BRIDGES, hasArm, armBridge, HIDDEN_SHAPES, F_HOLES, PICKUP_SHAPES, PICKUP_SHAPES_BA, FULL_GUARD, ACOUSTIC, VIOLIN, MOODS, FACE_BOX, counts: {
     skin: SKINS.length, brow: BROW_DRAW.length, eye: EYE_DRAW.length, nose: NOSE_DRAW.length, mouth: MOUTH_DRAW.length,
   }, mix, normalize, render, random };
 

@@ -41,6 +41,7 @@ const FACE_NATURAL_GRAIN = 2; // gtGrain・baGrain の「ナチュラル」
 const FACE_PICKUP_GT = [0, 1, 2, 3, 6, 7, 8, 9, 11, 13]; // ピックアップを選べる gtShape。assets/face_parts.js の PICKUP_SHAPES と同じ
 const FACE_PICKUP_BA = [0, 1, 2, 6, 7]; // ピックアップを選べる baShape。face_parts.js の PICKUP_SHAPES_BA と同じ
 const FACE_PICKUP_RING_GT = [2, 5, 6, 7, 8, 9, 11, 12, 13]; // 土台が元からある gtShape。face_parts.js の PICKUP_RING_SHAPES と同じ
+const FACE_FIXED_RING_GT = [5, 12]; // 枠を外せない gtShape（gtPuRing の「なし」= 7 を持てない）。face_parts.js の FIXED_RING_SHAPES と同じ
 const FACE_PICKUP_RING_TYPES = [3, 4, 5]; // 土台が付くピックアップ。face_parts.js の PICKUP_RING_TYPES と同じ
 // gtShape ごとの付けられるブリッジ（gtArm）。assets/face_parts.js の BRIDGES と同じ
 const FACE_BRIDGES = [
@@ -156,6 +157,9 @@ function face_parts_clean(mixed $in, bool $stored = false): ?array
         $out['gtPuColor'] = 0;
     }
     if (!in_array($out['gtShape'], FACE_PICKUP_RING_GT, true) && !array_intersect([$out['gtPuF'], $out['gtPuC'], $out['gtPuR']], FACE_PICKUP_RING_TYPES)) {
+        $out['gtPuRing'] = 0;
+    }
+    if ($out['gtPuRing'] === 7 && in_array($out['gtShape'], FACE_FIXED_RING_GT, true)) {
         $out['gtPuRing'] = 0;
     }
     if (!in_array($out['baShape'], FACE_PICKUP_BA, true)) {

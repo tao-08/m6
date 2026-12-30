@@ -48,6 +48,9 @@ $puBaOf = static fn(array $in): array => array_values(array_intersect_key(face_p
 check('顔: ベースも位置を選ばなければ色を戻す', [$puBaOf(['baShape' => 0, 'baPuR' => 3, 'baPuColor' => 4]), $puBaOf(['baShape' => 0, 'baPuColor' => 4])], [[0, 3, 4], [0, 0, 0]]);
 check('顔: 土台の色は土台があるときだけ残す', [$ringOf(['gtShape' => 2]), $ringOf(['gtShape' => 0]), $ringOf(['gtShape' => 0, 'gtPuF' => 3]), $ringOf(['gtShape' => 10, 'gtPuF' => 3])], [2, 0, 2, 0]);
 check('顔: 土台の「なし」は保存できる', face_parts_clean(['gtShape' => 2, 'gtPuRing' => 7])['gtPuRing'], 7);
+preg_match('/const FIXED_RING_SHAPES = (\[[0-9, ]*\]);/', $js, $fixedRing);
+check('顔: 枠を外せない形は PHP と JS で同じ', json_decode($fixedRing[1] ?? ''), FACE_FIXED_RING_GT);
+check('顔: 枠を外せない形は「なし」を持てない', array_map(static fn(int $s): int => face_parts_clean(['gtShape' => $s, 'gtPuRing' => 7])['gtPuRing'], FACE_FIXED_RING_GT), [0, 0]);
 require_once __DIR__ . '/../lib/instrument_favorite.php';
 $longest = instrument_favorite_clean('gt', ['gtGuard' => 2] + array_map(static fn(array $f): int => $f[1], array_filter(FACE_FIELDS, static fn(string $k): bool => str_starts_with($k, 'gt'), ARRAY_FILTER_USE_KEY)) + ['screws' => 1]);
 check('顔: お気に入りの保存文字列は列の長さ（VARCHAR(400)）に収まる', $longest !== null && strlen(json_encode($longest)) <= 400, true);
