@@ -39,7 +39,7 @@ export const HEADS = {
   bassPoint: { pegs: [0.064, 0.072, 0.056], post: 0.031,
     d: 'M -32 0 C -40 -40 -54 -100 -54 -184 C -54 -196 -44 -196 -34 -188 C -20 -178 -8 -186 0 -202 C 8 -186 20 -178 34 -188 C 44 -196 54 -196 54 -184 C 54 -100 40 -40 32 0 Z' },
 };
-export const GUITAR_HEADS = ['six', 'six', 'three', 'six', 'six', 'three', 'three', 'three', 'point', 'three', 'square', 'three', 'three', 'six', 'six', 'six', 'three', 'three', 'three', 'three', 'three'];
+export const GUITAR_HEADS = ['six', 'six', 'three', 'six', 'six', 'three', 'three', 'three', 'point', 'three', 'square', 'three', 'three', 'six', 'six', 'six', 'three', 'three', 'three', 'three', 'three', 'three', 'three'];
 export const BASS_HEADS = ['bassFour', 'bassFour', 'bassFour', 'bassTwo', 'bassTwo', 'bassPoint', 'bassTwo', 'bassTwo'];
 /*
  * ----- 曲線の形ごとのヘッド -----
@@ -52,6 +52,7 @@ export const BASS_HEADS = ['bassFour', 'bassFour', 'bassFour', 'bassTwo', 'bassT
  *   oneSide   糸巻きが片側に並ぶ
  *   nut       ナット [左, 上, 幅, 高さ]
  *   nutColor  ナットの色。無ければ白
+ *   boardLip  true なら、ナットの先にも指板が少し残る（フェンダーとミュージックマン）
  *   bushing   軸の根元の丸い座金の半径。あれば軸を立体にする
  *   rod       ナットの上の板 { edge: 上から下への右半分の縁, color, rim: 白い縁の幅, screws, screwColor }。左右対称
  *   badges    面に付ける名前や印 [{ lines: 線の点の並び, width: 線の太さ, color, logo: メーカーのロゴか }]
@@ -129,7 +130,7 @@ export function headPainter({ bursts, hex, grain, draw, pale, finish, detail }) 
   return paint;
 }
 /** ナットの幅をネックの幅に合わせて、部品を置く */
-export function curveHead(b, c, { top, front, width, face, color, edgeColor, paint, metal, detail, finish, neck, real, bass, nutTop = 0.022 }) { // face は表だけを塗るときの色（ほかは color）。neck はボルトオンのネック（リアル）。ヘッドは一段後ろにずれた平らな板になる。real だけなら、ネックの裏と同じ高さの裏にする
+export function curveHead(b, c, { top, front, width, face, color, edgeColor, paint, metal, detail, finish, neck, real, bass, nutTop = 0.022, slots }) { // face は表だけを塗るときの色（ほかは color）。neck はボルトオンのネック（リアル）。ヘッドは一段後ろにずれた平らな板になる。real だけなら、ネックの裏と同じ高さの裏にする
   const thin = Boolean(neck);
   const k = width / c.nut[2]; // 1mm の大きさ
   const sy = c.headScaleY || 1;
@@ -224,7 +225,47 @@ export function curveHead(b, c, { top, front, width, face, color, edgeColor, pai
     b.add(rod(V(...at(x, y), front), V(...at(x, y), front + 0.012), 0.0032, 8), metal);
   } else for (const [x, y] of c.pegs) b.add(circle(0.0045, ...at(x, y), front + 0.005, 8), metal);
   const [x, y, w, h] = c.nut;
+  if (slots) {
+    slottedNut(b, { top, front, width, deep: h * k, low: nutTop, color: c.nutColor || '#f4efe2', ...slots });
+    if (thin && c.boardLip) boardLip(b, { join, top, front, width, mm: k, ...slots });
+    return;
+  }
   b.add(box(w * k, h * k, nutTop - 0.012, V(x * k + w * k / 2, top - (y + h / 2) * k, front + (nutTop + 0.012) / 2)), c.nutColor || '#f4efe2');
+}
+const NUT_PAST = 0.0003; // ナットが指板の端より先へ出る長さ。端の面と同じ位置だと、角度によってちらつく
+/** 弦の溝を切ったナット。low = 弦の下の面（溝の底）、xs・gauges = 弦の位置と太さ。溝の深さは弦の太さの半分ほど。指板の下まで通して、指板の端を隠す */
+function slottedNut(b, { top, front, width, deep, low, xs, gauges, color }) {
+  const half = width / 2 - 0.00015; // 指板の横の面と重ねない
+  const high = (i) => low + gauges[i] * 0.6;
+  const line = [[-half, 0.015 - BOARD_DEEP], [half, 0.015 - BOARD_DEEP], [half, high(xs.length - 1) - 0.0005], [half - 0.0006, high(xs.length - 1)]];
+  for (let i = xs.length - 1; i >= 0; i--) {
+    const r = gauges[i] / 2 + 0.00012;
+    line.push([xs[i] + r, high(i)], [xs[i] + r * 0.8, low + r * 0.35], [xs[i], low - 0.0001], [xs[i] - r * 0.8, low + r * 0.35], [xs[i] - r, high(i)]);
+  }
+  line.push([-half + 0.0006, high(0)], [-half, high(0) - 0.0005]);
+  // 断面を x と高さで描き、弦の向きへ伸ばす
+  const g = new THREE.ExtrudeGeometry(new THREE.Shape(line.map(([x, z]) => new THREE.Vector2(x, z))), { depth: deep, bevelEnabled: false });
+  b.add(g.rotateX(PI / 2).translate(0, top + NUT_PAST, front), color);
+}
+/** ナットの先に残る指板。少し平らに続いてから、ヘッドの面へ丸く下りる */
+function boardLip(b, { join, top, front, width, mm, board, boardFinish }) {
+  const flat = 2 * mm;
+  let end = Math.min(8.5 * mm, join.flat);
+  const span = (y) => { const [l, r] = join.sides(y); return r - l; };
+  while (end > 5 * mm && span(end) > width * 1.05) end -= 0.0005; // ヘッドが横へ広がる手前まで
+  const rows = Array.from({ length: 11 }, (_, i) => {
+    const y = i ? flat + (end - flat) * (i - 1) / 9 : 0;
+    const face = join.face(y, front);
+    const [l, r] = join.sides(y);
+    return { y, l, r, face, z: Math.max(face, lerp(front + 0.015, join.face(end, front), smooth((y - flat) / (end - flat)))) + 0.0001 };
+  });
+  const quads = (make) => flatMesh(rows.slice(1).flatMap((far, i) => { const [p, q, r, t] = make(rows[i], far); return [...p, ...q, ...r, ...p, ...r, ...t]; }));
+  const height = (y) => { const i = Math.max(1, rows.findIndex((v) => v.y >= y - top) % rows.length); if (y - top >= end) return join.face(y - top, front); const [a, z] = [rows[i - 1], rows[i]]; return a.z + (z.z - a.z) * (y - top - a.y) / (z.y - a.y); }; // 面の向きを決めるための高さ
+  b.add(alongSlope(quads((a, z) => [[a.l, top + a.y, a.z], [a.r, top + a.y, a.z], [z.r, top + z.y, z.z], [z.l, top + z.y, z.z]]), height), board, { finish: boardFinish });
+  for (const s of ['l', 'r']) b.add(quads((a, z) => {
+    const wall = [[a[s], top + a.y, a.face - 0.0005], [a[s], top + a.y, a.z], [z[s], top + z.y, z.z], [z[s], top + z.y, z.face - 0.0005]];
+    return s === 'l' ? wall.reverse() : wall;
+  }), board, { finish: boardFinish });
 }
 /**
  * ヘッドのバインディング。表の縁に沿う細い線と、その外側の横の面。poly = 輪郭（ナットが高さ 0）、height(y) = 表の面の高さ、
@@ -350,7 +391,7 @@ export function headStrings(b, posts, { top, front, xs, oneSide, heights, radii,
   const guides = five ? stringGuides(b, five, posts, { top, front, xs, heights, radii }) : [];
   (five ? posts : oneSide ? [...posts].sort(near) : [...left, ...(left.length ? right : right.reverse())]).slice(0, xs.length).forEach(([x, y], i) => {
     const path = [V(xs[i], top, front + (heights?.[i] ?? 0.024)), ...(guides[i] ? [guides[i]] : []), V(five ? x - five.sides[i] * five.wrap : x, y, front + 0.008)];
-    for (let n = 1; n < path.length; n++) b.add(rod(path[n - 1], path[n], radii?.[i] ?? 0.0012, skin.finish === 'string' ? 6 : 4, skin.finish === 'string'), skin.hex, { finish: skin.finish });
+    for (let n = 1; n < path.length; n++) b.add(rod(path[n - 1], path[n], radii?.[i] ?? 0.0012, skin.finish === 'string' ? 6 : radii ? 5 : 4, Boolean(radii) || skin.finish === 'string'), skin.hex, { finish: skin.finish });
   });
 }
 /** ストリングガイドの断面 [半径, 高さ]（mm、皿の下の面が 0）。角で線を分ける。screw = 中央のネジの [半径, 頭の高さ] */

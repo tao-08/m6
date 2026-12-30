@@ -121,8 +121,8 @@ function tools(b, matrix, detail) {
 
 /* ----- 裏の形 ----- */
 /** 刻みの入った箱と、両端のとがった薄い板（KLUSON）。row = [先の側, ナットの側] が隣とネジを共有するか */
-function kluson(t, { metal, worm, row = [false, false] }) {
-  const [wide, tip, tail] = [8.25, 13.8, -10]; // 板の半幅と、ネジの位置
+function kluson(t, { metal, worm, row = [false, false], pitch = 23.8 }) { // pitch = 隣の糸巻きまでの長さ
+  const [wide, tip, tail] = [8.25, 13.8, row[1] ? 13.8 - pitch : -10]; // 板の半幅と、ネジの位置
   const shape = new THREE.Shape();
   const end = (at, s, shared) => { // s = 1 は先の側。端を a の正から負へ描く（ナットの側は逆）
     const y = (d) => at + s * d;
@@ -316,7 +316,7 @@ export function drawTuners(b, type, { pegs, outline, oneSide, sides, k: unit, ba
   const k = unit * (type.size || 1);
   const [first, last] = [pegs[0], pegs.at(-1)];
   const line = Math.hypot(last[0] - first[0], last[1] - first[1]);
-  const row = oneSide ? pegs.map((p) => p[1]) : null;
+  const rowOf = (x) => (oneSide ? pegs : type.row ? pegs.filter((p) => p[0] * x > 0) : []).map((p) => p[1]); // 同じ側に並ぶ糸巻き
   pegs.forEach(([x, y], i) => {
     // つまみの向き。1列に並ぶ形は列に垂直で左、左右に分かれる形は横
     const lean = (type.tilt || 0) * PI / 180;
@@ -336,8 +336,9 @@ export function drawTuners(b, type, { pegs, outline, oneSide, sides, k: unit, ba
     const wormEdge = edgeAt(outline, at(0, worm), dir) / k;
     const base = Math.max(type.base ?? kind.base, wormEdge + 3); // つまみはヘッドの縁に触れない
     // 隣と共有するネジ。いちばん先とナットの側だけ、とがった端になる
-    const shared = type.row && row ? [y < Math.max(...row) - 1e-6, y > Math.min(...row) + 1e-6] : undefined;
-    kind.body(t, { metal, worm, edge: Math.min(edge, wormEdge), row: shared });
+    const row = rowOf(x);
+    const shared = type.row && row.length ? [y < Math.max(...row) - 1e-6, y > Math.min(...row) + 1e-6] : undefined;
+    kind.body(t, { metal, worm, edge: Math.min(edge, wormEdge), row: shared, ...(!oneSide && row.length > 1 && { pitch: Math.abs(row[1] - row[0]) / k }) });
     const from = type.button === 'clover' ? 15 : 6;
     t.turned([[[kind.rod, from], [kind.rod, base + (type.button === 'clover' ? 10 : 0.6)], ...(type.button === 'clover' ? [[kind.rod * 0.6, base + 12.4], [0, base + 13]] : [])]], [0, worm, kind.high], metal, { axis: 'a', sides: t.fine ? 10 : 6 });
     t.button(button, [base, worm, kind.high], type.color || metal, type.color ? 'plastic' : 'metal');

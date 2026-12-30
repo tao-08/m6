@@ -244,6 +244,8 @@ export function shell(b, outlinePoints, { finish = 'body', flare, thick, depth, 
   const backPts = behind ? pts.map((p) => behind.get(p)) : pts;
   const backMiters = behind ? mitersOf(backPts.map((a, i) => { const d = backPts[(i + 1) % n].clone().sub(a).normalize(); return new THREE.Vector2(d.y, -d.x); })) : miters;
   const inside = gentle ? gentle[0] : belly || front ? 0.009 : 0; // 裏の丸みが輪郭より内側へ入る幅
+  /** 縁の丸みの高さ。full = 小さくしないときの高さ。削りで薄い所は、表と裏の丸みが重ならないように full までにする */
+  const tallOf = (full) => (gentle ? (belly ? Math.min(gentle[1], full) : gentle[1]) : full);
   const paint = new THREE.Color(color);
   const tongue = new Set(heel?.tab);
   /** 縁の丸みの大きさの割合。舌の脇は小さくして、胴の縁へなめらかに戻す */
@@ -280,15 +282,15 @@ export function shell(b, outlinePoints, { finish = 'body', flare, thick, depth, 
   if (front) {
     const low = new Map(pts.map((p, i) => [p, drop ? drop(p.x - miters[i].x * dip(p), p.y - miters[i].y * dip(p)) : 0])); // 面とつながる所の下がり
     const steps = segments + 1;
+    const tall = (p) => tallOf(thick + (belly ? BACK_LAYER * 0.64 : 0) - low.get(p) * 0.5); // 肘の削りで薄い所は、丸みも浅くする
     ring((p) => -dip(p) - 0.002, (x, y, p) => rim - low.get(p) - 0.0005, () => [0, 1], (x, y) => front.hue(x, y)); // 面の下へ少し差し込み、つなぎ目のすき間をふさぐ
     for (let k = 0; k <= steps; k++) {
       const t = (k / steps) * PI / 2;
-      const tall = (p) => (gentle ? gentle[1] : thick + (belly ? BACK_LAYER * 0.64 : 0) - low.get(p) * 0.5); // 肘の削りで薄い所は、丸みも浅くする
       ring((p) => flare * soft(p) - (flare * soft(p) + dip(p)) * (1 - Math.sin(t)), (x, y, p) => rim - low.get(p) - tall(p) * (1 - Math.cos(t)), (p) => [Math.sin(t) / (flare + inside), Math.cos(t) / tall(p)],
         (x, y, p) => { const out = (x - p.x) * miters[pts.indexOf(p)].x + (y - p.y) * miters[pts.indexOf(p)].y > 0; return out ? front.hue(p.x, p.y) : front.hue(x, y); });
     }
     split = steps + 1;
-    ring((p) => flare * soft(p), (x, y, p) => rim - low.get(p) - (gentle ? gentle[1] : thick + (belly ? BACK_LAYER * 0.64 : 0) - low.get(p) * 0.5), () => [1, 0]); // 側面は胴の色
+    ring((p) => flare * soft(p), (x, y, p) => rim - low.get(p) - tall(p), () => [1, 0]); // 側面は胴の色
   // 表の縁の丸み（フチ）は、斜めにつなぐ所（コンター）でも表の色のまま
   } else for (let k = 0; k <= segments; k++) {
     const t = (k / segments) * PI / 2;
@@ -324,7 +326,7 @@ export function shell(b, outlinePoints, { finish = 'body', flare, thick, depth, 
     const t = (k / round) * PI / 2;
     const layer = (p) => (belly ? BACK_LAYER * (1 - sunk.get(p)) : 0);
     const lift = (p) => (raised ? raised.get(p) : 0);
-    const bend = (p) => (gentle ? gentle[1] : thick + layer(p) * 0.64 - lift(p) * 0.5); // 丸みの高さ。残りは側面をまっすぐ伸ばす
+    const bend = (p) => tallOf(thick + layer(p) * 0.64 - lift(p) * 0.5); // 丸みの高さ。残りは側面をまっすぐ伸ばす
     ring((p) => flare * soft(p) - (flare * soft(p) + dip(p)) * (1 - Math.cos(t)), (x, y, p) => -depth / 2 - (thick + layer(p) - bend(p)) + lift(p) - bend(p) * Math.sin(t), (p) => [Math.cos(t) / (flare + inside), -Math.sin(t) / bend(p)],
       backColor ? (x, y, p) => (front && t > PI / 4 ? backColor(x, y) : backColor(p.x, p.y)).multiplyScalar(1 - 0.15 * (belly ? sunk.get(p) * Math.sin(t) : 0)) : (x, y, p) => paint.clone().multiplyScalar(1 - 0.15 * (belly ? sunk.get(p) * Math.sin(t) : 0)));
   }
