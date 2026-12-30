@@ -122,6 +122,7 @@ export function stage(obj, { show, cavity, flying = [], bench = false, load = nu
   group.name = 'making';
   group.scale.copy(source.scale);
   group.position.copy(source.position);
+  if (cavity.includes('hollow')) cavity = cavity.filter((name) => !source.userData.inside?.[name]?.through); // 表の板を外して見せる間は、板に抜いた穴は要らない
   const wanted = new Set(show);
   for (const name of flying) wanted.delete(name);
   const add = (geometry, order) => {
