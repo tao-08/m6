@@ -97,7 +97,7 @@ function initThree() {
   stageEl.prepend(renderer.domElement);
 
   mainScene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(34, 1, 0.05, 30);
+  camera = new THREE.PerspectiveCamera(34, 1, 0.02, 30);
   holder = new THREE.Group();
   mainScene.add(holder);
   stickers = createStickers(render, JSON.parse(root.dataset.stickers || '[]'), saveFavoriteStickers);
@@ -166,6 +166,26 @@ function pan(dx, dy) {
   target.addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0), -dx * perPx)
     .addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1), dy * perPx)
     .clampLength(0, panLimit());
+  settleTarget();
+}
+
+const FAR = 4;
+/** 一番寄れる距離。ギターとベースはナットなどの細かい所まで寄れる */
+const nearest = () => (instrument === 'kb' ? 0.55 : 0.2);
+const zoomTo = (dist) => { orbit.dist = Math.max(nearest(), Math.min(FAR, dist)); };
+
+/**
+ * 見る点を、視線に沿って楽器の厚みの中央の面へ戻す。カメラは動かないので見た目は変わらない。
+ * 斜めから見たまま移動すると見る点が楽器から離れ、次に傾けたときに楽器が画面の外へ飛ぶ
+ */
+function settleTarget() {
+  if (instrument === 'kb') return; // 鍵盤は寝かせて置くので、この面には無い
+  const ahead = new THREE.Vector3(-Math.sin(orbit.yaw) * Math.cos(orbit.pitch), -Math.sin(orbit.pitch), -Math.cos(orbit.yaw) * Math.cos(orbit.pitch));
+  if (Math.abs(ahead.z) < 0.3) return; // 真横に近いと、面と交わる所が遠くなりすぎる
+  const by = -target.z / ahead.z;
+  if (Math.abs(by) < 1e-6) return;
+  target.addScaledVector(ahead, by);
+  zoomTo(orbit.dist + by);
 }
 
 function resetView() {
@@ -1212,7 +1232,7 @@ stageEl.addEventListener('pointermove', (e) => {
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: prev.pan });
   if (pointers.size === 2) {
     const d = spread();
-    if (lastPinch > 0 && d > 0) orbit.dist = Math.max(0.55, Math.min(4.0, orbit.dist * (lastPinch / d)));
+    if (lastPinch > 0 && d > 0) zoomTo(orbit.dist * (lastPinch / d));
     lastPinch = d;
     pan(dx / 2, dy / 2); // 動いたのは片方の指なので、2本の中点の移動はその半分
   } else if (dragged) {
@@ -1235,7 +1255,7 @@ stageEl.addEventListener('contextmenu', (e) => e.preventDefault()); // 右ドラ
 stageEl.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }); // ホイールボタンの自動スクロールを止める
 stageEl.addEventListener('wheel', (e) => {
   e.preventDefault();
-  orbit.dist = Math.max(0.55, Math.min(4.0, orbit.dist * (e.deltaY > 0 ? 1.12 : 0.89)));
+  zoomTo(orbit.dist * (e.deltaY > 0 ? 1.12 : 0.89));
   render();
 }, { passive: false });
 
@@ -1312,8 +1332,8 @@ looksEl.addEventListener('click', (e) => {
 root.addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'reset') resetView();
-  if (act === 'zoom-in') { orbit.dist = Math.max(0.55, orbit.dist / 1.25); render(); }
-  if (act === 'zoom-out') { orbit.dist = Math.min(4.0, orbit.dist * 1.25); render(); }
+  if (act === 'zoom-in') { zoomTo(orbit.dist / 1.25); render(); }
+  if (act === 'zoom-out') { zoomTo(orbit.dist * 1.25); render(); }
   if (act === 'random') randomize();
   if (act === 'png') savePng();
   if (act === 'fold') {

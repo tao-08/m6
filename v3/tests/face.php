@@ -69,7 +69,7 @@ preg_match('/BindBody: \[([\d, ]+)\]\.includes\(i\) \? 0 : 1/', $js, $bo);
 preg_match('/const BIND_HEAD_CREAM = (\[[\d, ]+\]);/', $js, $bc);
 preg_match('/const WOOD_GRAINS = (\[[\d, ]+\]);/', $js, $wg);
 check('顔: フチと木目の引き継ぎの表は PHP と JS で同じ', [array_map('intval', explode(',', $bo[1] ?? '')), json_decode($bc[1] ?? ''), json_decode($wg[1] ?? '')], [FACE_BIND_HEAD_ONLY_GT, FACE_BIND_HEAD_CREAM_GT, FACE_WOOD_GRAINS]);
-preg_match_all('/Inlay: \{ ([0-9:, ]+) \}\[i\] \?\? 1, InlayColor: (?:(?:i === 9 \? \d+ : )?(?:i > 20 \? \d+ : )?i === (\d+) \? 1 : 0|0)/', $js, $il);
+preg_match_all('/Inlay: \{ ([0-9:, ]+) \}\[i\] \?\? 1, InlayColor: (?:(?:i === 9 \? \d+ : )?(?:i > 22 \? \d+ : )?i === (\d+) \? 1 : 0|0)/', $js, $il);
 $inlays = array_map(static function (string $s): array { preg_match_all('/(\d+): (\d+)/', $s, $m); return array_combine($m[1], array_map('intval', $m[2])); }, $il[1]);
 $inlays[1][11] = $inlays[1][6] ?? null; // 5弦は、もとの4弦の標準をそのまま使う（face_parts.js の BASE_BA）
 ksort($inlays[1]);
