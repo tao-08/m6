@@ -212,7 +212,7 @@ for (const kbShape of [0, 1, 2, 3, 4, 5]) {
 }
 count++;
 console.log('  ok   リアルモードだけ材質を分ける');
-// 裏の削りや部品が付く形は面が増える。スマートフォンで重くならない数（5万面）に収める
+// 裏の削りや部品が付く形は面が増える。胴の輪郭は曲がりに合わせて細かく割る（角ばらせない）ので、上限は6万6千面
 for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { gtShape: 3 }], [createBass, { baShape: 0 }], [createGuitar, { gtShape: 2 }], [createGuitar, { gtShape: 9 }],
   ...[14, 15, 16, 17, 18, 19, 20, 21, 22].map((gtShape) => [createGuitar, { gtShape, gtColor: 0 }]),
   ...[12, 23, 24].map((gtShape) => [createGuitar, { gtShape }]),
@@ -220,7 +220,7 @@ for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { 
   ...[8, 9, 10, 11, 12, 13].map((baShape) => [createBass, { baShape }])]) {
   const geometry = create({ ...FaceParts.normalize(parts), real: true }, 3).geometry;
   const faces = geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
-  const most = [12, 23, 24].includes(parts.gtShape) ? 92000 : parts.baShape > 7 ? 54000 : parts.gtShape === 15 ? 51000 : 50000; // パシフィカは、磁石24本の周りの溝まで描く。グレッチは胴の丸みとビグスビーで5万面を超えるので、今より増えないことだけを見る。 5弦は、糸巻きと弦と駒とナットの溝が1つずつ多い。リッケンバッカーは、金具が多い
+  const most = [12, 23, 24].includes(parts.gtShape) ? 92000 : parts.baShape > 7 ? 70000 : 66000; // グレッチは胴の丸みとビグスビーで6万6千面を超えるので、今より増えないことだけを見る。 5弦は、糸巻きと弦と駒とナットの溝が1つずつ多い。リッケンバッカーは、金具が多い
   assert.ok(faces < most, `${JSON.stringify(parts)}: リアルの面が多すぎる（${faces}）`);
 }
 { // 4弦のヘッドはリアルだけ実物の長さ。'51 の駒は2つ。平らな裏にもぼかしが出る
@@ -270,9 +270,9 @@ for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { 
 {
   const faces = (o) => createGuitar({ ...FaceParts.normalize({ gtShape: 0, ...o }), real: true }, 3).geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
   const [open, shut, clear] = [faces({}), faces({ gtLid: 1, gtGuardColor: 0 }), faces({ gtLid: 1, gtGuardColor: 18 })];
-  assert.ok(shut < open && clear > shut && clear < 51500, `裏蓋: 面の数（${open} / ${shut} / ${clear}）`);
+  assert.ok(shut < open && clear > shut && clear < 66000, `裏蓋: 面の数（${open} / ${shut} / ${clear}）`);
 }
-// ドレッドノートは胴だけで5万面を超えるので、鳥のピックガードで増える分を見る
+// ドレッドノートは胴だけで6万6千面を超えるので、鳥のピックガードで増える分を見る
 {
   const faces = (gtGuard) => createGuitar({ ...FaceParts.normalize({ gtShape: 10, gtGuard, gtGuardColor: 15 }), real: true }, 3).geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
   for (const guard of [4, 5]) assert.ok(faces(guard) - faces(0) < 3000, `ドレッドノート ${guard}: 面が増えすぎる（${faces(guard) - faces(0)}）`);

@@ -143,8 +143,8 @@ function stringed(p, bass, detail = 1) {
   // レスポールと ES-335 はフチが、PRS はえぐれの斜めの面が目立つので、大きく映すときは曲線を細かく割る（少ないと角ばって見える）
   // バインディングは明るい色で輪郭の折れが目立つので、付けたときも細かく割る
   const coarse = detail > 2 && !bass && ([...THICK_BOTTOM, PRS].includes(p.gtShape) || (bind && body.innerLine)) ? (bind && body.innerLine ? 14 : 24) : detail > 2 && (chosenBind || body.curves?.heelTip) ? 16 : detail > 1 ? (p.real ? 10 : 14) : 5;
-  // 大きく映すリアルのフチは折れが目立つので、曲がりに合わせて割る。裏の輪郭が別にある胴は、表と点の数をそろえるので今までどおり
-  const curve = bind && detail > 2 && p.real && body.curves && !body.curves.bodyBack ? SMOOTH : coarse;
+  // 大きく映すリアルの胴は、曲がりに合わせて割る。裏の輪郭が別にある胴は、表と点の数をそろえるので今までどおり
+  const curve = detail > 2 && p.real && body.curves && !body.curves.bodyBack ? SMOOTH : coarse;
   // 胴の横の差し込み口。jackSide = 穴をあけて丸いカップ、jackPlate = 表に付ける四角い板
   const onSide = (spot) => (detail > 2 && spot ? sideJack(poly, [spot[0] * body.curves.scale / 1000, -spot[1] * body.curves.scale / 1000], flare) : null);
   const side = onSide(body.curves?.jackSide);
