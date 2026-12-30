@@ -1,9 +1,10 @@
 /* 楽器の3D: ヘッド。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
 import { V, lerp, sphere, PI, box, rod, darker, cylinder } from './face_shapes.js';
-import { flatMesh, topFace, toEdge, finer, strokes, circle, blend, spans, smooth, smoothNormals } from './guitar_geometry.js';
+import { flatMesh, topFace, toEdge, finer, strokes, circle, blend, spans, smooth, smoothNormals, splitStripes } from './guitar_geometry.js';
 import { BIND_FINISHES } from './guitar_binding.js';
 import { HEAD_LOGOS } from './guitar_head_data.js';
+import { chosenNut, slottedNut } from './guitar_nut.js';
 import { roundNeck, roundAt, roundNormal } from './guitar_neck.js';
 import { burstMix, METALS } from './guitar_paint.js';
 import { BOARD_DEEP, GRAIN_MESH, HEAD_FACE, HEAD_THICK, HEAD_BIND, HEAD_RISE, HEAD_BLEND, HEAD_EASE } from './guitar_rules.js';
@@ -134,7 +135,7 @@ export function headPainter({ bursts, hex, grain, draw, pale, finish, detail }) 
   return paint;
 }
 /** ナットの幅をネックの幅に合わせて、部品を置く */
-export function curveHead(b, c, { top, front, width, face, color, edgeColor, paint, metal, detail, finish, neck, real, bass, nutTop = 0.022, slots, skinOf, shellLater, bent, slope = nutSlope }) { // face は表だけを塗るときの色（ほかは color）。neck はボルトオンのネック（リアル）。ヘッドは一段後ろにずれた平らな板になる。real だけなら、ネックの裏と同じ高さの裏にする
+export function curveHead(b, c, { top, front, width, face, color, edgeColor, paint, metal, detail, finish, neck, real, bass, nutTop = 0.022, slots, skinOf, shellLater, bent, stripes, slope = nutSlope }) { // face は表だけを塗るときの色（ほかは color）。neck はボルトオンのネック（リアル）。ヘッドは一段後ろにずれた平らな板になる。real だけなら、ネックの裏と同じ高さの裏にする
   const thin = Boolean(neck);
   const k = width / c.nut[2]; // 1mm の大きさ
   const sy = c.headScaleY || 1;
@@ -154,7 +155,13 @@ export function curveHead(b, c, { top, front, width, face, color, edgeColor, pai
     solid(headShape, real ? 0.012 : 0.022, front - (real ? 0.013 : 0.023), plain, { finish });
     if (face) veneer(headShape, sy, front + 0.0012);
   }
-  if (paint) paint(b, headShape.getPoints(detail > 1 ? 18 : 8).map((v) => [v.x, v.y * sy + top]), (x, y) => (thin ? join.face(y - top, front) + 0.0006 : front + 0.0026 + (real ? slope(y - top) : 0)));
+  // 透ける色のヘッドは、貼り合わせた濃い木が表にも見える
+  const canvas = stripes?.shade ? { add: (g, hex, o) => splitStripes(g, stripes.cuts, Array.from({ length: g.attributes.position.count }, (_, i) => o.vertex(i))).forEach(([part, tones], i) => {
+    if (!part.attributes.position.count) return;
+    if (!i) for (const tone of tones) tone.multiply(stripes.shade);
+    b.add(part, hex, { ...o, vertex: (v) => tones[v] });
+  }) } : b;
+  if (paint) paint(canvas, headShape.getPoints(detail > 1 ? 18 : 8).map((v) => [v.x, v.y * sy + top]), (x, y) => (thin ? join.face(y - top, front) + 0.0006 : front + 0.0026 + (real ? slope(y - top) : 0)));
   const surfaceAt = (y) => (thin ? join.face(y - top, front) : front + 0.0026 + (real ? slope(y - top) : 0)); // 高さ y の表の面
   const knob = c.buttonColor || metal;
   const radius = c.stemRadius || 0.0022;
@@ -234,27 +241,13 @@ export function curveHead(b, c, { top, front, width, face, color, edgeColor, pai
   b.part('neck');
   const [x, y, w, h] = c.nut;
   if (slots) {
-    slottedNut(b, { top, front, width, deep: h * k, color: c.nutColor || '#f4efe2', ...slots });
-    if (thin && c.boardLip) boardLip(b, { join, top, front, width, mm: k, ...slots });
+    const nut = { top, front, width, deep: h * k, color: c.nutColor || '#f4efe2', ...slots };
+    if (c.nutPick) chosenNut(b, c.nutPick, { ...nut, metal });
+    else slottedNut(b, nut);
+    if (thin && c.boardLip && !c.nutPick?.lock) boardLip(b, { join, top, front, width, mm: k, ...slots });
     return;
   }
   b.add(box(w * k, h * k, nutTop - 0.012, V(x * k + w * k / 2, top - (y + h / 2) * k, front + (nutTop + 0.012) / 2)), c.nutColor || '#f4efe2');
-}
-const NUT_PAST = 0.0003; // ナットが指板の端より先へ出る長さ。端の面と同じ位置だと、角度によってちらつく
-/** 弦の溝を切ったナット。lows = 弦ごとの下の面（溝の底）、xs・gauges = 弦の位置と太さ。溝の深さは弦の太さの半分ほど。指板の下まで通して、指板の端を隠す */
-function slottedNut(b, { top, front, width, deep, lows, xs, gauges, color }) {
-  const half = width / 2 - 0.00015; // 指板の横の面と重ねない
-  const high = (i) => lows[i] + gauges[i] * 0.6;
-  const line = [[-half, 0.015 - BOARD_DEEP], [half, 0.015 - BOARD_DEEP], [half, high(xs.length - 1) - 0.0005], [half - 0.0006, high(xs.length - 1)]];
-  for (let i = xs.length - 1; i >= 0; i--) {
-    const r = gauges[i] / 2 + 0.00012;
-    const low = lows[i];
-    line.push([xs[i] + r, high(i)], [xs[i] + r * 0.8, low + r * 0.35], [xs[i], low - 0.0001], [xs[i] - r * 0.8, low + r * 0.35], [xs[i] - r, high(i)]);
-  }
-  line.push([-half + 0.0006, high(0)], [-half, high(0) - 0.0005]);
-  // 断面を x と高さで描き、弦の向きへ伸ばす
-  const g = new THREE.ExtrudeGeometry(new THREE.Shape(line.map(([x, z]) => new THREE.Vector2(x, z))), { depth: deep, bevelEnabled: false });
-  b.add(g.rotateX(PI / 2).translate(0, top + NUT_PAST, front), color);
 }
 /** ナットの先に残る指板。少し平らに続いてから、ヘッドの面へ丸く下りる */
 function boardLip(b, { join, top, front, width, mm, board, boardFinish }) {
@@ -529,9 +522,15 @@ function shellParts(tris, slant) {
     return g;
   });
 }
-/** headShell の面を足す。body = 横と裏の [色, 質感]、face = 表の [色, 質感] */
-export function addShell(b, { parts: [wood, rear, band, nose] }, neck, body, face) {
-  for (const [g, [hex, finish]] of [[wood, neck], [rear, body], [band, face], [nose, face]]) if (g) b.add(g, hex, { finish: finish || 'wood' });
+/** headShell の面を足す。neck・body・face = ネック、横と裏、表の [色, 質感, 筋の色]。cuts = 筋で分ける幅 */
+export function addShell(b, { parts: [wood, rear, band, nose] }, neck, body, face, cuts) {
+  for (const [g, look] of [[wood, neck], [rear, body], [band, face], [nose, face]]) if (g) addWood(b, g, look, cuts);
+}
+/** 木の面を足す。dark（貼り合わせた濃い木の色）があれば、中央と両脇をその色にする */
+export function addWood(b, g, [hex, finish, dark], cuts) {
+  const o = { finish: finish || 'wood' };
+  if (!dark) { b.add(g, hex, o); return; }
+  splitStripes(g, cuts).forEach((part, i) => { if (part.attributes.position.count) b.add(part, i ? hex : dark, o); });
 }
 /** 糸巻きの軸を、低い弦から順に並べる。given = もう順に並んでいる形 */
 function stringOrder(posts, oneSide, given) {
@@ -546,10 +545,10 @@ function stringOrder(posts, oneSide, given) {
  * ナット（xs の位置）から各糸巻きの軸（[横, 高さ]）へ弦を張る。片側の形は近い軸から順に、
  * 左右に分かれる形は、外の弦ほどナットに近い軸へ
  */
-export function headStrings(b, posts, { top, front, xs, oneSide, heights, radii, five, skinOf }) {
+export function headStrings(b, posts, { top, front, xs, oneSide, heights, radii, five, held, skinOf }) { // held = 弦を留めるナットの [奥行き, 下がる量]。その先から折れる
   const guides = five ? stringGuides(b, five, posts, { top, front, xs, heights, radii }) : [];
   stringOrder(posts, oneSide, five).slice(0, xs.length).forEach(([x, y], i) => {
-    const path = [V(xs[i], top, front + (heights?.[i] ?? 0.024)), ...(guides[i] ? [guides[i]] : []), V(five ? x - five.sides[i] * five.wrap : x, y, front + 0.008)];
+    const path = [V(xs[i], top, front + (heights?.[i] ?? 0.024)), ...(held ? [V(xs[i], top + held.deep, front + heights[i] - held.fall)] : []), ...(guides[i] ? [guides[i]] : []), V(five ? x - five.sides[i] * five.wrap : x, y, front + 0.008)];
     for (let n = 1; n < path.length; n++) b.add(rod(path[n - 1], path[n], radii?.[i] ?? 0.0012, radii ? 6 : 4, Boolean(radii)), skinOf(i).hex, { finish: skinOf(i).finish });
   });
 }

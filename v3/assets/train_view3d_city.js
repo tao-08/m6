@@ -11,17 +11,16 @@ const trainCity = (() => {
   // 見た目: [絵, 絵 1 枚の横 m, 縦 m]
   const LOOKS = [['office', 12, 14], ['balcony', 14, 12.4], ['glass', 12, 16], ['board', 8, 12.8], ['brick', 8, 12.8], ['board', 8, 12.8], ['tile', 8, 12.8]];
   const FAR_LOOK = [0, 1, 2, 0, 1, 0, 0];
-  let houses = null;
-  let trees = null;
-  const parse = () => {
-    houses = trainCityData.B.split(';').map((r) => r.split(' ').map(Number));
-    trees = trainCityData.T.split(';').map((r) => r.split(' ').map(Number));
-  };
+  const parsed = {};
+  const rows = (key) => (parsed[key] ??= trainCityData[key].split(';').map((r) => r.split(' ').map(Number)));
+  /** 西行き（BACK）は、御茶ノ水から先だけ各駅停車の線路に沿う表に替える */
+  const table = (k, near, akiba) => (k.BACK ? [...rows(near).filter(([s]) => s < trainLocal.FROM), ...rows(akiba)] : rows(near));
 
   /** 建物を置かない所。[s0, s1, x0, x1] は建物が占める範囲 */
   const blocked = (k, s0, s1, x0, x1, taken) => {
     const { EAST, rx4, road, HIGHWAY, TUNNELS } = k;
     const s = (s0 + s1) / 2;
+    if (k.BACK && s1 > trainLocal.FROM) return trainLocal.blocked(s0, s1, x0, x1) || taken.some(([a, b, c, d]) => s1 > a && s0 < b && x1 > c && x0 < d);
     if (s < -60) { // 中野 → 新宿
       for (const q of [s0, s, s1]) { const [l, r] = trainNakano.span(q); if (x1 > l - 0.5 && x0 < r + 0.5) return true; }
       return taken.some(([a, b, c, d]) => s1 > a && s0 < b && x1 > c && x0 < d);
@@ -58,7 +57,7 @@ const trainCity = (() => {
     /** 屋上の箱。見える 2 面と上 */
     const block = (lay, x, z, bw, bl, y0, y1, c) => {
       const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [x + i * bw / 2, z + j * bl / 2]);
-      face(lay, q[0], q[1], y0, y1, shade(c, 0, -1));
+      if (k.BACK) face(lay, q[2], q[3], y0, y1, shade(c, 0, 1)); else face(lay, q[0], q[1], y0, y1, shade(c, 0, -1));
       if (cx > 0) face(lay, q[3], q[0], y0, y1, shade(c, -1, 0)); else face(lay, q[1], q[2], y0, y1, shade(c, 1, 0));
       quad(lay, s, q.map((p) => put(p, y1)), null, mul(c, 1.06));
     };
@@ -117,7 +116,7 @@ const trainCity = (() => {
   const faced = (k, s, p, q) => {
     const [nx, nz] = [p[2] - q[2], q[0] - p[0]];
     for (let d = 60; d <= 660; d += 100) {
-      const [X, Z] = k.center(s - d);
+      const [X, Z] = k.center(s - d * k.D);
       if ((X - p[0]) * nx + (Z - p[2]) * nz > 0.12 * d * Math.hypot(nx, nz)) return true;
     }
     return false;
@@ -145,7 +144,7 @@ const trainCity = (() => {
   const WOODS = [[1560, 1840, -26, 15], [1560, 1840, -40, 17], [3440, 3700, -34, 15]];
 
   const build = (k, from, to, taken) => {
-    if (!houses) parse();
+    const [houses, trees] = [table(k, 'B', 'A'), table(k, 'T', 'G')];
     const { THREE, LITE, at, quad, plant, level, terrain, rise, rgb, mul, rand, EAST } = k;
     const tones = EAST.TONES.map(rgb);
     // 地図の建物で手書きの形（東側）がある所には、重ねて建てない
@@ -168,9 +167,9 @@ const trainCity = (() => {
       const ss = P.map((p) => p[1]);
       const [x0, x1, s0, s1] = [Math.min(...xs), Math.max(...xs), Math.min(...ss), Math.max(...ss)];
       if (blocked(k, s0, s1, x0, x1, taken)) return;
-      if (s >= EAST.FROM - 20 && drawn.some(([a, b, c, d]) => s > a - 2 && s < b + 2 && x > c - 2 && x < d + 2)) return;
+      if (s >= EAST.FROM - 20 && !(k.BACK && s > trainLocal.FROM) && drawn.some(([a, b, c, d]) => s > a - 2 && s < b + 2 && x > c - 2 && x < d + 2)) return;
       const dist = x < 0 ? -x1 : x0;
-      const near = dist < (s < trainTokyo.FROM && s > 0 ? NEAR : 42); // 御茶ノ水から先と新宿より手前は建物が多いので、作り込むのは線路ぎわだけ
+      const near = dist < (s < (k.BACK ? trainLocal.FROM : trainTokyo.FROM) && s > 0 ? NEAR : 42); // 御茶ノ水から先と新宿より手前は建物が多いので、作り込むのは線路ぎわだけ
       const [layer, u, v] = LOOKS[near ? look : FAR_LOOK[look]];
       const color = tones[tone];
       const r = rand(n * 1.7);
@@ -186,7 +185,7 @@ const trainCity = (() => {
           const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
           const [nx, ns] = [(b[1] - a[1]) / len, -(b[0] - a[0]) / len];
           // 運転席から見えるのは、手前（来る電車の側）と線路の側の面。線路が曲がる所では、遠くからほかの面も見える
-          const main = ns < -0.1 || nx * x < -0.1 * Math.abs(x);
+          const main = ns * k.D < -0.1 || nx * x < -0.1 * Math.abs(x);
           if (!main && !faced(k, s, at(a[1], a[0], 0), at(b[1], b[0], 0))) continue;
           const side = Math.abs(nx) > Math.abs(ns);
           seen.push({ a, b, len, nx, ns, side, main });

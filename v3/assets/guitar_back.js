@@ -3,6 +3,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import { PI, lerp, darker, box, V, outline, sphere } from './face_shapes.js';
 import { heelOf, neckPlate } from './guitar_body.js';
 import { topFace, spans, roundPlate } from './guitar_geometry.js';
+import { chosenPlate } from './guitar_neck_plate.js';
 import { DARK } from './guitar_paint.js';
 import { HEEL_SIDES, SPRINGS, BOLT_ON, BACK_LAYER } from './guitar_rules.js';
 import { curveShape } from './guitar_shapes.js';
@@ -57,7 +58,7 @@ export function cappedHeel(b, { wide, joint, high, deep, rim, cap: [least, long]
   const lid = new THREE.Shape(Array.from({ length: around + 1 }, (_, i) => new THREE.Vector2(...tongue(0.0003, i, around))));
   b.add(new THREE.ExtrudeGeometry(lid, { depth: 0.0012, bevelEnabled: true, bevelSize: 0.0005, bevelOffset: -0.0005, bevelThickness: 0.0005, bevelSegments: fine ? 3 : 1 }).translate(0, 0, -rim - 0.0004), capColor, { finish: 'body' });
 }
-export function backDetails(b, { skin, pre, shapeIndex, poly, body, rim, front, neckHalf, color, metal, detail, contour, belly, tint, backEdge, lid }) { // lid = 裏蓋の { color, finish, clear }
+export function backDetails(b, { skin, pre, shapeIndex, poly, body, rim, front, neckHalf, color, metal, detail, contour, belly, tint, backEdge, lid, plate, lefty }) { // lid = 裏蓋の { color, finish, clear }
   const bay = SPRINGS[pre].includes(shapeIndex) && detail > 1 ? springBay(body, detail) : null;
   const z0 = -rim;
   const bolted = BOLT_ON[pre].includes(shapeIndex);
@@ -87,7 +88,8 @@ export function backDetails(b, { skin, pre, shapeIndex, poly, body, rim, front, 
   }
   b.part('neck');
   const flatBack = z0 - (contour || bay ? BACK_LAYER : 0);
-  if (bolted && body.curves?.heelCaps) { // 板の無い4本ネジ。黒い座金を胴に沈める
+  if (bolted && plate) chosenPlate(b, plate, { end: heel.end, half: heel.half, back: flatBack, metal, bass: pre === 'ba', lefty });
+  else if (bolted && body.curves?.heelCaps) { // 板の無い4本ネジ。黒い座金を胴に沈める
     for (const spot of body.curves.heelCaps) {
       const [cx, cy] = [spot[0] * body.curves.scale / 1000, -spot[1] * body.curves.scale / 1000];
       b.add(new THREE.CylinderGeometry(0.0068, 0.0072, 0.001, 20).rotateX(PI / 2).translate(cx, cy, flatBack - 0.0004), metal, { finish: 'metal' });
@@ -182,13 +184,13 @@ export function trbxBack(b, { body, rim, metal }) {
     for (const [w, h] of [[0.0055, 0.0011], [0.0011, 0.0055]]) b.add(box(w, h, 0.0004, V(x * u, -y * u, -rim - 0.0029)), darker(metal, 0.6));
   }
 }
-export function revstarBack(b, { body, rim, metal, detail }) {
+export function revstarBack(b, { body, rim, metal, detail, pin }) {
   const u = body.curves.scale / 1000;
   const lid = [[54, 130], [82, 80], [130, 48], [184, 38], [210, 78], [208, 150], [180, 212], [136, 236], [88, 222], [58, 180]].map(([x, y]) => [x * u, -y * u]);
   b.add(new THREE.ExtrudeGeometry(outline(lid, true), { depth: 0.0016, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -rim - 0.0016), '#1c1b1e', { finish: 'plastic' });
   for (const [x, y] of [[132, 60], [196, 68], [196, 160], [138, 220], [72, 150]]) b.add(new THREE.CylinderGeometry(0.0032, 0.0032, 0.0012, 10).rotateX(PI / 2).translate(x * u, -y * u, -rim - 0.0021), fastener(b, metal));
   b.part('pin');
-  strapButton(b, -138 * u, 236 * u, -rim, metal, detail > 1 && 'dish', detail);
+  strapButton(b, -138 * u, 236 * u, -rim, metal, detail > 1 && pin, detail);
 }
 /** エクスプローラーの裏: つまみの並びに沿った、両端の丸い細長いふた */
 export function explorerBack(b, { body, rim, metal }) {

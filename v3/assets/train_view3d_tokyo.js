@@ -164,7 +164,7 @@ const trainTokyo = (() => {
     if (on(8100, 8130)) zero(() => {
       // 昌平橋の先の、緑の鉄のアーチ橋
       const [z, x0, x1] = [8110, -48, -14];
-      const g = '#3f9a72';
+      const g = '#86cb9b';
       for (const d of [0, 9]) {
         let prev = null;
         for (let i = 0; i <= 12; i++) {

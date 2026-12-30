@@ -70,6 +70,11 @@
 /* 木目と部品の見本は小さく並べる */
 .isim-grains .isim-thumbs, .isim-small .isim-thumbs { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
 .isim-grains .isim-thumb img, .isim-small .isim-thumb img { border-radius: var(--r-sm); }
+/* 5つと「さらに表示」の6枠。狭ければ3つずつ2段、広ければ1段 */
+.isim-brief { container-type: inline-size; }
+.isim-brief .isim-thumbs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container (min-width: 440px) { .isim-brief .isim-thumbs { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.isim-thumbs .isim-more { align-content: center; border-style: dashed; color: var(--muted); }
 .isim-thumb[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
 
 .isim-favs { display: flex; gap: 8px; overflow-x: auto; }

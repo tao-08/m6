@@ -348,6 +348,7 @@ export const GUITARS = [
       frets: 22,
       marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#e8e5df' },
       ...EX_HEAD,
+      realHead: { rod: LP_HEAD.rod },
     },
     thickness: 0.045, chamfer: [0.0055, 0.009], neck: 0.15, length: 0.40 },
   { curves: {
@@ -563,6 +564,7 @@ export const GUITARS = [
       jackLook: { long: 66, wide: 24, at: [-15, 15], round: 170 },
       
       screws: { guardTier: [[60, -59.5], [117, 2.5], [60, 57.5]], guardLarge: [[103, 173.5]] },
+      neckStripes: [8, 23], // ネックとヘッドの中央の濃い木の半分の幅と、ヘッドの両脇の濃い木の始まり（mm、写真で測った）
       ...RK_HEAD,
       frets: 21,
       marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19], color: '#f4f2ee' },
@@ -592,6 +594,7 @@ export const GUITARS = [
       jackLook: { long: 66, wide: 24, at: [-15, 15], round: 260 },
       
       screws: { guardTier: [[57, -83], [115, -20], [58, 38]], guardLarge: [[107, 161]] },
+      neckStripes: [8, 23], // ネックとヘッドの中央の濃い木の半分の幅と、ヘッドの両脇の濃い木の始まり（mm、写真で測った）
       ...RK_HEAD,
       frets: 21,
       marks: { shape: 'fin', full: true, at: [3, 5, 7, 9, 12, 15, 17, 19], color: '#e9ebea' },
