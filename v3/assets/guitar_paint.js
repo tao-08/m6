@@ -83,6 +83,9 @@ export const BURSTS = { 11: [[0, '#130b09'], [0.14, '#200b08'], [0.3, '#5a130b']
   39: [[0, '#c3141a'], [0.14, '#df2420'], [0.32, '#f4482a'], [0.52, '#ff7f45'], [0.75, '#ffb678'], [1, '#ffdcaa']],
   12: [[1, '#34070d'], [0.9, '#7a0d18'], [0.68, '#b3182a']],
   15: [[0, '#5c090b'], [0.14, '#78100f'], [0.3, '#a81a13'], [0.46, '#d23716'], [0.7, '#ec7c14'], [1, '#f5c531']],
+  40: [[0, '#07090f'], [0.14, '#0a0f1e'], [0.3, '#0e2350'], [0.5, '#12458f'], [0.75, '#1a6fc4'], [1, '#2f92dc']],
+  41: [[0, '#05060d'], [0.2, '#0b1130'], [0.45, '#16247a'], [0.7, '#2236b4'], [1, '#2c4ad6']],
+  42: [[0, '#273e66'], [0.25, '#38588a'], [0.5, '#527cac'], [0.75, '#6f9cc4'], [1, '#8cb4d2']],
   21: [[1, '#121c2b'], [0.85, '#33485a'], [0.6, '#959a84']], 22: [[1, '#10293a'], [0.85, '#1f6288'], [0.6, '#3f8dab']],
   23: [[1, '#9c2632'], [0.85, '#cb6468'], [0.6, '#dfa198']], 24: [[1, '#161f5c'], [0.85, '#3b4d9f'], [0.6, '#9da0cd']],
   32: [[1, '#08463f'], [0.88, '#12776a'], [0.62, '#24a68c']] };
@@ -110,7 +113,7 @@ const METAL_HEX = new Set([...STEEL, ...METALS, ...METALS.flatMap((m) => [0.18, 
 export const WOOD_HEX = new Set([MAPLE, ROSE, '#ebd2a7', '#5a4a42', '#6f6158', '#3a2523', '#35241f', '#a8703f', ...FaceParts.NECK_WOODS, ...FaceParts.NECK_COLORS.slice(9), ...FaceParts.BOARD_COLORS]); // 9 から後ろは追加した木の色
 const MATTE_HEX = new Set(['#1a100c', '#1d1210', '#1d1418']); // 穴の中
 export const finishOf = (hex) => (METAL_HEX.has(hex) ? 'metal' : WOOD_HEX.has(hex) ? 'wood' : MATTE_HEX.has(hex) ? 'matte' : 'plastic');
-export const LP_BACKS = { 11: MAHOGANY, 36: MAHOGANY, 37: MAHOGANY, 12: '#7a0d18', 15: '#b0162a', [GOLD_TOP]: MAHOGANY }; // 表と裏で色が違う胴の、裏・側面・ネックの色。番号は gtColor。ほかは表と同じ色
+export const LP_BACKS = { 11: MAHOGANY, 36: MAHOGANY, 37: MAHOGANY, 12: '#7a0d18', 15: '#b0162a', [GOLD_TOP]: '#bc7b44' }; // 表と裏で色が違う胴の、裏・側面・ネックの色。番号は gtColor。ほかは表と同じ色
 /** デフォルメの胴の表に描く木目の濃さ 0〜1。2 ナチュラル, 3 板目, 4 キルト, 5 バーズアイ, 6〜11 染めた杢。形は instrument_surface.jsと合わせる */
 /*
  * 藍と木の色が混ざる染め（gtColor・baColor の番号 → 裏と側面の木の色）。表だけを染め、縁ほど藍を濃くする。

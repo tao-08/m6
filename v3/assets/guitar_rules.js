@@ -24,13 +24,14 @@ export const FLOAT_GAP = 0.0055; // 胴の中央でのすき間（約5mm）。�
 export const PACIFICA = 15; // gtShape
 export const RICKS = [16, 17, 18, 19]; // gtShape。リッケンバッカー
 export const BLOCK_HEEL = [9, ...RICKS]; // gtShape。ネックの裏から段になって出る、塊のヒール
+export const RICK_BASSES = [12, 13]; // baShape。4003 と 4001
 export const PRS = 9; // gtShape。胴の裏の色（gtBack）を表と別に選べる
 export const NECK_ANGLES = { 2: 4.5, 5: 3 }; // ネックが胴に対して後ろへ倒れる角度（度）。レスポールと ES-335。並びは gtShape
 // ヘッドがネックから後ろへ倒れる角度（度）。並びは gtShape / baShape の番号。0 にするとその形は真っすぐになる
 export const HEAD_ANGLES = {
   //   0  1   2  3  4   5   6   7   8   9  10  11  12  13 14 15 16 17 18 19 20
   gt: [0, 0, 17, 0, 0, 17, 17, 17, 0, 10, 15, 12, 14, 0, 0, 0, 6, 6, 6, 6, 0],
-  ba: [0, 0, 8, 8, 8, 8, 10, 0],
+  ba: [0, 0, 8, 8, 8, 8, 10, 0, 0, 0, 0, 0, 6, 6],
 };
 export const LP_HEEL = 0.06; // ヒールが胴から立ち上がる長さ
 export const GOLD_TOP = 20; // gtColor の番号
@@ -39,6 +40,40 @@ export const MAHOGANY = '#85381a';
 // 指板の横のフチの色（リアル）。番号は gtShape。ギブソン系はクリーム、グレッチは白
 export const BOARD_BINDS = { 2: '#f1e3bd', 5: '#f1e3bd', 6: '#f1e3bd', 7: '#f1e3bd', 8: '#f1e3bd', 12: '#ffffff', 13: '#ffffff', 17: '#ffffff', 18: '#ffffff', 19: '#ffffff' };
 export const BOARD_BIND = 0.0018; // その幅（約2mm）
+/* 材質が描くネックと指板の木目の番号。実物の写真に合わせて樹種ごとに描き分ける */
+export const NECK_KIND = 14; // メイプル
+const ROSE_KIND = 15, PAU_KIND = 16, EBONY_KIND = 17, ROAST_KIND = 18, WALNUT_KIND = 19;
+export const MAHOGANY_KIND = 20;
+/** 指板の色（gtNeck・baNeck の番号）ごとの樹種 */
+export const BOARD_KINDS = [NECK_KIND, ROSE_KIND, NECK_KIND, ROSE_KIND, ROAST_KIND, NECK_KIND, ROAST_KIND, PAU_KIND, EBONY_KIND];
+/** ネックとヘッドの木の色ごとの樹種。無い色はメイプル */
+export const NECK_KINDS = { '#85381a': MAHOGANY_KIND, '#6b4a30': WALNUT_KIND, '#4a2a22': ROSE_KIND, '#965a2e': ROAST_KIND };
+/** 木目のパターン。同じパターンでも、板のどこから切り出すか（WOOD_SPOTS 通り）で見た目を変える。ずらす位置 [x, y] と、[年輪の数, 線の濃さ, 横の照り, 山形の強さ] */
+const WOOD_CUTS = [
+  { shift: [0, 0], trait: [1, 1, 1, 1] },
+  { shift: [0.05, 1.3], trait: [1.5, 0.75, 1.7, 0.2] }, // 柾目寄り。線はほぼまっすぐで、照りが強い
+  { shift: [-0.012, 2.7], trait: [0.65, 1.15, 0.6, 1.3] }, // 大きな山形が少しだけ
+  { shift: [0.026, 4.1], trait: [1.3, 0.85, 0.8, 1.2] }, // 山形が片側に寄る
+  { shift: [0.01, 5.3], trait: [0.6, 0.45, 1.3, 1] }, // ほとんど無地
+  { shift: [-0.034, 6.9], trait: [0.95, 1.05, 0.5, 1.7] }, // うねって島になる
+];
+const WOOD_SPOTS = 8;
+/** パターンの番号（woodCuts の返り値）から、ずらす位置と描き方 */
+export function woodCut(n) {
+  const { shift: [x, y], trait } = WOOD_CUTS[n % WOOD_CUTS.length];
+  const spot = Math.floor(n / WOOD_CUTS.length);
+  return { shift: [x + ((spot * 5) % WOOD_SPOTS - 3.5) * 0.003, y + spot * 9.7], trait };
+}
+/** その楽器のネックと指板のパターンの番号。色や木の組み合わせから決めるので、同じ楽器はいつも同じ木目になる */
+export function woodCuts(p, pre) {
+  const pick = (salt) => {
+    let h = salt;
+    for (const name of ['Shape', 'Color', 'Neck', 'Wood', 'Head']) { h = Math.imul(h ^ ((p[pre + name] || 0) + 1), 0x5bd1e995); h ^= h >>> 15; }
+    return (h >>> 0) % (WOOD_CUTS.length * WOOD_SPOTS);
+  };
+  return { neck: pick(pre === 'ba' ? 311 : 97), board: pick(pre === 'ba' ? 877 : 541) };
+}
+
 // 頂点の色で木目を描く面の網目 [引いた絵, 大きい絵]。並びは木目の番号
 export const GRAIN_MESH = [
   [0.015, [0.018, 0.008], [0.0085, 0.018], [0.0085, 0.014], [0.0095, 0.0095], [0.0085, 0.0085], [0.014, 0.0075], [0.012, 0.0075], [0.01, 0.0085], [0.012, 0.0075], [0.012, 0.005], [0.012, 0.005], [0.007, 0.007]],

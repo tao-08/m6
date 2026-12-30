@@ -6,7 +6,7 @@
  *  ここや face_parts.js / guitar_*.js を変更すると両方に反映される。
  * ===================================================================== */
 export const INSTRUMENTS = [['gt', 'ギター'], ['ba', 'ベース'], ['kb', 'キーボード']];
-export const INSTRUMENT_COLOR_NAMES = ['黒', '白', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '木', 'サンバースト', '深紅', '青緑', 'オレンジ', '赤のバースト', '深い赤', 'アイスブルー', 'ナチュラルイエロー', 'ナチュラル', 'ゴールドトップ', 'チャコールバースト', 'ティールバースト', 'ローズバースト', 'インディゴバースト', 'メイプル', 'マホガニー', 'ウォルナット', 'ローズウッド', 'TVイエロー', 'チェリー', '藍染め', 'ターコイズ', 'エメラルドグリーン', 'シャーウッドグリーン', 'シーフォーム', '2トーンサンバースト', 'フェイデッドバースト', 'グレッチオレンジ', 'ファイヤーグロー'];
+export const INSTRUMENT_COLOR_NAMES = ['黒', '白', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '木', 'サンバースト', '深紅', '青緑', 'オレンジ', '赤のバースト', '深い赤', 'アイスブルー', 'ナチュラルイエロー', 'ナチュラル', 'ゴールドトップ', 'チャコールバースト', 'ティールバースト', 'ローズバースト', 'インディゴバースト', 'メイプル', 'マホガニー', 'ウォルナット', 'ローズウッド', 'TVイエロー', 'チェリー', '藍染め', 'ターコイズ', 'エメラルドグリーン', 'シャーウッドグリーン', 'シーフォーム', '2トーンサンバースト', 'フェイデッドバースト', 'グレッチオレンジ', 'ファイヤーグロー', 'ブルーバースト', 'コバルトバースト', 'ブルーベリーバースト'];
 // べっ甲の見本（深い赤・ワインレッド基調にわずかな琥珀が混ざるまだら模様）
 const TORTOISE_SWATCH = 'radial-gradient(ellipse 18% 15% at 24% 30%, #e06819 0 18%, #b22d12 44%, #86160e 70%, transparent 88%), radial-gradient(ellipse 26% 20% at 68% 64%, #86160e 0 28%, #580c0a 62%, transparent 86%), radial-gradient(ellipse 22% 18% at 60% 24%, #b22d12 0 24%, #580c0a 60%, transparent 84%), radial-gradient(ellipse 24% 20% at 34% 74%, #2b0606 0 38%, transparent 74%), radial-gradient(ellipse 28% 22% at 50% 50%, #580c0a 0 42%, transparent 76%), #2b0606';
 export const PICKGUARD_COLORS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#8a4b2a', '#e9b8a0',
@@ -28,6 +28,15 @@ export const PICKGUARD_COLORS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2
 export const PICKGUARD_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 13, 19, 16, 17, 18, 20, 14];
 export const PICKGUARD_NAMES = ['白', '黒', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '茶', 'ベージュ', 'べっ甲・白バインディング', 'ホワイトパール', 'パーツと同じ', 'べっ甲', 'ホワイトマーブル', 'ワインマーブル', '透明', 'オーロラパール', 'ゴールド'];
 export const METALS = [['#c3c8d2', '銀'], ['#d2ab4c', '金'], ['#55565f', '黒'], ['#e2d5bb', 'ベージュ']];
+/**
+ * テールピースのタブの「標準」に並べる番号（FaceParts.BRIDGES のうち、そのモデルで実際に売られたものと、よく使われるもの）。残りは「その他」に出す。
+ * ES-355 だけのサイドウェイのように、別のモデルの組み合わせは入れない
+ */
+export const STANDARD_BRIDGES = {
+  0: [2, 0, 3], 1: [0, 4, 1], 2: [0, 6, 1, 16, 2], 3: [2, 0, 7, 5], 5: [0, 12, 1, 10, 16], 6: [0, 6, 1, 10, 14, 18, 2],
+  7: [0, 15, 10, 2], 8: [0, 2], 9: [9, 11, 2, 3], 11: [0, 6, 12, 1], 12: [1, 8], 13: [2, 0, 3], 14: [7, 0, 5], 15: [2, 0, 3],
+  16: [0], 17: [0], 18: [0], 19: [0], 20: [0],
+};
 export const GUARD_SHAPE_NAMES = ['なし', '小', '大'];
 export const NECK_SWATCHES = ['#d9ae72', '#4f332a', '#ebd2a7', '#5a4a42', '#a8703f', '#dca366', '#965a2e', '#7c5233', '#241d1b']; // FaceParts.BOARD_COLORS と同じ
 export const NECK_NAMES = ['明るい木', '濃い木', '薄い木', 'グレーブラウン', 'ローステッドメイプル', 'ライトナチュラル', 'ダークナチュラル', 'パーフェロー', 'エボニー'];
@@ -73,7 +82,7 @@ export const BIND_TYPE_NAMES = ['一重', '二重線', '多層', '点線', 'ヘ�
 export const SHAPE_NAMES = {
   gt: ['Stratocaster', 'Telecaster', 'Les Paul', 'Jazzmaster / Jaguar', '', 'ES-335', 'SG', 'Flying V', 'Explorer', 'PRS Custom 24', 'Dreadnought', 'Yamaha Revstar', 'Gretsch G6120', 'Jackson Dinky',
     'Mustang', 'Yamaha Pacifica', 'Rickenbacker 330', 'Rickenbacker 360', 'Rickenbacker 620', 'Rickenbacker 660', 'Donner HLX-500'],
-  ba: ['Precision Bass', 'Jazz Bass', 'StingRay', '', '', '', 'Yamaha TRBX', 'Yamaha BB'],
+  ba: ['Precision Bass', 'Jazz Bass', 'StingRay', '', '', '', 'Yamaha TRBX', 'Yamaha BB', '', '', '', '', 'Rickenbacker 4003 / 4001', ''],
   kb: [],
 };
 
@@ -85,6 +94,13 @@ export const SHAPE_FAMILIES = {
   ],
 };
 export const familyOf = (pre, shape) => SHAPE_FAMILIES[pre]?.find((family) => family.models.some(([i]) => i === shape));
+
+/** 年代で分かれるベース [[番号, 名前]…]。シェイプでは先頭の見本にまとめ、「バリエーション」で選ぶ。切り替えると、色や縁もその年代の標準になる */
+const VERSION_PAIRS = [[[12, '4003'], [13, '4001']]];
+export const versionsOf = (pre, shape) => (pre === 'ba' ? VERSION_PAIRS.find((pair) => pair.some(([i]) => i === shape)) : undefined);
+/** 弦の数だけが違うベース [4弦, 5弦]。シェイプでは4弦の見本にまとめ、楽器シミュレーターの「バリエーション」で選ぶ */
+const STRING_PAIRS = [[0, 8], [1, 9], [2, 10], [6, 11]];
+export const stringPairOf = (pre, shape) => (pre === 'ba' ? STRING_PAIRS.find((pair) => pair.includes(shape)) : undefined);
 
 export const KB_STAND_NAMES = ['X型', 'Z型', '木製'];
 
@@ -115,6 +131,9 @@ export const INSTRUMENT_BURST_SWATCHES = {
   12: 'radial-gradient(circle, #b3182a 0% 32%, #7a0d18 68%, #34070d 100%)', // 深紅
   15: 'radial-gradient(circle, #f5c531 0% 22%, #ec7c14 40%, #d23716 56%, #a81a13 68%, #78100f 84%, #5c090b 100%)', // 赤のバースト
   39: 'radial-gradient(circle, #ffdcaa 0% 18%, #ff7f45 50%, #f4482a 70%, #c3141a 100%)', // ファイヤーグロー
+  40: 'radial-gradient(circle, #2f92dc 0% 18%, #1a6fc4 34%, #12458f 52%, #0e2350 68%, #0a0f1e 84%, #07090f 100%)', // ブルーバースト
+  41: 'radial-gradient(circle, #2c4ad6 0% 24%, #2236b4 40%, #16247a 58%, #0b1130 80%, #05060d 100%)', // コバルトバースト
+  42: 'radial-gradient(circle, #8cb4d2 0% 20%, #6f9cc4 38%, #527cac 58%, #38588a 78%, #273e66 100%)', // ブルーベリーバースト
   21: 'radial-gradient(circle, #959a84 0% 28%, #33485a 68%, #121c2b 100%)',
   22: 'radial-gradient(circle, #3f8dab 0% 28%, #1f6288 68%, #10293a 100%)',
   23: 'radial-gradient(circle, #dfa198 0% 28%, #cb6468 68%, #9c2632 100%)',
@@ -145,6 +164,6 @@ export const G_RECTS = G_PX.map(([l, t, r, b]) => [(l - 410) * 0.000546, (860 - 
 export const INSTRUMENT_COLOR_ORDER = [
   0, 1, 2, 7, 20, 14, 38, 3, 30, 16, 8, 9, 4, 5, 17, 13, 35, 6, 33, 34, // 黒、白、クリーム、黄、金、オレンジ、グレッチオレンジ、赤、ピンク、紫、青、緑、エメラルドグリーン
   29, 18, 19, 25, 10, 26, 27, 28, // 木（薄い→濃い）
-  11, 36, 37, 15, 39, 12, 23, 24, 31, 32, 22, 21, // バースト（暖色→寒色）
+  11, 36, 37, 15, 39, 12, 23, 24, 31, 40, 41, 42, 32, 22, 21, // バースト（暖色→寒色）
 ];
 export const instrumentColorOrder = (len) => INSTRUMENT_COLOR_ORDER.filter((i) => i < len);

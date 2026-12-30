@@ -102,7 +102,7 @@ const REAL_SIZES = {
 /** リアルのネックの寸法。string = 弦長、neck = [ナット, 付け根]、spread = 駒の弦の幅（どれも絵の単位） */
 export function realNeck(pre, shapeIndex, body) {
   if (body.curves?.real) return body.curves.real;
-  const size = REAL_SIZES[pre][shapeIndex];
+  const size = body.curves?.size || REAL_SIZES[pre][shapeIndex];
   if (!size || !body.curves) return null;
   const [wide, scale, frets, nut, end, spread] = size;
   const xs = edge(body).map(([x]) => x);

@@ -77,7 +77,7 @@ description: 楽器シミュレーターにギター・ベースの形を追加�
 ### 使い回せる部品（`GUITARS` の項目）
 `guardTier`（2枚重ねのピックガード）、`roundTop`（表だけ丸い縁）、`lids`（裏のふた）、`jackLook`（横に長い差し込み口）、`knobShape`、`slideSwitches`、`vibrato`、`rickTail` / `trapeze`（弦留め）、`headless`、ヘッドの `nameplate`、ピックアップの `higain` / `toaster`
 
-テールピース（トラピーズ、裏通し、ヴァイブローラ、TP-6、レストレムなど）は `v3/assets/guitar_tail_parts.js`。寸法は実物の mm（弦の間隔 10.4mm を基準に形ごとに伸び縮みする）で、胴の丸みにも沿う。新しい形では `BRIDGES` に番号を足し、つまみやスイッチに当たらないかを正面から見る。
+テールピース（トラピーズ、裏通し、ヴァイブローラ、TP-6、レストレムなど）は `v3/assets/guitar_tail_parts.js`。寸法は実物の mm（弦の間隔 10.4mm を基準に形ごとに伸び縮みする）で、胴の丸みにも沿う。新しい形では `BRIDGES` に番号を足し、実際に売られた組み合わせは `STANDARD_BRIDGES`（face_instrument_meta.js）にも入れ、つまみやスイッチに当たらないかを正面から見る。
 
 リアルでは、ピックアップの面のうち胴から 6mm より上だけが 8.5mm 下がる（`GUARD_DROP`）。下の面が 6mm 以下、上の面が 6mm 以上の板は裏返り、上の部品を隠す。
 
@@ -98,3 +98,8 @@ description: 楽器シミュレーターにギター・ベースの形を追加�
 - 浮かせたピックガード: `guardTier` と `screws.guardTier`（柱とネジの位置）
 - ペグ: ヘッドの定数に `tuner` を付ける（種類は `instrument_hardware.js` の `KINDS`・`BUTTONS`）。付けないと裏のペグが描かれない
 - プレートの無いボルトオン: `heelCaps`。磁石の見えないピックアップ: `covered`・`coveredHum`
+
+## 弦の数だけが違うベースを足すとき
+- `guitar_shapes.js` の `FIVE_STRINGS` に、もとの4弦の番号（`of`）と違う所だけを書く。組み立ては4弦と同じ道を通る（`FIVE_OF`）。`REAL_SIZES` などの表へは足さず、寸法は `size` に書く
+- ヘッドは `sides`（つまみの側）と `tilt`（傾き）を付ける。輪郭の曲線は10本くらいに抑える（30本だと面が約4,000増える）
+- 選ぶ所はパーツの「バリエーション」。`face_instrument_meta.js` の `STRING_PAIRS` に組を足す

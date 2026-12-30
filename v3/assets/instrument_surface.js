@@ -6,6 +6,7 @@
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
 import { G_RECTS, G_TONES } from './face_instrument_meta.js';
+import { NECK_KIND, woodCut } from './guitar_rules.js';
 
 const linear = (hex) => `vec3(${new THREE.Color(hex).toArray().map((v) => v.toFixed(4)).join(', ')})`;
 const vec4 = (r) => `vec4(${r.map((v) => v.toFixed(5)).join(', ')})`;
@@ -14,6 +15,8 @@ const vec4 = (r) => `vec4(${r.map((v) => v.toFixed(5)).join(', ')})`;
  * 木目。頂点を増やさず、材質が楽器の中の位置から描く。質感の名前の「:種類-濃さ-加工」は gtGrain・gtGrainDepth・gtAge の番号
  * 1 虎杢, 2 柾目, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢, 10 白縞虎杢, 11 大虎杢, 12 布袋柄, 13 淡虎杢。s = 木の幅の向き（側面は厚みで続ける）、y = ネックの向き。単位は m
  */
+const WOOD_DEPTHS = [0.45, 1, 1.7]; // ネックと指板の木目の濃さ。元が淡いので、段階の差を広く取る
+
 const GRAIN = `
 float gHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float gNoise(vec2 p) {
@@ -32,10 +35,71 @@ float gPores(vec2 p, vec2 size, float many) {
   float dash = step(id, many) * (0.4 + 0.6 * fract(id * 31.0)) * (1.0 - smoothstep(reach * 0.6, reach, abs(fract(q.y) - 0.5))) * (1.0 - smoothstep(0.2, 0.5, abs(fract(q.x) - 0.5)));
   return mix(dash, many * 0.22, smoothstep(0.6, 1.5, fwidth(q.x)));
 }
+// ここからネックと指板の樹種。まっすぐ通る縞にせず、実物の写真と同じく、山形に流れる年輪・短く途切れる筋・細かい粒で描く
+float woodFine(vec2 p, vec2 freq) { vec2 q = p * freq; return mix(gNoise(q), 0.5, smoothstep(0.5, 1.4, max(fwidth(q.x), fwidth(q.y)))); } // 遠くで細かすぎる粒はならす
+// 板目の年輪。中心のずれた山形が木の向きに重なる。返り値は年輪の番号（小数は輪の中の位置）
+float woodRings(vec2 q, float many) {
+  float mid = q.x - 0.012 + 0.05 * (gNoise(vec2(q.y * 5.0, 3.0)) - 0.5);
+  return many * woodTrait.x * (sqrt(mid * mid + 0.00012) * 80.0 + woodTrait.w * (q.y * 17.0 + 4.4 * gNoise(q * vec2(20.0, 11.0))) + 0.2 * gNoise(q * vec2(70.0, 26.0)));
+}
+// 年輪の線。片側だけがにじむ細い線で、輪ごとに濃さが違い、途中で薄れる。width = 線の太さ（m）
+float woodLine(vec3 p, vec2 q, float many, float width) {
+  float ring = woodRings(q, many);
+  float step1 = max(length(vec2(dFdx(ring), dFdy(ring))), 0.0001) / max(length(vec2(length(dFdx(p)), length(dFdy(p)))), 0.000001); // 1m あたりの輪の数
+  float t = fract(ring);
+  float line = exp(-(1.0 - t) / step1 / width) * smoothstep(0.0, 0.08, 1.0 - t + 0.08);
+  float power = gHash(vec2(floor(ring), 5.0)); power = 0.3 + 0.7 * power * power;
+  return line * power * smoothstep(0.15, 0.6, gNoise(q * vec2(30.0, 13.0) + 9.0)) * (1.0 - smoothstep(0.35, 0.9, fwidth(ring)));
+}
+// メイプル: 絹のような細かい粒と、ぼんやりした照りのむら。茶色い年輪は少しだけ
+float mapleGrain(vec3 p, float many, float strong) {
+  vec2 q = vec2(p.x + p.z * 0.6, p.y);
+  float shimmer = gCloud(q * vec2(38.0, 24.0) + vec2(q.y * 14.0, 0.0)) - 0.5;
+  float speck = 0.6 * woodFine(q, vec2(1500.0, 650.0)) + 0.4 * woodFine(q + 0.3, vec2(620.0, 330.0)) - 0.5;
+  float fleck = gPores(q, vec2(0.0009, 0.007), 0.07);
+  float ripple = (gNoise(vec2(q.x * 34.0 + 2.0 * gNoise(q * 25.0), q.y * 150.0)) - 0.5) * smoothstep(0.35, 0.7, gNoise(q * vec2(28.0, 17.0) + 4.0)); // 所々に浮く横向きの照り
+  return 1.0 - 0.17 * shimmer - 0.12 * speck - 0.14 * fleck - 0.13 * woodTrait.z * ripple - strong * woodTrait.y * woodLine(p, q, many, 0.0016);
+}
+// ローズウッドの仲間: 赤茶と黒が短く入りまじり、黒い導管が散る。shortness = 筋の短さ、deep = 濃淡の強さ
+float roseGrain(vec3 p, float shortness, float deep) {
+  shortness *= mix(0.75, 1.2, woodTrait.w); // 柾目寄りは筋が長い
+  deep *= mix(0.75, 1.0, woodTrait.y);
+  vec2 q = vec2(p.x + p.z * 0.6, p.y);
+  q.x += 0.009 * (gCloud(q * vec2(20.0, 9.0)) - 0.5) + 0.0012 * gNoise(q * vec2(160.0, 60.0));
+  float broad = gNoise(vec2(q.x * 95.0 + 1.5 * gNoise(q * vec2(40.0, 14.0)), q.y * shortness * 0.45));
+  float broken = 0.6 * woodFine(q, vec2(420.0, shortness)) + 0.4 * woodFine(q + 0.7, vec2(900.0, shortness * 2.4));
+  float tone = smoothstep(0.25, 0.75, 0.45 * broad + 0.55 * broken);
+  float pores = gPores(q, vec2(0.00055, 0.0055), 0.42) + 0.7 * gPores(q + 0.4, vec2(0.0008, 0.009), 0.25);
+  return 1.0 + deep * (0.45 - tone) - 0.4 * pores;
+}
+// エボニー: ほとんど黒一色。ごく細かい導管だけ
+float ebonyGrain(vec3 p) {
+  vec2 q = vec2(p.x + p.z * 0.6, p.y);
+  return 1.05 - 0.5 * (gCloud(q * vec2(60.0, 16.0)) - 0.5) - 0.35 * (woodFine(q, vec2(1100.0, 90.0)) - 0.5) - 0.3 * gPores(q, vec2(0.0005, 0.005), 0.35);
+}
+// ウォルナット: 山形の年輪に沿った、にじんだ濃淡と導管
+float walnutGrain(vec3 p) {
+  vec2 q = vec2(p.x + p.z * 0.6, p.y);
+  float t = fract(woodRings(q, 0.8));
+  float band = smoothstep(0.1, 0.8, t) * (1.0 - smoothstep(0.85, 1.0, t));
+  return 1.1 - 0.26 * band - 0.24 * (gCloud(q * vec2(40.0, 14.0)) - 0.5) - 0.16 * (woodFine(q, vec2(900.0, 70.0)) - 0.5) - 0.28 * gPores(q, vec2(0.0007, 0.007), 0.35);
+}
 float grain(vec3 p) {
   float s = p.x + p.z * 0.6 + 0.004 * gNoise(vec2(p.y * 7.0, 1.0)), y = p.y;
   float pores = 0.22 * gFine(vec2(s * 1100.0, y * 45.0)) + 0.14 * gFine(vec2(s * 420.0, y * 9.0));
-#if GRAIN_KIND == 2 // マホガニーのような、短い導管と淡い帯
+#if GRAIN_KIND == 14
+  return mapleGrain(p, 1.0, 0.29);
+#elif GRAIN_KIND == 15
+  return roseGrain(p, 34.0, 0.66);
+#elif GRAIN_KIND == 16
+  return roseGrain(p + 0.21, 20.0, 0.62); // パーフェローは筋がやや長く、濃淡がはっきり
+#elif GRAIN_KIND == 17
+  return ebonyGrain(p);
+#elif GRAIN_KIND == 18
+  return mapleGrain(p, 1.4, 0.42) - 0.12 * (gNoise(vec2(p.y * 210.0 + 5.0 * gNoise(p.xy * 60.0), p.x * 40.0)) - 0.5); // 焼いたメイプルは年輪が濃く、横の杢も浮く
+#elif GRAIN_KIND == 19
+  return walnutGrain(p);
+#elif GRAIN_KIND == 2 || GRAIN_KIND == 20 // マホガニーのような、短い導管と淡い帯
   float w = s + 0.014 * gCloud(vec2(s * 6.0, y * 3.5)) + 0.05 * y;
   float cloud = gCloud(vec2(w * 26.0, y * 2.6));
   float many = 0.25 + 0.5 * cloud;
@@ -344,23 +408,26 @@ export const STICKER_AREA = { x: 0, y: 0, size: 0.6 };
 
 /**
  * 材質に、木目・加工・マーブル模様・ステッカーを描き足す。面は増やさない。
- * kind・depth = 木目の種類と濃さ、age = 加工、marble = ピックガードの模様、stain = 藍染め、stickers = { front, back }（uniform）
+ * kind・depth = 木目の種類と濃さ、under = 杢の下に重ねる柾目の濃さ（0 = なし、1〜3）、cut = 木目のパターン（guitar_rules.js の woodCuts）、age = 加工、marble = ピックガードの模様、stain = 藍染め、stickers = { front, back }（uniform）
  */
-export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, stain = 0, metallic = 0 }, stickers) {
+export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, stain = 0, metallic = 0, under = 0, cut = 0 }, stickers) {
   const glitter = age === 5 ? 1 : 0; // 「ラメ」は加工の1つとして選ぶが、使い込んだ加工とは別に描く
   if (glitter) age = 0;
-  const key = `${material.type}-${kind}-${depth}-${age}-${marble}-${stain}-${glitter}-${metallic}`;
+  const key = `${material.type}-${kind}-${depth}-${age}-${marble}-${stain}-${glitter}-${metallic}-${under}`;
   material.customProgramCacheKey = () => key;
-  Object.assign(material.defines ??= {}, { GRAIN_KIND: kind, GRAIN_DEPTH: window.FaceParts.GRAIN_DEPTHS[depth].toFixed(2), AGE_KIND: age, MARBLE_KIND: marble, STAIN_KIND: stain, GLITTER: glitter, METALLIC: metallic });
+  Object.assign(material.defines ??= {}, { GRAIN_KIND: kind, GRAIN_DEPTH: (kind >= NECK_KIND ? WOOD_DEPTHS : window.FaceParts.GRAIN_DEPTHS)[depth].toFixed(2), AGE_KIND: age, MARBLE_KIND: marble, STAIN_KIND: stain, GLITTER: glitter, METALLIC: metallic,
+    NECK_UNDER: (under ? WOOD_DEPTHS[under - 1] : 0).toFixed(2), PLAIN_WOOD: kind >= NECK_KIND ? 1 : 0, NECK_KIND });
   const { x, y, size } = STICKER_AREA;
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.woodShift = { value: new THREE.Vector3(...woodCut(cut).shift, 0) }; // パターンごとにシェーダーを作り直さないように、値で渡す
+    shader.uniforms.woodTrait = { value: new THREE.Vector4(...woodCut(cut).trait) };
     shader.uniforms.stickerFront = stickers.front;
     shader.uniforms.stickerBack = stickers.back;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWood; varying vec3 vFace; varying vec3 vLook;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWood = position; vFace = normal; vLook = (inverse(modelViewMatrix) * vec4(0.0, 0.0, 0.0, 1.0)).xyz - position;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWood; varying vec3 vFace; varying vec3 vLook;\nuniform sampler2D stickerFront, stickerBack;\nfloat worn = 0.0;${GRAIN}${age ? AGE : ''}${marble ? MARBLE : ''}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWood; varying vec3 vFace; varying vec3 vLook;\nuniform sampler2D stickerFront, stickerBack; uniform vec3 woodShift; uniform vec4 woodTrait;\nfloat worn = 0.0;${GRAIN}${age ? AGE : ''}${marble ? MARBLE : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 {
   vec3 face = normalize(vFace), look = normalize(vLook);
@@ -372,6 +439,7 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
 #if STAIN_KIND > 0
   diffuseColor.rgb = stain(vWood, diffuseColor.r);
 #endif
+diffuseColor.rgb *= pow(vec3(1.0 - (1.0 - mapleGrain(vWood + woodShift, 1.0, 0.29)) * NECK_UNDER), vec3(1.0, 1.25, 1.5)); // 杢のヘッドの下の柾目
 #if GRAIN_KIND == 12
   {
     const vec4 bars[${G_RECTS.length}] = vec4[${G_RECTS.length}](${G_RECTS.map(vec4).join(', ')});
@@ -397,9 +465,29 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
   diffuseColor.rgb += (diffuseColor.rgb + 0.05) * glint * (GRAIN_KIND == 10 ? 0.3 : 1.8) * (0.35 + light); // 白縞虎杢は粒を目立たせない
 #elif GRAIN_KIND > 0
   float pale = 1.0 - 0.5 * smoothstep(0.55, 0.8, dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))); // 白のような明るい塗装は弱くする
-  diffuseColor.rgb *= pow(vec3(max(0.1, 1.0 - (1.0 - grain(vWood)) * GRAIN_DEPTH * pale)), vec3(1.0, 1.25, 1.5));
+  #if GRAIN_KIND >= NECK_KIND
+  pale = 1.0; // 樹種ごとに濃淡を決めてある
 #endif
-#if METALLIC > 0
+  float shade = max(0.1, 1.0 - (1.0 - grain(vWood + (GRAIN_KIND >= NECK_KIND ? woodShift : vec3(0.0)))) * GRAIN_DEPTH * pale);
+#if GRAIN_KIND >= 15 && GRAIN_KIND <= 17
+  diffuseColor.rgb *= shade > 1.0 ? pow(vec3(shade), vec3(1.5, 0.9, 0.6)) : vec3(shade); // 明るい所は赤茶、暗い所は黒
+#elif GRAIN_KIND == 14 || GRAIN_KIND == 18
+  diffuseColor.rgb *= pow(vec3(shade), vec3(0.75, 1.25, 1.8)); // 年輪は黒でなく茶色
+#else
+  diffuseColor.rgb *= pow(vec3(shade), vec3(1.0, 1.25, 1.5));
+#endif
+#endif
+#if METALLIC == 2
+  {
+    // ゴールドトップ。金の粉は細かくそろっていて、ラメのようには光らない。丸みに沿ってなめらかに明暗が付く
+    float facing = clamp(dot(face, look), 0.0, 1.0);
+    vec2 grit = (vWood.xy + vWood.z * 0.7) * 1400.0;
+    float near = 1.0 - smoothstep(0.7, 2.2, max(fwidth(grit.x), fwidth(grit.y)));
+    diffuseColor.rgb *= mix(0.7, 1.15, facing * facing) * (1.0 + (gHash(floor(grit)) - 0.5) * 0.16 * near);
+    float band = (vWood.x * 0.8 + vWood.y * 0.6) + 0.07 - look.x * 0.14 - look.y * 0.1;
+    diffuseColor.rgb += diffuseColor.rgb * 0.5 * exp(-band * band / 0.006);
+  }
+#elif METALLIC > 0
   {
     // 正面から見える所は明るく、回り込む所は深く沈む。細かい金属の粒は、引いた絵では消える
     float facing = clamp(dot(face, look), 0.0, 1.0);
@@ -453,7 +541,7 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
 #endif
 #endif
   vec2 at = (vWood.xy - vec2(${x.toFixed(3)}, ${y.toFixed(3)})) / ${size.toFixed(3)} + 0.5;
-  if (abs(face.z) > 0.35 && at.x > 0.0 && at.x < 1.0 && at.y > 0.0 && at.y < 1.0) {
+  if (PLAIN_WOOD == 0 && abs(face.z) > 0.35 && at.x > 0.0 && at.x < 1.0 && at.y > 0.0 && at.y < 1.0) {
     vec4 sticker = face.z > 0.0 ? texture2D(stickerFront, at) : texture2D(stickerBack, vec2(1.0 - at.x, at.y));
     diffuseColor.rgb = mix(diffuseColor.rgb, sticker.rgb / max(sticker.a, 0.001), sticker.a);
     worn *= 1.0 - sticker.a;

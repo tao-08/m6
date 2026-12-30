@@ -23,16 +23,16 @@
     "cheek": [0, 5, 0],
     "top": [0, 27, 0], "topColor": [0, 11, 5], "bottom": [0, 12, 0], "bottomColor": [0, 11, 4], "shoe": [0, 7, 0], "shoeColor": [0, 11, 0], "hat": [0, 7, 0], "hatColor": [0, 12, 3],
     "like1": [0, 19, 0], "like2": [0, 19, 0], "like3": [0, 19, 0],
-    "gtShape": [0, 20, 0], "gtColor": [0, 39, 3], "gtBack": [0, 40, 0], "gtGuard": [0, 5, 2], "gtGuardColor": [0, 20, 2], "gtNeck": [0, 8, 0], "gtHead": [0, 10, 0], "gtWood": [0, 11, 0],
-    "gtGrain": [0, 13, 0], "gtGrainDepth": [0, 2, 1], "gtGrainBody": [0, 1, 1], "gtGrainHead": [0, 1, 0], "gtMetallic": [0, 1, 0], "gtAge": [0, 5, 0], "gtArm": [0, 20, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 3, 0], "gtTail": [0, 4, 0], "gtBind": [0, 49, 0], "gtBindBody": [0, 1, 1], "gtBindHead": [0, 1, 0], "gtInlay": [0, 7, 1], "gtInlayColor": [0, 5, 0], "gtFHole": [0, 1, 0], "gtPuF": [0, 6, 0], "gtPuC": [0, 6, 0], "gtPuR": [0, 6, 0], "gtPuColor": [0, 6, 0], "gtPuRing": [0, 7, 0],
-    "baShape": [0, 7, 0], "baColor": [0, 39, 4], "baGuard": [0, 5, 2], "baGuardColor": [0, 20, 1], "baNeck": [0, 8, 1], "baHead": [0, 10, 0], "baWood": [0, 11, 0],
-    "baGrain": [0, 13, 0], "baGrainDepth": [0, 2, 1], "baGrainBody": [0, 1, 1], "baGrainHead": [0, 1, 0], "baMetallic": [0, 1, 0], "baAge": [0, 5, 0], "baLine": [0, 1, 0], "baMetal": [0, 3, 0], "baBind": [0, 49, 0], "baBindBody": [0, 1, 1], "baBindHead": [0, 1, 0], "baInlay": [0, 7, 1], "baInlayColor": [0, 5, 0], "baFHole": [0, 1, 0], "baPuF": [0, 6, 0], "baPuR": [0, 6, 0], "baPuColor": [0, 5, 0],
+    "gtShape": [0, 20, 0], "gtColor": [0, 42, 3], "gtBack": [0, 43, 0], "gtGuard": [0, 5, 2], "gtGuardColor": [0, 20, 2], "gtNeck": [0, 8, 0], "gtHead": [0, 10, 0], "gtWood": [0, 11, 0],
+    "gtGrain": [0, 13, 0], "gtNeckGrain": [0, 3, 2], "gtBoardGrain": [0, 3, 2], "gtGrainDepth": [0, 2, 1], "gtGrainBody": [0, 1, 1], "gtGrainHead": [0, 1, 0], "gtMetallic": [0, 1, 0], "gtAge": [0, 5, 0], "gtArm": [0, 20, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 3, 0], "gtTail": [0, 4, 0], "gtBind": [0, 49, 0], "gtBindBody": [0, 1, 1], "gtBindHead": [0, 1, 0], "gtInlay": [0, 7, 1], "gtInlayColor": [0, 5, 0], "gtFHole": [0, 1, 0], "gtPuF": [0, 6, 0], "gtPuC": [0, 6, 0], "gtPuR": [0, 6, 0], "gtPuColor": [0, 6, 0], "gtPuRing": [0, 7, 0],
+    "baShape": [0, 13, 0], "baColor": [0, 42, 4], "baGuard": [0, 5, 2], "baGuardColor": [0, 20, 1], "baNeck": [0, 8, 1], "baHead": [0, 10, 0], "baWood": [0, 11, 0],
+    "baGrain": [0, 13, 0], "baNeckGrain": [0, 3, 2], "baBoardGrain": [0, 3, 2], "baGrainDepth": [0, 2, 1], "baGrainBody": [0, 1, 1], "baGrainHead": [0, 1, 0], "baMetallic": [0, 1, 0], "baAge": [0, 5, 0], "baLine": [0, 1, 0], "baMetal": [0, 3, 0], "baBind": [0, 49, 0], "baBindBody": [0, 1, 1], "baBindHead": [0, 1, 0], "baInlay": [0, 7, 1], "baInlayColor": [0, 5, 0], "baFHole": [0, 1, 0], "baPuF": [0, 6, 0], "baPuR": [0, 6, 0], "baPuColor": [0, 5, 0],
     "kbShape": [0, 2, 0], "kbColor": [0, 11, 0], "kbPanel": [0, 11, 0], "kbStand": [0, 2, 0]
   };
 
   const LINE_W = 2.2;
   /** 楽器の色。最後の2つは木の色と、中央から外へ濃くなる色（サンバースト） */
-  const INSTRUMENT_COLORS = ['#2b2b30', '#f4f2ee', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#b9783f', '#e0912f', '#96101f', '#2a7093', '#e0671f', '#ec7a14', '#6e1620', '#d7edf7', '#dfc27e', '#cbb08c', '#d3a02a', '#5a6a70', '#1f6288', '#cb6468', '#5a68b0',
+  const INSTRUMENT_COLORS = ['#2b2b30', '#f4f2ee', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#b9783f', '#e0912f', '#96101f', '#2a7093', '#e0671f', '#ec7a14', '#6e1620', '#d7edf7', '#dfc27e', '#cbb08c', '#c99038', '#5a6a70', '#1f6288', '#cb6468', '#5a68b0',
     '#d9ae72', '#85381a', '#6b4a30', '#4a2a22', '#dfbd62', '#a00212', // 25〜30 は NECK_COLORS と同じ色（メイプル、マホガニー、ウォルナット、ローズウッド、TVイエロー、チェリー）
     '#2c4a63', // 31 は藍と木の色が混ざる染め
     '#1a8f7b', // 32 ターコイズ
@@ -42,8 +42,12 @@
     '#eaa61c', // 36 2トーンサンバースト
     '#e8a050', // 37 フェイデッドバースト
     '#e23c08', // 38 グレッチオレンジ
-    '#ff7a3a']; // 39 ファイヤーグロー
+    '#ff7a3a', // 39 ファイヤーグロー
+    '#12458f', // 40 ブルーバースト
+    '#16247a', // 41 コバルトバースト
+    '#527cac']; // 42 ブルーベリーバースト
   // 木目（gtGrain・baGrain）: 0 なし, 1 虎杢, 2 ナチュラル（柾目）, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢, 10 白縞虎杢, 11 大虎杢, 12 布袋柄（6〜11 は染めて光る杢）。濃さ（GrainDepth）: 0 薄め, 1 標準, 2 濃いめ
+  // NeckGrain（ネックとヘッド）・BoardGrain（指板）は木目の濃さ: 0 なし, 1〜3 = GRAIN_DEPTHS の 0〜2。楽器シミュレーターだけで使う
   // GrainBody・GrainHead、BindBody・BindHead は、選んだ木目とバインディングをボディ・ヘッドに付けるか
   /*
    * バインディング（gtBind・baBind）: 0 なし。ほかは 種類 × 10 + 色。種類と色を1つの番号にまとめ、保存する文字列を長くしない
@@ -87,9 +91,11 @@
   const hasArm = (p) => [1, 2, 3, 7, 10, 14, 17, 18].includes(p.gtArm) || (p.gtArm === 5 && [3, 14].includes(p.gtShape)) || (p.gtArm === 8 && [3, 12, 14].includes(p.gtShape));
   /** コレクションでアームを付けるときのブリッジ */
   const armBridge = (shape) => [2, 7, 1].find((v) => BRIDGES[shape].includes(v)) || 0;
+  /** 5弦のベース（8〜11）の、もとの4弦の形。標準の色や部品は4弦と同じ */
+  const BASE_BA = [0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 6, 12, 13];
   const SHAPE_DEFAULTS = {
     gt: [2, 1, 1, 2, 2, 1, 2, 2, 2, 0, 2, 2, 1, 0, 2, 2, 2, 2, 2, 2, 0].map((Guard, i) => ({ Guard, Arm: { 9: 9, 12: 1, 14: 7 }[i] || 0, Line: i === 11 ? 1 : 0, Head: [2, 5, 6, 7, 9, 11, 13].includes(i) ? 2 : [8, 9, 12, 16, 17, 18, 19].includes(i) ? 1 : 0, Neck: i === 20 ? 8 : i && i !== 4 ? 1 : 0, Metal: { 9: 2, 12: 1, 13: 2, 20: 2 }[i] || 0, Color: [11, 3, 15, 0, 3, 3, 0, 26, 10, 6, 10, 13, 14, 4, 17, 4, 39, 2, 0, 39, 25][i], GuardColor: { 14: 13, 15: 0, 16: 0, 17: 0, 18: 0, 19: 20, 0: 0, 1: 0, 3: 0, 5: 1, 6: 1, 7: 0, 8: 0, 9: 1, 10: 12, 12: 14 }[i] ?? 2, Grain: { 5: 2, 7: 2, 8: 2, 9: 10, 17: 2, 20: 2 }[i] ?? 0, GrainHead: i === 17 ? 1 : 0, Wood: { 9: 5, 16: 11, 18: 11, 19: 11, 20: 2 }[i] || 0, Bind: { 2: 2, 5: 2, 9: 2, 10: 3, 11: 2, 12: 1, 13: 1, 17: 1, 18: 1, 19: 31 }[i] || 0, BindBody: [11, 13].includes(i) ? 0 : 1, BindHead: [11, 12, 13].includes(i) ? 1 : 0, Inlay: { 2: 2, 4: 0, 6: 2, 9: 7, 11: 0, 12: 4, 13: 5, 17: 5, 18: 5, 19: 5 }[i] ?? 1, InlayColor: i === 9 ? 4 : i === 0 ? 1 : 0, FHole: [5, 12, 16, 17].includes(i) ? 1 : 0, PuF: { 3: 4, 9: 3, 11: 3 }[i] ?? 0, PuC: 0, PuR: { 3: 4, 9: 3, 11: 3 }[i] ?? 0, PuColor: i === 9 ? 2 : 0, PuRing: 0, Back: i === 9 ? 29 : 0 })),
-    ba: [2, 2, 2, 1, 0, 1, 0, 2].map((Guard, i) => ({ Guard, Line: 0, Head: i === 6 ? 1 : i === 2 || i === 7 ? 2 : 0, Neck: 1, Metal: i === 6 ? 2 : 0, Color: [11, 18, 0, 4, 4, 4, 12, 1][i], GuardColor: [12, 1, 1, 1, 1, 1, 1, 1][i], Grain: { 1: 2, 6: 1 }[i] ?? 0, GrainHead: 0, Wood: 0, Bind: i === 3 ? 2 : 0, BindBody: 1, BindHead: 0, Inlay: { 3: 0, 4: 0, 5: 0, 6: 0 }[i] ?? 1, InlayColor: 0, FHole: 0 })),
+    ba: BASE_BA.map((i) => ({ Guard: [2, 2, 2, 1, 0, 1, 0, 2][i] ?? 2, Line: 0, Head: i === 6 || i > 11 ? 1 : i === 2 || i === 7 ? 2 : 0, Neck: 1, Metal: i === 6 ? 2 : 0, Color: [11, 18, 0, 4, 4, 4, 12, 1][i] ?? (i === 13 ? 39 : 0), GuardColor: [12, 1, 1, 1, 1, 1, 1, 1][i] ?? 0, Grain: { 1: 2, 6: 1 }[i] ?? 0, GrainHead: 0, Wood: i > 11 ? 11 : 0, Bind: { 3: 2, 12: 1, 13: 31 }[i] || 0, BindBody: 1, BindHead: 0, Inlay: { 3: 0, 4: 0, 5: 0, 6: 0, 12: 5, 13: 5 }[i] ?? 1, InlayColor: 0, FHole: 0 })),
   };
   SHAPE_DEFAULTS.gt[9].Bind = 0; // PRS は選んだときはバインディングなし。前に保存した楽器は下の normalize でクリームのまま
   const ACOUSTIC = 10; // gtShape。アームとラインは付けられない
@@ -116,11 +122,11 @@
   const FIXED_RING_SHAPES = [5, 12];
   // ベースでピックアップを選べる形（lib/face.php の FACE_PICKUP_BA と同じ）。baPuF・baPuR（フロント・リア）: 0 形のまま, 1 なし, 2 スプリット, 3 シングル, 4 ハム, 5 ソープバー, 6 メタルフレーム
   // baPuColor（選んだピックアップの色）: gtPuColor と同じ番号。3 と 6 は使わない
-  const PICKUP_SHAPES_BA = [0, 1, 2, 6, 7];
-  const F_HOLES = { gtShape: [0, 1, 2, 5, 9, 12, 16, 17], baShape: [0, 1] };
+  const PICKUP_SHAPES_BA = [0, 1, 2, 6, 7, 8, 9, 10, 11];
+  const F_HOLES = { gtShape: [0, 1, 2, 5, 9, 12, 16, 17], baShape: [0, 1, 8, 9] };
   const HEADLESS_GT = [20]; // ヘッドの無い gtShape。ヘッドの色・木目・バインディングを選ばせない
   // ピックガードの大小を選べない形。値は「あり」の番号（0 は付けられない）。ほかの番号は「あり」にそろえる。lib/face.php の FACE_GUARD_ONLY と同じ
-  const GUARD_ONLY = { gt: { 8: 2, 10: 2, 12: 1, 13: 0, 14: 2, 15: 2, 16: 2, 17: 2, 18: 2, 19: 2, 20: 0 }, ba: { 0: 2, 1: 2, 6: 0 } };
+  const GUARD_ONLY = { gt: { 8: 2, 10: 2, 12: 1, 13: 0, 14: 2, 15: 2, 16: 2, 17: 2, 18: 2, 19: 2, 20: 0 }, ba: { 0: 2, 1: 2, 6: 0, 8: 2, 9: 2, 11: 0, 12: 2, 13: 2 } };
   // 「なし・小・大」に加えて選べるピックガード（4 と 5）。テレキャスター 4 = カスタム、ジャズマスター 4 = プリセットなし、ドレッドノート 4 = ハミングバード・5 = ダブ、プレシジョンベース 4 = 51年型。
   // ほかの形では「あり」にそろえる。形は guitar_shapes.js の variants、lib/face.php の FACE_GUARD_EXTRA と同じ
   const GUARD_EXTRA = { gt: { 1: [4], 3: [4], 10: [4, 5] }, ba: { 0: [4] } };
