@@ -244,7 +244,9 @@ export function createCamera({ app, el, icon, api, stage, world, givePicture, na
   }
   async function call(person, playInfo) {
     if (busy) return;
-    if (view().calls.length >= CALL_MAX) { flashToast(`呼べるのは${CALL_MAX}人までです`); return; }
+    // 入れ替わりで帰る人がいれば、上限でも呼べる
+    const leaving = playInfo ? view().replaced(playInfo).filter((a) => view().calls.includes(a)).length : 0;
+    if (view().calls.length - leaving >= CALL_MAX) { flashToast(`呼べるのは${CALL_MAX}人までです`); return; }
     busy = true;
     try {
       const id = Rooms.versionOf(person.ids, index().date, person.key);

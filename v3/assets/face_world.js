@@ -454,8 +454,8 @@ function room({ background, shade, warm = false, points, elevation, around = fal
   /** entry を呼ぶ。same(entry) が当てはまる人が部屋にいれば、その人が来る。still = 動きを出さない。playInfo = {play, sing}。返り値は actor（置けなければ null） */
   function call(entry, same, still = false, playInfo = null) {
     let actor = actors.find((a) => same(a.entry));
-    let to = freeSpot(actor);
-    if (playInfo && view.welcome && view.music) return join(entry, to, actor, still, playInfo);
+    if (playInfo && view.music) return join(entry, actor, still, playInfo); // 立ち位置は楽器で決まる（freeSpot は重いので使わない）
+    const to = freeSpot(actor);
     if (!to) return null;
     const stood = !actor;
     if (stood) {
@@ -477,10 +477,11 @@ function room({ background, shade, warm = false, points, elevation, around = fal
     return actor;
   }
   /** スタジオとライブ。楽器の場所へ入って、着いたらそのまま演奏する */
-  function join(entry, spare, actor, still, { play, sing }) {
+  function join(entry, actor, still, { play, sing }) {
+    for (const other of replaced({ play, sing }, actor)) dismiss(other, still);
     const action = { action: play, o: { sing } };
     const stood = !actor;
-    if (stood) actor = add(entry, { ...action, x: spare?.x || 0, z: spare?.z || 0, guest: true });
+    if (stood) actor = add(entry, { ...action, x: 0, z: 0, guest: true });
     else Object.assign(actor.place, action);
     const { group } = actor.person;
     if (stood) group.position.set(actor.place.x, 0, actor.place.z);
@@ -497,6 +498,16 @@ function room({ background, shade, warm = false, points, elevation, around = fal
     if (still) actor.called.start = -1e4;
     if (!calls.includes(actor)) calls.push(actor);
     return actor;
+  }
+  /** play（sing なら歌も）で入るときに帰る人。同じ楽器の人は帰る。ギターは2人まで */
+  function replaced({ play, sing }, self) {
+    const here = actors.filter((a) => a !== self && !a.called?.leaving);
+    const out = here.filter((a) => (play !== 'gt' && a.place.action === play) || (sing && (a.place.action === 'vo' || a.place.o?.sing)));
+    if (play === 'gt') {
+      const guitars = here.filter((a) => a.place.action === 'gt' && !out.includes(a));
+      out.push(...guitars.slice(0, Math.max(0, guitars.length - 1)));
+    }
+    return out;
   }
   function dismiss(actor, still = false) {
     const i = calls.indexOf(actor);
@@ -565,7 +576,7 @@ function room({ background, shade, warm = false, points, elevation, around = fal
 
   const head = V();
   const view = {
-    scene, camera, actors, extras, add, act, resize, angle, orbit, focus, turn, pan, zoom, recenter, moved, call, dismiss, after, calls,
+    scene, camera, actors, extras, add, act, resize, angle, orbit, focus, turn, pan, zoom, recenter, moved, call, dismiss, replaced, after, calls,
     /* 下の3つは、部屋に合わせて置き換える */
     welcome(actor) { // 呼ばれただけの人の居場所。何も無ければ、その場で手を振る
       const p = actor.person.group.position;
@@ -609,7 +620,7 @@ function joinBand(view, actor, spots, origin) {
   const play = actor.place.action;
   const o = { sing: !!actor.place.o?.sing };
   const [x, z, yaw] = spots[o.sing && play === 'gt' ? 'vo' : play];
-  const free = (px, pz) => view.actors.every((a) => a === actor || a.place.guest || Math.hypot((a.place.x || 0) - px, (a.place.z || 0) - pz) > 0.7);
+  const free = (px, pz) => view.actors.every((a) => a === actor || a.place.guest || a.called?.leaving || Math.hypot((a.place.x || 0) - px, (a.place.z || 0) - pz) > 0.7);
   const at = [[0, 0], [0.9, 0], [-0.9, 0], [0, 0.9], [0, -0.9]]
     .map(([dx, dz]) => [origin.x + x + dx, origin.z + z + dz])
     .find(([px, pz]) => free(px, pz));
@@ -1355,9 +1366,10 @@ export function createThing(kind, parts, number) {
   lights(scene, ROOM_SHADES.preview);
   const camera = new THREE.PerspectiveCamera(22, 1, 0.01, 60);
   let object;
-  if (kind === 'like') object = number === 16 ? Items.createGuitar(parts, 2) : LIKE_ITEMS[number]();
-  else if (kind === 'gt') object = Items.createGuitar(parts, 2);
-  else if (kind === 'ba') object = Items.createBass(parts, 2);
+  // 小さい見本なので、楽器の細かさは1で作る（2 は形を作るのに数倍かかり、見た目は変わらない）
+  if (kind === 'like') object = number === 16 ? Items.createGuitar(parts) : LIKE_ITEMS[number]();
+  else if (kind === 'gt') object = Items.createGuitar(parts);
+  else if (kind === 'ba') object = Items.createBass(parts);
   else if (kind === 'stand') object = Items.createStand(number, 0.86, 0.6);
   else object = Items.createKeyboard(parts);
   const turn = new THREE.Group();
