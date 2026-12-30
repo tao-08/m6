@@ -2250,7 +2250,7 @@ function screwsOf(p, bass) {
   const c = { ...curves, ...own };
   // 別のブリッジに替えると、元の駒と弦留めは無くなるので、そのネジも外す。ストラトの揺れる駒（2）は標準
   const swapped = !bass && ([1, 3, 4, 5, 6, 7, 8, 9, 10].includes(p.gtArm) || (p.gtArm === 2 && !c.whammy && !c.tailplate && p.gtShape !== 0));
-  const hidden = { guardSmall: guard !== 1, guardLarge: guard !== 2, tail: swapped && !([5, 7].includes(p.gtArm) && c.tailplate), bridge: swapped, bridgePlate: swapped };
+  const hidden = { guardSmall: guard !== 1, guardLarge: guard !== 2, tail: swapped && !([5, 7].includes(p.gtArm) && c.tailplate), bridge: swapped, bridgePlate: swapped && !(!bass && c.bridgeLip) }; // テレキャスターのリアの板は残るので、ネジも残す
   const gone = !curves ? [] : bass ? bassPlaces(p, c).flatMap((place) => place.rects.map((n) => c.pickups[n])) : replacedPickups(p, c);
   return Object.entries(c.screws || {}).flatMap(([part, list]) => (hidden[part] ? [] : list
     .filter(([x, y]) => (bass && !part.startsWith('pickup')) || !gone.some(([l, t, w, h]) => x > l - 14 && x < l + w + 14 && y > t - 6 && y < t + h + 6))
@@ -3160,7 +3160,8 @@ function detailedBridge(b, kind, c, p, at) {
   if (kind === 'trem' || kind === 'hard') { // 6つの駒。頂点の先の長い穴へ弦が落ちる
     const block = p.gtShape === 13;
     const w = s ? s.w : span + 0.022;
-    const top = y + 0.022;
+    const long = kind === 'hard' && c?.bridgeLip; // テレキャスターの6連サドルは、ピックアップまで1枚の板
+    const top = long ? s.y + s.h / 2 : y + 0.022;
     const low = Math.min(s ? s.y - s.h / 2 : y, y - 0.0255);
     t.plate(w, top - low, 0.003, 0, (top + low) / 2, f, f + 0.009);
     t.block(w - 0.004, 0.0028, 0, low + 0.0014, f + 0.009, f + 0.0185);
@@ -3185,7 +3186,7 @@ function detailedBridge(b, kind, c, p, at) {
     if (block) for (const d of [-1, 1]) { // 両端の2本の柱で支える
       t.stud(0.0046, d * (w / 2 - 0.006), top - 0.0055, f + 0.009, f + 0.0125);
       t.dot(0.0018, d * (w / 2 - 0.006), top - 0.0055, f + 0.0127, DARK);
-    } else if (at.screws) for (const x of [-1.08, -0.65, -0.22, 0.22, 0.65, 1.08]) slotScrew(b, x * span / 2, top - 0.0045, f + 0.0093, 0.0024, t.dim(0.18), x * 3);
+    } else if (at.screws && !long) for (const x of [-1.08, -0.65, -0.22, 0.22, 0.65, 1.08]) slotScrew(b, x * span / 2, top - 0.0045, f + 0.0093, 0.0024, t.dim(0.18), x * 3);
     return xs.map((_, i) => [[y + STAGGER[i], TOP], [y + STAGGER[i] - 0.0035, 0.0205], [y + STAGGER[i] - 0.0095, 0.0098]]);
   }
   if (kind === 'prs') { // 鍵穴の形の穴に弦が入る、背の高い駒。横と後ろは立ち上がりで囲む
@@ -4366,6 +4367,11 @@ function stringed(p, bass, detail = 1) {
     if (p.gtArm) reach([end + 0.001, 0.0265], [end - 0.0045, 0.0245], [end - 0.0068, 0.02]); // 軸の上を越えて巻く
     else reach([end, 0.0075]);
   } else if (hw) {
+    // テレキャスターは、駒を替えてもリアのピックアップの板を残す。6連サドルと3連サドルは駒の台と一体
+    if (!bass && c?.bridgeLip && !['tele', 'hard'].includes(hw)) {
+      const [top, low] = [bridgeSize.y + bridgeSize.h / 2, bridge + 0.0235]; // 下は、替えた駒の手前まで
+      bridgeTools(b, metal).plate(bridgeSize.w, top - low, 0.003, bridgeSize.x, (top + low) / 2, front, front + 0.009);
+    }
     paths = detailedBridge(b, hw, c, p, at);
     if (!bass && p.gtArm === 1) {
       const [shaft, press] = bigsby(b, { long: !FENDER_SHAPES.includes(p.gtShape), bridge, low, front, metal, detail, step: spacing });
