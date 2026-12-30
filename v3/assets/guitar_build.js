@@ -360,7 +360,13 @@ function stringed(p, bass, detail = 1) {
     b.add(circle(0.056, 0, 0.0, front + 0.01, 20), DARK);
   }
   for (const outline of painted ? [] : holes) {
-    if (open) holePocket(b, outline, height, '#a9835a');
+    if (open) {
+      holePocket(b, outline, height, {
+        poly, wood: p.bareWood || '#d9ae72', fine: detail > 2 ? 0.0085 : 0.018,
+        floor: -rim + (shaped ? 0.014 : 0.005), // 腹を削る形は、削った面より上に
+        middle: INSIDES[p.gtShape] === 'trestle' && !bass ? 0.04 : 0.06,
+      });
+    }
     else topFace(b, outline, 0.006, (x, y) => height(x, y) + PAINT_LIFT, () => new THREE.Color('#1a100c'), 'matte'); // 胴の表に沿わせる
   }
   b.part('bind');
