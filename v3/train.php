@@ -67,11 +67,12 @@ render_header('電車シミュレーター', 'tools');
                 <button type="button" data-weather="night" aria-label="夜">🌙</button>
                 <button type="button" data-weather="rain" aria-label="雨">🌧️</button>
             </div>
-            <div class="train-weather train-grade" role="group" aria-label="画質">
+            <button type="button" class="btn btn--primary solo-big" data-act="start"><?= icon('play_arrow') ?> 出発</button>
+            <div class="train-weather train-grade" role="group" aria-label="グラフィック">
+                <span class="train-grade__name">グラフィック</span>
                 <button type="button" data-grade="0">高</button>
                 <button type="button" data-grade="1">中</button>
             </div>
-            <button type="button" class="btn btn--primary solo-big" data-act="start"><?= icon('play_arrow') ?> 出発</button>
         </div>
     </div>
     <div class="train-desk" data-desk>
