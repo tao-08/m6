@@ -28,7 +28,8 @@ import { rickBassPickup } from './guitar_rick_bass.js';
 import { rickTail, rickSwap, stopTail } from './guitar_tail.js';
 import { TAIL, tailParts, throughHoles, backFerrules } from './guitar_tail_parts.js';
 import { mustangVibrato, bigsbyShaft, bigsbySidePlate, SIDE_PLATE, bigsbyCap, bigsby, BIGSBY_SHAFT_Z, maestro, drawBentArm, ARM_PATH_PLATE, ARM_PATH } from './guitar_vibrato.js';
-import { chosenKnob, tipOf, pegOf, pegsFor, paintsKnob } from './guitar_choice.js';
+import { chosenKnob, tipOf, pegOf, pegsFor, paintsKnob, bassBridgesFor, bassBridgeOf, nutOf, nutsFor, platesFor, plateOf } from './guitar_choice.js';
+import { NUT_LOCK, lockNut } from './guitar_nut.js';
 import { slideSwitch, rollerWheel } from './instrument_hardware.js';
 import { GUARD_RIM, GLUED_GUARDS } from './guitar_rules.js';
 
@@ -44,14 +45,14 @@ const nearPickup = (c, x, y) => (c.pickups || []).some(([l, t, w, h, turn = 0]) 
   return Math.abs(dx * Math.cos(a) + dy * Math.sin(a)) < w / 2 + (c.rickBass ? 6 : 14) && Math.abs(dy * Math.cos(a) - dx * Math.sin(a)) < h / 2 + 8;
 });
 /** 選んだ形とピックガードで見えるネジ [[x, y, 高さ, ピックアップを留めるネジか]…] */
-function screwsOf(p, bass) {
+function screwsOf(p, bass, detail) {
   const pre = bass ? 'ba' : 'gt';
   const { curves } = bodyOf(p, bass);
   const guard = p[`${pre}Guard`];
   const own = (guard === 2 && curves?.largeGuard) || (guard === 1 && curves?.smallGuard) || {};
   const c = { ...curves, ...own };
   // 別のブリッジに替えると、元の駒と弦留めは無くなるので、そのネジも外す。ストラトの揺れる駒（2）は標準
-  const swapped = !bass && ([1, 3, 4, 5, 6, 7, 8, 9, 10, 11].includes(p.gtArm) || (p.gtArm >= TAIL.TRAPEZE && !c.rickBridge) || (p.gtArm === 2 && !c.whammy && !c.tailplate && ![0, PACIFICA].includes(p.gtShape)));
+  const swapped = bass ? detail > 2 && p.real && bassBridgeOf(p, c) > 0 : ([1, 3, 4, 5, 6, 7, 8, 9, 10, 11].includes(p.gtArm) || (p.gtArm >= TAIL.TRAPEZE && !c.rickBridge) || (p.gtArm === 2 && !c.whammy && !c.tailplate && ![0, PACIFICA].includes(p.gtShape)));
   const hidden = { guardSmall: guard !== 1, guardLarge: guard !== 2, guardTier: true, tail: c.rickBridge ? !!p.gtArm : c.vibrato ? p.gtArm === 1 || p.gtArm === 11 : swapped && !([5, 7, 8].includes(p.gtArm) && c.tailplate), bridge: swapped, bridgePlate: swapped && !(!bass && c.bridgeLip), ring: !bass && p.gtPuRing === PICKUP_BASE_NONE }; // テレキャスターのリアの板は残るので、ネジも残す
   const gone = !curves ? [] : bass ? bassPlaces(p, c).flatMap((place) => place.rects.map((n) => c.pickups[n])) : replacedPickups(p, c);
   return Object.entries(c.screws || {}).flatMap(([part, list]) => (hidden[part] ? [] : list
@@ -592,7 +593,7 @@ function stringed(p, bass, detail = 1) {
     b.part('bridge');
     if (plated) bigsbySidePlate(b, { x: (c.bigsby.hinge[0][0] + c.bigsby.hinge[1][0]) / 2 * u, z: hingeZ, wallAt: (x) => edgeY(x) - flare, bright: FaceParts.mix(tailMetal, '#ffffff', 0.3), metal: tailMetal, detail });
     b.part('pin');
-    strapPin(b, V(pinX, pinY, plated ? hingeZ - SIDE_PLATE.long * SIDE_PLATE.pin : 0).addScaledVector(way, flare + (plated ? SIDE_PLATE.thick : 0)), way, metal, pinKind(bass, p[`${pre}Shape`]), detail); // 胴の側面は輪郭より flare だけ外にある
+    strapPin(b, V(pinX, pinY, plated ? hingeZ - SIDE_PLATE.long * SIDE_PLATE.pin : 0).addScaledVector(way, flare + (plated ? SIDE_PLATE.thick : 0)), way, metal, pinKind(p, pre), detail); // 胴の側面は輪郭より flare だけ外にある
   } else b.add(sphere(V(pinX, pinY, 0), 0.014, 0.014, 0.014, 6, 4), metal);
   /** 曲線の絵の四角 [左, 上, 幅, 高さ, 傾き] を、両端の丸い板にして置く */
   const capsule = ([x, y, w, h, turn = 0], deep, z, hex) => {
@@ -769,7 +770,7 @@ function stringed(p, bass, detail = 1) {
   // 細かい部品は数が多いので、厚みのない面で置く（スマートフォンでも重くしない）
   const flatBox = ([x, y, w, h], z, hex) => b.add(new THREE.PlaneGeometry(w * u, h * u).translate((x + w / 2) * u, -(y + h / 2) * u, z), hex);
   // ネジは楽器シミュレーターで選んだときだけ。保存する項目ではない
-  for (let [x, y, raw, holdsPickup] of p.screws && detail > 1 ? screwsOf(p, bass) : []) {
+  for (let [x, y, raw, holdsPickup] of p.screws && detail > 1 ? screwsOf(p, bass, detail) : []) {
     if (hw && raw === SCREW_Z.bridge) continue; // 駒の台のネジは、ブリッジと一緒に描く
     b.part(holdsPickup || [SCREW_Z.pickup, SCREW_Z.pickupLow, SCREW_Z.ring].includes(raw) ? 'pickup' : [SCREW_Z.tail, SCREW_Z.bridge, SCREW_Z.bridgePlate].includes(raw) ? 'bridge' : raw === SCREW_Z.jack ? 'jack' : 'guard');
     if (hw && raw === SCREW_Z.bridgePlate) raw = 0.0093; // 寄って見るときの薄い板に合わせる
@@ -969,7 +970,7 @@ function stringed(p, bass, detail = 1) {
   const spacing = real ? real.spread * unit / (count - 1) : bass ? 0.012 : 0.0075;
   // 弦を留める所まで一体のブリッジ（トレモロ、ラップアラウンドなど）は、ブリッジごとテールピースの色にする
   const joined = !['tom', 'bar', 'rick', 'rocker', 'offset', 'mustang'].includes(hw);
-  const at = { bridge, size: c?.saddleBoxes || c?.bridge ? bridgeSize : null, step: spacing, strings: count, front, metal: joined ? tailMetal : metal, screws: p.screws, wide: (bass ? 0.0045 : 0.0028) * (real ? 0.6 : 1) };
+  const at = { bridge, size: c?.saddleBoxes || c?.bridge ? bridgeSize : null, step: spacing, strings: count, front, metal: joined ? tailMetal : metal, screws: p.screws, room: bridge - low, wide: (bass ? 0.0045 : 0.0028) * (real ? 0.6 : 1) };
   const plateArmX = spacing * (count - 1) / 2 + (p.gtGuard === 1 ? 0.0068 : -spacing / 2); // 板に差すアームの x。ジャズマスターは1弦と2弦の間、ジャガーは高い弦のすぐ外
   let paths = null; // 弦ごとの、駒の頂点から留める所までの道 [[y, z], …]
   const reach = (...points) => { for (const path of paths) path.push(...points); };
@@ -1367,6 +1368,7 @@ function stringed(p, bass, detail = 1) {
     for (let v = 0, at = line.attributes.position; v < at.count; v++) at.setZ(v, at.getZ(v) - shaft(at.getY(v))); // 太さの変わるネックの裏に沿わせる
     b.add(line, '#8a5a33', { finish: sheened('wood') });
   }
+  const nutPick = p.real ? nutOf(p, pre, c) : null;
   const headLift = real && !heelHalf && !c?.headless ? HEAD_BACK - shaft(top) : 0; // ヘッドの裏を、細くしたネックの裏の高さへ上げる分
   const faceLift = Math.min(headLift, 0.0118 - BOARD_DEEP); // 表は指板の下の面より上げない。その分ヘッドは薄くなる
   const headLine = tilted && curveShape(own.head, width / own.nut[2] * 1000).getPoints(14).map((v) => [v.x, v.y * (own.headScaleY || 1)]);
@@ -1382,7 +1384,7 @@ function stringed(p, bass, detail = 1) {
   const headFrom = b.size();
   const head = HEADS[(bass ? BASS_HEADS : GUITAR_HEADS)[p[`${pre}Shape`]]];
   if (c?.headless) headClamp(b, { top, front, width, unit: real ? unit : u, board, wood: neckWood, finish: neckFinish, xs: Array.from({ length: strings }, (_, i) => (i - (strings - 1) / 2) * width * 0.82 / (strings - 1)), metal, detail, high: strung ? FRET_TOP + strung.nutGaps[0] : 0.022, gauges: strung?.gauges, skinOf });
-  else if (own) curveHead(b, p.real ? { ...own, tuner: pegOf(p, pre, own) } : own, { top, front, width, face: headFace, color: headFace ? neckWood : headHex, edgeColor, paint: headPaint, metal, detail, finish: headBack, neck: heelHalf && { wide: neckAt, shaft, color: neckWood, finish: neckFinish }, real: p.real, shellLater: tilted, stripes: headDark && { cuts: stripeCuts, shade: new THREE.Color(0.34, 0.2, 0.14) }, bent: Boolean(HEAD_ANGLES[pre][p[`${pre}Shape`]]), slope, bass, nutTop: strung ? FRET_TOP + strung.nutGaps[0] : undefined, slots: p.real && strung && { xs, gauges: strung.gauges, lows: strung.nutGaps.map((gap) => FRET_TOP + gap), board, boardFinish }, skinOf }); // 弦はナットの溝に収まる
+  else if (own) curveHead(b, p.real ? { ...own, tuner: pegOf(p, pre, own), nutPick } : own, { top, front, width, face: headFace, color: headFace ? neckWood : headHex, edgeColor, paint: headPaint, metal, detail, finish: headBack, neck: heelHalf && { wide: neckAt, shaft, color: neckWood, finish: neckFinish }, real: p.real, shellLater: tilted, stripes: headDark && { cuts: stripeCuts, shade: new THREE.Color(0.34, 0.2, 0.14) }, bent: Boolean(HEAD_ANGLES[pre][p[`${pre}Shape`]]), slope, bass, nutTop: strung ? FRET_TOP + strung.nutGaps[0] : undefined, slots: p.real && strung && { xs, gauges: strung.gauges, lows: strung.nutGaps.map((gap) => FRET_TOP + gap), board, boardFinish }, skinOf }); // 弦はナットの溝に収まる
   else {
     const hShape = curveShape(head.d, 1);
     b.add(new THREE.ExtrudeGeometry(hShape, { depth: p.real ? 0.011 : 0.022, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.004, bevelOffset: p.real ? -0.003 : 0, bevelSegments: detail, curveSegments: detail > 1 ? 14 : 5 }).translate(0, top, front - (p.real ? 0.012 : 0.023)), headFace ? neckWood : headBursts ? edgeColor : headColor, { finish: headBack });
@@ -1442,7 +1444,7 @@ function stringed(p, bass, detail = 1) {
     paths?.forEach((path, i) => strandTail(b, (i - (strings - 1) / 2) * spacing, path, front, at.wide, undefined, false, skinOf(i)));
     headStrings(b, posts, { top, front, oneSide: own?.oneSide, five, xs, skinOf });
   } else { // ヘッド側の弦は、ネックと一緒に倒す
-    headStrings(b, posts, { top, front, oneSide: own?.oneSide, five, xs, heights: strung.gauges.map((g, i) => FRET_TOP + strung.nutGaps[i] + g / 2), radii: strung.gauges.map((g) => g / 2), skinOf });
+    headStrings(b, posts, { top, front, oneSide: own?.oneSide, five, xs, heights: strung.gauges.map((g, i) => FRET_TOP + strung.nutGaps[i] + g / 2), radii: strung.gauges.map((g) => g / 2), held: nutPick?.lock && NUT_LOCK, skinOf });
   }
   if (headLift) { // 表はナットの所で指板の下の面のまま、先へ行くほど裏と同じだけ上がる
     const rear = front - 0.016;
@@ -1458,6 +1460,10 @@ function stringed(p, bass, detail = 1) {
     b.part('neck');
     addShell(b, headPiece, [neckWood, neckFinish, neckDark], [headFace ? neckWood : headEdge, headBack, headFace ? neckDark : headDark], [headEdge, headFinish, headDark], stripeCuts);
     b.weld(neckFrom, top - HEAD_BLEND);
+  }
+  if (nutPick?.lock && strung && own) { // ヘッドを上げた後に、弦の高さへ置く
+    b.part('neck');
+    lockNut(b, { top, front, width, lows: strung.nutGaps.map((gap) => FRET_TOP + gap), xs, gauges: strung.gauges, mm: width / own.nut[2], metal });
   }
   const headAngle = (HEAD_ANGLES[pre][p[`${pre}Shape`]] || 0) * PI / 180;
   if (neckSlope || headAngle) {
@@ -1476,7 +1482,7 @@ function stringed(p, bass, detail = 1) {
   }
   b.part('body');
   const backFrom = b.size();
-  if (p.real) backDetails(b, { skin: woodSkin('body', age), pre, shapeIndex: p[`${pre}Shape`], poly, body, rim, front, neckHalf: heelHalf ?? (real ? real.neck[1] * unit : width) / 2, color: edgeColor, metal, detail, contour: shaped, belly: carve?.belly, tint: backTint, backEdge, lid: !bass && p.gtLid ? lidLook(p.gtGuardColor, guardPaint, metal) : null });
+  if (p.real) backDetails(b, { skin: woodSkin('body', age), pre, shapeIndex: p[`${pre}Shape`], poly, body, rim, front, neckHalf: heelHalf ?? (real ? real.neck[1] * unit : width) / 2, color: edgeColor, metal, detail, contour: shaped, belly: carve?.belly, tint: backTint, backEdge, lid: !bass && p.gtLid ? lidLook(p.gtGuardColor, guardPaint, metal) : null, plate: plateOf(p, pre, c), lefty: p.lefty });
   b.part('lid');
   if (p.real && detail > 1 && body.curves?.lids) backLids(b, body.curves, rim + (shaped ? BACK_LAYER : 0), metal);
   if (lp) lesPaulBack(b, { poly, body, rim, neckHalf: neckAt(joint) / 2, metal, pin: !p.real || detail < 2 });
@@ -1491,9 +1497,9 @@ function stringed(p, bass, detail = 1) {
   }
   b.part('lid');
   if (p.real && detail > 2 && bass && p.baShape === 6) trbxBack(b, { body, rim, metal });
-  if (p.real && !bass && p.gtShape === 11) revstarBack(b, { body, rim, metal, detail });
+  if (p.real && !bass && p.gtShape === 11) revstarBack(b, { body, rim, metal, detail, pin: pinKind(p, pre) });
   b.part('pin');
-  if (setHeel && !lp && !blockHeel && !body.curves.heelBlock) strapButton(b, 0, joint - 0.022, -rim, metal, p.real && detail > 1 && pinKind(bass, p.gtShape), detail); // ES-335、SG、V、エクスプローラーは付け根のすぐ下
+  if (setHeel && !lp && !blockHeel && !body.curves.heelBlock) strapButton(b, 0, joint - 0.022, -rim, metal, p.real && detail > 1 && pinKind(p, pre), detail); // ES-335、SG、V、エクスプローラーは付け根のすぐ下
   // 肩や角の側面のストラップピン。位置の指定が無い形は、低い弦の側のいちばん高い所に付く
   const strapX = body.curves?.strapAt ? body.curves.strapAt * body.curves.scale / 1000
     : lp ? -(neckAt(joint) / 2 + 0.05)
@@ -1503,13 +1509,13 @@ function stringed(p, bass, detail = 1) {
     const drop = hollow?.drop || (() => 0);
     const e = 0.002;
     const way = V((drop(x - e, y) - drop(x + e, y)) / (2 * e), (drop(x, y - e) - drop(x, y + e)) / (2 * e), -1).normalize();
-    strapPin(b, V(x, y, drop(x, y) - rim), way, metal, pinKind(bass, p[`${pre}Shape`]), detail);
+    strapPin(b, V(x, y, drop(x, y) - rim), way, metal, pinKind(p, pre), detail);
   }
   if (p.real && strapX !== null && detail > 1) {
     const edgeY = (x) => spans(poly, 0, x).at(-1);
     const [left, y, right] = [edgeY(strapX - 0.004), edgeY(strapX), edgeY(strapX + 0.004)];
     const way = V((left - right) / 0.008 || 0, 1, 0).normalize(); // 縁に垂直
-    strapPin(b, V(strapX, y, 0).addScaledVector(way, flare), way, metal, pinKind(bass, p[`${pre}Shape`]), detail);
+    strapPin(b, V(strapX, y, 0).addScaledVector(way, flare), way, metal, pinKind(p, pre), detail);
   }
   b.part('lid');
   if (p.real && !bass && p.gtShape === 8) explorerBack(b, { body, rim, metal });
@@ -1614,11 +1620,14 @@ function stringed(p, bass, detail = 1) {
   const pegRow = own?.pegs;
   const pegSpot = pegRow && !isHeadless(p.gtShape) ? { x: 0, y: top - pegRow.reduce((sum, q) => sum + q[1], 0) / pegRow.length * width / own.nut[2] * (own.headScaleY || 1) } : null;
   const spotAt = (spot) => (spot ? { x: spot.x * scale, y: spot.y * scale } : null);
-  const spots = { knob: spotAt(knobSpot && { x: knobSpot[0], y: knobSpot[1] }), tip: spotAt(tipSpot), peg: spotAt(pegSpot), edge: { x: (widest[0] - 0.006) * scale, y: widest[1] * scale }, bridge: bridge * scale, head: (top + 0.11) * scale, neck: (top - (real ? span : length / fretAt(body.curves?.frets || 22)) * fretAt(6.5)) * scale, body: (lowest[1] + base) / 2 * scale,
+  const spots = { pin: { x: pinX * scale, y: pinY * scale }, nut: { x: 0, y: top * scale }, plate: { x: 0, y: (base + 0.034) * scale }, knob: spotAt(knobSpot && { x: knobSpot[0], y: knobSpot[1] }), tip: spotAt(tipSpot), peg: spotAt(pegSpot), edge: { x: (widest[0] - 0.006) * scale, y: widest[1] * scale }, bridge: bridge * scale, head: (top + 0.11) * scale, neck: (top - (real ? span : length / fretAt(body.curves?.frets || 22)) * fretAt(6.5)) * scale, body: (lowest[1] + base) / 2 * scale,
     pickups: slotY.map((y, i) => (places?.[i]?.y ?? y ?? (slotY[0] + slotY.at(-1)) / 2) * scale) };
   // 楽器シミュレーターの「パーツ」の欄が使う。付けられるペグの番号と、それぞれの標準の色。knob と tip は、部品の無い形では null
   const firstTip = p.real && tipSpot ? (c.toggles?.[0] || c.toggle || { color: c.tips?.[0][2] }) : null;
   const choices = {
+    bridges: bass && p.real ? bassBridgesFor(c) : [],
+    nuts: own && p.real ? nutsFor(p, pre, c) : [],
+    plates: p.real ? platesFor(p, pre, c) : [],
     pegs: pegSpot && own.tuner ? pegsFor(pre, own) : [],
     button: own?.tuner?.color || metal,
     knob: knobSpot && (c?.knobClear ? '#141212' : c?.knurl ? metal : c?.knobKind?.hex || c?.knobColor || metal),
