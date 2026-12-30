@@ -724,8 +724,11 @@ function gear(s, o, spots, roles, look, ampX) {
     const ax = o.x + side * ampX;
     const az = o.z + z - 1.0;
     s.take(Items.createAmp(role === 'gt' ? 'stack' : 'bass'), ax, o.y, az, -side * 0.45);
+    if (roles.has(role)) Items.cable(s, [o.x + x, o.z + z], [ax, az + 0.2], [o.x + x + side * 0.55, o.z + z + 0.2], o.y);
   }
 }
+/** 弾きながら歌う人か（真ん中のマイクでギターを持つ） */
+const singsWithGuitar = (m) => m.role === 'vo' && m.play === 'gt';
 
 /** 1部屋に1組。band = [{person: entry, role, play, sing}…]（FaceRooms.bands の1つ）、side = 何番目の部屋か（壁とドラムの色が変わる） */
 function studioRoom({ band, side }, tall) {
@@ -736,8 +739,13 @@ function studioRoom({ band, side }, tall) {
   const s = scenery();
   Items.buildStudio(s, look, back - 0.5, tall
     ? { door: -1.45, clock: -0.5, board: 0.45, speakers: [-2.35, 2.2] }
-    : { door: -2.3, clock: -1.3, rack: -1.25, board: 1.0, stools: -3.35, combo: [3.7, -1.1], speakers: [-3.2, 2.5] }, spots.dr);
-  gear(s, { x: 0, y: 0, z: 0 }, spots, new Set(band.flatMap((m) => [m.role, m.play, ...(m.sing ? ['vo'] : [])])), look, tall ? 2.15 : 2.75);
+    : { door: -2.3, clock: -1.3, rack: -1.25, board: 1.0, stools: -3.35, speakers: [-3.2, 2.5] }, spots.dr);
+  // 真ん中で弾きながら歌う人は、リードと別の一体型のアンプにつなぐ
+  const front = band.some(singsWithGuitar);
+  const [cx, cz] = tall ? [-2.05, 1.35] : [3.75, -1.0];
+  if (front || !tall) s.take(Items.createAmp('clean'), cx, 0, cz, tall ? 0.45 : -0.4);
+  if (front) Items.cable(s, [spots.vo[0], spots.vo[1]], [cx, cz + 0.2], tall ? [-1.3, 2.5] : [2.6, 1.5]);
+  gear(s, { x: 0, y: 0, z: 0 }, spots, new Set(band.flatMap((m) => [m.role, ...(singsWithGuitar(m) ? [] : [m.play]), ...(m.sing ? ['vo'] : [])])), look, tall ? 2.15 : 2.75);
   for (const { person, role, play, sing } of band) {
     const [x, z, yaw] = spots[role];
     view.add(person, { x, z, yaw, action: play, o: { sing, kit: look.kit } });
@@ -790,6 +798,10 @@ function liveRoom({ band, crowd }, tall) {
     view.add(person, { x: center.x + x, y: top, z: center.z + z, yaw: yaw + (tall ? 0 : 0.2), action: play, o: { sing } });
     if (role === 'gt' || role === 'ba') s.take(Items.createAmp(role === 'gt' ? 'stack' : 'bass'), center.x + x * 1.42, top, center.z - 1.2, x < 0 ? 0.4 : -0.4);
     putLike(s, person.like, center.x + x + (x > 0 ? 0.62 : -0.62), top, center.z + z + 0.45);
+  }
+  if (band.some(singsWithGuitar)) {
+    s.take(Items.createAmp('clean'), center.x - 1.4, top, center.z - 1.6, 0.25);
+    Items.cable(s, [center.x, center.z + 1.25], [center.x - 1.4, center.z - 1.4], [center.x - 0.8, center.z + 0.5], top);
   }
   crowd.forEach((person, i) => {
     const p = seat(i);

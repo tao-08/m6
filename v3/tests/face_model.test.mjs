@@ -400,7 +400,7 @@ for (const key of ['gtColor', 'baColor']) assert.equal(FaceParts.FIELDS[key][1],
 count++;
 console.log('  ok   楽器の色は、並び順・名前・選べる数がそろっている');
 const { createDrums, createAmp, STUDIO_LOOKS } = await import('../assets/face_items.js');
-for (const [name, make, most] of [...STUDIO_LOOKS.map(({ kit }) => [`ドラム ${kit}`, () => createDrums(kit), 15000]), ...['stack', 'combo', 'bass'].map((kind) => [`アンプ ${kind}`, () => createAmp(kind), 5000])]) {
+for (const [name, make, most] of [...STUDIO_LOOKS.map(({ kit }) => [`ドラム ${kit}`, () => createDrums(kit), 15000]), ...['stack', 'clean', 'bass'].map((kind) => [`アンプ ${kind}`, () => createAmp(kind), 5000])]) {
   const { geometry } = make();
   assert.ok(geometry.index.count / 3 < most, `${name}: 面が多すぎる（${geometry.index.count / 3}）`);
   assert.ok(geometry.attributes.position.array.every(Number.isFinite), `${name}: 位置が数でない`);

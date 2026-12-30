@@ -13,7 +13,7 @@ export { createGuitar, createBass, hasScrews, isHeadless, fHoleShapes } from './
 export { neckColor } from './guitar_neck.js';
 
 export { createKeyboard } from './keyboard_build.js';
-export { createDrums, createAmp, buildStudio, STUDIO_LOOKS } from './face_stage_gear.js';
+export { createDrums, createAmp, createMicStand, createMicBoom, cable, buildStudio, STUDIO_LOOKS } from './face_stage_gear.js';
 /** キーボードのスタンド。高さ height の上にのせる（原点は床） */
 export function createStand(type, w, height) {
   const b = builder();
@@ -61,21 +61,6 @@ export function createStand(type, w, height) {
 export function createSticks() {
   const b = builder();
   b.add(rod(V(0, 0, 0), V(0, 0, 0.3), 0.012), '#e6c592');
-  return meshOf(b);
-}
-export function createMicStand() {
-  const b = builder();
-  b.add(cylinder(0.14, 0.15, 0.025, V(0, 0.012, 0), 16), DARK);
-  b.add(rod(V(0, 0, 0), V(0, 0.92, -0.05), 0.012), METAL);
-  return meshOf(b);
-}
-/** 足元 base から立ち、上で tip（マイクの位置）へ腕を伸ばすスタンド */
-export function createMicBoom(base, tip) {
-  const b = builder();
-  const joint = V(base.x, tip.y - 0.12, base.z);
-  b.add(cylinder(0.11, 0.12, 0.025, V(base.x, 0.012, base.z), 16), DARK);
-  b.add(rod(base, joint, 0.012), METAL);
-  b.add(rod(joint, V(tip.x, tip.y - 0.11, tip.z + 0.02), 0.011), METAL);
   return meshOf(b);
 }
 export function createMic() {

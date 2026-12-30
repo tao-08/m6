@@ -76,17 +76,17 @@ function cymbal(b, r, x, y, z, rx = 0, rz = 0, flip = 1) {
   b.add(cylinder(0.009, 0.009, 0.045, V(0, r * 0.16 + 0.03, 0), 6), CHROME, { matrix });
 }
 /** 三脚の付いた棒。足元 (x, z) から高さ top まで */
-function tripod(b, x, z, top, spread = 0.17, turn = 0) {
-  b.add(rod(V(x, 0.05, z), V(x, top * 0.55, z), 0.014, 8), CHROME);
-  b.add(rod(V(x, top * 0.5, z), V(x, top, z), 0.009, 8), CHROME);
+function tripod(b, x, z, top, spread = 0.17, turn = 0, color = CHROME) {
+  b.add(rod(V(x, 0.05, z), V(x, top * 0.55, z), 0.014, 8), color);
+  b.add(rod(V(x, top * 0.5, z), V(x, top, z), 0.009, 8), color);
   b.add(cylinder(0.022, 0.022, 0.04, V(x, top * 0.55, z), 8), STEEL);
-  b.add(sphere(V(x + 0.028, top * 0.55, z), 0.014, 0.009, 0.009, 6, 4), CHROME);
+  b.add(sphere(V(x + 0.028, top * 0.55, z), 0.014, 0.009, 0.009, 6, 4), color);
   const hub = Math.min(0.24, top * 0.4);
   b.add(cylinder(0.021, 0.021, 0.035, V(x, hub, z), 8), STEEL);
   for (let i = 0; i < 3; i++) {
     const a = turn + i * PI * 2 / 3;
     const foot = V(x + Math.cos(a) * spread, 0.016, z + Math.sin(a) * spread);
-    b.add(rod(V(x, hub, z), foot, 0.009, 6), CHROME);
+    b.add(rod(V(x, hub, z), foot, 0.009, 6), color);
     b.add(rod(V(x, 0.07, z), V(x + Math.cos(a) * spread * 0.55, hub * 0.48, z + Math.sin(a) * spread * 0.55), 0.006, 5), STEEL);
     b.add(sphere(foot, 0.019, 0.016, 0.019, 6, 4), RUBBER);
   }
@@ -95,15 +95,8 @@ function tripod(b, x, z, top, spread = 0.17, turn = 0) {
 export function createDrums(kit = STUDIO_LOOKS[1].kit) {
   const b = builder();
   const hoop = darker(kit, 0.3);
-  const mark = new THREE.Color(kit).getHSL({}).l > 0.6 ? '#4a5f8f' : kit; // 明るい胴では、皮の印が見えるように濃い色にする
   // バスドラム。表の皮は客席へ向け、枠は胴の色で太くする
   shell(b, 0.25, 0.25, kit, place(0, 0.29, 0.75, PI / 2), { lugs: 8, hoop, sides: 36 });
-  const face = 0.75 + 0.125 + 0.011;
-  const ring = (r0, r1, x, y, c, lift) => b.add(new THREE.RingGeometry(r0, r1, 32).translate(x, y, face + lift), c);
-  ring(0.205, 0.217, 0, 0.29, mark, 0.001);
-  const star = [];
-  for (let i = 0; i < 10; i++) { const a = PI / 2 + i * PI / 5; const d = i % 2 ? 0.062 : 0.135; star.push([Math.cos(a) * d, Math.sin(a) * d]); }
-  b.add(new THREE.ShapeGeometry(outline(star)).translate(0, 0.292, face + 0.0015), mark);
   for (const s of [-1, 1]) { // 転がり止めの足
     b.add(rod(V(s * 0.2, 0.16, 0.8), V(s * 0.33, 0.02, 0.9), 0.011, 6), CHROME);
     b.add(sphere(V(s * 0.33, 0.018, 0.9), 0.018, 0.018, 0.018, 6, 4), RUBBER);
@@ -148,6 +141,26 @@ export function createDrums(kit = STUDIO_LOOKS[1].kit) {
   b.add(lathe([[0.001, 0.262], [0.13, 0.26], [0.158, 0.243], [0.16, 0.205], [0.14, 0.192], [0.001, 0.19]], 24).translate(0, 0, -0.02), RUBBER);
   b.add(lathe([[0.161, 0.226], [0.164, 0.22], [0.161, 0.214]], 24).translate(0, 0, -0.02), CHROME);
   tripod(b, 0, -0.02, 0.19, 0.16, PI / 6);
+  return meshOf(b);
+}
+
+/* ----- マイクスタンド ----- */
+/** まっすぐなスタンド。3脚で、原点は床。上の端は高さ 0.92 */
+export function createMicStand() {
+  const b = builder();
+  tripod(b, 0, 0, 0.62, 0.22, PI / 2, RUBBER);
+  b.add(rod(V(0, 0.6, 0), V(0, 0.92, -0.05), 0.0095, 8), STEEL);
+  b.add(cylinder(0.02, 0.02, 0.05, V(0, 0.61, 0), 10), RUBBER);
+  return meshOf(b);
+}
+/** 足元 base から立ち、上で tip（マイクの位置）へ腕を伸ばすスタンド */
+export function createMicBoom(base, tip) {
+  const b = builder();
+  const joint = V(base.x, tip.y - 0.12, base.z);
+  const end = V(tip.x, tip.y - 0.11, tip.z + 0.02);
+  tripod(b, base.x, base.z, joint.y, 0.2, PI / 2, RUBBER);
+  b.add(rod(joint.clone().lerp(end, -0.25), end, 0.009, 8), STEEL);
+  b.add(sphere(joint, 0.024, 0.024, 0.024, 8, 6), RUBBER);
   return meshOf(b);
 }
 
@@ -203,7 +216,9 @@ const scribble = (b, w, x, y, z) => b.add(tube(Array.from({ length: 33 }, (_, i)
   return V(x + (i / 32 - 0.5) * w * 0.86 + Math.sin(a) * w * 0.07, y + (1 - Math.cos(a)) * w * tall - w * 0.08, z);
 }), 0.004, false, 56), '#f4efe4');
 
-/** kind = stack（ギターの頭と箱）| combo（一体型）| bass（ベース用の大きい箱）。前は +z、原点は床の中心 */
+/** 床を通るケーブル。from・to = [x, z]、bend = 途中の膨らみ [x, z]、y = 床の高さ */
+export const cable = (s, from, to, bend, y = 0) => s.add(tube([from, [(from[0] * 2 + bend[0]) / 3 + 0.08, (from[1] * 2 + bend[1]) / 3], bend, [(to[0] * 2 + bend[0]) / 3, (to[1] * 2 + bend[1]) / 3 + 0.1], to].map(([x, z]) => V(x, y + 0.018, z)), 0.012, false, 48), '#26242b');
+/** kind = stack（ギターの頭と箱）| clean（ギターの一体型。銀の縁と横に並ぶ2つのスピーカー）| bass（ベース用の大きい箱）。前は +z、原点は床の中心 */
 export function createAmp(kind) {
   const b = builder();
   const foot = 0.045;
@@ -220,14 +235,16 @@ export function createAmp(kind) {
     scribble(b, 0.13, -0.1, top + 0.045, front + 0.006);
     panel(b, w - 0.07, 0.066, top - 0.04, front + 0.002, GOLD, 7);
     handle(b, top + 0.1);
-  } else if (kind === 'combo') {
-    const [w, h, d] = [0.62, 0.46, 0.25];
+  } else if (kind === 'clean') {
+    const [w, h, d] = [0.68, 0.5, 0.27];
     wheels(b, w, d);
     const y = foot + h / 2;
     const z = cabinet(b, w, h, d, y, '#cfd3da');
-    cloth(b, w - 0.07, h - 0.155, y - 0.043, z + 0.001, ['#b3b7be', '#c0c4ca'], [[-0.14, y - 0.043, 0.125], [0.14, y - 0.043, 0.125]]);
-    panel(b, w - 0.07, 0.07, y + 0.165, z + 0.002, '#3b3a44', 9, '#e9e6df');
-    b.add(box(0.12, 0.022, 0.005, V(-0.17, y + 0.085, z + 0.005)), '#e3e6ec');
+    cloth(b, w - 0.07, h - 0.16, y - 0.045, z + 0.001, ['#54555d', '#5e5f68'], [[-0.155, y - 0.045, 0.135], [0.155, y - 0.045, 0.135]]);
+    b.add(box(w - 0.07, 0.007, 0.006, V(0, y + 0.127, z + 0.003)), '#dfe3ea'); // 布とつまみの間の銀の線
+    panel(b, w - 0.07, 0.075, y + 0.178, z + 0.002, '#1f1e24', 10, '#6b6a74');
+    b.add(box(w - 0.09, 0.004, 0.004, V(0, y + 0.208, z + 0.008)), '#aab2c0');
+    b.add(box(0.13, 0.03, 0.005, V(0.2, y - 0.185, z + 0.005)), '#dfe3ea');
     handle(b, foot + h);
   } else {
     const [w, h, d] = [0.6, 0.6, 0.34];
@@ -307,7 +324,7 @@ function createStools() {
 
 /**
  * スタジオの壁・床・備品。s = face_world.js の scenery()、look = STUDIO_LOOKS の1つ、wall = 奥の壁の z、
- * at = 備品の x {door, board, clock, rack, stools, speakers: [左, 右]、combo: [x, z]}（無い物は置かない）、drum = ドラムの [x, z]
+ * at = 備品の x {door, board, clock, rack, stools, speakers: [左, 右]}（無い物は置かない）、drum = ドラムの [x, z]
  */
 export function buildStudio(s, look, wall, at, drum) {
   const wood = '#d59a58';
@@ -374,7 +391,6 @@ export function buildStudio(s, look, wall, at, drum) {
     s.take(m, x, at.high || 2.2, f + 0.42, -Math.sign(x) * 0.5);
   }
   if (at.rack !== undefined) s.take(createMixerRack(), at.rack, 0, f + 0.32, at.rack < 0 ? 0.25 : -0.25);
-  if (at.combo) s.take(createAmp('combo'), at.combo[0], 0, at.combo[1], -0.4);
   if (at.stools !== undefined) s.take(createStools(), at.stools, 0, f + 0.25);
   // ドラムの下の黒い敷物
   const [dx, dz] = drum;
