@@ -180,7 +180,7 @@ export function createInside(space) {
   parts.push({ ch: space.cone, tube: false, show(_, swing) { cone.position.z = swing * 0.24; } });
 
   /* ----- 見る向き。1本指・ドラッグ = 回す、2本指・ホイール = 拡大 ----- */
-  const canvas = renderer.domElement, target = new THREE.Vector3(0.95, 0.55, 0), span = wide * 0.61, view = { yaw: -0.3, pitch: -0.52, zoom: 1 };
+  const canvas = renderer.domElement, target = new THREE.Vector3(0.95, 0.55, 0), span = wide * 0.64, view = { yaw: -0.3, pitch: -0.52, zoom: 1 };
   canvas.className = 'isim-amp3d'; canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', 'アンプの中を流れる電流');
   let [w, h] = [0, 0];
   function draw() {
