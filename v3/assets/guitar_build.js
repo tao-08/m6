@@ -1648,6 +1648,12 @@ function stringed(p, bass, detail = 1) {
           : hw === 'offset' ? { kind: p.gtShape === 3 ? 'vibrato' : null, posts: [[-post, bridge], [post, bridge]], wide: 4.5 }
             : hw === 'tom' || hw === 'bar' ? { posts: [[-post, bridge], [post, bridge], ...(tail === null ? [] : [[-41 * MM, tail], [41 * MM, tail]])] }
               : ['wrap', 'prsWrap', 'barWrap'].includes(hw) ? { posts: [[-41 * MM, bridge], [41 * MM, bridge]] } : null;
+    const foot = real ? top - span * (fretAt(real.frets) + pastOf(real)) - 0.0015 : base; // 指板の胴の側の端
+    const level = front + arched + 0.015 - BOARD_DEEP - HEEL_DEEP;
+    /** 胴の上の端の高さ */
+    const brink = (x) => spans(poly, 0, x).filter((y) => y < top).at(-1);
+    const direct = !heel && bolts.length > 0 && real; // 板を使わずボルトで直に留める（TRBX）。胴の端は斜め
+    const directHalf = direct && lerp(real.neck[1], real.neck[0], (brink(0) - foot) / (top - foot)) * unit / 2;
     return drawInside(b, {
       bolts,
       pre, shape: p[`${pre}Shape`], poly, surf, back: -rim - (shaped ? BACK_LAYER : 0), bridge, detail, lids, jack: place,
@@ -1658,7 +1664,8 @@ function stringed(p, bass, detail = 1) {
       humbucker: listed.some((v) => v.h > 0.03) || rest.length > 0,
       controls: controls.map((v) => ({ ...v, z: v.z + v.lift() + raise(v.y) })),
       covers: [guardArea, ...plateAreas].filter((v) => v.length > 2),
-      pocket: heel ? { half: heelHalf + 0.0003, foot: real ? top - span * (fretAt(real.frets) + pastOf(real)) - 0.0015 : base, end: heel.end, past: flare, level: front + arched + 0.015 - BOARD_DEEP - HEEL_DEEP, bolted: true }
+      pocket: heel ? { half: heelHalf + 0.0003, foot, end: heel.end, past: flare, level, bolted: true }
+        : direct ? { half: directHalf + 0.0003, foot, end: brink(0), past: flare, level, bolted: true, brink }
         : { half: (real ? real.neck[1] * unit : width) * 0.36, foot: Math.min(base, joint || topY) - 0.03, end: Math.max(...[-0.015, 0, 0.015].flatMap((x) => spans(poly, 0, x).slice(-1))), past: flare, level: surf(0, base) - 22 * MM },
       hollow: bass ? null : INSIDES[p.gtShape] || null,
     });

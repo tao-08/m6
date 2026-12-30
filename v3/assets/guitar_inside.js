@@ -316,7 +316,7 @@ export function bareShaft(b, { x, y, z, detail, turn = 0, solid = false }) {
  *   surf(x, y) = 表の面の高さ、back = 裏の面の高さ、bridge = 駒の頂点の高さ、wood = 掘った面の木の色
  *   pickups = [{ x, y, w, h, r, turn }]、controls = [{ x, y, z, kind, dir }]（z = 取り付ける面）、covers = 表をおおう板の輪郭、lids = 裏のふたの輪郭
  *   ears = ピックアップの、ネジの入る出っ張り [{ x, y, r }]、mount = ブリッジを留める所 { kind, top 板のネックの側の縁, posts [[x, y]…] }
- *   pocket = ネックの差し込み口 { half, foot, end, level, bolted }、jack = { at, way }、hollow = 中が空洞の形
+ *   pocket = ネックの差し込み口 { half, foot, end, level, bolted, brink 胴の端の高さ(x) }、jack = { at, way }、hollow = 中が空洞の形
  */
 export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pickups, ears, mount: seat, controls, covers, lids, pocket, jack, hollow, humbucker, detail, bolts = [] }) {
   const holes = [];
@@ -330,7 +330,14 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
 
   // ネックの差し込み口。胴の縁まで抜ける
   const reach = pocket.end + (pocket.past || 0);
-  add('pocket', roundRect(0, (pocket.foot + reach) / 2, pocket.half * 2, reach - pocket.foot, pocket.bolted ? 0.004 : 0.003), 0, { level: pocket.level, mouth: roundRect(0, (pocket.foot + reach + 0.004) / 2, pocket.half * 2, reach + 0.004 - pocket.foot, 0.003), open: (x, y) => y > pocket.end - 0.001 });
+  /** 差し込み口の輪郭。ネックの側の縁は、胴の端が斜めの形（pocket.brink）では端に沿わせる */
+  const mouthOf = (more, corner) => {
+    const ring = roundRect(0, (pocket.foot + reach + more) / 2, pocket.half * 2, reach + more - pocket.foot, corner);
+    if (!pocket.brink) return ring;
+    const steps = Array.from({ length: 13 }, (_, n) => pocket.half * (1 - n / 6));
+    return [...steps.map((x) => [x, pocket.brink(x) + (pocket.past || 0) + more]), ...ring.slice(ring.length / 2)];
+  };
+  add('pocket', mouthOf(0, pocket.bolted ? 0.004 : 0.003), 0, { level: pocket.level, mouth: mouthOf(0.004, 0.003), open: (x, y) => y > (pocket.brink ? pocket.brink(x) : pocket.end) - 0.001 });
 
   for (const [x, y] of bolts) { // ボルトの通る穴。差し込み口の底と、裏の面に見える
     holes.push({ group: 'pocket', ring: roundRect(x, y, 4.75 * MM, 4.75 * MM, 2.37 * MM, 0, 3), deep: 12 * MM, face: () => back, side: -1, dark: 0.3 });

@@ -531,6 +531,15 @@ const { buildInstrument } = await import('../assets/instrument_build.js');
     const { names } = source.geometry.userData.parts;
     for (const need of ['body', 'neck', 'bridge', 'string']) assert.ok(names.includes(need), `${label}: 部品 ${need} が無い`);
     const { inside } = source.userData;
+    if (pre === 'ba' && inside.pocket && [0, 1, 2, 6, 7, 11].includes(parts.baShape)) { // ボルトの穴（底にあく小さい穴）が、差し込み口の幅と長さに収まる
+      const { geometry: whole } = source;
+      const { names, owner } = whole.userData.parts;
+      const spot = (name) => { const [xs, ys] = [[], []]; for (let i = 0; i < owner.length; i++) if (names[owner[i]] === name) { xs.push(whole.attributes.position.getX(i)); ys.push(whole.attributes.position.getY(i)); } return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]; };
+      const [left, right, low] = spot('bolt');
+      inside.pocket.mask.computeBoundingBox();
+      const { min, max } = inside.pocket.mask.boundingBox;
+      if (parts.baShape === 6 || parts.baShape === 11) assert.ok(max.x - min.x > (right - left) * 0.8 && min.y < low + 0.02, `${label}: ネックの差し込み口がボルトより狭い`);
+    }
     if (shape !== FaceParts.ACOUSTIC || pre === 'ba') {
       assert.ok(inside.route || inside.rear, `${label}: 電装の穴が無い`);
       for (const need of ['pot', 'wire', 'jack', 'shaft']) assert.ok(names.includes(need), `${label}: 電装 ${need} が無い`);

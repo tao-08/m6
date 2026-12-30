@@ -58,7 +58,7 @@ export function cappedHeel(b, { wide, joint, high, deep, rim, cap: [least, long]
   const lid = new THREE.Shape(Array.from({ length: around + 1 }, (_, i) => new THREE.Vector2(...tongue(0.0003, i, around))));
   b.add(new THREE.ExtrudeGeometry(lid, { depth: 0.0012, bevelEnabled: true, bevelSize: 0.0005, bevelOffset: -0.0005, bevelThickness: 0.0005, bevelSegments: fine ? 3 : 1 }).translate(0, 0, -rim - 0.0004), capColor, { finish: 'body' });
 }
-const TRBX_BOLTS = [[23, -120], [-29, -125], [32, -50], [-30, -48]];
+const TRBX_BOLTS = [[19, -120], [-29, -125], [32, -50], [-30, -48]];
 /** ネックを留めるボルトの位置 [[x, y]…]。ボルトで留めない形は空。組み立てモードの穴に使う */
 export function boltSpots({ pre, shapeIndex, poly, neckHalf, body }) {
   const u = (body.curves?.scale || 0) / 1000;
