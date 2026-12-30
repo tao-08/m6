@@ -20,6 +20,7 @@ export function bridgeKind(p, c, body, bass) {
   if (p.gtArm === 7 || (c?.vibrato && !p.gtArm)) return 'mustang';
   if (c?.bigsby) return 'rocker';
   if (p.gtArm === 8) return 'bar';
+  if (p.gtArm >= 12) return 'tom'; // テールピースだけを替えたもの（guitar_tail_parts.js）
   if ([1, 5, 10].includes(p.gtArm)) return 'tom'; // ビグスビー、マエストロ、チューンOマチックは、駒の台を描く
   if (p.gtArm === 3) return 'floyd';
   if (p.gtArm === 4) return 'hard';

@@ -296,7 +296,7 @@ const THUMB_KEYS = {
   Age: ['Color', 'Grain', 'GrainDepth', 'GrainBody', 'Metallic', 'Guard', 'GuardColor', 'Metal'],
   Inlay: ['Neck', 'InlayColor'],
   Guard: ['Color', 'GuardColor', 'Metal'],
-  Arm: ['Color', 'Guard', 'GuardColor', 'Metal'],
+  Arm: ['Color', 'Guard', 'GuardColor', 'Metal', 'Tail'],
   Bind: ['Color', 'Grain', 'GrainDepth', 'GrainBody'],
   Pu: ['Color', 'Guard', 'GuardColor', 'Metal', 'PuColor', 'PuRing'],
 };
@@ -429,6 +429,7 @@ function randomize() {
     [`${pre}Inlay`]: pick(`${pre}Inlay`),
     [`${pre}InlayColor`]: pick(`${pre}InlayColor`),
     [`${pre}Metal`]: pick(`${pre}Metal`),
+    ...(pre === 'gt' ? { gtTail: Math.random() < 0.2 ? pick('gtTail') : 0 } : {}),
     [`${pre}Grain`]: Math.random() < 0.5 ? pick(`${pre}Grain`) : 0,
     [`${pre}GrainDepth`]: pick(`${pre}GrainDepth`),
     [`${pre}GrainBody`]: 1,
@@ -954,13 +955,13 @@ function renderPanel() {
     );
     return;
   }
-  const groups = { shape: shapeSections, body: bodySections, neck: neckSections, parts: partSections, pickup: pickupGroups, sticker: () => [stickerGroup()] };
+  const groups = { shape: shapeSections, body: bodySections, neck: neckSections, parts: partSections, tail: tailSections, pickup: pickupGroups, sticker: () => [stickerGroup()] };
   replacePanel(groups[section](pre, colorList));
 }
 
 /* ----- 設定のタブ ----- */
 // 見えているタブの項目だけを作る（見本の絵は、そのタブを開いたときに描く）
-const SECTIONS = [['shape', 'シェイプ'], ['body', 'ボディ'], ['neck', 'ネック'], ['parts', 'パーツ'], ['pickup', 'ピックアップ'], ['sticker', 'ステッカー']];
+const SECTIONS = [['shape', 'シェイプ'], ['body', 'ボディ'], ['neck', 'ネック'], ['parts', 'パーツ'], ['tail', 'テールピース'], ['pickup', 'ピックアップ'], ['sticker', 'ステッカー']];
 
 function renderSections() {
   if (!sectionsEl.querySelector('.tab')) { // ボタンは1回だけ作る（renderTabs と同じ理由）
@@ -976,9 +977,10 @@ function renderSections() {
   // ピックアップを選べない形では、タブを出さない
   const noPickup = instrument !== 'kb' && !(instrument === 'ba' ? FaceParts.PICKUP_SHAPES_BA.includes(parts.baShape)
     : FaceParts.PICKUP_SHAPES.includes(parts.gtShape) || FaceParts.hasPickupRing(parts));
-  if (noPickup && section === 'pickup') section = 'parts';
+  const noTail = instrument !== 'gt' || parts.gtShape === FaceParts.ACOUSTIC;
+  if ((noPickup && section === 'pickup') || (noTail && section === 'tail')) section = 'parts';
   for (const tab of sectionsEl.querySelectorAll('.tab')) {
-    tab.hidden = noPickup && tab.dataset.id === 'pickup';
+    tab.hidden = (noPickup && tab.dataset.id === 'pickup') || (noTail && tab.dataset.id === 'tail');
     const on = tab.dataset.id === section;
     tab.classList.toggle('is-active', on);
     tab.setAttribute('aria-pressed', String(on));
@@ -1048,13 +1050,32 @@ function neckSections(pre) {
 /** ブリッジの名前（gtArm の番号順）。同じ番号でも形で実物の呼び名が違う */
 function bridgeNames(shape) {
   const gibson = [2, 5, 6, 7, 8].includes(shape);
-  const fixed = { 1: '3連サドル', 12: '固定テールピース' }[shape] || ([0, 3, 9, 13, 14, 15].includes(shape) ? 'アームなし' : 'チューンOマチック');
+  const fixed = { 1: '3連サドル', 12: 'Gカットアウト', 16: 'R型', 17: 'R型', 18: 'R型', 19: 'トラピーズ' }[shape] || ([0, 3, 9, 13, 14, 15].includes(shape) ? 'アームなし' : 'チューンOマチック');
   const arm = gibson ? 'フロイドローズ' : [3, 9].includes(shape) ? 'トレモロ' : 'シンクロ';
-  return [fixed, 'ビグスビー', arm, 'フロイドローズ', '6連サドル', 'チューンOマチック', 'ラップアラウンド', 'ムスタング', 'ロッキングバーブリッジ', 'バーブリッジA', 'マエストロ', 'バーブリッジB'];
+  return [fixed, 'ビグスビー', arm, 'フロイドローズ', '6連サドル', 'チューンOマチック', 'ラップアラウンド', 'ムスタング', 'ロッキングバーブリッジ', 'バーブリッジA', 'マエストロ', 'バーブリッジB',
+    'トラピーズ', '裏通し', 'ショートヴァイブローラ', 'Vプレート', 'TP-6', 'レストレム', 'サイドウェイ', 'フリクエンセーター', 'R型'];
 }
 
-/** ブリッジの見本の写し方。胴の後ろまで伸びるビグスビー（グレッチのロッキングバーブリッジはビグスビーと組）とマエストロは引き、ほかは駒に寄る */
-const bridgeFocus = (i) => (i === 1 || i === 10 || (i === 8 && parts.gtShape === 12) ? ['bridge', 0.2, -0.025] : ['bridge', 0.12, -0.012]);
+/** ブリッジの見本の写し方。胴の端まで伸びるもの（グレッチとリッケンバッカーはどれも）は引き、駒の近くで終わるものは寄る */
+const bridgeFocus = (i) => {
+  if ([12, 19].includes(i) || [12, 16, 17, 18, 19].includes(parts.gtShape) && i !== 1 && i !== 8) return ['bridge', 0.26, -0.085];
+  if ([1, 10, 18].includes(i) || parts.gtShape === 12) return ['bridge', 0.2, -0.025];
+  return ['bridge', [14, 15, 17].includes(i) ? 0.16 : 0.12, i === 15 ? -0.03 : -0.012];
+};
+
+/** 弦を留める部品のタブ。胴の後ろに別に付くものと、駒と一体か定番のものに分けて並べる。選べるのは全体で1つ */
+function tailSections() {
+  const shape = parts.gtShape;
+  const all = allowed('gtArm') ? FaceParts.BRIDGES[shape] : [];
+  const apart = (i) => i === 1 || i === 10 || i >= 12 || (i === 0 && [12, 16, 17, 18, 19].includes(shape));
+  const names = bridgeNames(shape);
+  const group = (title, list) => (list.length ? [optionGroup(title, 'gtArm', names, bridgeFocus, list)] : []);
+  return [
+    swatchGroup('テールピースの色', 'gtTail', [METALS[parts.gtMetal][0], ...METALS.map((m) => m[0])], ['パーツと同じ', ...METALS.map((m) => m[1])]),
+    ...group('テールピース', all.filter(apart)),
+    ...group('ブリッジ', all.filter((i) => !apart(i))),
+  ];
+}
 
 /** プリセットボタンのあり・なし（ジャズマスター）。見本は左右のツノが入る幅で写す */
 function variationGroup(presets) {
@@ -1082,7 +1103,6 @@ function partSections(pre) {
       swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),
     ]),
     swatchGroup('パーツの色', `${pre}Metal`, METALS.map((m) => m[0]), METALS.map((m) => m[1])),
-    ...(pre === 'gt' && allowed('gtArm') ? [optionGroup('ブリッジ', 'gtArm', bridgeNames(parts.gtShape), bridgeFocus, FaceParts.BRIDGES[parts.gtShape])] : []),
     el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: '仕上げ・装備' }), el('div', { class: 'isim-toggles' }, ...toggles)),
   ];
 }

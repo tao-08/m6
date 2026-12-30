@@ -4,7 +4,17 @@ import { cylinder, V, PI, box, lerp } from './face_shapes.js';
 import { finer, smooth } from './guitar_geometry.js';
 import { DARK } from './guitar_paint.js';
 import { BRASS, bridgeTools, slotScrew } from './guitar_screws.js';
-import { curveShape } from './guitar_shapes.js';
+import { GUITARS, curveShape } from './guitar_shapes.js';
+
+/** リッケンバッカーどうしで弦留めを取り替えた形。12 = 660 の板（トラピーズ）、20 = R の形。位置は胴の端に合わせる */
+export function rickSwap(c, kind) {
+  const r = 126.4; // 660 と同じ胴の 620 で、R の弦留めが始まる所
+  if (kind === 20) return { ...c, trapeze: null, rickTail: r, tailEnd: r - 10 };
+  if (kind !== 12) return c;
+  const { trapeze: { d, legs, from }, tailEnd } = GUITARS[19].curves;
+  const down = c.rickTail - r;
+  return { ...c, tailEnd: tailEnd + down, trapeze: { d: d.replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, x, y) => `${x} ${Number(y) + down}`), legs, from: from.map((y) => y + down) } };
+}
 
 /** リッケンバッカーの弦留め。返す関数は、弦ごとの留める点 [y, z] */
 export function rickTail(b, c, { u, front, rim, metal, step, count, edge }) {
@@ -39,19 +49,24 @@ export function rickTail(b, c, { u, front, rim, metal, step, count, edge }) {
       return [y, high(y) + 0.0034];
     };
   }
-  // R の形。上の反った屋根、R の字、下の蝶番。x は中央から、y は屋根の上の左端から下へ（mm）
+  // 上の反った屋根、頭をネックの側に向けて横に寝かせた R（背は下の横棒、足は右上へ伸びる）、下の留め金。x は中央から、y は屋根の上の左端を 98 として下へ（mm）
   const at = (d) => curveShape(d.replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, x, y) => `${x} ${Number(y) - 98 + c.rickTail}`), c.scale);
-  const roof = at('M -37 98 C -31 94 -26 91 -20 88 C -13 84 -7 79 0 76 C 7 73.5 14 72 20 72 C 26 71.8 31 72.5 33 74 C 36 75.5 36.8 78 36 81 C 34.5 85 32 89 31 93 C 26 90 20 90.5 14 92 C 2 95 -10 102 -20 110 C -25 113.5 -30 112 -33 108 C -35 105 -36 101 -37 98 Z');
-  const letter = at('M -20 109 C -8 102 6 99 14 101 C 22 103.5 24.5 111 21.5 119 C 20 123.5 16.5 127 12.5 129 C 15 133 16.5 140 18 148 L 20 160 L 9 160 L 6.5 147 C 5.5 140 3.5 133.5 0 131.5 L -7 131.5 L -9.5 160 L -20 160 L -17 131 Z');
-  letter.holes.push(at('M -13.5 120.5 C -6 113 3 110 8.5 111.5 C 12.5 113 11.5 118.5 8 121.5 C 4 124.5 -4 124.5 -13 124.5 Z'));
-  const spine = at('M -33 106 L -24 111 C -22 118 -19.5 128 -18.5 140 L -19 160 L -22.5 160 C -23.5 142 -28 122 -33 106 Z');
-  const rib = at('M 31 91 C 29.5 98 27 111 23.5 128 C 21.5 138 20 148 21 160 L 17 160 C 16 148 17 138 18.5 128 C 21 113 23.5 102 25 91 Z');
+  const roof = at('M -37 98 C -28.3 93.8 -16.7 88.3 -6.7 81.7 C 3.3 75 16.7 70.8 25.8 71.3 C 32.5 71.7 39.2 76.7 39.3 82.5 C 39.2 86.7 36.7 89.7 34.5 91.8 C 30 89.2 23.3 89.2 16.7 91.2 C 5 94.2 -3.3 100.8 -13.3 108.3 C -18.3 112.2 -24.2 115 -28.7 116.3 C -32.5 110.8 -35.3 104.2 -37 98 Z');
+  const letter = at('M -27.7 114.5 C -13.3 106.7 3.3 92.8 20.8 88.3 L 34.7 90 C 32 99.2 28.7 112.5 26.3 124.2 C 24.3 134.2 22 143.3 21.3 145.5 L 17.8 157.2 L 14 157.2 L 15.3 147.8 C 15.8 143.3 15 141.5 13 141.2 C 8.3 141.2 1.7 142.8 -5.8 142.8 C -10.8 142.8 -13.3 145 -13.7 149.2 L -12.3 157.2 L -16.3 157.2 C -18 149.2 -20.3 139.2 -22.7 129.2 Z');
+  for (const hole of [
+    'M -23.2 114.8 C -11.7 106.7 3.3 93.8 20 90.2 L 28.7 90.2 L 27.2 101.2 C 23.7 99.5 18.3 99.8 12.2 102.3 C 17.5 103 21 105.8 20.8 110.5 C 20 115 15 121.7 11.3 125.2 C 9.7 126.7 7.3 126.5 6.3 124.2 C 5.3 117.5 1.7 112.5 -5.8 112.3 C -12.5 112.2 -18.7 115.5 -21.5 121.2 Z', // 屋根と R の間
+    'M -15 136.2 L 1.3 135.2 L 0.7 125.8 C 0 120.8 -3.3 118.8 -7 119 C -12.5 119.3 -15.7 123.3 -15.5 129.2 Z', // R の輪の中
+    'M 25.3 117.8 C 23.3 124.2 18.7 129.2 15 134.2 L 20.2 138.2 C 21.7 131.7 23.7 125 25.3 117.8 Z', // 足と右の枠の間
+  ]) letter.holes.push(at(hole));
+  const clasp = at('M -8 148.2 C -1.7 147.2 5 147.2 11.3 148.2 L 15.3 157.8 L -12.3 157.8 Z');
   const y0 = -c.rickTail * u;
-  const low = y0 - 0.0655;
+  const low = y0 - 0.0645;
   const high = (y) => 0.005 + 0.0115 * smooth((y - low + 0.004) / 0.055);
-  for (const shape of [roof, letter, spine, rib]) add(bent(shape, 0.0034, high));
-  add(cylinder(0.0036, 0.0036, 0.042, V(), 14).rotateZ(PI / 2).translate(0, low + 0.001, front + 0.0058)); // 蝶番
-  hang(0.034, low + 0.001);
+  add(bent(letter, 0.003, high));
+  add(bent(roof, 0.0042, high)); // 一段高い
+  add(bent(clasp, 0.0022, (y) => 0.0042 + 0.0042 * smooth((y - low - 0.001) / 0.009)));
+  add(cylinder(0.0022, 0.0022, 0.034, V(), 12).rotateZ(PI / 2).translate(0, low + 0.0012, front + 0.0052)); // 蝶番の軸
+  hang(0.042, low + 0.001);
   // 屋根の下へ入って、奥で留まる
   return (i) => {
     const y = y0 + lerp(-0.001, 0.02, i / (count - 1));
