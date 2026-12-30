@@ -1,0 +1,177 @@
+/*
+ * =====================================================================
+ *  assets/instrument_stage.js — 楽器を部品ごとに出し入れして見せる（組み立ての途中と、部品を付けていない楽器）
+ * =====================================================================
+ *  p.making で組み立てた1つの形（guitar_build.js）を、部品の名前ごとに切り分けて出し入れする。頂点は共有するので、切り分けは速い。
+ *
+ *  胴の穴は、胴の面をくり抜かずに見せる。描く順は次のとおり。
+ *    1. 胴  2. 穴のふたの形に印（ステンシル）を付ける  3. 印の所の奥行きだけを消す  4. 印の所に穴の中を描く  5. ほかの部品
+ *  印は、胴の手前にふたが見えている所にしか付かないので、裏から見たときに透けることはない。ネックの穴は 5 のあとに同じことをする。
+ * ===================================================================== */
+import * as THREE from './toon/vendor/three.module.js';
+
+/* ----- 付けない部品 ----- */
+// Off は、付けない部品を2進数の1桁ずつにまとめたもの。桁の順は OFF。足すときは末尾へ。Guard は、ピックガードを外して穴を見せる印
+export const OFF = ['Peg', 'Bridge', 'String', 'Pin', 'Guard'];
+export const isOff = (value, name) => Boolean((value || 0) >> OFF.indexOf(name) & 1);
+export const withOff = (value, name, off) => (off ? (value || 0) | 1 << OFF.indexOf(name) : (value || 0) & ~(1 << OFF.indexOf(name)));
+export const INNARDS = ['pot', 'coil', 'wire']; // ふたをしたら見えない電装
+/** 付けない部品 { hide: 出さない部品の名前, cavity: 代わりに見せる穴 }。弦は、ペグとブリッジの両方があるときだけ張れる */
+export function missing(p, pre) {
+  const off = (name) => isOff(p[`${pre}Off`], name);
+  return {
+    hide: [off('Peg') && 'peg', off('Bridge') && 'bridge', (off('Peg') || off('Bridge') || off('String')) && 'string', off('Pin') && 'pin'].filter(Boolean),
+    cavity: [off('Peg') && 'head', off('Bridge') && 'bridge', off('Guard') && 'route'].filter(Boolean),
+  };
+}
+/** 組み立て終えた楽器から、付けない部品を外す。obj は、材質を付けたあとの buildInstrument の形 */
+export function takeOff(obj, pre, p) {
+  if (!p[`${pre}Off`] || !obj.children[0].geometry?.userData.parts) return;
+  const { hide, cavity } = missing(p, pre);
+  const bare = FaceParts.KNOB_NONE && p[`${pre}Knob`] === FaceParts.KNOB_NONE;
+  const gone = [...hide, ...(cavity.includes('route') ? ['moat'] : INNARDS), ...(bare ? [] : ['shaft'])];
+  stage(obj, { show: obj.children[0].geometry.userData.parts.names.filter((name) => !gone.includes(name)), cavity });
+}
+
+export const ORDER = { body: 0, mark: 1, clear: 2, inside: 3, parts: 4, headMark: 4.1, headClear: 4.2, head: 4.3, see: 4.4, glass: 5 };
+const marked = { stencilWrite: true, stencilRef: 1 };
+const mark = new THREE.MeshBasicMaterial({ ...marked, colorWrite: false, depthWrite: false, side: THREE.DoubleSide, stencilZPass: THREE.ReplaceStencilOp });
+const clear = new THREE.ShaderMaterial({
+  ...marked, colorWrite: false, depthFunc: THREE.AlwaysDepth, side: THREE.DoubleSide, stencilFunc: THREE.EqualStencilFunc,
+  vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'void main() { gl_FragColor = vec4(0.0); gl_FragDepth = 1.0; }',
+});
+const bare = new THREE.MeshStandardMaterial({ ...marked, vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, stencilFunc: THREE.EqualStencilFunc });
+/** 抜けた穴の先。背景を透かす */
+const see = new THREE.MeshBasicMaterial({ ...marked, color: 0, transparent: true, opacity: 0, blending: THREE.NoBlending, side: THREE.DoubleSide, stencilFunc: THREE.EqualStencilFunc });
+const glass = new THREE.MeshStandardMaterial({ color: '#d9b98a', roughness: 0.3, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
+
+/** 部品の名前で切り分けた形。頂点は元の形と共有し、面だけを選ぶ。keep(名前) */
+export function slice(geometry, keep) {
+  const { names, owner } = geometry.userData.parts;
+  const wanted = names.map((name) => keep(name));
+  const from = geometry.index.array;
+  const list = [];
+  const g = new THREE.BufferGeometry();
+  for (const [name, attribute] of Object.entries(geometry.attributes)) g.setAttribute(name, attribute);
+  for (const { start, count, materialIndex } of geometry.groups) {
+    const at = list.length;
+    for (let i = start; i < start + count; i += 3) if (wanted[owner[from[i]]]) list.push(from[i], from[i + 1], from[i + 2]);
+    if (list.length > at) g.addGroup(at, list.length - at, materialIndex);
+  }
+  g.setIndex(new THREE.BufferAttribute(new Uint32Array(list), 1));
+  g.userData.finishes = geometry.userData.finishes;
+  return g;
+}
+
+/** 切り分けた形が占める範囲（使っている頂点だけ） */
+export function boundsOf(geometry) {
+  const { position } = geometry.attributes;
+  const box = new THREE.Box3();
+  const v = new THREE.Vector3();
+  for (const i of geometry.index.array) box.expandByPoint(v.fromBufferAttribute(position, i));
+  return box;
+}
+
+const own = (geometry, material, order) => {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.renderOrder = order;
+  mesh.userData.own = true; // instrument_real.js の dress で材質を付け替えない
+  mesh.raycast = () => {};
+  return mesh;
+};
+
+/**
+ * 組み立ての途中の姿にする。show = 出す部品の名前、cavity = 見せる穴の名前（pocket・route・rear・bridge・hollow。head はネックの穴）、
+ * flying = そのうち、動かすために別々の形にする部品の名前。返すのは、動かす形の一覧 [{ name, mesh, center }]。
+ * 前の姿は片付ける。元の形（obj.children[0]）は見えなくするだけで、当たり判定と位置に使う
+ */
+export function stage(obj, { show, cavity, flying = [] }) {
+  const source = obj.children[0];
+  unstage(obj);
+  source.visible = false;
+  const group = new THREE.Group();
+  group.name = 'making';
+  group.scale.copy(source.scale);
+  group.position.copy(source.position);
+  const wanted = new Set(show);
+  for (const name of flying) wanted.delete(name);
+  const add = (geometry, order) => {
+    const mesh = new THREE.Mesh(geometry, source.material);
+    mesh.renderOrder = order;
+    group.add(mesh);
+    return mesh;
+  };
+  add(slice(source.geometry, (name) => name === 'body' && wanted.has(name)), ORDER.body);
+  add(slice(source.geometry, (name) => name !== 'body' && wanted.has(name)), ORDER.parts);
+  for (const name of cavity) {
+    if (name === 'head') continue; // ネックの穴は、ネックを描いたあと
+    const set = source.userData.inside?.[name];
+    if (!set) continue;
+    group.add(own(set.mask, mark, ORDER.mark), own(set.mask, clear, ORDER.clear), own(set.walls, bare, ORDER.inside));
+    if (set.frame) group.add(own(set.frame, bare, ORDER.inside));
+    if (name === 'hollow') group.add(own(set.mask, glass, ORDER.glass));
+  }
+  const movers = flying.flatMap((name) => piecesOf(source.geometry, name).map((geometry) => ({
+    name, mesh: add(geometry, ORDER.parts), center: boundsOf(geometry).getCenter(new THREE.Vector3()),
+  })));
+  const head = cavity.includes('head') && source.userData.inside?.head;
+  if (head) {
+    const holder = movers.find(({ name }) => name === 'neck')?.mesh || group; // 飛んでくるネックと一緒に動かす
+    holder.add(own(head.mask, mark, ORDER.headMark), own(head.mask, clear, ORDER.headClear), own(head.walls, bare, ORDER.head), own(head.see, see, ORDER.see));
+  }
+  group.userData.show = [...wanted];
+  obj.add(group);
+  return movers;
+}
+
+/** 1つの名前の部品を、縦に離れているもの（ペグ・ノブ・ピックアップなど）ごとに分ける */
+export function piecesOf(geometry, name, apart = SPLIT.includes(name)) {
+  const whole = slice(geometry, (n) => n === name);
+  if (!whole.index.count) return [];
+  if (!apart) return [whole];
+  const { position } = geometry.attributes;
+  const list = whole.index.array;
+  const spans = [];
+  for (let i = 0; i < list.length; i += 3) {
+    const ys = [0, 1, 2].map((n) => position.getY(list[i + n]));
+    spans.push([Math.min(...ys), Math.max(...ys)]);
+  }
+  const ends = [];
+  let end = -Infinity;
+  for (const [lo, hi] of spans.toSorted((a, b) => a[0] - b[0])) {
+    if (lo > end + 0.001) ends.push(lo);
+    end = Math.max(end, hi);
+  }
+  if (ends.length < 2) return [whole];
+  const which = spans.map(([lo]) => ends.findLastIndex((from) => lo >= from - 1e-9));
+  const parts = ends.map((_, n) => {
+    const g = new THREE.BufferGeometry();
+    for (const [key, attribute] of Object.entries(geometry.attributes)) g.setAttribute(key, attribute);
+    const index = [];
+    for (const { start, count, materialIndex } of whole.groups) {
+      const at = index.length;
+      for (let i = start; i < start + count; i += 3) if (which[i / 3] === n) index.push(list[i], list[i + 1], list[i + 2]);
+      if (index.length > at) g.addGroup(at, index.length - at, materialIndex);
+    }
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(index), 1));
+    g.userData.finishes = geometry.userData.finishes;
+    return g;
+  });
+  return parts.reverse(); // 上から順に付ける
+}
+const SPLIT = ['peg', 'knob', 'tip', 'pickup', 'pot', 'shaft', 'pin', 'lid'];
+
+/** 途中の姿をやめて、元の1つの形に戻す */
+export function unstage(obj) {
+  obj.children[0].visible = true;
+  for (const old of obj.children.filter((o) => o.name === 'making')) {
+    obj.remove(old);
+    for (const mesh of old.children) {
+      if (mesh.userData.own) continue;
+      // 頂点は元の形のものなので、面の一覧だけを片付ける
+      for (const key of Object.keys(mesh.geometry.attributes)) mesh.geometry.deleteAttribute(key);
+      mesh.geometry.dispose();
+    }
+  }
+}

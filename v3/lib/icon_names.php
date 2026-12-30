@@ -130,6 +130,7 @@ return [
     'groups',
     'guitar',
     'handshake',
+    'handyman',
     'headphones',
     'height',
     'help',

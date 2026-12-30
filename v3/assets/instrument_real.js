@@ -211,7 +211,7 @@ export function createReal(renderer, stickers) {
     /** 面ごとの材質を付ける */
     dress(object) {
       object.traverse((o) => {
-        if (!o.isMesh) return;
+        if (!o.isMesh || o.userData.own) return;
         const names = o.geometry.userData.finishes;
         o.material = names ? names.map(materialOf) : materials.plastic;
       });
