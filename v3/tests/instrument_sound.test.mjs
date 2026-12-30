@@ -7,8 +7,8 @@ globalThis.window = globalThis;
 globalThis.FaceParts = require('../assets/face_parts.js');
 const stub = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => stub()), set: (t, k, v) => ((t[k] = v), true) });
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: stub }) };
-const { soundOf, toneOf, withTone, BODY_WOOD_NAMES, GAUGE_NAMES, stringTypeNames } = await import('../assets/instrument_sound.js');
-const { pitch, beamModes, prepare, partialsOf, swing, pluck, fretsUnder, pickOf, PICK_KINDS } = await import('../assets/instrument_voice.js');
+const { soundOf, toneOf, withTone, BODY_WOOD_NAMES, GAUGE_NAMES, stringTypeNames, windingOf, TURNS_NAMES, WIRE_NAMES, POT_NAMES } = await import('../assets/instrument_sound.js');
+const { pitch, beamModes, prepare, partialsOf, swing, pluck, fretsUnder, pickOf, PICK_KINDS, sing, rewind, mostTurns, netOf, circuit, taper, PICKUPS, FLOWS, FLOW_RATE } = await import('../assets/instrument_voice.js');
 
 const RATE = 44100;
 const make = (pre, shape, more = {}) => FaceParts.normalize({ ...Object.fromEntries(Object.entries(FaceParts.SHAPE_DEFAULTS[pre][shape] || {}).map(([k, v]) => [pre + k, v])), [`${pre}Shape`]: shape, ...more });
@@ -100,6 +100,36 @@ for (const pre of ['gt', 'ba']) for (const kind of ['finger', ...Object.keys(PIC
 }
 assert.ok(treble(note(bass, { tool: { kind: 'celluloid' } })) > 1.5 * treble(note(bass)), 'ベースのピック弾きが明るくない');
 console.log('  ok   音: ピックの厚さ・素材と、指で変わる');
+
+/* 巻き数と回路: 共振は実測の式（arXiv:2409.19782 の式5・6、8350 回のストラト）と同じだけ動く */
+const f0 = ({ h, c }) => 1 / (2 * Math.PI * Math.sqrt(h * c * 1e-12)), paper = (n, thin) => (thin ? 2.54e4 * Math.exp(-1.06e-4 * n) : 3.33e4 * Math.exp(-1.14e-4 * n));
+near(f0(rewind('single', { turns: 0.75 })) / f0(PICKUPS.single), paper(6262) / paper(8350), 0.07, '巻き数による共振の動き');
+near(f0(rewind('single', { wire: 0.056 })) / f0(PICKUPS.single), paper(8350, true) / paper(8350), 0.07, '線の太さによる共振の動き');
+assert.ok(rewind('single', { turns: 1.9 }).turns === mostTurns('single'), '巻き枠に入らない量を巻けた');
+const wound = (turns, wire = 0, pot = 0, curve = 0) => build('gt', 0, { gtTone: [['Turns', turns], ['Wire', wire], ['Pot', pot], ['Curve', curve]].reduce((v, [name, i]) => withTone(v, name, i), 0) });
+assert.ok(loud(note(wound(5))) > 1.05 * loud(note(wound(1))) && treble(note(wound(5))) < treble(note(wound(1))), '多く巻いても、大きく丸くならない');
+const limit = FaceParts.FIELDS.gtTone[1], most9 = [['Type', 3], ['Gauge', 2], ['Body', 7], ['Turns', TURNS_NAMES.length - 1], ['Wire', WIRE_NAMES.length - 1], ['Pot', POT_NAMES.length - 1], ['Curve', 1]].reduce((v, [name, i]) => withTone(v, name, i), 0);
+assert.ok(most9 <= limit && FaceParts.FIELDS.baTone[1] === limit, `Tone の上限 ${limit} を超える: ${most9}`);
+assert.deepEqual([windingOf(make('gt', 0), 'gt').wire, windingOf(make('gt', 0), 'gt').pot, windingOf(make('gt', 10), 'gt')], [1, 1, null], '標準の線と抵抗');
+/* 可変抵抗器: A は半分で 15%。同じ位置なら、B より暗い */
+assert.deepEqual([taper(0), taper(0.5), taper(1), taper(0.5, 'B')], [0, 0.15, 1, 0.5]);
+assert.ok(treble(note(wound(0, 0, 0, 0), { tone: 0.4 })) < treble(note(wound(0, 0, 0, 1), { tone: 0.4 })), 'A と B のカーブで変わらない');
+assert.ok(loud(note(strat, { volume: 0.5 })) < 0.4 * loud(note(strat)), 'ボリュームが効かない');
+assert.ok(loud(note(strat, { volume: 0 })) < 0.01 * loud(note(strat)), 'ボリューム 0 で鳴る');
+/* 回路は、複素数で解いた答えと合う */
+for (const [volume, tone] of [[1, 1], [0.6, 0.3], [1, 0]]) for (const f of [200, 2000, 5000]) {
+  const net = netOf(strat, [rewind('single')], { volume, tone }), w = 2 * Math.PI * f;
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1]], inv = ([a, b]) => [a / (a * a + b * b), -b / (a * a + b * b)], abs = ([a, b]) => Math.hypot(a, b);
+  const far = [1 / net.low + 1 / net.amp, w * net.cable], branch = inv(add([net.top, 0], inv(far))), all = inv(add(add([0, w * net.coil], inv([net.tone, -1 / (w * net.cap)])), branch));
+  const gain = abs(all) / abs(add(all, [net.r, w * net.h])) * abs(branch) / abs(far);
+  const { out } = circuit(Float64Array.from({ length: RATE }, (_, i) => Math.sin(w * i / RATE)), RATE, net);
+  near(loud(out, 22050) * Math.SQRT2, gain, f > 4000 ? 0.12 : 0.03, `回路 ${volume} ${tone} ${f}Hz`);
+}
+/* 電流: 絵の並びに 1/60 秒ごと。アコースティックには無い。鳴っている間は見える大きさが残る */
+const { flow } = sing(strat, { string: 1, seconds: 4 }), row = (sec) => FLOWS.map((_, j) => flow[Math.floor(sec * FLOW_RATE) * FLOWS.length + j]);
+assert.ok(flow.length === 4 * FLOW_RATE * FLOWS.length && flow.every(Number.isFinite) && sing(acoustic, { string: 1, seconds: 1 }).flow === null);
+assert.ok(row(0.2)[0] > row(0.2)[6] && db(row(3)[0], row(0.2)[0]) > -45, '電流の大きさ');
+console.log(`  ok   音: 巻き数・線の太さ・可変抵抗器が効き、回路の答えと電流が合う（3 秒後の電流 ${db(row(3)[0], row(0.2)[0]).toFixed(0)} dB）`);
 
 /* 弦と木: 弦は伸びが変わる。木は実物と同じく、ソリッドではわずかしか変わらない */
 const fade = (w) => db(loud(w, 88200, 110250), loud(w, 4410, 26460));

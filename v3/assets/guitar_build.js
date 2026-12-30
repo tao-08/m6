@@ -1655,7 +1655,7 @@ function stringed(p, bass, detail = 1) {
     const direct = !heel && bolts.length > 0 && real; // 板を使わずボルトで直に留める（TRBX）。胴の端は斜め
     const directHalf = direct && lerp(real.neck[1], real.neck[0], (brink(0) - foot) / (top - foot)) * unit / 2;
     return drawInside(b, {
-      bolts,
+      bolts, flow: Boolean(p.flow),
       pre, shape: p[`${pre}Shape`], poly, surf, back: -rim - (shaped ? BACK_LAYER : 0), bridge, detail, lids, jack: place,
       wood: p.bareWood || '#c99a62',
       pickups: [...listed, ...rest.map((v) => ({ ...v, r: 0.004 }))],

@@ -5,6 +5,8 @@ import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
 import { buildInstrument } from './instrument_build.js';
 import { isStringless, takeOff } from './instrument_stage.js';
+import { windingOf } from './instrument_sound.js';
+import { xray } from './instrument_xray.js';
 import { createPlayer } from './instrument_play.js';
 import { SHAPE_NAMES } from './face_instrument_meta.js';
 import { createStickerView } from './instrument_stickers.js';
@@ -42,11 +44,14 @@ function createViewer() {
   let kind = null; // プレビューに出している楽器の種類
   const origin = new THREE.Vector3();
 
-  const build = (item, detail) => {
-    const p = { ...window.FaceParts.normalize(item.parts), lefty: Boolean(item.parts.lefty), real: true, skins: true, screws: true };
+  let glow = null; // 中の配線を見ているとき、電流を光らせる関数
+
+  const build = (item, detail, inside = false) => {
+    const p = { ...window.FaceParts.normalize(item.parts), lefty: Boolean(item.parts.lefty), real: true, skins: true, screws: true, making: inside, flow: inside };
     const obj = buildInstrument(item.kind, p, detail);
     look.dress(obj);
-    if (item.kind !== 'kb') takeOff(obj, item.kind, p);
+    glow = inside ? xray(obj, item.kind, p) : glow;
+    if (item.kind !== 'kb' && !inside) takeOff(obj, item.kind, p);
     scene.add(obj);
     return obj;
   };
@@ -120,16 +125,27 @@ function createViewer() {
       if (shown) shown.visible = true;
       return url;
     },
-    show(item) {
+    /** inside = 胴やピックガードを透かして、中の配線を見せる */
+    show(item, inside = false) {
+      this.hide();
       kind = item.kind;
-      shown = build(item, 3);
+      shown = build(item, 3, inside);
       shownStickers = item.stickers;
       shownLefty = Boolean(item.parts.lefty);
     },
     hide() {
       if (shown) drop(shown);
       shown = null;
+      glow = null;
     },
+    /** 胴に寄る */
+    toBody(view, width, height) {
+      const mesh = shown.children[0];
+      view.target.set(0, shown.position.y + mesh.position.y + mesh.userData.spots.bridge + 0.04, 0);
+      zoomTo(view, Math.max(0.5, 0.42 * height / width) / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), fit(shown, width / height));
+    },
+    /** 電流を光らせる。配線を見ていなければ false */
+    flow(now) { glow?.(now); return Boolean(glow); },
     /** プレビューを描く */
     render({ yaw, pitch, zoom, target }, looks, width, height) {
       if (!shown || !width || !height) return;
@@ -197,7 +213,17 @@ async function fillMemo(item) {
 }
 
 /* ----- 演奏する。指板は 3D の下に出す ----- */
-const player = createPlayer({ voice: root.dataset.voice });
+const player = createPlayer({ voice: root.dataset.voice, onFlow: (flow) => { if (viewer?.flow(flow)) redraw(); } });
+const xrayBtn = dialog.querySelector('[data-view-xray]');
+let seeing = false;
+const showView = () => {
+  xrayBtn.hidden = viewing.kind === 'kb' || !windingOf(window.FaceParts.normalize(viewing.parts), viewing.kind); // 中に電装のある楽器だけ
+  const on = seeing && !xrayBtn.hidden;
+  xrayBtn.classList.toggle('is-active', on);
+  xrayBtn.setAttribute('aria-pressed', String(on));
+  viewer.show(viewing, on);
+};
+xrayBtn.addEventListener('click', () => { seeing = !seeing; showView(); resetView(); if (seeing) viewer.toBody(view, stage.clientWidth, stage.clientHeight); redraw(); });
 const playBtn = dialog.querySelector('[data-view-play]');
 const playArea = dialog.querySelector('[data-view-board]');
 function setPlaying(on) {
@@ -228,7 +254,8 @@ const openPreview = async (e) => {
   playBtn.hidden = item.kind === 'kb' || isStringless(window.FaceParts.normalize(item.parts), item.kind);
   resetView();
   stage.append(viewer.canvas);
-  viewer.show(item);
+  showView();
+  if (seeing && !xrayBtn.hidden) viewer.toBody(view, stage.clientWidth || 300, stage.clientHeight || 400);
   window.openSheet('igal-view');
   redraw();
   viewer.load(item).then(redraw);

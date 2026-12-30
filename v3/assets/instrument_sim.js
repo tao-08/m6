@@ -10,7 +10,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
 import { createPlayer, el } from './instrument_play.js';
-import { BODY_WOOD_NAMES, GAUGE_NAMES, stringTypeNames, standardBodyWood, isAcoustic, toneOf, withTone } from './instrument_sound.js';
+import { BODY_WOOD_NAMES, CURVE_NAMES, GAUGE_NAMES, POT_NAMES, TURNS_NAMES, WIRE_NAMES, windingOf, stringTypeNames, standardBodyWood, isAcoustic, toneOf, withTone } from './instrument_sound.js';
 import { NECK_KIND, NECK_KINDS, BOARD_KINDS, woodCuts } from './guitar_rules.js';
 import { FITS, fitOf, withFit, hasPegButton } from './guitar_choice.js';
 import { screwColorOf, withScrewColor } from './guitar_screws.js';
@@ -19,6 +19,7 @@ import { createStickers, SIZE } from './instrument_stickers.js';
 import { createSteps } from './instrument_steps.js';
 import { sound } from './instrument_effects.js';
 import { isOff, isStringless, takeOff, withOff } from './instrument_stage.js';
+import { xray } from './instrument_xray.js';
 import {
   INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
   METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
@@ -112,8 +113,19 @@ function initThree() {
   return true;
 }
 
-const player = createPlayer({ voice: root.dataset.voice });
+const xrayBtn = root.querySelector('[data-act="xray"]');
+let seeing = false; // 胴やピックガードを透かして、中の配線を見る
+const seesInside = () => seeing && !xrayBtn.hidden;
+const player = createPlayer({ voice: root.dataset.voice, onFlow: (flow) => {
+  const kept = built.get(instrument);
+  if (!kept?.glow || kept.obj !== currentObj) return;
+  kept.glow(flow);
+  render();
+} });
 function rebuildMesh() {
+  xrayBtn.hidden = instrument === 'kb' || Boolean(steps?.on) || !windingOf(parts, instrument); // 中に電装のある楽器だけ
+  xrayBtn.classList.toggle('is-active', seesInside());
+  xrayBtn.setAttribute('aria-pressed', String(seesInside()));
   const silent = instrument === 'kb' || Boolean(steps?.on) || isStringless(parts, instrument); // 組み立て中と、弦の無い楽器は鳴らない
   player.set(parts, silent ? '' : instrument);
   playBtn.hidden = silent;
@@ -143,14 +155,15 @@ function rebuildMesh() {
 function builtObject() {
   const making = Boolean(steps?.on);
   const bareWood = making ? steps.wood() : undefined;
-  const key = JSON.stringify([{ ...currentCombo(), [`${instrument}Tone`]: 0 }, making, bareWood]); // 左利きは組み合わせに含まれる。音だけの項目では作り直さない
+  const key = JSON.stringify([{ ...currentCombo(), [`${instrument}Tone`]: 0 }, making, bareWood, seesInside()]); // 左利きは組み合わせに含まれる。音だけの項目では作り直さない
   const kept = built.get(instrument);
   if (kept?.key === key) return kept.obj;
   if (kept) Items.disposeItem(kept.obj);
-  const obj = buildInstrument(instrument, { ...parts, lefty: lefty[instrument], real: true, screws: true, making, bareWood }, 3);
+  const obj = buildInstrument(instrument, { ...parts, lefty: lefty[instrument], real: true, screws: true, making: making || seesInside(), flow: seesInside(), bareWood }, 3);
   realLook.dress(obj);
-  if (!making && instrument !== 'kb') takeOff(obj, instrument, parts);
-  built.set(instrument, { key, obj });
+  const glow = seesInside() ? xray(obj, instrument, parts) : null;
+  if (!making && !glow && instrument !== 'kb') takeOff(obj, instrument, parts);
+  built.set(instrument, { key, obj, glow });
   return obj;
 }
 
@@ -949,7 +962,7 @@ function stickerGroup() {
 
 /* ----- UI 描画 ----- */
 function renderLooks() {
-  for (const b of looksEl.children) {
+  for (const b of looksEl.querySelectorAll('[data-look]')) {
     b.classList.toggle('is-active', looks[b.dataset.look]);
     b.setAttribute('aria-pressed', String(looks[b.dataset.look]));
   }
@@ -1260,22 +1273,29 @@ function showSection(id) {
 
 /* ----- サウンド。弾く所は instrument_play.js ----- */
 /** 名前だけで選ぶ欄。Tone にまとめた項目用。standard = この形の標準の番号 */
-function toneGroup(pre, title, name, names, order, standard = 0) {
+/** fits = 選べる番号かどうか、now = 今の番号（どちらも、制限のある項目だけ） */
+function toneGroup(pre, title, name, names, order, standard = 0, { fits, now } = {}) {
   const key = `${pre}Tone`;
   const chosen = toneOf(parts[key], name) || standard;
-  const current = names[chosen] ? chosen : standard; // ほかの形から引き継いで、この形に無いものは標準になっている
+  const current = now ?? (names[chosen] ? chosen : standard); // ほかの形から引き継いで、この形に無いものは標準になっている
   return el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title' }, title),
     el('div', { class: 'isim-names' }, ...order.map((i) => el('button', {
-      type: 'button', class: standardClass('isim-variant', i === standard), 'aria-pressed': String(i === current), text: names[i],
+      type: 'button', class: standardClass('isim-variant', i === standard), 'aria-pressed': String(i === current), disabled: fits && !fits[i], text: names[i],
       on: { click: () => { setParts({ [key]: withTone(parts[key], name, i === standard ? 0 : i) }); player.demo(); } },
     }))));
 }
 function soundSections(pre) {
+  const winding = isStringless(parts, pre) ? null : windingOf(parts, pre);
   const types = stringTypeNames(parts, pre);
   const tip = '実物と同じく、木による音の違いはわずかです';
   const wood = toneGroup(pre, isAcoustic(parts, pre) ? 'サイド・バックの木材' : 'ボディの木材', 'Body', BODY_WOOD_NAMES, [1, 2, 3, 4, 5, 6, 7], standardBodyWood(parts, pre));
   wood.firstChild.append(' ', el('span', { class: 'icon icon--sm isim-tip', role: 'img', 'aria-label': tip, 'data-tip': tip, text: 'info' }));
-  return [...player.groups(), toneGroup(pre, '弦の種類', 'Type', types, types.map((_, i) => i)), toneGroup(pre, '弦の太さ', 'Gauge', GAUGE_NAMES, [1, 0, 2]), wood];
+  return [...player.groups(), toneGroup(pre, '弦の種類', 'Type', types, types.map((_, i) => i)), toneGroup(pre, '弦の太さ', 'Gauge', GAUGE_NAMES, [1, 0, 2]), wood, ...(winding ? [
+    toneGroup(pre, 'ピックアップの巻き数', 'Turns', TURNS_NAMES, [1, 2, 3, 0, 4, 5, 6, 7], 0, winding),
+    toneGroup(pre, '巻き線の太さ', 'Wire', WIRE_NAMES, winding.wire ? [1, 2, 3] : [0, 1, 2, 3], winding.wire),
+    toneGroup(pre, 'トーンの抵抗', 'Pot', POT_NAMES, [1, 2, 3], winding.pot),
+    toneGroup(pre, 'トーンの効き方', 'Curve', CURVE_NAMES, [0, 1]),
+  ] : [])];
 }
 
 const shapeSections = (pre) => [shapeSection(`${pre}Shape`)];
@@ -1771,6 +1791,17 @@ root.addEventListener('click', (e) => {
   if (act === 'zoom-in') { zoomTo(orbit.dist / 1.25); render(); }
   if (act === 'zoom-out') { zoomTo(orbit.dist * 1.25); render(); }
   if (act === 'play') player.demo();
+  if (act === 'xray') {
+    seeing = !seeing;
+    const far = !moved();
+    rebuildMesh();
+    if (seesInside() && far) { // 全体を見ていたら、胴に寄る
+      const { target: point, ...rest } = aimOf({ spot: 'bridge', dy: 0.04, w: 0.42, h: 0.5, yaw: 0.12, pitch: 0.05 });
+      Object.assign(orbit, rest);
+      target.copy(point);
+      render();
+    } else if (!seesInside()) resetView();
+  }
   if (act === 'random') randomize();
   if (act === 'sound') { sound.on = !sound.on; sound.wake(); showSound(); }
   if (act === 'png') savePng();

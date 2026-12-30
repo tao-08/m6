@@ -167,7 +167,7 @@ export function buildBody(b) {
 }
 
 /* ----- ピックアップ -----
- * h = コイルのインダクタンス（H）、r = 直流抵抗（kΩ）、c = 巻き線の容量（pF）、coils = 拾う列の位置（mm、ピックアップの中心から）、wide = 1列が拾う幅（mm）、gap = 弦から磁石（mm）、level = 出力の強さ。
+ * h = コイルのインダクタンス（H）、r = 直流抵抗（kΩ）、c = 巻き線の容量（pF）、coils = 拾う列の位置（mm、ピックアップの中心から）、wide = 1列が拾う幅（mm）、gap = 弦から磁石（mm）、level = 出力の強さ、wire = 巻き線の太さ（mm。無ければ 0.063）。
  * h は、ストラトの単巻きが Zollner と Fender の公表値、PAF 型が Mojotone の示す 3.2〜4.6、P90 と丸耳の単巻きが利用者の実測の報告（6.45、4.54）、プレベ型が Gavet の公表値。ほか（guess: true）は、大きさと直流抵抗からの推定
  */
 export const PICKUPS = {
@@ -175,8 +175,8 @@ export const PICKUPS = {
   tele: { h: 2.9, r: 7, c: 120, coils: [0], wide: 9, gap: 3, level: 1.1, guess: true },
   lipstick: { h: 1.9, r: 7, c: 110, coils: [0], wide: 8, gap: 3.2, level: 0.8, guess: true },
   hum: { h: 4.2, r: 7.8, c: 100, coils: [-9.4, 9.4], wide: 9, gap: 2.8, level: 0.85 },
-  hot: { h: 6.5, r: 12, c: 110, coils: [-9.4, 9.4], wide: 9, gap: 2.6, level: 1.1, guess: true },
-  rail: { h: 4, r: 10, c: 90, coils: [-4.5, 4.5], wide: 6, gap: 2.8, level: 0.85, guess: true },
+  hot: { h: 6.5, r: 12, c: 110, coils: [-9.4, 9.4], wide: 9, gap: 2.6, level: 1.1, wire: 0.05, guess: true },
+  rail: { h: 4, r: 10, c: 90, coils: [-4.5, 4.5], wide: 6, gap: 2.8, level: 0.85, wire: 0.05, guess: true },
   p90: { h: 6.45, r: 8.2, c: 150, coils: [0], wide: 14, gap: 3, level: 1.45 },
   jazzmaster: { h: 4.54, r: 8, c: 150, coils: [0], wide: 14, gap: 3.4, level: 1.15 },
   tron: { h: 1.6, r: 4.2, c: 80, coils: [-8.5, 8.5], wide: 7, gap: 3, level: 0.6, guess: true },
@@ -351,42 +351,97 @@ function ring({ list, line, steps, a, b }, gains, size, rate) {
   return rows;
 }
 
-/** コイル（L・R）→ 巻き線とケーブルの容量・つまみ・トーンのコンデンサ。台形則で1標本ずつ解く */
-export function circuit(input, rate, { h, r, c, load, tone, cap }) {
-  const out = new Float64Array(input.length), dt = 1 / rate / 2;
-  const [G, Gt] = [1 / load, 1 / tone];
-  // x = [コイルの電流, 出力の電圧, コンデンサの電圧]。x' = Ax + [e/h, 0, 0]
-  const A = [[-r / h, -1 / h, 0], [1 / c, -(G + Gt) / c, Gt / c], [0, Gt / cap, -Gt / cap]];
-  const m = A.map((row, i) => row.map((v, j) => (i === j ? 1 : 0) - dt * v));
-  const det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
-  const inv = [0, 1, 2].map((i) => [0, 1, 2].map((j) => { const [a, b] = [(j + 1) % 3, (j + 2) % 3], [d, e] = [(i + 1) % 3, (i + 2) % 3]; return (m[a][d] * m[b][e] - m[a][e] * m[b][d]) / det; }));
-  const P = inv.map((row) => [0, 1, 2].map((j) => row.reduce((sum, v, k) => sum + v * ((k === j ? 1 : 0) + dt * A[k][j]), 0)));
-  const B = inv.map((row) => row[0] * dt / h);
-  let x = 0, y = 0, z = 0, last = 0;
-  for (let i = 0; i < input.length; i++) {
-    const e = input[i] + last; last = input[i];
-    const a = P[0][0] * x + P[0][1] * y + P[0][2] * z + B[0] * e, b = P[1][0] * x + P[1][1] * y + P[1][2] * z + B[1] * e;
-    z = P[2][0] * x + P[2][1] * y + P[2][2] * z + B[2] * e; x = a; y = b;
-    out[i] = b;
+/* ----- 回路 ----- */
+/** 巻き線の太さ（mm）。0.063 が 42 番、0.056 が 43 番、0.050 が 44 番 */
+export const WIRES = [0.063, 0.056, 0.05];
+const FULL = 1.2; // 元の巻き数から、同じ太さの線で増やせる上限（推定）。巻き枠に入る量は、細い線ほど多い
+export const mostTurns = (kind, wire) => FULL * ((PICKUPS[kind].wire || WIRES[0]) / (wire || PICKUPS[kind].wire || WIRES[0])) ** 2;
+/**
+ * コイルを巻き直す。turns = 元の巻き数を 1 とした割合、wire = 線の太さ（無ければ元のまま）
+ *  インダクタンスは巻き数の2乗、出力は巻き数、抵抗は線の長さ ÷ 断面積。外側ほど1周が長い分も足す
+ *  容量は、巻き数ではほとんど変わらず、細い線で増える。5,000〜12,000 回巻いたコイルの共振の実測（arXiv:2409.19782 の式5・6）から逆算した
+ */
+export function rewind(kind, { turns = 1, wire } = {}) {
+  const coil = PICKUPS[kind], own = coil.wire || WIRES[0], d = wire || own, n = Math.min(turns, mostTurns(kind, d));
+  return { ...coil, h: coil.h * n * n, r: coil.r * n * (1 + 0.1 * (n - 1)) * (own / d) ** 2, c: coil.c * (own / d) ** 3.5, level: coil.level * n, turns: n, wire: d };
+}
+/**
+ * つまみ（可変抵抗器）の、回した割合 → 抵抗の割合。
+ * A カーブは、抵抗の違う2本の帯を真ん中でつないだ作り。半分まで回して 15% とした（代表的な値）。B カーブは回した分だけ変わる
+ */
+export const taper = (turn, curve = 'A') => (curve === 'B' ? turn : turn < 0.5 ? turn * 0.3 : 0.15 + (turn - 0.5) * 1.7);
+
+const CABLE = 500e-12, AMP = 1e6; // ケーブル（約5m）の容量と、アンプの入力
+/** 使うピックアップとつまみから、部品の値を決める。kinds = rewind の戻り値（並列につなぐ） */
+export function netOf(sound, kinds, { tone = 1, volume = 1 } = {}) {
+  const n = kinds.length, mean = (key) => kinds.reduce((sum, k) => sum + k[key], 0) / n;
+  const up = taper(volume), pot = sound.active ? 1e6 : sound.pot;
+  return {
+    h: mean('h') / n, r: mean('r') * 1000 / n, coil: mean('c') * 1e-12 * n, cable: sound.active ? 60e-12 : CABLE, amp: AMP,
+    tone: Math.max(50, sound.tonePot.value * taper(tone, sound.tonePot.curve)), cap: sound.bass ? 47e-9 : 22e-9, // 50 = 絞り切っても残る分
+    pot, top: sound.active ? 0 : pot * (1 - up), low: sound.active ? 1e9 : Math.max(1, pot * up), after: sound.active ? up : 1, // 電池で動くベースは、すぐ後ろが楽器の中のプリアンプで、音量はその後で変える
+  };
+}
+
+/** 逆行列（掃き出し法） */
+function inverse(m) {
+  const n = m.length, a = m.map((row, i) => [...row, ...row.map((_, j) => (i === j ? 1 : 0))]);
+  for (let i = 0; i < n; i++) {
+    let p = i;
+    for (let k = i + 1; k < n; k++) if (Math.abs(a[k][i]) > Math.abs(a[p][i])) p = k;
+    [a[i], a[p]] = [a[p], a[i]];
+    const d = a[i][i];
+    for (let j = 0; j < 2 * n; j++) a[i][j] /= d;
+    for (let k = 0; k < n; k++) if (k !== i) { const f = a[k][i]; for (let j = 0; j < 2 * n; j++) a[k][j] -= f * a[i][j]; }
   }
-  return out;
+  return a.map((row) => row.slice(n));
+}
+/** 電流を測る所（instrument_circuit.js の絵の並び）と、1秒に測る回数 */
+export const FLOWS = ['pickup', 'tone', 'toVolume', 'volume', 'toCable', 'cable', 'amp'];
+export const FLOW_RATE = 60;
+/**
+ * コイル → トーン（可変抵抗とコンデンサ）→ ボリューム → ケーブル → アンプの入力。台形則で1標本ずつ解く。
+ * 変数は [コイルの電流, コイルの出口の電圧, コンデンサの電圧, アンプの入力の電圧]。ボリュームが全開のときは、2つ目と4つ目が同じ所になる
+ * 返すもの: out = アンプの入力の電圧、flow = 所ごとの電流の大きさ（二乗平均の平方根）
+ */
+export function circuit(input, rate, { h, r, coil, cable, tone, cap, top, low, amp }) {
+  const open = top < 2000, n = open ? 3 : 4, dt = 1 / rate / 2, end = open ? 1 : 3; // 2kΩ より小さい分は、ほぼ全開
+  const drain = 1 / low + 1 / amp, near = open ? coil + cable : coil;
+  const A = [[-r / h, -1 / h, 0, 0], [1 / near, -(1 / tone + (open ? drain : 1 / top)) / near, 1 / (tone * near), open ? 0 : 1 / (top * near)], [0, 1 / (tone * cap), -1 / (tone * cap), 0], [0, 1 / (top * cable), 0, -(1 / top + drain) / cable]].slice(0, n).map((row) => row.slice(0, n));
+  const inv = inverse(A.map((row, i) => row.map((v, j) => (i === j ? 1 : 0) - dt * v)));
+  const P = Float64Array.from(inv.flatMap((row) => row.map((_, j) => row.reduce((sum, v, k) => sum + v * ((k === j ? 1 : 0) + dt * A[k][j]), 0))));
+  const B = inv.map((row) => row[0] * dt / h);
+  const size = input.length, out = new Float64Array(size), step = Math.round(rate / FLOW_RATE), flow = new Float32Array(Math.ceil(size / step) * FLOWS.length);
+  let x = new Float64Array(n), y = new Float64Array(n), last = 0, before = 0;
+  const sum = new Float64Array(FLOWS.length);
+  for (let i = 0; i < size; i++) {
+    const e = input[i] + last; last = input[i];
+    for (let j = 0; j < n; j++) { let v = B[j] * e; for (let k = 0; k < n; k++) v += P[j * n + k] * x[k]; y[j] = v; }
+    [x, y] = [y, x];
+    const u = x[end], iTone = (x[1] - x[2]) / tone, iLow = u / low, iAmp = u / amp, iCable = cable * (u - before) * rate, rest = iCable + iAmp;
+    out[i] = before = u;
+    sum[0] += (iTone + iLow + rest) ** 2; sum[1] += iTone * iTone; sum[2] += (iLow + rest) ** 2; sum[3] += iLow * iLow; sum[4] += rest * rest; sum[5] += iCable * iCable; sum[6] += iAmp * iAmp;
+    if ((i + 1) % step === 0 || i === size - 1) { const at = Math.floor(i / step) * FLOWS.length; for (let j = 0; j < FLOWS.length; j++) { flow[at + j] = Math.sqrt(sum[j] / step); sum[j] = 0; } }
+  }
+  return { out, flow };
 }
 
 /** 弦の横の位置 x（mm）での、駒からピックアップまでの距離（mm）。slant = 傾き、pair = 左右でずれた2つに分かれるときのずれ */
 export const spotOf = (u, x) => u.y + u.slant * x + (x < 0 ? u.pair : -u.pair);
 
 const MAGNET = 0.0024; // 磁石の筒の半径（m）
-const CABLE = 500e-12, AMP = 1e6; // ケーブル（約5m）の容量と、アンプの入力
 const LEVELS = { gt: 0.2, ba: 0.09, ac: 0.009 }; // 楽器の種類ごとの、聞きやすい大きさへの倍率
 /**
  * 1音の波形（Float32Array）
- * note = { string: 低い弦からの番号, fret, force: 弾く強さ 0.4〜2（1 がふつう）, at: 弾く位置（駒から m）, tool: 弾く物（handOf）, picks: 使うピックアップの番号, tone: トーンのつまみ 0〜1, seconds }
+ * note = { string: 低い弦からの番号, fret, force: 弾く強さ 0.4〜2（1 がふつう）, at: 弾く位置（駒から m）, tool: 弾く物（handOf）, picks: 使うピックアップの番号, tone・volume: つまみ 0〜1, seconds }
  */
-export function pluck(sound, { string, fret = 0, force = 1, at, tool, picks, tone = 1, seconds = 5 }, rate = 44100) {
+export const pluck = (sound, note, rate) => sing(sound, note, rate).wave;
+/** 波形と、回路の所ごとの電流（アコースティックは null） */
+export function sing(sound, { string, fret = 0, force = 1, at, tool, picks, tone = 1, volume = 1, seconds = 5 }, rate = 44100) {
   const size = Math.ceil(seconds * rate);
   const out = new Float32Array(size);
   const move = swing(sound, { string, fret, force, at, tool }, rate), s = move.string;
-  let wave;
+  let wave, flow = null;
   if (sound.acoustic) {
     const [push] = ring(move, [(q) => s.tension * q.k], size, rate); // 駒が受ける力
     wave = new Float64Array(size);
@@ -402,8 +457,8 @@ export function pluck(sound, { string, fret = 0, force = 1, at, tool, picks, ton
     }
   } else {
     const used = (picks || sound.choices[sound.start]).map((i) => sound.pickups[i]).filter(Boolean);
-    if (!used.length) return out;
-    const kinds = used.map((u) => PICKUPS[u.kind]);
+    if (!used.length) return { wave: out, flow };
+    const kinds = used.map((u) => rewind(u.kind, sound.wind));
     const coils = used.flatMap((u, i) => kinds[i].coils.map((dx) => ({ x: (spotOf(u, s.x) + dx) / 1000, k: kinds[i], share: 1 / kinds[i].coils.length })));
     const rows = ring(move, coils.map(({ x, k }) => (q) => { const half = q.k * k.wide / 2000; return Math.sin(q.k * x) * Math.sin(half) / half; }), size, rate);
     wave = new Float64Array(size);
@@ -414,25 +469,25 @@ export function pluck(sound, { string, fret = 0, force = 1, at, tool, picks, ton
       let before = flux(gap);
       for (let i = 0; i < size; i++) { const now = flux(Math.max(0.0003, gap + row[i])); wave[i] += (now - before) * gain; before = now; }
     });
-    const n = kinds.length, mean = (key) => kinds.reduce((sum, k) => sum + k[key], 0) / n;
-    const load = sound.active ? 1e6 : 1 / (1 / sound.pot + 1 / AMP); // つまみの抵抗と並ぶ
-    wave = circuit(wave, rate, { h: mean('h') / n, r: mean('r') * 1000 / n, c: mean('c') * 1e-12 * n + (sound.active ? 60e-12 : CABLE), load, tone: Math.max(300, sound.pot * tone * tone), cap: sound.bass ? 47e-9 : 22e-9 });
+    const net = netOf(sound, kinds, { tone, volume }), solved = circuit(wave, rate, net);
+    wave = net.after === 1 ? solved.out : solved.out.map((x) => x * net.after);
+    flow = solved.flow;
   }
   const gain = LEVELS[sound.acoustic ? 'ac' : sound.pre];
   const fade = Math.min(size, Math.floor(rate * 0.25)); // 終わりで切れる音を防ぐ
   for (let i = 0; i < size; i++) out[i] = wave[i] * gain * Math.min(1, (size - i) / fade);
-  return out;
+  return { wave: out, flow };
 }
 
 /** spec（instrument_sound.js の soundOf）に、木の揺れを解いたものを足す */
 export const prepare = (spec) => ({ ...spec, wood: buildBody(spec.frame) });
 
-/* ----- Worker として動くとき。{ spec } で楽器を替え、{ id, note, rate } で1音を頼む。{ id, wave } を返す ----- */
+/* ----- Worker として動くとき。{ spec } で楽器を替え、{ id, note, rate } で1音を頼む。{ id, wave, flow } を返す ----- */
 if (typeof WorkerGlobalScope !== 'undefined') {
   let sound = null;
   self.onmessage = ({ data }) => {
     if (data.spec) { sound = prepare(data.spec); return; }
-    const wave = pluck(sound, data.note, data.rate);
-    self.postMessage({ id: data.id, wave }, [wave.buffer]);
+    const { wave, flow } = sing(sound, data.note, data.rate);
+    self.postMessage({ id: data.id, wave, flow }, [wave.buffer, ...(flow ? [flow.buffer] : [])]);
   };
 }

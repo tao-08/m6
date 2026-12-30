@@ -316,9 +316,19 @@ export function bareShaft(b, { x, y, z, detail, turn = 0, solid = false }) {
  *   surf(x, y) = 表の面の高さ、back = 裏の面の高さ、bridge = 駒の頂点の高さ、wood = 掘った面の木の色
  *   pickups = [{ x, y, w, h, r, turn }]、controls = [{ x, y, z, kind, dir }]（z = 取り付ける面）、covers = 表をおおう板の輪郭、lids = 裏のふたの輪郭
  *   ears = ピックアップの、ネジの入る出っ張り [{ x, y, r }]、mount = ブリッジを留める所 { kind, top 板のネックの側の縁, posts [[x, y]…] }
+ *   flow = 電流の通り道の形も返す（instrument_xray.js が光らせる）
  *   pocket = ネックの差し込み口 { half, foot, end, level, bolted, brink 胴の端の高さ(x) }、jack = { at, way }、hollow = 中が空洞の形
  */
-export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pickups, ears, mount: seat, controls, covers, lids, pocket, jack, hollow, humbucker, detail, bolts = [] }) {
+export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pickups, ears, mount: seat, controls, covers, lids, pocket, jack, hollow, humbucker, detail, bolts = [], flow = false }) {
+  const roads = {}; // 電流の通り道。名前は、instrument_voice.js の FLOWS の名前と番号
+  /** back = 戻りの線。電流は反対へ流れる */
+  const road = (role, points, { back = false, pickup = null, r = 1.5, closed = false } = {}) => {
+    if (!flow) return;
+    const curve = new THREE.CatmullRomCurve3(points.map((p) => V(...p)), closed, 'centripetal');
+    const g = new THREE.TubeGeometry(curve, points.length * 8, r * MM, 7, closed);
+    g.userData = { role, back, pickup, long: curve.getLength() };
+    roads[`${role}:${Object.keys(roads).length}`] = g;
+  };
   const holes = [];
   const covered = (x, y) => covers.some((ring) => underLine(ring, x, y));
   /** 板の下に収まる部分。板の無い所（ピックガードなし）はそのまま */
@@ -502,6 +512,12 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
   const low = (v, d = 14) => mount(v) - d * MM;
   if (hub) {
     const centre = main ? centreOf(main) : centreOf(pots.length ? pots.map((v) => [v.x, v.y]) : [[hub.x, hub.y]]);
+    let count = -1;
+    const numbers = order.map((m, i) => { // 何番目のピックアップか。左右に分かれたコイル（プレシジョンベース）は1つに数える
+      const before = order[i - 1];
+      return before && Math.abs(before.x - m.x) > 10 * MM && before.y - m.y < 45 * MM ? count : ++count;
+    });
+    order.forEach((m, i) => road('pickup', roundRect(m.x, m.y, m.w * 0.9, m.h * 0.8, m.r * 0.8, m.turn || 0).map(([x, y]) => [x, y, surf(m.x, m.y) + 1 * MM]), { pickup: numbers[i], closed: true })); // コイルを回る分
     order.forEach((m, i) => { // ピックアップから切り替え（無ければ最初のポット）へ
       const z = surf(m.x, m.y) - (ROUTE_DEEP - 2.6) * MM;
       const side = Math.sign(centre[0] - m.x) || 1;
@@ -510,32 +526,48 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
       const colors = humbucker ? [BRAID] : CLOTH;
       colors.forEach((hex, k) => {
         const off = (k * 3 + i * 2.4 - 2) * MM;
-        t.wire([[m.x + side * m.w * 0.1, m.y - m.h * 0.2 + off * 0.4, z], [out[0], out[1] + off, z], ...mids, ...(gate ? [[gate[0] + off, gate[1] + off, z]] : []), [(centre[0] + hub.x) / 2 + off, (centre[1] + hub.y) / 2 + off, low(hub, 18)], [hub.x - side * 6 * MM + off, hub.y + (i - 1) * 6 * MM, low(hub, 15)]], hex, humbucker ? 1.6 : 0.9);
+        const line = [[m.x + side * m.w * 0.1, m.y - m.h * 0.2 + off * 0.4, z], [out[0], out[1] + off, z], ...mids, ...(gate ? [[gate[0] + off, gate[1] + off, z]] : []), [(centre[0] + hub.x) / 2 + off, (centre[1] + hub.y) / 2 + off, low(hub, 18)], [hub.x - side * 6 * MM + off, hub.y + (i - 1) * 6 * MM, low(hub, 15)]];
+        t.wire(line, hex, humbucker ? 1.6 : 0.9);
+        road('pickup', line, { back: k > 0, pickup: numbers[i], r: humbucker ? 2.1 : 1.5 });
       });
     });
     const chain = [...(pots.includes(hub) ? [] : [hub]), ...pots];
     chain.slice(1).forEach((v, i) => {
       const a = chain[i];
       const bow = [(a.y - v.y) * 0.22, (v.x - a.x) * 0.22];
-      for (const [k, hex] of CLOTH.entries()) t.wire([[a.x + k * 5 * MM, a.y - 5 * MM, low(a, 12)], [(a.x + v.x) / 2 + bow[0] * (k ? -1 : 1), (a.y + v.y) / 2 + bow[1] * (k ? -1 : 1), Math.min(low(a, 17), low(v, 17))], [v.x - 4 * MM + k * 6 * MM, v.y + 6 * MM, low(v, 12)]], hex);
+      for (const [k, hex] of CLOTH.entries()) {
+        const line = [[a.x + k * 5 * MM, a.y - 5 * MM, low(a, 12)], [(a.x + v.x) / 2 + bow[0] * (k ? -1 : 1), (a.y + v.y) / 2 + bow[1] * (k ? -1 : 1), Math.min(low(a, 17), low(v, 17))], [v.x - 4 * MM + k * 6 * MM, v.y + 6 * MM, low(v, 12)]];
+        t.wire(line, hex);
+        road(v === pots[0] ? 'pickup' : 'tone', line, { back: k > 0 });
+      }
     });
     for (let i = 0; i + 1 < pots.length && i < 3; i += pots.length > 3 ? 2 : 1) { // 隣り合うポットのあいだのコンデンサー
       const [a, v] = [pots[i], pots[i + 1]];
       const [dx, dy] = [v.x - a.x, v.y - a.y];
       const l = Math.hypot(dx, dy) || 1;
       const past = [-dy / l * 9 * MM, dx / l * 9 * MM];
-      t.capacitor([a.x + dx * 0.2 + past[0], a.y + dy * 0.2 + past[1], low(a, 15.5)], [a.x + dx * 0.8 + past[0], a.y + dy * 0.8 + past[1], low(v, 15.5)], humbucker);
+      const ends = [[a.x + dx * 0.2 + past[0], a.y + dy * 0.2 + past[1], low(a, 15.5)], [a.x + dx * 0.8 + past[0], a.y + dy * 0.8 + past[1], low(v, 15.5)]];
+      t.capacitor(...ends, humbucker);
+      road('tone', ends, { r: humbucker ? 5 : 4.3 });
       if (pots.length <= 3) break;
     }
     if (jack) {
       const last = pots.at(-1) || hub;
       const root = jack.at.clone().addScaledVector(jack.way, -24 * MM);
-      for (const [k, hex] of CLOTH.entries()) t.wire([[last.x + (k * 6 - 3) * MM, last.y - 6 * MM, low(last, 12)], [(last.x * 2 + root.x) / 3 + k * 4 * MM, (last.y * 2 + root.y) / 3, low(last, 20)], [root.x + (k * 7 - 3.5) * MM, root.y, root.z]], hex);
+      for (const [k, hex] of CLOTH.entries()) {
+        const line = [[last.x + (k * 6 - 3) * MM, last.y - 6 * MM, low(last, 12)], [(last.x * 2 + root.x) / 3 + k * 4 * MM, (last.y * 2 + root.y) / 3, low(last, 20)], [root.x + (k * 7 - 3.5) * MM, root.y, root.z]];
+        t.wire(line, hex);
+        road('toCable', line, { back: k > 0 });
+      }
     }
   }
   b.part(before);
   const made = carve(holes, wood);
   if (holes.frame) made.hollow.frame = holes.frame;
+  if (flow) {
+    for (const g of Object.values(roads)) g.userData.buried = Boolean(hollow) || rear.some((v) => v.kind === 'pot'); // 電装が木の中にあり、ピックガードを透かすだけでは見えない
+    made.flow = roads;
+  }
   if (bolts.length) {
     const seen = builder();
     for (const [x, y] of bolts) seen.add(new THREE.CircleGeometry(2.37 * MM, 16).translate(x, y, pocket.level + 0.0002), '#2a1d10');

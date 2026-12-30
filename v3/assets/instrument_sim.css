@@ -183,7 +183,7 @@
 .isim-hint--edit::after { left: 74px; }
 
 /* サウンド */
-.isim-stage__tools .icon-btn[hidden] { display: none; }
+.isim-stage__tools .icon-btn[hidden], .isim-stage__looks .icon-btn[hidden] { display: none; }
 .isim-tone, .isim-play { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .isim-board { display: grid; grid-template-columns: 1.1fr repeat(12, 1fr); touch-action: none; user-select: none; -webkit-user-select: none; border-radius: var(--r-sm); overflow: hidden; }
 .isim-board__cell { min-width: 0; height: 34px; padding: 0; border: 0; border-right: 2px solid #b9bcc4; border-radius: 0; cursor: pointer; background: linear-gradient(#d8d9dd, #8d9098) center / 100% var(--gauge) no-repeat #4a3026; }
@@ -194,12 +194,17 @@
 .isim-board__cell.is-hit { animation: isim-hit var(--t-slow) var(--ease-out); }
 @keyframes isim-hit { from { background-color: var(--accent); } }
 .isim-board__mark { height: 14px; color: var(--muted); font-size: var(--fs-2xs); line-height: 14px; text-align: center; }
+.isim-circuit { display: block; width: 100%; max-width: 440px; margin-inline: auto; }
+.isim-circuit text { fill: #f2f4ee; font-family: inherit; }
+.isim-circuit .isim-circuit__value { fill: #b9d3c4; }
+.isim-circuit__flow { fill: none; stroke: #ffe27a; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 3 11; filter: drop-shadow(0 0 3px #ffb52e); }
 .isim-chords { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .isim-picks { position: static; margin: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; box-shadow: none; }
 .isim-picks .tab { min-height: 44px; align-items: center; padding-inline: 12px; font-size: var(--fs-xs); }
 .isim-dials [hidden] { display: none; }
 .isim-dials { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
 .isim-names { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.isim-variant:disabled { opacity: .4; cursor: default; }
 .isim .isim-variant.is-standard[aria-pressed="true"] { background: var(--accent); }
 
 /* ステッカー */
