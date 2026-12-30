@@ -1347,6 +1347,7 @@ function stringed(p, bass, detail = 1) {
         }
       }
     } else taper(base, top, 0, 0.022, front - 0.019, neckWood, neckFinish);
+    b.part('board');
     if (p.real) { // 上の縁と胴の側の角は、実物の写真に合わせて丸める
       const fine = detail > 2 ? 4 : 1;
       const bolt = heelHalf && !boardEdge; // ボルトオンの指板は、胴の側の端が少し丸く張り出す。下のネックの木も同じ形にする
@@ -1363,8 +1364,9 @@ function stringed(p, bass, detail = 1) {
     for (let i = 1; i <= real.frets; i++) { const y = top - span * fretAt(i); if (p.real) b.add(fretWire(wide(y) - 0.0014, detail).translate(0, y, front + 0.015), '#c3c8d2'); else b.add(box(wide(y) - 0.001, 0.003, 0.003, V(0, y, front + 0.016)), '#c3c8d2'); }
     b.part('inlay');
     if (inlay) fretMarks(b, { ...body.curves, frets: real.frets }, inlay, { top, length: reach, front, width: wide(top - span / 2), dot: span * 0.005, half: (y) => wide(y) / 2 - (boardEdge ? BOARD_BIND : 0.0005) });
-    b.part('neck');
+    b.part('board');
     if (p.real && detail > 2) sideDots(b, { top, span, frets: real.frets, wide: (y) => wide(y) + past * 2, z: front + 0.015 - boardDeep * (SEAM_DOTS[pre].includes(p[`${pre}Shape`]) ? 1 : 0.5), under: boardEdge || board, radius: (bass ? 1.25 : 1) * MM });
+    b.part('neck');
   } else {
     const over = shortNeck ? base - SG_NECK_END : c?.boardEnd ?? 0.04; // 指板がネックの付け根より下へ出る長さ
     const start = shortNeck ? base - over : base; // ネックの木の下の端
@@ -1486,7 +1488,7 @@ function stringed(p, bass, detail = 1) {
     b.weld(neckFrom, top - HEAD_BLEND);
   }
   if (nutPick?.lock && strung && own) { // ヘッドを上げた後に、弦の高さへ置く
-    b.part('neck');
+    b.part('nut');
     lockNut(b, { top, front, width, lows: strung.nutGaps.map((gap) => FRET_TOP + gap), xs, gauges: strung.gauges, mm: width / own.nut[2], metal });
   }
   const headAngle = (HEAD_ANGLES[pre][p[`${pre}Shape`]] || 0) * PI / 180;

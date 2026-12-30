@@ -9,7 +9,7 @@
 import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
-import { NECK_KIND, NECK_KINDS, BOARD_KINDS, woodCuts } from './guitar_rules.js';
+import { NECK_KIND, NECK_KINDS, BOARD_KINDS, GLITTER, woodCuts } from './guitar_rules.js';
 import { FITS, fitOf, withFit, hasPegButton } from './guitar_choice.js';
 import { screwColorOf, withScrewColor } from './guitar_screws.js';
 import { buildInstrument } from './instrument_build.js';
@@ -252,6 +252,7 @@ function lookAt(view, k) {
 function render() {
   if (!renderer) return;
   placeCamera();
+  stageEl.classList.toggle('is-bench', Boolean(currentObj?.children.find((o) => o.name === 'making')?.userData.bench));
   renderer.render(mainScene, camera);
   resetBtn.hidden = !moved();
 }
@@ -1281,9 +1282,9 @@ function bodyGroups(pre) {
   return {
     color: [color, ...(pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : [])], // PRS は裏の色も
     grain: [grain, ...(parts[`${pre}Grain`] ? [depthGroup(pre)] : [])],
-    finish: [
-      optionGroup('ボディの塗装', `${pre}BodyFinish`, BODY_FINISH_NAMES, ['body', 0.3, 0, 0.5]),
-      optionGroup('加工', `${pre}Age`, AGE_NAMES, ['body', 0.48], AGE_ORDER),
+    finish: [optionGroup('ボディの塗装', `${pre}BodyFinish`, BODY_FINISH_NAMES, ['body', 0.3, 0, 0.5])],
+    age: [optionGroup('加工', `${pre}Age`, AGE_NAMES, ['body', 0.48], AGE_ORDER)],
+    bind: [
       binding,
       ...(bindColor ? [bindTypeGroup(pre, bindColor)] : []),
     ],
@@ -1327,6 +1328,7 @@ function neckGroups(pre, necksOf = () => true, pick = undefined) {
   return { board: [
     swatchGroup('指板', `${pre}Neck`, NECK_SWATCHES, NECK_NAMES, NECK_ORDER),
     woodDepthGroup('指板の木目', `${pre}BoardGrain`, BOARD_KINDS[parts[`${pre}Neck`]] ?? NECK_KIND, new THREE.Color(FaceParts.BOARD_COLORS[parts[`${pre}Neck`]]), cuts.board),
+  ], inlay: [
     optionGroup('インレイ', `${pre}Inlay`, INLAY_NAMES, ['neck', 0.075]),
     ...(parts[`${pre}Inlay`] ? [swatchGroup('インレイの色', `${pre}InlayColor`, INLAY_SWATCHES, INLAY_COLOR_NAMES)] : []),
   ], neck: [
@@ -1524,14 +1526,19 @@ const stepGroups = {
     return group;
   },
   grain: () => bodyGroups(instrument).grain,
+  bind: () => bodyGroups(instrument).bind,
+  /** 磨いたあとの加工。ラメは塗るときに混ぜるので、glitter で別に選ぶ */
+  age: () => [optionGroup('加工', `${instrument}Age`, AGE_NAMES, ['body', 0.48], AGE_ORDER.filter((i) => i !== GLITTER))],
+  glitter: () => optionGroup('ラメ', `${instrument}Age`, AGE_NAMES, ['body', 0.48], [0, GLITTER]),
   board: () => neckGroups(instrument).board,
+  inlay: () => neckGroups(instrument).inlay,
   neckWood: (necksOf, pick) => neckGroups(instrument, necksOf, pick).neck,
   neckFinish: () => neckGroups(instrument).finish,
   screws: (part) => screwGroups(instrument, part),
   /** 塗装。bare = 胴の木材、paint(色)・strip() = 塗る・塗装なしに戻す、necks = 一緒に塗るネックの色（別々に塗る形は null） */
   paint({ painted, bare, paint, strip, necks }) {
     const pre = instrument;
-    const { grain, finish } = bodyGroups(pre);
+    const { finish } = bodyGroups(pre);
     const key = `${pre}Color`;
     const color = swatchGroup('色', key, instrumentColorSwatches(colorList(key), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(key).length), (v) => (painted ? v : null), undefined, paint);
     const none = el('button', { type: 'button', class: 'isim-swatch', 'aria-label': '色: 塗装なし', title: '塗装なし', 'aria-pressed': String(!painted), on: { click: strip } },
@@ -1539,14 +1546,15 @@ const stepGroups = {
     color.querySelector('.isim-swatches').prepend(none);
     color.firstChild.replaceWith(el('div', { class: 'isim-group__head' }, color.firstChild.cloneNode(true), partToggle(`${pre}Metallic`, 'メタリック')));
     const neck = necks && neckGroups(pre, necks);
-    return [color, ...(pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : []), ...(painted && INSTRUMENT_BURST_SWATCHES[parts[key]] ? grain : []), ...finish, ...(neck ? [neck.neck[0], ...neck.finish] : [])];
+    return [color, ...(pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : []), stepGroups.glitter(), ...finish, ...(neck ? [neck.neck[0], ...neck.finish] : [])];
   },
   pegs: () => offGroups(['Peg'], pegGroups(instrument)),
   metal: () => metalGroup(instrument),
   pickups: () => pickupGroups(),
   hasGuard: () => guardsNow(instrument).order.length > 0,
   guards: () => guardGroups(instrument),
-  joints: () => [...nutGroups(instrument), ...plateGroups(instrument)],
+  nut: () => nutGroups(instrument),
+  plate: () => plateGroups(instrument),
   bridge: () => offGroups(['Bridge'], [...bassBridgeGroups(instrument), ...(instrument === 'gt' && parts.gtShape !== FaceParts.ACOUSTIC ? tailGroups((build) => build()).reverse() : [])]),
   knobs: () => [...knobGroups(instrument), ...tipGroups(instrument)],
   finish: () => [...offGroups(['Pin'], pinGroups(instrument)), stickerGroup()],

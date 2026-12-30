@@ -21,10 +21,12 @@ function toolsOf(obj) {
     const rest = making?.children.find((o) => !o.userData.own && o.renderOrder === ORDER.parts && !o.userData.piece);
     if (!rest) return [];
     split.set(name, []);
+    const seen = making.userData.show.includes(name); // まだ付けていない部品（インレイを入れるときのフレット）は、出さずに位置だけを渡す
     const list = piecesOf(source.geometry, name, true).map((geometry) => {
       const mesh = new THREE.Mesh(geometry, source.material);
       mesh.renderOrder = ORDER.parts;
       mesh.userData.piece = true;
+      mesh.visible = mesh.userData.seen = seen;
       making.add(mesh);
       return { mesh, center: boundsOf(geometry).getCenter(new THREE.Vector3()) };
     });
@@ -46,7 +48,7 @@ function toolsOf(obj) {
     pieces,
     /** 動きの終わり。動かした部品を付いた所へ戻す */
     settle() {
-      for (const { mesh } of [...split.values()].flat()) { mesh.position.set(0, 0, 0); mesh.rotation.set(0, 0, 0); mesh.scale.setScalar(1); mesh.visible = true; }
+      for (const { mesh } of [...split.values()].flat()) { mesh.position.set(0, 0, 0); mesh.rotation.set(0, 0, 0); mesh.scale.setScalar(1); mesh.visible = mesh.userData.seen; }
     },
     /** あとの動きが付ける部品を、まだ見せない */
     hide: (names) => { for (const name of names) for (const { mesh } of pieces(name)) mesh.visible = false; },
@@ -91,7 +93,7 @@ export function createMover({ canvas, render, look }) {
   }
 
   /**
-   * 部品を順に付ける。phases = [{ names 動かす部品, view 見る所, together まとめて1つに動かす, ほかは stage() に渡すもの }]、last = 終わりの姿 { show, cavity }、after = 付け終わったあと、skipped = 動きを飛ばしたときの姿
+   * 部品を順に付ける。phases = [{ names 動かす部品, view 見る所, together まとめて1つに動かす（by = 飛んでくる向き）, ほかは stage() に渡すもの }]、last = 終わりの姿 { show, cavity }、after = 付け終わったあと、skipped = 動きを飛ばしたときの姿
    */
   function attach(obj, phases, last, after = null, skipped = last) {
     skip();
@@ -111,7 +113,7 @@ export function createMover({ canvas, render, look }) {
           const k = Math.max(0, Math.min(1, (t - turn * 0.6 - gap * n) / MOVE));
           const size = phase.together ? 1 : Math.min(1, 0.2 + k * 2.4);
           const far = 1 - ease(k);
-          const [x, y, z] = phase.together ? [0, 0, 0.24] : from(name, behind || phase.bench);
+          const [x, y, z] = phase.together ? phase.by || [0, 0, 0.24] : from(name, behind || phase.bench);
           mesh.visible = k > 0;
           mesh.scale.setScalar(size);
           mesh.position.set(x * far + center.x * (1 - size), y * far + center.y * (1 - size), z * far + center.z * (1 - size));

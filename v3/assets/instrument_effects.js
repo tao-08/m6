@@ -32,6 +32,7 @@
  *    lift(name, [x, y, z])  その部品だけを動かす（fret や inlay を浮かせて、順に下ろすとき）。1つずつ動かすなら pieces(name)
  *    pieces(name)    部品を縦に離れているものごとに分けた [{ mesh, center }]。mesh.position・rotation・scale・visible を変えてよい。終わると元へ戻る
  *    pre・from・to   'gt' か 'ba'、変える前と後の部品の番号（FaceParts の項目）
+ *    home            動きの終わりに戻る見る所
  *    painted         動きが始まる前に、胴を塗ってあったか
  *    color           塗る色 rgb(…)（色を変えたときだけ）
  *    audio()         音を出してよければ AudioContext、だめなら null
@@ -58,7 +59,7 @@ const GLOSS = 1; // BodyFinish
 const QUICK = 3; // 「なし」を選んだときの早送り
 
 /** 工程に入って、部品が付いたあと */
-const ENTER = { paint: [sand], neck: [inlay, fret], wiring: [solder], done: [tune] };
+const ENTER = { grain: [sand], inlay: [inlay], fret: [fret], wiring: [solder], done: [tune] };
 /** 工程を終えて次へ進む前 */
 const LEAVE = { paint: [buff] };
 
@@ -152,7 +153,7 @@ export function begin({ effect, quick = false, plain = false }, { sim, tools, ch
   const point = new THREE.Vector3();
   const fx = {
     MM, THREE, before, props, over: pen, w: canvas.width, h: canvas.height,
-    pre: sim.kind(), from, to, painted, color: plain ? null : color, spots: source.userData.spots,
+    pre: sim.kind(), from, to, painted, home, color: plain ? null : color, spots: source.userData.spots,
     changed: () => { if (!diff) { sim.render(); diff = changed(before, canvas); } return diff; },
     cover(erase) {
       pen.globalAlpha = 1;
