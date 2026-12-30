@@ -870,6 +870,7 @@ function shapeSection(key) {
 }
 
 function renderPanel() {
+  saveState(); // 編集のたびにここを通る
   markFavorite();
   thumbSeen.disconnect(); // 作り直す前の欄の順番待ちは捨てる
   thumbWaiting.clear();
@@ -1147,6 +1148,27 @@ root.addEventListener('click', (e) => {
 
 new ResizeObserver(resize).observe(stageEl);
 
+/* ----- 編集中の楽器 ----- */
+// ページを離れても続きから始められるように、この端末に覚えておく（ステッカーは instrument_stickers.js が保存する）
+const STATE_KEY = 'isim-state';
+
+function saveState() {
+  try {
+    localStorage.setItem(STATE_KEY, JSON.stringify({ instrument, section, parts, lefty, touched: [...touched] }));
+  } catch { /* 覚えられない環境では毎回ノーマル仕様 */ }
+}
+
+function restoreState() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(STATE_KEY)); } catch { /* 読めなければ初めの楽器のまま */ }
+  if (!saved?.parts) return;
+  parts = FaceParts.normalize(saved.parts);
+  if (INSTRUMENTS.some(([id]) => id === saved.instrument)) instrument = saved.instrument;
+  if (SECTIONS.some(([id]) => id === saved.section)) section = saved.section;
+  for (const kind of Object.keys(lefty)) lefty[kind] = Boolean(saved.lefty?.[kind]);
+  if (Array.isArray(saved.touched)) for (const key of saved.touched) touched.add(key);
+}
+
 /** ギャラリーの「コピーして編集」で渡された楽器を開く */
 function openCopy() {
   let copy = null;
@@ -1160,6 +1182,7 @@ function openCopy() {
   render();
 }
 
+restoreState();
 if (initThree()) {
   renderTabs();
   rebuildMesh();
@@ -1170,6 +1193,7 @@ if (initThree()) {
   openCopy();
   showStartHints();
 } else {
+  if (section === 'sticker') section = 'shape'; // 3D が出ないとステッカーは使えない
   renderTabs();
   renderPanel();
   renderFavorites();
