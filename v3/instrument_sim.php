@@ -10,7 +10,8 @@
  */
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
-require_login();
+$workshop ??= false; // true = 楽器工房。今は管理者だけが使える
+$workshop ? require_admin() : require_login();
 require_once __DIR__ . '/lib/instrument_favorite.php';
 require_once __DIR__ . '/lib/instrument_modules.php';
 require_once __DIR__ . '/lib/instrument_sticker.php';
@@ -21,7 +22,6 @@ $canExhibit = instrument_exhibit_ready(db());
 
 $stickers = instrument_sticker_list(db(), (int)current_user()['user_id'], is_admin()); // null = 表がまだ無いので、画像を追加させない
 
-$workshop ??= false; // true = 楽器工房
 $title = $workshop ? '楽器工房' : '楽器シミュレーター';
 render_header($title, 'tools');
 ?>
@@ -35,7 +35,7 @@ render_header($title, 'tools');
     <a class="btn btn--sm" href="instrument_gallery"><?= icon('account_balance') ?> ギャラリー</a>
     <?php if ($workshop): ?>
     <a class="btn btn--sm" href="instrument_sim"><?= icon('music_note') ?> 楽器シミュレーター</a>
-    <?php else: ?>
+    <?php elseif (is_admin()): ?>
     <a class="btn btn--sm" href="instrument_workshop"><?= icon('handyman') ?> 楽器工房</a>
     <?php endif; ?>
     <?php require __DIR__ . '/partials/instrument_request.php'; ?>
