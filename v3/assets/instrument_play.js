@@ -5,7 +5,7 @@
  *  鳴らす道具（AudioContext）は、最初に押したときに作る。計算した音は、楽器か設定が変わるまで使い回す。
  * ===================================================================== */
 import { soundOf } from './instrument_sound.js';
-import { AMPS } from './instrument_amp.js';
+import { AMPS, backOf } from './instrument_amp.js';
 import { netOf, rewind } from './instrument_voice.js';
 import { createBoard } from './instrument_circuit.js';
 
@@ -274,11 +274,13 @@ export function createPlayer({ voice, amps, onFlow }) {
   /** アンプの選択とつまみ。つまみは回している間も音が変わる */
   function ampPanel() {
     const pre = sound.pre, list = Object.entries(AMPS).filter(([, a]) => a.bass === sound.bass);
-    const dials = el('div', { class: 'isim-dials' });
+    const dials = el('div', { class: 'isim-dials' }), box = el('div');
     const fill = () => {
       const kind = chosen[pre];
-      dials.hidden = !kind;
+      dials.hidden = box.hidden = !kind;
       if (!kind) return;
+      const back = turned[kind]?.back ?? backOf(kind);
+      box.replaceChildren(switcher('', 'スピーカーの箱', [['open', '背面開放'], ['closed', '密閉']].map(([id, text]) => [text, id === back, () => { turned[kind] = { ...turned[kind], back: id }; route(); }]), () => {}));
       const now = knobsOf(kind);
       dials.replaceChildren(...Object.entries(KNOBS).filter(([id]) => !(id === 'mid' && AMPS[kind].noMid)).map(([id, text]) => {
         const range = el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: now[id] });
@@ -289,7 +291,8 @@ export function createPlayer({ voice, amps, onFlow }) {
     fill();
     return el('div', { class: 'isim-amp' },
       switcher('isim-amps', 'アンプ', [['', 'なし'], ...list.map(([id, a]) => [id, a.name])].map(([id, text]) => [text, id === chosen[pre], () => { chosen[pre] = id; route(); fill(); }]), () => {}),
-      dials);
+      dials,
+      box);
   }
   /** 「サウンド」のタブの、弾く欄 */
   function groups() { view = el('div', { class: 'isim-tone' }, ...build()); warm(); return [view]; }

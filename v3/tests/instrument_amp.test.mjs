@@ -1,7 +1,7 @@
 /* 楽器の音のアンプ（回路の計算）。node v3/tests/instrument_amp.test.mjs */
 import assert from 'node:assert';
 
-const { AMPS, TUBES, Circuit, triode, pentode, toneStack, createAmp, createProcessor } = await import('../assets/instrument_amp.js');
+const { AMPS, TUBES, Circuit, triode, pentode, toneStack, boxed, createAmp, createProcessor } = await import('../assets/instrument_amp.js');
 
 const RATE = 48000;
 const near = (a, b, rate, text) => assert.ok(Math.abs(a / b - 1) < rate, `${text}: ${a} と ${b}`);
@@ -75,3 +75,13 @@ const before = tube.power.supply;
 for (let i = 0; i < RATE / 2; i++) tube.run(0.5 * Math.sin(2 * Math.PI * 110 * i / (RATE * 2)));
 assert.ok(tube.power.supply < before - 5, `電源が下がらない: ${before} → ${tube.power.supply}`);
 console.log('  ok   アンプ: 大きい音で電源の電圧が下がる');
+
+/* 箱: 密閉は空気のばねで共振が上がる。背面開放は裏の音が回り込むので、低い音の出方が変わる */
+near(boxed({ fs: 75, q: 4, vas: 45, vb: 45 }, 'closed').fs, 75 * Math.SQRT2, 0.001, '密閉の共振');
+assert.equal(boxed({ fs: 75, q: 4, vas: 45, vb: 45 }, 'open').fs, 75);
+for (const kind of Object.keys(AMPS)) {
+  const at = (back, f) => level(play(kind, { back }, 0.02, { f }), f);
+  const widest = Math.max(...[40, 80, 120, 200, 300].map((f) => Math.abs(20 * Math.log10(at('closed', f) / at('open', f)))));
+  assert.ok(widest > 2, `${kind}: 箱の違いが出ない ${widest} dB`);
+}
+console.log('  ok   アンプ: 密閉と背面開放で、低い音の出方が違う');
