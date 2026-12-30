@@ -4,7 +4,7 @@ import { V, lerp, sphere, PI, box, rod, darker, cylinder } from './face_shapes.j
 import { flatMesh, topFace, toEdge, finer, strokes, circle, blend, spans, smooth } from './guitar_geometry.js';
 import { HEAD_LOGOS } from './guitar_head_data.js';
 import { roundNeck } from './guitar_neck.js';
-import { burstMix } from './guitar_paint.js';
+import { burstMix, METALS } from './guitar_paint.js';
 import { BOARD_DEEP, GRAIN_MESH, HEAD_FACE, HEAD_THICK, HEAD_BIND, HEAD_RISE, HEAD_EASE, SHAFT_DEEP } from './guitar_rules.js';
 import { slotScrew, bridgeTools } from './guitar_screws.js';
 import { curveShape } from './guitar_shapes.js';
@@ -176,7 +176,7 @@ export function curveHead(b, c, { top, front, width, face, color, edgeColor, pai
   };
   const tuned = real && c.tuner; // 実物の形の糸巻き
   if (tuned) drawTuners(b, c.tuner, {
-    pegs: c.pegs.map(([x, y]) => at(x, y)), outline: headShape.getPoints(14).map((v) => [v.x, v.y * sy + top]), oneSide: c.oneSide, k,
+    pegs: c.pegs.map(([x, y]) => at(x, y)), outline: headShape.getPoints(14).map((v) => [v.x, v.y * sy + top]), oneSide: c.oneSide, sides: c.sides, k,
     back: thin ? front + HEAD_FACE - HEAD_THICK : front - 0.016, face: surfaceAt, string: front + 0.008, gauge: bass ? 1.9 : 0.7, metal, detail,
   });
   for (const peg of tuned ? [] : c.buttons || []) {
@@ -343,13 +343,49 @@ function neckToHead({ join, top, front, wide }) {
  * ナット（xs の位置）から各糸巻きの軸（[横, 高さ]）へ弦を張る。片側の形は近い軸から順に、
  * 左右に分かれる形は、外の弦ほどナットに近い軸へ
  */
-export function headStrings(b, posts, { top, front, xs, oneSide, heights, radii }) {
+export function headStrings(b, posts, { top, front, xs, oneSide, heights, radii, five }) {
   const near = (a, z) => a[1] - z[1];
   const left = posts.filter(([x]) => x < 0).sort(near);
   const right = posts.filter(([x]) => x >= 0).sort((a, z) => near(z, a));
-  (oneSide ? [...posts].sort(near) : [...left, ...(left.length ? right : right.reverse())]).slice(0, xs.length).forEach(([x, y], i) => {
-    b.add(rod(V(xs[i], top, front + (heights?.[i] ?? 0.024)), V(x, y, front + 0.008), radii?.[i] ?? 0.0012, 4), '#f4efe2', { finish: 'metal' });
+  const guides = five ? stringGuides(b, five, posts, { top, front, xs, heights, radii }) : [];
+  (five ? posts : oneSide ? [...posts].sort(near) : [...left, ...(left.length ? right : right.reverse())]).slice(0, xs.length).forEach(([x, y], i) => {
+    const path = [V(xs[i], top, front + (heights?.[i] ?? 0.024)), ...(guides[i] ? [guides[i]] : []), V(five ? x - five.sides[i] * five.wrap : x, y, front + 0.008)];
+    for (let n = 1; n < path.length; n++) b.add(rod(path[n - 1], path[n], radii?.[i] ?? 0.0012, 4), '#f4efe2', { finish: 'metal' });
   });
+}
+/** ストリングガイドの断面 [半径, 高さ]（mm、皿の下の面が 0）。角で線を分ける。screw = 中央のネジの [半径, 頭の高さ] */
+const GUIDES = {
+  // フェンダー: 薄い円盤の上に一段高い輪。中央は皿の形にくぼむ
+  step: { screw: [3, 2.2], post: (foot) => [[3.5, foot], [3.5, 0]],
+    disc: [[[3.5, 0], [7.9, 0]], [[7.9, 0], [8.25, 0.35], [8.25, 1.05], [7.9, 1.4]], [[7.9, 1.4], [5.9, 1.4]], [[5.9, 1.4], [5.4, 2.5]], [[5.4, 2.5], [4, 2.5]], [[4, 2.5], [2.8, 1.7]]] },
+  // ミュージックマン: 縁を大きく丸めた厚い皿と、くびれた筒
+  round: { screw: [3.3, 2], post: (foot) => [[5, foot], [5, foot + 3.8], [3.4, foot + 4.8], [3.1, -1], [4.4, 0]],
+    disc: [[[4.4, 0], [7.2, 0]], [[7.2, 0], [7.9, 0.5], [8.1, 1.2], [7.8, 1.9], [7, 2.4], [6, 2.55]], [[6, 2.55], [4, 2.55]], [[4, 2.55], [3.6, 1.6]]] },
+};
+/**
+ * 弦を上から押さえる丸い金具（ストリングガイド）。両脇の2本の弦が、皿の下を通って軸に当たらない位置で折れる
+ * five = { sides, wrap 弦を巻く軸の半径, guides 中心 [[x, y]…], k 1mm の大きさ, metal, detail }。返すのは弦ごとの折れる点
+ */
+function stringGuides(b, { sides, wrap, guides, guide, k, metal, detail }, posts, { top, front, xs, heights, radii }) {
+  const bends = [];
+  for (const [cx, cy] of guides) {
+    const pass = posts.map(([x, y], i) => { // その高さでの弦の位置
+      if (y <= cy) return null;
+      const t = (cy - top) / (y - top);
+      return { i, r: radii?.[i] ?? 0.0012, x: lerp(xs[i], x - sides[i] * wrap, t), z: lerp(front + (heights?.[i] ?? 0.024), front + 0.008, t) };
+    }).filter(Boolean);
+    const pair = [-1, 1].map((s) => pass.filter((q) => (q.x - cx) * s > 0).sort((p, q) => Math.abs(p.x - cx) - Math.abs(q.x - cx))[0]);
+    const under = Math.min(...pair.map((q) => q.z + q.r)) - 0.0006; // 皿の下の面。弦を少し押し下げる
+    pair.forEach((q, n) => { bends[q.i] = V(cx + (n ? 1 : -1) * Math.max(Math.abs(q.x - cx), 3.4 * k + q.r), cy, under - q.r); });
+    const tone = metal === METALS[0] ? '#cbc8c2' : metal; // 素のニッケル。クロームより少し黄色い
+    const turned = (lines, from) => { for (const line of lines) b.add(new THREE.LatheGeometry(line.map(([r, z]) => new THREE.Vector2(r * k, z * k)), detail > 2 ? 24 : 10).rotateX(PI / 2).translate(cx, cy, from), tone, { finish: 'metal' }); };
+    const foot = (front + 0.001 - under) / k;
+    const [screw, high] = GUIDES[guide].screw;
+    turned([...GUIDES[guide].disc, [[screw, high - 0.35], [screw * 0.6, high - 0.05], [0, high]]], under);
+    turned([GUIDES[guide].post(foot)], under);
+    if (detail > 2) for (const turn of [0.6, 0.6 + PI / 2]) b.add(box(screw * 1.15 * k, 0.75 * k, 0.0003, V()).rotateZ(turn).translate(cx, cy, under + (high + 0.05) * k), '#2c2b2d', { finish: 'metal' }); // プラスの溝
+  }
+  return bends;
 }
 /** ヘッドの代わりに、ナットの先で弦を挟む金具（HLX-500）。先に持ち手の輪が付く */
 export function headClamp(b, { top, front, width, unit, board, wood, finish, xs, metal, detail, high, gauges }) {

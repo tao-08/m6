@@ -179,10 +179,12 @@ console.log('  ok   リアルモードだけ材質を分ける');
 // 裏の削りや部品が付く形は面が増える。スマートフォンで重くならない数（5万面）に収める
 for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { gtShape: 3 }], [createBass, { baShape: 0 }], [createGuitar, { gtShape: 2 }], [createGuitar, { gtShape: 9 }],
   ...[14, 15, 16, 17, 18, 19, 20].map((gtShape) => [createGuitar, { gtShape, gtColor: 0 }]),
-  [createGuitar, { gtShape: 1, gtGuard: 4, gtGuardColor: 1 }], [createGuitar, { gtShape: 3, gtGuard: 4 }], [createBass, { baShape: 0, baGuard: 4, baGuardColor: 1 }]]) {
+  [createGuitar, { gtShape: 1, gtGuard: 4, gtGuardColor: 1 }], [createGuitar, { gtShape: 3, gtGuard: 4 }], [createBass, { baShape: 0, baGuard: 4, baGuardColor: 1 }],
+  ...[8, 9, 10, 11].map((baShape) => [createBass, { baShape }])]) {
   const geometry = create({ ...FaceParts.normalize(parts), real: true }, 3).geometry;
   const faces = geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
-  assert.ok(faces < 50000, `${JSON.stringify(parts)}: リアルの面が多すぎる（${faces}）`);
+  const most = parts.baShape > 7 ? 52000 : 50000; // 5弦は、糸巻きと弦と駒が1つずつ多い
+  assert.ok(faces < most, `${JSON.stringify(parts)}: リアルの面が多すぎる（${faces}）`);
 }
 // ドレッドノートは胴だけで5万面を超えるので、鳥のピックガードで増える分を見る
 {
@@ -238,7 +240,7 @@ for (const gtShape of [0, 1]) for (const gtGuard of [1, 2]) {
 count++;
 console.log('  ok   リアルモードだけネックを実物の長さにする');
 // ほかの形も、リアルモードは全長と胴の幅の比が実物に近い（ギター 2.3〜3.3、ベース 2.9〜3.6）
-for (const [create, key, shapes, low, high] of [[createGuitar, 'gtShape', [2, 3, 5, 6, 7, 8, 9, 10, 11], 2.3, 3.3], [createBass, 'baShape', [0, 1, 2, 6, 7], 2.9, 3.6]]) {
+for (const [create, key, shapes, low, high] of [[createGuitar, 'gtShape', [2, 3, 5, 6, 7, 8, 9, 10, 11], 2.3, 3.3], [createBass, 'baShape', [0, 1, 2, 6, 7, 8, 9, 10, 11], 2.9, 3.6]]) {
   for (const shape of shapes) {
     const g = create({ ...FaceParts.normalize({ [key]: shape }), real: true }, 2).geometry;
     g.computeBoundingBox();
@@ -249,6 +251,29 @@ for (const [create, key, shapes, low, high] of [[createGuitar, 'gtShape', [2, 3,
 }
 count++;
 console.log('  ok   写真で測っていない形も、リアルモードはネックを実物の比にする');
+// 5弦のベース: 弦・糸巻き・磁石が5弦分あり、弦は横に並んだ順に糸巻きへ行く。4弦の形は巻き込まない
+{
+  const { BASSES, FIVE_OF } = await import('../assets/guitar_shapes.js');
+  assert.deepEqual(FIVE_OF, { 8: 0, 9: 1, 10: 2, 11: 6 }, '5弦の番号');
+  for (const [five, four] of Object.entries(FIVE_OF)) {
+    const [a, b] = [BASSES[five], BASSES[four]];
+    assert.equal(a.strings, 5);
+    assert.equal(b.strings, undefined, `${four}: もとの形まで5弦になる`);
+    assert.equal(a.curves.pegs.length, 5, `${five}: 糸巻きの数`);
+    assert.equal(a.curves.sides.length, 5, `${five}: つまみの側の数`);
+    assert.equal(a.curves.body, b.curves.body, `${five}: 胴が4弦と違う`);
+    assert.ok(a.curves.nut[2] > b.curves.nut[2], `${five}: ナットが4弦より広くない`);
+    const [low, high] = [-1, 1].map((s) => a.curves.pegs.filter((_, i) => a.curves.sides[i] === s).map(([, y]) => y));
+    assert.ok(low.every((y, i) => !i || y < low[i - 1]) && high.every((y, i) => !i || y > high[i - 1]), `${five}: 弦が交差する並び`);
+    for (const [k, v] of Object.entries(FaceParts.SHAPE_DEFAULTS.ba[four])) assert.equal(FaceParts.SHAPE_DEFAULTS.ba[five][k], v, `${five}: 標準の ${k} が4弦と違う`);
+    for (const kind of [2, 3, 4, 5, 6]) for (const color of [0, 1]) {
+      const { position } = createBass({ ...FaceParts.normalize({ baShape: Number(five), baPuF: kind, baPuR: kind, baPuColor: color }), real: true }, 2).geometry.attributes;
+      assert.ok(position.array.every(Number.isFinite), `${five}: ピックアップ ${kind} の位置が数でない`);
+    }
+  }
+}
+count++;
+console.log('  ok   5弦のベースは4弦の胴に、5弦分の部品が付く');
 // f字孔: 付け外しできる形だけに描く。項目が無い（前に保存した顔）なら、もとから穴のある形だけに付く
 for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
   const shapeKey = `${pre}Shape`;
