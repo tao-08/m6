@@ -386,6 +386,7 @@ function setMode(next) {
   $('pause').hidden = next !== 'pause';
   $('result').hidden = next !== 'result';
   $('big').textContent = '';
+  if ($('menu')) $('menu').hidden = !['count', 'play', 'room'].includes(next);
 }
 function begin() {
   const seed = Date.now() | 0;
@@ -560,7 +561,26 @@ $('sound').addEventListener('click', () => { sound.setOn(!sound.isOn()); showSou
 $('begin').addEventListener('click', begin);
 $('again').addEventListener('click', begin);
 $('back').addEventListener('click', () => { game = S.createGame({ seed: 1 }); effects = []; setMode('menu'); });
-$('resume').addEventListener('click', () => { document.activeElement?.blur(); setMode(resumeTo); });
+// 対戦は止められないので、試合を流したまま一時停止の欄を重ねる
+$('menu')?.addEventListener('click', () => {
+  $('menu').blur();
+  if (!ROOM) { pause(); return; }
+  releaseInput();
+  $('pause').hidden = false;
+});
+$('resume').addEventListener('click', () => { document.activeElement?.blur(); if (ROOM) $('pause').hidden = true; else setMode(resumeTo); });
+$('quit').addEventListener('click', async () => {
+  if (!ROOM) { $('back').click(); return; }
+  $('quit').disabled = true;
+  try {
+    await post({ action: 'quit', room: ROOM });
+    ended = true;
+    net.stop();
+    location.href = 'gakkiya';
+  } catch {
+    $('quit').disabled = false;
+  }
+});
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 function frame(now) {

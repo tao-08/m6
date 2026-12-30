@@ -919,6 +919,20 @@ function dfg_act(array $s, int $seat, string $action, array $cards, int $now, bo
     return $combo === null ? '出せない組み合わせです' : dfg_play($s, $seat, $cards, $combo, $now);
 }
 
+/**
+ * 途中終了した席を CPU に引き継ぐ。抜けた人には記録も報酬も付かない。
+ * 交換を選んでいなければ CPU が代わりに選ぶ
+ */
+function dfg_quit(array $s, int $seat, int $now): array
+{
+    $s['seats'][$seat] = null;
+    if ($s['phase'] === 'swap' && array_key_exists($seat, $s['swap']) && $s['swap'][$seat] === null) {
+        $s['swap'][$seat] = dfg_auto_swap($s, $seat);
+        return dfg_swap_apply($s, $now);
+    }
+    return $s;
+}
+
 /** その席の番の制限時間 */
 function dfg_limit(array $s, int $seat, array $away): int
 {

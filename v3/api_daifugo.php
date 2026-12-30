@@ -3,8 +3,8 @@
  * =====================================================================
  *  api_daifugo.php — 大富豪の部屋と対戦の API（JSON を返す）
  * =====================================================================
- *  リクエスト（POST, JSON）: {"action": "list" | "create" | "join" | "leave" | "start" | "state" | "swap" | "play" | "give" | "bomb" | "pass" | "again", …}
- *    create {games, rules, solo} → {room}（solo は待機せず CPU 3人と開始し、募集の通知も出さない） / leave {room} → {ok} / list → {rooms} / ほかは state と同じ返事
+ *  リクエスト（POST, JSON）: {"action": "list" | "create" | "join" | "leave" | "start" | "state" | "swap" | "play" | "give" | "bomb" | "pass" | "again" | "quit", …}
+ *    create {games, rules, solo} → {room}（solo は待機せず CPU 3人と開始し、募集の通知も出さない） / leave {room} → {ok}（待機中） / quit {room} → {ok}（対戦中。席は CPU が引き継ぐ） / list → {rooms} / ほかは state と同じ返事
  *    state {room, v, hidden}: v が今の version と同じなら {v, left, away} だけ（wait の部屋はいつもすべて返す）
  *  エラー: {"error": "..."}（400 / 401 / 403 / 404 / 405 / 409 / 500）
  *  判定はすべてサーバーでする（lib/daifugo.php）。他人の手札は返さない。
@@ -125,7 +125,7 @@ try {
         exit;
     }
 
-    if (!in_array($action, ['join', 'leave', 'start', 'state', 'swap', 'play', 'give', 'bomb', 'pass', 'again'], true)) {
+    if (!in_array($action, ['join', 'leave', 'start', 'state', 'swap', 'play', 'give', 'bomb', 'pass', 'again', 'quit'], true)) {
         dfg_fail(400, '送信内容が正しくありません');
     }
 
@@ -187,6 +187,22 @@ try {
             dfg_fail(400, '対戦中は退出できません');
         }
         dfg_remove($pdo, $roomId, $room, $userId);
+        $pdo->commit();
+        api_ok(['ok' => true]);
+    }
+
+    if ($action === 'quit') {
+        $seat = in_array($s['phase'], ['wait', 'end'], true) ? false : array_search($userId, $s['seats'], true);
+        if ($seat === false) {
+            dfg_fail(400, '今は終了できません');
+        }
+        $next = dfg_quit($s, $seat, $now);
+        if (array_filter($next['seats'], static fn($u) => $u !== null)) {
+            $pdo->prepare('DELETE FROM daifugo_player WHERE room_id = ? AND user_id = ?')->execute([$roomId, $userId]);
+            dfg_save($pdo, $roomId, $room, $next);
+        } else {
+            $pdo->prepare('DELETE FROM daifugo_room WHERE room_id = ?')->execute([$roomId]); // 残りが CPU だけなら部屋を閉じる
+        }
         $pdo->commit();
         api_ok(['ok' => true]);
     }
