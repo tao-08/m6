@@ -4,10 +4,12 @@
  *  値は instrument_amp.js が解いた電流そのもの（amp.probe の並び。1枚は span 秒）。それを 1/100 の速さで再生する。
  *  真空管: まん中のカソードから、両側の板へ電子が飛ぶ。電流が多いほど明るく、速い。下の枠は電流の波形で、
  *  底に付いて平らな所は電流が止まった所、上で平らな所は流れきった所（どちらも歪み）。
+ *  JCM800 は実物の配置で、ほかは見やすく並べた図。
  *  外形は JJ のデータシートの寸法と写真（EL34 だけ Philips）に合わせた。小さい真空管は見やすいように、出力管より大きい縮尺で描く。
  *  1本に2つ入った真空管の組み合わせは回路図の番号どおり。使わない半分（別のチャンネルの分と、SVT の計算で省いた V1 のフォロワ）は光らせない
  * ===================================================================== */
 import { POINTS } from './instrument_amp.js';
+import { SIZE_2203, draw2203 } from './instrument_amp_2203.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const svg = (tag, attrs = {}, ...children) => {
@@ -16,7 +18,7 @@ const svg = (tag, attrs = {}, ...children) => {
   node.append(...children.filter(Boolean));
   return node;
 };
-const text = (x, y, words) => { const node = svg('text', { x, y, 'text-anchor': 'middle', 'font-size': 9.5, 'font-weight': 700 }); node.textContent = words; return node; };
+const text = (x, y, words, size = 9.5) => { const node = svg('text', { x, y, 'text-anchor': 'middle', 'font-size': size, 'font-weight': 700 }); node.textContent = words; return node; };
 
 const SLOW = 100; // 何倍ゆっくり見せるか
 const [W, H] = [340, 336];
@@ -26,7 +28,7 @@ const SIZE = { small: [22, 49, 0], EL84: [22, 71, 0], EL34: [33, 98, 14], '6L6GC
 // pre = 小さい真空管 [名前, 使っている半分の数]。最後の2つの電流が、出力管の2つの側へ行く
 const LAYOUT = {
   fender: { pre: [['12AX7', 2], ['12AT7', 2]], out: ['6L6GC', 2] },
-  marshall: { pre: [['12AX7', 2], ['12AX7', 2], ['12AX7', 2]], out: ['EL34', 2] },
+  marshall: { real: true }, // 実物の配置（instrument_amp_2203.js）
   vox: { pre: [['12AX7', 1], ['12AX7', 2], ['12AX7', 2]], out: ['EL84', 2] },
   svt: { pre: [['12AX7', 1], ['12AX7', 2], ['12AX7', 2], ['12DW7', 2], ['12BH7', 2], ['12BH7', 2]], out: ['6550', 3], bass: true },
   bassman: { pre: [['12AY7', 1], ['12AX7', 2], ['12AX7', 2]], out: ['6L6GC', 1], bass: true },
@@ -36,6 +38,8 @@ const span = (kind) => (LAYOUT[kind].bass ? 0.034 : 0.017); // 低い E の1周�
 
 export function createAmpView() {
   const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'isim-circuit isim-ampview', role: 'img', 'aria-label': 'アンプの中を流れる電流' });
+  const box = document.createElement('div'); // 横に長い絵は、スマホでは横に動かして見る
+  box.className = 'isim-ampbox'; box.append(root);
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   let kind = '', parts = [], shot = null, next = null, rest = null, tops = [], fresh = 0, frame = 0, head = 0, last = 0;
   const channels = () => shot.length / POINTS;
@@ -84,7 +88,7 @@ export function createAmpView() {
     return [svg('rect', { x, y, width: w, height: h, rx: 2.5, fill: '#0c1411', stroke: '#33413a' }), line, dot];
   }
   /** 信号の線。ch の揺れに合わせて、粒が行ったり来たりする */
-  function wire(ch, d, side, { oneway = false, tube = true } = {}) {
+  function wire(ch, d, side, { oneway = false, tube = true, color = '#b87a3d', width = 3.4 } = {}) {
     const flow = svg('path', { d, class: 'isim-circuit__flow', opacity: 0.15 });
     flow.style.stroke = HALVES[side];
     let phase = 0;
@@ -95,7 +99,7 @@ export function createAmpView() {
       flow.setAttribute('stroke-width', (1.4 + 1.8 * Math.min(1, size)).toFixed(2));
       flow.setAttribute('stroke-dashoffset', phase.toFixed(2));
     } });
-    return [svg('path', { d, fill: 'none', stroke: '#b87a3d', 'stroke-width': 3.4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }), flow];
+    return [svg('path', { d, fill: 'none', stroke: color, 'stroke-width': width, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }), flow];
   }
   /** 横から見たスピーカー。コーンは計算どおりに前後へ動く */
   function speaker(ch, x, y, r) {
@@ -181,7 +185,7 @@ export function createAmpView() {
       const v = shot[at * n + ch], level = scale(ch, v);
       move(tube ? Math.max(0, level) : Math.abs(level), tube ? Math.max(-1, Math.min(1, (v - rest[ch]) / (tops[ch] - rest[ch]))) : level, dt);
     }
-    const live = root.isConnected && !root.hasAttribute('hidden');
+    const live = root.isConnected && !box.hasAttribute('hidden');
     if (live && now - fresh > 400 && next) show(next); // 音が止まったら、最後の1枚（音が無いとき）で止める
     else if (now - fresh > 400) { frame = 0; return; }
     frame = live ? requestAnimationFrame(step) : 0;
@@ -193,16 +197,18 @@ export function createAmpView() {
   }
   function show(wave) { shot = wave; next = null; trace(); }
   return {
-    node: root, span,
+    node: box, span,
     draw(to) {
       if (to === kind) return;
       kind = to; parts = []; shot = next = null; tops = []; head = 0;
       cancelAnimationFrame(frame); frame = 0;
-      if (LAYOUT[kind].solid) solid(); else tubes(LAYOUT[kind]);
+      const { solid: chips, real } = LAYOUT[kind], [w, h] = real ? SIZE_2203 : [W, H];
+      root.setAttribute('viewBox', `0 0 ${w} ${h}`); root.classList.toggle('is-wide', !!real);
+      if (chips) solid(); else if (real) root.replaceChildren(svg('rect', { width: w, height: h, rx: 12, fill: '#1d2422' }), ...draw2203({ svg, text, wire, bottle, cell, scope, speaker, SIZE })); else tubes(LAYOUT[kind]);
     },
     /** アンプの計算から届いた波形 */
     take(data) {
-      if (data.kind !== kind || root.hasAttribute('hidden')) return;
+      if (data.kind !== kind || box.hasAttribute('hidden')) return;
       const wave = data.shot, n = wave.length / POINTS;
       rest = data.rest;
       let grew = false;
