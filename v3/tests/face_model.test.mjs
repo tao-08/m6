@@ -328,7 +328,7 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
     if (FaceParts.HIDDEN_SHAPES[shapeKey].includes(shape)) continue;
     const [off, on] = [0, 1].map((hole) => many(FaceParts.normalize({ [shapeKey]: shape, [`${pre}FHole`]: hole })));
     assert.equal(on > off, FaceParts.F_HOLES[shapeKey].includes(shape), `${shapeKey} ${shape}: f字孔の付け外しが違う`);
-    assert.equal(many(FaceParts.normalize({ [shapeKey]: shape })), pre === 'gt' && [5, 12, 16, 17, 21, 22].includes(shape) ? on : off, `${shapeKey} ${shape}: 項目が無いときのf字孔が違う`);
+    assert.equal(many(FaceParts.normalize({ [shapeKey]: shape })), pre === 'gt' && [5, 12, 16, 17, 23, 24].includes(shape) ? on : off, `${shapeKey} ${shape}: 項目が無いときのf字孔が違う`);
   }
 }
 count++;
@@ -343,7 +343,7 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
       const many = (v) => create({ ...FaceParts.normalize({ [`${pre}Shape`]: shape, [`${pre}Bind`]: 0, ...v }), real }, 1).geometry.attributes.position.count;
       const [off, on] = [0, 1].map((v) => many({ [`${pre}BindHead`]: v }));
       assert.ok(on > off, `${pre}Shape ${shape}: ヘッドのバインディングが付かない`);
-      assert.equal(many({}), pre === 'gt' && [11, 12, 13, 21].includes(shape) ? on : off, `${pre}Shape ${shape}: 項目が無いときのヘッドのバインディングが違う`);
+      assert.equal(many({}), pre === 'gt' && [11, 12, 13, 23].includes(shape) ? on : off, `${pre}Shape ${shape}: 項目が無いときのヘッドのバインディングが違う`);
     }
   }
 }
@@ -389,9 +389,9 @@ FaceParts.BRIDGES.forEach((bridges, shape) => {
   if (FaceParts.HIDDEN_SHAPES.gtShape.includes(shape) || shape === 10) return;
   const make = (gtArm, gtTail = 0, detail = 3) => createGuitar({ ...FaceParts.normalize({ gtShape: shape, gtArm, gtTail }), real: detail > 2 }, detail).geometry.attributes;
   const base = make(0);
-  for (const v of bridges.filter((n) => n >= 12 || [0, 1, 2, 3, 12, 16, 21].includes(shape))) {
+  for (const v of bridges.filter((n) => n >= 12 || [0, 1, 2, 3, 12, 16, 23].includes(shape))) {
     const { position, color } = v ? make(v) : base;
-    if ([0, 1, 2, 3, 12, 16, 21].includes(shape)) { // 作りの違う形だけで足りる
+    if ([0, 1, 2, 3, 12, 16, 23].includes(shape)) { // 作りの違う形だけで足りる
       const black = make(v, 3);
       assert.equal(position.count, black.position.count, `gtShape ${shape}: ブリッジ ${v} は色で形が変わる`);
       assert.ok(color.array.some((n, i) => n !== black.color.array[i]), `gtShape ${shape}: ブリッジ ${v} の色が変わらない`);
