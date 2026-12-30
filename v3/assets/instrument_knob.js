@@ -88,9 +88,9 @@ function printTexture() {
 }
 
 /* ----- 光をたどる ----- */
-const f = (v) => v.toFixed(5);
-const list = (type, name, rows) => `const ${type} ${name}[${rows.length}] = ${type}[${rows.length}](${rows.map((r) => `${type}(${r.map(f).join(', ')})`).join(', ')});`;
-const colour = (hex) => `vec3(${new THREE.Color(hex).toArray().map(f).join(', ')})`;
+export const glsl = (v) => v.toFixed(5);
+export const vec = (type, name, rows) => `const ${type} ${name}[${rows.length}] = ${type}[${rows.length}](${rows.map((r) => `${type}(${r.map(glsl).join(', ')})`).join(', ')});`;
+export const colour = (hex) => `vec3(${new THREE.Color(hex).toArray().map(glsl).join(', ')})`;
 /** 区間の両端の法線 [半径の向き, 上の向き]。丸くつなぐ点は両隣の平均 */
 function normals() {
   const flat = PROFILE.slice(1).map(([r1, h1], i) => {
@@ -107,6 +107,46 @@ function normals() {
   return flat.map((_, i) => [...joint(i, i), ...joint(i + 1, i)]);
 }
 
+/* ----- 角ばったノブ（instrument_cut.js）と共通のシェーダー ----- */
+export const VERTEX = `
+  centroid varying vec3 vSpot; centroid varying vec3 vRay; varying vec3 vTurn;
+  void main() {
+    vSpot = (color - vec3(0.5, 0.5, 0.0)) * ${glsl(LENS_BOX)};
+    vec4 at = modelViewMatrix * vec4(position, 1.0);
+    vRay = inverse(mat3(modelViewMatrix)) * (isOrthographic ? vec3(0.0, 0.0, -1.0) : at.xyz);
+    vTurn = normal;
+    gl_Position = projectionMatrix * at;
+  }`;
+/** 映り込む部屋・フレネル反射・乱数。power の uniform が要る */
+export const ROOM = `
+  vec3 toWorld(vec3 v) { return normalize(mat3(modelMatrix) * v); }
+  // 外の面に映る部屋。大きくやわらかい照明と、反対側の弱い照り返し、上ほど明るい壁。細い照明を映すと、側面が縦すじだらけになる
+  const vec3 SOFTBOX = vec3(-0.381, 0.522, 0.763);
+  float room(vec3 v) {
+    float side = smoothstep(0.3, 0.68, v.x + v.y * 0.4) * smoothstep(1.02, 0.94, v.x + v.y * 0.4); // 横の窓。円い側面に、ぼけた縦の照りを1本だけ作る
+    return (0.3 + 0.45 * smoothstep(-0.4, 0.9, v.y) + 1.3 * smoothstep(0.72, 0.98, dot(v, SOFTBOX)) + 0.35 * smoothstep(0.75, 0.97, dot(v, vec3(0.619, 0.1, 0.779))) + 1.1 * side) * power;
+  }
+  float fresnel(float c) { float f0 = 0.0387; return f0 + (1.0 - f0) * pow(1.0 - c, 5.0); }
+  float hash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }`;
+export const CONE = `
+  // 円すい面との交点。r(z) = r0 + k (z - z0)
+  float cone(vec3 p, vec3 d, float r0, float z0, float k, float low, float high) {
+    float R = r0 + k * (p.z - z0);
+    float a = dot(d.xy, d.xy) - k * k * d.z * d.z;
+    float h = dot(p.xy, d.xy) - k * d.z * R;
+    float c = dot(p.xy, p.xy) - R * R;
+    float q = h * h - a * c;
+    if (q < 0.0 || abs(a) < 1e-7) return 1e5;
+    q = sqrt(q);
+    float t0 = (-h - q) / a, t1 = (-h + q) / a;
+    float best = 1e5;
+    float z = p.z + d.z * t0;
+    if (t0 > 0.004 && z >= low && z <= high && R + k * d.z * t0 >= 0.0) best = t0;
+    z = p.z + d.z * t1;
+    if (t1 > 0.004 && t1 < best && z >= low && z <= high && R + k * d.z * t1 >= 0.0) best = t1;
+    return best;
+  }`;
+
 /** paint = PAINTS の名前、power = 照明の明るさの uniform */
 export function lensMaterial(paint, power) {
   const { base, top, tall, soft } = LENS;
@@ -115,36 +155,20 @@ export function lensMaterial(paint, power) {
   return new THREE.ShaderMaterial({
     vertexColors: true,
     uniforms: { power, print: { value: lensMaterial.print ||= printTexture() } },
-    vertexShader: `
-      centroid varying vec3 vSpot; centroid varying vec3 vRay; varying vec3 vTurn;
-      void main() {
-        vSpot = (color - vec3(0.5, 0.5, 0.0)) * ${f(LENS_BOX)};
-        vec4 at = modelViewMatrix * vec4(position, 1.0);
-        vRay = inverse(mat3(modelViewMatrix)) * (isOrthographic ? vec3(0.0, 0.0, -1.0) : at.xyz);
-        vTurn = normal;
-        gl_Position = projectionMatrix * at;
-      }`,
+    vertexShader: VERTEX,
     fragmentShader: `
       uniform mat4 modelMatrix;
       uniform float power;
       uniform sampler2D print;
       centroid varying vec3 vSpot; centroid varying vec3 vRay; varying vec3 vTurn;
-      const float BASE = ${f(base)}, TOP = ${f(top)}, TALL = ${f(tall)}, SOFT = ${f(soft)};
-      const float LEAN = ${f((top - base) / (tall - soft))}; // 外の壁の傾き
+      const float BASE = ${glsl(base)}, TOP = ${glsl(top)}, TALL = ${glsl(tall)}, SOFT = ${glsl(soft)};
+      const float LEAN = ${glsl((top - base) / (tall - soft))}; // 外の壁の傾き
       const float ETA = 1.49; // アクリルの屈折率
-      ${list('vec4', 'WALL', PROFILE.slice(1).map((q, i) => [...PROFILE[i], ...q]))}
-      ${list('vec4', 'FACE', normals())}
+      ${vec('vec4', 'WALL', PROFILE.slice(1).map((q, i) => [...PROFILE[i], ...q]))}
+      ${vec('vec4', 'FACE', normals())}
       const vec3 LAMP = vec3(0.371, 0.557, 0.743);
 
-      vec3 toWorld(vec3 v) { return normalize(mat3(modelMatrix) * v); }
-      // 外の面に映る部屋。大きくやわらかい照明と、反対側の弱い照り返し、上ほど明るい壁。細い照明を映すと、側面が縦すじだらけになる
-      const vec3 SOFTBOX = vec3(-0.381, 0.522, 0.763);
-      float room(vec3 v) {
-        float side = smoothstep(0.3, 0.68, v.x + v.y * 0.4) * smoothstep(1.02, 0.94, v.x + v.y * 0.4); // 横の窓。円い側面に、ぼけた縦の照りを1本だけ作る
-        return (0.3 + 0.45 * smoothstep(-0.4, 0.9, v.y) + 1.3 * smoothstep(0.72, 0.98, dot(v, SOFTBOX)) + 0.35 * smoothstep(0.75, 0.97, dot(v, vec3(0.619, 0.1, 0.779))) + 1.1 * side) * power;
-      }
-      float fresnel(float c) { float f0 = 0.0387; return f0 + (1.0 - f0) * pow(1.0 - c, 5.0); }
-      float hash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+      ${ROOM}
 
       vec3 outerNormal(vec3 p) {
         float r = length(p.xy);
@@ -152,23 +176,7 @@ export function lensMaterial(paint, power) {
         float up = smoothstep(TALL - SOFT, TALL, p.z) * smoothstep(TOP, TOP - SOFT, r);
         return normalize(mix(vec3(e, -LEAN), vec3(0.0, 0.0, 1.0), up));
       }
-      // 円すい面との交点。r(z) = r0 + k (z - z0)
-      float cone(vec3 p, vec3 d, float r0, float z0, float k, float low, float high) {
-        float R = r0 + k * (p.z - z0);
-        float a = dot(d.xy, d.xy) - k * k * d.z * d.z;
-        float h = dot(p.xy, d.xy) - k * d.z * R;
-        float c = dot(p.xy, p.xy) - R * R;
-        float q = h * h - a * c;
-        if (q < 0.0 || abs(a) < 1e-7) return 1e5;
-        q = sqrt(q);
-        float t0 = (-h - q) / a, t1 = (-h + q) / a;
-        float best = 1e5;
-        float z = p.z + d.z * t0;
-        if (t0 > 0.004 && z >= low && z <= high && R + k * d.z * t0 >= 0.0) best = t0;
-        z = p.z + d.z * t1;
-        if (t1 > 0.004 && t1 < best && z >= low && z <= high && R + k * d.z * t1 >= 0.0) best = t1;
-        return best;
-      }
+      ${CONE}
 
       // 塗装面の色。p = 位置、n = 樹脂の側を向く法線、d = 光をたどる向き
       vec3 painted(int part, vec3 p, vec3 n, vec3 d, float pixel) {
@@ -181,7 +189,7 @@ export function lensMaterial(paint, power) {
         if (part == 0) {
           vec2 q = vec2(dot(p.xy, vTurn.xy), dot(p.xy, vec2(-vTurn.y, vTurn.x)));
           if (vTurn.z > 0.2) q.x = -q.x;
-          ink = smoothstep(0.35, 0.65, textureLod(print, q / ${f(LENS_BOX)} + 0.5, max(0.0, log2(pixel * ${f(PRINT / LENS_BOX)}))).r);
+          ink = smoothstep(0.35, 0.65, textureLod(print, q / ${glsl(LENS_BOX)} + 0.5, max(0.0, log2(pixel * ${glsl(PRINT / LENS_BOX)}))).r);
         }
         vec3 metal = vec3(0.0);
         ${look.metal ? `
