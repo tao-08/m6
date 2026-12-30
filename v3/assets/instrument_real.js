@@ -13,6 +13,11 @@ import { MARBLE_KINDS, surface } from './instrument_surface.js';
 const FINISHES = { body: [0.72, 0], metal: [0.2, 1], wood: [0.6, 0], plastic: [0.38, 0], string: [0.3, 1], matte: [1, 0], guard: [0.38, 0],
   satin: [0.34, 0], panel: [0.42, 0.25], ivory: [0.14, 0] }; // キーボードの筐体、操作面、鍵とガラス
 const GLOSS = 0.055; // 胴の光沢がオンのときの粗さ
+/*
+ * ネックと指板の艶。[粗さ, 導管の所を荒らすか]。番号は guitar_rules.js の withSheen
+ * 光沢計の値の目安（60度でグロス 90、サテン 50、手で塗ったオイル 35）に合わせて、映り込みのぼけ方を決めた
+ */
+const SHEENS = [null, [0.08, 0], [0.2, 0], [0.34, 1], [0.48, 1], [0.34, 1]]; // グロス、サテン、オイル、ローズウッド、エボニー
 const SHINE = 0.3; // 塗装に映る細長い照明の明るさ。金具に対する割合
 /** メタリック塗装。下の金属の粒は鈍く光り、上のクリアがくっきり映す */
 const METALLIC = { metalness: 0.35, roughness: 0.4, clearcoatRoughness: 0.08 };
@@ -112,11 +117,21 @@ export function createReal(renderer, stickers) {
       Object.assign(params, { roughness: 0.14, metalness: 0.12 });
       return materials[name] = surface(new THREE.MeshStandardMaterial(params), { marble: MARBLE_KINDS[spec] }, stickers);
     }
-    const [kind, depth, age, stain, metallic, under, cut] = spec.split('-').map(Number);
+    const [kind, depth, age, stain, metallic, under, cut, sheen] = spec.split('-').map(Number);
     const made = metallic ? new THREE.MeshPhysicalMaterial({ ...params, ...(metallic === 2 ? GOLD : METALLIC), clearcoat: glossy ? 1 : 0 }) : new THREE.MeshStandardMaterial(params);
     if (base === 'body') {
       Object.assign(made, { envMap: paintRoom, envMapIntensity: intensity * 1.15 });
       if (!metallic) made.roughness = bodyRoughness;
+    }
+    if (sheen) {
+      const [smoothness, porous] = SHEENS[sheen];
+      // 木の色のネックは細く、胴と同じ弱い照明では艶が見えないので、部屋の照明をそのまま映す
+      if (metallic) made.clearcoatRoughness = smoothness; // 金属の粉は下の層。艶は上のクリアで決まる
+      else {
+        made.roughness = glossy ? smoothness : roughness;
+        made.userData.sheen = { on: smoothness, off: roughness };
+      }
+      return materials[name] = surface(made, { kind, depth, metallic, under, cut, porous }, stickers);
     }
     return materials[name] = surface(made, { kind, depth, age, stain, metallic, under, cut }, stickers);
   };
@@ -137,17 +152,19 @@ export function createReal(renderer, stickers) {
         o.material = names ? names.map(materialOf) : materials.plastic;
       });
     },
-    /** gloss = 胴の光沢、light = 照明 */
+    /** gloss = 胴とネックの光沢、light = 照明 */
     set(scene, { gloss, light }) {
       bodyRoughness = gloss ? GLOSS : FINISHES.body[0];
       glossy = gloss;
       intensity = light ? 0.75 : 0.4;
       const paint = intensity * 1.15; // 照明の帯を暗くした分、塗装の明るさを戻す
       for (const [name, m] of Object.entries(materials)) {
+        const { sheen } = m.userData;
+        if (sheen) m.roughness = gloss ? sheen.on : sheen.off;
         if (!name.startsWith('body')) continue;
         m.envMapIntensity = paint; // 自分の映り込み先を持つので、scene の明るさは届かない
         if (m.isMeshPhysicalMaterial) m.clearcoat = gloss ? 1 : 0;
-        else m.roughness = bodyRoughness;
+        else if (!sheen) m.roughness = bodyRoughness;
       }
       materials.satin.roughness = gloss ? FINISHES.satin[0] : 0.8;
       for (const lamp of lamps) lamp.intensity = light ? 1.35 : 0;
