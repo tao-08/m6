@@ -58,7 +58,7 @@ export function pickupFence(b, { x, y, w, h, foot, top, mm, metal, detail }) {
     const out = Math.max(0, (Math.abs(px) - half - 1.2 * mm) / (ear - 1.2 * mm));
     return h / 2 * (out ? (1 - 0.1 * Math.min(1, out * 5)) * (0.42 + 0.58 * Math.sqrt(Math.max(0, 1 - out ** 3.4))) : 1);
   });
-  const cols = detail > 2 ? 6 : 2;
+  const cols = 2;
   const face = (side) => (i, k) => {
     const [nx, nz] = norm[i];
     return { p: [x + line[i][0] + nx * side * thick / 2, y + reach[i] * (2 * k / cols - 1), line[i][1] + nz * side * thick / 2], n: [nx * side, 0, nz * side] };
@@ -82,7 +82,7 @@ export function pickupFence(b, { x, y, w, h, foot, top, mm, metal, detail }) {
  * at = { y: 帯の中心, long: 帯の幅（弦の向き）, wide: その高さでのネックの幅, seam: ネックの木の上の面, top: 弦の上の面, back: ネックの厚み, mm, detail }
  */
 export function fretWrap(b, { y, long, wide, seam, top, back, mm, detail }) {
-  const around = detail > 2 ? 72 : 28;
+  const around = detail > 2 ? 48 : 24;
   const cloth = (hex) => [hex, { finish: 'matte' }];
   /** ネックと弦を囲む輪の上の点。grow = 外へ広げる量。a = 0 が高い弦の側、PI/2 が弦の上、PI*1.5 が裏 */
   const loop = (a, grow) => {
@@ -99,7 +99,7 @@ export function fretWrap(b, { y, long, wide, seam, top, back, mm, detail }) {
   /** 輪の a0〜a1 に、内側 g0・外側 g1 の帯を巻く。縁は丸める */
   const strap = (a0, a1, g0, g1, w, hexes, fuzz = 0, dy = 0) => {
     const n = Math.max(3, Math.round(around * (a1 - a0) / (PI * 2)));
-    const ribs = detail > 2 ? 14 : 4;
+    const ribs = detail > 2 ? 8 : 4;
     const mid = (g0 + g1) / 2;
     const profile = [[-0.5, g0], [-0.5, mid], [-0.47, g1 - 0.0003], ...Array.from({ length: ribs + 1 }, (_, i) => [-0.44 + 0.88 * i / ribs, g1]), [0.47, g1 - 0.0003], [0.5, mid], [0.5, g0]];
     const wild = (i, k) => (fuzz ? (Math.sin(i * 12.9898 + k * 78.233) * 43758.5453 % 1) * fuzz : 0);

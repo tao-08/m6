@@ -1299,7 +1299,7 @@ function stringed(p, bass, detail = 1) {
     const low = [y0, strung.lifted(front + z0 + wide / 2 - 0.001) - front + raise(y0) + along(y0)];
     const nut = [top, strung.nutLow + wide / 2 + arched]; // アーチトップはネックごと持ち上げた分を足す
     const len = Math.hypot(nut[0] - low[0], nut[1] - low[1]);
-    const g = (bass ? cylinder(wide / 2, wide / 2, len, V(), 10).scale(real ? 1 / 0.6 : 1, 1, 1) : box(wide / (real ? 0.6 : 1), len, wide)).rotateX(Math.atan2(nut[1] - low[1], nut[0] - low[0])).translate(xs[i], (low[0] + nut[0]) / 2, front + (low[1] + nut[1]) / 2);
+    const g = (bass ? cylinder(wide / 2, wide / 2, len, V(), 4).scale(real ? 1 / 0.6 : 1, 1, 1) : box(wide / (real ? 0.6 : 1), len, wide)).rotateX(Math.atan2(nut[1] - low[1], nut[0] - low[0])).translate(xs[i], (low[0] + nut[0]) / 2, front + (low[1] + nut[1]) / 2);
     if (real) { // 下の端だけ外へ寄せる
       const at = g.attributes.position;
       for (let v = 0; v < at.count; v++) at.setX(v, xs[i] + (at.getX(v) - xs[i]) * 0.6 + side * fan * Math.min(1, (top - at.getY(v)) / span));

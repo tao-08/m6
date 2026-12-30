@@ -39,7 +39,7 @@ export function strandTail(b, x, path, front, wide, thick = 0.002, round = false
   for (let i = 1; i < path.length; i++) {
     const [[y0, z0], [y1, z1]] = [path[i - 1], path[i]];
     const len = Math.hypot(y1 - y0, z1 - z0);
-    b.add((round ? cylinder(wide / 2, wide / 2, len + wide * 0.5, V(), 10) : box(wide, len + 0.0012, thick)).rotateX(Math.atan2(z0 - z1, y0 - y1)).translate(x, (y0 + y1) / 2, front + (z0 + z1) / 2), '#f4efe2', { finish: 'metal' });
+    b.add((round ? cylinder(wide / 2, wide / 2, len + wide * 0.5, V(), 4) : box(wide, len + 0.0012, thick)).rotateX(Math.atan2(z0 - z1, y0 - y1)).translate(x, (y0 + y1) / 2, front + (z0 + z1) / 2), '#f4efe2', { finish: 'metal' });
   }
 }
 /** 角に丸みを付けた下の板と、丸く曲げ起こした後ろの立ち上がり */
@@ -48,16 +48,16 @@ function vintagePlate(t, { w, top, low, wall, f }) {
   const shape = new THREE.Shape().moveTo(-half + r, low).lineTo(half - r, low).quadraticCurveTo(half, low, half, low + r).lineTo(half, top - r - bevel)
     .quadraticCurveTo(half, top - bevel, half - r, top - bevel).lineTo(-half + r, top - bevel).quadraticCurveTo(-half, top - bevel, -half, top - r - bevel)
     .lineTo(-half, low + r).quadraticCurveTo(-half, low, -half + r, low);
-  t.add(new THREE.ExtrudeGeometry(shape, { depth: 0.009 - bevel * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3, curveSegments: 10 }).translate(0, 0, f + bevel));
+  t.add(new THREE.ExtrudeGeometry(shape, { depth: 0.009 - bevel * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 5 }).translate(0, 0, f + bevel));
   const bend = 0.0024;
   const profile = new THREE.Shape().moveTo(wall, 0.0085).lineTo(wall, 0.0165).quadraticCurveTo(wall, 0.0176, wall - 0.001, 0.0176)
     .lineTo(low + bend, 0.0176).quadraticCurveTo(low, 0.0176, low, 0.0176 - bend).lineTo(low, 0.0085).closePath();
-  t.add(new THREE.ExtrudeGeometry(profile, { depth: w - 0.001, bevelEnabled: false, curveSegments: 10 }).rotateX(PI / 2).rotateZ(PI / 2).translate(-(w - 0.001) / 2, 0, f));
+  t.add(new THREE.ExtrudeGeometry(profile, { depth: w - 0.001, bevelEnabled: false, curveSegments: 6 }).rotateX(PI / 2).rotateZ(PI / 2).translate(-(w - 0.001) / 2, 0, f));
 }
 /** 全体にねじを切った丸い駒と、高さを決める六角穴の2本のネジ */
 function threadedSaddle(b, t, x, y, f, wide, metal) {
   const [out, core, half, chamfer] = [0.0057, 0.0049, wide / 2, 0.0007];
-  const turns = Math.max(5, Math.round((wide - chamfer * 2) / 0.00165));
+  const turns = Math.max(5, Math.round((wide - chamfer * 2) / 0.0019));
   const pitch = (wide - chamfer * 2) / turns;
   const line = [[0, -half], [out - chamfer, -half], [core, -half + chamfer]];
   for (let i = 0; i < turns; i++) { // 山は少し平ら、谷は細い
@@ -67,11 +67,11 @@ function threadedSaddle(b, t, x, y, f, wide, metal) {
   line.push([out - chamfer, half], [0, half]);
   for (let i = 1; i < line.length; i++) {
     const valley = line[i][0] === core || line[i - 1][0] === core;
-    const g = new THREE.LatheGeometry([line[i - 1], line[i]].map(([r, h]) => new THREE.Vector2(r, h)), 24).rotateZ(-PI / 2).translate(x, y, f + 0.0174);
+    const g = new THREE.LatheGeometry([line[i - 1], line[i]].map(([r, h]) => new THREE.Vector2(r, h)), 12).rotateZ(-PI / 2).translate(x, y, f + 0.0174);
     t.add(g, valley && line[i][0] === core ? t.dim(0.34) : metal);
   }
   for (const d of [-0.34, 0.34]) {
-    t.stud(0.0017, x + d * wide, y, f + 0.0185, f + 0.0237, t.dim(0.12), 14);
+    t.stud(0.0017, x + d * wide, y, f + 0.0185, f + 0.0237, t.dim(0.12), 5);
     b.add(new THREE.CircleGeometry(0.0009, 6).translate(x + d * wide, y, f + 0.0238), DARK);
   }
 }
@@ -79,15 +79,15 @@ function threadedSaddle(b, t, x, y, f, wide, metal) {
 function intonationScrew(t, x, from, end, z, metal) {
   const len = from - end;
   if (len <= 0.006) return;
-  t.barY(0.0009, len, x, (from + end) / 2, z, t.dim(0.22), 8);
+  t.barY(0.0009, len, x, (from + end) / 2, z, t.dim(0.22), 3);
   const coil = len - 0.0036; // 立ち上がりの手前まで
   if (coil > 0.003) {
-    const turns = Math.max(3, Math.round(coil / 0.0017));
+    const turns = Math.max(3, Math.round(coil / 0.0024));
     const helix = new THREE.Curve();
     helix.getPoint = (q, to = new THREE.Vector3()) => to.set(x + Math.cos(q * turns * PI * 2) * 0.0021, from - q * coil, z + Math.sin(q * turns * PI * 2) * 0.0021);
-    t.add(new THREE.TubeGeometry(helix, turns * 12, 0.0005, 5), t.dim(0.3));
+    t.add(new THREE.TubeGeometry(helix, turns * 6, 0.00055, 3), t.dim(0.3));
   }
-  t.barY(0.0023, 0.0014, x, end - 0.0006, z, metal, 16);
+  t.barY(0.0023, 0.0014, x, end - 0.0006, z, metal, 6);
   for (const [w, h] of [[0.0029, 0.0006], [0.0006, 0.0029]]) t.add(box(w, 0.0002, h, V(x, end - 0.0014, z)), t.dim(0.65));
 }
 /**
@@ -375,7 +375,7 @@ export function detailedBridge(b, kind, c, p, at) {
         // 弦を通す穴と、その後ろに掛かる弦の端の玉
         const face = (r, y, hex, seg = 14) => b.add(new THREE.CircleGeometry(r, seg).rotateX(PI / 2).translate(x, y, f + 0.0142), hex);
         face(0.0027, low - 0.0001, DARK);
-        t.add(new THREE.TorusGeometry(0.0016, 0.0007, 8, 16).rotateX(PI / 2).translate(x, low - 0.0009, f + 0.0142), BRASS);
+        t.add(new THREE.TorusGeometry(0.0016, 0.0007, 5, 10).rotateX(PI / 2).translate(x, low - 0.0009, f + 0.0142), BRASS);
         return [[yi, TOP], [yi - 0.005, 0.0218], [wall - 0.0008, 0.0142]];
       }
       if (square) { // 四角い駒

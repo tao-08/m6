@@ -141,7 +141,7 @@ export function raisedGuard(b, { guardTier, scale, screws: spots }, { from, area
 }
 /** 指を掛ける木の棒。上が丸く、両端は斜めに落ちる。まっすぐな木目と、沈めて留めた1本のネジ。[x, y] は左上（下向きが正）、z = 載る面 */
 export function fingerRest(b, x, y, w, h, z, metal) {
-  const [cx, cy, high, rows, cols] = [x + w / 2, -(y + h / 2), 0.0092, 28, 18];
+  const [cx, cy, high, rows, cols] = [x + w / 2, -(y + h / 2), 0.0092, 16, 14];
   const top = (u, v) => { // u, v = -1〜1。断面はかまぼこ形、両端は丸く落ちる
     const side = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), 3.2)), 0.42);
     const end = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(v), 14)), 0.5);
