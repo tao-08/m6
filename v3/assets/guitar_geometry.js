@@ -84,6 +84,25 @@ export function toEdge(poly, x, y) {
   }
   return Math.sqrt(best);
 }
+/** 輪郭からの距離。toEdge と違い、縁の全体から決めるので、どこでもなめらかに変わる（縁の近くは同じ、真ん中は少し短い）。外側は負 */
+export function softEdge(poly) {
+  const line = simplify([...poly, poly[0]], 0.0002);
+  const run = (s, d) => { const q = d * d + s * s; return s / (4 * d * d * q * q) + 3 * s / (8 * d ** 4 * q) + 3 * Math.atan(s / d) / (8 * d ** 5); }; // 1 / 距離^6 を、辺に沿って足す
+  return (x, y) => {
+    let sum = 0;
+    for (let i = 1; i < line.length; i++) {
+      const [ax, ay] = line[i - 1];
+      const [dx, dy] = [line[i][0] - ax, line[i][1] - ay];
+      const long = Math.hypot(dx, dy);
+      if (long < 1e-9) continue;
+      const s = ((x - ax) * dx + (y - ay) * dy) / long;
+      const d = Math.max(1e-4, Math.abs((x - ax) * dy - (y - ay) * dx) / long);
+      sum += run(long - s, d) + run(s, d);
+    }
+    const near = (3 * PI / 8 / Math.max(sum, 1e-9)) ** 0.2;
+    return underLine(poly, x, y) ? near : -near;
+  };
+}
 /** 輪郭の中を、一辺が size 以下の三角形に割る。隣り合う三角形は同じ辺を同じように割るので、すき間ができない */
 function mesh2d(poly, size, rough = null, holes = []) {
   const outer = poly.filter(([x, y], i) => { const [px, py] = poly[(i + poly.length - 1) % poly.length]; return Math.hypot(x - px, y - py) > 1e-5; });

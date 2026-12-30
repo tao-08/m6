@@ -1,7 +1,7 @@
 /* 楽器の3D: 胴の立体（削り・ヒール・外側の殻）。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
 import { V, PI, lerp } from './face_shapes.js';
-import { spans, underLine, toEdge, smooth, punch, flatFace } from './guitar_geometry.js';
+import { spans, underLine, toEdge, inside, smooth, punch, flatFace } from './guitar_geometry.js';
 import { HEEL_EDGE, BACK_LAYER } from './guitar_rules.js';
 
 /** 低音弦側（長い角の側）と、くびれの高さ */
@@ -23,7 +23,7 @@ export function contourOf(poly) {
 /** 折れ目から d だけ入った所の深さ。折れ目は幅 soft で少し丸め、その先は平らな斜面にする */
 const planed = (d, soft) => (d <= 0 ? 0 : d < soft ? d * d / (2 * soft) : d - soft / 2);
 /** 重い高さの関数を 3mm の格子で計算しておき、間を3次の B スプラインでなめらかにつなぐ */
-function sampled(height, poly, step = 0.003) {
+export function sampled(height, poly, step = 0.003) {
   const [xs, ys] = [0, 1].map((n) => poly.map((q) => q[n]));
   const [x0, y0] = [Math.min(...xs) - step * 5, Math.min(...ys) - step * 5];
   const [w, h] = [Math.ceil((Math.max(...xs) - x0) / step) + 6, Math.ceil((Math.max(...ys) - y0) / step) + 6];
@@ -116,13 +116,13 @@ export function carves(poly, c, foot) { // foot = 折れ目が胴の端に着く
 }
 /**
  * カッタウェイの内側を、縁へ向かって斜めに落とした面（ディンキー）。ネックの付け根から角の先まで、真ん中ほど幅が広い三日月の形
- * scoop = [左右（-1 = 低い弦の側）, 角の先の y]。3つ目が 'inner' なら細く、'outer' なら、角の先から胴の外側を通って下の中央まで（SG）。width と depth は一番広い所。返り値 = { drop 下がる深さ, crease 折れ目からの距離 }
+ * scoop = [左右（-1 = 低い弦の側）, 角の先の y]。3つ目が 'inner' なら細く、'outer' なら、角の先から胴の外側を通って下の中央まで（SG）。4つ目 = 幅の割合。width と depth は一番広い所。返り値 = { drop 下がる深さ, crease 折れ目からの距離 }
  */
-export function scoops(poly, list, k, { width, depth }) {
-  const edges = list.map(([side, tip, where]) => {
+export function scoops(poly, list, k, { width, depth, root = 0.02 }) {
+  const edges = list.map(([side, tip, where, size = where === 'inner' ? 0.6 : 1]) => {
     // 輪郭は左の付け根から始まり、胴を回って右の付け根で終わる
     const at = poly.reduce((best, [x, y], i) => (x * side > 0 && (best < 0 || Math.abs(y + tip * k) < Math.abs(poly[best][1] + tip * k)) ? i : best), -1);
-    const line = (side < 0 ? poly.slice(0, at + 1) : poly.slice(at).reverse()).filter(([x]) => x * side > 0.02); // 付け根から角の先へ
+    const line = (side < 0 ? poly.slice(0, at + 1) : poly.slice(at).reverse()).filter(([x]) => x * side > root); // 付け根から角の先へ。ネックの脇に面が細く残らないよう、root より外から始める
     if (where === 'outer') {
       const path = side < 0 ? poly : poly.slice().reverse();
       const start = path.indexOf(poly[at]);
@@ -130,7 +130,7 @@ export function scoops(poly, list, k, { width, depth }) {
     }
     const reach = [0];
     for (let i = 1; i < line.length; i++) reach.push(reach[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
-    return { line, reach, full: where === 'outer' ? 0.4 : 0.7, size: where === 'inner' ? 0.6 : 1 };
+    return { line, reach, full: where === 'outer' ? 0.4 : 0.7, size };
   });
   let lastX;
   let lastY;
@@ -138,6 +138,7 @@ export function scoops(poly, list, k, { width, depth }) {
   const depthAt = (x, y) => { // 折れ目から内側へ入った距離（外なら負）と、そこの幅
     if (x === lastX && y === lastY) return lastDepth;
     let best = [-1, 1];
+    const beyond = inside(poly, x, y) ? -1 : toEdge(poly, x, y) + 1e-4; // 胴の外なら、縁までの距離
     for (const { line, reach, full, size } of edges) {
       let near = Infinity;
       let at = 0;
@@ -150,12 +151,15 @@ export function scoops(poly, list, k, { width, depth }) {
       }
       const wide = width * size * Math.sin(PI * Math.min(1, at)) ** full;
       near = Math.sqrt(near);
-      if (wide - near > best[0]) best = [wide - near, wide];
+      const own = near < beyond; // 胴の外で、この線が一番近い縁。斜面をそのまま延ばす。縁で折り返すと、ならした高さが縁に沿って波打つ
+      const d = own ? wide + Math.min(near, 0.008) * Math.min(1, 2 * wide / width) : wide - near;
+      if (d > best[0]) best = [d, wide];
     }
     [lastX, lastY, lastDepth] = [x, y, best];
     return best;
   };
-  return { drop: (x, y) => depth * Math.max(0, depthAt(x, y)[0]) / width, crease: (x, y) => depthAt(x, y)[0] };
+  // 点の並びの折れが映り込みの波にならないように、ならした高さを使う
+  return { drop: sampled((x, y) => depth * Math.max(0, depthAt(x, y)[0]) / width, poly), crease: (x, y) => depthAt(x, y)[0] };
 }
 export const neckPlate = (pre) => (pre === 'ba' ? [0.06, 0.078] : [0.056, 0.068]);
 /** ボルトオンのヒール: 胴からネックの裏へ伸びる舌の寸法。flat はそのまわりで腹の削りを止める割合 */

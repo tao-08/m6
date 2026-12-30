@@ -43,7 +43,6 @@ export const GRETSCHES = [12, 23, 24]; // gtShape。グレッチ（ナッシュ�
 export const ARCHTOP = { [LES_PAUL]: 11, 5: 13, 9: 11, 12: 11, 23: 12, 24: 10 }; // 中心線の頂点が縁より高い分（mm）。gtShape
 export const ARCH_EDGE = 0.055; // 縁でドームを平らな面へなじませる幅
 export const ARCH_CARVE = 0.065; // PRS の削り出しが、縁から立ち上がりきる幅
-export const BLUR = 0.012; // その距離をならす幅
 export const ARCH_RAMP = { 12: 0.07, 23: 0.07, 24: 0.07 }; // 縁からこの幅をほぼ直線で立ち上げ、内側を緩い天面にする形。gtShape
 export const FLOAT_GUARD = [LES_PAUL, 5, ...GRETSCHES]; // gtShape。ピックガードを胴から浮かせて、金具で支える形
 export const FLOAT_GAP = 0.0055; // 胴の中央でのすき間（約5mm）。縁へ向かって広がる

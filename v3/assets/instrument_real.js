@@ -85,22 +85,21 @@ const boreMaterial = () => new THREE.ShaderMaterial({
 
 /** 映り込む部屋の明るさ。上ほど明るい壁に、斜めの細長い照明 [中心, 太さの半分, 明るさ] を並べる */
 const STRIPS = [[-0.37, 0.022, 9], [-0.315, 0.004, 7], [0.2, 0.02, 7], [0.6, 0.03, 6], [-0.75, 0.03, 6]];
-function brightness({ x, y }, strip = 1) {
-  let v = 0.06 + 0.4 * ((y + 1) / 2) ** 1.5;
-  if (y > 0.75) v += 1.5 * THREE.MathUtils.smoothstep(y, 0.75, 0.9);
-  const across = x + y * 0.4;
-  for (const [at, half, power] of STRIPS) v += strip * power * (1 - THREE.MathUtils.smoothstep(Math.abs(across - at), half, half + 0.01));
-  return v;
-}
+/* 明るさは点ごとに計算する。面の頂点で計算して間をつなぐと、斜めの照明が階段になり、平らな胴や金具に映ってギザギザに見える */
+const brightness = (strip = 1) => `
+  float v = 0.06 + 0.4 * pow((d.y + 1.0) / 2.0, 1.5) + 1.5 * smoothstep(0.75, 0.9, d.y);
+  float across = d.x + d.y * 0.4;
+  ${STRIPS.map(([at, half, power]) => `v += ${(strip * power).toFixed(4)} * (1.0 - smoothstep(${half.toFixed(4)}, ${(half + 0.01).toFixed(4)}, abs(across - ${at.toFixed(4)})));`).join('\n  ')}`;
 /** 金属が映す部屋。平らな金具でも明暗の帯が出るように、正面にも細かい濃淡を付ける */
-const forMetal = (v) => 0.25 + 1.6 * (0.5 + 0.5 * Math.sin((v.x + v.y * 0.7) * 9 + 4.3)) ** 2 + (v.y > 0.75 ? 1 : 0);
-function studio(light = brightness) {
-  const g = new THREE.SphereGeometry(5, 256, 64);
-  const color = new Float32Array(g.attributes.position.count * 3);
-  const v = new THREE.Vector3();
-  for (let i = 0; i < color.length / 3; i++) color.fill(Math.max(0.05, light(v.fromBufferAttribute(g.attributes.position, i).normalize())), i * 3, i * 3 + 3);
-  g.setAttribute('color', new THREE.BufferAttribute(color, 3));
-  return new THREE.Scene().add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+const forMetal = `
+  float v = 0.25 + 1.6 * pow(0.5 + 0.5 * sin((d.x + d.y * 0.7) * 9.0 + 4.3), 2.0) + step(0.75, d.y);`;
+function studio(light = brightness()) {
+  return new THREE.Scene().add(new THREE.Mesh(new THREE.SphereGeometry(5, 64, 32), new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    vertexShader: 'varying vec3 at; void main() { at = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec3 at; void main() { vec3 d = normalize(at);${light}
+  gl_FragColor = vec4(vec3(max(0.05, v)), 1.0); }`,
+  })));
 }
 
 /**
@@ -141,7 +140,7 @@ export function createReal(renderer, stickers) {
   };
   const environment = capture(studio());
   const metalRoom = capture(studio(forMetal));
-  const paintRoom = capture(studio((v) => brightness(v, SHINE)));
+  const paintRoom = capture(studio(brightness(SHINE)));
   pmrem.dispose();
 
   const materials = {};
