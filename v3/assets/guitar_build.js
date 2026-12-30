@@ -18,7 +18,7 @@ import { clearKnob, realKnob, knurledKnob, shapedKnob, printedKnob, flutedKnob, 
 import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, NUT_GAP, BASS_FRET_GAP, FRET_GAP, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, fretWire } from './guitar_neck.js';
 import { BURSTS, COLORS, METALS, finishOf, STAINS, LP_BACKS, PICKGUARDS, WOOD_HEX, MAPLE, burstMix, FIGURES, noise2, stainAt, DARK, TORTOISE, TORTOISE_PLAIN, GOLD_GUARD, PEARL, CLEAR_GUARD, tortoise, pearl, AURORA, aurora, marble, METAL, MARBLES, ROSE } from './guitar_paint.js';
 import { PICKUP_BASE_NONE, bassPlaces, replacedPickups, pickupPlaces, pickupSlots, pickupBase, BASS_SLOTS, pickupSpot, PICKUP_BLACK_HUM, PICKUP_HUM_SHAPES, PICKUP_RINGS, PICKUP_SIZES, pickupScrewSpots, drawBassPickup, filterTron, tronBase, drawTrbxPickup, rickPickup, coveredPickup, magnet, openCoils, pickupRing, coveredHum, earedCover, drawPickup, moat, openPlate, poleHole } from './guitar_pickup.js';
-import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, GOLD_TOP, THICK_BOTTOM, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, BOARD_KINDS, MAHOGANY_KIND, woodCuts, stringSkin } from './guitar_rules.js';
+import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, GOLD_TOP, THICK_BOTTOM, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, BOARD_KINDS, MAHOGANY_KIND, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
 import { slotScrew, domeScrew, bridgeTools } from './guitar_screws.js';
 import { bodyOf, curveShape, fretAt, pastOf, BASS_SCALE, bodyShape, GUITARS, BASSES, FIVE_OF } from './guitar_shapes.js';
 import { lidLook } from './guitar_springs.js';
@@ -67,6 +67,11 @@ function stringed(p, bass, detail = 1) {
   const skinOf = (i) => stringSkin(p, bass, i);
   const skins = p.real || p.skins; // 面を質感ごとに分け、木目・加工・ピックガードの柄を材質が描く。skins だけならデフォルメの形のまま
   const b = builder(null, 0, skins ? finishOf : null);
+  const bodySheen = skins ? bodySheenOf(p, pre) : 1;
+  if (bodySheen !== 1) { // 胴の塗装をまとめて置き換える。艶の番号が付いているのは塗ったネック
+    const add = b.add;
+    b.add = (g, hex, o = {}) => add(g, hex, o.finish?.startsWith('body') && o.finish.split('-').length < 8 ? { ...o, finish: withSheen(o.finish, bodySheen) } : o);
+  }
   // 胴の厚み。thick = 面取り（片側）、depth = 平らな側面。面取りの角度と深さは厚みに合わせて小さくする
   // 削りのある形はリアルでは実物の厚み（45mm）にし、縁を大きく丸める。裏に盛る分（BACK_LAYER）は引いておく
   const sculpted = p.real && !body.curves?.slab && CONTOURED[pre].includes(p[`${pre}Shape`]);
@@ -393,7 +398,7 @@ function stringed(p, bass, detail = 1) {
       b.add(band(rimline(), 0.0038, front + 0.0118), '#ffffff');
       b.add(band(rimline(), 0.0015, front + 0.0121), '#2b2b30');
     }
-    if (body.curves?.art) guardArt(b, body.curves.art, body.curves.scale / 1000, front + (plexi ? -0.0009 : 0.0123), detail, skins); // 絵は裏から彫ってあり、透明の厚みの下に見える
+    if (body.curves?.art) guardArt(b, body.curves.art, body.curves.scale / 1000, front + 0.0123, detail, skins);
     if (body.curves?.fingerRest) { // 指を掛ける木の棒と、留めるネジ
       const k = body.curves.scale / 1000;
       const [x, y, w, h] = body.curves.fingerRest.map((v) => v * k);
@@ -1135,7 +1140,7 @@ function stringed(p, bass, detail = 1) {
   const neckKind = !neckLevel ? 0 : woodenNeck ? species : woodKind || (bareWood(neckBase) ? FaceParts.WOOD_GRAINS[0] : 0);
   const cuts = woodCuts(p, pre);
   const sheen = neckFinishOf(p, pre);
-  const sheened = (finish, value = sheen) => (skins && finish ? withSheen(finish, value) : finish);
+  const sheened = (finish, value = sheen) => (skins && finish ? withSheen(finish, value, bodySheen !== 1) : finish);
   const neckFinish = sheened(skins && neckKind >= NECK_KIND ? `${neckBase}:${neckKind}-${neckDepth}-0-0-0-0-${cuts.neck}` : woodSkin(neckBase, 0, neckKind, neckDepth));
   const headWood = FaceParts.NECK_COLORS[FaceParts.HEAD_WOODS[p[`${pre}Head`] - 4]]; // 選んだ木の色のヘッド
   const headColor = headWood || [neckWood, color, '#1f1c22', neckWood][p[`${pre}Head`]];

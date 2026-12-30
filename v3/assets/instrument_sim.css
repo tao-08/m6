@@ -96,6 +96,11 @@
 .isim-toggles { display: flex; flex-wrap: wrap; gap: 14px; }
 .isim-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
 .isim-toggle input { width: 20px; height: 20px; accent-color: var(--accent); }
+
+/* シェイプの標準の値。選択中の枠と重なっても見分けられるように、背景だけ変える */
+.isim .is-standard { background: color-mix(in srgb, var(--accent-2) 22%, var(--surface)); }
+.isim-swatch.is-standard, .isim-toggle.is-standard { border-radius: var(--r-sm); }
+.isim-toggle { padding: 0 8px; }
 .isim-note { margin: 12px 0 0; }
 
 /* スマホ: 下にスクロールしてステージが隠れたら、右上の小窓にする（たためる） */
