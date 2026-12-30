@@ -1,5 +1,5 @@
 /*
- * 組み立てモードの加工の動き: ラメ。クリアをスプレーで吹いてぬらし、乾く前に容器を振って粒を散らす。書き方は instrument_effects.js
+ * 組み立てモードの加工の動き: ラメ。クリアをスプレーで吹いてぬらし、乾く前に容器を振って粒を散らし、上からもう一度クリアを吹いて閉じ込める。書き方は instrument_effects.js
  *
  * スプレーで吹く様子は写真1枚、ラメの容器の形は写真3枚から。ぬれているうちに粒を振りかけるのは文章で確認。容器を振る様子の写真は無く、穴の開いたふたと振り方は推測
  */
@@ -10,8 +10,9 @@ import { clamp, dissolve, facing, group, mix, noises, pixels, punch, reader, rod
 
 const SPRAY = 950; // クリアを吹き終わるまで
 const SHAKE = 1180; // 振り始め
-const SHOOK = 3650; // 振り終わり
-const LENGTH = 4200;
+const SHOOK = 3050; // 振り終わり
+const [COAT, COATED] = [3180, 3780]; // 粒を閉じ込めるクリアを吹く
+const LENGTH = 4050;
 const BEAT = 118; // 1振り
 const GRAINS = 2300;
 const LANES = 5; // 容器が左右に往復する回数
@@ -103,7 +104,7 @@ export default {
     const wet = sheet({ width: w, height: h });
     const wetCtx = wet.getContext('2d');
     const sound = noises(fx.audio());
-    sound.hiss({ length: SPRAY / 1000, freq: 5200, q: 0.5, loud: 0.05 });
+    for (const [from, to] of [[0, SPRAY], [COAT, COATED]]) sound.hiss({ length: (to - from) / 1000, freq: 5200, q: 0.5, loud: 0.05, at: from / 1000 });
     for (let t = SHAKE; t < SHOOK; t += BEAT) sound.hiss({ length: 0.07, freq: mix(6200, 7800, Math.random()), q: 1.6, loud: 0.05, at: t / 1000, attack: 0.012 });
 
     const [lowX, lowY] = [max.x + 0.16, min.y - 0.1];
@@ -111,11 +112,14 @@ export default {
       length: LENGTH,
       frame(t) {
         /* クリアを吹く */
-        const k = clamp(t / SPRAY);
+        const second = t > SHOOK;
+        const [from, to] = second ? [COAT, COATED] : [0, SPRAY];
+        const k = clamp((t - from) / (to - from));
+        const blowing = t >= from && t < to;
         const aimX = mix(min.x, max.x, 0.5 + Math.sin(k * Math.PI * 5 - Math.PI / 2) * 0.5);
         const aimY = mix(max.y, min.y, k);
         const [px, py] = fx.project([aimX, aimY, face]);
-        if (t < SPRAY) {
+        if (blowing) {
           const r = 62 * mm;
           const g = wetCtx.createRadialGradient(px, py, 0, px, py, r);
           g.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
@@ -123,7 +127,7 @@ export default {
           wetCtx.fillStyle = g;
           wetCtx.fillRect(px - r, py - r, r * 2, r * 2);
         }
-        const gone = smooth((t - SPRAY) / 220);
+        const gone = Math.max(smooth((t - to) / 220), second ? 1 - smooth((t - SHOOK) / (COAT - SHOOK)) : 0);
         spray.visible = gone < 1;
         spray.position.set(aimX + 0.075 + gone * 0.3, aimY - 0.012 - gone * 0.3, face + side * 0.12);
 
@@ -142,20 +146,20 @@ export default {
         }
         fx.cover((pen) => {
           pen.drawImage(stuck, 0, 0);
-          pen.globalAlpha = clamp((t - SHOOK - 60) / (LENGTH - SHOOK - 60));
+          pen.globalAlpha = clamp((t - COATED) / (LENGTH - COATED));
           pen.fillStyle = '#000';
           pen.fillRect(0, 0, w, h);
           pen.globalAlpha = 1;
         });
         ctx.globalCompositeOperation = 'source-atop';
-        ctx.globalAlpha = 0.85;
+        ctx.globalAlpha = 0.85 * (1 - smooth((t - COATED) / (LENGTH - COATED)));
         ctx.drawImage(wet, 0, 0);
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = 'source-over';
         if (spray.visible) punch(fx, spray);
         if (shaker.visible) punch(fx, shaker);
 
-        if (t < SPRAY) { // 霧
+        if (blowing) { // 霧
           const [nx, ny] = fx.project([spray.position.x, spray.position.y + 14 * MM, spray.position.z]);
           for (let i = 0; i < 9; i++) {
             const q = (i + 1) / 9;

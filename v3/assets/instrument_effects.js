@@ -77,7 +77,8 @@ export function effectOf(names, pre, to, painting) {
     const age = to[`${pre}Age`];
     return !age ? { effect: spray, quick: true, plain: true } : { effect: age === CHECK ? check : age === GLITTER ? glitter : aged };
   }
-  if (names.includes('Grain') && !names.includes('Color')) return PLAIN_GRAINS.includes(to[`${pre}Grain`]) ? null : { effect: Math.random() < 0.5 ? foto : brush };
+  if (names.includes('Grain') && !names.includes('Color')) return painting || PLAIN_GRAINS.includes(to[`${pre}Grain`]) ? { effect: spray, plain: true } // 杢を貼る・描くのは、塗る前の木だけ
+    : { effect: Math.random() < 0.5 ? foto : brush };
   if (painting && names.includes('Color')) return { effect: INSTRUMENT_BURST_SWATCHES[to[`${pre}Color`]] ? burst : spray };
   if (names.includes('BodyFinish') && to[`${pre}BodyFinish`] <= GLOSS && !names.includes('Color')) return { effect: buff };
   return painting ? { effect: spray } : null;

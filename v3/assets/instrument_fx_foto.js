@@ -2,6 +2,7 @@
  * 組み立てモードの加工の動き: 杢を印刷したフィルムを貼る（フォトフレイム）。書き方は instrument_effects.js
  *
  * 杢を刷ったフィルムを胴にかぶせ、真空と熱で密着させてからはがすと、インクだけが木に残る（fuzzfaced.net の Foto Flame の説明による）。
+ * 色とクリアはこのあとに吹くので、ここでは艶を出さない。
  * 作業中の写真は見つかっていない。フィルムを張る枠・はがす向き・速さは推測。杢の絵は、変えた後の胴から写し取る
  */
 import { sheet } from './instrument_effects.js';
@@ -11,7 +12,7 @@ import { clamp, dissolve, facing, mix, noises, pixels, smooth, trace } from './i
 const LAND = 520; // かぶさるまで
 const [PRESS, PRESSED] = [560, 1350]; // 温めて吸い付ける
 const [PEEL, PEELED] = [1430, 2350]; // はがす
-const LENGTH = 2650;
+const LENGTH = 2480;
 const EDGE = 26; // フィルムが胴からはみ出す幅（mm）
 const ROLL = 34; // はがしたフィルムの丸まりの半径（mm）
 const ROWS = 72;
@@ -74,7 +75,6 @@ export default {
     // 吸い付いたフィルムに浮き出る、胴の縁の光と影
     const rim = sheet({ width: w, height: h });
     const rimPen = rim.getContext('2d');
-    const gleam = sheet({ width: w, height: h });
     for (const [shift, color] of [[1.6, 'rgb(40, 28, 16)'], [-1.6, 'rgb(255, 255, 255)']]) { // 右下に影、左上に光
       const one = sheet({ width: w, height: h });
       const pen = one.getContext('2d');
@@ -194,20 +194,6 @@ export default {
           ctx.fillStyle = '#ff6a1e';
           ctx.fillRect(0, 0, w, h);
           ctx.restore();
-        }
-        // 仕上げの照り返しが1本走る
-        const shine = (t - PEELED) / (LENGTH - PEELED);
-        if (shine > 0) {
-          const x = mix(-0.3, 1.3, shine) * w;
-          const g = ctx.createLinearGradient(x - w * 0.16, 0, x + w * 0.16, h * 0.12);
-          for (const [k, a] of [[0, 0], [0.5, 0.4], [1, 0]]) g.addColorStop(k, `rgba(255, 255, 255, ${a})`);
-          const pen = gleam.getContext('2d');
-          pen.globalCompositeOperation = 'copy';
-          pen.fillStyle = g;
-          pen.fillRect(0, 0, w, h);
-          pen.globalCompositeOperation = 'destination-in';
-          pen.drawImage(before, 0, 0);
-          ctx.drawImage(gleam, 0, 0);
         }
       },
       end() { sound.stop(); },
