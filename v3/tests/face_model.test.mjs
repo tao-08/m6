@@ -213,12 +213,12 @@ count++;
 console.log('  ok   リアルモードだけ材質を分ける');
 // 裏の削りや部品が付く形は面が増える。スマートフォンで重くならない数（5万面）に収める
 for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { gtShape: 3 }], [createBass, { baShape: 0 }], [createGuitar, { gtShape: 2 }], [createGuitar, { gtShape: 9 }],
-  ...[14, 15, 16, 17, 18, 19, 20].map((gtShape) => [createGuitar, { gtShape, gtColor: 0 }]),
+  ...[14, 15, 16, 17, 18, 19, 20, 21, 22].map((gtShape) => [createGuitar, { gtShape, gtColor: 0 }]),
   [createGuitar, { gtShape: 1, gtGuard: 4, gtGuardColor: 1 }], [createGuitar, { gtShape: 3, gtGuard: 4 }], [createBass, { baShape: 0, baGuard: 4, baGuardColor: 1 }],
   ...[8, 9, 10, 11, 12, 13].map((baShape) => [createBass, { baShape }])]) {
   const geometry = create({ ...FaceParts.normalize(parts), real: true }, 3).geometry;
   const faces = geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
-  const most = parts.baShape > 7 ? 52500 : 50000; // 5弦は、糸巻きと弦と駒が1つずつ多い。リッケンバッカーは、金具が多い
+  const most = parts.baShape > 7 ? 52500 : 50000; // 5弦は、糸巻きと弦と駒とナットの溝が1つずつ多い。リッケンバッカーは、金具が多い
   assert.ok(faces < most, `${JSON.stringify(parts)}: リアルの面が多すぎる（${faces}）`);
 }
 // ストラトの裏蓋は、バネを隠して面を減らす。透明のときだけバネも残る
