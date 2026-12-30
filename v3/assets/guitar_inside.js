@@ -11,6 +11,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import { V, PI, box, builder, darker } from './face_shapes.js';
 import { topFace, toEdge, underLine } from './guitar_geometry.js';
 import { MM } from './guitar_rules.js';
+import { METAL } from './guitar_paint.js';
 
 const ROUTE_DEEP = 17;   // ピックアップの穴
 const CONTROL_DEEP = 36; // つまみの穴
@@ -203,12 +204,12 @@ export function bareShaft(b, { x, y, z, detail, turn = 0, solid = false }) {
   turned([[8, -0.4], [8, 0.5], [7.6, 0.7], [0, 0.7]], '#c3c5c8'); // 座金
   const nut = new THREE.Shape(Array.from({ length: 6 }, (_, i) => new THREE.Vector2(Math.cos(i * PI / 3) * 6.6 * MM, Math.sin(i * PI / 3) * 6.6 * MM)));
   b.add(new THREE.ExtrudeGeometry(nut, { depth: 2 * MM, bevelEnabled: true, bevelSize: 0.3 * MM, bevelThickness: 0.3 * MM, bevelOffset: -0.3 * MM, bevelSegments: 1 }).rotateZ(turn + 0.3).translate(x, y, z + 0.7 * MM), '#d2d4d7', { finish: 'metal' });
-  turned([[4.7, 2.8], [4.7, 5.4], [4.2, 5.8], [0, 5.8]], '#b9a06a'); // ねじの切られた筒
+  turned([[4.7, 2.8], [4.7, 5.4], [4.2, 5.8], [0, 5.8]], METAL); // ねじの切られた筒
   if (solid) { turned([[3.15, 5.4], [3.15, 13.4], [2.8, 13.8], [0, 13.8]], '#cfd1d4'); return; }
   // すり割りの両側。上は山形の刻み
   for (const s of [0, 1]) {
     const shape = new THREE.Shape().absarc(0, 0, 3.1 * MM, 0.16, PI - 0.16);
-    b.add(new THREE.ExtrudeGeometry(shape, { depth: 8.4 * MM, bevelEnabled: false, curveSegments: detail > 2 ? 10 : 5 }).rotateZ(turn + s * PI).translate(x, y, z + 5.4 * MM), '#cbb27a', { finish: 'metal' });
+    b.add(new THREE.ExtrudeGeometry(shape, { depth: 8.4 * MM, bevelEnabled: false, curveSegments: detail > 2 ? 10 : 5 }).rotateZ(turn + s * PI).translate(x, y, z + 5.4 * MM), METAL, { finish: 'metal' });
   }
 }
 
