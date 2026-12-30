@@ -252,3 +252,32 @@ function instrument_favorite_memo(PDO $pdo, int $userId, string $kind, array $pa
     }
     return $found;
 }
+
+/**
+ * 登録の中身を、今の楽器（$to）で上書きする。メモ・公開・作った日時は残す。
+ * 戻り値: 'ok' / 'missing'（$from の登録が無い）/ 'exists'（$to と同じ楽器が別に登録済み）
+ */
+function instrument_favorite_overwrite(PDO $pdo, int $userId, string $kind, array $from, array $to, ?array $stickers): string
+{
+    $rows = instrument_favorite_rows($pdo, $userId);
+    $old = null;
+    foreach ($rows as $r) {
+        if ($r['kind'] !== $kind) {
+            continue;
+        }
+        if ($r['parts'] === $from) {
+            $old = $r;
+        } elseif ($r['parts'] === $to) {
+            return 'exists';
+        }
+    }
+    if ($old === null) {
+        return 'missing';
+    }
+    $st = $pdo->prepare('UPDATE instrument_favorite SET parts = ? WHERE user_id = ? AND kind = ? AND parts = ?');
+    $st->execute([json_encode($to), $userId, $kind, $old['raw']]);
+    if ($stickers !== null && instrument_stickers_ready($pdo)) {
+        instrument_favorite_stickers($pdo, $userId, $kind, $to, $stickers);
+    }
+    return 'ok';
+}

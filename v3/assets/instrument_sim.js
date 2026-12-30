@@ -668,6 +668,24 @@ function saveFavoriteStickers(kind) {
     .catch((e) => { fav.stickers = null; alert(e.message); });
 }
 
+/** 登録の中身を、今の画面の楽器で置き換える（メモ・公開は残す）。元に戻せないので確認する */
+async function overwriteFavorite(fav) {
+  if (favBusy || !fav) return;
+  if (!confirm('今の楽器で上書きしますか？元には戻せません。')) return;
+  favBusy = true;
+  try {
+    await window.autoform?.flush(memoForm, { force: true });
+    const placed = instrument === 'kb' ? undefined : stickers?.list(instrument);
+    ({ favorites } = await apiPost('api_instrument_favorite.php', { kind: fav.kind, parts: fav.parts, to: currentCombo(), stickers: placed }, '上書きできませんでした'));
+    renderFavorites();
+    favSheet.close();
+  } catch (e) {
+    alert(e.message);
+  } finally {
+    favBusy = false;
+  }
+}
+
 /** メモ・呼び出し・削除のシートを開く */
 async function openFavorite(fav) {
   await window.autoform?.flush(memoForm, { force: true }); // 前の保存が終わる前に欄を入れ替えない
@@ -699,6 +717,7 @@ if (memoForm) {
     applyFavorite(editing);
     (narrow.matches ? slotEl : stageEl).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
+  favSheet.querySelector('[data-fav-overwrite]').addEventListener('click', () => overwriteFavorite(editing));
   favSheet.querySelector('[data-fav-delete]').addEventListener('click', async () => {
     if (!confirm('このお気に入りを削除しますか？')) return;
     await window.autoform?.flush(memoForm, { force: true });
