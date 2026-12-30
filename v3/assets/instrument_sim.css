@@ -30,10 +30,7 @@
 .isim-controls { display: grid; gap: 12px; align-content: start; min-width: 0; }
 .isim-tabs { margin: 0; position: static; width: max-content; max-width: 100%; }
 .isim-tabs .tab[hidden] { display: none; }
-/* 1から組み立てる */
-.isim-kinds { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.isim-make { min-height: 44px; }
-.isim-make[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+/* 楽器工房 */
 .isim-step-nav { display: flex; justify-content: space-between; gap: 8px; }
 .isim-step-nav[hidden] { display: none; }
 .isim-step-nav .btn { min-height: 44px; }

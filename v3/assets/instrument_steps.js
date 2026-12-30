@@ -1,6 +1,6 @@
 /*
  * =====================================================================
- *  assets/instrument_steps.js — 楽器シミュレーターの「1から組み立てる」
+ *  assets/instrument_steps.js — 楽器工房（instrument_workshop.php）の工程
  * =====================================================================
  *  塗装なしの胴だけから始めて、部品を1つずつ付けていく。順番は、実物の作り方に合わせてネックの付け方で変える（ORDERS）。
  *  選んだ結果は普段の編集と同じ項目（FaceParts.FIELDS）なので、できた楽器はそのままお気に入りに入る。
@@ -309,13 +309,13 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     mover.turnTo(viewOf('body'));
   }
 
-  /** 組み立てと普段の編集を行き来する */
+  /** 組み立てと普段の編集を行き来する。ページを開いた直後は、まだ 3D が無いことがある */
   function toggle(next = !on) {
     if (on === next) return;
     mover.skip();
     const mine = sim.pack();
     const theirs = other;
-    if (on) unstage(sim.object());
+    if (on && sim.object()) unstage(sim.object());
     on = next;
     other = mine;
     own ||= fresh();
