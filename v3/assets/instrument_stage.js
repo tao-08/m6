@@ -99,7 +99,7 @@ const own = (geometry, material, order) => {
  * 前の姿は片付ける。元の形（obj.children[0]）は見えなくするだけで、当たり判定と位置に使う
  */
 /** 胴に載せる前に、板（ピックガードとコントロールプレート）に組む部品 */
-export const LOADED = ['guard', 'pickup', 'coil', 'pot', 'switch', 'jack', 'shaft', 'wire'];
+export const LOADED = ['guard', 'pickup', 'coil', 'pot', 'switch', 'jack', 'shaft', 'wire', 'knob', 'tip'];
 /** その部品が板に付くか。(名前, 形) */
 function carriedBy({ rings, pickups }) {
   return (name, geometry) => {

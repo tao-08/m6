@@ -93,11 +93,11 @@ export function createMover({ canvas, render, look }) {
   }
 
   /**
-   * 部品を順に付ける。phases = [{ names 動かす部品, view 見る所, together まとめて1つに動かす（by = 飛んでくる向き）, ほかは stage() に渡すもの }]、last = 終わりの姿 { show, cavity }、after = 付け終わったあと、skipped = 動きを飛ばしたときの姿
+   * 部品を順に付ける。phases = [{ names 動かす部品, view 見る所, together まとめて1つに動かす（by = 飛んでくる向き）, ほかは stage() に渡すもの }]、last = 終わりの姿 { show, cavity }、after = 付け終わったあと
    */
-  function attach(obj, phases, last, after = null, skipped = last) {
+  function attach(obj, phases, last, after = null) {
     skip();
-    const settle = () => { stage(obj, skipped); if (skipped.view) look(skipped.view, 1); render(); };
+    const settle = () => { stage(obj, last); if (last.view) look(last.view, 1); render(); };
     if (still() || skipping) { settle(); return; }
     const behind = Boolean(obj.children[0].userData.inside?.rear);
     const next = (i) => {
