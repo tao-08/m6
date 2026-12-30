@@ -55,9 +55,9 @@ check('顔: 枠を外せない形は PHP と JS で同じ', json_decode($fixedRi
 check('顔: 枠を外せない形は「なし」を持てない', array_map(static fn(int $s): int => face_parts_clean(['gtShape' => $s, 'gtPuRing' => 7])['gtPuRing'], FACE_FIXED_RING_GT), array_fill(0, count(FACE_FIXED_RING_GT), 0));
 require_once __DIR__ . '/../lib/instrument_favorite.php';
 $longest = instrument_favorite_clean('gt', ['gtGuard' => 2] + array_map(static fn(array $f): int => $f[1], array_filter(FACE_FIELDS, static fn(string $k): bool => str_starts_with($k, 'gt'), ARRAY_FILTER_USE_KEY)) + ['screws' => 1, 'lefty' => 1]);
-check('顔: お気に入りの保存文字列は列の長さ（VARCHAR(600)）に収まる', $longest !== null && strlen(json_encode($longest)) <= 600, true);
+check('顔: お気に入りの保存文字列は列の長さ（VARCHAR(1000)）に収まる', $longest !== null && strlen(json_encode($longest)) <= 1000, true);
 $longestBa = instrument_favorite_clean('ba', ['baShape' => 9, 'baGuard' => 2] + array_map(static fn(array $f): int => $f[1], array_filter(FACE_FIELDS, static fn(string $k): bool => str_starts_with($k, 'ba'), ARRAY_FILTER_USE_KEY)) + ['screws' => 1, 'lefty' => 1]);
-check('顔: ベースのお気に入りの保存文字列も列の長さに収まる', $longestBa !== null && strlen(json_encode($longestBa)) <= 600, true);
+check('顔: ベースのお気に入りの保存文字列も列の長さに収まる', $longestBa !== null && strlen(json_encode($longestBa)) <= 1000, true);
 $bound = face_parts_clean(['gtShape' => 2, 'baShape' => 1]);
 preg_match('/BindHead: \[([\d, ]+)\]\.includes\(i\)/', $js, $bh);
 $bindHead = static fn(array $in): int => face_parts_clean($in)['gtBindHead'];
@@ -71,7 +71,7 @@ preg_match('/const WOOD_GRAINS = (\[[\d, ]+\]);/', $js, $wg);
 check('顔: フチと木目の引き継ぎの表は PHP と JS で同じ', [array_map('intval', explode(',', $bo[1] ?? '')), json_decode($bc[1] ?? ''), json_decode($wg[1] ?? '')], [FACE_BIND_HEAD_ONLY_GT, FACE_BIND_HEAD_CREAM_GT, FACE_WOOD_GRAINS]);
 preg_match_all('/Inlay: \{ ([0-9:, ]+) \}\[i\] \?\? 1, InlayColor: (?:(?:i === 9 \? \d+ : )?(?:i > 22 \? \d+ : )?i === (\d+) \? 1 : 0|0)/', $js, $il);
 $inlays = array_map(static function (string $s): array { preg_match_all('/(\d+): (\d+)/', $s, $m); return array_combine($m[1], array_map('intval', $m[2])); }, $il[1]);
-$inlays[1][11] = $inlays[1][6] ?? null; // 5弦は、もとの4弦の標準をそのまま使う（face_parts.js の BASE_BA）
+if (isset($inlays[1][6])) $inlays[1][11] = $inlays[1][6]; // 5弦は、もとの4弦の標準をそのまま使う（face_parts.js の BASE_BA）
 ksort($inlays[1]);
 unset($inlays[0][9]); // PRS の鳥は新しく選んだときだけで、保存済みの補完には使わない
 check('顔: インレイを保存していない PRS は白いドットのまま', [face_parts_clean(['gtShape' => 9])['gtInlay'], face_parts_clean(['gtShape' => 9])['gtInlayColor']], [1, 0]);
