@@ -14,6 +14,7 @@ import { V, PI, box, builder, darker } from './face_shapes.js';
 import { topFace, toEdge, underLine } from './guitar_geometry.js';
 import { MM } from './guitar_rules.js';
 import { METAL } from './guitar_paint.js';
+import { wiresOf } from './guitar_wiring.js';
 
 const ROUTE_DEEP = 17;   // ピックアップの穴
 const CONTROL_DEEP = 36; // つまみの穴
@@ -264,20 +265,20 @@ function electronics(b, detail) {
       block(12, 28, 9, [0, 0, -5.4, x, y, z], turn, CAN);
       for (let i = -1; i <= 1; i++) block(2, 1.4, 4, [3, i * 6, -11.4, x, y, z], turn, TIN);
     },
-    /** コンデンサー。long = 円筒、ほかは丸い板 */
-    capacitor([ax, ay, az], [bx, by, bz], long) {
-      const at = V((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
-      const way = V(bx - ax, by - ay, bz - az).normalize();
-      const turn = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), way);
-      const body = (line, hex, finish = 'plastic') => b.add(new THREE.LatheGeometry(line.map(([r, h]) => new THREE.Vector2(r * MM, h * MM)), fine ? 16 : 8).applyQuaternion(turn).translate(at.x, at.y, at.z), hex, { finish });
-      if (long) {
-        body([[0, -11], [3.6, -11], [4.4, -10.2], [4.4, 10.2], [3.6, 11], [0, 11]], '#2a2020');
-        body([[4.5, -6.6], [4.5, -5]], '#c4552c');
-        body([[4.5, 4], [4.5, 5.6]], '#c4552c');
-      } else {
-        body([[0, -8], [3.7, -8], [3.7, 8], [0, 8]], '#d9bd86', 'matte');
-      }
-      this.wire([[ax, ay, az], at.toArray(), [bx, by, bz]], TIN, 0.4);
+    /** コンデンサ。ポットの背中や端子の上に載る。at = 本体の中心、long = 筒、ほかは丸い板。両端の足は線で描く */
+    capacitor(at, turn, long) {
+      const body = (g, hex, finish) => b.add(g.rotateZ(turn).translate(...at), hex, { finish });
+      if (!long) { body(new THREE.LatheGeometry([[0, -1.5], [5.2, -1.5], [6, -0.7], [6, 0.7], [5.2, 1.5], [0, 1.5]].map(([r, h]) => new THREE.Vector2(r * MM, h * MM)), fine ? 20 : 10).rotateX(PI / 2), '#cf7f2c', 'matte'); return; }
+      const tube = (line, hex, finish = 'plastic') => body(new THREE.LatheGeometry(line.map(([r, h]) => new THREE.Vector2(r * MM, h * MM)), fine ? 16 : 8).rotateZ(PI / 2), hex, finish);
+      tube([[0, -9], [2.9, -9], [3.6, -8.2], [3.6, 8.2], [2.9, 9], [0, 9]], '#2a2020');
+      tube([[3.7, -5.4], [3.7, -4]], '#c4552c');
+      tube([[3.7, 3.2], [3.7, 4.6]], '#c4552c');
+    },
+    /** 電池で動く形の、部品の載った基板 */
+    board(x, y, z) {
+      block(34, 22, 1.6, [0, 0, 0, x, y, z], 0, '#2f6b45', 'matte');
+      block(7, 6, 3, [-8, 3, -2, x, y, z], 0, '#1b1b1f', 'plastic');
+      for (const [dx, dy] of [[4, -4], [10, 4], [-2, -6]]) b.add(new THREE.CylinderGeometry(2.4 * MM, 2.4 * MM, 6 * MM, 12).rotateX(PI / 2).translate(x + dx * MM, y + dy * MM, z - 3.8 * MM), '#27466e', { finish: 'plastic' });
     },
     wire(points, hex, r = 0.85) {
       const curve = new THREE.CatmullRomCurve3(points.map((p) => V(...p)), false, 'centripetal');
@@ -322,11 +323,12 @@ export function bareShaft(b, { x, y, z, detail, turn = 0, solid = false }) {
 export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pickups, ears, mount: seat, controls, covers, lids, pocket, jack, hollow, humbucker, detail, bolts = [], flow = false }) {
   const roads = {}; // 電流の通り道。名前は、instrument_voice.js の FLOWS の名前と番号
   /** back = 戻りの線。電流は反対へ流れる */
-  const road = (role, points, { back = false, pickup = null, r = 1.5, closed = false } = {}) => {
+  /** used = 鳴っているときだけ流れるピックアップの番号 */
+  const road = (role, points, { back = false, used = null, r = 1.5, closed = false } = {}) => {
     if (!flow) return;
     const curve = new THREE.CatmullRomCurve3(points.map((p) => V(...p)), closed, 'centripetal');
     const g = new THREE.TubeGeometry(curve, points.length * 8, r * MM, 7, closed);
-    g.userData = { role, back, pickup, long: curve.getLength() };
+    g.userData = { role, back, used, long: curve.getLength() };
     roads[`${role}:${Object.keys(roads).length}`] = g;
   };
   const holes = [];
@@ -408,13 +410,12 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
     dig(ring);
     return centreOf(ring);
   };
-  let gate = null; // つまみの穴へ入る溝の中央
   if (!hollow) {
     if (traced.straight !== false) order.slice(1).forEach((s, i) => trench([order[i].x * 0.5, order[i].y], [s.x * 0.5, s.y], s.ring));
     if (main && order.length) {
       const [mx, my] = centreOf(main);
       const last = order.reduce((a, s) => (Math.hypot(s.x - mx, s.y - my) < Math.hypot(a.x - mx, a.y - my) ? s : a));
-      if (!routes.some((r) => main.some(([x, y]) => underLine(r, x, y)))) gate = trench([last.x, last.y], [mx, my], main) || null;
+      if (!routes.some((r) => main.some(([x, y]) => underLine(r, x, y)))) trench([last.x, last.y], [mx, my], main);
     }
     for (const ring of routes) add('route', ring, ROUTE_DEEP * MM);
   }
@@ -494,8 +495,13 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
     }
     return best[0];
   };
+  const towards = (v) => { // 端子を、いちばん近い隣の部品へ向ける
+    const o = controls.filter((q) => q !== v).sort((p, q) => Math.hypot(p.x - v.x, p.y - v.y) - Math.hypot(q.x - v.x, q.y - v.y))[0];
+    return o ? Math.atan2(o.x - v.x, v.y - o.y) : 0;
+  };
+  const turns = controls.map((v, i) => (v.dir ? Math.atan2(v.dir[1], v.dir[0]) - PI / 2 : v.kind === 'pot' ? facing(v, towards(v)) : v.kind === 'toggle' ? 0 : TURNS[i % 5]));
   controls.forEach((v, i) => {
-    const turn = v.dir ? Math.atan2(v.dir[1], v.dir[0]) - PI / 2 : (v.kind === 'pot' ? facing(v, TURNS[i % 5]) : TURNS[i % 5]);
+    const turn = turns[i];
     t.squash = v.kind === 'pot' ? 1 : room(v);
     t[v.kind](v.x, v.y, mount(v), turn);
   });
@@ -506,64 +512,83 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
     b.add(new THREE.ExtrudeGeometry(new THREE.Shape(roundRect(0, 0, m.w * 0.93, m.h * 0.86, m.r * 0.9).map(([x, y]) => new THREE.Vector2(x, y))), { depth: 13 * MM, bevelEnabled: false }).rotateZ(m.turn || 0).translate(m.x, m.y, top - 13 * MM), '#1d1b1f', { finish: 'plastic' });
   }
   b.part('wire');
-  const pots = controls.filter((v) => v.kind === 'pot');
-  const switches = controls.filter((v) => v.kind !== 'pot');
-  const hub = switches.find((v) => v.kind === 'blade' || v.kind === 'toggle') || pots[0];
-  const low = (v, d = 14) => mount(v) - d * MM;
-  if (hub) {
-    const centre = main ? centreOf(main) : centreOf(pots.length ? pots.map((v) => [v.x, v.y]) : [[hub.x, hub.y]]);
-    let count = -1;
-    const numbers = order.map((m, i) => { // 何番目のピックアップか。左右に分かれたコイル（プレシジョンベース）は1つに数える
-      const before = order[i - 1];
-      return before && Math.abs(before.x - m.x) > 10 * MM && before.y - m.y < 45 * MM ? count : ++count;
-    });
-    order.forEach((m, i) => road('pickup', roundRect(m.x, m.y, m.w * 0.9, m.h * 0.8, m.r * 0.8, m.turn || 0).map(([x, y]) => [x, y, surf(m.x, m.y) + 1 * MM]), { pickup: numbers[i], closed: true })); // コイルを回る分
-    order.forEach((m, i) => { // ピックアップから切り替え（無ければ最初のポット）へ
-      const z = surf(m.x, m.y) - (ROUTE_DEEP - 2.6) * MM;
-      const side = Math.sign(centre[0] - m.x) || 1;
-      const out = [m.x + side * m.w * 0.28, m.y - m.h * 0.3];
-      const mids = order.slice(i + 1).map((s, k) => [s.x * 0.3 + (i - 1 + k) * 1.6 * MM, s.y + s.h * 0.1, z - k * 0.4 * MM]); // ほかのピックアップの下をくぐる
-      const colors = humbucker ? [BRAID] : CLOTH;
-      colors.forEach((hex, k) => {
-        const off = (k * 3 + i * 2.4 - 2) * MM;
-        const line = [[m.x + side * m.w * 0.1, m.y - m.h * 0.2 + off * 0.4, z], [out[0], out[1] + off, z], ...mids, ...(gate ? [[gate[0] + off, gate[1] + off, z]] : []), [(centre[0] + hub.x) / 2 + off, (centre[1] + hub.y) / 2 + off, low(hub, 18)], [hub.x - side * 6 * MM + off, hub.y + (i - 1) * 6 * MM, low(hub, 15)]];
-        t.wire(line, hex, humbucker ? 1.6 : 0.9);
-        road('pickup', line, { back: k > 0, pickup: numbers[i], r: humbucker ? 2.1 : 1.5 });
-      });
-    });
-    const chain = [...(pots.includes(hub) ? [] : [hub]), ...pots];
-    chain.slice(1).forEach((v, i) => {
-      const a = chain[i];
-      const bow = [(a.y - v.y) * 0.22, (v.x - a.x) * 0.22];
-      for (const [k, hex] of CLOTH.entries()) {
-        const line = [[a.x + k * 5 * MM, a.y - 5 * MM, low(a, 12)], [(a.x + v.x) / 2 + bow[0] * (k ? -1 : 1), (a.y + v.y) / 2 + bow[1] * (k ? -1 : 1), Math.min(low(a, 17), low(v, 17))], [v.x - 4 * MM + k * 6 * MM, v.y + 6 * MM, low(v, 12)]];
-        t.wire(line, hex);
-        road(v === pots[0] ? 'pickup' : 'tone', line, { back: k > 0 });
-      }
-    });
-    for (let i = 0; i + 1 < pots.length && i < 3; i += pots.length > 3 ? 2 : 1) { // 隣り合うポットのあいだのコンデンサー
-      const [a, v] = [pots[i], pots[i + 1]];
-      const [dx, dy] = [v.x - a.x, v.y - a.y];
-      const l = Math.hypot(dx, dy) || 1;
-      const past = [-dy / l * 9 * MM, dx / l * 9 * MM];
-      const ends = [[a.x + dx * 0.2 + past[0], a.y + dy * 0.2 + past[1], low(a, 15.5)], [a.x + dx * 0.8 + past[0], a.y + dy * 0.8 + past[1], low(v, 15.5)]];
-      t.capacitor(...ends, humbucker);
-      road('tone', ends, { r: humbucker ? 5 : 4.3 });
-      if (pots.length <= 3) break;
+  /* 線。つなぎ方は guitar_wiring.js。端子から端子へ引く */
+  let count = -1;
+  const numbers = order.map((m, i) => { // 何番目のピックアップか。左右に分かれたコイル（プレシジョンベース）は1つに数える
+    const near = order[i - 1];
+    return near && Math.abs(near.x - m.x) > 10 * MM && near.y - m.y < 45 * MM ? count : ++count;
+  });
+  const floor = back + 4 * MM; // これより下は裏の板
+  const deep = (v) => mount(v) - 14 * MM;
+  const potsAt = controls.filter((v) => v.kind === 'pot');
+  const plank = potsAt.length ? [...centreOf(potsAt.map((v) => [v.x, v.y])), Math.max(floor, Math.min(...potsAt.map(deep)) - 3 * MM)] : null;
+  const links = wiresOf(pre, shape, controls, count + 1, jack);
+  if (links.some(({ from, to }) => from[0] === 'board' || to[0] === 'board')) { b.part('pot'); t.board(...plank); b.part('wire'); }
+  const shared = new Map(); // 同じ所に付く線を、少しずつずらす
+  /** 端子の位置と、線が出ていく向き { p: [x, y, z], out: [x, y] } */
+  const terminal = ([part, lug]) => {
+    const n = shared.get(`${part}:${lug}`) || 0;
+    shared.set(`${part}:${lug}`, n + 1);
+    if (part === 'board') return { p: [plank[0] + ((n * 7 + lug.length * 5) % 30 - 15) * MM, plank[1] + (lug.startsWith('in') || lug === 'can' ? 9 : -9) * MM, plank[2] - 1.4 * MM], out: [0, lug.startsWith('in') || lug === 'can' ? 1 : -1] };
+    if (part === 'bridge') return { p: [24 * MM, bridge, surf(24 * MM, bridge) - 10 * MM], out: [1, 0] };
+    if (part === 'jack') {
+      const at = V(lug === 'tip' ? -4 * MM : 4 * MM, -29 * MM, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), jack.way)).add(jack.at);
+      return { p: at.toArray(), out: [-jack.way.x * 0.6, -jack.way.y * 0.6] };
     }
-    if (jack) {
-      const last = pots.at(-1) || hub;
-      const root = jack.at.clone().addScaledVector(jack.way, -24 * MM);
-      for (const [k, hex] of CLOTH.entries()) {
-        const line = [[last.x + (k * 6 - 3) * MM, last.y - 6 * MM, low(last, 12)], [(last.x * 2 + root.x) / 3 + k * 4 * MM, (last.y * 2 + root.y) / 3, low(last, 20)], [root.x + (k * 7 - 3.5) * MM, root.y, root.z]];
-        t.wire(line, hex);
-        road('toCable', line, { back: k > 0 });
-      }
+    const v = controls[part], turn = turns[part], k = v.kind === 'pot' ? 1 : room(v), [c, s] = [Math.cos(turn), Math.sin(turn)];
+    const [dx, dy, dz, ox, oy] = v.kind === 'pot' ? (lug === 'can' ? [[-4, 4, -12.6, 0, 1], [4, 3, -12.4, 0, 1], [-3, -4, -12.4, 0, -1], [5, -3, -12.4, 0, -1], [0, 7, -12.4, 0, 1]][n % 5] : [{ in: 5.6, out: 0, earth: -5.6 }[lug], -18.8, -2.4, 0, -1])
+      : v.kind === 'blade' ? [-7, { a0: 3, a1: 2, a2: 1, out: 0, b0: -1, b1: -2, b2: -3 }[lug] * 5.6, -19 * k, -1, 0]
+        : v.kind === 'toggle' ? [{ a0: -3.4, a1: 0, a2: 3.4, out: 0, can: 8.6 }[lug], 0, -33 * k, 0, -1]
+          : v.kind === 'mini' ? [lug === 'out' ? 3.6 : -3.6, 0, -16 * k, 0, -1] : [3, lug === 'out' ? 0 : 6, -13 * k, 1, 0];
+    return { p: [v.x + (dx * c - dy * s) * MM, v.y + (dx * s + dy * c) * MM, mount(v) + dz * MM], out: [ox * c - oy * s, ox * s + oy * c] };
+  };
+  const passage = burrow(poly, holes.filter((h) => h.group !== 'pocket' && h.group !== 'bridge').map((h) => h.ring));
+  const step = ({ p: [x, y, z], out: [ox, oy] }, d, drop) => [x + ox * d * MM, y + oy * d * MM, Math.max(floor, z - drop * MM)];
+  order.forEach((m, i) => road('pickup', roundRect(m.x, m.y, m.w * 0.9, m.h * 0.8, m.r * 0.8, m.turn || 0).map(([x, y]) => [x, y, surf(m.x, m.y) + 1 * MM]), { used: [numbers[i]], closed: true })); // コイルを回る分
+  links.forEach(({ kind, from, to, role, used }, n) => {
+    const back = kind === 'earth', hex = CLOTH[back ? 1 : 0], end = terminal(to), spread = ((n % 5) - 2) * 1.5 * MM;
+    if (String(from[0]).startsWith('pickup')) { // ほかのピックアップの下と、溝をくぐる
+      const own = numbers.indexOf(Number(from[0].slice(6))), i = numbers.lastIndexOf(Number(from[0].slice(6))), m = order[i];
+      if (back && humbucker) { t.wire([step(end, 5, 2), end.p], BRAID, 0.7); return; } // 外側の網がアースで、信号と同じ線。端だけ背中へ
+      const z = Math.max(floor, surf(m.x, m.y) - (ROUTE_DEEP - 2.6) * MM), off = ((back ? 3 : 0) + i * 2.4 - 2) * MM;
+      const side = Math.sign(end.p[0] - m.x) || 1;
+      const line = [[m.x + side * m.w * 0.1, m.y - m.h * 0.2 + off * 0.4, z], [m.x + side * m.w * 0.28, m.y - m.h * 0.3 + off, z],
+        ...passage([m.x + side * m.w * 0.28, m.y - m.h * 0.3 + off], step(end, 6, 4)).map(([x, y]) => [x + off * 0.5, y + off * 0.5, z]), step(end, 6, 4), end.p];
+      if (own !== i) t.wire([[order[own].x, order[own].y, z], line[0]], hex); // 分かれたコイルどうし
+      t.wire(line, humbucker ? BRAID : hex, humbucker ? 1.6 : 0.9);
+      road(role, line, { back, used, r: humbucker ? 2.1 : 1.5 });
+      return;
     }
-  }
+    const start = terminal(from);
+    if (kind === 'cap') { // ポットは背中の上、切り替えは横
+      const v = controls[from[0]], lid = v.kind === 'pot';
+      const at = lid ? [v.x, v.y, mount(v) - (humbucker ? 16 : 14) * MM] : [v.x + 14 * MM, v.y, mount(v) - 22 * room(v) * MM];
+      t.capacitor(at, turns[from[0]], humbucker);
+      const path = [start.p, step(start, lid ? 3 : 1, 5), at, [end.p[0] * 0.6 + at[0] * 0.4, end.p[1] * 0.6 + at[1] * 0.4, at[2]], end.p];
+      t.wire(path, TIN, 0.4);
+      road(role, path, { used, r: 1 });
+      return;
+    }
+    const [a, z] = [start.p, end.p], long = Math.hypot(z[0] - a[0], z[1] - a[1]) || 1;
+    if (from[0] === to[0]) { t.wire([a, step(start, 2, 6), z], hex, 0.6); road(role, [a, step(start, 2, 6), z], { back, used, r: 1.1 }); return; }
+    const low = Math.max(floor, Math.min(a[2], z[2]) - (3 + n % 3) * MM), away = Math.min(0.12 * long, 6 * MM) * (n % 2 ? 1 : -1) + spread;
+    const turnsAt = passage(step(start, 4, 3), step(end, 4, 3));
+    const middle = turnsAt.length ? turnsAt.map(([x, y]) => [x + spread * 0.5, y + spread * 0.5, low]) : [[(a[0] + z[0]) / 2 - (z[1] - a[1]) / long * away, (a[1] + z[1]) / 2 + (z[0] - a[0]) / long * away, low]];
+    const line = [a, step(start, 4, 3), ...middle, step(end, 4, 3), z];
+    t.wire(line, hex);
+    if (role) road(role, line, { back, used });
+  });
   b.part(before);
   const made = carve(holes, wood);
   if (holes.frame) made.hollow.frame = holes.frame;
+  // ハンダで留める所（instrument_fx_solder.js）。穴から見えるものだけ
+  made.joints = controls.flatMap((v, i) => {
+    if (v.kind !== 'pot') return [];
+    const [c, s] = [Math.cos(turns[i]), Math.sin(turns[i])], face = front.includes(v) || hollow;
+    const spots = face ? [-5.6, 0, 5.6].map((dx) => [dx, -18.6, -0.1, 1.7]) : [[-4, 4, -13.35, 3]];
+    return spots.map(([x, y, z, r]) => ({ at: [v.x + (x * c - y * s) * MM, v.y + (x * s + y * c) * MM, mount(v) + z * MM], r: r * MM, side: face ? 1 : -1 }))
+      .filter(({ at: [x, y] }) => hollow || holes.some((h) => (face ? h.side === 1 && !['pocket', 'bridge'].includes(h.group) : h.side === -1 && h.group === 'rear') && underLine(h.ring, x, y)));
+  });
   if (flow) {
     for (const g of Object.values(roads)) g.userData.buried = Boolean(hollow) || rear.some((v) => v.kind === 'pot'); // 電装が木の中にあり、ピックガードを透かすだけでは見えない
     made.flow = roads;
@@ -574,6 +599,55 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
     made.pocket.frame = seen.build();
   }
   return made;
+}
+
+/** 線の通り道。(from, to) => 曲がる点 [[x, y], …]。穴の中を優先し、穴の無い所は木に開けた細い穴として通る。胴の外へは出ない。poly = 胴の輪郭、rooms = 穴の輪郭 */
+function burrow(poly, rooms) {
+  const CELL = 5 * MM, xs = poly.map(([x]) => x), ys = poly.map(([, y]) => y);
+  const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
+  const [w, h] = [Math.ceil((Math.max(...xs) - x0) / CELL) + 1, Math.ceil((Math.max(...ys) - y0) / CELL) + 1];
+  const costs = new Float32Array(w * h); // 0 = まだ調べていない
+  const at = (i) => [x0 + (i % w) * CELL, y0 + Math.floor(i / w) * CELL];
+  const clamp = THREE.MathUtils.clamp;
+  const near = ([x, y]) => clamp(Math.round((x - x0) / CELL), 0, w - 1) + clamp(Math.round((y - y0) / CELL), 0, h - 1) * w;
+  const cost = (i) => {
+    if (costs[i]) return costs[i];
+    const [x, y] = at(i), edge = underLine(poly, x, y) ? toEdge(poly, x, y) : 0;
+    return (costs[i] = edge < 7 * MM ? 60 : rooms.some((ring) => underLine(ring, x, y)) ? 1 : 3);
+  };
+  const straight = (a, z) => { // まっすぐ引いたときの重さ
+    const long = Math.hypot(z[0] - a[0], z[1] - a[1]), n = Math.max(1, Math.ceil(long / CELL));
+    let sum = 0;
+    for (let k = 0; k <= n; k++) sum += cost(near([a[0] + (z[0] - a[0]) * k / n, a[1] + (z[1] - a[1]) * k / n]));
+    return sum / (n + 1) * long / CELL;
+  };
+  return (from, to) => {
+    if (straight(from, to) <= Math.hypot(to[0] - from[0], to[1] - from[1]) / CELL * 1.05) return [];
+    const [start, goal] = [near(from), near(to)];
+    const best = new Float32Array(w * h).fill(Infinity), prev = new Int32Array(w * h).fill(-1), queue = [[start]];
+    best[start] = 0;
+    for (let d = 0; d < queue.length && best[goal] * 10 >= d; d++) for (const i of queue[d] || []) {
+      if (Math.floor(best[i] * 10) < d) continue;
+      const [cx, cy] = [i % w, Math.floor(i / w)];
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if ((!dx && !dy) || cx + dx < 0 || cx + dx >= w || cy + dy < 0 || cy + dy >= h) continue;
+        const j = i + dx + dy * w, sum = best[i] + Math.hypot(dx, dy) * (cost(i) + cost(j)) / 2;
+        if (sum < best[j] - 1e-4) { best[j] = sum; prev[j] = i; (queue[Math.floor(sum * 10)] ||= []).push(j); }
+      }
+    }
+    const path = [];
+    for (let i = goal; i >= 0; i = prev[i]) path.unshift(i);
+    const bends = []; // ます目の角を取り、まっすぐ引ける所はまとめる
+    for (let k = 0; k < path.length - 1;) {
+      let next = k + 1;
+      for (let j = path.length - 1; j > next; j--) if (straight(at(path[k]), at(path[j])) <= (best[path[j]] - best[path[k]]) * 1.04 + 0.3) { next = j; break; }
+      const [a, z] = [at(path[k]), at(path[next])], n = Math.ceil(Math.hypot(z[0] - a[0], z[1] - a[1]) / (28 * MM));
+      for (let m = 1; m <= n; m++) bends.push([a[0] + (z[0] - a[0]) * m / n, a[1] + (z[1] - a[1]) * m / n]);
+      k = next;
+    }
+    const room = 9 * MM; // 端子のすぐそばの点は、線が折り返すので抜く
+    return bends.filter(([x, y]) => Math.hypot(x - from[0], y - from[1]) > room && Math.hypot(x - to[0], y - to[1]) > room);
+  };
 }
 
 /** 空洞の中の木。kind = 'block'（ES-335 の中央の太い木）か 'trestle'（グレッチの2本の橋）か 'rick'（リッケンバッカーの、下の端につながる塊） */

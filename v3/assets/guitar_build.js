@@ -1680,7 +1680,11 @@ function stringed(p, bass, detail = 1) {
     if (holed) inside.head = holed;
   }
   const scale = bass ? BASS_SCALE : 1;
-  if (inside) for (const set of Object.values(inside)) for (const g of Object.values(set)) if (bass) g.scale(scale, scale, 1);
+  if (inside && bass) {
+    const { joints, ...sets } = inside;
+    for (const set of Object.values(sets)) for (const g of Object.values(set)) g.scale(scale, scale, 1);
+    for (const joint of joints) { joint.at[0] *= scale; joint.at[1] *= scale; joint.r *= scale; }
+  }
   if (bass) m.geometry.scale(scale, scale, 1);
   // 楽器シミュレーターの見本が寄って写す所（高さだけ）。neck は7フレットの印の所、pickups はネック側から
   const bassSlots = bass && c && (c.puSlots || BASS_SLOTS[p.baShape]);

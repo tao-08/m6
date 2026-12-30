@@ -44,17 +44,17 @@ export function xray(obj, pre, p) {
   if (buried) group.add(flat(slice(source.geometry, (name) => ['body', 'bind', 'lid'].includes(name)), WOOD, ORDER.glass));
   group.add(flat(slice(source.geometry, (name) => name === 'guard'), PLATE, ORDER.glass + 0.1));
   const lines = roads.map((geometry) => {
-    const { role, back, pickup, long } = geometry.userData, material = glow();
+    const { role, back, used, long } = geometry.userData, material = glow();
     material.uniforms.dots.value = Math.max(1, Math.round(long / GAP));
     const mesh = flat(geometry, material, ORDER.glass + 1);
     mesh.visible = false;
     group.add(mesh);
-    return { role, back, pickup, mesh, uniforms: material.uniforms };
+    return { role, back, used, mesh, uniforms: material.uniforms };
   });
   /** levels = 所ごとの強さ 0〜1、swing = 粒の往復 -1〜1、used = 鳴っているピックアップの番号 */
   return ({ levels, swing, used }) => {
-    for (const { role, back, pickup, mesh, uniforms } of lines) {
-      const level = pickup === null || used.includes(pickup) ? levels[role] : 0;
+    for (const { role, back, used: only, mesh, uniforms } of lines) {
+      const level = !only || only.some((i) => used.includes(i)) ? levels[role] : 0;
       mesh.visible = level > 0;
       uniforms.level.value = level;
       uniforms.shift.value = level * swing * (back ? -0.9 : 0.9);
