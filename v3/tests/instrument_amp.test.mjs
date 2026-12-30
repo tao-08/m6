@@ -44,7 +44,7 @@ console.log('  ok   アンプ: 低音・中音・高音のつまみが効く');
 /* すべてのアンプ: 無音は無音、どのつまみでも割れ続けたり発振したりしない */
 for (const [kind, amp] of Object.entries(AMPS)) {
   assert.ok(peak(play(kind, {}, 0), RATE * 0.1) < 1e-3, `${kind}: 無音なのに音が出る`); // 鳴らし始めの小さい揺れは除く
-  for (const knobs of [{}, { gain: 1, master: 1, bass: 1, mid: 1, treble: 1 }]) {
+  for (const knobs of [{}, { gain: 1, master: 1, bass: 1, mid: 1, treble: 1, presence: 1 }]) {
     const w = play(kind, knobs, amp.bass ? 0.9 : 0.6, { seconds: 1.5, stop: 0.2 });
     assert.ok(w.every(Number.isFinite), `${kind}: 数でない値`);
     assert.ok(peak(w) < (knobs.gain ? 25 : 2.5), `${kind}: 大きさ ${peak(w)}`);
@@ -70,7 +70,7 @@ console.log('  ok   アンプ: ゲインで歪みが増え、アンプごとに�
   assert.ok(low('lead2') > 1.5 * low('lead1'), 'リード2 がリード1 より大きく増幅しない');
   for (const mode of Object.keys(AMPS.dsl.modes)) {
     assert.ok(peak(play('dsl', { mode }, 0), RATE * 0.1) < 1e-3, `${mode}: 無音なのに音が出る`);
-    const w = play('dsl', { mode, gain: 1, master: 1, bass: 1, mid: 1, treble: 1 }, 0.6, { seconds: 1.5, stop: 0.2 });
+    const w = play('dsl', { mode, gain: 1, master: 1, bass: 1, mid: 1, treble: 1, presence: 1 }, 0.6, { seconds: 1.5, stop: 0.2 });
     assert.ok(w.every(Number.isFinite) && peak(w) < 25 && peak(w, RATE * 1.2) < 0.02 * peak(w), `${mode}: 音を止めても鳴り続ける`);
     const amp = createAmp('dsl', { mode }, RATE * 2), [, ...rest] = amp.probe(0);
     assert.equal(rest.length, 11, `${mode}: 絵に渡す値の数`);
@@ -126,6 +126,13 @@ for (const kind of Object.keys(AMPS).filter((k) => !AMPS[k].bass)) {
   assert.ok(at(120) < 2 * at(2500), `${kind}: 低い音が出すぎ ${at(120) / at(2500)}`);
 }
 console.log('  ok   アンプ: 低い音が出すぎない');
+
+/* プレゼンス（JCM800・JCM2000・Bassman）は高い音を増やし、AC30 のカットは減らす。低い音はほとんど変わらない */
+for (const [kind, id, want] of [['marshall', 'presence', 1], ['dsl', 'presence', 1], ['bassman', 'presence', 1], ['vox', 'cut', -1]]) {
+  const at = (x, f) => level(play(kind, { [id]: x, gain: 0.2, ...(kind === 'dsl' && { mode: 'crunch' }) }, 0.001, { f }), f), db = (f) => 20 * Math.log10(at(1, f) / at(0, f));
+  assert.ok(want * db(4000) > 2 && Math.abs(db(110)) < 1, `${kind} の ${id}: 4kHz ${db(4000)} dB、110Hz ${db(110)} dB`);
+}
+console.log('  ok   アンプ: プレゼンスとカットが、高い音だけに効く');
 
 /* つまみを回しても、波が途切れない（一度に動かすと、波の折れは 700 倍になった） */
 {
