@@ -90,7 +90,7 @@ export function backDetails(b, { skin, pre, shapeIndex, poly, body, rim, front, 
     const [hw, hh] = [pw / 2 - cr, ph / 2 - cr];
     const plate = new THREE.Shape().absarc(hw, hh, cr, 0, PI / 2).absarc(-hw, hh, cr, PI / 2, PI).absarc(-hw, -hh, cr, PI, PI * 1.5).absarc(hw, -hh, cr, PI * 1.5, PI * 2);
     b.add(new THREE.ExtrudeGeometry(plate, { depth: 0.002, bevelEnabled: false, curveSegments: 6 }).translate(0, y, flatBack - 0.002), metal);
-    for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+    for (const sx of [-1, 1]) for (const sy of body.curves?.boltRows === 3 ? [-1, 0, 1] : [-1, 1]) {
       const sxp = sx * pw * 0.37;
       const syp = y + sy * ph * 0.4;
       b.add(new THREE.CylinderGeometry(0.0046, 0.0052, 0.0018, 12).rotateX(PI / 2).translate(sxp, syp, flatBack - 0.0028), metal);
@@ -225,7 +225,7 @@ export function explorerBack(b, { body, rim, metal }) {
 export function backLids(b, c, deep, metal) {
   const u = c.scale / 1000;
   for (const { d, color, screws, holes = [] } of c.lids) {
-    b.add(new THREE.ExtrudeGeometry(curveShape(d, c.scale), { depth: 0.0016, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -deep - 0.0016), color, { finish: 'plastic' });
+    b.add(new THREE.ExtrudeGeometry(curveShape(d, c.scale), { depth: 0.0016, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -deep - 0.0016), color === 'metal' ? metal : color, { finish: color === 'metal' ? 'metal' : 'plastic' });
     for (const [x, y] of screws) {
       b.add(new THREE.CylinderGeometry(0.0026, 0.0029, 0.0009, 12).rotateX(PI / 2).translate(x * u, -y * u, -deep - 0.0019), darker(metal, 0.15));
       for (const turn of [0.5, 0.5 + PI / 2]) b.add(box(0.0036, 0.0007, 0.0004, V()).rotateZ(turn).translate(x * u, -y * u, -deep - 0.0024), darker(metal, 0.6));

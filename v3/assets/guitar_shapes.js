@@ -2,7 +2,7 @@
 import * as THREE from './toon/vendor/three.module.js';
 import { HUMMINGBIRD, DOVE } from './face_guard_art.js';
 import { PI, outline } from './face_shapes.js';
-import { ST_HEAD, LP_HEAD, JM_HEAD, FV_HEAD, EX_HEAD, PR_HEAD, AC_HEAD, RS_HEAD, GR_HEAD, DK_HEAD, MU_HEAD, PA_HEAD, RK_HEAD, R6_HEAD, PB_HEAD, SR_HEAD, TRBX_HEAD, BB_HEAD } from './guitar_head_data.js';
+import { ST_HEAD, LP_HEAD, JM_HEAD, FV_HEAD, EX_HEAD, PR_HEAD, AC_HEAD, RS_HEAD, GR_HEAD, DK_HEAD, MU_HEAD, PA_HEAD, RK_HEAD, R6_HEAD, PB_HEAD, SR_HEAD, TRBX_HEAD, BB_HEAD, TRBX5_HEAD, SR5_HEAD, FV5_HEAD } from './guitar_head_data.js';
 
 /* ジャズマスターのピックガードとネジ。プリセットのある型と無い型で共通 */
 const JM_GUARD = 'M -37 -218 C -52 -228 -62 -222 -76 -227 C -96 -234 -106 -256 -122 -256 C -132 -256 -136 -246 -135 -232 C -131 -180 -104 -108 -82 -52 C -68 -18 -72 14 -70 38 C -68 66 -64 78 -46 78 L 52 78 C 66 78 74 82 82 91 C 108 122 140 171 184 171 C 196 171 200 164 196 154 C 186 124 133 62 133 0 C 133 -42 166 -70 166 -120 C 166 -155 155 -176 132 -176 C 110 -176 102 -163 78 -163 C 62 -163 48 -168 34 -176 Z';
@@ -823,6 +823,88 @@ export const BASSES = [
     },
     softEdge: [0.004, 0.0125], neck: 0.09 },
 ];
+/*
+ * ----- 5弦のベース -----
+ * 胴は4弦と同じ形（写真で、つまみとピックガードのネジの位置が重なる）。違う所だけを書く。of = もとの形の番号
+ *   size         実物の寸法（guitar_neck.js の REAL_SIZES と同じ並び）
+ *   puSlots      ピックアップの位置（guitar_pickup.js の BASS_SLOTS と同じ並び）
+ *   bridgeWall   ブリッジの後ろの立ち上がりの手前の高さ
+ *   stringHoles  弦が板の穴へ落ちる高さ。胴の裏へ抜ける
+ *   mutes        スティングレイ5のブリッジ（guitar_bridge.js の mutedBridge）
+ *   ferrules     裏の、弦の端を受ける丸い金具の高さ
+ *   boltRows     ネックプレートのネジの段の数
+ */
+const FIVE_STRINGS = [
+  { of: 0, curves: { // American Professional II Precision Bass V
+    size: [330, 864, 20, 47.6, 71, 72],
+    puSlots: [[0, 1], 150],
+    pickups: [[-65, 21, 90, 36, 0, 'split'], [1, 57, 71, 35, 0, 'split']], // 低い弦の側は3本分、高い弦の側は2本分
+    bridge: [-58.5, 212, 117, 60],
+    bridgeLip: [-58.5, 264, 117, 8],
+    saddleBoxes: [[-55, 230, 21, 16.5], [-32.5, 227, 21, 17], [-10.5, 224, 21, 17], [11.5, 221.5, 21, 17], [33.5, 220, 21, 16]],
+    saddles: 228,
+    bridgeWall: 264,
+    stringHoles: 253,
+    screws: { pickup: [[-68.5, 39], [28.5, 39], [-2.5, 74.5], [75.5, 74.5]], bridgePlate: [[-52, 260], [-26, 260], [0, 260], [26, 260], [52, 260]] },
+    ...FV5_HEAD,
+  } },
+  { of: 1, curves: { // American Professional II Jazz Bass V
+    size: [345, 864, 20, 47.6, 71, 72],
+    puSlots: [[0], [1]],
+    pickups: [[-64, 14.5, 128, 27, 0, 'long'], [-64, 131, 128, 27, 0, 'longLow']], // リアは4弦よりネック寄り
+    bridge: [-56, 207, 112, 62],
+    bridgeLip: [-56, 261, 112, 8],
+    saddleBoxes: [[-53, 222, 20, 14.5], [-31.5, 220, 20, 14], [-10, 218, 20, 14], [11.5, 216, 20, 14], [33, 214, 20, 13.5]],
+    saddles: 226,
+    bridgeWall: 261,
+    stringHoles: 249,
+    screws: { pickup: [[-27, 10], [27, 10], [-27, 46], [27, 46]], pickupLow: [[-27, 126.5], [27, 126.5], [-27, 162.5], [27, 162.5]], bridgePlate: [[-49, 256.5], [-24.5, 256.5], [0, 256.5], [24.5, 256.5], [49, 256.5]] },
+    ...FV5_HEAD,
+  } },
+  { of: 2, curves: { // Classic StingRay 5
+    size: [330, 864, 21, 44.5, 69, 70],
+    puSlots: [34, [0]],
+    pickups: [[-51, 103, 102, 46, 0, 'twin']],
+    bridge: [-54, 176, 109, 79],
+    bridgeBase: 'M -42 176 L 42 176 C 45.5 176 47 178 48 182 C 51 192 53.4 202 54.2 212 C 54.4 222 52.6 232 51.4 241 L -51.4 241 C -52.6 232 -54.4 222 -54.2 212 C -53.4 202 -51 192 -48 182 C -47 178 -45.5 176 -42 176 Z',
+    bridgeLip: 'M -52 238.5 L 52 238.5 L 52.6 243 C 52.4 247 50 249 45 250.4 C 30 253.6 15 254.7 0 254.7 C -15 254.7 -30 253.6 -45 250.4 C -50 249 -52.4 247 -52.6 243 Z',
+    bridgePosts: [[-48.5, 214.3], [46.3, 203.7]],
+    saddles: 206,
+    saddleRow: [209.7, 209.4, 204.4, 202.8, 201.9], // 駒の高さ。低い弦から
+    stringHoles: 230.5,
+    mutes: [192.7, 190.5, 188.2, 187.5, 184.6], // 弦を止める黒いスポンジの上の端
+    ferrules: 241,
+    lids: [{ d: 'M 60 121 L 68 113 L 87 113 L 95 121 L 95 176 L 87 184 L 68 184 L 60 176 Z', color: 'metal', screws: [[77.5, 119], [77.5, 178]] }], // 電池のふた
+    boltRows: 3,
+    jackPlate: null, // ジャックは金属の板の下の端に付く
+    jack: [82, 214, 8, 8, 0],
+    jackNut: true,
+    jackShade: 0.22,
+    knobs: [[107, 89, 10], [122.5, 133, 10], [112, 179, 10]],
+    frets: 21,
+    screws: {
+      guardLarge: [[-38.6, -3.3], [32.4, -6.5], [-71.2, 45.8], [66.9, 41], [-77.1, 95.4], [75.5, 91], [-50.5, 152.9], [48.3, 151.3], [-0.5, 162.7]],
+      controlPath: [[97, 74.5], [130, 105.2], [101.5, 115.5], [105.5, 150.4], [136.5, 158.4], [91.5, 189], [109.5, 206], [68, 226]],
+    },
+    ...SR5_HEAD,
+  } },
+  { of: 6, curves: { // TRBX505
+    size: [322, 864, 24, 43, 74, 72],
+    puSlots: [[0], [1]],
+    pickups: [[-72.5, 26, 145, 43, 0, 'box'], [-72.5, 131, 145, 43, 0, 'box']],
+    bridge: [-62, 214, 124, 72],
+    saddles: 236,
+    ...TRBX5_HEAD,
+  } },
+];
+/** 5弦の形の番号 => もとの4弦の番号。5弦は BASSES の最後に並ぶ */
+export const FIVE_OF = {};
+for (const { of, curves } of FIVE_STRINGS) {
+  const own = BASSES[of];
+  FIVE_OF[BASSES.length] = of;
+  const screws = own.curves.screws || curves.screws ? { ...own.curves.screws, ...curves.screws } : undefined;
+  BASSES.push({ ...own, strings: 5, curves: { ...own.curves, oneSide: false, headScaleY: 1, gear: undefined, variants: undefined, ...curves, screws } });
+}
 export const BASS_SCALE = 1.04;
 /* ----- 曲線の形 ----- */
 /** M・L・C・Z だけの d を THREE.Shape にする。k = 縮尺（絵の 1000 が 1。y は上下が逆） */
@@ -890,7 +972,7 @@ function realBody(body) {
 const variantBodies = new Map();
 export function bodyOf(p, bass) {
   const pre = bass ? 'ba' : 'gt';
-  const shape = p[`${pre}Shape`];
+  const shape = (bass && p.baFive) || p[`${pre}Shape`]; // baFive は、組み立ての間だけ使う5弦の形の番号
   const body = (bass ? BASSES : GUITARS)[shape];
   const base = p.real ? realBody(body) : body;
   const guard = p[`${pre}Guard`];

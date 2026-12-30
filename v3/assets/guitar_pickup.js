@@ -77,18 +77,32 @@ export function bassPlaces(p, c) {
   });
 }
 /** ベースのピックアップ1つ。色の番号は gtPuColor と同じ。w・h は形のままの大きさに合わせるとき */
-export function drawBassPickup(b, p, { kind, x, y, pair, w = BASS_PICKUP_SIZES[kind][0], h = BASS_PICKUP_SIZES[kind][1] }, { front, metal, detail }) {
+export function drawBassPickup(b, p, { kind, x, y, pair, w = BASS_PICKUP_SIZES[kind][0], h = BASS_PICKUP_SIZES[kind][1] }, { front, metal, detail, xs }) { // xs = 5弦のときの、弦の横の位置
   const black = '#18171b';
   const hex = [black, metal, black, black, '#f4f2ee', '#e6dec3'][p.baPuColor];
   const pole = p.baPuColor === 0 || p.baPuColor === 2 ? metal : DARK;
   const covered = p.baPuColor === 1;
   const round = detail > 1 ? 12 : 6;
+  const step = xs ? xs[1] - xs[0] : 0;
+  if (xs && kind !== 'mm' && w === BASS_PICKUP_SIZES[kind][0]) w += 0.008; // 5弦は少し長い
+  if (xs && w === BASS_PICKUP_SIZES.mm[0]) w = 0.095;
   const plate = (pw, ph, px, py, r = Math.min(pw, ph) * 0.16) => b.add(roundPlate(pw, ph, r, 0.01, px, py, front + 0.008), hex);
   const dot = (px, py, r = 0.0024) => b.add(circle(r, px, py, front + 0.0185, round), pole);
   const screw = (px, py, turn) => { if (p.screws && detail > 1) slotScrew(b, px, py, front + 0.0188, 0.0022, metal, turn, 10); };
   /** ネジで留める丸い耳 */
   const ear = (px, py, turn) => { b.add(circle(0.0052, px, py, front + 0.018, 12), hex); screw(px, py, turn); };
   if (kind === 'split') { // 左右にずれた2つ。低い弦の側がネック寄り。磁石は弦ごとに2つ
+    if (xs) { // 5弦は、低い弦の側が3本分で高い弦の側が2本分
+      for (const [list, s] of [[xs.slice(0, 3), -1], [xs.slice(3), 1]]) {
+        const cx = (list[0] + list.at(-1)) / 2 + s * 0.001;
+        const cy = y - s * 0.0135;
+        const wide = step * list.length + 0.019;
+        plate(wide, 0.025, cx, cy, 0.004);
+        for (const sx of covered ? [] : list) for (const d of [-1, 1]) dot(sx + d * 0.0038, cy);
+        for (const e of [-1, 1]) ear(cx + e * (wide / 2 + 0.0015), cy, 0.4 + e + s);
+      }
+      return;
+    }
     for (const s of [-1, 1]) {
       const cx = x + s * 0.0215;
       const cy = y - s * 0.0135;
@@ -100,7 +114,8 @@ export function drawBassPickup(b, p, { kind, x, y, pair, w = BASS_PICKUP_SIZES[k
   }
   if (kind === 'jazz') { // 細長い1つ。上下に2つずつの耳と、弦ごとに2つの磁石
     plate(w, h, x, y, h * 0.3);
-    for (let i = 0; !covered && i < 8; i++) dot(x + (Math.floor(i / 2) - 1.5) * w * 0.215 + (i % 2 ? 0.0036 : -0.0036), y);
+    if (xs && !covered) for (const sx of xs) for (const d of [-1, 1]) dot(sx + d * 0.0038, y);
+    for (let i = 0; !xs && !covered && i < 8; i++) dot(x + (Math.floor(i / 2) - 1.5) * w * 0.215 + (i % 2 ? 0.0036 : -0.0036), y);
     for (const [dx, dy] of [[-0.21, 0.5], [0.21, 0.5], [-0.21, -0.5], [0.21, -0.5]]) ear(x + dx * w, y + dy * (h + 0.003), dx * 7 + dy);
     return;
   }
@@ -111,12 +126,17 @@ export function drawBassPickup(b, p, { kind, x, y, pair, w = BASS_PICKUP_SIZES[k
       if (!covered) b.add(roundPlate(wide * 0.64, 0.0036, 0.0016, 0.0008, cx, cy, front + 0.0176), darker(metal, 0.18));
       for (const s of [-1, 1]) screw(cx + s * (wide / 2 - 0.0022), cy, s);
     };
-    if (pair) for (const s of [-1, 1]) bar(x + s * 0.0153, y - s * 0.0125, 0.0507, 0.0235);
+    if (pair) for (const s of [-1, 1]) bar(x + s * 0.0153, y - s * 0.0125, 0.0507 + (xs ? 0.006 : 0), 0.0235);
     else bar(x, y, w, h);
     return;
   }
   plate(w, h, x, y);
   if (kind === 'mm') { // 太い磁石が2列。左右の耳で留める
+    if (xs) { // 5弦は、左に2本と右に1本のネジで留める
+      for (const [s, dy] of [[-1, 0.23], [-1, -0.23], [1, 0]]) screw(x + s * (w / 2 - 0.0035), y + dy * h, s + dy);
+      for (const sx of covered ? [] : xs) for (const s of [-1, 1]) dot(sx, y + s * h * 0.225, 0.0043);
+      return;
+    }
     for (const s of [-1, 1]) ear(x + s * (w / 2 + 0.002), y, s);
     for (let i = 0; !covered && i < 8; i++) dot(x + (i % 4 - 1.5) * w * 0.22, y + (i < 4 ? 1 : -1) * h * 0.23, 0.0038);
     return;
@@ -124,11 +144,11 @@ export function drawBassPickup(b, p, { kind, x, y, pair, w = BASS_PICKUP_SIZES[k
   for (const s of [-1, 1]) screw(x + s * (w / 2 - 0.005), y, s); // ソープバー。両端のネジで留める
 }
 /** TRBX の形のまま。両端に耳のある黒い台に、小さい磁石が2列 */
-export function drawTrbxPickup(b, p, x, y, w, h, { front, metal, detail }) {
+export function drawTrbxPickup(b, p, x, y, w, h, { front, metal, detail, xs }) {
   b.add(roundPlate(w, h, h * 0.18, 0.01, x, y, front + 0.008), '#18171b');
   // 磁石の頭は弦ごとに2つ、2列。黒い本体に沈まないよう、パーツの色によらず明るい銀にする（写真）
-  for (const dy of [0.21, -0.21]) for (const at of [-1.5, -0.5, 0.5, 1.5]) for (const s of [-1, 1]) {
-    b.add(circle(0.0031, x + (at * 0.193 + s * 0.04) * w, y + dy * h, front + 0.0185, detail > 1 ? 14 : 6), '#c9cdd2');
+  for (const dy of [0.21, -0.21]) for (const at of xs ? xs.map((sx) => (sx - x) / w / 0.193) : [-1.5, -0.5, 0.5, 1.5]) for (const s of [-1, 1]) {
+    b.add(circle(0.0031, x + (at * 0.193 + s * (xs ? 0.0046 / w : 0.04)) * w, y + dy * h, front + 0.0185, detail > 1 ? 14 : 6), '#c9cdd2');
   }
   if (p.screws && detail > 1) for (const s of [-1, 1]) slotScrew(b, x + s * (w / 2 - 0.005), y, front + 0.0188, 0.0022, metal, s, 10);
 }

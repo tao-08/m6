@@ -14,7 +14,7 @@ import { createStickers, SIZE } from './instrument_stickers.js';
 import {
   INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
   METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
-  BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES, SHAPE_FAMILIES, familyOf,
+  BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES, SHAPE_FAMILIES, familyOf, stringPairOf,
   instrumentColorSwatches, instrumentColorOrder,
 } from './face_instrument_meta.js';
 
@@ -293,6 +293,7 @@ function drawGrain(val, depth, color) {
  * （ほかの項目を変えても描き直さない）。focus = 寄る所 [spots の名前, 写す幅(m), ピックアップの位置 | 高さのずれ]
  */
 const THUMB_KEYS = {
+  Shape: ['Color', 'Head', 'Metal'],
   Age: ['Color', 'Grain', 'GrainDepth', 'GrainBody', 'Metallic', 'Guard', 'GuardColor', 'Metal'],
   Inlay: ['Neck', 'InlayColor'],
   Guard: ['Color', 'GuardColor', 'Metal'],
@@ -319,7 +320,7 @@ function optionThumb(key, val, focus) {
 function closeup(kind, p, [spot, width, at = 0]) {
   if (!renderer) return null;
   // 細かさは写す所で変える（ブリッジの部品は 3 でないと描かれない。全身と指板は粗くてよく、速い）
-  const obj = buildInstrument(kind, { ...p, real: true, screws: true }, { bridge: 3, pickups: 2, edge: 2 }[spot] || 1);
+  const obj = buildInstrument(kind, { ...p, real: true, screws: true }, { bridge: 3, pickups: 2, edge: 2, head: 2 }[spot] || 1);
   realLook.dress(obj);
   const mesh = obj.children[0];
   const { spots } = mesh.userData;
@@ -827,7 +828,7 @@ const PICKUP_BASE_ORDER = [0, 7, 1, 2, 3, 5, 6, 4];
 const BASS_PICKUP_NAMES = ['標準', 'なし', 'スプリット', 'シングル', 'ハム', 'ソープバー', 'メタルフレーム'];
 const BASS_TONE_NAMES = ['標準', '金属カバー', '黒', '', '白', 'クリーム'];
 // もとから片方に無い形。「標準」と「なし」が同じなので「なし」にまとめる
-const BASS_EMPTY = { baPuF: [2], baPuR: [0] };
+const BASS_EMPTY = { baPuF: [2, 10], baPuR: [0, 8] };
 function bassPickupGroups() {
   if (!FaceParts.PICKUP_SHAPES_BA.includes(parts.baShape)) return [];
   const groups = [['フロント', 'baPuF', 0], ['リア', 'baPuR', 1]].map(([label, key, at]) => optionGroup(
@@ -870,7 +871,7 @@ function shapeGroup(title, key) {
   for (const { name, models } of SHAPE_FAMILIES[instrument] || []) models.forEach(([i], n) => { names[i] = n ? '' : name; }); // まとめた形は、先頭の番号の見本だけ出す
   const shape = parts[key];
   const family = familyOf(instrument, shape);
-  const shown = family ? family.models[0][0] : shape;
+  const shown = family ? family.models[0][0] : stringPairOf(instrument, shape)?.[0] ?? shape;
   const group = thumbGroup(title, key, names, (i) => shapeThumb(instrument, i), null, shown);
   group.classList.add('isim-shapes');
   const selected = group.querySelector('.isim-thumb[aria-pressed="true"]');
@@ -1083,6 +1084,11 @@ function variationGroup(presets) {
   return [optionGroup('バリエーション', 'gtGuard', { [presets[0]]: 'プリセットボタンあり', [presets[1]]: 'プリセットボタンなし' }, ['pickups', 0.27, 0], presets, parts.gtGuard, pickGuardModel)];
 }
 
+/** 4弦・5弦（ベース）。見本は、弦の数が分かるヘッドを写す */
+function stringGroup(pair) {
+  return pair ? [optionGroup('バリエーション', 'baShape', { [pair[0]]: '4弦', [pair[1]]: '5弦' }, ['head', 0.34], pair)] : [];
+}
+
 let lastGuard = 0; // ジャズマスター・ジャガーで最後に付けていたピックガード。「なし」にしても、「あり」で同じ型へ戻す
 /** ジャズマスター・ジャガーのピックガードの欄。型はモデルとバリエーションで選ぶので、付け外しだけを選ぶ */
 function modelGuardGroup([full]) {
@@ -1098,6 +1104,7 @@ function partSections(pre) {
   const guard = guardChoices(FaceParts, pre, parts[`${pre}Shape`]);
   return [
     ...variationGroup(guard.presets),
+    ...stringGroup(stringPairOf(pre, parts[`${pre}Shape`])),
     ...(!guard.order.length ? [] : [
       guard.presets ? modelGuardGroup(guard.presets) : optionGroup('ピックガード', `${pre}Guard`, guard.names, ['body', 0.48], guard.order),
       swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),

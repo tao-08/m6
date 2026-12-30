@@ -310,15 +310,16 @@ function front(t, { post, collar, metal, string, gauge }) {
  *   outline ヘッドの輪郭 [[x, y]…]
  *   k       1mm の大きさ、back = 裏の面の高さ、face(y) = 表の面の高さ、string = 弦を留める高さ、gauges(i) = 弦の太さ(mm)
  */
-export function drawTuners(b, type, { pegs, outline, oneSide, k: unit, back, face, string, gauge = 0.6, metal, detail }) {
+export function drawTuners(b, type, { pegs, outline, oneSide, sides, k: unit, back, face, string, gauge = 0.6, metal, detail }) {
   const kind = KINDS[type.kind];
   const k = unit * (type.size || 1);
   const [first, last] = [pegs[0], pegs.at(-1)];
   const line = Math.hypot(last[0] - first[0], last[1] - first[1]);
   const row = oneSide ? pegs.map((p) => p[1]) : null;
-  pegs.forEach(([x, y]) => {
+  pegs.forEach(([x, y], i) => {
     // つまみの向き。1列に並ぶ形は列に垂直で左、左右に分かれる形は横
-    let dir = [x < 0 ? -1 : 1, 0];
+    const lean = (type.tilt || 0) * PI / 180;
+    let dir = [((sides ? sides[i] : x) < 0 ? -1 : 1) * Math.cos(lean), Math.sin(lean)];
     if (oneSide) dir = [(last[1] - first[1]) / line, (first[0] - last[0]) / line];
     if (oneSide && dir[0] > 0) dir = dir.map((v) => -v);
     let tip = [-dir[1], dir[0]]; // ヘッドの先の向き
