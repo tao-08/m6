@@ -27,7 +27,7 @@ import { toggleSwitch, mustangSlide, miniSwitch, leverSwitch } from './guitar_sw
 import { rickBassPickup } from './guitar_rick_bass.js';
 import { rickTail, rickSwap, stopTail } from './guitar_tail.js';
 import { TAIL, tailParts, throughHoles, backFerrules } from './guitar_tail_parts.js';
-import { mustangVibrato, bigsbyShaft, bigsbyCap, bigsby, BIGSBY_SHAFT_Z, maestro, drawBentArm, ARM_PATH_PLATE, ARM_PATH } from './guitar_vibrato.js';
+import { mustangVibrato, bigsbyShaft, bigsbySidePlate, SIDE_PLATE, bigsbyCap, bigsby, BIGSBY_SHAFT_Z, maestro, drawBentArm, ARM_PATH_PLATE, ARM_PATH } from './guitar_vibrato.js';
 import { slideSwitch, rollerWheel } from './instrument_hardware.js';
 
 /*
@@ -523,7 +523,11 @@ function stringed(p, bass, detail = 1) {
     // 下の縁の傾きに合わせて、縁に垂直に立てる。羽の先は真下へ
     const edgeY = (x) => spans(poly, 0, x)[0] ?? pinY;
     const way = V(pinX ? 0 : (edgeY(0.006) - edgeY(-0.006)) / 0.012, -1, 0).normalize();
-    strapPin(b, V(pinX, pinY, 0).addScaledVector(way, flare), way, metal, pinKind(bass, p[`${pre}Shape`]), detail); // 胴の側面は輪郭より flare だけ外にある
+    // グレッチのビグスビーは、蝶番から側面へ下りる板の上に留める
+    const plated = !bass && c?.bigsby && [1, 8].includes(p.gtArm);
+    const hingeZ = rim + 0.0045;
+    if (plated) bigsbySidePlate(b, { x: (c.bigsby.hinge[0][0] + c.bigsby.hinge[1][0]) / 2 * u, z: hingeZ, wallAt: (x) => edgeY(x) - flare, bright: FaceParts.mix(tailMetal, '#ffffff', 0.3), metal: tailMetal, detail });
+    strapPin(b, V(pinX, pinY, plated ? hingeZ - SIDE_PLATE.long * SIDE_PLATE.pin : 0).addScaledVector(way, flare + (plated ? SIDE_PLATE.thick : 0)), way, metal, pinKind(bass, p[`${pre}Shape`]), detail); // 胴の側面は輪郭より flare だけ外にある
   } else b.add(sphere(V(pinX, pinY, 0), 0.014, 0.014, 0.014, 6, 4), metal);
   /** 曲線の絵の四角 [左, 上, 幅, 高さ, 傾き] を、両端の丸い板にして置く */
   const capsule = ([x, y, w, h, turn = 0], deep, z, hex) => {
