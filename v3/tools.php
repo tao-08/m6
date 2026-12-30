@@ -69,6 +69,8 @@ $tools = [
     ['piano', 'piano', 'ピアノ', '有名なクラシックのメロディーを練習できます。', 'ベータ版'],
     // 画面のドラムセット（個人演奏とレッスン）。記録は端末の中だけで、DB は使わない
     ['drum', 'music_note', 'ドラム', '画面のドラムセットを演奏できます。基本のリズムを練習するレッスンもあります。', 'ベータ版'],
+    // 3D のピンボール（一人用。点数は自己ベストだけ solo_best に残り、ランキングに出る）
+    ['pinball', 'sports_esports', 'ミッドナイトパーク', '停電した遊園地を復旧していく3Dピンボールです。月間ランキングもあります。', 'ベータ版'],
     // 一人用ゲーム（ログインしていれば誰でも。点数は自己ベストだけ solo_best に残り、ランキングに出る = lib/solo_game.php）
     ['chord', 'piano', 'コード鍵盤', '鍵盤で選んだ音のコード名を表示します。音当てもできます。月間ランキングもあります。', 'ベータ版'],
 ];
@@ -108,13 +110,13 @@ $tabs = ['data' => 'データ', 'useful' => '便利ツール', 'admin' => '運�
 // ゲームタブの中の小タブ: 行き先 => 小タブ（tools?tab=game&sub=…）
 $subTabs = ['battle' => '対戦', 'solo' => '一人用', 'instrument' => '楽器'];
 $subOf = ['daifugo' => 'battle', 'gakkiya' => 'battle', 'billiards' => 'battle', 'reversi' => 'battle', 'music_toon' => 'battle',
-    'block' => 'solo', 'intro' => 'solo', 'mines' => 'solo', 'nanpure' => 'solo', 'crane' => 'solo', 'train' => 'solo', 'casino' => 'solo', 'face' => 'solo',
+    'block' => 'solo', 'pinball' => 'solo', 'intro' => 'solo', 'mines' => 'solo', 'nanpure' => 'solo', 'crane' => 'solo', 'train' => 'solo', 'casino' => 'solo', 'face' => 'solo',
     'instrument_sim' => 'instrument', 'instrument_gallery' => 'instrument', 'piano' => 'instrument', 'drum' => 'instrument', 'chord' => 'instrument'];
 $tabOf = [
     'songs' => 'data', 'venue_list' => 'data', 'studio_list' => 'data', 'eat' => 'data', 'special' => 'data',
     'tt_builder' => 'admin', 'studio' => 'admin', 'sheet_templates' => 'admin', 'band_survey' => 'admin', 'setlist_jobs' => 'admin',
     'daifugo' => 'game', 'gakkiya' => 'game', 'billiards' => 'game', 'reversi' => 'game', 'music_toon' => 'game',
-    'block' => 'game', 'intro' => 'game', 'mines' => 'game', 'nanpure' => 'game', 'crane' => 'game', 'train' => 'game', 'casino' => 'game', 'face' => 'game',
+    'block' => 'game', 'pinball' => 'game', 'intro' => 'game', 'mines' => 'game', 'nanpure' => 'game', 'crane' => 'game', 'train' => 'game', 'casino' => 'game', 'face' => 'game',
     'instrument_sim' => 'game', 'instrument_gallery' => 'game', 'piano' => 'game', 'drum' => 'game', 'chord' => 'game',
 ];
 $grouped = array_fill_keys(array_keys($tabs), []);
