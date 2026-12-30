@@ -1098,7 +1098,7 @@ function neckSections(pre) {
 /** ブリッジの名前（gtArm の番号順）。同じ番号でも形で実物の呼び名が違う */
 function bridgeNames(shape) {
   const gibson = [2, 5, 6, 7, 8].includes(shape);
-  const fixed = { 1: '3連サドル', 12: 'Gカットアウト', 16: 'R型', 17: 'R型', 18: 'R型', 19: 'トラピーズ' }[shape] || ([0, 3, 9, 13, 14, 15].includes(shape) ? 'アームなし' : 'チューンOマチック');
+  const fixed = { 1: '3連サドル', 12: 'Gカットアウト', 16: 'R型', 17: 'R型', 18: 'R型', 19: 'トラピーズ', 21: 'Gカットアウト', 22: 'Gカットアウト' }[shape] || ([0, 3, 9, 13, 14, 15].includes(shape) ? 'アームなし' : 'チューンOマチック');
   const arm = gibson ? 'フロイドローズ' : [3, 9].includes(shape) ? 'トレモロ' : 'シンクロ';
   return [fixed, 'ビグスビー', arm, 'フロイドローズ', '6連サドル', 'チューンOマチック', 'ラップアラウンド', 'ムスタング', 'ロッキングバーブリッジ', 'バーブリッジA', 'マエストロ', 'バーブリッジB',
     'トラピーズ', '裏通し', 'ショートヴァイブローラ', 'Vプレート', 'TP-6', 'レストレム', 'サイドウェイ', 'フリクエンセーター', 'R型'];
@@ -1106,8 +1106,8 @@ function bridgeNames(shape) {
 
 /** ブリッジの見本の写し方。胴の端まで伸びるもの（グレッチとリッケンバッカーはどれも）は引き、駒の近くで終わるものは寄る */
 const bridgeFocus = (i) => {
-  if ([12, 19].includes(i) || [12, 16, 17, 18, 19].includes(parts.gtShape) && i !== 1 && i !== 8) return ['bridge', 0.26, -0.085];
-  if ([1, 10, 18].includes(i) || parts.gtShape === 12) return ['bridge', 0.2, -0.025];
+  if ([12, 19].includes(i) || [12, 16, 17, 18, 19, 21, 22].includes(parts.gtShape) && i !== 1 && i !== 8) return ['bridge', 0.26, -0.085];
+  if ([1, 10, 18].includes(i) || [12, 21, 22].includes(parts.gtShape)) return ['bridge', 0.2, -0.025];
   return ['bridge', [14, 15, 17].includes(i) ? 0.16 : 0.12, i === 15 ? -0.03 : -0.012];
 };
 

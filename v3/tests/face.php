@@ -52,7 +52,7 @@ check('顔: 土台の色は土台があるときだけ残す', [$ringOf(['gtShap
 check('顔: 土台の「なし」は保存できる', face_parts_clean(['gtShape' => 2, 'gtPuRing' => 7])['gtPuRing'], 7);
 preg_match('/const FIXED_RING_SHAPES = (\[[0-9, ]*\]);/', $js, $fixedRing);
 check('顔: 枠を外せない形は PHP と JS で同じ', json_decode($fixedRing[1] ?? ''), FACE_FIXED_RING_GT);
-check('顔: 枠を外せない形は「なし」を持てない', array_map(static fn(int $s): int => face_parts_clean(['gtShape' => $s, 'gtPuRing' => 7])['gtPuRing'], FACE_FIXED_RING_GT), [0, 0]);
+check('顔: 枠を外せない形は「なし」を持てない', array_map(static fn(int $s): int => face_parts_clean(['gtShape' => $s, 'gtPuRing' => 7])['gtPuRing'], FACE_FIXED_RING_GT), array_fill(0, count(FACE_FIXED_RING_GT), 0));
 require_once __DIR__ . '/../lib/instrument_favorite.php';
 $longest = instrument_favorite_clean('gt', ['gtGuard' => 2] + array_map(static fn(array $f): int => $f[1], array_filter(FACE_FIELDS, static fn(string $k): bool => str_starts_with($k, 'gt'), ARRAY_FILTER_USE_KEY)) + ['screws' => 1, 'lefty' => 1]);
 check('顔: お気に入りの保存文字列は列の長さ（VARCHAR(600)）に収まる', $longest !== null && strlen(json_encode($longest)) <= 600, true);
@@ -61,7 +61,7 @@ check('顔: ベースのお気に入りの保存文字列も列の長さに収�
 $bound = face_parts_clean(['gtShape' => 2, 'baShape' => 1]);
 preg_match('/BindHead: \[([\d, ]+)\]\.includes\(i\)/', $js, $bh);
 $bindHead = static fn(array $in): int => face_parts_clean($in)['gtBindHead'];
-check('顔: ヘッドのフチの初期値は JS と PHP で同じで、選んだ値が勝つ', [array_map('intval', explode(',', $bh[1] ?? '')), array_map(static fn(int $s): int => $bindHead(['gtShape' => $s]), FACE_BIND_HEAD_GT), $bindHead(['gtShape' => 13, 'gtBindHead' => 0]), $bindHead(['gtShape' => 2]), $bindHead(['gtShape' => 2, 'gtBindHead' => 1])], [FACE_BIND_HEAD_GT, [1, 1, 1], 0, 0, 1]);
+check('顔: ヘッドのフチの初期値は JS と PHP で同じで、選んだ値が勝つ', [array_map('intval', explode(',', $bh[1] ?? '')), array_map(static fn(int $s): int => $bindHead(['gtShape' => $s]), FACE_BIND_HEAD_GT), $bindHead(['gtShape' => 13, 'gtBindHead' => 0]), $bindHead(['gtShape' => 2]), $bindHead(['gtShape' => 2, 'gtBindHead' => 1])], [FACE_BIND_HEAD_GT, array_fill(0, count(FACE_BIND_HEAD_GT), 1), 0, 0, 1]);
 $carry = static function (array $in, string $pre = 'gt'): array { $p = face_parts_clean($in); return [$p["{$pre}Bind"], $p["{$pre}BindBody"], $p["{$pre}BindHead"], $p["{$pre}GrainBody"], $p["{$pre}GrainHead"]]; };
 check('顔: ボディとヘッドを別に選ぶ前のフチは、同じ見た目に引き継ぐ', [$carry(['gtShape' => 13, 'gtBind' => 0, 'gtBindHead' => 1]), $carry(['gtShape' => 6, 'gtBind' => 0, 'gtBindHead' => 1]), $carry(['gtShape' => 2, 'gtBind' => 3, 'gtBindHead' => 1]), $carry(['gtShape' => 11]), $carry(['baBind' => 0, 'baBindHead' => 1], 'ba')], [[1, 0, 1, 1, 0], [2, 0, 1, 1, 0], [3, 1, 1, 1, 0], [2, 0, 1, 1, 0], [1, 0, 1, 1, 0]]);
 check('顔: 前のナチュラルは木の色のヘッドにも引き継ぎ、選んだ値が勝つ', [$carry(['gtGrain' => 2])[4], $carry(['gtGrain' => 2, 'gtHead' => 1])[4], $carry(['gtGrain' => 1])[4], $carry(['gtShape' => FACE_ACOUSTIC, 'gtGrain' => 3])[4], $carry(['gtGrain' => 2, 'gtGrainHead' => 0])[4], $carry(['gtBind' => 0, 'gtBindHead' => 1, 'gtBindBody' => 1])], [1, 0, 0, 0, 0, [0, 1, 1, 1, 0]]);
@@ -69,7 +69,7 @@ preg_match('/BindBody: \[([\d, ]+)\]\.includes\(i\) \? 0 : 1/', $js, $bo);
 preg_match('/const BIND_HEAD_CREAM = (\[[\d, ]+\]);/', $js, $bc);
 preg_match('/const WOOD_GRAINS = (\[[\d, ]+\]);/', $js, $wg);
 check('顔: フチと木目の引き継ぎの表は PHP と JS で同じ', [array_map('intval', explode(',', $bo[1] ?? '')), json_decode($bc[1] ?? ''), json_decode($wg[1] ?? '')], [FACE_BIND_HEAD_ONLY_GT, FACE_BIND_HEAD_CREAM_GT, FACE_WOOD_GRAINS]);
-preg_match_all('/Inlay: \{ ([0-9:, ]+) \}\[i\] \?\? 1, InlayColor: (?:(?:i === 9 \? \d+ : )?i === (\d+) \? 1 : 0|0)/', $js, $il);
+preg_match_all('/Inlay: \{ ([0-9:, ]+) \}\[i\] \?\? 1, InlayColor: (?:(?:i === 9 \? \d+ : )?(?:i > 20 \? \d+ : )?i === (\d+) \? 1 : 0|0)/', $js, $il);
 $inlays = array_map(static function (string $s): array { preg_match_all('/(\d+): (\d+)/', $s, $m); return array_combine($m[1], array_map('intval', $m[2])); }, $il[1]);
 $inlays[1][11] = $inlays[1][6] ?? null; // 5弦は、もとの4弦の標準をそのまま使う（face_parts.js の BASE_BA）
 ksort($inlays[1]);
