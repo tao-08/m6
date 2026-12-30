@@ -32,8 +32,8 @@ function pot(x) {
   return { node: svg('g', {}, svg('circle', { cx: x, cy: 78, r: 17, fill: '#b9bcc4', stroke: '#83868f', 'stroke-width': 2 }), svg('circle', { cx: x, cy: 78, r: 11, fill: '#ececf0' }), hand), turn: (v) => hand.setAttribute('transform', `rotate(${-140 + 280 * v} ${x} 78)`) };
 }
 
-/** onFlow = 電流が変わるたびに、所ごとの強さ 0〜1 と、粒の往復 -1〜1 を受け取る */
-export function createBoard(onFlow) {
+/** onFlow = 電流が変わるたびに、所ごとの強さ 0〜1 と、粒の往復 -1〜1 を受け取る。onTurn(どのつまみ, 位置 0〜1, 手を離したか) = 絵のつまみを回したとき */
+export function createBoard(onFlow, onTurn) {
   const root = svg('svg', { viewBox: '0 0 340 210', class: 'isim-circuit', role: 'img', 'aria-label': '回路と電流' });
   const roads = {}, texts = {};
   const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -66,7 +66,9 @@ export function createBoard(onFlow) {
       ];
     });
     tonePot = pot(X.tone); volumePot = pot(X.volume);
+    grip(tonePot.node, 'tone', X.tone, 78); grip(volumePot.node, 'volume', X.volume, 78);
     eqPots = eq ? [80, 103, 126].map((y) => { const hand = svg('line', { x1: X.amp, y1: y, x2: X.amp, y2: y - 7, stroke: '#1d1d22', 'stroke-width': 2, 'stroke-linecap': 'round' }); return { node: svg('g', {}, svg('circle', { cx: X.amp, cy: y, r: 9, fill: '#ececf0', stroke: '#83868f', 'stroke-width': 2 }), hand), turn: (v) => hand.setAttribute('transform', `rotate(${-140 + 280 * v} ${X.amp} ${y})`) }; }) : [];
+    eqPots.forEach((knob, i) => grip(knob.node, ['low', 'mid', 'high'][i], X.amp, [80, 103, 126][i]));
     for (const name of FLOWS) roads[name] = svg('path', { d: (eq && name === 'tone' ? '' : ROADS[name]) || '', class: 'isim-circuit__flow', opacity: 0 });
     root.replaceChildren(...[
       svg('rect', { width: 340, height: 210, rx: 12, fill: '#1e4a39' }),
@@ -81,8 +83,30 @@ export function createBoard(onFlow) {
       ...label(54, 'ピックアップ', 'coil'), ...(eq ? [] : label(X.tone, 'トーン', 'tone')), ...(late ? [] : label(X.volume, 'ボリューム', 'volume')), ...label(X.cable, active ? '配線' : 'ケーブル', 'cable'), ...label(X.amp, active ? 'プリアンプ' : 'アンプ', 'amp'),
     ].filter(Boolean));
   }
+  let turnedNow = {};
+  /** 絵のつまみを、円を描いて回せるようにする。(x, y) = 軸 */
+  function grip(node, key, x, y) {
+    let from = null, value = 0;
+    const angleAt = (e) => { const at = new DOMPoint(e.clientX, e.clientY).matrixTransform(root.getScreenCTM().inverse()); return [Math.atan2(at.y - y, at.x - x), Math.hypot(at.x - x, at.y - y)]; };
+    node.classList.add('isim-circuit__pot');
+    node.addEventListener('pointerdown', (e) => {
+      if (e.button) return;
+      [from] = angleAt(e); value = turnedNow[key];
+      node.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+    node.addEventListener('pointermove', (e) => {
+      if (from === null) return;
+      const [angle, far] = angleAt(e);
+      if (far > 4) value = Math.min(1, Math.max(0, value + Math.atan2(Math.sin(angle - from), Math.cos(angle - from)) / (280 * Math.PI / 180))); // 軸の真上では向きが決まらない
+      from = angle;
+      onTurn?.(key, value, false);
+    });
+    for (const name of ['pointerup', 'pointercancel']) node.addEventListener(name, () => { if (from === null) return; from = null; onTurn?.(key, value, true); });
+  }
   /** 部品の値。net = instrument_voice.js の netOf が返すもの。turns = つまみの回し具合 */
   function show(net, turns) {
+    turnedNow = { ...turns, ...turns.eq };
     tonePot.turn(turns.tone); volumePot.turn(turns.volume);
     eqPots.forEach((knob, i) => knob.turn([turns.eq.low, turns.eq.mid, turns.eq.high][i]));
     texts.coil.textContent = `${net.h.toFixed(1)} H`; if (texts.tone) texts.tone.textContent = size(net.tone, 'Ω'); if (texts.volume) texts.volume.textContent = size(net.pot, 'Ω');

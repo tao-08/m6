@@ -606,6 +606,7 @@ function stringed(p, bass, detail = 1) {
     lower();
   }
   const knobsTo = b.size();
+  const knobRanges = knobs.map(([x, y], n) => ({ x, y, from: knobSpans[n][0], to: knobSpans[n + 1]?.[0] ?? knobsTo })); // 回すつまみの頂点（instrument_turn.js）
   b.part('pin');
   // ストラップの留め具。胴の下の縁に付ける。下の中央がえぐれた形は、左の羽の先
   const lowest = poly.reduce((low, q) => (q[1] < low[1] ? q : low));
@@ -1715,6 +1716,11 @@ function stringed(p, bass, detail = 1) {
   const scale = bass ? BASS_SCALE : 1;
   if (inside && bass) for (const set of Object.values(inside)) for (const g of Object.values(set)) g.scale(scale, scale, 1);
   if (bass) m.geometry.scale(scale, scale, 1);
+  m.userData.knobs = knobRanges.map(({ x, y, from, to }) => { // r = 見た目の半径、z = 上の面
+    const { position } = m.geometry.attributes, at = { x: x * scale, y: y * scale, z: -Infinity, r: 0, from, to };
+    for (let i = from; i < to; i++) { at.z = Math.max(at.z, position.getZ(i)); at.r = Math.max(at.r, Math.hypot(position.getX(i) - at.x, position.getY(i) - at.y)); }
+    return at;
+  });
   // 楽器シミュレーターの見本が寄って写す所（高さだけ）。neck は7フレットの印の所、pickups はネック側から
   const bassSlots = bass && c && (c.puSlots || BASS_SLOTS[p.baShape]);
   const slotY = bassSlots ? bassSlots.map((s) => (typeof s === 'number' ? -s * u : -(c.pickups[s[0]][1] + c.pickups[s[0]][3] / 2) * u))
@@ -1760,7 +1766,7 @@ function stringed(p, bass, detail = 1) {
       };
     }
   }
-  m.userData = { inside, carry, choices, grip: (top - length * 0.42) * scale, strum: bridge + 0.065, front: front + 0.024, back: depth / 2 + thick, spots };
+  m.userData = { inside, carry, choices, knobs: m.userData.knobs, grip: (top - length * 0.42) * scale, strum: bridge + 0.065, front: front + 0.024, back: depth / 2 + thick, spots };
   return m;
 }
 /** 選んだ形とピックガードに、描けるネジがあるか */
