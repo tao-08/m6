@@ -101,7 +101,7 @@ const trainTokyo = (() => {
   const build = (k, lo, hi) => {
     const { GROUND, FLOOR, at, box, tube, quad, card, wire, plant, weeds, signal, rgb, mul, rand, LEGS } = k;
     const { on, rib, each, zero, land, track, NONE, cross, hang, arch, truss, stand, between } = trainEast.tools(k, lo, hi);
-    const [KANDA, TOKYO] = LEGS.slice(2).map((l) => l.stop);
+    const [KANDA, TOKYO] = LEGS.slice(-2).map((l) => l.stop);
     land(cut);
 
     // ---- 線路 ----
@@ -518,7 +518,7 @@ const trainTokyo = (() => {
 
     // ---- 停止位置・残りの距離・制限速度の札 ----
     zero(() => {
-      LEGS.slice(2).forEach(({ stop, limits }, i) => {
+      LEGS.slice(-2).forEach(({ stop, limits }, i) => {
         if (stop + 6 >= lo && stop + 6 < hi) {
           const x = i ? 1.95 : -1.9;
           tube('flat', [[stop + 6.05, x, GROUND], [stop + 6.05, x, 1]], 0.04, '#444a4e', 6);

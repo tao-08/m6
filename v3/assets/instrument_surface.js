@@ -408,15 +408,15 @@ export const STICKER_AREA = { x: 0, y: 0, size: 0.6 };
 
 /**
  * 材質に、木目・加工・マーブル模様・ステッカーを描き足す。面は増やさない。
- * kind・depth = 木目の種類と濃さ、under = 杢の下に重ねる柾目の濃さ（0 = なし、1〜3）、cut = 木目のパターン（guitar_rules.js の woodCuts）、age = 加工、marble = ピックガードの模様、stain = 藍染め、stickers = { front, back }（uniform）
+ * kind・depth = 木目の種類と濃さ、under = 杢の下に重ねる柾目の濃さ（0 = なし、1〜3）、cut = 木目のパターン（guitar_rules.js の woodCuts）、porous = 塗膜で埋まっていない導管の艶を落とすか、age = 加工、marble = ピックガードの模様、stain = 藍染め、stickers = { front, back }（uniform）
  */
-export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, stain = 0, metallic = 0, under = 0, cut = 0 }, stickers) {
+export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, stain = 0, metallic = 0, under = 0, cut = 0, porous = 0 }, stickers) {
   const glitter = age === 5 ? 1 : 0; // 「ラメ」は加工の1つとして選ぶが、使い込んだ加工とは別に描く
   if (glitter) age = 0;
-  const key = `${material.type}-${kind}-${depth}-${age}-${marble}-${stain}-${glitter}-${metallic}-${under}`;
+  const key = `${material.type}-${kind}-${depth}-${age}-${marble}-${stain}-${glitter}-${metallic}-${under}-${porous}`;
   material.customProgramCacheKey = () => key;
   Object.assign(material.defines ??= {}, { GRAIN_KIND: kind, GRAIN_DEPTH: (kind >= NECK_KIND ? WOOD_DEPTHS : window.FaceParts.GRAIN_DEPTHS)[depth].toFixed(2), AGE_KIND: age, MARBLE_KIND: marble, STAIN_KIND: stain, GLITTER: glitter, METALLIC: metallic,
-    NECK_UNDER: (under ? WOOD_DEPTHS[under - 1] : 0).toFixed(2), PLAIN_WOOD: kind >= NECK_KIND ? 1 : 0, NECK_KIND });
+    NECK_UNDER: (under ? WOOD_DEPTHS[under - 1] : 0).toFixed(2), PLAIN_WOOD: kind >= NECK_KIND ? 1 : 0, NECK_KIND, POROUS: porous });
   const { x, y, size } = STICKER_AREA;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.woodShift = { value: new THREE.Vector3(...woodCut(cut).shift, 0) }; // パターンごとにシェーダーを作り直さないように、値で渡す
@@ -469,6 +469,9 @@ diffuseColor.rgb *= pow(vec3(1.0 - (1.0 - mapleGrain(vWood + woodShift, 1.0, 0.2
   pale = 1.0; // 樹種ごとに濃淡を決めてある
 #endif
   float shade = max(0.1, 1.0 - (1.0 - grain(vWood + (GRAIN_KIND >= NECK_KIND ? woodShift : vec3(0.0)))) * GRAIN_DEPTH * pale);
+#if POROUS == 1
+  worn = clamp((1.0 - shade) * 1.2, 0.0, 0.8);
+#endif
 #if GRAIN_KIND >= 15 && GRAIN_KIND <= 17
   diffuseColor.rgb *= shade > 1.0 ? pow(vec3(shade), vec3(1.5, 0.9, 0.6)) : vec3(shade); // 明るい所は赤茶、暗い所は黒
 #elif GRAIN_KIND == 14 || GRAIN_KIND == 18

@@ -594,7 +594,7 @@ export function detailedBridge(b, kind, c, p, at) {
     t.plate(span + 0.019, h * 0.72, 0.001, 0, s.y, f + 0.0278, f + 0.0292);
     return xs.map((_, i) => [[y + STAGGER[i], TOP], [y + STAGGER[i] - 0.003, 0.0232]]);
   }
-  if (kind === 'wrap') return wrapBar(t, xs, { y, f, step, brass, top: TOP });
+  if (kind === 'wrap') return wrapBar(t, xs, { y, f, step, brass, top: TOP, plain: c?.wrapPlain });
   // tom: 両端のダイヤルで高さを合わせる駒の台
   const w = at.width || (c?.bridgeLip ? span + 0.017 : span + 0.028); // テレキャスターは板の幅に収める
   const turn = -(s?.turn || 0) * PI / 180;

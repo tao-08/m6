@@ -13,6 +13,7 @@ export { createGuitar, createBass, hasScrews, isHeadless, fHoleShapes } from './
 export { neckColor } from './guitar_neck.js';
 
 export { createKeyboard } from './keyboard_build.js';
+export { createDrums, createAmp, createMicStand, createMicBoom, cable, buildStudio, STUDIO_LOOKS } from './face_stage_gear.js';
 /** キーボードのスタンド。高さ height の上にのせる（原点は床） */
 export function createStand(type, w, height) {
   const b = builder();
@@ -56,45 +57,10 @@ export function createStand(type, w, height) {
   }
   return meshOf(b);
 }
-/* ----- ドラムとマイク ----- */
-export function createDrums() {
-  const b = builder();
-  const drum = (r, h, x, y, z, color, tilt = 0) => {
-    b.add(new THREE.CylinderGeometry(r, r, h, 18).rotateX(tilt).translate(x, y, z), color);
-    b.add(new THREE.CylinderGeometry(r * 0.94, r * 0.94, 0.008, 18).translate(0, h / 2 + 0.004, 0).rotateX(tilt).translate(x, y, z), '#f4efe6');
-  };
-  drum(0.24, 0.2, 0, 0.24, 0.62, '#d13f3c', PI / 2);
-  drum(0.13, 0.12, -0.36, 0.52, 0.42, '#d13f3c');
-  drum(0.11, 0.11, -0.13, 0.62, 0.6, '#d13f3c', -0.25);
-  drum(0.11, 0.11, 0.14, 0.62, 0.6, '#d13f3c', -0.25);
-  drum(0.15, 0.24, 0.42, 0.34, 0.42, '#d13f3c');
-  for (const [x, y] of [[-0.36, 0.46], [0.42, 0.22]]) b.add(rod(V(x, 0, 0.42), V(x, y, 0.42), 0.014), METAL);
-  for (const [x, y, z, r] of [[-0.66, 0.82, 0.5, 0.2], [0.68, 0.86, 0.46, 0.22], [-0.62, 0.62, 0.12, 0.13]]) {
-    b.add(rod(V(x, 0, z), V(x, y, z), 0.012), METAL);
-    b.add(new THREE.CylinderGeometry(r * 0.15, r, 0.022, 20).translate(x, y, z), '#e8c25a');
-  }
-  b.add(cylinder(0.16, 0.16, 0.05, V(0, 0.22, -0.02)), DARK);
-  b.add(rod(V(0, 0, -0.02), V(0, 0.2, -0.02), 0.03), METAL);
-  return meshOf(b);
-}
+/* ----- スティックとマイク ----- */
 export function createSticks() {
   const b = builder();
   b.add(rod(V(0, 0, 0), V(0, 0, 0.3), 0.012), '#e6c592');
-  return meshOf(b);
-}
-export function createMicStand() {
-  const b = builder();
-  b.add(cylinder(0.14, 0.15, 0.025, V(0, 0.012, 0), 16), DARK);
-  b.add(rod(V(0, 0, 0), V(0, 0.92, -0.05), 0.012), METAL);
-  return meshOf(b);
-}
-/** 足元 base から立ち、上で tip（マイクの位置）へ腕を伸ばすスタンド */
-export function createMicBoom(base, tip) {
-  const b = builder();
-  const joint = V(base.x, tip.y - 0.12, base.z);
-  b.add(cylinder(0.11, 0.12, 0.025, V(base.x, 0.012, base.z), 16), DARK);
-  b.add(rod(base, joint, 0.012), METAL);
-  b.add(rod(joint, V(tip.x, tip.y - 0.11, tip.z + 0.02), 0.011), METAL);
   return meshOf(b);
 }
 export function createMic() {
