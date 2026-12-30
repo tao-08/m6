@@ -526,7 +526,7 @@ const trainTokyo = (() => {
           box('flat', stop + 6, stop + 6.3, -0.62, 0.62, 0, 0.03, '#f7f6f0', { skip: 'uB' });
         }
         for (const m of [600, 400, 200, 100]) { const q = stop - m; tube('flat', [[q + 0.05, -2.12, GROUND], [q + 0.05, -2.12, 1.6]], 0.04, '#c9ccc9', 6); card(`left${m}`, q, -2.12, 1.4, 0.8, 0.5); }
-        limits.slice(i ? 0 : 1).forEach(([from]) => { tube('flat', [[from + 0.05, -2.12, GROUND], [from + 0.05, -2.12, 2.5]], 0.045, '#c9ccc9', 6); card(`limit${from}`, from, -2.12, 1.55, 0.72, 0.84); });
+        limits.slice(1).forEach(k.limit);
       });
       for (const d of [20, 15, 10, 5]) { const s = (103 - d) * 100; const [w, y, h] = d % 10 ? [0.26, 0.28, 0.58] : [0.42, 0.75, 0.66]; box('flat', s, s + 0.12, -2.1 - w * 0.5, -2.1 + w * 0.5, GROUND, y + h + 0.03, '#f0efe8', { skip: 'uB' }); card(`km${d}`, s - 0.015, -2.1, y, w, h); }
       if (on(8150, 8160)) signal(8154, -2.5, 3.6, 'green', GROUND);

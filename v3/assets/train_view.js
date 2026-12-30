@@ -509,7 +509,7 @@ const trainView = (g, LINE) => {
     scenery(things);
     trains(things, t);
     const add = (s, fn) => { const z = s - pos; if (z > 2 && z < FAR) things.push([z, () => fn(z)]); };
-    LINE.limits.slice(1).forEach(([from, limit], i) => add(from, (z) => sign(-2.7, z, String(limit), limit < LINE.limits[i][1] ? '#d90f0f' : '#2563eb')));
+    LINE.limits.slice(1).forEach(([from, limit, size], i) => { if (size !== null) add(from, (z) => sign(-2.7, z, limit === 100 ? '' : String(limit), limit <= LINE.limits[i][1] ? '#d90f0f' : '#2563eb')); });
     [600, 400, 200, 100].forEach((m) => add(LINE.stop - m, (z) => sign(-2.7, z, String(m), '#f39a3d')));
     if (west) add(TUNNEL_IN, (z) => { // 御所トンネルの入口。4つ並ぶ坑口の、左から2番目に入る
       box(fog('#8f8a80', z), 2.7, 0, z, 90, 9);
@@ -529,7 +529,6 @@ const trainView = (g, LINE) => {
       textAt('停', -2, 1.36, z, 0.6, '#fff');
     });
     BRIDGES.forEach(([s, color]) => add(s, (z) => bridge(color, z)));
-    if (west) add(at(87), (z) => sign(-2.7, z, '85', '#d90f0f'));
     // 駅。新宿は左右、途中の3駅は各駅停車の右、四ツ谷は右の島式
     const platforms = back ? [
       ...[[LINE.from, LINE.start], [LINE.to, LINE.stop]].map(([name, s]) => (['秋葉原', '御茶ノ水', '水道橋'].includes(name) ? [name, s - 210, s + 10, () => -2, () => -6.5, false] : [name, s - 210, s + 10, () => 2, () => 7.5, true])),

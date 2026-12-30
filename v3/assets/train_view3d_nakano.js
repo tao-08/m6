@@ -238,7 +238,7 @@ const trainNakano = (() => {
     zero(() => {
       const LEG = k.LEGS.find((l) => l.start < 0);
       const post = (q, h) => tube('flat', [[q + 0.05, -2.12, GROUND], [q + 0.05, -2.12, h]], 0.04, '#c9ccc9', 6);
-      LEG.limits.slice(1).forEach(([from]) => { post(from, 2.5); card(`limit${from}`, from, -2.12, 1.55, 0.72, 0.84); });
+      LEG.limits.slice(1).forEach(k.limit);
       for (const m of [600, 400, 200, 100]) { post(LEG.stop - m, 1.6); card(`left${m}`, LEG.stop - m, -2.12, 1.4, 0.8, 0.5); }
     });
 
