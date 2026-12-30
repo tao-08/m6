@@ -1163,7 +1163,7 @@ function stringed(p, bass, detail = 1) {
   const rickBass = bass && RICK_BASSES.includes(p.baShape);
   const setHeel = lp || (p.real && (bass ? rickBass : [5, 6, 7, 8, PRS, ...RICKS, ...SPECIALS].includes(p.gtShape))); // 胴の裏の高さまでネックがなだらかに厚くなる形（レスポール、ES-335、SG、V、エクスプローラー、PRS）
   const blockHeel = bass ? rickBass : BLOCK_HEEL.includes(p.gtShape);
-  const neckSlope = setHeel && !bass ? Math.tan((NECK_ANGLES[p.gtShape] || 0) * PI / 180) : 0;
+  const neckSlope = (setHeel || p.real) && !bass ? Math.tan((NECK_ANGLES[p.gtShape] || 0) * PI / 180) : 0;
   const joint = setHeel ? Math.max(...[-0.015, 0, 0.015].flatMap((x) => spans(poly, 0, x).slice(-1))) : 0; // 胴がネックの付け根で一番上まで来る高さ
   // 指板の端
   const pivot = real ? top - span * fretAt(real.frets) - span * pastOf(real) : base - (c?.boardEnd ?? 0.04);
@@ -1212,6 +1212,8 @@ function stringed(p, bass, detail = 1) {
       return 0;
     }, moatFrom);
     b.shift(pickupFrom, (y, z) => Math.max(0, z - front) * (1 - Math.max(0.3, squash)), moatFrom);
+    // ネックが倒れる平らな胴は、駒に近いほど弦が離れるので、ピックアップと枠を弦に沿って高くする（実物も、駒の側の枠が高い）
+    if (neckSlope && !arched) b.shift(pickupFrom, (y, z) => -Math.max(0, Math.min(1, (z - front) / 0.012)) * neckSlope * Math.max(0, pivot - y), moatFrom);
     // ベースは、写真で測った高さ（BASS_PICKUP_HIGH）まで、カバーの上を持ち上げる。弦には近づけすぎない。耳と台は板の上に残す
     if (bass && p.real) {
       const pressed = (y) => saddleLow + (FRET_TOP - sink - saddleLow) * (y - bridge) / (pivot - bridge);
@@ -1455,7 +1457,7 @@ function stringed(p, bass, detail = 1) {
     }
   }
   const fan = real ? real.spread * unit / (strings - 1) - gap : 0; // 弦を支える位置までに広がる分
-  // ヘッドは形ごとの角度でネックから後ろへ倒れる。レスポールと ES-335（リアル）はネックも胴に対して倒れる
+  // ヘッドは形ごとの角度でネックから後ろへ倒れる。NECK_ANGLES の形（リアル）はネックも胴に対して倒れる
   const headK = own ? width / own.nut[2] : 0;
   const five = own?.sides && { sides: own.sides, wrap: (own.tuner.kind === 'bassOpen' ? 6.2 : 4.6) * (own.tuner.size || 1) * headK, guide: own.guide || 'step', k: headK, metal, detail,
     guides: p.real && detail > 1 ? (own.retainers || []).map(([x, y]) => [x * headK, top - y * headK]) : [] };
