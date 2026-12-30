@@ -399,7 +399,17 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
   float pale = 1.0 - 0.5 * smoothstep(0.55, 0.8, dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))); // 白のような明るい塗装は弱くする
   diffuseColor.rgb *= pow(vec3(max(0.1, 1.0 - (1.0 - grain(vWood)) * GRAIN_DEPTH * pale)), vec3(1.0, 1.25, 1.5));
 #endif
-#if METALLIC > 0
+#if METALLIC == 2
+  {
+    // ゴールドトップ。金の粉は細かくそろっていて、ラメのようには光らない。丸みに沿ってなめらかに明暗が付く
+    float facing = clamp(dot(face, look), 0.0, 1.0);
+    vec2 grit = (vWood.xy + vWood.z * 0.7) * 1400.0;
+    float near = 1.0 - smoothstep(0.7, 2.2, max(fwidth(grit.x), fwidth(grit.y)));
+    diffuseColor.rgb *= mix(0.7, 1.15, facing * facing) * (1.0 + (gHash(floor(grit)) - 0.5) * 0.16 * near);
+    float band = (vWood.x * 0.8 + vWood.y * 0.6) + 0.07 - look.x * 0.14 - look.y * 0.1;
+    diffuseColor.rgb += diffuseColor.rgb * 0.5 * exp(-band * band / 0.006);
+  }
+#elif METALLIC > 0
   {
     // 正面から見える所は明るく、回り込む所は深く沈む。細かい金属の粒は、引いた絵では消える
     float facing = clamp(dot(face, look), 0.0, 1.0);

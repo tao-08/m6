@@ -163,6 +163,7 @@ export const GUITARS = [
       jackPlate: [158, 250], // 胴の横の四角いジャックプレート（輪郭のこの点の近く）
       knobs: [[168, 64, 17], [107, 101, 17], [165, 145, 17], [107, 181, 17]],
       knobColor: '#d9a53a',
+      knobTop: true, // 金属の文字盤
       toggle: { at: [-108, -220], plate: 23, color: '#ece2c0', nut: 'round' }, // 切り替え。plate = 丸い板の半径。色が無ければピックガードと同じ色
       frets: 22,
       marks: { shape: 'trapezoid', at: [3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
