@@ -48,3 +48,9 @@ test('つまみが3つのスティングレイも、基板を通る', () => {
   const wires = wiresOf('ba', 2, Array.from({ length: 3 }, () => ({ kind: 'pot' })), 1, true);
   assert.ok(wires.some((w) => w.from[0] === 'pickup0' && w.to[0] === 'board') && wires.some((w) => w.from.join() === 'board,toB'));
 });
+
+test('レブスターは、切り替えからトーンのつまみを通って音量へ。アースは音量の背中に集まる', () => {
+  const { wires } = wiresFor('gt', 11), has = (from, to) => wires.some((w) => w.from.join() === from && w.to.join() === to); // 0 音量、1 トーン、2 切り替え
+  assert.ok(has('2,out', '1,in') && has('1,in', '0,in') && has('0,out', 'jack,tip') && !has('2,out', '0,in'));
+  for (const part of ['pickup0,earth', 'pickup1,earth', 'jack,sleeve', 'bridge,earth']) assert.ok(has(part, '0,can'), part);
+});
