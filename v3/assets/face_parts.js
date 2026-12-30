@@ -121,7 +121,7 @@
   // ピックガードの大小を選べない形。値は「あり」の番号（0 は付けられない）。ほかの番号は「あり」にそろえる。lib/face.php の FACE_GUARD_ONLY と同じ
   const GUARD_ONLY = { gt: { 8: 2, 10: 2, 12: 1, 13: 0, 14: 2, 15: 2, 16: 2, 17: 2, 18: 2, 19: 2, 20: 0 }, ba: { 0: 2, 1: 2, 6: 0 } };
   // 「なし・小・大」に加えて選べるピックガード（4 と 5）。テレキャスター 4 = カスタム、ドレッドノート 4 = ハミングバード・5 = ダブ、プレシジョンベース 4 = 51年型。
-  // ほかの形では「あり」にそろえる。形は face_items.js の variants、lib/face.php の FACE_GUARD_EXTRA と同じ
+  // ほかの形では「あり」にそろえる。形は guitar_shapes.js の variants、lib/face.php の FACE_GUARD_EXTRA と同じ
   const GUARD_EXTRA = { gt: { 1: [4], 10: [4, 5] }, ba: { 0: [4] } };
   const GUARD_LARGE = 2;
   /** その形で選べるピックガードの番号。空なら付けられない */

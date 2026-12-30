@@ -1,0 +1,23 @@
+<?php
+// 楽器の3D（assets/guitar_*.js など）を使うページの importmap。
+// JS どうしの import にも更新日の付いた URL を使わせて、古いファイルが混ざらないようにする
+declare(strict_types=1);
+
+// face_items.js から読み込まれるファイル。ファイルを足したらここにも足す（tests/face.php が確かめる）
+const INSTRUMENT_MODULES = [
+    'face_items', 'face_shapes', 'face_guard_art', 'face_instrument_meta', 'instrument_hardware',
+    'guitar_back', 'guitar_binding', 'guitar_body', 'guitar_bridge', 'guitar_build', 'guitar_front', 'guitar_geometry', 'guitar_guard',
+    'guitar_head', 'guitar_head_data', 'guitar_inlay', 'guitar_jack', 'guitar_knob', 'guitar_neck', 'guitar_paint', 'guitar_pickup', 'guitar_rules',
+    'guitar_screws', 'guitar_shapes', 'guitar_strap', 'guitar_switch', 'guitar_tail', 'guitar_vibrato',
+    'toon/vendor/three.core', 'toon/vendor/three.module',
+];
+
+/** importmap の JSON。$names = 楽器のほかに、そのページで import するファイル */
+function instrument_import_map(array $names): string
+{
+    $imports = [];
+    foreach ([...INSTRUMENT_MODULES, ...$names] as $name) {
+        $imports["./assets/{$name}.js"] = './' . htmlspecialchars_decode(asset_url("assets/{$name}.js"), ENT_QUOTES);
+    }
+    return json_encode(['imports' => $imports], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG);
+}

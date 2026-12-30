@@ -113,3 +113,24 @@ check('顔: 上限は全部で100体、同じ相手には10体', [FACE_MAX, FACE
 preg_match('/CREATE TABLE face \(.*?;/s', (string)file_get_contents(__DIR__ . '/../schema.sql'), $a);
 preg_match('/CREATE TABLE face \(.*?;/s', (string)file_get_contents(__DIR__ . '/../migrations/197_face.sql'), $b);
 check('顔: schema.sql と 197_face.sql の表は同じ', [isset($a[0]), $a[0] ?? ''], [true, $b[0] ?? null]);
+
+// 楽器の3D の importmap。読み込み漏れがあると、更新したのに古いファイルが使われる
+require_once __DIR__ . '/../lib/instrument_modules.php';
+$reached = [];
+$queue = ['face_items'];
+while ($queue) {
+    $name = array_pop($queue);
+    if (isset($reached[$name])) {
+        continue;
+    }
+    $reached[$name] = true;
+    preg_match_all('/^(?:import|export)\b[^;]*?\bfrom \'\.\/([^\']+)\.js\';/m', (string)file_get_contents(__DIR__ . "/../assets/{$name}.js"), $found);
+    foreach ($found[1] as $next) {
+        $queue[] = str_starts_with($name, 'toon/vendor/') ? "toon/vendor/{$next}" : $next;
+    }
+}
+$modules = INSTRUMENT_MODULES;
+sort($modules);
+$reached = array_keys($reached);
+sort($reached);
+check('楽器の3D: 読み込むファイルは INSTRUMENT_MODULES と同じ', $reached, $modules);

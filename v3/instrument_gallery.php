@@ -11,6 +11,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/inquiry.php';
 require_once __DIR__ . '/lib/instrument_favorite.php';
+require_once __DIR__ . '/lib/instrument_modules.php';
 $user = require_login();
 
 if (is_post()) {
@@ -27,11 +28,6 @@ if (is_post()) {
 }
 
 $items = instrument_gallery(db());
-
-$imports = [];
-foreach (['instrument_build', 'face_shapes', 'face_items', 'instrument_hardware', 'instrument_real', 'instrument_surface', 'instrument_stickers', 'toon/vendor/three.core', 'toon/vendor/three.module'] as $f) {
-    $imports["./assets/$f.js"] = './' . htmlspecialchars_decode(asset_url("assets/$f.js"), ENT_QUOTES);
-}
 
 render_header('ギャラリー', 'tools');
 ?>
@@ -64,7 +60,7 @@ render_header('ギャラリー', 'tools');
     <p class="igal-view__memo muted small" data-view-memo></p>
     <div class="form-actions"><a class="btn btn--primary btn--sm" href="instrument_sim" data-view-copy><?= icon('content_copy') ?> コピーして編集</a></div>
 <?= sheet_close() ?>
-<script type="importmap"><?= json_encode(['imports' => $imports], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
+<script type="importmap"><?= instrument_import_map(['instrument_build', 'instrument_real', 'instrument_surface', 'instrument_stickers']) ?></script>
 <script src="<?= asset_url('assets/face_parts.js') ?>"></script>
 <script type="module" src="<?= asset_url('assets/instrument_gallery.js') ?>"></script>
 <?php endif; ?>
