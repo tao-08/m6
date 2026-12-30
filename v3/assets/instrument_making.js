@@ -91,27 +91,27 @@ export function createMover({ canvas, render, look }) {
   }
 
   /**
-   * 部品を順に付ける。phases = [{ names 動かす部品, show・cavity 動いている間に見せるもの, view 見る所 }]、last = 終わりの姿 { show, cavity }、after = 付け終わったあと
+   * 部品を順に付ける。phases = [{ names 動かす部品, view 見る所, together まとめて1つに動かす, ほかは stage() に渡すもの }]、last = 終わりの姿 { show, cavity }、after = 付け終わったあと、skipped = 動きを飛ばしたときの姿
    */
-  function attach(obj, phases, last, after = null) {
+  function attach(obj, phases, last, after = null, skipped = last) {
     skip();
-    const settle = () => { stage(obj, last); if (last.view) look(last.view, 1); render(); };
+    const settle = () => { stage(obj, skipped); if (skipped.view) look(skipped.view, 1); render(); };
     if (still() || skipping) { settle(); return; }
     const behind = Boolean(obj.children[0].userData.inside?.rear);
     const next = (i) => {
       const phase = phases[i];
       if (!phase) { stage(obj, last); render(); after?.(); return; }
-      const movers = stage(obj, { show: phase.show, cavity: phase.cavity, flying: phase.names });
+      const movers = stage(obj, { ...phase, flying: phase.names });
       const turn = phase.view ? look(phase.view, 0) * TURN : 0; // 動かす必要がなければ 0
       if (!movers.length && !turn) { next(i + 1); return; }
-      const gap = Math.min(GAP, 900 / Math.max(1, movers.length));
+      const gap = phase.together ? 0 : Math.min(GAP, 900 / Math.max(1, movers.length));
       run(turn * 0.6 + (movers.length ? MOVE + gap * (movers.length - 1) : turn * 0.4), (t) => {
         if (turn) look(phase.view, smooth(Math.min(1, t / turn)));
         movers.forEach(({ name, mesh, center }, n) => {
           const k = Math.max(0, Math.min(1, (t - turn * 0.6 - gap * n) / MOVE));
-          const size = Math.min(1, 0.2 + k * 2.4);
+          const size = phase.together ? 1 : Math.min(1, 0.2 + k * 2.4);
           const far = 1 - ease(k);
-          const [x, y, z] = from(name, behind);
+          const [x, y, z] = phase.together ? [0, 0, 0.24] : from(name, behind || phase.bench);
           mesh.visible = k > 0;
           mesh.scale.setScalar(size);
           mesh.position.set(x * far + center.x * (1 - size), y * far + center.y * (1 - size), z * far + center.z * (1 - size));
