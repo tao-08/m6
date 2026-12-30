@@ -14,7 +14,7 @@ import { createStickers, SIZE } from './instrument_stickers.js';
 import {
   INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
   METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
-  BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES,
+  BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES, SHAPE_FAMILIES, familyOf,
   instrumentColorSwatches, instrumentColorOrder,
 } from './face_instrument_meta.js';
 
@@ -798,7 +798,7 @@ function partToggle(key, label) {
 }
 
 /** 見本の絵と名前で選ぶ。imgOf(番号) = 見本の <img> */
-function thumbGroup(title, key, names, imgOf, order = null) {
+function thumbGroup(title, key, names, imgOf, order = null, current = parts[key]) {
   const [min, max] = FaceParts.FIELDS[key];
   const buttons = [];
   for (const i of order || Array.from({ length: max - min + 1 }, (_, n) => min + n)) {
@@ -809,8 +809,8 @@ function thumbGroup(title, key, names, imgOf, order = null) {
       type: 'button',
       class: 'isim-thumb',
       'aria-label': `${title}: ${name}`,
-      'aria-pressed': String(parts[key] === i),
-      on: { click: () => setParts({ [key]: i }) },
+      'aria-pressed': String(current === i),
+      on: { click: () => setParts({ [key]: current === i ? parts[key] : i }) }, // まとめた形は、選んでいるモデルのまま
     }, renderer ? imgOf(i) : null, el('span', { text: name })));
   }
   return el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: title }), el('div', { class: 'isim-thumbs' }, ...buttons));
@@ -862,23 +862,36 @@ function optionGroup(title, key, names, focus, order = null) {
 
 /** シェイプの欄の中身。モデル違いがある形を選んでいるときは、その行の下に名前だけの選択を出す */
 function shapeGroup(title, key) {
-  const group = thumbGroup(title, key, SHAPE_NAMES[instrument], (i) => shapeThumb(instrument, i));
+  const names = [...SHAPE_NAMES[instrument]];
+  for (const { name, models } of SHAPE_FAMILIES[instrument] || []) models.forEach(([i], n) => { names[i] = n ? '' : name; }); // まとめた形は、先頭の番号の見本だけ出す
+  const shape = parts[key];
+  const family = familyOf(instrument, shape);
+  const shown = family ? family.models[0][0] : shape;
+  const group = thumbGroup(title, key, names, (i) => shapeThumb(instrument, i), null, shown);
   group.classList.add('isim-shapes');
-  const { names, models } = guardChoices(instrument, parts[key]);
   const selected = group.querySelector('.isim-thumb[aria-pressed="true"]');
-  if (models && selected) selected.after(variantButtons(names, models, parts[key]));
+  const guard = guardChoices(instrument, shape);
+  const variants = family ? family.models.map(([i, name]) => ({ name, on: shape === i, pick: () => setParts({ [key]: i }) }))
+    : guard.models?.map((i) => ({ name: guard.names[i], on: parts[`${instrument}Guard`] === i, pick: () => pickGuardModel(i) }));
+  if (variants && selected) selected.after(variantButtons(variants, shown));
   return group;
 }
 
-/** モデル違いは、ピックガードの番号として持つ。シェイプに付く選択なので、ほかの形へは引き継がない */
-function variantButtons(names, models, shape) {
+/** テレキャスターとジャズマスターのモデル違いは、ピックガードの番号として持つ。シェイプに付く選択なので、ほかの形へは引き継がない */
+function pickGuardModel(i) {
   const key = `${instrument}Guard`;
-  const buttons = models.map((i) => el('button', {
+  touched.delete(key);
+  setParts({ [key]: i }, false);
+}
+
+/** モデルの選択。variants = [{ name, on, pick }] */
+function variantButtons(variants, shape) {
+  const buttons = variants.map(({ name, on, pick }) => el('button', {
     type: 'button',
     class: 'isim-variant',
-    'aria-pressed': String(parts[key] === i),
-    text: names[i],
-    on: { click: () => { touched.delete(key); setParts({ [key]: i }, false); } },
+    'aria-pressed': String(on),
+    text: name,
+    on: { click: pick },
   }));
   return el('div', { class: 'isim-variants', role: 'group', 'aria-label': 'モデル', 'data-id': `variants-${shape}` }, ...buttons);
 }

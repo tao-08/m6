@@ -72,10 +72,20 @@ export const BIND_TYPE_NAMES = ['一重', '二重線', '多層', '点線', 'ヘ�
 /** 形の名前（楽器シミュレーター）。番号は gtShape・baShape。空は選べない形 */
 export const SHAPE_NAMES = {
   gt: ['Stratocaster', 'Telecaster', 'Les Paul', 'Jazzmaster / Jaguar', '', 'ES-335', 'SG', 'Flying V', 'Explorer', 'PRS Custom 24', 'Dreadnought', 'Yamaha Revstar', 'Gretsch G6120', 'Jackson Dinky',
-    'Mustang', 'Yamaha Pacifica', 'Rickenbacker 330', 'Rickenbacker 360', 'Rickenbacker 620', 'Rickenbacker 660', 'Donner HUSH-X'],
+    'Mustang', 'Yamaha Pacifica', 'Rickenbacker 330', 'Rickenbacker 360', 'Rickenbacker 620', 'Rickenbacker 660', 'Donner HUSH-X', 'Donner HLX-500'],
   ba: ['Precision Bass', 'Jazz Bass', 'StingRay', '', '', '', 'Yamaha TRBX', 'Yamaha BB'],
   kb: [],
 };
+
+/** 1つの見本にまとめて、下の「モデル」で選ぶ形。models = [番号, モデル名]。先頭が見本の絵と、最初に選ばれる形 */
+export const SHAPE_FAMILIES = {
+  gt: [
+    { name: 'Rickenbacker 330 / 360', models: [[16, '330'], [17, '360']] },
+    { name: 'Rickenbacker 620 / 660', models: [[18, '620'], [19, '660']] },
+    { name: 'Donner HLX / HUSH-X', models: [[21, 'HLX-500'], [20, 'HUSH-X']] },
+  ],
+};
+export const familyOf = (pre, shape) => SHAPE_FAMILIES[pre]?.find((family) => family.models.some(([i]) => i === shape));
 
 export const KB_STAND_NAMES = ['X型', 'Z型', '木製'];
 
