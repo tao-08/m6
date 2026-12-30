@@ -371,6 +371,7 @@ export function shell(b, outlinePoints, { finish = 'body', flare, thick, depth, 
   const edge = pts.map((p, i) => [p.x - miters[i].x * dip(p), p.y - miters[i].y * dip(p)]);
   edge.front = cutIn ? outer.map((p, i) => [p.x - outerMiters[i].x * dip(p), p.y - outerMiters[i].y * dip(p)]) : edge; // 表の面の外周
   edge.back = backLine.map((p) => [p.x, p.y]);
+  edge.side = outer.map((p, i) => [p.x + outerMiters[i].x * flare * soft(p), p.y + outerMiters[i].y * flare * soft(p)]); // 側面の輪郭
   return edge;
 }
 /** 輪郭の from から to までを、裏から切り欠く。path = 切り欠きの奥の角。返り値 = 点を足した輪郭と、切り欠いた後の輪郭（1点ずつ対応） */

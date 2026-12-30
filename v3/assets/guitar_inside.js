@@ -14,6 +14,7 @@ import { V, PI, box, builder, darker } from './face_shapes.js';
 import { topFace, toEdge, underLine } from './guitar_geometry.js';
 import { MM } from './guitar_rules.js';
 import { METAL } from './guitar_paint.js';
+import { pocketPlan } from './guitar_pocket.js';
 
 const ROUTE_DEEP = 17;   // ピックアップの穴
 const CONTROL_DEEP = 36; // つまみの穴
@@ -71,6 +72,20 @@ export function roundRect(x, y, w, h, r, turn = 0, steps = 5) {
     const [px, py] = [sx * (hw - k) + Math.cos(a) * k, sy * (hh - k) + Math.sin(a) * k];
     return [x + px * c - py * s, y + px * s + py * c];
   }));
+}
+/** 写真からなぞった折れ線の角を丸める。長い辺の角は 5mm まで。4点の溝は、ほかの穴につながる端なのでそのまま */
+function smoothRing(ring) {
+  if (ring.length < 5) return ring;
+  let out = ring;
+  for (let cut = 5 * MM; cut > 1 * MM; cut /= 2) {
+    out = out.flatMap(([x, y], i) => {
+      const [nx, ny] = out[(i + 1) % out.length];
+      const long = Math.hypot(nx - x, ny - y);
+      const t = Math.min(0.25, cut / (long || 1));
+      return [[x + (nx - x) * t, y + (ny - y) * t], [nx - (nx - x) * t, ny - (ny - y) * t]];
+    });
+  }
+  return out;
 }
 const area = (ring) => ring.reduce((sum, [x, y], i) => { const [nx, ny] = ring[(i + 1) % ring.length]; return sum + x * ny - nx * y; }, 0) / 2;
 const centreOf = (ring) => ring.reduce(([sx, sy], [x, y]) => [sx + x / ring.length, sy + y / ring.length], [0, 0]);
@@ -185,7 +200,18 @@ function carve(holes, wood) {
     if (!hole.inside) topFace(set.mask, hole.mouth || ring, group === 'hollow' ? 0.006 : 0.012, (x, y) => face(x, y) + side * LIFT * (group === 'hollow' ? 2 : 1), () => tone(1), 'matte');
     topFace(set.walls, ring, 0.006, () => level, (x, y) => tone((0.34 + 0.24 * Math.min(1, toEdge(ring, x, y) / 0.012)) * (deep > 0.03 ? 0.85 : 1) * dark), 'matte', null, inner ? [inner] : []);
     const line = finely(ring, 0.0016);
-    const [position, colors, index] = [[], [], []];
+    const [position, colors, index, normal] = [[], [], [], []];
+    const turned = line.map(([x, y], i) => { // 辺の向き。ゆるい角では隣とならして、曲がった壁に縦の筋を出さない
+      const [nx, ny] = line[(i + 1) % line.length];
+      const long = Math.hypot(nx - x, ny - y) || 1;
+      return [-(ny - y) / long * side, (nx - x) / long * side];
+    });
+    const blend = (i, j) => {
+      const [[ax, ay], [bx, by]] = [turned[i], turned.at(j % line.length)];
+      if (ax * bx + ay * by < 0.8) return [ax, ay, 0];
+      const long = Math.hypot(ax + bx, ay + by);
+      return [(ax + bx) / long, (ay + by) / long, 0];
+    };
     line.forEach(([x, y], i) => {
       const [nx, ny] = line[(i + 1) % line.length];
       const [mx, my] = [(x + nx) / 2, (y + ny) / 2];
@@ -200,13 +226,15 @@ function carve(holes, wood) {
         position.push(px, py, z);
         colors.push(tone(light(z)));
       }
+      const [start1, end1] = [blend(i, i - 1), blend(i, i + 1)];
+      normal.push(...start1, ...end1, ...start1, ...end1);
       index.push(n, n + 1, n + 3, n, n + 3, n + 2);
     });
     if (!position.length) continue;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
     g.setIndex(index);
-    g.computeVertexNormals();
     set.walls.add(g, '#ffffff', { vertex: (i) => colors[i] });
   }
   return Object.fromEntries(Object.entries(made).map(([name, { mask, walls }]) => [name, { mask: mask.build(), walls: walls.build() }]));
@@ -316,7 +344,7 @@ export function bareShaft(b, { x, y, z, detail, turn = 0, solid = false }) {
  *   surf(x, y) = 表の面の高さ、back = 裏の面の高さ、bridge = 駒の頂点の高さ、wood = 掘った面の木の色
  *   pickups = [{ x, y, w, h, r, turn }]、controls = [{ x, y, z, kind, dir }]（z = 取り付ける面）、covers = 表をおおう板の輪郭、lids = 裏のふたの輪郭
  *   ears = ピックアップの、ネジの入る出っ張り [{ x, y, r }]、mount = ブリッジを留める所 { kind, top 板のネックの側の縁, posts [[x, y]…] }
- *   pocket = ネックの差し込み口 { half, foot, end, level, bolted, brink 胴の端の高さ(x) }、jack = { at, way }、hollow = 中が空洞の形
+ *   pocket = ネックの差し込み口 { half, foot, end, level, bolted, outer 胴の側面の輪郭 }（形は guitar_pocket.js）、jack = { at, way }、hollow = 中が空洞の形
  */
 export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pickups, ears, mount: seat, controls, covers, lids, pocket, jack, hollow, humbucker, detail, bolts = [] }) {
   const holes = [];
@@ -328,17 +356,6 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
   };
   const add = (group, ring, deep, more = {}) => { if (ring.length > 2) holes.push({ group, ring, deep, face: surf, side: 1, ...more }); };
 
-  // ネックの差し込み口。胴の縁まで抜ける
-  const reach = pocket.end + (pocket.past || 0);
-  /** 差し込み口の輪郭。ネックの側の縁は、胴の端が斜めの形（pocket.brink）では端に沿わせる */
-  const mouthOf = (more, corner) => {
-    const ring = roundRect(0, (pocket.foot + reach + more) / 2, pocket.half * 2, reach + more - pocket.foot, corner);
-    if (!pocket.brink) return ring;
-    const steps = Array.from({ length: 13 }, (_, n) => pocket.half * (1 - n / 6));
-    return [...steps.map((x) => [x, pocket.brink(x) + (pocket.past || 0) + more]), ...ring.slice(ring.length / 2)];
-  };
-  add('pocket', mouthOf(0, pocket.bolted ? 0.004 : 0.003), 0, { level: pocket.level, mouth: mouthOf(0.004, 0.003), open: (x, y) => y > (pocket.brink ? pocket.brink(x) : pocket.end) - 0.001 });
-
   for (const [x, y] of bolts) { // ボルトの通る穴。差し込み口の底と、裏の面に見える
     holes.push({ group: 'pocket', ring: roundRect(x, y, 4.75 * MM, 4.75 * MM, 2.37 * MM, 0, 3), deep: 12 * MM, face: () => back, side: -1, dark: 0.3 });
   }
@@ -346,7 +363,7 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
   // ピックアップの穴
   const spots = pickups.map((m) => ({ ...m, ring: pre === 'gt' && m.fill && m.h > 0.03 ? legged(m) : roundRect(m.x, m.y, m.w + 0.0014, m.h + 0.0014, Math.min(m.r + 0.0007, m.h / 2), m.turn || 0) }));
   const traced = TRACED[pre][shape] || {};
-  const place = (ring) => ring.map(([x, y]) => [x * MM, bridge + y * MM]);
+  const place = (ring) => smoothRing(ring.map(([x, y]) => [x * MM, bridge + y * MM]));
   const inBody = (ring) => ring.every(([x, y]) => underLine(poly, x, y));
   let routes = []; // 同じ深さの穴。重なるものは1つの輪郭にまとめる
   const dig = (ring) => {
@@ -446,8 +463,9 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
     if (seat.kind === 'vibrato') add('bridge', place(VIBRATO), 26 * MM);
     for (const [x, y] of seat.posts || []) hole(x / MM, y, seat.wide || 5.5);
   }
-  // 表に付く差し込み口の穴
-  if (!hollow && jack?.way.z > 0.5 && !(main && underLine(main, jack.at.x, jack.at.y))) add('route', (jack.ring && traced.jack ? place(traced.jack) : jack.ring) || roundRect(jack.at.x, jack.at.y, 24 * MM, 24 * MM, 12 * MM), 34 * MM);
+  // 表に付く差し込み口の穴。胴の面にあいた皿の形の穴（jack.ring）がはみ出すと隙間になるので、両方を囲む形にする
+  const socketRing = jack?.ring && traced.jack ? around([...place(traced.jack), ...jack.ring], 1.5 * MM) : jack?.ring;
+  if (!hollow && jack?.way.z > 0.5 && !(main && underLine(main, jack.at.x, jack.at.y))) add('route', socketRing || roundRect(jack.at.x, jack.at.y, 24 * MM, 24 * MM, 12 * MM), 34 * MM);
 
   // 中が空洞の形。表の板を外して見せる
   if (hollow) {
@@ -536,11 +554,7 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
   b.part(before);
   const made = carve(holes, wood);
   if (holes.frame) made.hollow.frame = holes.frame;
-  if (bolts.length) {
-    const seen = builder();
-    for (const [x, y] of bolts) seen.add(new THREE.CircleGeometry(2.37 * MM, 16).translate(x, y, pocket.level + 0.0002), '#2a1d10');
-    made.pocket.frame = seen.build();
-  }
+  (made.pocket ??= {}).plan = pocketPlan(pocket, wood, bolts);
   return made;
 }
 

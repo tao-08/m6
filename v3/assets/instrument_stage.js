@@ -6,6 +6,7 @@
  *
  *  胴の穴は、胴の面をくり抜かずに見せる。描く順は次のとおり。
  *    1. 胴  2. 穴のふたの形に印（ステンシル）を付ける  3. 印の所の奥行きだけを消す  4. 印の所に穴の中を描く  5. ほかの部品
+ *  ネックの差し込み口だけは、横からも見えるので、胴の面を切り取った形に替える（guitar_pocket.js）。
  *  印は、胴の手前にふたが見えている所にしか付かないので、裏から見たときに透けることはない。ネックの穴は 5 のあとに同じことをする。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
@@ -42,12 +43,13 @@ const clear = new THREE.ShaderMaterial({
   fragmentShader: 'void main() { gl_FragColor = vec4(0.0); gl_FragDepth = 1.0; }',
 });
 const bare = new THREE.MeshStandardMaterial({ ...marked, vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, stencilFunc: THREE.EqualStencilFunc });
+const wood = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
 /** 抜けた穴の先。背景を透かす */
 const see = new THREE.MeshBasicMaterial({ ...marked, color: 0, transparent: true, opacity: 0, blending: THREE.NoBlending, side: THREE.DoubleSide, stencilFunc: THREE.EqualStencilFunc });
 const glass = new THREE.MeshStandardMaterial({ color: '#d9b98a', roughness: 0.3, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
 
-/** 部品の名前で切り分けた形。頂点は元の形と共有し、面だけを選ぶ。keep(名前) */
-export function slice(geometry, keep) {
+/** 部品の名前で切り分けた形。頂点は元の形と共有し、面だけを選ぶ。keep(名前)、gone = 出さない面の番号 */
+export function slice(geometry, keep, gone = null) {
   const { names, owner } = geometry.userData.parts;
   const wanted = names.map((name) => keep(name));
   const from = geometry.index.array;
@@ -56,10 +58,20 @@ export function slice(geometry, keep) {
   for (const [name, attribute] of Object.entries(geometry.attributes)) g.setAttribute(name, attribute);
   for (const { start, count, materialIndex } of geometry.groups) {
     const at = list.length;
-    for (let i = start; i < start + count; i += 3) if (wanted[owner[from[i]]]) list.push(from[i], from[i + 1], from[i + 2]);
+    for (let i = start; i < start + count; i += 3) if (wanted[owner[from[i]]] && !gone?.has(i)) list.push(from[i], from[i + 1], from[i + 2]);
     if (list.length > at) g.addGroup(at, list.length - at, materialIndex);
   }
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(list), 1));
+  g.userData.finishes = geometry.userData.finishes;
+  return g;
+}
+
+/** 同じ頂点を使う、別の形（片付けるときに、もとの形の頂点を残すため） */
+function share(geometry) {
+  const g = new THREE.BufferGeometry();
+  for (const [name, attribute] of Object.entries(geometry.attributes)) g.setAttribute(name, attribute);
+  g.setIndex(geometry.index);
+  for (const { start, count, materialIndex } of geometry.groups) g.addGroup(start, count, materialIndex);
   g.userData.finishes = geometry.userData.finishes;
   return g;
 }
@@ -102,12 +114,17 @@ export function stage(obj, { show, cavity, flying = [] }) {
     group.add(mesh);
     return mesh;
   };
-  add(slice(source.geometry, (name) => name === 'body' && wanted.has(name)), ORDER.body);
+  const pocket = cavity.includes('pocket') && wanted.has('body') && source.userData.inside?.pocket;
+  add(slice(source.geometry, (name) => name === 'body' && wanted.has(name), pocket?.body?.userData.gone), ORDER.body);
+  if (pocket?.body) { // 差し込み口だけは、胴を切り取った形に替える（guitar_pocket.js）
+    add(share(pocket.body), ORDER.body);
+    group.add(own(pocket.open, wood, ORDER.body));
+  }
   add(slice(source.geometry, (name) => name !== 'body' && wanted.has(name)), ORDER.parts);
   for (const name of cavity) {
     if (name === 'head') continue; // ネックの穴は、ネックを描いたあと
     const set = source.userData.inside?.[name];
-    if (!set) continue;
+    if (!set?.mask) continue;
     group.add(own(set.mask, mark, ORDER.mark), own(set.mask, clear, ORDER.clear), own(set.walls, bare, ORDER.inside));
     if (set.frame) group.add(own(set.frame, bare, ORDER.inside));
     if (name === 'hollow') group.add(own(set.mask, glass, ORDER.glass));

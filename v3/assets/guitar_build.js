@@ -10,6 +10,7 @@ import { floydSocket } from './guitar_floyd.js';
 import { bridgeKind, detailedBridge, strandTail } from './guitar_bridge.js';
 import { holeOutlines, archDome, PAINT_LIFT, holePocket } from './guitar_front.js';
 import { drawInside, bareShaft } from './guitar_inside.js';
+import { cutPocket } from './guitar_pocket.js';
 import { edge, topFace, spans, toEdge, sprayDepth, smooth, withoutFront, punch, flatFace, underLine, band, bevelTrim, mirrorZ, circle, holeRim, finer, roundPlate, flat, smoothNormals, simplify, smoothExtrude, skirt } from './guitar_geometry.js';
 import { guardBracket, guardPoints, guardArt, raisedGuard, fingerRest, guardPlies, flatPlies, bevelPlies, pliesOf, GUARD_PLIES, GLUED_PLIES, plexiGuard } from './guitar_guard.js';
 import { headPainter, HEADS, BASS_HEADS, GUITAR_HEADS, headClamp, curveHead, headJoin, headBinding, nutSlope, tiltedHead, addShell, addWood, headStrings } from './guitar_head.js';
@@ -1664,13 +1665,18 @@ function stringed(p, bass, detail = 1) {
       humbucker: listed.some((v) => v.h > 0.03) || rest.length > 0,
       controls: controls.map((v) => ({ ...v, z: v.z + v.lift() + raise(v.y) })),
       covers: [guardArea, ...plateAreas].filter((v) => v.length > 2),
-      pocket: heel ? { half: heelHalf + 0.0003, foot, end: heel.end, past: flare, level, bolted: true }
-        : direct ? { half: directHalf + 0.0003, foot, end: brink(0), past: flare, level, bolted: true, brink }
-        : { half: (real ? real.neck[1] * unit : width) * 0.36, foot: Math.min(base, joint || topY) - 0.03, end: Math.max(...[-0.015, 0, 0.015].flatMap((x) => spans(poly, 0, x).slice(-1))), past: flare, level: surf(0, base) - 22 * MM },
+      pocket: { outer: backEdge.side, ...(heel ? { half: heelHalf + 0.0003, foot, end: heel.end, level, bolted: true }
+        : direct ? { half: directHalf + 0.0003, foot, end: brink(0), level, bolted: true }
+        : { half: (real ? real.neck[1] * unit : width) * 0.36, foot: Math.min(base, joint || topY) - 0.03, end: Math.max(...[-0.015, 0, 0.015].flatMap((x) => spans(poly, 0, x).slice(-1))), level: surf(0, base) - 22 * MM }) },
       hollow: bass ? null : INSIDES[p.gtShape] || null,
     });
   }
   const m = meshOf(b);
+  if (inside) { // ネックの差し込み口は、胴の面を切り取る
+    const { names, owner } = m.geometry.userData.parts;
+    const { plan, ...bolted } = inside.pocket;
+    inside.pocket = { ...bolted, ...cutPocket(m.geometry, (i) => names[owner[i]] === 'body', plan) };
+  }
   if (inside && own && !c?.headless) {
     const holed = neckHoles({ geometry: m.geometry, posts, oneSide: own.oneSide, bass, k: width / own.nut[2], rod: own.rod, top, bolts });
     if (holed) inside.head = holed;
