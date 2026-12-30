@@ -1703,7 +1703,7 @@ function stringed(p, bass, detail = 1) {
     const before = b.part('neck');
     const cut = Math.max(foot + fit, Math.min(board, end - fit)); // 指板の端
     const edge = Math.max(foot + fit, Math.min(cut, lip));
-    block(cut, end - fit, surf(0, end) - 0.2 * MM);
+    block(cut, end - fit, Math.max(...[0, 0.25, 0.5, 0.75, 1].map((t) => surf(0, lerp(cut, end - fit, t))))); // 胴の表が丸い形でも、上の木と隙間を作らない
     block(edge, cut, surf(0, cut) - 0.2 * MM);
     block(foot + fit, edge, surf(0, edge) - (ROUTE_DEEP - 0.8) * MM); // ピックアップの穴の中は、底の近くまで掘られている
     b.part(before);
