@@ -18,7 +18,7 @@ import { METAL } from './guitar_paint.js';
 import { wiresOf, wiringOf } from './guitar_wiring.js';
 import { pocketPlan } from './guitar_pocket.js';
 
-const ROUTE_DEEP = 17;   // ピックアップの穴
+export const ROUTE_DEEP = 17;   // ピックアップの穴
 const CONTROL_DEEP = 36; // つまみの穴
 const WALL = 6;          // つまみの上に残す木の厚み（裏から掘る形）
 const LIFT = 0.0006;     // ふたの形を、胴の面から浮かせる高さ
@@ -29,10 +29,12 @@ const RICK_BASS = {
   control: [[86.6, 115.6], [99.2, 111.6], [115.9, 103.6], [132.7, 87.5], [145.2, 67.4], [153.6, 45.2], [156.9, 19.1], [153.6, -3], [141, -21.1], [122.2, -25.1], [111.7, -33.2], [99.2, -45.3], [86.6, -49.3], [72, -45.3], [62.4, -23.1], [60.7, 9], [67.8, 17.1], [82.4, 19.1], [86.6, 53.3], [90.8, 93.5]],
   routes: [[[28, 206.1], [51.1, 206.1], [74.1, 202.1], [84.5, 190], [76.2, 169.9], [86.6, 151.8], [99.2, 137.7], [100, 113], [90, 106], [84, 113.6], [72, 133.7], [61.5, 157.9], [51.1, 178], [28, 180]]],
 };
-const RICK_SOLID = { // フロントに近い1つ目の丸は、450 よりネック寄りにあるピックアップへ届かせるために足した
+const RICK_SOLID = {
+  reach: true, // 板の縁で切れても、ピックアップの穴とつなぐ
+  // フロントに近い1つ目の丸は、450 よりネック寄りにあるピックアップへ届かせるために足した
   straight: false,
   control: [[100.6, 66.2], [124, 50.7], [137.6, 27.4], [144.2, -3.6], [143.4, -34.6], [135.6, -61.8], [124, -75.4], [100.6, -80.4], [77.3, -81.2], [65.7, -85.9], [54, -85.1], [49.4, -75.4], [50.9, -63.7], [59.8, -56], [61.8, -30.8], [63.7, 8], [69.6, 39.1], [83.2, 60.4]],
-  routes: [[54, 139, 16.3], [56.7, 110.9, 16.3], [73.4, 87.6, 15.5], [92.9, 72.1, 9.7]].map(([x, y, r]) => Array.from({ length: 16 }, (_, i) => [x + r * Math.cos(i * PI / 8), y + r * Math.sin(i * PI / 8)])), // 丸い刃で、つなげて掘った跡
+  routes: [[54, 139, 19.1], [56.7, 110.9, 16.3], [73.4, 87.6, 15.5], [92.9, 72.1, 11]].map(([x, y, r]) => Array.from({ length: 16 }, (_, i) => [x + r * Math.cos(i * PI / 8), y + r * Math.sin(i * PI / 8)])), // 丸い刃で、つなげて掘った跡
 };
 const BLOCK_RICK = 118 * MM; // 330・360 の中央の木の幅
 const RICK_HOLLOW = { opening: [[98.1, 85.9], [116.8, 79.4], [133.1, 61.9], [144.8, 40], [150.8, 18.1], [147.1, -3.8], [137.8, -25.7], [123.8, -45.4], [107.4, -52], [91.1, -49.8], [80.3, -41.1], [77.1, -17], [75.7, 13.7], [79.4, 40], [86.4, 61.9], [91.1, 79.4]] };
@@ -526,7 +528,10 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
   };
   if (!hollow) {
     for (const { ring } of spots) dig(ring);
-    for (const ring of (traced.routes || []).map((ring) => place(ring))) if (inBody(ring)) dig(clip(ring));
+    for (const ring of (traced.routes || []).map((ring) => place(ring))) if (inBody(ring)) {
+      dig(clip(ring));
+      if (traced.reach) for (const m of spots) { const near = within(ring, roundRect(m.x, m.y, m.w + 7 * MM, m.h + 1 * MM, 1 * MM)); if (near && join(near, m.ring)) dig(near); }
+    }
     for (const { x, y, r } of ears) dig(roundRect(x, y, r * 2, r * 2, r));
   } else for (const { ring } of spots) add('route', ring, (airy ? 5 : ROUTE_DEEP) * MM, { through: airy }); // 中央に木の無い形は、表の板だけを抜く
   // 空洞へ電装を入れる、表の板の開口。写真の輪郭に、つまみが通る分を足す。ピックガードで隠れる
