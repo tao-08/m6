@@ -133,7 +133,7 @@ export function headPainter({ bursts, hex, grain, draw, pale, finish, detail }) 
   return paint;
 }
 /** ナットの幅をネックの幅に合わせて、部品を置く */
-export function curveHead(b, c, { top, front, width, face, color, edgeColor, paint, metal, detail, finish, neck, real, bass, nutTop = 0.022, slots }) { // face は表だけを塗るときの色（ほかは color）。neck はボルトオンのネック（リアル）。ヘッドは一段後ろにずれた平らな板になる。real だけなら、ネックの裏と同じ高さの裏にする
+export function curveHead(b, c, { top, front, width, face, color, edgeColor, paint, metal, detail, finish, neck, real, bass, nutTop = 0.022, slots, skinOf }) { // face は表だけを塗るときの色（ほかは color）。neck はボルトオンのネック（リアル）。ヘッドは一段後ろにずれた平らな板になる。real だけなら、ネックの裏と同じ高さの裏にする
   const thin = Boolean(neck);
   const k = width / c.nut[2]; // 1mm の大きさ
   const sy = c.headScaleY || 1;
@@ -179,9 +179,10 @@ export function curveHead(b, c, { top, front, width, face, color, edgeColor, pai
     if (thin && detail > 1) b.add(box(0.012, 0.014, 0.007, V()).rotateZ(Math.atan2(to[1] - from[1], to[0] - from[0])).translate(...to, level), metal);
   };
   const tuned = real && c.tuner; // 実物の形の糸巻き
+  const byString = tuned ? stringOrder(c.pegs.map(([x, y]) => at(x, y)), c.oneSide, c.sides) : []; // 低い弦から順の糸巻き
   if (tuned) drawTuners(b, c.tuner, {
     pegs: c.pegs.map(([x, y]) => at(x, y)), outline: headShape.getPoints(14).map((v) => [v.x, v.y * sy + top]), oneSide: c.oneSide, sides: c.sides, k,
-    back: thin ? front + HEAD_FACE - HEAD_THICK : front - 0.016, face: surfaceAt, string: front + 0.008, gauge: bass ? 1.9 : 0.7, metal, detail,
+    back: thin ? front + HEAD_FACE - HEAD_THICK : front - 0.016, face: surfaceAt, string: front + 0.008, gauge: bass ? 1.9 : 0.7, metal, detail, coil: (x, y) => skinOf(byString.findIndex((q) => q[0] === x && q[1] === y)).hex,
   });
   for (const peg of tuned ? [] : c.buttons || []) {
     if (typeof peg === 'string') {
@@ -383,18 +384,24 @@ function neckToHead({ join, top, front, wide }) {
   g.computeVertexNormals();
   return parts.map((index) => g.clone().setIndex(index));
 }
+/** 糸巻きの軸を、低い弦から順に並べる。given = もう順に並んでいる形 */
+function stringOrder(posts, oneSide, given) {
+  if (given) return posts;
+  const near = (a, z) => a[1] - z[1];
+  if (oneSide) return [...posts].sort(near);
+  const left = posts.filter(([x]) => x < 0).sort(near);
+  const right = posts.filter(([x]) => x >= 0).sort((a, z) => near(z, a));
+  return [...left, ...(left.length ? right : right.reverse())];
+}
 /**
  * ナット（xs の位置）から各糸巻きの軸（[横, 高さ]）へ弦を張る。片側の形は近い軸から順に、
  * 左右に分かれる形は、外の弦ほどナットに近い軸へ
  */
-export function headStrings(b, posts, { top, front, xs, oneSide, heights, radii, five }) {
-  const near = (a, z) => a[1] - z[1];
-  const left = posts.filter(([x]) => x < 0).sort(near);
-  const right = posts.filter(([x]) => x >= 0).sort((a, z) => near(z, a));
+export function headStrings(b, posts, { top, front, xs, oneSide, heights, radii, five, skinOf }) {
   const guides = five ? stringGuides(b, five, posts, { top, front, xs, heights, radii }) : [];
-  (five ? posts : oneSide ? [...posts].sort(near) : [...left, ...(left.length ? right : right.reverse())]).slice(0, xs.length).forEach(([x, y], i) => {
+  stringOrder(posts, oneSide, five).slice(0, xs.length).forEach(([x, y], i) => {
     const path = [V(xs[i], top, front + (heights?.[i] ?? 0.024)), ...(guides[i] ? [guides[i]] : []), V(five ? x - five.sides[i] * five.wrap : x, y, front + 0.008)];
-    for (let n = 1; n < path.length; n++) b.add(rod(path[n - 1], path[n], radii?.[i] ?? 0.0012, radii ? 5 : 4, Boolean(radii)), '#f4efe2', { finish: 'metal' });
+    for (let n = 1; n < path.length; n++) b.add(rod(path[n - 1], path[n], radii?.[i] ?? 0.0012, radii ? 6 : 4, Boolean(radii)), skinOf(i).hex, { finish: skinOf(i).finish });
   });
 }
 /** ストリングガイドの断面 [半径, 高さ]（mm、皿の下の面が 0）。角で線を分ける。screw = 中央のネジの [半径, 頭の高さ] */
@@ -432,7 +439,7 @@ function stringGuides(b, { sides, wrap, guides, guide, k, metal, detail }, posts
   return bends;
 }
 /** ヘッドの代わりに、ナットの先で弦を挟む金具（HLX-500）。先に持ち手の輪が付く */
-export function headClamp(b, { top, front, width, unit, board, wood, finish, xs, metal, detail, high, gauges }) {
+export function headClamp(b, { top, front, width, unit, board, wood, finish, xs, metal, detail, high, gauges, skinOf }) {
   const u = unit || 0.00109;
   const t = bridgeTools(b, metal);
   const f = front;
@@ -451,6 +458,6 @@ export function headClamp(b, { top, front, width, unit, board, wood, finish, xs,
   t.add(new THREE.ExtrudeGeometry(loop, { depth: 0.011, bevelEnabled: true, bevelSize: 0.0006, bevelThickness: 0.0006, bevelOffset: -0.0006, bevelSegments: 2 }).translate(0, 0, f + 0.0035));
   xs.forEach((x, i) => {
     const r = (gauges?.[i] ?? 0.0017) / 2;
-    b.add(rod(V(x, top, f + high + r), V(x, at(24), f + 0.0163 + r), r, 5), '#f4efe2', { finish: 'metal' });
+    b.add(rod(V(x, top, f + high + r), V(x, at(24), f + 0.0163 + r), r, 6, true), skinOf(i).hex, { finish: skinOf(i).finish });
   });
 }
