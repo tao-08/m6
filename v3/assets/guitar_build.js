@@ -1320,8 +1320,16 @@ function stringed(p, bass, detail = 1) {
       pickupFence(b, { x, y, w, h: Math.max(47.6 * MM, hi - lo + 9 * MM), foot, top: stringTop(hi) + 0.0065, mm: MM, metal, detail });
     }
     if (p.baWrap) {
-      const y = top - span * fretAt(1) * 0.52;
-      fretWrap(b, { y, long: 25 * MM, wide: neckAt(y), seam: front + 0.015 - BOARD_DEEP, top: stringTop(y), back: SHAFT_DEEP + 0.004, mm: MM, detail });
+      const [y, long] = [top - 1.5 * MM, 25 * MM]; // ナットの真上
+      const seam = front + 0.015 - BOARD_DEEP;
+      // ヘッドへ向かって厚くなる裏に沿わせる。帯の下の端と上の端で、ネックの一番低い所を測る
+      const deep = [SHAFT_DEEP, SHAFT_DEEP];
+      const ends = [[y - long / 2 - 8 * MM, y - long / 2 + 4 * MM], [y + long / 2 - 11 * MM, y + long / 2 + 1 * MM]];
+      b.shift(neckFrom, (vy, vz, vx) => {
+        if (Math.abs(vx) < width / 2) ends.forEach(([from, to], k) => { if (vy > from && vy < to) deep[k] = Math.max(deep[k], seam - vz); });
+        return 0;
+      });
+      fretWrap(b, { y, long, wide: neckAt(y), nut: top, seam, top: stringTop(top), back: [deep[0], Math.max(...deep)].map((d) => d + 0.0008), mm: MM, detail });
     }
   }
   const m = meshOf(b);

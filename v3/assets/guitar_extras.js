@@ -78,21 +78,23 @@ export function pickupFence(b, { x, y, w, h, foot, top, mm, metal, detail }) {
 }
 
 /**
- * フレットラップ。ナットの近くで弦の上からネックに巻く、伸びる布の帯。弦に当たる側は起毛した厚い布で、帯の下から少しはみ出す
- * at = { y: 帯の中心, long: 帯の幅（弦の向き）, wide: その高さでのネックの幅, seam: ネックの木の上の面, top: 弦の上の面, back: ネックの厚み, mm, detail }
+ * フレットラップ。ナットの真上で弦の上からネックに巻く、伸びる布の帯。弦に当たる側は起毛した厚い布で、帯の下から少しはみ出す
+ * at = { y: 帯の中心, long: 帯の幅（弦の向き）, wide: ネックの幅, nut: ナットの y, seam: ネックの木の上の面, top: 弦の上の面, back: 裏の深さ [下の端, 上の端], mm, detail }
  */
-export function fretWrap(b, { y, long, wide, seam, top, back, mm, detail }) {
+export function fretWrap(b, { y, long, wide, nut, seam, top, back, mm, detail }) {
   const around = detail > 2 ? 48 : 24;
   const cloth = (hex) => [hex, { finish: 'matte' }];
   /** ネックと弦を囲む輪の上の点。grow = 外へ広げる量。a = 0 が高い弦の側、PI/2 が弦の上、PI*1.5 が裏 */
-  const loop = (a, grow) => {
+  const loop = (a, grow, v = 0) => { // v = 帯の幅の中の位置（-0.5〜0.5）。ヘッドの側ほど広く、厚く、角ばる
     const [c, s] = [Math.cos(a), Math.sin(a)];
-    const half = wide / 2 + 0.0005 + grow;
+    const q = Math.max(0, Math.min(1, v + 0.5));
+    const flare = Math.max(0, y + v * long - nut + 1.5 * mm);
+    const half = wide / 2 + 0.0008 + grow + flare * 0.08 + flare * flare * 5;
     if (s >= 0) return [Math.sign(c) * Math.abs(c) ** 0.42 * half, seam + s ** 0.42 * (top - seam + grow)];
-    return [Math.sign(c) * Math.abs(c) ** 0.8 * half, seam - (-s) ** 0.6 * (back + grow)];
+    return [Math.sign(c) * Math.abs(c) ** lerp(0.7, 0.32, q) * half, seam - (-s) ** lerp(0.5, 0.3, q) * (lerp(back[0], back[1], Math.sqrt(q)) + grow)];
   };
-  const normalAt = (a, grow) => {
-    const [p, q] = [loop(a - 0.02, grow), loop(a + 0.02, grow)];
+  const normalAt = (a, grow, v = 0) => {
+    const [p, q] = [loop(a - 0.02, grow, v), loop(a + 0.02, grow, v)];
     const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
     return [(q[1] - p[1]) / len, -(q[0] - p[0]) / len];
   };
@@ -110,14 +112,14 @@ export function fretWrap(b, { y, long, wide, seam, top, back, mm, detail }) {
         const a = lerp(a0, a1, i / n);
         const [v, g] = j ? q : p;
         const edge = Math.abs(v) > 0.46 ? 1 : 0.25;
-        const [px, pz] = loop(a, g + wild(i, k + j) * edge * 0.5);
-        const [nx, nz] = normalAt(a, g);
+        const [px, pz] = loop(a, g + wild(i, k + j) * edge * 0.5, v);
+        const [nx, nz] = normalAt(a, g, v);
         return { p: [px, y + dy + v * w + wild(i + 7, k + j) * edge * Math.sign(v), pz], n: [nx * Math.cos(lean), -Math.sin(lean), nz * Math.cos(lean)] };
       }), ...cloth(hexes[k % hexes.length]));
     }
     for (const [a, way] of a1 - a0 < PI * 1.99 ? [[a0, -1], [a1, 1]] : []) { // 帯の端
       const [n0, m] = [normalAt(a, g1), a + way * 0.001];
-      b.add(sheet(1, 1, (i, j) => { const [px, pz] = loop(m, i ? g1 : g0); return { p: [px, y + dy + (j - 0.5) * w, pz], n: [-n0[1] * way, 0, n0[0] * way] }; }, way > 0), ...cloth(hexes[0]));
+      b.add(sheet(1, 4, (i, j) => { const v = j / 4 - 0.5; const [px, pz] = loop(m, i ? g1 : g0, v); return { p: [px, y + dy + v * w, pz], n: [-n0[1] * way, 0, n0[0] * way] }; }, way > 0), ...cloth(hexes[0]));
     }
   };
   // 弦に当たる起毛の布。左右の側面の途中まで
@@ -129,13 +131,13 @@ export function fretWrap(b, { y, long, wide, seam, top, back, mm, detail }) {
   strap(PI * 0.14, PI * 0.3, 0.0056, 0.0062, long, ['#1d1d20']);
   if (detail > 2) { // 縫い目
     for (const a of [PI * 0.152, PI * 0.288]) for (let i = 0; i < 9; i++) {
-      const [[px, pz], [nx, nz]] = [loop(a, 0.0063), normalAt(a, 0.0063)];
+      const [[px, pz], [nx, nz]] = [loop(a, 0.0063, (i - 4) * 0.105), normalAt(a, 0.0063, (i - 4) * 0.105)];
       b.add(box(0.0004, long * 0.055, 0.0003).rotateY(Math.atan2(nx, nz)).translate(px, y + (i - 4) * long * 0.105, pz), ...cloth('#6a6a72'));
     }
   }
   // 低い弦の側の横にある、帯を折り返す樹脂の枠
-  const a = PI * 1.06;
-  const [[px, pz], [nx, nz]] = [loop(a, 0.0058), normalAt(a, 0.0058)];
+  const a = PI * 1.02;
+  const [[px, pz], [nx, nz]] = [loop(a, 0.0062, 0.1), normalAt(a, 0.0062, 0.1)];
   const turn = Math.atan2(nx, nz);
   const bar = (w, l, dx, dy) => b.add(box(w, l, 0.0022).translate(dx, dy, 0).rotateY(turn).translate(px, y, pz), DARK, { finish: 'plastic' });
   const [bw, bl] = [8 * mm, long * 1.16];
