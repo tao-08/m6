@@ -11,6 +11,7 @@ import { boundsOf, createMover, slice, stage, unstage } from './instrument_makin
 import { effectOf, effectsOn, sound } from './instrument_effects.js';
 import { INSTRUMENT_BURST_SWATCHES } from './face_instrument_meta.js';
 import spray from './instrument_fx_spray.js';
+import { FITS, fitOf } from './guitar_choice.js';
 import { BOLT_ON } from './guitar_rules.js';
 import { FIVE_OF } from './guitar_shapes.js';
 
@@ -52,7 +53,7 @@ const INNARDS = ['pot', 'coil', 'wire']; // ふたをしたら見えない電装
 
 /** 項目を変えたときに付け直す部品。ここに無い項目は色や木目なので、吹き付けて変える */
 const PART_OF = {
-  Guard: ['guard'], Rest: ['guard'], Lid: ['lid'], PuF: ['pickup'], PuC: ['pickup'], PuR: ['pickup'], PuRing: ['pickup'], Fence: ['pickup'], Arm: ['bridge'],
+  Guard: ['guard'], Rest: ['guard'], Lid: ['lid'], PuF: ['pickup'], PuC: ['pickup'], PuR: ['pickup'], PuRing: ['pickup'], Fence: ['pickup'], Arm: ['bridge'], Bridge: ['bridge'], Pin: ['pin'],
   Peg: ['peg'], PegButton: ['peg'], Knob: ['knob', 'shaft'], Tip: ['tip'], Wrap: ['string'],
 };
 
@@ -242,10 +243,10 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
         g.shape(), ...g.models(),
         g.woods('木材', WOODS, own.painted[p] ? null : woodAt(), pickWood),
         ...(own.painted[p] ? [] : g.grain()),
-        ...(joint() === 'thru' ? neckPanel() : []),
+        ...(joint() === 'thru' ? [...neckPanel(), ...g.joints()] : []),
         ...g.toggles(['FHole', 'Line']),
       ];
-      case 'neck': return [...neckPanel(), ...g.screws('neck')];
+      case 'neck': return [...neckPanel(), ...g.joints(), ...g.screws('neck')];
       case 'paint': return g.paint({
         painted: Boolean(own.painted[p]), bare: woodOf(), paint, strip,
         necks: joint() === 'bolt' ? null : (i) => NECK_PAINTS.includes(i) || i === neckAt() || i === value('Wood'),
@@ -344,7 +345,8 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     wood: () => FaceParts.INSTRUMENT_COLORS[woodOf().color],
     /** 項目を変えるときの動き。change() で 3D が新しくなり、中身は next になる */
     animate(keys, change, colorOf, next) {
-      const names = keys.map((key) => key.slice(2));
+      const fit = `${pre()}Fit`;
+      const names = keys.flatMap((key) => (key === fit ? FITS.filter((name) => fitOf(next[fit], name) !== fitOf(sim.parts()[fit], name)) : [key.slice(2)]));
       const state = () => stateAt(current().id);
       const flying = [...new Set(names.flatMap((name) => PART_OF[name] || []))].filter((name) => state().show.includes(name));
       mover.skip();

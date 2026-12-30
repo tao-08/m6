@@ -1,6 +1,8 @@
 /* 楽器の3D: ブリッジ。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
 import { box, PI, lerp, cylinder, V, darker, outline, sphere } from './face_shapes.js';
+import { chosenBassBridge } from './guitar_bass_bridge.js';
+import { bassBridgeOf } from './guitar_choice.js';
 import { floydRose, wrapBar } from './guitar_floyd.js';
 import { roundPlate, circle, smoothNormals } from './guitar_geometry.js';
 import { diamondBand } from './guitar_knob.js';
@@ -12,6 +14,7 @@ import { curveShape } from './guitar_shapes.js';
 
 /** 曲線の形と選んだ内容から、ブリッジの種類 */
 export function bridgeKind(p, c, body, bass) {
+  if (bass && bassBridgeOf(p, c)) return 'bassPick';
   if (c?.woodBridge) return 'pins';
   if (c?.headless) return 'headless';
   if (c?.rickBridge) return 'rick';
@@ -296,6 +299,14 @@ export function detailedBridge(b, kind, c, p, at) {
   const span = step * (strings - 1);
   const TOP = 0.024; // 駒の上での弦の中心
   const shadow = (w, h, x, cy, z) => b.add(new THREE.PlaneGeometry(w, h).translate(x, cy, f + z), t.dim(0.55)); // 駒の下の影
+  if (kind === 'bassPick') {
+    const pick = bassBridgeOf(p, c);
+    if (pick > 1) return chosenBassBridge(b, pick, at);
+    const [w, h] = [span + 0.0222, 0.0429]; // 曲げた鉄板。プレベ・ジャズベと同じ部品
+    const paths = detailedBridge(b, 'bassThread', { saddleBoxes: [], bridgeLip: [] }, { ...p, baShape: 0 }, { ...at, size: { x: 0, y, w, h } });
+    for (let i = 0; i < 5; i++) domeScrew(b, (i - 2) * (w - 0.009) / 4, y - h / 2 + 0.0085, f + 0.0093, 0.0029, t.dim(0.08), i * 1.3, 3);
+    return paths;
+  }
   if (kind === 'fiber') return fiberBridge(b, t, xs, c, { y, f, metal, top: TOP, screws: at.screws });
   if (kind === 'rickBass') return rickBassBridge(b, c, p, { f, metal, xs, top: TOP, detail: 3 });
   if (kind === 'floyd') return floydRose(t, xs, { y, f, step, stagger: STAGGER, top: TOP, lefty: p.lefty });
