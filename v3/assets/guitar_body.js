@@ -157,14 +157,6 @@ export function scoops(poly, list, k, { width, depth }) {
   };
   return { drop: (x, y) => depth * Math.max(0, depthAt(x, y)[0]) / width, crease: (x, y) => depthAt(x, y)[0] };
 }
-/** バネの穴（ストラト）。ブリッジの下 */
-export function springBay(body) {
-  if (!body.curves?.bridge) return null;
-  const u = body.curves.scale / 1000;
-  const [, by, , bh] = body.curves.bridge;
-  const y = -(by + bh / 2) * u;
-  return { x0: -0.035, x1: 0.035, y0: y - 0.014, y1: y + 0.098 }; // ブロックはブリッジの下、スプリングはネックの側へ伸びる
-}
 export const neckPlate = (pre) => (pre === 'ba' ? [0.06, 0.078] : [0.056, 0.068]);
 /** ボルトオンのヒール: 胴からネックの裏へ伸びる舌の寸法。flat はそのまわりで腹の削りを止める割合 */
 export function heelOf(poly, pre, neckHalf, curves) { // curves.heelTip = 舌の先の位置（決まっている形だけ）

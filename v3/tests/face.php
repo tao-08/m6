@@ -78,6 +78,9 @@ check('顔: バインディングは種類と色をまとめた番号で、色�
 preg_match('/const F_HOLES = \{ gtShape: (\[[0-9, ]*\]), baShape: (\[[0-9, ]*\]) \};/', $js, $fh);
 preg_match('/FHole: (\[[0-9, ]*\])\.includes\(i\) \? 1 : 0/', $js, $fd);
 check('顔: f字孔を付け外しできる形と初期値は PHP と JS で同じ', [['gtShape' => json_decode($fh[1] ?? ''), 'baShape' => json_decode($fh[2] ?? '')], json_decode($fd[1] ?? '')], [FACE_F_HOLES, FACE_F_HOLE_GT]);
+preg_match('/const LID_GT = (\[[0-9, ]*\]);/', $js, $lg);
+$lid = static fn(array $in): int => face_parts_clean($in)['gtLid'];
+check('顔: 裏蓋を付けられる形は PHP と JS で同じで、ほかの形と項目の無い保存は「なし」', [json_decode($lg[1] ?? ''), $lid(['gtShape' => 0, 'gtLid' => 1]), $lid(['gtShape' => 0]), $lid(['gtShape' => 1, 'gtLid' => 1])], [FACE_LID_GT, 1, 0, 0]);
 preg_match('/const NATURAL_GRAIN = (\d+);/', $js, $ng);
 $grain = static fn(array $in): int => face_parts_clean($in)['gtGrain'];
 check('顔: 前の「ナチュラル」は木目に引き継ぎ、杢目があれば杢目を残す', [(int)($ng[1] ?? -1), $grain(['gtNatural' => 1]), $grain(['gtNatural' => 1, 'gtGrain' => 1]), $grain(['gtNatural' => 0]), face_parts_clean(['baNatural' => 1])['baGrain']], [FACE_NATURAL_GRAIN, 2, 1, 0, 2]);

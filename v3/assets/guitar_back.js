@@ -1,11 +1,12 @@
 /* 楽器の3D: 胴の裏の部品。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
-import { PI, lerp, darker, box, V, rod, outline, sphere } from './face_shapes.js';
-import { springBay, heelOf, neckPlate } from './guitar_body.js';
-import { smooth, topFace, circle, spans, roundPlate } from './guitar_geometry.js';
+import { PI, lerp, darker, box, V, outline, sphere } from './face_shapes.js';
+import { heelOf, neckPlate } from './guitar_body.js';
+import { topFace, spans, roundPlate } from './guitar_geometry.js';
 import { DARK } from './guitar_paint.js';
 import { HEEL_SIDES, HEAD_BACK, SPRINGS, BOLT_ON, BACK_LAYER } from './guitar_rules.js';
 import { curveShape } from './guitar_shapes.js';
+import { springBay, drawSprings } from './guitar_springs.js';
 import { strapButton } from './guitar_strap.js';
 
 /**
@@ -55,24 +56,33 @@ export function cappedHeel(b, { wide, joint, high, rim, cap: [least, long], colo
   const lid = new THREE.Shape(Array.from({ length: around + 1 }, (_, i) => new THREE.Vector2(...tongue(0.0003, i, around))));
   b.add(new THREE.ExtrudeGeometry(lid, { depth: 0.0012, bevelEnabled: true, bevelSize: 0.0005, bevelOffset: -0.0005, bevelThickness: 0.0005, bevelSegments: fine ? 3 : 1 }).translate(0, 0, -rim - 0.0004), capColor, { finish: 'body' });
 }
-export function backDetails(b, { skin, pre, shapeIndex, poly, body, rim, front, neckHalf, color, metal, detail, contour, belly, tint, backEdge }) {
-  const bay = SPRINGS[pre].includes(shapeIndex) ? springBay(body) : null;
+export function backDetails(b, { skin, pre, shapeIndex, poly, body, rim, front, neckHalf, color, metal, detail, contour, belly, tint, backEdge, lid }) { // lid = 裏蓋の { color, finish, clear }
+  const bay = SPRINGS[pre].includes(shapeIndex) && detail > 1 ? springBay(body, detail) : null;
   const z0 = -rim;
-  const sunk = (x, y) => { // 穴の中は 1（胴の面まで削る）。まわりは 4mm でなだらかに
-    if (!bay) return 0;
-    const dx = Math.max(bay.x0 - x, 0, x - bay.x1);
-    const dy = Math.max(bay.y0 - y, 0, y - bay.y1);
-    return 1 - smooth(Math.hypot(dx, dy) / 0.004);
-  };
   const bolted = BOLT_ON[pre].includes(shapeIndex);
   const heel = bolted ? heelOf(poly, pre, neckHalf, body.curves) : null;
   /** ヒールのまわりは削らない */
   const flatHeel = heel ? heel.flat : () => 1;
-  if (contour || bay) { // 丸めた縁（shell）の内側を、削りと穴の形に沿って張る
-    const carve = (x, y) => Math.max(contour ? belly(x, y) * flatHeel(x, y) : 0, sunk(x, y));
+  if (contour || bay) { // 丸めた縁（shell）の内側を、削りの形に沿って張る。バネの穴は面をくり抜く
+    const carve = (x, y) => (contour ? belly(x, y) * flatHeel(x, y) : 0);
     const height = (x, y) => z0 - BACK_LAYER * (1 - carve(x, y));
-    const paint = new THREE.Color(color);
-    topFace(b, backEdge, detail > 1 ? (body.gentleEdge ? 0.0056 : 0.004) : 0.012, height, (x, y) => (tint ? tint(x, y) : paint.clone()).multiplyScalar(1 - 0.15 * (contour ? belly(x, y) * flatHeel(x, y) : 0)), skin, [detail > 1 ? 0.0125 : 0.014, (x, y) => (contour && belly(x, y) > 0 && belly(x, y) < 0.16) || (bay && Math.hypot(Math.max(bay.x0 - x, 0, x - bay.x1), Math.max(bay.y0 - y, 0, y - bay.y1)) < 0.008 && sunk(x, y) < 1)]); // 削った面は少し暗く見える。削りの折れ目と穴の縁は細かくして、ぎざぎざを出さない
+    const plain = new THREE.Color(color);
+    const paint = (x, y) => (tint ? tint(x, y) : plain.clone()).multiplyScalar(1 - 0.15 * carve(x, y)); // 削った面は少し暗く見える
+    const crease = (x, y) => contour && belly(x, y) > 0 && belly(x, y) < 0.16; // 削りの折れ目は細かくして、ぎざぎざを出さない
+    const size = detail > 1 ? (body.gentleEdge ? 0.0056 : 0.004) : 0.012;
+    // バネの穴のある形は、部品の面が多い。色と高さがまっすぐ変わる辺は粗いままにして、その分を減らす
+    const bent = ([ax, ay], [bx, by]) => {
+      const n = Math.ceil(Math.hypot(ax - bx, ay - by) / size);
+      for (let i = 0; i <= n; i++) if (crease(lerp(ax, bx, i / n), lerp(ay, by, i / n))) return true;
+      if (n * size < 0.0125) return false;
+      const [mx, my] = [(ax + bx) / 2, (ay + by) / 2];
+      const [p, q, m] = [paint(ax, ay), paint(bx, by), paint(mx, my)];
+      return Math.max(...['r', 'g', 'b'].map((k) => Math.abs(m[k] - (p[k] + q[k]) / 2))) > 0.003 || Math.abs(height(mx, my) - (height(ax, ay) + height(bx, by)) / 2) > 0.00005;
+    };
+    const cover = (line, holes) => topFace(b, line, size, height, paint, skin, bay ? [0.03, crease, bent] : [detail > 1 ? 0.0125 : 0.014, crease], holes);
+    cover(backEdge, bay ? [bay.frame] : []);
+    if (bay) cover(bay.frame, [bay.outline]);
+    if (bay) drawSprings(b, bay, { height, paint, skin, detail, lid, metal });
   }
   const flatBack = z0 - (contour || bay ? BACK_LAYER : 0);
   if (bolted && body.curves?.heelCaps) { // 板の無い4本ネジ。黒い座金を胴に沈める
@@ -95,42 +105,6 @@ export function backDetails(b, { skin, pre, shapeIndex, poly, body, rim, front, 
       const syp = y + sy * ph * 0.4;
       b.add(new THREE.CylinderGeometry(0.0046, 0.0052, 0.0018, 12).rotateX(PI / 2).translate(sxp, syp, flatBack - 0.0028), metal);
       for (const [w, h] of [[0.0055, 0.0011], [0.0011, 0.0055]]) b.add(box(w, h, 0.0005, V(sxp, syp, flatBack - 0.0039)), darker(metal, 0.5));
-    }
-  }
-  if (bay && detail > 1) { // ふたを外したトレモロの裏: 胴の端の側にブロック、ネックの側に爪。スプリングは爪へ向かってすぼまる
-    const cx = (bay.x0 + bay.x1) / 2;
-    const half = (bay.x1 - bay.x0) / 2;
-    const floor = z0 - 0.0004;
-    // 穴の縁。高さの網目のぎざぎざを、まっすぐな枠で隠す
-    const rimZ = z0 - BACK_LAYER + 0.0004;
-    const long = bay.y1 - bay.y0;
-    for (const s of [-1, 1]) b.add(box(0.0055, long + 0.011, 0.0014, V(cx + s * (half + 0.0027), (bay.y0 + bay.y1) / 2, rimZ)), color, { finish: skin });
-    for (const y of [bay.y0 - 0.0027, bay.y1 + 0.0027]) b.add(box(half * 2, 0.0055, 0.0014, V(cx, y, rimZ)), color, { finish: skin });
-    b.add(box(half * 2 - 0.002, long - 0.002, 0.0008, V(cx, (bay.y0 + bay.y1) / 2, floor)), '#a8703f'); // 塗っていない木
-    const z = z0 - 0.0032;
-    const steel = '#c3c7c6';
-    const block = bay.y0 + 0.012;
-    const claw = bay.y1 - 0.024;
-    b.add(box(0.062, 0.015, 0.005, V(cx, block, z)), steel); // ブロック
-    for (let i = -2; i <= 2; i++) b.add(circle(0.0026, cx + i * 0.012, block, z - 0.0027, 10), '#1a100c');
-    b.add(box(0.044, 0.008, 0.004, V(cx, claw, z)), steel); // 爪
-    for (const sx of [-1, 1]) { // 爪をネックの側の壁に留める長いネジ
-      b.add(rod(V(cx + sx * 0.015, claw, z), V(cx + sx * 0.015, bay.y1, z), 0.0022, 8), steel, { finish: 'metal' });
-      b.add(new THREE.CylinderGeometry(0.0034, 0.0034, 0.0016, 10).rotateX(PI / 2).translate(cx + sx * 0.015, claw, z - 0.0028), darker(metal, 0.22));
-    }
-    const y0 = claw - 0.008;
-    const y1 = block + 0.011;
-    for (const sx of [-1, 0, 1]) { // 巻きごとの、少し斜めの針金。横から見たコイルの縞になる
-      const [xa, xb] = [cx + sx * 0.011, cx + sx * 0.022];
-      const turns = 26;
-      for (let i = 0; i < turns; i++) {
-        const t = (i + 0.5) / turns;
-        const x = lerp(xa, xb, t);
-        const y = lerp(y0, y1, t);
-        const pitch = (y0 - y1) / turns;
-        b.add(rod(V(x - 0.0036, y - pitch * 0.32, z), V(x + 0.0036, y + pitch * 0.32, z), 0.0012, 5), '#d4d8dd', { finish: 'metal' });
-      }
-      for (const [x, from, to] of [[xa, claw, y0], [xb, y1, block]]) b.add(rod(V(x, from, z), V(x, to, z), 0.0011, 5), steel, { finish: 'metal' }); // 両端の掛け金
     }
   }
 }
