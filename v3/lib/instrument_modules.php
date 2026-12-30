@@ -13,6 +13,23 @@ const INSTRUMENT_MODULES = [
     'toon/vendor/three.core', 'toon/vendor/three.module',
 ];
 
+/** 楽器の音（「サウンド」「演奏する」「楽器を弾く」と、アンプ・中の配線）を管理者だけに出す。全員に出すときは false にする */
+const INSTRUMENT_SOUND_ADMIN_ONLY = true;
+
+/** この人に楽器の音を出すか。画面は data-voice の有無で分ける（assets/instrument_sim.js・instrument_gallery.js） */
+function instrument_sound_open(): bool
+{
+    return !INSTRUMENT_SOUND_ADMIN_ONLY || is_admin();
+}
+
+/** 音の計算をするファイルの場所。出さない人には空 */
+function instrument_sound_attrs(): string
+{
+    return instrument_sound_open()
+        ? ' data-voice="' . asset_url('assets/instrument_voice.js') . '" data-amps="' . asset_url('assets/instrument_amp.js') . '"'
+        : '';
+}
+
 /** importmap の JSON。$names = 楽器のほかに、そのページで import するファイル */
 function instrument_import_map(array $names): string
 {

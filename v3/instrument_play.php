@@ -11,7 +11,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/instrument_favorite.php';
 require_once __DIR__ . '/lib/instrument_modules.php';
-$user = require_login();
+$user = instrument_sound_open() ? require_login() : require_admin();
 
 const PLAY_PRESETS = ['gt' => [0, 1, 2, 6, 5, 3, 9, 10], 'ba' => [0, 1, 2, 12]]; // 形の番号（face_instrument_meta.js の SHAPE_NAMES）
 const PLAY_STRINGLESS = 7; // Off の桁のうち、弦が張れなくなるもの（ペグ・ブリッジ・弦。instrument_stage.js の OFF）
@@ -57,7 +57,7 @@ render_header('楽器を弾く', 'tools');
 <?php if (!$shared): ?>
 <div class="empty card"><p class="empty__title"><?= $mine ? 'お気に入りの楽器はまだありません' : '公開された楽器はまだありません' ?></p></div>
 <?php endif; ?>
-<div class="igal" id="igal" tabindex="0" role="region" aria-label="<?= $mine ? 'お気に入りの楽器' : '公開中の楽器' ?>" data-play data-voice="<?= asset_url('assets/instrument_voice.js') ?>" data-amps="<?= asset_url('assets/instrument_amp.js') ?>" data-items="<?= h(json_encode($items, JSON_UNESCAPED_UNICODE)) ?>"<?= $shared ? '' : ' hidden' ?>>
+<div class="igal" id="igal" tabindex="0" role="region" aria-label="<?= $mine ? 'お気に入りの楽器' : '公開中の楽器' ?>" data-play<?= instrument_sound_attrs() ?> data-items="<?= h(json_encode($items, JSON_UNESCAPED_UNICODE)) ?>"<?= $shared ? '' : ' hidden' ?>>
     <ul class="igal__track">
         <?php foreach ($shared as $n => $it): $i = $from + $n; ?>
         <li class="igal__item">

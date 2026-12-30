@@ -173,11 +173,15 @@ for (const [volume, tone] of [[1, 1], [0.6, 0.3], [1, 0]]) for (const f of [200,
     const off = (kind) => Object.fromEntries(s.knobs.filter((k) => k[0] === kind).map((k) => [k, 0])), hush = play(off('V'));
     assert.ok(hush.every(Number.isFinite) && db(loud(hush), loud(full)) < -25, `${name}: 音量を絞っても ${db(loud(hush), loud(full)).toFixed(1)} dB`);
     if (s.knobs.some((k) => k[0] === 'T')) assert.ok(sharp(play(off('T'), false)) < sharp(play({}, false)) - 6, `${name}: トーンを絞っても高い音が減らない`);
-    const drawn = (pre === 'gt' ? createGuitar : createBass)({ ...make(pre, i), real: true, screws: true }, 1).userData.knobs;
+    const { knobs: drawn, levers, strings } = (pre === 'gt' ? createGuitar : createBass)({ ...make(pre, i), real: true, screws: true }, 3).userData;
     assert.ok(drawn.length >= s.knobs.length && drawn.every((k) => k.to > k.from && k.r > 0.004 && k.r < 0.02), `${name}: 胴のつまみ ${drawn.length} と役目 ${s.knobs}`);
+    assert.ok(strings.length === s.count && strings.every(({ low, nut }, n) => nut[1] - low[1] > 0.5 && (!n || low[0] > strings[n - 1].low[0])), `${name}: 弾く弦の位置`);
+    const picks = levers.filter((v) => v.kind === 'blade' || v.kind === 'toggle');
+    assert.ok(s.choices.length < 2 || picks.length || levers.filter((v) => v.kind === 'slide').length === 2, `${name}: ピックアップを選ぶ切り替えが胴に無い`);
+    assert.ok(levers.every((v) => v.to > v.from && v.high - v.low > 0.004), `${name}: 切り替えの動く部分`);
     count++;
   }
-  console.log(`  ok   音: ${count} の形で、楽器のつまみごとに音が変わる`);
+  console.log(`  ok   音: ${count} の形で、楽器のつまみごとに音が変わり、弦と切り替えの位置がある`);
 }
 /* 電流: 絵の並びに 1/60 秒ごと。アコースティックには無い。鳴っている間は見える大きさが残る */
 const { flow } = sing(strat, { string: 1, seconds: 4 }), row = (sec) => FLOWS.map((_, j) => flow[Math.floor(sec * FLOW_RATE) * FLOWS.length + j]);
