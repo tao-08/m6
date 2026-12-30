@@ -34,7 +34,7 @@ export const METALS = [['#c3c8d2', '銀'], ['#d2ab4c', '金'], ['#55565f', '黒'
  */
 export const STANDARD_BRIDGES = {
   0: [2, 0, 3], 1: [0, 4, 1], 2: [0, 6, 1, 16, 2], 3: [2, 0, 7, 5], 5: [0, 12, 1, 10, 16], 6: [0, 6, 1, 10, 14, 18, 2],
-  7: [0, 15, 10, 2], 8: [0, 2], 9: [9, 2, 3], 11: [0, 6, 12, 1], 12: [1, 8], 13: [2, 0, 3], 14: [7, 0, 5], 15: [2, 0, 3],
+  7: [0, 15, 10, 2], 8: [0, 2], 9: [9, 11, 2, 3], 11: [0, 6, 12, 1], 12: [1, 8], 13: [2, 0, 3], 14: [7, 0, 5], 15: [2, 0, 3],
   16: [0], 17: [0], 18: [0], 19: [0], 20: [0],
 };
 export const GUARD_SHAPE_NAMES = ['なし', '小', '大'];
@@ -82,7 +82,7 @@ export const BIND_TYPE_NAMES = ['一重', '二重線', '多層', '点線', 'ヘ�
 export const SHAPE_NAMES = {
   gt: ['Stratocaster', 'Telecaster', 'Les Paul', 'Jazzmaster / Jaguar', '', 'ES-335', 'SG', 'Flying V', 'Explorer', 'PRS Custom 24', 'Dreadnought', 'Yamaha Revstar', 'Gretsch G6120', 'Jackson Dinky',
     'Mustang', 'Yamaha Pacifica', 'Rickenbacker 330', 'Rickenbacker 360', 'Rickenbacker 620', 'Rickenbacker 660', 'Donner HLX-500'],
-  ba: ['Precision Bass', 'Jazz Bass', 'StingRay', '', '', '', 'Yamaha TRBX', 'Yamaha BB', '', '', '', ''],
+  ba: ['Precision Bass', 'Jazz Bass', 'StingRay', '', '', '', 'Yamaha TRBX', 'Yamaha BB', '', '', '', '', 'Rickenbacker 4003 / 4001', ''],
   kb: [],
 };
 
@@ -95,6 +95,9 @@ export const SHAPE_FAMILIES = {
 };
 export const familyOf = (pre, shape) => SHAPE_FAMILIES[pre]?.find((family) => family.models.some(([i]) => i === shape));
 
+/** 年代で分かれるベース [[番号, 名前]…]。シェイプでは先頭の見本にまとめ、「バリエーション」で選ぶ。切り替えると、色や縁もその年代の標準になる */
+const VERSION_PAIRS = [[[12, '4003'], [13, '4001']]];
+export const versionsOf = (pre, shape) => (pre === 'ba' ? VERSION_PAIRS.find((pair) => pair.some(([i]) => i === shape)) : undefined);
 /** 弦の数だけが違うベース [4弦, 5弦]。シェイプでは4弦の見本にまとめ、楽器シミュレーターの「バリエーション」で選ぶ */
 const STRING_PAIRS = [[0, 8], [1, 9], [2, 10], [6, 11]];
 export const stringPairOf = (pre, shape) => (pre === 'ba' ? STRING_PAIRS.find((pair) => pair.includes(shape)) : undefined);

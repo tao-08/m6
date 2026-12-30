@@ -189,10 +189,10 @@ console.log('  ok   リアルモードだけ材質を分ける');
 for (const [create, parts] of [[createGuitar, { gtShape: 0 }], [createGuitar, { gtShape: 3 }], [createBass, { baShape: 0 }], [createGuitar, { gtShape: 2 }], [createGuitar, { gtShape: 9 }],
   ...[14, 15, 16, 17, 18, 19, 20].map((gtShape) => [createGuitar, { gtShape, gtColor: 0 }]),
   [createGuitar, { gtShape: 1, gtGuard: 4, gtGuardColor: 1 }], [createGuitar, { gtShape: 3, gtGuard: 4 }], [createBass, { baShape: 0, baGuard: 4, baGuardColor: 1 }],
-  ...[8, 9, 10, 11].map((baShape) => [createBass, { baShape }])]) {
+  ...[8, 9, 10, 11, 12, 13].map((baShape) => [createBass, { baShape }])]) {
   const geometry = create({ ...FaceParts.normalize(parts), real: true }, 3).geometry;
   const faces = geometry.groups.reduce((sum, g) => sum + g.count, 0) / 3;
-  const most = parts.baShape > 7 ? 52000 : 50000; // 5弦は、糸巻きと弦と駒が1つずつ多い
+  const most = parts.baShape > 7 ? 52000 : 50000; // 5弦は、糸巻きと弦と駒が1つずつ多い。リッケンバッカーは、金具が多い
   assert.ok(faces < most, `${JSON.stringify(parts)}: リアルの面が多すぎる（${faces}）`);
 }
 // ドレッドノートは胴だけで5万面を超えるので、鳥のピックガードで増える分を見る
@@ -249,7 +249,7 @@ for (const gtShape of [0, 1]) for (const gtGuard of [1, 2]) {
 count++;
 console.log('  ok   リアルモードだけネックを実物の長さにする');
 // ほかの形も、リアルモードは全長と胴の幅の比が実物に近い（ギター 2.3〜3.3、ベース 2.9〜3.6）
-for (const [create, key, shapes, low, high] of [[createGuitar, 'gtShape', [2, 3, 5, 6, 7, 8, 9, 10, 11], 2.3, 3.3], [createBass, 'baShape', [0, 1, 2, 6, 7, 8, 9, 10, 11], 2.9, 3.6]]) {
+for (const [create, key, shapes, low, high] of [[createGuitar, 'gtShape', [2, 3, 5, 6, 7, 8, 9, 10, 11], 2.3, 3.3], [createBass, 'baShape', [0, 1, 2, 6, 7, 8, 9, 10, 11, 12, 13], 2.9, 3.6]]) {
   for (const shape of shapes) {
     const g = create({ ...FaceParts.normalize({ [key]: shape }), real: true }, 2).geometry;
     g.computeBoundingBox();

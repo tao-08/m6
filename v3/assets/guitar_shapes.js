@@ -2,7 +2,7 @@
 import * as THREE from './toon/vendor/three.module.js';
 import { HUMMINGBIRD, DOVE } from './face_guard_art.js';
 import { PI, outline } from './face_shapes.js';
-import { ST_HEAD, LP_HEAD, JM_HEAD, FV_HEAD, EX_HEAD, PR_HEAD, AC_HEAD, RS_HEAD, GR_HEAD, DK_HEAD, MU_HEAD, PA_HEAD, RK_HEAD, R6_HEAD, PB_HEAD, SR_HEAD, TRBX_HEAD, BB_HEAD, TRBX5_HEAD, SR5_HEAD, FV5_HEAD } from './guitar_head_data.js';
+import { ST_HEAD, LP_HEAD, JM_HEAD, FV_HEAD, EX_HEAD, PR_HEAD, AC_HEAD, RS_HEAD, GR_HEAD, DK_HEAD, MU_HEAD, PA_HEAD, RK_HEAD, R6_HEAD, PB_HEAD, SR_HEAD, TRBX_HEAD, BB_HEAD, TRBX5_HEAD, SR5_HEAD, FV5_HEAD, RB_HEAD } from './guitar_head_data.js';
 
 /* ジャズマスターのピックガードとネジ。プリセットのある型と無い型で共通 */
 const JM_GUARD = 'M -37 -218 C -52 -228 -62 -222 -76 -227 C -96 -234 -106 -256 -122 -256 C -132 -256 -136 -246 -135 -232 C -131 -180 -104 -108 -82 -52 C -68 -18 -72 14 -70 38 C -68 66 -64 78 -46 78 L 52 78 C 66 78 74 82 82 91 C 108 122 140 171 184 171 C 196 171 200 164 196 154 C 186 124 133 62 133 0 C 133 -42 166 -70 166 -120 C 166 -155 155 -176 132 -176 C 110 -176 102 -163 78 -163 C 62 -163 48 -168 34 -176 Z';
@@ -898,7 +898,7 @@ const FIVE_STRINGS = [
     ...TRBX5_HEAD,
   } },
 ];
-/** 5弦の形の番号 => もとの4弦の番号。5弦は BASSES の最後に並ぶ */
+/** 5弦の形の番号 => もとの4弦の番号。5弦は 8〜11 */
 export const FIVE_OF = {};
 for (const { of, curves } of FIVE_STRINGS) {
   const own = BASSES[of];
@@ -906,6 +906,42 @@ for (const { of, curves } of FIVE_STRINGS) {
   const screws = own.curves.screws || curves.screws ? { ...own.curves.screws, ...curves.screws } : undefined;
   BASSES.push({ ...own, strings: 5, curves: { ...own.curves, oneSide: false, headScaleY: 1, gear: undefined, variants: undefined, ...curves, screws } });
 }
+// リッケンバッカーのベース。番号 12 が 4003、13 が 60〜70年代初期の 4001。胴は同じで、金具とピックガードと縁が違う。絵の 1 は実物の 1mm
+const RICK_BASS = {
+  scale: 0.946,
+  body: 'M -35.9 -113.5 C -70.1 -125.8 -104.6 -142.4 -119.3 -178.4 C -122.0 -185.0 -124.2 -192.4 -124.1 -199.7 C -124.1 -208.9 -120.5 -213.7 -118.4 -222.0 C -124.3 -232.4 -135.8 -245.0 -149.0 -243.0 C -153.9 -242.2 -158.0 -239.2 -160.9 -235.3 C -179.0 -210.7 -150.2 -143.9 -140.5 -117.2 C -134.1 -99.5 -127.1 -81.7 -122.3 -63.6 C -116.6 -42.1 -114.0 -17.7 -114.6 4.6 C -115.4 29.9 -119.8 56.3 -131.0 79.0 C -134.7 86.4 -139.5 94.5 -144.5 101.1 C -158.5 119.4 -168.1 125.6 -165.0 151.9 C -161.1 183.5 -134.4 209.1 -106.7 221.7 C -78 234 -33 240.2 0 240.2 C 24.5 240.2 58 236 75.2 231.6 C 109.5 223.0 139.6 206.0 158.2 174.9 C 167.9 158.6 173.5 140.3 174.6 121.4 C 177.9 65.5 144.5 34.9 120.6 -9.7 C 115.4 -19.5 110.3 -29.6 108.7 -40.6 C 107.4 -49.5 108.3 -60.7 110.9 -69.4 C 117.1 -89.9 137.3 -111.4 130.7 -135.9 C 129.6 -140.0 126.9 -144.3 123.1 -146.4 C 115.8 -150.4 102.6 -148.1 98.3 -140.7 C 97.1 -138.7 95.9 -129.5 94.1 -125.3 C 84.8 -103.5 56.6 -102.1 36.5 -101.3 C 14.5 -100.4 -15.2 -106.1 -35.9 -113.5 Z',
+  bridge: [-49, 125, 98, 105],
+  saddles: 160,
+  knobs: [[127.5, 84, 12.5], [101, 110, 12.5], [131, 130, 12.5], [104.5, 156, 12.5]],
+  knobColor: '#1b1a1e',
+  knobShape: 'fluted',
+  switchesOnGuard: true,
+  toggle: { at: [105, 50], color: '#1b1a1e', nut: 'ridged' },
+  jackPlate: [166, 170],
+  jackLook: { long: 66, wide: 24, at: [-15, 15], round: 120 },
+  ...RB_HEAD,
+  frets: 20,
+  real: { string: 845, frets: 20, neck: [42.9, 58], spread: 53, past: 0.0097 },
+};
+const RICK_MARKS = { shape: 'fin', full: true, at: [3, 5, 7, 9, 12, 15, 17, 19] };
+const RICK_BODY = { thickness: 0.0326, edge: [0.0012, 0.0014], binding: ['#ffffff', 0.965], neck: 0.1 };
+BASSES.push({ curves: { // 4003
+  ...RICK_BASS,
+  rickBass: 'tray',
+  guardLarge: 'M -53 -101.5 C -44 -100.5 -36 -98.8 -28 -97.8 L 28 -97.8 L 76 -96.5 C 86 -96.5 92 -90 92 -80 L 92 -46 C 92.4 -33 97 -22 102 -11.5 C 110 5 123 25 135 43 C 147 60 157 78 161.3 98 C 164.5 114 162 134 155 155 C 149.5 169.5 138 182 122 190.3 C 112 195 97 195.2 88.5 187 C 81 180 78 171 78 160 L 77.3 9 C 77.2 4 75 1.3 70 1.3 L -52 0.5 C -57.5 0.5 -60 -3 -59.3 -8 C -57.5 -22 -55.8 -36 -55.8 -50 C -55.8 -64 -58 -76 -61 -89 C -62.5 -96 -60 -101.5 -53 -101.5 Z',
+  pickups: [[-36, -72, 73, 29, 0, 'bassGain'], [-74, 21, 148, 70, 0, 'bassTray']],
+  knobLook: { top: '#1b1a1e', size: 0.5, line: '#f4f2ee' },
+  marks: { ...RICK_MARKS, color: '#e9ebea' },
+  screws: { guardLarge: [[-54, -92.5], [-52, -8], [-41, -58], [42, -57], [77.5, -84], [84, 72], [158, 116], [84, 141], [111, 188], [108, 14.5]] },
+}, ...RICK_BODY, binding: ['#ffffff', 0.976] }, { curves: { // 4001
+  ...RICK_BASS,
+  rickBass: 'horseshoe',
+  guardLarge: 'M -53 -98 L 28 -97.8 L 76 -96.5 C 86 -96.5 92 -90 92 -80 L 92 -46 C 92.4 -33 97 -22 102 -11.5 C 110 5 123 25 135 43 C 147 60 157 78 161.3 98 C 164.5 114 162 134 155 155 C 149.5 169.5 138 182 122 190.3 C 112 195 97 195.2 88.5 187 C 81 180 78 171 78 160 L 74.2 40 L 73.8 28.2 L -61 27.8 C -67 27.8 -69.5 24 -68 18 C -63.5 1 -57 -20 -57 -45 C -57 -62 -60 -74 -62.5 -84 C -64.5 -93 -61 -98 -53 -98 Z',
+  pickups: [[-36.5, -80.5, 73, 29, 0, 'bassToaster'], [-73, 30, 146, 78, 0, 'bassTray']],
+  knobLook: { top: 'metal', size: 0.5 },
+  marks: { ...RICK_MARKS, color: '#ece2c6' },
+  screws: { guardLarge: [[-54, -88], [-59, 19], [-42, -67], [42, -68], [77.5, -84], [84, 72], [158, 116], [84, 141], [111, 188], [108, 14.5]] },
+}, ...RICK_BODY });
 export const BASS_SCALE = 1.04;
 /* ----- 曲線の形 ----- */
 /** M・L・C・Z だけの d を THREE.Shape にする。k = 縮尺（絵の 1000 が 1。y は上下が逆） */
