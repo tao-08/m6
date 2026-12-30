@@ -6,7 +6,14 @@
 .train-hud b { font-size: var(--fs-2xl); font-weight: 900; }
 .train-hud--time { top: 8px; left: 8px; flex-direction: column; font-size: var(--fs-sm); }
 .train-hud--time span { display: flex; align-items: center; gap: 4px; }
-.train-station { display: flex; align-items: center; gap: 4px; font-weight: 900; }
+.train-station { font-weight: 900; }
+.train-hud--time .train-station { gap: 6px; }
+.train-station[hidden] { display: none !important; }
+.train-station small { padding: 1px 5px; border-radius: var(--r-xs); background: #ffd45c; color: #14131a; font-size: var(--fs-2xs); }
+.train-hud .train-station b { font-size: var(--fs-lg); }
+.train-station--by small { background: rgb(255 255 255 / .3); color: inherit; }
+.train-hud .train-station--by b { font-size: var(--fs-sm); }
+.train-station--by i { font-size: var(--fs-2xs); font-style: normal; font-weight: 500; }
 .train-side { position: absolute; top: 8px; right: 8px; display: grid; justify-items: end; gap: 4px; pointer-events: none; }
 .train-side .train-hud { position: static; }
 .train-hud--score { align-items: baseline; gap: 2px; }

@@ -275,6 +275,9 @@ const TrainSim = (() => {
     return next && next[0] - pos <= 300 && next[1] < limitAt(pos, line) ? [next[0] - pos, next[1]] : null;
   };
 
+  /** 次に通過する駅 [駅名, 位置]。なければ undefined */
+  const nextPass = (pos, line = LINE) => (line.passing || []).find(([, at]) => at > pos);
+
   /** dt 秒だけ進める。止まって（または行き過ぎて）終わったら s.done に結果を入れる */
   function step(s, dt) {
     if (s.done) return s;
@@ -336,7 +339,7 @@ const TrainSim = (() => {
     return { overrun, dropped: s.life === 0, error, late, stop, time, ride, penalty, bonus: s.bonus, shock: s.shock, eb: s.eb, over: s.over, total };
   }
 
-  return { LINES, LINE, NOTCH_MIN, NOTCH_MAX, OVERRUN_M, GAUGE_M, create, step, limitAt, nextLimit, ahead, act, gaugeScale };
+  return { LINES, LINE, NOTCH_MIN, NOTCH_MAX, OVERRUN_M, GAUGE_M, create, step, limitAt, nextLimit, nextPass, ahead, act, gaugeScale };
 })();
 
 if (typeof module !== 'undefined') module.exports = TrainSim;
@@ -345,7 +348,7 @@ if (typeof document !== 'undefined') (() => {
   'use strict';
   const app = document.getElementById('train-app');
   if (!app) return;
-  const { LINES, NOTCH_MIN, NOTCH_MAX, GAUGE_M, create, step, limitAt, nextLimit, ahead, act, gaugeScale } = TrainSim;
+  const { LINES, NOTCH_MIN, NOTCH_MAX, GAUGE_M, create, step, limitAt, nextLimit, nextPass, ahead, act, gaugeScale } = TrainSim;
   const $ = (q) => app.querySelector(q);
   let canvas = $('[data-view]');
   const lever = $('[data-lever]');
@@ -527,13 +530,20 @@ if (typeof document !== 'undefined') (() => {
   });
   leaveAt.addEventListener('change', () => { final = Number(leaveAt.value); });
 
+  const away = (m) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`);
   const sum = (key) => done.reduce((n, r) => n + r[key], 0);
 
   function hud() {
     const left = state.line.stop - state.pos;
     const now = state.t - state.door; // 出発の時刻を 0 とした秒
     $('[data-clock]').textContent = clock(now);
-    $('[data-dist]').textContent = Math.abs(left) < 10 ? `${left.toFixed(1)} m` : left < 1000 ? `${Math.round(left)} m` : `${(left / 1000).toFixed(1)} km`;
+    const by = nextPass(state.pos, state.line);
+    $('[data-by]').hidden = !by;
+    if (by) {
+      $('[data-by-name]').textContent = by[0].replace('ヶ', 'ケ');
+      $('[data-by-dist]').textContent = away(by[1] - state.pos);
+    }
+    $('[data-dist]').textContent = Math.abs(left) < 10 ? `${left.toFixed(1)} m` : away(left);
     const next = nextLimit(state.pos, state.line);
     $('[data-next]').hidden = !next;
     if (next) $('[data-next]').textContent = `制限 ${next[1]} まで ${Math.round(next[0] / 10) * 10}m`;
@@ -670,7 +680,7 @@ if (typeof document !== 'undefined') (() => {
     const want = line;
     const mine = canvas;
     try {
-      const v = await trainView3d(canvas, want.legs, new URL(canvas.dataset.three, document.baseURI).href, { back: want.back, rapid: LINES[0].legs, lite: savedGrade() >= 3, onGrade: (g) => { saveGrade(g, false); showGrade(g); } });
+      const v = await trainView3d(canvas, want.legs, new URL(canvas.dataset.three, document.baseURI).href, { back: want.back, rapid: LINES[0].legs, sign: canvas.dataset.sign, lite: savedGrade() >= 3, onGrade: (g) => { saveGrade(g, false); showGrade(g); } });
       if (savedGrade() < 3) v.quality(savedGrade());
       if (want !== line) return; // 読み込みの間に別の路線を選んだ
       // 描画の機能が途中で失われたら、平面に替える
