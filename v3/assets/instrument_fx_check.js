@@ -2,19 +2,19 @@
  * 組み立てモードの加工の動き: ウェザーチェック。オーブンで温めてから冷凍庫で冷やし、塗装にひびを入れる。書き方は instrument_effects.js
  *
  * 楽器は動かさず、箱が後ろから来て包む。楽器は fx.cover() の絵のまま箱の中に見え、扉の枠だけを抜いて手前に出す。
- * 温めてから冷やす順と、ガラス窓の箱の形は推測（楽器を入れている写真は見つかっていない）。ひびの出方は写真3枚を見て、線ごとに一気に走らせる
+ * 温めている間は陽炎で絵を揺らし、出したあとは湯気を立てる（どちらも演出。写真は見ていない）。温めてから冷やす順と、ガラス窓の箱の形は推測（楽器を入れている写真は見つかっていない）。ひびの出方は写真3枚を見て、線ごとに一気に走らせる
  */
 import * as THREE from './toon/vendor/three.module.js';
 import { sheet } from './instrument_effects.js';
 import { MM } from './guitar_rules.js';
 import { box, clamp, dissolve, facing, group, mix, noises, pixels, punch, reader, smooth, trace } from './instrument_fx_tools.js';
 
-const LENGTH = 5000;
+const LENGTH = 5700;
 /** 箱ごとの、来る・閉まる・開く・去る時刻 */
-const OVEN = { come: 0, shut: 480, open: 1600, leave: 1880 };
-const COLD = { come: 2080, shut: 2540, open: 3620, leave: 3900 };
+const OVEN = { come: 0, shut: 480, open: 1700, leave: 1960 };
+const COLD = { come: 2780, shut: 3240, open: 4320, leave: 4600 };
 const [MOVE, SWING] = [420, 260];
-const [CRACK, CRACKED] = [3050, 4650]; // ひびが走り始めてから、出そろうまで
+const [CRACK, CRACKED] = [3750, 5350]; // ひびが走り始めてから、出そろうまで
 const LAST = 260;
 const WALL = 34; // 壁の厚み（mm）
 const [BACK, FRONT] = [-120, 62]; // 奥行き
@@ -132,7 +132,18 @@ export default {
     }));
     const puffs = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), size: mix(26, 64, Math.random()), t: Math.random(), drift: Math.random() - 0.5 }));
 
+    const heat = sheet({ width: w, height: h }); // 陽炎で揺らす前の絵
+    const heatCtx = heat.getContext('2d');
+    const streaks = Array.from({ length: 9 }, (_, i) => ({ x: (i + Math.random()) / 9, wide: mix(9, 24, Math.random()), pace: mix(0.0016, 0.0032, Math.random()), phase: Math.random() * 6 }));
+    // 湯気の出る所。楽器の絵がある点だけを選ぶ
+    const steam = [];
+    for (let i = 0; i < 900 && steam.length < 34; i++) {
+      const [x, y] = fx.project([mix(whole.min.x, whole.max.x, Math.random()), mix(whole.min.y, whole.max.y, Math.random()), centre.z]);
+      if (seen(x, y)[3] > 200) steam.push({ x, y, from: OVEN.open + 40 + Math.random() * 620, time: mix(950, 1500, Math.random()), size: mix(6, 11, Math.random()), sway: Math.random() * 6, rise: mix(120, 230, Math.random()) });
+    }
+
     const sound = noises(fx.audio());
+    sound.hiss({ length: 1.1, freq: 4200, q: 0.5, loud: 0.03, at: OVEN.open / 1000, attack: 0.12 });
     for (const { shut, open } of [OVEN, COLD]) for (const t of [shut + SWING, open]) sound.hiss({ length: 0.09, freq: 260, q: 1.4, loud: 0.12, at: t / 1000, attack: 0.004 });
     sound.hiss({ length: (OVEN.open - OVEN.shut) / 1000, freq: 170, q: 2, loud: 0.05, at: OVEN.shut / 1000 });
     sound.hiss({ length: 1, freq: 3200, q: 0.5, loud: 0.025, at: COLD.open / 1000 });
@@ -176,6 +187,69 @@ export default {
       ctx.globalCompositeOperation = 'source-over';
     };
 
+    /** 陽炎。絵を細い横の帯に分け、上へ流れる波で左右にずらす。下に残した元の絵が、ずれたすき間を埋める */
+    const shimmer = (t, power) => {
+      if (power <= 0) return;
+      heatCtx.globalCompositeOperation = 'copy';
+      heatCtx.drawImage(ctx.canvas, 0, 0);
+      const band = Math.max(2, Math.round(h / 260));
+      for (let y = 0; y < h; y += band) {
+        const at = y / mm;
+        const shift = mm * power * (2.1 * Math.sin(at * 0.11 + t * 0.013) + 1.2 * Math.sin(at * 0.27 + t * 0.021 + 1.7));
+        ctx.drawImage(heat, 0, y, w, band, shift, y, w, band);
+      }
+    };
+    /** 熱い空気の、ゆらゆら立ちのぼる明るい筋 */
+    const plumes = (t, power) => {
+      if (power <= 0) return;
+      const [left] = fx.project([whole.min.x, centre.y, whole.max.z]);
+      const [right] = fx.project([whole.max.x, centre.y, whole.max.z]);
+      ctx.lineCap = 'round';
+      for (const p of streaks) {
+        const x = mix(left, right, p.x * 1.1 - 0.05);
+        const g = ctx.createLinearGradient(0, bottom, 0, top);
+        for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, `rgba(255, 214, 160, ${0.2 * power * Math.sin(i / 8 * Math.PI) * Math.max(0, Math.sin(i * 1.5 - t * p.pace * 2 + p.phase))})`);
+        ctx.strokeStyle = g;
+        for (const thick of [1, 0.6, 0.3]) {
+          ctx.lineWidth = p.wide * mm * thick;
+          ctx.beginPath();
+          for (let i = 0; i <= 24; i++) {
+            const y = mix(bottom, top, i / 24);
+            ctx.lineTo(x + mm * 7 * Math.sin(i * 0.55 - t * p.pace * 3 + p.phase), y);
+          }
+          ctx.stroke();
+        }
+      }
+    };
+    /** ふちのぼけた丸。湯気はこれを何枚も重ねて描く */
+    const softOf = (rgb) => {
+      const soft = sheet({ width: 64, height: 64 });
+      const pen = soft.getContext('2d');
+      const g = pen.createRadialGradient(32, 32, 0, 32, 32, 32);
+      for (const [k, a] of [[0, 1], [0.3, 0.7], [0.65, 0.2], [1, 0]]) g.addColorStop(k, `rgba(${rgb}, ${a})`);
+      pen.fillStyle = g;
+      pen.fillRect(0, 0, 64, 64);
+      return soft;
+    };
+    const [pale, grey] = [softOf('248, 251, 253'), softOf('158, 172, 184')]; // 楽器の上は白、明るい背景の上は灰色
+    /** 湯気。1筋ずつ、くねりながら立ちのぼり、上へ行くほど広がって消える */
+    const drawSteam = (t) => {
+      for (const p of steam) {
+        const k = (t - p.from) / p.time;
+        if (k <= 0 || k >= 1) continue;
+        for (let i = 0; i < 16; i++) {
+          const up = k * 1.25 - i * 0.045; // 0 = 出た所、1 = のぼりきった所
+          if (up <= 0 || up >= 1) continue;
+          const x = p.x + mm * up * 24 * Math.sin(p.sway + up * 6 - t * 0.0016);
+          const y = p.y - mm * p.rise * up;
+          const [rx, ry] = [mm * p.size * (0.7 + up * 2.2), mm * p.size * (1.3 + up * 2.6)];
+          ctx.globalAlpha = 0.17 * Math.sin(Math.PI * k) * (1 - up) ** 0.7 * Math.min(1, up * 8);
+          ctx.drawImage(seen(x, y)[3] > 128 ? pale : grey, x - rx, y - ry, rx * 2, ry * 2);
+        }
+      }
+      ctx.globalAlpha = 1;
+    };
+
     return {
       length: LENGTH,
       frame(t) {
@@ -203,6 +277,8 @@ export default {
         });
         wash('#ff6a1e', hot * 0.34);
         wash('#cfe9ff', icy * 0.4);
+        shimmer(t, hot);
+        plumes(t, hot * shutOven);
         if (icy > 0) {
           ctx.globalCompositeOperation = 'source-atop';
           ctx.globalAlpha = icy;
@@ -210,8 +286,10 @@ export default {
           ctx.globalAlpha = 1;
           ctx.globalCompositeOperation = 'source-over';
         }
-        if (oven.root.visible) { if (shutOven > 0.05) glass(oven, `rgba(255, 120, 40, ${0.05 + hot * 0.13})`, 0.22 * shutOven); punch(fx, oven.door); }
+        if (oven.root.visible) { if (shutOven > 0.05) glass(oven, `rgba(255, 120, 40, ${(0.05 + hot * 0.13) * shutOven})`, 0.22 * shutOven); punch(fx, oven.door); }
         if (cold.root.visible) { if (shutCold > 0.05) glass(cold, `rgba(214, 236, 250, ${0.08 + icy * 0.16})`, 0.3 * shutCold); punch(fx, cold.door); }
+
+        drawSteam(t);
 
         // 冷気。扉を開けると、足元へ流れ出る
         const cloud = smooth((t - COLD.open) / 200) * (1 - smooth((t - COLD.leave - 100) / 900));
