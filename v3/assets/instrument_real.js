@@ -164,7 +164,6 @@ export function createReal(renderer, stickers) {
     vertexColors: true, roughness: 0.05, ior: 1.49, transparent: true, depthWrite: false, envMap: paintRoom,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   });
-  materials.inner = innerWood(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 }));
   materials.oil = oilMaterial(metalRoom);
   materials.bore = boreMaterial();
   // ノブの樹脂。下に塗った金の粉や黒を、つやのある透明な層ごしに見せる
@@ -177,6 +176,7 @@ export function createReal(renderer, stickers) {
   const materialOf = (name) => {
     if (materials[name]) return materials[name];
     const [base, spec] = name.split(':');
+    if (base === 'inner') return materials[name] = innerWood(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 }), Number(spec));
     if (base === 'label') return materials[name] = innerLabel(spec);
     if (base === 'lens') return materials[name] = spec.startsWith('cut') ? cutMaterial(spec.slice(3), lensPower) : lensMaterial(spec, lensPower);
     const [roughness, metalness] = FINISHES[base];

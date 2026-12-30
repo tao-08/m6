@@ -260,7 +260,7 @@ function carve(holes, wood) {
 }
 
 /** ring に沿った壁。top・bottom(x, y) = 上下の高さ、tone(x, y, 下端か) = 色 */
-export function woodWall(b, ring, top, bottom, tone) {
+export function woodWall(b, ring, top, bottom, tone, grain = 0) {
   const [list, colors] = [[], []];
   ring.forEach(([x, y], i) => {
     const [nx, ny] = ring[(i + 1) % ring.length];
@@ -271,10 +271,10 @@ export function woodWall(b, ring, top, bottom, tone) {
   });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
-  b.add(g, '#ffffff', { vertex: (i) => colors[i], finish: 'inner' });
+  b.add(g, '#ffffff', { vertex: (i) => colors[i], finish: `inner:${grain}` });
 }
 /** 穴からのぞく空洞。outlines = 光の入る穴、room = 空洞の輪郭、surf(x, y) = 胴の表の高さ、level = 裏板の内側の高さ、bridge = 橋の形の木がある形だけ、ブリッジの位置 */
-export function hollowRoom(b, { outlines, room, surf, level, wood, fine, bridge = null, feet, label = null }) {
+export function hollowRoom(b, { outlines, room, surf, level, wood, fine, bridge = null, feet, label = null, grain = 0 }) {
   const base = new THREE.Color(wood);
   // 左上から差すので、床の明るい所は穴の形のまま右下へずれ、離れるほど暗い
   const casts = outlines.map((outline) => outline.map(([x, y]) => [x + 0.005, y - 0.006]));
@@ -284,10 +284,10 @@ export function hollowRoom(b, { outlines, room, surf, level, wood, fine, bridge 
   };
   const tone = (low, more) => (x, y) => base.clone().multiplyScalar(low + more * light(x, y));
   const seen = (x, y) => outlines.some((outline) => underLine(outline, x, y) || toEdge(outline, x, y) < fine); // 正面から見える所だけ細かく
-  topFace(b, room, fine, () => level, tone(0.085, 0.46), 'inner', [0.06, seen]);
+  topFace(b, room, fine, () => level, tone(0.085, 0.46), `inner:${grain}`, [0.06, seen]);
   const [high, low] = [tone(0.07, 0.16), tone(0.07, 0.3)];
-  woodWall(b, finely(room, 0.03), (x, y) => surf(x, y) - 0.004, () => level, (x, y, down) => (down ? low : high)(x, y));
-  if (bridge !== null) trestle(b, { bridge, surf, level, room, wood, feet, tone: tone(0.1, 0.5) });
+  woodWall(b, finely(room, 0.03), (x, y) => surf(x, y) - 0.004, () => level, (x, y, down) => (down ? low : high)(x, y), grain);
+  if (bridge !== null) trestle(b, { bridge, surf, level, room, wood, feet, grain, tone: tone(0.1, 0.5) });
   if (label) holeLabel(b, { ...label, outline: outlines.find((outline) => outline[0][0] < 0), level, light });
 }
 /**
@@ -309,7 +309,7 @@ function holeLabel(b, { outline, level, light, model, lefty }) {
  * feet = 1本の足の数。2 = トレッスル（両端）、1 = 現行のプレイヤーズエディションの ML（ブリッジの下だけで、ネック側は無い。Gretsch 公式の説明から）。
  * 長さ220mm・幅22mm・足の位置は、1960年代初めの 6120 の断層写真（Gretsch 公式のブログ）から。tone(x, y) = 色
  */
-function trestle(b, { bridge, surf, level, room, wood, feet = 2, tone = null }) {
+function trestle(b, { bridge, surf, level, room, wood, feet = 2, grain = 0, tone = null }) {
   const put = (w, x, from, to, top, low) => { // 表の丸みに沿わせて、短く割って並べる
     const n = Math.ceil((to - from) / ((tone ? 45 : 15) * MM));
     for (let i = 0; i < n; i++) {
@@ -318,7 +318,7 @@ function trestle(b, { bridge, surf, level, room, wood, feet = 2, tone = null }) 
       const bottom = low === null ? level : under - low;
       const g = box(w, y1 - y0, under - top - bottom, V(x, (y0 + y1) / 2, (under - top + bottom) / 2));
       const { position } = g.attributes;
-      if (tone) b.add(g, '#ffffff', { finish: 'inner', vertex: (v) => tone(position.getX(v), position.getY(v)) });
+      if (tone) b.add(g, '#ffffff', { finish: `inner:${grain}`, vertex: (v) => tone(position.getX(v), position.getY(v)) });
       else b.add(g, darker(wood, 0.12));
     }
   };

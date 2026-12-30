@@ -139,6 +139,7 @@ function stringed(p, bass, detail = 1) {
   const metallic = index === GOLD_TOP ? 2 : p[`${pre}Metallic`] || 0;
   const faceSkin = skins && (grain || age || stained || metallic) ? `body:${grain}-${grainDepth}-${age}${stained || metallic ? `-${stained ? 1 : 0}` : ''}${metallic ? `-${metallic}` : ''}` : 'body'; // 胴の表
   const woodKind = FaceParts.WOOD_GRAINS.includes(grain) ? grain : 0;
+  const solid = !bass && INSIDES[p.gtShape] ? 0 : p.bareGrain ?? (woodKind || FaceParts.WOOD_GRAINS[0]); // 掘った面の木目。箱の胴は、内側に別の板が見える
   const bareWood = (finish) => finish === 'body' && (stained || (lp && index === GOLD_TOP && !chosenNeck)); // 塗っていない裏は木目を見せる
   const woodSkin = (finish, worn = 0, kind = woodKind || (bareWood(finish) ? FaceParts.WOOD_GRAINS[0] : 0), depth = grainDepth) => { // 胴の裏と側面・ネック
     const metal = finish === 'body' && !stained && !(lp && (chosenNeck || LP_BACKS[index])) ? metallic : 0;
@@ -370,7 +371,7 @@ function stringed(p, bass, detail = 1) {
     for (const outlines of airy ? [holes] : holes.map((outline) => [outline])) {
       holePocket(b, outlines, height, {
         poly, bridge: -(at[1] + at[3] / 2) * body.curves.scale / 1000, middle: airy ? 0 : 0.06, wood: p.bareWood || '#d9ae72', fine: detail > 2 ? 0.0105 : 0.018,
-        feet, label: airy && p.real && LABELS[p.gtShape] ? { model: LABELS[p.gtShape], lefty: p.lefty } : null,
+        feet, grain: solid, label: airy && p.real && LABELS[p.gtShape] ? { model: LABELS[p.gtShape], lefty: p.lefty } : null,
         floor: -rim + (shaped ? 0.014 : 0.005), // 腹を削る形は、削った面より上に
       });
     }
@@ -1754,7 +1755,7 @@ function stringed(p, bass, detail = 1) {
       };
     }
   }
-  m.userData = { inside, carry, choices, grip: (top - length * 0.42) * scale, strum: bridge + 0.065, front: front + 0.024, back: depth / 2 + thick, spots };
+  m.userData = { inside, solid, carry, choices, grip: (top - length * 0.42) * scale, strum: bridge + 0.065, front: front + 0.024, back: depth / 2 + thick, spots };
   return m;
 }
 /** 選んだ形とピックガードに、描けるネジがあるか */
