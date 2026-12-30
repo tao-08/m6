@@ -589,7 +589,11 @@ function openSheet(id) {
 function setupSheets() {
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-sheet-open]');
-    if (btn) { openSheet(btn.dataset.sheetOpen); return; }
+    if (btn) {
+      btn.closest('details.usermenu')?.removeAttribute('open'); // 右上のメニューから開いたら、メニューは閉じる
+      openSheet(btn.dataset.sheetOpen);
+      return;
+    }
     // 外側（背景）をクリックしたら閉じる。<dialog> 自体がクリックされた = 中身の外側
     if (e.target.matches?.('dialog.modal--sheet[open]')) e.target.close();
   });
