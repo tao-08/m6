@@ -1,11 +1,13 @@
 import json,math,os,re,sys,random
 # 引数なし: 新宿 → 御茶ノ水。tokyo: 御茶ノ水から先（line_tokyo.py）。nakano: 中野 → 新宿（line_nakano.py）
 # akiba: 各駅停車の西行きに沿う秋葉原 → 御茶ノ水（line_akiba.py）。快速の線路とは別の線に沿うので、別の表（A と G）に入れる
+# yoyogi: 各駅停車の西行きに沿う千駄ケ谷の先 → 新宿（line_yoyogi.py）。別の表（Y と Z）に入れる
 # 作った範囲だけを、いまのデータと入れ替える
 TOKYO="tokyo" in sys.argv[1:]
 NAKANO="nakano" in sys.argv[1:]
 AKIBA="akiba" in sys.argv[1:]
-FROM,TO=(7837,8640) if AKIBA else (8034,10880) if TOKYO else (-4900,-70) if NAKANO else (-60,8034)
+YOYOGI="yoyogi" in sys.argv[1:]
+FROM,TO=(-900,1200) if YOYOGI else (7837,8640) if AKIBA else (8034,10880) if TOKYO else (-4900,-70) if NAKANO else (-60,8034)
 L=json.load(open("line.json")); P=L["P"]; CUM=L["cum"]; S=L["s"]
 LAT0=35.69
 def xy(lat,lon): return ((lon-139.73)*111320*math.cos(math.radians(LAT0)),(lat-LAT0)*110950)
@@ -109,7 +111,7 @@ for e in d["elements"]:
         H=num(t.get("height")); lv=num(t.get("building:levels"))
         if H is None:
             if lv: H=lv*3.2+0.6
-            else: H=((15 if A<80 else 22 if A<200 else 29 if A<600 else 34) if TOKYO or AKIBA else (6.5 if A<80 else 9.5 if A<200 else 14 if A<600 else 20))*(0.8+random.random()*0.55)
+            else: H=((15 if A<80 else 22 if A<200 else 29 if A<600 else 34) if TOKYO or AKIBA or YOYOGI else (6.5 if A<80 else 9.5 if A<200 else 14 if A<600 else 20))*(0.8+random.random()*0.55)
         H=max(4,min(H,200))
         if abs(x)>120 and A<170 and H<14: continue
         if abs(x)>200 and A<350 and H<20: continue
@@ -160,9 +162,10 @@ def rows(key):
     return [tuple(map(int,q.split())) for q in m.group(1).split(";")] if m else []
 def kept(key):  # 作り直さないほうの区間は、いまのまま
     return [q for q in rows(key) if q[0]<=FROM or q[0]>=TO]
-new={k:rows(k) for k in "BTAG"}
-if AKIBA: new.update(A=B,G=trees)
+new={k:rows(k) for k in "BTAGYZ"}
+if YOYOGI: new.update(Y=B,Z=trees)
+elif AKIBA: new.update(A=B,G=trees)
 else: new.update(B=sorted(B+kept("B")),T=sorted(set(trees+kept("T"))))
 text="".join("  %s: '%s',\n"%(k,";".join(" ".join(map(str,b)) for b in v)) for k,v in new.items())
-open(out,"w").write("/* 線路から 270m までの建物と木。gen_city.py で作る。© OpenStreetMap contributors (ODbL)\n * 建物: s x 幅(線路と直角) 奥行き(線路の向き) 向き(度) 高さ 見た目 色 [近い建物は形の点 x s …（中心から 0.5m 単位、上から左回り）]\n * B 建物・T 木は快速の線路、A 建物・G 木は各駅停車の線路（7836m から先）に沿う */\nconst trainCityData = {\n"+text+"};\n")
+open(out,"w").write("/* 線路から 270m までの建物と木。gen_city.py で作る。© OpenStreetMap contributors (ODbL)\n * 建物: s x 幅(線路と直角) 奥行き(線路の向き) 向き(度) 高さ 見た目 色 [近い建物は形の点 x s …（中心から 0.5m 単位、上から左回り）]\n * B 建物・T 木は快速の線路、A 建物・G 木は各駅停車の線路（7836m から先）、Y 建物・Z 木は同じく 1200m から新宿の側に沿う */\nconst trainCityData = {\n"+text+"};\n")
 print({k:len(v) for k,v in new.items()})

@@ -86,6 +86,15 @@ const trainView = (g, LINE) => {
     BRIDGES = BRIDGES.map(([s, color]) => [-s, color]);
     COVERS = turn(COVERS.filter(([a]) => a !== 3806)); // 立体交差は上を通る
     CURVES = CURVES.map(([a, b, way]) => [-b, -a, -way]);
+    if (LINE.start >= -3485) { // 四ツ谷から西。こちらは始めから、進む向きの左右と - の m で書く
+      LEFT = [[-3485, -3424, 'slope', '#8d918d', 5], [-3036, -2960, 'wall', '#777a78', 5], [-2960, -2510, 'viaduct', '#879aa6'], [-2290, -1880, 'trees'], [-1880, -1100, 'viaduct', '#879aa6'], [-1100, -830, 'build', '#c8ced1', 18],
+        [-540, -430, 'behind', '#8fa0aa', 26], [-424, -205, 'viaduct', '#c9cfd1'], [-28, 200, 'wall', '#e4e3dc', 6]];
+      RIGHT = [[-3036, -2510, 'trees'], [-2290, -2060, 'wall', '#a5a297', 6], [-2060, -1960, 'trees'], [-1960, -1890, 'build', '#d8b9a8', 16], [-1890, -1810, 'trees'], [-1810, -1580, 'wall', '#a9a7a2', 3], [-1580, -1240, 'build', '#d2d8dc', 11],
+        [-1240, -830, 'build', '#d9d2c4', 16], [-560, -210, 'behind', '#5b7391', 30]];
+      BRIDGES = [[-3036, '#3fa8e0'], [-2508, '#8d8b84'], [-2110, '#a9b2b7'], [-2010, '#9aa5ab'], [-205, '#d3d8d9']];
+      COVERS = [[-2508, -2310, '#3d444a'], [-205, -28, '#2c2e31']];
+      CURVES = [[-3480, -3420, 1], [-2800, -2600, 1], [-1650, -1560, -1], [-1160, -860, 1], [-460, -340, -1], [-300, -180, 1], [-140, 60, -1]];
+    }
     TRAINS = LINE.trains.filter(([, on]) => on === 'e').map(([, , at, from]) => ({ at, ahead: Math.max(60, from - at), v: -14, track: 0, color: '#f4c419' }));
   }
   let W = 0;
@@ -518,7 +527,7 @@ const trainView = (g, LINE) => {
       box('#6f6a62', 2.7, 5.6, z, 22, 0.5);
       for (let i = -34; i <= 46; i += 4) tree(i, z + 0.5, i + 90, 8.4);
     });
-    else if (LINE.tunnel && !back) add(TUNNEL_IN, (z) => { // 四角い坑口
+    else if (LINE.tunnel) add(TUNNEL_IN, (z) => { // 四角い坑口
       box(fog('#a7a296', z), 0, 0, z, 26, 7);
       box('#15161a', 0, 0, z, 5.2, 5.8);
     });
@@ -533,7 +542,7 @@ const trainView = (g, LINE) => {
     BRIDGES.forEach(([s, color]) => add(s, (z) => bridge(color, z)));
     // 駅。新宿は左右、途中の3駅は各駅停車の右、四ツ谷は右の島式
     const platforms = back ? [
-      ...[[LINE.from, LINE.start], [LINE.to, LINE.stop]].map(([name, s]) => (['秋葉原', '御茶ノ水', '水道橋'].includes(name) ? [name, s - 210, s + 10, () => -2, () => -6.5, false] : [name, s - 210, s + 10, () => 2, () => 7.5, true])),
+      ...[[LINE.from, LINE.start], [LINE.to, LINE.stop]].map(([name, s]) => (['秋葉原', '御茶ノ水', '水道橋', '千駄ケ谷', '代々木'].includes(name) ? [name, s - 210, s + 10, () => -2, () => -6.5, false] : [name, s - 210, s + 10, () => 2, () => 7.5, true])),
     ] : [
       ...(nakano ? [] : east ? [[LINE.from, LINE.start - 200, LINE.start + 14, () => 2, () => rx(LINE.start) - 2, true]] : [[LINE.from, -20, 150, () => 2, () => rx(0) - 2, true], [LINE.from, -20, 130, () => -6, () => -10.5, false]]),
       LINE.to === '東京' ? [LINE.to, LINE.stop - 250, LINE.stop + 14, () => -2, () => -9.5, true] // 1 番線のホームは左
