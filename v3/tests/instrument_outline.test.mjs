@@ -1,0 +1,85 @@
+/* 楽器の胴の輪郭が、水平・垂直・左右対称を保っているか。node v3/tests/instrument_outline.test.mjs */
+import assert from 'node:assert';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+globalThis.window = globalThis;
+globalThis.FaceParts = require('../assets/face_parts.js');
+globalThis.document = { createElement: () => ({ getContext: () => null }) };
+const { bodyOf, bodyShape } = await import('../assets/guitar_shapes.js');
+const { MM } = await import('../assets/guitar_rules.js');
+
+/** 実物が左右対称の範囲と、許す左右差（mm）。whole = 全体、lower = 胴の下から45% */
+const SYMMETRIC = {
+  gt: { 1: ['lower', 1.2], 2: ['lower', 1.2], 5: ['whole', 2.5], 6: ['lower', 1.4], 10: ['whole', 2.6], 12: ['lower', 1], 21: ['lower', 1.6], 22: ['lower', 1.6], 23: ['lower', 1.8], 24: ['lower', 1] },
+  ba: {},
+};
+/** 水平・垂直の線がちょうどに引かれている形。わずかに傾いた所が1つでもあれば失敗 */
+const DRAWN = { gt: [0, 1, 3, 5, 6, 7, 8, 9, 10, 11, 17, 21, 22], ba: [1, 2, 7] };
+
+const partsOf = (pre, shape, more = {}) => FaceParts.normalize({ ...Object.fromEntries(Object.entries(FaceParts.SHAPE_DEFAULTS[pre][shape] || {}).map(([k, v]) => [pre + k, v])), [`${pre}Shape`]: shape, ...more });
+const bodyFor = (pre, shape, more) => bodyOf({ ...partsOf(pre, shape, more), real: true }, pre === 'ba');
+
+/** 輪郭の点を mm で、約2mm おきに */
+function outlineOf(body) {
+  const shape = bodyShape(body);
+  return (shape.getSpacedPoints ? shape.getSpacedPoints(700).map((p) => [p.x, p.y]) : shape).map(([x, y]) => [x / MM, y / MM]);
+}
+/** 左右を裏返して重ねたときの差（mm）。中心線は最も合う所を取り、広いほうの5%は数えない（ジャックなどのため） */
+function lopsided(points, range) {
+  const ys = points.map(([, y]) => y);
+  const [low, high] = [Math.min(...ys), Math.max(...ys)];
+  const top = low + (high - low) * (range === 'whole' ? 0.88 : 0.45);
+  const part = points.filter(([, y]) => y < top);
+  let best = Infinity;
+  for (let centre = -4; centre <= 4; centre += 0.5) {
+    const gaps = part.map(([x, y]) => Math.min(...points.map(([a, b]) => Math.hypot(2 * centre - x - a, y - b)))).sort((a, b) => a - b);
+    best = Math.min(best, gaps[Math.floor(gaps.length * 0.95)]);
+  }
+  return best;
+}
+/** 水平・垂直からわずかに（0.2〜1.8度）傾いた直線と、曲線の節の向き */
+function tilted(path, scale) {
+  const out = [];
+  let [cur, command] = [null, null];
+  const words = path.match(/[MCLZ]|-?\d*\.?\d+/g);
+  const check = (a, b) => {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]) * scale / 1000 / MM;
+    const angle = Math.abs(Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI) % 90;
+    const off = Math.min(angle, 90 - angle);
+    if (length > 6 && off > 0.2 && off < 1.8) out.push(`(${a}) → (${b}) ${off.toFixed(1)}度`);
+  };
+  for (let i = 0; i < words.length;) {
+    if (/[MCLZ]/.test(words[i])) { command = words[i++]; continue; }
+    const take = (n) => Array.from({ length: n }, () => [Number(words[i++]), Number(words[i++])]);
+    if (command === 'C') {
+      const [a, b, c] = take(3);
+      check(cur, a);
+      check(b, c);
+      cur = c;
+    } else {
+      const [p] = take(1);
+      if (command === 'L') check(cur, p);
+      cur = p;
+    }
+  }
+  return out;
+}
+
+for (const pre of ['gt', 'ba']) {
+  for (const [shape, [range, limit]] of Object.entries(SYMMETRIC[pre])) {
+    const gap = lopsided(outlineOf(bodyFor(pre, Number(shape))), range);
+    assert.ok(gap <= limit, `${pre}${shape}: 左右の差が ${gap.toFixed(1)}mm（${limit}mm まで）`);
+  }
+  for (const shape of DRAWN[pre]) {
+    const { body, scale } = bodyFor(pre, shape).curves;
+    assert.deepEqual(tilted(body, scale), [], `${pre}${shape}: 水平・垂直の線が傾いている`);
+  }
+}
+console.log('  ok   輪郭: 左右対称の形は左右がそろい、水平・垂直の線は傾いていない');
+
+const { realNeck } = await import('../assets/guitar_neck.js');
+const [jaguar, jazzmaster] = [1, 2].map((gtGuard) => realNeck('gt', 3, bodyFor('gt', 3, { gtGuard })));
+assert.deepEqual([jaguar.frets, jazzmaster.frets], [22, 21]);
+assert.ok(Math.abs(jaguar.string / jazzmaster.string - 610 / 648) < 0.02, 'ジャガーの弦長がジャズマスターより短くない');
+console.log('  ok   輪郭: ジャガーとジャズマスターは弦長とフレット数が違う');
