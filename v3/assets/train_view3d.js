@@ -696,7 +696,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   const leftY = curve([[326, -2.9], [420, -8.4], [500, -10.6], [780, -10.6], [UNDER, -8.2]]);
   const rightX = curve([[85, 10.4], [232, 3.8]]);
   const outer = curve([[60, 14.5], [300, 11], [500, 10.4], [575, 12.2]]);
-  const dim = (s) => mix(0.4, 1, smooth(s, 72, 92)); // 新宿の屋根の下の暗さ
+  const dim = (s) => mix(LITE ? 0.4 : 0.62, 1, smooth(s, 72, 92)); // 新宿の屋根の下の暗さ
   // [どこから, どこまで, x, 高さ, 明るさ]
   const TRACKS = [
     [START, END, () => 0], [START, 240, rightX], [240, END, (s) => rx(s)], [770, END, rx3], [770, END, rx4],
@@ -1549,13 +1549,27 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   let grade = 0;
   let sized = null;
   const pace = { last: 0, n: 0, slow: 0 };
+  /** 段に合わせて影を入り切りする。細かさは size が決める */
+  function apply() {
+    const on = grade === 0;
+    sun.castShadow = on;
+    renderer.shadowMap.enabled = on;
+    Object.values(materials).forEach((m) => { m.needsUpdate = true; });
+    SHADOW.key = '';
+    if (sized) size(...sized);
+  }
+  /** 画質を選ぶ。0 = 高（影あり）、1 = 中（影なし）。光の計算をやめたあとは戻せない */
+  function quality(g) {
+    if (LITE || grade >= 3) return;
+    grade = clamp(g, 0, 2);
+    apply();
+  }
   function lighter() {
     if (LITE || grade >= 3) return;
     grade++;
     if (opt && opt.onGrade) opt.onGrade(grade);
-    if (grade === 1) { sun.castShadow = false; renderer.shadowMap.enabled = false; Object.values(materials).forEach((m) => { m.needsUpdate = true; }); }
     if (grade === 3) { scene.remove(sun, air); parts.forEach((p) => { if (p.layer !== 'wire') p.mesh.material = basics[p.layer]; }); train.material = nose.material = basics.sign; Object.assign(materials, basics, { wire: materials.wire }); }
-    if (sized) size(...sized);
+    apply();
   }
   function size(w, h) {
     sized = [w, h];
@@ -1630,5 +1644,5 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
     renderer.render(scene, camera);
   }
 
-  return { load, size, draw, sheet, lighter, grade: () => (LITE ? 3 : grade), stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }) };
+  return { load, size, draw, sheet, lighter, quality, grade: () => (LITE ? 3 : grade), stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }) };
 };

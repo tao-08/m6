@@ -387,17 +387,33 @@ if (typeof document !== 'undefined') (() => {
     });
   }
 
+  // ---- 画質。0 = 高、1 = 中。遅い端末では眺めが自分で下げる（2 = 粗く、3 = 光の計算なし）----
+  // 自分で選んだ画質はずっと、遅くて下がった画質は 1 週間覚えておく
+  function savedGrade() {
+    try { const [g, until] = JSON.parse(localStorage.getItem('train-grade') || '[0,0]'); return Date.now() < until ? g : 0; } catch { return 0; }
+  }
+  function saveGrade(g, chosen) {
+    try { localStorage.setItem('train-grade', JSON.stringify([g, chosen ? 8e15 : Date.now() + 7 * 864e5])); } catch { /* 保存できない端末では毎回いちばん良い絵から */ }
+  }
+  function showGrade(g) {
+    app.querySelectorAll('[data-grade]').forEach((b) => { const on = (b.dataset.grade === '0') === (g === 0); b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
+  }
+  app.querySelectorAll('[data-grade]').forEach((b) => b.addEventListener('click', () => {
+    const g = Number(b.dataset.grade);
+    saveGrade(g, true);
+    if (!view || !view.quality || view.grade() >= 3) { location.reload(); return; } // 光の計算をやめたあとは、読み込み直して戻す
+    view.quality(g);
+    showGrade(g);
+  }));
+  showGrade(savedGrade());
+
   async function load() {
     $('[data-act=start]').disabled = true;
     view = null;
     const want = line;
     try {
-      // 前に遅くて絵を軽くした端末は、1 週間はその軽さから始める
-      let grade = 0;
-      try { const [g, at] = JSON.parse(localStorage.getItem('train-grade') || '[0,0]'); if (Date.now() - at < 7 * 864e5) grade = g; } catch { /* 保存できない端末では毎回いちばん良い絵から */ }
-      const onGrade = (g) => { try { localStorage.setItem('train-grade', JSON.stringify([g, Date.now()])); } catch { /* 上と同じ */ } };
-      const v = await trainView3d(canvas, want.legs, new URL(canvas.dataset.three, document.baseURI).href, { lite: grade >= 3, onGrade });
-      for (let i = 0; i < grade && grade < 3; i++) v.lighter();
+      const v = await trainView3d(canvas, want.legs, new URL(canvas.dataset.three, document.baseURI).href, { lite: savedGrade() >= 3, onGrade: (g) => { saveGrade(g, false); showGrade(g); } });
+      if (savedGrade() < 3) v.quality(savedGrade());
       if (want !== line) return; // 読み込みの間に別の路線を選んだ
       // 描画の機能が途中で失われたら、平面に替える
       canvas.addEventListener('webglcontextlost', flat, { once: true });
