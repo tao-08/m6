@@ -1,7 +1,7 @@
 /* 楽器の3D: リッケンバッカーのベース（4003・4001）の金具。組み立ては guitar_build.js。寸法は実物の写真から測った mm（絵の 1 が 1mm） */
 import * as THREE from './toon/vendor/three.module.js';
 import { PI, darker, cylinder, box, V } from './face_shapes.js';
-import { roundPlate, coverPlate } from './guitar_geometry.js';
+import { roundPlate, coverPlate, smoothExtrude } from './guitar_geometry.js';
 import { magnet } from './guitar_pickup.js';
 import { domeScrew, bridgeTools } from './guitar_screws.js';
 import { curveShape } from './guitar_shapes.js';
@@ -26,13 +26,13 @@ function toolsOf(b, c, f, metal, detail) {
   const slab = (d, z0, z1, { holes = [], bevel = 0.0008, hex } = {}) => { // 輪郭どおりの板。縁の丸みの分は内側へ
     const shape = curveShape(d, c.scale);
     for (const hole of holes) shape.holes.push(new THREE.Path(curveShape(hole, c.scale).getPoints(seg)));
-    t.add(new THREE.ExtrudeGeometry(shape, { depth: z1 - z0 - bevel, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 2, curveSegments: seg }).translate(0, 0, f + z0), hex);
+    t.add(smoothExtrude(shape, { depth: z1 - z0 - bevel, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 2, curveSegments: seg }).translate(0, 0, f + z0), hex);
   };
   /** 横から見た断面 [[y, z]…] を、x を中心に幅 wide だけ押し出す */
   const profile = (points, x, wide, hex, round = 0.0004) => {
     const shape = new THREE.Shape(points.map(([y, z]) => new THREE.Vector2(-y * u, z)));
     const depth = wide * u - round * 2;
-    t.add(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: round, bevelThickness: round, bevelOffset: -round, bevelSegments: 1 })
+    t.add(smoothExtrude(shape, { depth, bevelEnabled: true, bevelSize: round, bevelThickness: round, bevelOffset: -round, bevelSegments: 1 })
       .translate(0, 0, -depth / 2).applyMatrix4(new THREE.Matrix4().makeBasis(V(0, 1, 0), V(0, 0, 1), V(1, 0, 0))).translate(x * u, 0, f), hex);
   };
   /** 角の丸い板。小さいものが多いので、縁の丸みは1段だけにする */
@@ -42,7 +42,7 @@ function toolsOf(b, c, f, metal, detail) {
     const [[l, top], [w, low]] = [at(x0, y0), at(x1, y1)];
     const shape = new THREE.Shape();
     [[w - q, top - q, 0], [l + q, top - q, 1], [l + q, low + q, 2], [w - q, low + q, 3]].forEach(([x, y, n]) => shape.absarc(x, y, q, n * PI / 2, (n + 1) * PI / 2));
-    b.add(new THREE.ExtrudeGeometry(shape, { depth: z1 - z0 - e, bevelEnabled: true, bevelSize: e, bevelThickness: e, bevelOffset: -e, bevelSegments: 1, curveSegments: r > 2 ? 6 : 2 }).translate(0, 0, f + z0), hex || metal, { finish });
+    b.add(smoothExtrude(shape, { depth: z1 - z0 - e, bevelEnabled: true, bevelSize: e, bevelThickness: e, bevelOffset: -e, bevelSegments: 1, curveSegments: r > 2 ? 6 : 2 }).translate(0, 0, f + z0), hex || metal, { finish });
   };
   return { u, t, slab, profile, plate };
 }
@@ -151,7 +151,7 @@ function horseshoe(b, { u, t, slab, plate }, { f, metal, p, detail }) {
     shape.absarc(far - r, high - r, r, PI / 2, 0, true).lineTo(far, 0.006).lineTo(far - thick, 0.006);
     shape.lineTo(far - thick, high - r).absarc(far - r, high - r, r - thick, 0, PI / 2, false).lineTo(near, high - thick).closePath();
     const [y0, y1, round] = [35.4, 70.4, 0.0005];
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: (y1 - y0) * u - round * 2, bevelEnabled: true, bevelSize: round, bevelThickness: round, bevelOffset: -round, bevelSegments: 2, curveSegments: detail > 2 ? 14 : 5 });
+    const geo = smoothExtrude(shape, { depth: (y1 - y0) * u - round * 2, bevelEnabled: true, bevelSize: round, bevelThickness: round, bevelOffset: -round, bevelSegments: 2, curveSegments: detail > 2 ? 14 : 5 });
     geo.rotateX(PI / 2).translate(0, -y0 * u - round, f); // 断面を立てて、弦の向きに伸ばす
     if (s < 0) { geo.scale(-1, 1, 1); const { index } = geo; if (!index) flip(geo); }
     t.add(geo);

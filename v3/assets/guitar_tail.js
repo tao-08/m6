@@ -1,7 +1,7 @@
 /* 楽器の3D: テールピース。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
 import { cylinder, V, PI, box, lerp } from './face_shapes.js';
-import { finer, smooth } from './guitar_geometry.js';
+import { finer, smooth, smoothExtrude } from './guitar_geometry.js';
 import { DARK } from './guitar_paint.js';
 import { BRASS, bridgeTools, slotScrew } from './guitar_screws.js';
 import { GUITARS, curveShape } from './guitar_shapes.js';
@@ -17,10 +17,10 @@ export function rickSwap(c, kind) {
 }
 
 /** リッケンバッカーの弦留め。返す関数は、弦ごとの留める点 [y, z] */
-export function rickTail(b, c, { u, front, rim, metal, step, count, edge }) {
+export function rickTail(b, c, { u, front, rim, metal, step, count, edge, detail }) {
   const add = (geo, hex = metal) => b.add(geo, hex, { finish: 'metal' });
   const bent = (shape, thick, high) => { // 厚みのある板を、胴からの高さ high(y) に沿わせる
-    const g = finer(new THREE.ExtrudeGeometry(shape, { depth: thick - 0.0012, bevelEnabled: true, bevelSize: 0.0006, bevelThickness: 0.0006, bevelOffset: -0.0006, bevelSegments: 2, curveSegments: 7 }), 0.02);
+    const g = finer(smoothExtrude(shape, { depth: thick - 0.0012, bevelEnabled: true, bevelSize: 0.0006, bevelThickness: 0.0006, bevelOffset: -0.0006, bevelSegments: 2, curveSegments: detail > 2 ? 12 : 7 }), 0.02);
     const [v, n] = [g.attributes.position, g.attributes.normal];
     for (let i = 0; i < v.count; i++) {
       const y = v.getY(i);
