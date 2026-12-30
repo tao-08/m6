@@ -75,17 +75,13 @@ short.notch = -8;
 while (short.v > 0) step(short, 0.02);
 assert.strictEqual(short.done, null);
 
-// 停止位置の目盛り: 停止線は近づくほど ◀ に寄り、目盛りは広がる
-const { gaugeScale, GAUGE_M } = require('../assets/train.js');
-let prev = { offset: Infinity, px: 0 };
-for (const d of [GAUGE_M, 50, 10, 2, 0.5]) {
-  const { px, minor, major } = gaugeScale(d, 200);
-  assert(d * px < prev.offset && px > prev.px, `目盛り ${d}m`);
-  assert(minor * px >= 4 && major >= minor, `刻み ${d}m`);
-  prev = { offset: d * px, px };
+// 停止位置の目盛り: 縮尺は固定で ◀ から上が 10m。前後 1m は 100cm
+const { gaugeScale } = require('../assets/train.js');
+for (const d of [100, 50, 10, 1.1, -3]) assert.strictEqual(gaugeScale(d, 200).px, 20, `目盛り ${d}m`);
+for (const d of [1, 0.3, 0, -1]) {
+  assert.strictEqual(gaugeScale(d, 200).px, 200, `目盛り ${d}m`);
+  assert.strictEqual(gaugeScale(d, 200).cm, true);
 }
-assert.strictEqual(Math.round(GAUGE_M * gaugeScale(GAUGE_M, 200).px), 200);
-assert.strictEqual(gaugeScale(0, 200).px, gaugeScale(-0.5, 200).px);
 
 // 画面側も読み込みで止まらない（宣言していない変数などを見つける。DOM は何でも受ける身代わり）
 const fs = require('node:fs');

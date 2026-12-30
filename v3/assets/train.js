@@ -233,18 +233,16 @@ const TrainSim = (() => {
 
   const REACH = 150;    // 喚呼と警笛ができる手前の距離
   const GAUGE_M = 100;  // 停止位置の目盛りを出し始める距離
-  const STEPS = [0.1, 0.5, 1, 5, 10, 50]; // 目盛りの刻み（m）。どれも次の刻みを割り切る
+  const GAUGE_CM = 1;   // これより近いと、cm の目盛りに切り替える
 
   /**
-   * 停止位置の目盛りの拡大率。自分の ◀ は固定で、目盛りが上から流れてくる。
+   * 停止位置の目盛りの縮尺。自分の ◀ は固定で、目盛りが上から流れてくる。
    * span = ◀ から上の長さ(px)。left = 停止位置まで(m、負は超過)。
-   * 近いほど 1m を長く描く。停止線は GAUGE_M で上端にあり、近づくほど ◀ に寄る
+   * 縮尺は固定で、◀ から上が 10m。停止位置の前後 1m だけは 100cm に替える
    */
   function gaugeScale(left, span) {
-    const d = Math.max(0.5, Math.abs(left)); // 0.5m より近くでは拡大を止める
-    const px = span * (d / GAUGE_M) ** 0.3 / d; // 1m あたりの px
-    const pick = (min) => STEPS.find((m) => m * px >= min) || STEPS[STEPS.length - 1];
-    return { px, minor: pick(4), major: pick(18) };
+    const cm = Math.abs(left) < GAUGE_CM + 0.005;
+    return cm ? { cm, px: span, minor: 0.1, major: 0.2 } : { cm, px: span / 10, minor: 1, major: 5 };
   }
   const create = (door = 0, line = LINE) => ({ line, t: 0, pos: line.start, v: 0, notch: -4, brake: 0.6, eb: false, over: 0, shock: false, done: null,
     door, kept: 0, early: false, bonus: 0, life: 100, ats: false, jolt: 0, used: new Set(), events: [] });
@@ -579,7 +577,7 @@ if (typeof document !== 'undefined') (() => {
     const [w, h] = [svg.clientWidth, svg.clientHeight];
     if (!h) return;
     const me = Math.round(h * 0.8); // ◀ の高さ。下の 2 割は行き過ぎた分
-    const { px, minor, major } = gaugeScale(left, me - 6);
+    const { cm, px, minor, major } = gaugeScale(left, me - 6);
     const y = (rest) => me - (left - rest) * px; // rest = 目盛りの場所から停止位置までの m
     let out = '';
     const every = Math.round(major / minor);
@@ -589,10 +587,12 @@ if (typeof document !== 'undefined') (() => {
       const at = y(i * minor).toFixed(1);
       const m = Math.abs(i * minor);
       out += `<line x1="${w - (long ? 40 : 28)}" x2="${w - 18}" y1="${at}" y2="${at}" class="${long ? 'is-long' : ''}"/>`;
-      if (long && at > 7 && at < h - 7) out += `<text x="${w - 44}" y="${at}">${m < 1 ? `${Math.round(m * 100)}cm` : `${Math.round(m * 10) / 10}m`}</text>`;
+      if (long && at > 7 && at < h - 7) out += `<text x="${w - 44}" y="${at}">${cm ? `${Math.round(m * 100)}cm` : `${Math.round(m)}m`}</text>`;
     }
-    const stop = Math.max(3, Math.min(h - 3, y(0))).toFixed(1); // 外れても端に残す
-    out += `<line x1="4" x2="${w - 16}" y1="${stop}" y2="${stop}" class="stop"/>`;
+    if (y(0) >= 0) { // 停止線は見える所まで来てから。行き過ぎて外れたら下の端に残す
+      const stop = Math.max(3, Math.min(h - 3, y(0))).toFixed(1);
+      out += `<line x1="4" x2="${w - 16}" y1="${stop}" y2="${stop}" class="stop"/>`;
+    }
     out += `<path d="M${w - 16} ${me}l14 -9v18z" class="me"/>`;
     svg.innerHTML = out;
   }
