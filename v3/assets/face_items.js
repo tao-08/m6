@@ -2640,7 +2640,7 @@ function backDetails(b, { skin, pre, shapeIndex, poly, body, rim, front, neckHal
     const carve = (x, y) => Math.max(contour ? belly(x, y) * flatHeel(x, y) : 0, sunk(x, y));
     const height = (x, y) => z0 - BACK_LAYER * (1 - carve(x, y));
     const paint = new THREE.Color(color);
-    topFace(b, backEdge, detail > 1 ? 0.004 : 0.012, height, (x, y) => (tint ? tint(x, y) : paint.clone()).multiplyScalar(1 - 0.15 * (contour ? belly(x, y) * flatHeel(x, y) : 0)), skin, [detail > 1 ? 0.0095 : 0.014, (x, y) => (contour && belly(x, y) > 0 && belly(x, y) < 0.16) || (bay && Math.hypot(Math.max(bay.x0 - x, 0, x - bay.x1), Math.max(bay.y0 - y, 0, y - bay.y1)) < 0.008 && sunk(x, y) < 1)]); // 削った面は少し暗く見える。削りの折れ目と穴の縁は細かくして、ぎざぎざを出さない
+    topFace(b, backEdge, detail > 1 ? 0.004 : 0.012, height, (x, y) => (tint ? tint(x, y) : paint.clone()).multiplyScalar(1 - 0.15 * (contour ? belly(x, y) * flatHeel(x, y) : 0)), skin, [detail > 1 ? 0.0105 : 0.014, (x, y) => (contour && belly(x, y) > 0 && belly(x, y) < 0.16) || (bay && Math.hypot(Math.max(bay.x0 - x, 0, x - bay.x1), Math.max(bay.y0 - y, 0, y - bay.y1)) < 0.008 && sunk(x, y) < 1)]); // 削った面は少し暗く見える。削りの折れ目と穴の縁は細かくして、ぎざぎざを出さない
   }
   const flatBack = z0 - (contour || bay ? BACK_LAYER : 0);
   if (bolted) { // 4本ネジのプレート
@@ -2826,7 +2826,7 @@ function shell(b, outlinePoints, { finish = 'body', flare, thick, depth, rim, dr
 }
 
 /** レスポールの裏: 丸いふた（切り替え）、大きいふた（つまみ）、上の縁のストラップの留め具 */
-function lesPaulBack(b, { poly, body, rim, neckHalf, metal }) {
+function lesPaulBack(b, { poly, body, rim, neckHalf, metal, pin }) {
   const u = body.curves.scale / 1000;
   const cover = '#2a1712';
   const z = -rim;
@@ -2839,7 +2839,7 @@ function lesPaulBack(b, { poly, body, rim, neckHalf, metal }) {
   for (const [x, y] of [[125, 52], [102, 105], [178, 118], [160, 188]]) screw(x * u, -y * u);
   const px = -(neckHalf + 0.05);
   const py = spans(poly, 0, px).at(-1);
-  if (py !== undefined) b.add(sphere(V(px, py + 0.006, 0), 0.01, 0.01, 0.01, 8, 6), metal);
+  if (pin && py !== undefined) b.add(sphere(V(px, py + 0.006, 0), 0.01, 0.01, 0.01, 8, 6), metal);
 }
 
 /**
@@ -2874,12 +2874,61 @@ function prsBack(b, { body, rim, metal, trem, holes, detail }) {
   }
   lid(PRS_LIDS.control, [[99, -12], [170, 134], [51, 179]]);
   const pin = (r0, r1, from, to) => b.add(new THREE.CylinderGeometry(r1, r0, to - from, detail > 1 ? 14 : 8).translate(0, (from + to) / 2, 0).rotateZ(-0.25).translate(-122 * u, 306 * u, 0), metal, { finish: 'metal' }); // 長い角の先のストラップピン
-  pin(0.0042, 0.0042, 0.002, 0.0105);
-  pin(0.0062, 0.0078, 0.0105, 0.0135);
+  if (detail < 2) {
+    pin(0.0042, 0.0042, 0.002, 0.0105);
+    pin(0.0062, 0.0078, 0.0105, 0.0135);
+  }
+}
+
+/**
+ * ストラップピンの種類。数値は実物の mm で [半径, 根元からの高さ]。部品の写真と寸法表から起こした。
+ * felt = 下に敷くフェルト [半径, 厚み]。line = 外側から頭のくぼみまでの断面で、線ごとに角が立つ。
+ * screw = くぼみに沈む丸頭のネジ [半径, 縁の高さ, 中央の高さ]
+ */
+const STRAP_PINS = {
+  // フェンダー型: 頭はすり鉢状で、ネジが底に沈む
+  dish: { felt: [6.9, 1.4], screw: [3.3, 6, 7.3], line: [[[5.1, 0], [5.3, 0.9], [4.5, 1.4]], [[4.5, 1.4], [4, 2.9], [4.2, 4.8], [5.3, 6.9], [7.1, 8.4]], [[7.1, 8.4], [7.3, 8.9], [6.8, 9.2]], [[6.8, 9.2], [3.1, 5.9]]] },
+  // ギブソン型: ひと回り小さく、ネジの頭がくぼみをほぼ埋める。フェルトは敷かない
+  small: { screw: [3.7, 7.6, 8.9], line: [[[4.2, -0.8], [4.4, 0.7], [3.8, 1.2]], [[3.8, 1.2], [3.5, 2.6], [3.8, 4.4], [4.8, 6.3], [6.1, 7.5]], [[6.1, 7.5], [6.25, 8.1], [5.5, 8.8]], [[5.5, 8.8], [3.6, 7.5]]] },
+  // ロック式の受けを兼ねる型: 角を落とした太い頭に、まっすぐな穴があく
+  lock: { felt: [6.9, 1.2], screw: [3.7, 4.6, 5.6], line: [[[6, 0], [6.2, 0.9], [5.4, 1.4]], [[5.4, 1.4], [4.5, 2.5], [4.5, 3.9], [5.6, 5.2], [7.1, 5.9]], [[7.1, 5.9], [7.3, 7.6]], [[7.3, 7.6], [5.4, 9.4]], [[5.4, 9.4], [4.2, 9.4]], [[4.2, 9.4], [4.1, 4.4]]] },
+  // アコギ: ネジを使わず、穴に差し込む樹脂のピン。弦のピンと同じ色で、頭の中央に点が入る
+  plug: { color: '#f2ece4', dot: 1.5, line: [[[5.6, -0.8], [5.7, 0.9], [4.6, 1.6]], [[4.6, 1.6], [4, 3.2], [4.3, 5], [5.6, 6.6]], [[5.6, 6.6], [6.2, 7.6], [5.6, 8.8], [3.4, 9.7], [0, 10]]] },
+};
+const pinKind = (bass, shape) => (bass ? 'dish' : { 2: 'small', 5: 'small', 6: 'small', 7: 'small', 8: 'small', [FaceParts.ACOUSTIC]: 'plug', 12: 'lock' }[shape] || 'dish');
+
+/** ストラップピン（エンドピン）。at = 胴の面の上の点、way = 面から外へ出る向き */
+function strapPin(b, at, way, metal, kind, detail) {
+  const MM = 0.00107; // 楽器の大きさに合わせた 1mm
+  const sides = detail > 2 ? 20 : 12;
+  const { felt, line, screw, dot, color } = STRAP_PINS[kind];
+  const turn = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), way);
+  const base = felt?.[1] || 0;
+  const put = (geometry, hex, finish) => b.add(geometry.scale(MM, MM, MM).applyQuaternion(turn).translate(at.x, at.y, at.z), hex, { finish });
+  const lathe = (points, hex, finish) => put(new THREE.LatheGeometry(points.map(([r, h]) => new THREE.Vector2(r, h + base)), sides), hex, finish);
+  // 胴の面は丸いので、根元は少し埋めて、すき間を作らない
+  if (felt) {
+    lathe([[felt[0], -base - 0.8], [felt[0], -0.2]], '#17171a', 'matte');
+    lathe([[felt[0], -0.2], [4, 0]], '#17171a', 'matte');
+  }
+  for (const points of line) lathe(points, color || metal, color ? 'plastic' : 'metal');
+  if (dot) put(new THREE.CircleGeometry(dot, 10).rotateX(-PI / 2).translate(0, base + 10.02, 0), DARK, 'plastic');
+  if (!screw) return;
+  const [r, low, high] = screw;
+  const dome = (x) => low + (high - low) * Math.sqrt(Math.max(0, 1 - (x / r) ** 2)); // 丸頭の高さ
+  lathe([1, 0.92, 0.65, 0.3, 0].map((k) => [r * k, dome(r * k)]), darker(metal, 0.12), 'metal');
+  // 十字の溝。丸頭に沿わせる
+  for (const cross of [0, PI / 2]) {
+    const slot = new THREE.PlaneGeometry(r * 1.24, r * 0.26, 4, 1).rotateX(-PI / 2);
+    const p = slot.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setY(i, base + dome(p.getX(i)) + 0.05);
+    put(slot.rotateY(cross + 0.4), '#1b1b1e', 'matte');
+  }
 }
 
 /** 胴の裏から後ろへ出るストラップピン。z = 胴の裏の面 */
-function strapButton(b, x, y, z, metal) {
+function strapButton(b, x, y, z, metal, kind, detail) {
+  if (kind) return strapPin(b, V(x, y, z), V(0, 0, -1), metal, kind, detail);
   const disc = (r0, r1, deep, at, hex) => b.add(new THREE.CylinderGeometry(r0, r1, deep, 16).rotateX(PI / 2).translate(x, y, z - at), hex);
   disc(0.0075, 0.0075, 0.0018, 0.0009, '#1d1d20'); // 当て布
   disc(0.0045, 0.0045, 0.006, 0.004, metal);
@@ -2942,12 +2991,12 @@ function neckLines(b, { wide, high, rear, top, from, square, outline: head, at }
   g.computeVertexNormals();
   b.add(g, '#b9733a', { finish: 'wood' });
 }
-function revstarBack(b, { body, rim, metal }) {
+function revstarBack(b, { body, rim, metal, detail }) {
   const u = body.curves.scale / 1000;
   const lid = [[54, 130], [82, 80], [130, 48], [184, 38], [210, 78], [208, 150], [180, 212], [136, 236], [88, 222], [58, 180]].map(([x, y]) => [x * u, -y * u]);
   b.add(new THREE.ExtrudeGeometry(outline(lid, true), { depth: 0.0016, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -rim - 0.0016), '#1c1b1e', { finish: 'plastic' });
   for (const [x, y] of [[132, 60], [196, 68], [196, 160], [138, 220], [72, 150]]) b.add(new THREE.CylinderGeometry(0.0032, 0.0032, 0.0012, 10).rotateX(PI / 2).translate(x * u, -y * u, -rim - 0.0021), metal);
-  strapButton(b, -138 * u, 236 * u, -rim, metal);
+  strapButton(b, -138 * u, 236 * u, -rim, metal, detail > 1 && 'dish', detail);
 }
 
 /** エクスプローラーの裏: つまみの並びに沿った、両端の丸い細長いふた */
@@ -4268,7 +4317,12 @@ function stringed(p, bass, detail = 1) {
   const lowest = poly.reduce((low, q) => (q[1] < low[1] ? q : low));
   const under = spans(poly, 0, 0.001)[0] ?? lowest[1];
   const [pinX, pinY] = under - lowest[1] > 0.02 ? poly.reduce((low, q) => (q[0] < 0 && q[1] < low[1] ? q : low), [0, Infinity]) : [0, under];
-  b.add(sphere(V(pinX, pinY, 0), 0.014, 0.014, 0.014, 6, 4), metal);
+  if (p.real && detail > 1) {
+    // 下の縁の傾きに合わせて、縁に垂直に立てる。羽の先は真下へ
+    const edgeY = (x) => spans(poly, 0, x)[0] ?? pinY;
+    const way = V(pinX ? 0 : (edgeY(0.006) - edgeY(-0.006)) / 0.012, -1, 0).normalize();
+    strapPin(b, V(pinX, pinY, 0).addScaledVector(way, flare), way, metal, pinKind(bass, p[`${pre}Shape`]), detail); // 胴の側面は輪郭より flare だけ外にある
+  } else b.add(sphere(V(pinX, pinY, 0), 0.014, 0.014, 0.014, 6, 4), metal);
   /** 曲線の絵の四角 [左, 上, 幅, 高さ, 傾き] を、両端の丸い板にして置く */
   const capsule = ([x, y, w, h, turn = 0], deep, z, hex) => {
     const r = Math.min(w, h) * u / 2;
@@ -4887,15 +4941,20 @@ function stringed(p, bass, detail = 1) {
   }
   const backFrom = b.size();
   if (p.real) backDetails(b, { skin: woodSkin('body', age), pre, shapeIndex: p[`${pre}Shape`], poly, body, rim, front, neckHalf: heelHalf ?? (real ? real.neck[1] * unit : width) / 2, color: edgeColor, metal, detail, contour: shaped, belly: carve?.belly, tint: backTint, backEdge });
-  if (lp) lesPaulBack(b, { poly, body, rim, neckHalf: neckAt(joint) / 2, metal });
+  if (lp) lesPaulBack(b, { poly, body, rim, neckHalf: neckAt(joint) / 2, metal, pin: !p.real || detail < 2 });
   if (!bass && p.gtShape === PRS) prsBack(b, { body, rim, metal, detail, trem: [0, 2, 3].includes(p.gtArm), holes: { y: bridge - 0.0085, xs: Array.from({ length: 6 }, (_, i) => (i - 2.5) * spacing) } }); // 弦の穴は、表の駒の弦が入る穴の真裏
   if (p.real && detail > 2 && bass && p.baShape === 6) trbxBack(b, { body, rim, metal });
-  if (p.real && !bass && p.gtShape === 11) revstarBack(b, { body, rim, metal });
-  if (setHeel && !lp && p.gtShape !== PRS) strapButton(b, 0, joint - 0.022, -rim, metal); // ES-335、SG、V、エクスプローラーは付け根のすぐ下
-  if (p.real && body.curves?.strapAt) { // 肩の側面のストラップピン
-    const x = body.curves.strapAt * body.curves.scale / 1000;
-    const y = spans(poly, 0, x).at(-1) + flare;
-    for (const [r0, r1, from, to] of [[0.0072, 0.0078, 0, 0.0018], [0.0042, 0.0048, 0.0018, 0.009], [0.0078, 0.0066, 0.009, 0.0125]]) b.add(new THREE.CylinderGeometry(r1, r0, to - from, 18).translate(x, y + (from + to) / 2 - 0.0008, 0), metal);
+  if (p.real && !bass && p.gtShape === 11) revstarBack(b, { body, rim, metal, detail });
+  if (setHeel && !lp && p.gtShape !== PRS) strapButton(b, 0, joint - 0.022, -rim, metal, p.real && detail > 1 && pinKind(bass, p.gtShape), detail); // ES-335、SG、V、エクスプローラーは付け根のすぐ下
+  // 肩や角の側面のストラップピン。位置の指定が無い形は、低い弦の側のいちばん高い所に付く
+  const strapX = body.curves?.strapAt ? body.curves.strapAt * body.curves.scale / 1000
+    : lp ? -(neckAt(joint) / 2 + 0.05)
+      : body.curves && (bass || [0, 1, 3, PRS, 13].includes(p.gtShape)) ? poly.reduce((top, q) => (q[0] < 0 && q[1] > top[1] ? q : top), [0, -Infinity])[0] : null;
+  if (p.real && strapX !== null && detail > 1) {
+    const edgeY = (x) => spans(poly, 0, x).at(-1);
+    const [left, y, right] = [edgeY(strapX - 0.004), edgeY(strapX), edgeY(strapX + 0.004)];
+    const way = V((left - right) / 0.008 || 0, 1, 0).normalize(); // 縁に垂直
+    strapPin(b, V(strapX, y, 0).addScaledVector(way, flare), way, metal, pinKind(bass, p[`${pre}Shape`]), detail);
   }
   if (p.real && !bass && p.gtShape === 8) explorerBack(b, { body, rim, metal });
   // アーチトップと浮かせたピックガード。胴の上の部品を、盛り上がりの分だけ持ち上げる（側面と裏は動かさない）

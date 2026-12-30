@@ -61,7 +61,15 @@ export function builder(bones = null, deep = 0, finishOf = null) {
       if (!faces.has(name)) faces.set(name, []);
       into = faces.get(name);
     }
-    if (g.index) for (const i of g.index.array) into.push(base + i);
+    if (g.index) {
+      const list = g.index.array;
+      const same = (i, j) => p.getX(i) === p.getX(j) && p.getY(i) === p.getY(j) && p.getZ(i) === p.getZ(j);
+      for (let i = 0; i < list.length; i += 3) {
+        const [u, v, w] = [list[i], list[i + 1], list[i + 2]];
+        if (finishOf && (same(u, v) || same(v, w) || same(w, u))) continue; // 球や回した形の頂点に集まる、つぶれて見えない面は捨てる
+        into.push(base + u, base + v, base + w);
+      }
+    }
     else for (let i = 0; i < p.count; i++) into.push(base + i);
     if (g !== geo) g.dispose();
     geo.dispose();
