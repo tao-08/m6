@@ -40,7 +40,7 @@ float woodFine(vec2 p, vec2 freq) { vec2 q = p * freq; return mix(gNoise(q), 0.5
 // 板目の年輪。中心のずれた山形が木の向きに重なる。返り値は年輪の番号（小数は輪の中の位置）
 float woodRings(vec2 q, float many) {
   float mid = q.x - 0.012 + 0.05 * (gNoise(vec2(q.y * 5.0, 3.0)) - 0.5);
-  return many * (sqrt(mid * mid + 0.00012) * 80.0 + q.y * 17.0 + 3.4 * gNoise(q * vec2(17.0, 9.0)) + 0.2 * gNoise(q * vec2(70.0, 26.0)));
+  return many * (sqrt(mid * mid + 0.00012) * 80.0 + q.y * 17.0 + 4.4 * gNoise(q * vec2(20.0, 11.0)) + 0.2 * gNoise(q * vec2(70.0, 26.0)));
 }
 // 年輪の線。片側だけがにじむ細い線で、輪ごとに濃さが違い、途中で薄れる。width = 線の太さ（m）
 float woodLine(vec3 p, vec2 q, float many, float width) {
@@ -48,7 +48,7 @@ float woodLine(vec3 p, vec2 q, float many, float width) {
   float step1 = max(length(vec2(dFdx(ring), dFdy(ring))), 0.0001) / max(length(vec2(length(dFdx(p)), length(dFdy(p)))), 0.000001); // 1m あたりの輪の数
   float t = fract(ring);
   float line = exp(-(1.0 - t) / step1 / width) * smoothstep(0.0, 0.08, 1.0 - t + 0.08);
-  float power = gHash(vec2(floor(ring), 5.0)); power = 0.15 + 0.85 * power * power;
+  float power = gHash(vec2(floor(ring), 5.0)); power = 0.3 + 0.7 * power * power;
   return line * power * smoothstep(0.15, 0.6, gNoise(q * vec2(30.0, 13.0) + 9.0)) * (1.0 - smoothstep(0.35, 0.9, fwidth(ring)));
 }
 // メイプル: 絹のような細かい粒と、ぼんやりした照りのむら。茶色い年輪は少しだけ
@@ -56,8 +56,9 @@ float mapleGrain(vec3 p, float many, float strong) {
   vec2 q = vec2(p.x + p.z * 0.6, p.y);
   float shimmer = gCloud(q * vec2(38.0, 24.0) + vec2(q.y * 14.0, 0.0)) - 0.5;
   float speck = 0.6 * woodFine(q, vec2(1500.0, 650.0)) + 0.4 * woodFine(q + 0.3, vec2(620.0, 330.0)) - 0.5;
-  float fleck = gPores(q, vec2(0.0007, 0.005), 0.1);
-  return 1.0 - 0.17 * shimmer - 0.12 * speck - 0.08 * fleck - strong * woodLine(p, q, many, 0.0011);
+  float fleck = gPores(q, vec2(0.0009, 0.007), 0.07);
+  float ripple = (gNoise(vec2(q.x * 34.0 + 2.0 * gNoise(q * 25.0), q.y * 150.0)) - 0.5) * smoothstep(0.35, 0.7, gNoise(q * vec2(28.0, 17.0) + 4.0)); // 所々に浮く横向きの照り
+  return 1.0 - 0.17 * shimmer - 0.12 * speck - 0.14 * fleck - 0.13 * ripple - strong * woodLine(p, q, many, 0.0016);
 }
 // ローズウッドの仲間: 赤茶と黒が短く入りまじり、黒い導管が散る。shortness = 筋の短さ、deep = 濃淡の強さ
 float roseGrain(vec3 p, float shortness, float deep) {
@@ -85,7 +86,7 @@ float grain(vec3 p) {
   float s = p.x + p.z * 0.6 + 0.004 * gNoise(vec2(p.y * 7.0, 1.0)), y = p.y;
   float pores = 0.22 * gFine(vec2(s * 1100.0, y * 45.0)) + 0.14 * gFine(vec2(s * 420.0, y * 9.0));
 #if GRAIN_KIND == 14
-  return mapleGrain(p, 1.0, 0.36);
+  return mapleGrain(p, 1.0, 0.29);
 #elif GRAIN_KIND == 15
   return roseGrain(p, 34.0, 0.66);
 #elif GRAIN_KIND == 16
@@ -93,7 +94,7 @@ float grain(vec3 p) {
 #elif GRAIN_KIND == 17
   return ebonyGrain(p);
 #elif GRAIN_KIND == 18
-  return mapleGrain(p, 1.5, 0.5) - 0.12 * (gNoise(vec2(p.y * 210.0 + 5.0 * gNoise(p.xy * 60.0), p.x * 40.0)) - 0.5); // 焼いたメイプルは年輪が濃く、横の杢も浮く
+  return mapleGrain(p, 1.4, 0.42) - 0.12 * (gNoise(vec2(p.y * 210.0 + 5.0 * gNoise(p.xy * 60.0), p.x * 40.0)) - 0.5); // 焼いたメイプルは年輪が濃く、横の杢も浮く
 #elif GRAIN_KIND == 19
   return walnutGrain(p);
 #elif GRAIN_KIND == 2 || GRAIN_KIND == 20 // マホガニーのような、短い導管と淡い帯
@@ -434,7 +435,7 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
 #if STAIN_KIND > 0
   diffuseColor.rgb = stain(vWood, diffuseColor.r);
 #endif
-diffuseColor.rgb *= pow(vec3(1.0 - (1.0 - mapleGrain(vWood, 1.0, 0.36)) * NECK_UNDER), vec3(1.0, 1.25, 1.5)); // 杢のヘッドの下の柾目
+diffuseColor.rgb *= pow(vec3(1.0 - (1.0 - mapleGrain(vWood, 1.0, 0.29)) * NECK_UNDER), vec3(1.0, 1.25, 1.5)); // 杢のヘッドの下の柾目
 #if GRAIN_KIND == 12
   {
     const vec4 bars[${G_RECTS.length}] = vec4[${G_RECTS.length}](${G_RECTS.map(vec4).join(', ')});
