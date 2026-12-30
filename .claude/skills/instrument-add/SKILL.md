@@ -63,15 +63,19 @@ description: 楽器シミュレーターにギター・ベースの形を追加�
 形の番号は保存されるので、末尾に足すだけにする（番号を詰めたり並べ替えたりしない）。
 `gtShape`（ベースは `baShape`）で grep して、番号の一覧や分岐をすべて確認する。
 
-- `v3/assets/face_parts.js`: `FIELDS` の最大値、`SHAPE_DEFAULTS`、`FULL_GUARD_GT`（なし・ありだけ）、`NO_GUARD_GT`、`HEADLESS_GT`、`BRIDGES`、`PICKUP_SHAPES`(`_BA`)、`PICKUP_RING_SHAPES`、`F_HOLES`、`BIND_HEAD_CREAM`
-- `v3/lib/face.php`: 上と対になる定数（`FACE_FIELDS`、`FACE_BINDS_*`、`FACE_INLAYS`、`FACE_PICKUP_*`、`FACE_BRIDGES` など）。JS と食い違わせない
+- `v3/assets/face_parts.js`: `FIELDS` の最大値、`SHAPE_DEFAULTS`、`GUARD_ONLY`（大小を選べない形。0 は付けられない）、`HEADLESS_GT`、`BRIDGES`、`PICKUP_SHAPES`(`_BA`)、`PICKUP_RING_SHAPES`、`F_HOLES`、`BIND_HEAD_CREAM`
+- `v3/lib/face.php`: 上と対になる定数（`FACE_FIELDS`、`FACE_BINDS_*`、`FACE_INLAYS`、`FACE_PICKUP_*`、`FACE_GUARD_ONLY`、`FACE_BRIDGES` など）。JS と食い違わせない
 - `v3/assets/face_instrument_meta.js`: `SHAPE_NAMES`（英語の機種名）、`guardChoices`。色を足すときは名前・並び順・見本も
-- `v3/assets/face_items.js`: `GUITARS` / `BASSES` の輪郭と部品、ヘッド、`GUITAR_HEADS` / `BASS_HEADS`、`REAL_SIZES`、`HEAD_ANGLES`、`NECK_ANGLES`、`BOLT_ON`、`CONTOURED`、`SPRINGS`、`THICK_BOTTOM`、`BOARD_BINDS`、`FLOYD_SHAPES`、`FENDER_SHAPES`、`bridgeKind`、裏の部品
+- `v3/assets/guitar_shapes.js`: `GUITARS` / `BASSES` の輪郭と部品。ヘッドのデータは `guitar_head_data.js`、`GUITAR_HEADS` / `BASS_HEADS` は `guitar_head.js`
+- `v3/assets/guitar_rules.js`: 形の番号ごとの決まり（`HEAD_ANGLES`、`NECK_ANGLES`、`BOLT_ON`、`CONTOURED`、`SPRINGS`、`THICK_BOTTOM`、`BOARD_BINDS`、`FLOYD_SHAPES`、`FENDER_SHAPES`）
+- `v3/assets/guitar_neck.js` の `REAL_SIZES`、`guitar_bridge.js` の `bridgeKind`、`guitar_back.js` の裏の部品。部品は種類ごとのファイルにあり、組み立ては `guitar_build.js`
+- ファイルを足したら `v3/lib/instrument_modules.php` にも足す
 - `v3/assets/instrument_sim.js` と `v3/assets/face.js`: ブリッジの名前など、番号を直接書いた分岐。選べない項目はどちらの画面でも隠す
+- `v3/tests/face_guards.json`: その形で選べるピックガード
 - `v3/tests/face_model.test.mjs`: 面の数を調べる形の一覧、f字孔が初めから付く形
 
 ### 使い回せる部品（`GUITARS` の項目）
-`guardTier`（2枚重ねのピックガード）、`roundTop`（表だけ丸い縁）、`lids`（裏のふた）、`jackLook`（横に長い差し込み口）、`knobShape`、`slideSwitches`、`vibrato`、`rickTail` / `trapeze`（弦留め）、`headless` + `frame`、ヘッドの `nameplate`、ピックアップの `higain` / `toaster` / `bare` / `bareHum`
+`guardTier`（2枚重ねのピックガード）、`roundTop`（表だけ丸い縁）、`lids`（裏のふた）、`jackLook`（横に長い差し込み口）、`knobShape`、`slideSwitches`、`vibrato`、`rickTail` / `trapeze`（弦留め）、`headless`、ヘッドの `nameplate`、ピックアップの `higain` / `toaster`
 
 リアルでは、ピックアップの面のうち胴から 6mm より上だけが 8.5mm 下がる（`GUARD_DROP`）。下の面が 6mm 以下、上の面が 6mm 以上の板は裏返り、上の部品を隠す。
 
@@ -80,7 +84,7 @@ description: 楽器シミュレーターにギター・ベースの形を追加�
 - リアルモードは1本あたり約5万面が上限（単色のとき。バーストは胴の表が細かくなり、約4万面増える）。部品を足すなら削る分も考える
 - 仕上がりを、正面・背面・横・ヘッド・ブリッジで撮り、写真と並べて返信に添付する。背景をマゼンタにすると、すき間とはみ出しが見つかる
 - 選べるブリッジをすべて付けて、ピックガードや胴とぶつからないか見る
-- `face_items.js` はアビーコレクションの人形と共通。人形の楽器も崩れていないか確認する
+- `guitar_*.js` はアビーコレクションの人形と共通。人形の楽器も崩れていないか確認する
 - Woody への反映は別の依頼
 
 ## 縁・面・ペグの指定（2026-12-30 追加）

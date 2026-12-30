@@ -12,6 +12,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/repository.php'; // render_suggest_datalist()
 require_once __DIR__ . '/lib/face.php';
+require_once __DIR__ . '/lib/instrument_modules.php';
 $user = require_login();
 $pdo = db();
 
@@ -31,10 +32,6 @@ $config = [
     'perPerson' => FACE_PER_PERSON,
     'members' => array_map(static fn(array $m): array => [(int)$m['member_id'], (string)$m['name']], $members),
 ];
-$imports = [];
-foreach (['face_shapes', 'face_model', 'face_items', 'face_guard_art', 'instrument_hardware', 'face_instrument_meta', 'face_pose', 'face_world', 'face_camera', 'toon/vendor/three.core', 'toon/vendor/three.module'] as $f) {
-    $imports["./assets/$f.js"] = './' . htmlspecialchars_decode(asset_url("assets/$f.js"), ENT_QUOTES);
-}
 
 render_header('アビーコレクション', 'tools');
 ?>
@@ -43,7 +40,7 @@ render_header('アビーコレクション', 'tools');
 <?php if (!$ready): ?>
     <p class="card muted">準備中です</p>
 <?php render_footer(); exit; endif; ?>
-<script type="importmap"><?= json_encode(['imports' => $imports], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
+<script type="importmap"><?= instrument_import_map(['face_model', 'face_pose', 'face_world', 'face_camera']) ?></script>
 <script type="application/json" id="face-config"><?= json_encode($config, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 <?= render_suggest_datalist('face-members', array_keys($choices), $choices) ?>
 

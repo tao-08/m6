@@ -12,6 +12,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_login();
 require_once __DIR__ . '/lib/instrument_favorite.php';
+require_once __DIR__ . '/lib/instrument_modules.php';
 require_once __DIR__ . '/lib/instrument_sticker.php';
 // null = 表がまだ無いので、お気に入りを出さない
 $favorites = instrument_favorite_list(db(), (int)current_user()['user_id']);
@@ -20,15 +21,10 @@ $canExhibit = instrument_exhibit_ready(db());
 
 $stickers = instrument_sticker_list(db(), (int)current_user()['user_id'], is_admin()); // null = 表がまだ無いので、画像を追加させない
 
-$imports = [];
-foreach (['instrument_build', 'face_shapes', 'face_items', 'face_guard_art', 'instrument_hardware', 'face_instrument_meta', 'instrument_real', 'instrument_surface', 'instrument_stickers', 'toon/vendor/three.core', 'toon/vendor/three.module'] as $f) {
-    $imports["./assets/$f.js"] = './' . htmlspecialchars_decode(asset_url("assets/$f.js"), ENT_QUOTES);
-}
-
 render_header('楽器シミュレーター', 'tools');
 ?>
 <link rel="stylesheet" href="<?= asset_url('assets/instrument_sim.css') ?>">
-<script type="importmap"><?= json_encode(['imports' => $imports], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
+<script type="importmap"><?= instrument_import_map(['instrument_build', 'instrument_real', 'instrument_surface', 'instrument_stickers']) ?></script>
 
 <nav class="crumbs"><a href="tools?tab=game&amp;sub=instrument">ツール</a> / 楽器シミュレーター</nav>
 <h1 class="display display--sm">楽器シミュレーター</h1>
