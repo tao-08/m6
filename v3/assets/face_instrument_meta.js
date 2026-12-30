@@ -73,10 +73,10 @@ export const SHAPE_NAMES = {
 
 export const KB_STAND_NAMES = ['X型', 'Z型', '木製'];
 
-/** ピックガードの欄の名前と並び（楽器シミュレーター）。番号は 0 なし, 1 小, 2 大。テレキャスターとジャズマスターは、大小が別のモデルになる */
+/** ピックガードの欄の名前と並び（楽器シミュレーター）。番号は 0 なし, 1 小, 2 大。テレキャスターとジャズマスターは、大小が別のモデルになる（models = シェイプ欄で選ぶ番号の並び） */
 export function guardChoices(pre, shape) {
-  if (pre === 'gt' && shape === 1) return { names: ['なし', 'Normal', 'Deluxe'] };
-  if (pre === 'gt' && shape === 3) return { names: ['なし', 'Jaguar', 'Jazzmaster'], order: [0, 2, 1] };
+  if (pre === 'gt' && shape === 1) return { names: ['なし', 'Normal', 'Deluxe'], models: [1, 2] };
+  if (pre === 'gt' && shape === 3) return { names: ['なし', 'Jaguar', 'Jazzmaster'], order: [0, 2, 1], models: [2, 1] };
   return { names: GUARD_SHAPE_NAMES };
 }
 
