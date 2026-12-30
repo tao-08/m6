@@ -76,6 +76,7 @@ export function fretMarks(target, c, { shape, at, color, finish }, { top, length
     }
   }
 }
+export const SEAM_DOTS = { gt: [0, 1, 3, 14], ba: [0, 1, 8, 9] }; // 横の点が指板とネックの継ぎ目にまたがる形（フェンダー）
 /**
  * 指板の横の点。低い弦の側だけに付き、12・24 フレットは2つ。インレイの形や有無とは関係なく、どの楽器にも付く
  * under = 指板の横の色（フチがあればフチの色）。明るい横には黒、暗い横には白。wide(y) = 指板の幅、z = 点の高さ

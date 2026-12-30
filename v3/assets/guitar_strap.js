@@ -18,7 +18,7 @@ const STRAP_PINS = {
   // アコギ: ネジを使わず、穴に差し込む樹脂のピン。弦のピンと同じ色で、頭の中央に点が入る
   plug: { color: '#f2ece4', dot: 1.5, line: [[[5.6, -0.8], [5.7, 0.9], [4.6, 1.6]], [[4.6, 1.6], [4, 3.2], [4.3, 5], [5.6, 6.6]], [[5.6, 6.6], [6.2, 7.6], [5.6, 8.8], [3.4, 9.7], [0, 10]]] },
 };
-export const pinKind = (bass, shape) => (bass ? 'dish' : { 2: 'small', 5: 'small', 6: 'small', 7: 'small', 8: 'small', [FaceParts.ACOUSTIC]: 'plug', 12: 'lock' }[shape] || 'dish');
+export const pinKind = (bass, shape) => (bass ? 'dish' : { 2: 'small', 5: 'small', 6: 'small', 7: 'small', 8: 'small', 21: 'small', 22: 'small', [FaceParts.ACOUSTIC]: 'plug', 12: 'lock' }[shape] || 'dish');
 /** ストラップピン（エンドピン）。at = 胴の面の上の点、way = 面から外へ出る向き */
 export function strapPin(b, at, way, metal, kind, detail) {
   const MM = 0.00107; // 楽器の大きさに合わせた 1mm

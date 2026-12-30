@@ -57,7 +57,7 @@ export function neckLines(b, { wide, high, rear, top, from, square, outline: hea
   b.add(g, '#b9733a', { finish });
 }
 /** リアルのネックの裏。指板の下を、丸みのある D 形の断面でつなぐ。wide(y) = 幅、top と low = 両端の高さ、z = 指板の下の面 */
-export function roundNeck(wide, low, high, z, deep, sides = 12, steps = 1, square = () => 0, open = false) { // open = 両端と上の面を作らない（前後のネックと指板に隠れる所）。deep は厚み。高さで変えるときは関数と分割数を渡す。square は断面の角ばり 0〜1
+export function roundNeck(wide, low, high, z, deep, sides = 12, steps = 1, square = () => 0, open = false) { // open = 両端と上の面を作らない（前後のネックと指板に隠れる所）。'end' は先の端だけ残す。deep は厚み。高さで変えるときは関数と分割数を渡す。square は断面の角ばり 0〜1
   const ring = (y) => Array.from({ length: sides + 1 }, (_, i) => {
     const a = (i / sides) * PI;
     const c = Math.cos(a);
@@ -81,7 +81,7 @@ export function roundNeck(wide, low, high, z, deep, sides = 12, steps = 1, squar
     flat(a[0], c[0], c[sides]);
     flat(a[0], c[sides], a[sides]);
   }
-  if (!open) for (const r of [rings[0], rings[steps]]) for (let i = 1; i < sides; i++) flat(r[0], r[i], r[i + 1]);
+  for (const r of open === true ? [] : open === 'end' ? [rings[steps]] : [rings[0], rings[steps]]) for (let i = 1; i < sides; i++) flat(r[0], r[i], r[i + 1]);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
   g.setIndex(index);
