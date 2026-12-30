@@ -5,7 +5,7 @@ import { heelOf, neckPlate } from './guitar_body.js';
 import { topFace, spans, roundPlate } from './guitar_geometry.js';
 import { chosenPlate } from './guitar_neck_plate.js';
 import { DARK } from './guitar_paint.js';
-import { HEEL_SIDES, SPRINGS, BOLT_ON, BACK_LAYER } from './guitar_rules.js';
+import { HEEL_SIDES, SPRINGS, BOLT_ON, BACK_LAYER, MM } from './guitar_rules.js';
 import { curveShape } from './guitar_shapes.js';
 import { springBay, drawSprings } from './guitar_springs.js';
 import { strapButton } from './guitar_strap.js';
@@ -227,9 +227,10 @@ export function revstarBack(b, { body, rim, metal, detail, pin }) {
   return [ringOf(outline(lid, true), 60)];
 }
 /** エクスプローラーの裏: つまみの並びに沿った、両端の丸い細長いふた */
-export function explorerBack(b, { body, rim, metal }) {
-  const u = body.curves.scale / 1000;
-  const [from, to, r] = [[92 * u, -28 * u], [58 * u, -154 * u], 19 * u];
+export function explorerBack(b, { knobs, rim, metal }) {
+  const [[ax, ay], [bx, by]] = [knobs[0], knobs.at(-1)];
+  const past = 9 * MM / Math.hypot(bx - ax, by - ay); // 端のつまみから、丸い端の中心まで
+  const [from, to, r] = [[ax + (ax - bx) * past, ay + (ay - by) * past], [bx + (bx - ax) * past, by + (by - ay) * past], 17 * MM];
   const turn = Math.atan2(to[1] - from[1], to[0] - from[0]);
   const lid = new THREE.Shape().absarc(to[0], to[1], r, turn - PI / 2, turn + PI / 2).absarc(from[0], from[1], r, turn + PI / 2, turn + PI * 1.5);
   b.add(new THREE.ExtrudeGeometry(lid, { depth: 0.0016, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -rim - 0.0016), '#1c1b1e', { finish: 'plastic' });

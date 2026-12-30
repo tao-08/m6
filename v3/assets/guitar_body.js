@@ -284,10 +284,12 @@ export function shell(b, outlinePoints, { finish = 'body', flare, thick, depth, 
     normal.push(...V(m.x * out, m.y * out, up + lean).normalize().toArray());
   };
   let split = 0; // ここまでの輪は表の質感
+  const sideTop = new Map(); // 表の丸みの終わる高さ
   if (front) {
     const low = new Map(pts.map((p, i) => [p, drop ? drop(p.x - miters[i].x * dip(p), p.y - miters[i].y * dip(p)) : 0])); // 面とつながる所の下がり
     const steps = segments + 1;
-    const tall = (p) => tallOf(thick + (belly ? BACK_LAYER * 0.64 : 0) - low.get(p) * 0.5); // 肘の削りで薄い所は、丸みも浅くする
+    const crisp = (p) => lerp(0.16, 1, (soft(p) - HEEL_EDGE) / (1 - HEEL_EDGE)); // ネックの脇は実物も丸めない。丸めたままだと、差し込み口の壁の端が三角の板になる
+    const tall = (p) => tallOf(thick + (belly ? BACK_LAYER * 0.64 : 0) - low.get(p) * 0.5) * crisp(p); // 肘の削りで薄い所は、丸みも浅くする
     ring((p) => -dip(p) - 0.002, (x, y, p) => rim - low.get(p) - 0.0005, () => [0, 1], (x, y) => front.hue(x, y)); // 面の下へ少し差し込み、つなぎ目のすき間をふさぐ
     for (let k = 0; k <= steps; k++) {
       const t = (k / steps) * PI / 2;
@@ -295,6 +297,7 @@ export function shell(b, outlinePoints, { finish = 'body', flare, thick, depth, 
         (x, y, p) => { const out = (x - p.x) * miters[pts.indexOf(p)].x + (y - p.y) * miters[pts.indexOf(p)].y > 0; return out ? front.hue(p.x, p.y) : front.hue(x, y); });
     }
     split = steps + 1;
+    pts.forEach((p) => sideTop.set(p, rim - low.get(p) - tall(p)));
     ring((p) => flare * soft(p), (x, y, p) => rim - low.get(p) - tall(p), () => [1, 0]); // 側面は胴の色
   // 表の縁の丸み（フチ）は、斜めにつなぐ所（コンター）でも表の色のまま
   } else for (let k = 0; k <= segments; k++) {
@@ -310,13 +313,15 @@ export function shell(b, outlinePoints, { finish = 'body', flare, thick, depth, 
   let step = -1; // 切り欠きの段の輪。この輪と前後の輪の間は、切り欠く所だけ面を張る
   if (cutIn) {
     const wide = (p) => flare * soft(p);
-    ring(wide, () => notch.z, () => [1, 0]);
+    const edgeOf = new Map(pts.flatMap((p) => [[p, p], [cutIn.get(p), p]]));
+    const level = (x, y, p) => Math.min(notch.z, sideTop.get(edgeOf.get(p)) ?? notch.z); // 深く削った角では、段を表の丸みの終わりより上げない。上げると側面が裏返って重なる
+    ring(wide, level, () => [1, 0]);
     step = position.length / 3 / n;
-    ring(wide, () => notch.z, () => [0, -1]);
+    ring(wide, level, () => [0, -1]);
     pts = pts.map((p) => cutIn.get(p));
     miters = mitersOf(pts.map((a, i) => { const d = pts[(i + 1) % n].clone().sub(a).normalize(); return new THREE.Vector2(d.y, -d.x); }));
-    ring(wide, () => notch.z, () => [0, -1]);
-    ring(wide, () => notch.z, () => [1, 0]);
+    ring(wide, level, () => [0, -1]);
+    ring(wide, level, () => [1, 0]);
   }
   if (behind && backColor) ring(flare, () => depth / 2, () => [1, 0], backColor); // 裏だけ別の色のときは、側面も裏の色にして、表の縁で色を分ける
   const round = belly || front ? segments * 2 : segments;
@@ -375,6 +380,7 @@ export function shell(b, outlinePoints, { finish = 'body', flare, thick, depth, 
   const edge = pts.map((p, i) => [p.x - miters[i].x * dip(p), p.y - miters[i].y * dip(p)]);
   edge.front = cutIn ? outer.map((p, i) => [p.x - outerMiters[i].x * dip(p), p.y - outerMiters[i].y * dip(p)]) : edge; // 表の面の外周
   edge.back = backLine.map((p) => [p.x, p.y]);
+  edge.side = outer.map((p, i) => [p.x + outerMiters[i].x * flare * soft(p), p.y + outerMiters[i].y * flare * soft(p)]); // 側面の輪郭
   return edge;
 }
 /** 輪郭の from から to までを、裏から切り欠く。path = 切り欠きの奥の角。返り値 = 点を足した輪郭と、切り欠いた後の輪郭（1点ずつ対応） */

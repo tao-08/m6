@@ -232,7 +232,7 @@ export function board(fx) {
 }
 
 /* ----- 視点 ----- */
-/** ネックを付ける工程・仕上げの工程の、全体が入る見る所（instrument_steps.js の viewOf と同じ） */
+/** 動きの終わりに戻る見る所。工程が高さを決めていれば（fx.home）それを、無ければ全体が入る所を使う */
 export const WHOLE = { y: null, dx: 0, w: 0.46, h: 1.14, yaw: 0.25, pitch: 0.12 };
 /**
  * 動きの間に見る所を移す。instrument_effects.js は view を毎フレーム読み直すので、中身を書き換えると視点が付いてくる。
@@ -241,7 +241,7 @@ export const WHOLE = { y: null, dx: 0, w: 0.46, h: 1.14, yaw: 0.25, pitch: 0.12 
 export function camera(fx, stops) {
   const scale = fx.props.scale.y;
   const middle = -(fx.props.position.y + fx.props.parent.position.y); // 全体を見るときの中心の高さ
-  const ready = stops.map(([at, view]) => [at, { ...view, y: view.y === null ? middle : view.y * scale, dx: (view.dx || 0) * scale }]);
+  const ready = stops.map(([at, view]) => [at, view === WHOLE && fx.home?.y !== undefined ? { dx: 0, ...fx.home, y: fx.home.y } : { ...view, y: view.y === null ? middle : view.y * scale, dx: (view.dx || 0) * scale }]);
   const view = { ...ready[0][1] };
   return {
     view,

@@ -2,6 +2,7 @@
 import * as THREE from './toon/vendor/three.module.js';
 import { lerp, PI } from './face_shapes.js';
 import { simplify, topFace, smooth, spans, softEdge } from './guitar_geometry.js';
+import { inset, within, hollowRoom, woodWall } from './guitar_inside.js';
 import { sampled } from './guitar_body.js';
 import { ARCH_CARVE, ARCH_EDGE } from './guitar_rules.js';
 import { curveShape } from './guitar_shapes.js';
@@ -10,19 +11,20 @@ import { curveShape } from './guitar_shapes.js';
 export function holeOutlines({ paths, dots = [] }, k, squeeze, detail) {
   const inside = (poly, [x, y]) => poly.reduce((hit, [ax, ay], i) => { const [bx, by] = poly[(i + 1) % poly.length]; return (ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax ? !hit : hit; }, false);
   const list = paths.map((d) => {
-    const points = curveShape(d, k).getPoints(detail > 1 ? 8 : 4).map((v) => [v.x * squeeze, v.y]);
+    const points = curveShape(d, k).getPoints(detail > 2 ? 20 : detail > 1 ? 8 : 4).map((v) => [v.x * squeeze, v.y]);
     return points.flatMap((a, i) => { // 丸との境が分かるように細かく割る
       const b = points[(i + 1) % points.length];
       const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.001);
       return Array.from({ length: n }, (_, j) => [lerp(a[0], b[0], j / n), lerp(a[1], b[1], j / n)]);
     });
   });
+  const round = detail > 2 ? 24 : 14; // 丸1周の分割
   for (const [dx, dy, dr] of dots) {
     const [x, y, r] = [dx * k * squeeze / 1000, -dy * k / 1000, dr * k / 1000];
     const on = (t) => [x + r * Math.cos(t), y + r * Math.sin(t)];
     const covered = (q) => Math.hypot(q[0] - x, q[1] - y) < r;
     const i = list.findIndex((path) => path.some(covered));
-    if (i < 0) { list.push(Array.from({ length: 14 }, (_, j) => on(j / 7 * PI))); continue; }
+    if (i < 0) { list.push(Array.from({ length: round }, (_, j) => on(j / round * 2 * PI))); continue; }
     const path = list[i];
     // 丸の外に残る、一番長い続き
     let best = [];
@@ -36,32 +38,31 @@ export function holeOutlines({ paths, dots = [] }, k, squeeze, detail) {
     const start = angle(best.at(-1));
     const ahead = ((angle(best[0]) - start) % (2 * PI) + 2 * PI) % (2 * PI);
     const turn = inside(path, on(start + ahead / 2)) ? ahead - 2 * PI : ahead; // 輪郭の外を回る向き
-    const n = Math.ceil(Math.abs(turn) / 0.45);
+    const n = Math.ceil(Math.abs(turn) / (2 * PI / round));
     list[i] = [...best, ...Array.from({ length: n - 1 }, (_, j) => on(start + turn * (j + 1) / n))];
   }
-  const fine = detail > 1 ? 0.00012 : 0.0005;
+  const fine = detail > 2 ? 0.00009 : detail > 1 ? 0.00012 : 0.0005;
   return list.map((path) => {
     const half = path.length >> 1;
     return [...simplify(path.slice(0, half + 1), fine).slice(0, -1), ...simplify([...path.slice(half), path[0]], fine).slice(0, -1)];
   });
 }
 export const PAINT_LIFT = 0.0004; // 胴の表に塗った線や絵を、ちらつかない分だけ上に置く
-/** あけた穴の中。板の厚みの断面と、奥の暗がり。height(x, y) = 胴の表の高さ、plate = 断面の木の色 */
-export function holePocket(b, outline, height, plate) {
-  const wall = (upper, lower, color) => {
-    const list = [];
-    outline.forEach(([x, y], i) => {
-      const [nx, ny] = outline[(i + 1) % outline.length];
-      const [h, nh] = [height(x, y), height(nx, ny)];
-      list.push(x, y, h - upper, nx, ny, nh - upper, nx, ny, nh - lower, x, y, h - upper, nx, ny, nh - lower, x, y, h - lower);
-    });
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
-    b.add(g, color, { finish: 'matte' });
-  };
-  wall(-PAINT_LIFT, 0.004, plate); // 縁の線の高さから
-  wall(0.004, 0.016, '#0d0806');
-  topFace(b, outline, 1, (x, y) => height(x, y) - 0.016, () => new THREE.Color('#0d0806'), 'matte');
+/**
+ * あけた穴と、その奥の空洞。outlines = 同じ空洞につながる穴、height(x, y) = 胴の表の高さ、floor = 裏板の内側の高さ、wood = 中の木の色、
+ * middle = 中央の木の半分の幅（0 = 中央に木の無い形）、fine = 網目の細かさ
+ */
+export function holePocket(b, outlines, height, { poly, floor, wood, middle, fine, bridge }) {
+  for (const outline of outlines) woodWall(b, outline, (x, y) => height(x, y) + PAINT_LIFT, (x, y) => height(x, y) - 0.004, () => new THREE.Color(wood)); // 板の断面。縁の線の高さから
+  let room = inset(poly, 0.01); // 空洞の広さ。中央に木の無い形は、胴の全体が1つにつながる
+  if (middle) { // ほかの形は、穴ごとに、中央の木から胴の縁まで
+    const [xs, ys] = [0, 1].map((n) => outlines.flatMap((outline) => outline.map((q) => q[n])));
+    const side = Math.sign(xs[0] + xs[xs.length >> 1]) || 1;
+    const near = Math.min(Math.min(...xs.map((x) => x * side)) - 0.006, middle);
+    const [low, high] = [Math.min(...ys) - 0.035, Math.max(...ys) + 0.035];
+    room = within([[near, (low + high) / 2], [near, low], [0.4, low], [0.4, high], [near, high]].map(([x, y]) => [x * side, y]), room);
+  }
+  if (room) hollowRoom(b, { outlines, room, surf: height, level: floor, wood, fine, bridge: middle ? null : bridge });
 }
 /**
  * アーチトップの高さ。x = 0 を頂点に、その高さの胴の幅いっぱいへなめらかに下げ、縁でなじませる。

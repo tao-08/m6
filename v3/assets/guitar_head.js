@@ -240,12 +240,13 @@ export function curveHead(b, c, { top, front, width, face, color, edgeColor, pai
   } else if (thin) for (const [x, y] of c.pegs) { // 弦を巻く軸
     b.add(rod(V(...at(x, y), front), V(...at(x, y), front + 0.012), 0.0032, 8), metal);
   } else for (const [x, y] of c.pegs) b.add(circle(0.0045, ...at(x, y), front + 0.005, 8), metal);
-  b.part('neck');
+  b.part('nut');
   const [x, y, w, h] = c.nut;
   if (slots) {
     const nut = { top, front, width, deep: h * k, color: c.nutColor || '#f4efe2', ...slots };
     if (c.nutPick) chosenNut(b, c.nutPick, { ...nut, metal });
     else slottedNut(b, nut);
+    b.part('board');
     if (thin && c.boardLip && !c.nutPick?.lock) boardLip(b, { join, top, front, width, mm: k, ...slots });
     return;
   }

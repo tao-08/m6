@@ -45,7 +45,7 @@ export function socket(put, metal, { from, nut, high, wide = 6.3, washer = true 
   put(mouth, '#000000', 'bore', { vertex: (i) => new THREE.Color().setRGB(spots[i * 3], spots[i * 3 + 1], 0) });
 }
 /**
- * 胴に沈む舟形の差し込み口（ストラト）。胴の表にあける穴の輪郭 hole と、金具を描く draw を返す。
+ * 胴に沈む舟形の差し込み口（ストラト）。胴の表にあける穴の輪郭 hole、木の彫り込みの輪郭 seat、金具を描く draw を返す。
  * 長い向きの座標 u はジャック側がマイナス。ジャック側は、まっすぐな縁から急な壁が落ち、そこに差し込み口が付く。反対側は先へ向けて浅くなる。
  * jackWell = { edge まっすぐな縁の u, tip 開口の先の u, half 開口の半分の幅, tilt 壁の傾き（胴の面から。度）, deep 一番深い所（mm）, spot 縁から穴の中心までの u }
  */
@@ -75,6 +75,8 @@ export function jackWell({ jack: [jx, jy, rx, ry, turn], jackWell: { edge, tip, 
     return Math.max(0, Math.min(wall, rise) - mix * mix * 1.25);
   };
   return {
+    // hole を囲み、板の下に隠れる長円
+    seat: Array.from({ length: 40 }, (_, i) => at((edge + tip) / 2 - 4 + Math.cos(i / 20 * PI) * 40, Math.sin(i / 20 * PI) * (half + 3))),
     hole: [[edge - 2, half * 0.8], ...around(MOUTH.slice(1, -1), wide, 2).slice(0, 7), [tip + 2, 2], [tip + 2, -2], ...around(MOUTH.slice(1, -1), wide, 2).slice(7), [edge - 2, -half * 0.8]].map(([u, v]) => at(u, v)),
     draw(b, z, metal) { // z = 胴の表の高さ
       const add = (geo, hex = metal) => b.add(geo, hex, { finish: 'metal' });

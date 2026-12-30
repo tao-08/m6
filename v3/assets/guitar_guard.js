@@ -266,7 +266,9 @@ export function raisedGuard(b, { guardTier, scale, screws: spots }, { from, area
     lathe([[0.0036, 0], [0.0036, 0.0016], [0.0028, 0.002]], x, y, from, '#1b1a1e'); // 黒い足
     lathe([[0.0021, 0.0018], [0.0021, TIER_GAP]], x, y, from, metal);
     if (!screws) continue;
+    const before = b.part('screw');
     domeScrew(b, x, y, under + thick, 0.0037, metal, 0.5, detail);
+    b.part(before);
   }
 }
 /** 指を掛ける棒。black = 黒い樹脂で、ネジは2本。無ければ木で、ネジは1本。上が丸く、両端は斜めに落ちる。ネジは沈めて留める。[x, y] は左上（下向きが正）、z = 載る面 */
@@ -301,8 +303,10 @@ export function fingerRest(b, x, y, w, h, z, metal, black = false) {
   }
   const skirt = roundPlate(w, h, 0.0006, high * 0.14, cx, cy, z); // 縁の立つ面
   b.add(skirt, tones[3 % tones.length], skin);
+  const before = b.part('screw');
   for (const at of black ? [-0.26, 0.26] : [0]) {
     b.add(circle(0.0031, cx, cy + at * h, z + high + 0.0001, 20), black ? '#050506' : '#4b2f18');
     domeScrew(b, cx, cy + at * h, z + high, 0.0026, metal, 0.5 + at * 3, 3);
   }
+  b.part(before);
 }
