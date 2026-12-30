@@ -1149,6 +1149,27 @@ export function curveShape(d, k) {
   }
   return shape;
 }
+/** 胴の getPoints にこの分割数を渡すと、区間ごとの分割数を曲がりの大きさと長さで決める */
+export const SMOOTH = 30;
+/** どの区間も同じ数で割ると大きく曲がる所がカクつくので、大きく映すときは 1 辺の曲がりと長さに上限を付ける */
+function smoothOutline(shape) {
+  for (const curve of shape.curves) {
+    if (!curve.isCubicBezierCurve) continue;
+    const plain = curve.getPoints;
+    curve.getPoints = (divisions) => {
+      if (divisions !== SMOOTH) return plain.call(curve, divisions);
+      let turn = 0, length = 0, last = null;
+      for (let i = 0; i <= 16; i++) {
+        const way = curve.getTangent(i / 16);
+        if (last) turn += Math.acos(Math.max(-1, Math.min(1, way.dot(last))));
+        last = way;
+        if (i) length += curve.getPoint(i / 16).distanceTo(curve.getPoint((i - 1) / 16));
+      }
+      return plain.call(curve, Math.min(48, Math.max(2, Math.ceil(turn / (3 * Math.PI / 180)), Math.ceil(length / 0.01))));
+    };
+  }
+  return shape;
+}
 /**
  * 胴の付け根の端を、ネックの下まで水平に延ばす。絵の輪郭はネックの幅の辺りで切れているので、
  * そのままだとネックの横にすき間と小さなとげが出る
@@ -1219,4 +1240,4 @@ export function bodyOf(p, bass) {
 export const fretAt = (n) => 1 - 2 ** (-n / 12);
 export const pastOf = (real) => real.past ?? 0.012;
 /** 胴の輪郭。曲線の形は絵の曲線のまま、ほかは点をつなぐ */
-export const bodyShape = (body) => (body.curves ? curveShape(body.curves.outline, body.curves.scale) : outline(body.pts, !body.sharp));
+export const bodyShape = (body) => (body.curves ? smoothOutline(curveShape(body.curves.outline, body.curves.scale)) : outline(body.pts, !body.sharp));
