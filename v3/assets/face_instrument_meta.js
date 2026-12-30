@@ -38,7 +38,7 @@ export const STANDARD_BRIDGES = {
   7: [0, 15, 10, 2], 8: [0, 2], 9: [9, 11, 2, 3], 11: [0, 6, 12, 1], 12: [1, 8, 0], 13: [2, 0, 3], 14: [7, 0, 5], 15: [2, 0, 3],
   16: [0, 12], 17: [0, 12], 18: [0], 19: [0], 20: [0], 21: [6, 0], 22: [6, 0], 23: [1, 8, 0], 24: [1, 8, 0],
 };
-/* 付け替えられる部品の名前と見本。番号は face_parts.js の Peg・PegButton・PegColor・Knob・KnobColor・Tip・Bridge・Pin・Nut。見本の先頭（標準）は、その楽器の色を画面の側で足す */
+/* 付け替えられる部品の名前と見本。番号は face_parts.js の Peg・PegButton・PegColor・Knob・KnobColor・Tip・Fit。見本の先頭（標準）は、その楽器の色を画面の側で足す */
 export const PEG_NAMES = {
   gt: ['標準', 'クルーソン', '密閉', 'グローバー', 'PRS', 'ロック式', 'ロック式オープンギア', 'オープンバック', 'ギアレス'],
   ba: ['標準', 'オープンギア', '密閉', '軽量', '軽量オープンギア'],
@@ -58,6 +58,7 @@ export const TIP_SWATCHES = ['linear-gradient(45deg, #fff 45%, #d13f3c 45% 55%, 
 export const BASS_BRIDGE_NAMES = ['標準', 'ビンテージ', 'バダス', 'ハイマス', 'ブロック', 'バビッツ', '独立型'];
 export const PIN_NAMES = ['標準', 'フェンダー', 'ギブソン', '大型', 'シャーラー', 'ダンロップ'];
 export const NUT_NAMES = ['標準', '白', '牛骨', '黒', '真ちゅう', 'ローラー', 'ロック式'];
+export const NECK_PLATE_NAMES = ['標準', '四角', '曲線', '3点止め', '座金', 'Aロゴ'];
 export const SCREW_COLOR_NAMES = ['パーツと同じ', '銀', '金', '黒'];
 export const SCREW_SWATCHES = METALS.slice(0, 3).map(([hex]) => hex);
 export const GUARD_SHAPE_NAMES = ['なし', '小', '大'];

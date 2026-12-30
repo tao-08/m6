@@ -1,8 +1,8 @@
-/* 楽器の3D: 選べるペグ・ノブ・スイッチの先・ベースのブリッジ・ナット。番号は face_parts.js の Peg・PegButton・PegColor・Knob・KnobColor・Tip・Bridge・Nut。0 はどれも形ごとの標準 */
+/* 楽器の3D: 選べるペグ・ノブ・スイッチの先・ベースのブリッジ・ナット。番号は face_parts.js の Peg・PegButton・PegColor・Knob・KnobColor・Tip・Fit。0 はどれも形ごとの標準 */
 import * as THREE from './toon/vendor/three.module.js';
 import { FaceParts, PI } from './face_shapes.js';
 import { METALS } from './guitar_paint.js';
-import { MM } from './guitar_rules.js';
+import { BOLT_ON, MM } from './guitar_rules.js';
 import { tunerRoom } from './instrument_hardware.js';
 import { clearKnob, cutKnob, knurledKnob, printedKnob, flutedKnob, rimmedKnob, chickenKnob, woodKnob } from './guitar_knob.js';
 
@@ -41,17 +41,29 @@ export function pegOf(p, pre, head) {
 /** つまみのある形か（スタインバーガーには無い） */
 export const hasPegButton = (p, pre) => PEGS[pre][p[`${pre}Peg`] || 0]?.kind !== 'gearless';
 
+/* ----- 1つの番号にまとめた部品 ----- */
+// Fit は、部品ごとの番号（0 = 標準）を10進数の1桁ずつにまとめたもの。桁の順は FITS。足すときは末尾へ
+export const FITS = ['Bridge', 'Pin', 'Nut', 'Plate'];
+export const fitOf = (value, name) => Math.floor((value || 0) / 10 ** FITS.indexOf(name)) % 10;
+export const withFit = (value, name, pick) => (value || 0) + (pick - fitOf(value, name)) * 10 ** FITS.indexOf(name);
+
 /* ----- ベースのブリッジ。形は guitar_bass_bridge.js ----- */
 const BASS_BRIDGES = 7; // 標準を含めた数
 /** そのベースに付けられるブリッジの番号。標準が曲げた鉄板の形には、同じ物を出さない。弦を留める金具と一体のリッケンバッカーは替えられない */
 export const bassBridgesFor = (c) => (c?.rickBass ? [] : Array.from({ length: BASS_BRIDGES }, (_, i) => i).filter((i) => i !== 1 || !(c?.saddleBoxes && Array.isArray(c.bridgeLip))));
-export const bassBridgeOf = (p, c) => (p.baBridge && bassBridgesFor(c).includes(p.baBridge) ? p.baBridge : 0);
+export const bassBridgeOf = (p, c) => { const pick = fitOf(p.baFit, 'Bridge'); return bassBridgesFor(c).includes(pick) ? pick : 0; };
 
 /* ----- ナット。形は guitar_nut.js ----- */
 const NUTS = [null, { hex: '#f4f2ee' }, { hex: '#e9dcb4' }, { hex: '#1c1b1f' }, { hex: '#c9a04a', finish: 'metal' }, { roller: true }, { lock: true }];
 /** 付けられるナットの番号。ヘッドの無い形には無い。ローラーとロック式はエレキギターだけ */
 export const nutsFor = (p, pre, c) => (c?.headless ? [] : NUTS.flatMap((pick, i) => ((pick?.roller || pick?.lock) && (pre === 'ba' || p.gtShape === FaceParts.ACOUSTIC) ? [] : [i])));
-export const nutOf = (p, pre, c) => (nutsFor(p, pre, c).includes(p[`${pre}Nut`]) ? NUTS[p[`${pre}Nut`]] : null);
+export const nutOf = (p, pre, c) => { const pick = fitOf(p[`${pre}Fit`], 'Nut'); return nutsFor(p, pre, c).includes(pick) ? NUTS[pick] : null; };
+
+/* ----- ネックを胴に留める板。形は guitar_neck_plate.js ----- */
+const NECK_PLATES = 6; // 標準を含めた数
+/** 付けられる板の番号。ネックをネジで留める形だけ。標準が四角い4点止めの形には、同じ物を出さない */
+export const platesFor = (p, pre, c) => (BOLT_ON[pre].includes(p[`${pre}Shape`]) ? Array.from({ length: NECK_PLATES }, (_, i) => i).filter((i) => i !== 1 || c?.heelCaps || c?.boltRows === 3) : []);
+export const plateOf = (p, pre, c) => { const pick = fitOf(p[`${pre}Fit`], 'Plate'); return platesFor(p, pre, c).includes(pick) ? pick : 0; };
 
 /* ----- 色 ----- */
 // 樹脂のノブで見せる色が金具の色と違うものは resin に書く

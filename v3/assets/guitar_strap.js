@@ -1,6 +1,7 @@
 /* 楽器の3D: ストラップピン。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
 import { FaceParts, V, PI, darker } from './face_shapes.js';
+import { fitOf } from './guitar_choice.js';
 import { DARK } from './guitar_paint.js';
 import { fastener } from './guitar_screws.js';
 
@@ -25,7 +26,7 @@ const STRAP_PINS = {
 };
 const PINS = [null, 'dish', 'small', 'big', 'lock', 'cup'];
 /** 付けるピンの種類。選んでいなければ形ごとの標準 */
-export const pinKind = (p, pre) => PINS[p[`${pre}Pin`] || 0] || (pre === 'ba' ? 'dish' : { 2: 'small', 5: 'small', 6: 'small', 7: 'small', 8: 'small', 21: 'small', 22: 'small', [FaceParts.ACOUSTIC]: 'plug', 12: 'lock' }[p.gtShape] || 'dish');
+export const pinKind = (p, pre) => PINS[fitOf(p[`${pre}Fit`], 'Pin')] || (pre === 'ba' ? 'dish' : { 2: 'small', 5: 'small', 6: 'small', 7: 'small', 8: 'small', 21: 'small', 22: 'small', [FaceParts.ACOUSTIC]: 'plug', 12: 'lock' }[p.gtShape] || 'dish');
 /** ストラップピン（エンドピン）。at = 胴の面の上の点、way = 面から外へ出る向き */
 export function strapPin(b, at, way, metal, kind, detail) {
   const MM = 0.00107; // 楽器の大きさに合わせた 1mm

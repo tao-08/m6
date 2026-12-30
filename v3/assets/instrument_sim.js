@@ -10,7 +10,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
 import { NECK_KIND, NECK_KINDS, BOARD_KINDS, woodCuts } from './guitar_rules.js';
-import { hasPegButton } from './guitar_choice.js';
+import { FITS, fitOf, withFit, hasPegButton } from './guitar_choice.js';
 import { screwColorOf, withScrewColor } from './guitar_screws.js';
 import { buildInstrument } from './instrument_build.js';
 import { createStickers, SIZE } from './instrument_stickers.js';
@@ -19,7 +19,7 @@ import {
   METALS, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
   BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES, SHAPE_FAMILIES, familyOf, stringPairOf, versionsOf,
   instrumentColorSwatches, instrumentColorOrder, STANDARD_BRIDGES,
-  PEG_NAMES, PEG_BUTTON_NAMES, PEG_COLOR_NAMES, PEG_COLOR_SWATCHES, KNOB_NAMES, KNOB_ORDER, KNOB_COLOR_NAMES, KNOB_COLOR_SWATCHES, TIP_NAMES, TIP_SWATCHES, BASS_BRIDGE_NAMES, PIN_NAMES, NUT_NAMES, SCREW_COLOR_NAMES, SCREW_SWATCHES,
+  PEG_NAMES, PEG_BUTTON_NAMES, PEG_COLOR_NAMES, PEG_COLOR_SWATCHES, KNOB_NAMES, KNOB_ORDER, KNOB_COLOR_NAMES, KNOB_COLOR_SWATCHES, TIP_NAMES, TIP_SWATCHES, BASS_BRIDGE_NAMES, PIN_NAMES, NUT_NAMES, NECK_PLATE_NAMES, SCREW_COLOR_NAMES, SCREW_SWATCHES,
 } from './face_instrument_meta.js';
 
 const FaceParts = window.FaceParts;
@@ -342,16 +342,13 @@ const THUMB_KEYS = {
   Peg: ['Metal', 'PegButton', 'PegColor'],
   PegButton: ['Metal', 'Peg', 'PegColor'],
   Knob: ['Color', 'Metal', 'KnobColor'],
-  Bridge: ['Color', 'Metal', 'ScrewColor'],
-  Pin: ['Color', 'Metal', 'ScrewColor'],
-  Nut: ['Neck', 'Head', 'Metal'],
   Pu: ['Color', 'Guard', 'GuardColor', 'Metal', 'PuColor', 'PuRing'],
 };
 
-function optionThumb(key, val, focus) {
+function optionThumb(key, val, focus, looks = null) {
   const pre = instrument;
   const name = key.slice(2);
-  const own = THUMB_KEYS[name.startsWith('Pu') ? 'Pu' : name];
+  const own = looks || THUMB_KEYS[name.startsWith('Pu') ? 'Pu' : name];
   const changes = Object.fromEntries(own.map((n) => [pre + n, parts[pre + n]]).filter(([, v]) => v !== undefined));
   if (name === 'PuColor' || name === 'PuRing') for (const n of ['PuF', 'PuC', 'PuR']) if (parts[pre + n] !== undefined) changes[pre + n] = parts[pre + n];
   // ピックガードは、選ぶ欄のほかでは外して写す（白い部品が紛れない）
@@ -366,7 +363,7 @@ function optionThumb(key, val, focus) {
 function closeup(kind, p, [spot, width, at = 0, turn = 0]) {
   if (!renderer) return null;
   // 細かさは写す所で変える（ブリッジの部品は 3 でないと描かれない。全身と指板は粗くてよく、速い）
-  const obj = buildInstrument(kind, { ...p, real: true, screws: true }, { bridge: 3, knob: 3, peg: 3, pin: 3, nut: 3, pickups: 2, edge: 2, head: 2 }[spot] || 1);
+  const obj = buildInstrument(kind, { ...p, real: true, screws: true }, { bridge: 3, knob: 3, peg: 3, pin: 3, nut: 3, plate: 3, pickups: 2, edge: 2, head: 2 }[spot] || 1);
   realLook.dress(obj);
   const mesh = obj.children[0];
   const { spots } = mesh.userData;
@@ -495,10 +492,11 @@ function randomize() {
     [`${pre}BodyFinish`]: Math.random() < 0.25 ? pick(`${pre}BodyFinish`) : 0,
     [`${pre}NeckFinish`]: Math.random() < 0.25 ? pick(`${pre}NeckFinish`) : 0,
     [`${pre}Line`]: pick(`${pre}Line`),
-    ...Object.fromEntries(['Peg', 'PegButton', 'PegColor', 'Knob', 'KnobColor', 'Tip', 'Bridge', 'Pin', 'Nut'].filter((name) => FaceParts.FIELDS[pre + name]).map((name) => { // 「なし」はおまかせでは選ばない
+    ...Object.fromEntries(['Peg', 'PegButton', 'PegColor', 'Knob', 'KnobColor', 'Tip'].map((name) => { // 「なし」はおまかせでは選ばない
       const value = Math.random() < 0.25 ? pick(pre + name) : 0;
       return [pre + name, value === { Knob: FaceParts.KNOB_NONE, Tip: FaceParts.TIP_NONE }[name] ? 0 : value];
     })),
+    [`${pre}Fit`]: FITS.reduce((v, name) => (Math.random() < 0.25 ? withFit(v, name, fitOf(pick(`${pre}Fit`), name)) : v), 0),
     [`${pre}FHole`]: pick(`${pre}FHole`),
   };
   if (pre === 'gt') {
@@ -521,7 +519,7 @@ let favorites = favBtn ? JSON.parse(root.dataset.favorites) : [];
 let favBusy = false;
 
 /** 標準のときは保存しない項目と、その値（lib/instrument_favorite.php と同じ） */
-const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Lid', 'Peg', 'PegButton', 'PegColor', 'Knob', 'KnobColor', 'Tip', 'ScrewColor', 'Bridge', 'Pin', 'Nut']
+const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Lid', 'Peg', 'PegButton', 'PegColor', 'Knob', 'KnobColor', 'Tip', 'ScrewColor', 'Fit']
   .filter((name) => FaceParts.FIELDS[kind + name]).map((name) => [kind + name, FaceParts.FIELDS[kind + name][2]]));
 
 /** 今の楽器の組み合わせ（保存する形） */
@@ -899,7 +897,7 @@ function partToggle(key, label, after = () => {}) {
 }
 
 /** 見本の絵と名前で選ぶ。imgOf(番号) = 見本の <img> */
-function thumbGroup(title, key, names, imgOf, order = null, current = parts[key], pick = (i) => setParts({ [key]: i }), standard = standardOf(key)) {
+function thumbGroup(title, key, names, imgOf, order = null, current = parts[key], pick = (i) => setParts({ [key]: i }), standard = standardOf(key), same = parts[key]) {
   const [min, max] = FaceParts.FIELDS[key];
   const buttons = [];
   for (const i of order || Array.from({ length: max - min + 1 }, (_, n) => min + n)) {
@@ -911,7 +909,7 @@ function thumbGroup(title, key, names, imgOf, order = null, current = parts[key]
       class: standardClass('isim-thumb', i === standard),
       'aria-label': `${title}: ${name}`,
       'aria-pressed': String(current === i),
-      on: { click: () => pick(current === i ? parts[key] : i) }, // まとめた形は、選んでいるモデルのまま
+      on: { click: () => pick(current === i ? same : i) }, // まとめた形は、選んでいるモデルのまま
     }, renderer ? imgOf(i) : null, el('span', { text: name })));
   }
   return el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: title }), el('div', { class: 'isim-thumbs' }, ...buttons));
@@ -1219,7 +1217,7 @@ function modelGuardGroup([full]) {
 
 /* ----- 付け替えられる部品。組み立ての画面からも1つずつ呼ぶ ----- */
 /** 今の楽器に付けられるものと、標準の色（guitar_build.js の choices） */
-const choicesNow = () => currentObj?.children[0].userData.choices || { pegs: [], bridges: [], nuts: [] };
+const choicesNow = () => currentObj?.children[0].userData.choices || { pegs: [], bridges: [], nuts: [], plates: [] };
 function pegGroups(pre) {
   const { pegs, button } = choicesNow();
   if (!pegs.length) return [];
@@ -1247,18 +1245,30 @@ function tipGroups(pre) {
   const { tip } = choicesNow();
   return tip ? [swatchGroup('スイッチの先', `${pre}Tip`, [tip, ...TIP_SWATCHES], TIP_NAMES)] : [];
 }
+/** Fit にまとめた部品の欄。looks = 見本の見え方が変わる項目（THUMB_KEYS と同じ） */
+function fitGroup(pre, title, name, names, looks, focus, order = names.map((_, i) => i), after = () => {}) {
+  const key = `${pre}Fit`;
+  const chosen = fitOf(parts[key], name);
+  const current = order.includes(chosen) ? chosen : 0; // ほかの形から引き継いで、この形に付かないものは標準になっている
+  const group = thumbGroup(title, key, names, (i) => optionThumb(key, withFit(0, name, i), focus, looks), order, current, (i) => { setParts({ [key]: withFit(parts[key], name, i) }); after(); }, 0, current);
+  group.classList.add('isim-small');
+  return group;
+}
 /** ベースのブリッジ。ギターのブリッジは「テールピース」のタブで選ぶ */
 function bassBridgeGroups(pre) {
   const { bridges } = choicesNow();
-  if (pre !== 'ba' || !bridges.length) return [];
-  return [optionGroup('ブリッジ', 'baBridge', BASS_BRIDGE_NAMES, ['bridge', 0.11, -0.01, 0.35], bridges, bridges.includes(parts.baBridge) ? parts.baBridge : 0)];
+  return bridges.length ? [fitGroup(pre, 'ブリッジ', 'Bridge', BASS_BRIDGE_NAMES, ['Color', 'Metal', 'ScrewColor'], ['bridge', 0.11, -0.01, 0.35], bridges)] : [];
 }
-const pinGroups = (pre) => [optionGroup('ストラップピン', `${pre}Pin`, PIN_NAMES, ['pin', 0.034, -0.007, 0])];
 function nutGroups(pre) {
   const { nuts } = choicesNow();
-  const key = `${pre}Nut`;
-  return nuts.length ? [optionGroup('ナット', key, NUT_NAMES, ['nut', 0.056, 0, 0.45], nuts, nuts.includes(parts[key]) ? parts[key] : 0)] : [];
+  return nuts.length ? [fitGroup(pre, 'ナット', 'Nut', NUT_NAMES, ['Neck', 'Head', 'Metal'], ['nut', 0.056, 0, 0.45], nuts)] : [];
 }
+/** ネックを胴に留める板。ネックをネジで留める形だけ */
+function plateGroups(pre) {
+  const { plates } = choicesNow();
+  return plates.length ? [fitGroup(pre, 'ジョイントプレート', 'Plate', NECK_PLATE_NAMES, ['Color', 'Neck', 'Metal', 'ScrewColor'], ['plate', 0.1, 0, Math.PI], plates, lookBehind)] : [];
+}
+const pinGroups = (pre) => [fitGroup(pre, 'ストラップピン', 'Pin', PIN_NAMES, ['Color', 'Metal', 'ScrewColor'], ['pin', 0.034, -0.007, 0])];
 /** 部品を留めるネジの色の欄。part = guitar_screws.js の SCREW_PARTS。今の楽器にそのネジが無ければ空。組み立ての工程だけで使う */
 function screwGroups(pre, part) {
   if (!choicesNow().screws?.includes(part)) return [];
@@ -1289,6 +1299,7 @@ function partSections(pre) {
     ...tipGroups(pre),
     ...bassBridgeGroups(pre),
     ...nutGroups(pre),
+    ...plateGroups(pre),
     ...pinGroups(pre),
     el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: '仕上げ・装備' }), el('div', { class: 'isim-toggles' }, ...toggles)),
   ];

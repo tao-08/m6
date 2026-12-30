@@ -187,7 +187,7 @@ function single({ b, t, xs, y, f, step, low, mm }) {
     return [[yi, TOP], [yi - 0.0045, 0.0215], [low + 0.0012, 0.0106]];
   });
 }
-// back = 弦を支える所から台の後ろの端まで（mm）。番号は face_parts.js の Bridge（1 は guitar_bridge.js の曲げた鉄板）
+// back = 弦を支える所から台の後ろの端まで（mm）。番号は face_parts.js の Fit の Bridge（1 は guitar_bridge.js の曲げた鉄板）
 const KINDS = [null, null, { draw: badass, back: 49 }, { draw: highMass, back: 38 }, { draw: block, back: 41 }, { draw: babicz, back: 44 }, { draw: single, back: 42 }];
 /** 選んだブリッジを描き、弦ごとの道を返す。at = detailedBridge と同じ。room = 弦を支える所から胴の端までの長さ */
 export function chosenBassBridge(b, pick, { bridge: y, front: f, metal, step, strings, room }) {
