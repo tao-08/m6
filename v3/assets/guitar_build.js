@@ -1191,6 +1191,9 @@ function stringed(p, bass, detail = 1) {
   const fan = real ? real.spread * unit / (strings - 1) - gap : 0; // 弦を支える位置までに広がる分
   const xs = Array.from({ length: strings }, (_, i) => (i - (strings - 1) / 2) * gap);
   // ヘッドは形ごとの角度でネックから後ろへ倒れる。レスポールと ES-335（リアル）はネックも胴に対して倒れる
+  const headK = own ? width / own.nut[2] : 0;
+  const five = own?.sides && { sides: own.sides, wrap: (own.tuner.kind === 'bassOpen' ? 6.2 : 4.6) * (own.tuner.size || 1) * headK, guide: own.guide || 'step', k: headK, metal, detail,
+    guides: p.real && detail > 1 ? (own.retainers || []).map(([x, y]) => [x * headK, top - y * headK]) : [] };
   if (!strung) { // 小さく映すときは、同じ太さの弦を同じ高さに張る
     for (let i = 0; i < strings; i++) for (const [from, to] of neckSlope ? [[paths?.[i][0][0] ?? end, pivot], [pivot, top]] : [[paths?.[i][0][0] ?? end, top]]) {
       const g = box(bass ? 0.0045 : 0.0028, to - from, 0.002, V(xs[i], (to + from) / 2, front + 0.024));
@@ -1201,9 +1204,9 @@ function stringed(p, bass, detail = 1) {
       b.add(g, '#f4efe2', { finish: 'metal' });
     }
     paths?.forEach((path, i) => strandTail(b, (i - (strings - 1) / 2) * spacing, path, front, at.wide));
-    headStrings(b, posts, { top, front, oneSide: own?.oneSide, ordered: Boolean(own?.sides), xs });
+    headStrings(b, posts, { top, front, oneSide: own?.oneSide, five, xs });
   } else { // ヘッド側の弦は、ネックと一緒に倒す
-    headStrings(b, posts, { top, front, oneSide: own?.oneSide, ordered: Boolean(own?.sides), xs, heights: strung.gauges.map((g) => FRET_TOP + NUT_GAP + g / 2), radii: strung.gauges.map((g) => g / 2) });
+    headStrings(b, posts, { top, front, oneSide: own?.oneSide, five, xs, heights: strung.gauges.map((g) => FRET_TOP + NUT_GAP + g / 2), radii: strung.gauges.map((g) => g / 2) });
   }
   const headAngle = (HEAD_ANGLES[pre][p[`${pre}Shape`]] || 0) * PI / 180;
   if (neckSlope || headAngle) {

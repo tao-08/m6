@@ -150,6 +150,49 @@ function solidBar(b, t, xs, { y, f, step, metal, brass, wide, top }) {
   });
 }
 /**
+ * スティングレイ5のブリッジ。寸法は真上の写真から起こした（絵の単位）。弦ごとに、つまみ・薄い鋼の板・黒いスポンジ・駒が並ぶ
+ * 駒は弦の溝を挟んで細い輪と太い筒。太い筒の中央から太いバネの付いたネジが後ろの出っ張りへ伸び、弦はその横の、縁の付いた穴へ落ちる
+ */
+function mutedBridge(b, t, xs, c, { f, metal, top }) {
+  const u = c.scale / 1000;
+  const smooth = (d, high, bevel) => t.add(smoothNormals(new THREE.ExtrudeGeometry(curveShape(d, c.scale), { depth: high - bevel, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 3, curveSegments: 12 }).translate(0, 0, f)));
+  /** 縦の軸のまわりに回した形。lines = 角で分けた [半径, 高さ] の線 */
+  const turned = (lines, x, y, hex, sides = 20) => { for (const line of lines) b.add(new THREE.LatheGeometry(line.map(([r, z]) => new THREE.Vector2(r, z)), sides).rotateX(PI / 2).translate(x, y, f), hex, { finish: 'metal' }); };
+  const base = 0.009; // 板の上の面
+  smooth(c.bridgeBase, base, 0.0008);
+  smooth(c.bridgeLip, 0.0178, 0.0018);
+  const steel = darker(metal, 0.12);
+  const wall = -238.5 * u;
+  for (const [px, py] of c.bridgePosts) { // 両端の太い柱。上の面に六角の穴
+    turned([[[5.6 * u, base], [5.6 * u, 0.0226]], [[5.6 * u, 0.0226], [4.9 * u, 0.0236]], [[4.9 * u, 0.0236], [0, 0.0236]]], px * u, -py * u, metal, 22);
+    b.add(new THREE.CircleGeometry(1.8 * u, 6).translate(px * u, -py * u, f + 0.0238), DARK);
+  }
+  return xs.map((x, i) => {
+    const y = -c.saddleRow[i] * u;
+    const pad = c.mutes[i];
+    // ミュート: 薄い鋼の板、高さを決める丸いつまみ、黒いスポンジ
+    t.block(14.4 * u, (pad - 177.5) * u, x + 4.3 * u, -(pad + 177.5) / 2 * u, f + base, f + 0.0104, steel);
+    turned([[[4.4 * u, 0.0104], [4.4 * u, 0.0122], [4.1 * u, 0.0127]], [[4.1 * u, 0.0127], [0, 0.0127]]], x + 3.8 * u, -(182.6 - i * 0.3) * u, metal, 18);
+    b.add(box(15.8 * u, 9.6 * u, 0.0105, V(x + 2.9 * u, -(pad + 4.8) * u, f + 0.0148)), '#1c1c1f', { finish: 'matte' });
+    // 駒
+    const z = f + 0.0186;
+    t.barX(0.0033, 4 * u, x - 0.2 * u, y, z, darker(metal, 0.2), 12);
+    t.barX(0.0039, 4.3 * u, x - 4.1 * u, y, z, metal, 16);
+    t.barX(0.0039, 9.2 * u, x + 6.2 * u, y, z, metal, 16);
+    for (const dx of [-4.1, 7.8]) t.dot(1.05 * u, x + dx * u, y - 0.0003, z + 0.00395, DARK); // 高さ調整のネジの穴
+    // 太いバネ。上半分だけを、巻きごとの山と谷で描く
+    const from = y - 0.0034;
+    const turns = Math.round((from - wall) / (2.1 * u));
+    const coil = Array.from({ length: turns * 2 + 1 }, (_, n) => new THREE.Vector2(n % 2 ? 0.0034 : 0.002, (from - wall) * n / turns / 2));
+    b.add(new THREE.LatheGeometry(coil, 7, -PI / 2, PI).translate(x + 6.4 * u, wall, 0).translate(0, 0, f + 0.0148), darker(metal, 0.1), { finish: 'metal' });
+    // 弦が裏へ抜ける穴。光る縁が付く
+    const hole = -c.stringHoles * u;
+    turned([[[3.3 * u, base], [3.1 * u, base + 0.0006], [2.4 * u, base + 0.0005]]], x, hole, metal, 18);
+    t.dot(2.4 * u, x, hole, f + base + 0.0003, '#0b0b0d');
+    return [[y, top], [y - 0.0042, 0.0212], [hole, 0.0092]];
+  });
+}
+/**
  * ブリッジを描く。at = { bridge: 弦を支える y, size: 台の大きさと位置, width: 駒の台の柱の間, step: 弦の間, strings, front, metal, screws, wide: 弦の幅 }
  * 弦ごとに、駒の頂点から弦を留める所までの道 [[y, z], …] を返す（z は胴の面から）
  */
@@ -242,6 +285,7 @@ export function detailedBridge(b, kind, c, p, at) {
       return [[yi, TOP], [yi - 0.0035, 0.0215], [hole, 0.0092]];
     });
   }
+  if (c?.mutes) return mutedBridge(b, t, xs, c, { f, step, metal, top: TOP });
   if (kind === 'bassThread' || kind === 'bassBlock') { // 弦は駒を越えて、バネの横を通り後ろへ下りる
     const heavy = kind === 'bassBlock';
     const square = heavy && p.baShape === 6;
@@ -269,13 +313,6 @@ export function detailedBridge(b, kind, c, p, at) {
       t.block(w - 0.004, 0.0045, 0, wall - 0.00225, f + 0.009, f + 0.0172);
       t.barX(0.0041, w - 0.004, 0, wall - 0.0044, f + 0.0131, metal, 16); // 丸く下りる後ろの面
     } else if (!own) t.block(w - 0.003, 0.0024, 0, low + 0.0012, f + 0.009, f + 0.0175);
-    if (c?.mutes) { // 弦を下から止める黒いスポンジと、その高さを決める丸いネジ
-      const [from, to, knob] = c.mutes.map((v) => -v * c.scale / 1000);
-      for (const x of xs) {
-        t.block(step * 0.9, from - to, x, (from + to) / 2, f + 0.009, f + 0.0195, '#1b1b1e');
-        t.stud(0.0056, x, knob, f + 0.009, f + 0.0112, metal, 20);
-      }
-    }
     const drop = c?.stringHoles ? -c.stringHoles * c.scale / 1000 : null; // 弦が落ちる穴
     const wide = heavy ? Math.min(step * 0.86, 0.0185) : Math.min(step * 0.8, 0.0165);
     return xs.map((x, i) => {
