@@ -230,6 +230,10 @@ function standardParts(kind, shape) {
 
 const isStandard = () => Object.entries(standardParts(instrument, parts[`${instrument}Shape`])).every(([key, value]) => parts[key] === value);
 
+/** 今のシェイプのノーマル仕様での値。選択肢に薄い背景を付ける目印に使う。シェイプ自身には標準がない */
+const standardOf = (key) => (key.endsWith('Shape') ? null : standardParts(instrument, parts[`${instrument}Shape`])[key]);
+const standardClass = (name, on) => (on ? `${name} is-standard` : name);
+
 /** 今のシェイプのノーマル仕様に戻す。貼ったステッカーは残す */
 function resetParts() {
   const standard = standardParts(instrument, parts[`${instrument}Shape`]);
@@ -827,11 +831,12 @@ function renderTabs() {
 /** of・to = 1つの番号に複数の項目をまとめた欄で、選んでいる番号と、選んだときに入れる値 */
 function swatchGroup(title, key, list, names, order = null, of = (v) => v, to = (i) => i) {
   const ids = order || list.map((_, i) => i);
+  const standard = of(standardOf(key));
   return el('section', { class: 'isim-group' },
     el('h2', { class: 'isim-group__title', text: title }),
     el('div', { class: 'isim-swatches' }, ...ids.map((i) => el('button', {
       type: 'button',
-      class: 'isim-swatch',
+      class: standardClass('isim-swatch', i === standard),
       'aria-label': `${title}: ${names[i] || i}`,
       title: names[i] || String(i),
       'aria-pressed': String(of(parts[key]) === i),
@@ -858,11 +863,11 @@ function partToggle(key, label, after = () => {}) {
   const input = el('input', { type: 'checkbox' });
   input.checked = Boolean(parts[key]);
   input.addEventListener('change', () => { setParts({ [key]: input.checked ? 1 : 0 }); after(); });
-  return el('label', { class: 'isim-toggle' }, input, el('span', { text: label }));
+  return el('label', { class: standardClass('isim-toggle', parts[key] === standardOf(key)) }, input, el('span', { text: label }));
 }
 
 /** 見本の絵と名前で選ぶ。imgOf(番号) = 見本の <img> */
-function thumbGroup(title, key, names, imgOf, order = null, current = parts[key], pick = (i) => setParts({ [key]: i })) {
+function thumbGroup(title, key, names, imgOf, order = null, current = parts[key], pick = (i) => setParts({ [key]: i }), standard = standardOf(key)) {
   const [min, max] = FaceParts.FIELDS[key];
   const buttons = [];
   for (const i of order || Array.from({ length: max - min + 1 }, (_, n) => min + n)) {
@@ -871,7 +876,7 @@ function thumbGroup(title, key, names, imgOf, order = null, current = parts[key]
     const name = names[i] || `#${i + 1}`;
     buttons.push(el('button', {
       type: 'button',
-      class: 'isim-thumb',
+      class: standardClass('isim-thumb', i === standard),
       'aria-label': `${title}: ${name}`,
       'aria-pressed': String(current === i),
       on: { click: () => pick(current === i ? parts[key] : i) }, // まとめた形は、選んでいるモデルのまま
@@ -1059,7 +1064,7 @@ const shapeSections = (pre) => [shapeSection(`${pre}Shape`)];
 
 function bodySections(pre, colorList) {
   const { color: bindColor, type: bindType } = FaceParts.bindOf(parts[`${pre}Bind`]);
-  const binding = swatchGroup('バインディング', `${pre}Bind`, BIND_SWATCHES, BIND_NAMES, null, () => bindColor, (i) => (i ? bindType * 10 + i : 0));
+  const binding = swatchGroup('バインディング', `${pre}Bind`, BIND_SWATCHES, BIND_NAMES, null, (v) => FaceParts.bindOf(v).color, (i) => (i ? bindType * 10 + i : 0));
   const grain = thumbGroup('木目', `${pre}Grain`, GRAIN_NAMES, (i) => grainThumb(`${pre}Grain`, i), GRAIN_ORDER);
   grain.classList.add('isim-grains');
   for (const [group, name] of [[grain, `${pre}Grain`], [binding, `${pre}Bind`]]) { // 付ける場所
@@ -1084,7 +1089,7 @@ function bindTypeGroup(pre, color) {
   const key = `${pre}Bind`;
   const values = BIND_TYPE_NAMES.map((_, i) => i * 10 + color);
   const names = Object.fromEntries(values.map((v, i) => [v, BIND_TYPE_NAMES[i]]));
-  return optionGroup('バインディングの種類', key, names, ['edge', 0.03], values);
+  return optionGroup('バインディングの種類', key, names, ['edge', 0.03], values, parts[key], undefined, FaceParts.bindOf(standardOf(key)).type * 10 + color);
 }
 
 function depthGroup(pre) {
@@ -1177,7 +1182,7 @@ let lastGuard = 0; // ジャズマスター・ジャガーで最後に付けて�
 /** ジャズマスター・ジャガーのピックガードの欄。型はモデルとバリエーションで選ぶので、付け外しだけを選ぶ */
 function modelGuardGroup([full]) {
   lastGuard = parts.gtGuard || lastGuard || full;
-  return optionGroup('ピックガード', 'gtGuard', { 0: 'なし', [lastGuard]: 'あり' }, ['body', 0.48], [0, lastGuard], parts.gtGuard, (i) => (i ? pickGuardModel(i) : setParts({ gtGuard: i })));
+  return optionGroup('ピックガード', 'gtGuard', { 0: 'なし', [lastGuard]: 'あり' }, ['body', 0.48], [0, lastGuard], parts.gtGuard, (i) => (i ? pickGuardModel(i) : setParts({ gtGuard: i })), standardOf('gtGuard') ? lastGuard : 0);
 }
 
 function partSections(pre) {
