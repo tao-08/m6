@@ -116,10 +116,10 @@ export function carves(poly, c, foot) { // foot = 折れ目が胴の端に着く
 }
 /**
  * カッタウェイの内側を、縁へ向かって斜めに落とした面（ディンキー）。ネックの付け根から角の先まで、真ん中ほど幅が広い三日月の形
- * scoop = [左右（-1 = 低い弦の側）, 角の先の y]。3つ目が 'inner' なら細く、'outer' なら、角の先から胴の外側を通って下の中央まで（SG）。width と depth は一番広い所。返り値 = { drop 下がる深さ, crease 折れ目からの距離 }
+ * scoop = [左右（-1 = 低い弦の側）, 角の先の y]。3つ目が 'inner' なら細く、'outer' なら、角の先から胴の外側を通って下の中央まで（SG）。4つ目 = 幅の割合。width と depth は一番広い所。返り値 = { drop 下がる深さ, crease 折れ目からの距離 }
  */
 export function scoops(poly, list, k, { width, depth, root = 0.02 }) {
-  const edges = list.map(([side, tip, where]) => {
+  const edges = list.map(([side, tip, where, size = where === 'inner' ? 0.6 : 1]) => {
     // 輪郭は左の付け根から始まり、胴を回って右の付け根で終わる
     const at = poly.reduce((best, [x, y], i) => (x * side > 0 && (best < 0 || Math.abs(y + tip * k) < Math.abs(poly[best][1] + tip * k)) ? i : best), -1);
     const line = (side < 0 ? poly.slice(0, at + 1) : poly.slice(at).reverse()).filter(([x]) => x * side > root); // 付け根から角の先へ。ネックの脇に面が細く残らないよう、root より外から始める
@@ -130,7 +130,7 @@ export function scoops(poly, list, k, { width, depth, root = 0.02 }) {
     }
     const reach = [0];
     for (let i = 1; i < line.length; i++) reach.push(reach[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
-    return { line, reach, full: where === 'outer' ? 0.4 : 0.7, size: where === 'inner' ? 0.6 : 1 };
+    return { line, reach, full: where === 'outer' ? 0.4 : 0.7, size };
   });
   let lastX;
   let lastY;

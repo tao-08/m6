@@ -306,7 +306,7 @@ export const GUITARS = [
       knobLook: { top: 'metal', size: 0.66 },
       boardEnd: 0.0215, // 前のピックアップが指板に隠れないよう、指板を短く止める
       toggle: { at: [146, 96.5], plate: 21.5, plateColor: '#18191b', color: '#ece2c0', nut: 'round' },
-      scoops: [[-1, -250, 'outer'], [-1, -250, 'inner']], // 左側だけの斜めの削り。角の先から外側を通って下の中央までと、カッタウェイの内側
+      scoops: [[-1, -250, 'outer'], [-1, -250, 'inner'], [1, -229, 'outer', 0.6], [1, -229, 'inner']], // 左右の外側と、カッタウェイの内側の斜めの削り。外側は、角の先から下の中央まで。写真では右のほうが狭い
       scoopSize: { width: 0.02, depth: 0.0105 },
       jack: [97.5, 248, 10, 10, 0],
       jackNut: true,
