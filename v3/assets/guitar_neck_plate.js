@@ -6,8 +6,9 @@ import { METALS } from './guitar_paint.js';
 import { fastener } from './guitar_screws.js';
 
 const DEEP = 0.0021; // 板の厚み（2mm）
-const GROOVE = [0.9, 0.5]; // 刻印の溝の [幅, 深さ]（mm）
-// サイトのロゴの A（logo-a.svg）。輪郭の線だけを彫る。lines = [外側, 中の三角] の [x, y, 角の丸み]。鋭い角ほど長く丸めないと、溝の内側が交わる
+const GROOVE = [0.65, 0.4]; // 刻印の溝の [幅, 深さ]（mm）
+const TWIN = 1.5; // 2重線の間隔（mm）
+// サイトのロゴの A（logo-a.svg）。輪郭の線だけを2重に彫る。lines = [外側, 中の三角] の [x, y, 角の丸み]。鋭い角ほど長く丸めないと、溝の内側が交わる
 const LOGO = { size: [229, 218], high: 29,
   lines: [[[0, 217, 9], [129, 1, 8], [229, 1, 8], [204, 218, 8], [136, 218, 8], [139, 182, 8], [89, 182, 8], [68, 218, 8]], [[123, 126, 7], [145, 125, 5], [148, 84, 13]]] };
 /** 角を丸めた多角形。points = [x, y, 角の丸み]、または曲がる辺の [x, y, 0, 曲げる点の x, y] */
@@ -26,13 +27,13 @@ function rounded(points) {
   return shape.closePath();
 }
 /** 閉じた線を、外（正）か内（負）へずらす */
-function beside(points, by) {
+function beside(points, by, sharp = 0.5) { // sharp = 角で伸ばす長さの上限の逆数
   const turn = THREE.ShapeUtils.area(points) > 0 ? 1 : -1;
   return points.map((v, i) => {
     const [p, q] = [points.at(i - 1), points[(i + 1) % points.length]];
     const [a, c] = [v.clone().sub(p).normalize(), q.clone().sub(v).normalize()];
     const way = a.clone().add(c).normalize();
-    const far = by * turn / Math.max(0.5, way.dot(a)); // 角でも溝の幅を保つ
+    const far = by * turn / Math.max(sharp, way.dot(a)); // 角でも溝の幅を保つ
     return new THREE.Vector2(v.x + way.y * far, v.y - way.x * far);
   });
 }
@@ -76,8 +77,13 @@ export function chosenPlate(b, pick, { end, half, back, metal, bass, lefty }) {
       const [wide, deep] = GROOVE.map((v) => v * u);
       const base = DEEP - deep - 0.0001;
       put(layer(plate.clone(), 0, base), metal);
-      LOGO.lines.forEach((points, n) => {
-        const middle = rounded(points.map(([lx, ly, round]) => [(lx - LOGO.size[0] / 2) * k * side, (LOGO.size[1] / 2 - ly) * k, round * k])).getPoints(5).filter((v, i, all) => v.distanceTo(all.at(i - 1)) > 1e-6);
+      // 外側の線、その内側、三角の外側、三角の線の順に、外から内へ重なる
+      const twins = LOGO.lines.map((points, n) => {
+        const own = points.map(([lx, ly]) => new THREE.Vector2((lx - LOGO.size[0] / 2) * k * side, (LOGO.size[1] / 2 - ly) * k));
+        const pair = [own, beside(own, (n ? 1 : -1) * TWIN * u, 0.12)];
+        return (n ? pair.reverse() : pair).map((line) => rounded(line.map((v, i) => [v.x, v.y, points[i][2] * k])).getPoints(5).filter((v, i, all) => v.distanceTo(all.at(i - 1)) > 1e-6));
+      });
+      twins.flat().forEach((middle, n) => {
         const [out, into] = [1, -1].map((way) => beside(middle, way * wide / 2));
         (n ? island : plate).holes.push(new THREE.Path(out));
         if (n) put(layer(island, base, DEEP), metal);
