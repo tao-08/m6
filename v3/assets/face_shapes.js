@@ -41,6 +41,9 @@ export function builder(bones = null, deep = 0, finishOf = null) {
     const base = position.length / 3;
     const bone = bones ? bones.indexOf(o.bone) : 0;
     const at = V();
+    const same = !o.vertex && !o.tint && !o.paint; // 全部の頂点が同じ色なら、色の変換は1回
+    if (same) c.set(hex);
+    const warm = SHADE_TINT.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
     for (let i = 0; i < p.count; i++) {
       const k = o.scale || 1;
       position.push(p.getX(i) * k, p.getY(i) * k + (o.up || 0), p.getZ(i) * k);
@@ -49,9 +52,8 @@ export function builder(bones = null, deep = 0, finishOf = null) {
         const f = i - (i % 3);
         at.set((p.getX(f) + p.getX(f + 1) + p.getX(f + 2)) / 3, (p.getY(f) + p.getY(f + 1) + p.getY(f + 2)) / 3, (p.getZ(f) + p.getZ(f + 1) + p.getZ(f + 2)) / 3);
       }
-      c.set(o.vertex ? o.vertex(i) : o.tint ? o.tint(at.fromBufferAttribute(p, i)) : o.paint ? o.paint(at) : hex);
+      if (!same) c.set(o.vertex ? o.vertex(i) : o.tint ? o.tint(at.fromBufferAttribute(p, i)) : o.paint(at));
       const t = o.shade && deep ? Math.min(1, o.shade(p.getX(i), p.getY(i), p.getZ(i)) * deep) : 0;
-      const warm = SHADE_TINT.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
       color.push(c.r * lerp(1, warm[0], t), c.g * lerp(1, warm[1], t), c.b * lerp(1, warm[2], t));
       skin.push(bone);
     }

@@ -212,6 +212,8 @@ function resetParts() {
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 const thumbJobs = [];
 let thumbTimer = 0;
+let thumbHold = 0; // この時刻までは描かない。続けて選んでいる間に、見本が次のクリックを待たせないように
+const THUMB_WAIT = 250;
 
 /** 見本の <img>。描いてあればすぐ出し、まだなら draw() で描く順番待ちにする */
 function thumbImg(id, draw) {
@@ -237,6 +239,10 @@ const thumbSeen = new IntersectionObserver((entries) => {
 
 function drawThumbs() {
   const start = performance.now();
+  if (start < thumbHold) {
+    thumbTimer = setTimeout(drawThumbs, thumbHold - start);
+    return;
+  }
   let drew = false;
   while (thumbJobs.length && performance.now() - start < 30) {
     const { id, draw, img } = thumbJobs.shift();
@@ -388,6 +394,7 @@ function setParts(changes, user = true) {
   }
   if (user) for (const k of Object.keys(changes)) touched.add(k);
   parts = FaceParts.normalize(next);
+  thumbHold = performance.now() + THUMB_WAIT;
   rebuildMesh();
   renderPanel();
 }
