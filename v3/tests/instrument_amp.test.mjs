@@ -62,6 +62,25 @@ assert.ok(thd('fender', { gain: 1, master: 1 }, 0.5) > 0.2, 'Twin を上げて�
 assert.ok(thd('jc', {}, 0.15) < 0.02, 'JC が歪む');
 console.log('  ok   アンプ: ゲインで歪みが増え、アンプごとに歪み方が違う');
 
+/* JCM2000: 4つのモードで歪みの量が違い、どれも無音で静かで、最大でも発振しない。CLASSIC の側では、V1 のもう片側の電流が動かない */
+{
+  const bend = (mode) => thd('dsl', { mode }, 0.05), [clean, crunch, one, two] = ['clean', 'crunch', 'lead1', 'lead2'].map(bend);
+  assert.ok(clean < 0.05 && clean < crunch && crunch < one && one > 0.2 && two > 0.2, `JCM2000 の歪み ${clean} ${crunch} ${one} ${two}`);
+  const low = (mode) => level(play('dsl', { mode, gain: 0.2 }, 0.002), 220);
+  assert.ok(low('lead2') > 1.5 * low('lead1'), 'リード2 がリード1 より大きく増幅しない');
+  for (const mode of Object.keys(AMPS.dsl.modes)) {
+    assert.ok(peak(play('dsl', { mode }, 0), RATE * 0.1) < 1e-3, `${mode}: 無音なのに音が出る`);
+    const w = play('dsl', { mode, gain: 1, master: 1, bass: 1, mid: 1, treble: 1 }, 0.6, { seconds: 1.5, stop: 0.2 });
+    assert.ok(w.every(Number.isFinite) && peak(w) < 25 && peak(w, RATE * 1.2) < 0.02 * peak(w), `${mode}: 音を止めても鳴り続ける`);
+    const amp = createAmp('dsl', { mode }, RATE * 2), [, ...rest] = amp.probe(0);
+    assert.equal(rest.length, 11, `${mode}: 絵に渡す値の数`);
+    near(rest[8] / 2, 45e-3, 0.05, `${mode}: 出力管1本の電流（Marshall の指示は 45mA）`);
+    for (let i = 0; i < RATE / 10; i++) amp.run(0.3 * Math.sin(2 * Math.PI * 220 * i / RATE / 2));
+    assert.equal(Math.abs(amp.probe(0)[2] - rest[1]) < 1e-9, !mode.startsWith('lead'), `${mode}: V1 のもう片側`);
+  }
+  console.log('  ok   アンプ: JCM2000 の4つのモードで歪み方が違い、発振しない');
+}
+
 /* 和音は混ぜてから歪むので、元に無い高さの音ができる */
 const chord = new Float32Array(RATE / 2), mixed = new Float32Array(RATE / 2);
 for (let i = 0; i < chord.length; i++) chord[i] = 0.15 * (Math.sin(2 * Math.PI * 300 * i / RATE) + Math.sin(2 * Math.PI * 400 * i / RATE));
@@ -132,7 +151,7 @@ console.log('  ok   アンプ: 低い音が出すぎない');
 }
 
 /* アンプの中の絵に渡す波形: 真空管の数だけ電流が並び、出力管の2つの側は交代で流れる。見ていても音は変わらない */
-for (const [kind, tubes] of [['fender', 4], ['marshall', 6], ['vox', 5], ['svt', 11], ['bassman', 5], ['jc', 4]]) {
+for (const [kind, tubes] of [['fender', 4], ['marshall', 6], ['vox', 5], ['svt', 11], ['bassman', 5], ['jc', 4], ['dsl', 8]]) {
   const shots = [], n = RATE / 4, input = Float32Array.from({ length: n }, (_, i) => 0.4 * Math.sin(2 * Math.PI * 110 * i / RATE));
   const [seen, plain] = [new Float32Array(n), new Float32Array(n)], p = createProcessor(kind, {}, RATE);
   let calm = null;
