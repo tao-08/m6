@@ -545,7 +545,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   // 手で作った建物の範囲 [s0, s1, x0, x1]。地図の建物はここを避ける
   let taken = [];
   /** 建物。(s, x) は線路側の手前の角、side は線路から見た向き */
-  const building = (s, x, len, deep, h, look, color, { y = GROUND, roof = true, shade = 1 } = {}) => {
+  const building = (s, x, len, deep, h, look, color, { y = GROUND, roof = true, shade = 1, detail = true } = {}) => {
     const side = Math.sign(x);
     const [a, b] = side < 0 ? [x - deep, x] : [x, x + deep];
     taken.push([s - 1, s + len + 1, a - 1, b + 1]);
@@ -556,7 +556,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
     if (!roof) { flat = prev; return; }
     box('flat', s - 0.15, s + len + 0.15, a - 0.15, b + 0.15, y + h, y + h + 0.7, mul(rgb(color), 0.88), { step: 400, skip: 'u' });
     const m = (a + b) / 2;
-    if (Math.min(Math.abs(a), Math.abs(b)) < trainCity.NEAR) { // 近い建物は、1 階・屋上・ベランダを足す
+    if (detail && Math.min(Math.abs(a), Math.abs(b)) < trainCity.NEAR) { // 近い建物は、1 階・屋上・ベランダを足す
       const face = side < 0 ? { a: [b, s], b: [b, s + len], len, nx: 1, ns: 0, side: true } : { a: [a, s + len], b: [a, s], len, nx: -1, ns: 0, side: true };
       const back = { a: [a, s], b: [b, s], len: deep, nx: 0, ns: -1, side: false };
       trainCity.detail(kit, { put: ([px, ps], v) => at(ps, px, y + v), faces: [face, back], at: s, h, look: { office: 0, balcony: 1, glass: 2 }[look] ?? 3, color: mul(rgb(color), shade), n: Math.round(s * 3 + x), cx: m, cs: s + len / 2, w: deep, l: len, base: 0 });
@@ -1237,14 +1237,15 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
   for (let k = 0; k < 12; k++) box('flat', 1030 + (k % 6) * 8, 1033 + (k % 6) * 8, 19.9, 20.05, 13 + Math.floor(k / 6) * 5, 14.6 + Math.floor(k / 6) * 5, '#59646e', { skip: 'urB' });
   // 千駄ヶ谷の手前の左。白い集合住宅と、煉瓦色の建物
   building(1376, -9.5, 20, 12, 10.5, 'balcony', '#fbfaf6');
-  building(1402, -10.5, 28, 14, 11.5, 'panel', '#c8643a');
+  building(1402, -10.5, 28, 14, 11.5, 'panel', '#a47563', { detail: false });
   for (let f = 0; f < 3; f++) {
     const y = 1 + f * 3.5;
     for (let k = 0; k < 3; k++) {
       box('flat', 1401.9, 1402, -13.6 - k * 3.8, -11.6 - k * 3.8, y + 0.4, y + 2.6, '#4d5b66', { skip: 'lrtuB' });
-      box('flat', 1405 + k * 8.4, 1410.4 + k * 8.4, -10.5, -9.2, y - 0.1, y + 0.1, '#8f4527');
+      box('flat', 1405 + k * 8.4, 1410.4 + k * 8.4, -10.5, -9.8, y - 0.1, y + 0.1, '#7f5f52');
+      box('flat', 1405 + k * 8.4, 1410.4 + k * 8.4, -9.9, -9.8, y + 0.1, y + 1.05, '#b9a79c'); // ベランダの手すり壁
       box('flat', 1405.6 + k * 8.4, 1409.8 + k * 8.4, -10.45, -10.35, y + 0.1, y + 2.5, '#4d5b66', { skip: 'ltuB' });
-      for (const h of [0.5, 0.9, 1.3]) box('fine', 1405 + k * 8.4, 1410.4 + k * 8.4, -9.25, -9.2, y + h, y + h + 0.06, '#74808a', { skip: 'uB' });
+      for (const x of [1405, 1410.25]) box('flat', x + k * 8.4, x + 0.15 + k * 8.4, -10.5, -9.8, y + 0.1, y + 1.05, '#b9a79c'); // 両端の仕切り
     }
   }
   // 千駄ヶ谷の先の左。色とりどりのベランダの白い集合住宅
@@ -1522,7 +1523,7 @@ const trainView3d = async (canvas, LEGS, moduleUrl, opt) => {
     }
   };
 
-  const kit = { GROUND, FLOOR, START, at, center, rise, box, ribbon, tube, quad, card, disc, glow, wire, plant, weeds, tree, signal, rgb, mul, rand, val, level, deck, gate, lamp, bucket, guard, barrier, tip, outside, LINE: LEGS[1], LITE, EAST, terrain, rx4, TUNNELS };
+  const kit = { GROUND, FLOOR, START, at, center, rise, box, ribbon, tube, quad, card, disc, glow, wire, plant, weeds, tree, signal, rgb, mul, rand, val, level, deck, gate, lamp, bucket, guard, barrier, tip, outside, LINE: LEGS[1], THREE, LITE, EAST, terrain, rx4, TUNNELS };
   let leg = LINE;
   let first = START;
   /** n 番目の区間の景色を作る */

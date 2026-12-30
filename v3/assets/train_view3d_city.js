@@ -56,7 +56,7 @@ const trainCity = (() => {
     const r = rand(n * 1.7);
     const ground = rgb(['#4c565e', '#6b5d50', '#7d8489', '#5a6b66', '#c9c3b6'][Math.floor(r * 5)]);
     const trim = mul(color, 0.86);
-    faces.forEach((f) => {
+    faces.filter((f) => f.len > 2.5).forEach((f) => {
       face('flat', along(f, 0, 0.06), along(f, 1, 0.06), base, 3.4, shade(ground, f.nx, f.ns)); // 1 階
       face('flat', along(f, 0, 0.3), along(f, 1, 0.3), 3.4, 3.75, shade(trim, f.nx, f.ns)); // 1 階の上のひさし
       face('flat', along(f, 0, 0.05), along(f, 1, 0.05), h, h + 0.9, shade(trim, f.nx, f.ns)); // 屋上の手すり壁
@@ -65,7 +65,7 @@ const trainCity = (() => {
     // 塔屋と室外機
     if (h > 8) block('flat', cx + (rand(n + 0.3) - 0.5) * w * 0.4, cs + (rand(n + 0.5) - 0.5) * l * 0.4, Math.min(4, w * 0.4), Math.min(4, l * 0.4), h, h + 2.6 + r, rgb('#c3c6c5'));
     for (let i = 0; i < 2; i++) block('fine', cx + (rand(n + i * 3.1) - 0.5) * w * 0.7, cs + (rand(n + i * 5.7) - 0.5) * l * 0.7, 1.6, 1.1, h, h + 0.9, rgb('#dadcda'));
-    const front = faces.find((f) => f.side) || faces[0];
+    const front = [...faces].sort((a, b) => (b.side - a.side) || (b.len - a.len))[0]; // 線路に向いた、いちばん長い面
     if (!front) return;
     if (look !== 1 && look !== 4 && look !== 6 && h < 60) { // 階ごとの床の出っ張り。壁に奥行きを出す
       for (let y = 6.9; y < h - 1; y += look === 2 ? 6.4 : 3.3) {
@@ -93,9 +93,30 @@ const trainCity = (() => {
     }
   };
 
+  /** 外濠の向こう岸。外堀通り沿いの中層のビルを切れ目なく並べる（地図の建物は低い所が抜けるので手で足す） */
+  const moat = (k, from, to, taken) => {
+    const { EAST, box, level, terrain, rgb, rand } = k;
+    for (let s = 4440, i = 0; s < 5580; i++) {
+      const len = 16 + rand(i + 7.1) * 16;
+      const q = s + len / 2;
+      if (s >= from && s < to && EAST.water(q)) {
+        const x1 = EAST.far(q) - 24 - rand(i + 2.3) * 5;
+        const x0 = x1 - 14;
+        const h = 20 + rand(i + 4.7) * 20;
+        const look = ['office', 'balcony', 'office', 'glass'][i % 4];
+        const color = look === 'glass' ? '#9fbdd6' : EAST.TONES[[0, 1, 2, 3, 4, 7][Math.floor(rand(i + 9.9) * 6)]];
+        level(terrain(q, (x0 + x1) / 2), () => box(look, s, s + len - 2, x0, x1, -6, h, color, { u: 12, v: 13, step: 400, skip: 'ulB', topColor: '#a7a9a7' }));
+        taken.push([s, s + len, x0, x1]);
+      }
+      s += len;
+    }
+  };
+  /** 地図に形がない大きな緑（新宿御苑、信濃町の先の線路ぎわ）の高い木。[s0, s1, x, 高さ] */
+  const WOODS = [[1560, 1840, -26, 15], [1560, 1840, -40, 17], [3440, 3700, -34, 15]];
+
   const build = (k, from, to, taken) => {
     if (!houses) parse();
-    const { LITE, at, quad, plant, level, terrain, rise, rgb, mul, rand, EAST } = k;
+    const { THREE, LITE, at, quad, plant, level, terrain, rise, rgb, mul, rand, EAST } = k;
     const tones = EAST.TONES.map(rgb);
     // 地図の建物で手書きの形（東側）がある所には、重ねて建てない
     const drawn = EAST.HOUSES.split(';').map((row) => {
@@ -105,11 +126,14 @@ const trainCity = (() => {
       return [s + Math.min(...zs), s + Math.max(...zs), Math.min(...xs), Math.max(...xs)];
     });
 
-    houses.forEach(([s, x, w, l, deg, h, look, tone], n) => {
+    moat(k, from, to, taken);
+    houses.forEach(([s, x, w, l, deg, h, look, tone, ...shape], n) => {
       if (s < from || s >= to) return;
       const [cos, sin] = [Math.cos(deg * Math.PI / 180), Math.sin(deg * Math.PI / 180)];
       // 底の 4 隅 [x, s]。上から見て左回り
-      const P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [x + (i * w * cos + j * l * sin) / 2, s + (-i * w * sin + j * l * cos) / 2]);
+      const P = shape.length
+        ? Array.from({ length: shape.length / 2 }, (_, i) => [x + shape[i * 2] / 2, s + shape[i * 2 + 1] / 2])
+        : [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [x + (i * w * cos + j * l * sin) / 2, s + (-i * w * sin + j * l * cos) / 2]);
       const xs = P.map((p) => p[0]);
       const ss = P.map((p) => p[1]);
       const [x0, x1, s0, s1] = [Math.min(...xs), Math.max(...xs), Math.min(...ss), Math.max(...ss)];
@@ -127,8 +151,8 @@ const trainCity = (() => {
         const face = (lay, a, b, y0, y1, c, uv) => quad(lay, s, [put(a, y0), put(b, y0), put(b, y1), put(a, y1)], uv || null, c);
         const shade = (c, nx, ns) => (LITE ? mul(c, 0.87 + nx * 0.09 - ns * 0.05) : c);
         const seen = [];
-        for (let i = 0; i < 4; i++) {
-          const [a, b] = [P[i], P[(i + 1) % 4]];
+        for (let i = 0; i < P.length; i++) {
+          const [a, b] = [P[i], P[(i + 1) % P.length]];
           const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
           const [nx, ns] = [(b[1] - a[1]) / len, -(b[0] - a[0]) / len];
           // 運転席から見えるのは、手前（来る電車の側）と線路の側の面だけ
@@ -137,11 +161,19 @@ const trainCity = (() => {
           seen.push({ a, b, len, nx, ns, side });
           face(layer, a, b, -5, h, shade(color, nx, ns), [0, -5 / v, len / u, -5 / v, len / u, h / v, 0, h / v]);
         }
-        quad('flat', s, P.map((p) => put(p, h)), null, rgb(['#9a9d9b', '#8b8f8d', '#a9a8a0'][n % 3]));
+        // 屋根は三角に分ける（L 字の建物もある）
+        const roof = rgb(['#9a9d9b', '#8b8f8d', '#a9a8a0'][n % 3]);
+        THREE.ShapeUtils.triangulateShape(P.map((p) => new THREE.Vector2(...p)), []).forEach(([a, b, c]) => quad('flat', s, [a, b, c, c].map((i) => put(P[i], h)), null, roof));
         if (!near) return;
 
         detail(k, { put, faces: seen, at: s, h, look, color, n, cx: x, cs: s, w, l, base: -1 });
       });
+    });
+
+    WOODS.forEach(([a, b, x, h], n) => {
+      for (let s = a; s < b; s += 8) {
+        if (s >= from && s < to) plant(s + rand(s + n) * 4, x - rand(s + n + 0.5) * 8, -1, h * 0.9, h * (0.75 + rand(s + n + 0.2) * 0.5), 3, 0.76 + rand(s + n + 0.4) * 0.22);
+      }
     });
 
     // 公園・林の木。東の濠と川の上には生やさない

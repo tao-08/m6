@@ -60,6 +60,19 @@ def obb(pts):
             mu,mv=(max(us)+min(us))/2,(max(vs)+min(vs))/2
             best=(ar,ang,max(us)-min(us),max(vs)-min(vs),(mu*c-mv*s,mu*s+mv*c))
     return best
+def simplify(p,tol):
+    """閉じた多角形から、なくても形が tol m 以上変わらない点を抜く"""
+    p=list(p)
+    while len(p)>4:
+        best=None
+        for i,q in enumerate(p):
+            a,b=p[i-1],p[(i+1)%len(p)]
+            dx,dy=b[0]-a[0],b[1]-a[1]; l=math.hypot(dx,dy) or 1e-9
+            d=abs((q[0]-a[0])*dy-(q[1]-a[1])*dx)/l
+            if best is None or d<best[0]: best=(d,i)
+        if best[0]>tol: break
+        p.pop(best[1])
+    return p
 def area(p): return abs(sum(a[0]*b[1]-b[0]*a[1] for a,b in zip(p,p[1:]+p[:1])))/2
 d=json.loads(open("b.json",encoding="utf-8",errors="replace").read())
 random.seed(1)
@@ -108,7 +121,12 @@ for e in d["elements"]:
         tone=[0,1,2,3,4,6,7][int(random.random()*7)]
         if look==2: tone=[5,10,11,14][int(random.random()*4)]
         if look==4: tone=[9,15,13][int(random.random()*3)]
-        B.append((round(s),round(x),round(across),round(along),round(math.degrees(rel)),round(H),look,tone))
+        row=[round(s),round(x),round(across),round(along),round(math.degrees(rel)),round(H),look,tone]
+        if abs(x)-across/2<105:  # 近い建物は地図の形のまま。[横, 進む向き] を中心から 0.5m 単位で
+            poly=[(((q[0]-c[0])*h[1]-(q[1]-c[1])*h[0]),((q[0]-c[0])*h[0]+(q[1]-c[1])*h[1])) for q in simplify(p,1.0)]
+            if sum(a[0]*b[1]-b[0]*a[1] for a,b in zip(poly,poly[1:]+poly[:1]))<0: poly.reverse()
+            for u,v in poly: row+=[round(u*2),round(v*2)]
+        B.append(tuple(row))
     else:
         kind=t.get("leisure") or t.get("natural") or t.get("landuse")
         if kind not in ("park","garden","wood","forest","grass","cemetery"): continue
@@ -130,5 +148,5 @@ for e in d["elements"]:
 B.sort(); trees=sorted(set(trees))
 import os
 out=os.path.join(os.path.dirname(os.path.abspath(__file__)),"../../v3/assets/train_view3d_city_data.js")
-open(out,"w").write("/* 線路から 270m までの建物と木。gen_city.py で作る。© OpenStreetMap contributors (ODbL)\n * 建物: s x 幅(線路と直角) 奥行き(線路の向き) 向き(度) 高さ 見た目 色 */\nconst trainCityData = {\n  B: '%s',\n  T: '%s',\n};\n"%(";".join(" ".join(map(str,b)) for b in B),";".join("%d %d"%t for t in trees)))
+open(out,"w").write("/* 線路から 270m までの建物と木。gen_city.py で作る。© OpenStreetMap contributors (ODbL)\n * 建物: s x 幅(線路と直角) 奥行き(線路の向き) 向き(度) 高さ 見た目 色 [近い建物は形の点 x s …（中心から 0.5m 単位、上から左回り）] */\nconst trainCityData = {\n  B: '%s',\n  T: '%s',\n};\n"%(";".join(" ".join(map(str,b)) for b in B),";".join("%d %d"%t for t in trees)))
 print(len(B),len(trees))
