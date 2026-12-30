@@ -46,12 +46,15 @@
 .isim-progress__count { flex: none; line-height: 1; }
 .isim-step-nav { display: flex; justify-content: space-between; gap: 8px; }
 .isim-step-nav[hidden] { display: none; }
-.isim-step-nav .btn { min-height: 44px; }
+.isim-step-nav .btn { flex: none; min-height: 44px; }
+.isim-step-nav .btn:has(.isim-step-nav__name) { flex: 0 1 auto; min-width: 0; }
+.isim-step-nav__name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* 選ぶカード。上半分に楽器、下半分に1項目だけを出し、画面の高さに収める */
 .isim[data-workshop] { height: calc(100dvh - var(--isim-top, 210px) - 12px); min-height: 520px; grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr); gap: 10px; align-items: stretch; }
 .isim[data-workshop] .isim-slot { display: block; min-height: 0; }
 .isim[data-workshop] .isim-stage:not(.is-full) { position: relative; top: auto; height: 100%; min-height: 0; max-height: none; }
-.isim[data-workshop] .isim-controls { grid-template-rows: auto minmax(0, 1fr) auto; align-content: stretch; gap: 8px; min-height: 0; }
+.isim[data-workshop] .isim-stage:not(.is-full) .isim-stage__tools, .isim[data-workshop] .isim-stage__tools .icon-btn:not([data-act="png"]) { display: none; } /* 保存は全画面のときだけ */
+.isim[data-workshop] .isim-controls { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); align-content: stretch; gap: 8px; min-height: 0; }
 .isim[data-workshop] .isim-controls > :is(.isim-tabs, .isim-sections, .isim-favs, .isim-editing) { display: none; }
 .isim[data-workshop] .isim-panel { grid-row: 2; align-content: start; overflow: hidden auto; overscroll-behavior: contain; }
 .isim[data-workshop] .isim-step-nav { grid-row: 3; align-items: center; }
@@ -250,4 +253,4 @@
 /* 3D のつまみを回している間の、名前と目盛り */
 .isim-turn { position: absolute; z-index: 2; transform: translate(-50%, -100%); padding: 4px 10px; border-radius: var(--r-full); background: var(--text); color: var(--bg); font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; pointer-events: none; }
 .isim-turn[hidden] { display: none; }
-.is-knob { cursor: pointer; }
+.is-knob, .is-string { cursor: pointer; }
