@@ -20,10 +20,9 @@ preg_match('/const BRIDGES = \[(.*?)\n  \];/s', $js, $br);
 check('顔: 形ごとのブリッジは PHP と JS で同じ', json_decode('[' . rtrim(trim($br[1] ?? ''), ',') . ']', true), FACE_BRIDGES);
 $bridgeOf = static fn(int $shape, int $v): int => face_parts_clean(['gtShape' => $shape, 'gtArm' => $v])['gtArm'];
 check('顔: 付かないブリッジは、形に合うアームか固定の駒にする', [$bridgeOf(13, 1), $bridgeOf(12, 2), $bridgeOf(11, 2), $bridgeOf(5, 4), $bridgeOf(0, 6), $bridgeOf(2, 3), $bridgeOf(3, 5)], [2, 1, 1, 2, 2, 2, 5]);
-preg_match('/Bind: \{([0-9:, ]+)\}\[i\]/', $js, $bg);
-preg_match('/Bind: i === (\d+) \? (\d+) : 0/', $js, $bb);
-preg_match_all('/(\d+): (\d+)/', $bg[1] ?? '', $pairs);
-check('顔: もとからフチのある形は PHP と JS で同じ', [array_combine($pairs[1], array_map('intval', $pairs[2])), [(int)($bb[1] ?? -1) => (int)($bb[2] ?? 0)]], [FACE_BINDS_GT, FACE_BINDS_BA]);
+preg_match_all('/Bind: \{([0-9:, ]+)\}\[i\]/', $js, $bg);
+$binds = array_map(static function (string $s): array { preg_match_all('/(\d+): (\d+)/', $s, $m); return array_combine($m[1], array_map('intval', $m[2])); }, $bg[1]);
+check('顔: もとからフチのある形は PHP と JS で同じ', $binds, [FACE_BINDS_GT, FACE_BINDS_BA]);
 preg_match('/const HIDDEN_SHAPES = \{(.*)\};/', $js, $hidden);
 preg_match_all('/(\w+): (\[[0-9, ]*\])/', $hidden[1] ?? '', $pairs);
 check('顔: 選べない形は PHP と JS で同じ', array_combine($pairs[1], array_map('json_decode', $pairs[2])), FACE_HIDDEN);
@@ -68,6 +67,7 @@ check('顔: フチと木目の引き継ぎの表は PHP と JS で同じ', [arra
 preg_match_all('/Inlay: \{ ([0-9:, ]+) \}\[i\] \?\? 1, InlayColor: (?:(?:i === 9 \? \d+ : )?i === (\d+) \? 1 : 0|0)/', $js, $il);
 $inlays = array_map(static function (string $s): array { preg_match_all('/(\d+): (\d+)/', $s, $m); return array_combine($m[1], array_map('intval', $m[2])); }, $il[1]);
 $inlays[1][11] = $inlays[1][6] ?? null; // 5弦は、もとの4弦の標準をそのまま使う（face_parts.js の BASE_BA）
+ksort($inlays[1]);
 unset($inlays[0][9]); // PRS の鳥は新しく選んだときだけで、保存済みの補完には使わない
 check('顔: インレイを保存していない PRS は白いドットのまま', [face_parts_clean(['gtShape' => 9])['gtInlay'], face_parts_clean(['gtShape' => 9])['gtInlayColor']], [1, 0]);
 check('顔: もとのインレイは PHP と JS で同じ', [$inlays, $il[2][0] ?? null], [[FACE_INLAYS['gt'], FACE_INLAYS['ba']], (string)FACE_INLAY_BLACK_GT]);

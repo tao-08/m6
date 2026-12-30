@@ -7,7 +7,7 @@ declare(strict_types=1);
 const INSTRUMENT_MODULES = [
     'face_items', 'face_shapes', 'face_guard_art', 'face_instrument_meta', 'instrument_hardware',
     'guitar_back', 'guitar_binding', 'guitar_body', 'guitar_bridge', 'guitar_build', 'guitar_floyd', 'guitar_front', 'guitar_geometry', 'guitar_guard',
-    'guitar_head', 'guitar_head_data', 'guitar_inlay', 'guitar_jack', 'guitar_knob', 'guitar_neck', 'guitar_paint', 'guitar_pickup', 'guitar_rules',
+    'guitar_head', 'guitar_head_data', 'guitar_inlay', 'guitar_jack', 'guitar_knob', 'guitar_neck', 'guitar_paint', 'guitar_pickup', 'guitar_rick_bass', 'guitar_rules',
     'guitar_screws', 'guitar_shapes', 'guitar_strap', 'guitar_switch', 'guitar_tail', 'guitar_tail_parts', 'guitar_vibrato',
     'toon/vendor/three.core', 'toon/vendor/three.module',
 ];
