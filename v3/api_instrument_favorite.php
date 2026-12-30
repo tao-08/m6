@@ -8,7 +8,8 @@
  *  ステッカーの保存       :  {"kind": "gt", "parts": {…}, "stickers": [...]}（"on" なし）
  *  レスポンス（JSON）      :  {"favorites": [{"kind": "gt", "parts": {…}}, …]}（本人の分。新しい順）
  *  メモと展示の保存（data-autoform のフォーム）: POST kind, parts（JSON の文字列）, memo, exhibit（0/1） → 204
- *  エラー                 :  {"error": "..."}（400 / 401 / 405 / 409 = 上限）
+ *  上書き                 :  {"kind": "gt", "parts": 元の項目, "to": 今の項目, "stickers": [...]}（"on" なし）→ レスポンスは一覧
+ *  エラー                 :  {"error": "..."}（400 / 401 / 404 / 405 / 409 = 上限・同じ楽器が登録済み）
  * =====================================================================
  */
 declare(strict_types=1);
@@ -47,6 +48,26 @@ if (autosave_requested($_SERVER)) {
 
 $body = api_body();
 $kind = $body['kind'] ?? null;
+if (isset($body['to'])) { // 登録の中身を今の楽器で上書き（メモ・公開は残す）
+    $from = instrument_favorite_clean($kind, $body['parts'] ?? null);
+    $to = instrument_favorite_clean($kind, $body['to']);
+    $stickers = isset($body['stickers']) ? instrument_stickers_clean($body['stickers']) : null;
+    if ($from === null || $to === null || (isset($body['stickers']) && $stickers === null)) {
+        fail(400, '送信内容が正しくありません');
+    }
+    try {
+        $result = instrument_favorite_overwrite(db(), $userId, $kind, $from, $to, $stickers);
+    } catch (PDOException $e) {
+        fail(500, config('debug') ? $e->getMessage() : 'お気に入りを保存できませんでした');
+    }
+    if ($result === 'missing') {
+        fail(404, 'お気に入りが見つかりません');
+    }
+    if ($result === 'exists') {
+        fail(409, 'その楽器はすでにお気に入りにあります');
+    }
+    api_ok(['favorites' => instrument_favorite_list(db(), $userId) ?? []]);
+}
 $parts = instrument_favorite_clean($kind, $body['parts'] ?? null);
 $on = $body['on'] ?? null;
 $stickers = isset($body['stickers']) ? instrument_stickers_clean($body['stickers']) : null;
