@@ -398,7 +398,18 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
   const scroller = el('div', { class: 'room__scroll' }, board);
   const range = el('input', { type: 'range', class: 'room__range', min: 0, max: 1000, value: 0, 'aria-label': '表示するフレット' });
   const hidden = () => scroller.scrollWidth - scroller.clientWidth;
-  range.addEventListener('input', () => { scroller.scrollLeft = range.value / 1000 * hidden(); });
+  const send = () => { scroller.scrollLeft = range.value / 1000 * hidden(); };
+  range.addEventListener('input', send); // キーボード
+  /* 指の操作は自分で読む。縦画面は指板ごと90度回していて、そのままの input は指を追わない */
+  const track = el('div', { class: 'room__track' }, range);
+  const drag = (e) => {
+    const r = track.getBoundingClientRect(), tall = r.height > r.width, knob = Math.min(r.width, r.height) / 4;
+    const t = ((tall ? e.clientY - r.top : e.clientX - r.left) - knob) / ((tall ? r.height : r.width) - knob * 2);
+    range.value = Math.round(Math.min(1, Math.max(0, t)) * 1000);
+    send();
+  };
+  track.addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); track.setPointerCapture(e.pointerId); drag(e); });
+  track.addEventListener('pointermove', (e) => { if (track.hasPointerCapture(e.pointerId)) drag(e); });
   scroller.addEventListener('scroll', () => { const at = hidden() > 0 ? scroller.scrollLeft / hidden() * 1000 : 0; if (Math.abs(range.value - at) > 5) range.value = at; }, { passive: true });
   function drawBoard() {
     const frets = room ? sound.frets : FRETS, key = `${Boolean(room)}:${sound.pre}:${sound.count}:${sound.acoustic}:${frets}`;
@@ -474,7 +485,7 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
     const panel = (name, ...list) => el('section', { class: 'room__panel', 'data-panel': name }, ...list);
     // スマホは1つずつ、PC はすべて見せる（instrument_gallery.css）
     const part = (id, ...list) => el('div', { class: 'room__part', 'data-part': id }, ...list);
-    const guitar = panel('guitar', part('board', el('div', { class: 'room__board' }, scroller, range)), part('pick', hands, el('div', { class: 'isim-dials' }, ...[...dials.children].slice(0, 3))), electric && part('knobs', tabs, mode, ...more, dials, circuit.node));
+    const guitar = panel('guitar', part('board', el('div', { class: 'room__board' }, scroller, track)), part('pick', hands, el('div', { class: 'isim-dials' }, ...[...dials.children].slice(0, 3))), electric && part('knobs', tabs, mode, ...more, dials, circuit.node));
     return [
       el('div', { class: 'room__dock' }, chords || el('button', { type: 'button', class: 'isim-variant', text: '開放弦を弾く', on: { click: demo } })),
       guitar,
