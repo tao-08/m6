@@ -6,6 +6,8 @@ const [SAND, FILL, LEVEL, END] = [1050, 2050, 3100, 3350];
 const BLOCK = [66, 122, 34]; // 当て木 [横, 縦, 高さ]（mm）
 const CARD = [88, 56]; // ヘラ [幅, 高さ]
 const SLANT = 0.6; // ヘラの向き。木目に対して斜め
+/** 磨いた木の色（磨く前に掛ける値）。磨き終わったあとも残す（instrument_steps.js） */
+export const SANDED = [1.22, 1.17, 1.08];
 
 const LOOK = {
   // r = 磨いた粉、g = 目止め、b = 磨き終わった所
@@ -13,6 +15,7 @@ const LOOK = {
 float grain = fxNoise(vec2(at.x * 0.9, at.y * 0.045));
 float saw = 0.5 + 0.5 * sin(at.y * 1.9 + fxNoise(at * 0.06) * 5.0);
 diffuseColor.rgb *= 1.0 - rawness * (1.0 - film.b) * (0.05 + 0.07 * saw * fxNoise(at * vec2(0.05, 0.4)));
+diffuseColor.rgb *= mix(vec3(1.0), vec3(${SANDED.join(', ')}), film.b);
 vec2 way = vec2(at.x * ${Math.cos(SLANT).toFixed(3)} + at.y * ${Math.sin(SLANT).toFixed(3)}, at.y * ${Math.cos(SLANT).toFixed(3)} - at.x * ${Math.sin(SLANT).toFixed(3)});
 float smear = fxNoise(vec2(way.x * 0.35, way.y * 0.025)) * 0.65 + 0.35 * fxNoise(vec2(way.x * 1.1, way.y * 0.05));
 // 粉も目止めも薄い膜。下の木の色と木目が、どの段でも見えるようにする
@@ -61,6 +64,7 @@ export default {
     const rawness = { value: 0 };
     const film = filmOn(fx, { ...LOOK, uniforms: { rawness } });
     if (!film) return null;
+    for (const skin of film.skins) skin.color.setRGB(1, 1, 1); // 膜は磨く前の色から始めて、磨けた所だけを変える
     const { box } = film.relief;
     const [block, card] = [blockOf(fx), cardOf(fx)];
     const holder = new THREE.Group(); // 傾き。中の道具は、向きだけを持つ
@@ -124,6 +128,7 @@ export default {
             const k = within(t, LEVEL, END);
             film.fade(0, k);
             film.fade(1, k);
+            film.fill(2, k); // 磨き残しなく、磨いた色にそろえる
             block.visible = k < 0.25;
           }
         } else {
