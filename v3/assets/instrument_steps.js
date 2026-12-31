@@ -744,11 +744,12 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
         change();
         mover.attach(sim.object(), [{ ...state(), names: gone.length ? gone : added.filter((name) => state().show.includes(name)), out: gone.length > 0 }], state());
       } else if (flying.length) {
+        const old = sim.object().children[0].geometry;
         change();
         // 替えた部品のある側へ回る
         const back = names.some((name) => name === 'Lid' || name === 'Peg' || name === 'Plate');
         const view = back === sim.behind() ? null : viewOf(current().id, back);
-        mover.attach(sim.object(), [{ ...state(), names: flying, view }], state());
+        mover.attach(sim.object(), [{ ...state(), names: flying, view, old }], state());
       } else if (names.includes('ScrewColor') && screwsBehind(current().id) !== sim.behind()) { // ネジの見える側へ回る
         change();
         mover.turnTo(viewOf(current().id, screwsBehind(current().id)));

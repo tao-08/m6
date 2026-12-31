@@ -58,7 +58,8 @@ export function wiresOf(pre, shape, controls, count, jack) {
   const pots = Object.fromEntries(controls.flatMap((v, i) => (v.kind === 'pot' ? [i] : [])).map((at, n) => [roles[n], at]));
   const of = (...kinds) => controls.flatMap((v, i) => (kinds.includes(v.kind) ? [i] : []));
   const [selector, ...others] = of('blade', 'toggle'), minis = of('mini'), slides = of('slide');
-  const line = (kind) => (from, to, role = null, used = null) => { if (from && to) list.push({ kind, from, to, role, used }); };
+  // 端子の無い線は引かない（ムスタングはスイッチが2つなので、3つめのピックアップの行き先が無い）
+  const line = (kind) => (from, to, role = null, used = null) => { if (from?.[0] !== undefined && to?.[0] !== undefined) list.push({ kind, from, to, role, used }); };
   const hot = line('hot'), earth = line('earth'), cap = line('cap'), split = line('split');
   const active = 'B' in pots, late = spec.type === 'gretsch';
   const { V, T, F } = pots;
