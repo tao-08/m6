@@ -1,5 +1,6 @@
 /* 組み立てモードの加工の動き: 木地の研磨と、導管を埋める目止め。書き方は instrument_effects.js */
-import { bodyView, clearOver, filmOn, noiseOf, restOn, smooth, specksOf, strokes, within } from './instrument_fx_film.js';
+import { sheet } from './instrument_effects.js';
+import { bodyView, clearOver, filmOn, noiseOf, reliefOf, restOn, smooth, specksOf, strokes, within } from './instrument_fx_film.js';
 
 /** 荒い木地を磨く → 目止めを塗って、斜めにこすり取る → 乾いた目止めを磨いて落とす（ミリ秒） */
 const [SAND, FILL, LEVEL, END] = [1050, 2050, 3100, 3350];
@@ -55,6 +56,55 @@ function cardOf({ THREE, MM }) {
   tool.add(new THREE.Mesh(paste, new THREE.MeshStandardMaterial({ color: '#8f7850', roughness: 0.45 })));
   return tool;
 }
+
+const SCRAPE = 1300; // 杢を削り落とす長さ（ミリ秒）
+
+/** 杢を「なし」にするとき: 当て木で磨いて、通った所から下の無地の木を出す */
+export const scrape = {
+  id: 'scrape',
+  faces: true,
+  play(fx) {
+    const { MM, THREE, over: ctx, w, h } = fx;
+    const body = fx.part('body');
+    if (!body) return null;
+    const relief = reliefOf(fx, body);
+    const block = blockOf(fx);
+    fx.props.add(block);
+    const rub = strokes(relief, 62 * MM);
+    const [mask, face] = [sheet({ width: w, height: h }), relief.box.max.z];
+    const pen = mask.getContext('2d');
+    const corner = (x, y, sx, sy) => fx.project([x + sx * BLOCK[0] * 0.62 * MM, y + sy * BLOCK[1] * 0.62 * MM, face]);
+    const powder = specksOf(fx, { color: '#d9c49c', size: 1.25, fall: 620, life: 560 });
+    const sound = noiseOf(fx, { freq: 2600, q: 0.6, loud: 0.09 });
+    let past = 0;
+    return {
+      length: SCRAPE,
+      frame(t) {
+        const steps = 8;
+        for (let i = 1; i <= steps; i++) {
+          const { x, y } = rub(within(past + (t - past) * i / steps, 0, SCRAPE - 250));
+          pen.beginPath();
+          for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) pen.lineTo(...corner(x, y, sx, sy));
+          pen.fill();
+        }
+        past = t;
+        fx.cover((to) => { // 磨いた所から、変えた後の木が見える。最後に磨き残しも消す
+          to.drawImage(mask, 0, 0);
+          to.globalAlpha = within(t, SCRAPE - 250, SCRAPE);
+          to.fillRect(0, 0, w, h);
+          to.globalAlpha = 1;
+        });
+        const { x, y, speed } = rub(within(t, 0, SCRAPE - 250));
+        block.position.set(x, y, face);
+        block.visible = t < SCRAPE - 200;
+        if (block.visible) powder.emit(fx.project([x, y - BLOCK[1] / 2 * MM, face]), 9, 20, [0, 30]);
+        powder.draw(t, ctx);
+        sound.set(block.visible ? 0.25 + 0.75 * speed : 0, 0.8 + 0.4 * speed);
+      },
+      end() { sound.end(); },
+    };
+  },
+};
 
 export default {
   id: 'sand',

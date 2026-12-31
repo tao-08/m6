@@ -1653,7 +1653,12 @@ const stepGroups = {
     neckGroups(instrument).board[1],
   ],
   grain: () => bodyGroups(instrument).grain,
-  bind: () => bodyGroups(instrument).bind,
+  /** 組み立てでは、色と種類を1枚のカードにまとめる */
+  bind: () => {
+    const [group, types] = bodyGroups(instrument).bind;
+    if (types) group.append(types.querySelector('.isim-thumbs'));
+    return [group];
+  },
   /** 磨いたあとの加工。ラメは塗るときに混ぜるので、glitter で別に選ぶ */
   age: () => [optionGroup('加工', `${instrument}Age`, AGE_NAMES, ['body', 0.48], AGE_ORDER.filter((i) => i !== GLITTER))],
   glitter: () => optionGroup('ラメ', `${instrument}Age`, AGE_NAMES, ['body', 0.48], [0, GLITTER]),
