@@ -107,8 +107,8 @@ export const BASS_BRIDGE_NAMES = ['標準', 'ビンテージ', 'バダス', 'ハ
 export const PIN_NAMES = ['標準', 'フェンダー', 'ギブソン', '大型', 'シャーラー', 'ダンロップ'];
 export const NUT_NAMES = ['標準', '白', '牛骨', '黒', '真ちゅう', 'ローラー', 'ロック式'];
 export const NECK_PLATE_NAMES = ['標準', '四角', '曲線', '3点止め', '座金', 'Aロゴ'];
-export const SCREW_COLOR_NAMES = ['パーツと同じ', '銀', '金', '黒', 'オイルスリック'];
-export const SCREW_SWATCHES = [...METALS.slice(0, 3).map(([hex]) => hex), OIL_SWATCH];
+export const SCREW_COLOR_NAMES = ['パーツと同じ', '銀', '金', '黒', 'オイルスリック', '白'];
+export const SCREW_SWATCHES = [...METALS.slice(0, 3).map(([hex]) => hex), OIL_SWATCH, '#f4f2ee'];
 export const GUARD_SHAPE_NAMES = ['なし', '小', '大'];
 export const NECK_SWATCHES = ['#d9ae72', '#4f332a', '#ebd2a7', '#5a4a42', '#a8703f', '#dca366', '#965a2e', '#7c5233', '#241d1b']; // FaceParts.BOARD_COLORS と同じ
 export const NECK_NAMES = ['明るい木', '濃い木', '薄い木', 'グレーブラウン', 'ローステッドメイプル', 'ライトナチュラル', 'ダークナチュラル', 'パーフェロー', 'エボニー'];

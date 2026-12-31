@@ -11,7 +11,7 @@
 import { createMover } from './instrument_making.js';
 import { KNOB_SPOTS, knobAt, withKnobAt } from './guitar_choice.js';
 import { INNARDS, LOADED, OFF, boundsOf, isOff, missing, slice, stage, unstage } from './instrument_stage.js';
-import { binding, effectOf, effectsOn, sound } from './instrument_effects.js';
+import { binding, effectOf, effectsOn, pickupScrews, sound } from './instrument_effects.js';
 import { INSTRUMENT_BURST_SWATCHES } from './face_instrument_meta.js';
 import spray from './instrument_fx_spray.js';
 import { RAW, SANDED } from './instrument_fx_sand.js';
@@ -28,6 +28,8 @@ const WOODS = [
   { name: 'アルダー', color: 19, grain: 2 }, { name: 'アッシュ', color: 25, grain: 3 }, { name: 'メイプル', color: 18, grain: 2 },
   { name: 'マホガニー', color: 26, grain: 2 }, { name: 'ウォルナット', color: 27, grain: 2 }, { name: 'ローズウッド', color: 28, grain: 2 },
 ];
+/** 選び直すと、工程に入ったときの取り付けの動きをもう一度見せる欄 */
+const REPLAYS = { inlay: ['Inlay', 'InlayColor'], fret: ['Fret'], join: ['Plate'] };
 const NECK_PAINTS = [6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 19]; // gtWood・baWood の塗装。残りは木
 const GIBSON = { gt: [2, 5, 6, 7, 8, 9, 21, 22], ba: [] }; // 初めの木材をマホガニーにする形
 
@@ -106,10 +108,11 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
   let own = null; // 組み立てだけが持つもの { step, card, wood, neck, painted }（それぞれ gt・ba）
   const mover = createMover({ canvas: sim.canvas, render: sim.render, look: sim.look });
 
-  const fresh = () => ({ step: { gt: 'body', ba: 'body' }, card: { gt: 0, ba: 0 }, wood: {}, neck: {}, painted: {}, board: {}, figure: {}, varnished: {}, seated: {} });
+  const fresh = () => ({ step: { gt: 'body', ba: 'body' }, card: { gt: 0, ba: 0 }, wood: {}, neck: {}, painted: {}, board: {}, figure: {}, varnished: {}, seated: {}, screwed: {} });
   const pre = () => sim.kind();
   let seat = 0; // ノブを付ける所
   let glance = false; // 胴の塗装の艶を選ぶ欄を出している（胴に光が映る角度から見る）
+  let zoomTip = false; // スイッチの先の欄を出している
   const value = (name) => sim.parts()[pre() + name];
   const headless = () => pre() === 'gt' && FaceParts.HEADLESS_GT.includes(value('Shape'));
   const acoustic = () => pre() === 'gt' && value('Shape') === FaceParts.ACOUSTIC;
@@ -139,6 +142,9 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
   const carry = () => sim.object()?.children[0].userData.carry;
   /** 電装を板に組んでから胴に載せる形か。途中でピックガードを外しても、工程の順番は変えない */
   const boarded = () => own.board[pre()]; // 3D を作り直すたびに dress() で覚える
+  /** ピックアップを選ぶ工程。ネジは、ここで色を選ぶまで出さない */
+  const screwStep = () => (boarded() === 'pots' ? 'mount' : 'wiring');
+  const unscrewed = (id) => id === screwStep() && !own.screwed?.[pre()];
   /** ノブを、板を載せる前に付ける形か */
   const knobsFirst = () => joint() === 'bolt';
   const order = () => ORDERS[joint()].flatMap((id) => (!boarded() ? [id] : id === 'wiring' ? ['cover', 'wiring', ...(knobsFirst() ? ['knob'] : []), 'mount'] : id === 'cover' || id === 'knob' && knobsFirst() ? [] : [id]));
@@ -178,6 +184,10 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
   const onTop = (id) => (id === 'wiring' && inside().hollow ? ['bridge', 'drawn'] : []);
   /** 工程 id を終えた姿 { show, cavity }。neck = 胴に付ける前のネックだけの姿 */
   function stateAt(id, neck = alone(id)) {
+    const state = builtAt(id, neck);
+    return unscrewed(id) ? { ...state, show: state.show.filter((name) => name !== 'pscrew') } : state;
+  }
+  function builtAt(id, neck) {
     const n = stepIndex(id);
     if (onBench(id)) return { show: id === 'cover' ? ['guard'] : loaded(id), cavity: [], bench: true, ...(id === 'knob' && { seated: seats() }) };
     const shut = stepIndex(shutAt());
@@ -194,6 +204,8 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
 
   /** 工程ごとの見る所 { spot: 高さの名前（または y）, dx・dy ずらす分(m), w・h 写す広さ(m), yaw, pitch }。behind = 裏から */
   function viewOf(id, behind = false) {
+    const tip = zoomTip && id === 'knob' && sim.object()?.children[0].userData.spots.tip;
+    if (tip) return { yaw: 0.2, pitch: -0.45, spot: 'tip', dx: tip.x, w: 0.11, h: 0.13 }; // 小さい部品なので寄る
     if (glance && id === 'paint') return { ...viewAt(id, behind), yaw: -0.45, pitch: -0.5 }; // 前の灯り（instrument_real.js の lamps）が映る向き
     return viewAt(id, behind);
   }
@@ -230,7 +242,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
 
   /** 工程 id に進むときの動き。電装と裏蓋は、裏から見る番を分ける */
   function phasesOf(id, before) {
-    const later = effectsOn.enter(id).flatMap((effect) => effect.holds || []); // 加工の動きが自分で付ける部品
+    const later = [...effectsOn.enter(id).flatMap((effect) => effect.holds || []), ...(unscrewed(id) ? ['pscrew'] : [])]; // 加工の動きが自分で付ける部品と、まだ出さないネジ
     const { hide } = missing(sim.parts(), pre());
     const adds = addsOf(id).filter((name) => !later.includes(name) && !hide.includes(name));
     const held = stateAt(before, alone(id));
@@ -249,7 +261,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     }
     if (id === shutAt() && carry()) {
       const { show, cavity } = stateAt(order()[stepIndex('cover') - 1], false);
-      const names = loaded(id).filter((name) => boarded() !== 'pots' || !later.includes(name) || name !== 'pscrew'); // 胴に直に付くピックアップのネジは、後から締める
+      const names = loaded(id).filter((name) => name !== 'pscrew' || !unscrewed(id)); // 胴に直に付くピックアップのネジは、色を選んでから締める
       group.push({ names, view: viewOf(id), show, cavity, load: 'rest' }, { names, view: viewOf(id), show, cavity, load: 'board', together: true });
       push(['screw'], viewOf(id), cavity, ['moat']); // 載せた板をネジで留める
       if (rear) push(['lid'], viewOf(id, true), cavity, ['moat']);
@@ -284,6 +296,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     if (seatRest()) { stay = mover.after(() => go(id, card)); return; } // 残りのノブを付けてから進む
     mover.skip();
     own.card[pre()] = card;
+    zoomTip = false;
     own.step[pre()] = id;
     const steps = route();
     const ahead = steps.findIndex((s) => s.id === id) === steps.findIndex((s) => s.id === from) + 1;
@@ -297,8 +310,8 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       const plays = (list) => ({ list: list.map((effect) => ({ effect })), more: { sim, painted: Boolean(own.painted[pre()]), from: sim.parts(), home: view } });
       const leaving = plays(effectsOn.leave(from, { painted: own.painted[pre()], gloss: value('BodyFinish') <= 1 && !own.buffed?.[pre()] })); // 磨き終えた塗装は、もう磨かない
       if (leaving.list.some(({ effect }) => effect.id === 'buff')) (own.buffed ||= {})[pre()] = true;
-      const entering = plays(effectsOn.enter(id).filter(({ id: name }) => (name !== 'tune' || !missing(sim.parts(), pre()).hide.includes('string'))
-        && !(name === 'pscrews' && id === 'mount' && boarded() === 'pickups'))); // 板に付くピックアップは、板の上で締めてある
+      if (unscrewed(from)) { (own.screwed ||= {})[pre()] = true; leaving.list.push({ effect: pickupScrews }); } // 色を選ばずに進むときは、そのまま締める
+      const entering = plays(effectsOn.enter(id).filter(({ id: name }) => name !== 'tune' || !missing(sim.parts(), pre()).hide.includes('string')));
       const phases = phasesOf(id, from);
       const attach = () => mover.attach(sim.object(), phases, last, () => mover.play(entering.list, entering.more));
       if (leaving.list.length) { stage(sim.object(), stateAt(from)); mover.play(leaving.list, { ...leaving.more, next: attach }); }
@@ -404,7 +417,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     const g = sim.groups;
     const p = pre();
     const has = (name) => FaceParts.FIELDS[p + name];
-    const pickups = () => [...g.pickups(), ...g.toggles(['Fence']), ...g.screws('pickup')];
+    const pickups = () => [...g.pickups().map((group) => (group.classList.contains('isim-pickup-screws') ? screwCard(group) : group)), ...g.toggles(['Fence'])];
     const closing = () => [...g.toggles(['Lid', 'Rest']), ...g.screws('guard')];
     switch (id) {
       case 'body': return [
@@ -442,6 +455,21 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       default: return [g.done(restart)];
     }
   }
+  /** ピックアップのネジの欄。色を選ぶと、ネジが落ちてきて締まる */
+  function screwCard(group) {
+    if (!own.screwed?.[pre()]) for (const button of group.querySelectorAll('[aria-pressed="true"]')) button.setAttribute('aria-pressed', 'false');
+    group.addEventListener('click', (e) => { // 色を変える処理のあとに呼ばれる
+      if (!e.target.closest('.isim-swatch')) return;
+      mover.skip();
+      (own.screwed ||= {})[pre()] = true;
+      stage(sim.object(), stateAt(current().id));
+      sandedTone();
+      sim.redraw();
+      sound.wake();
+      mover.play([{ effect: pickupScrews }], { sim, painted: Boolean(own.painted[pre()]), from: { ...sim.parts() }, home: sim.here() || viewOf(current().id) });
+    });
+    return group;
+  }
   /** ノブは1枚のカードで、付ける所を選んでから種類を選ぶ。付けた所には印を付ける */
   function knobCard() {
     const count = knobCount();
@@ -454,7 +482,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     if (count > 1) {
       group.querySelector('.isim-thumbs').before(el('div', { class: 'tabs isim-tabs isim-knob-seats' }, ...Array.from({ length: count }, (_, i) => el('button', {
         type: 'button', class: i === n ? 'tab is-active' : 'tab', 'aria-pressed': String(i === n), on: { click: () => pickSeat(i) },
-      }, nameAt(i), own.seated[pre()]?.[i] && el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: 'check' })))));
+      }, nameAt(i)))));
     }
     return [group];
   }
@@ -520,9 +548,9 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     own.card[p] = at;
     const { key, group } = list[at];
     const rank = stepIndex(current().id) * 100 + at;
-    const shine = group.classList.contains('isim-glance');
-    if (shine !== glance) {
-      glance = shine;
+    const [shine, tip] = ['isim-glance', 'isim-zoom-tip'].map((name) => group.classList.contains(name));
+    if (shine !== glance || tip !== zoomTip) {
+      [glance, zoomTip] = [shine, tip];
       const { id } = current();
       if (shown?.step === step) queueMicrotask(() => { const view = viewOf(id, lastBehind(id)); sim.home(view); mover.turnTo(view); }); // 工程を移るときは go() がカメラを運ぶ
     }
@@ -695,7 +723,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       } else if (flying.length === 1 && flying[0] === 'bind') {
         sound.wake();
         mover.play([{ effect: binding }], { change, sim, painted: Boolean(own.painted[pre()]), from: { ...sim.parts() }, home: keep || viewOf(current().id) });
-      } else if ((current().id === 'inlay' && names.some((name) => name === 'Inlay' || name === 'InlayColor')) || (current().id === 'fret' && names.includes('Fret') && sim.parts()[`${pre()}Fret`] !== 1)) { // 選んだ貝やフレットを打ち直して見せる
+      } else if (REPLAYS[current().id]?.some((name) => names.includes(name)) && !(current().id === 'fret' && sim.parts()[`${pre()}Fret`] === 1)) { // 選んだ貝・フレット・プレートを付け直して見せる
         change();
         sound.wake();
         mover.play(effectsOn.enter(current().id).map((effect) => ({ effect })), { sim, painted: Boolean(own.painted[pre()]), from: { ...sim.parts() }, home: keep || viewOf(current().id) });

@@ -21,7 +21,7 @@ import { clearKnob, realKnob, knurledKnob, shapedKnob, printedKnob, flutedKnob, 
 import { halfway } from './guitar_wiring.js';
 import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, ACTIONS, NECK_SINK, boardRise, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, neckScoop, depthAt, boardEnd, boardPlate, fretWire } from './guitar_neck.js';
 import { BURSTS, burstOf, COLORS, METALS, finishOf, isOil, oilTint, STAINS, LP_BACKS, PICKGUARDS, MISTS, mist, WOOD_HEX, MAPLE, burstMix, FIGURES, OIL, noise2, stainAt, DARK, TORTOISE, TORTOISE_PLAIN, GOLD_GUARD, METAL_GUARDS, plainGuard, guardFinish, PEARL, CLEAR_GUARD, tortoise, pearl, AURORA, aurora, marble, METAL, MARBLES, ROSE } from './guitar_paint.js';
-import { earTab, PICKUP_BASE_NONE, BASS_PICKUP_HIGH, bassPlaces, replacedPickups, pickupPlaces, pickupSlots, pickupBase, BASS_SLOTS, pickupSpot, PICKUP_BLACK_HUM, PICKUP_HUM_SHAPES, PICKUP_RINGS, PICKUP_SIZES, pickupScrewSpots, drawBassPickup, filterTron, tronBase, drawTrbxPickup, rickPickup, coveredPickup, magnet, openCoils, pickupRing, coveredHum, earedCover, drawPickup, moat, openPlate, poleHole, lid } from './guitar_pickup.js';
+import { earTab, PICKUP_BASE_NONE, BASS_PICKUP_HIGH, bassPlaces, replacedPickups, pickupPlaces, pickupSlots, pickupBase, BASS_SLOTS, pickupSpot, PICKUP_BLACK_HUM, PICKUP_HUM_SHAPES, PICKUP_RINGS, PICKUP_SIZES, pickupScrewSpots, drawBassPickup, filterTron, tronBase, drawTrbxPickup, rickPickup, coveredPickup, magnet, openCoils, pickupRing, coveredHum, earedCover, drawPickup, moat, openPlate, poleHole, lid, offsetCover, puColorOf } from './guitar_pickup.js';
 import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, THICK_BOTTOM, PICKUPS_ON_GUARD, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, FLOAT_GAP_BASE, GUARD_OVER_RING, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, HEAD_BLEND, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, LP_BOARD_DEEP, NECK_THICK, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, NECK_BODY, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_ROLL, BOARD_CORNER, SLOT_FLOOR, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, BOARD_KINDS, MAHOGANY_KIND, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
 import { slotScrew, domeScrew, bridgeTools, fastener, paintScrews, mountScrew } from './guitar_screws.js';
 import { bodyOf, curveShape, fretAt, pastOf, BASS_SCALE, bodyShape, GUITARS, BASSES, FIVE_OF, SMOOTH, smoothOutline } from './guitar_shapes.js';
@@ -543,13 +543,14 @@ function stringed(p, bass, detail = 1) {
       const near = Math.min(...ys.filter((v) => v !== place.y).map((v) => Math.abs(v - place.y)), 0.045);
       // 斜めのシングルは、もとの傾きのまま
       const turn = (place.kind === 'single' || place.kind === 'rail') && slotOf[i] !== undefined ? pickups[slotOf[i]][5] || 0 : 0;
-      const covered = p.gtPuColor === 1 || p.gtPuColor === 6 || (!p.gtPuColor && !PICKUP_BLACK_HUM.includes(p.gtShape));
+      const colour = puColorOf(p, i);
+      const covered = colour === 1 || colour === 6 || (!colour && !PICKUP_BLACK_HUM.includes(p.gtShape));
       const small = (place.kind === 'single' || place.kind === 'rail') && PICKUP_HUM_SHAPES.includes(p.gtShape);
       const base = place.kind === 'hum' || place.kind === 'p90' || small ? pickupBase(p, metal) : null; // 色を選んだら枠を付ける
       const framed = p.gtPuRing !== PICKUP_BASE_NONE && (base || small || (place.kind === 'hum' && (covered || PICKUP_RINGS[p.gtShape])));
       const side = place.y <= Math.min(...ys) ? -1 : 1; // ネジの列は、リアだけブリッジ側
       const native = place.kind === 'p90' && c.pickups.find((r) => r[5] === 'p90');
-      puNew.push({ ...place, ...(native && { size: [native[2] * u, native[3] * u] }), turn, side, ring: framed ? { color: base || (small && metal) || PICKUP_RINGS[p.gtShape] || DARK, h: Math.max(PICKUP_SIZES.hum[1] + 0.002, near - 0.001) } : null });
+      puNew.push({ ...place, colour, ...(native && { size: [native[2] * u, native[3] * u] }), turn, side, ring: framed ? { color: base || (small && metal) || PICKUP_RINGS[p.gtShape] || DARK, h: Math.max(PICKUP_SIZES.hum[1] + 0.002, near - 0.001) } : null });
     });
   }
   const bridgeSize = lg ? { x: (c.bridge[0] + c.bridge[2] / 2) * u, y: -(c.bridge[1] + c.bridge[3] / 2) * u, w: c.bridge[2] * u, h: c.bridge[3] * u, turn: c.bridge[4] || 0 } : body.bridgeSize;
@@ -756,7 +757,7 @@ function stringed(p, bass, detail = 1) {
       else put(wide, tall, ringColor || '#1f1f24', 0.012);
       openCoils(b, x, y, wide * 0.76, tall * 0.86, front + 0.016, c?.coils || ['#34343b', '#34343b'], side, detail, moats ? 0.0125 : 0);
     }
-    if (kind === 'p90') drawPickup(b, { ...p, gtPuColor: p.gtPuColor || 2 }, { kind, x, y, turn: 0, side, size: [wide, tall] }, { front, metal, detail, overGuard, moats }); // もとから付く P90。標準は黒
+    if (kind === 'p90') drawPickup(b, { ...p, gtPuColor: puColorOf(p, side < 0 ? 2 : 0) || 2 }, { kind, x, y, turn: 0, side, size: [wide, tall] }, { front, metal, detail, overGuard, moats }); // もとから付く P90。標準は黒
     if (kind === 'slab') { // 板の穴から出る、枠なしの金属のカバー。土台を選んだら枠を付ける
       if (ringColor) pickupRing(b, x, y, wide + 0.02, tall + 0.007, front + 0.008, ringColor, p.screws && detail > 1, metal, opening(wide + 0.0018, tall + 0.0018, 0.0064));
       else dig(wide, tall, 0.0055, 0.0009);
@@ -769,16 +770,9 @@ function stringed(p, bass, detail = 1) {
       coveredHum(b, x, y, wide * 0.78, tall * 0.84, front + (noRing ? 0.01 : low ? 0.008 : 0.014), metal, side, detail, false, moats && !noRing ? 0.0055 : 0);
     }
     if (kind === 'twin') drawBassPickup(b, { ...p, baPuColor: 0 }, { kind: 'mm', x, y, w: wide + (p.baFive ? 0 : 0.008), h: tall }, { front, metal, detail, xs: fiveAt(y), overGuard, moats }); // StingRay のハム
-    if (kind === 'offset') { // 金属のカバー。磁石は、低い弦の3つが上、高い弦の3つが下
+    if (kind === 'offset') { // ジャズマスター
       dig(wide, tall, 0.004, 0.0008);
-      b.add(roundPlate(wide, tall, 0.004, 0.01, x, y, front + 0.008), darker(metal, 0.2));
-      b.add(roundPlate(wide - 0.004, tall - 0.004, 0.003, 0.0014, x, y, front + 0.018), metal);
-      for (const [i, dx] of [-0.36, -0.22, -0.08, 0.08, 0.22, 0.36].entries()) {
-        const [px, py] = [x + dx * wide, y + (i < 3 ? 0.23 : -0.23) * tall];
-        if (moats) poleHole(b, px, py, front + 0.0197, 0.0027);
-        else b.add(circle(0.003, px, py, front + 0.0197, detail > 1 ? 12 : 6), darker(metal, 0.25)); // ネジの周りの穴
-        slotScrew(b, px, py, front + 0.02, 0.0022, metal, 0.3 + i * 0.6, detail > 1 ? 10 : 6);
-      }
+      offsetCover(b, x, y, wide, tall, { front, metal, detail, moats });
     }
     if (kind === 'split' || kind === 'long' || kind === 'longLow') { // 黒い角のピックアップと、ネジで留める丸い耳。split は左右、long は上下に耳が付く
       dig(wide, tall, moats ? 0.0018 : 0.0005, 0.0007);
@@ -835,7 +829,7 @@ function stringed(p, bass, detail = 1) {
     if (kind === 'big') { put(0.13, 0.072, metal, 0.012); put(0.11, 0.05, DARK, 0.016); }
     if (kind === 'soap') put(0.11, 0.036, DARK, 0.015);
   }
-  for (const pu of puNew) drawPickup(b, p, pu, { front, metal, detail, overGuard, moats });
+  for (const pu of puNew) drawPickup(b, { ...p, gtPuColor: pu.colour }, pu, { front, metal, detail, overGuard, moats });
   for (const pu of bassNew) if (pu.kind) drawBassPickup(b, p, pu, { front, metal, detail, xs: fiveAt(pu.y), overGuard, moats });
   // 薄くしたピックガードに合わせて、ピックアップも下ろす（耳は胴の面に残す）
   if (p.real) b.shift(pickupFrom, (y, z) => (z - front > 0.006 ? GUARD_DROP : 0));

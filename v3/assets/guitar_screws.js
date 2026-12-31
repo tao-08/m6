@@ -58,11 +58,12 @@ export function mountScrew(b, draw) {
 export const SCREW_PARTS = ['neck', 'peg', 'pickup', 'guard', 'bridge', 'pin'];
 const HELD = { pscrew: 'pickup', bolt: 'neck', screw: 'guard', lid: 'guard', jack: 'guard', switch: 'guard' }; // ピックガードと同じ工程で留める部品
 const OIL_BITS = SCREW_PARTS.length * 2;
-export const screwColorOf = (value, part) => { const i = SCREW_PARTS.indexOf(part); return (value >> (OIL_BITS + i)) & 1 ? 4 : (value >> (i * 2)) & 3; };
-export const withScrewColor = (value, part, color) => { const i = SCREW_PARTS.indexOf(part); const oil = 1 << (OIL_BITS + i); return (value & ~(3 << (i * 2)) & ~oil) | (color === 4 ? oil : color << (i * 2)); };
+const WHITE_BITS = OIL_BITS + SCREW_PARTS.length; // 5 白は、さらに上の1ビット
+export const screwColorOf = (value, part) => { const i = SCREW_PARTS.indexOf(part); return (value >> (WHITE_BITS + i)) & 1 ? 5 : (value >> (OIL_BITS + i)) & 1 ? 4 : (value >> (i * 2)) & 3; };
+export const withScrewColor = (value, part, color) => { const i = SCREW_PARTS.indexOf(part); const [oil, white] = [1 << (OIL_BITS + i), 1 << (WHITE_BITS + i)]; return (value & ~(3 << (i * 2)) & ~oil & ~white) | (color === 5 ? white : color === 4 ? oil : color << (i * 2)); };
 /** builder に選んだ色を持たせる。used には、ネジを描いた部品の名前が入る */
 export function paintScrews(b, value) {
-  b.screws = { hex: Object.fromEntries(SCREW_PARTS.map((part) => [part, [null, ...METALS.slice(0, 3), OIL][screwColorOf(value, part)]])), used: new Set() };
+  b.screws = { hex: Object.fromEntries(SCREW_PARTS.map((part) => [part, [null, ...METALS.slice(0, 3), OIL, '#f4f2ee'][screwColorOf(value, part)]])), used: new Set() };
 }
 /** 今の部品を留めるネジの色。選んでいなければ hex のまま */
 export function fastener(b, hex) {

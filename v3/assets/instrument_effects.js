@@ -69,7 +69,7 @@ const GLOSS = 1; // BodyFinish
 const QUICK = 3; // 「なし」を選んだときの早送り
 
 /** 工程に入って、部品が付いたあと */
-const ENTER = { bind: [bind], grain: [sand], inlay: [inlay], fret: [fret], nut: [nut], peg: [peg], join: [bolt], wiring: [pscrews, solder], cover: [screws], mount: [pscrews, screws], bridge: [bridge], done: [tune] };
+const ENTER = { bind: [bind], grain: [sand], inlay: [inlay], fret: [fret], nut: [nut], peg: [peg], join: [bolt], wiring: [solder], cover: [screws], mount: [screws], bridge: [bridge], done: [tune] };
 /** 工程を終えて次へ進む前 */
 const LEAVE = { figure: [buff] };
 
@@ -81,6 +81,8 @@ export const effectsOn = {
 
 /** バインディングを選んだとき。選ぶまで付いていないので、工程に入ったときではなく、選んだときに流す */
 export const binding = bind;
+/** ピックアップのネジ。ネジの色を選んだときに落として締める */
+export const pickupScrews = pscrews;
 
 /** 項目を変えたときの動き。names = 変わった項目（gt・ba を除いた名前）、to = 変えた後、painting = 塗る工程。無ければ null */
 export function effectOf(names, pre, to, painting) {
