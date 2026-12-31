@@ -269,7 +269,7 @@ export function createRoom({ root, viewer, voice, amps, pedals, photo, onClose }
   }
   const hooks = {
     pick: (tool, mm) => { pick.replaceChildren(pickArt(tool, mm)); pick.classList.toggle('is-finger', tool === 'finger'); },
-    pedal: showPedal, tone: (key, value) => { item.parts[key] = value; }, amp: showAmp, set: (values) => front?.set(values), photo, chosen: () => {}, neck: (board, count) => { board.style.gridTemplateRows = `repeat(${count}, auto)`; rows = count; board.style.gridTemplateColumns = fretShares().map((v) => `${(v * 100).toFixed(3)}fr`).join(' '); boarding = board; },
+    pedal: showPedal, custom: () => (item.custom ??= {}), amp: showAmp, set: (values) => front?.set(values), photo, chosen: () => {}, neck: (board, count) => { board.style.gridTemplateRows = `repeat(${count}, auto)`; rows = count; board.style.gridTemplateColumns = fretShares().map((v) => `${(v * 100).toFixed(3)}fr`).join(' '); boarding = board; },
   };
 
   /* ----- 押す指板 ----- */

@@ -308,8 +308,13 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
   /** 弦・木材・ピックアップの中身。見た目は変わらず音だけ変わる。値は項目の gtTone・baTone の1つの数 */
   function customPanel() {
     const box = el('div', { class: 'room__custom' });
+    const { parts: base, pre } = built, key = `${pre}Tone`, store = room.custom(); // 入か切と、設定した値。切の間は、楽器のもとの音で鳴る
+    store.value ??= base[key] ?? 0;
+    const mine = () => ({ ...base, [key]: store.value });
+    const apply = () => set(store.on ? mine() : base, pre);
+    const flip = (on) => { store.on = on; apply(); fill(); demo(); };
     const fill = () => {
-      const { parts, pre } = built, key = `${pre}Tone`, winding = windingOf(parts, pre), types = stringTypeNames(parts, pre);
+      const parts = mine(), winding = windingOf(parts, pre), types = stringTypeNames(parts, pre);
       const body = isAcoustic(parts, pre) ? 'サイド・バックの木材' : 'ボディの木材';
       /** fits = 選べる番号かどうか、now = 今の番号（どちらも、制限のある項目だけ） */
       const group = (title, name, names, order, standard = 0, { fits, now } = {}) => {
@@ -318,14 +323,13 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
           el('div', { class: 'room__choices' }, ...order.map((i) => el('button', {
             type: 'button', class: 'isim-variant', 'aria-pressed': String(i === current), ...(fits && !fits[i] && { disabled: '' }), text: names[i],
             on: { click: () => {
-              const value = withTone(parts[key], name, i === standard ? 0 : i);
-              set({ ...parts, [key]: value }, pre);
-              room.tone?.(key, value);
-              fill(); demo();
+              store.value = withTone(parts[key], name, i === standard ? 0 : i);
+              flip(true); // 選んだ音がすぐ聞こえるように、入にする
             } },
           }))));
       };
-      box.replaceChildren(group('弦の種類', 'Type', types, types.map((_, i) => i)), group('弦の太さ', 'Gauge', GAUGE_NAMES, [1, 0, 2]),
+      box.replaceChildren(switcher('', 'カスタムのオンとオフ', [['オン', true], ['オフ', false]].map(([text, on]) => [text, on === Boolean(store.on), () => flip(on)]), () => {}),
+        group('弦の種類', 'Type', types, types.map((_, i) => i)), group('弦の太さ', 'Gauge', GAUGE_NAMES, [1, 0, 2]),
         group(body, 'Body', BODY_WOOD_NAMES, [1, 2, 3, 4, 5, 6, 7], standardBodyWood(parts, pre)), group(`${body}の重さ`, 'Dense', DENSE_NAMES, [1, 0, 2]),
         group('ネックの木材の重さ', 'NeckDense', DENSE_NAMES, [1, 0, 2]), ...(winding ? [
           group('ピックアップの巻き数', 'Turns', TURNS_NAMES, [1, 2, 3, 0, 4, 5, 6, 7], 0, winding),
@@ -334,6 +338,7 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
           group('トーンの効き方', 'Curve', CURVE_NAMES, [0, 1]),
         ] : []));
     };
+    if (store.on) apply();
     fill();
     return box;
   }
