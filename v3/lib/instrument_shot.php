@@ -1,11 +1,12 @@
 <?php
 /**
- * lib/instrument_shot.php — 楽器の一覧の絵をサーバーに残す（「楽器を弾く」とギャラリー）
+ * lib/instrument_shot.php — 楽器の絵をサーバーに残す（「楽器を弾く」とギャラリーの一覧、シミュレーターと工房の見本）
  *
  * 絵は最初に開いた人の端末で描いて送り、2回目からはそれを出す。サーバーでは描かない（共用サーバーには重い）。
  * 絵を描くファイルが1つでも変わると版が変わり、古い版の絵は使わずに消す。
  * 絵は、一覧を開いたログイン中の人なら誰でも送れる。残るのは最初の1枚だけで、後から差し替えられない。
  * 名前は中身と持ち主からサーバーが作り、画面を出した人にだけ渡す。
+ * 見本はログイン中の人なら誰でも送れて、同じく最初の1枚だけが残る。
  */
 declare(strict_types=1);
 
@@ -14,6 +15,13 @@ const INSTRUMENT_SHOT_WIDTH = 360; // assets/instrument_gallery.js の shoot の
 const INSTRUMENT_SHOT_HEIGHT = 480;
 const INSTRUMENT_SHOT_BYTES = 600 * 1024;
 
+// シミュレーターの見本。名前は画面の JS が選択肢の中身から作るので、枚数と大きさに上限を置く
+const INSTRUMENT_THUMB_DIR = __DIR__ . '/../storage/instrument_thumbs';
+const INSTRUMENT_THUMB_SIZES = [128, 192, 256]; // assets/instrument_sim.js の shoot の大きさ
+const INSTRUMENT_THUMB_BYTES = 200 * 1024;
+const INSTRUMENT_THUMB_MAX = 8000; // 全部で残す枚数
+const INSTRUMENT_THUMB_PER_SESSION = 1500; // 1回のログインで送れる枚数
+
 /** 絵の版。楽器の形と材質のファイルの中身から作る（音だけのファイルは除く） */
 function instrument_shot_version(): string
 {
@@ -21,12 +29,12 @@ function instrument_shot_version(): string
     if ($version === null) {
         $assets = __DIR__ . '/../assets';
         $files = array_merge(
-            glob($assets . '/{face,guitar,instrument}_*.js', GLOB_BRACE) ?: [],
+            glob($assets . '/{face,guitar,instrument,keyboard}_*.js', GLOB_BRACE) ?: [],
             glob($assets . '/toon/vendor/*.js') ?: []
         );
         $sum = '';
         foreach ($files as $file) {
-            if (!preg_match('/^instrument_(amp|pedal|sound)/', basename($file))) {
+            if (!preg_match('/^instrument_(amp|pedal|sound|voice)/', basename($file))) {
                 $sum .= basename($file) . md5_file($file);
             }
         }
@@ -92,14 +100,49 @@ function instrument_shot_save(mixed $key, mixed $file): void
     if ($version === null || $version !== instrument_shot_version()) {
         throw new RuntimeException('この絵は保存できません');
     }
-    $tmp = is_array($file) && ($file['error'] ?? null) === UPLOAD_ERR_OK && is_string($file['tmp_name'] ?? null) ? $file['tmp_name'] : null;
-    $info = $tmp !== null && is_uploaded_file($tmp) && filesize($tmp) <= INSTRUMENT_SHOT_BYTES ? @getimagesize($tmp) : false;
-    if (!$info || $info[2] !== IMAGETYPE_PNG || $info[0] !== INSTRUMENT_SHOT_WIDTH || $info[1] !== INSTRUMENT_SHOT_HEIGHT || !@imagecreatefrompng($tmp)
-        || ($png = instrument_shot_strip((string)file_get_contents($tmp))) === null) {
+    $png = instrument_shot_png($file, INSTRUMENT_SHOT_BYTES, static fn (int $w, int $h): bool => $w === INSTRUMENT_SHOT_WIDTH && $h === INSTRUMENT_SHOT_HEIGHT)
+        ?? throw new RuntimeException('この絵は保存できません');
+    instrument_shot_write(INSTRUMENT_SHOT_DIR, $version, $key, $png);
+}
+
+/** 見本を残す。$version は送る人が開いている画面の版。だめなら理由を RuntimeException で返す */
+function instrument_thumb_save(mixed $version, mixed $key, mixed $file): void
+{
+    if ($version !== instrument_shot_version() || !is_string($key) || !preg_match('/^[0-9a-f]{32}$/', $key)
+        || ($_SESSION['instrument_thumbs'] ?? 0) >= INSTRUMENT_THUMB_PER_SESSION) {
         throw new RuntimeException('この絵は保存できません');
     }
-    $dir = INSTRUMENT_SHOT_DIR . "/$version";
-    if (is_file("$dir/$key.png")) { // 先に送られた絵を残す
+    $png = instrument_shot_png($file, INSTRUMENT_THUMB_BYTES, static fn (int $w, int $h): bool => $w === $h && in_array($w, INSTRUMENT_THUMB_SIZES, true))
+        ?? throw new RuntimeException('この絵は保存できません');
+    if (count(instrument_thumb_keys()) >= INSTRUMENT_THUMB_MAX) {
+        return;
+    }
+    $_SESSION['instrument_thumbs'] = ($_SESSION['instrument_thumbs'] ?? 0) + 1;
+    instrument_shot_write(INSTRUMENT_THUMB_DIR, $version, $key, $png);
+}
+
+/** いまの版で残してある見本の名前 */
+function instrument_thumb_keys(): array
+{
+    return array_map(static fn (string $path): string => basename($path, '.png'), glob(INSTRUMENT_THUMB_DIR . '/' . instrument_shot_version() . '/*.png') ?: []);
+}
+
+/** 送られたファイルが決まった大きさの PNG なら、画像の部分だけを返す。違えば null */
+function instrument_shot_png(mixed $file, int $bytes, Closure $sized): ?string
+{
+    $tmp = is_array($file) && ($file['error'] ?? null) === UPLOAD_ERR_OK && is_string($file['tmp_name'] ?? null) ? $file['tmp_name'] : null;
+    $info = $tmp !== null && is_uploaded_file($tmp) && filesize($tmp) <= $bytes ? @getimagesize($tmp) : false;
+    if (!$info || $info[2] !== IMAGETYPE_PNG || !$sized($info[0], $info[1]) || !@imagecreatefrompng($tmp)) {
+        return null;
+    }
+    return instrument_shot_strip((string)file_get_contents($tmp));
+}
+
+/** $root/版/名前.png に書き、古い版の絵を消す。先に送られた絵があれば残す */
+function instrument_shot_write(string $root, string $version, string $key, string $png): void
+{
+    $dir = "$root/$version";
+    if (is_file("$dir/$key.png")) {
         return;
     }
     if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
@@ -110,7 +153,7 @@ function instrument_shot_save(mixed $key, mixed $file): void
         @unlink($part);
         throw new RuntimeException('画像を保存できませんでした');
     }
-    foreach (glob(INSTRUMENT_SHOT_DIR . '/*', GLOB_ONLYDIR) ?: [] as $old) { // 古い版の絵
+    foreach (glob("$root/*", GLOB_ONLYDIR) ?: [] as $old) { // 古い版の絵
         if (basename($old) !== $version) {
             array_map('unlink', glob("$old/*") ?: []);
             @rmdir($old);
