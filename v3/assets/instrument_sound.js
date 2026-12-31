@@ -139,7 +139,7 @@ function switchesOf(p, bass, shape, pickups) {
   ];
   const guard = p.gtGuard;
   if (shape === JAZZMASTER && guard !== 4 && guard !== 0) return [
-    { id: 'rhythm', label: '回路', names: ['リード', 'リズム'], rest: 0, at: ['preset', 0], ends: [1, -1] },
+    { id: 'rhythm', label: 'プリセットスイッチ', names: ['プリセット オフ', 'プリセット オン'], rest: 0, at: ['preset', 0], ends: [1, -1] },
     ...(guard === JAGUAR ? [{ id: 'cut', label: 'ベースカット', names: ['ベースカット オフ', 'ベースカット オン'], rest: 0, at: ['preset', 3], ends: [1, -1] }] : []),
   ];
   return [];
