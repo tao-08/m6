@@ -1013,7 +1013,7 @@ function stringed(p, bass, detail = 1) {
       const add = (geo, hex = bright) => b.add(geo, hex, { finish: 'metal' });
       const plate = softened(curveShape(g.plate, c.scale), 0.003);
       plate.holes.push(softened(curveShape(g.cut, c.scale), 0.0024));
-      rest(smoothNormals(new THREE.ExtrudeGeometry(plate, { depth: 0.0035, bevelEnabled: detail > 1, bevelSize: 0.0008, bevelThickness: 0.0012, bevelSegments: detail > 2 ? 2 : 1, curveSegments: detail > 2 ? 3 : 2 }).translate(0, 0, front + 0.0008), true), bright);
+      rest(smoothNormals(new THREE.ExtrudeGeometry(plate, { depth: 0.0027, bevelEnabled: detail > 1, bevelSize: 0.0018, bevelOffset: -0.001, bevelThickness: 0.002, bevelSegments: detail > 2 ? 4 : 1, curveSegments: detail > 2 ? 3 : 2 }).translate(0, 0, front + 0.0008), true), bright);
       const [[x0, y0], [x1]] = g.hinge.map(([x, y]) => [x * u, -y * u]);
       const hinge = front + on(0, y0) + 0.0045;
       const pin = (from, to, r, hex) => add(rod(V(from, y0, hinge), V(to, y0, hinge), r, detail > 2 ? 16 : 8), hex);
@@ -1468,7 +1468,7 @@ function stringed(p, bass, detail = 1) {
     b.part('inlay');
     if (inlay) fretMarks(b, { ...body.curves, frets: real.frets }, inlay, { top, length: reach, front, width: wide(top - span / 2), dot: span * 0.005, half: (y) => wide(y) / 2 - (boardEdge ? BOARD_BIND : 0.0005) });
     b.part('board');
-    if (p.real && detail > 2) sideDots(b, { top, span, frets: real.frets, wide: (y) => wide(y) + past * 2, z: front + 0.015 - boardDeep * (SEAM_DOTS[pre].includes(p[`${pre}Shape`]) ? 1 : 0.5), under: boardEdge || board, radius: (bass ? 1.25 : 1) * MM });
+    if (p.real && detail > 2) sideDots(b, { top, span, frets: real.frets, wide: (y) => wide(y) + past * 2, z: front + 0.015 - boardDeep * (SEAM_DOTS[pre].includes(p[`${pre}Shape`]) ? 1 : 0.5), under: boardEdge || board, radius: (bass ? 1.25 : 1) * MM, first: !bass && GRETSCHES.includes(p.gtShape) });
     b.part('neck');
   } else {
     const over = shortNeck ? base - SG_NECK_END : c?.boardEnd ?? 0.04; // 指板がネックの付け根より下へ出る長さ

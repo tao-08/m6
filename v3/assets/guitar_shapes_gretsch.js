@@ -17,7 +17,7 @@ export const NASHVILLE = { curves: { // グレッチのナッシュビル（G612
     ringScrews: true,
     crossScrews: true, // ピックガードのネジはプラス
     barBridge: true, // 溝を切った丸い棒が1本の駒（ユーザーの実物の写真）
-    neckSeam: [1.1], // ネックとヘッドの裏の中央に通る濃い木の、半分の幅（mm）
+    neckSeam: [0.8], // ネックとヘッドの裏の中央に通る濃い木の、半分の幅（mm）
     bracket: [[120.5, -33], [157, -59]], // 金具は下のネジから伸ばした直線の上
     bridge: [-74.7, 14.7, 149.9, 19.8],
     posts: [[-44.6, 27.2], [45.8, 27.2]], // 駒の両端の高さ調整の輪
@@ -38,6 +38,7 @@ export const NASHVILLE = { curves: { // グレッチのナッシュビル（G612
     knobTop: true,
     toggle: { at: [-102.5, -253.8], nut: 'round', tip: 'metal' }, // 先も刻みのある金属
     ...GR_HEAD,
+    tuner: { kind: 'grover', button: 'wing' }, // 棒は軸より先の側、耳はナットの側（ユーザーの実物の写真）
     frets: 22,
     marks: { shape: 'thumb', at: [1, 3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
     real: { string: 758, frets: 22, neck: [52, 68], spread: 65 },
