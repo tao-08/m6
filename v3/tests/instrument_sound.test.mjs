@@ -185,6 +185,42 @@ for (const [volume, tone] of [[1, 1], [0.6, 0.3], [1, 0]]) for (const f of [200,
   }
   console.log(`  ok   音: ${count} の形で、楽器のつまみごとに音が変わり、弦と切り替えの位置がある`);
 }
+/* 箱物: 胴の揺れの表が効く。中空は音程ごとの伸びの差が大きく、ソリッドは表を持たない。真ん中に木のある ES-335 は、中空よりソリッドに近い */
+{
+  const last = (sound) => Array.from({ length: 13 }, (_, fret) => 6.91 / partialsOf(sound, 2, fret).list[0].decay), least = (list) => Math.min(...list), mid = (list) => [...list].sort((a, b) => a - b)[6];
+  const [hollow, semi] = [build('gt', 12), build('gt', 5)];
+  assert.ok(!strat.wood.box && !build('gt', 2).wood.box && !acoustic.wood.box, '箱物でない形が、箱物の表を持つ');
+  for (const [pre, list] of [['gt', FaceParts.F_HOLES.gtShape], ['ba', FaceParts.F_HOLES.baShape]]) for (const i of list) {
+    const s = build(pre, i, { [`${pre}FHole`]: 1 }), { box } = s.wood;
+    assert.ok(box?.length > 8 && box.every((m) => m.f > 20 && m.loss > 0 && m.top.length === m.at.length && Number.isFinite(m.foot)), `${pre} ${i}: 箱物の表`);
+  }
+  assert.ok(mid(last(hollow)) < 0.8 * mid(last(semi)) && least(last(hollow)) < 0.5 * mid(last(hollow)), '中空の胴で、伸びが変わらない');
+  const w = pluck(hollow, { string: 1, seconds: 1 }), still = pluck({ ...hollow, wood: { ...hollow.wood, box: null } }, { string: 1, seconds: 1 }), moved = db(loud(w.map((v, i) => v - still[i])), loud(still));
+  assert.ok(moved > -70 && moved < -20, `表板の動きがピックアップへ入る分 ${moved}`);
+  console.log(`  ok   音: 箱物の胴の揺れで伸びが変わる（3弦の伸びの中央値 中空 ${mid(last(hollow)).toFixed(1)} 秒、ES-335 ${mid(last(semi)).toFixed(1)} 秒。表板の動きの分 ${moved.toFixed(0)} dB）`);
+}
+/* アーム: Kemp 2017（PLoS ONE 12）の、ストラトの寸法と実測（0.085 rad 引き上げたときのセント）と合う */
+{
+  const { ARMS, bendOf, flutterOf, settle } = await import('../assets/instrument_bend.js'), { createGuitar } = await import('../assets/guitar_build.js');
+  const cents = (ratio) => 1200 * Math.log2(ratio), S = 0.648, core = 0.00025;
+  const paper = [[329.63, 159.1, 9.2, 1.13, 1, 105], [246.94, 135.4, 9.9, 1.11, 1, 185], [196, 112.3, 11.3, 1.04, 1, 300], [146.83, 87.9, 11, 1.09, 2.76, 222], [110, 64.5, 10.7, 1.01, 3.59, 285], [82.41, 41.1, 10.6, 0.95, 4.76, 356]]; // [Hz, ナットから糸巻き mm, 軸から弦 mm, その角度, 弦の重さ ÷ 芯の重さ, 実測]
+  const got = paper.map(([f, nut, r, phi, heavy]) => cents(bendOf({ tilt: true, r: r / 1000, phi }, { core, tension: 7860 * heavy * Math.PI * core * core / 4 * (2 * S * f) ** 2 }, { scale: S, rest: nut / 1000 }, -0.085)));
+  got.forEach((v, i) => near(v, paper[i][5], 0.08, `アーム ${i + 1}弦（論文の実測）`));
+  let count = 0;
+  FaceParts.BRIDGES.forEach((list, shape) => list.forEach((gtArm) => {
+    const p = make('gt', shape, { gtArm });
+    if (p.gtArm !== gtArm || !FaceParts.hasArm(p)) return;
+    const { arm, strings } = createGuitar({ ...p, real: true, screws: true }, 3).userData, name = `gt ${shape} のブリッジ ${gtArm}`, s = build('gt', shape, { gtArm }), kind = ARMS[arm?.kind];
+    assert.ok(kind && arm.spans.some((v) => v.role === 'arm') && arm.spans.every((v) => v.to > v.from) && arm.pin.every(Number.isFinite), `${name}: アームの動く所`);
+    assert.ok(arm.strings.length === 6 && arm.strings.every(({ peg, from, to }) => peg > 0.02 && peg < 0.3 && to > from), `${name}: 糸巻きまでの長さ`);
+    const rest = (i) => ({ scale: s.scale, rest: arm.strings[i].peg * s.scale / (strings[0].nut[1] - strings[0].low[1]) }), all = (a) => s.strings.map((v, i) => cents(bendOf(kind, v, rest(i), a)));
+    assert.ok(all(0).every((v) => Math.abs(v) < 1e-6) && all(kind.down).every((v) => v < -50) && all(-kind.up).every((v) => v > 30 && v < 500), `${name}: ${all(kind.down).map(Math.round)} / ${all(-kind.up).map(Math.round)}`);
+    const { hz, decay } = flutterOf(kind, s.strings, { scale: s.scale, rests: s.strings.map((_, i) => rest(i).rest) });
+    assert.ok(hz > 5 && hz < 80 && Math.abs(settle({ hz, decay }, kind.down, 1.5)) < 0.001, `${name}: 離した後の揺れ ${hz}Hz`);
+    count++;
+  }));
+  console.log(`  ok   音: アームで変わる高さが論文の実測と合う（計算 ${got.map((v) => v.toFixed(0)).join('・')}、実測 ${paper.map((v) => v[5]).join('・')} セント）。${count} の組み合わせで動く`);
+}
 /* 電流: 絵の並びに 1/60 秒ごと。アコースティックには無い。鳴っている間は見える大きさが残る */
 const { flow } = sing(strat, { string: 1, seconds: 4 }), row = (sec) => FLOWS.map((_, j) => flow[Math.floor(sec * FLOW_RATE) * FLOWS.length + j]);
 assert.ok(flow.length === 4 * FLOW_RATE * FLOWS.length && flow.every(Number.isFinite) && sing(acoustic, { string: 1, seconds: 1 }).flow === null);

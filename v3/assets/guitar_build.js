@@ -1853,14 +1853,15 @@ function stringed(p, bass, detail = 1) {
   return m;
 }
 /**
- * アームの動く所（instrument_arm.js）。{ kind, y・z = 傾く軸, pin = アームの軸の [x, y], tilt = その軸のエンド側への傾き, spans = 動く頂点, strings = 弦ごとの頂点と、ナットから巻く所までの長さ peg }
+ * アームの動く所（instrument_arm.js）。{ kind, y・z = 傾く軸, pin = アームの軸が通る点 [x, y, z]（z は省ける）, tilt = その軸のエンド側への傾き, spans = 動く頂点, strings = 弦ごとの頂点と、ナットから巻く所までの長さ peg }
  * lines = lines3d、posts = 糸巻きの軸（ナットで弦を締める形は null）
  */
 function armOf(position, b, lines, posts, oneSide) {
   const { hinge, moves } = b, raised = position.getZ(moves[0].from) - moves[0].z; // 胴の丸みに合わせて持ち上げた分
   const near = (a, c) => a[1] - c[1], inLine = posts && (oneSide || [...posts].sort(near).every(([x], i, list) => !i || x > list[i - 1][0])); // 片側に並ぶヘッド
   const order = posts && (inLine ? [...posts].sort(near) : [...posts.filter(([x]) => x < 0).sort(near), ...posts.filter(([x]) => x >= 0).sort(near).reverse()]); // 低い弦から
-  return { ...hinge, tilt: hinge.tilt || 0, z: hinge.z + raised, spans: moves.map(({ role, from, to }) => ({ role, from, to })), strings: lines.map(({ from, to, nut }, i) => ({ from, to, peg: order?.[i] ? Math.hypot(order[i][0] - nut[0], order[i][1] - nut[1]) : 0 })) };
+  const [px, py, pz = hinge.z] = hinge.pin;
+  return { ...hinge, pin: [px, py, pz + raised], tilt: hinge.tilt || 0, z: hinge.z + raised, spans: moves.map(({ role, from, to }) => ({ role, from, to })), strings: lines.map(({ from, to, nut }, i) => ({ from, to, peg: order?.[i] ? Math.hypot(order[i][0] - nut[0], order[i][1] - nut[1]) : 0 })) };
 }
 /** 選んだ形とピックガードに、描けるネジがあるか */
 export const hasScrews = (p, bass = false) => screwsOf(p, bass).length > 0 || (!bass && (

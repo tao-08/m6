@@ -30,7 +30,7 @@ export function createArm({ stage, canvas, camera, object, player, draw }) {
     if (!data) { turned = 0; return null; }
     const { position, normal } = now.geometry.attributes, { strings } = now.userData, spans = [...data.spans, ...(ARMS[data.kind].tilt ? data.strings.map(({ from, to }, i) => ({ role: 'string', from, to, ...strings[i] })) : [])];
     rest = spans.map(({ from, to }) => ({ position: position.array.slice(from * 3, to * 3), normal: normal.array.slice(from * 3, to * 3) }));
-    arm = { ...data, spans, spec: ARMS[data.kind], side: data.kind === 'side', hinge: new THREE.Vector3(data.kind === 'side' ? data.pin[0] : 0, data.y, data.z), pin: new THREE.Vector3(data.pin[0], data.pin[1], data.z), line: [] };
+    arm = { ...data, spans, spec: ARMS[data.kind], side: data.kind === 'side', hinge: new THREE.Vector3(data.kind === 'side' ? data.pin[0] : 0, data.y, data.z), pin: new THREE.Vector3(data.pin[0], data.pin[1], data.pin[2] ?? data.z), line: [] };
     arm.axis = new THREE.Vector3(0, -Math.sin(data.tilt), Math.cos(data.tilt)); // 回す軸
     // アームの芯の線。つかむ所を探すのに使う
     const points = spans.flatMap(({ role, from, to }) => (role === 'arm' ? Array.from({ length: to - from }, (_, i) => new THREE.Vector3().fromBufferAttribute(position, from + i)) : []));
