@@ -13,12 +13,13 @@ const LOOSE = 0.004; // これより張りの割合が下がった弦は、だ�
  * アームの種類。tilt = 台ごと傾いて駒も動く形か（false は、駒の後ろの弦留めだけが動く）
  * r = 傾く軸から弦を留める所まで（m）、phi = その向きの角（rad）、down・up = 傾く範囲（rad）、inertia = 傾く部品の回りにくさ（kg·m²）、fade = 離した後の揺れの、1回ごとに残る割合
  *  trem   ストラト型。r・phi は論文の6本の平均
+ *         up は、台の後ろを 1/8 インチ浮かせる調整で胴に当たるまで。3弦が約1音半、2弦が約1音、1弦が約半音上がる、という利用者の報告とも合う（harmonycentral.com の Strat floating tremolo の話題）
  *  floyd  柱に掛かる刃と、弦を支える所の図面の位置から
  *  bigsby 弦を巻く棒の半径。実物の写真で、弦の間隔と比べて測った
  *  ほかの r は3Dの形から。範囲・inertia・fade は推定（ビグスビーの範囲は、上下に半音から2半音という記事に合わせた）
  */
 export const ARMS = {
-  trem: { tilt: true, r: 0.0106, phi: 1.05, down: 0.2, up: 0.05, inertia: 6e-4, fade: 0.72 },
+  trem: { tilt: true, r: 0.0106, phi: 1.05, down: 0.2, up: 0.08, inertia: 6e-4, fade: 0.72 },
   floyd: { tilt: true, r: 0.0138, phi: 0.96, down: 0.28, up: 0.085, inertia: 6e-4, fade: 0.8 },
   bigsby: { r: 0.00475, down: 0.12, up: 0.06, inertia: 5e-4, fade: 0.5 },
   leaf: { r: 0.0085, down: 0.07, up: 0.04, inertia: 5e-4, fade: 0.55 },
