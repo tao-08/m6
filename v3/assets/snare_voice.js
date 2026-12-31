@@ -13,7 +13,7 @@
  *  重い計算なので、画面では Worker として動かす（最後の部分。読み込みは snare_play.js）。ほかのファイルは import しない。
  * ===================================================================== */
 const { PI, sin, cos, sqrt, abs, exp, max, min } = Math;
-const AIR = 1.2, C = 343; // 空気の密度 kg/m³、音の速さ m/s
+const AIR = 1.2, C = 343, STICKY = 1.8e-5; // 空気の密度 kg/m³、音の速さ m/s、粘り Pa·s
 const TOP = 9000; // これより高い膜の振動は、当たる力がそのまま音になる分（下の direct）で表す
 const MIC = 60 * PI / 180; // 部屋へ出る音の向き（打面の真上からの角度）
 const CLOSE = 0.35; // 胴の中心からマイクまで m
@@ -118,11 +118,11 @@ const loads = new Map();
 /** 音の波長より小さい胴では、音が裏へも回り込んで、板に付いたときの半分になる。0.5〜1（つなぎ方は推定。表に無い振動だけに使う） */
 const spread = (ka) => 0.5 + 0.5 * min(1, (ka / 2) ** 2);
 /**
- * 1枚のヘッドの固有振動。head = { mu, h, tension, uneven, loss, rub }、radius は m。sides = 空気に触れる面の数（胴の中は cavity が解くので、ふつうは 1）
+ * 1枚のヘッドの固有振動。head = { mu, h, tension, uneven, loss }、radius は m。sides = 空気に触れる面の数（胴の中は cavity が解くので、ふつうは 1）
  * 返すもの: { m, n, j, sine, f, mass, sigma, resist（放射の抵抗 N·s/m）, mic（音圧 = mic × 振動の加速度 + lead × 速さ。順に [マイク, 1m 先の斜め上, 1m 先の斜め下]） }
  */
 export function headModes(head, radius, hoop = { split: 0, loss: 0.004 }, sides = 1, rate = 44100, depth = 0, under = false) {
-  const { mu, h, tension, loss, rub, uneven = [] } = head, list = [], top = min(TOP, rate * 0.3);
+  const { mu, h, tension, loss, uneven = [] } = head, list = [], top = min(TOP, rate * 0.3);
   const jMax = min(FINEST, 2 * PI * top * radius / sqrt(tension / mu));
   const film = 3.5e9 * h ** 3 / 12 / 0.91; // フィルムそのものの曲げの硬さ
   for (let m = 0; m < jMax; m++) {
@@ -147,7 +147,9 @@ export function headModes(head, radius, hoop = { split: 0, loss: 0.004 }, sides 
         power += beam(theta) ** 2 * sin(theta) * PI / 2 / steps;
       }
       const resist = air ? air.resist : spread(ka) * power * angle / (AIR * C) * (2 * PI * f) ** 2;
-      const sigma = loss * PI * f + rub * f / 1000 + 0.4 + 200 * hoop.loss + resist / (2 * mass); // 真ん中の2つは、縁とフープの締め付けで失う分（推定）
+      const bent = film * (j / radius) ** 2, inner = loss * bent / (tension + bent); // 張りで戻る分は失わない。フィルムが曲がる分だけが、材料の損失で減る
+      const drag = sqrt(2 * PI * f * AIR * STICKY / 2) / wet; // 面に沿ってこすれる空気の粘りで失う分（両面）
+      const sigma = inner * PI * f + drag + 0.4 + 200 * hoop.loss + resist / (2 * mass); // 0.4 からの2つは、縁とフープの締め付けで失う分（推定）
       const pair = m > 0 && m <= SPLIT_UP_TO;
       for (const sine of pair ? [false, true] : [false]) {
         const shift = pair ? (sine ? 1 : -1) * (hoop.split + (uneven[m] ?? 0)) / 2 : 0;

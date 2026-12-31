@@ -83,15 +83,15 @@ const HOOPS = {
 const WIRE_MASS = { steel: 1, bronze: 1.12 };
 /*
  * ヘッド。mu = 1m² の重さ kg（PET 1390kg/m³ × 厚み。コーテッドは塗膜の分を足す）、h = フィルムの厚み m、
- * loss = 内部の損失、rub = 高い振動ほど速く減る分（1/s を 1kHz あたり）。loss と rub は推定
+ * loss = 曲げたときに材料が失う割合。PET は 0.005、塗膜や2枚の重なりでこすれる分は多めにした（どれも推定。スナッピーなしの実音2本の、6300Hz の減り方に近い値）
  */
 const HEADS = {
-  coated: { mu: 0.40, h: 0.254e-3, loss: 0.001, rub: 0.5 },
-  clear: { mu: 0.353, h: 0.254e-3, loss: 0.0008, rub: 0.3 },
-  twoply: { mu: 0.55, h: 0.356e-3, loss: 0.0025, rub: 1.5 },
-  snare2: { mu: 0.070, h: 0.051e-3, loss: 0.0008, rub: 0.3 },
-  snare3: { mu: 0.106, h: 0.076e-3, loss: 0.0008, rub: 0.3 },
-  snare5: { mu: 0.176, h: 0.127e-3, loss: 0.001, rub: 0.4 },
+  coated: { mu: 0.40, h: 0.254e-3, loss: 0.008 },
+  clear: { mu: 0.353, h: 0.254e-3, loss: 0.005 },
+  twoply: { mu: 0.55, h: 0.356e-3, loss: 0.02 },
+  snare2: { mu: 0.070, h: 0.051e-3, loss: 0.005 },
+  snare3: { mu: 0.106, h: 0.076e-3, loss: 0.005 },
+  snare5: { mu: 0.176, h: 0.127e-3, loss: 0.005 },
 };
 /** 標準の締め具合。ボルトが手で締まった所からの回転数 */
 export const TURNS = { batter: 1.5, reso: 2.6 };
