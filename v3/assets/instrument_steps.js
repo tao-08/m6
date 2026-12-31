@@ -78,9 +78,9 @@ const STEPS = [
 const NECK_WORK = ['neck', 'board', 'inlay', 'fret'];
 const PAINTING = ['grain', 'paint', 'figure', 'age'];
 /** 木そのものの木目（なし・ナチュラル・板目）。塗る前に選ぶ。ほかの柄は塗った後に入れる */
-export const NATURAL = [0, ...FaceParts.WOOD_GRAINS];
+const NATURAL = [0, ...FaceParts.WOOD_GRAINS];
 /** 「木目」の欄に出す番号。ナチュラル（2）と板目（3）は木材のカードで選ぶので出さない */
-export const GRAIN_CHOICES = NATURAL.filter((i) => i !== 2 && i !== 3);
+const GRAIN_CHOICES = NATURAL.filter((i) => i !== 2 && i !== 3);
 /** 選ぶ物がこの数までの欄は、楽器を大きく映す */
 const FEW = 10;
 const HARDWARE = ['wiring', 'cover', 'bridge', 'knob'];
@@ -481,11 +481,10 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       ];
       case 'bind': return g.bind();
       case 'grain': return g.grain('木目', (i) => GRAIN_CHOICES.includes(i));
-      case 'figure': { // ラインは柄の欄の上に置く（下だとスクロールしないと見えない）
-        const [card, depth] = g.grain('柄', (i) => i === 0 || !NATURAL.includes(i), NATURAL.includes(value('Grain')) ? 0 : value('Grain'),
+      case 'figure': {
+        const [card, depth] = g.grain('木目', (i) => i === 0 || !NATURAL.includes(i), NATURAL.includes(value('Grain')) ? 0 : value('Grain'),
           (i) => sim.setParts({ [`${p}Grain`]: i || (own.chosen?.[p] ?? 0) })); // 「なし」は塗る前の木目に戻す
-        for (const line of g.toggles(['Line'])) card.querySelector('.isim-group__title').after(line.querySelector('.isim-toggles'));
-        return depth && !NATURAL.includes(value('Grain')) ? [card, depth] : [card];
+        return [card, ...(depth && !NATURAL.includes(value('Grain')) ? [depth] : []), ...g.patterns()];
       }
       case 'paint': return g.paint({
         painted: Boolean(own.painted[p]), bare: woodOf(), paint, strip,

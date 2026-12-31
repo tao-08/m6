@@ -18,7 +18,7 @@ import { puColorOf, PICKUP_BLACK_HUM } from './guitar_pickup.js';
 import { isOil } from './guitar_paint.js';
 import { buildInstrument } from './instrument_build.js';
 import { createStickers, SIZE } from './instrument_stickers.js';
-import { createSteps, WOODS, WOOD_ORDER, NECK_PAINTS, NATURAL, GRAIN_CHOICES } from './instrument_steps.js';
+import { createSteps, WOODS, WOOD_ORDER, NECK_PAINTS } from './instrument_steps.js';
 import { sound } from './instrument_effects.js';
 import { isOff, isStringless, takeOff, withOff } from './instrument_stage.js';
 import { xray } from './instrument_xray.js';
@@ -1473,7 +1473,7 @@ function bodyGroups(pre) {
   color.append(el('div', { class: 'isim-toggles', role: 'group' }, partToggle(`${pre}Metallic`, 'メタリック')));
   return {
     color: [color, ...(pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : [])], // PRS は裏の色も
-    grain: [...grainPair(pre), ...(parts[`${pre}Grain`] ? [depthGroup(pre)] : [])],
+    grain: [grainGroup(pre, '木目', GRAIN_ORDER.filter((i) => i !== 2 && i !== 3)), ...(parts[`${pre}Grain`] ? [depthGroup(pre)] : []), ...patternGroups(pre)],
     finish: [finishGroup('ボディの塗装', `${pre}BodyFinish`, BODY_FINISH_NAMES, ['body', 0.3, 0, 0.5], bodyFinishStandard({ ...parts, [`${pre}BodyFinish`]: 0 }, pre))],
     age: [optionGroup('加工', `${pre}Age`, AGE_NAMES, ['body', 0.48], AGE_ORDER)],
     bind: [
@@ -1489,19 +1489,6 @@ function bodyWoodGroup(pre) {
   return stepGroups.woods('ボディの木材', WOODS, WOOD_ORDER, current, (i) => setParts({
     [`${pre}Color`]: WOODS[i].color, [`${pre}Grain`]: WOODS[i].grain, [`${pre}GrainDepth`]: 1, [`${pre}GrainBody`]: 1, [`${pre}Metallic`]: 0,
   }));
-}
-
-const plainGrain = { gt: 0, ba: 0 }; // 柄を「なし」にしたときに戻す木目
-/** 編集画面の「木目」と、その下の「柄」。どちらも同じ項目。ボディ・ヘッドの切り替えは、選んでいるほうに出す */
-function grainPair(pre) {
-  const key = `${pre}Grain`;
-  const figured = !NATURAL.includes(parts[key]);
-  if (!figured) plainGrain[pre] = parts[key];
-  const wood = grainGroup(pre, '木目', GRAIN_ORDER.filter((i) => GRAIN_CHOICES.includes(i)), figured ? null : parts[key]);
-  const figure = grainGroup(pre, '柄', GRAIN_ORDER.filter((i) => i === 0 || !NATURAL.includes(i)), figured ? parts[key] : 0,
-    (i) => setParts({ [key]: i || plainGrain[pre] }));
-  (figured ? wood : figure).querySelector('.isim-toggles')?.remove();
-  return [wood, figure];
 }
 
 /** バインディングの種類。値は色とまとめた番号 */
@@ -1775,7 +1762,7 @@ function partSections(pre) {
     ...brief(() => plateGroups(pre), 'Plate'),
     ...pinSection(pre),
     ...screwPicker(pre),
-    ...toggleGroup(pre, EXTRAS.map(([name]) => name)),
+    ...toggleGroup(pre, EXTRAS.map(([name]) => name).filter((name) => name !== 'Line')), // ラインは「柄」の欄
   ];
 }
 
@@ -1805,6 +1792,13 @@ function toggleGroup(pre, wanted) {
   const toggles = EXTRAS.filter(([name]) => wanted.includes(name) && FaceParts.FIELDS[pre + name] && allowed(pre + name))
     .map(([name, label]) => partToggle(pre + name, label, name === 'Lid' ? lookBehind : undefined));
   return toggles.length ? [el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: '仕上げ・装備' }), el('div', { class: 'isim-toggles' }, ...toggles))] : [];
+}
+
+/** 「柄」の欄。ラインを付けられる形だけに出す */
+function patternGroups(pre) {
+  const [group] = toggleGroup(pre, ['Line']);
+  if (group) group.querySelector('.isim-group__title').textContent = '柄';
+  return group ? [group] : [];
 }
 
 const guardsNow = (pre) => guardChoices(FaceParts, pre, parts[`${pre}Shape`]);
@@ -1911,6 +1905,7 @@ const stepGroups = {
       el('button', { type: 'button', class: 'btn', on: { click: () => root.querySelector('[data-act="png"]').click() } }, el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: 'download' }), '画像を保存'),
       el('button', { type: 'button', class: 'btn', on: { click: again } }, el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: 'restart_alt' }), '最初から'))),
   toggles: (names) => toggleGroup(instrument, names),
+  patterns: () => patternGroups(instrument),
 };
 
 /** 編集中の楽器をまとめて取り出す・入れ替える */
