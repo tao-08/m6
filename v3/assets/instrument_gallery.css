@@ -125,7 +125,7 @@
 .room__split { display: none; }
 .room button, .room label { -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 @media (orientation: portrait) {
-  .room .room__bar :is(button, .tabs) { touch-action: none; }
+  .room .room__bar :is(button, .tabs) { touch-action: pan-x; } /* 横はタブを送る。縦の払いは欄を閉じる */
   .room:is([data-see="guitar"], [data-see="amp"], [data-see="pedal"], [data-see="edit"], [data-see="inst"]) .room__bar { left: 0; right: 0; bottom: calc(52% - 70px); height: 70px; padding: 14px 12px 6px; touch-action: none; transform: translateY(var(--slip, 0)); }
   .room__bar::before { content: ""; position: absolute; left: 50%; top: 6px; width: 40px; height: 4px; margin-left: -20px; border-radius: var(--r-full); background: var(--border); }
   .room__bar { background: var(--surface); border-radius: var(--r-lg) var(--r-lg) 0 0; } /* 送った欄の中身が、タブの周りに透けないように */
@@ -145,7 +145,7 @@
   .room__whole { display: none; }
   .room__split { display: flex; }
   .room__bar .tabs { flex: 1; }
-  .room__bar .tab { flex: 1 0 auto; min-width: 0; padding-inline: 2px; font-size: var(--fs-xs); white-space: nowrap; }
+  .room__bar .tab { flex: 1 0 auto; min-width: 0; padding-inline: 12px; font-size: var(--fs-xs); white-space: nowrap; }
   .room[data-part="board"] .room__part:not([data-part="board"]), .room[data-part="pick"] .room__part:not([data-part="pick"]), .room[data-part="knobs"] .room__part:not([data-part="knobs"]) { display: none; }
   .room__board .isim-board { touch-action: pan-x; } /* 下の印の段を横へ払っても、先のフレットが出る */
   .room__board .isim-board__cell { height: 36px; touch-action: none; }

@@ -131,6 +131,8 @@ export function createRoom({ root, viewer, voice, amps, pedals, photo, models, o
     backBtn.querySelector('.icon').textContent = see === 'home' ? 'close' : 'arrow_back';
     if (was !== see && see !== 'guitar') Object.assign(orbit, { yaw: 0, pitch: 0, zoom: 1 });
     if (was !== see) hand = null;
+    const tabs = bar.querySelector('.tabs'), on = tabs.querySelector('.tab.is-active'); // 選んだタブは、端に隠れないように
+    if (on) tabs.scrollLeft = clamp(tabs.scrollLeft, on.offsetLeft + on.offsetWidth - tabs.clientWidth, on.offsetLeft);
     const still = quick || calm.matches;
     cancelAnimationFrame(moving); moving = 0;
     if (still || !now) { now = guitarShot(); redraw(); if (see === 'guitar') setTimeout(layNeck, 30); } else { from = now; began = performance.now(); moving = requestAnimationFrame(travel); }
@@ -399,6 +401,7 @@ export function createRoom({ root, viewer, voice, amps, pedals, photo, models, o
     goTo(b.dataset.roomGo);
     root.querySelector(`.room__panel[data-panel="${see}"] [data-part="${part}"] .tabs .is-active`)?.scrollIntoView({ block: 'nearest', inline: 'center' });
   });
+  bar.querySelector('.tabs').addEventListener('wheel', (e) => { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; e.preventDefault(); e.currentTarget.scrollLeft += e.deltaY; }, { passive: false }); // マウスでも横に送れる
   /* 操作の欄の上の端を、下へ払うと閉じる */
   let pull = null;
   const slip = (y) => root.style.setProperty('--slip', `${y}px`);
