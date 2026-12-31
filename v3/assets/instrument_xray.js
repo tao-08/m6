@@ -2,7 +2,7 @@
  *  assets/instrument_xray.js — ピックガードや胴を透かして、中の電装と電流を見せる（楽器シミュレーターとギャラリー）
  * =====================================================================
  *  p.making と p.flow を付けて組み立てた形（guitar_build.js）に使う。電装と電流の通り道の形は guitar_inside.js。
- *  電装がピックガードの下にある形は、板だけを透かして木の穴を見せる。裏から入れる形と中が空洞の形は、胴も透かす。ネックと指板は、どの形も透かす。
+ *  胴・ピックガード・ネック・指板を透かし、金具と電装はそのまま見せる。
  *  光の強さは instrument_voice.js の回路の計算、粒の往復は instrument_circuit.js と同じ値を受け取る。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
@@ -40,18 +40,15 @@ const flat = (geometry, material, order) => {
 export function xray(obj, pre, p) {
   const source = obj.children[0], roads = Object.values(source.userData.inside?.flow || {});
   if (!roads.length) return null;
-  const buried = roads[0].userData.buried;
-  const clear = [...(buried ? ['body', 'bind', 'guard', 'lid'] : ['guard']), ...NECK];
+  const clear = ['body', 'bind', 'guard', 'lid', ...NECK];
   const { hide, cavity } = missing(p, pre);
   const gone = [...hide, ...clear, 'moat', 'shaft'];
-  stage(obj, { show: source.geometry.userData.parts.names.filter((name) => !gone.includes(name)), cavity: buried ? cavity.filter((name) => name === 'head') : [...new Set([...cavity, 'route'])] });
+  stage(obj, { show: source.geometry.userData.parts.names.filter((name) => !gone.includes(name)), cavity: cavity.filter((name) => name === 'head') });
   const group = obj.children.find((o) => o.name === 'making');
-  if (buried) {
-    const wood = slice(source.geometry, (name) => ['body', 'bind', 'lid'].includes(name)), kinds = (wood.userData.finishes || []).map((finish) => finish.split(':')[0]);
-    group.add(flat(wood, kinds.length ? kinds.map((kind) => ({ inner: INNER, label: NONE }[kind] || WOOD)) : WOOD, ORDER.glass));
-    // 裏板に貼った紙は、頂点の色が絵の位置なので、もとの材質のまま見せる
-    if (kinds.includes('label')) group.add(flat(wood, kinds.map((kind, i) => (kind === 'label' ? source.material[i] : NONE)), ORDER.parts));
-  }
+  const wood = slice(source.geometry, (name) => ['body', 'bind', 'lid'].includes(name)), kinds = (wood.userData.finishes || []).map((finish) => finish.split(':')[0]);
+  group.add(flat(wood, kinds.length ? kinds.map((kind) => ({ inner: INNER, label: NONE }[kind] || WOOD)) : WOOD, ORDER.glass));
+  // 裏板に貼った紙は、頂点の色が絵の位置なので、もとの材質のまま見せる
+  if (kinds.includes('label')) group.add(flat(wood, kinds.map((kind, i) => (kind === 'label' ? source.material[i] : NONE)), ORDER.parts));
   group.add(flat(slice(source.geometry, (name) => NECK.includes(name)), WOOD, ORDER.glass));
   group.add(flat(slice(source.geometry, (name) => name === 'guard'), PLATE, ORDER.glass + 0.1));
   const lines = roads.map((geometry) => {

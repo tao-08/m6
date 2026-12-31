@@ -454,7 +454,7 @@ function electronics(b, detail) {
     },
     wire(points, hex, r = 0.85) {
       const curve = new THREE.CatmullRomCurve3(points.map((p) => V(...p)), false, 'centripetal');
-      b.add(new THREE.TubeGeometry(curve, points.length * (points.length > 9 ? 4 : fine ? 7 : 4), r * MM, fine ? 7 : 4, false), hex, { finish: hex === BRAID || hex === TIN ? 'metal' : 'matte' });
+      b.add(new THREE.TubeGeometry(curve, points.length > 9 ? Math.ceil(curve.getLength() / (2.6 * MM)) : points.length * (fine ? 7 : 4), r * MM, fine ? 7 : 4, false), hex, { finish: hex === BRAID || hex === TIN ? 'metal' : 'matte' });
     },
     /** 差し込み口の筒と、先の曲がった接点。at = 面の中心、way = 外向き */
     jack(at, way) {
@@ -773,8 +773,50 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
   const lane = (x, y, z) => (airy ? Math.max(floor, surf(x, y) - (Math.abs(x) < 50 * MM && y > bridge - 32 * MM ? 32 : 15) * MM) : z);
   const cans = controls.filter((v) => v.kind === 'pot');
   /** たるんだ分が、穴や空洞の外へ出たり、f字孔の下やポットの中を通ったりしないか */
-  const free = (x, y, ox, oy) => passage.cost(x, y) <= passage.cost(ox, oy) && cans.every((v) => { const far = Math.hypot(v.x - x, v.y - y); return far > 13 * MM || far >= Math.hypot(v.x - ox, v.y - oy); });
-  const loose = (line) => slacken(line, free, hollow ? floor : Math.max(floor, Math.min(...line.map((p) => p[2])) - 2 * MM)); // 木をくり抜いた穴では、底より下へ垂らさない
+  const dug = hollow ? [] : holes.filter((h) => h.group !== 'pocket'), inDug = (x, y, room) => dug.some((h) => underLine(h.ring, x, y) && toEdge(h.ring, x, y) > room);
+  // 木の中はまっすぐなドリルの穴なので、たるませるのは掘った穴と空洞の中だけ
+  const free = (x, y, ox, oy) => passage.cost(x, y) <= passage.cost(ox, oy) && (hollow || inDug(x, y, 2 * MM)) && cans.every((v) => { const far = Math.hypot(v.x - x, v.y - y); return far > 13 * MM || far >= Math.hypot(v.x - ox, v.y - oy); });
+  /** 掘った穴の上を通る点を、底の木に沈まない高さへ直す。浅い穴と深い穴の境では、浅い方に合わせる */
+  const above = ([x, y, z]) => {
+    for (const [dx, dy] of [[0, 0], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]]) {
+      const here = dug.filter((h) => underLine(h.ring, x + dx * MM, y + dy * MM)), front = here.filter((h) => h.side === 1), rear = here.filter((h) => h.inside);
+      const low = front.length && !rear.length ? surf(x, y) - Math.max(...front.map((h) => h.deep)) + 1.8 * MM : -1, high = rear.length && !front.length ? back + Math.max(...rear.map((h) => h.deep)) - 1.8 * MM : 1;
+      if (low - z < 8 * MM) z = Math.max(z, low); // ずっと深い所の線は、底の下のドリルの穴を通る（レスポールの切り替えの線）
+      if (z - high < 8 * MM) z = Math.min(z, high);
+    }
+    return [x, y, z];
+  };
+  const loose = (line) => {
+    const made = slacken(line, free, hollow ? floor : Math.max(floor, Math.min(...line.map((p) => p[2])) - 2 * MM));
+    if (hollow) return made;
+    const curve = new THREE.CatmullRomCurve3(made.map((p) => V(...p)), false, 'centripetal'), n = Math.max(4, Math.round(curve.getLength() / (5 * MM)));
+    const plain = curve.getSpacedPoints(n).map((p) => p.toArray()), out = plain.map(([x, y]) => !inDug(x, y, 1 * MM));
+    const path = plain.map((p, i) => {
+      if (!i || i === n) return p;
+      let [x, y] = p;
+      if (out[i] && [1, 2, 3].some((k) => !out[i - k]) && [1, 2, 3].some((k) => out[i + k] === false)) { // 穴の角をかすめるだけの所は、穴の中へ寄せる
+        search: for (let r = 1; r <= 6; r++) for (let k = 0; k < 12; k++) {
+          const [nx, ny] = [x + Math.cos(k * PI / 6) * r * MM, y + Math.sin(k * PI / 6) * r * MM];
+          if (inDug(nx, ny, 1.2 * MM)) { [x, y] = [nx, ny]; break search; }
+        }
+      }
+      return above([x, y, p[2]]);
+    });
+    if (flow) bores(path);
+    return path;
+  };
+  /** 透視で見る、木の中を通る線のまわりの、細長いドリルの穴 */
+  const bores = (line) => {
+    const inWood = ([x, y, z]) => !dug.some((h) => underLine(h.ring, x, y) && (h.side === 1 ? z > surf(x, y) - h.deep : z < back + h.deep));
+    const own = b.part('body');
+    let run = [];
+    for (const p of [...line, null]) {
+      if (p && inWood(p)) { run.push(p); continue; }
+      if (run.length > 2) b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(run.map((q) => V(...q))), run.length, 3.2 * MM, 8, false), wood, { finish: 'inner:0' });
+      run = [];
+    }
+    b.part(own);
+  };
   const step = ({ p: [x, y, z], out: [ox, oy] }, d, drop) => [x + ox * d * MM, y + oy * d * MM, Math.max(floor, z - drop * MM)];
   order.forEach((m, i) => road('pickup', roundRect(m.x, m.y, m.w * 0.9, m.h * 0.8, m.r * 0.8, m.turn || 0).map(([x, y]) => [x, y, surf(m.x, m.y) + 1 * MM]), { used: [numbers[i]], closed: true })); // コイルを回る分
   links.forEach(({ kind, from, to, role, used }, n) => {
@@ -816,7 +858,6 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
   if (jack?.bored) made.bore = boreHole(jack, poly, wood); // 胴の横から掘る、差し込み口の穴
   if (holes.frame) made.hollow.frame = holes.frame;
   if (flow) {
-    for (const g of Object.values(roads)) g.userData.buried = Boolean(hollow) || rear.some((v) => v.kind === 'pot'); // 電装が木の中にあり、ピックガードを透かすだけでは見えない
     made.flow = roads;
   }
   (made.pocket ??= {}).plan = pocketPlan(pocket, wood, bolts);
@@ -898,7 +939,7 @@ export function slacken(line, free, floor) {
         const off = wave * high * k * MM, [x, y] = [p.x - way.y / flat * off, p.y + way.x / flat * off];
         if (free(x, y, p.x, p.y)) return [x, y, Math.max(Math.min(p.z, floor), p.z - Math.abs(off) * 0.45)];
       }
-      return [p.x, p.y, Math.max(Math.min(p.z, floor), p.z - Math.abs(wave) * high * 0.45 * MM)];
+      return free(p.x, p.y, p.x, p.y) ? [p.x, p.y, Math.max(Math.min(p.z, floor), p.z - Math.abs(wave) * high * 0.45 * MM)] : p.toArray();
     });
     if (along(points) > along(best)) best = points;
     if (along(best) >= want) return best;
