@@ -70,11 +70,14 @@ export const BOARD_BIND = 0.0018; // その幅（約2mm）
 /* 材質が描くネックと指板の木目の番号。実物の写真に合わせて樹種ごとに描き分ける */
 export const NECK_KIND = 24; // メイプル。胴の木目（gtGrain）の番号より後ろ
 const ROSE_KIND = 25, PAU_KIND = 26, EBONY_KIND = 27, ROAST_KIND = 28, WALNUT_KIND = 29;
+const ALDER_KIND = 31, ASH_KIND = 32;
 export const MAHOGANY_KIND = 30;
 /** 指板の色（gtNeck・baNeck の番号）ごとの樹種 */
-export const BOARD_KINDS = [NECK_KIND, ROSE_KIND, NECK_KIND, ROSE_KIND, ROAST_KIND, NECK_KIND, ROAST_KIND, PAU_KIND, EBONY_KIND];
+export const BOARD_KINDS = [NECK_KIND, ROSE_KIND, NECK_KIND, ROSE_KIND, ROAST_KIND, NECK_KIND, ROAST_KIND, PAU_KIND, EBONY_KIND, ALDER_KIND, ALDER_KIND, ALDER_KIND, ASH_KIND, ASH_KIND, ASH_KIND, 30, WALNUT_KIND]; // 30 はマホガニー
 /** ネックとヘッドの木の色ごとの樹種。無い色はメイプル */
 export const NECK_KINDS = { '#85381a': MAHOGANY_KIND, '#6b4a30': WALNUT_KIND, '#4a2a22': ROSE_KIND, '#965a2e': ROAST_KIND };
+/** ネックの木目の種類。アッシュはメイプルと同じ色なので、胴にだけあった木は番号で決める。value = gtWood・baWood の番号 */
+export const neckKindOf = (value, hex) => (value >= window.FaceParts.NECK_WOOD_PICK ? (value < window.FaceParts.NECK_WOOD_PICK + 3 ? ALDER_KIND : ASH_KIND) : NECK_KINDS[hex] || NECK_KIND);
 /*
  * ネックの塗装。1 グロス（厚いラッカーやポリ）, 2 サテン（つや消しのポリ）, 3 オイル（オイルとワックス、または無塗装）
  * 形ごとの標準は、メーカーや販売店の仕様表に合わせる。ここに無い形はグロス
@@ -140,7 +143,7 @@ export const GRAIN_MESH = [
   [0.0075, [0.01, 0.0034], [0.0036, 0.0075], [0.0038, 0.0065], [0.005, 0.005], [0.0038, 0.0038], [0.007, 0.0034], [0.006, 0.0036], [0.005, 0.004], [0.006, 0.0036], [0.006, 0.0032], [0.006, 0.0032], [0.0035, 0.0035]],
 ];
 /** 頂点の色で描くときの木目の番号。樹種ごとの木目（14〜）は、近い柾目か板目で描く */
-export const sketchGrain = (grain) => (grain > 13 ? ([15, 16, 19].includes(grain) ? 3 : 2) : grain);
+export const sketchGrain = (grain) => (grain > 13 ? ([15, 16, 19, 20, 21, 22].includes(grain) ? 3 : 2) : grain);
 export const HEAD_BIND = 0.0018; // ヘッドのフチの幅
 export const NECK_BODY = 11; // gtWood・baWood の番号
 export const HEAD_JOIN = 0.06; // ネックスルーとセットネックで、ヘッドの裏へつなぐ長さ
