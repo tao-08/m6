@@ -244,23 +244,23 @@ const drumKeyScrew = (x, y, z) => { // 横向きに出たネジ
 
 /** 響き線を張り替える金具（P88AC）。胴の面が z = 0。line = ひもを留める所 [z, y] */
 function strainerP88() {
-  const chrome = [], steel = [];
+  const chrome = [], steel = []; // steel は動く所だけにある
   const plate = [[-9, -30], [9, -30], [10.4, 0], [9, 27], [4, 29], [-4, 29], [-9, 27], [-10.4, 0]];
   chrome.push(loft(plate, [], [{ z: () => 19, inset: 0.6 }, { z: () => 20, inset: 0 }, { z: () => 29, inset: 0 }, { z: () => 31, inset: 2 }]).applyMatrix4(at(0, -8, 0)));
   // 胴に付く台と、斜めに張り出す腕
   chrome.push(brick(24, 12, 5, 1).applyMatrix4(at(0, 24, 2.4)), brick(24, 12, 5, 1).applyMatrix4(at(0, -26, 2.4)));
   for (const s of [-1, 1]) chrome.push(slab([[2, 19], [9, 10], [9, -15], [2, -22], [2, -31], [15, -20], [15, 14], [2, 30]], 3, 0.5).applyMatrix4(at(s * 8.5, 0, 0)), slab([[2, 32], [2, 18], [20, 4], [20, 16]], 3.4, 0.6).applyMatrix4(at(s * 8.5, 0, 0)));
   // 張りを変えるつまみ
-  chrome.push(fluted([[7.6, 0, 0], [9.6, 1.2, 0.6], [10.4, 3, 1.3], [10.4, 12, 1.3], [9.6, 14.4, 0.8], [7.4, 15.8, 0], [0.01, 16.2, 0]], 18).applyMatrix4(turned('X', -PI / 2)).applyMatrix4(at(0, 28, 25)), lathe([[6, 20], [4.4, 22], [3.8, 25], [5.6, 29]], 24).applyMatrix4(at(0, 0, 25)));
+  const knob = { at: [0, 28, 25], geos: [fluted([[7.6, 0, 0], [9.6, 1.2, 0.6], [10.4, 3, 1.3], [10.4, 12, 1.3], [9.6, 14.4, 0.8], [7.4, 15.8, 0], [0.01, 16.2, 0]], 18).applyMatrix4(turned('X', -PI / 2))] };
+  chrome.push(lathe([[6, 20], [4.4, 22], [3.8, 25], [5.6, 29]], 24).applyMatrix4(at(0, 0, 25)));
   // 切り替えのレバー。わきに沿って上へ伸び、先が外へ反る
   const bend = [[14, -34], [15, -22], [18, -6], [17, 10], [18, 26], [22, 42], [29, 56], [32, 60]];
   const rows = bend.map(([z, y], i) => { const wide = [3.4, 5.6, 6.6, 5, 4.4, 5, 6.4, 6.6][i], [x, thick] = [12.8 + max(0, y) * 0.02, 1.7]; return [[x - thick, y, z - wide], [x + thick, y, z - wide + 0.6], [x + thick, y, z + wide - 0.6], [x - thick, y, z + wide]]; });
   const caps = []; for (const [row, flip] of [[rows[0], false], [rows.at(-1), true]]) for (let i = 1; i < 3; i++) caps.push(...row[0], ...(flip ? row[i + 1] : row[i]), ...(flip ? row[i] : row[i + 1]));
-  chrome.push(grid([...rows].reverse(), true, 40), crease(caps));
-  // ひもの押さえ
-  chrome.push(brick(40, 7, 3.4, 1.2).applyMatrix4(at(0, -42, 25.5)), brick(38, 7, 3, 1).applyMatrix4(at(0, -42, 21)));
-  steel.push(...drumKeyScrew(-15, -42, 27), ...drumKeyScrew(15, -42, 27));
-  return { chrome, steel, line: [23.4, -42] };
+  const lever = { at: [0, -30, 15], geos: [grid([...rows].reverse(), true, 40), crease(caps)] };
+  // ひもの押さえ。レバーとつまみで上下する
+  const grip = { chrome: [brick(20, 26, 2, 0.4).applyMatrix4(at(0, -29, 19)), brick(40, 7, 3.4, 1.2).applyMatrix4(at(0, -42, 25.5)), brick(38, 7, 3, 1).applyMatrix4(at(0, -42, 21))], steel: [...drumKeyScrew(-15, -42, 27), ...drumKeyScrew(15, -42, 27)] };
+  return { chrome, steel, knob, lever, grip, line: [23.4, -42] };
 }
 /** 反対側の留め具（P35P）。左が細く、右が太い波の形 */
 function buttP35() {
@@ -271,12 +271,15 @@ function buttP35() {
 /** SR-15。箱の前に、斜めの面の付いた長いレバーがかぶさる */
 function strainerSR15() {
   const chrome = [brick(27, 54, 15, 1.4).applyMatrix4(at(0, 0, 9))];
-  const lever = [[-12.5, -28], [9, -28], [12, -24], [12.6, 6], [11, 24], [9.4, 44], [7, 48.6], [-1, 48.6], [-3.4, 44], [-4, 26], [-12.5, 22]];
-  chrome.push(loft(lever, [], [{ z: () => 16.6, inset: 0.4 }, { z: () => 17.4, inset: 0 }, { z: (y) => 24 + y * 0.05, inset: 0 }, { z: (y) => 25.6 + y * 0.05, inset: 1.6 }]));
-  chrome.push(loft([[-12, -27], [-1, -27], [-4, 2], [-6, 21], [-12, 21]], [], [{ z: () => 22, inset: 0 }, { z: () => 26.6, inset: 0 }, { z: () => 28, inset: 1.6 }]));
-  chrome.push(fluted([[4.4, 0, 0.1], [4.9, 0.8, 0.5], [4.9, 9, 0.5], [4.2, 10, 0.1], [0.01, 10.4, 0]], 22).applyMatrix4(turned('X', -PI / 2)).applyMatrix4(at(-8, 31, 10)), spin([[2.6, 0], [2.6, 6]], 14).applyMatrix4(turned('X', -PI / 2)).applyMatrix4(at(-8, 26, 10)));
-  chrome.push(brick(32, 8, 5, 1).applyMatrix4(at(0, -34, 13)), brick(30, 8, 4, 1).applyMatrix4(at(0, -34, 7.6)), brick(8, 8, 6, 0.6).applyMatrix4(at(0, -29, 9)));
-  return { chrome, steel: [...drumKeyScrew(-11, -34, 15.4), ...drumKeyScrew(11, -34, 15.4)], rubber: [brick(29.6, 57, 2.6, 0.5).applyMatrix4(at(0, 0, 0.4))], line: [10.2, -34] };
+  const face = [[-12.5, -28], [9, -28], [12, -24], [12.6, 6], [11, 24], [9.4, 44], [7, 48.6], [-1, 48.6], [-3.4, 44], [-4, 26], [-12.5, 22]];
+  const lever = { at: [0, -26, 17], geos: [
+    loft(face, [], [{ z: () => 16.6, inset: 0.4 }, { z: () => 17.4, inset: 0 }, { z: (y) => 24 + y * 0.05, inset: 0 }, { z: (y) => 25.6 + y * 0.05, inset: 1.6 }]),
+    loft([[-12, -27], [-1, -27], [-4, 2], [-6, 21], [-12, 21]], [], [{ z: () => 22, inset: 0 }, { z: () => 26.6, inset: 0 }, { z: () => 28, inset: 1.6 }]),
+  ] };
+  const knob = { at: [-8, 31, 10], geos: [fluted([[4.4, 0, 0.1], [4.9, 0.8, 0.5], [4.9, 9, 0.5], [4.2, 10, 0.1], [0.01, 10.4, 0]], 22).applyMatrix4(turned('X', -PI / 2))] };
+  chrome.push(spin([[2.6, 0], [2.6, 6]], 14).applyMatrix4(turned('X', -PI / 2)).applyMatrix4(at(-8, 26, 10)), brick(8, 14, 6, 0.6).applyMatrix4(at(0, -29, 9)));
+  const grip = { chrome: [brick(18, 22, 2, 0.4).applyMatrix4(at(0, -24, 7.6)), brick(32, 8, 5, 1).applyMatrix4(at(0, -34, 13)), brick(30, 8, 4, 1).applyMatrix4(at(0, -34, 7.6))], steel: [...drumKeyScrew(-11, -34, 15.4), ...drumKeyScrew(11, -34, 15.4)] };
+  return { chrome, steel: [], knob, lever, grip, rubber: [brick(29.6, 57, 2.6, 0.5).applyMatrix4(at(0, 0, 0.4))], line: [10.2, -34] };
 }
 function buttSR18() {
   return { chrome: [brick(44, 15, 9, 1.2).applyMatrix4(at(0, 0, 5)), brick(33, 14.4, 6, 1.6).applyMatrix4(at(0, 0, 14.6))], steel: [...drumKeyScrew(-11.5, 0, 17.4), ...drumKeyScrew(11.5, 0, 17.4)], rubber: [brick(47, 18, 2.6, 0.5).applyMatrix4(at(0, 0, 0.2))], line: [10.6, 0] };
@@ -299,6 +302,10 @@ export function snareRoom(renderer) {
 
 /* ----- 組み立て ----- */
 
+/** 標準の締め具合（手で締まった所からの回転数）と上限。音の側（snare_sound.js）と同じ値。ねじは 12-24 で、1回転 1.058mm */
+export const TURNS = { batter: 1.5, reso: 2.6 }, MOST = 4;
+const PITCH = 25.4 / 24;
+
 /** 同じ材質の形を1つにまとめる */
 function merged(geos) {
   const flat = geos.map((g) => (g.index ? g.toNonIndexed() : g)), out = new THREE.BufferGeometry();
@@ -315,10 +322,16 @@ function merged(geos) {
  *   shell 'carbon' | 'aluminum'、hoop 'diecast' | 'triple'、metal 'chrome' | 'black'、batter・reso 'coated' | 'ebony' | 'hazy' | 'clear'
  * 返す物:
  *   object   scene に足す物
- *   groups   { shell, batter, reso, hoops, lugs, strainer, wires }（部品ごとの Group）
+ *   groups   { shell, batter, reso, batterHoop, resoHoop, lugs, strainer, wires }（部品ごとの Group。フープには締めるボルトも入る）
  *   head     打面 { center, radius, rim }（m。rim = フープの外の半径）
- *   touch(ray)  当たった所 { how: 'head' | 'rim', at: 0〜1, point } か null
- *   shake(force)・tick(秒)  叩いた打面の揺れ。tick は動いている間 true
+ *   touch(ray)  当たった所 { how: 'head' | 'rim', at: 0〜1, point } か null（外した所には当たらない）
+ *   shake(force)・tick(秒)  叩いた打面の揺れと、部品の動き。tick は動いている間 true
+ *   state    { batter: [締めた回転数×10], reso: [同じ], strain: 0〜1, lever: true | false }。ボルトの0番は +x に一番近い所、打面の上から見て右回り（裏も同じ並び）
+ *   tune(変える所, now)  state を変える。now = true なら動きを付けず、その場で合わせる
+ *   parts    { batterHead, batterHoop, resoHead, resoHoop, wires } = 付いているか
+ *   attach(name, on, now)  付け外し。先に外す物・先に付ける物も一緒に動く
+ *   pick(ray)  当たった部品の名前（parts の名前）か null
+ *   spot(name, i)  'batter'・'reso' の i 番のボルトの頭、'strainer' の場所 { point, angle }（m、angle は正面から +x へ回る角度）
  *   size, dispose()
  */
 export function createSnare(kind, look = {}) {
@@ -327,7 +340,7 @@ export function createSnare(kind, look = {}) {
   const use = { ...spec.look, ...look }, stuff = createMaterials(), { r, wall, rod, lugs } = spec, top = spec.depth / 2;
   const root = new THREE.Group(), body = new THREE.Group(), groups = {};
   root.name = kind; root.add(body); body.scale.setScalar(0.001);
-  for (const name of ['shell', 'batter', 'reso', 'hoops', 'lugs', 'strainer', 'wires']) { groups[name] = new THREE.Group(); groups[name].name = name; body.add(groups[name]); }
+  for (const name of ['shell', 'batter', 'reso', 'batterHoop', 'resoHoop', 'lugs', 'strainer', 'wires']) { groups[name] = new THREE.Group(); groups[name].name = name; body.add(groups[name]); }
   const put = (group, material, geos, name = material) => {
     const mesh = new THREE.Mesh(merged([geos].flat()), stuff.get(material)); mesh.name = name; groups[group].add(mesh); return mesh;
   };
@@ -381,17 +394,17 @@ export function createSnare(kind, look = {}) {
   put('reso', use.reso, flipped([film(top)]), 'reso').renderOrder = 2;
   put('reso', 'ring', flipped([fleshHoop(top)]), 'reso ring');
   const frame = { top, rod, lugs, thick: 2.3 };
-  put('hoops', use.metal, hoop(use.hoop, { ...frame, gates: [] }), 'hoop top');
-  put('hoops', use.metal, flipped(hoop(use.hoop, { ...frame, gates: [180 - spec.strainer, 180 - spec.butt] })), 'hoop bottom');
+  put('batterHoop', use.metal, hoop(use.hoop, { ...frame, gates: [] }), 'hoop top');
+  put('resoHoop', use.metal, flipped(hoop(use.hoop, { ...frame, gates: [180 - spec.strainer, 180 - spec.butt] })), 'hoop bottom');
 
   /* ラグとボルト。1本ぶんを作って並べる */
   const seat = use.hoop === 'diecast' ? top - 3 : top - 4.4, spread = [];
   for (let i = 0; i < lugs; i++) spread.push(turned('Y', 360 / lugs * (i + 0.5) * RAD));
-  const many = (material, geos, name) => {
+  const many = (material, geos, name, group = 'lugs') => {
     const mesh = new THREE.InstancedMesh(merged([geos].flat()), stuff.get(material), lugs); mesh.name = name;
-    spread.forEach((m, i) => mesh.setMatrixAt(i, m)); mesh.computeBoundingSphere(); mesh.computeBoundingBox(); groups.lugs.add(mesh); return mesh;
+    spread.forEach((m, i) => mesh.setMatrixAt(i, m)); mesh.computeBoundingSphere(); mesh.computeBoundingBox(); groups[group].add(mesh); return mesh;
   };
-  const pair = (geos) => [...geos, ...flipped(geos).map((g) => g.applyMatrix4(turned('Y', PI)))]; // 上と下の両方
+  const under = (geos) => flipped(geos).map((g) => g.applyMatrix4(turned('Y', PI)));
   // 胴に付く面は抜く。ビードの裏のくぼみから見えてしまうため
   const outer = (geos) => geos.map((geo) => {
     const g = geo.index ? geo.toNonIndexed() : geo, { normal } = g.attributes, keep = [], out = new THREE.BufferGeometry();
@@ -400,25 +413,44 @@ export function createSnare(kind, look = {}) {
     return out.applyMatrix4(at(0, 0, r));
   });
   many(use.metal, outer(lug.metal), 'lug'); many('rubber', outer(lug.rubber), 'gasket');
-  const thread = new THREE.CylinderGeometry(2.7, 2.7, seat - lug.half - 6, 14, 1, true).applyMatrix4(at(0, (seat - 6 + lug.half) / 2, rod));
-  many('thread', pair([thread]), 'rod').material.bumpMap.repeat.y = Math.round((seat - lug.half - 6) / 1.06);
+  // ボルトの下は、ゆるめて上がっても抜けて見えない長さだけラグの中に入れておく
+  const inside = 14, long = seat - 6 - lug.half + inside;
+  const thread = new THREE.CylinderGeometry(2.7, 2.7, long, 14, 1, true).applyMatrix4(at(0, seat - 6 - long / 2, rod));
   const plain = new THREE.CylinderGeometry(2.6, 2.6, 9, 14, 1, true).applyMatrix4(at(0, seat - 4, rod));
-  many('steel', pair([plain, ...keyHead().map((g) => g.applyMatrix4(at(0, seat + 2, rod)))]), 'bolt');
-  many(use.hoop === 'diecast' ? use.metal : 'rubber', pair([lathe([[0.01, 0], [6.2, 0], [6.4, 0.5], [6.4, 1.6], [5.8, 2.1], [0.01, 2.1]], 24).applyMatrix4(at(0, seat, rod))]), 'washer');
-  many(kind === 'lm402' ? 'chrome' : 'brass', pair([lathe([[4.1, -3], [4.1, 3], [3.6, 3.6], [2.4, 3.6]], 20).applyMatrix4(at(0, lug.half, rod))]), 'collar');
+  const washer = lathe([[0.01, 0], [6.2, 0], [6.4, 0.5], [6.4, 1.6], [5.8, 2.1], [0.01, 2.1]], 24).applyMatrix4(at(0, seat, rod));
+  const bolts = {};
+  for (const [side, way] of [['batter', (g) => g], ['reso', under]]) {
+    bolts[side] = [
+      many('thread', way([thread]), 'rod', `${side}Hoop`),
+      many('steel', way([plain, ...keyHead().map((g) => g.applyMatrix4(at(0, seat + 2, rod)))]), 'bolt', `${side}Hoop`),
+      many(use.hoop === 'diecast' ? use.metal : 'rubber', way([washer]), 'washer', `${side}Hoop`),
+    ];
+  }
+  stuff.get('thread').bumpMap.repeat.y = Math.round(long / 1.06);
+  const collar = [lathe([[4.1, -3], [4.1, 3], [3.6, 3.6], [2.4, 3.6]], 20).applyMatrix4(at(0, lug.half, rod))];
+  many(kind === 'lm402' ? 'chrome' : 'brass', [...collar, ...under(collar)], 'collar');
 
   /* ストレイナーと響き線 */
-  const [throwOff, butt] = kind === 'lm402' ? [strainerP88(), buttP35()] : [strainerSR15(), buttSR18()], ends = [];
+  const [throwOff, butt] = kind === 'lm402' ? [strainerP88(), buttP35()] : [strainerSR15(), buttSR18()], ends = [], moving = {};
   for (const [unit, deg, y] of [[throwOff, spec.strainer, 0], [butt, spec.butt, kind === 'lm402' ? -47 : -36]]) {
     const m = mount(deg, r, y), here = (list) => list.map((g) => g.applyMatrix4(m));
-    put('strainer', use.metal, here(unit.chrome), 'strainer'); put('strainer', 'steel', here(unit.steel), 'strainer screws');
+    put('strainer', use.metal, here(unit.chrome), 'strainer');
+    if (unit.steel.length) put('strainer', 'steel', here(unit.steel), 'strainer screws');
+    if (unit.grip) { // つまみ・レバー・ひもの押さえは、金具の座標のまま別々に動かす
+      const base = new THREE.Group(); base.applyMatrix4(m); groups.strainer.add(base);
+      for (const [name, part] of [['knob', unit.knob], ['lever', unit.lever], ['grip', { at: [0, 0, 0], geos: unit.grip.chrome }]]) {
+        const node = new THREE.Group(), [x, up, z] = part.at; node.name = name; node.position.set(x, up, z); base.add(node); moving[name] = node;
+        node.add(new THREE.Mesh(merged(part.geos).applyMatrix4(name === 'lever' ? at(-x, -up, -z) : at(0, 0, 0)), stuff.get(use.metal)));
+        if (name === 'grip') node.add(new THREE.Mesh(merged(unit.grip.steel), stuff.get('steel')));
+      }
+    }
     if (unit.rubber) put('strainer', 'rubber', here(unit.rubber), 'strainer pad');
     ends.push({ deg, z: r + unit.line[0], y: y + unit.line[1], tail: unit === butt ? 46 : 5 }); // tail = 留めた所から上に余る長さ
   }
   if (use.wires) {
     const { strands, plate, wire } = use.wires, wide = strands * 1.95, low = -top - 1.2, reach = 143, across = turned('Y', spec.strainer * RAD);
     const coils = [];
-    for (let i = 0; i < strands; i++) coils.push(new THREE.CylinderGeometry(0.85, 0.85, reach * 2, 7, 1, true).applyMatrix4(turned('X', PI / 2)).applyMatrix4(at((i - (strands - 1) / 2) * 1.95, low, 0)).applyMatrix4(across));
+    for (let i = 0; i < strands; i++) coils.push(new THREE.CylinderGeometry(0.85, 0.85, reach * 2, 7, 12, true).applyMatrix4(turned('X', PI / 2)).applyMatrix4(at((i - (strands - 1) / 2) * 1.95, low, 0)).applyMatrix4(across));
     put('wires', `coil:${wire}`, coils, 'coils');
     put('wires', plate, [-1, 1].flatMap((s) => [brick(wide + 5, 0.9, 15, 0.3).applyMatrix4(at(0, low - 0.6, s * (reach + 5))), brick(wide + 4, 0.8, 4, 0.3).applyMatrix4(at(0, low - 1.5, s * (reach + 2)))]).map((g) => g.applyMatrix4(across)), 'plates');
     // ひも。板から裏のフープの窓を抜けて、外側を上がり、金具で留まる
@@ -438,32 +470,150 @@ export function createSnare(kind, look = {}) {
   const size = box.getSize(new THREE.Vector3()), rim = (use.hoop === 'diecast' ? 188 : 191) / 1000;
   const head = { center: new THREE.Vector3(0, top / 1000 + lift, 0), radius: 0.177, rim };
 
+  /* 締め具合。標準の形からの差だけ、フープとヘッドのふちを上下させる */
+  const state = { batter: Array(lugs).fill(TURNS.batter), reso: Array(lugs).fill(TURNS.reso), strain: 0.5, lever: true };
+  const now = { batter: [...state.batter], reso: [...state.reso], strain: 0.5, lever: 1 };
+  const lugAt = (i) => (lugs / 4 - 0.5 - i + lugs * 2) % lugs; // 0番 = +x。角度の並び（正面から +x へ）とは逆に回る
+  const flex = use.hoop === 'diecast' ? 0.04 : 0.12; // ボルトの間は、フープがしなって遅れる分
+  /** 点ごとに、周りのどこにあるか（ボルト何本目か）と、ふちに付いて動く割合を先に出しておく */
+  const follow = (mesh, weight = () => 1) => {
+    const p = mesh.geometry.attributes.position, seat = new Float32Array(p.count), share = new Float32Array(p.count);
+    for (let i = 0; i < p.count; i++) { const [x, z] = [p.getX(i), p.getZ(i)]; seat[i] = ((Math.atan2(x, z) / PI / 2 + 1) % 1) * lugs; share[i] = weight(hypot(x, z)); }
+    return { p, rest: p.array.slice(), seat, share };
+  };
+  const edge = (far) => { const t = min(1, max(0, (far - 175.4) / 5.6)); return t * t * (3 - 2 * t); };
+  const named = (group, name) => groups[group].children.find((o) => o.name === name);
+  const skinned = follow(batter, edge), rims = {
+    batter: [follow(named('batterHoop', 'hoop top')), follow(named('batter', 'batter ring')), skinned],
+    reso: [follow(named('resoHoop', 'hoop bottom')), follow(named('reso', 'reso ring')), follow(named('reso', 'reso'), edge)],
+  };
+  const FINE = 24, table = new Float32Array(lugs * FINE + 1), spin1 = new THREE.Matrix4(), placed = new THREE.Matrix4();
+  function squeeze(side) {
+    const way = side === 'batter' ? -1 : 1, sunk = [];
+    for (let i = 0; i < lugs; i++) sunk[lugAt(i)] = way * PITCH * (now[side][i] - TURNS[side]);
+    for (let n = 0; n < table.length; n++) {
+      // ボルトは半分ずれた所にある。隣どうしを滑らかにつなぐ
+      const q = n / FINE - 0.5 + lugs, k = Math.floor(q), t = q - k, [a, b, c, d] = [-1, 0, 1, 2].map((e) => sunk[(k + e) % lugs]);
+      const y = b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+      table[n] = y * (1 - flex * Math.sin(PI * t) ** 2);
+    }
+    for (const { p, rest, seat, share } of rims[side]) {
+      for (let i = 0; i < p.count; i++) if (share[i]) { const q = seat[i] * FINE, n = min(table.length - 2, Math.floor(q)), y = table[n] + (table[n + 1] - table[n]) * (q - n); p.array[i * 3 + 1] = rest[i * 3 + 1] + y * share[i]; }
+      p.needsUpdate = true;
+    }
+    for (let i = 0; i < lugs; i++) {
+      const k = lugAt(i), turn = way * 2 * PI * (now[side][i] - TURNS[side]);
+      placed.copy(spread[k]).multiply(at(0, sunk[k], rod)).multiply(spin1.makeRotationY(turn)).multiply(at(0, 0, -rod));
+      for (const mesh of bolts[side]) { mesh.setMatrixAt(i, placed); mesh.instanceMatrix.needsUpdate = true; }
+    }
+  }
+  /* ストレイナー。つまみで引き上げ、レバーを倒すと下がってスナッピーがたるむ */
+  const along = turned('Y', -spec.strainer * RAD), strung = groups.wires.children.map((mesh) => {
+    const p = mesh.geometry.attributes.position, rest = p.array.slice(), v = new THREE.Vector3(), sag = new Float32Array(p.count), pull = new Float32Array(p.count);
+    const step = (a, b, x) => { const t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(along);
+      if (mesh.name === 'coils') sag[i] = 0.55 + 0.45 * (1 - (v.z / 143) ** 2);
+      else if (mesh.name === 'plates') sag[i] = 0.55;
+      else { const far = hypot(v.x, v.z); sag[i] = 0.55 * (1 - step(170, 188, far)); pull[i] = v.z > 0 ? step(-top + 3, -top + 18, v.y) : 0; }
+    }
+    return { p, rest, sag, pull };
+  });
+  function string() {
+    const lift = (now.strain - 0.5) * 6 - 7 * (1 - now.lever), slack = 5 * (1 - now.lever) + 5 * max(0, 0.35 - now.strain) * now.lever;
+    moving.knob.rotation.y = -(now.strain - 0.5) * 4 * PI;
+    moving.lever.rotation.x = 0.96 * (1 - now.lever);
+    moving.grip.position.y = lift;
+    for (const { p, rest, sag, pull } of strung) { for (let i = 0; i < p.count; i++) p.array[i * 3 + 1] = rest[i * 3 + 1] - slack * sag[i] + lift * pull[i]; p.needsUpdate = true; }
+  }
+
+  /* 付け外し。並びの後ろの物から外し、前の物から付ける */
+  const CHAINS = [['batterHead', 'batterHoop'], ['resoHead', 'resoHoop', 'wires']], HOLDER = { batterHead: 'batter', resoHead: 'reso', batterHoop: 'batterHoop', resoHoop: 'resoHoop', wires: 'wires' };
+  const parts = {}, put01 = {};
+  for (const name of CHAINS.flat()) parts[name] = !!(name !== 'wires' || use.wires), put01[name] = parts[name] ? 1 : 0;
+  const seatParts = () => { for (const [name, group] of Object.entries(HOLDER)) { const t = put01[name], e = 1 - t * t * (3 - 2 * t); groups[group].visible = t > 0; groups[group].position.y = (name.startsWith('batter') ? 1 : -1) * 460 * e; } };
+  function carry(dt) {
+    let busy = false;
+    for (const chain of CHAINS) chain.forEach((name, i) => {
+      const goal = parts[name] ? 1 : 0;
+      if (put01[name] === goal) return;
+      busy = true;
+      if (goal ? i && put01[chain[i - 1]] < 0.6 : chain.slice(i + 1).some((n) => put01[n] > 0.6)) return;
+      put01[name] = goal ? min(1, put01[name] + dt / 0.55) : max(0, put01[name] - dt / 0.55);
+    });
+    if (busy) seatParts();
+    return busy;
+  }
+  /** 今の形を目標へ寄せる。rate = 1 でその場で合わせる */
+  function ease(rate) {
+    let busy = false;
+    const near = (from, to) => { if (from === to) return to; busy = true; return rate === 1 || abs(to - from) < 0.002 ? to : from + (to - from) * rate; };
+    for (const side of ['batter', 'reso']) {
+      const before = busy; busy = false;
+      now[side] = now[side].map((v, i) => near(v, state[side][i]));
+      if (busy) squeeze(side);
+      busy ||= before;
+    }
+    const before = busy; busy = false;
+    now.strain = near(now.strain, state.strain); now.lever = near(now.lever, state.lever ? 1 : 0);
+    if (busy) string();
+    return busy || before;
+  }
+
   /* 叩いた所と揺れ */
-  const rest = skin.attributes.position ? batter.geometry.attributes.position.array.slice() : null, plane = new THREE.Plane(), hit = new THREE.Vector3();
+  const plane = new THREE.Plane(), hit = new THREE.Vector3(), caster = new THREE.Raycaster();
   let sway = 0, clock = 0;
+  function wobble(dt) {
+    if (!sway) return false;
+    clock += dt; sway *= Math.exp(-dt * 16);
+    if (sway < 0.02) sway = 0;
+    // ゆるいヘッドほど、大きくゆっくり揺れる
+    const mean = now.batter.reduce((a, b) => a + b, 0) / lugs, loose = parts.batterHoop ? min(1.6, Math.sqrt(TURNS.batter / max(0.4, mean))) : 1.6;
+    const { p, rest } = skinned, push = -2.6 * loose * sway * cos(clock * 95 / loose);
+    for (let i = 0; i < p.count; i++) { const far = hypot(rest[i * 3], rest[i * 3 + 2]) / 172; if (far < 1) p.setY(i, rest[i * 3 + 1] + push * (1 - far * far)); }
+    p.needsUpdate = true;
+    return true;
+  }
   return {
-    kind, object: root, groups, head, size,
+    kind, object: root, groups, head, size, state, parts,
     touch(ray) {
       if (ray.direction.y >= 0) return null;
       // 打面より少し高いフープの上の面を先に見る
-      for (const [y, from, to, how] of [[head.center.y + 0.011, 0.1795, rim, 'rim'], [head.center.y, 0, 0.1795, 'head']]) {
+      for (const [y, from, to, how, on] of [[head.center.y + 0.011, 0.1795, rim, 'rim', parts.batterHoop], [head.center.y, 0, 0.1795, 'head', parts.batterHead]]) {
         plane.set(new THREE.Vector3(0, 1, 0), -y);
-        if (!ray.intersectPlane(plane, hit)) continue;
+        if (!on || !ray.intersectPlane(plane, hit)) continue;
         const far = hypot(hit.x, hit.z);
         if (far >= from && far <= to) return { how, at: min(1, far / head.radius), point: hit.clone() };
       }
       return null;
     },
-    shake(force) { sway = max(sway, min(1, max(0, force))); clock = 0; },
-    tick(dt) {
-      if (!sway) return false;
-      clock += dt; sway *= Math.exp(-dt * 16);
-      if (sway < 0.02) sway = 0;
-      const list = batter.geometry.attributes.position, push = -2.6 * sway * cos(clock * 95);
-      for (let i = 0; i < list.count; i++) { const far = hypot(rest[i * 3], rest[i * 3 + 2]) / 172; if (far < 1) list.setY(i, rest[i * 3 + 1] + push * (1 - far * far)); }
-      list.needsUpdate = true;
-      return true;
+    tune({ batter: a, reso: b, strain, lever } = {}, atOnce = false) {
+      const turns = (v) => min(MOST, max(0, v));
+      if (a) state.batter = a.map(turns);
+      if (b) state.reso = b.map(turns);
+      if (strain !== undefined) state.strain = min(1, max(0, strain));
+      if (lever !== undefined) state.lever = !!lever;
+      if (atOnce) ease(1);
     },
+    attach(name, on, atOnce = false) {
+      const chain = CHAINS.find((c) => c.includes(name)), i = chain.indexOf(name);
+      for (const n of on ? chain.slice(0, i + 1) : chain.slice(i)) if (n !== 'wires' || use.wires) parts[n] = on;
+      if (atOnce) { for (const n of chain) put01[n] = parts[n] ? 1 : 0; seatParts(); }
+    },
+    pick(ray) {
+      caster.ray.copy(ray);
+      // 見えている物だけを調べる（外した Group も Raycaster は当ててしまう）
+      const found = caster.intersectObjects(Object.values(groups).filter((g) => g.visible), true)[0];
+      for (let o = found?.object; o; o = o.parent) { const name = Object.keys(HOLDER).find((n) => groups[HOLDER[n]] === o); if (name) return name; }
+      return null;
+    },
+    spot(name, i = 0) {
+      const angle = name === 'strainer' ? spec.strainer * RAD : 360 / lugs * (lugAt(i) + 0.5) * RAD, way = name === 'reso' ? -1 : 1, far = name === 'strainer' ? r + 20 : rod;
+      const y = name === 'strainer' ? 0 : way * (seat + 14 - PITCH * (now[name][i] - TURNS[name]));
+      return { point: new THREE.Vector3(Math.sin(angle) * far, y, cos(angle) * far).multiplyScalar(0.001).add(new THREE.Vector3(0, lift, 0)), angle };
+    },
+    shake(force) { sway = max(sway, min(1, max(0, force))); clock = 0; },
+    tick(dt) { const a = ease(1 - Math.exp(-dt * 14)), b = carry(dt), c = wobble(dt); return a || b || c; },
     dispose() { root.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.dispose?.(); } }); stuff.dispose(); root.removeFromParent(); },
   };
 }
