@@ -39,6 +39,14 @@ console.log('  ok   部品: 名前と見本の数が項目と同じ');
   assert.deepEqual(['Peg', 'Bridge', 'String'].map((name) => missing({ gtOff: withOff(0, name, true) }, 'gt').hide), [['peg', 'string'], ['bridge', 'string'], ['string']]);
   assert.deepEqual(missing({}, 'gt'), { hide: [], cavity: [] });
 }
+// 縦の溝のあるノブ。溝の谷まで、下の土台と上の頭が届いている（すき間から下が見えない）
+{
+  const { PRINTED } = await import('../assets/guitar_knob.js');
+  for (const [name, { parts, ribs }] of Object.entries(PRINTED)) if (ribs) {
+    const [[low, from], [high, to], , deep] = ribs, reach = (test) => Math.min(...parts.filter((line) => test(line[0][1])).map((line) => Math.min(...line.filter(([r]) => r > 0).map(([r]) => r))));
+    assert.ok(reach((z) => z < from) <= low - deep && reach((z) => z >= to) <= high - deep, `${name}: 溝と土台か頭の間にすき間がある`);
+  }
+}
 // Fit は桁ごとに別々に変わる
 assert.deepEqual([withFit(5650, 'Pin', 2), withFit(withFit(0, 'Plate', 5), 'Bridge', 6), FITS.map((name) => fitOf(5136, name))], [5620, 5006, [6, 3, 1, 5]]);
 // ネジの色の番号
