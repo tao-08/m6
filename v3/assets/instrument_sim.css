@@ -17,13 +17,17 @@
 .isim-stage.is-bench { background: color-mix(in srgb, var(--muted) 45%, var(--surface-2)); } /* 白い板だけを見せる間は、背景を沈める */
 .isim-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .isim-stage__full { position: absolute; right: 10px; top: 10px; z-index: 1; width: 44px; height: 44px; background: var(--surface); }
-.isim-stage__reset { position: absolute; right: 10px; top: 60px; z-index: 1; width: 44px; height: 44px; background: var(--surface); }
+.isim-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.isim-actions .icon-btn { width: 44px; height: 44px; }
 .isim-stage__tools { position: absolute; right: 10px; bottom: 10px; z-index: 1; display: flex; gap: 6px; }
 .isim-stage__tools .icon-btn { width: 44px; height: 44px; background: var(--surface); }
 .isim-fav[aria-pressed="true"] { color: var(--accent); }
 .isim-fav[aria-pressed="true"] .icon { font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 24; }
 .isim-stage__looks { position: absolute; left: 10px; bottom: 10px; z-index: 1; display: grid; gap: 6px; }
 .isim-stage__looks .icon-btn { width: 44px; height: 44px; background: var(--surface); }
+/* モードの切り替えを知らせる札（ボタンを押すと出て、少しして消える） */
+.isim-stage__pop { position: absolute; left: 50%; top: 50%; z-index: 2; transform: translate(-50%, -50%); padding: 6px 14px; border-radius: var(--r-full); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-pop); font-size: var(--fs-sm); font-weight: 700; pointer-events: none; }
+.isim-stage__pop[hidden] { display: none; }
 .isim-stage__err { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; color: var(--muted); font-size: var(--fs-sm); text-align: center; }
 
 .isim-stage__fold { display: none; }
@@ -51,9 +55,11 @@
 .isim-step-nav__name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* 選ぶカード。上半分に楽器、下半分に1項目だけを出し、画面の高さに収める */
 .isim[data-workshop] { height: calc(100dvh - var(--isim-top, 210px) - 12px); min-height: 520px; grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr); gap: 10px; align-items: stretch; }
-.isim[data-workshop] .isim-slot { display: block; min-height: 0; }
+.isim[data-workshop] .isim-slot { display: block; min-height: 0; position: static; }
+.isim[data-workshop] .isim-actions { display: none; } /* 工房では全画面のときだけ出す */
+.isim[data-workshop] .isim-stage.is-full ~ .isim-actions { display: flex; }
 .isim[data-workshop] .isim-stage:not(.is-full) { position: relative; top: auto; height: 100%; min-height: 0; max-height: none; }
-.isim[data-workshop] .isim-stage:not(.is-full) .isim-stage__tools, .isim[data-workshop] .isim-stage__tools .icon-btn:not([data-act="png"]) { display: none; } /* 保存は全画面のときだけ */
+.isim[data-workshop] .isim-stage:not(.is-full) .isim-stage__tools, .isim[data-workshop] .isim-stage__tools .icon-btn:not([data-act="png"]) { display: none; }
 .isim[data-workshop] .isim-controls { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); align-content: stretch; gap: 8px; min-height: 0; }
 .isim[data-workshop] .isim-controls > :is(.isim-tabs, .isim-sections, .isim-favs, .isim-editing) { display: none; }
 .isim[data-workshop] .isim-panel { grid-row: 2; align-content: start; overflow: hidden auto; overscroll-behavior: contain; }
@@ -163,6 +169,7 @@
 @media (max-width: 899px) {
   .isim .isim-stage.is-mini { position: fixed; top: calc(68px + env(safe-area-inset-top)); right: 8px; z-index: 19; width: 176px; height: 272px; min-height: 0; box-shadow: var(--shadow-pop); }
   .isim .isim-stage.is-mini > :not(canvas, .isim-stage__fold) { display: none; }
+  .isim-slot:has(.is-mini) .isim-actions { display: none; } /* 小窓の間は、下のボタンを隠す */
   .isim-stage.is-mini .isim-stage__fold { display: grid; position: absolute; right: 4px; top: 4px; z-index: 1; width: 32px; height: 32px; background: var(--surface); }
   .isim .isim-stage.is-mini.is-folded { width: 46px; height: 46px; border-radius: 50%; }
   .is-mini.is-folded canvas { visibility: hidden; }
@@ -171,15 +178,17 @@
 }
 
 @media (min-width: 900px) {
-  .isim-slot { display: contents; }
   .isim { grid-template-columns: minmax(0, 6fr) minmax(300px, 5fr); align-items: start; gap: 18px; }
   .isim-sections { position: sticky; top: 70px; } /* 長い項目を見ている間も切り替えられる */
-  .isim-stage { position: sticky; top: 76px; height: calc(100vh - 180px); max-height: 700px; }
+  .isim-slot { position: sticky; top: 76px; align-self: start; }
+  .isim-stage { height: calc(100vh - 188px); max-height: 700px; }
 }
 
 /* 全画面（PC の sticky と高さの指定より後に置く）。安全領域の分は内側に寄せる */
 .isim .isim-stage.is-full { position: fixed; inset: 0; z-index: 2000; width: 100%; height: 100%; min-height: 0; max-height: none; border: 0; border-radius: 0; }
-.is-full .isim-stage__full, .is-full .is-full .isim-stage__reset { top: calc(60px + env(safe-area-inset-top)); }
+.is-full .isim-stage__full { top: calc(10px + env(safe-area-inset-top)); }
+/* 全画面のときは、ステージの上（左上）に出す */
+.isim-full .isim-actions { position: fixed; left: 10px; top: calc(10px + env(safe-area-inset-top)); z-index: 2001; }
 .is-full .isim-stage__tools, .is-full .isim-stage__looks { bottom: calc(10px + env(safe-area-inset-bottom)); }
 .isim-full { overflow: hidden; }
 
@@ -205,7 +214,7 @@
 .isim-hint--edit::after { left: 74px; }
 
 /* サウンド */
-.isim-stage__tools .icon-btn[hidden], .isim-stage__looks .icon-btn[hidden] { display: none; }
+.isim-stage__tools .icon-btn[hidden], .isim-stage__looks .icon-btn[hidden], .isim-actions .icon-btn[hidden] { display: none; }
 .isim-tone, .isim-play { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .isim-board { display: grid; grid-template-columns: 1.1fr repeat(12, 1fr); touch-action: none; user-select: none; -webkit-user-select: none; border-radius: var(--r-sm); overflow: hidden; }
 .isim-board__cell { min-width: 0; height: 34px; padding: 0; border: 0; border-right: 2px solid #b9bcc4; border-radius: 0; cursor: pointer; background: linear-gradient(#d8d9dd, #8d9098) center / 100% var(--gauge) no-repeat #4a3026; }
