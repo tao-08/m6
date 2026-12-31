@@ -10,7 +10,7 @@ import { bodyOf, FIVE_OF } from './guitar_shapes.js';
 import { realNeck } from './guitar_neck.js';
 import { pickupPlaces, pickupSlots, pickupSpot, bassPlaces, BASS_SLOTS } from './guitar_pickup.js';
 import { BOARD_KINDS, NECK_KIND, NECK_THICK, RICKS, GRETSCHES, ES_335, SPECIALS, LES_PAUL } from './guitar_rules.js';
-import { wiringOf, potsOf } from './guitar_wiring.js';
+import { wiringOf, potsOf, knobName } from './guitar_wiring.js';
 import { BOXES, BOX_AT } from './instrument_box_data.js';
 import { mostTurns, pitch, PICKUPS, WIRES } from './instrument_voice.js';
 
@@ -204,6 +204,11 @@ export function soundOf(parts, pre) {
     wind: { turns: pickups.length ? TURNS[turnsOf(p[`${pre}Tone`], pickups).now] : 1, wire: WIRES[tone('Wire') - 1] }, tonePot: { value: POTS[tone('Pot')] || pot, curve: tone('Curve') ? 'B' : 'A' },
     strings: Array.from({ length: count }, (_, i) => ({ x: (i - (count - 1) / 2) * step, ...stringOf(p, pre, i, count, scale / 1000) })),
   };
+}
+/** ノブの付く所の名前（画面のタブ）。役目の分からない所は番号 */
+export function knobNamesOf(parts, pre, count) {
+  const { knobs: roles, eq } = soundOf(parts, pre);
+  return Array.from({ length: count }, (_, i) => (roles[i] ? knobName(roles, roles[i], { eq }) : `ノブ ${i + 1}`));
 }
 /** 楽器に付いているつまみの役目（guitar_wiring.js の pots。胴の絵のつまみと同じ並び）。mix = ピックアップを音量の真ん中の端子へつなぐ。形にない役目は V と T だけにする */
 function knobsOf(pre, shape, body, count) {

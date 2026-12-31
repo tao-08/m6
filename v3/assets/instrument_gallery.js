@@ -453,14 +453,34 @@ new ResizeObserver(layout).observe(root);
 still.addEventListener('change', layout);
 requestAnimationFrame(step);
 
-let i = 0;
-(async function next() {
-  if (!viewer || i >= items.length) return;
+/* 絵は、サーバーに残してあれば HTML にもう入っている。無い楽器だけを描いて、描いた絵を残してもらう（lib/instrument_shot.php） */
+const waiting = items.flatMap((item, i) => (item.shot ? [] : [i]));
+let drawing = false;
+async function next() {
+  if (!viewer || drawing || !waiting.length) return;
   if (room?.isOpen()) { setTimeout(next, 500); return; } // 演奏の画面と canvas を取り合わない
+  drawing = true;
+  const i = waiting.shift();
   await viewer.load(items[i]);
   const url = viewer.shoot(items[i]);
   redraw();
   document.querySelectorAll(`img[data-shot="${i}"]`).forEach((img) => { img.src = url; });
-  i += 1;
+  if (items[i].save) keep(items[i].save, url);
+  drawing = false;
   requestAnimationFrame(next);
-})();
+}
+function keep(key, url) {
+  const bytes = Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+  const body = new FormData();
+  body.append('key', key);
+  body.append('image', new Blob([bytes], { type: 'image/png' }), 'shot.png');
+  fetch('api_instrument_shot.php', { method: 'POST', headers: { 'X-CSRF-Token': csrfToken() }, body }).catch(() => {}); // 残せなくても、次に開いた人が描く
+}
+// 残してある絵が読めなければ、ここで描く
+items.forEach((item, i) => {
+  const img = item.shot && document.querySelector(`img[data-shot="${i}"]`);
+  if (!img) return;
+  const lost = () => { waiting.push(i); next(); };
+  if (img.complete && !img.naturalWidth) lost(); else img.addEventListener('error', lost, { once: true });
+});
+next();

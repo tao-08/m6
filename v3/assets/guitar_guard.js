@@ -1,6 +1,6 @@
 /* 楽器の3D: ピックガード。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
-import { PI, darker, lerp, V, FaceParts } from './face_shapes.js';
+import { PI, darker, lerp, V, FaceParts, mixColor, sameColor } from './face_shapes.js';
 import { rayHit, smoothNormals, toEdge, edge, inside, underLine, roundPlate, circle, band, blend } from './guitar_geometry.js';
 import { PEARL, AURORA, TORTOISE } from './guitar_paint.js';
 import { domeScrew } from './guitar_screws.js';
@@ -72,7 +72,7 @@ export function guardBracket(b, { area, poly, wall, under, rim, metal, line }) {
   const strip = new THREE.BufferGeometry();
   strip.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
   strip.computeVertexNormals();
-  b.add(smoothNormals(strip), FaceParts.mix(metal, '#ffffff', 0.2), { finish: 'metal' });
+  b.add(smoothNormals(strip), mixColor(metal, '#ffffff', 0.2), { finish: 'metal' });
   // 側面のプラスネジ。グレッチは2本（実物の写真で測った位置）
   const side = { ...b, add: (g, ...rest) => b.add(g.rotateY(PI / 2).rotateZ(angle).translate(spot.x + dx * (out + thick / 2), spot.y + dy * (out + thick / 2), 0), ...rest) };
   for (const z of line ? [rim - 0.0088, rim - 0.0158] : [end + wide / 2]) domeScrew(side, -z, 0, 0, 0.0025, darker(metal, 0.1), z * 90, 3, false);
@@ -159,7 +159,7 @@ export function plexiGuard(b, shape, { from, top, paint, segments }) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
     g.computeVertexNormals();
-    b.add(g, n ? FaceParts.mix(FaceParts.mix(paint, '#ffffff', 0.35), '#000000', 0.68) : '#000000', { finish: 'guard:plexi' }); // 光を足す材質なので、黒は映り込みだけになる
+    b.add(g, n ? mixColor(mixColor(paint, '#ffffff', 0.35), '#000000', 0.68) : '#000000', { finish: 'guard:plexi' }); // 光を足す材質なので、黒は映り込みだけになる
   }
 }
 /*
@@ -283,10 +283,10 @@ export function raisedGuard(b, { guardTier, scale, screws: spots }, { from, area
       const strip = new THREE.BufferGeometry();
       strip.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
       strip.computeVertexNormals();
-      b.add(strip, FaceParts.mix(colour, '#26262b', (steps[k][1] + steps[k + 1][1]) / 2), { finish });
+      b.add(strip, mixColor(colour, '#26262b', (steps[k][1] + steps[k + 1][1]) / 2), { finish });
     }
   }
-  const lathe = (points, x, y, z, hex) => b.add(new THREE.LatheGeometry(points.map(([r, h]) => new THREE.Vector2(r, h)), detail > 2 ? 18 : 10).rotateX(PI / 2).translate(x, y, z), hex, { finish: hex === metal ? 'metal' : 'plastic' });
+  const lathe = (points, x, y, z, hex) => b.add(new THREE.LatheGeometry(points.map(([r, h]) => new THREE.Vector2(r, h)), detail > 2 ? 18 : 10).rotateX(PI / 2).translate(x, y, z), hex, { finish: sameColor(hex, metal) ? 'metal' : 'plastic' });
   for (const [sx, sy] of spots?.guardTier || []) {
     const [x, y] = [sx * u, -sy * u];
     lathe([[0.0036, 0], [0.0036, 0.0016], [0.0028, 0.002]], x, y, from, '#1b1a1e'); // 黒い足
