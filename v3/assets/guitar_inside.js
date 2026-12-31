@@ -461,6 +461,16 @@ function electronics(b, detail) {
       b.add(new THREE.LatheGeometry([[4.7, 0], [4.7, -9], [8.5, -9], [8.5, -11], [0, -11]].map(([r, h]) => new THREE.Vector2(r * MM, h * MM)), 16).applyQuaternion(turn).translate(at.x, at.y, at.z), TIN, { finish: 'metal' });
       for (const dx of [-4, 4]) b.add(new THREE.BoxGeometry(1 * MM, 20 * MM, 5 * MM).translate(dx * MM, -20 * MM, 0).applyQuaternion(turn).translate(at.x, at.y, at.z), TIN, { finish: 'metal' });
     },
+    /** 取り付ける板を通って表へ出る軸。from = 部品の面、to = 板の表。ポットと切り替えはねじの切られた筒に座金、レバーは板 */
+    neck(kind, x, y, from, to, turn) {
+      const long = (to - from) / MM;
+      if (long < 0.3) return;
+      if (kind === 'blade' || kind === 'slide') { b.add(box((kind === 'blade' ? 1.6 : 4) * MM, 5 * MM, long * MM, V(0, 0, 0)).rotateZ(turn).translate(x, y, from + long / 2 * MM), TIN, { finish: 'metal' }); return; }
+      const wide = { pot: 4.7, toggle: 6, mini: 3 }[kind], n = fine ? Math.max(1, Math.round(long / 1.5)) : 1;
+      const thread = Array.from({ length: n }, (_, i) => [[wide, long * i / n], [wide - 0.45, long * (i + 0.5) / n]]).flat();
+      turned(x, y, from, [...thread, [wide, long]].reverse(), TIN, 'metal', fine ? 16 : 8);
+      if (long > 2.4) turned(x, y, from, [[wide, 1], [wide + 3, 1], [wide + 3, 0.1]], darker(TIN, 0.12)); // 板の裏に当たる座金
+    },
   };
   return tools;
 }
@@ -700,6 +710,7 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
     t.squash = v.kind === 'pot' ? 1 : room(v);
     t[v.kind](v.x, v.y, mount(v), turn);
   });
+  controls.forEach((v, i) => t.neck(v.kind, v.x, v.y, mount(v), v.z, turns[i])); // つまみや棒とつながって見えるように
   if (jack) t.jack(jack.at, jack.way);
   b.part('coil'); // ピックアップの、胴に沈む下の部分
   for (const m of pickups) {

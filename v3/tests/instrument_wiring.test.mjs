@@ -60,3 +60,23 @@ test('TRBX は、ピックアップもつまみも基板へつながり、小さ
   for (const part of ['pickup0', 'pickup1', 0, 1, 2, 3, 4, 5]) assert.ok(hot.some((w) => [w.from[0], w.to[0]].includes(part) && [w.from[0], w.to[0]].includes('board')), String(part));
   assert.ok(hot.some((w) => w.from.join() === '5,out' && w.to.join() === 'jack,tip'));
 });
+
+test('グレッチの線は、f字孔の真下を通らない', async () => {
+  const { createRequire } = await import('node:module');
+  globalThis.window = globalThis;
+  globalThis.FaceParts = createRequire(import.meta.url)('../assets/face_parts.js');
+  const stub = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => stub()), set: (t, k, v) => ((t[k] = v), true) });
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: stub }) };
+  globalThis.Image = class { set src(v) { queueMicrotask(() => this.onload?.()); } decode() { return Promise.resolve(); } };
+  const [{ buildInstrument }, { holeOutlines }, { GUITARS }, { underLine }, { realNeck }] = await Promise.all(['instrument_build', 'guitar_front', 'guitar_shapes', 'guitar_geometry', 'guitar_neck'].map((name) => import(`../assets/${name}.js`)));
+  for (const shape of [12, 23, 24]) {
+    const own = Object.fromEntries(Object.entries(FaceParts.SHAPE_DEFAULTS.gt[shape]).map(([k, v]) => [`gt${k}`, v]));
+    const { geometry } = buildInstrument('gt', { ...FaceParts.normalize({ ...own, gtShape: shape }), real: true, screws: true, making: true }, 3).children[0];
+    const { fHoles, scale } = GUITARS[shape].curves, holes = holeOutlines(fHoles, scale, realNeck('gt', shape, GUITARS[shape])?.holes || 1, 3);
+    const { names, owner } = geometry.userData.parts, { position } = geometry.attributes;
+    let wires = 0, seen = 0;
+    for (let i = 0; i < position.count; i++) if (names[owner[i]] === 'wire') { wires++; if (holes.some((ring) => underLine(ring, position.getX(i), position.getY(i)))) seen++; }
+    assert.ok(wires > 100, `gt${shape}`);
+    assert.equal(seen, 0, `gt${shape}`);
+  }
+});
