@@ -77,7 +77,7 @@ export function boltSpots({ pre, shapeIndex, poly, neckHalf, body }) {
   const [pw, y] = [Math.min(wide, heel.half * 1.76), heel.end - ph / 2 - 0.005];
   return [-1, 1].flatMap((sx) => (body.curves?.boltRows === 3 ? [-1, 0, 1] : [-1, 1]).map((sy) => [sx * pw * 0.37, y + sy * ph * 0.4]));
 }
-export function backDetails(b, { skin, pre, shapeIndex, poly, body, rim, front, neckHalf, color, metal, detail, contour, belly, tint, backEdge, lid, plate, lefty }) { // lid = 裏蓋の { color, finish, clear }
+export function backDetails(b, { skin, pre, shapeIndex, poly, body, rim, front, neckHalf, color, metal, detail, contour, belly, tint, backEdge, lid, plate, lefty, open = false }) { // lid = 裏蓋の { color, finish, clear }、open = 透視で見る
   const bay = SPRINGS[pre].includes(shapeIndex) && detail > 1 ? springBay(body, detail) : null;
   const z0 = -rim;
   const bolted = BOLT_ON[pre].includes(shapeIndex);
@@ -103,7 +103,7 @@ export function backDetails(b, { skin, pre, shapeIndex, poly, body, rim, front, 
     const cover = (line, holes) => topFace(b, line, size, height, paint, skin, bay ? [0.03, crease, bent] : [detail > 1 ? 0.0125 : 0.014, crease], holes);
     cover(backEdge, bay ? [bay.frame] : []);
     if (bay) cover(bay.frame, [bay.outline]);
-    if (bay) drawSprings(b, bay, { height, paint, skin, detail, lid, metal });
+    if (bay) drawSprings(b, bay, { height, paint, skin, detail, lid, metal, front: open ? front : null });
   }
   b.part('bolt');
   const flatBack = z0 - (contour || bay ? BACK_LAYER : 0);

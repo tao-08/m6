@@ -20,7 +20,7 @@ export const screwEffect = (id, name, [wide, high] = [0.3, 0.4]) => ({
     const runs = [];
     let from = 250;
     for (const list of sides) {
-      const run = screwing(fx, part, list, { from, noise });
+      const run = screwing(fx, part, list, { from, noise, fine: name === 'pscrew' });
       const [xs, ys] = ['x', 'y'].map((k) => list.map((h) => h.center[k]));
       const view = {
         y: (Math.min(...ys) + Math.max(...ys)) / 2 + 0.02, dx: (Math.min(...xs) + Math.max(...xs)) / 2,
