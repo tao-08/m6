@@ -30,6 +30,10 @@ const WIRING = {
   },
 };
 export const wiringOf = (pre, shape) => WIRING[pre][shape];
+/** 形のつまみの役目。count = 絵のつまみの数 */
+export const potsOf = (spec, count) => spec.pots.split(' ').filter((name) => !(count === 3 && name === 'M')); // 5弦のスティングレイは中音のつまみが無い
+/** n 番目のつまみが、真ん中を基準に上げ下げするものか（電池で動く形の低音・中音・高音とバランサー） */
+export const halfway = (pre, shape, n, count) => { const spec = WIRING[pre][shape], name = spec && potsOf(spec, count)[n]; return name === 'B' || name === 'M' || (spec?.type === 'trbx' && (name === 'F' || name === 'T')); };
 
 /**
  * 線の一覧。controls = guitar_inside.js の電装の並び、count = ピックアップの数。
@@ -41,7 +45,7 @@ export function wiresOf(pre, shape, controls, count, jack) {
   const spec = WIRING[pre][shape];
   if (!spec || !controls.length) return [];
   const list = [], count3 = controls.filter((v) => v.kind === 'pot').length === 3;
-  const roles = spec.pots.split(' ').filter((name) => !(count3 && name === 'M')); // 5弦のスティングレイは中音のつまみが無い
+  const roles = potsOf(spec, count3 ? 3 : 0);
   const pots = Object.fromEntries(controls.flatMap((v, i) => (v.kind === 'pot' ? [i] : [])).map((at, n) => [roles[n], at]));
   const of = (...kinds) => controls.flatMap((v, i) => (kinds.includes(v.kind) ? [i] : []));
   const [selector, ...others] = of('blade', 'toggle'), minis = of('mini'), slides = of('slide');

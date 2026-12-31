@@ -14,6 +14,7 @@ export const PRS = { curves: {
     knobs: [[96, 14, 14], [123, 134, 14]],
     knobColor: '#1b1b20', knobClear: true, // リアルは上が透明のノブ
     toggle: { at: [57, 160], color: '#1b1b20', nut: 'smooth' }, // ピックアップの切り替え。下のふくらみ
+    miniLean: [1, -0.1], // 小さい切り替えの初めの向き。高い弦の側（PRS の仕様表の「下」）がハムバッカー
     miniSwitches: [[121, 90], [124, 66]], // つまみの間の小さい切り替え2つ
     ...PR_HEAD,
     frets: 22,

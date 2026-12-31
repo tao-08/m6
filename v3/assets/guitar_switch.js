@@ -58,7 +58,7 @@ function switchTools(b, at, metal, detail, sides = detail > 2 ? 28 : detail > 1 
 }
 const BLACK_NUT = '#141416';
 /** 棒を倒す切り替え。nut = 'round'（刻みのある丸いナット。レスポール・グレッチ）か 'hex'（六角。ジャズマスター）か 'smooth'（黒く滑らかな丸。PRS）、tip = 'metal' は刻みのある金属の先、plate = 下に敷く丸い板の半径。返すのは { from, axis } = 倒れる部分の始まりの頂点と、倒れている向き */
-export function toggleSwitch(b, at, { nut, tip, color, plate, plateColor, metal, detail, head = null }) { // head = 選んだ先（guitar_choice.js の tipOf）
+export function toggleSwitch(b, at, { nut, tip, color, plate, plateColor, metal, detail, lean = [-1, 0.1], head = null }) { // head = 選んだ先（guitar_choice.js の tipOf）
   const base = plate ? 1.1 : 0;
   const t = switchTools(b, [at[0], at[1], at[2] + base * MM], metal, detail);
   if (plate) t.turned([[[plate, -2.6], [plate, -0.25]], [[plate, -0.25], [plate - 0.3, 0]], [[plate - 0.3, 0], [0, 0]]], { hex: plateColor, finish: 'plastic' });
@@ -75,8 +75,8 @@ export function toggleSwitch(b, at, { nut, tip, color, plate, plateColor, metal,
     t.turned([[[7.9, high - 0.7], [7.3, high - 0.1], [6.9, high]]]);
     t.bowl(6.9, 5.4, high, 3);
   }
-  // グレッチは弦と直角に動く。外側がフロント、内側がリア（Gretsch の取扱説明書 Basic Controls Guide）
-  const axis = (tip === 'metal' ? V(-0.23, 0, 1) : nut === 'round' ? V(-0.2, 0.12, 1) : V(-0.06, 0.16, 1)).normalize();
+  // lean = 倒れる向きで、フロント（説明書の「上」）の側。多くは弦と直角で、低い弦の側がフロント（実物の写真、PRS の仕様表、リッケンバッカーとグレッチの説明書）
+  const axis = V(lean[0] * 0.2, lean[1] * 0.2, 1).normalize();
   const moving = { from: b.size?.(), axis };
   if (head?.none) { // 先を付けない。ねじの切ってある棒だけが立つ
     t.turned([[[1.5, 2.6], [1.7, 5.6], [1.7, 12.6], [1.3, 13.2]], [[1.3, 13.2], [0, 13.2]]], { axis });
@@ -96,12 +96,12 @@ export function toggleSwitch(b, at, { nut, tip, color, plate, plateColor, metal,
   return moving;
 }
 /** 先に何も付かない小さい切り替え（PRS・TRBX）。金属の棒の先を丸める。返すのは toggleSwitch と同じ */
-export function miniSwitch(b, at, { size = 1, detail }) {
+export function miniSwitch(b, at, { size = 1, lean = [-0.7, 0.7], detail }) {
   const metal = METALS[0]; // 棒も台座も、選んだ金具の色によらず銀
   const t = switchTools(b, at, metal, Math.min(detail, 2), detail > 2 ? 20 : 6, size * MM);
   t.turned([[[3.8, -1.5], [3.8, 1.4], [3.4, 1.8]]]); // 丸い台座
   t.bowl(3.4, 2.7, 1.8, 1.3);
-  const moving = { from: b.size?.(), axis: V(-0.12, 0.24, 1).normalize() };
+  const moving = { from: b.size?.(), axis: V(lean[0] * 0.25, lean[1] * 0.25, 1).normalize() };
   t.bat(moving.axis, 1, [0.9, 1.45, 8.6], metal, 'metal');
   return moving;
 }

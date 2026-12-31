@@ -414,24 +414,25 @@ export function rewind(kind, { turns = 1, wire } = {}) {
 export const taper = (turn, curve = 'A') => (curve === 'B' ? turn : turn < 0.5 ? turn * 0.3 : 0.15 + (turn - 0.5) * 1.7);
 
 const THIN = 3.3e-9; // レブスターの切り替えに付くコンデンサ
+const FILTERS = [12e-9, null, 3.9e-9], HELD = 4.7e-9, CUT = 3e-9; // グレッチのトーンの切り替え（深い・なし・浅い）、リッケンバッカーのベースのリア、ジャガーの低音カット
 const CABLE = 500e-12, AMP = 1e6; // ケーブル（約5m）の容量と、アンプの入力
 /** トーンのつまみの抵抗。並びを渡すと、コンデンサ1つを分け合う分をまとめる。50 = 絞り切っても残る分 */
 const toneOhm = (sound, turn) => 1 / [turn].flat().reduce((sum, v) => sum + 1 / Math.max(50, sound.tonePot.value * taper(v, sound.tonePot.curve)), 0);
 /** 使うピックアップとつまみから、部品の値を決める。eq = TRBX の低音・中音・高音とスイッチ（EQ）。スイッチがパッシブなら、基板を通らずケーブルへ出て、トーンのつまみが効く。kinds = rewind の戻り値（並列につなぐ）。thin = コンデンサ越しにつなぐピックアップの、kinds の中の番号 */
 export function netOf(sound, kinds, { tone = 1, volume = 1, thin = null, eq = null, load = AMP } = {}) {
   if (thin !== null) { const k = kinds[thin]; return { ...netOf(sound, kinds.filter((_, i) => i !== thin), { tone, volume, eq, load }), side: { h: k.h, r: k.r * 1000, coil: k.c * 1e-12, cut: THIN } }; }
-  const n = kinds.length, mean = (key) => kinds.reduce((sum, k) => sum + k[key], 0) / n;
-  const up = taper(volume), pot = sound.late ? 1e6 : sound.pot;
+  const n = kinds.length || 1, mean = (key) => kinds.reduce((sum, k) => sum + k[key], 0) / n;
+  const up = taper(volume, sound.loud), pot = sound.late ? 1e6 : sound.pot;
   return {
     h: mean('h') / n, r: mean('r') * 1000 / n, coil: mean('c') * 1e-12 * n, cable: sound.active && (!eq || eq.on) ? 60e-12 : CABLE, amp: load,
-    tone: eq?.on ? 1e9 : toneOhm(sound, tone), cap: sound.bass ? 47e-9 : 22e-9, // 50 = 絞り切っても残る分
+    tone: eq?.on ? 1e9 : toneOhm(sound, tone), cap: sound.cap, // 50 = 絞り切っても残る分
     pot, top: sound.late ? 0 : pot * (1 - up), low: sound.late ? 1e9 : Math.max(1, pot * up), after: sound.late ? up : 1, // スティングレイ（late）は、すぐ後ろが楽器の中のプリアンプで、音量はその後で変える
   };
 }
 
 /* ----- つまみごとの回路（ピックアップごとに音量やトーンが付く形） ----- */
 /** つまみの初めの位置。sound.knobs の役目ごと */
-export const restOf = (sound) => Object.fromEntries(sound.knobs.map((name) => [name, name === 'B' || name === 'M' || (sound.eq && (name === 'F' || name === 'T')) ? 0.5 : 1]));
+export const restOf = (sound) => Object.fromEntries([...sound.knobs, ...(sound.switches.some((v) => v.id === 'rhythm') ? ['RV', 'RT'] : [])].map((name) => [name, name === 'B' || name === 'M' || (sound.eq && (name === 'F' || name === 'T')) ? 0.5 : 1]));
 /** turns = 役目ごとのつまみの位置、on = TRBX のアクティブ。返すもの: netOf に渡す { tone, volume, eq } と、ピックアップごとのつまみがある形は parallel = 使うピックアップごとの { volume, tone, series } */
 export function handsOf(sound, chosen, turns, on = true) {
   const has = (name) => sound.knobs.includes(name), at = (name) => turns[name] ?? 1;
@@ -447,22 +448,25 @@ export function handsOf(sound, chosen, turns, on = true) {
 }
 /**
  * ピックアップごとの回路を、部品の並びにする。kinds = rewind の戻り値、hands = handsOf の戻り値
+ * filter = 合わさる所からアースへ落とすコンデンサ（グレッチのトーンの切り替え）、held = 0.0047µF が直列に入るピックアップの、kinds の中の番号（リッケンバッカーのベース）
  * 節点は、ピックアップごとに [コイルの出口, 音量の入口]、全部が合わさる所、全体の音量の後。mix の形は、ピックアップが音量の真ん中の端子につながり、絞るとピックアップの側がアースへ寄る
  */
-export function meshOf(sound, kinds, { tone, volume, eq, parallel }, load = AMP) {
+export function meshOf(sound, kinds, { tone, volume, eq, parallel }, load = AMP, { filter = null, held = null } = {}) {
   const count = kinds.length, sum = count * 2, end = sound.knobs.includes('V') ? sum + 1 : sum, parts = [], EARTH = -1, small = (v) => Math.max(200, v), series = (v) => Math.max(2000, v); // 直列の 2kΩ より小さい分は、ほぼ全開
   const add = (kind, a, b, value, place) => parts.push({ kind, a, b, value, place });
-  const toned = (node, turn) => { const own = end + 1 + parts.length; add('r', node, own, toneOhm(sound, turn), 'tone'); add('c', own, EARTH, sound.bass ? 47e-9 : 22e-9); };
+  const toned = (node, turn) => { const own = end + 1 + parts.length; add('r', node, own, toneOhm(sound, turn), 'tone'); add('c', own, EARTH, sound.cap); };
   const law = (v) => (sound.eq ? v : taper(v)), pot = sound.eq ? 250e3 : sound.pot;
   kinds.forEach((k, i) => {
-    const { volume: own, tone: turn, series: extra } = parallel[i], coil = i * 2, top = extra > 0 ? coil + 1 : coil, up = law(own);
+    const { volume: own, tone: turn, series: extra } = parallel[i], coil = i * 2, top = extra > 0 || i === held ? coil + 1 : coil, up = law(own);
     parts.push({ kind: 'coil', a: coil, b: EARTH, h: k.h, value: k.r * 1000, source: i });
     add('c', coil, EARTH, k.c * 1e-12);
     if (extra > 0) add('r', coil, top, series(sound.pot * extra));
+    else if (i === held) add('c', coil, top, HELD);
     if (turn !== null) toned(top, turn);
     add('r', top, sum, series(pot * (1 - up)));
     add('r', sound.mix || sound.eq ? top : sum, EARTH, small(pot * up), 'volume');
   });
+  if (filter) add('c', sum, EARTH, filter);
   const late = sound.mix && sound.knobs.includes('V'); // グレッチは、トーンが全体の音量の後
   if (!eq?.on && parallel.every((one) => one.tone === null)) toned(late ? end : sum, tone);
   if (end !== sum) { const up = taper(volume); add('r', sum, end, series(sound.pot * (1 - up))); add('r', end, EARTH, small(sound.pot * up), 'volume'); }
@@ -470,6 +474,13 @@ export function meshOf(sound, kinds, { tone, volume, eq, parallel }, load = AMP)
   add('r', end, EARTH, load, 'amp');
   return { parts, end };
 }
+/** ジャガーの低音カット。ピックアップとボリュームの間に、コンデンサが直列に入る。net = netOf の戻り値 */
+export const cutMesh = ({ h, r, coil, cable, tone, cap, top, low, amp }) => ({ end: 3, parts: [
+  { kind: 'coil', a: 0, b: -1, h, value: r, source: 0 }, { kind: 'c', a: 0, b: -1, value: coil }, { kind: 'c', a: 0, b: 1, value: CUT },
+  { kind: 'r', a: 1, b: 2, value: tone, place: 'tone' }, { kind: 'c', a: 2, b: -1, value: cap },
+  { kind: 'r', a: 1, b: 3, value: Math.max(2000, top) }, { kind: 'r', a: 3, b: -1, value: Math.max(200, low), place: 'volume' },
+  { kind: 'c', a: 3, b: -1, value: cable, place: 'cable' }, { kind: 'r', a: 3, b: -1, value: amp, place: 'amp' },
+] });
 /** 部品の並びを台形則で解く。inputs = コイルごとの電圧。返すものは circuit と同じ */
 export function solve({ parts, end }, inputs, rate) {
   const nodes = [...new Set(parts.flatMap(({ a, b }) => [a, b]).filter((v) => v >= 0))], at = (v) => nodes.indexOf(v), n = nodes.length;
@@ -598,11 +609,15 @@ const MAGNET = 0.0024; // 磁石の筒の半径（m）
 const LEVELS = { gt: 0.2, ba: 0.09, ac: 0.009 }; // 楽器の種類ごとの、聞きやすい大きさへの倍率
 /**
  * 1音の波形（Float32Array）
- * note = { string: 低い弦からの番号, fret, force: 弾く強さ 0.4〜2（1 がふつう）, at: 弾く位置（駒から m）, tool: 弾く物（handOf）, picks: 使うピックアップの番号, thin: そのうちコンデンサ越しにつなぐ番号（無ければ null）, tone・volume: つまみ 0〜1, eq: { on, low, mid, high }（TRBX だけ）, turns: 役目ごとのつまみ（あれば tone・volume・eq の代わり）, on: TRBX のアクティブ, seconds }
+ * note = { string: 低い弦からの番号, fret, force: 弾く強さ 0.4〜2（1 がふつう）, at: 弾く位置（駒から m）, tool: 弾く物（handOf）, picks: 使うピックアップの番号, thin: そのうちコンデンサ越しにつなぐ番号（無ければ null）, tone・volume: つまみ 0〜1, eq: { on, low, mid, high }（TRBX だけ）, turns: 役目ごとのつまみ（あれば tone・volume・eq の代わり）, on: TRBX のアクティブ, set・flip: 切り替えの位置（下）, seconds }
  */
 export const pluck = (sound, note, rate) => sing(sound, note, rate).wave;
-/** 波形と、回路の所ごとの電流（アコースティックは null） */
-export function sing(sound, { string, fret = 0, force = 1, at, tool, picks, thin = null, tone = 1, volume = 1, eq = null, turns = null, on = true, load = AMP, seconds = 5 }, rate = 44100) {
+/** ジャズマスターとジャガーの、上の角の回路。フロントだけが、専用の音量（1MΩ）とトーン（50kΩ、どちらも B カーブ）を通る */
+const rhythmOf = (sound) => ({ ...sound, pot: 1e6, loud: 'B', tonePot: { value: 50e3, curve: 'B' }, cap: 22e-9 });
+/** ハムバッカーのコイルを1つだけ使う。2つのコイルは直列なので、巻きの抵抗とインダクタンスは半分になる。残すのは、もう1つのピックアップに近い側（推定） */
+const splitOf = (k, last) => ({ ...k, coils: [k.coils[last ? 1 : 0]], h: k.h / 2, r: k.r / 2, share: 0.5 });
+/** 波形と、回路の所ごとの電流（アコースティックは null）。set = 切り替えの位置（sound.switches の id ごと）、flip = 2つ目のピックアップを逆相にするか */
+export function sing(sound, { string, fret = 0, force = 1, at, tool, picks, thin = null, tone = 1, volume = 1, eq = null, turns = null, on = true, set = {}, flip = false, load = AMP, seconds = 5 }, rate = 44100) {
   const size = Math.ceil(seconds * rate);
   const out = new Float32Array(size);
   const move = swing(sound, { string, fret, force, at, tool }, rate), s = move.string;
@@ -621,25 +636,29 @@ export function sing(sound, { string, fret = 0, force = 1, at, tool, picks, thin
       }
     }
   } else {
-    const chosen = (picks || sound.choices[sound.start]).filter((i) => sound.pickups[i]), used = chosen.map((i) => sound.pickups[i]), apart = chosen.indexOf(thin);
-    if (!used.length) return { wave: out, flow };
-    const kinds = used.map((u) => rewind(u.kind, sound.wind));
-    const coils = used.flatMap((u, i) => kinds[i].coils.map((dx) => ({ x: (spotOf(u, s.x) + dx) / 1000, k: kinds[i], share: 1 / kinds[i].coils.length, own: i })));
+    const rhythm = Boolean(set.rhythm);
+    const chosen = (rhythm ? [0] : picks || sound.choices[sound.start]).filter((i) => sound.pickups[i]), used = chosen.map((i) => sound.pickups[i]), apart = chosen.indexOf(thin);
+    if (!used.length || set.standby) return { wave: out, flow };
+    const kinds = used.map((u, i) => { const k = rewind(u.kind, sound.wind); return set[`split${chosen[i]}`] ? splitOf(k, chosen[i] > 0) : k; });
+    const coils = used.flatMap((u, i) => kinds[i].coils.map((dx) => ({ x: (spotOf(u, s.x) + dx) / 1000, k: kinds[i], share: kinds[i].share ?? 1 / kinds[i].coils.length, own: i })));
     const { box } = sound.wood;
     const rows = ring(move, [...coils.map(({ x, k }) => (q) => { const half = q.k * k.wide / 2000; return Math.sin(q.k * x) * Math.sin(half) / half; }), ...(box ? [(q) => (q.side ? 0 : s.tension * q.k)] : [])], size, rate);
     if (box) shake(rows, rows.pop(), box, coils.map(({ x }) => x), move.L, rate);
     const hands = turns && handsOf(sound, chosen, turns, on), waves = hands?.parallel && used.map(() => new Float64Array(size)); // つまみがピックアップごとに付く形は、混ぜずに回路へ渡す
     if (hands) ({ tone, volume, eq } = hands);
+    if (rhythm && turns) [tone, volume] = [turns.RT ?? 1, turns.RV ?? 1];
     wave = new Float64Array(size);
     const other = apart < 0 ? null : new Float64Array(size); // コンデンサ越しのピックアップも混ぜない
     rows.forEach((row, j) => { // 磁石の筒の端から離れるほど、磁束は弱い。近づくほど急に強くなるので波形がゆがむ。変わる速さが電圧になる
       const { k, share, own } = coils[j], into = waves ? waves[own] : own === apart ? other : wave, gap = k.gap / 1000, r2 = MAGNET * MAGNET;
-      const slope = r2 / (gap * gap + r2) ** 1.5, gain = k.level * share * s.pull * rate / (other || waves ? 1 : used.length) / slope;
+      const slope = (flip && own === 1 ? -1 : 1) * r2 / (gap * gap + r2) ** 1.5, gain = k.level * share * s.pull * rate / (other || waves ? 1 : used.length) / slope;
       const flux = (z) => 1 - z / Math.sqrt(z * z + r2);
       let before = flux(gap);
       for (let i = 0; i < size; i++) { const now = flux(Math.max(0.0003, gap + row[i])); into[i] += (now - before) * gain; before = now; }
     });
-    const net = netOf(sound, kinds, { tone, volume, eq, thin: other ? apart : null, load }), solved = waves ? solve(meshOf(sound, kinds, hands, load), waves, rate) : circuit(wave, rate, net, other);
+    const net = netOf(rhythm ? rhythmOf(sound) : sound, kinds, { tone, volume, eq, thin: other ? apart : null, load });
+    const held = sound.held || set.held ? chosen.indexOf(1) : -1;
+    const solved = waves ? solve(meshOf(sound, kinds, hands, load, { filter: FILTERS[set.filter ?? 1], held: held < 0 ? null : held }), waves, rate) : set.cut && !rhythm ? solve(cutMesh(net), [wave], rate) : circuit(wave, rate, net, other);
     wave = net.after === 1 ? solved.out : solved.out.map((x) => x * net.after);
     flow = solved.flow;
     if (eq?.on) { // 増幅の先は電流が桁違いに大きい。つまみの抵抗の比でそろえ、トーンの電流の所に入れる

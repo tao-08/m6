@@ -4,6 +4,7 @@
  *  つまみは楽器の1つの形の一部なので、その頂点だけを軸のまわりに回す（範囲は guitar_build.js の userData.knobs）。
  *  つまみの役目と位置は instrument_play.js が持つ。並びは同じ。
  *  大きく見えているときは円を描くように、小さいときは上か右へ動かすと上がる。
+ *  引き上げるつまみ（パシフィカ・4003）は、押すだけで上げ下げする。
  *  切り替え（userData.levers）は、レバーなら溝に沿って、棒なら倒す向きへ動かす。押すだけなら次の位置へ進む。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
@@ -12,6 +13,7 @@ import { MM } from './guitar_rules.js';
 const SWEEP = 300 * Math.PI / 180; // 端から端までに回る角度。CTS の 450G（ギターの定番のポット）の軸は 300° 回る
 const PULL = 160; // 小さいつまみを、端から端まで回すのに動かす長さ（px）
 const STEP = 24; // 切り替えを1段動かす長さ（px）。大きく見えていれば、実際の間隔
+const PULLED = 4.5 * MM; // つまみを引き上げる高さ（推定）
 const ROUND = 26; // これより大きく見えていれば（半径 px）、円を描いて回す
 
 /** active = つまみを回せるときか（省くと、いつでも）、object = 今の楽器（buildInstrument の形。無ければ null）、lefty = 左利きか、draw = 描き直す */
@@ -32,7 +34,21 @@ export function createTurner({ stage, canvas, camera, object, lefty, player, dra
       position.setXY(i, x + px * c - py * s, y + px * s + py * c);
       normal.setXY(i, nx * c - ny * s, nx * s + ny * c);
     }
+    // 透明のノブは、色に中での位置が入っていて、光はそこからたどる。位置も一緒に回し、数字だけが回って見えるようにする
+    const { color } = mesh.geometry.attributes;
+    for (const [first, last] of mesh.userData.knobs[n].lenses) {
+      for (let i = first; i < last; i++) { const [u, v] = [color.getX(i) - 0.5, color.getY(i) - 0.5]; color.setXY(i, 0.5 + u * c - v * s, 0.5 + u * s + v * c); }
+      color.needsUpdate = true;
+    }
     position.needsUpdate = normal.needsUpdate = true;
+  }
+  /** 引き上げるつまみが切り替えを兼ねていれば、その切り替え */
+  const pullOf = (n) => player.switches()?.sets.find(({ at }) => at[0] === 'pull' && at[1] === n);
+  let lifts = [];
+  function lift(mesh, n, by) {
+    const { from, to } = mesh.userData.knobs[n], { position } = mesh.geometry.attributes;
+    for (let i = from; i < to; i++) position.setZ(i, position.getZ(i) + by);
+    position.needsUpdate = true;
   }
   /* ----- 切り替え ----- */
   /** 切り替えの、形の中での置き方。{ foot 動く軸, axis 倒れている向き, way 動かす向き（ネックの側が正）, step 1段の長さ, pose(k) = 位置 k（1 ネック側の端 〜 -1 駒側の端）での [ずれ, 向き] } */
@@ -42,6 +58,7 @@ export function createTurner({ stage, canvas, camera, object, lefty, player, dra
       const { dir, along, slot } = lever, most = slot / 2 - 3.2 * MM, at = (v) => new THREE.Vector3(dir[0] * (0.1 + v / slot * 0.9), dir[1] * (0.1 + v / slot * 0.9), 1).normalize();
       return { foot: [x, y, low + MM], axis: at(along), way: dir, step: 2 * most / Math.max(1, count - 1), pose: (k) => [k * most - along, at(k * most)] };
     }
+    if (kind === 'preset') return { foot: [x, y, low], axis: new THREE.Vector3(0, 0, 1), way: [1, 0], step: lever.travel, pose: (k) => [(k - lever.side) * lever.travel / 2, new THREE.Vector3(0, 0, 1)] };
     if (kind === 'slide') return { foot: [x, y, low], axis: new THREE.Vector3(0, 0, 1), way: [0, 1], step: 3.2 * MM, pose: (k) => [k * 3.2 * MM, new THREE.Vector3(0, 0, 1)] };
     const long = Math.hypot(axis.x, axis.y);
     return { foot: [x, y, low - 1.5 * MM], axis, way: [axis.x / long, axis.y / long], step: 0, pose: (k) => [0, new THREE.Vector3(axis.x * k, axis.y * k, axis.z).normalize()] };
@@ -59,23 +76,38 @@ export function createTurner({ stage, canvas, camera, object, lefty, player, dra
     }
     position.needsUpdate = normal.needsUpdate = true;
   }
-  /** 今の楽器の、動かせる切り替え。1つ目の棒かレバーがピックアップを選ぶ。小さい切り替えは TRBX のアクティブとパッシブだけ */
+  /** 今の楽器の、動かせる切り替え。role = pick（1つ目の棒かレバー。ピックアップを選ぶ）・slide（ピックアップごとの入り切り。ムスタングとジャガー）・mode（TRBX のアクティブとパッシブ）・set（そのほか。sound.switches） */
   function usable(mesh, state) {
     const all = mesh.userData.levers || [], main = all.find((v) => v.kind === 'blade' || v.kind === 'toggle');
     return [
       ...(main && state.names.length > 1 ? [{ role: 'pick', at: main }] : []),
-      ...all.filter((v) => v.kind === 'slide').slice(0, state.pickups).map((at, n) => ({ role: 'slide', n, at })),
+      ...[...all.filter((v) => v.kind === 'slide'), ...(main ? [] : all.filter((v) => v.kind === 'preset').slice(1, 3))].slice(0, state.pickups).map((at, n) => ({ role: 'slide', n, at })),
+      ...state.sets.flatMap(({ id, at: [kind, n] }) => { const at = all.filter((v) => v.kind === kind)[n]; return at ? [{ role: 'set', id, at }] : []; }),
       ...(state.eq ? all.filter((v) => v.kind === 'mini').slice(0, 1).map((at) => ({ role: 'mode', at })) : []),
     ].map((v) => ({ ...v, ...poseOf(v.at, state.names.length), k: null }));
   }
   /** 切り替えの位置。1 〜 -1 */
-  const placeOf = (lever, state) => (lever.role === 'pick' ? 1 - 2 * state.now / (state.names.length - 1) : lever.role === 'mode' ? (state.on ? 1 : -1) : Number(state.used.includes(lever.n)));
+  function placeOf(lever, state) {
+    if (lever.role === 'pick') return 1 - 2 * state.now / (state.names.length - 1);
+    if (lever.role === 'mode') return state.on ? 1 : -1;
+    if (lever.role === 'set') { const { ends, value } = setOf(lever, state); return ends[value]; }
+    if (lever.at.kind === 'preset') return state.used.includes(lever.n) ? -1 : 1;
+    return slidAt(state)[lever.n];
+  }
+  const setOf = (lever, state) => state.sets.find((v) => v.id === lever.id);
+  /** ムスタングの切り替えの位置。1 ネック側・0 切・-1 駒側。2つが同じ向きなら同相、逆なら逆相。画面で選んだときは、ネック側へ寄せる */
+  let slid = [1, 1];
+  function slidAt(state) {
+    const fits = [0, 1].every((n) => Boolean(slid[n]) === state.used.includes(n)) && (slid[0] * slid[1] < 0) === state.flip;
+    if (!fits) slid = [0, 1].map((n) => (state.used.includes(n) ? (state.flip && n ? -1 : 1) : 0));
+    return slid;
+  }
   function syncLevers(mesh) {
     const state = player.switches();
     if (!state) return;
     if (!levers.length) levers = usable(mesh, state);
-    if (!state.live) return;
     for (const lever of levers) {
+      if (!state.live && lever.role !== 'set') continue;
       const k = placeOf(lever, state);
       if (k !== lever.k) { shift(mesh, lever, k); lever.k = k; }
     }
@@ -85,9 +117,11 @@ export function createTurner({ stage, canvas, camera, object, lefty, player, dra
   function sync() {
     const mesh = meshNow();
     if (!mesh?.userData.knobs) return;
-    if (turnedMesh !== mesh) { turnedMesh = mesh; levers = []; angles = mesh.userData.knobs.map(() => 0); }
+    if (turnedMesh !== mesh) { turnedMesh = mesh; levers = []; lifts = []; angles = mesh.userData.knobs.map(() => 0); }
     const list = player.knobs();
     mesh.userData.knobs.forEach((_, n) => {
+      const up = pullOf(n)?.value ? PULLED : 0;
+      if (up !== (lifts[n] || 0)) { lift(mesh, n, up - (lifts[n] || 0)); lifts[n] = up; }
       const knob = list[n], angle = knob ? (knob.rest - knob.value) * SWEEP * (lefty() ? -1 : 1) : 0; // 時計回りに上がる。左利きは鏡像なので逆に回す
       if (Math.abs(angle - angles[n]) < 1e-4) return;
       rotate(mesh, n, angle - angles[n]);
@@ -131,9 +165,10 @@ export function createTurner({ stage, canvas, camera, object, lefty, player, dra
     const at = mesh.localToWorld(new THREE.Vector3(x, y, z)).project(camera); // すぐ横に触れたときは、つまみ自体が見えていればつかむ
     return near(meets(at.x, at.y));
   }
+  const setText = ({ names, value }) => names[value];
   function tell() {
     const box = stage.getBoundingClientRect();
-    if (hold.lever) { const { names, now, on } = player.switches(); label.textContent = hold.lever.role === 'mode' ? (on ? 'アクティブ' : 'パッシブ') : names[now]; } else { const knob = player.knobs()[hold.n]; label.textContent = `${knob.label} ${Math.round(knob.value * 10)}`; }
+    if (hold.lever) { const { names, now, on } = player.switches(); label.textContent = hold.lever.role === 'mode' ? (on ? 'アクティブ' : 'パッシブ') : hold.lever.role === 'set' ? setText(setOf(hold.lever, player.switches())) : names[now]; } else { const knob = player.knobs()[hold.n]; label.textContent = `${knob.label} ${Math.round(knob.value * 10)}`; }
     label.hidden = false;
     const half = label.offsetWidth / 2 + 6;
     label.style.left = `${Math.min(box.width - half, Math.max(half, hold.cx - box.left))}px`;
@@ -148,7 +183,7 @@ export function createTurner({ stage, canvas, camera, object, lefty, player, dra
     e.stopImmediatePropagation();
     e.preventDefault();
     stage.setPointerCapture(e.pointerId);
-    hold = { ...found, id: e.pointerId, x: e.clientX, y: e.clientY, value: found.lever ? player.switches().now : player.knobs()[found.n].value, moved: false };
+    hold = { ...found, id: e.pointerId, x: e.clientX, y: e.clientY, value: found.lever ? startOf(found.lever) : player.knobs()[found.n].value, moved: false };
     tell();
   }, true);
   stage.addEventListener('pointermove', (e) => {
@@ -166,6 +201,8 @@ export function createTurner({ stage, canvas, camera, object, lefty, player, dra
     player.turn(player.knobs()[hold.n].name, hold.value);
     sync(); draw(); tell();
   }, true);
+  /** つかんだときの位置 */
+  const startOf = ({ role, n, ...lever }) => { const state = player.switches(); return role === 'set' ? setOf(lever, state).value : role === 'slide' && lever.at.kind === 'slide' ? slidAt(state)[n] : state.now; };
   /** 切り替えを、つかんだ所から steps 段動かす（ネックの側が正） */
   function flickBy(steps) {
     const { role, n } = hold.lever, state = player.switches(), far = Math.abs(steps) >= 0.5;
@@ -174,15 +211,25 @@ export function createTurner({ stage, canvas, camera, object, lefty, player, dra
       if (next !== state.now) { player.flick(next); }
     } else if (role === 'mode') {
       if (far && steps > 0 !== state.on) player.flickMode();
-    } else if (far && steps > 0 !== state.used.includes(n)) slide(n);
+    } else if (role === 'set') {
+      const { id, ends } = setOf(hold.lever, state), order = ends.map((_, i) => i).sort((a, b) => ends[b] - ends[a]); // 正の側から
+      player.flickSet(id, order[Math.min(order.length - 1, Math.max(0, order.indexOf(hold.value) - Math.round(steps)))]);
+    } else if (hold.lever.at.kind === 'slide') slideTo(n, Math.min(1, Math.max(-1, hold.value + Math.round(steps))));
+    else if (far && steps > 0 === state.used.includes(n)) slide(n);
     sync(); draw(); tell();
   }
   /** ムスタングの、ピックアップごとの切り替え */
+  function slideTo(n, k) {
+    if (slid[n] === k) return;
+    slid = slid.map((v, i) => (i === n ? k : v));
+    player.flickUsed([0, 1].filter((i) => slid[i]), slid[0] * slid[1] < 0);
+  }
+  /** ジャガーの、ピックアップごとの入り切り */
   const slide = (n) => { const { used } = player.switches(); player.flickUsed(used.includes(n) ? used.filter((i) => i !== n) : [...used, n].sort()); };
   /** 押しただけのとき。次の位置へ進み、端まで行ったら戻る */
-  function tap({ role, n }) {
-    const { now, names } = player.switches();
-    if (role === 'pick') player.flick((now + 1) % names.length); else if (role === 'mode') player.flickMode(); else slide(n);
+  function tap(lever) {
+    const { role, n } = lever, state = player.switches(), { now, names } = state;
+    if (role === 'pick') player.flick((now + 1) % names.length); else if (role === 'mode') player.flickMode(); else if (role === 'set') { const { id, value, names: list } = setOf(lever, state); player.flickSet(id, (value + 1) % list.length); } else if (lever.at.kind === 'slide') slideTo(n, slidAt(state)[n] ? 0 : 1); else slide(n);
     sync(); draw();
   }
   const release = (e) => {
@@ -193,6 +240,8 @@ export function createTurner({ stage, canvas, camera, object, lefty, player, dra
     hold = null;
     label.hidden = true;
     if (lever) { if (!moved && e.type === 'pointerup') tap(lever); return; }
+    const pull = !moved && e.type === 'pointerup' && pullOf(n);
+    if (pull) { player.flickSet(pull.id, 1 - pull.value); sync(); draw(); }
     if (moved) player.turn(player.knobs()[n].name, value, true);
   };
   stage.addEventListener('pointerup', release, true);

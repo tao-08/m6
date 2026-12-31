@@ -33,7 +33,7 @@ export const NASHVILLE = { curves: { // グレッチのナッシュビル（G612
     knurl: 'round', // 刻みのつまみの形（KNURLS）。リアルだけ
     knobs: [[128.1, -197.6, 15], [97.6, 117.1, 15], [146.4, 165.9, 15], [200.1, 103.7, 15]],
     knobTop: true,
-    toggle: { at: [-102.5, -253.8], nut: 'round', tip: 'metal' }, // 先も刻みのある金属
+    toggle: { at: [-102.5, -253.8], nut: 'round', tip: 'metal', lean: [-1, 0] }, // 先も刻みのある金属
     ...GR_HEAD,
     frets: 22,
     marks: { shape: 'thumb', at: [1, 3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
@@ -77,7 +77,7 @@ export const WHITE_FALCON = { curves: { // ホワイトファルコン（G6136T-
     knurl: 'round',
     knobs: [[113.7, -180.3, 11.2], [174.1, 114.0, 11.2], [143.3, 179.7, 11.2]],
     knobTop: true,
-    toggles: [[-88.2, -221.9], [-112.1, -169.6]].map((at) => ({ at, nut: 'round', tip: 'metal' })),
+    toggles: [[-88.2, -221.9], [-112.1, -169.6]].map((at) => ({ at, nut: 'round', tip: 'metal', lean: [-1, 0] })),
     ...WF_HEAD,
     frets: 22,
     marks: { shape: 'thumb', at: [1, 3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
@@ -116,7 +116,7 @@ export const TENNESSEE_ROSE = { curves: { // テネシーローズ（チバユ�
     knurl: 'round',
     knobs: [[103.8, -163.6, 11.5], [168.8, 98.7, 11.5], [139.5, 148.6, 11.5]],
     knobTop: true,
-    toggles: [[-87.4, -212.7], [-113.4, -174.8], [102.7, 181.6]].map((at) => ({ at, nut: 'round', tip: 'metal' })),
+    toggles: [[-87.4, -212.7], [-113.4, -174.8], [102.7, 181.6]].map((at) => ({ at, nut: 'round', tip: 'metal', lean: [-1, 0] })),
     ...TR_HEAD,
     frets: 22,
     marks: { shape: 'thumb', at: [1, 3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },

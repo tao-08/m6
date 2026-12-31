@@ -10,6 +10,9 @@ globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext:
 const { soundOf, toneOf, withTone, BODY_WOOD_NAMES, GAUGE_NAMES, stringTypeNames, windingOf, TURNS_NAMES, WIRE_NAMES, POT_NAMES } = await import('../assets/instrument_sound.js');
 const { pitch, beamModes, prepare, partialsOf, swing, pluck, fretsUnder, pickOf, PICK_KINDS, sing, rewind, mostTurns, netOf, circuit, equalize, taper, restOf, PICKUPS, FLOWS, FLOW_RATE } = await import('../assets/instrument_voice.js');
 
+const { halfway } = await import('../assets/guitar_wiring.js');
+const { FIVE_OF } = await import('../assets/guitar_shapes.js');
+
 const RATE = 44100;
 const make = (pre, shape, more = {}) => FaceParts.normalize({ ...Object.fromEntries(Object.entries(FaceParts.SHAPE_DEFAULTS[pre][shape] || {}).map(([k, v]) => [pre + k, v])), [`${pre}Shape`]: shape, ...more });
 const tone = (type = 0, gauge = 0, body = 0) => withTone(withTone(withTone(0, 'Type', type), 'Gauge', gauge), 'Body', body);
@@ -260,3 +263,36 @@ console.log(`  ok   音: 軽い木と重い木で伸びが変わる（中央値�
   assert.ok(front < 10 && back > -240 && back < -205, `アームが爪で止まる角度: ${back} 〜 ${front}（実物の写真では、後ろへ約 -227）`);
   console.log(`  ok   音: ビグスビーのアームは斜めの軸で回る（先の浮く角度 前 ${rise(0).toFixed(1)}°、後ろ ${rise(-2.6).toFixed(1)}°。爪で止まるまで後ろへ ${-back.toFixed(0)}°）`);
 }
+
+/* ピックアップの切り替えのほかの切り替えとつまみ */
+{
+  const wide = (w, lo, hi, f0) => { let e = 0; for (let n = 1; n * f0 < hi; n++) if (n * f0 >= lo) e += level(w, n * f0) ** 2; return Math.sqrt(e); };
+  const low = pitch(40), at = 0.12, bright = (w) => db(wide(w, 1500, 5000, low), wide(w, 60, 400, low));
+  const hit = (sound, more = {}) => sing(sound, { string: 0, at, seconds: 1, ...more }, RATE).wave;
+  const ids = (shape, more, pre = 'gt') => build(pre, shape, more).switches.map((v) => v.id).join();
+  assert.deepEqual([ids(0), ids(3), ids(3, { gtGuard: 1 }), ids(3, { gtGuard: 4 }), ids(9), ids(15), ids(23), ids(24), ids(12, {}, 'ba')], ['', 'rhythm', 'rhythm,cut', '', 'split0,split1', 'split2', 'filter', 'filter,standby', 'held'], '機種ごとの切り替え');
+  const prs = build('gt', 9), turns = restOf(prs);
+  const [full, half] = [{}, { split1: 1 }].map((set) => hit(prs, { picks: [1], turns, set }));
+  assert.ok(db(loud(half), loud(full)) < -3 && bright(half) > bright(full), `PRS: シングルは小さく明るい ${db(loud(half), loud(full)).toFixed(1)} dB、${(bright(half) - bright(full)).toFixed(1)} dB`);
+  assert.deepEqual([...hit(prs, { picks: [0], turns, set: { split1: 1 } }).slice(0, 4000)], [...hit(prs, { picks: [0], turns, set: {} }).slice(0, 4000)], 'PRS: 使っていないピックアップの切り替えでは変わらない');
+  const rose = build('gt', 24), rest = restOf(rose), high = (w) => db(wide(w, 3500, 6000, low), wide(w, 60, 400, low)), tones = [0, 1, 2].map((filter) => high(hit(rose, { turns: rest, set: { filter } })));
+  assert.ok(tones[0] < tones[2] - 1 && tones[2] < tones[1] - 1, `グレッチ: 深い・浅い・なしの順に高い音が残る ${tones.map((v) => v.toFixed(1))}`);
+  assert.equal(loud(hit(rose, { turns: rest, set: { standby: 1 } })), 0, 'グレッチ: スタンバイは無音');
+  const mustang = build('gt', 14), both = [false, true].map((flip) => hit(mustang, { picks: [0, 1], flip, turns: restOf(mustang) }));
+  assert.ok(db(wide(both[1], 60, 200, low), wide(both[0], 60, 200, low)) < -6, 'ムスタング: 逆相は低い音が打ち消し合う');
+  assert.deepEqual([mustang.choices[mustang.start], mustang.flip, loud(hit(mustang, { picks: [] }))], [[1], 2, 0], 'ムスタング: 初めはリア、両方を切ると無音');
+  const jazz = build('gt', 3), knobs = restOf(jazz), [lead, rhythm, shut] = [hit(jazz, { picks: [0], turns: knobs }), hit(jazz, { picks: [1], turns: knobs, set: { rhythm: 1 } }), hit(jazz, { turns: { ...knobs, RV: 0 }, set: { rhythm: 1 } })];
+  assert.ok(bright(rhythm) < bright(lead) - 0.5 && loud(shut) < loud(rhythm) / 50, `ジャズマスター: リズムはフロントだけで、専用のつまみが効く ${(bright(rhythm) - bright(lead)).toFixed(1)} dB`);
+  const jaguar = build('gt', 3, { gtGuard: 1 }), [open, cut] = [0, 1].map((on) => hit(jaguar, { turns: restOf(jaguar), set: { cut: on } }));
+  const deep = db(level(cut, low), level(open, low)), upper = db(wide(cut, 800, 3000, low), wide(open, 800, 3000, low));
+  assert.ok(deep < upper - 1.5, `ジャガー: 低音カットは、低い音をより多く減らす ${deep.toFixed(1)}・${upper.toFixed(1)} dB`);
+  const [now, old] = [12, 13].map((shape) => build('ba', shape)), thin = [0, 1].map((held) => hit(now, { picks: [1], turns: restOf(now), set: { held } }));
+  assert.ok(old.held && !now.held && loud(thin[1]) < loud(thin[0]), '4003: 低音カット。4001 はいつも入っている');
+  console.log(`  ok   音: そのほかの切り替え（PRS のシングル ${db(loud(half), loud(full)).toFixed(1)} dB、グレッチのトーン ${tones.map((v) => (v - tones[1]).toFixed(1)).join('・')} dB、リズム回路 ${(bright(rhythm) - bright(lead)).toFixed(1)} dB、低音カット 82Hz ${deep.toFixed(1)}・中音 ${upper.toFixed(1)} dB、4003 ${db(loud(thin[1]), loud(thin[0])).toFixed(1)} dB）`);
+}
+/* つまみの初めの向き（guitar_wiring.js の halfway）と、鳴り始めの値（restOf）が同じ */
+for (const [pre, last] of [['gt', 24], ['ba', 13]]) for (let shape = 0; shape <= last; shape++) {
+  const sound = soundOf(make(pre, shape), pre), rest = restOf(sound), own = pre === 'ba' ? FIVE_OF[shape] ?? shape : shape;
+  sound.knobs.forEach((name, n) => assert.equal(rest[name] === 0.5, halfway(pre, own, n, sound.knobs.length), `${pre}${shape} ${name}`));
+}
+console.log('  ok   音: つまみの初めの向きと、鳴り始めの値がそろう');
