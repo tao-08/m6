@@ -8,6 +8,8 @@
  *    player.hit({ at: 0.3, force: 0.7, how: 'head' });   // 押した操作の中で呼ぶ
  * ===================================================================== */
 import { soundOf } from './snare_sound.js';
+import { SNARE_AIR } from './snare_air.js';
+import { studio } from './snare_room.js';
 
 const RATE = 44100;
 const HOWS = ['head', 'rim', 'rimshot'];
@@ -32,7 +34,7 @@ export function createSnarePlayer({ voice, onError } = {}) {
   let spec = null, specKey = '', ac = null, out = null, worker = null, broken = false, last = 0, ringing = null;
   let busy = null; // 計算中の { id, key, specKey }
   let wanted = null; // 次に計算してほしい打ち方
-  const done = new Map(); // 打ち方 → { hit, wave, buffer }
+  const done = new Map(); // 打ち方 → { hit, waves: [左, 右], buffer }
   const waiting = new Map(); // 打ち方 → できあがりを待つ resolve の並び
 
   const settle = (key, value) => { for (const resolve of waiting.get(key) ?? []) resolve(value); waiting.delete(key); };
@@ -44,13 +46,14 @@ export function createSnarePlayer({ voice, onError } = {}) {
     worker.onmessage = ({ data }) => {
       if (!busy || data.id !== busy.id) return;
       if (busy.specKey === specKey) { // 途中で部品を替えた分は捨てる
-        const made = { hit: busy.hit, wave: data.wave, buffer: null };
+        const made = { hit: busy.hit, waves: data.waves, buffer: null };
         done.set(busy.key, made);
         settle(busy.key, made);
       }
       busy = null;
       next();
     };
+    worker.postMessage({ air: SNARE_AIR, room: studio(RATE) });
     worker.postMessage({ spec });
   }
   /** 手が空いていたら、待たれている打ち方か、まだ無い打ち方を1つ頼む */
@@ -107,7 +110,7 @@ export function createSnarePlayer({ voice, onError } = {}) {
       const real = Math.min(1, Math.max(0, Number(force) || 0));
       const made = await soundFor({ how: HOWS.includes(how) ? how : 'head', at: near(SPOTS, Number(at) || 0), force: near(FORCES, real) });
       if (!made) return;
-      if (!made.buffer) { made.buffer = ac.createBuffer(1, made.wave.length, RATE); made.buffer.copyToChannel(made.wave, 0); }
+      if (!made.buffer) { made.buffer = ac.createBuffer(2, made.waves[0].length, RATE); made.waves.forEach((wave, side) => made.buffer.copyToChannel(wave, side)); }
       const source = ac.createBufferSource(), gain = ac.createGain(), level = speed(real) / speed(made.hit.force);
       source.buffer = made.buffer;
       gain.gain.value = level;

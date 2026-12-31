@@ -1,7 +1,10 @@
 // スネアの音の計算の確認。node v3/tests/snare_sound.test.mjs
 import assert from 'node:assert/strict';
 import { SNARES, PARTS, TURNS, soundOf } from '../assets/snare_sound.js';
-import { J, zeros, hankelSlope, strike, modelOf } from '../assets/snare_voice.js';
+import { SNARE_AIR } from '../assets/snare_air.js';
+import { studio } from '../assets/snare_room.js';
+import { J, zeros, hankelSlope, strike, hear, modelOf, useAir } from '../assets/snare_voice.js';
+useAir(SNARE_AIR);
 
 const hit = { how: 'head', force: 0.6, at: 0.3, seconds: 0.4 };
 const energy = (w) => w.reduce((sum, v) => sum + v * v, 0);
@@ -76,5 +79,17 @@ for (const [batter, reso] of [[0, 0], [0.3, 4], [4, 0.5], [4, 4]]) {
 /* 胴の材料の差: ヘッドを打つと 1dB より小さい（盛らない） */
 const loud = (shell) => 10 * Math.log10(energy(strike(soundOf('carbonply', { shell, wires: 'off' }), hit)));
 assert.ok(Math.abs(loud('maple') - loud('brass')) < 1);
+
+/* 部屋の反射: 吸音したスタジオなので、直接の音より小さく、0.1秒でほぼ消える。足しても長さは同じで、左右が違う */
+const room = studio(44100), all4 = room.flatMap(({ up, down }) => [up, down]);
+assert.ok(all4.every(finite) && energy(room[0].up) + energy(room[0].down) < 0.5);
+assert.ok(energy(room[0].down.slice(4410)) < energy(room[0].down) / 1000);
+const [left, right] = hear(soundOf('lm402'), hit, 44100, room), dry = strike(soundOf('lm402'), hit);
+assert.ok(finite(left) && left.length === dry.length && left.some((v, i) => v !== right[i]));
+assert.ok(energy(left) > energy(dry) * 0.6 && energy(left) < energy(dry) * 1.7);
+
+/* 外の空気の表: 一番低い振動は、上下のヘッドで打ち消し合って、片面だけより逃げにくい */
+const lowest = modelOf(soundOf('lm402'));
+assert.ok(lowest.cross[0][2] > lowest.heads[0][0].resist * 0.2 && lowest.cross[0][2] < lowest.heads[0][0].resist);
 
 console.log('snare_sound: OK');
