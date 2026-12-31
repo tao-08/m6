@@ -420,9 +420,43 @@ export function filterTron(b, x, y, w, h, front, hex, screws, metal, detail, fin
   const seat = front + (fine ? 0.0125 : 0.008); // 台座の上の面。寄って見るときは、後でピックガードに合わせて下げても胴に沈まない高さ
   if (base !== false) edged(bw, bh, 0.006, seat - 0.003, seat, base || darker(metal, 0.25));
   if (fine && base !== false) b.add(roundPlate(w + 0.0024, h + 0.0024, 0.0088, 0.0003, x, y, seat + 0.0001), DEEP, { finish: 'matte' }); // 台座の穴とのすき間
-  b.add(roundPlate(w - 0.001, h - 0.001, 0.0075, 0.0105, x, y, front + 0.008), darker(hex, 0.18), finish);
+  // 大きく映すカバーは、側面から天面へ大きな丸みでつなぐ（実物の写真）。小さいときは箱と薄いふた
+  const top = front + 0.0215;
+  // ring どうしを順につないだ帯。外周は上へ、穴は下へ並べると、面が見える側を向く
+  const loft = (rings, color, extra) => {
+    const n = rings[0].length, position = [], index = [];
+    for (const ring of rings) for (const p of ring) position.push(p[0] + x, p[1] + y, p[2]);
+    for (let k = 0; k + 1 < rings.length; k++) {
+      for (let i = 0; i < n; i++) {
+        const [a, c] = [k * n + i, (k + 1) * n + i];
+        const [a2, c2] = [k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n];
+        index.push(a, a2, c, a2, c2, c);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    g.setIndex(index);
+    g.computeVertexNormals();
+    b.add(g.toNonIndexed(), color, extra);
+  };
   b.add(new THREE.PlaneGeometry(w * 0.88, h * 0.8).translate(x, y, front + 0.0205), '#19181c'); // 溝の底
-  edged(w, h, 0.008, front + 0.0185, front + 0.0215, hex, finish, true);
+  if (!fine) {
+    b.add(roundPlate(w - 0.001, h - 0.001, 0.0075, 0.0105, x, y, front + 0.008), darker(hex, 0.18), finish);
+    edged(w, h, 0.008, front + 0.0185, top, hex, finish, true);
+  } else {
+    const shoulder = Math.max(0.0012, Math.min(0.0028, h * 0.115 - soft - 0.0003)); // 溝の縁にかからない大きさ
+    const at = (path, z) => { const pts = path.getPoints(4); if (pts[0].distanceTo(pts.at(-1)) < 1e-7) pts.pop(); return pts.map((p) => [p.x, p.y, z]); };
+    const inset = (i, z) => at(rect(w - i * 2, h - i * 2, 0.008 - i), z);
+    const side = new THREE.Color(darker(hex, 0.18));
+    const rings = [inset(0, front + 0.008)];
+    for (let k = 0; k <= 6; k++) { const a = k / 6 * PI / 2; rings.push(inset(shoulder * (1 - Math.cos(a)), top - shoulder + shoulder * Math.sin(a))); }
+    loft(rings, hex, { ...finish, tint: (p) => side.clone().lerp(new THREE.Color(hex), smooth((p.z - (top - shoulder)) / shoulder)) });
+    const face = rect(w - shoulder * 2, h - shoulder * 2, 0.008 - shoulder);
+    face.holes.push(slot(soft));
+    b.add(new THREE.ShapeGeometry(face, 4).translate(x, y, top), hex, finish);
+    const hole = (grow, z) => { const ring = at(slot(grow), z); return THREE.ShapeUtils.isClockWise(ring.map((p) => new THREE.Vector2(p[0], p[1]))) ? ring : ring.reverse(); };
+    loft([hole(soft, top), hole(soft * 0.3, top - soft * 0.3), hole(0, top - soft), hole(0, top - 0.0032)].map((ring) => ring.reverse()), darker(hex, 0.3), finish);
+  }
   for (const s of [-1, 1]) {
     for (let i = 0; i < 6; i++) {
       const [px, py] = [x + (i - 2.5) * w * 0.132, y + s * h * 0.25];
