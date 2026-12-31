@@ -71,7 +71,7 @@ const QUICK = 3; // 「なし」を選んだときの早送り
 /** 工程に入って、部品が付いたあと */
 const ENTER = { bind: [bind], grain: [sand], inlay: [inlay], fret: [fret], nut: [nut], peg: [peg], join: [bolt], wiring: [pscrews, solder], cover: [screws], mount: [pscrews, screws], bridge: [bridge], done: [tune] };
 /** 工程を終えて次へ進む前 */
-const LEAVE = { paint: [buff] };
+const LEAVE = { figure: [buff] };
 
 /** 工程を1つ先へ進むときの動き。painted = 胴を塗った */
 export const effectsOn = {
@@ -89,7 +89,7 @@ export function effectOf(names, pre, to, painting) {
     return !age ? { effect: spray, quick: true, plain: true } : { effect: age === CHECK ? check : age === GLITTER ? glitter : aged };
   }
   if (names.includes('Grain') && !names.includes('Color') && !painting && !to[`${pre}Grain`]) return { effect: scrape }; // 「なし」は削り落とす
-  if (names.includes('Grain') && !names.includes('Color')) return painting || PLAIN_GRAINS.includes(to[`${pre}Grain`]) ? { effect: spray, plain: true } // 杢を貼る・描くのは、塗る前の木だけ
+  if (names.includes('Grain') && !names.includes('Color')) return painting || PLAIN_GRAINS.includes(to[`${pre}Grain`]) ? { effect: spray, plain: true } // 杢目(塗る前)はただ入れ替え、柄は貼る・描く
     : { effect: Math.random() < 0.5 ? foto : brush };
   if (painting && names.includes('Color')) return { effect: burst };
   if (names.includes('BodyFinish') && to[`${pre}BodyFinish`] <= GLOSS && !names.includes('Color')) return { effect: buff };
