@@ -1,6 +1,6 @@
 /* 楽器の3D: 別売りや別の年代のテールピース（gtArm 12〜20）。リッケンバッカーとストップテールは guitar_tail.js、組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
-import { FaceParts, V, PI, box, cylinder, darker, lerp, rod, sphere } from './face_shapes.js';
+import { FaceParts, V, PI, box, cylinder, darker, lerp, rod, sphere, mixColor } from './face_shapes.js';
 import { finer, smooth } from './guitar_geometry.js';
 import { DARK } from './guitar_paint.js';
 import { BRASS, bridgeTools, domeScrew, slotScrew, fastener } from './guitar_screws.js';
@@ -283,7 +283,7 @@ function sideways(k, xs) {
     const [x0, v0] = points[Math.max(0, i - 1)];
     const n = i ? Math.ceil(Math.abs(v - v0) * deep / 9) || 1 : 1;
     return Array.from({ length: n }, (_, j) => { const [a, w] = [lerp(x0, x, (j + 1) / n), lerp(v0, v, (j + 1) / n)]; return k.at(a, f(w), top(f(w)) + 0.45); });
-  }), FaceParts.mix(k.dim(0), '#ffffff', 0.25));
+  }), mixColor(k.dim(0), '#ffffff', 0.25));
   const closed = (points, r) => line([...points, points[0]], r);
   closed([[-25, 0.09], [25, 0.09], [23, 0.14], [0, 0.245], [-23, 0.14]]);
   line([[-w0 + 2, 0.15], [0, 0.31], [w0 - 2, 0.15]], 1);

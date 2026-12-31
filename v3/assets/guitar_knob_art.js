@@ -1,6 +1,6 @@
 /* 楽器の3D: 変わり種のつまみ（サイコロ・ガイコツ・アビー）。長さは mm。選ぶ番号は guitar_choice.js */
 import * as THREE from './toon/vendor/three.module.js';
-import { darker, PI } from './face_shapes.js';
+import { darker, PI, real, forColor } from './face_shapes.js';
 import { MM } from './guitar_rules.js';
 import { lathed, placer } from './guitar_knob.js';
 
@@ -58,7 +58,7 @@ export function dieKnob(b, { hex, n = 0, ...at }) {
   const front = up === 2 || up === 5 ? 1 : 2;
   const right = [1, 2, 3, 4, 5, 6].find((v) => ![up, front, 7 - up, 7 - front].includes(v));
   put(softCube(half * MM, soft * MM, 4).translate(0, 0, (half + lift) * MM), hex, 'knob');
-  const ink = isBright(hex) ? '#121114' : '#f6f4ee';
+  const ink = forColor(hex, (h) => (isBright(h) ? '#121114' : '#f6f4ee'));
   const gap = 4;
   const face = (count, turnTo) => {
     const one = count === 1;
@@ -198,8 +198,9 @@ function skullShell(count) {
 export function skullKnob(b, { hex, detail, ...at }) {
   const put = placer(b, at);
   const { position, normal, index, dents, crack } = skullShell(detail > 2 ? 34 : 18);
-  const [light, dark] = [new THREE.Color(hex), new THREE.Color(darker(hex, 0.5)).multiplyScalar(0.05)];
-  put(mesh(position, normal, index), hex, 'pewter', { vertex: (i) => light.clone().lerp(dark, dents[i]) });
+  const deep = darker(hex, 0.5);
+  const sunk = (k) => new THREE.Color(real(hex)).lerp(new THREE.Color(real(deep)).multiplyScalar(0.05), k);
+  put(mesh(position, normal, index), hex, 'pewter', { vertex: (i) => sunk(dents[i]) });
   // 歯。上下6本ずつ
   const tooth = (x, y, wide, tall) => {
     const g = new THREE.PlaneGeometry(1, 1, 3, 3), { position: p, normal: n } = g.attributes; // 縁を後ろへ曲げた板
@@ -215,7 +216,7 @@ export function skullKnob(b, { hex, detail, ...at }) {
     let x = 0;
     for (const wide of wides) { for (const side of [1, -1]) tooth(side * (x + wide / 2), y, wide * 0.9, tall); x += wide; }
   }
-  if (crack) put(crack.clone(), hex, 'pewter', { vertex: (i) => light.clone().lerp(dark, crack.userData.dents[i]) });
+  if (crack) put(crack.clone(), hex, 'pewter', { vertex: (i) => sunk(crack.userData.dents[i]) });
 }
 
 /* ----- アビー ----- */

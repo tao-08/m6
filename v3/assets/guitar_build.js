@@ -1,7 +1,7 @@
 /* 楽器の3D: ギターとベース1本の組み立て（createGuitar・createBass） */
 import * as THREE from './toon/vendor/three.module.js';
 import { G_RECTS, G_TONES } from './face_instrument_meta.js';
-import { builder, FaceParts, darker, box, V, PI, sphere, meshOf, outline, cylinder, rod, lerp } from './face_shapes.js';
+import { builder, FaceParts, darker, box, V, PI, sphere, meshOf, outline, cylinder, rod, lerp, perColor, forColor, startSlots, mixColor, sameColor } from './face_shapes.js';
 import { backDetails, backLids, lesPaulBack, prsBack, trbxBack, revstarBack, explorerBack, cappedHeel, boltSpots } from './guitar_back.js';
 import { BIND_LINES, BIND_FINISHES, bindGapColor, bindLineColor, bindChecks, BIND_STEP } from './guitar_binding.js';
 import { contourOf, carves, scoops, facets, heelOf, notched, shell, heelOutline, tongueOutline, tongueTip } from './guitar_body.js';
@@ -84,12 +84,14 @@ function stringed(p, bass, detail = 1) {
   const misty = MISTS.includes(index);
   const bursts = burstOf(pre, p[`${pre}Shape`], index);
   const color = body.curves?.tones?.[index] || (bursts ? bursts[Math.floor(bursts.length / 2)][1] : COLORS[index]);
-  const metal = METALS[p[`${pre}Metal`]];
+  const metal = p.metalSlots ? perColor(METALS.slice(0, p.metalSlots)) : METALS[p[`${pre}Metal`]];
   const tailMetal = !bass && p.gtTail ? METALS[p.gtTail - 1] : metal; // 弦を留める部品の色（0 = ほかの金具と同じ）
   const skinOf = (i) => stringSkin(p, bass, i);
   const skins = p.real || p.skins; // 面を質感ごとに分け、木目・加工・ピックガードの柄を材質が描く。skins だけならデフォルメの形のまま
   const b = builder(null, 0, skins ? finishOf : null, Boolean(p.making));
-  b.faces = faceMemo(JSON.stringify([bass, detail, Object.entries(p).filter(([k]) => !/Metal$|^gtTail$/.test(k))])); // 胴の表は金具の色が違っても同じ
+  b.slots(p.metalSlots || 0);
+  startSlots();
+  b.faces = faceMemo(JSON.stringify([bass, detail, Object.entries(p).filter(([k]) => !/Metal$|^gtTail$|^metalSlots$/.test(k))])); // 胴の表は金具の色が違っても同じ
   if (!skins) { // 材質が色を付けないときは、頂点の色で塗り分ける
     const { add } = b;
     b.add = (geo, hex, o = {}) => add(geo, hex, isOil(hex) && !o.tint && !o.paint && !o.vertex ? { ...o, tint: oilTint(hex) } : o);
@@ -634,9 +636,9 @@ function stringed(p, bass, detail = 1) {
         continue;
       }
       const hex = (look ? c.knobColor : c?.knobColor) || metal;
-      const plain = hex === metal ? 'knurled' : !bass && p.gtShape === 0 ? 'skirt' : 'hat';
+      const plain = sameColor(hex, metal) ? 'knurled' : !bass && p.gtShape === 0 ? 'skirt' : 'hat';
       const cap = look ? (look.top === 'metal' ? darker(metal, 0.18) : look.top) : c?.knobTop ? metal : DARK;
-      if (c?.knobClear) clearKnob(b, { x, y, z: front + 0.013, paint: metal === METALS[1] ? 'gold' : 'black', turn: full, lefty: p.lefty }); // 金の金具には金のノブ
+      if (c?.knobClear) clearKnob(b, { x, y, z: front + 0.013, paint: forColor(metal, (m) => (m === METALS[1] ? 'gold' : 'black')), turn: full, lefty: p.lefty }); // 金の金具には金のノブ
       else realKnob(b, { kind: plain, x, y, z: front + 0.013, r: look ? r : 0.016, size: look?.size ?? 0.5, color: hex, cap, line: look?.line });
       lower();
       continue;
@@ -670,7 +672,7 @@ function stringed(p, bass, detail = 1) {
     const plated = !bass && c?.bigsby && [1, 8].includes(p.gtArm);
     const hingeZ = rim + 0.0045;
     b.part('bridge');
-    if (plated) bigsbySidePlate(b, { x: (c.bigsby.hinge[0][0] + c.bigsby.hinge[1][0]) / 2 * u, z: hingeZ, wallAt: (x) => edgeY(x) - flare, bright: FaceParts.mix(tailMetal, '#ffffff', 0.3), metal: tailMetal, detail });
+    if (plated) bigsbySidePlate(b, { x: (c.bigsby.hinge[0][0] + c.bigsby.hinge[1][0]) / 2 * u, z: hingeZ, wallAt: (x) => edgeY(x) - flare, bright: mixColor(tailMetal, '#ffffff', 0.3), metal: tailMetal, detail });
     b.part('pin');
     strapPin(b, V(pinX, pinY, plated ? hingeZ - SIDE_PLATE.long * SIDE_PLATE.pin : 0).addScaledVector(way, flare + (plated ? SIDE_PLATE.thick : 0)), way, metal, pinKind(p, pre), detail); // 胴の側面は輪郭より flare だけ外にある
   } else b.add(sphere(V(pinX, pinY, 0), 0.014, 0.014, 0.014, 6, 4), metal);
@@ -1021,7 +1023,7 @@ function stringed(p, bass, detail = 1) {
     const shaft = base + 0.012; // 弦を留める軸
     drawTail = () => {
       // ピックガードと重なる所が見分けられるように、弦留めは少し明るくする
-      const bright = FaceParts.mix(tailMetal, '#ffffff', 0.3);
+      const bright = mixColor(tailMetal, '#ffffff', 0.3);
       const add = (geo, hex = bright) => b.add(geo, hex, { finish: 'metal' });
       const plate = softened(curveShape(g.plate, c.scale), 0.003);
       plate.holes.push(softened(curveShape(g.cut, c.scale), 0.0024));

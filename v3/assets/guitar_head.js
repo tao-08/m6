@@ -1,6 +1,6 @@
 /* 楽器の3D: ヘッド。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
-import { V, lerp, sphere, PI, box, rod, darker, cylinder } from './face_shapes.js';
+import { V, lerp, sphere, PI, box, rod, darker, cylinder, forColor } from './face_shapes.js';
 import { flatMesh, topFace, toEdge, finer, strokes, circle, blend, spans, smooth, smoothNormals, splitStripes } from './guitar_geometry.js';
 import { BIND_FINISHES } from './guitar_binding.js';
 import { HEAD_LOGOS } from './guitar_head_data.js';
@@ -586,7 +586,7 @@ function stringGuides(b, { sides, wrap, guides, guide, k, metal, detail }, posts
     const pair = [-1, 1].map((s) => pass.filter((q) => (q.x - cx) * s > 0).sort((p, q) => Math.abs(p.x - cx) - Math.abs(q.x - cx))[0]);
     const under = Math.min(...pair.map((q) => q.z + q.r)) - 0.0006; // 皿の下の面。弦を少し押し下げる
     pair.forEach((q, n) => { bends[q.i] = V(cx + (n ? 1 : -1) * Math.max(Math.abs(q.x - cx), 3.4 * k + q.r), cy, under - q.r); });
-    const tone = metal === METALS[0] ? '#cbc8c2' : metal; // 素のニッケル。クロームより少し黄色い
+    const tone = forColor(metal, (m) => (m === METALS[0] ? '#cbc8c2' : m)); // 素のニッケル。クロームより少し黄色い
     const turned = (lines, from) => { for (const line of lines) b.add(new THREE.LatheGeometry(line.map(([r, z]) => new THREE.Vector2(r * k, z * k)), detail > 2 ? 24 : 10).rotateX(PI / 2).translate(cx, cy, from), tone, { finish: 'metal' }); };
     const foot = (front + 0.001 - under) / k;
     const [screw, high] = GUIDES[guide].screw;

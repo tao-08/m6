@@ -1,6 +1,6 @@
 /* 楽器の3D: ブリッジ。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
-import { box, PI, lerp, cylinder, V, darker, outline, sphere } from './face_shapes.js';
+import { box, PI, lerp, cylinder, V, darker, outline, sphere, forColor } from './face_shapes.js';
 import { chosenBassBridge } from './guitar_bass_bridge.js';
 import { bassBridgeOf } from './guitar_choice.js';
 import { floydRose, wrapBar } from './guitar_floyd.js';
@@ -303,7 +303,7 @@ function fiberBridge(b, t, xs, c, { y, f, metal, top, screws }) {
 export function detailedBridge(b, kind, c, p, at) {
   const { bridge: y, size: s, step, strings, front: f, metal } = at;
   const t = bridgeTools(b, metal);
-  const brass = metal === METALS[0] ? BRASS : metal;
+  const brass = forColor(metal, (m) => (m === METALS[0] ? BRASS : m));
   const xs = Array.from({ length: strings }, (_, i) => (i - (strings - 1) / 2) * step);
   const span = step * (strings - 1);
   const TOP = 0.024; // 駒の上での弦の中心
@@ -471,7 +471,7 @@ export function detailedBridge(b, kind, c, p, at) {
   }
   if (kind === 'offset') { // 両端の丸い台に、ねじ山の駒が6つ
     const w = Math.max(s ? s.w : 0, span + 0.022);
-    const saddle = c.saddleColor && metal === METALS[0] ? c.saddleColor : metal;
+    const saddle = forColor(metal, (m) => (c.saddleColor && m === METALS[0] ? c.saddleColor : m));
     t.plate(w, 0.0155, 0.0076, 0, y - 0.001, f + 0.005, f + 0.0118);
     shadow(span + step, 0.0105, 0, y - 0.0002, 0.012);
     t.block(span + step + 0.003, 0.0016, 0, y - 0.0062, f + 0.0118, f + 0.0172); // 後ろの立ち上がり

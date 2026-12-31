@@ -1,6 +1,6 @@
 /* 楽器の3D: 選べるペグ・ノブ・スイッチの先・ベースのブリッジ・ナット。番号は face_parts.js の Peg・PegButton・PegColor・Knob・KnobColor・Tip・Fit。0 はどれも形ごとの標準 */
 import * as THREE from './toon/vendor/three.module.js';
-import { FaceParts, PI } from './face_shapes.js';
+import { FaceParts, PI, forColor } from './face_shapes.js';
 import { METALS, OIL } from './guitar_paint.js';
 import { BOLT_ON, MM } from './guitar_rules.js';
 import { tunerRoom } from './instrument_hardware.js';
@@ -114,7 +114,7 @@ export function chosenKnob(b, p, pre, c, { n, x, y, z, metal, detail, under, ful
   }
   const at = { x, y, z, lefty: p.lefty };
   const dial = { ...at, turn: full }; // 数字のあるつまみ
-  if (pick.clear) { clearKnob(b, { ...dial, paint: metal === METALS[1] ? 'gold' : 'black' }); return true; }
+  if (pick.clear) { clearKnob(b, { ...dial, paint: forColor(metal, (m) => (m === METALS[1] ? 'gold' : 'black')) }); return true; }
   if (pick.cut) { cutKnob(b, { ...dial, under }); return true; }
   if (pick.knurl) { knurledKnob(b, { kind: pick.knurl, x, y, z, color: colour?.hex || metal, detail }); return true; }
   if (pick.chicken) { chickenKnob(b, { ...at, hex }); return true; }
@@ -128,7 +128,7 @@ export function chosenKnob(b, p, pre, c, { n, x, y, z, metal, detail, under, ful
   const words = Array.isArray(c?.knobKind?.text?.[n]) ? null : c?.knobKind?.text?.[n];
   if (kind === 'fluted') flutedKnob(b, { ...at, turn: c?.knobKind?.aim ?? LINED, ...own, hex: resin || own.hex, ...(small?.[n] ? { k: small[n], disc: null } : {}), text: text?.[n] });
   else {
-    const ink = bright(hex) ? '#33312f' : '#eeeade';
+    const ink = forColor(hex, (h) => (bright(h) ? '#33312f' : '#eeeade'));
     printedKnob(b, kind, { ...dial, ...own, hex, ...((resin || shape) && { ink: hex === '#dba94a' ? '#eeeade' : ink, textInk: own.disc ? '#1c1b1f' : ink }), text: words || (n ? 'TONE' : 'VOLUME') });
   }
   return true;

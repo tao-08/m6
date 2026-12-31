@@ -7,6 +7,7 @@
  *  形は p.real で実物に寄せ、材質と照明は instrument_real.js。ネジは常に描く。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
+import { slotsBroken } from './face_shapes.js';
 import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
 import { createPlayer, el } from './instrument_play.js';
@@ -84,6 +85,8 @@ const home = new THREE.Vector3(); // 「最初の向き」で見る点。組み�
 let steps = null; // 楽器工房の工程（instrument_steps.js）
 let targetFor = null; // target を動かした楽器の種類
 const thumbsCache = new Map();
+const SLOT_METALS = 4; // 金具の色のうち、まとめて撮る数（銀・金・黒・ベージュ）
+let metalPicked = false; // この画面で「パーツの色」を選んだか
 const favThumbs = new Map();
 const favSheet = document.getElementById('isim-fav-sheet');
 const memoForm = document.getElementById('isim-memo');
@@ -458,14 +461,25 @@ function optionThumb(key, val, focus, looks = null) {
   else changes[`${pre}GuardColor`] = FaceParts.settleGuard({ ...parts, [key]: val }, parts, { [key]: val }, touched)[`${pre}GuardColor`];
   if (name === 'Bind') changes[`${pre}BindBody`] = 1;
   const p = FaceParts.normalize({ ...standardParts(pre, parts[`${pre}Shape`]), ...changes, [key]: val });
-  return thumbImg(`option:${focus}:${JSON.stringify(Object.entries(p).filter(([k]) => k.startsWith(pre)))}`, () => closeup(pre, p, focus), true);
+  const idOf = (q) => `option:${focus}:${JSON.stringify(Object.entries(q).filter(([k]) => k.startsWith(pre)))}`;
+  // 金具の色を一度変えた後は、1回の組み立てでほかの色もまとめて撮り、しまっておく（オイルスリックは材質が違うので別）。
+  // 開いただけのときは撮らない（1枚あたりが遅くなる）
+  const metals = metalPicked && own.includes('Metal') && p[`${pre}Metal`] < SLOT_METALS
+    ? Array.from({ length: SLOT_METALS }, (_, i) => ({ metal: i, id: idOf({ ...p, [`${pre}Metal`]: i }) })) : null;
+  return thumbImg(idOf(p), () => closeup(pre, p, focus, metals), true);
 }
 
 /** 楽器の一部を写す。turn = 正面から横へ回す角度（0 は正面、π で真裏） */
-async function closeup(kind, p, [spot, width, at = 0, turn = 0]) {
+async function closeup(kind, p, [spot, width, at = 0, turn = 0], metals = null) {
   if (!renderer) return null;
   // 細かさは写す所で変える（ブリッジの部品は 3 でないと描かれない。全身と指板は粗くてよく、速い）
-  const obj = buildInstrument(kind, { ...p, real: true, screws: true, frontOnly: Math.abs(turn) < Math.PI / 2 }, { bridge: 3, knob: 3, peg: 3, pin: 3, nut: 3, plate: 3, pickups: 2, edge: 2, head: 2 }[spot] || 1);
+  const make = (more) => buildInstrument(kind, { ...p, real: true, screws: true, frontOnly: Math.abs(turn) < Math.PI / 2, ...more }, { bridge: 3, knob: 3, peg: 3, pin: 3, nut: 3, plate: 3, pickups: 2, edge: 2, head: 2 }[spot] || 1);
+  let obj = make(metals ? { metalSlots: SLOT_METALS } : null);
+  if (metals && slotsBroken()) { // 色で形や質感が変わる部品があるときは、今の色だけを作り直す
+    Items.disposeItem(obj);
+    obj = make();
+    metals = null;
+  }
   realLook.dress(obj);
   const mesh = obj.children[0];
   const { spots } = mesh.userData;
@@ -478,7 +492,21 @@ async function closeup(kind, p, [spot, width, at = 0, turn = 0]) {
   camera.lookAt(center.x, center.y, deep);
   const scene = new THREE.Scene().add(obj);
   await warm(scene, camera);
-  const url = shoot(scene, camera, 192);
+  let url = null;
+  if (metals) {
+    const painted = [];
+    obj.traverse((o) => { if (o.geometry?.userData.colorSlots) painted.push(o.geometry); });
+    for (const { metal, id } of metals) {
+      if (metal !== p[`${kind}Metal`] && thumbsCache.has(id)) continue;
+      for (const g of painted) {
+        g.attributes.color.array.set(g.userData.colorSlots[metal]);
+        g.attributes.color.needsUpdate = true;
+      }
+      const shot = shoot(scene, camera, 192);
+      if (metal === p[`${kind}Metal`]) url = shot;
+      else if (!thumbsCache.has(id)) { thumbsCache.set(id, shot); keepThumb(id, shot); }
+    }
+  } else url = shoot(scene, camera, 192);
   Items.disposeItem(obj);
   return url;
 }
@@ -556,6 +584,7 @@ function shoot(scene, camera, size, gloss = true) {
 const onlyStrings = (pre, changes) => Boolean(stringPairOf(pre, parts[`${pre}Shape`])?.includes(changes[`${pre}Shape`]));
 
 function setParts(changes, user = true) {
+  if (user && changes[`${instrument}Metal`] !== undefined && changes[`${instrument}Shape`] === undefined) metalPicked = true;
   if (steps?.on && user && changes[`${instrument}Shape`] !== undefined && !onlyStrings(instrument, changes)) {
     changes = steps.shapeParts(changes[`${instrument}Shape`]);
     user = false;
