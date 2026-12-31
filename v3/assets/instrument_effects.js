@@ -41,7 +41,6 @@
  *  頂点や材質は使い回しなので、geometry や material を書き換えない。自分で作ったものは props に入れれば片付く。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
-import { INSTRUMENT_BURST_SWATCHES } from './face_instrument_meta.js';
 import { MM } from './guitar_rules.js';
 import aged from './instrument_fx_aged.js';
 import bind from './instrument_fx_bind.js';
@@ -70,9 +69,9 @@ const GLOSS = 1; // BodyFinish
 const QUICK = 3; // 「なし」を選んだときの早送り
 
 /** 工程に入って、部品が付いたあと */
-const ENTER = { bind: [bind], grain: [sand], inlay: [inlay], fret: [fret], nut: [nut], peg: [peg], join: [bolt], wiring: [pscrews, solder], cover: [screws], mount: [pscrews, screws], bridge: [bridge], done: [tune] };
+const ENTER = { bind: [bind], grain: [sand], inlay: [inlay], fret: [fret], nut: [nut], peg: [peg], join: [bolt], wiring: [solder], cover: [screws], mount: [screws], bridge: [bridge], done: [tune] };
 /** 工程を終えて次へ進む前 */
-const LEAVE = { paint: [buff] };
+const LEAVE = { figure: [buff] };
 
 /** 工程を1つ先へ進むときの動き。painted = 胴を塗った */
 export const effectsOn = {
@@ -82,6 +81,8 @@ export const effectsOn = {
 
 /** バインディングを選んだとき。選ぶまで付いていないので、工程に入ったときではなく、選んだときに流す */
 export const binding = bind;
+/** ピックアップのネジ。ネジの色を選んだときに落として締める */
+export const pickupScrews = pscrews;
 /** ペグを付けるとき・外すとき。外すときは undo で逆に流す */
 export const pegging = peg;
 
@@ -92,9 +93,9 @@ export function effectOf(names, pre, to, painting) {
     return !age ? { effect: spray, quick: true, plain: true } : { effect: age === CHECK ? check : age === GLITTER ? glitter : aged };
   }
   if (names.includes('Grain') && !names.includes('Color') && !painting && !to[`${pre}Grain`]) return { effect: scrape }; // 「なし」は削り落とす
-  if (names.includes('Grain') && !names.includes('Color')) return painting || PLAIN_GRAINS.includes(to[`${pre}Grain`]) ? { effect: spray, plain: true } // 杢を貼る・描くのは、塗る前の木だけ
+  if (names.includes('Grain') && !names.includes('Color')) return painting || PLAIN_GRAINS.includes(to[`${pre}Grain`]) ? { effect: spray, plain: true } // 杢目(塗る前)はただ入れ替え、柄は貼る・描く
     : { effect: Math.random() < 0.5 ? foto : brush };
-  if (painting && names.includes('Color')) return { effect: INSTRUMENT_BURST_SWATCHES[to[`${pre}Color`]] ? burst : spray };
+  if (painting && names.includes('Color')) return { effect: burst };
   if (names.includes('BodyFinish') && to[`${pre}BodyFinish`] <= GLOSS && !names.includes('Color')) return { effect: buff };
   return painting ? { effect: spray } : null;
 }

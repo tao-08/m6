@@ -51,10 +51,10 @@ console.log('  ok   部品: 名前と見本の数が項目と同じ');
 assert.deepEqual([withFit(5650, 'Pin', 2), withFit(withFit(0, 'Plate', 5), 'Bridge', 6), FITS.map((name) => fitOf(5136, name))], [5620, 5006, [6, 3, 1, 5]]);
 // ネジの色の番号
 {
-  const value = SCREW_PARTS.reduce((v, part, i) => withScrewColor(v, part, i % 5), 0);
-  assert.deepEqual(SCREW_PARTS.map((part) => screwColorOf(value, part)), SCREW_PARTS.map((_, i) => i % 5));
+  const value = SCREW_PARTS.reduce((v, part, i) => withScrewColor(v, part, i % 6), 0);
+  assert.deepEqual(SCREW_PARTS.map((part) => screwColorOf(value, part)), SCREW_PARTS.map((_, i) => i % 6));
   assert.deepEqual(SCREW_PARTS.map((part) => screwColorOf(withScrewColor(value, part, 1), part)), SCREW_PARTS.map(() => 1), 'オイルスリックから戻せる');
-  assert.equal(SCREW_PARTS.reduce((v, part) => withScrewColor(v, part, 4), 4095), range('gtScrewColor')); // すべてオイルスリックが最大
+  assert.equal(SCREW_PARTS.reduce((v, part) => withScrewColor(v, part, 5), 4095), range('gtScrewColor')); // すべて白が最大
   assert.equal(meta.SCREW_COLOR_NAMES.length, meta.SCREW_SWATCHES.length + 1);
 }
 const step = Number(process.env.PART || 0); // 0 すべて、1 ギター、2 ベース

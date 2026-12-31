@@ -96,7 +96,11 @@ export function boardSheenOf(p, pre) {
 const SATIN_BODIES = [20, 24]; // gtShape。HLX-500 と、テネシーローズ（チバユウスケモデルは半つやの黒）。ほかの形はグロス
 /** 胴の艶の番号。グロスは 1 */
 export function bodySheenOf(p, pre) {
-  return [0, 1, 6, 7][p[`${pre}BodyFinish`] || (pre === 'gt' && SATIN_BODIES.includes(p.gtShape) ? 2 : 1)];
+  return [0, 1, 6, 7][p[`${pre}BodyFinish`] || bodyFinishStandard(p, pre)];
+}
+/** 形の標準の仕上げ（BODY_FINISH_NAMES の番号） */
+export function bodyFinishStandard(p, pre) {
+  return pre === 'gt' && SATIN_BODIES.includes(p.gtShape) ? 2 : 1;
 }
 /** 質感の名前に艶の番号を足す。グロスの塗りつぶしは胴の塗装と同じなので、そのまま（mark を渡すと必ず足す） */
 export function withSheen(finish, sheen, mark = false) {

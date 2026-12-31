@@ -139,7 +139,7 @@ export const METALS = ['#c3c8d2', '#d2ab4c', '#55565f', '#e2d5bb', OIL];
  */
 const STEEL = ['#c3c8d2', '#c3c7c6', '#e4e8ee']; // フレット・板・駒
 const METAL_HEX = new Set([...STEEL, ...METALS, ...METALS.flatMap((m) => [0.18, 0.22, 0.25, 0.36, 0.5].map((t) => darker(m, t)))]);
-export const WOOD_HEX = new Set([MAPLE, ROSE, '#ebd2a7', '#5a4a42', '#6f6158', '#3a2523', '#35241f', '#a8703f', ...FaceParts.NECK_WOODS, ...FaceParts.NECK_COLORS.slice(9), ...FaceParts.BOARD_COLORS]); // 9 から後ろは追加した木の色
+export const WOOD_HEX = new Set([MAPLE, ROSE, '#ebd2a7', '#5a4a42', '#6f6158', '#3a2523', '#35241f', '#a8703f', ...FaceParts.NECK_WOODS, ...FaceParts.NECK_COLORS.slice(9, 11), ...FaceParts.BOARD_COLORS]); // 9・10 は追加した木の色
 const MATTE_HEX = new Set(['#1a100c', '#1d1210', '#1d1418']); // 穴の中
 /** オイルスリックか。暗くした色（darker）と、黒や白を混ぜた色も含む */
 const OIL_ENDS = ['#2a140e', '#000000', '#ffffff'].map((hex) => new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace));
