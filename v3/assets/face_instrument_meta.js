@@ -6,7 +6,7 @@
  *  ここや face_parts.js / guitar_*.js を変更すると両方に反映される。
  * ===================================================================== */
 export const INSTRUMENTS = [['gt', 'ギター'], ['ba', 'ベース'], ['kb', 'キーボード']];
-export const INSTRUMENT_COLOR_NAMES = ['黒', '白', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '木', 'サンバースト', '深紅', '青緑', 'オレンジ', '赤のバースト', '深い赤', 'アイスブルー', 'ナチュラルイエロー', 'ナチュラル', 'ゴールドトップ', 'チャコールバースト', 'ティールバースト', 'ローズバースト', 'インディゴバースト', 'メイプル', 'マホガニー', 'ウォルナット', 'ローズウッド', 'TVイエロー', 'チェリー', '藍染め', 'ターコイズ', 'エメラルドグリーン', 'シャーウッドグリーン', 'シーフォーム', '2トーンサンバースト', 'フェイデッドバースト', 'グレッチオレンジ', 'ファイヤーグロー', 'ブルーバースト', 'コバルトバースト', 'ブルーベリーバースト', 'ブルーミスト', 'ピンクミスト', 'イエローミスト', 'ホワイトウッド', 'ペールナチュラル', 'アンバー', 'アルダー'];
+export const INSTRUMENT_COLOR_NAMES = ['黒', '白', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '木', 'サンバースト', '深紅', '青緑', 'オレンジ', '赤のバースト', '深い赤', 'ペールブルー', 'ナチュラルイエロー', 'ナチュラル', 'ゴールドトップ', 'チャコールバースト', 'ティールバースト', 'ローズバースト', 'インディゴバースト', 'メイプル', 'マホガニー', 'ウォルナット', 'ローズウッド', 'TVイエロー', 'チェリー', '藍染め', 'ターコイズ', 'エメラルドグリーン', 'シャーウッドグリーン', 'シーフォーム', '2トーンサンバースト', 'フェイデッドバースト', 'グレッチオレンジ', 'ファイヤーグロー', 'ブルーバースト', 'コバルトバースト', 'ブルーベリーバースト', 'ブルーミスト', 'ピンクミスト', 'イエローミスト', 'ホワイトウッド', 'ペールナチュラル', 'アンバー', 'アルダー', 'アイスブルー'];
 // べっ甲の見本（深い赤・ワインレッド基調にわずかな琥珀が混ざるまだら模様）
 const TORTOISE_SWATCH = 'radial-gradient(ellipse 18% 15% at 24% 30%, #e06819 0 18%, #b22d12 44%, #86160e 70%, transparent 88%), radial-gradient(ellipse 26% 20% at 68% 64%, #86160e 0 28%, #580c0a 62%, transparent 86%), radial-gradient(ellipse 22% 18% at 60% 24%, #b22d12 0 24%, #580c0a 60%, transparent 84%), radial-gradient(ellipse 24% 20% at 34% 74%, #2b0606 0 38%, transparent 74%), radial-gradient(ellipse 28% 22% at 50% 50%, #580c0a 0 42%, transparent 76%), #2b0606';
 /** オイルスリックの見本 */
@@ -135,16 +135,17 @@ export const GRAIN_DEPTH_NAMES = ['薄め', '普通', '濃いめ'];
  * ネックとヘッドの選択肢（{ list 見本, names, order }）。neck = 今のネックの色
  * 標準が木（レスポールのリアル以外）のときは、標準とメイプルが同じ色なので1つにまとめる
  */
-/* 胴の色を、ネックとヘッドの色の欄に続けて出す。番号は base + 胴の色の番号。木の見本と同じ色は、選んでいなければ出さない */
+/* 胴の色を、ネックとヘッドの色の欄に続けて出す。番号は at(胴の色の番号)。木の見本と同じ色は、選んでいなければ出さない */
 const bodySwatches = (FaceParts) => FaceParts.INSTRUMENT_COLORS.map((c, i) => INSTRUMENT_BURST_SWATCHES[i] || c);
-const bodyPicks = (FaceParts, base, value) => INSTRUMENT_COLOR_ORDER
-  .filter((i) => base + i === value || !FaceParts.NECK_COLORS.slice(0, FaceParts.NECK_PICK).includes(FaceParts.INSTRUMENT_COLORS[i])).map((i) => base + i);
+const bodyPicks = (FaceParts, at, value) => INSTRUMENT_COLOR_ORDER
+  .filter((i) => at(i) === value || !FaceParts.NECK_COLORS.slice(0, FaceParts.NECK_PICK).includes(FaceParts.INSTRUMENT_COLORS[i])).map(at);
 export function neckChoices(FaceParts, value, neck, own, color) {
   const list = FaceParts.NECK_COLORS.slice(0, FaceParts.NECK_PICK).map((c, i) => (i === 11 ? INSTRUMENT_BURST_SWATCHES[color] || FaceParts.INSTRUMENT_COLORS[color] : c || neck));
+  const spread = (first, body) => body.reduce((all, v, i) => { all[FaceParts.neckPickOf(i)] = v; return all; }, first); // 番号の間に木が挟まる
   return {
-    list: [...list, ...bodySwatches(FaceParts)],
-    names: [own ? '標準' : 'メイプル', 'メイプル', 'ナチュラル', 'マホガニー', 'ウォルナット', 'ローズウッド', 'TVイエロー', 'チェリー', '黒', 'ライトナチュラル', 'ダークナチュラル', 'ボディと同じ', '白', '赤', '青', '水色', '緑', 'オレンジ', 'ピンク', '紫', 'ペールナチュラル', ...INSTRUMENT_COLOR_NAMES],
-    order: [...[11, 20, 0, 1, 9, 2, 10, 3, 4, 5, 6, 7, 8, 12, 13, 14, 15, 16, 17, 18, 19].filter((i) => own || i !== (value === 1 ? 0 : 1)), ...bodyPicks(FaceParts, FaceParts.NECK_PICK, value)],
+    list: spread(list, bodySwatches(FaceParts)),
+    names: spread([own ? '標準' : 'メイプル', 'メイプル', 'ナチュラル', 'マホガニー', 'ウォルナット', 'ローズウッド', 'TVイエロー', 'チェリー', '黒', 'ライトナチュラル', 'ダークナチュラル', 'ボディと同じ', '白', '赤', '青', '水色', '緑', 'オレンジ', 'ピンク', '紫', 'ペールナチュラル'], INSTRUMENT_COLOR_NAMES),
+    order: [...[11, 20, 0, 1, 9, 2, 10, 3, 4, 5, 6, 7, 8, 12, 13, 14, 15, 16, 17, 18, 19].filter((i) => own || i !== (value === 1 ? 0 : 1)), ...bodyPicks(FaceParts, FaceParts.neckPickOf, value)],
   };
 }
 /** アコースティックの 0 は濃い木で、3 がネックと同じ。ほかの形はどちらもネックと同じなので1つにまとめる */
@@ -156,7 +157,7 @@ export function headChoices(FaceParts, parts, pre, neck) {
   return {
     list: [dark ? '#3a2523' : neck, INSTRUMENT_BURST_SWATCHES[color] || FaceParts.INSTRUMENT_COLORS[color], '#1f1c22', neck, ...woods.map((i) => FaceParts.NECK_COLORS[i]), ...bodySwatches(FaceParts)],
     names: [dark ? '濃い木' : 'ネックと同じ', 'ボディと同じ', '黒', 'ネックと同じ', 'メイプル', 'ナチュラル', 'ライトナチュラル', 'ダークナチュラル', 'マホガニー', 'ウォルナット', 'ローズウッド', ...INSTRUMENT_COLOR_NAMES],
-    order: [...(dark ? [3, 0] : [parts[`${pre}Head`] === 3 ? 3 : 0]), ...after, 1, 2, ...bodyPicks(FaceParts, FaceParts.HEAD_PICK, parts[`${pre}Head`])],
+    order: [...(dark ? [3, 0] : [parts[`${pre}Head`] === 3 ? 3 : 0]), ...after, 1, 2, ...bodyPicks(FaceParts, (i) => FaceParts.HEAD_PICK + i, parts[`${pre}Head`])],
   };
 }
 // バインディングの色と種類。番号は face_parts.js の BIND_COLORS・bindOf
@@ -262,7 +263,7 @@ export const G_RECTS = G_PX.map(([l, t, r, b]) => [(l - 410) * 0.000546, (860 - 
  * 色を並べる順（白黒→暖色→寒色→木→バースト）。保存しているのは番号なので、INSTRUMENT_COLORS は並べ替えずに末尾へ足し、見せる順はここで変える
  */
 export const INSTRUMENT_COLOR_ORDER = [
-  0, 1, 2, 7, 20, 14, 38, 3, 30, 16, 8, 9, 4, 5, 17, 13, 35, 6, 33, 34, // 黒、白、クリーム、黄、金、オレンジ、グレッチオレンジ、赤、ピンク、紫、青、緑、エメラルドグリーン
+  0, 1, 2, 7, 20, 14, 38, 3, 30, 16, 8, 9, 4, 5, 17, 50, 13, 35, 6, 33, 34, // 黒、白、クリーム、黄、金、オレンジ、グレッチオレンジ、赤、ピンク、紫、青、緑、エメラルドグリーン
   46, 29, 18, 19, 47, 25, 48, 49, 10, 26, 27, 28, // 木（薄い→濃い）
   11, 36, 37, 15, 39, 12, 23, 24, 31, 40, 41, 42, 32, 22, 21, // バースト（暖色→寒色）
   44, 45, 43, // 縁が白い淡色

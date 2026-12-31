@@ -75,6 +75,14 @@ export const HEAD_ANGLES = {
 };
 export const LP_HEEL = 0.06; // ヒールが胴から立ち上がる長さ
 export const GOLD_TOP = 20; // gtColor の番号
+export const METALLIC_DEEP = 1, METALLIC_LIGHT = 2; // gtMetallic・baMetallic の値。濃（照りと粒が強い）、薄（細かい粒で縁がにじんで光る）
+export const LIGHT_PAINT = 3; // 「薄」の材質の種類（instrument_real.js の METALS_IN）。1 は濃、2 はゴールドトップ
+/** 胴のメタリック塗装の材質の種類。0 = なし */
+export function metalPaintOf(p, pre) {
+  if (p[`${pre}Color`] === GOLD_TOP) return 2;
+  const picked = p[`${pre}Metallic`] || 0;
+  return picked === METALLIC_LIGHT ? LIGHT_PAINT : picked;
+}
 export const GLITTER = 5; // gtAge・baAge の「ラメ」
 export const MAHOGANY = '#85381a';
 // 指板の横のフチの色（リアル）。番号は gtShape。レスポール（Special と Double Cut も）・ES-335・SG・レブスターはクリーム、グレッチは型ごとの白、ほかは白。フライングVとエクスプローラーの実物にはフチが無い
@@ -90,7 +98,7 @@ export const BOARD_KINDS = [NECK_KIND, ROSE_KIND, NECK_KIND, ROSE_KIND, ROAST_KI
 /** ネックとヘッドの木の色ごとの樹種。無い色はメイプル */
 export const NECK_KINDS = { '#85381a': MAHOGANY_KIND, '#6b4a30': WALNUT_KIND, '#4a2a22': ROSE_KIND, '#965a2e': ROAST_KIND };
 /** ネックの木目の種類。アッシュはメイプルと同じ色なので、胴にだけあった木は番号で決める。value = gtWood・baWood の番号 */
-export const neckKindOf = (value, hex) => (value >= window.FaceParts.NECK_WOOD_PICK ? (value < window.FaceParts.NECK_WOOD_PICK + 3 ? ALDER_KIND : ASH_KIND) : NECK_KINDS[hex] || NECK_KIND);
+export const neckKindOf = (value, hex) => (value >= window.FaceParts.NECK_WOOD_PICK && value < window.FaceParts.LATE_PICK ? (value < window.FaceParts.NECK_WOOD_PICK + 3 ? ALDER_KIND : ASH_KIND) : NECK_KINDS[hex] || NECK_KIND);
 /*
  * ネックの塗装。1 グロス（厚いラッカーやポリ）, 2 サテン（つや消しのポリ）, 3 オイル（オイルとワックス、または無塗装）
  * 形ごとの標準は、メーカーや販売店の仕様表に合わせる。ここに無い形はグロス

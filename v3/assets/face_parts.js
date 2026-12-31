@@ -23,10 +23,10 @@
     "cheek": [0, 5, 0],
     "top": [0, 27, 0], "topColor": [0, 11, 5], "bottom": [0, 12, 0], "bottomColor": [0, 11, 4], "shoe": [0, 7, 0], "shoeColor": [0, 11, 0], "hat": [0, 7, 0], "hatColor": [0, 12, 3],
     "like1": [0, 19, 0], "like2": [0, 19, 0], "like3": [0, 19, 0],
-    "gtShape": [0, 24, 0], "gtColor": [0, 49, 3], "gtBack": [0, 50, 0], "gtGuard": [0, 5, 2], "gtGuardColor": [0, 23, 2], "gtNeck": [0, 16, 0], "gtHead": [0, 60, 0], "gtWood": [0, 76, 0],
-    "gtGrain": [0, 22, 0], "gtNeckGrain": [0, 3, 2], "gtBoardGrain": [0, 3, 2], "gtNeckFinish": [0, 3, 0], "gtBodyFinish": [0, 3, 0], "gtGrainDepth": [0, 2, 1], "gtGrainBody": [0, 1, 1], "gtGrainHead": [0, 1, 0], "gtMetallic": [0, 1, 0], "gtAge": [0, 5, 0], "gtArm": [0, 20, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 4, 0], "gtTail": [0, 5, 0], "gtBind": [0, 59, 0], "gtBindBody": [0, 1, 1], "gtBindHead": [0, 1, 0], "gtInlay": [0, 7, 1], "gtInlayColor": [0, 5, 0], "gtFret": [0, 5, 0], "gtFHole": [0, 1, 0], "gtLid": [0, 1, 0], "gtPuF": [0, 7, 0], "gtPuC": [0, 7, 0], "gtPuR": [0, 7, 0], "gtPuColor": [0, 6, 0], "gtPuColorC": [0, 7, 0], "gtPuColorR": [0, 7, 0], "gtPuRing": [0, 8, 0], "gtPeg": [0, 8, 0], "gtPegButton": [0, 7, 0], "gtPegColor": [0, 9, 0], "gtKnob": [0, 22, 0], "gtKnobs": [0, 24572197, 0], "gtKnobColor": [0, 11, 0], "gtTip": [0, 9, 0], "gtScrewColor": [0, 16515072, 0], "gtFit": [0, 5650, 0], "gtOff": [0, 31, 0], "gtTone": [0, 221337237, 0],
-    "baShape": [0, 13, 0], "baColor": [0, 49, 4], "baGuard": [0, 5, 2], "baGuardColor": [0, 23, 1], "baNeck": [0, 16, 1], "baHead": [0, 60, 0], "baWood": [0, 76, 0],
-    "baGrain": [0, 22, 0], "baNeckGrain": [0, 3, 2], "baBoardGrain": [0, 3, 2], "baNeckFinish": [0, 3, 0], "baBodyFinish": [0, 3, 0], "baGrainDepth": [0, 2, 1], "baGrainBody": [0, 1, 1], "baGrainHead": [0, 1, 0], "baMetallic": [0, 1, 0], "baAge": [0, 5, 0], "baLine": [0, 1, 0], "baMetal": [0, 4, 0], "baBind": [0, 59, 0], "baBindBody": [0, 1, 1], "baBindHead": [0, 1, 0], "baInlay": [0, 7, 1], "baInlayColor": [0, 5, 0], "baFret": [0, 5, 0], "baFHole": [0, 1, 0], "baPuF": [0, 6, 0], "baPuR": [0, 6, 0], "baPuColor": [0, 6, 0], "baPuColorR": [0, 7, 0], "baFence": [0, 1, 0], "baWrap": [0, 1, 0], "baRest": [0, 1, 0], "baPeg": [0, 4, 0], "baPegButton": [0, 4, 0], "baPegColor": [0, 9, 0], "baKnob": [0, 22, 0], "baKnobs": [0, 24572197, 0], "baKnobColor": [0, 11, 0], "baTip": [0, 9, 0], "baScrewColor": [0, 16515072, 0], "baFit": [0, 5456, 0], "baOff": [0, 31, 0], "baTone": [0, 221337237, 0],
+    "gtShape": [0, 24, 0], "gtColor": [0, 50, 3], "gtBack": [0, 51, 0], "gtGuard": [0, 5, 2], "gtGuardColor": [0, 23, 2], "gtNeck": [0, 16, 0], "gtHead": [0, 61, 0], "gtWood": [0, 77, 0],
+    "gtGrain": [0, 22, 0], "gtNeckGrain": [0, 3, 2], "gtBoardGrain": [0, 3, 2], "gtNeckFinish": [0, 3, 0], "gtBodyFinish": [0, 3, 0], "gtGrainDepth": [0, 2, 1], "gtGrainBody": [0, 1, 1], "gtGrainHead": [0, 1, 0], "gtMetallic": [0, 2, 0], "gtAge": [0, 5, 0], "gtArm": [0, 20, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 4, 0], "gtTail": [0, 5, 0], "gtBind": [0, 59, 0], "gtBindBody": [0, 1, 1], "gtBindHead": [0, 1, 0], "gtInlay": [0, 7, 1], "gtInlayColor": [0, 5, 0], "gtFret": [0, 5, 0], "gtFHole": [0, 1, 0], "gtLid": [0, 1, 0], "gtPuF": [0, 7, 0], "gtPuC": [0, 7, 0], "gtPuR": [0, 7, 0], "gtPuColor": [0, 6, 0], "gtPuColorC": [0, 7, 0], "gtPuColorR": [0, 7, 0], "gtPuRing": [0, 8, 0], "gtPeg": [0, 8, 0], "gtPegButton": [0, 7, 0], "gtPegColor": [0, 9, 0], "gtKnob": [0, 22, 0], "gtKnobs": [0, 24572197, 0], "gtKnobColor": [0, 11, 0], "gtTip": [0, 9, 0], "gtScrewColor": [0, 16515072, 0], "gtFit": [0, 5650, 0], "gtOff": [0, 31, 0], "gtTone": [0, 221337237, 0],
+    "baShape": [0, 13, 0], "baColor": [0, 50, 4], "baGuard": [0, 5, 2], "baGuardColor": [0, 23, 1], "baNeck": [0, 16, 1], "baHead": [0, 61, 0], "baWood": [0, 77, 0],
+    "baGrain": [0, 22, 0], "baNeckGrain": [0, 3, 2], "baBoardGrain": [0, 3, 2], "baNeckFinish": [0, 3, 0], "baBodyFinish": [0, 3, 0], "baGrainDepth": [0, 2, 1], "baGrainBody": [0, 1, 1], "baGrainHead": [0, 1, 0], "baMetallic": [0, 2, 0], "baAge": [0, 5, 0], "baLine": [0, 1, 0], "baMetal": [0, 4, 0], "baBind": [0, 59, 0], "baBindBody": [0, 1, 1], "baBindHead": [0, 1, 0], "baInlay": [0, 7, 1], "baInlayColor": [0, 5, 0], "baFret": [0, 5, 0], "baFHole": [0, 1, 0], "baPuF": [0, 6, 0], "baPuR": [0, 6, 0], "baPuColor": [0, 6, 0], "baPuColorR": [0, 7, 0], "baFence": [0, 1, 0], "baWrap": [0, 1, 0], "baRest": [0, 1, 0], "baPeg": [0, 4, 0], "baPegButton": [0, 4, 0], "baPegColor": [0, 9, 0], "baKnob": [0, 22, 0], "baKnobs": [0, 24572197, 0], "baKnobColor": [0, 11, 0], "baTip": [0, 9, 0], "baScrewColor": [0, 16515072, 0], "baFit": [0, 5456, 0], "baOff": [0, 31, 0], "baTone": [0, 221337237, 0],
     "kbShape": [0, 5, 0], "kbColor": [0, 11, 0], "kbPanel": [0, 11, 0], "kbStand": [0, 2, 0]
   };
 
@@ -49,7 +49,8 @@
     '#c6d4ea', // 43 ブルーミスト
     '#f4c8ce', // 44 ピンクミスト
     '#f3e1ce', // 45 イエローミスト
-    '#ead9b2', '#e1c49e', '#d09a52', '#bd8a5e']; // 46〜49 は工房の胴の木（白木、アルダーの淡色（パシフィカの実物の写真に合わせた）、飴色、アルダーの濃色）
+    '#ead9b2', '#e1c49e', '#d09a52', '#bd8a5e', // 46〜49 は工房の胴の木（白木、アルダーの淡色（パシフィカの実物の写真に合わせた）、飴色、アルダーの濃色）
+    '#80a1bd']; // 50 アイスブルー。実物の写真に合わせた色で、メタリック薄と合わせるとフェンダーのアイスブルーメタリックになる
   // 木目（gtGrain・baGrain）: 0 なし, 1 虎杢, 2 ナチュラル（柾目）, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢, 10 白縞虎杢, 11 大虎杢, 12 布袋柄, 13 淡虎杢, 14・15 アルダー, 16・17 アッシュ, 18・19 メイプル, 20 マホガニー板目, 21 ウォルナット板目, 22 ローズウッド板目（6〜11 は染めて光る杢）。濃さ（GrainDepth）: 0 薄め, 1 標準, 2 濃いめ
   // NeckGrain（ネックとヘッド）・BoardGrain（指板）は木目の濃さ: 0 なし, 1〜3 = GRAIN_DEPTHS の 0〜2。楽器シミュレーターだけで使う
   // NeckFinish（ネックと、塗ってある指板の塗装）: 0 形ごとの標準（guitar_rules.js の neckFinishOf）, 1 グロス, 2 サテン, 3 オイル。楽器シミュレーターだけで使う
@@ -91,11 +92,13 @@
   // ネックとヘッドには、胴の色もそのまま塗れる。gtWood は NECK_PICK + 胴の色の番号、gtHead は HEAD_PICK + 胴の色の番号（保存する文字列を長くしないように2桁まで）
   const NECK_PICK = NECK_COLORS.length;
   const HEAD_PICK = 4 + HEAD_WOODS.length;
-  NECK_COLORS.push(...INSTRUMENT_COLORS);
+  // 番号を保存しているので、間に挟んだ木の番号（71〜76）が動かないよう、50 から後ろの胴の色は木の後ろに続ける
+  const FIRST_PAINTS = 50;
+  NECK_COLORS.push(...INSTRUMENT_COLORS.slice(0, FIRST_PAINTS));
   // その後ろは、胴にだけあった木のネック（アルダー3色、アッシュ3色）。指板（gtNeck の 9 から）には、マホガニーとウォルナットも続ける
   const NECK_WOOD_PICK = NECK_COLORS.length;
   const BODY_ONLY_WOODS = [19, 47, 49, 25, 46, 48].map((i) => INSTRUMENT_COLORS[i]);
-  NECK_COLORS.push(...BODY_ONLY_WOODS);
+  NECK_COLORS.push(...BODY_ONLY_WOODS, ...INSTRUMENT_COLORS.slice(FIRST_PAINTS));
   BOARD_COLORS.push(...BODY_ONLY_WOODS, INSTRUMENT_COLORS[26], INSTRUMENT_COLORS[27]);
   /*
    * 形ごとに合う楽器の初期値（形を選んだときに画面が入れる。利用者が自分で変えた項目は入れ替えない）。
@@ -598,7 +601,12 @@
     return normalize(p);
   }
 
-  const FaceParts = { NECK_WOOD_PICK, NECK_PICK, HEAD_PICK, KNOB_NONE, TIP_NONE, HEADLESS_GT, GUARD_EXTRA, guardsOf, guardColorOf, settleGuard, carries, hasPickupRing, FIXED_RING_SHAPES, DRESSES, RIMLESS, SILVER, CLEAR, HAT_DEFAULTS, dyeable, SHORT_FRONTS, SHORT_BACKS, HAIR_STYLES, FIELDS, COLORS, INSTRUMENT_COLORS, NECK_WOODS, NECK_COLORS, BOARD_COLORS, HEAD_WOODS, WOOD_GRAINS, GRAIN_DEPTHS, SHAPE_DEFAULTS, BRIDGES, hasArm, armBridge, HIDDEN_SHAPES, BIND_COLORS, bindOf, F_HOLES, LID_GT, FENCE_SHAPES, hasWoodRest, PICKUP_SHAPES, PICKUP_SHAPES_BA, GUARD_ONLY, ACOUSTIC, VIOLIN, MOODS, FACE_BOX, counts: {
+  const LATE_PICK = NECK_WOOD_PICK + BODY_ONLY_WOODS.length; // 50 から後ろの胴の色
+  /** 胴の色の番号を、ネックの色の番号にする */
+  const neckPickOf = (color) => (color < FIRST_PAINTS ? NECK_PICK + color : LATE_PICK + color - FIRST_PAINTS);
+  /** ネックの色の番号が胴の色から選んだものなら、その胴の色の番号。違えば -1 */
+  const neckPaintOf = (wood) => (wood >= LATE_PICK ? wood - LATE_PICK + FIRST_PAINTS : wood >= NECK_PICK && wood < NECK_WOOD_PICK ? wood - NECK_PICK : -1);
+  const FaceParts = { neckPickOf, neckPaintOf, NECK_WOOD_PICK, LATE_PICK, NECK_PICK, HEAD_PICK, KNOB_NONE, TIP_NONE, HEADLESS_GT, GUARD_EXTRA, guardsOf, guardColorOf, settleGuard, carries, hasPickupRing, FIXED_RING_SHAPES, DRESSES, RIMLESS, SILVER, CLEAR, HAT_DEFAULTS, dyeable, SHORT_FRONTS, SHORT_BACKS, HAIR_STYLES, FIELDS, COLORS, INSTRUMENT_COLORS, NECK_WOODS, NECK_COLORS, BOARD_COLORS, HEAD_WOODS, WOOD_GRAINS, GRAIN_DEPTHS, SHAPE_DEFAULTS, BRIDGES, hasArm, armBridge, HIDDEN_SHAPES, BIND_COLORS, bindOf, F_HOLES, LID_GT, FENCE_SHAPES, hasWoodRest, PICKUP_SHAPES, PICKUP_SHAPES_BA, GUARD_ONLY, ACOUSTIC, VIOLIN, MOODS, FACE_BOX, counts: {
     skin: SKINS.length, brow: BROW_DRAW.length, eye: EYE_DRAW.length, nose: NOSE_DRAW.length, mouth: MOUTH_DRAW.length,
   }, mix, normalize, render, random };
 

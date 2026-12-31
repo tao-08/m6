@@ -93,6 +93,19 @@ assert.ok(behind(7).has(cherry) && !behind(0).has(cherry), 'レスポールの�
   const blue = new THREE.Color(FaceParts.INSTRUMENT_COLORS[4]).getHexString();
   assert.ok(backOf(5).has(blue) && !backOf(0).has(blue), 'PRS の裏の色が選べない');
 }
+{ // 後から足した胴の色は、保存済みのネックの木（71〜76）の番号をずらさない
+  assert.deepEqual(FaceParts.NECK_COLORS.slice(71, 77), [19, 47, 49, 25, 46, 48].map((i) => FaceParts.INSTRUMENT_COLORS[i]), 'ネックの木の番号がずれた');
+  FaceParts.INSTRUMENT_COLORS.forEach((hex, i) => {
+    assert.equal(FaceParts.NECK_COLORS[FaceParts.neckPickOf(i)], hex, `色 ${i}: ネックの番号が違う`);
+    assert.equal(FaceParts.neckPaintOf(FaceParts.neckPickOf(i)), i);
+  });
+  for (const i of [0, 20, 71, 76]) assert.equal(FaceParts.neckPaintOf(i), -1, `ネック ${i}: 木を塗装と読んだ`);
+  // メタリック薄は、胴と、胴と同じ色で塗ったヘッドとネックに付く
+  const metals = (o) => createGuitar({ ...FaceParts.normalize({ gtShape: 3, ...o }), real: true, skins: true }, 1).geometry.userData.finishes.filter((f) => /^(body|wood):/.test(f) && f.split(':')[1].split('-')[4] === '3');
+  const plain = metals({ gtColor: 50, gtMetallic: 2 }).length;
+  assert.ok(plain && metals({ gtColor: 50, gtMetallic: 2, gtHead: 61 }).length > plain && metals({ gtColor: 50, gtMetallic: 2, gtWood: 77 }).length > plain, 'メタリック薄が付かない');
+  for (const o of [{ gtColor: 50 }, { gtColor: 50, gtMetallic: 1 }, { gtColor: 20 }, { gtColor: 3, gtHead: 61, gtWood: 77 }]) assert.equal(metals(o).length, 0, `${JSON.stringify(o)}: 選んでいないのにメタリック薄になる`);
+}
 count++;
 console.log('  ok   ネックの色を選べる');
 // 木目: 種類と濃さで変わる。リアルの虎杢・キルト・バーズアイは胴の表だけ、ナチュラルと板目は裏とネックにも出る
