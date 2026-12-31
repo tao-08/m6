@@ -52,7 +52,7 @@ export function strandTail(b, x, path, front, wide, thick = 0.002, round, skin) 
 /** トレモロの台を胴に留め、支点になるネジ。台が傾いても動かない。頭は、傾いた台に埋もれない高さ。z = 台の上の面 */
 function pivotScrew(b, x, y, z, r, hex, turn) {
   b.still(() => heldScrew(b, () => {
-    const color = fastener(b, hex), head = [[r, -0.003], [r, 0.0008], [r * 0.86, 0.00135]]; // 上の面は slotScrew の円
+    const color = fastener(b, hex), head = [[r, -0.009], [r, 0.0008], [r * 0.86, 0.00135]]; // 上の面は slotScrew の円
     b.add(new THREE.LatheGeometry(head.map(([w, h]) => new THREE.Vector2(w, h)), 18).rotateX(PI / 2).translate(x, y, z), color, { finish: 'metal' });
     slotScrew(b, x, y, z + 0.0014, r * 0.86, color, turn, 18);
   }));

@@ -150,7 +150,7 @@ export function drawSprings(target, bay, { height: surface, paint: colour, skin,
   const facing = outward(seat);
   const steel = new THREE.Color('#9fa1a0');
   // トレモロの台に付いたブロックは台と一緒に傾き、スプリングは、ツメの側が止まったまま端が引かれる
-  const tilts = ['trem', 'floyd'].includes(target.hinge?.kind);
+  const tilts = Boolean(TREMOLO[target.hinge?.kind]);
   const moving = (role, draw, more) => (tilts ? target.moving(role, draw, more) : draw());
   const tall = bare ? Math.min(BLOCK.high, (front - back) / MM - BLOCK.face) : 24;
   moving('rock', () => {

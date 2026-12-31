@@ -226,7 +226,7 @@ for (const [volume, tone] of [[1, 1], [0.6, 0.3], [1, 0]]) for (const f of [200,
 }
 /* 台ごと傾くトレモロ: 台を留めるネジか柱の列が支点で、ネジと柱は動かない */
 {
-  const { createGuitar } = await import('../assets/guitar_build.js');
+  const { createGuitar } = await import('../assets/guitar_build.js'), { ARMS } = await import('../assets/instrument_bend.js');
   let count = 0;
   for (const [shape, gtArm] of [[0, 2], [0, 3], [1, 2], [9, 2], [13, 2], [15, 2]]) {
     const guitar = createGuitar({ ...make('gt', shape, { gtArm }), real: true, screws: true }, 3), { arm, strings } = guitar.userData, at = guitar.geometry.attributes.position, name = `gt ${shape} のブリッジ ${gtArm}`;
@@ -239,6 +239,11 @@ for (const [volume, tone] of [[1, 1], [0.6, 0.3], [1, 0]]) for (const f of [200,
     const middle = (Math.max(...fixed) + Math.min(...fixed)) / 2;
     if (screw >= 0) assert.ok(Math.abs(middle - arm.y) * mm < 0.5, `${name}: ネジの列 ${(middle - arm.y) * mm}mm が支点とずれる`);
     assert.ok(!(screw >= 0 && [...owner].some((v, i) => v === screw && moved(i))), `${name}: 支点のネジが動く`);
+    if (gtArm === 2 && shape !== 9) { // 台の後ろは浮いていて、いっぱいまで引いても胴に沈まない
+      const { from, to } = arm.spans[0], points = Array.from({ length: to - from }, (_, i) => [(at.getY(from + i) - arm.y) * mm, (at.getZ(from + i) - arm.z) * mm]), up = ARMS[arm.kind].up;
+      const floor = Math.min(...points.filter(([y]) => Math.abs(y) < 5).map(([, z]) => z)), rear = points.filter(([y]) => y < -30), low = Math.min(...rear.map(([, z]) => z)) - floor, pulled = Math.min(...rear.map(([y, z]) => z * Math.cos(up) + y * Math.sin(up))) - floor;
+      assert.ok(low > 2 && low < 4.5 && pulled > -0.5 && pulled < 1.5, `${name}: 台の後ろの高さ ${low.toFixed(1)}mm、引いたとき ${pulled.toFixed(1)}mm`);
+    }
     count++;
   }
   console.log(`  ok   トレモロの支点が、台を留めるネジか柱の列にある（${count} 種類）`);

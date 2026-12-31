@@ -135,13 +135,14 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
    * line 張ったまま端だけが動く線（low = 動く端、nut = 止まった端。more で渡す）
    * z = 頂点 at を足したときの高さ。後で胴の丸みに合わせて持ち上げた分を知るため。peak = 一番高い頂点
    */
+  const stays = []; // moving の途中で足した、動かない範囲 [from, to]
   let open = null; // 今足している、動く範囲
   const close = () => {
     const { from, ...rest } = open, to = size();
     if (to === from) return;
     let peak = from;
     for (let i = from; i < to; i++) if (position[i * 3 + 2] > position[peak * 3 + 2]) peak = i;
-    moves.push({ ...rest, from, to, at: from, z: position[from * 3 + 2], peak: { at: peak, x: position[peak * 3], z: position[peak * 3 + 2] } });
+    moves.push({ ...rest, from, to, at: from, z: position[from * 3 + 2], peak: { at: peak, x: position[peak * 3], y: position[peak * 3 + 1], z: position[peak * 3 + 2] } });
   };
   const moving = (role, draw, more = {}) => {
     open = { ...more, role, from: size() };
@@ -154,8 +155,9 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
   const still = (draw) => {
     if (!open) return draw();
     close();
-    const made = draw();
+    const from = size(), made = draw();
     open.from = size();
+    stays.push([from, size()]);
     return made;
   };
   /** from より後（to があればその手前まで）の頂点を、位置に応じて奥へ dz(y, z, x)、下へ dy(y, z, x) ずらす。どちらもずらす前の位置で決める */
@@ -165,6 +167,11 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
       position[i + 2] -= dz(y, z, x);
       if (dy) position[i + 1] -= dy(y, z, x);
     }
+  }
+  /** from から to の頂点の向きを、左右の軸のまわりに angle だけ傾ける（正 = 上を向いた面がネックの側へ） */
+  function lean(from, to, angle) {
+    const [c, s] = [Math.cos(angle), Math.sin(angle)];
+    for (let i = from * 3; i < to * 3; i += 3) [normal[i + 1], normal[i + 2]] = [normal[i + 1] * c + normal[i + 2] * s, normal[i + 2] * c - normal[i + 1] * s];
   }
   /** from より後の、同じ位置にあって向きの近い頂点の法線をそろえる。別々に足した面の継ぎ目で、映り込みが途切れないようにする。at を渡すと、その高さの継ぎ目だけ */
   function weld(from, at = null) {
@@ -227,7 +234,7 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
     }
   }
   return {
-    slots: (n) => { made.colors = n; }, sticky: (on) => { under = on; }, moves, moving, still, add, part, partNow: () => names[current], weld, crown, build, size, shift, refine, spotsOf };
+    slots: (n) => { made.colors = n; }, sticky: (on) => { under = on; }, moves, moving, still, stays, lean, add, part, partNow: () => names[current], weld, crown, build, size, shift, refine, spotsOf };
 }
 
 /* ----- 形の道具 ----- */

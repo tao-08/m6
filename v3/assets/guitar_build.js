@@ -1150,7 +1150,7 @@ function stringed(p, bass, detail = 1) {
     }
     const bridgeFrom = b.size();
     const tremolo = tremoloOf(hw, p), tilts = !bass && ['trem', 'prs', 'floyd'].includes(hw) && FaceParts.hasArm(p); // 台ごと傾くトレモロ
-    if (tilts) b.hinge = { kind: hw === 'floyd' ? 'floyd' : 'trem', y: bridge + tremolo.pivot * MM, z: front + (hw === 'floyd' ? 10.7 * MM : 0.0085) }; // 台を留めるネジか柱の列の、台の上の面。フロイドは図面の、柱に掛かる刃の高さ（instrument_arm.js）
+    if (tilts) b.hinge = { kind: hw, y: bridge + tremolo.pivot * MM, z: front + (hw === 'floyd' ? 10.7 * MM : 0.0085) }; // 台を留めるネジか柱の列の、台の上の面。フロイドは図面の、柱に掛かる刃の高さ（instrument_arm.js）
     paths = tilts ? b.moving('rock', () => detailedBridge(b, hw, c, p, at)) : detailedBridge(b, hw, c, p, at);
     if (hw === 'wrap' && c?.wrapPlain) { // 棒を斜めに置く。弦を掛ける所も一緒にずらす
       const slope = Math.tan(c.wrapPlain * PI / 180);
@@ -1322,7 +1322,21 @@ function stringed(p, bass, detail = 1) {
     b.shift(heldTo, (y, z, x) => z - lifted(z, x));
     if (TREMOLO[b.hinge?.kind]) { // 支点も、台と一緒に上げ下げする
       b.hinge.z = lifted(b.hinge.z, 0);
-      for (const v of b.moves) Object.assign(v, { at: v.peak.at, z: lifted(v.peak.z, v.peak.x) }); // 胴に近い頂点は、胴の丸みに沿って下がるので、高い所で測る
+      const { rear = 0, float = 0 } = tremoloOf(hw, p), { y: axis, pin } = b.hinge, slope = rear / 33; // 台の後ろの縁は、支点から約33mm
+      const up = (y) => float * MM + slope * (axis - y);
+      /** 台を浮かせる高さ。駒は低くして、弦の高さを変えない */
+      const rise = (y, z, x) => {
+        const [plate, crest] = [0.009, 0.024].map((h) => lifted(front + h, x)), saddle = Math.max(0, Math.min(1, (z - plate) / (crest - plate)));
+        return up(y) - saddle * up(Math.max(bridge - 3.5 * MM, Math.min(bridge, y)));
+      };
+      for (const v of b.moves) { // 胴に近い頂点は、胴の丸みに沿って下がるので、高い所で測る
+        const { at, x, y, z } = v.peak, high = lifted(z, x), arm = v.role === 'arm';
+        Object.assign(v, { at, z: high + (arm ? up(pin[1]) : rise(y, high, x)) });
+        b.shift(v.from, (y2, z2, x2) => -(arm ? up(pin[1]) : rise(y2, z2, x2)), v.to); // アームは、受けと一緒に上がるだけ
+        if (!arm && slope) b.lean(v.from, v.to, Math.atan(slope));
+      }
+      if (float) for (const [from, to] of b.stays) b.shift(from, () => -float * MM, to);
+      b.hinge.z += float * MM;
     }
     // ピックアップは、弦に当たらない高さまで低くする
     const lineAt = (y, x) => lerp(saddleLow + tilt(x), nutLow, Math.max(0, y - bridge) / (top - bridge));
