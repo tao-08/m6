@@ -184,7 +184,8 @@ export function flatFace(outer, holes, z) {
   return g;
 }
 /** 胴の表。height(x, y) = 高さ、color(x, y) = 色、finish = 質感 */
-export function topFace(b, poly, size, height, color, finish = 'body', coarse = null, holes = []) {
+export function topFace(b, poly, size, height, color, finish = 'body', coarse = null, holes = [], calm = 0) {
+  // calm = 縁からこの幅の光り方は、その内側の傾きに合わせる。縁の外の高さを混ぜると、縁に沿って映り込みがギザギザになる
   // holes = 面にあける穴の輪郭
   // coarse = [一辺, 細かくする所か] を渡すと、ほかの所は一辺まで粗くする（色が場所で変わらない面に使う）
   // size = [横, 縦] を渡すと、縦横で網目の細かさを変える（横じまは縦だけ細かくする）
@@ -201,7 +202,14 @@ export function topFace(b, poly, size, height, color, finish = 'body', coarse = 
     if (!v) {
       const e = 0.004;
       const z = height(x, y);
-      const n = V(-(height(x + e, y) - height(x - e, y)) / (2 * e), -(height(x, y + e) - height(x, y - e)) / (2 * e), 1).normalize();
+      let [nx, ny] = [x, y]; // 傾きを測る場所
+      const near = calm ? toEdge(poly, x, y) : 1;
+      if (near < calm) {
+        const ways = Array.from({ length: 8 }, (_, w) => [x + (calm - near) * Math.cos(w * PI / 4), y + (calm - near) * Math.sin(w * PI / 4)]);
+        const deep = (at) => (underLine(poly, ...at) ? toEdge(poly, ...at) : -1);
+        [nx, ny] = ways.reduce((best, at) => (deep(at) > deep(best) ? at : best));
+      }
+      const n = V(-(height(nx + e, ny) - height(nx - e, ny)) / (2 * e), -(height(nx, ny + e) - height(nx, ny - e)) / (2 * e), 1).normalize();
       seen.set(key, (v = { z, n, c: color(x, y) }));
     }
     position.set([x, y, v.z], i * 3);
