@@ -201,7 +201,8 @@ export function begin({ effect, quick = false, plain = false }, { sim, tools, ch
   const turning = act.view && sim.look(act.view, 0);
   const lead = turning ? TURN : 0;
   const played = act.length / speed + lead; // 加工が終わる時刻。このあと、工程の見る所へ戻る
-  const back = act.view && home ? BACK : 0;
+  const returns = Boolean((act.view || effect.faces) && home); // faces は呼ぶ側が正面へ回してある
+  const back = returns ? BACK : 0;
   let done = false;
   const finish = () => {
     if (done) return;
@@ -228,7 +229,7 @@ export function begin({ effect, quick = false, plain = false }, { sim, tools, ch
     },
     end() {
       finish();
-      if (act.view && home) sim.look(home, 1);
+      if (returns) sim.look(home, 1);
       sim.render();
     },
   };
