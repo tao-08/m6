@@ -268,3 +268,20 @@ export const INSTRUMENT_COLOR_ORDER = [
   44, 45, 43, // 縁が白い淡色
 ];
 export const instrumentColorOrder = (len) => INSTRUMENT_COLOR_ORDER.filter((i) => i < len);
+
+/* ピックアップの位置ごとの種類。番号は gtPuF・gtPuC・gtPuR と baPuF・baPuR */
+export const PICKUP_NAMES = ['標準', 'なし', 'シングル', 'ハム', 'P90', 'フィルタートロン', 'シングルサイズハム', 'ジャズマスター'];
+export const BASS_PICKUP_NAMES = ['標準', 'なし', 'スプリット', 'シングル', 'ハム', 'ソープバー', 'メタルフレーム'];
+/** その形で選べる位置と名前。[項目名, 位置の名前, 選択肢の名前（'' は出さない）] */
+export function pickupChoices(parts, kind, { PICKUP_SHAPES, PICKUP_SHAPES_BA }) {
+  // もとから無い位置は「標準」と「なし」が同じなので「なし」にまとめる
+  const merged = (names) => names.map((name, i) => (i === 0 ? 'なし' : i === 1 ? '' : name));
+  if (kind === 'ba') {
+    if (!PICKUP_SHAPES_BA.includes(parts.baShape)) return [];
+    const empty = { baPuF: [2, 10], baPuR: [0, 8] }; // もとから片方に無い形
+    return [['baPuF', 'フロント'], ['baPuR', 'リア']].map(([key, label]) => [key, label, empty[key].includes(parts.baShape) ? merged(BASS_PICKUP_NAMES) : BASS_PICKUP_NAMES]);
+  }
+  if (kind !== 'gt' || !PICKUP_SHAPES.includes(parts.gtShape)) return [];
+  // センターが元からあるのはストラトだけ
+  return [['gtPuF', 'フロント'], ['gtPuC', 'センター'], ['gtPuR', 'リア']].map(([key, label]) => [key, label, key === 'gtPuC' && parts.gtShape !== 0 ? merged(PICKUP_NAMES) : PICKUP_NAMES]);
+}
