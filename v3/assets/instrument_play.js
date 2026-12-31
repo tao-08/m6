@@ -62,6 +62,7 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
   const waiting = new Map(); // 番号 → 計算を待っている resolve
   const cache = new Map();   // 弦・フレット・設定 → AudioBuffer の Promise
   const ringing = new Map(); // 弦 → 鳴っている音
+  let rates = []; // アームで変わった、弦ごとの高さの倍率
   let strumTurn = 0;
   const inside = createAmpView(); // アンプの中の絵
   let front = null, fronting = null, whole = false; // アンプの実物の3D（開いたときに読み込む。使えない環境では false）と、全体を見ているか
@@ -170,6 +171,7 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
     buffer.copyToChannel(samples, 0);
     const source = ac.createBufferSource(), gain = ac.createGain();
     source.buffer = buffer;
+    source.playbackRate.value = rates[string] ?? 1;
     source.connect(gain).connect(input);
     hush(string, when); // 同じ弦の前の音は、弾いたときに止まる
     source.start(when);
@@ -184,6 +186,15 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
     wake();
     const turn = strumTurn, [sung] = await Promise.all([wave(string, fret), ready]);
     if (sung && turn === strumTurn) sing(string, fret, sung, ac.currentTime);
+  }
+  /** アームで音の高さを変える（instrument_arm.js）。list = 弦ごとの倍率。seconds を渡すと、弦ごとに倍率の並びを受け取り、その時間をかけて動かす */
+  function bend(list, seconds = 0) {
+    rates = seconds ? list.map((curve) => curve[curve.length - 1]) : list;
+    for (const [string, { source }] of ringing) {
+      const rate = source.playbackRate, now = ac.currentTime;
+      rate.cancelScheduledValues(now);
+      if (seconds) rate.setValueCurveAtTime(list[string], now, seconds); else rate.setTargetAtTime(list[string], now, 0.008);
+    }
   }
   /** 低い弦から順に弾く。frets の null の弦は止める */
   async function strum(frets, gap = STRUM) {
@@ -209,7 +220,7 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
     if (sound && (!next || sound.pre !== next.pre || sound.acoustic !== next.acoustic)) { stop(); at = null; kind = null; held = null; }
     if (!kept) { circuit.reset(); live = false; }
     if (next && next.knobs.join() !== sound?.knobs.join()) turns = restOf(next);
-    specKey = key; sound = next;
+    specKey = key; sound = next; rates = [];
     if (!kept) picks = sound?.start ?? 0;
     cache.clear();
     if (sound) worker?.postMessage({ spec: sound });
@@ -414,5 +425,5 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
   }
   const strings = () => (sound && view?.isConnected ? { frets: sound.frets, scale: sound.scale } : null);
 
-  return { set, groups, demo, stop, knobs, turn, switches, flick, flickUsed, flickMode, touch, strings, scale: () => sound.scale };
+  return { set, groups, demo, stop, knobs, turn, switches, flick, flickUsed, flickMode, touch, strings, bend, voice: () => sound, scale: () => sound.scale };
 }

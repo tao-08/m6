@@ -31,7 +31,7 @@ function tailKit(b, { bridge, low, front, metal, detail, m, on }) {
     return s;
   };
   const kit = {
-    ...t, fine, m, Y, Z, shapeOf, end: (bridge - low) / m,
+    ...t, fine, m, Y, Z, shapeOf, moving: b.moving, hinge: (at) => { b.hinge = at; }, end: (bridge - low) / m,
     /** 厚みのある板。high(d) = 胴の表からの底の高さ */
     sheet(points, thick, high, hex = metal, holes = [], bevel = 0.5) {
       const shape = shapeOf(points);
@@ -214,7 +214,8 @@ function lesTrem(k, xs, d) {
   for (let i = 0; i < edges.length; i += 2) k.barAcross(7.8, edges[i + 1] - edges[i], d + 5, 13.4, undefined, (edges[i] + edges[i + 1]) / 2, 20);
   for (const s of [-1, 1]) k.block(5 * k.m, 14 * k.m, s * 35 * k.m, k.Y(d + 6), k.Z(5, d), k.Z(18, d));
   // 軸から高い弦の側へ出るレバー。つまみの下まで太く、途中は細い
-  k.sheet([[-8, d + 5], [-8, d - 3, 0, d - 3], [9, d - 3, 18, d - 8], [30, d - 12, px - 7, pd - 7], [px + 5, pd - 9, px + 8, pd + 3], [px + 4, pd + 9, px - 4, pd + 8], [30, d + 2, 12, d + 11], [4, d + 14, -3, d + 13], [-8, d + 11, -8, d + 5]], 3.2, () => 21, undefined, [], 0.7);
+  k.hinge({ kind: 'lever', y: k.Y(d), z: k.Z(5, d), pin: [px * k.m, k.Y(pd)] });
+  k.moving('rock', () => k.sheet([[-8, d + 5], [-8, d - 3, 0, d - 3], [9, d - 3, 18, d - 8], [30, d - 12, px - 7, pd - 7], [px + 5, pd - 9, px + 8, pd + 3], [px + 4, pd + 9, px - 4, pd + 8], [30, d + 2, 12, d + 11], [4, d + 14, -3, d + 13], [-8, d + 11, -8, d + 5]], 3.2, () => 21, undefined, [], 0.7));
   k.post(8, 0, d + 5, 23.6, 27.4, undefined, 24);
   k.post(3.2, 0, d + 5, 27.5, 27.7, DARK, 6); // 六角の穴
   k.post(1.9, px, pd, 0, 27, k.dim(0.2), 10);
@@ -225,8 +226,7 @@ function lesTrem(k, xs, d) {
   k.post(8.6, px, pd, 31, 32.2, undefined, 26);
   // アーム: つまみの下を抜けて、ネックの側へ折れる
   const arm = [k.at(px + 2, pd + 24, 29), k.at(px + 7, pd + 1, 34.5), k.at(px + 8, pd - 24, 38), k.at(px + 4, pd - 34, 39.5), k.at(px - 8, pd - 108, 44)];
-  k.tube(2.8, arm, undefined, 26);
-  handle(k, arm[3], arm[4], 4.6, 30, undefined);
+  k.moving('arm', () => { k.tube(2.8, arm, undefined, 26); handle(k, arm[3], arm[4], 4.6, 30, undefined); });
   return xs.map(() => [[d + 3, 21], [d + 8, 19.6], [d + 12.4, 14]]);
 }
 /** 腕の先の、丸い筒の持ち手 */
@@ -246,17 +246,18 @@ function shortVibrola(k, xs, at, { arm: px = 57 }) { // arm = アームの軸の
   k.head(2.8, 1, near + 7, 14.4, false);
   for (const s of [-1, 1]) k.head(3.2, s * 41.5, near + 50, 3.4);
   // 曲げた板バネ。奥で胴に付き、巻いた先に弦の玉が掛かる
+  k.hinge({ kind: 'leaf', y: k.Y(near + 26), z: k.Z(4, near + 26), pin: [px * k.m, k.Y(near + 25)] });
   k.folded([[near + 17, 13.6], [near + 20, 15.4], [near + 26, 16.4], [near + 32, 15.4], [near + 36, 12.4], [near + 37.4, 8.4], [near + 36, 4.6], [near + 31, 2.4], [near + 8, 1.6]], 1.8, -34.5, 34.5);
   k.barAcross(2.6, 86, near + 26, 11.6, k.dim(0.15));
   if (k.fine) for (const x of xs) k.ball(x, near + 18, 12.4);
   // 高い弦の側の軸から立つ柱と、平らな腕
   const pd = near + 25;
   k.barAcross(3, 14, pd, 11.6, k.dim(0.1), 50.5);
-  k.post(4.4, px, pd, 8, 23.6);
+  k.moving('arm', () => k.post(4.4, px, pd, 8, 23.6));
   const arm = [[px - 7, pd + 22], [px - 8, pd + 29, px - 1, pd + 29], [px + 6, pd + 29, px + 6, pd + 22], [px + 7.5, pd - 40], [px + 13, pd - 90, px + 18, pd - 152], [px + 18.5, pd - 161, px + 11.5, pd - 161], [px + 4.5, pd - 161, px + 4.5, pd - 152], [px + 2, pd - 90, px - 4.5, pd - 40]];
   const round = (x, d, r) => [[x + r, d], [x + r, d + r, x, d + r], [x - r, d + r, x - r, d], [x - r, d - r, x, d - r], [x + r, d - r, x + r, d]];
-  k.sheet(arm, 2.2, (d) => 24 + 15 * smooth((pd - 14 - d) / 90) + 3 * smooth((pd - 128 - d) / 30), undefined, k.fine ? [round(px - 0.5, pd - 19, 2.4), round(px - 0.7, pd + 21, 2.4)] : [], 0.7);
-  k.head(4.4, px, pd, 26.2, false);
+  k.moving('arm', () => k.sheet(arm, 2.2, (d) => 24 + 15 * smooth((pd - 14 - d) / 90) + 3 * smooth((pd - 128 - d) / 30), undefined, k.fine ? [round(px - 0.5, pd - 19, 2.4), round(px - 0.7, pd + 21, 2.4)] : [], 0.7));
+  k.moving('arm', () => k.head(4.4, px, pd, 26.2, false));
   return xs.map(() => [[near + 1, 10.5], [near + 17, 12]]);
 }
 
@@ -292,11 +293,14 @@ function sideways(k, xs) {
   // アーム: 箱の横から出て、駒の横の留め具で細い腕につながる
   const low = Math.min(152, end - 22);
   const x = w0 + 25;
+  k.hinge({ kind: 'side', y: k.Y(low), z: k.Z(5, low), pin: [(w0 - 3) * k.m, k.Y(low)] });
+  k.moving('arm', () => {
   k.tube(2.6, [k.at(w0 - 3, low, 5), k.at(w0 + 8, low, 6), k.at(x - 6, low - 9, 9), k.at(x - 3, low - 24, 13), k.at(x, 66, 21)], undefined, 26);
   k.sheet([[x - 4.5, 50], [x + 4.5, 50], [x + 4.5, 68], [x - 4.5, 68]], 7, () => 19, undefined, [], 0.9);
   k.barAcross(4, 7, 59, 23, k.dim(0.12), x + 6);
   k.tube(1.9, [k.at(x, 60, 24), k.at(x + 1, 40, 26), k.at(x + 5, -30, 35), k.at(x + 7, -52, 40), k.at(x + 14, -68, 47)], undefined, 26);
   k.add(sphere(k.at(x + 14, -68, 47), 2.3 * k.m, 2.3 * k.m, 2.3 * k.m, 10, 8));
+  });
   return xs.map(() => [[near + 0.5, 11], [near + 6, 10]]);
 }
 

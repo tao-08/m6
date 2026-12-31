@@ -26,13 +26,14 @@ export function mustangVibrato(b, c, { u, front, metal, detail, step, count, hw 
   const r = 0.0062;
   const z = front + 0.0095;
   const profile = [[0, -long], [r * 0.55, -long + 0.0006], [r * 0.8, -long + 0.003], [r, -long + 0.009], [r, long - 0.009], [r * 0.8, long - 0.003], [r * 0.55, long - 0.0006], [0, long]];
-  t.add(new THREE.LatheGeometry(profile.map(([w, h]) => new THREE.Vector2(w, h)), detail > 2 ? 22 : 10).rotateZ(PI / 2).translate(0, end - 0.004, z));
+  b.hinge = { kind: 'bar', y: end - 0.004, z: front + 0.004 };
+  b.moving('rock', () => t.add(new THREE.LatheGeometry(profile.map(([w, h]) => new THREE.Vector2(w, h)), detail > 2 ? 22 : 10).rotateZ(PI / 2).translate(0, end - 0.004, z)));
   for (const side of [-1, 1]) t.stud(0.0042, side * (long - 0.0075), end - 0.004, front + 0.002, front + 0.006, t.dim(0.2)); // 棒を支える軸
-  if (hw) for (let i = 0; i < count; i++) { // 弦の端の玉
+  if (hw) for (let i = 0; i < count; i++) b.moving('rock', () => { // 弦の端の玉
     const x = (i - (count - 1) / 2) * step;
     t.barY(0.0024, 0.001, x, end + 0.0026, front + 0.0112, DARK, 10);
     t.barY(0.002, 0.0016, x, end + 0.003, front + 0.0112, BRASS, 10);
-  }
+  });
 }
 // アームの角の点 [受けから高い弦の側, ネックの側, 表の面からの高さ]（mm）。写真の形: ほぼ直角に立ち上がり、カクッと折れて伸び、途中でほぼ水平のまま低い弦の側へ15度折れて、先は弦と平行になる
 export const ARM_PATH = [[0, 0, 9], [0, 1.5, 27], [23.8, 90.4, 37], [23.8, 145, 40]];
@@ -83,20 +84,25 @@ export function bigsbyShaft(b, { left, right, y, z, r, wide, bar, pivot: [px, py
   const profile = [[0, -wide / 2], ...edge.map(([out, up]) => [r - soft + out, up - wide / 2]), ...edge.map(([out, up]) => [r - soft + out, wide / 2 - up]).reverse(), [0, wide / 2]].map((q) => new THREE.Vector2(...q));
   const outer = right + wide / 2 + 0.0045; // 軸の右の端。ここでばねの上の板とつながる
   if (!framed) for (const x of [left, right]) add(new THREE.LatheGeometry(profile, round).rotateZ(PI / 2).translate(x, y, z));
-  add(rod(V(left - wide / 2 - 0.0022, y, z), V(outer, y, z), bar, fine ? 18 : 10), darker(metal, 0.08));
+  b.hinge = { kind: 'bigsby', y, z, pin: [px, py] };
+  b.moving('rock', () => add(rod(V(left - wide / 2 - 0.0022, y, z), V(outer, y, z), bar, fine ? 18 : 10), darker(metal, 0.08)));
   if (detail > 1) add(cylinder(r * 0.62, r * 0.62, 0.0008, V(), round).rotateZ(PI / 2).translate(left - wide / 2 - 0.0002, y, z), darker(metal, 0.4)); // 軸を止める輪
   if (framed) add(sphere(V(left - wide / 2 - 0.0006, y, z), 0.0032, 0.0058, 0.0058, round, fine ? 12 : 6), darker(metal, 0.12));
-  if (detail > 1) for (const x of pins) add(rod(V(x, y - bar * 0.5, z + bar * 0.6), V(x, y - bar * 0.9, z + bar + 0.0032), 0.0009, 6), darker(metal, 0.35)); // 弦の玉を掛けるピン
+  if (detail > 1) for (const x of pins) b.moving('rock', () => add(rod(V(x, y - bar * 0.5, z + bar * 0.6), V(x, y - bar * 0.9, z + bar + 0.0032), 0.0009, 6), darker(metal, 0.35))); // 弦の玉を掛けるピン
   // ばねの受け
   const cup = z + 0.001;
   block(linkShape([right, y, Math.min(wide / 2, 0.0058)], [px, py, 0.0088]), cup - front - 0.0085, front + 0.0085);
   disk(0.0066, cup, cup + 0.0006, darker(metal, 0.45));
-  if (fine) for (let i = 0; i < 5; i++) add(new THREE.TorusGeometry(0.0062, 0.0011, 6, 18).translate(px, py, lerp(cup + 0.0012, armZ - 0.0062, i / 4)), darker(metal, 0.05));
-  else disk(0.0062, cup, armZ - 0.005, darker(metal, 0.2));
-  disk(0.003, cup, armZ, darker(metal, 0.3));
+  b.moving('spring', () => {
+    if (fine) for (let i = 0; i < 5; i++) add(new THREE.TorusGeometry(0.0062, 0.0011, 6, 18).translate(px, py, lerp(cup + 0.0012, armZ - 0.0062, i / 4)), darker(metal, 0.05));
+    else disk(0.0062, cup, armZ - 0.005, darker(metal, 0.2));
+    disk(0.003, cup, armZ, darker(metal, 0.3));
+  });
   // ばねの上の板と、軸の端へ下りる板
+  b.moving('rock', () => {
   block(linkShape([outer, y, 0.0045], [px, py, 0.0092]), 0.0048, armZ - 0.005);
   add(smoothExtrude(linkShape([y, z, bar + 0.0018], [y, armZ - 0.0048, 0.0045]), { depth: 0.0045, bevelEnabled: false, curveSegments: fine ? 10 : 4 }).rotateX(PI / 2).rotateZ(PI / 2).translate(outer - 0.00225, 0, 0)); // [y, z] の形を x の向きに厚くする
+  });
 }
 /** 胴の下の側面にネジで留める板。蝶番から裏へ向かって、丸くとがった先まで細くなる。形は B6 の写真から起こした（mm。[横, 蝶番の軸からの距離]） */
 export const SIDE_PLATE = { long: 0.047, thick: 0.0024, pin: 0.46 }; // pin = ストラップピンの位置（長さに対する割合）
@@ -201,8 +207,10 @@ export function bigsby(b, { long, bridge, low, front, metal, detail, step = 0.01
     const len = Math.hypot(to.x - from.x, to.y - from.y);
     return [px + x - s * half * (to.y - from.y) / len, py + y + s * half * (to.x - from.x) / len];
   });
-  slab([...side(-1), ...side(1).reverse()], 0.003, front + 0.0428);
-  bigsbyCap(add, pivot, front + 0.0425, metal);
+  b.moving('arm', () => {
+    slab([...side(-1), ...side(1).reverse()], 0.003, front + 0.0428);
+    bigsbyCap(add, pivot, front + 0.0425, metal);
+  });
   return [shaft, press];
 }
 /**
@@ -230,21 +238,22 @@ export function maestro(b, { bridge, low, front, metal, detail, step = 0.0105, a
   const [left, right] = [-0.039, 0.041];
   const py = Y(32); // アームの柱
   // 板バネ: ふたの帯の前で一番低く、ネックの側へ反り上がって、板の裏に重なる
-  sheet([[59.4, 7], [58.4, 5], [57, 4.1], [55, 3.9], [52.5, 4.4], [49.5, 5.7], [46.5, 7.7], [43.5, 9.8], [40.5, 11.5], [37.5, 12.5], [34, 12.9], [20.2, 12.9]].map(([d, h]) => [Y(d), Z(h)]), 0.0013, left + 0.0003, right - 0.0008);
+  b.hinge = { kind: 'leaf', y: Y(57), z: Z(4), pin: [px, py] };
+  b.moving('rock', () => sheet([[59.4, 7], [58.4, 5], [57, 4.1], [55, 3.9], [52.5, 4.4], [49.5, 5.7], [46.5, 7.7], [43.5, 9.8], [40.5, 11.5], [37.5, 12.5], [34, 12.9], [20.2, 12.9]].map(([d, h]) => [Y(d), Z(h)]), 0.0013, left + 0.0003, right - 0.0008));
   // 平たい板。前の角は丸く、高い弦の側は一段細くなって柱を囲む
   const [near, step1, far, out] = [Y(19.5), Y(23.5), Y(41), px + 0.0078];
   const plate = new THREE.Shape().moveTo(left, far).lineTo(left, near - 0.003).quadraticCurveTo(left, near, left + 0.003, near).lineTo(right - 0.0005, near).lineTo(right + 0.0035, step1)
     .lineTo(out - 0.007, step1).quadraticCurveTo(out, step1, out, py).quadraticCurveTo(out, far, out - 0.007, far).closePath();
-  add(smoothExtrude(plate, { depth: 0.0013, bevelEnabled: fine, bevelSize: 0.0005, bevelOffset: -0.0005, bevelThickness: 0.0004, bevelSegments: 1, curveSegments: fine ? 6 : 3 }).translate(0, 0, Z(13.7)));
+  b.moving('rock', () => add(smoothExtrude(plate, { depth: 0.0013, bevelEnabled: fine, bevelSize: 0.0005, bevelOffset: -0.0005, bevelThickness: 0.0004, bevelSegments: 1, curveSegments: fine ? 6 : 3 }).translate(0, 0, Z(13.7))));
   // 板の後ろの縁。なだらかに折れて下がる。弦の溝の所で切れる
   const cuts = fine ? Array.from({ length: 6 }, (_, i) => (i - 2.5) * step) : [];
   const pieces = [left + 0.0004, ...cuts.flatMap((x) => [x - 0.0012, x + 0.0012]), right - 0.0004];
   const lip = [[40, 14.6], [41, 14.5], [41.9, 14], [42.8, 13.4], [43.8, 13.1], [46.2, 12.9], [47.3, 12.5], [48, 11.6], [48.2, 10.4]].map(([d, h]) => [Y(d), Z(h)]);
-  for (let i = 0; i < pieces.length; i += 2) sheet(lip, 0.0015, pieces[i], pieces[i + 1]);
-  for (const x of cuts) { // 弦の玉。段の後ろに掛かり、弦が巻き付いて見える
+  b.moving('rock', () => { for (let i = 0; i < pieces.length; i += 2) sheet(lip, 0.0015, pieces[i], pieces[i + 1]); });
+  for (const x of cuts) b.moving('rock', () => { // 弦の玉。段の後ろに掛かり、弦が巻き付いて見える
     add(cylinder(0.002, 0.002, 0.0034, V(), 12).rotateZ(PI / 2).translate(x, Y(47.4), Z(12)), BRASS);
     for (const d of [-0.0008, 0.0008]) add(new THREE.TorusGeometry(0.0022, 0.0004, 5, 12).rotateY(PI / 2).translate(x + d, Y(47.4), Z(12)), darker(metal, 0.05));
-  }
+  });
   // ふたの前の帯。ゆるく上る平らな面の後ろに、2段の筋が付く
   const band = [[58.9, 6.3], [59.5, 7.9], [73, 9.9], [73.5, 9], [74.6, 9.2], [75.1, 8.1], [76.4, 8.2], [76.9, 7], [76.9, 1], [75, 1], [74, 6.4], [60, 5.8]].map(([d, h]) => new THREE.Vector2(Y(d), Z(h)));
   add(smoothExtrude(new THREE.Shape(band), { depth: right - left, bevelEnabled: false }).rotateX(PI / 2).rotateZ(PI / 2).translate(left, 0, 0));
@@ -288,6 +297,7 @@ export function maestro(b, { bridge, low, front, metal, detail, step = 0.0105, a
   }
   // アーム: 柱の上から斜めに出て、弦と平行に伸び、先に反った平たい持ち手が付く
   const post = (r, z0, z1, hex) => add(cylinder(r, r, (z1 - z0) * MM, V(), fine ? 24 : 10).rotateX(PI / 2).translate(px, py, Z((z0 + z1) / 2)), hex);
+  b.moving('arm', () => {
   post(0.0064, 15.4, 16.4, darker(metal, 0.12));
   post(0.0057, 16.4, 30);
   b.add(cylinder(0.0056, 0.0056, 0.0024, V(), fine ? 24 : 10).rotateX(PI / 2).translate(px, py, Z(31.2)), '#f4f2ee'); // 白い座金
@@ -319,5 +329,6 @@ export function maestro(b, { bridge, low, front, metal, detail, step = 0.0105, a
   handle.setIndex(index.map((v, i) => index[i - i % 3 + [0, 2, 1][i % 3]]));
   handle.computeVertexNormals();
   b.add(handle, '#f3ecd6');
+  });
   return Y(43.5);
 }

@@ -23,6 +23,7 @@ import { isOff, isStringless, takeOff, withOff } from './instrument_stage.js';
 import { xray } from './instrument_xray.js';
 import { createTurner } from './instrument_turn.js';
 import { createStrings } from './instrument_strings.js';
+import { createArm } from './instrument_arm.js';
 import {
   INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
   METALS, OIL_SWATCH, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, NECK_WOOD_NAMES, NECK_WOOD_ORDER, BOARD_WOOD_NAMES, BOARD_WOOD_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
@@ -126,7 +127,7 @@ const player = createPlayer({ voice: root.dataset.voice, amps: root.dataset.amps
   kept.glow(flow);
   render();
 }, onTurn: () => { turner?.sync(); render(); }, onRing: (...note) => strings?.ring(...note) });
-let turner = null, strings = null; // 3D のつまみと切り替え、弦
+let turner = null, arm = null, strings = null; // 3D のつまみと切り替え、アーム、弦
 function rebuildMesh() {
   xrayBtn.hidden = !hears || instrument === 'kb' || Boolean(steps?.on) || !windingOf(parts, instrument); // 中に電装のある楽器だけ
   xrayBtn.classList.toggle('is-active', seesInside());
@@ -140,8 +141,10 @@ function rebuildMesh() {
   if (instrument !== 'kb') stickers.show(instrument, lefty[instrument]);
   holder.add(currentObj);
   turner ||= createTurner({ stage: stageEl, canvas: renderer.domElement, camera, object: () => currentObj, lefty: () => Boolean(lefty[instrument]), player, draw: render });
+  arm ||= createArm({ stage: stageEl, canvas: renderer.domElement, camera, object: () => currentObj, player, draw: render });
   strings ||= createStrings({ stage: stageEl, canvas: renderer.domElement, camera, object: () => currentObj, player, draw: render });
   turner.sync();
+  arm.sync();
   if (steps?.on) { // 見る所は工程が決める
     steps.dress(currentObj);
     render();

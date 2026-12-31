@@ -10,6 +10,7 @@ import { xray } from './instrument_xray.js';
 import { createPlayer } from './instrument_play.js';
 import { createTurner } from './instrument_turn.js';
 import { createStrings } from './instrument_strings.js';
+import { createArm } from './instrument_arm.js';
 import { SHAPE_NAMES } from './face_instrument_meta.js';
 import { createStickerView } from './instrument_stickers.js';
 
@@ -220,6 +221,7 @@ async function fillMemo(item) {
 /* ----- 演奏する。指板は 3D の下に出す ----- */
 const player = createPlayer({ voice: root.dataset.voice, amps: root.dataset.amps, onFlow: (flow) => { if (viewer?.flow(flow)) redraw(); }, onTurn: () => { turner?.sync(); redraw(); }, onRing: (...note) => strings?.ring(...note) });
 const turner = viewer && createTurner({ stage, canvas: viewer.canvas, camera: viewer.camera, object: viewer.shown, lefty: viewer.lefty, player, draw: redraw });
+const arm = viewer && createArm({ stage, canvas: viewer.canvas, camera: viewer.camera, object: viewer.shown, player, draw: redraw });
 const strings = viewer && createStrings({ stage, canvas: viewer.canvas, camera: viewer.camera, object: viewer.shown, player, draw: redraw });
 const hears = 'voice' in root.dataset; // 音を出してよい人か（lib/instrument_modules.php の instrument_sound_open）
 const xrayBtn = dialog.querySelector('[data-view-xray]');
@@ -231,6 +233,7 @@ const showView = () => {
   xrayBtn.setAttribute('aria-pressed', String(on));
   viewer.show(viewing, on);
   turner.sync();
+  arm.sync();
 };
 xrayBtn.addEventListener('click', () => { seeing = !seeing; showView(); resetView(); if (seeing) viewer.toBody(view, stage.clientWidth, stage.clientHeight); redraw(); });
 const playBtn = dialog.querySelector('[data-view-play]');

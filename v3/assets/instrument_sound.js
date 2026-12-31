@@ -11,6 +11,7 @@ import { realNeck } from './guitar_neck.js';
 import { pickupPlaces, pickupSlots, pickupSpot, bassPlaces, BASS_SLOTS } from './guitar_pickup.js';
 import { BOARD_KINDS, NECK_KIND, NECK_THICK, RICKS, GRETSCHES, ES_335, SPECIALS, LES_PAUL } from './guitar_rules.js';
 import { wiringOf } from './guitar_wiring.js';
+import { BOXES, BOX_AT } from './instrument_box_data.js';
 import { mostTurns, pitch, PICKUPS, WIRES } from './instrument_voice.js';
 
 const { PI } = Math;
@@ -153,8 +154,10 @@ export function soundOf(parts, pre) {
     neck: NECK_WOODS[p[`${pre}Wood`]] || own,
     board: BOARD_WOODS[BOARD_KINDS[p[`${pre}Neck`]] ?? NECK_KIND],
   };
+  const hollow = (!bass && (HOLLOW[shape] || (p.gtFHole ? 'semi' : null))) || (bass && p.baFHole ? 'semi' : null);
+  const rows = hollow && hollow !== 'box' ? BOXES[`${pre}${bass ? FIVE_OF[shape] ?? shape : shape}`] : null; // 箱物の胴の揺れ。5弦は4弦と同じ形
   const u = neck.string / scale; // 1mm が絵でいくつか
-  const frame = { ...woods, bass, scale: scale / 1000, hollow: (!bass && (HOLLOW[shape] || (p.gtFHole ? 'semi' : null))) || (bass && p.baFHole ? 'semi' : null), headless: Boolean(body.curves.headless), thick: acoustic ? 0.1 : (body.thickness || 0.049) * 920 / 1000, neckThick: NECK_THICK[pre][0] / 1000, neckWide: neck.neck.map((v) => v / u / 1000) };
+  const frame = { ...woods, bass, scale: scale / 1000, hollow, box: rows ? { rows, at: BOX_AT, from: BODY_WOODS[standardBodyWood(p, pre)] } : null, headless: Boolean(body.curves.headless), thick: acoustic ? 0.1 : (body.thickness || 0.049) * 920 / 1000, neckThick: NECK_THICK[pre][0] / 1000, neckWide: neck.neck.map((v) => v / u / 1000) };
   const step = bass ? (count === 5 ? 17.5 : 19) : 10.5;
   const pickups = pickupsOf(p, pre, body, body.bridge, mm), { choices, thins } = !bass && shape === FIVE_WAY && pickups.length === 2 ? { choices: [[0], [0, 1], [0, 1], [0, 1], [1]], thins: [null, 1, null, 0, null] } : { choices: choicesOf(pickups), thins: [] };
   const { roles, mix } = knobsOf(pre, shape, body, acoustic ? 0 : pickups.length), always = pickups.length > 1 && bass && (mix || roles.includes('F')) && !body.curves.toggle;
