@@ -14,7 +14,7 @@ import { INNARDS, LOADED, OFF, boundsOf, isOff, missing, slice, stage, unstage }
 import { binding, effectOf, effectsOn, sound } from './instrument_effects.js';
 import { INSTRUMENT_BURST_SWATCHES } from './face_instrument_meta.js';
 import spray from './instrument_fx_spray.js';
-import { SANDED } from './instrument_fx_sand.js';
+import { RAW } from './instrument_fx_sand.js';
 import { FITS, fitOf } from './guitar_choice.js';
 import { BOLT_ON, GLITTER, PRS } from './guitar_rules.js';
 import { FIVE_OF } from './guitar_shapes.js';
@@ -296,16 +296,16 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       mover.turnTo(last.view);
     }
   }
-  /** 研磨を通った胴は、塗るまで磨いた色のままにする。作り直していない 3D にも効くように、材質の色で掛ける */
+  /** 研磨の前の胴は、塗るまで暗くする。作り直していない 3D にも効くように、材質の色で掛ける */
   function sandedTone() {
     const source = sim.object()?.children[0];
     if (!on || !source || !Array.isArray(source.material)) return;
-    const done = !own.painted[pre()] && stepIndex(current().id) >= stepIndex('grain');
+    const raw = !own.painted[pre()] && stepIndex(current().id) < stepIndex('grain');
     source.material.forEach((skin, i) => {
       if (!source.geometry.userData.finishes[i]?.startsWith('body')) return;
       const base = skin.userData.base ||= skin.color.clone();
       skin.color.copy(base);
-      if (done) skin.color.multiply({ r: SANDED[0], g: SANDED[1], b: SANDED[2] });
+      if (raw) skin.color.multiply({ r: RAW[0], g: RAW[1], b: RAW[2] });
     });
   }
   /** ネジの色を選べる工程で、そのネジが裏にあるもの */
@@ -639,6 +639,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
         const painting = current().id === 'paint' || current().id === 'varnish' && names.includes('Wood') && NECK_PAINTS.includes(next[`${pre()}Wood`]);
         const entry = effectOf(names, pre(), next, painting) || { effect: spray, plain: true };
         sound.wake();
+        if (entry.effect.faces) { mover.skip(); sim.look(viewOf(current().id), 1); } // 杢の動きは胴の面が見えないと出せないので、回していても正面に戻す
         mover.play([entry], { change, sim, painted: Boolean(own.painted[pre()]), from: { ...sim.parts() }, color: painting ? colorOf(names) : null, home: viewOf(current().id, sim.behind()) });
       }
       else change();

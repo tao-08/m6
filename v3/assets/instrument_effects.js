@@ -58,7 +58,7 @@ import inlay from './instrument_fx_inlay.js';
 import nut from './instrument_fx_nut.js';
 import peg from './instrument_fx_peg.js';
 import pscrews from './instrument_fx_pscrews.js';
-import sand from './instrument_fx_sand.js';
+import sand, { scrape } from './instrument_fx_sand.js';
 import screws from './instrument_fx_screws.js';
 import solder from './instrument_fx_solder.js';
 import spray from './instrument_fx_spray.js';
@@ -89,6 +89,7 @@ export function effectOf(names, pre, to, painting) {
     const age = to[`${pre}Age`];
     return !age ? { effect: spray, quick: true, plain: true } : { effect: age === CHECK ? check : age === GLITTER ? glitter : aged };
   }
+  if (names.includes('Grain') && !names.includes('Color') && !painting && !to[`${pre}Grain`]) return { effect: scrape }; // 「なし」は削り落とす
   if (names.includes('Grain') && !names.includes('Color')) return painting || PLAIN_GRAINS.includes(to[`${pre}Grain`]) ? { effect: spray, plain: true } // 杢を貼る・描くのは、塗る前の木だけ
     : { effect: Math.random() < 0.5 ? foto : brush };
   if (painting && names.includes('Color')) return { effect: INSTRUMENT_BURST_SWATCHES[to[`${pre}Color`]] ? burst : spray };
@@ -196,21 +197,37 @@ export function begin({ effect, quick = false, plain = false }, { sim, tools, ch
   if (!act) { clean(); return null; }
   const speed = quick ? QUICK : 1;
   const TURN = 420; // 見る所へ寄るまで
+  const BACK = 300; // 工程の見る所へ戻るまで
   const turning = act.view && sim.look(act.view, 0);
   const lead = turning ? TURN : 0;
+  const played = act.length / speed + lead; // 加工が終わる時刻。このあと、工程の見る所へ戻る
+  const back = act.view && home ? BACK : 0;
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    act.end?.();
+    kit.settle();
+    clean();
+  };
   if (change) fx.cover(); // 寄るまでは、変える前の絵のまま
   return {
-    length: act.length / speed + lead,
+    length: played + back,
     frame(ms) {
+      if (back && ms >= played) {
+        if (!done) { finish(); sim.look(home, 0); }
+        const k = Math.min(1, (ms - played) / back);
+        sim.look(home, k * k * (3 - 2 * k));
+        sim.render();
+        return;
+      }
       if (turning) sim.look(act.view, Math.min(1, ms / TURN) ** 0.8);
       const t = Math.min(act.length, Math.max(0, ms - lead) * speed);
       act.frame(t, t / act.length);
       sim.render();
     },
     end() {
-      act.end?.();
-      kit.settle();
-      clean();
+      finish();
       if (act.view && home) sim.look(home, 1);
       sim.render();
     },

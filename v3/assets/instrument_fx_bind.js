@@ -7,7 +7,7 @@ import { MM } from './guitar_rules.js';
 import { camera, clusters, cord, during, group, mesh, paint, picker, smooth, sounds } from './instrument_fx_bench.js';
 
 const PARTS = 72;
-const WRAP = 1100;
+const WRAP = 500;
 const TAPES = 22; // テープの枚数
 
 export default {
@@ -60,10 +60,10 @@ export default {
       return { holder, n, at: holder.position.clone() };
     }).filter(Boolean);
 
-    const start = 100;
-    const taped = start + WRAP + 250;
-    const peel = taped + 250;
-    const length = peel + 450;
+    const start = 0;
+    const taped = start + WRAP + 60;
+    const peel = taped + 80;
+    const length = peel + 260;
     const middle = { y: center.y, dx: center.x, w: (box.max.x - box.min.x) * 1.4, h: (box.max.y - box.min.y) * 1.3, yaw: -0.45, pitch: 0.3 };
     const shot = camera(fx, [[0, middle], [taped, { ...middle, yaw: 0.45 }], [length, { ...middle, yaw: 0.25, pitch: 0.12 }]]);
     const heard = new Set();
@@ -93,8 +93,8 @@ export default {
         } else tail.mesh.visible = false;
         if (k > 0 && k < 1) once(`w${Math.floor(k * 8)}`, () => noise.rub(0.3, 800, 0.07));
         tapes.forEach(({ holder, n: at, at: home }, i) => {
-          const stuck = during(t, start + WRAP * (at + 3) / PARTS + 60, 120);
-          const off = during(t, peel + i * 8, 220);
+          const stuck = during(t, start + WRAP * (at + 3) / PARTS + 20, 70);
+          const off = during(t, peel + i * 3, 150);
           holder.visible = stuck > 0 && off < 1;
           holder.position.copy(home).addScaledVector(out[at], (1 - smooth(stuck)) * 25 * MM + off * 45 * MM);
           holder.position.z += off * off * 60 * MM;

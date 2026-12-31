@@ -73,7 +73,7 @@
   /* スクロールせずに選べるように、カードを楽器より少し広くし、見本を5つずつ並べる */
   .isim[data-workshop] { grid-template-rows: minmax(0, .75fr) minmax(0, 1.25fr); gap: 8px; }
   .isim[data-workshop] .isim-panel { padding: 8px; }
-  .isim[data-workshop] .isim-card { gap: 8px; }
+  .isim[data-workshop] .isim-card { gap: 6px; }
   .isim[data-workshop] .isim-card .isim-thumbs { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
   .isim[data-workshop] .isim-card .isim-thumb { min-height: 0; padding: 2px; gap: 2px; line-height: 1.2; overflow-wrap: anywhere; }
   .isim[data-workshop] .isim-card.isim-shapes .isim-thumbs { grid-template-columns: repeat(4, minmax(0, 1fr)); } /* 機種名が途中で折れないように */

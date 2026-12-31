@@ -15,7 +15,7 @@ export const bodyView = (box) => ({ y: (box.min.y + box.max.y) / 2, w: (box.max.
 export const within = (t, from, to) => clamp((t - from) / (to - from));
 
 /** 胴の表の高さ。{ left, low, wide, high（マスの数）, cell, at(x, y) 表の z（胴の外は null）, box } */
-function reliefOf({ MM }, { geometry, box }) {
+export function reliefOf({ MM }, { geometry, box }) {
   const cell = CELL * MM;
   const [left, low] = [box.min.x - PAD * MM, box.min.y - PAD * MM];
   const wide = Math.ceil((box.max.x + PAD * MM - left) / cell);

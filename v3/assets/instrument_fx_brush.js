@@ -8,9 +8,9 @@ import { sheet } from './instrument_effects.js';
 import { MM } from './guitar_rules.js';
 import { box, clamp, dissolve, facing, group, mix, noises, pixels, punch, smooth, STEEL } from './instrument_fx_tools.js';
 
-const START = 260; // 刷毛が来るまで
-const DONE = 2500; // 描き終わり
-const LENGTH = 2900;
+const START = 160; // 刷毛が来るまで
+const DONE = 1650; // 描き終わり
+const LENGTH = 1900;
 const LANES = 11; // 上から下までに、左右へ引く回数
 const WIDE = 52; // 刷毛の幅（mm）
 const HAIRS = 26;
@@ -26,6 +26,7 @@ function brush() {
 
 export default {
   id: 'brush',
+  faces: true,
   play(fx) {
     const { over: ctx, before, w, h, props } = fx;
     const body = fx.part('body');
