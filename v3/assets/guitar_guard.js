@@ -293,7 +293,9 @@ export function raisedGuard(b, { guardTier, scale, screws: spots }, { from, area
     lathe([[0.0021, 0.0018], [0.0021, TIER_GAP]], x, y, from, metal);
     if (!screws) continue;
     const before = b.part('screw');
+    b.sticky(true);
     domeScrew(b, x, y, under + thick, 0.0037, metal, 0.5, detail);
+    b.sticky(false);
     b.part(before);
   }
 }
