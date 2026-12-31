@@ -23,7 +23,8 @@ const GROUND = [74, 12]; // アース線が穴の壁へ入る所の [y, 深さ]
 const LIP = 0.7; // 穴の縁の丸み
 const NICKEL = '#bab7ae';
 const ZINC = '#adb1b1';
-const LANES = [-2, -1, 0, 1, 2].map((i) => i * STEP);
+const HOOKS = [-2, -1, 0, 1, 2].map((i) => i * STEP); // ツメの舌と、ブロックの穴
+const LANES = [HOOKS[0], HOOKS[2], HOOKS[4]]; // スプリングを掛ける所。本数は音の計算（instrument_bend.js の SPRINGS.count）とそろえる
 
 /** 角を丸めた多角形の点。corners = [x, y, 半径]、左回り */
 function rounded(corners, steps) {
@@ -161,6 +162,7 @@ export function drawSprings(target, bay, { height: surface, paint: colour, skin,
   const strings = Array.from({ length: 6 }, (_, i) => (i - 2.5) * STEP);
   for (const x of strings) top2d.holes.push(new THREE.Path().absarc(x, 0, 2.3, 0, PI * 2, true));
   b.add(new THREE.ShapeGeometry(top2d, fine ? 6 : 3).rotateX(PI).scale(MM, MM, MM).translate(0, bay.y0, back + BLOCK.face * MM), '#9fa1a0', { finish: 'metal' });
+  for (const x of HOOKS) if (!LANES.includes(x)) b.add(circle(1.15 * MM, 0, 0, 0, 10).rotateX(PI).translate(x * MM, bay.y0 + 1.8 * MM, back + (BLOCK.face - 0.05) * MM), '#0a0808'); // スプリングを掛けていない穴
   for (const x of strings) {
     const hole = Array.from({ length: fine ? 12 : 6 }, (_, i) => { const a = i / (fine ? 6 : 3) * PI; return [Math.cos(a), Math.sin(a)]; });
     sheet([[0, 0.45], [4, 0.1]].map(([more, dim]) => hole.map(([c, s]) => ({ at: at(x + c * 2.3, s * 2.3, BLOCK.face + more), n: [-c, -s, 0], c: shade(steel, dim) }))), 'metal', false, true);
@@ -183,7 +185,7 @@ export function drawSprings(target, bay, { height: surface, paint: colour, skin,
   b.add(new THREE.ExtrudeGeometry(upright, { depth: thick * MM, bevelEnabled: fine, bevelSize: 0.25 * MM, bevelThickness: 0.25 * MM, bevelOffset: -0.25 * MM, bevelSegments: 1 }).rotateX(-PI / 2).translate(0, bay.y0 + (to - thick) * MM, back + (CLAW.deep + thick) * MM), ZINC, { finish: 'metal' });
   const tab = [[1, 12.2], [-0.3, 11.9], [-0.7, 10.4], [-0.6, 8], [0.2, 6.4], [1.8, 5.8], [3, 6.6]]; // 舌の横から見た形 [y, 深さ]
   const pipe = (points, r, steps, color, finish) => b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => at(...p))), steps, r * MM, fine ? 5 : 4, false), color, { finish });
-  for (const x of LANES) {
+  for (const x of HOOKS) {
     for (const [near, turn] of [[-0.35, true], [0.35, false]]) { // 舌の外と内の面
       sheet(tab.map(([y, z], i) => {
         const [p, q] = [tab[Math.max(0, i - 1)], tab[Math.min(tab.length - 1, i + 1)]];
