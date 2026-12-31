@@ -18,6 +18,7 @@ const apart = (a, b) => a.reduce((most, v, i) => Math.max(most, Math.abs(v - b[i
 const jump = (a) => a.reduce((most, v, i) => (i ? Math.max(most, Math.abs(v - a[i - 1])) : 0), 0);
 
 const whole = run(5.2, [[0, (r) => r.play(1, 0, full, 0.01)]]);
+assert.equal(apart(run(5.2, [[0, (r) => r.play(1, 0, headOf(0.4), 0.01, 0.5)], [0.2, (r) => r.more(1, full)]]), whole.map((v) => v / 2)), 0, '小さく弾いた弦は、続きに差し替えても小さいまま');
 assert.equal(apart(run(5.2, [[0, (r) => r.play(1, 0, headOf(0.4), 0.01)], [0.2, (r) => r.more(1, full)]]), whole), 0, '続きに差し替えても、最初から全体を流した音と同じ');
 
 const swing = [[0.1, (r, t) => r.bend([0.8], 0, t)], [0.25, (r, t) => r.bend([Float32Array.from({ length: 50 }, (_, i) => 1 + 0.1 * Math.sin(i))], 0.6, t)]];

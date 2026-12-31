@@ -311,3 +311,19 @@ for (const [pre, last] of [['gt', 24], ['ba', 13]]) for (let shape = 0; shape <=
   assert.ok((high - low) * 1000 > 0.9 && (high - low) * 1000 < 1.5, `揺れの幅 ${(high - low) * 1000}mm`);
 }
 console.log('  ok   音: つまみの初めの向きと、鳴り始めの値がそろう');
+
+/* コード: 6本を続けて弾いた大きさは、1本ずつの平均の約1.4倍（実測。sound-au.com の guitar-voltage.htm、ピックアップ5つで 1.24〜1.73）。前は 2.6倍で、アンプが早く頭打ちになった */
+{
+  const { readFileSync } = await import('node:fs');
+  const swept = Number(readFileSync(new URL('../assets/instrument_play.js', import.meta.url), 'utf8').match(/const SWEPT = ([\d.]+);/)[1]);
+  const guitar = build('gt', 0), long = 2 * RATE, sum = new Float32Array(long);
+  let one = 0;
+  [0, 2, 2, 1, 0, 0].forEach((fret, string) => {
+    const { wave } = sing(guitar, { string, fret, picks: [0], seconds: 2 }, RATE), late = Math.round(string * 0.028 * RATE);
+    one += loud(wave) / 6;
+    for (let i = 0; i + late < long; i++) sum[i + late] += wave[i] * swept;
+  });
+  const ratio = loud(sum) / one;
+  assert.ok(ratio > 1.24 && ratio < 1.73, `コードと1音の比が実測の範囲に無い: ${ratio}`);
+  console.log(`  ok   音: コードは1音の ${ratio.toFixed(2)}倍（実測 1.24〜1.73倍）`);
+}

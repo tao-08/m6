@@ -15,8 +15,8 @@ export function createReel(rate, out) {
   const speeds = []; // 弦 → { now, to, curve, from, seconds }
   const speedOf = (string) => (speeds[string] ??= { now: 1, to: 1, curve: null });
   return {
-    /** when = 鳴らす時刻（秒）。過ぎていれば、すぐ鳴らす */
-    play(id, string, wave, when = 0) { notes.push({ id, string, wave, when, at: 0, on: false, gain: 1, end: Infinity }); },
+    /** when = 鳴らす時刻（秒）。過ぎていれば、すぐ鳴らす。loud = 音の大きさの倍率 */
+    play(id, string, wave, when = 0, loud = 1) { notes.push({ id, string, wave, when, loud, at: 0, on: false, gain: 1, end: Infinity }); },
     /** 続きの入った全体に差し替える */
     more(id, wave) {
       const note = notes.find((n) => n.id === id);
@@ -50,7 +50,7 @@ export function createReel(rate, out) {
           if (note.at >= last) continue; // 続きを待つ間も進める
           const k = Math.floor(note.at), part = note.at - k, late = time + i / out - note.end;
           if (note.gain < 1) note.gain = Math.min(1, note.gain + 1 / (SWELL * out));
-          into[i] += (wave[k] + (wave[k + 1] - wave[k]) * part) * note.gain * (late > 0 ? Math.exp(-late / HUSH) : 1);
+          into[i] += (wave[k] + (wave[k + 1] - wave[k]) * part) * note.loud * note.gain * (late > 0 ? Math.exp(-late / HUSH) : 1);
         }
         return note.at < 6 * rate && time + tall < note.end + GONE;
       });
