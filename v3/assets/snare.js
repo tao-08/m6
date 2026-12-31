@@ -10,13 +10,13 @@ import { createSnare, snareRoom } from './snare_model.js';
 
 const FOV = 26;
 const START = { yaw: 0.35, pitch: 0.82, zoom: 1 };
-const root = document.getElementById('snare'), stage = root.querySelector('[data-stage]'), force = root.querySelector('[data-force]');
+const root = document.getElementById('snare'), stage = root.querySelector('[data-stage]'), force = root.querySelector('[data-force]'), wires = root.querySelector('[data-wires]');
 const picked = (name) => root.querySelector(`[name="${name}"]:checked`).value;
 const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
 
 let player = null;
 import('./snare_play.js').then(({ createSnarePlayer }) => { player = createSnarePlayer({ voice: root.dataset.voice }); tune(); }).catch((error) => console.error(error));
-const tune = () => player?.set(picked('kind'), picked('wires') === 'off' ? { wires: 'off' } : {});
+const tune = () => player?.set(picked('kind'), wires.getAttribute('aria-pressed') === 'true' ? {} : { wires: 'off' });
 
 function start() {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }), canvas = renderer.domElement;
@@ -25,7 +25,7 @@ function start() {
   stage.prepend(canvas);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 10);
   scene.environment = snareRoom(renderer);
-  for (const side of [1, -1]) { const lamp = new THREE.DirectionalLight('#fff6ea', 0.7); lamp.position.set(1.6 * side, 2.4, 3.2 * side); scene.add(lamp); }
+  for (const side of [1, -1]) { const lamp = new THREE.DirectionalLight('#fff6ea', 1); lamp.position.set(1.6 * side, 2.4, 3.2 * side); scene.add(lamp); }
 
   // 当たった所に出る輪
   const mark = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#e0483e', transparent: true, depthWrite: false }));
@@ -104,7 +104,8 @@ function start() {
     if (e.code !== 'Space' || e.repeat || e.target.closest('input[type="text"], textarea, button, a')) return;
     e.preventDefault(); strike(0.2, picked('how'), snare.head.center.clone().add(new THREE.Vector3(0.035, 0, 0)));
   });
-  root.addEventListener('change', (e) => { if (e.target.name === 'kind') show(); if (['kind', 'wires'].includes(e.target.name)) tune(); });
+  root.addEventListener('change', (e) => { if (e.target.name === 'kind') { show(); tune(); } });
+  wires.addEventListener('click', () => { wires.setAttribute('aria-pressed', String(wires.getAttribute('aria-pressed') !== 'true')); tune(); });
   addEventListener('pagehide', () => player?.stop());
   show();
 }

@@ -34,10 +34,7 @@ render_header('スネアを叩く', 'tools');
             <label class="tab"><input type="radio" name="how" value="head" checked>打面</label>
             <label class="tab"><input type="radio" name="how" value="rimshot">リムショット</label>
         </div>
-        <div class="tabs tabs--filter" role="group" aria-label="スナッピー">
-            <label class="tab"><input type="radio" name="wires" value="on" checked>スナッピーオン</label>
-            <label class="tab"><input type="radio" name="wires" value="off">オフ</label>
-        </div>
+        <button type="button" class="btn snare__wires" data-wires aria-pressed="true">スナッピー</button>
         <label class="snare__force"><span>強さ</span><input type="range" min="0.1" max="1" step="0.01" value="0.7" data-force></label>
     </div>
 </div>

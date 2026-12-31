@@ -288,7 +288,7 @@ export function snareRoom(renderer) {
   const lamp = (w, h, x, y, z, light) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); m.material.color.setScalar(light); m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m); };
   const wall = new THREE.Mesh(new THREE.SphereGeometry(9, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide,
     vertexShader: 'varying vec3 p; void main() { p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'varying vec3 p; void main() { float y = normalize(p).y; float v = mix(0.16, 0.5, smoothstep(-0.6, 0.12, y)); v = mix(v, 0.3, smoothstep(0.1, 0.8, y)); gl_FragColor = vec4(vec3(v), 1.0); }' }));
+    fragmentShader: 'varying vec3 p; void main() { float y = normalize(p).y; float v = mix(0.3, 0.52, smoothstep(-0.5, 0.12, y)); v = mix(v, 0.3, smoothstep(0.1, 0.8, y)); gl_FragColor = vec4(vec3(v), 1.0); }' }));
   room.add(wall);
   lamp(5, 5, 0, 7, 0, 3.2);
   for (const s of [-1, 1]) { lamp(1.6, 5, s * 5.6, 2.2, s * 3.4, 3.4); lamp(0.8, 5, s * 2.2, 1.6, -s * 6.4, 2.6); lamp(1.1, 6, s * 6.6, 0.4, -s * 1.6, 0.04); lamp(0.9, 6, -s * 1.9, 0.4, -s * 6.6, 0.05); }
@@ -334,18 +334,19 @@ export function createSnare(kind, look = {}) {
   const upside = turned('X', PI); // 裏面側は、x の軸で半分回す
   const flipped = (geos) => geos.map((g) => g.clone().applyMatrix4(upside));
 
-  /* 胴 */
+  /* 胴。ふちは、張ったヘッドの膜のすぐ下 */
+  const rimmed = (edge) => lathe(edge).applyMatrix4(at(0, -0.4, 0));
   if (use.shell === 'aluminum') {
     // 中央のビード（太い山と、上下の細い段）と、内側へ折ったふち
     const bead = [[r, -9.6], [r + 0.8, -8.8], [r + 0.8, -6.4], ...Array.from({ length: 13 }, (_, i) => { const a = (i / 12 - 0.5) * PI; return [r + 0.8 + 4 * cos(a), 5.4 * sin(a)]; }), [r + 0.8, 6.4], [r + 0.8, 8.8], [r, 9.6]];
     const edge = [[r, top - 6], [r - 0.6, top - 3], [r - 2, top - 1], [r - 3.6, top], [r - 5, top - 0.7], [r - 14, top - 9.4]];
-    put('shell', 'chrome', [lathe([[r, -top + 6], ...bead, [r, top - 6]]), lathe(edge), ...flipped([lathe(edge)])], 'shell').material.side = THREE.DoubleSide;
+    put('shell', 'chrome', [lathe([[r, -top + 6], ...bead, [r, top - 6]]), rimmed(edge), ...flipped([rimmed(edge)])], 'shell').material.side = THREE.DoubleSide;
     put('shell', 'bare', lathe([[r - wall, top - 7], [r - wall, 9.6], [r + 0.8 - wall, 8.6], ...bead.slice(3, 16).map(([a, y]) => [a - wall, y]).reverse(), [r + 0.8 - wall, -8.6], [r - wall, -9.6], [r - wall, -top + 7]]), 'inside');
   } else {
     put('shell', 'carbon', lathe([[r, -top + 4.4], [r, top - 4.4]]), 'shell');
     put('shell', 'carbonInner', lathe([[r - wall, top - 2.6], [r - wall, -top + 2.6]]), 'inside');
     const edge = [[r, top - 4.4], [r - 0.5, top - 3.8], [r - 3.8, top - 0.3], [r - 4.2, top], [r - 4.6, top - 0.3], [r - wall, top - 2.6]];
-    put('shell', 'ply', [lathe(edge), ...flipped([lathe(edge)])], 'edge');
+    put('shell', 'ply', [rimmed(edge), ...flipped([rimmed(edge)])], 'edge');
   }
   const lug = use.shell === 'aluminum' ? imperialLug() : bridgeLug(), bolt = kind === 'lm402' ? 'steel' : 'black';
   const nuts = [];
