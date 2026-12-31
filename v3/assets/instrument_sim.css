@@ -278,14 +278,8 @@
 .isim-circuit__pot { cursor: grab; touch-action: none; }
 .isim-circuit__pot:active { cursor: grabbing; }
 /* 3D のつまみを回している間の、名前と目盛り */
-.isim-turn { position: absolute; z-index: 4; transform: translate(-50%, -100%); padding: 4px 10px; border-radius: var(--r-full); background: var(--text); color: var(--bg); font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; pointer-events: none; }
+.isim-turn { position: absolute; z-index: 2; transform: translate(-50%, -100%); padding: 4px 10px; border-radius: var(--r-full); background: var(--text); color: var(--bg); font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; pointer-events: none; }
 .isim-turn[hidden] { display: none; }
-/* 全部のつまみを並べる形。回しているものを目立たせる。数が多いアンプは2列 */
-.isim-turn--list { display: grid; grid-auto-flow: row; gap: 2px 14px; padding: 8px 12px; border-radius: var(--r-md); font-size: var(--fs-xs); }
-.isim-turn--list.is-wide { grid-template-columns: 1fr 1fr; }
-.isim-turn--list span { display: flex; justify-content: space-between; gap: 10px; }
-.isim-turn--list > span { opacity: .65; }
-.isim-turn--list > .is-held { opacity: 1; }
 .is-knob, .is-string { cursor: pointer; }
 .is-arm { cursor: grab; }
 /* 弾く物。実物の見た目で選ぶ */

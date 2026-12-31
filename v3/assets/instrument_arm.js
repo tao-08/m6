@@ -9,6 +9,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import { ARMS, bendOf, flutterOf, settle } from './instrument_bend.js';
 
 const PULL = 90;  // いっぱいまで押すのに動かす長さ（px）
+const LONG_PULL = { bigsby: 200 }; // 少しずつ音を揺らす形は、長く引かせて、同じ距離で変わる量を小さくする
 const START = 6;  // これだけ動いたら、押すか回すかを決める（px）
 const TURN = [-2.7, 0.6]; // 回せる範囲（rad）。外へ回して後ろまでと、弦の側へ少し。出っ張りで止まる形（ビグスビー）は、代わりに userData.arm.turn
 const STEPS = 400; // 離した後の揺れを、1秒にいくつの点で音に渡すか
@@ -105,7 +106,7 @@ export function createArm({ stage, canvas, camera, object, player, draw, active 
     const root = show(carry(arm.pin.clone())), inward = { x: root.x - from.x, y: root.y - from.y }, long = size(inward) || 1, tip = carry(at.clone());
     const lean = arm.side ? 1 : Math.max(-1, Math.min(1, (tip.y - arm.hinge.y) / (at.distanceTo(arm.pin) || 1))); // 後ろへ回してあると、押したときに逆へ傾く
     // 横から見ているときは、アームが実際に動く向き。正面からは押す向きが見えないので、アームの根元の側へ引くと押したことにする。長さは見る角度で変えない
-    let press = move(0, step), [k, far] = [PULL / arm.spec.down, size(press)];
+    let press = move(0, step), [k, far] = [(LONG_PULL[arm.kind] ?? PULL) / arm.spec.down, size(press)];
     if (arm.side || far > long * 0.75) k /= far || 1; else { press = inward; k *= (lean || 1) / long; }
     press = { x: press.x * k, y: press.y * k };
     return { turn: arm.side ? { x: 0, y: 0 } : move(step, 0), press };

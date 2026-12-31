@@ -9,7 +9,6 @@
 import * as THREE from './toon/vendor/three.module.js';
 import { createAmpPanel } from './amp_panel.js';
 import { createReal } from './instrument_real.js';
-import { listTip, placeTip } from './instrument_turn.js';
 
 const PULL = 160; // 小さいつまみを、端から端まで回すのに動かす長さ（px）
 const ROUND = 26; // これより大きく見えていれば（半径 px）、円を描いて回す
@@ -134,9 +133,12 @@ export function createAmpFront({ label: nameOf, turn, makeCable = null }) {
   }
   function tell() {
     const box = node.getBoundingClientRect();
-    const show = (knob, value) => { const db = Math.round(value * 30 - 15); return knob.slides ? `${db > 0 ? '+' : ''}${db}dB` : Math.round(value * 10); };
-    listTip(label, usable().map(([id, knob]) => ({ name: nameOf(kind, id), value: show(knob, id === hold.name ? hold.value : values[id] ?? 0.5), held: id === hold.name })));
-    placeTip(label, box, hold.cx - box.left, hold.cy - box.top - hold.r - 10);
+    const db = Math.round(hold.value * 30 - 15);
+    label.textContent = `${nameOf(kind, hold.name)} ${hold.knob.slides ? `${db > 0 ? '+' : ''}${db}dB` : Math.round(hold.value * 10)}`;
+    label.hidden = false;
+    const half = label.offsetWidth / 2 + 6;
+    label.style.left = `${clamp(hold.cx - box.left, half, box.width - half)}px`;
+    label.style.top = `${Math.max(34, hold.cy - box.top - hold.r - 10)}px`;
   }
   const zoom = (by) => { view.zoom = clamp(view.zoom * by, 0.6, 5); draw(); };
 

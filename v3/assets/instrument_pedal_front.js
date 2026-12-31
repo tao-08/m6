@@ -6,7 +6,6 @@
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
 import { createPedal, lightStudio } from './pedal_model.js';
-import { listTip, placeTip } from './instrument_turn.js';
 
 const DRAG = 180; // つまみを端から端まで回すのに、なぞる長さ（px）
 
@@ -42,11 +41,13 @@ export function createPedalFront({ stomp, turn }) {
     draw();
     frame = busy ? requestAnimationFrame(step) : 0;
   }
-  /** つまみを回している間の吹き出し */
+  /** つまみを回している間の吹き出し。ギターやアンプと同じ、名前と 0〜10 */
   function tell(value) {
     const box = node.getBoundingClientRect();
-    listTip(tip, Object.entries(pedal.knobs).map(([name, knob]) => ({ name: names[name], value: Math.round((name === held.name ? value : knob.value) * 10), held: name === held.name })));
-    placeTip(tip, box, held.x - box.left, held.y - box.top - 40);
+    tip.textContent = `${names[held.name]} ${Math.round(value * 10)}`;
+    tip.hidden = false;
+    tip.style.left = `${Math.min(box.width - tip.offsetWidth / 2 - 6, Math.max(tip.offsetWidth / 2 + 6, held.x - box.left))}px`;
+    tip.style.top = `${Math.max(34, held.y - box.top - 30)}px`;
   }
   const move = () => { if (!frame) { last = performance.now(); frame = requestAnimationFrame(step); } };
 

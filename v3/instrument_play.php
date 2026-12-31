@@ -14,13 +14,12 @@ require_once __DIR__ . '/lib/instrument_modules.php';
 $user = instrument_sound_open() ? require_login() : require_admin();
 
 const PLAY_PRESETS = ['gt' => [0, 1, 2, 6, 5, 12, 3, 9, 10], 'ba' => [0, 1, 2, 12]]; // 形の番号（face_instrument_meta.js の SHAPE_NAMES）
-const PLAY_ARMS = ['gt' => [0 => 2]]; // 標準ではアームのない形のうち、付けて出すもの。形の番号 => ブリッジ（gtArm）
 const PLAY_STRINGLESS = 7; // Off の桁のうち、弦が張れなくなるもの（ペグ・ブリッジ・弦。instrument_stage.js の OFF）
 
 $presets = [];
 foreach (PLAY_PRESETS as $kind => $shapes) {
     foreach ($shapes as $shape) {
-        $presets[] = ['kind' => $kind, 'preset' => $shape, 'arm' => PLAY_ARMS[$kind][$shape] ?? 0, 'name' => '', 'memo' => '', 'stickers' => []];
+        $presets[] = ['kind' => $kind, 'preset' => $shape, 'name' => '', 'memo' => '', 'stickers' => []];
     }
 }
 $mine = ($_GET['tab'] ?? '') === 'mine';

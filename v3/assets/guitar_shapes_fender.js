@@ -158,7 +158,7 @@ export const JAZZMASTER = { curves: {
         guard: JM_GUARD,
         guardFine: true,
         switches: null,
-        toggle: { at: [-80.5, -198.5], color: '#ecdcae', nut: 'hex' },
+        toggle: { at: [-80.5, -198.5], color: '#ecdcae', nut: 'hex', lean: [-0.35, 0.94] },
         switchesOnGuard: false,
         screws: { guard: JM_GUARD_SCREWS, ...JM_SCREWS },
       },
@@ -202,7 +202,7 @@ export const JAZZMASTER = { curves: {
     tailEnd: 214,
     tailBar: [-43.5, 214.5, 87, 9],
     switches: [[-93, -176.5, 10, 24, 0, '#4a4c53'], [-91, -119, 10, 24, 0, '#4a4c53'], [-108, -216.5, 16, 10, 0, '#4a4c53']],
-    toggle: { at: [142.5, -129], color: '#ecdcae', nut: 'hex' },
+    toggle: { at: [142.5, -129], color: '#ecdcae', nut: 'hex', lean: [-0.35, 0.94] },
     switchesOnGuard: true, // 切り替えは大のピックガードに付いている
     knobs: [[105.5, 17, 18.5], [122, 83.5, 18.5]],
     knobKind: { kind: 'witch', finish: 'ivory', disc: '#d6d6d4', ink: '#33312f', text: ['VOLUME', 'TONE'] },
