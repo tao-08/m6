@@ -209,7 +209,7 @@
     const g = ac.createGain();
     o.type = 'square';
     o.frequency.value = high ? 1760 : 1320;
-    g.gain.setValueAtTime(0.07, at);
+    g.gain.setValueAtTime(0.5, at);
     g.gain.exponentialRampToValueAtTime(0.001, at + 0.05);
     o.connect(g);
     g.connect(out);

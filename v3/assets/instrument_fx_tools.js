@@ -111,6 +111,7 @@ export const dissolve = ({ over: ctx, before }) => ({
 export function noises(audio) {
   if (!audio) return { hiss() {}, ping() {}, stop() {} };
   const out = audio.createGain();
+  out.gain.value = 2.5; // ほかの画面の効果音と大きさをそろえる
   out.connect(audio.destination);
   const buffer = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
   const data = buffer.getChannelData(0);
