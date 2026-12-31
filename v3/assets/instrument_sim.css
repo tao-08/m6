@@ -178,6 +178,10 @@
   cursor: pointer;
 }
 .isim-swatch[aria-pressed="true"] { border-color: var(--accent); }
+/* 塗装なし。色の丸に紛れないよう、名前を付けて1行使う */
+.isim .isim-group .isim-swatches .isim-swatch--bare { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; width: auto; white-space: nowrap; border-radius: var(--r-full); padding-right: 12px; border-color: var(--border); color: var(--text); font-size: var(--fs-sm); font-weight: 700; }
+.isim .isim-group .isim-swatches .isim-swatch--bare[aria-pressed="true"] { border-color: var(--accent); }
+.isim-swatch--bare .isim-swatch__dot { flex: none; width: auto; height: 100%; aspect-ratio: 1; }
 .isim-swatch__dot { display: block; width: 100%; height: 100%; border-radius: 50%; border: 1px solid var(--border); }
 
 .isim-toggles { display: flex; flex-wrap: wrap; gap: 14px; }
