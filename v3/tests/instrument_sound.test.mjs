@@ -108,7 +108,7 @@ near(f0(rewind('single', { wire: 0.056 })) / f0(PICKUPS.single), paper(8350, tru
 assert.ok(rewind('single', { turns: 1.9 }).turns === mostTurns('single'), '巻き枠に入らない量を巻けた');
 const wound = (turns, wire = 0, pot = 0, curve = 0) => build('gt', 0, { gtTone: [['Turns', turns], ['Wire', wire], ['Pot', pot], ['Curve', curve]].reduce((v, [name, i]) => withTone(v, name, i), 0) });
 assert.ok(loud(note(wound(5))) > 1.05 * loud(note(wound(1))) && treble(note(wound(5))) < treble(note(wound(1))), '多く巻いても、大きく丸くならない');
-const limit = FaceParts.FIELDS.gtTone[1], most9 = [['Type', 3], ['Gauge', 2], ['Body', 7], ['Turns', TURNS_NAMES.length - 1], ['Wire', WIRE_NAMES.length - 1], ['Pot', POT_NAMES.length - 1], ['Curve', 1]].reduce((v, [name, i]) => withTone(v, name, i), 0);
+const limit = FaceParts.FIELDS.gtTone[1], most9 = [['Type', 3], ['Gauge', 2], ['Body', 7], ['Turns', TURNS_NAMES.length - 1], ['Wire', WIRE_NAMES.length - 1], ['Pot', POT_NAMES.length - 1], ['Curve', 1], ['Dense', 2], ['NeckDense', 2]].reduce((v, [name, i]) => withTone(v, name, i), 0);
 assert.ok(most9 <= limit && FaceParts.FIELDS.baTone[1] === limit, `Tone の上限 ${limit} を超える: ${most9}`);
 assert.deepEqual([windingOf(make('gt', 0), 'gt').wire, windingOf(make('gt', 0), 'gt').pot, windingOf(make('gt', 10), 'gt')], [1, 1, null], '標準の線と抵抗');
 /* 可変抵抗器: A は半分で 15%。同じ位置なら、B より暗い */
@@ -236,3 +236,15 @@ let [most, total] = [0, 0]; // 倍音ごとの違いの最大と、音全体の�
 for (let b = 1; b < BODY_WOOD_NAMES.length; b++) { const w = held({ gtTone: tone(0, 0, b) }); total = Math.max(total, Math.abs(db(loud(w), loud(base)))); for (let n = 1; n <= 6; n++) most = Math.max(most, Math.abs(db(level(w, A * n), level(base, A * n)))); }
 assert.ok(most > 0.1 && total < 1, `木による違いが、わずかでない: 倍音 ${most} 全体 ${total}`);
 console.log(`  ok   音: 弦で伸びが変わる。木の違いは全体で最大 ${total.toFixed(1)} dB、1つの倍音で最大 ${most.toFixed(1)} dB`);
+
+/* 同じ種類の木の重さ: 箱物のほうがソリッドより効く */
+const dense = (shape, name, i) => prepare(soundOf(make('gt', shape, { gtTone: withTone(0, name, i) }), 'gt'));
+/** 軽い木と重い木の、伸び（基音の1秒あたりの減り）の違いの中央値（%） */
+const spread = (shape, name) => {
+  const [light, heavy] = [1, 2].map((i) => dense(shape, name, i)), list = [];
+  for (let s = 0; s < 6; s++) for (let f = 0; f <= 15; f++) list.push(Math.abs(Math.log(partialsOf(light, s, f).list[0].decay / partialsOf(heavy, s, f).list[0].decay)) * 100);
+  return list.sort((a, b) => a - b)[list.length >> 1];
+};
+const [solidBody, solidNeck, hollowBody] = [spread(0, 'Dense'), spread(0, 'NeckDense'), spread(12, 'Dense')];
+assert.ok(hollowBody > solidBody && solidBody > 0 && solidNeck > 0, `重さの効き方: ソリッド ${solidBody}・${solidNeck}、箱物 ${hollowBody}`);
+console.log(`  ok   音: 軽い木と重い木で伸びが変わる（中央値。ソリッドの胴 ${solidBody.toFixed(1)}%・ネック ${solidNeck.toFixed(1)}%、グレッチの胴 ${hollowBody.toFixed(1)}%）`);

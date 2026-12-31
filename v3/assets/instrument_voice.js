@@ -36,6 +36,11 @@ export const WOODS = {
   pauferro: { e: 10.9, rho: 865, loss: 0.007 },
   ebony: { e: 16.9, rho: 955, loss: 0.007 },
 };
+/**
+ * 同じ種類の木の、1本ごとの重さの違い。dense = 平均の何倍か
+ * 密度のばらつきは標準偏差で 10%、硬さは密度の 0.7 乗に比例（どちらも Wood Handbook 第5章の表 5–6 と 5–11a。広葉樹、含水率12%）。損失は変えない（密度との関係の資料がない）
+ */
+const grown = (wood, dense = 1) => ({ ...wood, rho: wood.rho * dense, e: wood.e * dense ** 0.7 });
 const HOLD = (f) => 0.03 + 2.5 / f; // 体と手で支えることで増える損失（推定。揺れの山の高さが、計測の 0.02〜0.1 s/kg に収まる大きさ）
 const REST = 0.0002; // 梁で表せない、ねじれや細かい揺れの分（s/kg。計測の山と山の間の大きさからの推定）
 const TOP = 3000; // これより高い固有振動は使わない（Hz）
@@ -149,11 +154,12 @@ const conductance = (f, f0, loss, shape2) => { const w = 2 * Math.PI * f, w0 = 2
 /**
  * 楽器の木の揺れ。長さは m
  * b = { bass, scale, body, neck, board（WOODS の名前）, hollow（null・'semi'・'hollow'・'box'）, headless, thick: [胴], neckThick, neckWide: [ナット, 付け根] }
+ *   dense = { body, neck } 同じ種類の木の平均の何倍の重さか
  *   box = 箱物の揺れの表（instrument_sound.js が形ごとに渡す。無ければ null）
  * 返すもの: modes（固有振動の高さ）、neck(f, x)（弦の駒から x m の所の揺れやすさ s/kg）、bridge(f)、plates（アコースティックの胴の響き）、box（箱物の揺れ）
  */
 export function buildBody(b) {
-  const [body, neck, board] = [b.body, b.neck, b.board].map((name) => WOODS[name]);
+  const body = grown(WOODS[b.body], b.dense?.body), neck = grown(WOODS[b.neck], b.dense?.neck), board = WOODS[b.board];
   const tail = b.bass ? 0.11 : b.hollow === 'box' ? 0.17 : 0.13; // 駒から胴の端
   const join = b.scale * 2 ** -((b.hollow === 'box' ? 14 : 16.5) / 12); // 駒から胴の付け根
   const head = b.headless ? 0.03 : b.bass ? 0.22 : 0.18;
