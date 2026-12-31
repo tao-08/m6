@@ -321,6 +321,8 @@ const thumbJobs = [];
 let thumbTimer = 0;
 let thumbHold = 0; // この時刻までは描かない。続けて選んでいる間に、見本が次のクリックを待たせないように
 const THUMB_WAIT = 250;
+/** 3D を回したり寄ったりしている間は描かない。見本は1枚で 0.5 秒かかることがあり、動きがその間止まる */
+const holdThumbs = () => { thumbHold = Math.max(thumbHold, performance.now() + 1000); };
 
 /*
  * シェイプの見本は端末に残す。どれか1つでもファイルが変わると 読み込む URL が変わるので、名前ごと新しくして古い絵は捨てる
@@ -1847,6 +1849,7 @@ stageEl.addEventListener('pointerdown', (e) => {
 stageEl.addEventListener('pointermove', (e) => {
   const prev = pointers.get(e.pointerId);
   if (!prev) return;
+  holdThumbs();
   const dx = e.clientX - prev.x;
   const dy = e.clientY - prev.y;
   pointers.set(e.pointerId, { ...prev, x: e.clientX, y: e.clientY });
@@ -1883,6 +1886,7 @@ stageEl.addEventListener('contextmenu', (e) => e.preventDefault()); // 右ドラ
 stageEl.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }); // ホイールボタンの自動スクロールを止める
 stageEl.addEventListener('wheel', (e) => {
   e.preventDefault();
+  holdThumbs();
   zoomTo(orbit.dist * (e.deltaY > 0 ? 1.12 : 0.89));
   render();
 }, { passive: false });
