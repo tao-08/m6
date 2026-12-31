@@ -121,6 +121,12 @@ assert.throws(() => createAmpPanel('none'));
     assert.equal(data.length, width * height * 4, `${kind}: 布の絵の大きさ`);
     assert.ok(width <= 512 && height <= 768, `${kind}: 布の絵が大きすぎる`);
     assert.ok(m.normalMap.repeat.equals(m.map.repeat), `${kind}: 色と凹凸の繰り返しがずれている`);
+    if (kind === 'hartke') continue;
+    // 立体の計算は three.js の中身を書き替えて足している。版が変わって効かなくなったら気づけるように
+    const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+    m.onBeforeCompile(shader);
+    for (const word of ['textureGrad( map', 'textureGrad( normalMap', 'textureGrad( roughnessMap', 'textureGrad( metalnessMap', 'outgoingLight *= clothShade']) assert.ok(shader.fragmentShader.includes(word), `${kind}: 布の立体の計算が入っていない（${word}）`);
+    assert.ok(shader.vertexShader.includes('vFrame = frame'), `${kind}: 縁までの距離が渡っていない`);
   }
   console.log('  ok   アンプ: 前の布と網は全機種にあり、色と凹凸の繰り返しがそろう');
 }

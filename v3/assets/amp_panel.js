@@ -900,6 +900,12 @@ function builder(kind) {
   /** fabric = 模様の大きさを保つため、絵の位置を実際の長さ（mm）から決める */
   const add = (name, geometry, matrix, fabric = name === 'tolex' || name === 'trim') => {
     const g = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+    if (name === 'cloth') { // 縁までの距離（左・右・下・上）。縁の影に使う
+      g.computeBoundingBox();
+      const { position } = g.attributes, { min: low, max: high } = g.boundingBox, frame = new Float32Array(position.count * 4);
+      for (let i = 0; i < position.count; i++) { const [x, y] = [position.getX(i), position.getY(i)]; frame.set([x - low.x, high.x - x, y - low.y, high.y - y], i * 4); }
+      g.setAttribute('frame', new THREE.BufferAttribute(frame, 4));
+    }
     if (matrix) g.applyMatrix4(matrix);
     if (fabric) {
       const { position, normal, uv } = g.attributes, way = V();
@@ -983,7 +989,7 @@ function builder(kind) {
 }
 function merge(list) {
   const total = list.reduce((s, g) => s + g.attributes.position.count, 0), out = new THREE.BufferGeometry();
-  for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]]) {
+  for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ...(list[0].attributes.frame ? [['frame', 4]] : [])]) {
     const all = new Float32Array(total * size);
     let from = 0;
     for (const g of list) { all.set(g.attributes[name].array, from); from += g.attributes[name].array.length; }
@@ -994,10 +1000,15 @@ function merge(list) {
 
 /** 材質を名前で返す。初めて使うときに作る */
 /** 中心からの割合ごとの濃さで、ふちのぼけた明るい円 */
-function glow(steps, strength = 1) {
+function glow(steps, strength = 1, round = false) {
   const n = 256, c = canvas(n, n), g = c.getContext('2d'), fade = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
   for (const [t, v] of steps) fade.addColorStop(t, `rgba(255,255,255,${v * strength})`);
   g.fillStyle = fade; g.fillRect(0, 0, n, n);
+  if (round) { // ふくらんだ面。明かりの来る上が明るく、下は暗い
+    const lit = g.createRadialGradient(n * 0.46, n * 0.3, n * 0.04, n * 0.5, n * 0.46, n * 0.52);
+    for (const [t, v] of [[0, 1], [0.35, 0.72], [0.75, 0.3], [1, 0.1]]) lit.addColorStop(t, `rgba(0,0,0,${v})`);
+    g.globalCompositeOperation = 'destination-in'; g.fillStyle = lit; g.fillRect(0, 0, n, n);
+  }
   return new THREE.MeshStandardMaterial({ map: texture(c), color: '#a9a69a', roughness: 0.8, transparent: true, depthWrite: false });
 }
 function materials(kind) {
@@ -1031,8 +1042,8 @@ function materials(kind) {
     cloth: () => clothMaterial(kind),
     mesh: meshMaterial,
     // 布から透けて見えるスピーカー。縁の輪と、中央のふたの明るさ
-    cone: () => glow([[0, 0.1], [0.24, 0.16], [0.7, 0.07], [0.86, 0.05], [0.9, 0.2], [0.95, 0.06], [1, 0]], kind === 'svt' ? 0.4 : 1),
-    dome: () => glow([[0, 0.42], [0.45, 0.28], [0.88, 0.2], [0.95, 0.08], [1, 0]]),
+    cone: () => glow([[0, 0.1], [0.24, 0.16], [0.7, 0.07], [0.86, 0.05], [0.9, 0.2], [0.95, 0.06], [1, 0]], 0.4),
+    dome: () => glow([[0, 0.6], [0.6, 0.58], [0.9, 0.5], [0.96, 0.2], [1, 0]], 1, true),
     ...(kind === 'hartke' && { cone: () => new THREE.MeshStandardMaterial({ color: '#d3d6da', roughness: 0.32, metalness: 0.75 }) }), // アルミの振動板。ほかのアンプは、網から透けて見えるだけ
     dial: () => new THREE.MeshStandardMaterial({ map: texture(dialArt()), roughness: 0.3 }),
     cap: () => new THREE.MeshStandardMaterial({ map: texture(spunArt(0)), roughness: 0.3, metalness: 0.8 }),
