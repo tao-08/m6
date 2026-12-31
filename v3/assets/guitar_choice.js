@@ -89,6 +89,8 @@ export const KNOB_SPOTS = 5; // 替えられる数
 const KNOB_OLD = 15 ** KNOB_SPOTS;
 const knobDigits = (value) => { const [v, base] = value < KNOB_OLD ? [value, 15] : [value - KNOB_OLD, 32]; return Array.from({ length: KNOB_SPOTS }, (_, n) => { const kind = Math.floor(v / base ** n) % base; return KNOBS[kind] ? kind : 0; }); };
 export const knobAt = (p, pre, n) => (n < KNOB_SPOTS && knobDigits(p[`${pre}Knobs`] || 0)[n]) || p[`${pre}Knob`] || 0;
+/** n か所目だけを kind に替えた Knobs。全部まとめて選んだノブは、場所ごとに持ち直す */
+export const knobsWith = (p, pre, count, n, kind) => Array.from({ length: count }, (_, i) => i).reduce((v, i) => withKnobAt(v, i, i === n ? kind : knobAt(p, pre, i)), 0);
 /** n か所目だけを kind に替えた番号 */
 export const withKnobAt = (value, n, kind) => { const list = knobDigits(value).map((v, i) => (i === n ? kind : v)), wide = list.some((v) => v > 14); return list.reduce((sum, v, i) => sum + v * (wide ? 32 : 15) ** i, wide ? KNOB_OLD : 0); };
 export const paintsKnob = (p, pre, c) => { const pick = KNOBS[p[`${pre}Knob`] || 0]; return pick ? !pick.none && !pick.clear && !pick.cut : !c?.knobClear; };
