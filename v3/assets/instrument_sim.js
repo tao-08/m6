@@ -1473,7 +1473,7 @@ function bodyGroups(pre) {
   color.append(el('div', { class: 'isim-toggles', role: 'group' }, partToggle(`${pre}Metallic`, 'メタリック')));
   return {
     color: [color, ...(pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : [])], // PRS は裏の色も
-    grain: [grainGroup(pre, '木目', GRAIN_ORDER.filter((i) => i !== 2 && i !== 3)), ...(parts[`${pre}Grain`] ? [depthGroup(pre)] : []), ...patternGroups(pre)],
+    grain: [woodGrain(pre), ...(parts[`${pre}Grain`] ? [depthGroup(pre)] : []), ...patternGroups(pre)],
     finish: [finishGroup('ボディの塗装', `${pre}BodyFinish`, BODY_FINISH_NAMES, ['body', 0.3, 0, 0.5], bodyFinishStandard({ ...parts, [`${pre}BodyFinish`]: 0 }, pre))],
     age: [optionGroup('加工', `${pre}Age`, AGE_NAMES, ['body', 0.48], AGE_ORDER)],
     bind: [
@@ -1489,6 +1489,13 @@ function bodyWoodGroup(pre) {
   return stepGroups.woods('ボディの木材', WOODS, WOOD_ORDER, current, (i) => setParts({
     [`${pre}Color`]: WOODS[i].color, [`${pre}Grain`]: WOODS[i].grain, [`${pre}GrainDepth`]: 1, [`${pre}GrainBody`]: 1, [`${pre}Metallic`]: 0,
   }));
+}
+
+/** 編集画面の「木目」。布袋柄を選んでいる間の、ボディ・ヘッドの切り替えは「柄」の欄に出す */
+function woodGrain(pre) {
+  const group = grainGroup(pre, '木目', GRAIN_ORDER.filter(inGrain));
+  if (parts[`${pre}Grain`] === HOTEI) group.querySelector('.isim-toggles')?.remove();
+  return group;
 }
 
 /** バインディングの種類。値は色とまとめた番号 */
@@ -1794,11 +1801,18 @@ function toggleGroup(pre, wanted) {
   return toggles.length ? [el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: '仕上げ・装備' }), el('div', { class: 'isim-toggles' }, ...toggles))] : [];
 }
 
-/** 「柄」の欄。ラインを付けられる形だけに出す */
-function patternGroups(pre) {
-  const [group] = toggleGroup(pre, ['Line']);
-  if (group) group.querySelector('.isim-group__title').textContent = '柄';
-  return group ? [group] : [];
+const HOTEI = 12; // 布袋柄。木の目ではないので、「木目」でなく「柄」の欄に出す（値は木目と同じ項目）
+const inGrain = (i) => i !== 2 && i !== 3 && i !== HOTEI; // ナチュラルと板目は木材のカードで選ぶ
+/** 「柄」の欄。布袋柄とライン。none = 布袋柄を「なし」にしたときの木目 */
+function patternGroups(pre, none = 0) {
+  const key = `${pre}Grain`;
+  const worn = parts[key] === HOTEI;
+  const group = thumbGroup('柄', key, GRAIN_NAMES, (i) => grainThumb(key, i), [0, HOTEI], worn ? HOTEI : 0, (i) => setParts({ [key]: i || none }));
+  group.classList.add('isim-grains');
+  if (worn) addPlaces(pre, group, key);
+  const [line] = toggleGroup(pre, ['Line']);
+  if (line) group.append(line.querySelector('.isim-toggles'));
+  return [group];
 }
 
 const guardsNow = (pre) => guardChoices(FaceParts, pre, parts[`${pre}Shape`]);
@@ -1905,7 +1919,7 @@ const stepGroups = {
       el('button', { type: 'button', class: 'btn', on: { click: () => root.querySelector('[data-act="png"]').click() } }, el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: 'download' }), '画像を保存'),
       el('button', { type: 'button', class: 'btn', on: { click: again } }, el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: 'restart_alt' }), '最初から'))),
   toggles: (names) => toggleGroup(instrument, names),
-  patterns: () => patternGroups(instrument),
+  patterns: (none) => patternGroups(instrument, none),
 };
 
 /** 編集中の楽器をまとめて取り出す・入れ替える */
