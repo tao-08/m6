@@ -40,6 +40,9 @@ check('ステッカー: 小さい画像は広げない', imagesx(instrument_stic
 
 $one = ['image' => 's3', 'x' => 0.123456, 'y' => -0.1, 'size' => 0.09, 'turn' => -30, 'back' => true, 'extra' => 1];
 check('ステッカー: 保存する項目だけを丸めて残す', instrument_stickers_clean([$one]), [['image' => 's3', 'x' => 0.1235, 'y' => -0.1, 'size' => 0.09, 'turn' => -30.0, 'back' => true]]);
+$rim = ['side' => true, 'z' => -0.0201, 'angle' => -179.5] + $one;
+check('ステッカー: 側面は高さと向きも残す', instrument_stickers_clean([$rim])[0]['angle'] ?? null, -179.5);
+check('ステッカー: 側面で向きが無ければ断る', instrument_stickers_clean([['side' => true] + $one]), null);
 check('ステッカー: 形がおかしければ断る', [instrument_stickers_clean('x'), instrument_stickers_clean(['a' => $one]), instrument_stickers_clean([['image' => '../a'] + $one]), instrument_stickers_clean([['x' => '1'] + $one])], [null, null, null, null]);
 check('ステッカー: 多すぎる分は古いものから捨てる', count(instrument_stickers_clean(array_fill(0, INSTRUMENT_PLACED_MAX + 5, $one))), INSTRUMENT_PLACED_MAX);
 check('ステッカー: 保存の無い登録は null、貼っていなければ空', [instrument_stickers_decode(null), instrument_stickers_decode('[]')], [null, []]);

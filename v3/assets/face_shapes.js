@@ -34,6 +34,7 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
   const owner = []; // 頂点ごとの部品の番号
   const names = ['body'];
   let current = 0;
+  let under = false; // ステッカーを上に貼る面を足している
   /** この後に足す面の部品。返り値 = 前の部品の名前 */
   const part = (name) => {
     const before = names[current];
@@ -83,8 +84,9 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
     }
     let into = index;
     if (finishOf) {
-      const name = finishOf(real(hex, 0), o.finish);
-      for (let k = 1; k < count; k++) if (finishOf(real(hex, k), o.finish) !== name) broken = true;
+      let name = finishOf(real(hex, 0), o.finish);
+      if (under && (name === 'metal' || name === 'plastic')) name = `deco:${name}`;
+      for (let k = 1; k < count; k++) if (finishOf(real(hex, k), o.finish) !== finishOf(real(hex, 0), o.finish)) broken = true;
       if (!faces.has(name)) faces.set(name, []);
       into = faces.get(name);
     }
@@ -205,7 +207,7 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
     }
   }
   return {
-    slots: (n) => { made.colors = n; }, moves, moving, add, part, partNow: () => names[current], weld, crown, build, size, shift, refine, spotsOf };
+    slots: (n) => { made.colors = n; }, sticky: (on) => { under = on; }, moves, moving, add, part, partNow: () => names[current], weld, crown, build, size, shift, refine, spotsOf };
 }
 
 /* ----- 形の道具 ----- */

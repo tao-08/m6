@@ -613,9 +613,10 @@ function warm(scene, camera) {
 let redraw = 0;
 /** 本体と同じ canvas に size 四方で描いた画像。照明は本体と同じで、ステッカーは写さない */
 function shoot(scene, camera, size, gloss = true) {
-  const { front, back } = stickers.uniforms;
-  const placed = [front.value, back.value];
+  const { front, back, sideCount } = stickers.uniforms;
+  const placed = [front.value, back.value, sideCount.value];
   front.value = back.value = noSticker;
+  sideCount.value = 0;
   lit(scene, gloss);
   const prev = new THREE.Vector2();
   renderer.getSize(prev);
@@ -626,7 +627,7 @@ function shoot(scene, camera, size, gloss = true) {
   const url = renderer.domElement.toDataURL('image/png');
   renderer.setPixelRatio(prevPR);
   renderer.setSize(prev.x, prev.y, false);
-  [front.value, back.value] = placed;
+  [front.value, back.value, sideCount.value] = placed;
   realLook.set(mainScene, looks); // 材質は本体と共通なので戻す
   redraw ||= requestAnimationFrame(() => { redraw = 0; render(); }); // canvas を借りたので、次に画面へ出る前に本体を描き直す
   return url;
@@ -1054,7 +1055,14 @@ function touch() {
   const [hit] = raycaster.intersectObject(currentObj, true);
   if (!hit) return null;
   const { x, y, z } = hit.object.worldToLocal(hit.point.clone());
-  return { x, y, back: z < 0 };
+  // 胴の横を指したら、側面の点。向き angle は面の外向き
+  if (hit.object === currentObj.children[0] && hit.face) {
+    const out = hit.face.normal.clone();
+    if (out.dot(hit.object.worldToLocal(raycaster.ray.origin.clone()).sub(new THREE.Vector3(x, y, z))) < 0) out.negate();
+    if (Math.abs(out.z) <= 0.35) return { x, y, z, back: false, side: true, angle: Math.atan2(out.y, out.x) * 180 / Math.PI };
+    return { x, y, back: out.z < 0, side: false }; // 丸めた縁は、面の向きで表と裏を決める（絵の映し方と同じ）
+  }
+  return { x, y, back: z < 0, side: false };
 }
 function touchAt(e) {
   const box = renderer.domElement.getBoundingClientRect();
@@ -1066,13 +1074,26 @@ function stick(image) {
   const back = Math.cos(orbit.yaw) < 0;
   const mesh = currentObj.children[0];
   mesh.updateWorldMatrix(true, false);
+  // 横から見ているときは、側面に貼る
+  if (Math.abs(Math.cos(orbit.yaw)) < 0.35) {
+    const from = Math.sign(Math.sin(orbit.yaw)) * Math.sign(mesh.getWorldScale(new THREE.Vector3()).x);
+    for (const y of [-0.13, -0.09, -0.17, -0.05, 0]) {
+      raycaster.set(mesh.localToWorld(new THREE.Vector3(from, y, -0.012)), mesh.localToWorld(new THREE.Vector3(0, y, -0.012)).sub(mesh.localToWorld(new THREE.Vector3(from, y, -0.012))).normalize());
+      const at = touch();
+      if (!at?.side) continue;
+      stickers.add(image, at);
+      renderPanel();
+      return;
+    }
+  }
   const spots = [[-0.08, -0.13], [-0.1, -0.09], [0, -0.17], [0, -0.1], [0, 0]];
   const [x, y] = spots.find(([sx, sy]) => {
     const from = mesh.localToWorld(new THREE.Vector3(sx, sy, back ? -1 : 1));
     raycaster.set(from, mesh.localToWorld(new THREE.Vector3(sx, sy, 0)).sub(from).normalize());
-    return touch()?.back === back;
+    const at = touch();
+    return at && !at.side && at.back === back;
   }) || spots.at(-1);
-  stickers.add(image, { x, y, back });
+  stickers.add(image, { x, y, back, side: false });
   renderPanel();
 }
 
@@ -2119,7 +2140,10 @@ stageEl.addEventListener('pointermove', (e) => {
     pan(dx / 2, dy / 2); // 動いたのは片方の指なので、2本の中点の移動はその半分
   } else if (dragged) {
     const at = touchAt(e);
-    if (at) stickers.change({ x: at.x + dragged.dx, y: at.y + dragged.dy, back: at.back }, false);
+    // 表・裏の中で動かす間は、つかんだ所のずれを保つ。側面は指の所に置く
+    const flat = at && !at.side && !dragged.sticker.side;
+    if (at) stickers.change(flat ? { x: at.x + dragged.dx, y: at.y + dragged.dy, back: at.back } : at, false);
+    if (at && !flat) dragged.dx = dragged.dy = 0;
     return;
   } else if (prev.pan) {
     pan(dx, dy);

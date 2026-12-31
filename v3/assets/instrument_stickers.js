@@ -6,13 +6,14 @@
  *  貼った位置は、この端末の localStorage に保存する。お気に入りの楽器の分はサーバーにも保存し、ギャラリーに出す。部員が追加した画像はサーバーにあり、全員が使える（api_instrument_sticker.php）。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
-import { STICKER_AREA } from './instrument_surface.js';
+import { STICKER_AREA, STICKER_SIDES, STICKER_CELLS, sideReach } from './instrument_surface.js';
 
 const KEY = 'isim-stickers';
 const PIXELS = 1536;     // 絵の一辺
 const DRAFT = 768;       // 動かしている間の絵の一辺（小さい方が指に遅れない。指を離すと PIXELS で描き直す）
 const SEND_SIDE = 768;   // 送る画像の長い辺（保存するときにサーバーがさらに縮める）
-export const SIZE = { min: 0.02, max: 0.24, start: 0.09 }; // 長い辺の長さ（m）
+export const SIZE = { min: 0.02, max: 0.24, start: 0.09, side: 0.04 }; // 長い辺の長さ（m）。side = 側面に貼るとき
+const CELL = 256; // 側面の1枚の絵の一辺
 /** 初めから選べるもの { 番号: [名前, 画像] }。番号は保存するので変えない */
 export const BUILTIN = {
   logo: ['Abbey Road', 'assets/logo-abbey.png'],
@@ -34,7 +35,22 @@ const loadImage = (src) => new Promise((resolve, reject) => {
 
 const sourceOf = (id) => (Object.hasOwn(BUILTIN, id) ? BUILTIN[id][1] : `instrument_sticker.php?id=${id.slice(1)}`);
 
-/** 胴に重ねる表と裏の絵 */
+/** 側面の向き angle（度）の、外向きの [x, y] */
+const outward = (angle) => [Math.cos(angle * Math.PI / 180), Math.sin(angle * Math.PI / 180)];
+/** 保存する形。side（側面）のものだけ、高さ z と向き angle を持つ */
+const shaped = ({ image, x, y, size, turn, back, side, z, angle }) => ({ image, x, y, size, turn, back: Boolean(back), ...(side ? { side: true, z, angle } : {}) });
+
+/** 画像の上の枠。line = 画面1px分の太さ */
+function frame(c, w, h, line) {
+  for (const [color, dash] of [['#ffffff', []], ['#e00000', [10, 8]]]) {
+    c.strokeStyle = color;
+    c.lineWidth = 3 * line;
+    c.setLineDash(dash.map((v) => v * line));
+    c.strokeRect(-w / 2 - 5 * line, -h / 2 - 5 * line, w + 10 * line, h + 10 * line);
+  }
+}
+
+/** 胴に重ねる表と裏と側面の絵 */
 function createSheets() {
   const sheet = (pixels) => {
     const canvas = document.createElement('canvas');
@@ -45,15 +61,58 @@ function createSheets() {
   };
   const sides = [false, true].map((back) => ({ back, full: sheet(PIXELS), draft: null }));
   const uniforms = { front: { value: sides[0].full.texture }, back: { value: sides[1].full.texture } };
+  // 側面は、1枚ずつ絵のますに描き、貼る所と向きを値で渡す
+  const rim = document.createElement('canvas');
+  [rim.width, rim.height] = STICKER_CELLS.map((n) => n * CELL);
+  const rimTexture = new THREE.CanvasTexture(rim);
+  Object.assign(rimTexture, { colorSpace: THREE.SRGBColorSpace, premultiplyAlpha: true, anisotropy: 8, generateMipmaps: false, minFilter: THREE.LinearFilter });
+  Object.assign(uniforms, {
+    side: { value: rimTexture }, sideCount: { value: 0 },
+    sideAt: { value: Array.from({ length: STICKER_SIDES }, () => new THREE.Vector4()) },
+    sideOut: { value: Array.from({ length: STICKER_SIDES }, () => new THREE.Vector2()) },
+  });
+  let rimDrawn = '[]';
+  const paintRim = (on, imageOf, selected, flip) => {
+    on.forEach((s, i) => {
+      uniforms.sideAt.value[i].set(s.x, s.y, s.z, sideReach(s.size));
+      uniforms.sideOut.value[i].set(...outward(s.angle));
+    });
+    uniforms.sideCount.value = on.length;
+    const next = JSON.stringify([flip, on.map((s) => [s.image, s.size, s.turn, s === selected, Boolean(imageOf(s.image))])]);
+    if (next === rimDrawn) return; // 動かしただけなら、絵は描き直さない
+    rimDrawn = next;
+    const c = rim.getContext('2d');
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, rim.width, rim.height);
+    on.forEach((s, i) => {
+      const img = imageOf(s.image);
+      if (!img) return;
+      const [left, top] = [(i % STICKER_CELLS[0]) * CELL, Math.floor(i / STICKER_CELLS[0]) * CELL];
+      const scale = CELL / 2 / sideReach(s.size);
+      const [w, h] = sizeOf(img, s.size).map((v) => v * scale);
+      c.save();
+      c.beginPath();
+      c.rect(left, top, CELL, CELL);
+      c.clip();
+      c.translate(left + CELL / 2, top + CELL / 2);
+      c.rotate((flip ? -s.turn : s.turn) * Math.PI / 180);
+      if (flip) c.scale(-1, 1);
+      c.drawImage(img, -w / 2, -h / 2, w, h);
+      if (s === selected) frame(c, w, h, 0.6);
+      c.restore();
+    });
+    rimTexture.needsUpdate = true;
+  };
   return {
     uniforms,
     /** list を順に描く。imageOf は読み込み済みの画像を返す（まだなら null）。selected には枠を付ける。
      *  flip（左利き）は楽器ごと鏡像にするので、画像が鏡文字にならないように先に裏返して描く。
      *  draft は動かしている間。中身が変わらない面は描き直さない（テクスチャを送り直すのが重い） */
     paint(list, imageOf, selected = null, flip = false, draft = false) {
+      paintRim(list.filter((s) => s.side).slice(-STICKER_SIDES), imageOf, selected, flip);
       for (const side of sides) {
         const { back } = side;
-        const on = list.filter((s) => s.back === back);
+        const on = list.filter((s) => !s.side && s.back === back);
         const to = draft ? (side.draft ??= sheet(DRAFT)) : side.full;
         uniforms[back ? 'back' : 'front'].value = to.texture;
         const next = JSON.stringify([flip, on.map((s) => [s.image, s.x, s.y, s.size, s.turn, s === selected, Boolean(imageOf(s.image))])]);
@@ -72,14 +131,7 @@ function createSheets() {
           c.rotate((flip ? -s.turn : s.turn) * Math.PI / 180);
           if (flip) c.scale(-1, 1);
           c.drawImage(img, -w / 2, -h / 2, w, h);
-          if (s === selected) {
-            for (const [color, dash] of [['#ffffff', []], ['#e00000', [10, 8]]]) {
-              c.strokeStyle = color;
-              c.lineWidth = 3 * line;
-              c.setLineDash(dash.map((v) => v * line));
-              c.strokeRect(-w / 2 - 5 * line, -h / 2 - 5 * line, w + 10 * line, h + 10 * line);
-            }
-          }
+          if (s === selected) frame(c, w, h, line);
         }
         to.texture.needsUpdate = true;
       }
@@ -129,7 +181,7 @@ export function createStickers(onDraw, shared, onEdit = () => {}) {
   const keyOf = (id) => `s${id}`; // 貼ったものに保存する画像の番号
   const isShared = (image) => shared.some((s) => keyOf(s.id) === image);
   const clean = (list) => (Array.isArray(list) ? list : []).filter((s) => s && (Object.hasOwn(BUILTIN, s.image) || isShared(s.image))
-    && [s.x, s.y, s.size, s.turn].every(Number.isFinite)).map(({ image, x, y, size, turn, back }) => ({ image, x, y, size, turn, back: Boolean(back) }));
+    && [s.x, s.y, s.size, s.turn, ...(s.side ? [s.z, s.angle] : [])].every(Number.isFinite)).map(shaped);
   try {
     const saved = JSON.parse(localStorage.getItem(KEY)) || {};
     for (const k of ['gt', 'ba']) state[k] = clean(saved[k]);
@@ -167,10 +219,7 @@ export function createStickers(onDraw, shared, onEdit = () => {}) {
     /** 材質に渡す uniform */
     uniforms: sheets.uniforms,
     /** 貼ってあるもの（保存する形） */
-    list: (of) => state[of].map(({ image, x, y, size, turn, back }) => {
-      const round = (v) => Math.round(v * 10000) / 10000;
-      return { image, x: round(x), y: round(y), size: round(size), turn: round(turn), back };
-    }),
+    list: (of) => state[of].map((s) => shaped(Object.fromEntries(Object.entries(s).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v * 10000) / 10000 : v])))),
     /** 保存しておいた貼り方に入れ替える */
     load(of, list) {
       state[of] = clean(list);
@@ -185,8 +234,8 @@ export function createStickers(onDraw, shared, onEdit = () => {}) {
     /** 枠を付けずに描く（画像の保存用） */
     plain(shoot) { draw(false); shoot(); draw(); onDraw(); },
     select(s) { if (selected !== s) { selected = s; refresh(); } },
-    add(image, { x, y, back }) {
-      selected = { image, x, y, back, size: SIZE.start, turn: 0 };
+    add(image, at) {
+      selected = shaped({ ...at, image, size: at.side ? SIZE.side : SIZE.start, turn: 0 });
       state[kind].push(selected);
       save();
       refresh();
@@ -205,11 +254,16 @@ export function createStickers(onDraw, shared, onEdit = () => {}) {
       onEdit(kind);
     },
     /** その点にある一番上のステッカー */
-    hit({ x, y, back }) {
+    hit({ x, y, z, back, side, angle }) {
       return state[kind].findLast((s) => {
-        if (s.back !== back) return false;
+        if (Boolean(s.side) !== Boolean(side) || (!side && s.back !== back)) return false;
         const [w, h] = extent(s);
-        const [dx, dy] = [(x - s.x) * (back ? -1 : 1), s.y - y];
+        let [dx, dy] = [(x - s.x) * (back ? -1 : 1), s.y - y];
+        if (side) {
+          const [nx, ny] = outward(s.angle);
+          if (Math.cos((angle - s.angle) * Math.PI / 180) < 0.5 || Math.abs((x - s.x) * nx + (y - s.y) * ny) > 0.025) return false;
+          [dx, dy] = [(x - s.x) * -ny + (y - s.y) * nx, s.z - z];
+        }
         const a = (flipped ? s.turn : -s.turn) * Math.PI / 180;
         return Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) <= w / 2 && Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) <= h / 2;
       }) || null;
