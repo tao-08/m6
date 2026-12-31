@@ -327,3 +327,21 @@ console.log('  ok   音: つまみの初めの向きと、鳴り始めの値が�
   assert.ok(ratio > 1.24 && ratio < 1.73, `コードと1音の比が実測の範囲に無い: ${ratio}`);
   console.log(`  ok   音: コードは1音の ${ratio.toFixed(2)}倍（実測 1.24〜1.73倍）`);
 }
+
+/* 裏のばねと釣り合って浮いている台（ストラト型・PRS・フロイドローズ） */
+{
+  const { flutterOf, ARMS, SPRINGS } = await import('../assets/instrument_bend.js'), fixed = prepare({ ...soundOf(make('gt', 0), 'gt'), float: null });
+  assert.ok(strat.float && build('gt', 9).float && build('gt', 13).float, 'アームで台ごと傾く形は、浮いた台');
+  for (const other of [build('gt', 1), build('gt', 2), build('gt', 3), build('gt', 0, { gtArm: 0 }), bass, acoustic]) assert.equal(other.float, null, '固定の駒とビグスビーは、浮いた台ではない');
+  // 弦の引く力（約 400N）と釣り合うばねの伸びは、裏の空間に収まる。釣り合いの式: 張りの合計 × up = 本数 × ばねの力 × arm
+  const pull = strat.strings.reduce((sum, v) => sum + v.tension, 0) * strat.float.up / SPRINGS.arm / SPRINGS.count, long = pull / SPRINGS.k * 1000;
+  assert.ok(long > 5 && long < 40, `ばねの伸び ${long}mm`);
+  assert.ok(strat.float.hz > 20 && strat.float.hz < 50, `台の揺れ ${strat.float.hz}Hz`);
+  assert.ok(flutterOf({ ...ARMS.trem, inertia: 3e-4 }, strat.strings, { scale: strat.scale, rests: strat.float.rests }).hz > strat.float.hz, '軽い台ほど速く揺れる');
+  for (const string of [0, 3, 5]) partialsOf(strat, string, 0).list.forEach((q, m) => { const more = q.decay / partialsOf(fixed, string, 0).list[m].decay; assert.ok(more >= 1 && more < 1.05, `浮いた台が奪う勢いは、わずか: ${more}`); });
+  const dip = (force) => Math.max(...sing(strat, { string: 0, force, seconds: 0.2 }).kick.tilt.map(Math.abs)), cents = (force) => 1200 * Math.log2(1 - strat.float.slopes[0] * dip(force));
+  assert.ok(cents(1) > 0.3 && cents(1) < 6, `弾いた反動は数セント: ${cents(1)}`);
+  assert.ok(dip(2) > dip(1) * 1.5, '強く弾くほど、台が大きく揺れる');
+  assert.equal(sing(fixed, { string: 0, seconds: 0.2 }).kick, null, '固定の駒は揺れない');
+  console.log(`  ok   音: 浮いた台（ばねの伸び ${long.toFixed(1)}mm、揺れ ${strat.float.hz.toFixed(1)}Hz、反動 ${cents(1).toFixed(1)} セント）`);
+}

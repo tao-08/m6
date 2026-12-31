@@ -24,8 +24,8 @@
     b.append(text, pen);
     b.type = 'button';
     b.dataset.rankEdit = '';
-    b.setAttribute('aria-label', '名義を変更');
-    b.title = '名義を変更';
+    b.setAttribute('aria-label', 'ニックネームを変更');
+    b.title = 'ニックネームを変更';
     return b;
   }
 
@@ -41,7 +41,7 @@
       input.maxLength = 30;
       input.value = old === real ? '' : old;
       input.placeholder = real;
-      input.setAttribute('aria-label', '名義');
+      input.setAttribute('aria-label', 'ニックネーム');
       const wrap = el('span', 'game-ranking__name game-ranking__name-edit', '');
       wrap.append(input);
       btn.replaceWith(wrap);

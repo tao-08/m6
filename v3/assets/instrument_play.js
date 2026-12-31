@@ -14,8 +14,8 @@ import { pickArt } from './instrument_pick.js';
 import { FADE, createTape } from './instrument_tape.js';
 
 const RATE = 44100;
-const FRETS = 12; // 押せるフレットの数（0 は開放弦）
-const MARKS = { 3: '•', 5: '•', 7: '•', 9: '•', 12: '••' };
+const FRETS = 12; // 楽器シミュレーターの指板で押せるフレットの数（0 は開放弦）。演奏の画面は楽器のフレットすべて
+const MARKS = { 3: '•', 5: '•', 7: '•', 9: '•', 12: '••', 15: '•', 17: '•', 19: '•', 21: '•', 24: '••' };
 const KEEP = 80; // 使い回す音の数
 const SECONDS = 5; // 1音の長さ（秒）
 const REST = 0.1; // 続きの計算を始めるまで待つ時間（秒）
@@ -255,13 +255,14 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
     return { source, stop: (at) => { gain.gain.setTargetAtTime(0, at, 0.012); source.stop(at + 0.1); } };
   }
   /** sung = 出だし（tape の無い端末では全体） */
-  function sing(string, fret, entry, { wave: samples, flow, sway }, when, loud = 1) {
+  function sing(string, fret, entry, { wave: samples, flow, sway, kick }, when, loud = 1) {
     const now = () => ac.currentTime, id = ++last;
     hush(string, when); // 同じ弦の前の音は、弾いたときに止まる
     entry.live = true;
     const note = { entry, ...(tape ? { stop: (at) => tape.stop(id, at) } : spin(string, samples, when, loud)) };
     ringing.set(string, note);
     tape?.play(id, string, samples, when, loud);
+    if (kick) tape?.nudge(sound.float.slopes, kick.tilt.map((v) => v * loud), kick.seconds, when);
     onRing?.(string, fret, sway, when, now);
     if (flow) circuit.play(string, flow, when, now);
     if (tape) entry.full.then((sung) => {
@@ -321,6 +322,7 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
     const flip = (on) => { store.on = on; apply(); fill(); demo(); };
     const fill = () => {
       const parts = mine(), winding = windingOf(parts, pre), types = stringTypeNames(parts, pre);
+      box.classList.toggle('is-off', !store.on); // 切の間は項目を灰色にする。押すと入になるので、押せなくはしない
       const body = isAcoustic(parts, pre) ? 'サイド・バックの木材' : 'ボディの木材';
       /** fits = 選べる番号かどうか、now = 今の番号（どちらも、制限のある項目だけ） */
       const group = (title, name, names, order, standard = 0, { fits, now } = {}) => {
@@ -399,19 +401,36 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
     if (!to) return;
     now.tabIndex = -1; to.tabIndex = 0; to.focus();
   });
+  /* 演奏の画面の指板は横に長いので、下のつまみで見るフレットを動かす（instrument_gallery.css） */
+  const scroller = el('div', { class: 'room__scroll' }, board);
+  const range = el('input', { type: 'range', class: 'room__range', min: 0, max: 1000, value: 0, 'aria-label': '表示するフレット' });
+  const hidden = () => scroller.scrollWidth - scroller.clientWidth;
+  const send = () => { scroller.scrollLeft = range.value / 1000 * hidden(); };
+  range.addEventListener('input', send); // キーボード
+  /* 指の操作は自分で読む。縦画面は指板ごと90度回していて、そのままの input は指を追わない */
+  const track = el('div', { class: 'room__track' }, range);
+  const drag = (e) => {
+    const r = track.getBoundingClientRect(), tall = r.height > r.width, knob = Math.min(r.width, r.height) / 4;
+    const t = ((tall ? e.clientY - r.top : e.clientX - r.left) - knob) / ((tall ? r.height : r.width) - knob * 2);
+    range.value = Math.round(Math.min(1, Math.max(0, t)) * 1000);
+    send();
+  };
+  track.addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); track.setPointerCapture(e.pointerId); drag(e); });
+  track.addEventListener('pointermove', (e) => { if (track.hasPointerCapture(e.pointerId)) drag(e); });
+  scroller.addEventListener('scroll', () => { const at = hidden() > 0 ? scroller.scrollLeft / hidden() * 1000 : 0; if (Math.abs(range.value - at) > 5) range.value = at; }, { passive: true });
   function drawBoard() {
-    const key = `${Boolean(room)}:${sound.pre}:${sound.count}:${sound.acoustic}`;
-    if (key === boardKey) { room?.neck(board, sound.count); return; }
+    const frets = room ? sound.frets : FRETS, key = `${Boolean(room)}:${sound.pre}:${sound.count}:${sound.acoustic}:${frets}`;
+    if (key === boardKey) { room?.neck(board, sound.count, frets); return; }
     boardKey = key;
     const cells = [];
-    for (let s = sound.count - 1; s >= 0; s--) for (let f = 0; f <= FRETS; f++) { // 上が高い弦（TAB譜と同じ）
+    for (let s = sound.count - 1; s >= 0; s--) for (let f = 0; f <= frets; f++) { // 上が高い弦（TAB譜と同じ）
       const cell = el('button', { type: 'button', class: 'isim-board__cell', 'data-string': s, 'data-fret': f, tabindex: s === 0 && f === 0 ? 0 : -1, 'aria-label': `${sound.count - s}弦 ${f ? `${f}フレット` : '開放'}` });
       cell.style.setProperty('--gauge', `${Math.max(1, sound.strings[s].gauge / (sound.bass ? 26 : 13)).toFixed(1)}px`);
       cells.push(cell);
     }
-    for (let f = 0; f <= FRETS; f++) cells.push(el('span', { class: 'isim-board__mark', 'aria-hidden': 'true', text: MARKS[f] ? (room ? f : MARKS[f]) : '' })); // 演奏の画面は指板に印が写るので、番号を出す
+    for (let f = 0; f <= frets; f++) cells.push(el('span', { class: 'isim-board__mark', 'aria-hidden': 'true', text: MARKS[f] ? (room ? f : MARKS[f]) : '' })); // 演奏の画面は指板に印が写るので、番号を出す
     board.replaceChildren(...cells);
-    room?.neck(board, sound.count);
+    room?.neck(board, sound.count, frets);
   }
   /** 回路の絵。つまみを回している間も値を変える */
   function showCircuit() {
@@ -473,12 +492,13 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
     const panel = (name, ...list) => el('section', { class: 'room__panel', 'data-panel': name }, ...list);
     // スマホは1つずつ、PC はすべて見せる（instrument_gallery.css）
     const part = (id, ...list) => el('div', { class: 'room__part', 'data-part': id }, ...list);
-    const guitar = panel('guitar', part('board', el('div', { class: 'room__board' }, board)), part('pick', hands, el('div', { class: 'isim-dials' }, ...[...dials.children].slice(0, 3))), electric && part('knobs', tabs, mode, ...more, dials, circuit.node));
+    const guitar = panel('guitar', part('board', el('div', { class: 'room__board' }, scroller, track)), part('pick', hands, el('div', { class: 'isim-dials' }, ...[...dials.children].slice(0, 3))), electric && part('knobs', mode, ...more, dials, circuit.node));
     return [
       el('div', { class: 'room__dock' }, chords || el('button', { type: 'button', class: 'isim-variant', text: '開放弦を弾く', on: { click: demo } })),
       guitar,
       amp && panel('amp', amp),
       electric && pedals && panel('pedal', pedalPanel()),
+      panel('inst', ...room.instrument(tabs)),
       panel('edit', customPanel()),
     ].filter(Boolean);
   }
@@ -513,7 +533,7 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
       inside.node.toggleAttribute('hidden', !kind || !looking);
       ways.hidden = !looking;
       if (!kind) { if (room) pose(); return; }
-      const views = [['平面', 'flat'], ['3D', 'inside'], ['透視', 'whole']], look = () => inside.draw(kind, how, knobsOf(kind).mode, knobsOf(kind));
+      const views = [['平面', 'flat'], ['3D', 'inside'], ['スケルトン', 'whole']], look = () => inside.draw(kind, how, knobsOf(kind).mode, knobsOf(kind));
       if (looking) look();
       ways.replaceChildren(switcher('', 'アンプの中の見え方', views.map(([text, id]) => [text, id === how, () => { how = id; look(); }]), () => {}));
       modes.hidden = !AMPS[kind].modes;
@@ -579,7 +599,7 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
   }
   /**
    * 演奏の画面（instrument_room.js）の欄。コードの列と、ギター・アンプの操作の欄に分ける。hooks:
-   *  pick(弾く物, 厚さ)、amp(アンプ, つまみ, 回したとき) → 3Dで回せるつまみの名前、set(つまみ)、chosen() アンプを替えたとき、photo(アンプ) → 画像の URL、neck(指板) 指板に実物の画像を敷く
+   *  instrument(ピックアップの切り替え) → 楽器の欄の中身、pick(弾く物, 厚さ)、amp(アンプ, つまみ, 回したとき) → 3Dで回せるつまみの名前、set(つまみ)、chosen() アンプを替えたとき、photo(アンプ) → 画像の URL、neck(指板) 指板に実物の画像を敷く
    */
   function panels(hooks) { room = hooks; view = el('div', { class: 'room__panels' }, ...build()); warm(); return view; }
   /** 今のアンプの差し込み口。{ kind, now, list: [[名前, 印字]] }。アンプを使わないときは null */

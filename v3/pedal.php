@@ -4,16 +4,16 @@
  *  pedal.php — エフェクターを見る（実物の3D。外観・中・基板）
  * =====================================================================
  *  形は assets/pedal_model.js、基板は assets/pedal_board.js、画面の動きは assets/pedal.js。音は出さない。
- *  POST を受けず、DB にも書かない。公開の範囲は楽器の音と同じ（INSTRUMENT_SOUND_ADMIN_ONLY）。
+ *  POST を受けず、DB にも書かない。今は管理者だけ。
  * =====================================================================
  */
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/instrument_modules.php';
-instrument_sound_open() ? require_login() : require_admin();
+require_admin();
 
 const PEDALS = ['od3' => 'OverDrive', 'bd2' => 'Blues Driver']; // assets/pedal_model.js の PEDAL_KINDS
-const VIEWS = ['out' => '外観', 'clear' => '透視', 'under' => '裏面', 'board' => '基板']; // 同じく show() の名前
+const VIEWS = ['out' => '外観', 'clear' => 'スケルトン', 'under' => '裏面', 'board' => '基板']; // 同じく show() の名前
 
 render_header('エフェクターを見る', 'tools');
 ?>

@@ -7,8 +7,8 @@
  *    ・セッティングシート（白紙から）… setting_sheet.php を band なしで開く
  *  道具が増えたら、下の $tools に1行足すだけでカードが増える。
  *
- *  このページは POST を受けない（対戦の通知のスイッチは api_push_subscribe.php が保存する）。
- *  DB を読むのは、回答を待っている日程のカード・対戦の「待機中・対戦中」・対戦の通知の設定。
+ *  このページは POST を受けない（対戦の通知のスイッチは api_push_subscribe.php が、見出しの横のニックネームは api_game_name.php が保存する）。
+ *  DB を読むのは、ニックネーム・回答を待っている日程のカード・対戦の「待機中・対戦中」・対戦の通知の設定。
  * =====================================================================
  */
 declare(strict_types=1);
@@ -16,6 +16,11 @@ require __DIR__ . '/lib/bootstrap.php';
 require_login();
 require_once __DIR__ . '/lib/repository.php';
 require_once __DIR__ . '/lib/instrument_modules.php'; // instrument_sound_open()
+
+// 見出しの横のニックネーム（編集はランキングと同じ部品 = assets/ranking.js）
+$st = db()->prepare('SELECT game_name FROM user_account WHERE user_id = ?');
+$st->execute([(int)current_user()['user_id']]);
+$gameName = (string)$st->fetchColumn();
 
 // [行き先, アイコン, 名前, 説明, タグ（権限のラベル。無ければ省略）]
 $tools = [
@@ -55,17 +60,17 @@ $tools = [
     // 顔を作って、公園・スタジオ・ライブの部屋で動かす（face.php）
     ['face', 'face', 'アビーコレクション', 'パーツを選んで顔を作ります。作った顔は公園やスタジオ、ライブに登場します。', 'ベータ版'],
     // アビーコレクションの楽器データと描画をそのまま参照する単体の3D楽器シミュレーター
-    ['instrument_sim', 'music_note', '楽器シミュレーター', 'ギター・ベース・キーボードの形や色を自由に試せます。アビーコレクションの変更もそのまま反映されます。', 'ベータ版'],
+    ['instrument_sim', 'music_note', '楽器シミュレーター', '色やパーツをカスタムして楽器のモデルを作成できます。', 'ベータ版'],
     // シミュレーターで公開（鍵を開ける）にした楽器が横に流れる
     ['instrument_gallery', 'account_balance', 'ギャラリー', 'みんなが作ったギターやベースを鑑賞できます。', 'ベータ版'],
     // 代表的な機種とギャラリーの楽器を、その場で弾く（音は弦の動きの計算 = assets/instrument_voice.js）
-    ...(instrument_sound_open() ? [['instrument_play', 'play_circle', '楽器を弾く', 'ギターとベースを選んで、すぐに演奏できます。', INSTRUMENT_SOUND_ADMIN_ONLY ? '管理者' : 'ベータ版']] : []),
+    ...(instrument_sound_open() ? [['instrument_play', 'play_circle', 'サウンドシミュレーター', '回路をシミュレートした楽器とアンプで試奏できます。', INSTRUMENT_SOUND_ADMIN_ONLY ? '管理者' : 'ベータ版']] : []),
     // 実物のスネアの3Dを叩く（音は胴・ヘッド・響き線の計算 = assets/snare_voice.js）
-    ...(instrument_sound_open() ? [['snare', 'album', 'スネアを叩く', 'スネアを選んで、叩く位置や強さによる音の違いを試せます。', INSTRUMENT_SOUND_ADMIN_ONLY ? '管理者' : 'ベータ版']] : []),
+    ...(is_admin() ? [['snare', 'album', 'スネアを叩く', 'スネアを選んで、叩く位置や強さによる音の違いを試せます。', '管理者']] : []),
     // 実物のエフェクターの3D。外観・中・基板（音は出さない = pedal.php）
-    ...(instrument_sound_open() ? [['pedal', 'tune', 'エフェクターを見る', 'オーバードライブとブルースドライバーの外観と基板を見られます。', INSTRUMENT_SOUND_ADMIN_ONLY ? '管理者' : 'ベータ版']] : []),
-    // シミュレーターの画面で、木のボディから工程の順に作る（instrument_workshop.php。今は管理者だけ）
-    ...(is_admin() ? [['instrument_workshop', 'handyman', '楽器工房', '木のボディに塗装やパーツを加えて、ギターやベースを作ります。', '管理者']] : []),
+    ...(is_admin() ? [['pedal', 'tune', 'エフェクターを見る', 'オーバードライブとブルースドライバーの外観と基板を見られます。', '管理者']] : []),
+    // シミュレーターの画面で、木のボディから工程の順に作る（instrument_workshop.php）
+    ['instrument_workshop', 'handyman', '楽器工房', '木のボディに塗装やパーツを加えて、ギターやベースを作ります。', 'ベータ版'],
     // マフスイーパー（一人用。点数は自己ベストだけ solo_best に残り、ランキングに出る = lib/solo_game.php）
     ['mines', 'flag', 'マフスイーパー', 'マインスイーパーならぬマフスイーパーです。ビッグマフを避けてマスを開けます。月間ランキングもあります。', 'ベータ版'],
     // 中央線快速の中野 → 東京を運転する（一人用。記録は残さず、DB は使わない = train.php）
@@ -144,7 +149,15 @@ if (!isset($grouped[$tab])) {
 
 render_header('ツール', 'tools');
 ?>
-<h1 class="display display--sm">ツール</h1>
+<link rel="stylesheet" href="<?= asset_url('assets/ranking.css') ?>">
+<script src="<?= asset_url('assets/ranking.js') ?>" defer></script>
+<div class="tools-head">
+    <h1 class="display display--sm">ツール</h1>
+    <div class="tools-head__name muted" data-ranking data-real-name="<?= h((string)current_user()['name']) ?>" data-tool-pane="game"<?= $tab === 'game' ? '' : ' hidden' ?>>
+        <span class="tools-head__label">ニックネーム：</span>
+        <button type="button" class="game-ranking__name game-ranking__edit" data-rank-edit aria-label="ニックネームを変更" title="ニックネームを変更"><span data-rank-my-name><?= h($gameName !== '' ? $gameName : (string)current_user()['name']) ?></span><?= icon('edit') ?></button>
+    </div>
+</div>
 <?php if ($answerCards): ?>
 <div class="tool-list">
     <?php foreach ($answerCards as $t): [$href, $ic, $name, $desc] = $t; ?>

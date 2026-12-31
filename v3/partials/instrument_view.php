@@ -1,15 +1,17 @@
 <?php
-/** 楽器のプレビュー（ギャラリーと「楽器を弾く」）と、その JS。使う側が $mine（本人の楽器か）と $editable（メモと公開を変えられるか）を用意する */
+/** 楽器のプレビュー（ギャラリーと「サウンドシミュレーター」）と、その JS。使う側が $mine（本人の楽器か）と $editable（メモと公開を変えられるか）を用意する */
 ?>
 <?= sheet_open('igal-view', 'プレビュー', true) ?>
     <div class="igal-view__stage" data-view-stage>
         <button type="button" class="icon-btn igal-view__full" data-view-full aria-pressed="false" aria-label="全画面" title="全画面"><?= icon('fullscreen') ?></button>
+        <button type="button" class="icon-btn igal-view__mode" data-view-mode aria-label="モード: ビュー" title="モード: ビュー" hidden><?= icon('visibility') ?></button>
         <button type="button" class="icon-btn igal-view__xray" data-view-xray aria-pressed="false" aria-label="中の配線" title="中の配線" hidden><?= icon('cable') ?></button>
         <button type="button" class="icon-btn igal-view__reset" data-view-reset aria-label="最初の向きに戻す" title="最初の向きに戻す" hidden><?= icon('restart_alt') ?></button>
         <div class="igal-view__looks" data-view-looks>
             <button type="button" class="icon-btn is-active" data-look="gloss" aria-pressed="true" aria-label="光沢" title="光沢"><?= icon('flare') ?></button>
             <button type="button" class="icon-btn is-active" data-look="light" aria-pressed="true" aria-label="照明" title="照明"><?= icon('lightbulb') ?></button>
         </div>
+        <div class="isim-stage__pop" data-view-pop hidden></div>
     </div>
     <?php if ($editable): ?>
     <?php require __DIR__ . '/instrument_memo.php'; ?>
@@ -33,15 +35,15 @@
     <div data-room-body></div>
     <div class="room__bar" data-room-bar>
         <div class="tabs" role="group" aria-label="操作するもの">
+            <button type="button" class="tab" data-room-go="inst">楽器</button>
             <button type="button" class="tab room__whole" data-room-go="guitar">ギター</button>
             <button type="button" class="tab room__split" data-room-go="guitar" data-room-part="board">指板</button>
             <button type="button" class="tab room__split" data-room-go="guitar" data-room-part="pick">ピック</button>
-            <button type="button" class="tab room__split" data-room-go="guitar" data-room-part="knobs">つまみ</button>
+            <button type="button" class="tab room__split" data-room-go="guitar" data-room-part="knobs">コントロール</button>
             <button type="button" class="tab" data-room-go="amp">アンプ</button>
             <button type="button" class="tab" data-room-go="pedal">エフェクター</button>
-            <button type="button" class="tab room__edittab" data-room-go="edit">カスタム</button>
+            <button type="button" class="tab" data-room-go="edit">カスタム</button>
         </div>
-        <button type="button" class="icon-btn" data-room-fold aria-label="操作を閉じる"><?= icon('expand_more') ?></button>
     </div>
     <?php foreach (['fender', 'marshall', 'dsl', 'orange', 'vox', 'jc', 'svt', 'hartke', 'bassman'] as $kind): ?><i hidden data-photo="<?= $kind ?>" data-src="<?= asset_url("assets/amps/{$kind}.webp") ?>"></i><?php endforeach; ?>
 </dialog>

@@ -22,7 +22,7 @@ export function createTurner({ stage, canvas, camera, object, lefty, player, dra
   label.className = 'isim-turn';
   label.hidden = true;
   stage.append(label);
-  let hold = null, angles = [], turnedMesh = null, levers = []; // hold = つかんでいるつまみ
+  let hold = null, angles = [], turnedMesh = null, levers = [], turned = []; // hold = つかんでいるつまみ、turned = ローラーを最後に合わせた角度
 
   const meshNow = () => object()?.children[0];
   /** 頂点を軸のまわりに回す */
@@ -56,6 +56,8 @@ export function createTurner({ stage, canvas, camera, object, lefty, player, dra
     position.needsUpdate = normal.needsUpdate = true;
   }
   const NOTCH = 0.095; // 刻みの1周期（rad）。円盤は丸ごと回さず、この中で送って、回り続けて見せる
+  /** 1回の描き直しで刻みを送る量は、周期の4分の1まで。指の動きのまま送ると、半周期を超えて、前後に震えて見える */
+  const step = (phase, by) => { const next = phase + Math.max(-NOTCH / 4, Math.min(NOTCH / 4, by)); return next - NOTCH * Math.round(next / NOTCH); };
   /** 引き上げるつまみが切り替えを兼ねていれば、その切り替え */
   const pullOf = (n) => player.switches()?.sets.find(({ at }) => at[0] === 'pull' && at[1] === n);
   let lifts = [];
@@ -131,13 +133,14 @@ export function createTurner({ stage, canvas, camera, object, lefty, player, dra
   function sync() {
     const mesh = meshNow();
     if (!mesh?.userData.knobs) return;
-    if (turnedMesh !== mesh) { turnedMesh = mesh; levers = []; lifts = []; angles = spotsOf(mesh).map(() => 0); }
+    if (turnedMesh !== mesh) { turnedMesh = mesh; levers = []; lifts = []; angles = spotsOf(mesh).map(() => 0); turned = []; }
     const list = knobList();
     spotsOf(mesh).forEach((spot, n) => {
       const up = pullOf(n)?.value ? PULLED : 0;
       if (up !== (lifts[n] || 0)) { lift(mesh, n, up - (lifts[n] || 0)); lifts[n] = up; }
       const knob = list[n], angle = knob ? (knob.rest - knob.value) * SWEEP * (lefty() ? -1 : 1) : 0; // 時計回りに上がる。左利きは鏡像なので逆に回す
-      const next = spot.roll ? angle - NOTCH * Math.round(angle / NOTCH) : angle;
+      const next = spot.roll ? step(angles[n], angle - (turned[n] ?? 0)) : angle;
+      turned[n] = angle;
       if (Math.abs(next - angles[n]) < 1e-4) return;
       if (spot.roll) roll(mesh, spot, next - angles[n]); else rotate(mesh, n, next - angles[n]);
       angles[n] = next;

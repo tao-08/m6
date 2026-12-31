@@ -35,4 +35,10 @@ const same = run(1, [[0, (r) => r.play(1, 0, full)]]);
 for (const broken of [[[NaN], 0], [[Float32Array.of(1, NaN)], 0.5], [[Float32Array.of(1, 1)], -0.2]]) {
   assert.equal(apart(run(1, [[0, (r) => r.play(1, 0, full)], [0.3, (r, t) => r.bend(...broken, t)]]), same), 0, 'おかしい倍率が来ても、音は壊れない');
 }
+// 弾いた反動の揺れは、鳴っている弦すべてに、弦ごとの効き方で掛かる
+const tilt = Float32Array.from({ length: 101 }, (_, i) => 0.01 * Math.sin(i * Math.PI / 50) * (1 - i / 100)), nudged = run(2, [[0, (r) => { r.play(1, 0, full); r.nudge([-3, 0], tilt, 0.5, 0.2); }]]), plain = run(2, [[0, (r) => r.play(1, 0, full)]]);
+assert.equal(apart(nudged.subarray(0, 0.19 * OUT), plain.subarray(0, 0.19 * OUT)), 0, '揺れ始める前は同じ');
+assert.ok(apart(nudged.subarray(0.2 * OUT, 0.7 * OUT), plain.subarray(0.2 * OUT, 0.7 * OUT)) > 0.05, '台が傾くと、鳴っている弦の高さが動く');
+assert.ok(jump(nudged) < 0.05, '台が揺れてもプツッと鳴らない');
+assert.equal(apart(run(2, [[0, (r) => { r.play(1, 1, full); r.nudge([-3, 0], tilt, 0.5, 0.2); r.nudge([NaN, 0], tilt, 0.5); }]]), plain), 0, '効かない弦と、おかしい値では変わらない');
 console.log('instrument_tape: OK');

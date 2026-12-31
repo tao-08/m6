@@ -33,13 +33,18 @@
 .igal-view__stage .igal-view__full { position: absolute; right: 10px; top: 10px; z-index: 1; width: 44px; height: 44px; background: var(--surface); }
 .igal-view__stage .igal-view__reset { position: absolute; right: 10px; top: 60px; z-index: 1; width: 44px; height: 44px; background: var(--surface); }
 .igal-view__stage .igal-view__xray { position: absolute; left: 10px; top: 10px; z-index: 1; width: 44px; height: 44px; background: var(--surface); }
+.igal-view__stage .igal-view__mode { position: absolute; left: 10px; top: 10px; z-index: 1; width: 44px; height: 44px; background: var(--surface); }
+.igal-view__stage .igal-view__mode:not([hidden]) ~ .igal-view__xray { top: 60px; }
+.igal-view__stage.is-knob, .igal-view__stage.is-string { cursor: pointer; }
+.igal-view__stage.is-arm { cursor: grab; }
 .igal-view__stage .igal-view__xray.is-active { background: var(--accent); color: var(--on-accent); }
 .igal-view__stage .icon-btn[hidden] { display: none; }
 .igal-view__looks { display: none; position: absolute; left: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 1; gap: 6px; }
 .igal-view__looks .icon-btn { width: 44px; height: 44px; background: var(--surface); }
 .igal-view__stage.is-full { position: fixed; inset: 0; z-index: 2000; width: 100%; height: 100%; max-height: none; border-radius: 0; }
 .igal-view__stage.is-full .igal-view__full { top: calc(60px + env(safe-area-inset-top)); }
-.igal-view__stage.is-full .igal-view__xray { top: calc(60px + env(safe-area-inset-top)); }
+.igal-view__stage.is-full :is(.igal-view__mode, .igal-view__xray) { top: calc(60px + env(safe-area-inset-top)); }
+.igal-view__stage.is-full .igal-view__mode:not([hidden]) ~ .igal-view__xray { top: calc(110px + env(safe-area-inset-top)); }
 .igal-view__stage.is-full .igal-view__reset { top: calc(110px + env(safe-area-inset-top)); }
 .is-full .igal-view__looks { display: grid; }
 .igal-view__memo { margin: 8px 0 0; text-align: center; white-space: pre-line; overflow-wrap: anywhere; }
@@ -58,7 +63,7 @@
 .room__front[hidden] { display: none; }
 .room__front .isim-front canvas { touch-action: none; }
 .room:not([data-see="amp"], [data-see="view"]) .room__front { pointer-events: none; }
-.room:is([data-see="guitar"], [data-see="pedal"], [data-see="edit"]) .room__front { visibility: hidden; }
+.room:is([data-see="guitar"], [data-see="pedal"], [data-see="edit"], [data-see="inst"]) .room__front { visibility: hidden; }
 .room__pedal { position: absolute; touch-action: none; cursor: pointer; }
 .room__pedal canvas { display: block; width: 100%; height: 100%; }
 .room__pedal[hidden], .room:not([data-see="pedal"]) .room__pedal { display: none; }
@@ -72,12 +77,11 @@
 .room__btn[hidden] { display: none; }
 .room__btn--back { position: absolute; z-index: 3; left: calc(10px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top)); }
 .room__tools { position: absolute; z-index: 3; right: calc(10px + env(safe-area-inset-right)); top: calc(8px + env(safe-area-inset-top)); display: flex; gap: 8px; }
-.room:not([data-see="home"]) .room__edit, .room:not([data-see="edit"]) :is(.room__sim, .room__edittab) { display: none; }
-/* 編集のカード。見出しのタブは編集の中のものだけ */
-.room .room__bar .tab.room__edittab { display: none; }
-.room[data-see="edit"] .room__bar .tab { display: none; }
-.room[data-see="edit"] .room__bar .tab.room__edittab { display: flex; flex: 0 0 auto; padding-inline: 16px; }
+.room:not([data-see="home"]) .room__edit, .room:not([data-see="edit"]) .room__sim { display: none; }
+/* 編集のカード。ほかのカードのタブも並べたまま、カスタムを足す */
 .room__custom { display: grid; gap: 16px; }
+.room__group { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.room__custom.is-off .isim-group { filter: grayscale(1); opacity: .5; }
 .room__choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin-top: 6px; }
 .room__choices .isim-variant:disabled { opacity: .4; cursor: default; }
 .room__hole { position: absolute; left: calc(var(--hole) / -2); top: calc(var(--hole) / -2); width: var(--hole); height: var(--hole); padding: 0; border: 3px solid var(--accent); border-radius: var(--r-full); background: rgb(255 255 255 / .08); color: #fff; cursor: pointer; }
@@ -93,17 +97,17 @@
 .room__dock > .isim-variant { width: 100%; }
 .room:is([data-see="jacks"], [data-see="view"]) .room__dock { display: none; }
 .room__panel { display: none; grid-auto-rows: max-content; position: absolute; z-index: 1; align-content: start; gap: 12px; grid-template-columns: minmax(0, 1fr); overflow-y: auto; overscroll-behavior: contain; background: var(--surface); }
-.room[data-see="guitar"] .room__panel[data-panel="guitar"], .room[data-see="amp"] .room__panel[data-panel="amp"], .room[data-see="pedal"] .room__panel[data-panel="pedal"], .room[data-see="edit"] .room__panel[data-panel="edit"] { display: grid; }
+.room[data-see="guitar"] .room__panel[data-panel="guitar"], .room[data-see="amp"] .room__panel[data-panel="amp"], .room[data-see="pedal"] .room__panel[data-panel="pedal"], .room[data-see="edit"] .room__panel[data-panel="edit"], .room[data-see="inst"] .room__panel[data-panel="inst"] { display: grid; }
 @media (orientation: portrait) {
-  .room:is([data-see="guitar"], [data-see="amp"], [data-see="pedal"], [data-see="edit"]) .room__dock { bottom: 0; width: 100%; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--surface); }
+  .room:is([data-see="guitar"], [data-see="amp"], [data-see="pedal"], [data-see="edit"], [data-see="inst"]) .room__dock { bottom: 0; width: 100%; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--surface); }
   /* 透けない板が canvas に重なると、Chrome が3Dの上下を逆に省いて消すことがある。少しだけ透かして避ける */
   .room__panel, .room__dock { opacity: .999; }
   .room__panel { left: 0; right: 0; bottom: 0; height: 52%; padding: 74px 12px calc(84px + env(safe-area-inset-bottom)); border-radius: var(--r-lg) var(--r-lg) 0 0; }
 }
 @media (orientation: landscape) {
   .room__panel { right: 0; top: 0; bottom: 0; width: clamp(300px, 34%, 440px); padding: 60px 14px 14px; }
-  .room:is([data-see="guitar"], [data-see="amp"], [data-see="pedal"], [data-see="edit"]) .room__dock { left: calc((100% - clamp(300px, 34%, 440px)) / 2); width: min(560px, calc(100% - clamp(300px, 34%, 440px) - 20px)); }
-  .room:is([data-see="guitar"], [data-see="amp"], [data-see="pedal"], [data-see="edit"]) .room__tools { right: calc(clamp(300px, 34%, 440px) + 10px); }
+  .room:is([data-see="guitar"], [data-see="amp"], [data-see="pedal"], [data-see="edit"], [data-see="inst"]) .room__dock { left: calc((100% - clamp(300px, 34%, 440px)) / 2); width: min(560px, calc(100% - clamp(300px, 34%, 440px) - 20px)); }
+  .room:is([data-see="guitar"], [data-see="amp"], [data-see="pedal"], [data-see="edit"], [data-see="inst"]) .room__tools { right: calc(clamp(300px, 34%, 440px) + 10px); }
 }
 .room__shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
 .room__amp { display: grid; align-content: end; justify-items: center; gap: 4px; min-height: 96px; padding: 6px 4px; border: 2px solid transparent; border-radius: var(--r-md); background: #3a3431; color: #fff; font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
@@ -114,8 +118,7 @@
 .room__bar .tabs { margin: 0; }
 .room__bar .tab { min-width: 72px; min-height: 40px; justify-content: center; align-items: center; }
 .room__bar .tab[hidden] { display: none; }
-.room__bar .icon-btn { width: 44px; height: 44px; }
-.room:not([data-see="guitar"], [data-see="amp"], [data-see="pedal"], [data-see="edit"]) .room__bar { left: 50%; top: 8px; clip-path: inset(50%); pointer-events: none; }
+.room:not([data-see="guitar"], [data-see="amp"], [data-see="pedal"], [data-see="edit"], [data-see="inst"]) .room__bar { left: 50%; top: 8px; clip-path: inset(50%); pointer-events: none; }
 .room[data-see="home"] .room__bar:has(:focus-visible) { clip-path: none; transform: translateX(-50%); }
 .room:is([data-see="jacks"], [data-see="view"]) .room__bar { display: none; }
 .room__part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
@@ -123,22 +126,28 @@
 .room button, .room label { -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 @media (orientation: portrait) {
   .room .room__bar :is(button, .tabs) { touch-action: none; }
-  .room:is([data-see="guitar"], [data-see="amp"], [data-see="pedal"], [data-see="edit"]) .room__bar { left: 0; right: 0; bottom: calc(52% - 70px); height: 70px; padding: 14px 12px 6px; touch-action: none; transform: translateY(var(--slip, 0)); }
+  .room:is([data-see="guitar"], [data-see="amp"], [data-see="pedal"], [data-see="edit"], [data-see="inst"]) .room__bar { left: 0; right: 0; bottom: calc(52% - 70px); height: 70px; padding: 14px 12px 6px; touch-action: none; transform: translateY(var(--slip, 0)); }
   .room__bar::before { content: ""; position: absolute; left: 50%; top: 6px; width: 40px; height: 4px; margin-left: -20px; border-radius: var(--r-full); background: var(--border); }
+  .room__bar { background: var(--surface); border-radius: var(--r-lg) var(--r-lg) 0 0; } /* 送った欄の中身が、タブの周りに透けないように */
   .room__panel { transform: translateY(var(--slip, 0)); }
 }
 @media (orientation: landscape) {
-  .room:is([data-see="guitar"], [data-see="amp"], [data-see="pedal"], [data-see="edit"]) .room__bar { right: 0; top: 0; width: clamp(300px, 34%, 440px); padding: 8px 14px; }
+  .room:is([data-see="guitar"], [data-see="amp"], [data-see="pedal"], [data-see="edit"], [data-see="inst"]) .room__bar { right: 0; top: 0; width: clamp(300px, 34%, 440px); padding: 8px 14px; }
 }
+/* 指板。弦の長さ 1 を 1280px で描き、入らない分は下のつまみで送る */
+.room__board { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: center; }
+.room__scroll { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.room__board .isim-board { width: max(calc(var(--long, .53) * 1280px), 100%); }
+.room__track { touch-action: none; cursor: pointer; }
+.room__range { display: block; width: 100%; height: 44px; margin: 0; accent-color: var(--accent); pointer-events: none; }
 /* 指で触る大きさの画面。欄をタブで分け、マス・つまみ・ボタンを指の大きさにする */
 @media (max-width: 1023px) {
   .room__whole { display: none; }
   .room__split { display: flex; }
   .room__bar .tabs { flex: 1; }
-  .room__bar .tab { flex: 1 0 auto; min-width: 0; padding-inline: 4px; white-space: nowrap; }
+  .room__bar .tab { flex: 1 0 auto; min-width: 0; padding-inline: 2px; font-size: var(--fs-xs); white-space: nowrap; }
   .room[data-part="board"] .room__part:not([data-part="board"]), .room[data-part="pick"] .room__part:not([data-part="pick"]), .room[data-part="knobs"] .room__part:not([data-part="knobs"]) { display: none; }
-  .room__board { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
-  .room__board .isim-board { width: 830px; touch-action: pan-x; } /* 下の印の段を横へ払うと、先のフレットが出る */
+  .room__board .isim-board { touch-action: pan-x; } /* 下の印の段を横へ払っても、先のフレットが出る */
   .room__board .isim-board__cell { height: 36px; touch-action: none; }
   .room__board .isim-board__mark { height: 28px; line-height: 28px; font-size: var(--fs-sm); background: var(--surface-2); }
   .room .isim-slide input { height: 44px; }
@@ -154,8 +163,7 @@
   .room[data-see="guitar"][data-part="board"] .room__bar { bottom: calc(100% - 70px); }
   .room[data-see="guitar"][data-part="board"] .room__part[data-part="board"] { container-type: size; }
   .room[data-see="guitar"][data-part="board"] .room__board { width: 100cqh; height: 100cqw; transform-origin: 0 0; transform: translateX(100cqw) rotate(90deg); }
-  .room[data-see="guitar"][data-part="board"] .room__board .isim-board { width: max(830px, 100%); }
-  .room[data-see="guitar"][data-part="board"] .room__board .isim-board__cell { height: min(64px, calc((100cqw - 28px) / 6)); }
+  .room[data-see="guitar"][data-part="board"] .room__board .isim-board__cell { height: min(48px, calc((100cqw - 80px) / 6)); }
 }
 /* 低い画面で指板を弾くときは、コードの列の場所も指板に使う */
 @media (orientation: portrait) and (max-width: 1023px) and (max-height: 760px) {

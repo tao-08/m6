@@ -10,8 +10,8 @@
  */
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
-$workshop ??= false; // true = 楽器工房。今は管理者だけが使える
-$workshop ? require_admin() : require_login();
+$workshop ??= false; // true = 楽器工房
+require_login();
 require_once __DIR__ . '/lib/instrument_favorite.php';
 require_once __DIR__ . '/lib/instrument_modules.php';
 require_once __DIR__ . '/lib/instrument_sticker.php';
@@ -37,9 +37,7 @@ render_header($title, 'tools');
 <?php if (!$workshop): ?>
 <div class="toolbar">
     <a class="btn btn--sm" href="instrument_gallery"><?= icon('account_balance') ?> ギャラリー</a>
-    <?php if (is_admin()): ?>
     <a class="btn btn--sm" href="instrument_workshop"><?= icon('handyman') ?> 楽器工房</a>
-    <?php endif; ?>
     <?php require __DIR__ . '/partials/instrument_request.php'; ?>
 </div>
 <?php endif; ?>

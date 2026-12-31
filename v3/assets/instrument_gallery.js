@@ -1,4 +1,4 @@
-/* ギャラリー（instrument_gallery.php）と「楽器を弾く」（instrument_play.php）。楽器をリアルモードの画像にして、横にゆっくり流す。触っている間は止まる。
+/* ギャラリー（instrument_gallery.php）と「サウンドシミュレーター」（instrument_play.php）。楽器をリアルモードの画像にして、横にゆっくり流す。触っている間は止まる。
  * 押すと、回して見られるプレビューを開く */
 import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
@@ -8,6 +8,10 @@ import { isStringless, takeOff } from './instrument_stage.js';
 import { windingOf } from './instrument_sound.js';
 import { xray } from './instrument_xray.js';
 import { createRoom } from './instrument_room.js';
+import { createPlayer } from './instrument_play.js';
+import { createTurner } from './instrument_turn.js';
+import { createArm } from './instrument_arm.js';
+import { createStrings } from './instrument_strings.js';
 import { slimOf, shootNeck } from './instrument_neck.js';
 import { SHAPE_NAMES } from './face_instrument_meta.js';
 import { createStickerView } from './instrument_stickers.js';
@@ -16,7 +20,7 @@ const root = document.getElementById('igal');
 const track = root.querySelector('.igal__track');
 const items = JSON.parse(root.dataset.items);
 const originals = [...track.children];
-// 「楽器を弾く」の代表的な機種は番号だけで届く。中身は、その形の標準
+// 「サウンドシミュレーター」の代表的な機種は番号だけで届く。中身は、その形の標準
 for (const item of items) if (item.preset !== undefined) item.parts = Object.fromEntries([['Shape', item.preset], ...Object.entries(window.FaceParts.SHAPE_DEFAULTS[item.kind]?.[item.preset] || {})].map(([key, v]) => [item.kind + key, v]));
 /** 機種名 */
 const shapeName = (item) => SHAPE_NAMES[item.kind]?.[window.FaceParts.normalize(item.parts)[`${item.kind}Shape`]] ?? '';
@@ -115,6 +119,14 @@ function createViewer() {
     /** 楽器と同じ所に物を足す（演奏の画面のシールド） */
     add: (object) => { scene.add(object); extra.push(object); },
     shown: () => shown,
+    /** 画面の点が、楽器の上か */
+    hits(x, y) {
+      const mesh = shown?.children[0], box = renderer.domElement.getBoundingClientRect();
+      if (!mesh) return false;
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(new THREE.Vector2((x - box.left) / box.width * 2 - 1, 1 - (y - box.top) / box.height * 2), camera);
+      return ray.intersectObject(mesh, false).length > 0;
+    },
     lefty: () => shownLefty,
     /** 楽器のステッカーの画像を読み込む。描く前に呼ぶ */
     load: (item) => stickers.load(item.stickers),
@@ -132,14 +144,14 @@ function createViewer() {
       if (shown) shown.visible = true;
       return url;
     },
-    /** 操作の指板に使う、ナットから12フレットまでの画像（canvas）。shape = 画面での1段の高さ ÷ 指板の幅。呼んだ側で描き直す。弦の無い楽器は null */
-    neck(item, shape) {
+    /** 操作の指板に使う、ナットから frets フレットまでの画像（canvas）。shape = 画面での1段の高さ ÷ 指板の幅。呼んだ側で描き直す。弦の無い楽器は null */
+    neck(item, shape, frets) {
       if (shown) shown.visible = false;
       const obj = build(item, 3, false, { board: slimOf(item.kind, shape) });
       look.set(scene, { gloss: false, light: true }); // 照り返しで、フレットや弦が読みにくくならないように
       const seen = extra.filter((v) => v.visible);
       for (const v of seen) v.visible = false;
-      const image = shootNeck({ renderer, scene, mesh: obj.children[0], lefty: Boolean(item.parts.lefty) });
+      const image = shootNeck({ renderer, scene, mesh: obj.children[0], lefty: Boolean(item.parts.lefty), frets });
       for (const v of seen) v.visible = true;
       drop(obj);
       if (shown) shown.visible = true;
@@ -158,12 +170,6 @@ function createViewer() {
       shown = null;
       glow = null;
     },
-    /** 胴に寄る */
-    toBody(view, width, height) {
-      const mesh = shown.children[0];
-      view.target.set(0, shown.position.y + mesh.position.y + mesh.userData.spots.bridge + 0.04, 0);
-      zoomTo(view, Math.max(0.5, 0.42 * height / width) / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), fit(shown, width / height));
-    },
     /** 中に電装のある楽器か */
     wired: (item) => item.kind !== 'kb' && Boolean(windingOf(window.FaceParts.normalize(item.parts), item.kind)),
     /** カメラを aim(camera) で決めて描く（演奏の画面）。ratio = 1px に描く細かさ */
@@ -181,8 +187,8 @@ function createViewer() {
     /** プレビューを描く */
     render({ yaw, pitch, zoom, target }, looks, width, height) {
       if (!shown || !width || !height) return;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(width, height, false);
+      const ratio = Math.min(window.devicePixelRatio || 1, 2), [wide, high] = [width, height].map((v) => Math.floor(v * ratio));
+      if (renderer.domElement.width !== wide || renderer.domElement.height !== high) { renderer.setPixelRatio(ratio); renderer.setSize(width, height, false); } // 弾いている間は何度も描くので、大きさは変わったときだけ決め直す
       stickers.set(shownStickers, shownLefty); // 一覧の画像を作ると入れ替わる
       look.set(scene, looks);
       draw(yaw, pitch, fit(shown, width / height) / zoom, width / height, target);
@@ -244,8 +250,46 @@ async function fillMemo(item) {
   window.autoform?.resync(memoForm);
 }
 
-/* ----- 演奏する。全画面の部屋（instrument_room.js）を開く ----- */
+/* ----- 操作の切り替え（楽器シミュレーターと同じ）。ビューは回す・拡大・移動だけ。プレイは弦・つまみ・切り替え・アームに触れる（楽器の上をなぞっても回らない） ----- */
 const hears = 'voice' in root.dataset; // 音を出してよい人か（lib/instrument_modules.php の instrument_sound_open）
+const MODES = { view: ['ビュー', 'visibility'], play: ['プレイ', 'touch_app'] };
+const modeBtn = dialog.querySelector('[data-view-mode]');
+const modePop = dialog.querySelector('[data-view-pop]');
+let playing = false;
+let popTimer = 0;
+let player = null, turner = null, arm = null, strings = null; // 音、3D のつまみと切り替え、アーム、弦
+const pointers = new Map(); // 回転・移動・拡大縮小に使っている指
+if (viewer && hears) {
+  player = createPlayer({
+    voice: root.dataset.voice, amps: root.dataset.amps,
+    touchable: () => playing,
+    onFlow: (flow) => { if (viewer.flow(flow)) redraw(); },
+    onTurn: () => { turner.sync(); redraw(); },
+    onRing: (...note) => strings.ring(...note),
+  });
+  const touched = { stage, canvas: viewer.canvas, camera: viewer.camera, object: viewer.shown, player, draw: () => redraw() };
+  turner = createTurner({ ...touched, lefty: viewer.lefty, active: () => playing });
+  arm = createArm({ ...touched, active: () => playing });
+  strings = createStrings({ ...touched, beside: () => playing && !pointers.size, onGrab: (id) => { pointers.delete(id); } });
+}
+function setMode(next) {
+  playing = next === 'play';
+  if (playing) player.warm();
+  const [name, icon] = MODES[next];
+  modeBtn.setAttribute('aria-label', `モード: ${name}`);
+  modeBtn.title = `モード: ${name}`;
+  modeBtn.querySelector('.icon').textContent = icon;
+  modePop.textContent = name;
+  clearTimeout(popTimer);
+  modePop.hidden = true;
+}
+modeBtn.addEventListener('click', () => {
+  setMode(playing ? 'view' : 'play');
+  modePop.hidden = false;
+  popTimer = setTimeout(() => { modePop.hidden = true; }, 1200);
+});
+
+/* ----- 演奏する。全画面の部屋（instrument_room.js）を開く ----- */
 const xrayBtn = dialog.querySelector('[data-view-xray]');
 let seeing = false;
 const showView = () => {
@@ -254,13 +298,16 @@ const showView = () => {
   xrayBtn.classList.toggle('is-active', on);
   xrayBtn.setAttribute('aria-pressed', String(on));
   viewer.show(viewing, on);
+  turner?.sync();
+  arm?.sync();
 };
-xrayBtn.addEventListener('click', () => { seeing = !seeing; showView(); resetView(); if (seeing) viewer.toBody(view, stage.clientWidth, stage.clientHeight); redraw(); });
+xrayBtn.addEventListener('click', () => { seeing = !seeing; showView(); redraw(); }); // 切り替えても視点（場所・ズーム）は動かさない
 const playBtn = dialog.querySelector('[data-view-play]');
 const roomNode = document.getElementById('igal-room');
 let returning = false; // 部屋を閉じたら、プレビューに戻るか
 const room = viewer && roomNode && createRoom({
   root: roomNode, viewer, voice: root.dataset.voice, amps: root.dataset.amps, pedals: root.dataset.pedals, photo: (kind) => roomNode.querySelector(`[data-photo="${kind}"]`)?.dataset.src,
+  models: () => items.flatMap((item, i) => (item.kind === 'kb' || isStringless(window.FaceParts.normalize(item.parts), item.kind) ? [] : [{ item, name: item.name || shapeName(item), src: document.querySelector(`img[data-shot="${i}"]`)?.getAttribute('src') }])),
   onClose: (item) => { if (returning) openItem(item); returning = false; },
 });
 const play = (item) => {
@@ -282,11 +329,15 @@ async function openItem(item) {
   dialog.querySelector('.modal__title').textContent = item.name || shapeName(item);
   const memo = dialog.querySelector('[data-view-memo]');
   if (memo) memo.textContent = item.memo;
-  playBtn.hidden = !room || item.kind === 'kb' || isStringless(window.FaceParts.normalize(item.parts), item.kind);
+  const parts = window.FaceParts.normalize(item.parts);
+  const stringed = item.kind !== 'kb' && !isStringless(parts, item.kind);
+  playBtn.hidden = !room || !stringed;
+  modeBtn.hidden = !player || !stringed;
+  setMode('view');
+  player?.set(parts, stringed ? item.kind : '');
   resetView();
   stage.append(viewer.canvas);
   showView();
-  if (seeing && !xrayBtn.hidden) viewer.toBody(view, stage.clientWidth || 300, stage.clientHeight || 400);
   window.openSheet('igal-view');
   redraw();
   viewer.load(item).then(redraw);
@@ -298,6 +349,7 @@ dialog.addEventListener('close', () => {
   pointers.clear();
   lastPinch = 0;
   pinched = false;
+  player?.set(null, '');
   viewer?.hide();
   if (memoForm) window.autoform?.flush(memoForm, { force: true });
 });
@@ -353,13 +405,13 @@ stage.querySelector('[data-view-looks]').addEventListener('click', (e) => {
 
 /* ----- 回転・移動・拡大縮小 ----- */
 // 回転: 1本指・左ドラッグ。移動: 2本指・右ドラッグ・ホイールボタンのドラッグ・Shift+ドラッグ。拡大縮小: ピンチ・ホイール
-const pointers = new Map();
 let lastPinch = 0;
 let pinched = false; // 2本指にしたら、全部の指が離れるまで回転させない
 const spread = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
 stage.addEventListener('pointerdown', (e) => {
   if (e.target.closest('button')) return; // つかむとボタンのクリックが届かない
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: e.button === 1 || e.button === 2 || e.shiftKey });
+  const still = playing && Boolean(player.strings()) && Math.cos(view.yaw) > 0 && viewer.hits(e.clientX, e.clientY);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: e.button === 1 || e.button === 2 || e.shiftKey, still });
   stage.setPointerCapture(e.pointerId);
   if (pointers.size > 1) pinched = true;
   if (pointers.size === 2) lastPinch = spread();
@@ -369,7 +421,7 @@ stage.addEventListener('pointermove', (e) => {
   if (!prev) return;
   const dx = e.clientX - prev.x;
   const dy = e.clientY - prev.y;
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: prev.pan });
+  pointers.set(e.pointerId, { ...prev, x: e.clientX, y: e.clientY });
   if (pointers.size === 2) {
     const d = spread();
     if (lastPinch > 0 && d > 0) zoomBy(lastPinch / d);
@@ -377,7 +429,7 @@ stage.addEventListener('pointermove', (e) => {
     pan(dx / 2, dy / 2); // 動いたのは片方の指なので、2本の中点の移動はその半分
   } else if (prev.pan) {
     pan(dx, dy);
-  } else if (!pinched) {
+  } else if (!pinched && !prev.still) {
     view.yaw -= dx * 0.01;
     view.target.applyAxisAngle(new THREE.Vector3(0, 1, 0), -dx * 0.01); // 移動したあとも、横回転の軸は楽器の中心のまま
     view.pitch = Math.max(-1.2, Math.min(1.2, view.pitch + dy * 0.01));
