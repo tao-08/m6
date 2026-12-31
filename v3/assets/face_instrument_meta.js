@@ -135,11 +135,16 @@ export const GRAIN_DEPTH_NAMES = ['薄め', '普通', '濃いめ'];
  * ネックとヘッドの選択肢（{ list 見本, names, order }）。neck = 今のネックの色
  * 標準が木（レスポールのリアル以外）のときは、標準とメイプルが同じ色なので1つにまとめる
  */
+/* 胴の色を、ネックとヘッドの色の欄に続けて出す。番号は base + 胴の色の番号。木の見本と同じ色は、選んでいなければ出さない */
+const bodySwatches = (FaceParts) => FaceParts.INSTRUMENT_COLORS.map((c, i) => INSTRUMENT_BURST_SWATCHES[i] || c);
+const bodyPicks = (FaceParts, base, value) => INSTRUMENT_COLOR_ORDER
+  .filter((i) => base + i === value || !FaceParts.NECK_COLORS.slice(0, FaceParts.NECK_PICK).includes(FaceParts.INSTRUMENT_COLORS[i])).map((i) => base + i);
 export function neckChoices(FaceParts, value, neck, own, color) {
+  const list = FaceParts.NECK_COLORS.slice(0, FaceParts.NECK_PICK).map((c, i) => (i === 11 ? INSTRUMENT_BURST_SWATCHES[color] || FaceParts.INSTRUMENT_COLORS[color] : c || neck));
   return {
-    list: FaceParts.NECK_COLORS.map((c, i) => (i === 11 ? INSTRUMENT_BURST_SWATCHES[color] || FaceParts.INSTRUMENT_COLORS[color] : c || neck)),
-    names: [own ? '標準' : 'メイプル', 'メイプル', 'ナチュラル', 'マホガニー', 'ウォルナット', 'ローズウッド', 'TVイエロー', 'チェリー', '黒', 'ライトナチュラル', 'ダークナチュラル', 'ボディと同じ', '白', '赤', '青', '水色', '緑', 'オレンジ', 'ピンク', '紫', 'ペールナチュラル'],
-    order: [11, 20, 0, 1, 9, 2, 10, 3, 4, 5, 6, 7, 8, 12, 13, 14, 15, 16, 17, 18, 19].filter((i) => own || i !== (value === 1 ? 0 : 1)),
+    list: [...list, ...bodySwatches(FaceParts)],
+    names: [own ? '標準' : 'メイプル', 'メイプル', 'ナチュラル', 'マホガニー', 'ウォルナット', 'ローズウッド', 'TVイエロー', 'チェリー', '黒', 'ライトナチュラル', 'ダークナチュラル', 'ボディと同じ', '白', '赤', '青', '水色', '緑', 'オレンジ', 'ピンク', '紫', 'ペールナチュラル', ...INSTRUMENT_COLOR_NAMES],
+    order: [...[11, 20, 0, 1, 9, 2, 10, 3, 4, 5, 6, 7, 8, 12, 13, 14, 15, 16, 17, 18, 19].filter((i) => own || i !== (value === 1 ? 0 : 1)), ...bodyPicks(FaceParts, FaceParts.NECK_PICK, value)],
   };
 }
 /** アコースティックの 0 は濃い木で、3 がネックと同じ。ほかの形はどちらもネックと同じなので1つにまとめる */
@@ -149,9 +154,9 @@ export function headChoices(FaceParts, parts, pre, neck) {
   const woods = FaceParts.HEAD_WOODS; // 4 から後ろの木の色
   const after = woods.map((_, i) => i + 4);
   return {
-    list: [dark ? '#3a2523' : neck, INSTRUMENT_BURST_SWATCHES[color] || FaceParts.INSTRUMENT_COLORS[color], '#1f1c22', neck, ...woods.map((i) => FaceParts.NECK_COLORS[i])],
-    names: [dark ? '濃い木' : 'ネックと同じ', 'ボディと同じ', '黒', 'ネックと同じ', 'メイプル', 'ナチュラル', 'ライトナチュラル', 'ダークナチュラル', 'マホガニー', 'ウォルナット', 'ローズウッド'],
-    order: [...(dark ? [3, 0] : [parts[`${pre}Head`] === 3 ? 3 : 0]), ...after, 1, 2],
+    list: [dark ? '#3a2523' : neck, INSTRUMENT_BURST_SWATCHES[color] || FaceParts.INSTRUMENT_COLORS[color], '#1f1c22', neck, ...woods.map((i) => FaceParts.NECK_COLORS[i]), ...bodySwatches(FaceParts)],
+    names: [dark ? '濃い木' : 'ネックと同じ', 'ボディと同じ', '黒', 'ネックと同じ', 'メイプル', 'ナチュラル', 'ライトナチュラル', 'ダークナチュラル', 'マホガニー', 'ウォルナット', 'ローズウッド', ...INSTRUMENT_COLOR_NAMES],
+    order: [...(dark ? [3, 0] : [parts[`${pre}Head`] === 3 ? 3 : 0]), ...after, 1, 2, ...bodyPicks(FaceParts, FaceParts.HEAD_PICK, parts[`${pre}Head`])],
   };
 }
 // バインディングの色と種類。番号は face_parts.js の BIND_COLORS・bindOf

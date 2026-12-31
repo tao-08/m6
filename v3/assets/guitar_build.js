@@ -1356,14 +1356,16 @@ function stringed(p, bass, detail = 1) {
   const sheened = (finish, value = sheen) => (skins && finish ? withSheen(finish, value, bodySheen !== 1) : finish);
   const neckFinish = sheened(skins && neckKind >= NECK_KIND ? `${neckBase}:${neckKind}-${neckDepth}-0-0-0-0-${cuts.neck}` : woodSkin(neckBase, 0, neckKind, neckDepth));
   const headWood = FaceParts.NECK_COLORS[FaceParts.HEAD_WOODS[p[`${pre}Head`] - 4]]; // 選んだ木の色のヘッド
-  const headColor = headWood || [neckWood, color, '#1f1c22', neckWood][p[`${pre}Head`]];
+  const headPick = p[`${pre}Head`] >= FaceParts.HEAD_PICK ? p[`${pre}Head`] - FaceParts.HEAD_PICK : null; // 胴の色から選んだヘッドの色
+  const pickBurst = headPick === null ? null : burstOf(pre, p[`${pre}Shape`], headPick);
+  const headColor = headWood || (headPick === null ? [neckWood, color, '#1f1c22', neckWood][p[`${pre}Head`]] : pickBurst ? pickBurst[Math.floor(pickBurst.length / 2)][1] : STAINS[headPick] ?? COLORS[headPick]);
   // 指板の横のフチの色。白・クリーム・黒は形ごとの色のまま、そのほかの色は胴とそろえる
   const boardBind = bass ? (rickBass ? '#ffffff' : null) : BOARD_BINDS[p.gtShape];
   const boardEdge = p.real && boardBind ? (bind > 3 ? bindColor : boardBind) : null;
   const own = body.headShape || (body.curves?.head ? (p.real && body.curves.realHead ? { ...body.curves, ...body.curves.realHead } : body.curves) : null); // realHead = リアルだけのヘッドの実寸
   const tilted = Boolean(p.real && real && own && !heelHalf && !c?.headless); // ネックスルーとセットネック。ネックからヘッドまでを1つの面でつなぐ
   const headIsBody = own?.headColor === 'body' || p[`${pre}Head`] === 1;
-  const headBursts = headIsBody && bursts ? bursts : null;
+  const headBursts = headIsBody ? bursts || null : pickBurst || null;
   const headHex = own?.headColor === 'body' ? color : (own?.woodColor && !p[`${pre}Head`]) ? own.woodColor : headColor; // ヘッドの色
   const headEdge = headBursts ? headBursts[0][1] : headHex; // ヘッドの縁とナットの先の色。サンバーストは縁の色
   const sparkle = headIsBody && age === GLITTER ? GLITTER : 0;

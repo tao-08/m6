@@ -19,7 +19,7 @@ import { puColorOf, PICKUP_BLACK_HUM } from './guitar_pickup.js';
 import { isOil } from './guitar_paint.js';
 import { buildInstrument } from './instrument_build.js';
 import { createStickers, SIZE } from './instrument_stickers.js';
-import { createSteps, WOODS, WOOD_ORDER, FLAT_GRAINS, woodAs, NECK_PAINTS } from './instrument_steps.js';
+import { createSteps, WOODS, WOOD_ORDER, FLAT_GRAINS, woodAs, NECK_PAINTS, isNeckPaint } from './instrument_steps.js';
 import { sound } from './instrument_effects.js';
 import { isOff, isStringless, takeOff, withOff } from './instrument_stage.js';
 import { xray } from './instrument_xray.js';
@@ -1220,8 +1220,27 @@ function swatchGroup(title, key, list, names, order = null, of = (v) => v, to = 
   return group;
 }
 
+/** 色が多い欄は3行まで出し、右下の「…」で全部を出す。選んでいる色は3行の中に残す */
+function fewSwatches(build) {
+  const [group] = build();
+  const list = group.querySelector('.isim-swatches');
+  const all = [...list.querySelectorAll('.isim-swatch')];
+  const limit = list.querySelector('.isim-swatch--bare') ? 18 : 20; // 「塗装なし」は3つ分の幅
+  if (all.length <= limit + 1) return [group];
+  const shown = new Set(all.slice(0, limit));
+  const picked = all.find((button) => button.getAttribute('aria-pressed') === 'true');
+  if (picked && !shown.has(picked)) { shown.delete(all[limit - 1]); shown.add(picked); }
+  for (const button of all) if (!shown.has(button)) button.remove();
+  list.classList.add('is-few');
+  list.append(el('button', { type: 'button', class: 'isim-swatch isim-swatch--more', 'aria-label': 'すべての色', text: '…', on: { click: () => openMore(group, build) } }));
+  return [group];
+}
+
 /** 組み立てのネックの色。塗装なし（bare = ネックの木の番号）も選べる。塗り直すと艶は形の標準に戻す */
 function neckPaint(pre, necksOf, bare) {
+  return fewSwatches(() => [fullNeckPaint(pre, necksOf, bare)])[0];
+}
+function fullNeckPaint(pre, necksOf, bare) {
   const key = `${pre}Wood`;
   const none = parts[key] === bare && parts[`${pre}NeckFinish`] === 3;
   const [group] = neckGroups(pre, necksOf, (i) => setParts({ [key]: i, ...(parts[`${pre}NeckFinish`] === 3 ? { [`${pre}NeckFinish`]: 0 } : {}) })).neck;
@@ -1313,7 +1332,7 @@ function openMore(group, build) {
   openSheet(moreSheet);
 }
 // 選んだら閉じる（選ぶ処理は見本のボタンが先に済ませる）
-moreSheet.addEventListener('click', (e) => { if (e.target.closest('.isim-thumb, .isim-variant')) moreSheet.close(); });
+moreSheet.addEventListener('click', (e) => { if (e.target.closest('.isim-thumb, .isim-variant, .isim-swatch')) moreSheet.close(); });
 moreSheet.addEventListener('close', () => moreSheet.querySelector('[data-more]').replaceChildren());
 
 /* ----- ピックアップ ----- */
@@ -1649,15 +1668,19 @@ function neckGroups(pre, necksOf = () => true, pick = undefined) {
   ], finish: [
     // 艶の出る裏を斜めから写す
     finishGroup('ネックの塗装', `${pre}NeckFinish`, NECK_FINISH_NAMES, ['neck', 0.06, 0, 3.6], neckFinishOf({ ...parts, [`${pre}NeckFinish`]: 0 }, pre)),
-    ...(noHead(pre) ? [] : [swatchGroup('ヘッド', `${pre}Head`, heads.list, heads.names, heads.order)]),
+    ...(noHead(pre) ? [] : fewSwatches(() => [swatchGroup('ヘッド', `${pre}Head`, heads.list, heads.names, heads.order)])),
   ] };
 }
 /** 編集画面のネックのタブ。指板とネックは木材の名前のカードで選び、ネックの塗りつぶしの色は別の欄 */
 function neckSections(pre) {
-  const { board, inlay, fret, neck, finish } = neckGroups(pre, (i) => NECK_PAINTS.includes(i));
-  const [paint, grain] = neck;
-  paint.querySelector('.isim-group__title').textContent = 'ネックの色';
-  return [...stepGroups.boardWoods(), ...board.slice(2), ...inlay, ...fret, neckWoodGroup(pre), grain, paint, ...finish];
+  const { board, inlay, fret, neck, finish } = neckGroups(pre, isNeckPaint);
+  const [, grain] = neck;
+  const paint = fewSwatches(() => {
+    const [group] = neckGroups(pre, isNeckPaint).neck;
+    group.querySelector('.isim-group__title').textContent = 'ネックの色';
+    return [group];
+  });
+  return [...stepGroups.boardWoods(), ...board.slice(2), ...inlay, ...fret, neckWoodGroup(pre), grain, ...paint, ...finish];
 }
 /** ネックの木材。0 は形の標準の色で、メイプルと同じ形ではメイプルにまとめる */
 function neckWoodGroup(pre) {

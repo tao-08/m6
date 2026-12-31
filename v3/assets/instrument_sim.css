@@ -167,6 +167,10 @@
 .isim-memo textarea { resize: vertical; } /* メモ枠は縦だけ伸ばす */
 
 .isim-swatches { --swatch-gap: 8px; display: flex; flex-wrap: wrap; gap: var(--swatch-gap); }
+.isim-swatches.is-few { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); justify-items: center; align-items: center; max-width: 420px; } /* いつも3行 */
+.isim-swatches.is-few .isim-swatches__rule { display: none; }
+.isim .isim-group .isim-swatches.is-few .isim-swatch--bare { grid-column: span 3; }
+.isim-swatch--more { font-weight: 800; color: var(--muted); }
 .isim-swatches__rule { align-self: stretch; width: 1px; margin: 2px calc(var(--swatch-gap) / -2 - .5px); background: var(--border); } /* 区切りは空きの中に引き、色の間隔と列を変えない */
 .isim-swatch {
   width: 40px;

@@ -76,7 +76,8 @@ for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) {
   for (const real of [false, true]) {
     const looks = ids.map((i) => create({ ...FaceParts.normalize({ [key]: i }), real }, 1).geometry.attributes.color.array.join());
     assert.equal(looks[0], looks[1], `${key}: 標準がメイプルではない`);
-    assert.equal(new Set(looks).size, ids.length - 1, `${key}: 色が変わらない`);
+    assert.equal(new Set(looks.slice(0, FaceParts.NECK_PICK)).size, FaceParts.NECK_PICK - 1, `${key}: 色が変わらない`);
+    assert.ok(new Set(looks.slice(FaceParts.NECK_PICK)).size > 40, `${key}: 胴の色から選んだ色が変わらない`);
   }
 }
 const behind = (gtWood) => { // 胴の裏の色

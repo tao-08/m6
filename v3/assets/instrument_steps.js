@@ -39,6 +39,7 @@ export const woodAs = (wood, flat) => ({ ...wood, grain: flat ? wood.flat : wood
 /** 選び直すと、工程に入ったときの取り付けの動きをもう一度見せる欄 */
 const REPLAYS = { inlay: ['Inlay', 'InlayColor'], fret: ['Fret'], join: ['Plate'] };
 export const NECK_PAINTS = [6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 19]; // gtWood・baWood の塗装。残りは木
+export const isNeckPaint = (i) => NECK_PAINTS.includes(i) || i >= FaceParts.NECK_PICK; // 胴の色から選んだものも塗装
 const GIBSON = { gt: [2, 5, 6, 7, 8, 9, 21, 22], ba: [] }; // 初めの木材をマホガニーにする形
 
 const STEPS = [
@@ -489,7 +490,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       case 'figure': return g.patterns(!own.painted[p] || INSTRUMENT_BURST_SWATCHES[value('Color')] ? woodOf().grain : 0); // 単色は木目を隠す
       case 'paint': return g.paint({
         painted: Boolean(own.painted[p]), bare: woodOf(), paint, strip,
-        necks: apart() ? null : (i) => NECK_PAINTS.includes(i) || i === neckAt() || i === value('Wood'), bareNeck: neckAt(),
+        necks: apart() ? null : (i) => isNeckPaint(i) || i === neckAt() || i === value('Wood'), bareNeck: neckAt(),
       });
       case 'age': return g.age();
       case 'neck': return g.neckWoods(neckAt(), (i) => { own.neck[p] = i; sim.setParts({ [`${p}Wood`]: i }); });
@@ -497,7 +498,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       case 'inlay': return g.inlay();
       case 'fret': return g.fret();
       case 'varnish': return [
-        g.neckPaint((i) => NECK_PAINTS.includes(i) || i === neckAt() || i === value('Wood'), neckAt()),
+        g.neckPaint((i) => isNeckPaint(i) || i === neckAt() || i === value('Wood'), neckAt()),
         ...g.neckFinish(),
       ];
       case 'join': return [...g.plate(), ...g.screws('neck').map((group) => { group.classList.add('isim-zoom-neck'); return screwCard('neck')(group); })];
@@ -819,7 +820,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
         change();
         mover.turnTo(viewOf(current().id, screwsBehind(current().id)));
       } else if (keys.length) {
-        const painting = current().id === 'paint' || current().id === 'varnish' && names.includes('Wood') && NECK_PAINTS.includes(next[`${pre()}Wood`]);
+        const painting = current().id === 'paint' || current().id === 'varnish' && names.includes('Wood') && isNeckPaint(next[`${pre()}Wood`]);
         const entry = patterned && NATURAL.includes(next[`${pre()}Grain`]) ? { effect: spray, plain: true } // 塗った上は削らない
           : effectOf(names, pre(), next, painting) || { effect: spray, plain: true };
         sound.wake();
