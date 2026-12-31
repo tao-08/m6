@@ -621,7 +621,7 @@ function instrumentGroups() {
   return [tabs, thumbs(`${pre}Shape`, 'シェイプ', `thing:${pre}`), swatch(`${pre}Color`, '色'), {
     type: 'fine',
     groups: [
-      { type: 'thumbs', key: `${pre}Grain`, title: '木目', frame: `thing:${pre}`, close: true, only: GRAIN_ORDER, names: GRAIN_ORDER.map((i) => GRAIN_NAMES[i]) },
+      { type: 'thumbs', key: `${pre}Grain`, title: '木目', frame: `thing:${pre}`, close: true, only: GRAIN_ORDER.filter((i) => i < 14), names: GRAIN_ORDER.filter((i) => i < 14).map((i) => GRAIN_NAMES[i]) },
       edit.parts[`${pre}Grain`] && { type: 'thumbs', key: `${pre}GrainDepth`, title: '木目の濃さ', frame: `thing:${pre}`, close: true, only: [0, 1, 2], names: GRAIN_DEPTH_NAMES },
       ...(edit.parts[`${pre}Grain`] && !noHead ? [toggle('GrainBody', 'ボディの木目'), toggle('GrainHead', 'ヘッドの木目')] : []),
       guard.order.length > 0 && { type: 'thumbs', key: `${pre}Guard`, title: 'ピックガード', frame: `thing:${pre}`, close: true, current: guard.modelOf(edit.parts[`${pre}Guard`]), only: guard.order, names: guard.order.map((i) => guard.names[i]) },

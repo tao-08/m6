@@ -7,7 +7,7 @@ import { floydRose, wrapBar } from './guitar_floyd.js';
 import { roundPlate, circle, smoothNormals, smoothExtrude } from './guitar_geometry.js';
 import { diamondBand } from './guitar_knob.js';
 import { DARK, METALS } from './guitar_paint.js';
-import { FLOYD_SHAPES, PACIFICA } from './guitar_rules.js';
+import { FLOYD_SHAPES, MM, PACIFICA } from './guitar_rules.js';
 import { rickBassBridge } from './guitar_rick_bass.js';
 import { bridgeTools, BRASS, headStud, slotScrew, domeScrew, fastener, heldScrew } from './guitar_screws.js';
 import { curveShape } from './guitar_shapes.js';
@@ -62,9 +62,9 @@ function vintagePlate(t, { w, top, low, wall, f }) {
   t.add(new THREE.ExtrudeGeometry(profile, { depth: w - 0.001, bevelEnabled: false, curveSegments: 6 }).rotateX(PI / 2).rotateZ(PI / 2).translate(-(w - 0.001) / 2, 0, f));
 }
 /** 全体にねじを切った丸い駒と、高さを決める六角穴の2本のネジ */
-function threadedSaddle(b, t, x, y, f, wide, metal) {
-  const [out, core, half, chamfer] = [0.0057, 0.0049, wide / 2, 0.0007];
-  const turns = Math.max(5, Math.round((wide - chamfer * 2) / 0.0019));
+function threadedSaddle(b, t, x, y, f, wide, metal, { out = 0.0057, z = 0.0174, thread = 0.0019 } = {}) {
+  const [core, half, chamfer] = [out - 0.0008, wide / 2, 0.0007];
+  const turns = Math.max(5, Math.round((wide - chamfer * 2) / thread));
   const pitch = (wide - chamfer * 2) / turns;
   const line = [[0, -half], [out - chamfer, -half], [core, -half + chamfer]];
   for (let i = 0; i < turns; i++) { // 山は少し平ら、谷は細い
@@ -74,13 +74,34 @@ function threadedSaddle(b, t, x, y, f, wide, metal) {
   line.push([out - chamfer, half], [0, half]);
   for (let i = 1; i < line.length; i++) {
     const valley = line[i][0] === core || line[i - 1][0] === core;
-    const g = new THREE.LatheGeometry([line[i - 1], line[i]].map(([r, h]) => new THREE.Vector2(r, h)), 12).rotateZ(-PI / 2).translate(x, y, f + 0.0174);
-    t.add(g, valley && line[i][0] === core ? t.dim(0.34) : metal);
+    const g = new THREE.LatheGeometry([line[i - 1], line[i]].map(([r, h]) => new THREE.Vector2(r, h)), 12).rotateZ(-PI / 2).translate(x, y, f + z);
+    t.add(g, valley && line[i][0] === core ? darker(metal, 0.34) : metal);
   }
   for (const d of [-0.34, 0.34]) {
-    t.stud(0.0017, x + d * wide, y, f + 0.0185, f + 0.0237, t.dim(0.12), 5);
-    b.add(new THREE.CircleGeometry(0.0009, 6).translate(x + d * wide, y, f + 0.0238), DARK);
+    t.stud(0.0017, x + d * wide, y, f + z + 0.0011, f + z + out + 0.0006, t.dim(0.12), 5);
+    b.add(new THREE.CircleGeometry(0.0009, 6).translate(x + d * wide, y, f + z + out + 0.0007), DARK);
   }
+}
+/**
+ * ジャズマスター・ジャガー・ムスタングの駒の台。両端の丸い板の前後を曲げ起こした、溝の形の1枚の金属（オールパーツ SB-0210 の写真と寸法 88 × 19mm）。
+ * 壁は中央が高く、両端の柱の手前で板まで下りる。2本の柱に載り、胴やピックガードから浮く。
+ * low = 板の下の面、thick = 板の厚み、high = 壁の高さ。返す値は [ネック側の壁の外の面, 後ろの壁の外の面]
+ */
+function channelBridge(b, t, { y, f, low, thick, high }) {
+  const [w, h, wall, post] = [88 * MM, 19 * MM, 1.5 * MM, 36.5 * MM];
+  t.plate(w, h, h * 0.47, 0, y, f + low, f + low + thick);
+  const half = w / 2 - h * 0.3;
+  const side = new THREE.Shape().moveTo(-half, 0).lineTo(half, 0).bezierCurveTo(half * 0.9, high * 0.62, half * 0.66, high * 0.86, 0, high).bezierCurveTo(-half * 0.66, high * 0.86, -half * 0.9, high * 0.62, -half, 0);
+  const soft = 0.0003;
+  for (const out of [y + h / 2, y - h / 2 + wall]) {
+    t.add(smoothExtrude(side, { depth: wall - soft * 2, bevelEnabled: true, bevelSize: soft, bevelThickness: soft, bevelOffset: -soft, bevelSegments: 1, curveSegments: 12 }).rotateX(PI / 2).translate(0, out - soft, f + low + thick * 0.5));
+  }
+  for (const d of [-1, 1]) {
+    t.stud(0.0058, d * post, y, f, f + low - 0.0004, t.dim(0.06), 24); // 胴に埋めた受けの筒
+    t.stud(0.0034, d * post, y, f, f + low + thick + 0.0003, t.dim(0.12), 20); // 高さを合わせる柱
+    b.add(new THREE.CircleGeometry(0.0019, 6).translate(d * post, y, f + low + thick + 0.0004), DARK);
+  }
+  return [y + h / 2, y - h / 2];
 }
 /** オクターブ調整のネジ。駒から立ち上がりまで、ばねを巻いた軸が通り、外の面にプラスの頭が出る */
 function intonationScrew(t, x, from, end, z, metal) {
@@ -470,22 +491,16 @@ export function detailedBridge(b, kind, c, p, at) {
     });
   }
   if (kind === 'offset') { // 両端の丸い台に、ねじ山の駒が6つ
-    const w = Math.max(s ? s.w : 0, span + 0.022);
     const saddle = c.saddleColor && metal === METALS[0] ? c.saddleColor : metal;
-    t.plate(w, 0.0155, 0.0076, 0, y - 0.001, f + 0.005, f + 0.0118);
-    shadow(span + step, 0.0105, 0, y - 0.0002, 0.012);
-    t.block(span + step + 0.003, 0.0016, 0, y - 0.0062, f + 0.0118, f + 0.0172); // 後ろの立ち上がり
-    for (const side of [-1, 1]) {
-      const x = side * (w / 2 - 0.0065);
-      t.stud(0.0034, x, y - 0.001, f + 0.0118, f + 0.0124, t.dim(0.12));
-      t.dot(0.0018, x, y - 0.001, f + 0.0126, DARK);
-    }
-    for (const x of xs) {
-      t.barX(0.0044, step * 0.88, x, y, f + 0.0186, saddle);
-      for (let k = -2; k <= 2; k++) t.barX(0.0048, 0.0008, x + k * step * 0.16, y, f + 0.0186, darker(saddle, 0.22));
-      t.barY(0.0019, 0.0018, x, y - 0.0078, f + 0.0148, metal, 10);
-    }
-    return xs.map(() => [[y, TOP], [y - 0.003, 0.0234]]);
+    const [z, out] = [0.0186, 0.0048]; // 駒の中心の高さと太さ
+    const [, back] = channelBridge(b, t, { y: y - 0.001, f, low: 0.0121, thick: 0.0015, high: 0.0068 });
+    return xs.map((x, i) => {
+      const yi = y + STAGGER[i] * 0.7 + 0.0018;
+      threadedSaddle(b, t, x, yi, f, step * 0.94, saddle, { out, z, thread: 0.0013 });
+      intonationScrew(t, x, yi - 0.0042, back, f + 0.0168, metal);
+      t.barY(0.0011, 0.0025, x, yi + 0.005, f + 0.0168, t.dim(0.15)); // 駒を抜けたネジの先
+      return [[yi, TOP], [yi - 0.003, 0.0234]];
+    });
   }
   if (kind === 'prsWrap') { // PRS のストップテール。弦は後ろから回り、段の付いた山（真ちゅう入り）で支える。両端の爪を大きい柱に掛ける
     const post = span / 2 + 0.0148;
@@ -554,30 +569,15 @@ export function detailedBridge(b, kind, c, p, at) {
     return xs.map(() => [[y, TOP]]);
   }
   if (kind === 'mustang') { // ムスタング型。溝を切った丸い筒の駒が6つ。前後の反った壁の間に並び、後ろの壁のネジで前後を合わせる
-    const w = Math.max(s ? s.w : 0, span + 0.033);
-    const front2 = y + 0.0085;
-    const back = y - 0.0125;
-    t.plate(w, front2 - back, 0.0095, 0, (front2 + back) / 2, f + 0.005, f + 0.0095);
-    shadow(span + step, 0.016, 0, y - 0.002, 0.0097);
-    for (const [at2, high] of [[front2, 0.0072], [back + 0.0018, 0.0058]]) { // 中ほどが高い壁
-      const half = w / 2 - 0.006;
-      const wall = new THREE.Shape();
-      wall.moveTo(-half - 0.003, 0).lineTo(half + 0.003, 0).quadraticCurveTo(half * 0.82, high, half * 0.55, high).lineTo(-half * 0.55, high).quadraticCurveTo(-half * 0.82, high, -half - 0.003, 0);
-      t.add(new THREE.ExtrudeGeometry(wall, { depth: 0.0018, bevelEnabled: false, curveSegments: 8 }).rotateX(PI / 2).translate(0, at2, f + 0.0095));
-    }
-    for (const side of [-1, 1]) { // 高さを合わせる柱の穴
-      const x = side * (w / 2 - 0.0055);
-      t.stud(0.0033, x, y - 0.002, f, f + 0.0102, t.dim(0.12));
-      t.dot(0.0019, x, y - 0.002, f + 0.0104, DARK);
-    }
+    const [, back] = channelBridge(b, t, { y: y - 0.001, f, low: 0.0119, thick: 0.0012, high: 0.0068 });
     return xs.map((x, i) => {
-      const yi = y + STAGGER[i];
+      const yi = y + STAGGER[i] * 0.7 + 0.0018;
       const wide = step * 0.94;
       t.barX(0.0047, wide, x, yi, f + 0.018, metal, 18);
       for (const d of [-0.3, 0.3]) t.barX(0.0049, 0.0007, x + d * wide, yi, f + 0.018, t.dim(0.3), 18); // 弦の溝の両わきの筋
       t.barX(0.0049, 0.0011, x, yi, f + 0.018, t.dim(0.45), 18);
-      t.screw(x, yi - 0.0042, back - 0.0004, f + 0.0138);
-      t.barY(0.0012, 0.005, x, yi + 0.006, f + 0.0138, t.dim(0.15)); // 駒を抜けたネジの先
+      intonationScrew(t, x, yi - 0.0042, back, f + 0.0163, metal);
+      t.barY(0.0011, 0.0025, x, yi + 0.005, f + 0.0163, t.dim(0.15)); // 駒を抜けたネジの先
       return [[yi, TOP], [yi - 0.0036, 0.0222]];
     });
   }

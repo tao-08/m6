@@ -50,7 +50,7 @@ export const PACIFICA = { curves: { // ヤマハ パシフィカ
     ...PA_HEAD,
     frets: 22,
     marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
-    real: { string: 648, frets: 22, neck: [41, 56], spread: 53, past: 0.0136 },
+    real: { string: 648, frets: 22, neck: [41, 56], spread: 53, past: 0.0136, straight: true }, // straight = 指板の胴の側の端が、丸く張り出さずまっすぐ,
   },
   gentleEdge: [0.0015, 0.0058], neck: 0.1 };
 
