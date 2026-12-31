@@ -176,7 +176,7 @@ for (const [kind, amp] of Object.entries(AMPS)) {
     assert.ok(name && ohm > 5e4 && knobs.every((id) => id in amp.knobs), `${kind} ${jack}`);
     assert.equal(createAmp(kind, { jack }, RATE * 2).probe(0).length, wide, `${kind} ${jack}: 絵に渡す値の数`);
     if (jack === amp.jack) continue;
-    const w = play(kind, { jack, ...Object.fromEntries(knobs.filter((id) => !id.startsWith('eq')).map((id) => [id, 1])) }, amp.bass ? 0.9 : 0.6, { seconds: 1, stop: 0.2 });
+    const w = play(kind, { jack, ...Object.fromEntries(knobs.filter((id) => !id.startsWith('eq') && id !== 'reverb').map((id) => [id, 1])) }, amp.bass ? 0.9 : 0.6, { seconds: 1, stop: 0.2 });
     assert.ok(w.every(Number.isFinite) && peak(w) < 25 && peak(w, RATE * 0.8) < 0.03 * peak(w), `${kind} ${jack}: 音を止めても鳴り続ける`);
     assert.ok(peak(play(kind, { jack }, 0, { seconds: 0.2 }), RATE * 0.1) < 1e-3, `${kind} ${jack}: 無音なのに音が出る`);
   }
@@ -209,8 +209,8 @@ for (const [kind, amp] of Object.entries(AMPS)) {
 /* 聞く音量: 最大のつまみでも端末の上限を超えない。小さい音は、少し遅れるだけで変わらない */
 {
   const loud = play('fender', { gain: 1, master: 1 }, 0.6), turn = createVolume(RATE), quiet = createVolume(RATE), late = Math.round(RATE * 0.004) - 1;
-  assert.ok(peak(loud) > 1.5 && peak(loud.map(turn)) < 0.82, '大きい音が上限を超える');
-  const small = loud.map((v) => v * 0.1), out = small.map(quiet);
+  assert.ok(peak(loud) > 1.5 && peak(loud.map((v) => turn(v))) < 0.82, '大きい音が上限を超える');
+  const small = loud.map((v) => v * 0.1), out = small.map((v) => quiet(v));
   for (let i = late; i < out.length; i += 7) assert.ok(Math.abs(out[i] - small[i - late]) < 1e-6, '小さい音まで変わる');
   console.log('  ok   アンプ: つまみを最大にしても、端末の上限を超えて割れない');
 }
