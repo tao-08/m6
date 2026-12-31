@@ -219,6 +219,7 @@ export function topFace(b, poly, size, height, color, finish = 'body', coarse = 
   // holes = 面にあける穴の輪郭
   // coarse = [一辺, 細かくする所か] を渡すと、ほかの所は一辺まで粗くする（色が場所で変わらない面に使う）
   // size = [横, 縦] を渡すと、縦横で網目の細かさを変える（横じまは縦だけ細かくする）
+  if (b.far) [size, coarse, calm] = [0.03, null, 0];
   const kept = b.faces?.next();
   if (kept) return addFace(b, kept, finish);
   const [sx, sy] = Array.isArray(size) ? size : [size, size];

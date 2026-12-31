@@ -134,7 +134,7 @@ function stringed(p, bass, detail = 1) {
   const bindFinish = skins && BIND_FINISHES[bindPick];
   const bindTone = (line) => (line ? [bindLineColor(bindPick), { finish: 'body' }] : [bindColor, { finish: bindFinish || 'body' }]);
   const bindGap = bindGapColor(bindPick);
-  const scoop = p.real && body.curves?.scoops && !bind ? scoops(poly, body.curves.scoops, body.curves.scale / 1000, body.curves.scoopSize || { width: 0.021, depth: 0.011, root: 0.037 })
+  const scoop = p.farBody ? null : p.real && body.curves?.scoops && !bind ? scoops(poly, body.curves.scoops, body.curves.scale / 1000, body.curves.scoopSize || { width: 0.021, depth: 0.011, root: 0.037 })
     : plump && body.curves.facets ? facets(poly, body.curves.facets, body.curves.scale / 1000, body.curves.facetSize || { depth: 0.0145, wide: 0.034 }) : null;
   const drop = scoop ? scoop.drop : contour && !bind ? (x, y) => FOREARM_DEPTH * carve.forearm(x, y) : null; // 肘の削りで表が下がる深さ（フチのある胴は平らなまま）
   // レスポール（リアル）: サンバーストとゴールドトップは、裏・側面・ネックがマホガニー
@@ -164,7 +164,9 @@ function stringed(p, bass, detail = 1) {
   // バインディングは明るい色で輪郭の折れが目立つので、付けたときも細かく割る
   const coarse = detail > 2 && !bass && ([...THICK_BOTTOM, PRS].includes(p.gtShape) || (bind && body.innerLine)) ? (bind && body.innerLine ? 14 : 24) : detail > 2 && (chosenBind || body.curves?.heelTip) ? 16 : detail > 1 ? (p.real ? 10 : 14) : 5;
   // 大きく映すリアルの胴は、曲がりに合わせて割る。裏の輪郭が別にある胴は、表と点の数をそろえるので今までどおり
-  const curve = detail > 2 && p.real && body.curves && !body.curves.bodyBack ? SMOOTH : coarse;
+  // farBody = 胴が写らない見本（ナット・ペグ）。胴は輪郭も面も粗くして速くする
+  const curve = p.farBody ? 5 : detail > 2 && p.real && body.curves && !body.curves.bodyBack ? SMOOTH : coarse;
+  b.far = Boolean(p.farBody);
   // 胴の横の差し込み口。jackSide = 穴をあけて丸いカップ、jackPlate = 表に付ける四角い板
   const onSide = (spot) => (detail > 2 && spot ? sideJack(poly, [spot[0] * body.curves.scale / 1000, -spot[1] * body.curves.scale / 1000], flare) : null);
   const side = onSide(body.curves?.jackSide);
@@ -447,6 +449,7 @@ function stringed(p, bass, detail = 1) {
   const draped = arched > 0 && !bass && p.gtShape === PRS; // ピックガードをドームに沿わせる形
   b.part('guard');
   const guardFrom = b.size();
+  b.sticky(true); // 金属の板、板の絵や線にもステッカーを貼れるようにする
   if (guard) {
     const guardIdx = p[`${pre}GuardColor`];
     const plain = skins && body.curves?.art && [TORTOISE, TORTOISE_PLAIN].includes(guardIdx);
@@ -497,6 +500,7 @@ function stringed(p, bass, detail = 1) {
       b.add(band(rimline(), 0.0015, front + 0.0121), '#2b2b30');
     }
     if (body.curves?.art) guardArt(b, body.curves.art, body.curves.scale / 1000, front + 0.0123, detail, skins);
+    b.sticky(false);
     if (body.curves?.fingerRest) { // 指を掛ける木の棒と、留めるネジ
       const k = body.curves.scale / 1000;
       const [x, y, w, h] = body.curves.fingerRest.map((v) => v * k);
@@ -507,6 +511,7 @@ function stringed(p, bass, detail = 1) {
       }
     }
   }
+  b.sticky(false);
   const lifted = p.real && detail > 1; // 2枚目を柱とネジで浮かせる
   if (guard && body.curves?.guardTier && !lifted) { // 上に浮かせて重ねる2枚目
     const { edge, colour } = { edge: body.curves.guardTier, colour: p[`${pre}GuardColor`] === CLEAR_GUARD ? color : guardPaint };
@@ -1584,6 +1589,7 @@ function stringed(p, bass, detail = 1) {
     back: (x, y) => (y > top - HEAD_BLEND ? headPiece.back(x, y - top) : front + 0.015 - BOARD_DEEP - shaft(y) * depthAt(x * 2 / neckAt(y))),
   });
   if (p.real) b.weld(neckFrom);
+  b.far = false; // ヘッドは写る
   // ヘッドと糸巻き
   const headFrom = b.size();
   const head = HEADS[(bass ? BASS_HEADS : GUITAR_HEADS)[p[`${pre}Shape`]]];
