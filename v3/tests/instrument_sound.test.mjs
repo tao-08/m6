@@ -224,6 +224,25 @@ for (const [volume, tone] of [[1, 1], [0.6, 0.3], [1, 0]]) for (const f of [200,
   }));
   console.log(`  ok   音: アームで変わる高さが論文の実測と合う（計算 ${got.map((v) => v.toFixed(0)).join('・')}、実測 ${paper.map((v) => v[5]).join('・')} セント）。${count} の組み合わせで動く`);
 }
+/* 台ごと傾くトレモロ: 台を留めるネジか柱の列が支点で、ネジと柱は動かない */
+{
+  const { createGuitar } = await import('../assets/guitar_build.js');
+  let count = 0;
+  for (const [shape, gtArm] of [[0, 2], [0, 3], [1, 2], [9, 2], [13, 2], [15, 2]]) {
+    const guitar = createGuitar({ ...make('gt', shape, { gtArm }), real: true, screws: true }, 3), { arm, strings } = guitar.userData, at = guitar.geometry.attributes.position, name = `gt ${shape} のブリッジ ${gtArm}`;
+    const moved = (i) => arm.spans.some(({ role, from, to }) => role !== 'line' && i >= from && i < to), { names, owner } = guitar.geometry.userData.parts ?? { names: [], owner: [] }, screw = names.indexOf('bscrew');
+    const near = strings[0].nut[1] - strings[0].low[1], mm = 648 / near, gap = (arm.y - strings[5].low[1]) * mm;
+    assert.ok(gap > 5 && gap < 13, `${name}: 1弦の駒から支点まで ${gap}mm`);
+    const fixed = []; // 支点のネジ（柱は部品の名前が無いので、支点のまわりの動かない頂点）
+    for (let i = 0; i < at.count; i++) if (!moved(i) && (screw < 0 || owner[i] === screw) && Math.abs(at.getY(i) - arm.y) * mm < 4 && Math.abs(at.getZ(i) - arm.z) * mm < 3 && Math.abs(at.getX(i)) * mm < 45) fixed.push(at.getY(i));
+    assert.ok(fixed.length > 20, `${name}: 動かないネジか柱`);
+    const middle = (Math.max(...fixed) + Math.min(...fixed)) / 2;
+    if (screw >= 0) assert.ok(Math.abs(middle - arm.y) * mm < 0.5, `${name}: ネジの列 ${(middle - arm.y) * mm}mm が支点とずれる`);
+    assert.ok(!(screw >= 0 && [...owner].some((v, i) => v === screw && moved(i))), `${name}: 支点のネジが動く`);
+    count++;
+  }
+  console.log(`  ok   トレモロの支点が、台を留めるネジか柱の列にある（${count} 種類）`);
+}
 /* 電流: 絵の並びに 1/60 秒ごと。アコースティックには無い。鳴っている間は見える大きさが残る */
 const { flow } = sing(strat, { string: 1, seconds: 4 }), row = (sec) => FLOWS.map((_, j) => flow[Math.floor(sec * FLOW_RATE) * FLOWS.length + j]);
 assert.ok(flow.length === 4 * FLOW_RATE * FLOWS.length && flow.every(Number.isFinite) && sing(acoustic, { string: 1, seconds: 1 }).flow === null);

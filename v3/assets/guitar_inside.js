@@ -672,8 +672,8 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
   if (seat) {
     const hole = (x, y, r, deep = 24) => add('bridge', roundRect(x * MM, y, r * 2 * MM, r * 2 * MM, r * MM, 0, r > 3 ? 6 : 3), deep * MM, { dark: 0.3 });
     if (seat.kind === 'trem') {
-      add('bridge', roundRect(0, seat.top - 29 * MM, 86 * MM, 19 * MM, 4 * MM), -back - 2 * MM, { dark: 0.12 }); // 裏まで抜ける
-      for (let i = 0; i < 6; i++) hole((i - 2.5) * 11.2, seat.top - 4.5 * MM, 1.6);
+      add('bridge', roundRect(0, seat.top - seat.block * MM, 86 * MM, 19 * MM, 4 * MM), -back - 2 * MM, { dark: 0.12 }); // ブロックの入る穴。裏まで抜ける
+      for (let i = 0; i < 6; i++) hole((i - 2.5) * 11.2, seat.pivot, 1.6);
     }
     if (seat.kind === 'tele') for (let i = 0; i < 6; i++) hole((i - 2.5) * 10.8, bridge + (i % 2 ? -5 : 3) * MM - 6 * MM, 1.7);
     if (seat.kind === 'slots') for (const side of [-1, 1]) add('bridge', roundRect(side * 26 * MM, bridge - 23 * MM, 55 * MM, 12 * MM, 6 * MM, Math.PI / 2 + side * 0.18), 26 * MM); // バネの入る2本の斜めの溝

@@ -132,11 +132,30 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
   const moves = []; // アームと一緒に動く頂点の範囲（instrument_arm.js）
   /**
    * draw が足す頂点を、アームと一緒に動く所として覚える。role = arm アーム（軸のまわりにも回る）, rock 弦留めと一緒に傾く部品, spring 下の端が止まったままのばね
-   * z = 足したときの高さ。後で胴の丸みに合わせて持ち上げた分を知るため
+   * line 張ったまま端だけが動く線（low = 動く端、nut = 止まった端。more で渡す）
+   * z = 頂点 at を足したときの高さ。後で胴の丸みに合わせて持ち上げた分を知るため。peak = 一番高い頂点
    */
-  const moving = (role, draw) => {
-    const from = size(), made = draw();
-    if (size() > from) moves.push({ role, from, to: size(), z: position[from * 3 + 2] });
+  let open = null; // 今足している、動く範囲
+  const close = () => {
+    const { from, ...rest } = open, to = size();
+    if (to === from) return;
+    let peak = from;
+    for (let i = from; i < to; i++) if (position[i * 3 + 2] > position[peak * 3 + 2]) peak = i;
+    moves.push({ ...rest, from, to, at: from, z: position[from * 3 + 2], peak: { at: peak, x: position[peak * 3], z: position[peak * 3 + 2] } });
+  };
+  const moving = (role, draw, more = {}) => {
+    open = { ...more, role, from: size() };
+    const made = draw();
+    close();
+    open = null;
+    return made;
+  };
+  /** moving の途中で足す、胴に留まったまま動かないもの（支点のネジと柱） */
+  const still = (draw) => {
+    if (!open) return draw();
+    close();
+    const made = draw();
+    open.from = size();
     return made;
   };
   /** from より後（to があればその手前まで）の頂点を、位置に応じて奥へ dz(y, z, x)、下へ dy(y, z, x) ずらす。どちらもずらす前の位置で決める */
@@ -208,7 +227,7 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
     }
   }
   return {
-    slots: (n) => { made.colors = n; }, sticky: (on) => { under = on; }, moves, moving, add, part, partNow: () => names[current], weld, crown, build, size, shift, refine, spotsOf };
+    slots: (n) => { made.colors = n; }, sticky: (on) => { under = on; }, moves, moving, still, add, part, partNow: () => names[current], weld, crown, build, size, shift, refine, spotsOf };
 }
 
 /* ----- 形の道具 ----- */

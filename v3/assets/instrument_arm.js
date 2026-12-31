@@ -63,9 +63,9 @@ export function createArm({ stage, canvas, camera, object, player, draw, active 
       for (let i = from, j = 0; i < to; i++, j += 3) {
         v.fromArray(ps, j); n.fromArray(ns, j);
         if (role === 'arm') { v.sub(arm.pin).applyQuaternion(spin).add(arm.pin); n.applyQuaternion(spin); }
-        const share = role === 'spring' ? (v.z - bottom) / (high - bottom || 1) : role === 'string' ? Math.min(1, Math.max(0, (nut[1] - v.y) / (nut[1] - low[1]))) : 1; // ばねの下の端とナットの所は動かない
+        const share = role === 'spring' ? (v.z - bottom) / (high - bottom || 1) : ['string', 'line'].includes(role) ? Math.min(1, Math.max(0, (nut[1] - v.y) / (nut[1] - low[1]))) : 1; // ばねの下の端とナットの所は動かない
         const [x, y, z] = [v.x, v.y, v.z];
-        if (role === 'string' && share < 1) v.fromArray(low); // 弦は、駒の所が動いた分だけ端が動く
+        if (['string', 'line'].includes(role) && share < 1) v.fromArray(low); // 弦は、駒の所が動いた分だけ端が動く
         const [bx, by, bz] = [v.x, v.y, v.z];
         v.sub(arm.hinge).applyQuaternion(tilt).add(arm.hinge);
         position.setXYZ(i, x + (v.x - bx) * share, y + (v.y - by) * share, z + (v.z - bz) * share);
