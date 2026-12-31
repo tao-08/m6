@@ -89,3 +89,14 @@ for (const kind of Object.keys(PEDALS)) {
   }
 }
 console.log('  ok   ペダル: つまみ・歪み・踏んでいないとき・無音・強い音');
+
+/* JC-120 につなぐ: 歪みを切ったペダルのボリュームを上げると、歪まずに音が大きくなる。電圧は、実測のコードの山（0.5V）と演奏画面の倍率 */
+{
+  const { AMPS, knobsAt, createProcessor: createAmp } = await import('../assets/instrument_amp.js');
+  assert.match(String(file('instrument_play.js')), /VOLTS = \{ gt: 0\.75,/, 'ギターの電圧は実測（sound-au.com）に合わせた値');
+  const through = (level, volts) => { const y = level === null ? play('bd2', {}, volts, 220, { on: false }) : play('bd2', { drive: 0, level }, volts), z = new Float32Array(y.length); createAmp('jc', knobsAt('jc'), RATE).process(y, z); return z; };
+  assert.ok(AMPS.jc && bent(through(null, 0.5), 220) < 0.02, `JC: ペダルなしのコードで歪む ${bent(through(null, 0.5), 220)}`);
+  for (const level of [0.5, 0.7]) assert.ok(bent(through(level, 0.2), 220) < 0.03, `JC: ボリューム ${level * 10} の単音で歪む ${bent(through(level, 0.2), 220)}`);
+  assert.ok(level(through(0.7, 0.2), 220) > 1.8 * level(through(0.5, 0.2), 220), 'JC: ボリュームを上げても音が大きくならない');
+  console.log('  ok   ペダル: JC-120 では、ボリュームを上げると歪まずに大きくなる');
+}
