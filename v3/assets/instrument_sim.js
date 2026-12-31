@@ -998,8 +998,11 @@ stageEl.append(floatEl);
 function showFloat() {
   const on = mode === 'sticker' && Boolean(stickers?.selected);
   floatEl.hidden = !on;
-  floatEl.replaceChildren(...(on ? stickerSlides(true) : []));
+  floatEl.classList.toggle('is-solo', section !== 'sticker'); // 欄を開いていないときは、PC でもここで直す
+  floatEl.replaceChildren(...(on ? [...stickerSlides(true), peelButton()] : []));
 }
+/** 選んでいるステッカーをはがすボタン。欄と浮かせた方の両方に置く */
+const peelButton = () => el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'ステッカーをはがす', title: 'はがす', on: { click: () => { stickers.remove(); renderPanel(); } } }, el('span', { class: 'icon', 'aria-hidden': 'true', text: 'delete' }));
 function stickerGroup() {
   const choices = stickers.choices();
   const { selected } = stickers;
@@ -1020,7 +1023,7 @@ function stickerGroup() {
     file,
     selected && el('div', { class: 'isim-sticker-edit' },
       ...stickerSlides(),
-      el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'ステッカーをはがす', title: 'はがす', on: { click: () => { stickers.remove(); renderPanel(); } } }, el('span', { class: 'icon', 'aria-hidden': 'true', text: 'delete' }))));
+      peelButton()));
 }
 
 /* ----- UI 描画 ----- */
@@ -1760,18 +1763,20 @@ const spread = () => { const [a, b] = [...pointers.values()]; return Math.hypot(
 let dragged = null; // 動かしているステッカー
 /**
  * 操作の切り替え。ビューは回す・拡大・移動だけ。プレイは弦・つまみ・切り替え・アームに触れる（楽器の上をなぞっても回らない）。
- * ステッカー編集は、編集の「ステッカー」を開いている間と楽器工房の仕上げの間に、1枚でも貼ってあるときだけある。全画面には無い
+ * ステッカー編集は、1枚でも貼ってあるときだけある（楽器工房では仕上げの間だけ）。「ステッカー」の欄を開くと自動で切り替わる。全画面には無い
  */
 const MODES = { view: 'ビュー', play: 'プレイ', sticker: 'ステッカー編集' };
 const MODE_ICONS = { view: 'visibility', play: 'touch_app', sticker: 'edit' };
 let mode = 'view';
 let pasting = false; // ステッカーの編集中か
+const stickable = () => canStick() && !stageEl.classList.contains('is-full') && (!steps?.on || Boolean(steps.stickable)) && Boolean(stickers?.list(instrument).length);
 /** ステッカーの編集を始めたら切り替え、終えたらビューに戻す */
 function matchMode() {
-  const now = canStick() && !stageEl.classList.contains('is-full') && Boolean(steps?.on ? steps.stickable : section === 'sticker') && Boolean(stickers?.list(instrument).length);
-  if (now === pasting) return;
+  const can = stickable(), now = can && Boolean(steps?.on || section === 'sticker');
+  const changed = now !== pasting;
   pasting = now;
-  if (now || mode === 'sticker') setMode(now ? 'sticker' : 'view');
+  if (changed && (now || mode === 'sticker')) setMode(now ? 'sticker' : 'view');
+  else if (!can && mode === 'sticker') setMode('view');
 }
 const modeBtn = root.querySelector('[data-act="mode"]');
 const modePop = root.querySelector('[data-mode-pop]');
@@ -1945,7 +1950,7 @@ root.addEventListener('click', (e) => {
   }
   if (act === 'full') setFull(!stageEl.classList.contains('is-full'));
   if (act === 'favorite') toggleFavorite();
-  if (act === 'mode') { const all = [...(pasting ? ['sticker'] : []), 'view', 'play']; setMode(all[(all.indexOf(mode) + 1) % all.length]); }
+  if (act === 'mode') { const all = [...(stickable() ? ['sticker'] : []), 'view', 'play']; setMode(all[(all.indexOf(mode) + 1) % all.length]); }
 });
 
 new ResizeObserver(resize).observe(stageEl);
@@ -1995,9 +2000,14 @@ function openCopy() {
   render();
 }
 
-// 楽器工房は、ページの上の部分を除いた残りの高さに、楽器とカードを収める（instrument_sim.css）
+// 楽器工房は、ページの上の部分と下のナビを除いた残りの高さに、楽器とカードを収める（instrument_sim.css）
 if (WORKSHOP) {
-  const fit = () => root.style.setProperty('--isim-top', `${Math.round(root.getBoundingClientRect().top + scrollY)}px`);
+  document.documentElement.classList.add('is-workshop');
+  const fit = () => {
+    const nav = document.querySelector('.nav'); // スマホは画面の下に固定されている
+    root.style.setProperty('--isim-top', `${Math.round(root.getBoundingClientRect().top + scrollY)}px`);
+    root.style.setProperty('--isim-bottom', `${nav && getComputedStyle(nav).position === 'fixed' ? nav.offsetHeight : 0}px`);
+  };
   fit();
   addEventListener('resize', fit);
 }
