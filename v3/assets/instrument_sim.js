@@ -1412,7 +1412,7 @@ function renderSections() {
   // ピックアップを選べない形では、タブを出さない
   const noPickup = instrument !== 'kb' && !(instrument === 'ba' ? FaceParts.PICKUP_SHAPES_BA.includes(parts.baShape)
     : FaceParts.PICKUP_SHAPES.includes(parts.gtShape) || FaceParts.hasPickupRing(parts));
-  const noTail = instrument !== 'gt' || parts.gtShape === FaceParts.ACOUSTIC;
+  const noTail = !hasTail();
   if ((noPickup && section === 'pickup') || (noTail && section === 'tail')) section = 'parts';
   for (const tab of sectionsEl.querySelectorAll('.tab')) {
     tab.hidden = (noPickup && tab.dataset.id === 'pickup') || (noTail && tab.dataset.id === 'tail');
@@ -1551,10 +1551,8 @@ const armOnly = (shape) => shape === 0;
 const tailBrief = () => tailGroups((build) => brief(build, 'Arm'));
 /** テールピースの色とブリッジの欄。show = ブリッジの欄の出し方 */
 function tailGroups(show) {
-  const all = allowed('gtArm') ? FaceParts.BRIDGES[parts.gtShape] : [];
-  const order = [...new Set([...STANDARD_BRIDGES[parts.gtShape], ...all])].filter((i) => all.includes(i) && (i || !armOnly(parts.gtShape)));
-  const bridge = () => (order.length ? [optionGroup('ブリッジ', 'gtArm', bridgeNames(parts.gtShape), bridgeFocus, order)] : []);
-  return [swatchGroup('テールピースの色', 'gtTail', [METALS[parts.gtMetal][0], ...METALS.map((m) => m[0])], ['パーツと同じ', ...METALS.map((m) => m[1])]), ...show(bridge)];
+  if (isOff(parts.gtOff, 'Bridge')) return show(() => bridgeGroups('gt'));
+  return [swatchGroup('テールピースの色', 'gtTail', [METALS[parts.gtMetal][0], ...METALS.map((m) => m[0])], ['パーツと同じ', ...METALS.map((m) => m[1])]), ...show(() => bridgeGroups('gt'))];
 }
 
 /** プリセットのあり・なし（ジャズマスター）。見本は左右のツノが入る幅で写す */
@@ -1587,6 +1585,17 @@ function modelGuardGroup([full]) {
 /** 今の楽器に付けられるものと、標準の色（guitar_build.js の choices） */
 const choicesNow = () => currentObj?.children[0].userData.choices || { pegs: [], bridges: [], nuts: [], plates: [] };
 const NONE = -1; // 選択肢の「なし」
+/**
+ * 「なし」も選べる部品の欄。「なし」は組み立てのときと、外してあるときに出す。値は別の項目（Off）に入る
+ * part = Off の中の名前、changesOf(番号) = 選んだときに変える項目、focus・looks = 「なし」の見本の写し方（optionThumb と同じ）
+ */
+function bareGroup(pre, part, title, key, names, imgOf, order, chosen, changesOf, focus, looks, ...rest) {
+  const off = `${pre}Off`, bare = isOff(parts[off], part);
+  const group = thumbGroup(title, key, { ...names, [NONE]: 'なし' }, (i) => (i === NONE ? optionThumb(off, withOff(0, part, true), focus, looks) : imgOf(i)),
+    [...(steps?.on || bare ? [NONE] : []), ...order], bare ? NONE : chosen, (i) => setParts({ ...(i === NONE ? {} : changesOf(i)), [off]: withOff(parts[off], part, i === NONE) }), ...rest);
+  group.classList.add('isim-small');
+  return group;
+}
 function pegGroups(pre) {
   const { pegs, button } = choicesNow();
   if (!pegs.length) return [];
@@ -1594,15 +1603,9 @@ function pegGroups(pre) {
   const back = ['peg', 0.09, 0, Math.PI + 0.5]; // 裏から斜めに写す
   const chosen = pegs.includes(parts[peg]) ? parts[peg] : 0; // ほかの形から引き継いで、このヘッドに付かないものは標準になっている
   const metal = METALS[parts[`${pre}Metal`]][0];
-  // 「なし」は選択肢の1つ。値は別の項目（Off）に入る
-  const [off, bare] = [`${pre}Off`, isOff(parts[`${pre}Off`], 'Peg')];
-  const none = steps?.on || bare;
-  const group = thumbGroup('ペグ', peg, { ...PEG_NAMES[pre], [NONE]: 'なし' }, (i) => (i === NONE ? optionThumb(off, withOff(0, 'Peg', true), back, THUMB_KEYS.Peg) : optionThumb(peg, i, back)),
-    [...(none ? [NONE] : []), ...pegs], bare ? NONE : chosen, (i) => setParts(i === NONE ? { [off]: withOff(parts[off], 'Peg', true) } : { [peg]: i, [off]: withOff(parts[off], 'Peg', false) }));
-  group.classList.add('isim-small');
   return [
-    group,
-    ...(!bare && hasPegButton({ [peg]: chosen }, pre) ? [
+    bareGroup(pre, 'Peg', 'ペグ', peg, PEG_NAMES[pre], (i) => optionThumb(peg, i, back), pegs, chosen, (i) => ({ [peg]: i }), back, THUMB_KEYS.Peg),
+    ...(!isOff(parts[`${pre}Off`], 'Peg') && hasPegButton({ [peg]: chosen }, pre) ? [
       optionGroup('ペグのつまみ', shape, PEG_BUTTON_NAMES[pre], back),
       swatchGroup('ペグのつまみの色', `${pre}PegColor`, [button, metal, ...PEG_COLOR_SWATCHES], PEG_COLOR_NAMES),
     ] : []),
@@ -1642,11 +1645,24 @@ function fitGroup(pre, title, name, names, looks, focus, order = names.map((_, i
   group.classList.add('isim-small');
   return group;
 }
-/** ベースのブリッジ。ギターのブリッジは「テールピース」のタブで選ぶ */
-function bassBridgeGroups(pre) {
+/** ブリッジ。替えられない形は、「なし」と「標準」だけ */
+function bridgeGroups(pre) {
+  const [off, fit] = [`${pre}Off`, `${pre}Fit`];
+  if (pre === 'gt') {
+    const all = allowed('gtArm') ? FaceParts.BRIDGES[parts.gtShape] : [];
+    const order = [...new Set([...(STANDARD_BRIDGES[parts.gtShape] || []), ...all])].filter((i) => all.includes(i) && (i || !armOnly(parts.gtShape)));
+    if (order.length) return [bareGroup(pre, 'Bridge', 'ブリッジ', 'gtArm', bridgeNames(parts.gtShape), (i) => optionThumb('gtArm', i, bridgeFocus(i)), order, parts.gtArm, (i) => ({ gtArm: i }), bridgeFocus(parts.gtArm), [...THUMB_KEYS.Arm, 'Arm'])];
+  }
+  const looks = ['Color', 'Metal', 'ScrewColor'], focus = pre === 'ba' ? ['bridge', 0.11, -0.01, 0.35] : bridgeFocus(0);
   const { bridges } = choicesNow();
-  return bridges.length ? [fitGroup(pre, 'ブリッジ', 'Bridge', BASS_BRIDGE_NAMES, ['Color', 'Metal', 'ScrewColor'], ['bridge', 0.11, -0.01, 0.35], bridges)] : [];
+  if (pre === 'ba' && bridges.length) {
+    const now = fitOf(parts[fit], 'Bridge'), chosen = bridges.includes(now) ? now : 0;
+    return [bareGroup(pre, 'Bridge', 'ブリッジ', fit, BASS_BRIDGE_NAMES, (i) => optionThumb(fit, withFit(0, 'Bridge', i), focus, looks), bridges, chosen, (i) => ({ [fit]: withFit(parts[fit], 'Bridge', i) }), focus, looks, 0, chosen)];
+  }
+  return steps?.on || isOff(parts[off], 'Bridge') ? [bareGroup(pre, 'Bridge', 'ブリッジ', off, ['標準'], () => optionThumb(off, 0, focus, looks), [0], 0, () => ({}), focus, looks, 0, 0)] : [];
 }
+/** ブリッジを「テールピース」のタブで選ぶ楽器か。ほかは「パーツ」で選ぶ */
+const hasTail = () => instrument === 'gt' && parts.gtShape !== FaceParts.ACOUSTIC;
 function nutGroups(pre) {
   const { nuts } = choicesNow();
   return nuts.length ? [fitGroup(pre, 'ナット', 'Nut', NUT_NAMES, ['Neck', 'Head', 'Metal'], ['nut', 0.056, 0, 0.45], nuts)] : [];
@@ -1671,7 +1687,7 @@ function partSections(pre) {
     ...pegGroups(pre).flatMap((_, n) => brief(() => [pegGroups(pre)[n]], n ? 'PegButton' : 'Peg')),
     ...knobGroups(pre).flatMap((_, n) => brief(() => [knobGroups(pre)[n]], 'Knob')),
     ...tipGroups(pre),
-    ...brief(() => bassBridgeGroups(pre), 'Bridge'),
+    ...(hasTail() ? [] : brief(() => bridgeGroups(pre), 'Bridge')),
     ...brief(() => nutGroups(pre), 'Nut'),
     ...brief(() => plateGroups(pre), 'Plate'),
     ...brief(() => pinGroups(pre), 'Pin'),
@@ -1680,7 +1696,7 @@ function partSections(pre) {
 }
 
 /** 部品を付けない欄。付けないあいだは、その部品の色や形の欄（groups）を出さない。only = 外してあるときだけ出す */
-const OFF_NAMES = { Bridge: 'ブリッジ', String: '弦', Pin: 'ストラップピン' };
+const OFF_NAMES = { String: '弦', Pin: 'ストラップピン' };
 function offGroups(names, groups = [], only = false) {
   const key = `${instrument}Off`;
   const list = names.filter((name) => !only || isOff(parts[key], name));
@@ -1725,12 +1741,12 @@ const stepGroups = {
   },
   models: () => modelGroups(instrument),
   /** 胴の木材。list = [{ name, color, grain }] */
-  woods(title, list, current, pick) {
+  woods(title, list, order, current, pick) {
     const key = `${instrument}Grain`;
     const group = thumbGroup(title, key, list.map((w) => w.name), (i) => {
       const color = new THREE.Color(FaceParts.INSTRUMENT_COLORS[list[i].color]);
       return thumbImg(`grain:${list[i].grain}:1:${color.getHexString()}`, () => drawGrain(list[i].grain, 1, color));
-    }, list.map((_, i) => i), current, pick, null);
+    }, order, current, pick, null);
     group.classList.add('isim-grains');
     return group;
   },
@@ -1787,7 +1803,7 @@ const stepGroups = {
   guards: () => guardGroups(instrument),
   nut: () => nutGroups(instrument),
   plate: () => plateGroups(instrument),
-  bridge: () => offGroups(['Bridge'], [...bassBridgeGroups(instrument), ...(instrument === 'gt' && parts.gtShape !== FaceParts.ACOUSTIC ? tailGroups((build) => build()).reverse() : [])]),
+  bridge: () => (hasTail() ? tailGroups((build) => build()).reverse() : bridgeGroups(instrument)),
   knobs: () => [...knobGroups(instrument), ...tipGroups(instrument)],
   /** n か所目のノブ。placed = もう付けた、pick(番号) = 付ける */
   knobAt(n, placed, pick) {

@@ -100,11 +100,11 @@ console.log('  ok   ネックの色を選べる');
   assert.equal(new Set([...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((gtGrain) => look({ gtGrain })), ...[0, 2].map((gtGrainDepth) => look({ gtGrain: 3, gtGrainDepth }))]).size, 15, '木目が変わらない');
   assert.equal(FaceParts.normalize({ gtNatural: 1 }).gtGrain, 2, '前のナチュラルを引き継がない');
   assert.equal(FaceParts.normalize({ gtNatural: 1, gtGrain: 1 }).gtGrain, 1);
-  for (const gtGrain of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+  for (const gtGrain of [1, 2, 3, 4, 5, 6, 7, 8, 9, 14, 15, 16, 17, 18, 19]) {
     const { finishes } = createGuitar({ ...FaceParts.normalize({ gtGrain }), real: true }, 1).geometry.userData;
     assert.ok(finishes.includes(`body:${gtGrain}-1-0`), `木目 ${gtGrain}: 胴の表に出ない`);
-    assert.equal(finishes.some((f) => f.startsWith(`wood:${gtGrain}-1-0-`)), [2, 3].includes(gtGrain), `木目 ${gtGrain}: ネックの木目が違う`);
-    assert.equal(finishes.includes('body'), ![2, 3].includes(gtGrain), `木目 ${gtGrain}: 胴の裏の木目が違う`);
+    assert.equal(finishes.some((f) => f.startsWith(`wood:${gtGrain}-1-0-`)), FaceParts.WOOD_GRAINS.includes(gtGrain), `木目 ${gtGrain}: ネックの木目が違う`);
+    assert.equal(finishes.includes('body'), !FaceParts.WOOD_GRAINS.includes(gtGrain), `木目 ${gtGrain}: 胴の裏の木目が違う`);
   }
 }
 /** ネックや指板の木があり、どれにも加工とメタリックが付いていない（質感の名前は 種類-濃さ-加工-染め-メタリック-…） */

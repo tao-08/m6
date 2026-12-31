@@ -64,7 +64,7 @@ import spray from './instrument_fx_spray.js';
 import tune from './instrument_fx_tune.js';
 
 const [CHECK, GLITTER] = [1, 5]; // gtAge・baAge
-const PLAIN_GRAINS = [0, 2, 3]; // なし・ナチュラル・板目。杢ではないので、描く動きを見せない
+const PLAIN_GRAINS = [0, ...window.FaceParts.WOOD_GRAINS]; // なしと、木そのものの木目。杢ではないので、描く動きを見せない
 const GLOSS = 1; // BodyFinish
 const QUICK = 3; // 「なし」を選んだときの早送り
 
