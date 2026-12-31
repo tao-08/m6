@@ -125,7 +125,7 @@ test('つながった穴の中に、厚さの無い板が立たない。アコ�
 test('レスポールの切り替えの3本は束で、アースは四角に並ぶつまみのとなりどうしをつなぐ', () => {
   const controls = [...Array(4).fill({ kind: 'pot' }), { kind: 'toggle' }];
   for (const shape of [2, 21, 22]) {
-    assert.ok(wiringOf('gt', shape).braided);
+    assert.ok(wiringOf('gt', shape).bundled);
     const links = wiresOf('gt', shape, controls, 2, {});
     assert.equal(links.filter((v) => v.kind === 'hot' && [v.from[0], v.to[0]].includes(4)).length, 3);
     assert.deepEqual(links.filter((v) => v.from[1] === 'can' && v.to[1] === 'can').map((v) => [v.from[0], v.to[0]]), [[0, 1], [1, 3], [3, 2]]);

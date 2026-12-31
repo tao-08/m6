@@ -635,8 +635,13 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
   const shared = !jack?.ring && socket && rear.some((v) => Math.hypot(v.x - socket.x, v.y - socket.y) < 75 * MM); // つまみの裏の穴に、差し込み口も入る
   const roof = rear.length ? Math.min(...rear.map((v) => v.z)) - WALL * MM : 0;
   const rearHole = (lid, far = 0) => {
-    const [ledge, inner] = [inset(lid, 1 * MM), inset(lid, 4.4 * MM)];
+    const ledge = inset(lid, 1 * MM);
+    let inner = inset(lid, 4.4 * MM);
     if (inner.length < 4) return;
+    for (const v of rear) if (v.kind === 'pot' && underLine(inner, v.x, v.y) && toEdge(inner, v.x, v.y) < 12.6 * MM) { // ポット（半径12mm）が壁に食い込む所は、ふたを受ける段を細くして広げる
+      const spot = within(around([[v.x, v.y]], 12.8 * MM), inset(lid, 1.6 * MM));
+      inner = spot && join(inner, spot) || inner;
+    }
     const face = () => back;
     const deep = far || roof - back;
     holes.push({ group: 'rear', ring: ledge, deep: 2 * MM, face, side: -1, inner });
@@ -848,23 +853,25 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
     b.part(own);
   };
   const step = ({ p: [x, y, z], out: [ox, oy] }, d, drop) => [x + ox * d * MM, y + oy * d * MM, Math.max(floor, z - drop * MM)];
-  const braided = wiringOf(pre, shape)?.braided ? controls.findIndex((v) => v.kind === 'toggle') : -1;
-  let trunk = null; // 切り替えから電装の穴の入口までの、3本の束の真ん中
-  /** 束の中の1本。lug = 切り替えの端子、end = 行き先の端子 */
+  const bundled = wiringOf(pre, shape)?.bundled ? controls.findIndex((v) => v.kind === 'toggle') : -1;
+  const lidTop = back + 7 * MM; // 裏ぶたと、ふたを受ける段に当たらない高さ
+  let trunk = null; // 切り替えから電装の穴の入口までの、3本のケーブルの真ん中
+  /** ケーブルの1本。lug = 切り替えの端子、end = 行き先の端子 */
   const strand = (start, lug, end) => {
     if (!trunk) {
-      const v = controls[braided], from = [v.x, v.y - 8 * MM], volumes = cans.filter((_, i) => i % 2), goal = [0, 1].map((k) => (k ? volumes.reduce((sum, q) => sum + q.y, 0) : volumes.reduce((sum, q) => sum + q.x, 0)) / volumes.length);
-      const z = Math.max(floor, start.p[2] - 4 * MM), path = loose([[...from, z], ...passage(from, goal).map(([x, y]) => [x, y, z]), [...goal, z]]);
-      const cut = path.findIndex(([x, y]) => cans.some((q) => Math.hypot(q.x - x, q.y - y) < 20 * MM));
+      const v = controls[bundled], from = [v.x, v.y - 8 * MM], goal = [cans.reduce((sum, q) => sum + q.x, 0) / cans.length, cans.reduce((sum, q) => sum + q.y, 0) / cans.length];
+      const z = Math.max(lidTop, start.p[2] - 1 * MM), path = loose([[...from, z], ...passage(from, goal).map(([x, y]) => [x, y, z]), [...goal, z]]);
+      const den = dug.find((h) => h.inside && underLine(h.ring, ...goal)); // 電装の穴。木の中のドリルの穴は1本なので、中へ入りきってから分かれる
+      const cut = 1 + path.findIndex(den && underLine(den.ring, ...from) ? ([x, y]) => cans.some((q) => Math.hypot(q.x - x, q.y - y) < 26 * MM) : ([x, y]) => den && underLine(den.ring, x, y) && toEdge(den.ring, x, y) > 4 * MM);
       trunk = path.slice(0, cut < 3 ? undefined : cut);
     }
     const side = { a0: -1, out: 0, a2: 1 }[lug], last = trunk.at(-1);
     const bundle = trunk.map(([x, y, z], i) => {
       const [p, q] = [trunk[Math.max(0, i - 1)], trunk[Math.min(trunk.length - 1, i + 1)]], [dx, dy] = [q[0] - p[0], q[1] - p[1]], flat = Math.hypot(dx, dy) || 1;
-      return [x - dy / flat * side * 1.7 * MM, y + dx / flat * side * 1.7 * MM, z - (side ? 0 : 1.5 * MM)];
+      return [x - dy / flat * side * 2 * MM, y + dx / flat * side * 2 * MM, z + (side ? 0 : 1.6 * MM)];
     });
-    const tail = step(end, 6, 3), low = Math.max(floor, Math.min(last[2], tail[2]) - 2 * MM);
-    return [start.p, step(start, 3, 5), ...bundle, ...passage(last, tail).map(([x, y]) => above([x, y, low])), tail, end.p];
+    const tail = step(end, 6, 3), low = Math.max(lidTop, Math.min(last[2], tail[2]) - 2 * MM);
+    return [start.p, step(start, 3, 1), ...bundle, ...passage(last, tail).map(([x, y]) => above([x, y, low])), tail, end.p];
   };
   order.forEach((m, i) => road('pickup', roundRect(m.x, m.y, m.w * 0.9, m.h * 0.8, m.r * 0.8, m.turn || 0).map(([x, y]) => [x, y, surf(m.x, m.y) + 1 * MM]), { used: [numbers[i]], closed: true })); // コイルを回る分
   links.forEach(({ kind, from, to, role, used }, n) => {
@@ -894,13 +901,13 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
     }
     const [a, z] = [start.p, end.p], long = Math.hypot(z[0] - a[0], z[1] - a[1]) || 1;
     if (from[0] === to[0]) { t.wire([a, step(start, 2, 6), z], hex, 0.6); if (role) road(role, [a, step(start, 2, 6), z], { back, used, r: 1.1 }); return; }
-    if (braided >= 0 && kind === 'hot' && [from[0], to[0]].includes(braided)) { // 切り替えの3本
-      const homeward = to[0] === braided, line = strand(homeward ? end : start, homeward ? to[1] : from[1], homeward ? start : end);
-      t.wire(line, BRAID, 1.1);
+    if (bundled >= 0 && kind === 'hot' && [from[0], to[0]].includes(bundled)) { // 切り替えの3本
+      const homeward = to[0] === bundled, line = strand(homeward ? end : start, homeward ? to[1] : from[1], homeward ? start : end);
+      t.wire(line, CLOTH[0], 0.95);
       if (role) road(role, homeward ? [...line].reverse() : line, { back, used, r: 1.7 });
       return;
     }
-    if (braided >= 0 && from[1] === 'can' && to[1] === 'can') { // ポットの背中どうしは、向かい合う縁を短くつなぐ
+    if (bundled >= 0 && from[1] === 'can' && to[1] === 'can') { // ポットの背中どうしは、向かい合う縁を短くつなぐ
       const [p, q] = [controls[from[0]], controls[to[0]]], [dx, dy] = [q.x - p.x, q.y - p.y], far = Math.hypot(dx, dy), [ux, uy] = [dx / far, dy / far];
       const at = (v, d, side, drop) => [v.x + ux * d * MM - uy * side * MM, v.y + uy * d * MM + ux * side * MM, mount(v) - drop * MM];
       const line = [at(p, 5.5, 0, 12.4), at(p, 9, 1, 14), at(p, far / MM / 2, 3, 14.5), at(q, -9, 1, 14), at(q, -5.5, 0, 12.4)];

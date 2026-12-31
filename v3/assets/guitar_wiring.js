@@ -15,15 +15,15 @@
  *   B・M 電池で動く形の低音・中音。V0 と V1 だけの形は、それぞれの音量を通った後に合わさる
  * type = gretsch（ピックアップを音量の真ん中の端子へつなぎ、切り替えの後に全体の音量）、mustang（ピックアップごとのスイッチを順につなぐ）、trbx（バランサーと音量も基板へつなぐ）、earth = ジャックのアースの行き先
  * plate = 金属の板に付く形（つまみどうしのアースは板がつなぐ）、mix = ピックアップを音量の真ん中の端子へつなぐ、blend = トーンが切り替えの端子ごとに付く（ストラト）、through = 切り替えからトーンのつまみを通って音量へ（レブスター）
- * braided = 切り替えからの3本が、アースを兼ねる網線の束で電装の穴まで来る。網はポットの背中とジャックへ付く（StewMac の Les Paul 用の配線済みキットの説明書）
+ * bundled = 切り替えからの3本が、並んで1本の道で電装の穴まで来る（StewMac の Les Paul 用の配線済みキットの説明書）
  */
 const EACH = 'T0 V0 T1 V1', RICK = 'V0 T0 V1 T1 F';
 const WIRING = {
   gt: {
-    0: { pots: 'V T0 T1', blend: true }, 1: { pots: 'V T', plate: true }, 2: { pots: EACH, braided: true }, 3: { pots: 'V T' }, 5: { pots: EACH }, 6: { pots: 'V0 T0 V1 T1' },
+    0: { pots: 'V T0 T1', blend: true }, 1: { pots: 'V T', plate: true }, 2: { pots: EACH, bundled: true }, 3: { pots: 'V T' }, 5: { pots: EACH }, 6: { pots: 'V0 T0 V1 T1' },
     7: { pots: 'V0 V1 T' }, 8: { pots: 'V0 V1 T' }, 9: { pots: 'V T' }, 11: { pots: 'V T', earth: 'V', through: true }, 12: { pots: 'V V0 V1 T', type: 'gretsch' },
     13: { pots: 'V T', earth: 'V' }, 14: { pots: 'V T', type: 'mustang', plate: true }, 15: { pots: 'V T' }, 16: { pots: RICK }, 17: { pots: RICK }, 18: { pots: RICK }, 19: { pots: RICK },
-    20: { pots: 'V T', guess: true }, 21: { pots: EACH, braided: true }, 22: { pots: EACH, braided: true }, 23: { pots: 'V V0 V1', type: 'gretsch' }, 24: { pots: 'V V0 V1', type: 'gretsch' },
+    20: { pots: 'V T', guess: true }, 21: { pots: EACH, bundled: true }, 22: { pots: EACH, bundled: true }, 23: { pots: 'V V0 V1', type: 'gretsch' }, 24: { pots: 'V V0 V1', type: 'gretsch' },
   },
   ba: { // 5弦は、もとの4弦の番号で呼ばれる
     0: { pots: 'V T' }, 1: { pots: 'V0 V1 T', mix: true, plate: true }, 2: { pots: 'V T M B' }, 6: { pots: 'V B F M T', type: 'trbx' }, 7: { pots: 'V0 V1 T', mix: true, guess: true },
@@ -134,7 +134,7 @@ export function wiresOf(pre, shape, controls, count, jack) {
   /* アース。金属の板に付く形は、板がつないでいる */
   const last = T ?? pots.T1 ?? V ?? own(1);
   if (jack && !(spec.plate && (spec.mix || spec.type === 'mustang'))) earth(['jack', 'sleeve'], spec.type === 'trbx' ? ['board', 'sleeve'] : active ? ground : spec.blend || spec.earth === 'V' ? [V, 'can'] : [last, 'can'], 'toCable');
-  const cans = spec.braided ? ['T0', 'V0', 'V1', 'T1'].map((name) => pots[name]) : Object.values(pots); // 四角に並ぶ4つは、となりどうしを順につなぐ
+  const cans = spec.bundled ? ['T0', 'V0', 'V1', 'T1'].map((name) => pots[name]) : Object.values(pots); // 四角に並ぶ4つは、となりどうしを順につなぐ
   if (spec.type === 'trbx') { // 基板をはさんで、ポットの側と裏側に分かれる
     for (const [a, z] of [['V', 'F'], ['B', 'M'], ['M', 'T']]) earth([pots[a], 'can'], [pots[z], 'can']);
     earth([F, 'can'], ground);
