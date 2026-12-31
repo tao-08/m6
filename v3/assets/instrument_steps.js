@@ -11,7 +11,7 @@
 import { createMover } from './instrument_making.js';
 import { KNOB_SPOTS, knobAt, withKnobAt } from './guitar_choice.js';
 import { INNARDS, LOADED, OFF, boundsOf, isOff, missing, slice, stage, unstage } from './instrument_stage.js';
-import { binding, effectOf, effectsOn, pegging, pickupScrews, sound } from './instrument_effects.js';
+import { binding, effectOf, effectsOn, pegging, screwDrives, sound } from './instrument_effects.js';
 import { INSTRUMENT_BURST_SWATCHES } from './face_instrument_meta.js';
 import spray from './instrument_fx_spray.js';
 import { RAW, SANDED } from './instrument_fx_sand.js';
@@ -50,14 +50,14 @@ const STEPS = [
   { id: 'fret', name: 'フレット', adds: ['fret'] },
   { id: 'varnish', name: 'ネックの塗装', adds: [] },
   { id: 'nut', name: 'ナット', adds: ['nut'] },
-  { id: 'peg', name: 'ペグ', adds: ['peg'] },
-  { id: 'join', name: 'ネック取り付け', adds: ['bolt'] },
+  { id: 'peg', name: 'ペグ', adds: ['peg', 'gscrew'] },
+  { id: 'join', name: 'ネック取り付け', adds: ['bolt', 'nscrew'] },
   { id: 'wiring', name: '電装', adds: ['pickup', 'pscrew', 'pot', 'switch', 'jack', 'shaft', 'stem', 'coil', 'wire'] },
   { id: 'cover', name: 'ピックガード', adds: ['guard', 'screw', 'moat', 'lid'] },
   { id: 'mount', name: 'ピックガード取り付け', adds: ['screw', 'moat', 'lid'] }, // 電装を板に組む形だけ（order）
-  { id: 'bridge', name: 'ブリッジ', adds: ['bridge'] },
+  { id: 'bridge', name: 'ブリッジ', adds: ['bridge', 'bscrew'] },
   { id: 'knob', name: 'ノブ', adds: ['knob', 'tip'] },
-  { id: 'pin', name: 'ストラップピン', adds: ['pin'] },
+  { id: 'pin', name: 'ストラップピン', adds: ['pin', 'ascrew'] },
   { id: 'finish', name: '仕上げ', adds: [] },
   { id: 'done', name: '完成', adds: ['string'] },
 ];
@@ -97,8 +97,8 @@ const BOLTED = { gt: BOLT_ON.gt, ba: [...BOLT_ON.ba, 6] }; // TRBX は板を使�
 
 /** 項目を変えたときに付け直す部品。ここに無い項目は色や木目なので、吹き付けて変える */
 const PART_OF = {
-  Guard: ['guard', 'screw'], Rest: ['guard', 'screw'], Lid: ['lid'], PuF: ['pickup', 'pscrew'], PuC: ['pickup', 'pscrew'], PuR: ['pickup', 'pscrew'], PuRing: ['pickup', 'pscrew'], Fence: ['pickup', 'pscrew'], Arm: ['bridge'], Bridge: ['bridge'], Pin: ['pin'], Plate: ['bolt'], String: ['string'],
-  Bind: ['bind'], Nut: ['nut'], Peg: ['peg'], PegButton: ['peg'], Knob: ['knob', 'shaft', 'stem'], Knobs: ['knob', 'stem'], Tip: ['tip'], Wrap: ['string'],
+  Guard: ['guard', 'screw'], Rest: ['guard', 'screw'], Lid: ['lid', 'screw'], PuF: ['pickup', 'pscrew'], PuC: ['pickup', 'pscrew'], PuR: ['pickup', 'pscrew'], PuRing: ['pickup', 'pscrew'], Fence: ['pickup', 'pscrew'], Arm: ['bridge', 'bscrew'], Bridge: ['bridge', 'bscrew'], Pin: ['pin', 'ascrew'], Plate: ['bolt', 'nscrew'], String: ['string'],
+  Bind: ['bind'], Nut: ['nut'], Peg: ['peg', 'gscrew'], PegButton: ['peg', 'gscrew'], Knob: ['knob', 'shaft', 'stem'], Knobs: ['knob', 'stem'], Tip: ['tip'], Wrap: ['string'],
 };
 
 /**
@@ -116,7 +116,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
   const pre = () => sim.kind();
   let seat = 0; // ノブを付ける所
   let glance = false; // 胴の塗装の艶を選ぶ欄を出している（胴に光が映る角度から見る）
-  let zoomTip = false; // スイッチの先の欄を出している
+  let zoom = ''; // 寄って見る欄を出している。'tip' = スイッチの先、'neck' = ネックのネジ
   const value = (name) => sim.parts()[pre() + name];
   const headless = () => pre() === 'gt' && FaceParts.HEADLESS_GT.includes(value('Shape'));
   const acoustic = () => pre() === 'gt' && value('Shape') === FaceParts.ACOUSTIC;
@@ -146,9 +146,14 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
   const carry = () => sim.object()?.children[0].userData.carry;
   /** 電装を板に組んでから胴に載せる形か。途中でピックガードを外しても、工程の順番は変えない */
   const boarded = () => own.board[pre()]; // 3D を作り直すたびに dress() で覚える
-  /** ピックアップを選ぶ工程。ネジは、ここで色を選ぶまで出さない */
-  const screwStep = () => (boarded() === 'pots' ? 'mount' : 'wiring');
-  const unscrewed = (id) => id === screwStep() && !own.screwed?.[pre()];
+  /* ネジは、付ける工程のネジの色の欄で選ぶまで出さない。kind = guitar_screws.js の SCREW_PARTS */
+  const SCREWS = { pickup: 'pscrew', neck: 'nscrew', peg: 'gscrew', guard: 'screw', bridge: 'bscrew', pin: 'ascrew' };
+  const screwStep = (kind) => ({ pickup: boarded() === 'pots' ? 'mount' : 'wiring', neck: 'join', guard: shutAt() })[kind] || kind;
+  const screwDone = (kind) => Boolean(own.screwed?.[`${pre()}:${kind}`]);
+  const setScrewed = (kind) => { (own.screwed ||= {})[`${pre()}:${kind}`] = true; };
+  /** 工程 id の時点で、まだ締めていないネジの種類 */
+  const waiting = (id) => Object.keys(SCREWS).filter((kind) => !screwDone(kind) && sim.object()?.children[0].userData.choices?.screws?.includes(kind) && stepIndex(id) <= stepIndex(screwStep(kind)));
+  const hiddenAt = (id) => waiting(id).map((kind) => SCREWS[kind]);
   /** ノブを、板を載せる前に付ける形か */
   const knobsFirst = () => joint() === 'bolt';
   const order = () => ORDERS[joint()].flatMap((id) => (!boarded() ? [id] : id === 'wiring' ? ['cover', 'wiring', ...(knobsFirst() ? ['knob'] : []), 'mount'] : id === 'cover' || id === 'knob' && knobsFirst() ? [] : [id]));
@@ -185,11 +190,12 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
 
   /* ----- 途中の姿 ----- */
   /** 空洞の胴の電装は、表の板を外して見せる。そのとき、板に付いた物も一緒に外す */
-  const onTop = (id) => (id === 'wiring' && inside().hollow ? ['bridge', 'drawn'] : []);
+  const onTop = (id) => (id === 'wiring' && inside().hollow ? ['bridge', 'bscrew', 'drawn'] : []);
   /** 工程 id を終えた姿 { show, cavity }。neck = 胴に付ける前のネックだけの姿 */
   function stateAt(id, neck = alone(id)) {
     const state = builtAt(id, neck);
-    return unscrewed(id) ? { ...state, show: state.show.filter((name) => name !== 'pscrew') } : state;
+    const hidden = hiddenAt(id);
+    return { ...state, show: state.show.filter((name) => !hidden.includes(name)) };
   }
   function builtAt(id, neck) {
     const n = stepIndex(id);
@@ -208,8 +214,9 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
 
   /** 工程ごとの見る所 { spot: 高さの名前（または y）, dx・dy ずらす分(m), w・h 写す広さ(m), yaw, pitch }。behind = 裏から */
   function viewOf(id, behind = false) {
-    const tip = zoomTip && id === 'knob' && sim.object()?.children[0].userData.spots.tip;
+    const tip = zoom === 'tip' && id === 'knob' && sim.object()?.children[0].userData.spots.tip;
     if (tip) return { yaw: 0.2, pitch: -0.45, spot: 'tip', dx: tip.x, w: 0.11, h: 0.13 }; // 小さい部品なので寄る
+    if (zoom === 'neck' && id === 'join') return { yaw: Math.PI + 0.5, pitch: 0.3, spot: 'plate', w: 0.13, h: 0.16 };
     if (glance && id === 'paint') return { ...viewAt(id, behind), yaw: -0.45, pitch: -0.5 }; // 前の灯り（instrument_real.js の lamps）が映る向き
     return viewAt(id, behind);
   }
@@ -246,7 +253,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
 
   /** 工程 id に進むときの動き。電装と裏蓋は、裏から見る番を分ける */
   function phasesOf(id, before) {
-    const later = [...effectsOn.enter(id).flatMap((effect) => effect.holds || []), ...(unscrewed(id) ? ['pscrew'] : [])]; // 加工の動きが自分で付ける部品と、まだ出さないネジ
+    const later = [...effectsOn.enter(id).flatMap((effect) => effect.holds || []), ...hiddenAt(id)]; // 加工の動きが自分で付ける部品と、まだ出さないネジ
     const { hide } = missing(sim.parts(), pre());
     const adds = addsOf(id).filter((name) => !later.includes(name) && !hide.includes(name));
     const held = stateAt(before, alone(id));
@@ -265,7 +272,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     }
     if (id === shutAt() && carry()) {
       const { show, cavity } = stateAt(order()[stepIndex('cover') - 1], false);
-      const names = loaded(id).filter((name) => name !== 'pscrew' || !unscrewed(id)); // 胴に直に付くピックアップのネジは、色を選んでから締める
+      const names = loaded(id).filter((name) => !hiddenAt(id).includes(name)); // 胴に直に付くピックアップのネジは、色を選んでから締める
       group.push({ names, view: viewOf(id), show, cavity, load: 'rest' }, { names, view: viewOf(id), show, cavity, load: 'board', together: true });
       push(['screw'], viewOf(id), cavity, ['moat']); // 載せた板をネジで留める
       if (rear) push(['lid'], viewOf(id, true), cavity, ['moat']);
@@ -300,7 +307,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     if (seatRest()) { stay = mover.after(() => go(id, card)); return; } // 残りのノブを付けてから進む
     mover.skip();
     own.card[pre()] = card;
-    zoomTip = false;
+    zoom = '';
     own.step[pre()] = id;
     const steps = route();
     const ahead = steps.findIndex((s) => s.id === id) === steps.findIndex((s) => s.id === from) + 1;
@@ -315,7 +322,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       const plays = (list) => ({ list: list.map((effect) => ({ effect })), more: { sim, painted: Boolean(own.painted[pre()]), from: sim.parts(), home: view } });
       const leaving = plays(effectsOn.leave(from, { painted: own.painted[pre()], gloss: value('BodyFinish') <= 1 && !own.buffed?.[pre()] })); // 磨き終えた塗装は、もう磨かない
       if (leaving.list.some(({ effect }) => effect.id === 'buff')) (own.buffed ||= {})[pre()] = true;
-      if (unscrewed(from)) { (own.screwed ||= {})[pre()] = true; leaving.list.push({ effect: pickupScrews }); } // 色を選ばずに進むときは、そのまま締める
+      for (const kind of waiting(from).filter((k) => screwStep(k) === from)) { setScrewed(kind); leaving.list.push({ effect: screwDrives[kind] }); } // 色を選ばずに進むときは、そのまま締める
       const entering = plays(effectsOn.enter(id).filter(({ id: name }) => name !== 'tune' || !missing(sim.parts(), pre()).hide.includes('string')));
       const phases = phasesOf(id, from);
       const attach = () => mover.attach(sim.object(), phases, last, () => mover.play(entering.list, entering.more));
@@ -424,8 +431,8 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     const g = sim.groups;
     const p = pre();
     const has = (name) => FaceParts.FIELDS[p + name];
-    const pickups = () => [...g.pickups().map((group) => (group.classList.contains('isim-pickup-screws') ? screwCard(group) : group)), ...g.toggles(['Fence'])];
-    const closing = () => [...g.toggles(['Lid', 'Rest']), ...g.screws('guard')];
+    const pickups = () => [...g.pickups().map((group) => (group.classList.contains('isim-pickup-screws') ? screwCard('pickup')(group) : group)), ...g.toggles(['Fence'])];
+    const closing = () => [...g.toggles(['Lid', 'Rest']), ...g.screws('guard').map(screwCard('guard'))];
     switch (id) {
       case 'body': return [
         g.shape(), ...g.models(),
@@ -453,34 +460,34 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
         g.neckPaint((i) => NECK_PAINTS.includes(i) || i === neckAt() || i === value('Wood'), neckAt()),
         ...g.neckFinish(),
       ];
-      case 'join': return [...g.plate(), ...g.screws('neck')];
+      case 'join': return [...g.plate(), ...g.screws('neck').map((group) => { group.classList.add('isim-zoom-neck'); return screwCard('neck')(group); })];
       case 'nut': return g.nut();
-      case 'peg': return [...g.pegs(), ...metal('peg'), ...g.screws('peg')];
+      case 'peg': return [...g.pegs(), ...metal('peg'), ...g.screws('peg').map(screwCard('peg'))];
       case 'wiring': return boarded() === 'pots' ? [] : pickups();
       case 'cover': return [...g.guards(), ...(boarded() ? [] : closing())];
       case 'mount': return [...(boarded() === 'pots' ? pickups() : []), ...closing()];
-      case 'bridge': return [...g.bridge(), ...metal('bridge'), ...g.screws('bridge')];
+      case 'bridge': return [...g.bridge(), ...metal('bridge'), ...g.screws('bridge').map(screwCard('bridge'))];
       case 'knob': return [...knobCard(), ...g.knobs().slice(1), ...metal('knob')];
-      case 'pin': return [...g.pins(), ...g.screws('pin')];
+      case 'pin': return [...g.pins(), ...g.screws('pin').map(screwCard('pin'))];
       case 'finish': return [...g.stickers(), ...(has('Wrap') ? g.toggles(['Wrap']) : []), ...g.strings()];
       default: return [g.done(restart)];
     }
   }
-  /** ピックアップのネジの欄。色を選ぶと、ネジが落ちてきて締まる */
-  function screwCard(group) {
-    if (!own.screwed?.[pre()]) for (const button of group.querySelectorAll('[aria-pressed="true"]')) button.setAttribute('aria-pressed', 'false');
+  /** ネジの色の欄。色を選ぶと、ネジが落ちてきて締まる */
+  const screwCard = (kind) => (group) => {
+    if (!screwDone(kind)) for (const button of group.querySelectorAll('[aria-pressed="true"]')) button.setAttribute('aria-pressed', 'false');
     group.addEventListener('click', (e) => { // 色を変える処理のあとに呼ばれる
       if (!e.target.closest('.isim-swatch')) return;
       mover.skip();
-      (own.screwed ||= {})[pre()] = true;
+      setScrewed(kind);
       stage(sim.object(), stateAt(current().id));
       sandedTone();
       sim.redraw();
       sound.wake();
-      mover.play([{ effect: pickupScrews }], { sim, painted: Boolean(own.painted[pre()]), from: { ...sim.parts() }, home: sim.here() || viewOf(current().id) });
+      mover.play([{ effect: screwDrives[kind] }], { sim, painted: Boolean(own.painted[pre()]), from: { ...sim.parts() }, home: sim.here() || viewOf(current().id) });
     });
     return group;
-  }
+  };
   /** ノブは1枚のカードで、付ける所を選んでから種類を選ぶ。付けた所には印を付ける */
   function knobCard() {
     const count = knobCount();
@@ -559,9 +566,10 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     own.card[p] = at;
     const { key, group } = list[at];
     const rank = stepIndex(current().id) * 100 + at;
-    const [shine, tip] = ['isim-glance', 'isim-zoom-tip'].map((name) => group.classList.contains(name));
-    if (shine !== glance || tip !== zoomTip) {
-      [glance, zoomTip] = [shine, tip];
+    const shine = group.classList.contains('isim-glance');
+    const near = ['tip', 'neck'].find((name) => group.classList.contains(`isim-zoom-${name}`)) || '';
+    if (shine !== glance || near !== zoom) {
+      [glance, zoom] = [shine, near];
       const { id } = current();
       if (shown?.step === step) queueMicrotask(() => { const view = viewOf(id, lastBehind(id)); sim.home(view); mover.turnTo(view); }); // 工程を移るときは go() がカメラを運ぶ
     }

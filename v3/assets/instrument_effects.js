@@ -58,7 +58,7 @@ import nut from './instrument_fx_nut.js';
 import peg from './instrument_fx_peg.js';
 import pscrews from './instrument_fx_pscrews.js';
 import sand, { scrape } from './instrument_fx_sand.js';
-import screws from './instrument_fx_screws.js';
+import screws, { pinScrews, screwEffect } from './instrument_fx_screws.js';
 import solder from './instrument_fx_solder.js';
 import spray from './instrument_fx_spray.js';
 import tune from './instrument_fx_tune.js';
@@ -69,7 +69,13 @@ const GLOSS = 1; // BodyFinish
 const QUICK = 3; // 「なし」を選んだときの早送り
 
 /** 工程に入って、部品が付いたあと */
-const ENTER = { bind: [bind], grain: [sand], inlay: [inlay], fret: [fret], nut: [nut], peg: [peg], join: [bolt], wiring: [solder], cover: [screws], mount: [screws], bridge: [bridge], done: [tune] };
+/** 色を選んでから締めるネジの動き。guitar_screws.js の SCREW_PARTS ごと */
+export const screwDrives = {
+  neck: screwEffect('nscrews', 'nscrew', [0.16, 0.2]), peg: screwEffect('gscrews', 'gscrew', [0.2, 0.24]), pickup: pscrews,
+  guard: screws, bridge: screwEffect('bscrews', 'bscrew', [0.2, 0.24]), pin: pinScrews,
+};
+/* まだ色を選んでいないネジは出ていないので、ネジの動きは何もしない */
+const ENTER = { bind: [bind], grain: [sand], inlay: [inlay], fret: [fret], nut: [nut], peg: [peg, screwDrives.peg], join: [bolt, screwDrives.neck], wiring: [solder], cover: [screws], mount: [screws], bridge: [bridge, screwDrives.bridge], pin: [pinScrews], done: [tune] };
 /** 工程を終えて次へ進む前 */
 const LEAVE = { figure: [buff] };
 
@@ -82,7 +88,7 @@ export const effectsOn = {
 /** バインディングを選んだとき。選ぶまで付いていないので、工程に入ったときではなく、選んだときに流す */
 export const binding = bind;
 /** ピックアップのネジ。ネジの色を選んだときに落として締める */
-export const pickupScrews = pscrews;
+
 /** ペグを付けるとき・外すとき。外すときは undo で逆に流す */
 export const pegging = peg;
 
