@@ -894,6 +894,7 @@ function stringed(p, bass, detail = 1) {
     const onTop = [SCREW_Z.pickup, SCREW_Z.ring, SCREW_Z.bridge, SCREW_Z.tail].includes(raw) || raw === 0.0093;
     const follow = raw === SCREW_Z.tail ? archAt(0, -y * u) - arched : onTop ? 0 : (raw === SCREW_Z.guard ? guardLift : archAt(x * u, -y * u)) - arched;
     if (raw === SCREW_Z.guard) guardScrews.push([x * u, -y * u]);
+    b.sticky([SCREW_Z.guard, SCREW_Z.guardTier, SCREW_Z.onBody].includes(raw)); // 板と胴のネジは、ステッカーの下
     if (c?.ringScrews && !c.crossScrews && raw === SCREW_Z.guard) { slotScrew(b, x * u, -y * u, front + z - sink + follow, 0.0019, fastener(b, darker(metal, 0.18)), 1.4, detail > 2 ? 20 : 8); continue; }
     if (p.real) { // 実物は丸く盛り上がった頭にプラスの溝。溝の向きは1本ずつ違う
       const from = b.size();
@@ -905,6 +906,7 @@ function stringed(p, bass, detail = 1) {
     b.add(circle(3.1 * u, x * u, -y * u, front + z - sink + follow, 8), darker(metal, 0.22));
     flatBox([x - 2, y - 0.32, 4, 0.64], front + z - sink + follow + 0.0004, darker(metal, 0.36));
   }
+  b.sticky(false);
   b.part('guard');
   const screwsTo = b.size();
   const presets = []; // 横へ滑らせる切り替え（ジャズマスター・ジャガー）の、動く部分
@@ -1709,10 +1711,12 @@ function stringed(p, bass, detail = 1) {
   const backFrom = b.size();
   if (p.real) backDetails(b, { skin: woodSkin('body', age), pre, shapeIndex: p[`${pre}Shape`], poly, body, rim, front, neckHalf: heelHalf ?? (real ? real.neck[1] * unit : width) / 2, color: edgeColor, metal, detail, contour: shaped, belly: carve?.belly, tint: backTint, backEdge, lid: !bass && p.gtLid ? lidLook(p.gtGuardColor, guardPaint) : null, plate: plateOf(p, pre, c), lefty: p.lefty, open: Boolean(p.flow), coarse: p.frontOnly });
   b.part('lid');
+  b.sticky(true); // 裏の蓋とそのネジも、ステッカーの下
   const lids = [];
   if (p.real && detail > 1 && body.curves?.lids) lids.push(...backLids(b, body.curves, rim + (shaped ? BACK_LAYER : 0), metal, ['trem', 'prs', 'floyd'].includes(bridgeKind(p, c, body, bass))));
   if (lp) lids.push(...lesPaulBack(b, { poly, body, rim, neckHalf: neckAt(joint) / 2, metal, pin: !p.real || detail < 2 }));
   if (!bass && p.gtShape === PRS) lids.push(...prsBack(b, { body, rim, metal, detail, trem: [0, 2, 3].includes(p.gtArm), holes: { y: bridge - 0.0085, xs: Array.from({ length: 6 }, (_, i) => (i - 2.5) * spacing) } })); // 弦の穴は、表の駒の弦が入る穴の真裏
+  b.sticky(false);
   b.part('bridge');
   if (p.real && detail > 1 && c?.ferrules) for (const x of fiveAt(bridge) || Array.from({ length: strings }, (_, i) => (i - (strings - 1) / 2) * spacing)) { // 弦の端を受ける丸い金具（裏から通す形）
     const z = -rim - (shaped ? BACK_LAYER : 0);
@@ -1722,8 +1726,10 @@ function stringed(p, bass, detail = 1) {
     disc(0.0024, 0.0012, '#141416');
   }
   b.part('lid');
+  b.sticky(true);
   if (p.real && detail > 2 && bass && p.baShape === 6) lids.push(...trbxBack(b, { body, rim, metal }));
   if (p.real && !bass && p.gtShape === 11) lids.push(...revstarBack(b, { body, rim, metal, detail, pin: pinKind(p, pre) }));
+  b.sticky(false);
   b.part('pin');
   if (setHeel && !lp && !blockHeel && !tongue && !body.curves.heelBlock) strapButton(b, 0, joint - 0.022, -rim, metal, p.real && detail > 1 && pinKind(p, pre), detail); // ES-335、SG、V、エクスプローラーは付け根のすぐ下
   // 肩や角の側面のストラップピン。位置の指定が無い形は、低い弦の側のいちばん高い所に付く
@@ -1744,7 +1750,9 @@ function stringed(p, bass, detail = 1) {
     strapPin(b, V(strapX, y, 0).addScaledVector(way, flare), way, metal, pinKind(p, pre), detail);
   }
   b.part('lid');
+  b.sticky(true);
   if (p.real && !bass && p.gtShape === 8) lids.push(...explorerBack(b, { knobs, rim, metal }));
+  b.sticky(false);
   // アーチトップと浮かせたピックガード。胴の上の部品を、盛り上がりの分だけ持ち上げる（側面と裏は動かさない）
   let guardRise = () => 0; // 板をさらに持ち上げる高さ
   const tailTop = bridge - 0.015; // ここから下が弦留めの側。ブリッジは途中で分けない
