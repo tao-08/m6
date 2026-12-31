@@ -25,7 +25,7 @@ const { FaceParts } = window;
 
 /** 胴の木材。色は INSTRUMENT_COLORS、木目は GRAIN の番号 */
 const WOODS = [
-  { name: 'アルダー', color: 19, grain: 2 }, { name: 'アッシュ', color: 25, grain: 3 }, { name: 'メイプル', color: 18, grain: 2 },
+  { name: 'アルダー', color: 19, grain: 14 }, { name: 'アッシュ', color: 25, grain: 3 }, { name: 'メイプル', color: 18, grain: 18 },
   { name: 'マホガニー', color: 26, grain: 2 }, { name: 'ウォルナット', color: 27, grain: 2 }, { name: 'ローズウッド', color: 28, grain: 2 },
   { name: 'アルダー・淡色', color: 47, grain: 14 }, { name: 'アルダー・板目', color: 19, grain: 15 }, { name: 'アルダー・濃色', color: 49, grain: 15 },
   { name: 'アッシュ・淡色', color: 46, grain: 16 }, { name: 'アッシュ・柾目', color: 25, grain: 17 }, { name: 'アッシュ・飴色', color: 48, grain: 16 },
