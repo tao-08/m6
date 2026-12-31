@@ -1470,18 +1470,18 @@ function pickGuardModel(i) {
   setParts({ [key]: i }, false);
 }
 
-const HEAD_LINES = 21; // gtBind・baBind の番号。白い縁に黒い線が2本
-/** ヘッドの違いが別のモデルになる形。無ければ undefined。角付きのヘッドは縁の線も形の一部なので、選ぶとヘッドのバインディングも付ける */
+const HEAD_EDGE = 1; // gtBind・baBind の番号。白の一重
+/** ヘッドの違いが別のモデルになる形。無ければ undefined。角付きのヘッドは白い縁も形の一部なので、選ぶとヘッドのバインディングも付ける */
 function headModels(pre) {
   const heads = pre === 'kb' ? [] : headShapesFor(parts, pre);
   if (heads.length < 2) return undefined;
   const [fit, bind, onBody, onHead] = ['Fit', 'Bind', 'BindBody', 'BindHead'].map((name) => pre + name);
   const chosen = fitOf(parts[fit], 'HeadShape'), current = heads.includes(chosen) ? chosen : 0;
-  const lines = (i) => {
-    if (i) return { [onHead]: 1, ...(parts[bind] && parts[onBody] ? {} : { [bind]: HEAD_LINES, [onBody]: 0 }) }; // 胴に付けたバインディングがあれば、ヘッドもそれにそろえる
-    return parts[bind] === HEAD_LINES && !parts[onBody] ? { [bind]: 0, [onBody]: 1, [onHead]: 0 } : {};
+  const edge = (i) => {
+    if (i) return { [onHead]: 1, ...(parts[bind] && parts[onBody] ? {} : { [bind]: HEAD_EDGE, [onBody]: 0 }) }; // 胴に付けたバインディングがあれば、ヘッドもそれにそろえる
+    return parts[bind] === HEAD_EDGE && !parts[onBody] ? { [bind]: 0, [onBody]: 1, [onHead]: 0 } : {};
   };
-  return heads.map((i) => ({ name: HEAD_SHAPE_NAMES[i], on: i === current, pick: () => { if (i !== current) setParts({ [fit]: withFit(parts[fit], 'HeadShape', i), ...lines(i) }, false); } }));
+  return heads.map((i) => ({ name: HEAD_SHAPE_NAMES[i], on: i === current, pick: () => { if (i !== current) setParts({ [fit]: withFit(parts[fit], 'HeadShape', i), ...edge(i) }, false); } }));
 }
 
 /** モデルの選択。variants = [{ name, on, pick }] */
