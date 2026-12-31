@@ -448,19 +448,23 @@ vec3 marble(vec2 p, vec3 look, out float shine) {
 
 /** ステッカーの絵が覆う胴の範囲（m）。中心 [x, y] と一辺 */
 export const STICKER_AREA = { x: 0, y: 0, size: 0.6 };
+export const STICKER_SIDES = 12; // 側面に出せる数
+export const STICKER_CELLS = [4, 3]; // 側面のステッカーを並べる絵の、横と縦のます
+/** 側面のステッカーの絵が覆う、中心からの長さ（m）。回しても収まる分 */
+export const sideReach = (size) => size * 0.72;
 const STICKER_ROUGHNESS = 0.55; // ステッカーの表面の粗さ。塗装の艶によらず、照明をぼんやり映すビニール
 
 /**
  * 材質に、木目・加工・マーブル模様・ステッカーを描き足す。面は増やさない。
  * kind・depth = 木目の種類と濃さ、under = 杢の下に重ねる柾目の濃さ（0 = なし、1〜3）、cut = 木目のパターン（guitar_rules.js の woodCuts）、porous = 塗膜で埋まっていない導管の艶を落とすか、age = 加工、marble = ピックガードの模様、stain = 藍染め、stickers = { front, back }（uniform）
  */
-export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, stain = 0, metallic = 0, under = 0, cut = 0, porous = 0 }, stickers) {
+export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, stain = 0, metallic = 0, under = 0, cut = 0, porous = 0, glass = 0 }, stickers) {
   const glitter = age === 5 ? 1 : 0; // 「ラメ」は加工の1つとして選ぶが、使い込んだ加工とは別に描く
   if (glitter) age = 0;
-  const key = `${material.type}-${kind}-${depth}-${age ? 'aged' : 0}-${marble}-${stain}-${glitter}-${metallic}-${under}-${porous}`;
+  const key = `${material.type}-${kind}-${depth}-${age ? 'aged' : 0}-${marble}-${stain}-${glitter}-${metallic}-${under}-${porous}-${glass}`;
   material.customProgramCacheKey = () => key;
   Object.assign(material.defines ??= {}, { GRAIN_KIND: kind, GRAIN_DEPTH: (kind >= NECK_KIND ? WOOD_DEPTHS : window.FaceParts.GRAIN_DEPTHS)[depth].toFixed(2), AGED: age ? 1 : 0, MARBLE_KIND: marble, STAIN_KIND: stain, STICKER_ROUGHNESS, GLITTER: glitter, METALLIC: metallic,
-    NECK_UNDER: (under ? WOOD_DEPTHS[under - 1] : 0).toFixed(2), PLAIN_WOOD: kind >= NECK_KIND ? 1 : 0, NECK_KIND, POROUS: porous });
+    NECK_UNDER: (under ? WOOD_DEPTHS[under - 1] : 0).toFixed(2), PLAIN_WOOD: kind >= NECK_KIND ? 1 : 0, NECK_KIND, POROUS: porous, GLASS: glass, STICKER_SIDES });
   const { x, y, size } = STICKER_AREA;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.ageKind = { value: age };
@@ -468,11 +472,12 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
     shader.uniforms.woodTrait = { value: new THREE.Vector4(...woodCut(cut).trait) };
     shader.uniforms.stickerFront = stickers.front;
     shader.uniforms.stickerBack = stickers.back;
+    Object.assign(shader.uniforms, { stickerSide: stickers.side, sideCount: stickers.sideCount, sideAt: stickers.sideAt, sideOut: stickers.sideOut });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWood; varying vec3 vFace; varying vec3 vLook;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWood = position; vFace = normal; vLook = (inverse(modelViewMatrix) * vec4(0.0, 0.0, 0.0, 1.0)).xyz - position;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWood; varying vec3 vFace; varying vec3 vLook;\nuniform sampler2D stickerFront, stickerBack; uniform vec3 woodShift; uniform vec4 woodTrait;\nfloat worn = 0.0, stuck = 0.0;${GRAIN}${age ? `\nuniform int ageKind;\n#define AGE_KIND ageKind${AGE}` : ''}${marble ? MARBLE : ''}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWood; varying vec3 vFace; varying vec3 vLook;\nuniform sampler2D stickerFront, stickerBack, stickerSide; uniform int sideCount; uniform vec4 sideAt[STICKER_SIDES]; uniform vec2 sideOut[STICKER_SIDES]; uniform vec3 woodShift; uniform vec4 woodTrait;\nfloat worn = 0.0, stuck = 0.0;${GRAIN}${age ? `\nuniform int ageKind;\n#define AGE_KIND ageKind${AGE}` : ''}${marble ? MARBLE : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 {
   vec3 face = normalize(vFace), look = normalize(vLook);
@@ -589,12 +594,31 @@ if (AGE_KIND > 1) {
 }
 #endif
   vec2 at = (vWood.xy - vec2(${x.toFixed(3)}, ${y.toFixed(3)})) / ${size.toFixed(3)} + 0.5;
-  if (PLAIN_WOOD == 0 && abs(face.z) > 0.35 && at.x > 0.0 && at.x < 1.0 && at.y > 0.0 && at.y < 1.0) {
-    vec4 sticker = face.z > 0.0 ? texture2D(stickerFront, at) : texture2D(stickerBack, vec2(1.0 - at.x, at.y));
+  vec4 sticker = vec4(0.0); // 色は不透明度を掛けたもの
+  if (PLAIN_WOOD == 0 && abs(face.z) > 0.35 && at.x > 0.0 && at.x < 1.0 && at.y > 0.0 && at.y < 1.0)
+    sticker = face.z > 0.0 ? texture2D(stickerFront, at) : texture2D(stickerBack, vec2(1.0 - at.x, at.y));
+  // 側面。貼った所の外向きの向きから平らに映す
+  if (PLAIN_WOOD == 0) for (int i = 0; i < STICKER_SIDES; i++) {
+    if (i >= sideCount) break;
+    vec2 away = sideOut[i];
+    vec3 d = vWood - sideAt[i].xyz;
+    if (dot(face.xy, away) < 0.5 || abs(dot(d.xy, away)) > 0.025) continue;
+    vec2 q = vec2(dot(d.xy, vec2(-away.y, away.x)), d.z) / sideAt[i].w * 0.5 + 0.5;
+    if (q.x <= 0.0 || q.x >= 1.0 || q.y <= 0.0 || q.y >= 1.0) continue;
+    vec2 cell = vec2(float(i - i / ${STICKER_CELLS[0]} * ${STICKER_CELLS[0]}), float(${STICKER_CELLS[1] - 1} - i / ${STICKER_CELLS[0]}));
+    vec4 over = textureLod(stickerSide, (cell + q) / vec2(${STICKER_CELLS.map((v) => v.toFixed(1)).join(', ')}), 0.0);
+    sticker = over + sticker * (1.0 - over.a);
+  }
+  if (sticker.a > 0.0) {
     diffuseColor.rgb = mix(diffuseColor.rgb, sticker.rgb / max(sticker.a, 0.001), sticker.a);
     worn *= 1.0 - sticker.a;
     stuck = sticker.a;
   }
+#if GLASS == 1
+  diffuseColor.a = max(diffuseColor.a, stuck); // 透明の板は、ステッカーの所だけ透けない
+#elif GLASS == 2
+  diffuseColor.a = stuck; // 光を足す板は、ステッカーの所だけ下を隠す
+#endif
 }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.7, worn), STICKER_ROUGHNESS, stuck);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - stuck;')
