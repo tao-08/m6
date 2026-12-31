@@ -18,6 +18,7 @@ const COIL = { from: 6.4, to: 62, axis: 8, r: 3.6, wire: 0.68, turns: 32 };
 const CLAW = { half: 22.7, from: 66, to: 84, deep: 11.6, thick: 1.2, screws: 16.5, long: 44.5 }; // long = 木ネジの長さ（AllParts の表記 1.75 インチ）
 const COVER_HOLES = [[-34, 101], [-33, 46], [-31, -23], [42, 103], [43, 32], [43, -23]]; // ふたを留める6本のネジの穴
 const LID = { left: -38.5, right: 47.5, bottom: -28.5, top: 109, hole: 4, thick: 2 }; // 裏蓋。86 × 138mm。弦を通す丸い穴が6つ
+const GROUND = [74, 12]; // アース線が穴の壁へ入る所の [y, 深さ]
 const LIP = 0.7; // 穴の縁の丸み
 const NICKEL = '#bab7ae';
 const ZINC = '#adb1b1';
@@ -56,6 +57,12 @@ export function springBay(body, detail) {
   const at = ([x, y]) => [x * MM, y0 + y * MM];
   const frame = [[-36.5, -20.5], [44, -20.5], [44, 106.5], [-36.5, 106.5]].map(at);
   return { y0, ring, out, frame, outline: ring.map(([x, y], i) => at([x + out[i][0] * LIP, y + out[i][1] * LIP])) };
+}
+
+/** ツメのアース線が、つまみの側の壁へ入る所。電装の線（guitar_inside.js）がここから先を引く。back = 裏の面の高さ */
+export function clawGround(body, back) {
+  const bay = springBay(body, 1);
+  return bay && [(BAY.right + 1) * MM, bay.y0 + GROUND[0] * MM, back + GROUND[1] * MM];
 }
 
 /** 裏蓋の色と質感。ピックガードと同じ素材にする（番号は gtGuardColor） */
@@ -202,7 +209,7 @@ export function drawSprings(b, bay, { height, paint, skin, detail, lid, metal, f
 
   // アース線。ツメにはんだで付き、配線の穴のある側の壁へ入る
   b.add(new THREE.SphereGeometry(2 * MM, 8, 5).scale(1, 1, 0.55).translate(-1 * MM, bay.y0 + 76 * MM, back + CLAW.deep * MM), '#b7b9bb', { finish: 'metal' });
-  pipe([[-1, 76, CLAW.deep - 0.9], [4, 77.5, 9.4], [12, 74, 9.2], [20, 72.5, 10.2], [right + 1, 74, 12]], 0.8, fine ? 12 : 6, '#1b1a1c', 'plastic');
+  pipe([[-1, 76, CLAW.deep - 0.9], [4, 77.5, 9.4], [12, 74, 9.2], [20, 72.5, 10.2], [right + 1, ...GROUND]], 0.8, fine ? 12 : 6, '#1b1a1c', 'plastic');
 
   b.part('body');
   if (!lid) for (const [x, y] of COVER_HOLES) {

@@ -498,11 +498,11 @@ export function bareShaft(b, { x, y, z, detail, turn = 0, solid = false }) {
  * 胴の中を描く。電装は b に足し（部品の名前は pot・wire・coil）、穴の面を返す。
  *   surf(x, y) = 表の面の高さ、back = 裏の面の高さ、bridge = 駒の頂点の高さ、wood = 掘った面の木の色
  *   pickups = [{ x, y, w, h, r, turn }]、controls = [{ x, y, z, kind, dir }]（z = 取り付ける面）、covers = 表をおおう板の輪郭、lids = 裏のふたの輪郭
- *   ears = ピックアップの、ネジの入る出っ張り [{ x, y, r }]、mount = ブリッジを留める所 { kind, top 板のネックの側の縁, posts [[x, y]…] }
+ *   ears = ピックアップの、ネジの入る出っ張り [{ x, y, r }]、ground = 裏のツメから来るアース線の口、mount = ブリッジを留める所 { kind, top 板のネックの側の縁, posts [[x, y]…] }
  *   flow = 電流の通り道の形も返す（instrument_xray.js が光らせる）
  *   pocket = ネックの差し込み口 { half, foot, end, level, bolted, outer 胴の側面の輪郭 }（形は guitar_pocket.js）、jack = { at, way }、hollow = 中が空洞の形、gaps = f字孔の輪郭
  */
-export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pickups, ears, mount: seat, controls, covers, lids, pocket, jack, hollow, humbucker, detail, bolts = [], gaps = [], flow = false }) {
+export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pickups, ears, mount: seat, controls, covers, lids, pocket, jack, hollow, humbucker, detail, ground = null, bolts = [], gaps = [], flow = false }) {
   const roads = {}; // 電流の通り道。名前は、instrument_voice.js の FLOWS の名前と番号
   /** back = 戻りの線。電流は反対へ流れる */
   /** used = 鳴っているときだけ流れるピックアップの番号 */
@@ -754,6 +754,7 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
       return { p: rig.point(along + ((step * 14) % (wide - 16)) - (wide - 16) / 2, down, side > 0 ? 7 : -6), out: rig.out(side) };
     }
     if (part === 'board') return { p: [plank[0] + ((pins++ * 11) % 30 - 15) * MM, plank[1] + (lug.startsWith('in') || lug === 'can' ? 9 : -9) * MM, plank[2] - 1.4 * MM], out: [0, lug.startsWith('in') || lug === 'can' ? 1 : -1] };
+    if (part === 'bridge' && ground) return { p: ground, out: [1, 0] }; // ツメにはんだで付いた線の続き。ツメからバネとブロックを通って、弦までつながる
     if (part === 'bridge') return { p: [24 * MM, bridge, surf(24 * MM, bridge) - 10 * MM], out: [1, 0] };
     if (part === 'jack') {
       const at = V(lug === 'tip' ? -4 * MM : 4 * MM, -29 * MM, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), jack.way)).add(jack.at);

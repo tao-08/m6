@@ -24,7 +24,7 @@ import { earTab, PICKUP_BASE_NONE, BASS_PICKUP_HIGH, bassPlaces, replacedPickups
 import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, THICK_BOTTOM, PICKUPS_ON_GUARD, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, FLOAT_GAP_BASE, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, HEAD_BLEND, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, LP_BOARD_DEEP, NECK_THICK, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, NECK_BODY, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_ROLL, BOARD_CORNER, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, BOARD_KINDS, MAHOGANY_KIND, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
 import { slotScrew, domeScrew, bridgeTools, fastener, paintScrews, mountScrew } from './guitar_screws.js';
 import { bodyOf, curveShape, fretAt, pastOf, BASS_SCALE, bodyShape, GUITARS, BASSES, FIVE_OF, SMOOTH, smoothOutline } from './guitar_shapes.js';
-import { lidLook } from './guitar_springs.js';
+import { clawGround, lidLook } from './guitar_springs.js';
 import { strapButton, pinKind, strapPin } from './guitar_strap.js';
 import { toggleSwitch, mustangSlide, miniSwitch, leverSwitch } from './guitar_switch.js';
 import { rickBassPickup } from './guitar_rick_bass.js';
@@ -34,7 +34,7 @@ import { mustangVibrato, bigsbyFrame, bigsbyRocker, bigsbyWrap, bigsbyTwist, sof
 import { chosenKnob, knobAt, tipOf, pegOf, pegsFor, paintsKnob, metalKnob, bassBridgesFor, bassBridgeOf, nutOf, nutsFor, platesFor, plateOf } from './guitar_choice.js';
 import { NUT_LOCK, lockNut } from './guitar_nut.js';
 import { slideSwitch, rollerWheel } from './instrument_hardware.js';
-import { GUARD_RIM, GLUED_GUARDS } from './guitar_rules.js';
+import { GUARD_RIM, GLUED_GUARDS, SPRINGS } from './guitar_rules.js';
 
 /*
  * ----- ネジ -----
@@ -1806,7 +1806,7 @@ function stringed(p, bass, detail = 1) {
       wood: p.bareWood || '#c99a62',
       pickups: [...listed, ...rest.map((v) => ({ ...v, r: 0.004 }))],
       ears: moats.filter((v) => v.w <= 0.025).map((v) => ({ x: v.x, y: v.y, r: v.w / 2 + 0.0007 })),
-      mount: seat,
+      mount: seat, ground: SPRINGS[pre].includes(p[`${pre}Shape`]) ? clawGround(body, -rim - (shaped ? BACK_LAYER : 0)) : null,
       humbucker: listed.some((v) => v.h > 0.03) || rest.length > 0,
       controls: controls.map((v) => ({ ...v, z: v.z + v.lift() + raise(v.y) })),
       covers: [guardArea, ...plateAreas].filter((v) => v.length > 2),
