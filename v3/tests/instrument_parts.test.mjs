@@ -51,10 +51,10 @@ console.log('  ok   部品: 名前と見本の数が項目と同じ');
 assert.deepEqual([withFit(5650, 'Pin', 2), withFit(withFit(0, 'Plate', 5), 'Bridge', 6), FITS.map((name) => fitOf(5136, name))], [5620, 5006, [6, 3, 1, 5]]);
 // ネジの色の番号
 {
-  const value = SCREW_PARTS.reduce((v, part, i) => withScrewColor(v, part, i % 5), 0);
-  assert.deepEqual(SCREW_PARTS.map((part) => screwColorOf(value, part)), SCREW_PARTS.map((_, i) => i % 5));
+  const value = SCREW_PARTS.reduce((v, part, i) => withScrewColor(v, part, i % 6), 0);
+  assert.deepEqual(SCREW_PARTS.map((part) => screwColorOf(value, part)), SCREW_PARTS.map((_, i) => i % 6));
   assert.deepEqual(SCREW_PARTS.map((part) => screwColorOf(withScrewColor(value, part, 1), part)), SCREW_PARTS.map(() => 1), 'オイルスリックから戻せる');
-  assert.equal(SCREW_PARTS.reduce((v, part) => withScrewColor(v, part, 4), 4095), range('gtScrewColor')); // すべてオイルスリックが最大
+  assert.equal(SCREW_PARTS.reduce((v, part) => withScrewColor(v, part, 5), 4095), range('gtScrewColor')); // すべて白が最大
   assert.equal(meta.SCREW_COLOR_NAMES.length, meta.SCREW_SWATCHES.length + 1);
 }
 const step = Number(process.env.PART || 0); // 0 すべて、1 ギター、2 ベース
@@ -99,6 +99,7 @@ for (const pre of ['gt', 'ba'].filter((_, i) => !step || i === step - 1)) {
     assert.deepEqual([0, 1, 2].map((n) => knobAt({ [`${pre}Knobs`]: one, [`${pre}Knob`]: 2 }, pre, n)), [2, 9, 2]);
     assert.equal(withKnobAt(one, 1, 0), 0, '標準に戻せる');
     assert.equal(Array.from({ length: KNOB_SPOTS }).reduce((v, _, n) => withKnobAt(v, n, range(`${pre}Knob`)), 0), range(`${pre}Knobs`));
+    assert.equal(new Set(meta.DIE_KNOBS.map((kind) => hash(at(withKnobAt(0, 1, kind))))).size, 6, 'サイコロの目が 6 とおりにならない');
     // 前に保存した番号（14番まで、15進数）は同じ意味のまま。15番からが混ざっても、ほかの場所は変わらない
     const old = 9 + 14 * 15 + 3 * 15 ** 3, mixed = withKnobAt(old, 2, 16), read = (value) => Array.from({ length: KNOB_SPOTS }, (_, n) => knobAt({ [`${pre}Knobs`]: value }, pre, n));
     assert.deepEqual([read(old), read(mixed), withKnobAt(mixed, 2, 0)], [[9, 14, 0, 3, 0], [9, 14, 16, 3, 0], old]);

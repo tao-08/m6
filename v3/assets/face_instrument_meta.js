@@ -97,8 +97,10 @@ export const PEG_BUTTON_NAMES = {
 };
 export const PEG_COLOR_NAMES = ['標準', 'パーツと同じ', '白', 'アイボリー', '黒', '琥珀', 'エボニー', '銀', '金', 'オイルスリック'];
 export const PEG_COLOR_SWATCHES = ['#f1eee4', '#e6dcaa', '#17171a', '#a4551a', '#2b1a14', '#c3c8d2', '#d2ab4c', OIL_SWATCH]; // 「白」から
-export const KNOB_NAMES = ['標準', 'なし', 'ストラト', 'ウィッチハット', 'トップハット', 'トップハット・金属トップ', 'スピード', '透明スピード', 'ジャズベース', 'ドーム', 'フラット', 'アバロン', '木', 'チキンヘッド', '透明・多角形', 'サイコロ', 'ガイコツ', 'アビー'];
-export const KNOB_ORDER = [0, 1, 2, 3, 8, 4, 5, 6, 7, 14, 10, 9, 11, 12, 13, 15, 16, 17]; // 樹脂、金属、変わった形の順
+export const KNOB_NAMES = ['標準', 'なし', 'ストラト', 'ウィッチハット', 'トップハット', 'トップハット・金属トップ', 'スピード', '透明スピード', 'ジャズベース', 'ドーム', 'フラット', 'アバロン', '木', 'チキンヘッド', '透明・多角形', 'サイコロ', 'ガイコツ', 'アビー', '', '', '', '', '']; // 空 = サイコロの目 2〜6。サイコロの見本にまとめる
+export const KNOB_ORDER = [0, 1, 2, 3, 8, 4, 5, 6, 7, 14, 10, 9, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22]; // 樹脂、金属、変わった形の順
+/** サイコロのノブの番号。目 1〜6 の順 */
+export const DIE_KNOBS = [15, 18, 19, 20, 21, 22];
 export const KNOB_COLOR_NAMES = ['標準', '黒', '白', 'アイボリー', '金', '銀', '琥珀', '赤', '茶', '青', 'ミント', 'オイルスリック'];
 export const KNOB_COLOR_SWATCHES = ['#141212', '#f2f0e8', '#eedfb6', '#d2ab4c', '#c3c8d2', '#b8641c', '#a8171d', '#4a2618', '#2f5fae', '#c9e0cd', OIL_SWATCH];
 export const TIP_NAMES = ['標準', 'なし', '黒', '白', 'アイボリー', '琥珀', '赤', '銀', '金', 'オイルスリック'];
@@ -107,8 +109,8 @@ export const BASS_BRIDGE_NAMES = ['標準', 'ビンテージ', 'バダス', 'ハ
 export const PIN_NAMES = ['標準', 'フェンダー', 'ギブソン', '大型', 'シャーラー', 'ダンロップ'];
 export const NUT_NAMES = ['標準', '白', '牛骨', '黒', '真ちゅう', 'ローラー', 'ロック式'];
 export const NECK_PLATE_NAMES = ['標準', '四角', '曲線', '3点止め', '座金', 'Aロゴ'];
-export const SCREW_COLOR_NAMES = ['パーツと同じ', '銀', '金', '黒', 'オイルスリック'];
-export const SCREW_SWATCHES = [...METALS.slice(0, 3).map(([hex]) => hex), OIL_SWATCH];
+export const SCREW_COLOR_NAMES = ['パーツと同じ', '銀', '金', '黒', 'オイルスリック', '白'];
+export const SCREW_SWATCHES = [...METALS.slice(0, 3).map(([hex]) => hex), OIL_SWATCH, '#f4f2ee'];
 export const GUARD_SHAPE_NAMES = ['なし', '小', '大'];
 export const NECK_SWATCHES = ['#d9ae72', '#4f332a', '#ebd2a7', '#5a4a42', '#a8703f', '#dca366', '#965a2e', '#7c5233', '#241d1b']; // FaceParts.BOARD_COLORS と同じ
 export const NECK_NAMES = ['明るい木', '濃い木', '薄い木', 'グレーブラウン', 'ローステッドメイプル', 'ライトナチュラル', 'ダークナチュラル', 'パーフェロー', 'エボニー'];
@@ -135,8 +137,8 @@ export const GRAIN_DEPTH_NAMES = ['薄め', '標準', '濃いめ'];
 export function neckChoices(FaceParts, value, neck, own, color) {
   return {
     list: FaceParts.NECK_COLORS.map((c, i) => (i === 11 ? INSTRUMENT_BURST_SWATCHES[color] || FaceParts.INSTRUMENT_COLORS[color] : c || neck)),
-    names: [own ? '標準' : 'メイプル', 'メイプル', 'ナチュラル', 'マホガニー', 'ウォルナット', 'ローズウッド', 'TVイエロー', 'チェリー', '黒', 'ライトナチュラル', 'ダークナチュラル', 'ボディと同じ'],
-    order: [0, 1, 9, 2, 10, 3, 4, 5, 6, 7, 8, 11].filter((i) => own || i !== (value === 1 ? 0 : 1)),
+    names: [own ? '標準' : 'メイプル', 'メイプル', 'ナチュラル', 'マホガニー', 'ウォルナット', 'ローズウッド', 'TVイエロー', 'チェリー', '黒', 'ライトナチュラル', 'ダークナチュラル', 'ボディと同じ', '白', '赤', '青', '水色', '緑', 'オレンジ', 'ピンク', '紫'],
+    order: [11, 0, 1, 9, 2, 10, 3, 4, 5, 6, 7, 8, 12, 13, 14, 15, 16, 17, 18, 19].filter((i) => own || i !== (value === 1 ? 0 : 1)),
   };
 }
 /** アコースティックの 0 は濃い木で、3 がネックと同じ。ほかの形はどちらもネックと同じなので1つにまとめる */

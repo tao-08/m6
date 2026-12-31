@@ -1,4 +1,4 @@
-/* 組み立てモードの加工の動き: バーストの吹きぼかし。中央の明るい色を全体に吹き、縁へ濃い色を1周ずつ重ねる。書き方は instrument_effects.js */
+/* 組み立てモードの加工の動き: 塗装の吹き付け。バーストは、中央の明るい色を全体に吹き、縁へ濃い色を1周ずつ重ねる。書き方は instrument_effects.js */
 import { burstOf, burstMix } from './guitar_paint.js';
 import { clamp, clearOver, filmOn, noiseOf, smooth, specksOf, within } from './instrument_fx_film.js';
 
@@ -19,7 +19,8 @@ diffuseColor.rgb = mix(mix(mix(v_filmBare, v_filmCentre, wet.r), v_filmMiddle, w
 
 /** attributes(胴の形) = 段ごとの頂点の色。BURSTS の色をたどって縁からの位置に直し、そこより内側の色に置き換える */
 function stagesOf({ THREE, pre, from, to }) {
-  const marks = burstOf(pre, to[`${pre}Shape`], to[`${pre}Color`]);
+  const solid = window.FaceParts.INSTRUMENT_COLORS[to[`${pre}Color`]]; // 単色は、同じ色を同じ順で吹く
+  const marks = burstOf(pre, to[`${pre}Shape`], to[`${pre}Color`]) || [[0, solid], [1, solid]];
   const stops = marks.map(([, hex]) => new THREE.Color(hex));
   const end = marks.at(-1)[0];
   const light = ({ r, g, b }) => (0.3 * r + 0.59 * g + 0.11 * b) ** 0.45;
@@ -114,7 +115,7 @@ export default {
   id: 'burst',
   play(fx) {
     const { MM, THREE } = fx;
-    if (!burstOf(fx.pre, fx.to[`${fx.pre}Shape`], fx.to[`${fx.pre}Color`]) || !fx.part('body')) return null;
+    if (!fx.part('body')) return null;
     const { attributes, paints } = stagesOf(fx);
     const film = filmOn(fx, { ...LOOK, attributes });
     if (!film) return null;

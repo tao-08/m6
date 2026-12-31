@@ -111,7 +111,7 @@ check('顔: 短すぎる髪の染め方は「なし」', [face_parts_clean(['hai
 $gl = face_parts_clean(['glasses' => FACE_RIMLESS, 'glassesColor' => FACE_CLEAR]);
 check('顔: リムレスのクリアはシルバー、眼鏡なしのレンズは透明', [$gl['glassesColor'], face_parts_clean(['lens' => 2])['lens']], [FACE_SILVER, 0]);
 $longest = array_map(static fn(array $f): int => strlen((string)$f[0]) > strlen((string)$f[1]) ? $f[0] : $f[1], FACE_FIELDS);
-check('顔: いちばん長い形でも列に収まる', strlen((string)json_encode($longest)) < 2000, true);
+check('顔: いちばん長い形でも列（VARCHAR(2000)）に収まる', strlen((string)json_encode($longest)) <= 2000, true);
 
 check('顔: 名前は前後の空白を除いて20文字まで', [face_name_clean(' 　たろう　 '), face_name_clean(str_repeat('あ', 20)) !== null, face_name_clean(str_repeat('あ', 21)), face_name_clean(''), face_name_clean("a\nb"), face_name_clean(['a'])], ['たろう', true, null, null, null, null]);
 check('顔: ニックネームは空なら「なし」', [face_nickname_clean(null), face_nickname_clean(' 　'), face_nickname_clean(' れん '), face_nickname_clean(str_repeat('あ', 21)), face_nickname_clean("a\tb"), face_nickname_clean(3)], [null, null, 'れん', false, false, false]);
