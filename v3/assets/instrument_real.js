@@ -14,7 +14,7 @@ import { innerLabel, innerWood } from './instrument_inner.js';
 import { MARBLE_KINDS, surface } from './instrument_surface.js';
 
 /** 質感ごとの [粗さ, 金属らしさ] */
-const FINISHES = { body: [0.72, 0], metal: [0.2, 1], wood: [0.6, 0], plastic: [0.38, 0], string: [0.3, 1], matte: [1, 0], guard: [0.38, 0],
+const FINISHES = { body: [0.72, 0], metal: [0.2, 1], wood: [0.6, 0], plastic: [0.38, 0], string: [0.3, 1], matte: [1, 0], pewter: [0.4, 1], guard: [0.38, 0],
   satin: [0.34, 0], panel: [0.42, 0.25], ivory: [0.14, 0] }; // キーボードの筐体、操作面、鍵とガラス
 const GLOSS = 0.055; // 胴の光沢がオンのときの粗さ
 /*
@@ -152,7 +152,7 @@ export function createReal(renderer, stickers) {
   // 光る液晶・ボタンと、印字。照明に左右されない
   materials.glow = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false });
   materials.body.envMap = paintRoom;
-  materials.metal.envMap = materials.string.envMap = metalRoom;
+  materials.metal.envMap = materials.pewter.envMap = materials.string.envMap = metalRoom;
   materials['string:fine'] = wound(materials.string.clone(), WIND_FINE);
   wound(materials.string, WIND);
   for (const name of ['body', 'guard']) surface(materials[name], {}, stickers);
@@ -237,7 +237,7 @@ export function createReal(renderer, stickers) {
       materials.satin.roughness = gloss ? FINISHES.satin[0] : 0.8;
       for (const lamp of lamps) lamp.intensity = light ? 1.35 : 0;
       scene.environmentIntensity = intensity;
-      materials.metal.envMapIntensity = materials.oil.envMapIntensity = materials.string.envMapIntensity = materials['string:fine'].envMapIntensity = light ? 1 : 0.6;
+      materials.metal.envMapIntensity = materials.pewter.envMapIntensity = materials.oil.envMapIntensity = materials.string.envMapIntensity = materials['string:fine'].envMapIntensity = light ? 1 : 0.6;
       materials.bore.uniforms.power.value = light ? 1 : 0.6;
       lensPower.value = light ? 1 : 0.5;
       materials.knob.envMapIntensity = paint;
