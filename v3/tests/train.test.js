@@ -98,9 +98,9 @@ assert.deepStrictEqual([(bits & 0x3fff) + 1, (bits >>> 14 & 0x3fff) + 1], sign.I
 assert.deepStrictEqual(sign.around('四ツ谷', 'JC').map(([n]) => n), ['新宿', '四ツ谷', '御茶ノ水']);
 assert.deepStrictEqual(sign.around('千駄ヶ谷', 'JB').map(([n]) => n), ['代々木', '千駄ケ谷', '信濃町']);
 
-// 停止位置の目盛り: 縮尺は固定で ◀ から上が 10m。前後 1m は 100cm
+// 停止位置の目盛り: 縮尺は固定で ◀ から上が 30m。前後 1m は 100cm
 const { gaugeScale } = require('../assets/train.js');
-for (const d of [100, 50, 10, 1.1, -3]) assert.strictEqual(gaugeScale(d, 200).px, 20, `目盛り ${d}m`);
+for (const d of [100, 50, 10, 1.1, -3]) assert.strictEqual(gaugeScale(d, 300).px, 10, `目盛り ${d}m`);
 for (const d of [1, 0.3, 0, -1]) {
   assert.strictEqual(gaugeScale(d, 200).px, 200, `目盛り ${d}m`);
   assert.strictEqual(gaugeScale(d, 200).cm, true);
