@@ -430,10 +430,10 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       ];
       case 'bind': return g.bind();
       case 'grain': return g.grain('杢目', (i) => NATURAL.includes(i));
-      case 'figure': { // ラインは柄の欄の下に置く
+      case 'figure': { // ラインは柄の欄の上に置く（下だとスクロールしないと見えない）
         const [card] = g.grain('柄', (i) => i === 0 || !NATURAL.includes(i), NATURAL.includes(value('Grain')) ? 0 : value('Grain'),
           (i) => sim.setParts({ [`${p}Grain`]: i || (own.chosen?.[p] ?? 0) })); // 「なし」は塗る前の木目に戻す
-        for (const line of g.toggles(['Line'])) card.append(line.querySelector('.isim-toggles'));
+        for (const line of g.toggles(['Line'])) card.querySelector('.isim-group__title').after(line.querySelector('.isim-toggles'));
         return [card];
       }
       case 'paint': return g.paint({
