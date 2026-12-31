@@ -10,6 +10,10 @@ import { missing, ORDER, slice, stage } from './instrument_stage.js';
 
 const clearSkin = (opacity) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, transparent: true, opacity, depthWrite: false });
 const PLATE = clearSkin(0.22), WOOD = clearSkin(0.2);
+const INNER = clearSkin(0.16); // 空洞の内側と橋の形の木。頂点の色は穴から差す光の影なので使わず、木の色1つにする
+INNER.vertexColors = false;
+INNER.color.set('#c99a62');
+const NONE = new THREE.MeshBasicMaterial({ visible: false });
 const NECK = ['neck', 'board']; // フレットや弦は金属なので透かさない
 const GAP = 0.013; // 光の粒の間（m）
 const glow = () => new THREE.ShaderMaterial({
@@ -42,7 +46,12 @@ export function xray(obj, pre, p) {
   const gone = [...hide, ...clear, 'moat', 'shaft'];
   stage(obj, { show: source.geometry.userData.parts.names.filter((name) => !gone.includes(name)), cavity: buried ? cavity.filter((name) => name === 'head') : [...new Set([...cavity, 'route'])] });
   const group = obj.children.find((o) => o.name === 'making');
-  if (buried) group.add(flat(slice(source.geometry, (name) => ['body', 'bind', 'lid'].includes(name)), WOOD, ORDER.glass));
+  if (buried) {
+    const wood = slice(source.geometry, (name) => ['body', 'bind', 'lid'].includes(name)), kinds = (wood.userData.finishes || []).map((finish) => finish.split(':')[0]);
+    group.add(flat(wood, kinds.length ? kinds.map((kind) => ({ inner: INNER, label: NONE }[kind] || WOOD)) : WOOD, ORDER.glass));
+    // 裏板に貼った紙は、頂点の色が絵の位置なので、もとの材質のまま見せる
+    if (kinds.includes('label')) group.add(flat(wood, kinds.map((kind, i) => (kind === 'label' ? source.material[i] : NONE)), ORDER.parts));
+  }
   group.add(flat(slice(source.geometry, (name) => NECK.includes(name)), WOOD, ORDER.glass));
   group.add(flat(slice(source.geometry, (name) => name === 'guard'), PLATE, ORDER.glass + 0.1));
   const lines = roads.map((geometry) => {
