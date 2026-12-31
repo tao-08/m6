@@ -28,11 +28,10 @@ export function poleScrew(b, x, y, foot, z, r, hex, turn, look) {
   cut.computeVertexNormals();
   b.add(cut.rotateZ(turn).translate(x, y, 0), darker(hex, 0.45), { finish: 'metal' });
 }
-/** 寄って見るときの、溝の無い丸い棒の頭。天面は平らで、角だけ細く丸い（ハムのもう片方の列と、シングルの磁石の写真） */
+/** 寄って見るときの、溝の無い丸い棒の頭。天面は平ら（ハムのもう片方の列と、シングルの磁石の写真）。角の丸みは細すぎて、描くと光る点になる */
 export function poleSlug(b, x, y, z, up, r, hex) {
-  const soft = Math.min(0.00035, up * 0.7);
-  b.add(new THREE.LatheGeometry([[r, z], [r, z + up - soft], [r - soft, z + up]].map((q) => new THREE.Vector2(...q)), 16).rotateX(PI / 2).translate(x, y, 0), hex);
-  b.add(circle(r - soft, x, y, z + up, 16), hex);
+  b.add(new THREE.CylinderGeometry(r, r, up, 24, 1, true).rotateX(PI / 2).translate(x, y, z + up / 2), darker(hex, 0.25));
+  b.add(circle(r, x, y, z + up, 24), hex);
 }
 /*
  * ----- 選んだピックアップ -----
