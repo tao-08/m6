@@ -31,7 +31,7 @@ import { toggleSwitch, mustangSlide, miniSwitch, leverSwitch } from './guitar_sw
 import { rickBassPickup } from './guitar_rick_bass.js';
 import { rickTail, rickSwap, stopTail } from './guitar_tail.js';
 import { TAIL, tailParts, throughHoles, backFerrules } from './guitar_tail_parts.js';
-import { mustangVibrato, bigsbyFrame, bigsbyRocker, bigsbyWrap, bigsbyTwist, softened, bigsbySidePlate, SIDE_PLATE, bigsby, BIGSBY_SHAFT_Z, maestro, drawBentArm, ARM_PATH_PLATE, ARM_PATH } from './guitar_vibrato.js';
+import { mustangVibrato, offsetTail, tailSlot, bigsbyFrame, bigsbyRocker, bigsbyWrap, bigsbyTwist, softened, bigsbySidePlate, SIDE_PLATE, bigsby, BIGSBY_SHAFT_Z, maestro, drawBentArm, ARM_PATH_PLATE, ARM_PATH } from './guitar_vibrato.js';
 import { chosenKnob, knobAt, tipOf, pegOf, pegsFor, paintsKnob, metalKnob, bassBridgesFor, bassBridgeOf, nutOf, nutsFor, platesFor, plateOf } from './guitar_choice.js';
 import { NUT_LOCK, NUT_PAST, lockNut } from './guitar_nut.js';
 import { slideSwitch, rollerWheel } from './instrument_hardware.js';
@@ -901,8 +901,12 @@ function stringed(p, bass, detail = 1) {
   }
   b.part('bridge');
   if (c?.tailplate && !(!bass && [1, 11].includes(p.gtArm))) { // ビグスビーとバーブリッジBは、元の弦留めの板を外す
-    b.add(smoothExtrude(curveShape(c.tailplate, c.scale), { depth: 0.006 - tailDrop, bevelEnabled: false, curveSegments: detail > 1 ? 14 : 5 }).translate(0, 0, front), tailMetal);
-    if (c.tailBar && detail > 1) flatBox(c.tailBar, front - tailDrop + 0.0066, darker(tailMetal, 0.18)); // 弦を掛ける棒
+    const plate = curveShape(c.tailplate, c.scale);
+    if (p.real && detail > 2) {
+      const [x0, y0, x1, y1] = tailSlot(-c.tailEnd * u, c.tailBar[2] / 2 * u, u);
+      plate.holes.push(new THREE.Path([[x0, y0], [x0, y1], [x1, y1], [x1, y0]].map(([x, y]) => new THREE.Vector2(x, y))));
+    } else if (c.tailBar && detail > 1) flatBox(c.tailBar, front - tailDrop + 0.0066, darker(tailMetal, 0.18)); // 弦を掛ける棒
+    b.add(smoothExtrude(plate, { depth: 0.006 - tailDrop, bevelEnabled: false, curveSegments: detail > 1 ? 14 : 5 }).translate(0, 0, front), tailMetal);
   }
   b.part('switch');
   const slots = detail > 1 && (!c?.switchesOnGuard || guard === 2) ? c?.switches || [] : [];
@@ -1001,6 +1005,7 @@ function stringed(p, bass, detail = 1) {
     });
   }
   const switchesTo = b.size();
+  let held = null; // 弦の高さに合わせて下げない頂点の範囲（胴の板に付いた弦留め）
   let twist = false; // ビグスビーの棒に巻く。弦の端の、より合わせた所を描く
   let drawTail = null; // グレッチの弦留めは、胴の盛り上がりが決まった後で、面に載せて描く
   /** グレッチのビグスビー。弦を留める高さと、駒から先の弦の道 [[y, z, true], …] を返す（z は front からの高さ） */
@@ -1130,18 +1135,12 @@ function stringed(p, bass, detail = 1) {
         end = -c.tailEnd * u;
         reach([end + 0.006, 0.0135], [end + 0.001, 0.0115]);
       } else if (c?.tailplate) { // 弦を留める棒と、板の上の部品
-        const t = bridgeTools(b, tailMetal);
-        const top = front - tailDrop;
         end = -c.tailEnd * u;
-        const long = spacing * (count - 1) + 0.02;
-        t.block(long, 0.004, 0, end + 0.0045, top + 0.006, top + 0.0066, '#16161a'); // 弦の入る溝
-        t.block(long, 0.008, 0, end - 0.002, top + 0.006, top + 0.0125);
-        t.barX(0.0046, long, 0, end - 0.0012, top + 0.0125, tailMetal, 16);
-        for (const [x, y, r] of [[-0.024, 147, 0.0055], [plateArmX, 143, 0.0062]]) { // 止めるボタンと、アームの差し込み口
-          t.stud(r, x, -y * u, top + 0.006, top + 0.0085, t.dim(0.12));
-          t.dot(r * 0.5, x, -y * u, top + 0.0087, DARK);
-        }
-        reach([end + 0.0038, 0.009 - tailDrop]);
+        const from = b.size();
+        const [top, first] = [0.006 - tailDrop, c.screws?.tail?.[0]]; // ボタンは左上のネジの近く
+        const hole = offsetTail(b, { top: front + top, end, half: c.tailBar[2] / 2 * u, u, metal: tailMetal, step: spacing, count, button: [first[0] * u - 0.0062, -first[1] * u - 0.0105], collar: [plateArmX, -(c.whammy || 143) * u] });
+        held = [from, b.size()];
+        reach([end, top + hole, true], [end - 0.0025, top + hole, true]);
       }
     } else if (hw === 'rick') {
       end = -c.tailEnd * u;
@@ -1223,7 +1222,7 @@ function stringed(p, bass, detail = 1) {
     if (c?.whammy) { // 形ごとの受けに差すアーム
       const [y0, plate] = [-c.whammy * u, front + 0.006 - tailDrop];
       const armX = c.whammyX ? c.whammyX * u : plateArmX;
-      b.add(cylinder(0.0046, 0.0046, 0.007, V(), 14).rotateX(PI / 2).translate(armX, y0, plate + 0.0035), darker(tailMetal, 0.18));
+      if (!held) b.add(cylinder(0.0046, 0.0046, 0.007, V(), 14).rotateX(PI / 2).translate(armX, y0, plate + 0.0035), darker(tailMetal, 0.18));
       b.hinge = { kind: 'plate', y: y0, z: plate, ...b.hinge, pin: [armX, y0] };
       b.moving('arm', () => drawBentArm(b, ARM_PATH_PLATE.map(([x, y, z]) => V(armX + x * MM, y0 + y * MM, front + z * MM)), tailMetal, c.vibrato ? '#1b1a1e' : '#f2f0ea', detail));
     } else { // 駒の高い弦の側の受けに差す。胴からほぼ直角に立ち上がり、折れてネックの側へ伸びる
@@ -1282,7 +1281,9 @@ function stringed(p, bass, detail = 1) {
     const tilt = (x) => (straights[last] - straights[0]) / 2 * Math.max(-1, Math.min(1, x / reach)); // 太い弦の側が高い、駒の傾き
     const lifted = (z, x) => z + (lift + tilt(x)) * Math.max(0, Math.min(1, (z - front) / 0.012));
     strung = { nutLow, nutLows, nutGaps, saddleLow, lift, wide, gauges, lifted };
-    b.shift(hardwareFrom, (y, z, x) => z - lifted(z, x));
+    const [heldFrom, heldTo] = held || [b.size(), b.size()];
+    b.shift(hardwareFrom, (y, z, x) => z - lifted(z, x), heldFrom);
+    b.shift(heldTo, (y, z, x) => z - lifted(z, x));
     // ピックアップは、弦に当たらない高さまで低くする
     const lineAt = (y, x) => lerp(saddleLow + tilt(x), nutLow, Math.max(0, y - bridge) / (top - bridge));
     const reachX = (bass ? 0.04 : 0.032);
