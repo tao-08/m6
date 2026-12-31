@@ -25,6 +25,7 @@ const { PI, exp, log, sqrt, atan, abs, max, min } = Math;
 export const TUBES = {
   '12AX7': { mu: 100, ex: 1.4, kg1: 1060, kp: 600, kvb: 300 },
   '12AT7': { mu: 60, ex: 1.35, kg1: 591, kp: 300, kvb: 300 },
+  '12AT7x2': { mu: 60, ex: 1.35, kg1: 295.5, kp: 300, kvb: 300 }, // 2つを並列
   '12AY7': { mu: 44, ex: 1.4, kg1: 1511, kp: 300, kvb: 300 },
   '12AU7': { mu: 17, ex: 1.35, kg1: 2387, kp: 90, kvb: 300 },
   '12BH7': { mu: 16.5, ex: 1.35, kg1: 1481, kp: 120, kvb: 300 },
@@ -227,10 +228,11 @@ const audio = (x) => (30 ** x - 1) / 29;
  * pot = グリッドの前にあるゲインのつまみ（series・seriesBright = つまみの手前の抵抗とコンデンサ、potBright = つまみの上半分に付く、高い音の抜け道）。
  * 中ほどでは、つまみの抵抗と真空管の中のコンデンサで高い音が減る。つまみから stop の抵抗を通してグリッドへ。
  * コンデンサ 2.2pF（管の中）と配線の分が高い音を削る。
+ * bright2 = potBright と同じ所に、スイッチでつながるコンデンサ（BRIGHT・ULTRA HI）。
  * follow = 板に直結したカソードフォロワのカソードの抵抗。その先のトーン回路 tone まで一緒に解く
  *（板の電圧が上がりきると、フォロワのグリッドに電流が流れて、音の片側がつぶれる）
  */
-export function gainStage(rate, { tube, rp = 100e3, rk = 1.5e3, ck = 25e-6, stop = 68e3, bright = 0, leak = 1e6, cc = 22e-9, rl = 1e6, b = 300, pot = 0, potBright = 0, series = 0, seriesBright = 0, linear = false, follow = 0, tone }) {
+export function gainStage(rate, { tube, rp = 100e3, rk = 1.5e3, ck = 25e-6, stop = 68e3, bright = 0, leak = 1e6, cc = 22e-9, rl = 1e6, b = 300, pot = 0, potBright = 0, series = 0, seriesBright = 0, linear = false, follow = 0, tone, bright2 = 0 }) {
   const top = pot ? 7 : 5;
   const parts = [['V', 5, 1e3, 0, 'in'], ['R', top, 1, stop], ['R', 1, 0, leak], ['C', 1, 2, 2.2e-12], ['C', 1, 3, 1.6e-12], ['T', 1, 2, 3, tube], ['V', 2, rp, b], ['R', 3, 0, rk], ['R', 4, 0, rl]];
   if (!follow) parts.push(['C', 2, 4, cc]);
@@ -240,8 +242,9 @@ export function gainStage(rate, { tube, rp = 100e3, rk = 1.5e3, ck = 25e-6, stop
     parts.push(['R', 5, 6, series || 10], ['R', 6, 7, pot / 2, 'hi'], ['R', 7, 0, pot / 2, 'lo']);
     if (potBright) parts.push(['C', 6, 7, potBright]);
     if (seriesBright) parts.push(['C', 5, 6, seriesBright]);
+    if (bright2) parts.push(['C', 6, 8, bright2], ['R', 8, 7, 1e9, 'bright']);
   }
-  let size = top, out = 4, stack = null;
+  let size = bright2 ? 8 : top, out = 4, stack = null;
   if (follow) {
     const plate = size + 1, head = size + 2; // フォロワの板（電源）, カソード = トーン回路の入口
     const [list, turn, end] = toneParts(tone, size + 1, head);
@@ -254,7 +257,7 @@ export function gainStage(rate, { tube, rp = 100e3, rk = 1.5e3, ck = 25e-6, stop
   return {
     circuit: c,
     knobs: stack && ((k) => stack(c, k)),
-    turn: pot ? (k) => { const x = linear ? k.gain : audio(k.gain); c.set('hi', pot * (1 - x)); c.set('lo', pot * x); c.factor(); } : null,
+    turn: pot ? (k) => { const x = linear ? k.gain : audio(k.gain); c.set('hi', pot * (1 - x)); c.set('lo', pot * x); if (bright2) c.set('bright', k.bright ? 1 : 1e9); c.factor(); } : null,
     run(v) { input.v = v; c.step(); return c.node(out); },
   };
 }
@@ -505,12 +508,12 @@ function powerAmp(rate, { tube, pairs, b, screen, bias, cathode, sag, raa, speak
 /* ----- アンプ -----
  * stages = プリアンプの段（段の間の div は抵抗で分ける割合）。gain のつまみは pot のある段の入口、master は位相反転の前。
  * 抵抗・コンデンサ・電源の電圧は回路図の値:
- *   Twin = Fender AB763（リバーブとトレモロは無し）  JCM800 = Marshall 2203（1976）。出力管はこの図の 6550 ではなく、日本・欧州向けの EL34
+ *   Twin = Fender AB763  JCM800 = Marshall 2203（1976）。出力管はこの図の 6550 ではなく、日本・欧州向けの EL34
  *   JCM2000 = Marshall DSL100（1997年、Issue 1）。高い電圧は図に無いので、電源トランスの公表値（交換用 Hammond 290CG の 338V → 整流して約 475V）と修理の記事の実測（450〜500V）から、バイアスは Marshall の指示（片側 90mV = 1本 45mA）から決めた。出力トランスは交換用の公表値（1.7kΩ）。リバーブ・TONE SHIFT・DEEP は切った状態
  *   OR120 = Orange OR120（1974年）。出力トランスは交換用の公表値（Tube Amp Doctor OR120A の 1.85kΩ）
  *   Bassman = Fender 5F6-A  AC30 = AC30 Top Boost の回路図  SVT = Ampeg 1972（6550）。出力管の手前の、入力を助ける段（6C4）だけ省いた
  *   HA3500 = SAMSON HA-3500 の回路図（2002年1月18日）。値はすべて図のもの。EQ の IC（M5227P）の中は三菱のデータシート
- *   JC-120 = JC-120UT/JT のサービス資料（Roland、2000年9月 第2版）。リバーブ・コーラス・ブライトは無し。gain は CH2 の Distortion で、0 なら歪みの道が切れる
+ *   JC-120 = JC-120UT/JT のサービス資料（Roland、2000年9月 第2版）。gain は CH2 の Distortion で、0 なら歪みの道が切れる
  * 出力トランス・電源の下がり方は推定。スピーカーの抵抗と共振の高さは Celestion・Jensen の公表値（箱に入れた分の上がりと、ほかの値は推定）
  * level = どのアンプでも、アンプなしと同じくらいの大きさで聞こえる倍率
  */
@@ -585,16 +588,20 @@ function plugged(kind, jack) {
   const model = AMPS[kind], own = model.jacks[jack]?.wiring;
   return { ...model, ...(typeof own === 'function' ? own(model) : own) };
 }
+/*
+ * switches = 段で切り替わるつまみ（値は 0・1・2）。並びは、その段で点く文字。1つだけなら入・切。
+ * reverb・speed・depth = バネの残響、揺れの速さと深さ。sway = 揺れの種類（0 は切）
+ */
 export const AMPS = {
   fender: {
-    name: 'Twin', bass: false, knobs: { gain: 0.45, bass: 0.3, mid: 0.7, treble: 0.7, master: 0.5 },
+    name: 'Twin', bass: false, knobs: { gain: 0.45, bass: 0.3, mid: 0.7, treble: 0.7, master: 0.5, reverb: 0, speed: 0.5, depth: 0, bright: 0 }, switches: { bright: ['BRIGHT'] },
     input: { b: 410, cc: 1e-6, ...HIGH }, tone: { rt: 250e3, rb: 250e3, rm: 10e3, r4: 100e3, ct: 250e-12, cb: 100e-9, cm: 47e-9, src: 38e3, fender: true, log: true }, toneAfter: 0,
     // 2段目と3段目のカソードの 820Ω と 25μF は、ほかの列の真空管と分け合うので、1つ分は 1640Ω と 12.5μF。3段目の先の 50kΩ は INTENSITY のつまみ
-    stages: [{}, { b: 410, rk: 1640, ck: 12.5e-6, cc: 20e-9, rl: 3.4e6, pot: 1e6, stop: 1e3 }, { b: 410, rk: 1640, ck: 12.5e-6, stop: 3.3e6, bright: 10e-12, leak: 150e3, cc: 0.1e-6, rl: 45e3 }],
+    stages: [{}, { b: 410, rk: 1640, ck: 12.5e-6, cc: 20e-9, rl: 3.4e6, pot: 1e6, stop: 1e3, bright2: 120e-12 }, { twin: true }],
     mix: 0.54, // Normal の列と 220kΩ どうしで混ぜる
     ...jacks('vibrato1', {
-      ...pair('normal', { quiet: 3, hidden: 2, mix: 0.52, stages: [{}, { b: 410, rk: 1640, ck: 12.5e-6, cc: 47e-9, rl: 460e3, pot: 1e6, stop: 1e3 }] }), ...pair('vibrato'),
-    }, ['gain', 'bass', 'mid', 'treble', 'master'], ['normal1']),
+      ...pair('normal', { quiet: 3, hidden: 2, mix: 0.52, stages: [{}, { b: 410, rk: 1640, ck: 12.5e-6, cc: 47e-9, rl: 460e3, pot: 1e6, stop: 1e3, bright2: 120e-12 }] }, ['gain', 'bass', 'mid', 'treble', 'master', 'bright']), ...pair('vibrato'),
+    }, ['gain', 'bass', 'mid', 'treble', 'master', 'reverb', 'speed', 'depth', 'bright'], ['normal1']),
     splitter: { from: 125e3, tube: '12AT7', b: 450, cin: 1e-9, nfb: 820, foot: 100, tail: 22e3, bias: -52 },
     power: { tube: '6L6GC', pairs: 2, b: 460, screen: 458, bias: -52, raa: 2000, flux: 0.9, sag: { r: 60, c: 100e-6 } },
     level: 0.704,
@@ -628,11 +635,11 @@ export const AMPS = {
     level: 0.141,
   },
   vox: {
-    name: 'AC30', bass: false, knobs: { gain: 0.55, bass: 0.5, mid: 0.5, treble: 0.6, master: 0.6, cut: 0 }, noMid: true,
+    name: 'AC30', bass: false, knobs: { gain: 0.55, bass: 0.5, mid: 0.5, treble: 0.6, master: 0.6, cut: 0, speed: 0.5, sway: 0 }, noMid: true, switches: { sway: ['', 'VIB', 'TREM'] },
     // カソードの 1.5kΩ と 25μF は、Brilliant と Normal の2つで分け合う。トーン回路の先は 220kΩ どうしで Normal の列と混ざる
     input: { rp: 220e3, b: 275, cc: 500e-12, rl: 500e3, rk: 3e3, ck: 12.5e-6, ...HIGH }, tone: { rt: 1e6, rb: 1e6, rm: 10e3, r4: 100e3, ct: 50e-12, cb: 22e-9, cm: 22e-9, load: 360e3 }, toneAfter: 1, mix: 0.5,
     ...jacks('brilliant1', {
-      ...pair('vib', { front: voxVibrato, quiet: 3, hidden: 4, mix: 1 }, ['gain', 'master', 'cut'], 'VIB-TREM'), ...pair('normal', { front: voxNormal, quiet: 3, hidden: 1, mix: 1 }, ['gain', 'master', 'cut']), ...pair('brilliant'),
+      ...pair('vib', { front: voxVibrato, quiet: 3, hidden: 4, mix: 1 }, ['gain', 'master', 'cut', 'speed', 'sway'], 'VIB-TREM'), ...pair('normal', { front: voxNormal, quiet: 3, hidden: 1, mix: 1 }, ['gain', 'master', 'cut']), ...pair('brilliant'),
     }, ['gain', 'bass', 'treble', 'master', 'cut'], ['normal1', 'vib1']),
     stages: [{}, { rk: 1.5e3, ck: 0, b: 275, cc: 1e-6, pot: 500e3, potBright: 100e-12, stop: 1e3, follow: 56e3 }],
     // 帰還なし。出力管はカソードの抵抗で自分の位置が決まり、大きい音で動く
@@ -640,26 +647,26 @@ export const AMPS = {
     power: { tube: 'EL84', pairs: 2, b: 320, screen: 318, bias: -10, cathode: { r: 47, c: 250e-6 }, raa: 4000, flux: 0.7, sag: { r: 150, c: 100e-6 } },
     level: 0.599,
   },
-  jc: { name: 'JC-120', bass: false, solid: true, knobs: { gain: 0, bass: 0.5, mid: 0.5, treble: 0.55, master: 0.1 }, tone: { rt: 250e3, rb: 250e3, rm: 10e3, r4: 100e3, ct: 150e-12, cb: 82e-9, cm: 47e-9, fender: true, rx: 1e3 },
+  jc: { name: 'JC-120', bass: false, solid: true, knobs: { gain: 0, bass: 0.5, mid: 0.5, treble: 0.55, master: 0.1, reverb: 0, speed: 0.5, depth: 0.5, sway: 0, bright: 0 }, switches: { bright: ['BRI'], sway: ['', 'VIB', 'CHORUS'] }, tone: { rt: 250e3, rb: 250e3, rm: 10e3, r4: 100e3, ct: 150e-12, cb: 82e-9, cm: 47e-9, fender: true, rx: 1e3 },
     // HIGH は 33kΩ と 68kΩ が並列。LOW は 68kΩ と 33kΩ で分けて 1/3（図の -30dBm と -20dBm の差と合う）
-    ...jacks('ch2high', Object.fromEntries([['ch1', true], ['ch2', false]].flatMap(([id, one]) => [['high', 703e3, 1], ['low', 99.5e3, 0.327]].map(([side, ohm, scale]) => [id + side, { name: `${id === 'ch1' ? 'CH-1' : 'CH-2'} ${side.toUpperCase()}`, ohm, ...(one && { knobs: ['bass', 'mid', 'treble', 'master'] }), wiring: { one, scale } }]))), ['gain', 'bass', 'mid', 'treble', 'master'], ['ch1high']),
+    ...jacks('ch2high', Object.fromEntries([['ch1', true], ['ch2', false]].flatMap(([id, one]) => [['high', 703e3, 1], ['low', 99.5e3, 0.327]].map(([side, ohm, scale]) => [id + side, { name: `${id === 'ch1' ? 'CH-1' : 'CH-2'} ${side.toUpperCase()}`, ohm, ...(one && { knobs: ['bass', 'mid', 'treble', 'master', 'bright'] }), wiring: { one, scale } }]))), ['gain', 'bass', 'mid', 'treble', 'master', 'reverb', 'speed', 'depth', 'sway', 'bright'], ['ch1high']),
     level: 0.054,
   },
   svt: {
-    name: 'SVT', bass: true, knobs: { gain: 0.6, bass: 0.55, mid: 0.5, treble: 0.5, master: 0.5 },
+    name: 'SVT', bass: true, knobs: { gain: 0.6, bass: 0.55, mid: 0.5, treble: 0.5, master: 0.5, bright: 0 }, switches: { bright: ['ULTRA HI'] },
     input: { rp: 220e3, rk: 3.3e3, ck: 0, cc: 0.1e-6, stop: 47e3, leak: 5.6e6 }, tone: { james: true }, toneAfter: 1, mix: 0.64,
     /*
      * BRIGHT は 100kΩ と 4.7nF の並列、NORMAL は 47kΩ でグリッドへ。
      * CHANNEL 2 は中音のつまみが無く、V2 の2つと低音・高音だけ。ULTRA LO は切った側で、音量の手前に 1nF と 10MΩ が入ると読んだ（低い音が控えめになる）。2つのチャンネルは 100kΩ どうしで混ざる
      */
     ...jacks('normal1', Object.fromEntries([1, 2].flatMap((n) => [['bright', 'BRIGHT'], ['normal', 'NORMAL']].map(([id, name]) => [id + n, {
-      name: `${name} ${n}`, ohm: 5.6e6, ...(n === 2 && { knobs: ['gain', 'bass', 'treble', 'master'] }),
+      name: `${name} ${n}`, ohm: 5.6e6, ...(n === 2 && { knobs: ['gain', 'bass', 'treble', 'master', 'bright'] }),
       wiring: (m) => ({
         input: { ...m.input, ...(id === 'bright' && { stop: 100e3, bright: 4.7e-9 }) },
-        ...(n === 2 && { quiet: 5, hidden: 2, mix: 0.5, tone: { james: true, load: 200e3, src: 45e3 }, stages: [{}, { rk: 3.3e3, ck: 0, cc: 0.1e-6, pot: 1e6, linear: true, series: 10e6, seriesBright: 1e-9, stop: 1e3 }] }),
+        ...(n === 2 && { quiet: 5, hidden: 2, mix: 0.5, tone: { james: true, load: 200e3, src: 45e3 }, stages: [{}, { rk: 3.3e3, ck: 0, cc: 0.1e-6, pot: 1e6, linear: true, series: 10e6, seriesBright: 1e-9, stop: 1e3, bright2: 500e-12 }] }),
       }),
-    }]))), ['gain', 'bass', 'mid', 'treble', 'master'], ['normal2']),
-    stages: [{}, { rp: 47e3, rk: 4.7e3, ck: 0, cc: 10e-9, pot: 1e6, linear: true, stop: 1e3 }, { middle: true }],
+    }]))), ['gain', 'bass', 'mid', 'treble', 'master', 'bright'], ['normal2']),
+    stages: [{}, { rp: 47e3, rk: 4.7e3, ck: 0, cc: 10e-9, pot: 1e6, linear: true, stop: 1e3, bright2: 500e-12 }, { middle: true }],
     splitter: { svt: true },
     power: { tube: '6550', pairs: 3, b: 660, screen: 350, bias: -47, raa: 1900, flux: 3, sag: { r: 25, c: 80e-6 } },
     level: 0.818,
@@ -737,12 +744,12 @@ function jcFront(rate, tone, from) {
 }
 /**
  * 節点: 1 入口, 2・3 元の音の道とつまみの上, 4 音量のつまみの中ほど, 5・6・7・8 後の FET, 9・10 歪みの FET の手前とゲート, 11 ダイオードの先, 12・13 ドレインとソース,
- *       14・15 歪みのつまみ, 16・17・18 歪みの音の道（17-18 が切り替えの FET）
+ *       14・15 歪みのつまみ, 16・17・18 歪みの音の道（17-18 が切り替えの FET）, 19 ブライトのコンデンサの先
  */
 function jcBack(rate, from) {
-  const c = new Circuit(18, [
+  const c = new Circuit(19, [
     ['V', 1, 400, from, 'in'], ['C', 1, 2, 68e-9], ['R', 2, 3, 68e3], ['R', 3, 4, 500e3, 'vHi'], ['R', 4, 0, 500e3, 'vLo'],
-    ['C', 4, 5, 68e-9], ['R', 5, 6, 680], ['V', 6, 681.5e3, 19 * 1.5 / 69.5], ['C', 6, 7, 3e-12], ['J', 6, 7, 8], ['V', 7, 15e3, 19], ['R', 8, 0, 1031],
+    ['C', 4, 5, 68e-9], ['R', 5, 6, 680], ['C', 3, 19, 330e-12], ['R', 19, 4, 1e6, 'bright'], ['V', 6, 681.5e3, 19 * 1.5 / 69.5], ['C', 6, 7, 3e-12], ['J', 6, 7, 8], ['V', 7, 15e3, 19], ['R', 8, 0, 1031],
     ['C', 1, 9, 68e-9], ['R', 9, 10, 33e3], ['V', 10, 686e3, 18.4 * 6.8 / 74.8], ['D', 10, 11], ['R', 10, 11, 1e8], ['C', 11, 12, 82e-9], ['C', 10, 12, 150e-12], ['J', 10, 12, 13], ['V', 12, 15e3, 18.4], ['R', 13, 0, 3.3e3],
     ['R', 13, 14, 330], ['C', 14, 15, 1e-6], ['R', 15, 0, 10e3, 'dist'], ['C', 12, 16, 68e-9], ['R', 16, 17, 6.8e3], ['R', 17, 0, 15e3], ['R', 17, 18, 1e9, 'switch'], ['R', 18, 0, 680e3], ['C', 18, 3, 68e-9],
   ], rate);
@@ -750,7 +757,8 @@ function jcBack(rate, from) {
   const input = c.source('in');
   return {
     circuit: c,
-    knobs({ gain, master }) {
+    knobs({ gain, master, bright }) {
+      c.set('bright', bright ? 1 : 1e6);
       c.set('vHi', 1e6 * (1 - master)); c.set('vLo', 1e6 * master); // 音量は B カーブ、歪みは C カーブ（右へ回すと 0Ω）
       c.set('dist', 10e3 * audio(1 - gain)); c.set('switch', gain > 0.001 ? 150 : 1e9);
       c.factor();
@@ -759,7 +767,7 @@ function jcBack(rate, from) {
   };
 }
 /**
- * CH1。歪みは無く、FET 1つ → トーン回路 → 音量 → FET 1つ（カソードにあたる所を、68Ω と 47μF でアースへ落とす）→ トランジスタのフォロワ（増幅 1 倍とする）。
+ * CH1。歪みは無く、FET 1つ → トーン回路 → 音量 → FET 1つ（ソースを、68Ω と 47μF でアースへ落とす）→ トランジスタのフォロワ（増幅 1 倍とする）。
  * 電源の +VD は図に数字が無い。CH2 の 26V と同じ元から 680Ω だけで来るので、流れる電流から 27V とした
  * 節点: 1〜11 は CH2 と同じ, 12 音量の中ほど, 13 ブライトのコンデンサの先, 14 コンデンサの先, 15・16・17 FET のゲート・ドレイン・ソース, 18 68Ω の先
  */
@@ -767,13 +775,13 @@ function jcOne(rate, tone, from) {
   const top = 27, [list, turn, out] = toneParts({ ...tone, cm: 56e-9, load: 1e8 }, 4, 4);
   const c = new Circuit(18, [
     ['V', 1, from, 0, 'in'], ['C', 1, 0, 150e-12], ['C', 1, 2, 68e-9], ['R', 2, 3, 680], ['V', 3, 681.8e3, top * 1.8 / 69.8], ['C', 3, 4, 15e-12], ['J', 3, 4, 5], ['V', 4, 15e3, top], ['R', 5, 0, 1229],
-    ...list, ['R', out, 12, 500e3, 'vHi'], ['R', 12, 0, 500e3, 'vLo'], ['C', out, 13, 330e-12], ['R', 13, 12, 680e3], ['C', 12, 14, 68e-9], ['R', 14, 15, 680],
+    ...list, ['R', out, 12, 500e3, 'vHi'], ['R', 12, 0, 500e3, 'vLo'], ['C', out, 13, 330e-12], ['R', 13, 12, 680e3, 'bright'], ['C', 12, 14, 68e-9], ['R', 14, 15, 680],
     ['V', 15, 1.5e6, top * 0.68 / 330.68], ['C', 15, 16, 3e-12], ['J', 15, 16, 17], ['V', 16, 33e3, top], ['R', 16, 0, 1.2e6], ['R', 17, 0, 1.5e3], ['R', 17, 18, 68], ['C', 18, 0, 47e-6],
   ], rate), input = c.source('in');
   c.settle([-0.3, 13, -0.4, 13]);
   return {
     circuit: c, rest: c.x[16],
-    knobs(k) { c.set('vHi', 1e6 * (1 - k.master) + 1); c.set('vLo', 1e6 * k.master + 1); turn(c, k); },
+    knobs(k) { c.set('vHi', 1e6 * (1 - k.master) + 1); c.set('vLo', 1e6 * k.master + 1); c.set('bright', k.bright ? 1 : 680e3); turn(c, k); },
     run(v) { input.v = v; c.step(); return c.x[16]; },
   };
 }
@@ -906,23 +914,234 @@ function voxNormal(rate, { stop, rk, ck }) {
 }
 /**
  * Vib/Trem: V2 の増幅 → V2 のもう片側で逆向きの2つに分け、位相のずれる道を2つ通す → V3（12AU7）の2つで足す → 低い揺れを切る 4.7nF が3つ → 音量。
- * 揺らす発振はフットスイッチで止めた状態。V3 の2つに同じだけ流れる。選ぶスイッチは VIB の側
+ * V3 の2つのグリッドを、発振（voxSway）が逆向きに揺らす。VIB は、位相のずれ方の違う2つの音が入れ替わって高さが揺れる。TREM は片方の音をアースへ落とすので、大きさが揺れる
  * 節点: 1 入力, 2・3・4 V2 の片側, 5 47k と 100k の間, 6・7・8 もう片側, 9 カソードの抵抗の下, 10・11 2つの道の出口, 12・13 板からの道のコンデンサの先, 14・15・16・17・18 V3 のグリッド2つ・カソード・板2つ,
- *       19 板の抵抗の合わさる所, 20 出口（15kΩ の下）, 21 この列の電源, 22・23 4.7nF の間, 24・25 音量の上・中ほど
+ *       19 板の抵抗の合わさる所, 20 出口（15kΩ の下）, 21 この列の電源, 22・23 4.7nF の間, 24・25 音量の上・中ほど, 26・27 グリッドの抵抗の継ぎ目（ここを揺らす）, 28・29 発振の出口, 30 VIB・TREM のスイッチ
  */
 function voxVibrato(rate, { stop }) {
-  const c = new Circuit(25, [
+  const c = new Circuit(30, [
     ['V', 1, 1e3, 0, 'in'], ['R', 1, 2, stop], ...GLASS(2, 3, 4), ['R', 4, 0, 2.2e3], ['C', 4, 0, 25e-6], ['R', 3, 5, 47e3], ['R', 5, 21, 100e3], ['C', 5, 6, 10e-9], ['R', 6, 9, 1e6],
     ...GLASS(6, 7, 8), ['R', 8, 9, 2.2e3], ['R', 9, 0, 22e3], ['R', 7, 21, 22e3],
     ['C', 9, 10, 100e-12], ['R', 9, 10, 390e3], ['C', 10, 0, 200e-12], ['R', 10, 0, 180e3], ['C', 7, 12, 500e-12], ['R', 12, 10, 68e3],
     ['C', 9, 11, 500e-12], ['R', 9, 11, 330e3], ['C', 11, 0, 750e-12], ['R', 11, 0, 180e3], ['C', 7, 13, 22e-9], ['R', 13, 11, 68e3],
-    ['C', 10, 14, 0.1e-6], ['R', 14, 0, 1.47e6], ['C', 11, 15, 0.1e-6], ['R', 15, 0, 1.47e6],
+    ['C', 10, 14, 0.1e-6], ['R', 14, 26, 470e3], ['R', 26, 0, 1e6], ['C', 11, 15, 0.1e-6], ['R', 15, 27, 470e3], ['R', 27, 0, 1e6],
+    ['V', 28, 20e3, 0, 'one'], ['C', 28, 26, 0.1e-6], ['V', 29, 2e3, 0, 'two'], ['C', 29, 27, 0.1e-6], ['C', 11, 30, 0.1e-6], ['R', 30, 0, 1e9, 'trem'],
     ...GLASS(14, 17, 16, '12AU7'), ...GLASS(15, 18, 16, '12AU7'), ['R', 16, 0, 1.5e3], ['R', 17, 19, 10e3], ['R', 18, 19, 10e3], ['R', 19, 20, 47e3], ['C', 19, 20, 47e-9], ['R', 20, 21, 15e3],
     ['V', 21, 22e3, 275 - 22e3 * 2.5e-3], ['C', 21, 0, 32e-6], // 発振の V1 も同じ電源から 2.5mA（推定）を引く
     ['R', 20, 0, 1e6], ['C', 20, 22, 4.7e-9], ['R', 22, 0, 1e6], ['C', 22, 23, 4.7e-9], ['R', 23, 0, 1e6], ['C', 23, 24, 4.7e-9], ['R', 24, 25, 250e3, 'hi'], ['R', 25, 0, 250e3, 'lo'],
   ], rate), input = c.source('in');
   c.settle([-1.5, 110, -1.5, 90, -5, 70, -5, 70]);
-  return { circuit: c, turn: ({ gain }) => { const x = audio(gain); c.set('hi', 500e3 * (1 - x) + 1); c.set('lo', 500e3 * x + 1); c.factor(); }, run(v) { input.v = v; c.step(); return c.x[25]; } };
+  const sway = voxSway(rate, c.x[21]), one = c.source('one'), two = c.source('two');
+  let on = 0;
+  return {
+    circuit: c, sway,
+    turn(k) { const x = audio(k.gain); c.set('hi', 500e3 * (1 - x) + 1); c.set('lo', 500e3 * x + 1); c.set('trem', k.sway === 2 ? 1 : 1e9); c.factor(); on = k.sway; sway.turn(k); },
+    run(v) { input.v = v; if (on) sway.run(); one.v = on ? sway.one : 0; two.v = on ? sway.two : 0; c.step(); return c.x[25]; },
+  };
+}
+
+/* ----- ゆっくりした揺れ -----
+ * 数Hz の発振は、音の速さの 1/32 で回路を解き、間は直線でつなぐ
+ */
+const SLOW = 32;
+/** 発振を始めさせて、落ち着くまで先に進めておく（1.5秒ぶん） */
+function awake(c, cap, rate) { c.caps[cap].u += 40; for (let i = 0; i < 1.5 * rate / SLOW; i++) c.step(); }
+/** read(c) が返す値を、なめらかにつないで out に置く */
+function slowly(circuit, read) {
+  const now = read(circuit), step = now.map(() => 0), out = [...now];
+  let wait = 0;
+  return { out, run() { if (wait-- <= 0) { wait = SLOW - 1; circuit.step(); read(circuit).forEach((v, i) => { step[i] = (v - out[i]) / SLOW; }); } for (let i = 0; i < out.length; i++) out[i] += step[i]; } };
+}
+/**
+ * AC30 の揺れ。V1 の片側が 10nF 3つの発振 → 高い倍音を落とす → もう片側の板とカソードから、逆向きの2つ。深さは中の半固定（500kΩ）で決まり、演奏する人は回さない。真ん中にして、切り替えの抵抗と並列の 120kΩ とした（推定）。
+ * 節点: 1・2・3 グリッド・板・カソード, 4・5 コンデンサの間, 6・7・8 出口のフィルター, 9・10・11 もう片側, 12 カソードの抵抗の継ぎ目
+ */
+export function voxSway(rate, b) {
+  const c = new Circuit(12, [
+    ...GLASS(1, 2, 3), ['V', 2, 270e3, b], ['R', 3, 0, 3.9e3], ['C', 3, 0, 25e-6], ['C', 2, 4, 10e-9], ['R', 4, 0, 1e6], ['C', 4, 5, 10e-9], ['R', 5, 0, 1e6, 'speed'], ['C', 5, 1, 10e-9], ['R', 1, 0, 1e6],
+    ['R', 2, 6, 220e3], ['C', 6, 0, 0.1e-6], ['C', 6, 7, 0.1e-6], ['R', 7, 8, 750e3], ['C', 8, 0, 22e-9], ['R', 8, 0, 120e3], ['C', 8, 9, 0.1e-6],
+    ...GLASS(9, 10, 11), ['V', 10, 22e3, b], ['R', 11, 12, 1.5e3], ['R', 12, 0, 22e3], ['R', 9, 12, 560e3],
+  ], rate / SLOW);
+  c.settle([-1.5, 100, -1.5, 80]);
+  const [plate, foot] = [c.x[10], c.x[12]];
+  awake(c, 1, rate);
+  const slow = slowly(c, ({ x }) => [x[10] - plate, x[12] - foot]);
+  return { circuit: c, get one() { return slow.out[0]; }, get two() { return slow.out[1]; }, turn({ speed }) { c.set('speed', 220e3 + 2e6 * (1 - speed)); c.factor(); }, run: slow.run };
+}
+/**
+ * Twin の揺れ（Vibrato と書いてあるが、揺れるのは大きさ）。V5 の片側が発振し、もう片側がネオン管を光らせる。光で抵抗が下がる部品（LDR）が、INTENSITY のつまみの中ほどで音をアースへ落とす。
+ * ネオン管は 60V を引く物とした。LDR は、明るいとき 5kΩ（交換用の部品の実測）、暗いとき 2MΩ（交換用の公表値）。明るさへの追いつき方（3ms・30ms）は推定
+ * 節点: 1・2・3 グリッド・板・カソード, 4・5 コンデンサの間, 6・7 もう片側の板・カソード（グリッドは 4）
+ */
+export function twinSway(rate) {
+  const c = new Circuit(7, [
+    ...GLASS(1, 2, 3), ['V', 2, 220e3, 458], ['R', 3, 0, 2.7e3], ['C', 3, 0, 25e-6], ['C', 2, 5, 20e-9], ['R', 5, 0, 1e6, 'speed'], ['C', 5, 4, 10e-9], ['R', 4, 0, 1e6], ['C', 4, 1, 10e-9], ['R', 1, 0, 1e6],
+    ...GLASS(4, 6, 7), ['V', 6, 100e3, 398], ['V', 6, 10e6, 458], ['R', 7, 0, 100e3], ['C', 7, 0, 25e-6],
+  ], rate / SLOW);
+  c.settle([-2, 280, -2, 370]);
+  awake(c, 3, rate);
+  const lamp = slowly(c, ({ x }) => [max(0, 398 - x[6]) / 100e3]), up = 1 - exp(-1 / (rate * 3e-3)), down = 1 - exp(-1 / (rate * 30e-3));
+  const src = 38e3; // 3段目の板から見た抵抗
+  let light = 0, share = 0, own = 1;
+  return {
+    circuit: c, get ohm() { return 1 / (light / 5e3 + 1 / 2e6); },
+    turn({ speed, depth }) {
+      c.set('speed', 100e3 + 3e6 * audio(1 - speed)); c.factor();
+      const under = 50e3 * depth + 1, over = 50e3 * (1 - depth) + 1; // 50kΩ のつまみの下と上
+      own = under * (over + src) / (under + over + src); share = under / (under + over) * own * src / (src + over);
+    },
+    /** 音に掛ける割合 */
+    run() { lamp.run(); const want = min(1, lamp.out[0] / 3.5e-3); light += (want - light) * (want > light ? up : down); return 1 - share / (own + this.ohm); },
+  };
+}
+
+/* ----- スプリングリバーブ -----
+ * コイルがばねの端の磁石をねじり、反対の端の磁石がもう1つのコイルに電圧を起こす。波はばねを往復し、鳴り返しが続く。
+ * らせんのばねは、高い音ほど遅く伝わり、ある高さ（fc）で止まる。in-plane の曲げの式 ω = κ k (q² − k²) / √(k² + q²) から（q = ばねの長さ ÷ 半径。k は波の数）、伝わる時間は T0 / g'(a)、a = k/q。
+ *   fc = 0.337 κq²/2π。Accutronics の実物から取った値（κ 0.02018、q 1994。van Walstijn、DAFx 2020）で 4.3kHz
+ * この伝わる時間を、K コマずつ間を空けたオールパスの列と、ただの遅れで作る。fc より上のかすかな音は省いた
+ * 片道の時間: Type 4（Twin）は 33ms と 41ms（Accutronics の資料）。Type 8（JC）は長さがおよそ半分だが、値が見つからないので 24・28・32ms とした（推定）。長さ（60dB 下がるまで）は、型番の範囲の真ん中
+ */
+const bend = (a) => a * (1 - a * a) / sqrt(1 + a * a), slope = (a) => (bend(a + 1e-5) - bend(a - 1e-5)) / 2e-5;
+/** 高さ f（fc の何倍か）での、T0 に対する伝わる時間 */
+function crawl(f) { let [lo, hi] = [0, 0.5291]; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (bend(m) < f * bend(0.5291)) lo = m; else hi = m; } return 1 / slope(lo); }
+const COIL = 0.6; // オールパスの係数。止まる手前の遅れの曲がり方に合わせた
+export function springs(rate, { times, decay }) {
+  const K = Math.round(rate / 2 / 4300), fc = rate / 2 / K, lag = (f) => K * (1 - COIL * COIL) / (1 + COIL * COIL + 2 * COIL * Math.cos(PI * f));
+  const edge = [0.54, 0.62, 0.9, 2.6].map((q) => biquad(rate, 'low', fc * 0.93, q)), floor = biquad(rate, 'high', 80, 0.7);
+  const lines = times.map((time) => {
+    // 2kHz での時間を公表値とみなす。0 と 0.9fc の2か所で、段の数を合わせる
+    const T0 = time / crawl(2000 / fc) * rate, M = Math.round(T0 * (crawl(0.9) - crawl(0.01)) / (lag(0.9) - lag(0))), rest = max(1, Math.round(T0 - M * lag(0)));
+    const back = -(10 ** (-3 * 2 * time / decay)); // 1往復で小さくなる割合
+    const way = () => {
+      const held = new Float64Array(K * M), line = new Float64Array(rest);
+      let phase = 0, at = 0;
+      return (x) => {
+        let q = phase * M;
+        for (const end = q + M; q < end; q++) { const y = COIL * x + held[q]; held[q] = x - COIL * y; x = y; }
+        phase = (phase + 1) % K;
+        const y = line[at]; line[at] = x; at = (at + 1) % rest;
+        return y;
+      };
+    };
+    const go = way(), come = way(), dull = lowPass(rate, 9000);
+    let turned = 0;
+    return (x) => { const y = go(x + turned); turned = come(dull(y) * back); return y; };
+  });
+  const each = 1 / sqrt(times.reduce((sum, time) => sum + 1 / (1 - 10 ** (-12 * time / decay)), 0)); // 全部の鳴り返しを足して、公表の出力になるように
+  return { fc, run(x) { x = floor(x); let y = 0; for (const line of lines) y += line(x); y *= each; for (const f of edge) y = f(y); return y; } };
+}
+const PAN = 6.5e-3 / 28e-3; // 8Ω の入口に 28mA を流すと、2250Ω の出口に 6.5mV（Accutronics の公表値）
+/** 磁石が飽和する電流（A）。公表の山は 80mA、実験では 250mA まで曲がらない。間を取った（推定） */
+const FULL = 0.16;
+/**
+ * Twin のリバーブ: 2段目の出口 → 500pF → 12AT7 を2つ並列 → トランス（50:1）→ ばね → V4 のもう片側 → 3nF → REVERB のつまみ（100kΩ）。
+ * 節点: 1 入力, 2・3・4 グリッド・板・カソード, 5 トランスの電源の側, 6 ばねのコイルの抵抗の先（一次側から見た値）。トランスの 28H は推定
+ */
+function twinReverb(rate) {
+  const c = new Circuit(6, [
+    ['V', 1, 40e3, 0, 'in'], ['C', 1, 2, 500e-12], ['R', 2, 0, 1e6], ['T', 2, 3, 4, '12AT7x2'], ['C', 2, 3, 3e-12], ['R', 4, 0, 2.2e3], ['C', 4, 0, 25e-6],
+    ['V', 5, 500, 458], ['L', 5, 3, 28], ['R', 5, 6, 0.81 * 2500], ['L', 6, 3, 1.27e-3 * 2500],
+  ], rate), input = c.source('in'), coil = c.inds[1], pick = gainStage(rate, { b: 410, rk: 1640, ck: 12.5e-6, stop: 200, leak: 220e3, cc: 3e-9, rl: 100e3 }), pan = halved(rate, (slow) => springs(slow, { times: [33e-3, 41e-3], decay: 3.4 }));
+  c.settle([-8, 430]);
+  return { circuit: c, pick: pick.circuit, run(v) { input.v = v; c.step(); return pick.run(pan(rails(coil.i * 50, FULL)) * PAN); } };
+}
+/** 音の速さの半分（元の速さ）で解く。2コマを平均して渡し、間は直線でつなぐ（ばねは 4kHz から上を通さないので、これで足りる） */
+function halved(rate, make) {
+  const run = make(rate / 2).run;
+  let half = 0, odd = false, last = 0, now = 0;
+  return (x) => { odd = !odd; if (odd) { half = x; return (last + now) / 2; } last = now; now = run((x + half) / 2); return last; };
+}
+/**
+ * Twin の3段目。乾いた音は 3.3MΩ と 10pF、残響は 470kΩ でグリッドに集まる。節点: 1 グリッド, 2・3 板・カソード, 4 出口, 5 入力, 6 REVERB のつまみの中ほど
+ */
+function twinThird(rate) {
+  const c = new Circuit(6, [
+    ['V', 5, 1e3, 0, 'in'], ['R', 5, 1, 3.3e6], ['C', 5, 1, 10e-12], ['R', 1, 0, 220e3], ['R', 1, 6, 470e3], ['V', 6, 10, 0, 'wet'],
+    ...GLASS(1, 2, 3), ['V', 2, 100e3, 410], ['R', 3, 0, 1640], ['C', 3, 0, 12.5e-6], ['C', 2, 4, 0.1e-6], ['R', 4, 0, 45e3], // 出口には INTENSITY の 50kΩ
+  ], rate), input = c.source('in'), wet = c.source('wet'), reverb = twinReverb(rate), sway = twinSway(rate);
+  c.settle([-2, 280]);
+  let level = 0, deep = 0;
+  return {
+    circuit: c, reverb, sway,
+    turn(k) { level = k.reverb; deep = k.depth; wet.r = 100e3 * level * (1 - level) + 10; c.factor(); sway.turn(k); },
+    run(v) { input.v = v; wet.v = level > 0 ? level * reverb.run(v) : 0; c.step(); return deep > 0 ? c.x[4] * sway.run() : c.x[4]; },
+  };
+}
+
+/* ----- JC-120 のコーラスとリバーブ -----
+ * どちらも CH2 だけに掛かる。左のスピーカーは元の音、右は遅らせた音。2つの音が空気の中で混ざって、うねる。
+ */
+const VF = 15.4, CUT = VF / 2; // 電源（16V のツェナー − 0.6V）と、IC の出口が反転する電圧
+/**
+ * 遅らせる IC（MN3007、1024段）は、時計が1つ進むごとに音を隣へ送る。段は2つ1組なので、時計の 512 周期ぶん遅れる。
+ * 時計（MN3101）は、22pF と 330kΩ の発振で、D5 から来る電圧が高いほど早く満ちる。満ちた後に抜けて反転する 0.9μs は、図の「2.5〜12μs」に合わせた。control = 揺れの電圧 → 時計の速さ（Hz）
+ */
+export function jcClock(control) {
+  const held = 27e-12, open = control - 0.6; // 22pF と配線（推定 5pF）
+  let period = 6e-6;
+  for (let turn = 0; turn < 60; turn++) {
+    const spare = 15e3 * held * CUT / period, from = min(CUT, max(0, open - spare - 0.6)), next = 0.9e-6 + 330e3 * held * log((VF - from) / (VF - CUT));
+    period += (next - period) * 0.3;
+  }
+  return 1 / (2 * period);
+}
+/**
+ * 揺れの発振: 三角の波。シュミットトリガーと積分の IC 2つ。CHORUS は速さも深さも決まっていて（図の 1.2秒）、VIB は SPEED・DEPTH が効く。
+ * CHORUS の速さは、図の抵抗どおりだと 1.9秒になるので、図に書いてある波形の 1.2秒に合わせた
+ */
+export function jcSway(rate) {
+  const dt = SLOW / rate, top = 6.5, clocks = table(0, VF, 512, jcClock);
+  let [side, ramp, held, soft, wait, clock, step] = [1, 0, 0, 0, 0, jcClock(CUT), 0], knobs = { sway: 0, speed: 0, depth: 0 };
+  return {
+    turn(k) { knobs = k; }, get ramp() { return ramp; },
+    /** 時計の速さ（Hz） */
+    run() {
+      if (wait-- <= 0) {
+        wait = SLOW - 1;
+        const chorus = knobs.sway === 2, at = chorus ? 0.047 : (13.3e3 + 100e3 * audio(knobs.speed)) / 113.3e3;
+        ramp = max(-top, min(top, ramp - side * top * at / (220e3 * 0.082e-6) * dt));
+        held += ((side * top - held) / 39e3 + (ramp - held) / 27e3) / 1e-6 * dt;
+        side = held > 0 ? 1 : -1;
+        const pot = knobs.depth * (CUT + ramp);
+        soft += (pot - soft) * (1 - exp(-dt / (100e3 * (1 + knobs.depth * (1 - knobs.depth)) * 1e-6)));
+        const p = max(0, min(VF, chorus ? CUT + ramp : soft)) * clocks.inv, i = p | 0;
+        step = (clocks.v[i] + (clocks.v[i + 1] - clocks.v[i]) * (p - i) - clock) / SLOW;
+      }
+      return (clock += step);
+    },
+  };
+}
+/**
+ * 遅らせる道: 高い音を持ち上げて IC へ（雑音を減らすため）→ 遅れ → 時計の音を切るフィルター → 高い音を戻す。
+ * 前の節点: 1 入力, 2 コンデンサの先, 3 半分に分ける所, 4・5 フィルター（5 が ＋の入口）, 6 −の入口, 7 出口, 8 15nF の先
+ * 後の節点: 1 入力, 2・3・4・5 フィルター, 6 フォロワの出口, 7・8・9 後の IC の ＋・−・出口, 10 6.8nF の先
+ */
+export function jcChorus(rate) {
+  const before = new Circuit(8, [['V', 1, 100, 0, 'in'], ['C', 1, 2, 68e-9], ['R', 2, 3, 68e3], ['R', 3, 0, 68e3], ['R', 3, 4, 6.8e3], ['C', 4, 0, 1.5e-9], ['R', 4, 5, 68e3], ['C', 5, 0, 150e-12], ['O', 5, 6, 7], ['R', 6, 7, 68e3], ['C', 6, 7, 150e-12], ['R', 6, 0, 33e3], ['C', 6, 8, 15e-9], ['R', 8, 0, 3.3e3]], rate);
+  const after = new Circuit(10, [['V', 1, 3.4e3, 0, 'in'], ['C', 1, 2, 33e-9], ['R', 2, 0, 150e3], ['R', 2, 3, 6.8e3], ['C', 3, 0, 1.5e-9], ['R', 3, 4, 6.8e3], ['R', 4, 5, 6.8e3], ['C', 5, 0, 330e-12], ['O', 5, 6, 6], ['C', 4, 6, 15e-9], ['C', 6, 7, 33e-9], ['R', 7, 0, 150e3], ['O', 7, 8, 9], ['R', 8, 9, 33e3], ['R', 8, 10, 6.8e3], ['C', 10, 9, 6.8e-9], ['R', 8, 0, 6.8e3]], rate);
+  const from = before.source('in'), to = after.source('in'), sway = jcSway(rate), size = 1 << 12, line = new Float64Array(size), ticks = new Float64Array(size);
+  let at = 0, read = 0, tick = 0;
+  return {
+    sway, before, after, get delay() { return ((at - 1 - read + size) % size) / rate; },
+    run(v) {
+      from.v = v; before.step();
+      tick += sway.run() / rate;
+      line[at] = rails(rails(before.x[7], 6.5), 3); ticks[at] = tick; // IC の入口で曲がり始める大きさは推定
+      const goal = tick - 512;
+      while (read !== at && ticks[(read + 1) % size] <= goal) read = (read + 1) % size;
+      const next = (read + 1) % size, gap = ticks[next] - ticks[read], part = gap > 0 ? max(0, min(1, (goal - ticks[read]) / gap)) : 0;
+      to.v = goal < 0 ? 0 : (line[read] + (line[next] - line[read]) * part) * 1.2; // 1.2 = 図の 9.79Vpp に合わせた、IC の増幅
+      at = (at + 1) % size;
+      after.step();
+      return rails(after.x[9], 6.5);
+    },
+  };
+}
+/** リバーブ: 左右の音を 21.6 倍して、トランジスタ（6.8Ω を通る）でばねのコイル（8Ω）へ → 46 倍 → REVERB のつまみ */
+function jcReverb(rate) {
+  const c = new Circuit(2, [['V', 1, 11, 0, 'in'], ['R', 1, 2, 0.81], ['L', 2, 0, 1.27e-3]], rate), input = c.source('in'), pan = halved(rate, (slow) => springs(slow, { times: [24e-3, 28e-3, 32e-3], decay: 2.4 })), foot = highPass(rate, 203);
+  return { run(v) { input.v = rails(v * 0.815 * 21.6, 7); c.step(); return foot(rails(pan(rails(c.inds[0].i, FULL)) * PAN * 46.3, 8)) * 10 / 11.5; } };
 }
 
 /* ----- Hartke HA3500 -----
@@ -1068,7 +1287,7 @@ const lowPass = (rate, f) => { const a = exp(-2 * PI * f / rate); let y = 0; ret
 export const knobsAt = (kind, mode = AMPS[kind].mode) => ({ ...AMPS[kind].knobs, ...AMPS[kind].modes?.[mode], ...(AMPS[kind].modes && { mode }), jack: AMPS[kind].jack });
 
 /** 真空管の前段 */
-const laterStages = (rate, model) => model.stages.slice(1).map((s) => (s.middle ? svtMiddle(rate) : gainStage(rate, { ...s, tone: model.tone })));
+const laterStages = (rate, model) => model.stages.slice(1).map((s) => (s.middle ? svtMiddle(rate) : s.twin ? twinThird(rate) : gainStage(rate, { ...s, tone: model.tone })));
 const stagesOf = (rate, model) => (model.front ? [model.front(rate, model.input)] : [gainStage(rate, model.input), ...laterStages(rate, model)]);
 /** 真空管の板の電流を読む所の並び。[並び, 位置] */
 const platesOf = (circuits) => circuits.flatMap((c) => c.devices.filter((d) => d.t).map((d) => [c.i, d.at + 1]));
@@ -1108,31 +1327,37 @@ export function createAmp(kind, knobs, rate) {
   };
   const turn = (next) => {
     goal = {};
-    for (const id of Object.keys(model.knobs)) if (id in next && !(id === 'mid' && model.noMid)) goal[id] = next[id];
+    for (const id of Object.keys(model.knobs)) if (id in next && !(id === 'mid' && model.noMid)) { if (model.switches?.[id]) k[id] = next[id]; else goal[id] = next[id]; }
+    wait = 32;
   };
 
   if (chips) return { turn, chips, circuits: chips.circuits, load: chips.load, probe: chips.probe, run(v) { glide(); return chips.run(v * scale); } };
 
   if (model.solid) {
-    const load = outputLoad(rate, { raa: 4 * cab.ohm, leak: 1e-6, ...speaker }); // raa = 4 × ohm は、巻き数の比が 1（トランスなし）
-    const { front, back: rear, rest, one } = tone, dc = highPass(rate, 2), mix = highPass(rate, 31), soft = lowPass(rate, 15.6e3);
-    let current = 0;
+    const side = () => { const load = outputLoad(rate, { raa: 4 * cab.ohm, leak: 1e-6, ...speaker }), tight = highPass(rate, 31), sound = cabinet(rate, cab, back); return { load, tight, sound, current: 0 }; }; // raa = 4 × ohm は、巻き数の比が 1（トランスなし）
+    const { front, back: rear, rest, one } = tone, dc = highPass(rate, 2), soft = lowPass(rate, 15.6e3), left = side(), right = side(), chorus = !one && jcChorus(rate), reverb = !one && jcReverb(rate), { load } = left;
     const aside = asides(rate, kind, k.jack, one ? ONE(tone) : []), usual = one && jcPreamp(rate, model.tone), still = one && [0, usual.front.i[1], usual.back.i[4], 0, usual.back.i[1]]; // CH1 のとき、CH2 の FET は同じ電流が流れ続ける
+    const play = (way, x) => {
+      const out = rails(way.tight(x * 0.32) * 0.909 * 21.6, 36), free = way.load.free();
+      way.current = (out - free) / way.load.z; // 端子の電圧が out になるように電流を流す
+      way.load.push(way.current);
+      return way.sound(way.load.mass.i) * model.level;
+    };
     return {
-      turn, preamp: tone,
+      turn, preamp: tone, chorus, right: null, // right = 右のスピーカーの音。左と同じときは null
       /** 絵に出す値: 入力の電圧, 入口・歪みの FET の電流, ダイオードの電流, 後の FET の電流, 出力の上と下のトランジスタの電流（押す側と引く側が交代で流す）, コーンの位置 */
-      probe: (v) => (one ? still : [v, front.i[1], rear.i[4], rear.i[2], rear.i[1]]).concat([ max(0, current), max(0, -current), load.spring.i, ...aside(v)]),
+      probe: (v) => (one ? still : [v, front.i[1], rear.i[4], rear.i[2], rear.i[1]]).concat([max(0, left.current), max(0, -left.current), load.spring.i, ...aside(v)]),
       run(v) {
         glide();
         // 1 + 68k/4.7k 倍 → ほかの音と混ぜる抵抗で 1/3 → 出力段は 1 + 68k/3.3k 倍（±36V で頭打ち。電源の電圧は図に無く、推定）
         // CH1 は、そのまま混ぜる所へ行く
-        const y = dc(tone.run(v * scale) - rest), x = (one ? y : rails(soft(y) * 15.5, 8.3)) * 0.32;
-        const out = rails(mix(x) * 0.909 * 21.6, 36);
-        // 端子の電圧が out になるように電流を流す
-        const free = load.free();
-        current = (out - free) / load.z;
-        load.push(current);
-        return sound(load.mass.i) * model.level;
+        const y = dc(tone.run(v * scale) - rest);
+        if (one) return play(left, y);
+        const wet = k.reverb > 0 ? k.reverb * reverb.run(y) : 0, dry = rails(soft(y) * 15.5, 8.3);
+        chorus.sway.turn(k);
+        if (k.sway) this.right = play(right, chorus.run(y) + wet);
+        else if (this.right !== null) { this.right = null; }
+        return play(left, dry + wet);
       },
     };
   }
@@ -1219,10 +1444,11 @@ export function createTap(amp, rate, span) {
   };
 }
 
+const SPILL = 0.35; // 左右のスピーカーの前にマイクを1本ずつ置いたとき、反対側の音が入る割合（推定）
 /** rate = 元の速さ。process(input, output) は同じ長さの Float32Array */
 export function createProcessor(kind, knobs, rate) {
   const amp = createAmp(kind, knobs, rate * OVER);
-  const past = new Float64Array(TAPS * 2), fine = new Float64Array(WINDOW.length * 2);
+  const past = new Float64Array(TAPS * 2), fine = new Float64Array(WINDOW.length * 2), other = new Float64Array(WINDOW.length * 2);
   const rest = Float32Array.from(amp.probe(0)); // 音が無いときの値
   let at = 0, to = 0, tap = null, send = null;
   return {
@@ -1230,20 +1456,24 @@ export function createProcessor(kind, knobs, rate) {
     /** 絵を見ている間だけ、波形を to へ渡す。span = 1枚の長さ（秒）。to が null なら止める */
     watch(span, to) { send = to; tap = to && createTap(amp, rate, span); },
     turn: (next) => amp.turn(next),
-    process(input, output) {
+    /** right を渡すと、output が左、right が右のスピーカー。渡さなければ、2つを混ぜた1つの音 */
+    process(input, output, right) {
       for (let n = 0; n < output.length; n++) {
         past[at] = past[at + TAPS] = input ? input[n] : 0;
         at = (at + 1) % TAPS;
         for (let p = 0; p < OVER; p++) {
           let u = 0;
           for (let i = 0; i < TAPS; i++) u += past[at + i] * WINDOW[(TAPS - 1 - i) * OVER + p];
-          const y = amp.run(u * OVER);
+          let y = amp.run(u * OVER);
+          const z = amp.right ?? y;
+          if (right) { other[to] = other[to + WINDOW.length] = (z + y * SPILL) / (1 + SPILL); y = (y + z * SPILL) / (1 + SPILL); } else if (z !== y) y = (y + z) / 2;
           fine[to] = fine[to + WINDOW.length] = y;
           to = (to + 1) % WINDOW.length;
         }
         let y = 0;
         for (let i = 0; i < WINDOW.length; i++) y += fine[to + i] * WINDOW[i];
         output[n] = y;
+        if (right) { let z = 0; for (let i = 0; i < WINDOW.length; i++) z += other[to + i] * WINDOW[i]; right[n] = z; }
         const shot = tap?.take(input ? input[n] : 0);
         if (shot) send(shot, rest);
       }
@@ -1256,14 +1486,17 @@ export function createProcessor(kind, knobs, rate) {
  * 4ms 先を見て、山が来る前に下げ終える。戻すのはゆっくり（0.4秒）
  */
 export function createVolume(rate, top = 0.8) {
-  const n = Math.round(rate * 0.004), late = new Float64Array(n), gains = new Float64Array(n).fill(1), back = 1 - exp(-1 / (rate * 0.4));
+  const n = Math.round(rate * 0.004), late = new Float64Array(n), other = new Float64Array(n), gains = new Float64Array(n).fill(1), back = 1 - exp(-1 / (rate * 0.4));
   let at = 0, gain = 1, sum = n;
-  return (x) => {
-    gain = min(top / max(top, abs(x)), gain + (1 - gain) * back);
-    sum += gain - gains[at]; gains[at] = gain; late[at] = x;
+  /** z = 右の音。返した後、volume.right に入る */
+  const volume = (x, z = x) => {
+    gain = min(top / max(top, abs(x), abs(z)), gain + (1 - gain) * back);
+    sum += gain - gains[at]; gains[at] = gain; late[at] = x; other[at] = z;
     at = (at + 1) % n;
+    volume.right = other[at] * sum / n;
     return late[at] * sum / n;
   };
+  return volume;
 }
 
 /* ----- AudioWorklet として動くとき。{ kind, knobs, scale, watch } を受け取る。scale = 入力の大きさをピックアップの電圧にする倍率、watch = 絵に出す波形の長さ（秒。0 なら送らない） ----- */
@@ -1287,15 +1520,14 @@ if (typeof AudioWorkletProcessor !== 'undefined') {
       };
     }
     process(inputs, outputs) {
-      const out = outputs[0][0], from = inputs[0]?.[0];
+      const out = outputs[0][0], side = outputs[0][1], from = inputs[0]?.[0];
       let loud = false;
       for (let i = 0; i < out.length; i++) { const v = from ? from[i] * this.scale : 0; this.input[i] = v; if (v > 1e-5 || v < -1e-5) loud = true; }
       this.quiet = loud ? 0 : this.quiet + out.length;
-      // 音が無くなって2秒たったら、解くのを休む（電池のため）
-      if (this.amp && this.quiet < 2 * sampleRate) this.amp.process(this.input, out);
-      if (!Number.isFinite(out[out.length - 1])) { out.fill(0); this.volume = createVolume(sampleRate); this.make(); } // 計算が壊れたら作り直す
-      for (let i = 0; i < out.length; i++) out[i] = this.volume(out[i]);
-      for (let c = 1; c < outputs[0].length; c++) outputs[0][c].set(out);
+      // 音が無くなって2秒（残響があるときは5秒）たったら、解くのを休む（電池のため）
+      if (this.amp && this.quiet < (this.knobs.reverb > 0 ? 5 : 2) * sampleRate) this.amp.process(this.input, out, side);
+      if (!Number.isFinite(out[out.length - 1]) || (side && !Number.isFinite(side[side.length - 1]))) { out.fill(0); side?.fill(0); this.volume = createVolume(sampleRate); this.make(); } // 計算が壊れたら作り直す
+      for (let i = 0; i < out.length; i++) { out[i] = this.volume(out[i], side ? side[i] : out[i]); if (side) side[i] = this.volume.right; }
       return true;
     }
   });
