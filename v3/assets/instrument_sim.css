@@ -280,6 +280,10 @@
 /* 3D のつまみを回している間の、名前と目盛り */
 .isim-turn { position: absolute; z-index: 2; transform: translate(-50%, -100%); padding: 4px 10px; border-radius: var(--r-full); background: var(--text); color: var(--bg); font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; pointer-events: none; }
 .isim-turn[hidden] { display: none; }
+/* 操作の切り替えの名前と、つまみの値の吹き出しは、ふわっと出て消える */
+.isim-stage__pop, .isim-turn { transition: opacity var(--t-base) ease, display var(--t-base) allow-discrete; }
+.isim-stage__pop[hidden], .isim-turn[hidden] { opacity: 0; }
+@starting-style { .isim-stage__pop:not([hidden]), .isim-turn:not([hidden]) { opacity: 0; } }
 .is-knob, .is-string { cursor: pointer; }
 .is-arm { cursor: grab; }
 /* 弾く物。実物の見た目で選ぶ */
