@@ -218,9 +218,9 @@ export const INSTRUMENT_BURST_SWATCHES = {
   40: 'radial-gradient(circle, #2f92dc 0% 18%, #1a6fc4 34%, #12458f 52%, #0e2350 68%, #0a0f1e 84%, #07090f 100%)', // ブルーバースト
   41: 'radial-gradient(circle, #2c4ad6 0% 24%, #2236b4 40%, #16247a 58%, #0b1130 80%, #05060d 100%)', // コバルトバースト
   42: 'radial-gradient(circle, #8cb4d2 0% 20%, #6f9cc4 38%, #527cac 58%, #38588a 78%, #273e66 100%)', // ブルーベリーバースト
-  43: 'radial-gradient(circle, #d6dfec 0% 40%, #e5e9f0 56%, #f4f3f1 70%)', // ブルーミスト
-  44: 'radial-gradient(circle, #f5d9dc 0% 40%, #f4e6e7 56%, #f4f3f1 70%)', // ピンクミスト
-  45: 'radial-gradient(circle, #f3e7d6 0% 40%, #f3eee5 56%, #f4f3f1 70%)', // イエローミスト
+  43: 'radial-gradient(circle, #c6d4ea 0% 40%, #dde4ee 56%, #f4f3f1 70%)', // ブルーミスト
+  44: 'radial-gradient(circle, #f4c8ce 0% 40%, #f4dee0 56%, #f4f3f1 70%)', // ピンクミスト
+  45: 'radial-gradient(circle, #f3e1ce 0% 40%, #f4e9dd 56%, #f4f3f1 70%)', // イエローミスト
   21: 'radial-gradient(circle, #959a84 0% 28%, #33485a 68%, #121c2b 100%)',
   22: 'radial-gradient(circle, #3f8dab 0% 28%, #1f6288 68%, #10293a 100%)',
   23: 'radial-gradient(circle, #dfa198 0% 28%, #cb6468 68%, #9c2632 100%)',
