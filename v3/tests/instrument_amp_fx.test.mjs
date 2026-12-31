@@ -1,6 +1,6 @@
 /* アンプのリバーブ・揺れ・コーラス・ブライト。実行: node v3/tests/instrument_amp_fx.test.mjs */
 import assert from 'node:assert/strict';
-import { AMPS, createAmp, createProcessor, createVolume, jcChorus, jcClock, jcSway, springs, twinSway, voxSway } from '../assets/instrument_amp.js';
+import { AIR, AMPS, airOf, createAmp, createProcessor, createVolume, jcChorus, jcClock, jcSway, springs, twinSway, voxSway } from '../assets/instrument_amp.js';
 
 const RATE = 48000, FINE = RATE * 2, sine = (f, i, rate = RATE) => Math.sin(2 * Math.PI * f * i / rate);
 const near = (got, want, part, what) => assert.ok(Math.abs(got - want) <= part * Math.abs(want), `${what}: ${got}（図は ${want}）`);
@@ -47,6 +47,21 @@ createAmp('fender', {}, FINE);
   assert.deepEqual(same.left, same.right, 'コーラスなしなのに左右が違う');
   assert.ok(follow(two.right, 440, 0.2).cents > 20 && follow(two.right, 440, 0.2).cents > 1.5 * follow(two.left, 440, 0.2).cents, '右だけが揺れる');
   console.log('  ok   JC-120 のコーラス: 周期・電圧・時計の速さが図と合い、右だけが揺れる');
+}
+
+/* 2つのスピーカーの音は、空気の中で混ざる: 反対側は遅れて小さく、高い音ほど左右に分かれる */
+{
+  const far = (f) => { const air = airOf(FINE); let [own, other] = [0, 0]; for (let i = 0; i < FINE * 0.4; i++) { air.run(sine(f, i, FINE), 0); if (i > FINE * 0.2) { own += air.left ** 2; other += air.right ** 2; } } return 10 * Math.log10(own / other); };
+  const [low, high] = [far(100), far(4000)];
+  near(low, 6, 0.1, '低い音の左右の差（dB）'); assert.ok(high > 15, `高い音の左右の差 ${high}`);
+  const air = airOf(FINE); for (let i = 0; i < FINE * 0.1; i++) air.run(0, 0);
+  let first = 0; for (let i = 0; !first; i++) { air.run(i ? 0 : 1, 0); if (Math.abs(air.right) > 1e-6) first = i; } near(first / FINE, 0.198 / 343, 0.03, '遅れ');
+  const n = RATE * 0.4, x = Float32Array.from({ length: n }, (_, i) => 0.03 * sine(440, i)), [a, b] = [new Float32Array(n), new Float32Array(n)], p = createProcessor('jc', {}, RATE);
+  let jump = 0; for (let s = 0; s < n; s += 128) { if (s === 128 * 60) p.turn({ sway: 2 }); if (s === 128 * 110) p.turn({ sway: 0 }); p.process(x.subarray(s, s + 128), a.subarray(s, s + 128), b.subarray(s, s + 128)); }
+  const steep = (w, from, to) => { let m = 0; for (let i = from; i < to; i++) m = Math.max(m, Math.abs(w[i] - 2 * w[i - 1] + w[i - 2])); return m; };
+  for (const w of [a, b]) jump = Math.max(jump, steep(w, 128 * 58, n) / steep(w, 128 * 40, 128 * 58));
+  assert.ok(jump < 3, `切り替えで音が飛ぶ ${jump}`); assert.deepEqual(a.subarray(128 * 135), b.subarray(128 * 135), '切った後も左右が違う');
+  console.log('  ok   2つのスピーカーの音は、遅れて混ざり、高い音ほど左右に分かれる');
 }
 
 /* Twin と AC30 の揺れ */
