@@ -25,7 +25,7 @@ import { createTurner } from './instrument_turn.js';
 import { createStrings } from './instrument_strings.js';
 import { createArm } from './instrument_arm.js';
 import {
-  INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
+  INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_NAMES, PICKGUARD_ORDER, guardSwatches,
   METALS, OIL_SWATCH, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, NECK_WOOD_NAMES, NECK_WOOD_ORDER, BOARD_WOOD_NAMES, BOARD_WOOD_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
   BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES, SHAPE_FAMILIES, familyOf, stringPairOf, versionsOf,
   instrumentColorSwatches, instrumentColorOrder, STANDARD_BRIDGES, featured,
@@ -1624,7 +1624,7 @@ function guardGroups(pre) {
   const guard = guardsNow(pre);
   return !guard.order.length ? [] : [
     guard.presets ? modelGuardGroup(guard.presets) : optionGroup('ピックガード', `${pre}Guard`, guard.names, ['body', 0.48], guard.order),
-    swatchGroup('ピックガードの色', `${pre}GuardColor`, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER),
+    swatchGroup('ピックガードの色', `${pre}GuardColor`, guardSwatches(parts[`${pre}Metal`]), PICKGUARD_NAMES, PICKGUARD_ORDER),
   ];
 }
 const metalGroup = (pre) => swatchGroup('パーツの色', `${pre}Metal`, METALS.map((m) => m[0]), METALS.map((m) => m[1]));
