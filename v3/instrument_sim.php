@@ -15,6 +15,7 @@ $workshop ? require_admin() : require_login();
 require_once __DIR__ . '/lib/instrument_favorite.php';
 require_once __DIR__ . '/lib/instrument_modules.php';
 require_once __DIR__ . '/lib/instrument_sticker.php';
+require_once __DIR__ . '/lib/instrument_shot.php';
 // null = 表がまだ無いので、お気に入りを出さない
 $favorites = instrument_favorite_list(db(), (int)current_user()['user_id']);
 // false = 展示の列がまだ無い（migrations/202 の前）ので「展示する」を出さない
@@ -43,7 +44,7 @@ render_header($title, 'tools');
 </div>
 <?php endif; ?>
 
-<div class="isim" id="isim"<?= instrument_sound_attrs() ?><?= $workshop ? ' data-workshop' : '' ?><?php if ($favorites !== null): ?> data-favorites="<?= h(json_encode($favorites)) ?>"<?php endif; ?><?php if ($stickers !== null): ?> data-stickers="<?= h(json_encode($stickers)) ?>" data-sticker-max="<?= INSTRUMENT_STICKER_MAX ?>"<?php endif; ?>>
+<div class="isim" id="isim" data-thumbs="<?= instrument_shot_version() ?>"<?= instrument_sound_attrs() ?><?= $workshop ? ' data-workshop' : '' ?><?php if ($favorites !== null): ?> data-favorites="<?= h(json_encode($favorites)) ?>"<?php endif; ?><?php if ($stickers !== null): ?> data-stickers="<?= h(json_encode($stickers)) ?>" data-sticker-max="<?= INSTRUMENT_STICKER_MAX ?>"<?php endif; ?>>
     <div class="isim-slot" data-slot><?php /* スマホで小窓にしている間、元の場所の高さを保つ */ ?>
     <div class="isim-stage" data-stage tabindex="0" role="group" aria-label="3Dプレビュー">
         <button type="button" class="icon-btn isim-stage__fold" data-act="fold" aria-expanded="true" aria-label="プレビューをたたむ" title="プレビューをたたむ"><?= icon('keyboard_arrow_up') ?></button>
