@@ -298,10 +298,11 @@ function step(b, rate2, sign) {
 /* ----- 響き線 ----- */
 const WIRE_TOP = 7000; // 響き線の当たりを、裏面の振動として解く上限（Hz）。低くすると、当たった後にヘッドが細かく鳴る分が抜けて、ジャリの高い音が足りなくなる
 const STRANDS = 6, NODES = 57, SEEN = 19; // まとめて解く束の数、1束の重りの数、1束に沿ってヘッドの動きを求める点の数。束の数・重りの数・計算の刻みを増やしても、音はほぼ同じ
-const WIRE = { length: 0.33, width: 0.065, mass: 0.035, tension: 60, press: 0.2e-3, uneven: 0.1, tip: 0.5e-3, bed: 0.1e-3, lose: 0.7e-6 };
-// 20本の重さ kg（線の太さと巻きから計算した約33gに近い推定。端の板込みの市販品が約50g）・張り N（特許の記載は約67N）・両端をヘッドへ押し付ける深さ m と、1本ごとの張りのばらつき（推定）・らせんの1巻きがヘッドに触れる大きさ m
-// bed = 線が全長でヘッドへ押し付くふくらみの深さ m（推定）。ふくらみも張りに比例するとみて、押す力は張りの2乗で増える
-// lose = 当たって離れるときに失う分（s。硬さとの比）。らせんの巻きが震えて失うとみた推定。0 だと、強く張ったときほどジャリが長く残り、実物と逆になる
+const WIRE = { length: 0.33, width: 0.065, mass: 0.02, tension: 170, press: 0.2e-3, uneven: 0.1, tip: 0.5e-3, lose: 0.2e-6 };
+// 20本の重さ kg・張り N・両端をヘッドへ押し付ける深さ m・1本ごとの張りのばらつき・らせんの1巻きがヘッドに触れる大きさ m（どれも推定）
+// 張りと重さの比で、跳ねた線が戻るまでの時間が決まる。緩いか重いと、打った直後にジャリが途切れて、緩んだ音になる。
+// ラディック LM402 の実音（YouTube _3CwwfxMvnw、20打）で、ジャリが途切れない比に合わせた。端の板込みの市販品は約50gなので、重さは軽めの値
+// lose = 当たって離れるときに失う分（s。硬さとの比）。らせんの巻きが震えて失うとみた推定。0 だと、強く張ったときにジャリが長く残りすぎる
 /**
  * 響き線が裏面に当たる所の硬さ N/m。らせんの線はヘッドよりずっと硬いので、へこむのはヘッドの側。
  * WIRE_TOP より細かい振動を全部足したヘッドのへこみ = ln(1 / (触れる大きさ × 波の細かさ)) / (2π × 張り)
@@ -426,7 +427,6 @@ function ring(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 1.1 } = {},
     const ease = 1 / (mNode * rate2) + softest(wires, bottom.gain, low) * NODES / SEEN, lose = WIRE.lose * rate;
     firm *= min(1, 2.4 / (firm * (1 + 2 * lose) * ease)); damp = firm * lose;
   }
-  const seat = kString * pull * 8 * WIRE.bed / (NODES + 1) ** 2; // 1つの重りを、ヘッドへ押し付ける力
   const slowing = [exp(-1300 * dt), exp(-4.4 * dt)], knock = AIR / (2 * PI * (spec.reso?.mu ?? 1)); // 落ち着かせる間と、打った後の、重りの減り（後の方は推定）
   const pushStatic = new Float64Array(low), pushed = new Float64Array(low); // 響き線が裏面を押す力（振動ごと）
 
@@ -526,7 +526,7 @@ function ring(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 1.1 } = {},
           const y = wire[p], moved = y - wireOld[p], deep = w - y; // deep = 裏面（下向きが正）が、響き線へ食い込んだ深さ
           const push = deep > 0 ? max(0, firm * deep + damp * (w - was[p] - moved)) : 0;
           was[p] = w; wireOld[p] = y;
-          wire[p] = y + moved * slow + (push + spring * (left + (k < NODES - 1 ? wire[p + 1] : end) - 2 * y) - seat) / mNode * dt * dt;
+          wire[p] = y + moved * slow + (push + spring * (left + (k < NODES - 1 ? wire[p + 1] : end) - 2 * y)) / mNode * dt * dt;
           left = y;
           if (push) {
             for (let z = 0; z < 4; z++) load[b + z] -= BLEND_BY[a + z] * push;

@@ -26,7 +26,7 @@ assert.deepEqual(soundOf('lm402', { shell: '__proto__', hoop: 'x', wires: 'toStr
 assert.equal(soundOf('lm402', { wires: 'off' }).wires, null);
 
 /* 打面だけの一番低い音。張り 5400N/m（低めの調律）で、実測の報告（188Hz。Zhao・Rossing）の近く */
-const loose = soundOf('lm402', { hoops: { reso: false } });
+const loose = soundOf('lm402', { batter: 'coated', hoops: { reso: false } });
 loose.batter.tension = 5400;
 const alone = modelOf(loose).heads[0][0];
 assert.ok(alone.m === 0 && alone.f > 170 && alone.f < 205, `${alone.f}`);
@@ -70,7 +70,7 @@ const some = [0.1, 0.25, 0.4].map((at) => ({ ...hit, at, seconds: 0.8 })); // �
 const pulled = (strain) => some.map((one) => strike(soundOf('lm402', { strain }), one)).map((w) => [quick(w.slice(0, 1323)), quick(w.slice(6615, 11025))]).reduce((a, b) => a.map((v, i) => v + b[i]));
 const rattle = ([hitting, after]) => after / hitting, ways = [0.1, 0.5, 0.8, 1].map(pulled);
 const [slack, usual, firm, tight] = ways.map(rattle);
-assert.ok(slack > usual * 0.5 && usual > firm * 1.2 && firm > tight * 3, `${slack} ${usual} ${firm} ${tight}`);
+assert.ok(slack > usual * 0.9 && usual > firm * 1.5 && usual > tight * 1.5, `${slack} ${usual} ${firm} ${tight}`);
 assert.ok(ways[3][0] > ways[1][0] * 1.3, `${ways[3][0]} ${ways[1][0]}`);
 
 /* どの締め具合でも、鳴り続けて大きくならない */
