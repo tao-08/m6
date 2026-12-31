@@ -366,26 +366,26 @@ function nextThumbs(wait = 0) {
   thumbTimer = thumbJobs.some(inSight) || !window.requestIdleCallback ? setTimeout(drawThumbs, wait) : requestIdleCallback(drawThumbs, { timeout: 3000 });
 }
 
-function drawThumbs() {
+async function drawThumbs() {
   const start = performance.now();
   if (start < thumbHold) {
     thumbTimer = setTimeout(drawThumbs, thumbHold - start);
     return;
   }
-  let drew = false;
+  let drew = false; // このまとまりで1枚でも描いたか
   while (thumbJobs.length && performance.now() - start < 30) {
     const seen = thumbJobs.findIndex(inSight);
     if (drew && seen < 0) break; // 残りは見えていないので、手の空いた時間に回す
     const [{ id, draw, img, keep }] = thumbJobs.splice(Math.max(0, seen), 1);
     if (!img.isConnected) continue; // 欄を作り直したあとの、古い順番待ち
     if (!thumbsCache.has(id)) {
-      const url = draw();
+      let url = null;
+      try { url = await draw(); } catch (e) { console.error(e); } // 1枚の失敗で、残りを止めない
       drew = true;
       if (url) { thumbsCache.set(id, url); if (keep) keepThumb(id, url); }
     }
     img.src = thumbsCache.get(id) || BLANK;
   }
-  if (drew) render(); // 見本は本体と同じ canvas に描くので、描いたら本体を戻す
   thumbTimer = 0;
   nextThumbs();
 }
@@ -452,14 +452,14 @@ function optionThumb(key, val, focus, looks = null) {
   else changes[`${pre}GuardColor`] = FaceParts.settleGuard({ ...parts, [key]: val }, parts, { [key]: val }, touched)[`${pre}GuardColor`];
   if (name === 'Bind') changes[`${pre}BindBody`] = 1;
   const p = FaceParts.normalize({ ...standardParts(pre, parts[`${pre}Shape`]), ...changes, [key]: val });
-  return thumbImg(`option:${focus}:${JSON.stringify(Object.entries(p).filter(([k]) => k.startsWith(pre)))}`, () => closeup(pre, p, focus));
+  return thumbImg(`option:${focus}:${JSON.stringify(Object.entries(p).filter(([k]) => k.startsWith(pre)))}`, () => closeup(pre, p, focus), true);
 }
 
 /** 楽器の一部を写す。turn = 正面から横へ回す角度（0 は正面、π で真裏） */
-function closeup(kind, p, [spot, width, at = 0, turn = 0]) {
+async function closeup(kind, p, [spot, width, at = 0, turn = 0]) {
   if (!renderer) return null;
   // 細かさは写す所で変える（ブリッジの部品は 3 でないと描かれない。全身と指板は粗くてよく、速い）
-  const obj = buildInstrument(kind, { ...p, real: true, screws: true }, { bridge: 3, knob: 3, peg: 3, pin: 3, nut: 3, plate: 3, pickups: 2, edge: 2, head: 2 }[spot] || 1);
+  const obj = buildInstrument(kind, { ...p, real: true, screws: true, frontOnly: Math.abs(turn) < Math.PI / 2 }, { bridge: 3, knob: 3, peg: 3, pin: 3, nut: 3, plate: 3, pickups: 2, edge: 2, head: 2 }[spot] || 1);
   realLook.dress(obj);
   const mesh = obj.children[0];
   const { spots } = mesh.userData;
@@ -470,7 +470,9 @@ function closeup(kind, p, [spot, width, at = 0, turn = 0]) {
   const deep = turn ? 0.025 : 0; // 回して写すときは、ネックの奥行きを中心にする
   camera.position.set(center.x + Math.sin(turn), center.y, deep + Math.cos(turn));
   camera.lookAt(center.x, center.y, deep);
-  const url = shoot(new THREE.Scene().add(obj), camera, 192);
+  const scene = new THREE.Scene().add(obj);
+  await warm(scene, camera);
+  const url = shoot(scene, camera, 192);
   Items.disposeItem(obj);
   return url;
 }
@@ -504,14 +506,30 @@ function snapshot(kind, p, tilt = null) {
   return url;
 }
 
+/** 見本を写す scene に、本体と同じ照明を付ける */
+function lit(scene, gloss) {
+  realLook.set(scene, { gloss, light: true });
+  if (scene.userData.lit) return;
+  scene.userData.lit = true;
+  scene.add(...realLook.lights.map((light) => light.clone()));
+  scene.environment = realLook.environment;
+}
+
+/** 写す前にシェーダーを裏で用意する。初めての材質は Windows だと1つに 0.5 秒かかり、描くときに用意すると画面が固まる */
+function warm(scene, camera) {
+  lit(scene, true);
+  const ready = renderer.compileAsync(scene, camera);
+  realLook.set(mainScene, looks); // 材質は本体と共通なので戻す
+  return ready;
+}
+
+let redraw = 0;
 /** 本体と同じ canvas に size 四方で描いた画像。照明は本体と同じで、ステッカーは写さない */
 function shoot(scene, camera, size, gloss = true) {
   const { front, back } = stickers.uniforms;
   const placed = [front.value, back.value];
   front.value = back.value = noSticker;
-  realLook.set(scene, { gloss, light: true });
-  scene.add(...realLook.lights.map((light) => light.clone()));
-  scene.environment = realLook.environment;
+  lit(scene, gloss);
   const prev = new THREE.Vector2();
   renderer.getSize(prev);
   const prevPR = renderer.getPixelRatio();
@@ -523,6 +541,7 @@ function shoot(scene, camera, size, gloss = true) {
   renderer.setSize(prev.x, prev.y, false);
   [front.value, back.value] = placed;
   realLook.set(mainScene, looks); // 材質は本体と共通なので戻す
+  redraw ||= requestAnimationFrame(() => { redraw = 0; render(); }); // canvas を借りたので、次に画面へ出る前に本体を描き直す
   return url;
 }
 
