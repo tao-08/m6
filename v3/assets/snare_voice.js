@@ -113,7 +113,7 @@ export function headModes(head, radius, hoop = { split: 0, loss: 0.004 }, sides 
         power += beam(theta) ** 2 * sin(theta) * PI / 2 / steps;
       }
       const resist = spread(ka) * power * angle / (AIR * C) * (2 * PI * f) ** 2;
-      const sigma = loss * PI * f + rub * f / 1000 + 1 + 200 * hoop.loss + resist / (2 * mass); // 真ん中の2つは、縁とフープの締め付けで失う分（推定）
+      const sigma = loss * PI * f + rub * f / 1000 + 0.4 + 200 * hoop.loss + resist / (2 * mass); // 真ん中の2つは、縁とフープの締め付けで失う分（推定）
       const pair = m > 0 && m <= SPLIT_UP_TO;
       for (const sine of pair ? [false, true] : [false]) {
         const shift = pair ? (sine ? 1 : -1) * (hoop.split + (uneven[m] ?? 0)) / 2 : 0;
@@ -247,7 +247,7 @@ function step(b, rate2, sign) {
 /* ----- 響き線 ----- */
 const WIRE_TOP = 3400; // 響き線の当たりを、裏面の振動として解く上限（Hz）
 const STRANDS = 6, NODES = 7; // まとめて解く束の数と、1束の重りの数
-const WIRE = { length: 0.33, width: 0.065, mass: 0.04, tension: 90, contact: 3e4, rub: 0.2, press: 0.15e-3 }; // 20本の重さ kg・張り N・1本の当たりの硬さ N/m と減り N·s/m・押し付ける深さ m（推定。余韻の長さは LM402 の動画に合わせた）
+const WIRE = { length: 0.33, width: 0.065, mass: 0.04, tension: 90, contact: 3e4, rub: 0.08, press: 0.06e-3 }; // 20本の重さ kg・張り N・1本の当たりの硬さ N/m と減り N·s/m・押し付ける深さ m（推定。余韻の長さは LM402 の動画に合わせた）
 
 /** f より上だけを通す（2次） */
 function highPass(f, rate) {
@@ -261,7 +261,7 @@ const LEVEL = 1 / 55; // 1m 先の音圧（Pa）→ 波形の大きさ。どの�
 /**
  * 1打の波形（Float32Array）。hit = { at: 0 中心〜1 ふち, force: 0〜1, how: 'head'・'rim'・'rimshot' }
  */
-export function strike(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 0.8 } = {}, rate = 44100) {
+export function strike(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 1.1 } = {}, rate = 44100) {
   const R = spec.radius, dt = 1 / rate, rate2 = rate * rate, size = Math.ceil(seconds * rate);
   if (!spec.batter) return new Float32Array(size); // 打面に張りが無い
   const model = modelOf(spec, rate);
@@ -303,7 +303,7 @@ export function strike(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 0.
   // 膜の振動として解いた高さより上だけを、当たる力から足す。スティックと響き線で、解いた高さが違う
   const [tapHigh, wireHigh] = [model.tops[0], WIRE_TOP].map((f) => highPass(f, rate));
 
-  const wiresUntil = Math.round(rate * 0.45); // これより後は、響き線の当たりは聞こえないほど小さい
+  const wiresUntil = Math.round(rate * 0.65); // これより後は、響き線の当たりは聞こえないほど小さい
   for (let i = -settle; i < size; i++) {
     if (i > 0 && i % 512 === 0) { // 60dB より静まった振動は、そこから計算しない
       for (const head of [top, bottom]) while (head.live > 40 && head.sigma[head.live - 1] * i * dt > 7) head.live--;
@@ -405,7 +405,7 @@ export function strike(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 0.
 
   /* 20Hz より下を切り、大きすぎる山はなめらかに抑える */
   const out = new Float32Array(size);
-  const keep = exp(-2 * PI * 45 * dt), fade = Math.floor(rate * 0.2);
+  const keep = exp(-2 * PI * 45 * dt), fade = Math.floor(rate * 0.3);
   let x1 = pa[0], y1 = 0;
   for (let i = 0; i < size; i++) {
     y1 = keep * (y1 + pa[i] - x1); x1 = pa[i];
@@ -452,12 +452,13 @@ export function modelOf(spec, rate = 44100) {
     const tension = side ? spec.reso.tension : spec.batter.tension;
     if (!q.sine) edge.push([ni, side, i, -tension * q.j * J(q.m + 1, q.j) * PI * 0.12]);
   })));
-  // 上と下の音の打ち消し合い。大きく鳴る (0,1) と (1,1) だけ。音が回り込む道のりは、胴の深さ + 半径とする（推定）
-  const cross = [];
-  if (spec.reso) for (const m of [0, 1]) for (const sine of m ? [false, true] : [false]) {
+  // 上と下の音の打ち消し合い。直径の節が m 本の音源2つが、長さ d だけ離れているときの重なり。よく逃げる、輪の節のない振動だけ
+  const cross = [], apart = spec.depth + R / 2; // 音が回り込む道のり（推定）
+  if (spec.reso) for (const m of [0, 1, 2, 3]) for (const sine of m ? [false, true] : [false]) {
     const [a, b] = heads.map((modes) => modes.findIndex((q) => q.m === m && q.n === 1 && q.sine === sine));
-    const [p, q] = [heads[0][a], heads[1][b]], kd = 2 * PI * sqrt(p.f * q.f) / C * (spec.depth + R);
-    cross.push([a, b, sqrt(p.resist * q.resist) * max(0, sin(kd) / kd)]);
+    if (a < 0 || b < 0) continue;
+    const [p, q] = [heads[0][a], heads[1][b]], kd = 2 * PI * sqrt(p.f * q.f) / C * apart;
+    cross.push([a, b, sqrt(p.resist * q.resist) * exp(-kd * kd / (4 * m + 6))]);
   }
   const model = { heads, tops: heads.map((modes) => modes.at(-1)?.f ?? 0), shape, shell, hoop, cavity: air, wirePoints, wireModes, edge, cross };
   if (models.size > 4) models.delete(models.keys().next().value);
