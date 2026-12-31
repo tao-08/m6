@@ -33,6 +33,7 @@ export function pegOf(p, pre, head) {
     // 1列に並ぶヘッドでは、フェンダーの形（ネジを隣と共有し、弦の端を軸の中に差す）になる
     const kluson = head.oneSide ? { button: 'oval', post: 'split', row: true } : { button: 'keystone', color: '#e6dcaa' };
     type = { fit: true, tilt: own.tilt, size: own.size, nutSide: head.oneSide && ['sealed', 'lock', 'openLock'].includes(pick.kind), ...(pick.kind === 'kluson' && kluson), ...pick };
+    if (pick.kind === 'grover' && own.kind === 'grover') type.nutSide = own.nutSide; // 標準がグローバーの形は、向きを標準に合わせる
   }
   if (button && type.kind !== 'gearless') type.button = PEG_BUTTONS[pre][button];
   if (color) { const { hex, finish } = PEG_COLORS[color]; Object.assign(type, { color: hex, finish }); }
