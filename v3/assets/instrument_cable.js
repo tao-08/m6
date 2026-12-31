@@ -71,7 +71,7 @@ function createPlug(black, dark) {
   rubber.side = THREE.DoubleSide; rubber.color.set('#1c1c20'); rubber.roughness = 0.5;
   for (const [form, material, parent] of [[turned(TIP), nickel, tip], [turned(RING), ring, tip], [turned(SLEEVE), nickel, tip], [turned(SHELL), satin, plug], [turned(BOOT), rubber, plug], [claws(), rubber, plug]]) parent.add(new THREE.Mesh(form, material));
   plug.add(tip);
-  const shade = new THREE.Group(), [short, long] = [turned([[0, 0], [3, 3], [3.1, FACE]], 12), turned([[6.8, FACE], [7, 71], [4.6, 92]], 12)].map((form) => new THREE.Mesh(form, dark)); // 影は大まかな形で足りる
+  const shade = new THREE.Group(), [short, long] = [turned([[0, 0], [3, 3], [3.1, FACE]], 12), turned([[0, FACE], [6.8, FACE], [7, 71], [4.6, 92]], 12)].map((form) => new THREE.Mesh(form, dark)); // 影は大まかな形で足りる
   shade.add(short, long);
   return { plug, tip, shade, short };
 }
