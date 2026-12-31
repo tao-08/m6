@@ -323,10 +323,10 @@ export function hollowRoom(b, { outlines, room, surf, level, wood, fine, bridge 
   const seen = (x, y) => outlines.some((outline) => underLine(outline, x, y) || toEdge(outline, x, y) < fine); // 正面から見える所だけ細かく
   topFace(b, room, fine, () => level, tone(0.085, 0.46), `inner:${grain}`, [0.06, seen]);
   const [high, low] = [tone(0.07, 0.16), tone(0.07, 0.3)];
-  woodWall(b, finely(room, 0.03), (x, y) => surf(x, y) - 0.004, () => level, (x, y, down) => (down ? low : high)(x, y), grain);
+  woodWall(b, finely(room, 0.03), (x, y) => surf(x, y) - (boxed ? 0.018 : 0.004), () => level, (x, y, down) => (down ? low : high)(x, y), grain); // アコースティックは、表の板の近くまで立てると、描画の誤差で表に点線が出る
   if (bridge !== null) trestle(b, { bridge, surf, level, room, wood, feet, grain, tone: tone(0.1, 0.5) });
   if (boxed) backBraces({ room, put: (w, h, high, x, y) => { const g = new THREE.BoxGeometry(w, h, high, Math.ceil(w / (12 * MM)), Math.ceil(h / (12 * MM)), 1).translate(x, y, level + high / 2), { position } = g.attributes, shade = tone(0.12, 0.6); b.add(g, '#ffffff', { finish: `inner:${grain}`, vertex: (v) => shade(position.getX(v), position.getY(v)) }); } });
-  if (label) holeLabel(b, { ...label, outline: outlines.find((outline) => outline[0][0] < 0), level, light });
+  if (label) holeLabel(b, { ...label, outline: boxed ? outlines[0] : outlines.find((outline) => outline[0][0] < 0), level, light, boxed });
 }
 /**
  * アコースティックの裏板の内側。つなぎ目に沿う細い板と、横に渡す4本の木。put(幅, 長さ, 高さ, x, y) で描く。
@@ -342,17 +342,18 @@ function backBraces({ room, put }) {
   }
 }
 /**
- * 低音側の穴の奥、裏板に貼った紙（70×44mm）。1961年の 6120 の写真に合わせて、文字の上を中央へ向けて横に寝かせる。
+ * 穴の奥、裏板に貼った紙。箱物は低音側に 70×44mm で、1961年の 6120 の写真に合わせて、文字の上を中央へ向けて横に寝かせる。
+ * アコースティック（boxed）は丸い穴の真下に、ネックを上にして読める向き。向きと大きさは Yamaha の FG の写真（公式の Red Label の記事）から目で見て決めた。つなぎ目の板に重ねて貼る。
  * 頂点の色で、赤・緑に絵の位置、青に明るさを渡す（instrument_inner.js の innerLabel）。左利きは楽器ごと鏡に映すので、絵を先に裏返す
  */
-function holeLabel(b, { outline, level, light, model, lefty }) {
+function holeLabel(b, { outline, level, light, model, lefty, boxed }) {
   if (!outline) return;
   const [x, y] = [0, 1].map((n) => { const list = outline.map((q) => q[n]); return (Math.min(...list) + Math.max(...list)) / 2; });
-  const g = new THREE.PlaneGeometry(44 * MM, 70 * MM, 7, 10).translate(x, y, level + 0.4 * MM);
+  const g = boxed ? new THREE.PlaneGeometry(92 * MM, 57.5 * MM, 14, 9).translate(x, y, level + 2.9 * MM) : new THREE.PlaneGeometry(44 * MM, 70 * MM, 7, 10).translate(x, y, level + 0.4 * MM);
   const { position, uv } = g.attributes;
   b.add(g, '#ffffff', { finish: `label:${model}`, vertex: (i) => {
-    const [px, py] = [position.getX(i), position.getY(i)];
-    return new THREE.Color(lefty ? uv.getY(i) : 1 - uv.getY(i), uv.getX(i), 0.24 + 0.72 * light(px, py));
+    const [px, py] = [position.getX(i), position.getY(i)], [u, v] = [uv.getX(i), uv.getY(i)];
+    return new THREE.Color(...(boxed ? [lefty ? 1 - u : u, v] : [lefty ? v : 1 - v, u]), 0.24 + 0.72 * light(px, py));
   } });
 }
 /**

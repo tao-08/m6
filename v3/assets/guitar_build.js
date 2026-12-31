@@ -70,7 +70,7 @@ const SHEER_ORANGE = 14; // 木が透ける橙（gtColor）。貼り合わせた
 const REST_DOWN = { 2: 68, 6: 17, 7: 12, 10: 68, 11: 17, 12: 73, 13: 73 };
 const REST_OUT = { 12: 70, 13: 70 }; // 弦の中心から外への距離（mm）。リッケンバッカーはピックアップの枠の外
 /** 空洞の奥の紙に書く型番 */
-const LABELS = { 12: 'AR-120', 23: 'AR-136' };
+const LABELS = { 10: 'AR-180', 12: 'AR-120', 23: 'AR-136' };
 /** 中が空洞の形（gtShape）と、中の木の組み方。guitar_inside.js の hollowFrame */
 const INSIDES = { 5: 'block', 10: 'box', 12: 'ml', 16: 'rick', 17: 'rick', 23: 'trestle', 24: 'ml' };
 const jointOf = (poly) => Math.max(...[-0.015, 0, 0.015].flatMap((x) => spans(poly, 0, x).slice(-1))); // 胴がネックの付け根で一番上まで来る高さ
