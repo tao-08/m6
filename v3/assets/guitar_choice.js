@@ -1,6 +1,6 @@
 /* 楽器の3D: 選べるペグ・ノブ・スイッチの先・ベースのブリッジ・ナット。番号は face_parts.js の Peg・PegButton・PegColor・Knob・KnobColor・Tip・Fit。0 はどれも形ごとの標準 */
 import * as THREE from './toon/vendor/three.module.js';
-import { FaceParts, PI } from './face_shapes.js';
+import { FaceParts, PI, forColor } from './face_shapes.js';
 import { METALS, OIL } from './guitar_paint.js';
 import { BOLT_ON, MM } from './guitar_rules.js';
 import { tunerRoom } from './instrument_hardware.js';
@@ -89,6 +89,8 @@ export const KNOB_SPOTS = 5; // 替えられる数
 const KNOB_OLD = 15 ** KNOB_SPOTS;
 const knobDigits = (value) => { const [v, base] = value < KNOB_OLD ? [value, 15] : [value - KNOB_OLD, 32]; return Array.from({ length: KNOB_SPOTS }, (_, n) => { const kind = Math.floor(v / base ** n) % base; return KNOBS[kind] ? kind : 0; }); };
 export const knobAt = (p, pre, n) => (n < KNOB_SPOTS && knobDigits(p[`${pre}Knobs`] || 0)[n]) || p[`${pre}Knob`] || 0;
+/** n か所目だけを kind に替えた Knobs。全部まとめて選んだノブは、場所ごとに持ち直す */
+export const knobsWith = (p, pre, count, n, kind) => Array.from({ length: count }, (_, i) => i).reduce((v, i) => withKnobAt(v, i, i === n ? kind : knobAt(p, pre, i)), 0);
 /** n か所目だけを kind に替えた番号 */
 export const withKnobAt = (value, n, kind) => { const list = knobDigits(value).map((v, i) => (i === n ? kind : v)), wide = list.some((v) => v > 14); return list.reduce((sum, v, i) => sum + v * (wide ? 32 : 15) ** i, wide ? KNOB_OLD : 0); };
 export const paintsKnob = (p, pre, c) => { const pick = KNOBS[p[`${pre}Knob`] || 0]; return pick ? !pick.none && !pick.clear && !pick.cut : !c?.knobClear; };
@@ -115,7 +117,7 @@ export function chosenKnob(b, p, pre, c, { n, x, y, z, metal, detail, under, ful
   }
   const at = { x, y, z, lefty: p.lefty };
   const dial = { ...at, turn: full }; // 数字のあるつまみ
-  if (pick.clear) { clearKnob(b, { ...dial, paint: metal === METALS[1] ? 'gold' : 'black' }); return true; }
+  if (pick.clear) { clearKnob(b, { ...dial, paint: forColor(metal, (m) => (m === METALS[1] ? 'gold' : 'black')) }); return true; }
   if (pick.cut) { cutKnob(b, { ...dial, under }); return true; }
   if (pick.knurl) { knurledKnob(b, { kind: pick.knurl, x, y, z, color: colour?.hex || metal, detail }); return true; }
   if (pick.chicken) { chickenKnob(b, { ...at, hex }); return true; }
@@ -129,7 +131,7 @@ export function chosenKnob(b, p, pre, c, { n, x, y, z, metal, detail, under, ful
   const words = Array.isArray(c?.knobKind?.text?.[n]) ? null : c?.knobKind?.text?.[n];
   if (kind === 'fluted') flutedKnob(b, { ...at, turn: c?.knobKind?.aim ?? LINED, ...own, hex: resin || own.hex, ...(small?.[n] ? { k: small[n], disc: null } : {}), text: text?.[n] });
   else {
-    const ink = bright(hex) ? '#33312f' : '#eeeade';
+    const ink = forColor(hex, (h) => (bright(h) ? '#33312f' : '#eeeade'));
     printedKnob(b, kind, { ...dial, ...own, hex, ...((resin || shape) && { ink: hex === '#dba94a' ? '#eeeade' : ink, textInk: own.disc ? '#1c1b1f' : ink }), text: words || (n ? 'TONE' : 'VOLUME') });
   }
   return true;

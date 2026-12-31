@@ -1,6 +1,6 @@
 /* 楽器の3D: つまみ。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
-import { darker, PI, box, V } from './face_shapes.js';
+import { darker, PI, box, V, real, forColor } from './face_shapes.js';
 import { circle } from './guitar_geometry.js';
 import { METAL } from './guitar_paint.js';
 import { MM, LENS, CUT, LENS_BOX } from './guitar_rules.js';
@@ -118,10 +118,9 @@ export const PRINTED = {
 function spunDisc(put, r, z, hex, finish = 'metal') {
   const g = new THREE.RingGeometry(0.003 * r * MM, r * MM, 40, 1).translate(0, 0, z * MM);
   const angles = Array.from({ length: g.attributes.position.count }, (_, i) => Math.atan2(g.attributes.position.getY(i), g.attributes.position.getX(i))); // 置く前の角度
-  const base = new THREE.Color(hex);
   put(g, hex, finish, { vertex: (i) => {
     const a = angles[i];
-    return base.clone().multiplyScalar(0.8 + 0.5 * Math.abs(Math.cos(a - 0.9)) ** 5 + 0.22 * Math.abs(Math.cos(a - 2.3)) ** 12);
+    return new THREE.Color(real(hex)).multiplyScalar(0.8 + 0.5 * Math.abs(Math.cos(a - 0.9)) ** 5 + 0.22 * Math.abs(Math.cos(a - 2.3)) ** 12);
   } });
 }
 /** 縦の溝。山と谷を交互に並べる */
@@ -244,8 +243,10 @@ export function chickenKnob(b, { hex, ...at }) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
   g.computeVertexNormals();
   put(g, hex, finish);
-  const pale = new THREE.Color(hex).convertLinearToSRGB();
-  const mark = pale.r + pale.g + pale.b > 1.6 ? '#1c1b1f' : '#f4f2ee';
+  const mark = forColor(hex, (h) => {
+    const pale = new THREE.Color(h).convertLinearToSRGB();
+    return pale.r + pale.g + pale.b > 1.6 ? '#1c1b1f' : '#f4f2ee';
+  });
   const slope = ridge.filter(([v]) => v > 7.5).map(([v, h]) => [v + 0.05, h + 0.12]);
   for (let i = 0; i < slope.length - 1; i++) { // 先の白い線
     const [[v0, h0], [v1, h1]] = [slope[i], slope[i + 1]];

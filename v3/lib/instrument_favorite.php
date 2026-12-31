@@ -197,7 +197,7 @@ function instrument_gallery(PDO $pdo): array
         return [];
     }
     $stickers = instrument_stickers_ready($pdo) ? 'f.stickers' : 'NULL';
-    $rows = $pdo->query('SELECT f.kind, f.parts, f.memo, ' . $stickers . ' AS stickers, COALESCE(u.game_name, u.name) AS name
+    $rows = $pdo->query('SELECT f.user_id, f.kind, f.parts, f.memo, ' . $stickers . ' AS stickers, COALESCE(u.game_name, u.name) AS name
         FROM instrument_favorite f JOIN user_account u ON u.user_id = f.user_id
         WHERE f.exhibited_at IS NOT NULL ORDER BY f.exhibited_at DESC, f.user_id, f.kind, f.parts
         LIMIT ' . INSTRUMENT_GALLERY_MAX)->fetchAll(PDO::FETCH_ASSOC);
@@ -205,7 +205,7 @@ function instrument_gallery(PDO $pdo): array
     foreach ($rows as $r) {
         $parts = instrument_favorite_clean($r['kind'], json_decode((string)$r['parts'], true), true);
         if ($parts !== null) {
-            $out[] = ['kind' => $r['kind'], 'parts' => $parts, 'memo' => (string)$r['memo'], 'name' => (string)$r['name'],
+            $out[] = ['kind' => $r['kind'], 'parts' => $parts, 'memo' => (string)$r['memo'], 'name' => (string)$r['name'], 'owner' => (int)$r['user_id'],
                 'stickers' => instrument_stickers_decode($r['stickers'])];
         }
     }
