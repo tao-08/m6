@@ -515,7 +515,7 @@ const AMP = {
       size: [632, 51], knob: 'dial',
       jacks: { vibrato1: [2, 'vibrato'], vibrato2: [3, 'vibrato'], normal1: [0, 'normal'], normal2: [1, 'normal'] },
       knobs: [['VOLUME', 91.3, 27, 'gain', 'normal'], ['TREBLE', 124, 27, 'treble', 'normal'], ['MIDDLE', 156.5, 27, 'mid', 'normal'], ['BASS', 189, 27, 'bass', 'normal'],
-        ['VOLUME', 295, 27, 'gain', 'vibrato'], ['TREBLE', 327.5, 27, 'treble', 'vibrato'], ['MIDDLE', 360, 27, 'mid', 'vibrato'], ['BASS', 392.3, 27, 'bass', 'vibrato'], ['REVERB', 424.5, 27], ['SPEED', 456.8, 27], ['INTENSITY', 489, 27]],
+        ['VOLUME', 295, 27, 'gain', 'vibrato'], ['TREBLE', 327.5, 27, 'treble', 'vibrato'], ['MIDDLE', 360, 27, 'mid', 'vibrato'], ['BASS', 392.3, 27, 'bass', 'vibrato'], ['REVERB', 424.5, 27, 'reverb'], ['SPEED', 456.8, 27, 'speed'], ['INTENSITY', 489, 27, 'depth']],
       fit: [['jack', 22.3, 29], ['jack', 45.4, 29], ['jack', 227.6, 29], ['jack', 250, 29], ['slide', 65.3, 27], ['slide', 269.7, 27],
         ...[65.3, 269.7].flatMap((x) => [['screw', x, 46.4], ['screw', x, 10.5]]), ['lamp', 607, 32, 6]],
       draw(p, w, h, knobs) {
@@ -621,7 +621,7 @@ const AMP = {
     panel: {
       size: [490, 66], knob: 'chicken',
       jacks: { brilliant1: [4, 'brilliant'], brilliant2: [5, 'brilliant'], normal1: [2, 'normal'], normal2: [3, 'normal'], vib1: [0, 'vib'], vib2: [1, 'vib'] },
-      knobs: [['SPEED', 109, 32], ['VIB-TREM', 148, 32], ['VIB-TREM', 183, 32, 'gain', 'vib'], ['NORMAL', 224, 32, 'gain', 'normal'], ['BRILLIANT', 262, 32, 'gain', 'brilliant'], ['TREBLE', 298, 32, 'treble'], ['BASS', 334, 32, 'bass'], ['CUT', 371, 32, 'cut']],
+      knobs: [['SPEED', 109, 32, 'speed'], ['VIB-TREM', 148, 32], ['VIB-TREM', 183, 32, 'gain', 'vib'], ['NORMAL', 224, 32, 'gain', 'normal'], ['BRILLIANT', 262, 32, 'gain', 'brilliant'], ['TREBLE', 298, 32, 'treble'], ['BASS', 334, 32, 'bass'], ['CUT', 371, 32, 'cut']],
       fit: [[20, 'white'], [46, 'black'], [72, 'black']].flatMap(([x, color]) => [['jack', x, 44, color, 16], ['jack', x, 20.5, color, 16]]).concat([['toggle', 403.6, 36, 'chrome', -0.38], ['dot', 428.5, 49, 6], ['fuse', 428.5, 24], ['selector', 459, 35]]),
       draw(p, w, h, knobs) {
         const ink = '#cfd2d2';
@@ -668,7 +668,7 @@ const AMP = {
       size: [678, 71], knob: 'lobed',
       jacks: { ch2high: [2, 'ch2'], ch2low: [3, 'ch2'], ch1high: [0, 'ch1'], ch1low: [1, 'ch1'] },
       knobs: [['VOLUME', 70, 31, 'master', 'ch1'], ['TREBLE', 104, 31, 'treble', 'ch1'], ['MIDDLE', 138, 31, 'mid', 'ch1'], ['BASS', 172, 31, 'bass', 'ch1'],
-        ['VOLUME', 261, 31, 'master', 'ch2'], ['TREBLE', 295, 31, 'treble', 'ch2'], ['MIDDLE', 328.5, 31, 'mid', 'ch2'], ['BASS', 362, 31, 'bass', 'ch2'], ['DISTORTION', 396, 31, 'gain', 'ch2'], ['REVERB', 430, 31], ['SPEED', 483.5, 31], ['DEPTH', 517.5, 31]],
+        ['VOLUME', 261, 31, 'master', 'ch2'], ['TREBLE', 295, 31, 'treble', 'ch2'], ['MIDDLE', 328.5, 31, 'mid', 'ch2'], ['BASS', 362, 31, 'bass', 'ch2'], ['DISTORTION', 396, 31, 'gain', 'ch2'], ['REVERB', 430, 31, 'reverb'], ['SPEED', 483.5, 31, 'speed'], ['DEPTH', 517.5, 31, 'depth']],
       fit: [['jack', 23.5, 46, 'black', 14], ['jack', 23.5, 21, 'black', 14], ['jack', 216, 46, 'black', 14], ['jack', 216, 21, 'black', 14], ['bat', 45.5, 28], ['bat', 236.5, 28], ['lever', 547, 30], ['dot', 620.5, 26, 3.6], ['toggle', 655, 27, 'chrome', 0.4, true]],
       draw(p, w, h, knobs) {
         const ink = '#e8e6df', silver = '#b9b8b2', grey = '#45433f', olive = '#544c35';
@@ -1113,7 +1113,7 @@ export const AMP_DIALS = ['gain', 'bass', 'mid', 'treble', 'master', 'presence',
 /**
  * アンプ1台。kind = AMPS の名前
  *  object  1 = 1m。床が y = 0、左右の真ん中が x = 0、客席側が +z
- *  knobs   AMP_DIALS の名前。実物に無いものは null。OR120 は fac・drive、HA3500 は solid・comp も入る。
+ *  knobs   AMP_DIALS の名前。実物に無いものは null。OR120 は fac・drive、HA3500 は solid・comp、残響と揺れのあるアンプは reverb・speed・depth も入る。
  *  sliders HA3500 の eq1〜eq10（30Hz〜8kHz）。{ node, turn(v), label, at, up, reach = 中央から端までの長さ }。ほかは空
  *          { node: 回る部品（userData.knob に名前）, turn(v): 0〜1 で回す, at: 軸の根元, axis: 軸の向き（手前）, up: 真上の目盛りの向き, from と sweep: 0 の位置と回る幅（ラジアン。上から右回りに −from 〜 −from + sweep）, label: 実物の印字 }
  *          at・axis・up は object の中の座標。値が増えると、手前から見て右に回る

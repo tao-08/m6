@@ -18,7 +18,9 @@ const KEEP = 80; // 使い回す音の数
 // コード。低い弦からのフレット。null は弾かない
 const CHORDS = { C: [null, 3, 2, 0, 1, 0], D: [null, null, 0, 2, 3, 2], E: [0, 2, 2, 1, 0, 0], G: [3, 2, 0, 0, 0, 3], Am: [null, 0, 2, 2, 1, 0], Em: [0, 2, 2, 0, 0, 0] };
 const MODES = { clean: 'クリーン', crunch: 'クランチ', lead1: 'リード1', lead2: 'リード2' };
-const KNOBS = { gain: 'ゲイン', bass: '低音', mid: '中音', treble: '高音', master: '音量', presence: 'プレゼンス', cut: 'カット', fac: 'F.A.C.', drive: 'H.F. ドライブ', solid: 'SOLID', comp: 'コンプ', ...Object.fromEntries(['30Hz', '64Hz', '125Hz', '250Hz', '500Hz', '1kHz', '2kHz', '3kHz', '5kHz', '8kHz'].map((name, i) => [`eq${i + 1}`, name])) };
+const KNOBS = { gain: 'ゲイン', bass: '低音', mid: '中音', treble: '高音', master: '音量', presence: 'プレゼンス', cut: 'カット', fac: 'F.A.C.', drive: 'H.F. ドライブ', solid: 'SOLID', comp: 'コンプ', reverb: 'リバーブ', speed: '揺れの速さ', depth: '揺れの深さ', ...Object.fromEntries(['30Hz', '64Hz', '125Hz', '250Hz', '500Hz', '1kHz', '2kHz', '3kHz', '5kHz', '8kHz'].map((name, i) => [`eq${i + 1}`, name])) };
+const SWITCHES = { bright: 'ブライト', sway: '揺れ' }; // 段で切り替わるもの（AMPS の switches）
+const STEPS = { BRIGHT: 'ブライト', BRI: 'ブライト', VIB: 'ビブラート', TREM: 'トレモロ', CHORUS: 'コーラス' }; // 印字 → 名前。無いものは印字のまま
 const dialName = (kind, id) => AMPS[kind].labels?.[id] ?? KNOBS[id];
 // チャンネルごとに別のつまみがあるアンプ。[差し込み口の名前からチャンネルを読む形, 別になるつまみ（null はすべて）]
 const SIDES = { fender: [/^\D+/, null], jc: [/^ch\d/, null], svt: [/\d$/, null], vox: [/^\D+/, ['gain']], bassman: [/^\D+/, ['gain']] };
@@ -147,7 +149,9 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
   const placeOf = (kind, id) => { const [way, own] = SIDES[kind] ?? []; if (way && (!own || own.includes(id))) return `${kind} ${jackOf(kind)?.match(way)?.[0] ?? ''}`; return id === 'gain' || id === 'master' ? sideOf(kind) : kind; };
   const knobsOf = (kind) => ({ ...knobsAt(kind, turned[kind]?.mode), ...turned[kind], ...turned[sideOf(kind)], ...(SIDES[kind] && turned[placeOf(kind, 'gain')]) });
   /** 選んだ差し込み口で、つまみが効くか */
-  const works = (kind, id) => AMPS[kind].jacks?.[jackOf(kind)]?.knobs?.includes(id) ?? true;
+  const works = (kind, id) => (AMPS[kind].jacks?.[jackOf(kind)]?.knobs?.includes(id) ?? true) && !(AMPS[kind].switches?.sway && (id === 'speed' || id === 'depth') && !swings(kind));
+  /** 速さと深さが効く揺れか。JC のコーラスは、速さも深さも決まっている */
+  const swings = (kind) => { const now = knobsOf(kind).sway; return now > 0 && !(kind === 'jc' && now === 2); };
   /** 差し込み口の抵抗（Ω）。ピックアップの負荷になる */
   const loadOf = () => { const kind = sound && !sound.acoustic ? chosen[sound.pre] : ''; return kind ? AMPS[kind].jacks?.[jackOf(kind)]?.ohm : undefined; };
   const tell = (kind) => amp?.port.postMessage({ kind, knobs: knobsOf(kind), scale: VOLTS[sound.pre], watch: looking ? inside.span(kind) : 0 });
@@ -338,7 +342,7 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
   /** アンプの選択とつまみ。つまみは回している間も音が変わる */
   function ampPanel() {
     const pre = sound.pre, list = Object.entries(AMPS).filter(([, a]) => a.bass === sound.bass);
-    const dials = el('div', { class: 'isim-dials' }), box = el('div'), ways = el('div'), modes = el('div'), face = el('div', { class: 'isim-face' });
+    const dials = el('div', { class: 'isim-dials' }), box = el('div'), ways = el('div'), modes = el('div'), flips = el('div', { class: 'isim-flips' }), face = el('div', { class: 'isim-face' });
     const ranges = new Map(); // つまみのスライダー。3Dで回せるものは隠し、キーで選んだときだけ出す
     const turn = (id, value) => { const kind = chosen[pre], own = placeOf(kind, id); turned[own] = { ...turned[own], [id]: value }; tell(kind); if (looking) inside.turn(knobsOf(kind)); };
     /** 実物の3Dを、選んだアンプと値に合わせる */
@@ -360,7 +364,7 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
     const eye = el('button', { type: 'button', class: 'isim-variant', 'aria-pressed': String(looking), text: 'アンプの中', on: { click: () => { looking = !looking; eye.setAttribute('aria-pressed', String(looking)); fill(); if (chosen[pre]) tell(chosen[pre]); if (looking) demo(); } } });
     const fill = () => {
       const kind = chosen[pre];
-      face.hidden = dials.hidden = box.hidden = eye.hidden = !kind; modes.hidden = true;
+      face.hidden = dials.hidden = box.hidden = flips.hidden = eye.hidden = !kind; modes.hidden = true;
       inside.node.toggleAttribute('hidden', !kind || !looking);
       ways.hidden = !looking;
       if (!kind) { if (room) pose(); return; }
@@ -369,8 +373,14 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
       ways.replaceChildren(switcher('', 'アンプの中の見え方', views.map(([text, id]) => [text, id === how, () => { how = id; look(); }]), () => {}));
       modes.hidden = !AMPS[kind].modes;
       if (AMPS[kind].modes) modes.replaceChildren(switcher('', 'チャンネル', Object.entries(MODES).map(([id, text]) => [text, id === knobsOf(kind).mode, () => { turned[kind] = { ...turned[kind], mode: id }; tell(kind); fill(); }]), () => {}));
+      const flags = Object.entries(AMPS[kind].switches ?? {}).filter(([id]) => works(kind, id));
+      flips.hidden = !flags.length;
+      flips.replaceChildren(...flags.map(([id, marks]) => switcher('', SWITCHES[id], (marks.length > 1 ? marks : ['', ...marks]).map((mark, i) => [mark ? STEPS[mark] ?? mark : '切', i === knobsOf(kind)[id], () => { turn(id, i); if (id === 'sway') fillDials(kind); }]), () => {})));
       const back = turned[kind]?.back ?? backOf(kind);
       box.replaceChildren(switcher('', 'スピーカーの箱', [['open', '背面開放'], ['closed', '密閉'], ...(backOf(kind) === 'ported' ? [['ported', 'バスレフ']] : [])].map(([id, text]) => [text, id === back, () => { turned[kind] = { ...turned[kind], back: id }; tell(kind); }]), () => {}));
+      fillDials(kind);
+    };
+    const fillDials = (kind) => {
       const now = knobsOf(kind);
       ranges.clear();
       dials.replaceChildren(...Object.entries(KNOBS).filter(([id]) => id in now && works(kind, id) && !(id === 'mid' && AMPS[kind].noMid)).map(([id]) => {
@@ -393,6 +403,7 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
     return el('div', { class: 'isim-amp' },
       shelf || switcher('isim-amps', 'アンプ', all.map(([id, text]) => [text, id === chosen[pre], () => pick(id)]), () => {}),
       modes,
+      flips,
       face,
       eye,
       ways,

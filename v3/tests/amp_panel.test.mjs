@@ -72,6 +72,14 @@ console.log('  ok   アンプ: 9機種とも、ノブがパネルの上にあり
 }
 console.log('  ok   アンプ: JCM2000 は setMode で CLASSIC GAIN と ULTRA GAIN のノブが入れ替わる');
 
+// 残響と揺れのつまみは、音の回路が効くアンプのパネルにある
+for (const [kind, ids] of Object.entries({ fender: ['reverb', 'speed', 'depth'], jc: ['reverb', 'speed', 'depth'], vox: ['speed'] })) {
+  const amp = createAmpPanel(kind);
+  for (const id of ids) assert.ok(amp.knobs[id], `${kind}: ${id} のノブがない`);
+  amp.dispose();
+}
+console.log('  ok   アンプ: リバーブと揺れのノブがパネルにある');
+
 // 音の回路（instrument_amp.js）にあるアンプは、どれも3Dがある
 if (existsSync(new URL('../assets/instrument_amp.js', import.meta.url))) {
   globalThis.AudioWorkletProcessor ||= class {}; globalThis.registerProcessor ||= () => {}; globalThis.sampleRate ||= 48000;
