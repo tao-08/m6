@@ -116,7 +116,7 @@ function tuned(side, turns, hoop) {
 const pick = (kind, value, fallback) => (Object.hasOwn(PARTS[kind], value) ? value : fallback);
 
 /** kind = 'carbonply'・'lm402'、parts = { shell, hoop, batter, reso, wires }（PARTS の名前。省いた所は標準。wires は 'off' で外す）。
- * tune = { batter: [ボルトごとの回転数], reso: [同じ] }、strain = ストレイナーの張り 0〜1（標準 0.5）、hoops = { batter, reso }（false でフープを外す）。長さは m にして返す */
+ * tune = { batter: [ボルトごとの回転数], reso: [同じ] }、strain = ストレイナーの張り 0〜1（標準 0.5 = 70N。0 で 1/5、1 で 5倍。倍率は推定）、hoops = { batter, reso }（false でフープを外す）。長さは m にして返す */
 export function soundOf(kind, parts = {}) {
   const base = SNARES[Object.hasOwn(SNARES, kind) ? kind : 'carbonply'];
   const material = pick('shell', parts.shell, base.shell.material);
@@ -130,6 +130,6 @@ export function soundOf(kind, parts = {}) {
     hoop: { ...HOOPS[hoop] },
     batter: parts.hoops?.batter === false ? null : { ...HEADS[batter], ...tuned('batter', parts.tune?.batter, hoop) },
     reso: parts.hoops?.reso === false ? null : { ...HEADS[reso], ...tuned('reso', parts.tune?.reso, hoop) },
-    wires: wires ? { strands: wires.strands, heavy: WIRE_MASS[wires.wire], pull: 2 * Math.min(1, Math.max(0.05, Number.isFinite(parts.strain) ? parts.strain : 0.5)) } : null,
+    wires: wires ? { strands: wires.strands, heavy: WIRE_MASS[wires.wire], pull: 5 ** (2 * Math.min(1, Math.max(0, Number.isFinite(parts.strain) ? parts.strain : 0.5)) - 1) } : null,
   };
 }

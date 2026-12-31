@@ -254,9 +254,10 @@ function step(b, rate2, sign) {
 /* ----- 響き線 ----- */
 const WIRE_TOP = 3400; // 響き線の当たりを、裏面の振動として解く上限（Hz）
 const STRANDS = 6, NODES = 7; // まとめて解く束の数と、1束の重りの数
-const WIRE = { length: 0.33, width: 0.065, mass: 0.04, tension: 90, contact: 2e3, rub: 0.005, press: 0.2e-3, uneven: 0.13 };
+const WIRE = { length: 0.33, width: 0.065, mass: 0.04, tension: 70, contact: 2e3, rub: 0.005, press: 0.2e-3, uneven: 0.13, bed: 3e-3 };
 // 20本の重さ kg・張り N・1本の当たりの硬さ N/m と減り N·s/m・押し付ける深さ m・束ごとの張りの差（全部同じだと、そろって約60Hzで跳ねてバネのような音になる）。
 // 当たりは、らせんの線が横につぶれる分だけやわらかい。硬くすると高い音が出すぎ、ヘッドの低い音まで奪って、ゆるい音になる。
+// bed = スネアベッドの深さ m。ヘッドが線の側へふくらむので、張った線は全長でヘッドへ押し付く（力 = 張り × 曲がり）。強く張るほど離れにくく、ジャリが短くなる。
 // どれも推定。ラディック ブロンズ 14×5 の、スナッピーありの実音（YouTube EE98-JF5szE、31打）の減り方と高い音の量に合わせた
 
 /** f より上だけを通す（2次） */
@@ -331,6 +332,7 @@ export function strike(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 1.
   const strands = spec.wires?.strands ?? 0, perStrand = strands / STRANDS, mNode = WIRE.mass / (STRANDS * NODES) * (strands / 20) * (spec.wires?.heavy ?? 1);
   const pull = spec.wires?.pull ?? 1;
   const kString = WIRE.tension * pull * perStrand / 20 / (WIRE.length / (NODES + 1));
+  const seat = kString * 8 * WIRE.bed / (NODES + 1) ** 2; // 1つの重りを、ヘッドへ押し付ける力
   const kTouch = WIRE.contact * perStrand;
   const pushStatic = new Float64Array(low), pushed = new Float64Array(low); // 響き線が裏面を押す力（振動ごと）
 
@@ -432,7 +434,7 @@ export function strike(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 1.
     const rattling = i < wiresUntil ? wires.length : 0;
     if (i < 0) { // 打つ前に、押し付けをゆっくり掛ける。急に掛けると、それだけで鳴る。負が裏面の側へ食い込む向き
       const k = min(1, (i + settle) / (settle * 0.7));
-      node.rest.fill(-WIRE.press * pull * k * k * (3 - 2 * k));
+      node.rest.fill(-WIRE.press * sqrt(pull) * k * k * (3 - 2 * k));
     }
     pushed.fill(0);
     for (let p = 0; p < rattling; p++) {
@@ -446,7 +448,7 @@ export function strike(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 1.
       const push = deep > 0 ? max(0, kTouch * deep + WIRE.rub * perStrand * speedIn) : 0;
       const left = inner ? node.y[p - 1] : node.rest[p], right = inner < NODES - 1 ? node.y[p + 1] : node.rest[p];
       const back = kString * (1 + WIRE.uneven * (Math.floor(p / NODES) - (STRANDS - 1) / 2)) * (left + right - 2 * y);
-      const next = y + vy * (i < 0 ? 0.97 : 0.9999) + (push + back) / mNode * dt * dt;
+      const next = y + vy * (i < 0 ? 0.97 : 0.9999) + (push + back - seat) / mNode * dt * dt;
       node.old[p] = y; after[p] = next;
       if (push) {
         for (let n = 0; n < low; n++) pushed[n] -= shape[n] * push;

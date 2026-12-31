@@ -62,6 +62,11 @@ const quick = (wave) => wave.reduce((sum, v, i) => sum + (i ? (v - wave[i - 1]) 
 const later = (wave) => quick(wave.slice(2205, 8820)); // 打った瞬間のスティックの音を除いた、0.05〜0.2秒
 assert.ok(later(base) > later(strike(soundOf('carbonply', { wires: 'off' }), hit)) * 4); // スナッピーのざわつきは、6dB 以上の差になる
 
+/* スナッピーを強く張るほど、ジャリが早く収まる */
+const rattle = (strain) => { const w = strike(soundOf('lm402', { strain }), hit); return quick(w.slice(11025, 15435)) / quick(w.slice(0, 1323)); };
+const [slack, usual, tight] = [0.1, 0.5, 0.95].map(rattle);
+assert.ok(slack > usual * 2 && usual > tight * 2, `${slack} ${usual} ${tight}`);
+
 /* どの締め具合でも、鳴り続けて大きくならない */
 for (const [batter, reso] of [[0, 0], [0.3, 4], [4, 0.5], [4, 4]]) {
   const wave = strike(soundOf('lm402', { wires: 'off', tune: { batter: all(batter), reso: all(reso) } }), { force: 1, at: 0, seconds: 0.5 });
