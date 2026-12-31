@@ -1543,7 +1543,7 @@ function stringed(p, bass, detail = 1) {
     if (p.real) b.crown(boardFrom, front + 0.015, width * BOARD_ROUND);
     if (grey) for (const dx of [-0.016, -0.007, 0.005, 0.014]) b.add(box(0.0022, top - foot - 0.004, 0.0002, V(dx, (top + foot) / 2, front + 0.015)), '#6f6158');
     b.part('fret');
-    for (let i = 1; fret && i <= real.frets; i++) { const y = top - span * fretAt(i); if (p.real) b.add(fretWire(wide(y) - 0.0014, detail).translate(0, y, front + 0.015), fret, fretLook); else b.add(box(wide(y) - 0.001, 0.003, 0.003, V(0, y, front + 0.016)), fret, fretLook); }
+    for (let i = 1; fret && i <= real.frets; i++) { const y = top - span * fretAt(i); if (p.real) b.add(fretWire(wide(y) - (boardEdge && body.curves.nibs ? BOARD_BIND * 2 : 0.0014), detail).translate(0, y, front + 0.015), fret, fretLook); else b.add(box(wide(y) - 0.001, 0.003, 0.003, V(0, y, front + 0.016)), fret, fretLook); }
     b.part('inlay');
     if (inlay) fretMarks(b, { ...body.curves, frets: real.frets }, inlay, { top, length: reach, front, width: wide(top - span / 2), dot: span * 0.005, half: (y) => wide(y) / 2 - (boardEdge ? BOARD_BIND : 0.0005) });
     b.part('board');
