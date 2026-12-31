@@ -144,7 +144,7 @@ function rebuildMesh() {
   turner ||= createTurner({ stage: stageEl, canvas: renderer.domElement, camera, object: () => currentObj, lefty: () => Boolean(lefty[instrument]), player, draw: render });
   arm ||= createArm({ stage: stageEl, canvas: renderer.domElement, camera, object: () => currentObj, player, draw: render });
   strings ||= createStrings({ stage: stageEl, canvas: renderer.domElement, camera, object: () => currentObj, player, draw: render,
-    beside: (e) => playing && !pointers.size && !stickerAt(e), onGrab: (id) => { pointers.delete(id); } });
+    beside: () => playing && !pointers.size, onGrab: (id) => { pointers.delete(id); } });
   turner.sync();
   arm.sync();
   if (steps?.on) { // 見る所は工程が決める
@@ -1283,6 +1283,7 @@ function renderSections() {
 function showSection(id) {
   if (section === id) return;
   section = id;
+  if (id === 'sticker') { if (playing) setMode('view'); } else stickers?.select(null); // 枠は編集の間だけ
   renderPanel();
   // 下まで見てから切り替えたときは、新しいタブの先頭へ戻る
   if (panelEl.getBoundingClientRect().top < 70) panelEl.scrollIntoView({ block: 'start' });
@@ -1706,7 +1707,7 @@ let lastPinch = 0;
 let pinched = false; // 2本指にしたら、全部の指が離れるまで回転させない
 const spread = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
 let dragged = null; // 動かしているステッカー
-/** 操作の切り替え。ビューは回す・拡大・移動だけ、プレイは弦に触れて弾けて、ステッカーも動かせる。プレイで楽器の上をなぞっても回らない */
+/** 操作の切り替え。ビューは回す・拡大・移動だけ、プレイは弦に触れて弾ける。プレイで楽器の上をなぞっても回らない */
 const MODES = { view: 'ビュー', play: 'プレイ' };
 let mode = 'view';
 const modeBtn = root.querySelector('[data-act="mode"]');
@@ -1715,7 +1716,10 @@ let popTimer = 0;
 function setMode(next) {
   mode = next;
   playing = next === 'play';
-  if (playing) player.warm();
+  if (playing) {
+    player.warm();
+    if (stickers?.selected) { stickers.select(null); renderPanel(); }
+  }
   modeBtn.dataset.mode = next;
   modeBtn.setAttribute('aria-label', `モード: ${MODES[next]}`);
   modeBtn.title = `モード: ${MODES[next]}`;
@@ -1726,8 +1730,8 @@ function setMode(next) {
   popTimer = setTimeout(() => { modePop.hidden = true; }, 1200);
   dragged = null;
 }
-/** 触れた所のステッカー */
-function stickerAt(e) { const at = canStick() && touchAt(e); return at ? stickers.hit(at) : null; }
+/** ステッカーを動かせるか。編集の「ステッカー」を開いている間と、楽器工房の仕上げだけ。プレイと全画面では固定 */
+const sticking = () => canStick() && !playing && !stageEl.classList.contains('is-full') && (steps?.on ? steps.stickable && !steps.skip() : section === 'sticker');
 stageEl.addEventListener('pointerdown', (e) => {
   if (e.target.closest('button')) return;
   const panning = e.button === 1 || e.button === 2 || e.shiftKey;
@@ -1737,13 +1741,12 @@ stageEl.addEventListener('pointerdown', (e) => {
   dragged = null;
   if (pointers.size > 1) pinched = true;
   if (pointers.size === 2) lastPinch = spread(); // 最初の間隔を持っておかないと、2本指の移動で大きさが少し変わる
-  if (mode === 'play' && canStick() && !steps?.skip() && (!steps?.on || steps.stickable) && pointers.size === 1 && !panning) {
+  if (sticking() && pointers.size === 1 && !panning) {
     const at = touchAt(e);
     const hit = at && stickers.hit(at);
     if (hit) dragged = { sticker: hit, dx: hit.x - at.x, dy: hit.y - at.y };
     if (hit !== stickers.selected) {
       stickers.select(hit);
-      if (hit) section = 'sticker'; // 大きさと角度の欄を出す
       renderPanel();
     }
   }
@@ -1832,6 +1835,7 @@ renderFold();
 function setFull(on) {
   if (stageEl.classList.contains('is-full') === on) return;
   stageEl.classList.toggle('is-full', on);
+  if (on && stickers?.selected) { stickers.select(null); renderPanel(); }
   document.documentElement.classList.toggle('isim-full', on);
   const label = on ? '全画面を終了' : '全画面';
   fullBtn.setAttribute('aria-pressed', String(on));
