@@ -13,6 +13,7 @@ require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/inquiry.php';
 require_once __DIR__ . '/lib/instrument_favorite.php';
 require_once __DIR__ . '/lib/instrument_modules.php';
+require_once __DIR__ . '/lib/instrument_shot.php';
 $user = require_login();
 
 if (is_post()) {
@@ -31,8 +32,9 @@ if (is_post()) {
 $mine = ($_GET['tab'] ?? '') === 'mine';
 // 非公開の楽器が出るのはマイギャラリーだけ。本人の user_id はセッションから取る
 $items = $mine
-    ? array_map(static fn(array $it): array => $it + ['name' => ''], instrument_favorite_list(db(), (int)$user['user_id']) ?? [])
+    ? array_map(static fn(array $it): array => $it + ['name' => '', 'owner' => (int)$user['user_id']], instrument_favorite_list(db(), (int)$user['user_id']) ?? [])
     : instrument_gallery(db());
+$items = instrument_shot_attach($items, (int)$user['user_id'], is_admin());
 $editable = $mine;
 $canExhibit = $mine && instrument_exhibit_ready(db());
 $kinds = ['gt' => 'ギター', 'ba' => 'ベース', 'kb' => 'キーボード'];
@@ -65,7 +67,7 @@ render_header('ギャラリー', 'tools');
         <?php foreach ($items as $i => $it): ?>
         <li class="igal__item">
             <button type="button" class="igal__open" data-index="<?= $i ?>">
-                <img class="igal__img" data-shot="<?= $i ?>" alt="<?= h($mine ? 'お気に入りの楽器' : $it['name'] . 'の楽器') ?>" width="360" height="480">
+                <img class="igal__img" data-shot="<?= $i ?>"<?php if (isset($items[$i]['shot'])): ?> src="<?= h($items[$i]['shot']) ?>"<?php endif; ?> alt="<?= h($mine ? 'お気に入りの楽器' : $it['name'] . 'の楽器') ?>" width="360" height="480">
                 <span class="igal__name"<?= $mine ? ' data-shape="' . $i . '"' : '' ?>><?= h($it['name']) ?></span>
                 <?= $state($it, $i) ?>
                 <span class="igal__memo muted small" data-memo="<?= $i ?>"><?= h($it['memo']) ?></span>
@@ -83,7 +85,7 @@ render_header('ギャラリー', 'tools');
             <?php foreach ($of as $i => $it): ?>
             <li>
                 <button type="button" class="igal-row" data-index="<?= $i ?>">
-                    <img class="igal-row__img" data-shot="<?= $i ?>" alt="" width="54" height="72">
+                    <img class="igal-row__img" data-shot="<?= $i ?>"<?php if (isset($items[$i]['shot'])): ?> src="<?= h($items[$i]['shot']) ?>"<?php endif; ?> alt="" width="54" height="72">
                     <span class="igal-row__text">
                         <span class="igal__name" data-shape="<?= $i ?>"></span>
                         <?php if (!$mine): ?><span class="muted small"><?= h($it['name']) ?></span><?php endif; ?>

@@ -11,6 +11,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/instrument_favorite.php';
 require_once __DIR__ . '/lib/instrument_modules.php';
+require_once __DIR__ . '/lib/instrument_shot.php';
 $user = instrument_sound_open() ? require_login() : require_admin();
 
 const PLAY_PRESETS = ['gt' => [0, 1, 2, 6, 5, 12, 3, 9, 10], 'ba' => [0, 1, 2, 12]]; // 形の番号（face_instrument_meta.js の SHAPE_NAMES）
@@ -26,10 +27,10 @@ $mine = ($_GET['tab'] ?? '') === 'mine';
 $editable = false; // メモと公開はギャラリーで変える
 // 非公開の楽器が出るのはマイギャラリーだけ。本人の user_id はセッションから取る
 $shared = $mine
-    ? array_map(static fn(array $it): array => $it + ['name' => ''], instrument_favorite_list(db(), (int)$user['user_id']) ?? [])
+    ? array_map(static fn(array $it): array => $it + ['name' => '', 'owner' => (int)$user['user_id']], instrument_favorite_list(db(), (int)$user['user_id']) ?? [])
     : instrument_gallery(db());
 $shared = array_values(array_filter($shared, static fn(array $it): bool => $it['kind'] !== 'kb' && (($it['parts'][$it['kind'] . 'Off'] ?? 0) & PLAY_STRINGLESS) === 0));
-$items = [...$presets, ...$shared];
+$items = instrument_shot_attach([...$presets, ...$shared], (int)$user['user_id'], is_admin());
 $from = count($presets);
 
 render_header('楽器を弾く', 'tools');
@@ -43,7 +44,7 @@ render_header('楽器を弾く', 'tools');
     <?php foreach ($presets as $i => $it): ?>
     <li>
         <button type="button" class="igal__open" data-index="<?= $i ?>">
-            <img class="igal__img" data-shot="<?= $i ?>" alt="" width="360" height="480">
+            <img class="igal__img" data-shot="<?= $i ?>"<?php if (isset($items[$i]['shot'])): ?> src="<?= h($items[$i]['shot']) ?>"<?php endif; ?> alt="" width="360" height="480">
             <span class="igal__name" data-shape="<?= $i ?>"></span>
         </button>
     </li>
@@ -62,7 +63,7 @@ render_header('楽器を弾く', 'tools');
         <?php foreach ($shared as $n => $it): $i = $from + $n; ?>
         <li class="igal__item">
             <button type="button" class="igal__open" data-index="<?= $i ?>">
-                <img class="igal__img" data-shot="<?= $i ?>" alt="<?= h($mine ? 'お気に入りの楽器' : $it['name'] . 'の楽器') ?>" width="360" height="480">
+                <img class="igal__img" data-shot="<?= $i ?>" <?php if (isset($items[$i]['shot'])): ?> src="<?= h($items[$i]['shot']) ?>"<?php endif; ?> alt="<?= h($mine ? 'お気に入りの楽器' : $it['name'] . 'の楽器') ?>" width="360" height="480">
                 <span class="igal__name"<?= $mine ? ' data-shape="' . $i . '"' : '' ?>><?= h($it['name']) ?></span>
                 <span class="igal__memo muted small"><?= h($it['memo']) ?></span>
             </button>
