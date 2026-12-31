@@ -95,8 +95,8 @@ const HEADS = {
 };
 /** 標準の締め具合。ボルトが手で締まった所からの回転数 */
 export const TURNS = { batter: 1.5, reso: 2.6 };
-/** 標準の締め具合での張り（N/m）。片面だけを叩いたときの音が、打面は約300Hz、裏面は約400Hz（tune-bot の表の普通の調律） */
-export const TENSION = { batter: 4200, reso: 2430 };
+/** 標準の締め具合での張り（N/m）。片面だけを叩いたときの音が、打面は約356Hz、裏面は約400Hz（tune-bot の表の高めの調律）。両面では一番低い音が約212Hz */
+export const TENSION = { batter: 5880, reso: 2430 };
 const SLACK = 250; // 手で締めただけの張り（N/m。推定）
 const HOOP_EVENS = { diecast: 0.5, triple: 0.8, triple16: 0.9, triplebrass: 0.85, wood: 0.5 }; // ボルトごとのむらが、ヘッドに残る割合。硬いフープほどならされる（推定）
 
