@@ -1811,7 +1811,7 @@
     const o = audioCtx.createOscillator();
     const g = audioCtx.createGain();
     o.frequency.value = kind === 'accent' ? 2000 : kind === 'beat' ? 1300 : 900;
-    const level = metro.vol * 0.6 * (kind === 'accent' ? 1 : kind === 'beat' ? 0.75 : 0.4);
+    const level = metro.vol * 0.9 * (kind === 'accent' ? 1 : kind === 'beat' ? 0.75 : 0.4);
     g.gain.setValueAtTime(0.0001, at);
     g.gain.exponentialRampToValueAtTime(Math.max(0.0002, level), at + 0.002);
     g.gain.exponentialRampToValueAtTime(0.0001, at + (kind === 'sub' ? 0.03 : 0.05));

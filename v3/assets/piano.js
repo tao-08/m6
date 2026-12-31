@@ -171,7 +171,9 @@
     if (!ac) {
       ac = new (window.AudioContext || window.webkitAudioContext)();
       master = ac.createDynamicsCompressor();
-      master.connect(ac.destination);
+      const boost = ac.createGain();
+      boost.gain.value = 1.5; // 画面ごとに全部の音を同じ倍率で上げる（音どうしの差は変えない）
+      master.connect(boost).connect(ac.destination);
     }
     if (ac.state !== 'running') ac.resume();
   }
