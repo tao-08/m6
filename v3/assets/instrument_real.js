@@ -160,7 +160,7 @@ export function createReal(renderer, stickers) {
   wound(materials.string, WIND);
   for (const name of ['body', 'guard']) surface(materials[name], {}, stickers);
   // 透明アクリル。下の胴が透ける
-  materials['guard:18'] = surface(new THREE.MeshPhysicalMaterial({ color: '#eef6fa', side: THREE.FrontSide, roughness: 0.05, transparent: true, opacity: 0.22, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.03 }), { glass: 1 }, stickers);
+  materials['guard:18'] = surface(new THREE.MeshPhysicalMaterial({ color: '#eef6fa', side: THREE.FrontSide, roughness: 0.05, transparent: true, opacity: 0.1, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.03 }), { glass: 1 }, stickers);
   // 裏に色を塗った透明アクリル。塗装は艶の無い金属の粉で、上の透明な厚みは映り込みだけを足す
   materials['guard:paint'] = surface(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.46, metalness: 0.4 }), {}, stickers);
   materials['guard:plexi'] = surface(new THREE.MeshPhysicalMaterial({

@@ -9,7 +9,9 @@ const stub = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => stub())
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: stub }) };
 const { createGuitar, createBass } = await import('../assets/face_items.js');
 const meta = await import('../assets/face_instrument_meta.js');
-const { pegsFor, FITS, fitOf, withFit } = await import('../assets/guitar_choice.js');
+const { headShapesFor, headStandard, pegsFor, FITS, fitOf, withFit } = await import('../assets/guitar_choice.js');
+const { soundOf } = await import('../assets/instrument_sound.js');
+const { bodyOf } = await import('../assets/guitar_shapes.js');
 
 const { KNOB_SPOTS, knobAt, withKnobAt } = await import('../assets/guitar_choice.js');
 const { SCREW_PARTS, screwColorOf, withScrewColor } = await import('../assets/guitar_screws.js');
@@ -25,7 +27,7 @@ for (const pre of ['gt', 'ba']) {
     ['Peg', 'PegButton', 'PegColor', 'Knob', 'KnobColor', 'Tip'].map((name) => range(pre + name) + 1), `${pre}: 名前の数が項目と違う`);
 }
 assert.deepEqual([meta.PEG_COLOR_SWATCHES.length + 2, meta.KNOB_COLOR_SWATCHES.length + 1, meta.TIP_SWATCHES.length + 1], [meta.PEG_COLOR_NAMES.length, meta.KNOB_COLOR_NAMES.length, meta.TIP_NAMES.length], '色の見本の数が名前と違う');
-assert.deepEqual([...FITS.map((name) => fitOf(range('baFit'), name) + 1), ...FITS.map((name) => fitOf(range('gtFit'), name) + 1)], [meta.BASS_BRIDGE_NAMES.length, meta.PIN_NAMES.length, meta.NUT_NAMES.length - 2, meta.NECK_PLATE_NAMES.length, 1, meta.PIN_NAMES.length, meta.NUT_NAMES.length, meta.NECK_PLATE_NAMES.length], 'ブリッジ・ピン・ナット・板の名前の数が項目と違う');
+assert.deepEqual([...FITS.map((name) => fitOf(range('baFit'), name) + 1), ...FITS.map((name) => fitOf(range('gtFit'), name) + 1)], [meta.BASS_BRIDGE_NAMES.length, meta.PIN_NAMES.length, meta.NUT_NAMES.length - 2, meta.NECK_PLATE_NAMES.length, 1, 1, meta.PIN_NAMES.length, meta.NUT_NAMES.length, meta.NECK_PLATE_NAMES.length, meta.HEAD_SHAPE_NAMES.length], 'ブリッジ・ピン・ナット・板・ヘッドの名前の数が項目と違う');
 assert.deepEqual([...meta.KNOB_ORDER].sort((a, b) => a - b), meta.KNOB_NAMES.map((_, i) => i), 'ノブの並び順に抜けがある');
 assert.deepEqual([meta.KNOB_NAMES[FaceParts.KNOB_NONE], meta.TIP_NAMES[FaceParts.TIP_NONE]], ['なし', 'なし']);
 console.log('  ok   部品: 名前と見本の数が項目と同じ');
@@ -48,7 +50,7 @@ console.log('  ok   部品: 名前と見本の数が項目と同じ');
   }
 }
 // Fit は桁ごとに別々に変わる
-assert.deepEqual([withFit(5650, 'Pin', 2), withFit(withFit(0, 'Plate', 5), 'Bridge', 6), FITS.map((name) => fitOf(5136, name))], [5620, 5006, [6, 3, 1, 5]]);
+assert.deepEqual([withFit(5650, 'Pin', 2), withFit(withFit(0, 'Plate', 5), 'Bridge', 6), FITS.map((name) => fitOf(15136, name))], [5620, 5006, [6, 3, 1, 5, 1]]);
 // ネジの色の番号
 {
   const value = SCREW_PARTS.reduce((v, part, i) => withScrewColor(v, part, i % 6), 0);
@@ -126,6 +128,22 @@ for (const pre of ['gt', 'ba'].filter((_, i) => !step || i === step - 1)) {
     for (const shape of [2, 8, 11]) for (let i = 1; i < meta.BASS_BRIDGE_NAMES.length; i++) assert.ok(faces(make('ba', shape, { baFit: i })) < faces(make('ba', shape)) + 8000, `ba${shape} ブリッジ ${i}: 面が増えすぎる`);
   } else {
     assert.deepEqual([make('gt', 20).userData.choices.nuts, make('gt', FaceParts.ACOUSTIC).userData.choices.nuts], [[], [0, 1, 2, 3, 4]]);
+    // 角付きのヘッドはエクスプローラーだけ。標準は真っすぐで、付け替えると先が後ろへ倒れる
+    const horn = { gtFit: withFit(0, 'HeadShape', 1) }, EX = 8;
+    const tip = (more) => { const { array } = make('gt', EX, more).geometry.attributes.position; let [y, z] = [-Infinity, 0]; for (let i = 0; i < array.length; i += 3) if (array[i + 1] > y) [y, z] = [array[i + 1], array[i + 2]]; return z; };
+    assert.ok(tip({}) - tip(horn) > 0.025, '角付きのヘッドが後ろへ倒れない');
+    assert.ok(faces(make('gt', EX, horn)) < faces(make('gt', EX)) + 8000);
+    assert.equal(hash(make('gt', 2, horn)), hash(make('gt', 2)), 'ほかの形にもヘッドが付く');
+    assert.equal(hash(createGuitar(FaceParts.normalize({ gtShape: EX, ...horn }), 2)), hash(createGuitar(FaceParts.normalize({ gtShape: EX }), 2)), 'コレクションのヘッドが変わる');
+    assert.deepEqual([EX, 2].map((gtShape) => headShapesFor({ gtShape }, 'gt')), [[0, 1], [0]]);
+    // モデルの標準は、どの項目も保存できる値で、胴の裏にもフチが付き、切り替えはノブの側へ移る
+    const model = Object.fromEntries(Object.entries(headStandard('gt', 1)).map(([key, value]) => [`gt${key}`, value]));
+    const kept = FaceParts.normalize({ gtShape: EX, ...model });
+    for (const [key, value] of Object.entries(model)) assert.equal(kept[key], value, `${key}: 標準の値が残らない`);
+    assert.deepEqual(headStandard('gt', 0), {});
+    assert.ok(bodyOf({ ...kept, real: true }).backBinding && !bodyOf(kept).backBinding);
+    assert.deepEqual([kept, FaceParts.normalize({ gtShape: EX })].map((p) => soundOf(p, 'gt').knobs), [['V', 'T'], ['V0', 'V1', 'T']], 'つまみの役目');
+    assert.notEqual(hash(make('gt', EX, model)), hash(make('gt', EX, { ...model, gtFit: 0 })));
     assert.deepEqual([make('gt', 0).userData.choices.plates, make('gt', 2).userData.choices.plates], [[0, 2, 3, 4, 5], []], 'ネジ止めの形だけに板が付く');
   }
   console.log(`  ok   部品: ${pre} のすべての選択肢とすべての形を描ける`);

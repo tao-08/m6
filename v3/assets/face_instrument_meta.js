@@ -110,6 +110,7 @@ export const BASS_BRIDGE_NAMES = ['標準', 'ビンテージ', 'バダス', 'ハ
 export const PIN_NAMES = ['標準', 'フェンダー', 'ギブソン', '大型', 'シャーラー', 'ダンロップ'];
 export const NUT_NAMES = ['標準', '白', '牛骨', '黒', '真ちゅう', 'ローラー', 'ロック式'];
 export const NECK_PLATE_NAMES = ['標準', '四角', '曲線', '3点止め', '座金', 'Aロゴ'];
+export const HEAD_SHAPE_NAMES = ['Normal', '角付きヘッド']; // シェイプの「モデル」で選ぶ
 export const SCREW_COLOR_NAMES = ['パーツと同じ', '銀', '金', '黒', 'オイルスリック', '白'];
 export const SCREW_SWATCHES = [...METALS.slice(0, 3).map(([hex]) => hex), OIL_SWATCH, '#f4f2ee'];
 export const GUARD_SHAPE_NAMES = ['なし', '小', '大'];
