@@ -364,6 +364,7 @@ const TIN = '#c9cbcd';      // はんだと端子
 /** 線の色。シングルは布巻きの白と黒、ハムは灰色の網の線 */
 const CLOTH = ['#e8dfc0', '#1c1b1e'];
 const BRAID = '#8f9192';
+const JACKET = '#85898c'; // グレッチの、灰色の皮をかぶった網線（取り外した G5120 の配線と TV Jones の交換用の写真）
 
 /*
  * TRBX の基板。ヤマハの整備書の TRBX604FM/605FM の MAIN 基板の図から測った。長さは図の画素で、バランサーの軸から音量の軸までが 376
@@ -488,9 +489,9 @@ export function bareShaft(b, { x, y, z, detail, turn = 0, solid = false }) {
  *   pickups = [{ x, y, w, h, r, turn }]、controls = [{ x, y, z, kind, dir }]（z = 取り付ける面）、covers = 表をおおう板の輪郭、lids = 裏のふたの輪郭
  *   ears = ピックアップの、ネジの入る出っ張り [{ x, y, r }]、mount = ブリッジを留める所 { kind, top 板のネックの側の縁, posts [[x, y]…] }
  *   flow = 電流の通り道の形も返す（instrument_xray.js が光らせる）
- *   pocket = ネックの差し込み口 { half, foot, end, level, bolted, outer 胴の側面の輪郭 }（形は guitar_pocket.js）、jack = { at, way }、hollow = 中が空洞の形
+ *   pocket = ネックの差し込み口 { half, foot, end, level, bolted, outer 胴の側面の輪郭 }（形は guitar_pocket.js）、jack = { at, way }、hollow = 中が空洞の形、gaps = f字孔の輪郭
  */
-export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pickups, ears, mount: seat, controls, covers, lids, pocket, jack, hollow, humbucker, detail, bolts = [], flow = false }) {
+export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pickups, ears, mount: seat, controls, covers, lids, pocket, jack, hollow, humbucker, detail, bolts = [], gaps = [], flow = false }) {
   const roads = {}; // 電流の通り道。名前は、instrument_voice.js の FLOWS の名前と番号
   /** back = 戻りの線。電流は反対へ流れる */
   /** used = 鳴っているときだけ流れるピックアップの番号 */
@@ -745,7 +746,10 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
           : v.kind === 'mini' ? [lug === 'out' ? 3.6 : -3.6, 0, -16 * k, 0, -1] : [lug === 'can' ? -3 : 3, lug === 'out' ? 0 : 6, -13 * k, lug === 'can' ? -1 : 1, 0];
     return { p: [v.x + (dx * c - dy * s) * MM, v.y + (dx * s + dy * c) * MM, mount(v) + dz * MM], out: [ox * c - oy * s, ox * s + oy * c] };
   };
-  const passage = burrow(hollow ? inset(poly, 9 * MM) : poly, hollow ? 8 * MM : 7 * MM, holes.filter((h) => h.group !== 'pocket' && h.group !== 'bridge').map((h) => h.ring));
+  const passage = burrow(hollow ? inset(poly, 9 * MM) : poly, hollow ? 8 * MM : 7 * MM, holes.filter((h) => h.group !== 'pocket' && h.group !== 'bridge').map((h) => h.ring), hollow ? gaps : []);
+  const jacket = wiringOf(pre, shape)?.type === 'gretsch';
+  /** 空洞を渡る線の高さ。ふだんは表の板の近く、橋の形の木の所だけ下をくぐる */
+  const lane = (x, y, z) => (airy ? Math.max(floor, surf(x, y) - (Math.abs(x) < 50 * MM && y > bridge - 32 * MM ? 32 : 15) * MM) : z);
   const step = ({ p: [x, y, z], out: [ox, oy] }, d, drop) => [x + ox * d * MM, y + oy * d * MM, Math.max(floor, z - drop * MM)];
   order.forEach((m, i) => road('pickup', roundRect(m.x, m.y, m.w * 0.9, m.h * 0.8, m.r * 0.8, m.turn || 0).map(([x, y]) => [x, y, surf(m.x, m.y) + 1 * MM]), { used: [numbers[i]], closed: true })); // コイルを回る分
   links.forEach(({ kind, from, to, role, used }, n) => {
@@ -756,9 +760,9 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
       const z = Math.max(floor, surf(m.x, m.y) - (ROUTE_DEEP - 2.6) * MM), off = ((back ? 3 : coil ? -3 : 0) + i * 2.4 - 2) * MM;
       const side = Math.sign(end.p[0] - m.x) || 1;
       const line = [[m.x + side * m.w * 0.1, m.y - m.h * 0.2 + off * 0.4, z], [m.x + side * m.w * 0.28, m.y - m.h * 0.3 + off, z],
-        ...passage([m.x + side * m.w * 0.28, m.y - m.h * 0.3 + off], step(end, 6, 4)).map(([x, y]) => [x + off * 0.5, y + off * 0.5, z]), step(end, 6, 4), end.p];
+        ...passage([m.x + side * m.w * 0.28, m.y - m.h * 0.3 + off], step(end, 6, 4)).map(([x, y]) => [x + off * 0.5, y + off * 0.5, lane(x, y, z)]), step(end, 6, 4), end.p];
       if (own !== i) t.wire([[order[own].x, order[own].y, z], line[0]], hex); // 分かれたコイルどうし
-      t.wire(line, humbucker && !coil ? BRAID : hex, coil ? 0.6 : humbucker ? 1.6 : 0.9);
+      t.wire(line, humbucker && !coil ? (jacket ? JACKET : BRAID) : hex, coil ? 0.6 : humbucker ? 1.6 : 0.9);
       if (role) road(role, line, { back, used, r: humbucker ? 2.1 : 1.5 });
       return;
     }
@@ -777,9 +781,9 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
     if (from[0] === to[0]) { t.wire([a, step(start, 2, 6), z], hex, 0.6); if (role) road(role, [a, step(start, 2, 6), z], { back, used, r: 1.1 }); return; }
     const low = Math.max(floor, Math.min(a[2], z[2]) - (3 + n % 3) * MM), away = Math.min(0.12 * long, 6 * MM) * (n % 2 ? 1 : -1) + spread;
     const turnsAt = passage(step(start, 4, 3), step(end, 4, 3));
-    const middle = turnsAt.length ? turnsAt.map(([x, y]) => [x + spread * 0.5, y + spread * 0.5, low]) : [[(a[0] + z[0]) / 2 - (z[1] - a[1]) / long * away, (a[1] + z[1]) / 2 + (z[0] - a[0]) / long * away, low]];
+    const middle = turnsAt.length ? turnsAt.map(([x, y]) => [x + spread * 0.5, y + spread * 0.5, lane(x, y, low)]) : [[(a[0] + z[0]) / 2 - (z[1] - a[1]) / long * away, (a[1] + z[1]) / 2 + (z[0] - a[0]) / long * away, low]];
     const line = [a, step(start, 4, 3), ...middle, step(end, 4, 3), z];
-    t.wire(line, hex);
+    if (jacket && kind === 'hot') t.wire(line, JACKET, 1.3); else t.wire(line, hex);
     if (role) road(role, line, { back, used });
   });
   b.part(before);
@@ -794,8 +798,15 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
   return made;
 }
 
-/** 線の通り道。(from, to) => 曲がる点 [[x, y], …]。穴の中を優先し、穴の無い所は木に開けた細い穴として通る。胴の外（空洞の形では側板）へは出ない。poly = 通ってよい範囲、wall = その縁から空ける幅、rooms = 穴の輪郭 */
-function burrow(poly, wall, rooms) {
+/** 線の通り道。(from, to) => 曲がる点 [[x, y], …]。穴の中を優先し、穴の無い所は木に開けた細い穴として通る。胴の外（空洞の形では側板）へは出ない。poly = 通ってよい範囲、wall = その縁から空ける幅、rooms = 穴の輪郭、
+ * gaps = f字孔の輪郭。穴からのぞいて見えないように、まわりを避け、胴の真ん中の側を通す（1960年代初めの 6120 の断層写真と、箱の胴の配線の手引き） */
+function burrow(poly, wall, rooms, gaps = []) {
+  const reach = gaps.map((ring) => { const v = ring.map(([, y]) => y); return [ring, Math.min(...v), Math.max(...v), Math.sign(ring.reduce((sum, [x]) => sum + x, 0))]; });
+  const exposed = (x, y) => Math.max(0, ...reach.map(([ring, low, high, side]) => {
+    const away = underLine(ring, x, y) ? 0 : toEdge(ring, x, y);
+    if (away < 26 * MM) return away < 14 * MM ? 40 : 8; // 斜めからのぞいても見えないように、できるだけ離す
+    return y > low && y < high && x * side > 0 && !ring.some(([rx, ry]) => Math.abs(ry - y) < 6 * MM && rx * side > x * side) ? 6 : 0; // 穴より外側
+  }));
   const CELL = 5 * MM, xs = poly.map(([x]) => x), ys = poly.map(([, y]) => y);
   const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
   const [w, h] = [Math.ceil((Math.max(...xs) - x0) / CELL) + 1, Math.ceil((Math.max(...ys) - y0) / CELL) + 1];
@@ -806,7 +817,7 @@ function burrow(poly, wall, rooms) {
   const cost = (i) => {
     if (costs[i]) return costs[i];
     const [x, y] = at(i), edge = underLine(poly, x, y) ? toEdge(poly, x, y) : 0;
-    return (costs[i] = edge < wall ? 60 : rooms.some((ring) => underLine(ring, x, y)) ? 1 : 3);
+    return (costs[i] = edge < wall ? 60 : exposed(x, y) || (rooms.some((ring) => underLine(ring, x, y)) ? 1 : 3));
   };
   const straight = (a, z) => { // まっすぐ引いたときの重さ
     const long = Math.hypot(z[0] - a[0], z[1] - a[1]), n = Math.max(1, Math.ceil(long / CELL));

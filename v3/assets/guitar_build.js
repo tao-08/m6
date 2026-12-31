@@ -1801,7 +1801,7 @@ function stringed(p, bass, detail = 1) {
     if (!socket.bolted && socket.foot > lip - 14 * MM && socket.foot - lip < 2 * MM) socket.foot = lip - 14 * MM;
     if (!socket.bolted && plug) tenon({ ...socket, end: Math.min(socket.end, ...[-1, 1].map((s) => brink(s * socket.half) ?? socket.end)) }, surf, lip); // 付け根が斜めの形で、角が胴の外へ出ないように
     return drawInside(b, {
-      bolts, flow: Boolean(p.flow),
+      bolts, flow: Boolean(p.flow), gaps: holes,
       pre, shape: p[`${pre}Shape`], poly, surf, back: -rim - (shaped ? BACK_LAYER : 0), bridge, detail, lids, jack: place,
       wood: p.bareWood || '#c99a62',
       pickups: [...listed, ...rest.map((v) => ({ ...v, r: 0.004 }))],
