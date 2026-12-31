@@ -190,6 +190,42 @@ export function buildBody(b) {
   };
 }
 
+/* ----- 裏のばねと釣り合って浮いている台 -----
+ * float = instrument_bend.js の floatOf が返す値
+ */
+/**
+ * 台の揺れやすさ（s/kg）のうち、弦の勢いを奪う分。弦が台を上下に押すと、支点を軸に、弦とばねに引き戻されながら傾く。
+ *  ばねは重さのある巻き線なので、中を波が往復する。引き戻す硬さは k の θ·cot(θ) 倍（θ = 波が端から端まで進む間の位相）で、共振の高さで大きく変わる
+ */
+function yieldOf({ back, strung, heavy, drag, springs }, f) {
+  const w = 2 * PI * f, t = w * Math.sqrt(springs.m / springs.k), u = t * springs.loss / 2; // 位相 = t − ju
+  // cot(t − ju) = (sin 2t + j·sinh 2u) / (cosh 2u − cos 2t)
+  const under = Math.cosh(2 * u) - Math.cos(2 * t), re = Math.sin(2 * t) / under, im = Math.sinh(2 * u) / under, k = springs.count * springs.k * springs.arm ** 2;
+  const hard = strung + k * (t * re + u * im) - heavy * w * w, lose = k * (t * im - u * re) + w * drag;
+  return w * back * back * lose / (hard * hard + lose * lose);
+}
+const KICK = { seconds: 1.2, rate: 400, fine: 8 };
+/**
+ * 弾いた反動での、台の傾き（rad、正 = 緩む向き）。1秒に KICK.rate 個の並び
+ *  弾くまでは、弦を押す力の駒の分が台の後ろを沈め、弦が伸びて増えた張りが前へ引く。外れた後は、平均すると押す力は消え、張りの増えは半分になって、揺れと一緒に減る
+ */
+function kickOf({ back, up, hz, heavy, drag, rests }, scale, string, { list, L, string: s, gone, push, spot, lean }, rate) {
+  const till = Math.max(1, gone) / rate, bent = push * Math.hypot(1, lean) * spot * (L - spot) / (L * s.tension); // bent = 外れるときの、弦のずれ
+  const more = 2e11 * PI * s.core ** 2 / 4 / (scale + rests[string]) * bent * bent / 2 * (1 / spot + 1 / (L - spot)); // 張りの増え（N）
+  const hard = heavy * (2 * PI * hz) ** 2, dt = 1 / (KICK.rate * KICK.fine), out = new Float32Array(KICK.seconds * KICK.rate + 1);
+  let angle = 0, speed = 0;
+  for (let i = 1; i < out.length; i++) {
+    for (let j = 0; j < KICK.fine; j++) {
+      const t = ((i - 1) * KICK.fine + j) * dt, part = t / till;
+      const turn = part < 1 ? more * part * part * up - push * part * (1 - spot / L) * back : more / 2 * Math.exp(-2 * list[0].decay * (t - till)) * up;
+      speed += (turn - hard * angle - drag * speed) / heavy * dt;
+      angle += speed * dt;
+    }
+    out[i] = angle * Math.min(1, 4 * (1 - i / (out.length - 1))); // 終わりは 0 へ寄せる
+  }
+  return { tilt: out, seconds: KICK.seconds };
+}
+
 /* ----- ピックアップ -----
  * h = コイルのインダクタンス（H）、r = 直流抵抗（kΩ）、c = 巻き線の容量（pF）、coils = 拾う列の位置（mm、ピックアップの中心から）、wide = 1列が拾う幅（mm）、gap = 弦から磁石（mm）、press = 最後のフレットを押さえたときの弦から磁石（mm、[低い弦, 高い弦]。開放弦や手前のフレットでは、その分だけ離れる）、level = 出力の強さ、wire = 巻き線の太さ（mm。無ければ 0.063）。
  * press はフェンダーのベースの説明書の調整値（プレベ・ジャズベの昔の型 8/64・6/64 インチ。ソープバーは現行の型の 7/64・5/64 を当てた推定）、open は開放弦のままの距離で、スティングレイの Music Man の工場の値（6/32 インチ）
@@ -300,7 +336,7 @@ export function fretsUnder(sound, string, fret) {
  * 倍音1つ1つがばねとおもりで、次の位置 = a × 今 − b × 1つ前 + 受けた力。力は、ピックが押す分と、フレットが押し返す分。
  *  ピック: 弦を押しながら進み、力が push を超えると先端を滑って外れる。外れる速さは、弦の重さと張りで決まる
  *  フレット: 弦がすき間より下がったら押し返す。強く弾くほど当たり、音がびびる
- * 返すもの: lean は swayOf のための値、line = 1コマごとの全倍音の位置、steps = コマの数、hits = フレットに当たったコマの数、a・b = 続きを解くための係数
+ * 返すもの: lean は swayOf のための値、push・spot = 外れるときの板の向きの力と弾いた所、line = 1コマごとの全倍音の位置、steps = コマの数、hits = フレットに当たったコマの数、a・b = 続きを解くための係数
  */
 export function swing(sound, { string, fret = 0, force = 1, at, tool }, rate = 44100) {
   const { list, L, string: s } = partialsOf(sound, string, fret, rate);
@@ -364,7 +400,7 @@ export function swing(sound, { string, fret = 0, force = 1, at, tool }, rate = 4
     [back, now, next] = [now, next, back];
     if (gone >= 0 && i - last > calm) { i++; break; }
   }
-  return { list, L, string: s, line, steps: i, hits, gone, a, b, lean: Math.sqrt(1 - hand.angle ** 2) / hand.angle };
+  return { list, L, string: s, line, steps: i, hits, gone, a, b, push: limit, spot, lean: Math.sqrt(1 - hand.angle ** 2) / hand.angle };
 }
 
 /** 弦の動きを、gains[列](倍音) の重みで列ごとに足す。当たらなくなった後は、力を受けずに減っていくだけなので、倍音ごとに続きを解く */
@@ -701,7 +737,7 @@ export function sing(sound, { string, fret = 0, force = 1, at, tool, picks, thin
   const gain = LEVELS[sound.acoustic ? 'ac' : sound.pre];
   const fade = Math.min(size, Math.floor(rate * fading)); // 終わりで切れる音を防ぐ
   for (let i = 0; i < size; i++) out[i] = wave[i] * gain * Math.min(1, (size - i) / fade);
-  return { wave: out, flow, sway: swayOf(move) };
+  return { wave: out, flow, sway: swayOf(move), kick: sound.float ? kickOf(sound.float, sound.scale, string, move, rate) : null };
 }
 /** 正面から見える、板と平行な揺れ。弦が外れたときの倍音ごとの [波の数, 振れ幅（m）, 1秒あたりの減り方]。list の幅は、ピックアップが拾う分まで小さくしてあるので戻す。lean = 弾く力の、板と平行な分と垂直な分の比 */
 function swayOf({ list, line, gone, L, lean }) {
@@ -710,14 +746,17 @@ function swayOf({ list, line, gone, L, lean }) {
 }
 
 /** spec（instrument_sound.js の soundOf）に、木の揺れを解いたものを足す */
-export const prepare = (spec) => ({ ...spec, wood: buildBody(spec.frame) });
+export const prepare = (spec) => {
+  const wood = buildBody(spec.frame);
+  return { ...spec, wood: spec.float ? { ...wood, bridge: (f) => wood.bridge(f) + yieldOf(spec.float, f) } : wood };
+};
 
-/* ----- Worker として動くとき。{ spec } で楽器を替え、{ id, note, rate } で1音を頼む。{ id, wave, flow, sway } を返す ----- */
+/* ----- Worker として動くとき。{ spec } で楽器を替え、{ id, note, rate } で1音を頼む。{ id, wave, flow, sway, kick } を返す ----- */
 if (typeof WorkerGlobalScope !== 'undefined') {
   let sound = null;
   self.onmessage = ({ data }) => {
     if (data.spec) { sound = prepare(data.spec); return; }
-    const { wave, flow, sway } = sing(sound, data.note, data.rate);
-    self.postMessage({ id: data.id, wave, flow, sway }, [wave.buffer, ...(flow ? [flow.buffer] : [])]);
+    const { wave, flow, sway, kick } = sing(sound, data.note, data.rate);
+    self.postMessage({ id: data.id, wave, flow, sway, kick }, [wave.buffer, ...(flow ? [flow.buffer] : [])]);
   };
 }

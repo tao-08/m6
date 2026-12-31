@@ -12,6 +12,7 @@ const SWELL = 0.005; // 差し替えが遅れたときに、音を戻す長さ�
 /** 弦ごとに音を1つ流す。rate = 音の標本の数（1秒あたり）、out = 出す側の数 */
 export function createReel(rate, out) {
   let notes = [];
+  let nudges = []; // 浮いた台の揺れ { list: 弦ごとの効き方, tilt: 傾きの並び, seconds, when }
   const speeds = []; // 弦 → { now, to, curve, from, seconds }
   const speedOf = (string) => (speeds[string] ??= { now: 1, to: 1, curve: null });
   return {
@@ -32,6 +33,8 @@ export function createReel(rate, out) {
         if (Number.isFinite(to)) Object.assign(s, curve ? { curve: v, from: time, seconds, to } : { to, curve: null });
       });
     },
+    /** 弾いた反動で台が揺れ、鳴っている弦すべての高さが動く。アームの動きに重ねる */
+    nudge(list, tilt, seconds, when = 0) { if (list.every(Number.isFinite) && tilt.every(Number.isFinite) && seconds > 0) nudges.push({ list, tilt, seconds, when }); },
     /** 鳴らし始める音は、アームの今の位置から */
     fill(into, time) {
       const n = into.length, tall = n / out;
@@ -41,11 +44,13 @@ export function createReel(rate, out) {
           if (i >= s.curve.length - 1) { s.now = s.to; s.curve = null; } else s.now = s.curve[i] + (s.curve[i + 1] - s.curve[i]) * (x - i);
         } else s.now = s.to + (s.now - s.to) * Math.exp(-tall / LEAN);
       });
+      nudges = nudges.filter((v) => time < v.when + v.seconds);
+      const tilts = nudges.map(({ tilt, seconds, when }) => { const x = Math.max(0, (time - when) / seconds * (tilt.length - 1)), i = Math.floor(x); return tilt[i] + ((tilt[i + 1] ?? 0) - tilt[i]) * (x - i); });
       notes = notes.filter((note) => {
         if (note.when >= time + tall) return note.end > note.when;
         let i = 0;
         if (!note.on) { note.on = true; i = Math.max(0, Math.ceil((note.when - time) * out)); }
-        const { wave } = note, step = speedOf(note.string).now * rate / out, last = wave.length - 1;
+        const { wave } = note, step = speedOf(note.string).now * nudges.reduce((all, { list }, j) => all + (list[note.string] ?? 0) * tilts[j], 1) * rate / out, last = wave.length - 1;
         for (; i < n; i++, note.at += step) {
           if (note.at >= last) continue; // 続きを待つ間も進める
           const k = Math.floor(note.at), part = note.at - k, late = time + i / out - note.end;
@@ -78,6 +83,6 @@ export async function createTape(ac, rate, into) {
     const node = new AudioWorkletNode(ac, 'isim-tape', { numberOfInputs: 0, outputChannelCount: [1], processorOptions: { rate } });
     node.connect(into);
     const send = (...message) => node.port.postMessage(message);
-    return { play: (...a) => send('play', ...a), more: (...a) => send('more', ...a), stop: (...a) => send('stop', ...a), bend: (...a) => send('bend', ...a) };
+    return { play: (...a) => send('play', ...a), more: (...a) => send('more', ...a), stop: (...a) => send('stop', ...a), bend: (...a) => send('bend', ...a), nudge: (...a) => send('nudge', ...a) };
   } catch { return null; }
 }
