@@ -272,17 +272,17 @@ export function createRoom({ root, viewer, voice, amps, pedals, photo, onClose }
   }
   const hooks = {
     pick: (tool, mm) => { pick.replaceChildren(pickArt(tool, mm)); pick.classList.toggle('is-finger', tool === 'finger'); },
-    pedal: showPedal, custom: () => (item.custom ??= {}), amp: showAmp, set: (values) => front?.set(values), photo, chosen: () => {}, neck: (board, count) => { board.style.gridTemplateRows = `repeat(${count}, auto)`; rows = count; board.style.gridTemplateColumns = fretShares().map((v) => `${(v * 100).toFixed(3)}fr`).join(' '); boarding = board; },
+    pedal: showPedal, custom: () => (item.custom ??= {}), amp: showAmp, set: (values) => front?.set(values), photo, chosen: () => {}, neck: (board, count, last) => { const shares = fretShares(last); board.style.gridTemplateRows = `repeat(${count}, auto)`; rows = count; frets = last; board.style.gridTemplateColumns = shares.map((v) => `${(v * 100).toFixed(3)}fr`).join(' '); board.style.setProperty('--long', shares.reduce((sum, v) => sum + v, 0).toFixed(4)); boarding = board; },
   };
 
   /* ----- 押す指板 ----- */
-  let boarding = null, necked = null, rows = 6; // 画像を敷く指板と、撮り終えた楽器
+  let boarding = null, necked = null, rows = 6, frets = 12; // 画像を敷く指板と、撮り終えた楽器
   /** 選んだ楽器の指板を撮って敷く。組み立て直すので、開いた直後ではなく、指板を見せるときに1度だけ */
   function layNeck() {
     if (!boarding?.offsetWidth || necked === item || !root.open) return; // ピックの欄などで隠れている間は撮らない
     necked = item;
     boarding.querySelector('canvas')?.remove();
-    const image = viewer.neck(item, boarding.firstElementChild.offsetHeight / boarding.offsetWidth);
+    const image = viewer.neck(item, boarding.firstElementChild.offsetHeight / boarding.offsetWidth, frets);
     paint(true);
     if (!image) return;
     image.className = 'isim-board__photo';

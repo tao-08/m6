@@ -132,14 +132,14 @@ function createViewer() {
       if (shown) shown.visible = true;
       return url;
     },
-    /** 操作の指板に使う、ナットから12フレットまでの画像（canvas）。shape = 画面での1段の高さ ÷ 指板の幅。呼んだ側で描き直す。弦の無い楽器は null */
-    neck(item, shape) {
+    /** 操作の指板に使う、ナットから frets フレットまでの画像（canvas）。shape = 画面での1段の高さ ÷ 指板の幅。呼んだ側で描き直す。弦の無い楽器は null */
+    neck(item, shape, frets) {
       if (shown) shown.visible = false;
       const obj = build(item, 3, false, { board: slimOf(item.kind, shape) });
       look.set(scene, { gloss: false, light: true }); // 照り返しで、フレットや弦が読みにくくならないように
       const seen = extra.filter((v) => v.visible);
       for (const v of seen) v.visible = false;
-      const image = shootNeck({ renderer, scene, mesh: obj.children[0], lefty: Boolean(item.parts.lefty) });
+      const image = shootNeck({ renderer, scene, mesh: obj.children[0], lefty: Boolean(item.parts.lefty), frets });
       for (const v of seen) v.visible = true;
       drop(obj);
       if (shown) shown.visible = true;
