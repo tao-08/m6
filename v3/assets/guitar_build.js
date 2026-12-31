@@ -1789,7 +1789,7 @@ function stringed(p, bass, detail = 1) {
   /** ジャックの場所と、抜く向き。無い形は null */
   function socketAt(surf) {
     return well ? { ring: well.seat, at: V(...centreOfRing(well.hole), surf(...centreOfRing(well.hole)) - 0.012), way: V(0, 0, 1) }
-    : side || plated ? { at: (side || plated).centre, way: (side || plated).out, bored: !body.curves?.jackLook } : jack ? { at: V(jack[0], jack[1], surf(jack[0], jack[1])), way: V(0, 0, 1) } : null;
+    : side || plated ? { at: (side || plated).centre, way: (side || plated).out, bored: true } : jack ? { at: V(jack[0], jack[1], surf(jack[0], jack[1])), way: V(0, 0, 1) } : null;
   }
   /** 組み立てモードで見せる、胴の中の穴と電装 */
   function makeInside() {
