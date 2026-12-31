@@ -59,7 +59,8 @@ for (const group of ['shell', 'hoop', 'batter', 'reso', 'wires']) {
 const base = strike(soundOf('carbonply'), hit);
 assert.ok(energy(strike(soundOf('carbonply'), { ...hit, force: 1 })) > energy(base) * 2);
 const quick = (wave) => wave.reduce((sum, v, i) => sum + (i ? (v - wave[i - 1]) ** 2 : 0), 0); // 高い音ほど重く数える
-assert.ok(quick(strike(soundOf('carbonply', { wires: 'off' }), hit)) < quick(base) * 0.7);
+const later = (wave) => quick(wave.slice(2205, 8820)); // 打った瞬間のスティックの音を除いた、0.05〜0.2秒
+assert.ok(later(base) > later(strike(soundOf('carbonply', { wires: 'off' }), hit)) * 4); // スナッピーのざわつきは、6dB 以上の差になる
 
 /* どの締め具合でも、鳴り続けて大きくならない */
 for (const [batter, reso] of [[0, 0], [0.3, 4], [4, 0.5], [4, 4]]) {
