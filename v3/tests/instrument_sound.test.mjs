@@ -161,6 +161,7 @@ for (const [volume, tone] of [[1, 1], [0.6, 0.3], [1, 0]]) for (const f of [200,
 /* つまみ: 全開（TRBX は真ん中）なら、つまみを渡さない計算と同じ大きさ。音量を絞れば小さくなり、トーンを絞れば高い音が減る。胴の絵のつまみと数が合う */
 {
   const { createGuitar, createBass } = await import('../assets/guitar_build.js');
+  const { GRETSCHES } = await import('../assets/guitar_rules.js');
   const sharp = (w) => { let sum = 0; for (let f = 3000; f < 5000; f += 20) sum += level(w, f, 2000, 12000) ** 2; return db(Math.sqrt(sum), 1); }; // 3〜5kHz
   let count = 0;
   for (const pre of ['gt', 'ba']) for (let i = 0; i <= FaceParts.FIELDS[`${pre}Shape`][1]; i++) {
@@ -179,6 +180,7 @@ for (const [volume, tone] of [[1, 1], [0.6, 0.3], [1, 0]]) for (const f of [200,
     const picks = levers.filter((v) => v.kind === 'blade' || v.kind === 'toggle');
     assert.ok(s.choices.length < 2 || picks.length || levers.filter((v) => v.kind === 'slide').length === 2, `${name}: ピックアップを選ぶ切り替えが胴に無い`);
     assert.ok(levers.every((v) => v.to > v.from && v.high - v.low > 0.004), `${name}: 切り替えの動く部分`);
+    if (pre === 'gt' && GRETSCHES.includes(i)) assert.ok(picks.every(({ axis }) => axis.x < -0.15 && Math.abs(axis.y) < 0.02), `${name}: 切り替えが弦と直角に動かない`);
     count++;
   }
   console.log(`  ok   音: ${count} の形で、楽器のつまみごとに音が変わり、弦と切り替えの位置がある`);
