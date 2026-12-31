@@ -29,10 +29,13 @@ const STEPS = { BRIGHT: 'ブライト', BRI: 'ブライト', VIB: 'ビブラー�
 const dialName = (kind, id) => AMPS[kind].labels?.[id] ?? KNOBS[id];
 // チャンネルごとに別のつまみがあるアンプ。[差し込み口の名前からチャンネルを読む形, 別になるつまみ（null はすべて）]
 const SIDES = { fender: [/^\D+/, null], jc: [/^ch\d/, null], svt: [/\d$/, null], vox: [/^\D+/, ['gain']], bassman: [/^\D+/, ['gain']] };
-const VOLTS = { gt: 0.75, ba: 1.8 }; // 鳴らしている音の大きさ → ピックアップの電圧。ギターは実測（sound-au.com の guitar-voltage.htm、2本・ピックアップ5つ・15通り）の平均に合わせた（1音で約0.2V、コードで約0.5V）。ベースは推定
+const VOLTS = { gt: 0.75, ba: 1.8 }; // 鳴らしている音の大きさ → ピックアップの電圧。ギターは実測（sound-au.com の guitar-voltage.htm、2本・ピックアップ5つ・15通り）の平均に合わせた（1本ずつ弾いた山で約0.3V。コードは SWEPT）。ベースは推定
 const PEDAL_LOAD = 1e6; // エフェクターの入力の抵抗（Ω）。オフでもバッファを通る（pedal_model.js の PEDAL_INPUT）
 const PEDALS = [['', 'なし'], ['od3', 'OD-3'], ['bd2', 'BD-2']];
 const STRUM = 0.028; // 隣の弦へ移る時間（秒）
+// 続けて弾く弦の、1本だけ弾くときに対する大きさ。実測では、コードは1音の約1.4倍（sound-au.com の guitar-voltage.htm、ピックアップ5つの平均の RMS）。
+// 同じ強さで6本を足すと 2.6倍になり、アンプが早く頭打ちになる。1本あたりに直すと 1.4 / 2.6
+const SWEPT = 0.54;
 const TOOLS = { finger: '指', nylon: 'ナイロン', celluloid: 'セルロイド', tortex: 'トーテックス', ultem: 'ウルテム' }; // ピックは柔らかい順
 const SLOTS = ['フロント', 'センター', 'リア'];
 const SPOTS = { gt: [0.03, 0.12, 0.25], ba: [0.04, 0.15, 0.3], ac: [0.04, 0.14, 0.26] }; // 弾く位置 [最小, 最初, 最大]。駒から m
@@ -73,7 +76,7 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
   const cache = new Map();   // 弦・フレット・設定 → { head, full, live }。head = 出だし、full = 全体の Promise（やめたら null）
   const ringing = new Map(); // 弦 → 鳴っている音
   let rates = []; // アームで変わった、弦ごとの高さの倍率
-  let strumTurn = 0;
+  let strumTurn = 0, struck = { string: -1, at: -1 }; // struck = 前に弾いた弦と時刻
   const inside = createAmpView(); // アンプの中の絵
   const pedal = { kind: '', on: true, knobs: { level: 0.5, tone: 0.5, drive: 0.5 } }; // ギターとアンプの間のエフェクター（演奏の画面）
   let stompbox = null, loading = null; // その音を作る AudioWorklet
@@ -241,24 +244,25 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
     ringing.delete(string);
   }
   /** 音の道具が無い端末で、全体を1つの音として鳴らす */
-  function spin(string, samples, when) {
+  function spin(string, samples, when, loud) {
     const buffer = ac.createBuffer(1, samples.length, RATE), source = ac.createBufferSource(), gain = ac.createGain();
     buffer.copyToChannel(samples, 0);
     source.buffer = buffer;
     source.playbackRate.value = rates[string] ?? 1;
+    gain.gain.value = loud;
     source.connect(gain).connect(input);
     source.start(when);
     return { source, stop: (at) => { gain.gain.setTargetAtTime(0, at, 0.012); source.stop(at + 0.1); } };
   }
   /** sung = 出だし（tape の無い端末では全体） */
-  function sing(string, fret, entry, { wave: samples, flow, sway, kick }, when) {
+  function sing(string, fret, entry, { wave: samples, flow, sway, kick }, when, loud = 1) {
     const now = () => ac.currentTime, id = ++last;
     hush(string, when); // 同じ弦の前の音は、弾いたときに止まる
     entry.live = true;
-    const note = { entry, ...(tape ? { stop: (at) => tape.stop(id, at) } : spin(string, samples, when)) };
+    const note = { entry, ...(tape ? { stop: (at) => tape.stop(id, at) } : spin(string, samples, when, loud)) };
     ringing.set(string, note);
-    tape?.play(id, string, samples, when);
-    if (kick) tape?.nudge(sound.float.slopes, kick.tilt, kick.seconds, when);
+    tape?.play(id, string, samples, when, loud);
+    if (kick) tape?.nudge(sound.float.slopes, kick.tilt.map((v) => v * loud), kick.seconds, when);
     onRing?.(string, fret, sway, when, now);
     if (flow) circuit.play(string, flow, when, now);
     if (tape) entry.full.then((sung) => {
@@ -276,8 +280,10 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
   async function play(string, fret) {
     if (!sound || !open()) return;
     wake();
+    const at = ac.currentTime, loud = string !== struck.string && at - struck.at < STRUM * 2 ? SWEPT : 1; // 弦をなでて弾いたときも、コードと同じ
+    struck = { string, at };
     const turn = strumTurn, { entry, sung } = await sungOf(string, fret);
-    if (sung && turn === strumTurn) sing(string, fret, entry, sung, ac.currentTime);
+    if (sung && turn === strumTurn) sing(string, fret, entry, sung, ac.currentTime, loud);
   }
   /** アームで音の高さを変える（instrument_arm.js）。list = 弦ごとの倍率。seconds を渡すと、弦ごとに倍率の並びを受け取り、その時間をかけて動かす */
   function bend(list, seconds = 0) {
@@ -299,7 +305,7 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
     if (turn !== strumTurn) return; // 計算の間に別の音を頼まれた
     const now = ac.currentTime + 0.01;
     let n = 0;
-    list.forEach((one, i) => { if (one?.sung) sing(i, frets[i], one.entry, one.sung, now + gap * n++); else hush(i, now); });
+    list.forEach((one, i) => { if (one?.sung) sing(i, frets[i], one.entry, one.sung, now + gap * n++, gap < STRUM * 2 ? SWEPT : 1); else hush(i, now); });
   }
   /** どのタブからでも鳴らせる、今の楽器の1音。ギターは E のコード、ベースは開放弦を順に */
   const demo = () => { if (sound) strum(sound.bass ? Array(sound.count).fill(0) : CHORDS.E, sound.bass ? 0.45 : STRUM); };
