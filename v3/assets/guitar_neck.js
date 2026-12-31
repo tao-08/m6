@@ -47,7 +47,7 @@ export function neckLines(b, { back, top, from, outline: head, at, finish }) { /
 }
 const [ROUND_X, ROUND_Z] = [0.8, 0.6]; // ネックの断面の丸み。横は cos、深さは sin のべき乗
 /** 断面を sides に割った i 番目の点の角度。面の向きが同じだけ変わる所で割って、映り込みを筋にしない */
-function roundAngle(i, sides) {
+export function roundAngle(i, sides) {
   const turn = Math.min(i, sides - i) / sides * PI;
   if (turn < 1e-6 || turn > PI / 2 - 1e-6) return turn;
   let [low, high] = [0, PI / 2];
