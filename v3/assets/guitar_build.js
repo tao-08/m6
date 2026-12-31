@@ -544,10 +544,10 @@ function stringed(p, bass, detail = 1) {
   const places = !bass && c ? pickupPlaces(p, pickupSlots(c.pickups, (r) => r[1]).map((r) => pickupSpot(r, u))) : null;
   // 選び直した位置は、形のままのものを外して、選んだ種類を置く
   let puList = pickups;
-  /** ベースの、高さ y での弦の横の位置。磁石を弦の下に並べる（弦は、下の弦の計算と同じ並び） */
+  /** 高さ y での弦の横の位置。ギターはリアルだけ。磁石を弦の下に並べる（弦は、下の弦の計算と同じ並び） */
   const stringsAt = (y) => {
-    if (!bass) return null;
-    const count = body.strings || 4;
+    if (!bass && !real) return undefined;
+    const count = bass ? body.strings || 4 : 6;
     const wide = real ? lerp(real.spread, real.neck[0] * 0.82, (y - body.bridge) / (real.string * unit)) * unit : 0.012 * (count - 1);
     return Array.from({ length: count }, (_, i) => (i / (count - 1) - 0.5) * wide);
   };
@@ -774,19 +774,19 @@ function stringed(p, bass, detail = 1) {
         directScrews(x, y);
       } else if (moats) openPlate(b, wide, tall, 0.0012, 0.008, x, y, front + 0.008, ringColor || '#1f1f24', opening(wide * 0.76 + 0.0026, tall * 0.86 + 0.0022, 0.004, true));
       else put(wide, tall, ringColor || '#1f1f24', 0.012);
-      openCoils(b, x, y, wide * 0.76, tall * 0.86, front + 0.016, c?.coils || ['#34343b', '#34343b'], side, detail, moats ? 0.0125 : 0);
+      openCoils(b, x, y, wide * 0.76, tall * 0.86, front + 0.016, c?.coils || ['#34343b', '#34343b'], side, detail, moats ? 0.0125 : 0, stringsAt(y));
     }
     if (kind === 'p90') drawPickup(b, { ...p, gtPuColor: puColorOf(p, side < 0 ? 2 : 0) || 2 }, { kind, x, y, turn: 0, side, size: [wide, tall] }, { front, metal, detail, overGuard, moats }); // もとから付く P90。標準は黒
     if (kind === 'slab') { // 板の穴から出る、枠なしの金属のカバー。土台を選んだら枠を付ける
       if (ringColor) pickupRing(b, x, y, wide + 0.02, tall + 0.007, front + 0.008, ringColor, p.screws && detail > 1, metal, opening(wide + 0.0018, tall + 0.0018, 0.0064));
       else dig(wide, tall, 0.0055, 0.0009);
-      coveredHum(b, x, y, wide, tall, front + (ringColor ? 0.014 : 0.01), metal, side, detail, false, moats && ringColor ? 0.0055 : 0);
+      coveredHum(b, x, y, wide, tall, front + (ringColor ? 0.014 : 0.01), metal, side, detail, moats && ringColor ? 0.0055 : 0, stringsAt(y));
     }
     if (kind === 'ring' || kind === 'ringd') { // クリーム色（ringd は黒）の枠に金属のカバー
       if (noRing) { directScrews(x, y); dig(wide * 0.78, tall * 0.84, 0.0055, 0.0009); }
       else pickupRing(b, x, y, wide, tall, front + 0.008, ringColor || (kind === 'ring' ? '#f3e9cc' : DARK), p.screws && detail > 1, metal, opening(wide * 0.78 + 0.0024, tall * 0.84 + 0.0018, 0.0066)); // 穴は、左右のほうがすき間が広い
       const low = p.real && p.gtShape === 7; // V は、カバーが枠から約2mm だけ出る（写真）
-      coveredHum(b, x, y, wide * 0.78, tall * 0.84, front + (noRing ? 0.01 : low ? 0.008 : 0.014), metal, side, detail, false, moats && !noRing ? 0.0055 : 0);
+      coveredHum(b, x, y, wide * 0.78, tall * 0.84, front + (noRing ? 0.01 : low ? 0.008 : 0.014), metal, side, detail, moats && !noRing ? 0.0055 : 0, stringsAt(y));
     }
     if (kind === 'twin') drawBassPickup(b, { ...p, baPuColor: 0 }, { kind: 'mm', x, y, w: wide, h: tall }, { front, metal, detail, xs: stringsAt(y), overGuard, moats }); // StingRay のハム
     if (kind === 'offset') { // ジャズマスター
@@ -817,7 +817,7 @@ function stringed(p, bass, detail = 1) {
     }
     if (kind === 'eared') { // 幅の広い1列のカバーと、上下に2つずつの、ネジで留める耳
       dig(wide, tall, 4 * MM, 0.0006);
-      if (p.real) { earedCover(b, x, y, wide, tall, front, front + (guard ? 0.0131 : 0.0044), detail); continue; }
+      if (p.real) { earedCover(b, x, y, wide, tall, front, front + (guard ? 0.0131 : 0.0044), detail, stringsAt(y)); continue; }
       put(wide, tall, '#ebe3c5', 0.012);
       for (let i = 0; i < 6; i++) b.add(circle(0.0028, x + (i - 2.5) * wide * 0.1125, y, front + 0.0165, 6), DARK);
       for (const [dx, dy] of detail > 1 ? [[-0.22, 0.5], [0.22, 0.5], [-0.22, -0.5], [0.22, -0.5]] : []) b.add(circle(7.5 * u, x + dx * wide, y + dy * (tall + 5 * u), front + (guard ? 0.0126 : 0.004), 12), '#e3dabb');
@@ -851,7 +851,7 @@ function stringed(p, bass, detail = 1) {
     if (kind === 'big') { put(0.13, 0.072, metal, 0.012); put(0.11, 0.05, DARK, 0.016); }
     if (kind === 'soap') put(0.11, 0.036, DARK, 0.015);
   }
-  for (const pu of puNew) drawPickup(b, { ...p, gtPuColor: pu.colour }, pu, { front, metal, detail, overGuard, moats });
+  for (const pu of puNew) drawPickup(b, { ...p, gtPuColor: pu.colour }, pu, { front, metal, detail, overGuard, moats, xs: stringsAt(pu.y) });
   for (const pu of bassNew) if (pu.kind) drawBassPickup(b, p, pu, { front, metal, detail, xs: stringsAt(pu.y), overGuard, moats });
   // 薄くしたピックガードに合わせて、ピックアップも下ろす（耳は胴の面に残す）
   if (p.real) b.shift(pickupFrom, (y, z) => (z - front > 0.006 ? GUARD_DROP : 0));
