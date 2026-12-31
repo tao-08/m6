@@ -1904,7 +1904,8 @@ function stringed(p, bass, detail = 1) {
     if (holed) inside.head = holed;
   }
   const scale = bass ? BASS_SCALE : 1;
-  const inlet = socketAt((x, y) => height(x, y) + raise(y));
+  const surfaceAt = (x, y) => height(x, y) + raise(y);
+  const inlet = well ? well.plug(surfaceAt) : socketAt(surfaceAt); // 舟形の差し込み口は、穴の真ん中でなく、壁の口に刺す
   m.userData.jack = inlet && { at: [inlet.at.x * scale, inlet.at.y * scale, inlet.at.z], way: inlet.way.toArray() }; // シールドを刺す所
   if (inside && bass) for (const set of Object.values(inside)) for (const g of Object.values(set)) g.scale(scale, scale, 1);
   if (bass) m.geometry.scale(scale, scale, 1);
