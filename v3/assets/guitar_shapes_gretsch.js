@@ -41,7 +41,7 @@ export const NASHVILLE = { curves: { // グレッチのナッシュビル（G612
   },
   thickness: 0.072, edge: [0.0005, 0.0006], arch: true, binding: ['#f1e3bd', 0.965], backBinding: true, innerLine: true,
   // 表のフチは外から白・黒・白・黒（実物の写真で測った比。白1.9・黒0.5・白1.4・黒0.5mm）。裏は写真が無く、前からの白と細い黒のまま
-  plies: { outer: 0.0023, front: [[0.00045, 1], [0.00125, 0], [0.00045, 1]], back: [[0.002, 0], [0.0014, 1]] },
+  plies: { outer: 0.0023, front: [[0.00045, 1], [0.00125, 0], [0.00045, 1]], back: [[0.002, 0], [0.0014, 1]], side: 0.11, end: 0.12 }, // side・end = 側面に見える幅と、付け根の端の帯の幅（胴の厚みに対する割合。斜めの写真3か所の平均）
   neck: 0.19, length: 0.32, trapeze: true };
 
 export const WHITE_FALCON = { curves: { // ホワイトファルコン（G6136T-59）。座標は 1 = 1mm。輪郭と部品の位置は正面写真から起こした

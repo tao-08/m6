@@ -297,7 +297,7 @@ function stringed(p, bass, detail = 1) {
     // ボルトオンはネックの差し込み口でフチを切る。続けると、ネックの横に白い端が突き出る
     const put = (geo, ...rest) => b.add(heel ? besideNeck(geo, points, heelHalf, heel.side) : geo, ...rest);
     const ring = points.map((v) => [v.x, v.y]);
-    const [lift, tall] = crisp ? [0.0014, 0.004] : [0.0025, 0.0015]; // 縁を丸めない形は、フチを面とほぼ同じ高さにして、側面にも見せる
+    const [lift, tall] = crisp ? [0.0014, body.plies && p.real ? rim * 2 * body.plies.side - thick - 0.0014 : 0.004] : [0.0025, 0.0015]; // 縁を丸めない形は、フチを面とほぼ同じ高さにして、側面にも見せる
     const trimSteps = body.innerLine && detail > 2 ? 2 : detail; // 点の多い輪郭なので、縁の丸みの段で面を減らす
     const [back, square] = body.innerLine && crisp ? [lift, lift] : [0.0009, 0.0008]; // 黒い線の入る形は、表裏とも角までまっすぐな、同じ形のフチにする
     /** 表か裏の面のフチ。広い帯から順に、少しずつ高く重ねる。角の先でも外側の帯が内側を覆うので、線がつぶれない */
@@ -319,7 +319,14 @@ function stringed(p, bass, detail = 1) {
     put(bevelTrim(points, flare, thick, trimSteps, rim, lift, tall, square), ...bindTone(0));
     if (body.plies && p.real) { // カッタウェイの付け根の端。側面を縦に横切って、表と裏のフチをつなぐ帯（写真は高い弦の側だけ）
       const [x, y] = points.reduce((far, v) => (v.y > far[1] - 1e-5 && v.x > 0 ? [v.x, v.y] : far), [0, -1]);
-      if (x) put(box(0.006, 0.0046, rim * 2, V(x + flare - 0.003 + 0.0012, y + flare - 0.0023 + 0.0012, 0)), ...bindTone(0));
+      if (x) {
+        // 表と裏のフチの断面をそのままつないで、角に段を出さない。前の面は外側の白い帯の分だけで、内側の黒い線は隠さない
+        const [out, wide, over] = [flare + 0.0008, rim * 2 * body.plies.end, 0.00005];
+        const half = [[-bindOuter * 0.9, rim + lift], [-0.0004, rim + lift + 0.0001], [flare * Math.SQRT1_2 + 0.0008, rim - thick + thick * Math.SQRT1_2 + square], [out, rim - thick + square]].map(([dx, z]) => [dx + (dx > 0 ? over : 0), z + over]);
+        const cut = new THREE.Shape([...half, ...half.map(([dx, z]) => [dx, -z]).reverse()].map(([dx, z]) => new THREE.Vector2(x + dx, -z)));
+        put(new THREE.ExtrudeGeometry(cut, { depth: wide, bevelEnabled: false }).rotateX(-PI / 2).rotateX(PI).translate(0, y + out + over, 0), ...bindTone(0));
+        put(box(0.007, 0.001, (rim + lift - 0.0001) * 2, V(x + out - 0.0036, y + out - 0.0004, 0)), ...bindTone(0)); // 上の端の面。ネックとの間に見える
+      }
     }
     if (body.innerLine && crisp && !bindLines) { // 表のフチの内側の細い黒い線。胴の丸みに沿わせる
       const line = band(ring, inner + 0.0014, rim);
@@ -1404,7 +1411,7 @@ function stringed(p, bass, detail = 1) {
         }
         // グレッチ: 胴の上のネックは後でドームの高さまで持ち上がり、縁の近くは下が空くので、胴の表まで木を足す
         if (arched && GRETSCHES.includes(p.gtShape)) taper(foot + BOARD_CORNER * mm, spans(poly, 0, 0).at(-1) - 0.001, width * 0.08, high - 0.004 - (rim - arched - 0.001), rim - arched - 0.001, neckWood, neckFinish);
-        if (body.curves.heelCap) cappedHeel(b, { wide, joint: spans(poly, 0, 0).at(-1), high, deep: shaft, rim, cap: body.curves.heelCap.map((v) => (v > 0 ? v * unit : v)), color: neckWood, finish: neckFinish, capColor: bind ? bindColor : neckWood, detail });
+        if (body.curves.heelCap) cappedHeel(b, { wide, joint: spans(poly, 0, 0).at(-1), high, deep: shaft, rim, cap: body.curves.heelCap.map((v) => (v > 0 ? v * unit : v)), color: neckWood, finish: neckFinish, capColor: bind ? bindColor : neckWood, line: bind && Boolean(body.plies), detail });
         const flat = (y) => 0.8 * smooth((y - top + 0.04) / 0.04); // ヘッドの平らな裏へ、先だけ角を立てる
         if (tilted) addWood(b, roundNeck(wide, join, top - HEAD_BLEND, high, shaft, round, 1, () => 0, true), [neckWood, neckFinish, neckDark], neckCuts); // この先は neckToTilted でヘッドまでつなぐ
         else addWood(b, roundNeck(wide, join, top, high, shaft, round, 6, flat, 'end'), [neckWood, neckFinish, neckDark], neckCuts);
