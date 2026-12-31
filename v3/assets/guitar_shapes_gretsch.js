@@ -126,4 +126,4 @@ export const TENNESSEE_ROSE = { curves: { // テネシーローズ（チバユ�
     marks: { shape: 'thumb', at: [1, 3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
     real: { string: 625, frets: 22, neck: [43, 56], spread: 53 },
   },
-  thickness: 0.0416, /* 公式の G6119T-62 の 1.85 インチ（47mm） */ edge: [0.0005, 0.0006], arch: true, binding: ['#efe3bf', 0.965], backBinding: true, innerLine: false, neck: 0.19, length: 0.32, trapeze: true };
+  thickness: 0.045, /* チバユウスケモデルの仕様表の 2 インチ（51mm） */ edge: [0.0005, 0.0006], arch: true, binding: ['#efe3bf', 0.965], backBinding: true, innerLine: false, neck: 0.19, length: 0.32, trapeze: true };
