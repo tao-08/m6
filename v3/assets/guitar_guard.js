@@ -41,11 +41,20 @@ export function guardBracket(b, { area, poly, wall, under, rim, metal, line }) {
   const inset = 0.012; // ピックガードの下へ入る長さ
   const out = edge.d + wall + thick / 2; // 側面の外側まで
   const top = under - thick / 2;
-  const end = line ? top - 0.0235 : rim - 0.022 - wide / 2; // 丸い先
+  const end = line ? rim - 0.02 : rim - 0.022 - wide / 2; // 丸い先
   // 1枚の帯を、縁の角で丸く曲げて側面へ下ろす。[線の上の距離, 高さ, 面の向き]
-  const bend = 0.0042;
-  const path = [[-inset, top, PI / 2], [out - bend, top, PI / 2]];
-  for (let i = 1; i <= 8; i++) { const a = PI / 2 * (1 - i / 8); path.push([out - bend + bend * Math.cos(a), top - bend + bend * Math.sin(a), a]); }
+  // 向きの決まった形（グレッチ）は、胴の縁のすぐ上の角から、ピックガードの下へ斜めに上がる（ユーザーの実物の写真）
+  const corner = line ? rim + 0.002 : top;
+  const lean = Math.atan2(top - corner, out); // 斜めの部分の傾き
+  const up = PI / 2 - lean;
+  const path = [[-inset, top, PI / 2]];
+  const turn = ([s, z], from, to, r, n) => { // 角 [s, z] を半径 r で丸める。from・to = 前後の面の向き
+    const reach = r * Math.tan((from - to) / 2);
+    const [cs, cz] = [s - Math.sin(from) * reach - Math.cos(from) * r, z + Math.cos(from) * reach - Math.sin(from) * r];
+    for (let i = 0; i <= n; i++) { const a = lerp(from, to, i / n); path.push([cs + r * Math.cos(a), cz + r * Math.sin(a), a]); }
+  };
+  if (lean > 0.01) for (const [s, a] of [[-0.0015, PI / 2], [0, PI / 2 - lean / 2], [0.0015, up]]) path.push([s, top - Math.max(0, s) * Math.tan(lean), a]); // ピックガードの縁で折れる
+  turn([out, corner], up, 0, 0.0042, 8);
   for (let i = 0; i <= 8; i++) path.push([out, end + wide / 2 * (1 - Math.sin(i / 8 * PI / 2)), 0]);
   const soft = 0.0004;
   const rings = path.map(([s, z, face]) => {
@@ -66,7 +75,7 @@ export function guardBracket(b, { area, poly, wall, under, rim, metal, line }) {
   b.add(smoothNormals(strip), FaceParts.mix(metal, '#ffffff', 0.2), { finish: 'metal' });
   // 側面のプラスネジ。グレッチは2本（実物の写真で測った位置）
   const side = { ...b, add: (g, ...rest) => b.add(g.rotateY(PI / 2).rotateZ(angle).translate(spot.x + dx * (out + thick / 2), spot.y + dy * (out + thick / 2), 0), ...rest) };
-  for (const down of line ? [0.0105, 0.0185] : [top - end - wide / 2]) domeScrew(side, down - top, 0, 0, 0.0025, darker(metal, 0.1), down * 90, 3, false);
+  for (const z of line ? [rim - 0.0088, rim - 0.0158] : [end + wide / 2]) domeScrew(side, -z, 0, 0, 0.0025, darker(metal, 0.1), z * 90, 3, false);
 }
 /**
  * ピックガードの絵。list = [{ line 線の点, w 太さ, color } か { fill 輪郭の点, color, pearl }]（絵の単位）。

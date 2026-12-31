@@ -67,8 +67,6 @@ export const BIGSBY_TILT = 7 * PI / 180;
 /** 弦を留める棒の半径。両端の弦の間隔の 0.18 倍ほどの太さ（写真を測った比） */
 export const BIGSBY_BAR = 0.0046;
 const HEAD_R = 0.0114; // アームの付け根の丸い頭
-/** アームを止める出っ張りを上から見た形（頭の半径を 1 として）。手前の辺の両端が、アームに当たる角 */
-const BIGSBY_STOP = [[0.44, 1.23], [0.08, 1.1], [-0.36, 0.98], [-0.72, 0.84], [-0.97, 1.02], [-0.96, 1.22], [-0.5, 1.5], [0.12, 1.75], [0.42, 1.72], [0.53, 1.48]];
 const BALLS = ['#d9b45a', '#b3262e', '#17171a', '#157a5c', '#5a35a8', '#d5d7dc']; // 弦の端の玉。6弦（太い弦）から順
 /** 2つの円 [x, y, 半径] を包む、丸みのある形 */
 function linkShape([x1, y1, r1], [x2, y2, r2]) {
@@ -176,9 +174,15 @@ export function bigsbyRocker(b, { left, right, y, z, wide, bar = BIGSBY_BAR, piv
   // 弦を留める棒と、弦の端の玉
   const outer = right + wide / 2 + 0.0012; // 腕の内側の面。軸受けとの間はわずかに空く
   const arm = 0.0124; // 腕の幅
-  // アームが回りすぎないように止める出っ張り。上から見ると斜めの棒で、右の端は角ばり、左の端は腕へ下りる。
-  // 左右の角がアームの根元の縁に当たる（写真で、前と後ろに止まった向きを確かめた）
-  const hook = softened(new THREE.Shape(BIGSBY_STOP.map(([x, y2]) => new THREE.Vector2(px + x * HEAD_R, py + y2 * HEAD_R))), 0.0016);
+  // アームが回りすぎないように止める出っ張り。上から見ると、頭に沿う内側の弧と、丸くとがった先。両端がアームの根元の縁に当たる
+  const [claw0, claw1] = [PI * 0.285, PI * 0.715]; // 写真で前と後ろに止まった向きに合わせた幅
+  const at = (r, a) => [Math.cos(a) * r, Math.sin(a) * r];
+  const curve = (p, c, q, n) => Array.from({ length: n + 1 }, (_, i) => i / n).map((t) => [0, 1].map((k) => (1 - t) ** 2 * p[k] + 2 * t * (1 - t) * c[k] + t * t * q[k]));
+  const [tip0, tip1] = [[-0.22, 1.645], [0.06, 1.66]]; // とがった先の丸みの始まりと終わり
+  const hook = softened(new THREE.Shape([
+    ...Array.from({ length: 9 }, (_, i) => at(1.05, lerp(claw0, claw1, i / 8))),
+    ...curve(at(1.26, claw1), [-0.62, 1.42], tip0, 10), ...curve(tip0, [-0.08, 1.76], tip1, 5), ...curve(tip1, [0.52, 1.5], at(1.26, claw0), 10),
+  ].map(([x, y2]) => new THREE.Vector2(px + x * HEAD_R, py + y2 * HEAD_R))), 0.0013);
   b.moving('rock', () => {
   add(rod(V(left, y, z), V(outer + 0.002, y, z), bar, fine ? 24 : 10), darker(metal, 0.06));
   if (detail > 1) strings.forEach((x, i) => {
@@ -191,7 +195,7 @@ export function bigsbyRocker(b, { left, right, y, z, wide, bar = BIGSBY_BAR, piv
   add(cast(side, 0, arm - 0.0016, 0.0022, fine ? 6 : 3).rotateX(PI / 2).rotateZ(PI / 2).translate(outer + 0.0008, 0, 0));
   add(lean(cast(link, seat + 0.0008, armZ - 0.0008, 0.0024, fine ? 12 : 5)));
   add(lean(turned(drum(HEAD_R + 0.0008, seat, armZ - 0.0003, 0.0018, true), px, py, round)));
-  add(lean(cast(hook, seat + 0.002, armZ + 0.0052, 0.0018, fine ? 4 : 1)));
+  add(lean(cast(hook, seat + 0.002, armZ + 0.0052, 0.0012, 1)));
   });
   // アーム: 頭の丸から滑らかに細くなり、先へ向かって少し反り上がる
   const line = new THREE.CatmullRomCurve3([V(0, 0, path[0][2]), ...path.map((q) => V(...q))]).getSpacedPoints(fine ? 40 : 14);
