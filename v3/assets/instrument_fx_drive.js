@@ -39,7 +39,7 @@ const EACH = 110; // 次のネジが落ち始めるまで
 const RAISE = 11; // 締める前に浮いている高さ（mm）
 
 /** 先が原点、軸が +z のプラスドライバー。寸法はよくある 2番（軸 6mm、全長 210mm）を短めにしたもの */
-function driver(parent) {
+export function driver(parent) {
   const g = group(parent);
   mesh(turned([[0, 0], [1.2, 1.4], [3, 6], [3, 70]]), steel('#b6bac2'), g);
   for (const turn of [0, Math.PI / 2]) mesh(new THREE.BoxGeometry(5 * MM, 1.1 * MM, 6 * MM).rotateZ(turn).translate(0, 0, 5 * MM), steel('#8f939b'), g);
