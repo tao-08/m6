@@ -10,7 +10,8 @@ globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext:
 const { createGuitar, createBass } = await import('../assets/face_items.js');
 const { slice } = await import('../assets/instrument_stage.js');
 const { boreOf, stringsOf, buttonsOf, spindlesOf } = await import('../assets/instrument_fx_tune.js');
-const { sounds } = await import('../assets/instrument_fx_bench.js');
+const { clusters, sounds } = await import('../assets/instrument_fx_bench.js');
+const { postsOf } = await import('../assets/instrument_fx_peg.js');
 
 for (const [pre, create, wanted] of [['gt', createGuitar, [6]], ['ba', createBass, [4, 5]]]) {
   for (let shape = 0; shape <= FaceParts.FIELDS[`${pre}Shape`][1]; shape++) {
@@ -24,6 +25,8 @@ for (const [pre, create, wanted] of [['gt', createGuitar, [6]], ['ba', createBas
     else assert.ok(bore && Math.abs(bore.way.length() - 1) < 1e-6 && bore.way.z > -0.5, `${pre}${shape}: 差し込み口が見つからない`);
     const pegs = slice(geometry, (name) => name === 'peg');
     if (!pegs.index.count) continue; // ヘッドの無い形
+    assert.equal(postsOf(clusters(pegs)).posts.length, strings.length, `${pre}${shape}: ペグの差し込みが弦の数と合わない`); // つまみだけが別に飛ばない
+    assert.ok(postsOf(clusters(pegs)).posts.every(({ back }) => back.every(({ center, size }) => Math.abs(center.x) > 1 / 920 || size.y < 20 / 920)), `${pre}${shape}: ロッドカバーがペグと一緒に動く`);
     const buttons = buttonsOf(pegs, strings.map(({ path }) => path.at(-1)));
     assert.equal(buttons && new Set(buttons.map(({ faces }) => faces[0])).size, strings.length, `${pre}${shape}: つまみが弦と1つずつ対にならない`);
     const spindles = spindlesOf(pegs, strings.map(({ path }) => path.at(-1)), 1 / 920);
