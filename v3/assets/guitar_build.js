@@ -900,7 +900,7 @@ function stringed(p, bass, detail = 1) {
     }
   }
   b.part('bridge');
-  if (c?.tailplate && !(!bass && [1, 11].includes(p.gtArm))) { // ビグスビーとバーブリッジBは、元の弦留めの板を外す
+  if (c?.tailplate && !(!bass && [1, 9, 11].includes(p.gtArm))) { // ビグスビーとバーブリッジは、元の弦留めの板を外す
     b.add(smoothExtrude(curveShape(c.tailplate, c.scale), { depth: 0.006 - tailDrop, bevelEnabled: false, curveSegments: detail > 1 ? 14 : 5 }).translate(0, 0, front), tailMetal);
     if (c.tailBar && detail > 1) flatBox(c.tailBar, front - tailDrop + 0.0066, darker(tailMetal, 0.18)); // 弦を掛ける棒
   }
