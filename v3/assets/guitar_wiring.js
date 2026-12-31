@@ -13,6 +13,7 @@
  *
  * pots = つまみの役目。guitar_shapes.js の並び順。V 音量・T トーン（数字が付くものは、その番号のピックアップだけに効く。0 がネック側）、F リッケンバッカーの5つめ、
  *   B・M 電池で動く形の低音・中音。V0 と V1 だけの形は、それぞれの音量を通った後に合わさる
+ * two = つまみが2つのモデル（角付きヘッドのエクスプローラー）の役目
  * type = gretsch（ピックアップを音量の真ん中の端子へつなぎ、切り替えの後に全体の音量）、mustang（ピックアップごとのスイッチを順につなぐ）、trbx（バランサーと音量も基板へつなぐ）、earth = ジャックのアースの行き先
  * plate = 金属の板に付く形（つまみどうしのアースは板がつなぐ）、mix = ピックアップを音量の真ん中の端子へつなぐ、blend = トーンが切り替えの端子ごとに付く（ストラト）、through = 切り替えからトーンのつまみを通って音量へ（レブスター）
  * bundled = 切り替えからの3本が、並んで1本の道で電装の穴まで来る（StewMac の Les Paul 用の配線済みキットの説明書）
@@ -21,7 +22,7 @@ const EACH = 'T0 V0 T1 V1', RICK = 'V0 T0 V1 T1 F';
 const WIRING = {
   gt: {
     0: { pots: 'V T0 T1', blend: true }, 1: { pots: 'V T', plate: true }, 2: { pots: EACH, bundled: true }, 3: { pots: 'V T' }, 5: { pots: EACH }, 6: { pots: 'V0 T0 V1 T1' },
-    7: { pots: 'V0 V1 T' }, 8: { pots: 'V0 V1 T' }, 9: { pots: 'V T' }, 11: { pots: 'V T', earth: 'V', through: true }, 12: { pots: 'V V0 V1 T', type: 'gretsch' },
+    7: { pots: 'V0 V1 T' }, 8: { pots: 'V0 V1 T', two: 'V T' }, 9: { pots: 'V T' }, 11: { pots: 'V T', earth: 'V', through: true }, 12: { pots: 'V V0 V1 T', type: 'gretsch' },
     13: { pots: 'V T', earth: 'V' }, 14: { pots: 'V T', type: 'mustang', plate: true }, 15: { pots: 'V T' }, 16: { pots: RICK }, 17: { pots: RICK }, 18: { pots: RICK }, 19: { pots: RICK },
     20: { pots: 'V T', guess: true }, 21: { pots: EACH, bundled: true }, 22: { pots: EACH, bundled: true }, 23: { pots: 'V V0 V1', type: 'gretsch' }, 24: { pots: 'V V0 V1', type: 'gretsch' },
   },
@@ -32,7 +33,7 @@ const WIRING = {
 };
 export const wiringOf = (pre, shape) => WIRING[pre][shape];
 /** 形のつまみの役目。count = 絵のつまみの数 */
-export const potsOf = (spec, count) => spec.pots.split(' ').filter((name) => !(count === 3 && name === 'M')); // 5弦のスティングレイは中音のつまみが無い
+export const potsOf = (spec, count) => (count === 2 && spec.two || spec.pots).split(' ').filter((name) => !(count === 3 && name === 'M')); // 5弦のスティングレイは中音のつまみが無い
 /** つまみの役目の名前。roles = その楽器の役目の並び、eq = TRBX の電池で動く回路、on = そのアクティブ側 */
 export function knobName(roles, name, { eq = false, on = true } = {}) {
   if (eq) return { V: 'マスターボリューム', B: 'ベース', F: 'バランス', M: 'ミドル', T: on ? 'トレブル' : 'マスタートーン' }[name];
@@ -54,8 +55,7 @@ export const halfway = (pre, shape, n, count) => { const spec = WIRING[pre][shap
 export function wiresOf(pre, shape, controls, count, jack) {
   const spec = WIRING[pre][shape];
   if (!spec || !controls.length) return [];
-  const list = [], count3 = controls.filter((v) => v.kind === 'pot').length === 3;
-  const roles = potsOf(spec, count3 ? 3 : 0);
+  const list = [], roles = potsOf(spec, controls.filter((v) => v.kind === 'pot').length);
   const pots = Object.fromEntries(controls.flatMap((v, i) => (v.kind === 'pot' ? [i] : [])).map((at, n) => [roles[n], at]));
   const of = (...kinds) => controls.flatMap((v, i) => (kinds.includes(v.kind) ? [i] : []));
   const [selector, ...others] = of('blade', 'toggle'), minis = of('mini'), slides = of('slide');

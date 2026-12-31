@@ -10,6 +10,7 @@ globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext:
 const { createGuitar, createBass } = await import('../assets/face_items.js');
 const meta = await import('../assets/face_instrument_meta.js');
 const { headShapesFor, headStandard, pegsFor, FITS, fitOf, withFit } = await import('../assets/guitar_choice.js');
+const { soundOf } = await import('../assets/instrument_sound.js');
 const { bodyOf } = await import('../assets/guitar_shapes.js');
 
 const { KNOB_SPOTS, knobAt, withKnobAt } = await import('../assets/guitar_choice.js');
@@ -141,6 +142,7 @@ for (const pre of ['gt', 'ba'].filter((_, i) => !step || i === step - 1)) {
     for (const [key, value] of Object.entries(model)) assert.equal(kept[key], value, `${key}: 標準の値が残らない`);
     assert.deepEqual(headStandard('gt', 0), {});
     assert.ok(bodyOf({ ...kept, real: true }).backBinding && !bodyOf(kept).backBinding);
+    assert.deepEqual([kept, FaceParts.normalize({ gtShape: EX })].map((p) => soundOf(p, 'gt').knobs), [['V', 'T'], ['V0', 'V1', 'T']], 'つまみの役目');
     assert.notEqual(hash(make('gt', EX, model)), hash(make('gt', EX, { ...model, gtFit: 0 })));
     assert.deepEqual([make('gt', 0).userData.choices.plates, make('gt', 2).userData.choices.plates], [[0, 2, 3, 4, 5], []], 'ネジ止めの形だけに板が付く');
   }

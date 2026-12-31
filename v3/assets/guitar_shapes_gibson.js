@@ -228,8 +228,9 @@ export const EXPLORER = { curves: {
  */
 export const EXPLORER_HORN = { edge: [0.0015, 0.002], binding: ['#ffffff', 0.97], backBinding: true, curves: {
   body: 'M -30.6 -210.3 C -51.5 -197.8 -79.5 -194.6 -86.7 -175.6 C -97.4 -156.1 -97.5 -146.7 -94.2 -129.5 L -82.7 -58.6 C -81.5 -47.8 -81.7 -33.4 -88.5 -19.5 L -232.7 254.1 C -240.6 276.2 -237.1 290.4 -204.8 290.4 C -185 290.4 -102.8 277.2 -61.2 261.7 L 140.9 181.1 C 188.6 160.7 198.6 137.8 192.1 117.4 L 134.9 -31.2 C 130.8 -43.2 131.6 -54.1 134.4 -65.4 L 205.3 -273.9 C 217 -307.4 211.5 -321.7 190.8 -321.7 C 172.6 -321.7 155.3 -301 143 -288 L 60.7 -208.5 C 49.4 -198.2 39.8 -199.6 31.8 -209.2 Z',
-  toggle: { ...EXPLORER.curves.toggle, at: [128, 65] }, // ノブの1つ目と2つ目の右（ユーザーが画像で指した所）
-  knobLid: [21, 4],
+  toggle: { ...EXPLORER.curves.toggle, at: [128, 65] }, // ノブの右上（ユーザーが画像で指した所）
+  knobs: EXPLORER.curves.knobs.slice(1), // 一番上は無し。音量とトーン
+  knobLid: { half: 21, aside: 4, from: EXPLORER.curves.knobs[0] }, // 切り替えの裏まで届くふた
 } };
 
 export const DREADNOUGHT = { curves: {

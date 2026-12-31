@@ -1779,7 +1779,7 @@ function stringed(p, bass, detail = 1) {
   }
   b.part('lid');
   b.sticky(true);
-  if (p.real && !bass && p.gtShape === 8) lids.push(...explorerBack(b, { knobs, rim, metal, lid: body.curves.knobLid }));
+  if (p.real && !bass && p.gtShape === 8) lids.push(...explorerBack(b, { knobs, rim, metal, lid: body.curves.knobLid, u: body.curves.scale / 1000 }));
   b.sticky(false);
   // アーチトップと浮かせたピックガード。胴の上の部品を、盛り上がりの分だけ持ち上げる（側面と裏は動かさない）
   let guardRise = () => 0; // 板をさらに持ち上げる高さ

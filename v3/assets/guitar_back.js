@@ -246,8 +246,8 @@ export function revstarBack(b, { body, rim, metal, detail, pin }) {
   return [ringOf(outline(lid, true), 60)];
 }
 /** エクスプローラーの裏: つまみの並びに沿った、両端の丸い細長いふた */
-export function explorerBack(b, { knobs, rim, metal, lid: [half, aside] = [17, 0] }) { // lid = ふたの半分の幅と、つまみの列から外側へずらす幅（mm）
-  const [first, last] = [knobs[0], knobs.at(-1)], long = Math.hypot(last[0] - first[0], last[1] - first[1]);
+export function explorerBack(b, { knobs, rim, metal, lid: { half = 17, aside = 0, from: start } = {}, u }) { // half = ふたの半分の幅、aside = つまみの列から外側へずらす幅（mm）、start = ふたの始まりにする所（絵の座標。無ければ1つ目のつまみ）
+  const [first, last] = [start ? [start[0] * u, -start[1] * u] : knobs[0], knobs.at(-1)], long = Math.hypot(last[0] - first[0], last[1] - first[1]);
   const [[ax, ay], [bx, by]] = [first, last].map(([x, y]) => [x - (last[1] - first[1]) / long * aside * MM, y + (last[0] - first[0]) / long * aside * MM]);
   const past = 9 * MM / Math.hypot(bx - ax, by - ay); // 端のつまみから、丸い端の中心まで
   const [from, to, r] = [[ax + (ax - bx) * past, ay + (ay - by) * past], [bx + (bx - ax) * past, by + (by - ay) * past], half * MM];
