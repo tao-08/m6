@@ -695,6 +695,10 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       } else if (flying.length === 1 && flying[0] === 'bind') {
         sound.wake();
         mover.play([{ effect: binding }], { change, sim, painted: Boolean(own.painted[pre()]), from: { ...sim.parts() }, home: keep || viewOf(current().id) });
+      } else if (current().id === 'inlay' && names.some((name) => name === 'Inlay' || name === 'InlayColor')) { // 選んだ貝を埋め直して見せる
+        change();
+        sound.wake();
+        mover.play(effectsOn.enter('inlay').map((effect) => ({ effect })), { sim, painted: Boolean(own.painted[pre()]), from: { ...sim.parts() }, home: keep || viewOf('inlay') });
       } else if (flying.length) {
         change();
         // 替えた部品のある側へ回る
