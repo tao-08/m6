@@ -318,6 +318,54 @@ function fiberBridge(b, t, xs, c, { y, f, metal, top, screws }) {
   });
 }
 /**
+ * チューン・O・マチック。角の丸い台の6つの窓に山形の駒が入り、テール側の面に前後を合わせるネジの頭が並ぶ。台の下の面は中ほどが弓なりに下がり、
+ * 両端の刻みのある丸いダイヤルに載る。幅 11.4mm と厚み 8.6mm は図面（TonePros AVR2、10.4 × 8.9mm）に近い値、丸みと駒の形は Gibson とオールパーツの写真からの目測
+ */
+function tuneOMatic(b, t, xs, c, { y, f, step, strings, metal, width, turn, wide, top }) {
+  const w = width || (c?.bridgeLip ? step * (strings - 1) + 0.017 : step * (strings - 1) + 0.028); // テレキャスターは板の幅に収める
+  const [half, round, bevel] = [w / 2, 0.0057, 0.0008];
+  const [low, high] = [0.0122, 0.0208]; // 台の下の面と上の面
+  const [open, deep] = [step * 0.74, 0.0037]; // 窓の幅と、前後の半分
+  const put = (geo, hex) => t.add(geo.rotateZ(turn).translate(0, y, 0), hex); // 台の中心を原点にして作り、傾けて置く
+  const flat = (geo, hex) => b.add(geo.rotateZ(turn).translate(0, y, 0), hex);
+  if (c?.bridgeLip) b.add(roundPlate(w + 0.0115, 0.0155, 0.0075, 0.0004, 0, y, f + 0.009), t.dim(0.32)); // テレキャスターの板の上では、同じ色の台の縁が見えるように影を敷く
+  const deck = new THREE.Shape().absarc(half, 0, round, -PI / 2, PI / 2).absarc(-half, 0, round, PI / 2, PI * 1.5);
+  for (const x of xs) deck.holes.push(new THREE.Path().moveTo(x - open / 2, -deep).lineTo(x - open / 2, deep).lineTo(x + open / 2, deep).lineTo(x + open / 2, -deep).closePath());
+  put(smoothExtrude(deck, { depth: high - low - bevel * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 3, curveSegments: 12 }).translate(0, 0, f + low + bevel));
+  // 下の面の、弓なりの張り出し
+  const reach = half - 0.0085;
+  const arch = new THREE.Shape().moveTo(-reach, low + bevel).lineTo(-reach, low - 0.0015).quadraticCurveTo(0, low + 0.0009, reach, low - 0.0015).lineTo(reach, low + bevel).closePath();
+  put(smoothExtrude(arch, { depth: round * 2 - 0.0024, bevelEnabled: true, bevelSize: 0.0004, bevelThickness: 0.0004, bevelOffset: -0.0004, bevelSegments: 1, curveSegments: 10 }).rotateX(PI / 2).translate(0, round - 0.0012, f));
+  for (const side of [-1, 1]) {
+    const x = side * half;
+    // ダイヤル。縁に刻み
+    const teeth = new THREE.Shape(Array.from({ length: 80 }, (_, k) => { const [a, r] = [k * PI / 40, k % 2 ? 0.0069 : 0.0073]; return new THREE.Vector2(r * Math.cos(a), r * Math.sin(a)); }));
+    put(new THREE.ExtrudeGeometry(teeth, { depth: 0.0018, bevelEnabled: true, bevelSize: 0.0003, bevelThickness: 0.0003, bevelOffset: -0.0003, bevelSegments: 1 }).translate(x, 0, f + low - 0.0022), t.dim(0.12));
+    put(cylinder(0.0019, 0.0019, low - 0.0015, V(), 12).rotateX(PI / 2).translate(x, 0, f + (low - 0.0035) / 2), t.dim(0.25)); // 胴に立つねじの柱
+    for (let n = 0; n < 4; n++) put(cylinder(0.0022, 0.0022, 0.0006, V(), 12).rotateX(PI / 2).translate(x, 0, f + 0.0022 + n * 0.0019), t.dim(0.1));
+    flat(circle(0.0022, x, 0, f + high + 0.00005, 20), DARK); // 柱が通る穴と、のぞく柱の頭
+    put(cylinder(0.0015, 0.0015, 0.0003, V(), 16).rotateX(PI / 2).translate(x, 0, f + high), t.dim(0.2));
+  }
+  const axis = 0.0182; // 前後を合わせるネジの高さ
+  return xs.map((x, i) => {
+    const crest = STAGGER[i] * 0.8 + 0.0016; // 駒は窓の中で前後する
+    const at = Math.max(-deep + 0.0023, Math.min(deep - 0.0023, crest));
+    flat(box(open, deep * 2, 0.0022, V(x, 0, f + low + 0.0011)), t.dim(0.55)); // 窓の底
+    put(cylinder(0.0009, 0.0009, deep * 2 + 0.001, V(x, 0, f + axis), 8), t.dim(0.25));
+    for (let q = -deep + 0.0005; q < deep; q += 0.0009) if (Math.abs(q - at) > 0.0025) put(cylinder(0.00125, 0.00125, 0.00045, V(x, q, f + axis), 8), t.dim(0.1)); // ねじ山
+    // 山形の駒。角をわずかに丸め、山に弦の溝
+    const saddle = outline([[at - 0.0022, 0], [at + 0.0022, 0], [at + 0.0022, 0.0038], [crest + 0.00045, 0.0054], [crest - 0.00045, 0.0054], [at - 0.0022, 0.0038]], false);
+    const [across, soft] = [step * 0.66, 0.0003];
+    put(new THREE.ExtrudeGeometry(saddle, { depth: across - soft * 2, bevelEnabled: true, bevelSize: soft, bevelThickness: soft, bevelOffset: -soft, bevelSegments: 2 }).rotateX(PI / 2).rotateZ(PI / 2).translate(x - across / 2 + soft, 0, f + 0.018));
+    flat(box(Math.max(wide, 0.0007), 0.0009, 0.0001, V(x, crest, f + 0.02342)), t.dim(0.55));
+    // テール側の面に出る、丸い頭のマイナスねじ
+    const head = new THREE.LatheGeometry([[0.0021, 0], [0.0021, 0.001], [0.0019, 0.0014], [0.0017, 0.0015], [0, 0.0015]].map(([r, h]) => new THREE.Vector2(r, h)), 18);
+    put(smoothNormals(head).rotateZ(PI).translate(x, -round + 0.0001, f + axis));
+    flat(box(0.0034, 0.0002, 0.0006).rotateY(Math.sin(i * 2.7) * 1.2).translate(x, -round - 0.0014, f + axis), t.dim(0.7));
+    return [[y + x * Math.sin(turn) + crest, top]];
+  });
+}
+/**
  * ブリッジを描く。at = { bridge: 弦を支える y, size: 台の大きさと位置, width: 駒の台の柱の間, step: 弦の間, strings, front, metal, screws, wide: 弦の幅 }
  * 弦ごとに、駒の頂点から弦を留める所までの道 [[y, z], …] を返す（z は胴の面から）
  */
@@ -635,26 +683,5 @@ export function detailedBridge(b, kind, c, p, at) {
     return xs.map((_, i) => [[y + STAGGER[i], TOP], [y + STAGGER[i] - 0.003, 0.0232]]);
   }
   if (kind === 'wrap') return wrapBar(t, xs, { y, f, step, brass, top: TOP, plain: c?.wrapPlain });
-  // tom: 両端のダイヤルで高さを合わせる駒の台
-  const w = at.width || (c?.bridgeLip ? span + 0.017 : span + 0.028); // テレキャスターは板の幅に収める
-  const turn = -(s?.turn || 0) * PI / 180;
-  const tilt = (x) => y + Math.tan(turn) * x;
-  for (const side of [-1, 1]) {
-    const x = side * w / 2;
-    t.stud(0.0068, x, tilt(x), f + 0.002, f + 0.0065, t.dim(0.2), 20); // ダイヤル
-    for (let k = 0; k < 10; k++) t.dot(0.0007, x + Math.cos(k * PI / 5) * 0.0058, tilt(x) + Math.sin(k * PI / 5) * 0.0058, f + 0.0067, t.dim(0.45));
-  }
-  if (c?.bridgeLip) b.add(roundPlate(w + 0.0115, 0.0155, 0.0075, 0.0004, 0, y, f + 0.009), t.dim(0.32)); // テレキャスターの板の上では、同じ色の台の縁が見えるように影を敷く
-  b.add(roundPlate(w + 0.008, 0.012, 0.0058, 0.0085, 0, 0, f + 0.0075).rotateZ(turn).translate(0, y, 0), metal, { finish: 'metal' });
-  for (const side of [-1, 1]) slotScrew(b, side * w / 2, tilt(side * w / 2), f + 0.0163, 0.0028, t.dim(0.12), 0.3 * side);
-  return xs.map((x, i) => {
-    const yi = tilt(x);
-    const crest = STAGGER[i] * 0.8 + 0.0016; // 駒は台の窓の中で前後する
-    t.block(step * 0.8, 0.0115, x, yi, f + 0.016, f + 0.0166, t.dim(0.5)); // 駒の入る窓
-    // 山形の駒と、前後を合わせる細いネジ
-    t.barY(0.0008, 0.011, x, yi, f + 0.0178, t.dim(0.1), 6);
-    b.add(new THREE.ExtrudeGeometry(outline([[-0.0034, 0], [0.0034, 0], [0.0007, 0.0063], [-0.0007, 0.0063]], false), { depth: step * 0.68, bevelEnabled: false }).rotateX(PI / 2).rotateZ(PI / 2).translate(x - step * 0.34, yi + crest, f + 0.0166), metal, { finish: 'metal' });
-    t.barY(0.0021, 0.003, x, yi - 0.0068, f + 0.0145, t.dim(0.08), 10); // ネジの頭
-    return [[yi + crest, TOP]];
-  });
+  return tuneOMatic(b, t, xs, c, { y, f, step, strings, metal, width: at.width, turn: -(s?.turn || 0) * PI / 180, wide: at.wide, top: TOP });
 }
