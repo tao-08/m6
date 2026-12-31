@@ -11,7 +11,7 @@ enum { DIODES, JFET, TRANSISTOR };
 /* M = 行（部品の電圧, コンデンサの電圧, 出口）× 列（部品の電流, コンデンサにたまった分）。live・base = 入力と電源から来る分 */
 double M[LOOKS * WIDE], live[LOOKS], base[LOOKS], g[CAPS], j[CAPS], v[PORTS], p[PORTS], i[FLOWS], is[PORTS], vt[PORTS], knee[PORTS], fet[3], pnp[2];
 int m, f, k, devices, type[PORTS], look[PORTS], flow[PORTS], turns, stuck;
-static double d0[FLOWS], d1[FLOWS], r[PORTS], s[FLOWS];
+static double d0[FLOWS], d1[FLOWS], r[PORTS], s[FLOWS], before[PORTS]; /* before = 前のコマの p */
 
 static inline double lesser(double a, double b) { return a < b ? a : b; }
 static inline double greater(double a, double b) { return a > b ? a : b; }
@@ -83,26 +83,26 @@ static inline double step(int a) { double to = r[a]; for (int q = 0; q < f; q++)
 static inline void finish(void) { for (int q = 0; q < f; q++) i[q] += s[q]; } /* 最後の動きは小さいので、傾きの分を足せば足りる */
 
 /* 行ったり来たりして合わないとき。ずれが必ず減る幅まで、動きを縮めながら進む */
-static __attribute__((noinline)) void careful(int most, double near) {
+static __attribute__((noinline)) int careful(int most, double near) {
   double all = apart();
   for (int turn = 0; turn < most; turn++) {
     double was[PORTS], by[PORTS], moved = 0, part = 1;
     aim(); turns++;
     for (int a = 0; a < m; a++) { was[a] = v[a]; by[a] = step(a); moved = greater(moved, by[a] < 0 ? -by[a] : by[a]); }
-    if (moved < near) { for (int a = 0; a < m; a++) v[a] += by[a]; finish(); return; }
-    for (int half = 0; half < 40; half++, part *= 0.5) {
+    if (moved < near) { for (int a = 0; a < m; a++) v[a] += by[a]; finish(); return 1; }
+    int half = 0;
+    for (; half < 40; half++, part *= 0.5) {
       for (int a = 0; a < m; a++) v[a] = was[a] + part * by[a];
       double now = apart();
       if (now < all * (1 - 1e-4 * part)) { all = now; break; }
     }
+    if (half == 40) return 0;
   }
-  stuck++;
+  return 0;
 }
 
-/* 部品の電圧を解く: v = p + M × i(v)。near = 合ったとみなす動き（V） */
-EXPORT(solve) void solve(int most, double near) {
-  double from[PORTS];
-  for (int a = 0; a < m; a++) from[a] = v[a];
+/* ふつうの解き方。ほとんどのコマは2〜4回で合う */
+static inline int quick(double near) {
   for (int turn = 0; turn < 8; turn++) {
     double moved = 0;
     apart(); aim(); turns++;
@@ -114,10 +114,33 @@ EXPORT(solve) void solve(int most, double near) {
         moved = greater(moved, to > was ? to - was : was - to); v[a] = to;
       }
     }
-    if (moved < near) { finish(); return; }
+    if (moved < near) { finish(); return 1; }
   }
-  for (int a = 0; a < m; a++) v[a] = from[a];
-  careful(most, near);
+  return 0;
+}
+/* それでも合わないとき。前のコマの答えから今のコマまでを、合う幅に刻んで少しずつ進む */
+static __attribute__((noinline)) int walk(const double *from, double near) {
+  double goal[PORTS], good[PORTS], at = 0, by = 0.5;
+  for (int a = 0; a < m; a++) { goal[a] = p[a]; v[a] = good[a] = from[a]; }
+  while (at < 1 && by > 1e-5) {
+    double to = lesser(1, at + by);
+    for (int a = 0; a < m; a++) p[a] = before[a] + (goal[a] - before[a]) * to;
+    if (quick(near)) { at = to; by *= 2; for (int a = 0; a < m; a++) good[a] = v[a]; }
+    else { by *= 0.5; for (int a = 0; a < m; a++) v[a] = good[a]; }
+  }
+  for (int a = 0; a < m; a++) p[a] = goal[a];
+  return at >= 1;
+}
+
+/* 部品の電圧を解く: v = p + M × i(v)。near = 合ったとみなす動き（V） */
+EXPORT(solve) void solve(int most, double near) {
+  double from[PORTS];
+  for (int a = 0; a < m; a++) from[a] = v[a];
+  if (!quick(near)) {
+    for (int a = 0; a < m; a++) v[a] = from[a];
+    if (!careful(most, near) && !walk(from, near)) stuck++;
+  }
+  for (int a = 0; a < m; a++) before[a] = p[a];
 }
 
 /* 入力の電圧 → 出口の電圧 */

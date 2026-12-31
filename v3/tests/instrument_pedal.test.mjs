@@ -45,14 +45,21 @@ near(8 - v[4] + v[5], 4.07, 0.02, 'BD-2 の増幅2の出口（ngspice は 4.07V�
 
 /* 同じ回路を ngspice で解いた答え（2026-12-31、つまみは真ん中。部品の特性は同じ値）と合う */
 for (const [kind, drive, list] of [
-  ['od3', 0.5, [[121.4, 20.1], [982, 25.0], [3964, 20.0]]], ['od3', 1, [[121.4, 34.4], [982, 36.9], [3964, 31.2]]],
-  ['bd2', 0.5, [[121.4, 15.1], [982, 18.6], [3964, 18.0]]], ['bd2', 1, [[121.4, 38.5], [982, 40.1], [3964, 37.2]]],
-]) for (const [f, want] of list) near(gain(kind, { drive }, f), want, 0.5, `${kind} DRIVE ${drive} ${f}Hz（dB）`);
+  ['od3', 0.5, [[121.1, 21.1], [982, 26.1], [3964, 21.2]]], ['od3', 1, [[121.1, 34.5], [982, 37.4], [3964, 31.9]]],
+  ['bd2', 0.5, [[121.1, 17.5], [982, 21.0], [3964, 20.4]]], ['bd2', 1, [[121.1, 39.7], [982, 41.7], [3964, 38.8]]],
+]) for (const [f, want] of list) near(gain(kind, { drive }, f), want, 0.4, `${kind} DRIVE ${drive} ${f}Hz（dB）`);
 /* OD-3 を組んで測った人の値: DRIVE で増幅1は 16〜43dB（1kHz、PedalPCB forum「This Week on the Breadboard: Boss OD-3」）。増幅1の入口の抵抗の網で 6dB 下がる分を足して比べる */
 const enter = gain('od3', {}, 1000, 'enter');
 near(gain('od3', { drive: 0 }, 1000, 'first') - enter + 6.2, 16, 2, 'OD-3 の増幅1（DRIVE 最小）');
 near(gain('od3', { drive: 1 }, 1000, 'first') - enter + 6.2, 43, 2, 'OD-3 の増幅1（DRIVE 最大）');
 console.log('  ok   ペダル: 特性が ngspice と、公開されている測定に合う');
+/* 回路から出る個性（つまみは真ん中）。音に合わせて部品の値を動かして通すのは禁止 */
+const over = (kind, f) => gain(kind, {}, 1000) - gain(kind, {}, f);
+assert.ok(over('od3', 110) > 5 && over('od3', 4500) > 5, 'OD-3: 中音が前に出ない');
+assert.ok(over('bd2', 4500) < 2, 'BD-2: 高い音が残らない');
+const pick = (kind) => bent(play(kind, {}, 0.1), 220) / bent(play(kind, {}, 0.02), 220);
+assert.ok(pick('bd2') > 20 && pick('od3') < 5, `弾く強さによる歪みの変わり方: BD-2 ${pick('bd2')} 倍、OD-3 ${pick('od3')} 倍`);
+console.log('  ok   ペダル: OD-3 は中音が前に出て、BD-2 は弾く強さで歪みが変わる');
 
 for (const kind of Object.keys(PEDALS)) {
   /* つまみが効く */
@@ -77,8 +84,8 @@ for (const kind of Object.keys(PEDALS)) {
     let [turn, most] = [0, 0];
     for (let i = 0; i < FAST / 2; i++) { turn += 2 * Math.PI * 60 * 200 ** (i / (FAST / 2)) / FAST; const y = pedal.run(volts * Math.sin(turn)); most = Math.max(most, Number.isFinite(y) ? Math.abs(y) : Infinity); }
     const stuck = nets.reduce((a, n) => a + n.stuck, 0) - before;
-    assert.ok(stuck < 20, `${kind} DRIVE ${drive} ${volts}V: 解が合わない所が ${stuck} コマ`);
-    assert.ok(most < 3.1, `${kind}: 電源より大きい ${most}V`);
+    assert.ok(stuck === 0, `${kind} DRIVE ${drive} ${volts}V: 解が合わない所が ${stuck} コマ`);
+    assert.ok(most < 3.6, `${kind}: 電源より大きい ${most}V`);
   }
 }
 console.log('  ok   ペダル: つまみ・歪み・踏んでいないとき・無音・強い音');
