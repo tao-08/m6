@@ -13,7 +13,7 @@ const vec4 = (r) => `vec4(${r.map((v) => v.toFixed(5)).join(', ')})`;
 
 /*
  * 木目。頂点を増やさず、材質が楽器の中の位置から描く。質感の名前の「:種類-濃さ-加工」は gtGrain・gtGrainDepth・gtAge の番号
- * 1 虎杢, 2 柾目, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢, 10 白縞虎杢, 11 大虎杢, 12 布袋柄, 13 淡虎杢。s = 木の幅の向き（側面は厚みで続ける）、y = ネックの向き。単位は m
+ * 1 虎杢, 2 柾目, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢, 10 白縞虎杢, 11 大虎杢, 12 布袋柄, 13 淡虎杢, 14 柾目（アルダー）, 15 淡板目（アルダー）, 16 粗板目（アッシュ）, 17 粗柾目（アッシュ）, 18 細柾目（メイプル）, 19 大板目（メイプル）。s = 木の幅の向き（側面は厚みで続ける）、y = ネックの向き。単位は m
  */
 const WOOD_DEPTHS = [0.45, 1, 1.7]; // ネックと指板の木目の濃さ。元が淡いので、段階の差を広く取る
 
@@ -84,24 +84,52 @@ float walnutGrain(vec3 p) {
   float band = smoothstep(0.1, 0.8, t) * (1.0 - smoothstep(0.85, 1.0, t));
   return 1.1 - 0.26 * band - 0.24 * (gCloud(q * vec2(40.0, 14.0)) - 0.5) - 0.16 * (woodFine(q, vec2(900.0, 70.0)) - 0.5) - 0.28 * gPores(q, vec2(0.0007, 0.007), 0.35);
 }
+// 胴の樹種。年輪は、中央のずれた山形が木の向きに重なる。steep = 山形の間隔（1m あたり）。0 なら柾目
+float bodyRings(vec2 q, float many, float steep) {
+  float mid = q.x - 0.03 + 0.05 * (gCloud(vec2(q.y * 3.2, q.x * 2.0)) - 0.5);
+  float bend = 2.2 * (gCloud(vec2(q.x * 9.0, q.y * 4.0)) - 0.5) + 0.3 * gNoise(vec2(q.x * 70.0, q.y * 24.0));
+  return many * (steep > 0.0 ? sqrt(mid * mid + 0.0009) + 0.006 * bend : q.x * (0.75 + 0.5 * gNoise(vec2(q.x * 7.0, 2.0))) + 0.05 * mid + 0.004 * bend) + steep * q.y;
+}
+// アルダー: 短い繊維と、にじんだ幅の広い帯。導管は細く、所々に短い茶色の筋
+float alderGrain(vec2 q, float many, float steep, float strong) {
+  float ring = bodyRings(q, many, steep), t = fract(ring), power = gHash(vec2(floor(ring), 4.0));
+  float band = smoothstep(0.2, 0.92, t) * (1.0 - smoothstep(0.93, 1.0, t)) * (0.25 + 0.75 * power) * smoothstep(0.1, 0.55, gNoise(q * vec2(14.0, 6.0) + 3.0));
+  float fibre = 0.6 * woodFine(q, vec2(1100.0, 130.0)) + 0.4 * woodFine(q + 0.4, vec2(480.0, 60.0)) - 0.5;
+  return 1.04 - strong * band - 0.17 * fibre - 0.13 * (gCloud(q * vec2(20.0, 7.0)) - 0.5) - 0.3 * gPores(q, vec2(0.0016, 0.022), 0.05) - 0.1 * gPores(q + 0.2, vec2(0.0006, 0.006), 0.4);
+}
+// アッシュ: 年輪ごとに太い導管が集まって、途切れ途切れの濃い線になる。その片側に薄くにじむ
+float ashGrain(vec2 q, float many, float steep) {
+  float ring = bodyRings(q, many, steep), t = fract(ring), power = 0.45 + 0.55 * gHash(vec2(floor(ring), 6.0));
+  float far = smoothstep(0.35, 1.0, fwidth(ring));
+  float line = mix(smoothstep(0.62, 0.86, t) * (1.0 - smoothstep(0.93, 1.0, t)), 0.2, far), haze = mix(smoothstep(0.1, 0.8, t) * (1.0 - smoothstep(0.93, 1.0, t)), 0.4, far);
+  float pores = gPores(q, vec2(0.0007, 0.0075), 0.3 + 0.6 * line);
+  return 1.05 - 0.13 * haze * power - line * power * (0.13 + 0.42 * pores) - 0.12 * pores * (1.0 - line) - 0.12 * (woodFine(q, vec2(900.0, 40.0)) - 0.5) - 0.12 * (gCloud(q * vec2(16.0, 5.0)) - 0.5);
+}
+// メイプル: 明るくなめらかな地に、細い茶色の年輪
+float mapleBody(vec2 q, float many, float steep) {
+  float ring = bodyRings(q, many, steep), t = fract(ring), power = gHash(vec2(floor(ring), 8.0));
+  float line = mix(smoothstep(0.72, 0.95, t) * (1.0 - smoothstep(0.95, 1.0, t)), 0.12, smoothstep(0.35, 1.0, fwidth(ring)));
+  float speck = 0.6 * woodFine(q, vec2(1300.0, 520.0)) + 0.4 * woodFine(q + 0.3, vec2(560.0, 260.0)) - 0.5;
+  return 1.02 - 0.27 * line * (0.25 + 0.75 * power) - 0.05 * smoothstep(0.0, 0.9, t) * power - 0.12 * speck - 0.14 * (gCloud(q * vec2(22.0, 13.0)) - 0.5) - 0.2 * gPores(q, vec2(0.0011, 0.009), 0.03);
+}
 // 1枚の板を抜いた胴。表・裏・掘った底は同じ木目（裏は左右反転で見える）にし、厚みで木目がずれるのは側面と壁だけ
 vec3 plank(vec3 p, vec3 n) { return vec3(p.xy, p.z * (1.0 - smoothstep(0.3, 0.9, abs(n.z)))); }
 float grain(vec3 p) {
   float s = p.x + p.z * 0.6 + 0.004 * gNoise(vec2(p.y * 7.0, 1.0)), y = p.y;
   float pores = 0.22 * gFine(vec2(s * 1100.0, y * 45.0)) + 0.14 * gFine(vec2(s * 420.0, y * 9.0));
-#if GRAIN_KIND == 14
+#if GRAIN_KIND == 24
   return mapleGrain(p, 1.0, 0.29);
-#elif GRAIN_KIND == 15
+#elif GRAIN_KIND == 25
   return roseGrain(p, 34.0, 0.66);
-#elif GRAIN_KIND == 16
+#elif GRAIN_KIND == 26
   return roseGrain(p + 0.21, 20.0, 0.62); // パーフェローは筋がやや長く、濃淡がはっきり
-#elif GRAIN_KIND == 17
+#elif GRAIN_KIND == 27
   return ebonyGrain(p);
-#elif GRAIN_KIND == 18
+#elif GRAIN_KIND == 28
   return mapleGrain(p, 1.0, 0.42) - 0.12 * (gNoise(vec2(p.y * 210.0 + 5.0 * gNoise(p.xy * 60.0), p.x * 40.0)) - 0.5); // 焼いたメイプルは年輪が濃く、横の杢も浮く
-#elif GRAIN_KIND == 19
+#elif GRAIN_KIND == 29
   return walnutGrain(p);
-#elif GRAIN_KIND == 2 || GRAIN_KIND == 20 // マホガニーのような、短い導管と淡い帯
+#elif GRAIN_KIND == 2 || GRAIN_KIND == 30 // マホガニーのような、短い導管と淡い帯
   float w = s + 0.014 * gCloud(vec2(s * 6.0, y * 3.5)) + 0.05 * y;
   float cloud = gCloud(vec2(w * 26.0, y * 2.6));
   float many = 0.25 + 0.5 * cloud;
@@ -115,6 +143,18 @@ float grain(vec3 p) {
   float band = smoothstep(0.15, 0.8, t) * (1.0 - smoothstep(0.86, 1.0, t)) * power;
   float dark = gPores(vec2(s, y), vec2(0.0009, 0.010), 0.25 + 0.7 * band);
   return 1.04 - 0.3 * band - 0.1 * gCloud(vec2(s * 150.0, y * 12.0)) - dark * (0.14 + 0.55 * band);
+#elif GRAIN_KIND == 14
+  return alderGrain(vec2(s, y), 70.0, 0.0, 0.13);
+#elif GRAIN_KIND == 15
+  return alderGrain(vec2(s, y), 85.0, 9.0, 0.27);
+#elif GRAIN_KIND == 16
+  return ashGrain(vec2(s, y), 130.0, 13.0);
+#elif GRAIN_KIND == 17
+  return ashGrain(vec2(s, y), 190.0, 0.0);
+#elif GRAIN_KIND == 18
+  return mapleBody(vec2(s, y), 210.0, 0.0);
+#elif GRAIN_KIND == 19
+  return mapleBody(vec2(s, y), 95.0, 15.0);
 #elif GRAIN_KIND == 1
   float wave = 0.5 + 0.5 * sin(6.2832 * (y * 105.0 + sqrt(p.x * p.x + 0.0004) * 18.0 + 1.6 * gNoise(vec2(s * 32.0, y * 22.0))));
   return 1.06 - pores * 0.6 - 0.45 * wave * wave * (0.35 + 0.65 * gNoise(vec2(s * 40.0 + 7.0, y * 60.0)));
@@ -477,9 +517,9 @@ diffuseColor.rgb *= pow(vec3(1.0 - (1.0 - mapleGrain(vWood + woodShift, 1.0, 0.2
 #if POROUS == 1
   worn = clamp((1.0 - shade) * 1.2, 0.0, 0.8);
 #endif
-#if GRAIN_KIND >= 15 && GRAIN_KIND <= 17
+#if GRAIN_KIND >= 25 && GRAIN_KIND <= 27
   diffuseColor.rgb *= shade > 1.0 ? pow(vec3(shade), vec3(1.5, 0.9, 0.6)) : vec3(shade); // 明るい所は赤茶、暗い所は黒
-#elif GRAIN_KIND == 14 || GRAIN_KIND == 18
+#elif GRAIN_KIND == 24 || GRAIN_KIND == 28 || GRAIN_KIND == 18 || GRAIN_KIND == 19
   diffuseColor.rgb *= pow(vec3(shade), vec3(0.75, 1.25, 1.8)); // 年輪は黒でなく茶色
 #else
   diffuseColor.rgb *= pow(vec3(shade), vec3(1.0, 1.25, 1.5));

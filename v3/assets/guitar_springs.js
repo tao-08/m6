@@ -102,7 +102,7 @@ export function drawSprings(b, bay, { height, paint, skin, detail, lid, metal, f
   };
   const shade = (color, k) => color.clone().multiplyScalar(k);
 
-  const inside = /^body:[23]-/.test(skin) ? `inner:${skin[5]}` : 'matte'; // 木目の見える胴は、穴の中まで同じ木目（WOOD_GRAINS）
+  const inside = window.FaceParts.WOOD_GRAINS.includes(parseInt(skin.slice(5), 10)) ? `inner:${parseInt(skin.slice(5), 10)}` : 'matte'; // 木目の見える胴は、穴の中まで同じ木目（WOOD_GRAINS）
   // 穴の壁。縁を丸め、奥ほど暗くする（部品の影は落ちないので、色で深さを出す）
   const wall = ([grow, deep, tilt, dim]) => bay.ring.map(([x, y], i) => {
     const [nx, ny] = bay.out[i];

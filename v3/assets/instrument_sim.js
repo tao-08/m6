@@ -1770,12 +1770,12 @@ const stepGroups = {
   },
   models: () => modelGroups(instrument),
   /** 胴の木材。list = [{ name, color, grain }] */
-  woods(title, list, current, pick) {
+  woods(title, list, order, current, pick) {
     const key = `${instrument}Grain`;
     const group = thumbGroup(title, key, list.map((w) => w.name), (i) => {
       const color = new THREE.Color(FaceParts.INSTRUMENT_COLORS[list[i].color]);
       return thumbImg(`grain:${list[i].grain}:1:${color.getHexString()}`, () => drawGrain(list[i].grain, 1, color));
-    }, list.map((_, i) => i), current, pick, null);
+    }, order, current, pick, null);
     group.classList.add('isim-grains');
     return group;
   },

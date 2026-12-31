@@ -27,7 +27,11 @@ const { FaceParts } = window;
 const WOODS = [
   { name: 'アルダー', color: 19, grain: 2 }, { name: 'アッシュ', color: 25, grain: 3 }, { name: 'メイプル', color: 18, grain: 2 },
   { name: 'マホガニー', color: 26, grain: 2 }, { name: 'ウォルナット', color: 27, grain: 2 }, { name: 'ローズウッド', color: 28, grain: 2 },
+  { name: 'アルダー・淡色', color: 47, grain: 14 }, { name: 'アルダー・板目', color: 19, grain: 15 }, { name: 'アルダー・濃色', color: 49, grain: 15 },
+  { name: 'アッシュ・淡色', color: 46, grain: 16 }, { name: 'アッシュ・柾目', color: 25, grain: 17 }, { name: 'アッシュ・飴色', color: 48, grain: 16 },
+  { name: 'メイプル・淡色', color: 46, grain: 18 }, { name: 'メイプル・板目', color: 18, grain: 19 }, { name: 'メイプル・飴色', color: 48, grain: 18 },
 ];
+const WOOD_ORDER = [0, 6, 7, 8, 1, 9, 10, 11, 2, 12, 13, 14, 3, 4, 5]; // 見せる順。途中の楽器には番号で残るので、WOODS は末尾へ足す
 /** 選び直すと、工程に入ったときの取り付けの動きをもう一度見せる欄 */
 const REPLAYS = { inlay: ['Inlay', 'InlayColor'], fret: ['Fret'], join: ['Plate'] };
 const NECK_PAINTS = [6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 19]; // gtWood・baWood の塗装。残りは木
@@ -75,7 +79,7 @@ const STEPS = [
 const NECK_WORK = ['neck', 'board', 'inlay', 'fret'];
 const PAINTING = ['grain', 'paint', 'figure', 'age'];
 /** 木そのものの木目（なし・ナチュラル・板目）。塗る前に選ぶ。ほかの柄は塗った後に入れる */
-const NATURAL = [0, 2, 3];
+const NATURAL = [0, ...FaceParts.WOOD_GRAINS];
 /** 選ぶ物がこの数までの欄は、楽器を大きく映す */
 const FEW = 10;
 const HARDWARE = ['wiring', 'cover', 'bridge', 'knob'];
@@ -425,7 +429,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     switch (id) {
       case 'body': return [
         g.shape(), ...g.models(),
-        g.woods('ボディの木材', WOODS, own.painted[p] ? null : woodAt(), pickWood),
+        g.woods('ボディの木材', WOODS, WOOD_ORDER, own.painted[p] ? null : woodAt(), pickWood),
         ...g.toggles(['FHole']),
       ];
       case 'bind': return g.bind();
