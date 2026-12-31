@@ -218,9 +218,9 @@ export function trbxBack(b, { body, rim, metal }) {
   const u = body.curves.scale / 1000;
   const lid = (d, deep) => b.add(new THREE.ExtrudeGeometry(curveShape(d, body.curves.scale), { depth: deep, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -rim - deep), '#1c1b1e', { finish: 'plastic' });
   const screw = (x, y, r, deep) => heldScrew(b, () => b.add(new THREE.CylinderGeometry(r, r, 0.0012, 12).rotateX(PI / 2).translate(x * u, -y * u, -rim - deep), fastener(b, metal)));
-  const main = 'M 150 90 L 82 90 C 76 90 73 93 73 99 L 73 280 C 73 287 77 290 84 290 L 100 290 C 126 284 146 268 160 248 C 178 224 188 194 186 164 C 184 134 178 116 167 98 C 163 92 158 90 150 90 Z';
+  const main = 'M 150 80 L 82 80 C 76 80 73 83 73 89 L 73 280 C 73 287 77 290 84 290 L 100 290 C 131 287 155 276 171 255 C 190 228 200 195 198 162 C 196 129 187 106 175 88 C 170 82 160 80 150 80 Z';
   lid(main, 0.0014);
-  for (const [x, y] of [[81, 98], [152, 98], [178, 160], [150, 250], [84, 281], [80, 190]]) screw(x, y, 0.0026, 0.0018);
+  for (const [x, y] of [[81, 88], [157, 88], [189, 160], [157, 258], [84, 281], [80, 190]]) screw(x, y, 0.0026, 0.0018);
   lid('M 86 -19 L 129 -19 C 132 -19 133 -18 133 -15 L 133 73 C 133 76 132 78 129 78 L 86 78 C 83 78 82 76 82 73 L 82 -15 C 82 -18 83 -19 86 -19 Z', 0.0014);
   b.add(box(18 * u, 5 * u, 0.0012, V(107.5 * u, 10 * u, -rim - 0.0018)), '#3a3a3f', { finish: 'plastic' }); // 電池のふたのつめ
   b.part('bolt');
