@@ -101,6 +101,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
 
   const fresh = () => ({ step: { gt: 'body', ba: 'body' }, card: { gt: 0, ba: 0 }, wood: {}, neck: {}, painted: {}, board: {}, figure: {}, varnished: {}, seated: {} });
   const pre = () => sim.kind();
+  let seat = 0; // ノブを付ける所
   const value = (name) => sim.parts()[pre() + name];
   const headless = () => pre() === 'gt' && FaceParts.HEADLESS_GT.includes(value('Shape'));
   const acoustic = () => pre() === 'gt' && value('Shape') === FaceParts.ACOUSTIC;
@@ -413,11 +414,44 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       case 'cover': return [...g.guards(), ...(boarded() ? [] : closing())];
       case 'mount': return [...(boarded() === 'pots' ? pickups() : []), ...closing()];
       case 'bridge': return [...g.bridge(), ...metal('bridge'), ...g.screws('bridge')];
-      case 'knob': return [...Array.from({ length: knobCount() }, (_, n) => g.knobAt(n, knobCount(), own.seated[p]?.[n], (kind) => pickKnob(n, kind))), ...g.knobs().slice(1), ...metal('knob')];
+      case 'knob': return [...knobCard(), ...g.knobs().slice(1), ...metal('knob')];
       case 'pin': return [...g.pins(), ...g.screws('pin')];
       case 'finish': return [...g.stickers(), ...(has('Wrap') ? g.toggles(['Wrap']) : []), ...g.strings()];
       default: return [g.done(restart)];
     }
+  }
+  /** ノブは1枚のカードで、付ける所を選んでから種類を選ぶ。付けた所には印を付ける */
+  function knobCard() {
+    const count = knobCount();
+    if (!count) return [];
+    seat = Math.min(seat, count - 1);
+    const n = seat;
+    const group = sim.groups.knobAt(n, own.seated[pre()]?.[n], (kind) => pickKnob(n, kind));
+    if (count > 1) {
+      group.querySelector('.isim-thumbs').before(el('div', { class: 'tabs isim-tabs isim-knob-seats' }, ...Array.from({ length: count }, (_, i) => el('button', {
+        type: 'button', class: i === n ? 'tab is-active' : 'tab', 'aria-pressed': String(i === n), 'aria-label': `ノブ ${i + 1}`, on: { click: () => pickSeat(i) },
+      }, String(i + 1), own.seated[pre()]?.[i] && el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: 'check' })))));
+    }
+    return [group];
+  }
+  function pickSeat(i) {
+    if (seat === i) return;
+    seat = i;
+    sim.redraw();
+  }
+  /** 3D の上で押した所が、ノブの付く所なら選ぶ。(x, y) = 画面の中の位置（-1〜1）、size = 画面の大きさ(px) */
+  function tap({ x, y }, size) {
+    const mesh = sim.object()?.children[0];
+    if (!on || current().id !== 'knob' || !mesh?.userData.knobs) return;
+    mesh.updateWorldMatrix(true, false);
+    let best = null;
+    for (let i = 0; i < knobCount(); i++) {
+      const at = mesh.userData.knobs[i];
+      const point = sim.project(mesh.localToWorld(new mesh.position.constructor(at.x, at.y, at.z)));
+      const far = Math.hypot((point.x - x) * size.w / 2, (point.y - y) * size.h / 2);
+      if (far < 32 && (!best || far < best.far)) best = { i, far };
+    }
+    if (best) pickSeat(best.i);
   }
   /** パーツの色は全部の部品で同じなので、初めに付ける工程でだけ選ぶ */
   function metal(id) {
@@ -592,7 +626,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     get on() { return on; },
     get last() { return on && current().id === 'done'; },
     get stickable() { return on && ['finish', 'done'].includes(current().id); },
-    card, start, renderNav, toggle, enter,
+    card, start, renderNav, toggle, enter, tap,
     skip: () => mover.skip(),
     shapeParts,
     /** 3D を作り直した直後に、今の工程の姿にする */

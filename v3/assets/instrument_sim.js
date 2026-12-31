@@ -1694,9 +1694,9 @@ const stepGroups = {
   bridge: () => offGroups(['Bridge'], [...bassBridgeGroups(instrument), ...(instrument === 'gt' && parts.gtShape !== FaceParts.ACOUSTIC ? tailGroups((build) => build()).reverse() : [])]),
   knobs: () => [...knobGroups(instrument), ...tipGroups(instrument)],
   /** n か所目のノブ。placed = もう付けた、pick(番号) = 付ける */
-  knobAt(n, count, placed, pick) {
+  knobAt(n, placed, pick) {
     const key = `${instrument}Knob`;
-    const group = thumbGroup(count > 1 ? `ノブ ${n + 1} / ${count}` : 'ノブ', key, KNOB_NAMES, (i) => optionThumb(key, i, ['knob', 0.05, 0, 0.7]), KNOB_ORDER, placed ? knobAt(parts, instrument, n) : null, pick);
+    const group = thumbGroup('ノブ', key, KNOB_NAMES, (i) => optionThumb(key, i, ['knob', 0.05, 0, 0.7]), KNOB_ORDER, placed ? knobAt(parts, instrument, n) : null, pick);
     group.classList.add('isim-small');
     return group;
   },
@@ -1809,7 +1809,7 @@ function setMode(next) {
 stageEl.addEventListener('pointerdown', (e) => {
   if (e.target.closest('button, .isim-float')) return;
   const panning = e.button === 1 || e.button === 2 || e.shiftKey;
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: panning, still: Boolean(playing && player.strings() && Math.cos(orbit.yaw) > 0 && touchAt(e)) });
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, from: { x: e.clientX, y: e.clientY }, pan: panning, still: Boolean(playing && player.strings() && Math.cos(orbit.yaw) > 0 && touchAt(e)) });
   stageEl.setPointerCapture(e.pointerId);
   // ステッカーを押したら選び、そのまま動かせる。2本目の指が来たら移動と拡大縮小にする
   dragged = null;
@@ -1850,6 +1850,14 @@ stageEl.addEventListener('pointermove', (e) => {
   render();
 });
 const release = (e) => { if (dragged) { stickers.change({}); dragged = null; } pointers.delete(e.pointerId); if (pointers.size < 2) lastPinch = 0; if (!pointers.size) pinched = false; };
+/** ほとんど動かさずに離したら、3D の上を押したことにする（工房でノブの付く所を選ぶ） */
+function tapped(e) {
+  const press = pointers.get(e.pointerId);
+  if (!steps?.on || !renderer || !press || pinched || Math.hypot(e.clientX - press.from.x, e.clientY - press.from.y) > 8) return;
+  const box = renderer.domElement.getBoundingClientRect();
+  steps.tap({ x: (e.clientX - box.left) / box.width * 2 - 1, y: 1 - (e.clientY - box.top) / box.height * 2 }, { w: box.width, h: box.height });
+}
+stageEl.addEventListener('pointerup', tapped);
 stageEl.addEventListener('pointerup', release);
 stageEl.addEventListener('pointercancel', release);
 stageEl.addEventListener('contextmenu', (e) => e.preventDefault()); // 右ドラッグと長押しでメニューを出さない
