@@ -605,7 +605,7 @@ export const AMPS = {
     }, ['gain', 'bass', 'mid', 'treble', 'master', 'reverb', 'speed', 'depth', 'bright'], ['normal1']),
     splitter: { from: 125e3, tube: '12AT7', b: 450, cin: 1e-9, nfb: 820, foot: 100, tail: 22e3, bias: -52 },
     power: { tube: '6L6GC', pairs: 2, b: 460, screen: 458, bias: -52, raa: 2000, flux: 0.9, sag: { r: 60, c: 100e-6 } },
-    level: 0.704,
+    level: 1.41,
   },
   marshall: {
     name: 'JCM800', bass: false, knobs: { gain: 0.75, bass: 0.5, mid: 0.6, treble: 0.6, master: 0.55, presence: 0 },
@@ -646,12 +646,12 @@ export const AMPS = {
     // 帰還なし。出力管はカソードの抵抗で自分の位置が決まり、大きい音で動く
     splitter: { from: 110e3, b: 275, rp1: 100e3, rp2: 100e3, rk: 1.2e3, cin: 47e-9, nfb: 1e9, foot: 100, tail: 47e3, bias: 0, clamp: 10, cut: 250e3 },
     power: { tube: 'EL84', pairs: 2, b: 320, screen: 318, bias: -10, cathode: { r: 47, c: 250e-6 }, raa: 4000, flux: 0.7, sag: { r: 150, c: 100e-6 } },
-    level: 0.377,
+    level: 0.535,
   },
   jc: { name: 'JC-120', bass: false, solid: true, labels: { speed: 'ビブラートスピード', depth: 'ビブラートデプス' }, knobs: { gain: 0, bass: 0.5, mid: 0.5, treble: 0.55, master: 0.1, reverb: 0, speed: 0.5, depth: 0.5, sway: 0, bright: 0 }, switches: { bright: ['BRI'], sway: ['', 'VIB', 'CHORUS'] }, tone: { rt: 250e3, rb: 250e3, rm: 10e3, r4: 100e3, ct: 150e-12, cb: 82e-9, cm: 47e-9, fender: true, rx: 1e3 },
     // HIGH は 33kΩ と 68kΩ が並列。LOW は 68kΩ と 33kΩ で分けて 1/3（図の -30dBm と -20dBm の差と合う）
     ...jacks('ch2high', Object.fromEntries([['ch1', true], ['ch2', false]].flatMap(([id, one]) => [['high', 703e3, 1], ['low', 99.5e3, 0.327]].map(([side, ohm, scale]) => [id + side, { name: `${id === 'ch1' ? 'CH-1' : 'CH-2'} ${side.toUpperCase()}`, ohm, ...(one && { knobs: ['bass', 'mid', 'treble', 'master', 'bright'] }), wiring: { one, scale } }]))), ['gain', 'bass', 'mid', 'treble', 'master', 'reverb', 'speed', 'depth', 'sway', 'bright'], ['ch1high']),
-    level: 0.054,
+    level: 0.138,
   },
   svt: {
     name: 'SVT', bass: true, knobs: { gain: 0.6, bass: 0.55, mid: 0.5, treble: 0.5, master: 0.5, bright: 0 }, switches: { bright: ['ULTRA HI'] },
@@ -727,6 +727,8 @@ function cabinet(rate, cab, back) {
  * 値は JC-120UT のサービス資料（2000年）の、歪みのあるチャンネル。FET で 10 倍 → トーン回路 → FET で受けて → 音量 → FET で 10 倍。
  * 歪みは、FET の増幅の出口から入口へ、向かい合わせのダイオードで戻す形。音量のつまみの上で、元の音に混ざる
  */
+/** JC の音量つまみ（ALPS の RK09L、1B カーブ）。回し始めと回し終わりの約5%は、回しても変わらない（ALPS の図） */
+const jcVolume = (x) => min(1, max(0, (x - 0.05) / 0.9));
 const rails = (x, top) => x / (1 + (abs(x) / top) ** 8) ** 0.125; // 電源の電圧で、急に頭打ちになる
 
 /**
@@ -760,7 +762,7 @@ function jcBack(rate, from) {
     circuit: c,
     knobs({ gain, master, bright }) {
       c.set('bright', bright ? 1 : 1e6);
-      c.set('vHi', 1e6 * (1 - master)); c.set('vLo', 1e6 * master); // 音量は B カーブ、歪みは C カーブ（右へ回すと 0Ω）
+      c.set('vHi', 1e6 * (1 - jcVolume(master)) + 1); c.set('vLo', 1e6 * jcVolume(master) + 1); // 音量は B カーブ、歪みは C カーブ（右へ回すと 0Ω）
       c.set('dist', 10e3 * audio(1 - gain)); c.set('switch', gain > 0.001 ? 150 : 1e9);
       c.factor();
     },
@@ -782,7 +784,7 @@ function jcOne(rate, tone, from) {
   c.settle([-0.3, 13, -0.4, 13]);
   return {
     circuit: c, rest: c.x[16],
-    knobs(k) { c.set('vHi', 1e6 * (1 - k.master) + 1); c.set('vLo', 1e6 * k.master + 1); c.set('bright', k.bright ? 1 : 680e3); turn(c, k); },
+    knobs(k) { c.set('vHi', 1e6 * (1 - jcVolume(k.master)) + 1); c.set('vLo', 1e6 * jcVolume(k.master) + 1); c.set('bright', k.bright ? 1 : 680e3); turn(c, k); },
     run(v) { input.v = v; c.step(); return c.x[16]; },
   };
 }
@@ -1510,11 +1512,11 @@ export function createProcessor(kind, knobs, rate) {
  * 4ms 先を見て、山が来る前に下げ終える。戻すのはゆっくり（0.4秒）
  */
 export function createVolume(rate, top = 0.8) {
-  const n = Math.round(rate * 0.004), late = new Float64Array(n), other = new Float64Array(n), gains = new Float64Array(n).fill(1), back = 1 - exp(-1 / (rate * 0.4));
+  const n = Math.round(rate * 0.004), late = new Float64Array(n), other = new Float64Array(n), gains = new Float64Array(n).fill(1), back = 1 - exp(-1 / (rate * 0.4)), aim = top * 0.95; // 4ms の間に音量が少し戻る分、低めをねらう
   let at = 0, gain = 1, sum = n;
   /** z = 右の音。返した後、volume.right に入る */
   const volume = (x, z = x) => {
-    gain = min(top / max(top, abs(x), abs(z)), gain + (1 - gain) * back);
+    gain = min(aim / max(aim, abs(x), abs(z)), gain + (1 - gain) * back);
     sum += gain - gains[at]; gains[at] = gain; late[at] = x; other[at] = z;
     at = (at + 1) % n;
     volume.right = other[at] * sum / n;

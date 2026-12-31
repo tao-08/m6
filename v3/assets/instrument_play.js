@@ -29,7 +29,7 @@ const STEPS = { BRIGHT: 'ブライト', BRI: 'ブライト', VIB: 'ビブラー�
 const dialName = (kind, id) => AMPS[kind].labels?.[id] ?? KNOBS[id];
 // チャンネルごとに別のつまみがあるアンプ。[差し込み口の名前からチャンネルを読む形, 別になるつまみ（null はすべて）]
 const SIDES = { fender: [/^\D+/, null], jc: [/^ch\d/, null], svt: [/\d$/, null], vox: [/^\D+/, ['gain']], bassman: [/^\D+/, ['gain']] };
-const VOLTS = { gt: 1.5, ba: 1.8 }; // 鳴らしている音の大きさ → ピックアップの電圧（ギターの1音で約0.3V。推定）
+const VOLTS = { gt: 0.75, ba: 1.8 }; // 鳴らしている音の大きさ → ピックアップの電圧。ギターは実測（sound-au.com の guitar-voltage.htm、2本・ピックアップ5つ・15通り）の平均に合わせた（1音で約0.2V、コードで約0.5V）。ベースは推定
 const PEDAL_LOAD = 1e6; // エフェクターの入力の抵抗（Ω）。オフでもバッファを通る（pedal_model.js の PEDAL_INPUT）
 const PEDALS = [['', 'なし'], ['od3', 'OD-3'], ['bd2', 'BD-2']];
 const STRUM = 0.028; // 隣の弦へ移る時間（秒）
