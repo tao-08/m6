@@ -289,6 +289,14 @@ console.log('  ok   リアルモードの面の数を抑える');
     assert.ok(position.count > plain && position.count < plain * 1.5, `種類 ${type}: 面の数（${plain} → ${position.count}）`);
     assert.ok(position.array.every(Number.isFinite), `種類 ${type}: 位置が数でない`);
   }
+  // サイドは胴の側面だけ。表と裏の面には出ず、ヘッドは一重と同じ
+  for (const [pre, create] of [['gt', createGuitar], ['ba', createBass]]) for (const shape of FaceParts.SHAPE_DEFAULTS[pre].keys()) if (!FaceParts.HIDDEN_SHAPES[`${pre}Shape`].includes(shape)) for (const real of [true, false]) {
+    const { userData: { parts: { names, owner } }, attributes: { position, normal } } = create({ ...FaceParts.normalize({ [`${pre}Shape`]: shape, [`${pre}Bind`]: 52, [`${pre}BindBody`]: 1, [`${pre}BindHead`]: 0, [`${pre}Line`]: 0 }), real, making: true }, 3).geometry;
+    let many = 0;
+    for (let i = 0; i < position.count; i++) if (names[owner[i]] === 'bind') { many++; assert.ok(Math.abs(normal.getZ(i)) < 0.9, `${pre} ${shape}: サイドが表か裏に出る`); }
+    assert.ok(many > 0 && position.array.every(Number.isFinite), `${pre} ${shape}: サイドが描けない`);
+  }
+  assert.deepEqual(['gtBind', 'gtBindBody', 'gtBindHead'].map((k) => FaceParts.normalize({ gtShape: 11, ...Object.fromEntries(Object.entries(FaceParts.SHAPE_DEFAULTS.gt[11]).map(([n, v]) => [`gt${n}`, v])) })[k]), [52, 1, 1], 'レブスターの標準は側面のクリーム');
   assert.equal(FaceParts.normalize({ gtBind: 20 }).gtBind, 0, '色の無い番号が残る');
   const toon = (v) => createGuitar(FaceParts.normalize({ gtShape: 2, gtBind: v }), 2).geometry.attributes.position.count;
   assert.equal(toon(22), toon(2), 'コレクションの面が増える');

@@ -13,6 +13,9 @@ export const BIND_LINES = { // outer = 外側の帯の幅、lines = その内側
   3: { outer: 0.0015, front: [[0.0019, 0]], checks: { period: 0.0035, dark: 0.0016 } },
   4: { outer: 0.0018, front: [[0.0005, 1], [0.0026, 0], [0.0004, 1]], checks: { period: 0.0026, dark: 0.0013, slant: 0.0013 } },
 };
+export const BIND_SIDE = 5; // 胴の側面だけに付く種類（face_parts.js の bindOf）
+export const SIDE_LIP = 0.0002; // そのときの、表の角の丸みの高さ。帯を表の縁にくっつける
+export const SIDE_TALL = 0.008; // 側面の帯の幅
 export const BIND_STEP = 0.00006; // 重ねる帯の高さの差
 export const BIND_FINISHES = { 5: 'guard:tortoise', 7: 'body:0-1-5', 8: 'guard:abalone', 9: 'body:1-1-0' }; // 色の番号 → 柄を描く質感（リアル）
 const BIND_WHITE = '#f4f0e4';

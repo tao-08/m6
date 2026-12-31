@@ -40,7 +40,7 @@ export const guardSwatches = (metal) => PICKGUARD_COLORS.map((c, i) => (i === 14
 export const STANDARD_BRIDGES = {
   0: [2, 3], 1: [0, 4, 1, 3, 2], 2: [0, 6, 1, 16, 2], 3: [2, 0, 7, 5, 1], 5: [0, 12, 1, 10], 6: [0, 6, 1, 10, 14, 18, 2],
   7: [0, 15, 10, 2], 8: [0, 2], 9: [2, 9, 11, 3], 11: [0, 6, 12, 1], 12: [1, 8, 0], 13: [2, 0, 3], 14: [7, 0, 5], 15: [2, 0, 3],
-  16: [0, 12], 17: [0, 12], 18: [0], 19: [0], 20: [0], 21: [6, 0], 22: [6, 0], 23: [1, 8, 0], 24: [1, 8, 0],
+  16: [0, 12], 17: [0, 12], 18: [0], 19: [0], 20: [0], 21: [6, 0], 22: [6, 0], 23: [1, 8, 0], 24: [8, 1, 0],
 };
 /*
  * 編集画面の部品の欄に最初から並べる番号（標準のほかに4つ。標準と同じ物は飛ばすので、その分は5つ目から）。残りは「さらに表示」で選ぶ。並びは、そのモデルでよく使われる順。
@@ -70,7 +70,7 @@ const FEATURED = {
 /** 標準と見た目が同じ番号 { 形: { 部品: 番号 } }。最初の枠を無駄にしないよう「さらに表示」に回す。部品の標準を変えたら tests/instrument_parts.test.mjs が知らせる */
 export const SAME_AS_STANDARD = {
   gt: {
-    0: { Peg: 1, PegButton: 1 }, 1: { Peg: 1, PegButton: 1 }, 2: { Peg: 1, PegButton: 2 }, 3: { PegButton: 1 }, 5: { Peg: 1, PegButton: 2 }, 6: { Peg: 1, PegButton: 2, Knob: 5 }, 7: { Peg: 1, PegButton: 2 },
+    0: { Peg: 1, PegButton: 1 }, 1: { Peg: 1, PegButton: 1 }, 2: { Peg: 1, PegButton: 2 }, 3: { PegButton: 1 }, 5: { Peg: 1, PegButton: 2, Knob: 5 }, 6: { Peg: 3, PegButton: 3, Knob: 5 }, 7: { Peg: 3, PegButton: 3 },
     8: { PegButton: 1 }, 9: { Peg: 4, PegButton: 3, Knob: 7 }, 10: { PegButton: 1 }, 11: { PegButton: 2 }, 12: { Peg: 3, PegButton: 3 }, 13: { PegButton: 5, Knob: 9 }, 14: { PegButton: 1, Knob: 8 }, 15: { PegButton: 3 },
     16: { PegButton: 5 }, 17: { PegButton: 5 }, 18: { PegButton: 5 }, 19: { PegButton: 1 }, 21: { PegButton: 1 }, 22: { PegButton: 1 }, 23: { PegButton: 4 }, 24: { Peg: 3, PegButton: 3 },
   },
@@ -164,7 +164,7 @@ export const BIND_SWATCHES = ['linear-gradient(45deg, #fff 45%, #d13f3c 45% 55%,
   'radial-gradient(circle at 30% 35%, #a8541c 0 18%, transparent 30%), radial-gradient(circle at 70% 65%, #8a3f16 0 16%, transparent 30%), #2e160c', '#a01c1e',
   'repeating-conic-gradient(#8a5514 0 7%, #e9b95a 0 11%, #b87a22 0 19%)', 'conic-gradient(#b9c6b4, #6f9a92, #c9b9c4, #87a58c, #d8d9c4, #6a8f9a, #b9c6b4)', '#dba45c'];
 export const BIND_NAMES = ['なし', '白', 'クリーム', '黒', '飴色', 'べっ甲', '赤', 'ゴールドラメ', 'アバロン', '木'];
-export const BIND_TYPE_NAMES = ['一重', '二重線', '多層', '点線', 'ヘリンボーン'];
+export const BIND_TYPE_NAMES = ['一重', '二重線', '多層', '点線', 'ヘリンボーン', 'サイド'];
 /** 形の名前（楽器シミュレーター）。番号は gtShape・baShape。空は選べない形 */
 export const SHAPE_NAMES = {
   gt: ['Stratocaster', 'Telecaster', 'Les Paul', 'Jazzmaster / Jaguar', '', 'ES-335', 'SG', 'Flying V', 'Explorer', 'PRS Custom 24', 'Dreadnought', 'Yamaha Revstar', 'Gretsch Nashville', 'Jackson Dinky',

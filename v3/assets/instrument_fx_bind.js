@@ -35,6 +35,12 @@ export default {
     }
     const front = Array.from({ length: PARTS }, () => -Infinity);
     for (const i of list) { const n = Math.min(PARTS - 1, Math.floor(turn(position.getX(i), position.getY(i)) * PARTS)); front[n] = Math.max(front[n], position.getZ(i)); }
+    const body = fx.part('body')?.geometry.attributes.position; // 側面だけのフチは表の面より低いので、テープが胴に埋まらないように、近くの胴の縁の高さへ上げる
+    for (let i = 0; body && i < body.count; i++) {
+      const [x, y] = [body.getX(i), body.getY(i)];
+      const n = Math.min(PARTS - 1, Math.floor(turn(x, y) * PARTS));
+      if (edge[n] && Math.hypot(x - center.x, y - center.y) > edge[n].far - 6 * MM) front[n] = Math.max(front[n], body.getZ(i));
+    }
     const maker = picker(geometry, pieces[0].mesh.material, fx.props);
     const out = edge.map((p) => (p ? new THREE.Vector3(p.x - center.x, p.y - center.y, 0).normalize() : new THREE.Vector3()));
     const arcs = faces.map((set, n) => (set.length ? { m: maker.pick(set), n } : null));
