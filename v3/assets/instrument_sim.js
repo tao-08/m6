@@ -10,7 +10,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
 import { createPlayer, el } from './instrument_play.js';
-import { BODY_WOOD_NAMES, CURVE_NAMES, DENSE_NAMES, GAUGE_NAMES, POT_NAMES, TURNS_NAMES, WIRE_NAMES, windingOf, stringTypeNames, standardBodyWood, isAcoustic, toneOf, withTone } from './instrument_sound.js';
+import { windingOf } from './instrument_sound.js';
 import { NECK_KIND, NECK_KINDS, BOARD_KINDS, GLITTER, woodCuts, neckFinishOf, bodyFinishStandard } from './guitar_rules.js';
 import { FITS, fitOf, withFit, hasPegButton, knobAt } from './guitar_choice.js';
 import { screwColorOf, withScrewColor } from './guitar_screws.js';
@@ -1389,18 +1389,18 @@ function renderPanel() {
     ]);
     return;
   }
-  const groups = { shape: shapeSections, body: bodySections, neck: neckSections, parts: partSections, tail: tailBrief, pickup: pickupBrief, sound: soundSections, sticker: () => [stickerGroup()] };
+  const groups = { shape: shapeSections, body: bodySections, neck: neckSections, parts: partSections, tail: tailBrief, pickup: pickupBrief, sticker: () => [stickerGroup()] };
   replacePanel(groups[section](pre));
 }
 const colorList = (key) => FaceParts.INSTRUMENT_COLORS.slice(0, FaceParts.FIELDS[key][1] + 1);
 
 /* ----- 設定のタブ ----- */
 // 見えているタブの項目だけを作る（見本の絵は、そのタブを開いたときに描く）
-const SECTIONS = [['shape', 'シェイプ'], ['body', 'ボディ'], ['neck', 'ネック'], ['parts', 'パーツ'], ['tail', 'テールピース'], ['pickup', 'ピックアップ'], ['sound', 'サウンド'], ['sticker', 'ステッカー']];
+const SECTIONS = [['shape', 'シェイプ'], ['body', 'ボディ'], ['neck', 'ネック'], ['parts', 'パーツ'], ['tail', 'テールピース'], ['pickup', 'ピックアップ'], ['sticker', 'ステッカー']];
 
 function renderSections() {
   if (!sectionsEl.querySelector('.tab')) { // ボタンは1回だけ作る（renderTabs と同じ理由）
-    sectionsEl.prepend(...SECTIONS.filter(([id]) => (id !== 'sticker' || stickers) && (id !== 'sound' || hears)).map(([id, label]) => el('button', {
+    sectionsEl.prepend(...SECTIONS.filter(([id]) => id !== 'sticker' || stickers).map(([id, label]) => el('button', {
       type: 'button',
       class: 'tab',
       'data-id': id,
@@ -1428,35 +1428,6 @@ function showSection(id) {
   renderPanel();
   // 下まで見てから切り替えたときは、新しいタブの先頭へ戻る
   if (panelEl.getBoundingClientRect().top < 70) panelEl.scrollIntoView({ block: 'start' });
-}
-
-/* ----- サウンド。弾く所は instrument_play.js ----- */
-/** 名前だけで選ぶ欄。Tone にまとめた項目用。standard = この形の標準の番号 */
-/** fits = 選べる番号かどうか、now = 今の番号（どちらも、制限のある項目だけ） */
-function toneGroup(pre, title, name, names, order, standard = 0, { fits, now } = {}) {
-  const key = `${pre}Tone`;
-  const chosen = toneOf(parts[key], name) || standard;
-  const current = now ?? (names[chosen] ? chosen : standard); // ほかの形から引き継いで、この形に無いものは標準になっている
-  return el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title' }, title),
-    el('div', { class: 'isim-names' }, ...order.map((i) => el('button', {
-      type: 'button', class: standardClass('isim-variant', i === standard), 'aria-pressed': String(i === current), disabled: fits && !fits[i], text: names[i],
-      on: { click: () => { setParts({ [key]: withTone(parts[key], name, i === standard ? 0 : i) }); player.demo(); } },
-    }))));
-}
-function soundSections(pre) {
-  const winding = isStringless(parts, pre) ? null : windingOf(parts, pre);
-  const types = stringTypeNames(parts, pre);
-  const tip = '実物と同じく、木による音の違いはわずかです';
-  const noted = (group, text) => { group.firstChild.append(' ', el('span', { class: 'icon icon--sm isim-tip', role: 'img', 'aria-label': text, 'data-tip': text, text: 'info' })); return group; };
-  const bodyName = isAcoustic(parts, pre) ? 'サイド・バックの木材' : 'ボディの木材', dense = '同じ種類の木でも、密度は1本ごとに約20%まで違います';
-  const wood = toneGroup(pre, bodyName, 'Body', BODY_WOOD_NAMES, [1, 2, 3, 4, 5, 6, 7], standardBodyWood(parts, pre));
-  return [...player.groups(), toneGroup(pre, '弦の種類', 'Type', types, types.map((_, i) => i)), toneGroup(pre, '弦の太さ', 'Gauge', GAUGE_NAMES, [1, 0, 2]), noted(wood, tip),
-    noted(toneGroup(pre, `${bodyName}の重さ`, 'Dense', DENSE_NAMES, [1, 0, 2]), dense), toneGroup(pre, 'ネックの木材の重さ', 'NeckDense', DENSE_NAMES, [1, 0, 2]), ...(winding ? [
-    toneGroup(pre, 'ピックアップの巻き数', 'Turns', TURNS_NAMES, [1, 2, 3, 0, 4, 5, 6, 7], 0, winding),
-    toneGroup(pre, '巻き線の太さ', 'Wire', WIRE_NAMES, winding.wire ? [1, 2, 3] : [0, 1, 2, 3], winding.wire),
-    toneGroup(pre, 'トーンの抵抗', 'Pot', POT_NAMES, [1, 2, 3], winding.pot),
-    toneGroup(pre, 'トーンの効き方', 'Curve', CURVE_NAMES, [0, 1]),
-  ] : [])];
 }
 
 const shapeSections = (pre) => [shapeSection(`${pre}Shape`)];
@@ -1839,7 +1810,7 @@ const stepGroups = {
 const packed = () => ({ instrument, section, parts, lefty: { ...lefty }, touched: [...touched], stickers: stickers ? { gt: stickers.list('gt'), ba: stickers.list('ba') } : null });
 function unpack(saved) {
   if (INSTRUMENTS.some(([id]) => id === saved.instrument)) instrument = saved.instrument;
-  if (SECTIONS.some(([id]) => id === saved.section) && (saved.section !== 'sound' || hears)) section = saved.section;
+  if (SECTIONS.some(([id]) => id === saved.section)) section = saved.section;
   parts = FaceParts.normalize(saved.parts);
   for (const kind of Object.keys(lefty)) lefty[kind] = Boolean(saved.lefty?.[kind]);
   touched.clear();
