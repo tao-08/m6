@@ -30,4 +30,8 @@ assert.ok(apart(late.subarray(OUT), run(3, [[0, (r) => r.play(1, 0, full)]]).sub
 const cut = run(2, [[0, (r) => r.play(1, 0, full)], [0.5, (r) => { r.stop(1, 0.5); r.play(2, 1, full, 0.5); }]]), other = run(2, [[0.5, (r) => r.play(2, 1, full, 0.5)]]);
 assert.ok(apart(cut.subarray(0.7 * OUT), other.subarray(0.7 * OUT)) === 0, '止めた弦は消え、ほかの弦は続く');
 assert.ok(jump(cut) < 0.05, '止めてもプツッと鳴らない');
+const same = run(1, [[0, (r) => r.play(1, 0, full)]]);
+for (const broken of [[[NaN], 0], [[Float32Array.of(1, NaN)], 0.5], [[Float32Array.of(1, 1)], -0.2]]) {
+  assert.equal(apart(run(1, [[0, (r) => r.play(1, 0, full)], [0.3, (r, t) => r.bend(...broken, t)]]), same), 0, 'おかしい倍率が来ても、音は壊れない');
+}
 console.log('instrument_tape: OK');
