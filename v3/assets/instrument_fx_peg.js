@@ -6,6 +6,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import { MM } from './guitar_rules.js';
 import { camera, clusters, during, group, mesh, paint, smooth, sounds, steel } from './instrument_fx_bench.js';
 import { nearby, take } from './instrument_fx_drive.js';
+import { ORDER } from './instrument_stage.js';
 
 const PUSH = 420; // 1本を差し込むまで
 const NEXT = 150;
@@ -14,11 +15,17 @@ const WRENCH = 330; // ナット1つを締める
 const round = (one) => Math.abs(one.size.x - one.size.y) < 0.12 * one.size.x && one.size.x > 9 * MM && one.size.x < 19.5 * MM;
 
 /** 軸ごとの [{ x, y, back 裏の部品と軸, nut 表のナット, high ナットの上の面 }] と、そのほか */
-function postsOf(list) {
-  const axes = nearby(list.filter(round), 8, 80).map((axis) => ({ ...axis, top: Math.max(...axis.parts.map((p) => p.center.z)) }));
+export function postsOf(list) {
+  const rounds = nearby(list.filter(round), 8, 80).map((axis) => ({ ...axis, top: Math.max(...axis.parts.map((p) => p.center.z)) }));
+  // 丸いつまみは軸ではない。そばに、もっと表まで届く丸い物（本当の軸）がある
+  const axes = rounds.filter((a) => !rounds.some((b) => b !== a && Math.abs(b.center.y - a.center.y) < 13 * MM && Math.abs(b.center.x - a.center.x) < 46 * MM && b.top > a.top + 7 * MM));
   const posts = axes.map(({ center, top }) => ({ x: center.x, y: center.y, top, back: [], nut: [], high: top }));
+  // 真ん中にある縦長の板はロッドカバー。ネジごと、ペグとは一緒に動かさない
+  const cover = list.find(({ center, size }) => Math.abs(center.x) < MM && size.y > 20 * MM)?.box;
+  const covers = ({ center: { x, y } }) => cover && x > cover.min.x && x < cover.max.x && y > cover.min.y && y < cover.max.y;
   const other = [];
   for (const one of list) {
+    if (covers(one)) { other.push(one); continue; }
     const away = (p) => Math.hypot(one.center.x - p.x, one.center.y - p.y);
     const post = posts.toSorted((a, b) => away(a) - away(b))[0];
     if (!post || away(post) > 46 * MM) other.push(one);
@@ -68,6 +75,8 @@ export default {
     const behind = { y, dx: 0, w: 0.24, h: 0.3, yaw: Math.PI + 0.75, pitch: 0.28 };
     const front = { ...behind, yaw: 0.55, pitch: 0.42 };
     const shot = camera(fx, [[0, behind], [pushed, behind], [pushed + 550, front], [length, front]]);
+    const close = fx.openHead(); // 差し終わるまで、ヘッドの穴は開いている
+    fx.props.traverse((o) => { if (o.isMesh) o.renderOrder = ORDER.inHead; }); // 穴の中を通る所も見せる
     const heard = new Set();
     const once = (key, act) => { if (!heard.has(key)) { heard.add(key); act(); } };
     return {
@@ -100,7 +109,7 @@ export default {
           tool.rotation.z = (post.x > 0.002 ? 0 : Math.PI) + 0.5 - done * 1;
         }
       },
-      end() { noise.stop(); part.release(); },
+      end() { close(); noise.stop(); part.release(); },
     };
   },
 };

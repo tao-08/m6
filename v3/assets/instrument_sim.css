@@ -72,7 +72,7 @@
   .is-workshop .container { padding-block: 8px 0; }
   /* スクロールせずに選べるように、カードを楽器より少し広くし、見本を5つずつ並べる */
   .isim[data-workshop] { grid-template-rows: minmax(0, .75fr) minmax(0, 1.25fr); gap: 8px; }
-  .isim[data-workshop]:has(.isim-knob-seats) { grid-template-rows: minmax(0, .6fr) minmax(0, 1.4fr); } /* ノブは種類が多いので、楽器を小さくする */
+  .isim[data-workshop]:has(.isim-knob-seats), .isim[data-workshop]:has(.isim-card .isim-thumbs ~ .isim-swatches) { grid-template-rows: minmax(0, .6fr) minmax(0, 1.4fr); } /* ノブは種類が多いので、楽器を小さくする */
   .isim[data-workshop]:has(.isim-card--few) { grid-template-rows: minmax(180px, 1fr) auto; } /* 選ぶ物が少ない欄は、楽器を大きくする */
   .isim[data-workshop] .isim-panel { padding: 8px; }
   .isim[data-workshop] .isim-card { gap: 6px; }
@@ -148,6 +148,8 @@
 .isim-brief { container-type: inline-size; }
 .isim-brief .isim-thumbs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @container (min-width: 440px) { .isim-brief .isim-thumbs { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+/* 選んだ見本の下に選択の行が入っても、横の枠を空けない */
+.isim-brief .isim-thumbs, .isim-small .isim-thumbs { grid-auto-flow: dense; }
 .isim-thumbs .isim-more { align-content: center; border-style: dashed; color: var(--muted); }
 .isim-thumb[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
 

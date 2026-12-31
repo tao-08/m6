@@ -6,7 +6,7 @@
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
 import { begin } from './instrument_effects.js';
-import { ORDER, boundsOf, piecesOf, slice, stage } from './instrument_stage.js';
+import { ORDER, boundsOf, openHead, piecesOf, slice, stage } from './instrument_stage.js';
 
 /** 加工の動きに渡す、部品を探す・分けて動かす道具。obj は stage() のあとの姿 */
 function toolsOf(obj) {
@@ -51,6 +51,8 @@ function toolsOf(obj) {
       return { geometry, box, center: box.getCenter(new THREE.Vector3()) };
     },
     pieces,
+    /** ネックの穴を開けて見せる。返す関数を呼ぶと、ふさぐ */
+    openHead: () => openHead(obj, group() || obj),
     /** 動きの終わり。動かした部品を付いた所へ戻す */
     settle() {
       for (const { mesh } of [...split.values()].flat()) { mesh.position.set(0, 0, 0); mesh.rotation.set(0, 0, 0); mesh.scale.setScalar(1); mesh.visible = mesh.userData.seen; }
@@ -102,7 +104,7 @@ export function createMover({ canvas, render, look }) {
   }
 
   /**
-   * 部品を順に付ける。phases = [{ names 動かす部品, view 見る所, together まとめて1つに動かす（by = 飛んでくる向き）, ほかは stage() に渡すもの }]、last = 終わりの姿 { show, cavity }、after = 付け終わったあと
+   * 部品を順に付ける。phases = [{ names 動かす部品, view 見る所, together まとめて1つに動かす（by = 飛んでくる向き）, out 付いた所から離れて外れる, ほかは stage() に渡すもの }]、last = 終わりの姿 { show, cavity }、after = 付け終わったあと
    */
   function attach(obj, phases, last, after = null) {
     skip();
@@ -115,11 +117,12 @@ export function createMover({ canvas, render, look }) {
       const movers = stage(obj, { ...phase, flying: phase.names });
       const turn = phase.view ? look(phase.view, 0) * TURN : 0; // 動かす必要がなければ 0
       if (!movers.length && !turn) { next(i + 1); return; }
-      const gap = phase.together ? 0 : Math.min(GAP, 900 / Math.max(1, movers.length));
-      run(turn * 0.6 + (movers.length ? MOVE + gap * (movers.length - 1) : turn * 0.4), (t) => {
+      const [gap, move] = phase.out ? [0, MOVE * 0.6] : [phase.together ? 0 : Math.min(GAP, 900 / Math.max(1, movers.length)), MOVE];
+      run(turn * 0.6 + (movers.length ? move + gap * (movers.length - 1) : turn * 0.4), (t) => {
         if (turn) look(phase.view, smooth(Math.min(1, t / turn)));
         movers.forEach(({ name, mesh, center }, n) => {
-          const k = Math.max(0, Math.min(1, (t - turn * 0.6 - gap * n) / MOVE));
+          const went = Math.max(0, Math.min(1, (t - turn * 0.6 - gap * n) / move));
+          const k = phase.out ? 1 - went : went;
           const upper = !phase.together && name === 'pin' ? strap(center, movers) : null;
           const size = phase.together || phase.drop || upper ? 1 : Math.min(1, 0.2 + k * 2.4);
           const far = phase.drop || upper ? fall(k) : 1 - ease(k);

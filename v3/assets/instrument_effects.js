@@ -83,6 +83,8 @@ export const effectsOn = {
 export const binding = bind;
 /** ピックアップのネジ。ネジの色を選んだときに落として締める */
 export const pickupScrews = pscrews;
+/** ペグを付けるとき・外すとき。外すときは undo で逆に流す */
+export const pegging = peg;
 
 /** 項目を変えたときの動き。names = 変わった項目（gt・ba を除いた名前）、to = 変えた後、painting = 塗る工程。無ければ null */
 export function effectOf(names, pre, to, painting) {
@@ -149,9 +151,9 @@ const copyOf = (canvas) => { const out = sheet(canvas); out.getContext('2d').dra
 
 /**
  * 動きを1つ始める。返り値 { length, frame(t), end() }。流すものが無ければ null
- * entry = { effect, quick, plain }、sim = instrument_steps.js の sim、tools = instrument_making.js が渡す { lift, pieces, part }、change = 楽器を変える（変えないなら省く）
+ * entry = { effect, quick, plain, undo（逆に流して、部品を外す） }、sim = instrument_steps.js の sim、tools = instrument_making.js が渡す { lift, pieces, part }、change = 楽器を変える（変えないなら省く）
  */
-export function begin({ effect, quick = false, plain = false }, { sim, tools, change, from, color, home, painted = false, later = [] }) {
+export function begin({ effect, quick = false, plain = false, undo = false }, { sim, tools, change, from, color, home, painted = false, later = [] }) {
   const { canvas } = sim;
   sim.render();
   const before = copyOf(canvas);
@@ -196,6 +198,7 @@ export function begin({ effect, quick = false, plain = false }, { sim, tools, ch
   kit.hide(later);
   const act = effect.play(fx);
   if (!act) { clean(); return null; }
+  if (undo) act.frame(act.length); // 見る所も、付け終わりの姿から始める
   const speed = quick ? QUICK : 1;
   const TURN = 420; // 見る所へ寄るまで
   const BACK = 300; // 工程の見る所へ戻るまで
@@ -225,7 +228,8 @@ export function begin({ effect, quick = false, plain = false }, { sim, tools, ch
       }
       if (turning) sim.look(act.view, Math.min(1, ms / TURN) ** 0.8);
       const t = Math.min(act.length, Math.max(0, ms - lead) * speed);
-      act.frame(t, t / act.length);
+      const at = undo ? act.length - t : t;
+      act.frame(at, at / act.length);
       sim.render();
     },
     end() {

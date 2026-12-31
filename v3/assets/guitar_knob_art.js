@@ -50,22 +50,21 @@ function dimple(r, sides) {
   return mesh(position, normal, index);
 }
 const isBright = (hex) => { const { r, g, b } = new THREE.Color(hex).convertLinearToSRGB(); return 0.3 * r + 0.59 * g + 0.11 * b > 0.5; };
-/** サイコロ。n = 何個目のつまみか。上の目は 1 から順に変わる。向かい合う面の和は 7 */
-export function dieKnob(b, { hex, n = 0, ...at }) {
+/** サイコロ。up = 上の目。向かい合う面の和は 7 */
+export function dieKnob(b, { hex, face: up, ...at }) {
   const put = placer(b, at);
   const { half, soft, lift } = DIE;
-  const up = n % 6 + 1;
   const front = up === 2 || up === 5 ? 1 : 2;
   const right = [1, 2, 3, 4, 5, 6].find((v) => ![up, front, 7 - up, 7 - front].includes(v));
   put(softCube(half * MM, soft * MM, 4).translate(0, 0, (half + lift) * MM), hex, 'knob');
   const ink = isBright(hex) ? '#121114' : '#f6f4ee';
   const gap = 4;
-  const face = (count, turnTo) => {
+  const draw = (count, turnTo) => {
     const one = count === 1;
     for (const [u, v] of PIPS[count]) put(turnTo(dimple((one ? 2.7 : 1.55) * MM, one ? 24 : 14).translate(u * gap * MM, v * gap * MM, (half + 0.03) * MM)).translate(0, 0, (half + lift) * MM), one && isBright(hex) ? '#c3121c' : ink, 'knob');
   };
-  face(up, (g) => g);
-  [front, right, 7 - front, 7 - right].forEach((count, i) => face(count, (g) => g.rotateX(PI / 2).rotateZ(i * PI / 2)));
+  draw(up, (g) => g);
+  [front, right, 7 - front, 7 - right].forEach((count, i) => draw(count, (g) => g.rotateX(PI / 2).rotateZ(i * PI / 2)));
   put(lathed([[4, 0], [4, lift + 0.3]], 16), '#17171a', 'plastic');
 }
 

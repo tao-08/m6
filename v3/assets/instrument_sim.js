@@ -30,7 +30,7 @@ import {
   METALS, OIL_SWATCH, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, NECK_WOOD_NAMES, NECK_WOOD_ORDER, BOARD_WOOD_NAMES, BOARD_WOOD_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
   BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES, SHAPE_FAMILIES, familyOf, stringPairOf, versionsOf,
   instrumentColorSwatches, instrumentColorOrder, STANDARD_BRIDGES, featured,
-  PEG_NAMES, PEG_BUTTON_NAMES, PEG_COLOR_NAMES, PEG_COLOR_SWATCHES, KNOB_NAMES, KNOB_ORDER, KNOB_COLOR_NAMES, KNOB_COLOR_SWATCHES, TIP_NAMES, TIP_SWATCHES, BASS_BRIDGE_NAMES, PIN_NAMES, NUT_NAMES, NECK_PLATE_NAMES, SCREW_COLOR_NAMES, SCREW_SWATCHES,
+  PEG_NAMES, PEG_BUTTON_NAMES, PEG_COLOR_NAMES, PEG_COLOR_SWATCHES, KNOB_NAMES, KNOB_ORDER, DIE_KNOBS, KNOB_COLOR_NAMES, KNOB_COLOR_SWATCHES, TIP_NAMES, TIP_SWATCHES, BASS_BRIDGE_NAMES, PIN_NAMES, NUT_NAMES, NECK_PLATE_NAMES, SCREW_COLOR_NAMES, SCREW_SWATCHES,
 } from './face_instrument_meta.js';
 
 const FaceParts = window.FaceParts;
@@ -455,8 +455,9 @@ function optionThumb(key, val, focus, looks = null) {
   const own = looks || THUMB_KEYS[name.startsWith('Pu') ? 'Pu' : name];
   const changes = Object.fromEntries(own.map((n) => [pre + n, parts[pre + n]]).filter(([, v]) => v !== undefined));
   if (name === 'PuColor' || name === 'PuRing') for (const n of ['PuF', 'PuC', 'PuR']) if (parts[pre + n] !== undefined) changes[pre + n] = parts[pre + n];
-  // ピックガードは、選ぶ欄のほかでは外して写す（白い部品が紛れない）
-  if (name !== 'Guard') changes[`${pre}Guard`] = 0;
+  // ピックガードは、選ぶ欄のほかでは外して写す（白い部品が紛れない）。Off は穴まで作るので、板に付く部品があるように外さない
+  if (name === 'Off') delete changes[`${pre}Guard`];
+  else if (name !== 'Guard') changes[`${pre}Guard`] = 0;
   else changes[`${pre}GuardColor`] = FaceParts.settleGuard({ ...parts, [key]: val }, parts, { [key]: val }, touched)[`${pre}GuardColor`];
   if (name === 'Bind') changes[`${pre}BindBody`] = 1;
   const p = FaceParts.normalize({ ...standardParts(pre, parts[`${pre}Shape`]), ...changes, [key]: val });
@@ -469,6 +470,7 @@ async function closeup(kind, p, [spot, width, at = 0, turn = 0]) {
   // 細かさは写す所で変える（ブリッジの部品は 3 でないと描かれない。全身と指板は粗くてよく、速い）
   const obj = buildInstrument(kind, { ...p, real: true, screws: true, frontOnly: Math.abs(turn) < Math.PI / 2 }, { bridge: 3, knob: 3, peg: 3, pin: 3, nut: 3, plate: 3, pickups: 2, edge: 2, head: 2 }[spot] || 1);
   realLook.dress(obj);
+  if (p[`${kind}Off`]) takeOff(obj, kind, p);
   const mesh = obj.children[0];
   const { spots } = mesh.userData;
   const point = spot === 'pickups' ? { y: spots.pickups[at] } : typeof spots[spot] === 'number' ? { y: spots[spot] + at } : spots[spot]; // 高さだけの所と、横の位置もある所
@@ -642,6 +644,7 @@ function randomize() {
     [`${pre}Line`]: pick(`${pre}Line`),
     ...Object.fromEntries(['Peg', 'PegButton', 'PegColor', 'Knob', 'KnobColor', 'Tip'].map((name) => { // 「なし」はおまかせでは選ばない
       const value = Math.random() < 0.25 ? pick(pre + name) : 0;
+      if (name === 'Knob' && DIE_KNOBS.includes(value) && Math.random() < 0.8) return [pre + name, 0]; // サイコロばかりにしない
       return [pre + name, value === { Knob: FaceParts.KNOB_NONE, Tip: FaceParts.TIP_NONE }[name] ? 0 : value];
     })),
     [`${pre}Fit`]: FITS.reduce((v, name) => (Math.random() < 0.25 ? withFit(v, name, fitOf(pick(`${pre}Fit`), name)) : v), 0),
@@ -1180,7 +1183,9 @@ function brief(build, name) {
   if (shown.length === all.length) return group ? [group] : [];
   const more = el('button', { type: 'button', class: 'isim-thumb isim-more', 'aria-haspopup': 'dialog', on: { click: () => openMore(group, build) } },
     el('span', { class: 'icon', 'aria-hidden': 'true', text: 'more_horiz' }), el('span', { text: 'さらに表示' }));
+  const variants = group.querySelector('.isim-variants');
   group.querySelector('.isim-thumbs').replaceChildren(...shown.map((i) => thumbs[all.indexOf(i)]), more);
+  if (variants) thumbs[all.indexOf(chosen)].after(variants);
   return [group];
 }
 function openMore(group, build) {
@@ -1191,7 +1196,7 @@ function openMore(group, build) {
   openSheet(moreSheet);
 }
 // 選んだら閉じる（選ぶ処理は見本のボタンが先に済ませる）
-moreSheet.addEventListener('click', (e) => { if (e.target.closest('.isim-thumb')) moreSheet.close(); });
+moreSheet.addEventListener('click', (e) => { if (e.target.closest('.isim-thumb, .isim-variant')) moreSheet.close(); });
 moreSheet.addEventListener('close', () => moreSheet.querySelector('[data-more]').replaceChildren());
 
 /* ----- ピックアップ ----- */
@@ -1295,7 +1300,7 @@ function pickGuardModel(i) {
 }
 
 /** モデルの選択。variants = [{ name, on, pick }] */
-function variantButtons(variants, shape) {
+function variantButtons(variants, shape, label = 'モデル') {
   const buttons = variants.map(({ name, on, pick }) => el('button', {
     type: 'button',
     class: 'isim-variant',
@@ -1303,7 +1308,7 @@ function variantButtons(variants, shape) {
     text: name,
     on: { click: pick },
   }));
-  return el('div', { class: 'isim-variants', role: 'group', 'aria-label': 'モデル', 'data-id': `variants-${shape}` }, ...buttons);
+  return el('div', { class: 'isim-variants', role: 'group', 'aria-label': label, 'data-id': `variants-${shape}` }, ...buttons);
 }
 
 /** 欄を入れ替える。モデルの選択が出入りするときは、下の行の見本を滑らせる */
@@ -1595,6 +1600,7 @@ function modelGuardGroup([full]) {
 /* ----- 付け替えられる部品。組み立ての画面からも1つずつ呼ぶ ----- */
 /** 今の楽器に付けられるものと、標準の色（guitar_build.js の choices） */
 const choicesNow = () => currentObj?.children[0].userData.choices || { pegs: [], bridges: [], nuts: [], plates: [] };
+const NONE = -1; // 選択肢の「なし」
 function pegGroups(pre) {
   const { pegs, button } = choicesNow();
   if (!pegs.length) return [];
@@ -1602,13 +1608,27 @@ function pegGroups(pre) {
   const back = ['peg', 0.09, 0, Math.PI + 0.5]; // 裏から斜めに写す
   const chosen = pegs.includes(parts[peg]) ? parts[peg] : 0; // ほかの形から引き継いで、このヘッドに付かないものは標準になっている
   const metal = METALS[parts[`${pre}Metal`]][0];
+  // 「なし」は選択肢の1つ。値は別の項目（Off）に入る
+  const [off, bare] = [`${pre}Off`, isOff(parts[`${pre}Off`], 'Peg')];
+  const none = steps?.on || bare;
+  const group = thumbGroup('ペグ', peg, { ...PEG_NAMES[pre], [NONE]: 'なし' }, (i) => (i === NONE ? optionThumb(off, withOff(0, 'Peg', true), back, THUMB_KEYS.Peg) : optionThumb(peg, i, back)),
+    [...(none ? [NONE] : []), ...pegs], bare ? NONE : chosen, (i) => setParts(i === NONE ? { [off]: withOff(parts[off], 'Peg', true) } : { [peg]: i, [off]: withOff(parts[off], 'Peg', false) }));
+  group.classList.add('isim-small');
   return [
-    optionGroup('ペグ', peg, PEG_NAMES[pre], back, pegs, chosen),
-    ...(hasPegButton({ [peg]: chosen }, pre) ? [
+    group,
+    ...(!bare && hasPegButton({ [peg]: chosen }, pre) ? [
       optionGroup('ペグのつまみ', shape, PEG_BUTTON_NAMES[pre], back),
       swatchGroup('ペグのつまみの色', `${pre}PegColor`, [button, metal, ...PEG_COLOR_SWATCHES], PEG_COLOR_NAMES),
     ] : []),
   ];
+}
+/** ノブの見本の欄。サイコロは1つの見本にまとめ、選ぶと下に目の選択を出す。now = 今の番号（null = まだ付けていない） */
+function knobGroup(pre, now, pick) {
+  const key = `${pre}Knob`, [first] = DIE_KNOBS, die = DIE_KNOBS.includes(now);
+  const group = thumbGroup('ノブ', key, KNOB_NAMES, (i) => optionThumb(key, die && i === first ? now : i, ['knob', 0.05, 0, 0.7]), KNOB_ORDER, die ? first : now, pick, standardOf(key), now);
+  group.classList.add('isim-small');
+  if (die) group.querySelector('.isim-thumb[aria-pressed="true"]').after(variantButtons(DIE_KNOBS.map((kind, i) => ({ name: String(i + 1), on: now === kind, pick: () => pick(kind) })), 'die', 'サイコロの目'));
+  return group;
 }
 function knobGroups(pre) {
   const { knob, paintKnob, metalKnob } = choicesNow();
@@ -1616,7 +1636,7 @@ function knobGroups(pre) {
   const order = KNOB_COLOR_NAMES.map((_, i) => i).filter((i) => metalKnob || i !== oil);
   if (!knob) return [];
   return [
-    optionGroup('ノブ', `${pre}Knob`, KNOB_NAMES, ['knob', 0.05, 0, 0.7], KNOB_ORDER),
+    knobGroup(pre, parts[`${pre}Knob`], (i) => setParts({ [`${pre}Knob`]: i })),
     ...(paintKnob ? [swatchGroup('ノブの色', `${pre}KnobColor`, [knob, ...KNOB_COLOR_SWATCHES], KNOB_COLOR_NAMES, order, (v) => (order.includes(v) ? v : 0))] : []),
   ];
 }
@@ -1674,7 +1694,7 @@ function partSections(pre) {
 }
 
 /** 部品を付けない欄。付けないあいだは、その部品の色や形の欄（groups）を出さない。only = 外してあるときだけ出す */
-const OFF_NAMES = { Peg: 'ペグ', Bridge: 'ブリッジ', String: '弦', Pin: 'ストラップピン' };
+const OFF_NAMES = { Bridge: 'ブリッジ', String: '弦', Pin: 'ストラップピン' };
 function offGroups(names, groups = [], only = false) {
   const key = `${instrument}Off`;
   const list = names.filter((name) => !only || isOff(parts[key], name));
@@ -1768,7 +1788,7 @@ const stepGroups = {
     for (const group of finish) group.classList.add('isim-glance'); // 艶は、光が映る角度から見る
     return [color, ...(pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : []), stepGroups.glitter(), ...finish, ...(neck ? [neckPaint(pre, necks, bareNeck), ...neck.finish] : [])];
   },
-  pegs: () => offGroups(['Peg'], pegGroups(instrument)),
+  pegs: () => pegGroups(instrument),
   metal: () => metalGroup(instrument),
   /** 組み立ては、フロントの次にピックアップのネジの欄を置く */
   pickups() {
@@ -1785,10 +1805,7 @@ const stepGroups = {
   knobs: () => [...knobGroups(instrument), ...tipGroups(instrument)],
   /** n か所目のノブ。placed = もう付けた、pick(番号) = 付ける */
   knobAt(n, placed, pick) {
-    const key = `${instrument}Knob`;
-    const group = thumbGroup('ノブ', key, KNOB_NAMES, (i) => optionThumb(key, i, ['knob', 0.05, 0, 0.7]), KNOB_ORDER, placed ? knobAt(parts, instrument, n) : null, pick);
-    group.classList.add('isim-small');
-    return group;
+    return knobGroup(instrument, placed ? knobAt(parts, instrument, n) : null, pick);
   },
   pins: () => offGroups(['Pin'], pinGroups(instrument)),
   stickers: () => [stickerGroup()],

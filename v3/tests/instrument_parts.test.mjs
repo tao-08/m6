@@ -99,6 +99,7 @@ for (const pre of ['gt', 'ba'].filter((_, i) => !step || i === step - 1)) {
     assert.deepEqual([0, 1, 2].map((n) => knobAt({ [`${pre}Knobs`]: one, [`${pre}Knob`]: 2 }, pre, n)), [2, 9, 2]);
     assert.equal(withKnobAt(one, 1, 0), 0, '標準に戻せる');
     assert.equal(Array.from({ length: KNOB_SPOTS }).reduce((v, _, n) => withKnobAt(v, n, range(`${pre}Knob`)), 0), range(`${pre}Knobs`));
+    assert.equal(new Set(meta.DIE_KNOBS.map((kind) => hash(at(withKnobAt(0, 1, kind))))).size, 6, 'サイコロの目が 6 とおりにならない');
     // 前に保存した番号（14番まで、15進数）は同じ意味のまま。15番からが混ざっても、ほかの場所は変わらない
     const old = 9 + 14 * 15 + 3 * 15 ** 3, mixed = withKnobAt(old, 2, 16), read = (value) => Array.from({ length: KNOB_SPOTS }, (_, n) => knobAt({ [`${pre}Knobs`]: value }, pre, n));
     assert.deepEqual([read(old), read(mixed), withKnobAt(mixed, 2, 0)], [[9, 14, 0, 3, 0], [9, 14, 16, 3, 0], old]);
