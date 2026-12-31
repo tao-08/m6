@@ -953,20 +953,20 @@ function slowly(circuit, read) {
   return { out, run() { if (wait-- <= 0) { wait = SLOW - 1; circuit.step(); read(circuit).forEach((v, i) => { step[i] = (v - out[i]) / SLOW; }); } for (let i = 0; i < out.length; i++) out[i] += step[i]; } };
 }
 /**
- * AC30 の揺れ。V1 の片側が 10nF 3つの発振 → 高い倍音を落とす → もう片側の板とカソードから、逆向きの2つ。深さは中の半固定（500kΩ）で決まり、演奏する人は回さない。真ん中にして、切り替えの抵抗と並列の 120kΩ とした（推定）。
+ * AC30 の揺れ。V1 の片側が 10nF 3つの発振 → 高い倍音を落とす → もう片側の板とカソードから、逆向きの2つ。深さは中の半固定（500kΩ）で決まり、演奏する人は回さない。その先の抵抗はスイッチで替わる。図の左右の並びから VIB が 150kΩ、TREM が 47kΩ と読んだ。半固定の位置は真ん中（推定）。
  * 節点: 1・2・3 グリッド・板・カソード, 4・5 コンデンサの間, 6・7・8 出口のフィルター, 9・10・11 もう片側, 12 カソードの抵抗の継ぎ目
  */
 export function voxSway(rate, b) {
   const c = new Circuit(12, [
     ...GLASS(1, 2, 3), ['V', 2, 270e3, b], ['R', 3, 0, 3.9e3], ['C', 3, 0, 25e-6], ['C', 2, 4, 10e-9], ['R', 4, 0, 1e6], ['C', 4, 5, 10e-9], ['R', 5, 0, 1e6, 'speed'], ['C', 5, 1, 10e-9], ['R', 1, 0, 1e6],
-    ['R', 2, 6, 220e3], ['C', 6, 0, 0.1e-6], ['C', 6, 7, 0.1e-6], ['R', 7, 8, 750e3], ['C', 8, 0, 22e-9], ['R', 8, 0, 120e3], ['C', 8, 9, 0.1e-6],
+    ['R', 2, 6, 220e3], ['C', 6, 0, 0.1e-6], ['C', 6, 7, 0.1e-6], ['R', 7, 8, 750e3], ['C', 8, 0, 22e-9], ['R', 8, 0, 400e3, 'deep'], ['C', 8, 9, 0.1e-6],
     ...GLASS(9, 10, 11), ['V', 10, 22e3, b], ['R', 11, 12, 1.5e3], ['R', 12, 0, 22e3], ['R', 9, 12, 560e3],
   ], rate / SLOW);
   c.settle([-1.5, 100, -1.5, 80]);
   const [plate, foot] = [c.x[10], c.x[12]];
   awake(c, 1, rate);
   const slow = slowly(c, ({ x }) => [x[10] - plate, x[12] - foot]);
-  return { circuit: c, get one() { return slow.out[0]; }, get two() { return slow.out[1]; }, turn({ speed }) { c.set('speed', 220e3 + 2e6 * (1 - speed)); c.factor(); }, run: slow.run };
+  return { circuit: c, get one() { return slow.out[0]; }, get two() { return slow.out[1]; }, turn({ speed, sway }) { c.set('speed', 220e3 + 2e6 * (1 - speed)); c.set('deep', 250e3 + (sway === 2 ? 47e3 : 150e3)); c.factor(); }, run: slow.run };
 }
 /**
  * Twin の揺れ（Vibrato と書いてあるが、揺れるのは大きさ）。V5 の片側が発振し、もう片側がネオン管を光らせる。光で抵抗が下がる部品（LDR）が、INTENSITY のつまみの中ほどで音をアースへ落とす。
