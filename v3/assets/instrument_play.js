@@ -24,7 +24,7 @@ const dialName = (kind, id) => AMPS[kind].labels?.[id] ?? KNOBS[id];
 const SIDES = { fender: [/^\D+/, null], jc: [/^ch\d/, null], svt: [/\d$/, null], vox: [/^\D+/, ['gain']], bassman: [/^\D+/, ['gain']] };
 const VOLTS = { gt: 1.5, ba: 1.8 }; // 鳴らしている音の大きさ → ピックアップの電圧（ギターの1音で約0.3V。推定）
 const STRUM = 0.028; // 隣の弦へ移る時間（秒）
-const TOOLS = { finger: '指', nylon: 'ナイロン', celluloid: 'セルロイド', ultem: 'ウルテム' }; // ピックは柔らかい順
+const TOOLS = { finger: '指', nylon: 'ナイロン', celluloid: 'セルロイド', tortex: 'トーテックス', ultem: 'ウルテム' }; // ピックは柔らかい順
 const SLOTS = ['フロント', 'センター', 'リア'];
 const SPOTS = { gt: [0.03, 0.12, 0.25], ba: [0.04, 0.15, 0.3], ac: [0.04, 0.14, 0.26] }; // 弾く位置 [最小, 最初, 最大]。駒から m
 
@@ -259,8 +259,8 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
     now.tabIndex = -1; to.tabIndex = 0; to.focus();
   });
   function drawBoard() {
-    const key = `${sound.pre}:${sound.count}:${sound.acoustic}`;
-    if (key === boardKey) return;
+    const key = `${Boolean(room)}:${sound.pre}:${sound.count}:${sound.acoustic}`;
+    if (key === boardKey) { room?.neck(board, sound.count); return; }
     boardKey = key;
     const cells = [];
     for (let s = sound.count - 1; s >= 0; s--) for (let f = 0; f <= FRETS; f++) { // 上が高い弦（TAB譜と同じ）
@@ -268,8 +268,9 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
       cell.style.setProperty('--gauge', `${Math.max(1, sound.strings[s].gauge / (sound.bass ? 26 : 13)).toFixed(1)}px`);
       cells.push(cell);
     }
-    for (let f = 0; f <= FRETS; f++) cells.push(el('span', { class: 'isim-board__mark', 'aria-hidden': 'true', text: MARKS[f] || '' }));
+    for (let f = 0; f <= FRETS; f++) cells.push(el('span', { class: 'isim-board__mark', 'aria-hidden': 'true', text: MARKS[f] ? (room ? f : MARKS[f]) : '' })); // 演奏の画面は指板に印が写るので、番号を出す
     board.replaceChildren(...cells);
+    room?.neck(board, sound.count);
   }
   /** 回路の絵。つまみを回している間も値を変える */
   function showCircuit() {
@@ -313,7 +314,7 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
     const size = el('span', { text: `${mm.toFixed(2)} mm` });
     const thick = slider('ピックの厚さ', 0.4, 2, mm, 0.01, (v) => { mm = v; });
     thick.firstChild.append(' ', size);
-    thick.lastChild.addEventListener('input', (e) => { size.textContent = `${Number(e.target.value).toFixed(2)} mm`; hands.querySelector('[data-hand="nylon"] .isim-hand__art').replaceChildren(pickArt('nylon', Number(e.target.value))); room?.pick(tool(), Number(e.target.value)); });
+    thick.lastChild.addEventListener('input', (e) => { size.textContent = `${Number(e.target.value).toFixed(2)} mm`; for (const id of ['nylon', 'tortex']) hands.querySelector(`[data-hand="${id}"] .isim-hand__art`).replaceChildren(pickArt(id, Number(e.target.value))); room?.pick(tool(), Number(e.target.value)); });
     thick.hidden = tool() === 'finger';
     place = slider('弾く位置', near, far, at ?? mid, 0.005, (v) => { at = v; });
     const swap = () => { if (!sound.eq) return; for (const name of ['B', 'M']) sliders.get(name).hidden = !on; sliders.get('T').firstChild.textContent = labelOf(sound, 'T', on); }; // 高音のつまみは、パッシブではトーンになる
@@ -403,7 +404,7 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
   function groups() { room = null; view = el('div', { class: 'isim-tone' }, ...build()); warm(); return [view]; }
   /**
    * 演奏の画面（instrument_room.js）の欄。コードの列と、ギター・アンプの操作の欄に分ける。hooks:
-   *  pick(弾く物, 厚さ)、amp(アンプ, つまみ, 回したとき) → 3Dで回せるつまみの名前、set(つまみ)、chosen() アンプを替えたとき、photo(アンプ) → 画像の URL
+   *  pick(弾く物, 厚さ)、amp(アンプ, つまみ, 回したとき) → 3Dで回せるつまみの名前、set(つまみ)、chosen() アンプを替えたとき、photo(アンプ) → 画像の URL、neck(指板) 指板に実物の画像を敷く
    */
   function panels(hooks) { room = hooks; view = el('div', { class: 'room__panels' }, ...build()); warm(); return view; }
   /** 今のアンプの差し込み口。{ kind, now, list: [[名前, 印字]] }。アンプを使わないときは null */

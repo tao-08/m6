@@ -8,6 +8,7 @@ import { isStringless, takeOff } from './instrument_stage.js';
 import { windingOf } from './instrument_sound.js';
 import { xray } from './instrument_xray.js';
 import { createRoom } from './instrument_room.js';
+import { slimOf, shootNeck } from './instrument_neck.js';
 import { SHAPE_NAMES } from './face_instrument_meta.js';
 import { createStickerView } from './instrument_stickers.js';
 
@@ -46,8 +47,8 @@ function createViewer() {
 
   let glow = null; // 中の配線を見ているとき、電流を光らせる関数
 
-  const build = (item, detail, inside = false) => {
-    const p = { ...window.FaceParts.normalize(item.parts), lefty: Boolean(item.parts.lefty), real: true, skins: true, screws: true, making: inside, flow: inside };
+  const build = (item, detail, inside = false, more = {}) => {
+    const p = { ...window.FaceParts.normalize(item.parts), lefty: Boolean(item.parts.lefty), real: true, skins: true, screws: true, making: inside, flow: inside, ...more };
     const obj = buildInstrument(item.kind, p, detail);
     look.dress(obj);
     glow = inside ? xray(obj, item.kind, p) : glow;
@@ -127,6 +128,16 @@ function createViewer() {
       drop(obj);
       if (shown) shown.visible = true;
       return url;
+    },
+    /** 操作の指板に使う、ナットから12フレットまでの画像（canvas）。shape = 画面での1段の高さ ÷ 指板の幅。呼んだ側で描き直す。弦の無い楽器は null */
+    neck(item, shape) {
+      if (shown) shown.visible = false;
+      const obj = build(item, 3, false, { board: slimOf(item.kind, shape) });
+      look.set(scene, { gloss: false, light: true }); // 照り返しで、フレットや弦が読みにくくならないように
+      const image = shootNeck({ renderer, scene, mesh: obj.children[0], lefty: Boolean(item.parts.lefty) });
+      drop(obj);
+      if (shown) shown.visible = true;
+      return image;
     },
     /** inside = 胴やピックガードを透かして、中の配線を見せる */
     show(item, inside = false) {
