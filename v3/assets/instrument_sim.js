@@ -1855,15 +1855,8 @@ root.addEventListener('click', (e) => {
   if (act === 'zoom-out') { zoomTo(orbit.dist * 1.25); render(); }
   if (act === 'play') player.demo();
   if (act === 'xray') {
-    seeing = !seeing;
-    const far = !moved();
+    seeing = !seeing; // 切り替えても視点（場所・ズーム）は動かさない
     rebuildMesh();
-    if (seesInside() && far) { // 全体を見ていたら、胴に寄る
-      const { target: point, ...rest } = aimOf({ spot: 'bridge', dy: 0.04, w: 0.42, h: 0.5, yaw: 0.12, pitch: 0.05 });
-      Object.assign(orbit, rest);
-      target.copy(point);
-      render();
-    } else if (!seesInside()) resetView();
   }
   if (act === 'random') randomize();
   if (act === 'sound') { sound.on = !sound.on; sound.wake(); showSound(); }
