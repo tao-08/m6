@@ -86,7 +86,7 @@
 .isim-card { gap: 12px; }
 .isim-card .isim-group__title { color: var(--text); font-size: var(--fs-lg); outline: none; }
 .isim-card .isim-group__head { flex-wrap: wrap; gap: 8px; }
-.isim-card .isim-tabs .tab { padding-inline: 12px; }
+.isim-card .isim-tabs .tab { min-height: 30px; padding: 4px 12px; }
 .isim-card--toggle > .isim-toggles { justify-content: center; }
 .isim-card--toggle > .isim-toggles .isim-toggle { justify-content: center; min-width: 132px; min-height: 72px; box-sizing: border-box; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
 .isim-card--toggle > .isim-toggles .isim-toggle:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
