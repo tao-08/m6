@@ -81,6 +81,31 @@ test('グレッチの線は、f字孔の真下を通らない', async () => {
   }
 });
 
+test('胴の横のジャックの穴は、電装の穴まで届く', async () => { // 前のテストが window などを用意している
+  const { buildInstrument } = await import('../assets/instrument_build.js');
+  let side = 0;
+  for (const [pre, i] of shapes) {
+    const all = FaceParts.SHAPE_DEFAULTS[pre], own = {};
+    for (const [k, v] of Object.entries(Array.isArray(all) ? all[i] ?? {} : all)) own[pre + k] = Array.isArray(v) ? v[i] ?? 0 : v;
+    const { jack, inside } = buildInstrument(pre, { ...FaceParts.normalize({ ...own, [`${pre}Shape`]: i }), real: true, screws: true, making: true }, 3).children[0].userData;
+    if (!jack || jack.way[2] > 0.5) continue;
+    side++;
+    const long = inside.bore?.mask.userData.long;
+    assert.ok(long > 0.004 && long < 0.095, `${pre}${i} ${long}`);
+  }
+  assert.ok(side > 15, String(side));
+});
+
+test('接着するネックの穴とピックアップの穴の間に、薄い壁を残さない', async () => {
+  const { glueFoot } = await import('../assets/guitar_pocket.js');
+  const { MM } = await import('../assets/guitar_rules.js');
+  for (let gap = -40; gap <= 60; gap += 0.5) {
+    const left = glueFoot(gap * MM, 0) / MM;
+    assert.ok(left <= -13.9 || left >= 9.9, `${gap} → ${left}`);
+  }
+  assert.equal(glueFoot(33 * MM, 0), 33 * MM); // 離れている形は、そのまま
+});
+
 test('線は、まっすぐ張ったときより長く、両端は動かず、底より下へ垂れない', async () => {
   const { slacken } = await import('../assets/guitar_inside.js');
   const along = (points) => points.slice(1).reduce((sum, p, i) => sum + Math.hypot(...p.map((v, k) => v - points[i][k])), 0);
