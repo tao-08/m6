@@ -1400,9 +1400,10 @@ function stringed(p, bass, detail = 1) {
           const full = high + rim - neckSlope * (joint - foot);
           // 胴の裏の面と重なってちらつかないように、胴の中はわずかに浅く、胴の外はわずかに深くする
           const skim = (y) => (lp ? 0 : lerp(-0.0003, 0.0002, smooth((y - joint) / 0.001)));
-          const block = blockHeel;
+          const ledge = body.curves.heelLedge; // 胴の裏より step だけ奥に引っ込んだ平らな面が、先の丸い形でネックの側へ伸びるヒール（PRS）
+          const block = blockHeel && !ledge;
           // 塊のヒール [脇の角, 先, 先の平らさ]。ネックの裏から塊の先の縁へ、すくうように厚くなる。長さと丸みは裏の写真から
-          const [side, peak, corner] = ({ 16: [0.03, 0.034, 0.92], 17: [0.03, 0.036, 0.88], 18: [0.031, 0.044, 0.82], 19: [0.031, 0.044, 0.82] })[p.gtShape] || [0.02, 0.033, 0.55];
+          const [side, peak, corner] = ({ 16: [0.03, 0.034, 0.92], 17: [0.03, 0.036, 0.88], 18: [0.031, 0.044, 0.82], 19: [0.031, 0.044, 0.82] })[p.gtShape] || [];
           const scoop = block ? { from: joint + peak + 0.0015, run: 0.034 } : null;
           const turns = 15; // 薄くなる所を割る数
           const heel = body.curves.heelBlock; // 胴の裏から step だけ低い段を flat の長さ続けてから、run の長さで薄くする
@@ -1419,8 +1420,23 @@ function stringed(p, bass, detail = 1) {
           if (tongue) { // 舌の上は、胴の表から指板までの木をまっすぐ足す。舌の先からは、ネックの裏へすくう
             taper(low, joint + tongue.side, 0, high - rim + thick + 0.002, rim - thick - 0.002, neckWood, neckFinish);
             addWood(b, neckScoop({ wide, tip: tongueTip(tongue, 16), back: thick - rim, run: 0.034, join, high, deep: shaft, sides: round * 2, steps: detail > 1 ? 16 : 6 }), [neckWood, neckFinish, neckDark, neckShade], neckCuts);
+          } else if (ledge) { // 平らな面は板から抜き、その先の縁からネックの裏へ、ひと続きにすくう
+            const edge = 0.001; // 縁の面取り
+            const back = ledge.step - rim; // 胴の裏の面から step だけ奥に引っ込む
+            const lift = (y) => neckSlope * (y - foot); // ネックの角度で倒れる分を先に戻して、胴の裏と平行にそろえる
+            const tipOf = (n, grow) => tongueTip({ ...ledge, joint, half: (y) => wide(y) / 2 }, n, grow);
+            const half = tipOf(detail > 1 ? 14 : 6, -edge).map((v) => [v.x, v.y]);
+            const face = outline([[-wide(low) / 2 + edge, low], [wide(low) / 2 - edge, low], ...half, ...half.slice(0, -1).reverse().map(([x, y]) => [-x, y])], false);
+            const plate = smoothNormals(new THREE.ExtrudeGeometry(face, { depth: high - back - edge, bevelEnabled: true, bevelSize: edge, bevelThickness: edge, bevelSegments: 1 }), true).translate(0, 0, back + edge); // 面取りを細かく割ると、weld で平らな面の光り方まで曲がる
+            const [at, way] = [plate.attributes.position, plate.attributes.normal];
+            for (let i = 0; i < at.count; i++) {
+              if (Math.abs(way.getX(i)) > 0.9) way.setXYZ(i, Math.sign(way.getX(i)), 0, 0); // 脇の平らな面は、面取りに引かれずに neckScoop の脇へ続ける
+              if (at.getZ(i) < back + edge * 1.5) at.setZ(i, at.getZ(i) + lift(at.getY(i)));
+            }
+            addWood(b, plate, [neckWood, neckFinish, neckDark], neckCuts);
+            addWood(b, neckScoop({ wide, tip: tipOf(16, 0), back: (y) => back + edge + lift(y), run: ledge.run, join, high, deep: shaft, sides: round * 2, steps: detail > 1 ? 16 : 6 }), [neckWood, neckFinish, neckDark], neckCuts);
           } else addWood(b, roundNeck(wide, low, join, high, deep, round, rows, (y) => heel ? 0.75 * smooth(1 - (y - joint - lip - heel.flat) / heel.run) : (block ? 0 : lp ? 0.7 : 1) * smooth(1 - (y - joint - lip) / 0.04)), [neckWood, neckFinish, neckDark], neckCuts);
-          if (block) { // PRS とリッケンバッカー: ネックの裏から段になって出る、先の丸い塊
+          if (block) { // リッケンバッカー: ネックの裏から段になって出る、先の丸い塊
             const trim = 0.0015;
             const at = (y) => wide(y) / 2 - trim;
             const heel = new THREE.Shape().moveTo(-at(low), low).lineTo(at(low), low).lineTo(at(joint + side), joint + side).quadraticCurveTo(at(joint + peak) * corner, joint + peak, 0, joint + peak).quadraticCurveTo(-at(joint + peak) * corner, joint + peak, -at(joint + side), joint + side);
