@@ -67,6 +67,7 @@ function screwsOf(p, bass, detail) {
 const BURST_GAP = 0.025; // 平らな面のぼかしの、頂点の間をまっすぐつないだ色とのずれの上限。暗い色の差も拾うよう、平方根で比べる
 /** フィンガーレストを下げる量（mm）。上の切れ込みに掛からず、1つの面に収まる所まで */
 const SHEER_ORANGE = 14; // 木が透ける橙（gtColor）。貼り合わせたネックの濃い木が見える
+const BUTT_GAP = 1.6 * MM; // ピックガードの縁と金属の板が、これより近ければ突き合わせとみなす
 const REST_DOWN = { 2: 68, 6: 17, 7: 12, 10: 68, 11: 17, 12: 73, 13: 73 };
 const REST_OUT = { 12: 70, 13: 70 }; // 弦の中心から外への距離（mm）。リッケンバッカーはピックアップの枠の外
 /** 空洞の奥の紙に書く型番 */
@@ -491,7 +492,11 @@ function stringed(p, bass, detail = 1) {
     // 大きなピックガードのべっ甲は、面の数を抑えるため材質で描く
     const pattern = plain ? null : { [TORTOISE]: tortoise, [TORTOISE_PLAIN]: tortoise, ...(skins ? {} : { [PEARL]: pearl, [AURORA]: aurora, 16: marble(16), 17: marble(17), ...(bursts ? { [CLEAR_GUARD]: (x, y) => burstAt(x, y).lerp(new THREE.Color('#ffffff'), 0.3) } : {}) }) }[guardIdx]; // 質感を分けたときは材質が描く
     if (beveled && floating) b.add(new THREE.ShapeGeometry(new THREE.Shape(line.map(([x, y]) => new THREE.Vector2(x, y)))).translate(0, 0, front - 0.0015), plies[0][1] || guardPaint, { finish: 'guard' }); // 胴から浮く板だけ、裏が見える
-    const bevel = (high, face) => bevelPlies(b, line, front + GUARD_RIM, front + high, plies, face, front - 0.0015);
+    // 隣に付く金属の板（ジャガー・ムスタング・ジャズベース）。写真では、突き合わせる縁に白や黒の層が見えない
+    const { controlPath, plates = [], vibrato } = { ...body.curves, ...(guard === 1 && body.curves?.smallGuard) };
+    const beside = p.real ? [...[controlPath, ...plates].map((d) => [d, BUTT_GAP]), [vibrato, 4 * MM]].filter(([d]) => d).map(([d, gap]) => [curveShape(d, body.curves.scale).getPoints(12).map((v) => [v.x, v.y]), gap]) : []; // ムスタングの揺れる板は角が丸く、縁から少し離れる
+    const butt = beside.length ? (x, y) => beside.some(([area, gap]) => toEdge(area, x, y) < gap) : null;
+    const bevel = (high, face) => bevelPlies(b, line, front + GUARD_RIM, front + high, plies, face, front - 0.0015, butt);
     if (pattern) {
       const step = detail > 1 ? (pattern === tortoise ? 0.0028 : [16, 17, AURORA].includes(guardIdx) ? 0.0036 : 0.0055) : 0.014;
       topFace(b, beveled ? bevel(0.0114, { hex: '#ffffff', finish: 'guard', vertex: pattern }) : shape.getPoints(split(detail > 1 ? 10 : 5)).map((v) => [v.x, v.y]), step, () => front + 0.0114, pattern, 'guard');
@@ -503,7 +508,7 @@ function stringed(p, bass, detail = 1) {
     // ボディとピックガードが同色のとき（白同士・模様付きは除く）、SG や ES-335 と同様に白い縁取りを付ける
     const sameGuard = !pattern && plainGuard(guardIdx) && guardPaint.toLowerCase() !== '#f4f2ee'
       && (guardPaint.toLowerCase() === color.toLowerCase() || (!bursts && COLORS[index]?.toLowerCase() === guardPaint.toLowerCase()));
-    if (!beveled && ((body.curves?.guardLine && guardIdx === 1) || (sameGuard && !plexi))) b.add(band(rimline(), 0.0028, front + 0.0114), body.curves?.guardLine || '#f4f2ee');
+    if (!beveled && ((body.curves?.guardLine && guardIdx === 1) || (sameGuard && !plexi))) b.add(band(rimline(), 0.0028, front + 0.0114, false, butt), body.curves?.guardLine || '#f4f2ee');
     if (body.curves?.guardPly && guardIdx === 1) for (const d of body.curves.guardPly) guardPlies(b, cut(d).getPoints(split(detail > 1 ? 12 : 6)).map((v) => [v.x, v.y]), front + 0.0112, -1);
     if (guardIdx === TORTOISE && !beveled) flatPlies(b, rimline(), front + 0.0118, glued ? GLUED_PLIES : GUARD_PLIES, 0.0001);
     if (guardIdx === CLEAR_GUARD) b.add(band(rimline(), 0.0016, front + 0.0118), '#f7fbfd', { finish: 'plastic' }); // 光る縁
