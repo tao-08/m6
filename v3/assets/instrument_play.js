@@ -315,6 +315,7 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
     const flip = (on) => { store.on = on; apply(); fill(); demo(); };
     const fill = () => {
       const parts = mine(), winding = windingOf(parts, pre), types = stringTypeNames(parts, pre);
+      box.classList.toggle('is-off', !store.on); // 切の間は項目を灰色にする。押すと入になるので、押せなくはしない
       const body = isAcoustic(parts, pre) ? 'サイド・バックの木材' : 'ボディの木材';
       /** fits = 選べる番号かどうか、now = 今の番号（どちらも、制限のある項目だけ） */
       const group = (title, name, names, order, standard = 0, { fits, now } = {}) => {
@@ -507,7 +508,7 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
       inside.node.toggleAttribute('hidden', !kind || !looking);
       ways.hidden = !looking;
       if (!kind) { if (room) pose(); return; }
-      const views = [['平面', 'flat'], ['3D', 'inside'], ['透視', 'whole']], look = () => inside.draw(kind, how, knobsOf(kind).mode, knobsOf(kind));
+      const views = [['平面', 'flat'], ['3D', 'inside'], ['スケルトン', 'whole']], look = () => inside.draw(kind, how, knobsOf(kind).mode, knobsOf(kind));
       if (looking) look();
       ways.replaceChildren(switcher('', 'アンプの中の見え方', views.map(([text, id]) => [text, id === how, () => { how = id; look(); }]), () => {}));
       modes.hidden = !AMPS[kind].modes;
