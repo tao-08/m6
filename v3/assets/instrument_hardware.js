@@ -248,15 +248,17 @@ function openFrame(t, { metal, worm }) {
   t.screw(-7, -7.2, 1.8, 2, metal);
   neck(t, worm, 4.8, [[4.2, 6.6], [3.9, 9], [3.1, 15], [3.1, 16.8]], metal);
 }
-/** 大きな板に、むき出しの歯車が載るベースの糸巻き（フェンダーの古い形）。edge = ヘッドの縁まで */
-function bassOpen(t, { metal, worm, edge }) {
-  const reach = Math.min(23, edge - 1.6); // 縁からはみ出さない
-  const [top, low, inner] = [worm + 18.4, -13.6, -23];
+/** 大きな板に、むき出しの歯車が載るベースの糸巻き（フェンダーの古い形）。edge = ヘッドの縁まで、plate = 小さい板の寸法 { half 半分の幅, top と low 上下の端, edge 端からネジまで, screw ネジの頭の半径 } */
+function bassOpen(t, { metal, worm, edge, plate: size }) {
+  const { half, top, low, edge: inset, screw } = { half: 23, top: worm + 18.4, low: -13.6, edge: null, screw: 2.7, ...size };
+  const reach = Math.min(half, edge - 1.6); // 縁からはみ出さない
+  const inner = -half;
   const taper = 4.6;
   const plate = new THREE.Shape().moveTo(reach, 6).lineTo(reach, top - 2.6).quadraticCurveTo(reach, top, reach - 2.6, top).lineTo(inner + 2.6, top).quadraticCurveTo(inner, top, inner, top - 2.6)
     .lineTo(inner, 6).lineTo(inner + taper, low + 2).quadraticCurveTo(inner + taper + 0.4, low, inner + taper + 2.6, low).lineTo(reach - taper - 2.6, low).quadraticCurveTo(reach - taper - 0.4, low, reach - taper, low + 2);
   t.plate(plate, 0, 1.6, metal, 0.3);
-  for (const [a, y] of [[reach - 6, top - 5.4], [inner + 6, top - 5.4], [reach - taper - 5.4, low + 4.4], [inner + taper + 5.4, low + 4.4]]) t.screw(a, y, 1.6, 2.7, metal);
+  const [side, down, foot] = inset ? [inset, inset, inset] : [6, 5.4, 4.4]; // 端からネジまで [上の横, 上の縦と下の横, 下の縦]
+  for (const [a, y] of [[reach - side, top - down], [inner + side, top - down], [reach - taper - down, low + foot], [inner + taper + down, low + foot]]) t.screw(a, y, 1.6, screw, metal);
   gear(t, 11.6, 2.4, 7, 20, darker(metal, 0.2));
   t.turned([[[7.6, 7], [7.4, 7.6], [6.4, 7.7]]], [0, 0, 0], metal, { sides: t.fine ? 20 : 8 });
   t.screw(0, 0, 7.7, 6.2, metal);
@@ -440,7 +442,7 @@ function front(t, { post, collar, metal, string, gauge, coilHex, turns = gauge >
 
 /**
  * ヘッドの糸巻きを全部描く。
- *   type    { fit（ヘッドの間隔に合わせて縮める。選んで付けた形）, kind, button, color（つまみの色。無ければ金具の色）, base, post, nutSide（棒が軸よりナットの側を通る）, row（隣とネジを共有して1列に並ぶ）, size（大きさの割合。縦を縮めたヘッドで重ならないように） }
+ *   type    { fit（ヘッドの間隔に合わせて縮める。選んで付けた形）, kind, button, color（つまみの色。無ければ金具の色）, base, post, nutSide（棒が軸よりナットの側を通る）, row（隣とネジを共有して1列に並ぶ）, size（大きさの割合。縦を縮めたヘッドで重ならないように）, plate（板が小さい形の寸法。bassOpen を参照） }
  *   pegs    軸の位置 [[x, y]…]（楽器の座標）
  *   outline ヘッドの輪郭 [[x, y]…]
  *   k       1mm の大きさ、back = 裏の面の高さ、face(y) = 表の面の高さ、string = 弦を留める高さ、gauges(i) = 弦の太さ(mm)
@@ -485,7 +487,7 @@ export function drawTuners(b, type, { pegs, outline, oneSide, sides, k: unit, ba
       const both = [mates[n + 1], mates[n - 1]];
       if (flip < 0) both.reverse();
       kind.body(t, { metal, worm, row: both.map(Boolean), pitch: both.map(to) });
-    } else kind.body(t, { metal, worm, edge: Math.min(edge, wormEdge), row: shared, ...(!oneSide && row.length > 1 && { pitch: Math.abs(row[1] - row[0]) / k }) });
+    } else kind.body(t, { metal, worm, edge: Math.min(edge, wormEdge), plate: type.kind === 'bassOpen' ? type.plate : undefined, row: shared, ...(!oneSide && row.length > 1 && { pitch: Math.abs(row[1] - row[0]) / k }) });
     const from = button?.stem ? 15 : 6;
     if (kind.button !== false) t.turned([[[kind.rod, from], [kind.rod, base + (button.stem ? 10 : 0.6)], ...(button.stem ? [[kind.rod * 0.6, base + 12.4], [0, base + 13]] : [])]], [0, worm, kind.high], metal, { axis: 'a', sides: t.fine ? 10 : 6 });
     if (kind.button !== false) t.button(button, [base, worm, kind.high], type.color || metal, type.finish || (type.color ? 'plastic' : 'metal'));

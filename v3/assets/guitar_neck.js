@@ -115,6 +115,54 @@ export function roundNeck(wide, low, high, z, deep, sides = 12, steps = 1, squar
   });
   return g;
 }
+/**
+ * スルーネックの付け根。胴から伸びる舌の先の縁から、ネックの裏へすくうようにつながる面
+ * tip = 舌の先の線（tongueTip）、back = 舌の裏の縁の高さ、run = 薄くなりきるまでの長さ、high = ネックの木の上の面。join でその先の roundNeck と重なる
+ */
+export function neckScoop({ wide, tip, back, run, join, high, deep, sides, steps }) {
+  const half = sides / 2;
+  const wall = Math.round(half * 0.4); // 断面の片側のうち、舌の脇に当てる数
+  const [corner, top] = [tip[0], tip.at(-1)];
+  const end = top.y + run;
+  const start = (i) => { // 舌の側の点
+    if (i <= wall) return [corner.x, corner.y, lerp(high, back, i / wall)];
+    const t = (i - wall) / (half - wall) * (tip.length - 1);
+    const [a, c] = [tip[Math.floor(t)], tip[Math.ceil(t)]];
+    return [lerp(a.x, c.x, t % 1), lerp(a.y, c.y, t % 1), back];
+  };
+  const ring = (y) => Array.from({ length: sides + 1 }, (_, i) => { const [c, d] = roundAt(i, sides); return [c * wide(y) / 2, y, high - deep(y) * d]; });
+  const last = ring(join).map((v, i, all) => (i % 2 ? v.map((_, k) => (all[i - 1][k] + all[i + 1][k]) / 2) : v)); // 半分の数で割った roundNeck の輪にそろえる
+  const rows = [
+    ...Array.from({ length: steps + 1 }, (_, k) => {
+      const u = (k / steps) ** 1.4;
+      return Array.from({ length: sides + 1 }, (_, i) => {
+        const [x0, y0, z0] = start(Math.min(i, sides - i));
+        const over = smooth(Math.min(i, sides - i) / half / 0.7 - 0.1);
+        const y = lerp(y0, end, u);
+        const [c, d] = roundAt(i, sides);
+        const left = lerp(1 - smooth(u), (1 - u) ** 2.6, over); // 舌の形が残る割合。脇は平らに始め、中央ほど先の縁から深くすくう
+        return [lerp(c * wide(y) / 2, i > half ? -x0 : i === half ? 0 : x0, left), y, lerp(high - deep(y) * d, z0, left)];
+      });
+    }),
+    last,
+  ];
+  const n = sides + 1;
+  const index = [];
+  for (let k = 0; k + 1 < rows.length; k++) for (let i = 0; i < sides; i++) {
+    const [a, c] = [k * n + i, (k + 1) * n + i];
+    index.push(a, c + 1, c, a, a + 1, c + 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(rows.flat(2), 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  for (let i = 0; i < wall; i++) for (const [at, x] of [[i, 1], [sides - i, -1]]) g.attributes.normal.setXYZ(at, x, 0, 0); // 舌の脇の平らな面から続ける
+  for (const [k, y] of [[steps, end], [steps + 1, join]]) for (let i = 0; i <= sides; i++) { // ネックと重なる輪は、ネックの裏と同じ向きに光らせる
+    const [x, z] = roundNormal(i, sides, wide(y) / 2, deep(y));
+    g.attributes.normal.setXYZ(k * n + i, x, 0, z);
+  }
+  return g;
+}
 /*
  * 写真で寸法を測っていない形の、実物の寸法（mm）。[胴の幅, 弦長, フレット数, ナットの幅, ネックの付け根の幅, 駒の所の弦の幅]
  * 胴の幅と絵の幅の比で、ほかの寸法を絵の単位に直す。番号は gtShape・baShape

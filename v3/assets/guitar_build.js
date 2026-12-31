@@ -4,7 +4,7 @@ import { G_RECTS, G_TONES } from './face_instrument_meta.js';
 import { builder, FaceParts, darker, box, V, PI, sphere, meshOf, outline, cylinder, rod, lerp } from './face_shapes.js';
 import { backDetails, backLids, lesPaulBack, prsBack, trbxBack, revstarBack, explorerBack, cappedHeel, boltSpots } from './guitar_back.js';
 import { BIND_LINES, BIND_FINISHES, bindGapColor, bindLineColor, bindChecks, BIND_STEP } from './guitar_binding.js';
-import { contourOf, carves, scoops, facets, heelOf, notched, shell, heelOutline } from './guitar_body.js';
+import { contourOf, carves, scoops, facets, heelOf, notched, shell, heelOutline, tongueOutline, tongueTip } from './guitar_body.js';
 import { fretWrap, pickupFence } from './guitar_extras.js';
 import { floydSocket } from './guitar_floyd.js';
 import { bridgeKind, detailedBridge, strandTail } from './guitar_bridge.js';
@@ -18,7 +18,7 @@ import { inlayOf, fretMarks, sideDots, SEAM_DOTS } from './guitar_inlay.js';
 import { neckHoles } from './guitar_neck_holes.js';
 import { jackWell, cupJack, longJack, plateJack, sideJack, faceJack, socket } from './guitar_jack.js';
 import { clearKnob, realKnob, knurledKnob, shapedKnob, printedKnob, flutedKnob, rimmedKnob } from './guitar_knob.js';
-import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, ACTIONS, NECK_SINK, boardRise, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, depthAt, boardEnd, boardPlate, fretWire } from './guitar_neck.js';
+import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, ACTIONS, NECK_SINK, boardRise, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, neckScoop, depthAt, boardEnd, boardPlate, fretWire } from './guitar_neck.js';
 import { BURSTS, burstOf, COLORS, METALS, finishOf, isOil, oilTint, STAINS, LP_BACKS, PICKGUARDS, MISTS, mist, WOOD_HEX, MAPLE, burstMix, FIGURES, noise2, stainAt, DARK, TORTOISE, TORTOISE_PLAIN, GOLD_GUARD, PEARL, CLEAR_GUARD, tortoise, pearl, AURORA, aurora, marble, METAL, MARBLES, ROSE } from './guitar_paint.js';
 import { earTab, PICKUP_BASE_NONE, BASS_PICKUP_HIGH, bassPlaces, replacedPickups, pickupPlaces, pickupSlots, pickupBase, BASS_SLOTS, pickupSpot, PICKUP_BLACK_HUM, PICKUP_HUM_SHAPES, PICKUP_RINGS, PICKUP_SIZES, pickupScrewSpots, drawBassPickup, filterTron, tronBase, drawTrbxPickup, rickPickup, coveredPickup, magnet, openCoils, pickupRing, coveredHum, earedCover, drawPickup, moat, openPlate, poleHole, lid } from './guitar_pickup.js';
 import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, THICK_BOTTOM, PICKUPS_ON_GUARD, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, FLOAT_GAP_BASE, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, HEAD_BLEND, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, LP_BOARD_DEEP, NECK_THICK, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, NECK_BODY, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_ROLL, BOARD_CORNER, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, BOARD_KINDS, MAHOGANY_KIND, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
@@ -70,6 +70,7 @@ const REST_OUT = { 12: 70, 13: 70 }; // 弦の中心から外への距離（mm�
 const LABELS = { 12: 'AR-120', 23: 'AR-136' };
 /** 中が空洞の形（gtShape）と、中の木の組み方。guitar_inside.js の hollowFrame */
 const INSIDES = { 5: 'block', 10: 'box', 12: 'ml', 16: 'rick', 17: 'rick', 23: 'trestle', 24: 'ml' };
+const jointOf = (poly) => Math.max(...[-0.015, 0, 0.015].flatMap((x) => spans(poly, 0, x).slice(-1))); // 胴がネックの付け根で一番上まで来る高さ
 const centreOfRing = (ring) => ring.reduce(([sx, sy], [x, y]) => [sx + x / ring.length, sy + y / ring.length], [0, 0]);
 /** ギターとベース。bass = true ならネックが長く、弦とつまみが少ない（5弦の形は5本） */
 function stringed(p, bass, detail = 1) {
@@ -165,11 +166,12 @@ function stringed(p, bass, detail = 1) {
   const stops = bursts && bursts.map(([, hex]) => new THREE.Color(hex));
   const [bodyLow, bodyHigh] = [Math.min(...poly.map((v) => v[1])), Math.max(...poly.map((v) => v[1]))];
   /** サンバーストの色。縁から中央へ */
-  const burstAt = (x, y, around = poly) => {
+  const burstAt = (x, y, around = poly, deeper = 0) => { // deeper = 縁の色を広げる幅
     let d = toEdge(around, x, y) - bindWidth;
     // 実物の吹き付けは、角では両側から届いて縁の色で埋まり、くびれでは中央の色が縁の近くまで出る
     d = Math.max(0, d + Math.max(-0.06, Math.min(0.012, sprayDepth(around, x, y) - toEdge(around, x, y) + 0.006)));
     if (real && !bass && [LES_PAUL, ES_335].includes(p.gtShape)) d = Math.max(0, d - 0.024 * smooth(Math.max(0, Math.min(1, ((y - bodyLow) / (bodyHigh - bodyLow) - 0.6) / 0.2)))); // ギブソンのこの2つは、ネックの脇まで縁の色が広い
+    d = Math.max(0, d - deeper);
     if (misty) return new THREE.Color().lerpColors(stops[0], stops.at(-1), mist(x, y, d));
     return burstMix(new THREE.Color(), bursts, stops, d / 0.1); // BURSTS の 1 = 縁から 10cm 弱
   };
@@ -182,6 +184,12 @@ function stringed(p, bass, detail = 1) {
     const foot = real ? top - span * (fretAt(real.frets) + pastOf(real)) : base;
     const { end } = heelOf(poly, pre, most / 2, body.curves);
     heelHalf = (nut + (most - nut) * Math.min(1, (top - end) / (top - foot))) / 2 - 0.0001; // ネックはヘッドへ向かって細くなるので、胴の端の高さに合わせる
+  }
+  let tongue = null; // スルーネックのベースの、胴の裏の面がネックの幅で上へ伸びる舌（リアル）。half(y) = 半分の幅、ほかは RICK_BASS の写真で測った形
+  if (p.real && real && body.curves.tongue) {
+    const [nut, most] = real.neck.map((v) => v * unit / 2);
+    const foot = top - span * (fretAt(real.frets) + pastOf(real));
+    tongue = { ...body.curves.tongue, joint: jointOf(poly), half: (y) => nut + (most - nut) * (top - y) / (top - foot) };
   }
   const fHoles = p[`${pre}FHole`] && body.curves?.fHoles;
   const holes = fHoles ? holeOutlines(fHoles, body.curves.scale, real?.holes || 1, detail) : [];
@@ -251,12 +259,18 @@ function stringed(p, bass, detail = 1) {
       if (lines) heel = { ...lines, ...size };
     }
     const belly = !shaped ? null : heel ? (x, y) => carve.belly(x, y) * heel.flat(x, y) : carve.belly;
+    const long = tongue && tongueOutline(points, tongue, -flare - 0.0001);
     const around = heel ? heel.outline.map((v) => [v.x, v.y]) : poly;
-    if (tint) backTint = (x, y) => burstAt(x, y, around);
+    if (tint) backTint = (x, y) => {
+      if (!long) return burstAt(x, y, around);
+      // 舌は縁の色で埋まり、根元のまわりも縁の色が広い（4001 の裏の写真）
+      const near = Math.hypot(Math.max(0, Math.abs(x) - tongue.half(y)), Math.max(0, tongue.joint - y));
+      return underLine(poly, x, y) ? burstAt(x, y, poly, 0.022 * smooth(1 - near / 0.05)) : stops[0].clone();
+    };
     if (ownBack) backTint = ownBack;
     const flatTint = Boolean(tint && !belly && !hollow && !slant); // 削らない平らな裏にも、縁からのぼかしを描く
     const gap = detail > 2 && body.curves?.jackNotch ? notched(heel?.outline || points, body.curves.jackNotch, body.curves.scale / 1000) : null;
-    backEdge = shell(b, gap?.outline || heel?.outline || points, { finish: woodSkin('body', age), flare, thick, depth, rim, drop, segments: detail, color: edgeColor, belly, backColor: backTint, heel, open, cut: well ? [well.hole] : [], side, front: rounded ? { hue: surfaceColor, finish: faceSkin } : null, flatten: scoop && body.curves.scoopSize?.depth, raise: hollow?.drop, crispBack: body.roundTop && rounded, bareBack: flatTint, gentle: rounded && body.gentleEdge, notch: gap && { points: gap.points, z: gap && rim * body.curves.jackNotch.step }, ...slant });
+    backEdge = shell(b, gap?.outline || heel?.outline || long || points, { finish: woodSkin('body', age), flare, thick, depth, rim, drop, segments: detail, color: edgeColor, belly, backColor: backTint, heel, open, cut: well ? [well.hole] : [], side, front: rounded ? { hue: surfaceColor, finish: faceSkin } : null, flatten: scoop && body.curves.scoopSize?.depth, raise: hollow?.drop, crispBack: body.roundTop && rounded, bareBack: flatTint, gentle: rounded && body.gentleEdge, notch: gap && { points: gap.points, z: gap && rim * body.curves.jackNotch.step }, ...slant });
     faceEdge = rounded ? backEdge.front : heel ? around : bind ? poly : drop ? points.map((v) => [v.x, v.y]) : poly; // 表を削る胴は、縁の丸みと同じ点で始めないと、縁に沿って細い隙間があく
     if (flatTint) topFace(b, backEdge.back, detail > 2 ? 0.009 : 0.018, () => -rim, backTint, woodSkin('body', age), byColor(backTint));
   } else if (slant) {
@@ -1200,9 +1214,9 @@ function stringed(p, bass, detail = 1) {
   // ネックと指板
   const rickBass = bass && RICK_BASSES.includes(p.baShape);
   const setHeel = lp || (p.real && (bass ? rickBass : [5, 6, 7, 8, PRS, ...RICKS, ...SPECIALS].includes(p.gtShape))); // 胴の裏の高さまでネックがなだらかに厚くなる形（レスポール、ES-335、SG、V、エクスプローラー、PRS）
-  const blockHeel = bass ? rickBass : BLOCK_HEEL.includes(p.gtShape);
+  const blockHeel = !bass && BLOCK_HEEL.includes(p.gtShape);
   const neckSlope = (setHeel || p.real) && !bass ? Math.tan((NECK_ANGLES[p.gtShape] || 0) * PI / 180) : 0;
-  const joint = setHeel ? Math.max(...[-0.015, 0, 0.015].flatMap((x) => spans(poly, 0, x).slice(-1))) : 0; // 胴がネックの付け根で一番上まで来る高さ
+  const joint = setHeel ? jointOf(poly) : 0; // 胴がネックの付け根で一番上まで来る高さ
   // 指板の端
   const pivot = real ? top - span * fretAt(real.frets) - span * pastOf(real) : base - (c?.boardEnd ?? 0.04);
   // レスポールと ES-335 の胴の下半分の厚み。raise(y) = 表の面が持ち上がる高さ
@@ -1366,8 +1380,8 @@ function stringed(p, bass, detail = 1) {
           // 胴の裏の面と重なってちらつかないように、胴の中はわずかに浅く、胴の外はわずかに深くする
           const skim = (y) => (lp ? 0 : lerp(-0.0003, 0.0002, smooth((y - joint) / 0.001)));
           const block = blockHeel;
-          // 塊のヒール [脇の角, 先, 先の平らさ]。ネックの裏から塊の先の縁へ、すくうように厚くなる。長さと丸みは裏の写真から（ベースは脇だけ推測）
-          const [side, peak, corner] = rickBass ? [0.028, 0.038, 0.86] : ({ 16: [0.03, 0.034, 0.92], 17: [0.03, 0.036, 0.88], 18: [0.031, 0.044, 0.82], 19: [0.031, 0.044, 0.82] })[p.gtShape] || [0.02, 0.033, 0.55];
+          // 塊のヒール [脇の角, 先, 先の平らさ]。ネックの裏から塊の先の縁へ、すくうように厚くなる。長さと丸みは裏の写真から
+          const [side, peak, corner] = ({ 16: [0.03, 0.034, 0.92], 17: [0.03, 0.036, 0.88], 18: [0.031, 0.044, 0.82], 19: [0.031, 0.044, 0.82] })[p.gtShape] || [0.02, 0.033, 0.55];
           const scoop = block ? { from: joint + peak + 0.0015, run: 0.034 } : null;
           const turns = 15; // 薄くなる所を割る数
           const heel = body.curves.heelBlock; // 胴の裏から step だけ低い段を flat の長さ続けてから、run の長さで薄くする
@@ -1381,7 +1395,10 @@ function stringed(p, bass, detail = 1) {
           if (lip < 0.001) rows.splice(2, 2); // 縁の丸みが無い形は、輪の順が逆になって継ぎ目に筋が出るので抜く
           if (heel) rows.splice(4, rows.length - 5, ...Array.from({ length: 16 }, (_, i) => joint + lip + heel.flat + heel.run * i / 15), joint + lip + heel.flat + heel.run * 1.3);
           if (scoop) rows.splice(4, rows.length - 5, scoop.from - 0.004, ...Array.from({ length: 15 }, (_, i) => scoop.from + scoop.run * (i / 14) ** 1.5));
-          addWood(b, roundNeck(wide, low, join, high, deep, round, rows, (y) => heel ? 0.75 * smooth(1 - (y - joint - lip - heel.flat) / heel.run) : (block ? 0 : lp ? 0.7 : 1) * smooth(1 - (y - joint - lip) / 0.04)), [neckWood, neckFinish, neckDark], neckCuts);
+          if (tongue) { // 舌の上は、胴の表から指板までの木をまっすぐ足す。舌の先からは、ネックの裏へすくう
+            taper(low, joint + tongue.side, 0, high - rim + thick + 0.002, rim - thick - 0.002, neckWood, neckFinish);
+            addWood(b, neckScoop({ wide, tip: tongueTip(tongue, 16), back: thick - rim, run: 0.034, join, high, deep: shaft, sides: round * 2, steps: detail > 1 ? 16 : 6 }), [neckWood, neckFinish, neckDark], neckCuts);
+          } else addWood(b, roundNeck(wide, low, join, high, deep, round, rows, (y) => heel ? 0.75 * smooth(1 - (y - joint - lip - heel.flat) / heel.run) : (block ? 0 : lp ? 0.7 : 1) * smooth(1 - (y - joint - lip) / 0.04)), [neckWood, neckFinish, neckDark], neckCuts);
           if (block) { // PRS とリッケンバッカー: ネックの裏から段になって出る、先の丸い塊
             const trim = 0.0015;
             const at = (y) => wide(y) / 2 - trim;
@@ -1591,7 +1608,7 @@ function stringed(p, bass, detail = 1) {
   if (p.real && detail > 2 && bass && p.baShape === 6) lids.push(...trbxBack(b, { body, rim, metal }));
   if (p.real && !bass && p.gtShape === 11) lids.push(...revstarBack(b, { body, rim, metal, detail, pin: pinKind(p, pre) }));
   b.part('pin');
-  if (setHeel && !lp && !blockHeel && !body.curves.heelBlock) strapButton(b, 0, joint - 0.022, -rim, metal, p.real && detail > 1 && pinKind(p, pre), detail); // ES-335、SG、V、エクスプローラーは付け根のすぐ下
+  if (setHeel && !lp && !blockHeel && !tongue && !body.curves.heelBlock) strapButton(b, 0, joint - 0.022, -rim, metal, p.real && detail > 1 && pinKind(p, pre), detail); // ES-335、SG、V、エクスプローラーは付け根のすぐ下
   // 肩や角の側面のストラップピン。位置の指定が無い形は、低い弦の側のいちばん高い所に付く
   const strapX = body.curves?.strapAt ? body.curves.strapAt * body.curves.scale / 1000
     : lp ? -(neckAt(joint) / 2 + 0.05)

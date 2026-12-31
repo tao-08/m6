@@ -172,6 +172,17 @@ export function heelOf(poly, pre, neckHalf, curves) { // curves.heelTip = 舌の
   const flat = (x, y) => smooth(Math.hypot(Math.max(Math.abs(x) - half - 0.014, 0), Math.max(foot - y, 0)) / 0.06);
   return { half, end, flat, dome: Boolean(tip) };
 }
+/** 縦線 x と輪郭が、一番上で交わる辺 { i, at }。無ければ null */
+function topCrossing(points, x) {
+  let best = null;
+  for (let i = 0; i < points.length; i++) {
+    const [a, c] = [points[i], points[(i + 1) % points.length]];
+    if ((a.x > x) === (c.x > x)) continue;
+    const y = a.y + (c.y - a.y) * (x - a.x) / (c.x - a.x);
+    if (!best || y > best.at.y) best = { i, at: new THREE.Vector2(x, y) };
+  }
+  return best;
+}
 /**
  * 輪郭のネックの付け根を、ヒールの舌の形に置きかえる。角を丸め、脇は胴のえぐれへ曲線でつなぐ。
  * outline は置きかえた後の輪郭、tab は置きかえた点
@@ -181,16 +192,7 @@ export function heelOutline(points, { half, end, dome }, flare) { // dome = 先�
   const side = half - flare * HEEL_EDGE; // 縁の丸みの分だけ内側に置く
   const reach = side + fillet;
   const n = points.length;
-  const crossing = (x) => { // 縦線 x と輪郭が、一番上で交わる辺
-    let best = null;
-    for (let i = 0; i < n; i++) {
-      const [a, c] = [points[i], points[(i + 1) % n]];
-      if ((a.x > x) === (c.x > x)) continue;
-      const y = a.y + (c.y - a.y) * (x - a.x) / (c.x - a.x);
-      if (!best || y > best.at.y) best = { i, at: new THREE.Vector2(x, y) };
-    }
-    return best;
-  };
+  const crossing = (x) => topCrossing(points, x);
   const [left, right] = [crossing(-reach), crossing(reach)];
   if (!left || !right) return null;
   for (const [from, to, s] of [[left, right, -1], [right, left, 1]]) {
@@ -218,6 +220,40 @@ export function heelOutline(points, { half, end, dome }, flare) { // dome = 先�
     const rest = [];
     for (let i = (to.i + 1) % n; i !== (from.i + 1) % n; i = (i + 1) % n) rest.push(points[i]);
     return { side, outline: [...tab, ...rest], tab };
+  }
+  return null;
+}
+/** スルーネックの舌の先の線。脇の角（x が正の側）から先の中央まで、両端を含めて n + 1 点。grow = 外へ広げる幅 */
+export function tongueTip({ half, joint, side, peak, corner }, n, grow = 0) {
+  const [low, high] = [joint + side, joint + peak];
+  const from = new THREE.Vector2(half(low) + grow, low);
+  return new THREE.QuadraticBezierCurve(from, new THREE.Vector2(from.x * corner, high + grow), new THREE.Vector2(0, high + grow)).getPoints(n);
+}
+/** スルーネックのベース: 胴の輪郭に、ネックと同じ幅で上へ伸びる舌を足す。裏の面が舌の先までひと続きになる。grow = 縁の丸みの分だけ内側に置く（負） */
+export function tongueOutline(points, tongue, grow) {
+  const n = points.length;
+  const wide = (y) => tongue.half(y) + grow;
+  const x = wide(tongue.joint);
+  const [left, right] = [topCrossing(points, -x), topCrossing(points, x)];
+  if (!left || !right) return null;
+  const tip = tongueTip(tongue, 10, grow);
+  for (const [from, to, s] of [[left, right, -1], [right, left, 1]]) {
+    const gap = [];
+    for (let i = (from.i + 1) % n; i !== (to.i + 1) % n; i = (i + 1) % n) gap.push(points[i]);
+    if (!gap.every((v) => Math.abs(v.x) <= x)) continue;
+    const rest = [];
+    for (let i = (to.i + 1) % n; i !== (from.i + 1) % n; i = (i + 1) % n) rest.push(points[i]);
+    const root = ({ at }, near, sx) => { // えぐれとの角。1.5mm だけ丸める
+      const r = 0.0015;
+      const out = at.clone().add(near.clone().sub(at).setLength(Math.min(r, near.distanceTo(at) * 0.6)));
+      const side = [at.y + r + 0.0004, tip[0].y - 0.0004].map((y) => new THREE.Vector2(sx * wide(y), y)); // 角の光り方が、脇の平らな面まで広がらないようにする
+      return [...new THREE.QuadraticBezierCurve(out, at, new THREE.Vector2(sx * wide(at.y + r), at.y + r)).getPoints(4), ...side];
+    };
+    const flip = (list, sx) => list.map((v) => new THREE.Vector2(v.x * sx, v.y));
+    return [
+      ...root(from, rest.at(-1), s), ...flip(tip, s),
+      ...flip(tip.slice(0, -1), -s).reverse(), ...root(to, rest[0], -s).reverse(), ...rest,
+    ];
   }
   return null;
 }
