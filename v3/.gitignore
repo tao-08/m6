@@ -20,3 +20,4 @@ storage/stickers/
 *.sql.gz
 *.sql.gz.gpg
 storage/instrument_shots/
+storage/instrument_thumbs/
