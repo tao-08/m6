@@ -270,10 +270,12 @@
 .isim-sticker-edit { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: center; }
 .isim-slide { display: grid; gap: 2px; min-width: 0; font-size: var(--fs-xs); font-weight: 700; }
 .isim-slide input { width: 100%; min-width: 0; height: 32px; margin: 0; accent-color: var(--accent); }
-/* スマホで、選んだステッカーの大きさと角度を楽器の上に浮かせる。右上の全画面ボタンは空ける */
+/* 選んだステッカーの大きさ・角度・はがすを楽器の上に浮かせる（スマホと、ステッカーの欄を閉じているとき）。右上の全画面ボタンは空ける */
 .isim-float { display: none; }
+.isim-float:not([hidden]) { grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: center; position: absolute; left: 10px; right: 64px; top: 10px; z-index: 1; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow-pop); cursor: default; }
+.isim-float.is-solo:not([hidden]) { display: grid; }
 @media (max-width: 899px) {
-  .isim-float:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; position: absolute; left: 10px; right: 64px; top: 10px; z-index: 1; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow-pop); cursor: default; }
+  .isim-float:not([hidden]) { display: grid; }
 }
 .isim-circuit__pot { cursor: grab; touch-action: none; }
 .isim-circuit__pot:active { cursor: grabbing; }
