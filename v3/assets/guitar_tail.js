@@ -74,22 +74,37 @@ export function rickTail(b, c, { u, front, rim, metal, step, count, edge, detail
     return [y, high(y) - 0.0016];
   };
 }
-/** 弦の端を引っ掛ける、丸みのある棒の板（両端を柱で留める） */
+/**
+ * ストップテール。上が丸く盛り上がった棒の両端に、柱の頭を抱える鉤の形の耳が付く。鉤はネック側へ開く。
+ * 柱の間は 82mm（Gibson 型の 3-1/4"）。形と丸みはオールパーツ TP-0400 の写真からの目測
+ */
 export function stopTail(b, x, y, front, step, strings, metal) {
   const t = bridgeTools(b, metal);
   const span = step * (strings - 1);
-  const w = span + 0.036;
-  t.plate(w, 0.016, 0.0078, x, y - 0.002, front + 0.008, front + 0.015);
-  t.barX(0.0065, span + 0.012, x, y - 0.001, front + 0.0145, metal, 14);
+  const [long, post] = [span + 0.018, strings === 6 ? 0.041 : span / 2 + 0.015];
+  const soft = 0.0009;
+  const hump = new THREE.Shape().moveTo(0.006, 0.008).lineTo(0.006, 0.0135).quadraticCurveTo(0.006, 0.0176, 0.0025, 0.0193).quadraticCurveTo(-0.0015, 0.0213, -0.0055, 0.0197)
+    .quadraticCurveTo(-0.0095, 0.0177, -0.0095, 0.013).lineTo(-0.0095, 0.008).closePath();
+  t.add(smoothExtrude(hump, { depth: long - soft * 2, bevelEnabled: true, bevelSize: soft, bevelThickness: soft, bevelOffset: -soft, bevelSegments: 3, curveSegments: 10 })
+    .rotateX(PI / 2).rotateZ(PI / 2).translate(x - long / 2 + soft, y, front));
   for (const side of [-1, 1]) {
-    const sx = x + side * (w / 2 - 0.006);
-    t.stud(0.0042, sx, y - 0.002, front, front + 0.012, t.dim(0.2));
-    t.stud(0.0068, sx, y - 0.002, front + 0.015, front + 0.0205);
-    slotScrew(b, sx, y - 0.002, front + 0.0207, 0.0048, t.dim(0.06), 1.57);
+    const [sx, sy, inner] = [x + side * post, y - 0.002, long / 2 - 0.001 - post]; // inner = 棒とつながる所（柱から見て）
+    const ear = new THREE.Shape().moveTo(inner, -0.0072).lineTo(0.001, -0.0072).quadraticCurveTo(0.008, -0.0068, 0.0079, 0.0005).lineTo(0.0074, 0.0056)
+      .quadraticCurveTo(0.0068, 0.0078, 0.0053, 0.0076).quadraticCurveTo(0.0038, 0.0072, 0.0038, 0.0055).lineTo(0.0038, 0).absarc(0, 0, 0.0038, 0, -PI, true)
+      .lineTo(-0.0038, 0.0055).quadraticCurveTo(-0.0042, 0.0075, -0.0058, 0.0074).lineTo(inner, 0.0078).closePath().getPoints(10);
+    const claw = new THREE.Shape(ear.map((v) => new THREE.Vector2(v.x * side, v.y))); // 左右は鏡写し
+    t.add(smoothExtrude(claw, { depth: 0.0075 - soft * 2, bevelEnabled: true, bevelSize: soft, bevelThickness: soft, bevelOffset: -soft, bevelSegments: 3 }).translate(sx, sy, front + 0.0086 + soft));
+    // 柱。下につば、上は縁を落とした大きい頭
+    for (const line of [[[0.0036, 0], [0.0036, 0.0064]], [[0.0036, 0.0064], [0.0056, 0.0066]], [[0.0056, 0.0066], [0.0056, 0.0082]], [[0.0056, 0.0082], [0.0035, 0.0086]], [[0.0035, 0.0086], [0.0035, 0.0162]],
+      [[0.0035, 0.0162], [0.0055, 0.0163]], [[0.0055, 0.0163], [0.006, 0.0169]], [[0.006, 0.0169], [0.006, 0.0196]], [[0.006, 0.0196], [0.0053, 0.0206]], [[0.0053, 0.0206], [0, 0.0206]]]) {
+      t.add(new THREE.LatheGeometry(line.map(([r, z]) => new THREE.Vector2(r, z)), 24).rotateX(PI / 2).translate(sx, sy, front), line[0][1] < 0.0064 ? t.dim(0.2) : metal);
+    }
+    slotScrew(b, sx, sy, front + 0.0207, 0.0042, t.dim(0.06), 1.57);
   }
   for (let i = 0; i < strings; i++) { // 弦の端の玉。穴の中に収まる
     const sx = x + (i - (strings - 1) / 2) * step;
-    t.barY(0.0027, 0.0006, sx, y - 0.0101, front + 0.0115, DARK, 12);
-    t.barY(0.0018, 0.0008, sx, y - 0.0102, front + 0.0115, BRASS, 10);
+    t.barY(0.0027, 0.0006, sx, y - 0.0096, front + 0.0115, DARK, 16);
+    t.barY(0.0018, 0.0008, sx, y - 0.0097, front + 0.0115, BRASS, 12);
+    t.barY(0.0016, 0.0003, sx, y + 0.006, front + 0.0115, DARK, 14); // ネック側の、弦が出る穴
   }
 }

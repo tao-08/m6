@@ -67,6 +67,9 @@ export function createRoom({ root, viewer, voice, amps, pedals, photo, onClose }
     return wide() ? { x: w * 0.05, y: 20, w: w * 0.4, h: h * 0.52 } : { x: 8, y: 60, w: w * 0.57 - 44, h: h * 0.23 }; // ネックの左
   };
   const dockHigh = () => root.querySelector('.room__dock')?.offsetHeight ?? 0;
+  let lowAtHome = 0;
+  /** 全体の画面のコードの列の高さ。ほかの画面では列の余白が変わるので、覚えた値を使う（使わないとシールドが張り直されて動く） */
+  const homeDock = () => (see === 'home' ? (lowAtHome = dockHigh()) : lowAtHome || dockHigh());
   /** ギターのカメラの行き先。向きは、横長なら寝かせ、縦長なら立てる */
   function guitarShot(at = see) {
     const mesh = viewer.shown().children[0], { spots } = mesh.userData, { size } = viewer.shown().userData, half = Math.tan(THREE.MathUtils.degToRad(viewer.camera.fov / 2)), lying = wide();
@@ -74,10 +77,10 @@ export function createRoom({ root, viewer, voice, amps, pedals, photo, onClose }
     if (at === 'edit') { const area = free(), top = 56; return { ...shot({ x: area.x + 8, y: area.y + top, w: area.w - 16, h: Math.max(80, area.h - top - 8) }, size.y, size.x, 0), yaw: 0, pitch: 0, zoom: 1 }; }
     if (at === 'guitar') { const area = free(); return { ...shot(area, 0.44, 0.38, viewer.shown().position.y + mesh.position.y + spots.bridge + 0.05), yaw: orbit.yaw, pitch: orbit.pitch, zoom: orbit.zoom }; }
     if (!lying) { // 弦を1本ずつ触れる太さで見せる。胴の下の端を、コードの列のすぐ上に置く。ネックの先は画面の外
-      const across = Math.max(0.38, size.x * 1.08), low = dockHigh(), px = Math.min(w / across, (h - low - 26) / (item.kind === 'ba' ? 0.72 : 0.66)); // 低い画面でも、上にアンプの場所を残す
+      const across = Math.max(0.38, size.x * 1.08), low = homeDock(), px = Math.min(w / across, (h - low - 26) / (item.kind === 'ba' ? 0.72 : 0.66)); // 低い画面でも、上にアンプの場所を残す
       return { y: -size.y / 2, far: h / 2 / half / px + size.z / 2, x: w * 0.57, v: h - low - 26, yaw: 0, pitch: 0, zoom: 1 };
     }
-    const base = kind ? (lying ? { x: w * 0.03, y: h * 0.38, w: w * 0.94, h: Math.min(h * 0.52, h * 0.62 - dockHigh() - 14) } : { x: w * 0.04, y: h * 0.35, w: w * 0.92, h: h * 0.55 }) : { x: w * 0.04, y: 60, w: w * 0.92, h: h - 150 };
+    const base = kind ? (lying ? { x: w * 0.03, y: h * 0.38, w: w * 0.94, h: Math.min(h * 0.52, h * 0.62 - homeDock() - 14) } : { x: w * 0.04, y: h * 0.35, w: w * 0.92, h: h * 0.55 }) : { x: w * 0.04, y: 60, w: w * 0.92, h: h - 150 };
     return { ...shot(base, size.y, size.x, 0), yaw: 0, pitch: 0, zoom: 1 };
   }
   const mix = (a, b, t) => Object.fromEntries(Object.keys(b).map((k) => [k, a[k] + (b[k] - a[k]) * t]));
@@ -178,14 +181,14 @@ export function createRoom({ root, viewer, voice, amps, pedals, photo, onClose }
     // 胴の真ん中から見て外へ 11cm の所で、胴の後ろへ回す
     const out = new THREE.Vector2(jack.at[0], jack.at[1] - mesh.userData.spots.bridge).normalize().multiplyScalar(0.11), edge = own(new THREE.Vector3(jack.at[0] + out.x, jack.at[1] + out.y, 0));
     const far = deep(spots[0]), [hole, tail] = spots.map((v) => put(v.x, v.y, far)), foot = put(spots[0].x, floorAt(), far), [amp1, amp2] = [hole, tail.setZ(hole.z + cable.GRIP * 0.9)];
-    const near = put(base.x, lying ? h * 0.93 : h - dockHigh() - 4, base.far + 0.25), slope = (near.y - foot.y) / (near.z - foot.z), floor = (p) => foot.y + (Math.min(p.z, near.z) - foot.z) * slope; // 手前へ下がって見える床
+    const near = put(base.x, lying ? h * 0.93 : h - homeDock() - 4, base.far + 0.25), slope = (near.y - foot.y) / (near.z - foot.z), floor = (p) => foot.y + (Math.min(p.z, near.z) - foot.z) * slope; // 手前へ下がって見える床
     const back = -0.06, land = new THREE.Vector3(edge.x, 0, Math.min(near.z, -0.12)), path = [root2, root2.clone().addScaledVector(way, 0.03), edge, new THREE.Vector3(edge.x, edge.y - 0.12, back)];
     path.push(land.setY(Math.min(floor(land), edge.y - 0.2)));
     const long = land.z - foot.z, swing = clamp(long * 0.16, 0.12, 0.4), aside = lying ? 0.16 : -0.14, under = new THREE.Vector3(amp2.x + aside, 0, amp2.z + 0.22); // アンプの前へ斜めに垂れて、床に着く
     for (let i = 1; i < 16; i++) { const t = i / 16, p = land.clone().lerp(under, t); p.x += Math.sin(t * Math.PI * 2.1) * swing * Math.sin(t * Math.PI); path.push(p.setY(floor(p))); }
     path.push(under.setY(floor(under)), new THREE.Vector3(amp2.x + aside * 1.1, (amp2.y + under.y) / 2, amp2.z + 0.2), amp2);
     cable.lay({ ends: [{ at, way }, { at: amp1, way: amp2.clone().sub(amp1).normalize() }], path, pins: 3, floor, limit: (p, i) => { if (i < 40) p.z = Math.min(p.z, Math.max(back, -0.02 * i)); } });
-    cable.trim(see === 'guitar' ? 0.42 : 1); // 寄ったときはアンプを出さないので、そこへ上がる線も出さない
+    cable.trim(see === 'guitar' || see === 'edit' ? 0.42 : 1); // 寄ったときと編集の欄を開いたときはアンプを出さないので、そこへ上がる線も出さない
   }
   /** 全体の画面で、アンプが立っている床の高さ */
   const floorAt = () => { const area = ampArea('home'); return area.y + area.h - 4; };
@@ -269,17 +272,17 @@ export function createRoom({ root, viewer, voice, amps, pedals, photo, onClose }
   }
   const hooks = {
     pick: (tool, mm) => { pick.replaceChildren(pickArt(tool, mm)); pick.classList.toggle('is-finger', tool === 'finger'); },
-    pedal: showPedal, custom: () => (item.custom ??= {}), amp: showAmp, set: (values) => front?.set(values), photo, chosen: () => {}, neck: (board, count) => { board.style.gridTemplateRows = `repeat(${count}, auto)`; rows = count; board.style.gridTemplateColumns = fretShares().map((v) => `${(v * 100).toFixed(3)}fr`).join(' '); boarding = board; },
+    pedal: showPedal, custom: () => (item.custom ??= {}), amp: showAmp, set: (values) => front?.set(values), photo, chosen: () => {}, neck: (board, count, last) => { const shares = fretShares(last); board.style.gridTemplateRows = `repeat(${count}, auto)`; rows = count; frets = last; board.style.gridTemplateColumns = shares.map((v) => `${(v * 100).toFixed(3)}fr`).join(' '); board.style.setProperty('--long', shares.reduce((sum, v) => sum + v, 0).toFixed(4)); boarding = board; },
   };
 
   /* ----- 押す指板 ----- */
-  let boarding = null, necked = null, rows = 6; // 画像を敷く指板と、撮り終えた楽器
+  let boarding = null, necked = null, rows = 6, frets = 12; // 画像を敷く指板と、撮り終えた楽器
   /** 選んだ楽器の指板を撮って敷く。組み立て直すので、開いた直後ではなく、指板を見せるときに1度だけ */
   function layNeck() {
     if (!boarding?.offsetWidth || necked === item || !root.open) return; // ピックの欄などで隠れている間は撮らない
     necked = item;
     boarding.querySelector('canvas')?.remove();
-    const image = viewer.neck(item, boarding.firstElementChild.offsetHeight / boarding.offsetWidth);
+    const image = viewer.neck(item, boarding.firstElementChild.offsetHeight / boarding.offsetWidth, frets);
     paint(true);
     if (!image) return;
     image.className = 'isim-board__photo';

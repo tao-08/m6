@@ -153,7 +153,7 @@ for (const pre of ['gt', 'ba']) for (let shape = 0; shape <= range(`${pre}Shape`
 {
   const { OIL, isOil } = await import('../assets/guitar_paint.js');
   const { darker } = await import('../assets/face_shapes.js');
-  const oily = (pre, more) => { const g = make(pre, pre === 'gt' ? 0 : 1, more).geometry; const at = g.userData.finishes.indexOf('oil'); return at < 0 ? 0 : g.groups[at].count / 3; };
+  const oily = (pre, more) => { const g = make(pre, pre === 'gt' ? 0 : 1, more).geometry; return g.userData.finishes.reduce((sum, f, at) => sum + (f === 'oil' || f === 'deco:oil' ? g.groups[at].count / 3 : 0), 0); }; // 板と胴は deco:oil（ステッカーを貼る面）
   assert.deepEqual([oily('gt', {}), oily('ba', {})], [0, 0]);
   const keys = { gt: { gtMetal: 4, gtTail: 5, gtPegColor: 9, gtTip: 9, gtGuardColor: 21 }, ba: { baMetal: 4, baPegColor: 9, baGuardColor: 21 } };
   for (const [pre, list] of Object.entries(keys)) for (const [key, v] of Object.entries(list)) {

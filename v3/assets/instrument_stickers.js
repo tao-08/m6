@@ -37,6 +37,8 @@ const sourceOf = (id) => (Object.hasOwn(BUILTIN, id) ? BUILTIN[id][1] : `instrum
 
 /** 側面の向き angle（度）の、外向きの [x, y] */
 const outward = (angle) => [Math.cos(angle * Math.PI / 180), Math.sin(angle * Math.PI / 180)];
+/** 側面の点を、表（back なら裏）の面を延ばした所の [x, y] にする */
+export const unfold = ({ x, y, z, angle, rim }, back) => outward(angle).map((v, i) => [x, y][i] + v * Math.max(0, back ? z + rim : rim - z));
 /** 保存する形。side（側面）のものだけ、高さ z と向き angle を持つ */
 const shaped = ({ image, x, y, size, turn, back, side, z, angle }) => ({ image, x, y, size, turn, back: Boolean(back), ...(side ? { side: true, z, angle } : {}) });
 
@@ -67,6 +69,7 @@ function createSheets() {
   const rimTexture = new THREE.CanvasTexture(rim);
   Object.assign(rimTexture, { colorSpace: THREE.SRGBColorSpace, premultiplyAlpha: true, anisotropy: 8, generateMipmaps: false, minFilter: THREE.LinearFilter });
   Object.assign(uniforms, {
+    rim: { value: 0.022 }, // 胴の表と裏の高さ。instrument_real.js が楽器ごとに入れる
     side: { value: rimTexture }, sideCount: { value: 0 },
     sideAt: { value: Array.from({ length: STICKER_SIDES }, () => new THREE.Vector4()) },
     sideOut: { value: Array.from({ length: STICKER_SIDES }, () => new THREE.Vector2()) },
@@ -254,12 +257,14 @@ export function createStickers(onDraw, shared, onEdit = () => {}) {
       onEdit(kind);
     },
     /** その点にある一番上のステッカー */
-    hit({ x, y, z, back, side, angle }) {
+    hit({ x, y, z, back, side, angle, rim }) {
       return state[kind].findLast((s) => {
-        if (Boolean(s.side) !== Boolean(side) || (!side && s.back !== back)) return false;
+        if (s.side ? !side : !side && s.back !== back) return false;
         const [w, h] = extent(s);
-        let [dx, dy] = [(x - s.x) * (back ? -1 : 1), s.y - y];
-        if (side) {
+        // 側面では、表と裏から折り曲げて続いている分も選べる
+        const [px, py] = side && !s.side ? unfold({ x, y, z, angle, rim }, s.back) : [x, y];
+        let [dx, dy] = [(px - s.x) * (s.back ? -1 : 1), s.y - py];
+        if (s.side) {
           const [nx, ny] = outward(s.angle);
           if (Math.cos((angle - s.angle) * Math.PI / 180) < 0.5 || Math.abs((x - s.x) * nx + (y - s.y) * ny) > 0.025) return false;
           [dx, dy] = [(x - s.x) * -ny + (y - s.y) * nx, s.z - z];

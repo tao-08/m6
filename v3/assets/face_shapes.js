@@ -86,6 +86,7 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
     if (finishOf) {
       let name = finishOf(real(hex, 0), o.finish);
       if (under && (name === 'metal' || name === 'plastic')) name = `deco:${name}`;
+      if (name === 'oil' && (under || /^(body|guard|bind)/.test(o.finish || ''))) name = 'deco:oil'; // 胴と板のオイルスリック。金具と分ける
       for (let k = 1; k < count; k++) if (finishOf(real(hex, k), o.finish) !== finishOf(real(hex, 0), o.finish)) broken = true;
       if (!faces.has(name)) faces.set(name, []);
       into = faces.get(name);
