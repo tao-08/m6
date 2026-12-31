@@ -46,7 +46,7 @@ export function createRoom({ root, viewer, voice, amps, photo, onClose }) {
     onRing: (string, fret, sway, when, clock) => { strings.ring(string, fret, sway, when, clock); if (sway) strike(string, (when - clock()) * 1000); },
   });
   const turner = createTurner({ stage, canvas: viewer.canvas, camera: viewer.camera, object: viewer.shown, lefty: viewer.lefty, player, draw: () => redraw(), active: () => see === 'guitar' });
-  const strings = createStrings({ stage, canvas: viewer.canvas, camera: viewer.camera, object: viewer.shown, player, draw: () => redraw(), onPoint: (point, down) => { hand = point && { ...point, down }; placePick(); } });
+  const strings = createStrings({ stage, canvas: viewer.canvas, camera: viewer.camera, object: viewer.shown, player, draw: () => redraw(), onPoint: (point, down) => { hand = point && { ...point, down }; placePick(); }, beside: () => see === 'home', onGrab: (id) => { held.delete(id); tap = null; } });
 
   /* ----- 置き方 ----- */
   const wide = () => w > h;
