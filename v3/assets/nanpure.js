@@ -136,7 +136,9 @@
       gain.gain.setValueAtTime(0, t);
       gain.gain.linearRampToValueAtTime(volume, t + .005);
       gain.gain.exponentialRampToValueAtTime(.001, t + dur);
-      osc.connect(gain).connect(audio.destination);
+      const boost = audio.createGain();
+      boost.gain.value = 3; // 画面ごとに全部の音を同じ倍率で上げる（音どうしの差は変えない）
+      osc.connect(gain).connect(boost).connect(audio.destination);
       osc.start(t);
       osc.stop(t + dur);
     });

@@ -1,12 +1,13 @@
-/* 組み立てモードの動き: ピックガード（と裏蓋）のネジ打ち。書き方は instrument_effects.js */
+/* 組み立てモードの動き: ピックガード（と裏蓋）のネジ打ち。ピックアップのネジ（instrument_fx_pscrews.js）も同じ動き。書き方は instrument_effects.js */
 import { camera, sounds } from './instrument_fx_bench.js';
 import { isHead, nearby, screwing, take } from './instrument_fx_drive.js';
 
-export default {
-  id: 'screws',
-  holds: ['screw'],
+/** name の部品のネジを落として締める動き。small = ネジの周りを写す広さの下限（m） */
+export const screwEffect = (id, name, [wide, high] = [0.3, 0.4]) => ({
+  id,
+  holds: [name],
   play(fx) {
-    const part = take(fx, 'screw');
+    const part = take(fx, name);
     if (!part) return null;
     const heads = nearby(part.list.filter(isHead(14)), 4);
     if (!heads.length) return null;
@@ -23,7 +24,7 @@ export default {
       const [xs, ys] = ['x', 'y'].map((k) => list.map((h) => h.center[k]));
       const view = {
         y: (Math.min(...ys) + Math.max(...ys)) / 2 + 0.02, dx: (Math.min(...xs) + Math.max(...xs)) / 2,
-        w: Math.max(0.3, (Math.max(...xs) - Math.min(...xs)) * 1.35), h: Math.max(0.4, (Math.max(...ys) - Math.min(...ys)) * 1.45),
+        w: Math.max(wide, (Math.max(...xs) - Math.min(...xs)) * 1.35), h: Math.max(high, (Math.max(...ys) - Math.min(...ys)) * 1.45),
         yaw: list[0].center.z < 0 ? Math.PI + 0.55 : 0.55, pitch: 0.4,
       };
       stops.push([from, view], [run.length - 150, view]);
@@ -42,5 +43,6 @@ export default {
       },
       end() { noise.stop(); part.release(); },
     };
-  },
-};
+  },});
+
+export default screwEffect('screws', 'screw');

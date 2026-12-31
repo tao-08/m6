@@ -247,7 +247,7 @@ export function noiseOf(fx, { freq, q = 0.7, type = 'bandpass', loud = 0.08 }) {
   source.start();
   return {
     set(level, high = 1) {
-      gain.gain.setTargetAtTime(level * loud, audio.currentTime, 0.03);
+      gain.gain.setTargetAtTime(level * loud * 2.5, audio.currentTime, 0.03);
       filter.frequency.setTargetAtTime(freq * high, audio.currentTime, 0.03);
     },
     end() {
