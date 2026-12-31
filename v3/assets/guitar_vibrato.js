@@ -124,6 +124,30 @@ export function bigsbyFrame(b, { left, right, y, z, r, wide, pivot: [px, py], fr
   add(turned(drum(HEAD_R, Math.max(front, cup - 0.0068), cup, 0.0016, true), px, py, round)); // ばねの受け
 }
 /**
+ * アームが、頭の前の出っ張り（爪）の両側に当たるまで回せる範囲 [後ろへ, 弦の側へ]（rad。描いた形が 0、弦の側が正）。
+ * arm・claw = 上から見た輪郭の点、[px, py] = アームの軸。軸から同じ遠さで、それぞれが占める角度を比べる。描いた形で既に触れていれば、弦の側は 0
+ */
+export function stopsOf(arm, claw, [px, py]) {
+  const polar = (list) => list.map(({ x, y }) => [Math.hypot(x - px, y - py), Math.atan2(y - py, x - px)]);
+  const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  /** 遠さ r で輪郭が占める角度の [端, 端] */
+  const cover = (list, r) => {
+    const cuts = list.flatMap((p, i) => { const q = list[(i + 1) % list.length]; return (p[0] - r) * (q[0] - r) < 0 ? [p[1] + turn(q[1] - p[1]) * (r - p[0]) / (q[0] - p[0])] : []; });
+    const from = cuts.map((a) => turn(a - cuts[0]));
+    return cuts.length ? [cuts[0] + Math.min(...from), cuts[0] + Math.max(...from)] : null;
+  };
+  const [bar, stop] = [polar(arm), polar(claw)], reach = stop.map(([r]) => r), [near, far] = [Math.min(...reach), Math.max(...reach)];
+  let [back, front] = [-2 * PI, PI];
+  for (let i = 1; i < 16; i++) {
+    const r = lerp(near, far, i / 16), [a, c] = [cover(bar, r), cover(stop, r)];
+    if (!a || !c) continue;
+    const middle = turn((c[0] + c[1] - a[0] - a[1]) / 2), wide = (a[1] - a[0] + c[1] - c[0]) / 2; // 真ん中どうしの差と、触れるときの差
+    front = Math.min(front, middle - wide);
+    back = Math.max(back, middle + wide - 2 * PI);
+  }
+  return [Math.min(0, back), Math.max(0, front)];
+}
+/**
  * ビグスビーの、アームと一緒に回る所。ばね、弦の玉と棒、棒の端からばねの上へ回る腕、丸い頭、アームの順に続けて描く。
  * アームの軸は胴の面に垂直ではなく、BIGSBY_TILT だけ胴の端の側へ倒れている。傾ける中心は [pivot, armZ]
  * strings = 弦の x（太い弦から）、armZ = アームの下の面の高さ、path = アームの中心の線 [pivot からの x, y, 幅の半分]
@@ -150,6 +174,8 @@ export function bigsbyRocker(b, { left, right, y, z, wide, bar = BIGSBY_BAR, piv
   // 弦を留める棒と、弦の端の玉
   const outer = right + wide / 2 + 0.0012; // 腕の内側の面。軸受けとの間はわずかに空く
   const arm = 0.0124; // 腕の幅
+  // アームの頭の前に立つ爪。上から見ると、頭に沿う内側の弧と、とがった先
+  const hook = new THREE.Shape().absarc(px, py, HEAD_R + 0.0005, PI * 0.24, PI * 0.86).quadraticCurveTo(px - HEAD_R * 1.12, py + HEAD_R * 0.95, px - HEAD_R * 0.12, py + HEAD_R * 1.72).quadraticCurveTo(px + HEAD_R * 0.55, py + HEAD_R * 1.5, px + (HEAD_R + 0.0005) * Math.cos(PI * 0.24), py + (HEAD_R + 0.0005) * Math.sin(PI * 0.24)).closePath();
   b.moving('rock', () => {
   add(rod(V(left, y, z), V(outer + 0.002, y, z), bar, fine ? 24 : 10), darker(metal, 0.06));
   if (detail > 1) strings.forEach((x, i) => {
@@ -162,8 +188,6 @@ export function bigsbyRocker(b, { left, right, y, z, wide, bar = BIGSBY_BAR, piv
   add(cast(side, 0, arm - 0.0016, 0.001, fine ? 6 : 3).rotateX(PI / 2).rotateZ(PI / 2).translate(outer + 0.0008, 0, 0));
   add(lean(cast(link, seat + 0.0008, armZ - 0.0008, 0.0013, fine ? 12 : 5)));
   add(lean(turned(drum(HEAD_R + 0.0008, seat, armZ - 0.0003, 0.0009, true), px, py, round)));
-  // アームの頭の前に立つ爪。上から見ると、頭に沿う内側の弧と、とがった先
-  const hook = new THREE.Shape().absarc(px, py, HEAD_R + 0.0005, PI * 0.24, PI * 0.86).quadraticCurveTo(px - HEAD_R * 1.12, py + HEAD_R * 0.95, px - HEAD_R * 0.12, py + HEAD_R * 1.72).quadraticCurveTo(px + HEAD_R * 0.55, py + HEAD_R * 1.5, px + (HEAD_R + 0.0005) * Math.cos(PI * 0.24), py + (HEAD_R + 0.0005) * Math.sin(PI * 0.24)).closePath();
   add(lean(cast(hook, seat + 0.002, armZ + 0.0052, 0.0011, fine ? 10 : 4)));
   });
   // アーム: 頭の丸から滑らかに細くなり、先へ向かって少し反り上がる
@@ -190,6 +214,7 @@ export function bigsbyRocker(b, { left, right, y, z, wide, bar = BIGSBY_BAR, piv
     return Array.from({ length: n - 1 }, (_, i) => face - PI / 2 + PI * (i + 1) / n).map((a) => [v.x + (v.z + grow) * Math.cos(a), v.y + (v.z + grow) * Math.sin(a)]);
   };
   const outline = [...right2, ...round2([line.at(-1), line.at(-2)], 0, steps), ...left2.reverse(), ...back].map(([x, y2]) => new THREE.Vector2(px + x, py + y2));
+  b.hinge.turn = stopsOf(outline, hook.getPoints(8), [px, py]);
   const thick = 0.0036;
   const bent = (geo) => { // 反りに沿わせる
     const { position } = geo.attributes;
