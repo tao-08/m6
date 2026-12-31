@@ -20,7 +20,7 @@ import { jackWell, cupJack, longJack, plateJack, sideJack, faceJack, socket } fr
 import { clearKnob, realKnob, knurledKnob, shapedKnob, printedKnob, flutedKnob, rimmedKnob, FULL, LINED } from './guitar_knob.js';
 import { halfway } from './guitar_wiring.js';
 import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, ACTIONS, NECK_SINK, boardRise, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, neckScoop, depthAt, boardEnd, boardPlate, fretWire } from './guitar_neck.js';
-import { BURSTS, burstOf, COLORS, METALS, finishOf, isOil, oilTint, STAINS, LP_BACKS, PICKGUARDS, MISTS, mist, WOOD_HEX, MAPLE, burstMix, FIGURES, noise2, stainAt, DARK, TORTOISE, TORTOISE_PLAIN, GOLD_GUARD, PEARL, CLEAR_GUARD, tortoise, pearl, AURORA, aurora, marble, METAL, MARBLES, ROSE } from './guitar_paint.js';
+import { BURSTS, burstOf, COLORS, METALS, finishOf, isOil, oilTint, STAINS, LP_BACKS, PICKGUARDS, MISTS, mist, WOOD_HEX, MAPLE, burstMix, FIGURES, noise2, stainAt, DARK, TORTOISE, TORTOISE_PLAIN, GOLD_GUARD, METAL_GUARDS, plainGuard, guardFinish, PEARL, CLEAR_GUARD, tortoise, pearl, AURORA, aurora, marble, METAL, MARBLES, ROSE } from './guitar_paint.js';
 import { earTab, PICKUP_BASE_NONE, BASS_PICKUP_HIGH, bassPlaces, replacedPickups, pickupPlaces, pickupSlots, pickupBase, BASS_SLOTS, pickupSpot, PICKUP_BLACK_HUM, PICKUP_HUM_SHAPES, PICKUP_RINGS, PICKUP_SIZES, pickupScrewSpots, drawBassPickup, filterTron, tronBase, drawTrbxPickup, rickPickup, coveredPickup, magnet, openCoils, pickupRing, coveredHum, earedCover, drawPickup, moat, openPlate, poleHole, lid } from './guitar_pickup.js';
 import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, THICK_BOTTOM, PICKUPS_ON_GUARD, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, FLOAT_GAP_BASE, GUARD_OVER_RING, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, HEAD_BLEND, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, LP_BOARD_DEEP, NECK_THICK, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, NECK_BODY, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_ROLL, BOARD_CORNER, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, BOARD_KINDS, MAHOGANY_KIND, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
 import { slotScrew, domeScrew, bridgeTools, fastener, paintScrews, mountScrew } from './guitar_screws.js';
@@ -444,7 +444,7 @@ function stringed(p, bass, detail = 1) {
   if (guard) {
     const guardIdx = p[`${pre}GuardColor`];
     const plain = skins && body.curves?.art && [TORTOISE, TORTOISE_PLAIN].includes(guardIdx);
-    const guardSkin = plain ? 'guard:redtortoise' : (guardIdx > 15 && guardIdx !== GOLD_GUARD) || (skins && guardIdx === PEARL) ? `guard:${guardIdx}` : guardPaint === metal ? 'metal' : 'guard';
+    const guardSkin = plain ? 'guard:redtortoise' : guardFinish(guardIdx, skins);
     const seen = `#${new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.3).getHexString()}`; // デフォルメの透明アクリル。胴の色を淡くする
     // 曲線の形の大・小は絵の曲線のまま使う。ほかは点を胴の内側へ寄せる
     const curve = body.curves && (body.curves.guard || (guard === 2 ? body.curves.guardLarge : guard === 1 ? body.curves.guardSmall : null));
@@ -458,7 +458,7 @@ function stringed(p, bass, detail = 1) {
     const plies = p.real && !(glued && guardIdx === TORTOISE) && !body.curves?.art && !body.curves?.guardPly ? pliesOf(pre, p[`${pre}Shape`], guard, guardIdx) : null;
     const beveled = plies !== null;
     const line = beveled ? simplify(shape.getPoints(split(detail > 1 ? 16 : 5)).map((v) => [v.x, v.y]), 0.0002) : null; // 滑らかにした分の点を、まっすぐな所で減らす
-    const plexi = detail > 2 && p.real && !bass && GRETSCHES.includes(p.gtShape) && (guardIdx < 12 || guardIdx === GOLD_GUARD || guardPaint === metal); // 1色の板は、透明アクリルの裏に塗った色
+    const plexi = detail > 2 && p.real && !bass && GRETSCHES.includes(p.gtShape) && (guardIdx < 12 || guardIdx === GOLD_GUARD || METAL_GUARDS.includes(guardIdx)); // 1色の板は、透明アクリルの裏に塗った色
     if (plexi) plexiGuard(b, shape, { from: front - 0.0005, top: front + 0.0105 - GUARD_DROP, paint: guardPaint, segments: split(fine[1]) });
     else if (!beveled) {
       const plate = new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: false, curveSegments: split(fine[detail > 1 ? 1 : 0]) }).translate(0, 0, front - 0.0015);
@@ -480,7 +480,7 @@ function stringed(p, bass, detail = 1) {
       b.add(new THREE.ShapeGeometry(new THREE.Shape(face.map(([x, y]) => new THREE.Vector2(x, y)))).translate(0, 0, front + high), guardPaint, { finish: guardSkin });
     }
     // ボディとピックガードが同色のとき（白同士・模様付きは除く）、SG や ES-335 と同様に白い縁取りを付ける
-    const sameGuard = !pattern && (guardIdx < 16 || guardIdx === GOLD_GUARD) && guardPaint.toLowerCase() !== '#f4f2ee'
+    const sameGuard = !pattern && plainGuard(guardIdx) && guardPaint.toLowerCase() !== '#f4f2ee'
       && (guardPaint.toLowerCase() === color.toLowerCase() || (!bursts && COLORS[index]?.toLowerCase() === guardPaint.toLowerCase()));
     if (!beveled && ((body.curves?.guardLine && guardIdx === 1) || (sameGuard && !plexi))) b.add(band(rimline(), 0.0028, front + 0.0114), body.curves?.guardLine || '#f4f2ee');
     if (body.curves?.guardPly && guardIdx === 1) for (const d of body.curves.guardPly) guardPlies(b, cut(d).getPoints(split(detail > 1 ? 12 : 6)).map((v) => [v.x, v.y]), front + 0.0112, -1);
@@ -505,13 +505,13 @@ function stringed(p, bass, detail = 1) {
   if (guard && body.curves?.guardTier && !lifted) { // 上に浮かせて重ねる2枚目
     const { edge, colour } = { edge: body.curves.guardTier, colour: p[`${pre}GuardColor`] === CLEAR_GUARD ? color : guardPaint };
     const idx = p[`${pre}GuardColor`];
-    b.add(new THREE.ExtrudeGeometry(curveShape(edge, body.curves.scale), { depth: 0.0022, bevelEnabled: false, curveSegments: detail > 1 ? 10 : 4 }).translate(0, 0, front + 0.0145), colour, { finish: (idx > 15 && idx !== GOLD_GUARD) || (skins && idx === PEARL) ? `guard:${idx}` : guardPaint === metal ? 'metal' : 'guard' });
+    b.add(new THREE.ExtrudeGeometry(curveShape(edge, body.curves.scale), { depth: 0.0022, bevelEnabled: false, curveSegments: detail > 1 ? 10 : 4 }).translate(0, 0, front + 0.0145), colour, { finish: guardFinish(idx, skins) });
     if (detail > 1) for (const [x, y] of body.curves.screws?.guardTier || []) b.add(cylinder(0.0035, 0.0035, 0.0045, V(), 8).rotateX(PI / 2).translate(x * body.curves.scale / 1000, -y * body.curves.scale / 1000, front + 0.0123), colour); // ネジの下の台
   }
   if (p.real) b.shift(guardFrom, (y, z) => (z - front > 0.004 ? GUARD_DROP : 0)); // ピックガードは実物に近い厚みにする
   if (guard && body.curves?.guardTier && lifted) {
     const idx = p[`${pre}GuardColor`];
-    raisedGuard(b, body.curves, { from: front + 0.0105 - GUARD_DROP, area: guardArea, colour: idx === CLEAR_GUARD ? color : guardPaint, finish: (idx > 15 && idx !== GOLD_GUARD) || (skins && idx === PEARL) ? `guard:${idx}` : guardPaint === metal ? 'metal' : 'guard', shade: idx < 16 || idx === GOLD_GUARD, metal, screws: p.screws, detail });
+    raisedGuard(b, body.curves, { from: front + 0.0105 - GUARD_DROP, area: guardArea, colour: idx === CLEAR_GUARD ? color : guardPaint, finish: guardFinish(idx, skins), shade: plainGuard(idx), metal, screws: p.screws, detail });
   }
   const lg = (guard === 2 && body.curves?.largeGuard) || (guard === 1 && body.curves?.smallGuard);
   const c = lg ? { ...body.curves, ...lg } : body.curves;
@@ -1656,7 +1656,7 @@ function stringed(p, bass, detail = 1) {
   }
   b.part('body');
   const backFrom = b.size();
-  if (p.real) backDetails(b, { skin: woodSkin('body', age), pre, shapeIndex: p[`${pre}Shape`], poly, body, rim, front, neckHalf: heelHalf ?? (real ? real.neck[1] * unit : width) / 2, color: edgeColor, metal, detail, contour: shaped, belly: carve?.belly, tint: backTint, backEdge, lid: !bass && p.gtLid ? lidLook(p.gtGuardColor, guardPaint, metal) : null, plate: plateOf(p, pre, c), lefty: p.lefty, open: Boolean(p.flow) });
+  if (p.real) backDetails(b, { skin: woodSkin('body', age), pre, shapeIndex: p[`${pre}Shape`], poly, body, rim, front, neckHalf: heelHalf ?? (real ? real.neck[1] * unit : width) / 2, color: edgeColor, metal, detail, contour: shaped, belly: carve?.belly, tint: backTint, backEdge, lid: !bass && p.gtLid ? lidLook(p.gtGuardColor, guardPaint) : null, plate: plateOf(p, pre, c), lefty: p.lefty, open: Boolean(p.flow) });
   b.part('lid');
   const lids = [];
   if (p.real && detail > 1 && body.curves?.lids) lids.push(...backLids(b, body.curves, rim + (shaped ? BACK_LAYER : 0), metal, ['trem', 'prs', 'floyd'].includes(bridgeKind(p, c, body, bass))));

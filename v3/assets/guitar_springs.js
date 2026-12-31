@@ -2,7 +2,7 @@
 import * as THREE from './toon/vendor/three.module.js';
 import { PI, lerp, darker, box, V, rod, outline } from './face_shapes.js';
 import { circle } from './guitar_geometry.js';
-import { DARK, TORTOISE, TORTOISE_PLAIN, CLEAR_GUARD, GOLD_GUARD, PEARL } from './guitar_paint.js';
+import { DARK, TORTOISE, TORTOISE_PLAIN, CLEAR_GUARD, guardFinish } from './guitar_paint.js';
 import { MM } from './guitar_rules.js';
 import { domeScrew } from './guitar_screws.js';
 
@@ -66,9 +66,8 @@ export function clawGround(body, back) {
 }
 
 /** 裏蓋の色と質感。ピックガードと同じ素材にする（番号は gtGuardColor） */
-export function lidLook(index, color, metal) {
-  const pattern = [TORTOISE, TORTOISE_PLAIN].includes(index) ? 'redtortoise' : index === PEARL || (index > 15 && index !== GOLD_GUARD) ? index : null;
-  return { color, finish: pattern ? `guard:${pattern}` : color === metal ? 'metal' : 'guard', clear: index === CLEAR_GUARD };
+export function lidLook(index, color) {
+  return { color, finish: [TORTOISE, TORTOISE_PLAIN].includes(index) ? 'guard:redtortoise' : guardFinish(index, true), clear: index === CLEAR_GUARD };
 }
 function drawLid(b, y0, back, { color, finish }, metal, detail) {
   const fine = detail > 2;

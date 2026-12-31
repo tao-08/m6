@@ -16,8 +16,7 @@ export const PICKGUARD_COLORS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2
   `radial-gradient(circle closest-side, transparent 70%, #f4f2ee 72% 79%, #17150f 81% 85%, #f4f2ee 87% 94%, transparent 96%), ${TORTOISE_SWATCH}`,
   // ホワイトパール（淡いかけらの見本）
   'conic-gradient(from 20deg at 34% 38%, #ffffff 0 14%, #c4c8cb 0 31%, #eeeeeb 0 52%, #d6d8d9 0 70%, transparent 0), conic-gradient(from 200deg at 66% 64%, #d0d3d5 0 18%, #ffffff 0 36%, #bfc4c8 0 50%, #f3f3f0 0 68%, transparent 0), #e4e6e6',
-  // パーツと同じ色（金・銀の見本）
-  'linear-gradient(135deg, #d2ab4c 0 50%, #c3c8d2 50%)',
+  '#c3c8d2', // パーツと同じ（見本は guardSwatches が決める）
   TORTOISE_SWATCH,
   // マーブル2色と透明アクリル
   'radial-gradient(ellipse 60% 16% at 30% 30%, #55555e 0 30%, transparent 80%), radial-gradient(ellipse 50% 12% at 70% 55%, #3f3f48 0 25%, transparent 80%), radial-gradient(ellipse 55% 14% at 38% 78%, #7b7b85 0 30%, transparent 80%), #f2f2f5',
@@ -25,11 +24,13 @@ export const PICKGUARD_COLORS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2
   'linear-gradient(135deg, #ffffff 0 18%, transparent 18% 30%, #ffffff 30% 36%, transparent 36%), #d3e4ec',
   // オーロラパール
   'conic-gradient(from 20deg at 32% 34%, #f4dfe8 0 18%, #f8f6f2 0 34%, #ddefe8 0 56%, #dfe5f5 0 74%, transparent 0), conic-gradient(from 210deg at 68% 66%, #f5eeda 0 20%, #e6dff2 0 42%, #f8f6f2 0 58%, #dcecf2 0 78%, transparent 0), #f1eef0',
-  '#b9994f', OIL_SWATCH];
+  '#b9994f', OIL_SWATCH, '#d2ab4c', '#c3c8d2'];
 // 並べる順。番号は保存した値なので変えず、後から足した白の無いべっ甲をべっ甲の隣に置く
-export const PICKGUARD_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 13, 19, 16, 17, 18, 20, 21, 14];
-export const PICKGUARD_NAMES = ['白', '黒', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '茶', 'ベージュ', 'べっ甲・白バインディング', 'ホワイトパール', 'パーツと同じ', 'べっ甲', 'ホワイトマーブル', 'ワインマーブル', '透明', 'オーロラパール', 'ゴールド', 'オイルスリック'];
+export const PICKGUARD_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 13, 19, 16, 17, 18, 22, 23, 20, 21, 14];
+export const PICKGUARD_NAMES = ['白', '黒', 'クリーム', '赤', '青', '水色', '緑', '黄', 'ピンク', '紫', '茶', 'ベージュ', 'べっ甲・白バインディング', 'ホワイトパール', 'パーツと同じ', 'べっ甲', 'ホワイトマーブル', 'ワインマーブル', '透明', 'オーロラパール', 'アンティークゴールド', 'オイルスリック', '金', '銀'];
 export const METALS = [['#c3c8d2', '銀'], ['#d2ab4c', '金'], ['#55565f', '黒'], ['#e2d5bb', 'ベージュ'], [OIL_SWATCH, 'オイルスリック']];
+/** ピックガードの色の見本。「パーツと同じ」は、今のパーツの色で見せる。metal = gtMetal・baMetal */
+export const guardSwatches = (metal) => PICKGUARD_COLORS.map((c, i) => (i === 14 ? METALS[metal][0] : c));
 /**
  * テールピースのタブの「標準」に並べる番号（FaceParts.BRIDGES のうち、そのモデルで実際に売られたものと、よく使われるもの）。残りは「その他」に出す。
  * グレッチの 0 は純正の G カットアウト。3機種とも工場出荷はビグスビーだが、グレッチの定番なので入れる（ユーザーの指示）
