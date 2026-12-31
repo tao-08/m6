@@ -40,6 +40,8 @@ export const tailSlot = (end, half, u) => [-half - 1.6 * u, end - 4 * u, half + 
 /**
  * ジャズマスター・ジャガーの弦留めの、板の上の部品（オールパーツ SB-0211 とハロンの同型の写真）。
  * 弦を掛ける金具は、板の穴から立つ壁の上を後ろへ丸く折った1枚の金属。壁の6つの穴に弦を通し、玉を壁の後ろで止める。
+ * 金具は板の下で折れて、アームの受けのある所までネックの側へ伸びる1枚の板。折れ目を、板の裏に留めた刃が支える（フェンダーの特許 US2972923）。
+ * アームを動かすと、金具・弦の玉・受けが、刃を支点に一緒に傾く。刃の深さは写真からの推測
  * top = 板の上の面、end = 壁のネック側の面、button・collar = 止めるボタンとアームの受けの [x, y]。返す値は、弦を通す穴の板からの高さ
  */
 export function offsetTail(b, { top, end, half, u, metal, step, count, button, collar }) {
@@ -67,20 +69,23 @@ export function offsetTail(b, { top, end, half, u, metal, step, count, button, c
   const sheet = new THREE.BufferGeometry();
   sheet.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
   sheet.computeVertexNormals();
-  t.add(smoothNormals(sheet));
-  for (let i = 0; i < count; i++) {
+  b.hinge = { kind: 'plate', y: end, z: top - 0.004, anchor: [end, top + hole] };
+  b.moving('rock', () => t.add(smoothNormals(sheet)));
+  for (let i = 0; i < count; i++) b.moving('rock', () => {
     const x = (i - (count - 1) / 2) * step;
     b.add(new THREE.CircleGeometry(0.0015, 12).rotateX(-PI / 2).translate(x, end + 0.0001, top + hole), DARK);
     t.barX(0.0019, 0.0032, x, end - thick - 0.0019, top + hole, BRASS, 10); // 弦の端の玉
-  }
+  });
   const turned = ([x, y], line, hex = metal) => t.add(new THREE.LatheGeometry(line.map(([r, z]) => new THREE.Vector2(r, z)), 28).rotateX(PI / 2).translate(x, y, top), hex);
   // 揺れを止めるボタンと、横へずらすための細い穴
   t.stud(0.0024, button[0] + 0.0036, button[1] - 0.0046, top, top + 0.0002, DARK, 16);
   turned(button, [[0.0044, 0], [0.0044, 0.0009], [0.0054, 0.0013], [0.0056, 0.0018], [0.0056, 0.0032], [0.0051, 0.0038], [0, 0.0039]]);
-  // アームの受け。板の丸い穴から立つ筒
+  // アームの受け。板の丸い穴から立つ筒。引き上げても、穴との間があかない長さにする
   t.stud(0.0068, ...collar, top, top + 0.0002, DARK, 28);
-  turned(collar, [[0.0058, 0], [0.0058, 0.001], [0.0052, 0.0016], [0.0043, 0.0018], [0.0043, 0.0122], [0.0039, 0.0126], [0.0031, 0.0126], [0.0031, 0.011]]);
-  t.dot(0.0031, ...collar, top + 0.0112, DARK);
+  b.moving('rock', () => {
+    turned(collar, [[0.0043, -0.003], [0.0043, 0], [0.0058, 0], [0.0058, 0.001], [0.0052, 0.0016], [0.0043, 0.0018], [0.0043, 0.0122], [0.0039, 0.0126], [0.0031, 0.0126], [0.0031, 0.011]]);
+    t.dot(0.0031, ...collar, top + 0.0112, DARK);
+  });
   return hole;
 }
 // アームの角の点 [受けから高い弦の側, ネックの側, 表の面からの高さ]（mm）。写真の形: ほぼ直角に立ち上がり、カクッと折れて伸び、途中でほぼ水平のまま低い弦の側へ15度折れて、先は弦と平行になる

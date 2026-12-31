@@ -3,11 +3,11 @@ import * as THREE from './toon/vendor/three.module.js';
 import { PI, lerp, outline } from './face_shapes.js';
 import { flatMesh } from './guitar_geometry.js';
 import { DARK } from './guitar_paint.js';
-import { MM } from './guitar_rules.js';
+import { MM, TREMOLO } from './guitar_rules.js';
 import { headStud } from './guitar_screws.js';
 
 const BLACK = '#2b2b30'; // ネジとつまみ。パーツの色を変えても黒のまま
-const CREST = 11.3; // 台のネック側の縁から、弦を支える所まで（mm）
+const CREST = TREMOLO.floyd.front; // 台のネック側の縁から、弦を支える所まで（mm）
 const PLATE = [0.0088, 0.0126]; // 台の下と上の面（胴の面から）。弦を支える所はここから 9.4mm 上
 
 /** アームを差す受けの中心 [x, y]。y = 弦を支える所、span = 両端の弦の間 */
@@ -63,7 +63,7 @@ function engrave(t, x, y0, y1, z, high, mirrored) {
  * フロイドローズ。寸法は公式の図面（mm）。前後は台のネック側の縁から測る。
  * 台は角の切り欠きで2本の柱に掛かり、駒ごとの長いボルトが後ろの棚の下をくぐって外へ出る。棚の上のつまみは微調整
  */
-export function floydRose(t, xs, { y, f, step, stagger, top, lefty }) {
+export function floydRose(t, xs, { still, y, f, step, stagger, top, lefty }) {
   const y0 = y + CREST * MM;
   const at = (v) => y0 - v * MM;
   const [low, high] = PLATE.map((z) => f + z);
@@ -72,7 +72,7 @@ export function floydRose(t, xs, { y, f, step, stagger, top, lefty }) {
   const [left, right] = [post + 6.6 * MM, post + 10.8 * MM]; // アームの受けがある側が広い
   // 台
   const notch = (s, x) => { // ネックの側へ開いた切り欠き。左から右へ
-    s.lineTo(x - 5.2 * MM, y0).lineTo(x - 3.6 * MM, at(3)).absarc(x, at(3.4), 3.6 * MM, PI, PI * 2, false).lineTo(x + 5.2 * MM, y0);
+    s.lineTo(x - 5.2 * MM, y0).lineTo(x - 3.6 * MM, at(3)).absarc(x, at(CREST - TREMOLO.floyd.pivot), 3.6 * MM, PI, PI * 2, false).lineTo(x + 5.2 * MM, y0);
   };
   const r = 5 * MM;
   const base = new THREE.Shape().moveTo(-left, at(1));
@@ -84,11 +84,11 @@ export function floydRose(t, xs, { y, f, step, stagger, top, lefty }) {
   const edge = 0.0005;
   t.add(new THREE.ExtrudeGeometry(base, { depth: high - low - edge * 2, bevelEnabled: true, bevelSize: edge, bevelThickness: edge, bevelOffset: -edge, bevelSegments: 2, curveSegments: 7 }).translate(0, 0, low + edge));
   t.block(50 * MM, 9 * MM, 0, at(20), f - 0.001, low, t.dim(0.35)); // 台の下のブロック
-  for (const x of [-post, post]) { // 首のくびれに台が掛かる柱。表が丸く下がる形でも浮かないように、深く埋める
+  still(() => { for (const x of [-post, post]) { // 首のくびれに台が掛かる支点の柱。台が傾いても動かない。表が丸く下がる形でも浮かないように、深く埋める
     const line = [[4.9, -4], [4.9, 1.2], [3.5, 1.2], [3.5, 8.6], [2.6, 10.4], [4.25, 13.4], [4.25, 13.9], [3.9, 14.2], [1.7, 14.2]].map(([a, h]) => new THREE.Vector2(a * MM, h * MM));
-    t.add(new THREE.LatheGeometry(line, 20).rotateX(PI / 2).translate(x, at(3.4), f));
-    t.add(new THREE.CircleGeometry(1.75 * MM, 6).translate(x, at(3.4), f + 14.1 * MM), DARK);
-  }
+    t.add(new THREE.LatheGeometry(line, 20).rotateX(PI / 2).translate(x, at(CREST - TREMOLO.floyd.pivot), f));
+    t.add(new THREE.CircleGeometry(1.75 * MM, 6).translate(x, at(CREST - TREMOLO.floyd.pivot), f + 14.1 * MM), DARK);
+  } });
   engrave(t, -post - 0.6 * MM, at(34), at(10.6), high + 0.0002, 3.9 * MM, lefty);
   // 後ろの棚。台から斜めに立ち上がり、上が平ら
   const shelf = (reach + 6.7 * MM) * 2;

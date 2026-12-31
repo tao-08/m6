@@ -2,6 +2,19 @@
 
 export const THICKNESS = 0.052; // 胴の厚み（面取りを含む）
 export const MM = 1 / 920; // 実物の 1mm
+/**
+ * 台ごと傾くトレモロの、弦を支える所（1弦の駒）からの前後（mm）。front = 台のネック側の縁、pivot = 台を留めるネジか柱の列。ここを支点に傾く
+ * rear = 引き上げられるように浮かせておく、台の後ろの高さ（ネジの所は胴に着いたまま、斜めになる）、float = 台を胴と平行に浮かせる高さ
+ *  trem   台は縁からネジまで約4mm、前後40mm（Allparts と Gotoh の写真・寸法）。ナットからネジまで 25.25 ± 1/16 インチ（StewMac）なので、音程を合わせた駒までは 8〜11mm。後ろは Fender の調整の目安 1/8 インチ
+ *  post2  2本の柱の形（ジャクソン）。柱は縁の近く。後ろの高さは trem と同じと置いた
+ *  prs    台の絵の、ネジの列。平行に 1/16 インチ浮かせる（PRS の調整の手引き）
+ *  floyd  公式の図面。台の縁の切り欠きが柱に掛かる
+ */
+export const TREMOLO = { trem: { front: 13.7, pivot: 9.6, rear: 3.2 }, post2: { front: 13.7, pivot: 8.6, rear: 3.2 }, prs: { front: 14.3, pivot: 10.4, float: 1.6 }, floyd: { front: 11.3, pivot: 7.9 } };
+/** ブリッジの種類（bridgeKind）から、TREMOLO の寸法。台ごと傾かない形は undefined */
+/** ジャズマスターとジャガーのブリッジ。胴の筒の底に足の先が載るだけで、弦と一緒に前後へ揺れる（フェンダーの特許 US2972923）。胴の表から足の先までの深さ（mm）は推測 */
+export const SWAY_DEEP = 25;
+export const tremoloOf = (kind, p) => TREMOLO[kind === 'trem' && p.gtShape === 13 ? 'post2' : kind];
 /** 透明のスピードノブの外形（mm）。base・top = 底と上の半径、tall = 高さ、soft = 上の縁の丸み。中の構造は instrument_knob.js */
 export const LENS = { base: 12.9, top: 12.1, tall: 12.3, soft: 0.3 };
 /** 角ばった透明のノブの外形（mm）。12面で、半径は角まで。base・waist・top = 底・折れ目・上の半径、bend = 折れ目の高さ。3枚の写真の角の位置から、底の半径を 12.9mm と置いて求めた */
