@@ -20,7 +20,7 @@ const INSTRUMENT_LATER = [
     'instrument_pedal_front', 'pedal_board', 'pedal_board_data', 'pedal_model',
 ];
 
-/** 楽器の音（「サウンド」「演奏する」「楽器を弾く」と、アンプ・中の配線）を管理者だけに出す。全員に出すときは false にする */
+/** 楽器の音（シミュレーターのプレイ、「演奏する」「楽器を弾く」と、アンプ・中の配線）を管理者だけに出す。全員に出すときは false にする */
 const INSTRUMENT_SOUND_ADMIN_ONLY = true;
 
 /** この人に楽器の音を出すか。画面は data-voice の有無で分ける（assets/instrument_sim.js・instrument_gallery.js） */
