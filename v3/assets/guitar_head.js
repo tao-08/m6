@@ -253,7 +253,7 @@ export function curveHead(b, c, { top, front, width, face, color, edgeColor, pai
   b.add(box(w * k, h * k, nutTop - 0.012, V(x * k + w * k / 2, top - (y + h / 2) * k, front + (nutTop + 0.012) / 2)), c.nutColor || '#f4efe2');
 }
 /** ナットの先に残る指板。少し平らに続いてから、ヘッドの面へ丸く下りる */
-function boardLip(b, { join, top, front, width, mm, board, boardFinish }) {
+function boardLip(b, { join, top, front, width, mm, board, boardFinish, making }) {
   const flat = 2 * mm;
   let end = Math.min(8.5 * mm, join.flat);
   const span = (y) => { const [l, r] = join.sides(y); return r - l; };
@@ -267,6 +267,10 @@ function boardLip(b, { join, top, front, width, mm, board, boardFinish }) {
   const quads = (make) => flatMesh(rows.slice(1).flatMap((far, i) => { const [p, q, r, t] = make(rows[i], far); return [...p, ...q, ...r, ...p, ...r, ...t]; }));
   const height = (y) => { const i = Math.max(1, rows.findIndex((v) => v.y >= y - top) % rows.length); if (y - top >= end) return join.face(y - top, front); const [a, z] = [rows[i - 1], rows[i]]; return a.z + (z.z - a.z) * (y - top - a.y) / (z.y - a.y); }; // 面の向きを決めるための高さ
   b.add(alongSlope(quads((a, z) => [[a.l, top + a.y, a.z], [a.r, top + a.y, a.z], [z.r, top + z.y, z.z], [z.l, top + z.y, z.z]]), height), board, { finish: boardFinish });
+  if (making) { // ナットの置き場の、先の側の壁
+    const [{ l, r, z }] = rows, low = front + 0.015 - BOARD_DEEP;
+    b.add(flatMesh([[l, top, low], [r, top, low], [r, top, z], [l, top, low], [r, top, z], [l, top, z]].flat()), board, { finish: boardFinish });
+  }
   for (const s of ['l', 'r']) b.add(quads((a, z) => {
     const wall = [[a[s], top + a.y, a.face - 0.0005], [a[s], top + a.y, a.z], [z[s], top + z.y, z.z], [z[s], top + z.y, z.face - 0.0005]];
     return s === 'l' ? wall.reverse() : wall;
