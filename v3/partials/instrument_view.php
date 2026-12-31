@@ -1,5 +1,5 @@
 <?php
-/** 楽器のプレビュー（ギャラリーと「楽器を弾く」）と、その JS。使う側が $mine（本人の楽器か）と $editable（メモと公開を変えられるか）を用意する */
+/** 楽器のプレビュー（ギャラリーと「サウンドシミュレーター」）と、その JS。使う側が $mine（本人の楽器か）と $editable（メモと公開を変えられるか）を用意する */
 ?>
 <?= sheet_open('igal-view', 'プレビュー', true) ?>
     <div class="igal-view__stage" data-view-stage>

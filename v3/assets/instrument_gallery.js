@@ -1,4 +1,4 @@
-/* ギャラリー（instrument_gallery.php）と「楽器を弾く」（instrument_play.php）。楽器をリアルモードの画像にして、横にゆっくり流す。触っている間は止まる。
+/* ギャラリー（instrument_gallery.php）と「サウンドシミュレーター」（instrument_play.php）。楽器をリアルモードの画像にして、横にゆっくり流す。触っている間は止まる。
  * 押すと、回して見られるプレビューを開く */
 import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
@@ -16,7 +16,7 @@ const root = document.getElementById('igal');
 const track = root.querySelector('.igal__track');
 const items = JSON.parse(root.dataset.items);
 const originals = [...track.children];
-// 「楽器を弾く」の代表的な機種は番号だけで届く。中身は、その形の標準
+// 「サウンドシミュレーター」の代表的な機種は番号だけで届く。中身は、その形の標準
 for (const item of items) if (item.preset !== undefined) item.parts = Object.fromEntries([['Shape', item.preset], ...Object.entries(window.FaceParts.SHAPE_DEFAULTS[item.kind]?.[item.preset] || {})].map(([key, v]) => [item.kind + key, v]));
 /** 機種名 */
 const shapeName = (item) => SHAPE_NAMES[item.kind]?.[window.FaceParts.normalize(item.parts)[`${item.kind}Shape`]] ?? '';
@@ -132,14 +132,14 @@ function createViewer() {
       if (shown) shown.visible = true;
       return url;
     },
-    /** 操作の指板に使う、ナットから12フレットまでの画像（canvas）。shape = 画面での1段の高さ ÷ 指板の幅。呼んだ側で描き直す。弦の無い楽器は null */
-    neck(item, shape) {
+    /** 操作の指板に使う、ナットから frets フレットまでの画像（canvas）。shape = 画面での1段の高さ ÷ 指板の幅。呼んだ側で描き直す。弦の無い楽器は null */
+    neck(item, shape, frets) {
       if (shown) shown.visible = false;
       const obj = build(item, 3, false, { board: slimOf(item.kind, shape) });
       look.set(scene, { gloss: false, light: true }); // 照り返しで、フレットや弦が読みにくくならないように
       const seen = extra.filter((v) => v.visible);
       for (const v of seen) v.visible = false;
-      const image = shootNeck({ renderer, scene, mesh: obj.children[0], lefty: Boolean(item.parts.lefty) });
+      const image = shootNeck({ renderer, scene, mesh: obj.children[0], lefty: Boolean(item.parts.lefty), frets });
       for (const v of seen) v.visible = true;
       drop(obj);
       if (shown) shown.visible = true;
