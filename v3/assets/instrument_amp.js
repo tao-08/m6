@@ -1343,8 +1343,9 @@ export function createAmp(kind, knobs, rate) {
       way.load.push(way.current);
       return way.sound(way.load.mass.i) * model.level;
     };
+    let held = 0;
     return {
-      turn, preamp: tone, chorus, right: null, // right = 右のスピーカーの音。左と同じときは null
+      turn, preamp: tone, chorus, wide: false, right: null, // right = 右のスピーカーの音。左と同じときは null
       /** 絵に出す値: 入力の電圧, 入口・歪みの FET の電流, ダイオードの電流, 後の FET の電流, 出力の上と下のトランジスタの電流（押す側と引く側が交代で流す）, コーンの位置 */
       probe: (v) => (one ? still : [v, front.i[1], rear.i[4], rear.i[2], rear.i[1]]).concat([max(0, left.current), max(0, -left.current), load.spring.i, ...aside(v)]),
       run(v) {
@@ -1354,9 +1355,9 @@ export function createAmp(kind, knobs, rate) {
         const y = dc(tone.run(v * scale) - rest);
         if (one) return play(left, y);
         const wet = k.reverb > 0 ? k.reverb * reverb.run(y) : 0, dry = rails(soft(y) * 15.5, 8.3);
-        chorus.sway.turn(k);
-        if (k.sway) this.right = play(right, chorus.run(y) + wet);
-        else if (this.right !== null) { this.right = null; }
+        if (k.sway) { held = 0.05 * rate; chorus.sway.turn(k); }
+        this.wide = k.sway > 0;
+        this.right = held-- > 0 ? play(right, chorus.run(y) + wet) : null; // 切った後も、左右が同じ音に戻るまで少し続ける
         return play(left, dry + wet);
       },
     };
@@ -1444,13 +1445,34 @@ export function createTap(amp, rate, span) {
   };
 }
 
-const SPILL = 0.35; // 左右のスピーカーの前にマイクを1本ずつ置いたとき、反対側の音が入る割合（推定）
+/* 左右のスピーカーの音が、空気の中で混ざる所（JC-120 の空間合成）。
+ * それぞれのスピーカーの正面 20cm（推定）で左右の音を拾う。反対側のスピーカーの音は、道が長いぶん遅れて小さく、斜めに出るので高い音が減る。
+ * GAP = 2つの中心の間隔（実物の写真から。amp_panel.js の 172mm × 2）、RADIUS = 12インチのコーンの半径 */
+const GAP = 0.344, NEAR = 0.2, RADIUS = 0.13, SOUND = 343, FAR = Math.hypot(GAP, NEAR);
+export const AIR = { level: NEAR / FAR, delay: (FAR - NEAR) / SOUND, cut: 1.616 * SOUND / (2 * PI * RADIUS * GAP / FAR) }; // cut = 丸い板の音が、この向きで 3dB 下がる高さ
+/** run(左, 右, 分けるか) の後、left・right に左右で聞こえる音が入る。分けない間は、左の音を両方に返す */
+export function airOf(rate) {
+  const n = Math.round(AIR.delay * rate), a = new Float64Array(n), b = new Float64Array(n), one = lowPass(rate, AIR.cut), two = lowPass(rate, AIR.cut), step = 1 / (0.03 * rate), even = 1 / Math.hypot(1, AIR.level);
+  let at = 0, wide = 0;
+  return {
+    left: 0, right: 0,
+    run(y, z, apart = true) {
+      wide = apart ? min(1, wide + step) : max(0, wide - step); // 切り替えたときに、音が飛ばないように
+      z ??= y;
+      const [fromLeft, fromRight] = [one(a[at]), two(b[at])], near = 1 + wide * (even - 1), far = wide * even * AIR.level;
+      a[at] = y; b[at] = z; at = (at + 1) % n;
+      this.left = near * y + far * fromRight;
+      this.right = near * (y + (z - y) * wide) + far * fromLeft;
+      return wide > 0;
+    },
+  };
+}
 /** rate = 元の速さ。process(input, output) は同じ長さの Float32Array */
 export function createProcessor(kind, knobs, rate) {
   const amp = createAmp(kind, knobs, rate * OVER);
-  const past = new Float64Array(TAPS * 2), fine = new Float64Array(WINDOW.length * 2), other = new Float64Array(WINDOW.length * 2);
+  const past = new Float64Array(TAPS * 2), fine = new Float64Array(WINDOW.length * 2), other = new Float64Array(WINDOW.length * 2), air = AMPS[kind].solid && airOf(rate * OVER);
   const rest = Float32Array.from(amp.probe(0)); // 音が無いときの値
-  let at = 0, to = 0, tap = null, send = null;
+  let at = 0, to = 0, tap = null, send = null, apart = 0; // apart = 左右が違う間だけ、右も計算する
   return {
     amp,
     /** 絵を見ている間だけ、波形を to へ渡す。span = 1枚の長さ（秒）。to が null なら止める */
@@ -1465,15 +1487,16 @@ export function createProcessor(kind, knobs, rate) {
           let u = 0;
           for (let i = 0; i < TAPS; i++) u += past[at + i] * WINDOW[(TAPS - 1 - i) * OVER + p];
           let y = amp.run(u * OVER);
-          const z = amp.right ?? y;
-          if (right) { other[to] = other[to + WINDOW.length] = (z + y * SPILL) / (1 + SPILL); y = (y + z * SPILL) / (1 + SPILL); } else if (z !== y) y = (y + z) / 2;
+          let z = y;
+          if (right && air) { if (air.run(y, amp.right, amp.wide)) apart = WINDOW.length; y = air.left; z = air.right; } else if (amp.right !== null && air) y = (y + amp.right) / 2;
+          if (right) other[to] = other[to + WINDOW.length] = z;
           fine[to] = fine[to + WINDOW.length] = y;
           to = (to + 1) % WINDOW.length;
         }
         let y = 0;
         for (let i = 0; i < WINDOW.length; i++) y += fine[to + i] * WINDOW[i];
         output[n] = y;
-        if (right) { let z = 0; for (let i = 0; i < WINDOW.length; i++) z += other[to + i] * WINDOW[i]; right[n] = z; }
+        if (right) { let z = y; if (apart > 0) { apart -= OVER; z = 0; for (let i = 0; i < WINDOW.length; i++) z += other[to + i] * WINDOW[i]; } right[n] = z; }
         const shot = tap?.take(input ? input[n] : 0);
         if (shot) send(shot, rest);
       }
