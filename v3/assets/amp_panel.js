@@ -440,6 +440,7 @@ const AMP = {
     panel: {
       size: [632, 51], knob: 'dial',
       jacks: { vibrato1: [2, 'vibrato'], vibrato2: [3, 'vibrato'], normal1: [0, 'normal'], normal2: [1, 'normal'] },
+      bright: { 65.3: 'normal', 269.7: 'vibrato' },
       knobs: [['VOLUME', 91.3, 27, 'gain', 'normal'], ['TREBLE', 124, 27, 'treble', 'normal'], ['MIDDLE', 156.5, 27, 'mid', 'normal'], ['BASS', 189, 27, 'bass', 'normal'],
         ['VOLUME', 295, 27, 'gain', 'vibrato'], ['TREBLE', 327.5, 27, 'treble', 'vibrato'], ['MIDDLE', 360, 27, 'mid', 'vibrato'], ['BASS', 392.3, 27, 'bass', 'vibrato'], ['REVERB', 424.5, 27, 'reverb'], ['SPEED', 456.8, 27, 'speed'], ['INTENSITY', 489, 27, 'depth']],
       fit: [['jack', 22.3, 29], ['jack', 45.4, 29], ['jack', 227.6, 29], ['jack', 250, 29], ['slide', 65.3, 27], ['slide', 269.7, 27],
@@ -593,6 +594,7 @@ const AMP = {
     panel: {
       size: [678, 71], knob: 'lobed',
       jacks: { ch2high: [2, 'ch2'], ch2low: [3, 'ch2'], ch1high: [0, 'ch1'], ch1low: [1, 'ch1'] },
+      bright: { 45.5: 'ch1', 236.5: 'ch2' },
       knobs: [['VOLUME', 70, 31, 'master', 'ch1'], ['TREBLE', 104, 31, 'treble', 'ch1'], ['MIDDLE', 138, 31, 'mid', 'ch1'], ['BASS', 172, 31, 'bass', 'ch1'],
         ['VOLUME', 261, 31, 'master', 'ch2'], ['TREBLE', 295, 31, 'treble', 'ch2'], ['MIDDLE', 328.5, 31, 'mid', 'ch2'], ['BASS', 362, 31, 'bass', 'ch2'], ['DISTORTION', 396, 31, 'gain', 'ch2'], ['REVERB', 430, 31, 'reverb'], ['SPEED', 483.5, 31, 'speed'], ['DEPTH', 517.5, 31, 'depth']],
       fit: [['jack', 23.5, 46, 'black', 14], ['jack', 23.5, 21, 'black', 14], ['jack', 216, 46, 'black', 14], ['jack', 216, 21, 'black', 14], ['bat', 45.5, 28], ['bat', 236.5, 28], ['lever', 547, 30], ['dot', 620.5, 26, 3.6], ['toggle', 655, 27, 'chrome', 0.4, true]],
@@ -1084,7 +1086,21 @@ export function createAmpPanel(kind) {
   const board = new THREE.PlaneGeometry(w, h).translate(w / 2, h / 2, 1.5);
   work.add('panel', board, matrix);
   work.add('matte', brick(w, h, 1.4, 0.1).translate(w / 2, h / 2, 0.7), matrix);
-  for (const [name, x, y, ...options] of panel.fit) work.put(FITTING[name](...options), matrix.clone().multiply(at(x, y, 1.5)));
+  // BRIGHT のスイッチ（panel.bright = { x: チャンネル }）は、レバーが動くように分けて作る。ほかの部品は箱と一緒にまとめる
+  const flips = [];
+  for (const [name, x, y, ...options] of panel.fit) {
+    const parts = FITTING[name](...options), spot = matrix.clone().multiply(at(x, y, 1.5)), channel = (name === 'slide' || name === 'bat') && panel.bright?.[x];
+    if (!channel) { work.put(parts, spot); continue; }
+    const holder = new THREE.Group(), node = new THREE.Group();
+    holder.applyMatrix4(spot); inner.add(holder); holder.add(node);
+    const [base, lever] = parts;
+    mesh(...base, holder); mesh(...lever, node);
+    // 絵の形は、黒いパネル（slide）が上で、JC（bat）が下。slide は上で入、bat は下で入
+    const turn = name === 'slide' ? (v) => { node.position.y = v ? 0 : -6; } : (v) => { node.position.y = v ? 0 : 5.2; };
+    turn(0);
+    flips.push([channel, { node, turn, toggle: true, at: holder.position.clone().multiplyScalar(0.001), axis: V(0, 0, 1).applyQuaternion(holder.quaternion), up: V(0, 1, 0).applyQuaternion(holder.quaternion) }]);
+  }
+  const toggles = {};
 
   // ノブ。同じ種類の形は1組だけ作る。回さない飾りは箱と一緒にまとめる
   const knobs = Object.fromEntries(AMP_DIALS.map((id) => [id, null])), turn3 = new THREE.Quaternion().setFromRotationMatrix(matrix), types = {};
@@ -1144,6 +1160,7 @@ export function createAmpPanel(kind) {
       if (on) knobs[id] = knob;
       knob.node.traverse((o) => { o.userData.knob = on ? id : null; });
     }
+    for (const [own, flip] of flips) if (own === using.jack) toggles.bright = flip;
   };
   const setJack = (id) => { using.jack = (panel.jacks[id] || Object.values(panel.jacks)[0])[1] || null; choose(); };
   const setMode = (mode) => {
@@ -1157,7 +1174,7 @@ export function createAmpPanel(kind) {
   for (const [name, list] of work.heaps) mesh(name, merge(list), inner);
   const box = new THREE.Box3().setFromObject(object);
   return {
-    object, knobs, sliders, modes, setMode, jacks, setJack,
+    object, knobs, sliders, toggles, modes, setMode, jacks, setJack,
     panel: { center: V(w / 2, h / 2, 1.5).applyMatrix4(matrix).multiplyScalar(0.001), normal: V(0, 0, 1).applyQuaternion(turn3), up: V(0, 1, 0).applyQuaternion(turn3), width: w / 1000, height: h / 1000 },
     size: box.getSize(V()),
     dispose() {

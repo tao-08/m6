@@ -78,6 +78,12 @@ export function jackWell({ jack: [jx, jy, rx, ry, turn], jackWell: { edge, tip, 
     // hole を囲み、板の下に隠れる長円
     seat: Array.from({ length: 40 }, (_, i) => at((edge + tip) / 2 - 4 + Math.cos(i / 20 * PI) * 40, Math.sin(i / 20 * PI) * (half + 3))),
     hole: [[edge - 2, half * 0.8], ...around(MOUTH.slice(1, -1), wide, 2).slice(0, 7), [tip + 2, 2], [tip + 2, -2], ...around(MOUTH.slice(1, -1), wide, 2).slice(7), [edge - 2, -half * 0.8]].map(([u, v]) => at(u, v)),
+    /** シールドを刺す所。壁に立つ差し込み口の口と、その向き。surf(x, y) = 胴の表の高さ */
+    plug(surf) {
+      const lean = tilt * PI / 180, [x, y] = at(edge + spot, 0);
+      const way = V(cos * Math.sin(lean), sin * Math.sin(lean), Math.cos(lean));
+      return { at: V(x, y, surf(x, y) + 0.0018 - spot * mm * slope * MM).addScaledVector(way, 4.4 * MM), way };
+    },
     draw(b, z, metal) { // z = 胴の表の高さ
       const add = (geo, hex = metal) => b.add(geo, hex, { finish: 'metal' });
       const top = z + 0.0022;

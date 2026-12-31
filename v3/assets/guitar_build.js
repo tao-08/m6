@@ -855,6 +855,7 @@ function stringed(p, bass, detail = 1) {
   const flatBox = ([x, y, w, h], z, hex) => b.add(new THREE.PlaneGeometry(w * u, h * u).translate((x + w / 2) * u, -(y + h / 2) * u, z), hex);
   // ネジは楽器シミュレーターで選んだときだけ。保存する項目ではない
   const guardScrews = []; // 浮かせた板の上のネジ。板と一緒に持ち上げる
+  const lowered = []; // ピックアップのネジの頂点 [始め, 終わり]。ピックアップと同じだけ下ろしてあるので、板の上の部品を下ろすときは飛ばす
   for (let [x, y, raw, holdsPickup] of p.screws && detail > 1 ? screwsOf(p, bass, detail) : []) {
     if (hw && raw === SCREW_Z.bridge) continue; // 駒の台のネジは、ブリッジと一緒に描く
     b.part(holdsPickup || [SCREW_Z.pickup, SCREW_Z.pickupLow, SCREW_Z.ring].includes(raw) ? 'pscrew' : [SCREW_Z.tail, SCREW_Z.bridge, SCREW_Z.bridgePlate].includes(raw) ? 'bscrew' : raw === SCREW_Z.jack ? 'jack' : 'screw'); // 板を留めるネジは、板を胴に載せたあとに締める
@@ -867,8 +868,10 @@ function stringed(p, bass, detail = 1) {
     if (raw === SCREW_Z.guard) guardScrews.push([x * u, -y * u]);
     if (c?.ringScrews && !c.crossScrews && raw === SCREW_Z.guard) { slotScrew(b, x * u, -y * u, front + z - sink + follow, 0.0019, fastener(b, darker(metal, 0.18)), 1.4, detail > 2 ? 20 : 8); continue; }
     if (p.real) { // 実物は丸く盛り上がった頭にプラスの溝。溝の向きは1本ずつ違う
+      const from = b.size();
       const small = c?.crossScrews || raw === SCREW_Z.pickup || raw === SCREW_Z.pickupLow || raw === SCREW_Z.ring;
       domeScrew(b, x * u, -y * u, front + z - sink + follow, (small ? 2.2 : 2.7) * (c.screwScale || 1) * MM, darker(raw === SCREW_Z.tail ? tailMetal : metal, 0.08), x * 1.7 + y * 0.9, detail);
+      if (raw === SCREW_Z.pickup || raw === SCREW_Z.ring) lowered.push([from, b.size()]);
       continue;
     }
     b.add(circle(3.1 * u, x * u, -y * u, front + z - sink + follow, 8), darker(metal, 0.22));
@@ -955,7 +958,11 @@ function stringed(p, bass, detail = 1) {
     } else b.add(circle(ry * 0.45, x, y, front + (c?.controlPath || c?.plates ? 0.0135 : 0.005) + onPlate, 10), DARK);
   }
   // ピックガードや金属の板の上の部品（ネジ・切り替えなど）も一緒に下ろす
-  if (p.real) b.shift(onGuardFrom, (y, z, x) => (z - front <= 0.006 ? 0 : overPlate(x, y) ? plateHigh - PLATE_TOP : overGuard(x, y) ? GUARD_DROP : 0));
+  if (p.real) {
+    const lower = (y, z, x) => (z - front <= 0.006 ? 0 : overPlate(x, y) ? plateHigh - PLATE_TOP : overGuard(x, y) ? GUARD_DROP : 0);
+    let from = onGuardFrom;
+    for (const [a, z] of [...lowered, [b.size(), b.size()]]) { b.shift(from, lower, a); from = z; }
+  }
   // 切り替え。傾いた棒が別の面の上へかかっても曲がらないように、1つずつまとめて置く
   const switchSpans = []; // [始め, 持ち上げる高さ(x, y)]
   b.part('switch');
@@ -1907,7 +1914,8 @@ function stringed(p, bass, detail = 1) {
     if (holed) inside.head = holed;
   }
   const scale = bass ? BASS_SCALE : 1;
-  const inlet = socketAt((x, y) => height(x, y) + raise(y));
+  const surfaceAt = (x, y) => height(x, y) + raise(y);
+  const inlet = well ? well.plug(surfaceAt) : socketAt(surfaceAt); // 舟形の差し込み口は、穴の真ん中でなく、壁の口に刺す
   m.userData.jack = inlet && { at: [inlet.at.x * scale, inlet.at.y * scale, inlet.at.z], way: inlet.way.toArray() }; // シールドを刺す所
   if (inside && bass) for (const set of Object.values(inside)) for (const g of Object.values(set)) g.scale(scale, scale, 1);
   if (bass) m.geometry.scale(scale, scale, 1);

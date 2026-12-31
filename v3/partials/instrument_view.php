@@ -23,7 +23,8 @@
     <div class="room__stage" data-room-stage>
         <button type="button" class="icon-btn room__btn room__btn--back" data-room-back aria-label="閉じる"><?= icon('close') ?></button>
         <div class="room__tools">
-            <a class="icon-btn room__btn room__edit" href="instrument_sim" data-view-copy<?= $mine ? ' data-mine' : '' ?> aria-label="編集" title="編集"><?= icon('edit') ?></a>
+            <button type="button" class="icon-btn room__btn room__edit" data-room-go="edit" aria-label="編集" title="編集"><?= icon('edit') ?></button>
+            <a class="icon-btn room__btn room__sim" href="instrument_sim" data-view-copy<?= $mine ? ' data-mine' : '' ?> aria-label="シミュレーターで編集" title="シミュレーターで編集"><?= icon('build') ?></a>
             <button type="button" class="icon-btn room__btn" data-room-xray aria-pressed="false" aria-label="中の配線" title="中の配線" hidden><?= icon('cable') ?></button>
             <button type="button" class="icon-btn room__btn" data-room-jack aria-label="ジャックを替える" title="ジャックを替える" hidden><?= icon('cable') ?></button>
             <button type="button" class="icon-btn room__btn" data-room-view aria-pressed="false" aria-label="ビュー" title="ビュー" hidden><?= icon('visibility') ?></button>
@@ -38,6 +39,7 @@
             <button type="button" class="tab room__split" data-room-go="guitar" data-room-part="knobs">つまみ</button>
             <button type="button" class="tab" data-room-go="amp">アンプ</button>
             <button type="button" class="tab" data-room-go="pedal">エフェクター</button>
+            <button type="button" class="tab room__edittab" data-room-go="edit">カスタム</button>
         </div>
         <button type="button" class="icon-btn" data-room-fold aria-label="操作を閉じる"><?= icon('expand_more') ?></button>
     </div>
