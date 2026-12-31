@@ -4,7 +4,8 @@
  *
  * 絵は最初に開いた人の端末で描いて送り、2回目からはそれを出す。サーバーでは描かない（共用サーバーには重い）。
  * 絵を描くファイルが1つでも変わると版が変わり、古い版の絵は使わずに消す。
- * 絵を送れるのは、その楽器の持ち主と管理者だけ（代表的な機種は管理者だけ）。名前は中身と持ち主から作るので、ほかの人の絵は差し替えられない。
+ * 絵は、一覧を開いたログイン中の人なら誰でも送れる。残るのは最初の1枚だけで、後から差し替えられない。
+ * 名前は中身と持ち主からサーバーが作り、画面を出した人にだけ渡す。
  */
 declare(strict_types=1);
 
@@ -38,7 +39,7 @@ function instrument_shot_version(): string
  * 一覧の楽器に、残してある絵の URL（shot）か、送り先の名前（save）を付ける。持ち主の番号（owner）は画面に出さないので外す。
  * 代表的な機種（preset がある）は持ち主なし
  */
-function instrument_shot_attach(array $items, int $userId, bool $admin): array
+function instrument_shot_attach(array $items): array
 {
     $version = instrument_shot_version();
     foreach ($items as &$item) {
@@ -49,7 +50,7 @@ function instrument_shot_attach(array $items, int $userId, bool $admin): array
         $key = sha1(json_encode([$owner, $item['kind'], $item['preset'] ?? null, $parts, $item['stickers'] ?? []]));
         if (is_file(INSTRUMENT_SHOT_DIR . "/$version/$key.png")) {
             $item['shot'] = "instrument_shot?v=$version&k=$key";
-        } elseif ($admin || $owner === $userId) {
+        } else {
             $_SESSION['instrument_shots'][$key] = $version;
             $item['save'] = $key;
         }
@@ -98,6 +99,9 @@ function instrument_shot_save(mixed $key, mixed $file): void
         throw new RuntimeException('この絵は保存できません');
     }
     $dir = INSTRUMENT_SHOT_DIR . "/$version";
+    if (is_file("$dir/$key.png")) { // 先に送られた絵を残す
+        return;
+    }
     if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
         throw new RuntimeException('保存先のフォルダを作れませんでした');
     }

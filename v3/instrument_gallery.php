@@ -34,7 +34,7 @@ $mine = ($_GET['tab'] ?? '') === 'mine';
 $items = $mine
     ? array_map(static fn(array $it): array => $it + ['name' => '', 'owner' => (int)$user['user_id']], instrument_favorite_list(db(), (int)$user['user_id']) ?? [])
     : instrument_gallery(db());
-$items = instrument_shot_attach($items, (int)$user['user_id'], is_admin());
+$items = instrument_shot_attach($items);
 $editable = $mine;
 $canExhibit = $mine && instrument_exhibit_ready(db());
 $kinds = ['gt' => 'ギター', 'ba' => 'ベース', 'kb' => 'キーボード'];

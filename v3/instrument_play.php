@@ -30,7 +30,7 @@ $shared = $mine
     ? array_map(static fn(array $it): array => $it + ['name' => '', 'owner' => (int)$user['user_id']], instrument_favorite_list(db(), (int)$user['user_id']) ?? [])
     : instrument_gallery(db());
 $shared = array_values(array_filter($shared, static fn(array $it): bool => $it['kind'] !== 'kb' && (($it['parts'][$it['kind'] . 'Off'] ?? 0) & PLAY_STRINGLESS) === 0));
-$items = instrument_shot_attach([...$presets, ...$shared], (int)$user['user_id'], is_admin());
+$items = instrument_shot_attach([...$presets, ...$shared]);
 $from = count($presets);
 
 render_header('楽器を弾く', 'tools');
