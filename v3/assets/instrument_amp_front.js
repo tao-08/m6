@@ -199,7 +199,7 @@ export function createAmpFront({ label: nameOf, turn, makeCable = null }) {
       if (time && goal.from) { began = performance.now(); turning = requestAnimationFrame(travel); } else film(1);
     },
     /** 差し込み口の画面での場所。[穴, プラグの根元] */
-    spot(id) { const jack = amp?.jacks[id]; return jack ? [onScreen(jack.at), onScreen(jack.at.clone().addScaledVector(jack.axis, 0.045))] : null; },
+    spot(id) { const jack = amp?.jacks[id]; return jack ? [onScreen(jack.at), onScreen(jack.at.clone().addScaledVector(jack.axis, 0.06))] : null; },
     /** 見る所を name にしたときの、差し込み口の場所。動いている途中でも行き先で答える */
     spotIn(name, area, id) {
       if (!amp || !w) return null;
