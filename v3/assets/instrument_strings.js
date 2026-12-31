@@ -1,7 +1,7 @@
 /* =====================================================================
  *  assets/instrument_strings.js — 3D の楽器の弦に触れて弾き、弦を揺らす（楽器シミュレーターとギャラリー）
  * =====================================================================
- *  弾く欄が開いているときと、シミュレーターのプレイの間だけ働く。胴の側は弦を弾く所で、なぞるとストロークになる。指板の側は、触れたフレットを押さえて鳴らす。
+ *  弾けるときだけ働く（player.strings）。胴の側は弦を弾く所で、なぞるとストロークになる。指板の側は、触れたフレットを押さえて鳴らす。
  *  弦の位置は guitar_build.js の userData.strings、揺れの大きさと減り方は instrument_voice.js の計算（sway）。
  *  目で追えない速さなので、見えるとおり、揺れる幅を薄い帯で描く。
  * ===================================================================== */
@@ -25,7 +25,7 @@ export function createStrings({ stage, canvas, camera, object, player, draw, onP
   let frame = 0;
 
   /* ----- 触れる ----- */
-  /** 弦ごとの、画面での両端と奥行き。裏を向いているときは空 */
+  /** 弦ごとの、画面での両端と奥行き。from・to = その両端が、駒 0 〜 ナット 1 のどこか（カメラより後ろの分は切り落とす）。全部が後ろなら null。裏を向いているときは空 */
   function lines() {
     const mesh = object()?.children[0], list = mesh?.userData.strings;
     if (!list?.length || !player.strings()) return [];
@@ -33,12 +33,19 @@ export function createStrings({ stage, canvas, camera, object, player, draw, onP
     if (mesh.worldToLocal(camera.position.clone()).z <= 0) return [];
     const box = canvas.getBoundingClientRect(), v = new THREE.Vector4();
     const show = (p) => { v.set(...p, 1).applyMatrix4(mesh.matrixWorld).applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix); return { x: box.left + (v.x / v.w + 1) / 2 * box.width, y: box.top + (1 - v.y / v.w) / 2 * box.height, w: v.w }; };
-    return list.map(({ low, nut }) => [show(low), show(nut)]);
+    const mix = (a, b, t) => a.map((n, i) => n + (b[i] - n) * t);
+    return list.map(({ low, nut }) => {
+      const [a, b] = [show(low), show(nut)], least = camera.near * 2, cut = (least - a.w) / (b.w - a.w || 1);
+      if (a.w < least && b.w < least) return null;
+      const from = a.w < least ? cut : 0, to = b.w < least ? cut : 1;
+      return Object.assign([from ? show(mix(low, nut, from)) : a, to < 1 ? show(mix(low, nut, to)) : b], { from, to });
+    });
   }
   /** 点と弦の位置関係。side = 弦のどちら側か（px）、t = 駒 0 〜 ナット 1（奥行きの分も直す） */
-  function against([a, b], { x, y }) {
+  function against(line, { x, y }) {
+    const [a, b] = line, { from, to } = line;
     const [dx, dy] = [b.x - a.x, b.y - a.y], long = Math.hypot(dx, dy) || 1, s = ((x - a.x) * dx + (y - a.y) * dy) / long / long;
-    return { side: ((x - a.x) * dy - (y - a.y) * dx) / long, t: s * a.w / (s * a.w + (1 - s) * b.w) };
+    return { side: ((x - a.x) * dy - (y - a.y) * dx) / long, t: from + (to - from) * s * a.w / (s * a.w + (1 - s) * b.w), s };
   }
   /** t の所を弾く。最後のフレットよりナットの側なら、そこを押さえる */
   function pluck(string, t) {
@@ -47,7 +54,7 @@ export function createStrings({ stage, canvas, camera, object, player, draw, onP
   }
   const inside = (t) => t > 0.01 && t <= 1;
   function find(point, touch) {
-    const all = lines().map((line, string) => ({ string, ...against(line, point) })).filter(({ t }) => inside(t));
+    const all = lines().flatMap((line, string) => (line ? [{ string, ...against(line, point) }] : [])).filter(({ s, t }) => s >= 0 && s <= 1 && inside(t));
     if (!all.length) return null;
     const best = all.reduce((a, b) => (Math.abs(b.side) < Math.abs(a.side) ? b : a)), within = all.some((v) => v.side > 0) && all.some((v) => v.side < 0);
     return within || Math.abs(best.side) <= (touch ? NEAR_TOUCH : NEAR) ? best : null;
@@ -69,6 +76,7 @@ export function createStrings({ stage, canvas, camera, object, player, draw, onP
     if (!early) e.stopImmediatePropagation();
     const point = { x: e.clientX, y: e.clientY }, crossed = [];
     lines().forEach((line, string) => {
+      if (!line) return;
       const [a, b] = [against(line, before), against(line, point)];
       if (a.side * b.side >= 0) return;
       const share = a.side / (a.side - b.side), t = a.t + (b.t - a.t) * share;
@@ -150,7 +158,7 @@ export function createStrings({ stage, canvas, camera, object, player, draw, onP
   function spot(string, distance) {
     const line = lines()[string];
     if (!line) return null;
-    const [a, b] = line, t = distance / player.scale(), s = t * b.w / (t * b.w + (1 - t) * a.w);
+    const [a, b] = line, t = (distance / player.scale() - line.from) / (line.to - line.from), s = t * b.w / (t * b.w + (1 - t) * a.w);
     return { x: a.x + (b.x - a.x) * s, y: a.y + (b.y - a.y) * s };
   }
   return { ring, spot, busy: () => Boolean(frame) };
