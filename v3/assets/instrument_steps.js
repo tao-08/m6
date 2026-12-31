@@ -14,7 +14,7 @@ import { INNARDS, LOADED, OFF, boundsOf, isOff, missing, slice, stage, unstage }
 import { binding, effectOf, effectsOn, pegSwap, pegging, screwDrives, sound } from './instrument_effects.js';
 import { INSTRUMENT_BURST_SWATCHES } from './face_instrument_meta.js';
 import spray from './instrument_fx_spray.js';
-import { RAW, SANDED } from './instrument_fx_sand.js';
+import { RAW, SANDED, scrape } from './instrument_fx_sand.js';
 import { FITS, fitOf } from './guitar_choice.js';
 import { BOLT_ON, GLITTER, PRS } from './guitar_rules.js';
 import { FIVE_OF } from './guitar_shapes.js';
@@ -444,7 +444,9 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     own.painted[p] = true;
     if (value('Grain')) own.figure[p] = value('Grain'); // 単色からバーストに替えたら戻す
     const chosen = own.pattern?.[p]; // 選んだ柄は、塗り替えても残す
-    sim.setParts({ [`${p}Color`]: color, [`${p}Grain`]: chosen ?? (INSTRUMENT_BURST_SWATCHES[color] ? own.figure[p] ?? 0 : 0), ...(first ? { [`${p}BodyFinish`]: 0, ...(apart() ? {} : { [`${p}NeckFinish`]: 0 }) } : {}) });
+    const keep = own.keep?.[p]; // 「木目を残す」を選んだあとは、色に合わせて変えない
+    const grain = keep === undefined ? chosen ?? (INSTRUMENT_BURST_SWATCHES[color] ? own.figure[p] ?? 0 : 0) : keep ? chosen || own.figure[p] || woodOf().grain : 0;
+    sim.setParts({ [`${p}Color`]: color, [`${p}Grain`]: grain, ...(first ? { [`${p}BodyFinish`]: 0, ...(apart() ? {} : { [`${p}NeckFinish`]: 0 }) } : {}) });
   }
   /** n か所目に kind のノブを付ける。軸の上へ落とす */
   function pickKnob(n, kind) {
@@ -468,8 +470,17 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     sound.wake();
     mover.attach(sim.object(), [{ ...state, names: [], drop: list }], state);
   }
+  /** 塗った下の木目を残すか */
+  function keepGrain(on) {
+    const p = pre();
+    (own.keep ||= {})[p] = on;
+    if (value('Grain')) own.figure[p] = value('Grain');
+    sim.setParts({ [`${p}Grain`]: on ? own.pattern?.[p] || own.figure[p] || woodOf().grain : 0 });
+  }
+  let stripping = false; // 塗装を落とすときは、吹かずに削る
   function strip() {
     const p = pre();
+    stripping = Boolean(own.painted[p]);
     own.painted[p] = false;
     const { [`${p}GrainDepth`]: depth, ...bare } = unpainted(woodOf());
     sim.setParts({ ...bare, [`${p}Grain`]: value('Grain') || own.figure[p] || woodOf().grain, ...(apart() ? {} : { [`${p}Wood`]: neckAt(), [`${p}NeckFinish`]: 3 }) });
@@ -489,9 +500,9 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
         ...g.toggles(['FHole']),
       ];
       case 'bind': return g.bind();
-      case 'figure': return g.patterns(!own.painted[p] || INSTRUMENT_BURST_SWATCHES[value('Color')] ? woodOf().grain : 0); // 単色は木目を隠す
+      case 'figure': return g.patterns(!own.painted[p] || (own.keep?.[p] ?? Boolean(INSTRUMENT_BURST_SWATCHES[value('Color')])) ? woodOf().grain : 0); // 単色は木目を隠す
       case 'paint': return g.paint({
-        painted: Boolean(own.painted[p]), bare: woodOf(), paint, strip,
+        painted: Boolean(own.painted[p]), bare: woodOf(), paint, strip, keepGrain,
         necks: apart() ? null : (i) => isNeckPaint(i) || i === neckAt() || i === value('Wood'), bareNeck: neckAt(),
       });
       case 'age': return g.age();
@@ -823,7 +834,10 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
         mover.turnTo(viewOf(current().id, screwsBehind(current().id)));
       } else if (keys.length) {
         const painting = current().id === 'paint' || current().id === 'varnish' && names.includes('Wood') && isNeckPaint(next[`${pre()}Wood`]);
-        const entry = patterned && NATURAL.includes(next[`${pre()}Grain`]) ? { effect: spray, plain: true } // 塗った上は削らない
+        const stripped = stripping;
+        stripping = false;
+        const entry = stripped ? { effect: scrape }
+          : patterned && NATURAL.includes(next[`${pre()}Grain`]) ? { effect: spray, plain: true } // 塗った上は削らない
           : effectOf(names, pre(), next, painting) || { effect: spray, plain: true };
         sound.wake();
         if (entry.effect.id === 'buff') (own.buffed ||= {})[pre()] = true;

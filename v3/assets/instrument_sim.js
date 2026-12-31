@@ -1273,6 +1273,19 @@ function partToggle(key, label, after = () => {}) {
   return el('label', { class: standardClass('isim-toggle', parts[key] === standardOf(key)) }, input, el('span', { text: label }));
 }
 
+/** 塗った下の木目を残すか。外すとベタ塗り。付け直すと、外す前の柄に戻す */
+const hiddenGrain = {};
+function grainToggle(pre, set = (on) => {
+  const key = `${pre}Grain`;
+  if (!on) hiddenGrain[pre] = parts[key];
+  setParts({ [key]: on ? hiddenGrain[pre] || woodGrainOf(pre) || FaceParts.WOOD_GRAINS[0] : 0 });
+}) {
+  const input = el('input', { type: 'checkbox' });
+  input.checked = Boolean(parts[`${pre}Grain`]);
+  input.addEventListener('change', () => set(input.checked));
+  return el('label', { class: 'isim-toggle' }, input, el('span', { text: '木目を残す' }));
+}
+
 /** 見本の絵と名前で選ぶ。imgOf(番号) = 見本の <img> */
 function thumbGroup(title, key, names, imgOf, order = null, current = parts[key], pick = (i) => setParts({ [key]: i }), standard = standardOf(key), same = parts[key]) {
   const [min, max] = FaceParts.FIELDS[key];
@@ -1580,7 +1593,7 @@ function bodyGroups(pre) {
   const binding = swatchGroup('バインディング', `${pre}Bind`, BIND_SWATCHES, BIND_NAMES, null, (v) => FaceParts.bindOf(v).color, (i) => (i ? bindType * 10 + i : 0));
   addPlaces(pre, binding, `${pre}Bind`);
   const color = swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length));
-  color.append(el('div', { class: 'isim-toggles', role: 'group' }, partToggle(`${pre}Metallic`, 'メタリック')));
+  color.append(el('div', { class: 'isim-toggles', role: 'group' }, partToggle(`${pre}Metallic`, 'メタリック'), grainToggle(pre)));
   return {
     color: [color, ...(pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : [])], // PRS は裏の色も
     grain: patternGroups(pre),
@@ -2004,7 +2017,7 @@ const stepGroups = {
   neckFinish: () => neckGroups(instrument).finish,
   screws: (part) => screwGroups(instrument, part),
   /** 塗装。bare = 胴の木材、paint(色)・strip() = 塗る・塗装なしに戻す、necks = 一緒に塗るネックの色（別々に塗る形は null） */
-  paint({ painted, bare, paint, strip, necks, bareNeck }) {
+  paint({ painted, bare, paint, strip, necks, bareNeck, keepGrain }) {
     const pre = instrument;
     const { finish } = bodyGroups(pre);
     const key = `${pre}Color`;
@@ -2012,7 +2025,7 @@ const stepGroups = {
     const none = el('button', { type: 'button', class: 'isim-swatch isim-swatch--bare', 'aria-label': '色: 塗装なし', 'aria-pressed': String(!painted), on: { click: strip } },
       el('span', { class: 'isim-swatch__dot isim-swatch__dot--bare', style: `background-color:${FaceParts.INSTRUMENT_COLORS[bare.color]}` }), '塗装なし');
     color.querySelector('.isim-swatches').prepend(none);
-    color.firstChild.replaceWith(el('div', { class: 'isim-group__head' }, color.firstChild.cloneNode(true), partToggle(`${pre}Metallic`, 'メタリック')));
+    color.firstChild.replaceWith(el('div', { class: 'isim-group__head' }, color.firstChild.cloneNode(true), partToggle(`${pre}Metallic`, 'メタリック'), ...(painted ? [grainToggle(pre, keepGrain)] : []))); // 塗る前は木目のまま
     const neck = necks && neckGroups(pre, necks);
     for (const group of finish) group.classList.add('isim-glance'); // 艶は、光が映る角度から見る
     return [color, ...(pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : []), stepGroups.glitter(), ...finish, ...(neck ? [neckPaint(pre, necks, bareNeck), ...neck.finish] : [])];
