@@ -48,13 +48,14 @@ render_header($title, 'tools');
     <div class="isim-stage" data-stage tabindex="0" role="group" aria-label="3Dプレビュー">
         <button type="button" class="icon-btn isim-stage__fold" data-act="fold" aria-expanded="true" aria-label="プレビューをたたむ" title="プレビューをたたむ"><?= icon('keyboard_arrow_up') ?></button>
         <button type="button" class="icon-btn isim-stage__full" data-act="full" aria-pressed="false" aria-label="全画面" title="全画面"><?= icon('fullscreen') ?></button>
-        <button type="button" class="icon-btn isim-stage__reset" data-act="reset" aria-label="最初の向きに戻す" title="最初の向きに戻す" hidden><?= icon('restart_alt') ?></button>
         <div class="isim-stage__looks" data-looks>
+            <button type="button" class="icon-btn" data-act="mode" data-mode="view" aria-label="モード: ビュー" title="モード: ビュー"><?= icon('visibility') ?></button>
             <button type="button" class="icon-btn is-active" data-look="gloss" aria-pressed="true" aria-label="光沢" title="光沢"><?= icon('flare') ?></button>
             <button type="button" class="icon-btn is-active" data-look="light" aria-pressed="true" aria-label="照明" title="照明"><?= icon('lightbulb') ?></button>
             <button type="button" class="icon-btn" data-act="xray" aria-pressed="false" aria-label="中の配線" title="中の配線" hidden><?= icon('cable') ?></button>
             <button type="button" class="icon-btn isim-sound" data-act="sound" aria-pressed="true" aria-label="効果音" title="効果音"><?= icon('volume_up') ?></button>
         </div>
+        <div class="isim-stage__pop" data-mode-pop hidden></div>
         <div class="isim-stage__tools">
             <?php if ($favorites !== null): ?>
             <button type="button" class="icon-btn isim-fav" data-act="favorite" aria-pressed="false" aria-label="お気に入り" title="お気に入り"><?= icon('favorite') ?></button>
@@ -62,9 +63,12 @@ render_header($title, 'tools');
             <button type="button" class="icon-btn" data-act="play" aria-label="音を鳴らす" title="音を鳴らす"><?= icon('music_note') ?></button>
             <button type="button" class="icon-btn" data-act="zoom-out" aria-label="縮小" title="縮小"><?= icon('zoom_out') ?></button>
             <button type="button" class="icon-btn" data-act="zoom-in" aria-label="拡大" title="拡大"><?= icon('zoom_in') ?></button>
-            <button type="button" class="icon-btn" data-act="random" aria-label="おまかせ" title="おまかせ"><?= icon('shuffle') ?></button>
-            <button type="button" class="icon-btn" data-act="png" aria-label="画像を保存" title="画像を保存"><?= icon('download') ?></button>
         </div>
+    </div>
+    <div class="isim-actions">
+        <button type="button" class="icon-btn" data-act="reset" aria-label="最初の向きに戻す" title="最初の向きに戻す" hidden><?= icon('restart_alt') ?></button>
+        <button type="button" class="icon-btn" data-act="random" aria-label="おまかせ" title="おまかせ"><?= icon('shuffle') ?></button>
+        <button type="button" class="icon-btn" data-act="png" aria-label="画像を保存" title="画像を保存"><?= icon('download') ?></button>
     </div>
     </div>
 

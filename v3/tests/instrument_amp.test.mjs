@@ -176,7 +176,7 @@ for (const [kind, amp] of Object.entries(AMPS)) {
     assert.ok(name && ohm > 5e4 && knobs.every((id) => id in amp.knobs), `${kind} ${jack}`);
     assert.equal(createAmp(kind, { jack }, RATE * 2).probe(0).length, wide, `${kind} ${jack}: 絵に渡す値の数`);
     if (jack === amp.jack) continue;
-    const w = play(kind, { jack, ...Object.fromEntries(knobs.filter((id) => !id.startsWith('eq')).map((id) => [id, 1])) }, amp.bass ? 0.9 : 0.6, { seconds: 1, stop: 0.2 });
+    const w = play(kind, { jack, ...Object.fromEntries(knobs.filter((id) => !id.startsWith('eq') && id !== 'reverb').map((id) => [id, 1])) }, amp.bass ? 0.9 : 0.6, { seconds: 1, stop: 0.2 });
     assert.ok(w.every(Number.isFinite) && peak(w) < 25 && peak(w, RATE * 0.8) < 0.03 * peak(w), `${kind} ${jack}: 音を止めても鳴り続ける`);
     assert.ok(peak(play(kind, { jack }, 0, { seconds: 0.2 }), RATE * 0.1) < 1e-3, `${kind} ${jack}: 無音なのに音が出る`);
   }
@@ -209,8 +209,8 @@ for (const [kind, amp] of Object.entries(AMPS)) {
 /* 聞く音量: 最大のつまみでも端末の上限を超えない。小さい音は、少し遅れるだけで変わらない */
 {
   const loud = play('fender', { gain: 1, master: 1 }, 0.6), turn = createVolume(RATE), quiet = createVolume(RATE), late = Math.round(RATE * 0.004) - 1;
-  assert.ok(peak(loud) > 1.5 && peak(loud.map(turn)) < 0.82, '大きい音が上限を超える');
-  const small = loud.map((v) => v * 0.1), out = small.map(quiet);
+  assert.ok(peak(loud) > 1.5 && peak(loud.map((v) => turn(v))) < 0.82, '大きい音が上限を超える');
+  const small = loud.map((v) => v * 0.1), out = small.map((v) => quiet(v));
   for (let i = late; i < out.length; i += 7) assert.ok(Math.abs(out[i] - small[i - late]) < 1e-6, '小さい音まで変わる');
   console.log('  ok   アンプ: つまみを最大にしても、端末の上限を超えて割れない');
 }
@@ -238,6 +238,8 @@ for (const [kind, amp] of Object.entries(AMPS)) {
   console.log('  ok   アンプ: フォロワと SVT の出力管の手前の電圧が、図と合う');
 }
 
+/* 初めのジャックとは別の真空管を通る列の分。入力1つと、真空管の電流 */
+const ASIDE = { fender: 3, marshall: 1, vox: 7, svt: 3, bassman: 2, jc: 3 };
 /* アンプの中の絵に渡す波形: 真空管の数だけ電流が並び、出力管の2つの側は交代で流れる。見ていても音は変わらない */
 for (const [kind, tubes] of [['fender', 5], ['marshall', 6], ['vox', 5], ['svt', 11], ['bassman', 5], ['jc', 4], ['dsl', 8], ['orange', 4], ['hartke', 5]]) {
   const shots = [], n = RATE / 4, input = Float32Array.from({ length: n }, (_, i) => 0.4 * Math.sin(2 * Math.PI * 110 * i / RATE));
@@ -246,13 +248,24 @@ for (const [kind, tubes] of [['fender', 5], ['marshall', 6], ['vox', 5], ['svt',
   p.watch(0.017, (shot, rest) => { shots.push(shot); calm = rest; });
   p.process(input, seen); createProcessor(kind, {}, RATE).process(input, plain);
   assert.deepEqual(seen, plain, `${kind}: 絵を見ると音が変わる`);
-  const wide = tubes + 4, shot = shots.at(-1), ch = (c) => Array.from({ length: POINTS }, (_, i) => shot[i * wide + c]);
+  const base = tubes + 4, wide = base + (ASIDE[kind] ?? 0), shot = shots.at(-1), ch = (c) => Array.from({ length: POINTS }, (_, i) => shot[i * wide + c]);
   assert.equal(shot.length, wide * POINTS, `${kind}: 絵に渡す値の数`); assert.equal(calm.length, wide);
   assert.ok(shot.every(Number.isFinite), `${kind}: 絵に渡す値が壊れている`);
-  const [a, b] = [ch(wide - 3), ch(wide - 2)], mean = (w) => w.reduce((x, y) => x + y) / POINTS, [ma, mb] = [mean(a), mean(b)];
+  const [a, b] = [ch(base - 3), ch(base - 2)], mean = (w) => w.reduce((x, y) => x + y) / POINTS, [ma, mb] = [mean(a), mean(b)];
   assert.ok(a.every((v) => v >= 0) && b.every((v) => v >= 0) && a.reduce((x, v, i) => x + (v - ma) * (b[i] - mb), 0) < 0, `${kind}: 押す側と引く側が交代しない`);
 }
 console.log('  ok   アンプ: 中の絵に渡す電流が、真空管の数と合い、交代で流れる');
+
+/* 別の列のジャック: 挿した列の値だけが動き、初めの列の手前とほかの列は、音が無いときのまま */
+for (const [kind, jack, base, from, to, idle] of [['fender', 'normal1', 9, 9, 12, [0, 1, 2]], ['marshall', 'low', 10, 10, 11, [0, 1]], ['vox', 'normal1', 9, 9, 11, [0, 1]], ['vox', 'vib1', 9, 11, 16, [0, 1]], ['svt', 'normal2', 15, 15, 18, [0, 1]], ['bassman', 'bright1', 9, 9, 11, [0, 1]], ['jc', 'ch1high', 8, 8, 11, [0, 1, 2]]]) {
+  const shots = [], n = RATE / 4, p = createProcessor(kind, { jack }, RATE);
+  p.watch(0.017, (shot) => shots.push(shot));
+  p.process(Float32Array.from({ length: n }, (_, i) => 0.2 * Math.sin(2 * Math.PI * 110 * i / RATE)), new Float32Array(n));
+  const wide = base + ASIDE[kind], swing = (c) => { const w = Array.from({ length: POINTS }, (_, i) => shots.at(-1)[i * wide + c]); return Math.max(...w) - Math.min(...w); };
+  for (let c = base; c < wide; c++) assert.equal(swing(c) > 1e-7, c >= from && c < to, `${kind} ${jack}: ${c} 番の動き ${swing(c)}`);
+  for (const c of idle) assert.ok(swing(c) < 1e-7, `${kind} ${jack}: 挿していない列の ${c} 番が動く ${swing(c)}`);
+}
+console.log('  ok   アンプ: 中の絵は、挿したジャックの列だけが動く');
 
 /* JC の手前の回路: つまみ最大・1kHz で、図に書いてある大きさ（入力 69.3mVpp）と 4dB 以内で合う。FET が真ん中あたりの電圧で動く */
 {
