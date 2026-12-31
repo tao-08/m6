@@ -505,6 +505,7 @@ function marshallStack(b, { w, h, d, low, wide, tall, metal }) {
 /* ----- 9機種 ----- */
 /**
  * size = 箱 [幅, 高さ, 奥行き]、panel = { size, draw, knobs: [印字, x, y, スライダーの名前, チャンネル, ノブの種類], fit: [部品, x, y, ...引数] }。x と y はパネルの左下から mm。
+ * jacks = { 入力の名前: [fit の中の何番目の jack か, チャンネル] }。先頭が、はじめに刺す所（音の計算の、もとの回路に当たる所）
  * スライダーの名前の無いノブは飾り。実物に無いつまみ（全体の音量など）は作らない
  */
 const AMP = {
@@ -512,8 +513,9 @@ const AMP = {
   fender: {
     panel: {
       size: [632, 51], knob: 'dial',
-      knobs: [['VOLUME', 91.3, 27], ['TREBLE', 124, 27], ['MIDDLE', 156.5, 27], ['BASS', 189, 27],
-        ['VOLUME', 295, 27, 'gain'], ['TREBLE', 327.5, 27, 'treble'], ['MIDDLE', 360, 27, 'mid'], ['BASS', 392.3, 27, 'bass'], ['REVERB', 424.5, 27], ['SPEED', 456.8, 27], ['INTENSITY', 489, 27]],
+      jacks: { vibrato1: [2, 'vibrato'], vibrato2: [3, 'vibrato'], normal1: [0, 'normal'], normal2: [1, 'normal'] },
+      knobs: [['VOLUME', 91.3, 27, 'gain', 'normal'], ['TREBLE', 124, 27, 'treble', 'normal'], ['MIDDLE', 156.5, 27, 'mid', 'normal'], ['BASS', 189, 27, 'bass', 'normal'],
+        ['VOLUME', 295, 27, 'gain', 'vibrato'], ['TREBLE', 327.5, 27, 'treble', 'vibrato'], ['MIDDLE', 360, 27, 'mid', 'vibrato'], ['BASS', 392.3, 27, 'bass', 'vibrato'], ['REVERB', 424.5, 27], ['SPEED', 456.8, 27], ['INTENSITY', 489, 27]],
       fit: [['jack', 22.3, 29], ['jack', 45.4, 29], ['jack', 227.6, 29], ['jack', 250, 29], ['slide', 65.3, 27], ['slide', 269.7, 27],
         ...[65.3, 269.7].flatMap((x) => [['screw', x, 46.4], ['screw', x, 10.5]]), ['lamp', 607, 32, 6]],
       draw(p, w, h, knobs) {
@@ -556,6 +558,7 @@ const AMP = {
   marshall: {
     panel: {
       size: [642, 50], knob: 'ribbed', art: 'brass',
+      jacks: { high: [0], low: [1] },
       knobs: [['PRESENCE', 251, 25, 'presence'], ['BASS', 294, 25, 'bass'], ['MIDDLE', 337, 25, 'mid'], ['TREBLE', 380, 25, 'treble'], ['MASTER', 424, 25, 'master'], ['PRE-AMP', 469, 25, 'gain']],
       fit: [['rocker', 40, 25, 'rocker'], ['rocker', 77, 25, 'black'], ['jack', 492, 36, 'black', 15], ['jack', 492, 15, 'black', 15]],
       draw(p, w, h, knobs) {
@@ -579,6 +582,7 @@ const AMP = {
   dsl: {
     panel: {
       size: [644, 64], knob: 'ribbed', art: 'brass',
+      jacks: { input: [0] },
       knobs: [['PRESENCE', 228, 32.5, 'presence'], ['TREBLE', 258.3, 32.5, 'treble'], ['MIDDLE', 288.6, 32.5, 'mid'], ['BASS', 319, 32.5, 'bass'], ['CHANNEL B', 355.5, 32.5], ['CHANNEL A', 385.8, 32.5],
         ['VOLUME', 416.7, 32.5, 'master', 'ultra'], ['GAIN', 453.4, 32.5, 'gain', 'ultra'], ['VOLUME', 515.2, 32.5, 'master', 'classic'], ['GAIN', 551.9, 32.5, 'gain', 'classic']],
       // 音の出し方 → 使うチャンネルと、押し込むボタン
@@ -616,7 +620,8 @@ const AMP = {
   vox: {
     panel: {
       size: [490, 66], knob: 'chicken',
-      knobs: [['SPEED', 109, 32], ['VIB-TREM', 148, 32], ['VIB-TREM', 183, 32], ['NORMAL', 224, 32], ['BRILLIANT', 262, 32, 'gain'], ['TREBLE', 298, 32, 'treble'], ['BASS', 334, 32, 'bass'], ['CUT', 371, 32, 'cut']],
+      jacks: { brilliant1: [4, 'brilliant'], brilliant2: [5, 'brilliant'], normal1: [2, 'normal'], normal2: [3, 'normal'], vib1: [0, 'vib'], vib2: [1, 'vib'] },
+      knobs: [['SPEED', 109, 32], ['VIB-TREM', 148, 32], ['VIB-TREM', 183, 32, 'gain', 'vib'], ['NORMAL', 224, 32, 'gain', 'normal'], ['BRILLIANT', 262, 32, 'gain', 'brilliant'], ['TREBLE', 298, 32, 'treble'], ['BASS', 334, 32, 'bass'], ['CUT', 371, 32, 'cut']],
       fit: [[20, 'white'], [46, 'black'], [72, 'black']].flatMap(([x, color]) => [['jack', x, 44, color, 16], ['jack', x, 20.5, color, 16]]).concat([['toggle', 403.6, 36, 'chrome', -0.38], ['dot', 428.5, 49, 6], ['fuse', 428.5, 24], ['selector', 459, 35]]),
       draw(p, w, h, knobs) {
         const ink = '#cfd2d2';
@@ -661,8 +666,9 @@ const AMP = {
   jc: {
     panel: {
       size: [678, 71], knob: 'lobed',
-      knobs: [['VOLUME', 70, 31], ['TREBLE', 104, 31], ['MIDDLE', 138, 31], ['BASS', 172, 31],
-        ['VOLUME', 261, 31, 'master'], ['TREBLE', 295, 31, 'treble'], ['MIDDLE', 328.5, 31, 'mid'], ['BASS', 362, 31, 'bass'], ['DISTORTION', 396, 31, 'gain'], ['REVERB', 430, 31], ['SPEED', 483.5, 31], ['DEPTH', 517.5, 31]],
+      jacks: { ch2high: [2, 'ch2'], ch2low: [3, 'ch2'], ch1high: [0, 'ch1'], ch1low: [1, 'ch1'] },
+      knobs: [['VOLUME', 70, 31, 'master', 'ch1'], ['TREBLE', 104, 31, 'treble', 'ch1'], ['MIDDLE', 138, 31, 'mid', 'ch1'], ['BASS', 172, 31, 'bass', 'ch1'],
+        ['VOLUME', 261, 31, 'master', 'ch2'], ['TREBLE', 295, 31, 'treble', 'ch2'], ['MIDDLE', 328.5, 31, 'mid', 'ch2'], ['BASS', 362, 31, 'bass', 'ch2'], ['DISTORTION', 396, 31, 'gain', 'ch2'], ['REVERB', 430, 31], ['SPEED', 483.5, 31], ['DEPTH', 517.5, 31]],
       fit: [['jack', 23.5, 46, 'black', 14], ['jack', 23.5, 21, 'black', 14], ['jack', 216, 46, 'black', 14], ['jack', 216, 21, 'black', 14], ['bat', 45.5, 28], ['bat', 236.5, 28], ['lever', 547, 30], ['dot', 620.5, 26, 3.6], ['toggle', 655, 27, 'chrome', 0.4, true]],
       draw(p, w, h, knobs) {
         const ink = '#e8e6df', silver = '#b9b8b2', grey = '#45433f', olive = '#544c35';
@@ -723,7 +729,8 @@ const AMP = {
   svt: {
     panel: {
       size: [578, 73], knob: 'knurled', art: 'steel',
-      knobs: [['volume', 170, 43, 'gain'], ['treble', 210, 43, 'treble'], ['midrange', 250, 43, 'mid'], ['bass', 290, 43, 'bass'], ['volume', 329.5, 43], ['treble', 369.5, 43], ['bass', 409, 43]],
+      jacks: { normal1: [1, 'one'], bright1: [0, 'one'], normal2: [3, 'two'], bright2: [2, 'two'] },
+      knobs: [['volume', 170, 43, 'gain', 'one'], ['treble', 210, 43, 'treble', 'one'], ['midrange', 250, 43, 'mid', 'one'], ['bass', 290, 43, 'bass', 'one'], ['volume', 329.5, 43, 'gain', 'two'], ['treble', 369.5, 43, 'treble', 'two'], ['bass', 409, 43, 'bass', 'two']],
       fit: [...[62, 95].flatMap((x) => [['jack', x, 54.6, 'steel', 13], ['jack', x, 31, 'steel', 13]]), ['toggle', 465.5, 40, 'maroon', -0.3], ['toggle', 518, 40, 'maroon', 0.45], ['dot', 491, 39.5, 4]],
       draw(p, w, h, knobs) {
         const ink = '#27313c', blue = '#2f86c4', next = dice(23);
@@ -782,6 +789,7 @@ const AMP = {
   orange: {
     panel: {
       size: [450, 167], knob: 'dish',
+      jacks: { high: [0], low: [1] },
       knobs: [['F.A.C.', 109, 38, 'fac', null, 'six'], ['BASS', 158, 38, 'bass', null, 'button'], ['TREBLE', 193.5, 38, 'treble', null, 'button'], ['H.F. DRIVE', 258, 38, 'drive'], ['GAIN', 314.6, 38, 'gain']],
       fit: [['jack', 64.5, 49], ['jack', 64.5, 26], ['jack', 354, 49], ['jack', 354, 27], ['lamp', 383.5, 51, 4.6, 'black'], ['toggle', 383.5, 25, 'black', -0.4, false, 'black']],
       draw(p, w, h, knobs) {
@@ -840,6 +848,7 @@ const AMP = {
   hartke: {
     panel: {
       size: [435, 88], knob: 'slim',
+      jacks: { passive: [0], active: [1] },
       knobs: [['TUBE', 66.3, 33.5, 'gain'], ['SOLID STATE', 91, 33.5, 'solid'], ['COMPRESSION', 118.7, 33.5, 'comp'], ['LOW PASS', 267, 33.5, 'bass'], ['HIGH PASS', 293.5, 33.5, 'treble'], ['VOLUME', 323.2, 33.5, 'master']],
       sliders: ['30Hz', '64Hz', '125Hz', '250Hz', '500Hz', '1KHz', '2KHz', '3KHz', '5KHz', '8KHz'].map((words, i) => [words, 155 + i * 9.38, 33.6, `eq${i + 1}`, 15.1]),
       fit: [['jack', 39.6, 44.5], ['jack', 39.6, 22.8], ['ivory', 141.5, 33.5], ['rocker', 405.4, 33.5, 'black'], ['dot', 405.6, 52, 1.8], ['dot', 118.7, 49.4, 1.6, 'steel'], ...[[7, 75.2], [7, 12], [428, 75.2], [428, 12]].map(([x, y]) => ['screw', x, y, 3.2])],
@@ -913,7 +922,8 @@ const AMP = {
   bassman: {
     panel: {
       size: [474, 58], knob: 'chicken', art: 'mirror',
-      knobs: [['PRESENCE', 171, 30, 'presence'], ['MIDDLE', 211.5, 30, 'mid'], ['BASS', 252, 30, 'bass'], ['TREBLE', 292.5, 30, 'treble'], ['VOL. BRIGHT', 333, 30], ['VOL. NORMAL', 373.5, 30, 'gain']],
+      jacks: { normal1: [3, 'normal'], normal2: [2, 'normal'], bright1: [1, 'bright'], bright2: [0, 'bright'] },
+      knobs: [['PRESENCE', 171, 30, 'presence'], ['MIDDLE', 211.5, 30, 'mid'], ['BASS', 252, 30, 'bass'], ['TREBLE', 292.5, 30, 'treble'], ['VOL. BRIGHT', 333, 30, 'gain', 'bright'], ['VOL. NORMAL', 373.5, 30, 'gain', 'normal']],
       fit: [...[413, 451].flatMap((x) => [['jack', x, 42, 'steel', 13], ['jack', x, 21, 'steel', 13]]), ['toggle', 18, 30, 'chrome', -0.35], ['fuse', 46, 30], ['toggle', 76, 30, 'chrome', 0.35], ['toggle', 103, 30, 'chrome', 0.35], ['lamp', 132, 30, 5.6]],
       draw(p, w, h, knobs) {
         const ink = '#f4f3ee', style = { weight: 500 };
@@ -1087,7 +1097,7 @@ function materials(kind) {
     trim: () => new THREE.MeshStandardMaterial({ color: '#1d1d20', roughness: 0.5 }),
     cloth: () => new THREE.MeshStandardMaterial({ map: CLOTH[kind](), roughness: 0.82 }),
     mesh: () => new THREE.MeshStandardMaterial({ map: meshArt(), color: '#1b1b1e', roughness: 0.6, transparent: true, depthWrite: false }),
-    cone: () => new THREE.MeshStandardMaterial({ color: '#d3d6da', roughness: 0.32, metalness: 0.75 }), // アルミの振動板
+    ...(kind === 'hartke' && { cone: () => new THREE.MeshStandardMaterial({ color: '#d3d6da', roughness: 0.32, metalness: 0.75 }) }), // アルミの振動板。ほかのアンプは、網から透けて見えるだけ
     dial: () => new THREE.MeshStandardMaterial({ map: texture(dialArt()), roughness: 0.3 }),
     cap: () => new THREE.MeshStandardMaterial({ map: texture(spunArt(0)), roughness: 0.3, metalness: 0.8 }),
     line: () => new THREE.MeshStandardMaterial({ map: texture(spunArt(0.5)), roughness: 0.36, metalness: 0.7 }),
@@ -1108,6 +1118,7 @@ export const AMP_DIALS = ['gain', 'bass', 'mid', 'treble', 'master', 'presence',
  *          { node: 回る部品（userData.knob に名前）, turn(v): 0〜1 で回す, at: 軸の根元, axis: 軸の向き（手前）, up: 真上の目盛りの向き, from と sweep: 0 の位置と回る幅（ラジアン。上から右回りに −from 〜 −from + sweep）, label: 実物の印字 }
  *          at・axis・up は object の中の座標。値が増えると、手前から見て右に回る
  *  modes   音の出し方の名前（JCM2000 だけ。ほかは空）。setMode(名前) で、knobs の gain と master がそのチャンネルのノブに替わり、ボタンとランプも変わる。
+ *  jacks   入力の差し込み口。{ 名前: { at, axis, up } }。並びの先頭がはじめの所。setJack(名前) で、そのチャンネルのノブに替わる
  *          使っていないチャンネルのノブは userData.knob が null になる（最後の位置のまま残る）
  *  panel   { center, normal, up, width, height }。カメラを寄せる位置。AC30 と Bassman は天板にあり、後ろから読む
  *  size    全体の大きさ（m）
@@ -1174,21 +1185,32 @@ export function createAmpPanel(kind) {
     mesh(`light:${channel}`, FITTING.dot(2)[0][1].applyMatrix4(matrix.clone().multiply(at(x, y, 1.5))), inner);
   }
   const modes = Object.keys(panel.modes || {});
-  const setMode = (mode) => {
-    const [channel, pressed = null] = panel.modes?.[mode] || panel.modes?.[modes[0]] || [null];
+  const holes = panel.fit.filter(([name]) => name === 'jack'), jacks = Object.fromEntries(Object.entries(panel.jacks).map(([id, [n]]) => {
+    const [, x, y] = holes[n];
+    return [id, { at: V(0, 0, 0).setFromMatrixPosition(matrix.clone().multiply(at(x, y, 1.5))).multiplyScalar(0.001), axis: V(0, 0, 1).applyQuaternion(turn3), up: V(0, 1, 0).applyQuaternion(turn3) }];
+  }));
+  const using = { mode: null, jack: null }; // 音の出し方と差し込み口が選ぶ、使うチャンネル
+  const choose = () => {
+    for (const [id, own] of live) if (own) knobs[id] = null;
     for (const [id, own, knob] of live) {
-      const on = !own || own === channel;
+      const on = !own || own === using.mode || own === using.jack;
       if (on) knobs[id] = knob;
       knob.node.traverse((o) => { o.userData.knob = on ? id : null; });
     }
+  };
+  const setJack = (id) => { using.jack = (panel.jacks[id] || Object.values(panel.jacks)[0])[1] || null; choose(); };
+  const setMode = (mode) => {
+    const [channel, pressed = null] = panel.modes?.[mode] || panel.modes?.[modes[0]] || [null];
+    using.mode = channel; choose();
     for (const [name, node] of Object.entries(buttons)) node.position.copy(node.userData.up).addScaledVector(V(0, 0, 1).applyQuaternion(turn3), name === pressed ? -2.4 : 0);
     for (const [name, material] of Object.entries(lights)) material.emissiveIntensity = name === channel ? 1.4 : 0;
   };
+  setJack();
   setMode(modes[0]);
   for (const [name, list] of work.heaps) mesh(name, merge(list), inner);
   const box = new THREE.Box3().setFromObject(object);
   return {
-    object, knobs, sliders, modes, setMode,
+    object, knobs, sliders, modes, setMode, jacks, setJack,
     panel: { center: V(w / 2, h / 2, 1.5).applyMatrix4(matrix).multiplyScalar(0.001), normal: V(0, 0, 1).applyQuaternion(turn3), up: V(0, 1, 0).applyQuaternion(turn3), width: w / 1000, height: h / 1000 },
     size: box.getSize(V()),
     dispose() {
@@ -1197,3 +1219,6 @@ export function createAmpPanel(kind) {
     },
   };
 }
+
+/* 形の道具は、スネアの3D（snare_model.js）でも使う */
+export { crease, grid, loft, frameLine, brick, spin, fluted, cord, canvas, texture };

@@ -244,8 +244,8 @@ export function partialsOf(sound, string, fret, rate = 44100) {
  * hold = ピック・指の硬さ（N/m）、tip = 外れるまでに滑る長さ（m）、soft = 弦に当たる幅（m）。どれも推定
  */
 const PICK = { push: { gt: 2.16, ba: 5 }, angle: 0.5, speed: 0.6, tip: 0.0001, soft: 0.0025 };
-// ピックの素材の硬さ（Pa）。ウルテムは製造元の公表値。ナイロンは水分を含んだときの、セルロイドは似た樹脂からの推定
-export const PICK_KINDS = { nylon: 1.6e9, celluloid: 2.2e9, ultem: 3.5e9 };
+// ピックの素材の硬さ（Pa）。ウルテムは製造元の公表値。トーテックスは Delrin 500 の曲げの公表値（ISO 178）。ナイロンは水分を含んだときの、セルロイドは似た樹脂からの推定
+export const PICK_KINDS = { nylon: 1.6e9, celluloid: 2.2e9, tortex: 3e9, ultem: 3.5e9 };
 export const PICK_MM = 0.73; // 標準の厚さ
 // 指から出ている長さ・幅（m）と、弦が滑り落ちるまでに先がしなる量（m）。どれも推定
 const BLADE = { long: 0.008, wide: 0.012, slip: 0.0016 };

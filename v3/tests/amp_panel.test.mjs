@@ -90,3 +90,19 @@ if (existsSync(new URL('../assets/instrument_amp.js', import.meta.url))) {
   console.log('  ok   アンプ: HA3500 の10本のスライダーは、値が増えると上に動く');
 }
 assert.throws(() => createAmpPanel('none'));
+// 差し込み口。パネルの上にあり、チャンネルを替えると、そのチャンネルのつまみだけになる
+{
+  for (const kind of AMP_KINDS) {
+    const { jacks, panel } = createAmpPanel(kind), right = panel.up.clone().cross(panel.normal);
+    for (const [id, { at }] of Object.entries(jacks)) { const way = at.clone().sub(panel.center); assert.ok(Math.abs(way.dot(right)) < panel.width / 2 && Math.abs(way.dot(panel.up)) < panel.height / 2, `${kind} ${id}: 差し込み口がパネルの上にない`); }
+    assert.equal(new Set(Object.values(jacks).map(({ at }) => at.toArray().join())).size, Object.keys(jacks).length, `${kind}: 差し込み口が重なる`);
+  }
+  const twin = createAmpPanel('fender'), was = twin.knobs.gain;
+  twin.setJack('normal2'); assert.ok(twin.knobs.gain !== was && twin.knobs.gain.at.x < was.at.x);
+  twin.setJack('vibrato1'); assert.equal(twin.knobs.gain, was);
+  const jc = createAmpPanel('jc');
+  jc.setJack('ch1low'); assert.ok(!jc.knobs.gain && jc.knobs.master); // CHANNEL-1 に歪みは無い
+  const svt = createAmpPanel('svt');
+  svt.setJack('bright2'); assert.ok(!svt.knobs.mid && svt.knobs.treble); // 2つ目のチャンネルに中音は無い
+  console.log('  ok   アンプ: 差し込み口はパネルの上にあり、選んだチャンネルのつまみだけがつかめる');
+}

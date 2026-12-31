@@ -9,16 +9,19 @@ import * as THREE from './toon/vendor/three.module.js';
 
 const POINTS = 40; // 帯の、弦に沿った点の数
 const NEAR = 9;    // 外側の弦から、弾けることにする長さ（px）
+const NEAR_TOUCH = 20; // 指のとき
 const SHOW = 3;    // 揺れの幅を、画面で見えるように広げる倍率。計算どおり（1mm 前後）では、胴の全体を見ているときに見えない
 const QUIET = 0.00006; // これより小さい揺れは描かない（m）
 
 const ACROSS = [[-1, 0.8], [-0.55, 0.25], [0.55, 0.25], [1, 0.8]]; // 帯の横の [位置, 濃さ]。弦は折り返す両端に長くいるので、端ほど濃く見える
 const BAND = () => new THREE.MeshBasicMaterial({ color: '#97948d', vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
 
-/** object = 今の楽器、player = instrument_play.js、draw = 描き直す。ring を createPlayer の onRing に渡す */
-export function createStrings({ stage, canvas, camera, object, player, draw }) {
+/** object = 今の楽器、player = instrument_play.js、draw = 描き直す。ring を createPlayer の onRing に渡す。onPoint(点か null, 触れているか) = 弦の上に手がある所（弾くピックの絵を合わせる）。
+ *  beside() = 弦の横から始めたなぞりでも弾くか。弾き始めたら onGrab(指) を呼ぶ */
+export function createStrings({ stage, canvas, camera, object, player, draw, onPoint, beside = () => false, onGrab }) {
   const ringing = new Map(); // 弦 → { mesh, sway, fret, from, clock }
   const touching = new Map(); // 指 → 前の位置
+  const waiting = new Map(); // 弦の横に置いた指 → 前の位置
   let frame = 0;
 
   /* ----- 触れる ----- */
@@ -43,26 +46,27 @@ export function createStrings({ stage, canvas, camera, object, player, draw }) {
     player.touch(string, spot < frets ? (t > 0.985 ? 0 : Math.ceil(spot)) : null, t * scale);
   }
   const inside = (t) => t > 0.01 && t <= 1;
-  function find(point) {
+  function find(point, touch) {
     const all = lines().map((line, string) => ({ string, ...against(line, point) })).filter(({ t }) => inside(t));
     if (!all.length) return null;
     const best = all.reduce((a, b) => (Math.abs(b.side) < Math.abs(a.side) ? b : a)), within = all.some((v) => v.side > 0) && all.some((v) => v.side < 0);
-    return within || Math.abs(best.side) <= NEAR ? best : null;
+    return within || Math.abs(best.side) <= (touch ? NEAR_TOUCH : NEAR) ? best : null;
   }
   stage.addEventListener('pointerdown', (e) => {
     if (e.button || e.shiftKey || e.target.closest('button')) return;
-    const point = { x: e.clientX, y: e.clientY }, found = find(point);
-    if (!found) return;
+    const point = { x: e.clientX, y: e.clientY }, found = find(point, e.pointerType === 'touch');
+    if (!found) { if (beside()) waiting.set(e.pointerId, point); return; }
     e.stopImmediatePropagation();
     e.preventDefault();
     stage.setPointerCapture(e.pointerId);
     touching.set(e.pointerId, point);
+    onPoint?.(point, true);
     pluck(found.string, found.t);
   }, true);
   stage.addEventListener('pointermove', (e) => {
-    const before = touching.get(e.pointerId);
-    if (!before) { if (e.pointerType === 'mouse' && !e.buttons) stage.classList.toggle('is-string', Boolean(find({ x: e.clientX, y: e.clientY }))); return; }
-    e.stopImmediatePropagation();
+    const early = waiting.get(e.pointerId), before = touching.get(e.pointerId) ?? early;
+    if (!before) { if (e.pointerType === 'mouse' && !e.buttons) { const point = { x: e.clientX, y: e.clientY }, on = Boolean(find(point)); stage.classList.toggle('is-string', on); onPoint?.(on ? point : null, false); } return; }
+    if (!early) e.stopImmediatePropagation();
     const point = { x: e.clientX, y: e.clientY }, crossed = [];
     lines().forEach((line, string) => {
       const [a, b] = [against(line, before), against(line, point)];
@@ -70,10 +74,17 @@ export function createStrings({ stage, canvas, camera, object, player, draw }) {
       const share = a.side / (a.side - b.side), t = a.t + (b.t - a.t) * share;
       if (inside(t)) crossed.push({ string, t, share });
     });
+    if (early) { // 弦に届いたら、そこから弾く
+      if (!crossed.length) { waiting.set(e.pointerId, point); return; }
+      e.stopImmediatePropagation();
+      waiting.delete(e.pointerId);
+      onGrab?.(e.pointerId);
+    }
     touching.set(e.pointerId, point);
+    onPoint?.(point, true);
     for (const { string, t } of crossed.sort((a, b) => a.share - b.share)) pluck(string, t); // またいだ順に弾く
   }, true);
-  const lift = (e) => { if (touching.delete(e.pointerId)) e.stopImmediatePropagation(); };
+  const lift = (e) => { waiting.delete(e.pointerId); if (!touching.delete(e.pointerId)) return; e.stopImmediatePropagation(); if (!touching.size) onPoint?.(null, false); };
   stage.addEventListener('pointerup', lift, true);
   stage.addEventListener('pointercancel', lift, true);
 
@@ -135,5 +146,12 @@ export function createStrings({ stage, canvas, camera, object, player, draw }) {
     ringing.set(string, { mesh, owner, sway, from, clock, until: Infinity });
     if (!frame) frame = requestAnimationFrame(step);
   }
-  return { ring };
+  /** 弦の上の点の、画面での場所。distance = 駒からの長さ（m）。見えていなければ null */
+  function spot(string, distance) {
+    const line = lines()[string];
+    if (!line) return null;
+    const [a, b] = line, t = distance / player.scale(), s = t * b.w / (t * b.w + (1 - t) * a.w);
+    return { x: a.x + (b.x - a.x) * s, y: a.y + (b.y - a.y) * s };
+  }
+  return { ring, spot, busy: () => Boolean(frame) };
 }

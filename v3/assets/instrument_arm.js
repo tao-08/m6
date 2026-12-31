@@ -14,7 +14,8 @@ const TURN = [-2.7, 0.6]; // 回せる範囲（rad）。外へ回して後ろま
 const STEPS = 400; // 離した後の揺れを、1秒にいくつの点で音に渡すか
 const BINS = 14;
 
-export function createArm({ stage, canvas, camera, object, player, draw }) {
+/** active = つかめる場面か（省くと、いつでも） */
+export function createArm({ stage, canvas, camera, object, player, draw, active = () => true }) {
   let mesh = null, arm = null, rest = null; // rest = 動かす前の頂点
   let turned = 0, angle = 0; // 回した角度と、傾き（正 = 音が下がる向き）
   let hold = null, frame = 0;
@@ -83,7 +84,7 @@ export function createArm({ stage, canvas, camera, object, player, draw }) {
   const fromLine = (e, a, b) => { const [dx, dy] = [b.x - a.x, b.y - a.y], t = Math.min(1, Math.max(0, ((e.clientX - a.x) * dx + (e.clientY - a.y) * dy) / (dx * dx + dy * dy || 1))); return { far: Math.hypot(e.clientX - a.x - dx * t, e.clientY - a.y - dy * t), t }; };
   /** 画面の点がアームの上なら、つかんだ所 */
   function find(e) {
-    if (!usable() || mesh.worldToLocal(v.copy(camera.position)).z <= 0) return null;
+    if (!active() || !usable() || mesh.worldToLocal(v.copy(camera.position)).z <= 0) return null;
     const show = eye(), line = arm.line.map((p) => show(carry(p.clone())));
     let best = null;
     for (let i = 1; i < line.length; i++) {
