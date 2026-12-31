@@ -86,19 +86,37 @@ const WIRE_MASS = { steel: 1, bronze: 1.12 };
  * loss = 内部の損失、rub = 高い振動ほど速く減る分（1/s を 1kHz あたり）。loss と rub は推定
  */
 const HEADS = {
-  coated: { mu: 0.40, h: 0.254e-3, loss: 0.006, rub: 5 },
-  clear: { mu: 0.353, h: 0.254e-3, loss: 0.004, rub: 3 },
-  twoply: { mu: 0.55, h: 0.356e-3, loss: 0.012, rub: 9 },
-  snare2: { mu: 0.070, h: 0.051e-3, loss: 0.004, rub: 3 },
-  snare3: { mu: 0.106, h: 0.076e-3, loss: 0.004, rub: 3 },
-  snare5: { mu: 0.176, h: 0.127e-3, loss: 0.005, rub: 4 },
+  coated: { mu: 0.40, h: 0.254e-3, loss: 0.003, rub: 1.5 },
+  clear: { mu: 0.353, h: 0.254e-3, loss: 0.002, rub: 1 },
+  twoply: { mu: 0.55, h: 0.356e-3, loss: 0.007, rub: 3.5 },
+  snare2: { mu: 0.070, h: 0.051e-3, loss: 0.002, rub: 1 },
+  snare3: { mu: 0.106, h: 0.076e-3, loss: 0.002, rub: 1 },
+  snare5: { mu: 0.176, h: 0.127e-3, loss: 0.0025, rub: 1.3 },
 };
-/** 張り（N/m）。部品を替えても同じ張り方にして比べる。一般的な調律の高さになる値（推定） */
-export const TENSION = { batter: 4300, reso: 2400 };
+/** 標準の締め具合。ボルトが手で締まった所からの回転数 */
+export const TURNS = { batter: 1.5, reso: 2.6 };
+/** 標準の締め具合での張り（N/m）。LM402 の動画（中くらいの調律。一番低い音が約220Hz）に高さを合わせた */
+export const TENSION = { batter: 5400, reso: 2600 };
+const SLACK = 250; // 手で締めただけの張り（N/m。推定）
+const HOOP_EVENS = { diecast: 0.5, triple: 0.8, triple16: 0.9, triplebrass: 0.85, wood: 0.5 }; // ボルトごとのむらが、ヘッドに残る割合。硬いフープほどならされる（推定）
+
+/** ボルトごとの回転数 → 張りの平均と、対の振動のずれ。まわりに 2m 個の波を持つむらが、直径の節が m 本の対を割る（1次の摂動: Δf/f = むら / 2） */
+function tuned(side, turns, hoop) {
+  const base = TURNS[side], list = Array.isArray(turns) && turns.length ? turns.map((t) => Math.min(4, Math.max(0, Number.isFinite(t) ? t : base))) : [base];
+  const pulls = list.map((t) => SLACK + (TENSION[side] - SLACK) * t / base), tension = pulls.reduce((a, b) => a + b, 0) / pulls.length;
+  const uneven = Array.from({ length: 9 }, (_, m) => {
+    if (!m || list.length < 2) return 0;
+    let [x, y] = [0, 0];
+    pulls.forEach((p, i) => { const th = 2 * Math.PI * 2 * m * i / pulls.length; x += (p - tension) * Math.cos(th); y += (p - tension) * Math.sin(th); });
+    return Math.min(0.2, Math.hypot(x, y) * 2 / pulls.length / tension / 2 * HOOP_EVENS[hoop]);
+  });
+  return { tension, uneven };
+}
 
 const pick = (kind, value, fallback) => (Object.hasOwn(PARTS[kind], value) ? value : fallback);
 
-/** kind = 'carbonply'・'lm402'、parts = { shell, hoop, batter, reso, wires }（PARTS の名前。省いた所は標準。wires は 'off' で外す）。長さは m にして返す */
+/** kind = 'carbonply'・'lm402'、parts = { shell, hoop, batter, reso, wires }（PARTS の名前。省いた所は標準。wires は 'off' で外す）。
+ * tune = { batter: [ボルトごとの回転数], reso: [同じ] }、strain = ストレイナーの張り 0〜1（標準 0.5）、hoops = { batter, reso }（false でフープを外す）。長さは m にして返す */
 export function soundOf(kind, parts = {}) {
   const base = SNARES[Object.hasOwn(SNARES, kind) ? kind : 'carbonply'];
   const material = pick('shell', parts.shell, base.shell.material);
@@ -110,8 +128,8 @@ export function soundOf(kind, parts = {}) {
     radius: base.diameter / 2000, depth: base.depth / 1000, lugs: base.lugs,
     shell: { ...SHELLS[material], thick: thick / 1000 },
     hoop: { ...HOOPS[hoop] },
-    batter: { ...HEADS[batter], tension: TENSION.batter },
-    reso: { ...HEADS[reso], tension: TENSION.reso },
-    wires: wires ? { strands: wires.strands, heavy: WIRE_MASS[wires.wire] } : null,
+    batter: parts.hoops?.batter === false ? null : { ...HEADS[batter], ...tuned('batter', parts.tune?.batter, hoop) },
+    reso: parts.hoops?.reso === false ? null : { ...HEADS[reso], ...tuned('reso', parts.tune?.reso, hoop) },
+    wires: wires ? { strands: wires.strands, heavy: WIRE_MASS[wires.wire], pull: 2 * Math.min(1, Math.max(0.05, Number.isFinite(parts.strain) ? parts.strain : 0.5)) } : null,
   };
 }
