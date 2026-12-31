@@ -13,8 +13,10 @@ export function createSound() {
       ctx = new AudioContext();
       const comp = ctx.createDynamicsCompressor();
       master = ctx.createGain();
-      master.gain.value = muted ? 0 : 1.8;
-      master.connect(comp).connect(ctx.destination);
+      master.gain.value = muted ? 0 : 0.9;
+      const boost = ctx.createGain();
+      boost.gain.value = 2; // 画面ごとに全部の音を同じ倍率で上げる（音どうしの差は変えない）
+      master.connect(comp).connect(boost).connect(ctx.destination);
       noise = ctx.createBuffer(1, ctx.sampleRate * 0.4, ctx.sampleRate);
       const d = noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -58,11 +60,11 @@ export function createSound() {
   const run = (list, gap = 0.08, vol = 0.12) => list.forEach((f, i) => bell(f, i * gap, vol));
 
   const SOUNDS = {
-    flip: () => { hit(900, 0.05, 1.2); tone(120, 60, 0.05, 'square', 0.2); },
+    flip: () => { hit(900, 0.05, 0.5); tone(120, 60, 0.05, 'square', 0.1); },
     launch: (e) => { hit(500, 0.12, 0.5); tone(100, 500 + 500 * e.power, 0.35, 'sawtooth', 0.07); },
     bumper: (e) => { hit(1500, 0.06, 0.4); bell([523, 587, 659, 784, 880, 1047, 1175][e.i], 0, 0.14); },
     sling: () => { hit(1100, 0.06, 0.45); tone(420, 160, 0.08, 'triangle', 0.14); },
-    wall: (e) => hit(2200, 0.03, Math.min(1, e.v / 1200)),
+    wall: (e) => hit(2200, 0.03, Math.min(0.22, e.v / 4500)),
     drop: (e) => { hit(700, 0.08, 0.5); bell(660 + e.i * 90, 0.02, 0.1); },
     cell: () => tone(260, 1040, 0.2, 'sawtooth', 0.06),
     gallery: () => { hit(2600, 0.05, 0.5); bell(1319); },
@@ -72,7 +74,7 @@ export function createSound() {
     frenzy: () => run([1047, 1568, 1047, 1568, 2093], 0.08, 0.15),
     lane: () => bell(1047, 0, 0.09),
     lanes: () => run([784, 988, 1175, 1568]),
-    tick: () => hit(3200, 0.02, 0.9),
+    tick: () => hit(3200, 0.02, 0.16),
     rail: () => { hit(420, 0.25, 0.3); tone(180, 620, 0.5, 'triangle', 0.08); },
     railEnd: () => hit(600, 0.1, 0.35),
     star: (e) => bell(1175 + e.i * 120, 0, 0.09),
@@ -121,12 +123,12 @@ export function createSound() {
     while (next < ctx.currentTime + 0.2) {
       const d = next - ctx.currentTime;
       const [bass, ...chord] = CHORDS[Math.floor(beat / 3) % CHORDS.length];
-      if (beat % 3 === 0) tone(hz(bass), hz(bass), sec * 1.2, 'triangle', 0.22, d);
-      else for (const n of chord) tone(hz(n), hz(n), sec * 0.5, 'square', 0.027, d);
+      if (beat % 3 === 0) tone(hz(bass), hz(bass), sec * 1.2, 'triangle', 0.09, d);
+      else for (const n of chord) tone(hz(n), hz(n), sec * 0.5, 'square', 0.011, d);
       const n = TUNE[beat % TUNE.length];
       if (n && (mode !== 'calm' || Math.floor(beat / 24) % 2 === 0)) {
-        tone(hz(n), hz(n), sec * 0.95, 'triangle', 0.09, d);
-        if (mode === 'multi') tone(hz(n + 12), hz(n + 12), sec * 0.6, 'square', 0.025, d);
+        tone(hz(n), hz(n), sec * 0.95, 'triangle', 0.035, d);
+        if (mode === 'multi') tone(hz(n + 12), hz(n + 12), sec * 0.6, 'square', 0.01, d);
       }
       beat++;
       next += sec;
@@ -141,7 +143,7 @@ export function createSound() {
     toggle() {
       muted = !muted;
       localStorage.setItem('pinball.muted', muted ? '1' : '0');
-      if (master) master.gain.value = muted ? 0 : 1.8;
+      if (master) master.gain.value = muted ? 0 : 0.9;
     },
     suspend: () => ctx && ctx.suspend(),
   };

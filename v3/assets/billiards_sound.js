@@ -5,10 +5,12 @@ const KEY = 'billiards_sound';
 function build(ctx) {
   const master = ctx.createGain();
   const comp = ctx.createDynamicsCompressor();
-  master.gain.value = 2;
+  master.gain.value = .8;
   comp.threshold.value = -14;
   comp.ratio.value = 6;
-  master.connect(comp).connect(ctx.destination);
+  const boost = ctx.createGain();
+  boost.gain.value = 3.5; // 画面ごとに全部の音を同じ倍率で上げる（音どうしの差は変えない）
+  master.connect(comp).connect(boost).connect(ctx.destination);
   const hiss = ctx.createBuffer(1, Math.ceil(ctx.sampleRate / 4), ctx.sampleRate);
   const data = hiss.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -48,12 +50,12 @@ function build(ctx) {
     // 球と球: 硬くて高い音。強いほど明るい
     ball: (t, v) => {
       const f = 2100 + v * 700 + Math.random() * 160;
-      tone(t, f, f * .92, .035 + v * .03, .8 * v);
-      tone(t, f * 2.3, f * 2.2, .018, .35 * v);
-      noise(t, .012, .6 * v, 'highpass', 3000);
+      tone(t, f, f * .92, .035 + v * .03, .5 * v);
+      tone(t, f * 2.3, f * 2.2, .018, .22 * v);
+      noise(t, .012, .4 * v, 'highpass', 3000);
     },
     // クッション: 鈍くて低い音
-    cushion: (t, v) => { tone(t, 170, 80, .11, .55 * v); noise(t, .05, .3 * v, 'lowpass', 600); tone(t, 520, 300, .05, .25 * v, 'triangle'); },
+    cushion: (t, v) => { tone(t, 170, 80, .11, .55 * v); noise(t, .05, .3 * v, 'lowpass', 600); },
     // ポケット: 落ちて転がる音
     pocket: (t, v) => {
       const k = .5 + v * .5;
@@ -62,7 +64,7 @@ function build(ctx) {
       [.13, .2, .26].forEach((d, i) => tone(t + d, 900 - i * 120, 700 - i * 120, .04, .16 * k / (i + 1), 'triangle'));
     },
     // キューで突く: 乾いた短い音
-    cue: (t, v) => { tone(t, 900, 420, .04, .45 + .55 * v, 'triangle'); noise(t, .02, .4 + .6 * v, 'bandpass', 1800); },
+    cue: (t, v) => { tone(t, 900, 420, .04, .3 + .4 * v, 'triangle'); noise(t, .02, .25 + .4 * v, 'bandpass', 1800); },
     turn: (t) => notes(t, [659.3, 880], .09, .2),
     other: (t) => notes(t, [440, 392], .09, .13),
     foul: (t) => { tone(t, 220, 196, .16, .2, 'triangle'); tone(t + .18, 165, 147, .28, .2, 'triangle'); },

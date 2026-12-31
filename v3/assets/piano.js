@@ -171,7 +171,9 @@
     if (!ac) {
       ac = new (window.AudioContext || window.webkitAudioContext)();
       master = ac.createDynamicsCompressor();
-      master.connect(ac.destination);
+      const boost = ac.createGain();
+      boost.gain.value = 1.5; // 画面ごとに全部の音を同じ倍率で上げる（音どうしの差は変えない）
+      master.connect(boost).connect(ac.destination);
     }
     if (ac.state !== 'running') ac.resume();
   }
@@ -209,7 +211,7 @@
     const g = ac.createGain();
     o.type = 'square';
     o.frequency.value = high ? 1760 : 1320;
-    g.gain.setValueAtTime(0.5, at);
+    g.gain.setValueAtTime(0.07, at);
     g.gain.exponentialRampToValueAtTime(0.001, at + 0.05);
     o.connect(g);
     g.connect(out);

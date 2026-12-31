@@ -271,8 +271,9 @@ export function sounds(fx) {
   const context = fx.audio();
   if (!context) return { tap() {}, rub() {}, sizzle() {}, pluck() {}, stop() {} };
   const out = context.createGain();
-  out.gain.value = 2.5; // ほかの画面の効果音と大きさをそろえる
-  out.connect(context.createDynamicsCompressor()).connect(context.destination); // 6本が重なっても割れない
+  const boost = context.createGain();
+  boost.gain.value = 2.5; // 画面ごとに全部の音を同じ倍率で上げる（音どうしの差は変えない）
+  out.connect(context.createDynamicsCompressor()).connect(boost).connect(context.destination); // 6本が重なっても割れない
   let noise = null;
   const hiss = () => {
     if (!noise) {
@@ -293,7 +294,7 @@ export function sounds(fx) {
   return {
     /** 打つ音。ring = 金属の響き（Hz）、body = 木の胴鳴り（Hz） */
     tap(ring = 2600, body = 190, loud = 0.5) {
-      for (const [frequency, long, share] of [[ring, 0.05, 0.5], [ring * 1.62, 0.03, 0.25], [body, 0.09, 0.8]]) {
+      for (const [frequency, long, share] of [[ring, 0.05, 0.22], [ring * 1.62, 0.03, 0.1], [body, 0.09, 0.8]]) {
         const tone = context.createOscillator();
         tone.frequency.value = frequency * (0.97 + Math.random() * 0.06);
         chain(tone, shape([[0, loud * share], [long, 0]]));

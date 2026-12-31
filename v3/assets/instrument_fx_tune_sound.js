@@ -9,8 +9,9 @@ export function toolSounds(fx) {
   const context = fx.audio();
   if (!context) return { wind() {}, plug() {}, snip() {}, stop() {} };
   const out = context.createGain();
-  out.gain.value = 3; // ほかの画面の効果音と大きさをそろえる
-  out.connect(context.createDynamicsCompressor()).connect(context.destination); // 重なっても割れない
+  const boost = context.createGain();
+  boost.gain.value = 2.5; // 画面ごとに全部の音を同じ倍率で上げる（音どうしの差は変えない）
+  out.connect(context.createDynamicsCompressor()).connect(boost).connect(context.destination); // 重なっても割れない
   const noise = context.createBuffer(1, context.sampleRate, context.sampleRate);
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;

@@ -5,10 +5,12 @@ const KEY = 'crane_sound';
 export function build(ctx) {
   const master = ctx.createGain();
   const comp = ctx.createDynamicsCompressor();
-  master.gain.value = 1.4;
+  master.gain.value = .6;
   comp.threshold.value = -16;
   comp.ratio.value = 6;
-  master.connect(comp).connect(ctx.destination);
+  const boost = ctx.createGain();
+  boost.gain.value = 2; // 画面ごとに全部の音を同じ倍率で上げる（音どうしの差は変えない）
+  master.connect(comp).connect(boost).connect(ctx.destination);
 
   const hiss = ctx.createBuffer(1, Math.ceil(ctx.sampleRate / 2), ctx.sampleRate);
   const data = hiss.getChannelData(0);
@@ -44,14 +46,14 @@ export function build(ctx) {
     envelope(src, t, dur, vol, [type, freq]);
   }
   const notes = (t, list, gap, vol, last = gap * 3) => list.forEach((f, i) => tone(t + i * gap, f, f, i === list.length - 1 ? last : gap * 1.6, vol));
-  const thud = (t, vol) => { tone(t, 150, 62, .13, .5 * vol, 'sine'); noise(t, .07, .35 * vol, 'lowpass', 420); tone(t, 440, 220, .06, .25 * vol); };
-  const clack = (t, a, b) => [a, b].forEach((f, i) => { noise(t + i * .07, .03, .6, 'bandpass', f * 2); tone(t + i * .07, f, f * .9, .05, .35); });
+  const thud = (t, vol) => { tone(t, 150, 62, .13, .5 * vol, 'sine'); noise(t, .07, .35 * vol, 'lowpass', 420); };
+  const clack = (t, a, b) => [a, b].forEach((f, i) => { noise(t + i * .07, .03, .3, 'bandpass', f * 2); tone(t + i * .07, f, f * .9, .05, .16); });
   /** シャッターのガラガラ。板が当たる音を、高さを変えながら並べる */
   const rattle = (t, from, to) => Array.from({ length: 7 }, (_, i) => noise(t + i * .036, .03, .16, 'bandpass', from + ((to - from) * i) / 6));
   const chute = (t) => { tone(t, 880, 260, .26, .2, 'sine'); thud(t + .27, .7); };
 
   const SOUNDS = {
-    press: (t) => { tone(t, 620, 330, .09, .55, 'sine'); noise(t, .025, .4, 'bandpass', 2200); },
+    press: (t) => { tone(t, 620, 330, .09, .3, 'sine'); noise(t, .025, .15, 'bandpass', 2200); },
     close: (t) => clack(t, 900, 700),
     open: (t) => clack(t, 650, 950),
     thud,
@@ -72,7 +74,7 @@ export function build(ctx) {
   };
 
   /** モーターのうなり。[高さ, 音量, 揺れの幅] */
-  const HUMS = { move: [92, .09, 0], down: [72, .09, 0], up: [100, .09, 2.5], carry: [84, .1, 4] };
+  const HUMS = { move: [92, .13, 0], down: [72, .13, 0], up: [100, .13, 2.5], carry: [84, .14, 4] };
 
   function hum(kind, t) {
     const [freq, level, wobble] = HUMS[kind];

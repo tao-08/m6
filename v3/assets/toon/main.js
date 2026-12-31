@@ -431,7 +431,7 @@ let audio = null, noise = null, muted = false, seOut = null, bgmOut = null, musi
 // 大きさは2乗にして、つまみの動きと聞こえ方をそろえる
 function applyVolume() {
   if (!audio) return;
-  seOut.gain.value = (settings.se / 100) ** 2;
+  seOut.gain.value = 2 * (settings.se / 100) ** 2;
   bgmOut.gain.value = muted ? 0 : 0.5 * (settings.bgm / 100) ** 2;
 }
 const lastPlayed = {};
@@ -452,15 +452,15 @@ function unlockAudio() {
 }
 // [波形, 開始周波数, 終了周波数, 長さ, 音量, 最短間隔, 和音の周波数比]
 const SOUNDS = {
-  guitar: ['square', 620, 330, 0.07, 0.22, 0.1],
-  bass: ['sawtooth', 220, 90, 0.22, 0.35, 0.15],
-  drum: ['noise', 1800, 200, 0.2, 0.7, 0.15],
-  keys: ['triangle', 523, 515, 0.35, 0.18, 0.15, [1, 1.26, 1.5]],
-  snare: ['noise', 3400, 1500, 0.09, 0.4, 0.08],
-  kick: ['triangle', 260, 60, 0.26, 0.3, 0.2],
-  splat: ['noise', 900, 250, 0.08, 0.8, 0.09],
-  hit: ['triangle', 1200, 1500, 0.06, 0.4, 0.08],
-  hurt: ['sawtooth', 220, 110, 0.12, 0.35, 0.15],
+  guitar: ['square', 620, 330, 0.07, 0.07, 0.1],
+  bass: ['sawtooth', 130, 55, 0.22, 0.2, 0.15],
+  drum: ['noise', 1800, 200, 0.2, 0.25, 0.15],
+  keys: ['triangle', 523, 515, 0.35, 0.1, 0.15, [1, 1.26, 1.5]],
+  snare: ['noise', 3400, 1500, 0.09, 0.09, 0.08],
+  kick: ['sine', 140, 45, 0.26, 0.3, 0.2],
+  splat: ['noise', 900, 250, 0.08, 0.07, 0.09],
+  hit: ['triangle', 1200, 1500, 0.06, 0.15, 0.08],
+  hurt: ['sawtooth', 220, 110, 0.12, 0.15, 0.15],
   down: ['square', 500, 60, 0.45, 0.18, 0.2],
   // ここから演出。8番目はノイズの通し方
   stick: ['triangle', 1900, 900, 0.05, 0.35, 0.05],

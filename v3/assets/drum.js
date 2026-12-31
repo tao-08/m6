@@ -231,7 +231,7 @@
   let master = null;
   // 録音の音: Naked Drums（Wilkinson Audio、CC BY 4.0）を加工。作者名は設定画面に出す（消さない）
   // 値は音量。読み終わるまでと、読めなかったときは下の合成音で鳴らす
-  const LEVEL = { BD: 1, SD: 0.8, T1: 0.75, T2: 0.75, FT: 0.85, HH: 0.6, HO: 0.55, CR: 0.5, RD: 0.35 };
+  const LEVEL = { BD: 1, SD: 0.8, T1: 0.75, T2: 0.75, FT: 0.85, HH: 0.35, HO: 0.35, CR: 0.5, RD: 0.35 };
   const samples = {};
   async function loadSamples() {
     const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
@@ -275,7 +275,9 @@
       const d = noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       master = ac.createDynamicsCompressor(); // 重ねて叩いても音割れしないように
-      master.connect(ac.destination);
+      const boost = ac.createGain();
+      boost.gain.value = 1.5; // 画面ごとに全部の音を同じ倍率で上げる（音どうしの差は変えない）
+      master.connect(boost).connect(ac.destination);
     }
     if (ac.state !== 'running') ac.resume();
   }
@@ -378,7 +380,7 @@
     s.connect(gainTo(out, LEVEL[piece]));
     s.start(at);
   }
-  const CLICK = { high: [1760, 0.9], low: [1320, 0.9], soft: [1320, 0.3] };
+  const CLICK = { high: [1760, 0.2], low: [1320, 0.2], soft: [1320, 0.05] };
   const click = (out, at, kind) => tone(out, at, 'square', CLICK[kind][0], CLICK[kind][1], 0.05);
 
   /* ---------- 時刻 ---------- */

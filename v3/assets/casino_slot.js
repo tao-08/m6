@@ -74,7 +74,7 @@ const casinoSlot = (() => {
   const KEY = 'casino_sound';
   let on = true;
   try { on = localStorage.getItem(KEY) !== 'off'; } catch { /* 保存できない */ }
-  const VOLUME = 0.8;
+  const VOLUME = 0.35;
   let audio = null;
   let out;
   let hiss;
@@ -88,7 +88,9 @@ const casinoSlot = (() => {
       if (!Context) return;
       audio = new Context();
       const comp = audio.createDynamicsCompressor();
-      comp.connect(audio.destination);
+      const boost = audio.createGain();
+      boost.gain.value = 2.5; // 画面ごとに全部の音を同じ倍率で上げる（音どうしの差は変えない）
+      comp.connect(boost).connect(audio.destination);
       out = audio.createGain();
       out.gain.value = VOLUME;
       out.connect(comp);
@@ -162,9 +164,9 @@ const casinoSlot = (() => {
       for (let i = 0; i < 6; i++) noise('bandpass', 2600, i * 0.025, 0.02, 0.5);
       tone('sine', 140, 70, 0.02, 0.18, 0.5);
     },
-    tick(loud) { noise('bandpass', 1800, 0, loud ? 0.04 : 0.025, loud ? 2.5 : 2); },
+    tick(loud) { noise('bandpass', 1800, 0, loud ? 0.035 : 0.015, loud ? 0.7 : 0.12); },
     stop() {
-      noise('lowpass', 2500, 0, 0.07, 0.9);
+      noise('lowpass', 900, 0, 0.07, 0.7);
       tone('sine', 120, 55, 0, 0.16, 0.8);
     },
     reach(sec) {
@@ -180,7 +182,7 @@ const casinoSlot = (() => {
       bell(3520, 0.09, 0.9, 0.18);
     },
     coins(sec) {
-      for (let t = 0; t < sec; t += 0.09) bell(2400 + Math.random() * 600, t, 0.12, 0.2);
+      for (let t = 0; t < sec; t += 0.09) bell(2400 + Math.random() * 600, t, 0.12, 0.07);
     },
     /** ボールが縁を転がる音。遅くなるほど低く小さく、うなりもゆっくりになる */
     ballRoll(sec) {
@@ -205,8 +207,8 @@ const casinoSlot = (() => {
       [src, lfo].forEach((node) => { node.start(t); node.stop(t + sec + 0.05); });
     },
     dice(vol) {
-      noise('bandpass', 4200, 0, 0.03, 2 * vol);
-      tone('triangle', 1900 + Math.random() * 500, 1500, 0, 0.05, 0.8 * vol);
+      noise('bandpass', 4200, 0, 0.025, 0.8 * vol);
+      tone('triangle', 1900 + Math.random() * 500, 1500, 0, 0.05, 0.4 * vol);
     },
     lose() {
       [392, 370, 349, 262].forEach((f, i) => tone('triangle', f, i === 3 ? f * 0.8 : f, i * 0.16, i === 3 ? 0.6 : 0.18, 0.28));
@@ -216,7 +218,7 @@ const casinoSlot = (() => {
       noise('lowpass', 500, 0, 0.3, 0.9);
     },
     ballPin() {
-      noise('bandpass', 3600, 0, 0.04, 1.8);
+      noise('bandpass', 3600, 0, 0.04, 0.9);
       tone('sine', 2100, 1800, 0, 0.09, 0.3);
     },
     ballHop(vol) {
