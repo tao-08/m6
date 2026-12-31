@@ -183,7 +183,7 @@ export function createTurner({ stage, canvas, camera, object, lefty, player, dra
     const at = mesh.localToWorld(new THREE.Vector3(x, y, z)).project(camera); // すぐ横に触れたときは、つまみ自体が見えていればつかむ
     return near(meets(at.x, at.y));
   }
-  const setText = ({ id, label, names, value }) => (id === 'rhythm' ? `${label} ${names[value]}` : names[value]); // つまみの「プリセットボリューム」と同じく、名前から出す
+  const setText = ({ names, value }) => names[value];
   function tell() {
     const box = stage.getBoundingClientRect();
     if (hold.lever) { const { names, now, on } = player.switches(); label.textContent = hold.lever.role === 'mode' ? (on ? 'アクティブ' : 'パッシブ') : hold.lever.role === 'set' ? setText(setOf(hold.lever, player.switches())) : names[now]; } else { const knob = knobList()[hold.n]; label.textContent = `${knob.label} ${Math.round(knob.value * 10)}`; }
