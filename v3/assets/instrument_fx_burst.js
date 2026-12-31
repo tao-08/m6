@@ -17,8 +17,8 @@ diffuseColor.rgb = mix(mix(mix(v_filmBare, v_filmCentre, wet.r), v_filmMiddle, w
   rough: 'roughnessFactor = mix(0.62, roughnessFactor, smoothstep(0.3, 1.0, film.r));',
 };
 
-/** 段ごとの頂点の色。BURSTS の色をたどって縁からの位置に直し、そこより内側の色に置き換える */
-function stagesOf({ THREE, pre, from, to, part }) {
+/** attributes(胴の形) = 段ごとの頂点の色。BURSTS の色をたどって縁からの位置に直し、そこより内側の色に置き換える */
+function stagesOf({ THREE, pre, from, to }) {
   const marks = burstOf(pre, to[`${pre}Shape`], to[`${pre}Color`]);
   const stops = marks.map(([, hex]) => new THREE.Color(hex));
   const end = marks.at(-1)[0];
@@ -28,30 +28,32 @@ function stagesOf({ THREE, pre, from, to, part }) {
   const half = Math.max(8, table.findIndex((c) => light(c) > dark + (pale - dark) * 0.42)); // 縁の色と中央の色の間
   const was = burstOf(pre, from[`${pre}Shape`], from[`${pre}Color`]);
   const bare = new THREE.Color(was ? was.at(-1)[1] : window.FaceParts.INSTRUMENT_COLORS[from[`${pre}Color`]]);
-  const { geometry } = part('body');
-  const color = geometry.attributes.color;
-  const size = color.itemSize;
-  const out = { filmBare: null, filmCentre: null, filmMiddle: null };
-  for (const name of Object.keys(out)) out[name] = new Float32Array(color.count * 3);
-  const put = (list, i, { r, g, b }) => { list[i * 3] = r; list[i * 3 + 1] = g; list[i * 3 + 2] = b; };
-  const mine = new THREE.Color();
-  const seen = new Uint8Array(color.count);
-  for (const i of geometry.index.array) {
-    if (seen[i]) continue;
-    seen[i] = 1;
-    mine.setRGB(color.array[i * size], color.array[i * size + 1], color.array[i * size + 2], THREE.LinearSRGBColorSpace);
-    let [best, near] = [0, Infinity];
-    for (let n = 0; n < table.length; n++) {
-      const c = table[n];
-      const far = (c.r - mine.r) ** 2 + (c.g - mine.g) ** 2 + (c.b - mine.b) ** 2;
-      if (far < near) { near = far; best = n; }
+  const attributes = (geometry) => {
+    const color = geometry.attributes.color;
+    const size = color.itemSize;
+    const out = { filmBare: null, filmCentre: null, filmMiddle: null };
+    for (const name of Object.keys(out)) out[name] = new Float32Array(color.count * 3);
+    const put = (list, i, { r, g, b }) => { list[i * 3] = r; list[i * 3 + 1] = g; list[i * 3 + 2] = b; };
+    const mine = new THREE.Color();
+    const seen = new Uint8Array(color.count);
+    for (const i of geometry.index.array) {
+      if (seen[i]) continue;
+      seen[i] = 1;
+      mine.setRGB(color.array[i * size], color.array[i * size + 1], color.array[i * size + 2], THREE.LinearSRGBColorSpace);
+      let [best, near] = [0, Infinity];
+      for (let n = 0; n < table.length; n++) {
+        const c = table[n];
+        const far = (c.r - mine.r) ** 2 + (c.g - mine.g) ** 2 + (c.b - mine.b) ** 2;
+        if (far < near) { near = far; best = n; }
+      }
+      const sprayed = near < 0.0016; // 木の裏や線など、バーストでない所はそのまま
+      put(out.filmBare, i, sprayed ? bare : mine);
+      put(out.filmCentre, i, sprayed ? table[96] : mine);
+      put(out.filmMiddle, i, sprayed ? table[Math.max(half, best)] : mine);
     }
-    const sprayed = near < 0.0016; // 木の裏や線など、バーストでない所はそのまま
-    put(out.filmBare, i, sprayed ? bare : mine);
-    put(out.filmCentre, i, sprayed ? table[96] : mine);
-    put(out.filmMiddle, i, sprayed ? table[Math.max(half, best)] : mine);
-  }
-  return { attributes: out, paints: [table[96], table[half], table[0]] };
+    return out;
+  };
+  return { attributes, paints: [table[96], table[half], table[0]] };
 }
 
 /** 縁に沿って1周する道。中心から見た向きごとの、いちばん外の点をつなぐ。k（0〜1）→ [x, y] */
