@@ -22,15 +22,20 @@ import { knobNamesOf } from './instrument_sound.js';
 
 const { FaceParts } = window;
 
-/** 胴の木材。色は INSTRUMENT_COLORS、木目は GRAIN の番号 */
+/** 胴の木材。色は INSTRUMENT_COLORS、grain・flat は柾目と板目の GRAIN の番号。板目にするかは、欄の「板目」で選ぶ */
+const ALDER = { name: 'アルダー', color: 19, grain: 14, flat: 15 };
+const ASH = { name: 'アッシュ', color: 25, grain: 17, flat: 16 };
+const MAPLE = { name: 'メイプル', color: 18, grain: 18, flat: 19 };
 export const WOODS = [
-  { name: 'アルダー', color: 19, grain: 14 }, { name: 'アッシュ', color: 25, grain: 3 }, { name: 'メイプル', color: 18, grain: 18 },
-  { name: 'マホガニー', color: 26, grain: 2 }, { name: 'ウォルナット', color: 27, grain: 2 }, { name: 'ローズウッド', color: 28, grain: 2 },
-  { name: 'アルダー・淡色', color: 47, grain: 14 }, { name: 'アルダー・板目', color: 19, grain: 15 }, { name: 'アルダー・濃色', color: 49, grain: 15 },
-  { name: 'アッシュ・淡色', color: 46, grain: 16 }, { name: 'アッシュ・柾目', color: 25, grain: 17 }, { name: 'アッシュ・飴色', color: 48, grain: 16 },
-  { name: 'メイプル・淡色', color: 46, grain: 18 }, { name: 'メイプル・板目', color: 18, grain: 19 }, { name: 'メイプル・飴色', color: 48, grain: 18 },
+  ALDER, ASH, MAPLE,
+  { name: 'マホガニー', color: 26, grain: 2, flat: 20 }, { name: 'ウォルナット', color: 27, grain: 2, flat: 21 }, { name: 'ローズウッド', color: 28, grain: 2, flat: 22 },
+  { name: 'アルダー・淡色', color: 47, grain: 14, flat: 15 }, ALDER, { name: 'アルダー・濃色', color: 49, grain: 14, flat: 15 },
+  { name: 'アッシュ・淡色', color: 46, grain: 17, flat: 16 }, ASH, { name: 'アッシュ・飴色', color: 48, grain: 17, flat: 16 },
+  { name: 'メイプル・淡色', color: 46, grain: 18, flat: 19 }, MAPLE, { name: 'メイプル・飴色', color: 48, grain: 18, flat: 19 },
 ];
-export const WOOD_ORDER = [0, 6, 7, 8, 1, 9, 10, 11, 2, 12, 13, 14, 3, 4, 5]; // 見せる順。途中の楽器には番号で残るので、WOODS は末尾へ足す
+export const WOOD_ORDER = [0, 6, 8, 1, 9, 11, 2, 12, 14, 3, 4, 5]; // 見せる順。途中の楽器には番号で残るので、WOODS は末尾へ足し、間を詰めない
+export const FLAT_GRAINS = [3, 15, 16, 19, 20, 21, 22]; // 3 はどの木でもない板目。形の標準と、前に保存した楽器に残る
+export const woodAs = (wood, flat) => ({ ...wood, grain: flat ? wood.flat : wood.grain });
 /** 選び直すと、工程に入ったときの取り付けの動きをもう一度見せる欄 */
 const REPLAYS = { inlay: ['Inlay', 'InlayColor'], fret: ['Fret'], join: ['Plate'] };
 export const NECK_PAINTS = [6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 19]; // gtWood・baWood の塗装。残りは木
@@ -39,7 +44,6 @@ const GIBSON = { gt: [2, 5, 6, 7, 8, 9, 21, 22], ba: [] }; // 初めの木材を
 const STEPS = [
   { id: 'body', name: 'ボディ', adds: ['body'] },
   { id: 'bind', name: 'バインディング', adds: ['bind'] },
-  { id: 'grain', name: '木目', adds: [] },
   { id: 'paint', name: '塗装', adds: [] },
   { id: 'figure', name: '柄', adds: [] },
   { id: 'age', name: '加工', adds: [] },
@@ -76,12 +80,9 @@ const STEPS = [
  * ノブは、ボルトの形だけ、板を載せる前に付ける（Fender の公式写真）。リッケンバッカーは最後（工場の写真の板に、ノブが無い）
  */
 const NECK_WORK = ['neck', 'board', 'inlay', 'fret'];
-const PAINTING = ['grain', 'paint', 'figure', 'age'];
-/** 木そのものの木目（なし・ナチュラル・板目）。塗る前に選ぶ。ほかの柄は塗った後に入れる */
+const PAINTING = ['paint', 'figure', 'age'];
+/** 木そのものの木目（なしを含む）。木材のカードで決まる */
 const NATURAL = [0, ...FaceParts.WOOD_GRAINS];
-/** 「木目」の欄に出す番号。ナチュラル（2）と板目（3）は木材のカードで選ぶので出さない */
-const GRAIN_CHOICES = NATURAL.filter((i) => i !== 2 && i !== 3);
-const HOTEI = 12; // 布袋柄は「柄」のカードで選ぶ
 /** 選ぶ物がこの数までの欄は、楽器を大きく映す */
 const FEW = 10;
 const HARDWARE = ['wiring', 'cover', 'bridge', 'knob'];
@@ -381,7 +382,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
   function sandedTone() {
     const source = sim.object()?.children[0];
     if (!on || !source || !Array.isArray(source.material)) return;
-    const raw = !own.painted[pre()] && stepIndex(current().id) < stepIndex('grain');
+    const raw = !own.painted[pre()] && stepIndex(current().id) < stepIndex('paint');
     source.material.forEach((skin, i) => {
       if (!source.geometry.userData.finishes[i]?.startsWith('body')) return;
       const base = skin.userData.base ||= skin.color.clone();
@@ -396,9 +397,10 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
 
   /* ----- 選んだ中身 ----- */
   const gibson = () => GIBSON[pre()].includes(value('Shape'));
-  const woodAt = () => own.wood[pre()] ?? (gibson() ? 3 : 0);
+  const woodAt = () => WOODS.indexOf(WOODS[own.wood[pre()] ?? (gibson() ? 3 : 0)]); // 同じ木を指す番号は、見せる方に寄せる
   const neckAt = () => own.neck[pre()] ?? (gibson() ? 3 : 1);
-  const woodOf = () => WOODS[woodAt()];
+  const flatNow = () => own.flat?.[pre()] ?? FLAT_GRAINS.includes(value('Grain'));
+  const woodOf = () => woodAs(WOODS[woodAt()], flatNow());
   /** 塗装なしの胴の色と木目 */
   const unpainted = (wood) => {
     const p = pre();
@@ -408,7 +410,6 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
   /** 形を選んだとき。色・木目・ネックは選んだ木のまま、部品はその形の標準にする */
   function shapeParts(shape) {
     const p = pre();
-    delete own.chosen?.[p];
     delete own.pattern?.[p];
     delete own.buffed?.[p];
     delete own.fitted?.[p];
@@ -418,15 +419,19 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     delete own.figure[p];
     delete own.varnished[p];
     delete own.seated[p];
-    return { ...sim.standard(p, shape), ...unpainted(WOODS[own.wood[p] ?? (mahogany ? 3 : 0)]), [`${p}Bind`]: 0, [`${p}Wood`]: own.neck[p] ?? (mahogany ? 3 : 1), [`${p}Head`]: p === 'gt' && shape === FaceParts.ACOUSTIC ? 3 : 0, [`${p}NeckFinish`]: 3 };
+    return { ...sim.standard(p, shape), ...unpainted(woodAs(WOODS[own.wood[p] ?? (mahogany ? 3 : 0)], flatNow())), [`${p}Bind`]: 0, [`${p}Wood`]: own.neck[p] ?? (mahogany ? 3 : 1), [`${p}Head`]: p === 'gt' && shape === FaceParts.ACOUSTIC ? 3 : 0, [`${p}NeckFinish`]: 3 };
   }
 
   function pickWood(i) {
     own.wood[pre()] = i;
-    delete own.chosen?.[pre()];
     delete own.pattern?.[pre()];
-    const wood = WOODS[i];
+    const wood = woodAs(WOODS[i], flatNow());
     sim.setParts(own.painted[pre()] ? { [`${pre()}Grain`]: value('Grain') && wood.grain } : { [`${pre()}Color`]: wood.color, [`${pre()}Grain`]: wood.grain });
+  }
+
+  function pickFlat(on) {
+    (own.flat ||= {})[pre()] = on;
+    pickWood(woodAt());
   }
 
   /** 塗る。初めて塗るときは、塗装の艶を形の標準に戻す。単色は木目を隠し、バーストは木目を残す */
@@ -435,7 +440,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     const first = !own.painted[p];
     own.painted[p] = true;
     if (value('Grain')) own.figure[p] = value('Grain'); // 単色からバーストに替えたら戻す
-    const chosen = own.pattern?.[p] ?? own.chosen?.[p]; // 選んだ杢目と柄は、塗り替えても残す
+    const chosen = own.pattern?.[p]; // 選んだ柄は、塗り替えても残す
     sim.setParts({ [`${p}Color`]: color, [`${p}Grain`]: chosen ?? (INSTRUMENT_BURST_SWATCHES[color] ? own.figure[p] ?? 0 : 0), ...(first ? { [`${p}BodyFinish`]: 0, ...(apart() ? {} : { [`${p}NeckFinish`]: 0 }) } : {}) });
   }
   /** n か所目に kind のノブを付ける。軸の上へ落とす */
@@ -477,16 +482,11 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     switch (id) {
       case 'body': return [
         g.shape(), ...g.models(),
-        g.woods('ボディの木材', WOODS, WOOD_ORDER, own.painted[p] ? null : woodAt(), pickWood),
+        g.woods('ボディの木材', WOODS.map((w) => woodAs(w, flatNow())), WOOD_ORDER, own.painted[p] ? null : woodAt(), pickWood, flatNow(), pickFlat),
         ...g.toggles(['FHole']),
       ];
       case 'bind': return g.bind();
-      case 'grain': return g.grain('木目', (i) => GRAIN_CHOICES.includes(i));
-      case 'figure': {
-        const [card, depth] = g.grain('木目', (i) => i === 0 || !NATURAL.includes(i) && i !== HOTEI, NATURAL.includes(value('Grain')) ? 0 : value('Grain'),
-          (i) => sim.setParts({ [`${p}Grain`]: i || (own.chosen?.[p] ?? 0) })); // 「なし」は塗る前の木目に戻す
-        return [card, ...(depth && !NATURAL.includes(value('Grain')) ? [depth] : []), ...g.patterns(own.chosen?.[p] ?? 0)];
-      }
+      case 'figure': return g.patterns(!own.painted[p] || INSTRUMENT_BURST_SWATCHES[value('Color')] ? woodOf().grain : 0); // 単色は木目を隠す
       case 'paint': return g.paint({
         painted: Boolean(own.painted[p]), bare: woodOf(), paint, strip,
         necks: apart() ? null : (i) => NECK_PAINTS.includes(i) || i === neckAt() || i === value('Wood'), bareNeck: neckAt(),
@@ -698,7 +698,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     stay();
     mover.skip();
     const shape = value('Shape');
-    for (const key of ['wood', 'neck', 'painted', 'figure', 'chosen', 'pattern', 'buffed', 'varnished', 'seated', 'fitted', 'screwed']) delete own[key]?.[pre()];
+    for (const key of ['wood', 'neck', 'painted', 'figure', 'pattern', 'buffed', 'varnished', 'seated', 'fitted', 'screwed']) delete own[key]?.[pre()];
     start();
     sim.clear(shapeParts(shape));
     sim.home(viewOf('body'));
@@ -775,7 +775,6 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       stay();
       mover.skip();
       const keep = sim.here(); // 自分で決めた視点は、選んだあとも変えない
-      if (current().id === 'grain' && names.includes('Grain')) (own.chosen ||= {})[pre()] = next[`${pre()}Grain`];
       const patterned = current().id === 'figure' && names.includes('Grain');
       if (patterned) (own.pattern ||= {})[pre()] = NATURAL.includes(next[`${pre()}Grain`]) ? undefined : next[`${pre()}Grain`];
       if (current().id === 'knob' && names.includes('Knobs')) {
@@ -837,7 +836,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     restore(saved) {
       if (!saved?.draft?.parts || !saved.build?.step) return null;
       own = { ...fresh(), ...saved.build };
-      for (const kind of ['gt', 'ba']) if (!STEPS.some((s) => s.id === own.step[kind])) own.step[kind] = 'body';
+      for (const kind of ['gt', 'ba']) if (!STEPS.some((s) => s.id === own.step[kind])) own.step[kind] = own.step[kind] === 'grain' ? 'paint' : 'body'; // 「木目」の工程はなくした
       if (!saved.making) { other = saved.draft; return null; }
       on = true;
       const { making, draft, build, ...normal } = saved;

@@ -79,7 +79,7 @@
   .isim[data-workshop] .isim-card .isim-thumbs { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
   .isim[data-workshop] .isim-card .isim-thumb { min-height: 0; padding: 2px; gap: 2px; line-height: 1.2; overflow-wrap: anywhere; }
   .isim[data-workshop] .isim-card.isim-shapes .isim-thumbs { grid-template-columns: repeat(4, minmax(0, 1fr)); } /* 機種名が途中で折れないように */
-  .isim[data-workshop] .isim-card .isim-swatches { gap: 4px; }
+  .isim[data-workshop] .isim-card .isim-swatches { --swatch-gap: 4px; }
   .isim[data-workshop] .isim-stage:not(.is-full) .isim-stage__looks { grid-template-columns: auto auto; gap: 4px; } /* 低い画面でも切れないように2列 */
   .isim[data-workshop] .isim-stage:not(.is-full) .isim-stage__looks .icon-btn { width: 38px; height: 38px; }
   .isim[data-workshop] .isim-card .isim-swatch { width: 34px; height: 34px; padding: 2px; }
@@ -89,8 +89,8 @@
 .isim-card .isim-group__title { color: var(--text); font-size: var(--fs-lg); outline: none; }
 .isim-card .isim-group__head { flex-wrap: wrap; gap: 8px; }
 .isim-card .isim-tabs .tab { min-height: 30px; padding: 4px 12px; }
-.isim-knob-seats { width: 100%; min-width: 0; box-sizing: border-box; flex-wrap: wrap; justify-content: center; }
-.isim-card .isim-knob-seats .tab { justify-content: center; padding: 4px 8px; font-size: var(--fs-2xs); }
+.isim-knob-seats { width: 100%; min-width: 0; box-sizing: border-box; flex-wrap: nowrap; justify-content: safe center; position: static; flex: 0 0 auto; margin-bottom: 0; padding: 2px; box-shadow: none; scrollbar-width: none; } /* 細い1行。入りきらなければ横にスクロール */
+.isim .isim-knob-seats .tab { flex: 0 0 auto; min-height: 30px; align-items: center; padding: 2px 10px; font-size: var(--fs-2xs); }
 .isim-card--toggle > .isim-toggles { justify-content: center; }
 .isim-card--toggle > .isim-toggles .isim-toggle { justify-content: center; min-width: 132px; min-height: 72px; box-sizing: border-box; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
 .isim-card--toggle > .isim-toggles .isim-toggle:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
@@ -166,8 +166,8 @@
 .isim-memo__actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; }
 .isim-memo textarea { resize: vertical; } /* メモ枠は縦だけ伸ばす */
 
-.isim-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
-.isim-swatches__rule { align-self: stretch; width: 1px; margin: 2px; background: var(--border); }
+.isim-swatches { --swatch-gap: 8px; display: flex; flex-wrap: wrap; gap: var(--swatch-gap); }
+.isim-swatches__rule { align-self: stretch; width: 1px; margin: 2px calc(var(--swatch-gap) / -2 - .5px); background: var(--border); } /* 区切りは空きの中に引き、色の間隔と列を変えない */
 .isim-swatch {
   width: 40px;
   height: 40px;

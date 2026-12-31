@@ -140,7 +140,7 @@ export const GRAIN_MESH = [
   [0.0075, [0.01, 0.0034], [0.0036, 0.0075], [0.0038, 0.0065], [0.005, 0.005], [0.0038, 0.0038], [0.007, 0.0034], [0.006, 0.0036], [0.005, 0.004], [0.006, 0.0036], [0.006, 0.0032], [0.006, 0.0032], [0.0035, 0.0035]],
 ];
 /** 頂点の色で描くときの木目の番号。樹種ごとの木目（14〜）は、近い柾目か板目で描く */
-export const sketchGrain = (grain) => (grain > 13 ? ([15, 16, 19].includes(grain) ? 3 : 2) : grain);
+export const sketchGrain = (grain) => (grain > 13 ? ([15, 16, 19, 20, 21, 22].includes(grain) ? 3 : 2) : grain);
 export const HEAD_BIND = 0.0018; // ヘッドのフチの幅
 export const NECK_BODY = 11; // gtWood・baWood の番号
 export const HEAD_JOIN = 0.06; // ネックスルーとセットネックで、ヘッドの裏へつなぐ長さ
