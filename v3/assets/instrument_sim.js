@@ -2000,9 +2000,14 @@ function openCopy() {
   render();
 }
 
-// 楽器工房は、ページの上の部分を除いた残りの高さに、楽器とカードを収める（instrument_sim.css）
+// 楽器工房は、ページの上の部分と下のナビを除いた残りの高さに、楽器とカードを収める（instrument_sim.css）
 if (WORKSHOP) {
-  const fit = () => root.style.setProperty('--isim-top', `${Math.round(root.getBoundingClientRect().top + scrollY)}px`);
+  document.documentElement.classList.add('is-workshop');
+  const fit = () => {
+    const nav = document.querySelector('.nav'); // スマホは画面の下に固定されている
+    root.style.setProperty('--isim-top', `${Math.round(root.getBoundingClientRect().top + scrollY)}px`);
+    root.style.setProperty('--isim-bottom', `${nav && getComputedStyle(nav).position === 'fixed' ? nav.offsetHeight : 0}px`);
+  };
   fit();
   addEventListener('resize', fit);
 }
