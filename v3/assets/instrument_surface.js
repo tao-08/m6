@@ -98,7 +98,7 @@ float grain(vec3 p) {
 #elif GRAIN_KIND == 17
   return ebonyGrain(p);
 #elif GRAIN_KIND == 18
-  return mapleGrain(p, 1.4, 0.42) - 0.12 * (gNoise(vec2(p.y * 210.0 + 5.0 * gNoise(p.xy * 60.0), p.x * 40.0)) - 0.5); // 焼いたメイプルは年輪が濃く、横の杢も浮く
+  return mapleGrain(p, 1.0, 0.42) - 0.12 * (gNoise(vec2(p.y * 210.0 + 5.0 * gNoise(p.xy * 60.0), p.x * 40.0)) - 0.5); // 焼いたメイプルは年輪が濃く、横の杢も浮く
 #elif GRAIN_KIND == 19
   return walnutGrain(p);
 #elif GRAIN_KIND == 2 || GRAIN_KIND == 20 // マホガニーのような、短い導管と淡い帯
