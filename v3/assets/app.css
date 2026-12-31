@@ -252,6 +252,12 @@ h2 { font-size: var(--fs-2xl); }
 h3 { font-size: var(--fs-lg); }
 .display { font-size: clamp(32px, 7vw, 54px); font-weight: 900; letter-spacing: -.035em; line-height: 1.08; } /* clamp(最小, 画面幅に比例, 最大) */
 .display--sm { font-size: clamp(26px, 5vw, 36px); margin-bottom: 20px; }
+/* ツールの見出しと、横のニックネーム欄。狭い画面では欄が縮み、入らなければ下の行へ */
+.tools-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-bottom: 20px; }
+.tools-head .display { margin-bottom: 0; }
+.tools-head__name { display: flex; align-items: center; gap: 8px; flex: 1 1 220px; max-width: 360px; min-width: 0; }
+.tools-head__name label { flex: none; }
+.tools-head__name input { flex: 1; }
 .eyebrow { margin: 0 0 8px; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
 .muted { color: var(--muted); }
 .meta-link { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
@@ -470,7 +476,7 @@ input, select, textarea { font: inherit; color: inherit; }
 /* プルダウンの中身（option）は背景が透明のままだと、Windows の Chrome などで「白い背景に白い文字」になり
    ダークモードで読めなくなる。文字色と背景色を両方テーマの色で指定しておく */
 option, optgroup { background-color: var(--surface); color: var(--text); }
-.search, .field input, .board-poll-edit input, .game-ranking__name-edit input, .field select, .field textarea, .member-row-edit input, .member-row-edit select, .table--edit input, .table--edit select, .modal--sheet input, .modal--sheet select, .survey-cell-form input:not([type="checkbox"]), .survey-access input[name="add"], .setlist-detect select, .yt-drive input, .eat-filter select, .eat-picked input, .notice-cat__rename input, .entry-bulk input, .photo-sort select, .vchat__form input, .face-shot textarea, .face-call input {
+.search, .field input, .board-poll-edit input, .game-ranking__name-edit input, .field select, .field textarea, .member-row-edit input, .member-row-edit select, .table--edit input, .table--edit select, .modal--sheet input, .modal--sheet select, .survey-cell-form input:not([type="checkbox"]), .survey-access input[name="add"], .setlist-detect select, .yt-drive input, .eat-filter select, .eat-picked input, .notice-cat__rename input, .entry-bulk input, .photo-sort select, .vchat__form input, .face-shot textarea, .face-call input, .tools-head input {
   width: 100%; padding: 10px 13px; border-radius: var(--r-md); border: 1px solid var(--border);
   background: var(--surface); color: var(--text); font-size: var(--fs-md); min-width: 0;
 }

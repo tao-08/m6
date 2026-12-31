@@ -56,6 +56,25 @@ function ranking_rank_rows(array $rows, int $userId): array
 }
 
 /**
+ * ゲームやギャラリーに出すニックネーム（user_account.game_name）を保存する。空・本名と同じなら本名に戻す（NULL）。
+ *   戻り値 = 表示する名前。ほかの人の本名・ニックネームと同じなら null（なりすまし防止。保存しない）
+ */
+function game_name_save(PDO $pdo, int $userId, string $real, string $input): ?string
+{
+    $name = mb_substr(trim((string)preg_replace('/\s+/u', ' ', $input)), 0, 30);
+    $gameName = $name === '' || $name === $real ? null : $name;
+    if ($gameName !== null) {
+        $st = $pdo->prepare('SELECT 1 FROM user_account WHERE user_id <> ? AND (name = ? OR game_name = ?) LIMIT 1');
+        $st->execute([$userId, $gameName, $gameName]);
+        if ($st->fetchColumn()) {
+            return null;
+        }
+    }
+    $pdo->prepare('UPDATE user_account SET game_name = ? WHERE user_id = ?')->execute([$gameName, $userId]);
+    return $gameName ?? $real;
+}
+
+/**
  * ランキングに出す名前の SQL。名義（game_name）があれば名義、無ければ本名。
  * 名義の人の本名は、管理者が本名を見る設定のときだけ real に入れる（掲示板の名義と同じ sees_real_names）
  */
