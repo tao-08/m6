@@ -485,12 +485,13 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
     const panel = (name, ...list) => el('section', { class: 'room__panel', 'data-panel': name }, ...list);
     // スマホは1つずつ、PC はすべて見せる（instrument_gallery.css）
     const part = (id, ...list) => el('div', { class: 'room__part', 'data-part': id }, ...list);
-    const guitar = panel('guitar', part('board', el('div', { class: 'room__board' }, scroller, track)), part('pick', hands, el('div', { class: 'isim-dials' }, ...[...dials.children].slice(0, 3))), electric && part('knobs', tabs, mode, ...more, dials, circuit.node));
+    const guitar = panel('guitar', part('board', el('div', { class: 'room__board' }, scroller, track)), part('pick', hands, el('div', { class: 'isim-dials' }, ...[...dials.children].slice(0, 3))), electric && part('knobs', mode, ...more, dials, circuit.node));
     return [
       el('div', { class: 'room__dock' }, chords || el('button', { type: 'button', class: 'isim-variant', text: '開放弦を弾く', on: { click: demo } })),
       guitar,
       amp && panel('amp', amp),
       electric && pedals && panel('pedal', pedalPanel()),
+      panel('inst', ...room.instrument(tabs)),
       panel('edit', customPanel()),
     ].filter(Boolean);
   }
@@ -591,7 +592,7 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
   }
   /**
    * 演奏の画面（instrument_room.js）の欄。コードの列と、ギター・アンプの操作の欄に分ける。hooks:
-   *  pick(弾く物, 厚さ)、amp(アンプ, つまみ, 回したとき) → 3Dで回せるつまみの名前、set(つまみ)、chosen() アンプを替えたとき、photo(アンプ) → 画像の URL、neck(指板) 指板に実物の画像を敷く
+   *  instrument(ピックアップの切り替え) → 楽器の欄の中身、pick(弾く物, 厚さ)、amp(アンプ, つまみ, 回したとき) → 3Dで回せるつまみの名前、set(つまみ)、chosen() アンプを替えたとき、photo(アンプ) → 画像の URL、neck(指板) 指板に実物の画像を敷く
    */
   function panels(hooks) { room = hooks; view = el('div', { class: 'room__panels' }, ...build()); warm(); return view; }
   /** 今のアンプの差し込み口。{ kind, now, list: [[名前, 印字]] }。アンプを使わないときは null */

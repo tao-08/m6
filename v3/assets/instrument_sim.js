@@ -31,8 +31,7 @@ import {
   METALS, OIL_SWATCH, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, NECK_WOOD_NAMES, NECK_WOOD_ORDER, BOARD_WOOD_NAMES, BOARD_WOOD_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
   BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES, SHAPE_FAMILIES, SHAPE_ORDER, familyOf, stringPairOf, versionsOf,
   instrumentColorSwatches, instrumentColorOrder, STANDARD_BRIDGES, SAME_AS_STANDARD, featured,
-  PEG_NAMES, PEG_BUTTON_NAMES, PEG_COLOR_NAMES, PEG_COLOR_SWATCHES, KNOB_NAMES, KNOB_ORDER, DIE_KNOBS, KNOB_COLOR_NAMES, KNOB_COLOR_SWATCHES, TIP_NAMES, TIP_SWATCHES, BASS_BRIDGE_NAMES, PIN_NAMES, NUT_NAMES, NECK_PLATE_NAMES, SCREW_COLOR_NAMES, SCREW_SWATCHES,
-} from './face_instrument_meta.js';
+  PEG_NAMES, PEG_BUTTON_NAMES, PEG_COLOR_NAMES, PEG_COLOR_SWATCHES, KNOB_NAMES, KNOB_ORDER, DIE_KNOBS, KNOB_COLOR_NAMES, KNOB_COLOR_SWATCHES, TIP_NAMES, TIP_SWATCHES, BASS_BRIDGE_NAMES, PIN_NAMES, NUT_NAMES, NECK_PLATE_NAMES, SCREW_COLOR_NAMES, SCREW_SWATCHES, pickupChoices } from './face_instrument_meta.js';
 
 const FaceParts = window.FaceParts;
 const root = document.getElementById('isim');
@@ -1349,15 +1348,11 @@ moreSheet.addEventListener('click', (e) => { if (e.target.closest('.isim-thumb, 
 moreSheet.addEventListener('close', () => moreSheet.querySelector('[data-more]').replaceChildren());
 
 /* ----- ピックアップ ----- */
-const PICKUP_NAMES = ['標準', 'なし', 'シングル', 'ハム', 'P90', 'フィルタートロン', 'シングルサイズハム', 'ジャズマスター'];
 const PICKUP_TONE_NAMES = ['標準', '金属カバー', '黒', 'ゼブラ', '白', 'クリーム', 'オイルスリック'];
 const PICKUP_TONE_ORDER = [0, 1, 2, 6, 3, 4, 5];
 const PICKUP_BASE_NAMES = ['標準', '黒', 'クリーム', '白', 'パーツの色', '金', '銀', 'なし', 'オイルスリック'];
 const PICKUP_BASE_ORDER = [0, 7, 1, 2, 8, 3, 5, 6, 4];
-const BASS_PICKUP_NAMES = ['標準', 'なし', 'スプリット', 'シングル', 'ハム', 'ソープバー', 'メタルフレーム'];
 const BASS_TONE_NAMES = ['標準', '金属カバー', '黒', '', '白', 'クリーム', 'オイルスリック'];
-// もとから片方に無い形。「標準」と「なし」が同じなので「なし」にまとめる
-const BASS_EMPTY = { baPuF: [2, 10], baPuR: [0, 8] };
 /* 色の欄の見本（番号は PICKUP_TONE_NAMES）。0 は出さず、種類ごとの標準の色を選んだ形にする */
 const PICKUP_TONE_SWATCHES = [null, null, '#17171a', 'linear-gradient(90deg, #17171a 50%, #efe4c2 50%)', '#f4f2ee', '#efe4c2', OIL_SWATCH];
 /** 種類ごとの標準の色（guitar_pickup.js の drawPickup と同じ） */
@@ -1381,29 +1376,16 @@ function pickupLook(group, label, pre, slot, type, names, order) {
   }
   return group;
 }
-function bassPickupGroups() {
-  if (!FaceParts.PICKUP_SHAPES_BA.includes(parts.baShape)) return [];
-  return [['フロント', 'baPuF', 0], ['リア', 'baPuR', 1]].map(([label, key, at]) => pickupLook(optionGroup(
-    `${label}ピックアップ`, key,
-    BASS_EMPTY[key].includes(parts.baShape) ? BASS_PICKUP_NAMES.map((name, i) => (i === 0 ? 'なし' : i === 1 ? '' : name)) : BASS_PICKUP_NAMES,
-    ['pickups', 0.12, at],
-  ), label, 'ba', at * 2, parts[key], BASS_TONE_NAMES, [1, 2, 4, 5, 6]));
-}
 /** 位置ごとの種類。選べる形だけ出す */
 function pickupGroups() {
-  if (instrument === 'ba') return bassPickupGroups();
+  if (instrument === 'ba') return pickupChoices(parts, 'ba', FaceParts).map(([key, label, names], at) => pickupLook(
+    optionGroup(`${label}ピックアップ`, key, names, ['pickups', 0.12, at]), label, 'ba', at * 2, parts[key], BASS_TONE_NAMES, [1, 2, 4, 5, 6]));
   if (instrument !== 'gt') return [];
   // 土台の見本は、選んだピックアップのある位置（無ければリア）を写す
   const shown = [2, 0, 1].find((i) => [parts.gtPuF, parts.gtPuC, parts.gtPuR][i] > 1) ?? 2;
   const base = FaceParts.hasPickupRing(parts) ? [optionGroup('エスカッション', 'gtPuRing', PICKUP_BASE_NAMES, ['pickups', 0.12, shown], FaceParts.FIXED_RING_SHAPES.includes(parts.gtShape) ? PICKUP_BASE_ORDER.filter((i) => i !== 7) : PICKUP_BASE_ORDER)] : [];
-  if (!FaceParts.PICKUP_SHAPES.includes(parts.gtShape)) return base;
-  // センターが元からあるのはストラトだけ。ほかは「標準」と「なし」が同じ見た目なので「なし」にまとめる
-  const noCenter = parts.gtShape !== 0;
-  const groups = [['フロント', 'gtPuF'], ['センター', 'gtPuC'], ['リア', 'gtPuR']].map(([label, key], at) => pickupLook(optionGroup(
-    `${label}ピックアップ`, key,
-    key === 'gtPuC' && noCenter ? PICKUP_NAMES.map((name, i) => (i === 0 ? 'なし' : i === 1 ? '' : name)) : PICKUP_NAMES,
-    ['pickups', 0.12, at],
-  ), label, 'gt', at, parts[key], PICKUP_TONE_NAMES, PICKUP_TONE_ORDER));
+  const groups = pickupChoices(parts, 'gt', FaceParts).map(([key, label, names], at) => pickupLook(
+    optionGroup(`${label}ピックアップ`, key, names, ['pickups', 0.12, at]), label, 'gt', at, parts[key], PICKUP_TONE_NAMES, PICKUP_TONE_ORDER));
   return [...groups, ...base];
 }
 

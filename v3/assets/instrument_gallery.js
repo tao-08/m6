@@ -307,6 +307,7 @@ const roomNode = document.getElementById('igal-room');
 let returning = false; // 部屋を閉じたら、プレビューに戻るか
 const room = viewer && roomNode && createRoom({
   root: roomNode, viewer, voice: root.dataset.voice, amps: root.dataset.amps, pedals: root.dataset.pedals, photo: (kind) => roomNode.querySelector(`[data-photo="${kind}"]`)?.dataset.src,
+  models: () => items.flatMap((item, i) => (item.kind === 'kb' || isStringless(window.FaceParts.normalize(item.parts), item.kind) ? [] : [{ item, name: item.name || shapeName(item), src: document.querySelector(`img[data-shot="${i}"]`)?.getAttribute('src') }])),
   onClose: (item) => { if (returning) openItem(item); returning = false; },
 });
 const play = (item) => {
