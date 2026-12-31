@@ -5,7 +5,7 @@
  *  1秒を 44,100 コマに分け、次のものを1コマずつ同時に解く。
  *   1. 打面と裏面   張った円い膜の振動（ベッセル関数の形）の足し合わせ。強くたたくと張りが増して音が高くなる（Berger の近似）
  *   2. 胴の中の空気 円筒の中の空気の固有振動。2枚のヘッドは、これを通して押し合う
- *   3. 響き線       重りをつないだ弦を何本か並べ、裏面に当たったり離れたりする所を解く
+ *   3. 響き線       重りをつないだ弦を何本か並べ、裏面に当たったり離れたりする所を解く。当たる所の硬さは、ヘッドの張りから決まる
  *   4. スティック   重さのある点。当たる力は Hertz の接触の式
  *   5. 胴とフープ   輪の曲げ振動。材料の硬さ・重さ・内部の損失がここに効く。胴とヘッドは、ふちで押し合う
  *  聞く位置は打面の斜め上。ヘッドから外の空気へ出る音と、押し返される力は、円筒のまわりの空気を解いた表（snare_air.js。useAir で渡す）から読む。
@@ -291,26 +291,87 @@ function step(b, rate2, sign) {
 }
 
 /* ----- 響き線 ----- */
+const WIRE_TOP = 3400; // 響き線の当たりを、裏面の振動として解く上限（Hz）
+const STRANDS = 6, NODES = 57, SEEN = 19; // まとめて解く束の数、1束の重りの数、1束に沿ってヘッドの動きを求める点の数。束の数・重りの数・計算の刻みを増やしても、音はほぼ同じ
+const WIRE = { length: 0.33, width: 0.065, mass: 0.04, tension: 70, press: 0.2e-3, uneven: 0.1, tip: 0.5e-3, bed: 0.2e-3 };
+// 20本の重さ kg（線の太さと巻きから計算した約33gに近い推定）・張り N（特許の記載は約67N）・両端をヘッドへ押し付ける深さ m と、1本ごとの張りのばらつき（推定）・らせんの1巻きがヘッドに触れる大きさ m
+// bed = 線が全長でヘッドへ押し付くふくらみの深さ m（推定）。押す力は張り × 曲がりなので、強く張るほど離れにくく、ジャリが早く切れる
+/**
+ * 響き線が裏面に当たる所の硬さ N/m と減り N·s/m。らせんの線はヘッドよりずっと硬いので、へこむのはヘッドの側。
+ * WIRE_TOP より細かい振動を全部足したヘッドのへこみ = ln(1 / (触れる大きさ × 波の細かさ)) / (2π × 張り)。
+ * 減りは、WIRE_TOP より上の振動へ逃げる分（5000Hz で硬さの 0.58 倍）。それより下では逃げないので、その何割かになる。
+ * この割合だけは計算で決まらず、ラディック ブロンズ 14×5 の実音（YouTube EE98-JF5szE、31打）の余韻に合わせて 1/8 とした
+ */
+const touch = ({ tension, mu }) => {
+  const fine = 2 * PI * WIRE_TOP / sqrt(tension / mu), hard = 2 * PI * tension / max(1, Math.log(1 / (WIRE.tip * fine)));
+  return { hard, rub: hard * 0.58 / (2 * PI * 5000) / 8 };
+};
+/**
+ * 裏面の動きと、響き線に沿って並ぶ点の動きの間の変換。点は前後・左右に対称なので、振動を対称の仕方で4組に分け、4分の1の点だけ計算して符号を変えて足す。
+ * see(q, to) = 振動 → 点の動き、push(load, to) = 点を押す力 → 振動を押す力（to に足す）
+ */
+function wireGrid(modes, shape, radius) {
+  const rows = STRANDS / 2, cols = (SEEN + 1) / 2, spots = rows * cols, groups = [0, 1, 2, 3].map(() => []);
+  modes.forEach(({ m, sine }, i) => groups[(m + (sine ? 1 : 0)) % 2 + (sine ? 2 : 0)].push(i)); // 1 = 前後で逆、2 = 左右で逆
+  const at = [];
+  for (let s = 0; s < rows; s++) for (let k = 0; k < cols; k++) {
+    const along = (0.5 - (1 + k * (NODES - 1) / (SEEN - 1)) / (NODES + 1)) * WIRE.length, // 端の重りから端の重りまで 
+      side = (0.5 - s / (STRANDS - 1)) * WIRE.width;
+    at.push(shape(min(0.98, Math.hypot(along, side) / radius), Math.atan2(side, along), 0.002));
+  }
+  const sets = groups.map((list) => ({ list: Int32Array.from(list), table: Float64Array.from(at.flatMap((row) => list.map((i) => row[i]))) }));
+  const part = new Float64Array(4);
+  const mirror = (s, k) => [s * SEEN + k, s * SEEN + SEEN - 1 - k, (STRANDS - 1 - s) * SEEN + k, (STRANDS - 1 - s) * SEEN + SEEN - 1 - k];
+  const places = Int32Array.from(at.flatMap((_, p) => mirror(Math.floor(p / cols), p % cols)));
+  return {
+    see(q, to) {
+      for (let p = 0; p < spots; p++) {
+        for (let g = 0; g < 4; g++) {
+          const { list, table } = sets[g], n = list.length;
+          let sum = 0;
+          for (let i = 0, a = p * n; i < n; i++, a++) sum += table[a] * q[list[i]];
+          part[g] = sum;
+        }
+        const [a, b, c, d] = part;
+        to[places[4 * p]] = a + b + c + d; to[places[4 * p + 1]] = a - b + c - d;
+        to[places[4 * p + 2]] = a + b - c - d; to[places[4 * p + 3]] = a - b - c + d;
+      }
+    },
+    push(load, to) {
+      for (let p = 0; p < spots; p++) {
+        const half = p % cols === cols - 1 ? 0.5 : 1; // 真ん中の点は、前後の相手が自分
+        const a = load[places[4 * p]] * half, b = load[places[4 * p + 1]] * half, c = load[places[4 * p + 2]] * half, d = load[places[4 * p + 3]] * half;
+        if (!a && !b && !c && !d) continue;
+        part[0] = a + b + c + d; part[1] = a - b + c - d; part[2] = a + b - c - d; part[3] = a - b - c + d;
+        for (let g = 0; g < 4; g++) {
+          const { list, table } = sets[g], n = list.length, f = part[g];
+          for (let i = 0, k = p * n; i < n; i++, k++) to[list[i]] += table[k] * f;
+        }
+      }
+    },
+  };
+}
 /** 線が触れる全部の点を押したときに、裏面が一番よく動く形での動き（m/N）。力 → 動き → 力 を繰り返すと、その形だけが残る */
-function softest(points, gain, low) {
-  let push = points.map((_, p) => 1 + 0.3 * sin(p * 1.7)), most = 0;
+function softest(grid, gain, low) {
+  let push = Float64Array.from({ length: STRANDS * SEEN }, (_, p) => 1 + 0.3 * sin(p * 1.7)), most = 0;
   for (let k = 0; k < 24; k++) {
-    const q = new Float64Array(low);
-    points.forEach(({ shape }, p) => { for (let n = 0; n < low; n++) q[n] += shape[n] * push[p] * gain[n]; });
-    const move = points.map(({ shape }) => { let w = 0; for (let n = 0; n < low; n++) w += shape[n] * q[n]; return w; });
-    most = Math.hypot(...move) || 1;
-    push = move.map((w) => w / most);
+    const q = new Float64Array(low), move = new Float64Array(push.length);
+    grid.push(push, q);
+    for (let n = 0; n < low; n++) q[n] *= gain[n];
+    grid.see(q, move);
+    most = sqrt(move.reduce((sum, v) => sum + v * v, 0)) || 1;
+    push = move.map((v) => v / most);
   }
   return most;
 }
-const WIRE_TOP = 3400; // 響き線の当たりを、裏面の振動として解く上限（Hz）
-const STRANDS = 6, NODES = 7; // まとめて解く束の数と、1束の重りの数
-const WIRE = { length: 0.33, width: 0.065, mass: 0.04, tension: 70, contact: 2e3, rub: 0.001, press: 0.2e-3, uneven: 0.13, bed: 0.3e-3 };
-// 20本の重さ kg・張り N・1本がらせんごと横につぶれる硬さ N/m と減り N·s/m・押し付ける深さ m・束ごとの張りの差（全部同じだと、そろって約60Hzで跳ねてバネのような音になる）。
-// bed = スネアベッドの深さ m。ヘッドが線の側へふくらむので、張った線は全長でヘッドへ押し付く（力 = 張り × 曲がり）。強く張るほど離れにくく、ジャリが短くなる。
-const TURN = { share: 0.06, contact: 3e4, rub: 0.06 };
-// らせんの1巻きのうち、ヘッドに触れる所。重さの割合・当たりの硬さ N/m・減り N·s/m。軽くて硬いので、打った瞬間の 4kHz より上のジャリを作る。
-// 張りは特許の記載（20本で約67N）に近い値。ほかは推定で、ラディック ブロンズ 14×5 の、スナッピーありの実音（YouTube EE98-JF5szE、31打）に合わせた
+/** 1束の重りの位置へ、SEEN 個の点から3次の曲線でつなぐ重み。[最初の点, 4つの重み] */
+const BLEND = Array.from({ length: NODES }, (_, k) => {
+  const x = k / (NODES - 1) * (SEEN - 1), from = max(0, min(SEEN - 4, Math.floor(x) - 1));
+  return [from, ...[0, 1, 2, 3].map((q) => [0, 1, 2, 3].reduce((v, z) => (z === q ? v : v * (x - from - z) / (q - z)), 1))];
+});
+const BLEND_AT = Int32Array.from(BLEND, ([from]) => from), BLEND_BY = Float64Array.from(BLEND.flatMap(([, ...by]) => by));
+/** 束ごとの張りのばらつき −1〜1。毎回同じ値 */
+const UNEVEN = Array.from({ length: STRANDS }, (_, s) => { const v = sin((s + 1) * 127.1) * 43758.5453; return (v - Math.floor(v)) * 2 - 1; });
 
 /** f より上だけを通す（2次） */
 function highPass(f, rate) {
@@ -352,19 +413,20 @@ function ring(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 1.1 } = {},
   const STICK_MASS = STICK_5A.mass, flex = bank(STICK_5A.bend, rate), HEAD_K = 4e6, RIM_K = 6e7;
 
   /* 響き線 */
-  const wires = spec.wires && bottom.n ? model.wirePoints : [];
-  const was = new Float64Array(wires.length), after = new Float64Array(wires.length); // 1コマ前の裏面の位置と、次の線の位置
-  const node = { y: new Float64Array(wires.length), old: new Float64Array(wires.length), rest: new Float64Array(wires.length), z: new Float64Array(wires.length), zOld: new Float64Array(wires.length) }; // y = 線の重り、z = ヘッドに触れる所
-  const low = model.wireModes; // 当たりを調べるのに使う、裏面の低い方の振動の数
-  const strands = spec.wires?.strands ?? 0, perStrand = strands / STRANDS, mNode = WIRE.mass / (STRANDS * NODES) * (strands / 20) * (spec.wires?.heavy ?? 1);
-  const pull = spec.wires?.pull ?? 1;
-  const kString = WIRE.tension * pull * perStrand / 20 / (WIRE.length / (NODES + 1));
+  const wires = spec.wires && bottom.n ? model.wires : null, low = model.wireModes; // low = 当たりを調べるのに使う、裏面の低い方の振動の数
+  const spots = STRANDS * SEEN, all = STRANDS * NODES, seen = new Float64Array(spots), load = new Float64Array(spots); // 点ごとの、裏面の動きと押す力
+  const wire = new Float64Array(all), wireOld = new Float64Array(all), was = new Float64Array(all); // 重りの位置、1コマ前の位置、1コマ前の裏面の位置
+  const share = (spec.wires?.strands ?? 0) / STRANDS, pull = spec.wires?.pull ?? 1; // 1束が受け持つ本数
+  const mNode = WIRE.mass / 20 * share / NODES * (spec.wires?.heavy ?? 1), kString = WIRE.tension * pull * share / 20 / (WIRE.length / (NODES + 1));
+  let firm = 0, damp = 0;
+  if (wires) {
+    ({ hard: firm, rub: damp } = touch(spec.reso));
+    // 当たりの硬さと減りの上限。同じ力で大きく動くヘッドでは、1コマの間に行き過ぎて計算が壊れる。一番動きやすい形での動きから決める
+    const ease = 1 / (mNode * rate2) + softest(wires, bottom.gain, low) * NODES / SEEN, calm = min(1, 2.4 / ((firm + 2 * damp * rate) * share * ease));
+    firm *= share * calm; damp *= share * calm * rate;
+  }
   const seat = kString * 8 * WIRE.bed / (NODES + 1) ** 2; // 1つの重りを、ヘッドへ押し付ける力
-  const kTouch = WIRE.contact * perStrand, soft = WIRE.rub * perStrand;
-  const mTurn = mNode * TURN.share;
-  // 当たりの硬さと減りの上限。緩いヘッドは、同じ力で大きく動くので、1コマの間に行き過ぎて計算が壊れる。一番動きやすい形での動き（1N あたり、1コマの2乗で割る前）から決める
-  const ease = wires.length ? 1 / (mTurn * rate2) + softest(wires, bottom.gain, low) : 1;
-  const calm = min(1, 2.4 / ((TURN.contact + 2 * TURN.rub * rate) * perStrand * ease)), kTurn = TURN.contact * perStrand * calm, rubTurn = TURN.rub * perStrand * calm;
+  const slowing = [exp(-1300 * dt), exp(-4.4 * dt)], knock = AIR / (2 * PI * (spec.reso?.mu ?? 1)); // 落ち着かせる間と、打った後の、重りの減り（後の方は推定）
   const pushStatic = new Float64Array(low), pushed = new Float64Array(low); // 響き線が裏面を押す力（振動ごと）
 
   /* Berger: ヘッドが曲がると面が伸びて、張りが増える */
@@ -376,7 +438,7 @@ function ring(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 1.1 } = {},
   });
 
   const pa = new Float64Array(size), pd = new Float64Array(size);
-  const settle = wires.length ? Math.round(rate * 0.06) : 0; // 打つ前に、響き線を落ち着かせる
+  const settle = wires ? Math.round(rate * 0.06) : 0; // 打つ前に、響き線を落ち着かせる
   // 膜の振動として解いた高さより上だけを、当たる力から足す。スティックと響き線で、解いた高さが違う
   const [tapHigh, wireHigh] = [model.tops[0], WIRE_TOP].map((f) => highPass(f, rate));
 
@@ -447,45 +509,42 @@ function ring(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 1.1 } = {},
       top.f[a] += resist * vb; bottom.f[b] += resist * va;
     }
     /* 響き線 */
-    const rattling = i < wiresUntil ? wires.length : 0;
-    if (i < 0) { // 打つ前に、押し付けをゆっくり掛ける。急に掛けると、それだけで鳴る。負が裏面の側へ食い込む向き
-      const k = min(1, (i + settle) / (settle * 0.7));
-      node.rest.fill(-WIRE.press * sqrt(pull) * k * k * (3 - 2 * k));
-    }
-    pushed.fill(0);
-    for (let p = 0; p < rattling; p++) {
-      const { shape, inner } = wires[p];
-      let w = 0;
-      for (let n = 0; n < low; n++) w += shape[n] * bottom.q[n];
-      const y = node.y[p], vy = y - node.old[p];
-      const z = node.z[p], vz = z - node.zOld[p];
-      const deep = w - z; // 裏面（下向きが正）が、響き線へ食い込んだ深さ
-      const speedIn = deep > 0 ? ((w - was[p]) - vz) * rate : 0;
-      was[p] = w;
-      const push = deep > 0 ? max(0, kTurn * deep + rubTurn * speedIn) : 0;
-      const left = inner ? node.y[p - 1] : node.rest[p], right = inner < NODES - 1 ? node.y[p + 1] : node.rest[p];
-      const hold = kTouch * (z - y) + soft * (vz - vy) * rate; // らせんがつぶれて、触れた所と線の重りが引き合う力
-      const back = kString * (1 + WIRE.uneven * (Math.floor(p / NODES) - (STRANDS - 1) / 2)) * (left + right - 2 * y);
-      const next = y + vy * (i < 0 ? 0.97 : 0.9999) + (hold + back - seat) / mNode * dt * dt;
-      node.old[p] = y; after[p] = next;
-      node.zOld[p] = z; node.z[p] = z + vz + (push - hold) / mTurn * dt * dt;
-      if (push) {
-        for (let n = 0; n < low; n++) pushed[n] -= shape[n] * push;
-        wirePush += AIR * push / (2 * PI * spec.reso.mu);
-      }
-    }
-    for (let p = 0; p < rattling; p++) node.y[p] = after[p];
+    const rattling = wires && i < wiresUntil;
     if (rattling) {
+      let end = -WIRE.press * sqrt(pull); // 両端の位置。負が裏面の側へ食い込む向き
+      if (i < 0) { const k = min(1, (i + settle) / (settle * 0.7)); end *= k * k * (3 - 2 * k); } // 打つ前に、押し付けをゆっくり掛ける。急に掛けると、それだけで鳴る
+      wires.see(bottom.q, seen);
+      load.fill(0);
+      const slow = slowing[i < 0 ? 0 : 1];
+      for (let s = 0, p = 0; s < STRANDS; s++) {
+        const spring = kString * (1 + WIRE.uneven * UNEVEN[s]);
+        let left = end;
+        for (let k = 0; k < NODES; k++, p++) {
+          const b = s * SEEN + BLEND_AT[k], a = 4 * k;
+          const w = BLEND_BY[a] * seen[b] + BLEND_BY[a + 1] * seen[b + 1] + BLEND_BY[a + 2] * seen[b + 2] + BLEND_BY[a + 3] * seen[b + 3];
+          const y = wire[p], moved = y - wireOld[p], deep = w - y; // deep = 裏面（下向きが正）が、響き線へ食い込んだ深さ
+          const push = deep > 0 ? max(0, firm * deep + damp * (w - was[p] - moved)) : 0;
+          was[p] = w; wireOld[p] = y;
+          wire[p] = y + moved * slow + (push + spring * (left + (k < NODES - 1 ? wire[p + 1] : end) - 2 * y) - seat) / mNode * dt * dt;
+          left = y;
+          if (push) {
+            for (let z = 0; z < 4; z++) load[b + z] -= BLEND_BY[a + z] * push;
+            wirePush += knock * push;
+          }
+        }
+      }
+      pushed.fill(0);
+      wires.push(load, pushed);
       const fade = min(1, (wiresUntil - i) / (rate * 0.08));
       if (i < 0) pushStatic.set(pushed);
       for (let n = 0; n < low; n++) bottom.f[n] += i < 0 ? pushed[n] : (pushed[n] - pushStatic[n]) * fade; // 打った後は、押し付けたままの力は音にしない
     }
 
-    const wire = wireHigh(wirePush) * min(1, max(0, (wiresUntil - i) / (rate * 0.08))), tap = tapHigh(tapPush);
+    const buzz = wireHigh(wirePush) * min(1, max(0, (wiresUntil - i) / (rate * 0.08))), tap = tapHigh(tapPush);
     const sound = step(top, rate2, -1) + step(bottom, rate2, 1) + step(shell, rate2, 1) + step(hoop, rate2, 1) + step(stick, rate2, 1);
     if (i < 0) continue;
-    pa[i] = sound + tap + UNDER * wire;
-    pd[i] = top.low + bottom.low + shell.low + hoop.low + stick.low + UNDER * tap + wire;
+    pa[i] = sound + tap + UNDER * buzz;
+    pd[i] = top.low + bottom.low + shell.low + hoop.low + stick.low + UNDER * tap + buzz;
   }
 
   return { up: pa, down: pd };
@@ -552,15 +611,7 @@ export function modelOf(spec, rate = 44100) {
   const shell = shellModes(spec, rate), hoop = hoopModes(spec, rate);
   const air = spec.reso ? cavity(R, spec.depth, heads) : []; // 裏面が無ければ、胴の中の空気は閉じ込められない
   const wireModes = heads[1].filter((q) => q.f < WIRE_TOP).length;
-  const wirePoints = [];
-  for (let s = 0; s < STRANDS && spec.reso; s++) {
-    const side = (s / (STRANDS - 1) - 0.5) * WIRE.width;
-    for (let k = 0; k < NODES; k++) {
-      const along = ((k + 1) / (NODES + 1) - 0.5) * WIRE.length;
-      const r = min(0.98, Math.hypot(along, side) / R), th = Math.atan2(side, along);
-      wirePoints.push({ inner: k, shape: shape[1](r, th, 0.006).slice(0, wireModes) });
-    }
-  }
+  const wires = spec.reso ? wireGrid(heads[1].slice(0, wireModes), shape[1], R) : null;
   // 端の力 = 張り × ふちでの傾き。そのうち胴を横へ押す分は、ベアリングエッジ45°とラグの締め付けからの推定。
   const edge = [];
   // さらに、ふちの上下の力は胴の壁へ波として伝わって失われる。壁が受ける強さ Z' = 厚み × √(硬さ × 密度) で、σ = 張り / (半径 × Z') が上限。
@@ -583,7 +634,7 @@ export function modelOf(spec, rate = 44100) {
     const [a, b] = heads.map((modes) => modes.findIndex((q) => q.m === m && q.n === 1 && q.sine === sine));
     if (a >= 0 && b >= 0) cross.push([a, b, min(sqrt(heads[0][a].across * heads[1][b].across), 0.99 * sqrt(heads[0][a].resist * heads[1][b].resist))]);
   }
-  const model = { heads, tops: heads.map((modes) => modes.at(-1)?.f ?? 0), shape, shell, hoop, cavity: air, wirePoints, wireModes, edge, cross };
+  const model = { heads, tops: heads.map((modes) => modes.at(-1)?.f ?? 0), shape, shell, hoop, cavity: air, wires, wireModes, edge, cross };
   if (models.size > 4) models.delete(models.keys().next().value);
   models.set(key, model);
   return model;

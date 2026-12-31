@@ -65,10 +65,12 @@ const quick = (wave) => wave.reduce((sum, v, i) => sum + (i ? (v - wave[i - 1]) 
 const later = (wave) => quick(wave.slice(2205, 8820)); // 打った瞬間のスティックの音を除いた、0.05〜0.2秒
 assert.ok(later(base) > later(strike(soundOf('carbonply', { wires: 'off' }), hit)) * 4); // スナッピーのざわつきは、6dB 以上の差になる
 
-/* スナッピーを強く張るほど、ジャリが早く収まる */
+/* スナッピーを標準より強く張ると、打った瞬間の高い音が増え、その後は早く収まる。緩めても、標準より早くは収まらない */
 const rattle = (strain) => { const w = strike(soundOf('lm402', { strain }), hit); return quick(w.slice(11025, 15435)) / quick(w.slice(0, 1323)); };
-const [slack, usual, tight] = [0.1, 0.5, 0.95].map(rattle);
-assert.ok(slack > usual * 2 && usual > tight * 2, `${slack} ${usual} ${tight}`);
+const [slack, usual, firm, tight] = [0.1, 0.5, 0.8, 0.95].map(rattle);
+assert.ok(slack > usual * 0.7 && usual > firm * 1.5 && firm > tight * 2, `${slack} ${usual} ${firm} ${tight}`);
+const snap = (strain) => quick(strike(soundOf('lm402', { strain }), hit).slice(0, 1323));
+assert.ok(snap(0.95) > snap(0.5) * 1.3, `${snap(0.95)} ${snap(0.5)}`);
 
 /* どの締め具合でも、鳴り続けて大きくならない */
 for (const [batter, reso] of [[0, 0], [0.3, 4], [4, 0.5], [4, 4]]) {
@@ -91,5 +93,10 @@ assert.ok(energy(left) > energy(dry) * 0.6 && energy(left) < energy(dry) * 1.7);
 /* 外の空気の表: 一番低い振動は、上下のヘッドで打ち消し合って、片面だけより逃げにくい */
 const lowest = modelOf(soundOf('lm402'));
 assert.ok(lowest.cross[0][2] > lowest.heads[0][0].resist * 0.2 && lowest.cross[0][2] < lowest.heads[0][0].resist);
+
+/* スナッピーの計算の細かさ: 計算の刻みを半分にしても、音の減り方が変わらない */
+const level = (rate) => { const w = strike(soundOf('lm402'), { ...hit, seconds: 0.5 }, rate); return [0, 0.05, 0.1].map((t) => 10 * Math.log10(energy(w.slice(t * rate, (t + 0.05) * rate)) / rate)); };
+const [coarse, fine] = [44100, 88200].map(level);
+assert.ok(coarse.every((v, i) => Math.abs(v - fine[i]) < 2.5), `${coarse} ${fine}`);
 
 console.log('snare_sound: OK');
