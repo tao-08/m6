@@ -613,6 +613,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       const flying = [...new Set(names.flatMap((name) => PART_OF[name] || []))].filter((name) => state().show.includes(name));
       stay();
       mover.skip();
+      const keep = sim.here(); // 自分で決めた視点は、選んだあとも変えない
       if (current().id === 'knob' && names.includes('Knobs')) {
         const put = seats().flatMap((_, n) => (knobAt(next, pre(), n) !== knobAt(sim.parts(), pre(), n) ? [n] : []));
         change();
@@ -620,12 +621,12 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       } else if (current().id !== 'done' && names.every((name) => name === 'String' || name === 'Wrap')) change(); // 弦は最後に張るので、まだ見えない
       else if (names.includes('Shape')) {
         change();
-        const view = viewOf('body');
-        sim.home(view);
+        sim.home(viewOf('body'));
+        const view = keep || viewOf('body');
         mover.attach(sim.object(), [{ names: ['body'], view, ...state() }], { ...state(), view });
       } else if (flying.length === 1 && flying[0] === 'bind') {
         sound.wake();
-        mover.play([{ effect: binding }], { change, sim, painted: Boolean(own.painted[pre()]), from: { ...sim.parts() }, home: viewOf(current().id) });
+        mover.play([{ effect: binding }], { change, sim, painted: Boolean(own.painted[pre()]), from: { ...sim.parts() }, home: keep || viewOf(current().id) });
       } else if (flying.length) {
         change();
         // 替えた部品のある側へ回る
@@ -640,7 +641,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
         const entry = effectOf(names, pre(), next, painting) || { effect: spray, plain: true };
         sound.wake();
         if (entry.effect.faces) { mover.skip(); sim.look(viewOf(current().id), 1); } // 杢の動きは胴の面が見えないと出せないので、回していても正面に戻す
-        mover.play([entry], { change, sim, painted: Boolean(own.painted[pre()]), from: { ...sim.parts() }, color: painting ? colorOf(names) : null, home: viewOf(current().id, sim.behind()) });
+        mover.play([entry], { change, sim, painted: Boolean(own.painted[pre()]), from: { ...sim.parts() }, color: painting ? colorOf(names) : null, home: keep || viewOf(current().id, sim.behind()) });
       }
       else change();
     },

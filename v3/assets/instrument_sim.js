@@ -242,7 +242,9 @@ function moved() {
 
 /* ----- 組み立ての工程ごとの見る所 ----- */
 /** 見る所（instrument_steps.js の viewOf）を、カメラの向き・距離・見る点に直す */
-function aimOf({ spot, y: own, dx = 0, dy = 0, w, h, yaw, pitch }) {
+function aimOf(view) {
+  if (view.target) return view; // here() で覚えた視点は、そのまま使う
+  const { spot, y: own, dx = 0, dy = 0, w, h, yaw, pitch } = view;
   const mesh = currentObj.children[0];
   const at = own ?? mesh.userData.spots[spot];
   const y = spot || own !== undefined ? currentObj.position.y + mesh.position.y + (at?.y ?? at ?? mesh.userData.spots.head) + dy : 0;
@@ -254,6 +256,8 @@ function setHome(view) {
   Object.assign(baseOrbit, rest);
   home.copy(point);
 }
+/** 自分で回した・寄せた視点。動かしていなければ null */
+const here = () => (moved() ? { yaw: orbit.yaw, pitch: orbit.pitch, dist: orbit.dist, target: target.clone() } : null);
 let lookFrom = null;
 /** 今の所から見る所へ寄せる。k = 割合。0 で始めの所を覚え、もう着いていれば 0 を返す */
 function lookAt(view, k) {
@@ -1727,7 +1731,7 @@ function startSteps() {
     stepsEl: root.querySelector('[data-steps]'),
     navEl: root.querySelector('[data-step-nav]'),
     sim: {
-      canvas: renderer.domElement, panel: panelEl, render, look: lookAt, home: setHome, groups: stepGroups, standard: standardParts, setParts, pack: packed, unpack,
+      canvas: renderer.domElement, panel: panelEl, render, look: lookAt, here, home: setHome, groups: stepGroups, standard: standardParts, setParts, pack: packed, unpack,
       kind: () => instrument,
       setKind: (kind) => { instrument = kind; },
       parts: () => parts,
