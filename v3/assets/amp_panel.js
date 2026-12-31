@@ -1082,10 +1082,10 @@ export function createAmpPanel(kind) {
   object.add(inner);
   const mesh = (name, geometry, parent) => { const m = new THREE.Mesh(geometry, of(name)); m.name = name; m.castShadow = m.receiveShadow = true; geometries.push(geometry); parent.add(m); return m; };
 
-  // パネルの板。裏まわりは黒い箱
+  // パネルの板。裏まわりは黒い箱。前後の差が小さいと、離れて見たときに黒が透けて縞になる
   const board = new THREE.PlaneGeometry(w, h).translate(w / 2, h / 2, 1.5);
   work.add('panel', board, matrix);
-  work.add('matte', brick(w, h, 1.4, 0.1).translate(w / 2, h / 2, 0.7), matrix);
+  work.add('matte', brick(w, h, 0.5, 0.1).translate(w / 2, h / 2, 0.25), matrix);
   // BRIGHT のスイッチ（panel.bright = { x: チャンネル }）は、レバーが動くように分けて作る。ほかの部品は箱と一緒にまとめる
   const flips = [];
   for (const [name, x, y, ...options] of panel.fit) {

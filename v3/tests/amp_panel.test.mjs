@@ -35,6 +35,14 @@ for (const kind of AMP_KINDS) {
   if (['vox', 'bassman'].includes(kind)) assert.ok(panel.normal.y > 0.99 && panel.up.z > 0.99 && right.x < -0.99, `${kind}: パネルが天板にない`);
   else assert.ok(panel.normal.z > 0.9 && panel.up.y > 0.9 && right.x > 0.99, `${kind}: パネルが正面にない`);
 
+  // 印字の板のすぐ後ろに別の面があると、離れて見たときに縞になる
+  object.updateMatrixWorld(true);
+  for (const dx of [-0.45, -0.21, 0.13, 0.37]) {
+    const from = panel.center.clone().addScaledVector(right, dx * panel.width).addScaledVector(panel.up, 0.41 * panel.height).addScaledVector(panel.normal, 0.1);
+    const hits = new THREE.Raycaster(from, panel.normal.clone().negate()).intersectObject(object, true), n = hits.findIndex((hit) => hit.object.name === 'panel');
+    if (n >= 0 && hits[n + 1]) assert.ok(hits[n + 1].distance - hits[n].distance > 0.00015, `${kind}: 板の後ろの ${hits[n + 1].object.name} が近すぎる`);
+  }
+
   for (const mode of amp.modes.length ? amp.modes : [null]) {
     amp.setMode(mode);
     for (const [id, knob] of Object.entries(knobs)) {
