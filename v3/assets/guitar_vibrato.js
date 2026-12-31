@@ -79,7 +79,7 @@ const turned = (line, x, y, sides) => new THREE.LatheGeometry(line.map((q) => ne
 /** 縁を soft だけ丸めた円柱の、横から見た線。open = 下の面を作らない */
 const drum = (r, z0, z1, soft, open) => [...(open ? [] : [[0, z0]]), [r, z0], ...[0, 0.33, 0.67, 1].map((t) => [r - soft * (1 - Math.cos(t * PI / 2)), z1 - soft * (1 - Math.sin(t * PI / 2))]), [0, z1]];
 /** 押し出して縁を丸めた塊。横の面は滑らかに光らせる */
-const cast = (shape, z0, z1, soft, curves) => smoothExtrude(shape, { depth: z1 - z0 - soft * 2, bevelEnabled: true, bevelSize: soft, bevelOffset: -soft, bevelThickness: soft, bevelSegments: 2, curveSegments: curves }).translate(0, 0, z0 + soft);
+const cast = (shape, z0, z1, soft, curves) => smoothExtrude(shape, { depth: z1 - z0 - soft * 2, bevelEnabled: true, bevelSize: soft, bevelOffset: -soft, bevelThickness: soft, bevelSegments: soft > 0.0015 ? 3 : 2, curveSegments: curves }).translate(0, 0, z0 + soft);
 /** 角ばった線の形の角を丸める。ゆるい角は辺の半分まで使ってなめらかな曲線にし、とがった角は r だけ丸める */
 export function softened(shape, r) {
   const pts = shape.getPoints(6).filter((v, i, all) => i === 0 || v.distanceTo(all[i - 1]) > 1e-6);
@@ -104,15 +104,15 @@ export function bigsbyFrame(b, { left, right, y, z, r, wide, pivot: [px, py], fr
   const add = (geo, hex = bright) => b.add(geo, hex, { finish: 'metal' });
   const fine = detail > 2;
   const round = fine ? 24 : 12;
-  const soft = 0.0011;
+  const soft = 0.0021;
   const across = (line, x, dir) => new THREE.LatheGeometry(line.map((q) => new THREE.Vector2(...q)), round).rotateZ(-dir * PI / 2).translate(x, y, z); // 線の「上」を dir の向きの x にする
-  const rim = [0, 0.5, 1].map((t) => [r - soft * (1 - Math.sin(t * PI / 2)), soft * (1 - Math.cos(t * PI / 2)) - wide / 2]);
+  const rim = (fine ? [0, 0.25, 0.5, 0.75, 1] : [0, 0.5, 1]).map((t) => [r - soft * (1 - Math.sin(t * PI / 2)), soft * (1 - Math.cos(t * PI / 2)) - wide / 2]);
   if (!framed) for (const x of [left, right]) {
     add(across([[0, -wide / 2], ...rim, ...rim.map(([out, up]) => [out, -up]).reverse(), [0, wide / 2]], x, 1));
     if (foot) { // 軸受けから、後ろの板へ流れる首
       const [w, back, dir2] = [wide * 0.62, y - r * 1.55, Math.sign(x)]; // 板の幅に合わせて少し内側へ
       const neck = new THREE.Shape().moveTo(y, foot).lineTo(y, z).lineTo(y - r * 0.72, z - r * 0.5).quadraticCurveTo(y - r * 0.95, foot + 0.0035, back, foot + 0.001).lineTo(back, foot).closePath();
-      add(cast(neck, -w / 2, w / 2, 0.0012, fine ? 8 : 3).rotateX(PI / 2).rotateZ(PI / 2).translate(x - dir2 * 0.0018, 0, 0));
+      add(cast(neck, -w / 2, w / 2, 0.002, fine ? 8 : 3).rotateX(PI / 2).rotateZ(PI / 2).translate(x - dir2 * 0.0018, 0, 0));
     }
   }
   if (detail > 1) for (const [x, dir] of framed ? [] : [[left - wide / 2, -1], [left + wide / 2, 1], [right - wide / 2, -1]]) { // 軸のまわりの暗い輪
@@ -120,8 +120,61 @@ export function bigsbyFrame(b, { left, right, y, z, r, wide, pivot: [px, py], fr
   }
   if (!framed) add(across([[r * 0.42, 0], [r * 0.42, 0.0012], ...[1, 2, 3, 4, 5, 6].map((i) => { const a = i / 6 * PI / 2; return [r * 0.42 * Math.cos(a), 0.0012 + 0.0034 * Math.sin(a)]; })], left - wide / 2, -1), darker(metal, 0.1)); // 軸の丸い端
   else add(sphere(V(left - wide / 2 - 0.0006, y, z), 0.0032, 0.0058, 0.0058, round, fine ? 12 : 6), darker(metal, 0.12));
-  add(cast(linkShape([right, y, Math.min(wide / 2, 0.0058)], [px, py, HEAD_R * 0.8]), front, cup - 0.003, 0.0012, fine ? 10 : 5));
-  add(turned(drum(HEAD_R, Math.max(front, cup - 0.0068), cup, 0.0016, true), px, py, round)); // ばねの受け
+  add(cast(linkShape([right, y, Math.min(wide / 2, 0.0058)], [px, py, HEAD_R * 0.8]), front, cup - 0.003, 0.0018, fine ? 10 : 5));
+  add(turned(drum(HEAD_R, Math.max(front, cup - 0.0068), cup, 0.0024, true), px, py, round)); // ばねの受け
+}
+/**
+ * アームが回りすぎないように止める出っ張りの、頭のまわりの角度（度）ごとの断面（ユーザーの実物の写真から）。
+ * 腕の右の縁から1本につながって頭の右を回り、アームの手前で立ち上がる。上の面は右が広く左へ細くなって消え、外側は斜めに落ちる。
+ * [角度, 上の面の内側, 上の面の外側, 上の面の高さ, 外の縁, 外の縁の高さ]。横は頭の半径を 1、高さはアームの下の面からの mm
+ */
+const BIGSBY_CLAW = [
+  [-80, 0.9, 0.95, -1.2, 1, -3.5], [-20, 0.95, 1.02, -1.2, 1.14, -3.5], [20, 1, 1.1, -1.2, 1.28, -3.5], [50, 1.05, 1.22, -1.2, 1.5, -3.5], [68.5, 1.1, 1.4, -1, 1.72, -3.3],
+  [74, 1.36, 1.72, 5, 1.9, 1], [81, 1.34, 1.76, 5.2, 1.93, 0], [95, 1.29, 1.52, 5.2, 1.78, -1.5], [108, 1.25, 1.34, 5, 1.65, -2.5], [118, 1.22, 1.25, 4.6, 1.55, -3],
+  [128, 1.17, 1.2, 3.2, 1.46, -3.5], [140, 1.1, 1.13, 0.5, 1.34, -4], [155, 1, 1.03, -2, 1.1, -4.5],
+];
+/** 角度を細かく分けて、値をなめらかにつないだ断面の並び。step が大きいほど粗い */
+function clawForm(step) {
+  const angles = [];
+  for (let a = -80; a < 155;) { angles.push(a); a += (a < 44 ? 12 : a >= 64 && a < 76 ? 1.5 : 5) * step; }
+  let rows = [...angles, 155].map((a) => {
+    const i = Math.max(1, BIGSBY_CLAW.findIndex(([to]) => to >= a));
+    const [p, q] = [BIGSBY_CLAW[i - 1], BIGSBY_CLAW[i]];
+    return p.map((v, k) => lerp(v, q[k], (a - p[0]) / (q[0] - p[0])));
+  });
+  for (let n = 0; n < 2; n++) rows = rows.map((row, i) => (i && i < rows.length - 1 ? row.map((v, k) => (k ? (rows[i - 1][k] + v * 2 + rows[i + 1][k]) / 4 : v)) : row));
+  return rows;
+}
+/** 出っ張りの面。原点 = アームの軸、高さ 0 = アームの下の面 */
+function clawBody(rows) {
+  const rings = rows.map(([angle, r0, r1, top, r2, low]) => {
+    const path = [[0.96, -1.4], [r0, top], [r1, top], [r2, low], [r2 - 0.04, -7.6]].map(([r, up]) => [r * HEAD_R, up / 1000]);
+    const line = [path[0]];
+    for (let i = 1; i < path.length - 1; i++) { // 角を丸める
+      const near = (q) => { const long = Math.hypot(q[0] - path[i][0], q[1] - path[i][1]); const t = Math.min(0.45, 0.0011 / (long || 1)); return [lerp(path[i][0], q[0], t), lerp(path[i][1], q[1], t)]; };
+      const [from, to] = [near(path[i - 1]), near(path[i + 1])];
+      line.push(from, [0, 1].map((k) => (from[k] + to[k] + path[i][k] * 2) / 4), to);
+    }
+    const [c, s] = [Math.cos(angle * PI / 180), Math.sin(angle * PI / 180)];
+    return [...line, path[path.length - 1]].map(([r, up]) => [r * c, r * s, up]);
+  });
+  const [n, index] = [rings[0].length, []];
+  for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k + 1 < n; k++) {
+    const [a, c] = [i * n + k, (i + 1) * n + k];
+    index.push(a, c, a + 1, c, c + 1, a + 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(rings.flat(2), 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+/** アームと同じ高さで切った、出っ張りの輪郭。ここにアームの縁が当たって止まる */
+function clawStop(rows) {
+  const level = 1.8;
+  const cut = rows.filter(([, , , top]) => top > level).map(([angle, r0, r1, top, r2, low]) => [angle * PI / 180, lerp(0.96, r0, (level + 1.4) / (top + 1.4)), lerp(r1, r2, (top - level) / (top - low))]);
+  const at = (k) => cut.map((row) => [Math.cos(row[0]) * row[k] * HEAD_R, Math.sin(row[0]) * row[k] * HEAD_R]);
+  return [...at(1), ...at(2).reverse()];
 }
 /**
  * アームが、頭の前の出っ張り（爪）の両側に当たるまで回せる範囲 [後ろへ, 弦の側へ]（rad。描いた形が 0、弦の側が正）。
@@ -174,8 +227,7 @@ export function bigsbyRocker(b, { left, right, y, z, wide, bar = BIGSBY_BAR, piv
   // 弦を留める棒と、弦の端の玉
   const outer = right + wide / 2 + 0.0012; // 腕の内側の面。軸受けとの間はわずかに空く
   const arm = 0.0124; // 腕の幅
-  // アームの頭の前に立つ爪。上から見ると、頭に沿う内側の弧と、とがった先
-  const hook = new THREE.Shape().absarc(px, py, HEAD_R + 0.0005, PI * 0.24, PI * 0.86).quadraticCurveTo(px - HEAD_R * 1.12, py + HEAD_R * 0.95, px - HEAD_R * 0.12, py + HEAD_R * 1.72).quadraticCurveTo(px + HEAD_R * 0.55, py + HEAD_R * 1.5, px + (HEAD_R + 0.0005) * Math.cos(PI * 0.24), py + (HEAD_R + 0.0005) * Math.sin(PI * 0.24)).closePath();
+  const claw = clawForm(fine ? 1 : 3); // アームが回りすぎないように止める出っ張り
   b.moving('rock', () => {
   add(rod(V(left, y, z), V(outer + 0.002, y, z), bar, fine ? 24 : 10), darker(metal, 0.06));
   if (detail > 1) strings.forEach((x, i) => {
@@ -185,10 +237,10 @@ export function bigsbyRocker(b, { left, right, y, z, wide, bar = BIGSBY_BAR, piv
   // 腕: 棒の端から立ち上がって、ばねの上の皿へつながる
   const link = linkShape([outer + arm / 2, y - 0.0052, arm / 2 - 0.0002], [px, py, HEAD_R * 0.86]);
   const side = new THREE.Shape().moveTo(y - 0.0088, seat + 0.0015).lineTo(y - 0.0082, z - bar + 0.001).quadraticCurveTo(y - 0.0055, z - bar - 0.003, y, z - bar - 0.0026).quadraticCurveTo(y + bar + 0.002, z - bar, y + bar + 0.0022, z).lineTo(y + bar + 0.0036, seat + 0.0015).closePath();
-  add(cast(side, 0, arm - 0.0016, 0.001, fine ? 6 : 3).rotateX(PI / 2).rotateZ(PI / 2).translate(outer + 0.0008, 0, 0));
-  add(lean(cast(link, seat + 0.0008, armZ - 0.0008, 0.0013, fine ? 12 : 5)));
-  add(lean(turned(drum(HEAD_R + 0.0008, seat, armZ - 0.0003, 0.0009, true), px, py, round)));
-  add(lean(cast(hook, seat + 0.002, armZ + 0.0052, 0.0011, fine ? 10 : 4)));
+  add(cast(side, 0, arm - 0.0016, 0.0022, fine ? 6 : 3).rotateX(PI / 2).rotateZ(PI / 2).translate(outer + 0.0008, 0, 0));
+  add(lean(cast(link, seat + 0.0008, armZ - 0.0008, 0.0024, fine ? 12 : 5)));
+  add(lean(turned(drum(HEAD_R + 0.0008, seat, armZ - 0.0003, 0.0018, true), px, py, round)));
+  add(lean(clawBody(claw).translate(px, py, armZ)));
   });
   // アーム: 頭の丸から滑らかに細くなり、先へ向かって少し反り上がる
   const line = new THREE.CatmullRomCurve3([V(0, 0, path[0][2]), ...path.map((q) => V(...q))]).getSpacedPoints(fine ? 40 : 14);
@@ -207,6 +259,16 @@ export function bigsbyRocker(b, { left, right, y, z, wide, bar = BIGSBY_BAR, piv
     right2.push([v.x + w * (to.y - from.y) / len, v.y - w * (to.x - from.x) / len]);
   });
   const way = Math.atan2(line[1].y - line[0].y, line[1].x - line[0].x);
+  // 右の縁は、くびれずに頭の丸からまっすぐ離れる。左の縁だけがくびれて、出っ張りの角を受ける
+  const out = right2.findIndex(([x, y2]) => Math.hypot(x, y2) > HEAD_R * 2.5);
+  const [ox, oy] = right2[out];
+  const touch = Math.atan2(oy, ox) - Math.acos(HEAD_R / Math.hypot(ox, oy)); // 頭の丸に接する向き
+  const [tx, ty] = [HEAD_R * Math.cos(touch), HEAD_R * Math.sin(touch)];
+  for (let i = 0; i < out; i++) {
+    const [x, y2] = right2[i];
+    const t = ((x - tx) * (ox - tx) + (y2 - ty) * (oy - ty)) / ((ox - tx) ** 2 + (oy - ty) ** 2);
+    if (t > 0) right2[i] = [lerp(tx, ox, t), lerp(ty, oy, t)];
+  }
   const steps = fine ? 14 : 6;
   const back = Array.from({ length: steps - 1 }, (_, i) => way + PI / 2 + PI * (i + 1) / steps).map((a) => [HEAD_R * Math.cos(a), HEAD_R * Math.sin(a)]); // 頭の後ろ半分
   const round2 = ([v, w], grow, n) => { // 先の半円
@@ -214,7 +276,7 @@ export function bigsbyRocker(b, { left, right, y, z, wide, bar = BIGSBY_BAR, piv
     return Array.from({ length: n - 1 }, (_, i) => face - PI / 2 + PI * (i + 1) / n).map((a) => [v.x + (v.z + grow) * Math.cos(a), v.y + (v.z + grow) * Math.sin(a)]);
   };
   const outline = [...right2, ...round2([line.at(-1), line.at(-2)], 0, steps), ...left2.reverse(), ...back].map(([x, y2]) => new THREE.Vector2(px + x, py + y2));
-  b.hinge.turn = stopsOf(outline, hook.getPoints(8), [px, py]);
+  b.hinge.turn = stopsOf(outline, clawStop(claw).map(([x, y2]) => new THREE.Vector2(px + x, py + y2)), [px, py]);
   const thick = 0.0036;
   const bent = (geo) => { // 反りに沿わせる
     const { position } = geo.attributes;
@@ -225,7 +287,7 @@ export function bigsbyRocker(b, { left, right, y, z, wide, bar = BIGSBY_BAR, piv
     return lean(geo);
   };
   b.moving('arm', () => {
-  add(bent(cast(new THREE.Shape(outline), armZ, armZ + thick, 0.0009, 1)));
+  add(bent(cast(new THREE.Shape(outline), armZ, armZ + thick, 0.0016, 1)));
   if (grip) {
     const from = Math.round((line.length - 1) * (1 - grip));
     const tip = line.slice(from);
@@ -234,9 +296,10 @@ export function bigsbyRocker(b, { left, right, y, z, wide, bar = BIGSBY_BAR, piv
     b.add(bent(cast(new THREE.Shape([...edge(1), ...round2([line.at(-1), line.at(-2)], 0.0012, steps), ...edge(-1).reverse()].map(([x, y2]) => new THREE.Vector2(px + x, py + y2))), armZ - 0.0012, armZ + thick + 0.0012, 0.0018, 1)), '#17171a', { finish: 'plastic' });
   }
   // 頭の真ん中の丸いボタン
-  add(lean(turned([[0.0072, armZ + thick], [0.0072, armZ + thick + 0.0003], [0.0066, armZ + thick + 0.0004]], px, py, round)), darker(metal, 0.45));
-  const button = Array.from({ length: 6 }, (_, i) => { const a = i / 5; return [0.0064 * (1 - a), armZ + thick + 0.0006 + 0.0017 * (1 - (1 - a) ** 2)]; });
-  add(lean(turned([[0.0064, armZ + thick], ...button], px, py, round)));
+  const face = armZ + thick + 0.0005; // 反った面に隠れない高さ
+  add(lean(turned([[0.0072, face], [0.0072, face + 0.0003], [0.0066, face + 0.0004]], px, py, round)), darker(metal, 0.45));
+  const button = Array.from({ length: 6 }, (_, i) => { const a = i / 5; return [0.0064 * (1 - a), face + 0.0006 + 0.0017 * (1 - (1 - a) ** 2)]; });
+  add(lean(turned([[0.0064, face], ...button], px, py, round)));
   });
 }
 /** 棒の上を通って後ろへ回り、下から玉へ戻る弦の道 [y, z, true]。y・z = 棒の中心 */

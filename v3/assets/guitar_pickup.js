@@ -4,7 +4,7 @@ import { FaceParts, darker, PI, box, V } from './face_shapes.js';
 import { roundPlate, circle, coverPlate, smoothNormals, smooth, smoothExtrude } from './guitar_geometry.js';
 import { OIL, DARK, METAL } from './guitar_paint.js';
 import { MM } from './guitar_rules.js';
-import { slotScrew, fastener, mountScrew } from './guitar_screws.js';
+import { domeScrew, slotScrew, fastener, mountScrew } from './guitar_screws.js';
 
 /** 穴の底や溝の暗い面の色 */
 const DEEP = '#0b0b0d';
@@ -47,8 +47,9 @@ export const PICKUP_BASE_NONE = 7; // gtPuRing の「なし」。枠を外して
 /** 選んだ土台の色。形のまま・なしなら null */
 export const pickupBase = (p, metal) => (p.gtPuRing === 4 ? metal : PICKUP_BASE_COLORS[p.gtPuRing] || null);
 /** フィルタートロンの台座の色。false は台座なし、null は標準 */
+const CLEAR_BASES = [12]; // 枠が透明なアクリルの gtShape（ユーザーの実物の写真）
 const BRIGHT_BASES = [23, 24]; // 台座が、裏を金具の色に塗った明るいアクリルの gtShape
-export const tronBase = (p, metal) => (p.gtPuRing === PICKUP_BASE_NONE ? false : pickupBase(p, metal) || (BRIGHT_BASES.includes(p.gtShape) ? FaceParts.mix(metal, '#ffffff', 0.06) : null)); // 金具と同じ色にすると、金属の質感になる
+export const tronBase = (p, metal) => (p.gtPuRing === PICKUP_BASE_NONE ? false : pickupBase(p, metal) || (CLEAR_BASES.includes(p.gtShape) ? 'clear' : null) || (BRIGHT_BASES.includes(p.gtShape) ? FaceParts.mix(metal, '#ffffff', 0.06) : null)); // 金具と同じ色にすると、金属の質感になる
 /** 曲線の絵の四角 [左, 上, 幅, 高さ, …] の並び（ネック側から）。2つの形はセンターが null */
 export function pickupSlots(list, top) {
   const sorted = [...list].sort((a, b) => top(a) - top(b));
@@ -449,8 +450,13 @@ export function filterTron(b, x, y, w, h, front, hex, screws, metal, detail, fin
     b.add(new THREE.ShapeGeometry(top, fine ? 5 : 3).translate(x, y, z1 + 0.00005), color, extra);
   };
   const seat = front + (fine ? 0.0125 : 0.008); // 台座の上の面。寄って見るときは、後でピックガードに合わせて下げても胴に沈まない高さ
-  if (base !== false) edged(bw, bh, 0.006, seat - 0.003, seat, base || darker(metal, 0.25));
-  if (fine && base !== false) b.add(roundPlate(w + 0.0024, h + 0.0024, 0.0088, 0.0003, x, y, seat + 0.0001), DEEP, { finish: 'matte' }); // 台座の穴とのすき間
+  const clear = fine && base === 'clear';
+  if (clear) { // 透明なアクリルの枠。縁の角を落とし、下の胴が透ける
+    const ring = rect(bw, bh, 0.004);
+    ring.holes.push(rect(w + 0.0016, h + 0.0016, 0.0086));
+    b.add(new THREE.ExtrudeGeometry(ring, { depth: 0.0068, bevelEnabled: true, bevelSize: 0.0008, bevelOffset: -0.0008, bevelThickness: 0.0008, bevelSegments: 1, curveSegments: 6 }).translate(x, y, seat - 0.0076), '#ffffff', { finish: 'guard:18' });
+  } else if (base !== false) edged(bw, bh, 0.006, seat - 0.003, seat, base === 'clear' ? '#c9b691' : base || darker(metal, 0.25));
+  if (fine && base !== false) b.add(roundPlate(w + (clear ? 0.0014 : 0.0024), h + (clear ? 0.0014 : 0.0024), 0.0088, 0.0003, x, y, seat + 0.0001), DEEP, { finish: 'matte' }); // 台座の穴とのすき間
   // 大きく映すカバーは、側面から天面へ大きな丸みでつなぐ（実物の写真）。小さいときは箱と薄いふた
   const top = front + 0.0215;
   // ring どうしを順につないだ帯。外周は上へ、穴は下へ並べると、面が見える側を向く
@@ -504,7 +510,7 @@ export function filterTron(b, x, y, w, h, front, hex, screws, metal, detail, fin
     }
   }
   if (detail > 1) for (const s of [-1, 1]) mountScrew(b, () => slotScrew(b, x + s * (w / 2 - (fine ? 0.0046 : 0.0038)), y, front + 0.0217, 0.0015, fastener(b, darker(metal, 0.18)), 1.5, fine ? 20 : 8));
-  if (screws && base !== false) for (const sx of [-1, 1]) for (const sy of [-1, 1]) mountScrew(b, () => slotScrew(b, x + sx * (bw / 2 - 0.0035), y + sy * (bh / 2 - 0.0035), seat + 0.0003, 0.0017, fastener(b, darker(metal, 0.18)), sx * sy * 0.8, fine ? 20 : 8));
+  if (screws && base !== false) for (const sx of [-1, 1]) for (const sy of [-1, 1]) mountScrew(b, () => clear ? domeScrew(b, x + sx * (bw / 2 - 0.0042), y + sy * (bh / 2 - 0.0042), seat + 0.0003, 0.0021, darker(metal, 0.08), sx * sy * 0.8, detail) : slotScrew(b, x + sx * (bw / 2 - 0.0035), y + sy * (bh / 2 - 0.0035), seat + 0.0003, 0.0017, fastener(b, darker(metal, 0.18)), sx * sy * 0.8, fine ? 20 : 8));
 }
 /** 選んだ種類のピックアップ */
 export function drawPickup(b, p, { kind, x, y, turn, ring, side, size = PICKUP_SIZES[kind] }, { front, metal, detail, overGuard, moats }) { // size = もとから P90 の付く形の大きさ
