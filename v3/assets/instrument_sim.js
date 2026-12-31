@@ -17,6 +17,8 @@ import { FITS, fitOf, withFit, hasPegButton, knobAt, KNOB_SPOTS, knobsWith } fro
 import { SCREW_PARTS, screwColorOf, withScrewColor } from './guitar_screws.js';
 import { puColorOf, PICKUP_BLACK_HUM } from './guitar_pickup.js';
 import { isOil } from './guitar_paint.js';
+import { GUITARS, BASSES } from './guitar_shapes.js';
+import { pinKind } from './guitar_strap.js';
 import { buildInstrument } from './instrument_build.js';
 import { createStickers, unfold, SIZE } from './instrument_stickers.js';
 import { createSteps, WOODS, WOOD_ORDER, FLAT_GRAINS, woodAs, NECK_PAINTS, isNeckPaint } from './instrument_steps.js';
@@ -1286,16 +1288,52 @@ function grainToggle(pre, set = (on) => {
   return el('label', { class: 'isim-toggle' }, input, el('span', { text: '木目を残す' }));
 }
 
+/**
+ * 形の標準の部品が、名前のある選択肢のどれと同じ物か。同じ物があれば番号（まとめて1枚にする）、標準にしかない物は undefined（形の名前を付ける）
+ */
+const sameAsStandard = (pre, title) => {
+  const shape = parts[`${pre}Shape`];
+  const body = (pre === 'gt' ? GUITARS : BASSES)[shape] || {};
+  const c = body.curves || {};
+  const known = SAME_AS_STANDARD[pre][shape] || {};
+  const tuner = body.head?.tuner || c.tuner;
+  if (title === 'ペグ') return known.Peg ?? (pre === 'gt' ? { kluson: 1, sealed: 2, grover: 3, prs: 4 } : { bassOpen: 1, bassSealed: 2, bassLight: 3, bassReso: 4 })[tuner?.kind];
+  if (title === 'ペグのつまみ') return known.PegButton ?? (pre === 'gt' ? { oval: 1, keystone: 2, wing: 3, imperial: 4, facet: 5, flare: 6, bean: 7 } : { clover: 1, bow: 2, yKey: 3, lollipop: 4 })[tuner?.button];
+  if (title === 'ノブ') {
+    if (known.Knob) return known.Knob;
+    const own = c.knobKind;
+    if (own) return own.kind === 'strat' ? 2 : own.kind === 'witch' ? 3 : own.kind === 'speed' ? 6 : own.kind === 'hat' ? (own.hex === '#dba94a' ? 4 : own.disc ? 5 : undefined) : own.kind === 'fluted' && !body.curves.rickBridge ? 8 : undefined;
+    if (c.knobClear) return 7;
+    if (c.knobShape || c.knurl === 'drum' || c.knurl === 'round') return undefined;
+    return c.knobDome || /^dome/.test(c.knurl || '') ? 9 : 10;
+  }
+  if (title === 'ナット') return c.nutColor === '#f1e3bd' ? 2 : !c.nutColor || c.nutColor === '#f4f2ee' ? 1 : 3;
+  if (title === 'ジョイントプレート') return c.heelCaps ? 4 : c.boltRows === 3 ? 3 : undefined;
+  if (title === 'ストラップピン') return { dish: 1, small: 2, lock: 4 }[pinKind({ ...parts, [`${pre}Fit`]: 0 }, pre)];
+  const slot = ['フロント', 'センター', 'リア'].findIndex((name) => title === `${name}ピックアップ`);
+  if (slot < 0 || !c.pickups?.length) return undefined;
+  const route = c.pickups[slot === 2 ? c.pickups.length - 1 : slot];
+  const kind = route?.[5] || 'single';
+  return (pre === 'gt' ? { single: 2, pill: 2, ring: 3, ringd: 3, bare: 3, open: 3, slab: 3, p90: 4, tron: 5 } : { split: 2, box: 5 })[kind];
+};
+/** 標準にしかない部品の名前。形の名前を使う */
+const standardName = (pre, title) => {
+  if (title === 'ジョイントプレート') return '四角';
+  if (title === 'ストラップピン' && parts[`${pre}Shape`] === FaceParts.ACOUSTIC && pre === 'gt') return 'エンドピン';
+  return SHAPE_NAMES[pre][parts[`${pre}Shape`]];
+};
+
 /** 見本の絵と名前で選ぶ。imgOf(番号) = 見本の <img> */
 function thumbGroup(title, key, names, imgOf, order = null, current = parts[key], pick = (i) => setParts({ [key]: i }), standard = standardOf(key), same = parts[key]) {
   const [min, max] = FaceParts.FIELDS[key];
   const buttons = [];
   // 「標準」の文字は出さない。同じ物がほかの番号にもあれば、その名前を付けて1つにまとめる
-  const twin = names[0] === '標準' ? SAME_AS_STANDARD[key.slice(0, 2)]?.[parts[`${key.slice(0, 2)}Shape`]]?.[key.slice(2)] : undefined;
+  const pre = key.slice(0, 2);
+  const twin = names[0] === '標準' ? sameAsStandard(pre, title) : undefined;
   for (const i of order || Array.from({ length: max - min + 1 }, (_, n) => min + n)) {
     if (isHidden(key, i) || (twin !== undefined && i === twin)) continue;
     if (names[i] === '') continue; // 形に無い選択肢
-    const name = names[i] === '標準' ? names[twin] || '' : names[i] || `#${i + 1}`;
+    const name = names[i] === '標準' ? names[twin] || standardName(pre, title) : names[i] || `#${i + 1}`;
     const chosen = current === i || (i === 0 && twin !== undefined && current === twin);
     buttons.push(el('button', {
       type: 'button',
