@@ -110,7 +110,7 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) { fail(); return false; }
     if (!ac) {
-      ac = new AC();
+      ac = new AC({ latencyHint: 'balanced' }); // アンプの計算が一瞬遅れても途切れないように、少し先まで作っておく
       const filter = (type, frequency, Q, gain = 0) => { const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = frequency; f.Q.value = Q; f.gain.value = gain; return f; };
       const out = ac.createDynamicsCompressor(); // 6本同時に鳴らしても割れないように
       out.threshold.value = -14; out.ratio.value = 8; out.attack.value = 0.002; out.release.value = 0.15;
