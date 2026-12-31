@@ -45,13 +45,14 @@ export const ARCH_EDGE = 0.055; // 縁でドームを平らな面へなじませ
 export const ARCH_CARVE = 0.065; // PRS の削り出しが、縁から立ち上がりきる幅
 export const ARCH_RAMP = { 12: 0.07, 23: 0.07, 24: 0.07 }; // 縁からこの幅をほぼ直線で立ち上げ、内側を緩い天面にする形。gtShape
 export const FLOAT_GUARD = [LES_PAUL, 5, ...GRETSCHES]; // gtShape。ピックガードを胴から浮かせて、金具で支える形
-export const FLOAT_GAP = 0.0055; // 胴の中央でのすき間（約5mm）。縁へ向かって広がる
+export const FLOAT_GAP = { [LES_PAUL]: 0.002, 5: 0.002 }; // 胴の中央でのすき間。縁へ向かって広がる。並びは gtShape。レスポールと ES-335 は、低くした指板とピックアップの枠より上に出ない高さ（目測）
+export const FLOAT_GAP_BASE = 0.0055; // ほかの形（約5mm）
 export const PACIFICA = 15; // gtShape
 export const RICKS = [16, 17, 18, 19]; // gtShape。リッケンバッカー
 export const BLOCK_HEEL = [9, ...RICKS]; // gtShape。ネックの裏から段になって出る、塊のヒール
 export const RICK_BASSES = [12, 13]; // baShape。4003 と 4001
 export const PRS = 9; // gtShape。胴の裏の色（gtBack）を表と別に選べる
-export const NECK_ANGLES = { 2: 5, 5: 3, 6: 4.25, 7: 4, 8: 3.5, 11: 2.5, 21: 3, 22: 3 }; // ネックが胴に対して後ろへ倒れる角度（度）。並びは gtShape。レスポール・SG・フライングV・エクスプローラーは Gibson の製品ページの Joint Angle（archive.gibson.jp の 2017 年）、レブスターは公式の図の側面を測った値（2.52 度）、レスポール スペシャルはダブルカッタウェイの図面の 3 度。ES-335 は未確認
+export const NECK_ANGLES = { 2: 5, 5: 4.7, 6: 4.25, 7: 4, 8: 3.5, 9: 3, 11: 2.5, 21: 1.5, 22: 3 }; // ネックが胴に対して後ろへ倒れる角度（度）。並びは gtShape。レスポール・SG・フライングV・エクスプローラーは Gibson の製品ページの Joint Angle（archive.gibson.jp の 2017 年）、レブスターは公式の図の側面を測った値（2.52 度）、レスポール スペシャルは、シングルカッタウェイが横からの写真の実測（1.4 度前後）、ダブルカッタウェイが図面の 3 度。ES-335 は横からの公式写真3本の実測（4.6〜4.9 度）、PRS は Custom 24 の図面の実測（2.98 度。guitarmaking.co.uk）
 // ヘッドがネックから後ろへ倒れる角度（度）。並びは gtShape / baShape の番号。0 にするとその形は真っすぐになる
 export const HEAD_ANGLES = {
   //   0  1   2  3  4   5   6   7   8   9  10  11  12  13 14 15 16 17 18 19 20  21  22  23  24
