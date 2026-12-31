@@ -560,6 +560,7 @@ function slot(t, [w, h], rim) {
 export function slideSwitch(b, at, { size, side = 1, k, rim, detail }) {
   const t = flatTools(b, at, k, detail);
   slot(t, size, rim);
+  const from = b.size?.();
   const [long, wide, high] = [6.6, Math.min(5.8, size[1] - 0.6), 5];
   const ribs = t.fine ? 7 : 0;
   const pitch = long / (ribs || 1);
@@ -568,6 +569,7 @@ export function slideSwitch(b, at, { size, side = 1, k, rim, detail }) {
   const shape = new THREE.Shape(line.map(([x, y]) => new THREE.Vector2(x, y)).reverse());
   // 押し出しの向きを y に起こす
   t.add(new THREE.ExtrudeGeometry(shape, { depth: wide, bevelEnabled: false }).rotateX(PI / 2).translate(side * (size[0] - long) / 2 - side * 0.3 - long / 2, wide / 2, 0.2), '#1d1d21', 'matte');
+  return { from, side, travel: size[0] - long - 0.6 }; // travel = 端から端まで（mm）
 }
 /** 溝から縁だけが出る、縦に回す円盤（直径 25.4mm、厚み 6.35mm）。縁はひし形の刻み */
 export function rollerWheel(b, at, { size, k, rim, color, finish = 'plastic', detail }) {

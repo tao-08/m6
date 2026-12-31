@@ -138,6 +138,10 @@ function ribs(put, [[r0, z0], [r1, z1], count, deep], hex, finish) {
   put(g, hex, finish);
 }
 const lathed = (line, sides) => new THREE.LatheGeometry(line.map(([r, z]) => new THREE.Vector2(r * MM, z * MM)), sides).rotateX(PI / 2);
+/** 数字のあるつまみの turn。0 だと 5 が、これを足すと 10 が、低い弦の側（弾く人から見て手前）を向く。10 のときの向きは、レスポール・SG・ES-335・V などの写真7本から */
+export const FULL = -5 * PI / 6;
+/** 線のあるつまみの turn。0 だと、10 のとき線が弦の側を指す。これはフェンダーのジャガーとジャズベースの写真16本の真ん中あたり（弦の側の斜め下。1本ごとに60度ほどばらつく）。ほかの向きの機種は knobKind の aim に書く */
+export const LINED = PI / 3;
 /**
  * turn = つまみの向き。0 で、横に構えたときに上の文字がまっすぐ読める。
  * lefty = 左利き。楽器ごと裏返して描かれるので、印字（ink）は先に裏返しておく
@@ -316,10 +320,12 @@ export function clearKnob(b, { x, y, z, paint, turn = 0, lefty }) {
   addLens(b, g, { x, y, z, turn, lefty, finish: `lens:${paint}` });
 }
 function addLens(b, g, { x, y, z, turn, lefty, finish }) {
+  const from = b.size();
   const { position, normal } = g.attributes;
   const spots = Array.from({ length: position.count }, (_, i) => new THREE.Color().setRGB(...[0, 1, 2].map((k) => position.getComponent(i, k) / MM / LENS_BOX + (k < 2 ? 0.5 : 0))));
   for (let i = 0; i < normal.count; i++) normal.setXYZ(i, Math.cos(PI / 2 + turn), Math.sin(PI / 2 + turn), lefty ? 0.5 : 0);
   b.add(g.translate(x, y, z), '#050506', { finish, vertex: (i) => spots[i] });
+  (b.lenses ||= []).push([from, b.size()]);
 }
 /** 角ばった透明のノブ（12面）。under = ノブの下の色 #rrggbb。透き通っているので、胴やピックガードの色が見える。描き方は instrument_cut.js */
 export function cutKnob(b, { x, y, z, turn = 0, lefty, under = '#8c8a86' }) {

@@ -592,7 +592,7 @@ function randomize() {
     [`${pre}FHole`]: pick(`${pre}FHole`),
   };
   if (pre === 'gt') {
-    const bridges = FaceParts.BRIDGES[changes.gtShape];
+    const bridges = FaceParts.BRIDGES[changes.gtShape].filter((i) => i || !armOnly(changes.gtShape));
     changes.gtArm = bridges[Math.floor(Math.random() * bridges.length)];
     for (const key of ['gtPuF', 'gtPuC', 'gtPuR']) changes[key] = Math.random() < 0.3 ? pick(key) : 0;
     changes.gtLid = pick('gtLid');
@@ -1440,12 +1440,14 @@ const bridgeFocus = (i) => {
   return ['bridge', [14, 15, 17].includes(i) ? 0.16 : 0.12, i === 15 ? -0.03 : -0.012];
 };
 
+/** アームなしを選べない形（ストラト） */
+const armOnly = (shape) => shape === 0;
 /** 編集画面のテールピースのタブ。標準とほかを1つの欄にまとめる */
 const tailBrief = () => tailGroups((build) => brief(build, 'Arm'));
 /** テールピースの色とブリッジの欄。show = ブリッジの欄の出し方 */
 function tailGroups(show) {
   const all = allowed('gtArm') ? FaceParts.BRIDGES[parts.gtShape] : [];
-  const order = [...new Set([...STANDARD_BRIDGES[parts.gtShape], ...all])].filter((i) => all.includes(i));
+  const order = [...new Set([...STANDARD_BRIDGES[parts.gtShape], ...all])].filter((i) => all.includes(i) && (i || !armOnly(parts.gtShape)));
   const bridge = () => (order.length ? [optionGroup('ブリッジ', 'gtArm', bridgeNames(parts.gtShape), bridgeFocus, order)] : []);
   return [swatchGroup('テールピースの色', 'gtTail', [METALS[parts.gtMetal][0], ...METALS.map((m) => m[0])], ['パーツと同じ', ...METALS.map((m) => m[1])]), ...show(bridge)];
 }
