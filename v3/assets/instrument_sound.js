@@ -43,8 +43,8 @@ const STANDARD_BODY = {
   ba: ['alder', 'alder', 'ash', 'maple', 'alder', 'alder', 'alder', 'alder', null, null, null, null, 'maple', 'maple'],
 };
 const MAHOGANY_NECKS = [LES_PAUL, ES_335, 6, 7, 8, 9, FaceParts.ACOUSTIC, 11, ...SPECIALS]; // gtShape
-const NECK_WOODS = { 1: 'maple', 2: 'maple', 3: 'mahogany', 4: 'walnut', 5: 'rosewood', 6: 'mahogany', 7: 'mahogany', 9: 'maple', 10: 'roasted', 20: 'maple' }; // gtWood・baWood の番号。黒・ボディと同じは、形の標準
-const BOARD_WOODS = { [NECK_KIND]: 'maple', 25: 'rosewood', 26: 'pauferro', 27: 'ebony', 28: 'roasted' }; // BOARD_KINDS の番号
+const NECK_WOODS = { 1: 'maple', 2: 'maple', 3: 'mahogany', 4: 'walnut', 5: 'rosewood', 6: 'mahogany', 7: 'mahogany', 9: 'maple', 10: 'roasted', 20: 'maple', 71: 'alder', 72: 'alder', 73: 'alder', 74: 'ash', 75: 'ash', 76: 'ash' }; // gtWood・baWood の番号。黒・ボディと同じは、形の標準
+const BOARD_WOODS = { [NECK_KIND]: 'maple', 25: 'rosewood', 26: 'pauferro', 27: 'ebony', 28: 'roasted', 29: 'walnut', 30: 'mahogany', 31: 'alder', 32: 'ash' }; // BOARD_KINDS の番号
 const HOLLOW = { [ES_335]: 'semi', 16: 'semi', 17: 'semi', [FaceParts.ACOUSTIC]: 'box', ...Object.fromEntries(GRETSCHES.map((i) => [i, 'hollow'])) };
 // 弦長（mm）。書いていない形は、ギター 648・ベース 864
 const SCALES = { gt: { [LES_PAUL]: 628.6, 5: 628.6, 6: 628.6, 7: 628.6, 8: 628.6, 9: 635, 10: 645, 11: 628.6, 14: 609.6, 21: 628.6, 22: 628.6, 24: 625, ...Object.fromEntries(RICKS.map((i) => [i, 628.6])) }, ba: { 12: 845, 13: 845 } };
@@ -139,7 +139,7 @@ function switchesOf(p, bass, shape, pickups) {
   ];
   const guard = p.gtGuard;
   if (shape === JAZZMASTER && guard !== 4 && guard !== 0) return [
-    { id: 'rhythm', label: '回路', names: ['リード', 'リズム'], rest: 0, at: ['preset', 0], ends: [1, -1] },
+    { id: 'rhythm', label: 'プリセットスイッチ', names: ['プリセット オフ', 'プリセット オン'], rest: 0, at: ['preset', 0], ends: [1, -1] },
     ...(guard === JAGUAR ? [{ id: 'cut', label: 'ベースカット', names: ['ベースカット オフ', 'ベースカット オン'], rest: 0, at: ['preset', 3], ends: [1, -1] }] : []),
   ];
   return [];

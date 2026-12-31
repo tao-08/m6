@@ -578,6 +578,7 @@ export function slideSwitch(b, at, { size, side = 1, k, rim, detail }) {
 export function rollerWheel(b, at, { size, k, rim, color, finish = 'plastic', detail }) {
   const t = flatTools(b, at, k, detail);
   slot(t, size, rim);
+  const from = b.size?.(); // ここから後が、回る円盤。溝は動かさない
   const r = 12.7;
   const out = 3; // 面から出る高さ
   const wide = Math.min(6.35, size[0] - 0.7);
@@ -605,4 +606,5 @@ export function rollerWheel(b, at, { size, k, rim, color, finish = 'plastic', de
   g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
   g.computeVertexNormals();
   t.add(g, color, finish);
+  return { from };
 }

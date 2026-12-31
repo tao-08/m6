@@ -14,8 +14,8 @@ export function neckColor(p, bass) {
 /** 自分で選んだネックの色。「ボディと同じ」は胴の縁の色（サンバーストは縁、表だけの柄は裏の色） */
 export function chosenNeckColor(p, pre) {
   const wood = p[`${pre}Wood`];
-  if (wood !== NECK_BODY) return FaceParts.NECK_COLORS[wood];
-  const color = p[`${pre}Color`];
+  if (wood !== NECK_BODY && !(wood >= FaceParts.NECK_PICK && wood < FaceParts.NECK_WOOD_PICK)) return FaceParts.NECK_COLORS[wood];
+  const color = wood === NECK_BODY ? p[`${pre}Color`] : wood - FaceParts.NECK_PICK; // 胴と同じか、胴の色から選んだ色
   return BURSTS[color]?.[0][1] ?? STAINS[color] ?? FaceParts.INSTRUMENT_COLORS[color];
 }
 /**

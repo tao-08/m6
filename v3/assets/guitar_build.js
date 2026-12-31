@@ -22,7 +22,7 @@ import { halfway } from './guitar_wiring.js';
 import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, ACTIONS, NECK_SINK, boardRise, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, neckScoop, depthAt, boardEnd, boardPlate, fretWire } from './guitar_neck.js';
 import { BURSTS, burstOf, COLORS, METALS, finishOf, isOil, oilTint, STAINS, LP_BACKS, PICKGUARDS, MISTS, mist, WOOD_HEX, MAPLE, burstMix, FIGURES, OIL, noise2, stainAt, DARK, TORTOISE, TORTOISE_PLAIN, GOLD_GUARD, METAL_GUARDS, plainGuard, guardFinish, PEARL, CLEAR_GUARD, tortoise, pearl, AURORA, aurora, marble, METAL, MARBLES, ROSE } from './guitar_paint.js';
 import { earTab, PICKUP_BASE_NONE, BASS_PICKUP_HIGH, bassPlaces, replacedPickups, pickupPlaces, pickupSlots, pickupBase, BASS_SLOTS, pickupSpot, PICKUP_BLACK_HUM, PICKUP_HUM_SHAPES, PICKUP_RINGS, PICKUP_SIZES, pickupScrewSpots, drawBassPickup, filterTron, tronBase, drawTrbxPickup, rickPickup, coveredPickup, magnet, openCoils, pickupRing, coveredHum, earedCover, drawPickup, moat, openPlate, poleHole, lid, offsetCover, puColorOf } from './guitar_pickup.js';
-import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, THICK_BOTTOM, PICKUPS_ON_GUARD, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, FLOAT_GAP_BASE, GUARD_OVER_RING, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, HEAD_BLEND, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, LP_BOARD_DEEP, NECK_THICK, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, NECK_BODY, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_ROLL, BOARD_CORNER, SLOT_FLOOR, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, BOARD_KINDS, MAHOGANY_KIND, sketchGrain, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
+import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, THICK_BOTTOM, PICKUPS_ON_GUARD, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, FLOAT_GAP_BASE, GUARD_OVER_RING, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, HEAD_BLEND, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, LP_BOARD_DEEP, NECK_THICK, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, NECK_BODY, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_ROLL, BOARD_CORNER, SLOT_FLOOR, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, neckKindOf, BOARD_KINDS, MAHOGANY_KIND, sketchGrain, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
 import { slotScrew, domeScrew, bridgeTools, fastener, paintScrews, mountScrew } from './guitar_screws.js';
 import { bodyOf, curveShape, fretAt, pastOf, BASS_SCALE, bodyShape, GUITARS, BASSES, FIVE_OF, SMOOTH, smoothOutline } from './guitar_shapes.js';
 import { clawGround, lidLook } from './guitar_springs.js';
@@ -912,7 +912,7 @@ function stringed(p, bass, detail = 1) {
   const presets = []; // 横へ滑らせる切り替え（ジャズマスター・ジャガー）の、動く部分
   const preset = (at, look3) => { const { from, side, travel } = slideSwitch(b, at, look3); presets.push({ kind: 'preset', x: at[0], y: at[1], from, to: b.size(), side, travel: travel * MM }); };
   const rollers = []; // 上の角の回路の、縦に回すつまみ
-  const roller = (at, look3) => { const from = b.size(); rollerWheel(b, at, look3); rollers.push({ from, to: b.size() }); };
+  const roller = (at, look3) => { const { from } = rollerWheel(b, at, look3); rollers.push({ from, to: b.size(), r: look3.size[1] * MM / 2 }); }; // r = 溝の半分。指で触れる広さ
   if (c?.plates) { // ピックガードと並ぶ金属の板。上の面は、ピックガードの縁の線より少し高くする
     const high = front + 0.0135;
     for (const plate of metalPlates.slice(-c.plates.length)) addPlate(plate, 0.0015, high, detail > 1 ? 8 : 3);
@@ -1106,9 +1106,8 @@ function stringed(p, bass, detail = 1) {
   // 弦を支える位置での弦の間は、下の弦の計算と同じ
   const count = bass ? body.strings || 4 : 6;
   const spacing = real ? real.spread * unit / (count - 1) : bass ? 0.012 : 0.0075;
-  // 弦を留める所まで一体のブリッジ（トレモロ、ラップアラウンドなど）は、ブリッジごとテールピースの色にする
-  const joined = !['tom', 'bar', 'rick', 'rocker', 'offset', 'mustang'].includes(hw);
-  const at = { bridge, size: c?.saddleBoxes || c?.bridge ? bridgeSize : null, step: spacing, strings: count, front, metal: joined ? tailMetal : metal, screws: p.screws, room: bridge - low, wide: (bass ? 0.0045 : 0.0028) * (real ? 0.6 : 1) };
+  // ブリッジは、テールピースと別の部品でも、テールピースの色にそろえる
+  const at = { bridge, size: c?.saddleBoxes || c?.bridge ? bridgeSize : null, step: spacing, strings: count, front, metal: tailMetal, screws: p.screws, room: bridge - low, wide: (bass ? 0.0045 : 0.0028) * (real ? 0.6 : 1) };
   const plateArmX = spacing * (count - 1) / 2 + (p.gtGuard === 1 ? 0.0068 : -spacing / 2); // 板に差すアームの x。ジャズマスターは1弦と2弦の間、ジャガーは高い弦のすぐ外
   let paths = null; // 弦ごとの、駒の頂点から留める所までの道 [[y, z], …]
   const reach = (...points) => { for (const path of paths) path.push(...points); };
@@ -1117,7 +1116,7 @@ function stringed(p, bass, detail = 1) {
     const [x1, y1, x2, y2] = c.saddle.map((v) => v * c.scale / 1000);
     b.add(box(Math.hypot(x2 - x1, y2 - y1), 0.0034, 0.0122).rotateZ(Math.atan2(y1 - y2, x2 - x1)).translate((x1 + x2) / 2, -(y1 + y2) / 2, front + 0.0156), '#f2ece4');
     b.add(rod(V(x1, -y1, front + 0.0214), V(x2, -y2, front + 0.0214), 0.0017, 8), '#f2ece4');
-    const t = bridgeTools(b, metal);
+    const t = bridgeTools(b, tailMetal);
     paths = Array.from({ length: count }, (_, i) => {
       const x = (i - (count - 1) / 2) * spacing;
       const sy = -lerp(y1, y2, (x - x1) / (x2 - x1));
@@ -1129,7 +1128,7 @@ function stringed(p, bass, detail = 1) {
       return [[sy, 0.024], [sy - 0.0022, 0.0225], [pin + 0.0034, 0.0098]];
     });
   } else if (hw === 'rocker') { // 黒い木の台に載る駒の台
-    const t = bridgeTools(b, metal);
+    const t = bridgeTools(b, tailMetal);
     if (p.gtArm !== 8 && !c.barBridge) t.plate(bridgeSize.w, bridgeSize.h, 0.002, 0, bridge, front, front + 0.0055, '#1f1c22');
     paths = detailedBridge(b, p.gtArm === 8 || c.barBridge ? 'bar' : c.rollerBridge ? 'roller' : 'tom', c, p, { ...at, size: null, width: (c.posts[1][0] - c.posts[0][0]) * u });
     if (tailKind) swapTail();
@@ -1147,7 +1146,7 @@ function stringed(p, bass, detail = 1) {
       const [half, small, big] = [w / 2, 0.003, under ? 0.017 : 0.003];
       const shape = new THREE.Shape().moveTo(x - half, top - small).quadraticCurveTo(x - half, top, x - half + small, top).lineTo(x + half - small, top).quadraticCurveTo(x + half, top, x + half, top - small)
         .lineTo(x + half, low + big).quadraticCurveTo(x + half, low, x + half - big, low).lineTo(x - half + big, low).quadraticCurveTo(x - half, low, x - half, low + big);
-      bridgeTools(b, metal).add(new THREE.ExtrudeGeometry(shape, { depth: 0.009, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, front));
+      bridgeTools(b, tailMetal).add(new THREE.ExtrudeGeometry(shape, { depth: 0.009, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, front));
     }
     const bridgeFrom = b.size();
     const tilts = !bass && ['trem', 'prs', 'floyd'].includes(hw) && FaceParts.hasArm(p); // 台ごと傾くトレモロ
@@ -1199,41 +1198,41 @@ function stringed(p, bass, detail = 1) {
     b.add(rod(V(x1, -y1, front + 0.013), V(x2, -y2, front + 0.013), 0.0032, 4), '#f2ece4');
   } else if (acoustic) {
     b.add(box(0.12, 0.028, 0.012, V(0, bridge, front + 0.012)), ROSE);
-    for (let i = 0; i < 6; i++) b.add(sphere(V((i - 2.5) * 0.016, bridge - 0.006, front + 0.02), 0.005, 0.005, 0.005, 5, 4), metal);
+    for (let i = 0; i < 6; i++) b.add(sphere(V((i - 2.5) * 0.016, bridge - 0.006, front + 0.02), 0.005, 0.005, 0.005, 5, 4), tailMetal);
   } else if (c?.bigsby) { // 黒い台に載る金具の駒
     const s = bridgeSize;
     b.add(box(s.w, s.h, 0.01, V(0, bridge, front + 0.005)), '#1f1c22');
-    b.add(box((c.posts[1][0] - c.posts[0][0]) * u, s.h * 0.85, 0.008, V(0, bridge, front + 0.014)), metal);
-    for (const q of c.posts) b.add(cylinder(0.0075, 0.0075, 0.014, V(), 12).rotateX(PI / 2).translate(q[0] * u, -q[1] * u, front + 0.015), metal);
-    for (let i = 0; detail > 1 && i < 6; i++) b.add(box(0.0065, s.h, 0.005, V((i - 2.5) * 0.0105, bridge, front + 0.02)), darker(metal, 0.22));
+    b.add(box((c.posts[1][0] - c.posts[0][0]) * u, s.h * 0.85, 0.008, V(0, bridge, front + 0.014)), tailMetal);
+    for (const q of c.posts) b.add(cylinder(0.0075, 0.0075, 0.014, V(), 12).rotateX(PI / 2).translate(q[0] * u, -q[1] * u, front + 0.015), tailMetal);
+    for (let i = 0; detail > 1 && i < 6; i++) b.add(box(0.0065, s.h, 0.005, V((i - 2.5) * 0.0105, bridge, front + 0.02)), darker(tailMetal, 0.22));
     if (tailKind) swapTail(); else ({ end } = bigsbyTail());
   } else if (tailKind) {
-    b.add(box(0.09, 0.016, 0.022, V(0, bridge, front + 0.016)), metal);
+    b.add(box(0.09, 0.016, 0.022, V(0, bridge, front + 0.016)), tailMetal);
     swapTail();
   } else if (!bass && p.gtArm === 1) {
-    b.add(box(0.09, 0.016, 0.022, V(0, bridge, front + 0.016)), metal);
+    b.add(box(0.09, 0.016, 0.022, V(0, bridge, front + 0.016)), tailMetal);
     [end] = bigsby(b, { long: !FENDER_SHAPES.includes(p.gtShape), bridge, low, front, metal: tailMetal, detail });
   } else if (p.gtArm === 10) {
-    b.add(box(0.09, 0.016, 0.022, V(0, bridge, front + 0.016)), metal);
+    b.add(box(0.09, 0.016, 0.022, V(0, bridge, front + 0.016)), tailMetal);
     end = maestro(b, { bridge, low, front, metal: tailMetal, detail });
   } else if (c?.rounded) {
-    capsule(c.bridge, 0.016, front + 0.006, metal);
+    capsule(c.bridge, 0.016, front + 0.006, tailMetal);
     capsule(c.tail, 0.018, front + 0.005, tailMetal);
     end = body.tail.y;
   } else if (plateBridge) {
-    if (c.bridgeLip && detail > 1) flatBox(c.bridgeLip, front + 0.0114, darker(metal, 0.25)); // 下の折り返し
-    if (c.saddleBoxes) for (const [x, y, w, h] of c.saddleBoxes) b.add(box(w * u, h * u, 0.01, V((x + w / 2) * u, -(y + h / 2) * u, front + 0.016)), c.fiberSaddles || darker(metal, 0.25));
+    if (c.bridgeLip && detail > 1) flatBox(c.bridgeLip, front + 0.0114, darker(tailMetal, 0.25)); // 下の折り返し
+    if (c.saddleBoxes) for (const [x, y, w, h] of c.saddleBoxes) b.add(box(w * u, h * u, 0.01, V((x + w / 2) * u, -(y + h / 2) * u, front + 0.016)), c.fiberSaddles || darker(tailMetal, 0.25));
     else for (let i = 0; detail > 1 && i < 6; i++) b.add(box(0.0095, 0.022, 0.01, V((i - 2.5) * 0.0115, bridge - 0.006, front + 0.016)), c.saddleColor || '#e4e8ee');
   } else if (c?.bridgeRound) { // 角の丸い皿に、真ちゅうの駒
-    capsule(c.bridge, 0.016, front + 0.006, metal);
+    capsule(c.bridge, 0.016, front + 0.006, tailMetal);
     if (detail > 1) for (const x of [-38.5, 2.5]) b.add(box(37.5 * u, 14 * u, 0.0015, V((x + 18.75) * u, bridge, front + 0.0222)), c.saddleColor);
     if (c.tailplate) end = -c.tailEnd * u;
   } else {
     const size = bridgeSize || { w: bass ? 0.085 : 0.095, h: bass ? 0.045 : 0.02 };
-    b.add(box(size.w, size.h, 0.016, V(0, bridge, front + 0.014)), metal);
+    b.add(box(size.w, size.h, 0.016, V(0, bridge, front + 0.014)), tailMetal);
     if (c?.saddleSize && detail > 1) {
       const [w, h, step, dy = 0] = c.saddleSize;
-      for (let i = 0; i < 6; i++) b.add(box(w * u, h * u, 0.0015, V((i - 2.5) * step * u, bridge - dy * u, front + 0.0222)), darker(metal, 0.25));
+      for (let i = 0; i < 6; i++) b.add(box(w * u, h * u, 0.0015, V((i - 2.5) * step * u, bridge - dy * u, front + 0.0222)), darker(tailMetal, 0.25));
     }
     if (c?.rickBridge) {
       end = -c.tailEnd * u;
@@ -1364,14 +1363,16 @@ function stringed(p, bass, detail = 1) {
   const neckLevel = p[`${pre}NeckGrain`];
   const neckDepth = Math.max(0, neckLevel - 1);
   const woodenNeck = WOOD_HEX.has(neckWood) || (lp && !chosenNeck && Boolean(LP_BACKS[index]));
-  const species = lp && !chosenNeck ? MAHOGANY_KIND : NECK_KINDS[neckWood] || NECK_KIND; // レスポールの標準のネックはマホガニー
+  const species = lp && !chosenNeck ? MAHOGANY_KIND : neckKindOf(p[`${pre}Wood`], neckWood); // レスポールの標準のネックはマホガニー
   const neckKind = !neckLevel ? 0 : woodenNeck ? species : woodKind || (bareWood(neckBase) ? FaceParts.WOOD_GRAINS[0] : 0);
   const cuts = woodCuts(p, pre);
   const sheen = neckFinishOf(p, pre);
   const sheened = (finish, value = sheen) => (skins && finish ? withSheen(finish, value, bodySheen !== 1) : finish);
   const neckFinish = sheened(skins && neckKind >= NECK_KIND ? `${neckBase}:${neckKind}-${neckDepth}-0-0-0-0-${cuts.neck}` : woodSkin(neckBase, 0, neckKind, neckDepth));
   const headWood = FaceParts.NECK_COLORS[FaceParts.HEAD_WOODS[p[`${pre}Head`] - 4]]; // 選んだ木の色のヘッド
-  const headColor = headWood || [neckWood, color, '#1f1c22', neckWood][p[`${pre}Head`]];
+  const headPick = p[`${pre}Head`] >= FaceParts.HEAD_PICK ? p[`${pre}Head`] - FaceParts.HEAD_PICK : null; // 胴の色から選んだヘッドの色
+  const pickBurst = headPick === null ? null : burstOf(pre, p[`${pre}Shape`], headPick);
+  const headColor = headWood || (headPick === null ? [neckWood, color, '#1f1c22', neckWood][p[`${pre}Head`]] : pickBurst ? pickBurst[Math.floor(pickBurst.length / 2)][1] : STAINS[headPick] ?? COLORS[headPick]);
   // 指板の横のフチの色。白・クリーム・黒は形ごとの色のまま、そのほかの色は胴とそろえる
   const boardBind = bass ? (rickBass ? '#ffffff' : null) : BOARD_BINDS[p.gtShape];
   const boardPick = bind || sideBind;
@@ -1379,7 +1380,7 @@ function stringed(p, bass, detail = 1) {
   const own = body.headShape || (body.curves?.head ? (p.real && body.curves.realHead ? { ...body.curves, ...body.curves.realHead } : body.curves) : null); // realHead = リアルだけのヘッドの実寸
   const tilted = Boolean(p.real && real && own && !heelHalf && !c?.headless); // ネックスルーとセットネック。ネックからヘッドまでを1つの面でつなぐ
   const headIsBody = own?.headColor === 'body' || p[`${pre}Head`] === 1;
-  const headBursts = headIsBody && bursts ? bursts : null;
+  const headBursts = headIsBody ? bursts || null : pickBurst || null;
   const headHex = own?.headColor === 'body' ? color : (own?.woodColor && !p[`${pre}Head`]) ? own.woodColor : headColor; // ヘッドの色
   const headEdge = headBursts ? headBursts[0][1] : headHex; // ヘッドの縁とナットの先の色。サンバーストは縁の色
   const sparkle = headIsBody && age === GLITTER ? GLITTER : 0;
@@ -1962,11 +1963,11 @@ function stringed(p, bass, detail = 1) {
     for (let i = from; i < to; i++) { at.z = Math.max(at.z, position.getZ(i)); at.r = Math.max(at.r, Math.hypot(position.getX(i) - at.x, position.getY(i) - at.y)); }
     return at;
   });
-  m.userData.rollers = rollers.map(({ from, to }) => { // ネックに近い順。x・y・z = 見えている縁の中心、r = 見た目の半径
+  m.userData.rollers = rollers.map(({ from, to, r }) => { // ネックに近い順。x・y・z = 見えている縁の中心
     const box = new THREE.Box3(), v = new THREE.Vector3(), { position } = m.geometry.attributes;
     for (let i = from; i < to; i++) box.expandByPoint(v.fromBufferAttribute(position, i));
     const mid = box.getCenter(new THREE.Vector3());
-    return { x: mid.x, y: mid.y, z: box.max.z, r: (box.max.y - box.min.y) / 2, from, to };
+    return { x: mid.x, y: mid.y, z: box.max.z, r, from, to };
   }).sort((a, b) => b.y - a.y);
   m.userData.levers = levers3d.map(({ x, y, from, to, ...rest }) => { // low・high = 動く部分の下の端と上の端
     const { position } = m.geometry.attributes, at = { ...rest, x: x * scale, y: y * scale, low: Infinity, high: -Infinity, from, to };

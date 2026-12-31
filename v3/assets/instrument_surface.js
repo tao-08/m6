@@ -93,7 +93,7 @@ float bodyRings(vec2 q, float many, float steep) {
 // アルダー: 短い繊維と、にじんだ幅の広い帯。導管は細く、所々に短い茶色の筋
 float alderGrain(vec2 q, float many, float steep, float strong) {
   float ring = bodyRings(q, many, steep), t = fract(ring), power = gHash(vec2(floor(ring), 4.0));
-  float band = smoothstep(0.2, 0.92, t) * (1.0 - smoothstep(0.93, 1.0, t)) * (0.25 + 0.75 * power) * smoothstep(0.1, 0.55, gNoise(q * vec2(14.0, 6.0) + 3.0));
+  float band = smoothstep(0.2, 0.92, t) * (1.0 - smoothstep(0.93, 1.0, t)) * (0.25 + 0.75 * power) * (0.6 + 0.4 * smoothstep(0.1, 0.55, gNoise(q * vec2(14.0, 6.0) + 3.0))); // 帯は薄くなっても消さない（同じ場所がいつも抜けて見えるため）
   float fibre = 0.6 * woodFine(q, vec2(1100.0, 130.0)) + 0.4 * woodFine(q + 0.4, vec2(480.0, 60.0)) - 0.5;
   return 1.04 - strong * band - 0.17 * fibre - 0.13 * (gCloud(q * vec2(20.0, 7.0)) - 0.5) - 0.3 * gPores(q, vec2(0.0016, 0.022), 0.05) - 0.1 * gPores(q + 0.2, vec2(0.0006, 0.006), 0.4);
 }
@@ -112,6 +112,28 @@ float mapleBody(vec2 q, float many, float steep) {
   float speck = 0.6 * woodFine(q, vec2(1300.0, 520.0)) + 0.4 * woodFine(q + 0.3, vec2(560.0, 260.0)) - 0.5;
   return 1.02 - 0.27 * line * (0.25 + 0.75 * power) - 0.05 * smoothstep(0.0, 0.9, t) * power - 0.12 * speck - 0.14 * (gCloud(q * vec2(22.0, 13.0)) - 0.5) - 0.2 * gPores(q, vec2(0.0011, 0.009), 0.03);
 }
+// マホガニーの板目: 幅の広い淡い山形の帯と、長めの導管
+float mahoganyFlat(vec2 q) {
+  float ring = bodyRings(q, 62.0, 11.0), t = fract(ring), power = 0.4 + 0.6 * gHash(vec2(floor(ring), 12.0));
+  float band = smoothstep(0.1, 0.85, t) * (1.0 - smoothstep(0.88, 1.0, t)) * power;
+  return 1.07 - 0.24 * band - 0.14 * (gCloud(q * vec2(120.0, 8.0)) - 0.5) - 0.28 * gPores(q, vec2(0.0008, 0.014), 0.35 + 0.3 * band) - 0.16 * gPores(q + 0.3, vec2(0.0013, 0.026), 0.2);
+}
+// ウォルナットの板目: 大きくうねる山形に、濃いにじんだ帯と細い黒い線
+float walnutFlat(vec2 q) {
+  vec2 w = q + vec2(0.014 * (gCloud(q * vec2(17.0, 8.0)) - 0.5), 0.006 * (gNoise(q * vec2(30.0, 12.0)) - 0.5));
+  float ring = bodyRings(w, 75.0, 14.0), t = fract(ring), power = 0.3 + 0.7 * gHash(vec2(floor(ring), 13.0));
+  float band = smoothstep(0.15, 0.75, t) * (1.0 - smoothstep(0.82, 1.0, t)) * power;
+  float line = smoothstep(0.76, 0.9, t) * (1.0 - smoothstep(0.92, 1.0, t)) * (1.0 - smoothstep(0.35, 1.0, fwidth(ring)));
+  return 1.12 - 0.42 * band - 0.22 * line - 0.3 * (gCloud(w * vec2(34.0, 11.0)) - 0.5) - 0.22 * gPores(q, vec2(0.0009, 0.008), 0.3);
+}
+// ローズウッドの板目: 不規則な山形の黒い筋と赤茶の地、黒い導管
+float rosewoodFlat(vec2 q) {
+  vec2 w = q + vec2(0.018 * (gCloud(q * vec2(21.0, 7.0)) - 0.5) + 0.002 * gNoise(q * vec2(140.0, 45.0)), 0.0);
+  float ring = bodyRings(w, 120.0, 17.0), t = fract(ring), power = 0.35 + 0.65 * gHash(vec2(floor(ring), 14.0));
+  float far = smoothstep(0.35, 1.0, fwidth(ring));
+  float line = mix(smoothstep(0.5, 0.72, t) * (1.0 - smoothstep(0.8, 0.98, t)), 0.25, far) * power * smoothstep(0.1, 0.6, gNoise(q * vec2(24.0, 10.0) + 6.0));
+  return 1.16 - 0.66 * line - 0.3 * (gCloud(w * vec2(90.0, 6.0)) - 0.5) - 0.3 * gPores(q, vec2(0.0007, 0.007), 0.4);
+}
 // 1枚の板を抜いた胴。表・裏・掘った底は同じ木目（裏は左右反転で見える）にし、厚みで木目がずれるのは側面と壁だけ
 vec3 plank(vec3 p, vec3 n) { return vec3(p.xy, p.z * (1.0 - smoothstep(0.3, 0.9, abs(n.z)))); }
 float grain(vec3 p) {
@@ -129,6 +151,10 @@ float grain(vec3 p) {
   return mapleGrain(p, 1.0, 0.42) - 0.12 * (gNoise(vec2(p.y * 210.0 + 5.0 * gNoise(p.xy * 60.0), p.x * 40.0)) - 0.5); // 焼いたメイプルは年輪が濃く、横の杢も浮く
 #elif GRAIN_KIND == 29
   return walnutGrain(p);
+#elif GRAIN_KIND == 31
+  return alderGrain(vec2(p.x + p.z * 0.6, p.y), 70.0, 0.0, 0.16);
+#elif GRAIN_KIND == 32
+  return ashGrain(vec2(p.x + p.z * 0.6, p.y), 190.0, 0.0);
 #elif GRAIN_KIND == 2 || GRAIN_KIND == 30 // マホガニーのような、短い導管と淡い帯
   float w = s + 0.014 * gCloud(vec2(s * 6.0, y * 3.5)) + 0.05 * y;
   float cloud = gCloud(vec2(w * 26.0, y * 2.6));
@@ -155,6 +181,12 @@ float grain(vec3 p) {
   return mapleBody(vec2(s, y), 210.0, 0.0);
 #elif GRAIN_KIND == 19
   return mapleBody(vec2(s, y), 95.0, 15.0);
+#elif GRAIN_KIND == 20
+  return mahoganyFlat(vec2(s, y));
+#elif GRAIN_KIND == 21
+  return walnutFlat(vec2(s, y));
+#elif GRAIN_KIND == 22
+  return rosewoodFlat(vec2(s, y));
 #elif GRAIN_KIND == 1
   float wave = 0.5 + 0.5 * sin(6.2832 * (y * 105.0 + sqrt(p.x * p.x + 0.0004) * 18.0 + 1.6 * gNoise(vec2(s * 32.0, y * 22.0))));
   return 1.06 - pores * 0.6 - 0.45 * wave * wave * (0.35 + 0.65 * gNoise(vec2(s * 40.0 + 7.0, y * 60.0)));
