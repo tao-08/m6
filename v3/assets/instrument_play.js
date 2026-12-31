@@ -251,13 +251,14 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
     return { source, stop: (at) => { gain.gain.setTargetAtTime(0, at, 0.012); source.stop(at + 0.1); } };
   }
   /** sung = 出だし（tape の無い端末では全体） */
-  function sing(string, fret, entry, { wave: samples, flow, sway }, when) {
+  function sing(string, fret, entry, { wave: samples, flow, sway, kick }, when) {
     const now = () => ac.currentTime, id = ++last;
     hush(string, when); // 同じ弦の前の音は、弾いたときに止まる
     entry.live = true;
     const note = { entry, ...(tape ? { stop: (at) => tape.stop(id, at) } : spin(string, samples, when)) };
     ringing.set(string, note);
     tape?.play(id, string, samples, when);
+    if (kick) tape?.nudge(sound.float.slopes, kick.tilt, kick.seconds, when);
     onRing?.(string, fret, sway, when, now);
     if (flow) circuit.play(string, flow, when, now);
     if (tape) entry.full.then((sung) => {
