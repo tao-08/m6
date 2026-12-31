@@ -8,6 +8,7 @@
 import * as THREE from './toon/vendor/three.module.js';
 import { createPlayer, el } from './instrument_play.js';
 import { createTurner } from './instrument_turn.js';
+import { createArm } from './instrument_arm.js';
 import { createStrings } from './instrument_strings.js';
 import { createCable } from './instrument_cable.js';
 import { pickArt } from './instrument_pick.js';
@@ -48,6 +49,7 @@ export function createRoom({ root, viewer, voice, amps, photo, onClose }) {
     onRing: (string, fret, sway, when, clock) => { strings.ring(string, fret, sway, when, clock); if (sway) strike(string, (when - clock()) * 1000); },
   });
   const turner = createTurner({ stage, canvas: viewer.canvas, camera: viewer.camera, object: viewer.shown, lefty: viewer.lefty, player, draw: () => redraw(), active: () => see === 'guitar' });
+  const arm = createArm({ stage, canvas: viewer.canvas, camera: viewer.camera, object: viewer.shown, player, draw: () => redraw(), active: () => see === 'guitar' });
   const strings = createStrings({ stage, canvas: viewer.canvas, camera: viewer.camera, object: viewer.shown, player, draw: () => redraw(), onPoint: (point, down) => { hand = point && { ...point, down }; placePick(); }, beside: () => see === 'home', onGrab: (id) => { held.delete(id); tap = null; } });
 
   /* ----- 置き方 ----- */
@@ -280,7 +282,7 @@ export function createRoom({ root, viewer, voice, amps, photo, onClose }) {
   }
 
   /* ----- 触る ----- */
-  // 弦とつまみは、先に instrument_strings.js と instrument_turn.js が受け取る
+  // 弦・つまみ・アームは、先に instrument_strings.js・instrument_turn.js・instrument_arm.js が受け取る
   const held = new Map();
   let tap = null, apart = 0;
   const onGuitar = (x, y) => {
@@ -345,7 +347,7 @@ export function createRoom({ root, viewer, voice, amps, photo, onClose }) {
   backBtn.addEventListener('click', back);
   root.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || see === 'home') return; e.preventDefault(); back(); }); // cancel は、続けて押すと止められない
   root.addEventListener('cancel', (e) => { if (see === 'home') return; e.preventDefault(); back(); });
-  xrayBtn.addEventListener('click', () => { seeing = !seeing; xrayBtn.classList.toggle('is-active', seeing); xrayBtn.setAttribute('aria-pressed', String(seeing)); viewer.show(item, seeing); turner.sync(); redraw(); });
+  xrayBtn.addEventListener('click', () => { seeing = !seeing; xrayBtn.classList.toggle('is-active', seeing); xrayBtn.setAttribute('aria-pressed', String(seeing)); viewer.show(item, seeing); turner.sync(); arm.sync(); redraw(); });
   root.addEventListener('close', () => {
     cancelAnimationFrame(moving); moving = 0; clearTimeout(sharp);
     player.set(null, '');
@@ -376,6 +378,7 @@ export function createRoom({ root, viewer, voice, amps, photo, onClose }) {
       for (const b of goBtns) b.hidden = !body.querySelector(b.dataset.roomPart ? `[data-part="${b.dataset.roomPart}"]` : `[data-panel="${b.dataset.roomGo}"]`);
       if (!body.querySelector(`[data-part="${part}"]`)) part = 'board';
       turner.sync();
+      arm.sync();
       goTo('home', true);
       viewer.load(item).then(redraw);
     },

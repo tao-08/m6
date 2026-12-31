@@ -10,6 +10,8 @@
  *   4. 拾う所 ピックアップの位置で、弦のどこの動きを拾うかが変わる。磁石に近いほど強く拾うので波形がゆがむ
  *   5. 回路   コイル・つまみ・ケーブルの共振（Zollner「Physics of the Electric Guitar」5.9 の低域通過の形）
  *  アコースティックは 4・5 の代わりに、駒が胴の板を揺らす音にする。
+ *  箱物（f字孔のある形）は、表板・裏板・中の空気・真ん中の木をまとめて先に解いた表（instrument_box_data.js）を使う。
+ *  弦が駒から板へ逃げる分（2）と、板ごと揺れるピックアップから見た弦の動き（4）に効く
  *  重い計算なので、画面では Worker として動かす（最後の部分。読み込みは instrument_play.js）。ほかのファイルは import しない。
  *  tests/instrument_sound.test.mjs は、普通のモジュールとして読んで確かめる。
  * ===================================================================== */
@@ -34,6 +36,11 @@ export const WOODS = {
   pauferro: { e: 10.9, rho: 865, loss: 0.007 },
   ebony: { e: 16.9, rho: 955, loss: 0.007 },
 };
+/**
+ * 同じ種類の木の、1本ごとの重さの違い。dense = 平均の何倍か
+ * 密度のばらつきは標準偏差で 10%、硬さは密度の 0.7 乗に比例（どちらも Wood Handbook 第5章の表 5–6 と 5–11a。広葉樹、含水率12%）。損失は変えない（密度との関係の資料がない）
+ */
+const grown = (wood, dense = 1) => ({ ...wood, rho: wood.rho * dense, e: wood.e * dense ** 0.7 });
 const HOLD = (f) => 0.03 + 2.5 / f; // 体と手で支えることで増える損失（推定。揺れの山の高さが、計測の 0.02〜0.1 s/kg に収まる大きさ）
 const REST = 0.0002; // 梁で表せない、ねじれや細かい揺れの分（s/kg。計測の山と山の間の大きさからの推定）
 const TOP = 3000; // これより高い固有振動は使わない（Hz）
@@ -110,10 +117,10 @@ function section(layers, round = 1, channel = 1) {
 }
 
 /**
- * 胴の表の板の揺れ。中空の胴だけ。[高さ Hz, 動く重さ kg]。
+ * 胴の表の板の揺れ。アコースティックだけ（ほかの箱物は boxModes）。[高さ Hz, 動く重さ kg]。
  * ドレッドノートの下の3つ（空気・表板・裏板と組んだもの）は、計測の報告に多い高さ。上は間隔をならした推定で、重さは表板の材と厚みからの計算に合わせた
  */
-const PLATES = { box: { first: [[98, 0.6], [186, 0.3], [232, 0.5]], step: 92, mass: 0.35, loss: 0.03 }, hollow: { first: [[120, 0.9], [210, 0.4]], step: 130, mass: 0.7, loss: 0.032 }, semi: { first: [[205, 2.2]], step: 210, mass: 2.4, loss: 0.03 } };
+const PLATES = { box: { first: [[98, 0.6], [186, 0.3], [232, 0.5]], step: 92, mass: 0.35, loss: 0.03 } };
 function plateModes(kind, wood) {
   const plate = PLATES[kind];
   if (!plate) return [];
@@ -127,16 +134,32 @@ function plateModes(kind, wood) {
   return list.map(([f, mass], i) => ({ f, mass, q: 1 / (plate.loss + (wood.loss - 0.008) * 1.5), out: i < 3 ? 1 : (i % 2 ? -0.5 : 0.5) }));
 }
 
+/**
+ * 箱物の揺れの表を、選んだ胴の木に合わせる。box = { rows, at, from（表を作ったときの胴の木） }
+ * 板の揺れの高さは 硬さ ÷ 密度 の平方根、重さは密度で決まる。空気の揺れは木で変わらない
+ */
+export function boxModes({ rows, at, from }, wood, loss) {
+  const was = WOODS[from], tune = Math.sqrt(wood.e / wood.rho * was.rho / was.e), light = Math.sqrt(was.rho / wood.rho);
+  return rows.map(([f, foot, air, ...top]) => { const high = f * tune ** (1 - air); return { f: high, loss: loss + HOLD(high), foot: foot * light, top: [foot, ...top].map((v) => v * light), at }; });
+}
+/** 表板の、駒から x（m）の所の振れ幅 */
+function topAt({ top, at }, x) {
+  const i = Math.max(1, Math.min(at.length - 1, at.findIndex((v) => v >= x) < 0 ? at.length - 1 : at.findIndex((v) => v >= x))), t = Math.min(1, Math.max(0, (x - at[i - 1]) / (at[i] - at[i - 1])));
+  return top[i - 1] + (top[i] - top[i - 1]) * t;
+}
+
 /** 1つの揺れのコンダクタンス。shape2 = 揺れ幅の2乗 / 重さ */
 const conductance = (f, f0, loss, shape2) => { const w = 2 * Math.PI * f, w0 = 2 * Math.PI * f0; const d = w0 * w0 - w * w, r = loss * w0 * w; return shape2 * w * r / (d * d + r * r); };
 
 /**
  * 楽器の木の揺れ。長さは m
  * b = { bass, scale, body, neck, board（WOODS の名前）, hollow（null・'semi'・'hollow'・'box'）, headless, thick: [胴], neckThick, neckWide: [ナット, 付け根] }
- * 返すもの: modes（固有振動の高さ）、neck(f, x)（弦の駒から x m の所の揺れやすさ s/kg）、bridge(f)、plates（中空の胴の響き）
+ *   dense = { body, neck } 同じ種類の木の平均の何倍の重さか
+ *   box = 箱物の揺れの表（instrument_sound.js が形ごとに渡す。無ければ null）
+ * 返すもの: modes（固有振動の高さ）、neck(f, x)（弦の駒から x m の所の揺れやすさ s/kg）、bridge(f)、plates（アコースティックの胴の響き）、box（箱物の揺れ）
  */
 export function buildBody(b) {
-  const [body, neck, board] = [b.body, b.neck, b.board].map((name) => WOODS[name]);
+  const body = grown(WOODS[b.body], b.dense?.body), neck = grown(WOODS[b.neck], b.dense?.neck), board = WOODS[b.board];
   const tail = b.bass ? 0.11 : b.hollow === 'box' ? 0.17 : 0.13; // 駒から胴の端
   const join = b.scale * 2 ** -((b.hollow === 'box' ? 14 : 16.5) / 12); // 駒から胴の付け根
   const head = b.headless ? 0.03 : b.bass ? 0.22 : 0.18;
@@ -155,14 +178,15 @@ export function buildBody(b) {
   add(head, 4, () => { const s = section([[b.headless ? 0.045 : 0.078, 0.0155, neck]]); return { ei: s.ei, m: s.m + (b.headless ? 0 : (b.bass ? 0.36 : 0.2) / head) }; }); // ペグの重さを足す
   const loss = neck.loss * 0.7 + board.loss * 0.3;
   const modes = beamModes(parts);
-  const plates = plateModes(b.hollow, body);
+  const plates = b.box ? [] : plateModes(b.hollow, body), box = b.box ? boxModes(b.box, body, body.loss) : null;
   const seen = new Map();
   const at = (x) => { if (!seen.has(x)) seen.set(x, modes.map((mode) => shapeAt(mode, tail + x) ** 2)); return seen.get(x); };
   const beam = (f, x) => { const amp = at(x); return modes.reduce((sum, mode, i) => sum + conductance(f, mode.f, loss + HOLD(mode.f), amp[i]), REST); };
   return {
-    modes: modes.map((mode) => mode.f), plates,
+    modes: modes.map((mode) => mode.f), plates, box,
     neck: beam,
-    bridge: (f) => beam(f, 0) + plates.reduce((sum, p) => sum + conductance(f, p.f, 1 / p.q, 1 / p.mass), 0),
+    // 箱物の表には、ネックと胴全体の曲がりも入っている
+    bridge: (f) => (box ? box.reduce((sum, m) => sum + conductance(f, m.f, m.loss, m.foot ** 2), REST) : beam(f, 0)) + plates.reduce((sum, p) => sum + conductance(f, p.f, 1 / p.q, 1 / p.mass), 0),
   };
 }
 
@@ -349,6 +373,24 @@ function ring({ list, line, steps, a, b }, gains, size, rate) {
     rows.forEach((row, j) => { const v = heavy[m][j]; for (let i = 0; i < end; i++) row[i] += v * wave[i]; });
   });
   return rows;
+}
+
+/**
+ * 箱物の表板の動きを、弦の動き rows から引く。ピックアップは表板に付いて一緒に動くので、拾うのは弦と板の差。
+ * 駒が動いた分は弦も動く（駒の所で全部、フレットの所で 0）。push = 駒が受ける力（N）、spots = rows ごとの駒からの距離（m）
+ */
+function shake(rows, push, modes, spots, L, rate) {
+  const size = push.length;
+  for (const mode of modes) {
+    const w = 2 * PI * mode.f / rate, r = Math.exp(-w * mode.loss / 2), a1 = 2 * r * Math.cos(w), a2 = -r * r, give = mode.foot * r * Math.sin(w) / (w * rate * rate);
+    const heavy = spots.map((x) => mode.foot * (1 - x / L) - topAt(mode, x));
+    let [y1, y2] = [0, 0];
+    for (let i = 1; i < size; i++) {
+      const y = a1 * y1 + a2 * y2 + give * push[i - 1];
+      y2 = y1; y1 = y;
+      for (let j = 0; j < rows.length; j++) rows[j][i] += heavy[j] * y;
+    }
+  }
 }
 
 /* ----- 回路 ----- */
@@ -583,7 +625,9 @@ export function sing(sound, { string, fret = 0, force = 1, at, tool, picks, thin
     if (!used.length) return { wave: out, flow };
     const kinds = used.map((u) => rewind(u.kind, sound.wind));
     const coils = used.flatMap((u, i) => kinds[i].coils.map((dx) => ({ x: (spotOf(u, s.x) + dx) / 1000, k: kinds[i], share: 1 / kinds[i].coils.length, own: i })));
-    const rows = ring(move, coils.map(({ x, k }) => (q) => { const half = q.k * k.wide / 2000; return Math.sin(q.k * x) * Math.sin(half) / half; }), size, rate);
+    const { box } = sound.wood;
+    const rows = ring(move, [...coils.map(({ x, k }) => (q) => { const half = q.k * k.wide / 2000; return Math.sin(q.k * x) * Math.sin(half) / half; }), ...(box ? [(q) => (q.side ? 0 : s.tension * q.k)] : [])], size, rate);
+    if (box) shake(rows, rows.pop(), box, coils.map(({ x }) => x), move.L, rate);
     const hands = turns && handsOf(sound, chosen, turns, on), waves = hands?.parallel && used.map(() => new Float64Array(size)); // つまみがピックアップごとに付く形は、混ぜずに回路へ渡す
     if (hands) ({ tone, volume, eq } = hands);
     wave = new Float64Array(size);

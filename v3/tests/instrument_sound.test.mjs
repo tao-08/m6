@@ -108,7 +108,7 @@ near(f0(rewind('single', { wire: 0.056 })) / f0(PICKUPS.single), paper(8350, tru
 assert.ok(rewind('single', { turns: 1.9 }).turns === mostTurns('single'), '巻き枠に入らない量を巻けた');
 const wound = (turns, wire = 0, pot = 0, curve = 0) => build('gt', 0, { gtTone: [['Turns', turns], ['Wire', wire], ['Pot', pot], ['Curve', curve]].reduce((v, [name, i]) => withTone(v, name, i), 0) });
 assert.ok(loud(note(wound(5))) > 1.05 * loud(note(wound(1))) && treble(note(wound(5))) < treble(note(wound(1))), '多く巻いても、大きく丸くならない');
-const limit = FaceParts.FIELDS.gtTone[1], most9 = [['Type', 3], ['Gauge', 2], ['Body', 7], ['Turns', TURNS_NAMES.length - 1], ['Wire', WIRE_NAMES.length - 1], ['Pot', POT_NAMES.length - 1], ['Curve', 1]].reduce((v, [name, i]) => withTone(v, name, i), 0);
+const limit = FaceParts.FIELDS.gtTone[1], most9 = [['Type', 3], ['Gauge', 2], ['Body', 7], ['Turns', TURNS_NAMES.length - 1], ['Wire', WIRE_NAMES.length - 1], ['Pot', POT_NAMES.length - 1], ['Curve', 1], ['Dense', 2], ['NeckDense', 2]].reduce((v, [name, i]) => withTone(v, name, i), 0);
 assert.ok(most9 <= limit && FaceParts.FIELDS.baTone[1] === limit, `Tone の上限 ${limit} を超える: ${most9}`);
 assert.deepEqual([windingOf(make('gt', 0), 'gt').wire, windingOf(make('gt', 0), 'gt').pot, windingOf(make('gt', 10), 'gt')], [1, 1, null], '標準の線と抵抗');
 /* 可変抵抗器: A は半分で 15%。同じ位置なら、B より暗い */
@@ -161,6 +161,7 @@ for (const [volume, tone] of [[1, 1], [0.6, 0.3], [1, 0]]) for (const f of [200,
 /* つまみ: 全開（TRBX は真ん中）なら、つまみを渡さない計算と同じ大きさ。音量を絞れば小さくなり、トーンを絞れば高い音が減る。胴の絵のつまみと数が合う */
 {
   const { createGuitar, createBass } = await import('../assets/guitar_build.js');
+  const { GRETSCHES } = await import('../assets/guitar_rules.js');
   const sharp = (w) => { let sum = 0; for (let f = 3000; f < 5000; f += 20) sum += level(w, f, 2000, 12000) ** 2; return db(Math.sqrt(sum), 1); }; // 3〜5kHz
   let count = 0;
   for (const pre of ['gt', 'ba']) for (let i = 0; i <= FaceParts.FIELDS[`${pre}Shape`][1]; i++) {
@@ -179,9 +180,46 @@ for (const [volume, tone] of [[1, 1], [0.6, 0.3], [1, 0]]) for (const f of [200,
     const picks = levers.filter((v) => v.kind === 'blade' || v.kind === 'toggle');
     assert.ok(s.choices.length < 2 || picks.length || levers.filter((v) => v.kind === 'slide').length === 2, `${name}: ピックアップを選ぶ切り替えが胴に無い`);
     assert.ok(levers.every((v) => v.to > v.from && v.high - v.low > 0.004), `${name}: 切り替えの動く部分`);
+    if (pre === 'gt' && GRETSCHES.includes(i)) assert.ok(picks.every(({ axis }) => axis.x < -0.15 && Math.abs(axis.y) < 0.02), `${name}: 切り替えが弦と直角に動かない`);
     count++;
   }
   console.log(`  ok   音: ${count} の形で、楽器のつまみごとに音が変わり、弦と切り替えの位置がある`);
+}
+/* 箱物: 胴の揺れの表が効く。中空は音程ごとの伸びの差が大きく、ソリッドは表を持たない。真ん中に木のある ES-335 は、中空よりソリッドに近い */
+{
+  const last = (sound) => Array.from({ length: 13 }, (_, fret) => 6.91 / partialsOf(sound, 2, fret).list[0].decay), least = (list) => Math.min(...list), mid = (list) => [...list].sort((a, b) => a - b)[6];
+  const [hollow, semi] = [build('gt', 12), build('gt', 5)];
+  assert.ok(!strat.wood.box && !build('gt', 2).wood.box && !acoustic.wood.box, '箱物でない形が、箱物の表を持つ');
+  for (const [pre, list] of [['gt', FaceParts.F_HOLES.gtShape], ['ba', FaceParts.F_HOLES.baShape]]) for (const i of list) {
+    const s = build(pre, i, { [`${pre}FHole`]: 1 }), { box } = s.wood;
+    assert.ok(box?.length > 8 && box.every((m) => m.f > 20 && m.loss > 0 && m.top.length === m.at.length && Number.isFinite(m.foot)), `${pre} ${i}: 箱物の表`);
+  }
+  assert.ok(mid(last(hollow)) < 0.8 * mid(last(semi)) && least(last(hollow)) < 0.5 * mid(last(hollow)), '中空の胴で、伸びが変わらない');
+  const w = pluck(hollow, { string: 1, seconds: 1 }), still = pluck({ ...hollow, wood: { ...hollow.wood, box: null } }, { string: 1, seconds: 1 }), moved = db(loud(w.map((v, i) => v - still[i])), loud(still));
+  assert.ok(moved > -70 && moved < -20, `表板の動きがピックアップへ入る分 ${moved}`);
+  console.log(`  ok   音: 箱物の胴の揺れで伸びが変わる（3弦の伸びの中央値 中空 ${mid(last(hollow)).toFixed(1)} 秒、ES-335 ${mid(last(semi)).toFixed(1)} 秒。表板の動きの分 ${moved.toFixed(0)} dB）`);
+}
+/* アーム: Kemp 2017（PLoS ONE 12）の、ストラトの寸法と実測（0.085 rad 引き上げたときのセント）と合う */
+{
+  const { ARMS, bendOf, flutterOf, settle } = await import('../assets/instrument_bend.js'), { createGuitar } = await import('../assets/guitar_build.js');
+  const cents = (ratio) => 1200 * Math.log2(ratio), S = 0.648, core = 0.00025;
+  const paper = [[329.63, 159.1, 9.2, 1.13, 1, 105], [246.94, 135.4, 9.9, 1.11, 1, 185], [196, 112.3, 11.3, 1.04, 1, 300], [146.83, 87.9, 11, 1.09, 2.76, 222], [110, 64.5, 10.7, 1.01, 3.59, 285], [82.41, 41.1, 10.6, 0.95, 4.76, 356]]; // [Hz, ナットから糸巻き mm, 軸から弦 mm, その角度, 弦の重さ ÷ 芯の重さ, 実測]
+  const got = paper.map(([f, nut, r, phi, heavy]) => cents(bendOf({ tilt: true, r: r / 1000, phi }, { core, tension: 7860 * heavy * Math.PI * core * core / 4 * (2 * S * f) ** 2 }, { scale: S, rest: nut / 1000 }, -0.085)));
+  got.forEach((v, i) => near(v, paper[i][5], 0.08, `アーム ${i + 1}弦（論文の実測）`));
+  let count = 0;
+  FaceParts.BRIDGES.forEach((list, shape) => list.forEach((gtArm) => {
+    const p = make('gt', shape, { gtArm });
+    if (p.gtArm !== gtArm || !FaceParts.hasArm(p)) return;
+    const { arm, strings } = createGuitar({ ...p, real: true, screws: true }, 3).userData, name = `gt ${shape} のブリッジ ${gtArm}`, s = build('gt', shape, { gtArm }), kind = ARMS[arm?.kind];
+    assert.ok(kind && arm.spans.some((v) => v.role === 'arm') && arm.spans.every((v) => v.to > v.from) && arm.pin.every(Number.isFinite), `${name}: アームの動く所`);
+    assert.ok(arm.strings.length === 6 && arm.strings.every(({ peg, from, to }) => peg > 0.02 && peg < 0.3 && to > from), `${name}: 糸巻きまでの長さ`);
+    const rest = (i) => ({ scale: s.scale, rest: arm.strings[i].peg * s.scale / (strings[0].nut[1] - strings[0].low[1]) }), all = (a) => s.strings.map((v, i) => cents(bendOf(kind, v, rest(i), a)));
+    assert.ok(all(0).every((v) => Math.abs(v) < 1e-6) && all(kind.down).every((v) => v < -50) && all(-kind.up).every((v) => v > 30 && v < 500), `${name}: ${all(kind.down).map(Math.round)} / ${all(-kind.up).map(Math.round)}`);
+    const { hz, decay } = flutterOf(kind, s.strings, { scale: s.scale, rests: s.strings.map((_, i) => rest(i).rest) });
+    assert.ok(hz > 5 && hz < 80 && Math.abs(settle({ hz, decay }, kind.down, 1.5)) < 0.001, `${name}: 離した後の揺れ ${hz}Hz`);
+    count++;
+  }));
+  console.log(`  ok   音: アームで変わる高さが論文の実測と合う（計算 ${got.map((v) => v.toFixed(0)).join('・')}、実測 ${paper.map((v) => v[5]).join('・')} セント）。${count} の組み合わせで動く`);
 }
 /* 電流: 絵の並びに 1/60 秒ごと。アコースティックには無い。鳴っている間は見える大きさが残る */
 const { flow } = sing(strat, { string: 1, seconds: 4 }), row = (sec) => FLOWS.map((_, j) => flow[Math.floor(sec * FLOW_RATE) * FLOWS.length + j]);
@@ -198,3 +236,25 @@ let [most, total] = [0, 0]; // 倍音ごとの違いの最大と、音全体の�
 for (let b = 1; b < BODY_WOOD_NAMES.length; b++) { const w = held({ gtTone: tone(0, 0, b) }); total = Math.max(total, Math.abs(db(loud(w), loud(base)))); for (let n = 1; n <= 6; n++) most = Math.max(most, Math.abs(db(level(w, A * n), level(base, A * n)))); }
 assert.ok(most > 0.1 && total < 1, `木による違いが、わずかでない: 倍音 ${most} 全体 ${total}`);
 console.log(`  ok   音: 弦で伸びが変わる。木の違いは全体で最大 ${total.toFixed(1)} dB、1つの倍音で最大 ${most.toFixed(1)} dB`);
+
+/* 同じ種類の木の重さ: 箱物のほうがソリッドより効く */
+const dense = (shape, name, i) => prepare(soundOf(make('gt', shape, { gtTone: withTone(0, name, i) }), 'gt'));
+/** 軽い木と重い木の、伸び（基音の1秒あたりの減り）の違いの中央値（%） */
+const spread = (shape, name) => {
+  const [light, heavy] = [1, 2].map((i) => dense(shape, name, i)), list = [];
+  for (let s = 0; s < 6; s++) for (let f = 0; f <= 15; f++) list.push(Math.abs(Math.log(partialsOf(light, s, f).list[0].decay / partialsOf(heavy, s, f).list[0].decay)) * 100);
+  return list.sort((a, b) => a - b)[list.length >> 1];
+};
+const [solidBody, solidNeck, hollowBody] = [spread(0, 'Dense'), spread(0, 'NeckDense'), spread(12, 'Dense')];
+assert.ok(hollowBody > solidBody && solidBody > 0 && solidNeck > 0, `重さの効き方: ソリッド ${solidBody}・${solidNeck}、箱物 ${hollowBody}`);
+console.log(`  ok   音: 軽い木と重い木で伸びが変わる（中央値。ソリッドの胴 ${solidBody.toFixed(1)}%・ネック ${solidNeck.toFixed(1)}%、グレッチの胴 ${hollowBody.toFixed(1)}%）`);
+
+/* ビグスビーのアームの軸は斜め: ネックの側では先が浮き、後ろへ回すと下がって弦とほぼ平行になる */
+{
+  const { createGuitar } = await import('../assets/guitar_build.js'), { Vector3 } = await import('../assets/toon/vendor/three.module.js');
+  const guitar = createGuitar(make('gt', 12, { gtArm: 1, real: true }), 3), { pin, tilt, spans } = guitar.userData.arm, at = guitar.geometry.attributes.position, root = new Vector3(...pin);
+  const far = spans.filter(({ role }) => role === 'arm').flatMap(({ from, to }) => Array.from({ length: to - from }, (_, i) => new Vector3().fromBufferAttribute(at, from + i).sub(root))).reduce((a, b) => (b.length() > a.length() ? b : a));
+  const rise = (turn) => { const v = far.clone().applyAxisAngle(new Vector3(0, -Math.sin(tilt), Math.cos(tilt)), turn); return Math.atan2(v.z, Math.hypot(v.x, v.y)) * 180 / Math.PI; };
+  assert.ok(rise(0) > 10 && rise(0) < 16 && Math.abs(rise(-2.6)) < 3, `アームの先の角度: 前 ${rise(0)}、後ろ ${rise(-2.6)}`);
+  console.log(`  ok   音: ビグスビーのアームは斜めの軸で回る（先の浮く角度 前 ${rise(0).toFixed(1)}°、後ろ ${rise(-2.6).toFixed(1)}°）`);
+}
