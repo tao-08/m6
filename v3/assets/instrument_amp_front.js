@@ -23,9 +23,10 @@ const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
  *  node  画面に置く要素
  *  show(kind, values, mode, whole)  アンプと値を合わせる。whole = 全体を見る（false はつまみに寄せる）。3Dで回せるつまみの名前を返す
  *  set(values)  値だけを合わせる
- *  見せ方を画面が決めるとき（演奏の画面）は、show の後に look(名前, 場所) を呼ぶ。look・spot・covers の説明は下
+ *  見せ方を画面が決めるとき（演奏の画面）は、show の後に look(名前, 場所) を呼ぶ。look・spot・covers・wire の説明は下
+ *  makeCable = instrument_cable.js の createCable（シールドを出す画面だけ渡す）
  */
-export function createAmpFront({ label: nameOf, turn }) {
+export function createAmpFront({ label: nameOf, turn, makeCable = null }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const canvas = renderer.domElement, node = document.createElement('div'), label = document.createElement('div');
@@ -35,6 +36,9 @@ export function createAmpFront({ label: nameOf, turn }) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 2, 0.01, 60), real = createReal(renderer, { front: { value: null }, back: { value: null } });
   scene.environment = real.environment; scene.environmentIntensity = 0.75;
   for (const lamp of real.lights) { lamp.intensity = 1.35; scene.add(lamp, lamp.target); }
+
+  const cable = makeCable?.({ moved: () => { if (!turning) paint(); } });
+  if (cable) scene.add(cable.object);
 
   let shot = null, goal = null, began = 0, turning = 0; // 演奏の画面での、今のカメラと行き先
   let amp = null, kind = '', mode = null, whole = false, values = {}, hold = null, apart = 0, [w, h] = [0, 0];
@@ -80,9 +84,10 @@ export function createAmpFront({ label: nameOf, turn }) {
     camera.quaternion.copy(shot.spin);
     camera.setViewOffset(w, h, w / 2 - shot.x, h / 2 - shot.y, w, h);
     camera.updateMatrixWorld();
-    renderer.render(scene, camera);
+    paint();
     goal.moved?.();
   }
+  const paint = () => renderer.render(scene, camera);
   const ease = (t) => 1 - (1 - t) ** 3;
   function travel(now) {
     const t = Math.min(1, (now - began) / goal.time);
@@ -195,6 +200,40 @@ export function createAmpFront({ label: nameOf, turn }) {
     },
     /** 差し込み口の画面での場所。[穴, プラグの根元] */
     spot(id) { const jack = amp?.jacks[id]; return jack ? [onScreen(jack.at), onScreen(jack.at.clone().addScaledVector(jack.axis, 0.045))] : null; },
+    /** 見る所を name にしたときの、差し込み口の場所。動いている途中でも行き先で答える */
+    spotIn(name, area, id) {
+      if (!amp || !w) return null;
+      const now = [camera.position.clone(), camera.quaternion.clone(), camera.view && { ...camera.view }], to = aim({ name, area });
+      camera.position.set(0, 0, 1).applyQuaternion(to.spin).multiplyScalar(to.far).add(to.center); camera.quaternion.copy(to.spin);
+      camera.setViewOffset(w, h, w / 2 - to.x, h / 2 - to.y, w, h); camera.updateMatrixWorld();
+      const spots = this.spot(id);
+      camera.position.copy(now[0]); camera.quaternion.copy(now[1]);
+      if (now[2]?.enabled) camera.setViewOffset(w, h, now[2].offsetX, now[2].offsetY, w, h); else camera.clearViewOffset();
+      camera.updateMatrixWorld();
+      return spots;
+    },
+    /**
+     * アンプの画面のシールド。id = 刺しているジャック、loose = 手に持っているプラグの画面の場所 { x, y }。どちらも null なら隠す
+     * プラグの [穴の側, 線の根元] の画面での場所を返す
+     */
+    wire(id, loose) {
+      const jack = amp?.jacks[id] ?? Object.values(amp?.jacks ?? {})[0];
+      if (!cable || !jack || !w || (!id && !loose)) { if (cable?.object.visible) { cable.hide(); if (!turning) paint(); } return null; }
+      let spot = jack.at, back = jack.axis;
+      if (loose) { // 差し込み口の面から少し浮いた面の上で動かす
+        const box = canvas.getBoundingClientRect(), ray = new THREE.Raycaster(), plane = new THREE.Plane().setFromNormalAndCoplanarPoint(jack.axis, jack.at.clone().addScaledVector(jack.axis, 0.03));
+        ray.setFromCamera(new THREE.Vector2((loose.x - box.left) / box.width * 2 - 1, 1 - (loose.y - box.top) / box.height * 2), camera);
+        spot = ray.ray.intersectPlane(plane, new THREE.Vector3()) ?? jack.at;
+        back = jack.axis.clone().multiplyScalar(0.55).addScaledVector(jack.up, -0.83).normalize(); // 斜めに持つ。先が見えて、どこへ刺すか分かる
+      }
+      const root = spot.clone().addScaledVector(back, cable.GRIP), lead = root.clone().addScaledVector(back, 0.03), side = lead.x + 0.12;
+      const behind = jack.up.z > 0.5, sign = behind ? -1 : 1, front = behind ? Math.min(0, lead.z) - 0.05 : Math.max(amp.size.z, lead.z) + 0.05; // 天板にあって後ろから読むパネルでは、後ろへ垂らす。前へ垂らすと、差し込み口が隠れる
+      const box = new THREE.Box3(new THREE.Vector3(-amp.size.x / 2 - 0.006, 0, 0), new THREE.Vector3(amp.size.x / 2 + 0.006, amp.size.y + 0.006, amp.size.z + 0.006));
+      const path = [root, lead, new THREE.Vector3(lead.x, lead.y, front), new THREE.Vector3(lead.x, 0.005, front + 0.02 * sign), new THREE.Vector3(side, 0.005, front + 0.35 * sign), new THREE.Vector3(side - 0.25, 0.005, front + 0.8 * sign), new THREE.Vector3(side + 0.3, 0.005, front + 1.5 * sign)];
+      cable.lay({ ends: [{ at: spot, way: back, loose: Boolean(loose) }, null], path, floor: () => 0, box, behind });
+      if (!turning) paint();
+      return [onScreen(spot), onScreen(root)];
+    },
     jacks: () => Object.keys(amp?.jacks ?? {}),
     /** 画面の点がアンプの上か */
     covers(x, y) {

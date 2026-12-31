@@ -58,15 +58,6 @@
 .room__front .isim-front canvas { touch-action: none; }
 .room:not([data-see="amp"]) .room__front { pointer-events: none; }
 .room[data-see="guitar"] .room__front { visibility: hidden; }
-.room__cable { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.room__cable[hidden] { display: none; }
-.room__cable path { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: var(--wide); }
-.room__cable .room__cable-shade { stroke: #000; opacity: .3; transform: translate(4px, 7px); }
-.room__cable .room__cable-line { stroke: #17171a; }
-.room__cable .room__cable-shine { stroke: #6a6a72; stroke-width: calc(var(--wide) * .22); transform: translate(calc(var(--wide) * -.16), calc(var(--wide) * -.16)); }
-.room__cable .room__plug-tip { stroke: #cfd2d8; stroke-width: calc(var(--size) * 6.4); }
-.room__cable .room__plug-body { stroke: #2b2c31; stroke-width: calc(var(--size) * 14); }
-.room__cable .room__plug-glint { stroke: #85878f; stroke-width: calc(var(--size) * 2); }
 .room__pick { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
 .room__pick[hidden], .room__grip[hidden] { display: none; }
 /* 先が弦に触れるように、手の場所の上に置く */

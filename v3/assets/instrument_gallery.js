@@ -42,6 +42,7 @@ function createViewer() {
   let shown = null; // プレビューに出している楽器
   let shownStickers = [];
   let shownLefty = false;
+  const extra = []; // 楽器のほかに置いた物。画像を撮る間は隠す
   let kind = null; // プレビューに出している楽器の種類
   const origin = new THREE.Vector3();
 
@@ -111,6 +112,8 @@ function createViewer() {
     },
     canvas: renderer.domElement,
     camera,
+    /** 楽器と同じ所に物を足す（演奏の画面のシールド） */
+    add: (object) => { scene.add(object); extra.push(object); },
     shown: () => shown,
     lefty: () => shownLefty,
     /** 楽器のステッカーの画像を読み込む。描く前に呼ぶ */
@@ -134,7 +137,10 @@ function createViewer() {
       if (shown) shown.visible = false;
       const obj = build(item, 3, false, { board: slimOf(item.kind, shape) });
       look.set(scene, { gloss: false, light: true }); // 照り返しで、フレットや弦が読みにくくならないように
+      const seen = extra.filter((v) => v.visible);
+      for (const v of seen) v.visible = false;
       const image = shootNeck({ renderer, scene, mesh: obj.children[0], lefty: Boolean(item.parts.lefty) });
+      for (const v of seen) v.visible = true;
       drop(obj);
       if (shown) shown.visible = true;
       return image;

@@ -1,13 +1,31 @@
-// シールドの線が止まること（止まらないと、描き続けて重くなる）。実行: node v3/tests/instrument_cable.test.mjs
-const n=()=>({setAttribute(){},toggleAttribute(){},append(){},style:{setProperty(){}}});
-globalThis.document={createElementNS:n};globalThis.matchMedia=()=>({matches:false});
-let q=[];globalThis.requestAnimationFrame=f=>{q.push(f);return q.length};globalThis.cancelAnimationFrame=()=>{};
-let now=0;globalThis.performance={now:()=>now};
-const {createCable}=await import('../assets/instrument_cable.js');
-for (const [name,a,b] of [['pc',{x:900,y:300,bx:920,by:300,size:1,gx:930,gy:200},{x:300,y:100,bx:310,by:100,size:1}],['sp',{x:240,y:713,bx:241,by:716,size:.43,gx:280,gy:735},{x:190,y:109,bx:196,by:106,size:.38}],['床',{x:900,y:500,bx:920,by:500,size:1,gx:930,gy:400,floor:640},{x:300,y:200,bx:310,by:200,size:1,floor:560}],['jacks',{x:195,y:904,bx:195,by:884,size:1,hidden:true},{x:195,y:633,bx:195,by:696,size:1.4,loose:true}]]){
+// シールドの3Dの線が、止まること（止まらないと描き続けて重くなる）・伸びないこと・床と箱を抜けないこと。実行: node v3/tests/instrument_cable.test.mjs
+import * as THREE from '../assets/toon/vendor/three.module.js';
+globalThis.matchMedia = () => ({ matches: false });
+let queue = [], now = 0;
+globalThis.requestAnimationFrame = (f) => queue.push(f);
+globalThis.cancelAnimationFrame = () => { queue = []; };
+const { createCable } = await import('../assets/instrument_cable.js');
+const V = (...p) => new THREE.Vector3(...p), ok = (good, text) => { console.log(`  ${good ? 'ok ' : '失敗'}  シールド: ${text}`); if (!good) process.exitCode = 1; };
+const long = (list) => list.reduce((sum, p, i) => sum + (i ? p.distanceTo(list[i - 1]) : 0), 0);
+const run = () => { let n = 0; while (queue.length && n < 2000) { const list = queue; queue = []; now = performance.now() + n * 16.7; for (const f of list) f(now); n += 1; } return n; };
 
-  const c=createCable();q=[];c.pull(a,b);let f=0;const run=()=>{while(q.length&&f<3000){const x=q.shift();now+=16.7;f++;x(now)}};run();const first=f;f=0;
- c.pull({...a,bx:a.bx+40,x:a.x+40},b);run();const ok = first < 300 && f < 300;
-  console.log(`  ${ok ? 'ok ' : '失敗'}  シールド: ${name} は5秒以内に止まる`);
-  if (!ok) process.exitCode = 1;
+const slope = (p) => -0.9 + (0.3 - p.z) * 0.25;
+const across = { ends: [{ at: V(0.1, 0, 0), way: V(1, 0, 0) }, { at: V(-0.5, 0.6, -2), way: V(0, 0, 1) }], pins: 3, floor: slope,
+  path: [V(0.145, 0, 0), V(0.175, 0, 0), V(0.25, -0.05, 0), V(0.25, -0.8, -0.1), V(0.4, -0.7, -0.6), V(-0.3, -0.5, -1.2), V(-0.4, -0.35, -1.8), V(-0.5, 0.6, -1.95)] };
+const box = new THREE.Box3(V(-0.33, 0, 0), V(0.33, 0.5, 0.25));
+const amp = { ends: [{ at: V(0, 0.45, 0.25), way: V(0, 0, 1) }, null], floor: () => 0, box,
+  path: [V(0, 0.45, 0.295), V(0, 0.45, 0.325), V(0, 0.45, 0.38), V(0, 0.005, 0.4), V(0.1, 0.005, 0.7), V(-0.1, 0.005, 1.2), V(0.3, 0.005, 1.8)] };
+for (const [name, set] of [['床を通す', across], ['アンプから垂らす', amp]]) {
+  let drawn = 0;
+  const cable = createCable({ moved: () => { drawn += 1; } }), begin = performance.now();
+  cable.lay(set);
+  const cost = performance.now() - begin, frames = run(), points = cable.points(), was = long(set.path);
+  ok(frames < 300, `${name}と5秒以内に止まる（${frames}コマ、張るのに ${cost.toFixed(0)}ms）`);
+  ok(Math.abs(long(points) / was - 1) < 0.04, `${name}と伸びも縮みもしない（${(long(points) / was * 100).toFixed(1)}%）`);
+  ok(points.every((p) => p.y >= set.floor(p) - 0.001), `${name}とき、床を抜けない`);
+  if (set.box) ok(points.slice(2).every((p) => !set.box.clone().expandByScalar(-0.004).containsPoint(p)), `${name}とき、箱を抜けない`);
+  ok(cable.lay(set) === false && !queue.length, `${name}とき、同じ張り方なら動かない`);
+  const moved = { ...set, path: set.path.map((p, i) => (i < (set.pins ?? 2) ? p.clone().add(V(0.05, 0.02, 0)) : p)) };
+  cable.lay(moved);
+  ok(run() < 300, `${name}とき、プラグを動かしてもまた止まる`);
 }
