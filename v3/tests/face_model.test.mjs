@@ -550,7 +550,9 @@ const { buildInstrument } = await import('../assets/instrument_build.js');
     }
     stage(obj, { show: names, cavity: [] });
     const drawn = obj.children[1].children.reduce((sum, m) => sum + m.geometry.index.count, 0);
-    assert.strictEqual(drawn, source.geometry.index.count, `${label}: 切り分けで面が増減した`);
+    const { index, userData: { parts: { owner } } } = source.geometry;
+    const plugged = index.array.filter((v) => names[owner[v]] === 'slot').length; // ナットの溝を埋める指板は、ナットを付けると出さない
+    assert.strictEqual(drawn, index.count - plugged, `${label}: 切り分けで面が増減した`);
     unstage(obj);
     assert.ok(obj.children.length === 1 && source.visible && source.geometry.attributes.position, `${label}: 元の形に戻らない`);
   }

@@ -132,3 +132,37 @@ test('線は、まっすぐ張ったときより長く、両端は動かず、�
     assert.ok(made.every((p) => p[2] >= -0.0101));
   }
 });
+
+test('裸のネックに上の面があり、ナットを付けるまで指板が続く。木を選び直しても木目の位置は同じ', async () => {
+  const [{ buildInstrument }, { stage }, { woodCuts }] = await Promise.all(['instrument_build', 'instrument_stage', 'guitar_rules'].map((n) => import(`../assets/${n}.js`)));
+  const make = (pre, i) => {
+    const own = Object.fromEntries(Object.entries(FaceParts.SHAPE_DEFAULTS[pre][i]).map(([k, v]) => [pre + k, v]));
+    return buildInstrument(pre, { ...FaceParts.normalize({ ...own, [`${pre}Shape`]: i }), real: true, screws: true, making: true }, 3);
+  };
+  /** 出ている部品の、中央の線の高さ y を覆う面のうち、いちばん手前の z */
+  const topAt = (obj, y) => {
+    let best = -Infinity;
+    for (const { geometry: g, userData } of obj.children.find((o) => o.name === 'making').children) {
+      if (userData.own) continue;
+      const at = g.attributes.position;
+      for (let i = 0; i < g.index.count; i += 3) {
+        const [a, b, c] = [0, 1, 2].map((n) => g.index.array[i + n]).map((v) => [at.getX(v) - 0.001, at.getY(v) - y, at.getZ(v)]);
+        const s = [[b, c], [c, a], [a, b]].map(([p, q]) => p[0] * q[1] - p[1] * q[0]), sum = s[0] + s[1] + s[2];
+        if (Math.abs(sum) > 1e-12 && s.every((v) => v / sum >= 0)) best = Math.max(best, (s[0] * a[2] + s[1] * b[2] + s[2] * c[2]) / sum);
+      }
+    }
+    return best;
+  };
+  for (const [pre, i, lip] of [['gt', 0, true], ['gt', 2], ['gt', 9], ['gt', 13], ['ba', 1, true]]) {
+    const obj = make(pre, i), { geometry } = obj.children[0], { names, owner } = geometry.userData.parts;
+    const ys = [...owner].flatMap((n, v) => (names[n] === 'nut' ? [geometry.attributes.position.getY(v)] : []));
+    const nut = (Math.min(...ys) + Math.max(...ys)) / 2;
+    stage(obj, { show: ['neck', 'board'], cavity: [] });
+    const [board, slot] = [topAt(obj, nut - 0.02), topAt(obj, nut)];
+    if (lip) assert.ok(Math.abs(board - slot) < 0.0006, `${pre}${i} 溝 ${board - slot}`);
+    stage(obj, { show: ['neck'], cavity: [] });
+    for (const away of [0.01, 0.05, 0.2]) assert.ok(board - topAt(obj, nut - away) < 0.009 + away * 0.1, `${pre}${i} 天面 ${away}`);
+  }
+  const base = { gtShape: 0, gtColor: 3 };
+  for (const more of [{ gtWood: 2 }, { gtWood: 10 }, { gtNeck: 8 }, { gtHead: 4 }]) assert.deepEqual(woodCuts({ ...base, ...more }, 'gt'), woodCuts(base, 'gt'));
+});

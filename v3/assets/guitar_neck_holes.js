@@ -79,7 +79,10 @@ export function neckHoles({ geometry, posts, oneSide, bass, k, rod, top, bolts, 
       mask.tri(base, cn, [x, y, near[i] + side * LIFT], [nx, ny, near[j] + side * LIFT]);
       if (deep === null) {
         mask.tri(base, [cf[0], cf[1], cf[2] - side * LIFT], [x, y, far[i] - side * LIFT], [nx, ny, far[j] - side * LIFT]);
-        for (const [c, zs, s] of [[cn, near, 1], [cf, far, -1]]) see.tri(base, [c[0], c[1], c[2] - (s > 0 ? side * LIFT : 0)], [x, y, zs[i]], [nx, ny, zs[j]]);
+        // 穴の先の背景。手前の口までふさぐと内側の壁が見えないので、どちらの口も、穴の中を通して見たときだけ描く向きにする
+        const mouth = (c, zs, up) => { const [p, q] = [[x, y, zs[i]], [nx, ny, zs[j]]]; see.tri(base, c, ...(up ? [p, q] : [q, p])); };
+        mouth([cn[0], cn[1], cn[2] - side * LIFT], near, side < 0);
+        mouth(cf, far, side > 0);
       } else walls.tri(tone(0.2), cf, [x, y, far[i]], [nx, ny, far[j]]);
       const [a, b, c, d] = [[x, y, near[i]], [nx, ny, near[j]], [nx, ny, far[j]], [x, y, far[i]]];
       walls.tri(tone(0.62), a, b, c);
