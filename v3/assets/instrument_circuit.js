@@ -89,6 +89,8 @@ export function createBoard(onFlow, onTurn) {
     let from = null, value = 0;
     const angleAt = (e) => { const at = new DOMPoint(e.clientX, e.clientY).matrixTransform(root.getScreenCTM().inverse()); return [Math.atan2(at.y - y, at.x - x), Math.hypot(at.x - x, at.y - y)]; };
     node.classList.add('isim-circuit__pot');
+    // SVG の中の部品には touch-action が効かず、指で回すと画面がスクロールする。触れた時点で止める
+    node.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
     node.addEventListener('pointerdown', (e) => {
       if (e.button) return;
       [from] = angleAt(e); value = turnedNow[key];
