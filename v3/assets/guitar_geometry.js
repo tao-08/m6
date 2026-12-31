@@ -705,3 +705,35 @@ export function splitStripes(geo, cuts, colors = null) {
     return colors ? [g, color] : g;
   });
 }
+/**
+ * 胴のフチから、ネックが入る所を切り落とす。half = ネックの半分の幅、side = 舌の脇の x。
+ * 胴の輪郭 points がネックと並んで立ち上がる所から先も切る（残すと、ネックの横に細い帯が立つ）
+ */
+export function besideNeck(geo, points, half, side) {
+  const flat = geo.index ? geo.toNonIndexed() : geo;
+  let kept = [0, 1].map((k) => [...flat.attributes[['position', 'normal'][k]].array]);
+  const asGeo = (parts) => {
+    const g = new THREE.BufferGeometry();
+    ['position', 'normal'].forEach((name, k) => g.setAttribute(name, new THREE.Float32BufferAttribute(parts[k], 3)));
+    return g;
+  };
+  const turned = (list) => list.map((_, i) => list[i % 3 === 2 ? i : i % 3 ? i - 1 : i + 1]); // x と y の入れ替え
+  const slice = (line, drop, turn = (list) => list) => { // 線で切り分けて、drop(x, y) の面を捨てる
+    const next = [[], []];
+    for (const g of splitStripes(asGeo(kept.map(turn)), [line])) {
+      const parts = ['position', 'normal'].map((name) => turn([...g.attributes[name].array]));
+      const p = parts[0];
+      for (let i = 0; i < p.length; i += 9) {
+        if (drop((p[i] + p[i + 3] + p[i + 6]) / 3, (p[i + 1] + p[i + 4] + p[i + 7]) / 3)) continue;
+        parts.forEach((list, k) => next[k].push(...list.slice(i, i + 9)));
+      }
+    }
+    kept = next;
+  };
+  slice(half, (x, y) => y > 0 && Math.abs(x) < half);
+  for (const s of [-1, 1]) {
+    const rise = Math.max(...points.filter((v) => v.x * s > side + 0.0008 && v.x * s < side + 0.012).map((v) => v.y)) + 0.0055; // 0.0055 = 縁の丸みが外へ出る分
+    if (rise > 0) slice(rise, (x, y) => y > rise && x * s > 0 && x * s < half + 0.014, turned);
+  }
+  return asGeo(kept);
+}

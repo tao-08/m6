@@ -3,6 +3,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import { PI, lerp, darker, box, V, outline, sphere } from './face_shapes.js';
 import { heelOf, neckPlate } from './guitar_body.js';
 import { topFace, spans, roundPlate } from './guitar_geometry.js';
+import { roundAngle, roundNormal } from './guitar_neck.js';
 import { chosenPlate } from './guitar_neck_plate.js';
 import { DARK } from './guitar_paint.js';
 import { HEEL_SIDES, SPRINGS, BOLT_ON, BACK_LAYER, MM } from './guitar_rules.js';
@@ -15,23 +16,24 @@ import { fastener } from './guitar_screws.js';
  * 箱物の深いヒール。胴の上の縁から先の丸い舌の形で立ち、ネックの裏へ反り上がってつながる。裏には同じ形のふたを貼る
  * cap = ふたの [半分の幅, 長さ]、joint = 胴の上の縁の高さ、high = ネックの木の上の面
  */
-export function cappedHeel(b, { wide, joint, high, deep, rim, cap: [least, long], color, finish, capColor, detail }) {
+export function cappedHeel(b, { wide, joint, high, deep, rim, cap: [least, long, point], color, finish, capColor, detail }) {
   const fine = detail > 2;
   const [around, rise] = fine ? [HEEL_SIDES, 16] : [12, 6];
-  const half = Math.max(least, wide(joint) / 2 - 0.0005);
+  const half = point ? least : Math.max(least, wide(joint) / 2 - 0.0005); // point = ネックより細い、先のとがったふた
   const reach = 0.034; // ふたの先から、ネックの裏につながるまでの長さ
   const sunk = joint - 0.002; // 胴の側面へ少し差し込む
   const end = joint + long + reach;
   const tongue = (grow, i, n) => { // ふたの輪郭の点
     const a = (i / n) * PI;
     const c = Math.cos(a);
+    if (point) return [c * (half + grow), sunk + (i % n ? 1 - Math.abs(c) ** 2.2 : 0) * (long + 0.002 + grow)];
     return [Math.sign(c) * Math.abs(c) ** 0.88 * (half + grow), sunk + (i % n ? Math.sin(a) ** 0.88 : 0) * (long + 0.002 + grow)];
   };
   // ふたの輪郭の1点ずつを、ネックの裏の同じ角度の点（roundNeck の断面）までなめらかに伸ばす。ネックとは end の輪でぴったり重なる
   const column = (i) => {
-    const a = (i / around) * PI;
+    const a = i * 2 > around ? PI - roundAngle(i, around) : roundAngle(i, around);
     const c = Math.cos(a);
-    const [x0, y0] = tongue(0, i, around);
+    const [x0, y0] = tongue(0, (a / PI) * around, around);
     const x1 = Math.sign(c) * Math.abs(c) ** 0.8 / 2;
     const z1 = high - deep(end) * (i % around ? Math.sin(a) : 0) ** 0.6;
     return Array.from({ length: rise + 1 }, (_, k) => {
@@ -54,6 +56,10 @@ export function cappedHeel(b, { wide, joint, high, deep, rim, cap: [least, long]
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   g.setIndex(index);
   g.computeVertexNormals();
+  for (let i = 0; fine && i <= around; i++) { // ネックと重なる輪は、ネックの裏と同じ向きに光らせて、境目を見せない
+    const [x, z] = roundNormal(i, around, wide(end) / 2, deep(end));
+    g.attributes.normal.setXYZ(rise * n + i + 1, x, 0, z);
+  }
   b.add(g, color, { finish });
   const lid = new THREE.Shape(Array.from({ length: around + 1 }, (_, i) => new THREE.Vector2(...tongue(0.0003, i, around))));
   b.add(new THREE.ExtrudeGeometry(lid, { depth: 0.0012, bevelEnabled: true, bevelSize: 0.0005, bevelOffset: -0.0005, bevelThickness: 0.0005, bevelSegments: fine ? 3 : 1 }).translate(0, 0, -rim - 0.0004), capColor, { finish: 'body' });
