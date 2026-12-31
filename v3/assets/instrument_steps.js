@@ -11,7 +11,7 @@
 import { createMover } from './instrument_making.js';
 import { KNOB_SPOTS, knobAt, withKnobAt } from './guitar_choice.js';
 import { INNARDS, LOADED, OFF, boundsOf, isOff, missing, slice, stage, unstage } from './instrument_stage.js';
-import { binding, effectOf, effectsOn, sound } from './instrument_effects.js';
+import { binding, effectOf, effectsOn, pegging, sound } from './instrument_effects.js';
 import { INSTRUMENT_BURST_SWATCHES } from './face_instrument_meta.js';
 import spray from './instrument_fx_spray.js';
 import { RAW } from './instrument_fx_sand.js';
@@ -262,7 +262,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       push(neck, viewOf(id), cavity);
       Object.assign(group[0], { together: true, by: [0, 0.3, 0.1] });
     } else if (id === 'knob') push(['tip'], viewOf(id)); // ノブは、選ぶたびに1つずつ付ける
-    else if (id !== 'body') push(adds, viewOf(id), alone(id) ? stateAt(id).cavity : held.cavity);
+    else if (id !== 'body') push(adds, viewOf(id), alone(id) && id !== 'peg' ? stateAt(id).cavity : held.cavity); // ペグは、穴の開いたヘッドに差す
     return group;
   }
 
@@ -648,7 +648,10 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       const off = `${pre()}Off`;
       const names = keys.flatMap((key) => (key === fit ? FITS.filter((name) => fitOf(next[fit], name) !== fitOf(sim.parts()[fit], name)) : key === off ? OFF.filter((name) => isOff(next[off], name) !== isOff(sim.parts()[off], name)) : [key.slice(2)]));
       const state = () => stateAt(current().id);
-      const flying = [...new Set(names.flatMap((name) => PART_OF[name] || []))].filter((name) => state().show.includes(name));
+      const parted = [...new Set(names.flatMap((name) => PART_OF[name] || []))];
+      const [had, has] = [sim.parts(), next].map((p) => missing(p, pre()).hide); // 付けない部品
+      const flying = parted.filter((name) => state().show.includes(name));
+      const [gone, added] = [flying.filter((name) => has.includes(name) && !had.includes(name)), parted.filter((name) => had.includes(name) && !has.includes(name))];
       stay();
       mover.skip();
       const keep = sim.here(); // 自分で決めた視点は、選んだあとも変えない
@@ -665,6 +668,19 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       } else if (flying.length === 1 && flying[0] === 'bind') {
         sound.wake();
         mover.play([{ effect: binding }], { change, sim, painted: Boolean(own.painted[pre()]), from: { ...sim.parts() }, home: keep || viewOf(current().id) });
+      } else if (gone.includes('peg')) { // 「なし」。レンチで緩めて、裏へ抜く
+        change();
+        const now = state();
+        const view = keep || viewOf(current().id);
+        stage(sim.object(), { ...now, show: [...now.show, 'peg'] });
+        mover.play([{ effect: pegging, quick: true, undo: true }], { sim, from: { ...sim.parts() }, next: () => { stage(sim.object(), state()); mover.turnTo(view); } });
+      } else if (added.includes('peg') || flying.includes('peg') && names.includes('Peg')) { // 付け直すときと、ほかのペグに替えるとき
+        change();
+        sound.wake();
+        mover.play([{ effect: pegging, quick: !added.includes('peg') }], { sim, from: { ...sim.parts() }, home: keep || viewOf(current().id) });
+      } else if (gone.length || added.length) {
+        change();
+        mover.attach(sim.object(), [{ ...state(), names: gone.length ? gone : added.filter((name) => state().show.includes(name)), out: gone.length > 0 }], state());
       } else if (flying.length) {
         change();
         // 替えた部品のある側へ回る

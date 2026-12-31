@@ -453,8 +453,9 @@ function optionThumb(key, val, focus, looks = null) {
   const own = looks || THUMB_KEYS[name.startsWith('Pu') ? 'Pu' : name];
   const changes = Object.fromEntries(own.map((n) => [pre + n, parts[pre + n]]).filter(([, v]) => v !== undefined));
   if (name === 'PuColor' || name === 'PuRing') for (const n of ['PuF', 'PuC', 'PuR']) if (parts[pre + n] !== undefined) changes[pre + n] = parts[pre + n];
-  // ピックガードは、選ぶ欄のほかでは外して写す（白い部品が紛れない）
-  if (name !== 'Guard') changes[`${pre}Guard`] = 0;
+  // ピックガードは、選ぶ欄のほかでは外して写す（白い部品が紛れない）。Off は穴まで作るので、板に付く部品があるように外さない
+  if (name === 'Off') delete changes[`${pre}Guard`];
+  else if (name !== 'Guard') changes[`${pre}Guard`] = 0;
   else changes[`${pre}GuardColor`] = FaceParts.settleGuard({ ...parts, [key]: val }, parts, { [key]: val }, touched)[`${pre}GuardColor`];
   if (name === 'Bind') changes[`${pre}BindBody`] = 1;
   const p = FaceParts.normalize({ ...standardParts(pre, parts[`${pre}Shape`]), ...changes, [key]: val });
@@ -467,6 +468,7 @@ async function closeup(kind, p, [spot, width, at = 0, turn = 0]) {
   // 細かさは写す所で変える（ブリッジの部品は 3 でないと描かれない。全身と指板は粗くてよく、速い）
   const obj = buildInstrument(kind, { ...p, real: true, screws: true, frontOnly: Math.abs(turn) < Math.PI / 2 }, { bridge: 3, knob: 3, peg: 3, pin: 3, nut: 3, plate: 3, pickups: 2, edge: 2, head: 2 }[spot] || 1);
   realLook.dress(obj);
+  if (p[`${kind}Off`]) takeOff(obj, kind, p);
   const mesh = obj.children[0];
   const { spots } = mesh.userData;
   const point = spot === 'pickups' ? { y: spots.pickups[at] } : typeof spots[spot] === 'number' ? { y: spots[spot] + at } : spots[spot]; // 高さだけの所と、横の位置もある所
@@ -1541,6 +1543,7 @@ function modelGuardGroup([full]) {
 /* ----- 付け替えられる部品。組み立ての画面からも1つずつ呼ぶ ----- */
 /** 今の楽器に付けられるものと、標準の色（guitar_build.js の choices） */
 const choicesNow = () => currentObj?.children[0].userData.choices || { pegs: [], bridges: [], nuts: [], plates: [] };
+const NONE = -1; // 選択肢の「なし」
 function pegGroups(pre) {
   const { pegs, button } = choicesNow();
   if (!pegs.length) return [];
@@ -1548,9 +1551,15 @@ function pegGroups(pre) {
   const back = ['peg', 0.09, 0, Math.PI + 0.5]; // 裏から斜めに写す
   const chosen = pegs.includes(parts[peg]) ? parts[peg] : 0; // ほかの形から引き継いで、このヘッドに付かないものは標準になっている
   const metal = METALS[parts[`${pre}Metal`]][0];
+  // 「なし」は選択肢の1つ。値は別の項目（Off）に入る
+  const [off, bare] = [`${pre}Off`, isOff(parts[`${pre}Off`], 'Peg')];
+  const none = steps?.on || bare;
+  const group = thumbGroup('ペグ', peg, { ...PEG_NAMES[pre], [NONE]: 'なし' }, (i) => (i === NONE ? optionThumb(off, withOff(0, 'Peg', true), back, THUMB_KEYS.Peg) : optionThumb(peg, i, back)),
+    [...(none ? [NONE] : []), ...pegs], bare ? NONE : chosen, (i) => setParts(i === NONE ? { [off]: withOff(parts[off], 'Peg', true) } : { [peg]: i, [off]: withOff(parts[off], 'Peg', false) }));
+  group.classList.add('isim-small');
   return [
-    optionGroup('ペグ', peg, PEG_NAMES[pre], back, pegs, chosen),
-    ...(hasPegButton({ [peg]: chosen }, pre) ? [
+    group,
+    ...(!bare && hasPegButton({ [peg]: chosen }, pre) ? [
       optionGroup('ペグのつまみ', shape, PEG_BUTTON_NAMES[pre], back),
       swatchGroup('ペグのつまみの色', `${pre}PegColor`, [button, metal, ...PEG_COLOR_SWATCHES], PEG_COLOR_NAMES),
     ] : []),
@@ -1625,7 +1634,7 @@ function partSections(pre) {
 }
 
 /** 部品を付けない欄。付けないあいだは、その部品の色や形の欄（groups）を出さない。only = 外してあるときだけ出す */
-const OFF_NAMES = { Peg: 'ペグ', Bridge: 'ブリッジ', String: '弦', Pin: 'ストラップピン' };
+const OFF_NAMES = { Bridge: 'ブリッジ', String: '弦', Pin: 'ストラップピン' };
 function offGroups(names, groups = [], only = false) {
   const key = `${instrument}Off`;
   const list = names.filter((name) => !only || isOff(parts[key], name));
@@ -1716,7 +1725,7 @@ const stepGroups = {
     const neck = necks && neckGroups(pre, necks);
     return [color, ...(pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : []), stepGroups.glitter(), ...finish, ...(neck ? [neck.neck[0], ...neck.finish] : [])];
   },
-  pegs: () => offGroups(['Peg'], pegGroups(instrument)),
+  pegs: () => pegGroups(instrument),
   metal: () => metalGroup(instrument),
   pickups: () => pickupGroups(),
   hasGuard: () => guardsNow(instrument).order.length > 0,
