@@ -10,15 +10,21 @@ import { handsOf, netOf, restOf, rewind } from './instrument_voice.js';
 import { createBoard } from './instrument_circuit.js';
 import { createAmpView, hasWhole } from './instrument_amp_view.js';
 import { pickArt } from './instrument_pick.js';
+import { FADE, createTape } from './instrument_tape.js';
 
 const RATE = 44100;
 const FRETS = 12; // 押せるフレットの数（0 は開放弦）
 const MARKS = { 3: '•', 5: '•', 7: '•', 9: '•', 12: '••' };
 const KEEP = 80; // 使い回す音の数
+const SECONDS = 5; // 1音の長さ（秒）
+const REST = 0.1; // 続きの計算を始めるまで待つ時間（秒）
+const CREW = Math.min(4, Math.max(2, (navigator.hardwareConcurrency || 4) - 2)); // 計算する Worker の数。1つは出だしだけを受け持ち、続きの計算に待たされない
 // コード。低い弦からのフレット。null は弾かない
 const CHORDS = { C: [null, 3, 2, 0, 1, 0], D: [null, null, 0, 2, 3, 2], E: [0, 2, 2, 1, 0, 0], G: [3, 2, 0, 0, 0, 3], Am: [null, 0, 2, 2, 1, 0], Em: [0, 2, 2, 0, 0, 0] };
 const MODES = { clean: 'クリーン', crunch: 'クランチ', lead1: 'リード1', lead2: 'リード2' };
-const KNOBS = { gain: 'ゲイン', bass: '低音', mid: '中音', treble: '高音', master: '音量', presence: 'プレゼンス', cut: 'カット', fac: 'F.A.C.', drive: 'H.F. ドライブ', solid: 'SOLID', comp: 'コンプ', ...Object.fromEntries(['30Hz', '64Hz', '125Hz', '250Hz', '500Hz', '1kHz', '2kHz', '3kHz', '5kHz', '8kHz'].map((name, i) => [`eq${i + 1}`, name])) };
+const KNOBS = { gain: 'ゲイン', bass: '低音', mid: '中音', treble: '高音', master: '音量', presence: 'プレゼンス', cut: 'カット', fac: 'F.A.C.', drive: 'H.F. ドライブ', solid: 'SOLID', comp: 'コンプ', reverb: 'リバーブ', speed: '揺れの速さ', depth: '揺れの深さ', ...Object.fromEntries(['30Hz', '64Hz', '125Hz', '250Hz', '500Hz', '1kHz', '2kHz', '3kHz', '5kHz', '8kHz'].map((name, i) => [`eq${i + 1}`, name])) };
+const SWITCHES = { bright: 'ブライト', sway: '揺れ' }; // 段で切り替わるもの（AMPS の switches）
+const STEPS = { BRIGHT: 'ブライト', BRI: 'ブライト', VIB: 'ビブラート', TREM: 'トレモロ', CHORUS: 'コーラス' }; // 印字 → 名前。無いものは印字のまま
 const dialName = (kind, id) => AMPS[kind].labels?.[id] ?? KNOBS[id];
 // チャンネルごとに別のつまみがあるアンプ。[差し込み口の名前からチャンネルを読む形, 別になるつまみ（null はすべて）]
 const SIDES = { fender: [/^\D+/, null], jc: [/^ch\d/, null], svt: [/\d$/, null], vox: [/^\D+/, ['gain']], bassman: [/^\D+/, ['gain']] };
@@ -52,8 +58,8 @@ function labelOf(sound, name, on) {
   if (n === undefined) return own && kind === 'V' ? '全体のボリューム' : text;
   return `${n === '0' ? 'フロント' : own ? 'リア' : 'センターとリア'}の${text}`;
 }
-/** onTurn = つまみの位置が変わったとき（3D のつまみの絵を合わせる）、voice = instrument_voice.js の URL、amps = instrument_amp.js の URL、onFlow = 鳴っている間の電流（instrument_xray.js の光らせる関数に渡す）、onRing(弦, フレット, 揺れ, いつから, 今の時刻を返す関数) = 弦が鳴り始めたとき。揺れが null なら止めたとき */
-export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
+/** onTurn = つまみの位置が変わったとき（3D のつまみの絵を合わせる）、voice = instrument_voice.js の URL、amps = instrument_amp.js の URL、onFlow = 鳴っている間の電流（instrument_xray.js の光らせる関数に渡す）、touchable() = 3D の弦に触れて弾けるか（省くと、弾く欄が開いている間）、onRing(弦, フレット, 揺れ, いつから, 今の時刻を返す関数) = 弦が鳴り始めたとき。揺れが null なら止めたとき */
+export function createPlayer({ voice, amps, onFlow, onTurn, onRing, touchable = null }) {
   let sound = null, specKey = '';
   let picks = 0, at = null, force = 1;
   let held = null, live = false; // 押さえているコード、鳴らしたことがあるか（切り替えの絵は、鳴らしてから音に合わせる）
@@ -61,9 +67,10 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
   const chosen = { gt: 'fender', ba: 'svt' }, turned = {}; // 使うアンプ（'' はなし）、アンプごとのつまみ
   let kind = null, mm = 0.73; // 弾く物。null は、ベースなら指、ほかはピック
   let ac = null, input = null, cab = null, line = null, amp = null, ready = null;
-  let worker = null, broken = false, last = 0;
-  const waiting = new Map(); // 番号 → 計算を待っている resolve
-  const cache = new Map();   // 弦・フレット・設定 → AudioBuffer の Promise
+  let crew = [], jobs = [], broken = false, last = 0;
+  let slow = 0; // 1音の全体の計算にかかる時間（秒）
+  let tape = null; // 出だしから流す所（使えない端末では、全体を待って鳴らす）
+  const cache = new Map();   // 弦・フレット・設定 → { head, full, live }。head = 出だし、full = 全体の Promise（やめたら null）
   const ringing = new Map(); // 弦 → 鳴っている音
   let rates = []; // アームで変わった、弦ごとの高さの倍率
   let strumTurn = 0;
@@ -82,36 +89,69 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
   const thin = () => sound.thins[picks] ?? null; // コンデンサ越しにつながるピックアップ
   const tool = () => kind ?? (sound.bass ? 'finger' : 'celluloid');
   const spots = () => SPOTS[sound.acoustic ? 'ac' : sound.pre];
-  const fail = () => { broken = true; for (const done of waiting.values()) done(null); waiting.clear(); update(); };
+  const fail = () => { broken = true; for (const { job } of crew) job?.done(null); for (const job of jobs) job.done(null); jobs = []; update(); };
 
   /* ----- 計算 ----- */
   function start() {
-    if (worker || broken) return;
-    try { worker = new Worker(voice, { type: 'module' }); } catch { fail(); return; }
-    worker.onerror = fail;
-    worker.onmessage = ({ data }) => { waiting.get(data.id)?.(data); waiting.delete(data.id); };
-    if (sound) worker.postMessage({ spec: sound });
+    if (crew.length || broken) return;
+    try { crew = Array.from({ length: CREW }, () => ({ worker: new Worker(voice, { type: 'module' }), spec: null, job: null })); } catch { fail(); return; }
+    for (const mate of crew) {
+      mate.worker.onerror = fail;
+      mate.worker.onmessage = ({ data }) => {
+        const { job } = mate;
+        mate.job = null;
+        if (!job.head) { const took = (performance.now() - job.from) / 1000; slow = slow ? slow + (took - slow) * 0.3 : took; }
+        job.done(data);
+        share();
+      };
+    }
   }
-  function wave(string, fret) {
+  /** 急ぐ順。押された音の出だし、鳴っている音の続き、先回りの出だし、先回りの続き */
+  const rankOf = ({ head, entry }) => (head ? 0 : 1) + (entry.live ? 0 : 2);
+  /** 手の空いた Worker に渡す。続きは少し待ち、その間に弾かれた弦の出だしを先に済ませる */
+  function share() {
+    crew.forEach((mate, i) => {
+      if (mate.job || broken) return;
+      const job = jobs.filter(({ head, after }) => head || (i > 0 && performance.now() >= after)).reduce((a, b) => (a && rankOf(a) <= rankOf(b) ? a : b), null);
+      if (!job) return;
+      jobs.splice(jobs.indexOf(job), 1);
+      mate.job = job;
+      if (mate.spec !== job.spec) { mate.spec = job.spec; mate.worker.postMessage({ spec: job.spec }); }
+      job.from = performance.now();
+      mate.worker.postMessage({ id: ++last, rate: RATE, note: job.note });
+    });
+  }
+  /** 出だしの長さ（秒）。全部の弦を続けて弾いても、流し終わる前に続きの計算が間に合うようにする */
+  const headOf = () => Math.min(2.5, Math.max(0.4, 0.1 + REST + 1.6 * slow * sound.count / (CREW - 1)));
+  /** live = 今すぐ鳴らす音か（先回りの計算なら false） */
+  function wave(string, fret, live) {
     const load = loadOf(), key = `${string}:${fret}:${at}:${load}`;
     if (!cache.has(key)) {
       if (cache.size >= KEEP) cache.delete(cache.keys().next().value);
-      cache.set(key, new Promise((done) => {
-        start();
-        if (broken) { done(null); return; }
-        const id = ++last;
-        waiting.set(id, done);
-        worker.postMessage({ id, rate: RATE, note: { string, fret, picks: sound.choices[picks], thin: thin(), turns, on, force, tool: { kind: tool(), mm }, at: at ?? spots()[1], load } });
-      }));
+      start();
+      const entry = { live }, note = { string, fret, picks: sound.choices[picks], thin: thin(), turns: { ...turns }, on, force, tool: { kind: tool(), mm }, at: at ?? spots()[1], load };
+      const ask = (head, extra) => new Promise((done) => { if (broken) done(null); else jobs.push({ head, entry, done, after: performance.now() + REST * 1000, spec: sound, note: { ...note, ...extra } }); });
+      entry.head = ask(true, { seconds: headOf(), fading: FADE });
+      entry.full = ask(false, { seconds: SECONDS });
+      cache.set(key, entry);
     }
-    return cache.get(key);
+    const entry = cache.get(key);
+    entry.live ||= live;
+    share();
+    setTimeout(share, REST * 1000 + 1);
+    return entry;
   }
-  /** 開放弦を先に計算しておき、最初の1音を待たせない */
-  const warm = () => { if (sound) for (let i = 0; i < sound.count; i++) wave(i, 0); };
+  /** 計算した音を捨てる。鳴らしている音の続きだけは残す */
+  function forget() {
+    cache.clear();
+    jobs = jobs.filter((job) => { if (!job.entry.live) job.done(null); return job.entry.live; });
+  }
+  /** 開放弦を先に計算し、鳴らす道具も用意しておき、最初の1音を待たせない */
+  const warm = () => { if (!sound) return; for (let i = 0; i < sound.count; i++) wave(i, 0, false); if (view || touchable?.()) prepare(); };
 
   /* ----- 再生 ----- */
   const wake = () => { if (!live) { live = true; onTurn?.(); } };
-  function open() {
+  function prepare() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) { fail(); return false; }
     if (!ac) {
@@ -130,14 +170,19 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
       chain.reduce((from, to) => from.connect(to), cab).connect(out);
       cab.chain = chain;
       // アンプの回路は AudioWorklet で解く。使えない端末では、上の簡単なスピーカーの音にする
-      ready = ac.audioWorklet ? ac.audioWorklet.addModule(amps).then(() => {
+      const circuits = ac.audioWorklet ? ac.audioWorklet.addModule(amps).then(() => {
         amp = new AudioWorkletNode(ac, 'isim-amp', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] }); // JC-120 のコーラスは左右で音が違う
         amp.connect(out);
         amp.port.onmessage = ({ data }) => inside.take(data);
         route();
-      }).catch(() => {}) : Promise.resolve();
+      }).catch(() => {}) : null;
+      ready = Promise.all([circuits, createTape(ac, RATE, input).then((made) => { tape = made; if (rates.length) tape?.bend(rates); })]);
       route();
     }
+    return true;
+  }
+  function open() {
+    if (!prepare()) return false;
     if (ac.state !== 'running') ac.resume();
     return true;
   }
@@ -148,7 +193,9 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
   const placeOf = (kind, id) => { const [way, own] = SIDES[kind] ?? []; if (way && (!own || own.includes(id))) return `${kind} ${jackOf(kind)?.match(way)?.[0] ?? ''}`; return id === 'gain' || id === 'master' ? sideOf(kind) : kind; };
   const knobsOf = (kind) => ({ ...knobsAt(kind, turned[kind]?.mode), ...turned[kind], ...turned[sideOf(kind)], ...(SIDES[kind] && turned[placeOf(kind, 'gain')]) });
   /** 選んだ差し込み口で、つまみが効くか */
-  const works = (kind, id) => AMPS[kind].jacks?.[jackOf(kind)]?.knobs?.includes(id) ?? true;
+  const works = (kind, id) => (AMPS[kind].jacks?.[jackOf(kind)]?.knobs?.includes(id) ?? true) && !(AMPS[kind].switches?.sway && (id === 'speed' || id === 'depth') && !swings(kind));
+  /** 速さと深さが効く揺れか。JC のコーラスは、速さも深さも決まっている */
+  const swings = (kind) => { const now = knobsOf(kind).sway; return now > 0 && !(kind === 'jc' && now === 2); };
   /** 差し込み口の抵抗（Ω）。ピックアップの負荷になる */
   const loadOf = () => { const kind = sound && !sound.acoustic ? chosen[sound.pre] : ''; return kind ? AMPS[kind].jacks?.[jackOf(kind)]?.ohm : undefined; };
   const tell = (kind) => amp?.port.postMessage({ kind, knobs: knobsOf(kind), scale: VOLTS[sound.pre], watch: looking ? inside.span(kind) : 0 });
@@ -171,37 +218,56 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
   function hush(string, when = ac.currentTime) {
     const note = ringing.get(string);
     if (!note) return;
-    note.gain.gain.setTargetAtTime(0, when, 0.012);
-    note.source.stop(when + 0.1);
+    note.entry.live = false;
+    note.stop(when);
     circuit.stop(string, when);
     onRing?.(string, 0, null, when, () => ac.currentTime);
     ringing.delete(string);
   }
-  function sing(string, fret, { wave: samples, flow, sway }, when) {
-    const buffer = ac.createBuffer(1, samples.length, RATE);
+  /** 音の道具が無い端末で、全体を1つの音として鳴らす */
+  function spin(string, samples, when) {
+    const buffer = ac.createBuffer(1, samples.length, RATE), source = ac.createBufferSource(), gain = ac.createGain();
     buffer.copyToChannel(samples, 0);
-    const source = ac.createBufferSource(), gain = ac.createGain();
     source.buffer = buffer;
     source.playbackRate.value = rates[string] ?? 1;
     source.connect(gain).connect(input);
-    hush(string, when); // 同じ弦の前の音は、弾いたときに止まる
     source.start(when);
-    onRing?.(string, fret, sway, when, () => ac.currentTime);
-    if (flow) circuit.play(string, flow, when, () => ac.currentTime);
-    const note = { source, gain };
-    ringing.set(string, note);
-    source.onended = () => { if (ringing.get(string) === note) ringing.delete(string); };
+    return { source, stop: (at) => { gain.gain.setTargetAtTime(0, at, 0.012); source.stop(at + 0.1); } };
   }
+  /** sung = 出だし（tape の無い端末では全体） */
+  function sing(string, fret, entry, { wave: samples, flow, sway }, when) {
+    const now = () => ac.currentTime, id = ++last;
+    hush(string, when); // 同じ弦の前の音は、弾いたときに止まる
+    entry.live = true;
+    const note = { entry, ...(tape ? { stop: (at) => tape.stop(id, at) } : spin(string, samples, when)) };
+    ringing.set(string, note);
+    tape?.play(id, string, samples, when);
+    onRing?.(string, fret, sway, when, now);
+    if (flow) circuit.play(string, flow, when, now);
+    if (tape) entry.full.then((sung) => {
+      if (!sung || ringing.get(string) !== note) return;
+      tape.more(id, sung.wave);
+      if (sung.flow) circuit.play(string, sung.flow, when, now);
+    });
+  }
+  /** 鳴らし始められる所まで計算する */
+  const sungOf = async (string, fret) => {
+    const entry = wave(string, fret, true);
+    await ready;
+    return { entry, sung: await (tape ? entry.head : entry.full) };
+  };
   async function play(string, fret) {
     if (!sound || !open()) return;
     wake();
-    const turn = strumTurn, [sung] = await Promise.all([wave(string, fret), ready]);
-    if (sung && turn === strumTurn) sing(string, fret, sung, ac.currentTime);
+    const turn = strumTurn, { entry, sung } = await sungOf(string, fret);
+    if (sung && turn === strumTurn) sing(string, fret, entry, sung, ac.currentTime);
   }
   /** アームで音の高さを変える（instrument_arm.js）。list = 弦ごとの倍率。seconds を渡すと、弦ごとに倍率の並びを受け取り、その時間をかけて動かす */
   function bend(list, seconds = 0) {
     rates = seconds ? list.map((curve) => curve[curve.length - 1]) : list;
+    tape?.bend(list, seconds);
     for (const [string, { source }] of ringing) {
+      if (!source) continue;
       const rate = source.playbackRate, now = ac.currentTime;
       rate.cancelScheduledValues(now);
       if (seconds) rate.setValueCurveAtTime(list[string], now, seconds); else rate.setTargetAtTime(list[string], now, 0.008);
@@ -212,11 +278,11 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
     if (!sound || !open()) return;
     wake();
     const turn = ++strumTurn;
-    const [list] = await Promise.all([Promise.all(frets.map((fret, i) => (fret === null ? null : wave(i, fret)))), ready]);
+    const list = await Promise.all(frets.map((fret, i) => (fret === null ? null : sungOf(i, fret))));
     if (turn !== strumTurn) return; // 計算の間に別の音を頼まれた
     const now = ac.currentTime + 0.01;
     let n = 0;
-    list.forEach((sung, i) => { if (sung) sing(i, frets[i], sung, now + gap * n++); else hush(i, now); });
+    list.forEach((one, i) => { if (one?.sung) sing(i, frets[i], one.entry, one.sung, now + gap * n++); else hush(i, now); });
   }
   /** どのタブからでも鳴らせる、今の楽器の1音。ギターは E のコード、ベースは開放弦を順に */
   const demo = () => { if (sound) strum(sound.bass ? Array(sound.count).fill(0) : CHORDS.E, sound.bass ? 0.45 : STRUM); };
@@ -231,10 +297,11 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
     if (sound && (!next || sound.pre !== next.pre || sound.acoustic !== next.acoustic)) { stop(); at = null; kind = null; held = null; }
     if (!kept) { circuit.reset(); live = false; }
     if (next && next.knobs.join() !== sound?.knobs.join()) turns = restOf(next);
-    specKey = key; sound = next; rates = [];
+    specKey = key; sound = next;
+    if (rates.length) tape?.bend(rates.map(() => 1));
+    rates = [];
     if (!kept) picks = sound?.start ?? 0;
-    cache.clear();
-    if (sound) worker?.postMessage({ spec: sound });
+    forget();
     route();
   }
 
@@ -290,7 +357,7 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
     circuit.show(netOf(sound, chosen.map((i) => rewind(sound.pickups[i].kind, sound.wind)), { tone, volume, eq: hands.eq, thin: thin() === null ? null : chosen.indexOf(thin()) }), { tone, volume, eq: hands.eq });
   }
   const drawCircuit = () => { circuit.draw(sound.pickups.map(({ kind: id }, i) => { const { turns, wire } = rewind(id, sound.wind); return { on: sound.choices[picks].includes(i), thin: thin() === i, turns, wire }; }), { active: sound.active && (!sound.eq || on), late: sound.late, eq: sound.eq && on }); showCircuit(); };
-  const changed = () => { cache.clear(); warm(); };
+  const changed = () => { forget(); warm(); };
   const slider = (label, min, max, value, step, apply) => {
     const range = el('input', { type: 'range', min, max, step, value });
     range.addEventListener('change', () => { apply(Number(range.value)); changed(); });
@@ -349,7 +416,7 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
   /** アンプの選択とつまみ。つまみは回している間も音が変わる */
   function ampPanel() {
     const pre = sound.pre, list = Object.entries(AMPS).filter(([, a]) => a.bass === sound.bass);
-    const dials = el('div', { class: 'isim-dials' }), box = el('div'), ways = el('div'), modes = el('div'), face = el('div', { class: 'isim-face' });
+    const dials = el('div', { class: 'isim-dials' }), box = el('div'), ways = el('div'), modes = el('div'), flips = el('div', { class: 'isim-flips' }), face = el('div', { class: 'isim-face' });
     const ranges = new Map(); // つまみのスライダー。3Dで回せるものは隠し、キーで選んだときだけ出す
     const turn = (id, value) => { const kind = chosen[pre], own = placeOf(kind, id); turned[own] = { ...turned[own], [id]: value }; tell(kind); if (looking) inside.turn(knobsOf(kind)); };
     /** 実物の3Dを、選んだアンプと値に合わせる */
@@ -371,7 +438,7 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
     const eye = el('button', { type: 'button', class: 'isim-variant', 'aria-pressed': String(looking), text: 'アンプの中', on: { click: () => { looking = !looking; eye.setAttribute('aria-pressed', String(looking)); fill(); if (chosen[pre]) tell(chosen[pre]); if (looking) demo(); } } });
     const fill = () => {
       const kind = chosen[pre];
-      face.hidden = dials.hidden = box.hidden = eye.hidden = !kind; modes.hidden = true;
+      face.hidden = dials.hidden = box.hidden = flips.hidden = eye.hidden = !kind; modes.hidden = true;
       inside.node.toggleAttribute('hidden', !kind || !looking);
       ways.hidden = !looking;
       if (!kind) { if (room) pose(); return; }
@@ -380,8 +447,14 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
       ways.replaceChildren(switcher('', 'アンプの中の見え方', views.map(([text, id]) => [text, id === how, () => { how = id; look(); }]), () => {}));
       modes.hidden = !AMPS[kind].modes;
       if (AMPS[kind].modes) modes.replaceChildren(switcher('', 'チャンネル', Object.entries(MODES).map(([id, text]) => [text, id === knobsOf(kind).mode, () => { turned[kind] = { ...turned[kind], mode: id }; tell(kind); fill(); }]), () => {}));
+      const flags = Object.entries(AMPS[kind].switches ?? {}).filter(([id]) => works(kind, id));
+      flips.hidden = !flags.length;
+      flips.replaceChildren(...flags.map(([id, marks]) => switcher('', SWITCHES[id], (marks.length > 1 ? marks : ['', ...marks]).map((mark, i) => [mark ? STEPS[mark] ?? mark : '切', i === knobsOf(kind)[id], () => { turn(id, i); if (id === 'sway') fillDials(kind); }]), () => {})));
       const back = turned[kind]?.back ?? backOf(kind);
       box.replaceChildren(switcher('', 'スピーカーの箱', [['open', '背面開放'], ['closed', '密閉'], ...(backOf(kind) === 'ported' ? [['ported', 'バスレフ']] : [])].map(([id, text]) => [text, id === back, () => { turned[kind] = { ...turned[kind], back: id }; tell(kind); }]), () => {}));
+      fillDials(kind);
+    };
+    const fillDials = (kind) => {
       const now = knobsOf(kind);
       ranges.clear();
       dials.replaceChildren(...Object.entries(KNOBS).filter(([id]) => id in now && works(kind, id) && !(id === 'mid' && AMPS[kind].noMid)).map(([id]) => {
@@ -393,8 +466,8 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
       pose();
     };
     /** ジャックに刺す */
-    plug = (jack) => { const kind = chosen[pre]; if (!kind) return; turned[kind] = { ...turned[kind], jack }; tell(kind); cache.clear(); warm(); fill(); };
-    const all = [['', 'なし'], ...list.map(([id, a]) => [id, a.name])], pick = (id) => { chosen[pre] = id; cache.clear(); route(); fill(); };
+    plug = (jack) => { const kind = chosen[pre]; if (!kind) return; turned[kind] = { ...turned[kind], jack }; tell(kind); forget(); warm(); fill(); };
+    const all = [['', 'なし'], ...list.map(([id, a]) => [id, a.name])], pick = (id) => { chosen[pre] = id; forget(); route(); fill(); };
     const shelf = room && el('div', { class: 'room__shelf', role: 'group', 'aria-label': 'アンプ' }, ...all.map(([id, text]) => el('button', { type: 'button', class: 'room__amp', 'aria-pressed': String(id === chosen[pre]), on: { click: (e) => {
       if (id === chosen[pre]) return;
       for (const b of shelf.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
@@ -404,6 +477,7 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
     return el('div', { class: 'isim-amp' },
       shelf || switcher('isim-amps', 'アンプ', all.map(([id, text]) => [text, id === chosen[pre], () => pick(id)]), () => {}),
       modes,
+      flips,
       face,
       eye,
       ways,
@@ -453,9 +527,9 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
     } else hold(null);
     play(string, fret ?? held?.[string] ?? 0);
   }
-  const strings = () => (sound && view?.isConnected ? { frets: sound.frets, scale: sound.scale } : null);
+  const strings = () => (sound && (touchable ? touchable() : view?.isConnected) ? { frets: sound.frets, scale: sound.scale } : null);
 
   /** つまみの名前。選んだ差し込み口で効かないつまみは無し */
   const dialOf = (kind, id) => (works(kind, id) ? dialName(kind, id) : undefined);
-  return { set, groups, panels, jacks, dialOf, plug: (jack) => plug(jack), spotNow: () => at ?? spots()[1], demo, stop, knobs, turn, switches, flick, flickUsed, flickMode, touch, strings, bend, voice: () => sound, scale: () => sound.scale };
+  return { set, warm, groups, panels, jacks, dialOf, plug: (jack) => plug(jack), spotNow: () => at ?? spots()[1], demo, stop, knobs, turn, switches, flick, flickUsed, flickMode, touch, strings, bend, voice: () => sound, scale: () => sound.scale };
 }

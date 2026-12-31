@@ -84,12 +84,12 @@ export const SEAM_DOTS = { gt: [0, 1, 3, 14], ba: [0, 1, 8, 9] }; // 横の点�
  * 指板の横の点。低い弦の側だけに付き、12・24 フレットは2つ。インレイの形や有無とは関係なく、どの楽器にも付く
  * under = 指板の横の色（フチがあればフチの色）。明るい横には黒、暗い横には白。wide(y) = 指板の幅、z = 点の高さ
  */
-export function sideDots(b, { top, span, frets, wide, z, under, radius }) {
+export function sideDots(b, { top, span, frets, wide, z, under, radius, first }) { // first = 1フレットにも付ける形
   const { r, g, b: blue } = new THREE.Color(under).convertLinearToSRGB();
   const color = 0.299 * r + 0.587 * g + 0.114 * blue > 0.45 ? '#1b1a1c' : '#f4f2ee';
   const place = (n) => top - span * fretAt(n);
   const lean = Math.atan((wide(top - span / 2) - wide(top)) / span); // 指板は胴へ向かって広がるので、横の面に向きを合わせる
-  for (const n of [3, 5, 7, 9, 12, 15, 17, 19, 21, 24].filter((v) => v <= frets)) {
+  for (const n of [...(first ? [1] : []), 3, 5, 7, 9, 12, 15, 17, 19, 21, 24].filter((v) => v <= frets)) {
     const gap = place(n - 1) - place(n);
     for (const shift of n % 12 ? [0] : [-1, 1]) {
       const y = place(n) + gap / 2 + shift * Math.min(gap * 0.22, radius * 3);

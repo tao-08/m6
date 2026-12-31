@@ -1,7 +1,7 @@
 /* 楽器の3D: ピックガード。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
-import { box, PI, darker, lerp, V, FaceParts } from './face_shapes.js';
-import { rayHit, toEdge, edge, inside, underLine, roundPlate, circle, band, blend } from './guitar_geometry.js';
+import { PI, darker, lerp, V, FaceParts } from './face_shapes.js';
+import { rayHit, smoothNormals, toEdge, edge, inside, underLine, roundPlate, circle, band, blend } from './guitar_geometry.js';
 import { PEARL, AURORA, TORTOISE } from './guitar_paint.js';
 import { domeScrew } from './guitar_screws.js';
 import { curveShape } from './guitar_shapes.js';
@@ -40,16 +40,42 @@ export function guardBracket(b, { area, poly, wall, under, rim, metal, line }) {
   const [wide, thick] = [0.011, 0.0018];
   const inset = 0.012; // ピックガードの下へ入る長さ
   const out = edge.d + wall + thick / 2; // 側面の外側まで
-  const at = (s, z) => V(spot.x + dx * s, spot.y + dy * s, z);
-  const add = (geo, hex) => b.add(geo, hex, { finish: 'metal' });
   const top = under - thick / 2;
-  const bottom = rim - 0.022;
-  add(box(out + inset, wide, thick).rotateZ(angle).translate(...at((out - inset) / 2, top).toArray()), metal);
-  add(box(thick, wide, top - bottom).rotateZ(angle).translate(...at(out, (top + bottom) / 2).toArray()), metal);
-  add(new THREE.CylinderGeometry(wide / 2, wide / 2, thick, 16).rotateZ(PI / 2).rotateZ(angle).translate(...at(out, bottom).toArray()), metal); // 丸い先
-  const head = (s, hex, r) => add(new THREE.CylinderGeometry(r, r, 0.0012, 14).rotateZ(PI / 2).rotateZ(angle).translate(...at(s, bottom + 0.002).toArray()), hex);
-  head(out + thick / 2 + 0.0005, darker(metal, 0.25), 0.0036);
-  add(new THREE.PlaneGeometry(0.0055, 0.0011).rotateX(PI / 2).rotateZ(angle + PI / 2).translate(...at(out + thick / 2 + 0.0013, bottom + 0.002).toArray()), darker(metal, 0.55));
+  const end = line ? rim - 0.02 : rim - 0.022 - wide / 2; // 丸い先
+  // 1枚の帯を、縁の角で丸く曲げて側面へ下ろす。[線の上の距離, 高さ, 面の向き]
+  // 向きの決まった形（グレッチ）は、胴の縁のすぐ上の角から、ピックガードの下へ斜めに上がる（ユーザーの実物の写真）
+  const corner = line ? rim + 0.002 : top;
+  const lean = Math.atan2(top - corner, out); // 斜めの部分の傾き
+  const up = PI / 2 - lean;
+  const path = [[-inset, top, PI / 2]];
+  const turn = ([s, z], from, to, r, n) => { // 角 [s, z] を半径 r で丸める。from・to = 前後の面の向き
+    const reach = r * Math.tan((from - to) / 2);
+    const [cs, cz] = [s - Math.sin(from) * reach - Math.cos(from) * r, z + Math.cos(from) * reach - Math.sin(from) * r];
+    for (let i = 0; i <= n; i++) { const a = lerp(from, to, i / n); path.push([cs + r * Math.cos(a), cz + r * Math.sin(a), a]); }
+  };
+  if (lean > 0.01) for (const [s, a] of [[-0.0015, PI / 2], [0, PI / 2 - lean / 2], [0.0015, up]]) path.push([s, top - Math.max(0, s) * Math.tan(lean), a]); // ピックガードの縁で折れる
+  turn([out, corner], up, 0, 0.0042, 8);
+  for (let i = 0; i <= 8; i++) path.push([out, end + wide / 2 * (1 - Math.sin(i / 8 * PI / 2)), 0]);
+  const soft = 0.0004;
+  const rings = path.map(([s, z, face]) => {
+    const half = Math.max(0.0006, z < end + wide / 2 && !face ? Math.sqrt(Math.max(0, (wide / 2) ** 2 - (end + wide / 2 - z) ** 2)) : wide / 2);
+    return [[half - soft, 1], [half, 1 - soft * 2 / thick], [half, -1], [-half, -1], [-half, 1 - soft * 2 / thick], [-half + soft, 1]].map(([side, up]) => {
+      const [far, high] = [s + Math.cos(face) * up * thick / 2, z + Math.sin(face) * up * thick / 2];
+      return [spot.x + dx * far - dy * side, spot.y + dy * far + dx * side, high];
+    });
+  });
+  const list = [];
+  for (let k = 0; k + 1 < rings.length; k++) for (let i = 0; i < 6; i++) {
+    const [p, q, r, t] = [rings[k][i], rings[k][(i + 1) % 6], rings[k + 1][(i + 1) % 6], rings[k + 1][i]];
+    list.push(...p, ...r, ...q, ...p, ...t, ...r);
+  }
+  const strip = new THREE.BufferGeometry();
+  strip.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
+  strip.computeVertexNormals();
+  b.add(smoothNormals(strip), FaceParts.mix(metal, '#ffffff', 0.2), { finish: 'metal' });
+  // 側面のプラスネジ。グレッチは2本（実物の写真で測った位置）
+  const side = { ...b, add: (g, ...rest) => b.add(g.rotateY(PI / 2).rotateZ(angle).translate(spot.x + dx * (out + thick / 2), spot.y + dy * (out + thick / 2), 0), ...rest) };
+  for (const z of line ? [rim - 0.0088, rim - 0.0158] : [end + wide / 2]) domeScrew(side, -z, 0, 0, 0.0025, darker(metal, 0.1), z * 90, 3, false);
 }
 /**
  * ピックガードの絵。list = [{ line 線の点, w 太さ, color } か { fill 輪郭の点, color, pearl }]（絵の単位）。

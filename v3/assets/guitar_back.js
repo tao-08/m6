@@ -2,7 +2,7 @@
 import * as THREE from './toon/vendor/three.module.js';
 import { PI, lerp, darker, box, V, outline, sphere } from './face_shapes.js';
 import { heelOf, neckPlate } from './guitar_body.js';
-import { topFace, spans, roundPlate } from './guitar_geometry.js';
+import { topFace, spans, splitStripes, roundPlate } from './guitar_geometry.js';
 import { roundAngle, roundNormal } from './guitar_neck.js';
 import { chosenPlate } from './guitar_neck_plate.js';
 import { DARK } from './guitar_paint.js';
@@ -16,7 +16,7 @@ import { fastener } from './guitar_screws.js';
  * 箱物の深いヒール。胴の上の縁から先の丸い舌の形で立ち、ネックの裏へ反り上がってつながる。裏には同じ形のふたを貼る
  * cap = ふたの [半分の幅, 長さ]、joint = 胴の上の縁の高さ、high = ネックの木の上の面
  */
-export function cappedHeel(b, { wide, joint, high, deep, rim, cap: [least, long, point], color, finish, capColor, line, detail }) { // line = ふたと木の間の黒い線
+export function cappedHeel(b, { wide, joint, high, deep, rim, cap: [least, long, point], color, finish, capColor, line, seam, detail }) { // line = ふたと木の間の黒い線
   const fine = detail > 2;
   const [around, rise] = fine ? [HEEL_SIDES, 16] : [12, 6];
   const half = point ? least : Math.max(least, wide(joint) / 2 - 0.0005); // point = ネックより細い、先のとがったふた
@@ -60,7 +60,8 @@ export function cappedHeel(b, { wide, joint, high, deep, rim, cap: [least, long,
     const [x, z] = roundNormal(i, around, wide(end) / 2, deep(end));
     g.attributes.normal.setXYZ(rise * n + i + 1, x, 0, z);
   }
-  b.add(g, color, { finish });
+  if (seam) splitStripes(g, seam.cuts).forEach((part, i) => b.add(part, i ? color : seam.dark, { finish })); // ネックの中央の濃い木の続き
+  else b.add(g, color, { finish });
   const lid = new THREE.Shape(Array.from({ length: around + 1 }, (_, i) => new THREE.Vector2(...tongue(0.0003, i, around))));
   b.add(new THREE.ExtrudeGeometry(lid, { depth: 0.0012, bevelEnabled: true, bevelSize: 0.0005, bevelOffset: -0.0005, bevelThickness: 0.0005, bevelSegments: fine ? 3 : 1 }).translate(0, 0, -rim - 0.0004), capColor, { finish: 'body' });
   if (line) b.add(new THREE.ExtrudeGeometry(new THREE.Shape(Array.from({ length: around + 1 }, (_, i) => new THREE.Vector2(...tongue(0.0002, i, around)))), { depth: 0.0005, bevelEnabled: false }).translate(0, 0, -rim + 0.0012), '#17150f', { finish: 'body' });
@@ -76,7 +77,7 @@ export function boltSpots({ pre, shapeIndex, poly, neckHalf, body }) {
   const [pw, y] = [Math.min(wide, heel.half * 1.76), heel.end - ph / 2 - 0.005];
   return [-1, 1].flatMap((sx) => (body.curves?.boltRows === 3 ? [-1, 0, 1] : [-1, 1]).map((sy) => [sx * pw * 0.37, y + sy * ph * 0.4]));
 }
-export function backDetails(b, { skin, pre, shapeIndex, poly, body, rim, front, neckHalf, color, metal, detail, contour, belly, tint, backEdge, lid, plate, lefty }) { // lid = 裏蓋の { color, finish, clear }
+export function backDetails(b, { skin, pre, shapeIndex, poly, body, rim, front, neckHalf, color, metal, detail, contour, belly, tint, backEdge, lid, plate, lefty, open = false }) { // lid = 裏蓋の { color, finish, clear }、open = 透視で見る
   const bay = SPRINGS[pre].includes(shapeIndex) && detail > 1 ? springBay(body, detail) : null;
   const z0 = -rim;
   const bolted = BOLT_ON[pre].includes(shapeIndex);
@@ -102,7 +103,7 @@ export function backDetails(b, { skin, pre, shapeIndex, poly, body, rim, front, 
     const cover = (line, holes) => topFace(b, line, size, height, paint, skin, bay ? [0.03, crease, bent] : [detail > 1 ? 0.0125 : 0.014, crease], holes);
     cover(backEdge, bay ? [bay.frame] : []);
     if (bay) cover(bay.frame, [bay.outline]);
-    if (bay) drawSprings(b, bay, { height, paint, skin, detail, lid, metal });
+    if (bay) drawSprings(b, bay, { height, paint, skin, detail, lid, metal, front: open ? front : null });
   }
   b.part('bolt');
   const flatBack = z0 - (contour || bay ? BACK_LAYER : 0);

@@ -108,6 +108,8 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
     if (parts) g.userData.parts = { names, owner: Uint8Array.from(owner) };
     return g;
   }
+  /** ここまでに足した、その部品の頂点の位置 */
+  const spotsOf = (name) => { const own = names.indexOf(name), list = []; owner.forEach((id, i) => { if (id === own) list.push(position.slice(i * 3, i * 3 + 3)); }); return list; };
   /** いまの頂点の数。shift に渡して、そこから後に足した分を指す */
   const size = () => position.length / 3;
   const moves = []; // アームと一緒に動く頂点の範囲（instrument_arm.js）
@@ -188,7 +190,7 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
       for (let i = 0; i < old.length; i += 3) split(list, old[i], old[i + 1], old[i + 2]);
     }
   }
-  return { moves, moving, add, part, partNow: () => names[current], weld, crown, build, size, shift, refine };
+  return { moves, moving, add, part, partNow: () => names[current], weld, crown, build, size, shift, refine, spotsOf };
 }
 
 /* ----- 形の道具 ----- */

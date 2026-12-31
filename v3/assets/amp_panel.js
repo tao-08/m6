@@ -8,6 +8,7 @@
  *  映り込みは scene.environment を使う。照明は持たない。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
+import { clothMaterial, meshMaterial } from './amp_cloth.js';
 
 const { PI, sin, cos, abs, min, max, hypot, floor } = Math;
 const RAD = PI / 180;
@@ -222,75 +223,7 @@ function cloth([w, h], px, draw) {
   draw(g, w, h);
   return texture(c, { tile: [w, h] });
 }
-const threads = (g, w, h, colors, step, next = dice(7)) => { for (let y = 0; y < h; y += step) { g.fillStyle = colors[floor(next() * colors.length)]; g.fillRect(0, y, w, step * 0.8); } };
 
-/* 布と革。写真の近くの物（パネルの高さ、ノブの間隔）を物差しに、模様の大きさを読んだ */
-const CLOTH = {
-  // 黒い短い線が段ごとに並ぶ銀の布。段の間隔 5.6mm
-  fender: () => cloth([24, 11.2], 12, (g, w, h) => {
-    g.fillStyle = '#77746e'; g.fillRect(0, 0, w, h);
-    threads(g, w, h, ['#8f8c85', '#a19e96', '#7f7c76', '#b4b1a8'], 0.42);
-    for (let r = 0; r < 2; r++) for (let i = 0; i < 2; i++) {
-      const x = i * 12, y = r * 5.6 + 1.6;
-      g.fillStyle = '#23211f'; g.fillRect(x + 0.9, y, 10.4, 2.1);
-      g.fillStyle = '#6d6a64'; for (let k = 0; k < 12; k++) g.fillRect(x + 1.3 + k * 0.85, y, 0.24, 2.1);
-      g.fillStyle = '#5b5750'; g.fillRect(x, y - 1.6, 0.35, 5.6);
-    }
-  }),
-  marshall: () => cloth([6, 6], 24, (g, w, h) => {
-    g.fillStyle = '#0c0c0d'; g.fillRect(0, 0, w, h);
-    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
-      const flat = (x + y) % 2; g.fillStyle = flat ? '#2b2b2d' : '#1b1b1d';
-      for (let k = 0; k < 3; k++) flat ? g.fillRect(x * 1.5 + 0.08, y * 1.5 + 0.12 + k * 0.46, 1.34, 0.34) : g.fillRect(x * 1.5 + 0.12 + k * 0.46, y * 1.5 + 0.08, 0.34, 1.34);
-    }
-  }),
-  dsl: () => CLOTH.marshall(),
-  // 茶の布に、薄茶の線のひし形。線の中に赤と緑の糸
-  vox: () => cloth([44, 58], 10, (g, w, h) => {
-    g.fillStyle = '#1d1310'; g.fillRect(0, 0, w, h);
-    threads(g, w, h, ['#241814', '#1b110e', '#2b1d18'], 0.5);
-    const cross = (width, color, dash = []) => { g.lineWidth = width; g.strokeStyle = color; g.setLineDash(dash); g.beginPath(); for (const s of [-1, 0, 1]) { g.moveTo(s * w - w, -h); g.lineTo(s * w + 2 * w, 2 * h); g.moveTo(s * w - w, 2 * h); g.lineTo(s * w + 2 * w, -h); } g.stroke(); };
-    cross(1.7, '#6e5a45'); cross(0.9, '#b39a78', [1.2, 0.8]); cross(0.55, '#7c2f28', [1.4, 5.6]); cross(0.55, '#3f6a4a', [0.01, 3.4, 1.4, 2.2]);
-  }),
-  // 細い2本組みの生成りの線の格子。間隔 5.1mm
-  jc: () => cloth([10.2, 10.2], 24, (g, w, h) => {
-    g.fillStyle = '#1a1917'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 24; i++) { g.fillStyle = i % 2 ? '#24221f' : '#151412'; g.fillRect(0, i * h / 24, w, h / 48); g.fillRect(i * w / 24, 0, w / 48, h); }
-    g.fillStyle = '#b9b39d';
-    for (const p of [1, 6.1]) { g.fillRect(p, 0, 0.42, h); g.fillRect(0, p, w, 0.42); }
-  }),
-  // 黒い布。横の段に、明るい糸の点が細かく並ぶ（黒い SVT-810E 2台の写真）
-  svt: () => cloth([6, 12], 24, (g, w, h) => {
-    g.fillStyle = '#101114'; g.fillRect(0, 0, w, h);
-    for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) {
-      const x = i * 1.5 + r * 0.75, y = r * 6;
-      g.fillStyle = '#1f2126'; g.fillRect(x + 0.1, y + 0.7, 1.2, 3.6);
-      g.fillStyle = '#2c2f36'; g.fillRect(x + 0.35, y + 2.6, 0.5, 1.5);
-      g.fillStyle = '#6c7078'; g.fillRect(x + 0.45, y + 1, 0.3, 1);
-    }
-    g.fillStyle = '#33363d'; for (const y of [5, 11]) g.fillRect(0, y, w, 0.3);
-  }),
-  // 薄茶の太い糸の平織り
-  orange: () => cloth([10, 10], 20, (g, w, h) => {
-    g.fillStyle = '#3f2c18'; g.fillRect(0, 0, w, h);
-    const next = dice(17), tones = ['#a5875a', '#b3966a', '#977a4f', '#bca377'];
-    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
-      const flat = (x + y) % 2;
-      for (let k = 0; k < 3; k++) { g.fillStyle = tones[floor(next() * 4)]; flat ? g.fillRect(x * 2.5, y * 2.5 + 0.3 + k * 0.68, 2.5, 0.52) : g.fillRect(x * 2.5 + 0.3 + k * 0.68, y * 2.5, 0.52, 2.5); }
-    }
-  }),
-  hartke: () => CLOTH.marshall(),
-  // 赤茶の布に、金の混ざった横の筋
-  bassman: () => cloth([10, 9], 20, (g, w, h) => {
-    g.fillStyle = '#23130f'; g.fillRect(0, 0, w, h);
-    for (let r = 0; r < 2; r++) for (let i = -1; i < 3; i++) {
-      const x = i * 5 + r * 2.5, y = r * 4.5;
-      g.fillStyle = '#4b2c22'; g.fillRect(x + 0.2, y + 0.5, 4.6, 2.4);
-      g.fillStyle = '#6a4331'; g.fillRect(x + 0.4, y + 0.9, 4.2, 0.7);
-      g.fillStyle = '#a78659'; g.fillRect(x + 0.7, y + 1.7, 3.2, 0.28);
-    }
-  }),
-};
 /** 斜めの綾織りのツイード */
 const tweed = () => cloth([6, 6], 24, (g, w, h) => {
   g.fillStyle = '#bd9a58'; g.fillRect(0, 0, w, h);
@@ -352,8 +285,6 @@ const LOOK = {
   paint: { color: '#121214', roughness: 0.38, metalness: 0.2 }, // 黒く塗った鉄の箱
   rib: { color: '#77736b', roughness: 0.6 },
   rocker: { color: '#6d0d0b', roughness: 0.25, emissive: '#b01810', emissiveIntensity: 0.16 },
-  cone: { color: '#8d897c', roughness: 0.9, transparent: true, opacity: 0.07, depthWrite: false },
-  dome: { color: '#cbc7b8', roughness: 0.6, transparent: true, opacity: 0.16, depthWrite: false },
 };
 
 /** 削り出しのアルミの面。見る角度で光る筋が、中心から放射状に出る */
@@ -377,11 +308,6 @@ function dialArt() {
   return c;
 }
 const DIAL_STEP = 33;
-/** 六角の穴の並ぶ鉄の網。穴の間隔 7mm */
-const meshArt = () => cloth([7, 12.12], 14, (g, w, h) => {
-  g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'destination-out';
-  for (const [x, y] of [[3.5, 3.03], [0, 9.09], [7, 9.09]]) { g.beginPath(); for (let i = 0; i < 6; i++) g.lineTo(x + 3.35 * sin(i * PI / 3), y + 3.35 * cos(i * PI / 3)); g.fill(); }
-});
 /* ----- ノブ。原点がパネルの面、+z が手前。真上（+y）を指す向きで作る ----- */
 const topUv = (geo, r) => { const { position, uv } = geo.attributes; for (let i = 0; i < position.count; i++) uv.setXY(i, position.getX(i) / r / 2 + 0.5, position.getY(i) / r / 2 + 0.5); return geo; };
 const cap = (r, z, dome = 0.4) => topUv(spin([[r, z - 0.8], [r, z], [r - 0.35, z + 0.3], [r * 0.5, z + 0.3 + dome * 0.75], [0, z + 0.3 + dome]]), r);
@@ -515,7 +441,7 @@ const AMP = {
       size: [632, 51], knob: 'dial',
       jacks: { vibrato1: [2, 'vibrato'], vibrato2: [3, 'vibrato'], normal1: [0, 'normal'], normal2: [1, 'normal'] },
       knobs: [['VOLUME', 91.3, 27, 'gain', 'normal'], ['TREBLE', 124, 27, 'treble', 'normal'], ['MIDDLE', 156.5, 27, 'mid', 'normal'], ['BASS', 189, 27, 'bass', 'normal'],
-        ['VOLUME', 295, 27, 'gain', 'vibrato'], ['TREBLE', 327.5, 27, 'treble', 'vibrato'], ['MIDDLE', 360, 27, 'mid', 'vibrato'], ['BASS', 392.3, 27, 'bass', 'vibrato'], ['REVERB', 424.5, 27], ['SPEED', 456.8, 27], ['INTENSITY', 489, 27]],
+        ['VOLUME', 295, 27, 'gain', 'vibrato'], ['TREBLE', 327.5, 27, 'treble', 'vibrato'], ['MIDDLE', 360, 27, 'mid', 'vibrato'], ['BASS', 392.3, 27, 'bass', 'vibrato'], ['REVERB', 424.5, 27, 'reverb'], ['SPEED', 456.8, 27, 'speed'], ['INTENSITY', 489, 27, 'depth']],
       fit: [['jack', 22.3, 29], ['jack', 45.4, 29], ['jack', 227.6, 29], ['jack', 250, 29], ['slide', 65.3, 27], ['slide', 269.7, 27],
         ...[65.3, 269.7].flatMap((x) => [['screw', x, 46.4], ['screw', x, 10.5]]), ['lamp', 607, 32, 6]],
       draw(p, w, h, knobs) {
@@ -621,7 +547,7 @@ const AMP = {
     panel: {
       size: [490, 66], knob: 'chicken',
       jacks: { brilliant1: [4, 'brilliant'], brilliant2: [5, 'brilliant'], normal1: [2, 'normal'], normal2: [3, 'normal'], vib1: [0, 'vib'], vib2: [1, 'vib'] },
-      knobs: [['SPEED', 109, 32], ['VIB-TREM', 148, 32], ['VIB-TREM', 183, 32, 'gain', 'vib'], ['NORMAL', 224, 32, 'gain', 'normal'], ['BRILLIANT', 262, 32, 'gain', 'brilliant'], ['TREBLE', 298, 32, 'treble'], ['BASS', 334, 32, 'bass'], ['CUT', 371, 32, 'cut']],
+      knobs: [['SPEED', 109, 32, 'speed'], ['VIB-TREM', 148, 32], ['VIB-TREM', 183, 32, 'gain', 'vib'], ['NORMAL', 224, 32, 'gain', 'normal'], ['BRILLIANT', 262, 32, 'gain', 'brilliant'], ['TREBLE', 298, 32, 'treble'], ['BASS', 334, 32, 'bass'], ['CUT', 371, 32, 'cut']],
       fit: [[20, 'white'], [46, 'black'], [72, 'black']].flatMap(([x, color]) => [['jack', x, 44, color, 16], ['jack', x, 20.5, color, 16]]).concat([['toggle', 403.6, 36, 'chrome', -0.38], ['dot', 428.5, 49, 6], ['fuse', 428.5, 24], ['selector', 459, 35]]),
       draw(p, w, h, knobs) {
         const ink = '#cfd2d2';
@@ -668,7 +594,7 @@ const AMP = {
       size: [678, 71], knob: 'lobed',
       jacks: { ch2high: [2, 'ch2'], ch2low: [3, 'ch2'], ch1high: [0, 'ch1'], ch1low: [1, 'ch1'] },
       knobs: [['VOLUME', 70, 31, 'master', 'ch1'], ['TREBLE', 104, 31, 'treble', 'ch1'], ['MIDDLE', 138, 31, 'mid', 'ch1'], ['BASS', 172, 31, 'bass', 'ch1'],
-        ['VOLUME', 261, 31, 'master', 'ch2'], ['TREBLE', 295, 31, 'treble', 'ch2'], ['MIDDLE', 328.5, 31, 'mid', 'ch2'], ['BASS', 362, 31, 'bass', 'ch2'], ['DISTORTION', 396, 31, 'gain', 'ch2'], ['REVERB', 430, 31], ['SPEED', 483.5, 31], ['DEPTH', 517.5, 31]],
+        ['VOLUME', 261, 31, 'master', 'ch2'], ['TREBLE', 295, 31, 'treble', 'ch2'], ['MIDDLE', 328.5, 31, 'mid', 'ch2'], ['BASS', 362, 31, 'bass', 'ch2'], ['DISTORTION', 396, 31, 'gain', 'ch2'], ['REVERB', 430, 31, 'reverb'], ['SPEED', 483.5, 31, 'speed'], ['DEPTH', 517.5, 31, 'depth']],
       fit: [['jack', 23.5, 46, 'black', 14], ['jack', 23.5, 21, 'black', 14], ['jack', 216, 46, 'black', 14], ['jack', 216, 21, 'black', 14], ['bat', 45.5, 28], ['bat', 236.5, 28], ['lever', 547, 30], ['dot', 620.5, 26, 3.6], ['toggle', 655, 27, 'chrome', 0.4, true]],
       draw(p, w, h, knobs) {
         const ink = '#e8e6df', silver = '#b9b8b2', grey = '#45433f', olive = '#544c35';
@@ -974,6 +900,12 @@ function builder(kind) {
   /** fabric = 模様の大きさを保つため、絵の位置を実際の長さ（mm）から決める */
   const add = (name, geometry, matrix, fabric = name === 'tolex' || name === 'trim') => {
     const g = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+    if (name === 'cloth') { // 縁までの距離（左・右・下・上）。縁の影に使う
+      g.computeBoundingBox();
+      const { position } = g.attributes, { min: low, max: high } = g.boundingBox, frame = new Float32Array(position.count * 4);
+      for (let i = 0; i < position.count; i++) { const [x, y] = [position.getX(i), position.getY(i)]; frame.set([x - low.x, high.x - x, y - low.y, high.y - y], i * 4); }
+      g.setAttribute('frame', new THREE.BufferAttribute(frame, 4));
+    }
     if (matrix) g.applyMatrix4(matrix);
     if (fabric) {
       const { position, normal, uv } = g.attributes, way = V();
@@ -1057,7 +989,7 @@ function builder(kind) {
 }
 function merge(list) {
   const total = list.reduce((s, g) => s + g.attributes.position.count, 0), out = new THREE.BufferGeometry();
-  for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]]) {
+  for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ...(list[0].attributes.frame ? [['frame', 4]] : [])]) {
     const all = new Float32Array(total * size);
     let from = 0;
     for (const g of list) { all.set(g.attributes[name].array, from); from += g.attributes[name].array.length; }
@@ -1067,6 +999,18 @@ function merge(list) {
 }
 
 /** 材質を名前で返す。初めて使うときに作る */
+/** 中心からの割合ごとの濃さで、ふちのぼけた明るい円 */
+function glow(steps, strength = 1, round = false) {
+  const n = 256, c = canvas(n, n), g = c.getContext('2d'), fade = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+  for (const [t, v] of steps) fade.addColorStop(t, `rgba(255,255,255,${v * strength})`);
+  g.fillStyle = fade; g.fillRect(0, 0, n, n);
+  if (round) { // ふくらんだ面。明かりの来る上が明るく、下は暗い
+    const lit = g.createRadialGradient(n * 0.46, n * 0.3, n * 0.04, n * 0.5, n * 0.46, n * 0.52);
+    for (const [t, v] of [[0, 1], [0.35, 0.72], [0.75, 0.3], [1, 0.1]]) lit.addColorStop(t, `rgba(0,0,0,${v})`);
+    g.globalCompositeOperation = 'destination-in'; g.fillStyle = lit; g.fillRect(0, 0, n, n);
+  }
+  return new THREE.MeshStandardMaterial({ map: texture(c), color: '#a9a69a', roughness: 0.8, transparent: true, depthWrite: false });
+}
 function materials(kind) {
   const made = {}, { panel } = AMP[kind], [w, h] = panel.size;
   const art = () => {
@@ -1095,8 +1039,11 @@ function materials(kind) {
   const special = {
     panel: art, tolex: skin,
     trim: () => new THREE.MeshStandardMaterial({ color: '#1d1d20', roughness: 0.5 }),
-    cloth: () => new THREE.MeshStandardMaterial({ map: CLOTH[kind](), roughness: 0.82 }),
-    mesh: () => new THREE.MeshStandardMaterial({ map: meshArt(), color: '#1b1b1e', roughness: 0.6, transparent: true, depthWrite: false }),
+    cloth: () => clothMaterial(kind),
+    mesh: meshMaterial,
+    // 布から透けて見えるスピーカー。縁の輪と、中央のふたの明るさ
+    cone: () => glow([[0, 0.1], [0.24, 0.16], [0.7, 0.07], [0.86, 0.05], [0.9, 0.2], [0.95, 0.06], [1, 0]], 0.4),
+    dome: () => glow([[0, 0.6], [0.6, 0.58], [0.9, 0.5], [0.96, 0.2], [1, 0]], 1, true),
     ...(kind === 'hartke' && { cone: () => new THREE.MeshStandardMaterial({ color: '#d3d6da', roughness: 0.32, metalness: 0.75 }) }), // アルミの振動板。ほかのアンプは、網から透けて見えるだけ
     dial: () => new THREE.MeshStandardMaterial({ map: texture(dialArt()), roughness: 0.3 }),
     cap: () => new THREE.MeshStandardMaterial({ map: texture(spunArt(0)), roughness: 0.3, metalness: 0.8 }),
@@ -1113,7 +1060,7 @@ export const AMP_DIALS = ['gain', 'bass', 'mid', 'treble', 'master', 'presence',
 /**
  * アンプ1台。kind = AMPS の名前
  *  object  1 = 1m。床が y = 0、左右の真ん中が x = 0、客席側が +z
- *  knobs   AMP_DIALS の名前。実物に無いものは null。OR120 は fac・drive、HA3500 は solid・comp も入る。
+ *  knobs   AMP_DIALS の名前。実物に無いものは null。OR120 は fac・drive、HA3500 は solid・comp、残響と揺れのあるアンプは reverb・speed・depth も入る。
  *  sliders HA3500 の eq1〜eq10（30Hz〜8kHz）。{ node, turn(v), label, at, up, reach = 中央から端までの長さ }。ほかは空
  *          { node: 回る部品（userData.knob に名前）, turn(v): 0〜1 で回す, at: 軸の根元, axis: 軸の向き（手前）, up: 真上の目盛りの向き, from と sweep: 0 の位置と回る幅（ラジアン。上から右回りに −from 〜 −from + sweep）, label: 実物の印字 }
  *          at・axis・up は object の中の座標。値が増えると、手前から見て右に回る
@@ -1215,7 +1162,7 @@ export function createAmpPanel(kind) {
     size: box.getSize(V()),
     dispose() {
       for (const g of new Set(geometries)) g.dispose();
-      for (const m of Object.values(made)) { for (const key of ['map', 'bumpMap', 'roughnessMap']) m[key]?.dispose(); m.dispose(); }
+      for (const m of Object.values(made)) { for (const key of ['map', 'bumpMap', 'normalMap', 'aoMap', 'roughnessMap']) m[key]?.dispose(); m.dispose(); }
     },
   };
 }

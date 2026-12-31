@@ -10,7 +10,7 @@ import { ARMS, bendOf, flutterOf, settle } from './instrument_bend.js';
 
 const PULL = 90;  // いっぱいまで押すのに動かす長さ（px）
 const START = 6;  // これだけ動いたら、押すか回すかを決める（px）
-const TURN = [-2.7, 0.6]; // 回せる範囲（rad）。外へ回して後ろまでと、弦の側へ少し
+const TURN = [-2.7, 0.6]; // 回せる範囲（rad）。外へ回して後ろまでと、弦の側へ少し。出っ張りで止まる形（ビグスビー）は、代わりに userData.arm.turn
 const STEPS = 400; // 離した後の揺れを、1秒にいくつの点で音に渡すか
 const BINS = 14;
 
@@ -21,6 +21,7 @@ export function createArm({ stage, canvas, camera, object, player, draw, active 
   let hold = null, frame = 0;
   const [spin, tilt, v, n] = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Vector3(), new THREE.Vector3()];
 
+  const within = (a) => { const [low, high] = arm.turn ?? TURN; return Math.min(high, Math.max(low, a)); };
   /** 今の楽器のアーム。替わっていたら、頂点を覚え直す */
   function find3d() {
     const now = object()?.children[0] ?? null;
@@ -40,6 +41,7 @@ export function createArm({ stage, canvas, camera, object, player, draw, active 
     arm.line = bins.filter((list) => list.length).map((list) => list.reduce((sum, p) => sum.add(p), new THREE.Vector3()).divideScalar(list.length));
     const low = strings[0], unit = Math.hypot(low.nut[0] - low.low[0], low.nut[1] - low.low[1]); // 3Dでの弦長
     arm.rests = data.strings.map(({ peg }) => peg / unit + (arm.spec.tilt ? 0 : Math.max(0, low.low[1] - data.y) / unit)); // 鳴らない所の長さ（弦長を 1 として）
+    turned = within(turned);
     if (turned) pose();
     return arm;
   }
@@ -85,9 +87,11 @@ export function createArm({ stage, canvas, camera, object, player, draw, active 
   /** 画面の点がアームの上なら、つかんだ所 */
   function find(e) {
     if (!active() || !usable() || mesh.worldToLocal(v.copy(camera.position)).z <= 0) return null;
-    const show = eye(), line = arm.line.map((p) => show(carry(p.clone())));
+    const deep = (p) => p.applyMatrix4(mesh.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z;
+    const show = eye(), line = arm.line.map((p) => (deep(carry(p.clone())) < -camera.near ? show(carry(p.clone())) : null)); // カメラの後ろの点は使わない
     let best = null;
     for (let i = 1; i < line.length; i++) {
+      if (!line[i - 1] || !line[i]) continue;
       const { far, t } = fromLine(e, line[i - 1], line[i]);
       if (!best || far < best.far) best = { far, at: arm.line[i - 1].clone().lerp(arm.line[i], t) };
     }
@@ -106,6 +110,13 @@ export function createArm({ stage, canvas, camera, object, player, draw, active 
     press = { x: press.x * k, y: press.y * k };
     return { turn: arm.side ? { x: 0, y: 0 } : move(step, 0), press };
   }
+  /** つかんだ所が指に最も近づく、回す角度。今の角度の近くから探すので、半周より大きく回しても指に付いてくる */
+  function follow(at, e) {
+    const show = eye(), away = (by) => { const p = show(carry(at.clone(), by)); return Math.hypot(p.x - e.clientX, p.y - e.clientY); };
+    let best = turned, least = away(turned);
+    for (let i = -40; i <= 40; i++) { const by = within(turned + i * 0.02), far = away(by); if (far < least - 0.01) [best, least] = [by, far]; }
+    return best;
+  }
   const share = (d, way) => dot(d, way) / (size(way) ** 2 || 1);
   stage.addEventListener('pointerdown', (e) => {
     if (hold) { e.stopImmediatePropagation(); return; }
@@ -116,7 +127,7 @@ export function createArm({ stage, canvas, camera, object, player, draw, active 
     e.preventDefault();
     stage.setPointerCapture(e.pointerId);
     cancelAnimationFrame(frame); frame = 0;
-    hold = { id: e.pointerId, x: e.clientX, y: e.clientY, ...ways(found.at), mode: '', turned, angle };
+    hold = { id: e.pointerId, x: e.clientX, y: e.clientY, ...ways(found.at), mode: '', at: found.at, angle };
   }, true);
   stage.addEventListener('pointermove', (e) => {
     if (!hold) { if (e.pointerType === 'mouse' && !e.buttons) stage.classList.toggle('is-arm', Boolean(find(e))); return; }
@@ -128,7 +139,7 @@ export function createArm({ stage, canvas, camera, object, player, draw, active 
       const along = (way) => Math.abs(dot(d, way)) / (size(way) || Infinity);
       hold.mode = size(hold.turn) > 30 && along(hold.turn) > along(hold.press) ? 'turn' : 'press';
     }
-    if (hold.mode === 'turn') turned = Math.min(TURN[1], Math.max(TURN[0], hold.turned + share(d, hold.turn)));
+    if (hold.mode === 'turn') turned = follow(hold.at, e);
     else {
       angle = Math.min(arm.spec.down, Math.max(-arm.spec.up, hold.angle + share(d, hold.press)));
       player.bend(ratios(angle));

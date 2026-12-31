@@ -117,18 +117,20 @@ export function roundNeck(wide, low, high, z, deep, sides = 12, steps = 1, squar
 }
 /**
  * スルーネックの付け根。胴から伸びる舌の先の縁から、ネックの裏へすくうようにつながる面
- * tip = 舌の先の線（tongueTip）、back = 舌の裏の縁の高さ、run = 薄くなりきるまでの長さ、high = ネックの木の上の面。join でその先の roundNeck と重なる
+ * tip = 舌の先の線（tongueTip）、back = 舌の裏の縁の高さ（場所で変わるときは y の関数）、run = 薄くなりきるまでの長さ、high = ネックの木の上の面。join でその先の roundNeck と重なる
  */
 export function neckScoop({ wide, tip, back, run, join, high, deep, sides, steps }) {
   const half = sides / 2;
   const wall = Math.round(half * 0.4); // 断面の片側のうち、舌の脇に当てる数
   const [corner, top] = [tip[0], tip.at(-1)];
   const end = top.y + run;
+  const backAt = typeof back === 'function' ? back : () => back;
   const start = (i) => { // 舌の側の点
-    if (i <= wall) return [corner.x, corner.y, lerp(high, back, i / wall)];
+    if (i <= wall) return [corner.x, corner.y, lerp(high, backAt(corner.y), i / wall)];
     const t = (i - wall) / (half - wall) * (tip.length - 1);
     const [a, c] = [tip[Math.floor(t)], tip[Math.ceil(t)]];
-    return [lerp(a.x, c.x, t % 1), lerp(a.y, c.y, t % 1), back];
+    const y = lerp(a.y, c.y, t % 1);
+    return [lerp(a.x, c.x, t % 1), y, backAt(y)];
   };
   const ring = (y) => Array.from({ length: sides + 1 }, (_, i) => { const [c, d] = roundAt(i, sides); return [c * wide(y) / 2, y, high - deep(y) * d]; });
   const last = ring(join).map((v, i, all) => (i % 2 ? v.map((_, k) => (all[i - 1][k] + all[i + 1][k]) / 2) : v)); // 半分の数で割った roundNeck の輪にそろえる

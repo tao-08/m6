@@ -24,7 +24,7 @@ import { earTab, PICKUP_BASE_NONE, BASS_PICKUP_HIGH, bassPlaces, replacedPickups
 import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, THICK_BOTTOM, PICKUPS_ON_GUARD, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, FLOAT_GAP_BASE, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, HEAD_BLEND, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, LP_BOARD_DEEP, NECK_THICK, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, NECK_BODY, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_ROLL, BOARD_CORNER, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, BOARD_KINDS, MAHOGANY_KIND, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
 import { slotScrew, domeScrew, bridgeTools, fastener, paintScrews, mountScrew } from './guitar_screws.js';
 import { bodyOf, curveShape, fretAt, pastOf, BASS_SCALE, bodyShape, GUITARS, BASSES, FIVE_OF, SMOOTH, smoothOutline } from './guitar_shapes.js';
-import { lidLook } from './guitar_springs.js';
+import { clawGround, lidLook } from './guitar_springs.js';
 import { strapButton, pinKind, strapPin } from './guitar_strap.js';
 import { toggleSwitch, mustangSlide, miniSwitch, leverSwitch } from './guitar_switch.js';
 import { rickBassPickup } from './guitar_rick_bass.js';
@@ -34,7 +34,7 @@ import { mustangVibrato, bigsbyFrame, bigsbyRocker, bigsbyWrap, bigsbyTwist, sof
 import { chosenKnob, knobAt, tipOf, pegOf, pegsFor, paintsKnob, metalKnob, bassBridgesFor, bassBridgeOf, nutOf, nutsFor, platesFor, plateOf } from './guitar_choice.js';
 import { NUT_LOCK, lockNut } from './guitar_nut.js';
 import { slideSwitch, rollerWheel } from './instrument_hardware.js';
-import { GUARD_RIM, GLUED_GUARDS } from './guitar_rules.js';
+import { GUARD_RIM, GLUED_GUARDS, SPRINGS } from './guitar_rules.js';
 
 /*
  * ----- ネジ -----
@@ -65,6 +65,7 @@ function screwsOf(p, bass, detail) {
 }
 const BURST_GAP = 0.025; // 平らな面のぼかしの、頂点の間をまっすぐつないだ色とのずれの上限。暗い色の差も拾うよう、平方根で比べる
 /** フィンガーレストを下げる量（mm）。上の切れ込みに掛からず、1つの面に収まる所まで */
+const SHEER_ORANGE = 14; // 木が透ける橙（gtColor）。貼り合わせたネックの濃い木が見える
 const REST_DOWN = { 2: 68, 6: 17, 7: 12, 10: 68, 11: 17, 12: 73, 13: 73 };
 const REST_OUT = { 12: 70, 13: 70 }; // 弦の中心から外への距離（mm）。リッケンバッカーはピックアップの枠の外
 /** 空洞の奥の紙に書く型番 */
@@ -857,9 +858,9 @@ function stringed(p, bass, detail = 1) {
     // 後で全体を arched だけ持ち上げるので、胴の面やピックガードに付くネジは差を足しておく
     const onTop = [SCREW_Z.pickup, SCREW_Z.ring, SCREW_Z.bridge, SCREW_Z.tail].includes(raw) || raw === 0.0093;
     const follow = raw === SCREW_Z.tail ? archAt(0, -y * u) - arched : onTop ? 0 : (raw === SCREW_Z.guard ? guardLift : archAt(x * u, -y * u)) - arched;
-    if (c?.ringScrews && raw === SCREW_Z.guard) { slotScrew(b, x * u, -y * u, front + z - sink + follow, 0.0019, fastener(b, darker(metal, 0.18)), 1.4, detail > 2 ? 20 : 8); continue; }
+    if (c?.ringScrews && !c.crossScrews && raw === SCREW_Z.guard) { slotScrew(b, x * u, -y * u, front + z - sink + follow, 0.0019, fastener(b, darker(metal, 0.18)), 1.4, detail > 2 ? 20 : 8); continue; }
     if (p.real) { // 実物は丸く盛り上がった頭にプラスの溝。溝の向きは1本ずつ違う
-      const small = raw === SCREW_Z.pickup || raw === SCREW_Z.pickupLow || raw === SCREW_Z.ring;
+      const small = c?.crossScrews || raw === SCREW_Z.pickup || raw === SCREW_Z.pickupLow || raw === SCREW_Z.ring;
       domeScrew(b, x * u, -y * u, front + z - sink + follow, (small ? 2.2 : 2.7) * (c.screwScale || 1) * MM, darker(raw === SCREW_Z.tail ? tailMetal : metal, 0.08), x * 1.7 + y * 0.9, detail);
       continue;
     }
@@ -1012,7 +1013,7 @@ function stringed(p, bass, detail = 1) {
       const add = (geo, hex = bright) => b.add(geo, hex, { finish: 'metal' });
       const plate = softened(curveShape(g.plate, c.scale), 0.003);
       plate.holes.push(softened(curveShape(g.cut, c.scale), 0.0024));
-      rest(smoothNormals(new THREE.ExtrudeGeometry(plate, { depth: 0.0035, bevelEnabled: detail > 1, bevelSize: 0.0008, bevelThickness: 0.0012, bevelSegments: detail > 2 ? 2 : 1, curveSegments: detail > 2 ? 3 : 2 }).translate(0, 0, front + 0.0008), true), bright);
+      rest(smoothNormals(new THREE.ExtrudeGeometry(plate, { depth: 0.0027, bevelEnabled: detail > 1, bevelSize: 0.0018, bevelOffset: -0.001, bevelThickness: 0.002, bevelSegments: detail > 2 ? 4 : 1, curveSegments: detail > 2 ? 3 : 2 }).translate(0, 0, front + 0.0008), true), bright);
       const [[x0, y0], [x1]] = g.hinge.map(([x, y]) => [x * u, -y * u]);
       const hinge = front + on(0, y0) + 0.0045;
       const pin = (from, to, r, hex) => add(rod(V(from, y0, hinge), V(to, y0, hinge), r, detail > 2 ? 16 : 8), hex);
@@ -1076,8 +1077,8 @@ function stringed(p, bass, detail = 1) {
     });
   } else if (hw === 'rocker') { // 黒い木の台に載る駒の台
     const t = bridgeTools(b, metal);
-    if (p.gtArm !== 8) t.plate(bridgeSize.w, bridgeSize.h, 0.002, 0, bridge, front, front + 0.0055, '#1f1c22');
-    paths = detailedBridge(b, p.gtArm === 8 ? 'bar' : c.rollerBridge ? 'roller' : 'tom', c, p, { ...at, size: null, width: (c.posts[1][0] - c.posts[0][0]) * u });
+    if (p.gtArm !== 8 && !c.barBridge) t.plate(bridgeSize.w, bridgeSize.h, 0.002, 0, bridge, front, front + 0.0055, '#1f1c22');
+    paths = detailedBridge(b, p.gtArm === 8 || c.barBridge ? 'bar' : c.rollerBridge ? 'roller' : 'tom', c, p, { ...at, size: null, width: (c.posts[1][0] - c.posts[0][0]) * u });
     if (tailKind) swapTail();
     else {
       const held = bigsbyTail();
@@ -1348,16 +1349,16 @@ function stringed(p, bass, detail = 1) {
   const strings = bass ? body.strings || 4 : 6;
   const width = real ? real.neck[0] * unit : strings === 5 ? 0.064 : 0.052;
   // 貼り合わせのネックの濃い木。木の色と、縁から透けるサンバーストのときだけ見える
-  const stripeCuts = tilted && detail > 1 && body.curves.neckStripes?.map((v) => v * width / own.nut[2]);
+  const stripeCuts = (tilted || body.curves.neckSeam) && detail > 1 && (body.curves.neckSeam || body.curves.neckStripes)?.map((v) => v * width / own.nut[2]);
   const neckCuts = stripeCuts && stripeCuts.slice(0, 1); // ネックは中央の濃い木だけ。両脇の濃い木はヘッドだけにある（330 と 360 の裏の写真）
   const sheer = (hex, burst) => (WOOD_HEX.has(hex) ? (hex === MAPLE ? '#8a5c38' : darker(hex, 0.45)) : burst ? darker(hex, 0.55) : null);
-  const neckDark = stripeCuts && sheer(neckWood, p[`${pre}Wood`] === NECK_BODY && bursts);
+  const neckDark = stripeCuts && (body.curves.neckSeam && p[`${pre}Wood`] === NECK_BODY && SHEER_ORANGE === index ? darker(neckWood, 0.68) : sheer(neckWood, p[`${pre}Wood`] === NECK_BODY && bursts));
   /** ネックの裏のサンバースト（4001）。中央が橙で、両脇と、胴とヘッドの手前は縁の色。幅と長さは裏の写真から */
   const neckShade = tongue && body.curves.neckBurst === index && p[`${pre}Wood`] === NECK_BODY ? (x, y) => {
     const along = smooth((y - tongue.joint - tongue.peak - 0.007) / 0.027) * smooth((top - HEAD_BLEND - y) / (HEAD_JOIN - HEAD_BLEND));
     return burstMix(new THREE.Color(), bursts, stops, 0.66 * along * (1 - smooth((Math.abs(x) / tongue.half(y) - 0.1) / 0.7)));
   } : null;
-  const headDark = stripeCuts && (headBursts || woodenHead || FaceParts.WOOD_GRAINS.includes(headGrain)) ? darker(headEdge, 0.55) : null;
+  const headDark = stripeCuts && !body.curves.neckSeam && (headBursts || woodenHead || FaceParts.WOOD_GRAINS.includes(headGrain)) ? darker(headEdge, 0.55) : null;
   const gap = real ? width * 0.82 / (strings - 1) : bass ? 0.012 : 0.0075; // 糸巻きの手前での弦の間
   const xs = Array.from({ length: strings }, (_, i) => (i - (strings - 1) / 2) * gap);
   const boardLevel = p[`${pre}BoardGrain`];
@@ -1399,9 +1400,10 @@ function stringed(p, bass, detail = 1) {
           const full = high + rim - neckSlope * (joint - foot);
           // 胴の裏の面と重なってちらつかないように、胴の中はわずかに浅く、胴の外はわずかに深くする
           const skim = (y) => (lp ? 0 : lerp(-0.0003, 0.0002, smooth((y - joint) / 0.001)));
-          const block = blockHeel;
+          const ledge = body.curves.heelLedge; // 胴の裏より step だけ奥に引っ込んだ平らな面が、先の丸い形でネックの側へ伸びるヒール（PRS）
+          const block = blockHeel && !ledge;
           // 塊のヒール [脇の角, 先, 先の平らさ]。ネックの裏から塊の先の縁へ、すくうように厚くなる。長さと丸みは裏の写真から
-          const [side, peak, corner] = ({ 16: [0.03, 0.034, 0.92], 17: [0.03, 0.036, 0.88], 18: [0.031, 0.044, 0.82], 19: [0.031, 0.044, 0.82] })[p.gtShape] || [0.02, 0.033, 0.55];
+          const [side, peak, corner] = ({ 16: [0.03, 0.034, 0.92], 17: [0.03, 0.036, 0.88], 18: [0.031, 0.044, 0.82], 19: [0.031, 0.044, 0.82] })[p.gtShape] || [];
           const scoop = block ? { from: joint + peak + 0.0015, run: 0.034 } : null;
           const turns = 15; // 薄くなる所を割る数
           const heel = body.curves.heelBlock; // 胴の裏から step だけ低い段を flat の長さ続けてから、run の長さで薄くする
@@ -1418,8 +1420,23 @@ function stringed(p, bass, detail = 1) {
           if (tongue) { // 舌の上は、胴の表から指板までの木をまっすぐ足す。舌の先からは、ネックの裏へすくう
             taper(low, joint + tongue.side, 0, high - rim + thick + 0.002, rim - thick - 0.002, neckWood, neckFinish);
             addWood(b, neckScoop({ wide, tip: tongueTip(tongue, 16), back: thick - rim, run: 0.034, join, high, deep: shaft, sides: round * 2, steps: detail > 1 ? 16 : 6 }), [neckWood, neckFinish, neckDark, neckShade], neckCuts);
+          } else if (ledge) { // 平らな面は板から抜き、その先の縁からネックの裏へ、ひと続きにすくう
+            const edge = 0.001; // 縁の面取り
+            const back = ledge.step - rim; // 胴の裏の面から step だけ奥に引っ込む
+            const lift = (y) => neckSlope * (y - foot); // ネックの角度で倒れる分を先に戻して、胴の裏と平行にそろえる
+            const tipOf = (n, grow) => tongueTip({ ...ledge, joint, half: (y) => wide(y) / 2 }, n, grow);
+            const half = tipOf(detail > 1 ? 14 : 6, -edge).map((v) => [v.x, v.y]);
+            const face = outline([[-wide(low) / 2 + edge, low], [wide(low) / 2 - edge, low], ...half, ...half.slice(0, -1).reverse().map(([x, y]) => [-x, y])], false);
+            const plate = smoothNormals(new THREE.ExtrudeGeometry(face, { depth: high - back - edge, bevelEnabled: true, bevelSize: edge, bevelThickness: edge, bevelSegments: 1 }), true).translate(0, 0, back + edge); // 面取りを細かく割ると、weld で平らな面の光り方まで曲がる
+            const [at, way] = [plate.attributes.position, plate.attributes.normal];
+            for (let i = 0; i < at.count; i++) {
+              if (Math.abs(way.getX(i)) > 0.9) way.setXYZ(i, Math.sign(way.getX(i)), 0, 0); // 脇の平らな面は、面取りに引かれずに neckScoop の脇へ続ける
+              if (at.getZ(i) < back + edge * 1.5) at.setZ(i, at.getZ(i) + lift(at.getY(i)));
+            }
+            addWood(b, plate, [neckWood, neckFinish, neckDark], neckCuts);
+            addWood(b, neckScoop({ wide, tip: tipOf(16, 0), back: (y) => back + edge + lift(y), run: ledge.run, join, high, deep: shaft, sides: round * 2, steps: detail > 1 ? 16 : 6 }), [neckWood, neckFinish, neckDark], neckCuts);
           } else addWood(b, roundNeck(wide, low, join, high, deep, round, rows, (y) => heel ? 0.75 * smooth(1 - (y - joint - lip - heel.flat) / heel.run) : (block ? 0 : lp ? 0.7 : 1) * smooth(1 - (y - joint - lip) / 0.04)), [neckWood, neckFinish, neckDark], neckCuts);
-          if (block) { // PRS とリッケンバッカー: ネックの裏から段になって出る、先の丸い塊
+          if (block) { // リッケンバッカー: ネックの裏から段になって出る、先の丸い塊
             const trim = 0.0015;
             const at = (y) => wide(y) / 2 - trim;
             const heel = new THREE.Shape().moveTo(-at(low), low).lineTo(at(low), low).lineTo(at(joint + side), joint + side).quadraticCurveTo(at(joint + peak) * corner, joint + peak, 0, joint + peak).quadraticCurveTo(-at(joint + peak) * corner, joint + peak, -at(joint + side), joint + side);
@@ -1437,7 +1454,7 @@ function stringed(p, bass, detail = 1) {
         }
         // グレッチ: 胴の上のネックは後でドームの高さまで持ち上がり、縁の近くは下が空くので、胴の表まで木を足す
         if (arched && GRETSCHES.includes(p.gtShape)) taper(foot + BOARD_CORNER * mm, spans(poly, 0, 0).at(-1) - 0.001, width * 0.08, high - 0.004 - (rim - arched - 0.001), rim - arched - 0.001, neckWood, neckFinish);
-        if (body.curves.heelCap) cappedHeel(b, { wide, joint: spans(poly, 0, 0).at(-1), high, deep: shaft, rim, cap: body.curves.heelCap.map((v) => (v > 0 ? v * unit : v)), color: neckWood, finish: neckFinish, capColor: bind ? bindColor : neckWood, line: bind && Boolean(body.plies), detail });
+        if (body.curves.heelCap) cappedHeel(b, { wide, joint: spans(poly, 0, 0).at(-1), high, deep: shaft, rim, cap: body.curves.heelCap.map((v) => (v > 0 ? v * unit : v)), color: neckWood, finish: neckFinish, capColor: bind ? bindColor : neckWood, line: bind && Boolean(body.plies), seam: body.curves.neckSeam && neckDark && { cuts: neckCuts, dark: neckDark }, detail });
         const flat = (y) => 0.8 * smooth((y - top + 0.04) / 0.04); // ヘッドの平らな裏へ、先だけ角を立てる
         if (tilted) addWood(b, roundNeck(wide, join, top - HEAD_BLEND, high, shaft, round, neckShade ? 5 : 1, () => 0, true), [neckWood, neckFinish, neckDark, neckShade], neckCuts); // この先は neckToTilted でヘッドまでつなぐ
         else addWood(b, roundNeck(wide, join, top, high, shaft, round, 6, flat, 'end'), [neckWood, neckFinish, neckDark], neckCuts);
@@ -1467,7 +1484,7 @@ function stringed(p, bass, detail = 1) {
     b.part('inlay');
     if (inlay) fretMarks(b, { ...body.curves, frets: real.frets }, inlay, { top, length: reach, front, width: wide(top - span / 2), dot: span * 0.005, half: (y) => wide(y) / 2 - (boardEdge ? BOARD_BIND : 0.0005) });
     b.part('board');
-    if (p.real && detail > 2) sideDots(b, { top, span, frets: real.frets, wide: (y) => wide(y) + past * 2, z: front + 0.015 - boardDeep * (SEAM_DOTS[pre].includes(p[`${pre}Shape`]) ? 1 : 0.5), under: boardEdge || board, radius: (bass ? 1.25 : 1) * MM });
+    if (p.real && detail > 2) sideDots(b, { top, span, frets: real.frets, wide: (y) => wide(y) + past * 2, z: front + 0.015 - boardDeep * (SEAM_DOTS[pre].includes(p[`${pre}Shape`]) ? 1 : 0.5), under: boardEdge || board, radius: (bass ? 1.25 : 1) * MM, first: !bass && GRETSCHES.includes(p.gtShape) });
     b.part('neck');
   } else {
     const over = shortNeck ? base - SG_NECK_END : c?.boardEnd ?? 0.04; // 指板がネックの付け根より下へ出る長さ
@@ -1586,7 +1603,7 @@ function stringed(p, bass, detail = 1) {
   }
   if (tilted) {
     b.part('neck');
-    addShell(b, headPiece, [neckWood, neckFinish, neckDark], [headFace ? neckWood : headEdge, headBack, headFace ? neckDark : headDark], [headEdge, headFinish, headDark], stripeCuts);
+    addShell(b, headPiece, [neckWood, neckFinish, neckDark], [headFace ? neckWood : headEdge, headBack, headFace || body.curves.neckSeam ? neckDark : headDark], [headEdge, headFinish, headDark], stripeCuts);
     b.weld(neckFrom, top - HEAD_BLEND);
   }
   if (nutPick?.lock && strung && own) { // ヘッドを上げた後に、弦の高さへ置く
@@ -1610,7 +1627,7 @@ function stringed(p, bass, detail = 1) {
   }
   b.part('body');
   const backFrom = b.size();
-  if (p.real) backDetails(b, { skin: woodSkin('body', age), pre, shapeIndex: p[`${pre}Shape`], poly, body, rim, front, neckHalf: heelHalf ?? (real ? real.neck[1] * unit : width) / 2, color: edgeColor, metal, detail, contour: shaped, belly: carve?.belly, tint: backTint, backEdge, lid: !bass && p.gtLid ? lidLook(p.gtGuardColor, guardPaint, metal) : null, plate: plateOf(p, pre, c), lefty: p.lefty });
+  if (p.real) backDetails(b, { skin: woodSkin('body', age), pre, shapeIndex: p[`${pre}Shape`], poly, body, rim, front, neckHalf: heelHalf ?? (real ? real.neck[1] * unit : width) / 2, color: edgeColor, metal, detail, contour: shaped, belly: carve?.belly, tint: backTint, backEdge, lid: !bass && p.gtLid ? lidLook(p.gtGuardColor, guardPaint, metal) : null, plate: plateOf(p, pre, c), lefty: p.lefty, open: Boolean(p.flow) });
   b.part('lid');
   const lids = [];
   if (p.real && detail > 1 && body.curves?.lids) lids.push(...backLids(b, body.curves, rim + (shaped ? BACK_LAYER : 0), metal, ['trem', 'prs', 'floyd'].includes(bridgeKind(p, c, body, bass))));
@@ -1801,12 +1818,12 @@ function stringed(p, bass, detail = 1) {
     if (!socket.bolted && socket.foot > lip - 14 * MM && socket.foot - lip < 2 * MM) socket.foot = lip - 14 * MM;
     if (!socket.bolted && plug) tenon({ ...socket, end: Math.min(socket.end, ...[-1, 1].map((s) => brink(s * socket.half) ?? socket.end)) }, surf, lip); // 付け根が斜めの形で、角が胴の外へ出ないように
     return drawInside(b, {
-      bolts, flow: Boolean(p.flow),
+      bolts, flow: Boolean(p.flow), gaps: holes,
       pre, shape: p[`${pre}Shape`], poly, surf, back: -rim - (shaped ? BACK_LAYER : 0), bridge, detail, lids, jack: place,
       wood: p.bareWood || '#c99a62',
       pickups: [...listed, ...rest.map((v) => ({ ...v, r: 0.004 }))],
       ears: moats.filter((v) => v.w <= 0.025).map((v) => ({ x: v.x, y: v.y, r: v.w / 2 + 0.0007 })),
-      mount: seat,
+      mount: seat, ground: SPRINGS[pre].includes(p[`${pre}Shape`]) ? clawGround(body, -rim - (shaped ? BACK_LAYER : 0)) : null,
       humbucker: listed.some((v) => v.h > 0.03) || rest.length > 0,
       controls: controls.map((v) => ({ ...v, z: v.z + v.lift() + raise(v.y) })),
       covers: [guardArea, ...plateAreas].filter((v) => v.length > 2),

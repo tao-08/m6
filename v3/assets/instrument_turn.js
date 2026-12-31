@@ -102,21 +102,34 @@ export function createTurner({ stage, canvas, camera, object, lefty, player, dra
     mesh.updateWorldMatrix(true, false);
     const box = canvas.getBoundingClientRect(), at = new THREE.Vector3();
     if (mesh.worldToLocal(at.copy(camera.position)).z <= 0) return null;
+    const ahead = (x, y, z) => at.set(x, y, z).applyMatrix4(mesh.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z < -camera.near; // カメラの後ろの点は、画面では反対側に大きく広がって写る
     const show = (x, y, z) => { at.set(x, y, z).applyMatrix4(mesh.matrixWorld).project(camera); return [box.left + (at.x + 1) / 2 * box.width, box.top + (1 - at.y) / 2 * box.height]; };
     let best = null;
     mesh.userData.knobs.forEach(({ x, y, z, r }, n) => {
-      if (!list[n]?.label) return;
+      if (!list[n]?.label || ![[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dy]) => ahead(x + dx, y + dy, z))) return;
       const [cx, cy] = show(x, y, z), wide = Math.max(...[[r, 0], [0, r]].map(([dx, dy]) => { const [px, py] = show(x + dx, y + dy, z); return Math.hypot(px - cx, py - cy); }));
       const far = Math.hypot(e.clientX - cx, e.clientY - cy);
-      if (far <= Math.max(wide * 1.15, e.pointerType === 'touch' ? 18 : 10) && (!best || far < best.far)) best = { n, cx, cy, r: wide, far };
+      if (far <= Math.max(wide * 1.15, e.pointerType === 'touch' ? 18 : 10) && (!best || far < best.far)) best = { n, cx, cy, r: wide, far, spot: [x, y, z], size: r };
     });
     if (turnedMesh === mesh && player.switches()) for (const lever of levers) {
+      if (!ahead(...lever.foot)) continue;
       const [x, y, z] = lever.foot, slide = lever.k === null ? 0 : lever.pose(lever.k)[0], axis = lever.k === null ? lever.axis : lever.pose(lever.k)[1], long = lever.at.high - z;
       const [bx, by] = [x + lever.way[0] * slide, y + lever.way[1] * slide], foot = show(bx, by, z), tip = show(bx + axis.x * long, by + axis.y * long, z + axis.z * long), far = lineTo(e, foot, tip);
       const [ox, oy] = show(bx + lever.way[0] * 0.01, by + lever.way[1] * 0.01, z), px = Math.hypot(ox - foot[0], oy - foot[1]);
-      if (far <= Math.max(px * 0.5, e.pointerType === 'touch' ? 18 : 9) && (!best || far < best.far)) best = { lever, cx: tip[0], cy: tip[1], r: 8, far, way: [(ox - foot[0]) / (px || 1), (oy - foot[1]) / (px || 1)], step: Math.max(STEP, lever.step * px * 100) };
+      if (far <= Math.max(px * 0.5, e.pointerType === 'touch' ? 18 : 9) && (!best || far < best.far)) best = { lever, cx: tip[0], cy: tip[1], r: 8, far, spot: [bx, by, lever.at.high], size: 0.006, way: [(ox - foot[0]) / (px || 1), (oy - foot[1]) / (px || 1)], step: Math.max(STEP, lever.step * px * 100) };
     }
-    return best;
+    return best && seen(mesh, best, e, box) ? best : null;
+  }
+  /** 指の下に、つまみが見えているか。胴の陰にあるものと、横から見たときの何も無い所は、つかまない */
+  const ray = new THREE.Raycaster();
+  function seen(mesh, { spot, size, far }, e, box) {
+    const [x, y, z] = spot, reach = size * 1.6 + 0.004;
+    const meets = (px, py) => { ray.setFromCamera(new THREE.Vector2(px, py), camera); const [hit] = ray.intersectObject(mesh, false); return hit && mesh.worldToLocal(hit.point); };
+    const near = (p) => p && Math.hypot(p.x - x, p.y - y) <= reach && Math.abs(p.z - z) <= 0.035;
+    if (near(meets((e.clientX - box.left) / box.width * 2 - 1, 1 - (e.clientY - box.top) / box.height * 2))) return true;
+    if (far > (e.pointerType === 'touch' ? 18 : 10)) return false;
+    const at = mesh.localToWorld(new THREE.Vector3(x, y, z)).project(camera); // すぐ横に触れたときは、つまみ自体が見えていればつかむ
+    return near(meets(at.x, at.y));
   }
   function tell() {
     const box = stage.getBoundingClientRect();

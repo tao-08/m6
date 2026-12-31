@@ -441,12 +441,13 @@ console.log('  ok   インレイはどの形でも、形と色を別に選べる
 // 指板の横の点: どの形でも低い弦の側だけに付き、インレイの有無では変わらない。色は指板の横の明るさで決まる
 const { sideDots } = await import('../assets/guitar_inlay.js');
 {
-  const dotsOf = (frets, under) => {
+  const dotsOf = (frets, under, first) => {
     const added = [];
-    sideDots({ add: (g, hex) => added.push([g, hex]) }, { top: 0.4, span: 0.6, frets, wide: (y) => 0.05 - y * 0.02, z: 0.012, under, radius: 0.001 });
+    sideDots({ add: (g, hex) => added.push([g, hex]) }, { top: 0.4, span: 0.6, frets, wide: (y) => 0.05 - y * 0.02, z: 0.012, under, radius: 0.001, first });
     return added;
   };
   assert.deepEqual([20, 21, 22, 24].map((n) => dotsOf(n, '#4f332a').length), [9, 10, 10, 12], '横の点: フレットの数と点の数が合わない');
+  assert.equal(dotsOf(22, '#4f332a', true).length, 11, '横の点: グレッチの1フレットに点が付かない');
   const [dark, light] = ['#4f332a', '#f1e3bd'].map((c) => dotsOf(22, c));
   assert.ok(new Set(dark.map((d) => d[1])).size === 1 && dark[0][1] !== light[0][1], '横の点: 指板の横の明るさで色が変わらない');
   for (const [g] of dark) {

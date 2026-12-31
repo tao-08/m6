@@ -72,6 +72,14 @@ console.log('  ok   アンプ: 9機種とも、ノブがパネルの上にあり
 }
 console.log('  ok   アンプ: JCM2000 は setMode で CLASSIC GAIN と ULTRA GAIN のノブが入れ替わる');
 
+// 残響と揺れのつまみは、音の回路が効くアンプのパネルにある
+for (const [kind, ids] of Object.entries({ fender: ['reverb', 'speed', 'depth'], jc: ['reverb', 'speed', 'depth'], vox: ['speed'] })) {
+  const amp = createAmpPanel(kind);
+  for (const id of ids) assert.ok(amp.knobs[id], `${kind}: ${id} のノブがない`);
+  amp.dispose();
+}
+console.log('  ok   アンプ: リバーブと揺れのノブがパネルにある');
+
 // 音の回路（instrument_amp.js）にあるアンプは、どれも3Dがある
 if (existsSync(new URL('../assets/instrument_amp.js', import.meta.url))) {
   globalThis.AudioWorkletProcessor ||= class {}; globalThis.registerProcessor ||= () => {}; globalThis.sampleRate ||= 48000;
@@ -105,4 +113,20 @@ assert.throws(() => createAmpPanel('none'));
   const svt = createAmpPanel('svt');
   svt.setJack('bright2'); assert.ok(!svt.knobs.mid && svt.knobs.treble); // 2つ目のチャンネルに中音は無い
   console.log('  ok   アンプ: 差し込み口はパネルの上にあり、選んだチャンネルのつまみだけがつかめる');
+}
+{
+  const { clothMaterial, meshMaterial } = await import('../assets/amp_cloth.js');
+  for (const kind of AMP_KINDS) {
+    const m = kind === 'hartke' ? meshMaterial() : clothMaterial(kind), { width, height, data } = m.map.image;
+    assert.equal(data.length, width * height * 4, `${kind}: 布の絵の大きさ`);
+    assert.ok(width <= 512 && height <= 768, `${kind}: 布の絵が大きすぎる`);
+    assert.ok(m.normalMap.repeat.equals(m.map.repeat), `${kind}: 色と凹凸の繰り返しがずれている`);
+    if (kind === 'hartke') continue;
+    // 立体の計算は three.js の中身を書き替えて足している。版が変わって効かなくなったら気づけるように
+    const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+    m.onBeforeCompile(shader);
+    for (const word of ['textureGrad( map', 'textureGrad( normalMap', 'textureGrad( roughnessMap', 'textureGrad( metalnessMap', 'outgoingLight *= clothShade']) assert.ok(shader.fragmentShader.includes(word), `${kind}: 布の立体の計算が入っていない（${word}）`);
+    assert.ok(shader.vertexShader.includes('vFrame = frame'), `${kind}: 縁までの距離が渡っていない`);
+  }
+  console.log('  ok   アンプ: 前の布と網は全機種にあり、色と凹凸の繰り返しがそろう');
 }
