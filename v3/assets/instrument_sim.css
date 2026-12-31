@@ -270,6 +270,11 @@
 .isim-sticker-edit { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: center; }
 .isim-slide { display: grid; gap: 2px; min-width: 0; font-size: var(--fs-xs); font-weight: 700; }
 .isim-slide input { width: 100%; min-width: 0; height: 32px; margin: 0; accent-color: var(--accent); }
+/* スマホで、選んだステッカーの大きさと角度を楽器の上に浮かせる。右上の全画面ボタンは空ける */
+.isim-float { display: none; }
+@media (max-width: 899px) {
+  .isim-float:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; position: absolute; left: 10px; right: 64px; top: 10px; z-index: 1; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow-pop); cursor: default; }
+}
 .isim-circuit__pot { cursor: grab; touch-action: none; }
 .isim-circuit__pot:active { cursor: grabbing; }
 /* 3D のつまみを回している間の、名前と目盛り */
