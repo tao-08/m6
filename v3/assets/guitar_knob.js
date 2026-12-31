@@ -137,7 +137,7 @@ function ribs(put, [[r0, z0], [r1, z1], count, deep], hex, finish) {
   g.computeVertexNormals();
   put(g, hex, finish);
 }
-const lathed = (line, sides) => new THREE.LatheGeometry(line.map(([r, z]) => new THREE.Vector2(r * MM, z * MM)), sides).rotateX(PI / 2);
+export const lathed = (line, sides) => new THREE.LatheGeometry(line.map(([r, z]) => new THREE.Vector2(r * MM, z * MM)), sides).rotateX(PI / 2);
 /** 数字のあるつまみの turn。0 だと 5 が、これを足すと 10 が、低い弦の側（弾く人から見て手前）を向く。10 のときの向きは、レスポール・SG・ES-335・V などの写真7本から */
 export const FULL = -5 * PI / 6;
 /** 線のあるつまみの turn。0 だと、10 のとき線が弦の側を指す。これはフェンダーのジャガーとジャズベースの写真16本の真ん中あたり（弦の側の斜め下。1本ごとに60度ほどばらつく）。ほかの向きの機種は knobKind の aim に書く */
@@ -146,7 +146,7 @@ export const LINED = PI / 3;
  * turn = つまみの向き。0 で、横に構えたときに上の文字がまっすぐ読める。
  * lefty = 左利き。楽器ごと裏返して描かれるので、印字（ink）は先に裏返しておく
  */
-function placer(b, { x, y, z, turn = 0, lefty }) {
+export function placer(b, { x, y, z, turn = 0, lefty }) {
   const put = (g, hex, finish, more) => b.add(g.rotateZ(PI / 2 + turn).translate(x, y, z), hex, { finish, ...more });
   put.ink = (g, hex, finish = 'plastic') => put(g.scale(lefty ? -1 : 1, 1, 1), hex, finish);
   return put;
