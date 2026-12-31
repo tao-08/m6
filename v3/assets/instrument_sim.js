@@ -18,7 +18,7 @@ import { SCREW_PARTS, screwColorOf, withScrewColor } from './guitar_screws.js';
 import { puColorOf, PICKUP_BLACK_HUM } from './guitar_pickup.js';
 import { isOil } from './guitar_paint.js';
 import { buildInstrument } from './instrument_build.js';
-import { createStickers, SIZE } from './instrument_stickers.js';
+import { createStickers, unfold, SIZE } from './instrument_stickers.js';
 import { createSteps, WOODS, WOOD_ORDER, NECK_PAINTS } from './instrument_steps.js';
 import { sound } from './instrument_effects.js';
 import { isOff, isStringless, takeOff, withOff } from './instrument_stage.js';
@@ -1059,7 +1059,7 @@ function touch() {
   if (hit.object === currentObj.children[0] && hit.face) {
     const out = hit.face.normal.clone();
     if (out.dot(hit.object.worldToLocal(raycaster.ray.origin.clone()).sub(new THREE.Vector3(x, y, z))) < 0) out.negate();
-    if (Math.abs(out.z) <= 0.35) return { x, y, z, back: false, side: true, angle: Math.atan2(out.y, out.x) * 180 / Math.PI };
+    if (Math.abs(out.z) <= 0.35) return { x, y, z, back: false, side: true, angle: Math.atan2(out.y, out.x) * 180 / Math.PI, rim: hit.object.userData.back };
     return { x, y, back: out.z < 0, side: false }; // 丸めた縁は、面の向きで表と裏を決める（絵の映し方と同じ）
   }
   return { x, y, back: z < 0, side: false };
@@ -2141,7 +2141,9 @@ stageEl.addEventListener('pointermove', (e) => {
     const at = touchAt(e);
     // 表・裏の中で動かす間は、つかんだ所のずれを保つ。側面は指の所に置く
     const flat = at && !at.side && !dragged.sticker.side;
-    if (at) stickers.change(flat ? { x: at.x + dragged.dx, y: at.y + dragged.dy, back: at.back } : at, false);
+    // 表と裏のステッカーは、側面へ引くと縁で折れて続く
+    const wrap = at?.side && !dragged.sticker.side && unfold(at, dragged.sticker.back);
+    if (at) stickers.change(flat ? { x: at.x + dragged.dx, y: at.y + dragged.dy, back: at.back } : wrap ? { x: wrap[0], y: wrap[1] } : at, false);
     if (at && !flat) dragged.dx = dragged.dy = 0;
     return;
   } else if (prev.pan) {

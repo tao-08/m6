@@ -452,6 +452,8 @@ export const STICKER_SIDES = 12; // 側面に出せる数
 export const STICKER_CELLS = [4, 3]; // 側面のステッカーを並べる絵の、横と縦のます
 /** 側面のステッカーの絵が覆う、中心からの長さ（m）。回しても収まる分 */
 export const sideReach = (size) => size * 0.72;
+/** 折り曲げの境目で向きが急に変わると、絵の細かさの自動の選び方が乱れる。位置から選ぶ */
+const STICKER_LOD = `float lod(vec2 at) { return max(0.0, log2(max(fwidth(vWood.x) + fwidth(vWood.y), 1e-6) * float(textureSize(stickerFront, 0).x) / ${STICKER_AREA.size.toFixed(3)} * 0.7)); }\n`;
 const STICKER_ROUGHNESS = 0.55; // ステッカーの表面の粗さ。塗装の艶によらず、照明をぼんやり映すビニール
 
 /**
@@ -461,12 +463,15 @@ const STICKER_ROUGHNESS = 0.55; // ステッカーの表面の粗さ。塗装の
 export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, stain = 0, metallic = 0, under = 0, cut = 0, porous = 0, glass = 0 }, stickers) {
   const glitter = age === 5 ? 1 : 0; // 「ラメ」は加工の1つとして選ぶが、使い込んだ加工とは別に描く
   if (glitter) age = 0;
-  const key = `${material.type}-${kind}-${depth}-${age ? 'aged' : 0}-${marble}-${stain}-${glitter}-${metallic}-${under}-${porous}-${glass}`;
+  const own = material.onBeforeCompile, ownKey = Object.hasOwn(material, 'customProgramCacheKey') ? material.customProgramCacheKey() : ''; // 先に書き換えてある材質（オイルスリック）には重ねる
+  const key = `${ownKey}${material.type}-${kind}-${depth}-${age ? 'aged' : 0}-${marble}-${stain}-${glitter}-${metallic}-${under}-${porous}-${glass}`;
   material.customProgramCacheKey = () => key;
   Object.assign(material.defines ??= {}, { GRAIN_KIND: kind, GRAIN_DEPTH: (kind >= NECK_KIND ? WOOD_DEPTHS : window.FaceParts.GRAIN_DEPTHS)[depth].toFixed(2), AGED: age ? 1 : 0, MARBLE_KIND: marble, STAIN_KIND: stain, STICKER_ROUGHNESS, GLITTER: glitter, METALLIC: metallic,
     NECK_UNDER: (under ? WOOD_DEPTHS[under - 1] : 0).toFixed(2), PLAIN_WOOD: kind >= NECK_KIND ? 1 : 0, NECK_KIND, POROUS: porous, GLASS: glass, STICKER_SIDES });
   const { x, y, size } = STICKER_AREA;
-  material.onBeforeCompile = (shader) => {
+  material.onBeforeCompile = (shader, renderer) => {
+    own.call(material, shader, renderer);
+    shader.uniforms.stickerRim = stickers.rim;
     shader.uniforms.ageKind = { value: age };
     shader.uniforms.woodShift = { value: new THREE.Vector3(...woodCut(cut).shift, 0) }; // パターンごとにシェーダーを作り直さないように、値で渡す
     shader.uniforms.woodTrait = { value: new THREE.Vector4(...woodCut(cut).trait) };
@@ -477,7 +482,7 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
       .replace('#include <common>', '#include <common>\nvarying vec3 vWood; varying vec3 vFace; varying vec3 vLook;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWood = position; vFace = normal; vLook = (inverse(modelViewMatrix) * vec4(0.0, 0.0, 0.0, 1.0)).xyz - position;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWood; varying vec3 vFace; varying vec3 vLook;\nuniform sampler2D stickerFront, stickerBack, stickerSide; uniform int sideCount; uniform vec4 sideAt[STICKER_SIDES]; uniform vec2 sideOut[STICKER_SIDES]; uniform vec3 woodShift; uniform vec4 woodTrait;\nfloat worn = 0.0, stuck = 0.0;${GRAIN}${age ? `\nuniform int ageKind;\n#define AGE_KIND ageKind${AGE}` : ''}${marble ? MARBLE : ''}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWood; varying vec3 vFace; varying vec3 vLook;\nuniform sampler2D stickerFront, stickerBack, stickerSide; uniform int sideCount; uniform vec4 sideAt[STICKER_SIDES]; uniform vec2 sideOut[STICKER_SIDES]; uniform float stickerRim; vec3 pasted = vec3(0.0); uniform vec3 woodShift; uniform vec4 woodTrait;\nfloat worn = 0.0, stuck = 0.0;\n${STICKER_LOD}${GRAIN}${age ? `\nuniform int ageKind;\n#define AGE_KIND ageKind${AGE}` : ''}${marble ? MARBLE : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 {
   vec3 face = normalize(vFace), look = normalize(vLook);
@@ -593,10 +598,19 @@ if (AGE_KIND > 1) {
   diffuseColor.rgb = mix(diffuseColor.rgb, bare, worn);
 }
 #endif
-  vec2 at = (vWood.xy - vec2(${x.toFixed(3)}, ${y.toFixed(3)})) / ${size.toFixed(3)} + 0.5;
   vec4 sticker = vec4(0.0); // 色は不透明度を掛けたもの
-  if (PLAIN_WOOD == 0 && abs(face.z) > 0.35 && at.x > 0.0 && at.x < 1.0 && at.y > 0.0 && at.y < 1.0)
-    sticker = face.z > 0.0 ? texture2D(stickerFront, at) : texture2D(stickerBack, vec2(1.0 - at.x, at.y));
+  if (PLAIN_WOOD == 0) {
+    // 側面は、表と裏の絵を縁で折り曲げて続ける。縁からの深さの分、外へ伸ばした所を映す
+    vec2 out2 = face.xy / max(length(face.xy), 0.001) * (1.0 - smoothstep(0.5, 0.9, abs(face.z)));
+    for (int i = 0; i < 2; i++) {
+      if (i == 0 ? face.z <= -0.35 : face.z >= 0.35) continue;
+      float deep = clamp(i == 0 ? stickerRim - vWood.z : vWood.z + stickerRim, 0.0, 2.0 * stickerRim);
+      vec2 at = (vWood.xy + out2 * deep - vec2(${x.toFixed(3)}, ${y.toFixed(3)})) / ${size.toFixed(3)} + 0.5;
+      if (at.x <= 0.0 || at.x >= 1.0 || at.y <= 0.0 || at.y >= 1.0) continue;
+      vec4 over = i == 0 ? textureLod(stickerFront, at, lod(at)) : textureLod(stickerBack, vec2(1.0 - at.x, at.y), lod(at));
+      sticker = over + sticker * (1.0 - over.a);
+    }
+  }
   // 側面。貼った所の外向きの向きから平らに映す
   if (PLAIN_WOOD == 0) for (int i = 0; i < STICKER_SIDES; i++) {
     if (i >= sideCount) break;
@@ -610,7 +624,8 @@ if (AGE_KIND > 1) {
     sticker = over + sticker * (1.0 - over.a);
   }
   if (sticker.a > 0.0) {
-    diffuseColor.rgb = mix(diffuseColor.rgb, sticker.rgb / max(sticker.a, 0.001), sticker.a);
+    pasted = sticker.rgb / max(sticker.a, 0.001);
+    diffuseColor.rgb = mix(diffuseColor.rgb, pasted, sticker.a);
     worn *= 1.0 - sticker.a;
     stuck = sticker.a;
   }
@@ -622,7 +637,7 @@ if (AGE_KIND > 1) {
 }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.7, worn), STICKER_ROUGHNESS, stuck);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - stuck;')
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= 1.0 - stuck;\n#endif'); // ステッカーは塗装のクリアの上に貼る
+      .replace('#include <lights_physical_fragment>', 'diffuseColor.rgb = mix(diffuseColor.rgb, pasted, stuck);\n#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= 1.0 - stuck;\n#endif'); // ステッカーは塗装のクリアの上に貼る
   };
   return material;
 }

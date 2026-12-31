@@ -167,6 +167,7 @@ export function createReal(renderer, stickers) {
   // ピックガードの金属の板と、板の上の絵や線。ステッカーはこの上に貼る（胴の金具と分ける）
   for (const name of ['metal', 'plastic']) materials[`deco:${name}`] = surface(materials[name].clone(), {}, stickers);
   materials.oil = oilMaterial(metalRoom);
+  materials['deco:oil'] = surface(oilMaterial(metalRoom), {}, stickers);
   materials.bore = boreMaterial();
   // ノブの樹脂。下に塗った金の粉や黒を、つやのある透明な層ごしに見せる
   materials.knob = new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.38, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06, envMap: paintRoom });
@@ -218,6 +219,8 @@ export function createReal(renderer, stickers) {
     dress(object) {
       object.traverse((o) => {
         if (!o.isMesh || o.userData.own) return;
+        const { back } = o.userData; // 胴の厚みの半分。ステッカーを側面へ折り曲げる高さ
+        if (back) o.onBeforeRender = () => { stickers.rim.value = back; };
         const names = o.geometry.userData.finishes;
         o.material = names ? names.map(materialOf) : materials.plastic;
       });
@@ -239,7 +242,7 @@ export function createReal(renderer, stickers) {
       materials.satin.roughness = gloss ? FINISHES.satin[0] : 0.8;
       for (const lamp of lamps) lamp.intensity = light ? 1.35 : 0;
       scene.environmentIntensity = intensity;
-      materials.metal.envMapIntensity = materials['deco:metal'].envMapIntensity = materials.pewter.envMapIntensity = materials.oil.envMapIntensity = materials.string.envMapIntensity = materials['string:fine'].envMapIntensity = light ? 1 : 0.6;
+      materials.metal.envMapIntensity = materials['deco:metal'].envMapIntensity = materials.pewter.envMapIntensity = materials.oil.envMapIntensity = materials['deco:oil'].envMapIntensity = materials.string.envMapIntensity = materials['string:fine'].envMapIntensity = light ? 1 : 0.6;
       materials.bore.uniforms.power.value = light ? 1 : 0.6;
       lensPower.value = light ? 1 : 0.5;
       materials.knob.envMapIntensity = paint;
