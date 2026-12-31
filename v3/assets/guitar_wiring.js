@@ -32,6 +32,15 @@ const WIRING = {
 export const wiringOf = (pre, shape) => WIRING[pre][shape];
 /** 形のつまみの役目。count = 絵のつまみの数 */
 export const potsOf = (spec, count) => spec.pots.split(' ').filter((name) => !(count === 3 && name === 'M')); // 5弦のスティングレイは中音のつまみが無い
+/** つまみの役目の名前。roles = その楽器の役目の並び、eq = TRBX の電池で動く回路、on = そのアクティブ側 */
+export function knobName(roles, name, { eq = false, on = true } = {}) {
+  if (eq) return { V: 'マスターボリューム', B: 'ベース', F: 'バランス', M: 'ミドル', T: on ? 'トレブル' : 'マスタートーン' }[name];
+  const [kind, n] = name;
+  if (kind === 'B' || kind === 'M' || kind === 'F') return { B: 'ベース', M: 'ミドル', F: 'ブレンド' }[kind];
+  const text = kind === 'V' ? 'ボリューム' : 'トーン';
+  if (n === undefined) return `マスター${text}`;
+  return `${n === '0' ? 'フロント' : roles.includes('V0') ? 'リア' : 'センター・リア'}${text}`;
+}
 /** n 番目のつまみが、真ん中を基準に上げ下げするものか（電池で動く形の低音・中音・高音とバランサー） */
 export const halfway = (pre, shape, n, count) => { const spec = WIRING[pre][shape], name = spec && potsOf(spec, count)[n]; return name === 'B' || name === 'M' || (spec?.type === 'trbx' && (name === 'F' || name === 'T')); };
 

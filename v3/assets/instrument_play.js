@@ -4,6 +4,7 @@
  *  楽器 → 数字は instrument_sound.js、数字 → 波形は instrument_voice.js（Worker）。ここは再生と、押す所だけを持つ。
  *  鳴らす道具（AudioContext）は、最初に押したときに作る。計算した音は、楽器か設定が変わるまで使い回す。
  * ===================================================================== */
+import { knobName } from './guitar_wiring.js';
 import { soundOf } from './instrument_sound.js';
 import { AMPS, backOf, knobsAt } from './instrument_amp.js';
 import { handsOf, netOf, restOf, rewind } from './instrument_voice.js';
@@ -53,13 +54,8 @@ export const el = (tag, attrs = {}, ...children) => {
 /** つまみの名前。鳴り方が変わらないつまみは null */
 function labelOf(sound, name, on) {
   if (name[0] === 'R') return name === 'RV' ? 'プリセットボリューム' : 'プリセットトーン'; // ジャズマスターの、上の角の回路
-  if (sound.eq) return { V: 'ボリューム', B: 'ベース', F: 'バランス', M: 'ミドル', T: on ? 'トレブル' : 'トーン' }[name];
-  const own = sound.knobs.includes('V0'), [kind, n] = name;
-  if (kind === 'B' || kind === 'M') return null; // スティングレイ。回路の値がわからない
-  if (kind === 'F') return 'ブレンド';
-  const text = kind === 'V' ? 'ボリューム' : 'トーン';
-  if (n === undefined) return own && kind === 'V' ? 'マスターボリューム' : text;
-  return `${n === '0' ? 'フロント' : own ? 'リア' : 'センター・リア'}${text}`;
+  if (!sound.eq && (name[0] === 'B' || name[0] === 'M')) return null; // スティングレイ。回路の値がわからない
+  return knobName(sound.knobs, name, { eq: sound.eq, on });
 }
 /** onTurn = つまみの位置が変わったとき（3D のつまみの絵を合わせる）、voice = instrument_voice.js の URL、amps = instrument_amp.js の URL、onFlow = 鳴っている間の電流（instrument_xray.js の光らせる関数に渡す）、touchable() = 3D の弦に触れて弾けるか（省くと、弾く欄が開いている間）、onRing(弦, フレット, 揺れ, いつから, 今の時刻を返す関数) = 弦が鳴り始めたとき。揺れが null なら止めたとき */
 export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing, touchable = null }) {

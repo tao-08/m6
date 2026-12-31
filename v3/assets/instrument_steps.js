@@ -18,6 +18,8 @@ import { RAW } from './instrument_fx_sand.js';
 import { FITS, fitOf } from './guitar_choice.js';
 import { BOLT_ON, GLITTER, PRS } from './guitar_rules.js';
 import { FIVE_OF } from './guitar_shapes.js';
+import { knobName } from './guitar_wiring.js';
+import { soundOf } from './instrument_sound.js';
 
 const { FaceParts } = window;
 
@@ -101,6 +103,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
 
   const fresh = () => ({ step: { gt: 'body', ba: 'body' }, card: { gt: 0, ba: 0 }, wood: {}, neck: {}, painted: {}, board: {}, figure: {}, varnished: {}, seated: {} });
   const pre = () => sim.kind();
+  let seat = 0; // ノブを付ける所
   const value = (name) => sim.parts()[pre() + name];
   const headless = () => pre() === 'gt' && FaceParts.HEADLESS_GT.includes(value('Shape'));
   const acoustic = () => pre() === 'gt' && value('Shape') === FaceParts.ACOUSTIC;
@@ -413,11 +416,46 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       case 'cover': return [...g.guards(), ...(boarded() ? [] : closing())];
       case 'mount': return [...(boarded() === 'pots' ? pickups() : []), ...closing()];
       case 'bridge': return [...g.bridge(), ...metal('bridge'), ...g.screws('bridge')];
-      case 'knob': return [...Array.from({ length: knobCount() }, (_, n) => g.knobAt(n, knobCount(), own.seated[p]?.[n], (kind) => pickKnob(n, kind))), ...g.knobs().slice(1), ...metal('knob')];
+      case 'knob': return [...knobCard(), ...g.knobs().slice(1), ...metal('knob')];
       case 'pin': return [...g.pins(), ...g.screws('pin')];
       case 'finish': return [...g.stickers(), ...(has('Wrap') ? g.toggles(['Wrap']) : []), ...g.strings()];
       default: return [g.done(restart)];
     }
+  }
+  /** ノブは1枚のカードで、付ける所を選んでから種類を選ぶ。付けた所には印を付ける */
+  function knobCard() {
+    const count = knobCount();
+    if (!count) return [];
+    seat = Math.min(seat, count - 1);
+    const n = seat;
+    const group = sim.groups.knobAt(n, own.seated[pre()]?.[n], (kind) => pickKnob(n, kind));
+    const { knobs: roles, eq } = soundOf(sim.parts(), pre());
+    const nameAt = (i) => (roles[i] ? knobName(roles, roles[i], { eq }) : `ノブ ${i + 1}`);
+    if (count > 1) {
+      group.querySelector('.isim-thumbs').before(el('div', { class: 'tabs isim-tabs isim-knob-seats' }, ...Array.from({ length: count }, (_, i) => el('button', {
+        type: 'button', class: i === n ? 'tab is-active' : 'tab', 'aria-pressed': String(i === n), on: { click: () => pickSeat(i) },
+      }, nameAt(i), own.seated[pre()]?.[i] && el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: 'check' })))));
+    }
+    return [group];
+  }
+  function pickSeat(i) {
+    if (seat === i) return;
+    seat = i;
+    sim.redraw();
+  }
+  /** 3D の上で押した所が、ノブの付く所なら選ぶ。(x, y) = 画面の中の位置（-1〜1）、size = 画面の大きさ(px) */
+  function tap({ x, y }, size) {
+    const mesh = sim.object()?.children[0];
+    if (!on || current().id !== 'knob' || !mesh?.userData.knobs) return;
+    mesh.updateWorldMatrix(true, false);
+    let best = null;
+    for (let i = 0; i < knobCount(); i++) {
+      const at = mesh.userData.knobs[i];
+      const point = sim.project(mesh.localToWorld(new mesh.position.constructor(at.x, at.y, at.z)));
+      const far = Math.hypot((point.x - x) * size.w / 2, (point.y - y) * size.h / 2);
+      if (far < 32 && (!best || far < best.far)) best = { i, far };
+    }
+    if (best) pickSeat(best.i);
   }
   /** パーツの色は全部の部品で同じなので、初めに付ける工程でだけ選ぶ */
   function metal(id) {
@@ -592,7 +630,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     get on() { return on; },
     get last() { return on && current().id === 'done'; },
     get stickable() { return on && ['finish', 'done'].includes(current().id); },
-    card, start, renderNav, toggle, enter,
+    card, start, renderNav, toggle, enter, tap,
     skip: () => mover.skip(),
     shapeParts,
     /** 3D を作り直した直後に、今の工程の姿にする */
@@ -613,6 +651,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       const flying = [...new Set(names.flatMap((name) => PART_OF[name] || []))].filter((name) => state().show.includes(name));
       stay();
       mover.skip();
+      const keep = sim.here(); // 自分で決めた視点は、選んだあとも変えない
       if (current().id === 'knob' && names.includes('Knobs')) {
         const put = seats().flatMap((_, n) => (knobAt(next, pre(), n) !== knobAt(sim.parts(), pre(), n) ? [n] : []));
         change();
@@ -620,12 +659,12 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       } else if (current().id !== 'done' && names.every((name) => name === 'String' || name === 'Wrap')) change(); // 弦は最後に張るので、まだ見えない
       else if (names.includes('Shape')) {
         change();
-        const view = viewOf('body');
-        sim.home(view);
+        sim.home(viewOf('body'));
+        const view = keep || viewOf('body');
         mover.attach(sim.object(), [{ names: ['body'], view, ...state() }], { ...state(), view });
       } else if (flying.length === 1 && flying[0] === 'bind') {
         sound.wake();
-        mover.play([{ effect: binding }], { change, sim, painted: Boolean(own.painted[pre()]), from: { ...sim.parts() }, home: viewOf(current().id) });
+        mover.play([{ effect: binding }], { change, sim, painted: Boolean(own.painted[pre()]), from: { ...sim.parts() }, home: keep || viewOf(current().id) });
       } else if (flying.length) {
         change();
         // 替えた部品のある側へ回る
@@ -640,7 +679,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
         const entry = effectOf(names, pre(), next, painting) || { effect: spray, plain: true };
         sound.wake();
         if (entry.effect.faces) { mover.skip(); sim.look(viewOf(current().id), 1); } // 杢の動きは胴の面が見えないと出せないので、回していても正面に戻す
-        mover.play([entry], { change, sim, painted: Boolean(own.painted[pre()]), from: { ...sim.parts() }, color: painting ? colorOf(names) : null, home: viewOf(current().id, sim.behind()) });
+        mover.play([entry], { change, sim, painted: Boolean(own.painted[pre()]), from: { ...sim.parts() }, color: painting ? colorOf(names) : null, home: keep || viewOf(current().id, sim.behind()) });
       }
       else change();
     },
