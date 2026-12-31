@@ -89,10 +89,16 @@ export function createAmpFront({ label: nameOf, turn, makeCable = null }) {
     shot = t >= 1 || !from ? to : { center: from.center.clone().lerp(to.center, t), spin: from.spin.clone().slerp(to.spin, t), far: from.far + (to.far - from.far) * t, x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
     camera.position.set(0, 0, 1).applyQuaternion(shot.spin).multiplyScalar(shot.far).add(shot.center);
     camera.quaternion.copy(shot.spin);
+    depth();
     camera.setViewOffset(w, h, w / 2 - shot.x, h / 2 - shot.y, w, h); camera.updateMatrixWorld(); // 描く前に、画面の場所を立体の場所へ直すのに使う
     camera.updateMatrixWorld();
     paint();
     goal.moved?.();
+  }
+  /** 描く奥行きを、アンプの前後だけに絞る。広いままだと、スマホで印字の板と下の黒い板の前後が決まらず、縞になる。シールドは手前の床へ 2m ほど伸びる */
+  function depth() {
+    const far = camera.position.distanceTo(way.set(0, amp.size.y / 2, amp.size.z / 2)), reach = amp.size.length() / 2;
+    camera.near = Math.max(0.01, far - reach - (gazing() || !cable ? 0.1 : 2)); camera.far = far + reach + 2;
   }
   const paint = () => renderer.render(scene, camera);
   const ease = (t) => 1 - (1 - t) ** 3;
@@ -118,6 +124,7 @@ export function createAmpFront({ label: nameOf, turn, makeCable = null }) {
     camera.position.copy(center).addScaledVector(normal, Math.cos(view.yaw) * flat * far).addScaledVector(right, Math.sin(view.yaw) * flat * far).addScaledVector(up, Math.sin(view.pitch) * far);
     camera.up.copy(up);
     camera.lookAt(center);
+    depth(); camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     renderer.render(scene, camera);
   }
