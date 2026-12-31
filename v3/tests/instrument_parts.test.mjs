@@ -9,7 +9,8 @@ const stub = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => stub())
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: stub }) };
 const { createGuitar, createBass } = await import('../assets/face_items.js');
 const meta = await import('../assets/face_instrument_meta.js');
-const { headShapesFor, pegsFor, FITS, fitOf, withFit } = await import('../assets/guitar_choice.js');
+const { headShapesFor, headStandard, pegsFor, FITS, fitOf, withFit } = await import('../assets/guitar_choice.js');
+const { bodyOf } = await import('../assets/guitar_shapes.js');
 
 const { KNOB_SPOTS, knobAt, withKnobAt } = await import('../assets/guitar_choice.js');
 const { SCREW_PARTS, screwColorOf, withScrewColor } = await import('../assets/guitar_screws.js');
@@ -134,6 +135,13 @@ for (const pre of ['gt', 'ba'].filter((_, i) => !step || i === step - 1)) {
     assert.equal(hash(make('gt', 2, horn)), hash(make('gt', 2)), 'ほかの形にもヘッドが付く');
     assert.equal(hash(createGuitar(FaceParts.normalize({ gtShape: EX, ...horn }), 2)), hash(createGuitar(FaceParts.normalize({ gtShape: EX }), 2)), 'コレクションのヘッドが変わる');
     assert.deepEqual([EX, 2].map((gtShape) => headShapesFor({ gtShape }, 'gt')), [[0, 1], [0]]);
+    // モデルの標準は、どの項目も保存できる値で、胴の裏にもフチが付き、切り替えはノブの側へ移る
+    const model = Object.fromEntries(Object.entries(headStandard('gt', 1)).map(([key, value]) => [`gt${key}`, value]));
+    const kept = FaceParts.normalize({ gtShape: EX, ...model });
+    for (const [key, value] of Object.entries(model)) assert.equal(kept[key], value, `${key}: 標準の値が残らない`);
+    assert.deepEqual(headStandard('gt', 0), {});
+    assert.ok(bodyOf({ ...kept, real: true }).backBinding && !bodyOf(kept).backBinding);
+    assert.notEqual(hash(make('gt', EX, model)), hash(make('gt', EX, { ...model, gtFit: 0 })));
     assert.deepEqual([make('gt', 0).userData.choices.plates, make('gt', 2).userData.choices.plates], [[0, 2, 3, 4, 5], []], 'ネジ止めの形だけに板が付く');
   }
   console.log(`  ok   部品: ${pre} のすべての選択肢とすべての形を描ける`);

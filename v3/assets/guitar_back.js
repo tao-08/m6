@@ -246,10 +246,11 @@ export function revstarBack(b, { body, rim, metal, detail, pin }) {
   return [ringOf(outline(lid, true), 60)];
 }
 /** エクスプローラーの裏: つまみの並びに沿った、両端の丸い細長いふた */
-export function explorerBack(b, { knobs, rim, metal }) {
-  const [[ax, ay], [bx, by]] = [knobs[0], knobs.at(-1)];
+export function explorerBack(b, { knobs, rim, metal, lid: [half, aside] = [17, 0] }) { // lid = ふたの半分の幅と、つまみの列から外側へずらす幅（mm）
+  const [first, last] = [knobs[0], knobs.at(-1)], long = Math.hypot(last[0] - first[0], last[1] - first[1]);
+  const [[ax, ay], [bx, by]] = [first, last].map(([x, y]) => [x - (last[1] - first[1]) / long * aside * MM, y + (last[0] - first[0]) / long * aside * MM]);
   const past = 9 * MM / Math.hypot(bx - ax, by - ay); // 端のつまみから、丸い端の中心まで
-  const [from, to, r] = [[ax + (ax - bx) * past, ay + (ay - by) * past], [bx + (bx - ax) * past, by + (by - ay) * past], 17 * MM];
+  const [from, to, r] = [[ax + (ax - bx) * past, ay + (ay - by) * past], [bx + (bx - ax) * past, by + (by - ay) * past], half * MM];
   const turn = Math.atan2(to[1] - from[1], to[0] - from[0]);
   const lid = new THREE.Shape().absarc(to[0], to[1], r, turn - PI / 2, turn + PI / 2).absarc(from[0], from[1], r, turn + PI / 2, turn + PI * 1.5);
   b.add(new THREE.ExtrudeGeometry(lid, { depth: 0.0016, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -rim - 0.0016), '#1c1b1e', { finish: 'plastic' });

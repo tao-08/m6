@@ -13,7 +13,7 @@ import { createReal } from './instrument_real.js';
 import { createPlayer, el } from './instrument_play.js';
 import { windingOf, knobNamesOf } from './instrument_sound.js';
 import { NECK_KIND, neckKindOf, BOARD_KINDS, GLITTER, woodCuts, neckFinishOf, bodyFinishStandard } from './guitar_rules.js';
-import { FITS, fitOf, withFit, headShapeOf, headShapesFor, hasPegButton, knobAt, KNOB_SPOTS, knobsWith } from './guitar_choice.js';
+import { FITS, fitOf, withFit, headShapeOf, headShapesFor, headStandard, hasPegButton, knobAt, KNOB_SPOTS, knobsWith } from './guitar_choice.js';
 import { SCREW_PARTS, screwColorOf, withScrewColor } from './guitar_screws.js';
 import { puColorOf, PICKUP_BLACK_HUM } from './guitar_pickup.js';
 import { isOil } from './guitar_paint.js';
@@ -305,25 +305,30 @@ function resize() {
   render();
 }
 
-/** シェイプごとのノーマル仕様。返すのはその種類の項目だけ */
-function standardParts(kind, shape) {
+/** シェイプごとのノーマル仕様。返すのはその種類の項目だけ。model = ヘッドの違うモデル（headShapesFor の番号） */
+function standardParts(kind, shape, model = 0) {
   const data = { [`${kind}Shape`]: shape };
-  for (const [name, value] of Object.entries(FaceParts.SHAPE_DEFAULTS[kind]?.[shape] || {})) data[kind + name] = value;
+  for (const [name, value] of Object.entries({ ...FaceParts.SHAPE_DEFAULTS[kind]?.[shape], ...headStandard(kind, model) })) data[kind + name] = value;
   const all = FaceParts.normalize(data);
   return Object.fromEntries(Object.keys(FaceParts.FIELDS)
     .filter((key) => key.startsWith(kind) && /[A-Z]/.test(key[kind.length]))
     .map((key) => [key, all[key]]));
 }
 
-const isStandard = () => Object.entries(standardParts(instrument, parts[`${instrument}Shape`])).every(([key, value]) => parts[key] === value);
+/** 今のヘッドのモデル。標準は 0 */
+const headModelOf = (pre) => (pre !== 'kb' && headShapeOf(parts, pre) ? fitOf(parts[`${pre}Fit`], 'HeadShape') : 0);
+/** 今のシェイプとモデルのノーマル仕様 */
+const standardNow = (pre = instrument) => standardParts(pre, parts[`${pre}Shape`], headModelOf(pre));
+
+const isStandard = () => Object.entries(standardNow()).every(([key, value]) => parts[key] === value);
 
 /** 今のシェイプのノーマル仕様での値。選択肢に薄い背景を付ける目印に使う。シェイプ自身には標準がない */
-const standardOf = (key) => (key.endsWith('Shape') ? null : standardParts(instrument, parts[`${instrument}Shape`])[key]);
+const standardOf = (key) => (key.endsWith('Shape') ? null : standardNow()[key]);
 const standardClass = (name, on) => (on ? `${name} is-standard` : name);
 
 /** 今のシェイプのノーマル仕様に戻す。貼ったステッカーは残す */
 function resetParts() {
-  const standard = standardParts(instrument, parts[`${instrument}Shape`]);
+  const standard = standardNow();
   for (const key of Object.keys(standard)) touched.delete(key);
   setParts(standard, false);
 }
@@ -512,8 +517,7 @@ function optionThumb(key, val, focus, looks = null) {
   else if (name !== 'Guard') changes[`${pre}Guard`] = 0;
   else changes[`${pre}GuardColor`] = FaceParts.settleGuard({ ...parts, [key]: val }, parts, { [key]: val }, touched)[`${pre}GuardColor`];
   if (name === 'Bind') changes[`${pre}BindBody`] = 1;
-  if (focus[0] === 'peg') changes[`${pre}Fit`] = withFit(0, 'HeadShape', fitOf(parts[`${pre}Fit`], 'HeadShape')); // ペグは、付け替えたヘッドに付けて写す
-  const p = FaceParts.normalize({ ...standardParts(pre, parts[`${pre}Shape`]), ...changes, [key]: val });
+  const p = FaceParts.normalize({ ...standardNow(pre), ...changes, [key]: val });
   const idOf = (q) => `option:${focus}:${JSON.stringify(Object.entries(q).filter(([k]) => k.startsWith(pre)))}`;
   // 金具の色を一度変えた後は、1回の組み立てでほかの色もまとめて撮り、しまっておく（オイルスリックは材質が違うので別）。
   // 開いただけのときは撮らない（1枚あたりが遅くなる）
@@ -1470,18 +1474,19 @@ function pickGuardModel(i) {
   setParts({ [key]: i }, false);
 }
 
-const HEAD_EDGE = 1; // gtBind・baBind の番号。白の一重
-/** ヘッドの違いが別のモデルになる形。無ければ undefined。角付きのヘッドは白い縁も形の一部なので、選ぶとヘッドのバインディングも付ける */
+/** ヘッドの違いが別のモデルになる形。無ければ undefined。選ぶとそのモデルの標準になる（自分で変えた項目は残す） */
 function headModels(pre) {
   const heads = pre === 'kb' ? [] : headShapesFor(parts, pre);
   if (heads.length < 2) return undefined;
-  const [fit, bind, onBody, onHead] = ['Fit', 'Bind', 'BindBody', 'BindHead'].map((name) => pre + name);
-  const chosen = fitOf(parts[fit], 'HeadShape'), current = heads.includes(chosen) ? chosen : 0;
-  const edge = (i) => {
-    if (i) return { [onHead]: 1, ...(parts[bind] && parts[onBody] ? {} : { [bind]: HEAD_EDGE, [onBody]: 0 }) }; // 胴に付けたバインディングがあれば、ヘッドもそれにそろえる
-    return parts[bind] === HEAD_EDGE && !parts[onBody] ? { [bind]: 0, [onBody]: 1, [onHead]: 0 } : {};
+  const shape = parts[`${pre}Shape`], current = headModelOf(pre);
+  const pick = (i) => {
+    if (i === current) return;
+    if (steps?.on) { setParts(steps.shapeParts(shape, i), false); return; }
+    const [from, to] = [current, i].map((model) => standardParts(pre, shape, model));
+    const changes = Object.fromEntries(Object.entries(to).filter(([key, value]) => value !== from[key] && !touched.has(key)));
+    setParts({ ...changes, [`${pre}Fit`]: withFit(parts[`${pre}Fit`], 'HeadShape', i) }, false);
   };
-  return heads.map((i) => ({ name: HEAD_SHAPE_NAMES[i], on: i === current, pick: () => { if (i !== current) setParts({ [fit]: withFit(parts[fit], 'HeadShape', i), ...edge(i) }, false); } }));
+  return heads.map((i) => ({ name: HEAD_SHAPE_NAMES[i], on: i === current, pick: () => pick(i) }));
 }
 
 /** モデルの選択。variants = [{ name, on, pick }] */

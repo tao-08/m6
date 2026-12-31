@@ -2,7 +2,8 @@
 import * as THREE from './toon/vendor/three.module.js';
 import { FaceParts, PI, forColor } from './face_shapes.js';
 import { HORN_HEAD } from './guitar_head_data.js';
-import { METALS, OIL } from './guitar_paint.js';
+import { CLEAR_GUARD, METALS, OIL } from './guitar_paint.js';
+import { EXPLORER_HORN } from './guitar_shapes_gibson.js';
 import { BOLT_ON, HEAD_ANGLES, MM } from './guitar_rules.js';
 import { tunerRoom } from './instrument_hardware.js';
 import { clearKnob, cutKnob, knurledKnob, printedKnob, flutedKnob, rimmedKnob, chickenKnob, woodKnob, FULL, LINED } from './guitar_knob.js';
@@ -69,12 +70,16 @@ export const platesFor = (p, pre, c) => (BOLT_ON[pre].includes(p[`${pre}Shape`])
 export const plateOf = (p, pre, c) => { const pick = fitOf(p[`${pre}Fit`], 'Plate'); return platesFor(p, pre, c).includes(pick) ? pick : 0; };
 
 /* ----- ヘッドの形。データは guitar_head_data.js ----- */
-// angle = ネックから後ろへ倒れる角度（度）、shapes = 付けられる形（gtShape・baShape）
-const HEAD_SHAPES = { gt: [null, { head: HORN_HEAD, angle: 14, shapes: [8] }], ba: [null] };
+// angle = ネックから後ろへ倒れる角度（度）、shapes = 付けられる形（gtShape・baShape）、body = 胴の違う項目、
+// standard = このモデルの標準（SHAPE_DEFAULTS と違う項目だけ）
+const HORN_STANDARD = { Color: 0, BodyFinish: 1, Grain: 0, Wood: 11, GuardColor: CLEAR_GUARD, Bind: 1, BindBody: 1, BindHead: 1, PuF: 3, PuR: 3, PuColor: 1, PuColorR: 2, PuRing: 1, Knob: 9, KnobColor: 5 };
+const HEAD_SHAPES = { gt: [null, { head: HORN_HEAD, angle: 14, shapes: [8], body: EXPLORER_HORN, standard: HORN_STANDARD }], ba: [null] };
 /** 付けられるヘッドの番号。標準だけの形は [0] */
 export const headShapesFor = (p, pre) => HEAD_SHAPES[pre].flatMap((pick, i) => (!pick || pick.shapes.includes(p[`${pre}Shape`]) ? [i] : []));
-/** 選んだヘッド { head, angle }。標準なら null */
+/** 選んだヘッド（HEAD_SHAPES の中身）。標準なら null */
 export const headShapeOf = (p, pre) => { const pick = fitOf(p[`${pre}Fit`], 'HeadShape'); return headShapesFor(p, pre).includes(pick) ? HEAD_SHAPES[pre][pick] : null; };
+/** モデルの標準。項目の名前は gt・ba を除いたもの。pick = headShapesFor の番号 */
+export const headStandard = (pre, pick) => (pick ? { ...HEAD_SHAPES[pre][pick].standard, Fit: withFit(0, 'HeadShape', pick) } : {});
 /** ヘッドがネックから後ろへ倒れる角度（度） */
 export const headAngleOf = (p, pre) => (p.real && headShapeOf(p, pre)?.angle) || HEAD_ANGLES[pre][p[`${pre}Shape`]] || 0;
 
