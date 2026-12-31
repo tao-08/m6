@@ -8,7 +8,7 @@
  *  真空管の外形は JJ のデータシートの寸法と写真（EL34 だけ Philips）に合わせた。
  *  1本に2つ入った真空管の組み合わせは回路図の番号どおり。使わない半分（別のチャンネルの分と、計算で省いた段）は光らせない
  * ===================================================================== */
-import { POINTS } from './instrument_amp.js';
+import { POINTS, columnOf } from './instrument_amp.js';
 import { SIZE_DSL, SPACE_DSL, drawDsl, used } from './instrument_amp_dsl.js';
 import { drawFlat, sizeOf } from './instrument_amp_flat.js';
 import { SPACE_TWIN } from './instrument_amp_twin.js';
@@ -102,11 +102,11 @@ export function createAmpView() {
     return [svg('rect', { x, y, width: w, height: h, rx: 2.5, fill: '#0c1411', stroke: '#33413a' }), line, dot];
   }
   /** 信号の線。ch の揺れに合わせて、粒が行ったり来たりする */
-  function wire(ch, d, side, { oneway = false, tube = true, color = '#b87a3d', width = 3.4, when } = {}) {
+  function wire(ch, d, side, { oneway = false, tube = true, color = '#b87a3d', width = 3.4, when, other } = {}) {
     const flow = svg('path', { d, class: 'isim-circuit__flow', opacity: 0.15 });
     flow.style.stroke = HALVES[side];
     let phase = 0;
-    parts.push({ ch, tube, when, show(level, swing, dt) {
+    parts.push({ ch, tube, when, other, show(level, swing, dt) {
       const size = oneway ? level : Math.abs(swing);
       phase = oneway ? (phase - dt * 60 * level) % 14 : swing * 10;
       flow.setAttribute('opacity', (0.12 + 0.88 * Math.min(1, size * 1.6)).toFixed(3));
@@ -132,9 +132,10 @@ export function createAmpView() {
     head = still.matches ? 0.25 : head + dt / (span(kind) * SLOW);
     if (head >= 1) { head %= 1; if (next) show(next); }
     const at = Math.min(POINTS - 1, Math.floor(head * POINTS));
-    for (const { ch, tube, when, show: move } of parts) {
+    const column = knobs.jack && columnOf(kind, knobs.jack);
+    for (const { ch: own, tube, when, other, show: move } of parts) {
       if (!used(when, mode)) { move(0, 0, 0); continue; }
-      const v = shot[at * n + ch], level = scale(ch, v);
+      const ch = other?.[column] ?? own, v = shot[at * n + ch], level = scale(ch, v);
       move(tube ? Math.max(0, level) : Math.abs(level), tube ? Math.max(-1, Math.min(1, (v - rest[ch]) / (tops[ch] - rest[ch]))) : level, dt);
     }
     model?.draw();
