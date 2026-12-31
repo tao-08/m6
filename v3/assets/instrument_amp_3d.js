@@ -197,13 +197,13 @@ export function createInside(space, whole = null) {
   space.build?.({ X, Z, box, rod, can, transformer, block, matte, metal, black, iron, bell, rear, face, ring: (px, py) => { const ring = add(new THREE.TorusGeometry(0.2, 0.06, 8, 20), black, X(px), -0.03, Z(py)); ring.rotation.x = Math.PI / 2; } });
 
   /* ----- 信号の線 ----- */
-  function road({ ch, color, side = 0, oneway = false, tube = true, when, thick = 1 }, points) {
+  function road({ ch, color, side = 0, oneway = false, tube = true, when, other, thick = 1 }, points) {
     pivot = whole ? whole.root : scene;
     const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal'), long = curve.getLength(), steps = Math.max(12, Math.round(long * 9)), r = (color === 'shield' ? 0.06 : 0.036) * thick;
     add(new THREE.TubeGeometry(curve, steps, r, 7), matte(space.wires[color], 0.5));
     const mesh = add(new THREE.TubeGeometry(curve, steps, r * 1.35, 7), flowing(SIDES[side], Math.max(2, Math.round(long / 0.42 / thick))), 0, 0, 0, 3), { uniforms } = mesh.material;
     let phase = 0;
-    parts.push({ ch, tube, when, show(level, swing, dt) {
+    parts.push({ ch, tube, when, other, show(level, swing, dt) {
       const size = Math.min(1, (oneway ? level : Math.abs(swing)) * 1.6);
       phase = oneway ? (phase + dt * 4.3 * level) % 1 : swing * 0.72;
       uniforms.level.value = size; uniforms.shift.value = phase;
