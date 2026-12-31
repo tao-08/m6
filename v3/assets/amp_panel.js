@@ -1219,3 +1219,6 @@ export function createAmpPanel(kind) {
     },
   };
 }
+
+/* 形の道具は、スネアの3D（snare_model.js）でも使う */
+export { crease, grid, loft, frameLine, brick, spin, fluted, cord, canvas, texture };
