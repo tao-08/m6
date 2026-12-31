@@ -8,17 +8,7 @@
  *  真空管の外形は JJ のデータシートの寸法と写真（EL34 だけ Philips）に合わせた。
  *  1本に2つ入った真空管の組み合わせは回路図の番号どおり。使わない半分（別のチャンネルの分と、計算で省いた段）は光らせない
  * ===================================================================== */
-import { POINTS, columnOf } from './instrument_amp.js';
-import { SIZE_DSL, SPACE_DSL, drawDsl, used } from './instrument_amp_dsl.js';
-import { drawFlat, sizeOf } from './instrument_amp_flat.js';
-import { SPACE_TWIN } from './instrument_amp_twin.js';
-import { SPACE_AC30 } from './instrument_amp_ac30.js';
-import { SPACE_JC } from './instrument_amp_jc.js';
-import { SPACE_SVT } from './instrument_amp_svt.js';
-import { SPACE_BASSMAN } from './instrument_amp_bassman.js';
-import { SPACE_ORANGE } from './instrument_amp_orange.js';
-import { SPACE_HARTKE } from './instrument_amp_hartke.js';
-import { SIZE_2203, SPACE_2203, draw2203 } from './instrument_amp_2203.js';
+import { AMPS, POINTS, columnOf } from './instrument_amp.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const svg = (tag, attrs = {}, ...children) => {
@@ -33,19 +23,15 @@ const SLOW = 100; // 何倍ゆっくり見せるか
 const HALVES = ['#ffe27a', '#7ad0ff']; // 押す側と引く側の色
 // 外側の太さと、足を除いた高さ（mm）。base = 黒い台の高さ
 const SIZE = { small: [22, 49, 0], EL84: [22, 71, 0], EL34: [33, 98, 14], '6L6GC': [38, 100, 16], 6550: [43, 110, 17] };
-/** 実物の配置。2D と 3D を1つの表から作る */
-const placed = (space) => ({ size: sizeOf(space), draw: (kit) => drawFlat(space, kit), space, whole: true });
-const LAYOUT = {
-  fender: placed(SPACE_TWIN),
-  marshall: { size: SIZE_2203, draw: draw2203, space: SPACE_2203, whole: true },
-  dsl: { size: SIZE_DSL, draw: drawDsl, space: SPACE_DSL, whole: true },
-  orange: placed(SPACE_ORANGE), vox: placed(SPACE_AC30), jc: placed(SPACE_JC),
-  hartke: { ...placed(SPACE_HARTKE), bass: true },
-  svt: { ...placed(SPACE_SVT), bass: true }, bassman: { ...placed(SPACE_BASSMAN), bass: true },
-};
-/** 外側ごと見られるアンプか */
-export const hasWhole = (kind) => LAYOUT[kind].whole;
-const span = (kind) => (LAYOUT[kind].bass ? 0.034 : 0.017); // 低い E の1周期より長く
+/** 全機種の部品の並び（instrument_amp_layout.js）。楽器を見るだけなら要らないので、画面が出たあとの手の空いた時間か、開いたときに読む */
+let laid = null, laying = null;
+const lay = () => (laying ??= import('./instrument_amp_layout.js').then((m) => { laid = m; }, (error) => { laying = null; throw error; }));
+function layLater() {
+  if (navigator.connection?.saveData) return; // 通信を節約する設定なら、開くまで読まない
+  const go = () => lay().catch(() => {}), wait = () => ('requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 15000 }) : setTimeout(go, 3000));
+  if (document.readyState === 'complete') wait(); else window.addEventListener('load', wait, { once: true });
+}
+const span = (kind) => (AMPS[kind].bass ? 0.034 : 0.017); // 低い E の1周期より長く
 
 export function createAmpView() {
   const root = svg('svg', { class: 'isim-circuit isim-ampview', role: 'img', 'aria-label': 'アンプの中を流れる電流' });
@@ -134,7 +120,7 @@ export function createAmpView() {
     const at = Math.min(POINTS - 1, Math.floor(head * POINTS));
     const column = knobs.jack && columnOf(kind, knobs.jack);
     for (const { ch: own, tube, when, other, show: move } of parts) {
-      if (!used(when, mode)) { move(0, 0, 0); continue; }
+      if (!laid.used(when, mode)) { move(0, 0, 0); continue; }
       const ch = other?.[column] ?? own, v = shot[at * n + ch], level = scale(ch, v);
       move(tube ? Math.max(0, level) : Math.abs(level), tube ? Math.max(-1, Math.min(1, (v - rest[ch]) / (tops[ch] - rest[ch]))) : level, dt);
     }
@@ -149,14 +135,21 @@ export function createAmpView() {
     const n = channels();
     for (const { ch, trace: line } of parts) line?.((i) => scale(ch, shot[i * n + ch]));
   }
+  /** 平面の絵。先に波形が届いていれば、それも描く */
+  function flat() {
+    const { size: [w, h], draw } = laid.LAYOUT[kind];
+    root.setAttribute('viewBox', `0 0 ${w} ${h}`); root.classList.add('is-wide');
+    root.replaceChildren(svg('rect', { width: w, height: h, rx: 12, fill: '#1d2422' }), ...draw({ svg, text, wire, bottle, cell, scope, speaker, lamp, SIZE }));
+    if (shot) trace();
+  }
   /** 3D。波形は下にまとめて置く */
   async function three() {
     const own = kind, way = look, key = `${way}:${own}`, stale = () => kind !== own || look !== way;
     root.classList.remove('is-wide'); root.replaceChildren();
     try {
       if (!made[key]) {
-        const [{ createInside }, whole] = await Promise.all([import('./instrument_amp_3d.js'), way === 'whole' && import('./instrument_amp_whole.js')]);
-        const { space } = LAYOUT[own];
+        const [{ createInside }, whole] = await Promise.all([import('./instrument_amp_3d.js'), way === 'whole' && import('./instrument_amp_whole.js'), lay()]);
+        const { space } = laid.LAYOUT[own];
         made[key] ||= createInside(space, whole ? whole.createWhole(own, space) : null);
       }
     } catch { if (!stale()) { kind = ''; self.draw(own, 'flat', mode, knobs); } return; } // 3D が使えない環境では平面
@@ -188,9 +181,9 @@ export function createAmpView() {
       cancelAnimationFrame(frame); frame = 0;
       box.replaceChildren(root);
       if (look !== 'flat') { three(); return; }
-      const { size: [w, h], draw } = LAYOUT[kind];
-      root.setAttribute('viewBox', `0 0 ${w} ${h}`); root.classList.add('is-wide');
-      root.replaceChildren(svg('rect', { width: w, height: h, rx: 12, fill: '#1d2422' }), ...draw({ svg, text, wire, bottle, cell, scope, speaker, lamp, SIZE }));
+      if (laid) { flat(); return; }
+      root.replaceChildren();
+      lay().then(() => { if (kind === to && look === how) flat(); }, () => { if (kind === to) kind = ''; }); // 読めなければ、次に開いたときにやり直す
     },
     /** 外側のノブを、つまみに合わせて回す */
     turn(to) { knobs = to; if (!model?.turn) return; if (mode) model.setMode(mode); model.turn(knobs); model.draw(); },
@@ -211,5 +204,6 @@ export function createAmpView() {
       if (!frame) { last = fresh; frame = requestAnimationFrame(step); }
     },
   };
+  layLater();
   return self;
 }
