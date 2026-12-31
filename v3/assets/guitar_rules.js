@@ -124,11 +124,11 @@ export function woodCut(n) {
   const spot = Math.floor(n / WOOD_CUTS.length);
   return { shift: [x + ((spot * 5) % WOOD_SPOTS - 3.5) * 0.003, y + spot * 9.7], trait };
 }
-/** その楽器のネックと指板のパターンの番号。色や木の組み合わせから決めるので、同じ楽器はいつも同じ木目になる */
+/** その楽器のネックと指板のパターンの番号。形と胴の色から決めるので、同じ楽器はいつも同じ木目になる。ネックや指板の木を選び直しても変えない */
 export function woodCuts(p, pre) {
   const pick = (salt) => {
     let h = salt;
-    for (const name of ['Shape', 'Color', 'Neck', 'Wood', 'Head']) { h = Math.imul(h ^ ((p[pre + name] || 0) + 1), 0x5bd1e995); h ^= h >>> 15; }
+    for (const v of [p[`${pre}Shape`], p[`${pre}Color`], 0, 0, 0]) { h = Math.imul(h ^ ((v || 0) + 1), 0x5bd1e995); h ^= h >>> 15; }
     return (h >>> 0) % (WOOD_CUTS.length * WOOD_SPOTS);
   };
   return { neck: pick(pre === 'ba' ? 311 : 97), board: pick(pre === 'ba' ? 877 : 541) };
@@ -154,6 +154,7 @@ export const BOARD_DEEP = 0.0036; // 指板の厚み（3.3〜3.9mm）。実物�
 /** 指板の縁の丸み（半径 mm）。外したネックの写真9枚で見た大きさ。ROLL = 上の縁、CORNER = 胴の側の角 */
 export const BOARD_ROLL = 0.9;
 export const BOARD_CORNER = 2.2;
+export const SLOT_FLOOR = 0.6; // ナットの溝の底に残る指板の厚み（mm）
 export const BOARD_SAG = 0.005; // ボルトオンの指板の端の張り出し（約5mm）
 export const HEAD_THICK = 0.0155; // ボルトオンのヘッドの板の厚み（ネックは指板を含めて22mm）
 export const HEAD_FACE = 0.0035; // ボルトオンのヘッドの表の面の高さ。指板の上の面から11.5mm下、裏はネックの裏より5mm後ろになる

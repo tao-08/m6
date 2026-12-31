@@ -69,6 +69,13 @@ export function holePocket(b, outlines, height, { poly, floor, wood, middle, fin
  * 幅は左右別に取り、くびれや角で急に変わらないようにならす
  */
 export function archDome(poly, top, inner, run, carved) {
+  // 輪郭からの距離の表は作るのが重く（グレッチで1本の半分近く）、色を変えても同じ。一度作ったら使い回す
+  const key = `${top}/${inner}/${run}/${carved}/${poly.flat().join()}`;
+  if (!domes.has(key)) domes.set(key, buildDome(poly, top, inner, run, carved));
+  return domes.get(key);
+}
+const domes = new Map();
+function buildDome(poly, top, inner, run, carved) {
   // run がなければ中心が頂点の丸い山。あれば、縁から run の幅をほぼ直線で立ち上げ、内側は緩い天面にする（頂点は中心線のまま）
   const a = 0.3; // 斜面の両端を丸める割合
   const ramp = (t) => { const k = Math.max(0, Math.min(1, t)); return k < a ? k * k / (2 * a * (1 - a)) : k > 1 - a ? 1 - (1 - k) ** 2 / (2 * a * (1 - a)) : (k - a / 2) / (1 - a); };

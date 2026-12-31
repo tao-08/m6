@@ -52,7 +52,7 @@ const woodsOf = (kind = 0) => (woods[kind] ??= {
 });
 const punch = new THREE.MeshBasicMaterial({ stencilWrite: true, stencilRef: 2, colorWrite: false, depthWrite: false, side: THREE.DoubleSide, stencilZPass: THREE.ReplaceStencilOp });
 /** 抜けた穴の先。背景を透かす */
-const see = new THREE.MeshBasicMaterial({ ...marked, color: 0, transparent: true, opacity: 0, blending: THREE.NoBlending, side: THREE.DoubleSide, stencilFunc: THREE.EqualStencilFunc });
+const see = new THREE.MeshBasicMaterial({ ...marked, color: 0, transparent: true, opacity: 0, blending: THREE.NoBlending, side: THREE.FrontSide, stencilFunc: THREE.EqualStencilFunc });
 const glass = new THREE.MeshStandardMaterial({ color: '#d9b98a', roughness: 0.3, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
 
 /** 部品の名前で切り分けた形。頂点は元の形と共有し、面だけを選ぶ。keep(名前)、gone = 出さない面の番号 */
@@ -145,9 +145,13 @@ export function stage(obj, { show, cavity, flying = [], bench = false, load = nu
   group.position.copy(source.position);
   if (cavity.includes('hollow')) cavity = cavity.filter((name) => !source.userData.inside?.[name]?.through); // 表の板を外して見せる間は、板に抜いた穴は要らない
   const wanted = new Set(show);
+  wanted.delete('slot');
+  const uncut = [...show, ...flying].includes('board') && ![...show, ...flying].includes('nut'); // ナットの溝を掘るのは、ナットを付けるとき。それまでは指板が続いて見える
+  const boards = (name) => name === 'board' || name === 'slot';
   const whole = flying.includes('body');
   const apart = whole ? [] : flying;
   for (const name of apart) wanted.delete(name);
+  if (uncut && !apart.includes('board')) wanted.add('slot');
   const add = (geometry, order) => {
     const mesh = new THREE.Mesh(geometry, source.material);
     mesh.renderOrder = order;
@@ -187,7 +191,7 @@ export function stage(obj, { show, cavity, flying = [], bench = false, load = nu
     if (name === 'route' && pocket?.open) group.add(own(pocket.open, bare, ORDER.inside)); // ピックアップの穴の中から、つながった差し込み口が見える
     if (name === 'hollow') group.add(own(set.mask, glass, ORDER.glass));
   }
-  const movers = apart.flatMap((name) => piecesOf(source.geometry, name).flatMap((geometry) => {
+  const movers = apart.flatMap((name) => (name === 'board' && uncut ? [slice(source.geometry, boards)] : piecesOf(source.geometry, name)).flatMap((geometry) => {
     const moves = !carried || carried(name, geometry) === (load !== 'rest');
     if (!moves && load !== 'board') return [];
     const mesh = add(geometry, ORDER.parts);

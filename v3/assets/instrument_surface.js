@@ -98,7 +98,7 @@ float grain(vec3 p) {
 #elif GRAIN_KIND == 17
   return ebonyGrain(p);
 #elif GRAIN_KIND == 18
-  return mapleGrain(p, 1.4, 0.42) - 0.12 * (gNoise(vec2(p.y * 210.0 + 5.0 * gNoise(p.xy * 60.0), p.x * 40.0)) - 0.5); // 焼いたメイプルは年輪が濃く、横の杢も浮く
+  return mapleGrain(p, 1.0, 0.42) - 0.12 * (gNoise(vec2(p.y * 210.0 + 5.0 * gNoise(p.xy * 60.0), p.x * 40.0)) - 0.5); // 焼いたメイプルは年輪が濃く、横の杢も浮く
 #elif GRAIN_KIND == 19
   return walnutGrain(p);
 #elif GRAIN_KIND == 2 || GRAIN_KIND == 20 // マホガニーのような、短い導管と淡い帯
@@ -300,10 +300,10 @@ vec2 ageWorn(vec3 p, vec3 n) {
   float corner = smoothstep(0.12, 0.45, z) * (1.0 - smoothstep(0.8, 0.985, z));
   vec2 c = floor(p.xy * 34.0), f = fract(p.xy * 34.0);
   float dent = step(AGE_KIND == 2 ? 0.78 : AGE_KIND == 3 ? 0.84 : 0.6, gHash(c + 3.0)) * step(0.9, z) * (1.0 - smoothstep(AGE_KIND == 2 ? 0.05 : 0.01, AGE_KIND == 2 ? 0.16 : 0.11, length((f - 0.3 - 0.4 * vec2(gHash(c + 5.0), gHash(c + 8.0))) * vec2(1.0, 0.5 + gHash(c + 1.0))) + (AGE_KIND == 2 ? 0.12 : 0.4) * (fine - 0.5)));
-#if AGE_KIND == 2
+  if (AGE_KIND == 2) {
   float v = corner * 0.5 + (rough - 0.5) * 0.95 + (fine - 0.5) * 0.3;
   return vec2(max(smoothstep(0.25, 0.30, v), dent), 0.0);
-#else
+  }
   // 木の目に沿って縦に裂けた輪郭にする
   float tear = 0.022 * (gCloud(vec2(p.x * 75.0, p.y * 20.0) + p.z * 30.0) - 0.5) + 0.011 * (gCloud(vec2(p.x * 420.0, p.y * 60.0)) - 0.5) + 0.006 * (fine - 0.5);
   float d = 1.0;
@@ -316,7 +316,7 @@ vec2 ageWorn(vec3 p, vec3 n) {
   } else {
     d = min(ageStroke(p.xy, vec2(-0.045, -0.02), vec2(-0.015, -0.07), 0.022, 0.028), ageStroke(p.xy, vec2(-0.118, 0.06), vec2(-0.140, -0.02), 0.008, 0.006));
   }
-#if AGE_KIND == 4
+  if (AGE_KIND == 4) {
   if (n.z > -0.3) {
     d = min(d, ageStroke(p.xy, vec2(-0.105, 0.17), vec2(-0.100, 0.03), 0.040, 0.030));
     d = min(d, ageStroke(p.xy, vec2(-0.105, 0.01), vec2(-0.095, -0.13), 0.040, 0.060));
@@ -325,13 +325,12 @@ vec2 ageWorn(vec3 p, vec3 n) {
   } else d = min(d, ageStroke(p.xy, vec2(-0.05, 0.10), vec2(-0.01, -0.12), 0.050, 0.085));
   d += 0.10 * (gCloud(p.xy * vec2(34.0, 17.0) + p.z * 40.0) - 0.47); // 塗装の島を残す
   d -= 0.028 * corner;
-#else
+  } else {
   d = min(d, 0.03 - 0.024 * corner - 0.045 * (rough - 0.5)); // 縁の欠け
-#endif
+  }
   d += tear;
   float wood = max(1.0 - smoothstep(-0.0006, 0.0006, d), dent);
   return vec2(wood, (1.0 - smoothstep(0.0008, 0.0026, d)) * (1.0 - wood));
-#endif
 }`;
 /** マーブル模様のピックガード。流した絵の具のような筋。1 白とグレー, 2 赤紫, 3 ホワイトパール（貝のような、向きのそろわない細い筋の入ったかけら）, 4 オーロラパール（白い細かい粒が淡い虹色に光る） */
 export const MARBLE_KINDS = { 16: 1, 17: 2, 13: 3, 19: 4, abalone: 5, tortoise: 6, redtortoise: 7 }; // ピックガードの色の番号（英字はバインディングの柄と、絵の付くピックガードのべっ甲） → 模様
@@ -418,12 +417,13 @@ const STICKER_ROUGHNESS = 0.55; // ステッカーの表面の粗さ。塗装の
 export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, stain = 0, metallic = 0, under = 0, cut = 0, porous = 0 }, stickers) {
   const glitter = age === 5 ? 1 : 0; // 「ラメ」は加工の1つとして選ぶが、使い込んだ加工とは別に描く
   if (glitter) age = 0;
-  const key = `${material.type}-${kind}-${depth}-${age}-${marble}-${stain}-${glitter}-${metallic}-${under}-${porous}`;
+  const key = `${material.type}-${kind}-${depth}-${age ? 'aged' : 0}-${marble}-${stain}-${glitter}-${metallic}-${under}-${porous}`;
   material.customProgramCacheKey = () => key;
-  Object.assign(material.defines ??= {}, { GRAIN_KIND: kind, GRAIN_DEPTH: (kind >= NECK_KIND ? WOOD_DEPTHS : window.FaceParts.GRAIN_DEPTHS)[depth].toFixed(2), AGE_KIND: age, MARBLE_KIND: marble, STAIN_KIND: stain, STICKER_ROUGHNESS, GLITTER: glitter, METALLIC: metallic,
+  Object.assign(material.defines ??= {}, { GRAIN_KIND: kind, GRAIN_DEPTH: (kind >= NECK_KIND ? WOOD_DEPTHS : window.FaceParts.GRAIN_DEPTHS)[depth].toFixed(2), AGED: age ? 1 : 0, MARBLE_KIND: marble, STAIN_KIND: stain, STICKER_ROUGHNESS, GLITTER: glitter, METALLIC: metallic,
     NECK_UNDER: (under ? WOOD_DEPTHS[under - 1] : 0).toFixed(2), PLAIN_WOOD: kind >= NECK_KIND ? 1 : 0, NECK_KIND, POROUS: porous });
   const { x, y, size } = STICKER_AREA;
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.ageKind = { value: age };
     shader.uniforms.woodShift = { value: new THREE.Vector3(...woodCut(cut).shift, 0) }; // パターンごとにシェーダーを作り直さないように、値で渡す
     shader.uniforms.woodTrait = { value: new THREE.Vector4(...woodCut(cut).trait) };
     shader.uniforms.stickerFront = stickers.front;
@@ -432,7 +432,7 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
       .replace('#include <common>', '#include <common>\nvarying vec3 vWood; varying vec3 vFace; varying vec3 vLook;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWood = position; vFace = normal; vLook = (inverse(modelViewMatrix) * vec4(0.0, 0.0, 0.0, 1.0)).xyz - position;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWood; varying vec3 vFace; varying vec3 vLook;\nuniform sampler2D stickerFront, stickerBack; uniform vec3 woodShift; uniform vec4 woodTrait;\nfloat worn = 0.0, stuck = 0.0;${GRAIN}${age ? AGE : ''}${marble ? MARBLE : ''}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWood; varying vec3 vFace; varying vec3 vLook;\nuniform sampler2D stickerFront, stickerBack; uniform vec3 woodShift; uniform vec4 woodTrait;\nfloat worn = 0.0, stuck = 0.0;${GRAIN}${age ? `\nuniform int ageKind;\n#define AGE_KIND ageKind${AGE}` : ''}${marble ? MARBLE : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 {
   vec3 face = normalize(vFace), look = normalize(vLook);
@@ -514,14 +514,14 @@ diffuseColor.rgb *= pow(vec3(1.0 - (1.0 - mapleGrain(vWood + woodShift, 1.0, 0.2
   float lit = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
   diffuseColor.rgb = diffuseColor.rgb * flakes.x + (diffuseColor.rgb * 1.6 + 0.35 + 0.35 * lit) * flakes.y;
 #endif
-#if AGE_KIND > 0
+#if AGED
   diffuseColor.rgb *= vec3(0.98, 0.93, 0.82); // 焼けたクリア塗装
-#if AGE_KIND == 1 || AGE_KIND == 4
+if (AGE_KIND == 1 || AGE_KIND == 4) {
   float crack = ageCracks(vWood);
   float bright = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
   diffuseColor.rgb = mix(diffuseColor.rgb, bright < 0.06 ? diffuseColor.rgb + 0.1 : diffuseColor.rgb * 0.35, crack * 0.8);
-#endif
-#if AGE_KIND > 2
+}
+if (AGE_KIND > 2) {
   float rub = ageRub(vWood, face), craze = ageCraze(vWood.xy);
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.45 + vec3(0.17, 0.066, 0.012), rub * (0.45 + 0.5 * gCloud(vWood.xy * vec2(60.0, 34.0))));
   diffuseColor.rgb *= 1.0 - 0.5 * craze * rub;
@@ -530,23 +530,23 @@ diffuseColor.rgb *= pow(vec3(1.0 - (1.0 - mapleGrain(vWood + woodShift, 1.0, 0.2
   float scratch = max(gPores(mat2(0.86, 0.5, -0.5, 0.86) * bend, vec2(0.0011, 0.034), 0.035), gPores(mat2(0.34, 0.94, -0.94, 0.34) * bend, vec2(0.0010, 0.026), 0.03))
     * step(0.9, abs(face.z)) * smoothstep(0.42, 0.62, gCloud(vWood.xy * 17.0 + 60.0));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.24, 0.10), 0.45 * scratch);
-#endif
-#if AGE_KIND > 1
+}
+if (AGE_KIND > 1) {
   vec2 wear = ageWorn(vWood, face);
   worn = wear.x;
   float along = vWood.x + vWood.z * 0.6;
   float fibre = gNoise(vec2(along * 420.0, vWood.y * 14.0));
-#if AGE_KIND == 2
-  vec3 bare = vec3(0.50, 0.30, 0.135) * (0.7 + 0.45 * fibre);
-#else
+  vec3 bare;
+  if (AGE_KIND == 2) bare = vec3(0.50, 0.30, 0.135) * (0.7 + 0.45 * fibre);
+  else {
   float year = fract(along * 150.0 + 2.6 * gCloud(vec2(along * 14.0, vWood.y * 6.0)));
-  vec3 bare = vec3(0.64, 0.385, 0.18) * (0.82 + 0.26 * fibre) * (1.0 - 0.32 * smoothstep(0.72, 0.94, year) * (1.0 - smoothstep(0.96, 1.0, year)));
+  bare = vec3(0.64, 0.385, 0.18) * (0.82 + 0.26 * fibre) * (1.0 - 0.32 * smoothstep(0.72, 0.94, year) * (1.0 - smoothstep(0.96, 1.0, year)));
   float dirt = smoothstep(0.42, 0.7, gCloud(vWood.xy * vec2(95.0, 11.0) + 13.0));
   bare = mix(bare, bare * vec3(0.55, 0.47, 0.40), dirt * (AGE_KIND == 4 ? 0.75 : 0.3)); // しみ込んだ汚れ
-#endif
+  }
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50, 0.255, 0.045), wear.y * 0.8);
   diffuseColor.rgb = mix(diffuseColor.rgb, bare, worn);
-#endif
+}
 #endif
   vec2 at = (vWood.xy - vec2(${x.toFixed(3)}, ${y.toFixed(3)})) / ${size.toFixed(3)} + 0.5;
   if (PLAIN_WOOD == 0 && abs(face.z) > 0.35 && at.x > 0.0 && at.x < 1.0 && at.y > 0.0 && at.y < 1.0) {
