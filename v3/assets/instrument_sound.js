@@ -12,6 +12,8 @@ import { pickupPlaces, pickupSlots, pickupSpot, bassPlaces, BASS_SLOTS } from '.
 import { BOARD_KINDS, NECK_KIND, NECK_THICK, RICKS, GRETSCHES, ES_335, SPECIALS, LES_PAUL } from './guitar_rules.js';
 import { wiringOf, potsOf, knobName } from './guitar_wiring.js';
 import { BOXES, BOX_AT } from './instrument_box_data.js';
+import { floatOf } from './instrument_bend.js';
+import { bridgeKind } from './guitar_bridge.js';
 import { mostTurns, pitch, PICKUPS, WIRES } from './instrument_voice.js';
 
 const { PI } = Math;
@@ -198,11 +200,13 @@ export function soundOf(parts, pre) {
     : ownSlides && pickups.length === 2 ? { choices: [[0], [0, 1], ...(shape === MUSTANG ? [[0, 1]] : []), [1], []], thins: [] } : { choices: choicesOf(pickups), thins: [] };
   const { roles, mix } = knobsOf(pre, shape, body, acoustic ? 0 : pickups.length), always = pickups.length > 1 && bass && (mix || roles.includes('F')) && !body.curves.toggle;
   const tone = (name) => toneOf(p[`${pre}Tone`], name), pot = (bass && !TRBX.includes(shape)) || (!bass && LOW_POTS.includes(shape)) ? 250e3 : !bass && shape === JAZZMASTER ? 1e6 : 500e3; // ジャズマスターとジャガーは 1MΩ
+  const strings = Array.from({ length: count }, (_, i) => ({ x: (i - (count - 1) / 2) * step, ...stringOf(p, pre, i, count, scale / 1000) }));
+  const hw = bass || acoustic || !FaceParts.hasArm(p) ? '' : bridgeKind(p, body.curves, body, bass), tilts = { trem: 'trem', prs: 'trem', floyd: 'floyd' }[hw]; // 裏のばねと釣り合って浮いている台
   return {
     pre, bass, acoustic, scale: scale / 1000, count, woods, frame, pickups, choices: always ? [pickups.map((_, i) => i)] : choices, thins, flip: !bass && shape === MUSTANG && choices.length > 3 ? 2 : null, start: always ? 0 : bass ? Math.floor(choices.length / 2) : choices.length - (ownSlides && pickups.length === 2 ? 2 : 1), frets: neck.frets || 21,
     active: bass && ACTIVE.includes(shape), eq: bass && TRBX.includes(shape), knobs: roles, mix, switches: acoustic || !pickups.length ? [] : switchesOf(p, bass, shape, pickups), held: bass && shape === RICK_4001 && pickups.length > 1, cap: bass ? 47e-9 : shape === JAZZMASTER || shape === PRS ? 33e-9 : 22e-9, split: bass ? null : splitting(shape), bleed: !bass && shape === PRS && pickups.length ? 180e-12 : null, late: bass && ACTIVE.includes(shape) && !TRBX.includes(shape), pot,
     wind: { turns: pickups.length ? TURNS[turnsOf(p[`${pre}Tone`], pickups).now] : 1, wire: WIRES[tone('Wire') - 1] }, tonePot: { value: POTS[tone('Pot')] || pot, curve: tone('Curve') ? 'B' : 'A' },
-    strings: Array.from({ length: count }, (_, i) => ({ x: (i - (count - 1) / 2) * step, ...stringOf(p, pre, i, count, scale / 1000) })),
+    strings, float: tilts ? floatOf(tilts, strings, scale / 1000) : null,
   };
 }
 /** ノブの付く所の名前（画面のタブ）。役目の分からない所は番号 */
