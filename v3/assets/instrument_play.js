@@ -5,7 +5,7 @@
  *  鳴らす道具（AudioContext）は、最初に押したときに作る。計算した音は、楽器か設定が変わるまで使い回す。
  * ===================================================================== */
 import { knobName } from './guitar_wiring.js';
-import { soundOf } from './instrument_sound.js';
+import { BODY_WOOD_NAMES, CURVE_NAMES, DENSE_NAMES, GAUGE_NAMES, POT_NAMES, TURNS_NAMES, WIRE_NAMES, soundOf, windingOf, stringTypeNames, standardBodyWood, isAcoustic, toneOf, withTone } from './instrument_sound.js';
 import { AMPS, backOf, knobsAt } from './instrument_amp.js';
 import { handsOf, netOf, restOf, rewind } from './instrument_voice.js';
 import { createBoard } from './instrument_circuit.js';
@@ -304,8 +304,47 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
   const demo = () => { if (sound) strum(sound.bass ? Array(sound.count).fill(0) : CHORDS.E, sound.bass ? 0.45 : STRUM); };
   function stop() { strumTurn++; if (ac) for (const string of [...ringing.keys()]) hush(string); }
 
+  let built = null; // set に渡された楽器の項目（カスタムの欄が書き換える）
+  /** 弦・木材・ピックアップの中身。見た目は変わらず音だけ変わる。値は項目の gtTone・baTone の1つの数 */
+  function customPanel() {
+    const box = el('div', { class: 'room__custom' });
+    const { parts: base, pre } = built, key = `${pre}Tone`, store = room.custom(); // 入か切と、設定した値。切の間は、楽器のもとの音で鳴る
+    store.value ??= base[key] ?? 0;
+    const mine = () => ({ ...base, [key]: store.value });
+    const apply = () => set(store.on ? mine() : base, pre);
+    const flip = (on) => { store.on = on; apply(); fill(); demo(); };
+    const fill = () => {
+      const parts = mine(), winding = windingOf(parts, pre), types = stringTypeNames(parts, pre);
+      const body = isAcoustic(parts, pre) ? 'サイド・バックの木材' : 'ボディの木材';
+      /** fits = 選べる番号かどうか、now = 今の番号（どちらも、制限のある項目だけ） */
+      const group = (title, name, names, order, standard = 0, { fits, now } = {}) => {
+        const chosen = toneOf(parts[key], name) || standard, current = now ?? (names[chosen] ? chosen : standard);
+        return el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: title }),
+          el('div', { class: 'room__choices' }, ...order.map((i) => el('button', {
+            type: 'button', class: 'isim-variant', 'aria-pressed': String(i === current), ...(fits && !fits[i] && { disabled: '' }), text: names[i],
+            on: { click: () => {
+              store.value = withTone(parts[key], name, i === standard ? 0 : i);
+              flip(true); // 選んだ音がすぐ聞こえるように、入にする
+            } },
+          }))));
+      };
+      box.replaceChildren(switcher('', 'カスタムのオンとオフ', [['オン', true], ['オフ', false]].map(([text, on]) => [text, on === Boolean(store.on), () => flip(on)]), () => {}),
+        group('弦の種類', 'Type', types, types.map((_, i) => i)), group('弦の太さ', 'Gauge', GAUGE_NAMES, [1, 0, 2]),
+        group(body, 'Body', BODY_WOOD_NAMES, [1, 2, 3, 4, 5, 6, 7], standardBodyWood(parts, pre)), group(`${body}の重さ`, 'Dense', DENSE_NAMES, [1, 0, 2]),
+        group('ネックの木材の重さ', 'NeckDense', DENSE_NAMES, [1, 0, 2]), ...(winding ? [
+          group('ピックアップの巻き数', 'Turns', TURNS_NAMES, [1, 2, 3, 0, 4, 5, 6, 7], 0, winding),
+          group('巻き線の太さ', 'Wire', WIRE_NAMES, winding.wire ? [1, 2, 3] : [0, 1, 2, 3], winding.wire),
+          group('トーンの抵抗', 'Pot', POT_NAMES, [1, 2, 3], winding.pot),
+          group('トーンの効き方', 'Curve', CURVE_NAMES, [0, 1]),
+        ] : []));
+    };
+    if (store.on) apply();
+    fill();
+    return box;
+  }
   /** 楽器が変わったとき。parts = 今の項目、pre = 'gt'・'ba'（ほかは音なし） */
   function set(parts, pre) {
+    built = { parts, pre };
     const next = pre === 'gt' || pre === 'ba' ? soundOf(parts, pre) : null;
     const key = JSON.stringify(next);
     if (key === specKey) return;
@@ -434,6 +473,7 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
       guitar,
       amp && panel('amp', amp),
       electric && pedals && panel('pedal', pedalPanel()),
+      panel('edit', customPanel()),
     ].filter(Boolean);
   }
   /** アンプの選択とつまみ。つまみは回している間も音が変わる */
@@ -442,17 +482,19 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
     const dials = el('div', { class: 'isim-dials' }), box = el('div'), ways = el('div'), modes = el('div'), flips = el('div', { class: 'isim-flips' }), face = el('div', { class: 'isim-face' });
     const ranges = new Map(); // つまみのスライダー。3Dで回せるものは隠し、キーで選んだときだけ出す
     const turn = (id, value) => { const kind = chosen[pre], own = placeOf(kind, id); turned[own] = { ...turned[own], [id]: value }; tell(kind); if (looking) inside.turn(knobsOf(kind)); };
+    /** 3D のつまみやスイッチを動かしたとき。欄の表示も合わせる */
+    const turned3d = (id, value) => { turn(id, value); if (ranges.has(id)) ranges.get(id).value = value; if (id in SWITCHES) fill(); };
     /** 実物の3Dを、選んだアンプと値に合わせる */
     const pose = async () => {
       const kind = chosen[pre];
-      if (room) { const now = kind && knobsOf(kind), solids = await room.amp(kind, now, (id, value) => { turn(id, value); if (ranges.has(id)) ranges.get(id).value = value; }); for (const [id, range] of ranges) range.parentNode.classList.toggle('is-solid', solids.includes(id)); return; }
+      if (room) { const now = kind && knobsOf(kind), solids = await room.amp(kind, now, turned3d); for (const [id, range] of ranges) range.parentNode.classList.toggle('is-solid', solids.includes(id)); return; }
       face.hidden = !kind || front === false;
       if (face.hidden) return;
       fronting ??= import('./instrument_amp_front.js').then((m) => m.createAmpFront({ label: dialOf, turn: (id, value) => front.onTurn(id, value) })).catch(() => false);
       front = await fronting;
       if (!front) { face.hidden = true; return; }
       if (kind !== chosen[pre]) return;
-      front.onTurn = (id, value) => { turn(id, value); if (ranges.has(id)) ranges.get(id).value = value; };
+      front.onTurn = turned3d;
       const now = knobsOf(kind), solids = front.show(kind, now, now.mode, whole);
       if (front.node.parentNode !== face) face.prepend(front.node);
       for (const [id, range] of ranges) range.parentNode.classList.toggle('is-solid', solids.includes(id));
@@ -472,7 +514,7 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
       if (AMPS[kind].modes) modes.replaceChildren(switcher('', 'チャンネル', Object.entries(MODES).map(([id, text]) => [text, id === knobsOf(kind).mode, () => { turned[kind] = { ...turned[kind], mode: id }; tell(kind); fill(); }]), () => {}));
       const flags = Object.entries(AMPS[kind].switches ?? {}).filter(([id]) => works(kind, id));
       flips.hidden = !flags.length;
-      flips.replaceChildren(...flags.map(([id, marks]) => switcher('', SWITCHES[id], (marks.length > 1 ? marks : ['', ...marks]).map((mark, i) => [mark ? STEPS[mark] ?? mark : '切', i === knobsOf(kind)[id], () => { turn(id, i); if (id === 'sway') fillDials(kind); }]), () => {})));
+      flips.replaceChildren(...flags.map(([id, marks]) => switcher('', SWITCHES[id], (marks.length > 1 ? marks : ['', ...marks]).map((mark, i) => [mark ? STEPS[mark] ?? mark : '切', i === knobsOf(kind)[id], () => { turn(id, i); (room ?? front)?.set(knobsOf(kind)); if (id === 'sway') fillDials(kind); }]), () => {})));
       const back = turned[kind]?.back ?? backOf(kind);
       box.replaceChildren(switcher('', 'スピーカーの箱', [['open', '背面開放'], ['closed', '密閉'], ...(backOf(kind) === 'ported' ? [['ported', 'バスレフ']] : [])].map(([id, text]) => [text, id === back, () => { turned[kind] = { ...turned[kind], back: id }; tell(kind); }]), () => {}));
       fillDials(kind);
@@ -575,6 +617,6 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
   const strings = () => (sound && (touchable ? touchable() : view?.isConnected) ? { frets: sound.frets, scale: sound.scale } : null);
 
   /** つまみの名前。選んだ差し込み口で効かないつまみは無し */
-  const dialOf = (kind, id) => (works(kind, id) ? dialName(kind, id) : undefined);
+  const dialOf = (kind, id) => (works(kind, id) ? dialName(kind, id) ?? SWITCHES[id] : undefined);
   return { set, warm, panels, jacks, dialOf, plug: (jack) => plug(jack), spotNow: () => at ?? spots()[1], demo, stop, knobs, rollers, turn, switches, flick, flickUsed, flickMode, flickSet, touch, strings, bend, voice: () => sound, scale: () => sound.scale };
 }

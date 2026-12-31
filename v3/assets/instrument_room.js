@@ -71,6 +71,7 @@ export function createRoom({ root, viewer, voice, amps, pedals, photo, onClose }
   function guitarShot(at = see) {
     const mesh = viewer.shown().children[0], { spots } = mesh.userData, { size } = viewer.shown().userData, half = Math.tan(THREE.MathUtils.degToRad(viewer.camera.fov / 2)), lying = wide();
     const shot = (area, along, across, y) => { const [aw, ah] = lying ? [along, across] : [across, along]; return { y, far: Math.max(aw / area.w, ah / area.h) * h / 2 / half + size.z / 2, x: area.x + area.w / 2, v: area.y + area.h / 2 }; };
+    if (at === 'edit') { const area = free(), top = 56; return { ...shot({ x: area.x + 8, y: area.y + top, w: area.w - 16, h: Math.max(80, area.h - top - 8) }, size.y, size.x, 0), yaw: 0, pitch: 0, zoom: 1 }; }
     if (at === 'guitar') { const area = free(); return { ...shot(area, 0.44, 0.38, viewer.shown().position.y + mesh.position.y + spots.bridge + 0.05), yaw: orbit.yaw, pitch: orbit.pitch, zoom: orbit.zoom }; }
     if (!lying) { // 弦を1本ずつ触れる太さで見せる。胴の下の端を、コードの列のすぐ上に置く。ネックの先は画面の外
       const across = Math.max(0.38, size.x * 1.08), low = dockHigh(), px = Math.min(w / across, (h - low - 26) / (item.kind === 'ba' ? 0.72 : 0.66)); // 低い画面でも、上にアンプの場所を残す
@@ -89,7 +90,7 @@ export function createRoom({ root, viewer, voice, amps, pedals, photo, onClose }
     camera.lookAt(0, y, 0);
     camera.updateProjectionMatrix();
   }
-  const guitarSeen = () => see === 'home' || see === 'guitar';
+  const guitarSeen = () => see === 'home' || see === 'guitar' || see === 'edit';
   const paint = (fine) => { const full = Math.min(window.devicePixelRatio || 1, 2); viewer.paint(w, h, fine ? full : Math.min(full, Math.max(1, Math.sqrt(LIVE / (w * h)))), looks, aim); };
   /** 描き直す。続けて動く間は粗く、止まったら細かく */
   function redraw(linked = true) {
@@ -126,7 +127,7 @@ export function createRoom({ root, viewer, voice, amps, pedals, photo, onClose }
     cancelAnimationFrame(moving); moving = 0;
     if (still || !now) { now = guitarShot(); redraw(); if (see === 'guitar') setTimeout(layNeck, 30); } else { from = now; began = performance.now(); moving = requestAnimationFrame(travel); }
     placePedal();
-    if (front && kind && see !== 'pedal') front.look({ home: 'home', guitar: 'home', amp: 'dials', jacks: 'jacks', view: 'whole' }[see], ampArea(), still ? 0 : TIME, link);
+    if (front && kind && see !== 'pedal') front.look({ home: 'home', guitar: 'home', edit: 'home', amp: 'dials', jacks: 'jacks', view: 'whole' }[see], ampArea(), still ? 0 : TIME, link);
     drawHoles();
     link(); placePick();
     if (was !== see) root.querySelector(`.room__panel[data-panel="${see}"] .tabs .is-active`)?.scrollIntoView({ block: 'nearest', inline: 'center' });
@@ -268,7 +269,7 @@ export function createRoom({ root, viewer, voice, amps, pedals, photo, onClose }
   }
   const hooks = {
     pick: (tool, mm) => { pick.replaceChildren(pickArt(tool, mm)); pick.classList.toggle('is-finger', tool === 'finger'); },
-    pedal: showPedal, amp: showAmp, set: (values) => front?.set(values), photo, chosen: () => {}, neck: (board, count) => { board.style.gridTemplateRows = `repeat(${count}, auto)`; rows = count; board.style.gridTemplateColumns = fretShares().map((v) => `${(v * 100).toFixed(3)}fr`).join(' '); boarding = board; },
+    pedal: showPedal, custom: () => (item.custom ??= {}), amp: showAmp, set: (values) => front?.set(values), photo, chosen: () => {}, neck: (board, count) => { board.style.gridTemplateRows = `repeat(${count}, auto)`; rows = count; board.style.gridTemplateColumns = fretShares().map((v) => `${(v * 100).toFixed(3)}fr`).join(' '); boarding = board; },
   };
 
   /* ----- 押す指板 ----- */
@@ -403,7 +404,7 @@ export function createRoom({ root, viewer, voice, amps, pedals, photo, onClose }
       player.set(parts, item.kind);
       body = player.panels(hooks);
       root.querySelector('[data-room-body]').append(body);
-      goBtns[0].textContent = item.kind === 'ba' ? 'ベース' : 'ギター';
+      root.querySelector('.room__whole').textContent = item.kind === 'ba' ? 'ベース' : 'ギター';
       for (const b of goBtns) b.hidden = !body.querySelector(b.dataset.roomPart ? `[data-part="${b.dataset.roomPart}"]` : `[data-panel="${b.dataset.roomGo}"]`);
       if (!body.querySelector(`[data-part="${part}"]`)) part = 'board';
       turner.sync();
