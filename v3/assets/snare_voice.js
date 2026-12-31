@@ -119,7 +119,7 @@ export function headModes(head, radius, hoop = { split: 0, loss: 0.004 }, sides 
       for (const sine of pair ? [false, true] : [false]) {
         const shift = pair ? (sine ? 1 : -1) * (hoop.split + (uneven[m] ?? 0)) / 2 : 0;
         // 聞く向きは方位 0。sin の向きの対は、少しずれた方位から聞く分だけ届く
-        list.push({ m, n: n + 1, j, sine, f: f * (1 + shift), mass, sigma, resist, mic: spread(ka) * beam(MIC) * (sine ? sin(m * 0.5) : cos(m * 0.5)) });
+        list.push({ m, n: n + 1, j, sine, f: f * (1 + shift), mass, sigma, resist, area: m === 0 ? 2 * PI * radius * radius * jNext / j : 0, mic: spread(ka) * beam(MIC) * (sine ? sin(m * 0.5) : cos(m * 0.5)) });
       }
     });
   }
@@ -217,8 +217,14 @@ export function hoopModes(spec, rate = 44100) {
   }
   return list;
 }
-/** スティックの曲げ（縁をたたいたときに鳴る。高さと重さは推定） */
-const STICK = [{ f: 560, mass: 0.02, sigma: 90, mic: 2e-4 }, { f: 1540, mass: 0.02, sigma: 160, mic: 3e-4 }, { f: 3000, mass: 0.02, sigma: 300, mic: 3e-4 }];
+/**
+ * スティック = Vic Firth 5A（ヒッコリー、長さ 406mm・太さ 14.4mm・50g）。
+ * mass = 先端で感じる重さ。5B（53g）の当たる時間と力の実測（Wagner, KTH 2006: 3〜4.5ms・約100N）に合う値を、重さの比で直した。
+ * bend = しなりの高さ。5B の実測 400・1000・1730・2770Hz を太さの比（14.4/15.1）で直した。しなりの重さは棒の理論値（全体の 1/4）、減りは推定
+ */
+const STICK_5A = { mass: 0.018, bend: [380, 950, 1650, 2640].map((f) => ({ f, mass: 0.0125, sigma: 35, mic: 0 })) };
+/** 縁をたたいたときに、スティックから直接聞こえる音（重さと減りと大きさは推定） */
+const STICK = [90, 120, 160, 300].map((sigma, i) => ({ f: STICK_5A.bend[i].f, mass: 0.02, sigma, mic: 2.5e-4 }));
 
 /* ----- 振動をまとめて持つ ----- */
 /** q'' + 2σq' + w²q = F/mass を1コマ進める係数にする */
@@ -257,6 +263,36 @@ function highPass(f, rate) {
   return (x) => { const y = a * (x - 2 * x1 + x2) - b1 * y1 - b2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; };
 }
 
+/* ----- 面全体が動く振動の、空気への逃げ方 ----- */
+/**
+ * 輪の節が少ない m = 0 の振動は、胴の中の空気に自分の高さよりずっと速く揺らされる（約1150Hz）。そのときに逃げる力は、自分の高さでの値の約5倍。
+ * 小さな球の音源の式 R(ω) = R∞ ω²/(ω² + corner²) にして、自分の高さでは headModes の値と同じになるように corner を決める。
+ * wide = その振動の状態、pair = 上下の一番低い振動の打ち消し合い、banks = 逃げる分と空気の重さを抜いた振動（二重に数えないため）
+ */
+function breathing(model, spec, dt) {
+  const { radius: R, depth } = spec, wide = [];
+  model.heads.forEach((modes, side) => modes.forEach((q, i) => {
+    if (q.m !== 0 || q.n > 2) return;
+    const full = AIR * C * q.area ** 2 / (PI * R * R), w = 2 * PI * q.f, corner = w * sqrt(full / q.resist);
+    if (corner <= w * 1.05 || full / corner > q.mass * 0.6) return; // もともと高い振動は、今までの減り方のまま
+    wide.push({ side, i, n: q.n, f: q.f, corner, full, a: 1 / (1 + corner * dt), y: 0, yy: 0, v: 0, fix: 1 });
+  }));
+  const banks = model.heads.map((modes, side) => modes.map((q, i) => {
+    const k = wide.find((x) => x.side === side && x.i === i);
+    if (!k) return q;
+    const light = q.mass - k.full / k.corner;
+    return { ...q, mass: light, f: q.f * sqrt(q.mass / light), sigma: (q.sigma - q.resist / (2 * q.mass)) * q.mass / light };
+  }));
+  const a = wide.find((k) => k.side === 0 && k.n === 1), b = wide.find((k) => k.side === 1 && k.n === 1);
+  let pair = null;
+  if (a && b) {
+    const w2 = (2 * PI) ** 2 * a.f * b.f, kd2 = w2 * (depth + R / 2) ** 2 / (C * C);
+    for (const k of [a, b]) { const x = w2 / k.corner ** 2; k.fix = x < 0.8 ? (1 + x) / (1 - x) : 0; }
+    if (a.fix && b.fix) pair = { a, b, gain: sqrt(a.full * b.full) * exp(-kd2 / 6) };
+  }
+  return { wide, pair, banks };
+}
+
 /* ----- 1打 ----- */
 const LEVEL = 1 / 55; // 1m 先の音圧（Pa）→ 波形の大きさ。どのスネアも同じ倍率
 /**
@@ -266,7 +302,8 @@ export function strike(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 1.
   const R = spec.radius, dt = 1 / rate, rate2 = rate * rate, size = Math.ceil(seconds * rate);
   if (!spec.batter) return new Float32Array(size); // 打面に張りが無い
   const model = modelOf(spec, rate);
-  const [top, bottom] = model.heads.map((modes) => bank(modes, rate));
+  const { wide, pair, banks } = breathing(model, spec, dt);
+  const [top, bottom] = banks.map((modes) => bank(modes, rate));
   model.heads[1].forEach((mode, i) => { bottom.mic[i] *= under(mode.f, R); });
   const shell = bank(model.shell, rate), hoop = bank(model.hoop, rate), stick = bank(STICK, rate);
   const air = model.cavity.map((c) => ({ ...c, a1: 0, z: 0, old: 0 }));
@@ -274,14 +311,14 @@ export function strike(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 1.
   const walls = 0.37 * sqrt(3e-5) * (2 / R + 2 / spec.depth); // 1.47 / 4、空気の動粘性 1.5e-5 の2倍
   for (const c of air) if (c.w > 0) { const decay = exp(-(1 + walls * sqrt(c.w)) * dt); c.a1 = 2 * decay * cos(c.w * dt); c.a2 = -decay * decay; }
 
-  /* スティック。重さは、ヘッドに当たる所の実効値。当たる時間と力の実測（Wagner, KTH 2006: 3〜4.5ms・約100N）に合う値 */
+  /* スティック */
   const onHead = how !== 'rim', onRim = how !== 'head';
   const r = how === 'rimshot' ? min(0.75, max(0.1, at)) : min(0.93, max(0, at));
   const hard = max(0, min(1, force));
   const speed = 0.7 + 6 * hard;
   const where = model.shape[0](r, 0.3, 0.004);
   const stickState = { x: 0, v: speed, on: onHead, rim: onRim, y: 0, u: speed * (how === 'rim' ? 0.55 : 0.8) };
-  const STICK_MASS = 0.018, HEAD_K = 4e6, RIM_K = 6e7;
+  const STICK_MASS = STICK_5A.mass, flex = bank(STICK_5A.bend, rate), HEAD_K = 4e6, RIM_K = 6e7;
 
   /* 響き線 */
   const wires = spec.wires && bottom.n ? model.wirePoints : [];
@@ -340,11 +377,15 @@ export function strike(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 1.
     if (i >= 0 && stickState.on) {
       let w = 0;
       for (let n = 0; n < top.n; n++) w += where[n] * top.q[n];
-      const deep = stickState.x - w, push = deep > 0 ? HEAD_K * deep * sqrt(deep) : 0;
+      let bend = 0; // しなった分だけ、先端が前へ出る
+      for (let n = 0; n < flex.n; n++) bend += flex.q[n];
+      const deep = stickState.x + bend - w, push = deep > 0 ? HEAD_K * deep * sqrt(deep) : 0;
+      for (let n = 0; n < flex.n; n++) flex.f[n] = -push;
+      step(flex, rate2, 1);
       if (push) for (let n = 0; n < top.n; n++) top.f[n] += where[n] * push;
       stickState.v -= push / STICK_MASS * dt;
       stickState.x += stickState.v * dt;
-      if (deep < 0 && stickState.v < 0) stickState.on = false;
+      if (deep < 0 && stickState.v < 0 && i > rate * 0.012) stickState.on = false; // しなって戻った先端が、もう一度触れることがある
       tapPush -= AIR * push / (2 * PI * spec.batter.mu);
     }
     if (i >= 0 && stickState.rim) {
@@ -368,8 +409,21 @@ export function strike(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 1.
     }
     /* 2枚のヘッドが同じ向きに動くと、上と下の音が打ち消し合って逃げる力が減る。逆に動くと増える */
     for (const [a, b, resist] of model.cross) {
+      if (pair && a === pair.a.i && b === pair.b.i) continue;
       const va = (top.q[a] - top.old[a]) * rate, vb = (bottom.q[b] - bottom.old[b]) * rate;
       top.f[a] += resist * vb; bottom.f[b] += resist * va;
+    }
+    /* 面全体が動く振動が、空気へ逃がす力。速く揺らされるほど、よく逃げる */
+    for (const k of wide) {
+      const head = k.side ? bottom : top, v = (head.q[k.i] - head.old[k.i]) * rate, before = k.y;
+      k.y = k.a * (k.y + v - k.v);
+      k.yy = k.a * (k.yy + k.y - before);
+      k.v = v;
+      head.f[k.i] -= k.full * k.y;
+    }
+    if (pair) {
+      top.f[pair.a.i] -= pair.gain * pair.b.fix * pair.b.corner / pair.a.corner * pair.b.yy;
+      bottom.f[pair.b.i] -= pair.gain * pair.a.fix * pair.a.corner / pair.b.corner * pair.a.yy;
     }
     /* 響き線 */
     const rattling = i < wiresUntil ? wires.length : 0;

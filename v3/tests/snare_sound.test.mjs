@@ -59,7 +59,14 @@ for (const group of ['shell', 'hoop', 'batter', 'reso', 'wires']) {
 }
 const base = strike(soundOf('carbonply'), hit);
 assert.ok(energy(strike(soundOf('carbonply'), { ...hit, force: 1 })) > energy(base) * 2);
-assert.ok(Math.abs(energy(strike(soundOf('carbonply', { wires: 'off' }), hit)) / energy(base) - 1) > 0.1);
+const quick = (wave) => wave.reduce((sum, v, i) => sum + (i ? (v - wave[i - 1]) ** 2 : 0), 0); // 高い音ほど重く数える
+assert.ok(quick(strike(soundOf('carbonply', { wires: 'off' }), hit)) < quick(base) * 0.7);
+
+/* どの締め具合でも、鳴り続けて大きくならない */
+for (const [batter, reso] of [[0, 0], [0.3, 4], [4, 0.5], [4, 4]]) {
+  const wave = strike(soundOf('lm402', { wires: 'off', tune: { batter: all(batter), reso: all(reso) } }), { force: 1, at: 0, seconds: 0.5 });
+  assert.ok(finite(wave) && energy(wave.slice(-4410)) < energy(wave.slice(0, 4410)) / 10, `${batter} ${reso}`);
+}
 
 /* 胴の材料の差: ヘッドを打つと 1dB より小さい（盛らない） */
 const loud = (shell) => 10 * Math.log10(energy(strike(soundOf('carbonply', { shell, wires: 'off' }), hit)));
