@@ -7,7 +7,7 @@
  *   2. 胴の中の空気 円筒の中の空気の固有振動。2枚のヘッドは、これを通して押し合う
  *   3. 響き線       重りをつないだ弦を何本か並べ、裏面に当たったり離れたりする所を解く
  *   4. スティック   重さのある点。当たる力は Hertz の接触の式
- *   5. 胴とフープ   輪の曲げ振動。材料の硬さ・重さ・内部の損失がここに効く
+ *   5. 胴とフープ   輪の曲げ振動。材料の硬さ・重さ・内部の損失がここに効く。胴とヘッドは、ふちで押し合う
  *  聞く位置は打面の斜め上。膜の各振動がそこへ届ける音圧は、円板の放射の式で求める。
  *  重い計算なので、画面では Worker として動かす（最後の部分。読み込みは snare_play.js）。ほかのファイルは import しない。
  * ===================================================================== */
@@ -59,26 +59,52 @@ export function zeros(m, limit, prime = false) {
 /** ∫0^1 J_m(j x) J_m(a x) x dx（j は J_m の零点） */
 const overlap = (j, jNext, atA, a) => (abs(j - a) < 1e-6 ? jNext * jNext / 2 : j * jNext * atA / (j * j - a * a));
 
+/** Y_n と J_n から、外へ広がる円筒の波 H_n'(x) の大きさ（n ≥ 1） */
+export function hankelSlope(n, x) {
+  const j = besselAll(max(n + 1, Math.ceil(x) + 40), x), log = Math.log(x / 2) + 0.5772156649;
+  let y0 = 2 / PI * log * j[0], y1 = -2 / (PI * x) * j[0] + 2 / PI * log * j[1];
+  for (let k = 1; 2 * k + 1 < j.length; k++) {
+    y0 -= 4 / PI * (-1) ** k * j[2 * k] / k;
+    y1 += 2 / PI * (-1) ** k * (j[2 * k - 1] - j[2 * k + 1]) / k; // Y1 = −Y0'
+  }
+  let [low, now] = [y0, y1];
+  for (let k = 1; k < n; k++) [low, now] = [now, 2 * k / x * now - low]; // Y は小さい次数から上へたどれる
+  return Math.hypot(j[n - 1] - n / x * j[n], low - n / x * now);
+}
+
 /* ----- ヘッド ----- */
 const SPLIT_UP_TO = 8; // 直径の節がこの本数までは、向きの違う対の振動を両方持つ
+const FINEST = 80; // 持つ振動の細かさの上限（ベッセル関数の零点）。ゆるく張ったときに数が増えすぎるのを防ぐ
+const CAVITY_TOP = 2600; // 胴の中の空気の固有振動を解く上限（Hz）
+/** 膜の片側の空気が、揺れに付いて動く重さ（kg/m²）。無限に広い板に付いた膜の、低い音での式を積分したもの */
+const airLoad = (m, j, jNext, radius) => {
+  if (j > 14) return AIR * radius / j; // 細かい揺れでは、この形に近づく
+  let sum = 0;
+  for (let x = 0.1; x < 60; x += 0.2) sum += overlap(j, jNext, J(m, x), x) ** 2 * 0.2;
+  return 2 * AIR * radius * sum / (jNext * jNext);
+};
+const loads = new Map();
+/** 音の波長より小さい胴では、音が裏へも回り込んで、板に付いたときの半分になる。0.5〜1（つなぎ方は推定） */
+const spread = (ka) => 0.5 + 0.5 * min(1, (ka / 2) ** 2);
 /**
- * 1枚のヘッドの固有振動。head = { mu, h, tension, loss, rub }、radius は m。
- * 返すもの: { m, n, j, sine, f, mass, sigma, mic（1m 先の音圧 = mic × 振動の加速度） }
+ * 1枚のヘッドの固有振動。head = { mu, h, tension, uneven, loss, rub }、radius は m。sides = 空気に触れる面の数（胴の中は cavity が解くので、ふつうは 1）
+ * 返すもの: { m, n, j, sine, f, mass, sigma, resist（放射の抵抗 N·s/m）, mic（1m 先の音圧 = mic × 振動の加速度） }
  */
-export function headModes(head, radius, hoop = { split: 0, loss: 0.004 }, rate = 44100) {
-  const { split } = hoop;
-  const { mu, tension, loss, rub } = head, list = [], top = min(TOP, rate * 0.3);
-  const jMax = 2 * PI * top * radius / sqrt(tension / mu);
+export function headModes(head, radius, hoop = { split: 0, loss: 0.004 }, sides = 1, rate = 44100) {
+  const { mu, h, tension, loss, rub, uneven = [] } = head, list = [], top = min(TOP, rate * 0.3);
+  const jMax = min(FINEST, 2 * PI * top * radius / sqrt(tension / mu));
+  const film = 3.5e9 * h ** 3 / 12 / 0.91; // フィルムそのものの曲げの硬さ
   for (let m = 0; m < jMax; m++) {
-    const found = zeros(m, jMax);
-    found.forEach((j, n) => {
-      const wet = mu + 1.5 * AIR * radius / j; // まわりの空気を一緒に動かす分（推定）
-      const f = j / (2 * PI * radius) * sqrt(tension / wet);
+    zeros(m, jMax).forEach((j, n) => {
+      const jNext = J(m + 1, j), angle = m === 0 ? 2 * PI : PI, key = `${m}:${n}:${radius}`;
+      if (!loads.has(key)) loads.set(key, airLoad(m, j, jNext, radius));
+      const inside = j / radius > 2 * PI * CAVITY_TOP / C ? 1 : 0; // cavity が持たない細かい揺れの、胴の中の空気
+      const wet = mu + (sides + (sides === 1 ? inside : 0)) * loads.get(key);
+      const f = j / (2 * PI * radius) * sqrt((tension + film * (j / radius) ** 2) / wet);
       if (f > top) return;
-      const jNext = J(m + 1, j), angle = m === 0 ? 2 * PI : PI;
       const mass = wet * angle * radius * radius / 2 * jNext * jNext;
-      const k = 2 * PI * f / C;
-      const beam = (theta) => { const kappa = k * radius * sin(theta); return AIR / (2 * PI) * 2 * PI * radius * radius * overlap(j, jNext, J(m, kappa), kappa); };
+      const ka = 2 * PI * f / C * radius;
+      const beam = (theta) => { const kappa = ka * sin(theta); return AIR * radius * radius * overlap(j, jNext, J(m, kappa), kappa); };
       // 放射で失う力 = 半球へ出る音の力を足したもの → 減る速さ
       let power = 0;
       const steps = 8;
@@ -86,12 +112,13 @@ export function headModes(head, radius, hoop = { split: 0, loss: 0.004 }, rate =
         const theta = (i + 0.5) * PI / 2 / steps;
         power += beam(theta) ** 2 * sin(theta) * PI / 2 / steps;
       }
-      const resist = power * (m === 0 ? 2 * PI : PI) / (AIR * C) * (2 * PI * f) ** 2;
-      const sigma = loss * PI * f + rub * f / 1000 + 2 + 250 * hoop.loss + resist / (2 * mass); // 後ろから2つ目は、縁とフープの締め付けで失う分（推定）
-      for (const sine of m > 0 && m <= SPLIT_UP_TO ? [false, true] : [false]) {
-        const shift = m > 0 && m <= SPLIT_UP_TO ? (sine ? 1 : -1) * split / 2 : 0;
+      const resist = spread(ka) * power * angle / (AIR * C) * (2 * PI * f) ** 2;
+      const sigma = loss * PI * f + rub * f / 1000 + 1 + 200 * hoop.loss + resist / (2 * mass); // 真ん中の2つは、縁とフープの締め付けで失う分（推定）
+      const pair = m > 0 && m <= SPLIT_UP_TO;
+      for (const sine of pair ? [false, true] : [false]) {
+        const shift = pair ? (sine ? 1 : -1) * (hoop.split + (uneven[m] ?? 0)) / 2 : 0;
         // 聞く向きは方位 0。sin の向きの対は、少しずれた方位から聞く分だけ届く
-        list.push({ m, n: n + 1, j, sine, f: f * (1 + shift), mass, sigma, mic: beam(MIC) * (sine ? sin(m * 0.5) : cos(m * 0.5)) });
+        list.push({ m, n: n + 1, j, sine, f: f * (1 + shift), mass, sigma, resist, mic: spread(ka) * beam(MIC) * (sine ? sin(m * 0.5) : cos(m * 0.5)) });
       }
     });
   }
@@ -104,8 +131,8 @@ const shapes = (modes, radius) => {
     const cache = new Map();
     return Float64Array.from(modes, ({ m, j, sine }) => {
       if (!cache.has(j)) cache.set(j, besselAll(top, j * r));
-      const spread = tip ? max(0, 1 - (j * tip / radius) ** 2 / 8) : 1; // 先端の幅より細かい形は、力が打ち消し合う
-      return cache.get(j)[m] * (sine ? sin(m * th) : cos(m * th)) * spread;
+      const blunt = tip ? max(0, 1 - (j * tip / radius) ** 2 / 8) : 1; // 先端の幅より細かい形は、力が打ち消し合う
+      return cache.get(j)[m] * (sine ? sin(m * th) : cos(m * th)) * blunt;
     });
   };
 };
@@ -113,7 +140,7 @@ const shapes = (modes, radius) => {
 /* ----- 胴の中の空気 ----- */
 /** 円筒の固有振動と、各ヘッドの振動との重なり。heads = [打面, 裏面] */
 function cavity(radius, depth, heads) {
-  const list = [], top = 2600, kMax = 2 * PI * top / C;
+  const list = [], kMax = 2 * PI * CAVITY_TOP / C;
   const orders = Math.ceil(kMax * radius) + 1;
   for (let m = 0; m <= orders; m++) {
     const roots = [...(m === 0 ? [0] : []), ...zeros(m, kMax * radius + 0.001, true)];
@@ -143,6 +170,17 @@ function cavity(radius, depth, heads) {
 
 /* ----- 胴とフープ: 輪の曲げ振動 ----- */
 /**
+ * 高さ tall の円筒が、まわりに n 個の波で揺れるときの音。無限に長い円筒の放射の式に、高さの分の向きのかたよりを掛ける。
+ * 波の数より波長が長いと、隣どうしが打ち消し合ってほとんど鳴らない。resist = 1m² の放射の抵抗、mic = 1m 先の音圧 / 加速度
+ */
+function ringSound(n, f, radius, tall) {
+  const k = 2 * PI * f / C, across = k * sin(MIC), up = k * cos(MIC) * tall / 2;
+  return {
+    resist: AIR * C * 2 / (PI * k * radius * hankelSlope(n, k * radius) ** 2),
+    mic: AIR * tall / (PI * across * hankelSlope(n, across * radius)) * (up ? sin(up) / up : 1),
+  };
+}
+/**
  * 胴の輪の振動。n = まわりの波の数。フープとラグの重さは胴に乗る分を足す。
  * f = n(n²−1)/√(n²+1) × √(D/(m R⁴)) / 2π（D = 曲げの硬さ、m = 1m² の重さ）
  */
@@ -161,9 +199,8 @@ export function shellModes(spec, rate = 44100) {
   for (let n = 2; n < 40; n++) {
     const f = n * (n * n - 1) / sqrt(n * n + 1) * sqrt(d / (loaded * R ** 4)) / (2 * PI);
     if (f > min(8000, rate * 0.3)) break;
-    const ka = 2 * PI * f / C * R;
-    const out = min(1, (ka / n) ** 2); // 音の波長より細かい曲がりは、空気へ出にくい
-    list.push({ n, f, mass: loaded * area / 2, sigma: PI * f * (loss + 0.004) + 8 + 40 * out, mic: AIR / (4 * PI) * area * out });
+    const { resist, mic } = ringSound(n, f, R, spec.depth);
+    list.push({ n, f, mass: loaded * area / 2 * (1 + 1 / (n * n)), sigma: PI * f * (loss + 0.004) + 8 + resist / (2 * loaded), mic });
   }
   return list;
 }
@@ -175,8 +212,7 @@ export function hoopModes(spec, rate = 44100) {
     const f = n * (n * n - 1) / sqrt(n * n + 1) * sqrt(ei / (line * R ** 4)) / (2 * PI);
     if (f > min(9000, rate * 0.3)) break;
     const held = 1 + 60 * max(0, 1 - n / spec.lugs) ** 2; // ラグの数より少ない波は、締めたボルトで抑えられる
-    const out = min(1, (2 * PI * f / C * 0.012) ** 2);
-    list.push({ n, f, mass: mass / 2, sigma: held * PI * f * loss + 10 + held, mic: AIR / (4 * PI) * 2 * PI * R * 0.02 * sqrt(out) * 3 });
+    list.push({ n, f, mass: mass / 2, sigma: held * PI * f * loss + 10 + held, mic: ringSound(n, f, R, 0.02).mic });
   }
   return list;
 }
@@ -209,8 +245,16 @@ function step(b, rate2, sign) {
 }
 
 /* ----- 響き線 ----- */
+const WIRE_TOP = 3400; // 響き線の当たりを、裏面の振動として解く上限（Hz）
 const STRANDS = 6, NODES = 7; // まとめて解く束の数と、1束の重りの数
-const WIRE = { length: 0.33, width: 0.065, mass: 0.028, tension: 90, contact: 3e4, press: 0.15e-3 }; // 合計の重さ kg・張り N・当たりの硬さ N/m・押し付ける深さ m（推定）
+const WIRE = { length: 0.33, width: 0.065, mass: 0.04, tension: 90, contact: 3e4, rub: 0.2, press: 0.15e-3 }; // 20本の重さ kg・張り N・1本の当たりの硬さ N/m と減り N·s/m・押し付ける深さ m（推定。余韻の長さは LM402 の動画に合わせた）
+
+/** f より上だけを通す（2次） */
+function highPass(f, rate) {
+  const w = Math.tan(PI * min(f, rate * 0.45) / rate), a = 1 / (1 + Math.SQRT2 * w + w * w), b1 = 2 * a * (w * w - 1), b2 = a * (1 - Math.SQRT2 * w + w * w);
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  return (x) => { const y = a * (x - 2 * x1 + x2) - b1 * y1 - b2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; };
+}
 
 /* ----- 1打 ----- */
 const LEVEL = 1 / 55; // 1m 先の音圧（Pa）→ 波形の大きさ。どのスネアも同じ倍率
@@ -219,8 +263,9 @@ const LEVEL = 1 / 55; // 1m 先の音圧（Pa）→ 波形の大きさ。どの�
  */
 export function strike(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 0.8 } = {}, rate = 44100) {
   const R = spec.radius, dt = 1 / rate, rate2 = rate * rate, size = Math.ceil(seconds * rate);
+  if (!spec.batter) return new Float32Array(size); // 打面に張りが無い
   const model = modelOf(spec, rate);
-  const [top, bottom] = [model.heads[0], model.heads[1]].map((modes) => bank(modes, rate));
+  const [top, bottom] = model.heads.map((modes) => bank(modes, rate));
   const shell = bank(model.shell, rate), hoop = bank(model.hoop, rate), stick = bank(STICK, rate);
   const air = model.cavity.map((c) => ({ ...c, a1: 0, z: 0, old: 0 }));
   for (const c of air) if (c.w > 0) { const decay = exp(-(8 + 0.002 * c.w) * dt); c.a1 = 2 * decay * cos(c.w * dt); c.a2 = -decay * decay; }
@@ -235,16 +280,19 @@ export function strike(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 0.
   const STICK_MASS = 0.035, HEAD_K = 4e6, RIM_K = 6e7;
 
   /* 響き線 */
-  const wires = spec.wires ? model.wirePoints : [];
+  const wires = spec.wires && bottom.n ? model.wirePoints : [];
+  const was = new Float64Array(wires.length), after = new Float64Array(wires.length); // 1コマ前の裏面の位置と、次の線の位置
   const node = { y: new Float64Array(wires.length), old: new Float64Array(wires.length), rest: new Float64Array(wires.length) };
   const low = model.wireModes; // 当たりを調べるのに使う、裏面の低い方の振動の数
   const strands = spec.wires?.strands ?? 0, perStrand = strands / STRANDS, mNode = WIRE.mass / (STRANDS * NODES) * (strands / 20) * (spec.wires?.heavy ?? 1);
-  const kString = WIRE.tension * perStrand / 20 / (WIRE.length / (NODES + 1));
+  const pull = spec.wires?.pull ?? 1;
+  const kString = WIRE.tension * pull * perStrand / 20 / (WIRE.length / (NODES + 1));
   const kTouch = WIRE.contact * perStrand;
   const pushStatic = new Float64Array(low), pushed = new Float64Array(low); // 響き線が裏面を押す力（振動ごと）
 
   /* Berger: ヘッドが曲がると面が伸びて、張りが増える */
   const stretch = [spec.batter, spec.reso].map((head, side) => {
+    if (!head) return null;
     const modes = model.heads[side];
     const k = Float64Array.from(modes, (q) => { const jNext = J(q.m + 1, q.j); return (q.j / R) ** 2 * (q.m === 0 ? 2 * PI : PI) * R * R / 2 * jNext * jNext; });
     return { k, stiff: 3.5e9 * head.h / (1 - 0.3 ** 2) / (PI * R * R) / 2 }; // PET のヤング率 3.5GPa
@@ -252,15 +300,15 @@ export function strike(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 0.
 
   const pa = new Float64Array(size);
   const settle = wires.length ? Math.round(rate * 0.06) : 0; // 打つ前に、響き線を落ち着かせる
-  let lowPassed = 0, lowPassed2 = 0;
-  const smooth = exp(-2 * PI * 3400 * dt);
+  // 膜の振動として解いた高さより上だけを、当たる力から足す。スティックと響き線で、解いた高さが違う
+  const [tapHigh, wireHigh] = [model.tops[0], WIRE_TOP].map((f) => highPass(f, rate));
 
   const wiresUntil = Math.round(rate * 0.45); // これより後は、響き線の当たりは聞こえないほど小さい
   for (let i = -settle; i < size; i++) {
     if (i > 0 && i % 512 === 0) { // 60dB より静まった振動は、そこから計算しない
       for (const head of [top, bottom]) while (head.live > 40 && head.sigma[head.live - 1] * i * dt > 7) head.live--;
     }
-    let direct = 0; // 膜の振動で表しきれない高い音。当たる力そのもの（質量則: p = ρ0 F / (2π μ)）
+    let tapPush = 0, wirePush = 0; // 膜の振動で表しきれない高い音。当たる力そのもの（質量則: p = ρ0 F / (2π μ)）
     /* 空気 */
     for (const c of air) {
       const [t, b] = c.couple;
@@ -275,6 +323,7 @@ export function strike(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 0.
     }
     /* 張りの増え */
     [top, bottom].forEach((head, side) => {
+      if (!head.n) return;
       const { k, stiff } = stretch[side];
       let area = 0;
       for (let n = 0; n < head.live; n++) area += k[n] * head.q[n] * head.q[n];
@@ -290,7 +339,7 @@ export function strike(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 0.
       stickState.v -= push / STICK_MASS * dt;
       stickState.x += stickState.v * dt;
       if (deep < 0 && stickState.v < 0) stickState.on = false;
-      direct -= AIR * push / (2 * PI * spec.batter.mu);
+      tapPush -= AIR * push / (2 * PI * spec.batter.mu);
     }
     if (i >= 0 && stickState.rim) {
       let w = 0;
@@ -306,12 +355,21 @@ export function strike(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 0.
       if (deep < 0 && stickState.u < 0) stickState.rim = false;
     }
     /* ヘッドの端の力 → 胴。まわりの波の数が同じ振動どうし */
-    for (const [ni, side, n, gain] of model.edge) shell.f[ni] += gain * (side ? bottom : top).q[n];
+    for (const [ni, side, n, gain] of model.edge) { // 押した分だけ押し返される
+      const head = side ? bottom : top;
+      shell.f[ni] += gain * head.q[n];
+      head.f[n] += gain * shell.q[ni];
+    }
+    /* 2枚のヘッドが同じ向きに動くと、上と下の音が打ち消し合って逃げる力が減る。逆に動くと増える */
+    for (const [a, b, resist] of model.cross) {
+      const va = (top.q[a] - top.old[a]) * rate, vb = (bottom.q[b] - bottom.old[b]) * rate;
+      top.f[a] += resist * vb; bottom.f[b] += resist * va;
+    }
     /* 響き線 */
     const rattling = i < wiresUntil ? wires.length : 0;
     if (i < 0) { // 打つ前に、押し付けをゆっくり掛ける。急に掛けると、それだけで鳴る。負が裏面の側へ食い込む向き
       const k = min(1, (i + settle) / (settle * 0.7));
-      node.rest.fill(-WIRE.press * k * k * (3 - 2 * k));
+      node.rest.fill(-WIRE.press * pull * k * k * (3 - 2 * k));
     }
     pushed.fill(0);
     for (let p = 0; p < rattling; p++) {
@@ -320,19 +378,19 @@ export function strike(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 0.
       for (let n = 0; n < low; n++) w += shape[n] * bottom.q[n];
       const y = node.y[p], vy = y - node.old[p];
       const deep = w - y; // 裏面（下向きが正）が、響き線へ食い込んだ深さ
-      const speedIn = deep > 0 ? ((w - (wires[p].was ?? w)) - vy) * rate : 0;
-      wires[p].was = w;
-      const push = deep > 0 ? max(0, kTouch * deep + 0.35 * perStrand * speedIn) : 0;
+      const speedIn = deep > 0 ? ((w - was[p]) - vy) * rate : 0;
+      was[p] = w;
+      const push = deep > 0 ? max(0, kTouch * deep + WIRE.rub * perStrand * speedIn) : 0;
       const left = inner ? node.y[p - 1] : node.rest[p], right = inner < NODES - 1 ? node.y[p + 1] : node.rest[p];
-      const pull = kString * (left + right - 2 * y);
-      const next = y + vy * (i < 0 ? 0.97 : 0.9995) + (push + pull) / mNode * dt * dt;
-      node.old[p] = y; wires[p].next = next;
+      const back = kString * (left + right - 2 * y);
+      const next = y + vy * (i < 0 ? 0.97 : 0.9999) + (push + back) / mNode * dt * dt;
+      node.old[p] = y; after[p] = next;
       if (push) {
         for (let n = 0; n < low; n++) pushed[n] -= shape[n] * push;
-        direct += AIR * UNDER * push / (2 * PI * spec.reso.mu);
+        wirePush += AIR * UNDER * push / (2 * PI * spec.reso.mu);
       }
     }
-    for (let p = 0; p < rattling; p++) node.y[p] = wires[p].next;
+    for (let p = 0; p < rattling; p++) node.y[p] = after[p];
     if (rattling) {
       const fade = min(1, (wiresUntil - i) / (rate * 0.08));
       if (i < 0) pushStatic.set(pushed);
@@ -341,9 +399,7 @@ export function strike(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 0.
 
     const sound = step(top, rate2, -1) + step(bottom, rate2, UNDER) + step(shell, rate2, 1) + step(hoop, rate2, 1) + step(stick, rate2, 1);
     if (i >= 0) {
-      lowPassed += (1 - smooth) * (direct - lowPassed);
-      lowPassed2 += (1 - smooth) * (lowPassed - lowPassed2);
-      pa[i] = sound + (direct - lowPassed2) * min(1, max(0, (wiresUntil - i) / (rate * 0.08)));
+      pa[i] = sound + tapHigh(tapPush) + wireHigh(wirePush) * min(1, max(0, (wiresUntil - i) / (rate * 0.08)));
     }
   }
 
@@ -366,13 +422,13 @@ export function modelOf(spec, rate = 44100) {
   const key = `${rate}:${JSON.stringify(spec)}`;
   if (models.has(key)) return models.get(key);
   const R = spec.radius;
-  const heads = [spec.batter, spec.reso].map((head) => headModes(head, R, spec.hoop, rate).sort((a, b) => a.f - b.f));
+  const heads = [spec.batter, spec.reso].map((head) => (head ? headModes(head, R, spec.hoop, spec.reso ? 1 : 2, rate).sort((a, b) => a.f - b.f) : []));
   const shape = heads.map((modes) => shapes(modes, R));
   const shell = shellModes(spec, rate), hoop = hoopModes(spec, rate);
-  const air = cavity(R, spec.depth, heads);
-  const wireModes = heads[1].filter((q) => q.f < 3400).length;
+  const air = spec.reso ? cavity(R, spec.depth, heads) : []; // 裏面が無ければ、胴の中の空気は閉じ込められない
+  const wireModes = heads[1].filter((q) => q.f < WIRE_TOP).length;
   const wirePoints = [];
-  for (let s = 0; s < STRANDS; s++) {
+  for (let s = 0; s < STRANDS && spec.reso; s++) {
     const side = (s / (STRANDS - 1) - 0.5) * WIRE.width;
     for (let k = 0; k < NODES; k++) {
       const along = ((k + 1) / (NODES + 1) - 0.5) * WIRE.length;
@@ -381,26 +437,29 @@ export function modelOf(spec, rate = 44100) {
     }
   }
   // 端の力 = 張り × ふちでの傾き。そのうち胴を横へ押す分は、ベアリングエッジ45°とラグの締め付けからの推定。
-  // 胴が揺れる分だけヘッドは早く静まる: σ = 力² × 胴の動きやすさ（コンダクタンス） / (2 × ヘッドの重さ × ω²)
   const edge = [];
   // さらに、ふちの上下の力は胴の壁へ波として伝わって失われる。壁が受ける強さ Z' = 厚み × √(硬さ × 密度) で、σ = 張り / (半径 × Z') が上限。
   // そのうち戻ってこない割合は、内部の損失が大きい材料ほど多いとする（推定）。振動の形によらず、どの振動も同じだけ早く静まる
   const { layers, thick, loss } = spec.shell;
   const wall = thick * layers.reduce((sum, [part, e, rho]) => sum + part * sqrt(e * rho), 0);
   heads.forEach((modes, side) => {
+    if (!modes.length) return;
     const extra = (side ? spec.reso.tension : spec.batter.tension) / (R * wall) * min(1, 0.3 + 50 * loss);
     for (const q of modes) q.sigma += extra;
   });
   shell.forEach((mode, ni) => heads.forEach((modes, side) => modes.forEach((q, i) => {
     if (q.m !== mode.n || q.f > 6000) return;
     const tension = side ? spec.reso.tension : spec.batter.tension;
-    const force = -tension * q.j * J(q.m + 1, q.j) * PI * 0.12;
-    const w = 2 * PI * q.f, w0 = 2 * PI * mode.f, r = 2 * mode.sigma;
-    const give = w * w * r / mode.mass / ((w0 * w0 - w * w) ** 2 + (r * w) ** 2);
-    q.sigma += force * force * give / (2 * q.mass * w * w);
-    if (!q.sine) edge.push([ni, side, i, force]);
+    if (!q.sine) edge.push([ni, side, i, -tension * q.j * J(q.m + 1, q.j) * PI * 0.12]);
   })));
-  const model = { heads, shape, shell, hoop, cavity: air, wirePoints, wireModes, edge };
+  // 上と下の音の打ち消し合い。大きく鳴る (0,1) と (1,1) だけ。音が回り込む道のりは、胴の深さ + 半径とする（推定）
+  const cross = [];
+  if (spec.reso) for (const m of [0, 1]) for (const sine of m ? [false, true] : [false]) {
+    const [a, b] = heads.map((modes) => modes.findIndex((q) => q.m === m && q.n === 1 && q.sine === sine));
+    const [p, q] = [heads[0][a], heads[1][b]], kd = 2 * PI * sqrt(p.f * q.f) / C * (spec.depth + R);
+    cross.push([a, b, sqrt(p.resist * q.resist) * max(0, sin(kd) / kd)]);
+  }
+  const model = { heads, tops: heads.map((modes) => modes.at(-1)?.f ?? 0), shape, shell, hoop, cavity: air, wirePoints, wireModes, edge, cross };
   if (models.size > 4) models.delete(models.keys().next().value);
   models.set(key, model);
   return model;
