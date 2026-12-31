@@ -121,8 +121,8 @@ export const ES335 = { curves: {
     tail: [-56, 31, 117, 18],
     rounded: true,
     knobs: [[183, 61, 15], [125, 106, 15], [204, 133, 15], [148, 181, 15]],
-    knobKind: { kind: 'hat', hex: '#dba94a', text: ['TONE', 'VOLUME', 'TONE', 'VOLUME'] },
-    knobColor: '#d9a53a',
+    knobKind: { kind: 'hat', hex: '#15110e', disc: '#d6d6d4', textInk: '#1c1b1f', text: ['TONE', 'VOLUME', 'TONE', 'VOLUME'] },
+    knobColor: '#26262b',
     toggle: { at: [109, 54], color: '#ecdcae', nut: 'hex' },
     jack: [96, 210, 9, 9, 0],
     jackNut: true,
@@ -172,6 +172,7 @@ export const SG = { curves: {
     frets: 22,
     marks: { shape: 'trapezoid', at: [3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
     ...LP_HEAD,
+    tuner: { kind: 'grover', button: 'wing', nutSide: true }, // グローバーの半月のつまみ
   },
   thickness: 0.036, chamfer: [0.0055, 0.009], neck: 0.11 }; // SG の胴は約35mm
 
@@ -187,7 +188,7 @@ export const FLYING_V = { curves: {
     tail: [-44, 14, 88, 36],
     rounded: true,
     knobs: [[110, 9, 15], [82, 47, 15], [129, 57, 15]],
-    knobKind: { kind: 'hat', hex: '#15110e' },
+    knobKind: { kind: 'hat', hex: '#15110e', disc: '#d6d6d4' },
     knobColor: '#26262b',
     knobTop: true,
     toggle: { at: [100, 92], color: '#ecdcae', nut: 'hex', lean: [-0.7, 0.7] },
@@ -197,6 +198,7 @@ export const FLYING_V = { curves: {
     frets: 22,
     marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
     ...FV_HEAD,
+    tuner: { kind: 'grover', button: 'wing', nutSide: true, tilt: 13 },
   },
   neck: 0.19, length: 0.33 };
 
