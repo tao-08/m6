@@ -11,7 +11,7 @@
 import { createMover } from './instrument_making.js';
 import { KNOB_SPOTS, knobAt, knobsWith } from './guitar_choice.js';
 import { INNARDS, LOADED, OFF, boundsOf, isOff, missing, slice, stage, unstage } from './instrument_stage.js';
-import { binding, effectOf, effectsOn, pegging, screwDrives, sound } from './instrument_effects.js';
+import { binding, effectOf, effectsOn, pegSwap, pegging, screwDrives, sound } from './instrument_effects.js';
 import { INSTRUMENT_BURST_SWATCHES } from './face_instrument_meta.js';
 import spray from './instrument_fx_spray.js';
 import { RAW, SANDED } from './instrument_fx_sand.js';
@@ -92,6 +92,7 @@ const ORDERS = {
 };
 const MAKERS = { gibson: { gt: [2, 5, 6, 7, 8, 21, 22], ba: [] }, prs: { gt: [PRS], ba: [] }, rick: { gt: [16, 17, 18, 19], ba: [12, 13] }, acoustic: { gt: [FaceParts.ACOUSTIC], ba: [] } };
 const [PICKUP, KNOBS] = [['pickup', 'coil', 'pscrew'], ['knob', 'tip']];
+const BOARDS = ['pot', 'switch', 'jack', 'shaft', 'stem', 'wire'];
 const BOLTED = { gt: BOLT_ON.gt, ba: [...BOLT_ON.ba, 6] }; // TRBX は板を使わず、4本のボルトで直に留める
 
 /** 項目を変えたときに付け直す部品。ここに無い項目は色や木目なので、吹き付けて変える */
@@ -193,9 +194,11 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
   /** 工程 id を終えた姿 { show, cavity }。neck = 胴に付ける前のネックだけの姿 */
   function stateAt(id, neck = alone(id)) {
     const state = builtAt(id, neck);
-    const hidden = hiddenAt(id);
+    const hidden = [...hiddenAt(id), ...(id === 'wiring' && unfitted() ? BOARDS : [])];
     return { ...state, show: state.show.filter((name) => !hidden.includes(name)) };
   }
+  /** 電装は、ピックアップを選んでから取り付ける（fit）。選ぶ物がある間は、ポットと線を出さない */
+  const unfitted = () => !own.fitted?.[pre()] && panel('wiring').length > 0;
   function builtAt(id, neck) {
     const n = stepIndex(id);
     if (onBench(id)) return { show: id === 'cover' ? ['guard'] : loaded(id), cavity: [], bench: true, ...(id === 'knob' && { seated: seats() }) };
@@ -251,7 +254,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
   }
 
   /** 工程 id に進むときの動き。電装と裏蓋は、裏から見る番を分ける */
-  function phasesOf(id, before) {
+  function phasesOf(id, before, only = null) { // 電装の only: 'pickups' = 選ぶ前にピックアップだけ、'boards' = 選んだ後に残り
     const later = [...effectsOn.enter(id).flatMap((effect) => effect.holds || []), ...hiddenAt(id)]; // 加工の動きが自分で付ける部品と、まだ出さないネジ
     const { hide } = missing(sim.parts(), pre());
     const adds = addsOf(id).filter((name) => !later.includes(name) && !hide.includes(name));
@@ -264,8 +267,9 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       group.push({ names, view, cavity, show: [...held.show.filter((name) => !onTop(id).includes(name)), ...earlier, ...names, ...still] });
     };
     if (onBench(id)) {
-      const parts = { cover: [['guard']], wiring: [...(boarded() === 'pickups' ? [PICKUP] : []), ['pot', 'switch', 'jack', 'shaft', 'stem', 'wire']], knob: [['tip']] }[id];
-      for (const names of parts) push(names, viewOf(id, id === 'wiring'), []);
+      const pickups = boarded() === 'pickups' ? [PICKUP] : [];
+      const parts = { cover: [['guard']], wiring: [...(only === 'boards' ? [] : pickups), ...(only === 'pickups' ? [] : [BOARDS])], knob: [['tip']] }[id];
+      for (const names of parts) push(names, viewOf(id, id === 'wiring' && only !== 'pickups'), [], only === 'boards' && pickups.length ? ['pickup', 'coil'] : []);
       for (const phase of group) phase.bench = true;
       return group;
     }
@@ -280,9 +284,8 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       if (rear) push(['lid'], viewOf(id, true));
     } else if (id === 'wiring') {
       const cavity = [...held.cavity, 'hollow'];
-      const boards = ['pot', 'switch', 'jack', 'shaft', 'stem', 'wire'];
-      push(['pickup', 'coil', 'pscrew'], viewOf(id), cavity);
-      push(boards, viewOf(id, rear), cavity);
+      if (only !== 'boards') push(PICKUP, viewOf(id), cavity);
+      if (only !== 'pickups') push(BOARDS, viewOf(id, rear), cavity, only === 'boards' ? ['pickup', 'coil'] : []);
     } else if (id === 'cover') {
       if (sim.groups.hasGuard()) push(['guard'], viewOf(id), held.cavity, ['moat']); // ピックアップの周りの溝は飛ばさない
       push(['screw'], viewOf(id), held.cavity, ['moat']);
@@ -304,12 +307,14 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     if (from === id) return;
     stay();
     if (seatRest()) { stay = mover.after(() => go(id, card)); return; } // 残りのノブを付けてから進む
+    fitting = false;
     mover.skip();
     own.card[pre()] = card;
     zoom = '';
     own.step[pre()] = id;
     const steps = route();
     const ahead = steps.findIndex((s) => s.id === id) === steps.findIndex((s) => s.id === from) + 1;
+    if (ahead && id === 'knob') delete own.seated[pre()]; // ノブの工程に入ったら、ノブを順に落とす
     const whole = () => { if (id === 'done') stay = mover.after(() => { unstage(sim.object()); sim.render(); }); };
     const last = { ...stateAt(id), view: viewOf(id, lastBehind(id)) };
     sim.home(last.view);
@@ -323,11 +328,14 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       if (leaving.list.some(({ effect }) => effect.id === 'buff')) (own.buffed ||= {})[pre()] = true;
       for (const kind of waiting(from).filter((k) => screwStep(k) === from)) { setScrewed(kind); leaving.list.push({ effect: screwDrives[kind] }); } // 色を選ばずに進むときは、そのまま締める
       const entering = plays(effectsOn.enter(id).filter(({ id: name }) => name !== 'tune' || !missing(sim.parts(), pre()).hide.includes('string')));
-      const phases = phasesOf(id, from);
-      const attach = () => mover.attach(sim.object(), phases, last, () => mover.play(entering.list, entering.more));
+      const choosing = id === 'wiring' && panel(id).length > 0; // ピックアップを選ぶ間は、ハンダ付けをしない
+      const phases = phasesOf(id, from, choosing ? 'pickups' : null);
+      const attach = () => mover.attach(sim.object(), phases, last, () => { if (!choosing) mover.play(entering.list, entering.more); });
       if (leaving.list.length) { stage(sim.object(), stateAt(from)); mover.play(leaving.list, { ...leaving.more, next: attach }); }
       else attach();
       whole();
+      if (id === 'wiring' && !choosing) proceed(); // 選ぶ物が無ければ、付け終わったら次へ
+      if (id === 'knob') defer(() => { if (seatRest()) sim.redraw(); });
       // ネックの塗装は、初めに入ったときに塗っておく
       if (id === 'varnish' && !own.varnished[pre()]) stay = mover.after(() => { own.varnished[pre()] = true; sim.setParts({ [`${pre()}NeckFinish`]: 0 }); });
     } else {
@@ -335,6 +343,36 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       mover.turnTo(last.view);
       whole();
     }
+  }
+  /** 今の動きが終わってから fn を呼ぶ。stay() でやめる。動きを始める前に呼んでもよい */
+  function defer(fn) {
+    let cancel = () => {};
+    const handle = requestAnimationFrame(() => { cancel = mover.after(fn); });
+    stay = () => { cancelAnimationFrame(handle); cancel(); };
+  }
+  /** 「電装系取付け中…」を出して、動きが終わったら次の工程へ */
+  function proceed() {
+    const steps = route();
+    const next = steps[steps.indexOf(current()) + 1];
+    if (!next) return;
+    fitting = true;
+    sim.redraw();
+    defer(() => go(next.id));
+  }
+  /** 選んだピックアップのあとに、ポットと線を付けてハンダ付けする */
+  function fit() {
+    const steps = route();
+    const before = steps[steps.indexOf(current()) - 1]?.id ?? current().id;
+    stay();
+    mover.skip();
+    (own.fitted ||= {})[pre()] = true;
+    const view = viewOf('wiring', lastBehind('wiring'));
+    const last = { ...stateAt('wiring'), view };
+    const more = { sim, painted: Boolean(own.painted[pre()]), from: sim.parts(), home: view };
+    sim.home(view);
+    sound.wake();
+    mover.attach(sim.object(), phasesOf('wiring', before, 'boards'), last, () => mover.play(effectsOn.enter('wiring').map((effect) => ({ effect })), more));
+    proceed();
   }
   /** 塗る前の胴は、研磨の前は暗く、研磨のあとは明るくする。作り直していない 3D にも効くように、材質の色で掛ける */
   function sandedTone() {
@@ -370,6 +408,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     delete own.chosen?.[p];
     delete own.pattern?.[p];
     delete own.buffed?.[p];
+    delete own.fitted?.[p];
     const mahogany = GIBSON[p].includes(shape);
     own.painted[p] = false;
     own.board[p] = false;
@@ -530,6 +569,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
 
   /* ----- カード ----- */
   let stay = () => {}; // 次へ進むのを待っている間なら、やめる
+  let fitting = false; // 電装を取り付けている間
   let count = 1; // 今の工程のカードの数
   let shown = null; // 出ているカード { place 工程とカードの番号, key }
   const titleOf = (group) => group.querySelector('.isim-group__title')?.textContent.trim() || '';
@@ -551,6 +591,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
 
   /** 今のカード。選んだ結果でカードが増減しても、同じ項目を出し続ける */
   function card() {
+    if (fitting) return el('section', { class: 'isim-group isim-card', role: 'status' }, el('h2', { class: 'isim-group__title', text: '電装系取付け中…' }));
     const p = pre();
     const list = cards();
     const step = `${p}:${current().id}`;
@@ -595,10 +636,12 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     const steps = route();
     const next = steps[steps.indexOf(current()) + 1];
     if (own.card[pre()] < count - 1) { own.card[pre()]++; sim.redraw(); }
+    else if (current().id === 'wiring' && !fitting && unfitted()) fit();
     else if (next) { if (gently) stay = mover.after(() => go(next.id)); else go(next.id); }
   }
   function back() {
     stay();
+    if (fitting) { fitting = false; mover.skip(); sim.redraw(); return; }
     const steps = route();
     const before = steps.slice(0, steps.indexOf(current())).findLast(({ id }) => panel(id).length); // 選ぶ物の無い工程には止まらない
     if (own.card[pre()] > 0) { own.card[pre()]--; sim.redraw(); }
@@ -653,7 +696,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     stay();
     mover.skip();
     const shape = value('Shape');
-    for (const key of ['wood', 'neck', 'painted', 'figure', 'chosen', 'pattern', 'buffed', 'varnished', 'seated']) delete own[key]?.[pre()];
+    for (const key of ['wood', 'neck', 'painted', 'figure', 'chosen', 'pattern', 'buffed', 'varnished', 'seated', 'fitted', 'screwed']) delete own[key]?.[pre()];
     start();
     sim.clear(shapeParts(shape));
     sim.home(viewOf('body'));
@@ -754,19 +797,21 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
         const view = keep || viewOf(current().id);
         stage(sim.object(), { ...now, show: [...now.show, 'peg'] });
         mover.play([{ effect: pegging, quick: true, undo: true }], { sim, from: { ...sim.parts() }, next: () => { stage(sim.object(), state()); mover.turnTo(view); } });
-      } else if (added.includes('peg') || flying.includes('peg') && names.includes('Peg')) { // 付け直すときと、ほかのペグに替えるとき
+      } else if (added.includes('peg') || flying.includes('peg') && (names.includes('Peg') || names.includes('PegButton'))) { // 付け直すときと、ほかのペグやつまみに替えるとき。ロッドカバーは動かさない
         change();
         sound.wake();
-        mover.play([{ effect: pegging, quick: !added.includes('peg') }], { sim, from: { ...sim.parts() }, home: keep || viewOf(current().id) });
+        const swapped = !added.includes('peg') && names.includes('PegButton');
+        mover.play([{ effect: swapped ? pegSwap : pegging, quick: !added.includes('peg') && !swapped }], { sim, from: { ...sim.parts() }, home: keep || viewOf(current().id) });
       } else if (gone.length || added.length) {
         change();
         mover.attach(sim.object(), [{ ...state(), names: gone.length ? gone : added.filter((name) => state().show.includes(name)), out: gone.length > 0 }], state());
       } else if (flying.length) {
+        const old = sim.object().children[0].geometry;
         change();
         // 替えた部品のある側へ回る
         const back = names.some((name) => name === 'Lid' || name === 'Peg' || name === 'Plate');
         const view = back === sim.behind() ? null : viewOf(current().id, back);
-        mover.attach(sim.object(), [{ ...state(), names: flying, view }], state());
+        mover.attach(sim.object(), [{ ...state(), names: flying, view, old }], state());
       } else if (names.includes('ScrewColor') && screwsBehind(current().id) !== sim.behind()) { // ネジの見える側へ回る
         change();
         mover.turnTo(viewOf(current().id, screwsBehind(current().id)));
