@@ -96,6 +96,16 @@ test('胴の横のジャックの穴は、電装の穴まで届く', async () =>
   assert.ok(side > 15, String(side));
 });
 
+test('接着するネックの穴とピックアップの穴の間に、薄い壁を残さない', async () => {
+  const { glueFoot } = await import('../assets/guitar_pocket.js');
+  const { MM } = await import('../assets/guitar_rules.js');
+  for (let gap = -40; gap <= 60; gap += 0.5) {
+    const left = glueFoot(gap * MM, 0) / MM;
+    assert.ok(left <= -13.9 || left >= 9.9, `${gap} → ${left}`);
+  }
+  assert.equal(glueFoot(33 * MM, 0), 33 * MM); // 離れている形は、そのまま
+});
+
 test('線は、まっすぐ張ったときより長く、両端は動かず、底より下へ垂れない', async () => {
   const { slacken } = await import('../assets/guitar_inside.js');
   const along = (points) => points.slice(1).reduce((sum, p, i) => sum + Math.hypot(...p.map((v, k) => v - points[i][k])), 0);

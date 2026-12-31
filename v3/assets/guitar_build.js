@@ -10,7 +10,7 @@ import { floydSocket } from './guitar_floyd.js';
 import { bridgeKind, detailedBridge, strandTail } from './guitar_bridge.js';
 import { holeOutlines, archDome, PAINT_LIFT, holePocket } from './guitar_front.js';
 import { BRIDGE_FEET, drawInside, bareShaft, roundRect, ROUTE_DEEP } from './guitar_inside.js';
-import { cutPocket } from './guitar_pocket.js';
+import { cutPocket, glueFoot } from './guitar_pocket.js';
 import { edge, topFace, spans, toEdge, sprayDepth, smooth, withoutFront, punch, flatFace, underLine, band, bevelTrim, besideNeck, mirrorZ, circle, holeRim, finer, roundPlate, flat, smoothNormals, simplify, smoothExtrude, skirt } from './guitar_geometry.js';
 import { guardBracket, guardPoints, guardArt, raisedGuard, fingerRest, guardPlies, flatPlies, bevelPlies, pliesOf, GUARD_PLIES, GLUED_PLIES, plexiGuard } from './guitar_guard.js';
 import { headPainter, HEADS, BASS_HEADS, GUITAR_HEADS, headClamp, curveHead, headJoin, headBinding, nutSlope, tiltedHead, addShell, addWood, headStrings } from './guitar_head.js';
@@ -1821,7 +1821,7 @@ function stringed(p, bass, detail = 1) {
       : { half: (real ? real.neck[1] * unit : width) * 0.36, foot: Math.min(base, joint || topY) - 0.03, end: Math.max(...[-0.015, 0, 0.015].flatMap((x) => spans(poly, 0, x).slice(-1))), level: surf(0, base) - 22 * MM };
     // 接着の形は、差し込みがピックアップの穴まで届く。薄い壁になる所は残さない（レスポール1954年など実物3本の写真）
     const lip = pickupAt.length ? Math.max(...[...listed, ...pickupAt].map((v) => v.y + v.h / 2)) : -Infinity;
-    if (!socket.bolted && socket.foot > lip - 14 * MM && socket.foot - lip < 2 * MM) socket.foot = lip - 14 * MM;
+    if (!socket.bolted) socket.foot = glueFoot(socket.foot, lip);
     if (!socket.bolted && plug) tenon({ ...socket, end: Math.min(socket.end, ...[-1, 1].map((s) => brink(s * socket.half) ?? socket.end)) }, surf, lip); // 付け根が斜めの形で、角が胴の外へ出ないように
     return drawInside(b, {
       bolts, flow: Boolean(p.flow), gaps: holes,
