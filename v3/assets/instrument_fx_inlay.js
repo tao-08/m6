@@ -46,10 +46,13 @@ export default {
     const at = (center, mm) => new THREE.Vector3(...center.toArray().map((v, i) => v + lift(mm)[i]));
 
     // 穴・接着剤・貝の厚み
-    const [hole, glue, shell] = [paint('#1a0f0a', 1), paint('#efe6d2', 0.35), paint('#cfc8b8', 0.4)];
     const { color } = pieces[0].mesh.geometry.attributes; // 厚みは、貝や樹脂と同じ色を少し暗くする
-    if (color) shell.color.fromBufferAttribute(color, pieces[0].mesh.geometry.index.array[0]).multiplyScalar(0.72);
-    const wood = paint('#7a4a2c', 1);
+    const own = new THREE.Color('#cfc8b8');
+    if (color) own.fromBufferAttribute(color, pieces[0].mesh.geometry.index.array[0]);
+    const dark = 0.3 * own.r + 0.59 * own.g + 0.11 * own.b < 0.12; // 黒いインレイは、接着剤と研いだ粉も黒くする
+    const [hole, glue, shell] = [paint('#1a0f0a', 1), paint(dark ? '#141110' : '#efe6d2', dark ? 0.2 : 0.35), paint('#cfc8b8', 0.4)];
+    shell.color.copy(own).multiplyScalar(0.72);
+    const wood = paint(window.FaceParts.BOARD_COLORS[fx.from[`${fx.pre}Neck`]] || '#7a4a2c', 1);
     const spots = pieces.map(({ mesh: piece, center }) => {
       const shape = outlineOf(piece.geometry).translate(-center.x, -center.y, -center.z);
       const copy = (material, mm, size) => {
@@ -76,7 +79,7 @@ export default {
 
     const half = desk.widthAt(0);
     const block = sander(rig, { long: 0.17, half, crown: desk.crown * half * half, wood: '#a9713f' });
-    const dust = mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#cbb79a', transparent: true, opacity: 0, depthWrite: false }), rig);
+    const dust = mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: dark ? '#3d332d' : '#cbb79a', transparent: true, opacity: 0, depthWrite: false }), rig);
 
     const n = spots.length;
     const cutEnd = 150 + CUT * n;
